@@ -3,6 +3,9 @@ module
 public import ProverAsm.Statement.Transcript.Arm
 public import NativeProver.Transcript.Bytes
 public import NativeRustcArm.Hasher.Bytes
+public import NativeRustcArm.Hasher.UpdateGeom
+public import NativeRustcProverArm.Transcript.Proof.Rodata
+public import NativeRustcProverArm.Transcript.Proof.Common
 public import NativeRustcProverArm.Transcript.Proof.SampleExec
 
 /-!
@@ -60,6 +63,8 @@ end
 end
 
 namespace Sample
+
+open NativeRustcArm.Hasher.Update (toNat_sub_ofNat)
 
 @[expose] public section
 
@@ -121,16 +126,10 @@ public section
 
 /-! ## Addresses -/
 
-theorem toNat_sub_ofNat' {a : BitVec 64} {j : Nat} (h : j ≤ a.toNat) :
-    (a - BitVec.ofNat 64 j).toNat = a.toNat - j := by
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-  have := a.isLt
-  omega
-
 theorem geo_of {m0 : MachineData} [Labels] (hpre : SamplePre m0) : Geo m0 := by
   obtain ⟨⟨hal, hs, -⟩, ⟨-, hrnw, hrs⟩, -, -, hf, -, ho, hfo, hfs, hos, hfr, hor⟩ := hpre
   have hs' : 224 ≤ m0.regs.SP.toNat := hs
-  have hb : (stackBelow m0 sampleStackSize).toNat = m0.regs.SP.toNat - 224 := toNat_sub_ofNat' hs'
+  have hb : (stackBelow m0 sampleStackSize).toNat = m0.regs.SP.toNat - 224 := toNat_sub_ofNat hs'
   have e1 : (spAt m0).toNat = m0.regs.SP.toNat := rfl
   have hu : sampleStackSize = 224 := rfl
   unfold Apart at hfo hfs hos hrs hfr hor
@@ -143,25 +142,17 @@ theorem geo_of {m0 : MachineData} [Labels] (hpre : SamplePre m0) : Geo m0 := by
   · rw [e1]
     exact hrs.imp id fun h => by omega
 
-/-- A byte of the frame is one of the stack below the entry SP. -/
-theorem stack_frame {s : BitVec 64} {i : Nat} :
-    s - BitVec.ofNat 64 224 + BitVec.ofNat 64 (192 + i) = s - 32#64 + BitVec.ofNat 64 i := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  have := s.isLt
-  omega
-
 section
 variable [Labels] {m0 : MachineData}
 
 theorem frAt_toNat (g : Geo m0) : (frAt m0).toNat = (spAt m0).toNat - 32 :=
-  toNat_sub_ofNat' (by have := g.s; omega)
+  toNat_sub_ofNat (by have := g.s; omega)
 
 /-- The stack below the entry SP, as numbers. -/
 theorem stack_iff (g : Geo m0) (p : BitVec 64) :
     InRange (stackBelow m0 sampleStackSize) sampleStackSize p ↔
       (spAt m0).toNat - 224 ≤ p.toNat ∧ p.toNat < (spAt m0).toNat := by
-  have hb : (stackBelow m0 sampleStackSize).toNat = (spAt m0).toNat - 224 := toNat_sub_ofNat' g.s
+  have hb : (stackBelow m0 sampleStackSize).toNat = (spAt m0).toNat - 224 := toNat_sub_ofNat g.s
   have hu : sampleStackSize = 224 := rfl
   rw [inRange_iff (by rw [hb, hu]; have := (spAt m0).isLt; omega), hb, hu]
   have := g.s
@@ -263,16 +254,6 @@ end
 
 /-! ## Bytes -/
 
-theorem bytesOf_append (d : DataMem) (a : BitVec 64) (n k : Nat) :
-    bytesOf d a (n + k) = bytesOf d a n ++ bytesOf d (a + BitVec.ofNat 64 n) k := by
-  unfold NativeRustcArm.bytesOf
-  rw [List.range_add, List.map_append, List.map_map]
-  congr 1
-  apply List.map_congr_left
-  intro i _
-  simp only [Function.comp_apply]
-  rw [add_ofNat_add]
-
 /-- **The four fields of the state's bytes**: the tag of `ground`, its three words, the lanes and
 the count. -/
 theorem bytesOf_state (d : DataMem) (a : BitVec 64) :
@@ -309,37 +290,12 @@ theorem bytesOf_zeros {d : DataMem} {a : BitVec 64} {n : Nat}
     rw [getD_bytesOf _ _ hi, h i hi]
     simp [List.getD_eq_getElem?_getD, hi]
 
-/-- The concatenation of bytes in memory. -/
-theorem bytesAt_append {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} (h₁ : BytesAt d a xs)
-    (h₂ : BytesAt d (a + BitVec.ofNat 64 xs.length) ys) : BytesAt d a (xs ++ ys) := by
-  intro i hi
-  simp only [List.length_append] at hi
-  by_cases hx : i < xs.length
-  · rw [List.getElem_append_left hx]
-    exact h₁ i hx
-  · rw [List.getElem_append_right (by omega)]
-    have := h₂ (i - xs.length) (by omega)
-    rwa [add_ofNat_add, show xs.length + (i - xs.length) = i by omega] at this
-
-/-- The value Kraken loads from a word's bytes is the word. -/
-theorem ofBytes_wordBytes (w : UInt64) :
-    BitVec.ofInt 64 (Int.ofBytes (wordBytes w)) = w.toBitVec := by
-  have := lane_ofBytes (length_wordBytes w)
-  rw [littleEndianLane_wordBytes] at this
-  exact (congrArg UInt64.toBitVec this).symm
-
 theorem wordBytes_injective {v w : UInt64} (h : wordBytes v = wordBytes w) : v = w := by
   rw [← littleEndianLane_wordBytes v, h, littleEndianLane_wordBytes]
 
 /-- A word's `byteOf`s are its bytes. -/
 theorem map_byteOf_toBitVec (w : UInt64) : (List.range 8).map (byteOf w.toBitVec) = wordBytes w :=
   (wordBytes_ofBitVec w.toBitVec).symm
-
-/-- The round constants are 192 bytes. -/
-theorem length_rcBytes : rcBytes.length = 192 := by
-  rw [show rcBytes.length = (Native.Keccak.wordsBytes keccakRC).length from rfl,
-    Native.Keccak.Proof.length_wordsBytes]
-  rfl
 
 /-- Word `i` of the lanes' bytes. -/
 theorem slice_lanesBytes (a : KeccakState) {i : Nat} (hi : i < 25) :

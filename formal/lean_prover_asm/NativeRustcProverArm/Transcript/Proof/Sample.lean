@@ -31,6 +31,8 @@ public section
 
 namespace Sample
 
+open NativeRustcArm.Hasher.Update (toNat_sub_ofNat)
+
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- The entry state in the regions. -/
@@ -143,7 +145,7 @@ theorem drawn_spec (hp : Placed code k)
     rw [stackBelow, hsp2]
     exact frAt_sub
   have hsbN : (stackBelow m0 sampleStackSize).toNat = (spAt m0).toNat - 224 :=
-    toNat_sub_ofNat' hs
+    toNat_sub_ofNat hs
   have hx0N : (fsAt m0 + 32#64).toNat = (fsAt m0).toNat + 32 :=
     toNat_add_ofNat' (by have := g.fs; omega)
   -- `keccak_f` on the lanes.
@@ -366,9 +368,7 @@ theorem sample_spec [Host] {k : Nat} (hp : Placed Sample.code k)
 private theorem samplePre_of_hyps [Host] {sponge : Sponge} {m : MachineData}
     (hyps : SampleHyps sponge m) : SamplePre m := by
   obtain ⟨bytes, hbytes, hat⟩ := hyps.holds
-  have h192 : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq, length_rcBytes]
+  have h192 : roundConstsSize = 192 := roundConstsSize_eq
   have hfr := hyps.state.2.2.2
   have hor := hyps.out.2.2.2
   rw [h192] at hfr hor

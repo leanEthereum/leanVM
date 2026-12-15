@@ -3,6 +3,7 @@ module
 public import ProverAsm.Statement.Transcript.Arm
 public import NativeProver.Transcript.Bytes
 public import NativeRustcArm.Hasher.FinalizeC
+public import NativeRustcProverArm.Transcript.Proof.Rodata
 public import NativeRustcProverArm.Transcript.Proof.NewExec
 public import Mathlib.Data.List.GetD
 
@@ -268,10 +269,7 @@ theorem kf_pre [Labels] {m0 m1 m : MachineData} (hpre : NewPre m0) (hpro : Pro m
   have hx0N : m.regs.X0.toBitVec.toNat = (spAt m0).toNat - 304 := by
     rw [hx0, toNat_add_ofNat' (by omega), hf]
     omega
-  have hrcl : rcBytes.length = 192 := by
-    rw [rcBytes, List.length_flatMap]
-    simp only [length_wordBytes]
-    rfl
+  have hrcl : rcBytes.length = 192 := length_rcBytes
   simp only [KeccakFPre, keccakFStack]
   refine ⟨⟨by rw [hspN]; have := g.al; omega, by rw [hspN]; omega, fun i hi => ?_⟩,
     ⟨fun i hi => ?_, gr.nw, ?_⟩, fun i hi => ?_, ?_, ?_, ?_⟩

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Statement.Transcript.Arm
 public import Elf.Arm.Frame
 public import Elf.Arm.Restrict
+public import NativeProver.Transcript.Bytes
 
 /-!
 # The frame of a transcript call on AArch64
@@ -61,26 +62,13 @@ theorem callHyps_confine [Host] {m : MachineData} {Fs : List (List Directive)} {
   stackOk := ⟨h.stackOk.1, h.stackOk.2.1, h.stackOk.2.2.restrict hstack⟩
   roundConsts := readOnlyBuf_confine h.roundConsts rfl hrc
 
-/-- A state of a sponge has `stateSize` bytes. -/
-private theorem length_of_stateBytes {bytes : List UInt8} {sponge : Sponge}
-    (h : StateBytes bytes sponge) : bytes.length = stateSize := by
-  obtain ⟨-, spare, hspare, rfl⟩ := h
-  have hword (w : UInt64) : (wordBytes w).length = 8 := by simp [wordBytes]
-  have hground : (groundBytes sponge.ground spare).length = 32 := by
-    cases hg : sponge.ground with
-    | none => simp [groundBytes, hword, hspare, scalarSize]
-    | some c => simp [groundBytes, hword, E.toBytes, K.toBytes]
-  have hlanes (a : KeccakState) : (lanesBytes a).length = 200 := by
-    simp [lanesBytes, List.length_flatMap, hword, List.map_const']
-  simp [hground, hlanes, hword]
-
 /-- A state of a sponge at `addr` is one in the confined state when its region is kept. -/
 theorem stateAt_confine {m : MachineData} {addr : BitVec 64} {sponge : Sponge}
     {regions : List (BitVec 64 × Nat)} (h : StateAt m.dmem addr sponge)
     (hmem : (addr, stateSize) ∈ regions) :
     StateAt (confine m regions).dmem addr sponge := by
   obtain ⟨bytes, hbytes, hat⟩ := h
-  exact ⟨bytes, hbytes, hat.restrict (length_of_stateBytes hbytes ▸ hmem)⟩
+  exact ⟨bytes, hbytes, hat.restrict (NativeProver.Transcript.length_stateBytes hbytes ▸ hmem)⟩
 
 /-! ## What holds of every memory that extends one -/
 
