@@ -121,15 +121,15 @@ def xBadIdx : List ℕ :=
     val% «main_loop2» "spare[1]@4", val% «main_loop2» "dg[2]", val% «main_loop2» "dg[3]"] ++
     (List.range 97).map (val% «main_loop2» "grid[0]" + ·) ++ [val% «main_loop2» "grid[97]"]
 
-/-- `main_loop3`'s bad values' indices: the second cells of the four `range_row`s' unused outputs (`spare[1]`),
+/-- `main_loop3`'s bad values' indices: the second cells of the four range rows' unused outputs (`spare[1]`),
 the digest input's cells `dg[2]`, `dg[3]` (the top root's node), the FORS key's stream (the FORS trees' roots) and
 the slots `signed0` to `signed2` the hashes below a layer write, whose second cells `sp_layer` reads only through
 a copy (`spPins` pins none of its arguments). -/
 def lBadIdx : List ℕ :=
-  [val% «main_loop3» "spare[1]@1", val% «main_loop3» "spare[1]@2", val% «main_loop3» "spare[1]@3",
-    val% «main_loop3» "spare[1]@4", val% «main_loop3» "dg[2]", val% «main_loop3» "dg[3]"] ++
-    (List.range 18).map (val% «main_loop3» "rgrid[0]" + ·) ++
-    [val% «main_loop3» "rgrid[18]", val% «main_loop3» "signed0[1]", val% «main_loop3» "signed1[1]",
+  [val% «main_loop3» "verify_lean_sphincs.spare[1]", val% «main_loop3» "spare[1]@2",
+    val% «main_loop3» "spare[1]@3", val% «main_loop3» "spare[1]@4", val% «main_loop3» "dg[2]", val% «main_loop3» "dg[3]"] ++
+    (List.range 19).map (val% «main_loop3» "rgrid[0]" + ·) ++
+    [val% «main_loop3» "rgrid[19]", val% «main_loop3» "signed0[1]", val% «main_loop3» "signed1[1]",
       val% «main_loop3» "signed2[1]"]
 
 /-- `sp_layer`'s bad values' indices: the one-time key's stream, the cells the chains' ends land on. -/

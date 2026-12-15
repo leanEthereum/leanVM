@@ -129,8 +129,8 @@ end Walk
 
 /-- The window table's four pointers in `main_loop3`, `tabs · junk[j]` of the digest's four hinted bytes. -/
 def l3TabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#0", val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#5",
-    val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#11", val% «main_loop3» "s3.i4:verify_lean_sphincs.s87#18"]
+  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#0", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#5",
+    val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#11", val% «main_loop3» "s3.i4:verify_lean_sphincs.s90#18"]
 
 /-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#3`, the window table at
 its four pointers; the pointer's fields compared by `Nat.beq`. -/
