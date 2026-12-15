@@ -54,7 +54,7 @@ public theorem PublicKey.fields_toPublicKey (publicKey : PublicKey) :
 public theorem SignatureFields.length_toBytes (fields : SignatureFields) :
     fields.toBytes.length = signatureByteCount := by
   simp only [SignatureFields.toBytes, List.length_append, littleEndianBytes, List.length_ofFn,
-    digestsPayload_length, signatureByteCount]
+    digestsPayload_length, signatureByteCount, valueBytes]
   omega
 
 /-- A signature's bytes are its fields' bytes. -/
@@ -94,7 +94,7 @@ public theorem Signature.fields_toBytes (signature : Signature) :
   have hlen : signature.bytes.toList.length = signatureByteCount := Vector.length_toList
   simp only [Signature.fields, SignatureFields.toBytes]
   generalize signature.bytes.toList = list at hlen ⊢
-  simp only [signatureByteCount] at hlen
+  simp only [signatureByteCount, valueBytes] at hlen
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq,
     littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
     littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take, List.length_drop]; omega),

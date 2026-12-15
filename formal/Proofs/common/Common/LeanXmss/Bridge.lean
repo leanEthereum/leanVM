@@ -8,7 +8,7 @@ public import Common.LeanXmss.Fields
 
 `LeanXmss.verify` of a key, a message and a signature is `LeanXmss.verifyWithKeccak`, the fields
 form over Keccak-f[1600] (`verify_eq_verifyWithKeccak`): a field is the little-endian number of its
-18 bytes (`valueBytesOf`, injective), the fields form's digits are FIPS 205's `base_2b` of the
+20 bytes (`valueBytesOf`, injective), the fields form's digits are FIPS 205's `base_2b` of the
 digest (`digit_eq`), the chains, the leaf and the path's fold agree step by step (`chainWalk_eq`,
 `leaf_eq`, `treeFold_eq`), and the fields decode the bytes the statement reads
 (`pk_parameter`, `sig_chainValues`, ...).
@@ -20,7 +20,7 @@ open HashSig LeanVM.Semantics
 
 namespace LeanXmss.Bridge
 
--- The sizes unfold, so that `Fin 72`, `Fin 4` and `BitVec 144` unify with `ChainIndex`,
+-- The sizes unfold, so that `Fin 80`, `Fin 4` and `BitVec 160` unify with `ChainIndex`,
 -- `WinternitzDigit` and `Digest`, the fields form's types for the statement's numbers.
 set_option allowUnsafeReducibility true in
 attribute [local reducible] HashSig.digestBits HashSig.winternitzBits HashSig.chainLength
@@ -64,10 +64,10 @@ private theorem be_digit (d : List UInt8) (k r b : Nat) (h : r + b ≤ 8) (hk : 
   congr 3
   simp only [List.getD_eq_getElem?_getD, List.getElem?_reverse hk]
 
-/-! ## The 18-byte values -/
+/-! ## The 20-byte values -/
 
-/-- A digest's 18 bytes, little-endian. -/
-abbrev valueBytesOf (v : BitVec 144) : List UInt8 := HashSig.littleEndianBytes 18 v
+/-- A digest's 20 bytes, little-endian. -/
+abbrev valueBytesOf (v : BitVec 160) : List UInt8 := HashSig.littleEndianBytes 20 v
 
 private theorem littleEndianBytes_ofNat (k : Nat) (b : List UInt8) (hk : k ≤ b.length) :
     HashSig.littleEndianBytes k (BitVec.ofNat (8 * k) (ofLittleEndian b)) = b.take k := by
@@ -84,14 +84,14 @@ private theorem littleEndianBytes_ofNat (k : Nat) (b : List UInt8) (hk : k ≤ b
     show (2 : Nat) ^ 8 = 256 from rfl, ofLittleEndian_byte]
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < b.length by omega)]
 
-private theorem valueBytesOf_ofLittleEndianBytes (b : List UInt8) (hb : b.length = 18) :
-    valueBytesOf (HashSig.ofLittleEndianBytes 18 b) = b := by
-  have := littleEndianBytes_ofNat 18 b (by omega)
+private theorem valueBytesOf_ofLittleEndianBytes (b : List UInt8) (hb : b.length = 20) :
+    valueBytesOf (HashSig.ofLittleEndianBytes 20 b) = b := by
+  have := littleEndianBytes_ofNat 20 b (by omega)
   rw [List.take_of_length_le (by omega)] at this
   exact this
 
 private theorem truncate_ofNat (N : Nat) :
-    HashSig.truncateHash (BitVec.ofNat 256 N) = BitVec.ofNat 144 N := by
+    HashSig.truncateHash (BitVec.ofNat 256 N) = BitVec.ofNat 160 N := by
   apply BitVec.eq_of_toNat_eq
   simp only [HashSig.truncateHash, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat,
     Nat.shiftRight_zero, HashSig.digestBits]
@@ -102,11 +102,11 @@ private theorem keccakHash_eq (x : List UInt8) :
       BitVec.ofNat 256 (ofLittleEndian (keccak x)) := rfl
 
 private theorem valueBytesOf_truncate_keccak (x : List UInt8) :
-    valueBytesOf (HashSig.truncateHash (BitVec.ofNat 256 (ofLittleEndian (keccak x)))) = (keccak x).take 18 := by
+    valueBytesOf (HashSig.truncateHash (BitVec.ofNat 256 (ofLittleEndian (keccak x)))) = (keccak x).take 20 := by
   rw [truncate_ofNat]
-  exact littleEndianBytes_ofNat 18 _ (by rw [length_keccak]; decide)
+  exact littleEndianBytes_ofNat 20 _ (by rw [length_keccak]; decide)
 
-private theorem valueBytesOf_th (P : BitVec 144) (A x : List UInt8) :
+private theorem valueBytesOf_th (P : BitVec 160) (A x : List UInt8) :
     valueBytesOf (Id.run (LeanXmss.Fields.th (m := Id) keccakF1600 P A x)) = HashSig.th (valueBytesOf P) A x := by
   show valueBytesOf (HashSig.truncateHash (Id.run (HashSig.OverPermutation.keccakHash (m := Id)
     keccakF1600 (HashSig.hasherInput P A x)))) = _
@@ -173,10 +173,10 @@ private theorem mod_two_pow_div_mod (N m a b : Nat) (h : a + b ≤ m) :
   rw [← Nat.mod_mul_right_div_self, ← Nat.mod_mul_right_div_self N, ← Nat.pow_add,
     Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 h)]
 
-private theorem digit_eq (d : List UInt8) (hd : d.length = 32) (i : Nat) (hi : i < 72) :
-    (HashSig.digestDigits (n := 72) (BitVec.ofNat 144 (ofLittleEndian d)) ⟨i, hi⟩).val =
+private theorem digit_eq (d : List UInt8) (hd : d.length = 32) (i : Nat) (hi : i < 80) :
+    (HashSig.digestDigits (n := 80) (BitVec.ofNat 160 (ofLittleEndian d)) ⟨i, hi⟩).val =
       ofBigEndian d / 2 ^ (8 * d.length - 2 * (i + 1)) % 2 ^ 2 := by
-  show (BitVec.extractLsb' (8 * (i / 4) + 6 - 2 * (i % 4)) 2 (BitVec.ofNat 144 (ofLittleEndian d))).toNat = _
+  show (BitVec.extractLsb' (8 * (i / 4) + 6 - 2 * (i % 4)) 2 (BitVec.ofNat 160 (ofLittleEndian d))).toNat = _
   simp only [BitVec.extractLsb'_toNat, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
   have hr : 6 - 2 * (i % 4) + 2 ≤ 8 := by omega
   rw [mod_two_pow_div_mod _ _ _ _ (by omega),
@@ -184,7 +184,7 @@ private theorem digit_eq (d : List UInt8) (hd : d.length = 32) (i : Nat) (hi : i
     ofLittleEndian_digit _ _ _ _ hr, hd, show 8 * 32 - 2 * (i + 1) = 8 * (31 - i / 4) + (6 - 2 * (i % 4)) by omega,
     be_digit _ _ _ _ hr (by omega), hd, show 32 - 1 - (31 - i / 4) = i / 4 by omega]
 
-private theorem valueBytesOf_byte (a : HashSig.Digest) (j : Nat) (hj : j < 18) :
+private theorem valueBytesOf_byte (a : HashSig.Digest) (j : Nat) (hj : j < 20) :
     ((valueBytesOf a)[j]'(by simp [HashSig.littleEndianBytes, hj])).toNat = a.toNat / 2 ^ (8 * j) % 2 ^ 8 := by
   simp only [HashSig.littleEndianBytes, List.getElem_ofFn, UInt8.toNat_ofBitVec,
     BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
@@ -193,10 +193,10 @@ private theorem valueBytesOf_inj {a b : HashSig.Digest} (h : valueBytesOf a = va
   apply BitVec.eq_of_toNat_eq
   apply Nat.eq_of_testBit_eq
   intro n
-  have ha : a.toNat < 2 ^ 144 := a.isLt
-  have hb : b.toNat < 2 ^ 144 := b.isLt
-  by_cases hn : n < 144
-  · have hj : n / 8 < 18 := by omega
+  have ha : a.toNat < 2 ^ 160 := a.isLt
+  have hb : b.toNat < 2 ^ 160 := b.isLt
+  by_cases hn : n < 160
+  · have hj : n / 8 < 20 := by omega
     have e := congrArg UInt8.toNat (List.getElem_of_eq h (by simp [HashSig.littleEndianBytes, hj] :
       n / 8 < (valueBytesOf a).length))
     rw [valueBytesOf_byte _ _ hj, valueBytesOf_byte _ _ hj] at e
@@ -235,7 +235,7 @@ private theorem sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α)
 
 /-- The fields form's digest input is the statement's, on the fields' bytes. -/
 theorem digestInput_eq (R : HashSig.Randomizer) (P : HashSig.PublicParameter) (root : HashSig.Digest)
-    (m : Vector UInt8 36)
+    (m : Vector UInt8 40)
     (key : LeanXmss.LeafIndex) :
     LeanXmss.digestInputFields R P root ⟨m⟩ key =
       LeanXmss.digestInput (valueBytesOf R) (valueBytesOf P) (valueBytesOf root) ⟨m⟩ key.val := by
@@ -244,9 +244,9 @@ theorem digestInput_eq (R : HashSig.Randomizer) (P : HashSig.PublicParameter) (r
 
 /-- The fields form's message digest is the little-endian number of the statement's Keccak-256 digest. -/
 theorem messageDigest_xmss (P : HashSig.PublicParameter) (root : HashSig.Digest)
-    (key : LeanXmss.LeafIndex) (m : Vector UInt8 36) (R : HashSig.Randomizer) :
+    (key : LeanXmss.LeafIndex) (m : Vector UInt8 40) (R : HashSig.Randomizer) :
     Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root key ⟨m⟩ R) =
-      BitVec.ofNat 144 (ofLittleEndian (keccak (LeanXmss.digestInput (valueBytesOf R) (valueBytesOf P)
+      BitVec.ofNat 160 (ofLittleEndian (keccak (LeanXmss.digestInput (valueBytesOf R) (valueBytesOf P)
         (valueBytesOf root) ⟨m⟩ key.val))) := by
   show HashSig.truncateHash (Id.run (HashSig.OverPermutation.keccakHash (m := Id)
     keccakF1600 (LeanXmss.digestInputFields R P root ⟨m⟩ key))) = _
@@ -254,8 +254,8 @@ theorem messageDigest_xmss (P : HashSig.PublicParameter) (root : HashSig.Digest)
 
 /-- The digits of a 32-byte digest's number are FIPS 205's `base_2b` of its bytes. -/
 theorem digits_list (d : List UInt8) (hd : d.length = 32) :
-    (List.ofFn fun i : Fin 72 ↦ (HashSig.digestDigits (n := 72) (BitVec.ofNat 144 (ofLittleEndian d)) i).val) =
-      base2b d 2 72 := by
+    (List.ofFn fun i : Fin 80 ↦ (HashSig.digestDigits (n := 80) (BitVec.ofNat 160 (ofLittleEndian d)) i).val) =
+      base2b d 2 80 := by
   apply List.ext_getElem (by simp [base2b])
   intro i h1 h2
   simp only [List.getElem_ofFn, base2b, List.getElem_map, List.getElem_range]
@@ -263,7 +263,7 @@ theorem digits_list (d : List UInt8) (hd : d.length = 32) :
 
 section Fields
 
-variable (pk : Vector UInt8 36) (sig : Vector UInt8 1894)
+variable (pk : Vector UInt8 40) (sig : Vector UInt8 2264)
 
 /-- The key's parameter field has the statement's parameter bytes. -/
 theorem pk_parameter :
@@ -278,7 +278,7 @@ theorem pk_root : valueBytesOf (LeanXmss.PublicKey.fields ⟨pk⟩).root = LeanX
 theorem sig_randomizer :
     valueBytesOf (LeanXmss.Signature.fields ⟨sig⟩).randomizer = LeanXmss.Signature.randomizer ⟨sig⟩ := by
   obtain ⟨⟨l⟩, hl⟩ := sig
-  have hs : l.length = 1894 := by simpa using hl
+  have hs : l.length = 2264 := by simpa using hl
   simp only [LeanXmss.Signature.fields, LeanXmss.Signature.randomizer, Vector.toList]
   exact valueBytesOf_ofLittleEndianBytes _ (by simp only [List.length_take, List.length_drop, hs]; rfl)
 
@@ -293,12 +293,12 @@ theorem sig_leafIndex :
   exact this
 
 /-- The signature's chain value `i` has the statement's chain value `i`'s bytes. -/
-theorem sig_chainValues (i : Fin 72) :
+theorem sig_chainValues (i : Fin 80) :
     valueBytesOf ((LeanXmss.Signature.fields ⟨sig⟩).chainValues i) =
       (LeanXmss.Signature.chainValues ⟨sig⟩)[i.val]'(by simp [LeanXmss.Signature.chainValues, chunks,
         LeanXmss.chainCount]) := by
   obtain ⟨⟨l⟩, hl⟩ := sig
-  have hs : l.length = 1894 := by simpa using hl
+  have hs : l.length = 2264 := by simpa using hl
   have hi := i.isLt
   simp only [LeanXmss.Signature.fields, HashSig.digestsOfPayload, Vector.toList,
     LeanXmss.Signature.chainValues, chunks, List.getElem_map, List.getElem_range]
@@ -312,7 +312,7 @@ theorem sig_path :
     (List.ofFn fun j ↦ valueBytesOf ((LeanXmss.Signature.fields ⟨sig⟩).authenticationPath j)) =
       LeanXmss.Signature.path ⟨sig⟩ := by
   obtain ⟨⟨l⟩, hl⟩ := sig
-  have hs : l.length = 1894 := by simpa using hl
+  have hs : l.length = 2264 := by simpa using hl
   apply List.ext_getElem (by simp [LeanXmss.Signature.path, chunks, LeanXmss.logLifetime,
     LeanXmss.logLifetime])
   intro j h1 h2
@@ -337,7 +337,7 @@ recovered chains' bytes. -/
 theorem ends_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
     (digits : LeanXmss.ChainIndex → HashSig.WinternitzDigit)
     (values : LeanXmss.ChainIndex → HashSig.Digest) (x : List Nat) (vals : List (List UInt8))
-    (hv : vals.length = 72) (hx : ∀ i : LeanXmss.ChainIndex, x.getD i 0 = (digits i).val)
+    (hv : vals.length = 80) (hx : ∀ i : LeanXmss.ChainIndex, x.getD i 0 = (digits i).val)
     (hvals : ∀ i : LeanXmss.ChainIndex, vals[i.val]'(by rw [hv]; exact i.isLt) = valueBytesOf (values i)) :
     (vals.zipIdx.map fun v ↦ HashSig.chain (valueBytesOf P) 0 0 key.val v.2 v.1 (x.getD v.2 0)
       (LeanXmss.chainLength - 1)).flatten =
@@ -346,7 +346,7 @@ theorem ends_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
   congr 1
   apply List.ext_getElem (by rw [List.length_map, List.length_ofFn, List.length_zipIdx, hv])
   intro i h1 h2
-  have hi : i < 72 := by rw [List.length_ofFn] at h2; exact h2
+  have hi : i < 80 := by rw [List.length_ofFn] at h2; exact h2
   simp only [List.getElem_map, List.getElem_ofFn, List.getElem_zipIdx, Nat.zero_add]
   rw [hx ⟨i, hi⟩, hvals ⟨i, hi⟩]
   have hd : (digits ⟨i, hi⟩).val < 4 := (digits ⟨i, hi⟩).isLt
@@ -358,10 +358,10 @@ theorem ends_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
   exact this.symm
 
 private theorem leaf_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
-    (digits : Fin 72 → Fin 4) (values : Fin 72 → HashSig.Digest) (x : List Nat)
-    (vals : List (List UInt8)) (hv : vals.length = 72)
-    (hx : ∀ i : Fin 72, x.getD i 0 = (digits i).val)
-    (hvals : ∀ i : Fin 72, vals[i.val]'(by omega) = valueBytesOf (values i)) :
+    (digits : Fin 80 → Fin 4) (values : Fin 80 → HashSig.Digest) (x : List Nat)
+    (vals : List (List UInt8)) (hv : vals.length = 80)
+    (hx : ∀ i : Fin 80, x.getD i 0 = (digits i).val)
+    (hvals : ∀ i : Fin 80, vals[i.val]'(by omega) = valueBytesOf (values i)) :
     valueBytesOf (Id.run (LeanXmss.Fields.leafHash (m := Id) keccakF1600 P key
       (fun i ↦ Id.run (LeanXmss.Fields.recoverChain (m := Id) keccakF1600 P key i
         (digits i) (values i))))) =
@@ -374,20 +374,20 @@ private theorem leaf_eq (P : HashSig.PublicParameter) (key : LeanXmss.LeafIndex)
   exact (ends_eq P key digits values x vals hv hx hvals).symm
 
 private theorem digitSum_eq (d : List UInt8) (hd : d.length = 32) :
-    HashSig.digitSum (HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) : LeanXmss.Encoding) =
-      (base2b d 2 72).sum := by
+    HashSig.digitSum (HashSig.digestDigits (BitVec.ofNat 160 (ofLittleEndian d)) : LeanXmss.Encoding) =
+      (base2b d 2 80).sum := by
   rw [HashSig.digitSum]
   exact congrArg List.sum (digits_list d hd)
 
 /-- Digit `i` of FIPS 205's `base_2b` is the fields form's digit `i`. -/
 theorem digestDigits_getD (d : List UInt8) (hd : d.length = 32) (i : LeanXmss.ChainIndex) :
-    (base2b d 2 72).getD i 0 =
-      ((HashSig.digestDigits (BitVec.ofNat 144 (ofLittleEndian d)) : LeanXmss.Encoding) i).val := by
+    (base2b d 2 80).getD i 0 =
+      ((HashSig.digestDigits (BitVec.ofNat 160 (ofLittleEndian d)) : LeanXmss.Encoding) i).val := by
   rw [← digits_list d hd, List.getD_eq_getElem?_getD, List.getElem?_ofFn]
-  have hi : i.val < 72 := i.isLt
+  have hi : i.val < 80 := i.isLt
   simp only [hi, dite_true, Option.getD_some]
 
-private theorem xmss_verify_eq (pk m : Vector UInt8 36) (sig : Vector UInt8 1894) :
+private theorem xmss_verify_eq (pk m : Vector UInt8 40) (sig : Vector UInt8 2264) :
     LeanXmss.verify ⟨pk⟩ ⟨m⟩ ⟨sig⟩ = LeanXmss.verifyWithKeccak ⟨pk⟩ ⟨m⟩ ⟨sig⟩ := by
   generalize hF : LeanXmss.PublicKey.fields ⟨pk⟩ = F
   generalize hS : LeanXmss.Signature.fields ⟨sig⟩ = S
@@ -403,7 +403,6 @@ private theorem xmss_verify_eq (pk m : Vector UInt8 36) (sig : Vector UInt8 1894
     rw [← hF, ← hS]
     show Id.run (LeanXmss.Fields.verifyFields (m := Id) keccakF1600 _ _ _) = _
     unfold LeanXmss.Fields.verifyFields LeanXmss.Fields.otsLeaf
-    dsimp only
     simp only [Id.run_bind]
     generalize Id.run (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 _ _ _ _ _) = D
     cases hd : LeanXmss.Codeword.decode D with
@@ -423,13 +422,13 @@ private theorem xmss_verify_eq (pk m : Vector UInt8 36) (sig : Vector UInt8 1894
   have hdl : d.length = 32 := hd ▸ length_keccak _
   simp only [LeanXmss.Codeword.decode, LeanXmss.Codeword.Valid]
   rw [digitSum_eq d hdl]
-  simp only [show LeanXmss.chainCount = 72 from rfl, show LeanXmss.targetSum = 147 from rfl,
+  simp only [show LeanXmss.chainCount = 80 from rfl, show LeanXmss.targetSum = 160 from rfl,
     show LeanXmss.chainLength = 4 from rfl]
-  by_cases hv : (base2b d 2 72).sum = 147
+  by_cases hv : (base2b d 2 80).sum = 160
   · simp only [hv, ne_eq, not_true_eq_false, ite_false, ite_true]
     rw [decide_eq_valueBytesOf, treeFold_eq _ _ _ _ _ (Nat.le_refl 32),
       List.take_of_length_le (by simp), hp, hR,
-      leaf_eq F.parameter S.leafIndex _ S.chainValues (base2b d 2 72) _
+      leaf_eq F.parameter S.leafIndex _ S.chainValues (base2b d 2 80) _
         (by simp [LeanXmss.Signature.chainValues, chunks, LeanXmss.chainCount])
         (digestDigits_getD d hdl) (fun i ↦ (hc i).symm)]
   · simp only [hv, ne_eq, not_false_eq_true, ite_false, ite_true]

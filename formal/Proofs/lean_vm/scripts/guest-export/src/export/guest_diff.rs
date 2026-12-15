@@ -475,6 +475,15 @@ fn refusals(
         &call(std::slice::from_ref(&unread), &[], &[], None, None),
         InvalidChild,
     );
+    // The carried value changed: it is no longer the bytecode's at the carried point.
+    let mut defer = left.1.defer.clone();
+    defer.bytecode_value = defer.bytecode_value + F192::new(1, 0, 0);
+    let revalued = (left.0.clone(), AggregateProof { defer, proof: left.1.proof.clone() });
+    refused(
+        "child_value",
+        &call(std::slice::from_ref(&revalued), &[], &[], None, None),
+        InvalidChild,
+    );
     // The randomizer's first byte changed until the message digest is no codeword.
     let (pk, message, sig) = &xmss[0];
     let bad_xmss = (1..=u8::MAX)
@@ -498,6 +507,14 @@ fn refusals(
     refused(
         "xmss_signature",
         &call(&[], &[(*pk, *message, bad_xmss)], &[], None, None),
+        InvalidSignature,
+    );
+    // The last sibling changed: the digest stays a codeword, and the path misses the root.
+    let mut bytes = sig.to_bytes();
+    *bytes.last_mut().unwrap() ^= 1;
+    refused(
+        "xmss_path",
+        &call(&[], &[(*pk, *message, LeanXmssSignature::from_bytes(&bytes))], &[], None, None),
         InvalidSignature,
     );
     // The top layer's last sibling changed: the path misses the root.
