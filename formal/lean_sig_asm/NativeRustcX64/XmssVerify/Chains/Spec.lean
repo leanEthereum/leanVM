@@ -62,9 +62,9 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
   | n + 1, i, m, hin, _, hF, hK, hf, hax => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
-    -- `b11`, from the chain's end at `96`
+    -- `b11`, from the chain's end at `240`
     have hb11 : ∀ m2, r.Frame m2 → KeepRest r x ((List.range i).map (chainEnd r x)).flatten m2 →
-        ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 96) (chainEnd r x i) →
+        ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 240) (chainEnd r x i) →
         Eventually (step1 Host.exe)
           (fun st ↦ st.pc = r.pc b45Offset ∧
             r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m2, r.pc b11Offset⟩ :=
@@ -76,11 +76,11 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
           by_cases h : i + 1 = 80
           · simp only [h, ↓reduceIte]
             rw [h] at k3'
-            refine .done _ ⟨rfl, ?_, f3, k3'.1, ⟨g3.2.2, k3'.2.1, k3'.2.2.1⟩, k3'.2.2.2.1, ?_⟩
+            refine .done _ ⟨rfl, ?_, f3, k3'.1, k3'.2.2.2.2, k3'.2.1, g3.2.2.2, ?_⟩
             · rw [chainEnds_eq]
               exact length_ends r x (le_refl _)
             · rw [chainEnds_eq]
-              exact k3'.2.2.2.2.2
+              exact k3'.2.2.2.1
           · simp only [h, ↓reduceIte]
             exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) f3 k3' g3 a3
     refine seg_b12 hp hpre hx hi (by omega) hF hK hf hax
@@ -104,8 +104,8 @@ open Chains in
 /-- **Region 4 on x86-64, the chains**: from `AtChains x` at `b12` to
 `AtLeaf (chainEnds r.pp r.e x r.sig.chainValues)` at `b45`. -/
 public theorem chains_spec [Host] : ChainsSpec := by
-  intro x r hp hc hpre m ⟨hx, hF, hI, h12e, hdig, h0, h13, h15, hbp, h12⟩
+  intro x r hp hc hpre m ⟨hx, hF, hI, hCar, h12e, hdig, h0, h13, h12, hbp, h15⟩
   exact chains_loop hp hc hpre hx 80 0 rfl (by decide) hF
-    ⟨hI, h12e, hdig, fun _ h ↦ absurd h (by simp)⟩ ⟨hbp, h12, h13, h15⟩ h0
+    ⟨hI, h12e, hdig, fun _ h ↦ absurd h (by simp), hCar⟩ ⟨hbp, h12, h13, h15⟩ h0
 
 end NativeRustcX64.XmssVerifyProof

@@ -165,18 +165,21 @@ omit [Labels] in
 theorem KeepRest.of_change {x E : List UInt8} (hx : x.length = 80) {m m' : MachineData}
     (hK : KeepRest r x E m) {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
     (hR : ∀ o, o < 6648 → ((12 ≤ o ∧ o < 16) ∨ (72 ≤ o ∧ o < 152) ∨ (160 ≤ o ∧ o < 200) ∨
-      (2736 ≤ o ∧ o < 2736 + E.length) ∨ (4336 ≤ o ∧ o < 6600)) → ¬R (r.off o))
+      (2736 ≤ o ∧ o < 2736 + E.length) ∨ (4336 ≤ o ∧ o < 6600) ∨ (276 ≤ o ∧ o < 280) ∨
+      (640 ≤ o ∧ o < 648)) → ¬R (r.off o))
     (hE : E.length ≤ 1600) : KeepRest r x E m' := by
-  obtain ⟨⟨i1, i2⟩, h12, hxa, hEa⟩ := hK
+  obtain ⟨⟨i1, i2⟩, h12, hxa, hEa, c640, c276⟩ := hK
   have hkb : ∀ {o : Nat} {bs : List UInt8}, ((12 ≤ o ∧ o + bs.length ≤ 16) ∨
       (72 ≤ o ∧ o + bs.length ≤ 152) ∨ (160 ≤ o ∧ o + bs.length ≤ 200) ∨
-      (2736 ≤ o ∧ o + bs.length ≤ 2736 + E.length) ∨ (4336 ≤ o ∧ o + bs.length ≤ 6600)) →
+      (2736 ≤ o ∧ o + bs.length ≤ 2736 + E.length) ∨ (4336 ≤ o ∧ o + bs.length ≤ 6600) ∨
+      (276 ≤ o ∧ o + bs.length ≤ 280) ∨ (640 ≤ o ∧ o + bs.length ≤ 648)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun {o} {bs} ho h ↦
     bytesAt_of_sameOutside h hout fun i hi hp ↦ by
       rw [Run.off_add] at hp
       exact hR (o + i) (by omega) (by omega) hp
-  refine ⟨⟨hkb ?_ i1, hkb ?_ i2⟩, hkb ?_ h12, hkb ?_ hxa, hkb ?_ hEa⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, length_be32, hx]) <;> omega
+  refine ⟨⟨hkb ?_ i1, hkb ?_ i2⟩, hkb ?_ h12, hkb ?_ hxa, hkb ?_ hEa, hkb ?_ c640, hkb ?_ c276⟩ <;>
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+      length_be32, hx]) <;> omega
 
 end
 
@@ -233,7 +236,7 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     (fun o ho hk hp ↦ hp.elim (r.not_inRange_off hpre (by decide) ho (by omega))
       (r.not_inRange_off hpre (by omega) ho (by omega))) (by omega)
   have hE' : BytesAt st.data.dmem (r.off 2736) (E ++ e) :=
-    BytesAt.cat hK1.2.2.2 (BytesAt.of_add_zero hslot) (by rw [hEl])
+    BytesAt.cat hK1.2.2.2.1 (BytesAt.of_add_zero hslot) (by rw [hEl])
   have hl : (Env.ofMachine m [(r.off 0, 2736), (r.off (2736 + 20 * i), 20)]).load 0 232 8 =
       BitVec.ofNat 64 i := load0_word hC.1
   have h0 : Run.RegIs st.data .rax (BitVec.ofNat 64 (i + 1)) := by
@@ -246,7 +249,7 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     rw [BitVec.ofNat_add]
   obtain ⟨f1, f2, f3, f4⟩ := hf
   refine pc_at (a := if i + 1 = 80 then r.pc b45Offset else r.pc b12Offset) ?_
-    (cont _ hF1 ⟨hK1.1, hK1.2.1, hK1.2.2.1, hE'⟩
+    (cont _ hF1 ⟨hK1.1, hK1.2.1, hK1.2.2.1, hE', hK1.2.2.2.2⟩
       ⟨regIs_same (reg_same hm1 rfl) f1, regIs_same (reg_same hm1 rfl) f2,
         regIs_same (reg_same hm1 rfl) f3, regIs_same (reg_same hm1 rfl) f4⟩ h0)
   rw [pc_cond hpc, labelAt r hp b45_in_code rfl]

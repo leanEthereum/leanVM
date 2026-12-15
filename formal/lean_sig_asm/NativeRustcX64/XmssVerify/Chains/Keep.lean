@@ -27,7 +27,7 @@ open LeanVM.Protocol.KeccakHash
 digits `x`, the ends so far `E`. -/
 def KeepRest (r : Run) (x E : List UInt8) (m : MachineData) : Prop :=
   r.Inputs m ∧ BytesAt m.dmem (r.off 12) (be32 r.e) ∧ BytesAt m.dmem (r.off 72) x ∧
-    BytesAt m.dmem (r.off 2736) E
+    BytesAt m.dmem (r.off 2736) E ∧ r.Carry m
 
 /-- Chain `i`'s spills: `i` and `5 i`. -/
 def ChainSp (r : Run) (i : Nat) (m : MachineData) : Prop :=
@@ -59,7 +59,7 @@ def Scratch (a n : Nat) : Prop := (304 ≤ a ∧ a + n ≤ 640) ∨ (1136 ≤ a 
 below the saved registers (or the slots below it) and off them. -/
 def restOK (S : SState) : Bool :=
   Run.frameWrites S && Run.noWriteIn S 12 4 && Run.noWriteIn S 72 80 && Run.noWriteIn S 160 40 &&
-    Run.noWriteIn S 2736 3864
+    Run.noWriteIn S 2736 3864 && Run.noWriteIn S 276 4 && Run.noWriteIn S 640 8
 
 /-- A block's literal state keeps the chain's spills and `be32 i`. -/
 def chainOK (S : SState) : Bool :=
@@ -167,21 +167,25 @@ theorem KeepRest.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     (hE : E.length ≤ 1600) {m m' : MachineData} (hK : KeepRest r x E m)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} (hm : Match (r.env m vars ret) S m')
     (hwf : (r.env m vars ret).WF) (hok : restOK S = true) : KeepRest r x E m' := by
-  obtain ⟨⟨i1, i2⟩, h12, hxa, hEa⟩ := hK
+  obtain ⟨⟨i1, i2⟩, h12, hxa, hEa, c640, c276⟩ := hK
   simp only [restOK, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨-, n0⟩, n1⟩, n2⟩, n3⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨-, n0⟩, n1⟩, n2⟩, n3⟩, n4⟩, n5⟩ := hok
   have hk : ∀ {o : Nat} {bs : List UInt8}, ((12 ≤ o ∧ o + bs.length ≤ 16) ∨
       (72 ≤ o ∧ o + bs.length ≤ 152)) ∨ ((160 ≤ o ∧ o + bs.length ≤ 200) ∨
-      (2736 ≤ o ∧ o + bs.length ≤ 6600)) →
+      (2736 ≤ o ∧ o + bs.length ≤ 6600)) ∨ ((276 ≤ o ∧ o + bs.length ≤ 280) ∨
+      (640 ≤ o ∧ o + bs.length ≤ 648)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦ by
     refine r.bytesAt_kept hpre hm hwf (by omega) h ?_
-    rcases ho with (ho | ho) | (ho | ho)
+    rcases ho with (ho | ho) | ((ho | ho) | (ho | ho))
     · exact noWriteIn_mono n0 (by omega) (by omega)
     · exact noWriteIn_mono n1 (by omega) (by omega)
     · exact noWriteIn_mono n2 (by omega) (by omega)
     · exact noWriteIn_mono n3 (by omega) (by omega)
-  refine ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, length_be32, hx]) <;> omega
+    · exact noWriteIn_mono n4 (by omega) (by omega)
+    · exact noWriteIn_mono n5 (by omega) (by omega)
+  refine ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa, hk ?_ c640, hk ?_ c276⟩ <;>
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+      length_be32, hx]) <;> omega
 
 /-- The chain's spills and `be32 i` through a block whose writes miss them. -/
 theorem ChainSp.of_block (hpre : r.Pre) {i : Nat} {m m' : MachineData}
@@ -210,7 +214,7 @@ theorem chainOK_of_keepOK {S : SState} (h : keepOK S = true) : chainOK S = true 
 omit [Labels] in
 theorem frameWrites_of_restOK {S : SState} (h : restOK S = true) : Run.frameWrites S = true := by
   simp only [restOK, Bool.and_eq_true] at h
-  exact h.1.1.1.1
+  exact h.1.1.1.1.1.1
 
 /-- **A block keeping RSP the base** keeps what chain `i`'s steps keep. -/
 theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
@@ -238,16 +242,17 @@ theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : Scratch a n)
     (hN : N ≤ finalizeStack) (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) :
     Keep r x E i m' := by
-  obtain ⟨hc, ⟨⟨i1, i2⟩, h12, hxa, hEa⟩, ⟨c1, c2⟩, c3⟩ := hK
+  obtain ⟨hc, ⟨⟨i1, i2⟩, h12, hxa, hEa, k640, k276⟩, ⟨c1, c2⟩, c3⟩ := hK
   unfold Scratch at ha
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 304 ∨
       (640 ≤ o ∧ o + bs.length ≤ 1136) ∨ (1480 ≤ o ∧ o + bs.length ≤ 6600) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h
   refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout,
-    ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa⟩,
+    ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa, hk ?_ k640, hk ?_ k276⟩,
     ⟨hk ?_ c1, hk ?_ c2⟩, hk ?_ c3⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_be32, hx]) <;> omega
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+      length_be32, hx]) <;> omega
 
 /-- The frame's bytes a call to scratch bytes kept, read off its `CallOut`. -/
 theorem kept_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
