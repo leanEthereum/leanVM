@@ -294,6 +294,40 @@ func TestKeyCopiesShareTheNativeKey(t *testing.T) {
 	vrfCopy.Close()
 }
 
+func TestNilHandlesFail(t *testing.T) {
+	var xmssKey *XmssSecretKey
+	var sphincsKey *SphincsSecretKey
+	var vrfKey *VrfKey
+	var aggregate *Aggregate
+	message := bytes40(0x42)
+	calls := map[string]func() error{
+		"XmssSecretKey.Bytes":      func() error { _, err := xmssKey.Bytes(); return err },
+		"XmssSecretKey.CacheBytes": func() error { _, err := xmssKey.CacheBytes(); return err },
+		"XmssSecretKey.PublicKey":  func() error { _, err := xmssKey.PublicKey(); return err },
+		"XmssSecretKey.LeafIndices": func() error {
+			_, _, err := xmssKey.LeafIndices()
+			return err
+		},
+		"XmssSecretKey.Sign":         func() error { _, err := xmssKey.Sign(message, 0); return err },
+		"SphincsSecretKey.Bytes":     func() error { _, err := sphincsKey.Bytes(); return err },
+		"SphincsSecretKey.PublicKey": func() error { _, err := sphincsKey.PublicKey(); return err },
+		"SphincsSecretKey.Sign":      func() error { _, err := sphincsKey.Sign(message); return err },
+		"VrfKey.CacheBytes":          func() error { _, err := vrfKey.CacheBytes(); return err },
+		"VrfKey.Root":                func() error { _, err := vrfKey.Root(); return err },
+		"VrfKey.Proof":               func() error { _, err := vrfKey.Proof(0); return err },
+		"Aggregate.Bytes":            func() error { _, err := aggregate.Bytes(); return err },
+	}
+	for name, call := range calls {
+		if err := call(); err == nil {
+			t.Errorf("%s on a nil receiver must fail", name)
+		}
+	}
+	xmssKey.Close()
+	sphincsKey.Close()
+	vrfKey.Close()
+	aggregate.Close()
+}
+
 func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 199)
 	if err != nil {
