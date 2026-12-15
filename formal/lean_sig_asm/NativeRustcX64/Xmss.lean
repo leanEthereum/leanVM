@@ -3,7 +3,13 @@ module
 public import NativeRustcX64.Rodata
 public import NativeRustcX64.Code.Xmss.XmssVerify.Names
 
-public import NativeRustcX64.XmssVerify.Basic
+public import NativeRustcX64.XmssVerify.End
+public import NativeRustcX64.XmssVerify.Parse.Spec
+public import NativeRustcX64.XmssVerify.Digest.Spec
+public import NativeRustcX64.XmssVerify.Codeword.Spec
+public import NativeRustcX64.XmssVerify.Chains.Spec
+public import NativeRustcX64.XmssVerify.Leaf.Spec
+public import NativeRustcX64.XmssVerify.Fold.Spec
 public import XmssAsm.Statement.Sizes
 public import Native.Xmss.Fields
 public import NativeRustcX64.Mem.Memcpy
@@ -191,7 +197,51 @@ theorem verify_correct
         finalState.data.df = initState.df)
       -- Entry machine state: registers and data memory `initState`, PC at `xmss_verify`.
       ⟨initState, label NativeRustcX64.Xmss.XmssVerify.entryLabel⟩ := by
-  sorry
+  have hnoVerify : Xmss.XmssVerify.code.all noZmmsDf = true := by decide +kernel
+  have hnoMemcpy : Common.Memcpy.code.all noZmmsDf = true := Common.Memcpy.code_noZmmsDf
+  have hnoMemset : Common.Memset.code.all noZmmsDf = true := Common.Memset.code_noZmmsDf
+  have hnoKeccakF : Common.KeccakF.code.all noZmmsDf = true := Common.KeccakF.code_noZmmsDf
+  have hnoUpdate : Common.Update.code.all noZmmsDf = true := Common.Update.code_noZmmsDf
+  have hnoFinalize : Common.Finalize.code.all noZmmsDf = true := Common.Finalize.code_noZmmsDf
+  have hnoHash : Common.Hash.code.all noZmmsDf = true := Common.Hash.code_noZmmsDf
+  have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
+  have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
+  have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
+  have hRet : retOf initState = retAddr := retOf_of_bytesAt_retAddr hRetAddr
+  have hrc : RcAt initState xmssStack := by
+    obtain ⟨hb, hw, ha⟩ := hRoundConsts
+    exact RcAt.of_table hb hw ha
+  obtain ⟨hpkb, hpkw, hpka⟩ := hPkBuf
+  obtain ⟨hmsgb, hmsgw, hmsga⟩ := hMsgBuf
+  obtain ⟨hsigb, hsigw, hsiga⟩ := hSigBuf
+  rw [hPkLen] at hpkw hpka
+  rw [hMsgLen] at hmsgw hmsga
+  rw [hSigLen] at hsigw hsiga
+  rename_i host
+  have hL : @instLabelsOfHost (stripZmmsDfHost host) = @instLabelsOfHost host :=
+    stripZmmsDfHost_labels host
+  have hpre : @Run.Pre
+      ⟨initState, pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen,
+        kVerify⟩ (@instLabelsOfHost (stripZmmsDfHost host)) :=
+    hL.symm ▸ ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga,
+      hsigb, hsigw, hsiga, hGotSlots⟩
+  have hstrip := @verify_correct_of (stripZmmsDfHost host) kVerify
+    (hVerify.toStripZmmsDf hnoVerify)
+    (@callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
+      _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
+      _ (hUpdate.toStripZmmsDf hnoUpdate) _ (hFinalize.toStripZmmsDf hnoFinalize)
+      _ (hHash.toStripZmmsDf hnoHash))
+    (@parse_spec (stripZmmsDfHost host))
+    (@digest_spec (stripZmmsDfHost host))
+    (@codeword_spec (stripZmmsDfHost host))
+    (@chains_spec (stripZmmsDfHost host))
+    (@leaf_spec (stripZmmsDfHost host))
+    (@fold_spec (stripZmmsDfHost host))
+    pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
+  have hlifted := Eventually.lift_stripZmmsDf hstrip
+  rw [hL, hRet, ← Native.XmssVerifier.verifyWithKeccak_mk] at hlifted
+  exact Eventually.mono hlifted fun st ⟨⟨h1, h2, h3, h4, h5⟩, hz, hd⟩ =>
+    ⟨h1, h2, h3, h4, h5, hz, hd⟩
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
