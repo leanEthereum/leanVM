@@ -1,3 +1,5 @@
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
 use lean_pq::{sphincs, vrf, xmss, Message};
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyValueError};
@@ -15,6 +17,20 @@ fn api_error(error: lean_pq::Error) -> PyErr {
         | lean_pq::Error::InvalidVrfCache => PyValueError::new_err(error.to_string()),
         _ => LeanPqError::new_err(error.to_string()),
     }
+}
+
+/// Runs `work` without the GIL, and reports a Rust panic as a `LeanPqError`, as the other bindings
+/// report one, not as pyo3's `PanicException`, a `BaseException` that `except Exception` misses.
+fn native<T: Send>(py: Python<'_>, work: impl FnOnce() -> T + Send) -> PyResult<T> {
+    py.detach(|| catch_unwind(AssertUnwindSafe(work)))
+        .map_err(|panic| {
+            let reason = panic
+                .downcast_ref::<String>()
+                .map(String::as_str)
+                .or_else(|| panic.downcast_ref::<&str>().copied())
+                .unwrap_or("");
+            LeanPqError::new_err(format!("lean-pq panicked: {reason}"))
+        })
 }
 
 fn fixed<const N: usize>(bytes: &[u8], name: &str) -> PyResult<[u8; N]> {
@@ -57,17 +73,17 @@ struct PyXmssSecretKey {
 #[pymethods]
 impl PyXmssSecretKey {
     #[classmethod]
-    fn generate(_cls: &Bound<'_, PyType>, py: Python<'_>) -> Self {
-        Self {
-            inner: py.detach(xmss::SecretKey::generate),
-        }
+    fn generate(_cls: &Bound<'_, PyType>, py: Python<'_>) -> PyResult<Self> {
+        Ok(Self {
+            inner: native(py, xmss::SecretKey::generate)?,
+        })
     }
 
     #[classmethod]
     fn from_seed(_cls: &Bound<'_, PyType>, py: Python<'_>, seed: &[u8]) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
-            inner: py.detach(move || xmss::SecretKey::from_seed(seed)),
+            inner: native(py, move || xmss::SecretKey::from_seed(seed))?,
         })
     }
 
@@ -81,8 +97,7 @@ impl PyXmssSecretKey {
     ) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
-            inner: py
-                .detach(move || xmss::SecretKey::pruned(seed, first..=last))
+            inner: native(py, move || xmss::SecretKey::pruned(seed, first..=last))?
                 .map_err(api_error)?,
         })
     }
@@ -90,9 +105,7 @@ impl PyXmssSecretKey {
     #[classmethod]
     fn from_bytes(_cls: &Bound<'_, PyType>, py: Python<'_>, data: &[u8]) -> PyResult<Self> {
         Ok(Self {
-            inner: py
-                .detach(|| xmss::SecretKey::from_bytes(data))
-                .map_err(api_error)?,
+            inner: native(py, || xmss::SecretKey::from_bytes(data))?.map_err(api_error)?,
         })
     }
 
@@ -107,9 +120,10 @@ impl PyXmssSecretKey {
         let seed = fixed(seed, "seed")?;
         let public_key = xmss_public_key(public_key)?;
         Ok(Self {
-            inner: py
-                .detach(move || xmss::SecretKey::from_cache_bytes(seed, &public_key, cache))
-                .map_err(api_error)?,
+            inner: native(py, move || {
+                xmss::SecretKey::from_cache_bytes(seed, &public_key, cache)
+            })?
+            .map_err(api_error)?,
         })
     }
 
@@ -139,9 +153,7 @@ impl PyXmssSecretKey {
         leaf_index: xmss::LeafIndex,
     ) -> PyResult<Bound<'py, PyBytes>> {
         let message = self::message(message)?;
-        let signature = py
-            .detach(|| self.inner.sign(&message, leaf_index))
-            .map_err(api_error)?;
+        let signature = native(py, || self.inner.sign(&message, leaf_index))?.map_err(api_error)?;
         Ok(PyBytes::new(py, &signature.to_bytes()))
     }
 }
@@ -154,26 +166,24 @@ struct PySphincsSecretKey {
 #[pymethods]
 impl PySphincsSecretKey {
     #[classmethod]
-    fn generate(_cls: &Bound<'_, PyType>, py: Python<'_>) -> Self {
-        Self {
-            inner: py.detach(sphincs::SecretKey::generate),
-        }
+    fn generate(_cls: &Bound<'_, PyType>, py: Python<'_>) -> PyResult<Self> {
+        Ok(Self {
+            inner: native(py, sphincs::SecretKey::generate)?,
+        })
     }
 
     #[classmethod]
     fn from_seed(_cls: &Bound<'_, PyType>, py: Python<'_>, seed: &[u8]) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
-            inner: py.detach(move || sphincs::SecretKey::from_seed(seed)),
+            inner: native(py, move || sphincs::SecretKey::from_seed(seed))?,
         })
     }
 
     #[classmethod]
     fn from_bytes(_cls: &Bound<'_, PyType>, py: Python<'_>, data: &[u8]) -> PyResult<Self> {
         Ok(Self {
-            inner: py
-                .detach(|| sphincs::SecretKey::from_bytes(data))
-                .map_err(api_error)?,
+            inner: native(py, || sphincs::SecretKey::from_bytes(data))?.map_err(api_error)?,
         })
     }
 
@@ -188,7 +198,7 @@ impl PySphincsSecretKey {
 
     fn sign<'py>(&self, py: Python<'py>, message: &[u8]) -> PyResult<Bound<'py, PyBytes>> {
         let message = self::message(message)?;
-        let signature = py.detach(|| self.inner.sign(&message));
+        let signature = native(py, || self.inner.sign(&message))?;
         Ok(PyBytes::new(py, &signature.to_bytes()))
     }
 }
@@ -204,7 +214,7 @@ impl PyVrfKey {
     fn from_seed(_cls: &Bound<'_, PyType>, py: Python<'_>, seed: &[u8]) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
-            inner: py.detach(move || vrf::Key::new(seed)),
+            inner: native(py, move || vrf::Key::new(seed))?,
         })
     }
 
@@ -218,9 +228,7 @@ impl PyVrfKey {
     ) -> PyResult<Self> {
         let seed = fixed(seed, "seed")?;
         Ok(Self {
-            inner: py
-                .detach(move || vrf::Key::pruned(seed, first..=last))
-                .map_err(api_error)?,
+            inner: native(py, move || vrf::Key::pruned(seed, first..=last))?.map_err(api_error)?,
         })
     }
 
@@ -235,8 +243,7 @@ impl PyVrfKey {
         let seed = fixed(seed, "seed")?;
         let root = fixed(root, "root")?;
         Ok(Self {
-            inner: py
-                .detach(move || vrf::Key::from_cache_bytes(seed, &root, cache))
+            inner: native(py, move || vrf::Key::from_cache_bytes(seed, &root, cache))?
                 .map_err(api_error)?,
         })
     }
@@ -250,7 +257,7 @@ impl PyVrfKey {
     }
 
     fn proof<'py>(&self, py: Python<'py>, slot: vrf::Slot) -> PyResult<Bound<'py, PyBytes>> {
-        let proof = py.detach(|| self.inner.proof(slot)).map_err(api_error)?;
+        let proof = native(py, || self.inner.proof(slot))?.map_err(api_error)?;
         Ok(PyBytes::new(py, proof.as_flattened()))
     }
 }
@@ -286,9 +293,10 @@ impl PyAggregate {
     ) -> PyResult<Self> {
         let (xmss_claims, sphincs_claims) = claim_lists(&xmss_claims, &sphincs_claims)?;
         Ok(Self {
-            inner: py
-                .detach(|| lean_pq::Aggregate::from_bytes(data, &xmss_claims, &sphincs_claims))
-                .map_err(api_error)?,
+            inner: native(py, || {
+                lean_pq::Aggregate::from_bytes(data, &xmss_claims, &sphincs_claims)
+            })?
+            .map_err(api_error)?,
         })
     }
 
@@ -336,7 +344,7 @@ fn warm_memory(py: Python<'_>, bytes: &Bound<'_, PyInt>) -> PyResult<()> {
     let bytes = bytes.extract::<usize>().map_err(|_| {
         PyValueError::new_err(format!("bytes must be a non-negative integer, got {bytes}"))
     })?;
-    py.detach(|| lean_pq::warm_memory(bytes)).map_err(api_error)
+    native(py, || lean_pq::warm_memory(bytes))?.map_err(api_error)
 }
 
 #[pyfunction]
@@ -350,7 +358,7 @@ fn setup(py: Python<'_>, threads: Option<&Bound<'_, PyInt>>) -> PyResult<()> {
             ))
         })?,
     };
-    py.detach(|| lean_pq::setup(threads)).map_err(api_error)
+    native(py, || lean_pq::setup(threads))?.map_err(api_error)
 }
 
 #[pyfunction]
@@ -363,8 +371,7 @@ fn xmss_verify(
     let public_key = xmss_public_key(public_key)?;
     let message = self::message(message)?;
     let signature = xmss_signature(signature)?;
-    py.detach(|| public_key.verify(&message, &signature))
-        .map_err(api_error)
+    native(py, || public_key.verify(&message, &signature))?.map_err(api_error)
 }
 
 #[pyfunction]
@@ -377,8 +384,7 @@ fn sphincs_verify(
     let public_key = sphincs_public_key(public_key)?;
     let message = self::message(message)?;
     let signature = sphincs_signature(signature)?;
-    py.detach(|| public_key.verify(&message, &signature))
-        .map_err(api_error)
+    native(py, || public_key.verify(&message, &signature))?.map_err(api_error)
 }
 
 #[pyfunction]
@@ -387,8 +393,7 @@ fn vrf_verify(py: Python<'_>, root: &[u8], slot: u64, proof: &[u8]) -> PyResult<
     let proof: [u8; vrf::PROOF_LEN] = fixed(proof, "proof")?;
     let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
     let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
-    py.detach(|| vrf::verify(&root, slot, &proof))
-        .map_err(api_error)
+    native(py, || vrf::verify(&root, slot, &proof))?.map_err(api_error)
 }
 
 /// Claim lists, as `Aggregate::from_bytes` and `aggregate_only` take them.
@@ -455,12 +460,12 @@ fn aggregate(
             &sphincs_claims.unwrap_or_default(),
         )?)
     };
-    py.detach(|| match &only {
+    native(py, || match &only {
         None => lean_pq::aggregate(&children, &xmss, &sphincs),
         Some((xmss_claims, sphincs_claims)) => {
             lean_pq::aggregate_only(&children, &xmss, &sphincs, xmss_claims, sphincs_claims)
         }
-    })
+    })?
     .map(|inner| PyAggregate { inner })
     .map_err(api_error)
 }
