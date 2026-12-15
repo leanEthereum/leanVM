@@ -62,7 +62,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
   | n + 1, i, m, hin, _, hF, hK, hf, hax => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
-    -- `b11`, from the chain's end at `240`
+    -- `b11`, from the chain's end at `232`
     have hb11 : ∀ m2, r.Frame m2 → KeepRest r x ((List.range i).map (chainEnd r x)).flatten m2 →
         ChainSp r i m2 → Fixed r m2 → BytesAt m2.dmem (r.off 232) (chainEnd r x i) →
         Eventually (step1 Host.exe)

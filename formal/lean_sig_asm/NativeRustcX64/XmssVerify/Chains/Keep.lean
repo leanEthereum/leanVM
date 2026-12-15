@@ -5,8 +5,8 @@ public import NativeRustcX64.XmssVerify.Chains.Exec
 /-!
 # What the chains keep (x86-64)
 
-Through the chains the inputs, the leaf index's big-endian bytes at `12`, the digits at `72`, the fold's carried bytes (`Carry`: `640`, `276`) and
-the ends so far at `2736` stay (`KeepRest`); within chain `i`, its spills: `i` at `224`, `5 i` at
+Through the chains the inputs, the leaf index's big-endian bytes at `12`, the digits at `72`, the
+fold's carried words (`Carry`: `632`, `640`) and the ends so far at `2736` stay (`KeepRest`); within chain `i`, its spills: `i` at `224`, `5 i` at
 `256` (`ChainSp`), and within its steps `be32 i` at `264` too. `Keep`: those and the frame's
 invariant; `KeepC`: those at a call (RSP 8 below the base). A block whose writes miss the kept
 bytes keeps them (`keepOK`, decided on the literal state; `Keep.of_block`, `KeepC.of_block`); a
@@ -53,17 +53,17 @@ def Regs [Labels] (r : Run) (m : MachineData) (j : Nat) : Prop :=
   Run.RegIs m .rbx (BitVec.ofNat 64 j) ∧ Fixed r m
 
 /-- The frame's scratch bytes `a .. a + n` the steps' calls change. -/
-def Scratch (a n : Nat) : Prop := (304 ≤ a ∧ a + n ≤ 640) ∨ (1136 ≤ a ∧ a + n ≤ 1480)
+def Scratch (a n : Nat) : Prop := (296 ≤ a ∧ a + n ≤ 632) ∨ (1136 ≤ a ∧ a + n ≤ 1480)
 
 /-- A block's literal state keeps the kept bytes outside a chain's spills: its writes in the frame
 below the saved registers (or the slots below it) and off them. -/
 def restOK (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 12 4 && Run.noWriteIn S 72 80 && Run.noWriteIn S 160 40 &&
-    Run.noWriteIn S 2736 3864 && Run.noWriteIn S 276 4 && Run.noWriteIn S 640 8
+  Run.frameWrites S && Run.noWriteIn S 12 4 && Run.noWriteIn S 72 80 && Run.noWriteIn S 152 40 &&
+    Run.noWriteIn S 2736 3864 && Run.noWriteIn S 632 16
 
 /-- A block's literal state keeps the chain's spills and `be32 i`. -/
 def chainOK (S : SState) : Bool :=
-  Run.noWriteIn S 152 4 && Run.noWriteIn S 232 8 && Run.noWriteIn S 264 8
+  Run.noWriteIn S 264 4 && Run.noWriteIn S 224 8 && Run.noWriteIn S 256 8
 
 /-- A block's literal state keeps what the steps keep. -/
 def keepOK (S : SState) : Bool := restOK S && chainOK S
@@ -133,14 +133,14 @@ theorem bytes_bswap32 {x : BitVec 64} (hx : x.toNat < 256) :
     simp only [Nat.reducePow, Nat.reduceMul, Nat.pow_zero, Nat.div_one] <;> omega
 
 theorem length_sigMemR (r : Run) : (sigMem r.sig).length = 2264 :=
-  SigMemBytes.length_sigMem r.e r.sigB r.hsig
+  SigMemBytes.length_sigMem r.sigB r.hsig
 
 /-- Chain value `i` of the signature. -/
 theorem length_value (r : Run) {i : Nat} (hi : i < 80) :
     (r.sig.chainValues.getD i []).length = 20 := by
-  show ((Signature.fromBytes r.e r.sigB).chainValues.getD i []).length = 20
-  rw [← SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi]
-  simp [SigMemBytes.length_sigMem r.e r.sigB r.hsig]
+  show ((Signature.fromBytes r.sigB).chainValues.getD i []).length = 20
+  rw [← SigMemBytes.sigMem_chain r.sigB r.hsig hi]
+  simp [SigMemBytes.length_sigMem r.sigB r.hsig]
   omega
 
 /-- Chain value `i` in the frame, at `4976 + 20 i`. -/
@@ -148,8 +148,8 @@ theorem value_at {r : Run} {m : MachineData} (h : r.Inputs m) {i : Nat} (hi : i 
     BytesAt m.dmem (r.off (4976 + 20 * i)) (r.sig.chainValues.getD i []) := by
   have := BytesAt.slice h.2 (640 + 20 * i) 20
   rwa [Run.off_add, show 4336 + (640 + 20 * i) = 4976 + 20 * i by omega,
-    show r.sig = Signature.fromBytes r.e r.sigB from rfl,
-    SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi] at this
+    show r.sig = Signature.fromBytes r.sigB from rfl,
+    SigMemBytes.sigMem_chain r.sigB r.hsig hi] at this
 
 /-! ## Kept -/
 
@@ -169,22 +169,20 @@ theorem KeepRest.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     (hwf : (r.env m vars ret).WF) (hok : restOK S = true) : KeepRest r x E m' := by
   obtain ⟨⟨i1, i2⟩, h12, hxa, hEa, c640, c276⟩ := hK
   simp only [restOK, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨⟨⟨⟨-, n0⟩, n1⟩, n2⟩, n3⟩, n4⟩, n5⟩ := hok
+  obtain ⟨⟨⟨⟨⟨-, n0⟩, n1⟩, n2⟩, n3⟩, n4⟩ := hok
   have hk : ∀ {o : Nat} {bs : List UInt8}, ((12 ≤ o ∧ o + bs.length ≤ 16) ∨
-      (72 ≤ o ∧ o + bs.length ≤ 152)) ∨ ((160 ≤ o ∧ o + bs.length ≤ 200) ∨
-      (2736 ≤ o ∧ o + bs.length ≤ 6600)) ∨ ((276 ≤ o ∧ o + bs.length ≤ 280) ∨
-      (640 ≤ o ∧ o + bs.length ≤ 648)) →
+      (72 ≤ o ∧ o + bs.length ≤ 152)) ∨ ((152 ≤ o ∧ o + bs.length ≤ 192) ∨
+      (2736 ≤ o ∧ o + bs.length ≤ 6600)) ∨ (632 ≤ o ∧ o + bs.length ≤ 648) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦ by
     refine r.bytesAt_kept hpre hm hwf (by omega) h ?_
-    rcases ho with (ho | ho) | ((ho | ho) | (ho | ho))
+    rcases ho with (ho | ho) | ((ho | ho) | ho)
     · exact noWriteIn_mono n0 (by omega) (by omega)
     · exact noWriteIn_mono n1 (by omega) (by omega)
     · exact noWriteIn_mono n2 (by omega) (by omega)
     · exact noWriteIn_mono n3 (by omega) (by omega)
     · exact noWriteIn_mono n4 (by omega) (by omega)
-    · exact noWriteIn_mono n5 (by omega) (by omega)
   refine ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa, hk ?_ c640, hk ?_ c276⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes,
       length_be32, hx]) <;> omega
 
 /-- The chain's spills and `be32 i` through a block whose writes miss them. -/
@@ -214,7 +212,7 @@ theorem chainOK_of_keepOK {S : SState} (h : keepOK S = true) : chainOK S = true 
 omit [Labels] in
 theorem frameWrites_of_restOK {S : SState} (h : restOK S = true) : Run.frameWrites S = true := by
   simp only [restOK, Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1
+  exact h.1.1.1.1.1
 
 /-- **A block keeping RSP the base** keeps what chain `i`'s steps keep. -/
 theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
@@ -245,13 +243,13 @@ theorem Keep.of_call (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
   obtain ⟨hc, ⟨⟨i1, i2⟩, h12, hxa, hEa, k640, k276⟩, ⟨c1, c2⟩, c3⟩ := hK
   unfold Scratch at ha
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 296 ∨
-      (640 ≤ o ∧ o + bs.length ≤ 1136) ∨ (1480 ≤ o ∧ o + bs.length ≤ 6600) →
+      (632 ≤ o ∧ o + bs.length ≤ 1136) ∨ (1480 ≤ o ∧ o + bs.length ≤ 6600) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦
     r.bytesAt_of_call hpre hc (by omega) hN hout (by omega) (by omega) h
   refine ⟨r.frame_of_call hpre hc hS hsp (by omega) hN hout,
     ⟨⟨hk ?_ i1, hk ?_ i2⟩, hk ?_ h12, hk ?_ hxa, hk ?_ hEa, hk ?_ k640, hk ?_ k276⟩,
     ⟨hk ?_ c1, hk ?_ c2⟩, hk ?_ c3⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes,
       length_be32, hx]) <;> omega
 
 /-- The frame's bytes a call to scratch bytes kept, read off its `CallOut`. -/

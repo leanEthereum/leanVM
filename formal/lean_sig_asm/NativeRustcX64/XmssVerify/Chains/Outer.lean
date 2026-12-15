@@ -164,21 +164,20 @@ omit [Labels] in
 /-- **A change of the frame's bytes** where `R` says keeps the kept bytes, where `R` misses them. -/
 theorem KeepRest.of_change {x E : List UInt8} (hx : x.length = 80) {m m' : MachineData}
     (hK : KeepRest r x E m) {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
-    (hR : ∀ o, o < 6648 → ((12 ≤ o ∧ o < 16) ∨ (72 ≤ o ∧ o < 152) ∨ (160 ≤ o ∧ o < 200) ∨
-      (2736 ≤ o ∧ o < 2736 + E.length) ∨ (4336 ≤ o ∧ o < 6600) ∨ (276 ≤ o ∧ o < 280) ∨
-      (640 ≤ o ∧ o < 648)) → ¬R (r.off o))
+    (hR : ∀ o, o < 6648 → ((12 ≤ o ∧ o < 16) ∨ (72 ≤ o ∧ o < 152) ∨ (152 ≤ o ∧ o < 192) ∨
+      (2736 ≤ o ∧ o < 2736 + E.length) ∨ (4336 ≤ o ∧ o < 6600) ∨ (632 ≤ o ∧ o < 648)) → ¬R (r.off o))
     (hE : E.length ≤ 1600) : KeepRest r x E m' := by
   obtain ⟨⟨i1, i2⟩, h12, hxa, hEa, c640, c276⟩ := hK
   have hkb : ∀ {o : Nat} {bs : List UInt8}, ((12 ≤ o ∧ o + bs.length ≤ 16) ∨
-      (72 ≤ o ∧ o + bs.length ≤ 152) ∨ (160 ≤ o ∧ o + bs.length ≤ 200) ∨
+      (72 ≤ o ∧ o + bs.length ≤ 152) ∨ (152 ≤ o ∧ o + bs.length ≤ 192) ∨
       (2736 ≤ o ∧ o + bs.length ≤ 2736 + E.length) ∨ (4336 ≤ o ∧ o + bs.length ≤ 6600) ∨
-      (276 ≤ o ∧ o + bs.length ≤ 280) ∨ (640 ≤ o ∧ o + bs.length ≤ 648)) →
+      (632 ≤ o ∧ o + bs.length ≤ 648)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun {o} {bs} ho h ↦
     bytesAt_of_sameOutside h hout fun i hi hp ↦ by
       rw [Run.off_add] at hp
       exact hR (o + i) (by omega) (by omega) hp
   refine ⟨⟨hkb ?_ i1, hkb ?_ i2⟩, hkb ?_ h12, hkb ?_ hxa, hkb ?_ hEa, hkb ?_ c640, hkb ?_ c276⟩ <;>
-    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes, length_u32Bytes,
+    (try simp only [r.hpk, length_sigMemR, NativeRustc.length_wordBytes,
       length_be32, hx]) <;> omega
 
 end
@@ -309,9 +308,9 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     rw [split20 _ hv]
     exact BytesAt.cat q1 (BytesAt.cat q2 q3 (by simp [hv])) (by simp [hv])
   -- the spills
-  have h232 := frame_write_word hm1 (o := 224) (v := .reg .rax) (w := i.toUInt64) (by decide)
+  have h224 := frame_write_word hm1 (o := 224) (v := .reg .rax) (w := i.toUInt64) (by decide)
     (by decide +kernel) hrax
-  have h264 := frame_write_word hm1 (o := 256) (v := five) (w := (5 * i).toUInt64) (by decide)
+  have h256 := frame_write_word hm1 (o := 256) (v := five) (w := (5 * i).toUInt64) (by decide)
     (by decide +kernel) hfive
   have hF1 := Run.Frame.of_match r hpre hF hm1 hwf rfl (by decide +kernel)
   have hK1 := hK.of_block hpre hx hE hm1 hwf (by decide +kernel)
@@ -348,7 +347,7 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   rw [hcond, labelAt r hp b11_in_code rfl] at hpc'
   by_cases hd : 2 < (x.getD i 0).toNat
   · simp only [hd, decide_true, ↓reduceIte] at hpc'
-    exact pc_at hpc' (c11 hd _ hF1 hK1 ⟨h232, h264⟩ hf1 hcell)
+    exact pc_at hpc' (c11 hd _ hF1 hK1 ⟨h224, h256⟩ hf1 hcell)
   · simp only [hd, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc'
     refine pc_at (a := r.pc b13Offset) (hpc'.trans rfl) ?_
     -- `b13`: `be32 i` at `152`
@@ -356,26 +355,26 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     have hm2 := match_frameS hpre hF1 (ret := 0) (k := []) trivial
     refine blk r hp b13_in_code (List.cons_ne_nil _ _) run_b13 hwf2 (fun _ h ↦ nomatch h) hm2
       fun st2 hm3 hpc2 ↦ ?_
-    have h152 := frame_write_val hm3 (o := 264) (n := 4)
+    have h264 := frame_write_val hm3 (o := 264) (n := 4)
       (v := .un .trunc .W32 (.un .bswap .W32 (.load 0 224 8))) (by decide) (by decide +kernel)
     have e152 : (List.range 4).map (byteOf ((Sym.un .trunc .W32 (.un .bswap .W32
         (.load 0 224 8))).eval (r.env st.data))) = be32 i.toUInt32 := by
       show (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32
         ((Sym.load 0 224 8).eval (r.env st.data))))) = _
-      rw [load_word h232, toBitVec_toUInt64,
+      rw [load_word h224, toBitVec_toUInt64,
         bytes_bswap32 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (by omega)]
-    rw [e152] at h152
+    rw [e152] at h264
     have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
         (h : BytesAt st.data.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
       r.bytesAt_kept hpre hm3 hwf2 ho h hn
     have hK2 : Keep r x E i st2.data :=
       ⟨Run.Frame.of_match r hpre hF1 hm3 hwf2 rfl (by decide +kernel),
         hK1.of_block hpre hx hE hm3 hwf2 (by decide +kernel),
-        ⟨kept (by simp [NativeRustc.length_wordBytes]) h232
+        ⟨kept (by simp [NativeRustc.length_wordBytes]) h224
           (by rw [NativeRustc.length_wordBytes]; decide +kernel),
-        kept (by simp [NativeRustc.length_wordBytes]) h264
-          (by rw [NativeRustc.length_wordBytes]; decide +kernel)⟩, h152⟩
+        kept (by simp [NativeRustc.length_wordBytes]) h256
+          (by rw [NativeRustc.length_wordBytes]; decide +kernel)⟩, h264⟩
     refine pc_at (a := r.pc b14Offset) (hpc2.trans rfl) (c14 (by omega) _ hK2
       ⟨regIs_reg hm3 rfl hbx, regIs_reg hm3 rfl hf1.1, regIs_reg hm3 rfl hf1.2.1,
         regIs_reg hm3 rfl hf1.2.2.1, regIs_reg hm3 rfl hf1.2.2.2⟩
