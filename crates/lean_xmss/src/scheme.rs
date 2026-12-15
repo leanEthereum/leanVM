@@ -158,14 +158,14 @@ impl LeanXmssExpandedSecretKey {
         if leaves.is_empty() {
             return None;
         }
-        let (public_param, sk_prf) = key_values(key_seed, &leaves);
+        let (public_param, mut sk_prf) = key_values(key_seed, &leaves);
         let tree = match cached {
-            None => Tree::build(&public_param, key_seed, leaves),
+            None => Some(Tree::build(&public_param, key_seed, leaves)),
             // The public parameter first: another seed or range is refused before the level is hashed.
-            Some((public_key, _)) if public_key.public_param != public_param => return None,
-            Some((_, cached)) => Tree::load(&public_param, key_seed, leaves, cached)?,
+            Some((public_key, _)) if public_key.public_param != public_param => None,
+            Some((_, cached)) => Tree::load(&public_param, key_seed, leaves, cached),
         };
-        Some(Self {
+        let key = tree.map(|tree| Self {
             key_seed: *key_seed,
             sk_prf,
             public_key: LeanXmssPublicKey {
@@ -173,7 +173,10 @@ impl LeanXmssExpandedSecretKey {
                 public_param,
             },
             tree,
-        })
+        });
+        // Only the key, if any, keeps `SK.prf`.
+        wipe(&mut sk_prf);
+        key
     }
 
     /// A key over `leaf_indices` only, for testnets and custom setups: unless they are every leaf
@@ -201,8 +204,7 @@ impl LeanXmssExpandedSecretKey {
         let (first, rest) = bytes.split_first_chunk()?;
         let (last, cached) = rest.split_first_chunk()?;
         let leaves = LeafIndex::from_le_bytes(*first)..=LeafIndex::from_le_bytes(*last);
-        let sk = Self::new(key_seed, leaves, Some((public_key, cached)))?;
-        (sk.public_key == *public_key).then_some(sk)
+        Self::new(key_seed, leaves, Some((public_key, cached))).filter(|sk| sk.public_key == *public_key)
     }
 
     pub fn public_key(&self) -> LeanXmssPublicKey {
