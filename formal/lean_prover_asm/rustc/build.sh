@@ -12,6 +12,12 @@
 # The compiler, its targets and its flags are those of `formal/lean_sig_asm/rustc/build.sh`, which says why each is
 # there: the toolchain of `formal/lean_sig_asm/rustc/rust-toolchain.toml`, plain rustc, every crate's metadata its
 # name, every path remapped, the baseline CPU without SIMD or floating-point registers.
+#
+# One flag more, on the entry crate alone: `-Z inline-mir=no`, an unstable option of the pinned compiler, which
+# `RUSTC_BOOTSTRAP=1` lets it take. rustc's MIR inliner otherwise copies `keccak256::keccak_f` into each caller of this
+# crate, `transcript_keccak_f` is the second caller that keeps LLVM from doing the same, and the Keccak-f proofs of `formal/lean_sig_asm` are about the function. Without the MIR inliner `keccak_f` is
+# a function of its own here, with the instructions of the one in `formal/lean_sig_asm/rustc/asm/signatures-*.s`
+# (`rustc/ingest/shared.py` compares them).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -51,7 +57,8 @@ build() {
       mkdir -p "$deps/$target"
       flags+=(-L dependency="$deps/$target" --out-dir "$deps/$target")
       rustc "${flags[@]}" --crate-type rlib --crate-name keccak256 -C metadata=keccak256 crates/keccak256/src/lib.rs
-      rustc "${flags[@]}" --crate-type staticlib --crate-name transcript -C metadata=transcript -C lto=fat \
+      RUSTC_BOOTSTRAP=1 rustc "${flags[@]}" -Z inline-mir=no \
+        --crate-type staticlib --crate-name transcript -C metadata=transcript -C lto=fat \
         --extern "keccak256=$deps/$target/libkeccak256.rlib" \
         --emit "link=$deps/$target/libtranscript.a,asm=$asm/transcript-$arch.s" formal/lean_prover_asm/rustc/transcript.rs
     )

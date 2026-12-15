@@ -28,6 +28,18 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     }
 }
 
+/// Permutes the 25 lanes at `a` by Keccak-f\[1600\]. With this second caller rustc keeps `keccak256::keccak_f` a
+/// function of its own, the one `formal/lean_sig_asm` proves, which the other entry points call.
+///
+/// # Safety
+/// `a` is non-null, aligned and writable over 25 words, does not wrap the address space, and is apart from the
+/// callee's stack.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn transcript_keccak_f(a: *mut [u64; 25]) {
+    // SAFETY: the caller supplies `a` holding 25 lanes, exclusively.
+    keccak256::keccak_f(unsafe { &mut *a })
+}
+
 /// Seeds the state at `fs` from the words of `iv` and `public_input`.
 ///
 /// # Safety
