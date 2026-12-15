@@ -25,7 +25,6 @@ package leanpq
 import "C"
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"runtime"
@@ -39,15 +38,15 @@ const (
 
 	keyLen            = len(Claim{}.PublicKey)
 	claimRecordLen    = keyLen + len(Claim{}.Message)
-	xmssRecordLen     = claimRecordLen + 4 + len(XmssSignature{})
+	xmssRecordLen     = claimRecordLen + len(XmssSignature{})
 	sphincsRecordLen  = claimRecordLen + len(SphincsSignature{})
 	maxBufferLen      = 1<<31 - 1
 	nativeErrorFormat = "leanpq: native operation failed with status %d"
 )
 
-// XmssSignature is an encoded leanXMSS signature. Its bytes do not hold the leaf index it was made
-// at, which travels beside them.
-type XmssSignature [2260]byte
+// XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
+// made at, little-endian.
+type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
 type SphincsSignature [6772]byte
@@ -56,12 +55,10 @@ type SphincsSignature [6772]byte
 // bottom-up.
 type VrfProof [1188]byte
 
-// XmssSignedMessage is a leanXMSS signature over Message by PublicKey at LeafIndex, as input to
-// aggregation.
+// XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
 	PublicKey [40]byte
 	Message   [40]byte
-	LeafIndex uint32
 	Signature XmssSignature
 }
 
@@ -171,7 +168,7 @@ func WarmMemory(bytes int) error {
 
 func init() {
 	// Referenced, so linking another ABI revision fails here.
-	C.lpq_abi_2()
+	C.lpq_abi_3()
 }
 
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
@@ -292,8 +289,7 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 	return uint32(cFirst), uint32(cLast), err
 }
 
-// Sign signs message at leafIndex, which the signature's bytes do not hold. It fails if leafIndex is
-// outside the key's range.
+// Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
 func (key *XmssSecretKey) Sign(message [40]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
 	handle, release, err := key.state.acquire("leanXMSS secret key")
@@ -315,14 +311,12 @@ func (key *XmssSecretKey) Close() {
 	C.lpq_xmss_secret_key_destroy(key.state.take())
 }
 
-// XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey at
-// leafIndex.
-func XmssVerify(publicKey [40]byte, message [40]byte, leafIndex uint32, signature XmssSignature) error {
+// XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
+func XmssVerify(publicKey [40]byte, message [40]byte, signature XmssSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_xmss_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
 			arrayPointer(&message), C.size_t(len(message)),
-			C.uint32_t(leafIndex),
 			(*C.uint8_t)(unsafe.Pointer(&signature[0])), C.size_t(len(signature)),
 		)
 	})
@@ -538,7 +532,6 @@ func aggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphinc
 	for index := range xmss {
 		xmssRecords = append(xmssRecords, xmss[index].PublicKey[:]...)
 		xmssRecords = append(xmssRecords, xmss[index].Message[:]...)
-		xmssRecords = binary.LittleEndian.AppendUint32(xmssRecords, xmss[index].LeafIndex)
 		xmssRecords = append(xmssRecords, xmss[index].Signature[:]...)
 	}
 	sphincsRecords := make([]byte, 0, len(sphincs)*sphincsRecordLen)

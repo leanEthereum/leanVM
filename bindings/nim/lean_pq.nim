@@ -8,7 +8,7 @@
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-## signature's bytes do not hold its leaf index, which travels beside them. Fallible calls
+## signature's first four bytes are its leaf index, little-endian. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `LeanPqAggregate` are
@@ -29,7 +29,7 @@ const
   LeanPqPublicKeyLen* = 40
   LeanPqSeedLen* = 32
   XmssSecretKeyLen* = 32
-  XmssSignatureLen* = 2260
+  XmssSignatureLen* = 2264
   SphincsSecretKeyLen* = 32
   SphincsSignatureLen* = 6772
   VrfRootLen* = 36
@@ -49,10 +49,9 @@ type
   VrfProof* = array[VrfProofLen, byte]
 
   XmssSignedMessage* = object
-    ## A raw leanXMSS signature input to `LeanPqAggregate.init`, with the leaf index it was made at.
+    ## A raw leanXMSS signature input to `LeanPqAggregate.init`.
     publicKey*: XmssPublicKey
     message*: LeanPqMessage
-    leafIndex*: uint32
     signature*: XmssSignature
 
   SphincsSignedMessage* = object
@@ -91,9 +90,7 @@ type
     ## A verified proof that each listed public key signed its message.
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
-# The bridge reads a record's leaf index little-endian.
 static:
-  doAssert cpuEndian == littleEndian
   doAssert sizeof(XmssSignedMessage) == 2344
   doAssert sizeof(SphincsSignedMessage) == 6852
   doAssert sizeof(LeanPqClaim) == 80
@@ -289,7 +286,6 @@ proc sign*(
     key: XmssSecretKey, message: LeanPqMessage, leafIndex: uint32
 ): Result[XmssSignature, string] =
   ## Never sign two different messages at the same `leafIndex`. Fails outside the key's range.
-  ## The signature's bytes do not hold `leafIndex`: keep it beside them.
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeySign(
@@ -303,14 +299,12 @@ proc close*(key: XmssSecretKey) =
     key.handle = nil
 
 proc xmssVerify*(
-    publicKey: XmssPublicKey, message: LeanPqMessage, leafIndex: uint32,
-    signature: XmssSignature
+    publicKey: XmssPublicKey, message: LeanPqMessage, signature: XmssSignature
 ): bool =
-  ## Whether `signature` is `publicKey`'s leanXMSS signature of `message` at `leafIndex`.
+  ## Whether `signature` is `publicKey`'s leanXMSS signature of `message`.
   lpqXmssVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
-    leafIndex,
     addr signature[0], csize_t(signature.len)) == LpqOk
 
 ##############################################################

@@ -49,11 +49,10 @@ proc main() =
     xmssKey = XmssSecretKey.fromSeedPruned(seed, 0, 1023).expect("key") # a testnet key: fromSeed(seed) is the specification's
     xmssPublicKey = xmssKey.publicKey().expect("public key")
     xmssSignature = xmssKey.sign(message, 7).expect("signature")
-  doAssert xmssVerify(xmssPublicKey, message, 7, xmssSignature)
-  doAssert not xmssVerify(xmssPublicKey, message, 8, xmssSignature)
+  doAssert xmssVerify(xmssPublicKey, message, xmssSignature)
   var otherMessage = message
   otherMessage[0] = 0x43
-  doAssert not xmssVerify(xmssPublicKey, otherMessage, 7, xmssSignature)
+  doAssert not xmssVerify(xmssPublicKey, otherMessage, xmssSignature)
 
   let
     sphincsKey = SphincsSecretKey.generate().expect("key")
@@ -75,7 +74,7 @@ main()
 ```
 
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.toBytes()` and never sign two different messages at the same index.
-- Public keys and messages are 40 bytes; signatures are 2260 (`XmssSignature`) or 6772 (`SphincsSignature`) bytes. A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `xmssVerify` and as `leafIndex` in each `XmssSignedMessage`: a literal that leaves `leafIndex` out compiles, and the zero value is leaf 0.
+- Public keys and messages are 40 bytes; signatures are 2264 (`XmssSignature`) or 6772 (`SphincsSignature`) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first .. last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.
@@ -92,7 +91,7 @@ With the keys and signatures above:
 let
   leaf = LeanPqAggregate.init(
     xmss = [XmssSignedMessage(
-      publicKey: xmssPublicKey, message: message, leafIndex: 7, signature: xmssSignature)],
+      publicKey: xmssPublicKey, message: message, signature: xmssSignature)],
     sphincs = [SphincsSignedMessage(
       publicKey: sphincsPublicKey, message: message, signature: sphincsSignature)],
   ).expect("leaf")
