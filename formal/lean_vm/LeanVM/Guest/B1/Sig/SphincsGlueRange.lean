@@ -108,16 +108,6 @@ theorem spg_y_limb {e : E} (h : IsInK e) : (y * e).limb 1 = e.limb 0 := by
   rw [spy_mul]
   rfl
 
-/-- **A `range_row`'s bounds**: its cell `2`'s high limb is below `2^16` and cell `5`'s low limb has
-zero low `16` bits. -/
-theorem spg_rangeRow {r : ℕ} {ua ub u16 u48 : Tm SphName} {t s : E} (h16 : u16.eval ρ = y * t)
-    (h48 : u48.eval ρ = word (2 ^ 16) 0 * s) (h : (spRangeRow r ua ub u16 u48).Sat rd ρ) :
-    ((y * t).limb 1).lane >>> 16 = 0 ∧ ((word (2 ^ 16) 0 * s).limb 0).lane &&& 0xFFFF = 0 := by
-  have := rangeRow_facts (ua := ua.eval ρ) (ub := ub.eval ρ) (u16 := t) (u48 := s) (by
-    convert h.2.2 using 3
-    simp [valWords, zeroRun, Tm.eval, h16, h48, word_zero])
-  exact ⟨this.2.2.1, this.2.2.2.1⟩
-
 /-- **The rows' bounds on the edges**: `edges[3]`, `edges[5]` and `edges[7]` are below `2^16` in
 their low limb, and `edges[1]` is below `2^48`. -/
 theorem spg_rows (h : Cmd.SatList rd ρ spRangeRows) (hK : ∀ k, 1 ≤ k → k ≤ 7 → IsInK (ρ (.edge k))) :
@@ -125,12 +115,11 @@ theorem spg_rows (h : Cmd.SatList rd ρ spRangeRows) (hK : ∀ k, 1 ≤ k → k 
       ((ρ (.edge 7)).limb 0).lane >>> 16 = 0) ∧ wnum (ρ (.edge 1)) < 2 ^ 48 := by
   simp only [spRangeRows, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
   obtain ⟨r0, r1, r2, -⟩ := h
+  obtain ⟨-, -, -, -, a0, b0⟩ := spRangeRow0_facts r0
+  obtain ⟨-, -, -, -, a1⟩ := spRangeRow_facts r1
+  obtain ⟨-, -, -, -, a2⟩ := spRangeRow_facts r2
+  simp only [Tm.eval] at a1 a2
   have e0 : ∀ (e : Tm SphName), (Tm.mul yTm e).eval ρ = y * e.eval ρ := fun e => by simp [Tm.eval, yW_eq]
-  have z16 : (kn 0 : Tm SphName).eval ρ = word (2 ^ 16) 0 * 0 := by simp [Tm.eval, word_zero]
-  obtain ⟨a0, b0⟩ := spg_rangeRow (e0 _) (s := ρ (.edge 1)) (by simp [Tm.eval, mul_comm]) r0
-  obtain ⟨a1, -⟩ := spg_rangeRow (e0 _) z16 r1
-  obtain ⟨a2, -⟩ := spg_rangeRow (e0 _) z16 r2
-  simp only [Tm.eval] at a0 a1 a2
   refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
   · rwa [spg_y_limb (hK 3 (by norm_num) (by norm_num))] at a0
   · rwa [spg_y_limb (hK 5 (by norm_num) (by norm_num))] at a1
@@ -143,7 +132,7 @@ theorem spg_rows (h : Cmd.SatList rd ρ spRangeRows) (hK : ∀ k, 1 ≤ k → k 
 theorem spg_edges_inK (h : Cmd.SatList rd ρ spInK) : IsInK (ρ (.edge 0)) ∧ ∀ k, 1 ≤ k → k ≤ 7 → IsInK (ρ (.edge k)) := by
   simp only [spInK, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at h
-  obtain ⟨⟨⟨-, -, -, j0⟩, h3⟩, h7⟩ := h
+  obtain ⟨⟨⟨-, -, j0⟩, h3⟩, h7⟩ := h
   refine ⟨j0, fun k hk1 hk7 => ?_⟩
   by_cases hk : k = 7
   · subst hk
