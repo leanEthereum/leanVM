@@ -10,7 +10,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
+- Correctness is proved for leanSPHINCS (in `lean_sphincs`), not for leanXMSS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
