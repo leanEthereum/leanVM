@@ -24,7 +24,7 @@ import LeanVM.Guest.B1.Common.Find
 runs of thirteen cells in its frame (`vt_addrs`): the bytecode share's last state at `.n 1647` (cells from
 the certificate's cell of `.n 1625`), which the first tail round absorbs from; the table sumcheck's first
 state at `.n 2422` (from `.n 2394`), the rounds loop's first record's state; and the state it returns, at
-`.n 7758` (from `.n 7727`). `vtLret`, `vtLfr`: those runs at a frame pointer; they fit the frame
+`.n 7875` (from `.n 7844`). `vtLret`, `vtLfr`: those runs at a frame pointer; they fit the frame
 (`Lift.RunsFit`) and lie apart when the certificate places them so (`VtRunsApart`).
 
 Its `126` calls: the `122` of its first `1700` statements (`vtPreA`) call functions placing nothing, the last
@@ -71,7 +71,7 @@ theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by d
 theorem vt_noLoadIte : vtPre.all noLoadIte = true := by decide +kernel
 
 /-- **`verify_tables`' three `frameAddr`s.** -/
-theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n 1647, .n 1625), (.n 2422, .n 2394), (.n 7758, .n 7727)] := by
+theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n 1647, .n 1625), (.n 2422, .n 2394), (.n 7875, .n 7844)] := by
   decide +kernel
 
 /-! ## The frame runs -/
@@ -83,13 +83,13 @@ def vtRunAt (cert : FnId → V → ℕ) (r fp : ℕ) : ℕ := fp + cert fn_idx% 
 def VtRunsApart (cert : FnId → V → ℕ) : Prop :=
   (cert fn_idx% «verify_tables» (.n 1625) + 13 ≤ cert fn_idx% «verify_tables» (.n 2394) ∨
       cert fn_idx% «verify_tables» (.n 2394) + 13 ≤ cert fn_idx% «verify_tables» (.n 1625)) ∧
-    (cert fn_idx% «verify_tables» (.n 1625) + 13 ≤ cert fn_idx% «verify_tables» (.n 7727) ∨
-      cert fn_idx% «verify_tables» (.n 7727) + 13 ≤ cert fn_idx% «verify_tables» (.n 1625)) ∧
-    (cert fn_idx% «verify_tables» (.n 2394) + 13 ≤ cert fn_idx% «verify_tables» (.n 7727) ∨
-      cert fn_idx% «verify_tables» (.n 7727) + 13 ≤ cert fn_idx% «verify_tables» (.n 2394))
+    (cert fn_idx% «verify_tables» (.n 1625) + 13 ≤ cert fn_idx% «verify_tables» (.n 7844) ∨
+      cert fn_idx% «verify_tables» (.n 7844) + 13 ≤ cert fn_idx% «verify_tables» (.n 1625)) ∧
+    (cert fn_idx% «verify_tables» (.n 2394) + 13 ≤ cert fn_idx% «verify_tables» (.n 7844) ∨
+      cert fn_idx% «verify_tables» (.n 7844) + 13 ≤ cert fn_idx% «verify_tables» (.n 2394))
 
 /-- The returned run: the final state `S'`. -/
-def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert 7727 fp, cellsList S')]
+def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert 7844 fp, cellsList S')]
 
 /-- The two other runs: the first tail round's state `S1`, the table sumcheck's first state `S2`. -/
 def vtLfr (cert : FnId → V → ℕ) (S1 S2 : KeccakState) (fp : ℕ) : Main.Layout :=
@@ -106,8 +106,8 @@ private theorem vt_run1647 : stmtsEqb [.atom (.frameAddr (.n 1647) (.n 1625 :: (
 private theorem vt_run2422 : stmtsEqb [.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2395 + i)))]
     ((vtPre.drop 2443).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_run7758 : stmtsEqb [.atom (.frameAddr (.n 7758) (.n 7727 :: (List.range 12).map fun i ↦ .n (7728 + i)))]
-    ((vtPre.drop 7398).take 1) = true := by rw [vtPre_drop]; decide +kernel
+private theorem vt_run7758 : stmtsEqb [.atom (.frameAddr (.n 7875) (.n 7844 :: (List.range 12).map fun i ↦ .n (7845 + i)))]
+    ((vtPre.drop 7500).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
@@ -161,7 +161,7 @@ theorem vtL_runs (σ : Val) (S' S1 S2 : KeccakState) (fp : ℕ) : ∀ i, RegionL
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vt_addrs_of {σ : Val} {fp : ℕ}
     (h : σ (.n 1647) = ptr (vtRunAt cert 1625 fp) ∧ σ (.n 2422) = ptr (vtRunAt cert 2394 fp) ∧
-      σ (.n 7758) = ptr (vtRunAt cert 7727 fp)) :
+      σ (.n 7875) = ptr (vtRunAt cert 7844 fp)) :
     ∀ q ∈ vtPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_tables» q.2)) := by
   rw [vt_addrs]
   simp only [List.mem_cons, List.not_mem_nil, or_false]

@@ -32,7 +32,7 @@ theorem upd_step {lbl : Label}
     (hmem0 : ∀ w ∈ S'.mem, w.r = 0 ∧ w.off + w.n ≤ 8)
     (hrbp : S'.reg .rbp = some (.ptr 0 200)) (hrsp : S'.reg .rsp = some (.ptr 0 0))
     (hrdi : S'.reg .rdi = some (.ptr 0 200)) {len : Nat} (hrdx : S'.reg .rdx = some (.lit len))
-    (hlen : len ≤ 36) {rsiSym : Sym} (hrsi : S'.reg .rsi = some rsiSym)
+    (hlen : len ≤ 40) {rsiSym : Sym} (hrsi : S'.reg .rsi = some rsiSym)
     (hat : S'.reg .rbx = some (.reg .rbx) ∧ S'.reg .r12 = some (.reg .r12) ∧
       S'.reg .r13 = some (.reg .r13) ∧ S'.reg .r14 = some (.reg .r14) ∧
       S'.reg .r15 = some (.reg .r15))

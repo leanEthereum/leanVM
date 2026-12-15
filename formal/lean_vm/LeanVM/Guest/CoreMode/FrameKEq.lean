@@ -23,7 +23,7 @@ namespace LeanVM.Guest.CoreMode.FK
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.CoreMode
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 open LeanVM.Prover.Exec (Hint)
-open LeanVM.Semantics (DerefMode)
+open LeanVM.Semantics (DerefMode placedCells keccakValueBytes)
 
 public section
 
@@ -601,9 +601,16 @@ theorem freshK_eq (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : freshK Fn A 
     simp only [freshK, freshF]
     cases f.place
     · rfl
-    · simp only [bhas_eq, FSt.hasW]
-      cases Bits.has A.w out <;> cases Bits.has Fn.fresh out <;> cases Bits.has A.w (out + 1) <;>
-        cases Bits.has Fn.fresh (out + 1) <;> rfl
+    · rename_i c
+      have hc : placedCells c = 2 ∨ placedCells c = 3 := by
+        have := c.isLt
+        simp only [placedCells, Semantics.placedCellsAt, keccakValueBytes]
+        omega
+      rcases hc with h | h <;> simp only [h, bhas_eq, FSt.hasW, List.range_succ, List.range_zero, List.nil_append,
+        List.all_append, List.all_cons, List.all_nil, Nat.add_zero, Bool.and_true] <;>
+        cases Bits.has A.w out <;> cases Bits.has Fn.fresh out <;> cases Bits.has A.w (out + 1) <;>
+        cases Bits.has Fn.fresh (out + 1) <;> cases Bits.has A.w (out + 2) <;> cases Bits.has Fn.fresh (out + 2) <;>
+        rfl
   | _ => rfl
 
 theorem offK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)

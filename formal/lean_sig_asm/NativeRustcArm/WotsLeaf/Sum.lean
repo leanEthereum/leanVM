@@ -8,10 +8,10 @@ public import NativeRustcArm.WotsLeaf.Places
 /-!
 # The digit sum
 
-`b1` computes the 36 digits' sum and spills the nibbles; it compares the sum with 340. On a
-mismatch the function writes the tag `0` (`b32`); otherwise `b2` stores the digits at `F + 148`,
-copies the key's layer, tree and leaf to `F + 124`, `F + 112` and `F + 108` and goes on to the
-chains' loop at `b4` (`enc_sum`). `Ready`: what the chains start from.
+`b1` computes the 40 digits' sum and spills the nibbles; it compares the sum with 375. On a
+mismatch the function writes the tag `0` (`b32`); otherwise `b2` stores the digits at `F + 144`,
+copies the key's layer, tree and leaf to `F + 132`, `F + 120` and `F + 116`, loads the signature's
+pointer and goes on to the chains' loop at `b4` (`enc_sum`). `Ready`: what the chains start from.
 -/
 
 namespace NativeRustcArm.WotsLeaf
@@ -21,40 +21,38 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 @[expose] public section
 
 /-- The environment's regions of `b1` and `b2`: the frame and the key. -/
-def regsK (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2032), (keyA m0, 24)]
+def regsK (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2336), (keyA m0, 24)]
 
 /-- At the start of the chains' loop (`b4`, chain 0). -/
 structure Ready (m0 m : MachineData) : Prop where
   sp : m.regs.SP.toBitVec = frA m0
-  x10 : (m.regs.getXReg .X10).toBitVec = frA m0 + BitVec.ofNat 64 148
+  x8 : (m.regs.getXReg .X8).toBitVec = sigA m0
+  x10 : (m.regs.getXReg .X10).toBitVec = frA m0 + BitVec.ofNat 64 144
   x12 : (m.regs.getXReg .X12).toBitVec = BitVec.ofNat 64 0
-  x13 : (m.regs.getXReg .X13).toBitVec = BitVec.ofNat 64 18
-  x21 : (m.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 136
+  x13 : (m.regs.getXReg .X13).toBitVec = BitVec.ofNat 64 20
+  x20 : (m.regs.getXReg .X20).toBitVec = seedA m0
   x22 : (m.regs.getXReg .X22).toBitVec = frA m0 + BitVec.ofNat 64 384
-  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 832
-  x27 : (m.regs.getXReg .X27).toBitVec = frA m0 + BitVec.ofNat 64 184
-  x28 : (m.regs.getXReg .X28).toBitVec = frA m0 + BitVec.ofNat 64 1568
-  x29 : (m.regs.getXReg .X29).toBitVec = frA m0 + BitVec.ofNat 64 1936
-  c80 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 80) (wordB (outA m0))
-  c88 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 88) (wordB (sigA m0))
-  c128 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 128) (wordB (keyA m0))
-  c136 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 136) (wordB (seedA m0))
+  x26 : (m.regs.getXReg .X26).toBitVec = frA m0 + BitVec.ofNat 64 1872
+  x27 : (m.regs.getXReg .X27).toBitVec = BitVec.ofNat 64 136
+  x29 : (m.regs.getXReg .X29).toBitVec = frA m0 + BitVec.ofNat 64 2240
+  c96 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 96) (wordB (outA m0))
+  c104 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 104) (wordB (sigA m0))
   slots : ∀ p ∈ slotList, BytesAt m.dmem (frA m0 + BitVec.ofNat 64 p.1)
     (wordB (m0.regs.getXReg p.2).toBitVec)
-  c20 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 20) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
-  c8 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 8) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
-  c16 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 16) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
-  c124 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 124) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
-  c112 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 112) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
-  c108 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 108) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
-  digits : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 148) (digOf m0)
+  c12 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 12) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
+  c0 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 0) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
+  c8 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 8) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
+  c132 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 132) (layerW (keyOfMem m0.dmem (keyA m0)).layer)
+  c120 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 120) (Sphincs.be64 (keyOfMem m0.dmem (keyA m0)).tree)
+  c116 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 116) (Sphincs.be32 (keyOfMem m0.dmem (keyA m0)).leaf)
+  digits : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 144) (digOf m0)
   same : SameOutside m0.dmem m.dmem (ChgW m0)
   kept : Kept m0.dmem m.dmem
 
 /-- The frame's bytes `b1` and `b2` write. -/
 def Spill (m0 : MachineData) (p : BitVec 64) : Prop :=
-  InRange (frA m0 + BitVec.ofNat 64 24) 56 p ∨ InRange (frA m0 + BitVec.ofNat 64 96) 32 p ∨
-    InRange (frA m0 + BitVec.ofNat 64 148) 36 p
+  InRange (frA m0 + BitVec.ofNat 64 16) 80 p ∨ InRange (frA m0 + BitVec.ofNat 64 116) 20 p ∨
+    InRange (frA m0 + BitVec.ofNat 64 144) 40 p
 
 end
 
@@ -81,7 +79,7 @@ theorem wfK {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dm
   have hkn : NoWrap m0.regs.X2.toBitVec 24 := hpre.2.2.2.2.2.2.2.1
   have hks := g.ks
   refine Env.wf_of ⟨⟨fun i hi ↦ hk _ (hmap i hi), ?_⟩, ⟨fun i hi ↦ hk _ (hkm i hi), hkn⟩, trivial⟩ ?_
-  · show (frA m0).toNat + 2032 ≤ 2 ^ 64
+  · show (frA m0).toNat + 2336 ≤ 2 ^ 64
     omega
   · simp only [Env.ofMachine_regions, regsK, List.pairwise_cons, List.mem_cons, List.not_mem_nil,
       or_false, forall_eq, List.Pairwise.nil, and_true]
@@ -104,7 +102,7 @@ theorem writtenK {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}
   simp only [okW, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨hr, ho1⟩, ho2⟩, ho3⟩ := hok
   rw [hr] at hb
-  have hb' : (regsK m0)[0]? = some (frA m0, 2032) := rfl
+  have hb' : (regsK m0)[0]? = some (frA m0, 2336) := rfl
   have := Option.some.inj (hb.symm.trans hb')
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
   rcases ho3 with (ho3 | ⟨ho3, ho4⟩) | ho3
@@ -121,13 +119,13 @@ theorem writtenK {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState}
 omit [Labels] in
 /-- **Bytes kept** outside the spill ranges. -/
 theorem keep_spill {d d' : DataMem} {m0 : MachineData} {c : Nat} {bs : List UInt8}
-    (hF : (frA m0).toNat + 2032 ≤ 2 ^ 64) (hcl : c + bs.length ≤ 2032)
-    (hd : c + bs.length ≤ 24 ∨ (80 ≤ c ∧ c + bs.length ≤ 96) ∨ (128 ≤ c ∧ c + bs.length ≤ 148) ∨
+    (hF : (frA m0).toNat + 2336 ≤ 2 ^ 64) (hcl : c + bs.length ≤ 2336)
+    (hd : c + bs.length ≤ 16 ∨ (96 ≤ c ∧ c + bs.length ≤ 116) ∨ (136 ≤ c ∧ c + bs.length ≤ 144) ∨
       184 ≤ c)
     (hs : SameOutside d d' (Spill m0)) (h : BytesAt d (frA m0 + BitVec.ofNat 64 c) bs) :
     BytesAt d' (frA m0 + BitVec.ofNat 64 c) bs := by
   intro i hi
-  have hi' : c + i < 2032 := by omega
+  have hi' : c + i < 2336 := by omega
   have e : frA m0 + BitVec.ofNat 64 c + BitVec.ofNat 64 i = frA m0 + BitVec.ofNat 64 (c + i) :=
     addr_add_add _ _ _
   rw [e, hs]
@@ -163,7 +161,7 @@ theorem nib_u8 : ∀ n < 256,
 omit [Labels] in
 /-- **A digit** is the nibble of the digest byte it is. -/
 theorem digOf_getElem {m0 m : MachineData} (hd : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 184) (encOf m0))
-    {i : Nat} (hi : i < 36) (h : i < (digOf m0).length) :
+    {i : Nat} (hi : i < 40) (h : i < (digOf m0).length) :
     (digOf m0)[i] = UInt8.ofNat (nibVal (Env.ofMachine m (regsK m0)) (0, 184 + i / 2, i % 2 == 0)) := by
   have hlen : (encOf m0).length = 32 := length_hashBytes _
   have hb : envByte (Env.ofMachine m (regsK m0)) 0 (184 + i / 2) = (encOf m0).getD (i / 2) 0 := by
@@ -192,10 +190,10 @@ public section
 variable [Host] {k : Nat}
 
 omit [Host] in
-theorem slot_ge : ∀ q ∈ slotList, 1936 ≤ q.1 ∧ q.1 + 8 ≤ 2032 := by decide
+theorem slot_ge : ∀ q ∈ slotList, 2240 ≤ q.1 ∧ q.1 + 8 ≤ 2336 := by decide
 
 omit [Host] in
-theorem b1_ex : ∃ S E L, exec b1 s1 = some (S, .cond (.not (.cmp .eq .W64 E (.lit 340))) label_21) ∧
+theorem b1_ex : ∃ S E L, exec b1 s1 = some (S, .cond (.not (.cmp .eq .W64 E (.lit 375))) label_21) ∧
     sumNib E = some L ∧ L.Perm canon := by
   have h := b1_shape
   unfold b1Shape at h
@@ -221,27 +219,23 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
   have hs := g.s
   have hl := m0.regs.SP.toBitVec.isLt
   have e : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
-  have hFn : (frA m0).toNat + 2032 ≤ 2 ^ 64 := by omega
+  have hFn : (frA m0).toNat + 2336 ≤ 2 ^ 64 := by omega
   have hk : Kept m0.dmem m.dmem := hH.kept
   have hwf := wfK hpre hk
-  have hD : (digOf m0).length = 36 := by simp [digOf, Sphincs.digits]
+  have hD : (digOf m0).length = 40 := by simp [digOf, Sphincs.digits]
   have hm : Match (Env.ofMachine m (regsK m0)) s1 m := by
     refine match_ofMachine ⟨rfl, fun _ ↦ ?_, rfl, fun h ↦ Bool.noConfusion h, trivial⟩ ?_
-      ⟨?_, ?_, ?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
+      ⟨?_, trivial⟩ trivial trivial ⟨?_, trivial⟩
     · show (frA m0).toNat % 16 = 0
       have := g.al
       omega
     · show m.regs.SP.toBitVec = (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 0
       rw [baseK0, hH.sp]; simp
-    · show (m.regs.getXReg .X29).toBitVec = (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 1936
+    · show (m.regs.getXReg .X29).toBitVec = (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 2240
       rw [baseK0]; exact hH.x29
-    · show (m.regs.getXReg .X27).toBitVec = (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 184
-      rw [baseK0]; exact hH.x27
-    · show (m.regs.getXReg .X26).toBitVec = (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 832
-      rw [baseK0]; exact hH.x26
-    · show (Env.ofMachine m (regsK m0)).load 0 128 8 =
+    · show (Env.ofMachine m (regsK m0)).load 0 136 8 =
         (Env.ofMachine m (regsK m0)).base 1 + BitVec.ofInt 64 0
-      rw [load_wordB (baseK0 m m0) hH.c128, baseK1]; simp
+      rw [load_wordB (baseK0 m m0) hH.c136, baseK1]; simp
   obtain ⟨S, E, L, hx, hE, hP⟩ := b1_ex
   refine exec_then (hb1 hp) hx hwf hm fun st hm1 hpc ↦ ?_
   have hdig := hH.digest
@@ -251,7 +245,7 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
     apply List.ext_getElem (by simp [hD, canon])
     intro i h1 h2
     simp only [List.length_map, hD] at h1
-    have h3 : i < 36 := h1
+    have h3 : i < 40 := h1
     simp only [List.getElem_map, canon, List.getElem_range]
     rw [digOf_getElem hdig h3 (by omega)]
     rw [UInt8.toNat_ofNat']
@@ -268,11 +262,11 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
   have hv := (eval_sumNib (Env.ofMachine m (regsK m0)) E L hE).1
   rw [← hsum] at hv
   have hcode : Sphincs.codeword (encOf m0) =
-      if ((digOf m0).map UInt8.toNat).sum = 340 then some (digOf m0) else none := rfl
-  have hcond : SBool.eval (Env.ofMachine m (regsK m0)) (.not (.cmp .eq .W64 E (.lit 340))) =
-      !decide (((digOf m0).map UInt8.toNat).sum = 340) := by
-    have hbeq : (BitVec.ofNat 64 ((digOf m0).map UInt8.toNat).sum == BitVec.ofNat 64 340) =
-        decide (((digOf m0).map UInt8.toNat).sum = 340) := by
+      if ((digOf m0).map UInt8.toNat).sum = 375 then some (digOf m0) else none := rfl
+  have hcond : SBool.eval (Env.ofMachine m (regsK m0)) (.not (.cmp .eq .W64 E (.lit 375))) =
+      !decide (((digOf m0).map UInt8.toNat).sum = 375) := by
+    have hbeq : (BitVec.ofNat 64 ((digOf m0).map UInt8.toNat).sum == BitVec.ofNat 64 375) =
+        decide (((digOf m0).map UInt8.toNat).sum = 375) := by
       rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff]
       constructor
       · intro hh
@@ -285,16 +279,16 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
     simp only [SBool.eval, CmpOp.apply, Sym.eval, low_W64]
     rw [hv, hbeq]
   simp only [Sym.PcOk, hcond] at hpc
-  have hbr : (Env.ofMachine m (regsK m0)).regions[0]? = some (frA m0, 2032) := rfl
+  have hbr : (Env.ofMachine m (regsK m0)).regions[0]? = some (frA m0, 2336) := rfl
   have hsm0 : SameOutside m0.dmem m.dmem (ChgW m0) := hH.same
-  by_cases h340 : ((digOf m0).map UInt8.toNat).sum = 340
+  by_cases hT : ((digOf m0).map UInt8.toNat).sum = 375
   · -- the digits add up: `b2`
-    simp only [h340, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc
+    simp only [hT, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hpc
     have hx2 := run_b2
     rw [after_eq hx] at hx2
     have hS2 := after_eq run_b2
-    obtain ⟨r10, r12, r13, r21, r22, r26, r27, r28, r29, rsp⟩ := b2_regs
-    rw [hS2] at r10 r12 r13 r21 r22 r26 r27 r28 r29 rsp
+    obtain ⟨r8, r10, r12, r13, r20, r22, r26, r27, r29, rsp⟩ := b2_regs
+    rw [hS2] at r8 r10 r12 r13 r20 r22 r26 r27 r29 rsp
     have hmem2 := b2_mem
     rw [hS2] at hmem2
     have hdg2 := b2_digits
@@ -312,8 +306,8 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
     have hsame2 : SameOutside m.dmem st2.data.dmem (Spill m0) :=
       fun q hq ↦ hm2.get?_mem0 hwf fun hw ↦ hq (writtenK hpre hmem2 hw)
     have hcs : ∀ c (bs : List UInt8), BytesAt m.dmem (frA m0 + BitVec.ofNat 64 c) bs →
-        c + bs.length ≤ 2032 → (c + bs.length ≤ 24 ∨ (80 ≤ c ∧ c + bs.length ≤ 96) ∨
-          (128 ≤ c ∧ c + bs.length ≤ 148) ∨ 184 ≤ c) →
+        c + bs.length ≤ 2336 → (c + bs.length ≤ 16 ∨ (96 ≤ c ∧ c + bs.length ≤ 116) ∨
+          (136 ≤ c ∧ c + bs.length ≤ 144) ∨ 184 ≤ c) →
         BytesAt st2.data.dmem (frA m0 + BitVec.ofNat 64 c) bs := fun c bs h hle hd ↦
       keep_spill hFn hle hd hsame2 h
     have hkey : keyOfMem m.dmem (keyA m0) = keyOfMem m0.dmem (keyA m0) :=
@@ -325,43 +319,39 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
     · simp only [Sym.PcOk] at hpc2
       rw [hpc2]
       exact hp.label label_3_at
-    · rw [hcode]; simp [h340]
-    · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [hcode]; simp [hT]
+    · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · rw [hm2.sp, rsp]
         show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 0 = _
         rw [baseK0]; simp
+      · rw [hm2.regs .X8 _ r8]
+        show (Env.ofMachine m (regsK m0)).load 0 104 8 = _
+        exact load_wordB (baseK0 m m0) hH.c104
       · rw [hm2.regs .X10 _ r10]
-        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 148 = _
+        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 144 = _
         rw [baseK0]; rfl
       · rw [hm2.regs .X12 _ r12]; rfl
       · rw [hm2.regs .X13 _ r13]; rfl
-      · rw [hm2.regs .X21 _ r21]; rfl
+      · rw [hm2.regs .X20 _ r20]; exact hH.x20
       · rw [hm2.regs .X22 _ r22]
         show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 384 = _
         rw [baseK0]; rfl
       · rw [hm2.regs .X26 _ r26]
-        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 832 = _
+        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 1872 = _
         rw [baseK0]; rfl
-      · rw [hm2.regs .X27 _ r27]
-        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 184 = _
-        rw [baseK0]; rfl
-      · rw [hm2.regs .X28 _ r28]
-        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 1568 = _
-        rw [baseK0]; rfl
+      · rw [hm2.regs .X27 _ r27]; rfl
       · rw [hm2.regs .X29 _ r29]
-        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 1936 = _
+        show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 2240 = _
         rw [baseK0]; rfl
-      · exact hcs 80 _ hH.c80 (by simp [wordB]) (by simp [wordB])
-      · exact hcs 88 _ hH.c88 (by simp [wordB]) (by simp [wordB])
-      · exact hcs 128 _ hH.c128 (by simp [wordB]) (by simp [wordB])
-      · exact hcs 136 _ hH.c136 (by simp [wordB]) (by simp [wordB])
+      · exact hcs 96 _ hH.c96 (by simp [wordB]) (by simp [wordB])
+      · exact hcs 104 _ hH.c104 (by simp [wordB]) (by simp [wordB])
       · intro q hq
         have h1 := slot_ge q hq
         have hl8 : (wordB (m0.regs.getXReg q.2).toBitVec).length = 8 := by simp [wordB]
         exact hcs q.1 _ (hH.slots q hq) (by omega) (by omega)
-      · exact hcs 20 _ hH.c20 (by simp [layerW]) (by simp [layerW])
-      · exact hcs 8 _ hH.c8 (by simp [Sphincs.be64]) (by simp [Sphincs.be64])
-      · exact hcs 16 _ hH.c16 (by simp [Sphincs.be32]) (by simp [Sphincs.be32])
+      · exact hcs 12 _ hH.c12 (by simp [layerW]) (by simp [layerW])
+      · exact hcs 0 _ hH.c0 (by simp [Sphincs.be64]) (by simp [Sphincs.be64])
+      · exact hcs 8 _ hH.c8 (by simp [Sphincs.be32]) (by simp [Sphincs.be32])
       · have := bytesAt_write_val hm2 hbr (by decide) hcv.1
         rw [ev, env_load_eq, baseK1, hk0] at this
         have e : layerW (keyOfMem m0.dmem (keyA m0)).layer = (List.range 4).map (byteOf
@@ -385,7 +375,7 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
         rw [e]; exact this
       · intro i hi
         rw [hD] at hi
-        rw [addr_add_add, hm2.mem 0 (frA m0) 2032 hbr (148 + i) (by omega)]
+        rw [addr_add_add, hm2.mem 0 (frA m0) 2336 hbr (144 + i) (by omega)]
         unfold memByte
         have hok := hdg2
         simp only [digitsOk, List.all_eq_true, List.mem_range] at hok
@@ -403,7 +393,7 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
       · exact same_chg hsm0 hsame2 (fun p hq' ↦ chg_spill g hq')
       · exact fun q hq ↦ hm2.kept hwf q (hk q hq)
   · -- the digits do not add up: the exit
-    simp only [h340, decide_false, Bool.not_false, ↓reduceIte] at hpc
+    simp only [hT, decide_false, Bool.not_false, ↓reduceIte] at hpc
     have hsp : S.sp = .ptr 0 0 := by
       have := b1_sp
       rwa [after_eq hx] at this
@@ -413,18 +403,18 @@ theorem enc_sum (hp : Placed code k) {m0 m : MachineData} (hpre : WotsLeafPre m0
     have hsame1 : SameOutside m.dmem st.data.dmem (Spill m0) :=
       fun q hq ↦ hm1.get?_mem0 hwf fun hw ↦ hq (writtenK hpre hmemB hw)
     have hcs : ∀ c (bs : List UInt8), BytesAt m.dmem (frA m0 + BitVec.ofNat 64 c) bs →
-        c + bs.length ≤ 2032 → (c + bs.length ≤ 24 ∨ (80 ≤ c ∧ c + bs.length ≤ 96) ∨
-          (128 ≤ c ∧ c + bs.length ≤ 148) ∨ 184 ≤ c) →
+        c + bs.length ≤ 2336 → (c + bs.length ≤ 16 ∨ (96 ≤ c ∧ c + bs.length ≤ 116) ∨
+          (136 ≤ c ∧ c + bs.length ≤ 144) ∨ 184 ≤ c) →
         BytesAt st.data.dmem (frA m0 + BitVec.ofNat 64 c) bs := fun c bs h hle hd ↦
       keep_spill hFn hle hd hsame1 h
     refine .done _ (Or.inl ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
     · rw [hpc]
       exact hp.label label_21_at
-    · rw [hcode]; simp [h340]
+    · rw [hcode]; simp [hT]
     · rw [hm1.sp, hsp]
       show (Env.ofMachine m (regsK m0)).base 0 + BitVec.ofInt 64 0 = _
       rw [baseK0]; simp
-    · exact hcs 80 _ hH.c80 (by simp [wordB]) (by simp [wordB])
+    · exact hcs 96 _ hH.c96 (by simp [wordB]) (by simp [wordB])
     · intro q hq
       have h1 := slot_ge q hq
       have hl8 : (wordB (m0.regs.getXReg q.2).toBitVec).length = 8 := by simp [wordB]

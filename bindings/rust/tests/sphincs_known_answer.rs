@@ -14,7 +14,7 @@ fn seed() -> [u8; 32] {
 }
 
 /// The known answer's message: `7i + 3`.
-fn message() -> [u8; 36] {
+fn message() -> [u8; 40] {
     std::array::from_fn(|i| u8::try_from((7 * i + 3) % 256).unwrap())
 }
 
@@ -55,8 +55,8 @@ fn rejects_a_key_with_its_halves_swapped() {
 
     // Mutation: PK.root || PK.seed, the two halves swapped.
     let mut swapped = [0; PUBLIC_KEY_LEN];
-    swapped[..18].copy_from_slice(&public_key[18..]);
-    swapped[18..].copy_from_slice(&public_key[..18]);
+    swapped[..20].copy_from_slice(&public_key[20..]);
+    swapped[20..].copy_from_slice(&public_key[..20]);
 
     let swapped = PublicKey::from_bytes(&swapped).unwrap();
     let signature = Signature::from_bytes(&signature).unwrap();

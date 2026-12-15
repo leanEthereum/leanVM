@@ -103,6 +103,8 @@ ALLOWED = {
     ("formal/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
         "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
         "kernel",
+    ("formal/lean_vm/LeanVM/Guest/KernelVal.lean", "addDecl"):
+        "`kernel_val` adds a safe definition of a computed literal, checked by the kernel",
     ("formal/lean_vm/LeanVM/Guest/KernelCopy.lean", "addDecl"):
         "`kernel_copy` adds safe copies of definitions and their equations, checked by the kernel",
     ("formal/lean_vm/LeanVM/Prover/Fast/Copy.lean", "addDecl"):
@@ -161,9 +163,6 @@ ALLOWED = {
         "a firewall, as `FnFirewall.lean`",
     ("formal/lean_vm/LeanVM/Parameters/PohligHellmanFirewall.lean", "#eval"):
         "a firewall, as `FnFirewall.lean`",
-    ("formal/lean_sphincs/LeanSphincs/Axioms.lean", "run_cmd"):
-        "reads the axioms of each `LeanSphincs` and `Sphincs` declaration (`collectAxioms`) and fails on one "
-        "beyond the three standard ones; it adds nothing",
     ("formal/elf/Elf/X64/Sym/Tactic.lean", "#eval"):
         "`sym_block` expands to an `#eval` of `addBlockThm`, from its own quotation",
     ("formal/elf/Elf/X64/Sym/Tactic.lean", "runParserCategory"):

@@ -6,8 +6,8 @@ public import Mathlib.Tactic.Linarith
 /-!
 # Digests as bytes
 
-A statement digest (`HashSig.Digest`, 144 bits) is held by the Rust code as its 18 little-endian
-bytes, `le18` (`littleEndianBytes 18` on `Digest`; `le18_inj`, `leNat_le18`); the bytes of a
+A statement digest (`HashSig.Digest`, 160 bits) is held by the Rust code as its 20 little-endian
+bytes, `le20` (`littleEndianBytes 20` on `Digest`; `le20_inj`, `leNat_le20`); the bytes of a
 little-endian number (`leNat_append`, `leNat_lt`, `leNat_div_mod`).
 -/
 
@@ -17,17 +17,17 @@ namespace NativeRustc
 
 open HashSig LeanVM.Protocol.KeccakHash Native Native.Keccak
 
-/-- A digest's 18 bytes, little-endian: the `[u8; 18]` the Rust code holds it as. -/
-def le18 (d : Digest) : List UInt8 := littleEndianBytes 18 d
+/-- A digest's 20 bytes, little-endian: the `[u8; 20]` the Rust code holds it as. -/
+def le20 (d : Digest) : List UInt8 := littleEndianBytes 20 d
 
-theorem length_le18 (d : Digest) : (le18 d).length = 18 := by
-  simp [le18, littleEndianBytes]
+theorem length_le20 (d : Digest) : (le20 d).length = 20 := by
+  simp [le20, littleEndianBytes]
 
 /-- The number of a digest's bytes is the digest. -/
-theorem leNat_le18 (d : Digest) : leNat (le18 d) = d.toNat := leNat_littleEndianBytes 18 d
+theorem leNat_le20 (d : Digest) : leNat (le20 d) = d.toNat := leNat_littleEndianBytes 20 d
 
-/-- `le18` is injective. -/
-theorem le18_inj {d d' : Digest} : le18 d = le18 d' ↔ d = d' := littleEndianBytes_inj
+/-- `le20` is injective. -/
+theorem le20_inj {d d' : Digest} : le20 d = le20 d' ↔ d = d' := littleEndianBytes_inj
 
 /-! ## Little-endian numbers -/
 
@@ -66,8 +66,8 @@ theorem leNat_div_mod (b : List UInt8) {k : Nat} (hk : k < b.length) :
 
 /-- Digests' bytes, concatenated, are `digestsPayload`. -/
 theorem flatten_ofFn {n : Nat} (f : Fin n → Digest) :
-    (List.ofFn fun i ↦ le18 (f i)).flatten = digestsPayload f := by
-  show _ = List.flatten (List.map le18 (List.ofFn f))
+    (List.ofFn fun i ↦ le20 (f i)).flatten = digestsPayload f := by
+  show _ = List.flatten (List.map le20 (List.ofFn f))
   rw [List.map_ofFn]
   rfl
 

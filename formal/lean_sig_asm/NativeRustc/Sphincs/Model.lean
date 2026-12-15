@@ -17,7 +17,7 @@ signature's parsing (`Signature.fromBytes`) and the wrapper `sphincs_verify` on 
 (`sphincsVerifyBytes`). `NativeRustc.Sphincs.Verify` proves `sphincsVerifyBytes` equal to
 `verifyFieldsWithKeccak` of the decoded inputs.
 
-A digest, `PK.seed` and a node are 18 bytes, a message 36, an address 22; the integers are Rust's
+A digest, `PK.seed` and a node are 20 bytes, a message 40, an address 22; the integers are Rust's
 (`u32`, `u64`), a `usize` a `Nat`.
 -/
 
@@ -51,14 +51,14 @@ endian. -/
 def adrs (layer : Nat) (tree : UInt64) (t : UInt8) (kp w2 w3 : UInt32) : List UInt8 :=
   layer.toUInt8 :: (be64 tree ++ (t :: (be32 kp ++ (be32 w2 ++ be32 w3))))
 
-/-- `th`: `Trunc_18(H(PK.seed | ADRS | M))`
+/-- `th`: `Trunc_20(H(PK.seed | ADRS | M))`
 (`Hasher::new().update(p).update(a).update(x).finalize()`). -/
-def th (seed adrs m : List UInt8) : List UInt8 := (hashBytes (seed ++ adrs ++ m)).take 18
+def th (seed adrs m : List UInt8) : List UInt8 := (hashBytes (seed ++ adrs ++ m)).take 20
 
 /-! ## The one-time keys (`wots.rs`) -/
 
 /-- `LAYER_HEIGHTS`. -/
-def layerHeights : List Nat := [5, 5, 18]
+def layerHeights : List Nat := [5, 5, 20]
 
 /-- `OtsKey`: a layer, a tree on it, a leaf of the tree. -/
 structure OtsKey where
@@ -91,7 +91,7 @@ def chain (seed : List UInt8) (key : OtsKey) (i start steps : Nat) (value : List
 def wotsLeafHash (seed : List UInt8) (key : OtsKey) (ends : List (List UInt8)) : List UInt8 :=
   th seed (key.adrs 1 0 0) ends.flatten
 
-/-- `encoding_input`: `PK.seed | ADRS_enc | M | BE_32(c)`, 62 bytes. -/
+/-- `encoding_input`: `PK.seed | ADRS_enc | M | BE_32(c)`, 66 bytes. -/
 def encodeInput (seed : List UInt8) (key : OtsKey) (message : List UInt8) (c : UInt32) :
     List UInt8 :=
   seed ++ key.adrs 7 0 0 ++ message ++ be32 c
@@ -101,14 +101,14 @@ def encoding (seed : List UInt8) (key : OtsKey) (message : List UInt8) (c : UInt
     List UInt8 :=
   hashBytes (encodeInput seed key message c)
 
-/-- `digits`: the 36 four-bit chunks of the first 18 bytes, digit `2 b + k` being
+/-- `digits`: the 40 four-bit chunks of the first 20 bytes, digit `2 b + k` being
 `(byte_b >> (4 - 4 k)) & 15`. -/
 def digits (e : List UInt8) : List UInt8 :=
-  (List.range 36).map fun i ↦ ((e.getD (i / 2) 0) >>> (4 - 4 * (i % 2)).toUInt8) &&& 15
+  (List.range 40).map fun i ↦ ((e.getD (i / 2) 0) >>> (4 - 4 * (i % 2)).toUInt8) &&& 15
 
-/-- `codeword`: the digits, if they sum to `340`. -/
+/-- `codeword`: the digits, if they sum to `375`. -/
 def codeword (e : List UInt8) : Option (List UInt8) :=
-  if ((digits e).map UInt8.toNat).sum = 340 then some (digits e) else none
+  if ((digits e).map UInt8.toNat).sum = 375 then some (digits e) else none
 
 /-- `encode`. -/
 def encode (seed : List UInt8) (key : OtsKey) (message : List UInt8) (c : UInt32) :
@@ -120,7 +120,7 @@ values to their ends, or `None`. -/
 def wotsLeaf (seed : List UInt8) (key : OtsKey) (message : List UInt8) (c : UInt32)
     (signature : List (List UInt8)) : Option (List UInt8 × List UInt8) :=
   (encode seed key message c).map fun x ↦
-    let ends := (List.range 36).map fun i ↦
+    let ends := (List.range 40).map fun i ↦
       chain seed key i (x.getD i 0).toNat (15 - (x.getD i 0).toNat) (signature.getD i [])
     (x, wotsLeafHash seed key ends)
 
@@ -154,29 +154,27 @@ structure ForsTreeOpening where
   path : List (List UInt8)
 
 /-- `fors_recover`: tree `c`'s leaf `leaves[c]` hashed and folded up its path, then `fors_pk` of
-the 16 roots. -/
+the 17 roots. -/
 def forsRecover (seed : List UInt8) (idx : UInt64) (leaves : List Nat)
     (opening : List ForsTreeOpening) : List UInt8 :=
-  forsKey seed idx ((List.range 16).map fun c ↦
+  forsKey seed idx ((List.range 17).map fun c ↦
     pathFold (forsLeaf seed idx c (leaves.getD c 0) (opening.getD c ⟨[], []⟩).secret)
       (leaves.getD c 0) (opening.getD c ⟨[], []⟩).path fun z j pair ↦ forsNode seed idx c z j pair)
 
 /-! ## The message digest (`hash.rs`, `scheme.rs`) -/
 
-/-- `CONTEXT`, the 40 ASCII bytes of `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340`. -/
+/-- `CONTEXT`, the 18 ASCII bytes of `leanSPHINCS:160-v1`. -/
 def context : List UInt8 :=
   [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43,
-    0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x35, 0x2e, 0x35,
-    0x2e, 0x31, 0x38, 0x3a, 0x6b, 0x31, 0x36, 0x61, 0x31, 0x30,
-    0x77, 0x31, 0x36, 0x76, 0x33, 0x36, 0x54, 0x33, 0x34, 0x30]
+    0x53, 0x3a, 0x31, 0x36, 0x30, 0x2d, 0x76, 0x31]
 
-/-- `FRAME`: `0 | len(CONTEXT) | CONTEXT`, 42 bytes. -/
-def frame : List UInt8 := 0 :: 40 :: context
+/-- `FRAME`: `0 | len(CONTEXT) | CONTEXT`, 20 bytes. -/
+def frame : List UInt8 := 0 :: 18 :: context
 
-/-- `digest_input`: `R | PK.seed | PK.root | FRAME | M`, 132 bytes. -/
+/-- `digest_input`: `R | PK.seed | PK.root | FRAME | M`, 120 bytes. -/
 def digestInput (r seed root m : List UInt8) : List UInt8 := r ++ seed ++ root ++ frame ++ m
 
-/-- `message_digest`: `Keccak-256(X)`, all 32 bytes, of which `digest_fields` reads the first 24. -/
+/-- `message_digest`: `Keccak-256(X)`, all 32 bytes, of which `digest_fields` reads the first 27. -/
 def hMsg (r seed root m : List UInt8) : List UInt8 :=
   hashBytes (digestInput r seed root m)
 
@@ -188,11 +186,11 @@ def digestInt (bytes : List UInt8) (bits : Nat) : UInt64 :=
 def digestBit (digest : List UInt8) (p : Nat) : Nat :=
   ((digest.getD (p / 8) 0) >>> (7 - p % 8).toUInt8 &&& 1).toNat
 
-/-- `digest_fields`: the index (the tree, bytes `20..23` cut to 23 bits, then the leaf, byte `23`
-cut to 5 bits) and the 16 FORS leaves, ten bits each from the first 20 bytes. -/
+/-- `digest_fields`: the index (the tree, bytes `22..26` cut to 25 bits, then the leaf, byte `26`
+cut to 5 bits) and the 17 FORS leaves, ten bits each from the first 22 bytes. -/
 def digestFields (digest : List UInt8) : UInt64 × List Nat :=
-  (digestInt (slice digest 20 3) 23 <<< 5 ||| digestInt (slice digest 23 1) 5,
-    (List.range 16).map fun c ↦
+  (digestInt (slice digest 22 4) 25 <<< 5 ||| digestInt (slice digest 26 1) 5,
+    (List.range 17).map fun c ↦
       (List.range 10).foldl (fun v j ↦ v <<< 1 ||| digestBit digest (10 * c + j)) 0)
 
 /-! ## The hypertree and verification (`scheme.rs`) -/
@@ -259,26 +257,26 @@ def verify (pk : PublicKey) (message : List UInt8) (sig : Signature) : Bool :=
 /-! ## Parsing (`scheme.rs`) -/
 
 /-- `LeanSphincsPublicKey::from_bytes`: `PK.seed`, then `PK.root`. -/
-def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 18, bytes.drop 18⟩
+def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 20, bytes.drop 20⟩
 
 /-- Where layer `l`'s signature starts in the signature's bytes: after `R` and the FORS
-openings (3186 bytes), the layers before it (`4 + 18 (36 + h)` bytes each). -/
-def sigLayerOff (l : Nat) : Nat := [3186, 3928, 4670].getD l 0
+openings (3760 bytes), the layers before it (`4 + 20 (40 + h)` bytes each). -/
+def sigLayerOff (l : Nat) : Nat := [3760, 4664, 5568].getD l 0
 
-/-- **`LeanSphincsSignature::from_bytes`**: `R`, the 16 FORS openings (secret, 10 path nodes), then
-per layer the counter (big-endian), the 36 chain values and the layer's path. -/
+/-- **`LeanSphincsSignature::from_bytes`**: `R`, the 17 FORS openings (secret, 10 path nodes), then
+per layer the counter (big-endian), the 40 chain values and the layer's path. -/
 def Signature.fromBytes (bytes : List UInt8) : Signature :=
-  ⟨slice bytes 0 18,
-    (List.range 16).map fun c ↦ ⟨slice bytes (18 + 198 * c) 18,
-      (List.range 10).map fun z ↦ slice bytes (36 + 198 * c + 18 * z) 18⟩,
+  ⟨slice bytes 0 20,
+    (List.range 17).map fun c ↦ ⟨slice bytes (20 + 220 * c) 20,
+      (List.range 10).map fun z ↦ slice bytes (40 + 220 * c + 20 * z) 20⟩,
     (List.range 3).map fun l ↦ ⟨be32Of (slice bytes (sigLayerOff l) 4),
-      (List.range 36).map fun i ↦ slice bytes (sigLayerOff l + 4 + 18 * i) 18⟩,
+      (List.range 40).map fun i ↦ slice bytes (sigLayerOff l + 4 + 20 * i) 20⟩,
     (List.range 3).flatMap fun l ↦ (List.range (layerHeights.getD l 0)).map fun z ↦
-      slice bytes (sigLayerOff l + 652 + 18 * z) 18⟩
+      slice bytes (sigLayerOff l + 804 + 20 * z) 20⟩
 
 /-! ## The wrapper (`rustc/sphincs.rs`) -/
 
-/-- **`sphincs_verify`** on raw canonical byte slices (`pk`: 36, `msg`: 36, `sig`: 5646). -/
+/-- **`sphincs_verify`** on raw canonical byte slices (`pk`: 40, `msg`: 40, `sig`: 6772). -/
 def sphincsVerifyBytes (pk msg sig : List UInt8) : Bool :=
   verify (PublicKey.fromBytes pk) msg (Signature.fromBytes sig)
 

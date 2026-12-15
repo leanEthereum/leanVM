@@ -5,8 +5,8 @@ public import NativeRustcArm.SphincsVerify.Basic
 /-!
 # The layers' keys from the index words
 
-The index is `tree0 << 5 | leaf0` with `tree0` of 23 bits and `leaf0` of 5 (`idx_toNat_eq`). Layer
-`l`'s key (`OtsKey.ofIndex l idx`, heights 5, 5, 18) in the numbers of the words the layers' blocks
+The index is `tree0 << 5 | leaf0` with `tree0` of 25 bits and `leaf0` of 5 (`idx_toNat_eq`). Layer
+`l`'s key (`OtsKey.ofIndex l idx`, heights 5, 5, 20) in the numbers of the words the layers' blocks
 read: `key_tree_toNat` and `key_leaf_toNat` give its tree and leaf as quotient and remainder of
 the index; `key0_toNat`, `key1_toNat` and `key2_toNat` those quotients in `tree0` and `leaf0`.
 -/
@@ -49,7 +49,7 @@ namespace Run
 
 variable (r : Run)
 
-theorem tree0_toNat_lt : r.tree0.toNat < 2 ^ 23 := by
+theorem tree0_toNat_lt : r.tree0.toNat < 2 ^ 25 := by
   unfold tree0 digestInt
   rw [layer_toNat_and_mask _ (by omega)]
   exact Nat.mod_lt _ (by positivity)
@@ -88,7 +88,7 @@ theorem key1_toNat :
 /-- The last layer's key: the tree `0` and the leaf `tree0 / 32`. -/
 theorem key2_toNat :
     (r.key 2).tree.toNat = 0 ∧ (r.key 2).leaf.toNat = r.tree0.toNat / 32 := by
-  have h := ofIndex_toNat 2 r.idx (s := 10) (h := 18) rfl rfl (by omega) (by omega)
+  have h := ofIndex_toNat 2 r.idx (s := 10) (h := 20) rfl rfl (by omega) (by omega)
   have := r.idx_toNat_eq
   have := r.leaf0_toNat_lt
   have := r.tree0_toNat_lt

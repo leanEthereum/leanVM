@@ -140,7 +140,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 12767 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 12770 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h

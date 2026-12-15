@@ -174,8 +174,6 @@ if not gdb.selected_thread() or not gdb.selected_thread().is_valid():
 regs_entry = read_regs()
 if regs_entry["rip"] != live_entry:
     raise RuntimeError(f"stopped at {{regs_entry['rip']:#x}}, expected sphincs_verify entry {{live_entry:#x}}")
-if int(gdb.parse_and_eval("$eflags")) & 0x400:
-    raise RuntimeError("the direction flag is set at the entry: the proved code requires it clear")
 
 bp.delete()
 

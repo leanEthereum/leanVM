@@ -67,7 +67,7 @@ theorem cp_pops (hv : (Memory.Tree.node fn_idx% «certify_placement» σ bufs ki
   have h0 := Memory.Tree.retKids hv find_cp
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
-  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 137) (stmtAt_sound h2)
+  obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 138) (stmtAt_sound h2)
   rw [e, h0.endMute noWitS_mute (Arm.noWitBlockG_mute h3)]
   rfl
 
@@ -104,7 +104,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
         (([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map V.n).map σ)
         (((List.range 6).map fun k => V.n (698 + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
-      tos.Valid coreProgram rd (([114, 2102, 2101, 328, 331, 334, 718, 2104, 4].map V.n).map σ)
+      tos.Valid coreProgram rd (([114, 2110, 2109, 328, 331, 334, 718, 2112, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
       (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd =
         vsPops rd σ ++ tcp.pops coreProgram rd ++ tvt.pops coreProgram rd ++ tos.pops coreProgram rd := by
@@ -122,7 +122,7 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
   obtain ⟨q6, h0, m7⟩ := h0.dropMute noWitS_mute (segOk_parts h7)
   obtain ⟨tvt, qb, p8, nvt, vvt, h0, e8, ivt, m8⟩ := h0.dropCall (a := 503) (stmtAt_sound h8)
   obtain ⟨q7, h0, m9⟩ := h0.dropMute noWitS_mute (segOk_parts h9)
-  obtain ⟨tos, i, qc, p10, hi, hx, nos, vos, h0, e10, ios, -⟩ := h0.dropDispatch (a := 1790) (stmtAt_sound h10)
+  obtain ⟨tos, i, qc, p10, hi, hx, nos, vos, h0, e10, ios, -⟩ := h0.dropDispatch (a := 1798) (stmtAt_sound h10)
   have m5' : ∀ x ∈ q5, x ∈ kids := fun x hx => m1 _ (m2 _ (m3 _ (m4 _ (m5 _ hx))))
   have m7' : ∀ x ∈ q6, x ∈ kids := fun x hx => m5' _ (m6 _ (m7 _ hx))
   refine ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, m5' _ icp, m7' _ ivt,

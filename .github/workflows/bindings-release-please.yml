@@ -81,11 +81,13 @@ jobs:
       actions: write
     steps:
       - uses: actions/github-script@v7
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
         with:
           script: |
             await github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'bindings-release.yml',
-              ref: '${{ needs.release-please.outputs.tag_name }}',
+              ref: process.env.TAG_NAME,
             });

@@ -258,10 +258,9 @@ noncomputable def dvClaim (σ : Val) : DaClaim :=
 the compiler computes again at each of its uses. -/
 def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
 
-/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`, `tabs`. -/
+/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
 def l2Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table")),
-    tabsW σ]
+  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
 
 /-- `main_loop3`'s arguments after its counter: `n_raw_s`, `lean_sphincs_slots`, `sp_cover`,
 `n_raw_x`, `lean_sphincs_table`, `tabs`. -/

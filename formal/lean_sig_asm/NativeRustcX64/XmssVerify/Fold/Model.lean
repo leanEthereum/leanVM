@@ -53,27 +53,27 @@ variable (r : Run)
 theorem length_path : r.sig.path.length = 32 := by
   simp [Run.sig, Signature.fromBytes]
 
-theorem length_sibling {z : Nat} (hz : z < 32) : (r.sibling z).length = 18 := by
+theorem length_sibling {z : Nat} (hz : z < 32) : (r.sibling z).length = 20 := by
   apply SigMemBytes.length_path_mem r.sigB r.hsig
   rw [Run.sibling, getD_eq_getElem' _ _ (by rw [length_path]; exact hz)]
   exact List.getElem_mem _
 
 /-- The path's node `z` in the parsed signature. -/
 theorem sigMem_sibling {z : Nat} (hz : z < 32) :
-    ((sigMem r.sig).drop (18 * z)).take 18 = r.sibling z :=
+    ((sigMem r.sig).drop (20 * z)).take 20 = r.sibling z :=
   SigMemBytes.sigMem_node r.sigB r.hsig hz
 
-/-- The step is the first 18 bytes of the hash of `P | A | children`. -/
+/-- The step is the first 20 bytes of the hash of `P | A | children`. -/
 theorem foldStep_eq (cur : List UInt8) (z : Nat) :
-    r.foldStep cur z = (hashBytes (r.pp ++ r.nodeAdrs z ++ r.children cur z)).take 18 := rfl
+    r.foldStep cur z = (hashBytes (r.pp ++ r.nodeAdrs z ++ r.children cur z)).take 20 := rfl
 
-theorem length_foldStep (cur : List UInt8) (z : Nat) : (r.foldStep cur z).length = 18 := by
+theorem length_foldStep (cur : List UInt8) (z : Nat) : (r.foldStep cur z).length = 20 := by
   rw [foldStep_eq, List.length_take, length_hashBytes]; rfl
 
 theorem length_nodeAdrs (z : Nat) : (r.nodeAdrs z).length = 22 := length_adrs _ _ _ _
 
-theorem length_children {cur : List UInt8} {z : Nat} (hz : z < 32) (hc : cur.length = 18) :
-    (r.children cur z).length = 36 := by
+theorem length_children {cur : List UInt8} {z : Nat} (hz : z < 32) (hc : cur.length = 20) :
+    (r.children cur z).length = 40 := by
   unfold Run.children
   split <;> simp [hc, length_sibling r hz]
 

@@ -62,9 +62,9 @@ private def decFin8 (e : Expr) : MetaM (Option (Fin 8)) := do
 private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
   let bits (e : Expr) : MetaM LeanVM.Semantics.KeccakFlagBits := do
     match e.getAppFnArgs with
-    | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, outTwo, outAll, val, place]) =>
-        return LeanVM.Semantics.KeccakFlagBits.mk (← decBool odd) (← decBool outOdd) (← decBool outTwo)
-          (← decBool outAll) (← decBool val) (← decFin8 place)
+    | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, val, state, two, place]) =>
+        return LeanVM.Semantics.KeccakFlagBits.mk (← decBool odd) (← decBool outOdd) (← decBool val)
+          (← decBool state) (← decBool two) (← decFin8 place)
     | _ => throwError "decFlags: {e}"
   match e.getAppFnArgs with
   | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
@@ -149,7 +149,7 @@ def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
     | none => mkApp (mkConst ``Option.none [.zero]) (toTypeExpr (Fin 8))
     | some k => mkApp2 (mkConst ``Option.some [.zero]) (toTypeExpr (Fin 8)) (toExpr k)
   mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (mkAppN (mkConst ``LeanVM.Semantics.KeccakFlagBits.mk)
-    #[toExpr f.odd, toExpr f.outOdd, toExpr f.outTwo, toExpr f.outAll, toExpr f.val, fin8 f.place])
+    #[toExpr f.odd, toExpr f.outOdd, toExpr f.val, toExpr f.state, toExpr f.two, fin8 f.place])
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
 
 /-- The term of a term over names. -/

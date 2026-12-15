@@ -163,24 +163,24 @@ if wants compare; then
         target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s"
         rc=$(sed -n 's/^\tlea \(\.Lanon\.[0-9a-f.]*\)(%rip), %r15$/\1/p' "$ing" | head -n 1)
         reg=($'\tmovq %rdx, %r13' $'\tmovq %rdx, %rcx')
-        imm=($'\tmovl $76, %ecx' $'\tmovl $77, %ecx')
+        imm=($'\tmovl $84, %ecx' $'\tmovl $85, %ecx')
         cond=($'\tjne .LXmssVerify_1' $'\tje .LXmssVerify_1')
         call=($'\tcall _RNvCsndc0WgnAaH_9keccak2564hash' $'\tcall _RNvCsndc0WgnAaH_9keccak2568keccak_f')
         addend=($'\tlea '"$rc"'(%rip), %r15' $'\tlea '"$rc"'+8(%rip), %r15')
         tables=("$rc")
-        sig_len=($'\tcmpq $1894, %r9' $'\tcmpq $1895, %r9')
+        sig_len=($'\tcmpq $2264, %r9' $'\tcmpq $2265, %r9')
         ;;
       arm)
         target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s"
         rc=$(sed -n 's/^\tadd x5, x5, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
         frame=$(sed -n 's/^\tadd x8, x8, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
         reg=($'\torr x21, xzr, x2' $'\torr x21, xzr, x3')
-        imm=($'\tadd x22, sp, #1968' $'\tadd x22, sp, #1976')
+        imm=($'\tadd x0, sp, #512' $'\tadd x0, sp, #520')
         cond=($'\tb.ne .LXmssVerify_1' $'\tb.eq .LXmssVerify_1')
         call=($'\tbl _RNvCsndc0WgnAaH_9keccak2564hash' $'\tbl _RNvCsndc0WgnAaH_9keccak2568keccak_f')
         addend=($'\tadd x8, x8, :lo12:'"$frame" $'\tadd x8, x8, :lo12:'"$frame+8")
         tables=("$rc" "$frame")
-        sig_len=($'\tsubs xzr, x5, #1894' $'\tsubs xzr, x5, #1895')
+        sig_len=($'\tsubs xzr, x5, #2264' $'\tsubs xzr, x5, #2265')
         ;;
     esac
     if [ -z "$rc" ]; then
@@ -364,7 +364,7 @@ if wants statement; then
         unproved $arch "the result in rdx" 'reg finalState.data .rax = (if' 'reg finalState.data .rdx = (if'
         unproved $arch "the error code in rdx" \
           'reg finalState.data .rax = BitVec.ofNat 64 errCode' 'reg finalState.data .rdx = BitVec.ofNat 64 errCode'
-        unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 5872' 'abbrev xmssStackSize : Nat := 5864'
+        unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 7328' 'abbrev xmssStackSize : Nat := 7320'
         unproved $arch "no ReadOnlyBuf for the key" \
           "(_hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList$span" '(_hPkBuf : True)'
         unproved $arch "no ReadOnlyBuf for the message" \
@@ -388,7 +388,7 @@ if wants statement; then
         unproved $arch "the result in X1" 'finalState.data.regs.X0 = (if' 'finalState.data.regs.X1 = (if'
         unproved $arch "the error code in X1" \
           'finalState.data.regs.X0 = UInt64.ofNat errCode' 'finalState.data.regs.X1 = UInt64.ofNat errCode'
-        unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 5776' 'abbrev xmssStackSize : Nat := 5760'
+        unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 7200' 'abbrev xmssStackSize : Nat := 7184'
         unproved $arch "no ReadOnlyBuf for the key" \
           "(_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList$span" '(_hPkBuf : True)'
         unproved $arch "no ReadOnlyBuf for the message" \

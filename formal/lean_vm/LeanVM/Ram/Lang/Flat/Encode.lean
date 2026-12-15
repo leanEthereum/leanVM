@@ -268,9 +268,10 @@ def flatXmssRaws : List (LeanXmssClaim × LeanXmss.Signature) → List ℕ → L
   | [], tail => tail
   | p :: ps, tail => flatXmssClaim p.1 (flatBytes p.2.bytes.toList (flatXmssRaws ps tail))
 
-theorem flatXmssRaws_eq (l : List (LeanXmssClaim × LeanXmss.Signature)) (tail : List ℕ) :
-    l.length :: flatXmssRaws l tail = encode l ++ tail :=
-  listLoop_eq flatXmssRaws (fun p t ↦ flatXmssClaim p.1 (flatBytes p.2.bytes.toList t))
+theorem flatXmssRaws_eq (l : List (LeanXmssClaim × LeanXmss.Signature))
+    (tail : List ℕ) : l.length :: flatXmssRaws l tail = encode l ++ tail :=
+  listLoop_eq flatXmssRaws
+    (fun p t ↦ flatXmssClaim p.1 (flatBytes p.2.bytes.toList t))
     (fun p t ↦ by rw [flatBytes_vector, flatXmssClaim_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 

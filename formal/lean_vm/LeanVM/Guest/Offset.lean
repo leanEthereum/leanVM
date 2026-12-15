@@ -39,10 +39,10 @@ inductive OffsetInstruction
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { outTwo := true, place := some 3 } rfl)`. -/
+`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { val := true, place := some 3 } rfl)`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
-  let bits := [(f.odd, "odd"), (f.outOdd, "outOdd"), (f.outTwo, "outTwo"), (f.outAll, "outAll"),
-    (f.val, "val")]
+  let bits := [(f.odd, "odd"), (f.outOdd, "outOdd"), (f.val, "val"), (f.state, "state"),
+    (f.two, "two")]
   let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
     (f.place.toList.map fun c ↦ s!"place := some {c.val}")
   "(.mk { " ++ ", ".intercalate fields ++ " } rfl)"

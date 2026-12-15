@@ -17,6 +17,9 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
 public section
 
+theorem sl_piece_9 : slPiece 9 = true :=
+  slPiece_of (by kernel_rfl) (by decide +kernel)
+
 theorem sl_piece_last : slPieceLast = true :=
   slPieceLast_of (by kernel_rfl) (by decide +kernel)
 

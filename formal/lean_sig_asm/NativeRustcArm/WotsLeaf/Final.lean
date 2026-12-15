@@ -21,10 +21,10 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 public section
 
-theorem length_chainEnds (m0 : MachineData) : (chainEnds m0).length = 648 := by
+theorem length_chainEnds (m0 : MachineData) : (chainEnds m0).length = 800 := by
   unfold chainEnds
   rw [List.length_flatten]
-  have : (List.map List.length (List.map (chainEnd m0) (List.range 36))) = List.replicate 36 18 := by
+  have : (List.map List.length (List.map (chainEnd m0) (List.range 40))) = List.replicate 40 20 := by
     apply List.ext_getElem (by simp)
     intro i h1 h2
     simp only [List.length_map, List.length_range] at h1
@@ -52,7 +52,7 @@ theorem rc_of_same {m0 m : MachineData} (hpre : WotsLeafPre m0) (hs : SameOutsid
   intro i hi
   rw [hl] at hi
   rw [hs _ (not_chg (a := rcAddr) (n := 192) g hrcn' hrco (by
-    have : wotsLeafStack = 2624 := rfl
+    have : wotsLeafStack = 2928 := rfl
     rw [this] at hrca
     have hs := g.s
     exact hrca.imp id fun h ↦ by omega) hi)]
@@ -61,7 +61,7 @@ theorem rc_of_same {m0 m : MachineData} (hpre : WotsLeafPre m0) (hs : SameOutsid
 /-- The chains' end state is the leaf's start state. -/
 theorem leafIn_of {m0 m : MachineData} (hpre : WotsLeafPre m0) (h : AtEnds m0 m) :
     LeafIn m0 m (chainEnds m0) :=
-  ⟨length_chainEnds m0, h.sp, h.x26, h.x28, h.c80, h.c136, h.slots, h.c20, h.c8, h.c16, h.digits,
+  ⟨length_chainEnds m0, h.sp, h.x20, h.x26, h.c96, h.slots, h.c12, h.c0, h.c8, h.digits,
     h.ends, rc_of_same hpre h.same, h.same, h.kept⟩
 
 end
@@ -101,9 +101,9 @@ theorem wots_leaf_spec_of (hCh : ChainsSpec) (hLf : LeafSpec) {k : Nat}
     refine Eventually.bind (epilogue hp hpre hO.ep.sp hO.ep.slots hO.ep.kept) fun st6 ⟨pc6, hdm, hS⟩ ↦ ?_
     have hcw' := hcw
     simp only [encOf, seedA, keyA, msgA] at hcw'
-    have hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 18) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
-        (bytesOf m0.dmem m0.regs.X3.toBitVec 18) (UInt32.ofNat m0.regs.X4.toNat)
-        (digestsOfMem m0.dmem m0.regs.X5.toBitVec 36) = some (digOf m0, leafOf m0 (chainEnds m0)) := by
+    have hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 20) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
+        (bytesOf m0.dmem m0.regs.X3.toBitVec 20) (UInt32.ofNat m0.regs.X4.toNat)
+        (digestsOfMem m0.dmem m0.regs.X5.toBitVec 40) = some (digOf m0, leafOf m0 (chainEnds m0)) := by
       simp only [Sphincs.wotsLeaf, Sphincs.encode, hcw', Option.map_some]
       rfl
     exact .done _ ⟨pc6, post_some hw (by rw [hdm]; exact hO.out) (by rw [hdm]; exact hO.ep.same) hS⟩

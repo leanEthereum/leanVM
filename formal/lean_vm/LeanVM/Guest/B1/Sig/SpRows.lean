@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.ThRow
+public import LeanVM.Guest.B1.Sig.SpToNat
 public import Statement.LeanSphincs
 import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
@@ -18,7 +19,7 @@ import Mathlib.Tactic.Linarith
 # leanSPHINCS's hashes as rows
 
 Every leanSPHINCS hash the check makes in one row is `Th(P, ADRS, x)` of a short `x`: Keccak-256 of
-`P ‖ ADRS ‖ x`, one block, whose first 18 bytes are the output value of the padded block's
+`P ‖ ADRS ‖ x`, one block, whose first 20 bytes are the output value of the padded block's
 permutation (`sp_th_kstep`). So a chain is `kWalk` over its steps' prefixes (`sp_chain_kWalk`), a
 tree node and a FORS node are one `kstep` (`sp_treeNode_kstep`, `sp_forsNode_kstep`), and the
 encoding's digits are the nibbles of the encoding row's output value (`sp_digits_nibbles`).
@@ -31,8 +32,8 @@ open HashSig (HashInput bigEndian address)
 
 @[expose] public section
 
-/-- An output's value has `18` bytes. -/
-theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 18 := by
+/-- An output's value has `20` bytes. -/
+theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 20 := by
   rw [outputValue_eq_take, List.length_take, length_digestBytes]
   rfl
 
@@ -57,9 +58,9 @@ theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
   rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
   rfl
 
-/-- **A chain is its steps' walk**, from a value of 18 bytes, over `P ‖ ADRS(chain i, step j)`. -/
-theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 18) (layer tree leaf i : ℕ) :
-    ∀ (n start : ℕ) (x : HashInput), x.length = 18 →
+/-- **A chain is its steps' walk**, from a value of 20 bytes, over `P ‖ ADRS(chain i, step j)`. -/
+theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 20) (layer tree leaf i : ℕ) :
+    ∀ (n start : ℕ) (x : HashInput), x.length = 20 →
       Id.run (chain (m := Id) keccakF1600 P layer tree leaf i x start (start + n)) =
         kWalk (fun j => P ++ address layer tree AddressType.chain leaf i j) start n x
   | 0, start, x, _ => by simp [chain, kWalk]
@@ -78,66 +79,21 @@ theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
   refine List.ext_getElem (by simp) fun i h1 h2 => ?_
   simp
 
-/-- A tree node, over two children's 36 bytes. -/
-theorem sp_treeNode_kstep {P : HashInput} (hP : P.length = 18) (layer tree z i : ℕ) {x : HashInput}
-    (hx : x.length = 36) :
+/-- A tree node, over two children's 40 bytes. -/
+theorem sp_treeNode_kstep {P : HashInput} (hP : P.length = 20) (layer tree z i : ℕ) {x : HashInput}
+    (hx : x.length = 40) :
     Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
       kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
   sp_th_kstep (by simp [hP, hx])
 
-/-- A FORS node or leaf, over at most 36 bytes. -/
-theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 18) (tree leaf c z i : ℕ) {x : HashInput}
-    (hx : x.length ≤ 36) :
+/-- A FORS node or leaf, over at most 40 bytes. -/
+theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : HashInput}
+    (hx : x.length ≤ 40) :
     Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
       kstep (P ++ address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x :=
   sp_th_kstep (by simp [hP]; omega)
 
 /-! ## The digits -/
-
-theorem foldl_toNat (b : HashInput) : ∀ init : ℕ,
-    b.foldl (fun v byte => 256 * v + byte.toNat) init = init * 256 ^ b.length + toNat b := by
-  induction b with
-  | nil => intro; simp [toNat]
-  | cons c b ih =>
-    intro init
-    simp only [List.foldl_cons, toNat]
-    rw [ih, ih (256 * 0 + c.toNat), List.length_cons, pow_succ]
-    ring
-
-theorem toNat_append (a b : HashInput) : toNat (a ++ b) = toNat a * 256 ^ b.length + toNat b := by
-  simp only [toNat, List.foldl_append]
-  exact foldl_toNat b _
-
-theorem toNat_lt (a : HashInput) : toNat a < 256 ^ a.length := by
-  induction a using List.reverseRecOn with
-  | nil => simp [toNat]
-  | append_singleton a c ih =>
-    have hc : toNat [c] = c.toNat := by simp [toNat]
-    rw [toNat_append, hc]
-    simp only [List.length_append, List.length_singleton, pow_one]
-    rw [pow_succ]
-    have := c.toNat_lt
-    nlinarith
-
-/-- Byte `k` of a big-endian number. -/
-theorem toNat_div_mod (d : HashInput) {k : ℕ} (hk : k < d.length) :
-    toNat d / 256 ^ (d.length - 1 - k) % 256 = (d[k]).toNat := by
-  have e : d = (d.take k ++ [d[k]]) ++ d.drop (k + 1) := by
-    rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hk, List.take_append_drop]
-  have hl : (d.drop (k + 1)).length = d.length - 1 - k := by simp; omega
-  have h1 := toNat_lt (d.drop (k + 1))
-  rw [hl] at h1
-  have h2 : toNat d = (toNat (d.take k) * 256 + d[k].toNat) * 256 ^ (d.length - 1 - k) +
-      toNat (d.drop (k + 1)) := by
-    conv_lhs => rw [e]
-    rw [toNat_append, toNat_append, hl]
-    simp [toNat]
-  rw [h2]
-  have hA : 0 < 256 ^ (d.length - 1 - k) := by positivity
-  generalize 256 ^ (d.length - 1 - k) = A at h1 hA ⊢
-  rw [Nat.add_comm, Nat.add_mul_div_right _ _ hA, Nat.div_eq_of_lt h1, Nat.zero_add]
-  have := d[k].toNat_lt
-  omega
 
 /-- Nibble `i` of a byte string: byte `i / 2`'s high nibble at `i` even, else its low. -/
 def nibble (o : HashInput) (i : ℕ) : ℕ :=
@@ -154,7 +110,7 @@ theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : H
   rw [sp_keccak_one _ h]
   generalize keccakF1600 (xorRate zeroState _) = o
   refine List.map_congr_left fun i hi => ?_
-  have hi : i < 36 := List.mem_range.mp hi
+  have hi : i < 40 := List.mem_range.mp hi
   have hd := length_digestBytes (digestOf o)
   have hk : i / 2 < (digestBytes (digestOf o)).length := by omega
   have hb := toNat_div_mod (digestBytes (digestOf o)) hk

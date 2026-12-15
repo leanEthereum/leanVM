@@ -46,12 +46,19 @@ Verifies:
   pass: on x86-64 `linked-elf-caller.c` compiled with `-fno-plt`, on AArch64 an assembly caller
   (`adrp`, `ldr`, `blr`), as a compiler can emit direct calls despite `-fno-plt`.
 - Copies across the two schemes, for the four checkers (`check-linked-elf-{x64,arm}` and
-  `check-linked-elf-xmss-{x64,arm}`): the wrappers of the two schemes have the same instructions
-  apart from their callee, so a library that holds both schemes' wrappers MUST pass all four. A
-  second copy of one scheme's wrappers that calls the proved verifier MUST fail that scheme's
-  checker and pass the other's; a copy of one scheme's wrappers that calls an unproved function
-  (a stub in place of the verifier), a second copy of the verifiers, and one of the verifiers and
-  the wrappers that call them, MUST fail all four.
+  `check-linked-elf-xmss-{x64,arm}`): the `bool` wrappers of the two schemes have the same
+  instructions apart from their callee, so a library that holds both schemes' wrappers MUST pass all
+  four, with its `.symtab` and section headers and without them. A second copy of one scheme's
+  wrappers that calls the proved verifier MUST fail that scheme's checker and pass the other's; a
+  copy of one scheme's wrappers that calls an unproved function (a stub in place of the verifier), a
+  second copy of the verifiers, and one of the verifiers and the wrappers that call them, MUST fail
+  all four. Only a wrapper of the other scheme that calls the other scheme's checked verifier is no
+  copy, so each of these MUST fail the scheme's own checker: a second copy of its verifier with one
+  call patched to reach the other scheme's proved verifier; a copy of its wrappers that calls the
+  other scheme's proved verifier (its `checked` wrapper compares the signature's length with its own
+  scheme's, so it is not the other scheme's wrapper); a copy of its wrappers that calls a second
+  copy of the other scheme's verifier. On AArch64, a second copy of the verifiers in an executable
+  segment whose address is not a multiple of four MUST fail both checkers.
 """
 
 import glob
@@ -453,6 +460,48 @@ def build_both(clang: str, objcopy: str, linker: str, arch: str, d: Path, name: 
     return out
 
 
+def symbol_spans(buf: bytes) -> dict[str, tuple[int, int]]:
+    """The `.symtab` value and size of each named symbol."""
+    _, shdrs = parse_elf_phdrs(buf)
+    symtab = [s for s in shdrs if s[3] == 2][0]
+    strtab = shdrs[struct.unpack_from("<I", buf, symtab[1] + 40)[0]]  # sh_link
+    out = {}
+    for j in range(symtab[7] // 24):
+        st_name, _, _, _, st_value, st_size = struct.unpack_from("<IBBHQQ", buf, symtab[6] + j * 24)
+        nm = buf[strtab[6] + st_name : buf.index(b"\x00", strtab[6] + st_name)].decode("ascii", "replace")
+        if nm:
+            out[nm] = (st_value, st_size)
+    return out
+
+
+def retarget_call(raw: bytearray, arch: str, fn: str, target: str) -> None:
+    """Patch the first direct call (`call rel32`, `bl`) that the function `fn` of the linked file
+    `raw` makes to a function of its own object (a `dup_` symbol) so that it calls `target`."""
+    spans = symbol_spans(bytes(raw))
+    phdrs, _ = parse_elf_phdrs(bytes(raw))
+    start, size = spans[fn]
+    callees = {va for nm, (va, _) in spans.items() if nm.startswith("dup_")}
+    dest = spans[target][0]
+    off = vaddr_to_file_off(phdrs, start)
+    if arch == "x86_64":
+        for i in range(size - 4):
+            if raw[off + i] == 0xE8:
+                (rel,) = struct.unpack_from("<i", raw, off + i + 1)
+                if start + i + 5 + rel in callees:
+                    struct.pack_into("<i", raw, off + i + 1, dest - (start + i + 5))
+                    return
+    else:
+        for i in range(0, size, 4):
+            (w,) = struct.unpack_from("<I", raw, off + i)
+            if w & 0xFC000000 == 0x94000000:
+                imm = w & 0x3FFFFFF
+                rel = imm - (1 << 26) if imm >> 25 else imm
+                if start + i + 4 * rel in callees:
+                    struct.pack_into("<I", raw, off + i, 0x94000000 | (((dest - (start + i)) // 4) & 0x3FFFFFF))
+                    return
+    raise AssertionError(f"no direct call to patch in `{fn}` ({arch})")
+
+
 def test_copies_across_schemes(clang: str, objcopy: str, linker: str, d: Path) -> tuple[int, int]:
     """The copy checks of the four checkers on libraries that hold both schemes (module docstring).
     Returns the counts of positive and negative cases."""
@@ -461,6 +510,17 @@ def test_copies_across_schemes(clang: str, objcopy: str, linker: str, d: Path) -
         both = build_both(clang, objcopy, linker, arch, d, "both")
         for b in checkers:
             expect_ok(f"{arch} {b.name}: both schemes' wrappers", b, ["--wrappers", "all", str(both)])
+            pos += 1
+        # Without `.symtab` and section headers, each checker finds the other scheme's verifier by decoding.
+        spans = symbol_spans(both.read_bytes())
+        bare = d / f"both-bare-{arch}.so"
+        strip_symtab(both, bare)
+        strip_shdrs(bare, bare)
+        for b, verify in zip(checkers, ("sphincs_verify", "xmss_verify")):
+            hints = [arg for w in (f"{verify}_bool", f"{verify}_checked")
+                     for arg in ("--entry-hint", f"{w}={spans[w][0]:#x}")]
+            expect_ok(f"{arch} {b.name}: both schemes' wrappers, no `.symtab`, no section headers", b,
+                      ["--wrappers", "all"] + hints + [str(bare)])
             pos += 1
         schemes = (("wrapper", "sphincs_verify", checkers[0], checkers[1]),
                    ("xmss-wrapper", "xmss_verify", checkers[1], checkers[0]))
@@ -497,6 +557,58 @@ def test_copies_across_schemes(clang: str, objcopy: str, linker: str, d: Path) -
                 expect_fail(f"{arch} {b.name}: a second copy of {what}", b, ["--wrappers", "all", str(lib)],
                             f"copies of proved function `{verify}`")
                 neg += 1
+        # A second copy of each verifier, one of whose calls reaches the other scheme's proved verifier.
+        raw = bytearray(build_both(clang, objcopy, linker, arch, d, "both-dup-signatures", (dup_sig,)).read_bytes())
+        retarget_call(raw, arch, "dup_sphincs_verify", "xmss_verify")
+        retarget_call(raw, arch, "dup_xmss_verify", "sphincs_verify")
+        lib = d / f"both-dup-cross-call-{arch}.so"
+        lib.write_bytes(raw)
+        for b, verify in zip(checkers, ("sphincs_verify", "xmss_verify")):
+            expect_fail(f"{arch} {b.name}: a second copy of `{verify}` with a call to the other scheme's verifier", b,
+                        ["--wrappers", "all", str(lib)], f"copies of proved function `{verify}`")
+            neg += 1
+        if arch == "aarch64":
+            # The same second copy of the verifiers, in an executable segment that starts two bytes later, so
+            # that its instructions are not at multiples of four bytes from its start. The caller check reads
+            # no such segment, so it is off.
+            raw = bytearray(build_both(clang, objcopy, linker, arch, d, "both-dup-signatures", (dup_sig,)).read_bytes())
+            for off, p_type, p_flags, p_offset, p_vaddr, p_filesz, p_memsz in parse_elf_phdrs(bytes(raw))[0]:
+                if p_type == 1 and p_flags & 1:
+                    struct.pack_into("<QQQQQ", raw, off + 8, p_offset + 2, p_vaddr + 2, p_vaddr + 2,
+                                     p_filesz - 2, p_memsz - 2)
+            lib = d / "both-dup-unaligned-segment-aarch64.so"
+            lib.write_bytes(raw)
+            for b, verify in zip(checkers, ("sphincs_verify", "xmss_verify")):
+                expect_fail(f"{arch} {b.name}: a second copy of `{verify}` in a segment at an unaligned address", b,
+                            ["--wrappers", "all", "--no-require-caller", str(lib)],
+                            f"copies of proved function `{verify}`")
+                neg += 1
+        for (stem, verify, own, _), other_verify in zip(schemes, ("xmss_verify", "sphincs_verify")):
+            # A copy of the wrappers that calls the other scheme's proved verifier: its `bool` wrapper is the
+            # other scheme's, its `checked` wrapper is not.
+            renames = ["--redefine-sym", f"{verify}={other_verify}"]
+            for w in (f"{verify}_bool", f"{verify}_checked"):
+                renames += ["--redefine-sym", f"{w}=cross_{w}"]
+            cross = proved_object(clang, objcopy, arch, d, stem, "-cross", tuple(renames))
+            lib = build_both(clang, objcopy, linker, arch, d, f"both-cross-{stem}", (cross,))
+            expect_fail(f"{arch} {own.name}: a copy of its wrappers that calls the proved `{other_verify}`", own,
+                        ["--wrappers", "all", str(lib)], f"copies of proved function `{verify}_checked`")
+            neg += 1
+            # A copy of the wrappers that calls a second copy of the other scheme's verifier, in a library
+            # without a second copy of this scheme's verifier (its section goes, and the unwind table that
+            # refers to it).
+            alt_sig = proved_object(clang, objcopy, arch, d, "signatures", f"-alt-{verify}",
+                                    ("--prefix-symbols=alt_", "--remove-section", ".rela.eh_frame",
+                                     "--remove-section", ".eh_frame", "--remove-section", f".rela.text.{verify}",
+                                     "--remove-section", f".text.{verify}"))
+            renames = ["--redefine-sym", f"{verify}=alt_{other_verify}"]
+            for w in (f"{verify}_bool", f"{verify}_checked"):
+                renames += ["--redefine-sym", f"{w}=alt_{w}"]
+            alt = proved_object(clang, objcopy, arch, d, stem, "-alt", tuple(renames))
+            lib = build_both(clang, objcopy, linker, arch, d, f"both-alt-{stem}", (alt_sig, alt))
+            expect_fail(f"{arch} {own.name}: a copy of its wrappers that calls a second copy of `{other_verify}`", own,
+                        ["--wrappers", "all", str(lib)], f"copies of proved function `{verify}_bool`")
+            neg += 1
     return pos, neg
 
 

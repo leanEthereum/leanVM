@@ -6,15 +6,16 @@ import LeanVM.Semantics.Lemmas
 import Common.Lanes
 import Common.KBits
 import LeanVM.Protocol.KeccakHash
+public import LeanVM.Semantics.KeccakBytes
+import LeanVM.Semantics.KeccakCells
 
 /-!
 # A placed write's cells
 
 A placed write reads and writes the sixteen bytes of each cell's limbs `0` and `1` (`lowBytes`) and
-writes limb `2` zero. `placedBytes_placedCells`: the bytes a placed write's two cells hold at its
-byte are the value it wrote there. `placedCells_placedBytes`: conversely, a placed write of the
-value two cells hold, their limbs `2` zero, into cells holding their other bytes, gives those
-cells.
+writes limb `2` zero. `placedBytes_placedWrite`: the bytes a placed write's cells hold at its byte
+are the value it wrote there. `placedWrite_placedBytes`: conversely, a placed write of the value
+some cells hold, their limbs `2` zero, into cells holding their other bytes, gives those cells.
 -/
 
 namespace LeanVM.Prover.Exec
@@ -26,25 +27,27 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 /-- The sixteen bytes of a word's limbs `0` and `1`: those a placed write reads and writes. -/
 def lowBytes (x : E) : List UInt8 := K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)
 
-/-- The two cells a placed write at byte `2c` leaves of the cells `a` and `b`: `value` at bytes
-`2c` to `2c + 17` of their limbs `0` and `1`, the others as they were, limb `2` zero. -/
-def placedCells (c : Fin 8) (a b : E) (value : List UInt8) : E × E :=
-  let bytes := lowBytes a ++ lowBytes b
-  let bytes := bytes.take (2 * c.val) ++ value ++ bytes.drop (2 * c.val + 18)
+/-- The cells a placed write at byte `2c` leaves of the cells `cells`: `value` at bytes `2c` on of
+their limbs `0` and `1`, the others as they were, limb `2` zero. -/
+def placedWrite (c : Fin 8) (cells : List E) (value : List UInt8) : List E :=
+  let bytes := cells.flatMap lowBytes
+  let bytes := bytes.take (2 * c.val) ++ value ++ bytes.drop (2 * c.val + keccakValueBytes)
   let word (i : Nat) : K := K.ofLane (Protocol.KeccakHash.littleEndianLane bytes i)
-  (E.ofLimbs (word 0) (word 1) 0, E.ofLimbs (word 2) (word 3) 0)
+  (List.range cells.length).map fun k ↦ E.ofLimbs (word (2 * k)) (word (2 * k + 1)) 0
 
-theorem placedBytes_eq (c : Fin 8) (a b : E) :
-    placedBytes c a b = ((lowBytes a ++ lowBytes b).drop (2 * c.val)).take 18 := by
-  simp only [placedBytes, lowBytes, List.append_assoc]
+theorem placedBytes_eq (c : Fin 8) (cells : List E) :
+    placedBytes c cells = ((cells.flatMap lowBytes).drop (2 * c.val)).take keccakValueBytes := rfl
 
-theorem placedCells_limb_two_fst (c : Fin 8) (a b : E) (value : List UInt8) :
-    (placedCells c a b value).1.limb 2 = 0 := by
-  simp [placedCells]
+theorem placedWrite_length (c : Fin 8) (cells : List E) (value : List UInt8) :
+    (placedWrite c cells value).length = cells.length := by
+  simp [placedWrite]
 
-theorem placedCells_limb_two_snd (c : Fin 8) (a b : E) (value : List UInt8) :
-    (placedCells c a b value).2.limb 2 = 0 := by
-  simp [placedCells]
+theorem placedWrite_limb_two (c : Fin 8) (cells : List E) (value : List UInt8) :
+    ∀ x ∈ placedWrite c cells value, x.limb 2 = 0 := by
+  intro x hx
+  simp only [placedWrite, List.mem_map] at hx
+  obtain ⟨k, -, rfl⟩ := hx
+  simp
 
 theorem lowBytes_length (x : E) : (lowBytes x).length = 16 := rfl
 
@@ -57,36 +60,64 @@ theorem rangeMap_getD (l : List UInt8) (m n : ℕ) (h : m + n ≤ l.length) :
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show m + i < l.length by omega),
     Option.getD_some]
 
-/-- Four lanes of `32` bytes, as two cells' limbs `0` and `1`, are the bytes. -/
-theorem lowBytes_words (l : List UInt8) (hl : l.length = 32) :
-    lowBytes (E.ofLimbs (K.ofLane (littleEndianLane l 0)) (K.ofLane (littleEndianLane l 1)) 0) ++
-      lowBytes (E.ofLimbs (K.ofLane (littleEndianLane l 2)) (K.ofLane (littleEndianLane l 3)) 0) =
-      l := by
-  have hw : ∀ i < 4, K.toBytes (K.ofLane (littleEndianLane l i)) = (l.drop (8 * i)).take 8 :=
-    fun i hi ↦ by
-      rw [K.toBytes, K.lane_ofLane, RpmVcv.wordBytes_leLane, rangeMap_getD l (8 * i) 8 (by omega)]
-  have h0 := hw 0 (by omega)
-  have h1 := hw 1 (by omega)
-  have h2 := hw 2 (by omega)
-  have h3 := hw 3 (by omega)
-  simp only [lowBytes, limb_ofLimbs, Matrix.cons_val_zero, Matrix.cons_val_one, h0, h1, h2, h3]
-  conv_rhs => rw [← List.take_append_drop 8 l, ← List.take_append_drop 8 (l.drop 8),
-    ← List.take_append_drop 8 ((l.drop 8).drop 8)]
-  simp only [List.drop_drop, List.append_assoc]
-  rw [List.take_of_length_le (l := l.drop 24) (by simp; omega)]
-  rfl
+theorem flatMap_lowBytes_length (cells : List E) :
+    (cells.flatMap lowBytes).length = 16 * cells.length := by
+  induction cells with
+  | nil => rfl
+  | cons x xs ih => simp only [List.flatMap_cons, List.length_append, lowBytes_length, ih,
+      List.length_cons]; omega
+
+/-- Byte `m` of lane `j` of a list of bytes is its byte `8j + m`. -/
+theorem byteOf_leLane (l : List UInt8) (j : ℕ) {m : ℕ} (hm : m < 8) :
+    byteOf (littleEndianLane l j) m = l.getD (8 * j + m) 0 := by
+  have h := congrArg (·.getD m 0) (RpmVcv.wordBytes_leLane l j)
+  simp only [wordBytes_eq_map] at h
+  rw [List.getD_eq_getElem _ _ (by simpa using hm), List.getD_eq_getElem _ _ (by simpa using hm)]
+    at h
+  simpa using h
+
+/-- Cells whose limbs `0` and `1` are the lanes of a list of bytes hold the bytes. -/
+theorem lowBytes_flatMap_words (l : List UInt8) (n : ℕ) (hl : l.length = 16 * n) :
+    ((List.range n).map fun k ↦ E.ofLimbs (K.ofLane (littleEndianLane l (2 * k)))
+      (K.ofLane (littleEndianLane l (2 * k + 1))) 0).flatMap lowBytes = l := by
+  have hlen : (((List.range n).map fun k ↦ E.ofLimbs (K.ofLane (littleEndianLane l (2 * k)))
+      (K.ofLane (littleEndianLane l (2 * k + 1))) 0).flatMap lowBytes).length = 16 * n := by
+    rw [flatMap_lowBytes_length]; simp
+  apply List.ext_getElem?
+  intro i
+  by_cases hi : i < 16 * n
+  · have e : ((List.range n).map fun k ↦ E.ofLimbs (K.ofLane (littleEndianLane l (2 * k)))
+        (K.ofLane (littleEndianLane l (2 * k + 1))) 0).flatMap lowBytes =
+        ((List.range n).map fun k ↦ E.ofLimbs (K.ofLane (littleEndianLane l (2 * k)))
+        (K.ofLane (littleEndianLane l (2 * k + 1))) 0).flatMap
+          fun x ↦ K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) := rfl
+    rw [e, getElem?_flatMap_limbs _ i (by simpa using hi)]
+    rw [List.getElem?_eq_getElem (by omega)]
+    simp only [List.getElem_map, List.getElem_range, Option.some.injEq]
+    split_ifs with h8
+    · simp only [limb_ofLimbs, Matrix.cons_val_zero, K.lane_ofLane]
+      rw [byteOf_leLane (m := i % 8) _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
+      congr 2
+      omega
+    · simp only [limb_ofLimbs, Matrix.cons_val_one, Matrix.cons_val_zero, K.lane_ofLane]
+      rw [byteOf_leLane (m := i % 8) _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
+      congr 2
+      omega
+  · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
 
 /-- **A placed write reads back**: its bytes are the value it wrote. -/
-theorem placedBytes_placedCells (c : Fin 8) (a b : E) {value : List UInt8}
-    (hv : value.length = 18) :
-    placedBytes c (placedCells c a b value).1 (placedCells c a b value).2 = value := by
-  have hab : (lowBytes a ++ lowBytes b).length = 32 := rfl
-  have hc := c.isLt
+theorem placedBytes_placedWrite (c : Fin 8) (cells : List E) {value : List UInt8}
+    (hv : value.length = keccakValueBytes) (hn : 2 * c.val + keccakValueBytes ≤ 16 * cells.length) :
+    placedBytes c (placedWrite c cells value) = value := by
   rw [placedBytes_eq]
-  unfold placedCells
+  unfold placedWrite
   dsimp only
-  rw [lowBytes_words _ (by simp [hab, hv]; omega), List.append_assoc,
-    List.drop_left' (by simp [hab]; omega), List.take_left' hv]
+  rw [lowBytes_flatMap_words _ _ (by
+    rw [List.length_append, List.length_append, List.length_take, List.length_drop,
+      flatMap_lowBytes_length]
+    omega), List.append_assoc,
+    List.drop_left' (by rw [List.length_take, flatMap_lowBytes_length]; omega),
+    List.take_left' hv]
 
 /-- A word with limb `2` zero is its low bytes. -/
 theorem lowBytes_injective {x y : E} (hx : x.limb 2 = 0) (hy : y.limb 2 = 0)
@@ -95,28 +126,42 @@ theorem lowBytes_injective {x y : E} (hx : x.limb 2 = 0) (hy : y.limb 2 = 0)
   rw [← ofLimbs_limb x, ← ofLimbs_limb y, K.lane_injective (wordBytes_injective h0),
     K.lane_injective (wordBytes_injective h1), hx, hy]
 
-/-- **A placed write of two cells' value into cells holding their other bytes gives the two
-cells**, their limbs `2` zero. -/
-theorem placedCells_placedBytes (c : Fin 8) {a b a' b' : E} (ha : a'.limb 2 = 0)
-    (hb : b'.limb 2 = 0)
-    (h1 : (lowBytes a' ++ lowBytes b').take (2 * c.val) = (lowBytes a ++ lowBytes b).take (2 * c.val))
-    (h2 : (lowBytes a' ++ lowBytes b').drop (2 * c.val + 18) =
-      (lowBytes a ++ lowBytes b).drop (2 * c.val + 18)) :
-    placedCells c a b (placedBytes c a' b') = (a', b') := by
-  have hc := c.isLt
-  have hab : (lowBytes a' ++ lowBytes b').length = 32 := rfl
-  have hl : lowBytes (placedCells c a b (placedBytes c a' b')).1 ++
-      lowBytes (placedCells c a b (placedBytes c a' b')).2 = lowBytes a' ++ lowBytes b' := by
-    unfold placedCells
-    dsimp only
-    rw [lowBytes_words _ (by simp only [placedBytes_eq, List.length_append, List.length_take,
-      List.length_drop, lowBytes_length]; omega), ← h1, ← h2, placedBytes_eq]
-    conv_rhs => rw [← List.take_append_drop (2 * c.val) (lowBytes a' ++ lowBytes b'),
-      ← List.take_append_drop 18 ((lowBytes a' ++ lowBytes b').drop (2 * c.val))]
+/-- Cells whose low bytes and limbs `2` are those of others are the others. -/
+theorem flatMap_lowBytes_injective : ∀ {l l' : List E}, l.length = l'.length →
+    (∀ x ∈ l, x.limb 2 = 0) → (∀ x ∈ l', x.limb 2 = 0) → l.flatMap lowBytes = l'.flatMap lowBytes →
+    l = l'
+  | [], [], _, _, _, _ => rfl
+  | [], _ :: _, hl, _, _, _ => absurd hl (by simp)
+  | _ :: _, [], hl, _, _, _ => absurd hl (by simp)
+  | x :: xs, y :: ys, hl, hx, hy, h => by
+    simp only [List.flatMap_cons] at h
+    obtain ⟨h1, h2⟩ := List.append_inj h (by rw [lowBytes_length, lowBytes_length])
+    rw [lowBytes_injective (hx x List.mem_cons_self) (hy y List.mem_cons_self) h1,
+      flatMap_lowBytes_injective (by simpa using hl) (fun z hz ↦ hx z (List.mem_cons_of_mem _ hz))
+        (fun z hz ↦ hy z (List.mem_cons_of_mem _ hz)) h2]
+
+/-- **A placed write of some cells' value into cells holding their other bytes gives the cells**,
+their limbs `2` zero. -/
+theorem placedWrite_placedBytes (c : Fin 8) {cells cells' : List E}
+    (hlen : cells'.length = cells.length)
+    (h2 : ∀ x ∈ cells', x.limb 2 = 0)
+    (h1 : (cells'.flatMap lowBytes).take (2 * c.val) = (cells.flatMap lowBytes).take (2 * c.val))
+    (h3 : (cells'.flatMap lowBytes).drop (2 * c.val + keccakValueBytes) =
+      (cells.flatMap lowBytes).drop (2 * c.val + keccakValueBytes)) :
+    placedWrite c cells (placedBytes c cells') = cells' := by
+  have hl' : (cells'.flatMap lowBytes).length = 16 * cells.length := by
+    rw [flatMap_lowBytes_length, hlen]
+  have hb : (cells.flatMap lowBytes).take (2 * c.val) ++ placedBytes c cells' ++
+      (cells.flatMap lowBytes).drop (2 * c.val + keccakValueBytes) = cells'.flatMap lowBytes := by
+    rw [← h1, ← h3, placedBytes_eq]
+    conv_rhs => rw [← List.take_append_drop (2 * c.val) (cells'.flatMap lowBytes),
+      ← List.take_append_drop keccakValueBytes ((cells'.flatMap lowBytes).drop (2 * c.val))]
     rw [List.drop_drop, List.append_assoc]
-  obtain ⟨e1, e2⟩ := List.append_inj hl rfl
-  exact Prod.ext (lowBytes_injective (placedCells_limb_two_fst ..) ha e1)
-    (lowBytes_injective (placedCells_limb_two_snd ..) hb e2)
+  refine flatMap_lowBytes_injective (by simp [placedWrite_length, hlen]) (placedWrite_limb_two c cells _)
+    h2 ?_
+  unfold placedWrite
+  dsimp only
+  rw [hb, lowBytes_flatMap_words _ _ (by rw [hl'])]
 
 end
 

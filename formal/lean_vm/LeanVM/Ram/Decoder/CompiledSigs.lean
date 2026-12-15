@@ -24,15 +24,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 -- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
 ram_measure LeanVM.Guest.DecodeR.logGTList := fun _ _ xs ↦ xs.length
 ram_measure LeanVM.Guest.DecodeR.siteWordsR := fun _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.xChainsR := fun _ _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.xSibsR := fun _ _ _ _ _ n _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.snsR := fun _ _ _ _ _ xs ↦ xs.length
-ram_measure LeanVM.Guest.DecodeR.slChainsOnto := fun _ _ _ _ _ n _ _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.slCtrOnto := fun _ _ _ _ _ n _ _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.spSibsOnto := fun _ _ _ _ _ _ n _ _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.layersOnto := fun _ _ _ _ _ n _ _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.forsSibsOnto := fun _ _ _ _ _ _ n _ _ ↦ n
-ram_measure LeanVM.Guest.DecodeR.forsOnto := fun _ _ _ _ _ n _ _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.xChainsOnto := fun _ _ _ _ _ _ n _ _ ↦ n
+ram_measure LeanVM.Guest.DecodeR.xSibsOnto := fun _ _ _ _ _ n _ _ ↦ n
 ram_measure dvRowR := fun _ _ _ _ _ _ _ _ n ↦ n
 ram_measure dvRowsR := fun _ _ _ _ _ _ _ n ↦ n
 
@@ -62,6 +55,8 @@ ram_rewrite kToBytes_lit
 ram_rewrite eToBytes_lit
 
 ram_compile wordBytesOntoC := wordBytesOnto
+
+ram_compile xmssBytesRC := @xmssBytesR
 
 ram_compile xmssCheckRC := @xmssCheckR
 

@@ -148,6 +148,10 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
         .collect()
 }
 
+/// The ABI revision marker, declared in the header: bump its name with every record or signature change.
+#[no_mangle]
+pub extern "C" fn lpq_abi_4() {}
+
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
     ffi(|| lean_pq::setup(threads).map_err(|e| e.to_string()))
@@ -179,7 +183,9 @@ pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
     if !data.is_null() && len != 0 {
-        drop(Box::from_raw(ptr::slice_from_raw_parts_mut(data, len)));
+        let mut buffer = Box::from_raw(ptr::slice_from_raw_parts_mut(data, len));
+        // A buffer can hold a secret key's seed: wiped, best effort, as `lean_pq` wipes a key's.
+        lean_xmss::internals::wipe(&mut buffer);
     }
 }
 
@@ -328,51 +334,69 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        match proved_sphincs::xmss::verify_raw(
+        let result = proved_sphincs::xmss::verify_raw(
             public_key,
             public_key_len,
             message,
             message_len,
             signature,
             signature_len,
-        ) {
-            proved_sphincs::RawVerifyResult::Valid => Ok(()),
-            proved_sphincs::RawVerifyResult::InvalidSignature => {
-                // The lengths were checked, so the signature decodes: its leaf index names the failure.
-                let signature =
-                    xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-                        .map_err(|e| e.to_string())?;
-                Err(lean_pq::Error::XmssVerify {
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::XmssPublicKey,
+            lean_pq::Encoding::XmssSignature,
+        );
+        verified(result, lengths, encodings, xmss::SIGNATURE_LEN, || {
+            // The lengths were checked, so the signature decodes: its leaf index names the failure.
+            let signature = bytes(signature, signature_len, "signature")
+                .and_then(|bytes| xmss::Signature::from_bytes(bytes).map_err(|e| e.to_string()));
+            match signature {
+                Ok(signature) => lean_pq::Error::XmssVerify {
                     leaf_index: signature.leaf_index(),
                 }
-                .to_string())
+                .to_string(),
+                Err(error) => error,
             }
-            proved_sphincs::RawVerifyResult::PkNull => {
-                Err("public key must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::XmssPublicKey,
-                expected: PUBLIC_KEY_LEN,
-                actual: public_key_len,
-            }
-            .to_string()),
-            proved_sphincs::RawVerifyResult::MsgNull => {
-                Err("message must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
-                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
-            )),
-            proved_sphincs::RawVerifyResult::SigNull => {
-                Err("signature must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::XmssSignature,
-                expected: xmss::SIGNATURE_LEN,
-                actual: signature_len,
-            }
-            .to_string()),
-        }
+        })
     })
+}
+
+/// A `verify_raw` result as the C ABI reports it: the error `invalid()` words for a signature that
+/// does not verify, else the argument's error, worded as [`bytes`] and [`array`] word it.
+fn verified(
+    result: proved_sphincs::RawVerifyResult,
+    (public_key_len, message_len, signature_len): (usize, usize, usize),
+    (public_key, signature): (lean_pq::Encoding, lean_pq::Encoding),
+    signature_expected: usize,
+    invalid: impl FnOnce() -> String,
+) -> Result<(), String> {
+    use proved_sphincs::RawVerifyResult::*;
+    let null = |name: &str| {
+        Err(format!(
+            "{name} must not be null when its length is non-zero"
+        ))
+    };
+    let length = |encoding, expected, actual| {
+        Err(lean_pq::Error::InvalidLength {
+            encoding,
+            expected,
+            actual,
+        }
+        .to_string())
+    };
+    match result {
+        Valid => Ok(()),
+        InvalidSignature => Err(invalid()),
+        PkNull => null("public key"),
+        PkLen => length(public_key, PUBLIC_KEY_LEN, public_key_len),
+        MsgNull => null("message"),
+        MsgLen => Err(format!(
+            "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+        )),
+        SigNull => null("signature"),
+        SigLen => length(signature, signature_expected, signature_len),
+    }
 }
 
 #[no_mangle]
@@ -467,43 +491,22 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        match proved_sphincs::verify_raw(
+        let result = proved_sphincs::verify_raw(
             public_key,
             public_key_len,
             message,
             message_len,
             signature,
             signature_len,
-        ) {
-            proved_sphincs::RawVerifyResult::Valid => Ok(()),
-            proved_sphincs::RawVerifyResult::InvalidSignature => {
-                Err(lean_pq::Error::SphincsVerify.to_string())
-            }
-            proved_sphincs::RawVerifyResult::PkNull => {
-                Err("public key must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsPublicKey,
-                expected: PUBLIC_KEY_LEN,
-                actual: public_key_len,
-            }
-            .to_string()),
-            proved_sphincs::RawVerifyResult::MsgNull => {
-                Err("message must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
-                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
-            )),
-            proved_sphincs::RawVerifyResult::SigNull => {
-                Err("signature must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsSignature,
-                expected: sphincs::SIGNATURE_LEN,
-                actual: signature_len,
-            }
-            .to_string()),
-        }
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::SphincsPublicKey,
+            lean_pq::Encoding::SphincsSignature,
+        );
+        verified(result, lengths, encodings, sphincs::SIGNATURE_LEN, || {
+            lean_pq::Error::SphincsVerify.to_string()
+        })
     })
 }
 
@@ -577,7 +580,7 @@ unsafe fn inputs<'a>(
     Ok((children, xmss, sphincs))
 }
 
-/// Claim lists, from concatenated 72-byte public key | message records.
+/// Claim lists, from concatenated 80-byte public key | message records.
 type Claims = (
     Vec<(xmss::PublicKey, Message)>,
     Vec<(sphincs::PublicKey, Message)>,

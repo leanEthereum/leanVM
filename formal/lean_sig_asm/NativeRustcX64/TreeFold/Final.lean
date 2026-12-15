@@ -51,73 +51,69 @@ theorem b7_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
   have hk := hinv.kept
   have hmapF : Mapped m.dmem (fr m0) 600 := fun i hi => hk _ (mapped_frame hpre i hi)
   have hFnw : (fr m0).toNat + 600 ≤ 2 ^ 64 := by have := g.s8; have := g.s; omega
-  have hFO : Apart (fr m0) 600 (oAt m0) 18 := by
+  have hFO : Apart (fr m0) 600 (oAt m0) 20 := by
     unfold Apart; have := g.ost; have := g.s; omega
-  let env : Env := Env.ofMachine m [(fr m0, 600), (oAt m0, 18)]
+  let env : Env := Env.ofMachine m [(fr m0, 600), (oAt m0, 20)]
   have hwf : env.WF := Env.wf_of ⟨⟨hmapF, hFnw⟩, ⟨fun i hi => hk _ (hmo i hi), hno⟩, trivial⟩
     (List.pairwise_pair.mpr hFO)
   have hb0r : env.regions[0]? = some (fr m0, 600) := rfl
-  have hb1r : env.regions[1]? = some (oAt m0, 18) := rfl
+  have hb1r : env.regions[1]? = some (oAt m0, 20) := rfl
   have hmem : env.mem0 = m.dmem := rfl
   have hbase0 : env.base 0 = fr m0 := rfl
   have hm : Match env exitS m := by
-    refine match_ofMachine (m := m) (regions := [(fr m0, 600), (oAt m0, 18)])
-      (sregions := [600, 18]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
+    refine match_ofMachine (m := m) (regions := [(fr m0, 600), (oAt m0, 20)])
+      (sregions := [600, 20]) (known := [(.rsp, .ptr 0 8)]) (labels := []) (bounds := [])
       (aliases := [(.load 0 64 8, 1, 0)]) ⟨rfl, rfl, trivial⟩ ⟨hinv.rsp, trivial⟩ trivial trivial
       ⟨?_, trivial⟩
     show env.load 0 64 8 = oAt m0 + BitVec.ofInt 64 0
     exact (load_of_wordAt (by rw [hbase0, hmem]; exact hinv.outP)).trans (BitVec.add_zero _).symm
   refine exec_then (hb7 hp) run_b7 hwf (fun _ h => nomatch h) hm fun st hm1 hpc1 => ?_
-  have hmem0 : ∀ w ∈ (after b7 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 18 := b7_mem
+  have hmem0 : ∀ w ∈ (after b7 exitS).mem, w.r = 1 ∧ w.off + w.n ≤ 20 := b7_mem
   have hWr : ∀ p, Written env (after b7 exitS) p →
-      (oAt m0).toNat ≤ p.toNat ∧ p.toNat < (oAt m0).toNat + 18 :=
-    fun p hw => written_in (m := m) (rs := [(fr m0, 600), (oAt m0, 18)]) (r := 1) hb1r hmem0 hw
+      (oAt m0).toNat ≤ p.toNat ∧ p.toNat < (oAt m0).toNat + 20 :=
+    fun p hw => written_in (m := m) (rs := [(fr m0, 600), (oAt m0, 20)]) (r := 1) hb1r hmem0 hw
   rw [after_eq run_b7] at hmem0 hWr
   have hsame1 := hm1.sameOutside hwf
   have hkst : Kept m.dmem st.data.dmem := hm1.kept hwf
-  have hwrite : ∀ {o n : Nat} {v : Sym}, o + n ≤ 18 →
+  have hwrite : ∀ {o n : Nat} {v : Sym}, o + n ≤ 20 →
       (∀ i < n, findWrite 1 (o + i) (after b7 exitS).mem = some (v, i)) →
       BytesAt st.data.dmem (oAt m0 + BitVec.ofNat 64 o) ((List.range n).map (byteOf (v.eval env))) :=
     fun hle hw => by
       rw [after_eq run_b7] at hw
       exact hm1.bytesAt_write hb1r hle hw
-  have Cb : bytesOf m.dmem (fr m0 + 24#64) 18 =
+  have Cb : bytesOf m.dmem (fr m0 + 16#64) 20 =
       foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0) := by
     have := bytesOf_of_bytesAt hinv.curB
     rwa [hinv.curlen] at this
   have hcl := hinv.curlen
-  have lc : ∀ {off n : Nat}, n ≤ 8 → off + n ≤ 18 →
-      fr m0 + 24#64 + BitVec.ofNat 64 off = fr m0 + BitVec.ofNat 64 (24 + off) →
-      (List.range n).map (byteOf (env.load 0 (24 + off) n)) =
+  have lc : ∀ {off n : Nat}, n ≤ 8 → off + n ≤ 20 →
+      fr m0 + 16#64 + BitVec.ofNat 64 off = fr m0 + BitVec.ofNat 64 (16 + off) →
+      (List.range n).map (byteOf (env.load 0 (16 + off) n)) =
         ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop off).take n := by
     intro off n hn hle hoff
     rw [map_byteOf_load' env hn, hmem, hbase0]
     exact slice_eq Cb hoff hle
-  have l24 : (List.range 8).map (byteOf (env.load 0 24 8)) =
+  have l16 : (List.range 8).map (byteOf (env.load 0 16 8)) =
       ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 0).take 8 :=
     lc (off := 0) (n := 8) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 24) (d := 0) (e := 24) (by decide))
-  have l32 : (List.range 8).map (byteOf (env.load 0 32 8)) =
+      (addr_eq (a := fr m0) (c := 16) (d := 0) (e := 16) (by decide))
+  have l24 : (List.range 8).map (byteOf (env.load 0 24 8)) =
       ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 8).take 8 :=
     lc (off := 8) (n := 8) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 24) (d := 8) (e := 32) (by decide))
-  have l40 : (List.range 2).map (byteOf (env.load 0 40 2)) =
-      ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 16).take 2 :=
-    lc (off := 16) (n := 2) (by decide) (by decide)
-      (addr_eq (a := fr m0) (c := 24) (d := 16) (e := 40) (by decide))
-  have q0 := hwrite (o := 0) (n := 8) (v := .load 0 24 8) (by decide) b7_c0
-  have q8 := hwrite (o := 8) (n := 8) (v := .load 0 32 8) (by decide) b7_c8
-  have q16 := hwrite (o := 16) (n := 2) (v := tz16 (.load 0 40 2)) (by decide) b7_c16
+      (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by decide))
+  have l32 : (List.range 4).map (byteOf (env.load 0 32 4)) =
+      ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 16).take 4 :=
+    lc (off := 16) (n := 4) (by decide) (by decide)
+      (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by decide))
+  have q0 := hwrite (o := 0) (n := 8) (v := .load 0 16 8) (by decide) b7_c0
+  have q8 := hwrite (o := 8) (n := 8) (v := .load 0 24 8) (by decide) b7_c8
+  have q16 := hwrite (o := 16) (n := 4) (v := .load 0 32 4) (by decide) b7_c16
+  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 16 8))) =
+    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 0).take 8 from l16] at q0
   rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 24 8))) =
-    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 0).take 8 from l24] at q0
-  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 32 8))) =
-    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 8).take 8 from l32] at q8
-  rw [show (List.range 2).map (byteOf (Sym.eval env (tz16 (.load 0 40 2)))) =
-    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 16).take 2 from by
-    rw [← l40]
-    apply List.map_congr_left
-    intro t ht
-    exact byteOf_tz16 _ (List.mem_range.mp ht)] at q16
+    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 8).take 8 from l24] at q8
+  rw [show (List.range 4).map (byteOf (Sym.eval env (.load 0 32 4))) =
+    ((foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)).drop 16).take 4 from l32] at q16
   rw [show oAt m0 + BitVec.ofNat 64 0 = oAt m0 from BitVec.add_zero _] at q0
   have hout := bytesAt_three (a := oAt m0) hcl q0 q8 rfl q16 rfl
   -- the return address
@@ -172,7 +168,7 @@ theorem b7_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     · intro p hp
       have h1 : ¬Written env _ p := fun hw => hp (Or.inl (by
         have := hWr p hw
-        rw [inRange_iff (show (reg m0 .rdi).toNat + 18 ≤ 2 ^ 64 from g.o)]; exact this))
+        rw [inRange_iff (show (reg m0 .rdi).toNat + 20 ≤ 2 ^ 64 from g.o)]; exact this))
       rw [hsame1 p h1]
       exact hinv.same p fun hs => hp (Or.inr hs)
     · refine ⟨fun r hr => ?_, fun p hp => hkst p (hinv.kept p hp)⟩

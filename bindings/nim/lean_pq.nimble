@@ -1,5 +1,8 @@
 mode = ScriptMode.Verbose
 
+from std/os import quoteShell
+from std/strutils import startsWith
+
 packageName   = "lean_pq"
 version       = "0.23.0" # x-release-please-version
 author        = "The leanVM contributors"
@@ -16,6 +19,11 @@ requires "results"
 taskRequires "test", "unittest2"
 
 task test, "Run the tests under refc and orc":
+  # Passes on lean_pq/abi.nim's archive switches, as in `nimble test -d:leanPqNativeDir=DIR`.
+  var archive = ""
+  for param in commandLineParams:
+    if param.startsWith("-d:leanPqNative") or param.startsWith("--define:leanPqNative"):
+      archive.add " " & quoteShell(param)
   for mm in ["refc", "orc"]:
-    exec "nim c -r -d:release --mm:" & mm & " --nimcache:nimcache/" & mm &
+    exec "nim c -r -d:release --mm:" & mm & archive & " --nimcache:nimcache/" & mm &
       " --outdir:nimcache tests/test_lean_pq.nim"

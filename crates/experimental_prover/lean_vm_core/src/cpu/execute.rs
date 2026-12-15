@@ -60,6 +60,15 @@ pub struct Execution {
     /// Legitimate unconstrained cells are absent by construction, not by
     /// exemption: a range-check touch only links its two cells, reading neither,
     /// and an arithmetic back-solve writes its operand before reading it.
+    ///
+    /// A placed `KECCAK` write is the exception this list does not show: it keeps its
+    /// cells' bytes outside the 20-byte value (`fill_b`, `part_b`, `part_a`,
+    /// `fill_a`) without an instruction read, so in a cell nothing wrote before they
+    /// are zero here and prover-chosen in a proof. The program must pin them: never
+    /// read such a cell, read it only as a `val` slot of a value placed at byte 0,
+    /// whose bytes 20 to 32 the row pins to zero, or write the cell whole with a
+    /// value it computes. A whole write of a hinted value pins them only as far as
+    /// the program constrains the hint.
     pub unconstrained_reads: Vec<u32>,
     pub(crate) trace: Trace, // rows + final access-count columns, emitted in the same walk
 }
@@ -213,7 +222,7 @@ fn word(w: F192) -> String {
 }
 
 /// A `KECCAK` cell's word from its two lanes: its top limb is zero.
-fn cell_word([c0, c1]: [u64; 2]) -> F192 {
+fn cell_word([c0, c1]: isa::Limbs) -> F192 {
     F192::new(c0, c1, 0)
 }
 
@@ -1427,28 +1436,33 @@ pub(super) fn walk<M: Machine>(
                 // The written cells' counts follow the reads'.
                 let writes = KECCAK_READ_CELLS;
                 let base = at(fp, k.out())?;
-                let mut placed = [0u64; 2];
-                if let Some(o) = fl.place {
-                    let (a, b) = (base, at(base, 1)?);
+                let placed = if let Some(o) = fl.place {
                     // A prior top limb that is set conflicts with the write's zero one.
                     let low = |w: F192| [w.c0, w.c1];
-                    let (words, fills) = isa::place_value([low(m.get(a)), low(m.get(b))], &lanes, o.into());
-                    placed = fills;
-                    r[writes] = m.put_counted(a, cell_word(words[0]))?;
-                    r[writes + 1] = m.put_counted(b, cell_word(words[1]))?;
+                    let cells = (0..fl.written() as u32)
+                        .map(|c| at(base, c))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let prior: Vec<_> = cells.iter().map(|&c| low(m.get(c))).collect();
+                    let (words, fills) = isa::place_value(&prior, &lanes, o.into());
+                    for (j, (&cell, word)) in cells.iter().zip(words).enumerate() {
+                        r[writes + j] = m.put_counted(cell, cell_word(word))?;
+                    }
+                    fills
                 } else {
                     let state = isa::cells_of_state(fl.out_odd, &lanes);
                     for (j, word) in state.into_iter().take(fl.written()).enumerate() {
                         r[writes + j] = m.put_counted(at(base, j as u32)?, cell_word(word))?;
                     }
-                }
+                    [0; 4]
+                };
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {
                     pc,
                     fp,
                     r,
                     bytecode_read,
-                    fill: [fill, placed[0], placed[1]],
+                    fill,
+                    placed,
                 });
                 pc += 1;
             }

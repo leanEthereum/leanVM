@@ -5,14 +5,14 @@ public import NativeRustcX64.SphincsVerify.Fors.TreeModel
 /-!
 # What one FORS tree keeps (x86-64)
 
-Through tree `c` the inputs, the key's tree and key pair words (`816`, `780`), the index (`8048`),
-the 16 leaves (`8056`), the index's words (`Spills`) and the roots so far (`6464`) stay (`Base`);
-the tree's spills (`TS`: the secret's address at `8`, the opening's at `824`, the leaf index at
-`832`, `c` at `784`); within a node's levels the node's address, children and height (`Rest`).
-`Keep0` is `Base` and `TS`, `Keep1` also `Rest`.
+Through tree `c` the inputs, the key's tree and key pair words (`128`, `92`), the 17 leaves
+(`16096`), the index's words (`Spills`) and the roots so far (`8344`) stay (`Base`); the tree's
+spills (`TS`: the secret's address at `8`, the opening's at `144`, the leaf index at `152`);
+within a node's levels `c` at `136`, the node's address, children and height (`Rest`). `Keep0` is `Base`
+and `TS`, `Keep1` also `Rest`.
 
 A block whose literal state writes none of the kept bytes keeps them (`keepOK0`, `keepOK1`,
-`KeptBy`); a call that changes only scratch bytes (`Scratch`: `120 .. 780`, `848 .. 5816`) and its
+`KeptBy`); a call that changes only scratch bytes (`Scratch`: `768 .. 1568`, `9144 .. 14488`) and its
 stack keeps them (`CallClosed`, `KC`); `memset_then`, `memcpy_then`, `update_then`,
 `finalize_then`, `keccakF_then` run a call from its block's end and continue at the return with
 the frame's invariant, the predicate, the callee-saved registers and the bytes the call did not
@@ -27,40 +27,38 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 
 /-- **What the tree loop keeps** before tree `c`. -/
 structure Base (r : Run) (c : Nat) (m : MachineData) : Prop where
-  hc : c < 16
+  hc : c < 17
   inputs : r.Inputs m
-  w816 : BytesAt m.dmem (r.off 816) (be64 (r.key 0).tree)
-  w780 : BytesAt m.dmem (r.off 780) (be32 (r.key 0).leaf)
-  idx : r.WordAt m 8048 r.idx
-  leaves : BytesAt m.dmem (r.off 8056) (wordsBytes (r.leaves.map Nat.toUInt64))
+  w128 : BytesAt m.dmem (r.off 128) (be64 (r.key 0).tree)
+  w92 : BytesAt m.dmem (r.off 92) (be32 (r.key 0).leaf)
+  leaves : BytesAt m.dmem (r.off 16096) (wordsBytes (r.leaves.map Nat.toUInt64))
   spills : r.Spills m
-  roots : BytesAt m.dmem (r.off 6464) (r.forsRoots c)
+  roots : BytesAt m.dmem (r.off 8344) (r.forsRoots c)
 
-/-- **Tree `c`'s spills**: the secret's address, the opening's address, the leaf index, the
-counter. -/
+/-- **Tree `c`'s spills**: the secret's address, the opening's address, the leaf index. -/
 structure TS (r : Run) (c : Nat) (m : MachineData) : Prop where
-  p8 : r.WordAt m 8 (addr r (8876 + 198 * c))
-  p824 : r.WordAt m 824 (addr r (8696 + 198 * c))
-  l832 : r.WordAt m 832 (leafOf r c).toUInt64
-  c784 : r.WordAt m 784 c.toUInt64
+  p8 : r.WordAt m 8 (addr r (2388 + 220 * c))
+  p144 : r.WordAt m 144 (addr r (2188 + 220 * c))
+  l152 : r.WordAt m 152 (leafOf r c).toUInt64
 
-/-- **A level's data**: the node's address, the children, the height. -/
+/-- **A level's data**: the counter, the node's address, the children, the height. -/
 structure Rest (r : Run) (c z : Nat) (m : MachineData) : Prop where
-  adr : BytesAt m.dmem (r.off 5816) (nodeAdrsOf r c z)
-  pair : BytesAt m.dmem (r.off 6752) (childrenOf r c z)
-  w840 : r.WordAt m 840 z.toUInt64
+  c136 : r.WordAt m 136 c.toUInt64
+  adr : BytesAt m.dmem (r.off 168) (nodeAdrsOf r c z)
+  pair : BytesAt m.dmem (r.off 14488) (childrenOf r c z)
+  w160 : r.WordAt m 160 z.toUInt64
 
-/-- The frame's bytes the tree's calls change: `120 .. 780` and `848 .. 5816`. -/
-abbrev Scratch (a n : Nat) : Prop := (120 ≤ a ∧ a + n ≤ 780) ∨ (848 ≤ a ∧ a + n ≤ 5816)
+/-- The frame's bytes the tree's calls change: `768 .. 1568` and `9144 .. 14488`. -/
+abbrev Scratch (a n : Nat) : Prop := (768 ≤ a ∧ a + n ≤ 1568) ∨ (9144 ≤ a ∧ a + n ≤ 14488)
 
 /-- The frame's bytes apart from `a .. a + n` are kept from `m₁` to `m₂`. -/
 def KC (r : Run) (m₁ m₂ : MachineData) (a n : Nat) : Prop :=
-  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → (o + bs.length ≤ a ∨ a + n ≤ o) →
+  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 → (o + bs.length ≤ a ∨ a + n ≤ o) →
     BytesAt m₁.dmem (r.off o) bs → BytesAt m₂.dmem (r.off o) bs
 
 /-- **Bytes a step keeps**, where its literal state does not write them. -/
 def KeptBy (r : Run) (S : SState) (m m' : MachineData) : Prop :=
-  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → Run.noWriteIn S o bs.length = true →
+  ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 → Run.noWriteIn S o bs.length = true →
     BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs
 
 /-- A predicate on states that calls changing scratch bytes keep. -/
@@ -70,16 +68,16 @@ def CallClosed (r : Run) (K : MachineData → Prop) : Prop :=
 /-- A block's literal state keeps `Base`: its writes in the frame below the saved registers (or
 the slots below it) and off the kept bytes. -/
 def keepOKB (S : SState) : Bool :=
-  Run.frameWrites S && Run.noWriteIn S 40 36 && Run.noWriteIn S 780 4 && Run.noWriteIn S 792 32 &&
-    Run.noWriteIn S 6464 288 && Run.noWriteIn S 8048 136 && Run.noWriteIn S 8696 5646
+  Run.frameWrites S && Run.noWriteIn S 40 40 && Run.noWriteIn S 92 4 && Run.noWriteIn S 108 28 &&
+    Run.noWriteIn S 8344 340 && Run.noWriteIn S 16096 136 && Run.noWriteIn S 1568 6772
 
 /-- A block's literal state keeps `Base` and `TS`. -/
 def keepOK0 (S : SState) : Bool :=
-  keepOKB S && Run.noWriteIn S 8 8 && Run.noWriteIn S 784 8 && Run.noWriteIn S 824 16
+  keepOKB S && Run.noWriteIn S 8 8 && Run.noWriteIn S 144 16
 
 /-- A block's literal state keeps `Base`, `TS` and `Rest`. -/
 def keepOK1 (S : SState) : Bool :=
-  keepOK0 S && Run.noWriteIn S 840 8 && Run.noWriteIn S 5816 22 && Run.noWriteIn S 6752 36
+  keepOK0 S && Run.noWriteIn S 136 8 && Run.noWriteIn S 160 8 && Run.noWriteIn S 168 22 && Run.noWriteIn S 14488 40
 
 /-- What the tree keeps from its head on. -/
 def Keep0 (r : Run) (c : Nat) (m : MachineData) : Prop := Base r c m ∧ TS r c m
@@ -96,7 +94,7 @@ theorem noWriteIn_mono {S : SState} {o n o' n' : Nat} (h : Run.noWriteIn S o n =
   · exact Or.inl ⟨h0, by omega⟩
   · exact Or.inr h3
 
-theorem length_leavesBytes (r : Run) : (wordsBytes (r.leaves.map Nat.toUInt64)).length = 128 := by
+theorem length_leavesBytes (r : Run) : (wordsBytes (r.leaves.map Nat.toUInt64)).length = 136 := by
   rw [Proof.length_wordsBytes, List.length_map, length_leaves]
 
 theorem length_be32' (v : UInt32) : (be32 v).length = 4 := rfl
@@ -111,27 +109,30 @@ variable {r : Run}
 /-! ## The bytes a step keeps -/
 
 theorem Spills.of_kept' {m m' : MachineData} (hS : r.Spills m)
-    (k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 → (792 ≤ o ∧ o + bs.length ≤ 824) →
+    (k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
+      (108 ≤ o ∧ o + bs.length ≤ 128) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs) : r.Spills m' := by
-  obtain ⟨s808, s800, s792⟩ := hS
+  obtain ⟨s112, s120, s108⟩ := hS
   have hl := NativeRustc.length_wordBytes
-  exact ⟨k (by rw [hl]; omega) (by rw [hl]; omega) s808, k (by rw [hl]; omega) (by rw [hl]; omega) s800,
-    k (by rw [hl]; omega) (by rw [hl]; omega) s792⟩
+  have hl4 : ((wordBytes (r.idx &&& (31 : UInt64))).take 4).length = 4 := by simp [hl]
+  exact ⟨k (by rw [hl]; omega) (by rw [hl]; omega) s112,
+    k (by rw [hl]; omega) (by rw [hl]; omega) s120,
+    k (by rw [hl4]; omega) (by rw [hl4]; omega) s108⟩
 
 /-- **`Base` through a step whose writes miss the kept bytes.** -/
 theorem Base.of_kept {c : Nat} {m m' : MachineData} (hB : Base r c m) {S : SState}
     (hk : KeptBy r S m m') (hok : keepOKB S = true) : Base r c m' := by
-  obtain ⟨hc, ⟨i1, i2⟩, s816, s780, idx, leaves, hS, roots⟩ := hB
+  obtain ⟨hc, ⟨i1, i2⟩, s128, s92, leaves, hS, roots⟩ := hB
   simp only [keepOKB, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨-, n1⟩, n2⟩, n3⟩, n4⟩, n5⟩, n6⟩ := hok
   have hrl := r.length_forsRoots c
   have hll := length_leavesBytes r
-  have hpk : r.pkB.length = 36 := r.hpk
+  have hpk : r.pkB.length = 40 := r.hpk
   have hsl := r.length_sig
-  have hk' : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 14392 →
-      ((40 ≤ o ∧ o + bs.length ≤ 76) ∨ (780 ≤ o ∧ o + bs.length ≤ 784) ∨
-        (792 ≤ o ∧ o + bs.length ≤ 824) ∨ (8048 ≤ o ∧ o + bs.length ≤ 8184) ∨
-        (6464 ≤ o ∧ o + bs.length ≤ 6752) ∨ (8696 ≤ o ∧ o + bs.length ≤ 14342)) →
+  have hk' : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 16936 →
+      ((40 ≤ o ∧ o + bs.length ≤ 80) ∨ (92 ≤ o ∧ o + bs.length ≤ 96) ∨
+        (108 ≤ o ∧ o + bs.length ≤ 136) ∨ (16096 ≤ o ∧ o + bs.length ≤ 16232) ∨
+        (8344 ≤ o ∧ o + bs.length ≤ 8684) ∨ (1568 ≤ o ∧ o + bs.length ≤ 8340)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun hl ho h ↦ by
     refine hk hl ?_ h
     rcases ho with ho | ho | ho | ho | ho | ho
@@ -143,47 +144,45 @@ theorem Base.of_kept {c : Nat} {m m' : MachineData} (hB : Base r c m) {S : SStat
     · exact noWriteIn_mono n6 (by omega) (by omega)
   have hl4 := length_be32' (r.key 0).leaf
   have hl8 := length_be64' (r.key 0).tree
-  have hlw := NativeRustc.length_wordBytes r.idx
   refine ⟨hc, ⟨hk' (by omega) (Or.inl (by omega)) i1,
     hk' (by omega) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨by omega, by omega⟩))))) i2⟩,
-    hk' (by omega) (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩))) s816,
-    hk' (by omega) (Or.inr (Or.inl ⟨by omega, by omega⟩)) s780,
-    hk' (by omega) (Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩)))) idx,
+    hk' (by omega) (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩))) s128,
+    hk' (by omega) (Or.inr (Or.inl ⟨by omega, by omega⟩)) s92,
     hk' (by omega) (Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩)))) leaves,
-    Spills.of_kept' hS (fun hl ho h ↦ hk' hl (Or.inr (Or.inr (Or.inl ho))) h),
+    Spills.of_kept' hS (fun hl ho h ↦ hk' hl (Or.inr (Or.inr (Or.inl ⟨ho.1, by omega⟩))) h),
     hk' (by omega) (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨by omega, by omega⟩))))) roots⟩
 
 /-- **`TS` through a step whose writes miss the kept bytes.** -/
 theorem TS.of_kept {c : Nat} {m m' : MachineData} (hT : TS r c m) {S : SState}
     (hk : KeptBy r S m m') (hok : keepOK0 S = true) : TS r c m' := by
   simp only [keepOK0, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨-, n8⟩, n784⟩, n824⟩ := hok
+  obtain ⟨⟨-, n8⟩, n144⟩ := hok
   have hl := NativeRustc.length_wordBytes
   exact ⟨hk (by rw [hl]; omega) (by rw [hl]; exact n8) hT.p8,
-    hk (by rw [hl]; omega) (by rw [hl]; exact noWriteIn_mono n824 (by omega) (by omega)) hT.p824,
-    hk (by rw [hl]; omega) (by rw [hl]; exact noWriteIn_mono n824 (by omega) (by omega)) hT.l832,
-    hk (by rw [hl]; omega) (by rw [hl]; exact n784) hT.c784⟩
+    hk (by rw [hl]; omega) (by rw [hl]; exact noWriteIn_mono n144 (by omega) (by omega)) hT.p144,
+    hk (by rw [hl]; omega) (by rw [hl]; exact noWriteIn_mono n144 (by omega) (by omega)) hT.l152⟩
 
 /-- **`Rest` through a step whose writes miss the kept bytes.** -/
 theorem Rest.of_kept {c z : Nat} {m m' : MachineData} (hR : Rest r c z m) {S : SState}
-    (hk : KeptBy r S m m') (hok : keepOK1 S = true) (hc : c < 16) (hz : z < 10) :
+    (hk : KeptBy r S m m') (hok : keepOK1 S = true) (hc : c < 17) (hz : z < 10) :
     Rest r c z m' := by
   simp only [keepOK1, Bool.and_eq_true] at hok
-  obtain ⟨⟨⟨-, n840⟩, n5816⟩, n6752⟩ := hok
+  obtain ⟨⟨⟨⟨-, n136⟩, n160⟩, n168⟩, n14488⟩ := hok
   have hl := NativeRustc.length_wordBytes
   have ha := length_forsNodeAdrs r.idx c (z + 1) (leafOf r c >>> (z + 1))
   have hp := length_childrenOf r hc hz
-  exact ⟨hk (by unfold nodeAdrsOf; omega) (by unfold nodeAdrsOf; rw [ha]; exact n5816) hR.adr,
-    hk (by rw [hp]; omega) (by rw [hp]; exact n6752) hR.pair,
-    hk (by rw [hl]; omega) (by rw [hl]; exact n840) hR.w840⟩
+  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; exact n136) hR.c136,
+    hk (by unfold nodeAdrsOf; omega) (by unfold nodeAdrsOf; rw [ha]; exact n168) hR.adr,
+    hk (by rw [hp]; omega) (by rw [hp]; exact n14488) hR.pair,
+    hk (by rw [hl]; omega) (by rw [hl]; exact n160) hR.w160⟩
 
 theorem keepOK1_keepOK0 {S : SState} (h : keepOK1 S = true) : keepOK0 S = true := by
   simp only [keepOK1, Bool.and_eq_true] at h
-  exact h.1.1.1
+  exact h.1.1.1.1
 
 theorem keepOK0_keepOKB {S : SState} (h : keepOK0 S = true) : keepOKB S = true := by
   simp only [keepOK0, Bool.and_eq_true] at h
-  exact h.1.1.1
+  exact h.1.1
 
 theorem frameWrites_of {S : SState} (h : keepOKB S = true) : Run.frameWrites S = true := by
   simp only [keepOKB, Bool.and_eq_true] at h
@@ -211,39 +210,40 @@ theorem kc_of [Labels] (hpre : r.Pre) {m₁ m₂ : MachineData} (hc : r.AtCall m
 
 theorem Base.of_call {c : Nat} {m m' : MachineData} (hB : Base r c m) {a n : Nat}
     (ha : Scratch a n) (hk : KC r m m' a n) : Base r c m' := by
-  obtain ⟨hc, ⟨i1, i2⟩, s816, s780, idx, leaves, hS, roots⟩ := hB
+  obtain ⟨hc, ⟨i1, i2⟩, s128, s92, leaves, hS, roots⟩ := hB
   unfold Scratch at ha
   have hrl := r.length_forsRoots c
   have hll := length_leavesBytes r
-  have hpk : r.pkB.length = 36 := r.hpk
+  have hpk : r.pkB.length = 40 := r.hpk
   have hsl := r.length_sig
   have hl4 := length_be32' (r.key 0).leaf
   have hl8 := length_be64' (r.key 0).tree
-  have hlw := NativeRustc.length_wordBytes r.idx
-  refine ⟨hc, ⟨hk (by omega) (by omega) i1, hk (by omega) (by omega) i2⟩, hk (by omega) (by omega) s816,
-    hk (by omega) (by omega) s780, hk (by omega) (by omega) idx, hk (by omega) (by omega) leaves, ?_,
+  refine ⟨hc, ⟨hk (by omega) (by omega) i1, hk (by omega) (by omega) i2⟩, hk (by omega) (by omega) s128,
+    hk (by omega) (by omega) s92, hk (by omega) (by omega) leaves, ?_,
     hk (by omega) (by omega) roots⟩
-  obtain ⟨s808, s800, s792⟩ := hS
+  obtain ⟨s112, s120, s108⟩ := hS
   have hl := NativeRustc.length_wordBytes
-  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; omega) s808, hk (by rw [hl]; omega) (by rw [hl]; omega) s800,
-    hk (by rw [hl]; omega) (by rw [hl]; omega) s792⟩
+  have hw4 : ((wordBytes (r.idx &&& (31 : UInt64))).take 4).length = 4 := by simp [hl]
+  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; omega) s112, hk (by rw [hl]; omega) (by rw [hl]; omega) s120,
+    hk (by rw [hw4]; omega) (by rw [hw4]; omega) s108⟩
 
 theorem TS.of_call {c : Nat} {m m' : MachineData} (hT : TS r c m) {a n : Nat}
     (ha : Scratch a n) (hk : KC r m m' a n) : TS r c m' := by
   unfold Scratch at ha
   have hl := NativeRustc.length_wordBytes
-  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; omega) hT.p8, hk (by rw [hl]; omega) (by rw [hl]; omega) hT.p824,
-    hk (by rw [hl]; omega) (by rw [hl]; omega) hT.l832, hk (by rw [hl]; omega) (by rw [hl]; omega) hT.c784⟩
+  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; omega) hT.p8, hk (by rw [hl]; omega) (by rw [hl]; omega) hT.p144,
+    hk (by rw [hl]; omega) (by rw [hl]; omega) hT.l152⟩
 
 theorem Rest.of_call {c z : Nat} {m m' : MachineData} (hR : Rest r c z m) {a n : Nat}
-    (ha : Scratch a n) (hk : KC r m m' a n) (hc : c < 16) (hz : z < 10) : Rest r c z m' := by
+    (ha : Scratch a n) (hk : KC r m m' a n) (hc : c < 17) (hz : z < 10) : Rest r c z m' := by
   unfold Scratch at ha
   have hl := NativeRustc.length_wordBytes
   have h1 := length_forsNodeAdrs r.idx c (z + 1) (leafOf r c >>> (z + 1))
   have h2 := length_childrenOf r hc hz
-  exact ⟨hk (by unfold nodeAdrsOf; omega) (by unfold nodeAdrsOf; omega) hR.adr,
+  exact ⟨hk (by rw [hl]; omega) (by rw [hl]; omega) hR.c136,
+    hk (by unfold nodeAdrsOf; omega) (by unfold nodeAdrsOf; omega) hR.adr,
     hk (by rw [h2]; omega) (by rw [h2]; omega) hR.pair,
-    hk (by rw [hl]; omega) (by rw [hl]; omega) hR.w840⟩
+    hk (by rw [hl]; omega) (by rw [hl]; omega) hR.w160⟩
 
 theorem Keep0.callClosed (c : Nat) : CallClosed r (Keep0 r c) :=
   fun hK ha hk ↦ ⟨hK.1.of_call ha hk, hK.2.of_call ha hk⟩
@@ -258,7 +258,7 @@ theorem Keep1.callClosed (c z : Nat) (hz : z < 10) : CallClosed r (Keep1 r c z) 
   ∃ h, BytesAt m.dmem (r.off a) h ∧ Keccak.HasherHolds h x
 
 theorem HasherAt.keepC {m₁ m₂ : MachineData} {a' n : Nat} (hk : KC r m₁ m₂ a' n)
-    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 14392)
+    {a : Nat} {x : List UInt8} (h : HasherAt r m₁ a x) (ha : a + 344 ≤ 16936)
     (hd : a + 344 ≤ a' ∨ a' + n ≤ a) : HasherAt r m₂ a x := by
   obtain ⟨b, hb, hh⟩ := h
   have hl := Keccak.length_of_holds hh
@@ -305,7 +305,7 @@ theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Memcpy.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
-    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) (hb : b + n ≤ 14392)
+    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) (hb : b + n ≤ 16936)
     (hd : a + n ≤ b ∨ b + n ≤ a) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a n →
       BytesAt m₂.dmem (r.off a) (bytesOf st.data.dmem (r.off b) n) →
@@ -325,7 +325,7 @@ theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Update.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {a b n : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : Run.RegIs st.data .rsi (r.off b))
-    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a 344) (hb : b + n ≤ 14392)
+    (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a 344) (hb : b + n ≤ 16936)
     (hd : a + 344 ≤ b ∨ b + n ≤ a) {x bs : List UInt8} (hl : bs.length = n)
     (hH : HasherAt r st.data a x) (hbs : BytesAt st.data.dmem (r.off b) bs)
     {R : MachineState → Prop}
@@ -350,7 +350,7 @@ theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hpc : PcOk env (.call NativeRustcX64.Common.Finalize.entryLabel) next st)
     (hA : r.AtCall st.data) (hKm : K st.data) {o a : Nat}
     (h0 : Run.RegIs st.data .rdi (r.off o)) (h1 : Run.RegIs st.data .rsi (r.off a))
-    (ho : Scratch o 32) (ha : a + 344 ≤ 14392) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
+    (ho : Scratch o 32) (ha : a + 344 ≤ 16936) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
     (hH : HasherAt r st.data a x) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ o 32 →
       BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x) → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :

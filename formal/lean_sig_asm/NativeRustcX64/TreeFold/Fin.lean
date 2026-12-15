@@ -6,7 +6,7 @@ public import NativeRustcX64.TreeFold.Iter2
 # One level of `tree_fold`, third part: `finalize` and the loop's end (x86-64)
 
 `b5` finalizes the hasher into the frame's offset 128: the 32 bytes of Keccak-256 of what was
-absorbed (`b5_spec`). `b6` moves the first 18 into the running value, advances the path and tests the
+absorbed (`b5_spec`). `b6` moves the first 20 into the running value, advances the path and tests the
 counter (`b6_spec`).
 -/
 
@@ -22,12 +22,12 @@ theorem length_hashBytes' (a : List UInt8) : (Keccak.hashBytes a).length = 32 :=
     length_wordsBytes]
   simp
 
-theorem add18 (p : BitVec 64) (z : Nat) :
-    BinOp.apply .add .W64 (BitVec.ofNat 64 18) (p + BitVec.ofNat 64 (18 * z)) =
-      p + BitVec.ofNat 64 (18 * (z + 1)) := by
+theorem add20 (p : BitVec 64) (z : Nat) :
+    BinOp.apply .add .W64 (BitVec.ofNat 64 20) (p + BitVec.ofNat 64 (20 * z)) =
+      p + BitVec.ofNat 64 (20 * (z + 1)) := by
   simp only [BinOp.apply, ext, low, Width.bits, BitVec.setWidth_eq]
-  rw [show 18 * (z + 1) = 18 * z + 18 by omega, BitVec.ofNat_add,
-    BitVec.add_comm (BitVec.ofNat 64 18) (p + _), BitVec.add_assoc]
+  rw [show 20 * (z + 1) = 20 * z + 20 by omega, BitVec.ofNat_add,
+    BitVec.add_comm (BitVec.ofNat 64 20) (p + _), BitVec.add_assoc]
 
 variable [Host] {k : Nat}
 
@@ -106,7 +106,7 @@ theorem b5_spec (hp : Placed code k)
     rw [hha', hrdi] at hout
     exact hout
 
-/-- **`b6`**: the digest's first 18 bytes become the running value; the path advances and the
+/-- **`b6`**: the digest's first 20 bytes become the running value; the path advances and the
 counter is tested. -/
 theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat}
     {cur D : List UInt8} (hz : z < nOf m0) (hinv : Inv m0 z (z + 1) cur m) (hD : D.length = 32)
@@ -114,7 +114,7 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
     Eventually (step1 Host.exe)
       (fun st => ((z + 1 < nOf m0 ∧ st.pc = Host.addrOf (k + label_1Offset)) ∨
         (z + 1 = nOf m0 ∧ st.pc = Host.addrOf (k + b7Offset))) ∧
-        Inv m0 (z + 1) (z + 1) (D.take 18) st.data)
+        Inv m0 (z + 1) (z + 1) (D.take 20) st.data)
       ⟨m, Host.addrOf (k + b6Offset)⟩ := by
   have g := geo_of hpre
   have hf := fr_toNat g
@@ -133,11 +133,11 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
   have hb0r : env.regions[0]? = some (fr m0, 600) := rfl
   have hmem : env.mem0 = m.dmem := rfl
   have hbase0 : env.base 0 = fr m0 := rfl
-  have hzone : ∀ w ∈ (after b6 midS).mem, w.r = 0 ∧ 24 ≤ w.off ∧ w.off + w.n ≤ 42 := b6_zone
+  have hzone : ∀ w ∈ (after b6 midS).mem, w.r = 0 ∧ 16 ≤ w.off ∧ w.off + w.n ≤ 36 := b6_zone
   have hwri : ∀ p, Written env (after b6 midS) p →
-      (fr m0).toNat + 24 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 42 := by
+      (fr m0).toNat + 16 ≤ p.toNat ∧ p.toNat < (fr m0).toNat + 36 := by
     intro p hw
-    obtain ⟨o, n, hq, h1, h2⟩ := written_region0 hb0r (Q := fun o n => 24 ≤ o ∧ o + n ≤ 42) hzone hw
+    obtain ⟨o, n, hq, h1, h2⟩ := written_region0 hb0r (Q := fun o n => 16 ≤ o ∧ o + n ≤ 36) hzone hw
     omega
   rw [after_eq run_b6] at hwri
   have hsame1 := hm1.sameOutside hwf
@@ -162,31 +162,26 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
   have l8 : (List.range 8).map (byteOf (env.load 0 136 8)) = (D.drop 8).take 8 := by
     rw [map_byteOf_load' env (by decide), hmem, hbase0]
     exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 8) (e := 136) (by decide)) (by omega)
-  have l16 : (List.range 2).map (byteOf (env.load 0 144 2)) = (D.drop 16).take 2 := by
+  have l16 : (List.range 4).map (byteOf (env.load 0 144 4)) = (D.drop 16).take 4 := by
     rw [map_byteOf_load' env (by decide), hmem, hbase0]
     exact slice_eq Fb (addr_eq (a := fr m0) (c := 128) (d := 16) (e := 144) (by decide)) (by omega)
-  have q24 := hwrite (o := 24) (n := 8) (v := .load 0 128 8) (by decide) b6_c24
-  have q32 := hwrite (o := 32) (n := 8) (v := .load 0 136 8) (by decide) b6_c32
-  have q40 := hwrite (o := 40) (n := 2) (v := tz16 (.load 0 144 2)) (by decide) b6_c40
-  have tk : ∀ {c t : Nat}, c + t ≤ 18 → ((D.take 18).drop c).take t = (D.drop c).take t := by
+  have q16 := hwrite (o := 16) (n := 8) (v := .load 0 128 8) (by decide) b6_c16
+  have q24 := hwrite (o := 24) (n := 8) (v := .load 0 136 8) (by decide) b6_c24
+  have q32 := hwrite (o := 32) (n := 4) (v := .load 0 144 4) (by decide) b6_c32
+  have tk : ∀ {c t : Nat}, c + t ≤ 20 → ((D.take 20).drop c).take t = (D.drop c).take t := by
     intro c t h
     rw [List.drop_take, List.take_take]
     congr 1
     omega
-  have hD18 : (D.take 18).length = 18 := by simp [hD]
-  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 128 8))) = ((D.take 18).drop 0).take 8 from
-    by rw [tk (by omega)]; exact l0] at q24
-  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 136 8))) = ((D.take 18).drop 8).take 8 from
-    by rw [tk (by omega)]; exact l8] at q32
-  have t40 : (List.range 2).map (byteOf (Sym.eval env (tz16 (.load 0 144 2)))) =
-      ((D.take 18).drop 16).take 2 := by
-    rw [tk (by omega), ← l16]
-    apply List.map_congr_left
-    intro t ht
-    exact byteOf_tz16 _ (List.mem_range.mp ht)
-  rw [t40] at q40
-  have hcur := bytesAt_three hD18 q24 q32 (addr_eq (a := fr m0) (c := 24) (d := 8) (e := 32) (by decide))
-    q40 (addr_eq (a := fr m0) (c := 24) (d := 16) (e := 40) (by decide))
+  have hD20 : (D.take 20).length = 20 := by simp [hD]
+  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 128 8))) = ((D.take 20).drop 0).take 8 from
+    by rw [tk (by omega)]; exact l0] at q16
+  rw [show (List.range 8).map (byteOf (Sym.eval env (.load 0 136 8))) = ((D.take 20).drop 8).take 8 from
+    by rw [tk (by omega)]; exact l8] at q24
+  rw [show (List.range 4).map (byteOf (Sym.eval env (.load 0 144 4))) = ((D.take 20).drop 16).take 4 from
+    by rw [tk (by omega)]; exact l16] at q32
+  have hcur := bytesAt_three hD20 q16 q24 (addr_eq (a := fr m0) (c := 16) (d := 8) (e := 24) (by decide))
+    q32 (addr_eq (a := fr m0) (c := 16) (d := 16) (e := 32) (by decide))
   have hn : env.load 0 80 8 = reg m0 .r9 :=
     load_of_wordAt (by rw [hbase0, hmem]; exact hinv.nP)
   have hnLe := g.nLe
@@ -218,13 +213,13 @@ theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0
       refine ⟨by omega, ?_⟩
       rw [hpc1]; simp [lbl_1 hp]
   refine Eventually.done _ ⟨hpcs, ?_⟩
-  refine Inv.mono2 g hinv ?_ ?_ ?_ ?_ ?_ ?_ ?_ hs0 (fun p hp => hkst p (hinv.kept p hp)) ?_ hcur hD18
+  refine Inv.mono2 g hinv ?_ ?_ ?_ ?_ ?_ ?_ ?_ hs0 (fun p hp => hkst p (hinv.kept p hp)) ?_ hcur hD20
   · exact hm1.regs .rsp (.ptr 0 8) rfl |>.trans hinv.rsp.symm |>.trans rfl
   · exact (hm1.regs .rbp (.ptr 0 200) rfl).trans hinv.rbp.symm
   · exact hm1.regs .r14 (.reg .r14) rfl
-  · refine (hm1.regs .r15 (.bin .add .W64 (.lit 18) (.reg .r15)) rfl).trans ?_
-    show BinOp.apply .add .W64 (BitVec.ofNat 64 18) (env.regs .r15) = _
-    rw [show env.regs .r15 = reg m .r15 from rfl, hinv.r15, add18]
+  · refine (hm1.regs .r15 (.bin .add .W64 (.lit 20) (.reg .r15)) rfl).trans ?_
+    show BinOp.apply .add .W64 (BitVec.ofNat 64 20) (env.regs .r15) = _
+    rw [show env.regs .r15 = reg m .r15 from rfl, hinv.r15, add20]
   · exact (hm1.regs .r13 (.reg .r13) rfl).trans hinv.r13
   · exact hm1.regs .rbx (.reg .rbx) rfl
   · exact hm1.regs .r12 (.reg .r12) rfl

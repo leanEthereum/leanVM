@@ -5,10 +5,10 @@ public import NativeRustcX64.XmssVerify.Fold.Hash
 /-!
 # The comparison with the key's root (x86-64)
 
-`b59` to `b76` compare the node's bytes one by one with the key's root at `56`, each on to `b78`
+`b59` to `b78` compare the node's bytes one by one with the key's root at `152`, each on to `b80`
 (`Done false`) on a difference. Before block `60 + i` the first `i` bytes are equal and the others
 in their places (`CmpAt i`, the places `cmpLocs` after `b59`, `nodeLocs` before); a block moves the
-places it keeps (`movesFrom`) and compares byte `i` (`cmpStep`). After the 18 bytes, `b77` returns
+places it keeps (`movesFrom`) and compares byte `i` (`cmpStep`). After the 20 bytes, `b79` returns
 `1` (`cmpLast`).
 -/
 
@@ -22,14 +22,14 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 /-- **Before the comparison of byte `i`**: the frame, the inputs, the node's first `i` bytes the
 root's, its others at the places `locs`. -/
 def CmpAt (r : Run) (node : List UInt8) (locs : List Loc) (i : Nat) (m : MachineData) : Prop :=
-  node.length = 18 ∧ r.Frame m ∧ r.Inputs m ∧ node.take i = r.pk.merkleRoot.take i ∧
+  node.length = 20 ∧ r.Frame m ∧ r.Inputs m ∧ node.take i = r.pk.merkleRoot.take i ∧
     Holds r m locs node i
 
 end
 
 public section
 
-theorem length_root (r : Run) : r.pk.merkleRoot.length = 18 := by
+theorem length_root (r : Run) : r.pk.merkleRoot.length = 20 := by
   simp [Run.pk, PublicKey.fromBytes, r.hpk]
 
 /-- `cmpb`'s equality: the low bytes'. -/
@@ -53,14 +53,14 @@ theorem ne_of_getD {a b : List UInt8} {i : Nat} (hi : a.getD i 0 ≠ b.getD i 0)
 variable [Host] {r : Run}
 
 /-- **The comparison of byte `i`**: the block at `j` compares the byte at its place with the
-root's (`56 + i`), on to `b78` if they differ, else on to `j'` with one more byte equal. -/
+root's (`152 + i`), on to `b80` if they differ, else on to `j'` with one more byte equal. -/
 theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j' : Nat}
     (hb : ds.IsInfixAt code j) (hj : j + ds.length = j') {i : Nat} {locs : List Loc}
     {S' : SState}
     (hx : exec ds plainS = some (S', .cond (.not (.cmp .eq .W8 (srcSym (locs.getD i (.inl 0)))
-      (.load 0 (56 + i) 1))) ".LXmssVerify_25"))
-    (hi : i < 18) (hmv : movesFrom S' locs cmpLocs (i + 1) = true)
-    (hw : Run.frameWrites S' && Run.noWriteIn S' 56 36 && Run.noWriteIn S' 3248 1894 = true)
+      (.load 0 (152 + i) 1))) ".LXmssVerify_25"))
+    (hi : i < 20) (hmv : movesFrom S' locs cmpLocs (i + 1) = true)
+    (hw : Run.frameWrites S' && Run.noWriteIn S' 152 40 && Run.noWriteIn S' 4336 2264 = true)
     {node : List UInt8} {m : MachineData} (h : CmpAt r node locs i m)
     (k : ∀ m', CmpAt r node cmpLocs (i + 1) m' →
       Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m', r.pc j'⟩)
@@ -81,18 +81,18 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
       r.bytesAt_kept hpre hm hwf (by rw [length_sigMem]; decide) hI.2
         (by rw [length_sigMem]; exact hw2)⟩
   have hx0 := byteOf_srcSym (vars := fun _ ↦ 0) (ret := 0) (hH i le_rfl hi)
-  have hy0 : byteOf ((Sym.load 0 (56 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
+  have hy0 : byteOf ((Sym.load 0 (152 + i) 1).eval (r.env m (fun _ ↦ 0) 0)) 0 =
       r.pk.merkleRoot.getD i 0 := by
-    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (56 + i) 1) 0 = _
+    show byteOf ((r.env m (fun _ ↦ 0) 0).load 0 (152 + i) 1) 0 = _
     rw [byteOf_load (by decide) (by decide)]
     have hr := root_at hI
     have := hr i (by rw [length_root]; exact hi)
     rw [Run.off_add] at this
     simp only [Env.base_ofMachine_eq]
-    show (m.dmem.get? (r.base + BitVec.ofNat 64 (56 + i + 0))).getD 0 = _
+    show (m.dmem.get? (r.base + BitVec.ofNat 64 (152 + i + 0))).getD 0 = _
     rw [Nat.add_zero, ← Run.off.eq_def, this]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show i < r.pk.merkleRoot.length by rw [length_root]; exact hi)]
-  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (56 + i) 1)).not.eval
+  have hcv : (SBool.cmp .eq .W8 (srcSym (locs.getD i (.inl 0))) (.load 0 (152 + i) 1)).not.eval
       (r.env m (fun _ ↦ 0) 0) = !(node.getD i 0 == r.pk.merkleRoot.getD i 0) := by
     show (!CmpOp.apply .eq .W8 _ _) = _
     rw [cmp_eq_W8, hx0, hy0]
@@ -107,12 +107,12 @@ theorem cmpStep (hp : Placed code r.k) (hpre : r.Pre) {ds : List Directive} {j j
     simp only [hne, Bool.not_false, ↓reduceIte] at hpc'
     have hv : (node == r.pk.merkleRoot) = false := by simpa using ne_of_getD heq
     rw [hv]
-    exact pc_at (hpc'.trans (labelAt r hp b78_in_code rfl)) (fail_return r hp hpre st.data hF')
+    exact pc_at (hpc'.trans (labelAt r hp b80_in_code rfl)) (fail_return r hp hpre st.data hF')
 
-/-- **`b77`**: all 18 bytes equal, RAX `1`, returned. -/
+/-- **`b79`**: all 20 bytes equal, RAX `1`, returned. -/
 theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : MachineData}
-    (h : CmpAt r node cmpLocs 18 m) :
-    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b77Offset⟩ := by
+    (h : CmpAt r node cmpLocs 20 m) :
+    Eventually (step1 Host.exe) (r.Done (node == r.pk.merkleRoot)) ⟨m, r.pc b79Offset⟩ := by
   obtain ⟨hl, hF, -, htake, -⟩ := h
   have hv : (node == r.pk.merkleRoot) = true := by
     rw [List.take_of_length_le (by omega), List.take_of_length_le (by rw [length_root])] at htake
@@ -121,10 +121,10 @@ theorem cmpLast (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : M
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm0 : Match (r.env m (fun _ ↦ 0) 0) plainS m :=
     r.match_frame hpre hF trivial trivial trivial trivial
-  refine blk r hp b77_in_code (List.cons_ne_nil _ _) run_b77 hwf (fun _ h ↦ nomatch h) hm0
+  refine blk r hp b79_in_code (List.cons_ne_nil _ _) run_b79 hwf (fun _ h ↦ nomatch h) hm0
     fun st hm hpc ↦ ?_
   have hF' := Run.Frame.of_match r hpre hF hm hwf rfl (by decide)
-  exact pc_at (hpc.trans (labelAt r hp b79_in_code rfl))
+  exact pc_at (hpc.trans (labelAt r hp b81_in_code rfl))
     (done_of_epilogue r hp hpre st.data hF' (regIs_lit hm rfl))
 
 /-- **The comparison**: from `b59` with the node in its places, the machine returns whether it is
@@ -152,6 +152,8 @@ theorem cmp (hp : Placed code r.k) (hpre : r.Pre) {node : List UInt8} {m : Machi
     cmpStep hp hpre b74_in_code b74_next (i := 15) (locs := cmpLocs) run_b74 (by decide) (by decide) (by decide) h fun _ h ↦
     cmpStep hp hpre b75_in_code b75_next (i := 16) (locs := cmpLocs) run_b75 (by decide) (by decide) (by decide) h fun _ h ↦
     cmpStep hp hpre b76_in_code b76_next (i := 17) (locs := cmpLocs) run_b76 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b77_in_code b77_next (i := 18) (locs := cmpLocs) run_b77 (by decide) (by decide) (by decide) h fun _ h ↦
+    cmpStep hp hpre b78_in_code b78_next (i := 19) (locs := cmpLocs) run_b78 (by decide) (by decide) (by decide) h fun _ h ↦
     cmpLast hp hpre h
 
 end

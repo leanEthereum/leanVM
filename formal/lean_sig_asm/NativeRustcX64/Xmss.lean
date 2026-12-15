@@ -25,7 +25,7 @@ public import Elf.X64.Frame
 
 `NativeRustcX64.Xmss.code` (`xmss_verify` with `memcpy`, `memset`, `keccak_f`, `Hasher::update`,
 `Hasher::finalize`, `keccak256::hash`) as the host's program: from `xmss_verify`'s entry with the
-raw public key (`rdi`, 36 bytes), message (`rsi`, 36 bytes), and signature (`rdx`, 1894 bytes), with its ABI
+raw public key (`rdi`, 40 bytes), message (`rsi`, 40 bytes), and signature (`rdx`, 2264 bytes), with its ABI
 stack, round constants and loader-provided GOT slots in place, the machine returns
 `LeanXmss.verifyWithKeccak` of the bytes in RAX, RSP 8 above, preserving its callee-saved
 registers, its vector registers, the direction flag and every byte outside its stack
@@ -44,13 +44,13 @@ open NativeRustc NativeRustc.Keccak NativeRustcX64.XmssVerifyProof Native.Keccak
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Byte length of a leanXMSS public key (the root, then `P`). -/
-abbrev pkSize : Nat := 36
+abbrev pkSize : Nat := 40
 
 /-- Byte length of a leanXMSS message. -/
-abbrev msgSize : Nat := 36
+abbrev msgSize : Nat := 40
 
 /-- Byte length of a leanXMSS signature. -/
-abbrev sigSize : Nat := 1894
+abbrev sigSize : Nat := 2264
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -98,9 +98,8 @@ end
 
 public section
 
-/-- The stack bound as a number, for the wrapper proofs' arithmetic. `run/xmss_witness.py` reads it
-from this line. -/
-theorem xmssStackSize_eq : xmssStackSize = 5872 := rfl
+/-- The stack bound as a number, for the wrapper proofs' arithmetic. -/
+theorem xmssStackSize_eq : xmssStackSize = 7328 := rfl
 /-- The round constants' byte length. The generated ELF witnesses (`run/xmss_witness.py`) use it. -/
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
@@ -149,7 +148,7 @@ theorem verify_correct
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -255,7 +254,7 @@ theorem verify_confined
     {kUpdate : Nat} (hUpdate : Placed Common.Update.code kUpdate)
     {kFinalize : Nat} (hFinalize : Placed Common.Finalize.code kFinalize)
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
-    -- 2. Byte inputs (36 B pk, 36 B msg, 1894 B sig).
+    -- 2. Byte inputs (40 B pk, 40 B msg, 2264 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -281,7 +280,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame plus 8-byte return address at entry RSP.
       (stackBottomAddr initState xmssStackSize, xmssStackSize + retAddrSize),
-      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 1894 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 2264 B).
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       -- Read-only program table (.rodata: the Keccak round constants).
       (roundConstsAddr, roundConstsSize),

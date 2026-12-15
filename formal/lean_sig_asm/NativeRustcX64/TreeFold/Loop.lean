@@ -50,7 +50,7 @@ theorem iter_spec (hp : Placed code k) (hc : Callees) {m0 m : MachineData} (hpre
   subst hpc
   refine Eventually.mono (b6_spec hp hpre hz hi5 (length_hashBytes' _) hf5) fun st h => ?_
   have e : (Keccak.hashBytes (([] ++ seedOf m0) ++ levelAdrs (keyOf m0) z ++
-      childrenOf (keyOf m0) cur (sibOf m0 z) z)).take 18 =
+      childrenOf (keyOf m0) cur (sibOf m0 z) z)).take 20 =
       stepOf (seedOf m0) (keyOf m0) (pathOf m0) z cur := by
     rw [stepOf, Sphincs.th, List.nil_append, getD_pathOf m0 hz]
   rw [e] at h

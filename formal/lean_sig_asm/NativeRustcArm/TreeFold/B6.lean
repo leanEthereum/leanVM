@@ -5,7 +5,7 @@ public import NativeRustcArm.TreeFold.Fin
 /-!
 # `tree_fold`: `b6`
 
-`b6` copies the first 18 bytes of the hash to the frame's byte 16, advances the path pointer and
+`b6` copies the first 20 bytes of the hash to the frame's byte 16, advances the path pointer and
 branches back to the loop head unless the path is used up.
 -/
 
@@ -37,14 +37,14 @@ theorem beq_ofNat_iff (n z : Nat) (hz : z < 2 ^ 64) (x : BitVec 64)
 theorem b6_stage {m0 m : MachineData} {x21 : BitVec 64} {z : Nat} {dg : List UInt8}
     (hp : Placed code k) (hg : Geo m0) (hst : StackOk m0 treeFoldStack)
     (hctx : Ctx m0 m x21 (BitVec.ofNat 64 (z + 1)))
-    (hdg : BytesAt m.dmem (fAt m0 + BitVec.ofNat 64 144) dg) (hdl : 18 ≤ dg.length)
+    (hdg : BytesAt m.dmem (fAt m0 + BitVec.ofNat 64 144) dg) (hdl : 20 ≤ dg.length)
     (hz : z + 1 ≤ m0.regs.X5.toNat) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b6Offset)) (hdat : st.data = m) :
     Eventually (step1 Host.exe) (fun st' =>
       st'.pc = (if m0.regs.X5.toNat = z + 1 then Host.addrOf (k + b7Offset)
         else Host.addrOf (k + b1Offset)) ∧
-      Ctx m0 st'.data (x21 + BitVec.ofNat 64 18) (BitVec.ofNat 64 (z + 1)) ∧
-      BytesAt st'.data.dmem (fAt m0 + BitVec.ofNat 64 16) (dg.take 18)) st := by
+      Ctx m0 st'.data (x21 + BitVec.ofNat 64 20) (BitVec.ofNat 64 (z + 1)) ∧
+      BytesAt st'.data.dmem (fAt m0 + BitVec.ofNat 64 16) (dg.take 20)) st := by
   have hbF := base_frame m [] (fAt m0)
   have hf := fAt_toNat hg
   have hs0 := hg.s
@@ -56,11 +56,11 @@ theorem b6_stage {m0 m : MachineData} {x21 : BitVec 64} {z : Nat} {dg : List UIn
   refine exec_at (hb6 hp) run_b6 hwf hpc hm fun st1 hm1 hpc1 => ?_
   have hS := b6_mem
   rw [after_eq run_b6] at hS
-  have hx : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 144) (dg.take 18) := by
-    have h : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 144) (dg.take 18 ++ dg.drop 18) := by
+  have hx : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 144) (dg.take 20) := by
+    have h : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 144) (dg.take 20 ++ dg.drop 20) := by
       rw [List.take_append_drop]; exact hdg
     exact BytesAt.left h
-  have hxl : (dg.take 18).length = 18 := by simp; omega
+  have hxl : (dg.take 20).length = 20 := by simp; omega
   obtain ⟨hx0, hx8, hx16⟩ := bytesAt_parts hxl hx
   have hb0r : (Env.ofMachine st.data [(fAt m0, 624)]).regions[0]? = some (fAt m0, 624) := rfl
   obtain ⟨f1, f2, f3⟩ := b6_find
@@ -70,22 +70,22 @@ theorem b6_stage {m0 m : MachineData} {x21 : BitVec 64} {z : Nat} {dg : List UIn
   have p3 := hm1.bytesAt_write hb0r (by omega) f3
   simp only [Sym.eval] at p1 p2 p3
   have l0 : (List.range 8).map (byteOf ((Env.ofMachine st.data [(fAt m0, 624)]).load 0 144 8)) =
-      (dg.take 18).take 8 :=
+      (dg.take 20).take 8 :=
     bytes_load (by omega) (by simp; omega) (by rw [hbF]; exact hx0)
   have l8 : (List.range 8).map (byteOf ((Env.ofMachine st.data [(fAt m0, 624)]).load 0 152 8)) =
-      ((dg.take 18).drop 8).take 8 :=
+      ((dg.take 20).drop 8).take 8 :=
     bytes_load (by omega) (by simp; omega)
       (by rw [hbF]; have := hx8; rw [addr_add_addr] at this; exact this)
-  have l16 : (List.range 2).map (byteOf ((Env.ofMachine st.data [(fAt m0, 624)]).load 0 160 2)) =
-      (dg.take 18).drop 16 :=
+  have l16 : (List.range 4).map (byteOf ((Env.ofMachine st.data [(fAt m0, 624)]).load 0 160 4)) =
+      (dg.take 20).drop 16 :=
     bytes_load (by omega) (by simp; omega)
       (by rw [hbF]; have := hx16; rw [addr_add_addr] at this; exact this)
   rw [l0] at p1
   rw [l8] at p2
   rw [l16] at p3
-  have hmx : BytesAt st1.data.dmem (fAt m0 + BitVec.ofNat 64 16) (dg.take 18) :=
+  have hmx : BytesAt st1.data.dmem (fAt m0 + BitVec.ofNat 64 16) (dg.take 20) :=
     bytesAt_join hxl p1 (by rw [addr_add_addr]; exact p2) (by rw [addr_add_addr]; exact p3)
-  have hc1 : Ctx m0 st1.data (x21 + BitVec.ofNat 64 18) (BitVec.ofNat 64 (z + 1)) :=
+  have hc1 : Ctx m0 st1.data (x21 + BitVec.ofNat 64 20) (BitVec.ofNat 64 (z + 1)) :=
     Ctx.blk hg hctx (fun r hr => by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
         rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -97,7 +97,7 @@ theorem b6_stage {m0 m : MachineData} {x21 : BitVec 64} {z : Nat} {dg : List UIn
       (by rw [show st1.data.regs.getXReg .X23 = st.data.regs.getXReg .X23 from Match.reg_eq hm hm1 rfl rfl]
           exact hctx.x23)
       (Match.sp_eq hm hm1 rfl)
-      (R := fun p => (fAt m0).toNat + 16 ≤ p.toNat ∧ p.toNat < (fAt m0).toNat + 34)
+      (R := fun p => (fAt m0).toNat + 16 ≤ p.toNat ∧ p.toNat < (fAt m0).toNat + 36)
       (fun p hp => hm1.get?_mem0 hwf fun hw => hp (written_frame hS hw))
       (fun p hp => by
         unfold Chg Prot

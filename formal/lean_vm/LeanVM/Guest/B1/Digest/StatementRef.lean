@@ -243,11 +243,11 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
           e3, List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl <;> rfl
     have hh : HashR msg [d0, d1] := by
-      have := HashR.honest msg hmt (m := 2) (.inr rfl)
+      have := HashR.honest msg hmt (m := 2) rfl
       rwa [List.take_of_length_le (by simp [digestCells]), cellsBytes_append,
         pairs_bytes hlen hc hhp, ← stmtBytes, ← hd] at this
     obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (.state j)) sdMsg_length
-      (out := [.v (.out 0), .v (.out 1)]) hh
+      (out := [.v (.out 0), .v (.out 1)]) rfl hh
     have hmsg : sdMsg.map (Tm.eval (sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 f)) = msg := by
       rw [sdMsg_eval]
       rfl

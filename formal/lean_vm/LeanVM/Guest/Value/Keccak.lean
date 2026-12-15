@@ -49,7 +49,7 @@ the evaluator).
 
 **Equal outputs, equal inputs** (`KeccakInj`)
 * `cellsOfState_injective`: a state's thirteen cells determine it;
-  `keccakHolds_outAll_input_eq` (namespace `LeanVM.Guest.Core`): two `outAll` `KECCAK`s writing
+  `keccakHolds_state_input_eq` (namespace `LeanVM.Guest.Core`): two `state` `KECCAK`s writing
   the same cells in the same layout read the same input (`keccakF1600_injective`,
   `Protocol/Keccak/Inj.lean`).
 

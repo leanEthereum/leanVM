@@ -61,19 +61,19 @@ theorem chain_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
 
 theorem run_digits (P : List UInt8) (layer tree leaf : Nat) (M counter : List UInt8) :
     Id.run (_root_.Sphincs.digits (m := Id) LeanVM.Semantics.keccakF1600 P layer tree leaf M counter) =
-      (List.range 36).map fun i ↦ _root_.Sphincs.toNat (hashBytes (P ++
+      (List.range 40).map fun i ↦ _root_.Sphincs.toNat (hashBytes (P ++
         _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++ M ++ counter)) /
         2 ^ (256 - 4 * (i + 1)) % 16 :=
   rfl
 
 /-- **`wots_leaf`'s leaf is the statement's one-time leaf** of the key, from a signature `sig` of
-the counter and the 36 chain values. -/
+the counter and the 40 chain values. -/
 theorem wotsLeaf_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
-    (hk : IsKey key layer tree leaf) (M sig : List UInt8) (hsig : sig.length = 652) :
+    (hk : IsKey key layer tree leaf) (M sig : List UInt8) (hsig : sig.length = 804) :
     Id.run (_root_.Sphincs.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P
       layer tree leaf M sig) =
       (wotsLeaf P key M (be32Of (sig.take 4))
-        ((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18)).map Prod.snd := by
+        ((List.range 40).map fun i ↦ slice sig (4 + 20 * i) 20)).map Prod.snd := by
   have hc : be32 (be32Of (sig.take 4)) = sig.take 4 :=
     be32_be32Of _ (by simp; omega)
   have hh : encoding P key M (be32Of (sig.take 4)) =
@@ -92,23 +92,23 @@ theorem wotsLeaf_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
     cases D[i]? <;> rfl
   by_cases hs : (D.map UInt8.toNat).sum = _root_.Sphincs.targetSum
-  · have hlen36 : (_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes).length = 36 := by
+  · have hlen36 : (_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes).length = 40 := by
       simp [_root_.Sphincs.chunks, _root_.Sphincs.valueBytes]; omega
     have hends : ((_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes).zipIdx.map
         fun x ↦ Id.run (_root_.Sphincs.chain (m := Id) LeanVM.Semantics.keccakF1600 P layer tree
           leaf x.2 x.1 ((D.map UInt8.toNat).getD x.2 0) (_root_.Sphincs.chainLength - 1))) =
-        (List.range 36).map fun i ↦ chain P key i (D.getD i 0).toNat (15 - (D.getD i 0).toNat)
-          (((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18).getD i []) := by
+        (List.range 40).map fun i ↦ chain P key i (D.getD i 0).toNat (15 - (D.getD i 0).toNat)
+          (((List.range 40).map fun i ↦ slice sig (4 + 20 * i) 20).getD i []) := by
       apply List.ext_getElem (by simp [hlen36])
       intro i h1 h2
-      have hi : i < 36 := by simpa using h2
+      have hi : i < 40 := by simpa using h2
       simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_range, chain_eq P hk, hget]
       have hch : (_root_.Sphincs.chunks (List.drop 4 sig) _root_.Sphincs.valueBytes)[i]'(by omega) =
-          slice sig (4 + 18 * i) 18 := by
+          slice sig (4 + 20 * i) 20 := by
         simp only [_root_.Sphincs.chunks, _root_.Sphincs.valueBytes, List.getElem_map,
           List.getElem_range, slice, List.drop_drop, Nat.add_comm 4]
-      have hgd : ((List.range 36).map fun i ↦ slice sig (4 + 18 * i) 18).getD i [] =
-          slice sig (4 + 18 * i) 18 := by
+      have hgd : ((List.range 40).map fun i ↦ slice sig (4 + 20 * i) 20).getD i [] =
+          slice sig (4 + 20 * i) 20 := by
         simp [List.getD_eq_getElem?_getD, hi]
       rw [hgd]
       simp only [Nat.zero_add]
@@ -191,30 +191,30 @@ theorem forsNode_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat
 /-- **`fors_recover` is the statement's FORS key** at the leaf indices, from the signature
 `sb`'s FORS openings. -/
 theorem forsRecover_eq (P : List UInt8) {idx : UInt64} {index : Nat} (h : idx.toNat = index)
-    (indices : List Nat) (hind : indices.length = 16) (sb : List UInt8) (hsb : sb.length = 5646) :
+    (indices : List Nat) (hind : indices.length = 17) (sb : List UInt8) (hsb : sb.length = 6772) :
     Id.run (_root_.Sphincs.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 P
       (_root_.Sphincs.position index 0).1 (_root_.Sphincs.position index 0).2 indices
-      ((sb.drop 18).take 3168)) = forsRecover P idx indices (Signature.fromBytes sb).fors := by
+      ((sb.drop 20).take 3740)) = forsRecover P idx indices (Signature.fromBytes sb).fors := by
   have hk := isKey_ofIndex (l := 0) (by omega) h
-  have hsig : ((sb.drop 18).take 3168).length = 198 * 16 := by simp; omega
+  have hsig : ((sb.drop 20).take 3740).length = 220 * 17 := by simp; omega
   unfold _root_.Sphincs.forsPublicKeyFromSignature
   simp only [Id.run_bind, mapM_id]
-  have hs198 : (_root_.Sphincs.forsTreeHeight + 1) * _root_.Sphincs.valueBytes = 198 := rfl
-  have hvb : _root_.Sphincs.valueBytes = 18 := rfl
+  have hs198 : (_root_.Sphincs.forsTreeHeight + 1) * _root_.Sphincs.valueBytes = 220 := rfl
+  have hvb : _root_.Sphincs.valueBytes = 20 := rfl
   rw [forsRecover, forsKey, run_tweakableHash, key_adrs hk _ _ _, hs198, chunks_eq _ (by omega) hsig, hvb]
   refine congrArg (fun L ↦ th P (OtsKey.adrs (OtsKey.ofIndex 0 idx) (4 : Nat).toUInt8 (0 : Nat).toUInt32
     (0 : Nat).toUInt32) (List.flatten L)) ?_
   apply List.ext_getElem (by simp [hind])
   intro c h1 h2
-  have hc : c < 16 := by simpa using h2
+  have hc : c < 17 := by simpa using h2
   simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_zip, List.getElem_range]
-  have hop : slice (List.take 3168 (List.drop 18 sb)) (198 * c) 198 = slice sb (18 + 198 * c) 198 :=
-    slice_slice sb 18 3168 (198 * c) 198 (by omega)
+  have hop : slice (List.take 3740 (List.drop 20 sb)) (220 * c) 220 = slice sb (20 + 220 * c) 220 :=
+    slice_slice sb 20 3740 (220 * c) 220 (by omega)
   have hget : (Signature.fromBytes sb).fors.getD c ⟨[], []⟩ =
-      ⟨slice sb (18 + 198 * c) 18, (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18⟩ := by
+      ⟨slice sb (20 + 220 * c) 20, (List.range 10).map fun z ↦ slice sb (40 + 220 * c + 20 * z) 20⟩ := by
     simp [Signature.fromBytes, List.getD_eq_getElem?_getD, hc]
-  have hdrop : _root_.Sphincs.chunks (List.drop 18 (slice sb (18 + 198 * c) 198)) 18 =
-      (List.range 10).map fun z ↦ slice sb (36 + 198 * c + 18 * z) 18 := by
+  have hdrop : _root_.Sphincs.chunks (List.drop 20 (slice sb (20 + 220 * c) 220)) 20 =
+      (List.range 10).map fun z ↦ slice sb (40 + 220 * c + 20 * z) 20 := by
     rw [chunks_eq _ (n := 10) (by omega) (by rw [List.length_drop, length_slice (by omega)])]
     refine List.map_congr_left fun z hz ↦ ?_
     rw [List.mem_range] at hz

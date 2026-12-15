@@ -34,7 +34,7 @@ import LeanVM.Corollaries
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 import LeanVM.Parameters.CleanField
 import LeanVM.Parameters.Whir
-import LeanXmss.Scheme
+import LeanXmss.Codec
 import Statement.LeanSphincs
 import LeanDa.Scheme
 import LeanVM.Facts.Verifier
@@ -213,7 +213,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [15, 15, 8, 15, 14, 128, 5, 15] := by decide +kernel
+example : components.map Component.width = [15, 15, 8, 15, 14, 137, 5, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their constraints' widths are checked below. The memory and bytecode
@@ -256,12 +256,12 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
   decide +kernel
 
--- `KECCAK`'s are too, but for the twelve gated pulls (Clean's `pullIf`, multiplicity the gate): the
--- writes of output cells `1` to `12`. The M3 table flushes them unconditionally, as the Rust does.
+-- `KECCAK`'s are too, but for the eleven gated pulls (Clean's `pullIf`, multiplicity the gate): the
+-- writes of output cells `2` to `12`. The M3 table flushes them unconditionally, as the Rust does.
 -- Sixty-four interactions in all: the state step, the bytecode, seventeen reads and thirteen
 -- writes, each a pair. Compiled: the kernel does not unfold the `KECCAK` table's interactions.
 #guard ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
-    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 12
+    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 11
 #guard (opcodeComponent keccakTable).rowOperations.interactions.length = 64
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
@@ -481,14 +481,14 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 4390912, some 9044328, some 0]
+  [some 4194304, some 4259840, some 4325376, some 4390912, some 9175400, some 0]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 786432, some 5032448, some 4980736]
+  [some 0, some 262144, some 524288, some 786432, some 5033472, some 4980736]
 
 /-! ### Admissible sizes -/
 
@@ -668,10 +668,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 255 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `12767 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `12770 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 12767 * 2 ^ 30 := rfl
+example : verifierPermCalls = 12770 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1481,40 +1481,39 @@ example (iv : Digest256) (s : NodeStatement) :
 
 /-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
-  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x0123456789abcdef00112233445566778899,
-      BitVec.ofNat 144 0x8899aabbccddeeff0f1e2d3c4b5a69788796⟩,
-    HashSig.Message.ofValue (BitVec.ofNat 288
+  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 160 0x0123456789abcdef00112233445566778899aabb,
+      BitVec.ofNat 160 0x8899aabbccddeeff0f1e2d3c4b5a69788796a5b4⟩,
+    HashSig.Message.ofValue (BitVec.ofNat 320
       0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f)),
-   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 144 0x77665544332211000123456789abcdef0011,
-      BitVec.ofNat 144 0x0f0e0d0c0b0a09080706050403020100fedc⟩,
-    HashSig.Message.ofValue (BitVec.ofNat 288 1))]
+   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 160 0x77665544332211000123456789abcdef00112233,
+      BitVec.ofNat 160 0x0f0e0d0c0b0a09080706050403020100fedcba98⟩,
+    HashSig.Message.ofValue (BitVec.ofNat 320 1))]
 
 /-- The leanSPHINCS claims, each key the bytes of `PK.seed` then `PK.root`. -/
 def sphincs : List LeanSphincsClaim :=
-  [(Sphincs.PublicKey.ofBytes (HashSig.littleEndianBytes 18
-        (BitVec.ofNat 144 0xfedcba98765432100123456789abcdef1234) ++
-      HashSig.littleEndianBytes 18 (BitVec.ofNat 144 1)),
-    HashSig.Message.ofValue (BitVec.ofNat 288 (2 ^ 288 - 1)))]
+  [(Sphincs.PublicKey.ofBytes (HashSig.littleEndianBytes 20
+        (BitVec.ofNat 160 0xfedcba98765432100123456789abcdef1234abcd) ++
+      HashSig.littleEndianBytes 20 (BitVec.ofNat 160 1)),
+    HashSig.Message.ofValue (BitVec.ofNat 320 (2 ^ 320 - 1)))]
 
--- The first leanXMSS claim's bytes as five cells: the root's bytes `12` and `13`, `P`, the root's
--- first `12` bytes, the message's bytes `30` and `31`, its bytes `0` to `30`, its last `4`, the
--- root's last `4`, eight zero bytes.
+-- The first leanXMSS claim's bytes as five cells: the root, `P`, then the message (`root ‖ P ‖ m`),
+-- sixteen bytes each.
 #guard xmss.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) = some [
-  E.ofLimbs (K.ofLane 0x4b5a6978879689ab) (K.ofLane 0xccddeeff0f1e2d3c) 0,
-  E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455) 0,
-  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0011) (K.ofLane 0x32435465768798a9) 0,
-  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899) 0,
-  E.ofLimbs (K.ofLane 0x01234567deadbeef) (K.ofLane 0x0000000000000000) 0]
+  E.ofLimbs (K.ofLane 0x445566778899aabb) (K.ofLane 0x89abcdef00112233) 0,
+  E.ofLimbs (K.ofLane 0x8796a5b401234567) (K.ofLane 0x0f1e2d3c4b5a6978) 0,
+  E.ofLimbs (K.ofLane 0x8899aabbccddeeff) (K.ofLane 0x98a9bacbdcedfe0f) 0,
+  E.ofLimbs (K.ofLane 0x1021324354657687) (K.ofLane 0x8899aabbccddeeff) 0,
+  E.ofLimbs (K.ofLane 0x0011223344556677) (K.ofLane 0x00000000deadbeef) 0]
 
 #guard claimListDigest LeanXmssClaim.bytes xmss =
-  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
+  #v[0xac7bfa3df532d7da, 0xb17f7099d675ec6e, 0x826f640e77f965c7, 0x55a731cbe52d51f4]
 
 #guard claimListDigest LeanSphincsClaim.bytes sphincs =
-  #v[0xe8e10f366a0c834f, 0xf2ec6100e40f81ab, 0xe2b6e92abd045f29, 0x09ae4e37fa78fb32]
+  #v[0x8cb52d0744d21b04, 0x7939787498ec7740, 0xf63eff2f236dddcb, 0xf8f4ba36affe7844]
 
 -- Mutation: the two leanXMSS claims swapped.
 #guard claimListDigest LeanXmssClaim.bytes xmss.reverse ≠
-  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
+  #v[0xac7bfa3df532d7da, 0xb17f7099d675ec6e, 0x826f640e77f965c7, 0x55a731cbe52d51f4]
 
 /- An empty list hashes the empty string. -/
 #guard claimListDigest LeanXmssClaim.bytes [] =

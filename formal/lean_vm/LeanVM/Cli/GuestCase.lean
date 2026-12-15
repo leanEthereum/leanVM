@@ -66,7 +66,7 @@ def bytesR : R (List UInt8) := do
 
 def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
-/-- A scheme's `18`-byte value, little endian. -/
+/-- A scheme's `20`-byte value, little endian. -/
 def digR : R HashSig.Digest := do return bitsLE HashSig.digestBits ((← bytesR).map (·.toNat))
 
 /-- Bytes read by `decode`, which gives `none` on bytes of the wrong length. -/
@@ -75,7 +75,7 @@ def decodedR {α : Type} (decode : List UInt8 → Option α) : R α := do
   let some a := decode bytes | throw s!"{bytes.length} bytes are of the wrong length"
   return a
 
-/-- A claim: its key's 32 bytes (`to_bytes`), read by `key`, then its message's 32. -/
+/-- A claim: its key's 40 bytes (`to_bytes`), read by `key`, then its message's 40. -/
 def claimR {PublicKey : Type} (key : List UInt8 → Option PublicKey) :
     R (PublicKey × HashSig.Message) := do
   return (← decodedR key, ← decodedR HashSig.Message.ofBytes?)
@@ -103,10 +103,10 @@ def childR : R Child := do
 
 def fnDig {n : Nat} (xs : List HashSig.Digest) : Fin n → HashSig.Digest := fun i => xs.getD i 0
 
-/-- A leanXMSS signature's fields. -/
+/-- A leanXMSS signature's fields, the leaf index first. -/
 def xmssSigR : R LeanXmss.SignatureFields := do
   let index ← nat
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
+  return ⟨⟨index % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩, ← digR, fnDig (← many digR),
     fnDig (← many digR)⟩
 
 /-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's
@@ -128,8 +128,9 @@ def signatureR {Fields Signature : Type} (toBytes : Fields → List UInt8)
 
 /-- A raw leanXMSS signature with its claim. -/
 def rawXmssR : R (LeanXmssClaim × LeanXmss.Signature) := do
-  return (← claimR LeanXmss.PublicKey.ofBytes?,
-    ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? (← xmssSigR))
+  let claim ← claimR LeanXmss.PublicKey.ofBytes?
+  let fields ← xmssSigR
+  return (claim, ← signatureR LeanXmss.SignatureFields.toBytes LeanXmss.Signature.ofBytes? fields)
 
 /-- A raw leanSPHINCS signature with its claim. -/
 def rawSphincsR : R (LeanSphincsClaim × Sphincs.Signature) := do

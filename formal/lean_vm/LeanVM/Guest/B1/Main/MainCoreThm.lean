@@ -476,7 +476,6 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       σ (.n d) = m.tabsW := fun d c hc hd h1 h2 => by
     rw [gM d _ c h1 h2 hd, gC c _ hc, hO (by decide)]
     simp [mOrc, MainIn.tabsW]
-  have w43 := tw (val% «main» "s43#4") (val% «main» "s43#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have w44 := tw (val% «main» "s44#4") (val% «main» "s44#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   have wDa := tw (val% «main» "s47.t.s0#4") (val% «main» "s47.t.s0#3") (mD rfl) (mD rfl) (by norm_num) (by norm_num)
   exact ⟨mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
@@ -488,7 +487,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
     v67,
     gd (val% «main» "s43#1") (val% «main» "s43#0") 2 _ (mD rfl) (mD rfl) v2, one (val% «main» "s43#2") (mD rfl),
     gd (val% «main» "s44#1") (val% «main» "s44#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s44#2") (mD rfl),
-    w43, w44, wDa,
+    w44, wDa,
     v384, v387, v389, v415, v421, v427, v430, v432,
     gd (val% «main» "s53#1") (val% «main» "s53#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s53#2") (mD rfl),
     v436, v448, v451, r476, r477, v480, v484⟩

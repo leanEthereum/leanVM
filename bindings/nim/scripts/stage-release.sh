@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stage the Nim package's release archives: one stripped native archive per supported target, named
-# lean-pq-native-TARGET.a as lean_pq/abi.nim downloads it from the release on a package's first
-# build. Releases attach them; they never enter git.
+# lean-pq-native-TARGET.a, with its SHA-256 in lean-pq-native-TARGET.a.sha256, as lean_pq/abi.nim
+# downloads them from the release on a package's first build. Releases attach them; they never enter git.
 #
 # NATIVE_ROOT holds one directory per target, each with liblean_pq_native.a: x86_64-linux-gnu,
 # aarch64-linux-gnu, universal-macos, x86_64-windows-gnu (the zig-native release archives, under
@@ -33,6 +33,13 @@ for target in x86_64-linux-gnu aarch64-linux-gnu universal-macos x86_64-windows-
     destination="$output/lean-pq-native-$target.a"
     install -m 0644 "$source" "$destination"
     sh "$strip" --strip-debug "$destination"
+    # The digest lean_pq/abi.nim compares a download against, attached beside the archive.
+    if command -v sha256sum >/dev/null 2>&1; then
+        digest=$(sha256sum "$destination" | cut -d' ' -f1)
+    else
+        digest=$(shasum -a 256 "$destination" | cut -d' ' -f1)
+    fi
+    echo "$digest" > "$destination.sha256"
     echo "staged $target"
     echo "$target: $(wc -c < "$source") bytes, $(wc -c < "$destination") stripped"
     staged=$((staged + 1))

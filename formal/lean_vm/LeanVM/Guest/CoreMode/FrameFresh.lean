@@ -30,8 +30,8 @@ noncomputable def freshOf (j : ℕ) : List ℕ := (frameOf j).elim [] fun Fn ↦
 the walk accepts the code. -/
 theorem knownW_fresh {j : ℕ} {Fn : FFun} (hF : frameOf j = some Fn) {code : List OffsetInstruction}
     (hacc : FrameAcc Fn code) {i m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}
-    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) (hp : f.place.isSome = true)
-    {k : ℕ} (hk : k < 2) (hw : KnownW Fn code i (out + k) = false) : out + k ∈ freshOf j := by
+    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) {c : Fin 8} (hp : f.place = some c)
+    {k : ℕ} (hk : k < placedCells c) (hw : KnownW Fn code i (out + k) = false) : out + k ∈ freshOf j := by
   rw [freshOf, hF]
   exact Bits.mem_toList (knownW_fresh_has hacc hi hp hk hw)
 

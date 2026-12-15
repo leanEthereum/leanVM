@@ -16,10 +16,10 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # Placed writes into fresh slots
 
-A placed `KECCAK` (`place = some c`) checks only the output's `18` bytes at byte `2c` of its two
-cells (`placedBytes`). Into a cell the executor has not written it merges its value into zeros, so
-the honest memory's word there must be zero outside those bytes. That is no property of the atom:
-on a valid path the word is pinned by another check, a later `val` row reading the slot
+A placed `KECCAK` (`place = some c`) checks only the output's `20` bytes at byte `2c` of its
+`placedCells c` cells, two or three (`placedBytes`). Into a cell the executor has not written it
+merges its value into zeros, so the honest memory's word there must be zero outside those bytes.
+That is no property of the atom: on a valid path the word is pinned by another check, a later `val` row reading the slot
 (`keccakInput`'s `SlotTail` on its second cell), a copy from a sum of words within the slot's two
 bytes (a digest's or an encoding's second cell), a callee reading it as a `val` argument, or the
 caller reading a returned slot.
@@ -104,7 +104,7 @@ theorem not_has_zero (v : V) : has 0 v = false := by simp [has]
 
 instance : DecidablePred SlotTail := fun _ ↦ inferInstanceAs (Decidable (_ ∧ _))
 
-theorem shiftRight_xor (a b : UInt64) : (a ^^^ b) >>> 16 = (a >>> 16) ^^^ (b >>> 16) := by
+theorem shiftRight_xor (a b : UInt64) : (a ^^^ b) >>> 32 = (a >>> 32) ^^^ (b >>> 32) := by
   apply UInt64.toBitVec_inj.mp
   simp [BitVec.ushiftRight_xor_distrib]
 
@@ -115,7 +115,7 @@ theorem slotTail_add {a b : E} (ha : SlotTail a) (hb : SlotTail b) : SlotTail (a
   have h1 : (a + b).limb 1 = a.limb 1 + b.limb 1 := rfl
   refine ⟨?_, ?_⟩
   · rw [h0]
-    show (K.lane (a.limb 0) ^^^ K.lane (b.limb 0)) >>> 16 = 0
+    show (K.lane (a.limb 0) ^^^ K.lane (b.limb 0)) >>> 32 = 0
     rw [shiftRight_xor, ha0, hb0]
     rfl
   · rw [h1, ha1, hb1]

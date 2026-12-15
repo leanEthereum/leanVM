@@ -20,7 +20,7 @@ theorem Execution.committedSize_eq_clog {program : LeanIsaProgram} (e : Executio
       15 * 2 ^ Nat.clog 2 (e.opcodeCount .xor) + 15 * 2 ^ Nat.clog 2 (e.opcodeCount .mulNative) +
       8 * 2 ^ Nat.clog 2 (e.opcodeCount .setConstant) +
       15 * 2 ^ Nat.clog 2 (e.opcodeCount .deref) + 14 * 2 ^ Nat.clog 2 (e.opcodeCount .jump) +
-      33 * 2 ^ max (Nat.clog 2 (e.opcodeCount .keccak)) 9 +
+      35 * 2 ^ max (Nat.clog 2 (e.opcodeCount .keccak)) 9 +
       2 ^ 6 * 2 ^ max (Nat.clog 2 (e.opcodeCount .keccak)) 9 := by
   simp only [Execution.committedSize, log2Ceil_eq_clog]
 

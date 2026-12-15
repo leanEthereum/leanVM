@@ -28,8 +28,8 @@ public import Elf.X64.Frame
 
 `NativeRustcX64.Sphincs.code` (`sphincs_verify` with `wots_leaf`, `tree_fold`, `memcpy`, `memset`,
 `keccak_f`, `Hasher::update`, `Hasher::finalize`, `keccak256::hash`) as the host's program: from `sphincs_verify`'s entry with
-the raw public key (`rdi`, 36 bytes), message (`rsi`, 36 bytes), and signature (`rdx`, 5646 bytes),
-with its ABI stack, round constants, the direction flag clear and loader-provided GOT slots in
+the raw public key (`rdi`, 40 bytes), message (`rsi`, 40 bytes), and signature (`rdx`, 6772 bytes),
+with its ABI stack, round constants and loader-provided GOT slots in
 place, the machine returns `Sphincs.verifyWithKeccak` of the bytes in RAX, RSP 8 above, preserving
 its callee-saved registers and every byte outside its stack
 (`NativeRustc.Sphincs.sphincsVerifyBytes_eq_verifyWithKeccak` connects the byte model to that
@@ -49,13 +49,13 @@ open NativeRustc NativeRustc.Keccak NativeRustcX64.SphincsVerifyProof Native.Kec
 /-! ## Statement vocabulary and byte sizes -/
 
 /-- Canonical byte length of a leanSPHINCS public key (`PK.seed || PK.root`). -/
-abbrev pkSize : Nat := 36
+abbrev pkSize : Nat := 40
 
 /-- Canonical byte length of a leanSPHINCS message. -/
-abbrev msgSize : Nat := 36
+abbrev msgSize : Nat := 40
 
 /-- Canonical byte length of a leanSPHINCS signature. -/
-abbrev sigSize : Nat := 5646
+abbrev sigSize : Nat := 6772
 
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := rcTable.length
@@ -66,7 +66,7 @@ abbrev retAddrSize : Nat := 8
 /-- Byte length of a single 64-bit GOT slot. -/
 abbrev gotSlotSize : Nat := 8
 
-/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees (17,152 bytes). -/
+/-- Total stack bytes below entry RSP used by `sphincs_verify` and its callees. -/
 abbrev sphincsStackSize : Nat := sphincsStack
 
 /-- The bytes rustc's assembly holds at the round-constants label. -/
@@ -104,7 +104,7 @@ end
 public section
 
 /-- The generated ELF witnesses (`run/elf_witness.py`) use this. -/
-theorem sphincsStackSize_eq : sphincsStackSize = 17152 := rfl
+theorem sphincsStackSize_eq : sphincsStackSize = 20032 := rfl
 theorem roundConstsSize_eq : roundConstsSize = 192 := by
   show rcTable.length = 192
   rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
@@ -155,7 +155,7 @@ theorem verify_correct
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
     {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
     {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
-    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 5646 B sig).
+    -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -165,8 +165,6 @@ theorem verify_correct
     (retAddr : Int64)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    --    The direction flag is clear, as the System V ABI requires at a call (`rep movsq` copies up).
-    (hDf : initState.df = false)
     -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
@@ -234,7 +232,7 @@ theorem verify_correct
       ⟨initState, pkBytes.toList, msgBytes.toList, sigBytes.toList, hPkLen, hMsgLen, hSigLen,
         kVerify⟩ (@instLabelsOfHost (stripZmmsDfHost host)) :=
     hL.symm ▸ ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga,
-      hsigb, hsigw, hsiga, hGotSlots, hDf⟩
+      hsigb, hsigw, hsiga, hGotSlots⟩
   have hcs : @Callees (stripZmmsDfHost host) :=
     @callees (stripZmmsDfHost host) _ (hMemcpy.toStripZmmsDf hnoMemcpy)
       _ (hMemset.toStripZmmsDf hnoMemset) _ (hKeccakF.toStripZmmsDf hnoKeccakF)
@@ -271,7 +269,7 @@ theorem verify_confined
     {kHash : Nat} (hHash : Placed Common.Hash.code kHash)
     {kWots : Nat} (hWots : Placed Sphincs.WotsLeaf.code kWots)
     {kTree : Nat} (hTree : Placed Sphincs.TreeFold.code kTree)
-    -- 2. Canonical byte inputs (36 B pk, 36 B msg, 5646 B sig).
+    -- 2. Canonical byte inputs (40 B pk, 40 B msg, 6772 B sig).
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -281,8 +279,6 @@ theorem verify_confined
     (retAddr : Int64)
     (hStackOk : StackOk initState sphincsStackSize)
     (hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
-    --    The direction flag is clear, as the System V ABI requires at a call (`rep movsq` copies up).
-    (hDf : initState.df = false)
     -- 4. Read-only program data (.rodata) and caller input buffers (rdi, rsi, rdx),
     --    each present in memory, non-wrapping, and disjoint from the entry stack span.
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
@@ -299,7 +295,7 @@ theorem verify_confined
     let allowedRegions := [
       -- Stack frame plus 8-byte return address at entry RSP.
       (stackBottomAddr initState sphincsStackSize, sphincsStackSize + retAddrSize),
-      -- Caller input buffers (pk: 36 B, msg: 36 B, sig: 5646 B).
+      -- Caller input buffers (pk: 40 B, msg: 40 B, sig: 6772 B).
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
       -- Read-only program tables (.rodata: Keccak round constants and LAYER_HEIGHTS).
       (roundConstsAddr, roundConstsSize),
@@ -353,7 +349,7 @@ theorem verify_confined
     exact hRetAddr i hi
   refine ⟨fun addr hOut => restrictMemory_outside initState.dmem hOut, ?_⟩
   exact verify_correct hVerify hMemcpy hMemset hKeccakF hUpdate hFinalize hHash hWots hTree
-    pkBytes msgBytes sigBytes confinedState retAddr hs hRetConfined hDf
+    pkBytes msgBytes sigBytes confinedState retAddr hs hRetConfined
     (hRoundConsts.restrict (by simp [allowedRegions]))
     (hPkBuf.restrict (by simp [allowedRegions, pkBytes.length_toList]))
     (hMsgBuf.restrict (by simp [allowedRegions, msgBytes.length_toList]))

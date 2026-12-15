@@ -21,7 +21,7 @@ set_option linter.unusedSectionVars false
 
 /-- The path's sibling at level `z`. -/
 def sibOf (m0 : MachineData) (z : Nat) : List UInt8 :=
-  bytesOf m0.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z)) 18
+  bytesOf m0.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z)) 20
 
 /-- The children of a node: the value and the sibling, bit `z` of the leaf saying which is left. -/
 def kidsOf (cur sib : List UInt8) (leaf z : Nat) : List UInt8 :=
@@ -35,8 +35,8 @@ theorem bytesAt_cat {d : DataMem} {a b : BitVec 64} {xs ys : List UInt8} (h1 : B
     (h2 : BytesAt d b ys) (hb : b = a + BitVec.ofNat 64 xs.length) : BytesAt d a (xs ++ ys) :=
   BytesAt.append h1 (hb ▸ h2)
 
-/-- 18 bytes in pieces of 8, 8 and 2. -/
-theorem bytesAt_parts {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.length = 18)
+/-- 20 bytes in pieces of 8, 8 and 4. -/
+theorem bytesAt_parts {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.length = 20)
     (h : BytesAt d a x) : BytesAt d a (x.take 8) ∧ BytesAt d (a + BitVec.ofNat 64 8) ((x.drop 8).take 8) ∧
       BytesAt d (a + BitVec.ofNat 64 16) (x.drop 16) := by
   have e : x = x.take 8 ++ ((x.drop 8).take 8 ++ (x.drop 8).drop 8) := by
@@ -51,7 +51,7 @@ theorem bytesAt_parts {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.len
   rw [l8', addr_add_addr, List.drop_drop] at h3
   exact h3
 
-theorem bytesAt_join {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.length = 18)
+theorem bytesAt_join {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.length = 20)
     (h0 : BytesAt d a (x.take 8)) (h1 : BytesAt d (a + BitVec.ofNat 64 8) ((x.drop 8).take 8))
     (h2 : BytesAt d (a + BitVec.ofNat 64 16) (x.drop 16)) : BytesAt d a x := by
   have e : x = x.take 8 ++ ((x.drop 8).take 8 ++ x.drop 16) := by
@@ -63,17 +63,17 @@ theorem bytesAt_join {d : DataMem} {a : BitVec 64} {x : List UInt8} (hl : x.leng
   · simp [hl]
 
 
-theorem bytesAt_kids {d : DataMem} {F : BitVec 64} {c1 c2 : List UInt8} (h1 : c1.length = 18)
-    (h2 : c2.length = 18) (a0 : BytesAt d (F + BitVec.ofNat 64 80) (c1.take 8))
+theorem bytesAt_kids {d : DataMem} {F : BitVec 64} {c1 c2 : List UInt8} (h1 : c1.length = 20)
+    (h2 : c2.length = 20) (a0 : BytesAt d (F + BitVec.ofNat 64 80) (c1.take 8))
     (a1 : BytesAt d (F + BitVec.ofNat 64 88) ((c1.drop 8).take 8))
     (a2 : BytesAt d (F + BitVec.ofNat 64 96) (c1.drop 16))
-    (b0 : BytesAt d (F + BitVec.ofNat 64 98) (c2.take 8))
-    (b1 : BytesAt d (F + BitVec.ofNat 64 106) ((c2.drop 8).take 8))
-    (b2 : BytesAt d (F + BitVec.ofNat 64 114) (c2.drop 16)) :
+    (b0 : BytesAt d (F + BitVec.ofNat 64 100) (c2.take 8))
+    (b1 : BytesAt d (F + BitVec.ofNat 64 108) ((c2.drop 8).take 8))
+    (b2 : BytesAt d (F + BitVec.ofNat 64 116) (c2.drop 16)) :
     BytesAt d (F + BitVec.ofNat 64 80) (c1 ++ c2) := by
-  refine bytesAt_cat (b := F + BitVec.ofNat 64 98) (bytesAt_join h1 a0 (by rw [addr_add_addr]; exact a1)
+  refine bytesAt_cat (b := F + BitVec.ofNat 64 100) (bytesAt_join h1 a0 (by rw [addr_add_addr]; exact a1)
     (by rw [addr_add_addr]; exact a2)) ?_ ?_
-  · exact bytesAt_join (a := F + BitVec.ofNat 64 98) h2 b0 (by rw [addr_add_addr]; exact b1)
+  · exact bytesAt_join (a := F + BitVec.ofNat 64 100) h2 b0 (by rw [addr_add_addr]; exact b1)
       (by rw [addr_add_addr]; exact b2)
   · simp [h1, addr_add_addr]
 

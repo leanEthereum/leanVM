@@ -983,9 +983,9 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 12767 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 12770 := by decide +kernel
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12767` queries** to the random
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12770` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :

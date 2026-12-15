@@ -11,10 +11,11 @@ import LeanVM.Ram.Price.Decoder.LinkSplit
 /-!
 # Compiled prices: a raw leanXMSS check off its frame
 
-The signatures' readers (`Guest/DecodeR/Main.lean`, `Sphincs.lean`) read a digest off two cells'
-number (`windowDigR_le`). `xmssCheckR` reads `main_loop2`'s words off its frame (`siteWordsR_le`),
-the windows' and groups' exponents off the lane table, `72` chains' digests off the grid or the
-arms' hinted cells (`xChainR_le`), `32` siblings' and the randomizer's: **`xmssCheck_le`**.
+`xmssCheckR` (`Guest/DecodeR/Xmss.lean`) reads `main_loop2`'s words off its frame (`xwR_le`), the
+digest's number (`xDigestR_le`), `80` chains' values off the grid or the hinted start cells
+(`xChainNumR_le`, a digit off the digest's number, `xDigitR_le`) and `32` siblings', each value's
+`20` bytes off a window of two or three cells' number (`windowNumR_le`, `digest20Onto_le`), the
+key's and the message's bytes and the randomizer's: **`xmssCheck_le`**.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -57,14 +58,6 @@ theorem op_mod_le_192 {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) : op .mo
   have h6 := Nat.mul_le_mul h1 h2
   have h7 := Nat.mul_le_mul h2 h3
   simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
-  omega
-
-/-- `2^144`, as the compiled code builds it: `21`. -/
-theorem op_shl_144_le : op .shiftLeft 1 (8 * 18) ≤ 21 := by
-  have h1 := limbs_le_three' (show 1 <<< (8 * 18) < 2 ^ 192 by norm_num)
-  have h2 := limbs_eq_one (show 1 < 2 ^ 64 by norm_num)
-  have h3 := limbs_eq_one (show 8 * 18 < 2 ^ 64 by norm_num)
-  simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h2, h3]
   omega
 
 theorem limbs_le_four {x : ℕ} (h : x < 2 ^ 256) : limbs x ≤ 4 :=
@@ -110,45 +103,16 @@ theorem op_mod_le_256 {a b : ℕ} (ha : a < 2 ^ 256) (hb : b < 2 ^ 256) : op .mo
   simp only [op, opBody, Op.price, Op.eval, fetch, put, A]
   omega
 
-/-- `2^k`, `k ≤ 128`, as the compiled code builds it: `21`. -/
-theorem op_shl_one_le_129 {k : ℕ} (hk : k ≤ 128) : op .shiftLeft 1 k ≤ 21 := by
+/-- `2^k`, `k < 192`, as the compiled code builds it: `21`. -/
+theorem op_shl_one_le_192 {k : ℕ} (hk : k < 192) : op .shiftLeft 1 k ≤ 21 := by
   have h1 := limbs_le_three' (show 1 <<< k < 2 ^ 192 by
-    rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) (by omega))
+    rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) hk)
   have h2 := limbs_eq_one (show 1 < 2 ^ 64 by norm_num)
   have h3 := limbs_eq_one (show k < 2 ^ 64 by omega)
   simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h2, h3]
   omega
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
-
-/-! ## Bytes' number -/
-
-theorem leNum_lt : ∀ l : List UInt8, leNum l < 256 ^ l.length
-  | [] => by simp [leNum]
-  | b :: l => by
-    have := leNum_lt l
-    have := b.toNat_lt
-    rw [leNum, List.length_cons, pow_succ']
-    omega
-
-/-- **Bytes' number**, at most `18` bytes: `200` a byte. -/
-theorem leNum_le : ∀ l : List UInt8, l.length ≤ 18 →
-    Auto.LeanVM.Ram.Decoder.leNum.c0.price l ≤ 200 * l.length + 60
-  | [], _ => by
-    rw [Auto.LeanVM.Ram.Decoder.leNum.c0.price_eq]
-    link_norm
-    omega
-  | b :: l, hl => by
-    have ih := leNum_le l (by simp at hl; omega)
-    have hn := leNum_lt l
-    have hp : 256 ^ l.length ≤ 256 ^ 17 := Nat.pow_le_pow_right (by omega) (by simp at hl; omega)
-    have hb := b.toNat_lt
-    have e1 := op_mul_le_192 (a := 256) (b := leNum l) (by norm_num) (by omega) (by omega)
-    have e2 := op_add_le_192 (a := b.toNat) (b := 256 * leNum l) (by omega) (by omega) (by omega)
-    rw [Auto.LeanVM.Ram.Decoder.leNum.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    link_norm
-    omega
 
 /-! ## Indices, digits -/
 
@@ -196,18 +160,6 @@ theorem powSqN_le : ∀ (k n a : ℕ), k ≤ 64 → n < 2 ^ k → a ^ 2 ^ k < 2 
       link_norm
       split <;> omega
 
-/-- `B1.Sig.byteDigit v j`, `j < 4`: `4^(3-j)`, a quotient, a remainder. -/
-theorem byteDigit_le {v j : ℕ} (hv : v < 2 ^ 64) (hj : j < 4) :
-    Auto.LeanVM.Guest.B1.Sig.byteDigit.c0.price v j ≤ 1040 := by
-  have := powSqN_le 2 (3 - j) 4 (by omega) (by omega) (by norm_num)
-  have := Nat.div_le_self v (4 ^ (3 - j))
-  have h4 : 4 ^ (3 - j) ≤ 64 := le_trans (Nat.pow_le_pow_right (by omega) (by omega))
-    (show 4 ^ 3 ≤ 64 by norm_num)
-  rw [Auto.LeanVM.Guest.B1.Sig.byteDigit.c0.price_eq]
-  bound_ops
-  link_norm
-  omega
-
 /-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
 theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
   have h0 := Guest.Value.kToNat_lt (x.limb 0)
@@ -235,81 +187,36 @@ theorem logGTList_lt (d : Dict) {b : ℕ} (hb : 0 < b) (l : List E) (i : ℕ) :
   obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
   exact logGTR_lt d y hb
 
-/-- **A stream's window's digest off two cells' number**, at a window below `8`: `800`. -/
-theorem windowDigR_le {c : ℕ} (hc : c < 8) (a b : E) : windowDigR.c0.price c a b ≤ 600 := by
-  have ha := Guest.B1.Sig.cellNat_lt a
-  have hb := Guest.B1.Sig.cellNat_lt b
-  have e1 := cellNat_le a
-  have e2 := cellNat_le b
-  have e3 := op_shl_one_le_129 (k := 128) le_rfl
-  have e4 := op_mul_le_256 (a := 2 ^ 128) (b := Guest.B1.Sig.cellNat b) (by norm_num) (by omega)
-    (by omega)
-  have e5 := op_add_le_256 (a := Guest.B1.Sig.cellNat a) (b := 2 ^ 128 * Guest.B1.Sig.cellNat b)
-    (by omega) (by omega) (by omega)
-  have e6 := Ext.op_le_word (o := .multiply) (a := 16) (b := c) (by norm_num) (by omega)
-  have e7 := op_shl_one_le_129 (k := 16 * c) (by omega)
-  have hp : 2 ^ (16 * c) < 2 ^ 256 := Nat.pow_lt_pow_right (by omega) (by omega)
-  have e8 := op_div_le_256 (a := Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b)
-    (b := 2 ^ (16 * c)) (by omega) hp
-  have e9 := Ext.op_le_word (o := .multiply) (a := 8) (b := 18) (by norm_num) (by norm_num)
-  have e10 := op_shl_144_le
-  have hq := Nat.div_le_self (Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b)
-    (2 ^ (16 * c))
-  have e11 := op_mod_le_256 (a := (Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b) /
-    2 ^ (16 * c)) (b := 2 ^ (8 * 18)) (by omega) (by norm_num)
-  rw [windowDigR.c0.price_eq]
-  link_norm
-  omega
-
 /-! ## The frame's words -/
 
-/-- **The words of `n` entries of a site**, from entry `j`: `cW + 1600` a word. -/
-theorem siteWordsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {a : Array ℕ} (ha : Small a) (fo : Option K) :
-    ∀ n j, j + n < 2 ^ 64 → siteWordsR.c0.price d L fo a n j ≤ n * (cW + 1600) + 100
-  | 0, j, _ => by
-    rw [siteWordsR.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    omega
-  | n + 1, j, hn => by
-    have ih := siteWordsR_le h ha fo n (j + 1) (by omega)
-    have e1 := siteAt_le ha (k := j) (by omega)
-    have e2 := fwR_le h fo (siteAt_lt14 ha j)
-    rw [siteWordsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.succ_mul n]
-    omega
+/-- **A frame word of leanXMSS's owner table** (`xwR`, a site's cell and a frame's word, inlined
+where it is read): the cell's lookup and the word. -/
+theorem xw_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
+    {j : ℕ} (hj : j < 2 ^ 14) :
+    siteAt.c0.price T.xmssFrame j + fwRC.price d L fo (siteAt T.xmssFrame j) ≤ cW + 1176 := by
+  have e1 := siteAt_le hT (k := j) (by omega)
+  have e2 := fwR_le h fo (siteAt_lt14 hT j)
+  omega
 
-/-- **A claim's cells, the third plus a word** (`addThird`). -/
-theorem addThird_le (cs : List E) (x : E) : addThird.c0.price cs x ≤ 1000 := by
-  rcases cs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩ <;> rw [addThird.c0.price_eq] <;> dsimp only <;>
-    link_norm <;> omega
-
-/-- A grid's name's entry (`Fast.xNameIdx`), its index below `2^64`. -/
-theorem xNameIdx_le {x : Guest.B1.Sig.XName} (hx : ∀ k, x = .st k ∨ x = .edge k → k < 2 ^ 32) :
+/-- A grid's name's entry (`Fast.xNameIdx`) at a grid cell or an edge. -/
+theorem xNameIdx_le {x : Guest.B1.Sig.XName}
+    (hx : (∃ k, x = .st k ∧ k < 2 ^ 32) ∨ ∃ j, x = .edge j ∧ j < 2 ^ 32) :
     Auto.LeanVM.Guest.Fast.xNameIdx.c0.price x ≤ 300 := by
   rw [Auto.LeanVM.Guest.Fast.xNameIdx.c0.price_eq]
-  cases x with
-  | st k =>
-    have := hx k (.inl rfl)
-    simp only []
+  rcases hx with ⟨k, rfl, hk⟩ | ⟨j, rfl, hj⟩
+  · simp only []
     bound_ops
     link_norm
     split_ifs <;> omega
-  | edge j =>
-    have := hx j (.inr rfl)
-    simp only []
+  · simp only []
     bound_ops
     link_norm
     split_ifs <;> omega
-  | _ => link_norm; omega
 
 /-- **A grid's name's word** (`xnR`): its entry, the site's cell, the frame's word. -/
 theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {x : Guest.B1.Sig.XName} (hx : ∀ k, x = .st k ∨ x = .edge k → k < 2 ^ 32) :
+    {x : Guest.B1.Sig.XName}
+    (hx : (∃ k, x = .st k ∧ k < 2 ^ 32) ∨ ∃ j, x = .edge j ∧ j < 2 ^ 32) :
     xnR.c0.price T d L fo x ≤ cW + 1720 := by
   have e0 := xNameIdx_le hx
   rw [xnR.c0.price_eq]
@@ -317,219 +224,347 @@ theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.
   | none => simp only []; link_norm; omega
   | some j =>
     have hj' := (Guest.Fast.xNameIdx_spec hj).1
-    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.xWordsSize Guest.Fast.xC15Idx Guest.Fast.xStartIdx at hj'; omega)
-    have e2 := fwR_le h fo (siteAt_lt14 hT j)
+    have := xw_le h hT fo (j := j) (by unfold Guest.Fast.xWordsSize at hj'; omega)
     simp only []
     link_norm
     omega
 
-/-- **Grid cell `k`'s word** (`xGridR`): a name's word, at the edges `0`, `81`, `82` a product or a
-sum with a constant. -/
-theorem xGridR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {k : ℕ} (hk : k < 2 ^ 32) : xGridR.c0.price T d L fo k ≤ cW + 4700 := by
-  have e0 := xnR_le h hT fo (x := .edge 0) fun j hj ↦ by
-    rcases hj with hj | hj <;> cases hj
-    norm_num
-  have e1 := xnR_le h hT fo (x := .edge 1) fun j hj ↦ by
-    rcases hj with hj | hj <;> cases hj
-    norm_num
-  have e2 := xnR_le h hT fo (x := .st k) fun j hj ↦ by
-    rcases hj with hj | hj <;> cases hj
-    exact hk
-  have e3 := Ext.op_le_word (o := .bitwiseAnd) (a := 2) (b := 18446744073709551615) (by norm_num)
-    (by norm_num)
-  rw [xGridR.c0.price_eq]
-  generalize op .bitwiseAnd 2 18446744073709551615 = w at *
-  split_ifs <;> (bound_ops; link_norm; omega)
+/-- **A window's number**, at a window below `8`: `900`. -/
+theorem windowNumR_le {c : ℕ} (hc : c < 8) (a b e : E) : windowNumR.c0.price c a b e ≤ 900 := by
+  have ha := Guest.B1.Sig.cellNat_lt a
+  have hb := Guest.B1.Sig.cellNat_lt b
+  have he := Guest.B1.Sig.cellNat_lt e
+  have c1 := cellNat_le a
+  have c2 := cellNat_le b
+  have c3 := cellNat_le e
+  have s1 := op_shl_one_le_192 (k := 112) (by norm_num)
+  have s2 := op_shl_one_le_192 (k := 16) (by norm_num)
+  have s3 := op_shl_one_le_192 (k := 144) (by norm_num)
+  have s4 := op_shl_one_le_192 (k := 128) (by norm_num)
+  have s5 := op_shl_one_le_192 (k := 160) (by norm_num)
+  have s6 := op_shl_one_le_192 (k := 16 * c) (by omega)
+  have hp : 2 ^ (16 * c) < 2 ^ 256 := Nat.pow_lt_pow_right (by omega) (by omega)
+  have m6 := Ext.op_le_word (o := .multiply) (a := 16) (b := c) (by norm_num) (by omega)
+  have q1 := op_div_le_256 (a := Guest.B1.Sig.cellNat a) (b := 2 ^ 112) (by omega) (by norm_num)
+  have h1 : Guest.B1.Sig.cellNat a / 2 ^ 112 < 2 ^ 16 := by
+    rw [Nat.div_lt_iff_lt_mul (by norm_num)]; omega
+  have m1 := op_mul_le_256 (a := 2 ^ 16) (b := Guest.B1.Sig.cellNat b) (by norm_num) (by omega)
+    (by omega)
+  have a1 := op_add_le_256 (a := Guest.B1.Sig.cellNat a / 2 ^ 112)
+    (b := 2 ^ 16 * Guest.B1.Sig.cellNat b) (by omega) (by omega) (by omega)
+  have r1 := op_mod_le_256 (a := Guest.B1.Sig.cellNat e) (b := 2 ^ 16) (by omega) (by norm_num)
+  have h2 : Guest.B1.Sig.cellNat e % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
+  have m2 := op_mul_le_256 (a := 2 ^ 144) (b := Guest.B1.Sig.cellNat e % 2 ^ 16) (by norm_num)
+    (by omega) (by omega)
+  have a2 := op_add_le_256 (a := Guest.B1.Sig.cellNat a / 2 ^ 112 + 2 ^ 16 * Guest.B1.Sig.cellNat b)
+    (b := 2 ^ 144 * (Guest.B1.Sig.cellNat e % 2 ^ 16)) (by omega) (by omega) (by omega)
+  have m3 := op_mul_le_256 (a := 2 ^ 128) (b := Guest.B1.Sig.cellNat b) (by norm_num) (by omega)
+    (by omega)
+  have a3 := op_add_le_256 (a := Guest.B1.Sig.cellNat a) (b := 2 ^ 128 * Guest.B1.Sig.cellNat b)
+    (by omega) (by omega) (by omega)
+  have hq := Nat.div_le_self (Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b)
+    (2 ^ (16 * c))
+  have q2 := op_div_le_256 (a := Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b)
+    (b := 2 ^ (16 * c)) (by omega) hp
+  have r2 := op_mod_le_256 (a := (Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b) /
+    2 ^ (16 * c)) (b := 2 ^ 160) (by omega) (by norm_num)
+  have e7 := Ext.op_le_word (o := .equal) (a := c) (b := 7) (by omega) (by norm_num)
+  rw [windowNumR.c0.price_eq]
+  split_ifs <;> (link_norm; omega)
 
-/-- **An inner grid cell's word**, `1 ≤ k ≤ 80`: a name's word. -/
-theorem xGridR_le_inner (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
-    (fo : Option K) {k : ℕ} (hk1 : 1 ≤ k) (hk : k ≤ 80) : xGridR.c0.price T d L fo k ≤ cW + 2020 := by
-  have e2 := xnR_le h hT fo (x := .st k) fun j hj ↦ by
-    rcases hj with hj | hj <;> cases hj
+/-- A window's number is below `2^192`. -/
+theorem windowNumR_lt (c : ℕ) (a b e : E) : windowNumR c a b e < 2 ^ 192 := by
+  have ha := Guest.B1.Sig.cellNat_lt a
+  have hb := Guest.B1.Sig.cellNat_lt b
+  have he := Guest.B1.Sig.cellNat_lt e
+  unfold windowNumR
+  split_ifs
+  · have h1 : Guest.B1.Sig.cellNat a / 2 ^ 112 < 2 ^ 16 := by
+      rw [Nat.div_lt_iff_lt_mul (by norm_num)]; omega
+    have h2 : Guest.B1.Sig.cellNat e % 2 ^ 16 < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
     omega
+  · have := Nat.mod_lt ((Guest.B1.Sig.cellNat a + 2 ^ 128 * Guest.B1.Sig.cellNat b) / 2 ^ (16 * c))
+      (show 0 < 2 ^ 160 by norm_num)
+    omega
+
+/-- A window's number off two cells is below `2^160`. -/
+theorem windowNumR_lt_160 {c : ℕ} (a b e : E) (h7 : c ≠ 7) : windowNumR c a b e < 2 ^ 160 := by
+  unfold windowNumR
+  split_ifs with h
+  · exact absurd h h7
+  · exact Nat.mod_lt _ (by norm_num)
+
+/-- **Grid cell `k`'s word** (`xGridR`) at the zero cell or a hinted one: a name's word. -/
+theorem xGridR_le_ne (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {k : ℕ} (hk : k < 2 ^ 32) (h98 : k ≠ 98) :
+    xGridR.c0.price T d L fo k ≤ cW + 2400 := by
+  have e2 := xnR_le h hT fo (x := .st k) (.inl ⟨k, rfl, hk⟩)
+  have e3 := Ext.op_le_word (o := .equal) (a := k) (b := 98) (by omega) (by norm_num)
+  have e4 := Ext.op_le_word (o := .equal) (a := k) (b := 0) (by omega) (by norm_num)
   rw [xGridR.c0.price_eq]
-  simp only [show k ≠ 0 by omega, show k ≠ 81 by omega, show k ≠ 82 by omega, ↓reduceIte]
-  bound_ops
+  by_cases h0 : k = 0
+  · simp only [eq_true h0, ↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+  · simp only [eq_false h0, eq_false h98, ↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+
+set_option maxRecDepth 4000 in
+/-- **The last grid cell's word** (`xGridR` at `98`): `edge[0] + y (edge[1] + x^16)`, two names'
+words and the product's limbs. -/
+theorem xGridR_le_98 (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : xGridR.c0.price T d L fo 98 ≤ 2 * cW + 20000 := by
+  have e0 := xnR_le h hT fo (x := .edge 0) (.inr ⟨0, rfl, by norm_num⟩)
+  have e1 := xnR_le h hT fo (x := .edge 1) (.inr ⟨1, rfl, by norm_num⟩)
+  have a0 := Ext.op_le_word (o := .bitwiseAnd) (a := 0) (b := 18446744073709551615) (by norm_num)
+    (by norm_num)
+  have a1 := Ext.op_le_word (o := .bitwiseAnd) (a := 1) (b := 18446744073709551615) (by norm_num)
+    (by norm_num)
+  have a2 := Ext.op_le_word (o := .bitwiseAnd) (a := 2 ^ 16) (b := 18446744073709551615)
+    (by norm_num) (by norm_num)
+  have a3 := op_shl_one_le_192 (k := 16) (by norm_num)
+  have e3 := Ext.op_le_word (o := .equal) (a := 98) (b := 98) (by norm_num) (by norm_num)
+  have e4 := Ext.op_le_word (o := .equal) (a := 98) (b := 0) (by norm_num) (by norm_num)
+  rw [xGridR.c0.price_eq]
+  generalize op .bitwiseAnd 0 18446744073709551615 = w0 at *
+  generalize op .bitwiseAnd 1 18446744073709551615 = w1 at *
+  generalize op .bitwiseAnd (2 ^ 16) 18446744073709551615 = w2 at *
+  generalize op .shiftLeft 1 16 = w3 at *
+  simp only [show (98 : ℕ) ≠ 0 by norm_num, ↓reduceIte]
   link_norm
   omega
 
-/-- **Chain `i`'s digest at its group's arm** (`xChainR`): the digit, then the grid's two cells or
-the chain's two hinted start cells, a window's digest. -/
-theorem xChainR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
-    {a i : ℕ} (ha : a < 256) (hi : i < 72) :
-    xChainR.c0.price T d L fo a i ≤
-      2 * cW + 6290 + (if i = 0 then 2700 else 0) + if i = 71 then 2700 else 0 := by
-  have e0 := byteDigit_le (v := a) (j := i % 4) (by omega) (Nat.mod_lt _ (by omega))
-  have hd : Guest.B1.Sig.byteDigit a (i % 4) < 4 := by unfold Guest.B1.Sig.byteDigit; omega
-  have g0 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16) ≤
-      cW + 2020 + if i = 0 then 2700 else 0 := by
-    by_cases h0 : i = 0
-    · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
-    · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
-  have g1 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16 + 1) ≤
-      cW + 2020 + if i = 71 then 2700 else 0 := by
-    by_cases h0 : i = 71
-    · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
-    · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
-  have hc : Guest.Fast.xStartIdx (2 * i) < 2 ^ 64 ∧ Guest.Fast.xStartIdx (2 * i + 1) < 2 ^ 64 := by
-    unfold Guest.Fast.xStartIdx; omega
-  have s0 := siteAt_le hT hc.1
-  have s1 := siteAt_le hT hc.2
-  have f0 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xStartIdx (2 * i)))
-  have f1 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xStartIdx (2 * i + 1)))
-  have d0 := windowDigR_le (c := (4 + i) % 8) (Nat.mod_lt _ (by omega))
-    (xGridR T d L fo ((8 + 18 * i) / 16)) (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
-  have d1 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (Guest.Fast.xStartIdx (2 * i)))
-    (xwR T d L fo (Guest.Fast.xStartIdx (2 * i + 1)))
-  rw [xChainR.c0.price_eq]
-  bound_ops
+/-- **Three consecutive grid cells' words**: at most one is the last, the edge. -/
+theorem xGridR_le_three (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {k : ℕ} (hk : k + 2 < 2 ^ 32) :
+    xGridR.c0.price T d L fo k + xGridR.c0.price T d L fo (k + 1) +
+      xGridR.c0.price T d L fo (k + 2) ≤ 4 * cW + 27200 := by
+  have n0 := fun h98 ↦ xGridR_le_ne h hT fo (k := k) (by omega) h98
+  have n1 := fun h98 ↦ xGridR_le_ne h hT fo (k := k + 1) (by omega) h98
+  have n2 := fun h98 ↦ xGridR_le_ne h hT fo (k := k + 2) (by omega) h98
+  have e := xGridR_le_98 h hT fo
+  by_cases a : k = 98
+  · subst a
+    have := n1 (by omega)
+    have := n2 (by omega)
+    omega
+  by_cases b : k + 1 = 98
+  · have := n0 a
+    have := n2 (by omega)
+    rw [b]
+    omega
+  by_cases c : k + 2 = 98
+  · have := n0 a
+    have := n1 b
+    rw [c]
+    omega
+  have := n0 a
+  have := n1 b
+  have := n2 c
+  omega
+
+/-- **The digest's number**: two frame words, a window's number. -/
+theorem xDigestR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : xDigestR.c0.price T d L fo ≤ 2 * cW + 4000 := by
+  have f0 := xw_le h hT fo (j := 16) (by norm_num)
+  have f1 := xw_le h hT fo (j := 17) (by norm_num)
+  have w := windowNumR_le (c := 0) (by norm_num) (xwR T d L fo 16) (xwR T d L fo 17) 0
+  rw [xDigestR.c0.price_eq]
   link_norm
-  split_ifs at g0 g1 ⊢ <;> omega
+  omega
 
-@[simp] theorem length_xChainsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K)
-    (arms : Array ℕ) : ∀ n i, (xChainsR T d L fo arms n i).length = n
-  | 0, _ => rfl
-  | n + 1, i => congrArg (· + 1) (length_xChainsR T d L fo arms n (i + 1))
+/-- **Chain `i`'s digit**, off the digest's number below `2^160`: `3200`. -/
+theorem xDigitR_le {D i : ℕ} (hD : D < 2 ^ 160) (hi : i < 80) : xDigitR.c0.price D i ≤ 3200 := by
+  have p := powSqN_le 2 (3 - i % 4) 4 (by omega) (by omega) (by norm_num)
+  have h1 := Ext.op_le_word (o := .divide) (a := i) (b := 4) (by omega) (by norm_num)
+  have h2 := Ext.op_le_word (o := .multiply) (a := 8) (b := i / 4) (by norm_num) (by omega)
+  have s := op_shl_one_le_192 (k := 8 * (i / 4)) (by omega)
+  have hp : 2 ^ (8 * (i / 4)) < 2 ^ 256 := Nat.pow_lt_pow_right (by omega) (by omega)
+  have d1 := op_div_le_256 (a := D) (b := 2 ^ (8 * (i / 4))) (by omega) hp
+  have hq := Nat.div_le_self D (2 ^ (8 * (i / 4)))
+  have m1 := op_mod_le_256 (a := D / 2 ^ (8 * (i / 4))) (b := 256) (by omega) (by norm_num)
+  have h3 := Ext.op_le_word (o := .modulo) (a := i) (b := 4) (by omega) (by norm_num)
+  have h4 := Ext.op_le_word (o := .truncatedSubtract) (a := 3) (b := i % 4) (by norm_num) (by omega)
+  have h44 : 4 ^ (3 - i % 4) ≤ 64 := le_trans (Nat.pow_le_pow_right (by omega) (by omega))
+    (show 4 ^ 3 ≤ 64 by norm_num)
+  have hm := Nat.mod_lt (D / 2 ^ (8 * (i / 4))) (show 0 < 256 by norm_num)
+  have d2 := op_div_le_256 (a := D / 2 ^ (8 * (i / 4)) % 256) (b := 4 ^ (3 - i % 4))
+    (by omega) (by omega)
+  have hd := Nat.div_le_self (D / 2 ^ (8 * (i / 4)) % 256) (4 ^ (3 - i % 4))
+  have m2 := op_mod_le_256 (a := D / 2 ^ (8 * (i / 4)) % 256 / 4 ^ (3 - i % 4)) (b := 4)
+    (by omega) (by norm_num)
+  rw [xDigitR.c0.price_eq]
+  link_norm
+  omega
 
-@[simp] theorem length_xSibsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    ∀ n z, (xSibsR T d L fo n z).length = n
-  | 0, _ => rfl
-  | n + 1, z => congrArg (· + 1) (length_xSibsR T d L fo n (z + 1))
+/-- The digest's number is below `2^160`. -/
+theorem xDigestR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    xDigestR T d L fo < 2 ^ 160 :=
+  windowNumR_lt_160 _ _ _ (by norm_num)
 
-/-- **Chains' digests**, the groups' arms below `256`: `2 cW + 6790` a chain, chains `0` and `71`
-an edge's term more. -/
-theorem xChainsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
-    (fo : Option K) {arms : Array ℕ} (harm : ∀ j, arms.getD j 0 < 256) :
-    ∀ n i, i + n ≤ 72 → xChainsR.c0.price T d L fo arms n i ≤
-      n * (2 * cW + 6790) + 100 + (if i = 0 then 2700 else 0) + if i ≤ 71 then 2700 else 0
-  | 0, i, _ => by
-    rw [xChainsR.c0.price_eq]
+/-- A chain's value's number is below `2^192`. -/
+theorem xChainNumR_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (D i : ℕ) :
+    xChainNumR T d L fo D i < 2 ^ 192 := by
+  unfold xChainNumR
+  split_ifs <;> exact windowNumR_lt _ _ _ _
+
+/-- **Chain `i`'s value's number**: its digit, three grid cells' words and a window, or two frame
+words and a window. -/
+theorem xChainNumR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {D i : ℕ} (hD : D < 2 ^ 160) (hi : i < 80) :
+    xChainNumR.c0.price T d L fo D i ≤ 4 * cW + 34000 := by
+  have dg := xDigitR_le hD hi
+  have dgl : xDigitR D i < 4 := by unfold xDigitR; exact Nat.mod_lt _ (by norm_num)
+  have g := xGridR_le_three h hT fo (k := (42 + 20 * i) / 16 - 4) (by omega)
+  have w1 := windowNumR_le (c := (42 + 20 * i) % 16 / 2) (by omega)
+    (xGridR T d L fo ((42 + 20 * i) / 16 - 4)) (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 1))
+    (xGridR T d L fo ((42 + 20 * i) / 16 - 4 + 2))
+  have f0 := xw_le h hT fo (j := 117 + 2 * i) (by omega)
+  have f1 := xw_le h hT fo (j := 117 + (2 * i + 1)) (by omega)
+  have w2 := windowNumR_le (c := 0) (by norm_num) (xwR T d L fo (117 + 2 * i))
+    (xwR T d L fo (117 + (2 * i + 1))) 0
+  have e := Ext.op_le_word (o := .equal) (a := xDigitR D i) (b := 3) (by omega) (by norm_num)
+  rw [xChainNumR.c0.price_eq]
+  split_ifs <;> (bound_ops; link_norm; omega)
+
+/-- **Chains' values**, `n` from chain `i`: `3 cW + 22500` a chain. -/
+theorem xChainsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {D : ℕ} (hD : D < 2 ^ 160) :
+    ∀ (n i : ℕ) (tl : List UInt8), i + n ≤ 80 →
+      xChainsOnto.c0.price T d L fo D n i tl ≤ n * (4 * cW + 36500) + 100
+  | 0, i, tl, _ => by
+    rw [xChainsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
     bound_ops
     link_norm
     omega
-  | n + 1, i, hn => by
-    have ih := xChainsR_le h hT fo harm n (i + 1) (by omega)
-    have e1 := xChainR_le h hT fo (harm (i / 4)) (i := i) (by omega)
-    rw [xChainsR.c0.price_eq]
+  | n + 1, i, tl, hn => by
+    have ih := xChainsOnto_le h hT fo hD n (i + 1) tl (by omega)
+    have c := xChainNumR_le h hT fo hD (i := i) (by omega)
+    have b := digest20Onto_le (xChainNumR_lt T d L fo D i) (xChainsOnto T d L fo D n (i + 1) tl)
+    rw [xChainsOnto.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     bound_ops
     link_norm
     rw [Nat.succ_mul n]
-    have h1 : ¬i + 1 = 0 := by omega
-    have h3 : i ≤ 71 := by omega
-    rcases (show i = 0 ∨ (¬i = 0 ∧ i = 71) ∨ (¬i = 0 ∧ ¬i = 71) by omega) with h0 | ⟨h0, h71⟩ | ⟨h0, h71⟩
-    · have h2 : i + 1 ≤ 71 := by omega
-      have h71 : ¬i = 71 := by omega
-      simp only [eq_true h0, eq_false h1, eq_true h2, eq_true h3, eq_false h71, reduceIte] at e1 ih ⊢
-      omega
-    · have h2 : ¬i + 1 ≤ 71 := by omega
-      simp only [eq_false h0, eq_false h1, eq_false h2, eq_true h3, eq_true h71, reduceIte] at e1 ih ⊢
-      omega
-    · have h2 : i + 1 ≤ 71 := by omega
-      simp only [eq_false h0, eq_false h1, eq_true h2, eq_true h3, eq_false h71, reduceIte] at e1 ih ⊢
-      omega
+    omega
 
-/-- **Siblings' digests**: two words and a window's digest each, `2 cW + 3720` a sibling. -/
-theorem xSibsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
-    (fo : Option K) : ∀ n z, z + n < 2 ^ 32 → xSibsR.c0.price T d L fo n z ≤ n * (2 * cW + 3720) + 100
-  | 0, z, _ => by
-    rw [xSibsR.c0.price_eq]
+/-- **Siblings' bytes**, `n` from sibling `z`: `2 cW + 5000` a sibling. -/
+theorem xSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : ∀ (n z : ℕ) (tl : List UInt8), z + n ≤ 32 →
+      xSibsOnto.c0.price T d L fo n z tl ≤ n * (2 * cW + 6500) + 100
+  | 0, z, tl, _ => by
+    rw [xSibsOnto.c0.price_eq]
     simp only [Nat.rec_zero]
     bound_ops
     link_norm
     omega
-  | n + 1, z, hn => by
-    have ih := xSibsR_le h hT fo n (z + 1) (by omega)
-    have s0 := siteAt_le hT (k := 115 + 2 * z) (by omega)
-    have s1 := siteAt_le hT (k := 115 + (2 * z + 1)) (by omega)
-    have f0 := fwR_le h fo (siteAt_lt14 hT (115 + 2 * z))
-    have f1 := fwR_le h fo (siteAt_lt14 hT (115 + (2 * z + 1)))
-    have d0 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (115 + 2 * z))
-      (xwR T d L fo (115 + (2 * z + 1)))
-    rw [xSibsR.c0.price_eq]
+  | n + 1, z, tl, hn => by
+    have ih := xSibsOnto_le h hT fo n (z + 1) tl (by omega)
+    have f0 := xw_le h hT fo (j := 277 + 2 * z) (by omega)
+    have f1 := xw_le h hT fo (j := 277 + (2 * z + 1)) (by omega)
+    have w := windowNumR_le (c := 0) (by norm_num) (xwR T d L fo (277 + 2 * z))
+      (xwR T d L fo (277 + (2 * z + 1))) 0
+    have b := digest20Onto_le (windowNumR_lt 0 (xwR T d L fo (277 + 2 * z))
+      (xwR T d L fo (277 + (2 * z + 1))) 0) (xSibsOnto T d L fo n (z + 1) tl)
+    rw [xSibsOnto.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     bound_ops
     link_norm
     rw [Nat.succ_mul n]
     omega
 
-/-- **A raw leanXMSS check off its frame**: `30` words and their exponents off the lane table,
-`72` chains' and `32` siblings' digests, the claim's `8` words, the randomizer's bytes. -/
+
+/-- A `K` word's `k` low bytes: `300` each. -/
+theorem bytesOnto_kToNat_le (k : ℕ) (x : K) (hk : k < 2 ^ 64) (tl : List UInt8) :
+    bytesOntoC.price k (kToNat x) tl ≤ 300 * k + 100 :=
+  bytesOnto_le k _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) hk
+
+/-- **The key's bytes** (`xKeyBytesR`): eight frame words, `40` bytes. -/
+theorem xKeyBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : xKeyBytesR.c0.price T d L fo ≤ 8 * cW + 26000 := by
+  have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
+    fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
+  have hb8 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 8 (kToNat x) tl ≤ 2500 :=
+    fun x tl ↦ bytesOnto_kToNat_le 8 x (by norm_num) tl
+  have f0 := xw_le h hT fo (j := 0) (by norm_num)
+  have f1 := xw_le h hT fo (j := 1) (by norm_num)
+  have f2 := xw_le h hT fo (j := 2) (by norm_num)
+  have f3 := xw_le h hT fo (j := 3) (by norm_num)
+  have f4 := xw_le h hT fo (j := 4) (by norm_num)
+  have f5 := xw_le h hT fo (j := 5) (by norm_num)
+  have f6 := xw_le h hT fo (j := 6) (by norm_num)
+  have f7 := xw_le h hT fo (j := 7) (by norm_num)
+  rw [xKeyBytesR.c0.price_eq]
+  bound_by [hb4, hb8]
+  link_norm
+  omega
+
+/-- **The message's bytes** (`xMsgBytesR`): five frame words, `40` bytes. -/
+theorem xMsgBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : xMsgBytesR.c0.price T d L fo ≤ 5 * cW + 20000 := by
+  have hb8 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 8 (kToNat x) tl ≤ 2500 :=
+    fun x tl ↦ bytesOnto_kToNat_le 8 x (by norm_num) tl
+  have f0 := xw_le h hT fo (j := 8) (by norm_num)
+  have f1 := xw_le h hT fo (j := 9) (by norm_num)
+  have f2 := xw_le h hT fo (j := 10) (by norm_num)
+  have f3 := xw_le h hT fo (j := 11) (by norm_num)
+  have f4 := xw_le h hT fo (j := 12) (by norm_num)
+  rw [xMsgBytesR.c0.price_eq]
+  bound_by [hb8]
+  link_norm
+  omega
+
+/-- **The signature's bytes** (`xmssBytesR`): the leaf index, the randomizer, `80` chains' values,
+`32` siblings'. -/
+theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) :
+    xmssBytesRC.price T d L fo ≤ 389 * cW + 3200000 := by
+  have f15 := xw_le h hT fo (j := 15) (by norm_num)
+  have f0 := xw_le h hT fo (j := 13) (by norm_num)
+  have f1 := xw_le h hT fo (j := 14) (by norm_num)
+  have dg := xDigestR_le h hT fo
+  have c := Guest.B1.Sig.cellNat_lt (xwR T d L fo 13)
+  have cn := cellNat_le (xwR T d L fo 13)
+  have hb16 : ∀ tl, bytesOntoC.price 16 (Guest.B1.Sig.cellNat (xwR T d L fo 13)) tl ≤ 4900 :=
+    fun tl ↦ bytesOnto_le 16 _ tl (by omega) (by norm_num)
+  have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
+    fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
+  have hch : ∀ tl, xChainsOnto.c0.price T d L fo (xDigestR T d L fo) 80 0 tl ≤
+      80 * (4 * cW + 36500) + 100 := fun tl ↦
+    xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)
+  have hsb : ∀ tl, xSibsOnto.c0.price T d L fo 32 0 tl ≤ 32 * (2 * cW + 6500) + 100 := fun tl ↦
+    xSibsOnto_le h hT fo 32 0 tl (by norm_num)
+  rw [xmssBytesRC.price_eq]
+  bound_by [hb16, hb4, hch, hsb]
+  link_norm
+  omega
+
+theorem length_xKeyBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    (xKeyBytesR T d L fo).length = 40 := by
+  simp [xKeyBytesR, Ram.Decoder.length_bytesOnto]
+
+theorem length_xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    (xMsgBytesR T d L fo).length = 40 := by
+  simp [xMsgBytesR, Ram.Decoder.length_bytesOnto]
+
+/-- **A raw leanXMSS check off its frame**: the key's and the message's bytes, the signature's
+bytes (`2264`, the leaf index first), the claim's two `40` bytes. -/
 theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1035000 := by
+    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 3800000 := by
   have hF := hT.xmssFrame
-  have w0 := siteWordsR_le (h L) hF fo 4 8 (by norm_num)
-  have w1 := siteWordsR_le (h L) hF fo 18 12 (by norm_num)
-  have w2 := siteWordsR_le (h L) hF fo 8 0 (by norm_num)
-  have w5 := siteAt_le hF (k := Guest.Fast.xC15Idx) (by decide)
-  have w6 := fwR_le (h L) fo (siteAt_lt14 hF Guest.Fast.xC15Idx)
-  have w7 := addThird_le (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo Guest.Fast.xC15Idx)
-  have l0 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)
-  have l1 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 18 12)
-  have hwin := logGTList_lt d (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)
-  have harm := logGTList_lt d (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 18 12)
-  have ec := xChainsR_le (h L) hF fo harm 72 0 le_rfl
-  have es := xSibsR_le (h L) hF fo 32 0 (by norm_num)
-  have r0 := siteAt_le hF (k := 112) (by norm_num)
-  have r1 := siteAt_le hF (k := 113) (by norm_num)
-  have r2 := siteAt_le hF (k := 114) (by norm_num)
-  have f0 := fwR_le (h L) fo (siteAt_lt14 hF 112)
-  have f1 := fwR_le (h L) fo (siteAt_lt14 hF 113)
-  have f2 := fwR_le (h L) fo (siteAt_lt14 hF 114)
-  have g1 := logGTR_le (h L) (xwR T d L fo 113) (b := 256) (by norm_num)
-  have g2 := logGTR_le (h L) (xwR T d L fo 114) (b := 256) (by norm_num)
-  have hg1 := logGTR_lt d (xwR T d L fo 113) (b := 256) (by norm_num)
-  have hg2 := logGTR_lt d (xwR T d L fo 114) (b := 256) (by norm_num)
-  have tb := cellLam_le Auto.LeanVM.Guest.Value.Keccak.cellBytes.c0.price_eq (xwR T d L fo 112)
-  have hb : (LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112)).length = 16 := rfl
-  have ap := append_c0_le (LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112))
-    [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]
-  generalize hrb : LeanVM.Guest.Value.Keccak.cellBytes (xwR T d L fo 112) ++
-    [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8] = rb
-  have hrl : rb.length = 18 := by rw [← hrb, List.length_append, hb]; rfl
-  have en := leNum_le rb hrl.le
-  have hn := leNum_lt rb
-  rw [hrl] at hn
-  have e4 := op_mod_le_192 (a := leNum rb) (b := 2 ^ (8 * 18)) (by omega) (by norm_num)
-  have e5 := op_shl_144_le
-  have h72 : ∀ (f : Fin LeanXmss.chainCount → BitVec (8 * 18)) (c0 : Array (BitVec (8 * 18))),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
-        (fun i ↦ xmssCheckRC.lam0.price c0 i + capture 1) 0 ≤
-          LeanXmss.chainCount * (100 + Ext.step) + last := fun f c0 ↦
-    Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
-      have := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
-      rw [xmssCheckRC.lam0.price_eq]
-      link_norm
-      omega
-  have h32 : ∀ (f : Fin LeanXmss.logLifetime → BitVec (8 * 18)) (c0 : Array (BitVec (8 * 18))),
-      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
-        (fun z ↦ xmssCheckRC.lam1.price c0 z + capture 1) 0 ≤
-          LeanXmss.logLifetime * (100 + Ext.step) + last := fun f c0 ↦
-    Sharp.ofFnFrom_le_const (by decide) f _ fun z ↦ by
-      have := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
-      rw [xmssCheckRC.lam1.price_eq]
-      link_norm
-      omega
-  have hw0 := hwin 0
-  have hw1 := hwin 1
-  have hw2 := hwin 2
-  have hw3 := hwin 3
-  have hc72 : LeanXmss.chainCount = 72 := rfl
-  have hl32 : LeanXmss.logLifetime = 32 := rfl
-  have hlt : LeanXmss.lifetime = 2 ^ 32 := rfl
-  rw [xmssCheckRC.price_eq, length_ofFnFrom, length_ofFnFrom]
-  simp only [hrb]
-  bound_by [h72, h32]
-  simp only [length_siteWordsR, length_xChainsR, length_xSibsR, logGTList_eq, List.length_map,
-    hc72, hl32, hlt, ↓reduceIte, Nat.zero_le] at *
-  generalize op .shiftLeft 1 (8 * 18) = w at *
-  generalize op .shiftLeft 1 144 = w' at *
-  generalize op .modulo (leNum rb) (2 ^ (8 * 18)) = w2 at *
-  generalize op .modulo (leNum rb) (2 ^ 144) = w3 at *
-  have hfo : (Option.rec 0 (fun _ ↦ 12) fo : ℕ) ≤ 12 := by cases fo <;> simp
-  bound_ops
+  have k := xKeyBytesR_le (h L) hF fo
+  have m := xMsgBytesR_le (h L) hF fo
+  have b := xmssBytesR_le (h L) hF fo
+  have v0 := vec40Of_le (xKeyBytesR T d L fo).toArray (e := 40) (a := 0) (b := 0) (by norm_num)
+    (by norm_num)
+  have v1 := vec40Of_le (xMsgBytesR T d L fo).toArray (e := 40) (a := 0) (b := 0) (by norm_num)
+    (by norm_num)
+  have hsig : LeanXmss.signatureByteCount = 2264 := rfl
+  rw [xmssCheckRC.price_eq, length_xKeyBytesR, length_xMsgBytesR, length_xmssBytesR]
   link_norm
   omega
 
