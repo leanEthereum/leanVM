@@ -307,6 +307,19 @@ suite "lean_pq":
       restored.toBytes().isErr()
       LeanPqAggregate.init([root, restored]).error() == "aggregate is closed"
 
+  test "takes at most 16 children":
+    let
+      key = XmssSecretKey.fromSeedPruned(filled(3), 0, 15).expect("key")
+      leaf = LeanPqAggregate.init(xmss = [XmssSignedMessage(
+        publicKey: key.publicKey().expect("public key"), message: message, leafIndex: 5,
+        signature: key.sign(message, 5).expect("signature"))]).expect("leaf")
+    var children: seq[LeanPqAggregate]
+    for _ in 1 .. 16:
+      children.add leaf
+    check LeanPqAggregate.init(children).isOk()
+    children.add leaf
+    check LeanPqAggregate.init(children).isErr()
+
   test "exports the protocol version":
     check leanPqProtocolVersion() >= 1
 

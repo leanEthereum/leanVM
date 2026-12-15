@@ -250,6 +250,9 @@ struct FnLower<'a> {
     dbg_loops: Vec<String>,
     /// An `addr()` names a frame cell by its offset, so the frame keeps its layout.
     addr_taken: bool,
+    /// Frame cells a store of a literal zero wrote (`sb[k] = 0`): write-once, each holds zero once written, so a
+    /// `keccak_row` may name one where its row must read zero ([`Self::lower_keccak_row`]).
+    zero_cells: std::collections::HashSet<Off>,
     /// Generated loops that can reserve their complete run of frames.
     loop_bounds: &'a mut HashMap<String, (u64, Option<u64>)>,
     queue: &'a mut Vec<Func>,
@@ -1410,6 +1413,9 @@ impl FnLower<'_> {
                 // the value writes (`hb[sb[0]] = f(sb, …)`), and Python's own
                 // evaluation order for `a[i] = v` is the same.
                 if let Some(c) = self.frame_cell(arr, idx) {
+                    if self.try_field_const(val) == Some(F192::ZERO) {
+                        self.zero_cells.insert(c);
+                    }
                     self.expr_into(val, c);
                 } else {
                     let v = self.expr(val);
@@ -1826,6 +1832,7 @@ pub(crate) fn lower_func(
             rebound: Vec::new(),
             dbg_loops: Vec::new(),
             addr_taken: false,
+            zero_cells: std::collections::HashSet::new(),
             code: Vec::new(),
             cur_line: 0,
             heap_sizes: HashMap::new(),

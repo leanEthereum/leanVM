@@ -69,9 +69,11 @@ impl FnLower<'_> {
     /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 5th to 8th read as a run;
     /// `out` the stack run the flags write (`KeccakFlags::written`: the state's 13 cells, its first 2, or a placed
     /// write's 2 or 3); `cap` the four capacity cells, a run (the shared zero run by default); `x0` and `x1` the value
-    /// slots ([`Self::value_slot`]). The flags are `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`,
-    /// `val`, `state`, `two` (0 or 1) and `place=o` (an even byte offset below 16); they must form a bytecode word the
-    /// verifier accepts.
+    /// slots ([`Self::value_slot`]), given only under `val`, since without it both read zero. The flags are
+    /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`, `state`, `two` (0 or 1) and `place=o` (an
+    /// even byte offset below 16); they must form a bytecode word the verifier accepts. Under `val` the message cells
+    /// 3 and 4, wholly value bytes, must read zero: each is a literal `0` or a frame cell a literal zero was stored
+    /// into ([`FnLower::zero_cells`]).
     fn lower_keccak_row(&mut self, args: &[Expr]) {
         const BITS: [&str; 5] = ["odd", "out_odd", "val", "state", "two"];
         let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
@@ -95,6 +97,22 @@ impl FnLower<'_> {
             self.fail(format!(
                 "keccak_row reads {BLOCK_CELLS} message cells, got {}",
                 cells.len()
+            ))
+        }
+        if flags.val {
+            for c in VALUE_CELLS {
+                if let SpongeCell::Cell(o) = cells[c]
+                    && !self.zero_cells.contains(&o)
+                {
+                    self.fail(format!(
+                        "keccak_row val=1 reads message cell {c} as value bytes, so it must hold zero: a literal 0 or \
+                         a frame cell a literal 0 was stored into"
+                    ))
+                }
+            }
+        } else if let Some(key) = ["x0", "x1"].into_iter().find(|k| kwargs.contains_key(k)) {
+            self.fail(format!(
+                "keccak_row {key}= is read only under val=1: without it both value slots must hold zero"
             ))
         }
         let (m, tail, b8) = self.block_operands(&cells);
@@ -780,6 +798,11 @@ const STATE_CELLS: u32 = isa::STATE_CELLS as u32;
 const CAP_CELLS: u32 = isa::CAP_CELLS as u32;
 /// The rate cells of a state, the nine a block covers.
 const BLOCK_CELLS: u32 = isa::RATE_CELLS as u32;
+/// The message cells that hold only value bytes under `val`, an even row's cell `c` being input bytes `16c..16c + 16`.
+const VALUE_CELLS: std::ops::Range<usize> = {
+    use verifier::keccak::{VALUE_AT, VALUE_BYTES};
+    VALUE_AT[0].div_ceil(16)..(VALUE_AT[1] + VALUE_BYTES) / 16
+};
 /// Bytes a block absorbs.
 const RATE: usize = keccak256::RATE;
 /// The largest `nbits` a `hint_decompose_*_exponent` accepts. The prover finds the exponent by a baby-step giant-step

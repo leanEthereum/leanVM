@@ -629,6 +629,23 @@ const _: () = {
         k += 1;
     }
 };
+// The input-word claim weighs `F`, `part_b` and `part_a` at `keccak::FLAG_SLOT`, `keccak::PART_B_SLOT` and
+// `keccak::PART_A_SLOT`: each must be the spare slot its column rides.
+const _: () = {
+    use crate::keccak::{FLAG_SLOT, PART_A_SLOT, PART_B_SLOT};
+    let pairs = [
+        (FLAG_SLOT, KECCAK_FLAG_COL),
+        (PART_B_SLOT, KECCAK_PART_B_COL),
+        (PART_A_SLOT, KECCAK_PART_A_COL),
+    ];
+    let mut i = 0;
+    while i < pairs.len() {
+        let (slot, col) = pairs[i];
+        assert!(slot >= QKECCAK_SLOTS && slot - QKECCAK_SLOTS < QKECCAK_SPARE);
+        assert!(spare_local(slot - QKECCAK_SLOTS) == col);
+        i += 1;
+    }
+};
 
 /// The slot of `q_keccak` the global column `column` IS, if it is one: an input lane (slot = lane), or one of the
 /// KECCAK table's own columns riding a slot past the committed states. The layers weigh none of those spare slots, and
