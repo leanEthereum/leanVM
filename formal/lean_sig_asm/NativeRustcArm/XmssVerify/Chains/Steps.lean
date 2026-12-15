@@ -48,13 +48,13 @@ theorem step (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {pos i : Nat}
     (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 20) {R : MachineState → Prop}
     {m : MachineData} (hK : Keep r x E m) (hP : Pos r m pos i) (hi : i < 80)
-    (h21 : Run.RegIs m .X21 (r.off 472)) (hval : BytesAt m.dmem (r.off 6088) v)
-    (cont : ∀ m', Keep r x E m' → Pos r m' (pos + 1) i → Run.RegIs m' .X21 (r.off 472) →
+    (hval : BytesAt m.dmem (r.off 6088) v)
+    (cont : ∀ m', Keep r x E m' → Pos r m' (pos + 1) i →
       BytesAt m'.dmem (r.off 6088) (th r.pp (adrs 0 r.e i.toUInt32 pos.toUInt32) v) →
       Eventually (step1 NativeRustcArm.Host.exe) R
         ⟨m', if pos + 1 = 3 then r.pc b37Offset else r.pc b12Offset⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc b12Offset⟩ :=
-  seg_b12 hp hc hpre hx hE hpos hv hK hP hi h21 hval fun m' h1 h2 h3 h4 ↦ cont m' h1 h2 h3 (by
+  seg_b12 hp hc hpre hx hE hpos hv hK hP hi hval fun m' h1 h2 h4 ↦ cont m' h1 h2 (by
     rw [th_short (by simp [length_pp, length_adrs, hv])]
     exact h4)
 
@@ -64,21 +64,21 @@ theorem steps (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pr
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {i : Nat} (hi : i < 80)
     {R : MachineState → Prop} :
     ∀ (k pos : Nat) {v : List UInt8} {m : MachineData}, pos + (k + 1) = 3 → v.length = 20 →
-      Keep r x E m → Pos r m pos i → Run.RegIs m .X21 (r.off 472) →
+      Keep r x E m → Pos r m pos i →
       BytesAt m.dmem (r.off 6088) v →
-      (∀ m', Keep r x E m' → Pos r m' 3 i → Run.RegIs m' .X21 (r.off 472) →
+      (∀ m', Keep r x E m' → Pos r m' 3 i →
         BytesAt m'.dmem (r.off 6088) (chain r.pp r.e i pos (k + 1) v) →
         Eventually (step1 NativeRustcArm.Host.exe) R ⟨m', r.pc b37Offset⟩) →
       Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc b12Offset⟩
-  | 0, pos, v, m, hk, hv, hK, hP, h21, hval, cont =>
-    step hp hc hpre hx hE (by omega) hv hK hP hi h21 hval fun m' h1 h2 h3 h4 ↦ by
+  | 0, pos, v, m, hk, hv, hK, hP, hval, cont =>
+    step hp hc hpre hx hE (by omega) hv hK hP hi hval fun m' h1 h2 h4 ↦ by
       simp only [show pos + 1 = 3 by omega, ↓reduceIte] at h2 ⊢
-      exact cont m' h1 h2 h3 (by rw [chain_succ, chain_zero]; exact h4)
-  | k + 1, pos, v, m, hk, hv, hK, hP, h21, hval, cont =>
-    step hp hc hpre hx hE (by omega) hv hK hP hi h21 hval fun m' h1 h2 h3 h4 ↦ by
+      exact cont m' h1 h2 (by rw [chain_succ, chain_zero]; exact h4)
+  | k + 1, pos, v, m, hk, hv, hK, hP, hval, cont =>
+    step hp hc hpre hx hE (by omega) hv hK hP hi hval fun m' h1 h2 h4 ↦ by
       simp only [show pos + 1 ≠ 3 by omega, ↓reduceIte]
-      exact steps hp hc hpre hx hE hi k (pos + 1) (by omega) (length_th _ _ _) h1 h2 h3 h4
-        fun m'' g1 g2 g3 g4 ↦ cont m'' g1 g2 g3 (by rw [chain_succ]; exact g4)
+      exact steps hp hc hpre hx hE hi k (pos + 1) (by omega) (length_th _ _ _) h1 h2 h4
+        fun m'' g1 g2 g4 ↦ cont m'' g1 g2 (by rw [chain_succ]; exact g4)
 
 end
 
