@@ -51,11 +51,11 @@ instance : Coded LName where
     | .st k => 110 + k
     | .dig i => 200 + i
     | .start k => 300 + k
-    | .rc i k => 400 + 3 * i + k
+    | .rc i k => 400 + 4 * i + k
     | .cv i v u => lDigitBase i + 64 * v + u
     | .vals j => lDigitBase (j / 2) + 30 + j % 2
     | .encd i => lDigitBase i + 32
-    | .prod i => lDigitBase i + 33
+    | .prod i => 403 + 4 * i
     | .state j => 100000 + j
     | .leaf j => 200000 + j
     | .tmp k => 300000 + k

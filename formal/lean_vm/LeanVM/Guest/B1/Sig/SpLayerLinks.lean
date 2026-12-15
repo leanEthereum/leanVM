@@ -40,10 +40,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 meta section
 
 /-- The body's cuts (`slCuts`). -/
-def slCutsM : List Nat := 133 :: List.replicate 7 4 ++ [5, 4]
+def slCutsM : List Nat := 202 :: List.replicate 7 4 ++ [5, 4]
 
 /-- The commands' cuts (`slRefCuts`). -/
-def slRefCutsM : List Nat := 53 :: List.replicate 7 4 ++ [4, 4]
+def slRefCutsM : List Nat := 93 :: List.replicate 7 4 ++ [4, 4]
 
 /-- `sp_layer_map%`: `inferA` of `sp_layer`'s core function and `spLayerRef`, as a literal map. -/
 syntax (name := spLayerMapStx) "sp_layer_map%" : term
@@ -87,10 +87,10 @@ noncomputable def slMap : Map LName := sp_layer_map%
 /-- The body's pieces: the counter, the encoding, the grid's lane and the digits' range checks with
 the first four digits; four digits a piece; the last four with the constant before them; the rest,
 the encoding's cells, the target and the key's blocks. -/
-def slCuts : List ℕ := 133 :: List.replicate 7 4 ++ [5, 4]
+def slCuts : List ℕ := 202 :: List.replicate 7 4 ++ [5, 4]
 
 /-- The commands' pieces, cut as the body. -/
-def slRefCuts : List ℕ := 53 :: List.replicate 7 4 ++ [4, 4]
+def slRefCuts : List ℕ := 93 :: List.replicate 7 4 ++ [4, 4]
 
 /-- The values every piece after the first reads known: the first's, computed at elaboration. -/
 def slKc : ℕ := sp_layer_kc%
