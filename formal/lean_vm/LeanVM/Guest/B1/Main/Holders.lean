@@ -465,7 +465,7 @@ theorem xmss_raw_claim (hm : MemOk rd)
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
   have hRT := raw_le_total hW
-  obtain ⟨s, hbl, hl, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
+  obtain ⟨s, hbl, hl, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ rfl
   have hsLXS := belowLog_lt (by omega) MF.lxs hbl
   have hsj : s = slOf σ Kr rx rs j :=
     hW.uniq_raw (by omega) (by rw [segsOf_RX, segsOf_RS]; omega) hl
@@ -508,7 +508,7 @@ theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   intro raw hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hraw
   rw [List.mem_range, nRawX_eq] at hj
-  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
+  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ rfl
   exact hout.2
 
 omit MF hW in
