@@ -44,8 +44,9 @@ use keccak256::permutations;
 /// `b`: the height of the subtree of the top tree a key keeps, its first `2^b` leaves.
 pub const KEPT_HEIGHT: usize = 10;
 
-/// A key must not take more than [`SIGNATURE_LIMIT`] signing requests, repeated requests included: up to there, a
-/// single user against a classical adversary keeps 159 bits of SUF security in the random-permutation model.
+/// The most signing requests a key may take: the count of requests the FORS instances, picked by each request's index
+/// from `2^h`, can absorb while a single user against a classical adversary keeps 159 bits of SUF security in the
+/// random-permutation model. It counts requests, not distinct messages: a repeated request is one more.
 pub const SIGNATURE_LIMIT: u64 = 130_687;
 
 /// number of bytes in a secret key

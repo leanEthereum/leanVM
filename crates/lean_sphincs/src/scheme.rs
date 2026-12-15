@@ -6,8 +6,9 @@
 //! `PK.root`.
 //!
 //! A key keeps the first `2^b` leaves of the top tree, `b` = [`KEPT_HEIGHT`]. The top tree's nodes above that subtree
-//! are replaced by surrogates: surrogate `j` is the sibling of the subtree's ancestor at height `b + j`, a value derived
-//! from the seed and published by every signature, in its top path. The signer only signs at indices whose top leaf is kept, and searches the randomizer for one.
+//! are replaced by surrogates: surrogate `j` is the sibling of the subtree's ancestor at height `b + j`, a value
+//! derived from the seed and published by every signature, in its top path. The signer only signs at indices whose top
+//! leaf is kept, and searches the randomizer for one.
 
 use crate::*;
 

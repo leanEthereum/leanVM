@@ -391,8 +391,8 @@ impl FnLower<'_> {
                 in_odd: k % 2 == 1,
                 ..KeccakFlags::default()
             };
-            // Each block but the last writes the whole state, the next one's input. The last writes the caller's 13-cell
-            // `out` (a state) or 2-cell `out` (the digest).
+            // Each block but the last writes the whole state, the next one's input. The last writes the caller's
+            // 13-cell `out` (a state) or 2-cell `out` (the digest).
             let c = if !last {
                 flags.state = true;
                 flags.out_odd = k % 2 == 0;

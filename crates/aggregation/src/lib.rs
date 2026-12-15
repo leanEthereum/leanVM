@@ -19,8 +19,8 @@
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
-//! five cells, the pubkey's and the message's 80 bytes, which a signature's check writes from
-//! the key and message it verifies.
+//! five cells, a claim's root, P and message, 80 bytes in all, which a signature's check
+//! writes from the key and message it verifies.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode

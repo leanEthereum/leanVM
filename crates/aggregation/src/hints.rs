@@ -110,7 +110,8 @@ pub(super) fn value_slots(values: &[[u8; lx::N]]) -> Vec<F192> {
     values.iter().flat_map(value_slot).collect()
 }
 
-/// `BE32(v)` where an address's `w3` sits in its cell 2: its first two bytes at bits 48 to 64, its last two at 64 to 80.
+/// `BE32(v)` where an address's `w3` sits in its cell 2: its first two bytes at bits 48 to 64, its last two at 64 to
+/// 80.
 pub(super) fn index_word(v: u64) -> F192 {
     let b = (v as u32).to_be_bytes().map(u64::from);
     F192::new(b[0] << 48 | b[1] << 56, b[2] | b[3] << 8, 0)
@@ -231,11 +232,11 @@ pub(super) fn lean_xmss_hints(
 const SP_TOP_WINDOWS: [(u32, u32); 3] = [(0, 7), (7, 7), (14, 6)];
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 20);
 
-/// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no window
-/// reads, the streams' edges, the index's parts and the windows that spell it in the exponent, each FORS leaf index's
-/// halves in the exponent, the FORS key's stream; each FORS tree's secret, siblings and its high half's part of the
-/// address words of the nodes below it; then per layer, bottom first, the path's siblings, the counter's bytes in the
-/// exponent, the key's stream, its codeword's digits in the exponent and every chain's start; then the top windows'
+/// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), `R`, the digest's bits no
+/// window reads, the streams' edges, the index's parts and the windows that spell it in the exponent, each FORS leaf
+/// index's halves in the exponent, the FORS key's stream; each FORS tree's secret, siblings and its high half's part of
+/// the address words of the nodes below it; then per layer, bottom first, the path's siblings, the counter's bytes in
+/// the exponent, the key's stream, its codeword's digits in the exponent and every chain's start; then the top windows'
 /// parts of the address words below them.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
@@ -248,9 +249,9 @@ pub(super) fn lean_sphincs_hints(
     valid.then_some(hints).ok_or(AggregateError::InvalidSignature)
 }
 
-/// [`lean_sphincs_hints`] at the index and FORS leaves `(idx, leaves)`: the witness a prover holding `sig` hints to have
-/// the guest dispatch on them. Also whether the signature verifies there: every layer's encoding a codeword, and the
-/// top layer reaching `PK.root`.
+/// [`lean_sphincs_hints`] at the index and FORS leaves `(idx, leaves)`: the witness a prover holding `sig` hints to
+/// have the guest dispatch on them. Also whether the signature verifies there: every layer's encoding a codeword, and
+/// the top layer reaching `PK.root`.
 pub(super) fn lean_sphincs_hints_at(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,

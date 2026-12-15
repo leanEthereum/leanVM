@@ -242,8 +242,8 @@ fn stream_entries(hints: &[(&str, Vec<F192>)], name: &str) -> Vec<Vec<F192>> {
         .collect()
 }
 
-/// The bottom layer's first chain the guest walks, off its digits (`sp_digits` entry 0): a chain at its last digit is its
-/// own end, its start in `wots_chain` entry 0 unread.
+/// The bottom layer's first chain the guest walks, off its digits (`sp_digits` entry 0): a chain at its last digit is
+/// its own end, its start in `wots_chain` entry 0 unread.
 fn first_walked_sp_chain(hints: &mut Hints) -> usize {
     let digits = hints.entry_mut("sp_digits", 0);
     (digits.iter())
@@ -374,8 +374,8 @@ fn bit(b: u32) -> F192 {
 }
 
 /// Flips byte `at` of a key's stream, the padded input `P | ADRSc | values` ([`key_stream`]), at a value the guest does
-/// not read from a slot: in entry `entry` of the hinted `grid`, its cells up to the one before `last`, or in cell `last`,
-/// in `edges`' entry 0 at `edge`: the cell's low limb, then its high limb's bytes before the padding.
+/// not read from a slot: in entry `entry` of the hinted `grid`, its cells up to the one before `last`, or in cell
+/// `last`, in `edges`' entry 0 at `edge`: the cell's low limb, then its high limb's bytes before the padding.
 fn forge_stream_byte(
     grid: &'static str,
     entry: usize,
@@ -401,11 +401,11 @@ fn stream_byte(i: usize, b: usize) -> usize {
 }
 
 /// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose hints change an index part,
-/// dispatch an index window, a FORS half or a digit other than the digest's, change a FORS high half's or a top window's
-/// part of an address or the digest's bits no window reads, put one of those out of its range, flip a bit of the
-/// randomizer, a FORS secret or sibling, a counter, a chain's start, a byte of a value slot past its value, a byte of
-/// the roots' stream or a key's stream or of their edges, or the claim's hint, or swap two FORS secrets, two FORS trees'
-/// siblings, two layers' siblings or two layers' counters fails the guest's run.
+/// dispatch an index window, a FORS half or a digit other than the digest's, change a FORS high half's or a top
+/// window's part of an address or the digest's bits no window reads, put one of those out of its range, flip a bit of
+/// the randomizer, a FORS secret or sibling, a counter, a chain's start, a byte of a value slot past its value, a byte
+/// of the roots' stream or a key's stream or of their edges, or the claim's hint, or swap two FORS secrets, two FORS
+/// trees' siblings, two layers' siblings or two layers' counters fails the guest's run.
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     use super::hints::{SP_LAST, SP_ROOTS_LAST};
@@ -647,9 +647,9 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 /// A raw signature's hinted claim values and `R`'s last four bytes are bounded where the guest reads them, before any
 /// of the signature's hashes: a value past its width fails the guest's run where it bounds that value. `P`'s words, the
 /// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
-/// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other value
-/// is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the list's
-/// hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
+/// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other
+/// value is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the
+/// list's hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (
@@ -1189,9 +1189,9 @@ fn lean_sphincs_signer_where(
     ((key.pk, message, signature), counters)
 }
 
-/// A leanSPHINCS signature whose counters are above `2^24`, their first two bytes distinct, aggregates: the guest hashes
-/// each of a counter's four bytes where the encoding's input holds it. A counter below `2^16` has its first two bytes
-/// zero, so it does not tell them apart.
+/// A leanSPHINCS signature whose counters are above `2^24`, their first two bytes distinct, aggregates: the guest
+/// hashes each of a counter's four bytes where the encoding's input holds it. A counter below `2^16` has its first two
+/// bytes zero, so it does not tell them apart.
 #[test]
 fn lean_sphincs_counters_above_2_24_aggregate() {
     let (signer, counters) = lean_sphincs_signer_where([0xA1B2_C3D4, 0xFF80_0000, 0x0100_0000], |_, _| true);
@@ -1203,8 +1203,8 @@ fn lean_sphincs_counters_above_2_24_aggregate() {
 }
 
 /// A leanSPHINCS signature whose first two chains are at the top digit, each its own end in the one-time key's first
-/// value slots, aggregates: both chains in the bottom layer, chain 0 alone in the middle one, chain 1 alone and the last
-/// chain in the top one.
+/// value slots, aggregates: both chains in the bottom layer, chain 0 alone in the middle one, chain 1 alone and the
+/// last chain in the top one.
 #[test]
 fn lean_sphincs_top_digit_first_chains_aggregate() {
     use lean_sphincs::internals::V;
@@ -1218,8 +1218,8 @@ fn lean_sphincs_top_digit_first_chains_aggregate() {
 }
 
 /// A leanSPHINCS claim binds the key and the message: a signature consistent in every hash under a key with another
-/// root, the digest over that root, fails past the digest, at the top node's write of the root; a valid signature of another message
-/// fails at the digest.
+/// root, the digest over that root, fails past the digest, at the top node's write of the root; a valid signature of
+/// another message fails at the digest.
 #[test]
 fn forged_lean_sphincs_claims_are_rejected() {
     use lean_sphincs::internals::*;
@@ -1286,8 +1286,8 @@ fn hinted_bytes_are_range_checked() {
     }
 }
 
-/// The codeword's last two bytes are the digest's: a leanXMSS opening and a leanSPHINCS layer's, each consistent but for
-/// two digits of those bytes moved apart, their sum kept, fail where the guest compares the bytes.
+/// The codeword's last two bytes are the digest's: a leanXMSS opening and a leanSPHINCS layer's, each consistent but
+/// for two digits of those bytes moved apart, their sum kept, fail where the guest compares the bytes.
 #[test]
 fn a_codewords_last_bytes_are_bound() {
     use lean_sphincs::internals as sp;
@@ -1477,8 +1477,8 @@ fn forged_da_hints_are_rejected() {
 }
 
 /// The child's opening rides in as hints: a forged opened row or cap node fails the guest's Merkle check, and so does
-/// a top limb forged into a deeper row's cell or a child's carried word, a position opened twice, a path tied to the one
-/// before it somewhere else, a first path tied to any, and a cap leaf a path reaches left unflagged.
+/// a top limb forged into a deeper row's cell or a child's carried word, a position opened twice, a path tied to the
+/// one before it somewhere else, a first path tied to any, and a cap leaf a path reaches left unflagged.
 #[test]
 fn forged_opening_hints_are_rejected() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
@@ -1504,7 +1504,8 @@ fn forged_opening_hints_are_rejected() {
 
 /// An unflagged cap node unflags its children, so the root hashes every cap leaf a path reaches: with each node
 /// between the root and the leaves unflagged, and the leaves the paths reach still flagged, every level is refused. A
-/// node with one reached child, its left or its right, is refused where it unflags that child, which nothing else checks.
+/// node with one reached child, its left or its right, is refused where it unflags that child, which nothing else
+/// checks.
 #[test]
 fn an_unflagged_cap_node_unflags_its_children() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
@@ -2081,7 +2082,8 @@ fn level_residual_slow_is_the_factored_sum() {
 }
 
 /// `level0_row` and `level0_rows`, at every count of zero lanes, give the native verifier's leaf digest and fold of
-/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside `K`.
+/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside
+/// `K`.
 #[test]
 fn level0_rows_are_the_native_leaves() {
     const FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
@@ -2380,8 +2382,8 @@ fn level_repeats_take_opened_queries() {
 }
 
 /// The final level's queries are checks: `level_queries` walks each into the level's Merkle tree and checks its row's
-/// fold against the final polynomial at its position (`final_folds`). At a real final level's shape, rows that fold onto
-/// the polynomial pass, and a polynomial off by one in any coefficient is refused there.
+/// fold against the final polynomial at its position (`final_folds`). At a real final level's shape, rows that fold
+/// onto the polynomial pass, and a polynomial off by one in any coefficient is refused there.
 #[test]
 fn a_final_query_off_the_lane_is_refused() {
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
@@ -3000,8 +3002,8 @@ fn a_child_claims_top_limbs_are_checked() {
 /// which is the only way the guest's claim-absorbing loops run over an empty range and reach their bound `log(x) <
 /// log(g^0)` (unsatisfiable, so nothing may be written there). Leaves overlap in claims of each scheme, within a node
 /// and across the two nodes, so the left node needs a duplicate slot and the root one in each region, each child's two
-/// lists landing in their own; the root adds a raw signature of each scheme, leanXMSS on a second message, alongside its
-/// children. The root's proof goes over the wire.
+/// lists landing in their own; the root adds a raw signature of each scheme, leanXMSS on a second message, alongside
+/// its children. The root's proof goes over the wire.
 #[test]
 fn aggregate_three_levels() {
     let xmss = get_signers::<StableProver>(17);
