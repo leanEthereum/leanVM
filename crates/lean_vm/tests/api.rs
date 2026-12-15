@@ -24,6 +24,26 @@ fn public_api_end_to_end() {
             lean_xmss_input.push((secret_key.public_key(), message, signature));
         }
     }
+    // A leanXMSS signature starts with its leaf index, 4 bytes little-endian.
+    assert_eq!((lean_xmss::PUB_KEY_SIZE, lean_xmss::SIG_SIZE), (40, 2264));
+    let (pk, message, signature): &(lean_xmss::LeanXmssPublicKey, _, lean_xmss::LeanXmssSignature) =
+        &lean_xmss_input[0];
+    assert!(lean_xmss::verify(pk, message, signature));
+    let mut bytes = signature.to_bytes();
+    assert_eq!(bytes[..4], 7u32.to_le_bytes());
+    // A raw signature the native verifier refuses is refused before proving.
+    bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
+    let forged = lean_xmss::LeanXmssSignature::from_bytes(&bytes);
+    assert!(!lean_xmss::verify(pk, message, &forged));
+    let refused = aggregate(
+        &[],
+        vec![(*pk, *message, forged)],
+        vec![],
+        None,
+        OutputClaims::All,
+        MIN_LOG_INV_RATE,
+    );
+    assert_eq!(refused.err(), Some(AggregateError::InvalidSignature));
 
     // 2. Three leanSPHINCS signatures, each on its own message, far below a key's limit
     let mut lean_sphincs_input = Vec::new();
@@ -35,11 +55,23 @@ fn public_api_end_to_end() {
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
     }
+    assert_eq!((lean_sphincs::PUB_KEY_SIZE, lean_sphincs::SIG_SIZE), (40, 6772));
+    let (pk, message, signature): &(
+        lean_sphincs::LeanSphincsPublicKey,
+        _,
+        lean_sphincs::LeanSphincsSignature,
+    ) = &lean_sphincs_input[0];
+    assert!(lean_sphincs::verify(pk, message, signature));
 
     // 3. Two leaves, then a root over both. Both leaves hold claims on the second message; the root's claims are the union.
     let blobs: Vec<lean_da::Blob> = vec![std::array::from_fn(|i| i as u128)];
     let matrix = lean_da::BlobMatrix::build(&blobs).unwrap();
     let commitment = matrix.commitment();
+    // A cell checks against the commitment alone.
+    let cell: &[lean_da::Symbol; lean_da::CELL_SYMBOLS] = matrix.cell(0, 1).unwrap();
+    let path: [_; lean_da::MERKLE_PATH_LEN] = matrix.merkle_path_for_cell(0, 1).unwrap();
+    assert!(lean_da::verify_cell(&commitment, 1, 0, 1, cell, &path));
+    assert!(!lean_da::verify_cell(&commitment, 1, 0, 2, cell, &path));
     let left = aggregate(
         &[],
         lean_xmss_input[..4].to_vec(),
@@ -64,6 +96,9 @@ fn public_api_end_to_end() {
     )
     .unwrap();
     assert_eq!(right.0.da_commitment, Some(other_commitment));
+    let too_many = vec![right.clone(); MAX_RECURSIONS + 1];
+    let refused = aggregate(&too_many, vec![], vec![], None, OutputClaims::All, MAX_LOG_INV_RATE);
+    assert!(matches!(refused, Err(AggregateError::InvalidInput(_))));
     // A proof carries one blob matrix: the root passes on one child's, by default the first's.
     let (claims, proof) = aggregate(
         &[left, right],
