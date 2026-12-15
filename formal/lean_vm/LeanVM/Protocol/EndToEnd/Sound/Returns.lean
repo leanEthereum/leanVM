@@ -27,7 +27,7 @@ The instances bound the column claims the front phases of `verifyExecutionClaims
 
 * `retOK_verifyBusBalance`: the bus phase returns five framework claims (the three memory limbs'
   columns and the two final counters);
-* `retOK_busTable`: the bus phase followed by the table sumcheck returns at most `5 + 195 = 200`
+* `retOK_busTable`: the bus phase followed by the table sumcheck returns at most `5 + 204 = 209`
   claims, every one of the six tables contributing one claim per column (`tables_width_sum`);
 * `retOK_publicInputPhase`: the public-input phase returns three claims, one per memory limb.
 -/
@@ -151,13 +151,13 @@ theorem sum_map_zip_fst_le {α β : Type} (f : α → ℕ) :
     simp only [List.zip_cons_cons, List.map_cons, List.sum_cons]
     exact Nat.add_le_add_left (sum_map_zip_fst_le f l₁ l₂) _
 
-/-- The six tables have `195` columns in all (`KECCAK`'s `128` the widest). -/
-theorem tables_width_sum : (tables.map Table.width).sum = 195 := by decide +kernel
+/-- The six tables have `204` columns in all (`KECCAK`'s `137` the widest). -/
+theorem tables_width_sum : (tables.map Table.width).sum = 204 := by decide +kernel
 
-/-- The table sumcheck returns at most `195` claims, one per column of the six tables. -/
+/-- The table sumcheck returns at most `204` claims, one per column of the six tables. -/
 theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
     (constraintPowers formPowers equalityPoint : List E) (target : E) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 195)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 204)
       (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target) := by
   unfold tableSumcheckClaims
   refine RetOK.bind_true fun r ↦ ?_
@@ -171,9 +171,9 @@ theorem retOK_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
   simp only [List.length_nil, Nat.zero_add] at hr
   omega
 
-/-- The table phase returns the bus's claims and at most `195` more. -/
+/-- The table phase returns the bus's claims and at most `204` more. -/
 theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ bus.claims.length + 195)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ bus.claims.length + 204)
       (tablePhaseClaims layout bus) := by
   unfold tablePhaseClaims
   refine RetOK.bind_true fun _ ↦
@@ -181,9 +181,9 @@ theorem retOK_tablePhase (layout : Layout) (bus : BusResult) :
   simp only [List.length_append]
   omega
 
-/-- The bus phase and the table sumcheck return at most `5 + 195 = 200` claims. -/
+/-- The bus phase and the table sumcheck return at most `5 + 204 = 209` claims. -/
 theorem retOK_busTable (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 200)
+    RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 209)
       ((verifyBusBalanceEv ev layout).bind (tablePhaseClaims layout)) :=
   (retOK_verifyBusBalanceEv ev layout).bind fun bus hb ↦
     (retOK_tablePhase layout bus).mono fun _ h ↦ by omega

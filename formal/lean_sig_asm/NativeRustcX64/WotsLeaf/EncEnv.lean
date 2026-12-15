@@ -22,7 +22,7 @@ variable (r : Run) [Labels]
 /-- The entry block's regions. -/
 abbrev encRegs : List (BitVec 64 × Nat) :=
   [(r.base, frameRegion), (r.base - 16#64, 16), (gotAddr "memcpy", 8), (gotAddr "memset", 8),
-    (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18)]
+    (r.seedPtr, 20), (r.keyPtr, 24), (r.msgPtr, 20)]
 
 /-- The entry block's environment. -/
 abbrev encEnv (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) :
@@ -73,25 +73,25 @@ theorem enc_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
       omega
   unfold Run.Pre WotsLeafPre at hpre
   obtain ⟨-, -, -, -, ms, ws, mk, wk, mg, wg, -, -, -, as, ak, ag, -, -, -, -, -, ask, asg, akg, -⟩ := hpre
-  change Mapped r.m0.dmem r.seedPtr 18 at ms
+  change Mapped r.m0.dmem r.seedPtr 20 at ms
   change Mapped r.m0.dmem r.keyPtr 24 at mk
-  change Mapped r.m0.dmem r.msgPtr 18 at mg
-  change NoWrap r.seedPtr 18 at ws
+  change Mapped r.m0.dmem r.msgPtr 20 at mg
+  change NoWrap r.seedPtr 20 at ws
   change NoWrap r.keyPtr 24 at wk
-  change NoWrap r.msgPtr 18 at wg
-  change Apart r.seedPtr 18 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at as
+  change NoWrap r.msgPtr 20 at wg
+  change Apart r.seedPtr 20 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at as
   change Apart r.keyPtr 24 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ak
-  change Apart r.msgPtr 18 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ag
-  have hac' : ∀ a ∈ [(r.outPtr, 55), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 648)],
+  change Apart r.msgPtr 20 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ag
+  have hac' : ∀ a ∈ [(r.outPtr, 61), (r.seedPtr, 20), (r.keyPtr, 24), (r.msgPtr, 20), (r.sigPtr, 800)],
       Apart (gotAddr "memcpy") 8 a.1 a.2 := hac
-  have has' : ∀ a ∈ [(r.outPtr, 55), (r.seedPtr, 18), (r.keyPtr, 24), (r.msgPtr, 18), (r.sigPtr, 648)],
+  have has' : ∀ a ∈ [(r.outPtr, 61), (r.seedPtr, 20), (r.keyPtr, 24), (r.msgPtr, 20), (r.sigPtr, 800)],
       Apart (gotAddr "memset") 8 a.1 a.2 := has
-  have c1 := hac' (r.seedPtr, 18) (by simp)
+  have c1 := hac' (r.seedPtr, 20) (by simp)
   have c2 := hac' (r.keyPtr, 24) (by simp)
-  have c3 := hac' (r.msgPtr, 18) (by simp)
-  have s1 := has' (r.seedPtr, 18) (by simp)
+  have c3 := hac' (r.msgPtr, 20) (by simp)
+  have s1 := has' (r.seedPtr, 20) (by simp)
   have s2 := has' (r.keyPtr, 24) (by simp)
-  have s3 := has' (r.msgPtr, 18) (by simp)
+  have s3 := has' (r.msgPtr, 20) (by simp)
   refine Sym.Env.wf_of ⟨hfr, hsl,
     ⟨fun i hi ↦ hk _ (hg.mapped (by simp : "memcpy" ∈ _) i hi), hnc⟩,
     ⟨fun i hi ↦ hk _ (hg.mapped (by simp : "memset" ∈ _) i hi), hns⟩,
@@ -100,15 +100,15 @@ theorem enc_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
   change List.Pairwise (fun e e' : BitVec 64 × Nat => Apart e.1 e.2 e'.1 e'.2) r.encRegs
   simp only [Run.encRegs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
     forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true]
-  change Apart r.seedPtr 18 r.keyPtr 24 at ask
-  change Apart r.seedPtr 18 r.msgPtr 18 at asg
-  change Apart r.keyPtr 24 r.msgPtr 18 at akg
-  change Apart (gotAddr "memcpy") 8 r.seedPtr 18 at c1
+  change Apart r.seedPtr 20 r.keyPtr 24 at ask
+  change Apart r.seedPtr 20 r.msgPtr 20 at asg
+  change Apart r.keyPtr 24 r.msgPtr 20 at akg
+  change Apart (gotAddr "memcpy") 8 r.seedPtr 20 at c1
   change Apart (gotAddr "memcpy") 8 r.keyPtr 24 at c2
-  change Apart (gotAddr "memcpy") 8 r.msgPtr 18 at c3
-  change Apart (gotAddr "memset") 8 r.seedPtr 18 at s1
+  change Apart (gotAddr "memcpy") 8 r.msgPtr 20 at c3
+  change Apart (gotAddr "memset") 8 r.seedPtr 20 at s1
   change Apart (gotAddr "memset") 8 r.keyPtr 24 at s2
-  change Apart (gotAddr "memset") 8 r.msgPtr 18 at s3
+  change Apart (gotAddr "memset") 8 r.msgPtr 20 at s3
   exact ⟨⟨hfs, F hsc, F hss, F as, F ak, F ag⟩, ⟨G hsc, G hss, G as, G ak, G ag⟩,
     ⟨hgp', c1, c2, c3⟩, ⟨s1, s2, s3⟩, ⟨ask, asg⟩, akg, fun _ h ↦ h.elim⟩
 

@@ -17,7 +17,7 @@ Python 3.11 or newer. Wheels for Linux x86_64 and aarch64 (glibc, musl), macOS a
 ```python
 import py_lean_pq as lpq
 
-message = b"\x42" * 36
+message = b"\x42" * 40
 
 # A testnet key: XmssSecretKey.from_seed(seed) and XmssSecretKey.generate() are the specification's.
 xmss_key = lpq.XmssSecretKey.from_seed_pruned(b"\x01" * 32, 0, 1023)
@@ -29,13 +29,13 @@ sphincs_sig = sphincs_key.sign(message)
 lpq.sphincs_verify(sphincs_key.public_key, message, sphincs_sig)
 ```
 
-- Public keys and messages are 36 bytes; signatures are 1894 (leanXMSS) or 5646 (leanSPHINCS) bytes.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKey.from_seed_pruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range raise `LeanPqError`.
-- leanSPHINCS is stateless and deterministic: a key signs at most 340,000 messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 565 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.
+- leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread, and each `sign` hashes them again, before the signature's own hashing.
 - `to_bytes()` is the key's 32-byte seed, which is secret, so `from_bytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `from_seed_pruned` and its range, or from its cache.
-- `cache_to_bytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKey.from_cache_bytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
+- `cache_to_bytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `XmssSecretKey.from_cache_bytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 - A wrong input length or an invalid key cache raises `ValueError`, and a leaf index that does not fit an unsigned 32-bit integer raises `OverflowError`; other failures, including a signature that does not verify, raise `LeanPqError`. Every call that signs, verifies or aggregates releases the GIL.
 
 ## Aggregate
@@ -61,15 +61,15 @@ received = lpq.Aggregate.from_bytes(proof, root.xmss_claims, root.sphincs_claims
 
 ```python
 key = lpq.VrfKey.from_seed_pruned(b"\x03" * 32, 1000, 1999)  # a testnet range: from_seed(seed) is the whole tree
-root = key.root()  # 36 bytes
+root = key.root()  # 40 bytes
 
-proof = key.proof(1500)  # 1188 bytes: the secret, then its leaf's 32 siblings
+proof = key.proof(1500)  # 1320 bytes: the secret, then its leaf's 32 siblings
 lpq.vrf_verify(root, 1500, proof)  # raises LeanPqError if invalid
 ```
 
-A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.from_seed_pruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. Range ends and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values raise `OverflowError`. Within that domain, an empty range and a slot outside the range raise `LeanPqError`.
+A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.from_seed_pruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 302 for each batch of 1024 secrets in that subtree. A proof is 1320 bytes: the slot's 40-byte secret, then its leaf's 32 40-byte siblings, which reveal no other secret. Range ends and slots passed to `proof` must fit an unsigned 32-bit integer; other integer values raise `OverflowError`. Within that domain, an empty range and a slot outside the range raise `LeanPqError`.
 
-`cache_to_bytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKey.from_cache_bytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It raises `ValueError` if the cache is malformed or does not lead to `root`.
+`cache_to_bytes()` encodes the key's cache, its range and cached layer (about `40 sqrt(R)` bytes, no secret), and `VrfKey.from_cache_bytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It raises `ValueError` if the cache is malformed or does not lead to `root`.
 
 ## Build and test
 
@@ -82,4 +82,4 @@ uv run --extra dev python -m mypy.stubtest py_lean_pq --allowlist stubtest_allow
 
 ## License
 
-MIT OR Apache-2.0
+MIT or Apache-2.0, at your option.

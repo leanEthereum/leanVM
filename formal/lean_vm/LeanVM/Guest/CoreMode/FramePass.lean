@@ -781,8 +781,9 @@ theorem knownW_false_of_unwritten {Fn : FFun} {code : List OffsetInstruction} (h
 walk accepts the code. -/
 theorem knownW_fresh_has {Fn : FFun} {code : List OffsetInstruction} (hacc : FrameAcc Fn code)
     {i m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}
-    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) (hp : f.place.isSome = true)
-    {k : ℕ} (hk : k < 2) (hw : KnownW Fn code i (out + k) = false) : Bits.has Fn.fresh (out + k) = true := by
+    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) {c : Fin 8} (hp : f.place = some c)
+    {k : ℕ} (hk : k < placedCells c) (hw : KnownW Fn code i (out + k) = false) :
+    Bits.has Fn.fresh (out + k) = true := by
   obtain ⟨hil, hci⟩ := List.getElem?_eq_some_iff.mp hi
   cases hA : retSt Fn code i with
   | none => simp [KnownW, hA] at hw
@@ -791,13 +792,8 @@ theorem knownW_fresh_has {Fn : FFun} {code : List OffsetInstruction} (hacc : Fra
     obtain ⟨pend, r, ho⟩ := retSt_step hacc hil hA
     have hf := offF_fresh ho
     rw [hci] at hf
-    simp only [freshF, Bool.or_eq_true, Bool.and_eq_true, Option.isNone_iff_eq_none] at hf
-    rcases hf with hn | ⟨h0, h1⟩
-    · rw [hn] at hp; cases hp
-    · obtain rfl | rfl : k = 0 ∨ k = 1 := by omega
-      · rw [Nat.add_zero] at hw ⊢
-        simpa [hw] using h0
-      · simpa [hw] using h1
+    simp only [freshF, hp, List.all_eq_true, List.mem_range, Bool.or_eq_true] at hf
+    simpa [hw] using hf k hk
 
 end Off
 

@@ -23,26 +23,24 @@ def lenBytes (n : Nat) : List UInt8 := (List.range 8).map (byteOf (BitVec.ofNat 
 def adrsOf (m0 : MachineData) (i j : Nat) : List UInt8 :=
   (keyOfMem m0.dmem (keyA m0)).adrs 0 i.toUInt32 j.toUInt32
 
-/-- The seed's 18 bytes. -/
-def seedL (m0 : MachineData) : List UInt8 := bytesOf m0.dmem (seedA m0) 18
+/-- The seed's 20 bytes. -/
+def seedL (m0 : MachineData) : List UInt8 := bytesOf m0.dmem (seedA m0) 20
 
 end
 
 public section
 
-theorem SG.call {m0 mc m m' : MachineData} {j : Nat} {P : BitVec 64 → Prop} (g : Geo m0) (hG : SG m0 mc m j)
+theorem SG.call {m0 mc m m' : MachineData} {j : Nat} {P : BitVec 64 → Prop} (hG : SG m0 mc m j)
     (hsame : SameOutside m.dmem m'.dmem P) (hP : ∀ p, P p → ChgS m0 p) (hs : Saved m m')
     : SG m0 mc m' j where
   sp := by rw [← hG.sp]; exact congrArg UInt64.toBitVec hs.2.1
-  x21 := by rw [hs.1 .X21 rfl]; exact hG.x21
+  x20 := by rw [hs.1 .X20 rfl]; exact hG.x20
   x22 := by rw [hs.1 .X22 rfl]; exact hG.x22
   x26 := by rw [hs.1 .X26 rfl]; exact hG.x26
   x27 := by rw [hs.1 .X27 rfl]; exact hG.x27
-  x28 := by rw [hs.1 .X28 rfl]; exact hG.x28
   x29 := by rw [hs.1 .X29 rfl]; exact hG.x29
+  x28 := by rw [hs.1 .X28 rfl]; exact hG.x28
   x19 := by rw [hs.1 .X19 rfl]; exact hG.x19
-  c136 := keepS g (by simp [wordB]) (Or.inl (by simp [wordB])) (Or.inl (by simp [wordB]))
-    (same_mono hsame fun p hp hq ↦ hp (hP p hq)) hG.c136
   same := same_trans hG.same (same_mono hsame fun p hp hq ↦ hp (hP p hq)) fun _ h ↦ h
   kept := fun p hp ↦ hs.2.2 p (hG.kept p hp)
   keptc := fun p hp ↦ hs.2.2 p (hG.keptc p hp)
@@ -57,7 +55,7 @@ theorem SG.seed {m0 mc m : MachineData} {j : Nat} (hpre : WotsLeafPre m0) (hG : 
 theorem memcpyPre_frame {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dmem)
     {d s n : Nat} (h0 : m.regs.X0.toBitVec = frA m0 + BitVec.ofNat 64 d)
     (h1 : m.regs.X1.toBitVec = frA m0 + BitVec.ofNat 64 s) (h2 : m.regs.X2.toNat = n)
-    (hd : d + n ≤ 2032) (hs : s + n ≤ 2032) (ha : d + n ≤ s ∨ s + n ≤ d) : MemcpyPre m := by
+    (hd : d + n ≤ 2336) (hs : s + n ≤ 2336) (ha : d + n ≤ s ∨ s + n ≤ d) : MemcpyPre m := by
   have g := geo_of hpre
   have hf := frA_toNat g
   have hsp := g.s
@@ -107,13 +105,13 @@ theorem rc_keep_step {m0 m : MachineData} (hpre : WotsLeafPre m0)
   have hr := hrcb i (by rw [hrcl]; exact hi)
   unfold Apart at hrca hor
   rw [stk_toNat g] at hrca
-  have hu : wotsLeafStack = 2624 := rfl
+  have hu : wotsLeafStack = 2928 := rfl
   rw [hu] at hrca
   have hrn : rcAddr.toNat + 192 ≤ 2 ^ 64 := hrcn
   have hat := toNat_add_ofNat' (a := rcAddr) (i := i) (by omega)
   rw [hs _ (fun h ↦ by
     rcases h with h | h
-    · have h' : InRange m0.regs.X0.toBitVec 55 (rcAddr + BitVec.ofNat 64 i) := h
+    · have h' : InRange m0.regs.X0.toBitVec 61 (rcAddr + BitVec.ofNat 64 i) := h
       rw [inRange_iff g.o, hat] at h'
       omega
     · rw [inRange_stack g, hat] at h
@@ -124,7 +122,7 @@ theorem rc_keep_step {m0 m : MachineData} (hpre : WotsLeafPre m0)
 theorem mapped_below {m0 : MachineData} (hpre : WotsLeafPre m0) :
     Mapped m0.dmem (frA m0 - BitVec.ofNat 64 192) 192 := fun i hi ↦ by
   have g := geo_of hpre
-  have h := hpre.1.2.2 (400 + i) (by show 400 + i < 2624; omega)
+  have h := hpre.1.2.2 (400 + i) (by show 400 + i < 2928; omega)
   have e : m0.regs.SP.toBitVec - BitVec.ofNat 64 wotsLeafStack + BitVec.ofNat 64 (400 + i) =
       frA m0 - BitVec.ofNat 64 192 + BitVec.ofNat 64 i := by
     apply BitVec.eq_of_toNat_eq
@@ -133,7 +131,7 @@ theorem mapped_below {m0 : MachineData} (hpre : WotsLeafPre m0) :
     have hs := g.s
     have hlt := m0.regs.SP.toBitVec.isLt
     have e : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
-    have h3 : (frA m0 - BitVec.ofNat 64 192).toNat = m0.regs.SP.toNat - 2032 - 192 := by
+    have h3 : (frA m0 - BitVec.ofNat 64 192).toNat = m0.regs.SP.toNat - 2336 - 192 := by
       rw [toNat_sub_ofNat'' (by omega), h2]
     show (stackBelow m0 wotsLeafStack + BitVec.ofNat 64 (400 + i)).toNat = _
     rw [toNat_add_ofNat' (by omega), h1, toNat_add_ofNat' (by omega), h3]

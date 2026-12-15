@@ -30,7 +30,7 @@ passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
 * `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `311`, `verify_tables` at `503`, the `open_stacked` dispatch at `1790`;
-* `certify_placement` (`cpShape_ok`): the group order's hint at `137`;
+* `certify_placement` (`cpShape_ok`): the group order's hint at `138`;
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
 -/
 
@@ -116,7 +116,7 @@ def vsVtS : Stmt :=
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([114, 2102, 2101, 328, 331, 334, 718, 2104, 4].map .n)
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([114, 2110, 2109, 328, 331, 334, 718, 2112, 4].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
 /-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
@@ -128,8 +128,8 @@ noncomputable def vsShapeOk : Bool :=
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
   segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 102 && stmtAt l 111 (.atom vsLogsA) &&
-    segOk j G l 112 199 && stmtAt l 311 vsCpS && segOk j G l 312 191 && stmtAt l 503 vsVtS && segOk j G l 504 1286 &&
-    stmtAt l 1790 vsOsS && Arm.noWitBlockG j G (l.drop 1791)
+    segOk j G l 112 199 && stmtAt l 311 vsCpS && segOk j G l 312 191 && stmtAt l 503 vsVtS && segOk j G l 504 1294 &&
+    stmtAt l 1798 vsOsS && Arm.noWitBlockG j G (l.drop 1799)
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
@@ -141,7 +141,7 @@ noncomputable def cpShapeOk : Bool :=
   let l := (fn% «certify_placement»).body
   let j := idx% «certify_placement»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 137 && stmtAt l 137 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 138)
+  segOk j G l 0 138 && stmtAt l 138 (.atom cpOrdA) && Arm.noWitBlockG j G (l.drop 139)
 
 theorem cpShape_ok : cpShapeOk = true := by decide +kernel
 

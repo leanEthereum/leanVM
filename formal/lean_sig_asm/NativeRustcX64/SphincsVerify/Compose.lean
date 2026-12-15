@@ -40,12 +40,12 @@ theorem run_correct (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc :
     (h3 : ForsSpec) (h4 : LayersSpec) :
     Eventually (step1 Host.exe) (r.Done (sphincsVerifyBytes r.pkB r.msgB r.sigB))
       ⟨r.m0, Host.addrOf r.k⟩ := by
-  have e1 := Eventually.dfKept hk (h1 r hp hc hk hpre r.m0 rfl)
+  have e1 := h1 r hp hc hk hpre r.m0 rfl
   rw [Sphincs.SphincsVerify.b0Offset, Nat.add_zero] at e1
-  refine Eventually.bind e1 fun st ⟨⟨hpc, hm⟩, hd⟩ ↦ ?_
+  refine Eventually.bind e1 fun st ⟨hpc, hm⟩ ↦ ?_
   obtain ⟨m, pc⟩ := st
   cases hpc
-  refine Eventually.bind (h2 r hp hc hk hpre m ⟨hm, hd.trans hpre.2.2.2.2.2.2.2.2.2.2.2.2⟩)
+  refine Eventually.bind (h2 r hp hc hk hpre m hm)
     (at_pc fun m hm ↦ ?_)
   refine Eventually.bind (h3 r hp hc hk hpre m hm) (at_pc fun m hm ↦ ?_)
   rw [r.sphincsVerifyBytes_eq]

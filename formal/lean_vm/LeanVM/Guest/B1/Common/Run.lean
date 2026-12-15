@@ -108,7 +108,7 @@ theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S 
 
 /-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the
 state written whole, both layouts even, no value slot. -/
-abbrev fsFlags : KeccakFlags := ⟨{ outAll := true }, by decide⟩
+abbrev fsFlags : KeccakFlags := ⟨{ state := true }, by decide⟩
 
 /-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
 (`KECCAK` cells), its four slot words are zero, and its output run holds the thirteen cells, in the
@@ -142,7 +142,7 @@ theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.l
       (∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
       (∀ k : Fin 4, σ (ins[13 + k.val]'(by omega)) = 0) ∧
         ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
-  simp only [Atom.Holds, hi, ho, keccakOutCount, KeccakFlagBits.written, ite_true, true_and,
+  simp only [Atom.Holds, hi, ho, show keccakOutCount fsFlags = 13 from rfl, true_and,
     keccakHolds_fs]
   refine and_congr (forall_congr' fun k ↦ ?_) (and_congr (forall_congr' fun k ↦ ?_)
     (forall_congr' fun c ↦ ?_))

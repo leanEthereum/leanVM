@@ -6,7 +6,7 @@ public import NativeRustcX64.WotsLeaf.Calls
 /-!
 # The frame's environment with `PK.seed`
 
-`Run.envS`: the frame's regions and region 4, `PK.seed`'s 18 bytes. The step's blocks run in it
+`Run.envS`: the frame's regions and region 4, `PK.seed`'s 20 bytes. The step's blocks run in it
 (`frameStateS`): the fresh state of the frame (`Run.match_frameS`), the invariant and the kept
 bytes after a block (`Run.Frame.of_matchS`, `Run.AtCall.of_matchS`, `Run.bytesAt_keptS`).
 -/
@@ -22,7 +22,7 @@ namespace Run
 variable (r : Run) [Labels]
 
 /-- The frame's regions and `PK.seed`. -/
-abbrev frameRegsS : List (BitVec 64 × Nat) := r.frameRegs ++ [(r.seedPtr, 18)]
+abbrev frameRegsS : List (BitVec 64 × Nat) := r.frameRegs ++ [(r.seedPtr, 20)]
 
 /-- The environment of a state of the step. -/
 abbrev envS (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) :
@@ -30,7 +30,7 @@ abbrev envS (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : B
   Sym.Env.ofMachine m r.frameRegsS vars ret
 
 theorem regsS_cases {i : Nat} {b : BitVec 64} {n : Nat} (h : r.frameRegsS[i]? = some (b, n)) :
-    (r.frameRegs[i]? = some (b, n) ∧ i < 4) ∨ (i = 4 ∧ b = r.seedPtr ∧ n = 18) := by
+    (r.frameRegs[i]? = some (b, n) ∧ i < 4) ∨ (i = 4 ∧ b = r.seedPtr ∧ n = 20) := by
   match i, h with
   | 0, h | 1, h | 2, h | 3, h => exact Or.inl ⟨by simpa [frameRegsS, frameRegs] using h, by omega⟩
   | 4, h =>
@@ -42,8 +42,8 @@ theorem regsS_cases {i : Nat} {b : BitVec 64} {n : Nat} (h : r.frameRegsS[i]? = 
 /-- `PK.seed` is apart from every region of the frame's environment. -/
 theorem seed_apart (hpre : r.Pre) {i : Nat} {b : BitVec 64} {n : Nat}
     (h : r.frameRegs[i]? = some (b, n)) :
-    b.toNat + n ≤ r.seedPtr.toNat ∨ r.seedPtr.toNat + 18 ≤ b.toNat := by
-  have hs : Apart r.seedPtr 18 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) := by
+    b.toNat + n ≤ r.seedPtr.toNat ∨ r.seedPtr.toNat + 20 ≤ b.toNat := by
+  have hs : Apart r.seedPtr 20 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) := by
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hs, -⟩ := hpre
     exact hs
   have hbelow := r.below_toNat hpre
@@ -67,14 +67,14 @@ theorem seed_apart (hpre : r.Pre) {i : Nat} {b : BitVec 64} {n : Nat}
     simp only [frameRegs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    have := ((r.got hpre).1 "memcpy" (by simp)).2.2.2 (r.seedPtr, 18) (by simp)
+    have := ((r.got hpre).1 "memcpy" (by simp)).2.2.2 (r.seedPtr, 20) (by simp)
     unfold Apart at this
     omega
   | 3, h =>
     simp only [frameRegs, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
       Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    have := ((r.got hpre).1 "memset" (by simp)).2.2.2 (r.seedPtr, 18) (by simp)
+    have := ((r.got hpre).1 "memset" (by simp)).2.2.2 (r.seedPtr, 20) (by simp)
     unfold Apart at this
     omega
   | k + 4, h => simp [frameRegs] at h
@@ -84,7 +84,7 @@ theorem frame_wfS (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     (vars : Nat → BitVec 64) (ret : BitVec 64) : (r.envS m vars ret).WF := by
   have hwf := r.frame_wf hpre hk vars ret
   obtain ⟨hMs, hNs⟩ := hpre.2.2.2.2.1 |> fun h ↦ (⟨h, hpre.2.2.2.2.2.1⟩ : _ ∧ _)
-  have hMs' : Mapped m.dmem r.seedPtr 18 := fun i hi ↦ hk _ (hMs i hi)
+  have hMs' : Mapped m.dmem r.seedPtr 20 := fun i hi ↦ hk _ (hMs i hi)
   refine ⟨?_, ?_, ?_⟩
   · intro i b n h
     rcases r.regsS_cases h with ⟨h, -⟩ | ⟨-, rfl, rfl⟩
@@ -135,7 +135,7 @@ theorem match_frameS (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {vars : N
 
 theorem bytesAt_keptS (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : Sym.SState} (hm : Sym.Match (r.envS m vars ret) S m')
-    (hwf : (r.envS m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2072)
+    (hwf : (r.envS m vars ret).WF) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 2408)
     (h : BytesAt m.dmem (r.off o) bs) (hn : noWriteIn S o bs.length = true) :
     BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -157,7 +157,7 @@ theorem bytesAt_keptS (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec
 
 theorem written_areaS (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hw : frameWrites S = true) :
-    ∀ p, Sym.Written (r.envS m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 2024) 48 p := by
+    ∀ p, Sym.Written (r.envS m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 2360) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -165,13 +165,13 @@ theorem written_areaS (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 2024) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 2360) (by decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 2024) (by decide)
+    have hs := r.off_toNat hpre (a := 2360) (by decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega

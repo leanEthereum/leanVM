@@ -2,20 +2,23 @@ import Statement.LeanSphincs
 import Statement.LeanXmss
 import Statement.Fast.Keccak
 import Common.KnownAnswers
+import LeanXmss.Signer
 import LeanVM.Cli.Common
 
 /-!
-# `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
+# `scheme-vectors`: the crates' test vectors on the signature schemes, compiled
 
-`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on each scheme's
+`lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS verifiers
+(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`) and leanXMSS's signer (`LeanXmss/Signer.lean`), over
+Keccak-f[1600], on each scheme's
 known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`, under this repository's `crates`, `../../crates`;
 the first argument overrides it) and on each scheme's rejected signatures
 (`known_answer_rejects.hex` beside each known answer):
 
 * the verification of each known answer, which must accept, and of the same signature with one
-  byte flipped, which must reject; leanXMSS's signature carries the known answer's leaf index;
+  byte flipped, which must reject; leanXMSS's known answer holds its fixed leaf index in its first
+  4 bytes, and rejects with that index changed;
 * leanXMSS's signer on its known answer, from the secret key: the public parameter is the key's,
   the one-time signature is the signature's randomizer and chain values, and the tree's node beside
   the path at each of the levels `0` to `9` is the signature's (`xmssTreeLevels`: level `l` hashes
@@ -27,8 +30,8 @@ the first argument overrides it) and on each scheme's rejected signatures
 leanSPHINCS's key generation and signing (its known answer) are `lean_sphincs`'s `signature-kat`,
 which the gate's `lean_sphincs` stage and the `lean-sphincs-formalization` job run.
 
-The exit code is `0` when every case passes. Not a proof: evidence that the statement's schemes are
-the crate's.
+The exit code is `0` when every case passes. Not a proof: evidence that the statement's verifiers and the
+signer are the crate's.
 -/
 
 open HashSig LeanVM.Cli
@@ -80,8 +83,8 @@ def knownAnswerSecretKey (lineCount : Nat) : LeanXmss.SecretKey :=
   ⟨Vector.ofFn fun i => UInt8.ofNat ((a * i.val + 11) % 256)⟩
 
 /-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
-bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the signer's
-side runs the statement's definitions over `StateM Unit`, whose binds it keeps. -/
+bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the
+schemes' definitions run over `StateM Unit`, whose binds it keeps. -/
 def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
   pure (LeanVM.Semantics.keccakF1600 state)
 
@@ -105,32 +108,42 @@ def xmssSignerSide (secretKey : LeanXmss.SecretKey) (root : Digest) (leafIndex :
     return (parameter, signed.map fun signed => (signed.1, List.ofFn signed.2), nodes) :
       StateM Unit (PublicParameter × Option (Randomizer × List Digest) × List Digest)).run' ()
 
+/-- The leaf index leanXMSS's known answer is signed at (`KNOWN_LEAF_INDEX`, `scheme.rs`), which its
+signature holds in its first 4 bytes. -/
+def knownLeafIndex : LeanXmss.LeafIndex := ⟨0xA5C37E19, by decide⟩
+
 /-- leanXMSS's known answer, its two lines the public key's and the signature's hex: its
-verification, which must accept at the leaf index `0xA5C37E19`, the signature with its last byte
-flipped, which must reject, and the signer's side from the secret key (`xmssSignerSide`): the
-public parameter is the key's, the one-time signature the signature's, and the tree's nodes beside
-the path its lower levels'. -/
+the signature's leaf index, which must be `knownLeafIndex`, its verification, which must accept, the
+signature with its last byte flipped and with its leaf index's first byte flipped, which must
+reject, and the signer's side from the secret key (`xmssSignerSide`) at the signature's leaf index:
+the public parameter is the key's, the one-time signature the signature's, and the tree's nodes
+beside the path its lower levels'. -/
 def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
   let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
+  let otherIndexBytes := ((signatureBytes.headD 0) ^^^ 1) :: signatureBytes.tail
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
   match LeanXmss.PublicKey.ofBytes? (byteList (hexBytes ("0x" ++ lines.getD 0 ""))),
       LeanXmss.Signature.ofBytes? (byteList signatureBytes),
-      LeanXmss.Signature.ofBytes? (byteList flippedBytes) with
-  | some publicKey, some signature, some flipped =>
+      LeanXmss.Signature.ofBytes? (byteList flippedBytes),
+      LeanXmss.Signature.ofBytes? (byteList otherIndexBytes) with
+  | some publicKey, some signature, some flipped, some otherIndex =>
     let fields := signature.fields
     let (parameter, signed, nodes) :=
-      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex message
-    [("verify", verdict (fields.leafIndex.val == 0xA5C37E19 &&
-        LeanXmss.verifyWithKeccak publicKey message signature)),
+      xmssSignerSide (knownAnswerSecretKey lines.length) publicKey.fields.root fields.leafIndex
+        message
+    [("leaf index", verdict (fields.leafIndex == knownLeafIndex)),
+      ("verify", verdict (LeanXmss.verifyWithKeccak publicKey message signature)),
       ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
+      ("verify, another leaf index",
+        verdict !(LeanXmss.verifyWithKeccak publicKey message otherIndex)),
       ("public parameter", verdict (parameter == publicKey.fields.parameter)),
       ("one-time signature",
         verdict (signed == some (fields.randomizer, List.ofFn fields.chainValues))),
       (s!"tree, levels 0 to {xmssTreeLevels - 1}",
         verdict (nodes == (List.ofFn fields.authenticationPath).take xmssTreeLevels))]
-  | _, _, _ => [("decode", .fail)]
+  | _, _, _, _ => [("decode", .fail)]
 
 /-- One of a scheme's rejected signatures, a line `name hex(public key) hex(message)
 hex(signature)`, read by the scheme's decoders and judged by its verifier: its name, and whether

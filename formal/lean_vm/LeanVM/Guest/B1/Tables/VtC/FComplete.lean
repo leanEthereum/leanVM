@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.FComplete
 
   `verify_tables`' table evaluations, forms, air terms and final check (statements
-  `x@10 ..< vtLastAt - 4`) complete: on the honest memory, every one holds of the honest valuation.
+  `x@10 ..< vtLastAt`) complete: on the honest memory, every one holds of the honest valuation.
 -/
 
 module
@@ -347,7 +347,7 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel termsPure)
 
 @[expose] public section
 
-theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take ((vtLastAt - 4) - vtFLo))
+theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take (vtLastAt - vtFLo))
     ((vtPre.drop vtFLo).take (vtFHi - vtFLo) ⧺ [.atom (.assertEq (.n (val% «verify_tables» "air_acc@6")) (.n (val% «verify_tables» "claim")))]) =
       true := by
   simp only [vtPre_drop]; decide +kernel
@@ -355,7 +355,7 @@ theorem vtF_split : stmtsEqb ((vtPre.drop vtFLo).take ((vtLastAt - 4) - vtFLo))
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-/-- **Statements `x@10 ..< vtLastAt - 4` complete**, and what they leave: `VtF`, the evaluations'
+/-- **Statements `x@10 ..< vtLastAt` complete**, and what they leave: `VtF`, the evaluations'
 values and the final check. -/
 theorem vtF_complete (hl : args.length = 17) (bc : List K) (hbc : bc.length = 2 ^ 23)
     {point : List E} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
@@ -386,7 +386,7 @@ theorem vtF_complete (hl : args.length = 17) (bc : List K) (hbc : bc.length = 2 
           (vtσ rd w args (.n (val% «verify_tables» "x@3"))) (vtσ rd w args (.n (val% «verify_tables» "x@4"))) (vtσ rd w args (.n (val% «verify_tables» "x@5")))
           (vtσ rd w args (.n (val% «verify_tables» "s46.u0.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s46.u1.s5#0"))) (vtσ rd w args (.n (val% «verify_tables» "s46.u2.s5#0")))).1
             point pts) (vtEvsT (vtσ rd w args))) 0 0 []).1 = vtσ rd w args (.n (val% «verify_tables» "claim"))) :
-    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@10")).take ((vtLastAt - 4) - pos% «verify_tables» "x@10"),
+    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "x@10")).take (vtLastAt - pos% «verify_tables» "x@10"),
         VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) ∧
       VtF rd (vtσ rd w args) ∧ vtEvs (vtσ rd w args) = evs ∧
       vtσ rd w args (.n (val% «verify_tables» "air_acc@6")) = vtσ rd w args (.n (val% «verify_tables» "claim")) := by

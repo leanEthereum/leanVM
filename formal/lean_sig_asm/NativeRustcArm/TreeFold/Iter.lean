@@ -50,14 +50,14 @@ theorem foldTo_succ (seed : List UInt8) (key : Sphincs.OtsKey) (leaf : List UInt
   simp [foldTo, List.range_succ, List.foldl_append]
 
 theorem length_fstep (seed : List UInt8) (key : Sphincs.OtsKey) (path : List (List UInt8)) (z : Nat)
-    (cur : List UInt8) : (fstep seed key path z cur).length = 18 := by
+    (cur : List UInt8) : (fstep seed key path z cur).length = 20 := by
   simp [fstep, Sphincs.node, Sphincs.th, length_hashBytes]
 
 /-- The step as the hash of what the code absorbs. -/
 theorem fstep_eq (seed : List UInt8) (key : Sphincs.OtsKey) (path : List (List UInt8)) (z : Nat)
     (cur sib : List UInt8) (hs : path.getD z [] = sib) :
     fstep seed key path z cur =
-      (hashBytes (seed ++ adrsOf key z ++ kidsOf cur sib key.leaf.toNat z)).take 18 := by
+      (hashBytes (seed ++ adrsOf key z ++ kidsOf cur sib key.leaf.toNat z)).take 20 := by
   subst hs
   rfl
 
@@ -65,20 +65,20 @@ section
 variable [Host] {k : Nat}
 
 theorem getD_digests (d : DataMem) (p : BitVec 64) {n z : Nat} (hz : z < n) :
-    (digestsOfMem d p n).getD z [] = bytesOf d (p + BitVec.ofNat 64 (18 * z)) 18 := by
+    (digestsOfMem d p n).getD z [] = bytesOf d (p + BitVec.ofNat 64 (20 * z)) 20 := by
   simp [digestsOfMem, List.getD_eq_getElem?_getD, hz]
 
 theorem iter_spec {m0 : MachineData} {z : Nat} {cur : List UInt8} (hp : Placed code k)
     (hc : Callees) (hpre : TreeFoldPre m0) (hg : Geo m0) (hz : z < m0.regs.X5.toNat)
-    (hcl : cur.length = 18) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset))
-    (hctx : Ctx m0 st.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z)) (BitVec.ofNat 64 z))
+    (hcl : cur.length = 20) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset))
+    (hctx : Ctx m0 st.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z)) (BitVec.ofNat 64 z))
     (hcur : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 16) cur) :
     Eventually (step1 Host.exe) (fun st' =>
       st'.pc = (if m0.regs.X5.toNat = z + 1 then Host.addrOf (k + b7Offset)
         else Host.addrOf (k + b1Offset)) ∧
-      Ctx m0 st'.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * (z + 1))) (BitVec.ofNat 64 (z + 1)) ∧
+      Ctx m0 st'.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * (z + 1))) (BitVec.ofNat 64 (z + 1)) ∧
       BytesAt st'.data.dmem (fAt m0 + BitVec.ofNat 64 16)
-        (fstep (bytesOf m0.dmem m0.regs.X1.toBitVec 18) (keyOf m0)
+        (fstep (bytesOf m0.dmem m0.regs.X1.toBitVec 20) (keyOf m0)
           (digestsOfMem m0.dmem m0.regs.X4.toBitVec m0.regs.X5.toNat) z cur)) st := by
   have hpre' := hpre
   obtain ⟨-, -, hst, hrc, -⟩ := hpre'
@@ -88,12 +88,12 @@ theorem iter_spec {m0 : MachineData} {z : Nat} {cur : List UInt8} (hp : Placed c
   refine Eventually.bind (hash_stage hp hupd hg hpre hmid hpc1) fun st2 ⟨hpc2, hmid2⟩ => ?_
   refine Eventually.bind (fin_stage hp hfin hg hst hrc hmid2 hpc2 rfl) fun st3 ⟨hpc3, hctx3, hdg⟩ => ?_
   have hlen := length_hashBytes
-    (bytesOf m0.dmem m0.regs.X1.toBitVec 18 ++ adrsOf (keyOf m0) z ++
+    (bytesOf m0.dmem m0.regs.X1.toBitVec 20 ++ adrsOf (keyOf m0) z ++
       kidsOf cur (sibOf m0 z) (keyOf m0).leaf.toNat z)
   refine Eventually.mono (b6_stage hp hg hst hctx3 hdg (by omega) (by omega) hpc3 rfl) fun st4 ⟨h1, h2, h3⟩ => ?_
   refine ⟨h1, ?_, ?_⟩
-  · rw [show m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z) + BitVec.ofNat 64 18 =
-      m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * (z + 1)) by
+  · rw [show m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z) + BitVec.ofNat 64 20 =
+      m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * (z + 1)) by
         rw [BitVec.add_assoc, ← BitVec.ofNat_add]; congr 2] at h2
     exact h2
   · rw [fstep_eq _ _ _ _ cur (sibOf m0 z) (by rw [getD_digests _ _ hz]; rfl)]

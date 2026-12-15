@@ -42,17 +42,17 @@ theorem eval_ite (env : Env) (a b : Sym) :
 theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
     (hp : Placed code k)
     (hmemset : Spec (Labels.label NativeRustcArm.Common.Memset.entryLabel) MemsetPre MemsetPost)
-    (hg : Geo m0) (hpre : TreeFoldPre m0) (hz : z < m0.regs.X5.toNat) (hcl : cur.length = 18)
+    (hg : Geo m0) (hpre : TreeFoldPre m0) (hz : z < m0.regs.X5.toNat) (hcl : cur.length = 20)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b1Offset))
-    (hc : Ctx m0 st.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z)) (BitVec.ofNat 64 z))
+    (hc : Ctx m0 st.data (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z)) (BitVec.ofNat 64 z))
     (hcur : BytesAt st.data.dmem (fAt m0 + BitVec.ofNat 64 16) cur) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + b1Offset + b1.length) ∧
       Mid m0 (kidsOf cur (sibOf m0 z) (keyOf m0).leaf.toNat z) (adrsOf (keyOf m0) z)
-        (m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z)) (BitVec.ofNat 64 (z + 1)) [] st'.data) st := by
+        (m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z)) (BitVec.ofNat 64 (z + 1)) [] st'.data) st := by
   obtain ⟨-, -, hst, hrc, -, -, -, -, -, -, -, -, hmp, -⟩ := hpre
   obtain ⟨st0, pc0⟩ := st
   simp only at hpc hc hcur ⊢
-  set x21 := m0.regs.X4.toBitVec + BitVec.ofNat 64 (18 * z) with hx21
+  set x21 := m0.regs.X4.toBitVec + BitVec.ofNat 64 (20 * z) with hx21
   have hf := fAt_toNat hg
   have hs0 := hg.s
   have hlt := sp0_lt m0
@@ -60,19 +60,19 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
   have hpw := hg.pw
   have hpo := hg.po
   unfold OutStack at hpo
-  have hx21n : x21.toNat = m0.regs.X4.toBitVec.toNat + 18 * z := toNat_add_ofNat' (by omega)
-  have hsibM : Mapped st0.dmem x21 18 := fun i hi =>
-    hc.fr.kept _ (Mapped.sub hmp (i := 18 * z) (k := 18) (by omega) i hi)
-  have hso : OutStack m0 x21 18 := by unfold OutStack; rw [hx21n]; omega
+  have hx21n : x21.toNat = m0.regs.X4.toBitVec.toNat + 20 * z := toNat_add_ofNat' (by omega)
+  have hsibM : Mapped st0.dmem x21 20 := fun i hi =>
+    hc.fr.kept _ (Mapped.sub hmp (i := 20 * z) (k := 20) (by omega) i hi)
+  have hso : OutStack m0 x21 20 := by unfold OutStack; rw [hx21n]; omega
   have hbF := env1_base0 m0 st0 x21
   have hbS := env1_base1 m0 st0 x21
   have hmapF : Mapped st0.dmem (fAt m0) 624 :=
     hc.fr.mapped hst (by rw [hf]; omega) (by rw [hf]; omega)
   have hwf : (env1 m0 st0 x21).WF :=
     Env.wf_of ⟨⟨hmapF, by show _ + 624 ≤ _; rw [hf]; omega⟩,
-      ⟨hsibM, by show _ + 18 ≤ _; rw [hx21n]; omega⟩, trivial⟩
+      ⟨hsibM, by show _ + 20 ≤ _; rw [hx21n]; omega⟩, trivial⟩
       (List.pairwise_pair.mpr (by
-        show (fAt m0).toNat + 624 ≤ x21.toNat ∨ x21.toNat + 18 ≤ (fAt m0).toNat
+        show (fAt m0).toNat + 624 ≤ x21.toNat ∨ x21.toNat + 20 ≤ (fAt m0).toNat
         unfold OutStack at hso; rw [hf]; omega))
   have hal := hg.al
   have hm : Match (env1 m0 st0 x21) loopS st0 :=
@@ -124,27 +124,23 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
     eval_cnd (by omega) hL hc.x23 hc.x24
   -- the loads
   obtain ⟨hc0, hc8, hc16⟩ := bytesAt_parts hcl hcur
-  have hsl : (sibOf m0 z).length = 18 := length_bytesOf ..
+  have hsl : (sibOf m0 z).length = 20 := length_bytesOf ..
   have hsb : BytesAt st0.dmem x21 (sibOf m0 z) :=
-    hc.fr.bytesAt (bytesAt_bytesOf (Mapped.sub hmp (i := 18 * z) (k := 18) (by omega)))
+    hc.fr.bytesAt (bytesAt_bytesOf (Mapped.sub hmp (i := 20 * z) (k := 20) (by omega)))
       (by rw [hsl]; exact hso) (by rw [hsl]; omega)
   obtain ⟨hs0, hs8, hs16⟩ := bytesAt_parts hsl hsb
   have hL0 : (List.range 8).map (byteOf ((env1 m0 st0 x21).load 0 16 8)) = cur.take 8 :=
     bytes_load (by omega) (by simp [hcl]) (by rw [hbF]; exact hc0)
   have hL8 : (List.range 8).map (byteOf ((env1 m0 st0 x21).load 0 24 8)) = (cur.drop 8).take 8 :=
     bytes_load (by omega) (by simp [hcl]) (by rw [hbF]; have := hc8; rw [addr_add_addr] at this; exact this)
-  have hL16 : (List.range 2).map (byteOf ((env1 m0 st0 x21).load 0 32 2)) = cur.drop 16 :=
+  have hL16 : (List.range 4).map (byteOf ((env1 m0 st0 x21).load 0 32 4)) = cur.drop 16 :=
     bytes_load (by omega) (by simp [hcl]) (by rw [hbF]; have := hc16; rw [addr_add_addr] at this; exact this)
   have hS0 : (List.range 8).map (byteOf ((env1 m0 st0 x21).load 1 0 8)) = (sibOf m0 z).take 8 :=
     bytes_load (by omega) (by simp [hsl]) (by rw [hbS]; simpa using hs0)
   have hS8 : (List.range 8).map (byteOf ((env1 m0 st0 x21).load 1 8 8)) = ((sibOf m0 z).drop 8).take 8 :=
     bytes_load (by omega) (by simp [hsl]) (by rw [hbS]; exact hs8)
-  have hS16 : (List.range 2).map (byteOf ((env1 m0 st0 x21).load 1 16 2)) = (sibOf m0 z).drop 16 :=
+  have hS16 : (List.range 4).map (byteOf ((env1 m0 st0 x21).load 1 16 4)) = (sibOf m0 z).drop 16 :=
     bytes_load (by omega) (by simp [hsl]) (by rw [hbS]; exact hs16)
-  have hB2 : (List.range 2).map (byteOf (Sym.bytesOf ((env1 m0 st0 x21).load 0 32 2) 0 2)) =
-      cur.drop 16 := by
-    rw [← hL16]
-    exact List.map_congr_left fun t ht => byteOf_bytes2 _ (List.mem_range.mp ht)
   -- the children
   obtain ⟨f1, f2, f3, f4, f5, f6⟩ := b1_kids
   rw [after_eq run_b1] at f1 f2 f3 f4 f5 f6
@@ -159,10 +155,10 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
     unfold kidsOf
     by_cases hbit : (keyOf m0).leaf.toNat >>> z &&& 1 = 0
     · have hct : cnd.eval (env1 m0 st0 x21) = true := by rw [hcnd]; exact decide_eq_true hbit
-      simp only [vK1a, vK1b, vK1c, vK2a, vK2b, vK2c, eval_ite, hct, ↓reduceIte, Sym.eval, UnOp.apply] at p1 p2 p3 p4 p5 p6
+      simp only [vK1a, vK1b, vK1c, vK2a, vK2b, vK2c, eval_ite, hct, ↓reduceIte, Sym.eval] at p1 p2 p3 p4 p5 p6
       rw [hL0] at p1
       rw [hL8] at p2
-      rw [hB2] at p3
+      rw [hL16] at p3
       rw [hS0] at p4
       rw [hS8] at p5
       rw [hS16] at p6
@@ -170,13 +166,13 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
       exact bytesAt_kids hcl hsl p1 p2 p3 p4 p5 p6
     · have hct : cnd.eval (env1 m0 st0 x21) = false := by rw [hcnd]; exact decide_eq_false hbit
       simp only [vK1a, vK1b, vK1c, vK2a, vK2b, vK2c, eval_ite, hct, Bool.false_eq_true, ↓reduceIte,
-        Sym.eval, UnOp.apply] at p1 p2 p3 p4 p5 p6
+        Sym.eval] at p1 p2 p3 p4 p5 p6
       rw [hS0] at p1
       rw [hS8] at p2
       rw [hS16] at p3
       rw [hL0] at p4
       rw [hL8] at p5
-      rw [hB2] at p6
+      rw [hL16] at p6
       rw [ite_neg' hbit]
       exact bytesAt_kids hsl hcl p1 p2 p3 p4 p5 p6
   -- the address
@@ -223,7 +219,7 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
     rw [e6] at q6
     exact bytesAt_adrs (l := (keyOf m0).layer.toUInt8) (bt := Sphincs.be64 (keyOf m0).tree) q1 q2 q3 q4 q5 q6
       (by simp [Sphincs.be64]) (by simp [Sphincs.be32]) (by simp [Sphincs.be32])
-  have hklen : (kidsOf cur (sibOf m0 z) (keyOf m0).leaf.toNat z).length = 36 := by
+  have hklen : (kidsOf cur (sibOf m0 z) (keyOf m0).leaf.toNat z).length = 40 := by
     unfold kidsOf; split <;> simp [hcl, hsl]
   have halen : (adrsOf (keyOf m0) z).length = 22 := by
     simp [adrsOf, Sphincs.adrs, Sphincs.be32, Sphincs.be64]

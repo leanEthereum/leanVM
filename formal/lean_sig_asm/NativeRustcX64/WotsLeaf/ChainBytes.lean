@@ -11,7 +11,8 @@ public import NativeRustcX64.InlineTh.ByteNF
 `take_of_bytesAt_c`); a symbolic state that also holds a literal write the memory already has
 (`match_withLit`); the bytes a block's write leaves (`covers_c`): of a load (`bytesAt_write_load_c`),
 of a literal (`bytesAt_write_lit`), of a value (`bytesAt_write_val_c`); 16 bytes copied by two
-loads and stores (`copy16_c`); a slice of a `memcpy`'s copy (`copy_slice_c`).
+loads and stores (`copy16_c`), 20 by three (`fwCopy20`, `copy20_c`); a slice of a `memcpy`'s copy
+(`copy_slice_c`).
 -/
 
 namespace NativeRustcX64.WotsLeafProof
@@ -192,8 +193,8 @@ theorem sameOutside_region {env : Env} {S : SState} {m' : MachineData} (hm : Mat
 `a'' .. a'' + n''`** changes only those bytes. -/
 theorem written_three {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     (hwf : env.WF) (hpre : r.Pre) {n0 : Nat} (h0 : env.regions[0]? = some (r.base, n0))
-    {a n a' n' a'' n'' : Nat} (ha : a + n ≤ 2072) (ha' : a' + n' ≤ 2072)
-    (ha'' : a'' + n'' ≤ 2072)
+    {a n a' n' a'' n'' : Nat} (ha : a + n ≤ 2408) (ha' : a' + n' ≤ 2408)
+    (ha'' : a'' + n'' ≤ 2408)
     (hall : S.mem.all (fun w ↦ w.r == 0 && ((decide (a ≤ w.off) && decide (w.off + w.n ≤ a + n)) ||
       (decide (a' ≤ w.off) && decide (w.off + w.n ≤ a' + n')) ||
       (decide (a'' ≤ w.off) && decide (w.off + w.n ≤ a'' + n'')))) = true) :
@@ -251,43 +252,6 @@ theorem byteOf_trunc_zext (w : Width) (hw : w.bits ≤ 32) (x : BitVec 64) {t : 
     byteOf (UnOp.apply .trunc w (UnOp.apply (.zext w) .W32 x)) t = byteOf x t := by
   rw [byteOf_trunc w _ ht, zext_W32 w hw]
   exact NativeRustcX64.InlineTh.byteOf_ext_low w x ht
-
-/-- **A 2-byte store of the low half of an 8-byte load** (`movw`) writes its first two bytes. -/
-theorem bytesAt_write_trunc16 {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {k o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz))
-    (hle : o + 2 ≤ sz) {k' o' : Nat}
-    (hw : covers_c S.mem k o 2 (.un .trunc .W16 (.load k' o' 8)) = true) {bs : List UInt8}
-    (hlen : bs.length = 8) (h : BytesAt env.mem0 (env.base k' + BitVec.ofNat 64 o') bs) :
-    BytesAt m.dmem (b + BitVec.ofNat 64 o) (bs.take 2) := by
-  have := hm.bytesAt_write hb hle (findWrite_of_covers_c hw)
-  intro i hi
-  have hi2 : i < 2 := by simpa [hlen] using hi
-  have h1 := this i (by simp; omega)
-  simp only [List.getElem_map, List.getElem_range] at h1
-  rw [h1]
-  show some (byteOf (UnOp.apply .trunc .W16 (env.load k' o' 8)) i) = _
-  rw [byteOf_trunc .W16 _ (by simpa [Width.bytes] using hi2), byteOf_load (by omega) (by omega),
-    ← addr_add_add_c, h i (by omega)]
-  simp [List.getElem_take]
-
-/-- **A 2-byte store of a zero-extended 2-byte load.** -/
-theorem bytesAt_write_trunc16_zext {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
-    {k o : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz))
-    (hle : o + 2 ≤ sz) {k' o' : Nat}
-    (hw : covers_c S.mem k o 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load k' o' 2))) = true)
-    {bs : List UInt8} (hlen : bs.length = 2)
-    (h : BytesAt env.mem0 (env.base k' + BitVec.ofNat 64 o') bs) :
-    BytesAt m.dmem (b + BitVec.ofNat 64 o) bs := by
-  have := hm.bytesAt_write hb hle (findWrite_of_covers_c hw)
-  intro i hi
-  have hi2 : i < 2 := by omega
-  have h1 := this i (by simp; omega)
-  simp only [List.getElem_map, List.getElem_range] at h1
-  rw [h1]
-  show some (byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32 (env.load k' o' 2))) i) = _
-  rw [byteOf_trunc_zext .W16 (by decide) _ (by simpa [Width.bytes] using hi2), byteOf_load (by omega) (by omega),
-    ← addr_add_add_c, h i (by omega)]
-  rfl
 
 /-- **A 1-byte store of a zero-extended byte load.** -/
 theorem bytesAt_write_trunc8_zext {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
@@ -355,49 +319,35 @@ theorem fwVal (hm : Match (r.envS m vars ret) S m') {o n : Nat} (ho : o + n ≤ 
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (r.envS m vars ret)))) :=
   bytesAt_write_val_c hm (b := r.base) (sz := frameRegion) rfl ho hw
 
-theorem fwTrunc16 (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 2 ≤ frameRegion)
-    (hw : covers_c S.mem 0 o 2 (.un .trunc .W16 (.load 0 o' 8)) = true) {bs : List UInt8}
-    (hlen : bs.length = 8) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) (bs.take 2) :=
-  bytesAt_write_trunc16 hm (b := r.base) (sz := frameRegion) rfl ho hw hlen h
-
-theorem fwTrunc16z (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 2 ≤ frameRegion)
-    (hw : covers_c S.mem 0 o 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load 0 o' 2))) = true)
-    {bs : List UInt8} (hlen : bs.length = 2) (h : BytesAt m.dmem (r.off o') bs) :
-    BytesAt m'.dmem (r.off o) bs :=
-  bytesAt_write_trunc16_zext hm (b := r.base) (sz := frameRegion) rfl ho hw hlen h
-
 theorem fwTrunc8z (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 1 ≤ frameRegion)
     (hw : covers_c S.mem 0 o 1 (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 0 o' 1))) = true)
     {c : UInt8} (h : BytesAt m.dmem (r.off o') [c]) : BytesAt m'.dmem (r.off o) [c] :=
   bytesAt_write_trunc8_zext hm (b := r.base) (sz := frameRegion) rfl ho hw h
 
-/-- **18 bytes copied** by two 8-byte loads and a 2-byte one, or by `copy` of the three pieces. -/
-theorem fwCopy18 (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 18 ≤ frameRegion)
+/-- **20 bytes copied** by two 8-byte loads and a 4-byte one. -/
+theorem fwCopy20 (hm : Match (r.envS m vars ret) S m') {o o' : Nat} (ho : o + 20 ≤ frameRegion)
     (hw1 : covers_c S.mem 0 o 8 (.load 0 o' 8) = true)
     (hw2 : covers_c S.mem 0 (o + 8) 8 (.load 0 (o' + 8) 8) = true)
-    (hw3 : covers_c S.mem 0 (o + 16) 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load 0 (o' + 16) 2))) = true)
-    {bs : List UInt8} (hlen : bs.length = 18) (h : BytesAt m.dmem (r.off o') bs) :
+    (hw3 : covers_c S.mem 0 (o + 16) 4 (.load 0 (o' + 16) 4) = true)
+    {bs : List UInt8} (hlen : bs.length = 20) (h : BytesAt m.dmem (r.off o') bs) :
     BytesAt m'.dmem (r.off o) bs := by
   rw [← List.take_append_drop 16 bs]
-  have h1 : BytesAt m'.dmem (r.off o) (bs.take 16) := by
-    have := copy16_c hm (k := 0) (b := r.base) (sz := frameRegion) rfl (o := o) (by omega) hw1 hw2
-      (k' := 0) (o' := o') (bs := bs.take 16) (by simp [hlen]) (by
-        have := take_of_bytesAt_c h 16
-        exact this)
-    exact this
+  have h1 : BytesAt m'.dmem (r.off o) (bs.take 16) :=
+    copy16_c hm (k := 0) (b := r.base) (sz := frameRegion) rfl (o := o) (by omega) hw1 hw2
+      (k' := 0) (o' := o') (bs := bs.take 16) (by simp [hlen]) (take_of_bytesAt_c h 16)
   have h2 : BytesAt m'.dmem (r.off (o + 16)) (bs.drop 16) :=
-    fwTrunc16z hm (o := o + 16) (o' := o' + 16) (by omega) hw3 (by simp [hlen]) (by
-      have := BytesAt.slice_c h 16 18
+    fwLoad hm (o := o + 16) (o' := o' + 16) (by omega) hw3 (by simp [hlen]) (by decide) (by
+      have := BytesAt.slice_c h 16 20
       rwa [Run.off_add, List.take_of_length_le (by simp [hlen])] at this)
   exact BytesAt.cat_c h1 h2 (by simp [hlen])
 
-/-- **18 bytes copied from region `k'` into region `k`** by two 8-byte loads and a 2-byte one. -/
-theorem copy18_c {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {k : Nat}
-    {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz)) {o : Nat} (ho : o + 18 ≤ sz)
+/-- **20 bytes copied from region `k'` into region `k`** by two 8-byte loads and a 4-byte one. -/
+theorem copy20_c {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m') {k : Nat}
+    {b : BitVec 64} {sz : Nat} (hb : env.regions[k]? = some (b, sz)) {o : Nat} (ho : o + 20 ≤ sz)
     {k' o' : Nat} (hw1 : covers_c S.mem k o 8 (.load k' o' 8) = true)
     (hw2 : covers_c S.mem k (o + 8) 8 (.load k' (o' + 8) 8) = true)
-    (hw3 : covers_c S.mem k (o + 16) 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load k' (o' + 16) 2))) = true)
-    {bs : List UInt8} (hlen : bs.length = 18)
+    (hw3 : covers_c S.mem k (o + 16) 4 (.load k' (o' + 16) 4) = true)
+    {bs : List UInt8} (hlen : bs.length = 20)
     (h : BytesAt env.mem0 (env.base k' + BitVec.ofNat 64 o') bs) :
     BytesAt m'.dmem (b + BitVec.ofNat 64 o) bs := by
   rw [← List.take_append_drop 16 bs]
@@ -405,21 +355,21 @@ theorem copy18_c {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m
     copy16_c hm (k := k) hb (o := o) (by omega) hw1 hw2
       (k' := k') (o' := o') (bs := bs.take 16) (by simp [hlen]) (take_of_bytesAt_c h 16)
   have h2 : BytesAt m'.dmem (b + BitVec.ofNat 64 (o + 16)) (bs.drop 16) :=
-    bytesAt_write_trunc16_zext hm (k := k) hb (o := o + 16)
-      (by omega) (k' := k') (o' := o' + 16) hw3 (by simp [hlen]) (by
-        have := BytesAt.slice_c h 16 18
+    bytesAt_write_load_c hm (r := k) hb (o := o + 16) (by omega) (r' := k') (o' := o' + 16) hw3
+      (by simp [hlen]) (by decide) (by
+        have := BytesAt.slice_c h 16 20
         rwa [addr_add_add_c, List.take_of_length_le (by simp [hlen])] at this)
   exact BytesAt.append_c h1 (by rw [List.length_take, Nat.min_eq_left (by omega), addr_add_add_c]; exact h2)
 
-/-- **18 bytes copied from region `k'`** in the step's environment. -/
-theorem fwCopy18X (hm : Match (r.envS m vars ret) S m') {o : Nat} (ho : o + 18 ≤ frameRegion)
+/-- **20 bytes copied from region `k'`** in the step's environment. -/
+theorem fwCopy20X (hm : Match (r.envS m vars ret) S m') {o : Nat} (ho : o + 20 ≤ frameRegion)
     {k' o' : Nat} (hw1 : covers_c S.mem 0 o 8 (.load k' o' 8) = true)
     (hw2 : covers_c S.mem 0 (o + 8) 8 (.load k' (o' + 8) 8) = true)
-    (hw3 : covers_c S.mem 0 (o + 16) 2 (.un .trunc .W16 (.un (.zext .W16) .W32 (.load k' (o' + 16) 2))) = true)
-    {bs : List UInt8} (hlen : bs.length = 18)
+    (hw3 : covers_c S.mem 0 (o + 16) 4 (.load k' (o' + 16) 4) = true)
+    {bs : List UInt8} (hlen : bs.length = 20)
     (h : BytesAt (r.envS m vars ret).mem0 ((r.envS m vars ret).base k' + BitVec.ofNat 64 o') bs) :
     BytesAt m'.dmem (r.off o) bs :=
-  copy18_c hm (b := r.base) (sz := frameRegion) rfl ho hw1 hw2 hw3 hlen h
+  copy20_c hm (b := r.base) (sz := frameRegion) rfl ho hw1 hw2 hw3 hlen h
 
 /-- **A frame word loaded.** -/
 theorem loadWordS {o : Nat} {w : UInt64} (h : BytesAt m.dmem (r.off o) (wordBytes w)) :

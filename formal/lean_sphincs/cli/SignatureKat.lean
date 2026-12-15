@@ -1,14 +1,17 @@
 module
 
 public import Common.KnownAnswers
+public import LeanSphincs.Signer
+public import LeanXmss.Signer
 
 @[expose] public section
 
 /-!
-# The crates' known answers against the statement's signature schemes
+# The crates' known answers against the signature schemes
 
-`signature-kat DIR` runs the statement's signature schemes, compiled over Keccak-f[1600], on the
-crates' known answers (`DIR` is this repository's `crates`):
+`signature-kat DIR` runs the schemes' signers (`LeanSphincs/Signer.lean`, `LeanXmss/Signer.lean`)
+and the statement's verifiers, compiled over Keccak-f[1600], on the crates' known answers (`DIR` is
+this repository's `crates`):
 
 * leanSPHINCS's key generation, signer and verifier on its known answer
   (`crates/lean_sphincs/tests/lean_sphincs/known_answer.hex`, given as a second argument): the
@@ -27,7 +30,7 @@ namespace SignatureKat
 
 /-- Keccak-f[1600] as a computation of the state monad: under `Id` the compiler duplicates the pure
 bindings of the schemes' `do` blocks (each derivation recomputed at each use), so the
-cases run the statement's definitions over `StateM Unit`, whose binds it keeps. -/
+cases run the schemes' definitions over `StateM Unit`, whose binds it keeps. -/
 def keccak (state : LeanVM.Semantics.KeccakState) : StateM Unit LeanVM.Semantics.KeccakState :=
   pure (LeanVM.Semantics.keccakF1600 state)
 
@@ -111,9 +114,14 @@ def knownAnswer (path : System.FilePath) : IO Bool := do
   IO.println s!"sphincs known_answer: public key {publicKeyOk}, signature {signatureOk}, verify {verifyOk}"
   return publicKeyOk && signatureOk && verifyOk
 
-/-- leanXMSS's known answer (`known_answer`, `tests/lean_xmss/scheme.rs`): the public key of the
-seed `S_0[i] = 37 i + 11` and its signature of the message `m[i] = 7 i + 3`. The signature
-verifies, and the public parameter, the randomizer and the chain values are the signer's. -/
+/-- The leaf index of leanXMSS's known answer, which its signature holds in its first 4 bytes
+(`KNOWN_LEAF_INDEX`, `lean_xmss/src/scheme.rs`). -/
+def xmssKnownLeafIndex : LeanXmss.LeafIndex := ⟨0xA5C37E19, by decide⟩
+
+/-- leanXMSS's known answer (`known_answer`, `lean_xmss/src/scheme.rs`): the public key of the
+seed `S_0[i] = 37 i + 11` and its signature of the message `m[i] = 7 i + 3` at the leaf index
+`xmssKnownLeafIndex`. The signature holds that leaf index and verifies, and not with the index's
+first byte changed, and the public parameter, the randomizer and the chain values are the signer's. -/
 def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
   -- the constants from the file's length, as in `knownAnswer`
@@ -124,15 +132,20 @@ def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
     | IO.println "xmss known_answer: no public key"; return false
   let some signature := (hexBytes lines[1]!).bind LeanXmss.Signature.ofBytes?
     | IO.println "xmss known_answer: no signature"; return false
-  let verifyOk := Xmss.verify publicKey message signature
   let fields := signature.fields
+  let indexOk := fields.leafIndex == xmssKnownLeafIndex
+  let verifyOk := Xmss.verify publicKey message signature
+  let otherIndexRejected := match LeanXmss.Signature.ofBytes?
+      (((signature.bytes.toList.headD 0) ^^^ 1) :: signature.bytes.toList.tail) with
+    | some other => !Xmss.verify publicKey message other
+    | none => false
   let (parameter, signed) :=
     Xmss.oneTime secretKey publicKey.fields.root fields.leafIndex message
   let parameterOk := parameter == publicKey.fields.parameter
   let oneTimeOk :=
     signed == some (fields.randomizer, List.ofFn fields.chainValues)
-  IO.println s!"xmss known_answer: verify {verifyOk}, public parameter {parameterOk}, one-time signature {oneTimeOk}"
-  return verifyOk && parameterOk && oneTimeOk
+  IO.println s!"xmss known_answer: leaf index {indexOk}, verify {verifyOk}, another leaf index rejected {otherIndexRejected}, public parameter {parameterOk}, one-time signature {oneTimeOk}"
+  return indexOk && verifyOk && otherIndexRejected && parameterOk && oneTimeOk
 
 end SignatureKat
 

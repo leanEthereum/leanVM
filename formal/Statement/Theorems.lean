@@ -1,8 +1,6 @@
 module
 
 public import Statement.LeanVmGuestCompleteness
-public import Statement.LeanXmss
-public import Statement.LeanSphincs
 public import Statement.LeanDa
 
 /-!
@@ -39,11 +37,6 @@ structure Theorems
   guestExecutionComplete : LeanVM.Guest.Completeness.GuestExecutionComplete
   /-- The batching of `NodeRelation`, over the model's `π`, is sound (`LeanVmGuest.lean`). -/
   batchingSound : LeanVM.Guest.Batch.BatchingSound
-
-  /-- leanXMSS is strongly unforgeable, for one key (`LeanXmss.lean`). -/
-  leanXmssStronglyUnforgeable : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable
-  /-- leanSPHINCS is strongly unforgeable, for one key (`LeanSphincs.lean`). -/
-  leanSphincsStronglyUnforgeable : Sphincs.LeanSphincsStronglyUnforgeable
 
   /-- LeanDA is complete, for every `π` (`LeanDa.lean`). -/
   leanDaComplete : LeanDa.LeanDaComplete

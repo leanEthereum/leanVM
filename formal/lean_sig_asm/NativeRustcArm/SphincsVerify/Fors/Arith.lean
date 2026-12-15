@@ -37,7 +37,7 @@ theorem bytes_kp (x : UInt64) (hx : x.toNat < 256) :
   have e' : x.toNat.toUInt32 = x.toUInt32 := by simp
   rwa [e, e'] at this
 
-theorem bytes_leafIdx {c leaf : Nat} (hc : c < 16) (hl : leaf < 1024) :
+theorem bytes_leafIdx {c leaf : Nat} (hc : c < 17) (hl : leaf < 1024) :
     (List.range 4).map (byteOf (UnOp.apply .rev .W32 (BinOp.apply .orr .W32
       (leaf.toUInt64).toBitVec (UnOp.apply (.shift .LSL 10) .W32 (BitVec.ofNat 64 c))))) =
       be32 ((c <<< 10) + leaf).toUInt32 := by
@@ -96,7 +96,7 @@ theorem bytes_height (z : Nat) :
   omega
 
 /-- A node's index word. -/
-theorem bytes_index {c z leaf : Nat} (hc : c < 16) (hz : z < 10) (hl : leaf < 1024) :
+theorem bytes_index {c z leaf : Nat} (hc : c < 17) (hz : z < 10) (hl : leaf < 1024) :
     (List.range 4).map (byteOf (UnOp.apply .rev .W32 (BinOp.apply .orr .W32
       (BinOp.apply .lslv .W32 (BitVec.ofNat 64 c) (BinOp.apply .sub .W32 (BitVec.ofNat 64 9)
         (UnOp.apply .trunc .W32 (BitVec.ofNat 64 z))))
@@ -119,7 +119,7 @@ theorem bytes_index {c z leaf : Nat} (hc : c < 16) (hz : z < 10) (hl : leaf < 10
     have h9 : 2 ^ (9 - z) ≤ 2 ^ 9 := Nat.pow_le_pow_right (by omega) (by omega)
     rw [show (9 - z) % 2 ^ 64 % 2 ^ 32 % 32 = 9 - z by omega,
       show c % 2 ^ 64 % 2 ^ 32 = c by omega, Nat.shiftLeft_eq]
-    have := Nat.mul_le_mul (show c ≤ 15 by omega) h9
+    have := Nat.mul_le_mul (show c ≤ 16 by omega) h9
     have : c * 2 ^ (9 - z) < 2 ^ 32 := by omega
     rw [Nat.mod_eq_of_lt this, Nat.mod_eq_of_lt (by omega)]
   have hB : (UnOp.apply .trunc .W32 (UnOp.apply (.ubfm 1 63) .W64 (BinOp.apply .lsrv .W64
@@ -137,7 +137,7 @@ theorem bytes_index {c z leaf : Nat} (hc : c < 16) (hz : z < 10) (hl : leaf < 10
       Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
   rw [orr32_toNat, hA, hB]
   have h9 : 2 ^ (9 - z) ≤ 2 ^ 9 := Nat.pow_le_pow_right (by omega) (by omega)
-  have := Nat.mul_le_mul (show c ≤ 15 by omega) h9
+  have := Nat.mul_le_mul (show c ≤ 16 by omega) h9
   have hd : leaf / 2 ^ (z + 1) ≤ leaf := Nat.div_le_self _ _
   have hlt : leaf / 2 ^ (z + 1) < 2 ^ (9 - z) := by
     rw [Nat.div_lt_iff_lt_mul (by positivity), ← Nat.pow_add]
@@ -146,6 +146,20 @@ theorem bytes_index {c z leaf : Nat} (hc : c < 16) (hz : z < 10) (hl : leaf < 10
     Nat.mod_eq_of_lt (by omega : leaf / 2 ^ (z + 1) < 2 ^ 32),
     show 10 - (z + 1) = 9 - z by omega, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow,
     ← Nat.shiftLeft_eq, Nat.shiftLeft_add_eq_or_of_lt hlt, Nat.shiftLeft_eq]
+
+/-- The key pair's word keeps its value through a 32-bit move. -/
+theorem trunc_kp (x : UInt64) (hx : x.toNat < 256) :
+    UnOp.apply .trunc .W32 (x <<< 24).toBitVec = (x <<< 24).toBitVec := by
+  apply BitVec.eq_of_toNat_eq
+  have e : (x <<< 24).toBitVec.toNat = x.toNat * 2 ^ 24 := by
+    rw [UInt64.toBitVec_shiftLeft, show UInt64.toBitVec 24 % 64 = 24#64 by decide,
+      BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    simp only [BitVec.toNat_ofNat]
+    show x.toNat * 2 ^ (24 % 2 ^ 64) % 2 ^ 64 = _
+    rw [show 24 % 2 ^ 64 = 24 from rfl]
+    exact Nat.mod_eq_of_lt (by omega)
+  simp only [UnOp.apply, Sym.low_W32, Sym.ext_W32, BitVec.toNat_setWidth, e]
+  omega
 
 /-- The memory extension of the index `8 c`. -/
 theorem memExt3_toNat {c : Nat} (hc : c < 2 ^ 60) :

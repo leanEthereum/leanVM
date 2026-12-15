@@ -1,17 +1,17 @@
-# Machine-code proofs of the leanSPHINCS and leanXMSS verifiers
+# Machine-code proofs of the leanXMSS and leanSPHINCS verifiers
 
-`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
+`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes, and the same of the leanXMSS verifier `xmss_verify` against `LeanXmss.verifyWithKeccak` (its account in `TCB.md`'s leanXMSS section). The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
 ## Statements
 
-The statement files of leanSPHINCS are in `SphincsAsm/Statement/`, and those of leanXMSS in `XmssAsm/Statement/` ("leanXMSS's verifier", below). They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
+The statement files are in `SphincsAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
 
 | File | Defines |
 | --- | --- |
 | `Decode.lean` | `pkSize`, `msgSize`, `sigSize` |
-| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 5646 are in `Decode.lean` |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 40, `msgSize` 40 and `sigSize` 6772 are in `Decode.lean` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
 Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` label `roundConstantsLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
@@ -49,9 +49,9 @@ The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms 
 
 ## leanXMSS's verifier
 
-`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 36-byte key, the 36-byte message and the 1894-byte signature returns `LeanXmss.verifyWithKeccak` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume `RetOutside`, as the leanSPHINCS ones do: the return address in X30 is at no directive of the functions the call runs.
+`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 40-byte key, the 40-byte message and the 2264-byte signature (the leaf index at its start) returns `LeanXmss.verifyWithKeccak` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume `RetOutside`, as the leanSPHINCS ones do: the return address in X30 is at no directive of the functions the call runs.
 
-`xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`.
+`xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`: `wrapperStackSize` is 7344 on x86-64 and 7216 on AArch64.
 
 `XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined mode` for every wrapper mode (`XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts against `xmss{X64,Arm}ElfSpecFor mode`, the conclusions of `VerifyConfined` and of the confined theorems of the wrappers of `mode` hold. `XmssAsm/Witness/{X64,Arm}.lean` (library `XmssAsmWitness`) show that the hypotheses of `VerifyCorrect` and of the wrappers' theorems hold together on the layout of a linked library with both wrappers, on each architecture. `check-linked-elf-xmss-{x64,arm}` (`--wrappers all|bool|checked|none`, `all` without the option) accept linked files of each architecture, without and with the wrappers (`run/xmss-check.sh`).
 
@@ -77,11 +77,11 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | Part | Where | Role |
 | --- | --- | --- |
 | Statement files and their closure | above | say what is proved; read, not proved |
-| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean`; `formal/Statement/LeanXmss.lean`, `XmssAsm/Statement/Sizes.lean` | `Sphincs.verifyWithKeccak`, `LeanXmss.verifyWithKeccak`, each scheme's `checkedErrorCode` |
+| Specification | `formal/Statement/LeanSphincs.lean`, `Native/Sphincs/Layout.lean` | `Sphincs.verifyWithKeccak`, `checkedErrorCode` |
 | Assembly ingestion | `formal/elf/RustcIngest/` (Lean meta code, about 1,100 lines: `wc -l formal/elf/RustcIngest/*.lean`) | turns `rustc/asm/*.s` into the Kraken programs during elaboration |
 | Kraken's parsers and printers | `Kraken/{X64,AArch64}/Parser*` in the pinned Kraken (about 6,000 lines without tests) | the parsers turn assembly text into `Program` values, through `implemented_by` an `unsafe` function; `rustc/ingest/faithful.sh` uses the printers |
 | Kraken's semantics | `Kraken/{X64,AArch64}/Semantics.lean` in the pinned Kraken | `step1`, the meaning of each instruction |
-| Linked-ELF checkers | `cli/CheckLinkedElf{X64,Arm,XmssX64,XmssArm}.lean`, `formal/elf/Elf/Binary/`, `formal/elf/Elf/{X64,Arm}/BinaryBridge.lean` | compiled Lean that checks a linked file against the proved programs; checked by tests, not proved |
+| Linked-ELF checkers | `cli/CheckLinkedElf{X64,Arm}.lean`, `formal/elf/Elf/Binary/`, `formal/elf/Elf/{X64,Arm}/BinaryBridge.lean` | compiled Lean that checks a linked file against the proved programs; checked by tests, not proved |
 | Lean kernel, compiler, runtime | the toolchain | check the theorems; run the checkers |
 
 ## What is proved: one configuration

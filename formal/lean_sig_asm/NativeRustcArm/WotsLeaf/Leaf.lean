@@ -46,11 +46,11 @@ theorem leaf_spec : LeafSpec := by
   rcases st6 with ⟨d6, p6⟩
   dsimp only at pc6
   subst pc6
-  have hDl : (Keccak.hashBytes (([] ++ bytesOf m0.dmem (seedA m0) 18 ++
+  have hDl : (Keccak.hashBytes (([] ++ bytesOf m0.dmem (seedA m0) 20 ++
       (keyOfMem m0.dmem (keyA m0)).adrs 1 0 0) ++ E)).length = 32 := length_hashBytes _
   refine Eventually.mono (stage41 hp hpre L6 x6 D6 hDl) fun st ⟨pc, ep, out⟩ ↦ ⟨pc, ep, ?_⟩
-  have e : ([] ++ bytesOf m0.dmem (seedA m0) 18 ++ (keyOfMem m0.dmem (keyA m0)).adrs 1 0 0) ++ E =
-      bytesOf m0.dmem (seedA m0) 18 ++ (keyOfMem m0.dmem (keyA m0)).adrs 1 0 0 ++ E := by simp
+  have e : ([] ++ bytesOf m0.dmem (seedA m0) 20 ++ (keyOfMem m0.dmem (keyA m0)).adrs 1 0 0) ++ E =
+      bytesOf m0.dmem (seedA m0) 20 ++ (keyOfMem m0.dmem (keyA m0)).adrs 1 0 0 ++ E := by simp
   rw [e] at out
   exact out
 

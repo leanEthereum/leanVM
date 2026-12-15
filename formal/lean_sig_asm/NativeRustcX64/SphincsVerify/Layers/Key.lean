@@ -7,10 +7,9 @@ public import NativeRustc.Sphincs.SigMem
 /-!
 # The layers' keys
 
-`idx_lt`: the digest's index is below `2 ^ 28`. `key0_eq`, `key1_eq`, `key2_eq`: the three layers'
+`idx_lt`: the digest's index is below `2 ^ 30`. `key0_eq`, `key1_eq`, `key2_eq`: the three layers'
 keys (`OtsKey.ofIndex`) as the fields the layers' blocks compute from the index's words, for the
-heights 5, 5, 18. `keyBytes`: an `OtsKey` as its struct in memory, and `keyOfMem_eq`: those bytes
-read back. The 32-bit operations of the blocks (`shr5_toNat`, `and31_toNat`, `shr10_toNat`,
+heights 5, 5, 20. The 32-bit operations of the blocks (`shr5_toNat`, `and31_toNat`, `shr10_toNat`,
 `trunc32_toNat`) and the low bytes of a value as a `u32`'s (`low4_of_toNat`).
 -/
 
@@ -20,7 +19,7 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 
 public section
 
-theorem digestInt23_lt (b : List UInt8) : (digestInt b 23).toNat < 2 ^ 23 := by
+theorem digestInt25_lt (b : List UInt8) : (digestInt b 25).toNat < 2 ^ 25 := by
   unfold digestInt
   rw [UInt64.toNat_and]
   exact lt_of_le_of_lt Nat.and_le_right (by decide)
@@ -30,13 +29,13 @@ theorem digestInt5_lt (b : List UInt8) : (digestInt b 5).toNat < 2 ^ 5 := by
   rw [UInt64.toNat_and]
   exact lt_of_le_of_lt Nat.and_le_right (by decide)
 
-/-- **The index** is below `2 ^ 28`: a 23-bit tree and a 5-bit leaf. -/
-theorem idx_lt (r : Run) : r.idx.toNat < 2 ^ 28 := by
+/-- **The index** is below `2 ^ 30`: a 25-bit tree and a 5-bit leaf. -/
+theorem idx_lt (r : Run) : r.idx.toNat < 2 ^ 30 := by
   unfold Run.idx Run.digest messageDigest digestFields
   simp only
   rw [UInt64.toNat_or, UInt64.toNat_shiftLeft]
-  have h1 := digestInt23_lt (slice (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) 20 3)
-  have h2 := digestInt5_lt (slice (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) 23 1)
+  have h1 := digestInt25_lt (slice (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) 22 4)
+  have h2 := digestInt5_lt (slice (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) 26 1)
   refine Nat.or_lt_two_pow ?_ (by omega)
   simp only [show (5 : UInt64).toNat = 5 from rfl, Nat.shiftLeft_eq, Nat.reduceMod]
   omega
@@ -62,8 +61,8 @@ theorem key1_eq (idx : UInt64) :
 
 theorem key2_eq (idx : UInt64) :
     OtsKey.ofIndex 2 idx =
-      ⟨2, (idx >>> 10) >>> 18, ((idx >>> 10) &&& 262143).toUInt32⟩ := by
-  have h : ((1 : UInt64) <<< (18 : Nat).toUInt64) - 1 = 262143 := by decide
+      ⟨2, (idx >>> 10) >>> 20, ((idx >>> 10) &&& 1048575).toUInt32⟩ := by
+  have h : ((1 : UInt64) <<< (20 : Nat).toUInt64) - 1 = 1048575 := by decide
   simp only [OtsKey.ofIndex, layerHeights, List.getD_cons_succ, List.getD_cons_zero,
     List.take_succ_cons, List.take_zero, List.sum_cons, List.sum_nil, Nat.toUInt64_eq, h]
   rfl

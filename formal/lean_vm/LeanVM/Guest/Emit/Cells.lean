@@ -80,10 +80,11 @@ def lanesTake (r : List ℕ → ℕ → Bool) (cs : List ℕ) : ℕ → ℕ → 
       (andK (Nat.blt 0 n) (andK (Nat.beq (Nat.mod L 65536) c) (ih (Nat.sub k 1) (Nat.sub n 1) (Nat.div L 65536))))
       (andK (Nat.beq L 0) (r (c :: cs) n)) (Nat.beq k 0)) cs
 
-/-- The chunks `Ls` hold the cells `cs`, 1024 a chunk, and `cs` has fewer than `n` entries. -/
+/-- The chunks `Ls` hold the cells `cs`, 1024 a chunk, and `cs` has fewer than `n` entries. The count `n` is
+evaluated at each chunk (`nseqK`): a term, it would nest one subtraction deeper at each of the cells. -/
 def chunksOk (Ls : List ℕ) : List ℕ → ℕ → Bool :=
   List.rec (motive := fun _ ↦ List ℕ → ℕ → Bool) (fun cs n ↦ andK (Nat.blt 0 n) cs.isEmpty)
-    (fun L _ ih cs n ↦ lanesTake ih cs 1024 n L) Ls
+    (fun L _ ih cs n ↦ nseqK n fun n ↦ lanesTake ih cs 1024 n L) Ls
 
 /-- **The chunks `Ls` hold the cells `l`**, within `2 ^ indexDepth` entries. -/
 def lanesOk (Ls l : List ℕ) : Bool := chunksOk Ls l 1048576
@@ -136,6 +137,8 @@ theorem chunksOk_spec : ∀ {Ls cs : List ℕ} {n : ℕ}, chunksOk Ls cs n = tru
     obtain ⟨hn, rfl⟩ := h
     exact ⟨hn, fun i ↦ by simp⟩
   | L :: Ls, cs, n, h => by
+    change nseqK n (fun n ↦ lanesTake (chunksOk Ls) cs 1024 n L) = true at h
+    rw [nseqK_eq] at h
     obtain ⟨hg, hm, hr⟩ := lanesTake_spec (r := chunksOk Ls) h
     obtain ⟨hl, hg'⟩ := chunksOk_spec hr
     refine ⟨by rw [List.length_drop] at hl; omega, fun i ↦ ?_⟩

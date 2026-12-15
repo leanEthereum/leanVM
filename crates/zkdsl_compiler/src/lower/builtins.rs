@@ -20,8 +20,7 @@ impl FnLower<'_> {
     /// them, 64 bytes without `tail` and 128 with). A cell wholly past `len` must be a literal
     /// zero; the bytes past `len` in the cell where the message ends must be zero, unchecked.
     ///
-    /// A 2-cell `out` receives the digest and a 1-cell `out` its first cell (write-once: a pre-written `out` asserts
-    /// it).
+    /// A 2-cell `out` receives the digest (write-once: a pre-written `out` asserts it).
     ///
     /// `state=` is the Fiat-Shamir duplex step in overwrite mode instead, with no padding: the eight message cells
     /// are lanes `0..16`, and lanes `16..25` are the state's (its cells 8 to 12), `state` a 13-cell run or a pointer
@@ -44,7 +43,7 @@ impl FnLower<'_> {
             let out = self.keccak_out(&args[2], true);
             let (m, tail, b8) = self.block_operands(&cells);
             let flags = KeccakFlags {
-                out_all: true,
+                state: true,
                 ..KeccakFlags::default()
             };
             let zero = self.keccak_zero_run();
@@ -68,21 +67,24 @@ impl FnLower<'_> {
 
     /// `keccak_row(cells, out, cap=, x0=, x1=, <flags>)`: one `KECCAK` with every operand named, no padding added.
     /// `cells` is a list of the nine message cells (a literal `0` the shared zero cell), the 5th to 8th read as a run;
-    /// `out` the stack run the flags write (`KeccakFlags::written`: 13, 2 or 1 cells); `cap` the four capacity cells, a
-    /// run (the shared zero run by default); `x0` and `x1` the value slots ([`Self::value_slot`]). The flags are
-    /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `out_two`, `out_all`, `val` (0 or 1) and
-    /// `place=o` (an even byte offset below 16); they must form a bytecode word the verifier accepts.
+    /// `out` the stack run the flags write (`KeccakFlags::written`: the state's 13 cells, its first 2, or a placed
+    /// write's 2 or 3); `cap` the four capacity cells, a run (the shared zero run by default); `x0` and `x1` the value
+    /// slots ([`Self::value_slot`]), given only under `val`, since without it both read zero. The flags are
+    /// `isa::KeccakFlags`'s, compile-time keywords: `odd`, `out_odd`, `val`, `state`, `two` (0 or 1) and `place=o` (an
+    /// even byte offset below 16); they must form a bytecode word the verifier accepts. Under `val` the message cells
+    /// 3 and 4, wholly value bytes, must read zero: each is a literal `0` or a frame cell a literal zero was stored
+    /// into earlier in the function, in any branch ([`FnLower::zero_cells`], flow-insensitive).
     fn lower_keccak_row(&mut self, args: &[Expr]) {
-        const BITS: [&str; 5] = ["odd", "out_odd", "out_two", "out_all", "val"];
+        const BITS: [&str; 5] = ["odd", "out_odd", "val", "state", "two"];
         let allowed: Vec<&str> = ["cap", "x0", "x1", "place"].into_iter().chain(BITS).collect();
         let kwargs = self.keccak_kwargs(args, "keccak_row", &["cells", "out"], &allowed);
         let bit = |key: &str| self.keccak_int(&kwargs, key, 1) == Some(1);
         let flags = KeccakFlags {
             in_odd: bit("odd"),
             out_odd: bit("out_odd"),
-            out_two: bit("out_two"),
-            out_all: bit("out_all"),
             val: bit("val"),
+            state: bit("state"),
+            two: bit("two"),
             place: self.keccak_int(&kwargs, "place", u128::from(u8::MAX)).map(|v| v as u8),
         };
         if flags.word().is_none() {
@@ -95,6 +97,22 @@ impl FnLower<'_> {
             self.fail(format!(
                 "keccak_row reads {BLOCK_CELLS} message cells, got {}",
                 cells.len()
+            ))
+        }
+        if flags.val {
+            for c in VALUE_CELLS {
+                if let SpongeCell::Cell(o) = cells[c]
+                    && !self.zero_cells.contains(&o)
+                {
+                    self.fail(format!(
+                        "keccak_row val=1 reads message cell {c} as value bytes, so it must hold zero: a literal 0 or \
+                         a frame cell a literal 0 was stored into"
+                    ))
+                }
+            }
+        } else if let Some(key) = ["x0", "x1"].into_iter().find(|k| kwargs.contains_key(k)) {
+            self.fail(format!(
+                "keccak_row {key}= is read only under val=1: without it both value slots must hold zero"
             ))
         }
         let (m, tail, b8) = self.block_operands(&cells);
@@ -284,13 +302,7 @@ impl FnLower<'_> {
     /// Where a `keccak` writes: the stack run the instruction targets, the output cells it writes there (the ones
     /// the destination holds), and what to copy out of it afterwards. `state`: the 13-cell state.
     fn keccak_out(&mut self, e: &Expr, state: bool) -> KeccakOut {
-        let want = |len: u32| {
-            if state {
-                len == STATE_CELLS
-            } else {
-                len == 1 || len == 2
-            }
-        };
+        let want = |len: u32| len == if state { STATE_CELLS } else { 2 };
         match self.cell_run(e) {
             CellRun::Stack { base, len } if want(len) => KeccakOut {
                 run: base,
@@ -303,7 +315,7 @@ impl FnLower<'_> {
                 heap: Some((ptr, lo)),
             },
             _ if state => self.fail(format!("a keccak state is written to a {STATE_CELLS}-cell run")),
-            _ => self.fail("a keccak destination is a 2-cell run (the digest) or a 1-cell run (its first cell)"),
+            _ => self.fail("a keccak destination is a 2-cell run (the digest)"),
         }
     }
 
@@ -373,21 +385,17 @@ impl FnLower<'_> {
                 Some(st) => self.block_operands_into(block, st),
             };
             let cap = state.map_or_else(|| self.keccak_zero_run(), |st| st + BLOCK_CELLS);
-            let mut flags = KeccakFlags {
+            // Each block but the last writes the whole state, the next one's input. The last writes the caller's
+            // 13-cell `out` (a state) or 2-cell `out` (the digest).
+            let state_out = !last || out.cells == STATE_CELLS;
+            let flags = KeccakFlags {
                 in_odd: k % 2 == 1,
+                out_odd: !last && k % 2 == 0,
+                state: state_out,
+                two: !state_out,
                 ..KeccakFlags::default()
             };
-            let c = if !last {
-                flags.out_all = true;
-                flags.out_odd = k % 2 == 0;
-                self.alloc_stack(STATE_CELLS)
-            } else if final_len.is_none() {
-                flags.out_all = true;
-                out.run
-            } else {
-                flags.out_two = out.cells == 2;
-                out.run
-            };
+            let c = if last { out.run } else { self.alloc_stack(STATE_CELLS) };
             let zero = self.keccak_zero_run();
             self.emit_keccak(LOp::Keccak {
                 m,
@@ -782,6 +790,11 @@ const STATE_CELLS: u32 = isa::STATE_CELLS as u32;
 const CAP_CELLS: u32 = isa::CAP_CELLS as u32;
 /// The rate cells of a state, the nine a block covers.
 const BLOCK_CELLS: u32 = isa::RATE_CELLS as u32;
+/// The message cells that hold only value bytes under `val`, an even row's cell `c` being input bytes `16c..16c + 16`.
+const VALUE_CELLS: std::ops::Range<usize> = {
+    use verifier::keccak::{VALUE_AT, VALUE_BYTES};
+    VALUE_AT[0].div_ceil(16)..(VALUE_AT[1] + VALUE_BYTES) / 16
+};
 /// Bytes a block absorbs.
 const RATE: usize = keccak256::RATE;
 /// The largest `nbits` a `hint_decompose_*_exponent` accepts. The prover finds the exponent by a baby-step giant-step
@@ -803,7 +816,7 @@ fn keccak_pad_value() -> F192 {
 struct KeccakOut {
     /// The output run's first cell, where the instruction writes.
     run: Off,
-    /// The cells the destination holds: one or two of the digest's, or a state's thirteen.
+    /// The cells the destination holds: the digest's two, or a state's thirteen.
     cells: u32,
     /// Where the cells are copied to, `(ptr, lo)`, for a heap destination.
     heap: Option<(Off, u32)>,

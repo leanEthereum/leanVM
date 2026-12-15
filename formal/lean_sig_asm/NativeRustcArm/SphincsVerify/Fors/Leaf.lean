@@ -5,11 +5,12 @@ public import NativeRustcArm.SphincsVerify.Fors.Arith
 public import NativeRustcArm.SphincsVerify.Fors.Open
 
 /-!
-# A tree's leaf (`b32` to `b37`)
+# A tree's leaf (`b33` to `b38`)
 
-From the loop's head: the leaf's address built at `13520` and hasher A cleared (`b32`, `memset`),
-the seed, the address and the secret absorbed (`b33` to `b35`, `update`), the leaf hashed
-(`b36`, `finalize`).
+From the loop's head: the leaf's index saved at `64`, the leaf's address built at `15256` and hasher
+A cleared (`b33`, `memset`), the seed, the address and the secret absorbed (`b34` to `b36`,
+`update`, the opening's address saved at `56`), the leaf hashed (`b37`, `finalize`), the node loop's
+height set (`b38`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Fors
@@ -24,8 +25,8 @@ variable {r : Run} [Host]
 
 omit [Host] in
 /-- Tree `c`'s leaf word, read from the leaves. -/
-theorem leaf_word {c : Nat} {m : MachineData} (h : Ex r c m) (hc : c < 16) :
-    BytesAt m.dmem (r.off (12232 + 8 * c)) (wordBytes (r.leafOf c).toUInt64) := by
+theorem leaf_word {c : Nat} {m : MachineData} (h : Ex r c m) (hc : c < 17) :
+    BytesAt m.dmem (r.off (14464 + 8 * c)) (wordBytes (r.leafOf c).toUInt64) := by
   have h1 := bytesAt_slice' h.leaves (8 * c) 8
   have hl := r.leaves_length
   have e : ((wordsBytes (r.leaves.map Nat.toUInt64)).drop (8 * c)).take 8 =
@@ -43,209 +44,221 @@ theorem leaf_word {c : Nat} {m : MachineData} (h : Ex r c m) (hc : c < 16) :
   rw [e] at h1
   exact h1
 
-/-- **Tree `c`'s head and the leaf's address** (`b32` and `memset`): from `Head`, `LeafSt` with
-hasher A cleared at `b33`. -/
+/-- **Tree `c`'s head and the leaf's address** (`b33` and `memset`): from `Head`, `LeafSt` with
+hasher A cleared at `b34`. -/
 theorem leaf_s1 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : Head r c m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b33Offset ∧ LeafSt r c [] st.data) ⟨m, r.pc b32Offset⟩ := by
-  obtain ⟨hK, hE, hc16, hR⟩ := h
-  obtain ⟨h8, h9, h10, h11, h13, h17, h19, h20, h23, h25, h28⟩ := hR
-  have hk : KnownOK r m [(.X13, .ptr 0 12232), (.X23, .ptr 0 13520), (.X8, .lit 198),
-      (.X11, .ptr 0 288), (.X9, .lit 3)] :=
-    knownOK_ptr h13 (knownOK_ptr h23 (knownOK_lit h8 (knownOK_ptr h11 (knownOK_lit h9
-      (knownOK_nil m)))))
-  have hbs : r.BoundOK m [(.reg .X20, 16)] := by
+      (fun st ↦ st.pc = r.pc b34Offset ∧ LeafSt r c [] st.data) ⟨m, r.pc b33Offset⟩ := by
+  obtain ⟨hK, hE, hc17, hR⟩ := h
+  obtain ⟨h9, h19, h20, h21, h22, h23, h24, h25, h26⟩ := hR
+  have hk : KnownOK r m [(.X25, .ptr 0 14464), (.X21, .ptr 0 15256), (.X9, .lit 220),
+      (.X26, .lit 3)] :=
+    knownOK_ptr h25 (knownOK_ptr h21 (knownOK_lit h9 (knownOK_lit h26 (knownOK_nil m))))
+  have hbs : r.BoundOK m [(.reg .X19, 17)] := by
     refine ⟨?_, trivial⟩
-    show (m.regs.getXReg .X20).toBitVec.toNat < 16
-    rw [h20, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    exact hc16
-  have hleafx : (Sym.loadx 0 12232 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval
+    show (m.regs.getXReg .X19).toBitVec.toNat < 17
+    rw [h19, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    exact hc17
+  have hleafx : (Sym.loadx 0 14464 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X19)) 8).eval
       (r.env m) = (r.leafOf c).toUInt64.toBitVec := by
-    show (r.env m).load 0 (12232 + (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64
-      (m.regs.getXReg .X20).toBitVec).toNat) 8 = _
-    rw [h20, memExt3_toNat (by omega)]
-    exact r.load_word (leaf_word hE hc16)
-  have hleaf := r.leafOf_lt hc16
-  refine Run.memsetCallG r hp hpre hc b32_in_code b32_next
-    (k := [(.X13, .ptr 0 12232), (.X23, .ptr 0 13520), (.X8, .lit 198), (.X11, .ptr 0 288),
-      (.X9, .lit 3)]) (bs := [(.reg .X20, 16)]) (ws := []) run_b32 (by decide) hK hk hbs
+    show (r.env m).load 0 (14464 + (UnOp.apply (.memExtend ⟨.UXTX, .E3⟩) .W64
+      (m.regs.getXReg .X19).toBitVec).toNat) 8 = _
+    rw [h19, memExt3_toNat (by omega)]
+    exact r.load_word (leaf_word hE hc17)
+  have hleaf := r.leafOf_lt hc17
+  have h23' : BeIn r m .X23 := h23
+  refine Run.memsetCallG r hp hpre hc b33_in_code b33_next
+    (k := [(.X25, .ptr 0 14464), (.X21, .ptr 0 15256), (.X9, .lit 220), (.X26, .lit 3)])
+    (bs := [(.reg .X19, 17)]) (ws := []) run_b33 (by decide) hK hk hbs
     (r.litOK_nil m) (by rfl) (by rfl) (by rfl) (by unfold Scratch; decide) ?_
   intro m₁ hm₁ hK₁ hkb m₂ hK₂ hS hkc hz
   have hOut : Out r m m₂ :=
     (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
-  have hr26 : Run.RegIs m₁ .X26 (BitVec.ofNat 64 (r.leafOf c)) := by
+  have hr25 : Run.RegIs m₁ .X25 (r.off (732 + 220 * c)) := by
     unfold Run.RegIs
-    rw [hm₁.regs .X26 _ rfl, hleafx]
-    rfl
-  have hr22 : Run.RegIs m₁ .X22 (r.off (288 + 198 * c)) := by
-    unfold Run.RegIs
-    rw [hm₁.regs .X22 _ rfl]
-    show BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X20).eval (r.env m))
-      (BitVec.ofNat 64 198)) (r.base + BitVec.ofNat 64 288) = _
-    rw [eval_reg, h20]
-    exact bv_row' r.base c 288 198
-  have hadrs : BytesAt m₁.dmem (r.off 13520) (r.leafAdrs c) := by
+    rw [hm₁.regs .X25 _ rfl]
+    show BinOp.apply .add .W64 (BinOp.apply .mul .W64 ((Sym.reg .X19).eval (r.env m))
+      (BitVec.ofNat 64 220)) ((r.env m).load 0 48 8) = _
+    rw [eval_reg, h19, r.load_word hE.words.2]
+    exact bv_row' r.base c 732 220
+  have hw64 : r.WordAt m₁ 64 (r.leafOf c).toUInt64 := by
+    refine r.write_bytes hm₁ (o := 64) (n := 8)
+      (v := Sym.loadx 0 14464 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X19)) 8) (by omega)
+      (by decide) ?_
+    rw [hleafx]
+    exact bytes_word _
+  have hadrs : BytesAt m₁.dmem (r.off 15256) (r.leafAdrs c) := by
     rw [Run.leafAdrs, r.forsNodeAdrs_eq']
     refine bytesAt_cat (n := 1) rfl ?_ (bytesAt_cat (n := 8) (length_be64' _) ?_
       (bytesAt_cat (n := 1) rfl ?_ (bytesAt_cat (n := 4) rfl ?_ (bytesAt_cat (n := 4) rfl ?_ ?_))))
-    · exact r.write_bytes hm₁ (o := 13520) (n := 1) (v := .lit 0) (by omega) (by decide)
+    · exact r.write_bytes hm₁ (o := 15256) (n := 1) (v := .lit 0) (by omega) (by decide)
         (by show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0]; decide)
-    · refine write_reg hm₁ (o := 13520 + 1) (n := 8) (x := .X17) (by omega) (by decide) ?_
-      exact (bytes_word _).trans h17
-    · exact r.write_bytes hm₁ (o := 13520 + 1 + 8) (n := 1) (v := .lit 3) (by omega) (by decide)
+    · refine write_reg hm₁ (o := 15256 + 1) (n := 8) (x := .X23) (by omega) (by decide) ?_
+      exact (bytes_word _).trans h23
+    · exact r.write_bytes hm₁ (o := 15256 + 1 + 8) (n := 1) (v := .lit 3) (by omega) (by decide)
         (by show (List.range 1).map (byteOf (BitVec.ofNat 64 3)) = [3]; decide)
-    · refine write_reg hm₁ (o := 13520 + 1 + 8 + 1) (n := 4) (x := .X10) (by omega) (by decide) ?_
-      rw [h10]
+    · refine write_reg hm₁ (o := 15256 + 1 + 8 + 1) (n := 4) (x := .X22) (by omega) (by decide) ?_
+      rw [h22]
       exact bytes_kp _ r.leaf0_lt_byte
-    · exact r.write_bytes hm₁ (o := 13520 + 1 + 8 + 1 + 4) (n := 4) (v := .lit 0) (by omega)
+    · exact r.write_bytes hm₁ (o := 15256 + 1 + 8 + 1 + 4) (n := 4) (v := .lit 0) (by omega)
         (by decide) (by show (List.range 4).map (byteOf (BitVec.ofNat 64 0)) = be32 (Nat.toUInt32 0); decide)
     · have hv : (List.range 4).map (byteOf ((Sym.un .rev .W32 (Sym.bin .orr .W32
-          (Sym.loadx 0 12232 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8)
-          (.un (.shift .LSL 10) .W32 (.reg .X20)))).eval (r.env m))) =
+          (Sym.loadx 0 14464 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X19)) 8)
+          (.un (.shift .LSL 10) .W32 (.reg .X19)))).eval (r.env m))) =
           be32 ((c <<< (10 - 0)) + r.leafOf c).toUInt32 := by
         show (List.range 4).map (byteOf (UnOp.apply .rev .W32 (BinOp.apply .orr .W32
-          ((Sym.loadx 0 12232 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X20)) 8).eval (r.env m))
-          (UnOp.apply (.shift .LSL 10) .W32 ((Sym.reg .X20).eval (r.env m)))))) = _
-        rw [hleafx, eval_reg, h20]
-        exact bytes_leafIdx hc16 hleaf
-      exact r.write_bytes hm₁ (o := 13520 + 1 + 8 + 1 + 4 + 4) (n := 4) (v := _) (by omega)
+          ((Sym.loadx 0 14464 (.un (.memExtend ⟨.UXTX, .E3⟩) .W64 (.reg .X19)) 8).eval (r.env m))
+          (UnOp.apply (.shift .LSL 10) .W32 ((Sym.reg .X19).eval (r.env m)))))) = _
+        rw [hleafx, eval_reg, h19]
+        exact bytes_leafIdx hc17 hleaf
+      exact r.write_bytes hm₁ (o := 15256 + 1 + 8 + 1 + 4 + 4) (n := 4) (v := _) (by omega)
         (by intro i hi; interval_cases i <;> rfl) hv
-  refine .done _ ⟨rfl, hK₂, hE.of_out hOut, hc16, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  refine .done _ ⟨rfl, hK₂, hE.of_out hOut, hc17,
+    ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h20)
+  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h24)
   · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h19)
   · exact regIs_of_saved hS (by decide) (regIs_ptr hm₁ rfl)
-  · exact regIs_of_saved hS (by decide) hr26
-  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h28)
-  · exact regIs_of_saved hS (by decide) hr22
-  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h20)
-  · exact regIs_of_saved hS (by decide) (regIs_ptr hm₁ rfl)
-  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h25)
+  · exact regIs_of_saved hS (by decide) (regIs_keep hm₁ rfl h22)
+  · exact BeIn.of_saved hS (by decide) (BeIn.keep (r := r) hm₁ rfl h23')
+  · exact regIs_of_saved hS (by decide) hr25
+  · exact regIs_of_saved hS (by decide) (regIs_lit hm₁ rfl)
+  · exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide)) hw64
   · exact hkc _ _ (by rw [r.length_leafAdrs]; omega) (Or.inr (by decide)) hadrs
   · exact ⟨_, hz, Keccak.holds_new⟩
 
-/-- **The seed absorbed** (`b33`, `update`). -/
+/-- What a leaf's call keeps: its registers, the leaf's index and address. -/
+theorem LeafSt.after {c : Nat} {x : List UInt8} {m m₁ m₂ : MachineData} {S : SState}
+    (h : LeafSt r c x m) (hm₁ : Match (r.env m) S m₁) (hkb : KB r S m m₁) (hk : KeepsL S)
+    (hw : winOK S = true) (h64 : Run.noWriteIn S 64 8 = true)
+    (hA : Run.noWriteIn S 15256 22 = true) (hK₂ : Keep r m₂) (hS : Saved m₁ m₂)
+    (hkc : KC r m₁ m₂ 7512 344) {y : List UInt8} (hh : HasherAt r m₂ 7512 y) :
+    LeafSt r c y m₂ := by
+  have hOut : Out r m m₂ :=
+    (Out.of_kb hkb hw).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
+  refine ⟨hK₂, h.ex.of_out hOut, h.hc, (h.regs.of_block hm₁ hk).of_saved hS, ?_, ?_, hh⟩
+  · exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide))
+      (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; exact h64) h.w64)
+  · exact hkc _ _ (by rw [r.length_leafAdrs]; omega) (Or.inr (by decide))
+      (hkb 15256 _ (by rw [r.length_leafAdrs]; omega) (by rw [r.length_leafAdrs]; exact hA) h.adrs)
+
+/-- **The seed absorbed** (`b34`, `update`). -/
 theorem leaf_s2 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : LeafSt r c [] m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b34Offset ∧ LeafSt r c r.seed st.data) ⟨m, r.pc b33Offset⟩ := by
-  refine Run.updateCallG r hp hpre hc b33_in_code b33_next (k := []) (bs := []) (ws := [])
-    run_b33 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 6464) (b := 248)
-    (n := 18) (by rfl) (by rfl) (by rfl) (by unfold Scratch; decide) (by decide) (by decide)
+      (fun st ↦ st.pc = r.pc b35Offset ∧ LeafSt r c r.seed st.data) ⟨m, r.pc b34Offset⟩ := by
+  refine Run.updateCallG r hp hpre hc b34_in_code b34_next (k := []) (bs := []) (ws := [])
+    run_b34 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 7512) (b := 72)
+    (n := 20) (by rfl) (by rfl) (by rfl) (by unfold Scratch; decide) (by decide) (by decide)
     (x := []) (bs' := r.seed) r.length_seed ?_
   intro m₁ hm₁ hK₁ hkb
   obtain ⟨hh, hb, hhold⟩ := h.hasher
   have hl := Keccak.length_of_holds hhold
-  refine ⟨⟨hh, hkb 6464 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩,
+  refine ⟨⟨hh, hkb 7512 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩,
     seed_mem hK₁.2.1, ?_⟩
   intro m₂ hK₂ hS hkc hh₂
-  have hOut : Out r m m₂ :=
-    (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
-  refine .done _ ⟨rfl, hK₂, h.ex.of_out hOut, h.hc, ?_, ?_, hh₂⟩
-  · exact ((h.regs.of_block hm₁ (by unfold KeepsL KeepsF; decide)).of_saved hS)
-  · exact hkc _ _ (by rw [r.length_leafAdrs]; omega) (Or.inr (by decide))
-      (hkb 13520 _ (by rw [r.length_leafAdrs]; omega) (by rw [r.length_leafAdrs]; decide) h.adrs)
+  exact .done _ ⟨rfl, h.after hm₁ hkb (by unfold KeepsL KeepsF; decide) (by decide) (by decide)
+    (by decide) hK₂ hS hkc hh₂⟩
 
-/-- **The address absorbed** (`b34`, `update`). -/
+/-- **The address absorbed** (`b35`, `update`). -/
 theorem leaf_s3 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : LeafSt r c r.seed m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b35Offset ∧ LeafSt r c (r.seed ++ r.leafAdrs c) st.data)
-      ⟨m, r.pc b34Offset⟩ := by
+      (fun st ↦ st.pc = r.pc b36Offset ∧ LeafSt r c (r.seed ++ r.leafAdrs c) st.data)
+      ⟨m, r.pc b35Offset⟩ := by
   have hlen := r.length_leafAdrs c
-  refine Run.updateCallG r hp hpre hc b34_in_code b34_next (k := []) (bs := []) (ws := [])
-    run_b34 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 6464) (b := 13520)
+  refine Run.updateCallG r hp hpre hc b35_in_code b35_next (k := []) (bs := []) (ws := [])
+    run_b35 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 7512) (b := 15256)
     (n := 22) (by rfl) (by rfl) (by rfl) (by unfold Scratch; decide) (by decide) (by decide)
     (x := r.seed) (bs' := r.leafAdrs c) hlen ?_
   intro m₁ hm₁ hK₁ hkb
   obtain ⟨hh, hb, hhold⟩ := h.hasher
   have hl := Keccak.length_of_holds hhold
-  have hadrs := hkb 13520 _ (by rw [hlen]; omega) (by rw [hlen]; decide) h.adrs
-  refine ⟨⟨hh, hkb 6464 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩, hadrs, ?_⟩
+  refine ⟨⟨hh, hkb 7512 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩,
+    hkb 15256 _ (by rw [hlen]; omega) (by rw [hlen]; decide) h.adrs, ?_⟩
   intro m₂ hK₂ hS hkc hh₂
-  have hOut : Out r m m₂ :=
-    (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
-  refine .done _ ⟨rfl, hK₂, h.ex.of_out hOut, h.hc, ?_, ?_, hh₂⟩
-  · exact ((h.regs.of_block hm₁ (by unfold KeepsL KeepsF; decide)).of_saved hS)
-  · exact hkc _ _ (by rw [hlen]; omega) (Or.inr (by decide)) hadrs
+  exact .done _ ⟨rfl, h.after hm₁ hkb (by unfold KeepsL KeepsF; decide) (by decide) (by decide)
+    (by decide) hK₂ hS hkc hh₂⟩
 
-/-- **The secret absorbed** (`b35`, `update`), the opening's address saved at `224`. -/
+/-- **The secret absorbed** (`b36`, `update`), the opening's address saved at `56`. -/
 theorem leaf_s4 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : LeafSt r c (r.seed ++ r.leafAdrs c) m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b36Offset ∧
+      (fun st ↦ st.pc = r.pc b37Offset ∧
         LeafSt r c (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret) st.data ∧
-        r.WordAt st.data 224 (r.addr (288 + 198 * c))) ⟨m, r.pc b35Offset⟩ := by
-  have hc16 := h.hc
-  refine Run.updateCallR r hp hpre hc b35_in_code b35_next (k := []) (bs := []) (ws := [])
-    run_b35 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 6464)
-    (b := 288 + 198 * c + 180) (n := 18) (by rfl) ?_ (by rfl) (by unfold Scratch; decide)
+        r.WordAt st.data 56 (r.addr (732 + 220 * c))) ⟨m, r.pc b36Offset⟩ := by
+  have hc17 := h.hc
+  refine Run.updateCallR r hp hpre hc b36_in_code b36_next (k := []) (bs := []) (ws := [])
+    run_b36 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (a := 7512)
+    (b := 732 + 220 * c + 200) (n := 20) (by rfl) ?_ (by rfl) (by unfold Scratch; decide)
     (by omega) (Or.inr (by omega)) (x := r.seed ++ r.leafAdrs c) (bs' := (r.openingOf c).secret)
-    (r.length_secret hc16) ?_
+    (r.length_secret hc17) ?_
   · intro m₁ hm₁
     unfold Run.RegIs
     rw [hm₁.regs .X1 _ rfl]
-    show BinOp.apply .add .W64 ((Sym.reg .X22).eval (r.env m)) (BitVec.ofNat 64 180) = _
-    rw [binadd64, eval_reg, h.regs.x22, Run.off_add]
+    show BinOp.apply .add .W64 ((Sym.reg .X25).eval (r.env m)) (BitVec.ofNat 64 200) = _
+    rw [binadd64, eval_reg, h.regs.x25, Run.off_add]
   intro m₁ hm₁ hK₁ hkb
   obtain ⟨hh, hb, hhold⟩ := h.hasher
   have hl := Keccak.length_of_holds hhold
-  have hadrs := hkb 13520 _ (by rw [r.length_leafAdrs]; omega)
-    (by rw [r.length_leafAdrs]; decide) h.adrs
-  have hw224 : r.WordAt m₁ 224 (r.addr (288 + 198 * c)) := by
-    refine write_reg hm₁ (o := 224) (n := 8) (x := .X22) (by omega) (by decide) ?_
-    rw [h.regs.x22]
+  have hw56 : r.WordAt m₁ 56 (r.addr (732 + 220 * c)) := by
+    refine write_reg hm₁ (o := 56) (n := 8) (x := .X25) (by omega) (by decide) ?_
+    rw [h.regs.x25]
     exact bytes_word _
-  refine ⟨⟨hh, hkb 6464 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩,
-    r.secret_mem hK₁.2.1 hc16, ?_⟩
+  refine ⟨⟨hh, hkb 7512 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩,
+    r.secret_mem hK₁.2.1 hc17, ?_⟩
   intro m₂ hK₂ hS hkc hh₂
-  have hOut : Out r m m₂ :=
-    (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
-  refine .done _ ⟨rfl, ⟨hK₂, h.ex.of_out hOut, h.hc, ?_, ?_, hh₂⟩, ?_⟩
-  · exact ((h.regs.of_block hm₁ (by unfold KeepsL KeepsF; decide)).of_saved hS)
-  · exact hkc _ _ (by rw [r.length_leafAdrs]; omega) (Or.inr (by decide)) hadrs
-  · exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide)) hw224
+  refine .done _ ⟨rfl, h.after hm₁ hkb (by unfold KeepsL KeepsF; decide) (by decide) (by decide)
+    (by decide) hK₂ hS hkc hh₂, ?_⟩
+  exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide)) hw56
 
-/-- **The leaf hashed** (`b36`, `finalize`). -/
+/-- **The leaf hashed** (`b37`, `finalize`). -/
 theorem leaf_s5 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : LeafSt r c (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret) m)
-    (hw : r.WordAt m 224 (r.addr (288 + 198 * c))) :
+    (hw : r.WordAt m 56 (r.addr (732 + 220 * c))) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b37Offset ∧ LeafDone r c st.data) ⟨m, r.pc b36Offset⟩ := by
-  refine Run.finalizeCallG r hp hpre hc b36_in_code b36_next (k := []) (bs := []) (ws := [])
-    run_b36 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (o := 10280) (a := 6464)
+      (fun st ↦ st.pc = r.pc b38Offset ∧ LeafDone r c st.data) ⟨m, r.pc b37Offset⟩ := by
+  refine Run.finalizeCallG r hp hpre hc b37_in_code b37_next (k := []) (bs := []) (ws := [])
+    run_b37 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) (o := 11256) (a := 7512)
     (by rfl) (by rfl) (by unfold Scratch; decide) (by decide) (by decide)
     (x := r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret) ?_
   intro m₁ hm₁ hK₁ hkb
   obtain ⟨hh, hb, hhold⟩ := h.hasher
   have hl := Keccak.length_of_holds hhold
-  refine ⟨⟨hh, hkb 6464 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩, ?_⟩
+  refine ⟨⟨hh, hkb 7512 hh (by rw [hl]; omega) (by rw [hl]; decide) hb, hhold⟩, ?_⟩
   intro m₂ hK₂ hS hkc hout
   have hOut : Out r m m₂ :=
     (Out.of_kb hkb (by decide)).trans (Out.of_kc hkc (Or.inr (Or.inl ⟨by decide, by decide⟩)))
-  refine .done _ ⟨rfl, hK₂, h.ex.of_out hOut, h.hc, ?_, ?_, hout⟩
-  · exact ((h.regs.of_block hm₁ (by unfold KeepsL KeepsF; decide)).of_saved hS)
+  refine .done _ ⟨rfl, hK₂, h.ex.of_out hOut, h.hc,
+    ((h.regs.of_block hm₁ (by unfold KeepsL KeepsF; decide)).of_saved hS), ?_, ?_, hout⟩
   · exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide))
-      (hkb 224 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) hw)
+      (hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) hw)
+  · exact hkc _ _ (by rw [length_wordBytes]; omega) (Or.inl (by rw [length_wordBytes]; decide))
+      (hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w64)
 
-/-- **The node loop's set-up** (`b37`): the leaf as the value after no steps, at `b38`. -/
+/-- **The node loop's set-up** (`b38`): the leaf as the value after no steps, at `b39`. -/
 theorem leaf_s6 (hp : Placed code r.k) (hpre : r.Pre) {c : Nat} {m : MachineData}
     (h : LeafDone r c m) :
     Eventually (step1 Host.exe)
-      (fun st ↦ st.pc = r.pc b38Offset ∧ LvlSt r c 0 st.data) ⟨m, r.pc b37Offset⟩ := by
-  refine Run.frameFallG r hp hpre b37_in_code b37_next (by decide) (k := []) (bs := []) (ws := [])
-    run_b37 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
+      (fun st ↦ st.pc = r.pc b39Offset ∧ LvlSt r c 0 st.data) ⟨m, r.pc b38Offset⟩ := by
+  refine Run.frameFallG r hp hpre b38_in_code b38_next (by decide) (k := []) (bs := []) (ws := [])
+    run_b38 (by decide) h.keep (knownOK_nil m) trivial (r.litOK_nil m) ?_
   intro m₁ hm₁ hK₁ hkb
   have hOut : Out r m m₁ := Out.of_kb hkb (by decide)
-  have hcur : BytesAt m₁.dmem (r.off 10280) (r.forsUpTo c 0) := by
-    have := hkb 10280 _ (by rw [length_hashBytes]; omega) (by rw [length_hashBytes]; decide) h.out
-    have e : r.forsUpTo c 0 = (hashBytes (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret)).take 18 := rfl
+  have hcur : BytesAt m₁.dmem (r.off 11256) (r.forsUpTo c 0) := by
+    have := hkb 11256 _ (by rw [length_hashBytes]; omega) (by rw [length_hashBytes]; decide) h.out
+    have e : r.forsUpTo c 0 =
+        (hashBytes (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret)).take 20 := rfl
     rw [e]
-    exact bytesAt_prefix (q := (hashBytes (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret)).drop 18)
+    exact bytesAt_prefix (q := (hashBytes (r.seed ++ r.leafAdrs c ++ (r.openingOf c).secret)).drop 20)
       (by rw [List.take_append_drop]; exact this)
-  refine .done _ ⟨rfl, hK₁, h.ex.of_out hOut, h.hc, by decide, ?_, regIs_keep hm₁ rfl h.regs.x20,
-    regIs_keep hm₁ rfl h.regs.x21, regIs_keep hm₁ rfl h.regs.x25, regIs_lit hm₁ rfl, ?_, hcur⟩
-  · exact h.regs.fix.of_block hm₁ (by unfold KeepsF; decide)
-  · exact hkb 224 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w224
+  refine .done _ ⟨rfl, hK₁, h.ex.of_out hOut, h.hc, by decide,
+    h.regs.fix.of_block hm₁ (by unfold KeepsF; decide), regIs_keep hm₁ rfl h.regs.x19,
+    regIs_keep hm₁ rfl h.regs.x22, h.regs.x23.keep hm₁ rfl, regIs_lit hm₁ rfl,
+    regIs_keep hm₁ rfl h.regs.x26, ?_, ?_, hcur⟩
+  · exact hkb 56 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w56
+  · exact hkb 64 _ (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; decide) h.w64
 
 end
 

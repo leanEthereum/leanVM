@@ -89,9 +89,9 @@ Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permu
 \[
   \kout{w}(\kperm)=\sum_{(\ell,f,n,t)\in\mathcal R_w}\ \sum_{z<n}a_{24}(f+z+64\ell;\kperm)\,x^{t+z}.
 \]
-The $35$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the run $(\ell,0,64,0)$, $\kwin{16}$ is $(2,0,16,0)$, and $\kwin{s}$ ($s=-6,-4,-2,2,4,6,10,12,14$) puts bit $8s+b$ of the value at bit $b<64$ when $0\le8s+b<144$, one run per lane it meets (the value is lanes $0$, $1$ and bits $0$ to $15$ of lane $2$). We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $e_w$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
+The $36$ output words are the \texttt{KECCAK} table's (\S\ref{sec:tab-keccak}): lane $\ell<25$ is the run $(\ell,0,64,0)$, $\kwin{16}$ is $(2,0,32,0)$, and $\kwin{s}$ ($s=-6,-4,-2,2,4,6,10,12,14,18$) puts bit $8s+b$ of the value at bit $b<64$ when $0\le8s+b<160$, one run per lane it meets (the value is lanes $0$, $1$ and bits $0$ to $31$ of lane $2$). We are given weights $c_w\in\E$, a point $(r_{\mathrm{low}},r_{\mathrm{pack}})\in\E^{4}\times\E^{\kbatch-4}$ and a value $X$ (in leanVM, $e_w$, $\tau$ and $X$ of \S\ref{sec:e2e-keccak}), and prove
 \begin{equation}\label{keccak:eq:statement}
-X=\sum_{w<35}c_w\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
+X=\sum_{w<36}c_w\,\mle{\kout{w}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
 
 \paragraph{Claims.}\label{keccak:claims} The example's claim, with its weights named: a \emph{claim at depth $d\le24$} is $(c,\kw,r,\kpw)$, with $c\in\E$, \emph{in-pack weights} $\kw\in\E^{16}$, $r\in\E^{\kbatch-4}$ and \emph{position weights} $\kpw\in\E^{1600}$, asserting
@@ -100,7 +100,7 @@ c=\sum_{p\in\cube{\kbatch-4}}\ \sum_{i\in\cube{4}}\ \sum_{j<1600}\eq(r,p)\,\kw_i
 \end{equation}
 For the first, at depth $0$, $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack}}$,
 \[
-  \kpw_{z+64\ell}=\sum_{w<35}c_w\sum_{(\ell',f,n,t)\in\mathcal R_w}[\ell'=\ell,\ f\le z<f+n]\,x^{t+z-f}\qquad(z<64),
+  \kpw_{z+64\ell}=\sum_{w<36}c_w\sum_{(\ell',f,n,t)\in\mathcal R_w}[\ell'=\ell,\ f\le z<f+n]\,x^{t+z-f}\qquad(z<64),
 \]
 summed over the runs holding bit $z$ of lane $\ell$, and $c=X$: by Fact~\ref{fact:eq}, \eqref{keccak:eq:claim} then reads \eqref{keccak:eq:statement}.
 
@@ -137,18 +137,18 @@ which ring switching takes (Annex~\ref{annex:rs}).
 
 \subsection{Committing the middle state}\label{keccak:segments}
 
-This is an optimization to get smaller proofs and faster recursion: we also commit to each permutation's state after twelve rounds, its lane $\ell$ in slot $25+\ell$. Fifty lanes a permutation, so a slot index takes six bits and $\qkeccak$ has $\nkeccak=\kbatch+6$ variables. The layers weigh nothing on the fourteen slots $50$ to $63$, so they carry the \texttt{KECCAK} table's first fourteen columns, $\pc$ to $o_{x_1}$ (\S\ref{sec:tab-keccak}): slot $50+k$ holds column $k$, which then takes no block of its own in the stack (\S\ref{sec:stacking}). A permutation becomes two runs of twelve rounds: half $0$ from the committed input to the middle state, half $1$ from there to the output. Writing $a_{m,e}$ for the state after $e$ rounds of half $m<2$ from its committed input, what we prove on top of \eqref{keccak:eq:statement} is that half $0$ lands where half $1$ starts:
+This is an optimization to get smaller proofs and faster recursion: we also commit to each permutation's state after twelve rounds, its lane $\ell$ in slot $25+\ell$. Fifty lanes a permutation, so a slot index takes six bits and $\qkeccak$ has $\nkeccak=\kbatch+6$ variables. The layers weigh nothing on the fourteen slots $50$ to $63$, so they carry the \texttt{KECCAK} table's first fourteen columns, $\pc$ to $o_{x_0}$ (\S\ref{sec:tab-keccak}): slot $50+k$ holds column $k$, which then takes no block of its own in the stack (\S\ref{sec:stacking}). A permutation becomes two runs of twelve rounds: half $0$ from the committed input to the middle state, half $1$ from there to the output. Writing $a_{m,e}$ for the state after $e$ rounds of half $m<2$ from its committed input, what we prove on top of \eqref{keccak:eq:statement} is that half $0$ lands where half $1$ starts:
 \begin{equation}\label{keccak:eq:chain}
 a_{0,12}(j;\kperm)=a_{1,0}(j;\kperm)\quad\text{for all }\kperm\text{ and }j<1600.
 \end{equation}
 
 We claim both halves at the given point with the same position weights $\kpw$: half $1$ on the output, where $X$ is, and half $0$ on the middle state. The point and the weights are drawn after $\qkeccak$ is committed, so they pin the middle state as firmly as the output: with $\Delta$ the difference between half $0$'s output and the middle state, a wrong one survives only where $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})$ vanishes (\S\ref{sec:e2e-keccak}). The verifier samples $r_{\mathrm{seg}}$ to fold the two claims into one, and the prover sends the middle state's share $c_{\mathrm{st}}$, so the first claim's value is $c_{\mathrm{st}}+\eq(r_{\mathrm{seg}},1)\,X$. The claim carries a coordinate $m$ for the half, and twelve layers prove both halves at once: \eqref{keccak:eq:claim} sums over $m$ too, on $a_{m,12-d}$; layer $d$ crosses round $12(m+1)-d$ of each half, its constant weighted by $\eq(r_{\kbatch-4},m)$; the sumcheck gains a normalized round; and depth $12$ opens as in \S\ref{keccak:openings} over six slot rounds, with $\kpw^{\mathrm{in}}(25m+\ell,z)=\eq(r_{\kbatch-4},m)\,\kpw_{z+64\ell}$, so only $r$'s pack coordinates enter $\kpw^{\mathrm{step}}$.
 
-\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are words of the committed slots, a run $(\sigma,f,n,t)$ taking its bits from slot $\sigma$ of $\qkeccak$: input word $v<21$, of runs $\mathcal R'_v$, is
+\paragraph{The input words.} The \texttt{KECCAK} table's input words (\S\ref{sec:tab-keccak}) are words of the committed slots, a run $(\sigma,f,n,t)$ taking its bits from slot $\sigma$ of $\qkeccak$: input word $v<27$, of runs $\mathcal R'_v$, is
 \[
   \kinw{v}(\kperm)=\sum_{(\sigma,f,n,t)\in\mathcal R'_v}\ \sum_{z<n}Q_{f+z}(\kperm,\sigma)\,x^{t+z}.
 \]
-Its runs, with $F$ in slot $52$ and $\mathit{fill}_1$ in slot $53$:
+Its runs, with $F$ in slot $52$, $\mathit{part}_b$ in slot $53$ and $\mathit{part}_a$ in slot $54$:
 \begin{center}
 \small
 \begin{tabular}{@{}lll@{}}
@@ -156,24 +156,28 @@ Its runs, with $F$ in slot $52$ and $\mathit{fill}_1$ in slot $53$:
 $v$ & word & runs\\
 \hline
 $k<13$ & flag $k$ & $(52,k,1,0)$\\
-$13$ & $\kin{7}\bmod x^{16}$ & $(7,0,16,0)$\\
-$14$ & $\kin{9}\bmod x^{32}$ & $(9,0,32,0)$\\
-$15$ & $\kiwin{58}$ & $(7,16,48,0)$, $(8,0,16,48)$\\
-$16$ & $\kiwin{66}$ & $(8,16,48,0)$, $(9,0,16,48)$\\
-$17$ & $\kiwin{74}\bmod x^{16}$ & $(9,16,16,0)$\\
-$18$ to $20$ & $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$ & $(53,0,16,0)$, $(53,0,32,0)$, $(53,0,48,0)$\\
+$13$ & $\mathrm{hi}_6(\kin{5})$ & $(5,16,48,16)$\\
+$14$ & $\kin{10}\bmod x^{16}$ & $(10,0,16,0)$\\
+$15$ & $\kiwin{42}$ & $(5,16,48,0)$, $(6,0,16,48)$\\
+$16$ & $\kiwin{50}$ & $(6,16,48,0)$, $(7,0,16,48)$\\
+$17$ & $\kiwin{58}\bmod x^{32}$ & $(7,16,32,0)$\\
+$18$ & $\kiwin{62}$ & $(7,48,16,0)$, $(8,0,48,16)$\\
+$19$ & $\kiwin{70}$ & $(8,48,16,0)$, $(9,0,48,16)$\\
+$20$ & $\kiwin{78}\bmod x^{32}$ & $(9,48,16,0)$, $(10,0,16,16)$\\
+$21$ to $23$ & $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$ of $\mathit{part}_b$ & $(53,0,16,0)$, $(53,0,32,0)$, $(53,0,48,0)$\\
+$24$ to $26$ & $\mathrm{lo}_2$, $\mathrm{lo}_4$, $\mathrm{lo}_6$ of $\mathit{part}_a$ & $(54,0,16,0)$, $(54,0,32,0)$, $(54,0,48,0)$\\
 \hline
 \end{tabular}
 \end{center}
 Given weights $c'_v$ and a value $I$ at the same point ($e_{48+v}$ and $I$ of \S\ref{sec:e2e-keccak}), we also prove
 \begin{equation}\label{keccak:eq:inwords}
-I=\sum_{v<21}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
+I=\sum_{v<27}c'_v\,\mle{\kinw{v}}(r_{\mathrm{low}},r_{\mathrm{pack}}).
 \end{equation}
 
 \paragraph{One opening.} Only $c_{\mathrm{st}}$ is still the prover's word. Checking it against slots $25+\ell$, where half $1$ starts, is \eqref{keccak:eq:chain} at a random point, and the input words are bits of the same commitment at the same point. So the opening of \S\ref{keccak:openings} takes three claims on $\qkeccak$, batched by a challenge $\kmix\in\E$: \eqref{keccak:eq:in}, and at $(r_{\mathrm{low}},r_{\mathrm{pack}})$ the middle state's and the input words', with the weights
 \[
   \kpw^{\mathrm{st}}(25+\ell,z)=\eq(r_{\mathrm{seg}},0)\,\kpw_{z+64\ell},\qquad
-  \kpw^{\mathrm{iw}}(\sigma,z)=\sum_{v<21}c'_v\sum_{(\sigma',f,n,t)\in\mathcal R'_v}[\sigma'=\sigma,\ f\le z<f+n]\,x^{t+z-f},
+  \kpw^{\mathrm{iw}}(\sigma,z)=\sum_{v<27}c'_v\sum_{(\sigma',f,n,t)\in\mathcal R'_v}[\sigma'=\sigma,\ f\le z<f+n]\,x^{t+z-f},
 \]
 $\kpw^{\mathrm{st}}$ zero on the other slots. The one sumcheck over the permutation and the slot proves
 \[
@@ -203,16 +207,16 @@ A round message counts as a whole polynomial of bounded degree, of which the com
 
 \paragraph{The other case, in leanVM.}\label{keccak:other} There the point $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is the \texttt{KECCAK} table's point $\tau$, whose coordinates are challenges of the table sumcheck (\S\ref{sec:air}), and $c_w=\eq(a,w)$, $c'_v=\eq(a,48+v)$ (\S\ref{sec:e2e-keccak}), both drawn after $\qkeccak$ is committed, which fixes $\Delta$. Let $\Delta^{w}$ be word $w$ of $\Delta$, built from its bits by the runs $\mathcal R_w$ as $\kout{w}$ is from $a_{24}$. The weights $\kpw$ are linear in the $c_w$ (\S\ref{keccak:claims}), so
 \[
-  \sum_j\kpw_j\,\mle{\Delta_j}(\tau)=H(\tau,a),\qquad H(\tau,a)=\sum_{w<35}\eq(a,w)\,\mle{\Delta^{w}}(\tau).
+  \sum_j\kpw_j\,\mle{\Delta_j}(\tau)=H(\tau,a),\qquad H(\tau,a)=\sum_{w<36}\eq(a,w)\,\mle{\Delta^{w}}(\tau).
 \]
 If \eqref{keccak:eq:chain} fails at bit $z+64\ell$ of permutation $\kperm$, the lane word $\Delta^{\ell}=\sum_{z'<64}\Delta_{z'+64\ell}\,x^{z'}$ is nonzero at $\kperm$, so $\mle{\Delta^{\ell}}$ is a nonzero polynomial. The $\eq(a,w)$ are linearly independent, so $H$ is a nonzero polynomial too, of degree one in each coordinate of $\tau$ and seven in $a$. When the chain fails, the round-by-round invariant (Definition~\ref{def:rbr}) holds while $H$, the challenges drawn so far substituted, is nonzero. A verifier message breaks the invariant only by making each of its false parts true, so its error is at most the largest part's:
 \begin{itemize}
 \item a table-sumcheck round whose challenge is a coordinate of $\tau$ zeroes $H$ with probability at most $1/|\E|$, $H$ having degree one in it: the round's error stays within the $4/|\E|$ of \S\ref{sec:air};
 \item the public input's challenge $r_m$ (\S\ref{sec:e2e-pi}), then $a$ and $r_{\mathrm{seg}}$, are drawn with no prover message between: one verifier message. The prover's $c_{\mathrm{st}}$ comes after it, and can make both the first claim and the middle state's claim of the opening true only if
 \[
-  G(a,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,a)+\eq(r_{\mathrm{seg}},1)\sum_{w<35}\eq(a,w)\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
+  G(a,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,a)+\eq(r_{\mathrm{seg}},1)\sum_{w<36}\eq(a,w)\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
 \]
-vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $7+1=8$. A wrong $\bar\iota_v$ survives only where $\sum_{v<21}\eq(a,48+v)\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $7$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $8/|\E|$ (Lemma~\ref{lem:sz}).
+vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $7+1=8$. A wrong $\bar\iota_v$ survives only where $\sum_{v<27}\eq(a,48+v)\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $7$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $8/|\E|$ (Lemma~\ref{lem:sz}).
 \end{itemize}
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}

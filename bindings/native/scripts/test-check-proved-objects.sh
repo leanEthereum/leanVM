@@ -13,13 +13,15 @@ arch=$1
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 check="$script_dir/check-proved-objects.sh"
 llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+llvm_objcopy=${LLVM_OBJCOPY:-$llvm_bin/llvm-objcopy}
+llvm_ar=${LLVM_AR:-$llvm_bin/llvm-ar}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 sh "$check" --reference "$tmp/ref" "$arch"
 archive() {
     rm -f "$tmp/$1.a"
-    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o)
+    (cd "$tmp/$1" && "$llvm_ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o)
 }
 archive ref
 sh "$check" "$tmp/ref.a" "$arch" > /dev/null
@@ -35,7 +37,7 @@ expect_fail() {
 
 cp -r "$tmp/ref" "$tmp/alloc"
 printf '\303' > "$tmp/ret.bin"
-"$llvm_bin/llvm-objcopy" --add-section .debug_planted="$tmp/ret.bin" \
+"$llvm_objcopy" --add-section .debug_planted="$tmp/ret.bin" \
     --set-section-flags .debug_planted=alloc,code,readonly "$tmp/alloc/proved_sphincs_asm.o"
 archive alloc
 expect_fail alloc "an allocatable section named .debug_planted" "allocatable debug-named sections: .debug_planted"
@@ -43,9 +45,9 @@ expect_fail alloc "an allocatable section named .debug_planted" "allocatable deb
 # flip NAME OBJECT SECTION: an archive whose OBJECT has the first byte of SECTION changed must fail.
 flip() {
     cp -r "$tmp/ref" "$tmp/$1"
-    "$llvm_bin/llvm-objcopy" -O binary --only-section="$3" "$tmp/$1/$2" "$tmp/text.bin"
+    "$llvm_objcopy" -O binary --only-section="$3" "$tmp/$1/$2" "$tmp/text.bin"
     printf '\377' | dd of="$tmp/text.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
-    "$llvm_bin/llvm-objcopy" --update-section "$3"="$tmp/text.bin" "$tmp/$1/$2"
+    "$llvm_objcopy" --update-section "$3"="$tmp/text.bin" "$tmp/$1/$2"
     archive "$1"
     expect_fail "$1" "a changed byte in $3 of $2" "differ"
 }

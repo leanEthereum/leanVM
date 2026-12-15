@@ -430,13 +430,13 @@ def inLanesT (w0 w1 b : ℕ) : List Stmt :=
       .atom (.copy (.n (b + 4 * l + 3)) (.n (b + 4 * l + 2)))]).flatten
 
 /-- The inputs' lane weight `l`. -/
-def inLaneV (l : ℕ) : ℕ := 1659 + 4 * l
+def inLaneV (l : ℕ) : ℕ := 1660 + 4 * l
 
 /-- The shifts of the slices' values. -/
-def vkSh (r : ℕ) : ℕ := foldVal (fun j ↦ 1757 + j) 1821 6 r
+def vkSh (r : ℕ) : ℕ := foldVal (fun j ↦ 1758 + j) 1822 6 r
 
-/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `3225`. -/
-def prefixV (k : ℕ) : ℕ := if k = 0 then 3225 else 3255 + 32 * (k - 1)
+/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `3226`. -/
+def prefixV (k : ℕ) : ℕ := if k = 0 then 3226 else 3256 + 32 * (k - 1)
 
 /-- Byte `j` of the slices from `b` by Horner, its value at `b + 28`. -/
 def byteT (b j : ℕ) : List Stmt :=
@@ -447,29 +447,29 @@ def byteT (b j : ℕ) : List Stmt :=
       .atom (.load (.n (c + 2)) (.n 8) (8 * j + 6 - u)),
       .atom (.add (.n (c + 3)) (.n (c + 1)) (.n (c + 2)))]).flatten
 
-/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `3225`. -/
+/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `3226`. -/
 def prefixT : List Stmt :=
-  [.atom (.const (.n 3225) 0)] ⧺ byteT 3226 0 ⧺ [.atom (.copy (.n 3255) (.n 3254))] ⧺
+  [.atom (.const (.n 3226) 0)] ⧺ byteT 3227 0 ⧺ [.atom (.copy (.n 3256) (.n 3255))] ⧺
   ((List.range 7).map fun i ↦
-    let b := 3256 + 32 * i
+    let b := 3257 + 32 * i
     byteT b (i + 1) ⧺
       [.atom (.const (.n (b + 29)) (word (2 ^ (8 * (i + 1))) 0)),
         .atom (.mul (.n (b + 30)) (.n (b + 28)) (.n (b + 29))),
         .atom (.add (.n (b + 31)) (.n (prefixV (i + 1))) (.n (b + 30)))]).flatten
 
-/-- The committed outputs' lanes from `3480`, the segment's weight `169`: per lane
+/-- The committed outputs' lanes from `3481`, the segment's weight `169`: per lane
 `seg·slot[25 + l]` (copied: `outLaneV l`) and the lane words' sum `Σ_l lane·weights[l]`. -/
 def outLanesT : List Stmt :=
-  [.atom (.mul (.n 3480) (.n 169) (.n (vkSlotW 25))), .atom (.copy (.n 3481) (.n 3480)),
-    .atom (.load (.n 3482) (.n 4) 0), .atom (.mul (.n 3483) (.n 3480) (.n 3482))] ⧺
+  [.atom (.mul (.n 3481) (.n 169) (.n (vkSlotW 25))), .atom (.copy (.n 3482) (.n 3481)),
+    .atom (.load (.n 3483) (.n 4) 0), .atom (.mul (.n 3484) (.n 3481) (.n 3483))] ⧺
   ((List.range 24).map fun i ↦
-    let b := 3484 + 5 * i
+    let b := 3485 + 5 * i
     [.atom (.mul (.n b) (.n 169) (.n (vkSlotW (26 + i)))), .atom (.copy (.n (b + 1)) (.n b)),
       .atom (.load (.n (b + 2)) (.n 4) (i + 1)), .atom (.mul (.n (b + 3)) (.n b) (.n (b + 2))),
-      .atom (.add (.n (b + 4)) (.n (if i = 0 then 3483 else b - 1)) (.n (b + 3)))]).flatten
+      .atom (.add (.n (b + 4)) (.n (if i = 0 then 3484 else b - 1)) (.n (b + 3)))]).flatten
 
 /-- The committed outputs' lane `l` weight. -/
-def outLaneV (l : ℕ) : ℕ := if l = 0 then 3481 else 3485 + 5 * (l - 1)
+def outLaneV (l : ℕ) : ℕ := if l = 0 then 3482 else 3486 + 5 * (l - 1)
 
 /-- The run `prefix[END] + prefix[FROM]` of bits `[FROM, END)` into `b`. -/
 def runT (fr en b : ℕ) : Stmt := .atom (.add (.n b) (.n (prefixV (en / 8))) (.n (prefixV (fr / 8))))
@@ -510,11 +510,11 @@ def owinLanesT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
 /-- The lanes with windows. -/
 def owinLanes : List ℕ := (List.range 25).filter fun l ↦ owinsOf l ≠ []
 
-/-- **The committed outputs' total** from `3614`: the lane words times `prefix[8]`, then the
+/-- **The committed outputs' total** from `3615`: the lane words times `prefix[8]`, then the
 windows. -/
 def totalT : List Stmt × ℕ × ℕ :=
-  let w := owinLanesT owinLanes 3605 3604
-  (.atom (.mul (.n 3604) (.n 3603) (.n (prefixV 8))) :: w.1, w.2.1, w.2.2)
+  let w := owinLanesT owinLanes 3606 3605
+  (.atom (.mul (.n 3605) (.n 3604) (.n (prefixV 8))) :: w.1, w.2.1, w.2.2)
 
 /-- **The flags** from `b`: `Σ_(v < N_FLAGS) weights[OUT + v]·slices[v]`. -/
 def flagsT (b : ℕ) : List Stmt :=
@@ -553,12 +553,12 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       .atom (.mul (.n m) (.n s.2.2) (.n r)), .atom (.add (.n (m + 1)) (.n acc) (.n m))] ++ rest.1,
       rest.2.1, rest.2.2)
 
-/-- **The input words' sum** from `3702`: the flags times the flag slot's weight, then the
+/-- **The input words' sum** from `3709`: the flags times the flag slot's weight, then the
 window groups. -/
 def inputsT : List Stmt × ℕ × ℕ :=
-  let w := iwinT (List.range iwinFrom.length) (flagsV 3702 + 2) (flagsV 3702 + 1)
-  (flagsT 3702 ++
-      .atom (.mul (.n (flagsV 3702 + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV 3702))) :: w.1,
+  let w := iwinT (List.range iwinFrom.length) (flagsV 3709 + 2) (flagsV 3709 + 1)
+  (flagsT 3709 ++
+      .atom (.mul (.n (flagsV 3709 + 1)) (.n (vkSlotW flagSlotG)) (.n (flagsV 3709))) :: w.1,
     w.2.1, w.2.2)
 
 /-- The first value after the input words' sum. -/
@@ -568,22 +568,22 @@ def vkE : ℕ := inputsT.2.1
 `keccak_form`, the prefixes, the committed outputs, the input words, the check, the return. -/
 def vkFinT : List Stmt :=
   eqfT (.n 719) 0 6 slotsUsed 1518 ⧺
-  [.atom (.mul (.n 1651) (.n 706) (.n 11))] ⧺ eqfLevel0T (.n 1651) 0 1652 ⧺ inLanesT 1654 1655 1656 ⧺
-  [.atom (.load (.n 1756) (.n 92) 268)] ⧺
-  (List.range 64).map (fun z ↦ .atom (.load (.n (1757 + z)) (.n 8) z)) ⧺
-  foldT (fun j ↦ 1757 + j) 1821 (.n 1756) ⧺
-  eqfT (.n 7) 0 4 16 2919 ⧺
-  dotLoadsT ((List.range 16).map (eqfVal 2919 4 16 3)) (.n 92) 270 2960 ⧺
-  [.atom (.load (.n 3007) (.n 718) 3), .atom (.mul (.n 3008) (.n 3006) (.n 3007)),
-    .atom (.load (.n 3009) (.n 92) 267)] ⧺
-  (formAll (.n 3009) vkSh inLaneV 3010).1 ⧺
-  [.atom (.mul (.n 3224) (.n 3008) (.n (formAll (.n 3009) vkSh inLaneV 3010).2.2))] ⧺
+  [.atom (.mul (.n 1652) (.n 706) (.n 11))] ⧺ eqfLevel0T (.n 1652) 0 1653 ⧺ inLanesT 1655 1656 1657 ⧺
+  [.atom (.load (.n 1757) (.n 92) 268)] ⧺
+  (List.range 64).map (fun z ↦ .atom (.load (.n (1758 + z)) (.n 8) z)) ⧺
+  foldT (fun j ↦ 1758 + j) 1822 (.n 1757) ⧺
+  eqfT (.n 7) 0 4 16 2920 ⧺
+  dotLoadsT ((List.range 16).map (eqfVal 2920 4 16 3)) (.n 92) 270 2961 ⧺
+  [.atom (.load (.n 3008) (.n 718) 3), .atom (.mul (.n 3009) (.n 3007) (.n 3008)),
+    .atom (.load (.n 3010) (.n 92) 267)] ⧺
+  (formAll (.n 3010) vkSh inLaneV 3011).1 ⧺
+  [.atom (.mul (.n 3225) (.n 3009) (.n (formAll (.n 3010) vkSh inLaneV 3011).2.2))] ⧺
   prefixT ⧺ outLanesT ⧺ totalT.1 ⧺ inputsT.1 ⧺
   [.atom (.load (.n vkE) (.n 718) 4), .atom (.mul (.n (vkE + 1)) (.n vkE) (.n 673)),
     .atom (.mul (.n (vkE + 2)) (.n 673) (.n inputsT.2.2)),
     .atom (.add (.n (vkE + 3)) (.n totalT.2.2) (.n (vkE + 2))),
     .atom (.mul (.n (vkE + 4)) (.n (vkE + 1)) (.n (vkE + 3))),
-    .atom (.add (.n (vkE + 5)) (.n 3224) (.n (vkE + 4))), .atom (.assertEq (.n (vkE + 5)) (.n 725)),
+    .atom (.add (.n (vkE + 5)) (.n 3225) (.n (vkE + 4))), .atom (.assertEq (.n (vkE + 5)) (.n 725)),
     addrT (vkE + 6) (vRun (slP 726 15) 13), .atom (.copy (.n (vkE + 7)) (.n (vkE + 6))),
     .atom (.const (.n (vkE + 8)) (word 27 0)),
     .atom (.mul (.n (vkE + 9)) (.n 724) (.n (vkE + 8))), .atom (.copy (.n (vkE + 10)) (.n (vkE + 9))),

@@ -7,15 +7,16 @@ import Statement.LeanIsa
 index, so every check is a compiled `#guard`.
 
 * The flags: every combination the guest's and the compiler's `KECCAK`s write is valid
-  (`KeccakFlagBits.valid`), and the combinations the instruction set excludes are not.
-* Two permutations computed outside Lean: Keccak-256 of the empty message, its digest written in
-  the even layout, and the first permutation of the executor test `keccak_permutes_in_both_layouts`
-  (leanVM `990b9352`), its state written in either layout, one, two or thirteen cells.
+  (`KeccakFlagBits.valid`), and the combinations the instruction set excludes are not; the flag
+  word and the cells a step writes.
+* Two permutations computed outside Lean: Keccak-256 of the empty message, its digest written as
+  two cells, and a permutation written as thirteen cells in either layout (its state read in
+  either layout).
 * The value slots: the input `keccakInput` forms under `val`, against the state written by hand
   from bytes, and its failures, a message cell holding a value bit or a slot holding a byte from
-  `18` on; without `val`, a nonzero slot.
-* The rows of the executor test `value_and_placed_rows_prove` (leanVM `f944f5b3c2`), their
-  Keccak-256 values computed outside Lean, and the test's forgeries; a placed write at every byte.
+  `20` on; without `val`, a nonzero slot.
+* The rows of the executor test `value_and_placed_rows_prove`, their Keccak-256 values computed
+  outside Lean, and the test's forgeries; a placed write at every byte.
 -/
 
 namespace LeanVMTests.Semantics.Keccak
@@ -25,32 +26,42 @@ open LeanVM.Parameters LeanVM.Semantics
 /-! ## The flags -/
 
 /-- The guest's and the compiler's flag combinations, a placed write's byte `2c` any: the sponge's
-blocks and the duplex (`keccak`), and the signature rows (`keccak_row`). -/
+blocks and the duplex, writing the state in either layout or two cells, and the rows that write a
+value (`place`), with the value slots or in the odd layout. -/
 def guestFlags (c : Fin 8) : List KeccakFlagBits :=
-  [{}, { odd := true }, { outTwo := true }, { odd := true, outTwo := true }, { outAll := true },
-    { odd := true, outAll := true }, { outAll := true, outOdd := true },
-    { outTwo := true, place := some c }, { odd := true, outTwo := true, place := some c },
-    { val := true, outTwo := true, place := some c }]
+  [{ state := true }, { odd := true, state := true }, { state := true, outOdd := true },
+    { odd := true, state := true, outOdd := true }, { two := true }, { odd := true, two := true },
+    { place := some c }, { odd := true, place := some c }, { val := true, place := some c }]
 
 #guard (List.finRange 8).all fun c ↦ (guestFlags c).all (·.valid)
 
-/-- Combinations the instruction set excludes: both outputs, a placed write without the two-cell
-write, with all thirteen cells or in the odd output layout, the value slots in the odd layout. -/
+/-- Combinations the instruction set excludes: no write mode, two write modes, the odd output
+layout without the whole state, the value slots in the odd layout. -/
 def rejectedFlags : List KeccakFlagBits :=
-  [{ outTwo := true, outAll := true }, { place := some 0 }, { outAll := true, place := some 3 },
-    { outTwo := true, outOdd := true, place := some 7 }, { odd := true, val := true },
-    { odd := true, val := true, outTwo := true, place := some 0 }]
+  [{}, { odd := true }, { val := true }, { state := true, two := true },
+    { state := true, place := some 3 }, { two := true, place := some 0 },
+    { two := true, outOdd := true }, { outOdd := true, place := some 7 },
+    { odd := true, val := true, state := true }, { odd := true, val := true, place := some 0 }]
 
 #guard rejectedFlags.all fun f ↦ !f.valid
 
-#guard [({} : KeccakFlagBits).written, ({ outTwo := true } : KeccakFlagBits).written,
-  ({ outAll := true } : KeccakFlagBits).written] = [1, 2, 13]
+-- The cells a step writes: thirteen, two, a placed write's two, or three at byte `14`.
+#guard [({ state := true } : KeccakFlagBits).written, ({ two := true } : KeccakFlagBits).written] =
+  [13, 2]
+#guard (List.finRange 8).map (fun c ↦ ({ place := some c } : KeccakFlagBits).written) =
+  [2, 2, 2, 2, 2, 2, 2, 3]
+
+-- The flag word: bit `0` `odd`, `1` `outOdd`, `2` `val`, `3` `state`, `4` `two`, `5 + c` a placed
+-- write at byte `2c`.
+#guard ([{ state := true }, { odd := true, state := true, outOdd := true }, { two := true },
+    { place := some 0 }, { val := true, place := some 7 }] : List KeccakFlags).map
+    (fun f ↦ (LeanVM.Arithmetization.keccakFlagWord f).lane) = [8, 11, 16, 32, 4 + 4096]
 
 /-! ## The step on a memory
 
 The `KECCAK` under test reads its seventeen cells at `g^2, …, g^18` (cell `c` at `g^(2 + c)`: the
-four `o_m`, the tail from `g^6`, `o_b8 = g^10`, the capacity from `g^11`, the slots `g^15` and
-`g^17`) and writes its output from `g^20`; the frame is `1`. A memory is a list of words by
+four `o_m`, the tail from `g^6`, `o_b8 = g^10`, the capacity from `g^11`, the two-cell slots at
+`g^15` and `g^17`) and writes its output from `g^20`; the frame is `1`. A memory is a list of words by
 index. -/
 
 /-- A word from its limbs' lanes. -/
@@ -122,19 +133,20 @@ def cellsOfBytes (bs : List UInt8) : List E :=
   (List.range (bs.length / 16)).map fun k ↦
     w (wordOf ((bs.drop (16 * k)).take 8)) (wordOf ((bs.drop (16 * k + 8)).take 8))
 
-/-- A value slot holding `v`: its bytes from `0`, zero to byte `32`. -/
+/-- A value slot holding `v`: its two cells, its bytes from `0`, zero to byte `32`. -/
 def slot (v : List UInt8) : List E := cellsOfBytes (v ++ List.replicate (32 - v.length) 0)
 
-/-- An output's value: lanes `0`, `1`, then lane `2`'s low two bytes. -/
-def valueOf (s : KeccakState) : List UInt8 := bytes s[0] ++ bytes s[1] ++ (bytes s[2]).take 2
+/-- An output's value: lanes `0`, `1`, then lane `2`'s low four bytes. -/
+def valueOf (s : KeccakState) : List UInt8 := bytes s[0] ++ bytes s[1] ++ (bytes s[2]).take 4
 
-/-- A placed write's two cells: the value at byte `2c` of their `32` bytes, the others `fill`'s. -/
-def placedOut (c : Nat) (fill value : List UInt8) : List E :=
-  cellsOfBytes (fill.take (2 * c) ++ value ++ fill.drop (2 * c + 18))
+/-- A placed write at byte `2c`: its cells, the value at byte `2c` of their bytes, the others
+`fill`'s (`48` bytes, the most three cells hold). -/
+def placedOut (c : Fin 8) (fill value : List UInt8) : List E :=
+  cellsOfBytes ((fill.take (2 * c) ++ value ++ fill.drop (2 * c + 20)).take (16 * placedCells c))
 
 /-- Two fills of a placed write's other bytes. -/
-def fill : List UInt8 := (List.range 32).map fun i ↦ (0x40 + i).toUInt8
-def fill' : List UInt8 := List.replicate 32 0xEE
+def fill : List UInt8 := (List.range 48).map fun i ↦ (0x40 + i).toUInt8
+def fill' : List UInt8 := List.replicate 48 0xEE
 
 /-- The bytes `v` with byte `k`'s top bit flipped. -/
 def flipByte (k : Nat) (v : List UInt8) : List UInt8 :=
@@ -163,28 +175,26 @@ def emptyDigest : List E := [w 0x3c23f7860146d2c5 0xc003c7dcb27d7e92,
 
 #guard evenLanes emptyCells = Vector.ofFn fun l ↦ if l.val = 0 then 1 else
   if l.val = 16 then 0x8000000000000000 else 0
-#guard keccakInput {} (cells17 emptyCells) = some (evenLanes emptyCells)
+#guard keccakInput { state := true } (cells17 emptyCells) = some (evenLanes emptyCells)
 
 -- Both digest cells.
-#guard run1 { outTwo := true } (cells17 emptyCells) emptyDigest = some ⟨g, 1⟩
+#guard run1 { two := true } (cells17 emptyCells) emptyDigest = some ⟨g, 1⟩
 -- Cell `8`'s high limb holds no lane in the even layout: it is ignored.
-#guard run1 { outTwo := true } (cells17 (upd emptyCells 8 (w 0x8000000000000000 0x5555)))
+#guard run1 { two := true } (cells17 (upd emptyCells 8 (w 0x8000000000000000 0x5555)))
   emptyDigest = some ⟨g, 1⟩
 -- A wrong digest cell, a message cell missing, a slot cell missing, the second cell missing.
-#guard run1 { outTwo := true } (cells17 emptyCells) (flip emptyDigest) = none
-#guard run1 { outTwo := true } (cells17 emptyCells) emptyDigest [5] = none
-#guard run1 { outTwo := true } (cells17 emptyCells) emptyDigest [16] = none
-#guard run1 { outTwo := true } (cells17 emptyCells) (emptyDigest.take 1) = none
--- The first cell alone: the second is not read.
-#guard run1 {} (cells17 emptyCells) (emptyDigest.take 1) = some ⟨g, 1⟩
+#guard run1 { two := true } (cells17 emptyCells) (flip emptyDigest) = none
+#guard run1 { two := true } (cells17 emptyCells) emptyDigest [5] = none
+#guard run1 { two := true } (cells17 emptyCells) emptyDigest [16] = none
+#guard run1 { two := true } (cells17 emptyCells) (emptyDigest.take 1) = none
 -- Without `val`, every slot cell must be zero.
 #guard (List.range 4).all fun k ↦
-  run1 { outTwo := true } (cells17 emptyCells ((List.replicate 4 0).set k (w 0 1))) emptyDigest ==
+  run1 { two := true } (cells17 emptyCells ((List.replicate 4 0).set k (w 0 1))) emptyDigest ==
     none
 
-/-! ## One, two or thirteen cells, in either layout (`keccak_permutes_in_both_layouts`)
+/-! ## Thirteen cells in either layout, or two
 
-The executor test's cells: the words `a, b` twice, the padding's first byte in cell `4`, its last
+The cells: the words `a, b` twice, the padding's first byte in cell `4`, its last
 bit in cell `8`, whose high limb `0x5555` holds no lane, a zero capacity; the thirteen output cells
 in the odd layout as leanVM's verifier computes them (their first four lanes the Keccak-256 digest
 `456db617edafbf8d35b9f83bbe63fd305a2a1a857a7d16775e00d9e0374917d9` of the `64` message bytes). -/
@@ -209,91 +219,91 @@ def kOutEven : List E := (List.finRange 13).map (evenCells (oddLanes kOut))
 #guard keccakF1600 (evenLanes kIn) = oddLanes kOut
 
 -- Thirteen cells in the odd layout, then in the even layout.
-#guard run1 { outAll := true, outOdd := true } (cells17 kIn) (List.ofFn kOut) = some ⟨g, 1⟩
-#guard run1 { outAll := true } (cells17 kIn) kOutEven = some ⟨g, 1⟩
+#guard run1 { state := true, outOdd := true } (cells17 kIn) (List.ofFn kOut) = some ⟨g, 1⟩
+#guard run1 { state := true } (cells17 kIn) kOutEven = some ⟨g, 1⟩
 -- Output cell `0`'s low limb holds no lane in the odd layout: it is written zero.
-#guard run1 { outAll := true, outOdd := true } (cells17 kIn) (flip (List.ofFn kOut)) = none
+#guard run1 { state := true, outOdd := true } (cells17 kIn) (flip (List.ofFn kOut)) = none
 -- The state in the other layout, a capacity cell wrong, the last cell missing.
-#guard run1 { outAll := true } (cells17 kIn) (List.ofFn kOut) = none
-#guard run1 { outAll := true, outOdd := true } (cells17 kIn) ((List.ofFn kOut).set 11 0) = none
-#guard run1 { outAll := true, outOdd := true } (cells17 kIn) ((List.ofFn kOut).take 12) = none
--- Two cells and one cell, in either layout; the cells past them are not read.
-#guard run1 { outTwo := true, outOdd := true } (cells17 kIn) ((List.ofFn kOut).take 2) =
-  some ⟨g, 1⟩
-#guard run1 { outTwo := true } (cells17 kIn) (kOutEven.take 2) = some ⟨g, 1⟩
-#guard run1 { outOdd := true } (cells17 kIn) [kOut 0] = some ⟨g, 1⟩
-#guard run1 {} (cells17 kIn) (kOutEven.take 1) = some ⟨g, 1⟩
-#guard run1 { outTwo := true } (cells17 kIn) ((List.ofFn kOut).take 2) = none
-#guard run1 {} (cells17 kIn) [kOut 0] = none
+#guard run1 { state := true } (cells17 kIn) (List.ofFn kOut) = none
+#guard run1 { state := true, outOdd := true } (cells17 kIn) ((List.ofFn kOut).set 11 0) = none
+#guard run1 { state := true, outOdd := true } (cells17 kIn) ((List.ofFn kOut).take 12) = none
+-- Two cells, in the even layout, the cells past them not read.
+#guard run1 { two := true } (cells17 kIn) (kOutEven.take 2) = some ⟨g, 1⟩
+#guard run1 { two := true } (cells17 kIn) ((List.ofFn kOut).take 2) = none
 
 -- The output read back as the next block's input in the odd layout: cell `0`'s low limb, which
 -- holds no lane, is ignored.
-#guard keccakInput { odd := true } (cells17 kOut) = some (oddLanes kOut)
-#guard keccakInput { odd := true } (cells17 (upd kOut 0 (w 7 (kOut 0 |>.limb 1).lane))) =
+#guard keccakInput { odd := true, state := true } (cells17 kOut) = some (oddLanes kOut)
+#guard keccakInput { odd := true, state := true } (cells17 (upd kOut 0 (w 7 (kOut 0 |>.limb 1).lane))) =
   some (oddLanes kOut)
 
 /-! ## The value slots
 
-Cells in the even layout, every limb nonzero but the value bytes `40` to `75`: lanes `5` to `8` and
-lane `9`'s low half, in cells `2` to `4`. Under `val` the input is the cells' state with bytes `40`
-to `57` the first slot's value and bytes `58` to `75` the second's. -/
+Cells in the even layout, every limb nonzero but the value bytes `42` to `81`: lane `5`'s bytes `2`
+to `7`, lanes `6` to `9` and lane `10`'s bytes `0` and `1`, in cells `2` to `5`. Under `val` the
+input is the cells' state with bytes `42` to `61` the first slot's value and bytes `62` to `81` the
+second's. -/
 
 /-- A sample lane. -/
 def P (n : Nat) : UInt64 := (n.toUInt64 + 1) * 0x0101010101010101
 
+/-- Lane `5` and lane `10` as the cells hold them, their value bytes zero. -/
+def lane5 : UInt64 := P 5 &&& 0xFFFF
+def lane10 : UInt64 := P 10 &&& 0xFFFFFFFFFFFF0000
+
 def cVal : Fin 13 → E := fun c ↦
-  if c.val = 2 then w (P 4) 0 else if c.val = 3 then 0
-  else if c.val = 4 then w 0 (P 9 &&& 0xFFFFFFFF00000000)
+  if c.val = 2 then w (P 4) lane5 else if c.val = 3 ∨ c.val = 4 then 0
+  else if c.val = 5 then w lane10 (P 11)
   else w (P (2 * c.val)) (P (2 * c.val + 1))
 
 /-- Two values. -/
-def v0 : List UInt8 := (List.range 18).map fun i ↦ (0xA0 + i).toUInt8
-def v1 : List UInt8 := (List.range 18).map fun i ↦ (0xC0 + i).toUInt8
+def v0 : List UInt8 := (List.range 20).map fun i ↦ (0xA0 + i).toUInt8
+def v1 : List UInt8 := (List.range 20).map fun i ↦ (0xC0 + i).toUInt8
 
-/-- The state `s` with its bytes `40` to `75` the values `a` and `b`. -/
+/-- The state `s` with its bytes `42` to `81` the values `a` and `b`. -/
 def withValues (s : KeccakState) (a b : List UInt8) : KeccakState :=
-  stateOf ((bytesOf s).take 40 ++ a ++ b ++ (bytesOf s).drop 76)
+  stateOf ((bytesOf s).take 42 ++ a ++ b ++ (bytesOf s).drop 82)
 
-#guard keccakInput { val := true } (cells17 cVal (slot v0 ++ slot v1)) =
+#guard keccakInput { val := true, state := true } (cells17 cVal (slot v0 ++ slot v1)) =
   some (withValues (evenLanes cVal) v0 v1)
-#guard run1 { val := true, outTwo := true } (cells17 cVal (slot v0 ++ slot v1))
+#guard run1 { val := true, two := true } (cells17 cVal (slot v0 ++ slot v1))
   ((List.finRange 13).map (evenCells (keccakF1600 (withValues (evenLanes cVal) v0 v1))) |>.take 2) =
   some ⟨g, 1⟩
 -- Without `val` the slots are not read as values: nonzero, they fail.
-#guard keccakInput {} (cells17 cVal (slot v0 ++ slot v1)) = none
--- A value bit in a message cell: lanes `5` to `8`, lane `9`'s bits `0` and `31` (its high half,
--- set in `cVal`, is no value's).
-#guard [upd cVal 2 (w (P 4) 1), upd cVal 3 (w 1 0), upd cVal 3 (w 0 1), upd cVal 4 (w 1 0),
-    upd cVal 4 (w 0 (P 9 &&& 0xFFFFFFFF00000000 ||| 1)),
-    upd cVal 4 (w 0 (P 9 &&& 0xFFFFFFFF00000000 ||| 0x80000000))].all fun c ↦
-  keccakInput { val := true } (cells17 c (slot v0 ++ slot v1)) == none
--- A slot holding a byte from `18` on: byte `18` and byte `24` of either slot.
-#guard [(slot v0).set 1 (w 0x10000 0) ++ slot v1, (slot v0).set 1 (w 0 1) ++ slot v1,
-    slot v0 ++ (slot v1).set 1 (w 0x10000 0), slot v0 ++ (slot v1).set 1 (w 0 1)].all fun s ↦
-  keccakInput { val := true } (cells17 cVal s) == none
+#guard keccakInput { state := true } (cells17 cVal (slot v0 ++ slot v1)) = none
+-- A value bit in a message cell: lane `5`'s bits `16` and `63`, lanes `6` to `9`'s bit `0`, lane
+-- `10`'s bits `0` and `15`. The bits around them, set in `cVal`, are free.
+#guard [upd cVal 2 (w (P 4) (lane5 ||| 0x10000)), upd cVal 2 (w (P 4) (lane5 ||| (1 : UInt64) <<< 63)),
+    upd cVal 3 (w 1 0), upd cVal 3 (w 0 1), upd cVal 4 (w 1 0), upd cVal 4 (w 0 1),
+    upd cVal 5 (w (lane10 ||| 1) (P 11)), upd cVal 5 (w (lane10 ||| 0x8000) (P 11))].all fun c ↦
+  keccakInput { val := true, state := true } (cells17 c (slot v0 ++ slot v1)) == none
+-- A slot holding a byte from `20` on: byte `20` and byte `24` of either slot.
+#guard [(slot v0).set 1 (w 0x100000000 0) ++ slot v1, (slot v0).set 1 (w 0 1) ++ slot v1,
+    slot v0 ++ (slot v1).set 1 (w 0x100000000 0), slot v0 ++ (slot v1).set 1 (w 0 1)].all fun s ↦
+  keccakInput { val := true, state := true } (cells17 cVal s) == none
 
 /-! ## `value_and_placed_rows_prove`
 
-The executor test's four rows: two chain steps, each over `P` (`39` bytes and a tag) and a value,
-the first's from a slot, the second's the first's output, byte `58`'s padding `0x01` in their second
+The executor test's four rows: two chain steps, each over `P` (`41` bytes and a tag) and a value,
+the first's from a slot, the second's the first's output, byte `62`'s padding `0x01` in their second
 slot; a node over a sibling and the second step's output; an even row without values. Each writes
-its value, the first `18` bytes of its Keccak-256, computed outside Lean, at byte `0`, `0`, `4` and
-`10` of two cells. -/
+its value, the first `20` bytes of its Keccak-256, computed outside Lean, at byte `0`, `0`, `6` and
+`14` of two or three cells. -/
 
 /-- The test's bytes: `n` of them, byte `i` the low byte of `i · seed + 5`. -/
 def seq (n seed : Nat) : List UInt8 := (List.range n).map fun i ↦ (i * seed + 5).toUInt8
 
 /-- `P` and the tag. -/
-def pre (tag : UInt8) : List UInt8 := seq 39 13 ++ [tag]
+def pre (tag : UInt8) : List UInt8 := seq 41 13 ++ [tag]
 
 /-- The message in one block of `144` bytes, padded. -/
 def padded (msg : List UInt8) : List UInt8 :=
   (msg ++ List.replicate (144 - msg.length) 0).mapIdx fun i b ↦
     if i = msg.length then b ^^^ 0x01 else if i = 135 then b ^^^ 0x80 else b
 
-/-- The block with its bytes `40` to `75`, the values', zero. -/
+/-- The block with its bytes `42` to `81`, the values', zero. -/
 def zeroValues (block : List UInt8) : List UInt8 :=
-  block.mapIdx fun i b ↦ if 40 ≤ i ∧ i < 76 then 0 else b
+  block.mapIdx fun i b ↦ if 42 ≤ i ∧ i < 82 then 0 else b
 
 /-- The message cells of a block in the even layout, cell `8`'s high limb `fill`, a zero
 capacity. -/
@@ -301,24 +311,24 @@ def messageCells (block : List UInt8) (fill : UInt64) : Fin 13 → E := fun c �
   if c.val < 8 then (cellsOfBytes block).getD c.val 0
   else if c.val = 8 then w (wordOf ((block.drop 128).take 8)) fill else 0
 
-def x0 : List UInt8 := seq 18 29
-def sib : List UInt8 := seq 18 31
-def around : List UInt8 := seq 32 37
+def x0 : List UInt8 := seq 20 29
+def sib : List UInt8 := seq 20 31
+def around : List UInt8 := seq 48 37
 def evenMsg : List UInt8 := seq 120 41
 
 /-- The four values: `th(P₁ ‖ x0)`, `th(P₂ ‖ s1)`, `th(P₃ ‖ sib ‖ s2)`, `th(evenMsg)`. -/
 def s1 : List UInt8 :=
-  [0x15, 0xEF, 0x18, 0x1A, 0x93, 0x32, 0x40, 0x24, 0xD3, 0xA6, 0xF9, 0xC8, 0xE9, 0x56, 0x1C, 0x32,
-    0x05, 0x2E]
+  [0x5A, 0x00, 0x05, 0xA4, 0xF3, 0xDF, 0xF3, 0xCE, 0x06, 0x12, 0xFB, 0x33, 0x87, 0xFC, 0xF3, 0x89,
+    0xDE, 0xD5, 0xF2, 0xF1]
 def s2 : List UInt8 :=
-  [0x9C, 0x02, 0xB0, 0x28, 0x01, 0x06, 0x31, 0x27, 0x1A, 0x02, 0x27, 0x0C, 0xF9, 0xD7, 0x6C, 0x6F,
-    0xC2, 0x18]
+  [0xD9, 0xA8, 0x0D, 0xC8, 0xDF, 0xE8, 0x37, 0x99, 0x89, 0xBE, 0x44, 0xFC, 0x23, 0xBB, 0xBC, 0x39,
+    0xA6, 0x5D, 0xB3, 0xA6]
 def node : List UInt8 :=
-  [0x64, 0xF6, 0x88, 0x2C, 0xC3, 0xE3, 0x43, 0xAB, 0xB4, 0xC2, 0x89, 0x41, 0x0B, 0xE0, 0xF2, 0xB6,
-    0x0B, 0x45]
+  [0xD0, 0x03, 0x72, 0x03, 0x62, 0xA0, 0xA0, 0x02, 0x1A, 0xB6, 0x4E, 0x8E, 0x5A, 0x3B, 0x8A, 0xFD,
+    0xD7, 0x8A, 0x69, 0xC6]
 def evenV : List UInt8 :=
   [0x99, 0x07, 0xEF, 0x38, 0xC5, 0xD3, 0xDD, 0xDE, 0x4D, 0xE8, 0x6D, 0x70, 0x03, 0xB4, 0x00, 0x03,
-    0x63, 0xA0]
+    0x63, 0xA0, 0xFF, 0x65]
 
 def c1 : Fin 13 → E := messageCells (zeroValues (padded (pre 1 ++ x0))) 0x5a5a
 def c2 : Fin 13 → E := messageCells (zeroValues (padded (pre 2 ++ s1))) 0x5a5a
@@ -333,47 +343,47 @@ def r4 : Fin 17 → E := cells17 c4
 
 /-- A placed write with or without `val`. -/
 def placed (val : Bool) (c : Fin 8) : KeccakFlags :=
-  KeccakFlags.mk { val, outTwo := true, place := some c } (by cases val <;> rfl)
+  KeccakFlags.mk { val, place := some c } (by cases val <;> rfl)
 
 -- The test's own checks on its cells: a step holds no value byte and no padding in its message
--- cells, a node's tail cell `4` holds byte `76`'s padding.
+-- cells, a node's cell `5` holds byte `82`'s padding.
 #guard (List.finRange 13).all fun c ↦ !(3 ≤ c.val && c.val < 8) || c1 c == 0
-#guard (c1 2).limb 1 = 0
-#guard c3 4 = w 0 0x100000000
+#guard (c1 2).limb 1 = K.ofLane (wordOf ((pre 1).drop 40))
+#guard c3 5 = w 0x10000 0
 
 #guard run1 (placed true 0) r1 (slot s1) = some ⟨g, 1⟩
 #guard run1 (placed true 0) r2 (slot s2) = some ⟨g, 1⟩
-#guard run1 (placed true 2) r3 (placedOut 2 (List.replicate 32 0) node) = some ⟨g, 1⟩
-#guard run1 (placed false 5) r4 (placedOut 5 around evenV) = some ⟨g, 1⟩
+#guard run1 (placed true 3) r3 (placedOut 3 (List.replicate 48 0) node) = some ⟨g, 1⟩
+#guard run1 (placed false 7) r4 (placedOut 7 around evenV) = some ⟨g, 1⟩
 -- A placed write leaves the cells' other bytes to memory: any fill holds, a wrong value byte not.
 #guard run1 (placed true 0) r1 (placedOut 0 fill s1) = some ⟨g, 1⟩
 #guard run1 (placed true 0) r1 (placedOut 0 fill (flipByte 0 s1)) = none
-#guard run1 (placed true 0) r1 (placedOut 0 fill (flipByte 17 s1)) = none
-#guard run1 (placed false 5) r4 (placedOut 5 fill' evenV) = some ⟨g, 1⟩
+#guard run1 (placed true 0) r1 (placedOut 0 fill (flipByte 19 s1)) = none
+#guard run1 (placed false 7) r4 (placedOut 7 fill' evenV) = some ⟨g, 1⟩
 -- The other slot order: the node's sibling and child swapped is another input.
-#guard run1 (placed true 2) (cells17 c3 (slot s2 ++ slot sib)) (placedOut 2 fill node) = none
--- The test's forgeries: a step's message cell `3` with a value byte set, a node's tail cell with
--- lane `9`'s low half set, the first step's slot `x0` with byte `18` or its second cell's high
+#guard run1 (placed true 3) (cells17 c3 (slot s2 ++ slot sib)) (placedOut 3 fill node) = none
+-- The test's forgeries: a step's message cell `3` with a value byte set, a node's cell `4` with
+-- lane `9`'s low bit set, the first step's slot `x0` with byte `20` or its second cell's high
 -- limb set, the even row's zero slot set.
 #guard run1 (placed true 0) (upd r1 3 (r1 3 + w 1 0)) (slot s1) = none
-#guard run1 (placed true 2) (upd r3 4 (r3 4 + w 0 1)) (placedOut 2 fill node) = none
-#guard run1 (placed true 0) (upd r1 14 (r1 14 + w 0x10000 0)) (slot s1) = none
+#guard run1 (placed true 3) (upd r3 4 (r3 4 + w 0 1)) (placedOut 3 fill node) = none
+#guard run1 (placed true 0) (upd r1 14 (r1 14 + w 0x100000000 0)) (slot s1) = none
 #guard run1 (placed true 0) (upd r1 14 (r1 14 + w 0 1)) (slot s1) = none
-#guard run1 (placed false 5) (upd r4 15 (w 1 0)) (placedOut 5 around evenV) = none
+#guard run1 (placed false 7) (upd r4 15 (w 1 0)) (placedOut 7 around evenV) = none
 
 /-! ## A placed write at every byte
 
-The even row's value at byte `2c` of two cells, for each `c`, under either fill; at another byte it
+The even row's value at byte `2c` of its cells, for each `c`, under either fill; at another byte it
 fails. A placed write in the odd input layout: the output `kOut` read back as the next block. -/
 
 #guard (List.finRange 8).all fun c ↦
   run1 (placed false c) r4 (placedOut c fill evenV) == some ⟨g, 1⟩ &&
     run1 (placed false c) r4 (placedOut c fill' evenV) == some ⟨g, 1⟩ &&
-    run1 (placed false c) r4 (placedOut c fill (flipByte 17 evenV)) == none
+    run1 (placed false c) r4 (placedOut c fill (flipByte 19 evenV)) == none
 #guard (List.finRange 8).all fun c ↦ (List.finRange 8).all fun c' ↦
   c == c' || run1 (placed false c) r4 (placedOut c' fill' evenV) == none
 
-#guard run1 (KeccakFlags.mk { odd := true, outTwo := true, place := some 0 }) (cells17 kOut)
+#guard run1 (KeccakFlags.mk { odd := true, place := some 0 } (by decide)) (cells17 kOut)
   (placedOut 0 fill (valueOf (keccakF1600 (oddLanes kOut)))) = some ⟨g, 1⟩
 
 end LeanVMTests.Semantics.Keccak

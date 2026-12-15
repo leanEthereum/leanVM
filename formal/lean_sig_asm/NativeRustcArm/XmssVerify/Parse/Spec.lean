@@ -5,10 +5,10 @@ public import NativeRustcArm.XmssVerify.Parse.Loop
 /-!
 # The parse: from the entry to `b4` (`parse_spec : ParseSpec`)
 
-After the chain values' copy (`head_spec`, `copy_loop`): `b2` copies the path's raw bytes to
-`1968`, the leaf index to `1944` and the randomizer to `1948`, stores the chain values' address
-`base + 648` at `16`, and `memcpy`s the chain values from `3336` to `648`; `b3` `memcpy`s the path
-from `1968` to `72` (`tail_spec`). The frame's bytes `72` to `1966` are then the parsed signature
+After the chain values' copy (`head_spec`, `copy_loop`): `b2` copies the path's raw bytes (from `1624`)
+to `2856`, the leaf index (X25) to `2752` and the randomizer (bytes `4` to `24`) to `2756`, stores the chain values' address
+`base + 1152` at `448`, and `memcpy`s the chain values from `4456` to `1152`; `b3` `memcpy`s the path
+from `2856` to `512` (`tail_spec`). The frame's bytes `512` to `2776` are then the parsed signature
 in rustc's layout (`sigMem_eq`).
 -/
 
@@ -26,75 +26,77 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
     (h : CopyDone r st) :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ st.pc = r.pc b4Offset ∧ r.AtDigest st.data) st := by
-  obtain ⟨hpc, ⟨hF, hpk, hch, -, -, h11, h21, h19, h20, h24, h25, h22, h23, h28⟩, h8⟩ := h
-  have hch : BytesAt st.data.dmem (r.off 3336) (slice r.sigB 22 1296) := hch
-  have hlC := Run.length_sl r (a := 22) (n := 1296) (by decide)
-  have hlP := Run.length_sl r (a := 1318) (n := 576) (by decide)
-  have hlR := Run.length_sl r (a := 4) (n := 18) (by decide)
+  obtain ⟨hpc, ⟨hF, hpk, hch, h9, -, -, h19, h20, h21, h22, h23, h25, h27, h15⟩, h8⟩ := h
+  have hch : BytesAt st.data.dmem (r.off 4456) (slice r.sigB 24 1600) := hch
+  have hlC := Run.length_sl r (a := 24) (n := 1600) (by decide)
+  have hlP := Run.length_sl r (a := 1624) (n := 640) (by decide)
+  have hlR := Run.length_sl r (a := 4) (n := 20) (by decide)
   have hlL := length_u32Bytes r.e
   have hlL' := length_u32Bytes (u32Of (r.sigB.take 4))
   have hlK := r.hpk
-  have hlW := length_wordBytes (r.addr 648)
-  -- `b2`: the path, the leaf index, the randomizer, the chain values' address at `16`
+  have hlW := length_wordBytes (r.addr 1152)
+  -- `b2`: the path, the leaf index, the randomizer, the chain values' address at `448`
   obtain ⟨hsm, hsw⟩ := r.sig_mapped hpre hF
   have hsig := r.sig_bytesAt hpre hF
   have hwf := wf_frame_ext r hpre hF.2.2.2.2 hsm hsw (r.pre_sig hpre).2.2 (fun _ ↦ 0)
-  have hd0 : [(r.base, 5184), (r.sigPtr, 1894)][0]? = some (r.base, 5184) := rfl
-  have hd1 : [(r.base, 5184), (r.sigPtr, 1894)][1]? = some (r.sigPtr, 1894) := rfl
-  have hl : (Sym.load 1 0 4).eval (Env.ofMachine st.data [(r.base, 5184), (r.sigPtr, 1894)]) =
-      r.e.toUInt64.toBitVec := Run.load_e r hsig
-  have hm : Match (Env.ofMachine st.data [(r.base, 5184), (r.sigPtr, 1894)]) b2S st.data :=
+  have hd0 : [(r.base, 6608), (r.sigPtr, 2264)][0]? = some (r.base, 6608) := rfl
+  have hd1 : [(r.base, 6608), (r.sigPtr, 2264)][1]? = some (r.sigPtr, 2264) := rfl
+  have hm : Match (Env.ofMachine st.data [(r.base, 6608), (r.sigPtr, 2264)]) b2S st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h (by decide), trivial⟩
       (hF.1.trans ((eval_ptrN hd0 0).trans (add_ofNat_zero _)).symm)
-      ⟨h11.trans (eval_ptrN hd1 1318).symm, h8.trans (eval_ptrN hd1 1300).symm,
-        h21.trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _)).symm, h25.trans hl.symm,
-        h22.trans (eval_ptrN hd0 1968).symm, hF.2.1.trans (eval_ptrN hd0 5088).symm, trivial⟩
+      ⟨h8.trans (eval_ptrN hd1 1604).symm, h9.trans (eval_ptrN hd1 1624).symm,
+        h21.trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _)).symm,
+        h15.trans (eval_ptrN hd0 2776).symm, h27.trans (eval_ptrN hd0 2856).symm,
+        hF.2.1.trans (eval_ptrN hd0 6512).symm, trivial⟩
       trivial trivial trivial
   refine pc_at hpc (blk r hp b2_in_code (List.cons_ne_nil _ _) run_b2 hwf hm fun st1 hm1 hpc1 ↦ ?_)
-  have hout1 := sameOutside_hull hm1 hwf hd0 (lo := 16) (hi := 2544) (by decide) (by decide)
+  have hout1 := sameOutside_hull hm1 hwf hd0 (lo := 448) (hi := 3496) (by decide) (by decide)
   have hF1 : r.Frame st1.data :=
     hF.of_block ((hm1.sp.trans (eval_ptrN hd0 0)).trans (add_ofNat_zero _))
-      ((hm1.regs .X29 _ rfl).trans (eval_ptrN hd0 5088)) hout1
-      (fun _ hp ↦ r.inRange_off hpre (a := 16) (n := 2528) (by decide) hp) (hm1.kept hwf)
-  have hpath1 : BytesAt st1.data.dmem (r.off 1968) (slice r.sigB 1318 576) :=
-    copy hm1 hd0 (o := 1968) (r' := 1) (o' := 1318) (n := 576) (by decide) (by decide +kernel) hlP
-      (bytesAt_slice hsig 1318 576 (by rw [r.hsig]))
-  have hrand1 : BytesAt st1.data.dmem (r.off 1948) (slice r.sigB 4 18) :=
-    copy hm1 hd0 (o := 1948) (r' := 1) (o' := 4) (n := 18) (by decide) (by decide) hlR
-      (bytesAt_slice hsig 4 18 (by rw [r.hsig]; decide))
-  have hleaf1 : BytesAt st1.data.dmem (r.off 1944) (u32Bytes r.e) := by
-    have := bytesAt_write_val hm1 hd0 (o := 1944) (n := 4) (by decide) (v := .load 1 0 4)
+      ((hm1.regs .X29 _ rfl).trans (eval_ptrN hd0 6512)) hout1
+      (fun _ hp ↦ r.inRange_off hpre (a := 448) (n := 3048) (by decide) hp) (hm1.kept hwf)
+  have hpath1 : BytesAt st1.data.dmem (r.off 2856) (slice r.sigB 1624 640) :=
+    copy hm1 hd0 (o := 2856) (r' := 1) (o' := 1624) (n := 640) (by decide) (by decide +kernel) hlP
+      (bytesAt_slice hsig 1624 640 (by rw [r.hsig]))
+  have hrand1 : BytesAt st1.data.dmem (r.off 2756) (slice r.sigB 4 20) :=
+    copy hm1 hd0 (o := 2756) (r' := 1) (o' := 4) (n := 20) (by decide) (by decide) hlR
+      (bytesAt_slice hsig 4 20 (by rw [r.hsig]; decide))
+  have hleaf1 : BytesAt st1.data.dmem (r.off 2752) (u32Bytes r.e) := by
+    have := bytesAt_write_val hm1 hd0 (o := 2752) (n := 4) (by decide) (v := .reg .X25)
       (by decide)
+    have hl : (Sym.reg .X25).eval (Env.ofMachine st.data [(r.base, 6608), (r.sigPtr, 2264)]) =
+        r.e.toUInt64.toBitVec := h25
     rwa [hl, toBitVec_toUInt64, bytes_u32] at this
-  have hword1 : r.WordAt st1.data 16 (r.addr 648) := by
-    have := bytesAt_write_val hm1 hd0 (o := 16) (n := 8) (by decide) (v := .ptr 0 (648 : Nat)) (by decide)
-    rwa [eval_ptrN hd0 648, ← Hasher.wordBytes_ofBitVec] at this
-  have hpk1 : BytesAt st1.data.dmem (r.off 32) r.pkB :=
+  have hword1 : r.WordAt st1.data 448 (r.addr 1152) := by
+    have := bytesAt_write_val hm1 hd0 (o := 448) (n := 8) (by decide) (v := .ptr 0 (1152 : Nat))
+      (by decide)
+    rwa [eval_ptrN hd0 1152, ← Hasher.wordBytes_ofBitVec] at this
+  have hpk1 : BytesAt st1.data.dmem (r.off 472) r.pkB :=
     kept_unwritten hm1 hd0 (by rw [r.hpk]; decide) (by rw [r.hpk]; decide) hpk
   have hch1 := keep r hpre hch hout1 (by omega) (by omega) (by decide)
-  have h0 : Run.RegIs st1.data .X0 (r.off 648) := (hm1.regs .X0 _ rfl).trans (eval_ptrN hd0 648)
-  have h1 : Run.RegIs st1.data .X1 (r.off 3336) := (hm1.regs .X1 _ rfl).trans (eval_ptrN hd0 3336)
-  have h2' : st1.data.regs.X2.toNat = 1296 := x2_eq hm1 rfl (by decide)
-  have h21 : Run.RegIs st1.data .X21 r.sigPtr :=
+  have h0 : Run.RegIs st1.data .X0 (r.off 1152) := (hm1.regs .X0 _ rfl).trans (eval_ptrN hd0 1152)
+  have h1 : Run.RegIs st1.data .X1 (r.off 4456) := (hm1.regs .X1 _ rfl).trans (eval_ptrN hd0 4456)
+  have h2' : st1.data.regs.X2.toNat = 1600 := x2_eq hm1 rfl (by decide)
+  have h21' : Run.RegIs st1.data .X21 r.sigPtr :=
     (hm1.regs .X21 _ rfl).trans ((eval_ptrN hd1 0).trans (add_ofNat_zero _))
-  have h22 : Run.RegIs st1.data .X22 (r.off 1968) := (hm1.regs .X22 _ rfl).trans (eval_ptrN hd0 1968)
-  have h25 : Run.RegIs st1.data .X25 r.e.toUInt64.toBitVec := (hm1.regs .X25 _ rfl).trans hl
-  -- the chain values' `memcpy` to `648`
+  have h24 : Run.RegIs st1.data .X24 (r.off 4456) := (hm1.regs .X24 _ rfl).trans (eval_ptrN hd0 4456)
+  have h27' : Run.RegIs st1.data .X27 (r.off 2856) := (hm1.regs .X27 _ rfl).trans (eval_ptrN hd0 2856)
+  -- the chain values' `memcpy` to `1152`
   refine call_then hpc1 hc.1 (r.memcpy_pre hpre hF1 h0 h1 h2' (by decide) (by decide) (by decide))
     fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hcp, hout2, hS2⟩ := r.memcpy_out h0 h1 h2' hpost
   have hb := bytesOf_of_bytesAt hch1
   rw [hlC] at hb
   rw [hb] at hcp
-  have hF2 := r.frame_of_call hpre hF1 hS2 (a := 648) (n := 1296) (N := 0) (by decide)
+  have hF2 := r.frame_of_call hpre hF1 hS2 (a := 1152) (n := 1600) (N := 0) (by decide)
     (Nat.zero_le _) hout2
-  have k2 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 5184 → (o + bs.length ≤ 648 ∨ 1944 ≤ o) →
+  have k2 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 → (o + bs.length ≤ 1152 ∨ 2752 ≤ o) →
       BytesAt st1.data.dmem (r.off o) bs → BytesAt st2.data.dmem (r.off o) bs :=
-    fun ho hd h ↦ r.bytesAt_of_call hpre hF1 (a := 648) (n := 1296) (N := 0) (by decide)
+    fun ho hd h ↦ r.bytesAt_of_call hpre hF1 (a := 1152) (n := 1600) (N := 0) (by decide)
       (Nat.zero_le _) hout2 ho hd h
-  -- `b3` and the path's `memcpy` to `72`
+  -- `b3` and the path's `memcpy` to `512`
   have hwf3 := r.frame_wf hpre hF2 (fun _ ↦ 0)
-  have hm3 := r.match_frame hpre hF2 (vars := fun _ ↦ 0) (known := [(.X29, .ptr 0 5088)])
+  have hm3 := r.match_frame hpre hF2 (vars := fun _ ↦ 0) (known := [(.X29, .ptr 0 6512)])
     (labels := []) (bounds := []) (aliases := []) ⟨known_ptr hF2.2.1, trivial⟩ trivial trivial
     trivial
   have hpc2 : st2.pc = r.pc b3Offset :=
@@ -104,9 +106,9 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
   have hF3 := Run.Frame.of_match r hpre hF2 hm3' hwf3 rfl rfl rfl
   have k3 : ∀ {o : Nat} {bs : List UInt8}, BytesAt st2.data.dmem (r.off o) bs →
       BytesAt st3.data.dmem (r.off o) bs := fun h ↦ by rw [hd3]; exact h
-  have h0' : Run.RegIs st3.data .X0 (r.off 72) := regIs_ptr hm3' (o := 72) rfl
-  have h1' : Run.RegIs st3.data .X1 (r.off 1968) := regIs_ptr hm3' (o := 1968) rfl
-  have h2'' : st3.data.regs.X2.toNat = 576 := x2_eq hm3' rfl (by decide)
+  have h0' : Run.RegIs st3.data .X0 (r.off 512) := regIs_ptr hm3' (o := 512) rfl
+  have h1' : Run.RegIs st3.data .X1 (r.off 2856) := regIs_ptr hm3' (o := 2856) rfl
+  have h2'' : st3.data.regs.X2.toNat = 640 := x2_eq hm3' rfl (by decide)
   have hpath3 := k3 (k2 (by omega) (by omega) hpath1)
   refine call_then hpc3 hc.1 (r.memcpy_pre hpre hF3 h0' h1' h2'' (by decide) (by decide) (by decide))
     fun st4 hpc4 hpost' ↦ ?_
@@ -114,17 +116,17 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
   have hb' := bytesOf_of_bytesAt hpath3
   rw [hlP] at hb'
   rw [hb'] at hcp'
-  have hF4 := r.frame_of_call hpre hF3 hS4 (a := 72) (n := 576) (N := 0) (by decide)
+  have hF4 := r.frame_of_call hpre hF3 hS4 (a := 512) (n := 640) (N := 0) (by decide)
     (Nat.zero_le _) hout4
-  have k4 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 5184 →
-      (o + bs.length ≤ 72 ∨ 648 ≤ o) → BytesAt st3.data.dmem (r.off o) bs →
+  have k4 : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 →
+      (o + bs.length ≤ 512 ∨ 1152 ≤ o) → BytesAt st3.data.dmem (r.off o) bs →
       BytesAt st4.data.dmem (r.off o) bs :=
-    fun ho hd h ↦ r.bytesAt_of_call hpre hF3 (a := 72) (n := 576) (N := 0) (by decide)
+    fun ho hd h ↦ r.bytesAt_of_call hpre hF3 (a := 512) (n := 640) (N := 0) (by decide)
       (Nat.zero_le _) hout4 ho hd h
-  have k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 5184 → (o + bs.length ≤ 72 ∨ 1944 ≤ o) →
+  have k : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 6608 → (o + bs.length ≤ 512 ∨ 2752 ≤ o) →
       BytesAt st1.data.dmem (r.off o) bs → BytesAt st4.data.dmem (r.off o) bs :=
     fun ho hd h ↦ k4 ho (by omega) (k3 (k2 ho (by omega) h))
-  have hsigMem : BytesAt st4.data.dmem (r.off 72) (sigMem r.sig) := by
+  have hsigMem : BytesAt st4.data.dmem (r.off 512) (sigMem r.sig) := by
     show BytesAt _ _ (sigMem (Signature.fromBytes r.sigB))
     rw [sigMem_eq]
     refine BytesAt.cat hcp' (BytesAt.cat (k4 (by omega) (by omega) (k3 hcp))
@@ -133,12 +135,12 @@ theorem tail_spec (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {st : Mac
   exact .done _ ⟨hpc4, hF4, ⟨k (by omega) (by omega) hpk1, hsigMem⟩,
     RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h19))),
     RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h20))),
-    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h21)),
-    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h24))),
-    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h25)),
-    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h22)),
+    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h21')),
+    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h22))),
     RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h23))),
-    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h28))),
+    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h24)),
+    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl (regIs_keep hm1 rfl h25))),
+    RegIs.of_saved hS4 rfl (regIs_reg hm3' rfl (RegIs.of_saved hS2 rfl h27')),
     k (by omega) (by omega) hword1⟩
 
 end

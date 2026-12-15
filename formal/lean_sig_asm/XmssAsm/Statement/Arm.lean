@@ -44,24 +44,24 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the Keccak-f[1600] round constants table. -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- The label of the framed context `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's AArch64 data, whose first
-24 bytes the digest's input copies from `.rodata`. -/
+/-- The label of the framed context `FRAME` (`0 | 18 | CONTEXT`, 20 bytes) in rustc's AArch64 data, whose first
+16 bytes the digest's input copies from `.rodata`. -/
 abbrev framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
 
-/-- The 28 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/
+/-- The 20 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/
 abbrev framedContextTable : List UInt8 :=
   tableAt framedContextLabel Xmss.rodata
 
-/-- Byte length of the part of the framed context that the code reads (24 bytes). -/
-abbrev framedContextSize : Nat := 24
+/-- Byte length of the part of the framed context that the code reads. -/
+abbrev framedContextSize : Nat := 16
 
-/-- The first 24 bytes of the framed context (`0 | 26 | leanXMSS:n18:h32:w4v72`): the digest's input
-copies them from `.rodata`, and the code writes the last four bytes as an immediate. -/
+/-- The first 16 bytes of the framed context (`0 | 18 | leanXMSS:h32w`): the digest's input copies them
+from `.rodata`, and the code writes the last four bytes as an immediate. -/
 abbrev framedContextBytes : List UInt8 :=
   framedContextTable.take framedContextSize
 
-/-- Total stack bytes below entry SP used by `xmss_verify` and its callees (5,776 bytes). -/
-abbrev xmssStackSize : Nat := 5776
+/-- Total stack bytes below entry SP used by `xmss_verify` and its callees. -/
+abbrev xmssStackSize : Nat := 7200
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
@@ -171,7 +171,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 5776 = 5792`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers. -/
 abbrev wrapperStackSize : Nat := 16 + xmssStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's stack span below entry SP. -/
