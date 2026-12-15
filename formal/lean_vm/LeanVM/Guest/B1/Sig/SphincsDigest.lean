@@ -76,54 +76,73 @@ theorem sp_prologue (hs : Cmd.SatList rd ρ sphincsRef) :
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hin, hrr⟩, -⟩, hst⟩, hdig⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hs
   exact ⟨hin, hrr, hst, hdig⟩
 
-/-- **The hinted words are in `K`**. -/
-theorem spInK_facts (h : Cmd.SatList rd ρ spInK) : (∀ k < 13, IsInK (ρ (.h k))) ∧ IsInK (ρ (.rnd 1)) := by
+/-- **The hinted words `h[6..13]` are in `K`** (`h[0..6]` and `rnd[1]` are the range rows'). -/
+theorem spInK_facts (h : Cmd.SatList rd ρ spInK) : ∀ k, 6 ≤ k → k < 13 → IsInK (ρ (.h k)) := by
   simp only [spInK, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at h
-  obtain ⟨⟨⟨h6, h12, -⟩, -⟩, -⟩ := h
-  refine ⟨fun k hk => ?_, h12.2⟩
+  obtain ⟨⟨⟨h6, h12⟩, -⟩, -⟩ := h
+  intro k hk6 hk
   by_cases hk12 : k = 12
   · subst hk12
     exact h12.1
-  · obtain ⟨a, b⟩ := h6 (k / 2) (Nat.zero_le _) (by omega)
+  · obtain ⟨a, b⟩ := h6 (k / 2) (by omega) (by omega)
     rcases (by omega : k = 2 * (k / 2) ∨ k = 2 * (k / 2) + 1) with e | e
     · rw [e]; exact a
     · rw [e]; exact b
 
 theorem yW_eq : yW = y := rfl
 
-/-- **A `range_row`'s two value slots**: the second cells hold numbers below `2^32`, as `K` words
-with a zero top limb, when its other reads have the forms `y t` and `x^16 s`. -/
-theorem spRangeRow_facts {r : ℕ} {ua ub u16 u48 : Tm SphName} {t s : E} (h16 : u16.eval ρ = y * t)
-    (h48 : u48.eval ρ = word (2 ^ 16) 0 * s) (h : (spRangeRow r ua ub u16 u48).Sat rd ρ) :
-    SlotTail (ua.eval ρ) ∧ SlotTail (ub.eval ρ) ∧ (ua.eval ρ).limb 2 = 0 ∧ (ub.eval ρ).limb 2 = 0 := by
+/-- **The first range row's reads**: the second cells of its slots `(h[0], h[1])` and `(h[1], h[2])`
+are numbers below `2^32` in `K`, cell `2`'s high limb is below `2^16` and cell `5`'s low `16` bits
+are zero. -/
+theorem spRangeRow0_facts (h : spRangeRow0.Sat rd ρ) :
+    SlotTail (ρ (.h 1)) ∧ SlotTail (ρ (.h 2)) ∧ (ρ (.h 1)).limb 2 = 0 ∧ (ρ (.h 2)).limb 2 = 0 ∧
+      ((y * ρ (.edge 3)).limb 1).lane >>> 16 = 0 ∧
+      ((word (2 ^ 16) 0 * ρ (.edge 1)).limb 0).lane &&& 0xFFFF = 0 := by
   have h' := h.2.2
-  have := rangeRow_facts (ua := ua.eval ρ) (ub := ub.eval ρ) (u16 := t) (u48 := s) (by
-    convert h' using 3
-    simp [valWords, zeroRun, Tm.eval, h16, h48, word_zero])
-  exact ⟨this.1, this.2.1, this.2.2.2.2.1, this.2.2.2.2.2.1⟩
+  have e := (valRow_iff (thFlags_val 0) (c0 := 0) (t := 0) (a := y * ρ (.edge 3))
+    (n1 := word (2 ^ 16) 0 * ρ (.edge 1)) (n2 := 0) (n3 := 0) (n4 := 0) (s0 := ρ (.h 0))
+    (s1 := ρ (.h 1)) (u0 := ρ (.h 1)) (u1 := ρ (.h 2))
+    (outs := [ρ (.spare 0 0), ρ (.spare 0 1)])).mp (by
+    convert h' using 3 <;> simp [valWords, zeroRun, Tm.eval, yW_eq, word_zero, sv])
+  obtain ⟨ht, ⟨h2, h5, hs, hu⟩, -⟩ := e
+  exact ⟨hs, hu, ht 14, ht 16, h2, h5⟩
+
+/-- **A `range_row`'s two value slots**: the second cells are numbers below `2^32` in `K`, and
+cell `2`'s high limb is below `2^16`. -/
+theorem spRangeRow_facts {a0 a1 b0 b1 c2 : Tm SphName} {outs : List (Tm SphName)}
+    (h : (rangeRow a0 a1 b0 b1 c2 outs).Sat rd ρ) :
+    SlotTail (a1.eval ρ) ∧ SlotTail (b1.eval ρ) ∧ (a1.eval ρ).limb 2 = 0 ∧ (b1.eval ρ).limb 2 = 0 ∧
+      ((c2.eval ρ).limb 1).lane >>> 16 = 0 := by
+  obtain ⟨t1, t2, s, z1, z2, -⟩ := rangeRow_sat h
+  exact ⟨t1, t2, z1, z2, s⟩
 
 theorem wnum_lt32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : wnum x < 2 ^ 32 := by
   obtain ⟨n, hn, e⟩ := slotTail_word hx h2
   rw [e, wnum_word (by omega)]
   exact hn
 
-/-- **The range rows**: `h[0..6]` and `rnd[1]` are below `2^32`. -/
+theorem wnum_word32 {x : E} (hx : SlotTail x) (h2 : x.limb 2 = 0) : x = word (wnum x) 0 ∧ wnum x < 2 ^ 32 := by
+  obtain ⟨n, hn, e⟩ := slotTail_word hx h2
+  rw [e, wnum_word (by omega)]
+  exact ⟨rfl, hn⟩
+
+/-- **The range rows**: `h[0..6]`, `rnd[1]` and `junk[0]` are words of numbers below `2^32`. -/
 theorem spRangeRows_facts (h : Cmd.SatList rd ρ spRangeRows) :
-    (∀ k < 6, wnum (ρ (.h k)) < 2 ^ 32) ∧ wnum (ρ (.rnd 1)) < 2 ^ 32 := by
+    (∀ k < 6, ρ (.h k) = word (wnum (ρ (.h k))) 0 ∧ wnum (ρ (.h k)) < 2 ^ 32) ∧
+      (ρ (.rnd 1) = word (wnum (ρ (.rnd 1))) 0 ∧ wnum (ρ (.rnd 1)) < 2 ^ 32) ∧
+      (ρ (.junk 0) = word (wnum (ρ (.junk 0))) 0 ∧ wnum (ρ (.junk 0)) < 2 ^ 32) := by
   simp only [spRangeRows, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
   obtain ⟨r0, r1, r2, r3⟩ := h
-  have e0 : ∀ (e : Tm SphName), (Tm.mul yTm e).eval ρ = y * e.eval ρ := fun e => by simp [Tm.eval, yW_eq]
-  have z16 : (kn 0 : Tm SphName).eval ρ = word (2 ^ 16) 0 * 0 := by simp [Tm.eval, word_zero]
-  have z0 : (kn 0 : Tm SphName).eval ρ = y * 0 := by simp [Tm.eval, word_zero]
-  obtain ⟨a0, b0, c0, d0⟩ := spRangeRow_facts (e0 _) (s := ρ (.edge 1)) (by simp [Tm.eval, mul_comm]) r0
-  obtain ⟨a1, b1, c1, d1⟩ := spRangeRow_facts (e0 _) z16 r1
-  obtain ⟨a2, b2, c2, d2⟩ := spRangeRow_facts (e0 _) z16 r2
-  obtain ⟨a3, b3, c3, d3⟩ := spRangeRow_facts z0 z16 r3
-  refine ⟨fun k hk => ?_, wnum_lt32 a3 c3⟩
+  obtain ⟨a0, b0, c0, d0, -⟩ := spRangeRow0_facts r0
+  obtain ⟨a1, b1, c1, d1, -⟩ := spRangeRow_facts r1
+  obtain ⟨a2, b2, c2, d2, -⟩ := spRangeRow_facts r2
+  obtain ⟨a3, b3, c3, d3, -⟩ := spRangeRow_facts r3
+  simp only [Tm.eval] at a1 b1 c1 d1 a2 b2 c2 d2 a3 b3 c3 d3
+  refine ⟨fun k hk => ?_, wnum_word32 a3 c3, wnum_word32 b3 d3⟩
   interval_cases k
-  exacts [wnum_lt32 a0 c0, wnum_lt32 b0 d0, wnum_lt32 a1 c1, wnum_lt32 b1 d1, wnum_lt32 a2 c2,
-    wnum_lt32 b2 d2]
+  exacts [wnum_word32 b2 d2, wnum_word32 a0 c0, wnum_word32 b0 d0, wnum_word32 a1 c1,
+    wnum_word32 b1 d1, wnum_word32 a2 c2]
 
 /-- **The hint's numbers**: in range, and the hinted words are theirs, as is `R`'s last four
 bytes' word. -/
@@ -131,12 +150,15 @@ theorem sp_hint (hs : Cmd.SatList rd ρ sphincsRef) :
     (spHint ρ).Ok ∧ (spHint ρ).Words (fun k => ρ (.h k)) (ρ (.rnd 1)) (wnum (ρ (.rnd 1))) ∧
       wnum (ρ (.rnd 1)) < 2 ^ 32 := by
   obtain ⟨hin, hrr, -, -⟩ := sp_prologue hs
-  obtain ⟨hk, hr1⟩ := spInK_facts hin
-  obtain ⟨h32, hr32⟩ := spRangeRows_facts hrr
-  have wd : ∀ k < 13, ρ (.h k) = word (wnum (ρ (.h k))) 0 := fun k hk' => word_wnum (hk k hk')
-  refine ⟨⟨fun i hi => h32 i (by omega), h32 5 (by omega), wnum_lt _, wnum_lt _, fun i _ => wnum_lt _⟩,
-    ⟨fun i hi => wd i (by omega), wd 5 (by omega), wd 6 (by omega), wd 7 (by omega),
-      fun i hi => wd (8 + i) (by omega), word_wnum hr1⟩, hr32⟩
+  have hk := spInK_facts hin
+  obtain ⟨h32, ⟨hr1, hr32⟩, -⟩ := spRangeRows_facts hrr
+  have wd : ∀ k < 13, ρ (.h k) = word (wnum (ρ (.h k))) 0 := fun k hk' => by
+    by_cases h6 : k < 6
+    · exact (h32 k h6).1
+    · exact word_wnum (hk k (by omega) hk')
+  refine ⟨⟨fun i hi => (h32 i (by omega)).2, (h32 5 (by omega)).2, wnum_lt _, wnum_lt _,
+    fun i _ => wnum_lt _⟩, ⟨fun i hi => wd i (by omega), wd 5 (by omega), wd 6 (by omega),
+      wd 7 (by omega), fun i hi => wd (8 + i) (by omega), hr1⟩, hr32⟩
 
 /-! ## The claim -/
 
