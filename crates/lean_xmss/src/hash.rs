@@ -111,16 +111,7 @@ pub(crate) fn secrets(pp: &PublicParam, seed: &SecretKey, a: &Adrs, out: &mut [D
 /// `Trunc_n(Keccak-256(SK.prf | P | FRAME | M | BE32(e)))`. The leaf index makes it unpredictable from a signature of
 /// the same message at another leaf index.
 pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, message: &Message) -> Randomizer {
-    let mut hasher = keccak256::Hasher::new();
-    keccak256::truncate(
-        hasher
-            .update(sk_prf)
-            .update(pp)
-            .update(&FRAME)
-            .update(message)
-            .update(&e.to_be_bytes())
-            .finalize(),
-    )
+    keccak256::truncate(keccak256::hash_secret(&[sk_prf, pp, &FRAME, message, &e.to_be_bytes()]))
 }
 const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 116);
 

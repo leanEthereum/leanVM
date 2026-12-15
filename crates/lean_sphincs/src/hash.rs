@@ -11,7 +11,6 @@
 //! (`SK.prf | P | FRAME | M`, 112 bytes) and the message digest's (`R | P | root | FRAME | M`, 120 bytes) have lengths
 //! no `Th` input has.
 
-use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests, wipe};
 
 use crate::*;
@@ -55,14 +54,7 @@ pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 
 /// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(Keccak-256(SK.prf | opt_rand | FRAME | M))`, 112 bytes.
 pub(crate) fn prf_msg(sk_prf: &[u8; 32], opt_rand: &[u8; N], m: &Message) -> Digest {
-    keccak256::truncate(
-        Hasher::new()
-            .update(sk_prf)
-            .update(opt_rand)
-            .update(&FRAME)
-            .update(m)
-            .finalize(),
-    )
+    keccak256::truncate(keccak256::hash_secret(&[sk_prf, opt_rand, &FRAME, m]))
 }
 
 /// Bytes of the message digest's input `X = R | P | root | FRAME | M`.
