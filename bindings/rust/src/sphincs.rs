@@ -115,7 +115,7 @@ impl PublicKey {
 
 /// A leanSPHINCS secret key.
 ///
-/// Its memory is not zeroized on drop.
+/// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
     /// The seed, all of the key.
     seed: Seed,
@@ -186,6 +186,12 @@ impl SecretKey {
     #[must_use]
     pub fn sign(&self, message: &Message) -> Signature {
         Signature(sphincs_sign(&self.seed, message))
+    }
+}
+
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        crate::wipe(&mut self.seed);
     }
 }
 

@@ -183,7 +183,11 @@ pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
     if !data.is_null() && len != 0 {
-        drop(Box::from_raw(ptr::slice_from_raw_parts_mut(data, len)));
+        let mut buffer = Box::from_raw(ptr::slice_from_raw_parts_mut(data, len));
+        // A buffer can hold a secret key's seed: wiped, best effort, as `lean_pq` wipes a key's.
+        buffer.fill(0);
+        std::hint::black_box(&mut *buffer);
+        std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
     }
 }
 
