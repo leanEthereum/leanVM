@@ -41,6 +41,9 @@ pub(super) const CLAIM_CELLS: usize = 5;
 /// What the guest hints for a raw signature's claim ([`claim_hint`]): `P`'s five 32-bit words, the root's last four
 /// bytes, its first two limbs, the message's five limbs.
 pub(super) const CLAIM_HINT: usize = 13;
+// The guest's layout assumes it: `h[0..6]` the 32-bit words, each a value slot's second cell, and `h[6..13]` in `K`,
+// in pairs and the last beside an edge cell.
+const _: () = assert!(CLAIM_HINT == 13);
 
 /// A hash value's bytes, a root or a public parameter.
 type Value = [u8; 20];
@@ -62,8 +65,8 @@ fn claim_hint(root: &Value, p: &Value, message: &[u8; 40]) -> Vec<F192> {
     hint
 }
 
-/// FRAME's first four bytes where the message digest's input cell 3 holds them, at bit 32 of its high limb, and its
-/// bytes 4 to 20, the input's cell 4: the same for every claim of a scheme.
+/// FRAME's first four bytes as the value of the high limb of the message digest's input cell 3, which holds them at
+/// its bit 32, and its bytes 4 to 20, the input's cell 4: the same for every claim of a scheme.
 pub(super) fn frame_parts(frame: &[u8; 20]) -> (F192, F192) {
     let first = u64::from(u32::from_le_bytes(frame[..4].try_into().unwrap())) << 32;
     (F192::new(first, 0, 0), pack_16_bytes(&frame[4..]))

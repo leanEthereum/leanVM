@@ -379,7 +379,8 @@ fn aggregate_mixed_leaf() {
 fn bit(b: u32) -> F192 {
     match b {
         0..64 => F192::new(1 << b, 0, 0),
-        _ => F192::new(0, 1 << (b - 64), 0),
+        64..128 => F192::new(0, 1 << (b - 64), 0),
+        _ => F192::new(0, 0, 1 << (b - 128)),
     }
 }
 
@@ -659,7 +660,7 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 /// root's last bytes and `R`'s last bytes are each below `2^32`, so in `K`, as a value slot's second cell: a value past
 /// `2^32` declared as the claim the guest writes from it, or outside `K` beside the claim's own cells. Every other value
 /// is in `K` (`assert_in_k`), one outside it beside the claim's own cells, as a claim cell outside `K` fails the list's
-/// hash.
+/// hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
 #[test]
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (
@@ -682,7 +683,14 @@ fn forged_claim_cells_are_rejected() {
         run(honest).expect("the claim's own cells");
         let words = (0..6).map(|k| (claim, k, 32, true));
         let limbs = (0..CLAIM_HINT).map(|k| (claim, k, 64, k < 6));
-        let cases = words.chain(limbs).chain([(rand, 1, 32, true), (rand, 1, 64, true)]);
+        let tops = (0..CLAIM_HINT).map(|k| (claim, k, 128, k < 6));
+        let rands = [
+            (rand, 1, 32, true),
+            (rand, 1, 64, true),
+            (rand, 0, 128, true),
+            (rand, 1, 128, true),
+        ];
+        let cases = words.chain(limbs).chain(tops).chain(rands);
         for (stream, k, b, ranged) in cases {
             let forgery = Box::new(move |hints: &mut Hints| {
                 let value = hints.entry_mut(stream, 0)[k] + bit(b);
