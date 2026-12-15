@@ -89,8 +89,8 @@ pub(crate) fn get_signers_for<P: Prover>(n: usize, message_id: u32) -> Vec<LeanX
         |earlier, record| {
             let (pk, sig) = record.split_at(PUB_KEY_SIZE);
             let pk = LeanXmssPublicKey::from_bytes(pk.try_into().unwrap());
-            let sig = LeanXmssSignature::from_bytes(leaf_index_of(earlier.len(), message_id), sig.try_into().unwrap());
-            let valid = verify(&pk, &message, &sig);
+            let sig = LeanXmssSignature::from_bytes(sig.try_into().unwrap());
+            let valid = sig.leaf_index() == leaf_index_of(earlier.len(), message_id) && verify(&pk, &message, &sig);
             valid.then_some((pk, message, sig))
         },
         |(pk, _, sig)| [&pk.to_bytes()[..], &sig.to_bytes()].concat(),
