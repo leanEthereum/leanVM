@@ -158,20 +158,6 @@ theorem holds_memLocs {m : MachineData} {o : Nat} {bs : List UInt8} (hl : bs.len
   rw [Run.off_add, Nat.add_zero, ← Run.off_add, this]
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < bs.length by omega)]
 
-omit [Labels] in
-/-- **The bytes at a frame range's places** are there. -/
-theorem bytesAt_of_holds {m : MachineData} {o : Nat} {bs : List UInt8} (hl : bs.length = 20)
-    (h : Holds r m (memLocs o) bs 0) : BytesAt m.dmem (r.off o) bs := by
-  intro k hk
-  have hg : (memLocs o).getD k (.inl 0) = .inl (o + k) := by
-    simp [memLocs, List.getD_eq_getElem?_getD, show k < 20 by omega]
-  have := h k (Nat.zero_le _) (by omega)
-  rw [hg] at this
-  have := this 0 (by simp)
-  rw [Run.off_add, Nat.add_zero] at this
-  rw [Run.off_add, this]
-  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
-
 end
 
 

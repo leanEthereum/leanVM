@@ -40,13 +40,8 @@ done
 for ns in NativeRustcArm NativeRustcX64; do
   if [ "${1:-}" = --check ]; then
     diff "$generated/$ns/Rodata/Names.lean" "$native/$ns/Rodata/Names.lean" || status=1
-    if [ -f "$native/$ns/Code/Xmss.lean" ]; then
-      diff -r "$generated/$ns/Code" "$native/$ns/Code" || status=1
-      diff "$generated/$ns/Code.lean" "$native/$ns/Code.lean" || status=1
-    else
-      diff -r -x Xmss -x Xmss.lean -x XmssAlign.lean "$generated/$ns/Code" "$native/$ns/Code" || status=1
-      diff <(grep -v '\.Code\.Xmss\.' "$generated/$ns/Code.lean") "$native/$ns/Code.lean" || status=1
-    fi
+    diff -r "$generated/$ns/Code" "$native/$ns/Code" || status=1
+    diff "$generated/$ns/Code.lean" "$native/$ns/Code.lean" || status=1
   else
     while IFS= read -r -d '' file; do
       if grep -Eq '^ingest_(arm|x64) ' "$file" && [ ! -f "$generated/${file#"$native/"}" ]; then

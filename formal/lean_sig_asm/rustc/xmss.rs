@@ -7,9 +7,9 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE,
 /// else 0.
 ///
 /// # Safety
-/// `pk`, `msg`, and `sig` are non-null and readable over `PUB_KEY_SIZE` (40), `MESSAGE_LEN` (40),
-/// and `SIG_SIZE` (2264) bytes respectively (any alignment), remain unchanged throughout the call,
-/// do not wrap the address space, and are disjoint from the callee's stack.
+/// `pk`, `msg` and `sig` are non-null and readable over `PUB_KEY_SIZE` (40), `MESSAGE_LEN` (40) and `SIG_SIZE` (2264)
+/// bytes (any alignment), remain unchanged throughout the call, do not wrap the address space, and are disjoint from
+/// the callee's stack: 7,328 writable bytes below entry `RSP` on x86-64, 7,200 below 16-byte-aligned `SP` on AArch64.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify(
     pk: *const [u8; PUB_KEY_SIZE],

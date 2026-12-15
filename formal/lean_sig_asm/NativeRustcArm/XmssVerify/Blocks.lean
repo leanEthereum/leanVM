@@ -412,13 +412,6 @@ theorem length_th (pp a v : List UInt8) : (th pp a v).length = 20 := by
   rw [th, List.length_take, length_hashBytes]
   rfl
 
-/-- `e`'s four bytes, those of its word. -/
-theorem u32Bytes_byteOf (e : UInt32) :
-    (List.range 4).map (byteOf e.toUInt64.toBitVec) = u32Bytes e := by
-  simp only [u32Bytes, leBytes]
-  refine List.map_congr_left fun i _ ↦ ?_
-  simp only [byteOf, UInt64.toNat_toBitVec, UInt32.toNat_toUInt64, Nat.pow_mul]
-
 /-- Byte `t` of a value is its bits `8 t .. 8 t + 8`. -/
 theorem byteOf_eq_extract (x : BitVec 64) (t : Nat) :
     byteOf x t = UInt8.ofBitVec (x.extractLsb' (8 * t) 8) := by
