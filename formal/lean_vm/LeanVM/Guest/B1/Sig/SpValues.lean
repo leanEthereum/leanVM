@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 
 Every word the guest sums is a 192-bit number's (`eOfNat192`), a sum of words the `XOR` of their
 numbers (`eOfNat192_xor`), and a cell's bytes the little-endian bytes of its number
-(`cellBytes_eOfNat192`). A hash's prefix `thPre c0 t a` is `P ‖ ADRS` exactly when the three
+(`cellBytes_eOfNat192_lt`). A hash's prefix `thPre c0 t a` is `P ‖ ADRS` exactly when the three
 cells' numbers make the number of those 42 bytes (`thPre_of_nums`); `be4 v`, the number of `v`'s
 four bytes big-endian, carries a number into the address (`adrNum_eq`), and is additive over
 `XOR` (`be4_xor`), so the pieces of an index the hints hand over add up to it.
@@ -86,7 +86,7 @@ theorem eOfNat192_limb2 {n : ℕ} (h : n < 2 ^ 128) : (eOfNat192 n).limb 2 = 0 :
   rw [eOfNat192, ofLimbs_limb2, Nat.div_eq_of_lt h]
   rfl
 
-theorem cellBytes_eOfNat192 {n : ℕ} (h : n < 2 ^ 128) : cellBytes (eOfNat192 n) = leBytes n 16 := by
+theorem cellBytes_eOfNat192_lt {n : ℕ} (h : n < 2 ^ 128) : cellBytes (eOfNat192 n) = leBytes n 16 := by
   rw [cellBytes_eq_leBytes, cellNat_eOfNat192 h]
 
 /-- **`y` times a `K` word** shifts its number by `64` bits. -/
@@ -178,7 +178,7 @@ theorem thPre_of_nums {c0 t a : E} {Nc Nt Na : ℕ} {B : List UInt8} (hc : c0 = 
   have e : thPre c0 t a = leBytes Nc 16 ++ leBytes Nt 16 ++ leBytes Na 10 := by
     rw [show thPre c0 t a = cellBytes c0 ++ cellBytes t ++ (cellBytes a).take 10 by
       rw [thPre, ← e10, List.append_assoc (cellBytes c0 ++ cellBytes t)], hc, ht, ha,
-      cellBytes_eOfNat192 hNc, cellBytes_eOfNat192 hNt, cellBytes_eOfNat192 hNa',
+      cellBytes_eOfNat192_lt hNc, cellBytes_eOfNat192_lt hNt, cellBytes_eOfNat192_lt hNa',
       leBytes_take (show 10 ≤ 16 by omega)]
   rw [e, leBytes_three hNc hNt hNa, hM, ← hB]
   exact leBytes_leNat B

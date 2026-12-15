@@ -136,7 +136,7 @@ theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 19 : Tm SphName).eval (sphHones
   have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
     have := leNat_lt (edgeLo (shRoots pk m σ))
     rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
-  rw [rho_rgTm_edge, cellBytes_eOfNat192 (by omega)]
+  rw [rho_rgTm_edge, cellBytes_eOfNat192_lt (by omega)]
   have hN : leNat (edgeLo (shRoots pk m σ)) + 2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) < 2 ^ 128 := by
     omega
   have a := leBytes_append (leNat (edgeLo (shRoots pk m σ)) + 2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48)) 8 8

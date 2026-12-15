@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsRef
 public import LeanVM.Guest.B1.Sig.KeyStream
+public import LeanVM.Guest.B1.Sig.ByteValue
 public import LeanVM.Guest.B1.Sig.SphNames
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -57,9 +58,6 @@ def yW : E := wordN (guest_const% Y_TOWER)
 
 /-- `g^k` for `k < 64`, the word of `x^k`. -/
 abbrev gk {X : Type} (k : ℕ) : Tm X := kn (2 ^ k)
-
-/-- `g^255` in `K`, the bound of a range check below `256` (`byte_value`). -/
-def bound256W : E := word 9223372036854810629 0
 
 /-- `g^15`, the bound of a range check below `16`. -/
 def bound16W : E := word (2 ^ 15) 0
