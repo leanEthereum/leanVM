@@ -117,9 +117,7 @@ theorem placed_spLayer (hv : (Tree.node (fn_idx% «sp_layer») σ bufs kids).Val
 `28`, written at byte `8`), and the one-time key's grid, `grid[0]` to `grid[96]` and `grid[97]` (its chains' last
 steps, at bytes past the slot's start). -/
 def xBadIdx : List ℕ :=
-  [val% «main_loop2» "spare[1]@1", val% «main_loop2» "spare[1]@2", val% «main_loop2» "spare[1]@3",
-    val% «main_loop2» "spare[1]@4", val% «main_loop2» "dg[2]", val% «main_loop2» "dg[3]"] ++
-    (List.range 97).map (val% «main_loop2» "grid[0]" + ·) ++ [val% «main_loop2» "grid[97]"]
+  [43, 46, 49, 52, 100, 105] ++ (List.range 97).map (336 + ·) ++ [433]
 
 /-- `main_loop3`'s bad values' indices: the second cells of the four range rows' unused outputs (`spare[1]`),
 the digest input's cells `dg[2]`, `dg[3]` (the top root's node), the FORS key's stream (the FORS trees' roots) and
