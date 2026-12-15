@@ -1,3 +1,9 @@
+/-
+  LeanVM.Guest.B1.Sig.SphincsHonestPops
+
+  What `verify_lean_sphincs` pops at the honest words: the names' runs are the signature's hints.
+-/
+
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestCall
@@ -11,6 +17,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 
 @[expose] public section
+
+/-!
+# `verify_lean_sphincs`'s pops, honestly
+
+`sphincsHints_eq` writes the signature's hints (`Prover.sphincsHints`) in the data of the honest
+words (`shHintsOf`), the layers' reads folded by `Prover.sphincsLayer` being each layer's digits, key
+stream and path (`sphincsLayer_eq`, given that the signature verifies). The check's expected pops
+(`expPops_sphEx_eq`) read each run off the names; the runs are the hints' entries stream by stream
+(`stream_*`), and a layer's call's entries are the four it pops (`spLayerPops_eq`). So the names'
+runs spell the hints (`honestPops`).
+-/
 
 variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 
