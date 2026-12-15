@@ -2,8 +2,8 @@ const native = require('./index.js')
 
 const { Aggregate, SphincsSecretKey, VrfKey, XmssSecretKey } = native
 
-// An argument the native layer refuses (a BigInt leaf index, a seed of the wrong type) throws before it
-// returns its Promise: reject instead, as the types promise.
+// A native call that refuses an argument (a BigInt leaf index, a seed of the wrong type) throws before it
+// returns its Promise: these reject instead, as the types promise.
 const rejecting = (fn) =>
   function (...args) {
     try {
@@ -12,40 +12,33 @@ const rejecting = (fn) =>
       return Promise.reject(error)
     }
   }
-XmssSecretKey.prototype.sign = rejecting(XmssSecretKey.prototype.sign)
-SphincsSecretKey.prototype.sign = rejecting(SphincsSecretKey.prototype.sign)
 
-// JavaScript drops extra arguments, so a range given to these three would build the whole tree: refuse it.
-XmssSecretKey.generate = async function generate(...range) {
-  if (range.length > 0) throw new TypeError('generate takes no argument: a range is fromSeedPruned(seed, first, last)')
-  return native.generateXmssSecretKey()
-}
-XmssSecretKey.fromSeed = async function fromSeed(seed, ...range) {
-  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, first, last)')
-  return native.xmssSecretKeyFromSeed(seed)
-}
+// JavaScript drops extra arguments, so a range given to these would build the whole tree: refuse it.
+const refusingRange = (name, takes, arity, fn) =>
+  async function (...args) {
+    if (args.length > arity) throw new TypeError(`${name} takes ${takes}: a range is fromSeedPruned(seed, first, last)`)
+    return fn(...args)
+  }
+
+XmssSecretKey.generate = refusingRange('generate', 'no argument', 0, native.generateXmssSecretKey)
+XmssSecretKey.fromSeed = refusingRange('fromSeed', 'the seed only', 1, native.xmssSecretKeyFromSeed)
 XmssSecretKey.fromSeedPruned = rejecting(native.xmssSecretKeyFromSeedPruned)
-XmssSecretKey.fromBytes = async function fromBytes(data, ...range) {
-  if (range.length > 0) throw new TypeError('fromBytes takes the bytes only: a range is fromSeedPruned(seed, first, last)')
-  return native.xmssSecretKeyFromBytes(data)
-}
+XmssSecretKey.fromBytes = refusingRange('fromBytes', 'the bytes only', 1, native.xmssSecretKeyFromBytes)
 XmssSecretKey.fromCacheBytes = rejecting(native.xmssSecretKeyFromCacheBytes)
+XmssSecretKey.prototype.sign = rejecting(XmssSecretKey.prototype.sign)
 
 SphincsSecretKey.generate = rejecting(native.generateSphincsSecretKey)
 SphincsSecretKey.fromSeed = rejecting(native.sphincsSecretKeyFromSeed)
 SphincsSecretKey.fromBytes = rejecting(native.sphincsSecretKeyFromBytes)
+SphincsSecretKey.prototype.sign = rejecting(SphincsSecretKey.prototype.sign)
 
-// As for XmssSecretKey.fromSeed.
-VrfKey.fromSeed = async function fromSeed(seed, ...range) {
-  if (range.length > 0) throw new TypeError('fromSeed takes the seed only: a range is fromSeedPruned(seed, first, last)')
-  return native.vrfKeyFromSeed(seed)
-}
+VrfKey.fromSeed = refusingRange('fromSeed', 'the seed only', 1, native.vrfKeyFromSeed)
 VrfKey.fromSeedPruned = rejecting(native.vrfKeyFromSeedPruned)
 VrfKey.fromCacheBytes = rejecting(native.vrfKeyFromCacheBytes)
 
-// async: an invalid argument rejects the promise rather than throwing.
-const setup = async (threads) => native.setup(threads)
-const warmMemory = async (bytes) => native.warmMemory(bytes)
+const setup = rejecting(native.setup)
+const warmMemory = rejecting(native.warmMemory)
+
 Aggregate.fromBytes = async function fromBytes(data, claims) {
   const { xmss = [], sphincs = [] } = claims ?? {}
   return native.aggregateFromBytes(data, xmss, sphincs)
