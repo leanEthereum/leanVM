@@ -1,7 +1,8 @@
 #!/bin/sh
 # Test check-proved-objects.sh on ARCH (x86_64 or aarch64): an archive of the reference objects
 # passes; one whose assembly object has an extra allocatable section named `.debug_planted`, which
-# `--strip-debug` would remove from the comparison, fails; one with a flipped byte in its code fails.
+# `--strip-debug` would remove from the comparison, fails; one with a changed byte in the code of
+# any of the three objects fails.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -39,10 +40,16 @@ printf '\303' > "$tmp/ret.bin"
 archive alloc
 expect_fail alloc "an allocatable section named .debug_planted" "allocatable debug-named sections: .debug_planted"
 
-cp -r "$tmp/ref" "$tmp/flip"
-"$llvm_bin/llvm-objcopy" -O binary --only-section=.text.memcpy "$tmp/flip/proved_sphincs_asm.o" "$tmp/text.bin"
-printf '\377' | dd of="$tmp/text.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
-"$llvm_bin/llvm-objcopy" --update-section .text.memcpy="$tmp/text.bin" "$tmp/flip/proved_sphincs_asm.o"
-archive flip
-expect_fail flip "a changed byte in .text.memcpy" "differ"
+# flip NAME OBJECT SECTION: an archive whose OBJECT has the first byte of SECTION changed must fail.
+flip() {
+    cp -r "$tmp/ref" "$tmp/$1"
+    "$llvm_bin/llvm-objcopy" -O binary --only-section="$3" "$tmp/$1/$2" "$tmp/text.bin"
+    printf '\377' | dd of="$tmp/text.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
+    "$llvm_bin/llvm-objcopy" --update-section "$3"="$tmp/text.bin" "$tmp/$1/$2"
+    archive "$1"
+    expect_fail "$1" "a changed byte in $3 of $2" "differ"
+}
+flip flip proved_sphincs_asm.o .text.memcpy
+flip flip_sphincs_wrapper proved_sphincs_wrapper.o .text.sphincs_verify_checked
+flip flip_xmss_wrapper proved_xmss_wrapper.o .text.xmss_verify_checked
 echo "check-proved-objects.sh tests passed ($arch)"
