@@ -8,8 +8,8 @@ public import NativeRustcX64.KeccakF.Spec
 /-!
 # `transcript_absorb_nonce` on x86-64
 
-**`absorb_nonce_spec`**: rustc's `transcript_absorb_nonce`, placed anywhere in a program that
-holds `keccak_f`, meets its contract (`AbsorbNoncePre`, `AbsorbNoncePost`). The prologue
+**`absorb_nonce_spec`**: rustc's `transcript_absorb_nonce`, placed anywhere in the program, meets
+its contract (`AbsorbNoncePre`, `AbsorbNoncePost`) given the contract of `keccak_f`. The prologue
 pushes the registers and loads the count of waiting scalars (`enter_spec`); four waiting scalars
 are permuted first and the rate zeroed (`full_spec`), else the count is the scalar's place
 (`room_spec`); the nonce, two zero limbs and its tag are stored there and the state permuted
@@ -349,11 +349,10 @@ open AbsorbNonce
 public section
 
 /-- **`transcript_absorb_nonce` meets its contract.** -/
-theorem absorb_nonce_spec [Host] {k kKeccakF : Nat} (hp : Placed AbsorbNonce.code k)
-    (hKeccakF : Placed Common.KeccakF.code kKeccakF) :
+theorem absorb_nonce_spec [Host] {k : Nat} (hp : Placed AbsorbNonce.code k)
+    (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost) :
     Spec (Labels.label AbsorbNonce.entryLabel) AbsorbNoncePre AbsorbNoncePost := by
   intro m0 hpre
-  have hkf := keccakF_spec hKeccakF
   have g := geo_of hpre
   obtain ⟨sponge0, hS0, hg0⟩ := hpre.2.2.1
   have hmap : Mapped m0.dmem (fsAt m0) 240 := hpre.2.2.2.1
@@ -460,11 +459,11 @@ theorem absorb_nonce_spec [Host] {k kKeccakF : Nat} (hp : Placed AbsorbNonce.cod
       rfl
     have hch : BytesAt st.data.dmem (fsAt m0 + BitVec.ofNat 64 8) (challengeOf A).toBytes := by
       rw [toBytes_challengeOf]
-      exact bytesAt_append (o := 8) (n := 16)
-        (bytesAt_append (o := 8) (n := 8) hw1 (length_wordBytes _) hw2) hlen1 hw3
-    have hall := bytesAt_append (o := 0) (n := 232)
-      (bytesAt_append (o := 0) (n := 32)
-        (bytesAt_append (o := 0) (n := 8) hw0 (length_wordBytes _) hch) hlen2 hlanes) hlen3 hcnt
+      exact bytesAt_append_at (o := 8) (n := 16)
+        (bytesAt_append_at (o := 8) (n := 8) hw1 (length_wordBytes _) hw2) hlen1 hw3
+    have hall := bytesAt_append_at (o := 0) (n := 232)
+      (bytesAt_append_at (o := 0) (n := 32)
+        (bytesAt_append_at (o := 0) (n := 8) hw0 (length_wordBytes _) hch) hlen2 hlanes) hlen3 hcnt
     rw [BitVec.add_zero] at hall
     have := bytesOf_of_bytesAt hall
     rwa [List.length_append, hlen3, length_wordBytes] at this
@@ -513,9 +512,9 @@ theorem absorb_nonce_confined : AbsorbNonceConfined := by
   refine ⟨unmapped_confine _ _, ?_⟩
   have hL : @instLabelsOfHost (stripZmmsDfHost h) = @instLabelsOfHost h :=
     stripZmmsDfHost_labels h
-  have hspec := @absorb_nonce_spec (stripZmmsDfHost h) _ _
+  have hspec := @absorb_nonce_spec (stripZmmsDfHost h) _
     (hAbsorbNonce.toStripZmmsDf AbsorbNonce.code_noZmmsDf)
-    (hKeccakF.toStripZmmsDf Common.KeccakF.code_noZmmsDf)
+    (@keccakF_spec (stripZmmsDfHost h) _ (hKeccakF.toStripZmmsDf Common.KeccakF.code_noZmmsDf))
   rw [hL] at hspec
   have hcall := callHyps_confine (regions := absorbNonceRegions initState) hyps.call (.head _)
     (.tail _ (.tail _ (.head _)))
@@ -525,13 +524,9 @@ theorem absorb_nonce_confined : AbsorbNonceConfined := by
     (.tail _ (.head _))
   have hbytes := bytesOf_of_bytesAt hat
   rw [length_stateBytes hb] at hbytes
-  have hrc : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq]
-    exact Update.rcBytes_length
   refine returns_of_post hspec hcall
     ⟨hcall.stackOk, rcAt_of_callHyps hcall, ⟨sponge, hbytes ▸ hb, hyps.noGround⟩, hstate.1,
-      hstate.2.1, hstate.2.2.1, hrc ▸ hstate.2.2.2⟩
+      hstate.2.1, hstate.2.2.1, roundConstsSize_eq ▸ hstate.2.2.2⟩
     fun m' ⟨hbound, hsame, hsaved⟩ => ⟨⟨_, ?_, bytesAt_bytesOf fun i hi =>
       hsaved.2 _ (hstate.1 i hi)⟩, hsame, hsaved⟩
   have := hbound sponge (hbytes ▸ hb) hyps.noGround

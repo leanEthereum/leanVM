@@ -3,6 +3,7 @@ module
 public import ProverAsm.Statement.Transcript.X64
 public import NativeProver.Transcript.Bytes
 public import NativeRustcX64.Hasher.UpdateInv
+public import NativeRustcProverX64.Transcript.Proof.Common
 public import NativeRustcProverX64.Transcript.Proof.ObserveExec
 
 /-!
@@ -358,18 +359,10 @@ theorem frm_add_56 (m0 : MachineData) : frm m0 + BitVec.ofInt 64 56 = rspOf m0 +
   rw [frm, spAt]
   bv_omega
 
-/-- **A word of the environment's memory** is what the environment loads there. -/
-theorem load_of_wordBytes {env : Env} {r off : Nat} {w : UInt64}
-    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) (wordBytes w)) :
-    env.load r off 8 = w.toBitVec := by
-  refine load_of_wordAt ?_
-  rw [WordAt, ← wordBytes_ofBitVec]
-  exact h
-
 /-- Byte `t` of a word. -/
 theorem getD_wordBytes (w : UInt64) {t : Nat} (ht : t < 8) :
     (wordBytes w).getD t 0 = byteOf w.toBitVec t := by
-  rw [show wordBytes w = wordBytes (UInt64.ofBitVec w.toBitVec) from rfl, wordBytes_ofBitVec]
+  rw [wordBytes_toBitVec]
   simp [List.getD_eq_getElem?_getD, ht]
 
 /-- The byte the writes give, over the environment's. -/

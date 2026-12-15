@@ -8,7 +8,8 @@ public import NativeRustcX64.Rodata
 
 The statements place the bytes of rustc's table at its label (`CallHyps.roundConsts`), and
 `keccak_f`'s contract reads the 24 constants there (`RcAt`): `rcAt_of_callHyps` gives the second
-from the first, for every stack budget an entry point passes down.
+from the first, for every stack budget an entry point passes down. `roundConstsSize_eq` is the
+table's length as a number, for the entry points' `Apart` facts.
 -/
 
 public section
@@ -22,6 +23,14 @@ theorem rcAt_of_callHyps [Host] {m : MachineData} {retAddr : Int64} {stackSize :
     (h : CallHyps m retAddr stackSize) :
     RcAt m stackSize :=
   RcAt.of_table h.roundConsts.1 h.roundConsts.2.1 h.roundConsts.2.2
+
+/-- The round constants' byte length. `NativeRustcX64.XmssVerifier.roundConstsSize_eq` is the same
+fact of leanXMSS's statement, in the module of its verifier's proof, which nothing here needs. -/
+theorem roundConstsSize_eq : roundConstsSize = 192 := by
+  show rcTable.length = 192
+  rw [rcTable_eq, show rcBytes.length = (Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC).length
+    from rfl, Native.Keccak.Proof.length_wordsBytes]
+  rfl
 
 end NativeRustcProverX64.Transcript
 

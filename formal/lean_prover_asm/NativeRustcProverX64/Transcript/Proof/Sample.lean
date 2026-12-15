@@ -56,7 +56,7 @@ theorem ground_spec (hp : Placed code k) {m0 : MachineData} (hpre : SamplePre m0
   have hState : bytesOf st4.data.dmem (reg m0 .rdi) 240 =
       wordBytes 0 ++ (bytesOf m0.dmem (reg m0 .rdi) 240).drop 8 := by
     show NativeRustcX64.bytesOf _ _ (8 + 232) = _
-    rw [TreeFold.bytesOf_append, bytesOf_zero fun i hi => by rw [hfs i (by omega), ite_pos' hi],
+    rw [TreeFold.bytesOf_append, bytesOf_zero fun i hi => by rw [hfs i (by omega), ite_pos' hi]; rfl,
       bytesOf_congr (d := m0.dmem) fun i hi => by
         rw [add_ofNat_add, hfs _ (by omega), ite_neg' (by omega)],
       bytesOf_add m0.dmem _ (c := 8) (t := 232) (n := 240) (by omega),
@@ -276,11 +276,14 @@ theorem fresh_spec (hp : Placed code k)
         rw [hfs5 i (by omega), ite_neg' (by omega),
           h23 _ (by rw [hfsj _ (by omega)]; omega)
             (by rw [hfsj _ (by omega)]; have := g.fs; omega),
-          hfs2 i (by omega), ite_pos' hi],
+          hfs2 i (by omega), ite_pos' hi]
+        rfl,
       bytesOf_zero (n := 128) fun i hi => by
-        rw [add_ofNat_add, hfs5 _ (by omega), ite_pos' (by omega)],
+        rw [add_ofNat_add, hfs5 _ (by omega), ite_pos' (by omega)]
+        rfl,
       bytesOf_zero (n := 8) (a := _ + BitVec.ofNat 64 232) fun i hi => by
-        rw [add_ofNat_add, hfs5 _ (by omega), ite_pos' (by omega)]]
+        rw [add_ofNat_add, hfs5 _ (by omega), ite_pos' (by omega)]
+        rfl]
   simp only [PcOk, Sym.eval] at hpc5
   refine Eventually.done _ ⟨?_, ?_, ?_, ?_, ?_⟩
   · rw [hpc5]
@@ -355,12 +358,6 @@ theorem sample_spec [Host] {k : Nat} (hp : Placed Sample.code k)
   by_cases ht : (Sample.envAt k m0).load 1 0 8 = 1#64
   · exact Sample.ground_spec hp hpre hm' (by simpa [ht] using hpc) ht
   · exact Sample.fresh_spec hp hkf hpre hm' (by simpa [ht] using hpc) ht
-
-/-- The round constants' table is 192 bytes. -/
-private theorem roundConstsSize_eq : roundConstsSize = 192 := by
-  show rcTable.length = 192
-  rw [rcTable_eq]
-  decide +kernel
 
 /-- `transcript_sample` draws a challenge, from an entry state with every byte outside its regions
 unmapped. -/

@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Statement.Transcript.X64
+public import NativeProver.Transcript.Bytes
 public import NativeRustcX64.Callees
+public import NativeRustcX64.Hasher.Bytes
 public import NativeRustc.Bytes
 public import NativeRustc.Keccak.Sponge
 public import Elf.X64.Frame
@@ -68,23 +70,13 @@ theorem writableBuf_confine [Labels] {m : MachineData} {stackSize : Nat} {addr :
     WritableBuf (confine m regions) stackSize addr n :=
   ⟨h.1.restrict ha, h.2.1, h.2.2.1, h.2.2.2⟩
 
-private theorem length_of_stateBytes {bytes : List UInt8} {sponge : Sponge}
-    (h : StateBytes bytes sponge) : bytes.length = stateSize := by
-  obtain ⟨_, spare, hspare, rfl⟩ := h
-  have hspare : spare.length = 24 := hspare
-  have hlanes : (lanesBytes (duplexInput sponge)).length = 200 := Keccak.length_stateBytes _
-  have hground : (groundBytes sponge.ground spare).length = 32 := by
-    unfold groundBytes
-    split <;> simp [E.toBytes, K.toBytes, length_wordBytes, hspare]
-  simp only [List.length_append, hlanes, hground, length_wordBytes]
-
 /-- A state at `addr` in `m` is one in `confine m regions` when its bytes are one of `regions`. -/
 theorem stateAt_confine {m : MachineData} {addr : BitVec 64} {sponge : Sponge}
     {regions : List (BitVec 64 × Nat)}
     (h : StateAt m.dmem addr sponge) (ha : (addr, stateSize) ∈ regions) :
     StateAt (confine m regions).dmem addr sponge := by
   obtain ⟨bytes, hb, hat⟩ := h
-  exact ⟨bytes, hb, hat.restrict (length_of_stateBytes hb ▸ ha)⟩
+  exact ⟨bytes, hb, hat.restrict (NativeProver.Transcript.length_stateBytes hb ▸ ha)⟩
 
 /-- The GOT slots of `m` are those of `confine m regions` when each is one of `regions`. -/
 theorem gotAt_confine [Labels] {m : MachineData} {stackSize : Nat}
@@ -119,16 +111,6 @@ theorem callHyps_confine [Labels] {m : MachineData} {retAddr : Int64} {stackSize
 
 /-! ## From a contract to `Returns` -/
 
-private theorem wordBytes_getElem_eq_byteOf (x : BitVec 64) {i : Nat} (hi : i < 8) :
-    (wordBytes (UInt64.ofBitVec x))[i]'(by simp [wordBytes, hi]) = Sym.byteOf x i := by
-  rw [Sym.byteOf_mod]
-  simp only [wordBytes, List.getElem_map, List.getElem_range]
-  apply UInt8.toNat_inj.mp
-  simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_ofBitVec,
-    UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow]
-  have hmod : (8 * i) % 64 = 8 * i := Nat.mod_eq_of_lt (by omega)
-  simp [hmod]
-
 /-- `ret` goes to the return address a call's hypotheses place at RSP. -/
 theorem retOf_of_callHyps [Labels] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
     (h : CallHyps m retAddr stackSize) : retOf m = retAddr := by
@@ -136,7 +118,7 @@ theorem retOf_of_callHyps [Labels] {m : MachineData} {retAddr : Int64} {stackSiz
     have h1 := Sym.loadInt_of_get? m.dmem (rspOf m) 8 (fun i => Sym.byteOf retAddr.toBitVec i) (by
       intro i hi
       have hb := h.retAddr i (by simp [wordBytes, hi])
-      rwa [wordBytes_getElem_eq_byteOf retAddr.toBitVec hi] at hb)
+      simpa only [Hasher.wordBytes_ofBitVec, List.getElem_map, List.getElem_range] using hb)
     have h2 := Sym.ofBytes_byteOf retAddr.toBitVec 0 8
     simp only [Nat.zero_add, Nat.mul_zero, Nat.pow_zero, Nat.div_one,
       Nat.mod_eq_of_lt retAddr.toBitVec.isLt] at h2
