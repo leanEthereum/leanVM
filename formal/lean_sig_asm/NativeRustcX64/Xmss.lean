@@ -6,6 +6,7 @@ public import NativeRustcX64.Code.Xmss.XmssVerify.Names
 public import NativeRustcX64.XmssVerify.End
 public import NativeRustcX64.XmssVerify.Digest.Spec
 public import NativeRustcX64.XmssVerify.Codeword.Spec
+public import NativeRustcX64.XmssVerify.Chains.Spec
 public import NativeRustcX64.XmssVerify.Leaf.Spec
 public import NativeRustcX64.XmssVerify.Fold.Spec
 public import Native.Xmss.Fields
@@ -231,7 +232,7 @@ theorem verify_correct
     sorry
     (@digest_spec (stripZmmsDfHost host))
     (@codeword_spec (stripZmmsDfHost host))
-    sorry
+    (@chains_spec (stripZmmsDfHost host))
     (@leaf_spec (stripZmmsDfHost host))
     (@fold_spec (stripZmmsDfHost host))
     pkBytes.toList msgBytes.toList sigBytes.toList hPkLen hMsgLen hSigLen initState hpre
