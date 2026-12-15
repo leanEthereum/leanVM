@@ -200,6 +200,17 @@ public class LeanPqTests
     }
 
     [Test]
+    public void AggregationTakesAtMostSixteenChildren()
+    {
+        byte[] message = Message(0x11);
+        using XmssSecretKey key = XmssSecretKey.FromSeedPruned(Bytes(5), 0, 15);
+        using Aggregate leaf = LeanPq.Aggregate([], [new XmssSignedMessage(key.GetPublicKey(), message, 0, key.Sign(message, 0))], []);
+        Aggregate[] children = Enumerable.Repeat(leaf, 16).ToArray();
+        using (LeanPq.Aggregate(children, [], [])) { }
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(children.Append(leaf).ToArray(), [], []));
+    }
+
+    [Test]
     public void AggregatesBothSchemesRecursively()
     {
         byte[] first = Message(0x11);

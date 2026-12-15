@@ -54,7 +54,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 ## Verified leanSPHINCS notes (Linux)
 
-These notes apply to leanXMSS verification as well: the same assembly file holds the proved `xmss_verify`, the bindings call it through its own two wrappers, and its checkers are `check-linked-elf-xmss-x64` and `check-linked-elf-xmss-arm`, with the same options. Its wrapper uses 5888 bytes of stack on `x86_64` and 5792 on `aarch64` (`formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean`).
+These notes apply to leanXMSS verification as well: the same assembly file holds the proved `xmss_verify`, the bindings call it through its own two wrappers, and its checkers are `check-linked-elf-xmss-x64` and `check-linked-elf-xmss-arm`, with the same options. Its wrapper uses 7344 bytes of stack on `x86_64` and 7216 on `aarch64` (`formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean`).
 
 Linux `x86_64` and `aarch64` bindings call the proved `leanSPHINCS` machine code (`formal/lean_sig_asm/rustc/asm/signatures-{x86_64,aarch64}.s`). macOS and Windows builds run the Rust verifier. The proof is about exact instructions, and the final link can rewrite some of them: GNU `ld` rewrites the x86-64 GOT loads (`mov sym@GOTPCREL(%rip)`) to `lea`, and `lld` rewrites AArch64 `adrp` and `add` pairs to `nop` and `adr`. The rewritten code computes the same values, but it is not the code the proof is about. `-Wl,--no-relax` stops both rewrites.
 
@@ -63,6 +63,8 @@ Where this repository does the final link (`liblean_pq_native.so`, the Python wh
 On Linux `x86_64`, the build script of `python`, and that of `node` for glibc targets, also link with `-Wl,-z,separate-code` and `-Wl,-e,0`. They give the library entry address 0 on a read-only page: the checker rejects a library whose entry address lies on an executable page, because such a file may run without a dynamic loader. `LEAN_PQ_LINK_RELAX=allow` does not leave these two flags out, so the linker must accept them. Zig's rejects `-z separate-code`.
 
 The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 20048 on `x86_64` and 19904 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
+
+Aggregation runs on the calling thread and needs about 150 KiB of its stack: a thread with less, such as musl's 128 KiB default, crashes.
 
 Where your build does the final link, it must keep the instructions:
 

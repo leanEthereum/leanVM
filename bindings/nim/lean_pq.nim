@@ -474,6 +474,8 @@ proc leanPqSetup*(threads: int): Result[void, string] =
     return err("threads must not be negative")
   check(lpqSetup(csize_t(threads)))
 
+doAssert lpqMaxChildren == MaxAggregateChildren, "the header's LPQ_MAX_CHILDREN"
+
 proc create(
     children: openArray[LeanPqAggregate],
     xmss: openArray[XmssSignedMessage],
