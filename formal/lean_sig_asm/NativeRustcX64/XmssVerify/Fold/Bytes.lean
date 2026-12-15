@@ -262,13 +262,13 @@ theorem eval_r12 (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) :
   simp [ext, Sym.low, Width.bits]
   omega
 
-theorem eval_e (h : r.WordAt m 152 (UInt64.ofBitVec r.eReg)) :
-    (Sym.load 0 152 8).eval (r.env m vars ret) = r.eReg :=
+theorem eval_e (h : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
+    (Sym.load 0 640 8).eval (r.env m vars ret) = r.eReg :=
   load_word h
 
 /-- **The bit test**: bit `z` of the leaf index is `0`. -/
 theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 152 (UInt64.ofBitVec r.eReg)) :
+    (hC : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
     bitC.eval (r.env m vars ret) = decide (r.e.toNat >>> z &&& 1 = 0) := by
   have he := eval_e (vars := vars) (ret := ret) hC
   have h12 := eval_r12 (r := r) (vars := vars) (ret := ret) hz h
@@ -298,13 +298,13 @@ theorem levelWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [be32_bswap]
   congr 1
   simp [UnOp.apply, BinOp.apply, ext, Sym.low, Width.bits]
-  rw [show (z + 1) % 4294967296 % 18446744073709551616 = z + 1 by omega]
+  rw [show (z + 1) % 4294967296 % 18446743273709551616 = z + 1 by omega]
   apply UInt32.toNat_inj.mp
   simp
 
 /-- **The address's index word**: `be32 (e >> (z + 1))`. -/
 theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 152 (UInt64.ofBitVec r.eReg)) :
+    (hC : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
     (List.range 4).map (byteOf (indexWord.eval (r.env m vars ret))) =
       Xmss.be32 (r.e.toNat >>> (z + 1)).toUInt32 := by
   have he := eval_e (vars := vars) (ret := ret) hC
@@ -321,9 +321,9 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
 
 omit [Labels] in
-/-- The stores of the node's bytes at `440` `b53` reads back. -/
+/-- The stores of the node's bytes at `432` `b53` reads back. -/
 theorem findWrite_nodeW : ∀ k < 20,
-    findWrite 0 (440 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
+    findWrite 0 (432 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
   decide +kernel
 
 /-- A byte the writes give: of the newest write covering it. -/
@@ -346,18 +346,18 @@ theorem part_cur {cur : List UInt8} (hl : cur.length = 20) (hH : Holds r m nodeL
     (List.range n).map (byteOf ((partSym true o n).eval (r.env m vars ret))) =
       (cur.drop o).take n := by
   have hb : (r.env m vars ret).base 0 = r.base := rfl
-  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (440 + o + i)) =
+  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (432 + o + i)) =
       (cur.drop o).take n := by
     apply List.ext_getElem (by simp; omega)
     intro i h1 h2
     simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
     simp only [List.length_map, List.length_range] at h1
-    rw [show 440 + o + i = 440 + (o + i) by omega, memByteD_of_findWrite hb
+    rw [show 432 + o + i = 432 + (o + i) by omega, memByteD_of_findWrite hb
       (findWrite_nodeW _ (show o + i < 20 by omega))]
     show byteOf (UnOp.apply .trunc .W8 _) 0 = _
     rw [byteOf_trunc8, byteOf_srcSym (hH (o + i) (Nat.zero_le _) (by omega)),
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-  show (List.range n).map (byteOf ((assemble nodeW 0 (440 + o) n).eval _)) = _
+  show (List.range n).map (byteOf ((assemble nodeW 0 (432 + o) n).eval _)) = _
   rw [eval_assemble hb, hbs]
   have := map_byteOf_natOfBytes ((cur.drop o).take n) (by simp; omega)
   rwa [show ((cur.drop o).take n).length = n by simp; omega] at this
