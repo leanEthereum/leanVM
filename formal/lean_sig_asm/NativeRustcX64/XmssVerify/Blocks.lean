@@ -415,11 +415,11 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
     rw [natOfBytes_eq_leNat bs]
     omega
 
-/-- The signature's 1894 bytes. -/
+/-- The signature's 2264 bytes in rustc's layout. -/
 theorem length_sigMem (r : Run) : (sigMem r.sig).length = 2264 :=
-  SigMemBytes.length_sigMem r.e r.sigB r.hsig
+  SigMemBytes.length_sigMem r.sigB r.hsig
 
-/-- `P`, the public key's last 18 bytes. -/
+/-- `P`, the public key's last 20 bytes. -/
 theorem length_pp (r : Run) : r.pp.length = 20 := by
   simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
 
@@ -434,13 +434,13 @@ theorem length_adrs (typ : UInt8) (keypair word2 word3 : UInt32) :
 
 variable {r : Run}
 
-/-- The key's root, its bytes `0 .. 18`, at `56`. -/
-theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 160) r.pk.merkleRoot := by
+/-- The key's root, its bytes `0 .. 20`, at `152`. -/
+theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 152) r.pk.merkleRoot := by
   have := BytesAt.slice h.1 0 20
   rwa [Run.off_add, List.drop_zero] at this
 
-/-- The public parameter `P`, the key's bytes `18 .. 36`, at `74`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 180) r.pp := by
+/-- The public parameter `P`, the key's bytes `20 .. 40`, at `172`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 172) r.pp := by
   have := BytesAt.slice h.1 20 20
   rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
 
