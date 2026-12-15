@@ -1,8 +1,8 @@
 //! Thin verified FFI wrappers around `xmss_verify`, the leanXMSS counterparts of `wrapper.rs`.
 //!
-//! Compiled as its own pinned compilation unit (`asm/xmss-wrapper-{x86_64,aarch64}.s`), so that
-//! `signatures-{x86_64,aarch64}.s` and `wrapper-{x86_64,aarch64}.s`, which
-//! `bindings/proved_sphincs` assembles, remain bit-for-bit unchanged.
+//! A compilation unit of its own, pinned as `asm/xmss-wrapper-{x86_64,aarch64}.s`, which
+//! `bindings/proved_sphincs` assembles beside `signatures-{x86_64,aarch64}.s` and
+//! `wrapper-{x86_64,aarch64}.s`: a change to it moves neither of those.
 
 #![no_std]
 #![no_builtins]
@@ -32,9 +32,9 @@ unsafe extern "C" {
 /// Verified boolean bridge over `xmss_verify` for typed Rust callers.
 ///
 /// # Safety
-/// Same buffer preconditions as `xmss_verify`, plus at least `16 + xmssStackSize` bytes of stack
-/// below the entry stack pointer (16-byte aligned on AArch64), accounting for the wrapper's
-/// 16-byte frame on top of `xmss_verify`'s frame.
+/// Same buffer preconditions as `xmss_verify`, plus at least `7,344` bytes of stack below the
+/// entry stack pointer on x86-64 (`7,216` bytes on AArch64, 16-byte aligned), accounting for the
+/// wrapper's 16-byte frame on top of `xmss_verify`'s `7,328` / `7,200` byte frame.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify_bool(
     pk: *const [u8; XMSS_PUB_KEY_SIZE],
@@ -54,9 +54,9 @@ pub unsafe extern "C" fn xmss_verify_bool(
 /// # Safety
 /// When `pk_len == 40`, `msg_len == 40`, `sig_len == 2264`, and all three pointers are non-null,
 /// `pk`, `msg`, and `sig` must satisfy `xmss_verify`'s buffer preconditions and the caller must
-/// provide at least `16 + xmssStackSize` bytes of stack below the entry stack pointer (16-byte
-/// aligned on AArch64). Otherwise the input pointers are never dereferenced and no stack frame
-/// beyond the x86-64 return address is accessed.
+/// provide at least `7,344` bytes of stack below the entry stack pointer on x86-64 (`7,216` bytes
+/// on AArch64, 16-byte aligned; `16 + xmssStackSize`). Otherwise the input pointers are never
+/// dereferenced and no stack frame beyond the x86-64 return address is accessed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn xmss_verify_checked(
     pk: *const u8,
