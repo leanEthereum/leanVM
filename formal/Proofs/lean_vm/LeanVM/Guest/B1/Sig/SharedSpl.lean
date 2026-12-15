@@ -250,12 +250,12 @@ theorem spl_T {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc
     (by simp [HashSig.bigEndian]) hty hc.t
   simpa [List.append_assoc, spl_bigEndian_one] using h
 
-theorem spEncType_eq : spEncType = Sphincs.AddressType.encoding * 2 ^ 104 := by
-  simp only [spEncType, Sphincs.AddressType.encoding]
+theorem spEncType_eq : spEncType = Sphincs.OverPermutation.AddressType.encoding * 2 ^ 104 := by
+  simp only [spEncType, Sphincs.OverPermutation.AddressType.encoding]
   decide +kernel
 
-theorem spPkType_eq : spPkType = Sphincs.AddressType.wotsPublicKey * 2 ^ 104 := by
-  simp only [spPkType, Sphincs.AddressType.wotsPublicKey]
+theorem spPkType_eq : spPkType = Sphincs.OverPermutation.AddressType.wotsPublicKey * 2 ^ 104 := by
+  simp only [spPkType, Sphincs.OverPermutation.AddressType.wotsPublicKey]
   decide +kernel
 
 theorem slT_eval {ρ : LName → E} {ty : ℕ} (h : ty ≠ 0) : (slT ty).eval ρ = ρ .t + wordN ty := by
@@ -274,9 +274,9 @@ theorem spl_kp {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (h
 /-- **The encoding row's prefix**: `P ‖ ADRS(encoding)`. -/
 theorem sl_preE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spEncType).eval ρ) ((lv .kp).eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.encoding leaf := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf := by
   rw [slT_eval (by rw [spEncType_eq]; decide)]
-  have := spl_pre hc (ty := Sphincs.AddressType.encoding) (i := 0) (j := 0)
+  have := spl_pre hc (ty := Sphincs.OverPermutation.AddressType.encoding) (i := 0) (j := 0)
     (T := ρ .t + wordN spEncType) (a := ρ .kp)
     (by rw [spEncType_eq]; exact spl_T hc (by decide)) (spl_kp hc)
   exact this
@@ -284,9 +284,9 @@ theorem sl_preE {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (
 /-- **The key's prefix**: `P ‖ ADRS(WOTS_PK)`. -/
 theorem sl_prePk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
     thPre (ρ .c0) ((slT spPkType).eval ρ) ((lv .kp).eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.wotsPublicKey leaf := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf := by
   rw [slT_eval (by rw [spPkType_eq]; decide)]
-  exact spl_pre hc (ty := Sphincs.AddressType.wotsPublicKey) (i := 0) (j := 0)
+  exact spl_pre hc (ty := Sphincs.OverPermutation.AddressType.wotsPublicKey) (i := 0) (j := 0)
     (T := ρ .t + wordN spPkType) (a := ρ .kp)
     (by rw [spPkType_eq]; exact spl_T hc (by decide)) (spl_kp hc)
 
@@ -294,10 +294,10 @@ theorem sl_prePk {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} 
 theorem sl_preC {ρ : LName → E} {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf)
     {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j := by
   rw [slAddr_eval ρ hi hj]
-  refine spl_pre hc (ty := Sphincs.AddressType.chain) (T := (slT 0).eval ρ) ?_ ?_
-  · simpa [slT, Tm.eval, spl_bigEndian_one, Sphincs.AddressType.chain] using hc.t
+  refine spl_pre hc (ty := Sphincs.OverPermutation.AddressType.chain) (T := (slT 0).eval ρ) ?_ ?_
+  · simpa [slT, Tm.eval, spl_bigEndian_one, Sphincs.OverPermutation.AddressType.chain] using hc.t
   · rw [spl_addr_chain hi hj (Y := (HashSig.bigEndian 4 leaf).drop 2) (by rw [hc.kp])
       (by simp [HashSig.bigEndian]), spl_bigEndian_four i hi, spl_bigEndian_four j hj]
 

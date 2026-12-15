@@ -144,7 +144,7 @@ noncomputable def shArgs (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sp
   (spLayerArgs l).map (Tm.eval (sphHonest pk m σ rd bb p))
 
 theorem shSlData_ctr (l : ℕ) : (shSlData pk m σ l).ctr = (shPart σ l).take 4 := by
-  show ((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).take 4 = _
+  show ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)).take 4 = _
   rw [List.take_take]
   rfl
 
@@ -163,16 +163,16 @@ theorem length_shSigned (h : HyperOk pk m σ) : ∀ l < 4, (shSigned pk m σ l).
   | l + 1, hl => length_shPathNode (l := l) (h.key l (by omega)) (shHeight l)
 
 /-- **The layer's key is the hash of its chains' ends**: what its WOTS+C signature reaches. -/
-theorem shKey_tweak (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
-    Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-      (HashSig.address l (shTreeL pk m σ l) Sphincs.AddressType.wotsPublicKey (shLeafL pk m σ l))
+theorem shKey_tweak (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 (shP pk)
+      (HashSig.address l (shTreeL pk m σ l) Sphincs.OverPermutation.AddressType.wotsPublicKey (shLeafL pk m σ l))
       (shEnds pk m σ l).flatten) = shKey pk m σ l := by
   obtain ⟨hw, -⟩ := sph_verify_parts hv
   have h := hw l hl
   have hs := (shWots_some h).2
-  unfold shWots Sphincs.wotsPublicKeyFromSignature at h
+  unfold shWots Sphincs.OverPermutation.wotsPublicKeyFromSignature at h
   simp only [Id.run_bind] at h
-  have e : ((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).take 4 =
+  have e : ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)).take 4 =
       (shPart σ l).take 4 := by rw [List.take_take]; rfl
   rw [e] at h
   simp only [hs, ne_eq, not_true_eq_false, ↓reduceIte, Id.run_bind, Id.run_map, Option.some.injEq] at h
@@ -180,7 +180,7 @@ theorem shKey_tweak (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ} (hl
   unfold shEnds shDigits
   rw [mapM_id']
 
-theorem shSlData_key (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+theorem shSlData_key (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
     (shSlData pk m σ l).key = shKey pk m σ l := by
   rw [← shKey_tweak hv hl, ← shSlData_ends]
   rfl
@@ -194,7 +194,7 @@ theorem shEdge_layer {l : ℕ} (hl : l < 3) :
 /-- **A layer's commands hold at the call's honest words** of a verifying signature: `sl_honest` at the
 call's data. -/
 theorem spLayer_sl (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
-    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ}
+    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ}
     (hl : l < 3) :
     Cmd.SatList rd (slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l)) spLayerRef.body := by
   have hy := hyperOk_of_verify hv
@@ -242,7 +242,7 @@ theorem spLayer_sl (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
 /-- **A layer's call holds at the honest words** of a verifying signature: `sp_layer`'s commands hold
 at the call's data (`spLayer_sl`), and it returns the layer's key's slot. -/
 theorem spLayerCall_sat (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
-    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ}
+    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ}
     (hl : l < 3) : (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p) := by
   have hsl := spLayer_sl (p := p) hm hbb hv hl
   show spLayerR rd _ _

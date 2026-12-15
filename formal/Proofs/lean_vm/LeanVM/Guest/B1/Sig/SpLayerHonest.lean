@@ -388,22 +388,22 @@ namespace SlData
 variable {D : SlData}
 
 theorem wots_length (hsig : 804 ≤ D.sig.length) : D.wots.length = 804 := by
-  simp [wots, Sphincs.chainCount, Sphincs.valueBytes]; omega
+  simp [wots, Sphincs.chainCount, HashSig.valueBytes]; omega
 
 theorem ctr_length (hsig : 804 ≤ D.sig.length) : D.ctr.length = 4 := by
   simp [ctr, wots_length hsig]
 
 theorem values_eq (hsig : 804 ≤ D.sig.length) :
     D.values = (List.range 40).map fun i => ((D.wots.drop 4).drop (20 * i)).take 20 := by
-  simp only [values, Sphincs.chunks, Sphincs.valueBytes, List.length_drop, wots_length hsig]
+  simp only [values, Sphincs.OverPermutation.chunks, HashSig.valueBytes, List.length_drop, wots_length hsig]
 
 theorem value_length (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) : (D.values.getD i []).length = 20 := by
   rw [values_eq hsig, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]
   simp [wots_length hsig]; omega
 
 theorem digits_eq : D.digits = (List.range 40).map fun i =>
-    Sphincs.toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600 (D.P ++
-      HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
+    HashSig.ofBigEndian (Id.run (Sphincs.OverPermutation.keccak (m := Id) keccakF1600 (D.P ++
+      HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 
 theorem d_lt (i : ℕ) : D.d i < 16 := by
@@ -414,7 +414,7 @@ theorem d_lt (i : ℕ) : D.d i < 16 := by
 
 theorem chainAt_walk (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
     D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
-      Sphincs.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) :=
+      Sphincs.OverPermutation.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) :=
   sp_chain_kWalk hP _ _ _ _ k _ _ (value_length hsig hi)
 
 theorem chainAt_length (hP : D.P.length = 20) (hsig : 804 ≤ D.sig.length) {i : ℕ} (hi : i < 40) (k : ℕ) :
@@ -472,7 +472,7 @@ the cells the rows read and write have zero top limbs. -/
 theorem sl_chain (D : SlData) {i : ℕ} (hi : i < spV) (hP : D.P.length = 20)
     (hsig : 804 ≤ D.sig.length) (hd : D.d i < 16)
     (hpre : ∀ j < spSteps, thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ) =
-      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+      D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.chain D.leaf i j)
     (hcv : ∀ u, (slSlot i (D.d i) u).eval ρ = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
     (hend : slEnd ρ i = D.endAt i)
     (hvals : i / 2 = 0 → ∀ u < 2, ρ (.vals (2 * i + u)) = (Prover.bytesCells (D.endAt i)).getD u 0)
@@ -519,7 +519,7 @@ theorem sl_chain (D : SlData) {i : ℕ} (hi : i < spV) (hP : D.P.length = 20)
     obtain ⟨k, rfl⟩ : ∃ k, j = D.d i + k := ⟨j - D.d i, by omega⟩
     have hk : D.d i + k < spSteps := by omega
     have hstep : D.chainAt i (k + 1) = kstep (D.P ++ HashSig.address D.layer D.tree
-        Sphincs.AddressType.chain D.leaf i (D.d i + k)) (D.chainAt i k) := by
+        Sphincs.OverPermutation.AddressType.chain D.leaf i (D.d i + k)) (D.chainAt i k) := by
       rw [hw, hw, kWalk_succ]
     refine slStep_holds (by omega) hk hc0 htc hkp hkp1 hs2 hv hst (hslot k).2 ?_
     rw [(hslot k).1, hpre _ hk, ← hstep]
@@ -995,16 +995,16 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
       exact slh_chunk D hP hsig hi
   -- the encoding's value
   have hpreE : thPre (ρ .c0) ((slT spEncType).eval ρ) (ρ .kp) =
-      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf := sl_preE hc
-  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
+      D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf := sl_preE hc
+  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++
       D.ctr).length < 136 := by simp [hP, hlenM, hctr, HashSig.address, HashSig.bigEndian]
-  set o := kstep (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf)
+  set o := kstep (D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf)
     (D.signed ++ D.ctr) with ho
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi
     have hn := sp_digits_nibbles (P := D.P) D.layer D.tree D.leaf (M := D.signed) (counter := D.ctr) hXlen
     have hoe : o = outputValue (keccakF1600 (xorRate zeroState (padBlock (D.P ++
-        HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
+        HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.encoding D.leaf ++ D.signed ++ D.ctr)))) := by
       simp only [ho, kstep, List.append_assoc]
     rw [SlData.d, SlData.digits, hn, ← hoe, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (show i < Sphincs.chainCount from hi)]
@@ -1035,7 +1035,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
       simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at this
       rw [show (40 : ℕ) = 20 * 2 from rfl, this, hc' 0 (by norm_num), hc' 1 (by norm_num)]
     have hpk : thPre (ρ .c0) ((slT spPkType).eval ρ) (ρ .kp) =
-        D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf := sl_prePk hc
+        D.P ++ HashSig.address D.layer D.tree Sphincs.OverPermutation.AddressType.wotsPublicKey D.leaf := sl_prePk hc
     refine sl_key_holds (v := D.ends) (a := D.endAt 0) (b := D.endAt 1) (ky := D.key) hlenE hst hlo' hlw' hc0
       (htT _) hkp hkp1 (D.endAt_length hP hsig (by norm_num)) (D.endAt_length hP hsig (by norm_num))
       (by rw [← htake, List.take_append_drop]) rfl rfl rfl rfl (fun j _ => ?_) (fun _ => rfl) ?_

@@ -70,7 +70,7 @@ theorem keyInp_getD {j : ℕ} (h1 : 82 ≤ j) (h2 : j < 382) :
     (keyInp pk m σ).getD j 0 = (shKeyInput pk m σ).getD j 0 := by
   have hP := length_shP (pk := pk)
   unfold keyInp shKeyInput
-  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)).length =
+  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)).length =
       42 := by simp [hP, HashSig.address]
   rw [getD_append_right' (by simp; omega), getD_drop', getD_append_right' (by omega)]
   simp only [List.length_replicate, hl]
@@ -249,7 +249,7 @@ theorem shFors10_getD {ch i : ℕ} (hch : ch < 17) (hi : i < 20) :
 theorem keyQ_roots {pos : ℕ} (h1 : 42 ≤ pos) (h2 : pos < 382) :
     (keyQ pk m σ).getD pos 0 = (shRoots pk m σ).getD (pos - 42) 0 := by
   rw [keyQ_getD_lt h2, shKeyInput]
-  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)).length =
+  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)).length =
       42 := by simp [length_shP, HashSig.address]
   rw [getD_append_right' (by rw [hl]; exact h1), hl]
 

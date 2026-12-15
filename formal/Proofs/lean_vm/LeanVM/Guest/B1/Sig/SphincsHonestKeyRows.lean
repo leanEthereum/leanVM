@@ -41,9 +41,9 @@ theorem keyPre : thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
     ((spTr : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spKp 0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) =
     (shKeyInput pk m σ).take 42 := by
   have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
-  have e : shKeyInput pk m σ = (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots
+  have e : shKeyInput pk m σ = (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots
       (shLeaf pk m σ)) ++ shRoots pk m σ := rfl
-  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)).length =
+  have hl : (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ)).length =
       42 := by simp [length_shP, HashSig.address]
   rw [e, List.take_left' hl]
   refine pre_of length_shP (p4 := leNat (shP pk) / 2 ^ 128) (by norm_num) shTree_lt (by decide)

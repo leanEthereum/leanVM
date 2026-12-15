@@ -38,19 +38,19 @@ variable (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
 /-! ## The digest -/
 
 /-- The key's `P` and root, the signature's bytes and its randomizer, the message. -/
-def shP : List UInt8 := pk.bytes.toList.take Sphincs.valueBytes
-def shRoot : List UInt8 := pk.bytes.toList.drop Sphincs.valueBytes
+def shP : List UInt8 := pk.bytes.toList.take HashSig.valueBytes
+def shRoot : List UInt8 := pk.bytes.toList.drop HashSig.valueBytes
 def shSig : List UInt8 := σ.bytes.toList
-def shR : List UInt8 := (shSig σ).take Sphincs.valueBytes
+def shR : List UInt8 := (shSig σ).take HashSig.valueBytes
 def shMsg : List UInt8 := m.bytes.toList
 
 /-- `H_msg`'s input and its digest. -/
-def shInput : List UInt8 := Sphincs.messageDigestInput (shR σ) (shP pk) (shRoot pk) (shMsg m)
+def shInput : List UInt8 := Sphincs.OverPermutation.messageDigestInput (shR σ) (shP pk) (shRoot pk) (shMsg m)
 def shDigest : List UInt8 := digestBytes (keccak256 (shInput pk m σ))
 
 /-- The first 27 bytes of the digest as one number, and its fields (`spE`, `spN`): the steps'
 values. -/
-def shT : ℕ := Sphincs.toNat ((shDigest pk m σ).take 27)
+def shT : ℕ := HashSig.ofBigEndian ((shDigest pk m σ).take 27)
 def shKv (s : ℕ) : ℕ := shT pk m σ / 2 ^ spE s % 2 ^ spN s
 
 /-- The index and the FORS leaf indices the digest spells. -/
@@ -98,8 +98,8 @@ def shFsib (ch z : ℕ) : List UInt8 :=
 
 /-- FORS tree `ch`'s node `z`. -/
 def shFors (ch z : ℕ) : List UInt8 :=
-  climbAt (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
-    (Id.run (Sphincs.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0
+  climbAt (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch)
+    (Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 (shP pk) (shTree pk m σ) (shLeaf pk m σ) ch 0
       (shS pk m σ ch) (shSec σ ch))) (shS pk m σ ch) (shFsib σ ch) z
 
 /-- The FORS trees' roots and the FORS key. -/
@@ -119,8 +119,8 @@ def shPart (l : ℕ) : List UInt8 :=
 
 /-- Layer `l`'s path's sibling `z`. -/
 def shPathSib (l z : ℕ) : List UInt8 :=
-  (Sphincs.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * Sphincs.valueBytes))
-    Sphincs.valueBytes).getD z []
+  (Sphincs.OverPermutation.chunks ((shPart σ l).drop (4 + Sphincs.chainCount * HashSig.valueBytes))
+    HashSig.valueBytes).getD z []
 
 /-- Layer `l`'s key's tree and leaf, its path's height. -/
 def shTreeL (l : ℕ) : ℕ := (Sphincs.position (shIndex pk m σ) l).1
@@ -129,19 +129,19 @@ def shHeight (l : ℕ) : ℕ := if l = 2 then 20 else 5
 
 /-- The leaf layer `l`'s WOTS+C signature reaches from the slot `M` it signs. -/
 def shKeyOf (l : ℕ) (M : List UInt8) : List UInt8 :=
-  (Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
-    (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)))).getD []
+  (Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)
+    (shLeafL pk m σ l) M ((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)))).getD []
 
 /-- The slot layer `l` signs: the FORS key, then the root each layer below reaches. -/
 def shSigned : ℕ → List UInt8
   | 0 => shForsKey pk m σ
-  | l + 1 => climbAt (Sphincs.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l))
+  | l + 1 => climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l))
       (shKeyOf pk m σ l (shSigned l)) (shLeafL pk m σ l) (shPathSib σ l) (shHeight l)
 
 /-- Layer `l`'s key (its leaf) and its path's node `z`. -/
 def shKey (l : ℕ) : List UInt8 := shKeyOf pk m σ l (shSigned pk m σ l)
 def shPathNode (l z : ℕ) : List UInt8 :=
-  climbAt (Sphincs.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)) (shKey pk m σ l)
+  climbAt (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l)) (shKey pk m σ l)
     (shLeafL pk m σ l) (shPathSib σ l) z
 
 /-! ## The hints -/
@@ -152,12 +152,12 @@ def shRndE (j : ℕ) : E := (Prover.randomizerHint (shR σ)).getD j 0
 
 /-- Layer `l`'s digits (the codeword's) and its chains' ends, which its key's stream holds. -/
 def shDigits (l : ℕ) : List ℕ :=
-  Id.run (Sphincs.digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l)
+  Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l)
     (shSigned pk m σ l) ((shPart σ l).take 4))
 def shEnds (l : ℕ) : List (List UInt8) :=
-  (Sphincs.chunks (((shPart σ l).take (4 + Sphincs.chainCount * Sphincs.valueBytes)).drop 4)
-    Sphincs.valueBytes).zipIdx.map fun (v, i) =>
-    Id.run (Sphincs.chain (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l) i v
+  (Sphincs.OverPermutation.chunks (((shPart σ l).take (4 + Sphincs.chainCount * HashSig.valueBytes)).drop 4)
+    HashSig.valueBytes).zipIdx.map fun (v, i) =>
+    Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (shLeafL pk m σ l) i v
       ((shDigits pk m σ l).getD i 0) (Sphincs.chainLength - 1))
 
 /-- The streams' edges (`sp_edges`): the FORS key's, then each layer's key's. -/
@@ -200,7 +200,7 @@ def shAcc (q s : ℕ) : E := wordN (xorL ((List.range (s + 1)).map fun s' => spC
 
 /-- The FORS key's input: `P ‖ ADRS ‖ roots`. -/
 def shKeyInput : List UInt8 :=
-  shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++ shRoots pk m σ
+  shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.OverPermutation.AddressType.forsRoots (shLeaf pk m σ) ++ shRoots pk m σ
 
 /-- The state after FORS key block `j / 13`, in the layout of the block after, cell `j % 13`. -/
 noncomputable def shRst (j : ℕ) : E :=
@@ -254,14 +254,14 @@ variable {pk m σ}
 
 theorem length_pkBytes : pk.bytes.toList.length = 40 := by simp
 
-theorem length_shP : (shP pk).length = 20 := by simp [shP, Sphincs.valueBytes]
-theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, Sphincs.valueBytes]
+theorem length_shP : (shP pk).length = 20 := by simp [shP, HashSig.valueBytes]
+theorem length_shRoot : (shRoot pk).length = 20 := by simp [shRoot, HashSig.valueBytes]
 theorem length_shMsg : (shMsg m).length = 40 := by simp [shMsg]
 theorem length_shSig : (shSig σ).length = 6772 := by
   simp only [shSig, Vector.length_toList]
   decide
 theorem length_shR : (shR σ).length = 20 := by
-  simp only [shR, List.length_take, length_shSig, Sphincs.valueBytes]; rfl
+  simp only [shR, List.length_take, length_shSig, HashSig.valueBytes]; rfl
 
 /-- **The claim's hint's numbers**: `P`'s five words, the root's last four bytes and two limbs, the
 message's five limbs. -/
@@ -295,7 +295,7 @@ theorem shClaimHint_eq : Prover.claimHint (shRoot pk) (shP pk) (shMsg m) = hintL
   have hP := length_shP (pk := pk)
   have hR := length_shRoot (pk := pk)
   have hM := length_shMsg (m := m)
-  simp [Prover.claimHint, Sphincs.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
+  simp [Prover.claimHint, Sphincs.OverPermutation.chunks, hP, hM, hintList, shHint, shPn, sph_lowBytesWord_eq, List.range_succ,
     List.take_of_length_le, hR]
 
 theorem shHintE_get (i : ℕ) : shHintE pk m i = (hintList (shHint pk m)).getD i 0 := by
@@ -461,7 +461,7 @@ theorem shIndex_lt : shIndex pk m σ < 2 ^ 30 := by
   have h22 := leNat_lt (((shDigest pk m σ).drop 22).take 4)
   have h26 := ((shDigest pk m σ).getD 26 0).toNat_lt
   simp only [shIndex, spMdOf]
-  have := Nat.mod_lt (Sphincs.toNat (((shDigest pk m σ).drop 22).take 4)) (show 2 ^ 25 > 0 by positivity)
+  have := Nat.mod_lt (HashSig.ofBigEndian (((shDigest pk m σ).drop 22).take 4)) (show 2 ^ 25 > 0 by positivity)
   have h5 := Nat.mod_lt ((shDigest pk m σ).getD 26 0).toNat (show 2 ^ 5 > 0 by positivity)
   omega
 

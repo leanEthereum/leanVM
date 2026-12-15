@@ -125,9 +125,9 @@ theorem kWalk_congr {f g : ℕ → List UInt8} :
 `chain` reaches the end the key reads, over the steps' prefixes `P ‖ ADRS(chain i, step j)`. -/
 theorem sl_chain_end {P : HashSig.HashInput} (hP : P.length = 20) {l tree leaf : ℕ}
     (hpre : ∀ j < spSteps, thPre (ρ .c0) ((slT 0).eval ρ) ((slAddr i j).eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.chain leaf i j)
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.chain leaf i j)
     (hk : spDigit ρ i < 16) (hs : Cmd.SatList rd ρ (slChain i (spDigit ρ i))) :
-    Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
+    Id.run (Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
       slEnd ρ i := by
   unfold spChainValue
   by_cases h15 : spDigit ρ i = 15

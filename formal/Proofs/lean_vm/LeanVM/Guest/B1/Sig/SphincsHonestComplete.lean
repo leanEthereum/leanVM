@@ -57,7 +57,7 @@ theorem verify_lean_sphincs_complete_honest {C : CallRel} {σ' : Val}
     (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbbL : ∀ v < 256, LoadHolds rd bb v (word v 0))
     (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))))
-    (hv : Sphincs.verifyWithKeccak pk m σ = true)
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p))
     (hsg : p = σ' sphSigner) (hbb : bb = σ' sphBb)
     (hp : HonestPops (sphHonest pk m σ rd bb p) pk m σ) :

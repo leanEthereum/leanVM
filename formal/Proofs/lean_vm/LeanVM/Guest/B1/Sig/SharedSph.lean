@@ -232,12 +232,12 @@ theorem sh_range_rc {X : Type} {rd : Reader} {ρ : X → E} (hm : ∀ i < 256, (
 
 /-- **`Th(P, ADRS, x)` of the scheme is a step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
 theorem sph_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
+    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
   show kHash (P ++ adr ++ x) = _
   rw [kstep_eq_kHash (by simpa using h), List.append_assoc]
 
 theorem length_tweakableHash (P adr x : List UInt8) :
-    (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
+    (Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
   length_kHash _
 
 theorem mapM_id' {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
@@ -262,11 +262,11 @@ theorem climb_of_nodes' {node : ℕ → ℕ → List UInt8 → Id (List UInt8)} 
     {sib cur : ℕ → List UInt8} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.climb node (cur 0) index ((List.range n).map sib)) = cur n
+      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
   | 0, _ => rfl
   | n + 1, h => by
     have ih := climb_of_nodes' n fun z hz => h z (by omega)
-    unfold Sphincs.climb at ih ⊢
+    unfold Sphincs.OverPermutation.climb at ih ⊢
     rw [zipIdx_map_range'] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
@@ -283,7 +283,7 @@ def climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UI
 /-- **A climb reaches its last node.** -/
 theorem climb_climbAt (node : ℕ → ℕ → List UInt8 → Id (List UInt8)) (v : List UInt8) (s : ℕ)
     (sib : ℕ → List UInt8) (n : ℕ) :
-    Id.run (Sphincs.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
+    Id.run (Sphincs.OverPermutation.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
   climb_of_nodes' (cur := climbAt node v s sib) n fun _ _ => rfl
 
 end

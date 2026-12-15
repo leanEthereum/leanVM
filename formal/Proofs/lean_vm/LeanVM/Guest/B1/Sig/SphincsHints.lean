@@ -68,15 +68,15 @@ theorem length_sigBytes (σ : Sphincs.Signature) : σ.bytes.toList.length = 6772
   rfl
 
 theorem length_messageDigest (R P root M : HashSig.HashInput) :
-    (Id.run (Sphincs.messageDigest (m := Id) keccakF1600 R P root M)).2.length = 17 := by
-  simp [Sphincs.messageDigest, Sphincs.forsTreeCount]
+    (Id.run (Sphincs.OverPermutation.messageDigest (m := Id) keccakF1600 R P root M)).2.length = 17 := by
+  simp [Sphincs.OverPermutation.messageDigest, Sphincs.forsTreeCount]
 
 theorem length_openings (σ : Sphincs.Signature) :
-    (Sphincs.chunks (List.take (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))
-      (List.drop Sphincs.valueBytes σ.bytes.toList))
-      ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes)).length = 17 := by
+    (Sphincs.OverPermutation.chunks (List.take (Sphincs.forsTreeCount * ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))
+      (List.drop HashSig.valueBytes σ.bytes.toList))
+      ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes)).length = 17 := by
   have : Sphincs.signatureByteCount = 6772 := rfl
-  simp [Sphincs.chunks, this, Sphincs.forsTreeCount, Sphincs.forsTreeHeight, Sphincs.valueBytes]
+  simp [Sphincs.OverPermutation.chunks, this, Sphincs.forsTreeCount, Sphincs.forsTreeHeight, HashSig.valueBytes]
 
 theorem flatMap_const_len {α β γ : Type} (L : List γ) :
     ∀ (l : List α) (l' : List β), l.length = l'.length → l.flatMap (fun _ => L) = l'.flatMap (fun _ => L)

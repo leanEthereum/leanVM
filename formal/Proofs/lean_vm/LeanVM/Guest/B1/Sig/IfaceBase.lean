@@ -48,7 +48,7 @@ memory image's reader and the window table `bb`, `sig` verifies `m` under `pk`. 
 def SphincsOut (rd : K → Option E) (p bb : E) (pk : Sphincs.PublicKey) (m : HashSig.Message)
     (sig : Sphincs.Signature) : Prop :=
   ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))) ∧
-    (ImageReader rd → ByteBits rd bb → Sphincs.verifyWithKeccak pk m sig = true)
+    (ImageReader rd → ByteBits rd bb → Sphincs.OverPermutation.verifyWithKeccak pk m sig = true)
 
 end
 end LeanVM.Guest.B1.Sig

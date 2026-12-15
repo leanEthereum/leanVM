@@ -147,14 +147,14 @@ def AggregateClaims.toBytes (claims : AggregateClaims) : List UInt8 :=
     | none => [0]
     | some root => 1 :: root.toList
 
-/-- A count and that many `36 + 36`-byte claims off the front of `bytes`. -/
-def claimsOfBytes {α : Type} (claim : Vector UInt8 36 → Vector UInt8 36 → α) (bytes : List UInt8) :
+/-- A count and that many `40 + 40`-byte claims off the front of `bytes`. -/
+def claimsOfBytes {α : Type} (claim : Vector UInt8 40 → Vector UInt8 40 → α) (bytes : List UInt8) :
     Option (List α × List UInt8) := do
   let (count, rest) ← takeBytes 8 bytes
-  let (pairs, rest) ← takeBytes (ofLittleEndian count * 72) rest
+  let (pairs, rest) ← takeBytes (ofLittleEndian count * 80) rest
   let claims := (List.range (ofLittleEndian count)).map fun i ↦
-    let pair := pairs.drop (72 * i)
-    claim (Vector.ofFn fun j ↦ pair.getD j.val 0) (Vector.ofFn fun j ↦ pair.getD (36 + j.val) 0)
+    let pair := pairs.drop (80 * i)
+    claim (Vector.ofFn fun j ↦ pair.getD j.val 0) (Vector.ofFn fun j ↦ pair.getD (40 + j.val) 0)
   pure (claims, rest)
 
 /-- **The claims of their bytes**, `none` unless the bytes are exactly one encoding. -/
@@ -224,10 +224,10 @@ def AggregateProof.verify (proof : AggregateProof) (claims : AggregateClaims) : 
 
 /-! ## The aggregation -/
 
-/-- Why `aggregate` makes no proof: the request is invalid, a raw signature fails the check made
-before proving (`xmssDigestEncodes`, `Sphincs.verify`), a child's claims are not sorted or its
-proof's announced sizes do not read (`announcedLayoutAndRate`), or the guest cannot prove the node,
-a child's bytecode point not read (`freshPoint`) included. -/
+/-- Why `aggregate` makes no proof: the request is invalid, a raw signature does not verify
+(`LeanXmss.verify`, `Sphincs.verify`), a child's claims are not sorted, its carried value is not the
+bytecode's at its point or its proof's announced sizes do not read (`announcedLayoutAndRate`), or
+the guest cannot prove the node, a child's bytecode point not read (`freshPoint`) included. -/
 inductive AggregateError where
   | invalidInput (reason : String)
   | invalidSignature
@@ -312,17 +312,10 @@ def child (iv : Digest256) (claims : AggregateClaims) (proof : AggregateProof) :
   let point ← freshPoint iv (statementDigest iv statement) proof.proof
   pure ⟨statement, honestClaim point, proof.proof⟩
 
-/-- **The raw leanXMSS signature check before proving**: the message digest is a codeword, its
-digits summing to `targetSum`, as `LeanXmss.verify` first checks. The guest checks the rest. -/
-def xmssDigestEncodes (publicKey : LeanXmss.PublicKey) (message : HashSig.Message)
-    (signature : LeanXmss.Signature) : Bool :=
-  let digest := HashSig.keccak (LeanXmss.digestInput signature.randomizer publicKey.parameter
-    publicKey.root message signature.leafIndex)
-  (HashSig.base2b digest 2 LeanXmss.chainCount).sum == LeanXmss.targetSum
-
 /-- **The node an aggregation proves**: the claims it publishes, its statement and its witness, of
 the claims of `children` (each with its claims, at most `maxRecursions`), of the raw leanXMSS and
-leanSPHINCS signatures (in any order, repeats dropped), and of the blob matrix `blobs`, at the rate
+leanSPHINCS signatures (in any order; of several on one claim, the first given is kept, valid or
+not), and of the blob matrix `blobs`, at the rate
 `2^-logInvRate` (`1` to `4`); the claims it publishes are `output`'s. The children's and the
 requested lists must be sorted. The checks run in this order, the first that fails giving the
 error. -/
@@ -349,9 +342,12 @@ def assemble (children : List (AggregateClaims × AggregateProof))
     (children.map (·.1.sphincs)) (requested.map (·.sphincs))
   if xmss = [] ∧ sphincs = [] ∧ daRoot = none then throw (.invalidInput "nothing to publish")
   let iv := deployedIv Guest.guestProgram
+  unless children.all fun (_, proof) ↦ proof.deferredClaim.bytecodeValue =
+      multilinearEval (guestBytecode.map ofK) proof.deferredClaim.bytecodePoint do
+    throw .invalidChild
   unless children.all fun (_, proof) ↦ (announcedLayoutAndRate guestBytecode proof.proof).isSome do
     throw .invalidChild
-  unless rawXmss.all (fun (pk, message, σ) ↦ xmssDigestEncodes pk message σ) &&
+  unless rawXmss.all (fun (pk, message, σ) ↦ LeanXmss.verify pk message σ) &&
       rawSphincs.all fun (pk, message, σ) ↦ Sphincs.verify pk message σ do
     throw .invalidSignature
   let some read := children.mapM fun (claims, proof) ↦ child iv claims proof

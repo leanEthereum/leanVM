@@ -9,16 +9,17 @@ The scheme specified in the repository `ethereum/lean-sphincs`: SLH-DSA (FIPS 20
 Keccak-256, WOTS+C as its one-time signature, and a hypertree of three layers of different heights.
 What it shares with leanXMSS is `Spec/Schemes/HashSignatures.lean`'s (namespace `HashSig`).
 
-* A public key is `P ‖ root`, 36 bytes; a message 36 bytes; a signature 5646 bytes: the randomizer
+* A public key is `P ‖ root`, 40 bytes; a message 40 bytes; a signature 6772 bytes: the randomizer
   `R`, then per FORS tree its leaf's secret and path, then per layer from the bottom up the WOTS+C
-  counter, the 36 chain values and the path (`Signature`).
+  counter, the 40 chain values and the path (`Signature`).
 * Every hash of a chain, a tree or FORS is `Th(P, A, x)`, `A` naming its layer, tree and key.
-* The digest is Keccak-256 of `R ‖ P ‖ root ‖ M'`, 132 bytes, `M'` FIPS 205's pure framing of the
-  message under a fixed 40-byte context (`messageDigest`). Its first 20 bytes are the 16 FORS leaf
-  indices, then a 28-bit index names one WOTS+C key on every layer (`position`).
+* The digest is Keccak-256 of `R ‖ P ‖ root ‖ M'`, 120 bytes, `M'` FIPS 205's pure framing of the
+  message under a fixed 18-byte context (`messageDigest`). Its first 170 bits are the 17 FORS leaf
+  indices, then a 30-bit index from bytes 22 to 26 names one WOTS+C key on every layer
+  (`position`).
 * The FORS signature reaches a FORS key (`forsKey`), which the bottom layer's key signs; each
   layer's key signs the root of the layer below, its digits Keccak-256 of the signed value under
-  the signature's counter, a codeword when they sum to 340 (`layerRoot`). The verifier accepts
+  the signature's counter, a codeword when they sum to 375 (`layerRoot`). The verifier accepts
   exactly when the top layer's root is the public key's.
 -/
 
@@ -30,32 +31,29 @@ open HashSig
 
 /-! ## Parameters -/
 
-/-- The heights of the three layers' trees, the bottom layer first: 28 in all. -/
-def layerHeights : List Nat := [5, 5, 18]
+/-- The heights of the three layers' trees, the bottom layer first: 30 in all. -/
+def layerHeights : List Nat := [5, 5, 20]
 /-- `k`, the FORS trees. -/
-def forsTreeCount : Nat := 16
+def forsTreeCount : Nat := 17
 /-- `a`, the height of a FORS tree. -/
 def forsTreeHeight : Nat := 10
 /-- `v`, the chains of a WOTS+C key. -/
-def chainCount : Nat := 36
+def chainCount : Nat := 40
 /-- `w`, the positions of a chain: a digit has 4 bits. -/
 def chainLength : Nat := 16
 /-- `T`, the digit sum of a codeword. -/
-def targetSum : Nat := 340
+def targetSum : Nat := 375
 
-/-- The context of a message, the 40 ASCII bytes of `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340`:
-the parameter set. -/
+/-- The context of a message, the 18 ASCII bytes of `leanSPHINCS:160-v1`: the parameter set. -/
 def contextString : Bytes :=
   [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43,
-    0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x35, 0x2e, 0x35,
-    0x2e, 0x31, 0x38, 0x3a, 0x6b, 0x31, 0x36, 0x61, 0x31, 0x30,
-    0x77, 0x31, 0x36, 0x76, 0x33, 0x36, 0x54, 0x33, 0x34, 0x30]
+    0x53, 0x3a, 0x31, 0x36, 0x30, 0x2d, 0x76, 0x31]
 
 /-! ## Keys and signatures -/
 
-/-- **A public key**: `P ‖ root`, 36 bytes. -/
+/-- **A public key**: `P ‖ root`, 40 bytes. -/
 structure PublicKey where
-  bytes : Vector UInt8 36
+  bytes : Vector UInt8 40
 deriving DecidableEq
 
 /-- The public parameter `P` (FIPS 205's `PK.seed`), the public key's first `n` bytes. -/
@@ -72,7 +70,7 @@ def forsOpeningBytes : Nat := (forsTreeHeight + 1) * valueBytes
 def layerBytes (layer : Nat) : Nat :=
   4 + chainCount * valueBytes + layerHeights.getD layer 0 * valueBytes
 
-/-- The bytes of a signature: `n + k (a + 1) n + Σ_l (4 + v n + h_l n) = 5646`. -/
+/-- The bytes of a signature: `n + k (a + 1) n + Σ_l (4 + v n + h_l n) = 6772`. -/
 def signatureByteCount : Nat :=
   valueBytes + forsTreeCount * forsOpeningBytes +
     ((List.range layerHeights.length).map layerBytes).sum
@@ -98,16 +96,17 @@ def Signature.layer (signature : Signature) (layer : Nat) : Bytes :=
 
 /-! ## The digest and the hypertree's keys -/
 
-/-- **`R ‖ P ‖ root ‖ M'`**, the 132 bytes the digest hashes, `M' = frame(ctx) ‖ M`. -/
+/-- **`R ‖ P ‖ root ‖ M'`**, the 120 bytes the digest hashes, `M' = frame(ctx) ‖ M`. -/
 def messageDigestInput (R P root : Bytes) (message : Message) : Bytes :=
   R ++ P ++ root ++ frame contextString ++ message.bytes.toList
 
-/-- The index (28 bits) and the `k` FORS leaf indices of the digest, as FIPS 205's Algorithm 19
-splits it: its first 20 bytes are the leaf indices, `a` bits each, the most significant first; the
-tree's 23 bits are bytes 20 to 22, big-endian, and the leaf's 5 bits byte 23. -/
+/-- The index (30 bits) and the `k` FORS leaf indices of the digest, as FIPS 205's Algorithm 19
+splits it: its first 22 bytes hold the leaf indices, `a` bits each, the most significant first,
+their last 6 bits unused; the tree's 25 bits are the low bits of bytes 22 to 25, big-endian, and
+the leaf's 5 bits the low bits of byte 26. -/
 def messageDigest (R P root : Bytes) (message : Message) : Nat × List Nat :=
   let d := keccak (messageDigestInput R P root message)
-  (ofBigEndian ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5,
+  (ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
     base2b d forsTreeHeight forsTreeCount)
 
 /-- `(tree, leaf)` of the WOTS+C key that the index names on a layer: the index's bits above the

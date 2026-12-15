@@ -99,7 +99,7 @@ structure HyperOk (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.S
   key : ∀ l < 3, (shKey pk m σ l).length = 20
   root : shPathNode pk m σ 2 20 = shRoot pk
 
-theorem hyperOk_of_verify (hv : Sphincs.verifyWithKeccak pk m σ = true) : HyperOk pk m σ := by
+theorem hyperOk_of_verify (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) : HyperOk pk m σ := by
   obtain ⟨hw, hr⟩ := sph_verify_parts hv
   exact ⟨fun l hl => length_shKey_of (hw l hl), hr⟩
 
@@ -113,19 +113,19 @@ theorem length_shPathNode (hk : (shKey pk m σ l).length = 20) (z : ℕ) :
 /-- A tree node over two children's 40 bytes is one step. -/
 theorem treeNode_kstep {P : List UInt8} (hP : P.length = 20) (layer tree z i : ℕ) {x : List UInt8}
     (hx : x.length ≤ 40) :
-    Id.run (Sphincs.treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ HashSig.address layer tree Sphincs.AddressType.tree 0 z i) x := by
-  show Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P _ x) = _
+    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
+      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x := by
+  show Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P _ x) = _
   refine sph_th_kstep ?_
   simp [HashSig.address, hP]
   omega
 
 theorem shPathNode_kstep {l z : ℕ} (hl : l < 3) (hk : (shKey pk m σ l).length = 20) (hz : z < shHeight l) :
     shPathNode pk m σ l (z + 1) = kstep (shP pk ++ HashSig.address l (shTreeL pk m σ l)
-      Sphincs.AddressType.tree 0 (z + 1) (shLeafL pk m σ l / 2 ^ (z + 1)))
+      Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (shLeafL pk m σ l / 2 ^ (z + 1)))
       (if shLeafL pk m σ l / 2 ^ z % 2 = 0 then shPathNode pk m σ l z ++ shPathSib σ l z
         else shPathSib σ l z ++ shPathNode pk m σ l z) := by
-  show Id.run (Sphincs.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (z + 1) _ _) = _
+  show Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (shP pk) l (shTreeL pk m σ l) (z + 1) _ _) = _
   refine treeNode_kstep length_shP _ _ _ _ ?_
   have h1 := length_shPathNode (z := z) hk
   have h2 := length_shPathSib (σ := σ) hl hz
@@ -179,20 +179,20 @@ theorem hyper_spCur_odd (l z : ℕ) :
 
 theorem rho_tl {l : ℕ} (hl : l < 3) : (spTl l : Tm SphName).eval (sphHonest pk m σ rd bb p) =
     eOfNat192 (leNat (shP pk) / 2 ^ 128 +
-      2 ^ 32 * (l + 2 ^ 40 * be4 (shTreeL pk m σ l) + 2 ^ 72 * Sphincs.AddressType.tree)) := by
+      2 ^ 32 * (l + 2 ^ 40 * be4 (shTreeL pk m σ l) + 2 ^ 72 * Sphincs.OverPermutation.AddressType.tree)) := by
   have hp := p4_lt (pk := pk)
   interval_cases l
   · rw [tl0_eval rho_h4 hp shHx_idx shTop_lt shL1_lt, shTreeL_zero]
     refine congrArg eOfNat192 ?_
-    simp only [Sphincs.AddressType.tree]
+    simp only [Sphincs.OverPermutation.AddressType.tree]
     ring
   · rw [tl1_eval rho_h4 hp shHx_idx shTop_lt, shTreeL_one]
     refine congrArg eOfNat192 ?_
-    simp only [Sphincs.AddressType.tree]
+    simp only [Sphincs.OverPermutation.AddressType.tree]
     ring
   · rw [tl2_eval rho_h4 hp, shTreeL_two, be4_zero]
     refine congrArg eOfNat192 ?_
-    simp only [Sphincs.AddressType.tree]
+    simp only [Sphincs.OverPermutation.AddressType.tree]
     ring
 
 theorem rho_tl_limb2 {l : ℕ} (hl : l < 3) :
@@ -200,7 +200,7 @@ theorem rho_tl_limb2 {l : ℕ} (hl : l < 3) :
   rw [rho_tl hl]
   have := p4_lt (pk := pk)
   have := be4_lt (shTreeL pk m σ l)
-  exact eOfNat192_limb2 (by simp only [Sphincs.AddressType.tree]; omega)
+  exact eOfNat192_limb2 (by simp only [Sphincs.OverPermutation.AddressType.tree]; omega)
 
 /-- **A path node's prefix cells spell `P ‖ ADRS`** of its address, when its address cell is the
 number of the address's height and index. -/
@@ -208,9 +208,9 @@ theorem hyperPre {l z j : ℕ} (hl : l < 3) (hz : z < 256) {a : Tm SphName}
     (ha : a.eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * 0 + 2 ^ 40 * z + 2 ^ 48 * be4 j)) :
     thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p))
       ((spTl l : Tm SphName).eval (sphHonest pk m σ rd bb p)) (a.eval (sphHonest pk m σ rd bb p)) =
-      shP pk ++ HashSig.address l (shTreeL pk m σ l) Sphincs.AddressType.tree 0 z j :=
+      shP pk ++ HashSig.address l (shTreeL pk m σ l) Sphincs.OverPermutation.AddressType.tree 0 z j :=
   pre_of length_shP (p4 := leNat (shP pk) / 2 ^ 128) (by omega) (shTreeL_lt hl)
-    (by simp [Sphincs.AddressType.tree]) (by norm_num) hz rho_c0 rfl (rho_tl hl) ha
+    (by simp [Sphincs.OverPermutation.AddressType.tree]) (by norm_num) hz rho_c0 rfl (rho_tl hl) ha
 
 /-! ## A node's row -/
 
@@ -539,7 +539,7 @@ theorem topMatch_sat {w : ℕ} (hw : w < 3) (h : HyperOk pk m σ) :
 
 /-- **The hypertree holds** at the honest words of a verifying signature, given each layer's call
 (`sp_layer`, proved apart): the lower layers' and the top layer's path dispatches. -/
-theorem spLayers_sat (hv : Sphincs.verifyWithKeccak pk m σ = true)
+theorem spLayers_sat (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p)) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) spLayers := by
   have h := hyperOk_of_verify hv

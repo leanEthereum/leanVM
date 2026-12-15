@@ -40,9 +40,9 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 /-- **A FORS node is one step.** -/
 theorem forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}
     (hx : x.length ≤ 40) :
-    Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
       kstep (P ++ HashSig.address 0 tree 3 leaf z (c * 2 ^ (10 - z) + i)) x := by
-  show Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P _ x) = _
+  show Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P _ x) = _
   refine sph_th_kstep ?_
   simp [HashSig.address, hP]
   omega
@@ -50,7 +50,7 @@ theorem forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : 
 theorem shFors_zero {ch : ℕ} (hch : ch < 17) :
     shFors pk m σ ch 0 = kstep (shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) 0
       (ch * 2 ^ 10 + shS pk m σ ch)) (shSec σ ch) := by
-  show Id.run (Sphincs.forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
+  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
   rw [forsNode_kstep length_shP _ _ _ _ _ (by rw [length_shSec hch]; norm_num)]
 
 theorem shFors_succ_kstep {ch z : ℕ} (hch : ch < 17) (hz : z < 10) :
@@ -58,7 +58,7 @@ theorem shFors_succ_kstep {ch z : ℕ} (hch : ch < 17) (hz : z < 10) :
       (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
       (if shS pk m σ ch / 2 ^ z % 2 = 0 then shFors pk m σ ch z ++ shFsib σ ch z
         else shFsib σ ch z ++ shFors pk m σ ch z) := by
-  show Id.run (Sphincs.forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
+  show Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
   rw [forsNode_kstep length_shP _ _ _ _ _]
   · rfl
   · have h1 := length_forsAt (P := shP pk) (tree := shTree pk m σ) (leaf := shLeaf pk m σ) (ch := ch)

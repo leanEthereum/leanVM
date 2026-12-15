@@ -39,7 +39,7 @@ theorem sphHonest_tab :
     simp [sphHonest, shJunk, show j ≠ 0 by omega, Prover.count, gpow]⟩
 
 /-- **`sp_layer`'s entries at the honest words** are its layer's. -/
-theorem slPops_honest (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
+theorem slPops_honest (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ} (hl : l < 3) :
     slPops (slHonest rd (shSlData pk m σ l) (shArgs pk m σ rd bb p l)) = spLayerPops pk m σ l := by
   have hsig : 804 ≤ (shSlData pk m σ l).sig.length := by
     show 804 ≤ (shPart σ l).length
@@ -80,7 +80,7 @@ theorem slPops_honest (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ} (
 arguments' words, under which the body holds returning the layer's leaf's words, popping
 `spLayerPops`, calling nothing, loading only the window table's first `256` words. -/
 theorem sp_layer_honest {C : CallRel} (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
-    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.verifyWithKeccak pk m σ = true) {l : ℕ}
+    (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0)) (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true) {l : ℕ}
     (hl : l < 3) :
     ∃ σl : Val, Fn.«sp_layer».core.params.map σl = (spLayerArgs l).map (Tm.eval (sphHonest pk m σ rd bb p)) ∧
       Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False

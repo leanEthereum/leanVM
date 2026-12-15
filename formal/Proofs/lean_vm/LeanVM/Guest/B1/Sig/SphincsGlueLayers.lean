@@ -54,7 +54,7 @@ theorem spg_slBytes {rd : Reader} {ρ' : LName → E} (hr : ImageReader rd) (hb 
 /-- **A layer's call's WOTS+C signature reaches its leaf slot**, from its signed slot. -/
 theorem spg_wots1 (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hbb : ByteBits rd (ρ .bb))
     {l : ℕ} (hl : l < 3) {ρ' : LName → E} (hc : SpLayerAt rd ρ l ρ') :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes l
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1 (Sphincs.position (spIndexOf ρ) l).2
       (slotValue (ρ (.signed l 0)) (ρ (.signed l 1))) (spCounterBytes ρ' ++ spChainBytes ρ')) =
       some (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1))) := by

@@ -54,7 +54,7 @@ theorem claimHint_eq {root P msg : List UInt8} (hp : P.length = 20) (hm : msg.le
       lowBytesWord ((root.drop 8).take 8), lowBytesWord (msg.take 8),
       lowBytesWord ((msg.drop 8).take 8), lowBytesWord ((msg.drop 16).take 8),
       lowBytesWord ((msg.drop 24).take 8), lowBytesWord ((msg.drop 32).take 8)] := by
-  simp [claimHint, Sphincs.chunks, hp, hm, List.range_succ]
+  simp [claimHint, Sphincs.OverPermutation.chunks, hp, hm, List.range_succ]
 
 theorem chunk_length {l : List UInt8} {k i : ℕ} (h : k * (i + 1) ≤ l.length) :
     ((l.drop (k * i)).take k).length = k := by

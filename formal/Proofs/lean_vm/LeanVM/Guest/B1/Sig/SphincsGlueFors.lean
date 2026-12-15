@@ -30,7 +30,7 @@ variable {rd : Reader} {ρ : SphName → E}
 /-- **The FORS signature reaches the bottom layer's signed slot** at the index and leaf indices the
 windows spell. -/
 theorem spg_fors (hs : Cmd.SatList rd ρ sphincsRef) :
-    Id.run (Sphincs.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes
+    Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) LeanVM.Semantics.keccakF1600 (spHint ρ).pBytes
       (Sphincs.position (spIndexOf ρ) 0).1 (Sphincs.position (spIndexOf ρ) 0).2 (spIndicesOf ρ)
       (spForsBytes ρ)) = slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) :=
   (sp_fors_sound_ref hs (spg_forsAddr hs) (spg_edges hs).1).symm

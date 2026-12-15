@@ -8,9 +8,9 @@ public import Spec.Keccak
 Both schemes' verifiers (`Spec/Schemes/LeanXmss.lean`, `Spec/Schemes/LeanSphincs.lean`) work on byte strings
 (`Bytes`), leanSPHINCS's in FIPS 205's layout, with Keccak-256 (`keccak`) as their hash and WOTS+C
 as their one-time signature (the repositories `ethereum/lean-xmss` and `ethereum/lean-sphincs`).
-What they share: the 36-byte message (`Message`), big-endian numbers (`bigEndian`, `ofBigEndian`)
+What they share: the 40-byte message (`Message`), big-endian numbers (`bigEndian`, `ofBigEndian`)
 and digits (`base2b`), a signature's values (`chunks`), FIPS 205's compressed address (`address`)
-and pure framing (`frame`), the tweakable hash on `n = 18` bytes (`th`), a WOTS+C key's chains
+and pure framing (`frame`), the tweakable hash on `n = 20` bytes (`th`), a WOTS+C key's chains
 (`chain`) and the leaf a signature's chain values reach (`wotsLeaf`), and a Merkle path's fold
 (`climb`, `treeNode`). -/
 
@@ -23,14 +23,14 @@ open LeanVM.Protocol.KeccakHash (keccak256 digestBytes)
 /-- A byte string. -/
 abbrev Bytes := List UInt8
 
-/-- **A message**: its 36 bytes. -/
+/-- **A message**: its 40 bytes. -/
 structure Message where
-  bytes : Vector UInt8 36
+  bytes : Vector UInt8 40
 deriving DecidableEq
 
 /-- `n`, the bytes of a hash value: a chain value, a node, the public parameter `P`, a
 randomizer. -/
-def valueBytes : Nat := 18
+def valueBytes : Nat := 20
 
 /-! ## Bytes -/
 

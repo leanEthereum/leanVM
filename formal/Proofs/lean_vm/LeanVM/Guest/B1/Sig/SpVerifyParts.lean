@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpVerifyParts
 
-  leanSPHINCS verification (`Sphincs.verifyBytes`) of a signature given in parts, as conditions on
+  leanSPHINCS verification (`Sphincs.OverPermutation.verifyBytes`) of a signature given in parts, as conditions on
   its parts: the digest, the FORS key, each layer's key and path, the top root.
 -/
 

@@ -213,15 +213,15 @@ theorem xmssDigest_iff {h : Hint} {hv : ℕ → E} {r : E} {rn : ℕ} {d0 : E} {
         (cellOf a b) (gdg5 hv) (gdg6 hv) (gdg7 hv (word (tailNum b0 b1 b2 b3) 0))) outs ↔
       d0.limb 2 = 0 ∧ (∀ x ∈ outs, x.limb 2 = 0) ∧
         placedBytes 0 outs = HashSig.littleEndianBytes 20 (Id.run
-          (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 P root k M R)) := by
+          (LeanXmss.Fields.messageDigest (m := Id) keccakF1600 P root k M R)) := by
   obtain ⟨e1, e2, e3, e5, e6, e7⟩ := hw.gdg_eq ho hrn (f := f) (T := tailNum b0 b1 b2 b3)
   rw [e1, e2, e3, e5, e6, e7, digestRow_iff, le20_messageDigest,
     digestCells_xorRate ho hrn hf ha hb h0 h1 h2 h3 hframe hR hP hroot hM]
-  have hin : LeanXmss.digestInput R P root M k = HashSig.littleEndianBytes 20 R ++
+  have hin : LeanXmss.digestInputFields R P root M k = HashSig.littleEndianBytes 20 R ++
       HashSig.littleEndianBytes 20 P ++ HashSig.littleEndianBytes 20 root ++
       ([0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context) ++ M.bytes.toList ++
       HashSig.bigEndian 4 (b0 + 256 * b1 + 65536 * b2 + 16777216 * b3) := by
-    simp only [LeanXmss.digestInput, LeanXmss.framedMessage, hk, List.append_assoc]
+    simp only [LeanXmss.digestInputFields, LeanXmss.framedMessage, hk, List.append_assoc]
   rw [hin]
   exact and_congr ⟨fun t ↦ t 0, fun h0 ↦ digestWords_tops h0 a b (g1 := (_, _)) (g2 := (_, _))
     (g3 := (_, _)) (g5 := (_, _)) (g6 := (_, _)) (g7 := (_, _))⟩ Iff.rfl

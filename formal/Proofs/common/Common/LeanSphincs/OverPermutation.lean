@@ -18,6 +18,10 @@ evaluates Keccak-f, and `Sphincs.OverPermutation.verifyWithKeccak` at Keccak-f[1
 
 namespace Sphincs
 
+/-- The public key whose bytes are `bytes`, zeros past their end. -/
+def PublicKey.ofBytes (bytes : List UInt8) : PublicKey :=
+  ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
+
 /-- The signature whose bytes are `bytes`, zeros past their end. -/
 def Signature.ofBytes (bytes : List UInt8) : Signature :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
@@ -123,20 +127,20 @@ def forsPublicKeyFromSignature (P : HashInput) (tree leaf : Nat) (indices : List
 
 /-! #### The message digest: FIPS 205's `H_msg`, one call -/
 
-/-- **`R ‖ P ‖ root ‖ M'`**, the 132 bytes the digest hashes, `M'` the framed message. -/
+/-- **`R ‖ P ‖ root ‖ M'`**, the 120 bytes the digest hashes, `M'` the framed message. -/
 def messageDigestInput (R P root message : HashInput) : HashInput :=
   R ++ P ++ root ++ frame contextString ++ message
 
-/-- The index of the bottom leaf (28 bits: the tree's 23, then the leaf's 5) and the `k` FORS leaf
-indices of the digest of `message`: its first 20 bytes are the indices, `a` bits each, the most
-significant first; then bytes 20 to 22 and byte 23 give the tree and the leaf, big-endian, as FIPS
-205's Algorithm 19 reads them. -/
+/-- The index of the bottom leaf (30 bits: the tree's 25, then the leaf's 5) and the `k` FORS leaf
+indices of the digest of `message`: its first 22 bytes hold the indices, `a` bits each, the most
+significant first, their last 6 bits unused; then bytes 22 to 25 and byte 26 give the tree and the
+leaf, big-endian, as FIPS 205's Algorithm 19 reads them. -/
 def messageDigest (R P root message : HashInput) : m (Nat × List Nat) := do
   let d ← keccak π (messageDigestInput R P root message)
-  let bits := ofBigEndian (d.take 20)
-  let index := ofBigEndian ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5
+  let bits := ofBigEndian (d.take 22)
+  let index := ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5
   pure (index, (List.range forsTreeCount).map fun c ↦
-    bits / 2 ^ (160 - forsTreeHeight * (c + 1)) % 2 ^ forsTreeHeight)
+    bits / 2 ^ (176 - forsTreeHeight * (c + 1)) % 2 ^ forsTreeHeight)
 
 end Algorithms
 
@@ -155,7 +159,7 @@ def verifyLayer (P : HashInput) (index layer : Nat) (M sig : HashInput) : m (Opt
 /-- Verification on bytes: the lengths, the digest, the FORS key, then the layers from the bottom
 up, and the top layer's root compared with the public key's. -/
 def verifyBytes (pk message sig : HashInput) : m Bool := do
-  if pk.length ≠ 2 * valueBytes ∨ message.length ≠ 36 ∨ sig.length ≠ signatureByteCount then
+  if pk.length ≠ 2 * valueBytes ∨ message.length ≠ 40 ∨ sig.length ≠ signatureByteCount then
     pure false
   else do
     let P := pk.take valueBytes

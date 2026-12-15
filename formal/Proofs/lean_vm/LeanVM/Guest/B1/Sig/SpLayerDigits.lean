@@ -333,8 +333,8 @@ dispatches take, they sum to the target, and each arm's chain holds. -/
 theorem sl_digits_sound (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.body) {P : HashSig.HashInput}
     (hP : P.length = 20) {l tree leaf : ℕ}
     (hpre : thPre (ρ .c0) ((slT spEncType).eval ρ) ((lv .kp).eval ρ) =
-      P ++ HashSig.address l tree Sphincs.AddressType.encoding leaf) :
-    Id.run (Sphincs.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.encoding leaf) :
+    Id.run (Sphincs.OverPermutation.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
         (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
       ∀ i < spV, spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slChain i (spDigit ρ i)) := by
@@ -360,14 +360,14 @@ theorem sl_digits_sound (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.bod
   have he0' : ρ (.enc 0) = ρ (.encd 31) := he0
   have he1' : ρ (.enc 1) = ρ (.encd 39) := he1
   have hrow : slotValue (ρ (.encd 31)) (ρ (.encd 39)) = kstep (P ++ HashSig.address l tree
-      Sphincs.AddressType.encoding leaf) (slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ) := by
+      Sphincs.OverPermutation.AddressType.encoding leaf) (slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ) := by
     rw [← he0', ← he1', ← hpre]
     exact th_enc (c := 0) hlen hctr henc.2.2
   have hlenM : (slotValue (ρ (.m 0)) (ρ (.m 1))).length = 20 := length_slotValue _ _
   refine ⟨?_, sl_digit_sum hk hg hprod htgt, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
   rw [sp_digits_nibbles l tree leaf (by simp [hP, hlenM, hlen])]
   have ho : outputValue (keccakF1600 (xorRate zeroState (padBlock (P ++ HashSig.address l tree
-      Sphincs.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
+      Sphincs.OverPermutation.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
       (List.range 20).map fun j => UInt8.ofNat (16 * spDigit ρ (2 * j) + spDigit ρ (2 * j + 1)) := by
     rw [← hbytes', hrow, kstep]
     simp only [List.append_assoc]

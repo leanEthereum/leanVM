@@ -9,7 +9,7 @@ public import Common.MessageValue
 The statement's leanXMSS verifier (`Spec/Schemes/LeanXmss.lean`, `LeanXmss.verify`) reads byte strings and
 hashes with Keccak-256. The guest's proofs read it in this form: the key's and the signature's
 fields as bit vectors (`PublicKeyFields`, `SignatureFields`, each value the little-endian number
-of its 18 bytes), every routine over a permutation `π` of the Keccak state in any monad
+of its 20 bytes), every routine over a permutation `π` of the Keccak state in any monad
 (`LeanXmss.Fields`), so that a rewrite through a hash never evaluates Keccak-f, and
 `LeanXmss.verifyWithKeccak` at Keccak-f[1600] in `Id`. `Common.LeanXmss.Bridge` proves it the
 statement's verifier (`LeanXmss.verify_eq_verifyWithKeccak`).
@@ -21,8 +21,8 @@ namespace HashSig
 
 /-! ## Sizes and types -/
 
-/-- `8 n`: a digest's bits (`144`, `n = 18` bytes), leanXMSS's. -/
-def digestBits : Nat := 144
+/-- `8 n`: a digest's bits (`160`, `n = 20` bytes), leanXMSS's. -/
+def digestBits : Nat := 160
 /-- The bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
 /-- `w`: a chain's positions (`4`). -/
@@ -31,8 +31,8 @@ def chainLength : Nat := 2 ^ winternitzBits
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
-/-- The public parameter `P`, `144` bits, prefixed to every addressed (tweakable) hash call. -/
-abbrev PublicParameter := BitVec 144
+/-- The public parameter `P`, `160` bits, prefixed to every addressed (tweakable) hash call. -/
+abbrev PublicParameter := BitVec 160
 /-- A randomizer, a digest's size. -/
 abbrev Randomizer := Digest
 /-- A Winternitz digit: a position on a hash chain. -/
@@ -41,18 +41,18 @@ abbrev WinternitzDigit := Fin chainLength
 abbrev ChainStep := Fin (chainLength - 1)
 abbrev HashInput := List UInt8
 
-/-- `Truncate_18`: keep the first 18 bytes of a hash output, the low 144 bits of the
+/-- `Truncate_20`: keep the first 20 bytes of a hash output, the low 160 bits of the
 little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a one-time key's chain ends, which its leaf hashes. -/
+/-- `d_0 || ... || d_{n-1}`, 20 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
-  (List.ofFn digests).flatMap (littleEndianBytes 18)
+  (List.ofFn digests).flatMap (littleEndianBytes 20)
 
-/-- The `n` digests `digestsPayload` lays out: digest `i` is bytes `18 i` to `18 i + 17`. -/
+/-- The `n` digests `digestsPayload` lays out: digest `i` is bytes `20 i` to `20 i + 19`. -/
 def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
-  fun i ↦ ofLittleEndianBytes 18 ((bytes.drop (18 * i.val)).take 18)
+  fun i ↦ ofLittleEndianBytes 20 ((bytes.drop (20 * i.val)).take 20)
 
 /-- The first `n` base-`w` digits of a digest, as FIPS 205's `base_2b` reads them: digit `i` is
 bits `6 - 2 (i mod 4)` to `7 - 2 (i mod 4)` of byte `⌊i / 4⌋`; how far a WOTS+C signature opens
@@ -64,9 +64,9 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
   (List.ofFn fun i ↦ (word i).val).sum
 
 /-- `prefix || address || payload`: the input of leanXMSS's tweakable hash
-`Truncate_18(H(prefix || address || payload))`, the prefix its 18-byte public parameter `P`. -/
+`Truncate_20(H(prefix || address || payload))`, the prefix its 20-byte public parameter `P`. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
-  littleEndianBytes 18 hashPrefix ++ address ++ payload
+  littleEndianBytes 20 hashPrefix ++ address ++ payload
 
 /-- Keccak-256's digest has `32` bytes. -/
 theorem length_keccak (x : List UInt8) : (keccak x).length = 32 := by
@@ -106,7 +106,7 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
 def nodePayload (left right : Digest) : HashInput :=
-  littleEndianBytes 18 left ++ littleEndianBytes 18 right
+  littleEndianBytes 20 left ++ littleEndianBytes 20 right
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
@@ -156,9 +156,9 @@ structure PublicKeyFields where
   parameter : PublicParameter
 deriving DecidableEq
 
-/-- The fields' 36 bytes: the root, then the parameter. -/
+/-- The fields' 40 bytes: the root, then the parameter. -/
 def PublicKeyFields.toBytes (fields : PublicKeyFields) : List UInt8 :=
-  littleEndianBytes 18 fields.root ++ littleEndianBytes 18 fields.parameter
+  littleEndianBytes 20 fields.root ++ littleEndianBytes 20 fields.parameter
 
 /-- The public key whose bytes are the fields'. -/
 def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
@@ -166,13 +166,14 @@ def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
 
 /-- The public key's fields, read where `PublicKeyFields.toBytes` writes them. -/
 def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
-  ⟨ofLittleEndianBytes 18 (publicKey.bytes.toList.take 18),
-    ofLittleEndianBytes 18 (publicKey.bytes.toList.drop 18)⟩
+  ⟨ofLittleEndianBytes 20 (publicKey.bytes.toList.take 20),
+    ofLittleEndianBytes 20 (publicKey.bytes.toList.drop 20)⟩
 
 /-- A signature's fields: the leaf index, the randomizer, the chain values, then the path. -/
 structure SignatureFields where
+  /-- The leaf index `idx`: key `idx` signed. -/
   leafIndex : LeafIndex
-  /-- The randomizer `R0 + c` that makes the message digest a codeword. -/
+  /-- The randomizer `R` the message digest is taken under. -/
   randomizer : Randomizer
   /-- Chain `i` opened to its codeword digit. -/
   chainValues : ChainIndex → Digest
@@ -180,11 +181,11 @@ structure SignatureFields where
   authenticationPath : Fin logLifetime → Digest
 deriving DecidableEq
 
-/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
+/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`:
+leanVM's wire form, the leaf index then the signature of the leanXMSS specification
 (`ethereum/lean-xmss`). -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
-  littleEndianBytes 4 (BitVec.ofNat 32 fields.leafIndex.val) ++
-    littleEndianBytes 18 fields.randomizer ++
+  littleEndianBytes 4 (.ofNat _ fields.leafIndex.val) ++ littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath
 
 /-- The signature whose bytes are the fields' (`signatureByteCount` of them). -/
@@ -193,11 +194,11 @@ def SignatureFields.toSignature (fields : SignatureFields) : Signature :=
 
 /-- The signature's fields, read where `SignatureFields.toBytes` writes them. -/
 def Signature.fields (signature : Signature) : SignatureFields :=
-  let bytes := signature.bytes.toList
-  let leafIndex := ofLittleEndianBytes 4 (bytes.take 4)
-  ⟨⟨leafIndex.toNat, leafIndex.isLt⟩, ofLittleEndianBytes 18 ((bytes.drop 4).take 18),
-    digestsOfPayload chainCount ((bytes.drop 22).take (18 * chainCount)),
-    digestsOfPayload logLifetime (bytes.drop (22 + 18 * chainCount))⟩
+  let bytes := signature.bytes.toList.drop 4
+  ⟨⟨(ofLittleEndianBytes 4 (signature.bytes.toList.take 4)).toNat, BitVec.isLt _⟩,
+    ofLittleEndianBytes 20 (bytes.take 20),
+    digestsOfPayload chainCount ((bytes.drop 20).take (20 * chainCount)),
+    digestsOfPayload logLifetime (bytes.drop (20 + 20 * chainCount))⟩
 
 /-- The verification's addressed hash domains. A node at `level` is node `nodeIndex` of tree level
 `level`, above the leaf indices `idx` with `idx / 2^level = nodeIndex`. -/
@@ -216,21 +217,21 @@ def hashDomainAddress : HashDomain → HashInput
   | .leaf key => address 0 0 1 key
   | .node level nodeIndex => address 0 0 2 0 level nodeIndex
 
-/-- `M' = BE_8(0) || BE_8(26) || ctx || M`, FIPS 205's pure framing of `M`, 64 bytes. -/
+/-- `M' = BE_8(0) || BE_8(18) || ctx || M`, FIPS 205's pure framing of `M`, 60 bytes. -/
 def framedMessage (message : Message) : HashInput :=
   [0, UInt8.ofNat context.length] ++ context ++ message.bytes.toList
 
-/-- The message digest's input `R || P || root || M' || BE_32(e)`, 122 bytes. -/
+/-- The message digest's input `R || P || root || M' || BE_32(e)`, 124 bytes. -/
 def digestInputFields (randomizer : Randomizer) (parameter : PublicParameter) (root : Digest)
     (message : Message) (key : LeafIndex) : HashInput :=
-  littleEndianBytes 18 randomizer ++ littleEndianBytes 18 parameter ++ littleEndianBytes 18 root ++
+  littleEndianBytes 20 randomizer ++ littleEndianBytes 20 parameter ++ littleEndianBytes 20 root ++
     framedMessage message ++ bigEndian 4 key.val
 
 /-! #### The codeword -/
 
 namespace Codeword
 
-/-- A codeword: its `v = 72` digits (`digestDigits`), which are all of its bits, sum to `T`. -/
+/-- A codeword: its `v = 80` digits (`digestDigits`), which are all of its bits, sum to `T`. -/
 abbrev Valid (digest : Digest) : Prop :=
   digitSum (digestDigits digest : Encoding) = targetSum
 
@@ -248,7 +249,7 @@ open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- `Th(P, A, M) = Truncate_18(H(P || A || M))`. -/
+/-- `Th(P, A, M) = Truncate_20(H(P || A || M))`. -/
 def th (parameter : PublicParameter) (address payload : HashInput) : m Digest := do
   return truncateHash (← keccakHash π (hasherInput parameter address payload))
 
@@ -263,7 +264,7 @@ address of step `s`. -/
 def chainWalk (parameter : PublicParameter) (key : LeafIndex) (chainIndex : ChainIndex) :
     Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
-    tweakableHash π parameter (.chain key chainIndex step) (littleEndianBytes 18 value)
+    tweakableHash π parameter (.chain key chainIndex step) (littleEndianBytes 20 value)
 
 /-- The verifier's half of a chain: walk the remaining `3 - x_i` steps. -/
 def recoverChain (parameter : PublicParameter) (key : LeafIndex) (chainIndex : ChainIndex)
@@ -274,7 +275,7 @@ def leafHash (parameter : PublicParameter) (key : LeafIndex) (endpoints : ChainI
     m Digest :=
   tweakableHash π parameter (.leaf key) (digestsPayload endpoints)
 
-/-- `D`, the first 18 bytes of `H(R || P || root || M' || BE_32(e))`. -/
+/-- `D`, the first 20 bytes of `H(R || P || root || M' || BE_32(e))`. -/
 def messageDigest (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomizer : Randomizer) : m Digest := do
   return truncateHash (← keccakHash π (digestInputFields randomizer parameter root message key))
@@ -304,10 +305,10 @@ def treeFold (parameter : PublicParameter) (key : LeafIndex) (path : Fin logLife
 message, fold it and the path into a root, and compare it with the public key's. -/
 def verifyFields (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
     m Bool := do
-  let leafIndex := signature.leafIndex
-  let some leaf ← otsLeaf π publicKey.parameter publicKey.root leafIndex message
+  let some leaf ← otsLeaf π publicKey.parameter publicKey.root signature.leafIndex message
       signature.randomizer signature.chainValues | return false
-  let root ← treeFold π publicKey.parameter leafIndex signature.authenticationPath logLifetime leaf
+  let root ← treeFold π publicKey.parameter signature.leafIndex signature.authenticationPath
+    logLifetime leaf
   return decide (root = publicKey.root)
 
 /-- **`Ver(pk, m, sigma)`**: `verifyFields` on the key's and the signature's fields; the leaf

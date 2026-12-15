@@ -31,9 +31,9 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-- **A lower layer's path climbs** from its leaf slot to the next layer's signed slot. -/
 theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
-    Id.run (Sphincs.climb (m := Id) (Sphincs.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes l
+    Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes l
       (Sphincs.position (spIndexOf ρ) l).1) (slotValue (ρ (.leaf l 0)) (ρ (.leaf l 1)))
-      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.chunks (spPathBytes ρ l) Sphincs.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) l).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ l) HashSig.valueBytes)) =
       slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) := by
   obtain ⟨hl', -⟩ := sp_layers_arms (sp_ref_parts hs).2.2.2.1
   obtain ⟨hlt, harm⟩ := hl' l hl
@@ -50,9 +50,9 @@ theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
 
 /-- **The top layer's path climbs** from its leaf slot to the root the digest input's cells hold. -/
 theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
-    Id.run (Sphincs.climb (m := Id) (Sphincs.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes 2
+    Id.run (Sphincs.OverPermutation.climb (m := Id) (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 (spHint ρ).pBytes 2
       (Sphincs.position (spIndexOf ρ) 2).1) (slotValue (ρ (.leaf 2 0)) (ρ (.leaf 2 1)))
-      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.chunks (spPathBytes ρ 2) Sphincs.valueBytes)) =
+      (Sphincs.position (spIndexOf ρ) 2).2 (Sphincs.OverPermutation.chunks (spPathBytes ρ 2) HashSig.valueBytes)) =
       placedBytes (4 : Fin 8) [spDg2.eval ρ, spDg3.eval ρ] := by
   obtain ⟨hl', ht⟩ := sp_layers_arms (sp_ref_parts hs).2.2.2.1
   obtain ⟨hI, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1

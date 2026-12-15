@@ -21,7 +21,7 @@ The claim is not checked, only hashed: the five words at `signer` are the cells 
 hint's.
 
 Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
-(`Sphincs.verifyBytes`): `R` (`rnd[0]`'s sixteen bytes, then the four bytes of `rnd[1]`, a word of
+(`Sphincs.OverPermutation.verifyBytes`): `R` (`rnd[0]`'s sixteen bytes, then the four bytes of `rnd[1]`, a word of
 `K`); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
 (`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
 names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
@@ -77,7 +77,7 @@ def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V)
         ∃ (pk : Sphincs.PublicKey) (m : HashSig.Message),
           ClaimCellsAt rd (σ signer) (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))) ∧
             (ImageReader rd → ByteBits rd (σ bb) →
-              ∀ ρl, Layers rd σ ρl → Sphincs.verifyWithKeccak pk m (sigOf σ ρl) = true)
+              ∀ ρl, Layers rd σ ρl → Sphincs.OverPermutation.verifyWithKeccak pk m (sigOf σ ρl) = true)
 
 end
 end LeanVM.Guest.B1.Sig

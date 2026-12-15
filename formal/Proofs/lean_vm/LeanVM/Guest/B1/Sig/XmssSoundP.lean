@@ -219,12 +219,12 @@ theorem xDigest_glue {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
     (Nat.mod_lt _ (by norm_num)) frame_numbers hR hP hroot hM hk'
     (outs := [ρ (.dig 0), ρ (.dig 1)])).mp hh
   have hin : xDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) h.pBytes h.rootBytes msg e =
-      LeanXmss.digestInput R P root msg k := by
-    simp only [xDigestInput, LeanXmss.digestInput, hR, hP, hroot, hk]
-  have hlen : (LeanXmss.digestInput R P root msg k).length < 136 := by
-    simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
+      LeanXmss.digestInputFields R P root msg k := by
+    simp only [xDigestInput, LeanXmss.digestInputFields, hR, hP, hroot, hk]
+  have hlen : (LeanXmss.digestInputFields R P root msg k).length < 136 := by
+    simp [LeanXmss.digestInputFields, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
       HashSig.bigEndian]
-  have hs := kstep_eq_kHash (pre := []) (x := LeanXmss.digestInput R P root msg k) (by simpa using hlen)
+  have hs := kstep_eq_kHash (pre := []) (x := LeanXmss.digestInputFields R P root msg k) (by simpa using hlen)
   rw [slotValue, hh'.2.2, le20_messageDigest, hin]
   simpa [kstep] using hs
 

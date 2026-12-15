@@ -17,7 +17,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The digest's bits
 
-Read the digest's first 27 bytes as one big-endian number `T` (`Sphincs.toNat`), 216 bits. It is 39
+Read the digest's first 27 bytes as one big-endian number `T` (`HashSig.ofBigEndian`), 216 bits. It is 39
 fields (`spE`, `spN`): FORS tree `c`'s low half (step `2 c`) and high half (step `2 c + 1`), five
 bits each, from `T`'s bit `46` up (the leaf is `32 high + low`), then the bottom leaf (step `34`),
 the middle leaf (step `35`) and the top leaf's three windows of `7`, `7` and `6` bits (steps `36`
@@ -234,7 +234,7 @@ theorem testBit_spDigestBytes (N0 N1 : ℕ) {k b : ℕ} (hk : k < 32) (hb : b < 
 
 /-- `T`'s bit `t < 216`: bit `t % 8` of the digest's byte `26 - t / 8`. -/
 theorem testBit_toNat27 (D : List UInt8) (hD : 27 ≤ D.length) {t : ℕ} (ht : t < 216) :
-    (Sphincs.toNat (D.take 27)).testBit t = (D.getD (26 - t / 8) 0).toNat.testBit (t % 8) := by
+    (HashSig.ofBigEndian (D.take 27)).testBit t = (D.getD (26 - t / 8) 0).toNat.testBit (t % 8) := by
   have hl : (D.take 27).length = 27 := by simp; omega
   have hk : 26 - t / 8 < (D.take 27).length := by rw [hl]; omega
   have e := toNat_div_mod (D.take 27) hk
@@ -246,7 +246,7 @@ theorem testBit_toNat27 (D : List UInt8) (hD : 27 ≤ D.length) {t : ℕ} (ht : 
   omega
 
 /-- `T` of the digest the two cells' numbers spell. -/
-def spT (N0 N1 : ℕ) : ℕ := Sphincs.toNat ((spDigestBytes N0 N1).take 27)
+def spT (N0 N1 : ℕ) : ℕ := HashSig.ofBigEndian ((spDigestBytes N0 N1).take 27)
 
 /-- **`T`'s bit `t` is its cell's**. -/
 theorem testBit_spT (N0 N1 : ℕ) {t : ℕ} (ht : t < 216) :
@@ -299,16 +299,16 @@ theorem sp_field_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
   · rw [decide_eq_false hj, Bool.false_and, Nat.testBit_lt_two_pow (lt_of_lt_of_le (hk s hs)
       (Nat.pow_le_pow_right (by decide) (by omega)))]
 
-/-- What `Sphincs.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
+/-- What `Sphincs.OverPermutation.messageDigest` reads off its digest `d`: the index, the FORS leaf indices. -/
 def spMdOf (d : HashSig.HashInput) : ℕ × List ℕ :=
-  (Sphincs.toNat ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
+  (HashSig.ofBigEndian ((d.drop 22).take 4) % 2 ^ 25 * 2 ^ 5 + (d.getD 26 0).toNat % 2 ^ 5,
     (List.range Sphincs.forsTreeCount).map fun c =>
-      Sphincs.toNat (d.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
+      HashSig.ofBigEndian (d.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) % 2 ^ Sphincs.forsTreeHeight)
 
 theorem messageDigest_eq (π : LeanVM.Semantics.KeccakState → LeanVM.Semantics.KeccakState)
     (R P root msg : HashSig.HashInput) :
-    Id.run (Sphincs.messageDigest (m := Id) π R P root msg) =
-      spMdOf (Id.run (Sphincs.keccak (m := Id) π (Sphincs.messageDigestInput R P root msg))) := rfl
+    Id.run (Sphincs.OverPermutation.messageDigest (m := Id) π R P root msg) =
+      spMdOf (Id.run (Sphincs.OverPermutation.keccak (m := Id) π (Sphincs.OverPermutation.messageDigestInput R P root msg))) := rfl
 
 /-- The index the windows spell: the top leaf's three windows, the middle leaf, the bottom leaf. -/
 def spIndexN (kv : ℕ → ℕ) : ℕ := (kv 36 + 2 ^ 7 * kv 37 + 2 ^ 14 * kv 38) * 2 ^ 10 + kv 35 * 2 ^ 5 + kv 34
@@ -325,9 +325,9 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
   have hf := fun s (h : s < 39) => sp_field_nat hk hJ N0 N1 h0 h1 h
   generalize hD : spDigestBytes N0 N1 = D at hf ⊢
   have hlen : D.length = 32 := by rw [← hD]; exact length_spDigestBytes _ _
-  have hT : spT N0 N1 = Sphincs.toNat (D.take 27) := by rw [spT, hD]
+  have hT : spT N0 N1 = HashSig.ofBigEndian (D.take 27) := by rw [spT, hD]
   rw [hT] at hf
-  generalize hT' : Sphincs.toNat (D.take 27) = T at hf
+  generalize hT' : HashSig.ofBigEndian (D.take 27) = T at hf
   have hsplit : D.take 27 = D.take 22 ++ ((D.drop 22).take 4 ++ [D.getD 26 0]) := by
     have e1 := List.take_succ_eq_append_getElem (l := D) (i := 26) (by omega)
     have e2 : D.take 26 = D.take 22 ++ (D.drop 22).take 4 := by show D.take (22 + 4) = _; exact List.take_add ..
@@ -336,10 +336,10 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
   have hb4 := toNat_lt ((D.drop 22).take 4)
   rw [hl4] at hb4
   have hd26 := (D.getD 26 0).toNat_lt
-  have hTe : T = Sphincs.toNat (D.take 22) * 2 ^ 40 + (Sphincs.toNat ((D.drop 22).take 4) * 256 +
+  have hTe : T = HashSig.ofBigEndian (D.take 22) * 2 ^ 40 + (HashSig.ofBigEndian ((D.drop 22).take 4) * 256 +
       (D.getD 26 0).toNat) := by
     rw [← hT', hsplit, toNat_append, toNat_append]
-    simp [Sphincs.toNat, hl4]
+    simp [HashSig.ofBigEndian, hl4]
   unfold spMdOf
   refine Prod.ext ?_ ?_
   · have f34 := hf 34 (by omega)
@@ -352,8 +352,8 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     show _ = spIndexN kv
     unfold spIndexN
     generalize (D.getD 26 0).toNat = b at hd26 hTe ⊢
-    generalize Sphincs.toNat ((D.drop 22).take 4) = B at hb4 hTe ⊢
-    generalize Sphincs.toNat (D.take 22) = X at hTe
+    generalize HashSig.ofBigEndian ((D.drop 22).take 4) = B at hb4 hTe ⊢
+    generalize HashSig.ofBigEndian (D.take 22) = X at hTe
     norm_num at hb4 hd26 ⊢
     omega
   · show _ = spIndicesN kv
@@ -368,7 +368,7 @@ theorem sp_md_nat {kv J : ℕ → ℕ} (hk : ∀ s < 39, kv s < 2 ^ spN s)
     have nh : spN (2 * c + 1) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
     rw [el, nl] at fl
     rw [eh, nh, pow_add, ← Nat.div_div_eq_div_mul] at fh
-    have e : Sphincs.toNat (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
+    have e : HashSig.ofBigEndian (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
         T / 2 ^ (206 - 10 * c) := by
       rw [show 206 - 10 * c = 40 + (176 - Sphincs.forsTreeHeight * (c + 1)) by
         simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hTe]

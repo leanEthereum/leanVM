@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsVerify
 
-  The signature `verify_lean_sphincs` reads, as the parts of `Sphincs.verifyBytes`: `R`, the FORS
+  The signature `verify_lean_sphincs` reads, as the parts of `Sphincs.OverPermutation.verifyBytes`: `R`, the FORS
   signature, and each layer's counter, chains and path.
 -/
 

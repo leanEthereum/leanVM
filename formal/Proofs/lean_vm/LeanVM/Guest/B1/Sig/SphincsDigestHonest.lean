@@ -309,9 +309,9 @@ theorem acc_step {ρ : SphName → E} {kv : ℕ → ℕ} (hk : ∀ s < 39, kv s 
 /-- **The digest's fields give the windows' index and the FORS trees' leaves** (`sp_md_nat` for a
 digest read as bytes). -/
 theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
-    (hf : ∀ s < 39, Sphincs.toNat (D.take 27) / 2 ^ spE s % 2 ^ spN s = kv s) :
+    (hf : ∀ s < 39, HashSig.ofBigEndian (D.take 27) / 2 ^ spE s % 2 ^ spN s = kv s) :
     spMdOf D = (spIndexN kv, spIndicesN kv) := by
-  generalize hT' : Sphincs.toNat (D.take 27) = T at hf
+  generalize hT' : HashSig.ofBigEndian (D.take 27) = T at hf
   have hsplit : D.take 27 = D.take 22 ++ ((D.drop 22).take 4 ++ [D.getD 26 0]) := by
     have e1 := List.take_succ_eq_append_getElem (l := D) (i := 26) (by omega)
     have e2 : D.take 26 = D.take 22 ++ (D.drop 22).take 4 := by show D.take (22 + 4) = _; exact List.take_add ..
@@ -320,10 +320,10 @@ theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
   have hb4 := toNat_lt ((D.drop 22).take 4)
   rw [hl4] at hb4
   have hd26 := (D.getD 26 0).toNat_lt
-  have hTe : T = Sphincs.toNat (D.take 22) * 2 ^ 40 + (Sphincs.toNat ((D.drop 22).take 4) * 256 +
+  have hTe : T = HashSig.ofBigEndian (D.take 22) * 2 ^ 40 + (HashSig.ofBigEndian ((D.drop 22).take 4) * 256 +
       (D.getD 26 0).toNat) := by
     rw [← hT', hsplit, toNat_append, toNat_append]
-    simp [Sphincs.toNat, hl4]
+    simp [HashSig.ofBigEndian, hl4]
   unfold spMdOf
   refine Prod.ext ?_ ?_
   · have f34 := hf 34 (by omega)
@@ -336,8 +336,8 @@ theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
     show _ = spIndexN kv
     unfold spIndexN
     generalize (D.getD 26 0).toNat = b at hd26 hTe ⊢
-    generalize Sphincs.toNat ((D.drop 22).take 4) = B at hb4 hTe ⊢
-    generalize Sphincs.toNat (D.take 22) = X at hTe
+    generalize HashSig.ofBigEndian ((D.drop 22).take 4) = B at hb4 hTe ⊢
+    generalize HashSig.ofBigEndian (D.take 22) = X at hTe
     norm_num at hb4 hd26 ⊢
     omega
   · show _ = spIndicesN kv
@@ -352,7 +352,7 @@ theorem sp_md_fields (D : List UInt8) (hlen : D.length = 32) {kv : ℕ → ℕ}
     have nh : spN (2 * c + 1) = 5 := by unfold spN; rw [ite_eq_left (by omega)]
     rw [el, nl] at fl
     rw [eh, nh, pow_add, ← Nat.div_div_eq_div_mul] at fh
-    have e : Sphincs.toNat (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
+    have e : HashSig.ofBigEndian (D.take 22) / 2 ^ (176 - Sphincs.forsTreeHeight * (c + 1)) =
         T / 2 ^ (206 - 10 * c) := by
       rw [show 206 - 10 * c = 40 + (176 - Sphincs.forsTreeHeight * (c + 1)) by
         simp only [Sphincs.forsTreeHeight]; omega, pow_add, ← Nat.div_div_eq_div_mul, hTe]

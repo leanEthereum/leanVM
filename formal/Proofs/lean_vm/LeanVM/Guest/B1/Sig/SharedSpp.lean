@@ -50,7 +50,7 @@ its last four, the layer, the tree's eight bytes, the type `2` and the key pair'
 structure SpTCell (c0 t : E) (P : List UInt8) (layer tree : ℕ) : Prop where
   c0 : cellBytes c0 = P.take 16
   t : cellBytes t = P.drop 16 ++ HashSig.bigEndian 1 layer ++ HashSig.bigEndian 8 tree ++
-    HashSig.bigEndian 1 Sphincs.AddressType.tree ++ [0, 0]
+    HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.tree ++ [0, 0]
 
 /-- The number a word of a number below `2^128` holds. -/
 theorem cellNat_wordN {n : ℕ} (h : n < 2 ^ 128) : cellNat (wordN n) = n := by
@@ -94,7 +94,7 @@ theorem leBytes_nodeAddr {z j : ℕ} (hz : z < 256) :
 theorem thPre_node {c0 t : E} {P : List UInt8} {l tree z j : ℕ}
     (hc : SpTCell c0 t P l tree) (hz : z < 256) :
     thPre c0 t (wordN (spNodeAddr z j)) =
-      P ++ HashSig.address l tree Sphincs.AddressType.tree 0 z j := by
+      P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 z j := by
   have hlt : spNodeAddr z j < 2 ^ 128 := by
     simp only [spNodeAddr, spBeWord]
     omega

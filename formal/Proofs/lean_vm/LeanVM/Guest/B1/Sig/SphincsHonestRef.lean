@@ -44,7 +44,7 @@ theorem sphincsRef_honest {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : S
     {rd : Reader} {bb p : E} (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbb : ∀ v < 256, LoadHolds rd bb v (word v 0))
     (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))))
-    (hv : Sphincs.verifyWithKeccak pk m σ = true)
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
     (hcall : ∀ l < 3, (spLayerCall l).Sat rd (sphHonest pk m σ rd bb p)) :
     Cmd.SatList rd (sphHonest pk m σ rd bb p) sphincsRef := by
   unfold sphincsRef

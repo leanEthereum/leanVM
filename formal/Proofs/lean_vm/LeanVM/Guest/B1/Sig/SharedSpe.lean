@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.SharedSpe
 
   What `verify_lean_sphincs`'s parts establish about the signature it reads: the statements of the
-  index, FORS, layer and path pieces, as the conditions `Sphincs.verifyBytes` is assembled from.
+  index, FORS, layer and path pieces, as the conditions `Sphincs.OverPermutation.verifyBytes` is assembled from.
 -/
 
 module
@@ -24,7 +24,7 @@ claim holds and the index and FORS leaves `(index, indices)` its digest spells:
 * the lower layers' paths climb from a leaf slot to the next layer's signed slot (`low`) and the top
   layer's to the root (`top`).
 
-Each is the premise of one step of `Sphincs.verifyBytes` (`SpVerifyParts.verifyBytes_of`), so
+Each is the premise of one step of `Sphincs.OverPermutation.verifyBytes` (`SpVerifyParts.verifyBytes_of`), so
 `SphincsEnd.sp_verify` assembles them.
 -/
 

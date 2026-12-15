@@ -18,7 +18,7 @@ slot and the sibling's, the left one by its bit, the tail run `NT`: its output c
 Its prefix is `P ‖ address` when the cells are a tree's T cell and the address word the node's
 (`spNode_step`).
 
-A path climbs (`Sphincs.climb`) when each node is the hash of the node below and the sibling in the
+A path climbs (`Sphincs.OverPermutation.climb`) when each node is the hash of the node below and the sibling in the
 order of the index's bit (`climb_kstep`).
 -/
 
@@ -58,7 +58,7 @@ theorem spNode_step {rd : Reader} {ρ : SphName → E} {c0 t a x0 x1 s0 s1 : Tm 
     (h : (if bit = 0 then thNode c0 t a [x0, x1] [s0, s1] outs p
       else thNode c0 t a [s0, s1] [x0, x1] outs p).Sat rd ρ) :
     placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
-      kstep (P ++ HashSig.address l tree Sphincs.AddressType.tree 0 z j)
+      kstep (P ++ HashSig.address l tree Sphincs.OverPermutation.AddressType.tree 0 z j)
         (nodeOrder bit (slotValue (x0.eval ρ) (x1.eval ρ)) (slotValue (s0.eval ρ) (s1.eval ρ))) := by
   rw [nodeRow_sat h, ha, thPre_node hc hz]
 
@@ -66,15 +66,15 @@ theorem spNode_step {rd : Reader} {ρ : SphName → E} {c0 t a x0 x1 s0 s1 : Tm 
 
 /-- `Th(P, ADRS, x)` is one step over a block shorter than the rate. -/
 theorem spp_th_kstep {P adr x : HashSig.HashInput} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
+    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
   rw [kstep_eq_kHash (by simpa using h)]
   rfl
 
 /-- **A tree node over two children's 40 bytes** is one step. -/
 theorem spp_treeNode_kstep {P : HashSig.HashInput} (hP : P.length = 20) (layer tree z i : ℕ)
     {x : HashSig.HashInput} (hx : x.length = 40) :
-    Id.run (Sphincs.treeNode (m := Id) keccakF1600 P layer tree z i x) =
-      kstep (P ++ HashSig.address layer tree Sphincs.AddressType.tree 0 z i) x :=
+    Id.run (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree z i x) =
+      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 z i) x :=
   spp_th_kstep (by simp [HashSig.address, length_bigEndian', hP, hx])
 
 theorem spp_zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
@@ -93,7 +93,7 @@ theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.
   | 0, _ => rfl
   | n + 1, h => by
     have ih := climb_of_nodes n fun z hz => h z (by omega)
-    unfold Sphincs.climb at ih ⊢
+    unfold Sphincs.OverPermutation.climb at ih ⊢
     rw [spp_zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
@@ -107,9 +107,9 @@ theorem climb_kstep {P : HashSig.HashInput} (hP : P.length = 20) {layer tree ind
     {sib cur : ℕ → HashSig.HashInput} (n : ℕ) (hc : ∀ z < n, (cur z).length = 20)
     (hs : ∀ z < n, (sib z).length = 20)
     (h : ∀ z < n, cur (z + 1) =
-      kstep (P ++ HashSig.address layer tree Sphincs.AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
+      kstep (P ++ HashSig.address layer tree Sphincs.OverPermutation.AddressType.tree 0 (z + 1) (index / 2 ^ (z + 1)))
         (nodeOrder (index / 2 ^ z % 2) (cur z) (sib z))) :
-    Id.run (Sphincs.climb (Sphincs.treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
+    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.treeNode (m := Id) keccakF1600 P layer tree) (cur 0) index
       ((List.range n).map sib)) = cur n :=
   climb_of_nodes n fun z hz => by
     rw [spp_treeNode_kstep hP layer tree (z + 1) _ (by

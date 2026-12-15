@@ -23,7 +23,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The digest's bits
 
-The digest's first 27 bytes, as one big-endian number `T` (`Sphincs.toNat`), are 39 fields
+The digest's first 27 bytes, as one big-endian number `T` (`HashSig.ofBigEndian`), are 39 fields
 (`spE`, `spN` of `SpDigestBits`): FORS tree `ch`'s low half (step `2 ch`) and its high half
 (step `2 ch + 1`), then the bottom leaf (step `34`), the middle leaf (step `35`) and the top leaf's
 three windows (steps `36` to `38`). Step `s`'s dispatch adds to digest cell `q` the constant

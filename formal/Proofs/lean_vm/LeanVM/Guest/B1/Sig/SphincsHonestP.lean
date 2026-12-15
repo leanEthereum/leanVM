@@ -309,7 +309,7 @@ abbrev shdF : ℕ := spFrame0 / 2 ^ 32
 theorem shd_frame0_word : wordN spFrame0 = word (2 ^ 32 * shdF) 0 := by decide +kernel
 
 /-- **The frame's bytes**: the first four, then the frame cell's sixteen. -/
-theorem shd_frame_bytes : leBytes shdF 4 ++ cellBytes (wordN spFrame) = Sphincs.messageFrame := by
+theorem shd_frame_bytes : leBytes shdF 4 ++ cellBytes (wordN spFrame) = (HashSig.frame Sphincs.contextString) := by
   decide +kernel
 
 /-- **The digest's padded block**: the cells `dg[0..9]` the hint builds, with `R`'s first sixteen
@@ -318,7 +318,7 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
     (cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0]).take 136 =
-    padBlock (Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes) := by
+    padBlock (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes) := by
   have e8 := digestCells_bytes ho d0 (wordN spFrame) hrn (f := shdF) (T := 1) (by decide +kernel)
     (by norm_num)
   have hc : [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
@@ -327,25 +327,25 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
       [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1] ++ [word (2 ^ 63) 0] := rfl
-  have hD : Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes =
+  have hD : Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes =
       cellBytes d0 ++ (leBytes rn 4 ++ h.pBytes ++ h.rootBytes ++ leBytes shdF 4 ++
         cellBytes (wordN spFrame) ++ h.msgBytes) := by
-    simp only [Sphincs.messageDigestInput, ← shd_frame_bytes, List.append_assoc]
+    simp only [Sphincs.OverPermutation.messageDigestInput, ← shd_frame_bytes, List.append_assoc]
   have htail : leBytes 1 8 ++ cellBytes (word (2 ^ 63) 0) =
       [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by decide +kernel
-  have hl : (Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
+  have hl : (Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
       h.msgBytes).length = 120 := by
     rw [hD]
     simp [length_pBytes, length_rootBytes, length_msgBytes, cellBytes, K.toBytes, wordBytes_eq]
   have hfull : cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0] =
-      Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes ++
+      Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes ++
         [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 0, 0, 0, 0] := by
     rw [hc, cellsBytes_append, e8, hD, ← htail]
     simp [cellsBytes, List.append_assoc]
   rw [hfull]
-  generalize Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes = Dt
+  generalize Sphincs.OverPermutation.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes h.msgBytes = Dt
     at hl ⊢
   have hr : rate = 136 := rfl
   have hlenL : ((Dt ++
@@ -599,8 +599,8 @@ theorem spDigCmd_holds : Cmd.Sat rd (sphHonest pk m σ rd bb p) spDigCmd := by
   · intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-  · simp [shInput, Sphincs.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
-      Sphincs.messageFrame, Sphincs.contextString]
+  · simp [shInput, Sphincs.OverPermutation.messageDigestInput, length_shR, length_shP, length_shRoot, length_shMsg,
+      (HashSig.frame Sphincs.contextString), Sphincs.contextString]
 
 end P
 

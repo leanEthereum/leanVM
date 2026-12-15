@@ -48,7 +48,7 @@ theorem xmss_hint :
 the Rust's. -/
 theorem sphincs_hint :
     NodeVectors.sphincs.head?.map (fun c ↦ LeanVM.Guest.Prover.claimHint
-        (c.1.bytes.toList.drop Sphincs.valueBytes) (c.1.bytes.toList.take Sphincs.valueBytes)
+        (c.1.bytes.toList.drop HashSig.valueBytes) (c.1.bytes.toList.take HashSig.valueBytes)
         c.2.bytes.toList) = some NodeVectors.sphincsHint := by
   decide +kernel
 

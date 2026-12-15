@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpToNat
 
-  Big-endian numbers of byte strings (`Sphincs.toNat`): appending, bounds and one byte's digit.
+  Big-endian numbers of byte strings (`HashSig.ofBigEndian`): appending, bounds and one byte's digit.
 -/
 
 module

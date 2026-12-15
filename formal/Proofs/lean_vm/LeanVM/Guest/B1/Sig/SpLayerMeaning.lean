@@ -57,8 +57,8 @@ theorem spl_take_drop_flatMap {f : ℕ → HashSig.HashInput} {k : ℕ} (hf : �
 
 theorem spl_chunks_flatMap {f : ℕ → HashSig.HashInput} {k : ℕ} (hk : 0 < k)
     (hf : ∀ i, (f i).length = k) (n : ℕ) :
-    Sphincs.chunks ((List.range n).flatMap f) k = (List.range n).map f := by
-  unfold Sphincs.chunks
+    Sphincs.OverPermutation.chunks ((List.range n).flatMap f) k = (List.range n).map f := by
+  unfold Sphincs.OverPermutation.chunks
   have hl : ((List.range n).flatMap f).length = k * n := by
     simp [List.length_flatMap, hf, Nat.mul_comm]
   rw [hl, show (k * n + k - 1) / k = n by
@@ -70,17 +70,17 @@ theorem spl_chunks_flatMap {f : ℕ → HashSig.HashInput} {k : ℕ} (hk : 0 < k
 chains' prefixes, the counter encodes the signed value and each chain reaches its end. -/
 theorem sl_wots_ends (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.body) {P : HashSig.HashInput}
     {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
         (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
-      some (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P
-        (HashSig.address l tree Sphincs.AddressType.wotsPublicKey leaf)
+      some (Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P
+        (HashSig.address l tree Sphincs.OverPermutation.AddressType.wotsPublicKey leaf)
         ((List.range spV).flatMap (slEnd ρ)))) := by
   obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hB hs hc.len (sl_preE hc)
   have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
-  have hchunks : Sphincs.chunks (spChainBytes ρ) Sphincs.valueBytes = (List.range spV).map (spChainValue ρ) :=
+  have hchunks : Sphincs.OverPermutation.chunks (spChainBytes ρ) HashSig.valueBytes = (List.range spV).map (spChainValue ρ) :=
     spl_chunks_flatMap (by decide) (length_spChainValue ρ) _
   have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
-      Sphincs.chain (m := Id) keccakF1600 P l tree leaf i value
+      Sphincs.OverPermutation.chain (m := Id) keccakF1600 P l tree leaf i value
         (((List.range spV).map (spDigit ρ)).getD i 0) (Sphincs.chainLength - 1)) =
       (List.range spV).map (slEnd ρ) := by
     rw [mapM_id, List.map_map]
@@ -105,7 +105,7 @@ reaches the leaf slot the call returns. -/
 theorem sl_sound (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.body) {P : HashSig.HashInput}
     {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (hlo : IsInK (ρ .lo)) (hlw : IsInK (ρ .lw))
     (hlw16 : ((ρ .lw).limb 0).lane >>> 16 = 0) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+    Id.run (Sphincs.OverPermutation.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
         (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
       some (slotValue (ρ (.leaf 0)) (ρ (.leaf 1))) := by
   rw [sl_wots_ends hB hs hc]

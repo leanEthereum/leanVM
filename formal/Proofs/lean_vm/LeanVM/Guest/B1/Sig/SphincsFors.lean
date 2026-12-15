@@ -29,14 +29,14 @@ FORS tree `ch`'s rows (`sp_fors_tree`): the low arm's leaf over the hinted secre
 to `5`, their address cells the arm's constant plus `kp` and `fq[z]`, which the high arm pins; the
 high arm's nodes `6` to `10`, the top one writing the root at its place in the key's stream
 (`chainEndCells`). With the leaf index `s = 32 hb + b` of the two arms, node `z`'s slot is
-`Sphincs.forsNode` of the node below and the sibling in the order of bit `z - 1` of `s`
+`Sphincs.OverPermutation.forsNode` of the node below and the sibling in the order of bit `z - 1` of `s`
 (`spf_low_arm`, `spf_high_arm`, the addresses `spf_low_addr`, `spf_high_addr`), so the climb
 from the leaf reaches the root (`sp_fors_tree`).
 
 The FORS key's rows are `stream_hash`'s three blocks (`spForsKey_eq`): the first two roots in value
 slots, the others in the stream's grid, whose last cell holds the edges `edge 0`, `edge 1` and the
 padding byte. The signed slot holds the key's truncated hash (`sp_fors_key`), so it is
-`Sphincs.forsPublicKeyFromSignature` of the signature's FORS part `spForsBytes` at the leaf indices
+`Sphincs.OverPermutation.forsPublicKeyFromSignature` of the signature's FORS part `spForsBytes` at the leaf indices
 the arms spell (`sp_fors_sound`, `sp_fors_sound_ref`).
 -/
 
@@ -141,9 +141,9 @@ structure SpForsAddr (ρ : SphName → E) (P : List UInt8) (tree leaf : ℕ) : P
   leaf_lt : leaf < 32
   c0 : cellBytes (spC0.eval ρ) = P.take 16
   tf : cellBytes (spTf.eval ρ) = P.drop 16 ++ HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 tree ++
-    HashSig.bigEndian 1 Sphincs.AddressType.forsTree ++ (HashSig.bigEndian 4 leaf).take 2
+    HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.forsTree ++ (HashSig.bigEndian 4 leaf).take 2
   tr : cellBytes (spTr.eval ρ) = P.drop 16 ++ HashSig.bigEndian 1 0 ++ HashSig.bigEndian 8 tree ++
-    HashSig.bigEndian 1 Sphincs.AddressType.forsRoots ++ (HashSig.bigEndian 4 leaf).take 2
+    HashSig.bigEndian 1 Sphincs.OverPermutation.AddressType.forsRoots ++ (HashSig.bigEndian 4 leaf).take 2
   kp : (spKp 0).eval ρ = word (leaf * 2 ^ 8) 0
 
 /-- **A row's prefix is `P ‖ ADRS`** when the cells hold the bytes (`SpForsAddr`) and the address
@@ -166,13 +166,13 @@ theorem spf_pre {c0 t a : E} {P : List UInt8} {tree leaf type z j : ℕ} (hl : l
 theorem SpForsAddr.pre_node {P : List UInt8} {tree leaf : ℕ} (h : SpForsAddr ρ P tree leaf) {a : E} {z j : ℕ}
     (hz : z < 256) (ha : a = wordN (leaf * 2 ^ 8 + z * 2 ^ 40 + spBeWord j)) :
     thPre (spC0.eval ρ) (spTf.eval ρ) a =
-      P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z j :=
+      P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z j :=
   spf_pre h.leaf_lt hz h.c0 h.tf ha
 
 /-- The FORS key's prefix, its address cell the key pair's alone. -/
 theorem SpForsAddr.pre_key {P : List UInt8} {tree leaf : ℕ} (h : SpForsAddr ρ P tree leaf) :
     thPre (spC0.eval ρ) (spTr.eval ρ) ((spKp 0).eval ρ) =
-      P ++ HashSig.address 0 tree Sphincs.AddressType.forsRoots leaf := by
+      P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsRoots leaf := by
   refine spf_pre (z := 0) (j := 0) h.leaf_lt (by norm_num) h.c0 h.tr ?_
   rw [h.kp, ← spf_wordN_small (by have := h.leaf_lt; omega)]
   simp [spBeWord]
@@ -224,7 +224,7 @@ theorem spf_high_addr {ch hb b z leaf : ℕ} (hb' : b < 32) (hz5 : 5 ≤ z) (hz 
 
 /-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
 theorem spf_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
-    Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
+    Id.run (Sphincs.OverPermutation.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
   rw [kstep_eq_kHash (by simpa using h)]
   rfl
 
@@ -235,8 +235,8 @@ theorem spf_length_address (layer tree type keyPair w2 w3 : ℕ) :
 /-- A FORS node or leaf, over at most 40 bytes. -/
 theorem spf_forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}
     (hx : x.length ≤ 40) :
-    Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
-      kstep (P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z
+    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+      kstep (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z
         (c * 2 ^ (Sphincs.forsTreeHeight - z) + i)) x :=
   spf_th_kstep (by simp only [List.length_append, hP, spf_length_address]; omega)
 
@@ -264,11 +264,11 @@ theorem spf_climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id Hash
     {sib cur : ℕ → HashSig.HashInput} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
-      Id.run (Sphincs.climb node (cur 0) index ((List.range n).map sib)) = cur n
+      Id.run (Sphincs.OverPermutation.climb node (cur 0) index ((List.range n).map sib)) = cur n
   | 0, _ => rfl
   | n + 1, h => by
     have ih := spf_climb_of_nodes n fun z hz => h z (by omega)
-    unfold Sphincs.climb at ih ⊢
+    unfold Sphincs.OverPermutation.climb at ih ⊢
     rw [spf_zipIdx_map_range] at ih ⊢
     rw [List.range_succ, List.map_append, List.foldlM_append]
     simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
@@ -283,7 +283,7 @@ theorem spf_thValue_step {P : List UInt8} {tree leaf z j : ℕ} (hA : SpForsAddr
     (ha : a.eval ρ = wordN (leaf * 2 ^ 8 + z * 2 ^ 40 + spBeWord j))
     (h : (thValue spC0 spTf a [x0, x1] outs p).Sat rd ρ) :
     placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
-      kstep (P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z j)
+      kstep (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z j)
         (slotValue (x0.eval ρ) (x1.eval ρ)) := by
   rw [thValue_sat h, hA.pre_node hz ha]
 
@@ -295,7 +295,7 @@ theorem spf_node_row {P : List UInt8} {tree leaf z j bit : ℕ} (hA : SpForsAddr
     (h : Cmd.SatList rd ρ [if bit = 0 then thNode spC0 spTf a [x0, x1] [y0, y1] outs p
       else thNode spC0 spTf a [y0, y1] [x0, x1] outs p]) :
     placedBytes (placeAt p) (outs.map (Tm.eval ρ)) =
-      kstep (P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z j)
+      kstep (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z j)
         (if bit = 0 then slotValue (x0.eval ρ) (x1.eval ρ) ++ slotValue (y0.eval ρ) (y1.eval ρ)
           else slotValue (y0.eval ρ) (y1.eval ρ) ++ slotValue (x0.eval ρ) (x1.eval ρ)) := by
   by_cases hb : bit = 0
@@ -332,14 +332,14 @@ noncomputable def spfNode (ρ : SphName → E) (ch z : ℕ) : List UInt8 :=
 noncomputable def spfOpen (ρ : SphName → E) (ch : ℕ) : List UInt8 :=
   spfSec ρ ch ++ (List.range Sphincs.forsTreeHeight).flatMap (spfSib ρ ch)
 
-theorem length_spfOpen (ch : ℕ) : (spfOpen ρ ch).length = (Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes := by
+theorem length_spfOpen (ch : ℕ) : (spfOpen ρ ch).length = (Sphincs.forsTreeHeight + 1) * HashSig.valueBytes := by
   rw [spfOpen, List.length_append, spfSec, length_slotValue,
     length_flatMap_range (f := spfSib ρ ch) (k := 20) (fun _ => length_slotValue _ _)]
   rfl
 
 /-- The prefix of FORS node `z` of tree `ch` at the leaf index `s`. -/
 def spfPre (P : List UInt8) (tree leaf ch s z : ℕ) : List UInt8 :=
-  P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z (ch * 2 ^ (Sphincs.forsTreeHeight - z) + s / 2 ^ z)
+  P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsTree leaf z (ch * 2 ^ (Sphincs.forsTreeHeight - z) + s / 2 ^ z)
 
 /-- Children `u` (the node below) and `v` (the sibling) in the order of the index's bit `z`. -/
 def spfOrder (s z : ℕ) (u v : List UInt8) : List UInt8 := if s / 2 ^ z % 2 = 0 then u ++ v else v ++ u
@@ -445,9 +445,9 @@ hinted secret at the arms' leaf index `32 hb + b` is node `0`'s value, and the c
 the hinted siblings reaches the root the top node writes into the FORS key's stream. -/
 theorem sp_fors_tree {ch : ℕ} (hch : ch < 17) {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tree leaf)
     (hs : Cmd.SatList rd ρ (spForsTree ch)) :
-    Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch 0
+    Id.run (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0
         (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) (spfSec ρ ch)) = spfCur ρ ch 0 ∧
-    Id.run (Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch) (spfCur ρ ch 0)
+    Id.run (Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch) (spfCur ρ ch 0)
         (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch))
         ((List.range Sphincs.forsTreeHeight).map (spfSib ρ ch))) = spfRoot ρ ch := by
   obtain ⟨hb, hh, hlo, hhi⟩ := spf_tree_arms hs
@@ -600,7 +600,7 @@ theorem spf_grid_bytes (hE : SpEdges ρ) :
 theorem sp_fors_key {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tree leaf) (hE : SpEdges ρ)
     (hk : Cmd.SatList rd ρ spForsKey) :
     slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) =
-      kHash (P ++ HashSig.address 0 tree Sphincs.AddressType.forsRoots leaf ++
+      kHash (P ++ HashSig.address 0 tree Sphincs.OverPermutation.AddressType.forsRoots leaf ++
         (List.range 17).flatMap (spfRoot ρ)) := by
   rw [spForsKey_eq] at hk
   have hvb : ((List.range 15).flatMap fun j => spfRoot ρ (j + 2)).length + 40 = 20 * 17 := by
@@ -614,42 +614,42 @@ theorem sp_fors_key {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tre
 
 /-- **The FORS trees and the FORS key**: when the commands of the trees and of the key hold, with the
 cells holding `P ‖ ADRS` (`SpForsAddr`) and the stream's last cell's edges (`SpEdges`), the bottom
-layer's signed slot is the FORS key `Sphincs.forsPublicKeyFromSignature` reaches from the FORS
+layer's signed slot is the FORS key `Sphincs.OverPermutation.forsPublicKeyFromSignature` reaches from the FORS
 part of the signature at the leaf indices the arms spell. -/
 theorem sp_fors_sound (hts : Cmd.SatList rd ρ (unroll 0 spTrees spForsTree)) (hk : Cmd.SatList rd ρ spForsKey)
     {P : List UInt8} {tree leaf : ℕ} (hA : SpForsAddr ρ P tree leaf) (hE : SpEdges ρ) :
     slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) =
-      Id.run (Sphincs.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
+      Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
         (spIndicesN (spfArm ρ)) (spForsBytes ρ)) := by
   have htrees : ∀ ch < 17, Cmd.SatList rd ρ (spForsTree ch) := fun ch hch =>
     (Cmd.satList_unroll _ _ _).mp hts ch (Nat.zero_le _) hch
-  have hch : Sphincs.chunks (spForsBytes ρ) ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes) =
+  have hch : Sphincs.OverPermutation.chunks (spForsBytes ρ) ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes) =
       (List.range 17).map (spfOpen ρ) :=
     chunks_flatMap (f := spfOpen ρ) (by decide) length_spfOpen 17
   have hroot : ∀ ch < 17, Id.run (do
-      let lh ← Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch 0
-        (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) ((spfOpen ρ ch).take Sphincs.valueBytes)
-      Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch) lh
+      let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch 0
+        (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch)) ((spfOpen ρ ch).take HashSig.valueBytes)
+      Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf ch) lh
         (32 * spfArm ρ (2 * ch + 1) + spfArm ρ (2 * ch))
-        (Sphincs.chunks ((spfOpen ρ ch).drop Sphincs.valueBytes) Sphincs.valueBytes)) = spfRoot ρ ch := by
+        (Sphincs.OverPermutation.chunks ((spfOpen ρ ch).drop HashSig.valueBytes) HashSig.valueBytes)) = spfRoot ρ ch := by
     intro ch hc
     obtain ⟨h0, h1⟩ := sp_fors_tree hc hA (htrees ch hc)
-    have hl : (spfSec ρ ch).length = Sphincs.valueBytes := length_slotValue _ _
+    have hl : (spfSec ρ ch).length = HashSig.valueBytes := length_slotValue _ _
     rw [spfOpen, List.take_left' hl, List.drop_left' hl,
-      chunks_flatMap (f := spfSib ρ ch) (k := Sphincs.valueBytes) (by decide) (fun _ => length_slotValue _ _),
+      chunks_flatMap (f := spfSib ρ ch) (k := HashSig.valueBytes) (by decide) (fun _ => length_slotValue _ _),
       Id.run_bind, h0]
     exact h1
-  have hroots : Id.run (((spIndicesN (spfArm ρ)).zip (Sphincs.chunks (spForsBytes ρ)
-      ((Sphincs.forsTreeHeight + 1) * Sphincs.valueBytes))).zipIdx.mapM fun (x : (ℕ × List UInt8) × ℕ) => do
-        let lh ← Sphincs.forsNode (m := Id) keccakF1600 P tree leaf x.2 0 x.1.1 (x.1.2.take Sphincs.valueBytes)
-        Sphincs.climb (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf x.2) lh x.1.1
-          (Sphincs.chunks (x.1.2.drop Sphincs.valueBytes) Sphincs.valueBytes)) =
+  have hroots : Id.run (((spIndicesN (spfArm ρ)).zip (Sphincs.OverPermutation.chunks (spForsBytes ρ)
+      ((Sphincs.forsTreeHeight + 1) * HashSig.valueBytes))).zipIdx.mapM fun (x : (ℕ × List UInt8) × ℕ) => do
+        let lh ← Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf x.2 0 x.1.1 (x.1.2.take HashSig.valueBytes)
+        Sphincs.OverPermutation.climb (Sphincs.OverPermutation.forsNode (m := Id) keccakF1600 P tree leaf x.2) lh x.1.1
+          (Sphincs.OverPermutation.chunks (x.1.2.drop HashSig.valueBytes) HashSig.valueBytes)) =
       (List.range 17).map (spfRoot ρ) := by
     rw [hch, spIndicesN, show Sphincs.forsTreeCount = 17 from rfl, spf_zip_map_range, spf_zipIdx_map_range,
       spf_mapM_id, List.map_map]
     exact List.map_congr_left fun ch hc => hroot ch (List.mem_range.mp hc)
   have hkv := sp_fors_key hA hE hk
-  unfold Sphincs.forsPublicKeyFromSignature
+  unfold Sphincs.OverPermutation.forsPublicKeyFromSignature
   simp only [Id.run_bind] at hroots ⊢
   rw [hroots, hkv, ← List.flatMap_def]
   rfl
@@ -665,7 +665,7 @@ theorem spf_ref_parts (hs : Cmd.SatList rd ρ sphincsRef) :
 theorem sp_fors_sound_ref (hs : Cmd.SatList rd ρ sphincsRef) {P : List UInt8} {tree leaf : ℕ}
     (hA : SpForsAddr ρ P tree leaf) (hE : SpEdges ρ) :
     slotValue (ρ (.signed 0 0)) (ρ (.signed 0 1)) =
-      Id.run (Sphincs.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
+      Id.run (Sphincs.OverPermutation.forsPublicKeyFromSignature (m := Id) keccakF1600 P tree leaf
         (spIndicesN (spfArm ρ)) (spForsBytes ρ)) :=
   sp_fors_sound (spf_ref_parts hs).1 (spf_ref_parts hs).2 hA hE
 

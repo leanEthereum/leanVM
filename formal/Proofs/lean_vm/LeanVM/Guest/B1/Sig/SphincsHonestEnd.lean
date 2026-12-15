@@ -35,7 +35,7 @@ theorem verify_lean_sphincs_complete_end {pk : Sphincs.PublicKey} {m : HashSig.M
     (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome)
     (hbbL : ∀ v < 256, LoadHolds rd bb v (word v 0))
     (hc : ClaimCellsAt rd p (Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (pk, m))))
-    (hv : Sphincs.verifyWithKeccak pk m σ = true)
+    (hv : Sphincs.OverPermutation.verifyWithKeccak pk m σ = true)
     (hsg : p = σ' sphSigner) (hbb : bb = σ' sphBb) :
     Completes C rd sphLo sphHi sphSeg σ' fun σ'' =>
       σ'' = sphPatch σ' (sphHonest pk m σ rd bb p) ∧ ∀ σ''', AgreeBelow sphHi σ'' σ''' →
