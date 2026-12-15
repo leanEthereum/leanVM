@@ -172,7 +172,23 @@ theorem verify_correct
         CalleeSavedAndMemKept initState finalState.data)
       -- Entry machine state: registers and data memory `initState`, PC at `xmss_verify`.
       ⟨initState, label NativeRustcArm.Xmss.XmssVerify.entryLabel⟩ := by
-  sorry
+  have hPkLen : pkBytes.toList.length = pkSize := pkBytes.length_toList
+  have hMsgLen : msgBytes.toList.length = msgSize := msgBytes.length_toList
+  have hSigLen : sigBytes.toList.length = sigSize := sigBytes.length_toList
+  rw [Native.XmssVerifier.verifyWithKeccak_mk, ← leafOf_X3]
+  have hrc : RcAt initState xmssStack := by
+    obtain ⟨hb, hw, ha⟩ := hRoundConsts
+    exact RcAt.of_table hb hw ha
+  obtain ⟨hpkb, hpkw, hpka⟩ := hPkBuf
+  obtain ⟨hmsgb, hmsgw, hmsga⟩ := hMsgBuf
+  obtain ⟨hsigb, hsigw, hsiga⟩ := hSigBuf
+  obtain ⟨hfcb, hfcw, hfca⟩ := hFramedContext
+  rw [hPkLen] at hpkw hpka
+  rw [hMsgLen] at hmsgw hmsga
+  rw [hSigLen] at hsigw hsiga
+  exact verify_correct_of hpVerify (callees hpMemcpy hpMemset hpKeccakF hpUpdate hpFinalize hpHash)
+    parse_spec digest_spec codeword_spec chains_spec leaf_spec fold_spec hPkLen hMsgLen hSigLen
+    ⟨hStackOk, hrc, hpkb, hpkw, hpka, hmsgb, hmsgw, hmsga, hsigb, hsigw, hsiga, hfcb, hfcw, hfca⟩
 
 /-- Correctness with every byte outside the contract, ABI and loader regions unmapped.
 Kraken gives `nonmem_load` the proposition `False`. -/
