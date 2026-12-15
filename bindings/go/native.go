@@ -51,9 +51,9 @@ type XmssSignature [2264]byte
 // SphincsSignature is an encoded leanSPHINCS signature.
 type SphincsSignature [6772]byte
 
-// VrfProof is a VRF proof: the 36-byte secret of a slot, then its leaf's 32 36-byte siblings,
+// VrfProof is a VRF proof: the 40-byte secret of a slot, then its leaf's 32 40-byte siblings,
 // bottom-up.
-type VrfProof [1188]byte
+type VrfProof [1320]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
@@ -168,7 +168,7 @@ func WarmMemory(bytes int) error {
 
 func init() {
 	// Referenced, so linking another ABI revision fails here.
-	C.lpq_abi_3()
+	C.lpq_abi_4()
 }
 
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
@@ -440,7 +440,7 @@ func VrfKeyFromSeedPruned(seed [32]byte, first, last uint32) (*VrfKey, error) {
 
 // VrfKeyFromCacheBytes rebuilds a key from its seed, its root and a cache from CacheBytes, without
 // hashing the range. It fails if the cache is malformed or does not lead to root.
-func VrfKeyFromCacheBytes(seed [32]byte, root [36]byte, cache []byte) (*VrfKey, error) {
+func VrfKeyFromCacheBytes(seed [32]byte, root [40]byte, cache []byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
 		return C.lpq_vrf_key_from_cache_bytes(arrayPointer(&seed), C.size_t(len(seed)), arrayPointer(&root), C.size_t(len(root)), bytesPointer(cache), C.size_t(len(cache)), &handle)
@@ -462,9 +462,9 @@ func (key *VrfKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// Root returns the 36-byte root of the key's tree.
-func (key *VrfKey) Root() ([36]byte, error) {
-	var root [36]byte
+// Root returns the 40-byte root of the key's tree.
+func (key *VrfKey) Root() ([40]byte, error) {
+	var root [40]byte
 	handle, release, err := key.state.acquire("VRF key")
 	if err != nil {
 		return root, err
@@ -499,7 +499,7 @@ func (key *VrfKey) Close() {
 }
 
 // VrfVerify returns nil if proof opens slot under root.
-func VrfVerify(root [36]byte, slot uint64, proof VrfProof) error {
+func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 	return call(func() C.int32_t {
 		return C.lpq_vrf_verify(
 			arrayPointer(&root), C.size_t(len(root)),
@@ -761,7 +761,7 @@ func takeBuffer(buffer *C.lpq_buffer) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(buffer.data), C.int(buffer.len)), nil
 }
 
-func arrayPointer[A [32]byte | [36]byte | [40]byte](bytes *A) *C.uint8_t {
+func arrayPointer[A [32]byte | [40]byte](bytes *A) *C.uint8_t {
 	return (*C.uint8_t)(unsafe.Pointer(bytes))
 }
 

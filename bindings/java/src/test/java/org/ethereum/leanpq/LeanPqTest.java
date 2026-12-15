@@ -111,11 +111,11 @@ class LeanPqTest {
 
     @Test
     void vrfMatchesThePinnedVector() {
-        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        byte[] root = HexFormat.of().parseHex("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             assertArrayEquals(root, key.root());
             byte[] proof = key.proof(150);
-            assertEquals(1188, proof.length);
+            assertEquals(1320, proof.length);
             assertTrue(LeanPq.vrfVerify(root, 150, proof));
             assertFalse(LeanPq.vrfVerify(root, 151, proof));
             assertFalse(LeanPq.vrfVerify(root, 150, Arrays.copyOf(proof, proof.length - 1)));
@@ -127,7 +127,7 @@ class LeanPqTest {
 
     @Test
     void vrfKeyLoadsFromItsCache() {
-        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        byte[] root = HexFormat.of().parseHex("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             byte[] cache = key.cacheToBytes();
             try (VrfKey loaded = VrfKey.fromCacheBytes(bytes(9), root, cache)) {
@@ -136,7 +136,7 @@ class LeanPqTest {
             }
             byte[] truncated = Arrays.copyOf(cache, cache.length - 1);
             assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), root, truncated));
-            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[36], cache));
+            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[40], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(new byte[31], root, cache));
         }

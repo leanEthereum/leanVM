@@ -116,12 +116,12 @@ export declare class VrfKey {
    * Rejects a malformed cache or one that does not lead to `root`.
    */
   static fromCacheBytes(seed: Buffer, root: Buffer, cache: Buffer): Promise<VrfKey>
-  /** The 36-byte root of the key's tree. */
+  /** The 40-byte root of the key's tree. */
   root(): Buffer
   /** Encodes the key's cache: its range and cached layer, no secret. */
   cacheToBytes(): Buffer
   /**
-   * The 1188-byte proof of `slot`: its 36-byte secret, then its leaf's 32 36-byte siblings. Throws outside the
+   * The 1320-byte proof of `slot`: its 40-byte secret, then its leaf's 32 40-byte siblings. Throws outside the
    * range.
    */
   proof(slot: number): Buffer

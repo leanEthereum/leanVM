@@ -59,7 +59,7 @@ public final class LeanPq {
     }
 
     /**
-     * Returns whether a 1188-byte VRF proof opens the slot under a 36-byte root.
+     * Returns whether a 1320-byte VRF proof opens the slot under a 40-byte root.
      */
     public static boolean vrfVerify(byte[] root, long slot, byte[] proof) {
         return Native.vrfVerify(

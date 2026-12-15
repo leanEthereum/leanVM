@@ -58,7 +58,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_3();
+            lpq_abi_4();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -538,8 +538,8 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
             lpq_vrf_key_from_cache_bytes(
                 seed.as_ptr(),
                 32,
-                [0; 36].as_ptr(),
-                36,
+                [0; 40].as_ptr(),
+                40,
                 cache.as_ptr(),
                 cache.len(),
                 &mut key
@@ -551,7 +551,7 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
                 seed.as_ptr(),
                 32,
                 root.as_ptr(),
-                36,
+                40,
                 cache.as_ptr(),
                 cache.len(),
                 &mut key
@@ -564,15 +564,15 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
         lpq_vrf_key_destroy(key);
 
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 36, 150, proof.as_ptr(), proof.len()),
+            lpq_vrf_verify(root.as_ptr(), 40, 150, proof.as_ptr(), proof.len()),
             OK
         );
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 36, 151, proof.as_ptr(), proof.len()),
+            lpq_vrf_verify(root.as_ptr(), 40, 151, proof.as_ptr(), proof.len()),
             ERROR
         );
         assert_eq!(
-            lpq_vrf_verify(root.as_ptr(), 36, 150, proof.as_ptr(), 36),
+            lpq_vrf_verify(root.as_ptr(), 40, 150, proof.as_ptr(), 40),
             ERROR
         );
     }

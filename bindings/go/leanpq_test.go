@@ -24,8 +24,8 @@ func TestEncodingLengths(t *testing.T) {
 	if xmssRecordLen != 2344 {
 		t.Fatalf("leanXMSS record length = %d, want 2344", xmssRecordLen)
 	}
-	if got := len(VrfProof{}); got != 1188 {
-		t.Fatalf("VRF proof length = %d, want 1188", got)
+	if got := len(VrfProof{}); got != 1320 {
+		t.Fatalf("VRF proof length = %d, want 1320", got)
 	}
 }
 
@@ -218,7 +218,7 @@ func TestVrf(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pinned across the bindings.
-	if got, want := hex.EncodeToString(root[:]), "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8"; got != want {
+	if got, want := hex.EncodeToString(root[:]), "7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca"; got != want {
 		t.Fatalf("VRF root = %s, want %s", got, want)
 	}
 	proof, err := key.Proof(150)
@@ -301,8 +301,8 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var root [36]byte
-	if _, err := hex.Decode(root[:], []byte("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")); err != nil {
+	var root [40]byte
+	if _, err := hex.Decode(root[:], []byte("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca")); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := VrfKeyFromCacheBytes(bytes32(9), root, cache)
@@ -328,7 +328,7 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 		wrong.Close()
 		t.Fatal("a truncated VRF cache must be rejected")
 	}
-	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [36]byte{}, cache); err == nil {
+	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [40]byte{}, cache); err == nil {
 		wrong.Close()
 		t.Fatal("a VRF cache must be rejected under another root")
 	}
