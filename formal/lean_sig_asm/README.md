@@ -1,6 +1,6 @@
-# Machine-code proofs of the leanSPHINCS verifier
+# Machine-code proofs of the leanXMSS and leanSPHINCS verifiers
 
-`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes. The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
+`formal/lean_sig_asm` proves that the x86-64 and AArch64 assembly that the pinned `rustc` emits for `lean_sphincs::verify` (`sphincs_verify`), and for the two bindings wrappers `sphincs_verify_bool` and `sphincs_verify_checked`, returns the verdict of `Sphincs.verifyWithKeccak` (`formal/Statement/LeanSphincs.lean`) on raw wire bytes, and the same of the leanXMSS verifier `xmss_verify` against `LeanXmss.verifyWithKeccak` (its account in `TCB.md`'s leanXMSS section). The proofs are over the instruction semantics of [Kraken](https://github.com/kevaundray/kraken) and the `Host` infrastructure of `formal/elf`.
 
 [`TCB.md`](TCB.md) says what the theorems prove, what is checked, what is trusted, and which shipped artifact holds the proved bytes.
 
@@ -100,7 +100,7 @@ The entry crate is pinned as a whole because fat LTO compiles `sphincs_verify` a
 
 ## Reproducible assembly and hash pinning
 
-`rustc/SHA256SUMS` pins the SHA-256 hashes of the four assembly files that the proofs read: `rustc/asm/signatures-{x86_64,aarch64}.s` and `rustc/asm/wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
+`rustc/SHA256SUMS` pins the SHA-256 hashes of the six assembly files that the proofs read: `rustc/asm/signatures-{x86_64,aarch64}.s`, `rustc/asm/wrapper-{x86_64,aarch64}.s` and `rustc/asm/xmss-wrapper-{x86_64,aarch64}.s`. They stay committed for offline, container and source-distribution builds of the bindings.
 
 ```sh
 formal/lean_sig_asm/rustc/build.sh          # writes asm/*.s, and fails unless the hashes match SHA256SUMS
