@@ -165,7 +165,9 @@ theorem spTopArm_q {w b : ℕ} (hw : w ≠ 0) (h : Cmd.SatList rd ρ (spTopArm w
     (hz : z ≤ spTopLo w) : ρ (.q ((w - 1) * 7 + z - 1)) = wordN (spBeWord (b * 2 ^ (spTopLo w - z))) := by
   simp only [spTopArm, spTopWindow, Cmd.satList_append, Cmd.satList_unroll, hw, ↓reduceIte] at h
   have := h.1.2 z hz1 (by omega)
-  simpa [Cmd.satList_cons, Cmd.satList_nil, Cmd.Sat, Tm.eval] using this
+  have h1 : ρ (.q ((w - 1) * 7 + z - 1)) = wordN (adrsW 0 (b * 2 ^ (spTopLo w - z))) := this.1
+  rw [h1, show adrsW 0 (b * 2 ^ (spTopLo w - z)) = spBeWord (b * 2 ^ (spTopLo w - z)) from
+    by simp only [adrsW, spBeWord, Nat.zero_mul, Nat.zero_add]]
 
 /-- **A top window's pins on the index's words**: its arm `b` sets `hx[2 + 4 w..6 + 4 w]`. -/
 theorem spTopArm_hx {w b : ℕ} (h : Cmd.SatList rd ρ (spTopArm w b)) :
