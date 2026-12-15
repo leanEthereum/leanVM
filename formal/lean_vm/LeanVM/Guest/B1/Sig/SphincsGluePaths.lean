@@ -46,7 +46,7 @@ theorem spg_low (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 2) :
     · rw [sp_position1, hI]; simp only; omega
   have h5 : Sphincs.layerHeights.getD l 0 = 5 := by interval_cases l <;> rfl
   rw [hpos, chunks_spPathBytes, h5]
-  exact sp_low_arm (length_pBytes _) (spg_tcell hs (by omega)) harm
+  exact sp_low_arm (sph_length_pBytes _) (spg_tcell hs (by omega)) harm
 
 /-- **The top layer's path climbs** from its leaf slot to the root the digest input's cells hold. -/
 theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
@@ -71,7 +71,7 @@ theorem spg_top (hs : Cmd.SatList rd ρ sphincsRef) :
     simp only [spWinArms] at a2 a3 a4
     unfold spTopLeaf
     omega
-  have := sp_top_path_root (length_pBytes _) (b0 := spWinArm ρ 2) (b1 := spWinArm ρ 3) (b2 := spWinArm ρ 4)
+  have := sp_top_path_root (sph_length_pBytes _) (b0 := spWinArm ρ 2) (b1 := spWinArm ρ 3) (b2 := spWinArm ρ 4)
     (by simpa [spWinArms] using a2) (by simpa [spWinArms] using a3) hc h2 h3 h4 rfl
   rw [hleaf] at this
   exact this

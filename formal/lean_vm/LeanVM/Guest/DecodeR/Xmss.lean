@@ -277,10 +277,10 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
   refine Prod.ext (Prod.ext ?_ ?_) ?_
   · show LeanXmss.PublicKey.mk _ = pkOfHint _
     unfold pkOfHint
-    rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_rootBytes, length_pBytes])]
+    rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [sph_length_rootBytes, sph_length_pBytes])]
   · show HashSig.Message.mk _ = msgOfHint _
     unfold msgOfHint
-    rw [xMsgBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_msgBytes])]
+    rw [xMsgBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [sph_length_msgBytes])]
   · unfold xSigOf sigOfHint
     rw [LeanXmss.Signature.mk.injEq, Vector.mk.injEq, hbytes]
 

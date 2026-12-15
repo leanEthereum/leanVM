@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.SharedSpo
 public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Tower
@@ -44,9 +45,6 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-- FORS window `i`'s arm, below `SP_FORS_ARMS`. -/
 noncomputable def spFwArm (ρ : SphName → E) (i : ℕ) : ℕ := logG (ρ (.fw i)) spArms
-
-/-- The index windows' arms: `32`, `32`, `128`, `128`, `64`. -/
-def spWinArms (j : ℕ) : ℕ := if j < 2 then 32 else if j < 4 then 128 else 64
 
 /-- Index window `j`'s arm. -/
 noncomputable def spWinArm (ρ : SphName → E) (j : ℕ) : ℕ := logG (ρ (.win j)) (spWinArms j)

@@ -39,7 +39,7 @@ open LeanVM.Guest.Core LeanVM.Guest.Ref HashSig
 variable {ρ : XName → E} {h : Hint} {r : E} {rn e : ℕ}
 
 /-- `x^s` as a word, `s < 64`. -/
-theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s := by
+private theorem word_two_pow_eq_gen {s : ℕ} (hs : s < 64) : word (2 ^ s) 0 = gen ^ s := by
   rw [word_eq_eOfNat, gen_pow_eq_eOfNat hs]
 
 /-- The prefix `P`'s first sixteen bytes are `EP0`'s. -/
@@ -61,7 +61,7 @@ theorem xKeyC0_bytes (ho : h.Ok) (hw : h.Words (fun i ↦ ρ (.h i)) r rn) :
   simp only [List.append_assoc]
 
 /-- `P`'s last four bytes. -/
-theorem pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
+private theorem pBytes_drop (h : Hint) : h.pBytes.drop 16 = leBytes (h.p 4) 4 := by
   rw [Hint.pBytes, List.drop_left' (by simp)]
 
 /-- The index's bytes as the guest's `his` cells give them: `b3 = his[3]`, `b2 = his[2] + x^8 his[3]`. -/

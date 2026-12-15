@@ -38,7 +38,7 @@ variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature}
 
 theorem length_shKeyInput : (shKeyInput pk m σ).length = 382 := by
   simp only [shKeyInput, List.length_append, length_shP, length_shRoots, HashSig.address,
-    length_bigEndian']
+    spv_length_bigEndian']
 
 /-- The key's padded message. -/
 def keyQ (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) : List UInt8 :=
@@ -121,7 +121,7 @@ theorem rho_rgTm_edge : (spRgTm 19 : Tm SphName).eval (sphHonest pk m σ rd bb p
   have h : (19 : ℕ) = spRootsLast - gridStart := by rw [spRootsLast_eq, gridStart_eq]
   have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
   have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
-    have := leNat_lt (edgeLo (shRoots pk m σ))
+    have := sph_leNat_lt (edgeLo (shRoots pk m σ))
     rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
   simp only [spRgTm, ← h, ↓reduceIte, show (19 : ℕ) ≠ 0 by omega]
   show shEdgeE pk m σ 0 + yW * (shEdgeE pk m σ 1 + word (2 ^ 48) 0) = _
@@ -134,7 +134,7 @@ theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 19 : Tm SphName).eval (sphHones
     edgeLo (shRoots pk m σ) ++ (edgeHi (shRoots pk m σ) ++ [1, 0]) := by
   have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
   have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
-    have := leNat_lt (edgeLo (shRoots pk m σ))
+    have := sph_leNat_lt (edgeLo (shRoots pk m σ))
     rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
   rw [rho_rgTm_edge, cellBytes_eOfNat192_lt (by omega)]
   have hN : leNat (edgeLo (shRoots pk m σ)) + 2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) < 2 ^ 128 := by
@@ -151,7 +151,7 @@ theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 19 : Tm SphName).eval (sphHones
       2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) = leNat (edgeLo (shRoots pk m σ)) +
       2 ^ 64 * (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) from rfl, Nat.add_mul_mod_self_left,
       Nat.mod_eq_of_lt e0]
-    have := leBytes_leNat (edgeLo (shRoots pk m σ))
+    have := sph_leBytes_leNat (edgeLo (shRoots pk m σ))
     rwa [length_edgeLo_roots] at this
   rw [b1]
   refine congrArg (edgeLo (shRoots pk m σ) ++ ·) ?_
@@ -160,7 +160,7 @@ theorem cellBytes_rgTm_edge : cellBytes ((spRgTm 19 : Tm SphName).eval (sphHones
   rw [← c]
   have c0 : leBytes (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) 6 = edgeHi (shRoots pk m σ) := by
     rw [← leBytes_mod _ 6, pow256, show 8 * 6 = 48 from rfl, Nat.add_mod_right, Nat.mod_eq_of_lt e1]
-    have := leBytes_leNat (edgeHi (shRoots pk m σ))
+    have := sph_leBytes_leNat (edgeHi (shRoots pk m σ))
     rwa [length_edgeHi_roots] at this
   have c1 : (leNat (edgeHi (shRoots pk m σ)) + 2 ^ 48) / 256 ^ 6 = 1 := by
     rw [pow256, show 8 * 6 = 48 from rfl, Nat.add_div_right _ (by positivity), Nat.div_eq_of_lt e1]
@@ -224,7 +224,7 @@ theorem rgTm_limb2 (k : ℕ) : ((spRgTm k : Tm SphName).eval (sphHonest pk m σ 
     refine eOfNat192_limb2 ?_
     have e1 := leNat_edgeHi_roots (pk := pk) (m := m) (σ := σ)
     have e0 : leNat (edgeLo (shRoots pk m σ)) < 2 ^ 64 := by
-      have := leNat_lt (edgeLo (shRoots pk m σ))
+      have := sph_leNat_lt (edgeLo (shRoots pk m σ))
       rwa [length_edgeLo_roots, show (256 : ℕ) ^ 8 = 2 ^ 64 by norm_num] at this
     omega
   · simp only [spRgTm, hk, hk0, ↓reduceIte, Tm.eval]

@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpIndex
+public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.IfaceBase
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Semantics.KeccakBytes
@@ -42,11 +43,6 @@ open LeanVM.Guest.Value.Keccak (cellBytes)
 @[expose] public section
 
 variable {rd : Reader} {ρ : SphName → E}
-
-theorem wordN_add (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
-  rw [wordN, wordN, wordN, spw_add, Nat.xor_mod_two_pow]
-  congr 1
-  simp only [← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
 
 /-! ## The reference commands' parts -/
 

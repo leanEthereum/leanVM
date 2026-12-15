@@ -7,6 +7,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Sig.Addr
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.WotsRef
@@ -55,9 +56,6 @@ structure SpTCell (c0 t : E) (P : List UInt8) (layer tree : ℕ) : Prop where
 theorem cellNat_wordN {n : ℕ} (h : n < 2 ^ 128) : cellNat (wordN n) = n := by
   simp only [cellNat, wordN, word, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
   omega
-
-theorem cellBytes_wordN {n : ℕ} (h : n < 2 ^ 128) : cellBytes (wordN n) = leBytes n 16 := by
-  rw [cellBytes_eq_leBytes, cellNat_wordN h]
 
 /-- A word's first ten bytes: its low limb and the first two bytes of its high limb. -/
 theorem lane_take {n : ℕ} (h : n < 2 ^ 128) :

@@ -335,9 +335,9 @@ theorem hyper_frame_word : wordN spFrame0 = word (2 ^ 32 * (spFrame0 / 2 ^ 32)) 
 
 theorem shHint_rootBytes : (shHint pk m).rootBytes = shRoot pk := by
   have hR := length_shRoot (pk := pk)
-  have e0 := leBytes_leNat ((shRoot pk).take 8)
-  have e1 := leBytes_leNat (((shRoot pk).drop 8).take 8)
-  have e2 := leBytes_leNat ((shRoot pk).drop 16)
+  have e0 := sph_leBytes_leNat ((shRoot pk).take 8)
+  have e1 := sph_leBytes_leNat (((shRoot pk).drop 8).take 8)
+  have e2 := sph_leBytes_leNat ((shRoot pk).drop 16)
   simp only [List.length_take, List.length_drop, hR] at e0 e1 e2
   show leBytes (leNat ((shRoot pk).take 8)) 8 ++ leBytes (leNat (((shRoot pk).drop 8).take 8)) 8 ++
     leBytes (leNat ((shRoot pk).drop 16)) 4 = _

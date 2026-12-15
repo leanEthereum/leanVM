@@ -32,7 +32,7 @@ section KeyRows
 variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
 /-- The key's rows are `stream_hash` over its cells. -/
-theorem spForsKey_eq : spForsKey = streamHash spC0 spTr (spKp 0) (fun j => (sv (.rv j) : Tm SphName)) spRgTm spRst
+theorem spForsKey_eq_rows : spForsKey = streamHash spC0 spTr (spKp 0) (fun j => (sv (.rv j) : Tm SphName)) spRgTm spRst
     [sv (.signed 0 0), sv (.signed 0 1)] spRootsLast 3 := by
   rfl
 
@@ -203,7 +203,7 @@ theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
   have hkp : (spKp 0 : Tm SphName).eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ) := rho_kp0
   have hrv : ∀ j, j < 4 → ((sv (.rv j) : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 2 = 0 := fun j _ => by
     rw [rv_eval]; exact slotCell_limb2 _ _
-  rw [spForsKey_eq]
+  rw [spForsKey_eq_rows]
   refine streamHash_complete_honest (by norm_num) (by simp [spRootsLast_eq]) (by simp [spRootsLast_eq])
     (by rfl) (streamCells_limb2 rho_c0_limb2 rho_tr_limb2 fun k => rgTm_limb2 k) ?_ rfl ?_ rgTm_one_low16
     s0.2.1 s1.2.1 ?_ ?_ ?_
@@ -219,7 +219,7 @@ theorem forsKey_sat : Cmd.SatList rd (sphHonest pk m σ rd bb p) spForsKey := by
     show _ = outputValue (absorbChunks 3 zeroState (cellsBytes (keyCells rd bb p pk m σ)))
     rw [hv]
     show placedBytes (placeAt 0) [slotCell (shSigned pk m σ 0) 0, slotCell (shSigned pk m σ 0) 1] = _
-    exact (slot_facts (show (shSigned pk m σ 0).length = 20 from length_kHash _)).1
+    exact (slot_facts (show (shSigned pk m σ 0).length = 20 from sph_length_kHash _)).1
   · intro x hx
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl <;> exact slotCell_limb2 _ _

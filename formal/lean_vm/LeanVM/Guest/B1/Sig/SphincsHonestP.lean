@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonestVerify
 public import LeanVM.Guest.B1.Sig.ClaimHint
+public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SphincsHonest
 public import LeanVM.Guest.B1.Sig.SphincsHonestFors
 public import LeanVM.Guest.B1.Sig.KBlock
@@ -49,12 +50,6 @@ theorem sh_take_eq_flatMap_chunks (bs : List UInt8) (k n : ℕ) :
   | succ n ih =>
     rw [List.range_succ, List.flatMap_append, ← ih, List.flatMap_singleton,
       Nat.mul_succ k n, List.take_add]
-
-theorem length_pBytes (h : Hint) : h.pBytes.length = 20 := by simp [Hint.pBytes]
-
-theorem length_rootBytes (h : Hint) : h.rootBytes.length = 20 := by simp [Hint.rootBytes]
-
-theorem length_msgBytes (h : Hint) : h.msgBytes.length = 40 := by simp [Hint.msgBytes]
 
 theorem yW_eq' : yW = y := rfl
 
@@ -346,7 +341,7 @@ theorem shd_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (
   have hl : (Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
       h.msgBytes).length = 120 := by
     rw [hD]
-    simp [length_pBytes, length_rootBytes, length_msgBytes, cellBytes, K.toBytes, wordBytes_eq]
+    simp [sph_length_pBytes, sph_length_rootBytes, sph_length_msgBytes, cellBytes, K.toBytes, wordBytes_eq]
   have hfull : cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * shdF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0] =
@@ -463,7 +458,7 @@ theorem shHint_pBytes : (shHint pk m).pBytes = shP pk := by
   have hl : ∀ i < 5, (((shP pk).drop (4 * i)).take 4).length = 4 := fun i hi => by
     simp [length_shP]; omega
   have h : ∀ i < 5, leBytes (shPn pk i) 4 = ((shP pk).drop (4 * i)).take 4 := fun i hi => by
-    have := leBytes_leNat (((shP pk).drop (4 * i)).take 4)
+    have := sph_leBytes_leNat (((shP pk).drop (4 * i)).take 4)
     rwa [hl i hi] at this
   have hc := sh_take_eq_flatMap_chunks (shP pk) 4 5
   rw [List.take_of_length_le (by rw [length_shP])] at hc
@@ -480,7 +475,7 @@ theorem shHint_msgBytes : (shHint pk m).msgBytes = shMsg m := by
     simp [length_shMsg]; omega
   have h : ∀ i < 5, leBytes (leNat (((shMsg m).drop (8 * i)).take 8)) 8 = ((shMsg m).drop (8 * i)).take 8 :=
     fun i hi => by
-      have := leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
+      have := sph_leBytes_leNat (((shMsg m).drop (8 * i)).take 8)
       rwa [hl i hi] at this
   have hc := sh_take_eq_flatMap_chunks (shMsg m) 8 5
   rw [List.take_of_length_le (by rw [length_shMsg])] at hc
@@ -573,7 +568,7 @@ theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (leNat ((shR σ).drop 16)
     rw [sph_cellBytes_cellOfBytes (by simp [length_shR])]
     exact List.take_of_length_le (by simp [length_shR])
   have h2 : leBytes (leNat ((shR σ).drop 16)) 4 = (shR σ).drop 16 := by
-    have := leBytes_leNat ((shR σ).drop 16)
+    have := sph_leBytes_leNat ((shR σ).drop 16)
     rwa [show ((shR σ).drop 16).length = 4 by simp [length_shR]] at this
   rw [h1, h2, List.take_append_drop]
 

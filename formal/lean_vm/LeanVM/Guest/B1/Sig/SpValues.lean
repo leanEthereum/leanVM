@@ -127,7 +127,7 @@ theorem leNat_bigEndian_eight {x : ℕ} (h : x < 2 ^ 32) : leNat (HashSig.bigEnd
     show (256 : ℕ) ^ 2 = 2 ^ 16 from rfl, show (256 : ℕ) ^ 1 = 2 ^ 8 from rfl, pow_zero, Nat.div_one]
   omega
 
-@[simp] theorem length_bigEndian' (w x : ℕ) : (HashSig.bigEndian w x).length = w := by
+@[simp] theorem spv_length_bigEndian' (w x : ℕ) : (HashSig.bigEndian w x).length = w := by
   simp [HashSig.bigEndian]
 
 /-- **The number of an address's 22 bytes**, the layer and the type below `2^8`, the tree below
@@ -136,7 +136,7 @@ theorem leNat_address {layer tree type kp w2 w3 : ℕ} (hl : layer < 256) (ht : 
     (hty : type < 256) :
     leNat (HashSig.address layer tree type kp w2 w3) =
       layer + 2 ^ 40 * be4 tree + 2 ^ 72 * type + 2 ^ 80 * be4 kp + 2 ^ 112 * be4 w2 + 2 ^ 144 * be4 w3 := by
-  simp only [HashSig.address, leNat_append, length_bigEndian', Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt hty,
+  simp only [HashSig.address, leNat_append, spv_length_bigEndian', Nat.mod_eq_of_lt hl, Nat.mod_eq_of_lt hty,
     leNat_bigEndian_one, leNat_bigEndian_eight ht, leNat_bigEndian_four]
   norm_num
   ring
@@ -181,7 +181,7 @@ theorem thPre_of_nums {c0 t a : E} {Nc Nt Na : ℕ} {B : List UInt8} (hc : c0 = 
       cellBytes_eOfNat192_lt hNc, cellBytes_eOfNat192_lt hNt, cellBytes_eOfNat192_lt hNa',
       leBytes_take (show 10 ≤ 16 by omega)]
   rw [e, leBytes_three hNc hNt hNa, hM, ← hB]
-  exact leBytes_leNat B
+  exact sph_leBytes_leNat B
 
 /-! ## Prefixes from an address's number -/
 
@@ -220,7 +220,7 @@ theorem thPre_adr {P : List UInt8} (hP : P.length = 20) {c0 t a : E} {layer tree
     thPre c0 t a = P ++ HashSig.address layer tree type kp w2 w3 := by
   have hA := spAdr_lt layer tree type kp w2 w3 hl hty
   have hPl : leNat P < 2 ^ 160 := by
-    have := leNat_lt P
+    have := sph_leNat_lt P
     rwa [hP, show (256 : ℕ) ^ 20 = 2 ^ 160 by norm_num] at this
   have hAl : (HashSig.address layer tree type kp w2 w3).length = 22 := by simp [HashSig.address]
   refine thPre_of_nums hc0 ht ha (by omega) (by omega) (by omega) (by simp [hP, hAl]) ?_

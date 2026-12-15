@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Shared helpers of the honest words
 
-* `leBytes_leNat`, `lane_leNat`: a number's little-endian bytes and back; a lane read from bytes is
+* `sph_leBytes_leNat`, `lane_leNat`: a number's little-endian bytes and back; a lane read from bytes is
   their number.
 * `cellOfBytes_eq`, `sph_lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
   as numbers; `bytesCells_slot`: a 20-byte value's two cells are a canonical slot holding it.
@@ -39,7 +39,7 @@ open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref Le
 
 /-! ## Little-endian numbers -/
 
-theorem leBytes_succ (n k : ℕ) : leBytes n (k + 1) = UInt8.ofNat n :: leBytes (n / 256) k := by
+theorem sph_leBytes_succ (n k : ℕ) : leBytes n (k + 1) = UInt8.ofNat n :: leBytes (n / 256) k := by
   apply List.ext_getElem (by simp)
   intro i h1 h2
   cases i with
@@ -48,7 +48,7 @@ theorem leBytes_succ (n k : ℕ) : leBytes n (k + 1) = UInt8.ofNat n :: leBytes 
 
 theorem leNat_cons (c : UInt8) (b : List UInt8) : leNat (c :: b) = c.toNat + 256 * leNat b := rfl
 
-theorem leNat_lt (b : List UInt8) : leNat b < 256 ^ b.length := by
+theorem sph_leNat_lt (b : List UInt8) : leNat b < 256 ^ b.length := by
   induction b with
   | nil => simp [leNat]
   | cons c b ih =>
@@ -57,11 +57,11 @@ theorem leNat_lt (b : List UInt8) : leNat b < 256 ^ b.length := by
     omega
 
 /-- **A byte string is its number's bytes.** -/
-theorem leBytes_leNat : ∀ b : List UInt8, leBytes (leNat b) b.length = b
+theorem sph_leBytes_leNat : ∀ b : List UInt8, leBytes (leNat b) b.length = b
   | [] => rfl
   | c :: b => by
-    rw [List.length_cons, leBytes_succ, leNat_cons, show (c.toNat + 256 * leNat b) / 256 = leNat b by
-      have := c.toNat_lt; omega, leBytes_leNat b]
+    rw [List.length_cons, sph_leBytes_succ, leNat_cons, show (c.toNat + 256 * leNat b) / 256 = leNat b by
+      have := c.toNat_lt; omega, sph_leBytes_leNat b]
     congr 1
     apply UInt8.toNat_inj.mp
     rw [toNat_uint8_ofNat]
@@ -85,7 +85,7 @@ theorem leNat_div_mod (c : List UInt8) (k : ℕ) : leNat c / 256 ^ k % 256 = (c.
 /-- **A lane read from bytes is the number of its first eight.** -/
 theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat (b.take 8)) := by
   have hl : leNat (b.take 8) < 2 ^ 64 := by
-    have := leNat_lt (b.take 8)
+    have := sph_leNat_lt (b.take 8)
     have h8 : (b.take 8).length ≤ 8 := by simp
     calc _ < 256 ^ (b.take 8).length := this
       _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
@@ -100,7 +100,7 @@ theorem lane_leNat (b : List UInt8) : littleEndianLane b 0 = UInt64.ofNat (leNat
 
 theorem lane_toNat (b : List UInt8) : (littleEndianLane b 0).toNat = leNat (b.take 8) := by
   have hl : leNat (b.take 8) < 2 ^ 64 := by
-    have := leNat_lt (b.take 8)
+    have := sph_leNat_lt (b.take 8)
     have h8 : (b.take 8).length ≤ 8 := by simp
     calc _ < 256 ^ (b.take 8).length := this
       _ ≤ 256 ^ 8 := Nat.pow_le_pow_right (by norm_num) h8
@@ -121,7 +121,7 @@ theorem cellOfBytes_eq (b : List UInt8) :
 /-! ## Cells and slots of values -/
 
 theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n) := by
-  have := leNat_lt (b.take n)
+  have := sph_leNat_lt (b.take n)
   have h : (b.take n).length ≤ n := by simp
   calc _ < 256 ^ (b.take n).length := this
     _ ≤ 256 ^ n := Nat.pow_le_pow_right (by norm_num) h
@@ -134,10 +134,10 @@ theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
   have h1 := leNat_take_lt (b.drop 8) 8
   rw [cellOfBytes_eq, cellBytes_cellOf (by simpa using h0) (by simpa using h1)]
   have e0 : leBytes (leNat (b.take 8)) 8 = b.take 8 := by
-    have := leBytes_leNat (b.take 8)
+    have := sph_leBytes_leNat (b.take 8)
     rwa [List.length_take, min_eq_left (by omega)] at this
   have e1 : leBytes (leNat ((b.drop 8).take 8)) 8 = (b.drop 8).take 8 := by
-    have := leBytes_leNat ((b.drop 8).take 8)
+    have := sph_leBytes_leNat ((b.drop 8).take 8)
     rwa [List.length_take, List.length_drop, min_eq_left (by omega)] at this
   rw [e0, e1, ← List.take_add]
 
@@ -165,8 +165,8 @@ theorem cellNat_word {n : ℕ} (hn : n < 2 ^ 64) : cellNat (word n 0) = n := by
 /-- Four bytes then twelve zeros are the sixteen bytes of their number. -/
 theorem leBytes_four {L : List UInt8} (hL : L.length = 4) :
     leBytes (leNat L) 16 = L ++ List.replicate 12 0 := by
-  have hlt : leNat L < 256 ^ 4 := by simpa [hL] using leNat_lt L
-  have := leBytes_leNat L
+  have hlt : leNat L < 256 ^ 4 := by simpa [hL] using sph_leNat_lt L
+  have := sph_leBytes_leNat L
   rw [hL] at this
   rw [show (16 : ℕ) = 4 + 12 from rfl, ← leBytes_append, Nat.div_eq_of_lt hlt, this]
   congr 1
@@ -175,7 +175,7 @@ theorem leBytes_four {L : List UInt8} (hL : L.length = 4) :
 theorem cellBytes_slotCell_one {v : List UInt8} (hv : v.length = 20) :
     cellBytes (slotCell v 1) = (v.drop 16).take 4 ++ List.replicate 12 0 := by
   have h4 : ((v.drop 16).take 4).length = 4 := by simp [hv]
-  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using leNat_lt ((v.drop 16).take 4)
+  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using sph_leNat_lt ((v.drop 16).take 4)
   rw [slotCell_one, sph_lowBytesWord_eq, List.take_of_length_le (by omega), cellBytes_eq_leBytes,
     cellNat_word (by omega), leBytes_four h4]
 
@@ -183,7 +183,7 @@ theorem cellBytes_slotCell_one {v : List UInt8} (hv : v.length = 20) :
 theorem bytesCells_slot {v : List UInt8} (hv : v.length = 20) :
     slotValue (slotCell v 0) (slotCell v 1) = v ∧ SlotTail (slotCell v 1) := by
   have h4 : ((v.drop 16).take 4).length = 4 := by simp [hv]
-  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using leNat_lt ((v.drop 16).take 4)
+  have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using sph_leNat_lt ((v.drop 16).take 4)
   refine ⟨?_, ?_⟩
   · rw [slotValue, placedBytes, keccakValueBytes]
     show ((cellsBytes [slotCell v 0, slotCell v 1]).drop (2 * (0 : Fin 8).val)).take 20 = v
@@ -265,14 +265,14 @@ theorem sph_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
   show kHash (P ++ adr ++ x) = _
   rw [kstep_eq_kHash (by simpa using h), List.append_assoc]
 
-theorem length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
+theorem sph_length_kHash (bs : List UInt8) : (kHash bs).length = 20 := by
   rw [kHash, List.length_take, length_digestBytes]; rfl
 
 theorem length_tweakableHash (P adr x : List UInt8) :
     (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x)).length = 20 :=
-  length_kHash _
+  sph_length_kHash _
 
-theorem length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := by
+theorem sph_length_kstep (pre x : List UInt8) : (kstep pre x).length = 20 := by
   rw [kstep, outputValue_eq_take]
   simp [length_digestBytes]
 
