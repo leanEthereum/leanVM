@@ -5,7 +5,7 @@ public import NativeRustcX64.XmssVerify.Codeword.Exec
 /-!
 # The digits' loop `b7`
 
-`b7` (`.LXmssVerify_3`) runs 40 turns over the digest at `440`: turn `j` stores the digits `2 j`,
+`b7` (`.LXmssVerify_3`) runs 40 turns over the digest at `432`: turn `j` stores the digits `2 j`,
 `2 j + 1` of `digits` at `2736 + 2 j` (`AtDigits`, `loop_step`), and after the last the machine is
 at `b8` with the 80 digits at `2736` (`loop_run`).
 -/
@@ -17,14 +17,14 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 @[expose] public section
 
 /-- **At turn `j` of the digits' loop**: the frame, the key and the signature, the digest at
-`440`, `be32(e)` at `12`, the leaf index at `276`, the first `2 j` digits at `2736`; RSI `2 j`, RDX
-`4 j`, R15 `P`'s address. -/
+`432`, `be32(e)` at `12`, the first `2 j` digits at `2736`; RSI `2 j`, RDX `4 j`, R15 `P`'s
+address. -/
 def AtDigits [Labels] (r : Run) (j : Nat) (m : MachineData) : Prop :=
-  r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 440) r.digest ∧
-    BytesAt m.dmem (r.off 12) (be32 r.e) ∧ BytesAt m.dmem (r.off 276) (u32Bytes r.e) ∧
+  r.Frame m ∧ r.Inputs m ∧ BytesAt m.dmem (r.off 432) r.digest ∧
+    BytesAt m.dmem (r.off 12) (be32 r.e) ∧
     BytesAt m.dmem (r.off 2736) (digitsPre r.digest (2 * j)) ∧
     Run.RegIs m .rsi (BitVec.ofNat 64 (2 * j)) ∧ Run.RegIs m .rdx (BitVec.ofNat 64 (4 * j)) ∧
-    Run.RegIs m .r15 (r.off 180)
+    Run.RegIs m .r15 (r.off 172)
 
 end
 
@@ -39,10 +39,10 @@ theorem ofInt_ofBytes_single (b : UInt8) : BitVec.ofInt 64 (Int.ofBytes [b]) = B
   rw [Sym.ofBytes_natCast, natOfBytes_eq_leNat, BitVec.ofInt_natCast]
   simp [leNat]
 
-/-- **The digest's byte `i`**, loaded from `440 + i`. -/
+/-- **The digest's byte `i`**, loaded from `432 + i`. -/
 theorem load_digest_byte [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
-    (ret : BitVec 64) (hD : BytesAt m.dmem (r.off 440) r.digest) {i : Nat} (hi : i < 32) :
-    (r.env m vars ret).load 0 (440 + i) 1 = BitVec.ofNat 64 (r.digest.getD i 0).toNat := by
+    (ret : BitVec 64) (hD : BytesAt m.dmem (r.off 432) r.digest) {i : Nat} (hi : i < 32) :
+    (r.env m vars ret).load 0 (432 + i) 1 = BitVec.ofNat 64 (r.digest.getD i 0).toNat := by
   have hl := BytesAt.slice hD i 1
   rw [Run.off, addr_add_add] at hl
   have hi' : i < r.digest.length := by rw [length_digest]; exact hi
@@ -58,7 +58,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
     Eventually (step1 Host.exe) (fun st ↦
       st.pc = (if j + 1 = 40 then r.pc b8Offset else r.pc b7Offset) ∧
         AtDigits r (j + 1) st.data) ⟨m, r.pc b7Offset⟩ := by
-  obtain ⟨hF, ⟨hpk, hsig⟩, hD, h12, h276, hX, hsi, hdx, h15⟩ := hA
+  obtain ⟨hF, ⟨hpk, hsig⟩, hD, h12, hX, hsi, hdx, h15⟩ := hA
   have hok := loopOk_all j hj
   unfold loopOk at hok
   rcases hx : exec b7 (loopInit j) with _ | ⟨S, x⟩
@@ -83,7 +83,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
     r.bytesAt_kept (m := m) (m' := st.data) hpre hm' hwf (o := o) (bs := bs) ho hb hn
   -- The two digits the turn stores.
   have hb := load_digest_byte r (fun _ ↦ 0) 0 hD (i := j / 2) (by omega)
-  rw [Nat.add_comm 440] at hb
+  rw [Nat.add_comm 432] at hb
   have d0 := frame_write_val hm' (o := 2736 + 2 * j) (n := 1) (by rw [Run.frameRegion_eq]; omega) c0
   have d1 := frame_write_val hm' (o := 2737 + 2 * j) (n := 1) (by rw [Run.frameRegion_eq]; omega) c1
   simp only [List.range_one, List.map_cons, List.map_nil] at d0 d1
@@ -102,7 +102,6 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
         (noWriteIn_mono n1 (by omega) (by rw [length_sigMem r]; omega))⟩,
     kept (by rw [length_digest]; omega) hD (noWriteIn_mono n0 (by omega) (by rw [length_digest]; omega)),
     kept (by simp [be32, length_u32Bytes]) h12 (noWriteIn_mono n0 (by omega) (by simp [be32, length_u32Bytes]; omega)),
-    kept (by simp [length_u32Bytes]) h276 (noWriteIn_mono n0 (by omega) (by simp [length_u32Bytes]; omega)),
     hX', ?_, ?_, regIs_reg hm' s15 h15⟩
   · rw [show 2 * (j + 1) = 2 * j + 2 by ring]
     exact regIs_lit hm' ssi
