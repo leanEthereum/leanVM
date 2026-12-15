@@ -5,7 +5,7 @@ public import NativeRustcArm.XmssVerify.Codeword.Digits
 /-!
 # The digits' loop `b6`
 
-The codeword's blocks write only the frame's `WriteArea`: the spill slots `16 .. 464`, the digits'
+The codeword's blocks write only the frame's `WriteArea`: the spill slots `16 .. 448` and `456 .. 464`, the digits'
 copy at `2776` and the digits' buffer at `4456` (`sameOutside_area`), so every other frame fact of
 the machine at `b5` is kept (`bytesAt_area`). `AtDigits r m₀ j` is the state at turn `j` of the
 loop, from the machine `m₀` at `b5`: the frame, the bytes outside the `WriteArea` those of `m₀`, the
@@ -23,7 +23,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVer
 /-- **The bytes the codeword's blocks may write**: the spill slots, the digits' copy and the
 digits' buffer. -/
 def WriteArea (r : Run) (p : BitVec 64) : Prop :=
-  InRange (r.off 16) 448 p ∨ InRange (r.off copyAt) 80 p ∨ InRange (r.off digitsAt) 80 p
+  InRange (r.off 16) 432 p ∨ InRange (r.off 456) 8 p ∨ InRange (r.off copyAt) 80 p ∨ InRange (r.off digitsAt) 80 p
 
 /-- **At `b5`**: the frame, the digest at `6168`, X19 the digest, X23 the digits' buffer `4456`, X27
 `2856`, X24 `6144`. -/
@@ -110,9 +110,10 @@ theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → Bit
       r.off_toNat hpre ha
     unfold WriteArea
     rw [Sym.inRange_iff (by rw [ho (a := 16) (by omega)]; omega),
+      Sym.inRange_iff (by rw [ho (a := 456) (by omega)]; omega),
       Sym.inRange_iff (by rw [ho (a := copyAt) (by decide)]; unfold copyAt; omega),
       Sym.inRange_iff (by rw [ho (a := digitsAt) (by decide)]; unfold digitsAt; omega),
-      ho (a := 16) (by omega), ho (a := copyAt) (by decide), ho (a := digitsAt) (by decide)]
+      ho (a := 16) (by omega), ho (a := 456) (by omega), ho (a := copyAt) (by decide), ho (a := digitsAt) (by decide)]
     simp only [copyAt, digitsAt] at hwr ⊢
     omega
   · rw [hr'] at hr
@@ -121,7 +122,7 @@ theorem sameOutside_area (hpre : r.Pre) {m m' : MachineData} {vars : Nat → Bit
 /-- **A frame fact the codeword's blocks keep**: bytes outside the `WriteArea`. -/
 theorem bytesAt_area (hpre : r.Pre) {m m' : MachineData}
     (hso : SameOutside m.dmem m'.dmem (WriteArea r)) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 6608) (hd : (o + bs.length ≤ 16 ∨ 464 ≤ o) ∧
+    (ho : o + bs.length ≤ 6608) (hd : (o + bs.length ≤ 16 ∨ 448 ≤ o) ∧ (o + bs.length ≤ 456 ∨ 464 ≤ o) ∧
       (o + bs.length ≤ copyAt ∨ copyAt + 80 ≤ o) ∧ (o + bs.length ≤ digitsAt ∨ digitsAt + 80 ≤ o))
     (h : BytesAt m.dmem (r.off o) bs) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -133,9 +134,10 @@ theorem bytesAt_area (hpre : r.Pre) {m m' : MachineData}
     rw [Sym.toNat_add_ofNat _ _ (by rw [hoff (by omega)]; omega), hoff (by omega)]
   unfold WriteArea at hW
   rw [Sym.inRange_iff (by rw [hoff (a := 16) (by omega)]; omega),
+    Sym.inRange_iff (by rw [hoff (a := 456) (by omega)]; omega),
     Sym.inRange_iff (by rw [hoff (a := copyAt) (by decide)]; unfold copyAt; omega),
     Sym.inRange_iff (by rw [hoff (a := digitsAt) (by decide)]; unfold digitsAt; omega),
-    hoff (a := 16) (by omega), hoff (a := copyAt) (by decide), hoff (a := digitsAt) (by decide),
+    hoff (a := 16) (by omega), hoff (a := 456) (by omega), hoff (a := copyAt) (by decide), hoff (a := digitsAt) (by decide),
     hi'] at hW
   simp only [copyAt, digitsAt] at hd hW
   omega
