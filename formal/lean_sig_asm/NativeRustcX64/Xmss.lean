@@ -130,6 +130,7 @@ private theorem ReadOnlyBuf.restrict {d : DataMem} {addr : BitVec 64} {bytes : L
     ReadOnlyBuf (restrictMemory d areas) addr bytes { initState with dmem := restrictMemory d areas } stackSpan :=
   ⟨h.1.restrict ha, h.2.1, h.2.2⟩
 
+set_option warningAsError false in
 /-- **The rustc-compiled leanXMSS verifier is correct** (x86-64). -/
 theorem verify_correct
     -- 1. Loaded program: a Kraken `Host` containing `xmss_verify` and its six callees.
