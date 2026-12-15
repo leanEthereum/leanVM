@@ -148,22 +148,50 @@ The Go, Zig and Nim rows are the test binaries and consumers that `bindings-ci.y
 
 ## Where each check runs
 
-`.github/workflows/sig-asm-proofs.yml` is one job that `lean.yml` calls (job `lean-sig-asm-formalization`, on every push to `main` and on each pull request that changes a file the job reads, as `.github/scripts/affected.py` selects it) and that `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
+Four places run checks: CI (`.github/workflows/sig-asm-proofs.yml`, with `bindings-ci.yml` and `bindings-release.yml`), `formal/check-all.sh elf lean_sig_asm` (local), `run/empirical-check.sh` (which CI and a person run), and a person by hand.
+
+### CI: `sig-asm-proofs.yml`
+
+One job, which `lean.yml` calls (job `lean-sig-asm-formalization`, on every push to `main` and on each pull request that changes a file the job reads, as `.github/scripts/affected.py` selects it) and which `bindings-release.yml` calls (job `elf-verifier`) before any release artifact is built. It runs, in order:
 
 1. `rustc/build.sh --check` (through `.github/actions/proved-assembly`);
 2. the scanner tests `formal/tools/test-statement-scan.sh` and `formal/tools/test-lakefile-scan.sh`, then `escape-scan.py`, `lakefile-scan.py` and `statement-scan.py --codeowners .github/CODEOWNERS formal`;
 3. `formal/tools/test-axiom-footprint.sh` and `formal/tools/test-kernel-replay.sh`;
-4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
-5. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
-6. the axiom footprint of `theorems_hold`, `linkedElfVerifyConfined`, `verifyConfined_iff_verifyCorrect`, `verify_correct` and `verify_confined` on both architectures;
-7. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
-8. `run/empirical-check.sh --callers native,go`: `check-sphincs-bytes-kat`, live snapshots and kernel-checked witnesses for the native library and a Go caller with `assert-proved-entry.sh`, the AArch64 witness, the x86-64 CPU comparisons and fuzzer, the linked-ELF checkers on test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values), `run/test-gates-mutation.sh`, `run/lockstep-arm.sh` with `run-elf-arm`, and `run/kraken-tests.sh`.
+4. `lake build` in `formal/elf` and `formal/lean_sig_asm`, with `SphincsAsmWitness`, `XmssAsmWitness` and the executables, then `lakefile-scan.py` again over the fetched packages;
+5. `check-xmss-bytes-kat`;
+6. the axiom footprint of every declaration of the shared trees and of the end theorems and witnesses of both schemes on both architectures;
+7. `rustc/ingest/wrappers.sh --check` and `rustc/ingest/faithful.sh`;
+8. `run/test-gates-mutation-xmss.sh` and `run/xmss-check.sh`;
+9. `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm`, only when the caller asks (`lean.yml`'s nightly and manual runs);
+10. `run/empirical-check.sh --callers native,go`, skipped when a run that passed had the same inputs (the nightly and the releases always run it);
+11. `run/report.sh`, which writes the trusted surface to the job summary.
 
-`run/empirical-check.sh --callers python,node` (live snapshots of the Python and Node.js extensions) runs only by hand.
+### `run/empirical-check.sh`
+
+The evidence about the machine model and the callers, in this order:
+
+- `check-sphincs-bytes-kat`: the byte model of leanSPHINCS on its known answer and its rejects;
+- live snapshots of a real caller under `gdb` (`capture_live_snapshot.py`), kernel-checked witnesses of `VerifyConfined` on each snapshot and on edge layouts, and `assert-proved-entry.sh`, for the native library and a Go caller (`--callers native,go`; the default adds Python and Node.js);
+- the AArch64 witness on a static ELF with the known answer and edge layouts;
+- `run/diff_kraken_cpu.py` (Kraken's `step1` against the CPU under `ptrace`, for `sphincs_verify` and with `--scheme xmss` for `xmss_verify`), `run/diff_callees_cpu.py` (the cold-path callees) and `run/fuzz_kraken_x64.py` (single instructions on silicon), x86-64 only;
+- `run/lockstep-arm.sh` (Kraken against Unicorn after every instruction) and `run-elf-arm` (concrete runs across the known answer and the rejects), for both schemes;
+- `check-linked-elf-{x64,arm}` on the test binaries, `run/test-check-linked-elf-lean.py`, `run/fuzz-elf-decoders.py`, `run/check-stack-budget.py` (the copies of the stack budget in the bindings' headers and documents against the Lean values) and `run/test-gates-mutation.sh`;
+- `run/kraken-tests.sh`: Kraken's own test modules at the pin.
+
+### `formal/check-all.sh elf lean_sig_asm`
+
+It runs the scanners and the scanner tests of the footprint and the lakefiles, `build.sh --check`, the build with `SphincsAsmWitness`, `XmssAsmWitness` and `check-xmss-bytes-kat`, `wrappers.sh --check`, `faithful.sh`, `run/test-gates-mutation-xmss.sh`, `run/xmss-check.sh`, the axiom footprints and the kernel replay. It does not run `formal/tools/test-statement-scan.sh`, `formal/tools/test-kernel-replay.sh`, `run/empirical-check.sh`, `run/report.sh` or the workflows of the bindings.
+
+### By hand
+
+- `run/empirical-check.sh --callers python,node`: live snapshots of the Python and Node.js extensions, which need `uv`, `node` and built bindings;
+- `run/empirical-check.sh` on a machine without the CI's tools (it needs `gdb`, `clang`, `go`, `python3` with `unicorn` and `capstone`, and a built `liblean_pq_native.so`);
+- `run/diff_kraken_cpu.py` and `run/diff_callees_cpu.py` with another `--undef-seed` or `--tamper-offset` than the suite's, or on another CPU;
+- `run/capture_live_snapshot.py` and `run/elf_witness.py` on a caller that the suite does not build.
+
+### The bindings' workflows
 
 `bindings-ci.yml` runs the three scanners, builds the two checkers of each scheme, runs `build.sh --check`, and checks and runs the binaries of the table above. It does not build the proofs: on a pull request the proofs are the `lean.yml` job's. `bindings-release.yml` builds and checks the proofs through `sig-asm-proofs.yml` first, then checks every Linux artifact that holds the proved code before it publishes. Both build the checkers a second time on an AArch64 runner (`linked-elf-checkers-aarch64.yml`), from the same sources, for their AArch64 jobs: the checkers that run there are that build's.
-
-`formal/check-all.sh elf lean_sig_asm` runs locally steps 1, 2 (without the scanner tests), 4 (without the executables), 5, 6 and 7.
 
 Whether a check is required for a merge, and whether a code-owner review is required, is a repository setting outside this tree.
 
