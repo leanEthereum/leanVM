@@ -136,10 +136,66 @@ theorem toList_bytesVector {n : Nat} {l : List UInt8} (h : n ≤ l.length) :
   have hi : i < l.length := by simp at h2; omega
   simp [bytesVector, List.getD_eq_getElem?_getD, hi]
 
+/-- `Array.ofFn`'s loop, element by element: the entries `acc` holds, then `g`'s. Proved without
+`simp` lemmas or `omega` goals that use choice, which `Array.getElem_ofFn` does: the binding of the
+statement digest rests on `propext` and `Quot.sound` alone. -/
+private theorem ofFn_go_getElem? (g : Nat → UInt8) (n : Nat) :
+    ∀ (i : Nat) (acc : Array UInt8) (h : i ≤ n), acc.size + i = n → ∀ k,
+      (Array.ofFn.go (fun j : Fin n ↦ g j.val) acc i h)[k]? =
+        if k < n then (if k < acc.size then acc[k]? else some (g k)) else none := by
+  intro i
+  induction i with
+  | zero =>
+    intro acc h hs k
+    rw [Array.ofFn.go]
+    rcases Nat.lt_or_ge k n with hk | hk
+    · have h1 : k < acc.size := by omega
+      simp only [hk, h1, ↓reduceIte]
+    · have h1 : ¬ k < n := by omega
+      simp only [h1, ↓reduceIte]
+      exact Array.getElem?_eq_none (by omega)
+  | succ i ih =>
+    intro acc h hs k
+    rw [Array.ofFn.go, ih _ _ (by rw [Array.size_push]; omega)]
+    rcases Nat.lt_or_ge k n with hk | hk
+    · simp only [hk, ↓reduceIte, Array.size_push]
+      rcases Nat.lt_or_ge k acc.size with h1 | h1
+      · have h2 : k < acc.size + 1 := by omega
+        simp only [h1, h2, ↓reduceIte]
+        rw [Array.getElem?_push_lt h1, Array.getElem?_eq_getElem h1]
+      · have h1' : ¬ k < acc.size := by omega
+        simp only [h1', ↓reduceIte]
+        rcases Nat.eq_or_lt_of_le h1 with h3 | h3
+        · have h2 : k < acc.size + 1 := by omega
+          simp only [h2, ↓reduceIte]
+          subst h3
+          rw [Array.getElem?_push_size]
+          congr 2
+          omega
+        · have h2 : ¬ k < acc.size + 1 := by omega
+          simp only [h2, ↓reduceIte]
+    · have h1 : ¬ k < n := by omega
+      simp only [h1, ↓reduceIte]
+
+/-- Entry `k` of `bytesVector n l`, as `getElem_ofFn` gives it, without choice. -/
+theorem getElem_bytesVector {n : Nat} (l : List UInt8) {k : Nat} (hk : k < n) :
+    (bytesVector n l)[k] = l.getD k 0 := by
+  have h := ofFn_go_getElem? (fun i ↦ l.getD i 0) n n (Array.emptyWithCapacity n) (Nat.le_refl n)
+    (Nat.zero_add n) k
+  have hz : ¬ k < (Array.emptyWithCapacity (α := UInt8) n).size := Nat.not_lt_zero k
+  have h2 : (bytesVector n l).toArray[k]? = some (l.getD k 0) := by
+    show (Array.ofFn.go (fun j : Fin n ↦ l.getD j.val 0) (Array.emptyWithCapacity n) n
+      (Nat.le_refl n))[k]? = _
+    rw [h]
+    simp only [hk, hz, ↓reduceIte]
+  rw [Vector.getElem?_toArray, Vector.getElem?_eq_getElem hk] at h2
+  exact Option.some.inj h2
+
 /-- A vector's bytes read back. -/
 theorem bytesVector_toList {n : Nat} (v : Vector UInt8 n) : bytesVector n v.toList = v := by
-  ext i hi
-  simp [bytesVector, List.getD_eq_getElem?_getD]
+  refine Vector.ext fun i hi ↦ ?_
+  rw [getElem_bytesVector _ hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega)]
+  simp
 
 private theorem length_key (k : Vector UInt8 40) : k.toList.length = 40 := by simp
 
@@ -161,8 +217,8 @@ theorem LeanXmssClaim.ofBytes_bytes (c : LeanXmssClaim) : LeanXmssClaim.ofBytes 
   refine ⟨?_, bytesVector_toList m⟩
   rw [show bytesVector 40 (k.toList ++ m.toList) = bytesVector 40 k.toList from
     Vector.ext fun i hi ↦ by
-      simp only [bytesVector, Vector.getElem_ofFn]
-      exact List.getD_append _ _ _ _ (by omega), bytesVector_toList]
+      rw [getElem_bytesVector _ hi, getElem_bytesVector _ hi, List.getD_eq_getElem?_getD,
+        List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)], bytesVector_toList]
 
 theorem LeanXmssClaim.bytes_injective : Function.Injective LeanXmssClaim.bytes := fun c c' h ↦ by
   have e := congrArg LeanXmssClaim.ofBytes h
