@@ -5,11 +5,14 @@ public import NativeRustcX64.XmssVerify.Codeword.Loop
 /-!
 # Region 3: the codeword
 
-From `b6` with the message digest at `1648` (`Run.AtCodeword`): `b6` tests whether the digest is a
-codeword (`eval_cwCond` of its lanes as loaded, `lanes_loads`) and returns 0 through `b78` if not;
-else `b7` stores the digit sum `147` at `160` and starts the loop, the loop `b8` stores the 72
-digits at `1880` (`loop_run`), and `b9` sets the chains' registers, stores the leaf index at
-`336`, and jumps to `b12` with `Run.AtChains` of the codeword (`codeword_spec : CodewordSpec`).
+From `b6` with the message digest at `440` (`Run.AtCodeword`): `b6` clears RSI and RDX, the loop `b7`
+stores the 80 digits at `2736` (`loop_run`), and `b8` sums them (`sum_spec`). `b8` returns 0
+through `b80` if the sum is not `160`; else `b9` copies the digits to `72`, sets the chains'
+registers, and jumps to `b12` with `Run.AtChains` of the codeword (`codeword_spec : CodewordSpec`).
+The frame offsets it touches: the digest at `440` (read), the digits at `2736` (written by `b7`) and
+`72` (written by `b9`), the sum `160` as a word at `640` (written by `b8`, read by the leaf), the
+leaf index at `276` and `be32(e)` at `12` (kept), and spill slots below `1104` that no later region
+reads.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -20,98 +23,111 @@ namespace Codeword
 
 public section
 
-/-- A loaded word's value: the little-endian number of its bytes. -/
-theorem toNat_ofInt_ofBytes_le {bs : List UInt8} (hn : bs.length ≤ 8) :
-    (BitVec.ofInt 64 (Int.ofBytes bs)).toNat = leNat bs := by
-  have := Sym.toNat_ofInt_ofBytes bs hn
-  rw [Sym.ofBytes_natCast, natOfBytes_eq_leNat] at this ⊢
-  exact_mod_cast this
-
-/-- The digest's `n ≤ 8` bytes at `1648 + o`, loaded: their number. -/
-theorem load_digest [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
-    (ret : BitVec 64) (hD : BytesAt m.dmem (r.off 1648) r.digest) {o n : Nat} (hn : n ≤ 8)
-    (ho : o + n ≤ 32) :
-    ((r.env m vars ret).load 0 (1648 + o) n).toNat = leNat r.digest / 256 ^ o % 256 ^ n := by
-  have hl := BytesAt.slice hD o n
+/-- **A byte of a run of bytes**, loaded: its number. -/
+theorem load_byte [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
+    (ret : BitVec 64) {o : Nat} {L : List UInt8} (hL : BytesAt m.dmem (r.off o) L) {i : Nat}
+    (hi : i < L.length) :
+    (r.env m vars ret).load 0 (o + i) 1 = BitVec.ofNat 64 (L.getD i 0).toNat := by
+  have hl := BytesAt.slice hL i 1
   rw [Run.off, addr_add_add] at hl
-  rw [Env.load_of_bytesAt (by simp [length_digest]; omega) hl, toNat_ofInt_ofBytes_le (by simp; omega),
-    leNat_take, leNat_drop _ (by rw [length_digest]; omega)]
+  rw [List.drop_eq_getElem_cons hi, List.take_succ_cons, List.take_zero] at hl
+  rw [Env.load_of_bytesAt (n := 1) (bs := [L[i]]) rfl hl, ofInt_ofBytes_single,
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
 
-/-- **The digest's lanes** are the words loaded from `1648` and `1656`, and the 4 bytes at `1664`
-shifted left by 48. -/
-theorem lanes_loads [Labels] (r : Run) {m : MachineData} (vars : Nat → BitVec 64)
-    (ret : BitVec 64) (hD : BytesAt m.dmem (r.off 1648) r.digest) :
-    ∃ a b c, valueLanes r.digest = [a, b, c] ∧
-      a.toBitVec = (Sym.load 0 1648 8).eval (r.env m vars ret) ∧
-      b.toBitVec = (Sym.load 0 1656 8).eval (r.env m vars ret) ∧
-      (c <<< 48).toBitVec = (Sym.load 0 1664 4).eval (r.env m vars ret) <<< 48 := by
-  have h0 := load_digest r vars ret hD (o := 0) (n := 8) (by omega) (by omega)
-  have h1 := load_digest r vars ret hD (o := 8) (n := 8) (by omega) (by omega)
-  have h2 := load_digest r vars ret hD (o := 16) (n := 4) (by omega) (by omega)
-  have hb : ∀ k ≤ 24, leNat (((r.digest.take 18 ++ List.replicate 6 0).drop k).take 8) =
-      leNat r.digest % 256 ^ 18 / 256 ^ k % 256 ^ 8 := fun k hk ↦ by
-    have hl : (r.digest.take 18 ++ List.replicate 6 (0 : UInt8)).length = 24 := by
-      simp [length_digest]
-    rw [leNat_take, leNat_drop _ (by omega), leNat_append, leNat_take,
-      show leNat (List.replicate 6 (0 : UInt8)) = 0 from rfl, Nat.mul_zero, Nat.add_zero]
-  refine ⟨_, _, _, rfl, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq
-  · rw [UInt64.toNat_toBitVec]
-    dsimp only
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', hb (8 * 0) (by omega)]
-    show _ = ((r.env m vars ret).load 0 (1648 + 0) 8).toNat
-    rw [h0]
-    norm_num
-  · rw [UInt64.toNat_toBitVec]
-    dsimp only
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', hb (8 * 1) (by omega)]
-    show _ = ((r.env m vars ret).load 0 (1648 + 8) 8).toNat
-    rw [h1]
-    norm_num
-    omega
-  · rw [UInt64.toNat_toBitVec, UInt64.toNat_shiftLeft]
-    dsimp only
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat', hb (8 * 2) (by omega), BitVec.toNat_shiftLeft]
-    show _ = ((r.env m vars ret).load 0 (1648 + 16) 4).toNat <<< 48 % 2 ^ 64
-    rw [h2]
-    norm_num
-    simp only [Nat.shiftLeft_eq]
-    omega
+/-- **Bytes from their places**: the list's byte `i` is at the offset `o + i`. -/
+theorem bytesAt_of_each {d : DataMem} {a : BitVec 64} {L : List UInt8}
+    (h : ∀ i (hi : i < L.length), BytesAt d (a + BitVec.ofNat 64 i) [L[i]]) : BytesAt d a L := by
+  intro i hi
+  have := h i hi 0 (by simp)
+  simpa using this
 
 variable [Host]
 
-/-- **`b9`**: from the loop's end, the chains' registers, the leaf index at `336`, and the jump
-to `b12`, with the digits at `1880`. -/
-theorem b9_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {m : MachineData}
-    (hA : AtDigits r 36 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b12Offset ∧
-      r.AtChains (digits r.digest) st.data) ⟨m, r.pc b9Offset⟩ := by
-  obtain ⟨hF, hI, _, h92, h160, hX, _, _, hbp, h15⟩ := hA
-  have hok := b9Ok_eq
-  unfold b9Ok at hok
-  rcases hx : exec b9 (Run.frameState []) with _ | ⟨S, x'⟩
+/-- **`b8` and `b9`**: from the loop's end, the sum of the digits `160` or the failing return;
+else the digits copied to `72`, the chains' registers, and the jump to `b12`. -/
+theorem sum_spec (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {m : MachineData}
+    (hA : AtDigits r 40 m) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (codeword r.digest = none ∧ r.Done false st) ∨
+        ∃ x, codeword r.digest = some x ∧ st.pc = r.pc b12Offset ∧ r.AtChains x st.data)
+      ⟨m, r.pc b8Offset⟩ := by
+  obtain ⟨hF, hI, _, h12, h276, hX, _, _, h15⟩ := hA
+  replace hX : BytesAt m.dmem (r.off 2736) (digitsPre r.digest 80) := hX
+  have hok := sumOk_eq
+  unfold sumOk at hok
+  rcases hx : exec b8 (Run.frameState []) with _ | ⟨S, x⟩
   · rw [hx] at hok
     exact absurd hok Bool.false_ne_true
   rw [hx] at hok
-  simp only [Bool.and_eq_true, beq_iff_eq, and_assoc] at hok
-  obtain ⟨rfl, sax, s13, s12, sbp, s15, ssp, hfw, c336, n0, n1⟩ := hok
+  dsimp only at hok
+  rcases hr : S.reg .r14 with _ | t
+  · rw [hr] at hok
+    exact absurd hok Bool.false_ne_true
+  rw [hr] at hok
+  dsimp only at hok
+  rcases hl : sumLeaves t with _ | ks
+  · rw [hl] at hok
+    simp at hok
+  rw [hl] at hok
+  dsimp only at hok
+  rcases hx2 : exec b9 S with _ | ⟨S', x'⟩
+  · rw [hx2] at hok
+    simp at hok
+  rw [hx2] at hok
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, and_assoc] at hok
+  obtain ⟨hperm, rfl, ssp, hfw, c640, rfl, sax, s13, s12, sbp, ssp', kp, hfw', cd, c640', n0, n1, n2,
+    n3⟩ := hok
+  simp only [Codeword.keeps, List.all_cons, List.all_nil, Bool.and_true, beq_iff_eq] at kp
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
     (bounds := []) (aliases := []) trivial trivial trivial trivial
-  refine blk r hp b9_in_code (List.cons_ne_nil _ _) hx hwf (fun _ h ↦ by cases h) hm
-    fun st hm' hpc ↦ .done _ ⟨hpc.trans (labelAt r hp b12_in_code (l := label_7) rfl), ?_⟩
-  have kept := fun {o : Nat} {bs : List UInt8} ho hb hn ↦
-    r.bytesAt_kept (m := m) (m' := st.data) hpre hm' hwf (o := o) (bs := bs) ho hb hn
-  rw [digits_eq] at ⊢
-  exact ⟨length_digitsPre _ _, Run.Frame.of_match r hpre hF hm' hwf ssp hfw,
-    ⟨kept (by rw [r.hpk]; omega) hI.1 (noWriteIn_mono n0 (by omega) (by rw [r.hpk]; omega)),
-      kept (by rw [length_sigMem r]; omega) hI.2
-        (noWriteIn_mono n1 (by omega) (by rw [length_sigMem r]; omega))⟩,
-    ⟨regIs_reg hm' sbp hbp,
-      kept (by simp [length_u32Bytes]) h160 (noWriteIn_mono n0 (by omega) (by simp [length_u32Bytes])),
-      frame_write_word hm' (by rw [Run.frameRegion_eq]; omega) c336 h15⟩,
-    kept (by simp [be32, length_u32Bytes]) h92 (noWriteIn_mono n0 (by omega) (by simp [be32, length_u32Bytes])),
-    kept (by rw [length_digitsPre]; omega) hX (noWriteIn_mono n1 (by omega) (by rw [length_digitsPre]; omega)),
-    regIs_lit hm' sax, regIs_ptr hm' s13, regIs_label hm' s12⟩
+  have hL : (digitsPre r.digest 80).length = 80 := length_digitsPre _ _
+  have hb : ∀ i < 80, ((r.env m (fun _ ↦ 0) 0)).load 0 (2736 + i) 1 =
+      BitVec.ofNat 64 ((digitsPre r.digest 80).getD i 0).toNat := fun i hi ↦
+    load_byte r (fun _ ↦ 0) 0 hX (by omega)
+  have ht := eval_sumTree (r.env m (fun _ ↦ 0) 0) _ hL hl hperm hb
+  refine blk r hp b8_in_code (List.cons_ne_nil _ _) hx hwf (fun _ h ↦ by cases h) hm
+    fun st1 hm1 hpc1 ↦ ?_
+  have hc := pc_cond hpc1
+  rw [eval_sumCond _ _ hL ht, b8_next] at hc
+  by_cases hs : ((digitsPre r.digest 80).map UInt8.toNat).sum == 160
+  · -- The sum is 160: `b9`.
+    rw [hs] at hc
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc
+    refine pc_at hc (blk r hp b9_in_code (List.cons_ne_nil _ _) hx2 hwf (fun _ h ↦ by cases h) hm1
+      fun st hm2 hpc2 ↦ .done _ (.inr ⟨digitsPre r.digest 80, ?_, ?_, ?_⟩))
+    · simp [codeword, digits_eq, hs]
+    · exact hpc2.trans (labelAt r hp b12_in_code (l := label_7) rfl)
+    · have kept := fun {o : Nat} {bs : List UInt8} ho hb hn ↦
+        r.bytesAt_kept (m := m) (m' := st.data) hpre hm2 hwf (o := o) (bs := bs) ho hb hn
+      refine ⟨hL, Run.Frame.of_match r hpre hF hm2 hwf ssp' hfw',
+        ⟨kept (by rw [r.hpk]; omega) hI.1 (noWriteIn_mono n2 (by omega) (by rw [r.hpk])),
+          kept (by rw [length_sigMem r]; omega) hI.2
+            (noWriteIn_mono n3 (by omega) (by rw [length_sigMem r]))⟩,
+        ⟨?_, kept (by simp [length_u32Bytes]) h276 (noWriteIn_mono n1 (by omega) (by simp [length_u32Bytes]))⟩,
+        kept (by simp [be32, length_u32Bytes]) h12 (noWriteIn_mono n0 (by omega) (by simp [be32, length_u32Bytes])),
+        ?_, regIs_lit hm2 sax, regIs_ptr hm2 s13, regIs_label hm2 s12, regIs_label hm2 sbp,
+        regIs_reg hm2 kp h15⟩
+      · refine frame_write_word hm2 (by rw [Run.frameRegion_eq]; omega) c640' (w := 160) ?_
+        rw [ht, (beq_iff_eq.mp hs)]
+        rfl
+      · refine bytesAt_of_each fun i hi ↦ ?_
+        rw [Run.off_add]
+        have hi' : i < 80 := by rw [hL] at hi; exact hi
+        have hw := frame_write_val hm2 (o := 72 + i) (n := 1) (by rw [Run.frameRegion_eq]; omega)
+          (cd i hi')
+        simp only [List.range_one, List.map_cons, List.map_nil] at hw
+        rw [byteOf_trunc _ _ (hb i hi')] at hw
+        convert hw using 3
+        simp [List.getD_eq_getElem?_getD, hi]
+  · -- Not 160: the failing return.
+    have hs' : (((digitsPre r.digest 80).map UInt8.toNat).sum == 160) = false := by simpa using hs
+    rw [hs'] at hc
+    simp only [Bool.not_false, ↓reduceIte] at hc
+    rw [labelAt r hp b80_in_code (l := label_25) rfl] at hc
+    refine pc_at hc (Eventually.mono (fail_return r hp hpre st1.data
+      (Run.Frame.of_match r hpre hF hm1 hwf ssp hfw)) fun st h ↦ .inl ⟨?_, h⟩)
+    simp [codeword, digits_eq, hs']
 
 end
 
@@ -121,73 +137,44 @@ public section
 
 variable [Host]
 
-/-- **Region 3, the codeword** (`CodewordSpec`): from `b6` with the message digest at `1648`, the
-machine returns 0 if the digest is not a codeword, else reaches the chains at `b12` with its
-digits at `1880`. -/
+/-- **Region 3, the codeword** (`CodewordSpec`): from `b6` with the message digest at `440`, the
+machine returns 0 if the digits' sum is not `160`, else reaches the chains at `b12` with the digits
+at `72`. -/
 theorem codeword_spec : CodewordSpec := by
   intro r hp _ hpre m hA
-  obtain ⟨hF, hI, hD, h92, hbp, h15⟩ := hA
-  obtain ⟨a, b, c, hL, ha, hb, hc⟩ := lanes_loads r (fun _ ↦ 0) 0 hD
-  have hok := headOk_eq
-  unfold headOk at hok
+  obtain ⟨hF, hI, hD, h12, h276, h15⟩ := hA
+  have hok := b6Ok_eq
+  unfold b6Ok at hok
   rcases hx : exec b6 (Run.frameState []) with _ | ⟨S, x⟩
   · rw [hx] at hok
     exact absurd hok Bool.false_ne_true
   rw [hx] at hok
-  dsimp only at hok
-  rcases hx2 : exec b7 S with _ | ⟨S2, x2⟩
-  · rw [hx2] at hok
-    simp at hok
-  rw [hx2] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, and_assoc] at hok
-  obtain ⟨rfl, smem, ssp, rfl, smem2, ssp2, sdx, ssi, sbp, s15⟩ := hok
+  obtain ⟨rfl, smem, ssi, sdx, ssp, kp⟩ := hok
+  simp only [Codeword.keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at kp
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, s15⟩ := kp
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])
     (bounds := []) (aliases := []) trivial trivial trivial trivial
   refine blk r hp b6_in_code (List.cons_ne_nil _ _) hx hwf (fun _ h ↦ by cases h) hm
     fun st1 hm1 hpc1 ↦ ?_
-  -- `b6`: the test.
-  have hc1 := pc_cond hpc1
-  rw [eval_cwCond _ _ _ _ ha hb hc, ← hL, b6_next] at hc1
-  cases hcw : isCodeword (valueLanes r.digest)
-  · rw [hcw] at hc1
-    simp only [Bool.not_false, ↓reduceIte] at hc1
-    rw [labelAt r hp b78_in_code (l := label_25) rfl] at hc1
-    refine pc_at hc1 (Eventually.mono (fail_return r hp hpre st1.data
-      (Run.Frame.of_match r hpre hF hm1 hwf ssp (by simp [Run.frameWrites, smem])))
-      fun st h ↦ .inl ⟨?_, h⟩)
-    simp only [codeword, hcw, Bool.false_eq_true, ↓reduceIte]
-  rw [hcw] at hc1
-  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hc1
-  -- `b7`: the sum stored, the loop's start.
-  refine Sym.exec_at (b7_in_code.trans hp.1 (List.cons_ne_nil _ _)) hx2 hwf
-    (fun _ h ↦ by cases h) hc1 hm1 fun st2 hm2 hpc2 ↦ ?_
-  simp only [PcOk] at hpc2
-  rw [Nat.add_assoc, b7_next] at hpc2
+  simp only [PcOk] at hpc1
+  rw [b6_next] at hpc1
   have kept := fun {o : Nat} {bs : List UInt8} ho hb hn ↦
-    r.bytesAt_kept (m := m) (m' := st2.data) hpre hm2 hwf (o := o) (bs := bs) ho hb hn
-  have nw : ∀ o n, o + n ≤ 160 ∨ 164 ≤ o → Run.noWriteIn S2 o n = true := fun o n h ↦ by
-    simp only [Run.noWriteIn, smem2, List.all_cons, List.all_nil, Bool.and_true, Bool.or_eq_true,
-      Bool.and_eq_true, beq_self_eq_true, decide_eq_true_eq, true_and]
-    omega
-  have h160 : BytesAt st2.data.dmem (r.off 160) (u32Bytes 147) := by
-    have hw := frame_write_val hm2 (o := 160) (n := 4) (by rw [Run.frameRegion_eq]; omega)
-      (v := .un .trunc .W32 sumS) (by rw [smem2]; decide)
-    rw [sumS, eval_cwVal _ _ _ _ ha hb hc (by rw [← hL]; exact hcw)] at hw
-    exact hw
-  have hA0 : AtDigits r 0 st2.data :=
-    ⟨Run.Frame.of_match r hpre hF hm2 hwf ssp2 (by simp [Run.frameWrites, smem2]),
-      ⟨kept (by rw [r.hpk]; omega) hI.1 (nw _ _ (by rw [r.hpk]; omega)),
-        kept (by rw [length_sigMem r]; omega) hI.2 (nw _ _ (by omega))⟩,
-      kept (by rw [length_digest]; omega) hD (nw _ _ (by omega)),
-      kept (by simp [be32, length_u32Bytes]) h92 (nw _ _ (by simp [be32, length_u32Bytes])),
-      h160, fun _ h ↦ by simp [digitsPre] at h, regIs_lit hm2 ssi, regIs_lit hm2 sdx,
-      regIs_reg hm2 sbp hbp, regIs_reg hm2 s15 h15⟩
-  -- `b8`: the digits; `b9`: the chains' registers.
-  refine pc_at hpc2 (Eventually.bind (loop_run r hp hpre 36 0 rfl (by decide) st2.data hA0)
-    fun st3 ⟨hpc3, hA3⟩ ↦ pc_at hpc3 ?_)
-  exact Eventually.mono (b9_spec r hp hpre hA3) fun st ⟨hpc, hch⟩ ↦
-    .inr ⟨_, by simp only [codeword, hcw, ↓reduceIte], hpc, hch⟩
+    r.bytesAt_kept (m := m) (m' := st1.data) hpre hm1 hwf (o := o) (bs := bs) ho hb hn
+  have nw : ∀ o n, Run.noWriteIn S o n = true := fun o n ↦ by
+    simp [Run.noWriteIn, smem]
+  have hA0 : AtDigits r 0 st1.data :=
+    ⟨Run.Frame.of_match r hpre hF hm1 hwf ssp (by simp [Run.frameWrites, smem]),
+      ⟨kept (by rw [r.hpk]; omega) hI.1 (nw _ _),
+        kept (by rw [length_sigMem r]; omega) hI.2 (nw _ _)⟩,
+      kept (by rw [length_digest]; omega) hD (nw _ _),
+      kept (by simp [be32, length_u32Bytes]) h12 (nw _ _),
+      kept (by simp [length_u32Bytes]) h276 (nw _ _),
+      fun _ h ↦ by simp [digitsPre] at h, regIs_lit hm1 ssi, regIs_lit hm1 sdx,
+      regIs_reg hm1 s15 h15⟩
+  exact pc_at hpc1 (Eventually.bind (loop_run r hp hpre 40 0 rfl (by decide) st1.data hA0)
+    fun st3 ⟨hpc3, hA3⟩ ↦ pc_at hpc3 (sum_spec r hp hpre hA3))
 
 end
 

@@ -1,7 +1,8 @@
 //! The reference implementation's own known answers, <https://github.com/ethereum/lean-xmss>, in
 //! `tests/lean_xmss/reference.hex`: each line a name, a verdict, a leaf index, then a public key, a message and a
-//! signature in hex, or `@base`, an earlier line, and each field's changed bytes as `offset:hex`. Verification runs
-//! without std; signing, from the seeds `[9; 32]` and `[7; 32]` over their pruned ranges, needs it.
+//! signature in hex, or `@base`, an earlier line, and each field's changed bytes as `offset:hex`. The reference's
+//! signature has no leaf index: a case's signature here is its leaf index, little-endian, then those bytes.
+//! Verification runs without std; signing, from the seeds `[9; 32]` and `[7; 32]` over their pruned ranges, needs it.
 
 use super::*;
 
@@ -55,7 +56,7 @@ fn parts(c: &Case) -> (LeanXmssPublicKey, Message, LeanXmssSignature) {
     (
         LeanXmssPublicKey::from_bytes(&pk[..].try_into().unwrap()),
         m[..].try_into().unwrap(),
-        LeanXmssSignature::from_bytes(c.leaf_index, &sig[..].try_into().unwrap()),
+        LeanXmssSignature::from_bytes(&[&c.leaf_index.to_le_bytes()[..], sig].concat().try_into().unwrap()),
     )
 }
 
@@ -69,7 +70,9 @@ fn reference_verdicts() {
         let (pk, message, signature) = parts(c);
         assert_eq!(verify(&pk, &message, &signature), c.accept, "{}", c.name);
         assert_eq!(pk.to_bytes()[..], c.fields[0][..], "{}", c.name);
-        assert_eq!(signature.to_bytes()[..], c.fields[2][..], "{}", c.name);
+        let bytes = signature.to_bytes();
+        assert_eq!(bytes[..LEAF_INDEX_SIZE], c.leaf_index.to_le_bytes(), "{}", c.name);
+        assert_eq!(bytes[LEAF_INDEX_SIZE..], c.fields[2][..], "{}", c.name);
     }
 }
 

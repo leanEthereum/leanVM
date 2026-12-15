@@ -6,14 +6,15 @@ public import Elf.Arm.Sym
 /-!
 # The codeword's blocks, run by the symbolic executor
 
-`b5` loads the digest's three lanes, `A` (`4744`), `B` (`4752`) and the 16 bits at `4760` shifted
-left by 48 (`laneC`), counts their even and odd bits by SWAR popcounts (`countSym`) and branches to
-`b71` unless the even counts plus twice the odd ones are 147 (`testSym`); `b6` stores `e` at `8`
-and sets up the digits' loop; the loop `b7` (`.LXmssVerify_4`) runs 18 turns, turn `j` (X8 the
-frame's `3267 + 4 j`, X9 the digest's byte `4744 + j`, X10 `72 - 4 j`) writing the four digits of
-the digest's byte `j`, its most significant first, at `3264 + 4 j ..` (`loopWrites`, `digitSym`);
-`b8` sets the chains' registers and jumps to `b10`. What each block does is checked by the kernel
-on the executor's literal result (`ok5_true`, `ok6_true`, `loopOk_all`, `ok8_true`).
+With the digest at `6168` (X19) and the digits' buffer `4456` (X23), the codeword is four blocks:
+`b5` zeroes X8; the loop `b6` (`.LXmssVerify_3`) runs 20 turns, turn `j` (X8 `4 j`, X19 the digest's
+byte `6168 + j`) writing the four digits of the digest's byte `j`, its most significant first, at
+`4456 + 4 j ..` (`loopWrites`, `digitSym`); `b7` loads the 80 digits, spilling each to a slot of
+`16 .. 448` and `456 .. 464`, sums them and branches to `b73` (`return 0`) unless the sum is 160; `b8` copies the
+digits to `2776 .. 2856` from the registers and the spilled slots, sets the chains' registers and
+jumps to `b10`. What each block does is checked by the kernel on the executor's literal result
+(`ok5_true`, `loopOk_all`, `ok7_true`, `ok8_true`); the sum's leaves (`leaves`) are the 80 digits'
+loads in some order.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Codeword
@@ -25,78 +26,42 @@ open NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVerify
 -- One declaration at a time, to bound the memory of this module's kernel checks, as the generated modules do (`RustcIngest.Core.sequential`).
 set_option Elab.async false
 
-/-! ## `b5`: the bit counts and the test -/
+/-- The digits' buffer: 80 bytes at `4456`, where the digest's input was. -/
+def digitsAt : Nat := 4456
 
-/-- The end of a popcount from per-byte nibble counts `s`: `((s + (s >> 4)) & 0x0f0f…) · 0x0101…`,
-the sum in the top byte. -/
-def sumSym (s : Sym) : Sym :=
-  .bin .mul .W64 (.bin .and .W64 (.bin .add .W64 s (.un (.shift .LSR 4) .W64 s))
-    (.lit 0x0f0f0f0f0f0f0f0f)) (.lit 0x0101010101010101)
+/-- The digest: 32 bytes at `6168`. -/
+def digestAt : Nat := 6168
 
-/-- The per-nibble counts of `x`'s even bits: `(x & 0x1111…) + ((x >> 2) & 0x1111…)`. -/
-def lowSym (x : Sym) : Sym :=
-  .bin .add .W64 (.bin .and .W64 x (.lit 0x1111111111111111))
-    (.bin .and .W64 (.un (.ubfm 2 63) .W64 x) (.lit 0x1111111111111111))
+/-- The digits' copy the chains read: 80 bytes at `2776`. -/
+def copyAt : Nat := 2776
 
-/-- The per-nibble counts of the per-pair counts `a`: `(a & 0x3333…) + ((a >> 2) & 0x3333…)`. -/
-def pairsSym (a : Sym) : Sym :=
-  .bin .add .W64 (.bin .and .W64 a (.lit 0x3333333333333333))
-    (.bin .and .W64 (.un (.ubfm 2 63) .W64 a) (.lit 0x3333333333333333))
+/-- The registers the codeword keeps: X29 the saved registers' address, X23 the digits' buffer, X27
+`2856`, X24 `6144`. -/
+def keptRegs : List (XReg × Sym) :=
+  [(.X29, .ptr 0 6512), (.X23, .ptr 0 digitsAt), (.X27, .ptr 0 2856), (.X24, .ptr 0 6144)]
 
-/-- The per-nibble counts of `x`'s odd bits: `a = (x & 0xaaaa…) - ((x & 0xaaaa…) >> 1)`, then
-`pairsSym a`. -/
-def highSym (x : Sym) : Sym :=
-  pairsSym (.bin .sub .W64 (.bin .and .W64 x (.lit 0xaaaaaaaaaaaaaaaa))
-    (.un (.shift .LSR 1) .W64 (.bin .and .W64 x (.lit 0xaaaaaaaaaaaaaaaa))))
+/-- The frame's state at the codeword: the registers `extra` and `keptRegs`. -/
+def frameS (extra : List (XReg × Sym)) : SState := init [(6608, true)] (.ptr 0 0) (extra ++ keptRegs)
 
-/-- The per-nibble counts of `x`'s bits under the mask `c`: `y = x & c`,
-`a = y - ((y >> 1) & 0x5555…)`, then `pairsSym a`. -/
-def maskedSym (c : Nat) (x : Sym) : Sym :=
-  pairsSym (.bin .sub .W64 (.bin .and .W64 x (.lit c))
-    (.bin .and .W64 (.un (.ubfm 1 63) .W64 (.bin .and .W64 x (.lit c))) (.lit 0x5555555555555555)))
+/-- **The writes of a state are in the `WriteArea`**: the frame's slots `16 .. 448` and `456 .. 464`, the digits' copy
+and the digits' buffer. -/
+def inArea (S : SState) : Bool :=
+  S.mem.all fun w ↦ w.r == 0 && ((16 ≤ w.off && w.off + w.n ≤ 448) ||
+    (456 ≤ w.off && w.off + w.n ≤ 464) || (copyAt ≤ w.off && w.off + w.n ≤ copyAt + 80) || (digitsAt ≤ w.off && w.off + w.n ≤ digitsAt + 80))
 
-/-- The third lane: the digest's 16 bits at `4760` shifted left by 48. -/
-def laneC : Sym := .un (.ubfm 16 15) .W64 (.load 0 4760 2)
+/-! ## `b5`: the loop's start -/
 
-/-- A count of the three lanes: `f` of `A` (`4744`) and `B` (`4752`), `g` of `laneC`. -/
-def countSym (f g : Sym → Sym) : Sym :=
-  .bin .add .W64 (.bin .add .W64 (.un (.ubfm 56 63) .W64 (sumSym (f (.load 0 4752 8))))
-      (.un (.shift .LSR 56) .W64 (sumSym (f (.load 0 4744 8)))))
-    (.un (.shift .LSR 56) .W64 (sumSym (g laneC)))
-
-/-- `b5`'s branch to `b71`: the even bits' count plus twice the odd bits' is not 147. -/
-def testSym : SBool :=
-  .not (.cmp .eq .W32 (.bin .add .W32 (countSym lowSym (maskedSym 0x5555555555555555))
-    (.un (.shift .LSL 1) .W32 (countSym highSym (maskedSym 0xaaaaaaaaaaaaaaaa)))) (.lit 147))
-
-/-- The frame's state, X29 its saved registers' address. -/
-def frameS : SState := init [(5184, true)] (.ptr 0 0) [(.X29, .ptr 0 5088)]
-
-/-- `b5`: the test, no write, X23, X25, X28 kept. -/
+/-- `b5`: X8 `0`, no write, the registers kept. -/
 def ok5 : Bool :=
-  match exec b5 frameS with
-  | some (S, x) => x == .cond testSym label_47 && S.mem.isEmpty && S.sp == .ptr 0 0 &&
-      S.reg .X29 == some (.ptr 0 5088) &&
-      [XReg.X23, .X25, .X28].all (fun y ↦ S.reg y == some (.reg y))
+  match exec b5 (frameS [(.X19, .ptr 0 digestAt)]) with
+  | some (S, x) => x == .fall && S.mem.isEmpty && S.sp == .ptr 0 0 && S.reg .X8 == some (.lit 0) &&
+      S.reg .X19 == some (.ptr 0 digestAt) &&
+      keptRegs.all (fun p ↦ S.reg p.1 == some p.2)
   | none => false
 
 theorem ok5_true : ok5 = true := by decide +kernel
 
-/-! ## `b6`: `e`, the loop's registers -/
-
-/-- `b6`: X25 stored at `8`, X8 `(base + 3264) | 3`, X9 `base + 4744`, X10 `72`, X23, X28 kept. -/
-def ok6 : Bool :=
-  match exec b6 frameS with
-  | some (S, x) => x == .fall && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 5088) &&
-      covers S.mem 0 8 8 (.reg .X25) && Run.noWriteIn S 16 5168 && Run.frameWrites S &&
-      S.reg .X8 == some (.bin .orr .W64 (.ptr 0 3264) (.lit 3)) &&
-      S.reg .X9 == some (.ptr 0 4744) && S.reg .X10 == some (.lit 72) &&
-      [XReg.X23, .X28].all (fun y ↦ S.reg y == some (.reg y))
-  | none => false
-
-theorem ok6_true : ok6 = true := by decide +kernel
-
-/-! ## `b7`: the digits' loop -/
+/-! ## `b6`: the digits' loop -/
 
 /-- Digit `t` of the byte `b`, its most significant first, as the loop computes it. -/
 def digitSym (t : Nat) (b : Sym) : Sym :=
@@ -108,42 +73,84 @@ def digitSym (t : Nat) (b : Sym) : Sym :=
 
 /-- Turn `j`'s writes: the digits `4 j + 3`, `4 j + 2`, `4 j + 1`, `4 j` of the digest's byte `j`. -/
 def loopWrites (j : Nat) : List Write :=
-  (List.range 4).reverse.map fun t ↦ ⟨0, 3264 + 4 * j + t, 1, digitSym t (.load 0 (4744 + j) 1)⟩
+  (List.range 4).reverse.map fun t ↦
+    ⟨0, digitsAt + 4 * j + t, 1, digitSym t (.load 0 (digestAt + j) 1)⟩
 
 /-- Turn `j`'s symbolic state. -/
 def loopInit (j : Nat) : SState :=
-  init [(5184, true)] (.ptr 0 0)
-    [(.X8, .ptr 0 ((3267 + 4 * j : Nat) : Int)), (.X9, .ptr 0 ((4744 + j : Nat) : Int)),
-      (.X10, .lit (72 - 4 * j)), (.X29, .ptr 0 5088)]
+  frameS [(.X8, .lit (4 * j)), (.X19, .ptr 0 ((digestAt + j : Nat) : Int))]
 
-/-- Turn `j` as the executor runs it: back to the loop's head unless last, X8, X9, X10 on, X23,
-X28, X29 and SP kept, the four digits written. -/
+/-- Turn `j` as the executor runs it: back to the loop's head unless last, X8 and X19 on, the
+registers kept, the four digits written. -/
 def loopOk (j : Nat) : Bool :=
-  match exec b7 (loopInit j) with
-  | some (S, x) => x == .cond (.lit (j + 1 != 18)) label_4 &&
-      S.reg .X8 == some (.ptr 0 ((3271 + 4 * j : Nat) : Int)) &&
-      S.reg .X9 == some (.ptr 0 ((4745 + j : Nat) : Int)) &&
-      S.reg .X10 == some (.lit (68 - 4 * j)) &&
-      [XReg.X23, .X28].all (fun y ↦ S.reg y == some (.reg y)) &&
-      S.reg .X29 == some (.ptr 0 5088) && S.sp == .ptr 0 0 && S.mem == loopWrites j &&
-      Run.noWriteIn S 0 (3264 + 4 * j) && Run.noWriteIn S (3268 + 4 * j) (1916 - 4 * j) &&
-      Run.frameWrites S
+  match exec b6 (loopInit j) with
+  | some (S, x) => x == .cond (.lit (j + 1 != 20)) label_3 &&
+      S.reg .X8 == some (.lit (4 * j + 4)) &&
+      S.reg .X19 == some (.ptr 0 ((digestAt + j + 1 : Nat) : Int)) &&
+      keptRegs.all (fun p ↦ S.reg p.1 == some p.2) && S.sp == .ptr 0 0 && S.mem == loopWrites j &&
+      Run.noWriteIn S 0 (digitsAt + 4 * j) && Run.noWriteIn S (digitsAt + 4 * j + 4) (2152 - 4 * j) &&
+      inArea S && Run.frameWrites S
   | none => false
 
-theorem loopOk_all : ∀ j < 18, loopOk j = true := by decide +kernel
+theorem loopOk_all : ∀ j < 20, loopOk j = true := by decide +kernel
 
-/-! ## `b8`: the chains' registers -/
+/-! ## `b7`: the sum of the digits -/
 
-/-- `b8`: no write, X10 the digits, X19 hasher A's buffer, X12 `18`, X26 `136`, X27 `0`, X23, X28
-kept, the jump to `b10`. -/
+/-- The leaves of a sum of 64-bit additions. -/
+def leaves : Sym → List Sym
+  | .bin .add .W64 a b => leaves a ++ leaves b
+  | s => [s]
+
+/-- The loads of the 80 digits. -/
+def digitLoads : List Sym := (List.range 80).map fun i ↦ .load 0 (digitsAt + i) 1
+
+/-- `b7`: the sum of the 80 digits' loads, in some order, against `160`, to `b73`; the writes
+the 80 digits' spills, in `16 .. 448` and `456 .. 464`. -/
+def ok7 : Bool :=
+  match exec b7 (frameS []) with
+  | some (S, .cond (.not (.cmp .eq .W64 t (.lit 160))) l) =>
+      l == label_49 && (leaves t).isPerm digitLoads && S.sp == .ptr 0 0 &&
+      S.reg .X29 == some (.ptr 0 6512) && inArea S && Run.frameWrites S
+  | _ => false
+
+theorem ok7_true : ok7 = true := by decide +kernel
+
+/-- **What `ok7_true` says**: the sum `t` of the 80 digits' loads, a branch on its being `160`. -/
+theorem ok7_spec : ∃ (S : SState) (t : Sym),
+    exec b7 (frameS []) = some (S, .cond (.not (.cmp .eq .W64 t (.lit 160))) label_49) ∧
+      (leaves t).isPerm digitLoads = true ∧ S.sp = .ptr 0 0 ∧ S.reg .X29 = some (.ptr 0 6512) ∧
+      inArea S = true ∧ Run.frameWrites S = true := by
+  have h := ok7_true
+  unfold ok7 at h
+  split at h
+  · rename_i S t l hx
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    obtain ⟨⟨⟨⟨⟨hl, hp⟩, hsp⟩, h29⟩, ha⟩, hf⟩ := h
+    subst hl
+    exact ⟨S, t, hx, hp, hsp, h29, ha, hf⟩
+  · exact absurd h (by simp)
+
+/-! ## `b8`: the digits' copy, the chains' registers -/
+
+/-- The state after `b7` from `frameS`. -/
+def s7 : SState :=
+  match exec b7 (frameS []) with
+  | some (S, _) => S
+  | none => frameS []
+
+/-- `b8` from `b7`'s state: the 80 digits at `2776` (`copyAt`) the loads of the digits' buffer, the
+other writes in `16 .. 448` and `456 .. 464`; X10 the copy, X12 `20`, X20 `3056`, X21 `472`, X25 `136`, X27 `2856`,
+X28 `0`, X24 `6144`, X29 the saved registers; the jump to `b10`. -/
 def ok8 : Bool :=
-  match exec b8 frameS with
-  | some (S, x) => x == .jump label_7 && S.mem.isEmpty && S.sp == .ptr 0 0 &&
-      S.reg .X29 == some (.ptr 0 5088) &&
-      S.reg .X10 == some (.ptr 0 3264) && S.reg .X19 == some (.ptr 0 2168) &&
-      S.reg .X12 == some (.lit 18) && S.reg .X26 == some (.lit 136) &&
-      S.reg .X27 == some (.lit 0) &&
-      [XReg.X23, .X28].all (fun y ↦ S.reg y == some (.reg y))
+  match exec b8 s7 with
+  | some (S, x) => x == .jump label_7 && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 6512) &&
+      S.reg .X10 == some (.ptr 0 copyAt) && S.reg .X12 == some (.lit 20) &&
+      S.reg .X20 == some (.ptr 0 3056) && S.reg .X21 == some (.ptr 0 472) &&
+      S.reg .X25 == some (.lit 136) && S.reg .X27 == some (.ptr 0 2856) &&
+      S.reg .X28 == some (.lit 0) && S.reg .X24 == some (.ptr 0 6144) && inArea S &&
+      (List.range 80).all (fun i ↦
+        findWrite 0 (copyAt + i) S.mem == some (.load 0 (digitsAt + i) 1, 0)) &&
+      Run.frameWrites S
   | none => false
 
 theorem ok8_true : ok8 = true := by decide +kernel

@@ -85,7 +85,7 @@ void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
  *
  * On Linux x86-64 and AArch64 the call runs the proved leanXMSS verifier, under the three premises
  * on the input buffers that lpq_sphincs_verify states below. There the proved wrapper uses
- * wrapperStackSize bytes of stack below its entry stack pointer: @XX@ on x86-64 and @XA@ on AArch64
+ * wrapperStackSize bytes of stack below its entry stack pointer: 7344 on x86-64 and 7216 on AArch64
  * (formal/lean_sig_asm/XmssAsm/Statement/{X64,Arm}.lean). A caller on a custom stack reserves that,
  * plus on x86-64 the 8-byte return address slot, plus headroom for its own frames and this
  * library's Rust frames between the call and the wrapper.

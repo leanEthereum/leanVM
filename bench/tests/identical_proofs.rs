@@ -47,11 +47,7 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
-    let forged = vec![(
-        *pk,
-        *message,
-        lean_xmss::LeanXmssSignature::from_bytes(signature.leaf_index(), &bytes),
-    )];
+    let forged = vec![(*pk, *message, lean_xmss::LeanXmssSignature::from_bytes(&bytes))];
     let refusal = aggregate(&[], forged, vec![], None, 1).err();
     (
         [left, right, mixed, node, top].map(|(_, proof)| proof.to_bytes()),
