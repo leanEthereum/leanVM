@@ -47,7 +47,7 @@ theorem fold_from (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) (leaf : L
     rcases hst with ⟨hlt, -⟩ | ⟨-, hpc', hC⟩
     · omega
     · rw [foldUpTo_succ]
-      exact pc_at hpc' (cmp_from hp hpre _ 18 0 rfl st'.data hC fun _ h ↦ absurd h (by omega))
+      exact pc_at hpc' (cmp_from hp hpre _ 20 0 rfl st'.data hC fun _ h ↦ absurd h (by omega))
   | succ n ih =>
     intro z hz m h
     refine Eventually.bind (level hp hc hpre h) fun st ⟨hpc, hN⟩ ↦ pc_at hpc ?_
