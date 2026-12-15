@@ -58,7 +58,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_setup(0), OK);
             lpq_set_low_memory(0);
             assert_eq!(lpq_protocol_version(), lean_pq::PROTOCOL_VERSION);
-            lpq_abi_2();
+            lpq_abi_3();
             let message = [42u8; 40];
             let other = [43u8; 40];
 
@@ -110,19 +110,22 @@ fn native_abi_signs_verifies_and_aggregates() {
             );
             let xmss_sig = take(buffer);
             assert_eq!(xmss_sig.len(), lean_pq::xmss::SIGNATURE_LEN);
-            // The signature verifies at its leaf index only, beside its bytes.
-            for (signed, leaf_index, expected) in
-                [(&message, 5, OK), (&other, 5, ERROR), (&message, 6, ERROR)]
-            {
+            // The signature verifies at its leaf index only, which its first bytes hold.
+            let mut moved = xmss_sig.clone();
+            moved[..4].copy_from_slice(&6u32.to_le_bytes());
+            for (signed, signature, expected) in [
+                (&message, &xmss_sig, OK),
+                (&other, &xmss_sig, ERROR),
+                (&message, &moved, ERROR),
+            ] {
                 assert_eq!(
                     lpq_xmss_verify(
                         xmss_pk.as_ptr(),
                         xmss_pk.len(),
                         signed.as_ptr(),
                         signed.len(),
-                        leaf_index,
-                        xmss_sig.as_ptr(),
-                        xmss_sig.len()
+                        signature.as_ptr(),
+                        signature.len()
                     ),
                     expected
                 );
@@ -257,7 +260,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             }
 
             // Aggregate one record of each scheme.
-            let xmss_record = [&xmss_pk[..], &message, &5u32.to_le_bytes(), &xmss_sig].concat();
+            let xmss_record = [&xmss_pk[..], &message, &xmss_sig].concat();
             let sphincs_record = [&sphincs_pk[..], &message, &sphincs_sig].concat();
             let mut aggregate = ptr::null_mut();
             assert_eq!(
@@ -406,7 +409,6 @@ fn native_abi_signs_at_the_last_leaf_index() {
                 public_key.len(),
                 message.as_ptr(),
                 message.len(),
-                u32::MAX,
                 signature.as_ptr(),
                 signature.len()
             ),
@@ -416,7 +418,7 @@ fn native_abi_signs_at_the_last_leaf_index() {
     }
 }
 
-// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the record. The
+// The known answer's leaf index needs four bytes and has bit 31 set: it must survive the signature's bytes. The
 // thread has the default stack: aggregation fits the 150 KiB the header states.
 #[test]
 fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
@@ -442,10 +444,9 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
             let signature = take(buffer);
             lpq_xmss_secret_key_destroy(key);
 
-            let record =
-                |leaf: u32| [&public_key[..], &message, &leaf.to_le_bytes(), &signature].concat();
+            let record = [&public_key[..], &message, &signature].concat();
             let mut aggregate = ptr::null_mut();
-            let accepted = record(LEAF);
+            let accepted = record.clone();
             assert_eq!(
                 lpq_aggregate_create(
                     ptr::null(),
@@ -462,7 +463,9 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
 
             // One off, the signature does not verify and aggregation refuses it.
             let mut refused = ptr::null_mut();
-            let off_by_one = record(LEAF + 1);
+            let mut off_by_one = record;
+            let at = public_key.len() + message.len();
+            off_by_one[at..at + 4].copy_from_slice(&(LEAF + 1).to_le_bytes());
             assert_eq!(
                 lpq_aggregate_create(
                     ptr::null(),
@@ -589,11 +592,8 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
     let one: *const u8 = &0u8;
     let null: *const u8 = ptr::null();
     let root = [0u8; lean_pq::vrf::VALUE_LEN];
-    // A leanXMSS record: key, message, leaf index, signature.
-    let record = lean_pq::PUBLIC_KEY_LEN
-        + lean_pq::MESSAGE_LEN
-        + size_of::<lean_pq::xmss::LeafIndex>()
-        + lean_pq::xmss::SIGNATURE_LEN;
+    // A leanXMSS record: key, message, signature.
+    let record = lean_pq::PUBLIC_KEY_LEN + lean_pq::MESSAGE_LEN + lean_pq::xmss::SIGNATURE_LEN;
     unsafe {
         let mut key = ptr::null_mut();
         let mut aggregate = ptr::null_mut();

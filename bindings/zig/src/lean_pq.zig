@@ -6,7 +6,7 @@
 //! messages. Building a key, and each signature, hashes the first `2^10` one-time keys of the top
 //! tree, about 629 thousand Keccak permutations.
 //! Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-//! signature's bytes do not hold its leaf index, which travels beside them. Secret keys, VRF
+//! signature's first four bytes are its leaf index, little-endian. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.
 const std = @import("std");
@@ -17,14 +17,14 @@ const c = @cImport({
 
 comptime {
     // Referenced, so linking another ABI revision fails here.
-    _ = &c.lpq_abi_2;
+    _ = &c.lpq_abi_3;
 }
 
 pub const message_len = 40;
 pub const public_key_len = 40;
 pub const seed_len = 32;
 pub const xmss_secret_key_len = 32;
-pub const xmss_signature_len = 2260;
+pub const xmss_signature_len = 2264;
 pub const sphincs_secret_key_len = 32;
 pub const sphincs_signature_len = 6772;
 pub const vrf_root_len = 36;
@@ -53,12 +53,10 @@ pub const Error = error{
     TooManyChildren,
 };
 
-/// A raw leanXMSS signature input to `Aggregate.create`, with the leaf index it was made at. Its
-/// layout is the native record, which holds the leaf index little-endian.
+/// A raw leanXMSS signature input to `Aggregate.create`. Its layout is the native record.
 pub const XmssSignedMessage = extern struct {
     public_key: PublicKey,
     message: Message,
-    leaf_index: u32,
     signature: XmssSignature,
 };
 
@@ -76,7 +74,6 @@ pub const Claim = extern struct {
 };
 
 comptime {
-    std.debug.assert(@import("builtin").cpu.arch.endian() == .little);
     std.debug.assert(@sizeOf(XmssSignedMessage) == 2344);
     std.debug.assert(@sizeOf(SphincsSignedMessage) == 6852);
     std.debug.assert(@sizeOf(Claim) == 80);
@@ -191,8 +188,8 @@ pub const XmssSecretKey = struct {
         return range;
     }
 
-    /// Never sign two different messages at the same `leaf_index`, which the signature's bytes do
-    /// not hold. `error.NativeFailure` outside the key's range.
+    /// Never sign two different messages at the same `leaf_index`. `error.NativeFailure` outside
+    /// the key's range.
     pub fn sign(self: *const XmssSecretKey, message: Message, leaf_index: u32) Error!XmssSignature {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_sign(self.handle, &message, message.len, leaf_index, &output));
@@ -200,10 +197,9 @@ pub const XmssSecretKey = struct {
     }
 };
 
-/// Returns `error.InvalidSignature` when `signature` is not `public_key`'s signature of `message`
-/// at `leaf_index`.
-pub fn xmssVerify(public_key: PublicKey, message: Message, leaf_index: u32, signature: *const XmssSignature) Error!void {
-    try checkVerification(c.lpq_xmss_verify(&public_key, public_key.len, &message, message.len, leaf_index, signature, signature.len));
+/// Returns `error.InvalidSignature` when `signature` is not `public_key`'s signature of `message`.
+pub fn xmssVerify(public_key: PublicKey, message: Message, signature: *const XmssSignature) Error!void {
+    try checkVerification(c.lpq_xmss_verify(&public_key, public_key.len, &message, message.len, signature, signature.len));
 }
 
 pub const SphincsSecretKey = struct {

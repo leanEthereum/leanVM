@@ -20,7 +20,7 @@ sphincs_key.public_key().verify(&message, &signature)?;
 ```
 
 - Public keys and messages are 40 bytes; secret keys (a seed) are 32.
-- A leanXMSS signature's bytes (`to_bytes()`, 2260) do not hold its leaf index: send the leaf index beside them, and decode with `xmss::Signature::from_bytes(leaf_index, &bytes)`. `leaf_index()` returns it.
+- A leanXMSS signature's bytes (`to_bytes()`, 2264) start with its leaf index, a little-endian `u32`: `xmss::Signature::from_bytes(&bytes)` decodes them and `leaf_index()` returns it.
 - leanXMSS is stateful: a key has `2^32` leaf indices and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.

@@ -4,18 +4,10 @@ export interface Claim {
   message: Buffer
 }
 
-/** A raw leanSPHINCS signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
-export interface SphincsSignedMessage {
+/** A raw signature to aggregate: a 40-byte public key, a 40-byte message, and its signature. */
+export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
-  signature: Buffer
-}
-
-/** A raw leanXMSS signature to aggregate, with the leaf index its bytes do not hold. */
-export interface XmssSignedMessage {
-  publicKey: Buffer
-  message: Buffer
-  leafIndex: number
   signature: Buffer
 }
 
@@ -79,18 +71,12 @@ export declare class XmssSecretKey {
   get firstLeafIndex(): number
   /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
   get lastLeafIndex(): number
-  /**
-   * Resolves to the signature's 2260 bytes, which do not hold `leafIndex`. Rejects if `leafIndex` is outside the
-   * key's range.
-   */
+  /** Resolves to a 2264-byte signature, which starts with `leafIndex`. Rejects if `leafIndex` is outside the key's range. */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-/**
- * Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey` at `leafIndex`, an integer
- * in `[0, 2^32 - 1]`.
- */
-export declare function xmssVerify(publicKey: Buffer, message: Buffer, leafIndex: number, signature: Buffer): void
+/** Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey`. */
+export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
 /**
  * A stateless leanSPHINCS secret key. It signs at most 130,687 messages, deterministically. Building
@@ -175,7 +161,7 @@ export declare class Aggregate {
  */
 export declare function aggregate(input?: {
   children?: Array<Aggregate>
-  xmss?: Array<XmssSignedMessage>
-  sphincs?: Array<SphincsSignedMessage>
+  xmss?: Array<SignedMessage>
+  sphincs?: Array<SignedMessage>
   only?: { xmss?: Array<Claim>; sphincs?: Array<Claim> }
 }): Promise<Aggregate>

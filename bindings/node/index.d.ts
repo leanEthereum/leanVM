@@ -33,7 +33,7 @@ export declare class XmssSecretKey {
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
-export declare function aggregate(children: Array<Aggregate>, xmss: Array<XmssSignedMessage>, sphincs: Array<SphincsSignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null): Promise<Aggregate>
+export declare function aggregate(children: Array<Aggregate>, xmss: Array<SignedMessage>, sphincs: Array<SignedMessage>, onlyXmss?: Array<Claim> | undefined | null, onlySphincs?: Array<Claim> | undefined | null): Promise<Aggregate>
 
 export declare function aggregateFromBytes(data: Buffer, xmss: Array<Claim>, sphincs: Array<Claim>): Promise<Aggregate>
 
@@ -55,16 +55,16 @@ export declare function setLowMemory(on: boolean): void
 
 export declare function setup(threads?: number | undefined | null): Promise<void>
 
-export declare function sphincsSecretKeyFromBytes(data: Buffer): Promise<SphincsSecretKey>
-
-export declare function sphincsSecretKeyFromSeed(seed: Buffer): Promise<SphincsSecretKey>
-
-/** A raw leanSPHINCS signature to aggregate. */
-export interface SphincsSignedMessage {
+/** A raw signature to aggregate. */
+export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
   signature: Buffer
 }
+
+export declare function sphincsSecretKeyFromBytes(data: Buffer): Promise<SphincsSecretKey>
+
+export declare function sphincsSecretKeyFromSeed(seed: Buffer): Promise<SphincsSecretKey>
 
 export declare function sphincsVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
@@ -91,13 +91,4 @@ export declare function xmssSecretKeyFromSeed(seed: Buffer): Promise<XmssSecretK
 
 export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
 
-/** A raw leanXMSS signature to aggregate, with the leaf index its bytes do not hold. */
-export interface XmssSignedMessage {
-  publicKey: Buffer
-  message: Buffer
-  /** An integer in `[0, 2^32 - 1]`. */
-  leafIndex: number
-  signature: Buffer
-}
-
-export declare function xmssVerify(publicKey: Buffer, message: Buffer, leafIndex: number, signature: Buffer): void
+export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void

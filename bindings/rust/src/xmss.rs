@@ -14,8 +14,7 @@
 //!     verify       126 Keccak permutations
 //! ```
 //!
-//! A leaf index plays the paper's epoch. A signature's bytes do not hold it: it travels beside
-//! them, and [`Signature::from_bytes`] takes it.
+//! A leaf index plays the paper's epoch. A signature's bytes start with it.
 //!
 //! Strong unforgeability (Theorem 1) holds only while each leaf index signs one message.
 //!
@@ -38,13 +37,14 @@ pub const SEED_LEN: usize = UPSTREAM_SECRET_KEY_LEN;
 /// Byte length of an encoded secret key, which is its seed.
 pub const SECRET_KEY_LEN: usize = SEED_LEN;
 
-/// Byte length of an encoded signature, without its leaf index.
+/// Byte length of an encoded signature.
 ///
 /// ```text
+///     leaf index       4  (little-endian)
 ///     randomizer      20
 ///     chain values  1600 = 80 * 20
 ///     path           640 = 32 * 20
-///     total         2260
+///     total         2264
 /// ```
 pub const SIGNATURE_LEN: usize = SIG_SIZE;
 
@@ -106,7 +106,7 @@ impl PublicKey {
     pub fn verify(&self, message: &Message, signature: &Signature) -> Result<(), Error> {
         let pk_bytes = self.0.to_bytes();
         let sig_bytes = signature.0.to_bytes();
-        if proved_sphincs::xmss::verify_bytes(&pk_bytes, message, &sig_bytes, signature.leaf_index()) {
+        if proved_sphincs::xmss::verify_bytes(&pk_bytes, message, &sig_bytes) {
             Ok(())
         } else {
             Err(Error::XmssVerify {
@@ -271,23 +271,23 @@ impl fmt::Debug for SecretKey {
 pub struct Signature(pub(crate) LeanXmssSignature);
 
 impl Signature {
-    /// Decodes the signature at `leaf_index` whose bytes are `bytes` ([`Self::to_bytes`]).
+    /// Decodes a signature from its bytes ([`Self::to_bytes`]), which start with its leaf index.
     ///
-    /// Every 2260-byte string decodes at every leaf index, and re-encodes to the same bytes.
+    /// Every 2264-byte string decodes, and re-encodes to the same bytes.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 2260 bytes long.
-    pub fn from_bytes(leaf_index: LeafIndex, bytes: &[u8]) -> Result<Self, Error> {
+    /// Fails when the input is not 2264 bytes long.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::XmssSignature,
             expected: SIGNATURE_LEN,
             actual: bytes.len(),
         })?;
-        Ok(Self(LeanXmssSignature::from_bytes(leaf_index, array)))
+        Ok(Self(LeanXmssSignature::from_bytes(array)))
     }
 
-    /// Encodes the signature, without its leaf index ([`Self::leaf_index`]).
+    /// Encodes the signature: its leaf index ([`Self::leaf_index`]) and the rest.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SIGNATURE_LEN] {
         self.0.to_bytes()
@@ -302,7 +302,7 @@ impl Signature {
 
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 2260 bytes would drown a log line: the leaf index identifies it.
+        // 2264 bytes would drown a log line: the leaf index identifies it.
         f.debug_struct("Signature")
             .field("leaf_index", &self.leaf_index())
             .finish_non_exhaustive()

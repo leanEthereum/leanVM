@@ -42,16 +42,11 @@ public final class LeanPq {
         return Native.protocolVersion();
     }
 
-    /**
-     * Returns whether the 2260-byte leanXMSS signature is valid for the public key and message at
-     * the unsigned 32-bit leaf index, which travels beside the signature's bytes. Throws
-     * {@link IllegalArgumentException} if the leaf index does not fit an unsigned 32-bit integer.
-     */
-    public static boolean xmssVerify(byte[] publicKey, byte[] message, long leafIndex, byte[] signature) {
+    /** Returns whether the 2264-byte leanXMSS signature is valid for the public key and message. */
+    public static boolean xmssVerify(byte[] publicKey, byte[] message, byte[] signature) {
         return Native.xmssVerify(
             Native.requireLength(publicKey, Native.PUBLIC_KEY_LENGTH, "publicKey"),
             Native.requireLength(message, Native.MESSAGE_LENGTH, "message"),
-            leafIndex,
             Objects.requireNonNull(signature, "signature"));
     }
 
@@ -77,7 +72,7 @@ public final class LeanPq {
      * Proves the union of the children's claims and the raw signatures' claims. Raw signatures are
      * verified first; at most 16 children are accepted, and the input must not be empty.
      */
-    public static Aggregate aggregate(List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs) {
+    public static Aggregate aggregate(List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs) {
         return aggregate(children, xmss, sphincs, null, null);
     }
 
@@ -86,7 +81,7 @@ public final class LeanPq {
      * order, a repeat counting once; each must be one the inputs cover.
      */
     public static Aggregate aggregateOnly(
-            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs,
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             List<SignatureClaim> xmssClaims, List<SignatureClaim> sphincsClaims) {
         return aggregate(
             children, xmss, sphincs,
@@ -96,11 +91,11 @@ public final class LeanPq {
 
     /** {@code xmssClaims} and {@code sphincsClaims} are both null to prove every covered claim. */
     private static Aggregate aggregate(
-            List<Aggregate> children, List<XmssSignedMessage> xmss, List<SphincsSignedMessage> sphincs,
+            List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs,
             byte[] xmssClaims, byte[] sphincsClaims) {
         Objects.requireNonNull(children, "children");
-        byte[] xmssRecords = xmssRecords(Objects.requireNonNull(xmss, "xmss"));
-        byte[] sphincsRecords = sphincsRecords(Objects.requireNonNull(sphincs, "sphincs"));
+        byte[] xmssRecords = records(Objects.requireNonNull(xmss, "xmss"), Native.XMSS_SIGNATURE_LENGTH, "leanXMSS");
+        byte[] sphincsRecords = records(Objects.requireNonNull(sphincs, "sphincs"), Native.SPHINCS_SIGNATURE_LENGTH, "leanSPHINCS");
         List<NativeHandle.Borrow> borrowed = new ArrayList<>(children.size());
         try {
             for (Aggregate child : children) {
@@ -108,7 +103,7 @@ public final class LeanPq {
             }
             List<MemorySegment> pointers = borrowed.stream().map(NativeHandle.Borrow::pointer).toList();
             // The counts come from the packed records, not from the lists, whose sizes may have changed.
-            long xmssCount = xmssRecords.length / XmssSignedMessage.RECORD_LENGTH;
+            long xmssCount = xmssRecords.length / (Native.CLAIM_LENGTH + Native.XMSS_SIGNATURE_LENGTH);
             long sphincsCount = sphincsRecords.length / (Native.CLAIM_LENGTH + Native.SPHINCS_SIGNATURE_LENGTH);
             if (xmssClaims == null) {
                 return new Aggregate(Native.aggregate(pointers, xmssRecords, xmssCount, sphincsRecords, sphincsCount));
@@ -124,23 +119,13 @@ public final class LeanPq {
         }
     }
 
-    private static byte[] xmssRecords(List<XmssSignedMessage> entries) {
-        int count = entries.size();
-        byte[] records = new byte[Math.multiplyExact(count, XmssSignedMessage.RECORD_LENGTH)];
-        for (int index = 0; index < count; index++) {
-            Objects.requireNonNull(entries.get(index), "signed message")
-                .writeRecord(records, index * XmssSignedMessage.RECORD_LENGTH);
-        }
-        return records;
-    }
-
-    private static byte[] sphincsRecords(List<SphincsSignedMessage> entries) {
-        int recordLength = Native.CLAIM_LENGTH + Native.SPHINCS_SIGNATURE_LENGTH;
+    private static byte[] records(List<SignedMessage> entries, int signatureLength, String scheme) {
+        int recordLength = Native.CLAIM_LENGTH + signatureLength;
         int count = entries.size();
         byte[] records = new byte[Math.multiplyExact(count, recordLength)];
         for (int index = 0; index < count; index++) {
             Objects.requireNonNull(entries.get(index), "signed message")
-                .writeRecord(records, index * recordLength);
+                .writeRecord(records, index * recordLength, signatureLength, scheme);
         }
         return records;
     }

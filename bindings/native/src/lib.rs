@@ -12,9 +12,7 @@ pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
 pub const LPQ_PANIC: c_int = 2;
 
-/// A leanXMSS record: public key | message | leaf index (4 bytes, little-endian) | signature.
-const XMSS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + LEAF_INDEX_LEN + xmss::SIGNATURE_LEN;
-const LEAF_INDEX_LEN: usize = size_of::<xmss::LeafIndex>();
+const XMSS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + xmss::SIGNATURE_LEN;
 const SPHINCS_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN + sphincs::SIGNATURE_LEN;
 const CLAIM_RECORD_LEN: usize = PUBLIC_KEY_LEN + MESSAGE_LEN;
 
@@ -152,7 +150,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_2() {}
+pub extern "C" fn lpq_abi_3() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -330,7 +328,6 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     public_key_len: usize,
     message: *const u8,
     message_len: usize,
-    leaf_index: u32,
     signature: *const u8,
     signature_len: usize,
 ) -> c_int {
@@ -342,11 +339,17 @@ pub unsafe extern "C" fn lpq_xmss_verify(
             message_len,
             signature,
             signature_len,
-            leaf_index,
         ) {
             proved_sphincs::RawVerifyResult::Valid => Ok(()),
             proved_sphincs::RawVerifyResult::InvalidSignature => {
-                Err(lean_pq::Error::XmssVerify { leaf_index }.to_string())
+                // The lengths were checked, so the signature decodes: its leaf index names the failure.
+                let signature =
+                    xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
+                        .map_err(|e| e.to_string())?;
+                Err(lean_pq::Error::XmssVerify {
+                    leaf_index: signature.leaf_index(),
+                }
+                .to_string())
             }
             proved_sphincs::RawVerifyResult::PkNull => {
                 Err("public key must not be null when its length is non-zero".to_owned())
@@ -550,14 +553,11 @@ unsafe fn inputs<'a>(
         "leanXMSS records",
     )?
     .map(|record| {
-        let (public_key, message, rest) = split_record(record);
-        let (leaf_index, signature) = rest.split_at(LEAF_INDEX_LEN);
-        let leaf_index =
-            u32::from_le_bytes(leaf_index.try_into().expect("record has leaf index length"));
+        let (public_key, message, signature) = split_record(record);
         Ok((
             xmss::PublicKey::from_bytes(public_key)?,
             message,
-            xmss::Signature::from_bytes(leaf_index, signature)?,
+            xmss::Signature::from_bytes(signature)?,
         ))
     })
     .collect::<Result<Vec<_>, lean_pq::Error>>()

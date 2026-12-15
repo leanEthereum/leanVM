@@ -38,15 +38,15 @@ import org.ethereum.leanpq.*;
 try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32)) {
     byte[] xmssSig = xmss.sign(message40, 7); // at leaf index 7
-    boolean xmssValid = LeanPq.xmssVerify(xmss.publicKey(), message40, 7, xmssSig);
+    boolean xmssValid = LeanPq.xmssVerify(xmss.publicKey(), message40, xmssSig);
 
     byte[] sphincsSig = sphincs.sign(message40);
     boolean sphincsValid = LeanPq.sphincsVerify(sphincs.publicKey(), message40, sphincsSig);
 }
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2260 (leanXMSS) or 6772 (leanSPHINCS) bytes.
-- A leanXMSS signature's bytes do not hold its leaf index: keep the leaf index beside them, and pass it to `xmssVerify` and to each `XmssSignedMessage` of an aggregation. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes.
+- A leanXMSS signature's first four bytes are its leaf index, little-endian. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `AutoCloseable`: use try-with-resources.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
@@ -81,8 +81,8 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
      SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(otherSeed32);
      Aggregate leaf = LeanPq.aggregate(
          List.of(),
-         List.of(new XmssSignedMessage(xmss.publicKey(), message40, 7, xmss.sign(message40, 7))),
-         List.of(new SphincsSignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
+         List.of(new SignedMessage(xmss.publicKey(), message40, xmss.sign(message40, 7))),
+         List.of(new SignedMessage(sphincs.publicKey(), message40, sphincs.sign(message40))));
      Aggregate root = LeanPq.aggregate(List.of(leaf), List.of(), List.of());
      Aggregate received = Aggregate.fromBytes(root.toBytes(), root.xmssClaims(), root.sphincsClaims())) {
     List<SignatureClaim> xmssClaims = received.xmssClaims();

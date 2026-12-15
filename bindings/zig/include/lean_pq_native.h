@@ -8,7 +8,7 @@
  * Buffers returned through lpq_buffer must be released with lpq_buffer_free exactly once.
  *
  * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 2260 bytes, without their leaf index, which travels beside them.
+ * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
  * leanSPHINCS signatures are 6772 bytes.
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
@@ -26,7 +26,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_2(void);
+void lpq_abi_3(void);
 
 /* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 16
@@ -76,11 +76,11 @@ int32_t lpq_xmss_secret_key_from_cache_bytes(const uint8_t *seed, size_t seed_le
 int32_t lpq_xmss_secret_key_public_key(lpq_xmss_secret_key *key, lpq_buffer *out);
 /* The leaf indices the key signs at, both ends included: every one unless pruned. */
 int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *first, uint32_t *last);
-/* The signature's 2260 bytes, without leaf_index. Fails for a leaf index outside the range. */
+/* The signature's 2264 bytes, which start with leaf_index. Fails for a leaf index outside the range. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);
 void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
 /*
- * Returns 0 when the signature, made at leaf_index, verifies; 1, with lpq_last_error set, when it
+ * Returns 0 when the signature verifies; 1, with lpq_last_error set, when it
  * does not or when an input is null or of the wrong length; and 2 when Rust caught a panic.
  *
  * On Linux x86-64 and AArch64 the call runs the proved leanXMSS verifier, under the three premises
@@ -90,7 +90,7 @@ void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
  * plus on x86-64 the 8-byte return address slot, plus headroom for its own frames and this
  * library's Rust frames between the call and the wrapper.
  */
-int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, uint32_t leaf_index, const uint8_t *signature, size_t signature_len);
+int32_t lpq_xmss_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 int32_t lpq_sphincs_secret_key_generate(lpq_sphincs_secret_key **out);
 int32_t lpq_sphincs_secret_key_from_seed(const uint8_t *seed, size_t seed_len, lpq_sphincs_secret_key **out);
@@ -116,9 +116,9 @@ void lpq_sphincs_secret_key_destroy(lpq_sphincs_secret_key *key);
 int32_t lpq_sphincs_verify(const uint8_t *public_key, size_t public_key_len, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len);
 
 /*
- * Raw signatures are concatenated fixed-width records: public key (40) | message (40) | leaf index
- * (4, little-endian) | signature (2260), 2344 bytes, for leanXMSS, and public key (40) | message
- * (40) | signature (6772), 6852 bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN
+ * Raw signatures are concatenated fixed-width records: public key (40) | message (40) | signature
+ * (2264), 2344 bytes, for leanXMSS, and public key (40) | message (40) | signature (6772), 6852
+ * bytes, for leanSPHINCS. Children are at most LPQ_MAX_CHILDREN
  * aggregates; the call neither consumes nor retains them.
  *
  * Aggregation runs on the calling thread's stack and needs about 150 KiB of it: a thread with
