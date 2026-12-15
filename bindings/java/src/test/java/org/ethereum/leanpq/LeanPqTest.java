@@ -23,7 +23,7 @@ class LeanPqTest {
             assertEquals(2264, xmssSignature.length);
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
-            // The signature's first four bytes are its leaf index, little-endian: changing them refuses it.
+            // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
             assertArrayEquals(new byte[] {7, 0, 0, 0}, Arrays.copyOfRange(xmssSignature, 0, 4));
             byte[] moved = xmssSignature.clone();
             moved[0] = 8;
