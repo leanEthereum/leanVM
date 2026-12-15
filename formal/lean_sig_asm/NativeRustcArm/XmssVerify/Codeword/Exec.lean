@@ -10,7 +10,7 @@ With the digest at `6168` (X19) and the digits' buffer `4456` (X23), the codewor
 `b5` zeroes X8; the loop `b6` (`.LXmssVerify_3`) runs 20 turns, turn `j` (X8 `4 j`, X19 the digest's
 byte `6168 + j`) writing the four digits of the digest's byte `j`, its most significant first, at
 `4456 + 4 j ..` (`loopWrites`, `digitSym`); `b7` loads the 80 digits, spilling each to a slot of
-`16 .. 464`, sums them and branches to `b73` (`return 0`) unless the sum is 160; `b8` copies the
+`16 .. 448` and `456 .. 464`, sums them and branches to `b73` (`return 0`) unless the sum is 160; `b8` copies the
 digits to `2776 .. 2856` from the registers and the spilled slots, sets the chains' registers and
 jumps to `b10`. What each block does is checked by the kernel on the executor's literal result
 (`ok5_true`, `loopOk_all`, `ok7_true`, `ok8_true`); the sum's leaves (`leaves`) are the 80 digits'
@@ -43,11 +43,11 @@ def keptRegs : List (XReg × Sym) :=
 /-- The frame's state at the codeword: the registers `extra` and `keptRegs`. -/
 def frameS (extra : List (XReg × Sym)) : SState := init [(6608, true)] (.ptr 0 0) (extra ++ keptRegs)
 
-/-- **The writes of a state are in the `WriteArea`**: the frame's slots `16 .. 464`, the digits' copy
+/-- **The writes of a state are in the `WriteArea`**: the frame's slots `16 .. 448` and `456 .. 464`, the digits' copy
 and the digits' buffer. -/
 def inArea (S : SState) : Bool :=
-  S.mem.all fun w ↦ w.r == 0 && ((16 ≤ w.off && w.off + w.n ≤ 464) ||
-    (copyAt ≤ w.off && w.off + w.n ≤ copyAt + 80) || (digitsAt ≤ w.off && w.off + w.n ≤ digitsAt + 80))
+  S.mem.all fun w ↦ w.r == 0 && ((16 ≤ w.off && w.off + w.n ≤ 448) ||
+    (456 ≤ w.off && w.off + w.n ≤ 464) || (copyAt ≤ w.off && w.off + w.n ≤ copyAt + 80) || (digitsAt ≤ w.off && w.off + w.n ≤ digitsAt + 80))
 
 /-! ## `b5`: the loop's start -/
 
@@ -105,7 +105,7 @@ def leaves : Sym → List Sym
 def digitLoads : List Sym := (List.range 80).map fun i ↦ .load 0 (digitsAt + i) 1
 
 /-- `b7`: the sum of the 80 digits' loads, in some order, against `160`, to `b73`; the writes
-the 80 digits' spills, in `16 .. 464`. -/
+the 80 digits' spills, in `16 .. 448` and `456 .. 464`. -/
 def ok7 : Bool :=
   match exec b7 (frameS []) with
   | some (S, .cond (.not (.cmp .eq .W64 t (.lit 160))) l) =>
@@ -139,7 +139,7 @@ def s7 : SState :=
   | none => frameS []
 
 /-- `b8` from `b7`'s state: the 80 digits at `2776` (`copyAt`) the loads of the digits' buffer, the
-other writes in `16 .. 464`; X10 the copy, X12 `20`, X20 `3056`, X21 `472`, X25 `136`, X27 `2856`,
+other writes in `16 .. 448` and `456 .. 464`; X10 the copy, X12 `20`, X20 `3056`, X21 `472`, X25 `136`, X27 `2856`,
 X28 `0`, X24 `6144`, X29 the saved registers; the jump to `b10`. -/
 def ok8 : Bool :=
   match exec b8 s7 with
