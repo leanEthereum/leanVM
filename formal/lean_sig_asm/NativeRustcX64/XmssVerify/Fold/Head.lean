@@ -26,7 +26,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 
 /-- **What the fold keeps**: the inputs and the leaf index's word at `640`. -/
 def Kept (r : Run) (m : MachineData) : Prop :=
-  r.Inputs m ∧ r.WordAt m 640 (UInt64.ofBitVec r.eReg)
+  r.Inputs m ∧ r.WordAt m 640 (r.eWord)
 
 /-- **At the loop head `b53`** at level `z` with the current node `cur` in its places: R12 the
 level, R13 the path's node `z`. -/

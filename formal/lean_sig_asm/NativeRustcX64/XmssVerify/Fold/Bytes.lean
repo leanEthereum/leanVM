@@ -262,13 +262,13 @@ theorem eval_r12 (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) :
   simp [ext, Sym.low, Width.bits]
   omega
 
-theorem eval_e (h : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
+theorem eval_e (h : r.WordAt m 640 (r.eWord)) :
     (Sym.load 0 640 8).eval (r.env m vars ret) = r.eReg :=
   load_word h
 
 /-- **The bit test**: bit `z` of the leaf index is `0`. -/
 theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
+    (hC : r.WordAt m 640 (r.eWord)) :
     bitC.eval (r.env m vars ret) = decide (r.e.toNat >>> z &&& 1 = 0) := by
   have he := eval_e (vars := vars) (ret := ret) hC
   have h12 := eval_r12 (r := r) (vars := vars) (ret := ret) hz h
@@ -298,13 +298,13 @@ theorem levelWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [be32_bswap]
   congr 1
   simp [UnOp.apply, BinOp.apply, ext, Sym.low, Width.bits]
-  rw [show (z + 1) % 4294967296 % 18446743273709551616 = z + 1 by omega]
+  rw [show (z + 1) % 4294967296 % 18446744073709551616 = z + 1 by omega]
   apply UInt32.toNat_inj.mp
   simp
 
 /-- **The address's index word**: `be32 (e >> (z + 1))`. -/
 theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 640 (UInt64.ofBitVec r.eReg)) :
+    (hC : r.WordAt m 640 (r.eWord)) :
     (List.range 4).map (byteOf (indexWord.eval (r.env m vars ret))) =
       Xmss.be32 (r.e.toNat >>> (z + 1)).toUInt32 := by
   have he := eval_e (vars := vars) (ret := ret) hC
