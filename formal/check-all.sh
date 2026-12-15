@@ -436,7 +436,9 @@ stack_offsets_x64() {
     StackOffsetsX64.BodyCalls.bodyAllocCallReturns StackOffsetsX64.BodyCalls.bodyZeroedCallReturns \
     StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2 \
     StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
-    StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable
+    StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable \
+    StackOffsetsX64.Singleton.singletonReturnsKeepsDf StackOffsetsX64.Singleton.emptyReturns \
+    StackOffsetsX64.Singleton.emptyPremisesSatisfiable
   replay stack_offsets_x64
 }
 
