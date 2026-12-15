@@ -43,7 +43,7 @@ theorem forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : 
     Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
       kstep (P ++ HashSig.address 0 tree 3 leaf z (c * 2 ^ (10 - z) + i)) x := by
   show Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P _ x) = _
-  refine sp_th_kstep ?_
+  refine sph_th_kstep ?_
   simp [HashSig.address, hP]
   omega
 

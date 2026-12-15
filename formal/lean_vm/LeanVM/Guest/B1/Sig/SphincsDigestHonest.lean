@@ -556,7 +556,7 @@ theorem sph_d1_eval {ρ : SphName → E} (hd : ρ (.d 1) = shDig pk m σ 1)
     simpa using this
   have hj0 : shJunk pk m σ 0 = word (shN pk m σ 1 / 2 ^ 88 % 2 ^ 32) 0 := by
     simp only [shJunk, ↓reduceIte]
-    rw [lowBytesWord_eq, List.take_of_length_le (by simp), b0]
+    rw [sph_lowBytesWord_eq, List.take_of_length_le (by simp), b0]
   show ρ (.d 1) = ρ (.acc 1 38) + ρ (.tmp 2) * word (2 ^ 40) 0 + ρ (.tmp 3) * word (2 ^ 49) 0 +
     yW * (ρ (.tmp 4) * word (2 ^ 21) 0 + ρ (.junk 0) * word (2 ^ 24) 0 + ρ (.tmp 1) * word (2 ^ 56) 0)
   rw [hd, hacc, ht, ht, ht, ht, hj, hj0, shDig_eq]

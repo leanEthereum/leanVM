@@ -143,7 +143,7 @@ theorem shEdge_inK {j : ℕ} (hj : j < 8) : IsInK (shEdgeE pk m σ j) := by
 
 theorem shJunk0_word : ∃ n < 2 ^ 32, shJunk pk m σ 0 = word n 0 := by
   have e : shJunk pk m σ 0 = Prover.lowBytesWord (((shDigest pk m σ).drop 27).take 4) := rfl
-  refine ⟨leNat ((((shDigest pk m σ).drop 27).take 4).take 8), ?_, by rw [e, lowBytesWord_eq]⟩
+  refine ⟨leNat ((((shDigest pk m σ).drop 27).take 4).take 8), ?_, by rw [e, sph_lowBytesWord_eq]⟩
   rw [List.take_of_length_le (by simp)]
   have := leNat_take_lt ((shDigest pk m σ).drop 27) 4
   simpa using this
@@ -570,7 +570,7 @@ theorem spFreshRow_mpr {cells : List E} (hlen : cells.length = 9) (ht : ∀ c �
 theorem shR_bytes : cellBytes (shRndE σ 0) ++ leBytes (leNat ((shR σ).drop 16)) 4 = shR σ := by
   have h1 : cellBytes (shRndE σ 0) = (shR σ).take 16 := by
     show cellBytes (Prover.cellOfBytes ((shR σ).take 16)) = _
-    rw [cellBytes_cellOfBytes (by simp [length_shR])]
+    rw [sph_cellBytes_cellOfBytes (by simp [length_shR])]
     exact List.take_of_length_le (by simp [length_shR])
   have h2 : leBytes (leNat ((shR σ).drop 16)) 4 = (shR σ).drop 16 := by
     have := leBytes_leNat ((shR σ).drop 16)

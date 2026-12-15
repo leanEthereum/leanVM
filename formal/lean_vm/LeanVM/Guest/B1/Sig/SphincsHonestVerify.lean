@@ -359,28 +359,28 @@ theorem shEdgeE_form {j : ℕ} (hj : j < 8) : ∃ e < 2 ^ 64, shEdgeE pk m σ j 
   interval_cases j
   · refine ⟨leNat (edgeLo (shRoots pk m σ)), lt64 _, ?_, by simp, by simp⟩
     show Prover.lowBytesWord (edgeLo (shRoots pk m σ)) = _
-    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeLo, List.take_take, min_self]
   · refine ⟨leNat (edgeHi (shRoots pk m σ)), lt64 _, ?_, fun _ => leNat_edgeHi_roots, by simp⟩
     show Prover.lowBytesWord (edgeHi (shRoots pk m σ)) = _
-    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeHi, List.take_take, min_self]
   · refine ⟨leNat (edgeLo (shEnds pk m σ 0).flatten), lt64 _, ?_, by simp, by simp⟩
     show Prover.lowBytesWord (edgeLo (shEnds pk m σ 0).flatten) = _
-    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeLo, List.take_take, min_self]
   · refine ⟨leNat (edgeHi (shEnds pk m σ 0).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
     show Prover.lowBytesWord (edgeHi (shEnds pk m σ 0).flatten) = _
-    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeHi, List.take_take, min_self]
   · refine ⟨leNat (edgeLo (shEnds pk m σ 1).flatten), lt64 _, ?_, by simp, by simp⟩
     show Prover.lowBytesWord (edgeLo (shEnds pk m σ 1).flatten) = _
-    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeLo, List.take_take, min_self]
   · refine ⟨leNat (edgeHi (shEnds pk m σ 1).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
     show Prover.lowBytesWord (edgeHi (shEnds pk m σ 1).flatten) = _
-    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeHi, List.take_take, min_self]
   · refine ⟨leNat (edgeLo (shEnds pk m σ 2).flatten), lt64 _, ?_, by simp, by simp⟩
     show Prover.lowBytesWord (edgeLo (shEnds pk m σ 2).flatten) = _
-    rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeLo, List.take_take, min_self]
   · refine ⟨leNat (edgeHi (shEnds pk m σ 2).flatten), lt64 _, ?_, by simp, fun _ => leNat_edgeHi_ends (by norm_num)⟩
     show Prover.lowBytesWord (edgeHi (shEnds pk m σ 2).flatten) = _
-    rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+    rw [sph_lowBytesWord_eq, edgeHi, List.take_take, min_self]
 
 /-! ### What reaching a key says -/
 
@@ -410,11 +410,11 @@ theorem length_shKey_of {l : ℕ} (h : shWots pk m σ l (shSigned pk m σ l) = s
 
 theorem shEdge0_roots : shEdgeE pk m σ 0 = word (leNat (edgeLo (shRoots pk m σ))) 0 := by
   show Prover.lowBytesWord (edgeLo (shRoots pk m σ)) = _
-  rw [lowBytesWord_eq, edgeLo, List.take_take, min_self]
+  rw [sph_lowBytesWord_eq, edgeLo, List.take_take, min_self]
 
 theorem shEdge1_roots : shEdgeE pk m σ 1 = word (leNat (edgeHi (shRoots pk m σ))) 0 := by
   show Prover.lowBytesWord (edgeHi (shRoots pk m σ)) = _
-  rw [lowBytesWord_eq, edgeHi, List.take_take, min_self]
+  rw [sph_lowBytesWord_eq, edgeHi, List.take_take, min_self]
 
 theorem length_edgeLo_roots : (edgeLo (shRoots pk m σ)).length = 8 := by
   simp only [edgeLo, List.length_take, List.length_drop, List.length_append, List.length_replicate,

@@ -116,7 +116,7 @@ theorem treeNode_kstep {P : List UInt8} (hP : P.length = 20) (layer tree z i : â
     Id.run (Sphincs.treeNode (m := Id) keccakF1600 P layer tree z i x) =
       kstep (P ++ HashSig.address layer tree Sphincs.AddressType.tree 0 z i) x := by
   show Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P _ x) = _
-  refine sp_th_kstep ?_
+  refine sph_th_kstep ?_
   simp [HashSig.address, hP]
   omega
 

@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 
 * `leBytes_leNat`, `lane_leNat`: a number's little-endian bytes and back; a lane read from bytes is
   their number.
-* `cellOfBytes_eq`, `lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
+* `cellOfBytes_eq`, `sph_lowBytesWord_eq`: the hints' cells (`Prover.cellOfBytes`, `Prover.lowBytesWord`)
   as numbers; `bytesCells_slot`: a 20-byte value's two cells are a canonical slot holding it.
 * `rcWord`, `range_rc`, `loadHolds_mul_gen`: a range check and a table read at their words from
   memory.
@@ -108,7 +108,7 @@ theorem lane_toNat (b : List UInt8) : (littleEndianLane b 0).toNat = leNat (b.ta
   rw [lane_leNat, UInt64.toNat_ofNat', Nat.mod_eq_of_lt hl]
 
 /-- A hint's `K` word of up to eight bytes is the word of their number. -/
-theorem lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
+theorem sph_lowBytesWord_eq (b : List UInt8) : Prover.lowBytesWord b = word (leNat (b.take 8)) 0 := by
   rw [Prover.lowBytesWord, lane_leNat]
   rfl
 
@@ -128,7 +128,7 @@ theorem leNat_take_lt (b : List UInt8) (n : ℕ) : leNat (b.take n) < 2 ^ (8 * n
     _ = 2 ^ (8 * n) := by rw [pow_mul]; norm_num
 
 /-- **A cell of sixteen bytes or more holds them.** -/
-theorem cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
+theorem sph_cellBytes_cellOfBytes {b : List UInt8} (hb : 16 ≤ b.length) :
     cellBytes (Prover.cellOfBytes b) = b.take 16 := by
   have h0 := leNat_take_lt b 8
   have h1 := leNat_take_lt (b.drop 8) 8
@@ -176,7 +176,7 @@ theorem cellBytes_slotCell_one {v : List UInt8} (hv : v.length = 20) :
     cellBytes (slotCell v 1) = (v.drop 16).take 4 ++ List.replicate 12 0 := by
   have h4 : ((v.drop 16).take 4).length = 4 := by simp [hv]
   have hlt : leNat ((v.drop 16).take 4) < 256 ^ 4 := by simpa [h4] using leNat_lt ((v.drop 16).take 4)
-  rw [slotCell_one, lowBytesWord_eq, List.take_of_length_le (by omega), cellBytes_eq_leBytes,
+  rw [slotCell_one, sph_lowBytesWord_eq, List.take_of_length_le (by omega), cellBytes_eq_leBytes,
     cellNat_word (by omega), leBytes_four h4]
 
 /-- **A 20-byte value's two hinted cells are a canonical slot holding it.** -/
@@ -189,12 +189,12 @@ theorem bytesCells_slot {v : List UInt8} (hv : v.length = 20) :
     show ((cellsBytes [slotCell v 0, slotCell v 1]).drop (2 * (0 : Fin 8).val)).take 20 = v
     simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil, Fin.val_zero,
       Nat.mul_zero, List.drop_zero]
-    rw [slotCell_zero, cellBytes_cellOfBytes (by simp [hv]), cellBytes_slotCell_one hv,
+    rw [slotCell_zero, sph_cellBytes_cellOfBytes (by simp [hv]), cellBytes_slotCell_one hv,
       List.take_take, min_self, ← List.append_assoc,
       show (v.drop 16).take 4 = v.drop 16 by rw [List.take_of_length_le (by simp [hv])]]
     simp only [List.take_append_drop]
     exact List.take_left' hv
-  · rw [slotCell_one, lowBytesWord_eq, List.take_of_length_le (by omega)]
+  · rw [slotCell_one, sph_lowBytesWord_eq, List.take_of_length_le (by omega)]
     refine ⟨?_, rfl⟩
     show (UInt64.ofNat (leNat ((v.drop 16).take 4))) >>> 32 = 0
     apply UInt64.toNat_inj.mp
@@ -260,7 +260,7 @@ theorem sh_range_rc {X : Type} {rd : Reader} {ρ : X → E} (hm : ∀ i < 256, (
 /-! ## An addressed hash's step -/
 
 /-- **`Th(P, ADRS, x)` of the scheme is a step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
-theorem sp_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
+theorem sph_th_kstep {P adr x : List UInt8} (h : (P ++ adr ++ x).length < 136) :
     Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
   show kHash (P ++ adr ++ x) = _
   rw [kstep_eq_kHash (by simpa using h), List.append_assoc]

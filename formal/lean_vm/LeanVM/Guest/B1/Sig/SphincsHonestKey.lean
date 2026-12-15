@@ -183,7 +183,7 @@ theorem grid_byte {pos : ℕ} (h1 : 82 ≤ pos) (h2 : pos < 384) :
   have hr : pos % 16 < 16 := Nat.mod_lt _ (by norm_num)
   by_cases hp : pos < 368
   · have hk : pos / 16 - 4 < 19 := by omega
-    rw [rho_rgTm_hint (by omega) hk, cellBytes_cellOfBytes (by rw [List.length_drop, length_keyInp]; omega),
+    rw [rho_rgTm_hint (by omega) hk, sph_cellBytes_cellOfBytes (by rw [List.length_drop, length_keyInp]; omega),
       List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hr, ← List.getD_eq_getElem?_getD, getD_drop',
       show 16 * (4 + (pos / 16 - 4)) + pos % 16 = pos by omega, keyInp_getD h1 (by omega),
       keyQ_getD_lt (by omega)]

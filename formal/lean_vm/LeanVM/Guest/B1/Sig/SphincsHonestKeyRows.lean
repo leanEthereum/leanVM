@@ -88,8 +88,8 @@ theorem rgTm_one_low16 :
   have h1 : (keyInp pk m σ).getD 81 0 = 0 := by
     simp [keyInp, List.getD_eq_getElem?_getD]
   refine lane_low16_of_bytes _ ?_ ?_
-  · rw [cellBytes_cellOfBytes hl, getD_take_lt _ (by norm_num), getD_drop']; exact h0
-  · rw [cellBytes_cellOfBytes hl, getD_take_lt _ (by norm_num), getD_drop']; exact h1
+  · rw [sph_cellBytes_cellOfBytes hl, getD_take_lt _ (by norm_num), getD_drop']; exact h0
+  · rw [sph_cellBytes_cellOfBytes hl, getD_take_lt _ (by norm_num), getD_drop']; exact h1
 
 /-- The key's stream. -/
 noncomputable abbrev keyCells (rd : Reader) (bb p : E) (pk : Sphincs.PublicKey) (m : HashSig.Message)
