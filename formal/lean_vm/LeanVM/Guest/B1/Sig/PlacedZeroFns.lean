@@ -15,8 +15,10 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroK.X3
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.X4
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.X5
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.Last
-public import LeanVM.Guest.B1.Sig.PlacedZeroK.Loop3
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.L0
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.L1
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpLayer
+public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpPins
 public import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory
@@ -179,6 +181,60 @@ theorem xBad_sub : ∀ p ∈ xBad, p.2 = false ∧ p.1 ∈ xBadIdx.map V.n := by
   rw [hx, hb]
   exact chkL_chain noPins noPins [] [] _ xCs xT xNF xLast
     (by rw [xCs_length]; exact x_chk) (by rw [xCs_length]; exact x_last)
+
+/-! ## `main_loop3`'s check, from its chunks -/
+
+theorem l3Sm_eq : l3Sm = l3SmK := by
+  funext g
+  simp only [l3Sm, l3SmK, spPins_eq]
+
+theorem l_chunk : ∀ i < 18, lChunk i
+  | 0, _ => l_chunk_0
+  | 1, _ => l_chunk_1
+  | 2, _ => l_chunk_2
+  | 3, _ => l_chunk_3
+  | 4, _ => l_chunk_4
+  | 5, _ => l_chunk_5
+  | 6, _ => l_chunk_6
+  | 7, _ => l_chunk_7
+  | 8, _ => l_chunk_8
+  | 9, _ => l_chunk_9
+  | 10, _ => l_chunk_10
+  | 11, _ => l_chunk_11
+  | 12, _ => l_chunk_12
+  | 13, _ => l_chunk_13
+  | 14, _ => l_chunk_14
+  | 15, _ => l_chunk_15
+  | 16, _ => l_chunk_16
+  | 17, _ => l_chunk_17
+  | _ + 18, h => absurd h (by omega)
+
+/-- The analysis' pass over the chunks: no step is `0`, so each chunk falls through and never returns. -/
+theorem l_pass (i : ℕ) (hi : i < 18) : anL l3SmK [] (lS i) (lCs.getD i []) = (some (lS (i + 1)), none) :=
+  anL_of_passStep _ _ (l_chunk i hi).2.1 (l_chunk i hi).1
+
+/-- The pass returns `lP`. -/
+theorem l_passes : passes l3SmK [] lBody 1 = lP := by
+  have h := anL_chain l3SmK [] lCs lS (fun _ ↦ none) lLast (by rw [lCs_length]; exact l_pass)
+  have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
+  have h0 : lS 0 = 0 := rfl
+  have hf : ∀ (l : List ℕ) (x : Option ℕ), List.foldr (fun _ a ↦ a) x l = x := by
+    intro l x
+    induction l <;> simp_all
+  simp only [passes]
+  rw [h0] at h
+  rw [hb, h, ← l_last.1, lCs_length]
+  simp [meetO, hf]
+
+/-- `lBad` from its chunks' checks, each from `lP` (`chkL_chain_from`). -/
+theorem lBad_sub : ∀ p ∈ lBad, p.2 = false ∧ p.1 ∈ lBadIdx.map V.n := by
+  have hb : lBody = lCs.flatten ++ lLast := (pieces_flatten lLens lBody).symm
+  have hx : lBad = chkL l3SmK l3Rp [] lP (lNF 0) [] lBody := by
+    rw [lNF_zero]
+    simp only [lBad, badOf, l3Sm_eq, l_passes]
+  rw [hx, hb]
+  exact chkL_chain_from l3SmK l3Rp [] [] lOk lP lCs lNF lLast
+    (by rw [lCs_length]; exact fun i hi ↦ (l_chunk i hi).2.2) (by rw [lCs_length]; exact l_last.2) (incl_refl lP)
 
 theorem not_bad {B : List Tag} {L : List V} (h : ∀ p ∈ B, p.2 = false ∧ p.1 ∈ L) {v : V} (hv : v ∉ L) (b : Bool) :
     (v, b) ∉ B := fun hm ↦ hv (h _ hm).2
