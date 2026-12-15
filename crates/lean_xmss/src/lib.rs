@@ -1,7 +1,8 @@
 //! leanXMSS over Keccak-256: one XMSS tree of height 32 over WOTS+C keys, as specified in the [leanXMSS specification],
-//! so a key signs at `2^32` leaf indices. A public key is 40 bytes, a signature 2264, and a verification 114 Keccak-256
-//! calls, 126 permutations. The bytes are the specification's, but for the signature's 4-byte little-endian leaf index
-//! in front, which [`verify`] reads in place of an argument.
+//! so a key signs at `2^32` leaf indices. A public key is the specification's 40 bytes. A signature is 2264 bytes: its
+//! 4-byte little-endian leaf index, then the specification's 2260-byte signature, whose `verify` takes the leaf index
+//! as a separate argument and this crate's [`verify`] reads it from the signature. A verification is 114 Keccak-256
+//! calls, 126 permutations.
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32` one-time keys.
 //! [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of leaf indices only, for testnets and custom
@@ -38,7 +39,7 @@ use wots::*;
 pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign};
 pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
-/// Bytes of a [`SecretKey`].
+/// The byte count of a [`SecretKey`].
 pub const SECRET_KEY_LEN: usize = 32;
 /// A key's seed `S`, from which every secret of the key derives.
 pub type SecretKey = [u8; SECRET_KEY_LEN];
@@ -49,7 +50,7 @@ pub(crate) const SEED_TAG: &[u8] = b"leanXMSS";
 /// The randomizer of a signature's message digest.
 pub type Randomizer = [u8; RANDOMIZER_LEN];
 
-/// Bytes of a [`Message`].
+/// The byte count of a [`Message`].
 pub const MESSAGE_LEN: usize = 40;
 /// A signed message.
 pub type Message = [u8; MESSAGE_LEN];
@@ -65,10 +66,11 @@ pub(crate) const MAX_RANDOMIZER_TRIALS: u64 = 1 << 32;
 /// log2 of the number of leaf indices: the tree's height.
 pub const LOG_LIFETIME: usize = 32;
 
-/// Bytes of a [`LeanXmssPublicKey`]: the root, then the public parameter.
+/// The byte count of a [`LeanXmssPublicKey`]: the root, then the public parameter.
 pub const PUB_KEY_SIZE: usize = N + PUBLIC_PARAM_LEN;
 pub(crate) const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
-/// Bytes of a [`LeanXmssSignature`]: the leaf index, the randomizer, the chain values, then the path.
+/// The byte count of a [`LeanXmssSignature`]: its 4-byte little-endian leaf index, then the specification's
+/// signature (the randomizer, the chain values, then the path).
 pub const SIG_SIZE: usize = LEAF_INDEX_SIZE + RANDOMIZER_LEN + V * N + LOG_LIFETIME * N;
 
 /// The scheme's parameters and building blocks, for the aggregation guest and the tests. Not the API: that is the

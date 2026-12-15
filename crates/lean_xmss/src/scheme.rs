@@ -50,7 +50,8 @@ impl LeanXmssSignature {
         self.leaf_index
     }
 
-    /// The leaf index (little-endian), the randomizer, the chain values, then the path: [`SIG_SIZE`] bytes.
+    /// The [`SIG_SIZE`] bytes of the signature: its 4-byte little-endian leaf index, then the specification's
+    /// signature (the randomizer, the chain values, then the path).
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
@@ -68,7 +69,8 @@ impl LeanXmssSignature {
         out
     }
 
-    /// The signature whose bytes are `bytes` ([`Self::to_bytes`]).
+    /// The signature whose bytes are `bytes`: its 4-byte little-endian leaf index, then the specification's signature
+    /// ([`Self::to_bytes`]).
     pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
         let mut rest = &bytes[..];
         let signature = Self {
