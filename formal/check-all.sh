@@ -218,6 +218,16 @@ lakefiles() {
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
 }
 
+spec_copies() {
+  once spec-copies || return 0
+  step "stack_offsets_x64: the copy of the statement's stackOffsets holds its frame of commands, its guards hold the" \
+    "entry stub's cases, the package holds no syntax, elaborator or meta command, and no character that Lean and" \
+    "Python read differently (spec-copy-scan.py)"
+  bash tools/test-spec-copy-scan.sh >&2 || fail "spec-copy-scan.py misses a planted difference"
+  python3 -I tools/spec-copy-scan.py . \
+    || fail "stack_offsets_x64: the copy's commands, its guards, a syntax, elaborator or meta command, or a character fails spec-copy-scan.py"
+}
+
 statement() {
   no_escapes Statement
   if once test:escape-scan; then
@@ -390,7 +400,16 @@ lean_sig_asm() {
 stack_offsets_x64() {
   no_escapes stack_offsets_x64
   lakefiles
+  spec_copies
   build stack_offsets_x64 '(StackOffsetsX64)'
+  step "stack_offsets_x64: its copy of the statement's stackOffsets, log2Ceil and bitLength holds their kernel" \
+    "declarations, the statement's layouts use them straight, and its end theorems state the golden statement, with no" \
+    "macro, elaborator or parser of the package's but its tactic macros (spec-copy-check.sh)"
+  (cd Statement && capped lake build -q Statement.Keccak Statement.Verifier.Layout) \
+    || fail "Statement: Statement.Keccak and Statement.Verifier.Layout do not build"
+  bash tools/test-spec-copy-check.sh >&2 || fail "SpecCopyCheck.lean misses a planted difference"
+  bash tools/spec-copy-check.sh . \
+    || fail "stack_offsets_x64's copy of the statement's stackOffsets differs from it as a kernel declaration, the statement's layouts do not use it straight, the end theorems state other than the golden statement, or the package registers syntax"
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
@@ -458,7 +477,13 @@ stack_offsets_x64() {
     StackOffsetsX64.Admission.stockSmallCaseRunImageSatisfiable \
     StackOffsetsX64.StockRun.stockSmallCaseRunFailsOrReachesCompare \
     StackOffsetsX64.StockRun.stockFileSmallCaseRunFailsOrReachesCompare \
-    StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
+    StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable \
+    StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise \
+    StackOffsetsX64.SortContracts.insertionSortContractSatisfiable \
+    StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable \
+    StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts \
+    StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts \
+    StackOffsetsX64.BodySorted.sortedPremisesSatisfiable
   replay stack_offsets_x64
 }
 

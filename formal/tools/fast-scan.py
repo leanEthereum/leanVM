@@ -28,7 +28,10 @@ holding `section` ... `end` (`@[expose] public section` included), `open` of nam
   `hiding`, `renaming`, a list), a line that starts with `in` (an `open ... in` split over lines), an
   `in` in an `open`, `variable` or `section` line, a `namespace` other than `LeanVM.Fast.X` or a second
   one, a declaration, `open` or `variable` outside it, an `end` that closes nothing or names another
-  scope, and a scope left open.
+  scope, and a scope left open;
+* as `escape-scan.py`'s `read_lean` reads the file, with no newline translation: a line that holds a
+  character that Lean and the scans can read differently, such as a lone carriage return, and a byte
+  that is not valid UTF-8.
 
 The CI (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 """
@@ -89,10 +92,9 @@ def attribute_hits(text: str) -> list[int]:
 
 
 def scan(path: str) -> list[str]:
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
+    text, hits = escape_scan.read_lean(path)
     original = text.split("\n")
-    hits, seen = [], set()
+    seen = set()
 
     def hit(k: int, why: str = "") -> None:
         if k not in seen:
@@ -186,7 +188,8 @@ def main(dirs: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} item(s) in `Statement/Fast/` that are not a proved fast form", file=sys.stderr)
+        print(f"error: {len(hits)} item(s) in `Statement/Fast/` that are not a proved fast form, or line(s) that "
+              "Lean and the scans can read differently", file=sys.stderr)
         return 1
     return 0
 

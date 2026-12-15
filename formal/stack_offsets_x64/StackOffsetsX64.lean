@@ -12,6 +12,8 @@ public import StackOffsetsX64.Singleton
 public import StackOffsetsX64.Program
 public import StackOffsetsX64.RunImage
 public import StackOffsetsX64.StockRun
+public import StackOffsetsX64.SortContracts
+public import StackOffsetsX64.BodySorted
 import StackOffsetsX64.FileRangeBinding
 
 /-!
@@ -102,6 +104,26 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   `stockFileSmallCaseRunFailsOrReachesCompare` for the executable bound to a file's stub bytes); a synthetic file and
   entry state meet the premises for each of the selector bytes `0`, `1` and `2`
   (`stockSmallCaseRunPremisesSatisfiable`). The run stops at the comparison, which Kraken does not model.
+- The contracts of the sort functions (`StackOffsetsX64.SortContracts`, with `StackOffsetsX64.WordArrays`):
+  `InsertionSortContract` and `DriftsortMainContract` state, as premises that no theorem proves for the linked code,
+  that `insertion_sort_shift_left` and `driftsort_main` return with the array of distinct indices at RDI sorted by
+  the key of the linked comparison, `xs.mergeSort (keyLe sizes)`, the callee-saved registers and DF kept and every
+  byte outside the array and a named stack window unchanged. Each holds for a step relation that sorts in one step,
+  which is not Kraken code, and one state meets its premises (`insertionSortContractSatisfiable`,
+  `driftsortMainContractSatisfiable`); no executable is shown to place the body and meet both. The stack windows are
+  counted by hand from the frames in the pinned disassembly, and no check derives them from those bytes. A
+  `keyLt`-sorted permutation is that result (`eq_mergeSort_of_perm_of_pairwise`).
+- The run for 2 to 96 entries under the sort contracts (`StackOffsetsX64.BodySorted`): from `0x400120` for an input
+  of 2 to 96 sizes whose blocks total below `2 ^ 64`, under explicit premises on the stack, the result buffer, the
+  input, `NEXT`, the arena and the GOT slots (`SortedEntry`), in an executable with `FixtureAt` whose step meets
+  `InsertionSortContract` and `DriftsortMainContract`, every run either returns to `0x400449` with RSP, the
+  callee-saved registers and DF restored and the offsets and the log size of `stackOffsets`
+  (`StackOffsetsX64.StackOffsetsSpec`, the statement's definitions, whose kernel declarations `spec-copy-check.sh`
+  compares with the statement's, with `#guard`s on the stub's cases and on four small inputs), written through RDI,
+  or, when the arena has no room for the two blocks, reaches the first `ud2` at `0x400580`
+  (`stackOffsetsOutcomeUnderSortContracts`, `stackOffsetsReturnsUnderSortContracts`); one state meets `SortedEntry`
+  for each length (`sortedPremisesSatisfiable`). The sort functions are assumed through their contracts, not proved,
+  so the run says nothing about the linked image: no theorem shows that its sort code meets the contracts.
 
 ## What is trusted
 
@@ -111,23 +133,22 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 
 ## What is not proved
 
-What `stack_offsets` computes for an input `[k]` with `k` of 64 or more, and for an input of two or more entries; the
-ownership of the block returned for one entry, which needs the runtime's invariant that no live object lies at or above
-the cursor; a safety property of every prefix of a run, since each theorem states what a run reaches or what a step
-gives; page permissions, which Kraken does not check, and the loader; that the body reaches its calls of `__rust_alloc`
-and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it does after they return, for an
-input of two or more entries, which the production callers pass and which takes the sort; the stub's comparison
-`repz cmpsq` at `0x4004ea`, which Kraken does not model, and the `exit` call after it, so no theorem gives the exit
-code; the run from `_start` for the cases 3 to 10; the composition of the body's call of `driftsort_main` with the
-theorems about the sort entry; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the
-rest of the sort code after the divide of `drift::sort`; and a stack bound.
+What `stack_offsets` computes for an input `[k]` with `k` of 64 or more, for an input of two or more entries without
+the sort contracts, which no theorem proves for the linked code, and for more than 96 entries; the ownership of the
+blocks, which needs the runtime's invariant that no live object lies at or above the cursor; a safety property of
+every prefix of a run, since each theorem states what a run reaches or what a step gives; page permissions, which
+Kraken does not check, and the loader; the stub's comparison `repz cmpsq` at `0x4004ea`, which Kraken does not model,
+and the `exit` call after it, so no theorem gives the exit code; the run from `_start` for the cases 3 to 10; the
+composition of the body's call of `driftsort_main` with the theorems about the sort entry; the `div %rsi` path of
+`__rust_alloc`; `memset`'s byte path; the insertion sort and the rest of the sort code after the divide of
+`drift::sort`, and so that they meet their contracts; and a stack bound.
 
 ## Checks
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed
 directives with GNU as and compare them with the linked bytes, and `replay-image-ranges.sh` compares the named ranges
-with `check-image.py`'s. The 83 results that `README.md` presents are pinned below, and `check-all.sh` names each of
+with `check-image.py`'s. The 89 results that `README.md` presents are pinned below, and `check-all.sh` names each of
 them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -516,3 +537,33 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.StockRun.stockSmallCaseRunPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.WordArrays.eq_mergeSort_of_perm_of_pairwise
+
+/-- info: 'StackOffsetsX64.SortContracts.insertionSortContractSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortContracts.insertionSortContractSatisfiable
+
+/-- info: 'StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortContracts.driftsortMainContractSatisfiable
+
+/-- info: 'StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodySorted.stackOffsetsOutcomeUnderSortContracts
+
+/-- info: 'StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodySorted.stackOffsetsReturnsUnderSortContracts
+
+/-- info: 'StackOffsetsX64.BodySorted.sortedPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodySorted.sortedPremisesSatisfiable

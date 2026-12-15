@@ -62,8 +62,13 @@ RULES = [
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
-    # Read by `crates/verifier`'s test `whir_table`.
-    (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
+    # `stack_offsets_x64` restates the statement's `stackOffsets`, `log2Ceil` and `bitLength`, and its job compares
+    # the copy with their kernel declarations, which it builds from `Keccak` and `Verifier/Layout` and the modules
+    # they import (`formal/tools/spec-copy-check.sh`).
+    (r"formal/(?P<project>Statement)/(Keccak|Verifier/(Layout|Multilinear)|LeanIsa|Field|FieldK|Fast/(Field|Keccak))"
+     r"\.lean", {"stack_offsets_x64"}, "project"),
+    # Read by `crates/verifier`'s test `whir_table`, and imported by `Verifier/Layout` (above).
+    (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST | {"stack_offsets_x64"}, "project"),
     (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/lean_sig_asm/TCB\.md", {"sig_asm"}, None),

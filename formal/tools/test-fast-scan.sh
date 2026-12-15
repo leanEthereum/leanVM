@@ -214,4 +214,10 @@ wrapped variable_in 1 '`variable ... in`' <<'LEAN'
 variable (n : Nat) in
 theorem t : n = n := rfl
 LEAN
+# A lone carriage return: Lean ends the line comment only at the newline, so `example` is code, while a reader
+# with universal newlines ends it at the return and reads `/-` as an opener that hides `example`.
+printf -- '-- \r/-\nexample : True := trivial\n-- -/\n' | wrapped lone_cr 1 'U+000D'
+# A byte that is not valid UTF-8 is a hit on its line, not a crash.
+printf -- '-- \377\n' | wrapped bad_utf8 1 'A.lean:7: not valid UTF-8'
+if grep -q "^Traceback" "$work/bad_utf8.out"; then cat "$work/bad_utf8.out"; exit 1; fi
 echo "fast-scan: all cases behave"

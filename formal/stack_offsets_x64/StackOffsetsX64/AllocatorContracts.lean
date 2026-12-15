@@ -11,7 +11,8 @@ to its return, apart. Here the two runs compose, for the requests that the body 
 bytes (`lea 0(,%rbx,8),%r12` at `0x40013b`) for `n` entries of eight bytes.
 
 * `alignUp8Bounds`: the block that both allocators return, the cursor rounded up to 8, is aligned and lies in
-  `[cursor, cursor + 8)`, so it starts at or above the cursor.
+  `[cursor, cursor + 8)`, so it starts at or above the cursor; `alignUp8Aligned`: a multiple of 8 rounds to
+  itself.
 * `rustAllocZeroedReturns`: `__rust_alloc_zeroed` returns, to the address at RSP, either the block at the rounded
   cursor, with `NEXT` the end of its `8 * count` bytes, those bytes zero and every byte outside the block and `NEXT`
   as before, or null with memory unchanged when the block would end above `0x78000000`. The state after the call is
@@ -37,6 +38,11 @@ open MachineSteps
 /-- The cursor rounded up to 8 is a multiple of 8 and lies in `[cursor, cursor + 8)`. -/
 theorem alignUp8Bounds (cursor : Nat) :
     alignUp8 cursor % 8 = 0 ∧ cursor ≤ alignUp8 cursor ∧ alignUp8 cursor < cursor + 8 := by
+  unfold alignUp8
+  omega
+
+/-- A multiple of 8 is its own rounding up to 8. -/
+theorem alignUp8Aligned {p : Nat} (aligned : p % 8 = 0) : alignUp8 p = p := by
   unfold alignUp8
   omega
 

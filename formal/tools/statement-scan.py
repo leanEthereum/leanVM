@@ -31,7 +31,11 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    discovered statement files, the adjacent root witness files and the pinned assembly hashes
    (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each owner an `@user`
    or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects need
-   no owner.
+   no owner. The CODEOWNERS file is split into lines at `\n` only, and fails on any `\r`.
+
+Every file is read through `escape-scan.py`'s `read_lean`, with no newline translation: each check also
+fails on a line that holds a character that Lean (or GitHub, for CODEOWNERS) and the scans can read
+differently, such as a lone carriage return, and on a byte that is not valid UTF-8.
 """
 
 import importlib.util
@@ -45,6 +49,7 @@ _spec = importlib.util.spec_from_file_location(
 _escape_scan = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
+read_lean = _escape_scan.read_lean
 
 # The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
 # (`--codeowners`): the machine-code proofs of the signature verifiers.
@@ -200,18 +205,19 @@ def parse_header(code: str) -> tuple[list[tuple[int, str, bool]], int]:
             return imports, n
 
 
-def header_imports_and_body(path: str) -> tuple[list[tuple[int, str, bool]], str, int]:
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
+def header_imports_and_body(path: str) -> tuple[list[tuple[int, str, bool]], str, int, list[str]]:
+    """The header's imports, the body after it and its first line, and the hits of `escape-scan.py`'s `read_lean`: the
+    lines with a character that Lean and the scans read differently, and a byte that is not valid UTF-8."""
+    text, unsafe = read_lean(path)
     stripped = strip_comments(text)
     imports, body_pos = parse_header(stripped)
     body_line = stripped.count("\n", 0, body_pos) + 1
-    return imports, stripped[body_pos:], body_line
+    return imports, stripped[body_pos:], body_line, unsafe
 
 
-def header_imports(path: str) -> list[tuple[int, str, bool]]:
-    imports, _, _ = header_imports_and_body(path)
-    return imports
+def header_imports(path: str) -> tuple[list[tuple[int, str, bool]], list[str]]:
+    imports, _, _, unsafe = header_imports_and_body(path)
+    return imports, unsafe
 
 
 def lean_files(top: str):
@@ -302,22 +308,23 @@ def _glob_to_regex(pat: str) -> re.Pattern[str]:
     return re.compile(full)
 
 
-def parse_codeowners(path: str) -> list[tuple[re.Pattern[str], list[str]]]:
+def parse_codeowners(path: str) -> tuple[list[tuple[re.Pattern[str], list[str]]], list[str]]:
+    """The rules of the CODEOWNERS file `path`, and `read_lean`'s hits on it."""
     rules: list[tuple[re.Pattern[str], list[str]]] = []
-    with open(path, encoding="utf-8") as f:
-        for raw in f:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = line.split()
-            pat = parts[0]
-            clean_owners: list[str] = []
-            for tok in parts[1:]:
-                if tok.startswith("#"):
-                    break
-                clean_owners.append(tok)
-            rules.append((_glob_to_regex(pat), clean_owners))
-    return rules
+    text, hits = read_lean(path, "GitHub")
+    for raw in text.split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        pat = parts[0]
+        clean_owners: list[str] = []
+        for tok in parts[1:]:
+            if tok.startswith("#"):
+                break
+            clean_owners.append(tok)
+        rules.append((_glob_to_regex(pat), clean_owners))
+    return rules, hits
 
 
 def codeowners_for(rel_path: str, rules: list[tuple[re.Pattern[str], list[str]]]) -> list[str]:
@@ -365,7 +372,8 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
 
     def get_imports(path: str) -> list[tuple[int, str, bool]]:
         if path not in imports_cache:
-            imports_cache[path] = header_imports(path)
+            imports_cache[path], unsafe = header_imports(path)
+            hits.extend(unsafe)
         return imports_cache[path]
 
     for p in projects(formal):
@@ -393,7 +401,8 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
-            imports, body, body_line = header_imports_and_body(path)
+            # `read_lean`'s hits on the file are already in `hits`: the layering check read every file of `p`.
+            imports, body, body_line, _ = header_imports_and_body(path)
             body_pat = FORBIDDEN_STMT_BODY_BASE if p == "Statement" else FORBIDDEN_STMT_BODY_PROJ
             for off, line_text in enumerate(body.split("\n")):
                 m = body_pat.search(line_text)
@@ -456,9 +465,8 @@ def scan(formal: str) -> list[str]:
 def check_codeowners(formal: str, codeowners_path: str, guarded_paths: list[str]) -> list[str]:
     if not os.path.isfile(codeowners_path):
         return [f"{codeowners_path}: CODEOWNERS file not found"]
-    rules = parse_codeowners(codeowners_path)
+    rules, hits = parse_codeowners(codeowners_path)
     repo_root = os.path.dirname(os.path.abspath(formal))
-    hits: list[str] = []
     targets = [p for p in guarded_paths if rel_to(formal, p).split("/", 1)[0] in CODEOWNED]
     for abs_path in sorted(set(targets)):
         rel = os.path.relpath(abs_path, repo_root).replace(os.sep, "/")
@@ -508,7 +516,8 @@ def main(args: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} layering/statement boundary violation(s)", file=sys.stderr)
+        print(f"error: {len(hits)} layering/statement boundary violation(s) or line(s) that Lean and the scans can "
+              "read differently", file=sys.stderr)
         return 1
     return 0
 

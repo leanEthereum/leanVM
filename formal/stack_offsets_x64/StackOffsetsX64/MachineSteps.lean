@@ -19,17 +19,24 @@ only this module uses are private.
   instruction, for any executable that executes that instruction at `pc` (`TextLookup.Executes`). A lemma whose
   instruction writes the status flags takes `P` for every value of the flags, with the flags that the run reads
   given as equivalences (`testSelf64Step`, `cmp64RRStep`, `cmp64RIStep`, `or8RRStep`, `shrImm64Step`,
-  `testImm8Step`). A lemma whose instruction reads or writes memory, `call` and `ret` included, takes the eight bytes
-  it touches as a premise: Kraken requires them present.
-* Runs: `stepThen` continues a run after one step.
-* Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
-  what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
+  `testImm8Step`, `decStep`). A lemma whose instruction reads or writes memory, `call` and `ret` included, takes the
+  bytes it touches as a premise: Kraken requires them present. The forms with a computed address
+  (`storeScaledStep`, `storeDispStep`, `loadIndexStep`, `loadByteScaledStep`) take the address that Kraken computes
+  from the signed values of the registers, which `scaledAddress` turns into the unsigned sum modulo `2 ^ 64`.
+* Runs: `stepThen` continues a run after one step, and `forgetStatus` takes a run for every value of the flags to
+  the flags at hand.
+* Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent` what
+  an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
   `loadInt_congr` that a load depends only on the bytes it reads, `loadUnionAt` the load of the bytes of a list
   placed over a memory, `loadInt_isSome` when a load returns a value (through the private `mapM_isSome`),
   `toIntSmall` the signed value of a word below `2 ^ 63`, `keepByte`, `zeroByte` and `loadStoreWord` what an
-  eight-byte store leaves or writes, `restored` a register word read back from its unsigned value, and
-  `outsideRange` and `insideRange` whether an address lies among the bytes of a range modulo `2 ^ 64`.
-* Tactics: `address_bound` discharges a bound on the address of a byte of a load.
+  eight-byte store leaves or writes, `restored` a register word read back from its unsigned value, `loadWordLowByte`
+  the low byte of a word, `outsideRange` and `insideRange` whether an address lies among the bytes of a range modulo
+  `2 ^ 64`, `presentWithin` and `storeKeepsLoadSome` when a load returns a value, and `storedPresent` that a store
+  makes its bytes present.
+* Tactics: `address_bound` discharges a bound on the address of a byte of a load; `row_step` and `body_step` step a
+  row of a `TextLookup.RowsAt` placement and unfold its directive; `mem_present` and `mem_load` discharge the absent
+  case of a store or a load; and `keep_loads` rewrites loads through stores apart from them.
 -/
 
 @[expose] public section
@@ -103,6 +110,11 @@ local macro "interpret" : tactic => `(tactic| simp only [Directives.interp, Dire
   MachineData.load, MachineData.store, MachineData.set, MachineData.setReg, get_low64, get_low32, get_low8,
   set_low64, set_low32, set_low8, Kraken.Effects.All, Kraken.Effects.All_require_read_access,
   Kraken.Effects.All_require_write_access, Width.bits, Width.bytes])
+
+/-- `interpret`, then the address that a memory operand computes, as the signed sum of its parts. -/
+local macro "interpret_address" : tactic => `(tactic| (interpret; try simp only [BitVec.toAddressSize, BitVec.signed,
+  BitVec.take, AddressSize.address_size, BitVec.extractLsb'_eq_self, BitVec.zeroExtend_eq_setWidth,
+  BitVec.setWidth_eq]))
 
 /-- Reduces a base-plus-index address with scale one and displacement zero to the sum of the registers. -/
 local macro "addressing" : tactic => `(tactic| simp only [BitVec.toAddressSize, BitVec.signed, BitVec.take,
@@ -413,6 +425,112 @@ theorem storeIndex64Step {r b i : Reg64} {old : Int}
   simp only [slot]
   exact post
 
+/-- The address `b + scale i + k` that Kraken computes from signed values is the unsigned sum modulo `2 ^ 64`. -/
+theorem scaledAddress (b i : BitVec 64) (scale k : Nat) (disp : Int64) (small : disp.toInt = k) :
+    BitVec.ofInt 64 (b.toInt + i.toInt * (scale : Int) + disp.toInt) =
+      BitVec.ofNat 64 (b.toNat + scale * i.toNat + k) := by
+  rw [small, BitVec.ofInt_add, BitVec.ofInt_add, BitVec.ofInt_mul, BitVec.ofInt_toInt, BitVec.ofInt_toInt,
+    BitVec.ofInt_natCast, BitVec.ofInt_natCast, BitVec.ofNat_add, BitVec.ofNat_add, BitVec.ofNat_mul,
+    BitVec.ofNat_toNat, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.setWidth_eq, BitVec.mul_comm]
+
+/-- The step of a 64-bit store `mov %r,disp(%b,%i,8)` to the address `a` that it computes, when the eight bytes at
+`a` are present. -/
+theorem storeScaledStep {r b i : Reg64} {disp : Int64} {a : BitVec 64} {old : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.mem ⟨some (.reg b), some ⟨i, .W64⟩, .int64 disp⟩) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData)
+    (address : BitVec.ofInt 64 ((s.regs.get64 b).toInt + (s.regs.get64 i).toInt * ((8 : Nat) : Int) + disp.toInt) = a)
+    (slot : s.dmem.loadInt a 8 = some old) (P : MachineState → Prop)
+    (post : P ⟨{ s with dmem := s.dmem.storeInt a 8 (s.regs.get64 r).toInt }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; simp only [address, slot]; exact post
+
+/-- The step of a 64-bit store `mov %r,disp(%b)` to the address `a` that it computes, when the eight bytes at `a` are
+present. -/
+theorem storeDispStep {r b : Reg64} {disp : Int64} {a : BitVec 64} {old : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.mem ⟨some (.reg b), none, .int64 disp⟩) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (address : BitVec.ofInt 64 ((s.regs.get64 b).toInt + 0 + disp.toInt) = a)
+    (slot : s.dmem.loadInt a 8 = some old) (P : MachineState → Prop)
+    (post : P ⟨{ s with dmem := s.dmem.storeInt a 8 (s.regs.get64 r).toInt }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; simp only [address, slot]; exact post
+
+/-- The step of `and %r,%d` on 64-bit registers, the flags any value. -/
+theorem and64RRStep {d r : Reg64}
+    (h : Executes e pc
+      ⟨.instr (.regular .W64 .W64 (.and (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d &&& s.regs.get64 r), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; intro af; exact post _
+
+/-- The step of a relative `jmp` to the label `name`, bound to `target`. -/
+theorem jmpLabelStep {name : Label} {target : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.jmp (.rel (.sub (.label name) .after_current_instruction)))), n⟩)
+    (label : e.labels.label? name = some target) (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨s, target⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address
+  simp only [@Kraken.Labels.label!_of_label? e.labels _ _ label, Int64.add_sub_cancel_left,
+    Int64.ofBitVec_toBitVec]
+  exact post
+
+/-- The step of a 64-bit load `mov disp(%b,%i,1),%d` from the address `a` that it computes, when the eight bytes at
+`a` hold `v`. -/
+theorem loadIndexStep {d b i : Reg64} {disp : Int64} {a : BitVec 64} {v : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.reg (.low d .W64)) (.regOrMem (.mem ⟨some (.reg b), some ⟨i, .W8⟩, .int64 disp⟩)))), n⟩)
+    (s : MachineData)
+    (address : BitVec.ofInt 64 ((s.regs.get64 b).toInt + (s.regs.get64 i).toInt * ((1 : Nat) : Int) + disp.toInt) = a)
+    (slot : s.dmem.loadInt a 8 = some v) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (BitVec.ofInt 64 v) }, pc + .ofNat n⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; simp only [address, slot]; exact post
+
+/-- The step of `movzbl disp(%b,%i,8),%d`: the byte at the address `a` that it computes, zero-extended, when it
+holds `v`. -/
+theorem loadByteScaledStep {d b i : Reg64} {disp : Int64} {a : BitVec 64} {v : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32
+      (.movzx (.reg (.low d .W32)) (.mem (w := .W8) ⟨some (.reg b), some ⟨i, .W64⟩, .int64 disp⟩))), n⟩)
+    (s : MachineData)
+    (address : BitVec.ofInt 64 ((s.regs.get64 b).toInt + (s.regs.get64 i).toInt * ((8 : Nat) : Int) + disp.toInt) = a)
+    (slot : s.dmem.loadInt a 1 = some v) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (((BitVec.ofInt 8 v).setWidth 32).setWidth 64) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; simp only [address, slot]; exact post
+
+/-- The step of `lea disp(%b),%d`: `b` plus the displacement. -/
+theorem leaDispStep {d b : Reg64} {disp : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.lea (.low d .W64) ⟨some (.reg b), none, .int64 disp⟩)), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 b + disp.toBitVec) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address
+  have sum : BitVec.ofInt 64 ((s.regs.get64 b).toInt + 0 + disp.toInt) = s.regs.get64 b + disp.toBitVec := by
+    rw [Int.add_zero, BitVec.ofInt_add, BitVec.ofInt_toInt, Int64.toInt, BitVec.ofInt_toInt]
+  rw [sum]; exact post
+
+/-- The step of `inc %d` on a 64-bit register, the flags any value. -/
+theorem incStep {d : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.inc (.reg (.low d .W64)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags, P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d + 1), status },
+      pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address; exact post _
+
+/-- The step of `dec %d` on a 64-bit register: the zero flag set exactly when the result is zero. -/
+theorem decStep {d : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.dec (.reg (.low d .W64)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags, (status.zf = true ↔ s.regs.get64 d - 1 = 0) →
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d - 1), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret_address
+  exact post _ (by simp only [StatusFlags.from_result, beq_iff_eq, BitVec.zero_eq]; rfl)
+
 end Forms
 
 /-! ## Runs -/
@@ -421,6 +539,13 @@ end Forms
 theorem stepThen {e : Executable} {post : MachineState → Prop} {s : MachineState}
     (h : step1 e s (Eventually (step1 e) post)) : Eventually (step1 e) post s :=
   .step s _ h fun _ h => h
+
+/-- A run from a state holds for its flags when it holds for every value of the flags. -/
+theorem forgetStatus {e : Executable} {post : MachineState → Prop} {regs : Reg64s} {zmms : RegZmms}
+    {status : StatusFlags} {df : Bool} {dmem : DataMem} {pc : Int64}
+    (next : ∀ status : StatusFlags, Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩) :
+    Eventually (step1 e) post ⟨⟨regs, zmms, status, df, dmem⟩, pc⟩ :=
+  next status
 
 /-! ## Memory -/
 
@@ -621,8 +746,114 @@ theorem insideRange (a : BitVec 64) (base : UInt64) (length : Nat)
     Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
   omega
 
+/-- The low byte of a word that a load of eight bytes reads: the load of one byte at the same address. -/
+theorem loadWordLowByte {m : DataMem} {a : BitVec 64} {v : Int} (word : m.loadInt a 8 = some v) :
+    m.loadInt a 1 = some (v % 256) := by
+  simp only [Mem.loadInt, Mem.loadBytes] at word ⊢
+  rw [show List.range 8 = 0 :: List.range' 1 7 from rfl] at word
+  rw [show List.range 1 = [0] from rfl]
+  simp at word ⊢
+  cases low : m[a]? with
+  | none => simp [low] at word
+  | some b =>
+    cases high : List.mapM (fun i => m[a + BitVec.ofNat 64 i]?) (List.range' 1 7) with
+    | none => simp [low, high] at word
+    | some bs =>
+      simp only [low, high, Option.bind_some, Function.comp_apply, Option.map_some, Option.some.injEq,
+        Int.ofBytes_cons] at word ⊢
+      simp only [Int.ofBytes, List.foldr_nil]
+      have := (UInt8.toNat_lt b : _ < 256)
+      omega
+
 /-- Discharges a bound on the address of a byte of a load, by `omega` after unfolding the address. -/
 macro "address_bound" : tactic => `(tactic|
   (simp only [BitVec.toNat_add, BitVec.toNat_ofNat, UInt64.toNat_toBitVec, UInt64.reduceToNat] at *; omega))
+
+/-- A load of `len` bytes at `a` returns a value when the `n` bytes from `base` are present and contain the `len`
+bytes from `a`. -/
+theorem presentWithin {m : DataMem} {base a : BitVec 64} {n len : Nat} (present : (m.loadInt base n).isSome)
+    (inside : base.toNat ≤ a.toNat ∧ a.toNat + len ≤ base.toNat + n) : (m.loadInt a len).isSome := by
+  refine loadInt_isSome.mpr fun i hi => ?_
+  have byte := loadInt_isSome.mp present (a.toNat - base.toNat + i) (by omega)
+  have eq : base + BitVec.ofNat 64 (a.toNat - base.toNat + i) = a + BitVec.ofNat 64 i := by
+    apply BitVec.eq_of_toNat_eq
+    have := a.isLt
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  rwa [eq] at byte
+
+/-- A store keeps a load that returns a value returning one. -/
+theorem storeKeepsLoadSome {m : DataMem} {a : BitVec 64} {n : Nat} (present : (m.loadInt a n).isSome)
+    (b : BitVec 64) (k : Nat) (v : Int) : ((m.storeInt b k v).loadInt a n).isSome :=
+  loadInt_isSome.mpr fun i hi => storeKeepsPresent (loadInt_isSome.mp present i hi) b k v
+
+/-- A store of `n` bytes makes the `n` bytes it writes present. -/
+theorem storedPresent (m : DataMem) (a : BitVec 64) (n : Nat) (v : Int) (fits : n ≤ 2 ^ 64) :
+    ((m.storeInt a n v).loadInt a n).isSome :=
+  loadInt_isSome.mpr fun i hi => by
+    have offset : (a + BitVec.ofNat 64 i - a).toNat = i := by
+      rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+      omega
+    rw [storeIntGet _ _ _ _ _ fits, offset, ite_eq_left hi,
+      List.getElem?_eq_getElem (by rw [Int.toBytes_length]; exact hi)]
+    rfl
+
+/-! ## Tactics for runs of rows -/
+
+/-- Steps the body's row at index `i` and unfolds Kraken's semantics of its directive, folding the constants. -/
+macro "row_step" placed:ident i:num : tactic => `(tactic| (
+  refine stepThen ((TextLookup.RowsAt.executes $placed (i := $i) rfl _ _).mpr ?_)
+  simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, Operand.interp,
+    RegOrMem.interp, RelRegOrMem.interp, MachineData.set, MachineData.setReg, MachineData.load, MachineData.store,
+    Kraken.Effects.All, Kraken.Effects.All_require_read_access, Kraken.Effects.All_require_write_access,
+    get_low64, get_low32, set_low64, set_low32, Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, Width.bits,
+    UInt64.toBitVec_ofBitVec, UInt64.toBitVec_ofNat, UInt64.toBitVec_ofNat', ConstExpr.interp!,
+    Int64.toBitVec_ofNat, BitVec.truncate_eq_setWidth, BitVec.setWidth_eq, BitVec.sub_sub, BitVec.reduceAdd,
+    BitVec.reduceSetWidth, BitVec.reduceAnd, BitVec.reduceToInt, BitVec.reduceOfInt, BitVec.reduceXOr,
+    BitVec.reduceHShiftLeft, Int.reduceMul, AddrExpr.interp, BitVec.toAddressSize, AddressSize.address_size,
+    BitVec.signed, Int.add_zero, BitVec.zeroExtend_eq_setWidth, BitVec.ofInt_add, BitVec.ofInt_toInt,
+    Int64.toInt_ofNat, BitVec.ofInt_ofNat, Int64.size, Int.reduceBmod, Int.cast_ofNat_Int, Int.reduceNatCast,
+    BitVec.take, BitVec.extractLsb'_eq_self, BitVec.add_zero, BitVec.reduceExtractLsb', BitVec.reduceToNat,
+    Nat.reduceAnd, Nat.reduceBEq, Nat.reduceLT, ↓reduceIte, Bool.false_eq_true, Nat.reduceSub, beq_self_eq_true,
+    StatusFlags.from_result, BitVec.xor_self, BitVec.zero_eq, Bool.not_true, Bool.not_false, Bool.true_eq_false,
+    CondCode.interp, Bool.cond_false, Bool.cond_true]))
+
+/-- `row_step`, then the subtractions of constants. -/
+macro "body_step" placed:ident i:num : tactic => `(tactic| (
+  row_step $placed $i
+  try simp only [BitVec.reduceSub, BitVec.zero_eq, beq_self_eq_true, Bool.not_true, Bool.not_false,
+    Bool.true_eq_false, Bool.false_eq_true, ↓reduceIte]))
+
+/-- Discharges the absent case of a store or load whose eight bytes lie in the `n` bytes that `present` makes
+present, through the stores since. `presentWithin` comes first: at a fixed address it is decided at once, while
+`exact` against a window of another length unfolds both loads before it fails. -/
+macro "mem_present" present:term : tactic => `(tactic| (
+  split
+  rotate_left
+  · rename_i none
+    refine absurd none (Option.isSome_iff_ne_none.mp ?_)
+    repeat apply storeKeepsLoadSome
+    first | exact presentWithin $present (by decide) | exact $present
+  simp only [Kraken.Effects.All]))
+
+/-- Resolves a load whose eight bytes the rewrite `known` gives, through the stores since at addresses apart from
+them. -/
+macro "mem_load" known:term : tactic => `(tactic| (
+  split
+  rotate_left
+  · rename_i none
+    repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at none
+    rw [$known:term] at none
+    cases none
+  rename_i v loaded
+  repeat rw [storeKeepsLoad _ _ _ _ (by decide)] at loaded
+  rw [$known:term] at loaded
+  cases loaded
+  simp only [Kraken.Effects.All]))
+
+/-- Rewrites the eight-byte loads of stores apart from the load at hand away. -/
+macro "keep_loads" : tactic => `(tactic|
+  repeat rw [storeKeepsLoad _ _ _ _
+    (by first | decide | (simp only [BitVec.toNat_ofNat, UInt64.toNat_toBitVec] at *; omega))])
 
 end StackOffsetsX64.MachineSteps

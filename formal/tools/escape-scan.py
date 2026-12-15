@@ -38,8 +38,19 @@ after it before it counts nesting (`/-/- x -/` is one comment). String, raw stri
 literals and `«»` names are kept as code. A lexer that Lean's tokens desynchronize can hide these
 words (`s!"{"/-"}"` opens a comment it does not see the end of); `axiom-footprint.sh`, which
 `check-all.sh` and the CI run, still reports a declaration that depends on one: every declaration of
-`elf`, `lean_sig_asm` and `stack_offsets_x64` (`ROOT.*` arguments), and the other projects' end
-theorems.
+`elf` and `lean_sig_asm` (`ROOT.*` arguments), and the other projects' end theorems.
+
+Each file's bytes are read with no newline translation (`read_lean`), and the scan fails on a line
+that holds a character of `UNSAFE`: a control character other than the newline (every carriage return
+and tab included), a space other than ` ` (the line and paragraph separators included), a format
+character (Unicode's category `Cf`: the byte order mark, the bidirectional controls, the zero-width
+characters and others), or an invisible filler (U+034F, the Hangul fillers and the variation
+selectors). Lean ends a line comment only at a newline, while Python's universal newlines and
+`splitlines` also end a line at a lone carriage return and others, so such a character could hide
+code from the scans that read these files (this one, `fast-scan.py` and `statement-scan.py`). Lean
+reads `\r\n` as `\n` and keeps only a lone `\r`: rejecting every `\r` is stricter. The Lean source
+of this tree holds none of these characters. A file that is not valid UTF-8 fails on the line of its
+first bad byte, so that no scan depends on how Python and Lean each replace such a byte.
 
 Directories named `.lake` (Lake's fetched packages and build outputs) are not searched, and symbolic
 links to directories are not followed, but Lake builds a module through either like any other
@@ -180,6 +191,14 @@ ALLOWED = {
         "is `Elab.async`",
 }
 
+# The characters that Lean and these scans can read differently (see the docstring): the categories `Cc` but the
+# newline, `Cf`, `Zs` but ` `, `Zl` and `Zp` of Unicode 15, and the invisible fillers.
+UNSAFE = re.compile(
+    "[\x00-\x09\x0b-\x1f\x7f-\x9f\u00a0\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u115f\u1160"
+    "\u1680\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb"
+    "\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e007f"
+    "\U000e0100-\U000e01ef]")
+
 RAW = re.compile(r'r(#*)"')
 
 CHAR = re.compile(r"'(?:\\[^']{1,8}|[^'\\\n])'")
@@ -198,8 +217,10 @@ def ident_tail(text: str, i: int) -> bool:
     return j < i and (text[j].isalnum() or text[j] == "_")
 
 
-def strip_comments(text: str) -> str:
-    """The text with every comment's characters replaced by spaces (newlines kept)."""
+def strip_comments(text: str, literals: bool = False) -> str:
+    """The text with every comment's characters replaced by spaces (newlines kept), and, when `literals` holds, those
+    of every string, raw string and character literal and `«»` name too."""
+    keep = blank if literals else (lambda segment: segment)
     out = []
     i, n, depth = 0, len(text), 0
     while i < n:
@@ -231,21 +252,21 @@ def strip_comments(text: str) -> str:
             m = RAW.match(text, i)
             j = text.find('"' + m.group(1), m.end())
             j = n if j < 0 else j + 1 + len(m.group(1))
-            out.append(text[i:j])
+            out.append(keep(text[i:j]))
             i = j
         elif c == "«" and text.find("»", i) >= 0:
             j = text.find("»", i)
-            out.append(text[i:j + 1])
+            out.append(keep(text[i:j + 1]))
             i = j + 1
         elif c == '"':
             j = i + 1
             while j < n and text[j] != '"':
                 j += 2 if text[j] == "\\" else 1
-            out.append(text[i:j + 1])
+            out.append(keep(text[i:j + 1]))
             i = j + 1
         elif c == "'" and not ident_tail(text, i) and CHAR.match(text, i):
             m = CHAR.match(text, i)
-            out.append(m.group(0))
+            out.append(keep(m.group(0)))
             i = m.end()
         else:
             out.append(c)
@@ -253,11 +274,32 @@ def strip_comments(text: str) -> str:
     return "".join(out)
 
 
+def read_lean(path: str, reader: str = "Lean") -> tuple[str, list[str]]:
+    """The text of `path`, with no newline translation, and a hit for each line that holds a character of `UNSAFE`,
+    and one for the first byte that is not valid UTF-8 (the text then holds `U+FFFD` for each such byte). `reader`
+    names the other reader of the file in the hits."""
+    with open(path, "rb") as f:
+        data = f.read()
+    hits, seen = [], set()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        line = data.count(b"\n", 0, e.start) + 1
+        hits.append(f"{path}:{line}: not valid UTF-8")
+        text = data.decode("utf-8", errors="replace")
+    for m in UNSAFE.finditer(text):
+        k = text.count("\n", 0, m.start())
+        if k not in seen:
+            seen.add(k)
+            code = ord(m.group(0))
+            hits.append(f"{path}:{k + 1}: the character U+{code:04X}, which {reader} and the scans can read "
+                        "differently")
+    return text, hits
+
+
 def scan(path: str, top: str = "") -> list[str]:
     """The escapes in `path`; `top` is the repository's root, which `ALLOWED`'s paths start from."""
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    hits = []
+    text, hits = read_lean(path)
     original = text.split("\n")
     rel = os.path.relpath(os.path.realpath(path), top).replace(os.sep, "/") if top else ""
     allowed = {w for f, w in ALLOWED if rel == f}
@@ -324,7 +366,8 @@ def main(dirs: list[str]) -> int:
     for h in hits:
         print(h)
     if hits:
-        print(f"error: {len(hits)} proof escape(s)", file=sys.stderr)
+        print(f"error: {len(hits)} proof escape(s) or line(s) that Lean and the scans can read differently",
+              file=sys.stderr)
         return 1
     return 0
 
