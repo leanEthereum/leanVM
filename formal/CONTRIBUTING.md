@@ -2,24 +2,24 @@
 
 These rules add to the repository's, [`../CONTRIBUTING.md`](../CONTRIBUTING.md), for the Lean proofs. [`AGENTS.md`](AGENTS.md) gives the build and the gate.
 
-A reviewer reads only `Statement/` and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
+A reviewer reads only the statement, `Spec/`, `Security/` and `Bridge/`, and [`LIMITATIONS.md`](LIMITATIONS.md). The kernel checks the rest, so beyond correctness two things decide its quality:
 
 - **Maintainability.** The proofs will have to change as the Rust, the guest and the dependencies move. Write them to be easy to update: elegant, easy to follow, and structured so that a change breaks one place, not many.
-- **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Statement/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
+- **Build time.** The Lean build is most of CI's time. CI rebuilds every module a change touches and everything that imports it, so a change low in the imports (`Spec/`, a core definition) rebuilds most of the project. Added kernel or elaboration work is a cost.
 
 We care about both, and they often pull apart: find the right balance, and where they conflict, say in the pull request which way you went and why. A speedup can cost clarity, and a clearer proof can cost build time: weigh both.
 
 ## Keep the trusted base small
 
-The trusted base is what a reviewer must trust: `Statement/` and the parts of Lean core it uses (with `Std`), with Lean's kernel. `Statement/` requires no library: its fields and its probability are its own, and the proofs bridge them to Mathlib, VCVio and CompPoly. We want it as small as possible. A new definition or import in `Statement/` grows it and needs a reason. A library in `Statement/` is not accepted. A change that shrinks it is always welcome.
+The trusted base is what a reviewer must trust: `Spec/`, `Security/` and the parts of Lean core they use (with `Std`), with Lean's kernel, and for the machine-code proofs `Bridge/` with what [`Proofs/lean_sig_asm/TCB.md`](Proofs/lean_sig_asm/TCB.md) lists. `Spec/` and `Security/` require no library: their fields and their probability are their own, and the proofs bridge them to Mathlib, VCVio and CompPoly. We want them as small as possible. A new definition or import in `Spec/` or `Security/` grows them and needs a reason. A library in either is not accepted. A change that shrinks it is always welcome.
 
 ## Write a statement in the statement's own terms
 
-`Statement/` has no library, so write it in plain Lean:
+`Spec/` and `Security/` have no library, so write them in plain Lean:
 
 - Use `Nat`, `List`, `Array` and `List.ofFn ... |>.sum`, never `∑`, `Finset` or other Mathlib idioms.
-- Write a probabilistic game in `Rpm` (`Statement/Probability.lean`). Add its VCVio copy in the proofs' `Vcv` module and prove the `_iff_vcv` theorem that equates the two.
-- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `lean_vm/axiom-pins.txt`.
+- Write a probabilistic game in `Rpm` (`Security/Probability.lean`). Add its VCVio copy in the proofs' `Vcv` module and prove the `_iff_vcv` theorem that equates the two.
+- Pin the new end theorem everywhere the others are: the project root's `#guard_msgs`, `check-all.sh`, `lean.yml` and `Proofs/lean_vm/axiom-pins.txt`.
 - A definition that redefines a library object (a field, a `clog`, a sum) gets a bridge lemma to the library's, listed in `formal/AGENTS.md`.
 
 ## Change the statement
@@ -45,7 +45,7 @@ No gate catches these two defects in a statement; check them yourself:
 
 ## The Lean and the Rust
 
-`Statement/` is the source of truth: it cites no Rust. The Rust verifier and prover must comply with it; the differential tests are evidence of that, not proof. When they disagree, the Rust has a bug, or the statement must change, by the rules above.
+The statement (`Spec/`, `Security/`) is the source of truth: it cites no Rust. The Rust verifier and prover must comply with it; the differential tests are evidence of that, not proof. When they disagree, the Rust has a bug, or the statement must change, by the rules above.
 
 A proof need not follow the Rust: choose the best argument from first principles.
 
@@ -62,7 +62,8 @@ A proof need not follow the Rust: choose the best argument from first principles
 - Measure, do not guess: compare the instructions of the modules you change in `.lake/lake-build.tsv` before and after, on one machine. Times on a shared machine mislead.
 - A slow proof has a cause: find it with `python3 -I tools/profile.py FILE`. Do not raise `maxHeartbeats` to hide it.
 - Keep a slow check in a module of its own, so an edit rebuilds little (`python3 -I tools/deps.py cone FILE`).
-- Read `notes/kernel-cost.md` before you write a kernel check.
+- Read `Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring before you write a kernel check.
+- Code that runs, an executable or a test's `#guard`, runs the copies of the statement's definitions, compiled with the proved fast forms (`AGENTS.md`, "Compiled code"): import them, and `tools/fast-check.sh` checks it.
 
 ## Comments and names
 

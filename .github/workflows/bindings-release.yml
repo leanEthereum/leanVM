@@ -24,8 +24,8 @@ env:
     3.15
   # Where the Linux jobs put the checkers of their runner's architecture (elf-verifier's on x86-64,
   # elf-verifier-aarch64's on AArch64), which assert-proved-entry.sh reads from there.
-  CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
-  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
+  CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
+  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 permissions:
   contents: read

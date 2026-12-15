@@ -33,7 +33,7 @@ def sourcePath (m : Name) : String :=
   "/".intercalate (m.components.map (·.toString (escape := false))) ++ ".lean"
 
 /-- The `.lean` files below `dir`, outside `.lake` directories, relative to `dir`'s parent, so that a
-project whose source directory is its parent (`formal/Statement`, `srcDir = ".."`) names its own
+project whose source directory is its parent (`formal/Spec`, `srcDir = ".."`) names its own
 modules' sources too. -/
 def sourceFiles (dir : FilePath) : IO (Array String) := do
   let files ← dir.walkDir (enter := fun p => pure (p.fileName != some ".lake"))

@@ -221,7 +221,7 @@ pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
 /// shorter than [`RATE`] bytes is absorbed without an unwiped copy: [`Hasher::update`] copies each full block of a
 /// longer one and does not wipe the copy.
 // `#[inline]` here and `#[inline(always)]` below keep the secret-input functions out of the crate's symbols, which the
-// labels of the pinned verifier assembly hash (`formal/lean_sig_asm/rustc/build.sh --check`).
+// labels of the pinned verifier assembly hash (`formal/Bridge/rustc/build.sh --check`).
 #[inline]
 pub fn hash_secret(parts: &[&[u8]]) -> Hash {
     let mut state = absorb_secret(parts, PAD_FIRST);

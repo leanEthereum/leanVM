@@ -303,7 +303,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/lean_vm/scripts/`
+  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/Proofs/lean_vm/scripts/`
   # included, which select no Rust job.
   machete:
     name: Unused dependencies
