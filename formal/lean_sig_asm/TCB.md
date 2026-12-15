@@ -102,6 +102,7 @@ The theorems say nothing about these. Each is trusted unless it says otherwise.
 - **Dead labels.** The checkers accept any address for the labels in `NativeRustc{X64,Arm}.deadLabels`, the panic entries and the data that only panic paths use. `Rodata/Names.lean` generates them with `frameLabel`.
 - **AArch64 BTI and veneers.** The proved code has no `bti c` landing pads. A static link with more than 128 MiB of `.text` can insert branch veneers, which change a branch target; the checker compares each branch target in the proved code with the address of its label.
 - **SIMD and floating-point state.** The theorems cover the general registers, the flags, `zmms` and `df` (x86-64), and `SP` (AArch64). The linked-ELF decoders reject SIMD, floating-point, x87, VEX and EVEX encodings in the proved code of a checked binary: a check, not a theorem, that the code does not touch the rest of that state.
+- **`rep movs`.** The x86-64 decoder accepts `rep movsb`, `rep movsl` and `rep movsq` (`Elf/X64/BinaryTest.lean` tests them), and the frame lemmas of `Elf/X64/Frame.lean` cover them, but no proved program contains one: a linked file whose proved code held one would pass the decoder, and its string moves would run in the direction of the direction flag that the caller left.
 
 ### Machine state that the postcondition does not constrain
 
