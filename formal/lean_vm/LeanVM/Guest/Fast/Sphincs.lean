@@ -1,35 +1,37 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsSig
-public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.SpNameToExpr
 public import LeanVM.Guest.Fast.Owns
 
 /-!
-# leanSPHINCS's claim pointer and signature reader, computable
+# leanSPHINCS's claim and signature reader, computable
 
 The leanSPHINCS check is inline in `main`'s raw-signature loop `main_loop3` and calls `sp_layer` once
-a layer, so what soundness reads (`B1/Sig/SphincsSig.lean`) is read off an iteration's valuation `σ`
-and the three calls' frames `τ l`: each name of the check's reference (`SphName`) at the value of
+a layer, so what soundness reads (`B1/Sig/SphincsEnd.lean`, `SphincsSig.lean`: the claim `spPk`,
+`spMsg` of `spHint` and the signature `spSigOf`) is read off an iteration's valuation `σ` and the
+three calls' frames `τ l`: each name of the check's reference (`SphName`) at the value of
 `main_loop3` that owns it in the link's map, each name of `sp_layer`'s (`LName`) at the value of
 `sp_layer` that owns it in its own, a dispatch's arm the exponent of its word (`logGTWith`). The
 owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slWordName j`:
 
-* `words`, `main_loop3`'s: the randomizer's `rnd 0`, `rnd 1` (entries `0`, `1`), each FORS tree's
-  secret `fsec ch 0..1` (`2 + 2 ch`) and siblings `fsib ch 0..19` (`36 + 20 ch`), each layer's
-  siblings `sib l k` (`376 + 10 l + k`), the claim's hint `h 0..4` (`436` to `440`), and the
-  names layer `l`'s call's words read (`spLayerArgs`, `spLayerRetNames`, `spNameIdx`): the
-  index's pieces `hx 0..13` (`441` to `454`), `signed l j` (`455 + 2 l + j`), `bb` (`461`),
-  `edge 2..7` (`460 + j`), `leaf l j` (`468 + 2 l + j`), then the claim's pointer `signer` (`474`);
+* `words`, `main_loop3`'s: the hint `h 0..12` (entries `0` to `12`), the randomizer's `rnd 0`,
+  `rnd 1` (`13`, `14`), the key streams' edges `edge 2..7` (`15` to `20`), the index's pieces
+  `hx 0..13` (`21` to `34`), the slots layer `l` signs `signed l j` (`35 + 2 l + j`), the window
+  table `bb` (`41`), the slots its call returns `leaf l j` (`42 + 2 l + j`), each FORS tree's
+  secret `fsec ch 0..1` (`48 + 2 ch + j`) and siblings `fsib ch 0..19` (`82 + 20 ch + k`), and each
+  layer's siblings `sib l k` (`422 + 10 l + k`);
 * `layer`, `sp_layer`'s: the digits `dig 0..39` (`0` to `39`), the counter's bytes `ctr 0..3`
-  (`40` to `43`), the grid's last cell's parts `lo`, `lw` (`44`, `45`) and hinted cells `st 1..47`
-  (`45 + k`), the first two chains' ends `vals 0..3` (`93` to `96`) and the chains' hinted starts
-  `start 0..79` (`97` to `176`, chain `i`'s at `2 i` and `2 i + 1`).
+  (`40` to `43`), the parameters `lo`, `lw` (`44`, `45`), the key's first values `vals 0..3`
+  (`46` to `49`), the grid's hinted cells `st 1..47` (`49 + k`, the last cell being `lo` and `lw`'s)
+  and the chains' hinted starts `start 0..79` (`97` to `176`, chain `i`'s at `2 i` and `2 i + 1`).
 
-`spSigOfA T σ τ` is `spSigOf` of the maps' names (`spSigOfA_eq`); the reader reads layer `l`'s
-frame at its call's words off `σ` (`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at the
-names read, `spLayerArgsA_eq`). The claim is the five cells at the pointer `spSignerA`.
+`spNameA T σ` is the names' valuation off the table (`0` for a name it does not hold); the claim and
+the signature are read off it (`spClaimA`, `spSigOfA`), and are those of the maps' names
+(`spClaimA_eq`, `spSigOfA_eq`); the reader reads layer `l`'s frame at its call's words off `σ`
+(`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at the names read, `spLayerArgsA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -47,108 +49,123 @@ structure SpTabs where
 
 /-! ## The tables' layout -/
 
-/-- The entry of FORS tree `ch`'s secret cell `j`. -/
-def spFsecIdx (ch j : ℕ) : ℕ := 2 + 2 * ch + j
-/-- The entry of FORS tree `ch`'s sibling cell `k`. -/
-def spFsibIdx (ch k : ℕ) : ℕ := 36 + 20 * ch + k
-/-- The entry of layer `l`'s sibling cell `k`. -/
-def spSibIdx (l k : ℕ) : ℕ := 376 + 10 * l + k
-/-- The entry of the claim's pointer. -/
-def spSignerIdx : ℕ := 474
 /-- The number of `words`' entries. -/
-def spWordsSize : ℕ := 475
+def spWordsSize : ℕ := 482
 
-theorem ite_of_cond {α : Type} {c : Prop} [Decidable c] {a b : α} (h : c) : (if c then a else b) = a := by
-  simp [h]
-
-theorem ite_of_not_cond {α : Type} {c : Prop} [Decidable c] {a b : α} (h : ¬ c) :
-    (if c then a else b) = b := by
-  simp [h]
-
-/-- The branches of `spWordName` or `slWordName`, taken by `omega`. -/
-local macro "branches" : tactic =>
-  `(tactic| simp (disch := omega) only [ite_of_cond, ite_of_not_cond])
+/-- The entry of a name `main_loop3`'s reader reads: `h i` at `i`, `rnd j` at `13 + j`, `edge j` at
+`13 + j`, `hx j` at `21 + j`, `signed l j` at `35 + 2 l + j`, `bb` at `41`, `leaf l j` at
+`42 + 2 l + j`, `fsec ch j` at `48 + 2 ch + j`, `fsib ch k` at `82 + 20 ch + k`, `sib l k` at
+`422 + 10 l + k`. -/
+def spNameIdx : SphName → Option ℕ
+  | .h i => if i < 13 then some i else none
+  | .rnd j => if j < 2 then some (13 + j) else none
+  | .edge j => if 2 ≤ j ∧ j < 8 then some (13 + j) else none
+  | .hx j => if j < 14 then some (21 + j) else none
+  | .signed l j => if l < 3 ∧ j < 2 then some (35 + 2 * l + j) else none
+  | .bb => some 41
+  | .leaf l j => if l < 3 ∧ j < 2 then some (42 + 2 * l + j) else none
+  | .fsec ch j => if ch < 17 ∧ j < 2 then some (48 + 2 * ch + j) else none
+  | .fsib ch k => if ch < 17 ∧ k < 20 then some (82 + 20 * ch + k) else none
+  | .sib l k => if l < 3 ∧ k < 2 * Sphincs.layerHeights.getD l 0 then some (422 + 10 * l + k) else none
+  | _ => none
 
 /-- The name of `words`' entry `j`. -/
 def spWordName (j : ℕ) : Option SphName :=
-  if j < 2 then some (.rnd j)
-  else if j < 36 then some (.fsec ((j - 2) / 2) ((j - 2) % 2))
-  else if j < 376 then some (.fsib ((j - 36) / 20) ((j - 36) % 20))
-  else if j < 396 then some (.sib ((j - 376) / 10) ((j - 376) % 10))
-  else if j < 436 then some (.sib 2 (j - 396))
-  else if j < 441 then some (.h (j - 436))
-  else if j < 455 then some (.hx (j - 441))
-  else if j < 461 then some (.signed ((j - 455) / 2) ((j - 455) % 2))
-  else if j = 461 then some .bb
-  else if j < 468 then some (.edge (j - 460))
-  else if j < 474 then some (.leaf ((j - 468) / 2) ((j - 468) % 2))
-  else if j = 474 then some .signer
+  if j < 13 then some (.h j) else if j < 15 then some (.rnd (j - 13))
+  else if j < 21 then some (.edge (j - 13)) else if j < 35 then some (.hx (j - 21))
+  else if j < 41 then some (.signed ((j - 35) / 2) ((j - 35) % 2))
+  else if j = 41 then some .bb else if j < 48 then some (.leaf ((j - 42) / 2) ((j - 42) % 2))
+  else if j < 82 then some (.fsec ((j - 48) / 2) ((j - 48) % 2))
+  else if j < 422 then some (.fsib ((j - 82) / 20) ((j - 82) % 20))
+  else if j < 442 then some (.sib ((j - 422) / 10) ((j - 422) % 10))
+  else if j < spWordsSize then some (.sib 2 (j - 442))
   else none
 
-/-- The number of the key grid's cells but the first: `st 1..47` hinted, the last from `lo` and
-`lw`. -/
-def slGridN : ℕ := 48
-
-theorem slGridN_eq : slGridN = spLast - gridStart := by decide
-
-/-- The entry of the chains' start cell `k`. -/
-def slStartIdx (k : ℕ) : ℕ := 97 + k
 /-- The number of `layer`'s entries. -/
-def slWordsSize : ℕ := slStartIdx 80
+def slWordsSize : ℕ := 177
+
+/-- The entry of a name a layer's reader reads: `dig i` at `i`, `ctr j` at `40 + j`, `lo` at `44`,
+`lw` at `45`, `vals j` at `46 + j`, `st k` at `49 + k`, `start k` at `97 + k`. -/
+def slNameIdx : LName → Option ℕ
+  | .dig i => if i < 40 then some i else none
+  | .ctr j => if j < 4 then some (40 + j) else none
+  | .lo => some 44
+  | .lw => some 45
+  | .vals j => if j < 4 then some (46 + j) else none
+  | .st k => if 1 ≤ k ∧ k < 48 then some (49 + k) else none
+  | .start k => if k < 80 then some (97 + k) else none
+  | _ => none
 
 /-- The name of `layer`'s entry `j`. -/
 def slWordName (j : ℕ) : Option LName :=
   if j < 40 then some (.dig j) else if j < 44 then some (.ctr (j - 40))
-  else if j = 44 then some .lo else if j = 45 then some .lw
-  else if j < 93 then some (.st (j - 45)) else if j < 97 then some (.vals (j - 93))
-  else if j < slWordsSize then some (.start (j - 97))
+  else if j = 44 then some .lo else if j = 45 then some .lw else if j < 50 then some (.vals (j - 46))
+  else if j < 97 then some (.st (j - 49)) else if j < slWordsSize then some (.start (j - 97))
   else none
 
-/-- The entry of a name layer `l`'s call's words read, if the table holds it. -/
-def spNameIdx : SphName → Option ℕ
-  | .h i => if i < 5 then some (436 + i) else none
-  | .hx j => if j < 14 then some (441 + j) else none
-  | .signed l j => if l < 3 ∧ j < 2 then some (455 + 2 * l + j) else none
-  | .bb => some 461
-  | .edge j => if 2 ≤ j ∧ j < 8 then some (460 + j) else none
-  | .leaf l j => if l < 3 ∧ j < 2 then some (468 + 2 * l + j) else none
-  | _ => none
-
+/-- The table's entries are the names they are read at: the check, name by name. -/
 theorem spNameIdx_spec {x : SphName} {j : ℕ} (h : spNameIdx x = some j) :
     j < spWordsSize ∧ spWordName j = some x := by
   cases x <;> simp only [spNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
     reduceCtorEq] at h
+  case bb => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
   case h i =>
-    obtain ⟨hx, rfl⟩ := h
-    exact ⟨by unfold spWordsSize; omega, by
-    unfold spWordName; branches; simp only [Option.some.injEq, SphName.h.injEq]; omega⟩
-  case hx i =>
-    obtain ⟨hx, rfl⟩ := h
-    exact ⟨by unfold spWordsSize; omega, by
-    unfold spWordName; branches; simp only [Option.some.injEq, SphName.hx.injEq]; omega⟩
-  case signed l i =>
-    obtain ⟨hx, rfl⟩ := h
-    exact ⟨by unfold spWordsSize; omega, by
-    unfold spWordName; branches; simp only [Option.some.injEq, SphName.signed.injEq]; omega⟩
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 13, i < spWordsSize ∧ spWordName i = some (.h i)) i hi
+  case rnd i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 2, 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.rnd i)) i hi
   case edge i =>
-    obtain ⟨hx, rfl⟩ := h
-    exact ⟨by unfold spWordsSize; omega, by
-    unfold spWordName; branches; simp only [Option.some.injEq, SphName.edge.injEq]; omega⟩
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 8, 2 ≤ i → 13 + i < spWordsSize ∧ spWordName (13 + i) = some (.edge i))
+      i hi.2 hi.1
+  case hx i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 14, 21 + i < spWordsSize ∧ spWordName (21 + i) = some (.hx i)) i hi
+  case signed l i =>
+    obtain ⟨⟨hl, hi⟩, rfl⟩ := h
+    exact (by decide +kernel : ∀ l < 3, ∀ i < 2, 35 + 2 * l + i < spWordsSize ∧
+      spWordName (35 + 2 * l + i) = some (.signed l i)) l hl i hi
   case leaf l i =>
-    obtain ⟨hx, rfl⟩ := h
-    exact ⟨by unfold spWordsSize; omega, by
-    unfold spWordName; branches; simp only [Option.some.injEq, SphName.leaf.injEq]; omega⟩
-  case bb => subst h; exact ⟨by decide, by decide⟩
+    obtain ⟨⟨hl, hi⟩, rfl⟩ := h
+    exact (by decide +kernel : ∀ l < 3, ∀ i < 2, 42 + 2 * l + i < spWordsSize ∧
+      spWordName (42 + 2 * l + i) = some (.leaf l i)) l hl i hi
+  case fsec ch i =>
+    obtain ⟨⟨hc, hi⟩, rfl⟩ := h
+    exact (by decide +kernel : ∀ c < 17, ∀ i < 2, 48 + 2 * c + i < spWordsSize ∧
+      spWordName (48 + 2 * c + i) = some (.fsec c i)) ch hc i hi
+  case fsib ch k =>
+    obtain ⟨⟨hc, hk⟩, rfl⟩ := h
+    exact (by decide +kernel : ∀ c < 17, ∀ k < 20, 82 + 20 * c + k < spWordsSize ∧
+      spWordName (82 + 20 * c + k) = some (.fsib c k)) ch hc k hk
+  case sib l k =>
+    obtain ⟨⟨hl, hk⟩, rfl⟩ := h
+    exact (by decide +kernel : ∀ l < 3, ∀ k < 2 * Sphincs.layerHeights.getD l 0,
+      422 + 10 * l + k < spWordsSize ∧ spWordName (422 + 10 * l + k) = some (.sib l k)) l hl k hk
 
-/-- Layer `l`'s call's words read only names the table holds. -/
-theorem spLayer_names {l : ℕ} (hl : l < 3) :
-    (∀ t ∈ spLayerArgs l, ∀ x ∈ tmNames t, (spNameIdx x).isSome) ∧
-      ∀ x ∈ spLayerRetNames l, (spNameIdx x).isSome := by
-  have h : ∀ l < 3, ((spLayerArgs l).all fun t ↦ (tmNames t).all fun x ↦ (spNameIdx x).isSome) &&
-      (spLayerRetNames l).all (fun x ↦ (spNameIdx x).isSome) = true := by decide
-  have h' := h l hl
-  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h'
-  exact ⟨h'.1, h'.2⟩
+/-- The layer table's entries are the names they are read at. -/
+theorem slNameIdx_spec {x : LName} {j : ℕ} (h : slNameIdx x = some j) :
+    j < slWordsSize ∧ slWordName j = some x := by
+  cases x <;> simp only [slNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
+    reduceCtorEq] at h
+  case lo => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
+  case lw => subst h; exact ⟨by decide +kernel, by decide +kernel⟩
+  case dig i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 40, i < slWordsSize ∧ slWordName i = some (.dig i)) i hi
+  case ctr i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 4, 40 + i < slWordsSize ∧ slWordName (40 + i) = some (.ctr i)) i hi
+  case vals i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 4, 46 + i < slWordsSize ∧ slWordName (46 + i) = some (.vals i)) i hi
+  case st i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 48, 1 ≤ i → 49 + i < slWordsSize ∧
+      slWordName (49 + i) = some (.st i)) i hi.2 hi.1
+  case start i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact (by decide +kernel : ∀ i < 80, 97 + i < slWordsSize ∧ slWordName (97 + i) = some (.start i)) i hi
 
 /-! ## The readers -/
 
@@ -158,14 +175,22 @@ def spWordA (T : SpTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 /-- The word at the value `T.layer[j]`, off a layer's frame `τ`. -/
 def slWordA (T : SpTabs) (τ : Val) (j : ℕ) : E := τ (.n (T.layer.getD j 0))
 
-/-- **The claim's pointer** `main_loop3`'s check reads its five cells from. -/
-def spSignerA (T : SpTabs) (σ : Val) : E := spWordA T σ spSignerIdx
-
-/-- The word of a name of `main_loop3`'s the table holds, off its frame (`0` for another). -/
+/-- **The names' valuation of `main_loop3`**, off the table: the word of a name it holds, `0` for
+another. -/
 def spNameA (T : SpTabs) (σ : Val) (x : SphName) : E :=
   match spNameIdx x with
   | some j => spWordA T σ j
   | none => 0
+
+/-- **The names' valuation of `sp_layer`**, off a layer's frame, likewise. -/
+def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
+  match slNameIdx x with
+  | some j => slWordA T τ j
+  | none => 0
+
+/-- **The hint's numbers** (`spHint`), off the names. -/
+def spClaimA (T : SpTabs) (σ : Val) : Sphincs.PublicKey × HashSig.Message :=
+  (spPk (spHint (spNameA T σ)), spMsg (spHint (spNameA T σ)))
 
 /-- Layer `l`'s call's arguments, which with its returns name its frame. -/
 def spLayerArgsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerArgs l).map (Tm.eval (spNameA T σ))
@@ -173,51 +198,34 @@ def spLayerArgsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerArgs l).m
 /-- Layer `l`'s call's returns. -/
 def spLayerRetsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerRetNames l).map (spNameA T σ)
 
-/-- `R`'s bytes: `rnd[0]`'s sixteen, then the four bytes of `rnd[1]`'s limb. -/
-def spRandBytesA (T : SpTabs) (σ : Val) : List UInt8 :=
-  Value.Keccak.cellBytes (spWordA T σ 0) ++ (K.toBytes ((spWordA T σ 1).limb 0)).take 4
-
 /-- In a layer's call, chain `i`'s digit. -/
-def slDigitA (T : SpTabs) (τ : Val) (i : ℕ) : ℕ := logGTWith T.lanes (slWordA T τ i) 16
-
-/-- The entry of a layer's grid's name: `lo` at `44`, `lw` at `45`, `st k` at `45 + k`. -/
-def slNameIdx : LName → Option ℕ
-  | .lo => some 44
-  | .lw => some 45
-  | .st k => if 1 ≤ k ∧ k < 48 then some (45 + k) else none
-  | _ => none
-
-/-- The word of a layer's grid's name, off its frame (`0` for another name). -/
-def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
-  match slNameIdx x with
-  | some j => slWordA T τ j
-  | none => 0
+def slDigitA (T : SpTabs) (τ : Val) (i : ℕ) : ℕ := logGTWith T.lanes (slNameA T τ (.dig i)) 16
 
 /-- In a layer's call, chain `i`'s end as the key reads it (`slEnd`). -/
 def slEndA (T : SpTabs) (τ : Val) (i : ℕ) : List UInt8 :=
-  if i / 2 = 0 then slotValue (slWordA T τ (93 + 2 * i)) (slWordA T τ (93 + 2 * i + 1))
+  if i / 2 = 0 then slotValue (slNameA T τ (.vals (2 * i))) (slNameA T τ (.vals (2 * i + 1)))
   else gridValue (fun k ↦ (slSt k).eval (slNameA T τ)) i
 
 /-- In a layer's call, chain `i`'s value. -/
 def slChainValueA (T : SpTabs) (τ : Val) (i : ℕ) : List UInt8 :=
   if slDigitA T τ i = 15 then slEndA T τ i
-  else slotValue (slWordA T τ (slStartIdx (2 * i))) (slWordA T τ (slStartIdx (2 * i + 1)))
+  else slotValue (slNameA T τ (.start (2 * i))) (slNameA T τ (.start (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes. -/
 def slCounterBytesA (T : SpTabs) (τ : Val) : List UInt8 :=
-  (List.range 4).map fun j ↦ (logGTWith T.lanes (slWordA T τ (40 + j)) 256).toUInt8
+  (List.range 4).map fun j ↦ (logGTWith T.lanes (slNameA T τ (.ctr j)) 256).toUInt8
 
 /-- **The signature's bytes** (`spSigBytes`), off `main_loop3`'s frame `σ` and the layers' `τ`. -/
 def spSigBytesA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : List UInt8 :=
-  spRandBytesA T σ ++
+  spRandBytes (spNameA T σ) ++
     (List.range Sphincs.forsTreeCount).flatMap (fun ch ↦
-      slotValue (spWordA T σ (spFsecIdx ch 0)) (spWordA T σ (spFsecIdx ch 1)) ++
+      slotValue (spNameA T σ (.fsec ch 0)) (spNameA T σ (.fsec ch 1)) ++
       (List.range Sphincs.forsTreeHeight).flatMap fun z ↦
-        slotValue (spWordA T σ (spFsibIdx ch (2 * z))) (spWordA T σ (spFsibIdx ch (2 * z + 1)))) ++
+        slotValue (spNameA T σ (.fsib ch (2 * z))) (spNameA T σ (.fsib ch (2 * z + 1)))) ++
     (List.range 3).flatMap fun l ↦ slCounterBytesA T (τ l) ++
       (List.range Sphincs.chainCount).flatMap (fun i ↦ slChainValueA T (τ l) i) ++
       (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦
-        slotValue (spWordA T σ (spSibIdx l (2 * z))) (spWordA T σ (spSibIdx l (2 * z + 1)))
+        slotValue (spNameA T σ (.sib l (2 * z))) (spNameA T σ (.sib l (2 * z + 1)))
 
 /-- **The leanSPHINCS signature `main_loop3`'s check reads**, off its frame and its layers'. -/
 def spSigOfA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : Sphincs.Signature := .ofBytes (spSigBytesA T σ τ)
@@ -239,25 +247,22 @@ theorem spSigOf_congr (ρ : SphName → E) {ρl ρl' : ℕ → LName → E} (h :
   refine List.flatMap_congr fun l hl ↦ ?_
   rw [h l (List.mem_range.mp hl)]
 
-theorem slNameIdx_spec {x : LName} {j : ℕ} (h : slNameIdx x = some j) :
-    j < slWordsSize ∧ slWordName j = some x := by
-  cases x <;> simp only [slNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
-    reduceCtorEq] at h
-  case st k =>
-    obtain ⟨⟨h1, h48⟩, rfl⟩ := h
-    exact ⟨by unfold slWordsSize slStartIdx; omega, by
-      unfold slWordName slWordsSize slStartIdx
-      branches; simp only [Option.some.injEq, LName.st.injEq]; omega⟩
-  case lo => subst h; exact ⟨by decide, by decide⟩
-  case lw => subst h; exact ⟨by decide, by decide⟩
+/-- Layer `l`'s call's words read only names the table holds. -/
+theorem spLayer_names {l : ℕ} (hl : l < 3) :
+    (∀ t ∈ spLayerArgs l, ∀ x ∈ tmNames t, (spNameIdx x).isSome) ∧
+      ∀ x ∈ spLayerRetNames l, (spNameIdx x).isSome := by
+  have h : ∀ l < 3, ((spLayerArgs l).all fun t ↦ (tmNames t).all fun x ↦ (spNameIdx x).isSome) &&
+      (spLayerRetNames l).all (fun x ↦ (spNameIdx x).isSome) = true := by decide
+  have h' := h l hl
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h'
+  exact ⟨h'.1, h'.2⟩
 
 /-- The grid's cells a chain reads hold only names the table holds. -/
-theorem slSt_names : ∀ k < slGridN + 1, ∀ x ∈ tmNames (slSt k), (slNameIdx x).isSome := by decide
+theorem slSt_names : ∀ k < 49, ∀ x ∈ tmNames (slSt k), (slNameIdx x).isSome := by decide
 
-/-- The grid cells a chain's value is placed over lie in the grid. -/
-theorem gridIndex_lt :
-    ∀ i < 40, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < slGridN + 1 := by
-  decide
+/-- The grid cells a chain's value is placed over lie below `49`. -/
+theorem slGridIndex_lt :
+    ∀ i < 40, ∀ k < placedCells (gridPlace i), (42 + 20 * i) / 16 - gridStart + k < 49 := by decide
 
 section Eq
 
@@ -266,20 +271,27 @@ variable {m : Map SphName} {ml : Map LName} (hd : distinct m.ent 0 = true)
 
 include hd hT
 
-theorem spWordA_eq {j : ℕ} (hj : j < spWordsSize) {x : SphName} (hx : spWordName j = some x) :
-    spWordA T σ j = m.rho σ x :=
-  (owns_rho hd σ (hT.words j hj x hx)).symm
-
-/-- **The claim's pointer** is the check's `signer`. -/
-theorem spSignerA_eq : spSignerA T σ = m.rho σ .signer :=
-  spWordA_eq hd hT σ (j := 474) (x := .signer) (by decide) (by decide)
-
 /-- A name the table holds is read at its entry. -/
 theorem spNameA_eq {x : SphName} (hx : (spNameIdx x).isSome) : spNameA T σ x = m.rho σ x := by
   obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
   obtain ⟨hl, hn⟩ := spNameIdx_spec hj
   rw [spNameA, hj]
-  exact spWordA_eq hd hT σ hl hn
+  exact (owns_rho hd σ (hT.words j hl x hn)).symm
+
+/-- **The claim reader is the names'.** -/
+theorem spClaimA_eq :
+    spClaimA T σ = (spPk (spHint (m.rho σ)), spMsg (spHint (m.rho σ))) := by
+  have hh : ∀ i < 13, wnum (spNameA T σ (.h i)) = wnum (m.rho σ (.h i)) := fun i hi ↦ by
+    rw [spNameA_eq hd hT σ (by simp [spNameIdx, hi])]
+  have hp : (spHint (spNameA T σ)).pBytes = (spHint (m.rho σ)).pBytes := by
+    simp only [Hint.pBytes, spHint, hh 0 (by omega), hh 1 (by omega), hh 2 (by omega),
+      hh 3 (by omega), hh 4 (by omega)]
+  have hr : (spHint (spNameA T σ)).rootBytes = (spHint (m.rho σ)).rootBytes := by
+    simp only [Hint.rootBytes, spHint, hh 5 (by omega), hh 6 (by omega), hh 7 (by omega)]
+  have hm : (spHint (spNameA T σ)).msgBytes = (spHint (m.rho σ)).msgBytes := by
+    simp only [Hint.msgBytes, spHint, hh 8 (by omega), hh 9 (by omega), hh 10 (by omega),
+      hh 11 (by omega), hh 12 (by omega)]
+  simp only [spClaimA, spPk, spMsg, hp, hr, hm]
 
 /-- **Layer `l`'s call's words are the names'.** -/
 theorem spLayerArgsA_eq {l : ℕ} (hl : l < 3) :
@@ -291,58 +303,26 @@ theorem spLayerRetsA_eq {l : ℕ} (hl : l < 3) :
     spLayerRetsA T σ l = (spLayerRetNames l).map (m.rho σ) :=
   List.map_congr_left fun x hx ↦ spNameA_eq hd hT σ ((spLayer_names hl).2 x hx)
 
-theorem spRandBytesA_eq : spRandBytesA T σ = spRandBytes (m.rho σ) := by
-  unfold spRandBytesA spRandBytes
-  rw [spWordA_eq hd hT σ (j := 0) (x := .rnd 0) (by decide) (by decide),
-    spWordA_eq hd hT σ (j := 1) (x := .rnd 1) (by decide) (by decide)]
-
-theorem spFsecA_eq {ch j : ℕ} (hch : ch < 17) (hj : j < 2) :
-    spWordA T σ (spFsecIdx ch j) = m.rho σ (.fsec ch j) := by
-  refine spWordA_eq hd hT σ (by unfold spWordsSize spFsecIdx; omega) ?_
-  unfold spWordName spFsecIdx
-  branches; simp only [Option.some.injEq, SphName.fsec.injEq]; omega
-
-theorem spFsibA_eq {ch k : ℕ} (hch : ch < 17) (hk : k < 20) :
-    spWordA T σ (spFsibIdx ch k) = m.rho σ (.fsib ch k) := by
-  refine spWordA_eq hd hT σ (by unfold spWordsSize spFsibIdx; omega) ?_
-  unfold spWordName spFsibIdx
-  branches; simp only [Option.some.injEq, SphName.fsib.injEq]; omega
-
-theorem spSibA_eq {l k : ℕ} (hl : l < 3) (hk : k < 2 * Sphincs.layerHeights.getD l 0) :
-    spWordA T σ (spSibIdx l k) = m.rho σ (.sib l k) := by
-  have hk' : k < 2 * [5, 5, 20].getD l 0 := hk
-  obtain _ | _ | _ | l := l
-  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
-    simp at hk'
-    unfold spWordName spSibIdx
-    branches; simp only [Option.some.injEq, SphName.sib.injEq]; omega
-  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
-    simp at hk'
-    unfold spWordName spSibIdx
-    branches; simp only [Option.some.injEq, SphName.sib.injEq]; omega
-  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
-    simp at hk'
-    unfold spWordName spSibIdx
-    branches; simp only [Option.some.injEq, SphName.sib.injEq, true_and]; omega
-  · simp at hk'
+omit hd in
+include hdl in
+/-- A layer's name the table holds is read at its entry. -/
+theorem slNameA_eq {x : LName} (hx : (slNameIdx x).isSome) : slNameA T τ x = ml.rho τ x := by
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨hl, hn⟩ := slNameIdx_spec hj
+  rw [slNameA, hj]
+  exact (owns_rho hdl τ (hT.layer j hl x hn)).symm
 
 omit hd in
 include hdl in
-theorem slWordA_eq {j : ℕ} (hj : j < slWordsSize) {x : LName} (hx : slWordName j = some x) :
-    slWordA T τ j = ml.rho τ x :=
-  (owns_rho hdl τ (hT.layer j hj x hx)).symm
-
-omit hd in
-include hdl in
-theorem slLogA_eq {j : ℕ} (hj : j < slWordsSize) {x : LName} (hx : slWordName j = some x) {b : ℕ}
-    (hb : b ≤ 256) : logGTWith T.lanes (slWordA T τ j) b = logG (ml.rho τ x) b := by
-  rw [hT.lanes, slWordA, owns_rho hdl τ (hT.layer j hj x hx), logG_eq_logGT _ hb]
+theorem slLogA_eq {x : LName} (hx : (slNameIdx x).isSome) {b : ℕ} (hb : b ≤ 256) :
+    logGTWith T.lanes (slNameA T τ x) b = logG (ml.rho τ x) b := by
+  rw [hT.lanes, slNameA_eq hdl hT τ hx, logG_eq_logGT _ hb]
   rfl
 
 omit hd in
 include hdl in
 theorem slDigitA_eq {i : ℕ} (hi : i < 40) : slDigitA T τ i = spDigit (ml.rho τ) i :=
-  slLogA_eq hdl hT τ (by unfold slWordsSize slStartIdx; omega) (by simp [slWordName, hi]) (by decide)
+  slLogA_eq hdl hT τ (by simp [slNameIdx, hi]) (by decide)
 
 omit hd in
 include hdl in
@@ -350,61 +330,48 @@ theorem slCounterBytesA_eq : slCounterBytesA T τ = spCounterBytes (ml.rho τ) :
   unfold slCounterBytesA spCounterBytes
   refine List.map_congr_left fun j hj ↦ ?_
   have hj : j < 4 := List.mem_range.mp hj
-  rw [slLogA_eq hdl hT τ (x := .ctr j) (by unfold slWordsSize slStartIdx; omega)
-    (by simp [slWordName, show ¬ 40 + j < 40 by omega, show 40 + j < 44 by omega]) le_rfl]
-
-omit hd in
-include hdl in
-theorem slEndA_eq {i : ℕ} (hi : i < 40) : slEndA T τ i = slEnd (ml.rho τ) i := by
-  unfold slEndA slEnd
-  split
-  · have hv : ∀ j < 4, slWordA T τ (93 + j) = ml.rho τ (.vals j) := fun j hj ↦
-      slWordA_eq hdl hT τ (by unfold slWordsSize slStartIdx; omega)
-        (by simp [slWordName, show ¬ 93 + j < 40 by omega, show ¬ 93 + j < 44 by omega,
-          show 93 + j ≠ 44 by omega, show 93 + j ≠ 45 by omega, show ¬ 93 + j < 93 by omega,
-          show 93 + j < 97 by omega])
-    have hi2 : i < 2 := by omega
-    rw [show 93 + 2 * i + 1 = 93 + (2 * i + 1) by omega, hv _ (by omega), hv _ (by omega)]
-  · unfold gridValue
-    have hn : ∀ x, (slNameIdx x).isSome → slNameA T τ x = ml.rho τ x := fun x hx ↦ by
-      obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
-      rw [slNameA, hj]
-      exact slWordA_eq hdl hT τ (slNameIdx_spec hj).1 (slNameIdx_spec hj).2
-    have hst : ∀ k < slGridN + 1, (slSt k).eval (slNameA T τ) = (slSt k).eval (ml.rho τ) := fun k hk ↦
-      tmEval_congr _ fun x hx ↦ hn x (slSt_names k hk x hx)
-    dsimp only
-    refine congrArg _ (List.map_congr_left fun k hk ↦ ?_)
-    exact hst _ (gridIndex_lt i hi k (List.mem_range.mp hk))
+  rw [slLogA_eq hdl hT τ (x := .ctr j) (by simp [slNameIdx, hj]) le_rfl]
 
 omit hd in
 include hdl in
 theorem slChainValueA_eq {i : ℕ} (hi : i < 40) : slChainValueA T τ i = spChainValue (ml.rho τ) i := by
-  unfold slChainValueA spChainValue
+  have hn := fun x (hx : (slNameIdx x).isSome) ↦ slNameA_eq hdl hT τ hx
+  unfold slChainValueA spChainValue slEndA slEnd
   rw [slDigitA_eq hdl hT τ hi]
+  have hs : ∀ k < 80, slNameA T τ (.start k) = ml.rho τ (.start k) := fun k hk ↦
+    hn _ (by simp [slNameIdx, hk])
+  rw [hs _ (by omega), hs _ (by omega)]
   split
-  · exact slEndA_eq hdl hT τ hi
-  · have hs : ∀ k < 80, slWordA T τ (slStartIdx k) = ml.rho τ (.start k) := fun k hk ↦
-      slWordA_eq hdl hT τ (by unfold slWordsSize slStartIdx; omega)
-        (by simp [slWordName, slWordsSize, slStartIdx, show ¬ 97 + k < 40 by omega,
-          show ¬ 97 + k < 44 by omega, show 97 + k ≠ 44 by omega, show 97 + k ≠ 45 by omega,
-          show ¬ 97 + k < 93 by omega, show ¬ 97 + k < 97 by omega, show 97 + k < 97 + 80 by omega])
-    rw [hs _ (by omega), hs _ (by omega)]
+  · split
+    · have hv : ∀ k < 4, slNameA T τ (.vals k) = ml.rho τ (.vals k) := fun k hk ↦
+        hn _ (by simp [slNameIdx, hk])
+      rw [hv _ (by omega), hv _ (by omega)]
+    · unfold gridValue
+      congr 1
+      refine List.map_congr_left fun k hk ↦ ?_
+      have hk := slGridIndex_lt i hi k (List.mem_range.mp hk)
+      exact tmEval_congr _ fun x hx ↦ hn x (slSt_names _ hk x hx)
+  · rfl
 
 include hdl in
 /-- **The signature reader is `spSigOf` of the maps' names.** -/
 theorem spSigOfA_eq (τ : ℕ → Val) : spSigOfA T σ τ = spSigOf (m.rho σ) (fun l ↦ ml.rho (τ l)) := by
   unfold spSigOfA spSigOf spSigBytesA spSigBytes
   congr 1
-  rw [spRandBytesA_eq hd hT σ]
+  have hn := fun x (hx : (spNameIdx x).isSome) ↦ spNameA_eq hd hT σ hx
+  have hr : spRandBytes (spNameA T σ) = spRandBytes (m.rho σ) := by
+    simp only [spRandBytes, hn (.rnd 0) (by simp [spNameIdx]), hn (.rnd 1) (by simp [spNameIdx])]
+  rw [hr]
   congr 1
   · congr 1
     refine List.flatMap_congr fun ch hch ↦ ?_
     have hch : ch < 17 := List.mem_range.mp hch
-    rw [spFsecA_eq hd hT σ hch (by omega), spFsecA_eq hd hT σ hch (by omega)]
+    rw [hn (.fsec ch 0) (by simp [spNameIdx, hch]), hn (.fsec ch 1) (by simp [spNameIdx, hch])]
     congr 1
     refine List.flatMap_congr fun z hz ↦ ?_
     have hz : z < 10 := List.mem_range.mp hz
-    rw [spFsibA_eq hd hT σ hch (by omega), spFsibA_eq hd hT σ hch (by omega)]
+    rw [hn (.fsib ch (2 * z)) (by simp [spNameIdx, hch]; omega),
+      hn (.fsib ch (2 * z + 1)) (by simp [spNameIdx, hch]; omega)]
   · refine List.flatMap_congr fun l hl ↦ ?_
     have hl : l < 3 := List.mem_range.mp hl
     rw [slCounterBytesA_eq hdl hT (τ l)]
@@ -414,7 +381,12 @@ theorem spSigOfA_eq (τ : ℕ → Val) : spSigOfA T σ τ = spSigOf (m.rho σ) (
       exact slChainValueA_eq hdl hT (τ l) (List.mem_range.mp hi)
     · refine List.flatMap_congr fun z hz ↦ ?_
       have hz := List.mem_range.mp hz
-      rw [spSibA_eq hd hT σ hl (by omega), spSibA_eq hd hT σ hl (by omega)]
+      rw [hn (.sib l (2 * z)) (by
+          simp only [spNameIdx, hl, show 2 * z < 2 * Sphincs.layerHeights.getD l 0 by omega, and_self,
+            ite_true, Option.isSome_some]),
+        hn (.sib l (2 * z + 1)) (by
+          simp only [spNameIdx, hl, show 2 * z + 1 < 2 * Sphincs.layerHeights.getD l 0 by omega,
+            and_self, ite_true, Option.isSome_some])]
 
 end Eq
 
