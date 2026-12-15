@@ -158,7 +158,7 @@ if wants compare; then
         target=x86_64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-x86_64.s"
         rc=$(sed -n 's/^\tlea \(\.Lanon\.[0-9a-f.]*\)(%rip), %r15$/\1/p' "$ing" | head -n 1)
         reg=($'\tmovq %rdx, %r13' $'\tmovq %rdx, %rcx')
-        imm=($'\tmovl $76, %ecx' $'\tmovl $77, %ecx')
+        imm=($'\taddq $100, %rax' $'\taddq $101, %rax')
         cond=($'\tjne .LXmssVerify_1' $'\tje .LXmssVerify_1')
         call=($'\tcall _RNvCsndc0WgnAaH_9keccak2564hash' $'\tcall _RNvCsndc0WgnAaH_9keccak2568keccak_f')
         addend=($'\tlea '"$rc"'(%rip), %r15' $'\tlea '"$rc"'+8(%rip), %r15')
@@ -168,8 +168,8 @@ if wants compare; then
         target=aarch64-unknown-linux-musl rustc_s="$pkg/rustc/asm/signatures-aarch64.s"
         rc=$(sed -n 's/^\tadd x5, x5, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
         frame=$(sed -n 's/^\tadd x8, x8, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
-        reg=($'\torr x21, xzr, x2' $'\torr x21, xzr, x3')
-        imm=($'\tadd x22, sp, #1968' $'\tadd x22, sp, #1976')
+        reg=($'\torr x20, xzr, x2' $'\torr x20, xzr, x3')
+        imm=($'\tadd x0, sp, #512' $'\tadd x0, sp, #520')
         cond=($'\tb.ne .LXmssVerify_1' $'\tb.eq .LXmssVerify_1')
         call=($'\tbl _RNvCsndc0WgnAaH_9keccak2564hash' $'\tbl _RNvCsndc0WgnAaH_9keccak2568keccak_f')
         addend=($'\tadd x8, x8, :lo12:'"$frame" $'\tadd x8, x8, :lo12:'"$frame+8")
@@ -214,8 +214,8 @@ fi
 # 3. The proofs of `XmssAsm.Statement.{X64,Arm}.Theorems` must fail on a changed statement: the
 #    verdict swapped, the result in another register, a smaller stack, and a needed hypothesis
 #    replaced by `True` (an input buffer's `ReadOnlyBuf`, the round constants, `StackOk`; on
-#    x86-64 the GOT slots, one GOT label and the return address's bytes; on AArch64 the framed
-#    context). Each mutant is the statement modules and their witness module in one file, checked
+#    x86-64 the GOT slots, one GOT label, the return address's bytes and the checked wrapper's
+#    leaf argument; on AArch64 the framed context), and the leaf index replaced by zero. Each mutant is the statement modules and their witness module in one file, checked
 #    by Lean against the built proofs, all mutants of an architecture at once; the unchanged pair
 #    is the control.
 # ------------------------------------------------------------------------------
@@ -297,7 +297,7 @@ if wants statement; then
       X64)
         span=$'\n      initState (xmssStackSize + retAddrSize))'
         unproved $arch "the result in rdx" 'reg finalState.data .rax =' 'reg finalState.data .rdx ='
-        unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 5872' 'abbrev xmssStackSize : Nat := 5864'
+        unproved $arch "a stack 8 bytes smaller" 'abbrev xmssStackSize : Nat := 7328' 'abbrev xmssStackSize : Nat := 7320'
         unproved $arch "no ReadOnlyBuf for the key" \
           "(_hPkBuf : ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList$span" '(_hPkBuf : True)'
         unproved $arch "no round constants" \
@@ -306,6 +306,9 @@ if wants statement; then
           '(_hGotSlots : GotAt initState xmssStackSize [] ["memcpy", "memset"])' '(_hGotSlots : True)'
         unproved $arch "no GOT slot for memset" \
           'GotAt initState xmssStackSize [] ["memcpy", "memset"]' 'GotAt initState xmssStackSize [] ["memcpy"]'
+        unproved $arch "the leaf index ignored" '(leafIndexOf (reg initState .rcx))' '(leafIndexOf 0#64)'
+        unproved $arch "the checked wrapper's leaf argument unconstrained" \
+          '(_hLeafArg : BytesAt initState.dmem (rspOf initState + 8#64) (wordBytes leafWord))' '(_hLeafArg : True)'
         unproved $arch "no return address bytes" \
           '(_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))' \
           '(_hRetAddr : True)'
@@ -313,11 +316,12 @@ if wants statement; then
       Arm)
         span=$'\n      initState xmssStackSize)'
         unproved $arch "the result in X1" 'finalState.data.regs.X0 =' 'finalState.data.regs.X1 ='
-        unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 5776' 'abbrev xmssStackSize : Nat := 5760'
+        unproved $arch "a stack 16 bytes smaller" 'abbrev xmssStackSize : Nat := 7200' 'abbrev xmssStackSize : Nat := 7184'
         unproved $arch "no ReadOnlyBuf for the key" \
           "(_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList$span" '(_hPkBuf : True)'
         unproved $arch "no round constants" \
           "(_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes$span" '(_hRoundConsts : True)'
+        unproved $arch "the leaf index ignored" '(leafIndexOf initState.regs.X3.toBitVec)' '(leafIndexOf 0#64)'
         unproved $arch "no framed context" \
           "(_hFramedContext : ReadOnlyBuf initState.dmem framedContextAddr framedContextBytes$span" \
           '(_hFramedContext : True)'
