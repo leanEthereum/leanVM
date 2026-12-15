@@ -167,16 +167,43 @@ theorem stateAgreeD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout
       List.forall_mem_cons]
     by_cases hc : c.val < count <;> simp [hc]
 
+/-- The `n` words at `[g^i · o_out]`, `[g^(i+1) · o_out]`, …, in a list: `none` if one is not read. -/
+def readFromD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (i : ℕ) :
+    ℕ → Option (List E)
+  | 0 => some []
+  | n + 1 =>
+    match readD d κ mem (fp * (g ^ i * oout)), readFromD d κ mem fp oout (i + 1) n with
+    | some a, some l => some (a :: l)
+    | _, _ => none
+
+theorem readFromD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) :
+    ∀ (n i : ℕ), readFromD d κ mem fp oout i n =
+      (List.range' i n).mapM fun k ↦ readD d κ mem (fp * (g ^ k * oout))
+  | 0, i => rfl
+  | n + 1, i => by
+    rw [readFromD, readFromD_eq d κ mem fp oout n (i + 1), List.range'_succ, List.mapM_cons]
+    cases readD d κ mem (fp * (g ^ i * oout)) <;>
+      cases (List.range' (i + 1) n).mapM fun k ↦ readD d κ mem (fp * (g ^ k * oout)) <;> rfl
+
+/-- The cells `xs` have a zero limb `2`. -/
+def limbTwoZeroL : List E → Bool
+  | [] => true
+  | x :: xs => x.limb 2 == 0 && limbTwoZeroL xs
+
+theorem limbTwoZeroL_iff : ∀ xs : List E, limbTwoZeroL xs = true ↔ ∀ x ∈ xs, x.limb 2 = 0
+  | [] => by simp [limbTwoZeroL]
+  | x :: xs => by simp [limbTwoZeroL, limbTwoZeroL_iff xs]
+
 /-- **A `KECCAK` step's output check**, its output `s`: under a placed write at byte `2c` its
-value is bytes `2c` to `2c + 17` of the two cells at `o_out`; otherwise the first `written` cells
-from `o_out` hold it. -/
+value is bytes `2c` to `2c + 19` of the `placedCells c` cells from `o_out`; otherwise the first
+`written` cells from `o_out` hold it. -/
 def keccakOutD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
     (f : KeccakFlags) (s : KeccakState) : Bool :=
   match f.place with
   | some c =>
-    match readD d κ mem (fp * oout), readD d κ mem (fp * (g * oout)) with
-    | some a, some b => decide (a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue s)
-    | _, _ => false
+    match readFromD d κ mem fp oout 0 (placedCells c) with
+    | some written => limbTwoZeroL written && decide (placedBytes c written = outputValue s)
+    | none => false
   | none => stateAgreeD d κ mem fp oout s f.outOdd f.written kc.outs
 
 /-- The address a `DEREF` reads through the pointer `p`. -/
@@ -274,8 +301,12 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
               readD d κ mem (r.fp * (g ^ c.val * oout)) = some (cellsOfState s f.outOdd c)
           · simpa [h.mpr hc, guard_bind] using hc
           · simp [hc, mt h.mp hc]
-        · cases readD d κ mem (r.fp * oout) <;> cases readD d κ mem (r.fp * (g * oout)) <;>
-            simp [guard_bind]
+        · dsimp only
+          simp only [readFromD_eq, List.range_eq_range']
+          rcases (List.range' 0 (placedCells c)).mapM
+            (fun k ↦ readD d κ mem (r.fp * (g ^ k * oout))) with _ | w
+          · rfl
+          · simp [guard_bind, limbTwoZeroL_iff]
 
 /-- `stepVec` on the tables `tagMem`, `tagCode`. -/
 def stepD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))

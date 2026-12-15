@@ -7,288 +7,397 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsHonest
-public import LeanVM.Guest.B1.Sig.SphincsFors
-import LeanVM.Guest.B1.Sig.SpValues
+public import LeanVM.Guest.B1.Sig.SphincsDigestHonest
+import LeanVM.Guest.B1.Sig.Addr
 import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.FinCases
-import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # FORS, honestly
 
-* `climbAt`: a climb's nodes, node `z` the climb over the first `z` siblings (`climb_climbAt`).
-* `match_arm`: a `match` holds at the arm its scrutinee names.
-* `sph_fors_tree_holds`: FORS tree `ch`'s two dispatches hold at its leaf index `s`, when its slots
-  hold the secret, the siblings and the climb's nodes, the FORS key's grid holds the root, and the
-  accumulators add the arms' constants (`sp_fors_tree` back).
-* `sph_fors_key_holds`: the FORS key's rows hold at the honest states, its slot the hash of the grid's
-  values (`sp_fors_key` back).
+* a FORS tree's node `z` is one step over the prefix `P ‖ ADRS` of its address and its two children
+  in the order of its leaf index's bit `z - 1` (`shFors_succ_kstep`), its leaf one step over the
+  secret (`shFors_zero`);
+* the prefix cells the arms build spell that address (`forsPre`), its address cell the arm's
+  constants and the hinted `fq` (`forsLow_a`, `forsHigh_a`);
+* so every node row holds over the honest slots (`forsNode_row`, `forsLeaf_row`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
+  LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
-/-! ## A climb's nodes -/
+section Fors
 
-/-- Node `z` of the climb from `v` at the index `s` over the siblings `sib`. -/
-def climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
-    (sib : ℕ → HashSig.HashInput) : ℕ → HashSig.HashInput
-  | 0 => v
-  | z + 1 => Id.run (node (z + 1) (s / 2 ^ (z + 1))
-      (if s / 2 ^ z % 2 = 0 then climbAt node v s sib z ++ sib z else sib z ++ climbAt node v s sib z))
+variable {pk : Sphincs.PublicKey} {m : HashSig.Message} {σ : Sphincs.Signature} {rd : Reader} {bb p : E}
 
-/-- **A climb reaches its last node.** -/
-theorem climb_climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
-    (sib : ℕ → HashSig.HashInput) (n : ℕ) :
-    Id.run (Sphincs.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
-  climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
+/-! ## The nodes' values -/
 
-/-- **A `match` holds at the arm `a`** its scrutinee `g^a` names. -/
-theorem match_arm {X : Type} {rd : Reader} {ρ : X → E} {c : Tm X} {arms : List (List (Cmd X))} {a : ℕ}
-    (ha : a < arms.length) (hc : c.eval ρ = gpow a) (h : Cmd.SatList rd ρ arms[a]) :
-    Cmd.Sat rd ρ (.match_ c arms) := by
-  show Cmd.SatArms rd ρ _ 0 arms
-  rw [Cmd.satArms_iff]
-  exact ⟨a, ha, by rw [hc, gpow_eq, Nat.zero_add], h⟩
+/-- **A FORS node is one step.** -/
+theorem forsNode_kstep {P : List UInt8} (hP : P.length = 20) (tree leaf c z i : ℕ) {x : List UInt8}
+    (hx : x.length ≤ 40) :
+    Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+      kstep (P ++ HashSig.address 0 tree 3 leaf z (c * 2 ^ (10 - z) + i)) x := by
+  show Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P _ x) = _
+  refine sph_th_kstep ?_
+  simp [HashSig.address, hP]
+  omega
 
-/-! ## A FORS tree -/
+theorem shFors_zero {ch : ℕ} (hch : ch < 17) :
+    shFors pk m σ ch 0 = kstep (shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) 0
+      (ch * 2 ^ 10 + shS pk m σ ch)) (shSec σ ch) := by
+  show Id.run (Sphincs.forsNode (m := Id) keccakF1600 _ _ _ ch 0 _ _) = _
+  rw [forsNode_kstep length_shP _ _ _ _ _ (by rw [length_shSec hch]; norm_num)]
 
-/-- FORS tree `ch`'s node `z` at the leaf index `s`, from the secret `sec` over the siblings `sib`. -/
-def forsAt (P : List UInt8) (tree leaf ch s : ℕ) (sec : List UInt8) (sib : ℕ → List UInt8) : ℕ → List UInt8 :=
-  climbAt (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch)
-    (Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch 0 s sec)) s sib
+theorem shFors_succ_kstep {ch z : ℕ} (hch : ch < 17) (hz : z < 10) :
+    shFors pk m σ ch (z + 1) = kstep (shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) (z + 1)
+      (ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1)))
+      (if shS pk m σ ch / 2 ^ z % 2 = 0 then shFors pk m σ ch z ++ shFsib σ ch z
+        else shFsib σ ch z ++ shFors pk m σ ch z) := by
+  show Id.run (Sphincs.forsNode (m := Id) keccakF1600 _ _ _ ch (z + 1) _ _) = _
+  rw [forsNode_kstep length_shP _ _ _ _ _]
+  · rfl
+  · have h1 := length_forsAt (P := shP pk) (tree := shTree pk m σ) (leaf := shLeaf pk m σ) (ch := ch)
+      (s := shS pk m σ ch) (sib := shFsib σ ch) (sec := shSec σ ch) z
+    have h2 := length_shFsib (σ := σ) hch hz
+    split_ifs <;> simp [h1, h2]
 
-theorem length_forsAt {P : List UInt8} {tree leaf ch s : ℕ} {sec : List UInt8} {sib : ℕ → List UInt8}
-    (z : ℕ) : (forsAt P tree leaf ch s sec sib z).length = 18 := by
-  cases z <;> exact sp_length_outputValue _
+/-! ## The prefix cells -/
 
-variable {rd : Reader} {ρ : SphName → E}
+theorem rho_c0 : (spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p) = eOfNat192 (leNat (shP pk) % 2 ^ 128) :=
+  spC0_eval (ρ := sphHonest pk m σ rd bb p) (fun _ _ => rfl)
 
-/-- The words FORS tree `ch`'s rows read and write at its leaf index `s`: its secret and siblings in
-canonical slots, its nodes below the top in its slots, its root in the FORS key's grid. -/
-structure ForsSlots (ρ : SphName → E) (P : List UInt8) (tree leaf ch s : ℕ) (sec : List UInt8)
-    (sib : ℕ → List UInt8) : Prop where
-  secV : slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) = sec
-  secT : SlotTail (ρ (.fsec ch 1))
-  sibV : ∀ z < 10, slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1))) = sib z
-  sibT : ∀ z < 10, SlotTail (ρ (.fsib ch (2 * z + 1)))
-  cur : ∀ z < 10, slotValue (ρ (.fcur ch (2 * z))) (ρ (.fcur ch (2 * z + 1))) = forsAt P tree leaf ch s sec sib z
-  curT : ∀ z < 10, SlotTail (ρ (.fcur ch (2 * z + 1)))
-  root : gridValue (fun k => (spRoot k).eval ρ) ch = forsAt P tree leaf ch s sec sib 10
-  secZ : ∀ k, (ρ (.fsec ch k)).limb 2 = 0
-  sibZ : ∀ k, (ρ (.fsib ch k)).limb 2 = 0
-  curZ : ∀ k, (ρ (.fcur ch k)).limb 2 = 0
+theorem rho_h4 : sphHonest pk m σ rd bb p (.h 4) = eOfNat192 (leNat (shP pk) / 2 ^ 128) :=
+  h4_eval (ρ := sphHonest pk m σ rd bb p) (fun _ _ => rfl)
 
-/-- **A FORS node row holds**: node `z + 1`, its address word the one of its height and index. -/
-theorem fors_node_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.length = 18) {tree leaf : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.AddressType.forsTree leaf)
-    {h b : ℕ} (hh : h < 32) (hb : b < 32) {sec : List UInt8} {sib : ℕ → List UInt8}
-    (hS : ForsSlots ρ P tree leaf ch (32 * h + b) sec sib) {z bit : ℕ} (hz : z < 10) {A : Tm SphName}
-    {out : Option (List (Tm SphName) × Fin 8)}
-    (hA : A.eval ρ = word ((z + 1) * 2 ^ 24 + beWordN ((ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ (z + 1)) 0 0) 0)
-    (hbit : bit = (32 * h + b) / 2 ^ z % 2)
-    (hout : nodeOut (fun k => sv (.fcur ch k)) (z + 1) out =
-      if z + 1 = spHeight then ([spRoot ((8 + 18 * ch) / 16), spRoot ((8 + 18 * ch) / 16 + 1)],
-        ⟨(4 + ch) % 8, Nat.mod_lt _ (by decide)⟩)
-      else ([sv (.fcur ch (2 * (z + 1))), sv (.fcur ch (2 * (z + 1) + 1))], 0))
-    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : ((spT0 spForsType).eval ρ).limb 2 = 0)
-    (hroott : ∀ k, ((spRoot k).eval ρ).limb 2 = 0) :
-    (spThNode (spT0 spForsType) A (fun k => sv (.fcur ch k)) (fun k => sv (.fsib ch k)) (z + 1) bit out).Sat rd ρ := by
+theorem rho_kp0 : (spKp 0 : Tm SphName).eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ) :=
+  kp0_eval shHx_idx shL0_lt
+
+theorem rho_tf : (spTf : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+    eOfNat192 (leNat (shP pk) / 2 ^ 128 + 2 ^ 72 * be4 (32 * shTop pk m σ + shL1 pk m σ) + 3 * 2 ^ 104) :=
+  tf_eval rho_h4 p4_lt shHx_idx shTop_lt shL1_lt
+
+theorem rho_tr : (spTr : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+    eOfNat192 (leNat (shP pk) / 2 ^ 128 + 2 ^ 72 * be4 (32 * shTop pk m σ + shL1 pk m σ) + 4 * 2 ^ 104) :=
+  tr_eval rho_h4 p4_lt shHx_idx shTop_lt shL1_lt
+
+/-- **A FORS node's prefix cells spell `P ‖ ADRS`** of its address, when its address cell is the
+number of the address's key pair, height and index. -/
+theorem forsPre {a : Tm SphName} {z W3 : ℕ} (hz : z < 256)
+    (ha : a.eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ + 2 ^ 40 * z + 2 ^ 48 * be4 W3)) :
+    thPre ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)) ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p))
+      (a.eval (sphHonest pk m σ rd bb p)) =
+      shP pk ++ HashSig.address 0 (shTree pk m σ) 3 (shLeaf pk m σ) z W3 := by
+  have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
+  refine pre_of length_shP (p4 := leNat (shP pk) / 2 ^ 128) (by norm_num) shTree_lt (by norm_num)
+    (by rw [shLeaf_eq]; omega) hz rho_c0 rfl ?_ ?_
+  · rw [rho_tf, shTree_eq]
+    refine congrArg eOfNat192 ?_
+    ring
+  · rw [ha, shLeaf_eq]
+
+/-! ## The slots' names -/
+
+theorem fcur_even (ch z : ℕ) : sphHonest pk m σ rd bb p (.fcur ch (2 * z)) = slotCell (shFors pk m σ ch z) 0 := by
+  show slotCell (shFors pk m σ ch (2 * z / 2)) (2 * z % 2) = _
+  rw [show 2 * z / 2 = z by omega, show 2 * z % 2 = 0 by omega]
+
+theorem fcur_odd (ch z : ℕ) :
+    sphHonest pk m σ rd bb p (.fcur ch (2 * z + 1)) = slotCell (shFors pk m σ ch z) 1 := by
+  show slotCell (shFors pk m σ ch ((2 * z + 1) / 2)) ((2 * z + 1) % 2) = _
+  rw [show (2 * z + 1) / 2 = z by omega, show (2 * z + 1) % 2 = 1 by omega]
+
+theorem fsib_even (ch z : ℕ) : sphHonest pk m σ rd bb p (.fsib ch (2 * z)) = slotCell (shFsib σ ch z) 0 := by
+  show slotCell (shFsib σ ch (2 * z / 2)) (2 * z % 2) = _
+  rw [show 2 * z / 2 = z by omega, show 2 * z % 2 = 0 by omega]
+
+theorem fsib_odd (ch z : ℕ) :
+    sphHonest pk m σ rd bb p (.fsib ch (2 * z + 1)) = slotCell (shFsib σ ch z) 1 := by
+  show slotCell (shFsib σ ch ((2 * z + 1) / 2)) ((2 * z + 1) % 2) = _
+  rw [show (2 * z + 1) / 2 = z by omega, show (2 * z + 1) % 2 = 1 by omega]
+
+/-! ## The rows -/
+
+theorem rho_c0_limb2 : ((spC0 : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 2 = 0 := by
+  rw [rho_c0]; exact eOfNat192_limb2 (by have := Nat.mod_lt (leNat (shP pk)) (show 2 ^ 128 > 0 by positivity); omega)
+
+theorem rho_tf_limb2 : ((spTf : Tm SphName).eval (sphHonest pk m σ rd bb p)).limb 2 = 0 := by
+  rw [rho_tf]
+  have := p4_lt (pk := pk)
+  have := be4_lt (32 * shTop pk m σ + shL1 pk m σ)
+  exact eOfNat192_limb2 (by omega)
+
+theorem addr_lt {l0 z W3 : ℕ} (hl : l0 < 32) (hz : z < 256) : 2 ^ 8 * l0 + 2 ^ 40 * z + 2 ^ 48 * be4 W3 < 2 ^ 80 := by
+  have := be4_lt W3
+  omega
+
+/-- **A FORS node's row holds** over the honest slots, its children in the order of its index's bit. -/
+theorem forsNode_row {ch z : ℕ} (hch : ch < 17) (hz1 : 1 ≤ z) (hz10 : z ≤ 10) {a : Tm SphName}
+    (ha : a.eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ + 2 ^ 40 * z +
+      2 ^ 48 * be4 (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)))
+    {bit p' : ℕ} (hbit : bit = shS pk m σ ch / 2 ^ (z - 1) % 2) {outs : List (Tm SphName)}
+    (hlen : outs.length = placedCells (placeAt p'))
+    (hp : placedBytes (placeAt p') (outs.map (Tm.eval (sphHonest pk m σ rd bb p))) = shFors pk m σ ch z)
+    (ho : ∀ x ∈ outs.map (Tm.eval (sphHonest pk m σ rd bb p)), x.limb 2 = 0) :
+    (if bit = 0 then thNode spC0 spTf a [sv (.fcur ch (2 * z - 2)), sv (.fcur ch (2 * z - 1))]
+        [sv (.fsib ch (2 * z - 2)), sv (.fsib ch (2 * z - 1))] outs p'
+      else thNode spC0 spTf a [sv (.fsib ch (2 * z - 2)), sv (.fsib ch (2 * z - 1))]
+        [sv (.fcur ch (2 * z - 2)), sv (.fcur ch (2 * z - 1))] outs p').Sat rd (sphHonest pk m σ rd bb p) := by
+  obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
   have e2 : 2 * (z + 1) - 2 = 2 * z := by omega
   have e1 : 2 * (z + 1) - 1 = 2 * z + 1 := by omega
-  have hpre := fors_pre hc hch hh hb (show z + 1 ≤ 10 by omega)
-  have hsz : (sib z).length = 18 := by rw [← hS.sibV z hz]; exact length_slotValue _ _
-  have hx : (forsAt P tree leaf ch (32 * h + b) sec sib z ++ sib z).length ≤ 36 := by
-    rw [List.length_append, length_forsAt, hsz]
-  have hx' : (sib z ++ forsAt P tree leaf ch (32 * h + b) sec sib z).length ≤ 36 := by
-    rw [List.length_append, length_forsAt, hsz]
-  have hnode : forsAt P tree leaf ch (32 * h + b) sec sib (z + 1) =
-      kstep (thPre (ρ (.c 0)) ((spT0 spForsType).eval ρ) (A.eval ρ))
-        (nodeOrder bit (forsAt P tree leaf ch (32 * h + b) sec sib z) (sib z)) := by
-    rw [hA, hpre, hbit]
-    show Id.run (Sphincs.forsNode (m := Id) keccakF1600 P tree leaf ch (z + 1) ((32 * h + b) / 2 ^ (z + 1))
-      (if (32 * h + b) / 2 ^ z % 2 = 0 then forsAt P tree leaf ch (32 * h + b) sec sib z ++ sib z
-        else sib z ++ forsAt P tree leaf ch (32 * h + b) sec sib z)) = _
-    unfold nodeOrder
-    by_cases hb0 : (32 * h + b) / 2 ^ z % 2 = 0
-    · rw [ite_eq_left hb0]
-      exact forsNode_pre hP tree leaf ch _ (z + 1) hx
-    · rw [ite_eq_right hb0]
-      exact forsNode_pre hP tree leaf ch _ (z + 1) hx'
-  have hcz : slotValue ((sv (.fcur ch (2 * (z + 1) - 2)) : Tm SphName).eval ρ)
-      ((sv (.fcur ch (2 * (z + 1) - 1)) : Tm SphName).eval ρ) = forsAt P tree leaf ch (32 * h + b) sec sib z := by
-    rw [e2, e1]; exact hS.cur z (by omega)
-  have hsz : slotValue ((sv (.fsib ch (2 * (z + 1) - 2)) : Tm SphName).eval ρ)
-      ((sv (.fsib ch (2 * (z + 1) - 1)) : Tm SphName).eval ρ) = sib z := by
-    rw [e2, e1]; exact hS.sibV z hz
-  have hxT : SlotTail ((sv (.fcur ch (2 * (z + 1) - 1)) : Tm SphName).eval ρ) := by
-    rw [e1]; exact hS.curT z (by omega)
-  have hyT : SlotTail ((sv (.fsib ch (2 * (z + 1) - 1)) : Tm SphName).eval ρ) := by
-    rw [e1]; exact hS.sibT z hz
-  have ha : (A.eval ρ).limb 1 = 0 := by rw [hA]; rfl
-  have hat : (A.eval ρ).limb 2 = 0 := by rw [hA]; rfl
-  by_cases ht : z + 1 = spHeight
-  · rw [ite_eq_left ht] at hout
-    refine spThNode_holds hout ha hxT hyT ?_ hc0t hTt hat (fun k => hS.curZ k) (fun k => hS.sibZ k)
-      (hroott _) (hroott _)
-    rw [hcz, hsz, ← hnode]
-    have hz9 : z = 9 := by simpa [spHeight] using ht
-    subst hz9
-    exact hS.root
-  · rw [ite_eq_right ht] at hout
-    refine spThNode_holds hout ha hxT hyT ?_ hc0t hTt hat (fun k => hS.curZ k) (fun k => hS.sibZ k)
-      (hS.curZ _) (hS.curZ _)
-    rw [hcz, hsz, ← hnode]
-    exact hS.cur (z + 1) (by simp [spHeight] at ht; omega)
+  rw [e2, e1]
+  have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
+  have hpre := forsPre (a := a) (z := z + 1) (W3 := ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1))
+    (by omega) ha
+  have hv := shFors_succ_kstep (pk := pk) (m := m) (σ := σ) hch (show z < 10 by omega)
+  have hN := addr_lt (l0 := shL0 pk m σ) (z := z + 1) (W3 := ch * 2 ^ (10 - (z + 1)) + shS pk m σ ch / 2 ^ (z + 1))
+    hl0 (by omega)
+  have hW : (shFors pk m σ ch z).length = 20 := length_forsAt z
+  have hY : (shFsib σ ch z).length = 20 := length_shFsib hch (by omega)
+  rw [Nat.add_sub_cancel] at hbit
+  by_cases hb : bit = 0
+  · rw [ite_eq_left hb]
+    refine nodePlaced_sat hpre ha hN rho_c0_limb2 rho_tf_limb2 hW hY (fcur_even ch z) (fcur_odd ch z)
+      (fsib_even ch z) (fsib_odd ch z) hlen ?_ ho
+    rw [hp, hv, ite_eq_left (by omega)]
+  · rw [ite_eq_right hb]
+    refine nodePlaced_sat hpre ha hN rho_c0_limb2 rho_tf_limb2 hY hW (fsib_even ch z) (fsib_odd ch z)
+      (fcur_even ch z) (fcur_odd ch z) hlen ?_ ho
+    rw [hp, hv, ite_eq_right (by omega)]
 
-/-- **FORS tree `ch`'s dispatches hold** at its leaf index `32 h + b`: the low arm `b` (its leaf,
-nodes `1` to `5`, its accumulators), the high arm `h` (its pins, nodes `6` to `10`, its
-accumulator). -/
-theorem sph_fors_tree_holds {ch : ℕ} (hch : ch < 16) {P : List UInt8} (hP : P.length = 18) {tree leaf : ℕ}
-    (hc : SpTCell (ρ (.c 0)) ((spT0 spForsType).eval ρ) P 0 tree Sphincs.AddressType.forsTree leaf)
-    {h b : ℕ} (hh : h < 32) (hb : b < 32) {sec : List UInt8} {sib : ℕ → List UInt8}
-    (hS : ForsSlots ρ P tree leaf ch (32 * h + b) sec sib)
-    (hfw0 : ρ (.fw (2 * ch)) = gpow b) (hfw1 : ρ (.fw (2 * ch + 1)) = gpow h)
-    (hfq : ∀ z < 6, ρ (.fq ch z) = word (beWordN h 5 z) 0)
-    (hacc0 : ρ (.acc (spCellOf ch) (2 * ch)) =
-      (spAccTerm (spCellOf ch) (2 * ch) (spMdBits ch 0 b (spCellOf ch))).eval ρ)
-    (hacc0' : spCrosses ch = true → ρ (.acc (spCellOf ch + 1) (2 * ch)) =
-      (spAccTerm (spCellOf ch + 1) (2 * ch) (spMdBits ch 0 b (spCellOf ch + 1))).eval ρ)
-    (hacc1 : ρ (.acc (spCellOf ch) (2 * ch + 1)) =
-      (spAccTerm (spCellOf ch) (2 * ch + 1) (spMdBits ch 1 h (spCellOf ch))).eval ρ)
-    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : ((spT0 spForsType).eval ρ).limb 2 = 0)
-    (hroott : ∀ k, ((spRoot k).eval ρ).limb 2 = 0) :
-    Cmd.SatList rd ρ (spForsTree ch) := by
-  have hlowA : ∀ z ≤ 5, (addK (spForsK ch (beWordN b 0 z) z) (sv (.fq ch z))).eval ρ =
-      word (z * 2 ^ 24 + beWordN ((ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ z) 0 0) 0 := fun z hz => by
-    rw [addK_eval]
-    show word (spForsK ch (beWordN b 0 z) z) 0 + ρ (.fq ch z) = _
-    rw [hfq z (by omega)]
-    exact forsLow_addr (by omega) (by omega) (by omega)
-  have hhighA : ∀ z, 5 ≤ z → z ≤ 10 → (kn (spForsK ch (beWordN h 5 z) z) : Tm SphName).eval ρ =
-      word (z * 2 ^ 24 + beWordN ((ch * 2 ^ 10 + h * 2 ^ 5 + b) / 2 ^ z) 0 0) 0 := fun z h1 h2 =>
-    forsHigh_addr (b := b) (by omega) (by omega) h1 h2
-  simp only [spForsTree, Cmd.satList_cons, Cmd.satList_nil, and_true]
-  refine ⟨match_arm (by simp [spArms]; omega) hfw0 ?_, match_arm (by simp [spArms]; omega) hfw1 ?_⟩
-  · rw [List.getElem_map, List.getElem_range]
-    simp only [spForsLowArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true]
-    refine ⟨⟨?_, hacc0⟩, ?_⟩
-    · rw [spForsLow, Cmd.satList_unroll]
-      intro z _ hz
-      have hz' : z < 6 := hz
-      by_cases h0 : z = 0
-      · subst h0
-        simp only [↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
-        refine th_one_sat_of (by rw [hlowA 0 (Nat.zero_le 5)]; rfl) hS.secT ?_
-          (thWords_tops hc0t hTt (by rw [hlowA 0 (Nat.zero_le 5)]; rfl) rfl rfl rfl rfl (hS.secZ _) (hS.secZ _) rfl
-            rfl) (hS.curZ _) (hS.curZ _)
-        rw [hlowA 0 (Nat.zero_le 5)]
-        have hl := forsNode_pre hP tree leaf ch (32 * h + b) 0 (x := sec) (by rw [← hS.secV, length_slotValue]; omega)
-        rw [pow_zero, Nat.div_one] at hl
-        have hc0 := hS.cur 0 (by omega)
-        simp only [Nat.mul_zero, Nat.zero_add] at hc0
-        show slotValue (ρ (.fcur ch 0)) (ρ (.fcur ch 1)) =
-          kstep (thPre (ρ (.c 0)) _ _) (slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)))
-        rw [fors_pre hc hch hh hb (z := 0) (by omega), hc0, hS.secV]
-        exact hl
-      · obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
-        simp only [Nat.add_one_ne_zero, ↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
-        refine fors_node_holds hch hP hc hh hb hS (by omega) (hlowA (z + 1) (by omega)) ?_ ?_ hc0t hTt hroott
-        · have hz5 : z < 5 := by omega
-          rw [Nat.add_sub_cancel]
-          interval_cases z <;> omega
-        · rw [ite_eq_right (show z + 1 ≠ spHeight from fun e => by simp [spHeight] at e; omega)]
-          rfl
-    · split
-      · simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
-        exact hacc0' (by assumption)
-      · trivial
-  · rw [List.getElem_map, List.getElem_range]
-    simp only [spForsHighArm, spForsHigh, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil,
-      and_true, Cmd.satList_unroll]
-    refine ⟨⟨fun z _ hz => hfq z hz, fun z h1 h2 => ?_⟩, hacc1⟩
-    have h1' : 6 ≤ z := h1
-    have h2' : z < 11 := h2
-    obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
-    have hz5 : 5 ≤ z := by omega
-    have hz10 : z < 10 := by omega
-    refine fors_node_holds hch hP hc hh hb hS hz10 (hhighA (z + 1) (by omega) (by omega)) ?_ ?_ hc0t hTt hroott
-    · rw [show z + 1 - 1 - spHalf = z - 5 by show z + 1 - 1 - 5 = z - 5; omega]
-      interval_cases z <;> omega
-    · by_cases ht : z + 1 = spHeight
-      · rw [ite_eq_left ht, ite_eq_left ht]
-        rfl
-      · rw [ite_eq_right ht, ite_eq_right ht]
-        rfl
+/-- **A FORS leaf's row holds** over the honest slots. -/
+theorem forsLeaf_row {ch : ℕ} (hch : ch < 17) {a : Tm SphName}
+    (ha : a.eval (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ + 2 ^ 40 * 0 +
+      2 ^ 48 * be4 (ch * 2 ^ 10 + shS pk m σ ch))) :
+    (thValue spC0 spTf a [sv (.fsec ch 0), sv (.fsec ch 1)] [sv (.fcur ch 0), sv (.fcur ch 1)] 0).Sat rd
+      (sphHonest pk m σ rd bb p) := by
+  have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
+  have hpre := forsPre (a := a) (z := 0) (W3 := ch * 2 ^ 10 + shS pk m σ ch) (by omega) ha
+  have hN := addr_lt (l0 := shL0 pk m σ) (z := 0) (W3 := ch * 2 ^ 10 + shS pk m σ ch) hl0 (by omega)
+  exact valueSlots_sat hpre ha hN rho_c0_limb2 rho_tf_limb2 (length_shSec hch) rfl rfl (shFors_zero hch)
+    (fcur_even ch 0) (fcur_odd ch 0)
 
-/-! ## The FORS key -/
+/-! ## A FORS tree's arms -/
 
-/-- **The FORS key's rows, honestly**: with the grid's edges in `K`, the state cells the honest states
-of the key's input `[c0, tr] ‖ grid ‖ padding` and the bottom layer's signed slot the truncated hash
-of the key row's prefix and the grid's 16 values, `key_blocks`' two rows and the last hold
-(`sp_fors_key` back). -/
-theorem sph_fors_key_holds (hre0 : IsInK (ρ (.re 0))) (hre1 : IsInK (ρ (.re 1)))
-    (hst : ∀ k < 13 * 2, ρ (.fk k) =
-      keyStates (ρ (.c 0) :: (spT0 spRootsType).eval ρ :: forsKeyCells fun k => (spRoot k).eval ρ) k)
-    (hsig : placedBytes 0 (ρ (.signed 0 0)) (ρ (.signed 0 1)) =
-      kHash (thPre (ρ (.c 0)) ((spT0 spRootsType).eval ρ) (word 0 0) ++
-        (List.range 16).flatMap (gridValue fun k => (spRoot k).eval ρ)))
-    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTr : ((spT0 spRootsType).eval ρ).limb 2 = 0)
-    (hroott : ∀ k, ((spRoot k).eval ρ).limb 2 = 0) (hs0 : (ρ (.signed 0 0)).limb 2 = 0)
-    (hs1 : (ρ (.signed 0 1)).limb 2 = 0) :
-    Cmd.SatList rd ρ spForsKey := by
-  have h19 : spRootCells = 19 := rfl
-  have e : keyBlocks (sv (.c 0)) (spT0 spRootsType) spRoot spFk 2 =
-      keyBlocks (sv (.c 0)) (spT0 spRootsType) spForsGrid spFk 2 :=
-    keyBlocks_congr fun k hk => by rw [spForsGrid, ite_eq_left (by omega)]
-  set st : ℕ → E := fun k => (spRoot k).eval ρ with hstd
-  have hG : ∀ k < 17 * 2 / 2 + 7, (forsKeyCells st).getD k 0 = (spForsGrid k).eval ρ := by
-    intro k hk
-    unfold spForsGrid forsKeyCells
-    by_cases hk19 : k < spRootCells
-    · rw [ite_eq_left hk19, List.getD_append _ _ _ _ (by simp; omega), getD_map_range st (by omega)]
-    · rw [ite_eq_right hk19, List.getD_append_right _ _ _ _ (by simp; omega)]
-      simp only [List.length_map, List.length_range, h19]
-      rfl
-  have hLin : KeyIns ((sv (.c 0)).eval ρ :: (spT0 spRootsType).eval ρ :: forsKeyCells st)
-      (fun c => (spFk (13 * (2 - 1) + c)).eval ρ) 2 (spForsKeyLastIns.map (Tm.eval ρ)) := by
-    refine ⟨fun c hc => ?_, fun c hc => ?_, fun j => ?_⟩
-    · rcases c with ⟨c, hc13⟩
-      simp only at hc
-      interval_cases c <;> first | rfl | exact add_comm _ _ | exact (zero_add _).symm
-    · rcases c with ⟨c, hc13⟩
-      simp only at hc
-      interval_cases c <;> rfl
-    · fin_cases j <;> rfl
-  have h18 : (st 18).limb 1 = K.ofBits 1 := by
-    show (ρ (.re 1) + yW).limb 1 = _
-    rw [limb_add, eq_ofK_limb hre1]
-    show 0 + K.ofBits 1 = _
-    rw [zero_add]
-  have hB : (thPre ((sv (.c 0)).eval ρ) ((spT0 spRootsType).eval ρ) (st 0) ++
-      (List.range 16).flatMap (gridValue st)).length / rate + 1 = 3 := by
-    rw [List.length_append, length_thPre, length_flatMap_range (length_gridValue st)]
-    rfl
-  have hpre : thPre ((sv (.c 0)).eval ρ) ((spT0 spRootsType).eval ρ) (st 0) =
-      thPre (ρ (.c 0)) ((spT0 spRootsType).eval ρ) (word 0 0) := by
-    unfold thPre
-    rw [show (st 0).limb 0 = (word 0 0).limb 0 from yW_mul_limb0 hre0]
-    rfl
-  have hlast : placedBytes 0 (ρ (.signed 0 0)) (ρ (.signed 0 1)) =
-      outputValue (absorbChunks (2 + 1) zeroState
-        (cellsBytes ((sv (.c 0)).eval ρ :: (spT0 spRootsType).eval ρ :: forsKeyCells st))) := by
-    rw [keyHash (forsKey_input _ _ h18) hB, hpre, hsig]
-  obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := sv (.c 0)) (t := spT0 spRootsType)
-    (grid := spForsGrid) (state := spFk) (G := forsKeyCells st) (n := 2) (by decide) hG hc0t hTr
-    (cellsPad_limb2 hroott forsPad_limb2 19) (fun k hk => hst k hk)
-    (fl := .mk { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
-    (o0 := ρ (.signed 0 0)) (o1 := ρ (.signed 0 1)) rfl rfl rfl hLin hs0 hs1 hlast
-  rw [spForsKey_eq, e, Cmd.satList_append]
-  exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩
+theorem rho_fq (ch z : ℕ) :
+    sphHonest pk m σ rd bb p (.fq ch z) = Prover.indexWord (32 * (shS pk m σ ch / 32) / 2 ^ z) := by
+  show Prover.indexWord (shS pk m σ ch / 2 ^ 5 * 2 ^ 5 / 2 ^ z) = _
+  congr 2
+  omega
+
+theorem bit_low {s j : ℕ} (hj : j < 5) : s / 2 ^ j % 2 = s % 32 / 2 ^ j % 2 := by
+  interval_cases j <;> omega
+
+theorem shS_lt_1024 {ch : ℕ} (hch : ch < 17) : shS pk m σ ch < 2 ^ 10 := by
+  have := shS_spec (pk := pk) (m := m) (σ := σ) hch
+  have h1 := shKv_lt (pk := pk) (m := m) (σ := σ) (2 * ch) (by omega)
+  have h2 := shKv_lt (pk := pk) (m := m) (σ := σ) (2 * ch + 1) (by omega)
+  simp only [spN, show 2 * ch < 34 by omega, show 2 * ch + 1 < 34 by omega, ite_true] at h1 h2
+  omega
+
+/-- **A FORS tree's low arm's rows hold** at its leaf index's low half. -/
+theorem forsLow_rows {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 32) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsLow ch b) := by
+  have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
+  have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) hch
+  rw [spForsLow, Cmd.satList_unroll]
+  intro z _ hz
+  have hz' : z < 6 := by simpa [spHalf_eq] using hz
+  have hfq : ∀ z ≤ 5, sphHonest pk m σ rd bb p (.fq ch z) = Prover.indexWord (32 * (shS pk m σ ch / 32) / 2 ^ z) :=
+    fun z _ => rho_fq ch z
+  have ha : ∀ z ≤ 5, (Tm.add (Tm.add (spKp 0) (sv (.fq ch z)))
+      (spInner z (ch * 2 ^ (spHeight - z) + b / 2 ^ z)) : Tm SphName).eval (sphHonest pk m σ rd bb p) =
+      eOfNat192 (2 ^ 8 * shL0 pk m σ + 2 ^ 40 * z + 2 ^ 48 * be4 (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)) := by
+    intro z hz5
+    have := forsLow_a (ρ := sphHonest pk m σ rd bb p) (ch := ch) (z := z) (b := b) (h := shS pk m σ ch / 32)
+      hz5 (by omega) (by omega) hl0 rho_kp0 (hfq z hz5)
+    rwa [show 32 * (shS pk m σ ch / 32) + b = shS pk m σ ch by omega] at this
+  by_cases h0 : z = 0
+  · subst h0
+    simp only [↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
+    exact forsLeaf_row hch (by simpa using ha 0 (by norm_num))
+  · simp only [h0, ↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
+    refine forsNode_row hch (by omega) (by omega) (ha z (by omega)) (bit := b / 2 ^ (z - 1) % 2) ?_
+      (p' := 0) (outs := [sv (.fcur ch (2 * z)), sv (.fcur ch (2 * z + 1))]) ?_ ?_ ?_
+    · rw [hb]; exact (bit_low (show z - 1 < 5 by omega)).symm
+    · rw [placedCells_zero]; rfl
+    · show placedBytes (placeAt 0) [sphHonest pk m σ rd bb p (.fcur ch (2 * z)),
+        sphHonest pk m σ rd bb p (.fcur ch (2 * z + 1))] = _
+      rw [fcur_even, fcur_odd]
+      exact (slot_facts (length_forsAt z)).1
+    · intro x hx
+      simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl | rfl
+      · show (sphHonest pk m σ rd bb p (.fcur ch (2 * z))).limb 2 = 0
+        rw [fcur_even]; exact slotCell_limb2 _ _
+      · show (sphHonest pk m σ rd bb p (.fcur ch (2 * z + 1))).limb 2 = 0
+        rw [fcur_odd]; exact slotCell_limb2 _ _
+
+/-! ### The accumulators -/
+
+theorem acc_hA : ∀ q < 2, ∀ s < 39, spWrites q s = true →
+    sphHonest pk m σ rd bb p (.acc q s) =
+      wordN (xorL ((List.range (s + 1)).map fun j => spCst j (shKv pk m σ j) q)) := fun _ _ _ _ _ => rfl
+
+theorem acc_sat {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true) :
+    (spAccEq q s (spCst s (shKv pk m σ s) q)).Sat rd (sphHonest pk m σ rd bb p) :=
+  acc_step (ρ := sphHonest pk m σ rd bb p) (kv := shKv pk m σ) shKv_lt acc_hA s hs q hq hw
+
+theorem spWrites_fors : ∀ ch < 17, spCellOf ch < 2 ∧ spWrites (spCellOf ch) (2 * ch) = true ∧
+    (spCrosses ch = true → spCellOf ch + 1 < 2 ∧ spWrites (spCellOf ch + 1) (2 * ch) = true) ∧
+    spWrites (spCellOf ch) (2 * ch + 1) = true := by
+  decide +kernel
+
+theorem spCst_fors_low {ch k q : ℕ} (hch : ch < 17) : spCst (2 * ch) k q = spMdBits ch 0 k q := by
+  simp only [spCst, show 2 * ch < 34 by omega, ↓reduceIte, show 2 * ch / 2 = ch by omega,
+    show 2 * ch % 2 = 0 by omega]
+
+theorem spCst_fors_high {ch k q : ℕ} (hch : ch < 17) : spCst (2 * ch + 1) k q = spMdBits ch 1 k q := by
+  simp only [spCst, show 2 * ch + 1 < 34 by omega, ↓reduceIte, show (2 * ch + 1) / 2 = ch by omega,
+    show (2 * ch + 1) % 2 = 1 by omega]
+
+theorem shKv_even {ch : ℕ} (hch : ch < 17) : shKv pk m σ (2 * ch) = shS pk m σ ch % 32 := by
+  rw [← shFw_kv (show 2 * ch < 34 by omega)]
+  unfold shFw
+  rw [ite_eq_left (by omega), show 2 * ch / 2 = ch by omega]
+  norm_num
+
+theorem shKv_odd {ch : ℕ} (hch : ch < 17) : shKv pk m σ (2 * ch + 1) = shS pk m σ ch / 32 := by
+  rw [← shFw_kv (show 2 * ch + 1 < 34 by omega)]
+  unfold shFw
+  rw [ite_eq_right (by omega), show (2 * ch + 1) / 2 = ch by omega]
+  norm_num
+
+/-- **A FORS tree's low arm holds**: its rows and its accumulators. -/
+theorem forsLowArm_sat {ch b : ℕ} (hch : ch < 17) (hb : b = shS pk m σ ch % 32) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsLowArm ch b) := by
+  obtain ⟨hq, hw0, hw1, -⟩ := spWrites_fors ch hch
+  have hkv : b = shKv pk m σ (2 * ch) := by rw [hb, shKv_even hch]
+  unfold spForsLowArm
+  simp only [Cmd.satList_append]
+  refine ⟨⟨forsLow_rows hch hb, ?_⟩, ?_⟩
+  · have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) hq (show 2 * ch < 39 by omega) hw0
+    rw [← hkv, spCst_fors_low hch] at this
+    exact ⟨this, trivial⟩
+  · split_ifs with hc
+    · have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) (hw1 hc).1
+        (show 2 * ch < 39 by omega) (hw1 hc).2
+      rw [← hkv, spCst_fors_low hch] at this
+      exact ⟨this, trivial⟩
+    · trivial
+
+/-- **The FORS trees' roots are written where the FORS key's input holds them**: the first two in the
+slots `rv`, the others at their place in the stream's cells (`chain_end`). -/
+def RootsPlaced (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature) (rd : Reader)
+    (bb p : E) : Prop :=
+  ∀ ch < 17, (chainEndCells (fun k => (sv (.rv k) : Tm SphName)) spRgTm ch).length =
+      placedCells (placeAt (chainEndAt ch)) ∧
+    placedBytes (placeAt (chainEndAt ch)) ((chainEndCells (fun k => (sv (.rv k) : Tm SphName)) spRgTm ch).map
+      (Tm.eval (sphHonest pk m σ rd bb p))) = shFors pk m σ ch 10 ∧
+    ∀ x ∈ (chainEndCells (fun k => (sv (.rv k) : Tm SphName)) spRgTm ch).map (Tm.eval (sphHonest pk m σ rd bb p)),
+      x.limb 2 = 0
+
+theorem pin_eq {h z : ℕ} (hz : z ≤ 5) : 32 * h / 2 ^ z = h * 2 ^ (5 - z) := by
+  interval_cases z <;> omega
+
+theorem eval_cn_adrsW (ρ : SphName → E) (v : ℕ) :
+    (cn (adrsW 0 v) : Tm SphName).eval ρ = Prover.indexWord v := by
+  show wordN (adrsW 0 v) = _
+  rw [adrsW_eq, Nat.zero_mul, Nat.zero_add, show beW v = spBeWord v from rfl, wordN_eq (by have := spBeWord_lt v; omega), spBeWord_eq, indexWord_eq]
+
+/-- **A FORS tree's high arm's rows hold** at its leaf index's high half. -/
+theorem forsHigh_rows {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch / 32)
+    (hroot : RootsPlaced pk m σ rd bb p) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsHigh ch hb) := by
+  have hl0 := shL0_lt (pk := pk) (m := m) (σ := σ)
+  have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) hch
+  have hs32 : shS pk m σ ch = 32 * hb + shS pk m σ ch % 32 := by omega
+  rw [spForsHigh, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_unroll]
+  refine ⟨fun z _ hz => ?_, fun z h1 h2 => ?_⟩
+  · have hz' : z ≤ 5 := by simp [spHalf_eq] at hz; omega
+    refine ⟨?_, trivial⟩
+    show sphHonest pk m σ rd bb p (.fq ch z) = (cn (adrsW 0 (hb * 2 ^ (spHalf - z))) : Tm SphName).eval _
+    rw [rho_fq, eval_cn_adrsW, spHalf_eq, hhb, pin_eq hz']
+  · have h1' : 6 ≤ z := by simpa [spHalf_eq] using h1
+    have h2' : z < 11 := by simpa [spHeight_eq] using h2
+    have ha : (Tm.add (spKp 0) (spInner z (ch * 2 ^ (spHeight - z) + hb / 2 ^ (z - spHalf))) : Tm SphName).eval
+        (sphHonest pk m σ rd bb p) = eOfNat192 (2 ^ 8 * shL0 pk m σ + 2 ^ 40 * z +
+          2 ^ 48 * be4 (ch * 2 ^ (10 - z) + shS pk m σ ch / 2 ^ z)) := by
+      have := forsHigh_a (ρ := sphHonest pk m σ rd bb p) (ch := ch) (z := z) (b := shS pk m σ ch % 32) (h := hb)
+        (by omega) (by omega) (by omega) hl0 rho_kp0
+      rwa [← hs32] at this
+    have hbit : hb / 2 ^ (z - 1 - spHalf) % 2 = shS pk m σ ch / 2 ^ (z - 1) % 2 := by
+      rw [hs32, fors_high_div (by omega) (Nat.mod_lt _ (by norm_num)), spHalf_eq]
+    by_cases hz10 : z = 10
+    · subst hz10
+      obtain ⟨hl, hp, ho⟩ := hroot ch hch
+      simp only [spHeight_eq, ↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
+      exact forsNode_row hch (by omega) (by omega) ha hbit hl hp ho
+    · simp only [spHeight_eq, hz10, ↓reduceIte, Cmd.satList_cons, Cmd.satList_nil, and_true]
+      refine forsNode_row hch (by omega) (by omega) ha hbit
+        (p' := 0) (outs := [sv (.fcur ch (2 * z)), sv (.fcur ch (2 * z + 1))]) ?_ ?_ ?_
+      · rw [placedCells_zero]; rfl
+      · show placedBytes (placeAt 0) [sphHonest pk m σ rd bb p (.fcur ch (2 * z)),
+          sphHonest pk m σ rd bb p (.fcur ch (2 * z + 1))] = _
+        rw [fcur_even, fcur_odd]
+        exact (slot_facts (length_forsAt z)).1
+      · intro x hx
+        simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl
+        · show (sphHonest pk m σ rd bb p (.fcur ch (2 * z))).limb 2 = 0
+          rw [fcur_even]; exact slotCell_limb2 _ _
+        · show (sphHonest pk m σ rd bb p (.fcur ch (2 * z + 1))).limb 2 = 0
+          rw [fcur_odd]; exact slotCell_limb2 _ _
+
+/-- **A `match` holds at the arm `a`** its scrutinee `g^a` names. -/
+theorem match_arm' {Y : Type} {ρ' : Y → E} {c : Tm Y} {arms : List (List (Cmd Y))} {a : ℕ}
+    (ha : a < arms.length) (hc : c.eval ρ' = Prover.count a) (h : Cmd.SatList rd ρ' arms[a]) :
+    Cmd.Sat rd ρ' (.match_ c arms) := by
+  show Cmd.SatArms rd ρ' _ 0 arms
+  rw [Cmd.satArms_iff]
+  exact ⟨a, ha, by rw [hc, count_eq, Nat.zero_add], h⟩
+
+theorem spArms_eq : spArms = 32 := rfl
+
+/-- **A FORS tree's high arm holds**: its rows and its accumulator. -/
+theorem forsHighArm_sat {ch hb : ℕ} (hch : ch < 17) (hhb : hb = shS pk m σ ch / 32)
+    (hroot : RootsPlaced pk m σ rd bb p) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsHighArm ch hb) := by
+  obtain ⟨hq, -, -, hw2⟩ := spWrites_fors ch hch
+  have hkv : hb = shKv pk m σ (2 * ch + 1) := by rw [hhb, shKv_odd hch]
+  unfold spForsHighArm
+  rw [Cmd.satList_append]
+  refine ⟨forsHigh_rows hch hhb hroot, ?_⟩
+  have := acc_sat (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ) hq (show 2 * ch + 1 < 39 by omega) hw2
+  rw [← hkv, spCst_fors_high hch] at this
+  exact ⟨this, trivial⟩
+
+/-- **FORS tree `ch`'s two dispatches hold.** -/
+theorem forsTree_sat {ch : ℕ} (hch : ch < 17) (hroot : RootsPlaced pk m σ rd bb p) :
+    Cmd.SatList rd (sphHonest pk m σ rd bb p) (spForsTree ch) := by
+  have hs := shS_lt_1024 (pk := pk) (m := m) (σ := σ) hch
+  refine ⟨?_, ?_, trivial⟩
+  · refine match_arm' (a := shS pk m σ ch % 32) (by simp [spArms_eq]; omega) ?_ ?_
+    · show Prover.count (shFw pk m σ (2 * ch)) = _
+      unfold shFw
+      rw [ite_eq_left (by omega), show 2 * ch / 2 = ch by omega]
+      norm_num
+    · rw [List.getElem_map, List.getElem_range]
+      exact forsLowArm_sat hch rfl
+  · refine match_arm' (a := shS pk m σ ch / 32) (by simp [spArms_eq]; omega) ?_ ?_
+    · show Prover.count (shFw pk m σ (2 * ch + 1)) = _
+      unfold shFw
+      rw [ite_eq_right (by omega), show (2 * ch + 1) / 2 = ch by omega]
+      norm_num
+    · rw [List.getElem_map, List.getElem_range]
+      exact forsHighArm_sat hch rfl hroot
+
+end Fors
 
 end
 end LeanVM.Guest.B1.Sig

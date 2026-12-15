@@ -10,12 +10,11 @@ module
 public import LeanVM.Guest.B1.Sig.TopPops
 public import LeanVM.Guest.B1.Sig.SpLayerLinks
 public import LeanVM.Guest.B1.Sig.SphincsLinks
+public import LeanVM.Guest.B1.Sig.SharedSpo
 public import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.B1.Sig.SphincsHints
-public import LeanVM.Guest.B1.Sig.SpLayerHonest
-public import LeanVM.Guest.B1.Sig.SpIndex
 import LeanVM.Guest.B1.Sig.SpLayerLinks3
 import LeanVM.Guest.Value.Bits
+public import Statement.Verifier.Multilinear
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.B1.Sig.SpLayerLinksAll
@@ -33,13 +32,13 @@ What a block of top-level atoms, `match`es of atom arms and calls pops, read thr
 items of the arm `logG t` its word names, a call its callee's entries (`chkS_splicePops`).
 
 `sp_layer`'s body is such a block, then its `return` (`sl_chk`): it pops its counter's bytes in the
-exponent, its grid, the grid's edge lane, its digits, then, digit by digit, the chain's start if
-the digit is below `15` (`slEx`). Names satisfying its reference function give a valuation of its
-body that returns popping them (`sp_layer_complete`). `sphSeg` is such a block with three calls
-(`sph_chk`): the claim's cells, the index's pieces and windows, the randomizer, the top windows'
-parts, the FORS windows, the FORS key's grid and edges, each FORS tree's secret, siblings and `Q`
-cells, then each layer's path siblings before its call, the top layer's `Q` cells and the digest's
-unused lane (`sphEx`, `sphincs_splicePops`).
+exponent, its key's grid, its digits and every chain's start, then dispatches on each digit, which
+pops nothing (`slEx`). Names satisfying its reference function give a valuation of its body that
+returns popping them (`sp_layer_complete`). `sphSeg` is such a block with three calls (`sph_chk`):
+the claim's hint, the randomizer, the digest's unused bits, the streams' edges, the index's pieces
+and windows, the FORS windows, the FORS key's grid, each FORS tree's secret, siblings and `Q` cells
+and its two windows' dispatches, then each layer's path siblings, its call and its window's
+dispatch, the top layer's `Q` cells before its last two windows' (`sphEx`, `sphincs_splicePops`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -181,20 +180,19 @@ theorem lastRet_eq {x : Option Stmt} {vs : List V} (h : lastRet x = some vs) : x
 /-- A run of `n` names' terms. -/
 def runE {Y : Type} (n : ℕ) (f : ℕ → Y) : List (Tm Y) := (List.range n).map fun j => .v (f j)
 
-/-- `sp_layer`'s expected pops: its counter's bytes in the exponent, its grid but the first cell,
-the grid's edge lane, its digits, every chain's start, then each digit's dispatch, which pops
-nothing. -/
+/-- `sp_layer`'s expected pops: its counter's bytes in the exponent, its grid but the last cell, its
+digits, every chain's start, then each digit's dispatch, which pops nothing. -/
 def slEx : List (PopExp LName) :=
-  [.item "sp_ctr" (runE 4 .ctr), .item "sp_stream" (runE 40 fun k => .st (k + 1)),
-    .item "sp_stream_lane" [.v .lane], .item "sp_digits" (runE 36 .dig), .item "wots_chain" (runE 72 .start)] ++
-    (List.range 36).map fun i => .mat (.v (.dig i)) 16 fun _ => []
+  [.item "sp_ctr" (runE 4 .ctr), .item "sp_stream" (runE (spLast - gridStart - 1) fun j => .st (j + 1)),
+    .item "sp_digits" (runE spV .dig), .item "wots_chain" (runE (2 * spV) .start)] ++
+    (List.range spV).map fun i => .mat (.v (.dig i)) 16 fun _ => []
 
 /-- Where `sp_layer`'s values end. -/
 abbrev slHi : ℕ := 2 ^ 32
 
 theorem sl_lastRet : (lastRet Fn.«sp_layer».core.body.getLast?).isSome = true := by decide +kernel
 
-theorem sl_mats : matsOf slEx = (List.range 36).map fun i => (.v (.dig i), 16) := rfl
+theorem sl_mats : matsOf slEx = (List.range spV).map fun i => (.v (.dig i), 16) := rfl
 
 theorem sl_chk : chkS slMap 0 slHi Fn.«sp_layer».core.body.dropLast slEx = true := by decide +kernel
 
@@ -204,7 +202,8 @@ noncomputable def slPops (ρ : LName → E) : List Pop := expPops ρ slEx []
 /-- **`sp_layer` pops its entries**: names satisfying its reference function whose digits are
 `g^{d i}` (`d i < 16`) make its body return under the map's valuation, setting up no call and
 popping `slPops ρ`. -/
-theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ} (hd : ∀ i < 36, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
+theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ}
+    (hd : ∀ i < spV, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
     ∃ es vs, walk (slMap.sig ρ) Fn.«sp_layer».core.body.dropLast = .fall es ∧
       walk (slMap.sig ρ) Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
       evPops rd (slMap.sig ρ) es = slPops ρ := by
@@ -226,7 +225,7 @@ theorem sl_pops {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ} (hd : ∀ i <
 digits `g^{d i}`, give a valuation of its body, the map's, taking the parameters to their words,
 under which the body holds returning the returned terms' words, and returns popping `slPops ρ`. -/
 theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : LName → E} {d : ℕ → ℕ}
-    (hsat : Cmd.SatList rd ρ spLayerRef.body) (hd : ∀ i < 36, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
+    (hsat : Cmd.SatList rd ρ spLayerRef.body) (hd : ∀ i < spV, d i < 16 ∧ ρ (.dig i) = gpow (d i)) :
     Fn.«sp_layer».core.params.map (slMap.sig ρ) = spLayerRef.params.map ρ ∧
       Stmt.HoldsList C rd (slMap.sig ρ) Fn.«sp_layer».core.body False (· = spLayerRef.rets.map (Tm.eval ρ)) ∧
       ∃ es vs, walk (slMap.sig ρ) Fn.«sp_layer».core.body.dropLast = .fall es ∧
@@ -239,7 +238,7 @@ theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : LName → E} {d : �
 /-! ## `verify_lean_sphincs`'s pops -/
 
 /-- The first value `sphSeg` defines, the claim's first cell. -/
-def sphLo : ℕ := val% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0"
+def sphLo : ℕ := val% «main_loop3» "h[0]"
 
 /-- The first value after it, the counter's step. -/
 def sphHi : ℕ := val% «main_loop3» "s5#0"
@@ -253,44 +252,106 @@ def matN (x : SphName) (n : ℕ) : PopExp SphName := .mat (.v x) n fun _ => []
 /-- FORS tree `ch`'s expected pops: its secret, its siblings, its `Q` cells, its two windows'
 dispatches. -/
 def sphForsEx (ch : ℕ) : List (PopExp SphName) :=
-  [runI "sp_fors" 2 (.fsec ch), runI "sp_fors_sibs" 20 (.fsib ch), runI "sp_fors_q" 6 (.fq ch),
-    matN (.fw (2 * ch)) 32, matN (.fw (2 * ch + 1)) 32]
+  [runI "sp_fors" 2 (.fsec ch), runI "sp_fors_sibs" (2 * spHeight) (.fsib ch), runI "sp_fors_q" (spHalf + 1) (.fq ch),
+    matN (.fw (2 * ch)) spArms, matN (.fw (2 * ch + 1)) spArms]
 
-/-- **`verify_lean_sphincs`'s expected pops**: the claim's hint, the index's pieces and windows,
-the randomizer, the top windows' parts, the FORS windows, the FORS key's grid and edges, the FORS
-trees, then each layer's path siblings, its call and its window's dispatch; the top layer's `Q`
-cells before its last two windows' dispatches; the digest's unused lane. -/
+/-- **`verify_lean_sphincs`'s expected pops**: the claim's hint, the randomizer, the digest's unused
+bits, the streams' edges, the index's pieces and windows, the FORS windows, the FORS key's grid, the
+FORS trees, then each layer's path siblings, its call and its window's dispatch; the top layer's
+`Q` cells before its last two windows' dispatches. -/
 def sphEx : List (PopExp SphName) :=
-  [runI "sp_claim" 18 .c, runI "sp_index" 5 .hx, runI "sp_index_windows" 5 .win, runI "sp_rand" 3 .rand,
-    runI "sp_g" 3 .g, runI "sp_fors_windows" 32 .fw, runI "sp_roots" 17 (fun k => .roots (k + 1)),
-    runI "sp_roots_edges" 2 .re] ++ (List.range 16).flatMap sphForsEx ++
-  [runI "sp_sibs" 10 (.sib 0), .call, matN (.win 0) 256, runI "sp_sibs" 10 (.sib 1), .call, matN (.win 1) 32,
-    runI "sp_sibs" 36 (.sib 2), .call, runI "sp_top_q" 14 .qt, matN (.win 2) 8, matN (.win 3) 256,
-    matN (.win 4) 256, runI "sp_junk" 1 fun _ => .junk]
+  [runI "sp_claim" 13 .h, runI "sp_rand" 2 .rnd, runI "sp_junk" 5 .junk, runI "sp_edges" 8 .edge,
+    runI "sp_index" 14 .hx, runI "sp_index_windows" 5 .win, runI "sp_fors_windows" (2 * spTrees) .fw,
+    runI "sp_roots" (spRootsLast - gridStart - 1) fun j => .rg (j + 1)] ++ (List.range spTrees).flatMap sphForsEx ++
+  [runI "sp_sibs" 10 (.sib 0), .call, matN (.win 0) 32, runI "sp_sibs" 10 (.sib 1), .call, matN (.win 1) 32,
+    runI "sp_sibs" 40 (.sib 2), .call, runI "sp_top_q" 21 .q, matN (.win 2) 128, matN (.win 3) 128,
+    matN (.win 4) 64]
 
 theorem sph_chk : chkS sphMap sphLo sphHi sphSeg sphEx = true := by decide +kernel
 
 theorem sph_mats : matsOf sphEx =
-    (List.range 32).map (fun i => (.v (.fw i), 32)) ++ (List.range 5).map fun j => (.v (.win j), spWinArms j) := rfl
+    (List.range (2 * spTrees)).map (fun i => (.v (.fw i), spArms)) ++
+      (List.range 5).map fun j => (.v (.win j), spWinArms j) := rfl
 
 /-- **`verify_lean_sphincs` pops its expected entries, its calls' entries spliced in**: under a
 valuation whose words on `sphLo ..< sphHi` are the map's, the FORS windows and the index windows
 each `g^k` below their arm counts. -/
 theorem sphincs_splicePops {rd : Reader} {σ : Val} {ρ : SphName → E}
     (hσ : ∀ k, sphLo ≤ k → k < sphHi → σ (.n k) = sphMap.sig ρ (.n k))
-    (hfw : ∀ i < 32, ∃ k < 32, ρ (.fw i) = gpow k) (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k)
-    (k0 k1 k2 : List Pop) :
+    (hfw : ∀ i < 2 * spTrees, ∃ k < spArms, ρ (.fw i) = gpow k)
+    (hwin : ∀ j < 5, ∃ k < spWinArms j, ρ (.win j) = gpow k) (k0 k1 k2 : List Pop) :
     SplicePops rd σ sphSeg [k0, k1, k2] (expPops ρ sphEx [k0, k1, k2]) := by
   refine chkS_splicePops ρ hσ _ _ _ sph_chk rfl fun t n A hA => ?_
   have hm := mem_matsOf hA
   rw [sph_mats, List.mem_append, List.mem_map, List.mem_map] at hm
   rcases hm with ⟨i, hi, he⟩ | ⟨j, hj, he⟩ <;> cases he
   · obtain ⟨k, hk, e⟩ := hfw i (List.mem_range.mp hi)
-    exact ⟨k, hk, by omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
+    exact ⟨k, hk, by have : spArms ≤ 256 := by decide
+                     omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
   · have hj := List.mem_range.mp hj
     obtain ⟨k, hk, e⟩ := hwin j hj
-    have : spWinArms j ≤ 256 := by unfold spWinArms; split_ifs <;> omega
-    exact ⟨k, hk, by omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
+    exact ⟨k, hk, by have := spWinArms_le hj; omega, by rw [Tm.eval, e]; exact Value.gen_pow_eq_ofK _⟩
+
+/-! ## Expected pops of calls-free blocks -/
+
+omit [DecidableEq X] in
+theorem expPops_append_nc {ρ : X → E} : ∀ (a b : List (PopExp X)) (ks : List (List Pop)), expCalls a = 0 →
+    expPops ρ (a ++ b) ks = expPops ρ a [] ++ expPops ρ b ks
+  | [], _, _, _ => rfl
+  | .item s ts :: a, b, ks, h => by
+    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h)]
+    rfl
+  | .mat t n A :: a, b, ks, h => by
+    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h),
+      List.append_assoc]
+  | .call :: _, _, _, h => by simp [expCalls] at h
+
+omit [DecidableEq X] in
+theorem expCalls_append (a b : List (PopExp X)) : expCalls (a ++ b) = expCalls a + expCalls b := by
+  induction a with
+  | nil => simp [expCalls]
+  | cons e a ih =>
+    cases e with
+    | item s ts => simpa [expCalls] using ih
+    | mat t n A => simpa [expCalls] using ih
+    | call =>
+      simp only [List.cons_append, expCalls, ih]
+      omega
+
+omit [DecidableEq X] in
+theorem expCalls_flatMap_nc {α : Type} (f : α → List (PopExp X)) (hf : ∀ x, expCalls (f x) = 0) :
+    ∀ l : List α, expCalls (l.flatMap f) = 0
+  | [] => rfl
+  | x :: l => by rw [List.flatMap_cons, expCalls_append, hf x, expCalls_flatMap_nc f hf l]
+
+omit [DecidableEq X] in
+theorem expPops_flatMap_nc {α : Type} {ρ : X → E} (f : α → List (PopExp X)) (hf : ∀ x, expCalls (f x) = 0) :
+    ∀ l : List α, expPops ρ (l.flatMap f) [] = l.flatMap fun x => expPops ρ (f x) []
+  | [] => rfl
+  | x :: l => by
+    rw [List.flatMap_cons, expPops_append_nc _ _ _ (hf x), expPops_flatMap_nc f hf l, List.flatMap_cons]
+
+omit [DecidableEq X] in
+theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : ∀ x, expCalls [f x] = 0) :
+    ∀ l : List α, expPops ρ (l.map f) [] = l.flatMap fun x => expPops ρ [f x] []
+  | [] => rfl
+  | x :: l => by
+    rw [List.map_cons, show f x :: l.map f = [f x] ++ l.map f from rfl, expPops_append_nc _ _ _ (hf x),
+      expPops_map_nc f hf l, List.flatMap_cons]
+
+/-- **`sp_layer`'s entries are its four runs**: the digits' dispatches pop nothing. -/
+theorem slPops_eq (ρ : LName → E) :
+    slPops ρ = [("sp_ctr", (runE 4 LName.ctr).map (Tm.eval ρ)),
+      ("sp_stream", (runE (spLast - gridStart - 1) fun j => LName.st (j + 1)).map (Tm.eval ρ)),
+      ("sp_digits", (runE spV LName.dig).map (Tm.eval ρ)),
+      ("wots_chain", (runE (2 * spV) LName.start).map (Tm.eval ρ))] := by
+  have h0 : ((List.range spV).map fun i => (PopExp.mat (Tm.v (LName.dig i)) 16 fun _ => [] : PopExp LName)).length
+      = spV := by simp
+  rw [slPops, slEx, expPops_append_nc _ _ _ rfl, expPops_map_nc _ (fun _ => rfl)]
+  have h1 : ∀ x ∈ List.range spV, expPops ρ [PopExp.mat (Tm.v (LName.dig x)) 16 fun _ => []] [] = [] :=
+    fun _ _ => rfl
+  rw [List.flatMap_eq_nil_iff.mpr h1]
+  rfl
 
 /-! ## The calls of a checked block -/
 
@@ -464,97 +525,6 @@ theorem atoms_chkS {m : Map X} {lo hi : ℕ} {σ : Val} :
   | .ret .. :: _, _, _, h, _, _, _ => by simp [chkS] at h
 
 end Calls
-
-/-! ## The honest entries -/
-
-section Honest
-
-variable {X : Type} [DecidableEq X]
-
-omit [DecidableEq X] in
-theorem expPops_append_nc {ρ : X → E} : ∀ (a b : List (PopExp X)) (ks : List (List Pop)), expCalls a = 0 →
-    expPops ρ (a ++ b) ks = expPops ρ a [] ++ expPops ρ b ks
-  | [], _, _, _ => rfl
-  | .item s ts :: a, b, ks, h => by
-    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h)]
-    rfl
-  | .mat t n A :: a, b, ks, h => by
-    rw [List.cons_append, expPops, expPops, expPops_append_nc a b ks (by simpa [expCalls] using h),
-      List.append_assoc]
-  | .call :: _, _, _, h => by simp [expCalls] at h
-
-omit [DecidableEq X] in
-theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : ∀ x, expCalls [f x] = 0) :
-    ∀ l : List α, expPops ρ (l.map f) [] = l.flatMap fun x => expPops ρ [f x] []
-  | [] => rfl
-  | x :: l => by
-    rw [List.map_cons, show f x :: l.map f = [f x] ++ l.map f from rfl, expPops_append_nc _ _ _ (hf x),
-      expPops_map_nc f hf l, List.flatMap_cons]
-
-variable {D : SlData}
-
-theorem SlData.ctr_eq (hsig : 652 ≤ D.sig.length) : D.ctr = (List.range 4).map fun j => D.ctr.getD j 0 :=
-  (range_map_getD 0 (SlData.ctr_length hsig)).symm
-
-theorem SlData.length_digits : D.digits.length = 36 := by
-  rw [SlData.digits_eq]
-  simp
-
-theorem SlData.length_values (hsig : 652 ≤ D.sig.length) : D.values.length = 36 := by
-  rw [SlData.values_eq hsig]
-  simp
-
-theorem SlData.length_ends (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length) : D.ends.length = 648 := by
-  rw [SlData.ends_eq hsig, List.length_flatMap,
-    List.map_congr_left (g := fun _ => 18) fun i hi => SlData.chainAt_length hP hsig (List.mem_range.mp hi) _]
-  simp
-
-theorem SlData.chainAt_zero (i : ℕ) : D.chainAt i 0 = D.values.getD i [] := by
-  simp [SlData.chainAt, Sphincs.chain]
-
-/-- **An honest call's entries are its layer's.** -/
-theorem slPops_honest {rd : Reader} {args : List E} (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length) :
-    slPops (slHonest rd D args) = slHints D := by
-  have hl := SlData.length_ends hP hsig
-  -- the digits' dispatches pop nothing
-  have h0 : (List.range 36).flatMap (fun i => expPops (slHonest rd D args)
-      [PopExp.mat (Tm.v (LName.dig i)) 16 fun _ => []] []) = [] :=
-    List.flatMap_eq_nil_iff.mpr fun _ _ => rfl
-  rw [slPops, slEx, expPops_append_nc _ _ _ rfl, expPops_map_nc _ (fun _ => rfl), h0, List.append_nil]
-  simp only [slHints, expPops]
-  refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_
-    (congrArg₂ List.cons ?_ rfl))))
-  · show ("sp_ctr", (List.range 4).map fun j => Prover.count (D.ctr.getD j 0).toNat) = _
-    rw [Prover.exponentBytes, SlData.ctr_eq hsig, List.map_map]
-    rfl
-  · refine Prod.ext rfl ?_
-    show (List.range 40).map (fun k => honestGrid D.ends (k + 1)) = _
-    rw [← range_map_getD 0 (show (Prover.keyGrid D.ends).1.length = 40 by simp [Prover.keyGrid, hl])]
-    exact List.map_congr_left fun k hk =>
-      (honestGrid_hint _ (by omega) (by rw [hl]; simp at hk; omega)).symm
-  · refine Prod.ext rfl ?_
-    show [D.lane] = _
-    simp [SlData.lane, Prover.keyGrid, hl]
-  · refine Prod.ext rfl ?_
-    show (List.range 36).map (fun i => Prover.count (D.d i)) = _
-    rw [← range_map_getD 0 SlData.length_digits, List.map_map]
-    rfl
-  · refine Prod.ext rfl ?_
-    show (List.range 72).map (fun k => (Prover.bytesCells (D.chainAt (k / 2) 0)).getD (k % 2) 0) =
-      D.values.flatMap Prover.bytesCells
-    rw [flatMap_bytesCells (SlData.length_values hsig)]
-    refine List.map_congr_left fun k _ => ?_
-    rw [SlData.chainAt_zero, bytesCells_pair]
-    rcases Nat.mod_two_eq_zero_or_one k with h | h <;> simp [h]
-
-set_option maxRecDepth 20000 in
-/-- **The check's honest entries** are `sphSegPops`, each layer's spliced in. -/
-theorem sphSegPops_honest {rd : Reader} {bb p : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    {σ : Sphincs.Signature} :
-    expPops (sphHonest rd bb p pk m σ) sphEx [spLayerPops pk m σ 0, spLayerPops pk m σ 1, spLayerPops pk m σ 2] =
-      sphSegPops pk m σ := rfl
-
-end Honest
 
 end
 end LeanVM.Guest.B1.Sig

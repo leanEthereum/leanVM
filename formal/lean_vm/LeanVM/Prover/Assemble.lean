@@ -2281,8 +2281,8 @@ theorem corr_keccakPhase (cols : Array (Array K))
   have hl' : KeccakGkr.virtOf claims = Claims.laneClaims (evaluations.getD opKeccak ([], [])) := hl
   unfold keccakPhaseProve hKeccakPhase
   dsimp only
-  have h35 : keccakOutputWords = 35 := by decide
-  have h21 : keccakInputWords = 21 := by decide
+  have h36 : keccakOutputWords = 36 := by decide
+  have h27 : keccakInputWords = 27 := by decide
   have hpt : ((EndToEnd.Complete.virtOf claims).headD default).point =
       (evaluations.getD opKeccak ([], [])).1 := by
     rw [hl]; rfl
@@ -2291,13 +2291,13 @@ theorem corr_keccakPhase (cols : Array (Array K))
     unfold KeccakGkr.outOf
     rw [hl']
     exact List.map_congr_left fun w hw ↦ Claims.laneClaims_values _ (by
-      rw [List.mem_range, h35] at hw; omega)
+      rw [List.mem_range, h36] at hw; omega)
   have hin : KeccakGkr.inOf claims = (List.range keccakInputWords).map fun v ↦
       (evaluations.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 := by
     unfold KeccakGkr.inOf
     rw [hl']
     refine List.map_congr_left fun v hv ↦ ?_
-    rw [List.mem_range, h21] at hv
+    rw [List.mem_range, h27] at hv
     rw [Claims.laneClaims_values _ (by rw [KeccakGkr.keccakInw_sub]; omega)]
     congr 1
     have := KeccakGkr.keccakInw_sub

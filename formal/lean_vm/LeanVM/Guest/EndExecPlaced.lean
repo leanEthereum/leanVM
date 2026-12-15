@@ -15,7 +15,7 @@ import LeanVM.Prover.ExecuteOp
 /-!
 # The placed writes' fresh cells
 
-A placed `KECCAK` merges its value into its two cells as they are, zero where not written. On the reference, a cell
+A placed `KECCAK` merges its value into its cells as they are, zero where not written. On the reference, a cell
 the executor has written holds the reference's word (`Agree`); one it has not is one the frame walk does not know
 written there (`CoreMode.KnownW`, `CoreMode.knownW_false_of_unwritten`), whose reference word must be zero past the
 value (`PlacedZeroRef`, from the honest memory). `placedZAll_of`: then the walk's premise `PlacedZAll` holds
@@ -36,14 +36,16 @@ def PlacedZeroRef (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
     i < K.code.length → s.pc = K.F.entry + i → CoreMode.FrameAcc Cf.frame K.code →
     ∀ m0 m1 m2 m3 tail b8 cap out x0 x1 f c,
       K.code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) → f.place = some c →
-      ∀ j < 2, CoreMode.KnownW Cf.frame K.code i (out + j) = false →
+      ∀ j < placedCells c, CoreMode.KnownW Cf.frame K.code i (out + j) = false →
         PastZero c.val j (refMem r.img (s.fp + (out + j)))
 
 /-- **The frame walk's premise on the placed writes**, from the reference's fresh cells. -/
 theorem placedZAll_of {Ks : List Mode.Cert} {X : Ref → St → Prop} (h : PlacedZeroRef Ks X) :
     PlacedZAll Ks X := by
   intro r hr K hK Cf hCf he s i hY hi hpc hacc m0 m1 m2 m3 tail b8 cap out x0 x1 f hcode s' hfp hag hun c hc
-  have hpr : ∀ j < 2, PriorOk c.val j (s'.mem.peek (s'.fp + (out + j))) (refMem r.img (s'.fp + (out + j))) := by
+  have hwr : f.written = placedCells c := by simp [KeccakFlagBits.written, hc]
+  have hpr : ∀ j < placedCells c,
+      PriorOk c.val j (s'.mem.peek (s'.fp + (out + j))) (refMem r.img (s'.fp + (out + j))) := by
     intro j hj
     cases hw : s'.mem.written (s'.fp + (out + j))
     · refine Or.inr ⟨?_, ?_⟩
@@ -51,13 +53,14 @@ theorem placedZAll_of {Ks : List Mode.Cert} {X : Ref → St → Prop} (h : Place
         simp [Mem.peek, hw]
       · rw [hfp] at hw ⊢
         exact h r hr K hK Cf hCf he s i hY hi hpc hacc m0 m1 m2 m3 tail b8 cap out x0 x1 f c hcode hc j hj
-          (hun j hj hw)
+          (hun j (hwr ▸ hj) hw)
     · obtain ⟨v, hv⟩ := Mem.get_of_written hw
       exact Or.inl (by rw [Mem.peek_of_get hv, hag.get _ _ hv])
-  have h0 := hpr 0 (by omega)
-  have h1 := hpr 1 (by omega)
-  simp only [Nat.add_zero] at h0
-  exact placed_bytes_ok h0 h1
+  have := placed_bytes_ok (a := fun j ↦ refMem r.img (s'.fp + (out + j)))
+    (a' := fun j ↦ s'.mem.peek (s'.fp + (out + j))) hpr
+  dsimp only
+  rw [List.flatMap_map, List.flatMap_map]
+  exact this
 
 end
 

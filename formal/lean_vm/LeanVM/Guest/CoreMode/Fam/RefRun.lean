@@ -20,6 +20,8 @@ import LeanVM.Guest.B2C.B2Final
 import LeanVM.Guest.B2C.KFacts
 import LeanVM.Guest.B2C.KRetemp
 import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.CanonKeep
+import LeanVM.Guest.Bridge.CanonKeep
 import LeanVM.Guest.B2C.Table
 import LeanVM.Semantics.Lemmas
 
@@ -100,8 +102,25 @@ theorem refRunExists : RefRunExists := by
   obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT, hss, hex⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
+  obtain ⟨t0, hn0, hv0, hb0, hp0, ht0, hl0, hcntT0, hss0, hex0⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
+  -- the tree with its dead values canonical (`Memory.deadList`) keeps every property
+  have hD := deadOk_guest
+  set t := t0.canon deadList with htc
+  have hn : t.name = fn_idx% «main» := (name_canon t0).trans hn0
+  have hv : t.Valid coreProgram M.read [] [] := canon_valid hD t0 hv0
+  have hb : t.BufsOk coreProgram := bufsOk_canon hD t0 hv0 hb0
+  have hbl : t.block B2C.fs coreProgram.loop = t0.block B2C.fs coreProgram.loop := block_canon t0
+  have hp : t.Placed coreProgram B2C.fs B2C.cert (0, t.block B2C.fs coreProgram.loop) := by
+    rw [hbl]; exact placed_canon hD t0 _ hv0 hp0
+  have hl : t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) := by
+    rw [hbl]; exact loadsIn_canon hD t0 _ _ hv0 hl0
+  have hex : t.Every (ExactAt coreProgram M.read) := Bridge.every_exact_canon hD t0 hex0
+  have hcntT : ∀ op, cnt t op ≤ ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval
+      (work s w) := fun op => by rw [Bridge.cnt_canon hD]; exact hcntT0 op
+  have hss : SameStreams (t.pops coreProgram M.read) (Hints.honestPushes bytecode iv s w) := by
+    rw [Bridge.pops_canon hD]; exact hss0
+  have ht : N = t.total B2C.fs := ht0.trans (total_canon t0).symm
   have hhint := B1.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl
   subst ht
   have hkf := kFactsAll hdr t hn
@@ -149,6 +168,7 @@ theorem refRunExists : RefRunExists := by
       lim := hlim
       kids := hok
       tree := ⟨t, ν, hv, hb, hp, hl, hhint, hex, rfl⟩
+      dead := every_deadSlot_retemp hD t _ (every_deadSlot_canon t0)
       name := hname
       honest := ⟨_, hν, hX⟩
       valid := hvx

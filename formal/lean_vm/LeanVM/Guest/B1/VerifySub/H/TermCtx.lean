@@ -36,20 +36,20 @@ theorem claimKappa_code : ∀ j < nPooled, claimKappaAdj j = (if j = 4 then 19 e
     claimKappaSrc.getD j 0 = (if j < 4 then 1 else if j = 4 then 0 else vsEvTab (j - 5) + 2) := by
   decide +kernel
 
-theorem nClaims_eq : nClaims = 203 := by decide +kernel
+theorem nClaims_eq : nClaims = 212 := by decide +kernel
 
 namespace VtHonest
 
 /-- Honest claim `j`'s point. -/
 noncomputable def ptsP (H : VtHonest) (j : ℕ) : List E :=
   if j < 4 then H.point.take H.lm else if j = 4 then H.point.take 19
-  else if j < 200 then H.chiW.take (vtHt H.rows (vsEvTab (j - 5)))
+  else if j < 209 then H.chiW.take (vtHt H.rows (vsEvTab (j - 5)))
   else H.rm :: List.replicate ((H.L.placement memory0).variableCount - 1) 0
 
 variable {H : VtHonest}
 
 theorem vtH_ptsP (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23) :
-    H.claims.map (·.point) = (List.range 203).map H.ptsP := by
+    H.claims.map (·.point) = (List.range 212).map H.ptsP := by
   rw [vtH_points h hr hbc]
   apply List.ext_getElem (by simp)
   intro j h1 h2
@@ -64,7 +64,7 @@ theorem vtH_ptsP (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   · subst hj4
     rw [List.getElem_append_left (by simp), List.getElem_append_left (by simp)]
     simp
-  by_cases hj224 : j < 200
+  by_cases hj224 : j < 209
   · rw [List.getElem_append_left (by simp; omega), List.getElem_append_right (by simp; omega)]
     simp only [List.length_append, List.length_replicate, List.length_cons, List.length_nil,
       List.getElem_map, List.getElem_range, hj3, hj4, hj224, ↓reduceIte]
@@ -77,7 +77,7 @@ theorem take_self_len (l : List E) (k : ℕ) : l.take k = l.take (l.take k).leng
 theorem chiW_length (H : VtHonest) : H.chiW.length = H.n := by
   simp [VtHonest.chiW, zcChis, zcRkW]
 
-theorem vsEvTab_lt : ∀ k < 195, vsEvTab k < 6 := by decide +kernel
+theorem vsEvTab_lt : ∀ k < 204, vsEvTab k < 6 := by decide +kernel
 
 theorem n_ge (hr : H.rows.length = 6) {t : ℕ} (ht : t < 6) : vtHt H.rows t ≤ H.n :=
   (List.foldl_max_ge (tableHeightsOf H.rows) 0).2 _ (by
@@ -100,7 +100,7 @@ theorem ptsP_length (hr : H.rows.length = 6) (hlmμ : H.lm ≤ H.point.length)
     (h19 : 19 ≤ H.point.length) {j : ℕ} (hj : j < nPooled) :
     (H.ptsP j).length = claimLowDim H.lm (tableHeightsOf H.rows) j := by
   obtain ⟨hadj, hsrc⟩ := claimKappa_code j hj
-  have hj' : j < 200 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq] at hj; exact hj
+  have hj' : j < 209 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq] at hj; exact hj
   unfold claimLowDim ptsP
   rw [hsrc, hadj]
   by_cases hj4 : j < 5
@@ -123,12 +123,12 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
   have hcol : H.claims.map (·.column) = claimColumns := vtH_columns h hr
   have hl : H.claims.length = nClaims := by
     rw [← List.length_map (f := (·.column)), hcol]; decide +kernel
-  have hN : nPooled = 200 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq]
+  have hN : nPooled = 209 := by rw [show nPooled = nClaims - 3 from rfl, nClaims_eq]
   obtain ⟨t, ht, htn⟩ := vtH_n_ex hr
   refine ⟨H.chiW, by rw [hbus]; exact hz, by rw [hbus]; rfl, hc, by rw [chiW_length],
     by rw [chiW_length, hbus, ← htn]; exact hτμ t ht, hl, hcol, fun j p hp ↦ ?_⟩
   rw [vtH_ptsP h hr hbc, List.getElem?_map] at hp
-  have hj : j < 203 := by
+  have hj : j < 212 := by
     by_contra hn; rw [List.getElem?_eq_none (by rw [List.length_range]; omega)] at hp; simp at hp
   rw [List.getElem?_range hj] at hp
   simp only [Option.map_some, Option.some.injEq] at hp
@@ -145,7 +145,7 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
     simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, hj2, ↓reduceIte]
     exact take_self_len _ _
   · unfold ptsP
-    simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, show ¬ j < 200 by omega, ↓reduceIte]
+    simp only [show ¬ j < 4 by omega, show j ≠ 4 by omega, show ¬ j < 209 by omega, ↓reduceIte]
 
 end VtHonest
 

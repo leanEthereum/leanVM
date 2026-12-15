@@ -73,7 +73,7 @@ theorem pairHash_sound {rd : Reader} {σ : Val}
   have hH := pairHash_hashR h hat
   simp only [pairHashOk, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨⟨-, hl⟩, h0⟩, h1⟩ := h
-  have hd := HashR.sound hH (.inr (by rw [List.length_map, hl]))
+  have hd := HashR.sound hH (by rw [List.length_map, hl])
   obtain ⟨o0, o1, he⟩ : ∃ o0 o1, (pairSpec a b c d atoms).lastOuts = [o0, o1] := by
     match (pairSpec a b c d atoms).lastOuts, hl with
     | [o0, o1], _ => exact ⟨o0, o1, rfl⟩

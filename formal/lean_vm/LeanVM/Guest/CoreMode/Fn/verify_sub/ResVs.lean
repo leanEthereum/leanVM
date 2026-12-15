@@ -130,9 +130,9 @@ theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   obtain ⟨-, -, hwords⟩ := VerifySub.lanes_facts hvirt F.hcl hcol hpts' F.hcew
   set τ := (Tables.tableHeightsOf F.rowsN).getD opKeccak 0 with hτdef
   have hτc : τ ≤ chis.length := by
-    have h113 : 113 < (F.claims.map (·.point)).length := by
+    have h115 : 115 < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h113)
+    obtain ⟨hl, -, ht, -⟩ := hpts 115 _ (List.getElem?_eq_getElem h115)
     have e1 := hl (by decide)
     rw [show (Tables.layoutOf bc F.logMem F.rowsN).logMemory = F.logMem from rfl,
       show (Tables.layoutOf bc F.logMem F.rowsN).tableLogHeights =

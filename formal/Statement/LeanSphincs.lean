@@ -17,28 +17,29 @@ SHAKE256 (`shake256`) over a permutation `π` of the Keccak state, in any monad.
   30 bits, and names one WOTS+C key on every layer (`position`). FORS has 17 trees of height 10.
   WOTS+C has 40 chains of 16 positions, a codeword's 4-bit digits summing to 375, and a 4-byte
   counter.
-* A secret key is the 32-byte seed `S` (`SecretKey`). Key generation derives `P ‖ SK.prf`,
-  `20 + 32` bytes of SHAKE256, and builds the first `2^b` leaves of the top tree with their levels,
-  `b = 10` (`keptHeight`, hypertree pruning); the `20 - b` nodes above them are surrogates, secrets
-  of `S`, which the root folds in. The public key is `P ‖ root`, 40 bytes; what signing reads of
-  key generation is a `SigningKey`.
+* A secret key is the 32-byte seed `S` (`SecretKey`). Key generation derives `P ‖ SK.prf`, `20 + 32`
+  bytes of SHAKE256, and builds the first `2^b` leaves of the top tree with their levels, `b = 10`
+  (`keptHeight`, hypertree pruning); the right siblings of the kept subtree's ancestors at heights
+  `b` to `19` are surrogates, secrets of `S`, which the root folds in. The public key is `P ‖ root`,
+  40 bytes; what signing reads of key generation is a `SigningKey`.
 * A message `m` has 40 bytes and is framed as pure SLH-DSA frames it under the 18-byte context
   `leanSPHINCS:160-v1` (`messageFrame`). The digest of `m` under the randomizer `R` is one
-  Keccak-256 call on `R ‖ P ‖ root ‖ M'`, 120 bytes (`messageDigest`): its first 170 bits are the
-  17 FORS leaf indices, then, from byte 22, a 30-bit index. The signer starts the randomizer at
-  `PRF_msg = Keccak-256(SK.prf ‖ P ‖ M')` and grinds it until the index lands in the kept leaves
-  (`randomizer`).
+  Keccak-256 call on `R ‖ P ‖ root ‖ M'`, 120 bytes (`messageDigest`): its first 170 bits are the 17
+  FORS leaf indices, then a 30-bit index: the low 25 bits of the big-endian integer of bytes 22 to
+  25, then the low 5 bits of byte 26. The signer starts the randomizer at the first 20 bytes of
+  `Keccak-256(SK.prf ‖ P ‖ M')`, read big-endian, and adds 1 modulo `2^160` until the index lands in
+  the kept leaves (`randomizer`).
 * A signature, 6772 bytes (`signatureByteCount`), is `R`, then per FORS tree its leaf's secret and
   path, then per layer from the bottom up the WOTS+C counter, the 40 chain values and the path.
 
 **The signer** makes the deployed signer's hash calls, call for call, from the secret key at each
 signature (`sign`): key generation (`keygen`: the key derivation, the kept part of the top tree, the
-surrogates), then the randomizer search, the digest, each FORS tree in tree order (its SHAKE256
-secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter
-search, the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves'
-keys in leaf order, then its levels); the top layer's path is read from the kept levels and the
-surrogates. The deployed signer may compute independent calls in parallel: here they run in that
-order, with the same calls and inputs.
+surrogates), then the call that starts the randomizer, the randomizer search (one digest per
+attempt), each FORS tree in tree order (its SHAKE256 secrets, its leaves, its levels), the FORS key,
+then per layer from the bottom up the counter search, the chain starts, the chains, and for the two
+lower layers the tree rebuilt (its leaves' keys in leaf order, then its levels); the top layer's
+path is read from the kept levels and the surrogates. The deployed signer may compute independent
+calls in parallel: here they run in that order, with the same calls and inputs.
 -/
 
 @[expose] public section
@@ -290,10 +291,6 @@ structure SecretKey where
   bytes : Vector UInt8 32
 deriving DecidableEq
 
-/-- A uniform secret key. -/
-def sampleSecretKey : Rpm.Coins SecretKey :=
-  SecretKey.mk <$> HashSig.uniformBytes 32
-
 /-- **The public key**: `P ‖ root`, 40 bytes. -/
 structure PublicKey where
   bytes : Vector UInt8 40
@@ -313,7 +310,8 @@ def Signature.ofBytes (bytes : HashInput) : Signature :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
 /-- **The signing key** key generation builds once: the seed, `P`, `SK.prf`, the root, the levels of
-the top tree's first `2^b` leaves (the leaves first), and the surrogates above them. -/
+the top tree's first `2^b` leaves (the leaves first), and the surrogates, the right siblings of
+the kept subtree's ancestors at heights `b` to `19`. -/
 structure SigningKey where
   /-- `S`, the seed. -/
   seed : HashInput
@@ -333,8 +331,9 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-! ### Key generation, signing, verification -/
 
 /-- **Key generation** of `S`: `P ‖ SK.prf`, SHAKE256 of `leanSPHINCS ‖ 0^8 ‖ b ‖ ADRS_keys ‖ S`
-read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `20 - b` surrogates
-above them, one SHAKE256 call; and the root, the kept part's top node folded with the surrogates. -/
+read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `20 - b` surrogates,
+the right siblings of the kept subtree's ancestors at heights `b` to `19`, one SHAKE256 call; and
+the root, the kept part's top node folded with the surrogates. -/
 def keygenBytes (S : HashInput) : m (HashInput × SigningKey) := do
   let o ← shake256 π (schemeTag ++ List.replicate 8 0 ++ bigEndian 1 keptHeight ++
     address 0 0 AddressType.keys ++ S) (valueBytes + 32)

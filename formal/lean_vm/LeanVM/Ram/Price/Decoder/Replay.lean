@@ -27,11 +27,10 @@ open LeanVM.CostMachine (Op limbs)
 
 /-! ## The pc table -/
 
-set_option maxRecDepth 100000 in
 /-- The guest's entry pcs are distinct: one function at most at a pc's code. -/
 theorem countP_pcCode_le_one (k : ℕ) :
     (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.pcCode j = k)) ≤ 1 := by
-  have hlen : Guest.DecoderTables.guestEntriesList.length = nFns := rfl
+  have hlen : Guest.DecoderTables.guestEntriesList.length = nFns := by decide +kernel
   have hn : Guest.DecoderTables.guestEntriesList.Nodup :=
     (List.isChain_iff_pairwise.mp Guest.DecoderTables.guestEntriesList_chain).imp Nat.ne_of_lt
   by_cases h0 : ∃ j0 ∈ List.range nFns, Guest.DecoderTables.pcCode j0 = k

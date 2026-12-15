@@ -119,7 +119,7 @@ theorem regionValid_honest {input : PublicInput} (hq : M3Holds (inst prog s) inp
   rwa [qkOf_fromI] at h
 
 /-- The honest virtual claims' values: virtual column `j`'s extension over the steps. -/
-theorem honestVirt_value (z : Vector E (s.τ 5)) {j : ℕ} (hj : j < 56) :
+theorem honestVirt_value (z : Vector E (s.τ 5)) {j : ℕ} (hj : j < 63) :
     ((honestVirt prog s q z).map (·.value)).getD j 0 =
       KeccakGkr.stepMle (s.τ 5) z.toList (virtCell prog s (fromI prog s q) j) := by
   have hget : ((honestVirt prog s q z).map (·.value)).getD j 0 =
@@ -152,15 +152,15 @@ theorem claimsTrue_honest (z : Vector E (s.τ 5)) :
   have hm : ∀ {n : ℕ} (f : ℕ → E) {i : ℕ}, i < n → ((List.range n).map f).getD i 0 = f i :=
     fun f i hi ↦ by simp [List.getD_eq_getElem?_getD, hi]
   refine ⟨fun w hw ↦ ?_, fun v hv' ↦ ?_⟩
-  · have hw' : w < 35 := hw
+  · have hw' : w < 36 := hw
     rw [KeccakGkr.outOf, hm _ hw, hv, honestVirt_value prog s q z (by omega)]
     refine congrArg (KeccakGkr.stepMle (s.τ 5) z.toList) (funext fun x ↦ ?_)
     simp only [virtCell, hw', ↓reduceIte, outQ, hq]
-  · have hv21 : v < 21 := hv'
+  · have hv21 : v < 27 := hv'
     rw [KeccakGkr.inOf, hm _ hv', hv, KeccakGkr.keccakInw_sub,
       honestVirt_value prog s q z (by omega)]
     refine congrArg (KeccakGkr.stepMle (s.τ 5) z.toList) (funext fun x ↦ ?_)
-    simp only [virtCell, show ¬ 35 + v < 35 by omega, ↓reduceIte, hq, Nat.add_sub_cancel_left]
+    simp only [virtCell, show ¬ 36 + v < 36 by omega, ↓reduceIte, hq, Nat.add_sub_cancel_left]
 
 /-! ## The phase -/
 

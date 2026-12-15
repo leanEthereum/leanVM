@@ -52,7 +52,7 @@ The sections, in order (G = `lean_ethereum.py`), on raw value numbers (the param
   (`981`);
 * `vsCtabT`: their Frobenius coefficients `c_table` (`982`), and `ring_switch_target` (`1495`);
 * `vsLamT`: the batching challenge (`1511`) and the target: the claims but the `KECCAK` virtual
-  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`2101`);
+  columns', read from `claim_pool` and `col_eval_words`, and the out-of-domain value last (`2109`);
 * `vsTailT`: the address of the batching challenge's run, the dispatch to `open_stacked` on the
   stack's size, the terminal, the deferred claim.
 -/
@@ -218,8 +218,8 @@ def vsIdxWords : List ℕ :=
     13393486797395263462, 16251283266509727113, 1733189407169659335, 1771135578840730302,
     5532544551272160804, 16371482399015699131, 6656922126492271876, 13359044734667447756]
 
-/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^108`. -/
-def vsOutWord : E := word 474989023199232 0
+/-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS) = g^110`. -/
+def vsOutWord : E := word 1899956092796928 0
 
 /-- The bus's GKR at the cursor past the eleven words read, `idx_tab`, the tables, the table's point
 copied into `rho` (`verify_sub_loop0`), the Keccak reduction's claims (`keccak_claims`) and the
@@ -308,7 +308,7 @@ abbrev vsBatched : ℕ := Tables.nClaims - vsVirtN
 target: the ring switch's, the `vsBatched` batched claims, the out-of-domain value. -/
 def vsLamT : List Stmt :=
   permA (vsZeroRate ++ vRun 972 5) (vRun 1496 13) 8 :: challengeT (.n 1496) (.n 1497) 1509 ⧺
-    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 2100 2099 362, vsAdd 2101 2098 2100]
+    (List.range vsBatched).flatMap vsLamStep ⧺ [vsMul 2108 2107 362, vsAdd 2109 2106 2108]
 
 /-- `open_stacked`'s specializations, in dispatch order. -/
 def vsOpenNames : List FnId :=
@@ -319,13 +319,13 @@ def vsOpenNames : List FnId :=
 /-- The address of `λ`'s run, the dispatch to `open_stacked` on the stack's size `size_sel`, the
 rate `rate_sel` its first argument, the terminal, the deferred claim. -/
 def vsTailT : List Stmt :=
-  [addrT 2102 (vRun 1496 13)] ⧺ vsTabsT 2103 2104 ⧺
+  [addrT 2110 (vRun 1496 13)] ⧺ vsTabsT 2111 2112 ⧺
   [.dispatch (.n 338) vsOpenNames
-      [.n 114, .n 2102, .n 2101, .n 328, .n 331, .n 334, .n 718, .n 2104, .n 4] (vsRun 2105 5),
+      [.n 114, .n 2110, .n 2109, .n 328, .n 331, .n 334, .n 718, .n 2112, .n 4] (vsRun 2113 5),
     vsCall fn_idx% «check_opening_terminal» [4, 314, 661, 702, 313, 700, 120, 704, 131, 1511, 335,
-      705, 982, 2106, 2107, 2108, 2109, 2105, 359, 336] []] ⧺
-  (List.range 19).flatMap (fun k ↦ [vsLd (2110 + k) 314 k, vsLd (2110 + k) 5 k]) ⧺
-  (List.range 4).flatMap (fun k ↦ [vsLd (2129 + k) 697 k, vsLd (2129 + k) 5 (19 + k)]) ⧺
+      705, 982, 2114, 2115, 2116, 2117, 2113, 359, 336] []] ⧺
+  (List.range 19).flatMap (fun k ↦ [vsLd (2118 + k) 314 k, vsLd (2118 + k) 5 k]) ⧺
+  (List.range 4).flatMap (fun k ↦ [vsLd (2137 + k) 697 k, vsLd (2137 + k) 5 (19 + k)]) ⧺
   [vsLd 701 5 23, .ret []]
 
 /-- **`verify_sub`'s body as a template.** -/
@@ -335,7 +335,7 @@ def vsT : List Stmt :=
 
 set_option maxRecDepth 100000 in
 /-- `g^(KECCAK_OUT_POOL - N_BUS_CLAIMS)`'s word. -/
-theorem vsOutWord_eq : vsOutWord = gen ^ 108 := by
+theorem vsOutWord_eq : vsOutWord = gen ^ 110 := by
   rw [vsOutWord, word_eOfNat, gen_pow_eq_ofK, eOfNat, ← gpowK_eq (by unfold u128Bound; omega)]
   congr 1
 

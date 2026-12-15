@@ -57,11 +57,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 theorem vsWords_length (σ : Val) : (vsWords σ).length = 8 := by simp [vsWords]
 
-theorem vsOsArgs_eq (σ : Val) : vsOsArgs σ = [σ (.n 114), σ (.n 2102), σ (.n 2101), σ (.n 328),
-    σ (.n 331), σ (.n 334), σ (.n 718), σ (.n 2104), σ (.n 4)] := rfl
+theorem vsOsArgs_eq (σ : Val) : vsOsArgs σ = [σ (.n 114), σ (.n 2110), σ (.n 2109), σ (.n 328),
+    σ (.n 331), σ (.n 334), σ (.n 718), σ (.n 2112), σ (.n 4)] := rfl
 
 theorem vsOsRets_eq (σ : Val) :
-    vsOsRets σ = [σ (.n 2105), σ (.n 2106), σ (.n 2107), σ (.n 2108), σ (.n 2109)] := rfl
+    vsOsRets σ = [σ (.n 2113), σ (.n 2114), σ (.n 2115), σ (.n 2116), σ (.n 2117)] := rfl
 
 /-- **The call of `open_stacked`**: the stack log's arm on the rate's selector; its returns are
 `OpenOutW` at the witness of the frame map `V`. -/
@@ -71,13 +71,13 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     {V : FrameMap} {σ : Val} (hU : UnfoldsV rd C V) (hC : CallRel.Le C (coreProgram.Rel rd))
     {m lir : ℕ} (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4)
     {placed : ℕ} (hplaced : placed ≤ 2 ^ m) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n 2102)) S) (h114 : σ (.n 114) = Whir.rateSel lir)
+    (ht : PtrOf rd (σ (.n 2110)) S) (h114 : σ (.n 114) = Whir.rateSel lir)
     (h334 : σ (.n 334) = gen ^ placed) (hz328 : (σ (.n 328)).limb 2 = 0)
-    (hz331 : (σ (.n 331)).limb 2 = 0) (hwin : WinTabs rd (σ (.n 2104)))
-    (hsp : SplitTabs rd (σ (.n 2104))) (hexp : ExpTables rd (σ (.n 4)))
+    (hz331 : (σ (.n 331)).limb 2 = 0) (hwin : WinTabs rd (σ (.n 2112)))
+    (hsp : SplitTabs rd (σ (.n 2112))) (hexp : ExpTables rd (σ (.n 4)))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :
     Whir.OpenOutW rd m lir (committedLanes placed m) (digestFromHalves (σ (.n 328), σ (.n 331))) S
-      (σ (.n 2101)) (σ (.n 718)) (vsOsRets σ)
+      (σ (.n 2109)) (σ (.n 718)) (vsOsRets σ)
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW rd V (m - Whir.minOpenLog) lir (vsOsArgs σ) (vsOsRets σ)).2 := by
   have hn : Whir.openNames.getD (m - Whir.minOpenLog) 0 = Whir.openName m := by
@@ -90,7 +90,7 @@ theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
   rw [← hn] at hc
   obtain ⟨fn, hfind, hpar, hbody⟩ := hU _ _ _ hc
   refine hos hκ hκw L rd hrd C V hU hC m lir placed hm20 hm30 hl1 hl4 hplaced _
-    (σ (.n 2102)) S (σ (.n 2101)) (σ (.n 328)) (σ (.n 331)) (σ (.n 718)) (σ (.n 2104)) (σ (.n 4))
+    (σ (.n 2110)) S (σ (.n 2109)) (σ (.n 328)) (σ (.n 331)) (σ (.n 718)) (σ (.n 2112)) (σ (.n 4))
     _ fn _ ht (digestScalars_digestOfScalars _ hz328 hz331).symm hwin hsp hexp (hn ▸ hfind) ?_ hbody
   rw [hpar, vsOsArgs_eq, h114, h334]
 
@@ -154,9 +154,9 @@ theorem rho_reads {rd : Reader} {rho chi : E} {chis : List E} {τ : ℕ} (hτ : 
 
 /-- `claimLowDim` of the first virtual column's claim is the `KECCAK` table's log-height. -/
 theorem claimLowDim_lane (logMem : ℕ) (taus : List ℕ) :
-    Tables.claimLowDim logMem taus 113 = taus.getD opKeccak 0 := by
-  have h1 : Tables.claimKappaSrc.getD 113 0 = 7 := claimKappaSrc_lanes 0 (by decide)
-  have h2 : Tables.claimKappaAdj 113 = 0 := by decide +kernel
+    Tables.claimLowDim logMem taus 115 = taus.getD opKeccak 0 := by
+  have h1 : Tables.claimKappaSrc.getD 115 0 = 7 := claimKappaSrc_lanes 0 (by decide)
+  have h2 : Tables.claimKappaAdj 115 = 0 := by decide +kernel
   simp only [Tables.claimLowDim, h1, h2, Nat.add_zero, List.getD_cons_succ]
   rfl
 
@@ -409,9 +409,9 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   obtain ⟨hreq, hhead, hwords⟩ := lanes_facts hvirt F.hcl hcol hpts' F.hcew
   -- the `KECCAK` table's height is at most the table point's length
   have hτc : τ ≤ chis.length := by
-    have h113 : 113 < (F.claims.map (·.point)).length := by
+    have h115 : 115 < (F.claims.map (·.point)).length := by
       rw [List.length_map, F.hcl]; decide
-    obtain ⟨hl, -, ht, -⟩ := hpts 113 _ (List.getElem?_eq_getElem h113)
+    obtain ⟨hl, -, ht, -⟩ := hpts 115 _ (List.getElem?_eq_getElem h115)
     have e1 := hl (by decide)
     rw [show lay.logMemory = F.logMem from rfl,
       show lay.tableLogHeights = Tables.tableHeightsOf F.rowsN from rfl, claimLowDim_lane] at e1
@@ -468,7 +468,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
   obtain ⟨hlam, hr1496, htarget, hb⟩ :=
     vsLamT_holds F.hpad hc972 F.hcl F.hpool F.hcew F.hpiv F.hv hb
   -- the tail
-  obtain ⟨hrets, ha2102, h2104, hopen, hterm, hd1, hd2, hd3⟩ :=
+  obtain ⟨hrets, ha2110, h2112, hopen, hterm, hd1, hd2, hd3⟩ :=
     vsTailT_holds F.hst20 F.hst30 F.h338 hb
   -- the opening
   have hplaced : Tables.stackTotal (columnKappas F.logMem 19 (Tables.tableHeightsOf F.rowsN)) ≤
@@ -477,14 +477,14 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     exact le_pow_of_log2Ceil (le_max_right _ _)
   obtain ⟨w, s8, roots', hxsW, hW, hwL, hagW, pt, pt1, hretW, hptR, hpt1R⟩ :=
     vs_dispatch hos hκ hκw L hrd hU hLe F.hst20 F.hst30 F.hl1 F.hl4 hplaced
-      (addrT_stateAt (by simp) ha2102 hr1496).ptrOf
+      (addrT_stateAt (by simp) ha2110 hr1496).ptrOf
       (by rw [F.h114, Whir.rateSel, gen_pow_eq_ofK]) F.h334 F.hz328 F.hz331
-      (by rw [h2104]; exact winTabs_of_expWinTab hwin)
-      (by rw [h2104]; exact splitTabs_of_expSplitTab hsplit) hexp hopen
+      (by rw [h2112]; exact winTabs_of_expWinTab hwin)
+      (by rw [h2112]; exact splitTabs_of_expSplitTab hsplit) hexp hopen
   rw [← stackLanes_eq hbl'] at hW
   rw [vsOsRets_eq] at hretW
   simp only [List.cons.injEq, and_true] at hretW
-  obtain ⟨e2105, e2106, e2107, e2108, e2109⟩ := hretW
+  obtain ⟨e2113, e2114, e2115, e2116, e2117⟩ := hretW
   -- the terminal
   simp only [List.map_cons, List.map_nil] at hterm
   obtain ⟨-, hTacc⟩ := hcs.term _ _ (hLe _ _ _ hterm)
@@ -499,8 +499,8 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
         by rw [hbusL]; omega, hHL, fun x hx ↦ by have := F.hh31 x hx; omega,
         F.h120, F.h704, F.hkb, gTabs_of_exp hexp, rfl, hptL', hzv, hcoL, hct, hwL,
         ?_, ?_, F.hzL, F.hz, F.h336⟩
-      · rw [e2106, padPoint, hwL]; exact hptR
-      · rw [e2107, padPoint, hwL, List.map_append, List.map_replicate, add_zero]; exact hpt1R)
+      · rw [e2114, padPoint, hwL]; exact hptR
+      · rw [e2115, padPoint, hwL, List.map_append, List.map_replicate, add_zero]; exact hpt1R)
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hacc
   -- the stacked opening's claims: the ring claim, the kept claims, the sample's
   have hnl := filter_notLanes_eq hcol
@@ -509,11 +509,11 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
     fun r ↦ ringWeight point r (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)))
     with hrs
   set ood : StackClaim := (fun x ↦ eqEval F.z x, F.v) with hood
-  have hcl8 : (stackClaims lay kc1 rs.1 rs.2 ood).length = 149 := by
+  have hcl8 : (stackClaims lay kc1 rs.1 rs.2 ood).length = 151 := by
     rw [hnl]
     simp [stackClaims, F.hcl, Tables.nClaims]
   have hvals : (stackClaims lay kc1 rs.1 rs.2 ood).map (·.2) =
-      σ (.n 1495) :: ((F.claims.take 113 ++ F.claims.drop 169).map (·.value) ++ [F.v]) := by
+      σ (.n 1495) :: ((F.claims.take 115 ++ F.claims.drop 178).map (·.value) ++ [F.v]) := by
     rw [hrs, hood, hnl, hrt]
     simp only [stackClaims, ringSwitchClaim, ColumnClaim.stackClaim, List.map_cons,
       List.map_append, List.map_map, Function.comp_def, List.map_nil, List.cons_append,
@@ -537,7 +537,7 @@ theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacke
       funext x
       rw [openedClaims]
       simp [stackWeight, stackClaims, kc1, rs, ood, ringSwitchClaim]
-    rw [e, ← e2108, ← e2109, ← e2105]
+    rw [e, ← e2116, ← e2117, ← e2113]
     exact hacc
   have hsq : (⟨S7, []⟩ : Fs).squeeze = (σ (.n 1511), ⟨(⟨S7, []⟩ : Fs).squeeze.2.state, []⟩) := by
     rw [hlam]; rfl

@@ -28,10 +28,11 @@ path = "../Statement"
 name = "common"
 path = "../common"
 
-# The signature schemes whose security leanVM's formal/lean_xmss and formal/lean_sphincs prove,
-# and LeanDA, whose security formal/lean_da proves: the schemes are in `Statement/`, and the
-# guest's modules import what is left of their Scheme modules, built here with this package's
-# toolchain and dependencies, so they come first: a later requirement's versions take precedence.
+# The projects built in this workspace with the one build (`check-all.sh`'s `together`), so that
+# `common` and its libraries build once: leanXMSS's byte codecs (`LeanXmss.Codec`, formal/lean_xmss,
+# which the guest's modules import), leanSPHINCS's known-answer executable (formal/lean_sphincs,
+# which no lean_vm module imports) and LeanDA, whose security formal/lean_da proves. They come
+# first: a later requirement's versions take precedence.
 [[require]]
 name = "lean-xmss-security"
 path = "../lean_xmss"

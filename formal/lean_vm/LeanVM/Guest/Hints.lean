@@ -55,7 +55,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup lxWindow count
   cellOfBytes cellsOfBytes exponentBytes listSplit listPushes digitHints bytesCells
-  randomizerHint indexWord treeWord keyGrid windowQ lxQ xmssHints lowWord
+  randomizerHint indexWord treeWord keyStream lxQ claimHint xmssHints lowWord lowBytesWord
   sphincsLayer spTopWindows sphincsHints daHints climbSteps leafCells queryWindowBits capDepthOf
   openedPositions pathTie blockOrder runHeads runGroups blockKey blockGroupOrder
   committedColumns colKey colGroupOrder increasing slotGaps childSlotPushes batchPushes daPick)

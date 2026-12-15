@@ -37,7 +37,8 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The claims -/
 
-/-- A leanXMSS key and a message it signed, at a leaf index the claim does not record. -/
+/-- A leanXMSS key and a message it signed; the leaf index is the signature's, which the claim does
+not record. -/
 abbrev LeanXmssClaim : Type := LeanXmss.PublicKey × HashSig.Message
 
 abbrev LeanSphincsClaim : Type := Sphincs.PublicKey × HashSig.Message
@@ -69,22 +70,18 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- **A claim as the `80` bytes its list hashes**, from its key's `P` and root (`18` bytes each)
-and its message `m` (`36`): the root's bytes `12` and `13`, `P`, the root's first `12` bytes,
-`m`'s first `32` bytes from byte `s` then up to byte `s`, `m`'s last `4`, the root's last `4`,
-then eight zero bytes. -/
-def claimBytes (P root : List UInt8) (s : Nat) (message : HashSig.Message) : List UInt8 :=
-  let m := message.bytes.toList
-  (root.drop 12).take 2 ++ P ++ root.take 12 ++ (m.take 32).drop s ++ m.take s ++ m.drop 32 ++
-    root.drop 14 ++ List.replicate 8 0
+/-- **A claim as the `80` bytes its list hashes**: its key's root and `P` (`20` bytes each), then
+its message (`40`). -/
+def claimBytes (root P : List UInt8) (message : HashSig.Message) : List UInt8 :=
+  root ++ P ++ message.bytes.toList
 
-/-- A leanXMSS claim's bytes, its key `root ‖ P`: its message split at byte `30`. -/
+/-- A leanXMSS claim's bytes, its key `root ‖ P`. -/
 def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.drop 18) (claim.1.bytes.toList.take 18) 30 claim.2
+  claimBytes (claim.1.bytes.toList.take 20) (claim.1.bytes.toList.drop 20) claim.2
 
-/-- A leanSPHINCS claim's bytes, its key `P ‖ root`: its message split at byte `32`. -/
+/-- A leanSPHINCS claim's bytes, its key `P ‖ root`. -/
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.take 18) (claim.1.bytes.toList.drop 18) 32 claim.2
+  claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
 def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     List UInt8 :=
@@ -181,8 +178,8 @@ structure Child where
 
 structure NodeWitness where
   children : List Child
-  /-- The raw leanXMSS signatures, each with the leaf index it verifies at. -/
-  xmssSignatures : List (LeanXmssClaim × LeanXmss.LeafIndex × LeanXmss.Signature)
+  /-- The raw leanXMSS signatures, each with its claim. -/
+  xmssSignatures : List (LeanXmssClaim × LeanXmss.Signature)
   sphincsSignatures : List (LeanSphincsClaim × Sphincs.Signature)
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
@@ -201,15 +198,15 @@ Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
 /-- `l₁` is a sub-multiset of `l₂`: some permutation of `l₁` is a sublist of `l₂`. -/
 def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l.Perm l₁ ∧ l.Sublist l₂
 
-/-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures'
-claims and the entries of the children's statements' lists: a claim declared `n` times is held `n`
-times, each raw signature or child's entry holding one (`main`, `child_claims`,
-`child_claims_mono`, `lean_ethereum.py`: each declared claim has a coverage slot of its own, written
+/-- **Every signature claim is held**: every raw signature verifies its claim, and the declared
+leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures' claims and the entries
+of the children's statements' lists: a claim declared `n` times is held `n` times, each raw
+signature or child's entry holding one (`main`, `child_claims`, `child_claims_mono`,
+`lean_ethereum.py`: each declared claim has a coverage slot of its own, written
 once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures,
-    LeanXmss.verifyWithKeccak raw.1.1 raw.2.1 raw.1.2 raw.2.2 = true) ∧
+    LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   IsSubMultiset statement.claims.xmss (witness.xmssSignatures.map (·.1) ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧

@@ -1,19 +1,18 @@
 module
 
-public import Statement.SufCma
 public import Statement.Fast.Keccak
 
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share, and leanXMSS's values
 
 Both schemes' messages (`Message`, 40 bytes), big-endian bytes (`bigEndian`), FIPS 205's compressed
-address (`address`), the uniform bytes of their secret keys (`uniformBytes`), and SHAKE256 over a
-permutation `π` in any monad (`HashSig.OverPermutation.shake256`). The rest is leanXMSS's: its
-20-byte values (`Digest`, `PublicParameter`), their bytes (`littleEndianBytes`,
-`ofLittleEndianBytes`, `digestsPayload`, `digestsOfPayload`), its digits (`digestDigits`), its
-tweakable hash's input and truncation (`hasherInput`, `truncateHash`), and over `π` the hash `H`
-(`keccakHash`) and its chains, paths and tree (`walkChain`, `foldPath`, `buildTree`). leanSPHINCS
-is stated on byte strings (`Statement/LeanSphincs.lean`).
+address (`address`), and SHAKE256 over a permutation `π` in any monad
+(`HashSig.OverPermutation.shake256`). The rest is leanXMSS's: its 20-byte values (`Digest`,
+`PublicParameter`), their bytes (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
+`digestsOfPayload`), its digits (`digestDigits`), its tweakable hash's input and truncation
+(`hasherInput`, `truncateHash`), and over `π` the hash `H` (`keccakHash`) and its chains, paths and
+tree (`walkChain`, `foldPath`, `buildTree`). leanSPHINCS is stated on byte strings
+(`Statement/LeanSphincs.lean`).
 -/
 
 @[expose] public section
@@ -189,9 +188,5 @@ def shake256 (input : HashInput) (outputBytes : Nat) : m (List UInt8) := do
   return (← squeezeWith π ((outputBytes - 1) / rate) state).take outputBytes
 
 end OverPermutation
-
-/-- **`n` uniform bytes**: one coin over the `256` values of each byte, in index order. -/
-def uniformBytes (n : Nat) : Rpm.Coins (Vector UInt8 n) :=
-  Vector.ofFnM fun _ ↦ (UInt8.ofNat ∘ Fin.val) <$> Rpm.coin 255
 
 end HashSig

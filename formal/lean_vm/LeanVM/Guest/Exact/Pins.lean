@@ -294,7 +294,7 @@ theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o 
     simp only [outCell, Bool.and_eq_true, Option.isNone_iff_eq_none, List.any_eq_true, decide_eq_true_eq] at hr
     obtain ⟨hp, w, hw', rfl⟩ := hr
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
-    have h13 : f.written ≤ 13 := by unfold KeccakFlagBits.written; split_ifs <;> omega
+    have h13 : f.written ≤ 13 := by simp only [KeccakFlagBits.written, hp]; split <;> omega
     have hi' : i < f.written := by rw [hlen] at hi; exact hi
     simp only [KeccakWrites, hp] at hw
     have e := hw ⟨i, by omega⟩ hi'

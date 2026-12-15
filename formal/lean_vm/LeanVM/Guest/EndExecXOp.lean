@@ -32,6 +32,17 @@ open LeanVM.Prover.Exec
 
 /-! ## The cells used -/
 
+/-- Each element of a list mapped to values has a value. -/
+theorem mapM_some_of_mem {α β : Type} (f : α → Option β) :
+    ∀ (l : List α) (ws : List β), l.mapM f = some ws → ∀ x ∈ l, ∃ b, f x = some b
+  | [], _, _, x, hx => by cases hx
+  | a :: l, ws, h, x, hx => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨b, hb, bs, hbs, -⟩ := h
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨b, hb⟩
+    · exact mapM_some_of_mem f l bs hbs x hx
+
 theorem put_used {m m' : Mem} {c : ℕ} {v : E} (e : m.put c v = .ok m') : m'.used = max m.used (c + 1) := by
   have hu : (m.ensure c).used = max m.used (c + 1) := rfl
   simp only [Mem.put] at e
@@ -273,11 +284,13 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
         rw [← hout, ← pow_add, ← pow_add, Nat.add_comm k out] at h
         exact hr _ _ hxl h
       · simp only [hp, Option.bind_eq_some_iff] at hx hw
-        obtain ⟨a, ha, b, hb, -⟩ := hw
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl
-        · rw [← hout, ← pow_add] at ha; exact hr _ _ hxl ha
-        · rw [← hout, ← pow_succ', ← pow_add] at hb; exact hr _ _ hxl hb
+        obtain ⟨ws, hws, -⟩ := hw
+        have hm : x.1 ∈ (kPlaced s.mem s.fp out c output).map (·.1) := List.mem_map_of_mem hx
+        rw [kPlaced_fst] at hm
+        obtain ⟨k, hk, hk1⟩ := List.mem_map.mp hm
+        obtain ⟨b, hb⟩ := mapM_some_of_mem _ _ _ hws k hk
+        rw [← hout, ← pow_add, ← pow_add, Nat.add_comm k out] at hb
+        exact hr _ _ hxl (by rw [← hk1]; exact hb)
     have hm1u : m1.used ≤ 2 ^ κ :=
       foldlM_used _ (fun x : ℕ × E ↦ x.1 < 2 ^ κ) (fun m x m' hx e hu ↦ by rw [put_used e]; omega) _ _ _
         hm1 hu hWr

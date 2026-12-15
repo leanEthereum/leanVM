@@ -19,12 +19,12 @@ import Mathlib.Tactic.Ring
 
 * `stackOffsets_snd`: `stackOffsets`' log-size is `log2Ceil` of its blocks' total, whatever their
   order (the merge sort permutes the blocks); `le_two_pow_log2Ceil`.
-* `columnKappas_eq`: the `201` columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
+* `columnKappas_eq`: the `210` columns' log-sizes over the heights `[h₀, …, h₅]`: the memory's
   four, the bytecode's, `q_keccak`'s (`h₅ + 6`), then each table's columns (`tables_shape`).
-* `blockCols_201`: the stacked columns, all but `KECCAK`'s input lanes, its columns with a
-  `q_keccak` slot and its virtual columns: global columns `0 … 72`, `87`, `88` and `170 … 200`.
+* `blockCols_210`: the stacked columns, all but `KECCAK`'s input lanes, its columns with a
+  `q_keccak` slot and its virtual columns: global columns `0 … 72`, `87 … 90` and `179 … 209`.
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
-  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 15·2^h₃ + 14·2^h₄ + 33·2^h₅`
+  `4·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 15·2^h₀ + 15·2^h₁ + 8·2^h₂ + 15·2^h₃ + 14·2^h₄ + 35·2^h₅`
   (`stackSum_columnKappas`), at least `2^16`.
 * `committedLanes_le`, `placementsOf_lanes_le`, `buildLayout_stackLanes_le`: the committed lanes
   fit a level-`0` leaf, `2^ℓ_0` words.
@@ -65,13 +65,13 @@ theorem le_two_pow_log2Ceil (n : ℕ) : n ≤ 2 ^ log2Ceil n := by
 
 theorem tables_shape :
     tables.map (fun t ↦ (t.width, t.opcode)) =
-      [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (128, 5)] := by
+      [(15, 0), (15, 1), (8, 2), (15, 3), (14, 4), (137, 5)] := by
   decide +kernel
 
 theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     columnKappas lm lb [h0, h1, h2, h3, h4, h5] = [lm, lm, lm, lm, lb, h5 + 6] ++
       List.replicate 15 h0 ++ List.replicate 15 h1 ++ List.replicate 8 h2 ++
-      List.replicate 15 h3 ++ List.replicate 14 h4 ++ List.replicate 128 h5 := by
+      List.replicate 15 h3 ++ List.replicate 14 h4 ++ List.replicate 137 h5 := by
   have e (hs : List ℕ) : tables.flatMap (fun t ↦ List.replicate t.width (hs.getD t.opcode 0)) =
       (tables.map fun t ↦ (t.width, t.opcode)).flatMap
         fun p ↦ List.replicate p.1 (hs.getD p.2 0) := by
@@ -84,9 +84,9 @@ theorem columnKappas_eq (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
 
 /-- The stacked columns: all but `KECCAK`'s input lanes and its columns with a `q_keccak` slot,
 and its virtual columns (the output and input words). -/
-theorem blockCols_201 :
-    (List.range 201).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
-      List.range 73 ++ [87, 88] ++ (List.range 31).map (· + 170) := by
+theorem blockCols_210 :
+    (List.range 210).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns) =
+      List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179) := by
   decide +kernel
 
 /-! ## The stack's size -/
@@ -94,22 +94,22 @@ theorem blockCols_201 :
 /-- Column `c`'s log-size is entry `colSrc[c]` of `[ℓ_m, ℓ_b, h₅ + 6, h₀, …, h₅]`. -/
 private def colSrc : List ℕ :=
   [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-    List.replicate 15 6 ++ List.replicate 14 7 ++ List.replicate 128 8
+    List.replicate 15 6 ++ List.replicate 14 7 ++ List.replicate 137 8
 
 /-- The stacked columns' entries of `colSrc`, `9` (out of range) past it. -/
 private theorem stackSrc :
-    (List.range 73 ++ [87, 88] ++ (List.range 31).map (· + 170)).map (colSrc.getD · 9) =
+    (List.range 73 ++ [87, 88, 89, 90] ++ (List.range 31).map (· + 179)).map (colSrc.getD · 9) =
       [0, 0, 0, 0, 1, 2] ++ List.replicate 15 3 ++ List.replicate 15 4 ++ List.replicate 8 5 ++
-        List.replicate 15 6 ++ List.replicate 14 7 ++ List.replicate 33 8 := by
+        List.replicate 15 6 ++ List.replicate 14 7 ++ List.replicate 35 8 := by
   decide +kernel
 
 /-- **The stacked columns' total**: the memory's four columns, the bytecode's, `q_keccak`, and
-`15`, `15`, `8`, `15`, `14`, `33` columns of the tables. -/
+`15`, `15`, `8`, `15`, `14`, `35` columns of the tables. -/
 theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
-    ((((List.range 201).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).map
+    ((((List.range 210).filter fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns).map
         ((columnKappas lm lb [h0, h1, h2, h3, h4, h5]).getD · 0)).map (2 ^ ·)).sum =
       4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 +
-        15 * 2 ^ h3 + 14 * 2 ^ h4 + 33 * 2 ^ h5 := by
+        15 * 2 ^ h3 + 14 * 2 ^ h4 + 35 * 2 ^ h5 := by
   set val : ℕ → ℕ := ([lm, lb, h5 + 6, h0, h1, h2, h3, h4, h5].getD · 0)
   have hk : columnKappas lm lb [h0, h1, h2, h3, h4, h5] = colSrc.map val := by
     rw [columnKappas_eq]
@@ -121,7 +121,7 @@ theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
       l.map (fun c ↦ val (colSrc.getD c 9)) = (l.map (colSrc.getD · 9)).map val := by
     rw [List.map_map]
     rfl
-  rw [hk, blockCols_201, List.map_congr_left fun c _ ↦ hg c, hm, stackSrc]
+  rw [hk, blockCols_210, List.map_congr_left fun c _ ↦ hg c, hm, stackSrc]
   simp only [val, List.map_append, List.map_cons, List.map_nil, List.map_replicate,
     List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate, smul_eq_mul,
     List.getD_cons_zero, List.getD_cons_succ]
@@ -131,8 +131,8 @@ theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
 theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2.1 =
       max Whir.minLogStack (log2Ceil (4 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) +
-        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 15 * 2 ^ h3 + 14 * 2 ^ h4 + 33 * 2 ^ h5)) := by
-  have hl : (columnKappas lm lb [h0, h1, h2, h3, h4, h5]).length = 201 := by
+        15 * 2 ^ h0 + 15 * 2 ^ h1 + 8 * 2 ^ h2 + 15 * 2 ^ h3 + 14 * 2 ^ h4 + 35 * 2 ^ h5)) := by
+  have hl : (columnKappas lm lb [h0, h1, h2, h3, h4, h5]).length = 210 := by
     rw [columnKappas_eq]
     simp only [List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   rw [← stackSum_columnKappas, ← stackOffsets_snd, ← hl]

@@ -61,13 +61,13 @@ def kcSum : List E → E
 def kcPart (rs xs : List E) (ps : List ℕ) : E :=
   kcSum (ps.map fun p ↦ kcLow rs (kcIdx p % 32) * xs.getD p 0)
 
-/-- The output words' sum, on quarters `0` (places `0 … 31`) and `1` (places `32 … 34`). -/
+/-- The output words' sum, on quarters `0` (places `0 … 31`) and `1` (places `32 … 35`). -/
 def kcOut (rs xs : List E) : E :=
-  kcQuarter rs 0 * kcPart rs xs (List.range' 0 32) + kcQuarter rs 1 * kcPart rs xs (List.range' 32 3)
+  kcQuarter rs 0 * kcPart rs xs (List.range' 0 32) + kcQuarter rs 1 * kcPart rs xs (List.range' 32 4)
 
-/-- The input words' sum, on quarters `1` (places `35 … 50`) and `2` (places `51 … 55`). -/
+/-- The input words' sum, on quarters `1` (places `36 … 51`) and `2` (places `52 … 62`). -/
 def kcIn (rs xs : List E) : E :=
-  kcQuarter rs 1 * kcPart rs xs (List.range' 35 16) + kcQuarter rs 2 * kcPart rs xs (List.range' 51 5)
+  kcQuarter rs 1 * kcPart rs xs (List.range' 36 16) + kcQuarter rs 2 * kcPart rs xs (List.range' 52 11)
 
 /-! ## The equality table -/
 
@@ -109,16 +109,16 @@ theorem kcWt_eq {rs : List E} (h : rs.length = keccakWordBits) {p : ℕ}
     kcWt rs p = ((eqKernel rs).take keccakOutputWords ++
       ((eqKernel rs).drop keccakInputBase).take keccakInputWords).getD p 0 := by
   have hW := eqKernel_length' h
-  have hO : keccakOutputWords = 35 := rfl
-  have hI : keccakInputWords = 21 := rfl
+  have hO : keccakOutputWords = 36 := rfl
+  have hI : keccakInputWords = 27 := rfl
   have hB : keccakInputBase = 48 := rfl
   rw [hO, hI] at hp
   rw [kcWt, kcIdx, hO, hI, hB]
-  by_cases h35 : p < 35
-  · rw [ite_eq_left h35, List.getD_append _ _ _ _ (by simp [hW]; omega), getD_take_lt _ h35,
+  by_cases h36 : p < 36
+  · rw [ite_eq_left h36, List.getD_append _ _ _ _ (by simp [hW]; omega), getD_take_lt _ h36,
       kc_eq h (by unfold keccakWordBits; omega)]
-  · rw [ite_eq_right h35, List.getD_append_right _ _ _ _ (by simp [hW]; omega), List.length_take, hW,
-      show min 35 128 = 35 from rfl, getD_take_lt _ (by omega), getD_drop',
+  · rw [ite_eq_right h36, List.getD_append_right _ _ _ _ (by simp [hW]; omega), List.length_take, hW,
+      show min 36 128 = 36 from rfl, getD_take_lt _ (by omega), getD_drop',
       kc_eq h (by unfold keccakWordBits; omega)]
 
 /-! ## The sums -/
@@ -147,22 +147,22 @@ theorem kcOut_eq {rs : List E} (h : rs.length = keccakWordBits) {outs ins : List
     (ho : outs.length = keccakOutputWords) :
     kcOut rs (outs ++ ins) = dot ((eqKernel rs).take keccakOutputWords) outs := by
   have hW := eqKernel_length' h
-  have hO : keccakOutputWords = 35 := rfl
+  have hO : keccakOutputWords = 36 := rfl
   rw [hO] at ho ⊢
-  have hx : ∀ j < 35, (outs ++ ins).getD j 0 = outs.getD j 0 := fun j hj ↦
+  have hx : ∀ j < 36, (outs ++ ins).getD j 0 = outs.getD j 0 := fun j hj ↦
     List.getD_append _ _ _ _ (by omega)
-  have hidx : ∀ j < 35, kcIdx j = j := fun j hj ↦ by rw [kcIdx, ite_eq_left (by exact hj)]
-  rw [dot_eq _ _ (by simp [hW, ho]), List.length_take, hW, show min 35 128 = 32 + 3 from rfl, sum_range_add,
+  have hidx : ∀ j < 36, kcIdx j = j := fun j hj ↦ by rw [kcIdx, ite_eq_left (by exact hj)]
+  rw [dot_eq _ _ (by simp [hW, ho]), List.length_take, hW, show min 36 128 = 32 + 4 from rfl, sum_range_add,
     kcOut, kcPart_eq, kcPart_eq, mul_sum, mul_sum]
   refine congrArg₂ (· + ·) ?_ ?_
   · refine sum_congr rfl fun i hi ↦ ?_
     have := mem_range.mp hi
-    rw [zero_add, hidx i (by omega), hx i (by omega), getD_take_lt _ (by omega : i < 35),
+    rw [zero_add, hidx i (by omega), hx i (by omega), getD_take_lt _ (by omega : i < 36),
       ← kc_eq h (by unfold keccakWordBits; omega), show i / 32 = 0 by omega]
     ring
   · refine sum_congr rfl fun i hi ↦ ?_
     have := mem_range.mp hi
-    rw [hidx _ (by omega), hx _ (by omega), getD_take_lt _ (by omega : 32 + i < 35),
+    rw [hidx _ (by omega), hx _ (by omega), getD_take_lt _ (by omega : 32 + i < 36),
       ← kc_eq h (by unfold keccakWordBits; omega), show (32 + i) / 32 = 1 by omega]
     ring
 
@@ -172,27 +172,27 @@ theorem kcIn_eq {rs : List E} (h : rs.length = keccakWordBits) {outs ins : List 
     (ho : outs.length = keccakOutputWords) (hi : ins.length = keccakInputWords) :
     kcIn rs (outs ++ ins) = dot (((eqKernel rs).drop keccakInputBase).take keccakInputWords) ins := by
   have hW := eqKernel_length' h
-  have hO : keccakOutputWords = 35 := rfl
-  have hI : keccakInputWords = 21 := rfl
+  have hO : keccakOutputWords = 36 := rfl
+  have hI : keccakInputWords = 27 := rfl
   have hB : keccakInputBase = 48 := rfl
   rw [hO] at ho
   rw [hI] at hi ⊢
   rw [hB]
-  have hx : ∀ v, (outs ++ ins).getD (35 + v) 0 = ins.getD v 0 := fun v ↦ by
+  have hx : ∀ v, (outs ++ ins).getD (36 + v) 0 = ins.getD v 0 := fun v ↦ by
     rw [List.getD_append_right _ _ _ _ (by omega), ho, Nat.add_sub_cancel_left]
-  have hidx : ∀ v, kcIdx (35 + v) = 48 + v := fun v ↦ by
+  have hidx : ∀ v, kcIdx (36 + v) = 48 + v := fun v ↦ by
     rw [kcIdx, ite_eq_right (by rw [hO]; omega), hO, hB, Nat.add_sub_cancel_left]
   rw [dot_eq _ _ (by simp [hW, hi]), List.length_take, List.length_drop, hW,
-    show min 21 (128 - 48) = 16 + 5 from rfl, sum_range_add, kcIn, kcPart_eq, kcPart_eq, mul_sum, mul_sum]
+    show min 27 (128 - 48) = 16 + 11 from rfl, sum_range_add, kcIn, kcPart_eq, kcPart_eq, mul_sum, mul_sum]
   refine congrArg₂ (· + ·) ?_ ?_
   · refine sum_congr rfl fun v hv ↦ ?_
     have := mem_range.mp hv
-    rw [hidx, hx, getD_take_lt _ (by omega : v < 21), getD_drop',
+    rw [hidx, hx, getD_take_lt _ (by omega : v < 27), getD_drop',
       ← kc_eq h (by unfold keccakWordBits; omega), show (48 + v) / 32 = 1 by omega]
     ring
   · refine sum_congr rfl fun v hv ↦ ?_
     have := mem_range.mp hv
-    rw [show 51 + v = 35 + (16 + v) by omega, hidx, hx, getD_take_lt _ (by omega : 16 + v < 21), getD_drop',
+    rw [show 52 + v = 36 + (16 + v) by omega, hidx, hx, getD_take_lt _ (by omega : 16 + v < 27), getD_drop',
       ← kc_eq h (by unfold keccakWordBits; omega), show (48 + (16 + v)) / 32 = 2 by omega]
     ring
 
