@@ -161,6 +161,9 @@ def spWrites (q s : ℕ) : Bool :=
     (s % 2 == 0 && (10 * (s / 2) + 9) / 128 != (10 * (s / 2)) / 128 && q == (10 * (s / 2)) / 128 + 1)
   else q == 1
 
+/-- No step from `26` on writes cell `0`. -/
+theorem spWrites_late : ∀ j < 39, 26 ≤ j → spWrites 0 j = false := by decide +kernel
+
 theorem spCst_zero : ∀ s < 39, ∀ k < 2 ^ spN s, ∀ q < 2, spWrites q s = false → spCst s k q = 0 := by
   decide +kernel
 

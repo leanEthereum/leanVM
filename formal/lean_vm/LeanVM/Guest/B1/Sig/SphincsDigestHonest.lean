@@ -517,13 +517,11 @@ theorem shAcc_eq (q s : ℕ) :
   unfold shAcc
   rw [shKv_funext]
 
-theorem spWrites_late_zero : ∀ s < 39, 26 ≤ s → spWrites 0 s = false := by decide +kernel
-
 /-- Cell `0`'s accumulator at step `25` is the cell. -/
 theorem acc0_eq : shAcc pk m σ 0 25 = shDig pk m σ 0 := by
   have hc := (sp_cells_nat (shN_lt (pk := pk) (m := m) (σ := σ) 0) (shN_lt (pk := pk) (m := m) (σ := σ) 1)).1
   have hz := xorL_range_skip (fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) 26 13
-    fun j h1 h2 => spCst_zero j (by omega) _ (kvOf_lt _ _ j (by omega)) 0 (by norm_num) (spWrites_late_zero j (by omega) h1)
+    fun j h1 h2 => spCst_zero j (by omega) _ (kvOf_lt _ _ j (by omega)) 0 (by norm_num) (spWrites_late j (by omega) h1)
   have h26 : xorL ((List.range 26).map fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) =
       shN pk m σ 0 := by
     calc _ = xorL ((List.range (26 + 13)).map fun j => spCst j (kvOf (shN pk m σ 0) (shN pk m σ 1) j) 0) := hz.symm

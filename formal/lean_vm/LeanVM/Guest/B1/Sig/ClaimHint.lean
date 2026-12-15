@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
+public import Statement.LeanVmGuestProver
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Bits
@@ -116,6 +117,40 @@ def Hint.rootBytes (h : Hint) : List UInt8 := leBytes h.l0 8 ++ leBytes h.l1 8 +
 /-- The message's forty bytes. -/
 def Hint.msgBytes (h : Hint) : List UInt8 :=
   leBytes (h.m 0) 8 ++ leBytes (h.m 1) 8 ++ leBytes (h.m 2) 8 ++ leBytes (h.m 3) 8 ++ leBytes (h.m 4) 8
+
+theorem length_rootBytes (h : Hint) : h.rootBytes.length = 20 := by simp [Hint.rootBytes]
+theorem length_pBytes (h : Hint) : h.pBytes.length = 20 := by simp [Hint.pBytes]
+theorem length_msgBytes (h : Hint) : h.msgBytes.length = 40 := by simp [Hint.msgBytes]
+
+section CellBytes
+
+open LeanVM.Protocol.KeccakHash
+
+/-- A cell with a zero top limb is the cell of its sixteen bytes and any bytes after. -/
+theorem cellOfBytes_cellBytes (c : E) (hc : c.limb 2 = 0) (rest : List UInt8) :
+    Prover.cellOfBytes (cellBytes c ++ rest) = c := by
+  have e0 : littleEndianLane (cellBytes c ++ rest) 0 = (c.limb 0).lane := by
+    simpa [cellBytes, K.toBytes, List.append_assoc] using leLane_wordBytes_append (c.limb 0).lane
+      (wordBytes (c.limb 1).lane ++ rest)
+  have e1 : littleEndianLane (cellBytes c ++ rest) 1 = (c.limb 1).lane := by
+    rw [leLane_succ]
+    simpa [cellBytes, K.toBytes, List.append_assoc, List.drop_left' (length_wordBytes _)] using
+      leLane_wordBytes_append (c.limb 1).lane rest
+  rw [Prover.cellOfBytes, e0, e1]
+  exact (eq_ofLimbs_of_limb2 hc).symm
+
+/-- The cells of the bytes of cells with zero top limbs are the cells. -/
+theorem cellsOfBytes_cellsBytes (cs : List E) (h : ∀ c ∈ cs, c.limb 2 = 0) :
+    Prover.cellsOfBytes (cellsBytes cs) = cs := by
+  apply List.ext_getElem
+  · simp [Prover.cellsOfBytes]
+  · intro i h1 h2
+    have hi : i < cs.length := h2
+    simp only [Prover.cellsOfBytes, List.getElem_map, List.getElem_range]
+    rw [← cellsBytes_drop cs i, List.drop_eq_getElem_cons hi, cellsBytes_cons,
+      cellOfBytes_cellBytes _ (h _ (List.getElem_mem hi))]
+
+end CellBytes
 
 /-- The claim's five cells (`signer[0..5]`) as numbers. -/
 def Hint.claimCells (h : Hint) : List E :=

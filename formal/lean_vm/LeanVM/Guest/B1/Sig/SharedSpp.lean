@@ -122,10 +122,6 @@ theorem spNodeAddr_eq_xor {z : ℕ} (hz : z < 256) (j : ℕ) : spNodeAddr z j = 
   rw [spNodeAddr, spBeWord_eq, Nat.xor_comm, two_pow_mul_xor (by omega)]
   omega
 
-theorem spBeWord_lt (v : ℕ) : spBeWord v < 2 ^ 80 := by
-  unfold spBeWord
-  omega
-
 theorem spp_xor_mul_two_pow (a b s : ℕ) : (a ^^^ b) * 2 ^ s = a * 2 ^ s ^^^ b * 2 ^ s := by
   simp only [← Nat.shiftLeft_eq, Nat.shiftLeft_xor_distrib]
 

@@ -41,12 +41,12 @@ open HashSig LeanXmss
 /-! ## The `q` cells -/
 
 theorem xh_cellOfBytes_padN (c : List UInt8) : cellOfBytes (padN c 16) = cellOfBytes c := by
-  have h := xh_cellOfBytes_cellBytes (cellOfBytes c) (cellOfBytes_limb2 c) []
+  have h := cellOfBytes_cellBytes (cellOfBytes c) (cellOfBytes_limb2 c) []
   rw [List.append_nil, cellBytes_cellOfBytes] at h
   exact h
 
 theorem xh_wordN_beW (v : ℕ) : wordN (beW v) = cellOfBytes (leBytes (beW v) 16) := by
-  have h := xh_cellOfBytes_cellBytes (wordN (beW v)) (limb2_wordN _) []
+  have h := cellOfBytes_cellBytes (wordN (beW v)) (limb2_wordN _) []
   rw [List.append_nil, cellBytes_wordN (by have := beW_lt v; omega)] at h
   exact h.symm
 

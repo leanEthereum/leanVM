@@ -160,59 +160,20 @@ theorem sp_hint (hs : Cmd.SatList rd ρ sphincsRef) :
 
 /-! ## The claim -/
 
-/-- **A cell's bytes read back**: `Prover.cellOfBytes` of a cell's bytes and more is the cell, its
-top limb zero. -/
-theorem sph_cellOfBytes_cellBytes {c : E} (h : c.limb 2 = 0) (rest : List UInt8) :
-    Prover.cellOfBytes (cellBytes c ++ rest) = c := by
-  have e : cellBytes c ++ rest =
-      wordBytes (c.limb 0).lane ++ (wordBytes (c.limb 1).lane ++ rest) := by
-    simp [cellBytes, K.toBytes, List.append_assoc]
-  rw [Prover.cellOfBytes, e, littleEndianLane_eq_drop _ 1, Nat.mul_one,
-    List.drop_left' (by simp [wordBytes_eq]), littleEndianLane_wordBytes_append,
-    littleEndianLane_wordBytes_append]
-  conv_rhs => rw [eq_ofLimbs_of_limb2 h]
-
-/-- **Cells read back from their bytes**. -/
-theorem sph_cellsOfBytes_cellsBytes : ∀ cs : List E, (∀ c ∈ cs, c.limb 2 = 0) →
-    Prover.cellsOfBytes (cellsBytes cs) = cs
-  | [], _ => rfl
-  | c :: cs, h => by
-    have ih := sph_cellsOfBytes_cellsBytes cs fun c hc => h c (List.mem_cons_of_mem _ hc)
-    have hc16 : (cellBytes c).length = 16 := by simp [cellBytes, K.toBytes, wordBytes_eq]
-    have hl : (cellBytes c ++ cellsBytes cs).length / 16 = cs.length + 1 := by
-      simp only [List.length_append, hc16, length_cellsBytes]
-      omega
-    have hb : ∀ i, (cellBytes c ++ cellsBytes cs).drop (16 * (i + 1)) = (cellsBytes cs).drop (16 * i) :=
-      fun i => by
-        rw [show 16 * (i + 1) = 16 + 16 * i by omega, ← List.drop_drop, List.drop_left' hc16]
-    rw [cellsBytes_cons, Prover.cellsOfBytes, hl, List.range_succ_eq_map, List.map_cons, List.map_map]
-    refine congrArg₂ (· :: ·) ?_ ?_
-    · simpa using sph_cellOfBytes_cellBytes (h c List.mem_cons_self) (cellsBytes cs)
-    · rw [Prover.cellsOfBytes, show (cellsBytes cs).length / 16 = cs.length by simp] at ih
-      refine Eq.trans ?_ ih
-      refine List.map_congr_left fun i _ => ?_
-      simp only [Function.comp, hb]
-
 /-- **The key the hint spells**: `P ‖ root`. -/
 def spPk (h : Hint) : Sphincs.PublicKey := Sphincs.PublicKey.ofBytes (h.pBytes ++ h.rootBytes)
 
 /-- **The message the hint spells**. -/
 def spMsg (h : Hint) : HashSig.Message := ⟨Vector.ofFn fun i => h.msgBytes.getD i 0⟩
 
-theorem sph_length_pBytes (h : Hint) : h.pBytes.length = 20 := by simp [Hint.pBytes]
-
-theorem sph_length_rootBytes (h : Hint) : h.rootBytes.length = 20 := by simp [Hint.rootBytes]
-
-theorem sph_length_msgBytes (h : Hint) : h.msgBytes.length = 40 := by simp [Hint.msgBytes]
-
 theorem spPk_bytes (h : Hint) : (spPk h).bytes.toList = h.pBytes ++ h.rootBytes := by
-  have hl : (h.pBytes ++ h.rootBytes).length = 40 := by simp [sph_length_pBytes, sph_length_rootBytes]
+  have hl : (h.pBytes ++ h.rootBytes).length = 40 := by simp [length_pBytes, length_rootBytes]
   apply List.ext_getElem (by simp [spPk, Sphincs.PublicKey.ofBytes, hl])
   intro i h1 h2
   simp [spPk, Sphincs.PublicKey.ofBytes, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
 
 theorem spMsg_bytes (h : Hint) : (spMsg h).bytes.toList = h.msgBytes := by
-  apply List.ext_getElem (by simp [spMsg, sph_length_msgBytes])
+  apply List.ext_getElem (by simp [spMsg, length_msgBytes])
   intro i h1 h2
   simp [spMsg, List.getD_eq_getElem?_getD, h2]
 
@@ -220,13 +181,13 @@ theorem spMsg_bytes (h : Hint) : (spMsg h).bytes.toList = h.msgBytes := by
 theorem spClaim_bytes (h : Hint) :
     Node.LeanSphincsClaim.bytes (spPk h, spMsg h) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
   unfold Node.LeanSphincsClaim.bytes Node.claimBytes
-  simp only [spPk_bytes, spMsg_bytes, List.drop_left' (sph_length_pBytes h), List.take_left' (sph_length_pBytes h)]
+  simp only [spPk_bytes, spMsg_bytes, List.drop_left' (length_pBytes h), List.take_left' (length_pBytes h)]
 
 /-- **The claim's cells** are the hint's (`Hint.claimCells`). -/
 theorem spClaim_cells {h : Hint} (ho : h.Ok) :
     Prover.cellsOfBytes (Node.LeanSphincsClaim.bytes (spPk h, spMsg h)) = h.claimCells := by
   rw [spClaim_bytes, ← Hint.claimCells_bytes ho]
-  exact sph_cellsOfBytes_cellsBytes _ fun c hc => by
+  exact cellsOfBytes_cellsBytes _ fun c hc => by
     simp only [Hint.claimCells, List.mem_cons, List.not_mem_nil, or_false] at hc
     rcases hc with rfl | rfl | rfl | rfl | rfl <;> rfl
 
@@ -322,7 +283,7 @@ theorem sp_digest_block {h : Hint} (ho : h.Ok) {rn : ℕ} (hrn : rn < 2 ^ 32) (d
   have hl : (Sphincs.messageDigestInput (cellBytes d0 ++ leBytes rn 4) h.pBytes h.rootBytes
       h.msgBytes).length = 120 := by
     rw [hD]
-    simp [sph_length_pBytes, sph_length_rootBytes, sph_length_msgBytes, cellBytes, K.toBytes, wordBytes_eq]
+    simp [length_pBytes, length_rootBytes, length_msgBytes, cellBytes, K.toBytes, wordBytes_eq]
   have hfull : cellsBytes [d0, cellOf (rn + 2 ^ 32 * h.p 0) (h.p 1 + 2 ^ 32 * h.p 2),
       cellOf (h.p 3 + 2 ^ 32 * h.p 4) h.l0, cellOf h.l1 (h.rt + 2 ^ 32 * spFrameF), wordN spFrame,
       cellOf (h.m 0) (h.m 1), cellOf (h.m 2) (h.m 3), cellOf (h.m 4) 1, word (2 ^ 63) 0] =
@@ -396,7 +357,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) {index : ℕ} {indi
     rw [toBytes_ofBits (by omega), ← leBytes_append _ 4 4, List.take_left' (by simp)]
   have hlen : (Sphincs.messageDigestInput (cellBytes (ρ (.rnd 0)) ++ leBytes (wnum (ρ (.rnd 1))) 4)
       (spHint ρ).pBytes (spHint ρ).rootBytes (spHint ρ).msgBytes).length < 136 := by
-    simp [Sphincs.messageDigestInput, sph_length_pBytes, sph_length_rootBytes, sph_length_msgBytes, cellBytes, K.toBytes,
+    simp [Sphincs.messageDigestInput, length_pBytes, length_rootBytes, length_msgBytes, cellBytes, K.toBytes,
       wordBytes_eq, Sphincs.messageFrame, Sphincs.contextString]
   have hrow := sp_digest_row (by rfl) hlen (sp_digest_block ho hrn (ρ (.rnd 0))) hk
   rw [messageDigest_eq, hR]

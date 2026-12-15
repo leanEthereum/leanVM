@@ -89,8 +89,6 @@ def spLastOk (q s : ℕ) : Bool :=
 
 theorem spLastOk_all : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOk q s = true := by decide +kernel
 
-theorem spWrites_late : ∀ j < 39, 26 ≤ j → spWrites 0 j = false := by decide +kernel
-
 theorem spCrosses_eq : ∀ ch < 17, spCrosses ch = ((10 * ch + 9) / 128 != 10 * ch / 128) := by decide
 
 /-- **An accumulator is its constants' sum**: when each step writing cell `q` adds its constant

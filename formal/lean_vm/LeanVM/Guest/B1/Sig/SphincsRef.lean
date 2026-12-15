@@ -81,6 +81,10 @@ bits `48` to `64`, its last two at `64` to `80`. -/
 def spBeWord (v : ℕ) : ℕ :=
   v / 2 ^ 24 % 256 * 2 ^ 48 + v / 2 ^ 16 % 256 * 2 ^ 56 + v / 2 ^ 8 % 256 * 2 ^ 64 + v % 256 * 2 ^ 72
 
+theorem spBeWord_lt (v : ℕ) : spBeWord v < 2 ^ 80 := by
+  unfold spBeWord
+  omega
+
 /-- `BE32(v)` where cell `1`'s high limb holds a tree's last four bytes (`be_tree`). -/
 def spBeTree (v : ℕ) : ℕ :=
   v / 2 ^ 24 % 256 * 2 ^ 8 + v / 2 ^ 16 % 256 * 2 ^ 16 + v / 2 ^ 8 % 256 * 2 ^ 24 + v % 256 * 2 ^ 32

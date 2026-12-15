@@ -50,8 +50,8 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E
       indices) :
     Sphincs.verifyWithKeccak (spPk (spHint ρ)) (spMsg (spHint ρ)) (spSigOf ρ ρl) = true := by
   rw [sp_root_cells hs] at hp
-  have hpl := sph_length_pBytes (spHint ρ)
-  have hrl := sph_length_rootBytes (spHint ρ)
+  have hpl := length_pBytes (spHint ρ)
+  have hrl := length_rootBytes (spHint ρ)
   have t : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).take Sphincs.valueBytes = (spHint ρ).pBytes :=
     List.take_left' hpl
   have d : ((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop Sphincs.valueBytes = (spHint ρ).rootBytes :=
@@ -105,7 +105,7 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) {ρl : ℕ → LName → E
       some (((spHint ρ).pBytes ++ (spHint ρ).rootBytes).drop Sphincs.valueBytes) := by
     rw [t, d]
     exact hlay 2 (by omega) _ hp.top
-  exact verifyBytes_of keccakF1600 (by simp [hpl, hrl]) (by simp [sph_length_msgBytes]) (length_spRandBytes ρ)
+  exact verifyBytes_of keccakF1600 (by simp [hpl, hrl]) (by simp [length_msgBytes]) (length_spRandBytes ρ)
     (length_spForsBytes ρ) h0 h1 h2 hd hF l0 l1 l2
 
 /-! ## Linked -/

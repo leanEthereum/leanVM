@@ -243,10 +243,7 @@ theorem top_xor {top : ℕ} (h : top < 2 ^ 20) :
 
 theorem spBeTree_eq (v : ℕ) : spBeTree v = 2 ^ 8 * be4 v := by unfold spBeTree be4; ring
 
-theorem spv_spBeWord_eq (v : ℕ) : spBeWord v = 2 ^ 48 * be4 v := by unfold spBeWord be4; ring
-
-theorem spv_spBeWord_lt (v : ℕ) : spBeWord v < 2 ^ 80 := by
-  rw [spv_spBeWord_eq]; have := be4_lt v; omega
+theorem spBeWord_eq_be4 (v : ℕ) : spBeWord v = 2 ^ 48 * be4 v := by unfold spBeWord be4; ring
 
 /-- **What the hinted index pieces hold** (`sp_index`): the leaves, and per top window its parts of
 the bottom tree's and the middle tree's bytes and of the top key pair's. -/
@@ -411,7 +408,7 @@ theorem eval_inner (z v : ℕ) (hz : z < 256) :
   have h1 : 2 ^ 48 * be4 v < 2 ^ 128 := by have := be4_lt v; omega
   show wordN (adrsW z v) = _
   rw [wordN_adrsW hz, show beW v = spBeWord v from rfl]
-  rw [wordN_eq (by omega), wordN_eq (by have := spv_spBeWord_lt v; omega), ← eOfNat192_xor, spv_spBeWord_eq,
+  rw [wordN_eq (by omega), wordN_eq (by have := spBeWord_lt v; omega), ← eOfNat192_xor, spBeWord_eq_be4,
     Nat.mul_comm z]
 
 theorem indexWord_eq (v : ℕ) : Prover.indexWord v = eOfNat192 (2 ^ 48 * be4 v) := by

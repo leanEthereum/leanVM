@@ -233,7 +233,7 @@ theorem spg_tl (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3) :
   obtain ⟨hI, -⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
   have hlen : ((spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 l ++
       HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) l).1).length = 13 := by
-    simp [sph_length_pBytes, HashSig.bigEndian]
+    simp [length_pBytes, HashSig.bigEndian]
   by_cases h2 : l = 2
   · subst h2
     have p2 := sp_position2 hI
@@ -278,11 +278,11 @@ theorem spg_forsAddr (hs : Cmd.SatList rd ρ sphincsRef) :
   obtain ⟨hI, -, -, -, hk⟩ := sp_hx_pins (sp_ref_parts hs).2.2.2.1
   have hlen : ((spHint ρ).pBytes.drop 16 ++ HashSig.bigEndian 1 0 ++
       HashSig.bigEndian 8 (Sphincs.position (spIndexOf ρ) 0).1).length = 13 := by
-    simp [sph_length_pBytes, HashSig.bigEndian]
+    simp [length_pBytes, HashSig.bigEndian]
   have hleaf := spg_leaf_lt (I := spIndexOf ρ) (l := 0) (by omega)
   have ht := spg_tc hs (l := 0) (by omega)
   rw [spg_take2_small hleaf] at ht
-  refine ⟨sph_length_pBytes _, hleaf, spg_c0 hs, ?_, ?_, ?_⟩
+  refine ⟨length_pBytes _, hleaf, spg_c0 hs, ?_, ?_, ?_⟩
   · have := spg_T_ty (ty := Sphincs.AddressType.forsTree) hlen rfl (by decide) ht
     simp only [spTf, Tm.eval, cn, spForsType_eq_addressType]
     rw [this, spg_take2_small hleaf]
@@ -300,7 +300,7 @@ theorem spg_layerCells (hs : Cmd.SatList rd ρ sphincsRef) {l : ℕ} (hl : l < 3
     (hc0 : ρ' .c0 = spC0.eval ρ) (ht : ρ' .t = (spTc l).eval ρ) (hkp : ρ' .kp = (spKp l).eval ρ) :
     SpLayerCells ρ' (spHint ρ).pBytes l (Sphincs.position (spIndexOf ρ) l).1
       (Sphincs.position (spIndexOf ρ) l).2 :=
-  ⟨sph_length_pBytes _, by rw [hc0]; exact spg_c0 hs, by rw [ht]; exact spg_tc hs hl,
+  ⟨length_pBytes _, by rw [hc0]; exact spg_c0 hs, by rw [ht]; exact spg_tc hs hl,
     by rw [hkp]; exact spg_kp hs hl⟩
 
 /-- **A path's cells** are `P ‖ ADRS` of the layer's tree. -/

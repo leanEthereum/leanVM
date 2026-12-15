@@ -36,32 +36,6 @@ open LeanVM.Guest.Prover LeanVM.Node LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-! ## The claim's cells as bytes -/
-
-/-- A cell with a zero top limb is the cell of its sixteen bytes and any bytes after. -/
-theorem cellOfBytes_cellBytes (c : E) (hc : c.limb 2 = 0) (rest : List UInt8) :
-    cellOfBytes (cellBytes c ++ rest) = c := by
-  have e0 : littleEndianLane (cellBytes c ++ rest) 0 = (c.limb 0).lane := by
-    simpa [cellBytes, K.toBytes, List.append_assoc] using leLane_wordBytes_append (c.limb 0).lane
-      (wordBytes (c.limb 1).lane ++ rest)
-  have e1 : littleEndianLane (cellBytes c ++ rest) 1 = (c.limb 1).lane := by
-    rw [leLane_succ]
-    simpa [cellBytes, K.toBytes, List.append_assoc, List.drop_left' (length_wordBytes _)] using
-      leLane_wordBytes_append (c.limb 1).lane rest
-  rw [cellOfBytes, e0, e1]
-  exact (eq_ofLimbs_of_limb2 hc).symm
-
-/-- The cells of the bytes of cells with zero top limbs are the cells. -/
-theorem cellsOfBytes_cellsBytes (cs : List E) (h : ∀ c ∈ cs, c.limb 2 = 0) :
-    cellsOfBytes (cellsBytes cs) = cs := by
-  apply List.ext_getElem
-  · simp [cellsOfBytes]
-  · intro i h1 h2
-    have hi : i < cs.length := h2
-    simp only [cellsOfBytes, List.getElem_map, List.getElem_range]
-    rw [← cellsBytes_drop cs i, List.drop_eq_getElem_cons hi, cellsBytes_cons,
-      cellOfBytes_cellBytes _ (h _ (List.getElem_mem hi))]
-
 /-! ## Chunks of twenty bytes -/
 
 theorem flatten_chunk : ∀ (L : List (List UInt8)), (∀ l ∈ L, l.length = 20) →
@@ -80,10 +54,6 @@ theorem flatMap_chunk {f : ℕ → List UInt8} (hf : ∀ i, (f i).length = 20) {
     (((List.range n).flatMap f).drop (20 * i)).take 20 = f i := by
   have := flatten_chunk ((List.range n).map f) (by simp [hf]) i (by simpa using hi)
   simpa [List.flatMap_def] using this
-
-theorem length_rootBytes (h : Hint) : h.rootBytes.length = 20 := by simp [Hint.rootBytes]
-theorem length_pBytes (h : Hint) : h.pBytes.length = 20 := by simp [Hint.pBytes]
-theorem length_msgBytes (h : Hint) : h.msgBytes.length = 40 := by simp [Hint.msgBytes]
 
 theorem drop_len_add {α : Type} (l₁ l₂ : List α) (i : ℕ) : (l₁ ++ l₂).drop (l₁.length + i) = l₂.drop i := by
   induction l₁ with
