@@ -15,11 +15,6 @@ const c = @cImport({
     @cInclude("lean_pq_native.h");
 });
 
-comptime {
-    // Referenced, so linking another ABI revision fails here.
-    _ = &c.lpq_abi_3;
-}
-
 pub const message_len = 40;
 pub const public_key_len = 40;
 pub const seed_len = 32;
@@ -27,9 +22,9 @@ pub const xmss_secret_key_len = 32;
 pub const xmss_signature_len = 2264;
 pub const sphincs_secret_key_len = 32;
 pub const sphincs_signature_len = 6772;
-pub const vrf_root_len = 36;
-/// The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
-pub const vrf_proof_len = 1188;
+pub const vrf_root_len = 40;
+/// The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
+pub const vrf_proof_len = 1320;
 /// The most child aggregates one `Aggregate.create` call accepts.
 pub const max_children = c.LPQ_MAX_CHILDREN;
 
@@ -425,7 +420,14 @@ pub const Aggregate = struct {
     }
 };
 
+/// Called on every status, so linking another ABI revision fails in every optimize mode: a
+/// `comptime` reference would emit no symbol outside Debug.
+fn checkAbi() void {
+    c.lpq_abi_4();
+}
+
 fn checkStatus(status: i32) Error!void {
+    checkAbi();
     return switch (status) {
         0 => {},
         1 => error.NativeFailure,
@@ -435,6 +437,7 @@ fn checkStatus(status: i32) Error!void {
 }
 
 fn checkVerification(status: i32) Error!void {
+    checkAbi();
     return switch (status) {
         0 => {},
         1 => error.InvalidSignature,

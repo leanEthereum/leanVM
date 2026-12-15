@@ -3,7 +3,8 @@
 ## The ABI is private to the bindings: it is not a supported C API.
 ## `include/lean_pq_native.h` documents it and must match `bindings/native/include`.
 ##
-## The archive is `native/<target>/liblean_pq_native.a` inside this package. The first build
+## The archive is `native/<version>/<target>/liblean_pq_native.a` inside this package, so a checkout
+## reused across versions downloads and verifies each version's own. The first build
 ## downloads it from this version's GitHub release, which has one for Linux x86_64 and aarch64
 ## (glibc), macOS (universal) and Windows x86_64 (MinGW); `-d:leanPqNativeUrl=URL` names another
 ## location of the release's `lean-pq-native-<target>.a` files, each beside its
@@ -16,7 +17,7 @@
 from std/os import parentDir, `/`, quoteShell, fileExists
 
 const
-  leanPqVersion = "0.23.0" # x-release-please-version
+  leanPqVersion = "0.24.0-beta.1" # x-release-please-version
   leanPqNativeDir {.strdefine.} = ""
   leanPqNativeUrl {.strdefine, used.} =
     "https://github.com/leanEthereum/leanVM/releases/download/bindings-v" & leanPqVersion
@@ -35,7 +36,7 @@ when leanPqNativeDir.len == 0 and bundledTarget.len == 0:
 
 const nativeArchive =
   (when leanPqNativeDir.len > 0: leanPqNativeDir
-   else: packageDir / "native" / bundledTarget) / "liblean_pq_native.a"
+   else: packageDir / "native" / leanPqVersion / bundledTarget) / "liblean_pq_native.a"
 
 when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
   const
@@ -100,9 +101,9 @@ const
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
 
-proc lpqAbi3() {.importc: "lpq_abi_3", header: lpqHeader.}
+proc lpqAbi4() {.importc: "lpq_abi_4", header: lpqHeader.}
   ## The ABI revision marker: a library of another revision fails to link here.
-lpqAbi3()
+lpqAbi4()
 
 let lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
 

@@ -18,11 +18,10 @@ pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 pub const DIGEST_INPUT_LEN: usize = RANDOMIZER_LEN + PUBLIC_PARAM_LEN + N + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE;
 const _: () = assert!(DIGEST_INPUT_LEN == 124 && DIGEST_INPUT_LEN < RATE);
 
-/// The starts of the `v` chains of key `e`: SHAKE256 of `P | ADRSc(WOTS_PRF, e) | S`, read to `v n` bytes.
-pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SecretKey, e: LeafIndex) -> [Digest; V] {
-    let mut out = [[0; N]; V];
-    secrets(pp, seed, &adrs(ADRS_WOTS_PRF, e, 0, 0), &mut out);
-    out
+/// The starts of the `v` chains of key `e`, into `out`: SHAKE256 of `P | ADRSc(WOTS_PRF, e) | S`, read to `v n` bytes.
+/// Into the caller's buffer, which the caller wipes: an array returned by value can leave a second copy on the stack.
+pub(crate) fn wots_secrets(pp: &PublicParam, seed: &SecretKey, e: LeafIndex, out: &mut [Digest; V]) {
+    secrets(pp, seed, &adrs(ADRS_WOTS_PRF, e, 0, 0), out);
 }
 
 /// One step of chain `i` of key `e`, from position `j` to `j + 1`: `Th(P, ADRSc(CHAIN, e, i, j), value)`.
@@ -127,7 +126,8 @@ fn least_trial(input: &[u8; DIGEST_INPUT_LEN], base: &Randomizer) -> Option<(u64
 /// The value of each chain of key `e` at its digit's position.
 #[cfg(feature = "std")]
 pub(crate) fn wots_open(pp: &PublicParam, seed: &SecretKey, e: LeafIndex, x: &[u8; V]) -> [Digest; V] {
-    let mut secrets = wots_secrets(pp, seed, e);
+    let mut secrets = [[0; N]; V];
+    wots_secrets(pp, seed, e, &mut secrets);
     let opened = core::array::from_fn(|i| chain(pp, e, i, 0, x[i] as usize, secrets[i]));
     wipe(secrets.as_flattened_mut());
     opened
@@ -231,7 +231,8 @@ pub(crate) mod tests {
 
     /// The leaf of key `e`, one hash input at a time.
     pub(crate) fn one_key_leaf(pp: &PublicParam, seed: &SecretKey, e: LeafIndex) -> Digest {
-        let secrets = wots_secrets(pp, seed, e);
+        let mut secrets = [[0; N]; V];
+        wots_secrets(pp, seed, e, &mut secrets);
         let ends = core::array::from_fn(|i| chain(pp, e, i, 0, CHAIN_LEN - 1, secrets[i]));
         wots_pk(pp, e, &ends)
     }

@@ -188,10 +188,10 @@ test('aggregates both schemes recursively', async () => {
 test('opens VRF proofs under the root', async () => {
   const key = await lpq.VrfKey.fromSeedPruned(seed(9), 100, 199)
   const root = key.root()
-  assert.equal(root.toString('hex'), '3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8')
+  assert.equal(root.toString('hex'), '7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca')
 
   const proof = key.proof(150)
-  assert.equal(proof.length, 1188)
+  assert.equal(proof.length, 1320)
   lpq.vrfVerify(root, 150, proof)
   assert.throws(() => lpq.vrfVerify(root, 151, proof), /VRF proof for slot 151/)
   for (const slot of [100, 151, 199]) lpq.vrfVerify(root, slot, key.proof(slot))
@@ -200,14 +200,14 @@ test('opens VRF proofs under the root', async () => {
 test('loads a VRF key from its cache', async () => {
   const cache = (await lpq.VrfKey.fromSeedPruned(seed(9), 100, 199)).cacheToBytes()
 
-  const root = Buffer.from('3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8', 'hex')
+  const root = Buffer.from('7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca', 'hex')
   const loaded = await lpq.VrfKey.fromCacheBytes(seed(9), root, cache)
   assert.deepEqual(loaded.cacheToBytes(), cache)
   lpq.vrfVerify(root, 150, loaded.proof(150))
 
   await assert.rejects(lpq.VrfKey.fromCacheBytes(seed(9), root, cache.subarray(0, -1)), /not this VRF key's cache/)
-  await assert.rejects(lpq.VrfKey.fromCacheBytes(seed(9), Buffer.alloc(36), cache), /not this VRF key's cache/)
-  await assert.rejects(lpq.VrfKey.fromCacheBytes(seed(9), Buffer.alloc(32), cache), /root must be 36 bytes/)
+  await assert.rejects(lpq.VrfKey.fromCacheBytes(seed(9), Buffer.alloc(40), cache), /not this VRF key's cache/)
+  await assert.rejects(lpq.VrfKey.fromCacheBytes(seed(9), Buffer.alloc(32), cache), /root must be 40 bytes/)
   await assert.rejects(lpq.VrfKey.fromCacheBytes(Buffer.alloc(31), root, cache), /seed must be 32 bytes/)
 })
 
@@ -224,5 +224,5 @@ test('rejects VRF slots outside the range and bad encodings', async () => {
   const key = await lpq.VrfKey.fromSeedPruned(seed(9), 100, 199)
   assert.throws(() => key.proof(99), /VRF slot 99/)
   assert.throws(() => key.proof(200), /VRF slot 200/)
-  assert.throws(() => lpq.vrfVerify(key.root(), 150, key.proof(150).subarray(1)), /proof must be 1188 bytes/)
+  assert.throws(() => lpq.vrfVerify(key.root(), 150, key.proof(150).subarray(1)), /proof must be 1320 bytes/)
 })

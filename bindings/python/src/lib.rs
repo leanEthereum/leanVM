@@ -465,9 +465,23 @@ fn aggregate(
     .map_err(api_error)
 }
 
+/// The crate's version in PEP 440, as the distribution has it: `0.24.0-beta.1` is `0.24.0b1`.
+fn pep440_version(version: &str) -> String {
+    let Some((release, pre)) = version.split_once('-') else {
+        return version.to_owned();
+    };
+    let (stage, number) = pre.split_once('.').unwrap_or((pre, "0"));
+    let stage = match stage {
+        "alpha" => "a",
+        "beta" => "b",
+        other => other,
+    };
+    format!("{release}{stage}{number}")
+}
+
 #[pymodule]
 fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
-    module.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    module.add("__version__", pep440_version(env!("CARGO_PKG_VERSION")))?;
     module.add("PROTOCOL_VERSION", lean_pq::PROTOCOL_VERSION)?;
     module.add("LeanPqError", py.get_type::<LeanPqError>())?;
     module.add_class::<PyXmssSecretKey>()?;

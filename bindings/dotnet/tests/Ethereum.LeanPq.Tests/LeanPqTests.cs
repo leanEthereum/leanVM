@@ -4,7 +4,7 @@ namespace Ethereum.PostQuantum.Tests;
 
 public class LeanPqTests
 {
-    private static readonly byte[] VrfRoot = Convert.FromHexString("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+    private static readonly byte[] VrfRoot = Convert.FromHexString("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
 
     [Test]
     public void SignsVerifiesAndRejectsAnotherMessage()
@@ -19,7 +19,9 @@ public class LeanPqTests
         Assert.That(xmssSignature, Has.Length.EqualTo(2264));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
-        // The signature's first four bytes are its leaf index: changing them refuses it.
+        // The signature's first four bytes are its leaf index, little-endian: changing them refuses it.
+        Assert.That(BitConverter.ToUInt32(xmssSignature, 0), Is.EqualTo(7u));
+        Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 7, 0, 0, 0 }));
         byte[] moved = (byte[])xmssSignature.Clone();
         moved[0] = 8;
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, moved), Is.False);
@@ -47,6 +49,50 @@ public class LeanPqTests
         using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Bytes(1), uint.MaxValue - 1, uint.MaxValue);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((uint.MaxValue - 1, uint.MaxValue)));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmss.Sign(message, uint.MaxValue)), Is.True);
+    }
+
+    /// <summary>The first call on a second copy of the assembly, which has its own <c>Native</c> class.</summary>
+    private static object? ProtocolVersionOfAFreshCopy()
+    {
+        var context = new System.Runtime.Loader.AssemblyLoadContext("fresh-copy", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromAssemblyPath(typeof(LeanPq).Assembly.Location);
+            return assembly.GetType(typeof(LeanPq).FullName!)!.GetProperty("ProtocolVersion")!.GetValue(null);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    [Test]
+    public void LoadsTheLibraryNamedByTheEnvironmentOnTheFirstCall()
+    {
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH")))
+        {
+            Assert.Ignore("LEAN_PQ_NATIVE_PATH is not set");
+        }
+        Assert.That(ProtocolVersionOfAFreshCopy(), Is.EqualTo(LeanPq.ProtocolVersion));
+    }
+
+    [Test]
+    public void TheNativePathOverrideAppliesToTheAbiMarkerToo()
+    {
+        // Resolved before the marker, a missing override fails the first call, in Native's initializer:
+        // a marker bound to a bundled copy would let that call through and fail a later one instead.
+        string? saved = Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH");
+        Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", Path.Combine(Path.GetTempPath(), "no-such-lean-pq-native"));
+        try
+        {
+            var error = Assert.Throws<System.Reflection.TargetInvocationException>(() => ProtocolVersionOfAFreshCopy());
+            Assert.That(error!.InnerException, Is.TypeOf<TypeInitializationException>());
+            Assert.That(error.InnerException!.InnerException, Is.InstanceOf<DllNotFoundException>());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LEAN_PQ_NATIVE_PATH", saved);
+        }
     }
 
     [Test]
@@ -134,7 +180,7 @@ public class LeanPqTests
             Assert.That(LeanPq.VrfVerify(VrfRoot, 150, loaded.GetProof(150)), Is.True);
         }
         Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), VrfRoot, cache.AsSpan(..^1)));
-        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[36], cache));
+        Assert.Throws<LeanPqException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[40], cache));
         Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(Bytes(9), new byte[32], cache));
         Assert.Throws<ArgumentException>(() => VrfKey.FromCacheBytes(new byte[31], VrfRoot, cache));
     }
@@ -201,7 +247,9 @@ public class LeanPqTests
         // The leaf index is the signature's first four bytes, little-endian: one more is refused.
         byte[] moved = (byte[])signature.Clone();
         moved[0]++;
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []));
+        Assert.That(signature[0..4], Is.EqualTo(BitConverter.GetBytes(leaf)));
+        Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
+            Is.EqualTo("leanXMSS input 0 (leaf index 2781052442) does not verify"));
     }
 
     [Test]

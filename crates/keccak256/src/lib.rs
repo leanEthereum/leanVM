@@ -191,13 +191,12 @@ impl Hasher {
     }
 }
 
-/// Overwrites `items` with their defaults, by writes the compiler keeps: a seed, a PRF key, or what is derived from
-/// them, before the memory is dropped. Best effort: copies elsewhere on the stack are not reached.
-pub fn wipe<T: Default>(items: &mut [T]) {
-    for item in items {
-        // SAFETY: `item` is a valid, aligned `&mut T`.
-        unsafe { core::ptr::write_volatile(item, T::default()) };
-    }
+/// Overwrites `items` with their defaults before the memory is dropped: a seed, a PRF key, or what is derived from
+/// them. The fill is opaque to the optimizer (`black_box` takes the slice as read afterwards), so it cannot be dropped
+/// as a dead store. Best effort: copies elsewhere on the stack are not reached. `T: Copy`, as nothing is dropped.
+pub fn wipe<T: Copy + Default>(items: &mut [T]) {
+    items.fill(T::default());
+    core::hint::black_box(&mut *items);
     core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
 }
 

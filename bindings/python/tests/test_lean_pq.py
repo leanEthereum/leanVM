@@ -165,6 +165,12 @@ def test_exports_the_protocol_version():
     assert isinstance(lpq.PROTOCOL_VERSION, int) and lpq.PROTOCOL_VERSION >= 1
 
 
+def test_version_is_the_distributions():
+    from importlib.metadata import version
+
+    assert lpq.__version__ == version("py-lean-pq")
+
+
 def test_warms_memory():
     lpq.warm_memory(1 << 20)
     with pytest.raises(ValueError, match="bytes must be a non-negative integer"):

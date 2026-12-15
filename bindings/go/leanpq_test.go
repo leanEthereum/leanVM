@@ -24,8 +24,8 @@ func TestEncodingLengths(t *testing.T) {
 	if xmssRecordLen != 2344 {
 		t.Fatalf("leanXMSS record length = %d, want 2344", xmssRecordLen)
 	}
-	if got := len(VrfProof{}); got != 1188 {
-		t.Fatalf("VRF proof length = %d, want 1188", got)
+	if got := len(VrfProof{}); got != 1320 {
+		t.Fatalf("VRF proof length = %d, want 1320", got)
 	}
 }
 
@@ -45,7 +45,10 @@ func TestSignAndVerify(t *testing.T) {
 	if XmssVerify(xmssPublicKey, other, xmssSignature) == nil {
 		t.Fatal("leanXMSS signature must not verify under another message")
 	}
-	// The signature's first four bytes are its leaf index: another one does not verify.
+	// The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+	if !bytes.Equal(xmssSignature[0:4], []byte{3, 0, 0, 0}) {
+		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 3", xmssSignature[0:4])
+	}
 	moved := xmssSignature
 	moved[0] = 4
 	if err := XmssVerify(xmssPublicKey, message, moved); err == nil || err.Error() != "leanpq: leanXMSS signature at leaf index 4 does not verify" {
@@ -218,7 +221,7 @@ func TestVrf(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Pinned across the bindings.
-	if got, want := hex.EncodeToString(root[:]), "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8"; got != want {
+	if got, want := hex.EncodeToString(root[:]), "7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca"; got != want {
 		t.Fatalf("VRF root = %s, want %s", got, want)
 	}
 	proof, err := key.Proof(150)
@@ -301,8 +304,8 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var root [36]byte
-	if _, err := hex.Decode(root[:], []byte("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")); err != nil {
+	var root [40]byte
+	if _, err := hex.Decode(root[:], []byte("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca")); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := VrfKeyFromCacheBytes(bytes32(9), root, cache)
@@ -328,7 +331,7 @@ func TestVrfKeyLoadsFromItsCache(t *testing.T) {
 		wrong.Close()
 		t.Fatal("a truncated VRF cache must be rejected")
 	}
-	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [36]byte{}, cache); err == nil {
+	if wrong, err := VrfKeyFromCacheBytes(bytes32(9), [40]byte{}, cache); err == nil {
 		wrong.Close()
 		t.Fatal("a VRF cache must be rejected under another root")
 	}
@@ -355,11 +358,18 @@ func TestAggregateAFourByteLeafIndex(t *testing.T) {
 	}
 	aggregate.Close()
 	// The leaf index is the signature's first four bytes, little-endian: one more is refused.
+	if !bytes.Equal(signature[0:4], []byte{0x19, 0x7E, 0xC3, 0xA5}) {
+		t.Fatalf("leanXMSS signature starts with %x, want the leaf index 0xA5C37E19 little-endian", signature[0:4])
+	}
 	moved := signature
 	moved[0]++
-	if refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil); err == nil {
+	refused, err := AggregateSignatures(nil, []XmssSignedMessage{{publicKey, signed, moved}}, nil)
+	if err == nil {
 		refused.Close()
 		t.Fatal("aggregation accepted a signature at the wrong leaf index")
+	}
+	if err.Error() != "leanpq: leanXMSS input 0 (leaf index 2781052442) does not verify" {
+		t.Fatalf("aggregation refused the wrong leaf index with %q", err)
 	}
 }
 

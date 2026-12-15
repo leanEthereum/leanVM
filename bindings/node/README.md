@@ -10,27 +10,34 @@ npm install @kevaundray/lean-pq@0.23.0
 ```
 <!-- x-release-please-end -->
 
-Node.js 18.17 or newer. Prebuilt for Linux x64 and arm64 (glibc 2.17+, musl), macOS x64 and arm64 and Windows x64; x64 needs AVX2 and PCLMULQDQ. The binary comes as an optional dependency, so `--omit=optional` leaves the package unable to load.
+Node.js 18.17 or newer to use it; building it from source needs 20.17 or newer (`@napi-rs/cli`'s minimum, 22.13 or newer on Node 22). Prebuilt for Linux x64 and arm64 (glibc 2.17+, musl), macOS x64 and arm64 and Windows x64; x64 needs AVX2 and PCLMULQDQ. The binary comes as an optional dependency, so `--omit=optional` leaves the package unable to load.
 
 ## Sign and verify
 
 ```js
-const lpq = require('@kevaundray/lean-pq')
+const lpq = require('@kevaundray/lean-pq') // or: import * as lpq from '@kevaundray/lean-pq'
 
-const message = Buffer.alloc(40, 0x42)
+async function main() {
+  const message = Buffer.alloc(40, 0x42)
 
-// A testnet key: XmssSecretKey.fromSeed(seed) and XmssSecretKey.generate() are the specification's.
-const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 1023)
-const xmssSig = await xmssKey.sign(message, 7) // at leaf index 7
-lpq.xmssVerify(xmssKey.publicKey, message, xmssSig) // throws if invalid
+  // A testnet key: XmssSecretKey.fromSeed(seed) and XmssSecretKey.generate() are the specification's.
+  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 1023)
+  const xmssSig = await xmssKey.sign(message, 7) // at leaf index 7
+  lpq.xmssVerify(xmssKey.publicKey, message, xmssSig) // throws if invalid
 
-const sphincsKey = await lpq.SphincsSecretKey.fromSeed(Buffer.alloc(32, 2))
-const sphincsSig = await sphincsKey.sign(message)
-lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
+  const sphincsKey = await lpq.SphincsSecretKey.fromSeed(Buffer.alloc(32, 2))
+  const sphincsSig = await sphincsKey.sign(message)
+  lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
+}
+
+main()
 ```
+
+Examples below use `await` inside such an async function, or at the top level of an ES module. Named imports work: `import { aggregate, XmssSecretKey } from '@kevaundray/lean-pq'`.
 
 - Public keys and messages are 40-byte `Buffer`s; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes.
 - A leanXMSS signature's first four bytes are its leaf index, little-endian.
+- An invalid argument to any Promise-returning call rejects it; it never throws.
 - Creating a key, `sign`, `setup`, `warmMemory`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
@@ -49,9 +56,9 @@ const root = vrfKey.root()
 lpq.vrfVerify(root, 1500, vrfKey.proof(1500)) // throws if invalid
 ```
 
-A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.fromSeedPruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. Building returns a Promise, which rejects for an empty range; `proof` throws for a slot outside the range. `vrfVerify` takes the slot as a number up to `Number.MAX_SAFE_INTEGER`.
+A key is a 32-byte seed. `VrfKey.fromSeed(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.fromSeedPruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 302 for each batch of 1024 secrets in that subtree. A proof is 1320 bytes: the slot's 40-byte secret, then its leaf's 32 40-byte siblings, which reveal no other secret. Building returns a Promise, which rejects for an empty range; `proof` throws for a slot outside the range. `vrfVerify` takes the slot as a number up to `Number.MAX_SAFE_INTEGER`.
 
-`cacheToBytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It returns a Promise, which rejects if the cache is malformed or does not lead to `root`.
+`cacheToBytes()` encodes the key's cache, its range and cached layer (about `40 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range. It returns a Promise, which rejects if the cache is malformed or does not lead to `root`.
 
 ## Aggregate
 
@@ -73,7 +80,7 @@ const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, s
 
 ## Build and test
 
-Needs Node.js 18.17 or newer and Rust. From `bindings/node`:
+Needs Node.js 20.17 or newer (22.13 or newer on Node 22) and Rust. From `bindings/node`:
 
 ```sh
 npm ci

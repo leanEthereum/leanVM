@@ -386,8 +386,8 @@ fn keccak_faults_are_reported_in_one_order() {
 }
 
 /// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
-/// with a value byte set (lane 5's byte 42, lane 9, lane 10's bytes 80 and 81) or a slot with a byte from 20 on set, without `val` a slot set. A
-/// flag word no verifier accepts, `val` on an odd row, is no program.
+/// with a value byte set (lane 5's byte 42, lane 9, lane 10's bytes 80 and 81) or a slot with a byte from 20 on set,
+/// without `val` a slot set. A flag word no verifier accepts, `val` on an odd row, is no program.
 #[test]
 fn keccak_rows_breaking_a_read_are_refused_identically() {
     /// A message cell's limb, or a slot cell's.

@@ -11,8 +11,8 @@
  * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
  * leanSPHINCS signatures are 6772 bytes.
  *
- * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 36 bytes and
- * proofs 1188: the slot's 36-byte secret, then its leaf's 32 36-byte siblings.
+ * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 40 bytes and
+ * proofs 1320: the slot's 40-byte secret, then its leaf's 32 40-byte siblings.
  */
 #ifndef LEAN_PQ_NATIVE_H
 #define LEAN_PQ_NATIVE_H
@@ -26,7 +26,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_3(void);
+void lpq_abi_4(void);
 
 /* The most children an aggregation takes. */
 #define LPQ_MAX_CHILDREN 16

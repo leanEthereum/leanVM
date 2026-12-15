@@ -19,10 +19,10 @@ public static unsafe class LeanPq
     public const int SphincsSignatureLength = 6772;
 
     /// <summary>The length of a VRF root, in bytes.</summary>
-    public const int VrfRootLength = 36;
+    public const int VrfRootLength = 40;
 
     /// <summary>The length of a VRF proof, in bytes.</summary>
-    public const int VrfProofLength = 1188;
+    public const int VrfProofLength = 1320;
 
     /// <summary>The most children one aggregation takes.</summary>
     public const int MaxChildren = 16;
@@ -96,9 +96,9 @@ public static unsafe class LeanPq
     }
 
     /// <summary>
-    /// Returns whether a 1188-byte VRF proof opens the slot under a 36-byte root.
+    /// Returns whether a 1320-byte VRF proof opens the slot under a 40-byte root.
     /// </summary>
-    /// <exception cref="ArgumentException">The root is not 36 bytes.</exception>
+    /// <exception cref="ArgumentException">The root is not 40 bytes.</exception>
     public static bool VrfVerify(ReadOnlySpan<byte> root, ulong slot, ReadOnlySpan<byte> proof)
     {
         Native.RequireLength(root, VrfRootLength, nameof(root));
