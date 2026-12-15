@@ -21,10 +21,10 @@ import Mathlib.Data.List.GetD
 # `sp_layer`'s digits
 
 `sp_layer` dispatches its 40 digits one at a time. Digit `i`'s dispatch takes the arm of its
-hinted exponent (`sl_digit_arm`): the arm walks chain `i` from the digit, multiplies the product by
-`g^v` (`sl_prod_eval`, so the digits sum to the target, `sl_digit_sum`) and adds the digit's
+hinted exponent (`sl_digit_arm`): the arm walks chain `i` from the digit and adds the digit's
 nibble to the encoding's cell, its byte `i / 2`, the high nibble at an even `i` (`sl_enc_bytes`: the
-encoding's 20 bytes are the digits' pairs).
+encoding's 20 bytes are the digits' pairs). The range checks' product of the digits' words is the
+target's, so the digits sum to it (`sl_prod_eval`, `sl_digit_sum`).
 
 The counter's four bytes go through the window table (`SlBytes`, the premise `sl_counter` reads),
 so the encoding row hashes the signed value and the counter the signature carries, and its output's
@@ -42,29 +42,29 @@ variable {rd : Reader} {ρ : LName → E}
 
 /-! ## A digit's dispatch -/
 
-/-- **A digit's dispatch takes the arm of its digit**, below `16`. -/
+/-- **A digit's dispatch takes the arm of its digit**, below `16`: the digit's word is `g^v`. -/
 theorem sl_digit_arm {i : ℕ}
     (h : Cmd.Sat rd ρ (.match_ (lv (.dig i)) ((List.range 16).map (slDigit i)))) :
-    spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slDigit i (spDigit ρ i)) := by
+    spDigit ρ i < 16 ∧ ρ (.dig i) = ofK (addressOfIndex (spDigit ρ i)) ∧
+      Cmd.SatList rd ρ (slDigit i (spDigit ρ i)) := by
   obtain ⟨j, hj, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
   simp only [List.length_map, List.length_range] at hj
   simp only [Tm.eval, Nat.zero_add] at e
   have hk : spDigit ρ i = j := logG_eq hj (by norm_num) e
   rw [hk]
-  exact ⟨hj, by simpa using hs⟩
+  exact ⟨hj, e, by simpa using hs⟩
 
-/-- An arm's commands: its chain, its encoding and its product. -/
+/-- An arm's commands: its chain and its encoding. -/
 theorem sl_digit_eqs {i v : ℕ} (h : Cmd.SatList rd ρ (slDigit i v)) :
-    Cmd.SatList rd ρ (slChain i v spSteps) ∧
-      ρ (.prod i) = (slProdTerm i v).eval ρ ∧ ρ (.encd i) = (slEncTerm i v).eval ρ := by
+    Cmd.SatList rd ρ (slChain i v) ∧ ρ (.encd i) = (slEncTerm i v).eval ρ := by
   simp only [slDigit, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     Tm.eval] at h
-  exact ⟨h.1, h.2.2, h.2.1⟩
+  exact h
 
 /-! ## The digit sum
 
-The digits `d i` below are any numbers below `16` the arms' equations hold at: the dispatches' arms
-(`spDigit`) for soundness, the honest digits for completeness. -/
+The digits `d i` below are any numbers below `16` the digits' words are `g^(d i)` at: the dispatches'
+arms (`spDigit`) for soundness, the honest digits for completeness. -/
 
 /-- `g^s` for a digit `s`. -/
 theorem sl_word_pow (s : ℕ) (hs : s < 16) : word (2 ^ s) 0 = ofK (addressOfIndex s) := by
@@ -73,25 +73,30 @@ theorem sl_word_pow (s : ℕ) (hs : s < 16) : word (2 ^ s) 0 = ofK (addressOfInd
 /-- The target sum in the exponent. -/
 theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex 375) := by decide +kernel
 
-/-- **The products**: after digit `i`, `g` to the sum of the digits so far. -/
-theorem sl_prod_eval {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
-    (hp : ∀ i < spV, ρ (.prod i) = (slProdTerm i (d i)).eval ρ) :
-    ∀ i < spV, ρ (.prod i) = ofK (addressOfIndex ((List.range (i + 1)).map d).sum) := by
+/-- **The products**: after digit `i`, the product's term is `g` to the sum of the digits so far. -/
+theorem sl_prod_eval {d : ℕ → ℕ} (hg : ∀ i < spV, ρ (.dig i) = ofK (addressOfIndex (d i)))
+    (hp : ∀ i < spV, i ≠ 0 → ρ (.prod i) = (slProdTerm i).eval ρ) :
+    ∀ i < spV, (slProdTerm i).eval ρ = ofK (addressOfIndex ((List.range (i + 1)).map d).sum) := by
   intro i hi
   induction i with
   | zero =>
-    rw [hp 0 hi, show ((List.range (0 + 1)).map d).sum = d 0 by simp]
-    exact sl_word_pow _ (hk 0 hi)
+    rw [show ((List.range (0 + 1)).map d).sum = d 0 by simp]
+    simpa [slProdTerm, Tm.eval] using hg 0 hi
   | succ i ih =>
-    rw [hp (i + 1) hi, List.range_succ, List.map_append, List.sum_append]
+    rw [List.range_succ, List.map_append, List.sum_append]
+    have hd := hg (i + 1) hi
+    have hprev : (if i + 1 = 1 then lv (.dig 0) else lv (.prod i) : Tm LName).eval ρ =
+        ofK (addressOfIndex ((List.range (i + 1)).map d).sum) := by
+      by_cases h0 : i = 0
+      · subst h0
+        simp only [Nat.zero_add, ↓reduceIte, Tm.eval]
+        rw [hg 0 (by omega)]
+        simp
+      · rw [ite_eq_right (by omega), ← ih (by omega)]
+        exact hp i (by omega) h0
     simp only [slProdTerm, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, List.map_cons,
-      List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
-    split
-    · rename_i h0
-      rw [h0, Nat.add_zero]
-      exact ih (by omega)
-    · simp only [Tm.eval]
-      rw [ih (by omega), sl_word_pow _ (hk (i + 1) hi), ← ofK_mul, ← pow_add]
+      List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero, Tm.eval] at hprev ⊢
+    rw [hprev, hd, ← ofK_mul, ← pow_add]
 
 /-- A sum of `n` digits below `16` is at most `15 n`. -/
 theorem sum_digits_le {d : ℕ → ℕ} (hd : ∀ i < spV, d i < 16) :
@@ -106,10 +111,13 @@ theorem sum_digits_le {d : ℕ → ℕ} (hd : ∀ i < spV, d i < 16) :
 
 /-- **The digits sum to the target**, `375`. -/
 theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
-    (hp : ∀ i < spV, ρ (.prod i) = (slProdTerm i (d i)).eval ρ)
+    (hg : ∀ i < spV, ρ (.dig i) = ofK (addressOfIndex (d i)))
+    (hp : ∀ i < spV, i ≠ 0 → ρ (.prod i) = (slProdTerm i).eval ρ)
     (ht : ρ (.prod (spV - 1)) = spTargetW) :
     ((List.range spV).map d).sum = Sphincs.targetSum := by
-  have h := (sl_prod_eval hk hp (spV - 1) (by decide)).symm.trans (ht.trans spTargetW_eq_addr)
+  have h : ofK (addressOfIndex ((List.range (spV - 1 + 1)).map d).sum) = ofK (addressOfIndex 375) := by
+    rw [← spTargetW_eq_addr, ← ht, hp (spV - 1) (by decide) (by decide),
+      sl_prod_eval hg hp (spV - 1) (by decide)]
   rw [show spV - 1 + 1 = spV from rfl] at h
   have hle := sum_digits_le hk spV le_rfl
   have hV : 15 * spV ≤ 600 := by decide
@@ -329,16 +337,24 @@ theorem sl_digits_sound (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.bod
     Id.run (Sphincs.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
         (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
       ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
-      ∀ i < spV, spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slChain i (spDigit ρ i) spSteps) := by
+      ∀ i < spV, spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slChain i (spDigit ρ i)) := by
   simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
-  obtain ⟨⟨⟨⟨-, henc⟩, -⟩, hdig⟩, -⟩ := hs
+  obtain ⟨⟨⟨⟨⟨-, henc⟩, hrng⟩, htgt⟩, hdig⟩, -⟩ := hs
+  simp only [slRanges, Cmd.satList_unroll, Cmd.satList_cons] at hrng
   simp only [slDigits, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true, Cmd.Sat, Tm.eval] at hdig
-  obtain ⟨harms, he0, he1, hprod⟩ := hdig
+  replace htgt : ρ (.prod (spV - 1)) = spTargetW := htgt
+  obtain ⟨harms, he0, he1⟩ := hdig
+  have hprod : ∀ i < spV, i ≠ 0 → ρ (.prod i) = (slProdTerm i).eval ρ := by
+    intro i hi h0
+    have := (hrng i (Nat.zero_le _) hi).2
+    rw [ite_eq_right h0] at this
+    exact this.1
   have harm := fun i (h : i < spV) => sl_digit_arm (rd := rd) (ρ := ρ) (harms i (Nat.zero_le _) h)
-  have heqs := fun i (h : i < spV) => sl_digit_eqs (harm i h).2
+  have heqs := fun i (h : i < spV) => sl_digit_eqs (harm i h).2.2
   have hk := fun i (h : i < spV) => (harm i h).1
-  have hbytes' := sl_enc_bytes hk fun i h => (heqs i h).2.2
+  have hg := fun i (h : i < spV) => (harm i h).2.1
+  have hbytes' := sl_enc_bytes hk fun i h => (heqs i h).2
   have hctr := sl_counter hB
   have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
   have he0' : ρ (.enc 0) = ρ (.encd 31) := he0
@@ -348,7 +364,7 @@ theorem sl_digits_sound (hB : SlBytes ρ) (hs : Cmd.SatList rd ρ spLayerRef.bod
     rw [← he0', ← he1', ← hpre]
     exact th_enc (c := 0) hlen hctr henc.2.2
   have hlenM : (slotValue (ρ (.m 0)) (ρ (.m 1))).length = 20 := length_slotValue _ _
-  refine ⟨?_, sl_digit_sum hk (fun i h => (heqs i h).2.1) hprod, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
+  refine ⟨?_, sl_digit_sum hk hg hprod htgt, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
   rw [sp_digits_nibbles l tree leaf (by simp [hP, hlenM, hlen])]
   have ho : outputValue (keccakF1600 (xorRate zeroState (padBlock (P ++ HashSig.address l tree
       Sphincs.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
