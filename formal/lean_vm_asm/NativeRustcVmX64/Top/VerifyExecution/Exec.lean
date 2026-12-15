@@ -70,7 +70,7 @@ def testExit : Exit :=
 abbrev bytecodePointOff : Nat := workBusOff + busBytecodePointOff
 abbrev bytecodeValueOff : Nat := workBusOff + busBytecodeValueOff
 
-private theorem bytecodeValueOff_eq : bytecodeValueOff = 147872 := by decide +kernel
+private theorem bytecodeValueOff_eq : bytecodeValueOff = 151544 := by decide +kernel
 
 /-- In the last comparison, `sete` replaces AL with the equality test for limb 2. -/
 def raxSym : Sym :=

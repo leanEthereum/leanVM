@@ -250,12 +250,11 @@ theorem LayerGeometry.fixedAfter (g : LayerGeometry m d a s inst values) (hs : L
     NativeRustcVm.Layout.BytesAt.of_same h.initialWeights.2 hw (by
       rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.initialWeights.1]
       decide)⟩
-  have hk := g.sameScratch hs (j := inputWeightsOff) (l := 504)
+  have hk := g.sameScratch hs (j := inputWeightsOff) (l := 24 * LeanVM.Protocol.Verifier.keccakInputWords)
     (by decide +kernel) (by decide +kernel) (.inr (by decide +kernel))
   have wk : NativeRustcVm.EWsAt d'.dmem (off (keccakScratch m) inputWeightsOff) inputs.1.toList :=
     NativeRustcVm.Layout.BytesAt.of_same h.inputWeights hk (by
-      rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.inputWeightsLen]
-      decide)
+      rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.inputWeightsLen])
   have keepWord {j : Nat} {w : UInt64} (hj : bodyOff ≤ j) (hle : j + 8 ≤ runningOff)
       (hw : NativeRustcVm.WordAt d.dmem (off (frontBase m) j) w) :
       NativeRustcVm.WordAt d'.dmem (off (frontBase m) j) w :=

@@ -123,7 +123,7 @@ theorem table_loop {R : Regs} {t : Nat} {lLoop lPush lAdv lEnd lFail : Label}
     · rw [ite_eq_right h] at hp'' result
       exact adv st''' hp'' (cur.congr (fun r _ ↦ he r) hf) (by rw [hd]; exact result)
   refine guard_step code.guard hpre ht hj hpc hL fun st' hl hp ↦ ?_
-  by_cases hg : 201 ≤ base t + j
+  by_cases hg : 210 ≤ base t + j
   · rw [ite_eq_left hg] at hp
     exact real st' hp hl (outside_real hg)
   · rw [ite_eq_right hg] at hp

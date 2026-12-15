@@ -50,7 +50,7 @@ public theorem ok_b1 : MidOk 240 0 slots (after b1 mS) = true ∧ In0 (after b1 
 
 public theorem ok_b2 : MidOk 240 0 slots (after b2 mS) = true ∧ In0 (after b2 mS) ∧
     (∀ w ∈ (after b2 mS).mem, w.off + w.n ≤ 8) ∧
-    RegsAre (after b2 mS) [(.rcx, .bin .add .W64 (.reg .rbx) (.lit 140480)),
+    RegsAre (after b2 mS) [(.rcx, .bin .add .W64 (.reg .rbx) (.lit 143936)),
       (.rdx, .lit 3), (.r8, .lit 3), (.rdi, .ptr 0 168), (.rbp, .ptr 0 168), (.rsi, .reg .r14),
       (.rbx, .reg .rbx), (.r12, .reg .r12), (.r13, .reg .r13), (.r14, .reg .r14), (.r15, .reg .r15)] := by
   decide +kernel

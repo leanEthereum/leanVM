@@ -31,9 +31,9 @@ structure SlotsInput (a : Region) (inst : Array EW) (x : OpenData) (m0 d : Machi
   rbp : reg d .rbp = x.value.c1.toBitVec
   claimPoint : frameWord m0 d 88 (off (reg m0 .r8) 424)
   packSize : frameWord m0 d 96 (BitVec.ofNat 64 (inst.size - 4))
-  claimPtr : frameWord m0 d 120 (reg m0 .r8)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
-  value2 : frameWord m0 d 168 x.value.c2.toBitVec
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
+  value2 : frameWord m0 d 176 x.value.c2.toBitVec
   slicesPtr : frameWord m0 d 216 (off (oA m0) 872)
   ptPtr : frameWord m0 d 224 (off (oA m0) 8)
   value0 : frameWord m0 d 232 x.value.c0.toBitVec
@@ -47,8 +47,8 @@ end
 set_option Elab.async false
 set_option linter.concreteInstances false
 
-sym_block run_rows7 := exec b7 (rowClaimS 120)
-sym_block run_rows8 := exec b8 (after b7 (rowClaimS 120))
+sym_block run_rows7 := exec b7 (rowClaimS 128)
+sym_block run_rows8 := exec b8 (after b7 (rowClaimS 128))
 sym_block run_rows9 := exec b9 (rowClaimS 8)
 sym_block run_rows10 := exec b10 (argsS [] [])
 sym_block run_rows11 := exec b11 midS
@@ -212,9 +212,9 @@ private structure KernelInput (a : Region) (inst : Array EW) (x : OpenData) (m0 
   rbp : reg d .rbp = x.value.c1.toBitVec
   claimPoint : frameWord m0 d 88 (off (reg m0 .r8) 424)
   packSize : frameWord m0 d 96 (BitVec.ofNat 64 (inst.size - 4))
-  claimPtr : frameWord m0 d 120 (reg m0 .r8)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
-  value2 : frameWord m0 d 168 x.value.c2.toBitVec
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
+  value2 : frameWord m0 d 176 x.value.c2.toBitVec
   slicesPtr : frameWord m0 d 216 (off (oA m0) 872)
   ptPtr : frameWord m0 d 224 (off (oA m0) 8)
   value0 : frameWord m0 d 232 x.value.c0.toBitVec
@@ -346,17 +346,17 @@ public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim
     hi.r14, hlenQ, hl31, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     pack_eq h.instMin, hlPack] at p8
   have p9 : u8.pc = Host.addrOf (k + b9Offset) := by rw [p8, Nat.add_assoc, b8_next]
-  have only8 : FrameOnly (after b8 (after b7 (rowClaimS 120))) := by
+  have only8 : FrameOnly (after b8 (after b7 (rowClaimS 128))) := by
     rw [after_eq run_rows8]; unfold FrameOnly; decide +kernel
-  have mid8 : MidOk F 8 slots (after b8 (after b7 (rowClaimS 120))) = true := by
+  have mid8 : MidOk F 8 slots (after b8 (after b7 (rowClaimS 128))) = true := by
     rw [after_eq run_rows8]; decide +kernel
-  have writes8 : writesIn (after b8 (after b7 (rowClaimS 120))) = true := by
+  have writes8 : writesIn (after b8 (after b7 (rowClaimS 128))) = true := by
     rw [after_eq run_rows8]; decide +kernel
   have b8' : Body m0 u8.data := hi.body.frameBlock h.stack hW7 m8 mid8 only8
-  have keep8 {j : Nat} {v : BitVec 64} (hj : j ∈ [8, 120, 128, 224, 232, 240])
+  have keep8 {j : Nat} {v : BitVec 64} (hj : j ∈ [8, 128, 136, 224, 232, 240])
       (hw : frameWord m0 st.data j v) : frameWord m0 u8.data j v := by
-    have cert : ∀ j ∈ [8, 120, 128, 224, 232, 240],
-        ∀ w ∈ (after b8 (after b7 (rowClaimS 120))).mem, w.r = 0 →
+    have cert : ∀ j ∈ [8, 128, 136, 224, 232, 240],
+        ∀ w ∈ (after b8 (after b7 (rowClaimS 128))).mem, w.r = 0 →
           w.off + w.n ≤ j + 8 ∨ j + 16 ≤ w.off := by rw [after_eq run_rows8]; decide +kernel
     exact frame_block_keep hW7 m8 writes8 (by simp [F] at hj ⊢; omega) (cert j hj) hw
   have hv8 : frameWord m0 u8.data 216 (off (oA m0) 872) := by
@@ -400,9 +400,9 @@ public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim
   have writes10 : writesIn (after b10 (argsS [] [])) = true := by
     rw [after_eq run_rows10]; decide +kernel
   have b10' : BodyAt m0 0 u10.data := b9'.frameBlock h.stack hW10 m10 mid10 only10
-  have keep10 {j : Nat} {v : BitVec 64} (hj : j ∈ [120, 128, 216, 224, 232, 240])
+  have keep10 {j : Nat} {v : BitVec 64} (hj : j ∈ [128, 136, 216, 224, 232, 240])
       (hw : frameWord m0 u8.data j v) : frameWord m0 u10.data j v := by
-    have cert : ∀ j ∈ [120, 128, 216, 224, 232, 240],
+    have cert : ∀ j ∈ [128, 136, 216, 224, 232, 240],
         ∀ w ∈ (after b10 (argsS [] [])).mem, w.r = 0 →
           w.off + w.n ≤ j + 8 ∨ j + 16 ≤ w.off := by rw [after_eq run_rows10]; decide +kernel
     exact frame_block_keep hW10 m10 writes10 (by simp [F] at hj ⊢; omega) (cert j hj)
@@ -438,10 +438,10 @@ public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim
     simpa only [Sym.eval, Env.ofMachine_regs, get64_reg,
       show reg u9.data .rdx = _ from (m9.regs .rdx _ rfl).trans hpack8] using
       frame_store m10 (o := 96) (by decide) (.reg .rdx) (by decide +kernel)
-  have hv210 : frameWord m0 u10.data 168 x.value.c2.toBitVec := by
+  have hv210 : frameWord m0 u10.data 176 x.value.c2.toBitVec := by
     simpa only [Sym.eval, Env.ofMachine_regs, get64_reg,
       show reg u9.data .rbx = _ from (m9.regs .rbx _ rfl).trans ((m8.regs .rbx _ rfl).trans hi.rbx)] using
-      frame_store m10 (o := 168) (by decide) (.reg .rbx) (by decide +kernel)
+      frame_store m10 (o := 176) (by decide) (.reg .rbx) (by decide +kernel)
   have preSame {w : Region} (hw : w ∈ openWrites m0 ∨ w ∈ reads a inst m0) :
       NativeRustcVm.Layout.Same st.data.dmem u10.data.dmem w.addr w.size := by
     intro j hj
@@ -456,7 +456,7 @@ public theorem rows_prepare (hp : Placed code k) (h : PreOk a s inst first claim
     rw [NativeRustcVm.length_ewBytes] at hj
     rw [off_add]
     have hj' : 256 + j < F + 8 := by change 256 + j < 456; omega
-    have clear8 : ∀ w ∈ (after b8 (after b7 (rowClaimS 120))).mem, w.r = 0 →
+    have clear8 : ∀ w ∈ (after b8 (after b7 (rowClaimS 128))).mem, w.r = 0 →
         w.off + w.n ≤ 256 ∨ 280 ≤ w.off := by rw [after_eq run_rows8]; decide +kernel
     have clear10 : ∀ w ∈ (after b10 (argsS [] [])).mem, w.r = 0 →
         w.off + w.n ≤ 256 ∨ 280 ≤ w.off := by rw [after_eq run_rows10]; decide +kernel

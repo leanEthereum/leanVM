@@ -86,7 +86,7 @@ theorem ladder_b31 (hp : Placed code k)
   have hS := h.hS
   have hlin := h.in_ok hc.fr mem_lay
   simp only at hlin
-  have hlb : NativeRustcVm.Layout.layoutBytes = 4952 := rfl
+  have hlb : NativeRustcVm.Layout.layoutBytes = 5168 := rfl
   rw [hlb] at hlin
   have hlay := NativeRustcVm.Tables.LayoutWAt.of_same h.lay (h.same_in hc.fr mem_lay)
   let env := Env.ofMachine st [(base m0 560, 560), (m0.regs.X1.toBitVec, 24)]

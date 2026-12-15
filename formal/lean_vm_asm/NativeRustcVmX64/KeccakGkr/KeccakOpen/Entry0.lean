@@ -61,7 +61,7 @@ structure Challenge (a : Region) (s : TState) (inst : Array EW) (m0 d : MachineD
   rbp : reg d .rbp = reg m0 .r9
   transcript : frameWord m0 d 0 (tA m0)
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
 
 variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakClaimW}
@@ -179,7 +179,7 @@ theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     keep (by decide) (by decide) ?_,
     keep (by decide) (by decide) (frame_store hm (o := 240) (by decide) (.reg .rsi) (by decide +kernel))⟩
   rw [h.instCount, BitVec.ofNat_toNat]
-  exact frame_store hm (o := 128) (by decide) (.reg .rdx) (by decide +kernel)
+  exact frame_store hm (o := 136) (by decide) (.reg .rdx) (by decide +kernel)
 
 end
 

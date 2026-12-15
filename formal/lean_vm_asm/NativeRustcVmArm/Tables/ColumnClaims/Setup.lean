@@ -17,19 +17,19 @@ set_option Elab.async false
 
 @[expose] public section
 
-abbrev valueCount (i : Nat) : Sym := .load 1 (3808 * i + 728) 8
-abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit 129)
+abbrev valueCount (i : Nat) : Sym := .load 1 (4024 * i + 728) 8
+abbrev validCount (i : Nat) : SBool := .cmp .ult .W64 (valueCount i) (.lit 138)
 abbrev countAddr (i : Nat) : Sym :=
-  .ite (validCount i) (.ptr 1 ((3808 * i + 736 : Nat) : Int)) (.lit 8)
+  .ite (validCount i) (.ptr 1 ((4024 * i + 736 : Nat) : Int)) (.lit 8)
 abbrev triple (v : Sym) : Sym := .bin .add .W64 v (.un (.shift .LSL 1) .W64 v)
 abbrev countBytes (i : Nat) : Sym :=
   .ite (validCount i) (.un (.ubfm 61 60) .W64 (triple (valueCount i))) (.lit 0)
 abbrev emptyTable (i : Nat) : SBool := .cmp .eq .W64 (countBytes i) (.lit 0)
 
-abbrev pointCount (i : Nat) : Sym := .load 1 (3808 * i) 8
+abbrev pointCount (i : Nat) : Sym := .load 1 (4024 * i) 8
 abbrev validPoint (i : Nat) : SBool := .cmp .ult .W64 (pointCount i) (.lit 31)
 abbrev pointAddr (i : Nat) : Sym :=
-  .ite (validPoint i) (.ptr 1 ((3808 * i + 8 : Nat) : Int)) (.lit 8)
+  .ite (validPoint i) (.ptr 1 ((4024 * i + 8 : Nat) : Int)) (.lit 8)
 abbrev pointLength (i : Nat) : Sym := .ite (validPoint i) (pointCount i) (.lit 0)
 
 abbrev CountShape (R : Regs) (i : Nat) (S : SState) : Prop :=

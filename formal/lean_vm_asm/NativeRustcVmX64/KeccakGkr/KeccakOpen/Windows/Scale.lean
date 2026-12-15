@@ -30,6 +30,8 @@ structure Scaled (b : Bool) (m d : MachineData) (w : Window) (value : EW) : Prop
   product : EWAt d.dmem (off (fbA m) 24) value
   r14 : reg d .r14 = if b then wnat w.len else cell m w.fromBit
   rbx : reg d .rbx = wnat (if b then w.toBit else w.len)
+  /-- The first window's output bit, read from the table before the multiplication. -/
+  r15 : b = false → reg d .r15 = wnat w.toBit
   committedPtr : frameWord m d 48 (committedA m)
 
 end
@@ -48,7 +50,7 @@ theorem indexed24_eval [Labels] {E : Env} {x i : Sym} {n : Nat} {p : BitVec 64}
   change x.eval E + (times24 i).eval E = _
   rw [hx, times24_eval hi]
 
-theorem table_word {d : MachineData} [Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 21)
+theorem table_word {d : MachineData} [Labels] {v j : Nat} (hd : InputWindowsAt d) (hv : v < 27)
     (hj : j < (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v)).length) :
     WordAt d.dmem (off (tableA v) (8 * j))
       (NativeRustcVm.Data.windowWords (firstWindow v) ++ NativeRustcVm.Data.windowWords (secondWindow v))[j] :=
@@ -111,8 +113,8 @@ private theorem prep_cert (b : Bool) : exec (prepB b) frameS = some (after (prep
 private theorem prep_ok (b : Bool) :
     let S := after (prepB b) frameS
     mid 8 S ∧ frameWrites S ∧ writesOnly S [64, 72, 80, 88] ∧
-      S.reg .r14 = some (if b then .load 0 56 8 else .reg .r14) ∧
-      S.reg (bitReg b) = some (if b then .reg .rbx else .lit 0) ∧
+      S.reg (curReg b) = some (if b then .load 0 56 8 else .reg .r14) ∧
+      S.reg (bitReg b) = some (if b then .reg .rbx else .reg .r15) ∧
       winWord S 0 88 (endSym b) ∧ winWord S 0 80 (.load 0 24 8) ∧
       winWord S 0 72 (.load 0 32 8) ∧ winWord S 0 64 (.load 0 40 8) := by
   cases b
@@ -123,9 +125,9 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first
 
 /-- Spill the scale and install the end pointer and first bit index. -/
 public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho m) (b : Bool)
-    {w : Window} {v : EW} (hbase : b = true → w.fromBit = 0) (hbit : b = false → w.toBit = 0)
+    {w : Window} {v : EW} (hbase : b = true → w.fromBit = 0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + prepOff b)) (hi : Scaled b m st.data w v) :
-    WinRun (fun u ↦ u.pc = Host.addrOf (k + startOff b) ∧ BitSetup m u.data w.fromBit w.len v ∧
+    WinRun (fun u ↦ u.pc = Host.addrOf (k + startOff b) ∧ BitSetup b m u.data w.fromBit w.len v ∧
       reg u.data (bitReg b) = wnat w.toBit ∧
       SameOutside st.data.dmem u.data.dmem (StackChanged m [64, 72, 80, 88]) ∧ Kept st.data.dmem u.data.dmem) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
@@ -164,8 +166,8 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
   have hstop' : frameWord m u.data 80 (cell m (w.fromBit + w.len)) := by
     have he := wordAt_write hu (r := 0) (o := 88) rfl (by decide) hstop
     rwa [endV] at he
-  have hptr : reg u.data .r14 = cell m w.fromBit := by
-    change u.data.regs.get64 .r14 = _
+  have hptr : reg u.data (curReg b) = cell m w.fromBit := by
+    change u.data.regs.get64 (curReg b) = _
     rw [hu.regs _ _ h14]
     cases b
     · exact hi.r14
@@ -176,7 +178,7 @@ public theorem prepare (hp : Placed code k) (h : PreOk a s inst first claim rho 
     change u.data.regs.get64 (bitReg b) = _
     rw [hu.regs _ _ hbit']
     cases b
-    · rw [hbit rfl]; rfl
+    · exact hi.r15 rfl
     · exact hi.rbx
   have hn : prepOff b + (prepB b).length = startOff b := by cases b <;> decide +kernel
   exact ⟨by simpa only [PcOk, Nat.add_assoc, hn] using hpu,

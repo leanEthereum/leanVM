@@ -51,7 +51,7 @@ theorem entry {pc firstPc next : Int64} {lEnd : Label}
   have hm2 : Match (EvalEnv m0 st1.data) (evalS (.reg .rdi)) st1.data :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.rsp, trivial⟩ trivial trivial
       ⟨by show reg st1.data .rdi = _; rw [hdi]; simp, trivial⟩
-  have hn : (EvalEnv m0 st1.data).load 1 (3808 * 0 + 728) 8 = BitVec.ofNat 64 (cnt ev 0) := by
+  have hn : (EvalEnv m0 st1.data).load 1 (4024 * 0 + 728) 8 = BitVec.ofNat 64 (cnt ev 0) := by
     rw [evalEnv_load]; exact cnt_word hpre (same_ev hpre hb) (by decide)
   have hle := cnt_le hpre (t := 0) (by decide)
   refine count.run hwf2 (fun _ h ↦ by cases h) hm2 hpc1 fun st2 S hm3 ⟨hr, hw, he, hc⟩ hpc2 ↦ ?_

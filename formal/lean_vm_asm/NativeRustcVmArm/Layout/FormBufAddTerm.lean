@@ -174,17 +174,17 @@ structure Facts (f : FormW) (t : TermW) (m0 : MachineData) : Prop where
   stack : StackOk m0 formBufAddTermStack
   form : FormBufAt m0.dmem (bb m0) f
   term : TermWAt m0.dmem (pp m0) t
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7720
-  bn : NativeRustcVm.NoWrap (bb m0) 7720
-  bo : OffStack m0 (bb m0) 7720 formBufAddTermStack
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7912
+  bn : NativeRustcVm.NoWrap (bb m0) 7912
+  bo : OffStack m0 (bb m0) 7912 formBufAddTermStack
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) 32
   pn : NativeRustcVm.NoWrap (pp m0) 32
   po : OffStack m0 (pp m0) 32 formBufAddTermStack
   cm : NativeRustcVm.Mapped m0.dmem m0.regs.X2.toBitVec 24
   cn : NativeRustcVm.NoWrap m0.regs.X2.toBitVec 24
   co : OffStack m0 m0.regs.X2.toBitVec 24 formBufAddTermStack
-  apart : NativeRustcVm.Apart (bb m0) 7720 (pp m0) 32
-  coefApart : NativeRustcVm.Apart (bb m0) 7720 m0.regs.X2.toBitVec 24
+  apart : NativeRustcVm.Apart (bb m0) 7912 (pp m0) 32
+  coefApart : NativeRustcVm.Apart (bb m0) 7912 m0.regs.X2.toBitVec 24
 
 theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddTermPre f t m0) :
     Facts f t m0 := by
@@ -192,20 +192,20 @@ theorem Facts.of_pre {f : FormW} {t : TermW} {m0 : MachineData} (h : FormBufAddT
   exact ⟨hs, hf, ht, hB.1, hB.2, hbo, hP.1, hP.2, hpo, hC.1, hC.2, hco, hbp, hbc⟩
 
 theorem Facts.size_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    f.size ≤ 241 := h.form.len_le
+    f.size ≤ 247 := h.form.len_le
 
 theorem Facts.deg_le {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     t.cols.size ≤ 2 := h.term.degree_le
 
 theorem Facts.bnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
-    (bb m0).toNat + 7720 ≤ 2 ^ 64 := h.bn
+    (bb m0).toNat + 7912 ≤ 2 ^ 64 := h.bn
 
 theorem Facts.pnat {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) :
     (pp m0).toNat + 32 ≤ 2 ^ 64 := h.pn
 
 /-- A sub-range of the buffer, readable in a state that kept memory. -/
 theorem Facts.sub_b {f : FormW} {t : TermW} {m0 st : MachineData} (h : Facts f t m0)
-    (hk : Kept m0.dmem st.dmem) {o n : Nat} (hon : o + n ≤ 7720) :
+    (hk : Kept m0.dmem st.dmem) {o n : Nat} (hon : o + n ≤ 7912) :
     NativeRustcVm.Mapped st.dmem (bb m0 + BitVec.ofNat 64 o) n ∧
       NativeRustcVm.NoWrap (bb m0 + BitVec.ofNat 64 o) n :=
   ⟨fun i hi ↦ hk _ ((h.bm.sub hon) i hi), h.bn.sub hon⟩
@@ -224,7 +224,7 @@ theorem Ctx.sameOff {m0 st : MachineData} (hc : Ctx m0 st) {b : BitVec 64} {n : 
 
 /-- A sub-range of the buffer and one of the term are apart. -/
 theorem Facts.apart_bp {f : FormW} {t : TermW} {m0 : MachineData} (h : Facts f t m0) {o n o' n' : Nat}
-    (hon : o + n ≤ 7720) (hon' : o' + n' ≤ 32) (hn : 0 < n) (hn' : 0 < n') :
+    (hon : o + n ≤ 7912) (hon' : o' + n' ≤ 32) (hn : 0 < n) (hn' : 0 < n') :
     NativeRustcVm.Apart (bb m0 + BitVec.ofNat 64 o) n (pp m0 + BitVec.ofNat 64 o') n' := by
   have hb := h.bnat
   have hp := h.pnat
@@ -288,7 +288,7 @@ private theorem ew_copied {d d' : Mem 64} {b p : BitVec 64} {n o : Nat} {x : EW}
 
 omit [Host] in
 private theorem slotA {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0) {o n : Nat}
-    (h : o + n ≤ 7720) (hn : 0 < n) : OffStack m0 (bb m0 + BitVec.ofNat 64 o) n formBufAddTermStack :=
+    (h : o + n ≤ 7912) (hn : 0 < n) : OffStack m0 (bb m0 + BitVec.ofNat 64 o) n formBufAddTermStack :=
   offStack_sub hF.bo hF.bn h hn
 
 omit [Host] in
@@ -307,7 +307,7 @@ private theorem half_write [Labels] {m st : MachineData} {fb u : BitVec 64} {S :
 /-- A new monomial: copy the packed coefficient without assuming anything about padding bytes. -/
 theorem push (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {f : FormW} {t : TermW} {m0 : MachineData} (hF : Facts f t m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset)) (hc : Ctx m0 st.data)
-    (hlt : f.size < 241) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols)
+    (hlt : f.size < 247) (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols)
     (h19 : st.data.regs.X19 = f.size.toUInt64)
     (h20 : st.data.regs.X20.toBitVec = bb m0 + BitVec.ofNat 64 (8 + 32 * f.size))
     (h21 : st.data.regs.X21 = t.cols.size.toUInt64) : Eventually (step1 Host.exe) (Post f t m0) st := by
@@ -494,7 +494,7 @@ theorem push (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.
 
 /-- A missing monomial in a full buffer cannot be appended. -/
 theorem full (hp : Placed code k) {f : FormW} {t : TermW} {m0 : MachineData} {st : MachineState}
-    (hF : Facts f t m0) (hpc : st.pc = Host.addrOf (k + b11Offset)) (hc : Ctx m0 st.data) (hn : f.size = 241)
+    (hF : Facts f t m0) (hpc : st.pc = Host.addrOf (k + b11Offset)) (hc : Ctx m0 st.data) (hn : f.size = 247)
     (hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols) : Eventually (step1 Host.exe) (Post f t m0) st := by
   obtain ⟨hwf, hm⟩ := frame_match hF hc.frame
   obtain ⟨hres, hmem⟩ := after_eq run_b11 ▸ b11_restores
@@ -642,7 +642,7 @@ theorem next (hp : Placed code k) (hmc : Spec (Labels.label NativeRustcVmArm.Vm.
     rw [e8, ofNat_beq (w := 64) (by omega) (by omega)] at hpc3
     obtain ⟨hpa', hpb'⟩ := Arrays.pc_cond hpc3
     have hne : ∀ j (hj : j < f.size), f[j].cols ≠ t.cols := fun j hj ↦ hN.ne j (by omega)
-    by_cases hfull : f.size = 241
+    by_cases hfull : f.size = 247
     · refine Eventually.mono (full hp hF (pc_of (hpb' (by simpa using hfull)) rfl) hc2 hfull hne)
         fun _ h ↦ Or.inl h
     · refine Eventually.mono (push hp hmc hF ((hpa' (by simpa using hfull)).trans

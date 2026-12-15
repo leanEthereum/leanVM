@@ -95,7 +95,7 @@ public theorem b17_keeps : keepsRegs callS (after b17 callS) kept = true ∧
   decide +kernel
 
 public theorem b17_arg : ∀ i < 8,
-    findWrite 0 i (after b17 callS).mem = some (.ptr 1 330976, i) := by
+    findWrite 0 i (after b17 callS).mem = some (.ptr 1 336136, i) := by
   decide +kernel
 
 public theorem b25_restores : restores slots 144 (after b25 frameS) = true ∧

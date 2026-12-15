@@ -47,7 +47,7 @@ private theorem forms_kept (h : Pre L rows bl Fm SL m0) {d d' : DataMem}
   have hsz := hG.size
   exact NativeRustcVm.Tables.FormBufAt.of_same (hG.forms t ht s hsi)
     (he.sub (by
-      rw [formsBytes, nTables_eq_six, show formBufBytes = 7720 by decide]
+      rw [formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]
       have ht' : t < 6 := by simpa only [hsz, nTables_eq_six] using ht
       omega))
 

@@ -85,15 +85,15 @@ structure Facts (f other : FormW) (m0 : MachineData) : Prop where
   size : (reg m0 .rdx).toNat = other.size
   form : FormBufAt m0.dmem (bb m0) f
   terms : TermsAt m0.dmem (pp m0) other
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7720
-  bn : NativeRustcVm.NoWrap (bb m0) 7720
-  bo : NativeRustcVm.Apart (bb m0) 7720 (stackBelow m0 SS) (SS + 8)
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7912
+  bn : NativeRustcVm.NoWrap (bb m0) 7912
+  bo : NativeRustcVm.Apart (bb m0) 7912 (stackBelow m0 SS) (SS + 8)
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) (32 * other.size)
   pn : NativeRustcVm.NoWrap (pp m0) (32 * other.size)
   po : NativeRustcVm.Apart (pp m0) (32 * other.size) (stackBelow m0 SS) (SS + 8)
-  apart : NativeRustcVm.Apart (bb m0) 7720 (pp m0) (32 * other.size)
+  apart : NativeRustcVm.Apart (bb m0) 7912 (pp m0) (32 * other.size)
   wm : EWArgOk m0 (reg m0 .rcx) SS
-  wa : NativeRustcVm.Apart (bb m0) 7720 (reg m0 .rcx) 24
+  wa : NativeRustcVm.Apart (bb m0) 7912 (reg m0 .rcx) 24
 
 theorem Facts.of_pre {f other : FormW} {m0 : MachineData} (h : FormBufAddScaledPre f other m0) :
     Facts f other m0 := by
@@ -106,12 +106,12 @@ theorem Facts.of_pre {f other : FormW} {m0 : MachineData} (h : FormBufAddScaledP
 theorem Facts.not_stack {f other : FormW} {m0 : MachineData} (hF : Facts f other m0) (p : BitVec 64)
     (h : InRange (bb m0) formBufBytes p) : ¬InRange (stackBelow m0 SS) SS p := by
   have hbo := hF.bo
-  have hbn : (bb m0).toNat + 7720 ≤ 2 ^ 64 := hF.bn
+  have hbn : (bb m0).toNat + 7912 ≤ 2 ^ 64 := hF.bn
   have hsn := Transcript.stack_noWrap hF.stack
   unfold NativeRustcVm.NoWrap at hsn
   unfold NativeRustcVm.Apart at hbo
   intro h'
-  rw [show formBufBytes = 7720 from rfl, Sym.inRange_iff hbn] at h
+  rw [show formBufBytes = 7912 from rfl, Sym.inRange_iff hbn] at h
   rw [Sym.inRange_iff hsn] at h'
   omega
 
@@ -126,7 +126,7 @@ theorem Facts.term {f other : FormW} {m0 st : MachineData} (hF : Facts f other m
 
 /-- A form over bytes a change misses. -/
 theorem form_keep {d d' : Mem 64} {b : BitVec 64} {x : FormW} (h : FormBufAt d b x)
-    (hb : NativeRustcVm.NoWrap b 7720)
+    (hb : NativeRustcVm.NoWrap b 7912)
     (hs : ∀ p, InRange b formBufBytes p → d'.get? p = d.get? p) : FormBufAt d' b x :=
   FormBufAt.of_same h fun _ hj ↦ hs _ (Arrays.inRange_add hb hj)
 
@@ -445,7 +445,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     rw [Sym.inRange_iff hqn] at hp1
     rw [Sym.inRange_iff hsn] at hp2
     omega
-  have hbq : NativeRustcVm.Apart (bb m0) 7720 q 32 := by
+  have hbq : NativeRustcVm.Apart (bb m0) 7912 q 32 := by
     have ha := hF.apart
     unfold NativeRustcVm.Apart at ha ⊢
     rw [hq, NativeRustcVm.toNat_add_ofNat (by omega)]
@@ -466,8 +466,8 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmX64.Vm
     rw [hrxd, ← hv]
     exact NativeRustcVm.ewOf_congr fun j hj ↦ hm3.get?_mem0 hwf3 fun hw' ↦ hlocBelow j hj
       (Arrays.written_region0 rfl hwf3 (by decide) (after_eq run_b3 ▸ hw3) hw')
-  have hal : NativeRustcVm.Apart (bb m0) 7720 loc 24 := by
-    have h : NativeRustcVm.Apart (stackBelow m0 80) (80 + 8) (bb m0) 7720 :=
+  have hal : NativeRustcVm.Apart (bb m0) 7912 loc 24 := by
+    have h : NativeRustcVm.Apart (stackBelow m0 80) (80 + 8) (bb m0) 7912 :=
       Arrays.offStack_apart_frame hS h80 hF.bo
     unfold NativeRustcVm.Apart at h ⊢
     rw [hlocTo]

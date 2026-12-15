@@ -110,7 +110,7 @@ theorem columnKappas_spec (hp : Placed code k) :
     unfold natWords
     rw [NativeRustcVm.wordsAt_iff]
     intro c hc
-    have hc' : c < 201 := by simpa [columnKappas_size'] using hc
+    have hc' : c < 210 := by simpa [columnKappas_size'] using hc
     have := Match.wordAt_write hm' (r := 0) (o := 8 * c) rfl
       (by unfold kappasBytes columnCountW; omega) (hv c hc')
     rw [hval _ (srcOf_le c), ← kapF_eq, ← columnKappas_getD _ _ _ hc'] at this

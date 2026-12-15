@@ -4,7 +4,7 @@ public import NativeRustcVmArm.Bus.VerifyBusBalance.FrameCalls
 public import NativeRustcVmArm.Code.Vm.AccumulateSide.Names
 public import NativeVm.Math.Tables.Rows
 
-/-! Call the v8 accumulator with a separate scratch form, output, and input slices. -/
+/-! Call the accumulator with a separate scratch form, output, and input slices. -/
 
 namespace NativeRustcVmArm.Bus.VerifyBusBalance
 

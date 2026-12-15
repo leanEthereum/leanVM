@@ -29,16 +29,16 @@ variable [Labels] {a : Region} {s : TState} {inst rho : Array EW} {first claim :
 
 /-- The window-bit loops and the spill block do not change the outer loop's operands. -/
 theorem keep_turn (h : PreOk a s inst first claim rho m) {W : List Nat}
-    (hW : ∀ i ∈ W, i + 8 ≤ 120 ∨ 128 ≤ i ∧ i + 8 ≤ 144 ∨ 168 ≤ i ∧ i + 8 ≤ 208)
+    (hW : ∀ i ∈ W, i + 8 ≤ 128 ∨ 136 ≤ i ∧ i + 8 ≤ 152 ∨ 176 ≤ i ∧ i + 8 ≤ 208)
     (hs : SameOutside d.dmem d'.dmem (Changed m W)) {v : Nat} {value : EW}
     (ht : TurnWords m d v value) : TurnWords m d' v value := by
   have hlen : ∀ i ∈ W, i + 8 ≤ F + 8 := by
     intro i hi; have := hW i hi; change i + 8 ≤ 456; omega
-  exact ⟨keep_word h hs hlen (by decide) (fun i hi ↦ by have := hW i hi; change i+8 ≤ 120 ∨ 128 ≤ i; omega) ht.index,
+  exact ⟨keep_word h hs hlen (by decide) (fun i hi ↦ by have := hW i hi; change i+8 ≤ 128 ∨ 136 ≤ i; omega) ht.index,
     keep_word h hs hlen (by decide) (fun i hi ↦ by have := hW i hi; change i+8 ≤ 216 ∨ 224 ≤ i; omega) ht.next,
     keep_word h hs hlen (by decide) (fun i hi ↦ by have := hW i hi; change i+8 ≤ 208 ∨ 216 ≤ i; omega) ht.table,
-    keep_local_ew h hs hlen (o := 136) (by decide)
-      (fun i hi ↦ by have := hW i hi; change i+8 ≤ 144 ∨ 168 ≤ i; omega) ht.wordScale⟩
+    keep_local_ew h hs hlen (o := 144) (by decide)
+      (fun i hi ↦ by have := hW i hi; change i+8 ≤ 152 ∨ 176 ≤ i; omega) ht.wordScale⟩
 
 end
 
@@ -47,7 +47,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first
 
 /-- `b28`: read the second slot, length and shift; multiply by the word's saved scale. -/
 private theorem second_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 21) (hw : twoWindows v = true)
+    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 27) (hw : twoWindows v = true)
     (hpc : st.pc = Host.addrOf (k + b28Offset)) (hb : Body m st.data) (hr : reg st.data .rcx = tableA v)
     (hx : EWsAt st.data.dmem (slotsA m) xs.toList) (hxs : xs.size = 64)
     (hsPtr : frameWord m st.data 104 (slotsA m)) (hc : frameWord m st.data 48 (committedA m))
@@ -70,7 +70,7 @@ private theorem second_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a 
   have hbt := hb.frameBlock (o' := 0) h.stack hwf ht (by decide) (by decide +kernel)
   have hst := frame_stack_writes (W := [0]) hwf ht (by decide +kernel) (by decide)
   have hd : reg t.data .rdi = off (fbA m) 24 := ht.regs _ (.ptr 0 24) rfl
-  have hL : reg t.data .rsi = off (fbA m) 144 := ht.regs _ (.ptr 0 144) rfl
+  have hL : reg t.data .rsi = off (fbA m) 152 := ht.regs _ (.ptr 0 152) rfl
   have hR : reg t.data .rdx = off (slotsA m) (24 * (secondWindow v).slot) :=
     (ht.regs _ (indexed24 (.load 0 112 8) (.load 1 32 8)) rfl).trans (indexed24_eval (E := E) (load_frame hsPtr) hslot)
   have hxs' := keep_slots h (widen (stack_changed hst) (by decide)) hxs hx
@@ -90,19 +90,21 @@ private theorem second_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a 
     (stack_widen hst (by decide)).trans' (stack_widen hs (by decide))
   exact ⟨by simpa only [Nat.add_assoc, b28_next] using hu,
     ⟨hbu, hval, (hsv.1 .r14 rfl).trans ((ht.regs .r14 (.load 1 48 8) rfl).trans hlen),
-      (hsv.1 .rbx rfl).trans ((ht.regs .rbx (.load 1 56 8) rfl).trans hbit),
+      (hsv.1 .rbx rfl).trans ((ht.regs .rbx (.load 1 56 8) rfl).trans hbit), nofun,
       keep_word h (stack_changed hsAll) (by decide) (by decide) (by decide) hc⟩,
     keep_turn h (by decide) (stack_changed hsAll) hturn, hsAll, kept_trans (ht.kept hwf) hsv.2⟩
 
 /-- At the end of either the first or the second window the next outer turn is ready. -/
 public theorem second_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs row : Array EW} (hv : v < 21)
+    {st : MachineState} {v : Nat} {gamma : EW} {xs row : Array EW} (hv : v < 27)
     (hpc : st.pc = Host.addrOf (k + b27Offset)) (hb : Body m st.data)
     (hx : EWsAt st.data.dmem (slotsA m) xs.toList) (hxs : xs.size = 64)
     (hsPtr : frameWord m st.data 104 (slotsA m)) (hc : frameWord m st.data 48 (committedA m))
+    (hpack : frameWord m st.data 112 (off (oA m) 104))
     (hturn : TurnWords m st.data v (gamma * rho.getD v 0)) (hr : row.size = 64)
     (hrow : EWsAt st.data.dmem (committedA m) row.toList) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b17Offset) ∧ Body m u.data ∧ frameWord m u.data 208 (wnat (v + 1)) ∧
+      reg u.data .r15 = off (oA m) 104 ∧
       EWsAt u.data.dmem (committedA m) (if twoWindows v then advance gamma rho xs row v (secondWindow v) else row).toList ∧
       SameOutside st.data.dmem u.data.dmem (Changed m temporaries) ∧ Kept st.data.dmem u.data.dmem) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
@@ -114,13 +116,13 @@ public theorem second_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpe
   have hd : t.data.dmem = st.data.dmem := ht.dmem_eq hwf rfl
   have hunchanged : SameOutside st.data.dmem t.data.dmem (Changed m []) := by
     rw [hd]; exact fun _ _ ↦ rfl
-  have hi : E.load 0 120 8 = wnat v := load_frame hturn.index
+  have hi : E.load 0 128 8 = wnat v := load_frame hturn.index
   have htest := second_test v hv
   have hpt' : t.pc = (if !twoWindows v then Host.addrOf (k + b17Offset) else Host.addrOf (k + b28Offset)) := by
     have hl := label_of_infix hp b17_in_code (by rfl : b17.head? = some (.label label_12))
-    simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, BinOp.apply, low_W64, ext_W64, hi, BitVec.ult, htest, hl,
-      Nat.add_assoc, b27_next] at hpt
+    simp only [PcOk, SBool.eval, Sym.eval, hi, htest, hl, Nat.add_assoc, b27_next] at hpt
     exact hpt
+  have ht15 : reg t.data .r15 = off (oA m) 104 := (ht.regs _ (.load 0 120 8) rfl).trans (load_frame hpack)
   by_cases hw : twoWindows v = true
   · have hpt28 : t.pc = Host.addrOf (k + b28Offset) := by simpa only [hw, Bool.not_true, Bool.false_eq_true, ite_false] using hpt'
     have htRC : reg t.data .rcx = tableA v := (ht.regs _ (.load 0 208 8) rfl).trans (load_frame hturn.table)
@@ -130,7 +132,7 @@ public theorem second_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpe
     have hco' := keep_word h hunchanged (by decide) (by decide) (by decide) hc
     refine (second_scale hp hmul h hv hw hpt28 hbt htRC hx' hxs hsp' hco' htturn).bind
       fun u ⟨hpu, hu, hut, hus, huk⟩ ↦ ?_
-    refine (prepare hp h true (fun _ ↦ second_from v hv hw) (fun hh ↦ nomatch hh) hpu hu).bind
+    refine (prepare hp h true (fun _ ↦ second_from v hv hw) hpu hu).bind
       fun w ⟨hpw, hwi, hbit, hws, hwk⟩ ↦ ?_
     have hwstk : SameOutside st.data.dmem w.data.dmem (StackChanged m [0, 24, 32, 40, 64, 72, 80, 88]) := by
       rw [← hd]; exact (stack_widen hus (by decide)).trans' (stack_widen hws (by decide))
@@ -155,11 +157,13 @@ public theorem second_run (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpe
       exact row_ewsAt ((advance_size ..).trans hr) hyr
     have hs' := (stack_changed (stack_widen hwstk (by decide : ∀ i ∈ [0, 24, 32, 40, 64, 72, 80, 88], i ∈ temporaries))).trans'
       (widen hys (by decide))
-    exact ⟨hpz', hzB, by simpa only [frameWord, he] using hyNext, hzR, by rw [he]; exact hs',
+    have hz15 : reg z.data .r15 = off (oA m) 104 :=
+      (hz.regs _ (.load 0 120 8) rfl).trans (load_frame (keep_fixed h hs' (by decide) (by decide) hpack))
+    exact ⟨hpz', hzB, by simpa only [frameWord, he] using hyNext, hz15, hzR, by rw [he]; exact hs',
       by rw [he, ← hd]; exact kept_trans huk (kept_trans hwk hyk)⟩
   · have hw' : twoWindows v = false := Bool.eq_false_iff.mpr hw
     exact .done _ ⟨by simpa only [hw', Bool.not_false, ite_true] using hpt', hbt, (keep_turn h (by decide) hunchanged hturn).next,
-      by rw [hd, hw']; exact hrow, by rw [hd]; exact fun _ _ ↦ rfl,
+      ht15, by rw [hd, hw']; exact hrow, by rw [hd]; exact fun _ _ ↦ rfl,
       by rw [hd]; exact fun _ hh ↦ hh⟩
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows

@@ -16,17 +16,17 @@ open NativeRustcVmArm.Transcript (after)
 @[expose] public section
 
 def sFrame : SState := init [(7120, true)] (.ptr 0 0)
-def sClear : SState := init [(7120, true), (149912, false)] (.ptr 0 0)
-  [(.X19, .ptr 1 0), (.X24, .lit 46320), (.X25, .ptr 0 6808), (.X28, .lit 38600)]
-def sBody : SState := init [(7120, true), (149912, false)] (.ptr 0 0)
-def sAccPush : SState := init [(7120, true), (149912, false)] (.ptr 0 0)
-  [(.X24, .lit 142192), (.X25, .ptr 0 2952), (.X29, .ptr 0 6736)]
-def sAccPull : SState := init [(7120, true), (149912, false)] (.ptr 0 0)
+def sClear : SState := init [(7120, true), (153560, false)] (.ptr 0 0)
+  [(.X19, .ptr 1 0), (.X24, .lit 47472), (.X25, .ptr 0 6808), (.X28, .lit 39560)]
+def sBody : SState := init [(7120, true), (153560, false)] (.ptr 0 0)
+def sAccPush : SState := init [(7120, true), (153560, false)] (.ptr 0 0)
+  [(.X24, .lit 145648), (.X25, .ptr 0 2952), (.X29, .ptr 0 6736)]
+def sAccPull : SState := init [(7120, true), (153560, false)] (.ptr 0 0)
   [(.X24, .ptr 0 6736), (.X27, .ptr 0 3336)]
-def sFpPull : SState := init [(7120, true), (149912, false)] (.ptr 0 0) [(.X28, .ptr 0 6856)]
+def sFpPull : SState := init [(7120, true), (153560, false)] (.ptr 0 0) [(.X28, .ptr 0 6856)]
 def sCount := sBody
-def sPoint : SState := init [(7120, true), (149912, false)] (.ptr 0 0) [(.X23, .ptr 1 138960)]
-def sTotals : SState := init [(7120, true), (149912, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def sPoint : SState := init [(7120, true), (153560, false)] (.ptr 0 0) [(.X23, .ptr 1 142416)]
+def sTotals : SState := init [(7120, true), (153560, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 
@@ -73,7 +73,7 @@ abbrev copyWords (o src : Nat) : List (Nat × Sym) :=
 abbrev sideRegs : List XReg := [.X19, .X20, .X21, .X22, .X23]
 abbrev sideAtoms : List (XReg × Sym) := sideRegs.map fun r ↦ (r, .reg r)
 abbrev fpOutRegs : List (XReg × Sym) :=
-  [(.X24, .lit 142192), (.X25, .ptr 0 2952), (.X26, .reg .X0),
+  [(.X24, .lit 145648), (.X25, .ptr 0 2952), (.X26, .reg .X0),
    (.X28, .ptr 0 6856), (.X29, .ptr 0 6736)]
 
 @[expose] def FitsWrites (S : SState) (localMax : Nat) (busHi : Nat := 0) (busLo : Nat := 0) : Bool :=
@@ -85,10 +85,10 @@ abbrev sharedIv : List (Nat × Nat) := [(96, 2952), (2952, 5000), (6608, 6680), 
 @[expose] def MissFrame (S : SState) (ivs : List (Nat × Nat)) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 &&
       ivs.all (fun p ↦ decide (w.off + w.n ≤ p.1) || decide (p.2 ≤ w.off))) ||
-    (w.r != 0 && decide (w.off + w.n ≤ [7120,149912][w.r]?.getD 0))
+    (w.r != 0 && decide (w.off + w.n ≤ [7120,153560][w.r]?.getD 0))
 
 abbrev accRegs (side o ol : Nat) (it : NativeRustcVm.Data.Item) (nb : Nat) : List (XReg × Sym) :=
-  [(.X0, .ptr 0 o), (.X1, .reg .X19), (.X2, .bin .add .W64 (.reg .X19) (.lit 142192)),
+  [(.X0, .ptr 0 o), (.X1, .reg .X19), (.X2, .bin .add .W64 (.reg .X19) (.lit 145648)),
    (.X3, .lit side), (.X4, .label (NativeRustcVmArm.itemLabel it)), (.X5, .lit nb),
    (.X6, .reg .X20), (.X7, .ptr 0 ol)]
 abbrev accSlots (fp n w wn beta : Sym) (tree : Nat) : List (Nat × Sym) :=
@@ -108,11 +108,11 @@ abbrev a52 := after b52 sPoint
 abbrev a54 := after b54 sTotals
 
 -- All fields checked here concern the pinned instructions, not the contents of the inbound buffers.
-theorem cert44 : a44.sp = .ptr 0 0 ∧ FitsWrites a44 7024 138960 = true ∧
+theorem cert44 : a44.sp = .ptr 0 0 ∧ FitsWrites a44 7024 142416 = true ∧
     MissFrame a44 sharedIv = true ∧
     RegValues a44 (fpRegs ++ fpOutRegs ++ sideAtoms.tail) ∧
     WordValues a44 0 ([(0, .ptr 0 6856)] ++ oneWords 6808 ++ oneWords 6832 ++ oneWords 6856) ∧
-    WordValues a44 1 ((List.range 18).map fun j ↦ (7720 * j, .lit 0)) := by decide +kernel
+    WordValues a44 1 ((List.range 18).map fun j ↦ (7912 * j, .lit 0)) := by decide +kernel
 
 theorem cert45 : a45.sp = .ptr 0 0 ∧ FitsWrites a45 64 = true ∧
     RegValues a45 (accRegs 0 6704 96 .pushBlocks 55 ++ sideAtoms ++ [(.X24, .ptr 0 6736), (.X27, .ptr 0 3336)]) ∧
@@ -133,13 +133,13 @@ theorem cert50 : a50.sp = .ptr 0 0 ∧ FitsWrites a50 7024 = true ∧
     RegValues a50 (accRegs 2 6808 2000 .countBlocks 49 ++ sideAtoms) ∧
     WordValues a50 0 (accCountSlots ++ copyWords 6880 6712) := by decide +kernel
 
-theorem cert52 : a52.sp = .ptr 0 0 ∧ FitsWrites a52 7024 138968 138960 = true ∧
+theorem cert52 : a52.sp = .ptr 0 0 ∧ FitsWrites a52 7024 142424 142416 = true ∧
     MissFrame a52 (sharedIv ++ [(6680,6704),(6880,6904)]) = true ∧
-    RegValues a52 [(.X0,.ptr 1 138960),(.X1,.reg .X22),(.X2,.reg .X21)] ∧
-    WordValues a52 0 (copyWords 6904 6816) ∧ WordValues a52 1 [(138960,.lit 0)] := by decide +kernel
+    RegValues a52 [(.X0,.ptr 1 142416),(.X1,.reg .X22),(.X2,.reg .X21)] ∧
+    WordValues a52 0 (copyWords 6904 6816) ∧ WordValues a52 1 [(142416,.lit 0)] := by decide +kernel
 
-theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 0 140552 140480 = true ∧ RegValues a54 [(.X0,.lit 1)] ∧
-    WordValues a54 1 (copyWords 140480 6680 ++ copyWords 140504 6880 ++ copyWords 140528 6904) := by
+theorem cert54 : a54.sp = .ptr 0 0 ∧ FitsWrites a54 0 144008 143936 = true ∧ RegValues a54 [(.X0,.lit 1)] ∧
+    WordValues a54 1 (copyWords 143936 6680 ++ copyWords 143960 6880 ++ copyWords 143984 6904) := by
   decide +kernel
 
 end

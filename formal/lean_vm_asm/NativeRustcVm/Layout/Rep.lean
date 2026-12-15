@@ -13,9 +13,9 @@ the model's values (`NativeVm/Model/Layout.lean`, `Claims.lean`):
 | struct | bytes | fields | represents |
 |---|---|---|---|
 | `TermW` | `32` | `degree` `0`, `cols[2]` `2`, `coeff` `8` | `TermW` (`TermWAt`): the monomial's columns, at most two |
-| `FormBuf` | `7720` | `len` `0`, `terms[241]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
+| `FormBuf` | `7912` | `len` `0`, `terms[247]` `8` | `FormW` (`FormBufAt`), at most `formCap` terms |
 | `PlacementAt` | `24` | `present` `0`, `variable_count` `8`, `index` `16` | `Option Placement` (`PlacementWAt`) |
-| `LayoutW` | `4952` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[201]` `128` | `LayoutW` (`LayoutWAt`) |
+| `LayoutW` | `5168` | `log_memory` `0`, `log_bytecode` `8`, `stack_log` `16`, `stack_lanes` `24`, `table_log_heights[6]` `32`, `rows[6]` `80`, `placements[210]` `128` | `LayoutW` (`LayoutWAt`) |
 | `ColumnClaimW` | `904` | `column` `0`, `point: Buf<EW, 36>` `8`, `value` `880` | `ColumnClaimW` (`ColumnClaimAt`) |
 | `ClaimsW = Buf<ColumnClaimW, 160>` | `144648` | `len` `0`, `items` `8` | `Array ColumnClaimW` (`ClaimsWAt`) |
 | `EqClaimW` | `752` | `z: Buf<EW, 30>` `0`, `value` `728` | the stack claim `⟨.eq z, value⟩` (`EqClaimAt`) |
@@ -37,13 +37,13 @@ open NativeRustcVm.Transcript (off)
 /-- `TermW`'s bytes. -/
 def termBytes : Nat := 32
 /-- `FORM_CAP`: the most terms of a `FormBuf`. -/
-def formCap : Nat := 241
+def formCap : Nat := 247
 /-- `FormBuf`'s bytes. -/
 def formBufBytes : Nat := 8 + termBytes * formCap
 /-- `PlacementAt`'s bytes. -/
 def placementBytes : Nat := 24
 /-- `COLUMN_COUNT`. -/
-def columnCountW : Nat := 201
+def columnCountW : Nat := 210
 /-- `LayoutW`'s bytes. -/
 def layoutBytes : Nat := 128 + placementBytes * columnCountW
 /-- `POINT_CAP`: a column claim's point. -/
@@ -61,8 +61,8 @@ def stackCap : Nat := 30
 /-- `EqClaimW`'s bytes. -/
 def eqClaimBytes : Nat := 8 + 24 * stackCap + 24
 
-theorem formBufBytes_eq : formBufBytes = 7720 := rfl
-theorem layoutBytes_eq : layoutBytes = 4952 := rfl
+theorem formBufBytes_eq : formBufBytes = 7912 := rfl
+theorem layoutBytes_eq : layoutBytes = 5168 := rfl
 theorem claimsBytes_eq : claimsBytes = 144648 := rfl
 
 /-- The model's `columnCount` is `COLUMN_COUNT`. -/

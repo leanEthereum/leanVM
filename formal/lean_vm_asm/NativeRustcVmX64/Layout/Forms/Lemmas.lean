@@ -116,7 +116,7 @@ theorem FormBufAt.modify {d d' : Mem 64} {b : BitVec 64} {f : FormW} {i : Nat} (
     FormBufAt d' b (f.modify i g) := by
   have hle := h.len_le
   unfold formCap at hle
-  have hN' : NoWrap b 7720 := hN
+  have hN' : NoWrap b 7912 := hN
   refine ⟨by rw [Array.size_modify]; exact h.len_le, ?_, fun j hj ↦ ?_⟩
   · rw [Array.size_modify]
     exact WordAt.of_same h.len (by

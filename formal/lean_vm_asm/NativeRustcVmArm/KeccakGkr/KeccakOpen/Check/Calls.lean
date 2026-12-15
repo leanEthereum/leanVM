@@ -19,7 +19,7 @@ set_option linter.concreteInstances false
 
 def frameS : SState := init [(F, true)] (.ptr 0 0)
 def claimS : SState := init [(F, true), (claimBytes, false)] (.ptr 0 0) [] [] [] [(.load 0 136 8, 1, 0)]
-def readyRegs : List XReg := [.X19, .X21, .X22, .X23]
+def readyRegs : List XReg := [.X19, .X23, .X25]
 
 end
 
@@ -60,14 +60,15 @@ theorem readyMove {st st' : MachineData} (h : Ready m gamma value st)
     (hm : st'.dmem = st.dmem) (hr : ∀ r ∈ readyRegs, st'.regs.getXReg r = st.regs.getXReg r) :
     Ready m gamma value st' := by
   refine ⟨(congrArg UInt64.toBitVec (hr .X19 (by simp [readyRegs]))).trans h.x19,
-    (hr .X21 (by simp [readyRegs])).trans h.x21,
-    (congrArg UInt64.toBitVec (hr .X22 (by simp [readyRegs]))).trans h.x22,
-    (congrArg UInt64.toBitVec (hr .X23 (by simp [readyRegs]))).trans h.x23, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    (congrArg UInt64.toBitVec (hr .X23 (by simp [readyRegs]))).trans h.x23,
+    (congrArg UInt64.toBitVec (hr .X25 (by simp [readyRegs]))).trans h.x25,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hm]; exact h.w8
   · rw [hm]; exact h.w16
   · rw [hm]; exact h.w24
   · rw [hm]; exact h.w32
   · rw [hm]; exact h.w40
+  · rw [hm]; exact h.w48
   · rw [hm]; exact h.w96
   · rw [hm]; exact h.w128
   · rw [hm]; exact h.w136

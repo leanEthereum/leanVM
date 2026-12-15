@@ -30,7 +30,7 @@ theorem keccakOpen_spec [Host] {k : Nat} (hp : Placed code k)
   refine slices_run hp h hrs pc D fun st t p sl value pc rd hrun ↦ ?_
   have P : RowStart a m0 t p sl (challenge s) value st.data :=
     ⟨rd.body, rd.out, rd.ts, rd.pointSize, rd.words.instPtr, rd.words.claimPtr, rd.words.firstPtr,
-      rd.words.gammaAt, rd.x19, rd.x20, rd.x21, rd.x22, rd.x23, rd.x26, congrArg UInt64.toBitVec rd.x29⟩
+      rd.words.gammaAt, rd.x19, rd.x20, rd.x21, rd.x22, rd.x23, rd.x25, congrArg UInt64.toBitVec rd.x29⟩
   refine (rows_run hp h hek hsw pc P).bind fun _ ⟨pc, W⟩ ↦ ?_
   have hn : inst.size = m0.regs.X2.toNat := h.2.2.2.2.1
   have hslots : (slotKernel inst.size p).size = 64 := by

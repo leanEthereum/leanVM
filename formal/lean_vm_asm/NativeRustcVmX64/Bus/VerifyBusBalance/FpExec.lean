@@ -17,7 +17,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.VerifyBusBalance
 
 /-- The body, with the bus address loaded from the frame's spill at `96`. -/
 def fpBusS : SState :=
-  init [7128, 149912] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
+  init [7128, 153560] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
 
 end
 
@@ -31,9 +31,9 @@ public theorem fpExit39 : exec b39 fpBusS =
     some (after b39 fpBusS, .call NativeRustcVmX64.Vm.IndexMleFrom.entryLabel) :=
   fpStage39.trans (by rw [after_eq fpStage39])
 
-public theorem fpOk39 : Mid 80 (after b39 fpBusS) ∧ W01 80 136 142168 142192 (after b39 fpBusS) ∧
+public theorem fpOk39 : Mid 80 (after b39 fpBusS) ∧ W01 80 136 145624 145648 (after b39 fpBusS) ∧
     Wrote 0 [(112, .lit 2), (120, .lit 0), (128, .lit 0)] (after b39 fpBusS) ∧
-    Wrote 1 [(142168, .load 0 1952 8), (142176, .load 0 1960 8), (142184, .load 0 1968 8)]
+    Wrote 1 [(145624, .load 0 1952 8), (145632, .load 0 1960 8), (145640, .load 0 1968 8)]
       (after b39 fpBusS) ∧
     (after b39 fpBusS).reg .rdi = some (.ptr 0 2096) ∧
     (after b39 fpBusS).reg .rsi = some (.ptr 0 112) ∧

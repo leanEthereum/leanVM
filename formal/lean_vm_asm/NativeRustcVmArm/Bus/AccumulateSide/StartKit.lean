@@ -79,7 +79,7 @@ theorem keep_forms [Labels] {m0 : MachineData} {L : LayoutW} {rows : Array Nat}
   have hr := hG.row_size t ht
   have ht' : t < 6 := by simpa only [hG.size, nTables_eq_six] using ht
   exact NativeRustcVm.Tables.FormBufAt.of_same (hG.forms t ht s hsi)
-    (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = 7720 by decide]; omega))
+    (he.sub (by rw [formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]; omega))
 
 /-- Confine framework block writes to the entry's stack. -/
 theorem frameworkWrites [Labels] {m0 m m' : MachineData} {A : Nat}

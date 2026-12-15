@@ -45,14 +45,14 @@ variable [Host] {L : LayoutW} {rows : Array Nat} {bl : List NativeRustcVm.Data.B
 private theorem slot_bound (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     formBufBytes*(3*o+(reg m0 .rcx).toNat) + formBufBytes ≤ formsBytes := by
   have := h.side
-  simp only [show formBufBytes = 7720 from rfl, show formsBytes = 138960 by decide +kernel]
+  simp only [show formBufBytes = 7912 from rfl, show formsBytes = 142416 by decide +kernel]
   omega
 
 theorem table_terms_ok (h : Pre L rows bl Fm SL m0) {m : MachineData} {V D} {Nc g : Nat}
-    (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ 241) :
+    (hs : St m0 (outs m0) V D 0 m) (hle : F+Nc ≤ N) (hg : g ≤ 247) :
     InOk m (off (reg m0 .rdx) 8) (termBytes*g) Nc :=
-  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 7712) (by decide) (by decide))
-    (by change 32*g ≤ 7712; omega))
+  hs.inOk h hle (table_in_prefix (table_in_slice h.scratchOk (l := 7904) (by decide) (by decide))
+    (by change 32*g ≤ 7904; omega))
 
 /-- **`b17` and `b18`**: update the form for this owner and side. -/
 theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
@@ -98,28 +98,28 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (infix_of b17_in_code (by simp [b17]) hp) run_b17 (fun _ _ ↦ rfl) hs.fr hs.same
     (hs.hd.reg0 (by decide) rfl) (by decide) hwf hm (by decide) (by decide)
     (D' := D) (by decide) (by decide +kernel) fun st hm' hpc hs' hc ↦ ?_
-  have hlen : g.size ≤ 241 := hfb.len_le
+  have hlen : g.size ≤ 247 := hfb.len_le
   have hnum : e.load 2 0 8 = BitVec.ofNat 64 g.size :=
     load_ofMachine (r := 2) (o := 0) (vs := fun _ ↦ 0) (ret := ret) (w := g.size.toUInt64) rfl
       (by simpa only [off_zero] using hfb.len)
-  have hsmall : CmpOp.apply .ult .W64 (e.load 2 0 8) 242#64 = true := by
-    change (e.load 2 0 8).ult 242#64 = true
+  have hsmall : CmpOp.apply .ult .W64 (e.load 2 0 8) 248#64 = true := by
+    change (e.load 2 0 8).ult 248#64 = true
     rw [hnum]; simp only [BitVec.ult, table_u64 (by omega : g.size < 2^64), decide_eq_true_eq]
     exact Nat.lt_succ_of_le hlen
-  have elen : (Sym.ite (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 242))) (.lit 0) (.load 2 0 8)).eval e =
+  have elen : (Sym.ite (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 248))) (.lit 0) (.load 2 0 8)).eval e =
       BitVec.ofNat 64 g.size := by
-    change (if !CmpOp.apply .ult .W64 (e.load 2 0 8) 242#64 then 0#64 else e.load 2 0 8) = _
+    change (if !CmpOp.apply .ult .W64 (e.load 2 0 8) 248#64 then 0#64 else e.load 2 0 8) = _
     rw [hsmall]; exact hnum
-  have eterms : (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 242)) (Lw 152) (.lit 8)).eval e =
+  have eterms : (Sym.ite (.cmp .ult .W64 (.load 2 0 8) (.lit 248)) (Lw 152) (.lit 8)).eval e =
       off (reg m0 .rdx) 8 := by
-    change (if CmpOp.apply .ult .W64 (e.load 2 0 8) 242#64 then e.load 0 160 8 else 8#64) = _
+    change (if CmpOp.apply .ult .W64 (e.load 2 0 8) 248#64 then e.load 0 160 8 else 8#64) = _
     rw [hsmall]; exact table_load hs.hd (o := 152) (i := 8) (by decide)
   have edi : reg st.data .rdi = p := by
     change st.data.regs.get64 .rdi = _
     rw [hm'.regs .rdi _ rfl]
-    change BinOp.apply .add .W64 (e.load 0 144 8) (BinOp.apply .mul .W64 (e.regs .r14) 23160#64) = p
+    change BinOp.apply .add .W64 (e.load 0 144 8) (BinOp.apply .mul .W64 (e.regs .r14) 23736#64) = p
     rw [table_add64, table_mul64, eo, table_load hs.hd (o := 136) (i := 6) (by decide), ← BitVec.ofNat_mul]
-    rw [Nat.mul_comm o 23160]
+    rw [Nat.mul_comm o 23736]
     exact table_slot (reg m0 .rsi) o s
   have ecx : reg st.data .rcx = localAt m0 208 :=
     (hm'.regs .rcx _ rfl).trans (hs.hd.reg (r := .rcx) (i := 16) (by decide))
@@ -158,9 +158,9 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
   have hap : Apart p formBufBytes (off (reg m0 .rdx) 8) (termBytes*g.size) := by
     have hb : Apart (reg m0 .rdx) formBufBytes p formBufBytes :=
       apart_sub (Apart.symm' h.formsScratch) h.forms_nw (slot_bound h ho) (by decide)
-    have hb' : Apart p formBufBytes (off (reg m0 .rdx) 8) 7712 :=
-      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 7712) (by decide) (by decide)
-    have hlen' : termBytes*g.size ≤ 7712 := by change 32*g.size ≤ 7712; omega
+    have hb' : Apart p formBufBytes (off (reg m0 .rdx) 8) 7904 :=
+      apart_sub (Apart.symm' hb) h.scratchOk.1.2 (o := 8) (l := 7904) (by decide) (by decide)
+    have hlen' : termBytes*g.size ≤ 7904 := by change 32*g.size ≤ 7904; omega
     exact hb'.imp id (fun h ↦ by omega)
   have hPre : FormBufAddScaledPre f g st.data := by
     refine ⟨hsc.stackOk h le_as, edx, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

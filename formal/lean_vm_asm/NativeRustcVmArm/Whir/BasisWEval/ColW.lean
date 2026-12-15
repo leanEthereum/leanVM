@@ -20,7 +20,7 @@ variable {m0 : MachineData} {ba : BasisAddrs} {b : BasisW} {v : Vals} [Host] {k 
 
 omit [Host] in
 /-- The areas `b15` reads, pairwise apart. -/
-theorem b15_apart (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) {c : Nat} (hc : c < 201) :
+theorem b15_apart (h : In m0 ba b v) {i : Nat} (hi : i < v.cs.size) {c : Nat} (hc : c < 210) :
     [(base m0 320, 320), (cA ba i, 904), (pA ba c, 24), (ba.layout, 24)].Pairwise
       fun e e' ↦ Apart e.1 e.2 e'.1 e'.2 := by
   have hL := h.layoutIn

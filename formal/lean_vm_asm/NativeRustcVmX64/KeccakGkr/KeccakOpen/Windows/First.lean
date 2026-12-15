@@ -24,42 +24,42 @@ structure EntryRegs (m d : MachineData) (v : Nat) : Prop where
 
 structure WordScale (m d : MachineData) (v : Nat) (value : EW) : Prop where
   body : Body m d
-  index : frameWord m d 112 (wnat v)
+  index : frameWord m d 120 (wnat v)
   rbx : reg d .rbx = wnat (64 * v)
   slots : reg d .r12 = slotsA m
-  valueAt : EWAt d.dmem (off (fbA m) 144) value
+  valueAt : EWAt d.dmem (off (fbA m) 152) value
 
 structure TurnWords [Labels] (m d : MachineData) (v : Nat) (value : EW) : Prop where
-  index : frameWord m d 112 (wnat v)
+  index : frameWord m d 120 (wnat v)
   next : frameWord m d 208 (wnat (v + 1))
   table : frameWord m d 200 (tableA v)
-  wordScale : EWAt d.dmem (off (fbA m) 144) value
+  wordScale : EWAt d.dmem (off (fbA m) 152) value
 
 end
 
-private theorem shl6 : ∀ v < 21, BinOp.apply .shl .W64 (wnat v) 6#64 = wnat (64 * v) := by decide +kernel
+private theorem shl6 : ∀ v < 27, BinOp.apply .shl .W64 (wnat v) 6#64 = wnat (64 * v) := by decide +kernel
 
 variable [Host] {k : Nat} {a : Region} {s : TState} {inst rho : Array EW} {first claim : KeccakClaimW}
   {m : MachineData}
 
 /-- `b18`: multiply the selected input weight by gamma using pointers to both cubic operands. -/
 private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} (hv : v < 21) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} {gamma : EW} (hv : v < 27) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (hg : EWAt st.data.dmem (off (fbA m) 256) gamma) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b19Offset) ∧ WordScale m u.data v (gamma * rho.getD v 0) ∧
-      SameOutside st.data.dmem u.data.dmem (StackChanged m [0, 120, 144, 152, 160]) ∧ Kept st.data.dmem u.data.dmem) st := by
+      SameOutside st.data.dmem u.data.dmem (StackChanged m [0, 128, 152, 160, 168]) ∧ Kept st.data.dmem u.data.dmem) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) (Host.addrOf (k + b18Offset + b18.length)).toBitVec
   have hwf : E.WF := frame_only_wf h.stack hb.fr.kept
   have hm : Match E frameS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial trivial
   refine exec_at (infix_of b18_in_code (by simp [b18]) hp) e18 hwf (fun _ _ ↦ rfl) hpc hm fun t ht hpt ↦ ?_
   have hbt := hb.frameBlock (o' := 0) h.stack hwf ht (by decide) (by decide +kernel)
-  have hst := frame_stack_writes (W := [0, 120]) hwf ht (by decide +kernel) (by decide)
-  have hi : frameWord m t.data 112 (wnat v) := by
-    have hx := wordAt_write ht (r := 0) (o := 120) (v := .reg .rax) rfl (by decide) (by decide +kernel)
-    change frameWord m t.data 112 (reg st.data .rax) at hx
+  have hst := frame_stack_writes (W := [0, 128]) hwf ht (by decide +kernel) (by decide)
+  have hi : frameWord m t.data 120 (wnat v) := by
+    have hx := wordAt_write ht (r := 0) (o := 128) (v := .reg .rax) rfl (by decide) (by decide +kernel)
+    change frameWord m t.data 120 (reg st.data .rax) at hx
     rwa [hr.rax] at hx
-  have hd : reg t.data .rdi = off (fbA m) 144 := ht.regs _ (.ptr 0 144) rfl
+  have hd : reg t.data .rdi = off (fbA m) 152 := ht.regs _ (.ptr 0 152) rfl
   have hl : reg t.data .rsi = off (fbA m) 256 := ht.regs _ (.ptr 0 256) rfl
   have hR : reg t.data .rdx = off (inputWeightsA m) (24 * v) :=
     (ht.regs _ (indexed24 (.reg .r14) (.reg .rax)) rfl).trans (indexed24_eval (E := E) hr.r14 hr.rax)
@@ -69,13 +69,13 @@ private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
   have hw' : EWAt t.data.dmem (off (inputWeightsA m) (24 * v)) (rho.getD v 0) :=
     ewsAt_getD (weights_kept h hbt) (by rw [h.inputSize, wordCount]; exact hv)
   refine (mul_into h hmul hpt hbt (left := gamma) (right := rho.getD v 0)
-    (by decide) (by decide) (W := [144, 152, 160]) (by decide) hd
+    (by decide) (by decide) (W := [152, 160, 168]) (by decide) hd
     (by rw [hl]; exact mul_local h hbt (by decide) (by decide))
-    (by rw [hR]; exact mul_external h hbt (weights_ok h) ha (o := 24 * v) (by change 24 * v + 24 ≤ 504; omega))
+    (by rw [hR]; exact mul_external h hbt (weights_ok h) ha (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 27; omega))
     (by rw [hl]; exact hg') (by rw [hR]; exact hw')).mono fun u ⟨hu, hbu, hval, hs, hsv⟩ ↦ ?_
   have eB : reg t.data .rbx = wnat (64 * v) := (ht.regs _ (.bin .shl .W64 (.reg .rax) (.lit 6)) rfl).trans
     ((congrArg (fun x ↦ BinOp.apply .shl .W64 x 6#64) hr.rax).trans (shl6 v hv))
-  have hchg : SameOutside st.data.dmem u.data.dmem (StackChanged m [0, 120, 144, 152, 160]) :=
+  have hchg : SameOutside st.data.dmem u.data.dmem (StackChanged m [0, 128, 152, 160, 168]) :=
     (stack_widen hst (by decide)).trans' (stack_widen hs (by decide))
   exact ⟨by simpa only [Nat.add_assoc, b18_next] using hu,
     ⟨hbu, keep_word h (stack_changed hs) (by decide) (by decide) (by decide) hi, (hsv.1 .rbx rfl).trans eB,
@@ -83,7 +83,7 @@ private theorem word_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
     hchg, kept_trans (ht.kept hwf) hsv.2⟩
 
 private theorem bounds (hp : Placed code k) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v < 21) (hpc : st.pc = Host.addrOf (k + b19Offset)) (hb : Body m st.data)
+    {st : MachineState} {v : Nat} (hv : v < 27) (hpc : st.pc = Host.addrOf (k + b19Offset)) (hb : Body m st.data)
     (hbx : reg st.data .rbx = wnat (64 * v)) (h12 : reg st.data .r12 = slotsA m) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b21Offset) ∧ Body m u.data ∧ u.data.dmem = st.data.dmem ∧
       reg u.data .rax = wnat (firstWindow v).fromBit ∧ reg u.data .rbx = wnat (firstWindow v).len ∧
@@ -144,7 +144,7 @@ private theorem bounds (hp : Placed code k) (h : PreOk a s inst first claim rho 
 
 /-- Scale the first window and save the table record and the index of the next word. -/
 public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 21) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} {gamma : EW} {xs : Array EW} (hv : v < 27) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (hg : EWAt st.data.dmem (off (fbA m) 256) gamma)
     (hx : EWsAt st.data.dmem (slotsA m) xs.toList) (hxs : xs.size = 64) (hc : frameWord m st.data 48 (committedA m)) :
     WinRun (fun u ↦ u.pc = Host.addrOf (k + b22Offset) ∧
@@ -159,7 +159,7 @@ public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hbw.fr.rsp_eval, trivial⟩ trivial trivial ⟨by
       change inputWindowsRegion.addr + reg w.data .rdx = tableA v + 0#64
       rw [hdx, BitVec.add_zero], trivial⟩
-  have hix : frameWord m w.data 112 (wnat v) := by
+  have hix : frameWord m w.data 120 (wnat v) := by
     simpa only [frameWord, hd] using hu.index
   have hslots : E.load 1 0 8 = wnat (firstWindow v).slot := by
     have h0 := table_word (j := 0) (windows_kept h hbw) hv (by simp [windowWords])
@@ -174,17 +174,17 @@ public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
   have hst := hst0.trans' (stack_widen htS (by decide))
   have hslot := (wnd_fit v hv).1.1
   have hd' : reg t.data .rdi = off (fbA m) 24 := ht.regs _ (.ptr 0 24) rfl
-  have hl : reg t.data .rsi = off (fbA m) 144 := ht.regs _ (.ptr 0 144) rfl
+  have hl : reg t.data .rsi = off (fbA m) 152 := ht.regs _ (.ptr 0 152) rfl
   have hR : reg t.data .rdx = off (slotsA m) (24 * (firstWindow v).slot) :=
     (ht.regs _ (indexed24 (.reg .r12) (.load 1 0 8)) rfl).trans (indexed24_eval (E := E) h12 hslots)
   have ht14 : reg t.data .r14 = cell m (firstWindow v).fromBit :=
     (ht.regs _ (indexed24 (.load 0 56 8) (.reg .rax)) rfl).trans (indexed24_eval (E := E) (load_frame hc') hfrom)
   have htix := keep_word h (stack_changed htS) (by decide) (by decide) (by decide) hix
-  have eqNext : (Sym.bin .add .W64 (.load 0 120 8) (.lit 1)).eval E = wnat (v + 1) := by
-    change E.load 0 120 8 + 1#64 = _
+  have eqNext : (Sym.bin .add .W64 (.load 0 128 8) (.lit 1)).eval E = wnat (v + 1) := by
+    change E.load 0 128 8 + 1#64 = _
     rw [load_frame hix, add_ofNat']
   have hn : frameWord m t.data 208 (wnat (v + 1)) := by
-    have hh := wordAt_write ht (r := 0) (o := 216) (v := .bin .add .W64 (.load 0 120 8) (.lit 1)) rfl (by decide) (by decide +kernel)
+    have hh := wordAt_write ht (r := 0) (o := 216) (v := .bin .add .W64 (.load 0 128 8) (.lit 1)) rfl (by decide) (by decide +kernel)
     rwa [eqNext] at hh
   have eqTable : (Sym.bin .add .W64 (.label tableLabel) (.reg .rdx)).eval E = tableA v := by
     change inputWindowsRegion.addr + reg w.data .rdx = _
@@ -195,8 +195,11 @@ public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
   have hxt := keep_slots h (stack_changed hst) hxs hx
   have hval : EWAt t.data.dmem (off (slotsA m) (24 * (firstWindow v).slot)) (xs.getD (firstWindow v).slot 0) :=
     ewsAt_getD hxt (by rw [hxs]; exact hslot)
-  have hgam0 : EWAt w.data.dmem (off (fbA m) 144) (gamma * rho.getD v 0) := hd.symm ▸ hu.valueAt
-  have hgam := keep_local_ew h (stack_changed htS) (by decide) (o := 136) (by decide) (by decide) hgam0
+  have hgam0 : EWAt w.data.dmem (off (fbA m) 152) (gamma * rho.getD v 0) := hd.symm ▸ hu.valueAt
+  have hgam := keep_local_ew h (stack_changed htS) (by decide) (o := 144) (by decide) (by decide) hgam0
+  have hbit : E.load 1 24 8 = wnat (firstWindow v).toBit :=
+    (load_of_wordAt (table_word (j := 3) (windows_kept h hbw) hv (by simp [windowWords]))).trans rfl
+  have ht15 : reg t.data .r15 = wnat (firstWindow v).toBit := (ht.regs _ (.load 1 24 8) rfl).trans hbit
   have hApart := Areas.apart_stack h.areas (show eqR m ∈ openWrites m from
     by simp [openWrites, ewsRegion, NativeVm.Math.Keccak.qkeccakSlotBits_eq])
   have hlenSlot : 24 * (firstWindow v).slot + 24 ≤ 1536 := by omega
@@ -210,11 +213,12 @@ public theorem first_scale (hp : Placed code k) (hmul : MulSpec) (h : PreOk a s 
   have hz' := stack_changed hz
   have hdK : Kept u.data.dmem w.data.dmem := by rw [hd]; exact fun _ hh ↦ hh
   exact ⟨by simpa only [Nat.add_assoc, b21_next] using hpz,
-    ⟨hbz, hprod, (hsv.1 .r14 rfl).trans ht14, (hsv.1 .rbx rfl).trans ((ht.regs .rbx (.reg .rbx) rfl).trans hlen), hcomm⟩,
+    ⟨hbz, hprod, (hsv.1 .r14 rfl).trans ht14, (hsv.1 .rbx rfl).trans ((ht.regs .rbx (.reg .rbx) rfl).trans hlen),
+      fun _ ↦ (hsv.1 .r15 rfl).trans ht15, hcomm⟩,
     ⟨keep_word h hz' (by decide) (by decide) (by decide) htix,
       keep_word h hz' (by decide) (by decide) (by decide) hn,
       keep_word h hz' (by decide) (by decide) (by decide) htab,
-      keep_local_ew h hz' (by decide) (o := 136) (by decide) (by decide) hgam⟩,
+      keep_local_ew h hz' (by decide) (o := 144) (by decide) (by decide) hgam⟩,
     hsAll, kept_trans hk (kept_trans hdK (kept_trans (ht.kept hwf) hsv.2))⟩
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows

@@ -87,17 +87,17 @@ structure Facts (f other : FormW) (m0 : MachineData) : Prop where
   size : m0.regs.X2.toNat = other.size
   form : FormBufAt m0.dmem (bb m0) f
   terms : TermsAt m0.dmem (pp m0) other
-  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7720
-  bn : NativeRustcVm.NoWrap (bb m0) 7720
-  bo : NativeRustcVm.Apart (bb m0) 7720 (stackBelow m0 SS) SS
+  bm : NativeRustcVm.Mapped m0.dmem (bb m0) 7912
+  bn : NativeRustcVm.NoWrap (bb m0) 7912
+  bo : NativeRustcVm.Apart (bb m0) 7912 (stackBelow m0 SS) SS
   pm : NativeRustcVm.Mapped m0.dmem (pp m0) (32 * other.size)
   pn : NativeRustcVm.NoWrap (pp m0) (32 * other.size)
   po : NativeRustcVm.Apart (pp m0) (32 * other.size) (stackBelow m0 SS) SS
-  apart : NativeRustcVm.Apart (bb m0) 7720 (pp m0) (32 * other.size)
+  apart : NativeRustcVm.Apart (bb m0) 7912 (pp m0) (32 * other.size)
   wm : NativeRustcVm.Mapped m0.dmem m0.regs.X3.toBitVec 24
   wn : NativeRustcVm.NoWrap m0.regs.X3.toBitVec 24
   wo : OffStack m0 m0.regs.X3.toBitVec 24 SS
-  wa : NativeRustcVm.Apart (bb m0) 7720 m0.regs.X3.toBitVec 24
+  wa : NativeRustcVm.Apart (bb m0) 7912 m0.regs.X3.toBitVec 24
 
 theorem Facts.of_pre {f other : FormW} {m0 : MachineData} (h : FormBufAddScaledPre f other m0) :
     Facts f other m0 := by
@@ -247,7 +247,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Labels.label NativeRustcVmArm.Vm
     unfold NativeRustcVm.Apart at hA ⊢
     unfold q
     rw [toNat_add_ofNat (a := pp m0) (i := 32 * i) (by omega)]
-    show (bb m0).toNat + 7720 ≤ (pp m0).toNat + 32 * i ∨ _
+    show (bb m0).toNat + 7912 ≤ (pp m0).toNat + 32 * i ∨ _
     omega
   obtain ⟨hwf, hm⟩ := hI.body.exit_match hS hFr (by decide)
   refine exec_at (infix_of b2_in_code (by simp [b2]) hp) run_b2 hwf hpc hm fun st1 hm1 hpc1 ↦ ?_

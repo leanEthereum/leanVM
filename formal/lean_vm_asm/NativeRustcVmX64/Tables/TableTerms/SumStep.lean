@@ -55,50 +55,58 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   let o' := acc.2.2.push (ptI heights m0 i, xs)
   let acc' : Acc := (cursorAt (i + 1), f', o')
   have cr := cursor_le hi
-  have w56 : (Sym.load 0 56 8).eval env = wA m0 + BitVec.ofNat 64 (24 * i) :=
-    ld0 (H.fw (56, .ofBitVec (wA m0 + BitVec.ofNat 64 (24 * i))) (by simp [consW, loopW, baseW, walks]))
-  have w104 : (Sym.load 0 104 8).eval env = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i) :=
-    ld0 (H.fw (104, .ofBitVec ((Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i))) (by simp [consW, saveTab]))
-  have w112 : (Sym.load 0 112 8).eval env = BitVec.ofNat 64 (tb i).nConstraints :=
-    ld0 (H.fw (112, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)) (by simp [consW, saveCounts]))
-  have w120 : (Sym.load 0 120 8).eval env = BitVec.ofNat 64 (cursorAt i) :=
-    ld0 (H.fw (120, .ofBitVec (BitVec.ofNat 64 (cursorAt i))) (by simp [consW, saveCounts]))
+  have w120 : (Sym.load 0 120 8).eval env = BitVec.ofNat 64 (16 + 40 * i) :=
+    ld0 (H.fw (120, .ofBitVec (BitVec.ofNat 64 (16 + 40 * i))) (by simp [saveTab]))
+  have w128 : (Sym.load 0 128 8).eval env = BitVec.ofNat 64 (tb i).nConstraints :=
+    ld0 (H.fw (128, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)) (by simp [saveCounts]))
+  have w136 : (Sym.load 0 136 8).eval env = BitVec.ofNat 64 (cursorAt i) :=
+    ld0 (H.fw (136, .ofBitVec (BitVec.ofNat 64 (cursorAt i))) (by simp [saveCounts]))
+  have w48 : (Sym.load 0 48 8).eval env = fR m0 i + 15832#64 :=
+    ld0 (H.fw (48, .ofBitVec (fR m0 i + 15832#64)) (by simp))
   have fw : FW m0 st.data (cws m0 ++ walks m0 (i + 1)) := by
-    apply FW.append (fw_block hwf hm' (writesIn_of_mid mid) (by simp [cws]) (by change missO S13 [40, 64, 72, 80, 88, 96] = true; decide +kernel)
-      (L := cws m0) (fun p hp ↦ H.fw p (by simp [consW, loopW, baseW, hp])))
+    apply FW.append (fw_block hwf hm' (writesIn_of_mid mid) (by simp [cws]) (by change missO S13 [40, 80, 88, 96, 104, 112] = true; decide +kernel)
+      (L := cws m0) (fun p hp ↦ H.fw p (by simp [loopW, baseW, hp])))
     intro p hp
     simp only [walks, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
-    · refine wroteW hm' (by omega) (show WordW 0 48 (.bin .add .W64 (.lit 8) (.reg .rbx)) S13 by decide +kernel) ?_
+    rcases hp with rfl | rfl | rfl
+    · refine wroteW hm' (by omega) (show WordW 0 56 (.bin .add .W64 (.lit 4024) (.reg .r14)) S13 by decide +kernel) ?_
+      rw [eval_add, eval_reg, H.r14, evi, evi]
+      change 4024#64 + (ev m0 + BitVec.ofNat 64 (4024 * i)) = ev m0 + BitVec.ofNat 64 (4024 * (i + 1))
+      simpa only [Nat.zero_add] using advanceAddr (ev m0) 0 4024 i
+    · refine wroteW hm' (by omega) (show WordW 0 64 (.bin .add .W64 (.lit 24) (.reg .rbx)) S13 by decide +kernel) ?_
       rw [eval_add, eval_reg, H.rbx]
-      change 8#64 + (hA m0 + BitVec.ofNat 64 (8 * i)) = hA m0 + BitVec.ofNat 64 (8 * (i + 1))
-      simpa only [Nat.zero_add] using advanceAddr (hA m0) 0 8 i
-    · refine wroteW hm' (by omega) (show WordW 0 56 (.bin .add .W64 (.lit 24) (.load 0 56 8)) S13 by decide +kernel) ?_
-      rw [eval_add, w56]
       change 24#64 + (wA m0 + BitVec.ofNat 64 (24 * i)) = wA m0 + BitVec.ofNat 64 (24 * (i + 1))
       simpa only [Nat.zero_add] using advanceAddr (wA m0) 0 24 i
+    · refine wroteW hm' (by omega) (show WordW 0 72 (.bin .add .W64 (.lit 8) (.reg .r12)) S13 by decide +kernel) ?_
+      rw [eval_add, eval_reg, H.r12]
+      change 8#64 + (hA m0 + BitVec.ofNat 64 (8 * i)) = hA m0 + BitVec.ofNat 64 (8 * (i + 1))
+      simpa only [Nat.zero_add] using advanceAddr (hA m0) 0 8 i
   have hnext : Head a s heights forms m0 (i + 1) acc' s' st.data := by
-    refine ⟨hb, fw, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, it'.ts, ?_⟩
-    · rw [rg (r := .rbx) (v := .bin .add .W64 (.lit 3808) (.reg .r15)) rfl, eval_add,
-        eval_reg, H.r15, evi, evi]
-      change 3808#64 + (ev m0 + BitVec.ofNat 64 (3808 * i)) = ev m0 + BitVec.ofNat 64 (3808 * (i + 1))
-      simpa only [Nat.zero_add] using advanceAddr (ev m0) 0 3808 i
-    · rw [rg (r := .r15) (v := .bin .add .W64 (.lit 40) (.load 0 104 8)) rfl, eval_add, w104]
-      exact advanceAddr _ 16 40 i
-    · rw [rg (r := .r12) (v := .bin .add .W64 (.lit 23160) (.reg .r12)) rfl, eval_add,
-        eval_reg, H.r12]
-      change 23160#64 + BitVec.ofNat 64 (23160 * i) = _
-      rw [BitVec.add_comm, ← BitVec.ofNat_add, Nat.mul_succ]
-    · rw [rg (r := .r14) (v := .bin .add .W64 (.load 0 112 8) (.load 0 120 8)) rfl, eval_add,
-        w112, w120, ← BitVec.ofNat_add, cursorAt_succ, Nat.add_comm]
+    refine ⟨hb, fw, ?_, rg (r := .r15) (v := .label tablesL) rfl, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_,
+      it'.ts, ?_⟩
+    · rw [rg (r := .r14) (v := .bin .add .W64 (.lit 40) (.load 0 120 8)) rfl, eval_add, w120]
+      change BitVec.ofNat 64 40 + BitVec.ofNat 64 (16 + 40 * i) = _
+      rw [← BitVec.ofNat_add]
+      congr 1
+      omega
+    · rw [rg (r := .rbp) (v := .bin .add .W64 (.lit 23736) (.load 0 48 8)) rfl, eval_add, w48]
+      unfold fR
+      change BitVec.ofNat 64 23736 + (fA m0 + BitVec.ofNat 64 (23736 * i) + BitVec.ofNat 64 15832) =
+        fA m0 + BitVec.ofNat 64 (23736 * (i + 1)) + BitVec.ofNat 64 15832
+      have e := advanceAddr (fA m0) 0 23736 i
+      simp only [Nat.zero_add] at e
+      rw [← e]
+      exact (BitVec.add_assoc _ _ _).symm
+    · rw [rg (r := .rbx) (v := .bin .add .W64 (.load 0 128 8) (.load 0 136 8)) rfl, eval_add,
+        w128, w136, ← BitVec.ofNat_add, cursorAt_succ, Nat.add_comm]
     · rw [rg (r := .rsi) (v := .bin .xor .W64 (.load 0 144 8) (.reg .r13)) rfl, eval_xor,
-        ld0 (H.fw (144, .ofBitVec (acc.2.1.c0.toBitVec)) (by simp [consW, loopW, ewW])), eval_reg, H.r13]
+        ld0 (H.fw (144, .ofBitVec (acc.2.1.c0.toBitVec)) (by simp [loopW, ewW])), eval_reg, H.r13]
       exact (ew_xor0 _ _).symm
     · rw [rg (r := .rdx) (v := .bin .xor .W64 (.load 0 152 8) (.reg .rbp)) rfl, eval_xor,
-        ld0 (H.fw (152, .ofBitVec (acc.2.1.c1.toBitVec)) (by simp [consW, loopW, ewW])), eval_reg, H.rbp]
+        ld0 (H.fw (152, .ofBitVec (acc.2.1.c1.toBitVec)) (by simp [loopW, ewW])), eval_reg, H.rbp]
       exact (ew_xor1 _ _).symm
-    · rw [rg (r := .rcx) (v := .bin .xor .W64 (.load 0 160 8) (.reg .r14)) rfl, eval_xor,
-        ld0 (H.fw (160, .ofBitVec (acc.2.1.c2.toBitVec)) (by simp [consW, loopW, ewW])), eval_reg, H.r14]
+    · rw [rg (r := .rcx) (v := .bin .xor .W64 (.load 0 160 8) (.reg .r15)) rfl, eval_xor,
+        ld0 (H.fw (160, .ofBitVec (acc.2.1.c2.toBitVec)) (by simp [loopW, ewW])), eval_reg, H.r15]
       exact (ew_xor2 _ _).symm
     · obtain ⟨c, f, o⟩ := acc
       rw [preRun_succ hh hf hi, hrun]
@@ -122,12 +130,12 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
         rw [Array.getElem_push_eq, it'.osz]
         exact ⟨pt', it'.vals⟩
   change st.pc = if !(SBool.cmp .eq .W64
-    (.bin .add .W64 (.lit 23160) (.reg .r12)) (.lit 138960)).eval env then
+    (.bin .add .W64 (.lit 40) (.load 0 120 8)) (.lit 256)).eval env then
       Labels.label label_1 else Host.addrOf (k + b13Offset + b13.length) at hpc
-  have test : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 23160) (.reg .r12)) (.lit 138960)).eval env =
+  have test : (SBool.cmp .eq .W64 (.bin .add .W64 (.lit 40) (.load 0 120 8)) (.lit 256)).eval env =
       decide (i + 1 = 6) := by
-    change (23160#64 + reg d .r12 == 138960#64) = _
-    rw [H.r12]
+    change (40#64 + (Sym.load 0 120 8).eval env == 256#64) = _
+    rw [w120]
     interval_cases i <;> decide +kernel
   rw [test] at hpc
   obtain ⟨back, finish⟩ := cont acc' st.data hnext

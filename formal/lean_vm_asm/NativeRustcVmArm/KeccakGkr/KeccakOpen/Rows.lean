@@ -13,7 +13,7 @@ open NativeRustcVm (Region WordAt EWsAt)
 open NativeRustcVm.KeccakGkr (off weightsOff)
 open LeanVM.Protocol.Verifier
 
-private abbrev liveOffsets : List Nat := [16, 24, 32, 40, 120, 128, 136, 328, 336, 344]
+private abbrev liveOffsets : List Nat := [8, 16, 24, 32, 40, 48, 112, 128, 136, 328, 336, 344]
 
 private structure RowKeep (m st st' : MachineData) : Prop where
   kept : Kept st.dmem st'.dmem
@@ -31,19 +31,17 @@ private theorem RowKeep.of_dmem {m x y : MachineData} (h : y.dmem = x.dmem) : Ro
   · rw [h]; exact fun _ _ ↦ rfl
   · rw [h]; exact fun _ _ _ hp ↦ hp
 
-private abbrev liveRegs : List XReg := [.X20, .X21, .X22, .X23, .X25]
+private abbrev liveRegs : List XReg := [.X20, .X22, .X23, .X25]
 
-private structure RowRegs (m st : MachineData) (value : EW) : Prop where
+private structure RowRegs (m st : MachineData) : Prop where
   x20 : st.regs.X20.toBitVec = scA m
-  x21 : st.regs.X21 = value.c0
-  x22 : st.regs.X22.toBitVec = oA m
-  x23 : st.regs.X23.toBitVec = off (oA m) 8
-  x25 : st.regs.X25.toBitVec = eqA m
+  x22 : st.regs.X22.toBitVec = eqA m
+  x23 : st.regs.X23.toBitVec = oA m
+  x25 : st.regs.X25.toBitVec = off (oA m) 8
 
-private theorem RowRegs.keep {m x y : MachineData} {value : EW} (h : RowRegs m x value)
-    (hr : ∀ r ∈ liveRegs, y.regs.getXReg r = x.regs.getXReg r) : RowRegs m y value :=
+private theorem RowRegs.keep {m x y : MachineData} (h : RowRegs m x)
+    (hr : ∀ r ∈ liveRegs, y.regs.getXReg r = x.regs.getXReg r) : RowRegs m y :=
   ⟨(congrArg UInt64.toBitVec (hr .X20 (by simp))).trans h.x20,
-    (hr .X21 (by simp)).trans h.x21,
     (congrArg UInt64.toBitVec (hr .X22 (by simp))).trans h.x22,
     (congrArg UInt64.toBitVec (hr .X23 (by simp))).trans h.x23,
     (congrArg UInt64.toBitVec (hr .X25 (by simp))).trans h.x25⟩
@@ -52,23 +50,21 @@ private structure FirstRowAt (m base : MachineData) (n : Nat) (claim : KeccakCla
     (value : EW) (st : MachineData) : Prop where
   body : Body m st
   kept : RowKeep m base st
-  regs : RowRegs m st value
+  regs : RowRegs m st
   eq : EWsAt st.dmem (eqA m) (slotKernel n p).toList
   row : EWsAt st.dmem (inRowA m) (inputRow n claim p).toList
-  w8 : WordAt st.dmem (loc m 8) (UInt64.ofBitVec (off m.regs.X4.toBitVec 424))
   x19 : st.regs.X19.toBitVec = off m.regs.X3.toBitVec 424
-  x24 : st.regs.X24 = m.regs.X2 - 4
+  x21 : st.regs.X21 = m.regs.X2 - 4
   x28 : st.regs.X28.toNat = 1
 
 private structure BothRowsAt (m base : MachineData) (n : Nat) (first claim : KeccakClaimW)
     (p : Array EW) (value : EW) (st : MachineData) : Prop where
   body : Body m st
   kept : RowKeep m base st
-  regs : RowRegs m st value
+  regs : RowRegs m st
   eq : EWsAt st.dmem (eqA m) (slotKernel n p).toList
   inputs : EWsAt st.dmem (inRowA m) (inputRow n claim p).toList
   committed : EWsAt st.dmem (comRowA m) (committedRow n first p).toList
-  w8 : WordAt st.dmem (loc m 8) (UInt64.ofBitVec (off m.regs.X4.toBitVec 424))
   w96 : WordAt st.dmem (loc m 96) (UInt64.ofBitVec (comRowA m))
 
 variable [Host] {k : Nat} {a : Region} {s t : TState} {inst iw p sl : Array EW}
@@ -138,6 +134,8 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   obtain ⟨wf, hm⟩ := row_frame_match h.1 I.body
   have h40 : (Env.ofMachine u.data [(fbA m0, 448)]).load 0 40 8 = (m0.regs.X2 - 4).toBitVec :=
     load_word (I.words (40, _) (by simp [rowKeepWords]))
+  have h32 : (Env.ofMachine u.data [(fbA m0, 448)]).load 0 32 8 = off m0.regs.X4.toBitVec 424 :=
+    (load_word (I.words (32, _) (by simp [rowKeepWords]))).trans (UInt64.toBitVec_ofBitVec _)
   refine exec_at (b12_in_code.trans hp.1 (by simp [b12])) e12 wf hpc hm fun v hv pcv ↦ ?_
   obtain ⟨hbv, hstack⟩ := row_local h I.body hm hv wf (by decide) (by decide +kernel)
   have keepv := keep_local h hv wf hstack (by decide +kernel)
@@ -147,8 +145,7 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     · show (v.data.regs.getXReg .X0).toBitVec = _
       rw [hv.regs .X0 _ rfl]
       sym_simp
-      simp only [Env.ofMachine_regs, show (u.data.regs.getXReg .X24).toBitVec = _ from I.x24,
-        h40, pack_eq (row_preFacts h), BitVec.mul_comm _ 24#64, ← BitVec.ofNat_mul]
+      simp only [h32, h40, pack_eq (row_preFacts h), BitVec.mul_comm _ 24#64, ← BitVec.ofNat_mul]
       unfold off rowClaimA
       rw [BitVec.add_comm (BitVec.ofNat 64 (24 * (inst.size - 4))), NativeRustcVm.addr_add_add]
       rfl
@@ -158,18 +155,13 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
       rw [Env.ofMachine_regs, show (u.data.regs.getXReg .X20).toBitVec = _ from I.x20]; rfl
     · change (v.data.regs.getXReg .X3).toBitVec = eqA m0 + 0#64
       rw [BitVec.add_zero]
-      exact (hv.regs .X3 _ rfl).trans I.x25
+      exact (hv.regs .X3 _ rfl).trans I.x22
     · show (v.data.regs.getXReg .X4).toBitVec.toNat = _
       rw [hv.regs .X4 _ rfl]; rfl
     · show (v.data.regs.getXReg .X5).toBitVec = _
       rw [hv.regs .X5 _ rfl]; sym_simp
       rw [Env.ofMachine_regs, show (u.data.regs.getXReg .X20).toBitVec = _ from I.x20]; rfl
-  have x24 := valueReg hv .X24 (v := m0.regs.X2 - 4) rfl h40
-  have w8 : WordAt v.data.dmem (loc m0 8) (UInt64.ofBitVec (off m0.regs.X4.toBitVec 424)) := by
-    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 8) (v := .reg .X24) rfl
-      (by decide) (by decide +kernel)
-    change WordAt v.data.dmem (loc m0 8) (UInt64.ofBitVec (u.data.regs.getXReg .X24).toBitVec) at hw
-    rwa [show (u.data.regs.getXReg .X24).toBitVec = _ from I.x24] at hw
+  have x21 := valueReg hv .X21 (v := m0.regs.X2 - 4) rfl h40
   refine call_then pcv (hsw _ _ _) (row_slot_pre h hbv false hargs hs hev) fun w pcw post ↦ ?_
   obtain ⟨hr, hrow, hch, hsv⟩ := post
   rw [hargs.dst, slot_row_model false hs] at hrow
@@ -177,8 +169,6 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   have hc := row_footprint false hch
   obtain ⟨hbw, keepw⟩ := keep_slot_call h hbv false hc hsv
   have hew := keep_eq_call h hbv false hs hev hc
-  have w8' := local_call_keep hbv w8 (by decide) (N := slotWeightsStack) (by decide) hc
-    (fun _ hq ↦ hq.elim (fun hq ↦ Or.inr ⟨_, mem_rows, row_dst_in false hq⟩) Or.inl) h
   have hr' : (w.data.regs.getXReg .X0).toBitVec = 1#64 := congrArg UInt64.toBitVec hr
   refine exec_at (b13_in_code.trans hp.1 (by simp [b13])) e13 (Env.wf_nil _) pcw (match_nil _)
     fun z hz pcz ↦ ?_
@@ -189,14 +179,14 @@ private theorem input_call (hp : Placed code k) (h : KeccakOpenPre a s inst firs
   have hbz := hbw.of_block (match_nil _) hz (Env.wf_nil _) rfl all_slots (by decide)
   have hd : z.data.dmem = w.data.dmem := hz.dmem_eq (Env.wf_nil _) rfl
   have kv := KeccakGkr.Match.regs_keep hm hv (.X19 :: .X28 :: liveRegs) (by decide)
-  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz (.X24 :: .X19 :: .X28 :: liveRegs) (by decide)
+  have kz := KeccakGkr.Match.regs_keep (match_nil _) hz (.X21 :: .X19 :: .X28 :: liveRegs) (by decide)
   have keep (r : XReg) (hr : r ∈ .X19 :: .X28 :: liveRegs) : z.data.regs.getXReg r = u.data.regs.getXReg r := by
     rw [kz r (List.mem_cons_of_mem _ hr), hsv.1 r (by revert r hr; decide), kv r hr]
-  have regs : RowRegs m0 u.data value := ⟨I.x20, I.x21, I.x22, I.x23, I.x25⟩
+  have regs : RowRegs m0 u.data := ⟨I.x20, I.x22, I.x23, I.x25⟩
   refine .done _ ⟨pcz, hbz, keepv.trans (keepw.trans (RowKeep.of_dmem hd)),
-    regs.keep (fun r hr ↦ keep r (by simp [hr])), hd ▸ hew, hd ▸ hrow, hd ▸ w8',
+    regs.keep (fun r hr ↦ keep r (by simp [hr])), hd ▸ hew, hd ▸ hrow,
     (congrArg UInt64.toBitVec (keep .X19 (by simp))).trans I.x19,
-    (kz .X24 (by simp)).trans ((hsv.1 .X24 rfl).trans x24),
+    (kz .X21 (by simp)).trans ((hsv.1 .X21 rfl).trans x21),
     (congrArg UInt64.toNat (keep .X28 (by simp))).trans I.x28⟩
 
 private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
@@ -215,15 +205,15 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
   have sz : (inputRow inst.size claim p).size = 64 := NativeVm.Math.Keccak.slotRow_size ..
   have hiv := row_keep_64 h mem_rows (fun _ hq ↦ row_dst_in false hq) sz I.row hstack (fun _ hq ↦ Or.inl hq)
   have h20 : (u.data.regs.getXReg .X20).toBitVec = scA m0 := I.regs.x20
-  have h24 : (u.data.regs.getXReg .X24).toBitVec = BitVec.ofNat 64 (inst.size - 4) :=
-    (congrArg UInt64.toBitVec I.x24).trans (pack_eq (row_preFacts h))
+  have h21 : (u.data.regs.getXReg .X21).toBitVec = BitVec.ofNat 64 (inst.size - 4) :=
+    (congrArg UInt64.toBitVec I.x21).trans (pack_eq (row_preFacts h))
   have h19 : (u.data.regs.getXReg .X19).toBitVec = off m0.regs.X3.toBitVec 424 := I.x19
   have hargs : RowArgs true m0 v.data inst.size := by
     constructor
     · show (v.data.regs.getXReg .X0).toBitVec = _
       rw [hv.regs .X0 _ rfl]
       sym_simp
-      simp only [Env.ofMachine_regs, h19, h24, BitVec.mul_comm _ 24#64, ← BitVec.ofNat_mul]
+      simp only [Env.ofMachine_regs, h19, h21, BitVec.mul_comm _ 24#64, ← BitVec.ofNat_mul]
       unfold off rowClaimA
       rw [BitVec.add_comm (BitVec.ofNat 64 (24 * (inst.size - 4))), NativeRustcVm.addr_add_add]
       rfl
@@ -237,7 +227,6 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
       rw [hv.regs .X4 _ rfl]; rfl
     · show (v.data.regs.getXReg .X5).toBitVec = _
       rw [hv.regs .X5 _ rfl]; sym_simp; rw [Env.ofMachine_regs, h20]; rfl
-  have w8 := row_word_keep hv wf (frame_ok h.1 frame_le).2.1 I.w8 (by decide) (by decide +kernel)
   have w96 : WordAt v.data.dmem (loc m0 96) (UInt64.ofBitVec (comRowA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 96)
       (v := .bin .add .W64 (.reg .X20) (.lit 164352)) rfl (by decide) (by decide +kernel)
@@ -271,7 +260,7 @@ private theorem committed_call (hp : Placed code k) (h : KeccakOpenPre a s inst 
   have regs := I.regs.keep (y := z.data) fun r hr ↦ by
     rw [kz r hr, hsv.1 r (by revert r hr; decide), kv r hr]
   exact .done _ ⟨pcz, hbz, I.kept.trans (keepv.trans (keepw.trans (RowKeep.of_dmem hd))),
-    regs, hd ▸ hew, hd ▸ hiw, hd ▸ hrow, hd ▸ keepW (by decide) w8, hd ▸ keepW (by decide) w96⟩
+    regs, hd ▸ hew, hd ▸ hiw, hd ▸ hrow, hd ▸ keepW (by decide) w96⟩
 
 private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0)
     {base : MachineData} {u : MachineState} (hpc : u.pc = Host.addrOf (k + b16Offset))
@@ -305,21 +294,15 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
     change EWsAt v.data.dmem (iwA m0 + BitVec.ofNat 64 0) iw.toList at hw'
     rwa [NativeRustcVm.addr_add_zero] at hw'
   have hno := (frame_ok h.1 frame_le).2.1
-  have w8 := row_word_keep hv wf hno I.w8 (by decide) (by decide +kernel)
   have w96 := row_word_keep hv wf hno I.w96 (by decide) (by decide +kernel)
-  have w48 : WordAt v.data.dmem (loc m0 48) (UInt64.ofBitVec (off (oA m0) 8)) := by
-    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 48) (v := .reg .X23) rfl
+  have w56 : WordAt v.data.dmem (loc m0 56) (UInt64.ofBitVec (off (oA m0) 8)) := by
+    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 56) (v := .reg .X25) rfl
+      (by decide) (by decide +kernel)
+    exact (show (u.data.regs.getXReg .X25).toBitVec = _ from I.regs.x25) ▸ hw
+  have w64 : WordAt v.data.dmem (loc m0 64) (UInt64.ofBitVec (oA m0)) := by
+    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 64) (v := .reg .X23) rfl
       (by decide) (by decide +kernel)
     exact (show (u.data.regs.getXReg .X23).toBitVec = _ from I.regs.x23) ▸ hw
-  have w56 : WordAt v.data.dmem (loc m0 56) value.c0 := by
-    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 56) (v := .reg .X21) rfl
-      (by decide) (by decide +kernel)
-    change WordAt v.data.dmem _ u.data.regs.X21 at hw
-    rwa [I.regs.x21] at hw
-  have w64 : WordAt v.data.dmem (loc m0 64) (UInt64.ofBitVec (oA m0)) := by
-    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 64) (v := .reg .X22) rfl
-      (by decide) (by decide +kernel)
-    exact (show (u.data.regs.getXReg .X22).toBitVec = _ from I.regs.x22) ▸ hw
   have w72 : WordAt v.data.dmem (loc m0 72) (UInt64.ofBitVec (iwA m0)) := by
     have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 72)
       (v := .bin .add .W64 (.reg .X20) (.lit 167040)) rfl (by decide) (by decide +kernel)
@@ -330,21 +313,23 @@ private theorem to_windows (hp : Placed code k) (h : KeccakOpenPre a s inst firs
       rfl
     rwa [he] at hw
   have w88 : WordAt v.data.dmem (loc m0 88) (UInt64.ofBitVec (eqA m0)) := by
-    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 88) (v := .reg .X25) rfl
+    have hw := Sumcheck.Match.wordAt_write hv (r := 0) (o := 88) (v := .reg .X22) rfl
       (by decide) (by decide +kernel)
-    exact (show (u.data.regs.getXReg .X25).toBitVec = _ from I.regs.x25) ▸ hw
+    exact (show (u.data.regs.getXReg .X22).toBitVec = _ from I.regs.x22) ▸ hw
   have pc' : v.pc = Host.addrOf (k + b18Offset) := by
     simp only [PcOk] at pcv
     exact pcv.trans (hp.label (j := b18Offset) label_10_at)
   have regs := I.regs.keep (KeccakGkr.Match.regs_keep hm hv liveRegs (by decide))
   have mem {o : Nat} {x : UInt64} (ho : o ∈ liveOffsets) (hw : (o, x) ∈ rowKeepWords m0 gamma value) :=
     keep.word o ho (K.words (o, x) hw)
-  refine .done _ ⟨pc', hbv, ?_, valueReg hv .X9 rfl rfl, regs.x20, regs.x21, regs.x22, regs.x23,
-    regs.x25, w48, w56, w64, w72, w88, mem (o := 120) (by decide) (by simp [rowKeepWords]),
+  refine .done _ ⟨pc', hbv, ?_, valueReg hv .X9 rfl rfl, regs.x22, regs.x23, regs.x25,
+    w56, w64, w72, w88, mem (o := 112) (by decide) (by simp [rowKeepWords]),
     hiw, hev, hir, hcr⟩
-  refine ⟨hts, hout, K.pointSize, w8, mem (o := 16) (by decide) (by simp [rowKeepWords]),
+  refine ⟨hts, hout, K.pointSize, mem (o := 8) (by decide) (by simp [rowKeepWords]),
+    mem (o := 16) (by decide) (by simp [rowKeepWords]),
     mem (o := 24) (by decide) (by simp [rowKeepWords]), mem (o := 32) (by decide) (by simp [rowKeepWords]),
-    mem (o := 40) (by decide) (by simp [rowKeepWords]), w96,
+    mem (o := 40) (by decide) (by simp [rowKeepWords]), mem (o := 48) (by decide) (by simp [rowKeepWords]),
+    w96,
     mem (o := 128) (by decide) (by simp [rowKeepWords]), mem (o := 136) (by decide) (by simp [rowKeepWords]), ?_⟩
   rw [NativeRustcVm.ewAt_iff, NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add]
   exact ⟨mem (o := 328) (by decide) (by simp [rowKeepWords]),

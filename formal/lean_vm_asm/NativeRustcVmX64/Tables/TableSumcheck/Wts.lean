@@ -95,14 +95,14 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have hpb := hbus.point
   have hpl : bus.point.toList.length ≤ 63 := hpb.1
   rw [Array.length_toList] at hpl
-  have hbr : ReadIn m0 (bA m0) 138968 N (wsL m0) := by
-    have := rin_sub (Pre.bs h) (o := 0) (k := 138968) (by rw [busBytes_eq]; omega)
+  have hbr : ReadIn m0 (bA m0) 142424 N (wsL m0) := by
+    have := rin_sub (Pre.bs h) (o := 0) (k := 142424) (by rw [busBytes_eq]; omega)
     rwa [NativeRustcVm.addr_add_zero] at this
   -- `b7`.
   let ra := (Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b7Offset + b7.length)).toBitVec
-  have hwf : (E m0 d [(bA m0, 138968)] ra).WF :=
+  have hwf : (E m0 d [(bA m0, 142424)] ra).WF :=
     wf_one h K.bd.fr.kept hbr.1.1 hbr.1.2 (frame_ap h hbr.2.1)
-  have hm : Match (E m0 d [(bA m0, 138968)] ra) busS d := by
+  have hm : Match (E m0 d [(bA m0, 142424)] ra) busS d := by
     refine match_body K.bd ⟨rfl, rfl, trivial⟩ ⟨?_, trivial⟩
     change reg d .r14 = bA m0 + BitVec.ofInt 64 0
     simpa only [ofInt_zero64, BitVec.add_zero] using K.r14
@@ -112,7 +112,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   obtain ⟨hb1, hso1⟩ := blockB h K.bd hwf hm1 mid1 W1
   have hin1 := writesIn_of_mid mid1
   have rg : ∀ {r : Reg64} {v : Sym}, (after b7 busS).reg r = some v →
-      reg st.data r = v.eval (E m0 d [(bA m0, 138968)] ra) := fun hv ↦ hm1.regs _ _ hv
+      reg st.data r = v.eval (E m0 d [(bA m0, 142424)] ra) := fun hv ↦ hm1.regs _ _ hv
   have kw : ∀ {o : Nat} {w : UInt64}, 48 ≤ o → o + 8 ≤ 1016 →
       NativeRustcVm.WordAt d.dmem (off (fb m0) o) w →
       NativeRustcVm.WordAt st.data.dmem (off (fb m0) o) w := fun h1 h2 hx ↦
@@ -128,17 +128,17 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have w40' : NativeRustcVm.WordAt st.data.dmem (off (fb m0) 40) c.c0 :=
     wroteW hm1 (by omega) w40 (ld0 hcl.1)
   -- The registers.
-  have hlw : (E m0 d [(bA m0, 138968)] ra).load 1 138960 8 =
+  have hlw : (E m0 d [(bA m0, 142424)] ra).load 1 142416 8 =
       BitVec.ofNat 64 bus.point.size := by
-    have hword : NativeRustcVm.WordAt d.dmem (off (bA m0) 138960) bus.point.toList.length.toUInt64 := by
+    have hword : NativeRustcVm.WordAt d.dmem (off (bA m0) 142416) bus.point.toList.length.toUInt64 := by
       simpa only [busPointOff_eq] using hpb.2.1
-    refine (load_of_wordAt (env := E m0 d [(bA m0, 138968)] ra) (r := 1) (o := 138960) hword).trans ?_
+    refine (load_of_wordAt (env := E m0 d [(bA m0, 142424)] ra) (r := 1) (o := 142416) hword).trans ?_
     apply BitVec.eq_of_toNat_eq
     rw [UInt64.toNat_toBitVec, Array.length_toList, toNat_toUInt64 (by omega),
       toNat_ofNat_lt (by omega)]
-  have hult : (SBool.cmp .ult .W64 (.load 1 138960 8) (.lit 64)).eval
-      (E m0 d [(bA m0, 138968)] ra) = true := by
-    show CmpOp.apply .ult .W64 ((E m0 d [(bA m0, 138968)] ra).load 1 138960 8)
+  have hult : (SBool.cmp .ult .W64 (.load 1 142416 8) (.lit 64)).eval
+      (E m0 d [(bA m0, 142424)] ra) = true := by
+    show CmpOp.apply .ult .W64 ((E m0 d [(bA m0, 142424)] ra).load 1 142416 8)
       (BitVec.ofNat 64 64) = true
     rw [hlw]
     simp only [CmpOp.apply, low_W64, BitVec.ult, decide_eq_true_eq]
@@ -146,16 +146,16 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
     omega
   have e_rcx : reg st.data .rcx = BitVec.ofNat 64 bus.point.size := by
     rw [rg rcx1]
-    show (if (SBool.cmp .ult .W64 (.load 1 138960 8) (.lit 64)).eval
-      (E m0 d [(bA m0, 138968)] ra) then _ else _) = _
+    show (if (SBool.cmp .ult .W64 (.load 1 142416 8) (.lit 64)).eval
+      (E m0 d [(bA m0, 142424)] ra) then _ else _) = _
     rw [hult]
     exact hlw
-  have e_rdx : reg st.data .rdx = bA m0 + BitVec.ofNat 64 138968 := by
+  have e_rdx : reg st.data .rdx = bA m0 + BitVec.ofNat 64 142424 := by
     rw [rg rdx1]
-    show (if (SBool.cmp .ult .W64 (.load 1 138960 8) (.lit 64)).eval
-      (E m0 d [(bA m0, 138968)] ra) then _ else _) = _
+    show (if (SBool.cmp .ult .W64 (.load 1 142416 8) (.lit 64)).eval
+      (E m0 d [(bA m0, 142424)] ra) then _ else _) = _
     rw [hult]
-    change BinOp.apply .add .W64 (reg d .r14) 138968#64 = _
+    change BinOp.apply .add .W64 (reg d .r14) 142424#64 = _
     rw [K.r14, add_apply]
   have e_rsi : reg st.data .rsi = hA m0 := (rg rsi1).trans K.rbx
   have e_rdi : reg st.data .rdi = off (fb m0) 96 := (rg rdi1).trans K.r9
@@ -168,7 +168,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have o96 := C.outOk_frame hat hle (o := 64) (n := 144) (by omega) (by omega)
   have o240 := C.outOk_frame hat hle (o := 208) (n := 24 * nR heights) (by omega) (by omega)
   rw [← off_fb m0 (j := 32) (by omega)] at o96 o240
-  have hbp := rin_sub (Pre.bs h) (o := 138968) (k := 24 * bus.point.size)
+  have hbp := rin_sub (Pre.bs h) (o := 142424) (k := 24 * bus.point.size)
     (by rw [busBytes_eq]; omega)
   have hpre : TableWeightsPre st.data := by
     refine ⟨hb1.stackOk_at hS (by omega) (by omega), ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -192,10 +192,10 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       rcases hb with rfl | rfl | rfl | rfl
       · exact got_apart_frame (Pre.got h) hS hl' (ob := 96) (len := 144) (by omega) (by decide)
       · exact ((Pre.got h).1 l hl').2.2.2 (hA m0, 48) (by simp)
-      · have hbsize : 138968 + 24 * bus.point.size ≤ busBytes := by rw [busBytes_eq]; omega
+      · have hbsize : 142424 + 24 * bus.point.size ≤ busBytes := by rw [busBytes_eq]; omega
         have hnowrap : (bA m0).toNat + busBytes ≤ 2 ^ 64 := (Pre.bs h).1.2
-        have hoff := NativeRustcVm.toNat_add_ofNat (a := bA m0) (i := 138968) (by
-          have he : busBytes = 149912 := busBytes_eq
+        have hoff := NativeRustcVm.toNat_add_ofNat (a := bA m0) (i := 142424) (by
+          have he : busBytes = 153560 := busBytes_eq
           omega)
         have hg : NativeRustcVm.Apart (gotAddr l) 8 (bA m0) busBytes :=
           ((Pre.got h).1 l hl').2.2.2 (bA m0, busBytes) (by simp)
@@ -205,7 +205,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
       · exact got_apart_frame (Pre.got h) hS hl' (ob := 240) (len := 24 * nR heights)
           (by omega) (by omega)
   simp only [PcOk] at hpc1
-  refine call_then (env := E m0 d [(bA m0, 138968)] ra) hpc1 hw hpre fun st2 hpc2 hrsp2 hq ↦ ?_
+  refine call_then (env := E m0 d [(bA m0, 142424)] ra) hpc1 hw hpre fun st2 hpc2 hrsp2 hq ↦ ?_
   obtain ⟨q1, q2, q3⟩ := hq
   unfold Changes at q2
   rw [e_rdi] at q1 q2
@@ -229,7 +229,7 @@ theorem weights (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
   have sp1 : slice st.data (reg st.data .rdx) (reg st.data .rcx) = bus.point := by
     rw [e_rdx, e_rcx]
     have := (bus_bd h hb1).point.2.2
-    rw [show off (bA m0) busPointOff + 8#64 = bA m0 + BitVec.ofNat 64 138968 by
+    rw [show off (bA m0) busPointOff + 8#64 = bA m0 + BitVec.ofNat 64 142424 by
       rw [off, busPointOff_eq, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl,
         NativeRustcVm.addr_add_add]] at this
     rw [slice_eq (d := st.data) this Array.length_toList (by omega)]

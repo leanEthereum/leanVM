@@ -29,14 +29,20 @@ def Pass.head (p : Pass) : Nat := p.callOff 0
 def Pass.store : Pass → Nat | .first => b26Offset | .second => b33Offset
 def Pass.exit : Pass → Nat | .first => b27Offset | .second => b34Offset
 def Pass.back : Pass → Label | .first => ".LKeccakOpen_13" | .second => ".LKeccakOpen_16"
-def Pass.ptr : Pass → XReg | .first => .X21 | .second => .X19
-def Pass.shift : Pass → XReg | .first => .X19 | .second => .X21
+def Pass.ptr : Pass → XReg | .first => .X21 | .second => .X20
+def Pass.shift : Pass → XReg := fun _ ↦ .X19
 def Pass.bit : Pass → Sym | .first => .lit 1 | .second => .reg .X24
-def Pass.mask : Pass → XReg | .first => .X24 | .second => .X26
-def Pass.old0 : Pass → XReg | .first => .X22 | .second => .X23
-def Pass.old1 : Pass → XReg | .first => .X23 | .second => .X22
-def Pass.res0 : Pass → XReg | .first => .X26 | .second => .X27
+def Pass.mask : Pass → XReg | .first => .X24 | .second => .X25
+def Pass.old0 : Pass → XReg | .first => .X23 | .second => .X21
+def Pass.old1 : Pass → XReg | .first => .X22 | .second => .X28
+def Pass.old2 : Pass → XReg | .first => .X20 | .second => .X23
+def Pass.res0 : Pass → XReg | .first => .X25 | .second => .X27
 def Pass.res1 : Pass → XReg | .first => .X27 | .second => .X24
+/-- The factor's low limb: in `x28` for the first window, spilled to `sp + 120` for the second. -/
+def Pass.c0 : Pass → Sym | .first => .reg .X28 | .second => .load 0 120 8
+/-- The registers a pass keeps besides the pointer and the factor's two high limbs: the first
+window's low limb, the second window's output pointer. -/
+def Pass.extra : Pass → List XReg | .first => [.X28] | .second => [.X22]
 
 private def bstate (p : Pass) : SState := init [(448, true), (24, false)] (.ptr 0 0) [(p.ptr, .ptr 1 0)]
 
@@ -106,15 +112,15 @@ private theorem call_keep_sp (p : Pass) (i : Fin 3) : keepsAll (bstate p) (rd p 
 private theorem write_words (p : Pass) : ∀ i < 8,
     findWrite 1 (0 + i) (wr p).mem = some (.bin .eor .W64 (.reg p.res0) (.reg p.old0), i) ∧
     findWrite 1 (8 + i) (wr p).mem = some (.bin .eor .W64 (.reg p.res1) (.reg p.old1), i) ∧
-    findWrite 1 (16 + i) (wr p).mem = some (.bin .eor .W64 (.reg .X0) (.reg .X20), i) := by
+    findWrite 1 (16 + i) (wr p).mem = some (.bin .eor .W64 (.reg .X0) (.reg p.old2), i) := by
   cases p <;> decide +kernel
 
 private theorem prepare₀ (p : Pass) :
     (rd p 0).reg .X0 = some (.bin .lslv .W64 p.bit (.reg p.shift)) ∧
     (rd p 0).reg p.mask = some (.bin .lslv .W64 p.bit (.reg p.shift)) ∧
-    (rd p 0).reg .X1 = some (.reg .X28) ∧
+    (rd p 0).reg .X1 = some p.c0 ∧
     (rd p 0).reg p.old0 = some (.load 1 0 8) ∧ (rd p 0).reg p.old1 = some (.load 1 8 8) ∧
-    (rd p 0).reg .X20 = some (.load 1 16 8) ∧
+    (rd p 0).reg p.old2 = some (.load 1 16 8) ∧
     (rd p 0).reg p.shift = some (.bin .add .W64 (.reg p.shift) (.lit 1)) := by
   cases p <;> decide +kernel
 
@@ -123,12 +129,12 @@ private theorem prepare₁ (p : Pass) :
     (rd p 1).reg p.res0 = some (.reg .X0) := by cases p <;> decide +kernel
 
 private theorem prepare₂ (p : Pass) :
-    (rd p 2).reg .X0 = some (.reg p.mask) ∧ (rd p 2).reg .X1 = some (.reg .X25) ∧
+    (rd p 2).reg .X0 = some (.reg p.mask) ∧ (rd p 2).reg .X1 = some (.reg .X26) ∧
     (rd p 2).reg p.res1 = some (.reg .X0) := by cases p <;> decide +kernel
 
 private def Pass.keeps (p : Pass) (i : Fin 3) : List XReg :=
-  [p.ptr, .X25, .X28, .X29] ++
-    (if i.val = 0 then [] else [p.shift, p.old0, p.old1, .X20]) ++
+  [p.ptr, .X26, .X29] ++ p.extra ++
+    (if i.val = 0 then [] else [p.shift, p.old0, p.old1, p.old2]) ++
     (if i.val = 1 then [p.mask] else []) ++ (if i.val = 2 then [p.res0] else [])
 
 private theorem call_keeps (p : Pass) (i : Fin 3) :
@@ -199,9 +205,11 @@ structure BitInv (p : Pass) (m : MachineData) (row : Array EW) (win : Window)
   stop : WordAt st.dmem (loc m 144) (UInt64.ofBitVec (cell m (win.fromBit + win.len)))
   shift : (st.regs.getXReg p.shift).toBitVec = BitVec.ofNat 64 (win.toBit + j)
   one : j ≠ 0 ∨ p = .second → st.regs.X24.toBitVec = 1#64
-  c0 : st.regs.X28 = factor.c0
+  c0r : p = .first → st.regs.X28 = factor.c0
+  c0m : p = .second → WordAt st.dmem (loc m 120) factor.c0
   c1 : st.regs.X29 = factor.c1
-  c2 : st.regs.X25 = factor.c2
+  c2 : st.regs.X26 = factor.c2
+  x22 : p = .second → st.regs.X22.toBitVec = oA m
   row : NativeRustcVm.EWsAt st.dmem (comRowA m) (bitPrefix row win j factor).toList
 
 private abbrev benv (m st : MachineData) (a : BitVec 64) :=
@@ -328,8 +336,11 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     rw [hbit, h.shift]
   refine kstart p 0 hp hpre hkmul h.body wf0 m0' hpc fun u v mu pv bv kv vk mv sv rv ↦ ?_
   have m0val : u.data.regs.X0 = b := UInt64.toBitVec_inj.mp ((mu.regs _ _ a0).trans maskEval)
-  have l0val : u.data.regs.X1 = factor.c0 :=
-    UInt64.toBitVec_inj.mp ((mu.regs _ _ a1).trans (congrArg UInt64.toBitVec h.c0))
+  have l0val : u.data.regs.X1 = factor.c0 := by
+    refine UInt64.toBitVec_inj.mp ((mu.regs _ _ a1).trans ?_)
+    cases p
+    · exact congrArg UInt64.toBitVec (h.c0r rfl)
+    · exact load_word (env := benv m st.data a') (r := 0) (off := 120) (h.c0m rfl)
   have v0 : v.data.regs.X0 = kmul b factor.c0 := by rw [kv.1, m0val, l0val]
   have vMask : v.data.regs.getXReg p.mask = b :=
     UInt64.toBitVec_inj.mp ((rv _ (by cases p <;> rfl) _ amask).trans maskEval)
@@ -337,8 +348,8 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     (rv _ (by cases p <;> rfl) _ o0).trans hload.1
   have vOld1 : (v.data.regs.getXReg p.old1).toBitVec = old.c1.toBitVec :=
     (rv _ (by cases p <;> rfl) _ o1).trans hload.2.1
-  have vOld2 : v.data.regs.X20.toBitVec = old.c2.toBitVec :=
-    (rv _ rfl _ o2).trans hload.2.2
+  have vOld2 : (v.data.regs.getXReg p.old2).toBitVec = old.c2.toBitVec :=
+    (rv _ (by cases p <;> rfl) _ o2).trans hload.2.2
   have vShift : (v.data.regs.getXReg p.shift).toBitVec = BitVec.ofNat 64 (z + 1) := by
     rw [rv _ (by cases p <;> rfl) _ ash]
     sym_simp
@@ -364,8 +375,8 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     have f0 : u''.data.regs.X0 = b := UInt64.toBitVec_inj.mp ((mu''.regs _ _ c0).trans
       (congrArg UInt64.toBitVec ((sw _ (by cases p <;> simp [Pass.keeps])).trans vMask)))
     have f1 : u''.data.regs.X1 = factor.c2 := UInt64.toBitVec_inj.mp ((mu''.regs _ _ c1).trans
-      (congrArg UInt64.toBitVec ((sw .X25 (by cases p <;> simp [Pass.keeps])).trans
-        ((sv .X25 (by cases p <;> simp [Pass.keeps])).trans h.c2))))
+      (congrArg UInt64.toBitVec ((sw .X26 (by cases p <;> simp [Pass.keeps])).trans
+        ((sv .X26 (by cases p <;> simp [Pass.keeps])).trans h.c2))))
     rw [kx.1, f0, f1]
   have xAcc0 : x.data.regs.getXReg p.res0 = kmul b factor.c0 :=
     (sx _ (by cases p <;> simp [Pass.keeps])).trans wAcc
@@ -379,7 +390,7 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
   have xOld1 : (x.data.regs.getXReg p.old1).toBitVec = old.c1.toBitVec := by
     rw [sx _ (by cases p <;> simp [Pass.keeps]), sw _ (by cases p <;> simp [Pass.keeps])]
     exact vOld1
-  have xOld2 : (x.data.regs.getXReg .X20).toBitVec = old.c2.toBitVec := by
+  have xOld2 : (x.data.regs.getXReg p.old2).toBitVec = old.c2.toBitVec := by
     rw [sx _ (by cases p <;> simp [Pass.keeps]), sw _ (by cases p <;> simp [Pass.keeps])]
     exact vOld2
   have xShift : (x.data.regs.getXReg p.shift).toBitVec = BitVec.ofNat 64 (z + 1) := by
@@ -435,14 +446,15 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
   change y.pc = (if !(a' + 24#64 == (benv m x.data a').load 0 144 8) then Labels.label p.back
     else Host.addrOf (k + p.store + p.storeBlock.length)) at py
   rw [loadStop, hdone, Nat.add_assoc, write_next] at py
-  have keep {r : XReg} (hr : r ∈ [.X25, .X28, .X29]) :
+  have keep {r : XReg} (hr : r ∈ [.X26, .X29] ++ p.extra) :
       (y.data.regs.getXReg r).toBitVec = (st.data.regs.getXReg r).toBitVec := by
-    have e : ∀ r ∈ [.X25, .X28, .X29], (wr p).reg r = some (.reg r) := by cases p <;> decide +kernel
+    have e : ∀ r ∈ [.X26, .X29] ++ p.extra, (wr p).reg r = some (.reg r) := by
+      cases p <;> decide +kernel
     rw [my.regs r _ (e r hr)]
     have hs : ∀ i : Fin 3, r ∈ p.keeps i := by
       intro i
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl <;> cases p <;> simp [Pass.keeps]
+      cases p <;> simp only [Pass.extra, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, or_false] at hr <;> rcases hr with rfl | rfl | rfl <;> simp [Pass.keeps, Pass.extra]
     exact congrArg UInt64.toBitVec ((sx r (hs 2)).trans ((sw r (hs 1)).trans (sv r (hs 0))))
   have yone : y.data.regs.X24.toBitVec = 1#64 := by
     cases p
@@ -452,9 +464,14 @@ private theorem bit_step (p : Pass) (hp : Placed code k) (hpre : KeccakOpenPre a
     word_keep_bits hpre (by decide) xStop bitY,
     (my.regs _ (.reg p.shift) (by cases p <;> decide)).trans xShift,
     fun _ ↦ yone,
-    UInt64.toBitVec_inj.mp ((keep (r := .X28) (by simp)).trans (congrArg UInt64.toBitVec h.c0)),
+    fun e ↦ by
+      subst e
+      exact UInt64.toBitVec_inj.mp ((keep (r := .X28) (by simp [Pass.extra])).trans
+        (congrArg UInt64.toBitVec (h.c0r rfl))),
+    fun e ↦ word_keep_bits hpre (by decide) (h.c0m e) (fun q hq ↦ (bitY q hq).trans (bitX q hq)),
     UInt64.toBitVec_inj.mp ((keep (r := .X29) (by simp)).trans (congrArg UInt64.toBitVec h.c1)),
-    UInt64.toBitVec_inj.mp ((keep (r := .X25) (by simp)).trans (congrArg UInt64.toBitVec h.c2)),
+    UInt64.toBitVec_inj.mp ((keep (r := .X26) (by simp)).trans (congrArg UInt64.toBitVec h.c2)),
+    fun e ↦ by subst e; exact (keep (r := .X22) (by simp [Pass.extra])).trans (h.x22 rfl),
     update_row hs hidx hrow hval hy⟩, fun q hq ↦ my.kept wfx q (xk q (wk q (vk q hq))),
     fun q hq ↦ (bitY q hq).trans (bitX q hq)⟩
   by_cases hf : j + 1 = win.len

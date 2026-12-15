@@ -22,20 +22,19 @@ def dotF (m0 : MachineData) (fs : Array FormW) (xs : Array EW) : EW :=
 
 def wt (m0 : MachineData) (i : Nat) : EW := (wts m0).getD i 0
 
-def fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (23160 * i)
-
-def saveTab [Labels] (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
-  [(104, .ofBitVec ((Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i))),
-    (128, .ofBitVec (evi m0 i + 736#64))]
+/-- The current entry's values, saved before the constraints. -/
+def saveVal (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
+  [(48, .ofBitVec (evi m0 i + 736#64))]
 
 def saveCounts (i : Nat) : List (Nat × UInt64) :=
-  [(112, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)),
-    (120, .ofBitVec (BitVec.ofNat 64 (cursorAt i)))]
+  [(128, .ofBitVec (BitVec.ofNat 64 (tb i).nConstraints)),
+    (136, .ofBitVec (BitVec.ofNat 64 (cursorAt i)))]
 
-def saveEval (m0 : MachineData) (i : Nat) : List (Nat × UInt64) := [(136, .ofBitVec (evi m0 i))]
+/-- The `TABLES` cursor, saved before the last form. -/
+def saveTab (i : Nat) : List (Nat × UInt64) := [(120, .ofBitVec (BitVec.ofNat 64 (16 + 40 * i)))]
 
-def consW [Labels] (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
-  loopW m0 i f ++ saveTab m0 i ++ saveCounts i
+def consW (m0 : MachineData) (i : Nat) (f : EW) : List (Nat × UInt64) :=
+  loopW m0 i f ++ saveVal m0 i ++ saveCounts i
 
 structure Cm [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc : Acc)
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
@@ -43,9 +42,9 @@ structure Cm [Labels] (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (a
   fw : FW m0 d (consW m0 i acc.2.1)
   it : It a m0 i acc.2.2 xs s' d
   c : EWAt d.dmem (off (fb m0) 168) (dotC m0 i xs)
-  rbx : reg d .rbx = evi m0 i
-  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
   r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
+  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
+  rbp : reg d .rbp = fR m0 i + 15832#64
 
 end
 
@@ -62,9 +61,6 @@ theorem fw_ew {j : Nat} {x : EW} : FW m0 d (ewW j x) ↔ frameEW m0 d j x := by
 
 theorem saved_reg (h : Saved d d') (r : Reg64) (hr : calleeSaved r = true) :
     reg d' r = reg d r := h.1 r hr
-
-theorem eval_add [Labels] {env : Env} (x y : Sym) :
-    (Sym.bin .add .W64 x y).eval env = x.eval env + y.eval env := rfl
 
 theorem eval_mul [Labels] {env : Env} (x y : Sym) :
     (Sym.bin .mul .W64 x y).eval env = x.eval env * y.eval env := rfl

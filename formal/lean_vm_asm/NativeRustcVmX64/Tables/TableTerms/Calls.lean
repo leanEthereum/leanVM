@@ -37,6 +37,11 @@ theorem cAl_eval [Labels] {env : Env} {b : Bool}
   rw [testAl_eq, h, okWord_toNat']
   cases b <;> rfl
 
+/-- A property of every offset of a list of frame words, checked on the offsets alone. -/
+theorem offs_of {P : Nat → Prop} [DecidablePred P] {L : List (Nat × UInt64)}
+    (h : (L.map Prod.fst).all (fun o ↦ decide (P o)) = true) : ∀ p ∈ L, P p.1 := fun p hp ↦
+  of_decide_eq_true (List.all_eq_true.mp h p.1 (List.mem_map_of_mem hp))
+
 theorem frame_wd {L : List (Nat × UInt64)} {p : Nat × UInt64} (hp : p ∈ L)
     (hL : ∀ p ∈ L, 8 ≤ p.1 ∧ p.1 + 8 ≤ 392) : 8 ≤ p.1 ∧ p.1 + 8 ≤ 392 := hL p hp
 

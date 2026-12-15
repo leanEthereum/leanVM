@@ -21,6 +21,9 @@ def win1 (j : Nat) : Window := (outputWordWindows j).headD default
 
 def win2 (j : Nat) : Window := (outputWordWindows j)[1]?.getD default
 
+/-- Output word `j` has two windows (words `29` to `34`, the value windows that cross a lane). -/
+def twoWin (j : Nat) : Bool := (outputWordWindows j).length == 2
+
 def addWin (row : Array EW) (scale : EW) (w : Window) : Array EW :=
   windowPrefix row (winBase w) w.toBit w.len scale
 
@@ -34,38 +37,43 @@ end
 
 public section
 
-theorem windows_shape : ∀ j < 35,
-    outputWordWindows j = if j < 29 then [win1 j] else [win1 j, win2 j] := by
+theorem windows_shape : ∀ j < 36,
+    outputWordWindows j = if twoWin j then [win1 j, win2 j] else [win1 j] := by
   decide +kernel
 
-theorem windows_fit : ∀ j < 35,
+theorem windows_fit : ∀ j < 36,
     winBase (win1 j) + (win1 j).len ≤ 1600 ∧ (win1 j).toBit + (win1 j).len ≤ 64 ∧ 0 < (win1 j).len ∧
     winBase (win2 j) + (win2 j).len ≤ 1600 ∧ (win2 j).toBit + (win2 j).len ≤ 64 ∧
-    (win2 j).fromBit = 0 ∧ (29 ≤ j → 0 < (win2 j).len) := by
+    (win2 j).fromBit = 0 ∧ (twoWin j = true → 0 < (win2 j).len) := by
+  decide +kernel
+
+/-- The compiler's one-window test, `j - 35 < 2⁶⁴ - 6` unsigned (`oneWindowS`). -/
+theorem one_window : ∀ j < 36,
+    CmpOp.apply .ult .W64 (18446744073709551581#64 + BitVec.ofNat 64 j) 18446744073709551610#64 = !twoWin j := by
   decide +kernel
 
 theorem weightPrefix_size (words : Array EW) (j : Nat) : (weightPrefix words j).size = 1600 := by
   rw [weightPrefix, wordsPrefix_size, Array.size_replicate]
   rfl
 
-theorem weightPrefix_succ (words : Array EW) {j : Nat} (hj : j < 35) :
+theorem weightPrefix_succ (words : Array EW) {j : Nat} (hj : j < 36) :
     weightPrefix words (j + 1) =
       let p := addWin (weightPrefix words j) (words.getD j 0) (win1 j)
-      if j < 29 then p else addWin p (words.getD j 0) (win2 j) := by
+      if twoWin j then addWin p (words.getD j 0) (win2 j) else p := by
   unfold weightPrefix
   rw [wordsPrefix_succ, windows_shape j hj]
   split <;> rfl
 
-private theorem table_get : ∀ j < 35, ∀ i < 8,
+private theorem table_get : ∀ j < 36, ∀ i < 8,
     NativeRustcVm.Data.keccakOutputWindows[8 * j + i]?.getD 0 =
       (NativeRustcVm.Data.windowWords (win1 j) ++ NativeRustcVm.Data.windowWords (win2 j))[i]?.getD 0 := by
   decide +kernel
 
-private theorem table_len : NativeRustcVm.Data.keccakOutputWindows.length = 280 := by decide +kernel
+private theorem table_len : NativeRustcVm.Data.keccakOutputWindows.length = 288 := by decide +kernel
 
 variable [Labels] {inst segment words : Array EW} {m0 d : MachineData}
 
-private theorem table_at {m : MachineData} (h : OutputWindowsAt m) {j : Nat} (hj : j < 35) :
+private theorem table_at {m : MachineData} (h : OutputWindowsAt m) {j : Nat} (hj : j < 36) :
     WordsAt m.dmem (tableA j) (NativeRustcVm.Data.windowWords (win1 j) ++
       NativeRustcVm.Data.windowWords (win2 j)) := by
   apply NativeRustcVm.wordsAt_iff.mpr
@@ -108,15 +116,15 @@ private theorem keep_read (h : PreOk inst segment words m0) (hb : Body m0 d) {r 
     (by rw [hlen]; rcases s with s | s <;> omega) hbs
 
 /-- The selected window table entry remains available throughout the machine loop. -/
-theorem windows_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 35) :
+theorem windows_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 36) :
     WordsAt d.dmem (tableA j) (NativeRustcVm.Data.windowWords (win1 j) ++
       NativeRustcVm.Data.windowWords (win2 j)) :=
   table_at (m := d) (keep_read h hb tbl_mem
-    (by change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2240; decide +kernel)
+    (by change (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304; decide +kernel)
     h.windows) hj
 
 /-- The scale of output word `j` remains available throughout the machine loop. -/
-theorem word_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 35) :
+theorem word_kept (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 36) :
     NativeRustcVm.EWAt d.dmem (wordA m0 j) (words.getD j 0) := by
   have hw : EWsAt d.dmem (reg m0 .r8) words.toList :=
     keep_read h hb wt_mem (by rw [ews_len, Array.length_toList, h.opSz]; rfl) h.opAt
@@ -172,22 +180,22 @@ private theorem sub_read (h : PreOk inst segment words m0) {r : Region}
   exact ⟨mapped_off hok.1 hon, hok.2.sub hon, (read_apart h hr).mono_right
     (by rw [e]; omega) (by rw [e]; omega)⟩
 
-theorem wf_table (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 35) :
+theorem wf_table (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 36) :
     (windowEnv m0 d [(tableA j, 64)]).WFRo := by
   apply frame_ro h hb
   intro p hp
   rw [List.mem_singleton] at hp
   subst p
-  exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2240; omega)
+  exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2304; omega)
 
-theorem wf_setup (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 35) :
+theorem wf_setup (h : PreOk inst segment words m0) (hb : Body m0 d) {j : Nat} (hj : j < 36) :
     (windowEnv m0 d [(tableA j, 64), (wordA m0 j, 24)]).WFRo := by
   apply frame_ro h hb
   intro p hp
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl
-  · exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2240; omega)
-  · exact sub_read h wt_mem (by decide : 0 < 24) (by show 24 * j + 24 ≤ 840; omega)
+  · exact sub_read h tbl_mem (by decide : 0 < 64) (by show 64 * j + 64 ≤ 2304; omega)
+  · exact sub_read h wt_mem (by decide : 0 < 24) (by show 24 * j + 24 ≤ 864; omega)
 
 /-- A frame-only writing block, with any read-only regions, preserves bytes outside its writes. -/
 theorem window_writes {d' : MachineData} {rest : List (BitVec 64 × Nat)} {S : SState} {lo hi : Nat}

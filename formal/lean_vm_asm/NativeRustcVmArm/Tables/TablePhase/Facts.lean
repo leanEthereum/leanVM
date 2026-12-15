@@ -83,7 +83,7 @@ theorem ok_b3 : mids.all (fun r ↦ (Bus.after b3 sF).reg r == some (.reg r)) = 
     (Bus.after b3 sF).reg .X0 = some (.ptr 0 152) ∧
     (Bus.after b3 sF).reg .X1 = some (.bin .add .W64 (.reg .X23) (.lit 48)) ∧
     (Bus.after b3 sF).reg .X2 = some (.lit 3) ∧
-    (Bus.after b3 sF).reg .X3 = some (.bin .add .W64 (.reg .X20) (.lit 140480)) ∧
+    (Bus.after b3 sF).reg .X3 = some (.bin .add .W64 (.reg .X20) (.lit 143936)) ∧
     (Bus.after b3 sF).reg .X4 = some (.lit 3) := by
   rw [Bus.after_eq run_b3]; decide
 

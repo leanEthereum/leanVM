@@ -23,7 +23,7 @@ theorem slot_forms0 (t side : Nat) : (forms0.getD t #[]).getD side #[] = #[] := 
 
 /-- **The emptied forms**: a count `0` at each form's first word. -/
 theorem forms0_at {d : Mem 64} {a : BitVec 64}
-    (h : ∀ j < 18, NativeRustcVm.WordAt d (off a (7720 * j)) 0) : FormsAt d a forms0 := by
+    (h : ∀ j < 18, NativeRustcVm.WordAt d (off a (7912 * j)) 0) : FormsAt d a forms0 := by
   have hs : forms0.size = nTables := by simp [forms0, tablesW_size']
   have hrow : ∀ t (ht : t < forms0.size), forms0[t] = #[#[], #[], #[]] := fun t ht ↦ by
     simp [forms0]
@@ -92,8 +92,8 @@ theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       (ww.sub (by simp [oneWords, triple])) rfl rfl rfl
   have FA := fp_ready hm' hf' (regs.sub (fun p hp ↦ List.mem_append_left _ (List.mem_append_left _ hp))) (ww.sub (by simp [oneWords,triple]))
   have F' : FormsAt st.data.dmem m0.regs.X2.toBitVec forms0 := forms0_at fun j hj ↦
-    Transcript.wordAt_write hm' (r := 1) (b := m0.regs.X2.toBitVec) (sz := 149912)
-      (o := 7720*j) (v := .lit 0) rfl (by omega) (wz.get (List.mem_map.mpr ⟨j,List.mem_range.mpr hj,rfl⟩))
+    Transcript.wordAt_write hm' (r := 1) (b := m0.regs.X2.toBitVec) (sz := 153560)
+      (o := 7912*j) (v := .lit 0) rfl (by omega) (wz.get (List.mem_map.mpr ⟨j,List.mem_range.mpr hj,rfl⟩))
   have B' : SideRegs m0 st.data pt := by
     refine ⟨UInt64.toBitVec_inj.mp ?_, ?_, ?_, ?_, ?_⟩
     · rw [hm'.regs .X19 (.ptr 1 0) (by decide), eval_ptr_off (by rfl)]; simp
@@ -115,7 +115,7 @@ theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     ⟨by
       change (d.regs.getXReg .X24).toBitVec = _
       rw [sv.1 .X24 rfl]
-      exact reg_lit (r := .X24) (n := 142192) hm' (regs.get (by simp [fpRegs, fpOutRegs, sideAtoms, sideRegs])),
+      exact reg_lit (r := .X24) (n := 145648) hm' (regs.get (by simp [fpRegs, fpOutRegs, sideAtoms, sideRegs])),
       by
         change (d.regs.getXReg .X25).toBitVec = _
         rw [sv.1 .X25 rfl]
@@ -130,7 +130,7 @@ theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   obtain ⟨s45, w45, r45, a45⟩ := cert45
   obtain ⟨hf3, hs3⟩ := side_block h hfd he he' s45 (by decide) w45
   have T3 := SideTrack.block h T2 hfd he' (by decide) hs3 (by decide)
-  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7120,149912]) rfl (ivs := [(6736,6808)]) (by decide) (by decide)
+  have hkeep := keepIv_block he' (side_wf h hfd) (sizes := [7120,153560]) rfl (ivs := [(6736,6808)]) (by decide) (by decide)
   have fp3 := NativeRustcVm.Tables.EWsAt.of_same fp
     (hkeep.sameIn (lo := 6736) (hi := 6808) (n := 72) (by decide) (by decide) (by decide))
     (by rw [Array.length_toList]; rfl)

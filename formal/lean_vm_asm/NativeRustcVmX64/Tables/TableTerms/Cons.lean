@@ -15,14 +15,14 @@ open NativeRustcVm (EWAt EWsAt ewsOf Apart wordOf)
 
 @[expose] public section
 
-def cpS : Sym := .ite (.not (.cmp .ult .W64 (.reg .r14) (.lit 3))) (.lit 8)
-  (.bin .add .W64 (.load 0 64 8)
-    (.bin .mul .W64 (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 2))) (.lit 8)))
+def cpS : Sym := .ite (.not (.cmp .ult .W64 (.reg .rbx) (.lit 3))) (.lit 8)
+  (.bin .add .W64 (.load 0 80 8)
+    (.bin .mul .W64 (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 2))) (.lit 8)))
 
-def remainS : Sym := .ite (.cmp .ult .W64 (.lit 2) (.reg .r14)) (.lit 0)
-  (.bin .sub .W64 (.lit 2) (.reg .r14))
+def remainS : Sym := .ite (.cmp .ult .W64 (.lit 2) (.reg .rbx)) (.lit 0)
+  (.bin .sub .W64 (.lit 2) (.reg .rbx))
 
-def cpCountS : Sym := .ite (.cmp .ult .W64 (.reg .rbp) remainS) (.reg .rbp) remainS
+def cpCountS : Sym := .ite (.cmp .ult .W64 (.reg .r12) remainS) (.reg .r12) remainS
 
 end
 
@@ -32,19 +32,19 @@ variable [Host] {k : Nat} {m0 : MachineData} {a : NativeRustcVm.Region} {s : TSt
   {heights : Array Nat} {forms : Array (Array FormW)}
 
 theorem eval_cpS {e : Env} {c : Nat} (hc : c ≤ 2) {p : BitVec 64}
-    (hr : (Sym.reg .r14).eval e = BitVec.ofNat 64 c) (hp : (Sym.load 0 64 8).eval e = p) :
+    (hr : (Sym.reg .rbx).eval e = BitVec.ofNat 64 c) (hp : (Sym.load 0 80 8).eval e = p) :
     cpS.eval e = p + BitVec.ofNat 64 (24 * c) := by
   simp only [cpS, eval_ite, eval_not, eval_ult, eval_add, eval_mul, hr, hp]
   interval_cases c <;> rfl
 
 theorem eval_cpCount {e : Env} {c n : Nat} (hc : c + n ≤ 2)
-    (hr : (Sym.reg .r14).eval e = BitVec.ofNat 64 c)
-    (hn : (Sym.reg .rbp).eval e = BitVec.ofNat 64 n) :
+    (hr : (Sym.reg .rbx).eval e = BitVec.ofNat 64 c)
+    (hn : (Sym.reg .r12).eval e = BitVec.ofNat 64 n) :
     cpCountS.eval e = BitVec.ofNat 64 n := by
   have hc' : c ≤ 2 := by omega
   have hn' : n ≤ 2 := by omega
-  have hs : (Sym.bin .sub .W64 (.lit 2) (.reg .r14)).eval e = 2#64 - BitVec.ofNat 64 c := by
-    change 2#64 - (Sym.reg .r14).eval e = _
+  have hs : (Sym.bin .sub .W64 (.lit 2) (.reg .rbx)).eval e = 2#64 - BitVec.ofNat 64 c := by
+    change 2#64 - (Sym.reg .rbx).eval e = _
     rw [hr]
   simp only [cpCountS, remainS, eval_ite, eval_ult, hr, hn, hs]
   interval_cases c <;> interval_cases n <;> first | omega | rfl
@@ -63,7 +63,7 @@ theorem valuesReadable (h : TableTermsPre a s heights forms m0) {i : Nat} (hi : 
     {d : MachineData} (hb : Bd m0 384 N slots (outs m0) 0 d) {Nc : Nat} (hc : 384 + Nc ≤ N) :
     Readable d (evi m0 i + 736#64) (24 * (tb i).width) ∧
       OffStack d (evi m0 i + 736#64) (24 * (tb i).width) Nc := by
-  have hs : 736 + 24 * (tb i).width ≤ 3808 := by have := width_le hi; omega
+  have hs : 736 + 24 * (tb i).width ≤ 4024 := by have := width_le hi; omega
   have e := outOk_sub (evi_out h hi) hs
   exact readSlice h hb hc ⟨e.1, e.2.1⟩ e.2.2.2.2.1
 
@@ -84,7 +84,8 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   let ra4 := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let e4 := E m0 d [(tab, 40)] ra4
   have hwf4 : e4.WF := wf_tab h hi H.bd.fr.kept
-  have hm4 : Match e4 tabS d := match_body H.bd ⟨rfl, rfl, trivial⟩ ⟨alias_tab H.r15, trivial⟩
+  have hm4 : Match e4 tabS d :=
+    match_body H.bd ⟨rfl, rfl, trivial⟩ ⟨alias_tab H.r14 H.r15, trivial⟩
   refine exec_then (infix_of b4_in_code (by simp [b4]) hp) exit_b4 hwf4 (fun _ _ ↦ rfl) hm4
     fun st4 hm4' hpc4 ↦ ?_
   have m4 : MidOk 384 0 slots S4 = true := by decide +kernel
@@ -101,24 +102,20 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have e4w : (reg st4.data .rdx).toNat = (tb i).width := by
     rw [rg4 (r := .rdx) (v := .reg .r13) rfl, eval_reg, H.r13, toNat_bv (by omega)]
   have e4x : reg st4.data .rsi = evi m0 i + 736#64 :=
-    (rg4 (r := .rsi) (v := .reg .rbp) rfl).trans H.rbp
+    (rg4 (r := .rsi) (v := .reg .r12) rfl).trans H.r12
   have e4l : reg st4.data .rcx = off (fb m0) 216 :=
     (rg4 (r := .rcx) (v := .ptr 0 216) rfl).trans (eval_ptr0 216)
-  have e4nb : reg st4.data .rbp = BitVec.ofNat 64 (tb i).nConstraints := by
-    rw [rg4 (r := .rbp) (v := .load 1 16 8) rfl]
+  have e4nb : reg st4.data .r12 = BitVec.ofNat 64 (tb i).nConstraints := by
+    rw [rg4 (r := .r12) (v := .load 1 16 8) rfl]
     change e4.load 1 16 8 = _
     rw [load_eq_wordOf]
     apply BitVec.eq_of_toNat_eq
     change (wordOf d.dmem (tab + BitVec.ofNat 64 (8 * 2))).toBitVec.toNat = _
     rw [tw_get h H.bd hi (o := 2) (by decide), UInt64.toNat_toBitVec, tw_nc hi, toNat_bv (by omega)]
-  have fw4 : FW m0 st4.data (loopW m0 i acc.2.1 ++ saveTab m0 i) := by
+  have fw4 : FW m0 st4.data (loopW m0 i acc.2.1 ++ saveVal m0 i) := by
     apply FW.append (fw_block hwf4 hm4' (writesIn_of_mid m4)
-      (fun p hp ↦ (loopW_le m0 i acc.2.1 p hp).2) (by change missO S4 [40, 64, 72, 80, 88, 96, 48, 56, 144, 152, 160] = true; decide +kernel) H.fw)
-    intro p hp
-    simp only [saveTab, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl
-    · exact wroteW hm4' (by omega) (show WordW 0 104 (.reg .r15) S4 by decide +kernel) H.r15
-    · exact wroteW hm4' (by omega) (show WordW 0 128 (.reg .rbp) S4 by decide +kernel) H.rbp
+      (fun p hp ↦ (loopW_le m0 i acc.2.1 p hp).2) (by change missO S4 [40, 80, 88, 96, 104, 112, 56, 64, 72, 144, 152, 160] = true; decide +kernel) H.fw)
+    exact fw_wrote hm4' (by omega) (show WordW 0 48 (.reg .r12) S4 by decide +kernel) H.r12
   have hc4 : 384 + constraintsWStack ≤ N := by rw [N_eq]; decide
   have pre4 : ConstraintsWPre st4.data := by
     unfold ConstraintsWPre SliceOk
@@ -132,8 +129,8 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   obtain ⟨q4n, q4xs, q4mem, q4sv⟩ := post4
   have hb4' := callL h hb4 hc4 q4sv hrsp4 (by omega) q4mem
   have it4' := itLocal h hi it4 q4sv.2 (localSame h hb4 hc4 (by omega) q4mem)
-  have fw4' := fw_callL h hb4 hc4 (by omega) q4mem (L := loopW m0 i acc.2.1 ++ saveTab m0 i)
-    (by simp [loopW, baseW, cws, walks, ewW, saveTab]) fw4
+  have fw4' := fw_callL h hb4 hc4 (by omega) q4mem (L := loopW m0 i acc.2.1 ++ saveVal m0 i)
+    (by simp [loopW, baseW, cws, walks, ewW, saveVal]) fw4
   let ra5 := (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   let e5 := E m0 d4.data [] ra5
   have hwf5 : e5.WF := wf_nil h hb4'.fr.kept
@@ -146,13 +143,13 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have it5 := itLocal h hi it4' (hm5'.kept hwf5) hs5
   have rg5 : ∀ {r : Reg64} {v : Sym}, S5.reg r = some v → reg st5.data r = v.eval e5 :=
     fun hv ↦ hm5'.regs _ _ hv
-  have e5c : (Sym.reg .r14).eval e5 = BitVec.ofNat 64 (cursorAt i) := by
-    rw [eval_reg, saved_reg q4sv .r14 rfl, rg4 (r := .r14) (v := .reg .r14) rfl]; exact H.r14
-  have e5n : (Sym.reg .rbp).eval e5 = BitVec.ofNat 64 (tb i).nConstraints :=
-    (saved_reg q4sv .rbp rfl).trans e4nb
+  have e5c : (Sym.reg .rbx).eval e5 = BitVec.ofNat 64 (cursorAt i) := by
+    rw [eval_reg, saved_reg q4sv .rbx rfl, rg4 (r := .rbx) (v := .reg .rbx) rfl]; exact H.rbx
+  have e5n : (Sym.reg .r12).eval e5 = BitVec.ofNat 64 (tb i).nConstraints :=
+    (saved_reg q4sv .r12 rfl).trans e4nb
   have e5cp : reg st5.data .rsi = reg m0 .rdx + BitVec.ofNat 64 (24 * cursorAt i) :=
     (rg5 (r := .rsi) (v := cpS) rfl).trans (eval_cpS (by omega) e5c
-      (ld0 (fw4' (64, .ofBitVec (reg m0 .rdx)) (by simp [loopW, baseW, cws]))))
+      (ld0 (fw4' (80, .ofBitVec (reg m0 .rdx)) (by simp [loopW, baseW, cws]))))
   have e5nc : (reg st5.data .rdx).toNat = (tb i).nConstraints := by
     rw [rg5 (r := .rdx) (v := cpCountS) rfl, eval_cpCount hcl e5c e5n, toNat_bv (by omega)]
   have e5l : reg st5.data .rcx = off (fb m0) 216 := by
@@ -171,12 +168,12 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (missR_sub (by decide +kernel : missR S5 216 264 = true) (by omega)) q4xs
   have fw5 : FW m0 st5.data (consW m0 i acc.2.1) := by
     apply FW.append (fw_block hwf5 hm5' (writesIn_of_mid m5)
-      (by simp [loopW, baseW, cws, walks, ewW, saveTab]) (by change missO S5 [40, 64, 72, 80, 88, 96, 48, 56, 144, 152, 160, 104, 128] = true; decide +kernel) fw4')
+      (by simp [loopW, baseW, cws, walks, ewW, saveVal]) (by change missO S5 [40, 80, 88, 96, 104, 112, 56, 64, 72, 144, 152, 160, 48] = true; decide +kernel) fw4')
     intro p hp
     simp only [saveCounts, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl
-    · exact wroteW hm5' (by omega) (show WordW 0 112 (.reg .rbp) S5 by decide +kernel) e5n
-    · exact wroteW hm5' (by omega) (show WordW 0 120 (.reg .r14) S5 by decide +kernel) e5c
+    · exact wroteW hm5' (by omega) (show WordW 0 128 (.reg .r12) S5 by decide +kernel) e5n
+    · exact wroteW hm5' (by omega) (show WordW 0 136 (.reg .rbx) S5 by decide +kernel) e5c
   have hc5 : 384 + dotStack ≤ N := by rw [N_eq]; decide
   have hcp := rin_sub (Pre.cp h) (o := 24 * cursorAt i) (k := 24 * (tb i).nConstraints) (by omega)
   have hnc := constraintsW_size (tb i).opcode xs
@@ -208,16 +205,16 @@ theorem cons_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   obtain ⟨q5x, q5mem, q5sv⟩ := post5
   have hb5' := callL h hb5 hc5 q5sv hrsp5 (by omega) q5mem
   have fw5' := fw_callL h hb5 hc5 (by omega) q5mem (L := consW m0 i acc.2.1)
-    (by simp [consW, loopW, baseW, cws, walks, ewW, saveCounts, saveTab]) fw5
+    (by simp [consW, loopW, baseW, cws, walks, ewW, saveCounts, saveVal]) fw5
   have it5' := itLocal h hi it5 q5sv.2 (localSame h hb5 hc5 (by omega) q5mem)
   refine at_pc (hpc5'.trans (addr_eq (by rw [Nat.add_assoc, b5_next])))
     (cont d5.data ⟨hb5', fw5', it5', q5x, ?_, ?_, ?_⟩)
-  · rw [saved_reg q5sv .rbx rfl, rg5 (r := .rbx) (v := .reg .rbx) rfl, eval_reg, saved_reg q4sv .rbx rfl,
-      rg4 (r := .rbx) (v := .reg .rbx) rfl]; exact H.rbx
-  · rw [saved_reg q5sv .r12 rfl, rg5 (r := .r12) (v := .reg .r12) rfl, eval_reg, saved_reg q4sv .r12 rfl,
-      rg4 (r := .r12) (v := .reg .r12) rfl]; exact H.r12
   · rw [saved_reg q5sv .r13 rfl, rg5 (r := .r13) (v := .reg .r13) rfl, eval_reg, saved_reg q4sv .r13 rfl,
       rg4 (r := .r13) (v := .reg .r13) rfl]; exact H.r13
+  · rw [saved_reg q5sv .r14 rfl, rg5 (r := .r14) (v := .reg .r14) rfl, eval_reg, saved_reg q4sv .r14 rfl,
+      rg4 (r := .r14) (v := .reg .r14) rfl]; exact H.r14
+  · rw [saved_reg q5sv .rbp rfl, rg5 (r := .rbp) (v := .reg .rbp) rfl, eval_reg, saved_reg q4sv .rbp rfl,
+      rg4 (r := .rbp) (v := .reg .rbp) rfl]; exact H.rbp
 
 end
 

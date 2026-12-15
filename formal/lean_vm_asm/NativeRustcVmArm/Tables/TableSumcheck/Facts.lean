@@ -136,10 +136,10 @@ theorem ok_b7 : (Bus.after b7 busS).sp = .ptr 0 0 ∧ (Bus.after b7 busS).mem = 
     (Bus.after b7 busS).reg .X20 = some (.ptr 1 0) ∧
     (Bus.after b7 busS).reg .X0 = some (.ptr 0 752) ∧
     (Bus.after b7 busS).reg .X1 = some (.reg .X19) ∧
-    (Bus.after b7 busS).reg .X2 = some (.ite (.cmp .ult .W64 (.load 1 138960 8) (.lit 64))
-      (.ptr 1 138968) (.lit 8)) ∧
-    (Bus.after b7 busS).reg .X3 = some (.ite (.cmp .ult .W64 (.load 1 138960 8) (.lit 64))
-      (.load 1 138960 8) (.lit 0)) ∧
+    (Bus.after b7 busS).reg .X2 = some (.ite (.cmp .ult .W64 (.load 1 142416 8) (.lit 64))
+      (.ptr 1 142424) (.lit 8)) ∧
+    (Bus.after b7 busS).reg .X3 = some (.ite (.cmp .ult .W64 (.load 1 142416 8) (.lit 64))
+      (.load 1 142416 8) (.lit 0)) ∧
     (Bus.after b7 busS).reg .X4 = some (.ptr 0 32) ∧
     (Bus.after b7 busS).reg .X5 = some (.reg .X25) ∧
     (Bus.after b7 busS).reg .X26 = some (.load 0 760 8) ∧

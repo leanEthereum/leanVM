@@ -17,7 +17,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.KeccakPhase
 @[expose] public section
 
 /-- The table evaluations at X2. -/
-def entryS : SState := init [(22848, false)] .sp [(.X2, .ptr 0 0)]
+def entryS : SState := init [(24144, false)] .sp [(.X2, .ptr 0 0)]
 
 end
 

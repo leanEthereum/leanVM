@@ -21,12 +21,15 @@ abbrev cell (m : MachineData) (i : Nat) : BitVec 64 := off (committedA m) (24 * 
 abbrev bitReg (second : Bool) : Reg64 := if second then .rbx else .rcx
 abbrev maskReg (second : Bool) : Reg64 := if second then .r15 else .rbx
 abbrev prodReg (second : Bool) : Reg64 := if second then .rbx else .r15
+/-- The middle limb's product: the second loop keeps its row cursor in `r13` and this in `r14`. -/
+abbrev midReg (second : Bool) : Reg64 := if second then .r14 else .r13
+abbrev curReg (second : Bool) : Reg64 := if second then .r13 else .r14
 abbrev startOff (second : Bool) : Nat := if second then b30Offset else b23Offset
 abbrev doneOff (second : Bool) : Nat := if second then b34Offset else b27Offset
 
-structure BitSetup (m d : MachineData) (start len : Nat) (scale : EW) : Prop where
+structure BitSetup (b : Bool) (m d : MachineData) (start len : Nat) (scale : EW) : Prop where
   body : Body m d
-  cursor : reg d .r14 = cell m start
+  cursor : reg d (curReg b) = cell m start
   stop : frameWord m d 80 (cell m (start + len))
   lo : frameWord m d 72 scale.c0.toBitVec
   hi : frameWord m d 64 scale.c1.toBitVec
@@ -35,6 +38,7 @@ structure BitSetup (m d : MachineData) (start len : Nat) (scale : EW) : Prop whe
 end
 
 private def loadB : Bool → List Directive | false => b23 | true => b30
+private def cellOf : Bool → SState | false => cellS | true => cellS2
 private def mulB : Bool → Bool → List Directive
   | false, false => b24 | false, true => b25
   | true, false => b31 | true, true => b32
@@ -46,14 +50,15 @@ private abbrev maskS (b : Bool) : Sym := .bin .shl .W64 (.lit 1)
   (if b then .un .trunc .W32 (.reg .rbx) else .reg .rcx)
 private abbrev nextS (b : Bool) : Sym := .bin .add .W64 (.reg (bitReg b)) (.lit 1)
 private abbrev klab := NativeRustcVmX64.Vm.Kmul.entryLabel
-private abbrev mulDst (b last : Bool) : Reg64 := if last then .r13 else prodReg b
+private abbrev mulDst (b last : Bool) : Reg64 := if last then midReg b else prodReg b
 private abbrev mulSrc (last : Bool) : Nat := if last then 64 else 72
 public abbrev touched : List Nat := [0, 8, 16]
 
-private theorem load_cert (b : Bool) : exec (loadB b) cellS = some (after (loadB b) cellS, .call klab) := by
+private theorem load_cert (b : Bool) :
+    exec (loadB b) (cellOf b) = some (after (loadB b) (cellOf b), .call klab) := by
   cases b
-  · exact e23.trans (by simp only [loadB, after_eq e23])
-  · exact e30.trans (by simp only [loadB, after_eq e30])
+  · exact e23.trans (by simp only [loadB, cellOf, after_eq e23])
+  · exact e30.trans (by simp only [loadB, cellOf, after_eq e30])
 
 private theorem mul_cert (b last : Bool) : exec (mulB b last) frameS = some (after (mulB b last) frameS, .call klab) := by
   cases b <;> cases last
@@ -62,22 +67,22 @@ private theorem mul_cert (b last : Bool) : exec (mulB b last) frameS = some (aft
   · exact e31.trans (by simp only [mulB, after_eq e31])
   · exact e32.trans (by simp only [mulB, after_eq e32])
 
-private theorem store_cert (b : Bool) : exec (storeB b) cellS = some (after (storeB b) cellS,
+private theorem store_cert (b : Bool) : exec (storeB b) (cellOf b) = some (after (storeB b) (cellOf b),
     .cond (.not (.cmp .eq .W64 (.ptr 1 24) (.load 0 88 8))) (bitLabel b)) := by
   cases b
-  · exact e26.trans (by simp only [storeB, after_eq e26]; rfl)
-  · exact e33.trans (by simp only [storeB, after_eq e33]; rfl)
+  · exact e26.trans (by simp only [storeB, cellOf, after_eq e26]; rfl)
+  · exact e33.trans (by simp only [storeB, cellOf, after_eq e33]; rfl)
 
 private theorem load_ok (b : Bool) :
-    let S := after (loadB b) cellS
+    let S := after (loadB b) (cellOf b)
     mid 0 S ∧ frameWrites S ∧ writesOnly S touched ∧
       S.reg .rdi = some (maskS b) ∧ S.reg .rsi = some (.load 0 80 8) ∧
-      S.reg (maskReg b) = some (maskS b) ∧ S.reg .r14 = some (.ptr 1 0) ∧
+      S.reg (maskReg b) = some (maskS b) ∧ S.reg (curReg b) = some (.ptr 1 0) ∧
       S.reg .rbp = some (.load 1 0 8) ∧ S.reg .r12 = some (.load 1 8 8) ∧
       winWord S 0 8 (nextS b) ∧ winWord S 0 16 (.load 1 16 8) := by
   cases b
-  · dsimp only [loadB]; rw [after_eq e23]; decide +kernel
-  · dsimp only [loadB]; rw [after_eq e30]; decide +kernel
+  · dsimp only [loadB, cellOf]; rw [after_eq e23]; decide +kernel
+  · dsimp only [loadB, cellOf]; rw [after_eq e30]; decide +kernel
 
 private def preserved : List Reg64 := [.rbx, .rbp, .r12, .r13, .r14, .r15]
 
@@ -97,15 +102,15 @@ private theorem mul_ok (b last : Bool) :
   · dsimp only [mulB]; rw [after_eq e32]; decide +kernel
 
 private theorem store_ok (b : Bool) :
-    let S := after (storeB b) cellS
+    let S := after (storeB b) (cellOf b)
     mid 8 S ∧ (∀ w ∈ S.mem, w.r = 1 ∧ w.off + w.n ≤ 24) ∧
-      S.reg .r14 = some (.ptr 1 24) ∧ S.reg (bitReg b) = some (.load 0 8 8) ∧
+      S.reg (curReg b) = some (.ptr 1 24) ∧ S.reg (bitReg b) = some (.load 0 8 8) ∧
       winWord S 1 0 (.bin .xor .W64 (.reg (prodReg b)) (.reg .rbp)) ∧
-      winWord S 1 8 (.bin .xor .W64 (.reg .r13) (.reg .r12)) ∧
+      winWord S 1 8 (.bin .xor .W64 (.reg (midReg b)) (.reg .r12)) ∧
       winWord S 1 16 (.bin .xor .W64 (.reg .rax) (.load 0 16 8)) := by
   cases b
-  · dsimp only [storeB]; rw [after_eq e26]; decide +kernel
-  · dsimp only [storeB]; rw [after_eq e33]; decide +kernel
+  · dsimp only [storeB, cellOf]; rw [after_eq e26]; decide +kernel
+  · dsimp only [storeB, cellOf]; rw [after_eq e33]; decide +kernel
 
 private theorem scaled_bit (scale : EW) {n : Nat} (hn : n < 64) :
     EW.scale ((1 : UInt64) <<< n.toUInt64) scale = scale * EW.ofNat (2 ^ n) := by
@@ -169,9 +174,10 @@ private theorem cell_wf (h : PreOk a s inst first claim rho m) (hb : Body m d)
     have he := toNat_off (b := committedA m) (j := 24 * i) (by omega)
     exact ha.mono_right (by rw [he]; omega) (by rw [he]; omega)
 
-private theorem cell_match (hb : Body m d) {i : Nat} {ret : BitVec 64} (hp : reg d .r14 = cell m i) :
-    Match (frameEnv m d F [(cell m i, 24)] (fun _ ↦ 0) ret) cellS d :=
-  match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, known_ptr rfl hp, trivial⟩ trivial trivial trivial
+private theorem cell_match (b : Bool) (hb : Body m d) {i : Nat} {ret : BitVec 64}
+    (hp : reg d (curReg b) = cell m i) : Match (frameEnv m d F [(cell m i, 24)] (fun _ ↦ 0) ret) (cellOf b) d := by
+  cases b <;>
+    exact match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, known_ptr rfl hp, trivial⟩ trivial trivial trivial
 
 private theorem cell_keep (h : PreOk a s inst first claim rho m) {f : Nat → EW}
     (hr : ElemsAt d.dmem (committedA m) f 64) (hs : SameOutside d.dmem d'.dmem (StackChanged m touched)) :
@@ -228,7 +234,7 @@ private theorem next_kmul (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s 
 
 private structure AtBit (b : Bool) (m d : MachineData) (row : Array EW) (start outBit len : Nat)
     (scale : EW) (j : Nat) : Prop where
-  setup : BitSetup m d (start + j) (len - j) scale
+  setup : BitSetup b m d (start + j) (len - j) scale
   bit : reg d (bitReg b) = BitVec.ofNat 64 (outBit + j)
   rowAt : ElemsAt d.dmem (committedA m) ((windowPrefix row start outBit j scale).getD · 0) 64
 
@@ -254,7 +260,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     cases b
     · exact infix_of b23_in_code (by change b23 ≠ []; simp [b23]) hp
     · exact infix_of b30_in_code (by change b30 ≠ []; simp [b30]) hp
-  refine exec_at hblk (load_cert b) hE (fun _ _ ↦ rfl) hpc (cell_match hi.setup.body hi.setup.cursor)
+  refine exec_at hblk (load_cert b) hE (fun _ _ ↦ rfl) hpc (cell_match b hi.setup.body hi.setup.cursor)
     fun t hm hpt ↦ ?_
   obtain ⟨hmid, hfw, hwr, hdi, hsi, hmask, hptr, hlo, hhi, hbit, htop⟩ := load_ok b
   have hbt := hi.setup.body.frameBlock h.stack hE hm hmid hfw
@@ -262,7 +268,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     cases b
     · exact (congrArg (BinOp.apply .shl .W64 1#64) hi.bit).trans (mask_value false _ hshift)
     · exact (congrArg (fun z ↦ BinOp.apply .shl .W64 1#64 (UnOp.apply .trunc .W32 z)) hi.bit).trans (mask_value true _ hshift)
-  have hR : reg t.data .r14 = cell m i := (hm.regs _ _ hptr).trans (eval_ptr (i := 1) rfl)
+  have hR : reg t.data (curReg b) = cell m i := (hm.regs _ _ hptr).trans (eval_ptr (i := 1) rfl)
   obtain ⟨ho0, ho1, ho2⟩ := NativeRustcVm.ewAt_iff.mp (hi.rowAt i hi64)
   have hL : reg t.data .rbp = old.c0.toBitVec := (hm.regs _ _ hlo).trans
     (load_ofMachine (r := 1) (o := 0) (b := cell m i) rfl (by simpa only [off_zero] using ho0))
@@ -304,10 +310,10 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     fun w ⟨hpw, hbw, hk2, hwprod, hwreg, hws, hwk⟩ ↦ ?_
   have keepR (r : Reg64) (hr : calleeSaved r = true) (h1 : r ≠ mulDst b false) (h2 : r ≠ mulDst b true) :
       reg w.data r = reg t.data r := (hwreg _ hr h2).trans ((hvreg _ hr h1).trans (hsv.1 _ hr))
-  have hwp : reg w.data .r14 = cell m i := (keepR _ rfl (by cases b <;> decide) (by cases b <;> decide)).trans hR
+  have hwp : reg w.data (curReg b) = cell m i := (keepR _ (by cases b <;> rfl) (by cases b <;> decide) (by cases b <;> decide)).trans hR
   have hw0 : reg w.data (prodReg b) = (kmul mask scale.c0).toBitVec :=
     (hwreg _ (by cases b <;> decide) (by cases b <;> decide)).trans (hvprod.trans hk0)
-  have hw1 : reg w.data .r13 = (kmul mask scale.c1).toBitVec := hwprod.trans hk1
+  have hw1 : reg w.data (midReg b) = (kmul mask scale.c1).toBitVec := hwprod.trans hk1
   have hwL := (keepR .rbp rfl (by cases b <;> decide) (by cases b <;> decide)).trans hL
   have hwH := (keepR .r12 rfl (by cases b <;> decide) (by cases b <;> decide)).trans hH
   have hvws := hvs.trans' hws
@@ -323,12 +329,12 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     cases b
     · exact infix_of b26_in_code (by change b26 ≠ []; simp [b26]) hp
     · exact infix_of b33_in_code (by change b33 ≠ []; simp [b33]) hp
-  refine exec_at hstore (store_cert b) hW (fun _ h ↦ False.elim (by cases h)) hpw (cell_match hbw hwp)
+  refine exec_at hstore (store_cert b) hW (fun _ h ↦ False.elim (by cases h)) hpw (cell_match b hbw hwp)
     fun q hq hpq ↦ ?_
   obtain ⟨hmid', hwr', hc', hbit', hsL, hsH, hsT⟩ := store_ok b
   have hn := row_noWrap h
   have hbound : 24 * i + 24 ≤ 1536 := by omega
-  have hwrite {p : BitVec 64} (hh : Written W (after (storeB b) cellS) p) : InRange (cell m i) 24 p :=
+  have hwrite {p : BitVec 64} (hh : Written W (after (storeB b) (cellOf b)) p) : InRange (cell m i) 24 p :=
     inRange_of_touch (hn.sub hbound) (touch_of_written hW (r := 1) (lo := 0) rfl (by decide)
       (fun p hp ↦ ⟨(hwr' p hp).1, Nat.zero_le _, (hwr' p hp).2⟩) hh)
   have hqs : SameOutside w.data.dmem q.data.dmem (InRange (cell m i) 24) :=
@@ -339,7 +345,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     have he := KeccakGkr.Match.ewAt_write hq (r := 1) (o := 0) (b := cell m i) (sz := 24) rfl (by decide) hsL hsH hsT
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64] at he
     change EWAt q.data.dmem (off (cell m i) 0)
-      (ewArg (reg w.data (prodReg b) ^^^ reg w.data .rbp) (reg w.data .r13 ^^^ reg w.data .r12)
+      (ewArg (reg w.data (prodReg b) ^^^ reg w.data .rbp) (reg w.data (midReg b) ^^^ reg w.data .r12)
         (reg w.data .rax ^^^ W.load 0 16 8)) at he
     rw [off_zero, hw0, hwL, hw1, hwH, hk2, show W.load 0 16 8 = _ from load_frame hwT] at he
     change EWAt q.data.dmem (cell m i) (prod + old) at he
@@ -404,7 +410,7 @@ theorem inner_run (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s inst fir
     (b : Bool) (row : Array EW) (start outBit len : Nat) (scale : EW)
     (hrow : row.size = 64) (hlen : 0 < len) (hfrom : start + len ≤ 64) (hto : outBit + len ≤ 64)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + startOff b))
-    (hsetup : BitSetup m st.data start len scale) (hbit : reg st.data (bitReg b) = BitVec.ofNat 64 outBit)
+    (hsetup : BitSetup b m st.data start len scale) (hbit : reg st.data (bitReg b) = BitVec.ofNat 64 outBit)
     (hrowAt : ElemsAt st.data.dmem (committedA m) (row.getD · 0) 64) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + doneOff b) ∧ Body m u.data ∧
       ElemsAt u.data.dmem (committedA m) ((windowPrefix row start outBit len scale).getD · 0) 64 ∧

@@ -183,10 +183,10 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
   have hns : ns ≤ 36 := by have hi := h.instMax; change inst.size + 6 ≤ 36; omega
   have hns' : 0 < 24 * ns := by change 0 < 24 * (inst.size + 6); omega
   have hnr : 8 + 24 * ns ≤ 2408 := by omega
-  let nS : Sym := .bin .add .W64 (.load 0 136 8) (.lit 6)
+  let nS : Sym := .bin .add .W64 (.load 0 144 8) (.lit 6)
   have hnS : nS.eval e = BitVec.ofNat 64 ns := by
-    change e.load 0 136 8 + BitVec.ofNat 64 6 = _
-    rw [frame_load (o := 128) hI.locals.instSize, ← BitVec.ofNat_add]
+    change e.load 0 144 8 + BitVec.ofNat 64 6 = _
+    rw [frame_load (o := 136) hI.locals.instSize, ← BitVec.ofNat_add]
     rfl
   have hlen : NativeRustcVm.WordAt m.data.dmem (oA m0) ns.toUInt64 := by
     have hlen := wordAt_write hm (r := 2) (b := oA m0) (sz := 2408) (o := 0)
@@ -331,7 +331,7 @@ theorem sumcheck_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0
     have hv := hm.regs .r15 (.load 1 16 8) (by decide +kernel)
     exact hv.trans (args_load h hI.body (env := e) rfl rfl (i := 2) (by decide))
   exact ⟨by rwa [Nat.add_assoc, b3_next] at hpu, hb', hout, hlen',
-    (hsv.1 .r14 rfl).trans ((hm.regs _ (.load 0 136 8) (by decide +kernel)).trans (frame_load (o := 128) hI.locals.instSize)),
+    (hsv.1 .r14 rfl).trans ((hm.regs _ (.load 0 144 8) (by decide +kernel)).trans (frame_load (o := 136) hI.locals.instSize)),
     (hsv.1 .r13 rfl).trans ((hm.regs _ (.load 0 8 8) (by decide +kernel)).trans (frame_load (o := 0) hI.locals.transcript)),
     (hsv.1 .r15 rfl).trans h15, (hsv.1 .rbx rfl).trans ((hm.regs _ ptS (by decide +kernel)).trans hptS), hlocals⟩
 

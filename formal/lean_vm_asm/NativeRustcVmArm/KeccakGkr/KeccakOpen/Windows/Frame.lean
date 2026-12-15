@@ -23,8 +23,8 @@ def BitWrites (m : MachineData) (q : BitVec 64) : Prop :=
 
 /-- The window loops also use two product slots and local descriptor fields. -/
 def WordLocal (m : MachineData) (q : BitVec 64) : Prop :=
-  InRange (loc m 80) 8 q ∨ InRange (loc m 104) 16 q ∨ InRange (loc m 144) 8 q ∨
-    InRange (loc m 176) 24 q ∨ InRange (loc m 304) 24 q
+  InRange (loc m 80) 8 q ∨ InRange (loc m 104) 8 q ∨ InRange (loc m 120) 8 q ∨
+    InRange (loc m 144) 8 q ∨ InRange (loc m 176) 24 q ∨ InRange (loc m 304) 24 q
 
 def WordWrites (m : MachineData) (q : BitVec 64) : Prop := BitWrites m q ∨ WordLocal m q
 
@@ -39,12 +39,11 @@ structure Fixed (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (g
     (iw weights inputRow : Array EW) (st : MachineData) : Prop where
   body : Body m st
   data : DataAt a m t p sl gamma value st
-  w48 : WordAt st.dmem (loc m 48) (UInt64.ofBitVec (off (oA m) 8))
-  w56 : WordAt st.dmem (loc m 56) value.c0
+  w56 : WordAt st.dmem (loc m 56) (UInt64.ofBitVec (off (oA m) 8))
   w64 : WordAt st.dmem (loc m 64) (UInt64.ofBitVec (oA m))
   w72 : WordAt st.dmem (loc m 72) (UInt64.ofBitVec (iwA m))
   w88 : WordAt st.dmem (loc m 88) (UInt64.ofBitVec (eqA m))
-  w120 : WordAt st.dmem (loc m 120) (UInt64.ofBitVec (scA m))
+  w112 : WordAt st.dmem (loc m 112) (UInt64.ofBitVec (scA m))
   iw : EWsAt st.dmem (iwA m) iw.toList
   weights : EWsAt st.dmem (eqA m) weights.toList
   inputRow : EWsAt st.dmem (inRowA m) inputRow.toList
@@ -161,7 +160,7 @@ theorem within_stack_or_row (h : KeccakOpenPre a s inst first claim iw m) {q : B
     exact .inl (inRange_mono hc (by omega))
   · exact .inr hr
   · refine .inl ?_
-    rcases hf with hy | hy | hy | hy | hy <;> exact local' (by decide) hy
+    rcases hf with hy | hy | hy | hy | hy | hy <;> exact local' (by decide) hy
 
 private theorem apart_word_writes (h : KeccakOpenPre a s inst first claim iw m)
     {b : BitVec 64} {n : Nat} (hn : NoWrap b n)
@@ -201,24 +200,24 @@ theorem Fixed.advance {t : TState} {p sl weights inputRow : Array EW} {gamma val
       NativeRustcVm.toNat_add_ofNat (by omega)
     exact NativeRustcVm.Apart.mono_right hap (by rw [hz]; omega) (by rw [hz])
   have noLoc {o i : Nat} (hi : o + i < 448)
-      (hne : (o + i < 80 ∨ 88 ≤ o + i) ∧ (o + i < 104 ∨ 120 ≤ o + i) ∧
-        (o + i < 144 ∨ 152 ≤ o + i) ∧ (o + i < 176 ∨ 200 ≤ o + i) ∧
-        (o + i < 304 ∨ 328 ≤ o + i)) : ¬ WordWrites m (loc m o + BitVec.ofNat 64 i) := by
+      (hne : (o + i < 80 ∨ 88 ≤ o + i) ∧ (o + i < 104 ∨ 112 ≤ o + i) ∧
+        (o + i < 120 ∨ 128 ≤ o + i) ∧ (o + i < 144 ∨ 152 ≤ o + i) ∧
+        (o + i < 176 ∨ 200 ≤ o + i) ∧ (o + i < 304 ∨ 328 ≤ o + i)) :
+      ¬ WordWrites m (loc m o + BitVec.ofNat 64 i) := by
     intro hw
     rcases hw with hb | hw
     · exact word_not_bits h hi hb
-    · rcases hw with hw | hw | hw | hw | hw <;>
+    · rcases hw with hw | hw | hw | hw | hw | hw <;>
         dsimp only [loc] at hw <;> rw [NativeRustcVm.addr_add_add] at hw <;>
         exact not_inRange_off (by omega) (by decide) (by omega) hw
   have keepW {o v} (hword : WordAt st.dmem (loc m o) v)
-      (ho : o ∈ [48, 56, 64, 72, 88, 120]) : WordAt st'.dmem (loc m o) v :=
+      (ho : o ∈ [56, 64, 72, 88, 112]) : WordAt st'.dmem (loc m o) v :=
     NativeRustcVm.BytesAt.of_sameOutside hword hs fun i hi ↦ by
       rw [NativeRustcVm.length_wordBytes] at hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
       exact noLoc (by omega) (by omega)
-  refine ⟨hb, ?_, keepW hI.w48 (by decide), keepW hI.w56 (by decide),
-    keepW hI.w64 (by decide), keepW hI.w72 (by decide), keepW hI.w88 (by decide),
-    keepW hI.w120 (by decide), ?_, ?_, ?_⟩
+  refine ⟨hb, ?_, keepW hI.w56 (by decide), keepW hI.w64 (by decide), keepW hI.w72 (by decide),
+    keepW hI.w88 (by decide), keepW hI.w112 (by decide), ?_, ?_, ?_⟩
   · apply hI.data.keep h hk hs
     · intro o i ho hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
@@ -293,7 +292,7 @@ theorem row_keep_setup (h : KeccakOpenPre a s inst first claim iw m)
         bv_omega
       rw [e] at hc
       exact inRange_mono hc (by omega)
-    · rcases hc with hc | hc | hc | hc | hc <;> exact
+    · rcases hc with hc | hc | hc | hc | hc | hc <;> exact
         local_inStack h.1 frame_le (lo := 352) (by decide) (inRange_mono hc (by decide))
   exact NativeRustcVm.Apart.not_inRange hp hfull (noWrap_stackBelow h.1) hin hst
 
@@ -342,7 +341,7 @@ theorem local_setup {S T : SState} {env : Env} (h : KeccakOpenPre a s inst first
 
 omit [Labels] in
 theorem wordLoc_local {q : BitVec 64} (h : WordLocal m q) : InRange (fbA m) 352 q := by
-  rcases h with h | h | h | h | h <;> exact inRange_mono h (by decide)
+  rcases h with h | h | h | h | h | h <;> exact inRange_mono h (by decide)
 
 theorem mul_setup (h : KeccakOpenPre a s inst first claim iw m) (hb : Body m st)
     {o : Nat} (ho : st.regs.X0.toBitVec = loc m o)

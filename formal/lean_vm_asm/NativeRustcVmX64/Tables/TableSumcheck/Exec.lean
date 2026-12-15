@@ -42,13 +42,13 @@ def entryS : SState :=
 def sF : SState := init [1016] [(.rsp, .ptr 0 40)]
 def tS : SState := init [1016] [(.rsp, .ptr 0 8)]
 def swapS : SState := init [24, 24] [] [] [] [(.reg .rcx, 0, 16), (.reg .rdx, 1, 16)]
-def busS : SState := init [1016, 138968] [(.rsp, .ptr 0 40)] [] [] [(.reg .r14, 1, 0)]
+def busS : SState := init [1016, 142424] [(.rsp, .ptr 0 40)] [] [] [(.reg .r14, 1, 0)]
 def argS : SState := init [1016, 8] [(.rsp, .ptr 0 40)] [] [] [(.ptr 0 1016, 1, 0)]
 
 def c3 : SBool := .not (.cmp .eq .W32 (.load 0 96 4) (.lit 1))
 def half : Sym := .bin .shr .W64 (.reg .r13) (.lit 1)
 def decRax : Sym := .bin .sub .W64 (.reg .rax) (.lit 1)
-def smallPoint : SBool := .cmp .ult .W64 (.load 1 138960 8) (.lit 64)
+def smallPoint : SBool := .cmp .ult .W64 (.load 1 142416 8) (.lit 64)
 def termNone : SBool := .cmp .eq .W8 (.load 0 64 1) (.lit 0)
 
 end
@@ -141,8 +141,8 @@ theorem ok_b7 : MidOk 1008 32 slots (after b7 busS) = true ∧ WrOk (after b7 bu
     WordW 0 40 (.load 0 104 8) (after b7 busS) ∧
     (after b7 busS).reg .r12 = some (.load 0 112 8) ∧
     (after b7 busS).reg .r15 = some (.load 0 120 8) ∧
-    (after b7 busS).reg .rcx = some (.ite smallPoint (.load 1 138960 8) (.lit 0)) ∧
-    (after b7 busS).reg .rdx = some (.ite smallPoint (.bin .add .W64 (.reg .r14) (.lit 138968)) (.lit 8)) ∧
+    (after b7 busS).reg .rcx = some (.ite smallPoint (.load 1 142416 8) (.lit 0)) ∧
+    (after b7 busS).reg .rdx = some (.ite smallPoint (.bin .add .W64 (.reg .r14) (.lit 142424)) (.lit 8)) ∧
     (after b7 busS).reg .rdi = some (.reg .r9) ∧ (after b7 busS).reg .rsi = some (.reg .rbx) ∧
     (after b7 busS).reg .r8 = some (.ptr 0 240) ∧ (after b7 busS).reg .r9 = some (.reg .r13) ∧
     Keeps (after b7 busS) [.rbx, .rbp, .r13, .r14] = true := by decide +kernel

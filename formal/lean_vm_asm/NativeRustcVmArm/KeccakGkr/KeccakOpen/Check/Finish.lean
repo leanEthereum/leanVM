@@ -27,21 +27,21 @@ private theorem keepEW {st st' : MachineData} {n o p : Nat} {v : EW} (hS : Stack
 private theorem compare {st st' : MachineData} {S : SState} {v x y gamma : EW}
     (hm : Match (frameEnv m st F) S st')
     (hs : S.reg .X0 = some (.ite
-      (((SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 280 8) (.load 0 256 8)) (.reg .X21)).ite
-        (SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 288 8) (.load 0 264 8)) (.load 0 24 8))
+      (((SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 280 8) (.load 0 256 8)) (.load 0 48 8)).ite
+        (SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 288 8) (.load 0 264 8)) (.load 0 16 8))
         (.lit false)).ite
-        (SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 296 8) (.load 0 272 8)) (.load 0 16 8))
+        (SBool.cmp .eq .W64 (.bin .eor .W64 (.load 0 296 8) (.load 0 272 8)) (.load 0 8 8))
         (.lit false)).not (.lit 0) (.lit 1)))
     (hr : Ready m gamma v st) (hx : EWAt st.dmem (loc m 256) x) (hy : EWAt st.dmem (loc m 280) y) :
     st'.regs.X0 = okWord (x + y == v) := by
   obtain ⟨x0, x1, x2⟩ := load_ew (env := frameEnv m st F) (r := 0) (o := 256) hx
   obtain ⟨y0, y1, y2⟩ := load_ew (env := frameEnv m st F) (r := 0) (o := 280) hy
-  have v1 : (frameEnv m st F).load 0 24 8 = v.c1.toBitVec := Sumcheck.load_word hr.w24
-  have v2 : (frameEnv m st F).load 0 16 8 = v.c2.toBitVec := Sumcheck.load_word hr.w16
-  have v0 : st.regs.getXReg .X21 = v.c0 := hr.x21
+  have v1 : (frameEnv m st F).load 0 16 8 = v.c1.toBitVec := Sumcheck.load_word hr.w16
+  have v2 : (frameEnv m st F).load 0 8 8 = v.c2.toBitVec := Sumcheck.load_word hr.w8
+  have v0 : (frameEnv m st F).load 0 48 8 = v.c0.toBitVec := Sumcheck.load_word hr.w48
   apply UInt64.toBitVec_inj.mp
   rw [show st'.regs.X0.toBitVec = _ from hm.regs .X0 _ hs]
-  simp only [Sym.eval, SBool.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64, Env.ofMachine_regs,
+  simp only [Sym.eval, SBool.eval, BinOp.apply, CmpOp.apply, low_W64, ext_W64,
     x0, x1, x2, y0, y1, y2, v0, v1, v2]
   have e (u w : UInt64) : (u.toBitVec == w.toBitVec) = (u == w) := by
     by_cases hw : u = w
@@ -98,7 +98,7 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   · change (c41.data.regs.getXReg .X3).toBitVec = _
     rw [hm41.regs .X3 _ rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    exact congrArg (· + 872#64) hs.ready.x22
+    exact congrArg (· + 872#64) hs.ready.x23
   · rw [ls]; exact congrArg BitVec.toNat (hm41.regs .X4 _ rfl)
   have hin42 := keepEW hS hs41.body hk42 (by decide) (by decide) (by decide : 208 + 24 ≤ F)
     (.inr (by decide)) (by rw [hd41]; exact hin)
@@ -132,7 +132,7 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   · change (c44.data.regs.getXReg .X3).toBitVec = _
     rw [hm44.regs .X3 _ rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
-    exact congrArg (· + 872#64) hs44.ready.x22
+    exact congrArg (· + 872#64) hs44.ready.x23
   · rw [ls]; exact congrArg BitVec.toNat (hm44.regs .X4 _ rfl)
   have hi45 := keepEW hS hs44'.body hk45 (by decide) (by decide) (by decide : 256 + 24 ≤ F)
     (.inr (by decide)) (by rw [hd44]; exact hi44)
@@ -150,7 +150,7 @@ theorem finish (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m
   obtain ⟨wf46, m46⟩ := match_frame hS hs46.body
   refine glue hp b46_in_code (by simp [b46]) run_b46 (pc46'.trans (by rw [Nat.add_assoc]; rfl)) hs46 wf46 m46
     (by decide +kernel) fun z hm' pc hs' _ ↦ ?_
-  exact cont z (pc.trans (hp.label (j := b36Offset) label_18_at)) hs' (compare hm' rfl hs46.ready hi46 hrTerm)
+  exact cont z (pc.trans (hp.label (j := b36Offset) label_19_at)) hs' (compare hm' rfl hs46.ready hi46 hrTerm)
 
 end
 

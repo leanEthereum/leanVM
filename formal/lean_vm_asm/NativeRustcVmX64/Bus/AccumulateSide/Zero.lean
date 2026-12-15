@@ -125,10 +125,10 @@ theorem toTables (hp : Placed code k) (h : Pre L rows bl Fm SL m0) {m : MachineD
     · exact hs.hd (Lw 120, 13) (by decide)
     · exact hs.hd (Lw 128, 5) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)
-      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) 7720#64) (e'.load 0 144 8) = _
+      change BinOp.apply .add .W64 (BinOp.apply .mul .W64 (e'.load 0 24 8) 7912#64) (e'.load 0 144 8) = _
       rw [h16, h136]
       simp only [BinOp.apply, low_W64, ext_W64, TV, formSide, UInt64.toBitVec_ofBitVec, off]
-      rw [BitVec.add_comm, show formBufBytes = 7720 from rfl, BitVec.ofNat_mul]
+      rw [BitVec.add_comm, show formBufBytes = 7912 from rfl, BitVec.ofNat_mul]
       simp [BitVec.mul_comm]
     · exact hs.hd (Lw 144, 1) (by decide)
     · apply put rfl (by rw [after_eq run_b12]; rfl)

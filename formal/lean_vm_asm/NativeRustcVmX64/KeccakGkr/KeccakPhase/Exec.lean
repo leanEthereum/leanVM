@@ -22,13 +22,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcVmX64.Vm.KeccakPhase NativeRus
 /-- The two saved registers. -/
 def slots : Slots := [(40, .r14), (32, .rbx)]
 /-- Region 0 is the frame; region 1 is the six `TableEvalW`s. -/
-def entryS : SState := init [56, 22848] [(.rsp, .ptr 0 48), (.rdx, .ptr 1 0)]
+def entryS : SState := init [56, 24144] [(.rsp, .ptr 0 48), (.rdx, .ptr 1 0)]
 /-- On return from `verify_keccak`, RSP points at its first argument. -/
 def retS : SState := init [56] [(.rsp, .ptr 0 8)]
 /-- Slice metadata read by the phase. -/
-def pointLenS : Sym := .load 1 19040 8
+def pointLenS : Sym := .load 1 20120 8
 
-def valuesLenS : Sym := .load 1 19768 8
+def valuesLenS : Sym := .load 1 20848 8
 
 /-- A `Buf<EW, N>` with an out-of-range length is exposed as the empty slice. -/
 def sliceLenS (len : Sym) (cap : Nat) : Sym :=
@@ -59,9 +59,9 @@ theorem ok_b0 :
     ProOk 48 0 slots S = true ∧
     (∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ 48) ∧
     S.reg .rdi = some (.reg .rdi) ∧ S.reg .rsi = some (.reg .rsi) ∧
-    S.reg .rdx = some (slicePtrS pointLenS 30 19048) ∧
+    S.reg .rdx = some (slicePtrS pointLenS 30 20128) ∧
     S.reg .rcx = some (.ite (.not (.cmp .ult .W64 pointLenS (.lit 31))) (.lit 0) pointLenS) ∧
-    S.reg .r8 = some (slicePtrS valuesLenS 128 19776) ∧ S.reg .r9 = some (sliceLenS valuesLenS 128) ∧
+    S.reg .r8 = some (slicePtrS valuesLenS 137 20856) ∧ S.reg .r9 = some (sliceLenS valuesLenS 137) ∧
     (∀ i < 8, findWrite 0 (8 + i) S.mem = some (.reg .rcx, i)) ∧
     (∀ i < 8, findWrite 0 (16 + i) S.mem = some (.reg .r8, i)) := by
   decide +kernel

@@ -27,12 +27,12 @@ structure Rd [Labels] (a : NativeRustcVm.Region) (s : TState) (heights : Array N
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
   fw : FW m0 d (loopW m0 i acc.2.1)
-  rbx : reg d .rbx = evi m0 i
-  rbp : reg d .rbp = evi m0 i + 736#64
-  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
+  r12 : reg d .r12 = evi m0 i + 736#64
   r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
-  r14 : reg d .r14 = BitVec.ofNat 64 (cursorAt i)
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i)
+  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
+  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
+  rbp : reg d .rbp = fR m0 i + 15832#64
   it : It a m0 i acc.2.2 xs s' d
   run : preRun heights forms m0 i s = some (acc, si)
   cur : acc.1 = cursorAt i
@@ -58,11 +58,13 @@ theorem loopW_le (m0 : MachineData) (i : Nat) (f : EW) :
 theorem T_eq : T = (Labels.label tablesL).toBitVec := rfl
 
 theorem alias_tab {d : MachineData} {i : Nat} {ret : BitVec 64}
-    (h : reg d .r15 = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i)) :
-    (Sym.reg .r15).eval (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret) =
+    (h14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i))
+    (h15 : reg d .r15 = (Labels.label tablesL).toBitVec) :
+    (Sym.bin .add .W64 (.reg .r14) (.reg .r15)).eval
+        (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret) =
       (E m0 d [(T + BitVec.ofNat 64 (40 * i), 40)] ret).base 1 + BitVec.ofInt 64 16 := by
-  change reg d .r15 = T + BitVec.ofNat 64 (40 * i) + 16#64
-  rw [h, T_eq, NativeRustcVm.addr_add_add, Nat.add_comm (40 * i) 16]
+  change reg d .r14 + reg d .r15 = T + BitVec.ofNat 64 (40 * i) + 16#64
+  rw [h14, h15, T_eq, NativeRustcVm.addr_add_add, BitVec.add_comm, Nat.add_comm (40 * i) 16]
 
 omit [Host] in
 theorem calleeSaved_of_mem {r : Reg64} (h : r ∈ csR) : calleeSaved r = true := by
@@ -99,12 +101,12 @@ structure Reading (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (acc :
   arg0 : reg d .rdi = tA m0
   arg1 : reg d .rsi = evi m0 i + 736#64
   arg2 : (reg d .rdx).toNat = (tb i).width
-  rbx : reg d .rbx = evi m0 i
-  rbp : reg d .rbp = evi m0 i + 736#64
-  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
+  r12 : reg d .r12 = evi m0 i + 736#64
   r13 : reg d .r13 = BitVec.ofNat 64 (tb i).width
-  r14 : reg d .r14 = BitVec.ofNat 64 (cursorAt i)
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i)
+  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
+  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
+  rbp : reg d .rbp = fR m0 i + 15832#64
 
 private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
@@ -117,15 +119,15 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   let tab := T + BitVec.ofNat 64 (40 * i)
   have hwf1 : (E m0 d [(tab, 40)] 0).WF := wf_tab h hi H.bd.fr.kept
   have hm1 : Match (E m0 d [(tab, 40)] 0) tabS d :=
-    match_body H.bd ⟨rfl, rfl, trivial⟩ ⟨alias_tab H.r15, trivial⟩
+    match_body H.bd ⟨rfl, rfl, trivial⟩ ⟨alias_tab H.r14 H.r15, trivial⟩
   refine exec_then (infix_of b1_in_code (by simp [b1]) hp) exit_b1 hwf1 nofun hm1
     fun st1 hm1' hpc1 ↦ ?_
   have hmem1 : S1.mem = [] := by decide +kernel
   have hd1 : st1.data.dmem = d.dmem := hm1'.dmem_eq hwf1 hmem1
-  have hwidth : (SBool.cmp .ult .W64 (.load 1 8 8) (.lit 129)).eval (E m0 d [(tab, 40)] 0) = true := by
-    change CmpOp.apply .ult .W64 ((E m0 d [(tab, 40)] 0).load 1 8 8) 129#64 = true
+  have hwidth : (SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval (E m0 d [(tab, 40)] 0) = true := by
+    change CmpOp.apply .ult .W64 ((E m0 d [(tab, 40)] 0).load 1 8 8) 138#64 = true
     rw [ult_lit _ (by decide), load_eq_wordOf]
-    change decide ((wordOf d.dmem (tab + 8#64)).toBitVec.toNat < 129) = true
+    change decide ((wordOf d.dmem (tab + 8#64)).toBitVec.toNat < 138) = true
     rw [UInt64.toNat_toBitVec, show wordOf d.dmem (tab + 8#64) = tablesWords.getD (5 * i + 1) 0 from
       tw_get h H.bd hi (o := 1) (by decide), tw_width hi]
     exact decide_eq_true (by omega)
@@ -138,28 +140,29 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     change (wordOf d.dmem (tab + 8#64)).toBitVec.toNat = _
     rw [tw_get h H.bd hi (o := 1) (by decide), UInt64.toNat_toBitVec, tw_width hi,
       BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 129)).eval _ then
+  change st1.pc = if !(SBool.cmp .ult .W64 (.load 1 8 8) (.lit 138)).eval _ then
     Labels.label label_6 else Host.addrOf (k + b1Offset + b1.length) at hpc1
   rw [hwidth] at hpc1
   have hb1 := (blockB h H.bd hwf1 hm1' (by decide +kernel : MidOk 384 8 slots S1 = true)
     (os := []) (by decide +kernel) nofun).1
-  have kr1 : ∀ r ∈ [Reg64.rsi, .rcx, .rdx, .rbx, .r12, .r14, .r15],
+  have kr1 : ∀ r ∈ [Reg64.rsi, .rcx, .rdx, .rbx, .rbp, .r12, .r14, .r15],
       reg st1.data r = reg d r := fun r hr ↦ keeps_reg hm1' (by decide +kernel) hr
   have fw1 : FW m0 st1.data (baseW m0 i) := FW.of_dmem hd1 H.fw
   let ra := (Host.addrOf (k + b2Offset + b2.length)).toBitVec
-  let e2 := E m0 st1.data [(evi m0 i, 3808)] ra
+  let e2 := E m0 st1.data [(evi m0 i, 4024)] ra
   have hwf2 : e2.WF := wf_ev h hi hb1.fr.kept
-  have e1bx : reg st1.data .rbx = evi m0 i := (kr1 .rbx (by simp)).trans H.rbx
+  have e1ev : (Sym.load 0 56 8).eval e2 = evi m0 i :=
+    ld0 (fw1 (56, .ofBitVec (evi m0 i)) (by simp [baseW, walks]))
   have hm2 : Match e2 evS st1.data :=
-    match_body hb1 (rest := [(evi m0 i, 3808)]) (ret := ra)
-      (sizes := [392, 3808]) (aliases := [(.reg .rbx, 1, 0)]) ⟨rfl, rfl, trivial⟩
-      ⟨by change reg st1.data .rbx = evi m0 i + 0#64; rw [BitVec.add_zero]; exact e1bx, trivial⟩
+    match_body hb1 (rest := [(evi m0 i, 4024)]) (ret := ra)
+      (sizes := [392, 4024]) (aliases := [(.load 0 56 8, 1, 0)]) ⟨rfl, rfl, trivial⟩
+      ⟨by change (Sym.load 0 56 8).eval e2 = evi m0 i + 0#64; rw [BitVec.add_zero]; exact e1ev, trivial⟩
   refine at_pc (hpc1.trans (addr_eq (by rw [Nat.add_assoc, b1_next])))
     (exec_then (infix_of b2_in_code (by simp [b2]) hp) exit_b2 hwf2 (fun _ _ ↦ rfl) hm2
       fun st2 hm2' hpc2 ↦ ?_)
   have hmid2 : MidOk 384 0 slots S2 = true := by decide +kernel
-  have hRev : ∀ r ∈ [1], ∀ x, [(evi m0 i, 3808)][r - 1]? = some x →
-      ∀ q, NativeRustcVm.InRange x.1 x.2 q → NativeRustcVm.InRange (evi m0 i) 3808 q := by
+  have hRev : ∀ r ∈ [1], ∀ x, [(evi m0 i, 4024)][r - 1]? = some x →
+      ∀ q, NativeRustcVm.InRange x.1 x.2 q → NativeRustcVm.InRange (evi m0 i) 4024 q := by
     intro r hr x hx q hq
     simp only [List.mem_singleton] at hr
     subst r
@@ -170,14 +173,14 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     .inr (.inr (evi_in h hi (hRev r hr x hx q hq)))
   have hs2' : NativeRustcVm.SameOutside st1.data.dmem st2.data.dmem
       (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨
-        NativeRustcVm.InRange (evi m0 i) 3808 q) :=
+        NativeRustcVm.InRange (evi m0 i) 4024 q) :=
     NativeRustcVm.SameOutside.mono hs2 fun q hq ↦ hq.imp_right fun ⟨r, hr, x, hx, hq⟩ ↦
       hRev r hr x hx q hq
   have rg2 : ∀ {r : Reg64} {v : Sym}, S2.reg r = some v → reg st2.data r = v.eval e2 :=
     fun hv ↦ hm2'.regs _ _ hv
   have fw2 : FW m0 st2.data (loopW m0 i acc.2.1) := by
     apply FW.append (fw_block hwf2 hm2' (writesIn_of_mid hmid2)
-      (fun p hp ↦ (baseW_le m0 i p hp).2) (by change missO S2 [40, 64, 72, 80, 88, 96, 48, 56] = true; decide +kernel) fw1)
+      (fun p hp ↦ (baseW_le m0 i p hp).2) (by change missO S2 [40, 80, 88, 96, 104, 112, 56, 64, 72] = true; decide +kernel) fw1)
     intro p hp
     simp only [ewW, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl
@@ -192,11 +195,10 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   have evs2 : ∀ j (hj : j < acc.2.2.size), TableEvalAt st2.data.dmem (evi m0 j) acc.2.2[j] := evs_keep h hi hs2' (fun q hq ↦ hq.imp_right .inl) (by rw [H.osz])
     (fun j hj ↦ by rw [hd1]; exact H.evs j hj)
   have ex0 : reg st2.data .rdi = tA m0 :=
-    (rg2 (r := .rdi) (v := .load 0 96 8) rfl).trans (ld0 (fw1 (96, .ofBitVec (tA m0)) (by simp [baseW, cws])))
+    (rg2 (r := .rdi) (v := .load 0 112 8) rfl).trans (ld0 (fw1 (112, .ofBitVec (tA m0)) (by simp [baseW, cws])))
   have ex1 : reg st2.data .rsi = evi m0 i + 736#64 := by
-    rw [rg2 (r := .rsi) (v := .bin .add .W64 (.reg .rbx) (.lit 736)) rfl]
-    change reg st1.data .rbx + 736#64 = _
-    rw [e1bx]
+    rw [rg2 (r := .rsi) (v := .bin .add .W64 (.load 0 56 8) (.lit 736)) rfl, eval_add, e1ev]
+    rfl
   have ex2 : (reg st2.data .rdx).toNat = (tb i).width := by
     rw [rg2 (r := .rdx) (v := .reg .r13) rfl]
     change (reg st1.data .r13).toNat = _
@@ -204,14 +206,13 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
   change st2.pc = Labels.label NativeRustcVmX64.Vm.TStateReadScalars.entryLabel ∧
     retOf st2.data = Host.addrOf (k + b2Offset + b2.length) at hpc2
   refine cont st2 hpc2.1 hpc2.2 ⟨hb2', fw2, hts2, evs2, hlen2, ex0, ex1, ex2, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact (rg2 (r := .rbx) (v := .reg .rbx) rfl).trans e1bx
-  · rw [rg2 (r := .rbp) (v := .bin .add .W64 (.reg .rbx) (.lit 736)) rfl]
-    change reg st1.data .rbx + 736#64 = _
-    rw [e1bx]
-  · rw [rg2 (r := .r12) (v := .reg .r12) rfl, eval_reg, kr1 .r12 (by simp)]; exact H.r12
+  · rw [rg2 (r := .r12) (v := .bin .add .W64 (.load 0 56 8) (.lit 736)) rfl, eval_add, e1ev]
+    rfl
   · exact (rg2 (r := .r13) (v := .reg .r13) rfl).trans e13
   · rw [rg2 (r := .r14) (v := .reg .r14) rfl, eval_reg, kr1 .r14 (by simp)]; exact H.r14
   · rw [rg2 (r := .r15) (v := .reg .r15) rfl, eval_reg, kr1 .r15 (by simp)]; exact H.r15
+  · rw [rg2 (r := .rbx) (v := .reg .rbx) rfl, eval_reg, kr1 .rbx (by simp)]; exact H.rbx
+  · rw [rg2 (r := .rbp) (v := .reg .rbp) rfl, eval_reg, kr1 .rbp (by simp)]; exact H.rbp
 
 /-- Read exactly the current table width, retaining its prefix and handling transcript rejection. -/
 theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
@@ -238,7 +239,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have ex2 := J.arg2
   have hat := Bd.at0 h hb2'
   have hle : 384 + readScalarsStack ≤ N := by rw [N_eq]; decide
-  have hsub : 736 + 24 * (tb i).width ≤ 3808 := by omega
+  have hsub : 736 + 24 * (tb i).width ≤ 4024 := by omega
   have hpre : ReadScalarsPre a si st2.data := by
     simp only [ReadScalarsPre]
     rw [ex0, ex1, ex2]
@@ -263,7 +264,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     · exact ((Pre.got h).1 l hl).2.2.2 (tA m0, tstateBytes) (by simp)
     · exact ((Pre.got h).1 l hl).2.2.2 (a.addr, a.size) (by simp)
     · change Apart (gotAddr l) 8 (evi m0 i + BitVec.ofNat 64 736) (24 * (tb i).width)
-      have he : (evi m0 i).toNat = (ev m0).toNat + 3808 * i := by
+      have he : (evi m0 i).toNat = (ev m0).toNat + 4024 * i := by
         unfold evi
         exact NativeRustcVm.toNat_add_ofNat (by
           have hn : (ev m0).toNat + tableEvalsBytes ≤ 2 ^ 64 := (Pre.evs h).2.1
@@ -306,7 +307,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hW3 : ∀ q, ((NativeRustcVm.InRange (evi m0 i + BitVec.ofNat 64 736) (24 * (tb i).width) q ∨
       NativeRustcVm.InRange (tA m0) tstateBytes q) ∨
       NativeRustcVm.InRange (stackBelow st2.data readScalarsStack) readScalarsStack q) →
-      NativeRustcVm.InRange (stackBelow m0 N) N q ∨ NativeRustcVm.InRange (evi m0 i) 3808 q ∨
+      NativeRustcVm.InRange (stackBelow m0 N) N q ∨ NativeRustcVm.InRange (evi m0 i) 4024 q ∨
         NativeRustcVm.InRange (tA m0) tstateBytes q := fun q hq ↦ by
     rcases hq with (hq | hq) | hq
     · exact .inr (.inl (NativeRustcVm.InRange.of_sub hq (evi_noWrap h hi) hsub))
@@ -319,7 +320,7 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     refine NativeRustcVm.BytesAt.of_sameOutside hlen2 hso3 fun j hj hq ↦ ?_
     have hj8 : j < 8 := by simpa [LeanVM.Protocol.KeccakHash.wordBytes] using hj
     rw [NativeRustcVm.addr_add_add] at hq
-    have hj' : 728 + j < 3808 := by omega
+    have hj' : 728 + j < 4024 := by omega
     rcases hq with (hq | hq) | hq
     · exact NativeRustcVm.not_inRange_sub (evi_noWrap h hi) hsub hj' (.inl (by omega)) hq
     · exact NativeRustcVm.Apart.not_inRange_add eo.2.2.1 (evi_noWrap h hi)
@@ -356,12 +357,12 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (cont xs s' st4.data ⟨hb4, FW.of_dmem hd4 fw3, ?_, ?_, ?_, ?_, ?_, ?_,
         ⟨by rw [hd4]; exact q2 xs s' hr, ?_, fun j hj ↦ by rw [hd4]; exact evs3 j hj, H.osz⟩,
         H.run, H.cur, hr⟩)
-    · exact (kr .rbx (by simp)).trans J.rbx
-    · exact (kr .rbp (by simp)).trans J.rbp
     · exact (kr .r12 (by simp)).trans J.r12
     · exact (kr .r13 (by simp)).trans J.r13
     · exact (kr .r14 (by simp)).trans J.r14
     · exact (kr .r15 (by simp)).trans J.r15
+    · exact (kr .rbx (by simp)).trans J.rbx
+    · exact (kr .rbp (by simp)).trans J.rbp
     · rw [hd4]
       refine ⟨by rw [Array.length_toList, hxs]; exact hwl, ?_, ?_⟩
       · rw [Array.length_toList, hxs]

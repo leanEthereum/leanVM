@@ -153,22 +153,22 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hN := spN h
   have eo := evi_out h hi
   have hr := h_rin h hi
-  have hec : Apart (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8 :=
-    (apart_sub (o := 3808 * i) (k := 3808)
+  have hec : Apart (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8 :=
+    (apart_sub (o := 4024 * i) (k := 4024)
       (hr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])).symm (ev_noWrap h)
-      (by show 3808 * i + 3808 ≤ tableEvalsBytes
-          simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size, show tableEvalBytes = 3808 by decide]; omega) : _)
-  have hwf : (E2 m0 m (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8).WF :=
+      (by show 4024 * i + 4024 ≤ tableEvalsBytes
+          simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size, show tableEvalBytes = 4024 by decide]; omega) : _)
+  have hwf : (E2 m0 m (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8).WF :=
     wf2 hS H.fr.kept ⟨eo.1, eo.2.1⟩ hr.1 eo.2.2.2.2.1 hr.2.1 hec
   have f88 : fw m0 m 88 = rg m0 .X6 + BitVec.ofNat 64 (8 * i) := hw (88, _) (by simp [lws])
-  have hm : Match (E2 m0 m (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) ptS m :=
+  have hm : Match (E2 m0 m (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) ptS m :=
     match2 hS H.fr.sp (by show rg m .X27 = _; rw [H.x27]; exact (BitVec.add_zero _).symm)
       (by rw [ld0, f88]; exact (BitVec.add_zero _).symm)
   refine exec_then (hb11 hp) run_b11 hwf hm fun st hma0 hpc ↦ ?_
-  have hma : Match (E2 m0 m (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8)
+  have hma : Match (E2 m0 m (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8)
       (after b11 ptS) st.data := by rw [Bus.after_eq run_b11]; exact hma0
   obtain ⟨sp10, wok10, fok10, l88, l10, k10, r0, r1, r2, r29, r23, r24⟩ := ok_b11
-  have hfr10 := fr_block (szs := [384, 3808, 8]) H.fr hN hm hma hwf (sp10.trans rfl) rfl
+  have hfr10 := fr_block (szs := [384, 4024, 8]) H.fr hN hm hma hwf (sp10.trans rfl) rfl
     (hout_mid fun _ hj ↦ evi_outs h hi hj) wok10
   have hsplit : ∀ w ∈ (after b11 ptS).mem, (w.r = 0 ∧ w.off + w.n ≤ 384) ∨
       (w.r = 1 ∧ w.off + w.n ≤ 8) := by
@@ -220,11 +220,11 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     have hh : (wordOf m.dmem (rg m0 .X6 + BitVec.ofNat 64 (8 * i))).toBitVec.toNat =
         heights.getD i 0 := height_word h H.fr hi
     have l2 : (Sym.load 2 0 8).eval
-        (E2 m0 m (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) =
+        (E2 m0 m (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) =
         (wordOf m.dmem (rg m0 .X6 + BitVec.ofNat 64 (8 * i))).toBitVec := by
       rw [ld2, NativeRustcVm.addr_add_zero]
     have l48 : (Sym.load 0 48 8).eval
-        (E2 m0 m (evi m0 i) 3808 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) = m0.regs.X5.toBitVec :=
+        (E2 m0 m (evi m0 i) 4024 (rg m0 .X6 + BitVec.ofNat 64 (8 * i)) 8) = m0.regs.X5.toBitVec :=
       by rw [ld0, H.cw (48, rg m0 .X5) (by simp [cws])]; rfl
     have h5 : m0.regs.X5.toBitVec.toNat = m0.regs.X5.toNat := rfl
     rw [rv hma r2, eval_min, l2, l48]
@@ -238,10 +238,10 @@ theorem ext_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [e0, e1, e2, hw0]
     refine ⟨by omega, Bus.Fr.readable hfr10 ⟨NativeRustcVm.Mapped.mono eo.1 (by omega),
       NativeRustcVm.NoWrap.mono eo.2.1 (by omega)⟩, Bus.Fr.readable hfr10 pr.1, ?_⟩
-    exact (apart_sub (o := 3808 * i) (k := 728)
+    exact (apart_sub (o := 4024 * i) (k := 728)
       (pr.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp)).symm (ev_noWrap h)
-      (by show 3808 * i + 728 ≤ tableEvalsBytes
-          simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size, show tableEvalBytes = 3808 by decide]; omega) : _)
+      (by show 4024 * i + 728 ≤ tableEvalsBytes
+          simp only [tableEvalsBytes, nTables, NativeVm.Math.Tables.tablesW_size, show tableEvalBytes = 4024 by decide]; omega) : _)
   have hin : ∀ q, InRange (evi m0 i) (8 + 24 * 30) q → outs m0 q := fun q hq ↦
     .inr (.inr (evi_in h hi (NativeRustcVm.InRange.mono hq
       (NativeRustcVm.NoWrap.mono (evi_noWrap h hi) (by omega)) (evi_noWrap h hi) le_rfl

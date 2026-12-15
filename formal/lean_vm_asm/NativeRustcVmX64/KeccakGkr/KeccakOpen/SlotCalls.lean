@@ -409,11 +409,11 @@ private abbrev row2 : Sym := .bin .add .W64 (.load 1 8 8) (.lit 164352)
 private abbrev packs : Sym := .bin .add .W64 (.lit 104) (.reg .r15)
 private abbrev inputWeightsPtr : Sym := .bin .add .W64 (.lit 167040) (.reg .r14)
 
-private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,8,168] : List Nat) :=
+private theorem writes12 : ∀ w ∈ (after b12 callS).mem, w.n = 8 ∧ w.off ∈ ([0,8,176] : List Nat) :=
   by decide +kernel
 private theorem writes14 : ∀ w ∈ (after b14 callS).mem, w.n = 8 ∧ w.off ∈ ([0,56] : List Nat) :=
   by decide +kernel
-private theorem writes16 : ∀ w ∈ (after b16 midS).mem, w.n = 8 ∧ w.off ∈ ([112,184,192,200] : List Nat) :=
+private theorem writes16 : ∀ w ∈ (after b16 midS).mem, w.n = 8 ∧ w.off ∈ ([112,120,192,200] : List Nat) :=
   by decide +kernel
 
 private theorem call12 : exec b12 callS =
@@ -442,7 +442,7 @@ private theorem b12_rbx : (after b12 callS).reg .rbx = some (.reg .rbx) := by de
 private theorem b12_rbp : (after b12 callS).reg .rbp = some (.reg .rbp) := by decide +kernel
 private theorem b12_r13 : (after b12 callS).reg .r13 = some (.reg .r13) := by decide +kernel
 private theorem b12_word0 : ∀ i < 8, findWrite 0 (0 + 8 + i) (after b12 callS).mem = some (pack3, i) := by decide +kernel
-private theorem b12_word160 : ∀ i < 8, findWrite 0 (160 + 8 + i) (after b12 callS).mem = some (row1, i) := by decide +kernel
+private theorem b12_word168 : ∀ i < 8, findWrite 0 (168 + 8 + i) (after b12 callS).mem = some (row1, i) := by decide +kernel
 
 private theorem b14_frame : FrameOnly (after b14 callS) := by unfold FrameOnly; decide +kernel
 private theorem b14_layout : MidOk F 0 slots (after b14 callS) = true := by decide +kernel
@@ -466,8 +466,8 @@ private theorem b16_r14 : (after b16 midS).reg .r14 = some (inputWeightsPtr) := 
 private theorem b16_r12 : (after b16 midS).reg .r12 = some (.reg .r12) := by decide +kernel
 private theorem b16_rax : (after b16 midS).reg .rax = some (.lit 0) := by decide +kernel
 private theorem b16_word104 : ∀ i < 8, findWrite 0 (104 + 8 + i) (after b16 midS).mem = some (.reg .r12, i) := by decide +kernel
-private theorem b16_word176 : ∀ i < 8, findWrite 0 (176 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by decide +kernel
-private theorem b16_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b16 midS).mem = some (packs, i) := by decide +kernel
+private theorem b16_word184 : ∀ i < 8, findWrite 0 (184 + 8 + i) (after b16 midS).mem = some (inputWeightsPtr, i) := by decide +kernel
+private theorem b16_word112 : ∀ i < 8, findWrite 0 (112 + 8 + i) (after b16 midS).mem = some (packs, i) := by decide +kernel
 private theorem b16_word192 : ∀ i < 8, findWrite 0 (192 + 8 + i) (after b16 midS).mem = some (.reg .rbp, i) := by decide +kernel
 
 private theorem b13_empty : (after b13 midS).mem = [] := by decide +kernel
@@ -562,9 +562,9 @@ private structure InputsPass (a : Region) (inst : Array EW) (claim : KeccakClaim
   out : KeccakOutAt d.dmem (oA m0) x.pt x.sl
   row : EWsAt d.dmem (inputsA m0) (x.inputsRow inst claim).toList
   sls : EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
-  keep : FrameKeep m0 start d [0,8,168]
+  keep : FrameKeep m0 start d [0,8,176]
   scale : frameWord m0 d 0 (BitVec.ofNat 64 (3 * (inst.size - 4)))
-  rowPtr : frameWord m0 d 160 (inputsA m0)
+  rowPtr : frameWord m0 d 168 (inputsA m0)
   r14 : reg d .r14 = slotsA m0
   r15 : reg d .r15 = oA m0
   rbx : reg d .rbx = off (reg m0 .rcx) 424
@@ -591,7 +591,7 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
   have honly : FrameOnly (after b12 callS) := b12_frame
   have hb : BodyAt m0 0 u.data := hI.body.frameBlock h.stack wf hu b12_layout honly
   have same := block_same h wf hu honly (b := false)
-  have hcopy : FrameKeep m0 st.data u.data [0,8,168] :=
+  have hcopy : FrameKeep m0 st.data u.data [0,8,176] :=
     fun ho hmiss hw ↦ block_word wf hu b12_writesIn writes12 ho hmiss hw
   have hr : RowArgs false inst m0 u.data := by
     constructor
@@ -613,9 +613,9 @@ private theorem inputs_pass (hp : Placed code k) (h : PreOk a s inst first claim
     have hw := frame_store hu (o := 0) (by decide) pack3 b12_word0
     change frameWord m0 u.data 0 (pack3.eval env) at hw
     rwa [hscale] at hw
-  have fr : frameWord m0 u.data 160 (inputsA m0) := by
-    have w := frame_store hu (o := 160) (by decide) row1 b12_word160
-    change frameWord m0 u.data 160 (env.load 1 8 8 + 162816#64) at w
+  have fr : frameWord m0 u.data 168 (inputsA m0) := by
+    have w := frame_store hu (o := 168) (by decide) row1 b12_word168
+    change frameWord m0 u.data 168 (env.load 1 8 8 + 162816#64) at w
     rwa [ha] at w
   have hs := slot_same h same hI.ptSize hI.slotsAt
   refine call_then pc (hsw _ _ _) (row_pre h false hb hr hI.ptSize hs) fun v pv sp post ↦ ?_
@@ -729,7 +729,7 @@ private theorem committed_pass (hp : Placed code k) (h : PreOk a s inst first cl
     rw [hd, show committedA m0 = off (inputsA m0) 1536 from (off_off ..).symm]
     exact ret.row
   have saved {o : Nat} {v' : BitVec 64} (ho : o + 16 ≤ F + 8)
-      (h0 : ∀ j ∈ ([0,8,168] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
+      (h0 : ∀ j ∈ ([0,8,176] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
       (h1 : ∀ j ∈ ([0,56] : List Nat), j + 8 ≤ o + 8 ∨ o + 16 ≤ j)
       (hh : frameWord m0 st.data o v') : frameWord m0 z.data o v' :=
     carry ho (keep2 ho h1 (p.keep ho h0 hh))
@@ -761,7 +761,7 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
     (mid_match p.ready.body) fun fin hm pf ↦ ?_
   rw [← after_eq slot_window] at hm
   have bf : Body m0 fin.data := p.ready.body.frameBlock h.stack wf hm b16_layout b16_frame
-  have keep : FrameKeep m0 z.data fin.data [112,184,192,200] :=
+  have keep : FrameKeep m0 z.data fin.data [112,120,192,200] :=
     fun ho hn hh ↦ block_word wf hm b16_writesIn writes16 ho hn hh
   have same := block_same h wf hm b16_frame (b := true)
   have live := kept_live h same (hm.kept wf) p.ready.ts p.ready.out
@@ -804,10 +804,10 @@ private theorem window_entry (hp : Placed code k) (h : PreOk a s inst first clai
   · have hh := frame_store hm (o := 104) (by decide) (.reg .r12) b16_word104
     change frameWord m0 fin.data 104 (reg z.data .r12) at hh
     rwa [p.r12] at hh
-  · have hh := frame_store hm (o := 184) (by decide) packs b16_word184
-    change frameWord m0 fin.data 184 (104#64 + reg z.data .r15) at hh
+  · have hh := frame_store hm (o := 112) (by decide) packs b16_word112
+    change frameWord m0 fin.data 112 (104#64 + reg z.data .r15) at hh
     rwa [p.r15, BitVec.add_comm] at hh
-  · have hh := frame_store hm (o := 176) (by decide) inputWeightsPtr b16_word176
+  · have hh := frame_store hm (o := 184) (by decide) inputWeightsPtr b16_word184
     have e := (hm.regs .r14 inputWeightsPtr b16_r14).symm.trans r14f
     rwa [e] at hh
   · exact keep (by decide) (by decide) p.value0

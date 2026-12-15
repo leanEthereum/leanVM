@@ -45,20 +45,20 @@ theorem call7 (hp : Placed code k)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3)
-    (h27 : st.data.regs.X27 = 155616) (h25 : st.data.regs.X25 = 178464)
-    (h26 : st.data.regs.X26 = 4952) {P : Vector UInt64 4}
+    (h27 : st.data.regs.X27 = 159480) (h25 : st.data.regs.X25 = 183624)
+    (h26 : st.data.regs.X26 = 5168) {P : Vector UInt64 4}
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L)
     (hvc : (L.placement memory0).variableCount ≤ 31)
     (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) {ev : Array (Array EW × Array EW)}
-    (hev : TableEvalsAt st.data.dmem (off m0.regs.X4.toBitVec 155616) ev)
+    (hev : TableEvalsAt st.data.dmem (off m0.regs.X4.toBitVec 159480) ev)
     (hk1 : (ev.getD opKeccak (#[], #[])).1.size = L.tableLogHeights.getD opKeccak 0)
     (hk2 : KeccakWordValuesFit (ev.getD opKeccak (#[], #[])).2) {cs : Array ColumnClaimW}
-    (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 178464) cs)
+    (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 183624) cs)
     (hfits : cs.size + 3 ≤ claimCap)
     {ood : StackClaimW}
-    (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 4952) ood)
+    (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 5168) ood)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkPublic (progOf m0 m0.regs.X1 m0.regs.X2) P bus L rate ood cs ev).run s)) st := by
@@ -77,7 +77,7 @@ theorem call7 (hp : Placed code k)
   have r2 : st1.data.regs.X2.toBitVec = m0.regs.X3.toBitVec := by
     have := hm1.regs .X2 _ rfl
     rw [← h24]; exact this
-  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 178464 := by
+  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 183624 := by
     have := hm1.regs .X3 _ rfl
     rw [eval_addW] at this; refine this.trans ?_; show _ + st.data.regs.X25.toBitVec = _
     rw [h25]; rfl
@@ -91,28 +91,28 @@ theorem call7 (hp : Placed code k)
     unfold PublicInputPhasePre
     simp only [r0, r1, r2, r3]
     refine ⟨h1.stackOk g hN, (h1.rodataAt g hN).rcAt, hts, h1.tstateOk g hN,
-      h1.outOk g (o := 178464) (n := 144648) (by omega) (by omega) hN, hcl,
-      h1.readIn g (o := 0) (n := 4952) (by omega) (by omega) hN ?_,
+      h1.outOk g (o := 183624) (n := 144648) (by omega) (by omega) hN, hcl,
+      h1.readIn g (o := 0) (n := 5168) (by omega) (by omega) hN ?_,
       by rw [NativeRustcVm.addr_add_zero]; exact hL, hvc,
-      h1.pubIn g (o := 178464) (n := 144648) (by omega) (by omega) hN,
+      h1.pubIn g (o := 183624) (n := 144648) (by omega) (by omega) hN,
       h1.pub g hP, h1.rodataAt g hN, g.rt, g.rodataApart (by decide) (by decide)⟩
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨g.apartWT (by omega) (by omega),
-      g.apartW (o := 0) (n := 4952) (o' := 178464) (n' := 144648) (by omega) (by omega) (by omega)⟩
+      g.apartW (o := 0) (n := 5168) (o' := 183624) (n' := 144648) (by omega) (by omega) (by omega)⟩
   refine call_then hpc1 (hpi a s L P cs) hpre fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hx0, hres, hnext, hch, hsv⟩ := hpost
   simp only [r0, r3] at hres hnext hch
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact wr_t g hq
-    · exact wr_w g (o := 178464) (n := 144648) (by omega) (by omega) hq
+    · exact wr_w g (o := 183624) (n := 144648) (by omega) (by omega) hq
     · exact wr_stk h1 g hN hq
-  have hsW : ∀ {o n : Nat}, o + n ≤ 178464 →
+  have hsW : ∀ {o n : Nat}, o + n ≤ 183624 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem (off m0.regs.X4.toBitVec o) n := fun hn ↦
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
       rcases hq with hq | hq | hq
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 178464) (n := 144648) (by omega) (by omega) hq; omega
+      · have := g.inW (o := 183624) (n := 144648) (by omega) (by omega) hq; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b12Offset + b12.length = k + NativeRustcVmArm.Vm.VerifyExecution.b13Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b12_next]] at hpc2
   rw [walkPublic, run_bind_eq]
@@ -140,18 +140,18 @@ theorem call7 (hp : Placed code k)
   have e25 : st3.data.regs.X25 = st1.data.regs.X25 := reg .X25 rfl
   have e27 : st3.data.regs.X27 = st1.data.regs.X27 := reg .X27 rfl
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same (by rw [off_zero]; exact hL)
-    (hsW (o := 0) (n := 4952) (by omega))
+    (hsW (o := 0) (n := 5168) (by omega))
   rw [off_zero] at hL2
   exact call8 hp hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, k23, h23])
     (e22.trans (k22.trans h22)) (e27.trans (k27.trans h27)) (e25.trans (k25.trans h25))
     (e26.trans (k26.trans h26))
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) ⟨by rw [hroots']; exact hop.1, hop.2⟩ (hd3 ▸ hL2)
     (hd3 ▸ NativeRustcVm.Top.TableEvalsAt.of_same hev
-      (hsW (o := 155616) (n := NativeRustcVm.Tables.tableEvalsBytes) (by rw [tableEvalsBytes_eq])))
+      (hsW (o := 159480) (n := NativeRustcVm.Tables.tableEvalsBytes) (by rw [tableEvalsBytes_eq])))
     hk1 hkh hk2
     (hd3 ▸ hcl')
-    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 4952) (n := 752) (by omega)))
-    (hd3 ▸ hbus.of_same (hsW (o := 146256) (n := 1640) (by omega)))
+    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5168) (n := 752) (by omega)))
+    (hd3 ▸ hbus.of_same (hsW (o := 149928) (n := 1640) (by omega)))
 
 end
 

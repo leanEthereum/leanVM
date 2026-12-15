@@ -23,6 +23,7 @@ def table19 : SState := init [456, 64] [spReg] [] [] [(.bin .add .W64 (.reg .rbx
 def table21 : SState := init [456, 64] [spReg] [] [] [(.bin .add .W64 (.label tableLabel) (.reg .rdx), 1, 0)]
 def table27 : SState := init [456, 64] [spReg, (.rcx, .ptr 1 0)]
 def cellS : SState := init [456, 24] [spReg, (.r14, .ptr 1 0)]
+def cellS2 : SState := init [456, 24] [spReg, (.r13, .ptr 1 0)]
 
 abbrev mid (o : Nat) (S : SState) : Prop := MidOk F o slots S = true
 abbrev frameWrites (S : SState) : Prop := ∀ w ∈ S.mem, w.r = 0 ∧ w.off + w.n ≤ F
@@ -51,10 +52,10 @@ sym_block e26 := exec b26 cellS
 sym_block e27 := exec b27 frameS
 sym_block e28 := exec b28 table27
 sym_block e29 := exec b29 frameS
-sym_block e30 := exec b30 cellS
+sym_block e30 := exec b30 cellS2
 sym_block e31 := exec b31 frameS
 sym_block e32 := exec b32 frameS
-sym_block e33 := exec b33 cellS
+sym_block e33 := exec b33 cellS2
 sym_block e34 := exec b34 frameS
 
 end NativeRustcVmX64.KeccakGkr.KeccakOpen.Windows

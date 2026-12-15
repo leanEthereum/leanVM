@@ -60,12 +60,13 @@ structure DataAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
   ts : TStateAt st.dmem (tA m0) a t
   out : NativeRustcVm.KeccakGkr.KeccakOutAt st.dmem (oA m0) p sl
   pointSize : p.size = m0.regs.X2.toNat + qkeccakSlotBits
-  w8 : NativeRustcVm.WordAt st.dmem (loc m0 8)
+  w8 : NativeRustcVm.WordAt st.dmem (loc m0 8) value.c2
+  w16 : NativeRustcVm.WordAt st.dmem (loc m0 16) value.c1
+  w24 : NativeRustcVm.WordAt st.dmem (loc m0 24) m0.regs.X2
+  w32 : NativeRustcVm.WordAt st.dmem (loc m0 32)
     (UInt64.ofBitVec (off m0.regs.X4.toBitVec 424))
-  w16 : NativeRustcVm.WordAt st.dmem (loc m0 16) value.c2
-  w24 : NativeRustcVm.WordAt st.dmem (loc m0 24) value.c1
-  w32 : NativeRustcVm.WordAt st.dmem (loc m0 32) m0.regs.X2
   w40 : NativeRustcVm.WordAt st.dmem (loc m0 40) (m0.regs.X2 - 4)
+  w48 : NativeRustcVm.WordAt st.dmem (loc m0 48) value.c0
   w96 : NativeRustcVm.WordAt st.dmem (loc m0 96) (UInt64.ofBitVec (comRowA m0))
   w128 : NativeRustcVm.WordAt st.dmem (loc m0 128) m0.regs.X1
   w136 : NativeRustcVm.WordAt st.dmem (loc m0 136) m0.regs.X4
@@ -77,17 +78,14 @@ structure WinAt (a : Region) (m0 : MachineData) (t : TState) (p sl : Array EW)
   body : Body m0 st
   data : DataAt a m0 t p sl gamma value st
   x9 : st.regs.X9 = 0
-  x20 : st.regs.X20.toBitVec = scA m0
-  x21 : st.regs.X21 = value.c0
-  x22 : st.regs.X22.toBitVec = oA m0
-  x23 : st.regs.X23.toBitVec = off (oA m0) 8
-  x25 : st.regs.X25.toBitVec = eqA m0
-  w48 : NativeRustcVm.WordAt st.dmem (loc m0 48) (UInt64.ofBitVec (off (oA m0) 8))
-  w56 : NativeRustcVm.WordAt st.dmem (loc m0 56) value.c0
+  x22 : st.regs.X22.toBitVec = eqA m0
+  x23 : st.regs.X23.toBitVec = oA m0
+  x25 : st.regs.X25.toBitVec = off (oA m0) 8
+  w56 : NativeRustcVm.WordAt st.dmem (loc m0 56) (UInt64.ofBitVec (off (oA m0) 8))
   w64 : NativeRustcVm.WordAt st.dmem (loc m0 64) (UInt64.ofBitVec (oA m0))
   w72 : NativeRustcVm.WordAt st.dmem (loc m0 72) (UInt64.ofBitVec (iwA m0))
   w88 : NativeRustcVm.WordAt st.dmem (loc m0 88) (UInt64.ofBitVec (eqA m0))
-  w120 : NativeRustcVm.WordAt st.dmem (loc m0 120) (UInt64.ofBitVec (scA m0))
+  w112 : NativeRustcVm.WordAt st.dmem (loc m0 112) (UInt64.ofBitVec (scA m0))
   iw : NativeRustcVm.EWsAt st.dmem (iwA m0) iw.toList
   slots : NativeRustcVm.EWsAt st.dmem (eqA m0) slots.toList
   inputRow : NativeRustcVm.EWsAt st.dmem (inRowA m0) inputRow.toList
@@ -196,7 +194,7 @@ theorem DataAt.keep (hpre : KeccakOpenPre a s inst first claim iw m0)
     {t : TState} {p sl : Array EW} {gamma value : EW} {st' : MachineData} {R : BitVec 64 → Prop}
     (h : DataAt a m0 t p sl gamma value st) (hk : Kept st.dmem st'.dmem)
     (hs : SameOutside st.dmem st'.dmem R)
-    (hframe : ∀ o i, o ∈ [8, 16, 24, 32, 40, 96, 128, 136] →
+    (hframe : ∀ o i, o ∈ [8, 16, 24, 32, 40, 48, 96, 128, 136] →
       i < 8 → ¬ R (loc m0 o + BitVec.ofNat 64 i))
     (hgamma : ∀ i < 24, ¬ R (loc m0 328 + BitVec.ofNat 64 i))
     (ht : ∀ q, InRange (tA m0) tstateBytes q → ¬ R q)
@@ -214,14 +212,15 @@ theorem DataAt.keep (hpre : KeccakOpenPre a s inst first claim iw m0)
     have hn : (oA m0).toNat + outBytes ≤ 2 ^ 64 := hno
     exact hout _ (NativeRustcVm.inRange_add (by omega) (by omega))
   have w {o : Nat} {v : UInt64}
-      (ho : o ∈ [8, 16, 24, 32, 40, 96, 128, 136])
+      (ho : o ∈ [8, 16, 24, 32, 40, 48, 96, 128, 136])
       (hw : NativeRustcVm.WordAt st.dmem (loc m0 o) v) :
       NativeRustcVm.WordAt st'.dmem (loc m0 o) v :=
     NativeRustcVm.BytesAt.of_sameOutside hw hs fun i hi ↦
       hframe o i ho (by rwa [NativeRustcVm.length_wordBytes] at hi)
   refine ⟨h.ts.frame hk (fun q hq ↦ ⟨fun hq' ↦ ht q hq' hq, fun hq' ↦ ha q hq' hq⟩) hs,
     ?_, h.pointSize, w (by decide) h.w8, w (by decide) h.w16, w (by decide) h.w24,
-    w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w96, w (by decide) h.w128,
+    w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w96,
+    w (by decide) h.w128,
     w (by decide) h.w136, NativeRustcVm.BytesAt.of_sameOutside h.gammaAt hs fun i hi ↦
       hgamma i (by rwa [NativeRustcVm.length_ewBytes] at hi)⟩
   obtain ⟨⟨hpl, hpt, hp⟩, hsl, hse⟩ := h.out

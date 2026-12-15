@@ -15,15 +15,15 @@ open NativeRustcVm (Region EWAt)
 
 abbrev gammaA (m0 : MachineData) := off (fbA m0) 256
 abbrev mulA (m0 : MachineData) := off (fbA m0) 24
-abbrev foldedA (m0 : MachineData) := off (fbA m0) 144
+abbrev foldedA (m0 : MachineData) := off (fbA m0) 152
 abbrev gamma (s : TState) := s.sponge.squeeze.1
 abbrev tAfter (s : TState) : TState := {s with sponge := s.sponge.squeeze.2}
 
 structure EntryLocals (m0 d : MachineData) (inst : Array EW) (s : TState) : Prop where
   transcript : frameWord m0 d 0 (tA m0)
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
-  claimPtr : frameWord m0 d 120 (reg m0 .r8)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
   gamma : EWAt d.dmem (gammaA m0) (gamma s)
 
@@ -59,11 +59,11 @@ variable {a : Region} {s : TState} {inst iw : Array EW} {first claim : KeccakCla
 
 /-- Transport the fixed spills and the sampled challenge across a block or a call. -/
 theorem EntryLocals.keep (h : EntryLocals m0 d inst s)
-    (hw : ∀ o ∈ [0, 8, 120, 128, 240], ∀ j < 8,
+    (hw : ∀ o ∈ [0, 8, 128, 136, 240], ∀ j < 8,
       d'.dmem.get? (off (fbA m0) (o + 8 + j)) = d.dmem.get? (off (fbA m0) (o + 8 + j)))
     (hg : ∀ j < 24, d'.dmem.get? (off (fbA m0) (256 + j)) = d.dmem.get? (off (fbA m0) (256 + j))) :
     EntryLocals m0 d' inst s := by
-  have keep {o : Nat} {x : BitVec 64} (ho : o ∈ [0, 8, 120, 128, 240]) (hx : frameWord m0 d o x) :
+  have keep {o : Nat} {x : BitVec 64} (ho : o ∈ [0, 8, 128, 136, 240]) (hx : frameWord m0 d o x) :
       frameWord m0 d' o x := by
     apply bytesAt_congr hx
     intro j hj
@@ -268,12 +268,12 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   cases hpc
   refine exec_then_ro (infix_of b1_in_code (by simp [b1]) hp) run_b1 hwf (fun _ _ ↦ rfl)
     (claim_match hI) fun t hm hpt ↦ ?_
-  let W (j : Nat) := j < 8 ∨ 128 ≤ j ∧ j < 136
+  let W (j : Nat) := j < 8 ∨ 136 ≤ j ∧ j < 144
   have hw : ∀ w ∈ (after b1 inputMulS).mem, w.r = 0 ∧ w.off + w.n ≤ F ∧
       ∀ j, w.off ≤ j → j < w.off + w.n → W j := by
     intro w hw
     have ht : ∀ w ∈ (after b1 inputMulS).mem,
-        w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 128 ≤ w.off ∧ w.off + w.n ≤ 136) := by decide +kernel
+        w.r = 0 ∧ (w.off + w.n ≤ 8 ∨ 136 ≤ w.off ∧ w.off + w.n ≤ 144) := by decide +kernel
     obtain ⟨hr, hlim⟩ := ht w hw
     exact ⟨hr, by change w.off + w.n ≤ 448; omega, fun j hlo hhi ↦ by unfold W; omega⟩
   have hs := ro_writes hwf hm (W := W) (after_eq run_b1 ▸ hw)
@@ -341,7 +341,7 @@ theorem mul_input (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
       keepW (by unfold W; decide) (by decide) (by decide) hI.firstPtr, ?_,
       keepW (by unfold W; decide) (by decide) (by decide) hI.instSize,
       keepW (by unfold W; decide) (by decide) (by decide) hI.instPtr, ?_⟩
-    · have hq := wordAt_write hm (r := 0) (o := 128) (v := .reg .rbx) (b := fbA m0) (sz := F+8)
+    · have hq := wordAt_write hm (r := 0) (o := 136) (v := .reg .rbx) (b := fbA m0) (sz := F+8)
           rfl (by decide) (by decide +kernel)
       rw [show (Sym.reg .rbx).eval e = reg m0 .r8 from hI.rbx] at hq
       exact frame_keep hq (fun j hj hj' ↦ hframe j (by change j < 456; omega) (by omega))
@@ -375,16 +375,16 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   have hb : BodyAt m0 0 t.data := hI.body.frameBlock h.stack hwf hm (by decide +kernel) (after_eq run_b2 ▸ hw)
   have ht0 : reg t.data .rdi = mulA m0 := hm.regs _ (.ptr 0 24) (by decide +kernel)
   have ht1 : reg t.data .rsi = gammaA m0 := hm.regs _ (.ptr 0 256) (by decide +kernel)
-  have ht2 : reg t.data .rdx = foldedA m0 := hm.regs _ (.ptr 0 144) (by decide +kernel)
+  have ht2 : reg t.data .rdx = foldedA m0 := hm.regs _ (.ptr 0 152) (by decide +kernel)
   have hpre : EWMulPre t.data := by
     unfold EWMulPre
     rw [ht0, ht1, ht2]
     exact ⟨hb.callStack h.stack (by decide), mul_local_arg h hb (by decide) (by decide),
       mul_local_arg h hb (by decide) (by decide), mul_local_arg h hb (by decide) (by decide)⟩
-  have keepB {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hhi : j < 144 ∨ 168 ≤ j) :
+  have keepB {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hhi : j < 152 ∨ 176 ≤ j) :
       t.data.dmem.get? (off (fbA m0) j) = st.data.dmem.get? (off (fbA m0) j) :=
     hm.get?_mem0 hwf (not_written0 hwf hm (by decide +kernel) hj fun w hw hr ↦ by
-      have hh : ∀ w ∈ (after b2 midS).mem, w.off + w.n ≤ 8 ∨ (144 ≤ w.off ∧ w.off + w.n ≤ 168) := by decide +kernel
+      have hh : ∀ w ∈ (after b2 midS).mem, w.off + w.n ≤ 8 ∨ (152 ≤ w.off ∧ w.off + w.n ≤ 176) := by decide +kernel
       have := hh w (by rwa [after_eq run_b2])
       omega)
   have hg : EWAt t.data.dmem (gammaA m0) (gamma s) := by
@@ -407,7 +407,7 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     let v0 : Sym := .bin .xor .W64 (.reg .r12) (.load 0 24 8)
     let v1 : Sym := .bin .xor .W64 (.reg .rbx) (.load 0 32 8)
     let v2 : Sym := .bin .xor .W64 (.reg .rbp) (.load 0 40 8)
-    have he := Match.ewAt_write hm (r := 0) (o := 144) (v0 := v0) (v1 := v1) (v2 := v2) rfl
+    have he := Match.ewAt_write hm (r := 0) (o := 152) (v0 := v0) (v1 := v1) (v2 := v2) rfl
       (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     change EWAt _ _ ⟨UInt64.ofBitVec (reg st.data .r12 ^^^ e.load 0 24 8),
       UInt64.ofBitVec (reg st.data .rbx ^^^ e.load 0 32 8), UInt64.ofBitVec (reg st.data .rbp ^^^ e.load 0 40 8)⟩ at he
@@ -418,7 +418,7 @@ theorem mul_batch (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   rw [ht0, ht1, ht2, NativeRustcVm.ewOf_of_ewAt hg, NativeRustcVm.ewOf_of_ewAt hfold] at he
   rw [ht0] at hmem
   obtain ⟨hbody, hms, hframe⟩ := local_product h hb (o := 24) (by decide) hsv hsp hmem
-  have heq {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 24 ∨ 48 ≤ j) (hn : j < 144 ∨ 168 ≤ j) :
+  have heq {j : Nat} (hj : j < F + 8) (hlo : 8 ≤ j) (hm : j < 24 ∨ 48 ≤ j) (hn : j < 152 ∨ 176 ≤ j) :
       u.data.dmem.get? (off (fbA m0) j) = st.data.dmem.get? (off (fbA m0) j) :=
     (hframe j hj hm).trans (keepB hj hlo hn)
   have hl := hI.locals.keep (fun o ho j hj ↦ by

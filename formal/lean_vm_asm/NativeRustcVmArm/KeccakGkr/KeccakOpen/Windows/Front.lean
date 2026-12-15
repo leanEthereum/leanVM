@@ -15,9 +15,9 @@ open NativeRustcVm.KeccakGkr (off)
 
 abbrev frameEnv (m st : MachineData) := Env.ofMachine st [(fbA m, 448)]
 
-def recordS : SState := init [(64, false)] .sp [(.X20, .ptr 0 0)]
+def recordS : SState := init [(64, false)] .sp [(.X19, .ptr 0 0)]
 
-def recordFrameS : SState := init [(448, true), (64, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def recordFrameS : SState := init [(448, true), (64, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 def savedRecordS : SState :=
   init [(448, true), (64, false)] (.ptr 0 0) [] [] [] [(.load 0 80 8, (1, 0))]
@@ -26,16 +26,16 @@ structure WordHead (a : Region) (m : MachineData) (t : TState) (p sl : Array EW)
     (iw slots inputRow row : Array EW) (v : Nat) (st : MachineData) : Prop where
   fixed : Fixed a m t p sl gamma value iw slots inputRow st
   index : st.regs.X9.toBitVec = BitVec.ofNat 64 v
-  x25 : st.regs.X25.toBitVec = eqA m
+  x22 : st.regs.X22.toBitVec = eqA m
   row : EWsAt st.dmem (comRowA m) row.toList
 
 structure FirstFactor [Labels] (a : Region) (m : MachineData) (t : TState) (p sl : Array EW) (gamma value : EW)
     (iw slots inputRow row : Array EW) (v : Nat) (st : MachineData) : Prop where
   fixed : Fixed a m t p sl gamma value iw slots inputRow st
   product : EWAt st.dmem (loc m 304) (gamma * iw.getD v 0)
-  record : st.regs.X20.toBitVec = recordAddr v
+  record : st.regs.X19.toBitVec = recordAddr v
   index : st.regs.X24.toBitVec = BitVec.ofNat 64 v
-  x25 : st.regs.X25.toBitVec = eqA m
+  x22 : st.regs.X22.toBitVec = eqA m
   row : EWsAt st.dmem (comRowA m) row.toList
 
 end
@@ -59,16 +59,16 @@ theorem frame_match (h : KeccakOpenPre a s inst first claim iw m) {st : MachineD
       (by rw [hb.sp]; simp [Sym.eval]) trivial trivial trivial trivial⟩
 
 omit [Host] in
-private theorem record_region [Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 1344⟩ : Region) := by
+private theorem record_region [Labels] : inputWindowsRegion = (⟨inputWindowsAddr, 1728⟩ : Region) := by
   change (⟨inputWindowsAddr, (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length⟩ : Region) = _
   rw [tableBytes]
 
 theorem record_ok (h : KeccakOpenPre a s inst first claim iw m) {st : MachineData} (hb : Body m st)
-    (hv : v < 21) : Readable st (recordAddr v) 64 ∧ InputWindowsAt st := by
+    (hv : v < 27) : Readable st (recordAddr v) 64 ∧ InputWindowsAt st := by
   have hr : inputWindowsRegion ∈ rsOf a inst.size m := by simp
   have hreg := Areas.ok (pre_areas h) (Or.inr hr)
   rw [record_region] at hreg
-  have hsub := sub_ok hreg (o := 64 * v) (n := 64) (show 64 * v + 64 ≤ 1344 by omega)
+  have hsub := sub_ok hreg (o := 64 * v) (n := 64) (show 64 * v + 64 ≤ 1728 by omega)
   have ht := hb.bytesAt (pre_areas h) h.1 hr (o := 0)
     (bs := NativeRustcVm.Data.Item.bytes .keccakInputWindows)
     (show 0 + (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length ≤
@@ -80,7 +80,7 @@ theorem record_ok (h : KeccakOpenPre a s inst first claim iw m) {st : MachineDat
   exact ht
 
 theorem record_frame_wf (h : KeccakOpenPre a s inst first claim iw m) {st : MachineData} (hb : Body m st)
-    (hv : v < 21) : (Env.ofMachine st [(fbA m, 448), (recordAddr v, 64)]).WF := by
+    (hv : v < 27) : (Env.ofMachine st [(fbA m, 448), (recordAddr v, 64)]).WF := by
   have hs := (record_ok h hb hv).1
   obtain ⟨hm, hn, _⟩ := frame_ok h.1 frame_le
   have hr : inputWindowsRegion ∈ rsOf a inst.size m := by simp
@@ -95,7 +95,7 @@ theorem record_frame_wf (h : KeccakOpenPre a s inst first claim iw m) {st : Mach
     rw [← e]
     exact Apart.sub (o := keccakOpenStack - 448) (n := 448) (o' := 64 * v) (n' := 64)
       hstack (noWrap_stackBelow h.1) hread.2 (by decide)
-      (show 64 * v + 64 ≤ 1344 by omega)
+      (show 64 * v + 64 ≤ 1728 by omega)
       (by decide) (by decide)
   exact Env.wf_of ⟨⟨Mapped.kept' hm hb.kept, hn⟩, hs, trivial⟩
     (.cons (by simpa only [List.mem_singleton, forall_eq] using hsep) (.cons nofun .nil))
@@ -125,13 +125,13 @@ private theorem keep_readonly {st st' : MachineData} {env : Env} {S T : SState} 
   exact (hm'.dmem_eq hwf hm0).trans hd
 
 theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m) (hmul : MulSpec)
-    (hiw : iw.size = 21) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
-    (hv : v < 21) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
+    (hiw : iw.size = 27) (hslots : slots.size = 64) (hinputs : inputs.size = 64) (hrow : row.size = 64)
+    (hv : v < 27) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (I : WordHead a m t p sl gamma value iw slots inputs row v st.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b21Offset) ∧
       FirstFactor a m t p sl gamma value iw slots inputs row v u.data ∧
       u.data.regs.X8.toBitVec = BitVec.ofNat 64 (firstWin v).fromBit ∧
-      u.data.regs.X19.toBitVec = BitVec.ofNat 64 (firstWin v).len) st := by
+      u.data.regs.X20.toBitVec = BitVec.ofNat 64 (firstWin v).len) st := by
   have F := I.fixed
   let env := frameEnv m st.data
   obtain ⟨hwf, hm0⟩ := frame_match h F.body
@@ -148,8 +148,8 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
     sym_simp
     change env.regs .X9 * 24#64 + env.load 0 72 8 = _
     rw [show env.regs .X9 = _ from I.index, lx, stride, BitVec.add_comm]
-  have hx20 : u.data.regs.X20.toBitVec = recordAddr v := by
-    rw [show u.data.regs.X20.toBitVec = _ from hm1.regs .X20 _ rfl]
+  have hx19 : u.data.regs.X19.toBitVec = recordAddr v := by
+    rw [show u.data.regs.X19.toBitVec = _ from hm1.regs .X19 _ rfl]
     sym_simp
     change inputWindowsAddr + (st.data.regs.X9.toBitVec <<< 6) = _
     rw [I.index]
@@ -160,12 +160,12 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
         show v * 2 ^ 6 = 64 * v by omega]
     exact congrArg (inputWindowsAddr + ·) he
   have hx24 : u.data.regs.X24.toBitVec = BitVec.ofNat 64 v := (hm1.regs .X24 _ rfl).trans I.index
-  have hx25 : u.data.regs.X25.toBitVec = eqA m := (hm1.regs .X25 _ rfl).trans I.x25
+  have hx22 : u.data.regs.X22.toBitVec = eqA m := (hm1.regs .X22 _ rfl).trans I.x22
   have hok0 := local_mul_ok h bu (o := 304) (by decide)
   have hok1 := local_mul_ok h bu (o := 328) (by decide)
   have hr : ewsRegion (iwA m) keccakInputWords ∈ rsOf a inst.size m := by simp
   have hok2 := external_mul_ok h bu (Areas.ok (pre_areas h) (.inr hr))
-    (Areas.stack_rs (pre_areas h) hr).symm (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 21; omega)
+    (Areas.stack_rs (pre_areas h) hr).symm (o := 24 * v) (by change 24 * v + 24 ≤ 24 * 27; omega)
   have pre : EWMulPre u.data := by
     unfold EWMulPre
     rw [hx0, hx1, hx2]
@@ -174,31 +174,31 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   have hi' : EWAt u.data.dmem u.data.regs.X2.toBitVec (iw.getD v 0) := by
     rw [hx2, du]; exact ewsAt_getD (a := iwA m) F.iw (by rwa [hiw])
   refine call_then hp1 hmul pre fun w hp2 pw ↦ ?_
-  obtain ⟨bw, kw, sw⟩ := mul_setup h bu hx0 (fun _ hh ↦ .inr (.inr (.inr (.inr hh)))) pw
+  obtain ⟨bw, kw, sw⟩ := mul_setup h bu hx0 (fun _ hh ↦ .inr (.inr (.inr (.inr (.inr hh))))) pw
   have f' := F.advance h (hiw.trans wordCount.symm) hslots hinputs bw (by rwa [du] at kw)
     (fun q hq ↦ (sw q (fun hh ↦ hq (setup_writes_word hh))).trans (congrArg (fun d ↦ d.get? q) du))
   have product : EWAt w.data.dmem (loc m 304) (gamma * iw.getD v 0) :=
     hx0 ▸ pw.1 gamma (iw.getD v 0) hg hi'
-  have wx20 : w.data.regs.X20.toBitVec = recordAddr v :=
-    (congrArg UInt64.toBitVec (pw.2.2.1 .X20 rfl)).trans hx20
+  have wx19 : w.data.regs.X19.toBitVec = recordAddr v :=
+    (congrArg UInt64.toBitVec (pw.2.2.1 .X19 rfl)).trans hx19
   have wx24 : w.data.regs.X24.toBitVec = BitVec.ofNat 64 v :=
     (congrArg UInt64.toBitVec (pw.2.2.1 .X24 rfl)).trans hx24
-  have wx25 : w.data.regs.X25.toBitVec = eqA m :=
-    (congrArg UInt64.toBitVec (pw.2.2.1 .X25 rfl)).trans hx25
+  have wx22 : w.data.regs.X22.toBitVec = eqA m :=
+    (congrArg UInt64.toBitVec (pw.2.2.1 .X22 rfl)).trans hx22
   have row' := row_keep_setup h hrow (by rw [du]; exact I.row) sw
   let env' := Env.ofMachine w.data [(recordAddr v, 64)]
   obtain ⟨ho, hrec⟩ := record_ok h bw hv
   have wf := wf_one ho.1 ho.2
   have mm : Match env' recordS w.data := match_ofMachine ⟨rfl, nofun, trivial⟩ rfl
-    ⟨by change w.data.regs.X20.toBitVec = recordAddr v + 0#64; rwa [BitVec.add_zero], trivial⟩
+    ⟨by change w.data.regs.X19.toBitVec = recordAddr v + 0#64; rwa [BitVec.add_zero], trivial⟩
     trivial trivial trivial
-  obtain ⟨_, lf, ll⟩ := record_first hv hrec
+  obtain ⟨_, lf, ll, _⟩ := record_first hv hrec
   have ef : env'.load 0 8 8 = BitVec.ofNat 64 (firstWin v).fromBit := load_word lf
   have el : env'.load 0 16 8 = BitVec.ofNat 64 (firstWin v).len := load_word ll
   refine exec_at (b19_in_code.trans hp.1 (by simp [b19])) front19 wf hp2 mm fun w1 mw1 hp3 ↦ ?_
   obtain ⟨bw1, dw1⟩ := keep_readonly bw mm mw1 wf rfl (by decide)
   have r8 : w1.data.regs.X8.toBitVec = BitVec.ofNat 64 (firstWin v).fromBit := (mw1.regs .X8 _ rfl).trans ef
-  have r19 : w1.data.regs.X19.toBitVec = BitVec.ofNat 64 (firstWin v).len := (mw1.regs .X19 _ rfl).trans el
+  have r20 : w1.data.regs.X20.toBitVec = BitVec.ofNat 64 (firstWin v).len := (mw1.regs .X20 _ rfl).trans el
   have r9 : w1.data.regs.X9.toBitVec = BitVec.ofNat 64 ((firstWin v).len + (firstWin v).fromBit) := by
     rw [show w1.data.regs.X9.toBitVec = _ from mw1.regs .X9 _ rfl]
     sym_simp
@@ -210,12 +210,12 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   refine exec_at (b20_in_code.trans hp.1 (by simp [b20])) front20 (Env.wf_nil _) hp3 (match_nil _)
     fun w2 mw2 hp4 ↦ .done _ ?_
   obtain ⟨bw2, dw2⟩ := keep_readonly bw1 (match_nil _) mw2 (Env.wf_nil _) rfl (by decide)
-  have ke1 := KeccakGkr.Match.regs_keep mm mw1 [.X20, .X24, .X25] (by decide)
-  have ke2 := KeccakGkr.Match.regs_keep (match_nil _) mw2 [.X8, .X19, .X20, .X24, .X25] (by decide)
+  have ke1 := KeccakGkr.Match.regs_keep mm mw1 [.X19, .X24, .X22] (by decide)
+  have ke2 := KeccakGkr.Match.regs_keep (match_nil _) mw2 [.X8, .X20, .X19, .X24, .X22] (by decide)
   have df : w2.data.dmem = w.data.dmem := dw2.trans dw1
   refine ⟨?_, ⟨?_, by rw [df]; exact product, ?_, ?_, ?_, by rw [df]; exact row'⟩,
     (congrArg UInt64.toBitVec (ke2 .X8 (by simp))).trans r8,
-    (congrArg UInt64.toBitVec (ke2 .X19 (by simp))).trans r19⟩
+    (congrArg UInt64.toBitVec (ke2 .X20 (by simp))).trans r20⟩
   · simp only [PcOk] at hp4
     sym_simp at hp4
     simp only [Env.ofMachine_regs, show (w1.data.regs.getXReg .X9).toBitVec = _ from r9] at hp4
@@ -230,9 +230,9 @@ theorem front_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
         Nat.add_assoc, b20Offset, b20_length, b20Length, b21Offset] using hp4
   · exact f'.advance h (hiw.trans wordCount.symm) hslots hinputs bw2 (by rw [df]; exact fun _ hh ↦ hh)
       (by rw [df]; exact fun _ _ ↦ rfl)
-  · exact (congrArg UInt64.toBitVec ((ke2 .X20 (by simp)).trans (ke1 .X20 (by simp)))).trans wx20
+  · exact (congrArg UInt64.toBitVec ((ke2 .X19 (by simp)).trans (ke1 .X19 (by simp)))).trans wx19
   · exact (congrArg UInt64.toBitVec ((ke2 .X24 (by simp)).trans (ke1 .X24 (by simp)))).trans wx24
-  · exact (congrArg UInt64.toBitVec ((ke2 .X25 (by simp)).trans (ke1 .X25 (by simp)))).trans wx25
+  · exact (congrArg UInt64.toBitVec ((ke2 .X22 (by simp)).trans (ke1 .X22 (by simp)))).trans wx22
 
 end
 

@@ -19,7 +19,7 @@ open NativeRustcVmX64.Vm.KeccakOpen
 @[expose] public section
 
 abbrev checkS : SState := init [F + 8] [(.rsp, .ptr 0 8)]
-abbrev claimS : SState := init [F + 8, 1144] [(.rsp, .ptr 0 8)] [] [] [(.load 0 128 8, 1, 0)]
+abbrev claimS : SState := init [F + 8, 1144] [(.rsp, .ptr 0 8)] [] [] [(.load 0 136 8, 1, 0)]
 
 abbrev muLt : SBool := .cmp .ult .W64 (.load 1 24 8) (.lit 17)
 
@@ -28,7 +28,7 @@ abbrev word (o : Nat) : Sym := .load 0 (o + 8) 8
 
 abbrev checkCond : SBool := .cmp .eq .W64
   (.bin .or .W64
-    (.bin .xor .W64 (.bin .xor .W64 (word 336) (word 312)) (word 168))
+    (.bin .xor .W64 (.bin .xor .W64 (word 336) (word 312)) (word 176))
     (.bin .or .W64
       (.bin .xor .W64 (.bin .xor .W64 (word 328) (word 304)) (.reg .r13))
       (.bin .xor .W64 (.bin .xor .W64 (word 320) (word 296)) (.reg .rbp)))) (.lit 0)
@@ -56,10 +56,10 @@ sym_block check_run46 := exec b46 checkS
 public section
 
 theorem check_ok37 : CheckMiddle (after b37 claimS)
-    [(.rdi, loc 136), (.rsi, .ite muLt (.load 1 24 8) (.lit 0)),
-      (.rdx, .ite muLt (.bin .add .W64 (.lit 32) (word 120)) (.lit 8)),
+    [(.rdi, loc 144), (.rsi, .ite muLt (.load 1 24 8) (.lit 0)),
+      (.rdx, .ite muLt (.bin .add .W64 (.lit 32) (word 128)) (.lit 8)),
       (.rcx, .ite muLt (.load 1 24 8) (.lit 0)), (.r8, word 224), (.r9, .lit 4),
-      (.rbx, loc 136), (.r12, word 224), (.r15, .reg .r15)] := by
+      (.rbx, loc 144), (.r12, word 224), (.r15, .reg .r15)] := by
   rw [after_eq check_run37]; decide
 
 theorem check_ok38 : CheckMiddle (after b38 checkS)
@@ -72,12 +72,12 @@ theorem check_ok39 : CheckMiddle (after b39 checkS)
   rw [after_eq check_run39]; decide
 
 theorem check_ok40 : CheckMiddle (after b40 checkS)
-    [(.rdi, loc 368), (.rsi, word 240), (.rdx, word 128), (.rcx, .reg .r12), (.r8, word 128),
+    [(.rdi, loc 368), (.rsi, word 240), (.rdx, word 136), (.rcx, .reg .r12), (.r8, word 136),
       (.rbx, loc 368), (.r15, .reg .r15)] := by
   rw [after_eq check_run40]; decide
 
 theorem check_ok41 : CheckMiddle (after b41 checkS)
-    [(.rdi, loc 16), (.rsi, word 160), (.rdx, .lit 64), (.rcx, word 216), (.r8, .lit 64),
+    [(.rdi, loc 16), (.rsi, word 168), (.rdx, .lit 64), (.rcx, word 216), (.r8, .lit 64),
       (.r14, loc 16), (.r12, word 216), (.r15, .reg .r15), (.rbx, .reg .rbx)] := by
   rw [after_eq check_run41]; decide
 
@@ -86,7 +86,7 @@ theorem check_ok42 : CheckMiddle (after b42 checkS)
   rw [after_eq check_run42]; decide
 
 theorem check_ok43 : CheckMiddle (after b43 checkS)
-    [(.rdi, loc 136), (.rsi, .reg .rbx), (.rdx, loc 248), (.r14, loc 136), (.r12, .reg .r12)] := by
+    [(.rdi, loc 144), (.rsi, .reg .rbx), (.rdx, loc 248), (.r14, loc 144), (.r12, .reg .r12)] := by
   rw [after_eq check_run43]; decide
 
 theorem check_ok44 : CheckMiddle (after b44 checkS)

@@ -31,7 +31,7 @@ def pro : List Directive := b0.take 17
 def initForm : List Directive := b0.drop 17
 
 def proS : SState := init [120, 24] [(.rsp, .ptr 0 112), (.rcx, .ptr 1 0)]
-def initFormS : SState := init [120, 7720] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
+def initFormS : SState := init [120, 7912] [(.rsp, .ptr 0 8), (.r8, .ptr 1 0)]
 def tupS : SState := init [120, 2544] [(.rsp, .ptr 0 8)] [((NativeRustcVmX64.itemLabel .tuples), 1)] [(.reg .rdi, 159)]
 def midS : SState := init [120] [(.rsp, .ptr 0 8)]
 def wS : SState := init [120, 24] [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]
@@ -70,7 +70,7 @@ public theorem ok_pro : ProOk 112 8 slots (after pro proS) = true ∧
   decide +kernel
 
 public theorem ok_initForm : MidOk 112 8 slots (after initForm initFormS) = true ∧
-    (∀ w ∈ (after initForm initFormS).mem, w.r = 1 ∧ w.off + w.n ≤ 7720) ∧
+    (∀ w ∈ (after initForm initFormS).mem, w.r = 1 ∧ w.off + w.n ≤ 7912) ∧
     Wrote 1 [(0, .lit 1), (14, .load 0 16 8), (22, .load 0 24 8), (30, .load 0 32 8)]
       (after initForm initFormS) ∧
     (∀ i < 2, findWrite 1 (8 + i) (after initForm initFormS).mem = some (.lit 0, i)) ∧

@@ -113,9 +113,9 @@ private theorem claimEnv_wf {ret : BitVec 64} (h : PreOk a s inst first claim iw
       List.pairwise_singleton _ _⟩
 
 private theorem claimEnv_match {ret : BitVec 64} (hb : Body m0 d)
-    (hp : frameWord m0 d 120 (reg m0 .r8)) : Match (checkEnv m0 d [(reg m0 .r8, 1144)] ret) claimS d := by
+    (hp : frameWord m0 d 128 (reg m0 .r8)) : Match (checkEnv m0 d [(reg m0 .r8, 1144)] ret) claimS d := by
   refine match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hb.fr.rsp_eval, trivial⟩ trivial trivial ⟨?_, trivial⟩
-  show (checkEnv m0 d [(reg m0 .r8, 1144)] ret).load 0 128 8 = reg m0 .r8 + BitVec.ofInt 64 0
+  show (checkEnv m0 d [(reg m0 .r8, 1144)] ret).load 0 136 8 = reg m0 .r8 + BitVec.ofInt 64 0
   rw [frame_load hp, show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
 
 /-- The guarded `mu` slice and the opening's first four point coordinates feed the MLE. -/
@@ -126,8 +126,8 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     (hpc : st.pc = Host.addrOf (k + b37Offset))
     (hI : CheckInput a inst first claim iw x m0 st.data) (args : CheckPieces m0 st.data x inst first claim iw)
     (cont : ∀ st', st'.pc = Host.addrOf (k + b38Offset) → Body m0 st'.data →
-      CheckKeep m0 [136] st.data st'.data → SlotAt m0 st'.data 136 (mleInst x inst claim) →
-      reg st'.data .rbx = slotA m0 136 → reg st'.data .r12 = off (oA m0) 8 →
+      CheckKeep m0 [144] st.data st'.data → SlotAt m0 st'.data 144 (mleInst x inst claim) →
+      reg st'.data .rbx = slotA m0 144 → reg st'.data .r12 = off (oA m0) 8 →
       reg st'.data .r15 = off (oA m0) 104 →
       reg st'.data .rbp = x.value.c0.toBitVec → reg st'.data .r13 = x.value.c1.toBitVec →
       Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
@@ -151,20 +151,20 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     after_eq check_run37 ▸ check_run37
   refine check_call h.stack hI.ready.body hle (infix_of b37_in_code (by simp [b37]) hp) hpc
     hex hmid hw (claimEnv_wf h hI.ready.body) (claimEnv_match hI.ready.body hI.ready.claimPtr)
-    (check_mle_spec hmle claim.mu (stepInst x inst)) (o := 136) (by decide)
-    (fun _ hm ↦ arg_loc hm (hr (.rdi, loc 136) (by simp))) ?_ ?_
+    (check_mle_spec hmle claim.mu (stepInst x inst)) (o := 144) (by decide)
+    (fun _ hm ↦ arg_loc hm (hr (.rdi, loc 144) (by simp))) ?_ ?_
   · intro mc hm hb hk
-    have di : reg mc .rdi = slotA m0 136 := arg_loc hm (hr (.rdi, loc 136) (by simp))
+    have di : reg mc .rdi = slotA m0 144 := arg_loc hm (hr (.rdi, loc 144) (by simp))
     have si : reg mc .rsi = claim.mu.size.toUInt64.toBitVec := by
       rw [show reg mc .rsi = _ from hm.regs .rsi _ (hr (.rsi, .ite muLt (.load 1 24 8) (.lit 0)) (by simp))]
       change (if muLt.eval e then e.load 1 24 8 else 0#64) = _
       rw [ite_eq_left hcond, hload]
     have dx : reg mc .rdx = off (reg m0 .r8) 32 := by
       rw [show reg mc .rdx = _ from hm.regs .rdx _
-        (hr (.rdx, .ite muLt (.bin .add .W64 (.lit 32) (word 120)) (.lit 8)) (by simp))]
-      change (Sym.ite muLt (.bin .add .W64 (.lit 32) (word 120)) (.lit 8)).eval e = _
+        (hr (.rdx, .ite muLt (.bin .add .W64 (.lit 32) (word 128)) (.lit 8)) (by simp))]
+      change (Sym.ite muLt (.bin .add .W64 (.lit 32) (word 128)) (.lit 8)).eval e = _
       simp only [Sym.eval, hcond, ite_true, BinOp.apply, low_W64, ext_W64]
-      have hcp : e.load 0 128 8 = reg m0 .r8 := frame_load hI.ready.claimPtr
+      have hcp : e.load 0 136 8 = reg m0 .r8 := frame_load hI.ready.claimPtr
       rw [hcp]
       exact BitVec.add_comm _ _
     have cx : reg mc .rcx = claim.mu.size.toUInt64.toBitVec := by
@@ -173,7 +173,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
       rw [ite_eq_left hcond, hload]
     have r8 : reg mc .r8 = off (oA m0) 8 := arg_word hm (hr (.r8, word 224) (by simp)) hI.ready.ptPtr
     have r9 : reg mc .r9 = 4#64 := hm.regs .r9 _ (hr (.r9, .lit 4) (by simp))
-    obtain ⟨hmapped, hn, ha⟩ := check_slot_ok h.stack hb hle (o := 136) (by decide)
+    obtain ⟨hmapped, hn, ha⟩ := check_slot_ok h.stack hb hle (o := 144) (by decide)
     refine ⟨⟨hb.callStack h.stack hle, si.trans cx.symm, by rw [r9]; decide, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_⟩
     · rw [dx, cx]; exact check_sliceOk h.stack hb hle args.mu.ok
     · rw [r8, r9]; exact check_sliceOk h.stack hb hle args.pointLow.ok
@@ -184,7 +184,7 @@ theorem check_mle_step (hp : Placed code k) (h : PreOk a s inst first claim iw m
     · rw [r8, r9]; exact (args.pointLow.keep h.stack hk).slice
   · intro mc st' hpc' hb' hm hk hsv hv
     refine cont st' (by rwa [Nat.add_assoc, b37_next] at hpc') hb' hk hv ?_ ?_ ?_ ?_ ?_
-    · exact (hsv.1 .rbx rfl).trans (arg_loc hm (hr (.rbx, loc 136) (by simp)))
+    · exact (hsv.1 .rbx rfl).trans (arg_loc hm (hr (.rbx, loc 144) (by simp)))
     · exact (hsv.1 .r12 rfl).trans (arg_word hm (hr (.r12, word 224) (by simp)) hI.ready.ptPtr)
     · exact (hsv.1 .r15 rfl).trans ((arg_reg hm (hr (.r15, .reg .r15) (by simp))).trans hI.r15)
     · exact (hsv.1 .rbp rfl).trans ((arg_reg hm (hr (.rbp, .reg .rbp) (by simp))).trans hI.rbp)

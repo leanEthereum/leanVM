@@ -13,12 +13,13 @@ open NativeRustcVm.Transcript hiding rowsBytes
 open NativeRustcVm (Region InRange NoWrap Apart SameOutside Mapped EWAt EWsAt WordAt length_ewsBytes)
 open NativeVm.Model
 open NativeRustcVm.KeccakGkr (rowsBytes outBytes)
+open LeanVM.Protocol.Verifier (keccakInputWords)
 
 @[expose] public section
 
 abbrev rowR (m0 : MachineData) : Region := ⟨inputsA m0, rowsBytes⟩
 abbrev eqR (m0 : MachineData) : Region := ⟨slotsA m0, 1536⟩
-abbrev rhoR (m0 : MachineData) : Region := ⟨inputWeightsA m0, 504⟩
+abbrev rhoR (m0 : MachineData) : Region := ⟨inputWeightsA m0, 24 * keccakInputWords⟩
 abbrev outR (m0 : MachineData) : Region := ⟨oA m0, outBytes⟩
 abbrev tR (m0 : MachineData) : Region := ⟨tA m0, tstateBytes⟩
 
@@ -30,7 +31,7 @@ abbrev StackChanged (m0 : MachineData) (os : List Nat) (q : BitVec 64) : Prop :=
 abbrev Changed (m0 : MachineData) (os : List Nat) (q : BitVec 64) : Prop :=
   InRange (committedA m0) 1536 q ∨ StackChanged m0 os q
 
-def temporaries : List Nat := [0, 8, 16, 24, 32, 40, 64, 72, 80, 88, 120, 144, 152, 160, 208, 216]
+def temporaries : List Nat := [0, 8, 16, 24, 32, 40, 64, 72, 80, 88, 128, 152, 160, 168, 208, 216]
 
 end
 
@@ -95,11 +96,11 @@ private theorem fr_ok (hb : BodyAt m0 o d) :
   ⟨Mapped.keeps (frame_mapped h.stack (by decide)) hb.fr.kept, frame_noWrap h.stack (by decide)⟩
 
 include h in
-theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 21) {ret : BitVec 64} :
+theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 27) {ret : BitVec 64} :
     (frameEnv m0 d F [(tableA v, 64)] (fun _ ↦ 0) ret).WF := by
   have hr := windows_ok h
-  have hn : inputWindowsRegion.addr.toNat + 1344 ≤ 2 ^ 64 := hr.2
-  have hl : 64 * v + 64 ≤ 1344 := by omega
+  have hn : inputWindowsRegion.addr.toNat + 1728 ≤ 2 ^ 64 := hr.2
+  have hl : 64 * v + 64 ≤ 1728 := by omega
   have e := toNat_off (b := inputWindowsRegion.addr) (j := 64 * v) (by omega)
   apply frame_wf (fr_ok h hb)
   · intro p hp
@@ -108,17 +109,17 @@ theorem wf_table (hb : Body m0 d) {v : Nat} (hv : v < 21) {ret : BitVec 64} :
     exact ⟨Mapped.keeps (mapped_off hr.1 hl) hb.fr.kept, hr.2.sub hl⟩
   · apply List.pairwise_pair.mpr
     have ha := apart_frame h (Areas.stack_read h.areas tab_mem)
-    change Apart (fbA m0) 456 inputWindowsRegion.addr 1344 at ha
+    change Apart (fbA m0) 456 inputWindowsRegion.addr 1728 at ha
     exact ha.mono_right (by rw [e]; omega) (by rw [e]; omega)
 
 include h in
 theorem windows_kept (hb : BodyAt m0 o d) : InputWindowsAt d := by
   apply bytesAt_congr h.windows
   intro i hi
-  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1344 := by decide +kernel
+  have hlen : (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
   rw [hlen] at hi
-  have hn : inputWindowsRegion.addr.toNat + 1344 ≤ 2 ^ 64 := (windows_ok h).2
-  have hq : InRange inputWindowsRegion.addr 1344 (off inputWindowsRegion.addr i) :=
+  have hn : inputWindowsRegion.addr.toNat + 1728 ≤ 2 ^ 64 := (windows_ok h).2
+  have hq : InRange inputWindowsRegion.addr 1728 (off inputWindowsRegion.addr i) :=
     inRange_off_self hi (by omega)
   exact read_kept h hb.same tab_mem hq
 
@@ -127,8 +128,8 @@ theorem weights_kept (hb : BodyAt m0 o d) : EWsAt d.dmem (inputWeightsA m0) rho.
   apply bytesAt_congr h.inputAt
   intro i hi
   rw [length_ewsBytes, Array.length_toList, h.inputSize, wordCount] at hi
-  have hn : (inputWeightsA m0).toNat + 504 ≤ 2 ^ 64 := (weights_ok h).2
-  have hq : InRange (inputWeightsA m0) 504 (off (inputWeightsA m0) i) :=
+  have hn : (inputWeightsA m0).toNat + 24 * keccakInputWords ≤ 2 ^ 64 := (weights_ok h).2
+  have hq : InRange (inputWeightsA m0) (24 * keccakInputWords) (off (inputWeightsA m0) i) :=
     inRange_off_self hi (by omega)
   exact read_kept h hb.same rho_mem hq
 

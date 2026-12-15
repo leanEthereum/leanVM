@@ -65,7 +65,7 @@ private theorem compare_check [Host] {m0 : MachineData} {k : Nat} {st : MachineS
     (hb : Body m0 st.data) {u v x : EW}
     (hu : SlotAt m0 st.data 296 u) (hv : SlotAt m0 st.data 320 v)
     (hx : reg st.data .rbp = x.c0.toBitVec ∧ reg st.data .r13 = x.c1.toBitVec)
-    (hx2 : frameWord m0 st.data 168 x.c2.toBitVec) :
+    (hx2 : frameWord m0 st.data 176 x.c2.toBitVec) :
     Eventually (step1 Host.exe) (fun d ↦ d.pc = Host.addrOf (k + b36Offset) ∧ Body m0 d.data ∧
       OkAl d.data (u + v == x) ∧ d.data.dmem = st.data.dmem) st := by
   have hwf := frame_only_wf hst hb.fr.kept (ret := 0) (vs := fun _ ↦ 0)
@@ -160,7 +160,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   intro mc38 st39 pc39 hb39 hm38 hk39 hsv38 he v39
   rw [Nat.add_assoc, b38_next] at pc39
   have k39 := hk38.trans hk39
-  have bx39 : reg st39.data .rbx = slotA m0 136 := (keepReg hm38 hsv38 (r38 (.rbx, .reg .rbx) (by simp)) rfl).trans bx38
+  have bx39 : reg st39.data .rbx = slotA m0 144 := (keepReg hm38 hsv38 (r38 (.rbx, .reg .rbx) (by simp)) rfl).trans bx38
   have r1439 : reg st39.data .r14 = slotA m0 16 := keepReg hm38 hsv38 (r38 (.r14, loc 16) (by simp)) rfl |>.trans (eval_ptr0 24)
   have r1239 : reg st39.data .r12 = off (oA m0) 8 := (keepReg hm38 hsv38 (r38 (.r12, .reg .r12) (by simp)) rfl).trans r1238
   have r39 := check_ok39.2.2
@@ -187,9 +187,9 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     exact binary_pre hst hbc heqSt (by decide) (args.instAt.keep hst hs) (args.instPoint.keep hst hs)
       (arg_loc mm (r40 (.rdi, loc 368) (by simp)))
       (arg_word mm (r40 (.rsi, word 240) (by simp)) (k40.word (by decide) (by decide) hR.instPtr))
-      (arg_word mm (r40 (.rdx, word 128) (by simp)) size)
+      (arg_word mm (r40 (.rdx, word 136) (by simp)) size)
       ((arg_reg mm (r40 (.rcx, .reg .r12) (by simp))).trans r1240)
-      (arg_word mm (r40 (.r8, word 128) (by simp)) size)
+      (arg_word mm (r40 (.r8, word 136) (by simp)) size)
   intro mc40 st41 pc41 hb41 hm40 hk41 hsv40 hi v41
   rw [Nat.add_assoc, b40_next] at pc41
   have k41 := k40.trans hk41
@@ -202,7 +202,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     have hs := k41.trans hk
     exact binary_pre hst hbc hdotSt (by decide) (args.rowI.keep hst hs) (args.slices.keep hst hs)
       (arg_loc mm (r41 (.rdi, loc 16) (by simp)))
-      (arg_word mm (r41 (.rsi, word 160) (by simp)) (k41.word (by decide) (by decide) hR.inputsPtr))
+      (arg_word mm (r41 (.rsi, word 168) (by simp)) (k41.word (by decide) (by decide) hR.inputsPtr))
       (mm.regs .rdx _ (r41 (.rdx, .lit 64) (by simp)))
       (arg_word mm (r41 (.rcx, word 216) (by simp)) (k41.word (by decide) (by decide) hR.slicesPtr))
       (mm.regs .r8 _ (r41 (.r8, .lit 64) (by simp)))
@@ -234,7 +234,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (after_eq check_run43 ▸ check_run43) check_ok43 (check_mul_spec hmul i x.gamma) (by decide) v43 ?_ ?_
   · intro mc mm hbc hk
     exact mul_pre hst hbc (by decide) (by decide) (by decide)
-      (arg_loc mm (r43 (.rdi, loc 136) (by simp)))
+      (arg_loc mm (r43 (.rdi, loc 144) (by simp)))
       ((arg_reg mm (r43 (.rsi, .reg .rbx) (by simp))).trans bx43)
       (arg_loc mm (r43 (.rdx, loc 248) (by simp)))
       ((hk42.trans (hk43.trans hk)).ew (by decide) (by decide) hi)
@@ -242,7 +242,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   intro mc43 st44 pc44 hb44 hm43 hk44 hsv43 hig v44
   rw [Nat.add_assoc, b43_next] at pc44
   have k44 := k43.trans hk44
-  have r1444 : reg st44.data .r14 = slotA m0 136 := keepReg hm43 hsv43 (r43 (.r14, loc 136) (by simp)) rfl |>.trans (eval_ptr0 144)
+  have r1444 : reg st44.data .r14 = slotA m0 144 := keepReg hm43 hsv43 (r43 (.r14, loc 144) (by simp)) rfl |>.trans (eval_ptr0 152)
   have sl44 : reg st44.data .r12 = off (oA m0) 872 := (keepReg hm43 hsv43 (r43 (.r12, .reg .r12) (by simp)) rfl).trans sl43
   -- The committed row already includes the input windows.
   have r44 := check_ok44.2.2
@@ -260,7 +260,7 @@ theorem check_run (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
   rw [Nat.add_assoc, b44_next] at pc45
   have k45 := k44.trans hk45
   have bx45 : reg st45.data .rbx = slotA m0 16 := keepReg hm44 hsv44 (r44 (.rbx, loc 16) (by simp)) rfl |>.trans (eval_ptr0 24)
-  have r1445 : reg st45.data .r14 = slotA m0 136 := (keepReg hm44 hsv44 (r44 (.r14, .reg .r14) (by simp)) rfl).trans r1444
+  have r1445 : reg st45.data .r14 = slotA m0 144 := (keepReg hm44 hsv44 (r44 (.r14, .reg .r14) (by simp)) rfl).trans r1444
   have r45 := check_ok45.2.2
   refine local_call hst hb45 hmulSt (infix_of b45_in_code (by simp [b45]) hp) pc45
     (after_eq check_run45 ▸ check_run45) check_ok45 (check_mul_spec hmul ig committedDot) (by decide) v45 ?_ ?_

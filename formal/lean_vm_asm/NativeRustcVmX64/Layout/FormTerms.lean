@@ -181,7 +181,7 @@ theorem formTerms_spec (hp : Placed code k) :
     have hc : condS.eval env1 = true := by
       have hu1 : (endS.eval env1).ult (startS.eval env1) = false := by
         simp only [BitVec.ult, hend, hst0, hsn, decide_eq_false_iff_not]; omega
-      have hu2 : (endS.eval env1).ult (BitVec.ofNat 64 1087) = true := by
+      have hu2 : (endS.eval env1).ult (BitVec.ofNat 64 1096) = true := by
         simp only [BitVec.ult, hend, BitVec.toNat_ofNat, decide_eq_true_eq]; omega
       simp only [condS, SBool.eval, Sym.eval, CmpOp.apply, low_W64, hu1, hu2, Bool.not_false,
         ite_true, BinOp.apply, Transcript.low8_replaceLow]

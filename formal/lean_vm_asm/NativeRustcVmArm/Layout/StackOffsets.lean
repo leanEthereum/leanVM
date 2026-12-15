@@ -12,7 +12,7 @@ public import NativeRustcVmArm.Layout.StackOffsets.Loop
 **`stackOffsets_spec`**: rustc's `stack_offsets(sizes, offsets)`, placed anywhere in the program,
 meets `StackOffsetsPre`/`StackOffsetsPost` given `memset`'s, `insertion_sort`'s and
 `bit_length`'s contracts. `b0` returns `None` (`b1`) when `offsets` is shorter than `sizes`. Else
-the prologue `b2` saves eight registers above the 848-byte `order` array and zeroes it
+the prologue `b2` saves eight registers above the 864-byte `order` array and zeroes it
 (`memset`); `b3`-`b12` write `0, …, n - 1` into it (`init_spec`), `b13` sorts it
 (`insertion_sort`: the model's `ord`), `b14` starts the main loop (`loop`), which places the
 blocks along the order (`P`) or fails (`b21`, the blocks not fitting a `u64`). `b22` takes the
@@ -35,22 +35,22 @@ theorem readable_kept {m0 st : MachineData} {a : BitVec 64} {len : Nat} (h : Rea
 theorem inRange_zero {a p : BitVec 64} : ¬InRange a 0 p := by unfold InRange; omega
 
 /-- Bytes of the frame at or past `lo` are not among its first `lo`. -/
-theorem not_in_low {m0 : MachineData} (hS : StackOk m0 912) {lo c : Nat} (hc : lo ≤ c)
-    (hc' : c < 912) : ¬InRange (fb m0) lo (fb m0 + BitVec.ofNat 64 c) := by
+theorem not_in_low {m0 : MachineData} (hS : StackOk m0 928) {lo c : Nat} (hc : lo ≤ c)
+    (hc' : c < 928) : ¬InRange (fb m0) lo (fb m0 + BitVec.ofNat 64 c) := by
   have := NativeRustcVm.not_inRange_sub (fb_noWrap hS) (o := 0) (m := lo) (i := c) (by omega) hc'
     (Or.inr (by omega))
   rwa [NativeRustcVm.addr_add_zero] at this
 
 /-- The slots are past the order array. -/
-theorem slots_not_low {m0 : MachineData} (hS : StackOk m0 912) {lo : Nat} (hlo : lo ≤ 848) :
-    ∀ q ∈ slots, ∀ i < 8, ¬InRange (fb m0) lo (fbase m0 912 + BitVec.ofNat 64 q.1 +
+theorem slots_not_low {m0 : MachineData} (hS : StackOk m0 928) {lo : Nat} (hlo : lo ≤ 864) :
+    ∀ q ∈ slots, ∀ i < 8, ¬InRange (fb m0) lo (fbase m0 928 + BitVec.ofNat 64 q.1 +
       BitVec.ofNat 64 i) := fun q hq i hi ↦ by
   obtain ⟨h1, h2⟩ := slots_bounds q hq
   rw [NativeRustcVm.addr_add]
   exact not_in_low hS (by omega) (by omega)
 
-theorem in_frame {m0 : MachineData} (hS : StackOk m0 912) {lo : Nat} (hlo : lo ≤ 912)
-    {p : BitVec 64} (h : InRange (fb m0) lo p) : InRange (stackBelow m0 912) 912 p :=
+theorem in_frame {m0 : MachineData} (hS : StackOk m0 928) {lo : Nat} (hlo : lo ≤ 928)
+    {p : BitVec 64} (h : InRange (fb m0) lo p) : InRange (stackBelow m0 928) 928 p :=
   frame_in_stack hS (Nat.le_refl _) (by unfold InRange at h ⊢; exact Nat.lt_of_lt_of_le h hlo)
 
 variable [Host] {k : Nat}
@@ -61,12 +61,12 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
 
 /-- **An epilogue** (`b21`, `b23`) from a frame: `cont` with the registers restored, memory
 kept. -/
-theorem epilogue {m0 : MachineData} (hS : StackOk m0 912) {ds : List Directive} {kk : Nat}
+theorem epilogue {m0 : MachineData} (hS : StackOk m0 928) {ds : List Directive} {kk : Nat}
     {S1 : SState} {x : Exit} (hk : ds.IsInfixAt Host.prog kk) (hx : exec ds exitS = some (S1, x))
-    (hr : Arrays.restores slots 912 S1 = true ∧ S1.mem = []) {st : MachineState}
+    (hr : Arrays.restores slots 928 S1 = true ∧ S1.mem = []) {st : MachineState}
     (hpc : st.pc = Host.addrOf kk) (hb : Fr m0 st.data) {R : MachineState → Prop}
-    (cont : ∀ st', Match (Env.ofMachine st.data [(fb m0, 912)]) S1 st'.data →
-      PcOk (Env.ofMachine st.data [(fb m0, 912)]) x (Host.addrOf (kk + ds.length)) st' →
+    (cont : ∀ st', Match (Env.ofMachine st.data [(fb m0, 928)]) S1 st'.data →
+      PcOk (Env.ofMachine st.data [(fb m0, 928)]) x (Host.addrOf (kk + ds.length)) st' →
       Saved m0 st'.data → st'.data.regs.X30 = m0.regs.X30 → st'.data.dmem = st.data.dmem →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
@@ -97,7 +97,7 @@ theorem finish (hp : Placed code k)
     (hpre : StackOffsetsPre m0) (hcap : n m0 ≤ cap m0) {st : MachineState} (h : End k m0 st) :
     Eventually (step1 Host.exe) (Post m0) st := by
   obtain ⟨hpc, hL⟩ := h
-  have hS : StackOk m0 912 := hpre.1
+  have hS : StackOk m0 928 := hpre.1
   refine run_regs hS (infix_of b22_in_code (by simp [b22]) hp) run_b22
     (after_eq run_b22 ▸ b22_keeps) hpc hL.fr fun st1 hm1 hpc1 hfr1 hd1 ↦ ?_
   have e8 : (st.data.regs.getXReg .X8).toBitVec.toNat = (P m0 (n m0)).2 := hL.x8
@@ -156,15 +156,15 @@ theorem sorted (hp : Placed code k)
     {m0 : MachineData} (hpre : StackOffsetsPre m0) {st : MachineState} (h : At13 k m0 st) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 0 s.data) st := by
   obtain ⟨hpc, hR⟩ := h
-  have hS : StackOk m0 912 := hpre.1
-  have hn : n m0 ≤ 106 := hpre.2.1
+  have hS : StackOk m0 928 := hpre.1
+  have hn : n m0 ≤ 108 := hpre.2.1
   have hrs := hpre.2.2.1
-  have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 912 := hpre.2.2.2.1
+  have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 928 := hpre.2.2.2.1
   have hro := hpre.2.2.2.2.1
-  have hooff : Apart (out m0) (8 * cap m0) (fb m0) 912 := hpre.2.2.2.2.2.1
+  have hooff : Apart (out m0) (8 * cap m0) (fb m0) 928 := hpre.2.2.2.2.2.1
   have hap := hpre.2.2.2.2.2.2
   have hnd : n m0 = m0.regs.X1.toNat := rfl
-  have hfbsb : stackBelow m0 912 = fb m0 := rfl
+  have hfbsb : stackBelow m0 928 = fb m0 := rfl
   refine run_regs hS (infix_of b13_in_code (by simp [b13]) hp) run_b13
     (after_eq run_b13 ▸ b13_keeps) hpc hR.init.fr fun st1 hm1 hpc1 hfr1 hd1 ↦ ?_
   have he1 := regs_eq_of (match_nil _) hm1 [.X0, .X1, .X2, .X3, .X19, .X20, .X21, .X22, .X23,
@@ -244,13 +244,13 @@ theorem stackOffsets_spec (hp : Placed code k)
     (hbl : Spec (label NativeRustcVmArm.Vm.BitLength.entryLabel) BitLengthPre BitLengthPost) :
     Spec (label NativeRustcVmArm.Vm.StackOffsets.entryLabel) StackOffsetsPre StackOffsetsPost := by
   intro m0 hpre
-  have hS : StackOk m0 912 := hpre.1
-  have hn : n m0 ≤ 106 := hpre.2.1
+  have hS : StackOk m0 928 := hpre.1
+  have hn : n m0 ≤ 108 := hpre.2.1
   have hcapd : cap m0 = m0.regs.X3.toNat := rfl
   have hnd : n m0 = m0.regs.X1.toNat := rfl
   rw [lbl_entry hp]
-  obtain ⟨hwf, hm⟩ := Arrays.entry_match (F := 912) hS (Nat.le_refl _) rfl
-  have hm' : Match (Arrays.frameEnv m0 m0 912) entryS m0 := hm
+  obtain ⟨hwf, hm⟩ := Arrays.entry_match (F := 928) hS (Nat.le_refl _) rfl
+  have hm' : Match (Arrays.frameEnv m0 m0 928) entryS m0 := hm
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) run_b0 hwf hm' fun st1 hm1 hpc1 ↦ ?_
   simp only [PcOk, NativeRustcVmArm.Vm.StackOffsets.b0_length, NativeRustcVmArm.Vm.StackOffsets.b0Length] at hpc1
   obtain ⟨hy, hno⟩ := pc_of (P := ¬cap m0 < n m0) hpc1 (by
@@ -286,7 +286,7 @@ theorem stackOffsets_spec (hp : Placed code k)
       rw [hm2.sp, hsp]
       simp only [Sym.eval, Arrays.frameEnv, Env.base_ofMachine_eq, List.getElem?_cons_zero,
         Option.map_some, Option.getD_some]
-      rw [show BitVec.ofInt 64 912 = BitVec.ofNat 64 912 from rfl, BitVec.sub_add_cancel]
+      rw [show BitVec.ofInt 64 928 = BitVec.ofNat 64 928 from rfl, BitVec.sub_add_cancel]
   · have hcap' : n m0 ≤ cap m0 := by omega
     -- `b2`: the prologue, `memset`
     have hb2 := b2_frame
@@ -300,15 +300,15 @@ theorem stackOffsets_spec (hp : Placed code k)
       show (st2.data.regs.getXReg .X0).toBitVec = _
       rw [hm2.regs .X0 _ rfl]
       simp [Sym.eval]
-    have hx2 : st2.data.regs.X2.toNat = 848 := by
+    have hx2 : st2.data.regs.X2.toNat = 864 := by
       show (st2.data.regs.getXReg .X2).toBitVec.toNat = _
       rw [hm2.regs .X2 _ rfl]
       rfl
     have hpre2 : MemsetPre st2.data := by
       unfold MemsetPre
       rw [hx0, hx2]
-      change Readable st2.data (fbase m0 912) 848
-      have hr := frame_readable hS (Nat.le_refl _) hfr2 (o := 0) (k := 848) (by omega)
+      change Readable st2.data (fbase m0 928) 864
+      have hr := frame_readable hS (Nat.le_refl _) hfr2 (o := 0) (k := 864) (by omega)
       rw [NativeRustcVm.addr_add_zero] at hr
       exact hr
     simp only [NativeRustcVmArm.Vm.StackOffsets.b2_length, NativeRustcVmArm.Vm.StackOffsets.b2Length] at hpc2

@@ -75,26 +75,26 @@ private theorem totals_finish (hp : Placed code k) (h : VerifyBusBalancePre a s0
   obtain ⟨hmid, hW, hwr⟩ := ok_b52
   have hf : St m0 88 st.data := fr.blk hS hwf hm hmid
     (fun q hq ↦ wr1 hS hW (by decide) (by rw [busBytes_eq]; decide) hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
-  have hBW : 140552 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hBW : 144008 ≤ busBytes := by rw [busBytes_eq]; decide
   have hs : NativeRustcVm.SameOutside m.dmem st.data.dmem (fun q ↦
-      NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 140480) 72 q) :=
+      NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 143936) 72 q) :=
     fun _ hq ↦ hm.get?_mem0 hwf (fun hw ↦ hq (side_bus_written h hW (by decide) hBW hw))
   have hfor := FormsAt.of_same hF (by
     rw [← off_zero (reg m0 .rdx)]
     exact bus_same h hBW (by change 0 + busPointOff ≤ busBytes; rw [busPointOff_eq, busBytes_eq]; decide)
-      (.inr (by change 0 + busPointOff ≤ 140480; rw [busPointOff_eq]; decide)) hs)
+      (.inr (by change 0 + busPointOff ≤ 143936; rw [busPointOff_eq]; decide)) hs)
   have hbuf := BufEWAt.of_same hpnt (n := 1520)
     (bus_same h hBW (by rw [busPointOff_eq, busBytes_eq]; decide)
       (.inr (by rw [busPointOff_eq])) hs) (by decide)
   have jout : SideOutputs a s m0 res st.data.dmem := ho.keep h (hm.kept hwf) hs fun _ hq ↦
     hq.elim .inl fun hb ↦ .inr (.inl (prefix_write h (by rw [busBytecodePointOff_eq]) hb))
-  have wc (o i : Nat) {v : EW} (hon : o + 24 ≤ 140552)
+  have wc (o i : Nat) {v : EW} (hon : o + 24 ≤ 144008)
       (hw : ∀ p ∈ totalCopy o i, p ∈ totalsWords) (hV : EWAt m.dmem (loc m0 i) v) :
       EWAt st.data.dmem (off (reg m0 .rdx) o) v :=
     copy_ew hm rfl (le_trans hon hBW) (fun p hp ↦ hwr p (hw p hp)) hV
-  have tx := wc 140480 1880 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_left _ hp)) hx
-  have ty := wc 140504 1904 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_right _ hp)) hy
-  have tz := wc 140528 1928 (by decide) (fun _ hp ↦ List.mem_append_right _ hp) hz
+  have tx := wc 143936 1880 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_left _ hp)) hx
+  have ty := wc 143960 1904 (by decide) (fun _ hp ↦ List.mem_append_left _ (List.mem_append_right _ hp)) hy
+  have tz := wc 143984 1928 (by decide) (fun _ hp ↦ List.mem_append_right _ hp) hz
   have htot : EWsAt st.data.dmem (off (reg m0 .rdx) busTotalsOff) res.totals.toList := by
     rw [ht, busTotalsOff_eq]
     change EWsAt _ _ [x, y, z]
@@ -127,13 +127,13 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + b50Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
-  have hBn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hb.2.1
+  have hBn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hb.2.1
   have hwf := wfBus h hi.fr.frame.kept (vars := fun _ ↦ 0)
     (ret := (Host.addrOf (k + b50Offset + b50.length)).toBitVec)
   refine exec_then (infix_of b50_in_code (by simp [b50]) hp) exit_b50 hwf (fun _ _ ↦ rfl)
     (match_sideBus hi.fr hi.busPtr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hMiss, hcp, hzero⟩ := ok_b50
-  have hb0 : 138968 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hb0 : 142424 ≤ busBytes := by rw [busBytes_eq]; decide
   have hf : St m0 80 st.data := hi.fr.blk hS hwf hm hmid
     (fun q hq ↦ wr1 hS hW (by decide) hb0 hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hKeep := keepIv_block' hwf hm (writesIn_of_mid hmid) (by decide) hMiss
@@ -155,13 +155,13 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     exact Nat.mod_eq_of_lt (by omega)
   have ho : reg st.data .rdi = tgt := by
     rw [show reg st.data .rdi =
-      (Sym.bin .add .W64 (.load 0 96 8) (.lit 138960)).eval
+      (Sym.bin .add .W64 (.load 0 96 8) (.lit 142416)).eval
         (frameEnv m0 m 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
           (Host.addrOf (k + b50Offset + b50.length)).toBitVec) from hm.regs .rdi _ rfl]
     simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, load_loc hi.busPtr]
     exact congrArg (off (reg m0 .rdx)) busPointOff_eq.symm
   have hz : WordAt st.data.dmem tgt 0 := by
-    rw [show tgt = off (reg m0 .rdx) 138960 from congrArg (off (reg m0 .rdx)) busPointOff_eq]
+    rw [show tgt = off (reg m0 .rdx) 142416 from congrArg (off (reg m0 .rdx)) busPointOff_eq]
     exact wordAt_write_eq hm rfl hb0 _ (hzero.find (List.mem_cons_self ..)) rfl
   have hpt : EWsAt st.data.dmem (loc m0 2320) res.point.toList :=
     NativeRustcVm.Tables.EWsAt.of_same hi.point
@@ -178,7 +178,7 @@ theorem tail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.InRange (stackBelow m0 NN) NN q ∨ NativeRustcVm.InRange tgt 8 q) :=
     fun _ hq ↦ hm.get?_mem0 hwf fun hw ↦ hq (by
       have := side_bus_written h hW (by decide) hb0 hw
-      rwa [show 138968 - 138960 = 8 by decide, ← busPointOff_eq] at this)
+      rwa [show 142424 - 142416 = 8 by decide, ← busPointOff_eq] at this)
   have hF := FormsAt.of_same hi.forms (by
     rw [← off_zero (reg m0 .rdx)]
     exact bus_same h (by rw [busPointOff_eq, busBytes_eq]; decide)

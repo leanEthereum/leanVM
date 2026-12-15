@@ -17,7 +17,7 @@ open NativeRustcVm (Region InAny)
 open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt weightsBytes firstWeightsOff weightsOff scratchBytes claimBytes muOff pointOff)
 open NativeRustcVm.Layout (Same)
 open NativeRustcVm.Transcript (TStateAt off toNat_off inRange_iff')
-open LeanVM.Protocol.Verifier (keccakDepth)
+open LeanVM.Protocol.Verifier (keccakDepth keccakInputWords)
 
 set_option maxRecDepth 1024
 
@@ -85,7 +85,7 @@ private theorem first_weights_push (hpre : VerifyKeccakPre a s inst values m) (h
 
 private theorem fixed_push (hpre : VerifyKeccakPre a s inst values m) (hs : PushOnly m d d')
     (h : LayerFixed m first committed inputs d.dmem) : LayerFixed m first committed inputs d'.dmem := by
-  have hw := weight_push hpre hs (j := inputWeightsOff) (n := 504) (by decide +kernel) (by decide +kernel)
+  have hw := weight_push hpre hs (j := inputWeightsOff) (n := 24 * keccakInputWords) (by decide +kernel) (by decide +kernel)
   refine ⟨claim_of_same h.initialClaim (push_local hpre.1 hs (by decide) (by decide)),
     first_weights_push hpre hs h.initialWeights, NativeRustcVm.Layout.BytesAt.of_same h.inputWeights hw ?_,
     h.inputWeightsLen,
@@ -94,7 +94,6 @@ private theorem fixed_push (hpre : VerifyKeccakPre a s inst values m) (hs : Push
     NativeRustcVm.Layout.EWAt.of_same h.committedAt (push_local hpre.1 hs (by decide) (by decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same h.inputAt (push_local hpre.1 hs (by decide) (by decide)) le_rfl⟩
   rw [NativeRustcVm.length_ewsBytes, Array.length_toList, h.inputWeightsLen]
-  decide +kernel
 
 private theorem fit_of_point (hpre : VerifyKeccakPre a s inst values m)
     (hpt : claim.point.size = inst.size - 4 + 1) : SegmentsFit (reg m .rsi).toNat claim := by

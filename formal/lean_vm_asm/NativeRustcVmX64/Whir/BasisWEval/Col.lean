@@ -190,7 +190,7 @@ theorem col_head [Host] (hp : Placed code k) (h : In m0 ba b v) {i : Nat} {st : 
         tauto))
   have cb : c11.eval env = !(decide (col < columnCountW)) := by
     have hn : col < 2 ^ 64 := hcl.column_lt
-    simp only [c11, SBool.eval, Sym.eval, l0, CmpOp.apply, low_W64, ult_ofNat (by decide : 201 < 2 ^ 64),
+    simp only [c11, SBool.eval, Sym.eval, l0, CmpOp.apply, low_W64, ult_ofNat (by decide : 210 < 2 ^ 64),
       toNat_bv_toUInt64 hn, columnCountW]
     rfl
   simp only [PcOk, show c11.eval (envB m0 st.data [(cA ba i, 904)] 0) = _ from cb] at hc1

@@ -107,21 +107,21 @@ structure Nums (R O W I G U n : Nat) : Prop where
   w : W + 38400 ≤ 2 ^ 64
   i : I + 24 * n ≤ 2 ^ 64
   g : G + 24 ≤ 2 ^ 64
-  u : U + 840 ≤ 2 ^ 64
+  u : U + 864 ≤ 2 ^ 64
   n30 : n ≤ 30
   os : O + 1152 ≤ R - 1624 ∨ R + 8 ≤ O
   ws : W + 38400 ≤ R - 1624 ∨ R + 8 ≤ W
   ow : O + 1152 ≤ W ∨ W + 38400 ≤ O
   si : R + 8 ≤ I ∨ I + 24 * n ≤ R - 1624
   sg : R + 8 ≤ G ∨ G + 24 ≤ R - 1624
-  su : R + 8 ≤ U ∨ U + 840 ≤ R - 1624
+  su : R + 8 ≤ U ∨ U + 864 ≤ R - 1624
   oi : O + 1152 ≤ I ∨ I + 24 * n ≤ O
   og : O + 1152 ≤ G ∨ G + 24 ≤ O
-  ou : O + 1152 ≤ U ∨ U + 840 ≤ O
+  ou : O + 1152 ≤ U ∨ U + 864 ≤ O
   oa : O + 1152 ≤ R + 8 ∨ R + 24 ≤ O
   wi : W + 38400 ≤ I ∨ I + 24 * n ≤ W
   wg : W + 38400 ≤ G ∨ G + 24 ≤ W
-  wu : W + 38400 ≤ U ∨ U + 840 ≤ W
+  wu : W + 38400 ≤ U ∨ U + 864 ≤ W
   wa : W + 38400 ≤ R + 8 ∨ R + 24 ≤ W
 
 end
@@ -176,7 +176,7 @@ theorem nums (h : PreOk inst segment outputWeights m0) :
   have f3 : (reg m0 .rsi).toNat + 24 * inst.size ≤ 2 ^ 64 :=
     (Areas.ok hA (List.mem_append_right _ ri)).2
   have f4 : (reg m0 .rcx).toNat + 24 * 1 ≤ 2 ^ 64 := (Areas.ok hA (List.mem_append_right _ rg)).2
-  have f6 : (reg m0 .r8).toNat + 840 ≤ 2 ^ 64 := (Areas.ok hA (List.mem_append_right _ ru)).2
+  have f6 : (reg m0 .r8).toNat + 864 ≤ 2 ^ 64 := (Areas.ok hA (List.mem_append_right _ ru)).2
   have s1 := Areas.apart_stack hA ho
   have s2 := Areas.apart_stack hA hw
   have s3 := Areas.stack_read hA ri
@@ -201,8 +201,8 @@ theorem nums (h : PreOk inst segment outputWeights m0) :
   rw [stack_eq, hs] at s1 s2 s3 s4 s6
   have hn := h.le30
   have ha2 := h.args.2
-  have h35 : keccakOutputWords = 35 := rfl
-  simp only [h35] at s6 p4 q4
+  have h36 : keccakOutputWords = 36 := rfl
+  simp only [h36] at s6 p4 q4
   rw [ec] at ow p1 p2 p4 p5
   rw [ew] at s2 ow q1 q2 q4 q5
   refine ⟨?_, ?_, f1, f2, f3, f4, f6, hn, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩

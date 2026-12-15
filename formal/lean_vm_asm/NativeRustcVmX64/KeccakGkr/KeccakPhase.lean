@@ -40,10 +40,10 @@ private theorem args_word [Labels] {m d : MachineData} {E : Env} {S : SState} {i
   rw [hsp, NativeRustcVm.wordOf_of_wordAt (wordAt_write hm hb (by omega) hw), UInt64.toBitVec_ofBitVec]
 
 private theorem output_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2240 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakOutputWindows).length = 2304 := by decide +kernel
 
 private theorem input_windows_length :
-    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1344 := by decide +kernel
+    (NativeRustcVm.Data.Item.bytes .keccakInputWindows).length = 1728 := by decide +kernel
 
 private theorem project_length : (rmfeProjectW.toList.flatMap NativeRustcVm.wordBytes).length = 128 := by
   rw [NativeRustcVm.length_wordsBytes]
@@ -83,22 +83,22 @@ theorem keccakPhase_spec (hp : Placed code k)
     rw [show opKeccak = 5 by decide, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hK,
       Option.getD_some]
   rw [hget] at hpt hval
-  let inst := evals[5].1
-  let values := evals[5].2
+  let inst := (evals[5]'hK).1
+  let values := (evals[5]'hK).2
   have hKAt := hev.2 5 hK
-  have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 19040) 30 inst.toList := hKAt.1
-  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 19768) 128 values.toList := by
+  have hp0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 20120) 30 inst.toList := hKAt.1
+  have hv0 : NativeRustcVm.BufEWAt m.dmem (off (reg m .rdx) 20848) 137 values.toList := by
     have h := hKAt.2
     rw [NativeRustcVm.addr_add_add] at h
     exact h
   have hi : inst.size ≤ 30 := by simpa only [Array.length_toList] using hp0.1
-  have hv : values.size ≤ 128 := by simpa only [Array.length_toList] using hv0.1
+  have hv : values.size ≤ 137 := by simpa only [Array.length_toList] using hv0.1
   have hF : 48 ≤ keccakPhaseStack := by simp [keccakPhaseStack]
   have hFn := frame_noWrap hS hF
   have hFm := frame_mapped hS hF
   have hE := Areas.ok hA (r := evalRegion m) (by simp)
   have hEra := Areas.stack_read hA (r := evalRegion m) (by simp)
-  let E := frameEnv m m 48 [(reg m .rdx, 22848)] (fun _ ↦ 0)
+  let E := frameEnv m m 48 [(reg m .rdx, 24144)] (fun _ ↦ 0)
     (Host.addrOf (k + NativeRustcVmX64.Vm.KeccakPhase.b0Offset + b0.length)).toBitVec
   have hwf : E.WF := frame_wf ⟨hFm, hFn⟩
     (fun p hp ↦ by rw [List.mem_singleton] at hp; subst hp; exact hE)
@@ -122,7 +122,7 @@ theorem keccakPhase_spec (hp : Placed code k)
   have hcV := cap_ok hvn hv (by decide)
   have erdi : reg st.data .rdi = reg m .rdi := hm0.regs .rdi _ hrdi
   have ersi : reg st.data .rsi = reg m .rsi := hm0.regs .rsi _ hrsi
-  have erdx : reg st.data .rdx = off (reg m .rdx) 19048 := by
+  have erdx : reg st.data .rdx = off (reg m .rdx) 20128 := by
     rw [NativeRustcX64.reg, hm0.regs .rdx _ hrdx, slicePtrS]
     change (if !(SBool.cmp .ult .W64 pointLenS (.lit 31)).eval E then 8#64 else _) = _
     rw [hcP]
@@ -132,14 +132,14 @@ theorem keccakPhase_spec (hp : Placed code k)
     change (if !(SBool.cmp .ult .W64 pointLenS (.lit 31)).eval E then 0#64 else _).toNat = _
     rw [hcP]
     exact hpn
-  have er8 : reg st.data .r8 = off (reg m .rdx) 19776 := by
+  have er8 : reg st.data .r8 = off (reg m .rdx) 20856 := by
     rw [NativeRustcX64.reg, hm0.regs .r8 _ hr8, slicePtrS]
-    change (if !(SBool.cmp .ult .W64 valuesLenS (.lit 129)).eval E then 8#64 else _) = _
+    change (if !(SBool.cmp .ult .W64 valuesLenS (.lit 138)).eval E then 8#64 else _) = _
     rw [hcV]
     rfl
   have er9 : (reg st.data .r9).toNat = values.size := by
     rw [NativeRustcX64.reg, hm0.regs .r9 _ hr9, sliceLenS]
-    change (if (SBool.cmp .ult .W64 valuesLenS (.lit 129)).eval E then _ else 0#64).toNat = _
+    change (if (SBool.cmp .ult .W64 valuesLenS (.lit 138)).eval E then _ else 0#64).toNat = _
     rw [hcV]
     exact hvn
   have eSc : keccakScratch st.data = reg m .rcx := args_word hm0 rfl hsp (i := 0) (by decide) harg0
@@ -149,9 +149,9 @@ theorem keccakPhase_spec (hp : Placed code k)
       (Apart.symm' (Areas.stack_read hA hr))
   have hEt := keepR (evalRegion m) (by simp)
   have hp1 := NativeRustcVm.Layout.BufEWAt.of_same hp0
-    (hEt.sub (o := 19040) (k := 728) (show 19040 + 728 ≤ 22848 by decide)) (by decide)
+    (hEt.sub (o := 20120) (k := 728) (show 20120 + 728 ≤ 24144 by decide)) (by decide)
   have hv1 := NativeRustcVm.Layout.BufEWAt.of_same hv0
-    (hEt.sub (o := 19768) (k := 3080) (show 19768 + 3080 ≤ 22848 by decide)) (by decide)
+    (hEt.sub (o := 20848) (k := 3296) (show 20848 + 3296 ≤ 24144 by decide)) (by decide)
   have ht1 : TStateAt st.data.dmem (reg m .rdi) a s := by
     apply hts.frame fr.kept _ hSame
     intro q hq

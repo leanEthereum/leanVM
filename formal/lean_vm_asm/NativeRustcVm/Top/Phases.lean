@@ -263,7 +263,7 @@ theorem tablePhase_shape {L : LayoutW} {bus : BusResultW} (hh : L.tableLogHeight
 /-- The table evaluations yield one claim per committed table column. -/
 theorem tableColumnClaims_size {ev : Array (Array EW × Array EW)} (hev : ev.size = 6)
     (hwid : ∀ t < 6, (ev.getD t (#[], #[])).2.size = NativeVm.Math.Tables.widths.getD t 0) :
-    (tableColumnClaims ev).size = 139 :=
+    (tableColumnClaims ev).size = 141 :=
   NativeVm.Math.Tables.tableColumnClaims_size hev hwid
 
 theorem keccakOut_le : keccakOut + 25 ≤ NativeVm.Math.Tables.widths.getD opKeccak 0 := by decide

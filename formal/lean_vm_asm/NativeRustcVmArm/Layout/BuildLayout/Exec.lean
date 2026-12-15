@@ -8,8 +8,8 @@ public meta import NativeRustcVmArm.Arrays.Common
 /-!
 # `build_layout`'s blocks, run by the symbolic executor
 
-- `entryS`, at the entry: region 0 the 1728-byte frame below SP (96 bytes of saved registers on
-  top of the 1632-byte frame: `kappas` at `0`, `placements_of`'s result at `1608`). `b0` tests the bytecode's length a power of two (`b19` returns
+- `entryS`, at the entry: region 0 the 1808-byte frame below SP (96 bytes of saved registers on
+  top of the 1712-byte frame: `kappas` at `8`, `placements_of`'s result at `1688`). `b0` tests the bytecode's length a power of two (`b19` returns
   `0`); `b1` saves X19-X30 and calls `bit_length`.
 - `rowsS`, after the call: region 0 the frame (SP its base), region 1 the six row counts (X21).
   `b2` to `b8` check the sizes; a failed check goes to `b20`, `b21` (`exitS`), returning `0`.
@@ -28,24 +28,24 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BuildLayout NativeRus
 @[expose] public section
 
 /-- At the entry: the frame. -/
-def entryS : SState := init [(1728, true)] (.ptr 0 1728)
+def entryS : SState := init [(1808, true)] (.ptr 0 1808)
 /-- After the first call: the frame, the row counts (X21). -/
-def rowsS : SState := init [(1728, true), (48, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
+def rowsS : SState := init [(1808, true), (48, false)] (.ptr 0 0) [(.X21, .ptr 1 0)]
 /-- The layout's first 128 bytes (X22), X21 at `o`. -/
 def layS (o : Int) : SState := init [(128, false)] .sp [(.X22, .ptr 0 0), (.X21, .ptr 0 o)]
 /-- The layout's first 128 bytes (X22). -/
 def lay9S : SState := init [(128, false)] .sp [(.X22, .ptr 0 0)]
 /-- The layout's first 128 bytes (X22), the frame (SP). -/
-def finS : SState := init [(128, false), (1728, true)] (.ptr 1 0) [(.X22, .ptr 0 0)]
+def finS : SState := init [(128, false), (1808, true)] (.ptr 1 0) [(.X22, .ptr 0 0)]
 /-- Registers only. -/
 def regsS : SState := init [] .sp
 /-- At the epilogue: the frame. -/
-def exitS : SState := init [(1728, true)] (.ptr 0 0)
+def exitS : SState := init [(1808, true)] (.ptr 0 0)
 
 /-- The prologue's slots. -/
 def slots : List (Nat × XReg) :=
-  [(1632, .X29), (1640, .X30), (1648, .X28), (1656, .X27), (1664, .X26), (1672, .X25),
-    (1680, .X24), (1688, .X23), (1696, .X22), (1704, .X21), (1712, .X20), (1720, .X19)]
+  [(1712, .X29), (1720, .X30), (1728, .X28), (1736, .X27), (1744, .X26), (1752, .X25),
+    (1760, .X24), (1768, .X23), (1776, .X22), (1784, .X21), (1792, .X20), (1800, .X19)]
 
 /-- The callee-saved registers no slot holds. -/
 def keptRegs : List XReg := calleeRegs.filter fun r ↦ !inSlots slots r
@@ -95,9 +95,9 @@ sym_block run_b18 := exec b18 finS
 public abbrev chkS : SState :=
   after b8 (after b7 (after b6 (after b5 (after b4 (after b3 (after b2 rowsS))))))
 
-public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 1728 ∧
+public theorem b1_frame : (∀ p ∈ slots, p.1 + 8 ≤ 1808 ∧
       ∀ i < 8, findWrite 0 (p.1 + i) (after b1 (after b0 entryS)).mem = some (.reg p.2, i)) ∧
-    (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 1728) ∧
+    (∀ w ∈ (after b1 (after b0 entryS)).mem, w.r = 0 ∧ w.off + w.n ≤ 1808) ∧
     (∀ r ∈ calleeRegs, inSlots slots r = false →
       (after b1 (after b0 entryS)).reg r = some (.reg r)) := by
   decide +kernel
@@ -113,13 +113,13 @@ public theorem chk_all : ∀ S ∈ [after b2 rowsS, after b3 (after b2 rowsS),
     keepsAll rowsS S keptRegs = true := by
   decide +kernel
 public theorem b20_keeps : keepsAll regsS (after b20 regsS) keptRegs = true := by decide +kernel
-public theorem b21_restores : restores slots 1728 (after b21 exitS) = true ∧
+public theorem b21_restores : restores slots 1808 (after b21 exitS) = true ∧
     (after b21 exitS).mem = [] := by decide +kernel
 public theorem b16_keeps : keepsAll regsS (after b16 regsS) keptRegs = true ∧
     keepR regsS (after b16 regsS) (.X21 :: cs) = true := by decide +kernel
 public theorem b17_keeps : keepsAll finS (after b17 finS) keptRegs = true ∧
     (after b17 finS).mem = [] ∧ keepR finS (after b17 finS) (.X21 :: cs) = true ∧
-    (after b17 finS).reg .X0 = some (.load 1 1608 8) := by decide +kernel
+    (after b17 finS).reg .X0 = some (.load 1 1688 8) := by decide +kernel
 
 public theorem b9_facts : keepsAll lay9S { after b9 lay9S with mem := [] } keptRegs = true ∧
     InR0 (after b9 lay9S) 128 = true ∧ keepR lay9S (after b9 lay9S) cs = true ∧
@@ -168,8 +168,8 @@ public theorem b15_facts : keepsAll (layS 32) { after b15 (layS 32) with mem := 
 public theorem b18_facts :
     keepsAll finS { after b18 finS with mem := [] } keptRegs = true ∧
     InR0 (after b18 finS) 128 = true ∧
-    (∀ i < 8, findWrite 0 (16 + i) (after b18 finS).mem = some (.load 1 1616 8, i)) ∧
-    (∀ i < 8, findWrite 0 (24 + i) (after b18 finS).mem = some (.load 1 1624 8, i)) ∧
+    (∀ i < 8, findWrite 0 (16 + i) (after b18 finS).mem = some (.load 1 1696 8, i)) ∧
+    (∀ i < 8, findWrite 0 (24 + i) (after b18 finS).mem = some (.load 1 1704 8, i)) ∧
     Misses (after b18 finS) [72, 120, 64, 112, 56, 104, 48, 96, 40, 88, 32, 80, 0, 8] =
       true ∧
     (after b18 finS).reg .X0 = some (.reg .X0) := by

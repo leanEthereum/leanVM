@@ -27,7 +27,7 @@ structure AfterFirst [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d
 
 structure SecondStart [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
   spills : WordSpills m0 j d.dmem
-  lower : 29 ≤ j
+  two : twoWin j = true
   inner : InnerInv .second m0 (prefix1 words j) (winBase (win2 j)) (win2 j).toBit (win2 j).len 0 (words.getD j 0) d
 
 structure Restart (m0 : MachineData) (words : Array EW) (j : Nat) (d : MachineData) : Prop where
@@ -56,7 +56,7 @@ private structure Desc [Labels] (m0 : MachineData) (words : Array EW) (j : Nat) 
   len : reg d .rax = BitVec.ofNat 64 (win2 j).len
 
 private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 35) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
+    {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b15Offset) ∧ Desc m0 words j u.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
@@ -123,7 +123,7 @@ private theorem second_desc (hp : Placed code k) (h : PreOk inst segment words m
     (a .rdx (by simp)).trans ((hu.regs _ _ hb).trans eb), (a .rax (by simp)).trans ((hu.regs _ _ hl).trans l.len2)⟩
 
 private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 35) (hj' : 29 ≤ j) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
+    {j : Nat} (hj : j < 36) (hj' : twoWin j = true) {s : MachineState} (hc : s.pc = Host.addrOf (k + b13Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b16Offset) ∧ SecondStart m0 words j u.data) s := by
   refine (second_desc hp h hj hc hi).bind fun u ⟨hpu, hi⟩ ↦ ?_
@@ -177,9 +177,9 @@ private theorem enter_second (hp : Placed code k) (h : PreOk inst segment words 
     (atoms_eq hv hat (by simp)).trans hi.old.scale0, (atoms_eq hv hat (by simp)).trans hi.old.scale1,
     load_of_wordAt ht, keepW (by decide) (by decide) hi.old.spill0, keepW (by decide) (by decide) hi.old.spill1⟩
 
-/-- The window table has a second window exactly for output words 29 through 34. -/
+/-- The window table has a second window exactly for the two-window output words (`twoWin`). -/
 theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
-    {j : Nat} (hj : j < 35) {s : MachineState} (hc : s.pc = Host.addrOf (k + b12Offset))
+    {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b12Offset))
     (hi : AfterFirst m0 words j s.data) :
     Eventually (step1 Host.exe) (fun u ↦
       (u.pc = Host.addrOf (k + b4Offset) ∧ Restart m0 words j u.data) ∨
@@ -192,17 +192,19 @@ theorem setup_second (hp : Placed code k) (h : PreOk inst segment words m0)
   have he := hu.dmem_eq hwf hmem
   have hb := hi.body.of_mem (Frame.of_block hi.body.frame hwf hu hmid slots_le') he
   have hi' := transport hi hb he (atoms_eq hu hat (by simp)) (atoms_eq hu hat (by simp)) (atoms_eq hu hat (by simp))
-  have ht : (SBool.cmp .ult .W64 (.load 0 128 8) (.lit 29)).eval e = decide (j < 29) :=
-    ult_nat (load_wordslot hi.spills.index) rfl (by omega) (by decide)
-  by_cases hh : j < 29
+  have ht : oneWindowS.eval e = !twoWin j := by
+    change CmpOp.apply .ult .W64 (18446744073709551581#64 + e.load 0 128 8) 18446744073709551610#64 = _
+    rw [load_wordslot hi.spills.index]
+    exact one_window j hj
+  cases hh : twoWin j
   · have hpc : u.pc = Labels.label label_15 := by
-      simpa only [PcOk, ht, hh, decide_true, ite_true] using hpu
+      simpa only [PcOk, ht, hh, Bool.not_false, ite_true] using hpu
     refine .done _ (.inl ⟨hpc.trans (label_of_infix hp b4_in_code rfl), hb, hi'.spills.args, hi'.spills.next, ?_⟩)
-    rw [weightPrefix_succ words hj, ite_eq_left hh]
+    rw [weightPrefix_succ words hj, hh]
     exact hi'.w
   · have hpc : u.pc = Host.addrOf (k + b13Offset) := by
-      simpa only [PcOk, ht, hh, decide_false, Bool.false_eq_true, ite_false, Nat.add_assoc, b12_next] using hpu
-    exact (enter_second hp h hj (by omega) hpc hi').mono fun _ hu ↦ Or.inr hu
+      simpa only [PcOk, ht, hh, Bool.not_true, Bool.false_eq_true, ite_false, Nat.add_assoc, b12_next] using hpu
+    exact (enter_second hp h hj hh hpc hi').mono fun _ hu ↦ Or.inr hu
 
 end
 

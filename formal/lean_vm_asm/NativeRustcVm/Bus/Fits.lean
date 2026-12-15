@@ -49,7 +49,7 @@ def sideTuples (side : Nat) : List (Nat × List (List (List Nat))) :=
       else t.countColumns.map fun l ↦ [(Form.col l).terms.map (·.1)]).map (t.opcode, ·)
 
 /-- `FORM_CAP`. -/
-def formCapW : Nat := 241
+def formCapW : Nat := 247
 
 /-! ## The counts -/
 

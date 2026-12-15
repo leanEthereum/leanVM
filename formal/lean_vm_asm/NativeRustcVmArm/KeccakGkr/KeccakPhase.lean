@@ -21,7 +21,7 @@ private abbrev evalRegion (m : MachineData) : Region :=
 private abbrev pointOff : Nat := NativeRustcVm.Tables.tableEvalBytes * opKeccak
 private abbrev valuesOff : Nat := pointOff + NativeRustcVm.Tables.valuesOff
 
-private theorem evalBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 22848 := by
+private theorem evalBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
   rw [NativeRustcVm.Tables.tableEvalsBytes, NativeVm.Model.nTables_eq_six]
   rfl
 
@@ -37,7 +37,7 @@ private theorem area_ok {m : MachineData} {n : Nat} {ws rs : List Region}
 
 private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     (ha : Areas m keccakPhaseStack (keccakPhaseOutputs m) (keccakPhaseInputs a m))
-    (hp : p ≤ 30) (hv : v ≤ 128) :
+    (hp : p ≤ 30) (hv : v ≤ 137) :
     Areas m verifyKeccakStack (keccakPhaseOutputs m)
       [a, ewsRegion (off m.regs.X2.toBitVec (pointOff + 8)) p,
         ewsRegion (off m.regs.X2.toBitVec (valuesOff + 8)) v, rcRegion, projectRegion,
@@ -70,8 +70,8 @@ private theorem call_areas [Labels] {m : MachineData} {a : Region} {p v : Nat}
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact same _ (by simp [keccakPhaseInputs])
-    · exact sub p 19048 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
-    · exact sub v 19776 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
+    · exact sub p 20128 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
+    · exact sub v 20856 (by rw [evalBytes_eq]; decide) (by rw [evalBytes_eq]; omega)
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
     · exact same _ (by simp [keccakPhaseInputs])
@@ -111,8 +111,8 @@ theorem keccakPhase_spec (hp : Placed code k)
         (evals.getD opKeccak (#[], #[])).2).run s := by rw [hlog]; rfl
   generalize evals.getD opKeccak (#[], #[]) = e at hentry hrun hpsz hmin hfit
   obtain ⟨point, values⟩ := e
-  obtain ⟨⟨hp30, hpn, hpv⟩, ⟨hv128, hvn, hvv⟩⟩ := hentry
-  simp only [Array.length_toList] at hp30 hv128 hpn hvn
+  obtain ⟨⟨hp30, hpn, hpv⟩, ⟨hvCap, hvn, hvv⟩⟩ := hentry
+  simp only [Array.length_toList] at hp30 hvCap hpn hvn
   have hpn' : NativeRustcVm.WordAt m0.dmem (off m0.regs.X2.toBitVec pointOff) point.size.toUInt64 := hpn
   have hvn' : NativeRustcVm.WordAt m0.dmem (off m0.regs.X2.toBitVec valuesOff) values.size.toUInt64 := by
     rw [NativeRustcVm.addr_add_add] at hvn; exact hvn
@@ -120,8 +120,8 @@ theorem keccakPhase_spec (hp : Placed code k)
     rw [NativeRustcVm.addr_add_add] at hpv; exact hpv
   have hvv' : NativeRustcVm.EWsAt m0.dmem (off m0.regs.X2.toBitVec (valuesOff + 8)) values.toList := by
     rw [NativeRustcVm.addr_add_add, NativeRustcVm.addr_add_add] at hvv; exact hvv
-  let env := Env.ofMachine m0 [(m0.regs.X2.toBitVec, 22848)]
-  have hr : Mapped m0.dmem m0.regs.X2.toBitVec 22848 ∧ NoWrap m0.regs.X2.toBitVec 22848 := by
+  let env := Env.ofMachine m0 [(m0.regs.X2.toBitVec, 24144)]
+  have hr : Mapped m0.dmem m0.regs.X2.toBitVec 24144 ∧ NoWrap m0.regs.X2.toBitVec 24144 := by
     have hm := he.1
     have hn := he.2
     change NativeRustcVm.Mapped m0.dmem m0.regs.X2.toBitVec NativeRustcVm.Tables.tableEvalsBytes at hm
@@ -133,10 +133,10 @@ theorem keccakPhase_spec (hp : Placed code k)
     match_ofMachine ⟨rfl, fun h ↦ absurd h (by decide), trivial⟩ rfl
       ⟨by show m0.regs.X2.toBitVec = m0.regs.X2.toBitVec + BitVec.ofInt 64 0
           exact (BitVec.add_zero _).symm, trivial⟩ trivial trivial trivial
-  have lp : env.load 0 19040 8 = BitVec.ofNat 64 point.size := load_word hpn'
-  have lv : env.load 0 19768 8 = BitVec.ofNat 64 values.size := load_word hvn'
+  have lp : env.load 0 20120 8 = BitVec.ofNat 64 point.size := load_word hpn'
+  have lv : env.load 0 20848 8 = BitVec.ofNat 64 values.size := load_word hvn'
   have hpl : (BitVec.ofNat 64 point.size).ult 31#64 = true := size_bits (cap := 30) hp30 (by decide)
-  have hvl : (BitVec.ofNat 64 values.size).ult 129#64 = true := size_bits (cap := 128) hv128 (by decide)
+  have hvl : (BitVec.ofNat 64 values.size).ult 138#64 = true := size_bits (cap := 137) hvCap (by decide)
   refine exec_then (b0_in_code.trans hp.1 (by simp [b0])) run_b0 hwf hm0 fun st hm hpc ↦ ?_
   have hd : st.data.dmem = m0.dmem := hm.dmem_eq hwf rfl
   have hs : Saved m0 st.data := Match.saved hm0 hm hwf rfl rfl
@@ -165,7 +165,7 @@ theorem keccakPhase_spec (hp : Placed code k)
       hm.regs .X5 _ rfl]
     sym_simp
     rw [lv, ite_eq_left hvl, BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by change values.size ≤ 128 at hv128; omega)
+    exact Nat.mod_eq_of_lt (by change values.size ≤ 137 at hvCap; omega)
   have x6 : st.data.regs.X6 = m0.regs.X3 := UInt64.toBitVec_inj.mp (hm.regs .X6 _ rfl)
   have x7 : st.data.regs.X7 = m0.regs.X4 := UInt64.toBitVec_inj.mp (hm.regs .X7 _ rfl)
   have hpre' : VerifyKeccakPre a s point values st.data := by
@@ -182,7 +182,7 @@ theorem keccakPhase_spec (hp : Placed code k)
     · simpa only [x2, hd] using hpv'
     · simpa only [x4, hd] using hvv'
     · simpa only [x0, x2, x4, x6, keccakOutArg, x7, keccakPhaseOutputs, Areas, stackRegion, stackBelow, hs.2.1, hd]
-        using call_areas hA hp30 hv128
+        using call_areas hA hp30 hvCap
   refine (Spec.apply (s := st) (hvk a s point values) hpc hpre').mono fun st' ⟨hpc', hr, hok, hw, hsv⟩ ↦ ?_
   rw [x1] at hr hok
   refine ⟨by simpa only [retOf, hx30] using hpc', by rw [hr, hrun], ?_, ?_, hs.trans hsv⟩

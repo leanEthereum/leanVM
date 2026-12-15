@@ -208,26 +208,26 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     exact ⟨hh.acc.congr (by rw [placedOf_succ hi, ite_eq_right he, Nat.add_zero]), hh.place, hi, hh.r14, hh.r13⟩
   simp only [PcOk] at hpc1
   rw [eval_gt200] at hpc1
-  change st1.pc = (if decide (200 < (E.load 1 0 8).toNat) then _ else _) at hpc1
+  change st1.pc = (if decide (209 < (E.load 1 0 8).toNat) then _ else _) at hpc1
   rw [hcol] at hpc1
-  by_cases hc : 200 < cs[i].column
+  by_cases hc : 209 < cs[i].column
   · simp only [hc, decide_true, ↓reduceIte] at hpc1
     rw [hp.label NativeRustcVmX64.Vm.VerifyStackedOpening.label_26_at] at hpc1
     refine cont st1 hpc1 (hskip _ ht1 ?_)
     rw [onStack_isSome (hok1.lay h)]
-    change ¬ (decide (cs[i].column < 201) && _) = true
-    simp [show ¬ cs[i].column < 201 by omega]
+    change ¬ (decide (cs[i].column < 210) && _) = true
+    simp [show ¬ cs[i].column < 210 by omega]
   · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
-    let E1 := frameEnv m0 st1.data 560 [(layA m0, 4952)] (fun _ ↦ 0)
+    let E1 := frameEnv m0 st1.data 560 [(layA m0, 5168)] (fun _ ↦ 0)
       (Host.addrOf (k + b35Offset + b35.length)).toBitVec
     have hl := (h.ins _ mem_lay).1
     have hwf1 : E1.WF := hok1.wf1 h hl.1.1 hl.1.2 hl.2
     have hw : E1.load 0 120 8 = off (layA m0) 128 := fw_load (FW.one ht1.place) (o := 120) List.mem_cons_self
     have hm : Match E1 place2S st1.data := match_ofMachine ⟨rfl, rfl, trivial⟩
       ⟨hok1.fr.rsp_eval, trivial⟩ trivial
-      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < 601
+      ⟨by show ((t3 (.reg .rax)).eval E1).toNat < 628
           rw [toNat_t3 _ (by show (reg st1.data .rax).toNat < _; omega)]
-          show 3 * (reg st1.data .rax).toNat < 601
+          show 3 * (reg st1.data .rax).toNat < 628
           omega, trivial⟩
       ⟨by show E1.load 0 120 8 = off (layA m0) 128; exact hw, trivial⟩
     refine h.run hp b35_in_code (List.cons_ne_nil _ _) (hpc1.trans (by rw [Nat.add_assoc, b34_next]))
@@ -241,15 +241,15 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     let w := NativeRustcVm.wordOf st1.data.dmem p
     have hload : E1.load 1 (128 + 24 * cs[i].column) 8 = w.toBitVec :=
       load_ofMachine (r := 1) rfl (NativeRustcVm.wordAt_of_mapped
-        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept) (by change 128 + 24 * cs[i].column + 8 ≤ 4952; omega)))
+        (mapped_off (Mapped.keeps hl.1.1 hok1.fr.kept) (by change 128 + 24 * cs[i].column + 8 ≤ 5168; omega)))
     have hidx : ((Sym.bin .mul .W64 (t3 (.reg .rax)) (.lit 8)).eval E1).toNat = 24 * cs[i].column :=
       (toNat_idx _ (by show (reg st1.data .rax).toNat < _; omega)).trans (by
         change 24 * (reg st1.data .rax).toNat = _
         rw [ec])
     have hpl : (cs[i].onStack layout).isSome = (w != 0) := by
       rw [onStack_isSome (hok1.lay h)]
-      change (decide (cs[i].column < 201) && w != 0) = _
-      simp [show cs[i].column < 201 by omega]
+      change (decide (cs[i].column < 210) && w != 0) = _
+      simp [show cs[i].column < 210 by omega]
     simp only [PcOk] at hpc2
     rw [eval_eq64] at hpc2
     change st2.pc = (if decide ((E1.load 1

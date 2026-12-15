@@ -115,8 +115,8 @@ private theorem keep_core {c : MachineData} {dst : Nat}
       NativeRustcVm.Layout.WordAt.of_same h.spill.instAddr (hLoc (j := instOff) (n := 8) (by decide) (by decide) (by decide)) le_rfl⟩,
     NativeRustcVm.Layout.EWAt.of_same h.committedAt (hLoc (j := committedOff) (n := 24) (by decide) (by decide) (by decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same h.inputAt (hLoc (j := inputValueOff) (n := 24) (by decide) (by decide) (by decide)) le_rfl,
-    NativeRustcVm.Tables.EWsAt.of_same h.inputWeights (hSc.sub (o := inputWeightsOff) (k := 504) (by decide +kernel))
-      (by rw [Array.length_toList, h.inputLen]; decide), h.inputLen,
+    NativeRustcVm.Tables.EWsAt.of_same h.inputWeights (hSc.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel))
+      (by rw [Array.length_toList, h.inputLen]), h.inputLen,
     ⟨h.initialWeights.1, NativeRustcVm.Tables.EWsAt.of_same (n := weightsBytes) h.initialWeights.2 ?_ (by
       rw [Array.length_toList, h.initialWeights.1]; decide +kernel)⟩, hr.trans h.transcriptReg⟩
   simpa only [off_zero] using hSc.sub (o := 0) (k := weightsBytes) (by decide)

@@ -34,9 +34,9 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   have hplen := plen_le hpre ht
   have hcnt := cnt_le hpre ht
-  have hpp := ev_part hpre (o := 3808 * t + 8) (n := 24 * plen ev t) (by rw [evB_eq]; omega)
+  have hpp := ev_part hpre (o := 4024 * t + 8) (n := 24 * plen ev t) (by rw [evB_eq]; omega)
     (by rw [evB_eq]; omega)
-  have hvp := ev_part hpre (o := 3808 * t + 736 + 24 * j) (n := 24) (by rw [evB_eq]; omega)
+  have hvp := ev_part hpre (o := 4024 * t + 736 + 24 * j) (n := 24) (by rw [evB_eq]; omega)
     (by rw [evB_eq]; omega)
   have hev := ev_part hpre (o := 0) (n := tableEvalsBytes) (by rw [evB_eq]; decide) (by omega)
   rw [add_ofNat_zero] at hev
@@ -69,7 +69,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
   have h8 : reg st1.data .r8 = valAddr m0 t + BitVec.ofNat 64 (24 * j) :=
     (hm1.regs _ _ (hr (.r8, .reg R.a) (by simp))).trans hL.a
   have hvAddr : valAddr m0 t + BitVec.ofNat 64 (24 * j) =
-      reg m0 .rdi + BitVec.ofNat 64 (3808 * t + 736 + 24 * j) := by
+      reg m0 .rdi + BitVec.ofNat 64 (4024 * t + 736 + 24 * j) := by
     rw [valAddr, addr_add]
   have hkept : Kept m0.dmem st1.data.dmem := fun p h ↦ hm1.kept hwf p (hL.frame.body.kept p h)
   have hnf : ∀ {x : BitVec 64} {n : Nat}, NoWrap x n → OffStack m0 x n N → ∀ p, InRange x n p →

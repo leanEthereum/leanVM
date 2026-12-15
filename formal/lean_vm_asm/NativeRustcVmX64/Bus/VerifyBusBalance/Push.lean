@@ -88,7 +88,7 @@ private theorem match_sideInit {d : MachineData} {ret : BitVec 64}
     (fr : St m0 88 d) (hb : reg d .r13 = reg m0 .rdx) :
     Match (frameEnv m0 d 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret) sideInitS d := by
   rw [busBytes_eq]
-  refine match_ofMachine (regions := [(fb m0, 7128), (reg m0 .rdx, 149912)])
+  refine match_ofMachine (regions := [(fb m0, 7128), (reg m0 .rdx, 153560)])
     (known := [(.rsp, .ptr 0 88), (.r13, .ptr 1 0)])
     ⟨rfl, rfl, trivial⟩ ⟨fr.frame.rsp_eval, ?_, trivial⟩ trivial trivial trivial
   simpa [Sym.eval, frameEnv, ofInt_zero64] using hb
@@ -106,7 +106,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
   refine exec_then (infix_of b42_in_code (by simp [b42]) hp) exit_b42 hwf (fun _ _ ↦ rfl)
     (match_sideInit hi.fr hi.bus) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hW, hMiss, hwr, hzero⟩ := ok_b42
-  have hBW : 138960 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hBW : 142416 ≤ busBytes := by rw [busBytes_eq]; decide
   have hf : St m0 48 st.data := hi.fr.blk hS hwf hm hmid
     (fun q hq ↦ wr1 hS hW (by decide) hBW hb.2.1 (fun _ hz ↦ .inr (.inl hz)) hq)
   have hs : NativeRustcVm.SameOutside d.dmem st.data.dmem (fun q ↦
@@ -120,10 +120,10 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     .inr (.inl (inRange_mono hh (by change busPointOff ≤ busBytecodePointOff; rw [busPointOff_eq, busBytecodePointOff_eq]; decide)))
   have hF : FormsAt st.data.dmem (reg m0 .rdx) forms0 := forms0_at fun j hj ↦ by
     have hL : formBufBytes * j + 8 ≤ busBytes := by
-      change 7720 * j + 8 ≤ busBytes
+      change 7912 * j + 8 ≤ busBytes
       rw [busBytes_eq]
       omega
-    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (7720 * i, Sym.lit 0)) :=
+    have hI : (formBufBytes * j, Sym.lit 0) ∈ (List.range 18).map (fun i ↦ (7912 * i, Sym.lit 0)) :=
       List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
     exact wordAt_write_eq hm rfl hL _ (hzero.find hI) rfl
   have hpcV : WordAt st.data.dmem (loc m0 104) (gpow (2 ^ L.logBytecode - 1)).c0 :=
@@ -165,8 +165,8 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
       _ = _ := off_zero _
   have hsc : reg st.data .r15 = off (reg m0 .rdx) busScratchOff := by
     calc
-      _ = (Sym.ptr 1 142192).eval E := hm.regs .r15 _ rfl
-      _ = off (reg m0 .rdx) 142192 := eval_bus 142192
+      _ = (Sym.ptr 1 145648).eval E := hm.regs .r15 _ rfl
+      _ = off (reg m0 .rdx) 145648 := eval_bus 145648
       _ = _ := congrArg (off (reg m0 .rdx)) busScratchOff_eq.symm
   exact push_acc hp h hfs hacc hext fm (A.of_keep (keep_side_append hk')) (stack_outputs h hout hk hu) hi.run H
     ((hregs .rbp rfl).trans ((hm.regs .rbp _ rfl).trans (eval_loc _)))

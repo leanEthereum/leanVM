@@ -48,12 +48,12 @@ def lenS : Sym := .loadx 1 8 (.bin .mul .W64 (.var 0) (.lit 16)) 8
 /-- The span's end. -/
 def endS : Sym := .bin .add .W64 lenS startS
 
-/-- `b1`'s check: the end does not wrap (`setae %sil`) and is below `1087` (`setb %dil`). -/
+/-- `b1`'s check: the end does not wrap (`setae %sil`) and is below `1096` (`setb %dil`). -/
 def condS : SBool :=
   .not (.cmp .eq .W8 (.bin .and .W8
     (.bin .merge .W8 (.reg .rsi) (.ite (.not (.cmp .ult .W64 endS startS)) (.lit 1) (.lit 0)))
     (.bin .merge .W8 (.bin .mul .W64 (.var 0) (.lit 16))
-      (.ite (.cmp .ult .W64 endS (.lit 1087)) (.lit 1) (.lit 0)))) (.lit 0))
+      (.ite (.cmp .ult .W64 endS (.lit 1096)) (.lit 1) (.lit 0)))) (.lit 0))
 
 /-- The slice's address: `TERMS` plus `32` times the start, or `8` (dangling). -/
 def raxOut : Sym :=

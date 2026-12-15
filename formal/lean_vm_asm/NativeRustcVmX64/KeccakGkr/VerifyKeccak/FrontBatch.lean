@@ -513,7 +513,7 @@ theorem WordKernel.of_eq {w : Array EW} {tr : TState} {d d' : MachineData}
     (hr _ (by simp)).trans h.valuesLen, (hr _ (by simp)).trans h.kernelReg⟩
 
 theorem valuesLen (h : VerifyKeccakPre a s inst values m) :
-    97 ≤ (reg m .r9).toNat ∧ 97 ≤ values.size := by
+    keccakInw + keccakInputWords ≤ (reg m .r9).toNat ∧ keccakInw + keccakInputWords ≤ values.size := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, he, hl, _⟩ := h
   exact ⟨he ▸ hl, hl⟩
 
@@ -544,7 +544,7 @@ theorem length_guard (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     {d : MachineData} (hb : FrontBody m bodyOff d) (hv : reg d .r14 = reg m .r9)
     {b : List Directive} {i j limit : Nat} {T : SState} (hplace : b.IsInfixAt code i) (hne : b ≠ [])
     (hrun : exec b bodyS = some (T, .cond (.cmp .ult .W64 (.reg .r14) (.lit limit)) label_1))
-    (hnext : i + b.length = j) (hlen : limit ≤ 97) (hmid : MidOk frameSize bodyOff frontSlots T = true)
+    (hnext : i + b.length = j) (hlen : limit ≤ keccakInw + keccakInputWords) (hmid : MidOk frameSize bodyOff frontSlots T = true)
     (hmem : T.mem = []) (hk : Keeps T [.rbx, .r13, .r14, .rbp])
     (cont : ∀ d', FrontBody m bodyOff d' → d'.dmem = d.dmem →
       (∀ r ∈ [.rbx, .r13, .r14, .rbp], reg d' r = reg d r) →
@@ -556,6 +556,7 @@ theorem length_guard (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
   have hlt : (SBool.cmp .ult .W64 (.reg .r14) (.lit limit)).eval E = false := by
     simp only [SBool.eval, Sym.eval, CmpOp.apply, low_W64, BitVec.ult, BitVec.toNat_ofNat]
     change decide ((reg d .r14).toNat < limit % 2 ^ 64) = false
+    have hsmall : keccakInw + keccakInputWords < 2 ^ 64 := by decide
     rw [hv, Nat.mod_eq_of_lt (by omega : limit < 2 ^ 64), decide_eq_false]
     have := (valuesLen hpre).1
     omega

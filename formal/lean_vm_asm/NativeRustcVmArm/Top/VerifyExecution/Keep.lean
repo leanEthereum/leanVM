@@ -22,7 +22,7 @@ open NativeRustcVm.Top (workAreaBytes)
 open NativeRustcVm (Region)
 
 public section
-theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 22848 := by
+theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
   rw [NativeRustcVm.Tables.tableEvalsBytes, NativeVm.Model.nTables_eq_six]
   rfl
 

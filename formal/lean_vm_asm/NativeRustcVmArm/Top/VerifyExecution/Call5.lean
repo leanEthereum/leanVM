@@ -52,16 +52,16 @@ theorem call5 (hp : Placed code k)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b8Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
     (h22 : st.data.regs.X22 = m0.regs.X0) (h24 : st.data.regs.X24 = m0.regs.X3)
-    (h25 : st.data.regs.X25 = 178464) (h28 : st.data.regs.X28 = 5704)
-    (h26 : st.data.regs.X26 = 4952) {P : Vector UInt64 4}
+    (h25 : st.data.regs.X25 = 183624) (h28 : st.data.regs.X28 = 5920)
+    (h26 : st.data.regs.X26 = 5168) {P : Vector UInt64 4}
     (hP : NativeRustcVm.WordsAt m0.dmem m0.regs.X3.toBitVec P.toList) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L)
     (hvc : (L.placement memory0).variableCount ≤ 30) (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0) {bus : BusResultW}
-    (hbus : BusWAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 5704) bus)
-    (hcl : ClaimsWAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 178464) bus.claims)
+    (hbus : BusWAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 5920) bus)
+    (hcl : ClaimsWAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 183624) bus.claims)
     (hcs : bus.claims.size = 5) {ood : StackClaimW}
-    (hood : OodAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 4952) ood) :
+    (hood : OodAt st.data.dmem (m0.regs.X4.toBitVec + BitVec.ofNat 64 5168) ood) :
     Eventually (step1 Host.exe)
       (Done a m0 ((walkTables (progOf m0 m0.regs.X1 m0.regs.X2) P L rate ood bus).run s)) st := by
   have hN : tablePhaseStack ≤ 17984 := by decide
@@ -76,29 +76,29 @@ theorem call5 (hp : Placed code k)
   have r1 : st1.data.regs.X1.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 0 := by
     have := hm1.regs .X1 _ rfl
     rw [eval_ptrW] at this; exact this
-  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 5704 := by
+  have r2 : st1.data.regs.X2.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 5920 := by
     have := hm1.regs .X2 _ rfl
     rw [eval_addW] at this; refine this.trans ?_; show _ + st.data.regs.X28.toBitVec = _
     rw [h28]; rfl
-  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 155616 := by
+  have r3 : st1.data.regs.X3.toBitVec = m0.regs.X4.toBitVec + BitVec.ofNat 64 159480 := by
     have := hm1.regs .X3 _ rfl
     rw [eval_ptrW] at this; exact this
   have k22 : st1.data.regs.X22 = st.data.regs.X22 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   have k23 : st1.data.regs.X23 = st.data.regs.X23 := UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl)
   have k24 : st1.data.regs.X24 = st.data.regs.X24 := UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl)
-  have k27 : st1.data.regs.X27 = 155616 := UInt64.toBitVec_inj.mp (hm1.regs .X27 _ rfl)
+  have k27 : st1.data.regs.X27 = 159480 := UInt64.toBitVec_inj.mp (hm1.regs .X27 _ rfl)
   have k26 : st1.data.regs.X26 = st.data.regs.X26 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
   have k25 : st1.data.regs.X25 = st.data.regs.X25 := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
   rw [← hd1] at hts hL hbus hcl hood
   have hR := h1.rodataAt g hN
-  have hws : ∀ {o n : Nat}, o + n ≤ 155616 →
+  have hws : ∀ {o n : Nat}, o + n ≤ 159480 →
       ∀ w ∈ [(⟨m0.regs.X0.toBitVec, tstateBytes⟩ : Region),
-        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 155616, 22848⟩],
+        ⟨m0.regs.X4.toBitVec + BitVec.ofNat 64 159480, 24144⟩],
       NativeRustcVm.Apart (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n w.addr w.size :=
     fun hn ↦ by
       simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq]
       exact ⟨g.apartWT (by omega) (by omega),
-        g.apartW (o' := 155616) (n' := 22848) (by omega) (by decide) (by omega)⟩
+        g.apartW (o' := 159480) (n' := 24144) (by omega) (by decide) (by omega)⟩
   have hpre : TablePhasePre a s L bus st1.data := by
     unfold TablePhasePre TablesAt
     simp only [r0, r1, r2, r3, tableEvalsBytes_eq, NativeRustcVm.Bus.busBytes_eq]
@@ -115,16 +115,16 @@ theorem call5 (hp : Placed code k)
   have h2 : At m0 st2.data := h1.call g hch hsv fun q hq ↦ by
     rcases hq with hq | hq | hq
     · exact wr_t g hq
-    · exact wr_w g (o := 155616) (n := 22848) (by decide) (by decide) hq
+    · exact wr_w g (o := 159480) (n := 24144) (by decide) (by decide) hq
     · exact wr_stk h1 g hN hq
   have hsW : ∀ {o n : Nat}, o < 801568 → o + n ≤ 801568 →
-      (o + n ≤ 155616 ∨ 178464 ≤ o) →
+      (o + n ≤ 159480 ∨ 183624 ≤ o) →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (m0.regs.X4.toBitVec + BitVec.ofNat 64 o) n := fun ho hn hle ↦
     g.sameW hch ho hn fun q hq ↦ by
       rcases hq with hq | hq | hq
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 155616) (n := 22848) (by decide) (by decide) hq; omega
+      · have := g.inW (o := 159480) (n := 24144) (by decide) (by decide) hq; omega
       · have := h1.inStk g hN hq; have := g.wS; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b8Offset + b8.length = k + NativeRustcVmArm.Vm.VerifyExecution.b9Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b8_next]] at hpc2
   rw [walkTables, run_bind_eq]
@@ -157,16 +157,16 @@ theorem call5 (hp : Placed code k)
     (hsW (o := 0) (n := layoutBytes) (by decide) (by decide) (by decide))
   rw [NativeRustcVm.addr_add_zero] at hL2
   have hclaim := BytecodeClaimAt.of_bus hbus
-  have hclaim' := hclaim.of_same (hsW (o := 146256) (n := 1640) (by decide) (by decide) (by decide))
+  have hclaim' := hclaim.of_same (hsW (o := 149928) (n := 1640) (by decide) (by decide) (by decide))
   exact call6 hp htc hpi hkp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, k23, h23])
     (by rw [e22, k22, h22]) (by rw [e24, k24, h24]) (by rw [e27, k27]) (by rw [e25, k25, h25])
     (e26.trans (k26.trans h26)) hP
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) (by unfold OpenOk at hop ⊢; rwa [hroots'])
     (hd3 ▸ hL2) (show (L.placement memory0).variableCount ≤ 31 by omega) hkh (hd3 ▸ hev) hsh
     (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl
-      (hsW (o := 178464) (n := claimsBytes) (by decide) (by decide) (by decide))) hcs
+      (hsW (o := 183624) (n := claimsBytes) (by decide) (by decide) (by decide))) hcs
     (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood
-      (hsW (o := 4952) (n := eqClaimBytes) (by decide) (by decide) (by decide))) (hd3 ▸ hclaim')
+      (hsW (o := 5168) (n := eqClaimBytes) (by decide) (by decide) (by decide))) (hd3 ▸ hclaim')
 
 end
 

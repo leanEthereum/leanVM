@@ -573,7 +573,7 @@ theorem blockForm_spec (hp : Placed code k)
     FrameWords.block hwfA hm1 (writesIn_of_mid hmid1) (by simp)
       (fun _ _ w hw hzero ↦ False.elim (by have := (hw1 w hw).1; omega)) FWA
   have F1 : FormBufAt st1.data.dmem (fo m0) (g m0 0) := by
-    refine ⟨show 1 ≤ 241 by decide, ?_, fun i hi ↦ ?_⟩
+    refine ⟨show 1 ≤ 247 by decide, ?_, fun i hi ↦ ?_⟩
     · rw [← off_zero (fo m0)]
       exact wordAt_write_eq hm1 (b := fo m0) rfl (by decide) (.lit 1) (hwr1.find (by simp)) rfl
     · have hi0 : i = 0 := by simpa [g, bf_zero, FormW.const] using hi

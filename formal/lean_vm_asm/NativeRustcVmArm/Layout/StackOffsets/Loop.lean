@@ -119,7 +119,7 @@ theorem sub_apply {x : BitVec 64} {c : Nat} (h : c ≤ x.toNat) :
   exact sub_lit rfl h
 
 /-- **A block writing nothing** keeps the frame and memory. -/
-theorem Fr.of_noWrite [Labels] {m0 st st' : MachineData} (hS : StackOk m0 912)
+theorem Fr.of_noWrite [Labels] {m0 st st' : MachineData} (hS : StackOk m0 928)
     {rs : List (BitVec 64 × Nat)} {S₀ S₁ : SState} (hb : Fr m0 st)
     (hm₀ : Match (Env.ofMachine st rs) S₀ st) (hm : Match (Env.ofMachine st rs) S₁ st')
     (hwf : (Env.ofMachine st rs).WF) (hk : keepsAll S₀ S₁ keptRegs = true) :
@@ -130,9 +130,9 @@ theorem Fr.of_noWrite [Labels] {m0 st st' : MachineData} (hS : StackOk m0 912)
     (fun p _ ↦ by rw [hd]) (fun q _ i _ ↦ by rw [hd]), hd⟩
 
 /-- At an epilogue: the frame (region 0), SP its base. -/
-theorem Fr.exit_match [Labels] {m0 st : MachineData} (hS : StackOk m0 912) (hb : Fr m0 st) :
-    (Env.ofMachine st [(fb m0, 912)]).WF ∧ Match (Env.ofMachine st [(fb m0, 912)]) exitS st := by
-  obtain ⟨hmap, hnw, -⟩ := Arrays.frame_ok hS (Nat.le_refl 912)
+theorem Fr.exit_match [Labels] {m0 st : MachineData} (hS : StackOk m0 928) (hb : Fr m0 st) :
+    (Env.ofMachine st [(fb m0, 928)]).WF ∧ Match (Env.ofMachine st [(fb m0, 928)]) exitS st := by
+  obtain ⟨hmap, hnw, -⟩ := Arrays.frame_ok hS (Nat.le_refl 928)
   refine ⟨Arrays.wf_one (fun i hi ↦ hb.kept _ (hmap i hi)) hnw,
     match_ofMachine ⟨rfl, fun _ ↦ Arrays.frame_aligned hS (Nat.le_refl _) rfl, trivial⟩ ?_
       trivial trivial trivial trivial⟩
@@ -199,12 +199,12 @@ theorem step (hp : Placed code k) {m0 : MachineData} (hpre : StackOffsetsPre m0)
     (hL : Loop m0 j st.data) (hj : j < n m0) :
     Eventually (step1 Host.exe) (fun s ↦ Fail k m0 s ∨
       (s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.StackOffsets.b17Offset) ∧ Loop m0 (j + 1) s.data)) st := by
-  have hS : StackOk m0 912 := hpre.1
-  have hn : n m0 ≤ 106 := hpre.2.1
+  have hS : StackOk m0 928 := hpre.1
+  have hn : n m0 ≤ 108 := hpre.2.1
   have hrs := hpre.2.2.1
-  have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 912 := hpre.2.2.2.1
+  have hsoff : OffStack m0 m0.regs.X0.toBitVec (8 * m0.regs.X1.toNat) 928 := hpre.2.2.2.1
   have hro := hpre.2.2.2.2.1
-  have hooff : Apart (out m0) (8 * cap m0) (fb m0) 912 := hpre.2.2.2.2.2.1
+  have hooff : Apart (out m0) (8 * cap m0) (fb m0) 928 := hpre.2.2.2.2.2.1
   have hap := hpre.2.2.2.2.2.2
   have hjo : j < (ord m0).size := by rw [ord_size]; exact hj
   have hi : (ord m0)[j] < n m0 := ord_lt hjo

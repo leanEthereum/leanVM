@@ -115,7 +115,7 @@ theorem FormBufAt.modify {d d' : Mem 64} {b : BitVec 64} {f : FormW} {i : Nat} (
     FormBufAt d' b (f.modify i g) := by
   have hle := h.len_le
   unfold formCap at hle
-  have hN' : NoWrap b 7720 := hN
+  have hN' : NoWrap b 7912 := hN
   refine ⟨by rw [Array.size_modify]; exact h.len_le, ?_, fun j hj ↦ ?_⟩
   · rw [Array.size_modify]
     exact WordAt.of_same h.len (by
@@ -156,8 +156,8 @@ theorem FormBufAt.push {d d' : Mem 64} {b : BitVec 64} {f : FormW} {x : TermW}
       InRange (b + BitVec.ofNat 64 (8 + 32 * f.size)) 32 p)
     (hnew : TermWAt d' (b + BitVec.ofNat 64 (8 + 32 * f.size)) x) :
     FormBufAt d' b (f.push x) := by
-  have hN' : NoWrap b 7720 := hN
-  have hn' : f.size < 241 := hn
+  have hN' : NoWrap b 7912 := hN
+  have hn' : f.size < 247 := hn
   refine ⟨by rw [Array.size_push]; exact hn, by rw [Array.size_push]; exact hlen, fun j hj ↦ ?_⟩
   rw [Array.size_push] at hj
   rw [term_addr]

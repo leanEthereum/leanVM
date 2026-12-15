@@ -15,11 +15,13 @@ public meta import NativeRustcVmX64.Code.Vm.TableTerms
 # Symbolic blocks of x86-64 `table_terms`
 
 Region 0 contains the 384-byte frame and caller return address. In the body RSP is at offset
-8, with a callee's return address at 0. The output, walks, powers and transcript occupy
-40–104; the table pointer, counts, evaluation pointers and running sum occupy 104–168.
-The three-limb intermediates begin at 16 (reusable call result), 168 (constraint dot),
-192 (combined dot), 216 (constraints), and 264 (form evaluations). The saved registers
-start at 336. Other symbolic regions describe only the memory addressed by each block.
+8, with a callee's return address at 0. The output is at 40, the walks (the evaluations' entry,
+the weight, the height) at 56–80, the powers, the point and the transcript at 80–120; the saved
+table cursor, counts and running sum occupy 120–168, and offset 48 holds the current entry's
+values, then the forms' pointer. The three-limb intermediates begin at 16 (reusable call
+result), 168 (constraint dot), 192 (combined dot), 216 (constraints), and 264 (form
+evaluations). The saved registers start at 336. Other symbolic regions describe only the memory
+addressed by each block.
 -/
 
 namespace NativeRustcVmX64.Tables.TableTerms
@@ -38,26 +40,23 @@ def cAl : SBool := .cmp .eq .W8 (.bin .and .W8 (.reg .rax) (.reg .rax)) (.lit 0)
 def sF : SState := init [392] [(.rsp, .ptr 0 8)]
 
 def entryS : SState := init [392, 32] [(.rsp, .ptr 0 384)] [] []
-  [(.ptr 0 392, 1, 0), (.ptr 0 408, 1, 16), (.ptr 0 416, 1, 24)]
+  [(.ptr 0 392, 1, 0), (.ptr 0 400, 1, 8), (.ptr 0 408, 1, 16), (.ptr 0 416, 1, 24)]
 
-def tabS : SState := init [392, 40] [(.rsp, .ptr 0 8)] [] [] [(.reg .r15, 1, 16)]
+/-- Table `i`'s `TABLES` entry, at R14 + R15 less `16`. -/
+def tabS : SState :=
+  init [392, 40] [(.rsp, .ptr 0 8)] [] [] [(.bin .add .W64 (.reg .r14) (.reg .r15), 1, 16)]
 
-def evS : SState := init [392, 3808] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbx, 1, 0)]
+/-- Table `i`'s evaluations' entry, its address the frame's word `56`. -/
+def evS : SState := init [392, 4024] [(.rsp, .ptr 0 8)] [] [] [(.load 0 56 8, 1, 0)]
 
-def formA (b : Sym) : Sym := .bin .add .W64 b (.reg .r12)
+/-- Table `i`'s three forms, RBP past the first two and the third's length. -/
+def formS : SState := init [392, 23736] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbp, 1, 15832)]
 
-def form0S : SState := init [392, 32, 23160] [(.rsp, .ptr 0 8)] [] []
-  [(.ptr 0 400, 1, 8), (formA (.load 1 8 8), 2, 0)]
+/-- R12 at the frame's form evaluations. -/
+def formDotS : SState := init [392] [(.rsp, .ptr 0 8)] [] [] [(.reg .r12, 0, 288)]
 
-def formS : SState := init [392, 23160] [(.rsp, .ptr 0 8)] [] []
-  [(formA (.reg .r14), 1, 0)]
-
-def wS : SState := init [392, 24] [(.rsp, .ptr 0 8)] [] [] [(.load 0 56 8, 1, 0)]
-
-
-def formDotS : SState := init [392] [(.rsp, .ptr 0 8)] [] [] [(.reg .rbp, 0, 288)]
-def ptS : SState := init [392, 8, 8] [(.rsp, .ptr 0 8)] [] []
-  [(.load 0 48 8, 1, 0), (.load 0 136 8, 2, 0)]
+/-- Table `i`'s height at R12, its evaluations' entry at R14. -/
+def ptS : SState := init [392, 8, 8] [(.rsp, .ptr 0 8)] [] [] [(.reg .r12, 1, 0), (.reg .r14, 2, 0)]
 
 def outS : SState := init [392, 32] [(.rsp, .ptr 0 8)] [] [] [(.load 0 40 8, 1, 0)]
 
@@ -87,11 +86,11 @@ sym_part part2 := exec b2 evS
 sym_part part3 := exec b3 sF
 sym_part part4 := exec b4 tabS
 sym_part part5 := exec b5 sF
-sym_part part6 := exec b6 form0S
+sym_part part6 := exec b6 formS
 sym_part part7 := exec b7 formS
 sym_part part8 := exec b8 formS
 sym_part part9 := exec b9 formDotS
-sym_part part10 := exec b10 wS
+sym_part part10 := exec b10 sF
 sym_part part11 := exec b11 ptS
 sym_part part12 := exec b12 sF
 sym_part part13 := exec b13 sF
@@ -141,7 +140,7 @@ def S6 : SState := literal_part part6.out
 
 def X6 : Exit := literal_part part6.exit
 
-theorem exit_b6 : exec b6 form0S = some (S6, X6) := part6.run
+theorem exit_b6 : exec b6 formS = some (S6, X6) := part6.run
 
 def S7 : SState := literal_part part7.out
 
@@ -165,7 +164,7 @@ def S10 : SState := literal_part part10.out
 
 def X10 : Exit := literal_part part10.exit
 
-theorem exit_b10 : exec b10 wS = some (S10, X10) := part10.run
+theorem exit_b10 : exec b10 sF = some (S10, X10) := part10.run
 
 def S11 : SState := literal_part part11.out
 

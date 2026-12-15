@@ -227,13 +227,13 @@ theorem next_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     · unfold rg; rw [rk ha (keeps_get k13 (by simp))]; exact H.x26
     · rw [rv ha r20, eval_add_lit]
       show rg m .X20 + _ = _
-      rw [H.x20, NativeRustcVm.addr_add_add, show 23160 * i + 23160 = 3 * formBufBytes * (i + 1) by
+      rw [H.x20, NativeRustcVm.addr_add_add, show 23736 * i + 23736 = 3 * formBufBytes * (i + 1) by
         rw [formBufBytes_eq]; ring]
     · rw [rv ha r27, eval_add_lit]
       show rg m .X27 + _ = _
       rw [H.x27, evi, evi, NativeRustcVm.addr_add_add,
-        show tableEvalBytes * i + 3808 = tableEvalBytes * (i + 1) by
-          rw [show tableEvalBytes = 3808 by decide]; ring]
+        show tableEvalBytes * i + 4024 = tableEvalBytes * (i + 1) by
+          rw [show tableEvalBytes = 4024 by decide]; ring]
     · rw [rv ha r28]
       apply BitVec.eq_of_toNat_eq
       show (BinOp.apply .sub .W64 (rg m .X28) (BitVec.ofNat 64 40)).toNat = _

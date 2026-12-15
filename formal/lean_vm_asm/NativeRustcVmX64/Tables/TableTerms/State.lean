@@ -43,7 +43,10 @@ abbrev wA (m0 : MachineData) : BitVec 64 := stackArg m0 2
 abbrev ev (m0 : MachineData) : BitVec 64 := stackArg m0 3
 
 /-- Table `i`'s evaluations' entry. -/
-def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (3808 * i)
+def evi (m0 : MachineData) (i : Nat) : BitVec 64 := ev m0 + BitVec.ofNat 64 (4024 * i)
+
+/-- Table `i`'s three forms. -/
+def fR (m0 : MachineData) (i : Nat) : BitVec 64 := fA m0 + BitVec.ofNat 64 (23736 * i)
 
 /-- The outputs: `out`, the `TState`, the evaluations' entries. -/
 def outs (m0 : MachineData) (q : BitVec 64) : Prop :=
@@ -60,13 +63,14 @@ def FW (m0 d : MachineData) (L : List (Nat × UInt64)) : Prop :=
 
 /-- The invariant frame words: `out`, the powers, the point and the transcript. -/
 def cws (m0 : MachineData) : List (Nat × UInt64) :=
-  [(40, .ofBitVec (oA m0)), (64, .ofBitVec (reg m0 .rdx)), (72, .ofBitVec (reg m0 .rcx)),
-    (80, .ofBitVec (reg m0 .r8)), (88, .ofBitVec (reg m0 .r9)), (96, .ofBitVec (tA m0))]
+  [(40, .ofBitVec (oA m0)), (80, .ofBitVec (reg m0 .rdx)), (88, .ofBitVec (reg m0 .rcx)),
+    (96, .ofBitVec (reg m0 .r8)), (104, .ofBitVec (reg m0 .r9)), (112, .ofBitVec (tA m0))]
 
-/-- Reading a pointed-to array only needs its current address, not the original argument slot. -/
+/-- Reading a pointed-to array only needs its current address, not the original argument slot:
+table `i`'s evaluations' entry, weight and height. -/
 def walks (m0 : MachineData) (i : Nat) : List (Nat × UInt64) :=
-  [(48, .ofBitVec (hA m0 + BitVec.ofNat 64 (8 * i))),
-    (56, .ofBitVec (wA m0 + BitVec.ofNat 64 (24 * i)))]
+  [(56, .ofBitVec (evi m0 i)), (64, .ofBitVec (wA m0 + BitVec.ofNat 64 (24 * i))),
+    (72, .ofBitVec (hA m0 + BitVec.ofNat 64 (8 * i)))]
 
 /-! ## The model's side -/
 
@@ -120,22 +124,22 @@ the entries before it `o`. -/
 structure It (a : NativeRustcVm.Region) (m0 : MachineData) (i : Nat) (o : Array (Array EW × Array EW))
     (xs : Array EW) (s' : TState) (d : MachineData) : Prop where
   ts : TStateAt d.dmem (tA m0) a s'
-  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 128 xs.toList
+  vals : NativeRustcVm.BufEWAt d.dmem (evi m0 i + BitVec.ofNat 64 728) 137 xs.toList
   evs : ∀ j (h : j < o.size), TableEvalAt d.dmem (evi m0 j) o[j]
   osz : o.size = i
 
-/-- **The loop head** before table `i` (`NativeRustcVmX64.Vm.TableTerms.label_1`): the body, the frame's words, the
-registers walking the tables, forms and evaluation entries, the running sum (RSI, RDX, RCX) and
-the cursor (R14); the model's fold over the first `i` rows at `acc`, `si`; the `TState` at `si`; the first
-`i` entries hold their tables' points and evaluations. -/
+/-- **The loop head** before table `i` (`NativeRustcVmX64.Vm.TableTerms.label_1`): the body, the
+frame's words, the registers walking `TABLES` (R14 past R15) and the forms (RBP), the running sum
+(RSI, RDX, RCX) and the cursor (RBX); the model's fold over the first `i` rows at `acc`, `si`; the
+`TState` at `si`; the first `i` entries hold their tables' points and evaluations. -/
 structure Head (a : NativeRustcVm.Region) (s : TState) (heights : Array Nat) (forms : Array (Array FormW))
     (m0 : MachineData) (i : Nat) (acc : Acc) (si : TState) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
   fw : FW m0 d (cws m0 ++ walks m0 i)
-  rbx : reg d .rbx = evi m0 i
-  r15 : reg d .r15 = (Labels.label tablesL).toBitVec + BitVec.ofNat 64 (16 + 40 * i)
-  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
-  r14 : reg d .r14 = BitVec.ofNat 64 (cursorAt i)
+  r14 : reg d .r14 = BitVec.ofNat 64 (16 + 40 * i)
+  r15 : reg d .r15 = (Labels.label tablesL).toBitVec
+  rbp : reg d .rbp = fR m0 i + 15832#64
+  rbx : reg d .rbx = BitVec.ofNat 64 (cursorAt i)
   rsi : reg d .rsi = acc.2.1.c0.toBitVec
   rdx : reg d .rdx = acc.2.1.c1.toBitVec
   rcx : reg d .rcx = acc.2.1.c2.toBitVec

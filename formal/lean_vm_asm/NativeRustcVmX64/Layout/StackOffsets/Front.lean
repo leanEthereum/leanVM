@@ -20,7 +20,7 @@ public section
 variable [Host] {k : Nat} {m0 : MachineData}
 
 /-- **The eight-word loop**, to `b9` and on to `b13`. -/
-theorem loop8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {q : Nat}
+theorem loop8 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {q : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b8Offset)) (hI : Inv8 m0 q st.data) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
   refine Eventually.bind (Sym.loop (Q := At9 k m0)
@@ -33,7 +33,7 @@ theorem loop8 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {q
     exact Or.inr ⟨n m0 / 8 - (q + 1), by omega, hpc', q + 1, rfl, hI'⟩
 
 /-- `b7`: the eight-word loop's start. -/
-theorem l7 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {st : MachineState}
+theorem l7 (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b7Offset)) (hI : Init m0 0 st.data) (h8 : 8 ≤ n m0)
     (hrdx : (reg st.data .rdx).toNat = n m0) (hrax : (reg st.data .rax).toNat = n m0 % 8) :
     Eventually (step1 Host.exe) (At13 k m0) st := by
@@ -51,7 +51,7 @@ theorem l7 (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {st :
   · rw [kp hm' hK (rs' := [Reg64.rax]) (by simp) .rax (by simp)]; exact hrax
 
 /-- **The order array written and the sort's arguments set**: from `b3` to `b13`. -/
-theorem fill (hp : Placed code k) (hst : StackOk m0 928) (hn : n m0 ≤ 106) {st : MachineState}
+theorem fill (hp : Placed code k) (hst : StackOk m0 944) (hn : n m0 ≤ 108) {st : MachineState}
     (h : Start k m0 st) : Eventually (step1 Host.exe) (At13 k m0) st := by
   obtain ⟨hpc, -, hb, hR, h13⟩ := h
   obtain ⟨hok, hmem, hbp, hK⟩ := ok_b3

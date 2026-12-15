@@ -18,13 +18,13 @@ abbrev tableSum : Sym := .bin .add .W64 (Lw 8) (Lw 16)
 abbrev tablePadOk : SBool := .cmp .eq .W8
   (.bin .and .W8
     (.bin .merge .W8 (.reg .rcx) (.ite (.not (.cmp .ult .W64 tableSum (Lw 16))) (.lit 1) (.lit 0)))
-    (.bin .merge .W8 tableSum (.ite (.cmp .ult .W64 tableSum (.lit 196)) (.lit 1) (.lit 0)))) (.lit 0)
+    (.bin .merge .W8 tableSum (.ite (.cmp .ult .W64 tableSum (.lit 205)) (.lit 1) (.lit 0)))) (.lit 0)
 abbrev tablePadPtr : Sym := .ite tablePadOk (.lit 8)
   (.bin .add .W64 (.label (itemLabel .padding))
     (.bin .mul .W64 (.bin .add .W64 (Lw 16) (.bin .mul .W64 (Lw 16) (.lit 2))) (.lit 8)))
 abbrev tablePadLen : Sym := .ite tablePadOk (.lit 0) (Lw 8)
 
-private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 196)
+private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 205)
     (ha : (Lw 16).eval e = BitVec.ofNat 64 a) (hn : (Lw 8).eval e = BitVec.ofNat 64 n) :
     tablePadOk.eval e = false := by
   have hs : tableSum.eval e = BitVec.ofNat 64 (a+n) := by
@@ -34,8 +34,8 @@ private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 196)
     rw [hs, ha]; simp only [CmpOp.apply,low_W64,BitVec.ult,table_u64 (by omega : a+n < 2^64),
       table_u64 (by omega : a < 2^64), decide_eq_false_iff_not]
     omega
-  have hlt : CmpOp.apply .ult .W64 (tableSum.eval e) 196#64 = true := by
-    rw [hs]; change (BitVec.ofNat 64 (a+n)).ult 196#64 = true
+  have hlt : CmpOp.apply .ult .W64 (tableSum.eval e) 205#64 = true := by
+    rw [hs]; change (BitVec.ofNat 64 (a+n)).ult 205#64 = true
     simp only [BitVec.ult, table_u64 (by omega : a+n < 2^64), decide_eq_true_eq]
     exact hb
   change CmpOp.apply .eq .W8
@@ -43,7 +43,7 @@ private theorem pad_ok_false [Labels] {e : Env} {a n : Nat} (hb : a+n < 196)
       (BinOp.apply .merge .W8 (e.regs .rcx)
         (if !CmpOp.apply .ult .W64 (tableSum.eval e) ((Lw 16).eval e) then 1#64 else 0#64))
       (BinOp.apply .merge .W8 (tableSum.eval e)
-        (if CmpOp.apply .ult .W64 (tableSum.eval e) 196#64 then 1#64 else 0#64))) 0#64 = false
+        (if CmpOp.apply .ult .W64 (tableSum.eval e) 205#64 then 1#64 else 0#64))) 0#64 = false
   rw [hge, hlt]
   simp only [Bool.not_false, ↓reduceIte, CmpOp.apply, BinOp.apply]
   rw [Arrays.low8_replaceLow, Arrays.low8_replaceLow]
@@ -131,7 +131,7 @@ theorem turnD (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       (hs.word h (fun _ q ↦ q) hly (by omega) hword)
   let start := (twA (5*o+3)).toNat
   let len := (twA (5*o+4)).toNat
-  have hbound : start+len < 196 := (padding_read ho).1
+  have hbound : start+len < 205 := (padding_read ho).1
   have ha : (Lw 16).eval e = BitVec.ofNat 64 start := by
     change e.load 0 24 8 = _
     refine (table_load hs.hd (o := 16) (i := 31) (by decide)).trans ?_

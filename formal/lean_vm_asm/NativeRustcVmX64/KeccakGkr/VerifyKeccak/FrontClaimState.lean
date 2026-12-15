@@ -100,19 +100,18 @@ private theorem dot_output (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
   have hsi : reg st.data .rsi = off (wordEqRegion m).addr (24 * 0) := by
     simpa only [Nat.mul_zero, off_zero] using (hm.regs .rsi (.reg .rbp) (by decide +kernel)).trans h.kernelReg
   have hdx : (reg st.data .rdx).toNat = keccakOutputWords := by
-    rw [matchedReg hm (r := .rdx) (v := .lit 35) (by decide +kernel)]; rfl
+    rw [matchedReg hm (r := .rdx) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hcx : reg st.data .rcx = off (reg m .r8) (24 * keccakOut) := by
-    rw [matchedReg hm (r := .rcx) (v := .bin .add .W64 (.reg .r13) (.lit 984)) (by decide +kernel)]
-    show reg d .r13 + 984#64 = _
+    rw [matchedReg hm (r := .rcx) (v := .bin .add .W64 (.reg .r13) (.lit (24 * keccakOut))) (by decide +kernel)]
+    show reg d .r13 + BitVec.ofNat 64 (24 * keccakOut) = _
     rw [h.valuesReg]
-    rfl
   have h8 : (reg st.data .r8).toNat = keccakOutputWords := by
-    rw [matchedReg hm (r := .r8) (v := .lit 35) (by decide +kernel)]; rfl
+    rw [matchedReg hm (r := .r8) (v := .lit keccakOutputWords) (by decide +kernel)]; rfl
   have hs := block_prefix hwf hm hmem (by decide)
   have hK := kernel_same h.kernel h.len (setup_outer hpre (by decide) hs (List.mem_append_left _ scratch_mem))
   rw [b6_next] at hpc
   refine dot_batch g hdot hpc hK h.len (by decide)
-    ((show keccakOut + keccakOutputWords ≤ 97 by decide).trans (valuesLen hpre).2)
+    ((show keccakOut + keccakOutputWords ≤ keccakInw + keccakInputWords by decide).trans (valuesLen hpre).2)
     (by decide) (by decide) (by decide) hdi hsi hdx hcx h8 fun fin hpc' hf hv hW hsv ↦ ?_
   obtain ⟨ht, hSp, hw⟩ := keep_dot g h hs (hm.kept hwf) hW hsv (by decide) (by decide) (by decide)
   have keep (r : Reg64) (cr : calleeSaved r = true) (hr : r ∈ [.rbx, .r13, .r14, .rbp]) :
@@ -166,12 +165,12 @@ private theorem dot_input_arguments {d c : MachineData} {w : Array EW} {tr : TSt
       dsimp only [z]
       sym_simp
     exact hh.trans (hz.trans ((congrArg (· + 167040#64) hArg).trans (input_window_addr _)))
-  · exact congrArg BitVec.toNat (matchedReg hm (r := .rdx) (v := .lit 21) (by decide +kernel))
-  · let z : Sym := .bin .add .W64 (.lit 1824) (.reg .r13)
+  · exact congrArg BitVec.toNat (matchedReg hm (r := .rdx) (v := .lit keccakInputWords) (by decide +kernel))
+  · let z : Sym := .bin .add .W64 (.lit (24 * keccakInw)) (.reg .r13)
     have hh := matchedReg hm (r := .rcx) (v := z) (by decide +kernel)
-    have hz : z.eval (frontEnv m d (argRest m) ret) = 1824#64 + reg d .r13 := rfl
-    exact hh.trans (hz.trans ((BitVec.add_comm 1824#64 _).trans (congrArg (· + 1824#64) h.valuesReg)))
-  · exact congrArg BitVec.toNat (matchedReg hm (r := .r8) (v := .lit 21) (by decide +kernel))
+    have hz : z.eval (frontEnv m d (argRest m) ret) = BitVec.ofNat 64 (24 * keccakInw) + reg d .r13 := rfl
+    exact hh.trans (hz.trans ((BitVec.add_comm _ _).trans (congrArg (· + BitVec.ofNat 64 (24 * keccakInw)) h.valuesReg)))
+  · exact congrArg BitVec.toNat (matchedReg hm (r := .r8) (v := .lit keccakInputWords) (by decide +kernel))
 
 private theorem dot_input (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m)
     (hdot : DotSpec) {d : MachineData} {w : Array EW} {tr : TState} (h : WordKernel m a tr w d)

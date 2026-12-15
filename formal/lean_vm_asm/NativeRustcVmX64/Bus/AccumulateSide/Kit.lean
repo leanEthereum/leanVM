@@ -164,8 +164,8 @@ theorem eqAbove_ret {st m' : MachineData} {p : Placement} {pa pn : BitVec 64}
 /-- The forms over bytes that stayed the same. -/
 theorem FormsAt.of_same {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     (h : FormsAt d a G) (hs : Same d d' a formsBytes) : FormsAt d' a G := by
-  have hf : formBufBytes = 7720 := rfl
-  have hb : formsBytes = 138960 := by decide +kernel
+  have hf : formBufBytes = 7912 := rfl
+  have hb : formsBytes = 142416 := by decide +kernel
   refine ⟨h.size, h.row_size, fun t ht s hs' ↦ ?_⟩
   have h1 := h.row_size t ht
   have h2 := h.size
@@ -183,8 +183,8 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = 7720 := rfl
-  have hfs : formsBytes = 138960 := by decide +kernel
+  have hf : formBufBytes = 7912 := rfl
+  have hfs : formsBytes = 142416 := by decide +kernel
   rw [show nTables = 6 by decide +kernel] at hG
   have ho6 : o < 6 := by rw [hG] at ho; exact ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs
@@ -193,7 +193,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     intro t s' ht hs' hne j hj
     rw [hf] at hj
     refine hss _ fun hq ↦ hq.elim (fun hq ↦ ?_)
-      (fun hq ↦ hZ (7720 * (3 * t + s') + j) (by omega) ?_)
+      (fun hq ↦ hZ (7912 * (3 * t + s') + j) (by omega) ?_)
     · simp only [off, hf] at hq
       rw [NativeRustcVm.addr_add_add, NativeRustcVm.inRange_iff (by
         unfold NativeRustcVm.NoWrap

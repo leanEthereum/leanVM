@@ -85,7 +85,7 @@ set_option Elab.async false in
 theorem allForms_length : Data.allForms.length = 721 := by decide +kernel
 
 set_option Elab.async false in
-theorem terms_length : Data.terms.length = 1086 := by decide +kernel
+theorem terms_length : Data.terms.length = 1095 := by decide +kernel
 
 set_option Elab.async false in
 /-- Every monomial of the data has at most two columns, each fitting in its `u16` field. -/

@@ -51,14 +51,14 @@ theorem Batched.keep {d' : MachineData} {tr' : TState} (h : Batched m a tr ow ov
     (hr : ∀ r ∈ batchRegs, reg d' r = reg d r) : Batched m a tr' ow ov inputs d' := by
   refine ⟨hb, ht, ⟨NativeRustcVm.Layout.WordAt.of_same h.spill.log (hl (logOff, 8) (by decide)) le_rfl,
     NativeRustcVm.Layout.WordAt.of_same h.spill.instAddr (hl (instOff, 8) (by decide)) le_rfl⟩,
-    NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hsc.sub (o := wordEqOff) (k := 840) (by decide +kernel)) ?_, h.outLen,
-    NativeRustcVm.Tables.EWsAt.of_same h.inWeights (hsc.sub (o := inputWeightsOff) (k := 504) (by decide +kernel)) ?_, h.inLen,
+    NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hsc.sub (o := wordEqOff) (k := 24 * keccakOutputWords) (by decide +kernel)) ?_, h.outLen,
+    NativeRustcVm.Tables.EWsAt.of_same h.inWeights (hsc.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel)) ?_, h.inLen,
     NativeRustcVm.Layout.EWAt.of_same h.outValue (hl (outputValueOff, 24) (by decide)) le_rfl,
     NativeRustcVm.Layout.EWAt.of_same h.inValue (hl (inputValueOff, 24) (by decide)) le_rfl,
     (hr .rbx (by simp [batchRegs])).trans h.transcriptReg, (hr .rbp (by simp [batchRegs])).trans h.kernelReg,
     (hr .r14 (by simp [batchRegs])).trans h.scratchReg, (hr .r15 (by simp [batchRegs])).trans h.inputReg⟩
-  · rw [Array.length_toList, h.outLen]; decide
-  · rw [Array.length_toList, h.inLen]; decide
+  · rw [Array.length_toList, h.outLen]
+  · rw [Array.length_toList, h.inLen]
 
 omit [Host] in
 theorem batch_tape_scratch [Labels] {d' : MachineData} {S o j n : Nat}

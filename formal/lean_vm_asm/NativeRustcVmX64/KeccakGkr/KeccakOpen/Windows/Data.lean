@@ -16,7 +16,7 @@ open NativeVm.Model NativeVm.Math.Keccak LeanVM.Protocol.Verifier
 abbrev tableA [Labels] (v : Nat) : BitVec 64 := off inputWindowsRegion.addr (64 * v)
 def firstWindow (v : Nat) : Window := (inputWordWindows v).headD default
 def secondWindow (v : Nat) : Window := (inputWordWindows v)[1]?.getD default
-def twoWindows (v : Nat) : Bool := v == iwW58 || v == iwW66
+def twoWindows (v : Nat) : Bool := (inputWordWindows v).length == 2
 
 def scale (gamma : EW) (rho slots : Array EW) (v : Nat) (w : Window) : EW :=
   (gamma * rho.getD v 0) * slots.getD w.slot 0
@@ -31,32 +31,31 @@ end
 
 public section
 
-theorem wordCount : keccakInputWords = 21 := rfl
+theorem wordCount : keccakInputWords = 27 := rfl
 
-theorem windows_shape : ∀ v < 21, inputWordWindows v =
+theorem windows_shape : ∀ v < 27, inputWordWindows v =
     if twoWindows v then [firstWindow v, secondWindow v] else [firstWindow v] := by
   decide +kernel
-theorem wnd_fit : ∀ v < 21,
+theorem wnd_fit : ∀ v < 27,
     let good := fun w : Window ↦ w.slot < 64 ∧ 0 < w.len ∧ w.fromBit + w.len ≤ 64 ∧ w.toBit + w.len ≤ 64
     good (firstWindow v) ∧ (twoWindows v = true → good (secondWindow v)) := by
   decide +kernel
 
-theorem first_to : ∀ v < 21, (firstWindow v).toBit = 0 := by decide +kernel
-theorem second_from : ∀ v < 21, twoWindows v = true → (secondWindow v).fromBit = 0 := by decide +kernel
+theorem second_from : ∀ v < 27, twoWindows v = true → (secondWindow v).fromBit = 0 := by decide +kernel
 
-theorem second_test : ∀ v < 21,
-    decide ((18446744073709551599#64 + BitVec.ofNat 64 v).toNat < (18446744073709551614#64).toNat) =
-      !twoWindows v := by decide +kernel
+/-- The compiler's bit mask `132284415` has bit `v` set exactly for the one-window words. -/
+theorem second_test : ∀ v < 27,
+    CmpOp.apply .bit .W64 132284415#64 (BitVec.ofNat 64 v) = !twoWindows v := by decide +kernel
 
-private theorem table_get : ∀ v < 21, ∀ j < 8,
+private theorem table_get : ∀ v < 27, ∀ j < 8,
     Data.keccakInputWindows[8 * v + j]?.getD 0 =
       ((Data.windowWords (firstWindow v)) ++ (Data.windowWords (secondWindow v)))[j]?.getD 0 := by
   decide +kernel
 
-private theorem table_len : Data.keccakInputWindows.length = 168 := by decide +kernel
+private theorem table_len : Data.keccakInputWindows.length = 216 := by decide +kernel
 
 /-- The selected entry holds both windows, with an all-zero padded second window when absent. -/
-theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 21) :
+theorem table_at [Labels] {m : MachineData} (h : InputWindowsAt m) {v : Nat} (hv : v < 27) :
     WordsAt m.dmem (tableA v) (Data.windowWords (firstWindow v) ++ Data.windowWords (secondWindow v)) := by
   apply NativeRustcVm.wordsAt_iff.mpr
   intro j hj
@@ -74,7 +73,7 @@ theorem advance_size (gamma : EW) (rho slots row : Array EW) (v : Nat) (w : Wind
 theorem prefix_size (gamma : EW) (rho slots row : Array EW) (v : Nat) :
     (rowPrefix gamma rho slots row v).size = row.size := wordsPrefix_size ..
 
-theorem prefix_succ (gamma : EW) (rho slots row : Array EW) {v : Nat} (hv : v < 21) :
+theorem prefix_succ (gamma : EW) (rho slots row : Array EW) {v : Nat} (hv : v < 27) :
     let p := rowPrefix gamma rho slots row v
     let p' := advance gamma rho slots p v (firstWindow v)
     rowPrefix gamma rho slots row (v + 1) =

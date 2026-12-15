@@ -15,7 +15,7 @@ The crate's `#[repr(C)]` structs of `bus.rs` and `gkr.rs` represent the model's 
 | `Buf<Placement, N>` | `8 + 16 N` | `len` `0`, `items` `8` | `Array Placement` (`PlacementsAt`) |
 | `BusLayoutW` | `952` | `depth` `0`, `framework: Buf<Placement, 3>` `8`, `tables: Buf<Placement, 55>` `64` | `BusLayoutW` (`BusLayoutWAt`) |
 | `GkrStateW` | `1592` | `values[3]` `0`, `point: Buf<EW, 63>` `72` | `GkrStateW` (`GkrStateWAt`) |
-| `BusW` | `149912` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `138960`, `totals[3]` `140480`, `bytecode_point: Buf<EW, 67>` `140552`, `bytecode_value` `142168`, `scratch: FormBuf` `142192` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
+| `BusW` | `153560` | `forms[6][3]` `0`, `point: Buf<EW, 63>` `142416`, `totals[3]` `143936`, `bytecode_point: Buf<EW, 67>` `144008`, `bytecode_value` `145624`, `scratch: FormBuf` `145648` | `BusResultW` but its claims (`BusWAt`), followed by scratch |
 
 `BusW` holds what the later phases read of the bus's result: each table's form per side
 (`forms[t][side]` at byte `formBufBytes * (3 * t + side)`), the GKR point, the three sides'
@@ -63,15 +63,15 @@ def busBytes : Nat := busScratchOff + formBufBytes
 
 theorem gkrStateBytes_eq : gkrStateBytes = 1592 := rfl
 theorem busLayoutBytes_eq : busLayoutBytes = 952 := rfl
-theorem busPointOff_eq : busPointOff = 138960 := by decide +kernel
-theorem busTotalsOff_eq : busTotalsOff = 140480 := by rw [busTotalsOff, busPointOff_eq]; rfl
-theorem busBytecodePointOff_eq : busBytecodePointOff = 140552 := by
+theorem busPointOff_eq : busPointOff = 142416 := by decide +kernel
+theorem busTotalsOff_eq : busTotalsOff = 143936 := by rw [busTotalsOff, busPointOff_eq]; rfl
+theorem busBytecodePointOff_eq : busBytecodePointOff = 144008 := by
   rw [busBytecodePointOff, busTotalsOff_eq]
-theorem busBytecodeValueOff_eq : busBytecodeValueOff = 142168 := by
+theorem busBytecodeValueOff_eq : busBytecodeValueOff = 145624 := by
   rw [busBytecodeValueOff, busBytecodePointOff_eq]
   decide
-theorem busScratchOff_eq : busScratchOff = 142192 := by rw [busScratchOff, busBytecodeValueOff_eq]
-theorem busBytes_eq : busBytes = 149912 := by rw [busBytes, busScratchOff_eq]; decide
+theorem busScratchOff_eq : busScratchOff = 145648 := by rw [busScratchOff, busBytecodeValueOff_eq]
+theorem busBytes_eq : busBytes = 153560 := by rw [busBytes, busScratchOff_eq]; decide
 
 /-! ## Placements and a side's layout -/
 

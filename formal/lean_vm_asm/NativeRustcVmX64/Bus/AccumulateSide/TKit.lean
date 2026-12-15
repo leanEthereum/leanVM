@@ -178,7 +178,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
   let start := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 3) 0).toNat
   let len := (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o + 4) 0).toNat
   obtain ⟨hbound, hdata⟩ := padding_read ho
-  change start + len < 196 at hbound
+  change start + len < 205 at hbound
   have hpositive : ∀ o : Fin 6, 0 <
       (NativeRustcVmX64.Tables.TableTerms.tablesWords.getD (5 * o.val + 4) 0).toNat := by
     decide +kernel
@@ -189,7 +189,7 @@ theorem padding_slice {m : MachineData} {s o : Nat} (hr : RodataAt m s) (ho : o 
     have hlen := congrArg List.length hdata
     simp only [List.length_take, List.length_drop, padding_length, Array.length_toList] at hlen
     omega
-  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4680 := by decide +kernel
+  have bytes : NativeRustcVm.Data.Item.padding.bytes.length = 4896 := by decide +kernel
   have hpad : NativeRustcVm.EWsAt m.dmem (rodataAddr .padding) NativeRustcVm.Data.padding :=
     hr.bytesAt .padding
   have hw := (hpad.drop start).take len

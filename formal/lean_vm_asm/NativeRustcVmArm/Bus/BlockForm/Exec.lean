@@ -22,7 +22,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.BlockForm
 /-- The 96-byte frame below the entry stack pointer. -/
 def s0 : SState := init [(96, true)] (.ptr 0 96)
 /-- The output buffer and the live frame. -/
-def s1 : SState := init [(96, true), (7720, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+def s1 : SState := init [(96, true), (7912, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 def s2 : SState := s1
 /-- The bounded tuple index addresses the `TUPLES` region. -/
 def s3 : SState := init [(2544, false)] .sp [] [(NativeRustcVmArm.Vm.Symbols.rodata9Label, 0)] [(.reg .X22, 159)]

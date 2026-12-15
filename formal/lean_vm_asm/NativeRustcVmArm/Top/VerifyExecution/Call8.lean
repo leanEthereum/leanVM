@@ -53,18 +53,18 @@ theorem call8 (hp : Placed code k)
       ProgramEvaluatePost)
     {a : Region} {m0 : MachineData} (g : Geo a m0) {st : MachineState} (h : At m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b14Offset)) {rate : Nat} (h23 : st.data.regs.X23.toNat = rate)
-    (h22 : st.data.regs.X22 = m0.regs.X0) (h27 : st.data.regs.X27 = 155616)
-    (h25 : st.data.regs.X25 = 178464) (h26 : st.data.regs.X26 = 4952) {s : TState}
+    (h22 : st.data.regs.X22 = m0.regs.X0) (h27 : st.data.regs.X27 = 159480)
+    (h25 : st.data.regs.X25 = 183624) (h26 : st.data.regs.X26 = 5168) {s : TState}
     (hts : TStateAt st.data.dmem m0.regs.X0.toBitVec a s) (hroots : s.roots.size ≤ 1) (hop : OpenOk a s)
     {L : LayoutW} (hL : LayoutWAt st.data.dmem m0.regs.X4.toBitVec L)
     {ev : Array (Array EW × Array EW)}
-    (hev : TableEvalsAt st.data.dmem (off m0.regs.X4.toBitVec 155616) ev)
+    (hev : TableEvalsAt st.data.dmem (off m0.regs.X4.toBitVec 159480) ev)
     (hk1 : (ev.getD opKeccak (#[], #[])).1.size = L.tableLogHeights.getD opKeccak 0)
     (hkh : 9 ≤ L.tableLogHeights.getD opKeccak 0)
     (hk2 : KeccakWordValuesFit (ev.getD opKeccak (#[], #[])).2) {cs : Array ColumnClaimW}
-    (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 178464) cs)
+    (hcl : ClaimsWAt st.data.dmem (off m0.regs.X4.toBitVec 183624) cs)
     {ood : StackClaimW}
-    (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 4952) ood)
+    (hood : OodAt st.data.dmem (off m0.regs.X4.toBitVec 5168) ood)
     {bus : BusResultW} (hbus : BytecodeClaimAt st.data.dmem m0.regs.X4.toBitVec bus) :
     Eventually (step1 Host.exe) (Done a m0
       ((walkKeccak (progOf m0 m0.regs.X1 m0.regs.X2) bus L rate ood cs ev).run s)) st := by
@@ -82,19 +82,19 @@ theorem call8 (hp : Placed code k)
     have := hm1.regs .X1 _ rfl
     refine this.trans (load_wordAt (r := 1) ?_)
     exact heightWord hL
-  have r2 : st1.data.regs.X2.toBitVec = off m0.regs.X4.toBitVec 155616 := by
+  have r2 : st1.data.regs.X2.toBitVec = off m0.regs.X4.toBitVec 159480 := by
     have := hm1.regs .X2 _ rfl
     rw [eval_addW] at this; refine this.trans ?_; show _ + st.data.regs.X27.toBitVec = _
     rw [h27]; rfl
-  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 366320 := by
+  have r3 : st1.data.regs.X3.toBitVec = off m0.regs.X4.toBitVec 371480 := by
     have := hm1.regs .X3 _ rfl
     rw [eval_ptrW] at this; exact this
-  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec 323112 := by
+  have r4 : st1.data.regs.X4.toBitVec = off m0.regs.X4.toBitVec 328272 := by
     have := hm1.regs .X4 _ rfl
     rw [eval_ptrW] at this; exact this
   have k22 : st1.data.regs.X22 = st.data.regs.X22 := UInt64.toBitVec_inj.mp (hm1.regs .X22 _ rfl)
   have k23 : st1.data.regs.X23 = st.data.regs.X23 := UInt64.toBitVec_inj.mp (hm1.regs .X23 _ rfl)
-  have k24 : st1.data.regs.X24 = 323112 := UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl)
+  have k24 : st1.data.regs.X24 = 328272 := UInt64.toBitVec_inj.mp (hm1.regs .X24 _ rfl)
   have k25 : st1.data.regs.X25 = st.data.regs.X25 := UInt64.toBitVec_inj.mp (hm1.regs .X25 _ rfl)
   have k26 : st1.data.regs.X26 = st.data.regs.X26 := UInt64.toBitVec_inj.mp (hm1.regs .X26 _ rfl)
   rw [← hd1] at hts hL hev hcl hood hbus
@@ -124,9 +124,9 @@ theorem call8 (hp : Placed code k)
     rcases hr with rfl | rfl | rfl | rfl
     · exact wr_stk h1 g hN hq
     · exact wr_t g hq
-    · exact wr_w g (o := 366320) (n := 168960) (by omega) (by omega) hq
-    · exact wr_w g (o := 323112) (n := 2408) (by omega) (by omega) hq
-  have hsW : ∀ {o n : Nat}, o + n ≤ 323112 →
+    · exact wr_w g (o := 371480) (n := 168960) (by omega) (by omega) hq
+    · exact wr_w g (o := 328272) (n := 2408) (by omega) (by omega) hq
+  have hsW : ∀ {o n : Nat}, o + n ≤ 328272 →
       NativeRustcVm.Layout.Same st1.data.dmem st2.data.dmem
         (off m0.regs.X4.toBitVec o) n := fun hn ↦
     g.sameW hch (by omega) (by omega) fun q hq ↦ by
@@ -135,8 +135,8 @@ theorem call8 (hp : Placed code k)
       rcases hr with rfl | rfl | rfl | rfl
       · have := h1.inStk g hN hq; have := g.wS; omega
       · have := g.inT hq; have := g.tw; omega
-      · have := g.inW (o := 366320) (n := 168960) (by omega) (by omega) hq; omega
-      · have := g.inW (o := 323112) (n := 2408) (by omega) (by omega) hq; omega
+      · have := g.inW (o := 371480) (n := 168960) (by omega) (by omega) hq; omega
+      · have := g.inW (o := 328272) (n := 2408) (by omega) (by omega) hq; omega
   rw [show k + NativeRustcVmArm.Vm.VerifyExecution.b14Offset + b14.length = k + NativeRustcVmArm.Vm.VerifyExecution.b15Offset from by rw [Nat.add_assoc, NativeRustcVmArm.Vm.VerifyExecution.b14_next]] at hpc2
   rw [walkKeccak, run_bind_eq]
   generalize hr : (keccakPhase L ev).run s = r at hx0 hres
@@ -161,16 +161,16 @@ theorem call8 (hp : Placed code k)
   have e25 : st3.data.regs.X25 = st1.data.regs.X25 := reg .X25 rfl
   have e26 : st3.data.regs.X26 = st1.data.regs.X26 := reg .X26 rfl
   have hL2 := NativeRustcVm.Tables.LayoutWAt.of_same (by rw [off_zero]; exact hL)
-    (hsW (o := 0) (n := 4952) (by omega))
+    (hsW (o := 0) (n := 5168) (by omega))
   rw [off_zero] at hL2
   exact call9 hp hrs hvso hpe g h3 hpc3 (rate := rate) (by rw [e23, k23, h23])
     (e22.trans (k22.trans h22)) (e24.trans k24) (e25.trans (k25.trans h25))
     (e26.trans (k26.trans h26))
     (hd3 ▸ hts') (by rw [hroots']; exact hroots) ⟨by rw [hroots']; exact hop.1, hop.2⟩
     (hd3 ▸ hL2) (hd3 ▸ hko)
-    (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := 178464) (n := 144648) (by omega)))
-    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 4952) (n := 752) (by omega)))
-    (hd3 ▸ hbus.of_same (hsW (o := 146256) (n := 1640) (by omega)))
+    (hd3 ▸ NativeRustcVm.Tables.ClaimsWAt.of_same hcl (hsW (o := 183624) (n := 144648) (by omega)))
+    (hd3 ▸ NativeRustcVm.Top.OodAt.of_same hood (hsW (o := 5168) (n := 752) (by omega)))
+    (hd3 ▸ hbus.of_same (hsW (o := 149928) (n := 1640) (by omega)))
 
 end
 

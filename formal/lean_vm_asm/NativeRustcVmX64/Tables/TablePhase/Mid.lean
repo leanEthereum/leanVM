@@ -103,11 +103,11 @@ theorem mid1 (hp : Placed code k)
     congrArg BitVec.toNat (show reg st3.data .rdx = 3#64 from hm3.regs _ _ (hregs3 (.rdx, .lit 3) (by simp)))
   have e38 : (reg st3.data .r8).toNat = 3 :=
     congrArg BitVec.toNat (show reg st3.data .r8 = 3#64 from hm3.regs _ _ (hregs3 (.r8, .lit 3) (by simp)))
-  have hBusOff : NativeRustcVm.Bus.busTotalsOff = 140480 := by decide +kernel
+  have hBusOff : NativeRustcVm.Bus.busTotalsOff = 143936 := by decide +kernel
   have e3cx : reg st3.data .rcx = off (reg m0 .rdx) NativeRustcVm.Bus.busTotalsOff := by
     rw [hBusOff, show reg st3.data .rcx = _ from hm3.regs _ _
-      (hregs3 (.rcx, .bin .add .W64 (.reg .rbx) (.lit 140480)) (by simp)), eval_add, eval_lit]
-    exact congrArg (· + BitVec.ofNat 64 140480) rbx₂
+      (hregs3 (.rcx, .bin .add .W64 (.reg .rbx) (.lit 143936)) (by simp)), eval_add, eval_lit]
+    exact congrArg (· + BitVec.ofNat 64 143936) rbx₂
   have hpw3 : NativeRustcVm.EWsAt st3.data.dmem (off (stackBelow m0 240) 24) P.toList :=
     ewsAt_congr hpw2 fun j hj ↦ by
       rw [off_add]; exact keep_hi hwf3 hm3 (writesIn_of_mid hmid3) hw3 (by omega) (by simp [hP5] at hj; omega)

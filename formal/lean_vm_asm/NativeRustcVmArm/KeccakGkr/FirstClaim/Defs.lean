@@ -41,7 +41,7 @@ abbrev wsOf (m0 : MachineData) : List Region := [⟨outA m0, 8 + claimBytes⟩, 
 /-- The regions `first_claim` reads. -/
 abbrev rsOf [Labels] (m0 : MachineData) (n : Nat) : List Region :=
   [ewsRegion m0.regs.X1.toBitVec n, ewsRegion m0.regs.X3.toBitVec 1,
-    ewsRegion m0.regs.X4.toBitVec 35, outputWindowsRegion,
+    ewsRegion m0.regs.X4.toBitVec LeanVM.Protocol.Verifier.keccakOutputWords, outputWindowsRegion,
     ewsRegion m0.regs.X5.toBitVec 1, ewsRegion m0.regs.X6.toBitVec 1]
 
 /-- The body: the 1344-byte frame, the result and the bit weights written. -/

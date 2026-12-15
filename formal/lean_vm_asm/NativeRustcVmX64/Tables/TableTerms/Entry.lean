@@ -48,19 +48,21 @@ theorem ld_arg {ret : BitVec 64} {j : Nat} :
 omit [Host] in
 private theorem entryW40 : WordW 0 40 (.reg .rdi) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW64 : WordW 0 64 (.reg .rdx) S0 := by decide +kernel
+private theorem entryW80 : WordW 0 80 (.reg .rdx) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW72 : WordW 0 72 (.reg .rcx) S0 := by decide +kernel
+private theorem entryW88 : WordW 0 88 (.reg .rcx) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW80 : WordW 0 80 (.reg .r8) S0 := by decide +kernel
+private theorem entryW96 : WordW 0 96 (.reg .r8) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW88 : WordW 0 88 (.reg .r9) S0 := by decide +kernel
+private theorem entryW104 : WordW 0 104 (.reg .r9) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW96 : WordW 0 96 (.reg .rsi) S0 := by decide +kernel
+private theorem entryW112 : WordW 0 112 (.reg .rsi) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW48 : WordW 0 48 (.load 1 0 8) S0 := by decide +kernel
+private theorem entryW56 : WordW 0 56 (.load 1 24 8) S0 := by decide +kernel
 omit [Host] in
-private theorem entryW56 : WordW 0 56 (.load 1 16 8) S0 := by decide +kernel
+private theorem entryW64 : WordW 0 64 (.load 1 16 8) S0 := by decide +kernel
+omit [Host] in
+private theorem entryW72 : WordW 0 72 (.load 1 0 8) S0 := by decide +kernel
 
 /-- The prologue establishes the first loop head. -/
 theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
@@ -78,7 +80,7 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     rw [BitVec.ofInt_natCast, NativeRustcVm.addr_add_add]
   have hm : Match (E m0 m0 [(argA m0, 32)] 0) entryS m0 :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨match_rsp, trivial⟩ trivial trivial
-      ⟨hal 0, hal 16, hal 24, trivial⟩
+      ⟨hal 0, hal 8, hal 16, hal 24, trivial⟩
   refine exec_then (infix_of b0_in_code (by simp [b0]) hp) exit_b0 hwf nofun hm
     fun st hm' hpc ↦ ?_
   have hpro : ProOk 384 8 slots S0 = true := by decide +kernel
@@ -97,28 +99,31 @@ theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   refine at_pc (hpc.trans (addr_eq (by rw [Nat.add_assoc, b0_next]))) (cont st.data ?_)
   have rg : ∀ {r : Reg64} {v : Sym}, S0.reg r = some v →
       reg st.data r = v.eval (E m0 m0 [(argA m0, 32)] 0) := fun hv ↦ hm'.regs _ _ hv
-  refine ⟨⟨hfr, hs⟩, ?_, ?_,
-    rg (r := .r15) (v := .bin .add .W64 (.label tablesL) (.lit 16)) rfl,
-    rg (r := .r12) (v := .lit 0) rfl, rg (r := .r14) (v := .lit 0) rfl,
+  have hfA : (Sym.load 1 8 8).eval (E m0 m0 [(argA m0, 32)] 0) = fA m0 := ld_arg (j := 1)
+  refine ⟨⟨hfr, hs⟩, ?_, rg (r := .r14) (v := .lit 16) rfl,
+    rg (r := .r15) (v := .label tablesL) rfl, ?_, rg (r := .rbx) (v := .lit 0) rfl,
     rg (r := .rsi) (v := .lit 0) rfl, rg (r := .rdx) (v := .lit 0) rfl,
     rg (r := .rcx) (v := .lit 0) rfl,
     rfl, rfl, rfl, ?_, fun _ hj ↦ absurd hj (Nat.not_lt_zero _)⟩
   · intro p hp
     simp only [cws, walks, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl)
+    rcases hp with (rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl | rfl)
     · exact wroteW hm' (by omega) (v := .reg .rdi) entryW40 rfl
-    · exact wroteW hm' (by omega) (v := .reg .rdx) entryW64 rfl
-    · exact wroteW hm' (by omega) (v := .reg .rcx) entryW72 rfl
-    · exact wroteW hm' (by omega) (v := .reg .r8) entryW80 rfl
-    · exact wroteW hm' (by omega) (v := .reg .r9) entryW88 rfl
-    · exact wroteW hm' (by omega) (v := .reg .rsi) entryW96 rfl
-    · have hw : (Sym.load 1 0 8).eval (E m0 m0 [(argA m0, 32)] 0) = hA m0 := ld_arg (j := 0)
-      exact wroteW hm' (by omega) entryW48 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+    · exact wroteW hm' (by omega) (v := .reg .rdx) entryW80 rfl
+    · exact wroteW hm' (by omega) (v := .reg .rcx) entryW88 rfl
+    · exact wroteW hm' (by omega) (v := .reg .r8) entryW96 rfl
+    · exact wroteW hm' (by omega) (v := .reg .r9) entryW104 rfl
+    · exact wroteW hm' (by omega) (v := .reg .rsi) entryW112 rfl
+    · have hw : (Sym.load 1 24 8).eval (E m0 m0 [(argA m0, 32)] 0) = ev m0 := ld_arg (j := 3)
+      exact wroteW hm' (by omega) entryW56 (by
+        simpa only [evi, Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
     · have hw : (Sym.load 1 16 8).eval (E m0 m0 [(argA m0, 32)] 0) = wA m0 := ld_arg (j := 2)
-      exact wroteW hm' (by omega) entryW56 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
-  · have hw : (Sym.load 1 24 8).eval (E m0 m0 [(argA m0, 32)] 0) = ev m0 := ld_arg (j := 3)
-    exact (rg (r := .rbx) (v := .load 1 24 8) rfl).trans (by
-      simpa only [evi, Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+      exact wroteW hm' (by omega) entryW64 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+    · have hw : (Sym.load 1 0 8).eval (E m0 m0 [(argA m0, 32)] 0) = hA m0 := ld_arg (j := 0)
+      exact wroteW hm' (by omega) entryW72 (by simpa only [Nat.mul_zero, NativeRustcVm.addr_add_zero] using hw)
+  · rw [rg (r := .rbp) (v := .bin .add .W64 (.load 1 8 8) (.lit 15832)) rfl, eval_add, hfA]
+    simp only [fR, Nat.mul_zero, NativeRustcVm.addr_add_zero]
+    rfl
   · exact (Pre.ts h).frame (hm'.kept hwf)
       (fun q hq ↦ (ctx h).stack_not_t (hq.elim (hFst q) False.elim)) hs0
 

@@ -69,8 +69,8 @@ structure RowsInput (a : Region) (inst : Array EW) (x : OpenData) (m0 d : Machin
   firstPtr : frameWord m0 d 8 (reg m0 .rcx)
   ptPtr : frameWord m0 d 224 (off (oA m0) 8)
   gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
-  claimPtr : frameWord m0 d 120 (reg m0 .r8)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
 
 abbrev OpenData.slotWeights (x : OpenData) (inst : Array EW) : Array EW :=
@@ -107,12 +107,12 @@ structure Ready (a : Region) (inst : Array EW) (claim : KeccakClaimW) (x : OpenD
   packSize : frameWord m0 d 96 (BitVec.ofNat 64 (inst.size - 4))
   claimPoint : frameWord m0 d 88 (off (reg m0 .r8) 424)
   gamma : NativeRustcVm.EWAt d.dmem (off (fbA m0) 256) x.gamma
-  claimPtr : frameWord m0 d 120 (reg m0 .r8)
-  inputsPtr : frameWord m0 d 160 (inputsA m0)
+  claimPtr : frameWord m0 d 128 (reg m0 .r8)
+  inputsPtr : frameWord m0 d 168 (inputsA m0)
   slicesPtr : frameWord m0 d 216 (off (oA m0) 872)
-  instSize : frameWord m0 d 128 (BitVec.ofNat 64 inst.size)
+  instSize : frameWord m0 d 136 (BitVec.ofNat 64 inst.size)
   instPtr : frameWord m0 d 240 (reg m0 .rsi)
-  value2 : frameWord m0 d 168 x.value.c2.toBitVec
+  value2 : frameWord m0 d 176 x.value.c2.toBitVec
 
 /-- At the first turn of the outer window loop (`b18`). -/
 structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : KeccakClaimW)
@@ -121,8 +121,8 @@ structure WindowInput [Labels] (a : Region) (inst : Array EW) (first claim : Kec
   slotsAt : NativeRustcVm.EWsAt d.dmem (slotsA m0) (x.slotWeights inst).toList
   committed : NativeRustcVm.EWsAt d.dmem (committedA m0) (x.committedRow inst first).toList
   slotsPtr : frameWord m0 d 104 (slotsA m0)
-  packPtr : frameWord m0 d 184 (off (oA m0) 104)
-  inputWeightsPtr : frameWord m0 d 176 (inputWeightsA m0)
+  packPtr : frameWord m0 d 112 (off (oA m0) 104)
+  inputWeightsPtr : frameWord m0 d 184 (inputWeightsA m0)
   value0 : frameWord m0 d 232 x.value.c0.toBitVec
   value1 : frameWord m0 d 192 x.value.c1.toBitVec
   rax : reg d .rax = 0#64

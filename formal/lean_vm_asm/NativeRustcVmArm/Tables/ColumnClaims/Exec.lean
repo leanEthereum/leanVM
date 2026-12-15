@@ -17,9 +17,9 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.TableColumnClaims
 @[expose] public section
 
 /-- The frame below SP and the evaluations at X0. -/
-def entryS : SState := init [(80, true), (22848, false)] (.ptr 0 80) [(.X0, .ptr 1 0)]
+def entryS : SState := init [(80, true), (24144, false)] (.ptr 0 80) [(.X0, .ptr 1 0)]
 /-- In the frame, the evaluations at X20. -/
-def setS : SState := init [(80, true), (22848, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
+def setS : SState := init [(80, true), (24144, false)] (.ptr 0 0) [(.X20, .ptr 1 0)]
 /-- In the frame. -/
 def sF : SState := init [(80, true)] (.ptr 0 0)
 /-- The address operand of `ldrb w8, [x25, r]`. -/

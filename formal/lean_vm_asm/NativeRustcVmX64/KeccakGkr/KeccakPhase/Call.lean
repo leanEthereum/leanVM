@@ -18,7 +18,7 @@ open LeanVM.Protocol.Verifier (opKeccak)
 
 @[expose] public section
 
-abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, 22848⟩
+abbrev evalRegion (m : MachineData) : Region := ⟨reg m .rdx, 24144⟩
 abbrev frameR (m : MachineData) : Region := ⟨stackBelow m 48, 48⟩
 abbrev writes (m : MachineData) : List Region :=
   keccakWrites (reg m .rdi) (reg m .rcx) (reg m .r8)
@@ -27,7 +27,7 @@ end
 
 public section
 
-theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 22848 := by
+theorem tableEvalsBytes_eq : NativeRustcVm.Tables.tableEvalsBytes = 24144 := by
   decide +kernel
 
 variable {m d : MachineData} {a : Region}
@@ -77,9 +77,9 @@ theorem frame_same (hS : StackOk m keccakPhaseStack)
 variable [Labels]
 
 private theorem read_origin {inst values : Array EW} (he : (evalRegion m).Ok m.dmem)
-    (hi : inst.size ≤ 30) (hv : values.size ≤ 128) {r : Region}
-    (hr : r ∈ [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
-      ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables) :
+    (hi : inst.size ≤ 30) (hv : values.size ≤ 137) {r : Region}
+    (hr : r ∈ [a, ewsRegion (off (reg m .rdx) 20128) inst.size,
+      ewsRegion (off (reg m .rdx) 20856) values.size] ++ keccakTables) :
     ∃ p ∈ [a, evalRegion m] ++ keccakTables, fits r p := by
   simp only [List.cons_append, List.nil_append, List.mem_cons] at hr
   rcases hr with rfl | rfl | rfl | hr
@@ -98,13 +98,13 @@ theorem call_areas {inst values : Array EW} (hS : StackOk m keccakPhaseStack)
       ((writes m ++ [a, evalRegion m] ++ keccakTables).map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"])
     (hk : Kept m.dmem d.dmem) (hsp : rspOf d = stackBelow m 48)
     (hSame : NativeRustcVm.SameOutside m.dmem d.dmem ((frameR m).Holds))
-    (hi : inst.size ≤ 30) (hv : values.size ≤ 128) :
-    let rs := [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
-      ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables ++ [argsRegion d 2]
+    (hi : inst.size ≤ 30) (hv : values.size ≤ 137) :
+    let rs := [a, ewsRegion (off (reg m .rdx) 20128) inst.size,
+      ewsRegion (off (reg m .rdx) 20856) values.size] ++ keccakTables ++ [argsRegion d 2]
     ArgsOk d 2 ∧ Areas d verifyKeccakStack (writes m) rs ∧
       GotAt d verifyKeccakStack ((writes m ++ rs).map fun r ↦ (r.addr, r.size)) ["memcpy", "memset"] := by
-  let rs0 := [a, ewsRegion (off (reg m .rdx) 19048) inst.size,
-    ewsRegion (off (reg m .rdx) 19776) values.size] ++ keccakTables
+  let rs0 := [a, ewsRegion (off (reg m .rdx) 20128) inst.size,
+    ewsRegion (off (reg m .rdx) 20856) values.size] ++ keccakTables
   let rs := rs0 ++ [argsRegion d 2]
   change ArgsOk d 2 ∧ Areas d verifyKeccakStack (writes m) rs ∧ _
   have he := Areas.ok hA (r := evalRegion m) (by simp)

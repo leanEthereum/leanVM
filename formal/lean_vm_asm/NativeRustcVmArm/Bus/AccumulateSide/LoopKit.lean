@@ -33,8 +33,8 @@ theorem InOk.sub {m0 : MachineData} {a : BitVec 64} {n o n' : Nat} (hok : InOk m
 
 /-- **The owner's form of the side**: its address. -/
 theorem slot_addr {a x2 : BitVec 64} {o s : Nat} (hx2 : x2.toNat = s) :
-    BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 23160#64)
-      (BinOp.apply .add .W64 (BinOp.apply .mul .W64 x2 7720#64) a) =
+    BinOp.apply .add .W64 (BinOp.apply .mul .W64 (BitVec.ofNat 64 o) 23736#64)
+      (BinOp.apply .add .W64 (BinOp.apply .mul .W64 x2 7912#64) a) =
       a + BitVec.ofNat 64 (formBufBytes * (3 * o + s)) := by
   simp only [BinOp.apply, low_W64, ext_W64, ← hx2]
   exact form_address a x2 o
@@ -50,8 +50,8 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     FormsAt d' a (G.modify o fun row ↦ row.modify s g) := by
   have hG := h.size
   have hrow := h.row_size
-  have hf : formBufBytes = 7720 := rfl
-  have hfs : formsBytes = 138960 := by rw [formsBytes, nTables_eq_six, hf]
+  have hf : formBufBytes = 7912 := rfl
+  have hfs : formsBytes = 142416 := by rw [formsBytes, nTables_eq_six, hf]
   rw [nTables_eq_six] at hG
   have ho6 : o < 6 := hG ▸ ho
   have hs3 : s < 3 := by rw [hrow o ho] at hs; exact hs
@@ -60,7 +60,7 @@ theorem FormsAt.modify {d d' : Mem 64} {a : BitVec 64} {G : Array (Array FormW)}
     intro t s' ht hs' hne j hj
     rw [hf] at hj
     refine hss _ fun hq ↦ hq.elim (fun hq ↦ ?_)
-      (fun hq ↦ hZ (7720 * (3 * t + s') + j) (by omega) ?_)
+      (fun hq ↦ hZ (7912 * (3 * t + s') + j) (by omega) ?_)
     · simp only [off, hf] at hq
       rw [NativeRustcVm.addr_add_add, Sym.inRange_iff (by
         rw [NativeRustcVm.toNat_add_ofNat (by omega)]; omega),

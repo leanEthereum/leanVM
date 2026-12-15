@@ -19,11 +19,11 @@ abbrev OpenGoal [Host] (a : Region) (s : TState) (inst : Array EW) (first claim 
 /-- The prologue's register arguments and incoming result pointer. -/
 structure EntryRegs (m0 st : MachineData) : Prop where
   x21 : st.regs.X21 = m0.regs.X4
-  x22 : st.regs.X22.toBitVec = oA m0
-  x23 : st.regs.X23 = m0.regs.X6
+  x22 : st.regs.X22 = m0.regs.X2
+  x23 : st.regs.X23.toBitVec = oA m0
   x24 : st.regs.X24 = m0.regs.X0
   x25 : st.regs.X25 = m0.regs.X5
-  x26 : st.regs.X26 = m0.regs.X2
+  x26 : st.regs.X26 = m0.regs.X6
   x29 : st.regs.X29 = m0.regs.X7
 
 /-- The entry at the first product: the cubic challenge is returned in a local slot. -/
@@ -140,13 +140,13 @@ theorem squeeze_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim
   have harg : WordAt m0.dmem (loc m0 448) (NativeRustcVm.wordOf m0.dmem m0.regs.SP.toBitVec) := by
     rw [show loc m0 448 = m0.regs.SP.toBitVec from BitVec.sub_add_cancel _ _]
     exact NativeRustcVm.wordAt_of_mapped (Areas.ok (pre_areas h) (.inr mem_args)).1
-  have hOut : z.data.regs.X22.toBitVec = oA m0 :=
-    (hz.regs .X22 _ rfl).trans (Sumcheck.load_word
+  have hOut : z.data.regs.X23.toBitVec = oA m0 :=
+    (hz.regs .X23 _ rfl).trans (Sumcheck.load_word
       (env := Env.ofMachine m0 [(fbA m0, 456)]) (r := 0) (off := 448) harg)
   refine .done _ ⟨pcy.trans (by rw [Nat.add_assoc, b0_next]), hby,
     ⟨cp .X21 rfl (UInt64.toBitVec_inj.mp (hz.regs .X21 _ rfl)),
-      (congrArg UInt64.toBitVec (hsv.1 .X22 rfl)).trans hOut,
-      cp .X23 rfl (UInt64.toBitVec_inj.mp (hz.regs .X23 _ rfl)),
+      cp .X22 rfl (UInt64.toBitVec_inj.mp (hz.regs .X22 _ rfl)),
+      (congrArg UInt64.toBitVec (hsv.1 .X23 rfl)).trans hOut,
       cp .X24 rfl (UInt64.toBitVec_inj.mp (hz.regs .X24 _ rfl)),
       cp .X25 rfl (UInt64.toBitVec_inj.mp (hz.regs .X25 _ rfl)),
       cp .X26 rfl (UInt64.toBitVec_inj.mp (hz.regs .X26 _ rfl)),

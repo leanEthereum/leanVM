@@ -51,11 +51,11 @@ variable [Host] {k : Nat}
 
 /-- Where a turn of the third loop ends. -/
 abbrev Next3 (k : Nat) (m0 : MachineData) (c : Nat) (s : MachineState) : Prop :=
-  (c + 1 < 201 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I3 m0 (c + 1) s.data) ∨
-    (c + 1 = 201 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 201 s.data)
+  (c + 1 < 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b21Offset) ∧ I3 m0 (c + 1) s.data) ∨
+    (c + 1 = 210 ∧ s.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b28Offset) ∧ I3 m0 210 s.data)
 
 /-- **A `q_keccak` slot** `s` (`b22`, `b23`, `b24`). -/
-theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat} (hc : c < 201)
+theorem slot3 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {c s : Nat} (hc : c < 210)
     (hs : slotF c = some s) {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmArm.Vm.PlacementsOf.b22Offset))
     (hI : I3 m0 c st.data) (x11 : st.data.regs.X11.toNat = κ m0 c)
     (x12 : st.data.regs.X12.toNat = s) :

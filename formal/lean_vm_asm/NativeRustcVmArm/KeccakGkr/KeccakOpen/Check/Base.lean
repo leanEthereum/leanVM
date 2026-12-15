@@ -26,14 +26,14 @@ abbrev N : Nat := keccakOpenStack
 /-- The window pass sets up these pointers and values for the final arithmetic. -/
 structure Ready (m : MachineData) (gamma value : EW) (st : MachineData) : Prop where
   x19 : st.regs.X19.toBitVec = scA m
-  x21 : st.regs.X21 = value.c0
-  x22 : st.regs.X22.toBitVec = oA m
-  x23 : st.regs.X23.toBitVec = off (oA m) 8
-  w8 : WordAt st.dmem (loc m 8) (UInt64.ofBitVec (off m.regs.X4.toBitVec (pointOff + 8)))
-  w16 : WordAt st.dmem (loc m 16) value.c2
-  w24 : WordAt st.dmem (loc m 24) value.c1
-  w32 : WordAt st.dmem (loc m 32) m.regs.X2
+  x23 : st.regs.X23.toBitVec = oA m
+  x25 : st.regs.X25.toBitVec = off (oA m) 8
+  w8 : WordAt st.dmem (loc m 8) value.c2
+  w16 : WordAt st.dmem (loc m 16) value.c1
+  w24 : WordAt st.dmem (loc m 24) m.regs.X2
+  w32 : WordAt st.dmem (loc m 32) (UInt64.ofBitVec (off m.regs.X4.toBitVec (pointOff + 8)))
   w40 : WordAt st.dmem (loc m 40) (m.regs.X2 - 4)
+  w48 : WordAt st.dmem (loc m 48) value.c0
   w96 : WordAt st.dmem (loc m 96) (UInt64.ofBitVec (comRowA m))
   w128 : WordAt st.dmem (loc m 128) m.regs.X1
   w136 : WordAt st.dmem (loc m 136) m.regs.X4
@@ -119,10 +119,10 @@ theorem Ready.keep (h : Ready m gamma value st) (hb : Body m st) (hS : StackOk m
     have hlen : (NativeRustcVm.wordBytes v).length = 8 := NativeRustcVm.length_wordBytes _
     exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
       (by rw [hlen]; change p + 8 ≤ 448; omega) (.inl (by omega)) hS hw
-  refine ⟨(congrArg UInt64.toBitVec (hr.1 .X19 rfl)).trans h.x19, (hr.1 .X21 rfl).trans h.x21,
-    (congrArg UInt64.toBitVec (hr.1 .X22 rfl)).trans h.x22,
-    (congrArg UInt64.toBitVec (hr.1 .X23 rfl)).trans h.x23, w (by decide) h.w8, w (by decide) h.w16,
-    w (by decide) h.w24, w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w96,
+  refine ⟨(congrArg UInt64.toBitVec (hr.1 .X19 rfl)).trans h.x19,
+    (congrArg UInt64.toBitVec (hr.1 .X23 rfl)).trans h.x23,
+    (congrArg UInt64.toBitVec (hr.1 .X25 rfl)).trans h.x25, w (by decide) h.w8, w (by decide) h.w16,
+    w (by decide) h.w24, w (by decide) h.w32, w (by decide) h.w40, w (by decide) h.w48, w (by decide) h.w96,
     w (by decide) h.w128, w (by decide) h.w136, ?_⟩
   exact Clobber.keepLocal hb hs (by omega) (by change o + 24 ≤ 448; omega)
     (by rw [NativeRustcVm.length_ewBytes]; decide) (.inr hhi) hS h.gammaAt

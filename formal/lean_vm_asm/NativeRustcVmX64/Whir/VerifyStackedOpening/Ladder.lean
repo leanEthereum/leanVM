@@ -78,7 +78,7 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
     Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hA.ok
   have hl := (h.ins _ mem_lay).1
-  have hbytes : NativeRustcVm.Layout.layoutBytes = 4952 := rfl
+  have hbytes : NativeRustcVm.Layout.layoutBytes = 5168 := rfl
   simp only [hbytes] at hl
   have hlay := hok.lay h
   have hwf1 : ∀ ret, (frameEnv m0 st.data 560 [(layA m0, 24)] (fun _ ↦ 0) ret).WF := fun _ ↦

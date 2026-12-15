@@ -25,14 +25,14 @@ theorem slots_size (h0 : Ready a inst claim x m d0) : (x.slotWeights inst).size 
     qkeccakSlotBits_eq, Nat.add_sub_cancel_left]
   rfl
 
-/-- `b17`: jump to the final check at 21, or start the next word. -/
+/-- `b17`: jump to the final check at 27, or start the next word. -/
 theorem next_turn (hp : Placed code k) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v ≤ 21) (hpc : st.pc = Host.addrOf (k + b17Offset))
-    (hb : Body m st.data) (hn : frameWord m st.data 208 (wnat v))
+    {st : MachineState} {v : Nat} (hv : v ≤ 27) (hpc : st.pc = Host.addrOf (k + b17Offset))
+    (hb : Body m st.data) (hn : frameWord m st.data 208 (wnat v)) (h15 : reg st.data .r15 = off (oA m) 104)
     (h0 : WindowInput a inst first claim x m d0)
     (hs : SameOutside d0.dmem st.data.dmem (Changed m temporaries)) :
     WinRun (fun u ↦ Body m u.data ∧ u.data.dmem = st.data.dmem ∧
-      if v = 21 then u.pc = Host.addrOf (k + b37Offset) ∧ reg u.data .r15 = off (oA m) 104 ∧
+      if v = 27 then u.pc = Host.addrOf (k + b37Offset) ∧ reg u.data .r15 = off (oA m) 104 ∧
         reg u.data .rbp = x.value.c0.toBitVec ∧ reg u.data .r13 = x.value.c1.toBitVec
       else u.pc = Host.addrOf (k + b18Offset) ∧ EntryRegs m u.data v) st := by
   let E := frameEnv m st.data F [] (fun _ ↦ 0) 0
@@ -43,27 +43,27 @@ theorem next_turn (hp : Placed code k) (h : PreOk a s inst first claim rho m)
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) e17 hwf nofun hpc hm fun u hu hpu ↦ .done _ ?_
   have huv := hb.frameBlock (o' := 8) h.stack hwf hu (by decide) (by decide +kernel)
   have he : u.data.dmem = st.data.dmem := hu.dmem_eq hwf rfl
-  have hpu' : u.pc = if v = 21 then Host.addrOf (k + b37Offset) else Host.addrOf (k + b18Offset) := by
-    have hl := label_of_infix hp b37_in_code (by rfl : b37.head? = some (.label label_24))
+  have hpu' : u.pc = if v = 27 then Host.addrOf (k + b37Offset) else Host.addrOf (k + b18Offset) := by
+    have hl := label_of_infix hp b37_in_code (by rfl : b37.head? = some (.label label_25))
     simp only [PcOk, SBool.eval, CmpOp.apply, Sym.eval, low_W64, hload,
-      beq_ofNat (show v < 2 ^ 64 by omega) (by decide : 21 < 2 ^ 64), decide_eq_true_iff,
+      beq_ofNat (show v < 2 ^ 64 by omega) (by decide : 27 < 2 ^ 64), decide_eq_true_iff,
       hl, Nat.add_assoc, b17_next] at hpu
     exact hpu
   refine ⟨huv, he, ?_⟩
-  by_cases hv' : v = 21
+  by_cases hv' : v = 27
   · rw [ite_eq_left hv']
     exact ⟨by simpa only [hv', ite_true] using hpu',
-      (hu.regs .r15 (.load 0 192 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.packPtr)),
+      (hu.regs .r15 (.reg .r15) rfl).trans h15,
       (hu.regs .rbp (.load 0 240 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.value0)),
       (hu.regs .r13 (.load 0 200 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.value1))⟩
   · rw [ite_eq_right hv']
     exact ⟨by simpa only [hv', ite_false] using hpu', (hu.regs .rax (.load 0 216 8) rfl).trans hload,
-      (hu.regs .r14 (.load 0 184 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.inputWeightsPtr)),
+      (hu.regs .r14 (.load 0 192 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.inputWeightsPtr)),
       (hu.regs .r12 (.load 0 112 8) rfl).trans (load_frame (keep_fixed h hs (by decide) (by decide) h0.slotsPtr))⟩
 
 /-- Finish the first window starting at the outer loop's head. -/
 theorem run_first (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : PreOk a s inst first claim rho m)
-    {st : MachineState} {v : Nat} (hv : v < 21) (hpc : st.pc = Host.addrOf (k + b18Offset))
+    {st : MachineState} {v : Nat} (hv : v < 27) (hpc : st.pc = Host.addrOf (k + b18Offset))
     (hb : Body m st.data) (hr : EntryRegs m st.data v) (h0 : WindowInput a inst first claim x m d0)
     (hs : SameOutside d0.dmem st.data.dmem (Changed m temporaries))
     {row : Array EW} (hn : row.size = 64) (hrow : EWsAt st.data.dmem (committedA m) row.toList) :
@@ -76,7 +76,7 @@ theorem run_first (hp : Placed code k) (hmul : MulSpec) (hkmul : KmulSpec) (h : 
   have hx := keep_slots h hs hxs h0.slotsAt
   have hco := keep_fixed h hs (by decide) (by decide) h0.ready.committedPtr
   refine (first_scale hp hmul h hv hpc hb hr hg hx hxs hco).bind fun u ⟨hpu, hu, hut, hus, huk⟩ ↦ ?_
-  refine (prepare hp h false (fun hh ↦ nomatch hh) (fun _ ↦ first_to v hv) hpu hu).bind fun w ⟨hpw, hwi, hbit, hws, hwk⟩ ↦ ?_
+  refine (prepare hp h false (fun hh ↦ nomatch hh) hpu hu).bind fun w ⟨hpw, hwi, hbit, hws, hwk⟩ ↦ ?_
   have hstk := hus.trans' (stack_widen hws (by decide : ∀ i ∈ [64, 72, 80, 88], i ∈ temporaries))
   have hwrow := keep_row h (by decide) hstk hn hrow
   have hg' := (wnd_fit v hv).1

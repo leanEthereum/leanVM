@@ -32,7 +32,7 @@ open NativeRustcVm.Transcript (off)
 def tablePointCap : Nat := 30
 
 /-- `WIDTH_CAP`: the widest table, `KECCAK`'s. -/
-def widthCap : Nat := 128
+def widthCap : Nat := 137
 
 /-- The offset of a `TableEvalW`'s `values`. -/
 def valuesOff : Nat := 8 + 24 * tablePointCap

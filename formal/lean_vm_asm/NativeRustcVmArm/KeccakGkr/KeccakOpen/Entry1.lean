@@ -19,10 +19,10 @@ structure BatchRegs (m0 : MachineData) (c : KeccakClaimW) (st : MachineData) : P
   x19 : st.regs.X19 = c.value.c0
   x20 : st.regs.X20 = c.value.c1
   x21 : st.regs.X21 = c.value.c2
-  x22 : st.regs.X22.toBitVec = oA m0
+  x22 : st.regs.X22 = m0.regs.X2
+  x23 : st.regs.X23.toBitVec = oA m0
   x24 : st.regs.X24 = m0.regs.X0
   x25 : st.regs.X25 = (committed m0).c2
-  x26 : st.regs.X26 = m0.regs.X2
   x27 : st.regs.X27 = (committed m0).c0
   x28 : st.regs.X28 = (committed m0).c1
   x29 : st.regs.X29 = m0.regs.X7
@@ -208,8 +208,8 @@ theorem input_product (hp : Placed code k) (h : KeccakOpenPre a s inst first cla
   have x1 : z3.data.regs.X1.toBitVec = loc m0 328 := (hz3.regs .X1 _ rfl).trans (hz2.regs .X1 _ rfl)
   have x2 : z3.data.regs.X2.toBitVec = ip := by
     change (z3.data.regs.getXReg .X2).toBitVec = ip
-    rw [copyReg hz3 .X2 .X2 rfl, copyReg hz2 .X2 .X23 rfl, copyReg hz1 .X23 .X23 rfl,
-      copyReg hz0 .X23 .X23 rfl, show st.data.regs.getXReg .X23 = _ from B.regs.x23]
+    rw [copyReg hz3 .X2 .X2 rfl, copyReg hz2 .X2 .X26 rfl, copyReg hz1 .X26 .X26 rfl,
+      copyReg hz0 .X26 .X26 rfl, show st.data.regs.getXReg .X26 = _ from B.regs.x26]
   have ds1 : z1.data.dmem = st.data.dmem := dm1.trans dm0
   have lk {o : Nat} {bs : List UInt8} (hw : NativeRustcVm.BytesAt st.data.dmem (loc m0 o) bs)
       (ho : o + bs.length ≤ 448) (hap : o + bs.length ≤ 136 ∨ 144 ≤ o) :
@@ -242,24 +242,24 @@ theorem input_product (hp : Placed code k) (h : KeccakOpenPre a s inst first cla
       z.data.regs.getXReg r = v := (hsv.1 r hr).trans hv
   refine .done _ ⟨pc, hb, ?_, ts_mul h hb3 (by decide) ht hsv.2.2 hs, he,
     keepWordsMul hb3 (by decide) (by decide) hw hs⟩
-  refine ⟨reg .X19 rfl ?_, reg .X20 rfl ?_, reg .X21 rfl ?_, ?_, reg .X24 rfl ?_, reg .X25 rfl hx25,
-    reg .X26 rfl ?_, reg .X27 rfl ?_, reg .X28 rfl ?_, reg .X29 rfl ?_⟩
+  refine ⟨reg .X19 rfl ?_, reg .X20 rfl ?_, reg .X21 rfl ?_, reg .X22 rfl ?_, ?_, reg .X24 rfl ?_,
+    reg .X25 rfl hx25, reg .X27 rfl ?_, reg .X28 rfl ?_, reg .X29 rfl ?_⟩
   · rw [copyReg hz3 .X19 .X19 rfl, copyReg hz2 .X19 .X19 rfl, copyReg hz1 .X19 .X19 rfl]
     exact hx19
   · rw [copyReg hz3 .X20 .X20 rfl, copyReg hz2 .X20 .X20 rfl, copyReg hz1 .X20 .X20 rfl]
     exact hx20
   · rw [copyReg hz3 .X21 .X21 rfl]
     exact hx21
-  · exact (congrArg UInt64.toBitVec (hsv.1 .X22 rfl)).trans (by
-      rw [copyReg hz3 .X22 .X22 rfl, copyReg hz2 .X22 .X22 rfl, copyReg hz1 .X22 .X22 rfl,
-        copyReg hz0 .X22 .X22 rfl]
-      exact B.regs.x22)
+  · rw [copyReg hz3 .X22 .X22 rfl, copyReg hz2 .X22 .X22 rfl, copyReg hz1 .X22 .X22 rfl,
+      copyReg hz0 .X22 .X22 rfl]
+    exact B.regs.x22
+  · exact (congrArg UInt64.toBitVec (hsv.1 .X23 rfl)).trans (by
+      rw [copyReg hz3 .X23 .X23 rfl, copyReg hz2 .X23 .X23 rfl, copyReg hz1 .X23 .X23 rfl,
+        copyReg hz0 .X23 .X23 rfl]
+      exact B.regs.x23)
   · rw [copyReg hz3 .X24 .X24 rfl, copyReg hz2 .X24 .X24 rfl, copyReg hz1 .X24 .X24 rfl,
       copyReg hz0 .X24 .X24 rfl]
     exact B.regs.x24
-  · rw [copyReg hz3 .X26 .X26 rfl, copyReg hz2 .X26 .X26 rfl, copyReg hz1 .X26 .X26 rfl,
-      copyReg hz0 .X26 .X26 rfl]
-    exact B.regs.x26
   · rw [copyReg hz3 .X27 .X27 rfl, copyReg hz2 .X27 .X27 rfl]
     exact hx27
   · rw [copyReg hz3 .X28 .X28 rfl, copyReg hz2 .X28 .X28 rfl]
@@ -321,9 +321,10 @@ theorem batch_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim i
   have cp (r : XReg) (hcal : calleeSaved r = true) (hr : _ = some (Sym.reg r)) :
       y.data.regs.getXReg r = st.data.regs.getXReg r := (hsv.1 r hcal).trans (copyReg hz r r hr)
   exact ⟨(cp .X19 rfl rfl).trans B.regs.x19, (cp .X20 rfl rfl).trans B.regs.x20,
-    (cp .X21 rfl rfl).trans B.regs.x21, (congrArg UInt64.toBitVec (cp .X22 rfl rfl)).trans B.regs.x22,
+    (cp .X21 rfl rfl).trans B.regs.x21, (cp .X22 rfl rfl).trans B.regs.x22,
+    (congrArg UInt64.toBitVec (cp .X23 rfl rfl)).trans B.regs.x23,
     (cp .X24 rfl rfl).trans B.regs.x24, (cp .X25 rfl rfl).trans B.regs.x25,
-    (cp .X26 rfl rfl).trans B.regs.x26, (cp .X27 rfl rfl).trans B.regs.x27,
+    (cp .X27 rfl rfl).trans B.regs.x27,
     (cp .X28 rfl rfl).trans B.regs.x28, (cp .X29 rfl rfl).trans B.regs.x29⟩
 
 end

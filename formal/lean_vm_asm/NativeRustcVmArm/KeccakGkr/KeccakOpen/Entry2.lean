@@ -36,10 +36,10 @@ structure SumAt (a : Region) (m0 : MachineData) (gamma : EW)
   words : BatchWords m0 gamma st
   len : WordAt st.dmem (oA m0) (coords m0).toUInt64
   result : SumcheckOut st.dmem (tA m0) a (loc m0 176) (pointA m0) r
-  x22 : st.regs.X22.toBitVec = oA m0
-  x23 : st.regs.X23.toBitVec = pointA m0
+  x22 : st.regs.X22 = m0.regs.X2
+  x23 : st.regs.X23.toBitVec = oA m0
   x24 : st.regs.X24 = m0.regs.X0
-  x26 : st.regs.X26 = m0.regs.X2
+  x25 : st.regs.X25.toBitVec = pointA m0
   x29 : st.regs.X29 = m0.regs.X7
 
 end
@@ -124,10 +124,10 @@ private structure SumArgs (a : Region) (m0 : MachineData) (s : TState) (c : Kecc
   x3 : z.regs.X3.toNat = 3
   x4 : z.regs.X4.toBitVec = pointA m0
   x5 : z.regs.X5.toNat = coords m0
-  x22 : z.regs.X22.toBitVec = oA m0
-  x23 : z.regs.X23.toBitVec = pointA m0
+  x22 : z.regs.X22 = m0.regs.X2
+  x23 : z.regs.X23.toBitVec = oA m0
   x24 : z.regs.X24 = m0.regs.X0
-  x26 : z.regs.X26 = m0.regs.X2
+  x25 : z.regs.X25.toBitVec = pointA m0
   x29 : z.regs.X29 = m0.regs.X7
 
 private theorem sum_payload (h : KeccakOpenPre a s inst first claim iw m0)
@@ -140,18 +140,18 @@ private theorem sum_payload (h : KeccakOpenPre a s inst first claim iw m0)
   let env := Env.ofMachine st.data [(fbA m0, 448), (oA m0, 8)]
   have x5 : z.data.regs.X5.toNat = coords m0 := by
     change (z.data.regs.getXReg .X5).toBitVec.toNat = _
-    rw [hz.regs .X5 (.bin .add .W64 (.reg .X26) (.lit 6)) rfl]
+    rw [hz.regs .X5 (.bin .add .W64 (.reg .X22) (.lit 6)) rfl]
     sym_simp
-    change (st.data.regs.X26.toBitVec + 6#64).toNat = _
-    rw [B.regs.x26, BitVec.toNat_add, UInt64.toNat_toBitVec]
+    change (st.data.regs.X22.toBitVec + 6#64).toNat = _
+    rw [B.regs.x22, BitVec.toNat_add, UInt64.toNat_toBitVec]
     have hco : coords m0 = m0.regs.X2.toNat + 6 := rfl
     change (m0.regs.X2.toNat + 6) % 2 ^ 64 = _
     rw [Nat.mod_eq_of_lt (by unfold outPointCap at hn; omega : m0.regs.X2.toNat + 6 < 2 ^ 64)]
     exact hco.symm
   have wlen : WordAt z.data.dmem (oA m0) (coords m0).toUInt64 := by
     have hw := Sumcheck.Match.wordAt_write hz (r := 1) (o := 0)
-      (v := .bin .add .W64 (.reg .X26) (.lit 6)) rfl (by decide) (by decide +kernel)
-    rw [NativeRustcVm.addr_add_zero, ← hz.regs .X5 (.bin .add .W64 (.reg .X26) (.lit 6)) rfl,
+      (v := .bin .add .W64 (.reg .X22) (.lit 6)) rfl (by decide) (by decide +kernel)
+    rw [NativeRustcVm.addr_add_zero, ← hz.regs .X5 (.bin .add .W64 (.reg .X22) (.lit 6)) rfl,
       UInt64.ofBitVec_toBitVec] at hw
     have eq : z.data.regs.X5 = (coords m0).toUInt64 := by
       apply UInt64.toNat_inj.mp
@@ -199,7 +199,7 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
   have hm : Match env outS st.data :=
     match_ofMachine ⟨rfl, fun _ ↦ frame_aligned h.1 frame_le rfl, rfl, nofun, trivial⟩
       (by rw [B.body.sp]; simp [Sym.eval])
-      ⟨by change st.data.regs.X22.toBitVec = oA m0 + 0#64; rw [BitVec.add_zero, B.regs.x22], trivial⟩
+      ⟨by change st.data.regs.X23.toBitVec = oA m0 + 0#64; rw [BitVec.add_zero, B.regs.x23], trivial⟩
       trivial trivial trivial
   refine exec_at (b3_in_code.trans hp.1 (by simp [b3])) e3 hwf hpc hm fun z hz pc ↦ ?_
   have hwrites : ∀ q, Written env (after b3 outS) q →
@@ -268,17 +268,17 @@ private theorem sum_setup (hp : Placed code k) (h : KeccakOpenPre a s inst first
     · exact not_inRange_off (by omega) (by decide) (by omega) hq
     · exact slot_not h.1 frame_le hws (by omega : o + i < 448)
         ⟨_, mem_out, Nat.lt_of_lt_of_le hq (by decide : 8 ≤ outBytes)⟩
-  have hx22 : z.data.regs.X22.toBitVec = oA m0 := by
-    have hx := hz.regs .X22 (.ptr 1 0) rfl
-    change z.data.regs.X22.toBitVec = oA m0 + 0#64 at hx
+  have hx23 : z.data.regs.X23.toBitVec = oA m0 := by
+    have hx := hz.regs .X23 (.ptr 1 0) rfl
+    change z.data.regs.X23.toBitVec = oA m0 + 0#64 at hx
     exact hx.trans (BitVec.add_zero _)
   have pc' : PcOk env (.call NativeRustcVmArm.Vm.SumcheckOfSumcheckPlain.entryLabel)
       (Host.addrOf (k + b4Offset)) z := by
     rw [← b3_next, ← Nat.add_assoc]
     exact pc
   have args : SumArgs a m0 s claim z.data := ⟨hb, words, hpre, ts, wlen, x0, x1, x2, x3, x4, x5,
-    hx22, hz.regs .X23 (.ptr 1 8) rfl, (copyReg hz .X24 .X24 rfl).trans B.regs.x24,
-    (copyReg hz .X26 .X26 rfl).trans B.regs.x26, (copyReg hz .X29 .X29 rfl).trans B.regs.x29⟩
+    (copyReg hz .X22 .X22 rfl).trans B.regs.x22, hx23, (copyReg hz .X24 .X24 rfl).trans B.regs.x24,
+    hz.regs .X25 (.ptr 1 8) rfl, (copyReg hz .X29 .X29 rfl).trans B.regs.x29⟩
   exact .done _ ⟨pc', args⟩
 
 /-- Store the batched claim and point length and run the plain sumcheck. -/
@@ -288,7 +288,7 @@ theorem sum_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     Eventually (step1 Host.exe) (fun z ↦ z.pc = Host.addrOf (k + b4Offset) ∧
       SumAt a m0 (challenge s) (sumRun inst m0 claim (squeezed s) (challenge s)) z.data) st := by
   refine (sum_setup hp h hpc B).bind fun z ⟨pc, args⟩ ↦ ?_
-  obtain ⟨hb, words0, hpre, ts, wlen, x0, x1, x2, x3, x4, x5, x22, x23, x24, x26, x29⟩ := args
+  obtain ⟨hb, words0, hpre, ts, wlen, x0, x1, x2, x3, x4, x5, x22, x23, x24, x25, x29⟩ := args
   have hc := ctx h
   have ha := pre_areas h
   have hws := wsOff_of_areas ha h.1
@@ -354,9 +354,9 @@ theorem sum_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw 
     · exact slot_not h.1 frame_le hws (by omega : o + i < 448) hr
     · exact not_inRange_off (by omega) (by decide) (by omega) hr
   exact .done _ ⟨pcy, hby, words, wl, rr,
-    (congrArg UInt64.toBitVec (hsv.1 .X22 rfl)).trans x22,
-    (congrArg UInt64.toBitVec (hsv.1 .X23 rfl)).trans x23,
-    (hsv.1 .X24 rfl).trans x24, (hsv.1 .X26 rfl).trans x26, (hsv.1 .X29 rfl).trans x29⟩
+    (hsv.1 .X22 rfl).trans x22, (congrArg UInt64.toBitVec (hsv.1 .X23 rfl)).trans x23,
+    (hsv.1 .X24 rfl).trans x24, (congrArg UInt64.toBitVec (hsv.1 .X25 rfl)).trans x25,
+    (hsv.1 .X29 rfl).trans x29⟩
 
 /-- Reject `None` from either transcript call, or continue with all three sumcheck limbs. -/
 theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim iw m0) (hrs : ReadSpec)
@@ -421,8 +421,8 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
       change (z5.data.regs.getXReg .X1).toBitVec = _
       rw [hz5.regs .X1 _ rfl]
       sym_simp
-      change z.data.regs.X22.toBitVec + 872#64 = _
-      rw [show z.data.regs.X22.toBitVec = oA m0 from (congrArg UInt64.toBitVec (copyReg hz .X22 .X22 rfl)).trans B.x22]
+      change z.data.regs.X23.toBitVec + 872#64 = _
+      rw [show z.data.regs.X23.toBitVec = oA m0 from (congrArg UInt64.toBitVec (copyReg hz .X23 .X23 rfl)).trans B.x23]
       rfl
     have x2 : z5.data.regs.X2.toNat = 64 := congrArg BitVec.toNat (hz5.regs .X2 _ rfl)
     have hmapped := subOut h (o := slicesOff) (n := 24 * 64) (by decide) (by decide)
@@ -513,11 +513,11 @@ theorem slices_run (hp : Placed code k) (h : KeccakOpenPre a s inst first claim 
         hd7.symm ▸ hslout _ _ hsl⟩, hd7.symm ▸ htout _ _ hsl, hpt, words,
         cs .X19 rfl (valueReg hz5 .X19 rfl ev.2.1) rfl, cs .X20 rfl (valueReg hz5 .X20 rfl ev.2.2) rfl,
         cs .X21 rfl (valueReg hz5 .X21 rfl ev.1) rfl, ?_, ?_, ?_, ?_⟩ ?_
-      · exact congrArg UInt64.toBitVec (cs .X22 rfl
-          ((copyReg hz5 .X22 .X22 rfl).trans (copyReg hz .X22 .X22 rfl)) rfl) |>.trans B.x22
+      · exact cs .X22 rfl ((copyReg hz5 .X22 .X22 rfl).trans ((copyReg hz .X22 .X22 rfl).trans B.x22)) rfl
       · exact congrArg UInt64.toBitVec (cs .X23 rfl
           ((copyReg hz5 .X23 .X23 rfl).trans (copyReg hz .X23 .X23 rfl)) rfl) |>.trans B.x23
-      · exact cs .X26 rfl ((copyReg hz5 .X26 .X26 rfl).trans ((copyReg hz .X26 .X26 rfl).trans B.x26)) rfl
+      · exact congrArg UInt64.toBitVec (cs .X25 rfl
+          ((copyReg hz5 .X25 .X25 rfl).trans (copyReg hz .X25 .X25 rfl)) rfl) |>.trans B.x25
       · exact cs .X29 rfl ((copyReg hz5 .X29 .X29 rfl).trans ((copyReg hz .X29 .X29 rfl).trans B.x29)) rfl
       · rw [runOpen_eq]
         change (sumRun inst m0 claim (squeezed s) (challenge s)).bind _ = _

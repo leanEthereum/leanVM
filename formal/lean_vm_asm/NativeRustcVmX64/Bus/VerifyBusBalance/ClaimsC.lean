@@ -83,13 +83,13 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
       show env.load 0 96 8 = reg m0 .rdx + BitVec.ofInt 64 0
       rw [load_loc F.wordBus, UInt64.toBitVec_ofBitVec, ofInt_zero64, BitVec.add_zero], trivial⟩
   refine exec_then (infix_of b37_in_code (by simp [b37]) hp) shareExtend.run hwf (fun _ _ ↦ rfl) hm fun t ht hpt ↦ ?_
-  have hw : W01 80 88 140552 140560 shareExtend.out := by decide
+  have hw : W01 80 88 144008 144016 shareExtend.out := by decide
   have hmid : Mid 80 shareExtend.out := by decide
   have hbus := pre_bus h
   have hbn : NativeRustcVm.NoWrap (reg m0 .rdx) busBytes := hbus.2.1
   have dstOff : Apart dest (8 + 24 * 67) (stackBelow m0 NN) (NN + 8) := by
-    have hn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by simpa only [NativeRustcVm.NoWrap, busBytes_eq] using hbn
-    have e : dest.toNat = (reg m0 .rdx).toNat + 140552 := by
+    have hn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by simpa only [NativeRustcVm.NoWrap, busBytes_eq] using hbn
+    have e : dest.toNat = (reg m0 .rdx).toNat + 144008 := by
       unfold dest
       rw [busBytecodePointOff_eq, toNat_off (by omega)]
     exact NativeRustcVm.Apart.mono hbus.2.2.2.2.1 (by rw [e]; omega)
@@ -123,8 +123,8 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
       NativeRustcVmX64.Arrays.eval_load, load_loc F.wordBus, UInt64.toBitVec_ofBitVec,
       NativeRustcVmX64.Arrays.eval_lit, ← busBytecodePointOff_eq]
   have hzero : WordAt t.data.dmem dest 0 := by
-    rw [show dest = off (reg m0 .rdx) 140552 from congrArg (off (reg m0 .rdx)) busBytecodePointOff_eq]
-    exact wordAt_write ht (r := 1) (o := 140552) (v := .lit 0) rfl
+    rw [show dest = off (reg m0 .rdx) 144008 from congrArg (off (reg m0 .rdx)) busBytecodePointOff_eq]
+    exact wordAt_write ht (r := 1) (o := 144008) (v := .lit 0) rfl
       (by rw [busBytes_eq]; decide) (by decide)
   have hpt' : EWsAt t.data.dmem (loc m0 272) bp.toList :=
     NativeRustcVm.Tables.EWsAt.of_same hpAt
@@ -133,7 +133,7 @@ private theorem extendByte (hp : Placed code k) (h : VerifyBusBalancePre a s0 L 
   have he : 7120 - 80 + bufEWExtendStack ≤ NN := le_ext
   have hdestN : NativeRustcVm.NoWrap dest (8 + 24 * 67) := by
     unfold dest NativeRustcVm.NoWrap
-    have hn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by simpa only [NativeRustcVm.NoWrap, busBytes_eq] using hbn
+    have hn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by simpa only [NativeRustcVm.NoWrap, busBytes_eq] using hbn
     rw [busBytecodePointOff_eq, toNat_off (by omega)]
     omega
   refine callF h (c := 80) (Nc := bufEWExtendStack) (lo := 0) (len := 0) (by decide) he (by decide)

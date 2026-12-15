@@ -68,20 +68,20 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Arra
       NativeRustcVm.InRange (reg m0 .rdx) busBytecodePointOff q ∨
       NativeRustcVm.InRange (off (reg m0 .rdx) busScratchOff) formBufBytes q) : BcAt m0 bp bv d' := by
   have hbus := pre_bus h
-  have hn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by
+  have hn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by
     rw [← busBytes_eq]
     exact hbus.2.1
-  have hsAddr : (off (reg m0 .rdx) busScratchOff).toNat = (reg m0 .rdx).toNat + 142192 := by
+  have hsAddr : (off (reg m0 .rdx) busScratchOff).toNat = (reg m0 .rdx).toNat + 145648 := by
     rw [busScratchOff_eq, toNat_off (by omega)]
   have hsWrap : NativeRustcVm.NoWrap (off (reg m0 .rdx) busScratchOff) formBufBytes := by
     unfold NativeRustcVm.NoWrap
-    rw [hsAddr, show formBufBytes = 7720 from by decide]
+    rw [hsAddr, show formBufBytes = 7912 from by decide]
     omega
   have hpWrap : NativeRustcVm.NoWrap (reg m0 .rdx) busBytecodePointOff := by
     unfold NativeRustcVm.NoWrap
     rw [busBytecodePointOff_eq]
     omega
-  have hS : ∀ o n, 140552 ≤ o → o + n ≤ 142192 → Same d d' (off (reg m0 .rdx) o) n :=
+  have hS : ∀ o n, 144008 ≤ o → o + n ≤ 145648 → Same d d' (off (reg m0 .rdx) o) n :=
     fun o n ho hon ↦ Same.of_sameOutside hs fun j hj hq ↦ by
       rw [off_add] at hq
       rcases hX _ hq with hq | hq | hq
@@ -92,8 +92,8 @@ theorem BcAt.keep (h : VerifyBusBalancePre a s0 L m0) {d d' : Mem 64} {bp : Arra
         omega
       · rw [inRange_toNat hsWrap, hsAddr, toNat_off (by omega)] at hq
         omega
-  have hp := hS 140552 1616 (by omega) (by omega)
-  have hv := hS 142168 24 (by omega) (by omega)
+  have hp := hS 144008 1616 (by omega) (by omega)
+  have hv := hS 145624 24 (by omega) (by omega)
   rw [← busBytecodePointOff_eq] at hp
   rw [← busBytecodeValueOff_eq] at hv
   exact ⟨NativeRustcVm.Layout.BufEWAt.of_same hb.point hp (by decide),
@@ -150,11 +150,11 @@ theorem notLocalIv (h : VerifyBusBalancePre a s0 L m0) {o n : Nat} {ivs : List (
   exact loc_notIn (pre_stack h) (by omega) (by omega) (inIv_apart hap hj)
 
 /-- The bus apart from a range of the frame. -/
-theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 149912)
+theorem bus_notLoc (h : VerifyBusBalancePre a s0 L m0) {o n j l : Nat} (hon : o + n ≤ 153560)
     (hjl : j + l ≤ 7120) {q : BitVec 64} (hq : NativeRustcVm.InRange (off (reg m0 .rdx) o) n q) :
     ¬ NativeRustcVm.InRange (loc m0 j) l q := by
   have hbus := pre_bus h
-  have hbnw : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by
+  have hbnw : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by
     rw [← busBytes_eq]
     exact hbus.2.1
   rcases Nat.eq_zero_or_pos n with h0 | h0

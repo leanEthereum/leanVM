@@ -20,18 +20,18 @@ def ptI (heights : Array Nat) (m0 : MachineData) (i : Nat) : Array EW :=
 structure PointDone [Labels] (a : NativeRustcVm.Region) (heights : Array Nat) (m0 : MachineData)
     (i : Nat) (acc : Acc) (xs : Array EW) (s' : TState) (w : EW) (d : MachineData) : Prop where
   bd : Bd m0 384 N slots (outs m0) 8 d
-  fw : FW m0 d (formsW m0 i acc.2.1)
+  fw : FW m0 d (tailW m0 i acc.2.1)
   it : It a m0 i acc.2.2 xs s' d
   pt : NativeRustcVm.BufEWAt d.dmem (evi m0 i) 30 (ptI heights m0 i).toList
-  rbx : reg d .rbx = hA m0 + BitVec.ofNat 64 (8 * i)
-  r15 : reg d .r15 = evi m0 i
-  r12 : reg d .r12 = BitVec.ofNat 64 (23160 * i)
+  r12 : reg d .r12 = hA m0 + BitVec.ofNat 64 (8 * i)
+  r14 : reg d .r14 = evi m0 i
+  rbx : reg d .rbx = wA m0 + BitVec.ofNat 64 (24 * i)
   r13 : reg d .r13 = w.c0.toBitVec
   rbp : reg d .rbp = w.c1.toBitVec
-  r14 : reg d .r14 = w.c2.toBitVec
+  r15 : reg d .r15 = w.c2.toBitVec
 
-def ptLenS : Sym := .ite (.not (.cmp .ult .W64 (.load 1 0 8) (.load 0 88 8)))
-  (.load 0 88 8) (.load 1 0 8)
+def ptLenS : Sym := .ite (.not (.cmp .ult .W64 (.load 1 0 8) (.load 0 104 8)))
+  (.load 0 104 8) (.load 1 0 8)
 
 end
 
@@ -76,16 +76,12 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   let ra := (Host.addrOf (k + b11Offset + b11.length)).toBitVec
   let env := E m0 d [(hA m0 + BitVec.ofNat 64 (8 * i), 8), (evi m0 i, 8)] ra
   have hwf : env.WF := wf_pt h hi H.bd.fr.kept
-  have w48 : (Sym.load 0 48 8).eval env = hA m0 + BitVec.ofNat 64 (8 * i) :=
-    ld0 (H.fw (48, .ofBitVec (hA m0 + BitVec.ofNat 64 (8 * i))) (by simp [consW, loopW, baseW, walks]))
-  have w136 : (Sym.load 0 136 8).eval env = evi m0 i :=
-    ld0 (H.fw (136, .ofBitVec (evi m0 i)) (by simp [saveEval]))
   have hm : Match env ptS d :=
     match_body H.bd (rest := [(hA m0 + BitVec.ofNat 64 (8 * i), 8), (evi m0 i, 8)])
-      (ret := ra) (sizes := [392, 8, 8]) (aliases := [(.load 0 48 8, 1, 0), (.load 0 136 8, 2, 0)])
+      (ret := ra) (sizes := [392, 8, 8]) (aliases := [(.reg .r12, 1, 0), (.reg .r14, 2, 0)])
       ⟨rfl, rfl, rfl, trivial⟩
-      ⟨by change (Sym.load 0 48 8).eval env = _ + 0#64; rw [BitVec.add_zero]; exact w48,
-        by change (Sym.load 0 136 8).eval env = _ + 0#64; rw [BitVec.add_zero]; exact w136, trivial⟩
+      ⟨by change reg d .r12 = _ + 0#64; rw [BitVec.add_zero]; exact H.r12,
+        by change reg d .r14 = _ + 0#64; rw [BitVec.add_zero]; exact H.r14, trivial⟩
   refine exec_then (infix_of b11_in_code (by simp [b11]) hp) exit_b11 hwf (fun _ _ ↦ rfl) hm
     fun st1 hm1 hpc1 ↦ ?_
   have mid1 : MidOk 384 0 slots S11 = true := by decide +kernel
@@ -103,21 +99,22 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hs1 := same_block hwf hm1 (writesIn_of_mid mid1) (belowRet_of_mid mid1) W1 hR2
   have it1 := H.it.step h hi (hm1.kept hwf) hs1 fun q hq ↦ hq.elim (fun h' ↦ .inl (fr_stack h h'))
     fun h' ↦ .inr (inRange_mono h' (by omega))
-  have fw1 := fw_block hwf hm1 (writesIn_of_mid mid1)
-    (by simp [formsW, consW, loopW, baseW, cws, walks, saveTab, saveCounts, saveEval, ewW]) (by change missO S11 [40, 64, 72, 80, 88, 96, 48, 56, 144, 152, 160, 104, 128, 112, 120, 136] = true; decide +kernel) H.fw
+  have fw1 := fw_block hwf hm1 (writesIn_of_mid mid1) (L := tailW m0 i acc.2.1)
+    (offs_of (P := fun o ↦ o + 8 ≤ 392) rfl)
+    (by change missO S11 [40, 80, 88, 96, 104, 112, 56, 64, 72, 144, 152, 160, 128, 136, 120, 48] = true; decide +kernel) H.fw
   have rg : ∀ {r : Reg64} {v : Sym}, S11.reg r = some v → reg st1.data r = v.eval env :=
     fun hv ↦ hm1.regs _ _ hv
-  have erdi : reg st1.data .rdi = evi m0 i := (rg (r := .rdi) (v := .load 0 136 8) rfl).trans w136
-  have ersi : reg st1.data .rsi = reg m0 .r8 := (rg (r := .rsi) (v := .load 0 80 8) rfl).trans
-    (ld0 (H.fw (80, .ofBitVec (reg m0 .r8)) (by simp [consW, loopW, baseW, cws])))
+  have erdi : reg st1.data .rdi = evi m0 i := (rg (r := .rdi) (v := .reg .r14) rfl).trans H.r14
+  have ersi : reg st1.data .rsi = reg m0 .r8 := (rg (r := .rsi) (v := .load 0 96 8) rfl).trans
+    (ld0 (H.fw (96, .ofBitVec (reg m0 .r8)) (by simp [loopW, baseW, cws])))
   have ehgt : (Sym.load 1 0 8).eval env = BitVec.ofNat 64 (heights.getD i 0) := by
     change env.load 1 0 8 = _
     rw [load_eq_wordOf]
     change (wordOf d.dmem (hA m0 + BitVec.ofNat 64 (8 * i) + BitVec.ofNat 64 0)).toBitVec = _
     rw [NativeRustcVm.addr_add_zero, NativeRustcVm.wordOf_of_wordAt hw8]
     rfl
-  have elen : (Sym.load 0 88 8).eval env = reg m0 .r9 :=
-    ld0 (H.fw (88, .ofBitVec (reg m0 .r9)) (by simp [consW, loopW, baseW, cws]))
+  have elen : (Sym.load 0 104 8).eval env = reg m0 .r9 :=
+    ld0 (H.fw (104, .ofBitVec (reg m0 .r9)) (by simp [loopW, baseW, cws]))
   have hmin : (reg st1.data .rdx).toNat = min (heights.getD i 0) (reg m0 .r9).toNat := by
     rw [rg (r := .rdx) (v := ptLenS) rfl, ptLenS, eval_ite, eval_not, eval_ult, ehgt, elen,
       toNat_bv (by omega)]
@@ -139,10 +136,10 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
   have hap : NativeRustcVm.Apart (evi m0 i) (8 + 24 * 30) (reg m0 .r8)
       (24 * min (heights.getD i 0) (reg m0 .r9).toNat) :=
     apart_sub (ev_noWrap h) (Apart.symm' (hpt.2.2 ⟨ev m0, tableEvalsBytes⟩ (by simp [wsL])))
-      (show 3808 * i + (8 + 24 * 30) ≤ tableEvalsBytes by
+      (show 4024 * i + (8 + 24 * 30) ≤ tableEvalsBytes by
         rw [tableEvals_size_eq]; omega)
   have hb1' : Bd m0 384 N slots (outs m0) 0 st1.data := hb1
-  have hsub : 8 + 24 * 30 ≤ 3808 := by omega
+  have hsub : 8 + 24 * 30 ≤ 4024 := by omega
   have hpre : BufEWExtendPre 30 st1.data := by
     unfold BufEWExtendPre
     rw [erdi, ersi, hmin, NativeRustcVm.wordOf_of_wordAt hz]
@@ -168,8 +165,7 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
       (fun q ↦ NativeRustcVm.InRange (evi m0 i) (8 + 24 * 30) q ∨
         NativeRustcVm.InRange (stackBelow st1.data bufEWExtendStack) bufEWExtendStack q) := q1
   have hb2 := call_bd h hb1' hle q2 hrsp2 q1' hRo
-  have fw2 := fw_callO h hb1' hle q1' hRo
-    (by simp [formsW, consW, loopW, baseW, cws, walks, saveTab, saveCounts, saveEval, ewW]) fw1
+  have fw2 := fw_callO h hb1' hle q1' hRo (offs_of (P := fun o ↦ 8 ≤ o ∧ o + 8 ≤ 392) rfl) fw1
   have it2 := It.step h hi it1 q2.2 q1' fun q hq ↦
     hq.elim (fun hq ↦ .inr hq) (fun hq ↦ .inl (callee_stack h hb1' hle hq))
   have hbuf' : NativeRustcVm.BufEWAt st2.data.dmem (evi m0 i) 30 (ptI heights m0 i).toList := by
@@ -207,12 +203,12 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (cont st3.data ⟨hb3, FW.of_dmem hd3 fw2, ?_, by rw [hd3]; exact hbuf', ?_, ?_, ?_, ?_, ?_, ?_⟩)
   · exact ⟨by rw [hd3]; exact it2.ts, by rw [hd3]; exact it2.vals,
       fun j hj ↦ by rw [hd3]; exact it2.evs j hj, it2.osz⟩
-  · rw [kr .rbx (by simp), rg (r := .rbx) (v := .load 0 48 8) rfl]; exact w48
-  · rw [kr .r15 (by simp), rg (r := .r15) (v := .load 0 136 8) rfl]; exact w136
   · rw [kr .r12 (by simp), rg (r := .r12) (v := .reg .r12) rfl]; exact H.r12
+  · rw [kr .r14 (by simp), rg (r := .r14) (v := .reg .r14) rfl]; exact H.r14
+  · rw [kr .rbx (by simp), rg (r := .rbx) (v := .reg .rbx) rfl]; exact H.rbx
   · rw [kr .r13 (by simp), rg (r := .r13) (v := .load 0 16 8) rfl]; exact ld0 c0
   · rw [kr .rbp (by simp), rg (r := .rbp) (v := .load 0 24 8) rfl]; exact ld0 c1
-  · rw [kr .r14 (by simp), rg (r := .r14) (v := .load 0 32 8) rfl]; exact ld0 c2
+  · rw [kr .r15 (by simp), rg (r := .r15) (v := .load 0 32 8) rfl]; exact ld0 c2
 
 end
 

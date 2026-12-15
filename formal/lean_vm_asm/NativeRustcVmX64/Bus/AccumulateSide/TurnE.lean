@@ -95,7 +95,7 @@ theorem turnE (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (fun _ _ ↦ rfl) hd.fr hd.same hd.hd (by decide) hwf' hd.mt_frame (by decide) (by decide)
     (D' := DPadded) (by decide) (by decide +kernel) fun st' ht hpc' hd' _ ↦ ?_
   let g := fmA L rows bl m0 j
-  have hlen : g.size ≤ 241 := hfb'.len_le
+  have hlen : g.size ≤ 247 := hfb'.len_le
   have e0 : reg st'.data .rdi = localAt m0 24 := ht.regs .rdi _ rfl
   have e1 : reg st'.data .rsi = off (reg m0 .rdx) 8 :=
     (ht.regs .rsi _ rfl).trans (hd.hd.reg (r := .r12) (i := 8) (by decide))

@@ -23,7 +23,7 @@ def loadCommittedPair := (b1.drop 2).take 1
 def loadClaimLast := (b1.drop 3).take 4
 def loadCommittedLast := b1.drop 7
 
-def outS : SState := init [(448, true), (8, false)] (.ptr 0 0) [(.X22, .ptr 1 0)]
+def outS : SState := init [(448, true), (8, false)] (.ptr 0 0) [(.X23, .ptr 1 0)]
 
 def claimS (o : Nat) : SState :=
   init [(448, true), (1144, false)] (.ptr 0 0) [] [] [] [(.load 0 o 8, (1, 0))]

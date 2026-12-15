@@ -39,7 +39,7 @@ abbrev slotOff (m0 : MachineData) (o : Nat) : Nat := formBufBytes * (3 * o + m0.
 theorem slot_within (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :
     slotOff m0 o + formBufBytes ≤ formsBytes := by
   have hs := h.side
-  rw [slotOff, formsBytes, nTables_eq_six, show formBufBytes = 7720 by decide]
+  rw [slotOff, formsBytes, nTables_eq_six, show formBufBytes = 7912 by decide]
   omega
 
 theorem slot_ok (h : Pre L rows bl Fm SL m0) {o : Nat} (ho : o < 6) :

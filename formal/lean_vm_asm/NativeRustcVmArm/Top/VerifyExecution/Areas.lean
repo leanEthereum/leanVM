@@ -37,15 +37,15 @@ private def keccakItems : List Item :=
   [.keccakRC, .rmfeProject, .keccakRho, .rmfeEmbed, .yInv, .keccakOutputWindows, .keccakInputWindows]
 
 private abbrev keccakRead (a : Region) (m : MachineData) : List Region :=
-  [a, ⟨off m.regs.X4.toBitVec 155616, 22848⟩] ++ keccakItems.map itemRegion
+  [a, ⟨off m.regs.X4.toBitVec 159480, 24144⟩] ++ keccakItems.map itemRegion
 
 private abbrev keccakWritten (m : MachineData) : List Region :=
   let w := m.regs.X4.toBitVec
-  [⟨m.regs.X0.toBitVec, 728⟩, ⟨off w 366320, 168960⟩, ⟨off w 323112, 2408⟩]
+  [⟨m.regs.X0.toBitVec, 728⟩, ⟨off w 371480, 168960⟩, ⟨off w 328272, 2408⟩]
 
 private theorem keccakRead_eq (a : Region) (m : MachineData) :
     keccakRead a m =
-      [a, ⟨off m.regs.X4.toBitVec 155616, NativeRustcVm.Tables.tableEvalsBytes⟩,
+      [a, ⟨off m.regs.X4.toBitVec 159480, NativeRustcVm.Tables.tableEvalsBytes⟩,
         rcRegion, projectRegion, rhoRegion, embedRegion, yInvRegion,
         outputWindowsRegion, inputWindowsRegion] := by
   have hRC : itemRegion .keccakRC = rcRegion := by
@@ -81,10 +81,10 @@ private theorem keccakMapped (h : At m0 st) (g : Geo a m0) {s : TState}
     List.mem_nil_iff, or_false] at hr
   rcases hr with (rfl | rfl | rfl) | ((rfl | rfl) | hr)
   · exact hts.footprint.1
-  · exact h.readable g (o := 366320) (n := 168960) (by omega) (by omega)
-  · exact h.readable g (o := 323112) (n := 2408) (by omega) (by omega)
+  · exact h.readable g (o := 371480) (n := 168960) (by omega) (by omega)
+  · exact h.readable g (o := 328272) (n := 2408) (by omega) (by omega)
   · exact hts.footprint.2.1
-  · exact h.readable g (o := 155616) (n := 22848) (by omega) (by omega)
+  · exact h.readable g (o := 159480) (n := 24144) (by omega) (by omega)
   · obtain ⟨it, -, rfl⟩ := List.mem_map.mp hr
     exact ⟨(hR.bytesAt it).mapped, hR.noWrap it⟩
 
@@ -99,7 +99,7 @@ private theorem keccakWriteApart (h : At m0 st) (g : Geo a m0) {N : Nat} (hN : N
     g.apartW (by decide) (by decide) (by decide)⟩
 
 private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
-    (ha : Ap x n a.addr a.size) (he : Ap x n (off m0.regs.X4.toBitVec 155616) 22848)
+    (ha : Ap x n a.addr a.size) (he : Ap x n (off m0.regs.X4.toBitVec 159480) 24144)
     (hc : RodataApart x n) : ∀ r ∈ keccakRead a m0, Ap x n r.addr r.size := by
   intro r hm
   simp only [keccakRead, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hm
@@ -110,7 +110,7 @@ private theorem apartKeccakReads {x : BitVec 64} {n : Nat}
     exact hc it
 
 private theorem keccakWorkReadApart (g : Geo a m0) {o n : Nat}
-    (ho : o < 801568) (hn : o + n ≤ 801568) (he : o + n ≤ 155616 ∨ 178464 ≤ o) :
+    (ho : o < 801568) (hn : o + n ≤ 801568) (he : o + n ≤ 159480 ∨ 183624 ≤ o) :
     ∀ r ∈ keccakRead a m0, Ap (off m0.regs.X4.toBitVec o) n r.addr r.size :=
   apartKeccakReads (g.apartWA ho hn) (g.apartW ho (by omega) he) (g.rodataApart ho hn)
 
@@ -122,12 +122,12 @@ private theorem keccakReadApart (h : At m0 st) (g : Geo a m0) {s : TState}
   simp only [keccakWritten, List.mem_cons, List.mem_nil_iff, or_false, stackRegion] at hx
   rcases hx with rfl | rfl | rfl | rfl
   · exact apartKeccakReads (h.tstateOk g hN).2.1.symm
-      (h.offStack g (o := 155616) (n := 22848) (by omega) (by omega) hN).symm
+      (h.offStack g (o := 159480) (n := 24144) (by omega) (by omega) hN).symm
       (fun it ↦ ((h.rodataAt g hN).apart it).symm)
   · exact apartKeccakReads hts.footprint.2.2
-      (g.apartWT (o := 155616) (n := 22848) (by omega) (by omega)).symm g.rt
-  · exact keccakWorkReadApart g (o := 366320) (n := 168960) (by omega) (by omega) (by omega)
-  · exact keccakWorkReadApart g (o := 323112) (n := 2408) (by omega) (by omega) (by omega)
+      (g.apartWT (o := 159480) (n := 24144) (by omega) (by omega)).symm g.rt
+  · exact keccakWorkReadApart g (o := 371480) (n := 168960) (by omega) (by omega) (by omega)
+  · exact keccakWorkReadApart g (o := 328272) (n := 2408) (by omega) (by omega) (by omega)
 
 /-- The scratch area and Keccak output are distinct outputs, separated from
 the proof, evaluations and constants. -/
@@ -135,9 +135,9 @@ theorem At.keccakAreas (h : At m0 st) (g : Geo a m0) {s : TState}
     (hts : TStateAt st.dmem m0.regs.X0.toBitVec a s) {N : Nat} (hN : N ≤ 17984) :
     NativeRustcVmArm.Areas st N
       [⟨m0.regs.X0.toBitVec, tstateBytes⟩,
-        ⟨off m0.regs.X4.toBitVec 366320, NativeRustcVm.KeccakGkr.scratchBytes⟩,
-        ⟨off m0.regs.X4.toBitVec 323112, NativeRustcVm.KeccakGkr.outBytes⟩]
-      [a, ⟨off m0.regs.X4.toBitVec 155616, NativeRustcVm.Tables.tableEvalsBytes⟩,
+        ⟨off m0.regs.X4.toBitVec 371480, NativeRustcVm.KeccakGkr.scratchBytes⟩,
+        ⟨off m0.regs.X4.toBitVec 328272, NativeRustcVm.KeccakGkr.outBytes⟩]
+      [a, ⟨off m0.regs.X4.toBitVec 159480, NativeRustcVm.Tables.tableEvalsBytes⟩,
         rcRegion, projectRegion, rhoRegion, embedRegion, yInvRegion,
         outputWindowsRegion, inputWindowsRegion] := by
   rw [← keccakRead_eq a m0]

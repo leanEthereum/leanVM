@@ -16,10 +16,10 @@ open NativeRustcVmX64.Transcript NativeRustcVmX64.Bus
 @[expose] public section
 
 /-- The first side initializes the form counts through R13. -/
-def sideInitS : SState := init [7128, 149912] [(.rsp, .ptr 0 88), (.r13, .ptr 1 0)]
+def sideInitS : SState := init [7128, 153560] [(.rsp, .ptr 0 88), (.r13, .ptr 1 0)]
 
 /-- The final output blocks load the bus pointer out of the saved slot. -/
-def sideBusS : SState := init [7128, 149912] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
+def sideBusS : SState := init [7128, 153560] [(.rsp, .ptr 0 88)] (aliases := [(.load 0 96 8, 1, 0)])
 
 /-- Byte ranges of the persistent side inputs in the local frame. -/
 abbrev sideIv : List (Nat × Nat) := [(88, 104), (184, 192), (224, 272), (2000, 2168), (2240, 7072)]
@@ -55,7 +55,7 @@ abbrev countWords : List (Nat × Sym) :=
     (56, .label (NativeRustcVmX64.itemLabel .zero)), (64, .load 0 88 8), (72, .load 0 184 8), (80, .ptr 0 2288)]
 
 abbrev totalsWords : List (Nat × Sym) :=
-  totalCopy 140480 1880 ++ totalCopy 140504 1904 ++ totalCopy 140528 1928
+  totalCopy 143936 1880 ++ totalCopy 143960 1904 ++ totalCopy 143984 1928
 end
 
 set_option Elab.async false
@@ -77,10 +77,10 @@ public section
 theorem exit_b42 : exec b42 sideInitS = some (after b42 sideInitS, .call NativeRustcVmX64.Vm.Fingerprints.entryLabel) :=
   run_b42.trans (by rw [after_eq run_b42])
 
-theorem ok_b42 : Mid 48 (after b42 sideInitS) ∧ W01 48 184 0 138960 (after b42 sideInitS) ∧
+theorem ok_b42 : Mid 48 (after b42 sideInitS) ∧ W01 48 184 0 142416 (after b42 sideInitS) ∧
     MissIv sideIv (after b42 sideInitS) ∧
     Wrote 0 (fargWords ++ pushConstWords ++ [(104, .reg .rax)]) (after b42 sideInitS) ∧
-    Wrote 1 ((List.range 18).map fun i ↦ (7720 * i, .lit 0)) (after b42 sideInitS) := by
+    Wrote 1 ((List.range 18).map fun i ↦ (7912 * i, .lit 0)) (after b42 sideInitS) := by
   decide +kernel
 
 theorem exit_b43 : exec b43 (fS 56) =
@@ -133,9 +133,9 @@ theorem exit_b50 : exec b50 sideBusS =
     some (after b50 sideBusS, .call NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) :=
   run_b50.trans (by rw [after_eq run_b50])
 
-theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 1952 138960 138968 (after b50 sideBusS) ∧
+theorem ok_b50 : Mid 80 (after b50 sideBusS) ∧ W01 80 1952 142416 142424 (after b50 sideBusS) ∧
     MissIv (sideIv ++ [(1880, 1928)]) (after b50 sideBusS) ∧
-    Wrote 0 (totalCopy 1928 120) (after b50 sideBusS) ∧ Wrote 1 [(138960, .lit 0)] (after b50 sideBusS) := by
+    Wrote 0 (totalCopy 1928 120) (after b50 sideBusS) ∧ Wrote 1 [(142416, .lit 0)] (after b50 sideBusS) := by
   decide +kernel
 
 theorem exit_b51 : exec b51 (fS 88) = some (after b51 (fS 88), .cond alZ lF) :=
@@ -146,7 +146,7 @@ theorem ok_b51 : TestOk (after b51 (fS 88)) := by decide +kernel
 theorem exit_b52 : exec b52 sideBusS = some (after b52 sideBusS, .jump label_24) :=
   run_b52.trans (by rw [after_eq run_b52])
 
-theorem ok_b52 : Mid 88 (after b52 sideBusS) ∧ W01 0 0 140480 140552 (after b52 sideBusS) ∧
+theorem ok_b52 : Mid 88 (after b52 sideBusS) ∧ W01 0 0 143936 144008 (after b52 sideBusS) ∧
     Wrote 1 totalsWords (after b52 sideBusS) := by decide +kernel
 
 end

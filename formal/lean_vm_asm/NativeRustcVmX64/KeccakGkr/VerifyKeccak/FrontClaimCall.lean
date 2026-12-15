@@ -93,10 +93,10 @@ private theorem claim_keep_local {c : MachineData} {j n : Nat}
 private theorem claim_keep_input {c : MachineData}
     (g : CallGeometry (s := s) m c a inst values firstClaimStack 16)
     (hw : Writes c d' firstClaimStack (claimWrites m)) :
-    Same c.dmem d'.dmem (off (keccakScratch m) inputWeightsOff) 504 := by
-  have hi := scratchWithin g.outer (i := inputWeightsOff) (k := 504) (by decide +kernel) (by decide +kernel)
+    Same c.dmem d'.dmem (off (keccakScratch m) inputWeightsOff) (24 * keccakInputWords) := by
+  have hi := scratchWithin g.outer (i := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel) (by decide +kernel)
   have hA := within_apart (within_self (stackRegion c firstClaimStack)) hi (extStack g (.inl scratch_mem))
-  refine callSame g (r := scratchSlice m inputWeightsOff 504) hw (within_ok hi (extOk g (.inl scratch_mem))).2
+  refine callSame g (r := scratchSlice m inputWeightsOff (24 * keccakInputWords)) hw (within_ok hi (extOk g (.inl scratch_mem))).2
     (Apart.symm' hA) ?_
   intro r hr
   simp only [claimWrites, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -106,7 +106,7 @@ private theorem claim_keep_input {c : MachineData}
         (localOuterApart g.outer (by decide) (by decide) (.inl scratch_mem)))⟩
   · exact ⟨(within_ok firstWithin (extOk g (.inl scratch_mem))).2,
       by simpa only [scratchSlice, NativeRustcVm.Transcript.off_zero] using
-        scratchApart g.outer (i := inputWeightsOff) (j := 0) (k := 504) (l := weightsBytes)
+        scratchApart g.outer (i := inputWeightsOff) (j := 0) (k := 24 * keccakInputWords) (l := weightsBytes)
           (by decide +kernel) (by decide) (by decide +kernel)⟩
 
 set_option maxHeartbeats 800000 in
@@ -178,8 +178,8 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
       NativeRustcVm.Tables.EWsAt.of_same hI (front_read hpre hb hi) (by rw [Array.length_toList]; rfl),
       hl, NativeRustcVm.Tables.EWsAt.of_same hseg (block_local_same hwf hm (by decide +kernel)
         (j := segmentOff) (n := 24) (by decide) (by decide +kernel)) (by rw [Array.length_toList, hl]; decide),
-      h.outLen, NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hS.sub (o := wordEqOff) (k := 840) (by decide +kernel))
-        (by rw [Array.length_toList, h.outLen]; decide), hAreas, hGot⟩
+      h.outLen, NativeRustcVm.Tables.EWsAt.of_same h.outWeights (hS.sub (o := wordEqOff) (k := 24 * keccakOutputWords) (by decide +kernel))
+        (by rw [Array.length_toList, h.outLen]), hAreas, hGot⟩
   have hcomm : firstCommitted st.data = committed := by
     unfold firstCommitted
     rw [h0]
@@ -219,8 +219,8 @@ theorem first_call (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
     ((setup_local hpre.1 hs (o := inputValueOff) (k := 24) (by decide) (by decide)).trans
       (claim_keep_local g hW (by decide) (by decide) (by decide))) le_rfl
   have hIw := NativeRustcVm.Tables.EWsAt.of_same h.inWeights
-    ((hS.sub (o := inputWeightsOff) (k := 504) (by decide +kernel)).trans (claim_keep_input g hW))
-    (by rw [Array.length_toList, h.inLen]; decide)
+    ((hS.sub (o := inputWeightsOff) (k := 24 * keccakInputWords) (by decide +kernel)).trans (claim_keep_input g hW))
+    (by rw [Array.length_toList, h.inLen])
   let E' := frontEnv m fin.data []
   have hwf' : E'.WF := fr_wf0 hf hpre.1 frame_le
   have hm' : Match E' firstReturnS fin.data := match_ofMachine ⟨rfl, trivial⟩

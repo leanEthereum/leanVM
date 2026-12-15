@@ -14,7 +14,7 @@ open NativeRustcArm NativeRustcArm.Sym NativeRustcVmArm.Vm.VerifyBusBalance
 
 abbrev localS : SState := init [(7120, true)] (.ptr 0 0)
 abbrev claimS : SState := init [(7120, true), (144648, false)] (.ptr 0 0) [(.X24, .ptr 1 0)]
-abbrev busS : SState := init [(7120, true), (149912, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
+abbrev busS : SState := init [(7120, true), (153560, false)] (.ptr 0 0) [(.X19, .ptr 1 0)]
 
 end
 

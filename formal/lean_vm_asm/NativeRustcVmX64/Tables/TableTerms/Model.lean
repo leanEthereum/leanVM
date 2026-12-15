@@ -10,7 +10,7 @@ public import NativeRustcVm.Sumcheck.RoundPoly
 # `table_terms`: the model's side
 
 `TABLES` as words (`tablesWords`, five per table: opcode, width, constraint count, padding span),
-each table's words the model's (`tw_opcode`, `tw_width`, `tw_nc`); the widths at most `128`; the
+each table's words the model's (`tw_opcode`, `tw_width`, `tw_nc`); the widths at most `137`; the
 constraint cursor before table `i` (`cursorAt i`) with the table's constraints at most `2`;
 `constraintsW` of at most two elements; the fold over the first `i + 1` rows from the first `i`
 (`foldlM_take_succ`); the elements a slice's prefix and sub-slice read (`ewsOf_take`,
@@ -65,7 +65,7 @@ theorem tw_nc {i : Nat} (hi : i < 6) :
   rw [tb_eq]
   interval_cases i <;> decide
 
-theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 128 := by
+theorem width_le {i : Nat} (hi : i < 6) : (tb i).width ≤ 137 := by
   rw [NativeVm.Math.Tables.tablesW_width hi]
   interval_cases i <;> decide
 

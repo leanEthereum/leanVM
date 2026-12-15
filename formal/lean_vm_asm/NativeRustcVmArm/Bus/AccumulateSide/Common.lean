@@ -103,7 +103,7 @@ theorem ee_eq : eqEvalFnStack = 736 := by decide
     if n.toNat < f.toNat then n else f
   | 20 => m0.regs.X6 + 32
   | 21 => m0.regs.X6 + 80
-  | 22 => m0.regs.X3 * 7720 + m0.regs.X1
+  | 22 => m0.regs.X3 * 7912 + m0.regs.X1
   | 23 => m0.regs.X2 + 8
   | _ => 0
 

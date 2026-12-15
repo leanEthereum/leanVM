@@ -144,12 +144,12 @@ private theorem outputsAfterIndex {s : TState} {res : BusResultW} {st d' : Machi
 private theorem keepBytecodePoint {d d' : Mem 64} {bp : Array EW}
     (h : VerifyBusBalancePre a s0 L m0)
     (hb : NativeRustcVm.BufEWAt d (off (reg m0 .rdx) busBytecodePointOff) bytecodePointCap bp.toList)
-    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 142168) 24 q)) :
+    (hs : NativeRustcVm.SameOutside d d' (fun q ↦ NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 145624) 24 q)) :
     NativeRustcVm.BufEWAt d' (off (reg m0 .rdx) busBytecodePointOff) bytecodePointCap bp.toList := by
   have hbus := pre_bus h
-  have hbn : (reg m0 .rdx).toNat + 149912 ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hbus.2.1
-  have hV : (off (reg m0 .rdx) 142168).toNat = (reg m0 .rdx).toNat + 142168 := toNat_off (by omega)
-  have hVn : NativeRustcVm.NoWrap (off (reg m0 .rdx) 142168) 24 := by
+  have hbn : (reg m0 .rdx).toNat + 153560 ≤ 2 ^ 64 := by rw [← busBytes_eq]; exact hbus.2.1
+  have hV : (off (reg m0 .rdx) 145624).toNat = (reg m0 .rdx).toNat + 145624 := toNat_off (by omega)
+  have hVn : NativeRustcVm.NoWrap (off (reg m0 .rdx) 145624) 24 := by
     unfold NativeRustcVm.NoWrap
     rw [hV]
     omega
@@ -159,7 +159,7 @@ private theorem keepBytecodePoint {d d' : Mem 64} {bp : Array EW}
   rw [off_add] at hq
   rcases hq with hq | hq
   · exact NativeRustcVm.Apart.not_inRange_add hbus.2.2.2.2.1 hbus.2.1
-      (noWrap_stackBelow (pre_stack h)) (i := 140552 + j) (by rw [busBytes_eq]; omega)
+      (noWrap_stackBelow (pre_stack h)) (i := 144008 + j) (by rw [busBytes_eq]; omega)
       (inRange_mono (frame_stack (pre_stack h) hq) (by omega))
   · rw [inRange_toNat hVn, hV, toNat_off (by omega)] at hq
     omega
@@ -167,10 +167,10 @@ private theorem keepBytecodePoint {d d' : Mem 64} {bp : Array EW}
 private theorem copyBytecodeValue {d d' : MachineData} {ret : BitVec 64} {v : EW}
     (hm : Match (frameEnv m0 d 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) ret)
       (after b39 fpBusS) d') (hv : EWAt d.dmem (loc m0 1952) v)
-    (hw : Wrote 1 [(142168, .load 0 1952 8), (142176, .load 0 1960 8), (142184, .load 0 1968 8)]
+    (hw : Wrote 1 [(145624, .load 0 1952 8), (145632, .load 0 1960 8), (145640, .load 0 1968 8)]
       (after b39 fpBusS)) : EWAt d'.dmem (off (reg m0 .rdx) busBytecodeValueOff) v := by
   rw [busBytecodeValueOff_eq]
-  have hW := ewAt_of_writes hm (r := 1) (o := 142168) (sz := busBytes)
+  have hW := ewAt_of_writes hm (r := 1) (o := 145624) (sz := busBytes)
     (u := .load 0 1952 8) (v := .load 0 1960 8) (w := .load 0 1968 8) rfl
     (by rw [busBytes_eq]; decide)
     (hw.find (by decide)) (hw.find (by decide)) (hw.find (by decide))
@@ -191,7 +191,7 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
     Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b39Offset)⟩ := by
   have hS := pre_stack h
   have hbn := (pre_bus h).2.1
-  have hbcap : 142192 ≤ busBytes := by rw [busBytes_eq]; decide
+  have hbcap : 145648 ≤ busBytes := by rw [busBytes_eq]; decide
   -- Save the bytecode value and call `index_mle_from` for the memory prefix.
   have ret39 : k + b39Offset + b39.length = k + b40Offset := by rw [Nat.add_assoc, b39_next]
   have hwf39 := wfBus h A.fr.frame.kept (vars := fun _ ↦ 0)
@@ -202,13 +202,13 @@ theorem fp_spec {k : Nat} (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m
   have wp (q) (hq : Written
       (frameEnv m0 d 7120 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0)
         (Host.addrOf (k + b39Offset + b39.length)).toBitVec) (after b39 fpBusS) q) :
-      NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 142168) 24 q :=
+      NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 145624) 24 q :=
     written_fb1_iv hS N_ge
       (fun z hz ↦ (hw z hz).elim (fun hz ↦ .inl ⟨hz.1, by have := hz.2.2; omega⟩) .inr) hbcap hbn hq
   have fr39 := A.fr.blk hS hwf39 hm39 hm fun q hq ↦ (wp q hq).elim .inl
     (fun hq ↦ .inr (.inr (.inl (inRange_of_off hbn hbcap hq))))
   have hs39 : NativeRustcVm.SameOutside d.dmem st39.data.dmem
-      (fun q ↦ NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 142168) 24 q) :=
+      (fun q ↦ NativeRustcVm.InRange (fb m0) 7120 q ∨ NativeRustcVm.InRange (off (reg m0 .rdx) 145624) 24 q) :=
     fun q hq ↦ hm39.get?_mem0 hwf39 (fun hwq ↦ hq (wp q hwq))
   have htc := tc_keep h (hm39.kept hwf39) hs39 (fun _ hq ↦ hq.elim
     (fun hq ↦ .inl (frame_stack hS hq))
