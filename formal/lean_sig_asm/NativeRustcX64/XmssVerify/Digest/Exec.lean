@@ -9,7 +9,7 @@ public meta import NativeRustcX64.XmssVerify.Digest.State
 # The digest's blocks, run by the symbolic executor (x86-64)
 
 `b4` with the input buffers (`inS`), `b5` in the frame (`Run.frameState`), RBX the input's copy
-at `1952`.
+at `2736`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
@@ -20,6 +20,6 @@ open NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify
 set_option Elab.async false
 
 sym_block run_b4 := exec b4 inS
-sym_block run_b5 := exec b5 (Run.frameState [(.rbx, .ptr 0 1952)])
+sym_block run_b5 := exec b5 (Run.frameState [(.rbx, .ptr 0 2736)])
 
 end NativeRustcX64.XmssVerifyProof.Digest

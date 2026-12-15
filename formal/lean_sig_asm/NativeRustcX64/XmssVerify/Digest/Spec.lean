@@ -6,10 +6,10 @@ public import NativeRustcX64.XmssVerify.Digest.Exec
 /-!
 # Region 2, the digest: `DigestSpec` (x86-64)
 
-From `AtDigest` at `b4` to `AtCodeword` at `b6`. `b4` builds `R | P | root | FRAME | M` (118 bytes)
-at `352` from the input buffers and the framed context's immediates, byte-swaps the leaf index and
-`memcpy`s the 118 bytes to `1952`; `b5` stores `be32(e)` after them and at `92` and calls
-`keccak256::hash` of the 122 bytes at `1952` into `1648`: `message_digest`.
+From `AtDigest` at `b4` to `AtCodeword` at `b6`. `b4` builds `R | P | root | FRAME | M` (120 bytes)
+at `1136` from the input buffers and the framed context's immediates, stores the leaf index at
+`276`, byte-swaps it and `memcpy`s the 120 bytes to `2736`; `b5` stores `be32(e)` after them and
+at `12` and calls `keccak256::hash` of the 124 bytes at `2736` into `440`: `message_digest`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
@@ -36,22 +36,22 @@ theorem copy_in {m m₁ : MachineData} {ret : BitVec 64} {S : SState}
   bytesAt_copiesLoads hm rfl ho hc hl h
 
 omit [Labels] in
-/-- The randomizer's 18 bytes. -/
-theorem length_randomizer (r : Run) : r.sig.randomizer.length = 18 := by
+/-- The randomizer's 20 bytes. -/
+theorem length_randomizer (r : Run) : r.sig.randomizer.length = 20 := by
   simp [Run.sig, Signature.fromBytes, slice, r.hsig]
 
 omit [Labels] in
-/-- The key's root, 18 bytes. -/
-theorem length_root (r : Run) : r.pk.merkleRoot.length = 18 := by
+/-- The key's root, 20 bytes. -/
+theorem length_root (r : Run) : r.pk.merkleRoot.length = 20 := by
   simp [Run.pk, PublicKey.fromBytes, r.hpk]
 
-/-- The digest's 118-byte input before `be32(e)`. -/
+/-- The digest's 120-byte input before `be32(e)`. -/
 abbrev input (r : Run) : List UInt8 :=
   r.sig.randomizer ++ r.pp ++ r.pk.merkleRoot ++ frame ++ r.msgB
 
 omit [Labels] in
-/-- The digest's input before `be32(e)`: 118 bytes. -/
-theorem length_input (r : Run) : (input r).length = 118 := by
+/-- The digest's input before `be32(e)`: 120 bytes. -/
+theorem length_input (r : Run) : (input r).length = 120 := by
   simp [input, length_randomizer, length_pp, length_root, r.hmsg, frame, context]
 
 end
