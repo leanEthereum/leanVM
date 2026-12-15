@@ -1,7 +1,6 @@
 module
 
-public import ProverAsm.Statement.Transcript.Arm
-public import NativeProver.Transcript.Bytes
+public import ProverAsm.Transcript.Arm
 public import Elf.Arm.BinaryBridge
 public import XmssAsm.Arm
 public import XmssAsm.Witness.Mem
@@ -19,6 +18,7 @@ host the programs of each entry point are placed and a concrete entry state meet
 (`NewHyps`, `ObserveHyps`, `SampleHyps`, `AbsorbNonceHyps`), so no statement of
 `ProverAsm.Statement.Transcript.Arm` is vacuous there. The state the last three start from is a
 state of the sponge `transcript_new` leaves.
+`theorems_apply` applies every field of `ProverAsm.Transcript.Arm.theorems_hold` to those hypotheses.
 -/
 
 public section
@@ -29,6 +29,7 @@ open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcProverArm
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Transcript ProverAsm.Statement.Transcript.Arm XmssAsm.Witness
+open NativeRustcProverArm.Transcript (length_digestBytes roundConstsSize_eq)
 
 /-- The four entry points, the functions they call and the round constants. -/
 def spec : ArmElfSpec where
@@ -83,13 +84,6 @@ private theorem stateV_stateBytes : StateBytes stateV sponge :=
 private theorem length_stateV : stateV.length = 240 :=
   NativeProver.Transcript.length_stateBytes stateV_stateBytes
 
-private theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
-  rw [digestBytes, ← Native.Keccak.wordsBytes, Native.Keccak.Proof.length_wordsBytes,
-    Vector.length_toList]
-
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 :=
-  NativeProver.Transcript.length_toBytes x
-
 /-- The entry memory: the stack of `transcript_new` (zero) below `sp`, the round constants at
 their address in `lay`, a state of `sponge`, zero digests, a zero scalar and three zero words to
 write a challenge to. -/
@@ -126,7 +120,7 @@ private def ss : MachineData := { regs := { SP := sp, X0 := fs, X1 := outA, X30 
 /-- Entry state of `transcript_absorb_nonce`. -/
 private def sa : MachineData := { regs := { SP := sp, X0 := fs, X1 := nonceV, X30 := retEnd }, dmem := dm }
 
-private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
+private theorem rcLen : roundConstsBytes.length = 192 := roundConstsSize_eq
 
 private theorem bytes :
     HoldsAt dm (sp.toBitVec - BitVec.ofNat 64 newStackSize) (List.replicate newStackSize 0) ∧
@@ -136,9 +130,9 @@ private theorem bytes :
     HoldsAt dm scalarA.toBitVec scalarV.toBytes ∧ HoldsAt dm outA.toBitVec (List.replicate scalarSize 0) := by
   have hrcLen := rcLen
   have hstateL := length_stateV
-  have hivL := length_digestBytes ivV
-  have hinputL := length_digestBytes inputV
-  have hscalarL := length_toBytes scalarV
+  have hivL : (digestBytes ivV).length = 32 := length_digestBytes ivV
+  have hinputL : (digestBytes inputV).length = 32 := length_digestBytes inputV
+  have hscalarL : scalarV.toBytes.length = 24 := NativeProver.Transcript.length_toBytes scalarV
   have houtL : (List.replicate scalarSize (0 : UInt8)).length = 24 := List.length_replicate
   have hz : (List.replicate newStackSize (0 : UInt8)).length = 528 := List.length_replicate
   have hstk : (sp.toBitVec - BitVec.ofNat 64 newStackSize).toNat = 0x70000000 - 528 := by decide
@@ -254,7 +248,7 @@ theorem observe_hypotheses_hold_together :
   obtain ⟨_, hKeccakF⟩ := (ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
   exact ⟨_, _, hObserve, hKeccakF, sponge, scalarV, so,
     callHyps so rfl rfl rfl _ (by simp) _ (by decide), stateBuf so rfl rfl _ (by decide), stateAt, rfl,
-    readOnlyBuf so rfl rfl _ (by decide) _ _ bytes.2.2.2.2.2.1 (by rw [length_toBytes]; decide),
+    readOnlyBuf so rfl rfl _ (by decide) _ _ bytes.2.2.2.2.2.1 (by rw [NativeProver.Transcript.length_toBytes]; decide),
     by unfold Apart; decide⟩
 
 /-- **The hypotheses of `SampleCorrect` and `SampleConfined` hold together.** On `host` the
@@ -284,6 +278,26 @@ theorem absorb_nonce_hypotheses_hold_together :
   exact ⟨_, _, hAbsorbNonce, hKeccakF, sponge, nonceV, sa,
     callHyps sa rfl rfl rfl _ (by simp) _ (by decide), stateBuf sa rfl rfl _ (by decide), stateAt, rfl, rfl⟩
 
+/-- **Every end theorem applies on the host.** Each field of `ProverAsm.Transcript.Arm.theorems_hold`
+applies to the entry states of `new_hypotheses_hold_together`, `observe_hypotheses_hold_together`,
+`sample_hypotheses_hold_together` and `absorb_nonce_hypotheses_hold_together` and gives its
+conclusion. -/
+theorem theorems_apply : True := by
+  obtain ⟨kN, kKn, kMc, hN, hKn, hMc, iv, publicInput, s1, a⟩ := new_hypotheses_hold_together
+  obtain ⟨kO, kKo, hO, hKo, sponge2, x, s2, b⟩ := observe_hypotheses_hold_together
+  obtain ⟨kS, kKs, hS, hKs, sponge3, s3, c⟩ := sample_hypotheses_hold_together
+  obtain ⟨kA, kKa, hA, hKa, sponge4, nonce, s4, d⟩ := absorb_nonce_hypotheses_hold_together
+  have t := _root_.ProverAsm.Transcript.Arm.theorems_hold
+  have h1 := t.newCorrect hN hKn hMc iv publicInput s1 a
+  have ⟨_, h2⟩ := t.newConfined hN hKn hMc iv publicInput s1 a
+  have h3 := t.observeCorrect hO hKo sponge2 x s2 b
+  have ⟨_, h4⟩ := t.observeConfined hO hKo sponge2 x s2 b
+  have h5 := t.sampleCorrect hS hKs sponge3 s3 c
+  have ⟨_, h6⟩ := t.sampleConfined hS hKs sponge3 s3 c
+  have h7 := t.absorbNonceCorrect hA hKa sponge4 nonce s4 d
+  have ⟨_, h8⟩ := t.absorbNonceConfined hA hKa sponge4 nonce s4 d
+  trivial
+
 end ProverAsm.Witness.Arm
 
 end
@@ -303,3 +317,7 @@ end
 /-- info: 'ProverAsm.Witness.Arm.absorb_nonce_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ProverAsm.Witness.Arm.absorb_nonce_hypotheses_hold_together
+
+/-- info: 'ProverAsm.Witness.Arm.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ProverAsm.Witness.Arm.theorems_apply
