@@ -9,7 +9,9 @@
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
 ## signature's first four bytes are its leaf index, little-endian. Fallible calls
-## return `Result[T, string]` and never raise; verification returns `bool`.
+## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature or
+## proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
+## raises a `Defect` with its message.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `LeanPqAggregate` are
 ## references to native handles. The garbage collector frees a handle once nothing refers to it;
@@ -149,6 +151,13 @@ proc check(status: int32): Result[void, string] =
     ok()
   else:
     err(nativeError(status))
+
+proc verified(status: int32): bool =
+  ## `false` for a checked refusal, a `Defect` for a caught panic or an unknown status.
+  case status
+  of LpqOk: true
+  of LpqError: false
+  else: raise newException(Defect, nativeError(status))
 
 proc takeBytes(buffer: LpqBuffer): Result[seq[byte], string] =
   defer: freeBuffer(buffer)
@@ -305,7 +314,7 @@ proc xmssVerify*(
   lpqXmssVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
-    addr signature[0], csize_t(signature.len)) == LpqOk
+    addr signature[0], csize_t(signature.len)).verified()
 
 ##############################################################
 # leanSPHINCS
@@ -372,7 +381,7 @@ proc sphincsVerify*(
   lpqSphincsVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
-    addr signature[0], csize_t(signature.len)) == LpqOk
+    addr signature[0], csize_t(signature.len)).verified()
 
 ##############################################################
 # VRF
@@ -439,7 +448,7 @@ proc close*(key: VrfKey) =
 proc vrfVerify*(root: VrfRoot, slot: uint64, proof: VrfProof): bool =
   ## Whether `proof` opens `slot` under `root`.
   lpqVrfVerify(
-    addr root[0], csize_t(root.len), slot, addr proof[0], csize_t(proof.len)) == LpqOk
+    addr root[0], csize_t(root.len), slot, addr proof[0], csize_t(proof.len)).verified()
 
 ##############################################################
 # Aggregation

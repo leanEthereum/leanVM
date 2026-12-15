@@ -3,7 +3,8 @@
 ## The ABI is private to the bindings: it is not a supported C API.
 ## `include/lean_pq_native.h` documents it and must match `bindings/native/include`.
 ##
-## The archive is `native/<target>/liblean_pq_native.a` inside this package. The first build
+## The archive is `native/<version>/<target>/liblean_pq_native.a` inside this package, so a checkout
+## reused across versions downloads and verifies each version's own. The first build
 ## downloads it from this version's GitHub release, which has one for Linux x86_64 and aarch64
 ## (glibc), macOS (universal) and Windows x86_64 (MinGW); `-d:leanPqNativeUrl=URL` names another
 ## location of the release's `lean-pq-native-<target>.a` files, each beside its
@@ -35,7 +36,7 @@ when leanPqNativeDir.len == 0 and bundledTarget.len == 0:
 
 const nativeArchive =
   (when leanPqNativeDir.len > 0: leanPqNativeDir
-   else: packageDir / "native" / bundledTarget) / "liblean_pq_native.a"
+   else: packageDir / "native" / leanPqVersion / bundledTarget) / "liblean_pq_native.a"
 
 when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
   const
