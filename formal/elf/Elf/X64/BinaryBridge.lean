@@ -478,33 +478,41 @@ def x64ProgramAt (elf : File) (va : Nat) (prog : Program) : Bool :=
       | .ok _ => true
       | .error _ => false
 
-/-- Whether one of the calls that the copy of `prog` at `va` makes, directly or through a GOT slot
-whose value the file fixes, lands on code that matches a program of `others`. A wrapper is a few
-instructions around one call, so the wrapper of another scheme (`xmss_verify_bool` beside
-`sphincs_verify_bool`) matches its program byte for byte and differs only in its callee: with the
-other scheme's proved verifier as `others`, this tells the two apart. A copy that cannot be scanned
-calls none. -/
-def x64CopyCallsOther (elf : File) (prog : Program) (others : List Program) (va : Nat) : Bool :=
-  match scanX64Func elf va prog with
-  | .error _ => false
-  | .ok (_, calls, _, _) => calls.any fun (_, cva) => others.any (x64ProgramAt elf cva)
+/-- Whether the bytes at `va` are the wrapper of another scheme: they decode to a program of
+`others` (`x64ProgramAt`) that makes at least one call whose target the file fixes (a direct call,
+or one through a GOT slot whose value the file fixes), and every such call reaches `verifier`. A
+wrapper is a few instructions around one call, so one scheme's wrapper (`xmss_verify_bool` beside
+`sphincs_verify_bool`) can match the other's program byte for byte and differ only in its callee.
+Bytes that cannot be scanned are no wrapper. -/
+def x64IsOtherWrapper (elf : File) (others : List Program) (verifier : Nat) (va : Nat) : Bool :=
+  others.any fun oprog =>
+    x64ProgramAt elf va oprog &&
+      match scanX64Func elf va oprog with
+      | .error _ => false
+      | .ok (_, calls, _, _) => !calls.isEmpty && calls.all (·.2 == verifier)
 
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. A copy whose calls reach a program of `others` does not count (`x64CopyCallsOther`); every
-other copy counts, whatever it calls. It counts strict copies only (`x64FuncCopies` at every byte
-offset of every executable segment, writable ones included): bytes that decode to the instructions
-of the function, any target for its calls to other functions. A copy whose GOT loads or calls a
-linker relaxed (`lea`, `addr32 call`) is not counted. Applied to the entry points a binding calls: a
-second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could reach it in
-place of the checked one. A callee needs no such check, as the checked entry points call the
+copies. A copy does not count when it is the wrapper of another scheme: `otherVerifier` is the
+address of that scheme's verifier in `elf`, from a check of the whole file against that scheme's
+specification (`checkLinkedElfX64`), and `others` are that scheme's wrappers (`x64IsOtherWrapper`).
+Without `otherVerifier` every copy counts, and so does every copy that calls anything else,
+whatever it calls. It counts strict copies only (`x64FuncCopies` at every byte offset of every
+executable segment, writable ones included): bytes that decode to the instructions of the
+function, any target for its calls to other functions. A copy whose GOT loads or calls a linker
+relaxed (`lea`, `addr32 call`) is not counted. Applied to the entry points a binding calls: a
+second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could reach it
+in place of the checked one. A callee needs no such check, as the checked entry points call the
 checked callee addresses; rustc can also emit a callee such as `keccak_f` again for unrelated Rust
 code. -/
-def x64DuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program) :
-    List (String × List Nat) :=
+def x64DuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program := [])
+    (otherVerifier : Option Nat := none) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    match (x64FuncCopies elf prog [] (writable := true)).filter
-        (! x64CopyCallsOther elf prog others ·) with
-    | copies@(_ :: _ :: _) => some (name, copies)
+    let copies := x64FuncCopies elf prog [] (writable := true)
+    let counted := match otherVerifier with
+      | none => copies
+      | some verifier => copies.filter (! x64IsOtherWrapper elf others verifier ·)
+    match counted with
+    | _ :: _ :: _ => some (name, counted)
     | _ => none
 
 /-- The x86-64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
