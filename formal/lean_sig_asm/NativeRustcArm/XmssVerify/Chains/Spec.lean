@@ -56,7 +56,7 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
     by_cases h : i + 1 = 80
     · simp only [h, ↓reduceIte]
       rw [h] at k2
-      refine .done _ ⟨rfl, k2.frame, k2.inputs, ?_, ?_, k2.x23, f28, k2.w8, k2.be⟩
+      refine .done _ ⟨rfl, k2.frame, k2.inputs, ?_, ?_, f21, k2.x24, k2.x27, k2.w12, k2.be⟩
       · rw [chainEnds_eq]
         exact k2.ends
       · rw [chainEnds_eq]
@@ -69,9 +69,9 @@ end Chains
 variable [NativeRustcArm.Host] in
 /-- **Region 4, the chains**: from `AtChains x` at `b10` to `AtLeaf` of the chain ends at `b39`. -/
 theorem chains_spec : ChainsSpec := by
-  intro x r hp hc hpre m ⟨hx, hF, hI, hX, h27, h10, h12, h19, h26, h23, h28, w8, w16, hbe⟩
+  intro x r hp hc hpre m ⟨hx, hF, hI, hX, h28, h10, h12, h20, h21, h24, h25, h27, w12, w448, hbe⟩
   exact chains_loop hp hc hpre hx 80 0 rfl (by decide)
-    ⟨hF, hI, w8, w16, hbe, hX, fun _ h ↦ absurd h (by simp), h19, h23, h26⟩ h27 h10 h12 h28
+    ⟨hF, hI, w12, w448, hbe, hX, fun _ h ↦ absurd h (by simp), h20, h24, h25, h27⟩ h28 h10 h12 h21
 
 end
 

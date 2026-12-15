@@ -30,7 +30,7 @@ theorem chainEnds_eq (r : Run) (x : List UInt8) :
 /-- Chain value `i` of the parsed signature: the bytes `640 + 20 i` of `sigMem`. -/
 theorem sigMem_value (r : Run) {i : Nat} (hi : i < 80) :
     ((sigMem r.sig).drop (640 + 20 * i)).take 20 = r.sig.chainValues.getD i [] :=
-  SigMemBytes.sigMem_chain r.sigB r.hsig hi
+  SigMemBytes.sigMem_chain r.e r.sigB r.hsig hi
 
 theorem length_value (r : Run) {i : Nat} (hi : i < 80) :
     (r.sig.chainValues.getD i []).length = 20 := by
@@ -189,6 +189,7 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
   have hK1 := Keep.of_writes hpre hx (by omega) hK (a := 2856) (n := 20) (a' := 4456 + 20 * i)
     (n' := 20) (Or.inl (by unfold Scratch; omega)) (Or.inr ⟨by omega, by omega⟩) hsp
     (regIs_same hm1 rfl hF.2.1) (reg_same hm1 rfl) (reg_same hm1 rfl) (reg_same hm1 rfl)
+    (reg_same hm1 rfl)
     (sameOutside_regions hm1 hwf (k := 1) (k' := 2) rfl rfl (by decide +kernel))
     (hm1.kept hwf)
   have hE' : BytesAt st.data.dmem (r.off 4456) (E ++ e) :=
@@ -321,6 +322,7 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have hK1 := Keep.of_writes hpre hx hE hK (a := 6080) (n := 32) (a' := 6080) (n' := 32)
     (Or.inl (by unfold Scratch; omega)) (Or.inl (by unfold Scratch; omega)) hsp
     (regIs_same hm1 rfl hF.2.1) (reg_same hm1 rfl) (reg_same hm1 rfl) (reg_same hm1 rfl)
+    (reg_same hm1 rfl)
     (sameOutside_regions hm1 hwf (k := 0) (k' := 0) rfl rfl (by decide +kernel))
     (hm1.kept hwf)
   have hcell : BytesAt st.data.dmem (r.off 6088) (r.sig.chainValues.getD i []) := by

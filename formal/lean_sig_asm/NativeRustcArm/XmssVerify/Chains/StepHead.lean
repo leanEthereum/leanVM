@@ -103,7 +103,7 @@ then `b13`. -/
 theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {pos i : Nat}
     (hpos : pos ≤ 2) {v : List UInt8} (hv : v.length = 20) {R : MachineState → Prop}
-    {m : MachineData} (hK : Keep r x E m) (hP : Pos r m pos i) (hi : i < 80)
+    {m : MachineData} (hK : Keep r x E m) (hP : Pos r m pos i) (_hi : i < 80)
     (h21 : Run.RegIs m .X21 (r.off 472)) (hval : BytesAt m.dmem (r.off 6088) v)
     (cont : StepCont r x E pos i (r.pp ++ adrs 0 r.e i.toUInt32 pos.toUInt32 ++ v) R) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc b12Offset⟩ := by
@@ -137,7 +137,7 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have h0 : Run.RegIs st.data .X0 (r.off 2856) := regIs_ptr hm1 rfl
   have h2 := x2_eq hm1 (c := 344) rfl (by decide)
   have hP1 := Pos.of_block hpre hm1 hwf rfl rfl (by decide +kernel) hP
-  have h21' := regIs_reg hm1 rfl h21
+  have h21' : Run.RegIs st.data .X21 (r.off 472) := regIs_ptr hm1 rfl
   refine call_then hpc hc.memset (r.memset_pre hpre hK1.frame h0 h2 (by decide))
     fun st2 hpc2 hpost ↦ ?_
   obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost

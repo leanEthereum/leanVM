@@ -93,7 +93,7 @@ theorem Keep.of_block (hpre : r.Pre) {x E : List UInt8} (hx : x.length = 80)
     {S : SState} (hm : Match (r.env m vars) S m') (hwf : (r.env m vars).WF)
     (hok : keepOK S = true) : Keep r x E m' := by
   simp only [keepOK, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, n0⟩, n1⟩, n2⟩, hsp⟩, hx29⟩, h20⟩, h24⟩, h25⟩, h27⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, n0⟩, n1⟩, n2⟩, hsp⟩, hx29⟩, h20⟩, h24⟩, h25⟩, h27⟩ := hok
   have hk : ∀ {o : Nat} {bs : List UInt8}, o + bs.length ≤ 456 ∨ (460 ≤ o ∧ o + bs.length ≤ 2856) ∨
       (4456 ≤ o ∧ o + bs.length ≤ 6080) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun ho h ↦ by
@@ -114,7 +114,8 @@ theorem match_frameS (hpre : r.Pre) {x E : List UInt8} {m : MachineData} (hK : K
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (r.env m)) k) :
     Match (r.env m) (frameS k) m :=
   r.match_frame hpre hK.frame (known := k ++ keptK) (allOf_append hk
-    ⟨known_ptr hK.frame.2.1, known_ptr hK.x19, known_ptr hK.x23, known_lit hK.x26, trivial⟩)
+    ⟨known_ptr hK.frame.2.1, known_ptr hK.x20, known_lit hK.x25, known_ptr hK.x27,
+      known_ptr hK.x24, trivial⟩)
     trivial trivial trivial
 
 /-- A block that keeps X19 and X28 and does not write the chain's index at `456` keeps a step's
@@ -124,7 +125,7 @@ theorem Pos.of_block (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 
     (h19 : S.reg .X19 = some (.reg .X19)) (h28 : S.reg .X28 = some (.reg .X28))
     (hn : Run.noWriteIn S 456 4 = true) {pos i : Nat} (h : Pos r m pos i) : Pos r m' pos i :=
   ⟨regIs_reg hm h19 h.x19, regIs_reg hm h28 h.x28,
-    r.bytesAt_kept hpre hm hwf (by omega) h.rev (by rw [length_be32]; exact hn)⟩
+    r.bytesAt_kept hpre hm hwf (by rw [length_be32]; omega) h.rev (by rw [length_be32]; exact hn)⟩
 
 /-- A call that changes only scratch bytes keeps a step's position. -/
 theorem Pos.of_call (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) (hS : Saved m m')
