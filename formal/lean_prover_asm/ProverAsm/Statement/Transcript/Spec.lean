@@ -11,7 +11,8 @@ What each entry point of `rustc/transcript.rs` computes, as the verifier's duple
 `transcript_sample` and `nonceBound` for `transcript_absorb_nonce`.
 
 The prover's state does not hold a sponge. It holds the next permutation's input, the number of
-scalars waiting and the challenge a grind drew: `Holds` says which sponges these stand for.
+scalars waiting and the challenge a grind drew: `StateBytes` (`Layout.lean`) says which bytes are
+a state of a sponge.
 -/
 
 @[expose] public section
@@ -39,18 +40,6 @@ def sampled (sponge : Sponge) : E × Sponge :=
 scalar whose first limb is the nonce, without the proof of work it returns. -/
 def nonceBound (sponge : Sponge) (nonce : UInt64) : Sponge :=
   (Id.run (absorbNonce (m := Id) keccakF1600 sponge (ofK (K.ofLane nonce)))).2
-
-/-- **What the prover's state holds of a sponge.** `lanes` is the next permutation's input
-(`duplexInput`: the waiting scalars in the rate, then zeros, and the capacity of the sponge's
-state), `nPending` counts the waiting scalars, at most `rateScalars`, and `ground` is the
-challenge a grind drew. The rate of the sponge's state is not held: a challenge is read from it
-before the next scalar overwrites it. -/
-structure Holds (lanes : KeccakState) (nPending : UInt64) (ground : Option E) (sponge : Sponge) :
-    Prop where
-  lanes : lanes = duplexInput sponge
-  nPending : nPending.toNat = sponge.pending.length
-  bound : sponge.pending.length ≤ rateScalars
-  ground : ground = sponge.ground
 
 end ProverAsm.Statement.Transcript
 

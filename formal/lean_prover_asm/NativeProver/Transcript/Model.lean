@@ -14,8 +14,9 @@ input `lanes`, the count `n` of waiting scalars and the challenge `ground` a gri
 - `sampleChallenge`, `sampleLanes`, `sampleCount`: `sample`.
 - `nonceLanes`, `nonceGround`: `absorb_nonce`.
 
-Each keeps `ProverAsm.Statement.Transcript.Holds`, on the sponge the statement names:
-`holds_seeded`, `Holds.observed`, `Holds.sampled` and `Holds.nonceBound`.
+`Holds` says which sponges the three values stand for, and each step keeps it, on the sponge the
+statement names:
+`holds_seeded`, `holds_observed`, `holds_sampled` and `holds_nonceBound`.
 -/
 
 @[expose] public section
@@ -24,6 +25,18 @@ namespace NativeProver.Transcript
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open ProverAsm.Statement.Transcript
+
+/-- **What the prover's state holds of a sponge.** `lanes` is the next permutation's input
+(`duplexInput`: the waiting scalars in the rate, then zeros, and the capacity of the sponge's
+state), `nPending` counts the waiting scalars, at most `rateScalars`, and `ground` is the
+challenge a grind drew. The rate of the sponge's state is not held: a challenge is read from it
+before the next scalar overwrites it. -/
+structure Holds (lanes : KeccakState) (nPending : UInt64) (ground : Option E) (sponge : Sponge) :
+    Prop where
+  lanes : lanes = duplexInput sponge
+  nPending : nPending.toNat = sponge.pending.length
+  bound : sponge.pending.length ≤ rateScalars
+  ground : ground = sponge.ground
 
 /-- The lanes with the rate, lanes `0..16`, zeroed. -/
 def zeroRate (a : KeccakState) : KeccakState :=
