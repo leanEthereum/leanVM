@@ -95,7 +95,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-Specification: [lean-xmss](https://github.com/ethereum/lean-xmss).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`58a2b86`](https://github.com/ethereum/lean-xmss/tree/58a2b86475946f5d0bce7545176193f5cce332e5).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -113,7 +113,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`27c690a`](https://github.com/ethereum/lean-sphincs/tree/27c690a43fef4df2077002ab50bbbd0fd5c79f49).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
