@@ -6,10 +6,10 @@ public import NativeRustcX64.Spec.Keccak
 /-!
 # The contract of `lean_sphincs::wots::wots_leaf`
 
-`wots_leaf(pk_seed, key, message, c, signature)`, with the sret pointer in RDI, `pk_seed` (18 bytes)
-in RSI, the `OtsKey` (24 bytes) in RDX, the message (18 bytes) in RCX, the counter in R8D and the
-36 signature digests (648 bytes) in R9: the 55 bytes at RDI become `Sphincs.wotsLeaf` of the
-inputs, a tag byte 0, or 1 followed by the 36 digits and the leaf. Every other byte changes only
+`wots_leaf(pk_seed, key, message, c, signature)`, with the sret pointer in RDI, `pk_seed` (20 bytes)
+in RSI, the `OtsKey` (24 bytes) in RDX, the message (20 bytes) in RCX, the counter in R8D and the
+40 signature digests (800 bytes) in R9: the 61 bytes at RDI become `Sphincs.wotsLeaf` of the
+inputs, a tag byte 0, or 1 followed by the 40 digits and the leaf. Every other byte changes only
 in the function's stack (`wotsLeafStack`, its pushes, its frame and the deepest callee's return
 address and stack), and the callee-saved registers are kept. The inputs are read only; the seed, key and message are apart from each other, the
 output and the stack.
@@ -21,9 +21,9 @@ open NativeRustc
 
 @[expose] public section
 
-/-- The stack `wots_leaf` uses: 6 pushes, a 2024-byte frame, then `Hasher::finalize`'s return address
+/-- The stack `wots_leaf` uses: 6 pushes, a 2360-byte frame, then `Hasher::finalize`'s return address
 and stack (the deepest callee; `keccak256::hash`, `Hasher::update` and `keccak_f` need less). -/
-def wotsLeafStack : Nat := 48 + 2024 + 8 + finalizeStack
+def wotsLeafStack : Nat := 48 + 2360 + 8 + finalizeStack
 
 section
 variable [Labels]
@@ -33,30 +33,30 @@ def WotsLeafPre (m : MachineData) : Prop :=
   let o := reg m .rdi; let s := reg m .rsi; let k := reg m .rdx; let g := reg m .rcx
   let sg := reg m .r9
   StackOk m wotsLeafStack ∧ RcAt m wotsLeafStack ∧
-    Mapped m.dmem o 55 ∧ NoWrap o 55 ∧ Mapped m.dmem s 18 ∧ NoWrap s 18 ∧
-    Mapped m.dmem k 24 ∧ NoWrap k 24 ∧ Mapped m.dmem g 18 ∧ NoWrap g 18 ∧
-    Mapped m.dmem sg 648 ∧ NoWrap sg 648 ∧
-    Apart o 55 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
-    Apart s 18 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
+    Mapped m.dmem o 61 ∧ NoWrap o 61 ∧ Mapped m.dmem s 20 ∧ NoWrap s 20 ∧
+    Mapped m.dmem k 24 ∧ NoWrap k 24 ∧ Mapped m.dmem g 20 ∧ NoWrap g 20 ∧
+    Mapped m.dmem sg 800 ∧ NoWrap sg 800 ∧
+    Apart o 61 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
+    Apart s 20 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
     Apart k 24 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
-    Apart g 18 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
-    Apart sg 648 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
-    Apart o 55 s 18 ∧ Apart o 55 k 24 ∧ Apart o 55 g 18 ∧ Apart o 55 sg 648 ∧
-    Apart s 18 k 24 ∧ Apart s 18 g 18 ∧ Apart k 24 g 18 ∧
-    GotAt m wotsLeafStack [(o, 55), (s, 18), (k, 24), (g, 18), (sg, 648)] ["memcpy", "memset"]
+    Apart g 20 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
+    Apart sg 800 (stackBelow m wotsLeafStack) (wotsLeafStack + 8) ∧
+    Apart o 61 s 20 ∧ Apart o 61 k 24 ∧ Apart o 61 g 20 ∧ Apart o 61 sg 800 ∧
+    Apart s 20 k 24 ∧ Apart s 20 g 20 ∧ Apart k 24 g 20 ∧
+    GotAt m wotsLeafStack [(o, 61), (s, 20), (k, 24), (g, 20), (sg, 800)] ["memcpy", "memset"]
 
 /-- `wots_leaf`'s postcondition. -/
 def WotsLeafPost (m m' : MachineData) : Prop :=
   let o := reg m .rdi
-  let seed := bytesOf m.dmem (reg m .rsi) 18
+  let seed := bytesOf m.dmem (reg m .rsi) 20
   let key := keyOfMem m.dmem (reg m .rdx)
-  let msg := bytesOf m.dmem (reg m .rcx) 18
+  let msg := bytesOf m.dmem (reg m .rcx) 20
   let c := UInt32.ofNat (reg m .r8).toNat
-  let sig := digestsOfMem m.dmem (reg m .r9) 36
+  let sig := digestsOfMem m.dmem (reg m .r9) 40
   (match Sphincs.wotsLeaf seed key msg c sig with
     | none => BytesAt m'.dmem o [0]
     | some (x, leaf) => BytesAt m'.dmem o (1 :: (x ++ leaf))) ∧
-    SameOutside m.dmem m'.dmem (fun p ↦ InRange o 55 p ∨
+    SameOutside m.dmem m'.dmem (fun p ↦ InRange o 61 p ∨
       InRange (stackBelow m wotsLeafStack) wotsLeafStack p) ∧ Saved m m'
 
 end

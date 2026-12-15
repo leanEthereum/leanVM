@@ -32,15 +32,15 @@ xmss_verify_checked:
 	.cfi_startproc
 	cbz	x1, .LBB1_10
 	cbz	x0, .LBB1_11
-	cmp	x1, #36
+	cmp	x1, #40
 	b.ne	.LBB1_10
 	cbz	x3, .LBB1_12
 	cbz	x2, .LBB1_13
-	cmp	x3, #36
+	cmp	x3, #40
 	b.ne	.LBB1_12
 	cbz	x5, .LBB1_14
 	cbz	x4, .LBB1_15
-	cmp	x5, #1894
+	cmp	x5, #2264
 	b.ne	.LBB1_14
 	stp	x29, x30, [sp, #-16]!
 	.cfi_def_cfa_offset 16

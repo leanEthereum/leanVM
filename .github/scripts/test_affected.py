@@ -25,8 +25,8 @@ class LeanTests(unittest.TestCase):
         cases = {
             "formal/Statement/Theorems.lean": LEAN,
             "formal/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "vm_asm"},
-            "formal/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm", "vm_asm"},
-            "formal/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm", "vm_asm"},
+            "formal/lean_xmss/LeanXmss.lean": {"lean_xmss", "lean_sphincs", "lean_vm", "vm_asm"},
+            "formal/lean_sphincs/cli/SignatureKat.lean": {"lean_sphincs", "lean_vm", "vm_asm"},
             "formal/lean_da/LeanDa.lean": {"lean_da", "lean_vm", "vm_asm"},
             "formal/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm", "vm_asm"},
             "formal/elf/Elf.lean": {"sig_asm", "vm_asm"},
@@ -45,7 +45,7 @@ class LeanTests(unittest.TestCase):
             self.assertEqual(select(path), LEAN, path)
 
     def test_a_lakefile_or_a_statement_file_selects_the_scans(self):
-        self.assertEqual(select("formal/lean_xmss/lakefile.toml"), {"lean_xmss", "lean_vm"} | SCANS)
+        self.assertEqual(select("formal/lean_xmss/lakefile.toml"), {"lean_xmss", "lean_sphincs", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_da/lake-manifest.json"), {"lean_da", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
         self.assertEqual(select("formal/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)

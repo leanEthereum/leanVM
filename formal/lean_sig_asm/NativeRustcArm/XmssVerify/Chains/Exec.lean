@@ -8,17 +8,17 @@ public meta import NativeRustcArm.Code.Xmss.XmssVerify
 
 The symbolic states the chains' proof starts blocks from and the executor's results
 (`run_b<k>`). A step's blocks run in the frame (region 0, SP its base, `frameS`) with X29, X19,
-X23, X26 known (`keptK`); where the proof knows hasher A's `buf_len`, the start state holds it as a
-literal write, so the executor folds the branches: the full-buffer blocks `b14`, `b22`, `b30` and
-the `slice_index_fail` blocks `b38`, `b73` are never reached. Two blocks index the frame by the
-chain `i` in X27, `X27 * 18` plus a pointer (`maddSym`):
-- `b10` (`.LXmssVerify_7`) reads the digit at `3264 + i` and the chain value at `648 + 18 i` into
-  `4664`: region 0 the bytes `4656 .. 4688` (SP `ptr 0 (-4656)`), region 1 the chain values'
-  address at `16`, region 2 the 72 digits (X10, X27 below 72), region 3 the chain value (the alias
-  of `X27 * 18` plus the address at `16`);
-- `b9` (`.LXmssVerify_6`) stores the chain's end, the 18 bytes at `4664`, at `3336 + 18 i` and at
-  `1968`: region 0 the bytes `4656 .. 4688`, region 1 the bytes `1968 .. 1986`, region 2 the end
-  (the alias of `X27 * 18` plus `SP + 3336`).
+X23, X24, X27 known (`keptK`); where the proof knows hasher A's `buf_len`, the start state holds it
+as a literal write, so the executor folds the branches: the full-buffer blocks `b14`, `b22`, `b30`
+and the `slice_index_fail` blocks `b38`, `b75` are never reached. Two blocks index the frame by the
+chain `i` in X26, `X26 * 20` plus a pointer (`maddSym`):
+- `b10` (`.LXmssVerify_7`) reads the digit at `2776 + i` and the chain value at `1152 + 20 i` into
+  `6088`: region 0 the bytes `6080 .. 6112` (SP `ptr 0 (-6080)`), region 1 the chain values'
+  address at `448`, region 2 the 80 digits (X10, X26 below 80), region 3 the chain value (the alias
+  of `X26 * 20` plus the address at `448`);
+- `b9` (`.LXmssVerify_6`) stores the chain's end, the 20 bytes at `6088`, at `4456 + 20 i` and at
+  `2856`: region 0 the bytes `6080 .. 6112`, region 1 the bytes `2856 .. 2876`, region 2 the end
+  (the alias of `X26 * 20` plus `SP + 4456`).
 
 `after ds S` is the state `exec ds S` ends in.
 -/
@@ -41,47 +41,48 @@ theorem exec_after {ds ds' : List Directive} {S S₁ : SState} {x : Exit}
   rw [after, h] at h'
   exact h'
 
-/-- The registers the chains keep: X29 the saved registers, hasher A's buffer X19, the step's
-address X23, `136` in X26. -/
+/-- The registers the chains keep: X29 the saved registers, hasher A's buffer X19, `136` in X24,
+hasher A's base X27, the step's address X23. -/
 def keptK : List (XReg × Sym) :=
-  [(.X29, .ptr 0 5088), (.X19, .ptr 0 2168), (.X23, .ptr 0 4720), (.X26, .lit 136)]
+  [(.X29, .ptr 0 6512), (.X19, .ptr 0 3056), (.X24, .lit 136), (.X27, .ptr 0 2856),
+    (.X23, .ptr 0 6144)]
 
 /-- The frame (region 0), SP its base, the registers `k` and `keptK`. -/
-def frameS (k : List (XReg × Sym)) : SState := init [(5184, true)] (.ptr 0 0) (k ++ keptK)
+def frameS (k : List (XReg × Sym)) : SState := init [(6608, true)] (.ptr 0 0) (k ++ keptK)
 
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
 
-/-- `X27 * 18 + p`, chain `i`'s 18 bytes from `p`. -/
-def maddSym (p : Sym) : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X27) (.lit 18)) p
+/-- `X26 * 20 + p`, chain `i`'s 20 bytes from `p`. -/
+def maddSym (p : Sym) : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .X26) (.lit 20)) p
 
-/-- At `b10`: the bytes `4656 .. 4688`, the chain values' address, the digits, the chain value;
-X10 the digits, X12 `18`, X27 below 72. -/
+/-- At `b10`: the bytes `6080 .. 6112`, the chain values' address, the digits, the chain value;
+X10 the digits, X12 `20`, X26 below 80. -/
 def s10 : SState :=
-  init [(32, true), (8, false), (72, false), (18, false)] (.ptr 0 (-4656))
-    [(.X10, .ptr 2 0), (.X12, .lit 18)] [] [(.reg .X27, 72)]
-    [(.ptr 0 (-4640), 1, 0), (maddSym (.load 1 0 8), 3, 0)]
+  init [(32, true), (8, false), (80, false), (20, false)] (.ptr 0 (-6080))
+    [(.X10, .ptr 2 0), (.X12, .lit 20)] [] [(.reg .X26, 80)]
+    [(.ptr 0 (-5632), 1, 0), (maddSym (.load 1 0 8), 3, 0)]
 
-/-- At `b9`: the bytes `4656 .. 4688`, the bytes `1968 .. 1986`, the chain's end. -/
+/-- At `b9`: the bytes `6080 .. 6112`, the bytes `2856 .. 2876`, the chain's end. -/
 def s9 : SState :=
-  init [(32, true), (18, false), (18, false)] (.ptr 0 (-4656)) [] [] []
-    [(.ptr 0 (-2688), 1, 0), (.ptr 0 (-2680), 1, 8), (.ptr 0 (-2672), 1, 16),
-      (maddSym (.ptr 0 (-1320)), 2, 0)]
+  init [(32, true), (20, false), (20, false)] (.ptr 0 (-6080)) [] [] []
+    [(.ptr 0 (-3224), 1, 0), (.ptr 0 (-3216), 1, 8), (.ptr 0 (-3208), 1, 16),
+      (maddSym (.ptr 0 (-1624)), 2, 0)]
 
-/-- At `b12`: X28 the digits. -/
-def s12 : SState := frameS [(.X28, .ptr 0 3264)]
+/-- At `b12`. -/
+def s12 : SState := frameS []
 
 /-- After `memset` of hasher A: its `buf_len` zero. -/
-def s13 : SState := { frameS [] with mem := [litW 2304 0] }
+def s13 : SState := { frameS [] with mem := [litW 3192 0] }
 
-/-- After the address's `memcpy`: X21, X28 the loop's, A's `buf_len` 18. -/
-def s21 : SState := { frameS [(.X21, .lit 22), (.X28, .lit 22)] with mem := [litW 2304 18] }
+/-- After the address's `memcpy`: X21, X25 the loop's, A's `buf_len` 20. -/
+def s21 : SState := { frameS [(.X21, .lit 22), (.X25, .lit 22)] with mem := [litW 3192 20] }
 
-/-- After the value's `memcpy`: X21, X28 the loop's, A's `buf_len` 40. -/
-def s29 : SState := { frameS [(.X21, .lit 18), (.X28, .lit 18)] with mem := [litW 2304 40] }
+/-- After the value's `memcpy`: X21, X25 the loop's, A's `buf_len` 42. -/
+def s29 : SState := { frameS [(.X21, .lit 20), (.X25, .lit 20)] with mem := [litW 3192 42] }
 
-/-- From the state's copy on: X22 A's `buf_len`, 58. -/
-def s33 : SState := frameS [(.X22, .lit 58)]
+/-- From the state's copy on: X22 A's `buf_len`, 62. -/
+def s33 : SState := frameS [(.X22, .lit 62)]
 
 end
 

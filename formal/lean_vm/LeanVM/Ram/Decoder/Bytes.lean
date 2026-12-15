@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Ram.Lang.Flat.Encode
 import Common.Codec
 import LeanXmss.Codec
@@ -9,9 +8,10 @@ import LeanXmss.Codec
 /-!
 # Signatures as bytes, as the decoder's program writes them
 
-The program writes a leanXMSS signature's bytes onto a tail with `bytesOnto k n` (the `k` low bytes
-of `n`, little-endian); a leanSPHINCS signature is its bytes, cut or padded to its length. The equations (`xmssToSignature_eq`, `sphincsOfBytes_eq`)
-are the compiler's rewrites (`Ram/Decoder/Lib.lean`).
+The program writes a value's bytes onto a tail with `bytesOnto k n` (the `k` low bytes of `n`,
+little-endian) and `digest20Onto n` (the `20` low bytes); a leanSPHINCS signature is its bytes, cut
+or padded to its length. The equation `sphincsOfBytes_eq` is the compiler's rewrite
+(`Ram/Decoder/Lib.lean`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -47,79 +47,24 @@ theorem bytesOnto_eq (k : ℕ) (v : BitVec (8 * k)) (tl : List UInt8) :
     bytesOnto k v.toNat tl = HashSig.littleEndianBytes k v ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.bytesLE_eq]
 
-/-- The `18` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
+/-- The `20` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
 itself, no loop. -/
-def digest18Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
+def digest20Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
   UInt8.ofNat n :: UInt8.ofNat (n >>> 8) :: UInt8.ofNat (n >>> 16) :: UInt8.ofNat (n >>> 24) ::
     UInt8.ofNat (n >>> 32) :: UInt8.ofNat (n >>> 40) :: UInt8.ofNat (n >>> 48) ::
     UInt8.ofNat (n >>> 56) :: UInt8.ofNat (n >>> 64) :: UInt8.ofNat (n >>> 72) ::
     UInt8.ofNat (n >>> 80) :: UInt8.ofNat (n >>> 88) :: UInt8.ofNat (n >>> 96) ::
     UInt8.ofNat (n >>> 104) :: UInt8.ofNat (n >>> 112) :: UInt8.ofNat (n >>> 120) ::
-    UInt8.ofNat (n >>> 128) :: UInt8.ofNat (n >>> 136) :: tl
+    UInt8.ofNat (n >>> 128) :: UInt8.ofNat (n >>> 136) :: UInt8.ofNat (n >>> 144) ::
+    UInt8.ofNat (n >>> 152) :: tl
 
-theorem digest18Onto_eq (n : ℕ) (tl : List UInt8) : digest18Onto n tl = bytesOnto 18 n tl := by
-  simp only [digest18Onto, bytesOnto, ← Nat.shiftRight_add]
-
-/-- A digest's bytes. -/
-theorem bytesOnto_digest (d : HashSig.Digest) (tl : List UInt8) :
-    digest18Onto d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
-  (digest18Onto_eq _ tl).trans (bytesOnto_eq 18 d tl)
+theorem digest20Onto_eq (n : ℕ) (tl : List UInt8) : digest20Onto n tl = bytesOnto 20 n tl := by
+  simp only [digest20Onto, bytesOnto, ← Nat.shiftRight_add]
 
 /-- A cell's bytes: its number's. -/
 theorem bytesOnto_cell (a : E) (tl : List UInt8) :
     bytesOnto 16 (B1.Sig.cellNat a) tl = Value.Keccak.cellBytes a ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.cellBytes_eq_leBytes]
-
-/-- The vector of a list's `n` bytes, read with `getD`, is the list's array. -/
-theorem ofFn_getD_eq {n : ℕ} (l : List UInt8) (h : l.length = n) :
-    (Vector.ofFn fun i : Fin n ↦ l.getD i 0) = ⟨l.toArray, by simpa using h⟩ :=
-  Vector.toList_inj.mp (by rw [HashSig.toList_ofFn_getD l 0 h]; rfl)
-
-/-! ## Signatures -/
-
-/-- Digests `f i, …, f (n - 1)`, `18` bytes each, then `tl`. -/
-def digestsBytesFrom {n : ℕ} (f : Fin n → HashSig.Digest) (i : ℕ) (tl : List UInt8) :
-    List UInt8 :=
-  if h : i < n then digest18Onto (f ⟨i, h⟩).toNat (digestsBytesFrom f (i + 1) tl) else tl
-termination_by n - i
-
-theorem digestsBytes_eq {n : ℕ} (f : Fin n → HashSig.Digest) (tl : List UInt8) :
-    digestsBytesFrom f 0 tl = HashSig.digestsPayload f ++ tl := by
-  rw [Lang.Flat.finLoop_eq (fun i ↦ HashSig.littleEndianBytes 18 (f i)) tl
-    (digestsBytesFrom f · tl) (fun i ↦ by rw [digestsBytesFrom]; simp only [bytesOnto_digest]) 0,
-    List.drop_zero, HashSig.digestsPayload]
-  exact congrArg (· ++ tl) (congrArg List.flatten (List.map_ofFn (f := f)
-    (g := HashSig.littleEndianBytes 18))).symm
-
-/-- A leanXMSS signature's bytes: the leaf index, the randomizer, the chains' values, the path. -/
-def xmssSigBytes (σ : LeanXmss.SignatureFields) (tl : List UInt8) : List UInt8 :=
-  bytesOnto 4 σ.leafIndex.val (digest18Onto σ.randomizer.toNat
-    (digestsBytesFrom σ.chainValues 0 (digestsBytesFrom σ.authenticationPath 0 tl)))
-
-theorem xmssSigBytes_eq (σ : LeanXmss.SignatureFields) (tl : List UInt8) :
-    xmssSigBytes σ tl = σ.toBytes ++ tl := by
-  have hi : (BitVec.ofNat 32 σ.leafIndex.val).toNat = σ.leafIndex.val := by
-    rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt σ.leafIndex.isLt
-  have h4 : ∀ tl, bytesOnto 4 σ.leafIndex.val tl =
-      HashSig.littleEndianBytes 4 (BitVec.ofNat 32 σ.leafIndex.val) ++ tl := fun tl ↦
-    (congrArg (bytesOnto 4 · tl) hi.symm).trans (bytesOnto_eq 4 _ tl)
-  rw [xmssSigBytes, digestsBytes_eq, digestsBytes_eq, bytesOnto_digest, h4,
-    LeanXmss.SignatureFields.toBytes]
-  simp only [List.append_assoc]
-
-theorem length_xmssSigBytes (σ : LeanXmss.SignatureFields) :
-    (xmssSigBytes σ []).length = LeanXmss.signatureByteCount := by
-  rw [xmssSigBytes_eq, List.append_nil, LeanXmss.SignatureFields.length_toBytes]
-
-/-- **A leanXMSS signature of fields**: their bytes. -/
-theorem xmssToSignature_eq (f : LeanXmss.SignatureFields) :
-    f.toSignature = ⟨⟨(xmssSigBytes f []).toArray, by
-      rw [List.size_toArray, xmssSigBytes_eq, List.append_nil,
-        LeanXmss.SignatureFields.length_toBytes]⟩⟩ := by
-  have e : xmssSigBytes f [] = f.toBytes := by rw [xmssSigBytes_eq, List.append_nil]
-  rw [LeanXmss.SignatureFields.toSignature,
-    ofFn_getD_eq _ (LeanXmss.SignatureFields.length_toBytes f), LeanXmss.Signature.mk.injEq,
-    Vector.mk.injEq, e]
 
 /-- **A leanSPHINCS signature of its bytes**: them, cut or padded with zeros to its length. -/
 theorem sphincsOfBytes_eq (bs : List UInt8) :
@@ -134,6 +79,10 @@ theorem sphincsOfBytes_eq (bs : List UInt8) :
   · rw [List.getElem_append_left h, List.getElem?_eq_getElem h, Option.getD_some]
   · rw [List.getElem_append_right (by omega), List.getElem_replicate, List.getElem?_eq_none (by omega),
       Option.getD_none]
+
+/-- `40` bytes of `bs`: the first `e` from `a`, the rest from `b`. -/
+def vec40Of (bs : Array UInt8) (e a b : ℕ) : Vector UInt8 40 :=
+  Vector.ofFn fun i ↦ bs.getD (if i.val < e then a + i.val else b + (i.val - e)) 0
 
 end
 

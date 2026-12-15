@@ -434,48 +434,92 @@ theorem stateAgreeD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tab
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
     split_ifs <;> kit_omega [run_atoms]
 
-/-- The output's value: three lanes' bytes, eighteen of them. -/
-theorem outputValue_price_le (s : KeccakState) : outputValue.c0.price s ≤ 50000 := by
+/-- The output's value, written inline by `keccakOutD`: three lanes' bytes, twenty of them. -/
+theorem outputValue_price_le (s : KeccakState) :
+    List.range.loop.c0.price 3 [] +
+      List.map.c0.price (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
+        (fun l ↦ keccakOutD.c0.lam0.price s l + capture 1) (List.range 3) +
+      List.flatten.c0.price (List.map (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
+        (List.range 3)) +
+      List.take.c0.price keccakValueBytes
+        (List.flatMap (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
+          (List.range 3)) ≤ 50000 := by
   have hm := map_le (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
-    (fun l ↦ outputValue.c0.lam0.price s l + capture 1) (c := 8000) (List.range 3)
+    (fun l ↦ keccakOutD.c0.lam0.price s l + capture 1) (c := 8000) (List.range 3)
     fun l _ ↦ add_capture_le (by
       have := wordBytes_price_le (Keccak.lane s l)
-      rw [outputValue.c0.lam0.price_eq]; kit_omega [run_atoms])
+      rw [keccakOutD.c0.lam0.price_eq]; kit_omega [run_atoms])
   have := rangeLoop_le 3 [] (by norm_num)
   have := flatten_le (List.map (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
     (List.range 3))
-  have := take_le 18 (List.flatMap (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
-    (List.range 3)) (by norm_num)
+  have hv : keccakValueBytes = 20 := rfl
+  have := take_le keccakValueBytes (List.flatMap
+    (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l)) (List.range 3))
+    (by rw [hv]; norm_num)
   have : (List.map (fun l ↦ LeanVM.Protocol.KeccakHash.wordBytes (Keccak.lane s l))
       (List.range 3)).flatten.length = 24 := by
     simp [LeanVM.Protocol.KeccakHash.wordBytes, List.length_flatten, Function.comp_def,
       List.map_const']
-  rw [outputValue.c0.price_eq]
-  simp only [List.length_range, List.length_map, this, loop] at *
+  simp only [List.length_range, List.length_map, this, hv, loop] at *
   kit_omega [run_atoms]
 
-/-- A placed write's bytes: both cells' low limbs' bytes, a drop, eighteen taken. -/
-theorem placedBytes_price_le (c : Fin 8) (a b : E) : placedBytes.c0.price c a b ≤ 90000 := by
-  have := wordBytes_price_le (a.limb 0).lane
-  have := wordBytes_price_le (a.limb 1).lane
-  have := wordBytes_price_le (b.limb 0).lane
-  have := wordBytes_price_le (b.limb 1).lane
+theorem placedCells_le (c : Fin 8) : placedCells c ≤ 3 := by
+  unfold placedCells placedCellsAt keccakValueBytes
+  have := c.isLt
+  omega
+
+theorem placedCells_price_le (c : Fin 8) : placedCells.c0.price c ≤ 1000 := by
+  have hv : keccakValueBytes = 20 := rfl
+  have := c.isLt
+  have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by decide) (by omega)
+  have := op_le_word (o := .add) (a := 2 * c.val) (b := 20) (by omega) (by decide)
+  have := op_le_word (o := .add) (a := 2 * c.val + 20) (b := 15) (by omega) (by decide)
+  have := op_le_word (o := .divide) (a := 2 * c.val + 20 + 15) (b := 16) (by omega) (by decide)
+  rw [placedCells.c0.price_eq, placedCellsAt.c0.price_eq]
+  simp only [hv]
+  kit_omega [run_atoms]
+
+/-- A placed write's bytes: each cell's low limbs' bytes, a drop, twenty taken, at most three
+cells. -/
+theorem placedBytes_price_le (c : Fin 8) (cells : List E) (hn : cells.length ≤ 3) :
+    placedBytes.c0.price c cells ≤ 125000 := by
   have hk : ∀ x : K, x.toBytes.length = 8 := fun x ↦ by
     simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-  have := append_le (a.limb 1).toBytes (a.limb 0).toBytes
-  have := append_le (b.limb 0).toBytes ((a.limb 0).toBytes ++ (a.limb 1).toBytes)
-  have := append_le (b.limb 1).toBytes
-    ((a.limb 0).toBytes ++ (a.limb 1).toBytes ++ (b.limb 0).toBytes)
+  have hv : keccakValueBytes = 20 := rfl
+  have hc := c.isLt
+  have hm := map_le (fun x : E ↦ (x.limb 0).toBytes ++ (x.limb 1).toBytes)
+    (fun x ↦ placedBytes.c0.lam0.price x + capture 0) (c := 20000) cells
+    fun x _ ↦ add_capture_le (by
+      have := wordBytes_price_le (x.limb 0).lane
+      have := wordBytes_price_le (x.limb 1).lane
+      have := append_le (x.limb 1).toBytes (x.limb 0).toBytes
+      rw [placedBytes.c0.lam0.price_eq]
+      simp only [hk, loop] at *
+      kit_omega [run_atoms])
+  have hlen : ∀ l : List E,
+      (l.map fun x : E ↦ (x.limb 0).toBytes ++ (x.limb 1).toBytes).flatten.length =
+        16 * l.length := by
+    intro l
+    induction l with
+    | nil => rfl
+    | cons x l ih =>
+      simp only [List.map_cons, List.flatten_cons, List.length_append, hk, ih, List.length_cons]
+      omega
+  have hf := flatten_le (cells.map fun x : E ↦ (x.limb 0).toBytes ++ (x.limb 1).toBytes)
+  rw [hlen, List.length_map] at hf
   have := drop_le (2 * c.val)
-    ((a.limb 0).toBytes ++ (a.limb 1).toBytes ++ (b.limb 0).toBytes ++ (b.limb 1).toBytes)
-    (by omega)
-  have := take_le 18 (List.drop (2 * c.val)
-    ((a.limb 0).toBytes ++ (a.limb 1).toBytes ++ (b.limb 0).toBytes ++ (b.limb 1).toBytes))
-    (by norm_num)
+    (List.flatMap (fun x : E ↦ (x.limb 0).toBytes ++ (x.limb 1).toBytes) cells) (by omega)
+  have := take_le keccakValueBytes
+    (List.drop (2 * c.val)
+      (List.flatMap (fun x : E ↦ (x.limb 0).toBytes ++ (x.limb 1).toBytes) cells))
+    (by rw [hv]; norm_num)
   have := loop_mono (n := 2 * c.val) (n' := 14) (c := 0) (c' := 0) (by omega) le_rfl
+  have := loop_mono (n := cells.length) (n' := 3) (c := 20000) (c' := 20000) hn le_rfl
+  have := loop_mono (n := 16 * cells.length) (n' := 48) (c := 0) (c' := 0) (by omega) le_rfl
+  have := loop_mono (n := cells.length) (n' := 3) (c := stop) (c' := stop) hn le_rfl
   have := op_le_word (o := .multiply) (a := 2) (b := c.val) (by decide) (by omega)
   rw [placedBytes.c0.price_eq]
-  simp only [List.length_append, hk, loop] at *
+  simp only [hv, loop] at *
   kit_omega [run_atoms]
 
 /-- Two byte lists compared, a round per byte of the first. -/
@@ -495,25 +539,80 @@ theorem listBeq_price_le : ∀ a b : List UInt8, List.beq.c0.price a b ≤ a.len
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
     split_ifs <;> kit_omega [run_atoms]
 
-theorem length_placedBytes (c : Fin 8) (a b : E) : (placedBytes c a b).length ≤ 18 := by
-  simp [placedBytes]
+theorem length_placedBytes (c : Fin 8) (cells : List E) : (placedBytes c cells).length ≤ 20 :=
+  (List.length_take_le _ _).trans (le_of_eq rfl)
 
-/-- The number of cells written without a placed write. -/
+theorem readFromD_length {d : Dict} {κ : ℕ} {mem : Vector E (2 ^ κ)} {fp oout : K} :
+    ∀ n i (l : List E), readFromD d κ mem fp oout i n = some l → l.length = n
+  | 0, i, l, h => by
+    simp only [readFromD, Option.some.injEq] at h
+    subst h; rfl
+  | n + 1, i, l, h => by
+    rcases h1 : readD d κ mem (fp * (g ^ i * oout)) with _ | a <;>
+      rcases h2 : readFromD d κ mem fp oout (i + 1) n with _ | l' <;>
+      simp only [readFromD, h1, h2, Option.some.injEq, reduceCtorEq] at h
+    subst h
+    simp [readFromD_length n (i + 1) l' h2]
+
+/-- The cells `limbTwoZeroL` tests. -/
+theorem limbTwoZeroL_price_le : ∀ xs : List E,
+    limbTwoZeroL.c0.price xs ≤ xs.length * 300 + 200
+  | [] => by rw [limbTwoZeroL.c0.price_eq]; simp only [List.length_nil]; kit_omega [run_atoms]
+  | x :: xs => by
+    have ih := limbTwoZeroL_price_le xs
+    rw [limbTwoZeroL.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
+    split_ifs <;> kit_omega [run_atoms]
+
+/-- The `n` cells read from `i`, at most three. -/
+theorem readFromD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
+    (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp oout : K) :
+    ∀ n i : ℕ, i + n ≤ 3 → readFromD.c0.price d κ mem fp oout i n ≤ n * 4000 + 200
+  | 0, i, _ => by
+    rw [readFromD.c0.price_eq]
+    have := op_eq0_le_word (a := 0) (by decide)
+    simp only [Nat.rec_zero, Nat.zero_mul]
+    kit_omega [run_atoms]
+  | n + 1, i, hi => by
+    have ih := readFromD_price_le hB hd hκ mem fp oout n (i + 1) (by omega)
+    have := powSq_price_le g 2 i (by omega) (by omega)
+    have := readD_price_le hB hd hκ mem (fp * (g ^ i * oout))
+    have := op_g_le
+    have := op_le_word (o := .equal) (a := n + 1) (b := 0) (by omega) (by decide)
+    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by decide)
+    have := op_le_word (o := .bitwiseAnd) (a := 2) (b := 18446744073709551615) (by decide)
+      (by decide)
+    have := op_le_word (o := .add) (a := i) (b := 1) (by omega) (by decide)
+    rw [readFromD.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte, Nat.succ_mul]
+    cases readD d κ mem (fp * (g ^ i * oout)) <;>
+      cases readFromD d κ mem fp oout (i + 1) n <;> dsimp only <;> kit_omega [run_atoms]
+
+/-- The number of cells written. -/
 theorem written_price_le (f : KeccakFlagBits) :
-    LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.written.c0.price f ≤ 200 := by
+    LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.written.c0.price f ≤ 1200 := by
   rw [LeanVM.Ram.Auto.LeanVM.Semantics.KeccakFlagBits.written.c0.price_eq]
-  split_ifs <;> kit_omega [run_atoms]
+  rcases f.place with _ | c
+  · dsimp only
+    split_ifs <;> kit_omega [run_atoms]
+  · have := placedCells_price_le c
+    dsimp only
+    kit_omega [run_atoms]
 
 theorem written_le (f : KeccakFlagBits) : f.written ≤ 13 := by
   unfold KeccakFlagBits.written
-  split_ifs <;> omega
+  rcases f.place with _ | c
+  · show (if f.two = true then 2 else 13) ≤ 13
+    split_ifs <;> omega
+  · show placedCells c ≤ 13
+    have := placedCells_le c
+    omega
 
 /-- **A `KECCAK` step's output check**: a placed write's bytes, or the output's first `written`
 cells. -/
 theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (fp oout : K) (f : KeccakFlags) (s : KeccakState) :
     keccakOutD.c0.price d KConsts.std κ mem fp oout f s ≤ 210000 := by
-  have hR := readD_price_le hB hd hκ mem
   have := stateAgreeD_price_le hB hd hκ mem fp oout s f.outOdd (written_le f.toKeccakFlagBits)
     (List.finRange 13)
   have := written_price_le f.toKeccakFlagBits
@@ -524,15 +623,18 @@ theorem keccakOutD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
   rw [keccakOutD.c0.price_eq, show KConsts.std.outs = List.finRange 13 from rfl]
   rcases f.place with _ | c <;> dsimp only
   · kit_omega [run_atoms]
-  · have := hR (fp * oout); have := hR (fp * (g * oout))
-    cases readD d κ mem (fp * oout) <;> cases readD d κ mem (fp * (g * oout)) <;> dsimp only
-    all_goals try kit_omega [run_atoms]
-    rename_i a b
-    have := placedBytes_price_le c a b
-    have := listBeq_price_le (placedBytes c a b) (outputValue s)
-    have := length_placedBytes c a b
-    repeat' grw [ite_zero_le]
-    kit_omega [run_atoms]
+  · have hpc := placedCells_le c
+    have := placedCells_price_le c
+    have := readFromD_price_le hB hd hκ mem fp oout (placedCells c) 0 (by omega)
+    rcases hr : readFromD d κ mem fp oout 0 (placedCells c) with _ | cells
+    · rw [hr] at *; dsimp only; kit_omega [run_atoms]
+    · have hl := readFromD_length (placedCells c) 0 cells hr
+      have := limbTwoZeroL_price_le cells
+      have := placedBytes_price_le c cells (by omega)
+      have := listBeq_price_le (placedBytes c cells) (outputValue s)
+      have := length_placedBytes c cells
+      dsimp only
+      split_ifs <;> kit_omega [run_atoms]
 
 /-! ### The step -/
 

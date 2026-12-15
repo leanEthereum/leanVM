@@ -56,11 +56,11 @@ open Air.Flat (Component)
 
 /-- Whether a `KECCAK` with the flags `f` makes each of its thirty reads, in the circuit's order:
 the seventeen cells it reads, then the thirteen cells from `[o_out]` it writes (the first always,
-the second under `outTwo` or `outAll`, the rest under `outAll`). -/
+the third under `state` or the placed write at byte `14`, the rest under `state`). -/
 def keccakGates (f : KeccakFlags) : List Bool :=
   [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
-    true, true, f.writes 1, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll,
-    f.outAll, f.outAll, f.outAll, f.outAll]
+    true, true, true, f.writes 2, f.state, f.state, f.state, f.state, f.state, f.state, f.state,
+    f.state, f.state, f.state]
 
 /-- The addresses of a `KECCAK`'s thirty reads, in the circuit's order: its seventeen cells
 (`keccakInputCellOffset`), then the thirteen cells from `[o_out]`. -/
@@ -109,10 +109,10 @@ and the limbs the circuit carries (the row's own formulas, `keccak_sends_gen`). 
 def keccakItems (r : KeccakRow K) (f : KeccakFlags) : List (Bool × K × Vector K 3) :=
   [(true, r.fp * r.om[0], #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0], 0]),
    (true, r.fp * r.om[1], #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2], 0]),
-   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5], 0]),
-   (true, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7], 0]),
-   (true, r.fp * ((g ^ 0) * r.otail), #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14], 0]),
-   (true, r.fp * ((g ^ 1) * r.otail), #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10], 0]),
+   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[2] * r.inw[13], 0]),
+   (true, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[2] * r.lin[6], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[2] * r.lin[7], 0]),
+   (true, r.fp * ((g ^ 0) * r.otail), #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[2] * r.lin[8], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[2] * r.lin[9], 0]),
+   (true, r.fp * ((g ^ 1) * r.otail), #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9] + r.inw[2] * r.inw[14], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10], 0]),
    (true, r.fp * ((g ^ 2) * r.otail), #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12], 0]),
    (true, r.fp * ((g ^ 3) * r.otail), #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14], 0]),
    (true, r.fp * r.ob8, #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15], r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16], 0]),
@@ -120,23 +120,23 @@ def keccakItems (r : KeccakRow K) (f : KeccakFlags) : List (Bool × K × Vector 
    (true, r.fp * ((g ^ 1) * r.ocap), #v[r.lin[19], r.lin[20], 0]),
    (true, r.fp * ((g ^ 2) * r.ocap), #v[r.lin[21], r.lin[22], 0]),
    (true, r.fp * ((g ^ 3) * r.ocap), #v[r.lin[23], r.lin[24], 0]),
-   (true, r.fp * ((g ^ 0) * r.ox[0]), #v[r.inw[4] * r.lin[5], r.inw[4] * r.lin[6], 0]),
-   (true, r.fp * ((g ^ 1) * r.ox[0]), #v[r.inw[4] * r.inw[13], 0, 0]),
-   (true, r.fp * ((g ^ 0) * r.ox[1]), #v[r.inw[4] * r.inw[15], r.inw[4] * r.inw[16], 0]),
-   (true, r.fp * ((g ^ 1) * r.ox[1]), #v[r.inw[4] * r.inw[17], 0, 0]),
-   (true, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]), r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1]), 0]),
-   (f.writes 1, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]), r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3]), 0]),
-   (f.outAll, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3], r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4], 0]),
-   (f.outAll, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5], r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6], 0]),
-   (f.outAll, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7], r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8], 0]),
-   (f.outAll, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9], r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10], 0]),
-   (f.outAll, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11], r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12], 0]),
-   (f.outAll, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13], r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14], 0]),
-   (f.outAll, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15], r.inw[1] * r.out[16], 0]),
-   (f.outAll, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18], 0]),
-   (f.outAll, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20], 0]),
-   (f.outAll, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22], 0]),
-   (f.outAll, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24], 0])]
+   (true, r.fp * ((g ^ 0) * r.ox[0]), #v[r.inw[2] * r.inw[15], r.inw[2] * r.inw[16], 0]),
+   (true, r.fp * ((g ^ 1) * r.ox[0]), #v[r.inw[2] * r.inw[17], 0, 0]),
+   (true, r.fp * ((g ^ 0) * r.ox[1]), #v[r.inw[2] * r.inw[18], r.inw[2] * r.inw[19], 0]),
+   (true, r.fp * ((g ^ 1) * r.ox[1]), #v[r.inw[2] * r.inw[20], 0, 0]),
+   (true, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[0] + r.out[28] + r.inw[21]) + r.inw[7] * (r.out[0] + r.out[27] + r.inw[22]) + r.inw[8] * (r.out[0] + r.out[26] + r.inw[23]) + r.inw[9] * (r.out[0] + r.fillB) + r.inw[10] * (r.out[0] + r.fillB) + r.inw[11] * (r.out[0] + r.fillB) + r.inw[12] * (r.out[0] + r.fillB), r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[1] + r.out[31]) + r.inw[7] * (r.out[1] + r.out[30]) + r.inw[8] * (r.out[1] + r.out[29]) + r.inw[9] * (r.out[1] + r.out[0]) + r.inw[10] * (r.out[1] + r.out[28] + r.inw[21]) + r.inw[11] * (r.out[1] + r.out[27] + r.inw[22]) + r.inw[12] * (r.out[1] + r.out[26] + r.inw[23]), 0]),
+   (true, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[2] + r.out[25] + r.partA + r.inw[25]) + r.inw[6] * (r.out[2] + r.out[34] + r.partA + r.inw[26]) + r.inw[7] * (r.out[2] + r.out[33]) + r.inw[8] * (r.out[2] + r.out[32]) + r.inw[9] * (r.out[2] + r.out[1]) + r.inw[10] * (r.out[2] + r.out[31]) + r.inw[11] * (r.out[2] + r.out[30]) + r.inw[12] * (r.out[2] + r.out[29]), r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.out[3] + r.fillA) + r.inw[6] * (r.out[3] + r.fillA) + r.inw[7] * (r.out[3] + r.fillA) + r.inw[8] * (r.out[3] + r.out[35] + r.partA + r.inw[24]) + r.inw[9] * (r.out[3] + r.out[25] + r.partA + r.inw[25]) + r.inw[10] * (r.out[3] + r.out[34] + r.partA + r.inw[26]) + r.inw[11] * (r.out[3] + r.out[33]) + r.inw[12] * (r.out[3] + r.out[32]), 0]),
+   (f.writes 2, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3] + r.inw[12] * (r.out[4] + r.out[35] + r.partA + r.inw[24]), r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4] + r.inw[12] * (r.out[5] + r.fillA), 0]),
+   (f.state, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5], r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6], 0]),
+   (f.state, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7], r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8], 0]),
+   (f.state, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9], r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10], 0]),
+   (f.state, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11], r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12], 0]),
+   (f.state, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13], r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14], 0]),
+   (f.state, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15], r.inw[1] * r.out[16], 0]),
+   (f.state, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18], 0]),
+   (f.state, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20], 0]),
+   (f.state, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22], 0]),
+   (f.state, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24], 0])]
 
 /-- Gated reads `(made, addr, v)` with their counts: a read made takes the next count, `cnt n`, one
 not made `1`. -/
@@ -384,30 +384,30 @@ theorem keccakItems_gates (r : KeccakRow K) (f : KeccakFlags) :
 
 theorem bitK_true : bitK true = 1 := rfl
 
-/-- The write gates of a row whose input words carry the flags `f`: `outTwo + outAll` is
-`writes 1`, `outAll` is itself. -/
-theorem keccak_gates' (f : KeccakFlags) (W : Vector K 21)
+/-- The write gates of a row whose input words carry the flags `f`: `state + place₇` is
+`writes 2`, `state` is itself. -/
+theorem keccak_gates' (f : KeccakFlags) (W : Vector K 27)
     (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) :
-    W[2] + W[3] = bitK (f.writes 1) ∧ W[3] = bitK f.outAll := by
+    W[3] + W[12] = bitK (f.writes 2) ∧ W[3] = bitK f.state := by
   obtain ⟨g1, g⟩ := keccak_gates f W hW
-  refine ⟨g1, (g 2 (by decide)).trans ?_⟩
+  refine ⟨g1, (g 3 (by decide)).trans ?_⟩
   simp [KeccakFlagBits.writes]
 
 /-- The sends of a `KECCAK` row whose flag word and counts are the flags `f`'s, and whose gates are
 its flags' bits: its state step and bytecode read, then its thirty reads, each gated by whether its
 flags make it. -/
-theorem keccak_sends_gated (pc fp fill1 : K) (om : Fin 4 → K) (otail ob8 ocap oout : K)
-    (ox : Fin 2 → K) (fill fill0 : K) (L : Vector K 25) (O : Vector K 35) (W : Vector K 21)
+theorem keccak_sends_gated (pc fp partB partA : K) (om : Fin 4 → K) (otail ob8 ocap oout : K)
+    (ox : Fin 2 → K) (fill fillB fillA : K) (L : Vector K 25) (O : Vector K 36) (W : Vector K 27)
     (rbc : K) (f : KeccakFlags) (cnt : ℕ → K) (data : ProverData K)
-    (g1 : W[2] + W[3] = bitK (f.writes 1)) (g3 : W[3] = bitK f.outAll) :
-    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fill0, L, O, W,
+    (g1 : W[3] + W[12] = bitK (f.writes 2)) (g3 : W[3] = bitK f.state) :
+    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
           keccakCnt f cnt, rbc⟩ : KeccakRow K))
         data) =
       sendsOf pc fp (Registers.next ⟨pc, fp⟩) rbc (busEntry (.keccak om otail ob8 ocap oout ox f))
           [] ++
-        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fill0, L, O, W,
+        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
           keccakCnt f cnt, rbc⟩ f)).map fun x ↦ (bitK x.1, x.2)) := by
   rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
   simp only [g1]
@@ -424,11 +424,12 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
     (hv : KeccakRowValid r) (hb : KeccakBound mem r) (hw : r.fword = keccakFlagWord f) :
     ∀ x ∈ keccakItems r f, x.1 = true →
       x.2.2 = mem.limbsAt x.2.1 ∧ ∃ w, mem.read x.2.1 = some w := by
-  obtain ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cn, rbc⟩ := r
+  obtain ⟨pc, fp, F, partB, partA, om, otail, ob8, ocap, oout, ox, fill, fillB, fillA, L, O, W, cn,
+    rbc⟩ := r
   simp only at hw
   subst hw
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, w0, w1,
     w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
@@ -442,8 +443,8 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl
   exacts [lim m0, lim m1, lim m2, lim m3, lim m4, lim m5, lim m6, lim m7, lim m8, lim m9, lim m10,
-    lim m11, lim m12, lim m13, lim m14, lim m15, lim m16, lim w0, lim (w1 (g1.trans (bit1 hx1))),
-    lim (w2 (g3.trans (bit1 hx1))), lim (w3 (g3.trans (bit1 hx1))),
+    lim m11, lim m12, lim m13, lim m14, lim m15, lim m16, lim w0, lim w1,
+    lim (w2 (g1.trans (bit1 hx1))), lim (w3 (g3.trans (bit1 hx1))),
     lim (w4 (g3.trans (bit1 hx1))), lim (w5 (g3.trans (bit1 hx1))),
     lim (w6 (g3.trans (bit1 hx1))), lim (w7 (g3.trans (bit1 hx1))),
     lim (w8 (g3.trans (bit1 hx1))), lim (w9 (g3.trans (bit1 hx1))),
@@ -486,26 +487,26 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   generalize keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc = r
     at hb hv hfields ⊢
-  obtain ⟨pc', fp', F, fill1, om', otail', ob8', ocap', oout', ox', fill, fill0, L, O, W, cn,
-    rbc'⟩ := r
+  obtain ⟨pc', fp', F, partB, partA, om', otail', ob8', ocap', oout', ox', fill, fillB, fillA, L, O,
+    W, cn, rbc'⟩ := r
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hfields
   have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
-    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
+    (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ _ hk)
   obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   have hvals := keccakItems_read hv hb rfl
   have hP := sendsOf_gated_perm pc fp (Registers.next ⟨pc, fp⟩) rbc
     (busEntry (.keccak om otail ob8 ocap oout ox f)) []
-    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
-          #v[ox 0, ox 1], fill, fill0, L, O, W,
+    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fillB, fillA, L, O, W,
           keccakCnt f cnt, rbc⟩ f))
-  refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp fill1 om otail ob8 ocap oout
-    ox fill fill0 L O W rbc f cnt data g1 g3)).trans hP)).trans (List.Perm.of_eq ?_)
+  refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp partB partA om otail ob8 ocap oout
+    ox fill fillB fillA L O W rbc f cnt data g1 g3)).trans hP)).trans (List.Perm.of_eq ?_)
   rw [List.nil_append, withCnts_on cnt mem.limbsAt 0 _ fun x hx h1 ↦ (hvals x hx h1).1,
     withCnts_off]
   simp only [readsOf, readAddrs, Nat.zero_add]
   rw [show (keccakGates f).zip (keccakAddrs fp om otail ob8 ocap oout ox) =
-      (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap,
-        oout, #v[ox 0, ox 1], fill, fill0, L, O, W, keccakCnt f cnt, rbc⟩ f).map
+      (keccakItems ⟨pc, fp, keccakFlagWord f, partB, partA, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap,
+        oout, #v[ox 0, ox 1], fill, fillB, fillA, L, O, W, keccakCnt f cnt, rbc⟩ f).map
         (fun x ↦ (x.1, x.2.1)) from rfl, List.filter_map, List.map_map]
   rfl
 

@@ -166,7 +166,7 @@ theorem claimCells_top {α : Type} {f : α → Claim} (hf : ∀ c, Canonical (f 
   obtain ⟨c, -, hx⟩ := List.mem_flatMap.mp hx
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
   rw [Vector.getElem_toList]
-  exact (hf c).2 ⟨i, by simpa using hi⟩
+  exact hf c ⟨i, by simpa using hi⟩
 
 /-- **A claim list's digest is its cells'**, where a claim's bytes are its cells' under `f`. -/
 theorem claimList_cells {α : Type} {bytes : α → List UInt8} {f : α → Claim}

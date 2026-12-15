@@ -30,10 +30,10 @@ PKG_DIR = RUN_DIR.parent
 WRAPPER_FUNCS = ("sphincs_verify_bool", "sphincs_verify_checked")
 CORE_FUNC_COUNT = 9
 # The `.rodata` tables by byte length, as `check-linked-elf-*` prints them: the 24 Keccak-f round
-# constants and (AArch64 only) the 42-byte framed context.
-RC_LEN, FRAME_LEN = 192, 42
-# The 28-byte framed context of leanXMSS (`0 | 26 | CONTEXT`), in `.rodata` on AArch64 only.
-XMSS_FRAME_LEN = 28
+# constants and (AArch64 only) the 20-byte framed context.
+RC_LEN, FRAME_LEN = 192, 20
+# The 20-byte framed context of leanXMSS (`0 | 18 | CONTEXT`), in `.rodata` on AArch64 only.
+XMSS_FRAME_LEN = 20
 ARCH_SUFFIX = {"x86_64": "x64", "aarch64": "arm"}
 ARCH_NS = {"x86_64": "X64", "aarch64": "Arm"}
 
@@ -136,7 +136,7 @@ def reference(arch, clang, asm_path=None, scheme="sphincs"):
             tables["rc"] = s["data"]
         elif scheme == "sphincs" and n == FRAME_LEN and arch == "aarch64" and b"leanSPHINCS:" in s["data"]:
             tables["frame"] = s["data"]
-        elif scheme == "xmss" and n == XMSS_FRAME_LEN and arch == "aarch64" and s["data"][:2] == b"\x00\x1a":
+        elif scheme == "xmss" and n == XMSS_FRAME_LEN and arch == "aarch64" and s["data"][:2] == b"\x00\x12":
             tables["frame"] = s["data"]
     want = SCHEMES[scheme]["tables"][arch]
     missing = [k for k in want if k not in tables]

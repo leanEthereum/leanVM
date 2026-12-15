@@ -172,7 +172,7 @@ theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A)
     · exact chk_append _ A B
     · rfl
 
-theorem vtRestL_chk : chk 1650 vtEvRestL = some 7767 := by
+theorem vtRestL_chk : chk 1650 vtEvRestL = some 7884 := by
   have := vt_chk
   rw [vtEvL_split, chk_append, vtA_chk, Option.bind_some] at this
   exact this

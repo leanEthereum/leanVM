@@ -42,17 +42,18 @@ pub(crate) struct Jrow {
 }
 
 /// `KECCAK` row: the per-cell memory access counts, in the order the table flushes them: the nine message cells, the
-/// four capacity cells, the value slots' four, then the thirteen written cells, zero for one the row does not write. Its input
-/// lanes are the trace's `keccak_inputs`, the output lanes their permutation.
+/// four capacity cells, the value slots' four, then the thirteen written cells, zero for one the row does not write.
+/// Its input lanes are the trace's `keccak_inputs`, the output lanes their permutation.
 #[derive(Clone, Copy)]
 pub(crate) struct Krow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
-    /// `fill`, `fill0` and `fill1`: the read limb that holds no lane, then a placed write's untouched limb and its
-    /// partial limbs' other bytes.
-    pub(crate) fill: [u64; 3],
+    /// The read limb with no lane.
+    pub(crate) fill: u64,
+    /// A placed write's `fill_b`, `part_b`, `part_a` and `fill_a` (`isa::place_value`), zero without one.
+    pub(crate) placed: [u64; 4],
 }
 
 pub(crate) struct Trace {

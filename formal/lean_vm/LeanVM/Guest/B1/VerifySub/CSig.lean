@@ -67,7 +67,7 @@ theorem vsWo_ret {rd : Reader} {args : List E} (hl : args.length = 6) (kw : ℕ 
 /-- A frame run's oracle word is the pointer to the run. -/
 theorem vsWo_runs (kw : ℕ → E) (bs : List ℕ) (ra : ℕ × ℕ × ℕ) (outs : List (List E × Main.Layout)) :
     vsWo kw bs ra outs 360 = ptr ra.1 ∧ vsWo kw bs ra outs 655 = ptr ra.2.1 ∧
-      vsWo kw bs ra outs 2102 = ptr ra.2.2 := by
+      vsWo kw bs ra outs 2110 = ptr ra.2.2 := by
   obtain ⟨h1, h2, h3, -, -, -⟩ := vsWo_frames
   refine ⟨?_, ?_, ?_⟩
   · rw [vsWo, ite_eq_right_of_eq_false _ _ (eq_false h1), ite_eq_left_of_eq_true _ _ (eq_true rfl)]
@@ -96,7 +96,7 @@ theorem vs_prod_gen (l : List ℕ) : (l.map (gen ^ ·)).prod = gen ^ l.sum := by
 
 /-- The claims the target batches sit in `claim_pool` or among the tables' evaluations. -/
 theorem vsKept_at : ∀ i < vsBatched,
-    ((vsClaimAt (vsKept i)).1 = 6 ∧ (vsClaimAt (vsKept i)).2 < 203) ∨
+    ((vsClaimAt (vsKept i)).1 = 6 ∧ (vsClaimAt (vsKept i)).2 < 212) ∨
       ((vsClaimAt (vsKept i)).1 = 703 ∧ (vsClaimAt (vsKept i)).2 < Tables.nColEvals) := by
   decide +kernel
 
@@ -139,7 +139,7 @@ structure VsSigFacts {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
 /-- **The own buffers' words the valuation reads**, in `vsAllocVars`' order. -/
 structure VsOwnShape {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     (own : List (List E)) : Prop where
-  pool : (own.getD 0 []).length = 203
+  pool : (own.getD 0 []).length = 212
   stream : own.getD 1 [] = vsStreamW (Coverage.childStream bytecode iv c)
   rows : own.getD 2 [] = S.rowsN.map eOfNat
   dims : own.getD 3 [] = vsDimsW S.logMem S.hs
@@ -306,7 +306,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
       vsWo 0 bs ra outs n = (outs.getD j ([], [])).1.getD k 0 :=
     fun hj hk hn ↦ vsWo_ret (rd := rd) hl _ _ _ _ hj hk hn
   obtain ⟨o0, o1, o2, o4, o5, o10, -, -⟩ := O
-  obtain ⟨r360, r655, r2102⟩ := vsWo_runs 0 bs ra outs
+  obtain ⟨r360, r655, r2110⟩ := vsWo_runs 0 bs ra outs
   have hS : ReadsAt rd (ptr (bs.getD 1 0)) (vsStreamW (Coverage.childStream bytecode iv c)) := by
     have := hown 1 (by norm_num); rwa [Ow.stream] at this
   have := F.hxsO; have := F.hxsB; have := F.hxsT
@@ -367,7 +367,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
     h313 := by rw [wr (j := 2) (k := 0) (n := 313) (by norm_num) (by decide) rfl, o2, H.hdE, Nat.zero_max]; rfl
     hfr1 := by rw [r360, Ch.ood]; exact hfr.1
     hfr2 := by rw [r655, Ch.bus]; exact hfr.2.1
-    hfr3 := by rw [r2102, Ch.lam]; exact hfr.2.2
+    hfr3 := by rw [r2110, Ch.lam]; exact hfr.2.2
     hfpw := by
       have hr := ob (i := 7) (n := 398) (by norm_num) rfl
       rwa [Ow.fpw, ← Ch.fpw] at hr
@@ -504,7 +504,7 @@ theorem vs_bodyVals : VsBodyVals S bs sqE outs (vsσ rd (vsWo kw bs ra outs) arg
       rw [(vs_callsV hl).2.2.2.2, ← vs_w (rd := rd) (w := vsWo kw bs ra outs) (args := args) hl
           (show 703 ∈ vsWVars by decide),
         wr (j := 7) (k := 5) (n := 703) (by norm_num) (by decide) rfl, hvt5, ChildSegs.cL, ptr_add,
-        show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = 108 by decide] }
+        show guest_const% KECCAK_OUT_POOL - Tables.nBusClaims = 110 by decide] }
 
 end
 

@@ -43,12 +43,14 @@ jobs:
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
   # These checkers are x86-64 programs: an AArch64 job reads the same checkers built on its own
   # architecture, `check-linked-elf-bins-aarch64` (elf-verifier-aarch64).
-  # Each Linux job that links a library or a program holding the proved code checks the artifact
-  # it ships with the checker of its architecture, in the wrapper mode of the binary: the native
-  # library holds both wrappers, the Python and Node.js extensions only `sphincs_verify_bool`, and
-  # the Go, Nim and Zig programs only `sphincs_verify_checked`. A job that runs the binary on a
-  # glibc runner also runs it under assert-proved-entry.sh, which fails unless the run enters the
-  # proved code.
+  # Each Linux job that links a library or a program holding the proved leanSPHINCS and leanXMSS
+  # code checks the artifact it ships with the two checkers of its architecture
+  # (`check-linked-elf-*` and `check-linked-elf-xmss-*`), in the wrapper mode of the binary: the
+  # native library holds both wrappers of each scheme, the Python and Node.js extensions only
+  # `sphincs_verify_bool` and `xmss_verify_bool`, and the Go, Nim and Zig programs only
+  # `sphincs_verify_checked` and `xmss_verify_checked`. A job that runs the binary on a glibc
+  # runner also runs it under assert-proved-entry.sh, which fails unless the run enters the proved
+  # code.
   # The same artifact checks cover the leanVM verifier; runtime checks decode an aggregate proof.
   elf-verifier:
     name: leanSPHINCS proofs and ELF verifiers
@@ -362,7 +364,7 @@ jobs:
             artifact: wheels-musllinux-aarch64
             container: python-alpine
     env:
-      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))
+      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(40); l.sphincs_verify(k.public_key, m, k.sign(m))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -667,20 +669,8 @@ jobs:
         with:
           go-version-file: bindings/go/go.mod
           cache: false
-      # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
-      # bin. Remove both so the consumer builds with no Rust toolchain at all.
       - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
-          done
+        run: sh .github/scripts/remove-rust-toolchain.sh
       - name: Build and run a consumer against the module
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -809,20 +799,8 @@ jobs:
         with:
           nim-version: 2.2.12
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-      # The images ship Rust under ~/.cargo, and macOS images also put rustup's shims in Homebrew's
-      # bin. Remove both so the consumer builds with no Rust toolchain at all.
       - name: Remove the preinstalled Rust toolchain
-        run: |
-          rm -rf "$HOME/.cargo" "$HOME/.rustup"
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew uninstall --ignore-dependencies --force rustup rust 2>/dev/null || true
-          fi
-          for tool in cargo rustc rustup; do
-            while path=$(command -v "$tool"); do
-              echo "removing $path"
-              rm -f "$path"
-            done
-          done
+        run: sh .github/scripts/remove-rust-toolchain.sh
       - name: Build and run a consumer against the package
         run: |
           if [ "$RUNNER_OS" = Linux ]; then export LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer"; fi
@@ -861,7 +839,7 @@ jobs:
       - name: Attach to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*.a
+        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*
 
   # One Node.js addon per napi target (bindings/node/package.json `napi.targets`). The version is
   # stamped before building because the generated loader (index.js) bakes it in.
@@ -924,12 +902,9 @@ jobs:
       - name: Install cargo-zigbuild
         if: endsWith(matrix.platform.target, '-musl') && matrix.platform.container == ''
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
-      # llvm-tools provides llvm-objdump for the import check below.
       - name: Install cargo-xwin
         if: endsWith(matrix.platform.target, '-msvc')
-        run: |
-          rustup component add llvm-tools
-          cargo install cargo-xwin --version 0.23.1 --locked
+        run: cargo install cargo-xwin --version 0.23.1 --locked
       - name: Build
         working-directory: bindings/node
         env:
@@ -959,7 +934,7 @@ jobs:
           npm ci
           npx napi build --platform --release --target "$TARGET" ${BUILD_ARGS:+"$BUILD_ARGS"}
       # Static CRT check: the addon must load without the Visual C++ redistributable, so it may
-      # import system DLLs but no VCRUNTIME*.dll or MSVCP*.dll.
+      # import system DLLs but no VCRUNTIME*.dll or MSVCP*.dll. It reads them with llvm-tools' llvm-objdump.
       - name: Check the addon's DLL imports
         if: endsWith(matrix.platform.target, '-msvc')
         working-directory: bindings/node
@@ -1148,7 +1123,7 @@ jobs:
               const lpq = require(process.argv[1])
               ;(async () => {
                 const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-                const message = Buffer.alloc(36)
+                const message = Buffer.alloc(40)
                 lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
               })().catch((error) => { console.error(error); process.exit(1) })' "$addon"
             "$ASSERT_PROVED_ENTRY" --vm --checker "$vm_checker" "$addon" -- \

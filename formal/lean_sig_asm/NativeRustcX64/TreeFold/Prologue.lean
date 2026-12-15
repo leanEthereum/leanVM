@@ -6,7 +6,7 @@ public import NativeRustcX64.TreeFold.Inv
 # `tree_fold`'s prologue (x86-64)
 
 `b0` pushes the callee-saved registers, spills the arguments, copies the leaf into the frame
-(offset 24), the key's layer byte (23), and loads the leaf index (RBX) and the swapped tree (R12):
+(offset 16), the key's layer byte (15), and loads the leaf index (RBX) and the swapped tree (R12):
 `Inv m0 0 (leafOf m0)` at the loop head.
 -/
 
@@ -80,14 +80,14 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
   have hFnw : (fr m0).toNat + 600 ≤ 2 ^ 64 := by have := g.s8; have := g.s; omega
   have hFk : Apart (fr m0) 600 (kAt m0) 24 := by
     unfold Apart; have := g.kst; have := g.s; omega
-  have hFl : Apart (fr m0) 600 (lAt m0) 18 := by
+  have hFl : Apart (fr m0) 600 (lAt m0) 20 := by
     unfold Apart; have := g.lst; have := g.s; omega
-  let env : Env := { Env.ofMachine m0 [(fr m0, 600), (kAt m0, 24), (lAt m0, 18)] (fun _ => 0)
+  let env : Env := { Env.ofMachine m0 [(fr m0, 600), (kAt m0, 24), (lAt m0, 20)] (fun _ => 0)
       (Host.addrOf (k + b0Offset + b0.length)).toBitVec with roRegions := [1, 2] }
   have hwf : env.WFRo := wfRo3 (m := m0) (vs := fun _ => 0)
     (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec) ⟨hmapF, hFnw⟩ ⟨hmk, hnk⟩ ⟨hml, hnl⟩ hFk hFl
   have hm : Match env entryS m0 := by
-    refine match_ofMachine_ro (m := m0) (sregions := [600, 24, 18])
+    refine match_ofMachine_ro (m := m0) (sregions := [600, 24, 20])
       (known := [(.rsp, .ptr 0 592), (.rdx, .ptr 1 0), (.rcx, .ptr 2 0)]) (labels := [])
       (bounds := []) (aliases := []) ⟨rfl, rfl, rfl, trivial⟩ ⟨?_, ?_, ?_, trivial⟩ trivial trivial
       trivial
@@ -129,7 +129,7 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
     r14 := hm1.regs .r14 _ rfl
     r15 := by
       refine (hm1.regs .r15 (.reg .r8) rfl).trans ?_
-      show m0.regs.get64 .r8 = pAt m0 + BitVec.ofNat 64 (18 * 0)
+      show m0.regs.get64 .r8 = pAt m0 + BitVec.ofNat 64 (20 * 0)
       simp [pAt]
     r13 := hm1.regs .r13 _ rfl
     rbx := by
@@ -150,7 +150,7 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
         rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
       exact hwrite (o := p.1) (n := 8) (v := .reg p.2) hle (b0_pushes p hp)
     layer := by
-      have h := hwrite (o := 23) (n := 1) (v := .un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1)))
+      have h := hwrite (o := 15) (n := 1) (v := .un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1)))
         (by decide) b0_layer
       have e : (List.range 1).map (byteOf (Sym.eval env
           (.un .trunc .W8 (.un (.zext .W8) .W32 (.load 1 0 1))))) = [layerB m0] := by
@@ -165,20 +165,18 @@ theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPr
       have e1 : (List.range 8).map (byteOf (Sym.eval env (.load 2 0 8))) =
           ((leafOf m0).drop 0).take 8 := by
         show (List.range 8).map (byteOf (env.load 2 0 8)) = _
-        rw [map_byteOf_load env (N := 18) (by omega) (by omega)]; rfl
+        rw [map_byteOf_load env (N := 20) (by omega) (by omega)]; rfl
       have e2 : (List.range 8).map (byteOf (Sym.eval env (.load 2 8 8))) =
           ((leafOf m0).drop 8).take 8 := by
         show (List.range 8).map (byteOf (env.load 2 8 8)) = _
-        rw [map_byteOf_load env (N := 18) (by omega) (by omega)]; rfl
-      have e3 : (List.range 2).map (byteOf (Sym.eval env (tz16 (.load 2 16 2)))) =
-          ((leafOf m0).drop 16).take 2 := by
-        show (List.range 2).map (byteOf (UnOp.apply .trunc .W16 (UnOp.apply (.zext .W16) .W32
-          (env.load 2 16 2)))) = _
-        rw [List.map_congr_left fun t ht => byteOf_tz16 _ (List.mem_range.mp ht),
-          map_byteOf_load env (N := 18) (by omega) (by omega)]; rfl
-      have p1 := hwrite (o := 24) (n := 8) (v := .load 2 0 8) (by decide) b0_c24
-      have p2 := hwrite (o := 32) (n := 8) (v := .load 2 8 8) (by decide) b0_c32
-      have p3 := hwrite (o := 40) (n := 2) (v := tz16 (.load 2 16 2)) (by decide) b0_c40
+        rw [map_byteOf_load env (N := 20) (by omega) (by omega)]; rfl
+      have e3 : (List.range 4).map (byteOf (Sym.eval env (.load 2 16 4))) =
+          ((leafOf m0).drop 16).take 4 := by
+        show (List.range 4).map (byteOf (env.load 2 16 4)) = _
+        rw [map_byteOf_load env (N := 20) (by omega) (by omega)]; rfl
+      have p1 := hwrite (o := 16) (n := 8) (v := .load 2 0 8) (by decide) b0_c16
+      have p2 := hwrite (o := 24) (n := 8) (v := .load 2 8 8) (by decide) b0_c24
+      have p3 := hwrite (o := 32) (n := 4) (v := .load 2 16 4) (by decide) b0_c32
       rw [e1] at p1
       rw [e2] at p2
       rw [e3] at p3

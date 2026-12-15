@@ -66,32 +66,32 @@ theorem forsUpTo_succ (r : Run) (c z : Nat) :
 
 /-! ## Lengths -/
 
-theorem length_seed (r : Run) : r.seed.length = 18 := by
-  show (r.pkB.take 18).length = 18
+theorem length_seed (r : Run) : r.seed.length = 20 := by
+  show (r.pkB.take 20).length = 20
   simp [r.hpk]
 
-theorem length_forsUpTo (r : Run) (c z : Nat) : (forsUpTo r c z).length = 18 := by
+theorem length_forsUpTo (r : Run) (c z : Nat) : (forsUpTo r c z).length = 20 := by
   induction z with
   | zero => exact ForsLoop.length_th _ _ _
   | succ z ih => rw [forsUpTo_succ]; exact ForsLoop.length_th _ _ _
 
-theorem length_pathNode (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) :
-    (pathNode r c z).length = 18 :=
+theorem length_pathNode (r : Run) {c z : Nat} (hc : c < 17) (hz : z < 10) :
+    (pathNode r c z).length = 20 :=
   SigMemBytes.length_forsPath_getD r.sigB r.hsig hc hz
 
-theorem length_secret (r : Run) {c : Nat} (hc : c < 16) : (openingOf r c).secret.length = 18 :=
+theorem length_secret (r : Run) {c : Nat} (hc : c < 17) : (openingOf r c).secret.length = 20 :=
   SigMemBytes.length_forsSecret r.sigB r.hsig hc
 
-theorem length_childrenOf (r : Run) {c z : Nat} (hc : c < 16) (hz : z < 10) :
-    (childrenOf r c z).length = 36 := by
+theorem length_childrenOf (r : Run) {c z : Nat} (hc : c < 17) (hz : z < 10) :
+    (childrenOf r c z).length = 40 := by
   unfold childrenOf
   split <;> simp [length_forsUpTo, length_pathNode r hc hz]
 
-theorem length_path (r : Run) {c : Nat} (hc : c < 16) : (openingOf r c).path.length = 10 :=
+theorem length_path (r : Run) {c : Nat} (hc : c < 17) : (openingOf r c).path.length = 10 :=
   SigMemBytes.length_forsPath r.sigB hc
 
 /-- **The root** is the value after the path's 10 steps. -/
-theorem forsRoot_eq (r : Run) {c : Nat} (hc : c < 16) : r.forsRoot c = forsUpTo r c 10 := by
+theorem forsRoot_eq (r : Run) {c : Nat} (hc : c < 17) : r.forsRoot c = forsUpTo r c 10 := by
   unfold Run.forsRoot forsUpTo leafOf openingOf pathFold
   rw [show (r.sig.fors.getD c ⟨[], []⟩).path.length = 10 from length_path r hc]
   rfl
@@ -118,14 +118,14 @@ theorem foldl_bits_lt (g : Nat → Nat) (hg : ∀ j, g j ≤ 1) :
     rw [Nat.shiftLeft_eq, Nat.pow_succ]
     omega
 
-/-- The 16 leaves. -/
-theorem length_leaves (r : Run) : r.leaves.length = 16 := by
-  show (digestFields _).2.length = 16
+/-- The 17 leaves. -/
+theorem length_leaves (r : Run) : r.leaves.length = 17 := by
+  show (digestFields _).2.length = 17
   simp [digestFields]
 
 /-- **A leaf index is ten bits.** -/
-theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 16) : leafOf r c < 1024 := by
-  have h : r.leaves = (List.range 16).map fun c ↦
+theorem leafOf_lt (r : Run) {c : Nat} (hc : c < 17) : leafOf r c < 1024 := by
+  have h : r.leaves = (List.range 17).map fun c ↦
       (List.range 10).foldl (fun v j ↦ v <<< 1 ||| digestBit (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msgB) (10 * c + j)) 0 := rfl
   unfold leafOf
   rw [h, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc,
@@ -140,28 +140,28 @@ theorem sigImage_eq (r : Run) : sigImage r.sig = sigMem (sigOfBytes r.sigB) := r
 
 /-- **Tree `c`'s path node `z`** in the signature's image. -/
 theorem Inputs.pathNode [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c z : Nat}
-    (hc : c < 16) (hz : z < 10) :
-    BytesAt m.dmem (r.off (8696 + 198 * c + 18 * z)) (pathNode r c z) := by
-  have := BytesAt.slice h.2 (198 * c + 18 * z) 18
-  rw [Run.off_add, show 8696 + (198 * c + 18 * z) = 8696 + 198 * c + 18 * z by omega,
+    (hc : c < 17) (hz : z < 10) :
+    BytesAt m.dmem (r.off (2188 + 220 * c + 20 * z)) (pathNode r c z) := by
+  have := BytesAt.slice h.2 (620 + 220 * c + 20 * z) 20
+  rw [Run.off_add, show 1568 + (620 + 220 * c + 20 * z) = 2188 + 220 * c + 20 * z by omega,
     sigImage_eq, SigMemBytes.sigMem_path r.sigB r.hsig hc hz] at this
   exact this
 
 /-- **Tree `c`'s secret** in the signature's image. -/
 theorem Inputs.secret [Labels] {r : Run} {m : MachineData} (h : r.Inputs m) {c : Nat}
-    (hc : c < 16) : BytesAt m.dmem (r.off (8876 + 198 * c)) (openingOf r c).secret := by
-  have := BytesAt.slice h.2 (198 * c + 180) 18
-  rw [Run.off_add, show 8696 + (198 * c + 180) = 8876 + 198 * c by omega,
+    (hc : c < 17) : BytesAt m.dmem (r.off (2388 + 220 * c)) (openingOf r c).secret := by
+  have := BytesAt.slice h.2 (620 + 220 * c + 200) 20
+  rw [Run.off_add, show 1568 + (620 + 220 * c + 200) = 2388 + 220 * c by omega,
     sigImage_eq, SigMemBytes.sigMem_secret r.sigB r.hsig hc] at this
   exact this
 
 /-! ## `th` of a short input -/
 
-/-- **`th` of a short input**: the first 18 bytes of `keccak_f` of the padded input XORed into
+/-- **`th` of a short input**: the first 20 bytes of `keccak_f` of the padded input XORed into
 the zero state. -/
 theorem th_short {seed adrs m : List UInt8} (h : (seed ++ adrs ++ m).length < 136) :
     th seed adrs m =
-      (keccakF (xorBlock (List.replicate 200 0) (finalBlock (seed ++ adrs ++ m)))).take 18 := by
+      (keccakF (xorBlock (List.replicate 200 0) (finalBlock (seed ++ adrs ++ m)))).take 20 := by
   rw [th, NativeRustcX64.InlineTh.hashBytes_short h, List.take_take]
   rfl
 

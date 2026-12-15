@@ -19,14 +19,14 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 /-- The encoding's digest. -/
 def encOf (m0 : MachineData) : List UInt8 :=
-  Sphincs.encoding (bytesOf m0.dmem (seedA m0) 18) (keyOfMem m0.dmem (keyA m0))
-    (bytesOf m0.dmem (msgA m0) 18) (UInt32.ofNat m0.regs.X4.toNat)
+  Sphincs.encoding (bytesOf m0.dmem (seedA m0) 20) (keyOfMem m0.dmem (keyA m0))
+    (bytesOf m0.dmem (msgA m0) 20) (UInt32.ofNat m0.regs.X4.toNat)
 
-/-- The 36 digits. -/
+/-- The 40 digits. -/
 def digOf (m0 : MachineData) : List UInt8 := Sphincs.digits (encOf m0)
 
 /-- The environment's regions of the blocks that work in the frame alone. -/
-def regsF (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2032)]
+def regsF (m0 : MachineData) : List (BitVec 64 × Nat) := [(frA m0, 2336)]
 
 end
 
@@ -47,12 +47,12 @@ theorem wfF {m0 m : MachineData} (hpre : WotsLeafPre m0) (hk : Kept m0.dmem m.dm
   have e : m0.regs.SP.toBitVec.toNat = m0.regs.SP.toNat := rfl
   refine Env.wf_of ⟨⟨fun i hi ↦ hk _ (mapped_frame0 hpre i hi), ?_⟩, trivial⟩
     (List.pairwise_singleton _ _)
-  show (frA m0).toNat + 2032 ≤ 2 ^ 64
+  show (frA m0).toNat + 2336 ≤ 2 ^ 64
   omega
 
 omit [Labels] in
-theorem inRange_sub {F : BitVec 64} {o o' n n' : Nat} {a : BitVec 64} (hF : F.toNat + 2032 ≤ 2 ^ 64)
-    (hon : o + n ≤ 2032) (h : o ≤ o' ∧ o' + n' ≤ o + n)
+theorem inRange_sub {F : BitVec 64} {o o' n n' : Nat} {a : BitVec 64} (hF : F.toNat + 2336 ≤ 2 ^ 64)
+    (hon : o + n ≤ 2336) (h : o ≤ o' ∧ o' + n' ≤ o + n)
     (hr : InRange (F + BitVec.ofNat 64 o') n' a) : InRange (F + BitVec.ofNat 64 o) n a := by
   rcases Nat.eq_zero_or_pos n' with hn | hn
   · subst hn
@@ -63,7 +63,7 @@ theorem inRange_sub {F : BitVec 64} {o o' n n' : Nat} {a : BitVec 64} (hF : F.to
 
 /-- A block's writes inside bytes `o .. o + n` of the frame stay inside. -/
 theorem writtenF {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState} {o n : Nat}
-    (hon : o + n ≤ 2032) (hS : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
+    (hon : o + n ≤ 2336) (hS : ∀ w ∈ S.mem, w.r = 0 ∧ o ≤ w.off ∧ w.off + w.n ≤ o + n)
     {a : BitVec 64} (h : Written (Env.ofMachine m (regsF m0)) S a) :
     InRange (frA m0 + BitVec.ofNat 64 o) n a := by
   have g := geo_of hpre
@@ -74,7 +74,7 @@ theorem writtenF {m0 m : MachineData} (hpre : WotsLeafPre m0) {S : SState} {o n 
   obtain ⟨w, hw, b, sz, hb, h1, h2⟩ := h
   obtain ⟨hr, ho1, ho2⟩ := hS w hw
   rw [hr] at hb
-  have hb' : (regsF m0)[0]? = some (frA m0, 2032) := rfl
+  have hb' : (regsF m0)[0]? = some (frA m0, 2336) := rfl
   have := Option.some.inj (hb.symm.trans hb')
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj this
   rw [inRange_iff (by rw [toNat_add_ofNat' (by omega)]; omega), toNat_add_ofNat' (by omega)]
@@ -85,15 +85,15 @@ end
 public section
 
 theorem not_chg {m0 : MachineData} {a : BitVec 64} {n : Nat} (g : Geo m0)
-    (ha : a.toNat + n ≤ 2 ^ 64) (hout : m0.regs.X0.toBitVec.toNat + 55 ≤ a.toNat ∨ a.toNat + n ≤ m0.regs.X0.toBitVec.toNat)
-    (hstk : a.toNat + n ≤ m0.regs.SP.toNat - 2624 ∨ m0.regs.SP.toNat ≤ a.toNat) {i : Nat} (hi : i < n) :
+    (ha : a.toNat + n ≤ 2 ^ 64) (hout : m0.regs.X0.toBitVec.toNat + 61 ≤ a.toNat ∨ a.toNat + n ≤ m0.regs.X0.toBitVec.toNat)
+    (hstk : a.toNat + n ≤ m0.regs.SP.toNat - 2928 ∨ m0.regs.SP.toNat ≤ a.toNat) {i : Nat} (hi : i < n) :
     ¬ChgW m0 (a + BitVec.ofNat 64 i) := by
   have hs := g.s
   have hai := toNat_add_ofNat' (a := a) (i := i) (by omega)
   have hl := m0.regs.SP.toBitVec.isLt
   rintro (h | h)
   · have := g.o
-    have h' : InRange m0.regs.X0.toBitVec 55 (a + BitVec.ofNat 64 i) := h
+    have h' : InRange m0.regs.X0.toBitVec 61 (a + BitVec.ofNat 64 i) := h
     rw [inRange_iff this, hai] at h'
     omega
   · rw [inRange_stack g, hai] at h
@@ -150,14 +150,14 @@ theorem same_chg {m0 m m' : MachineData} (h1 : SameOutside m0.dmem m.dmem (ChgW 
 omit [Labels] in
 /-- **Bytes kept** outside two ranges of the frame. -/
 theorem keep_two {d d' : DataMem} {F : BitVec 64} {o1 n1 o2 n2 c : Nat} {bs : List UInt8}
-    (hF : F.toNat + 2032 ≤ 2 ^ 64) (hon1 : o1 + n1 ≤ 2032) (hon2 : o2 + n2 ≤ 2032)
-    (hcl : c + bs.length ≤ 2032) (hd1 : c + bs.length ≤ o1 ∨ o1 + n1 ≤ c)
+    (hF : F.toNat + 2336 ≤ 2 ^ 64) (hon1 : o1 + n1 ≤ 2336) (hon2 : o2 + n2 ≤ 2336)
+    (hcl : c + bs.length ≤ 2336) (hd1 : c + bs.length ≤ o1 ∨ o1 + n1 ≤ c)
     (hd2 : c + bs.length ≤ o2 ∨ o2 + n2 ≤ c)
     (hs : SameOutside d d' (fun p ↦ InRange (F + BitVec.ofNat 64 o1) n1 p ∨
       InRange (F + BitVec.ofNat 64 o2) n2 p))
     (h : BytesAt d (F + BitVec.ofNat 64 c) bs) : BytesAt d' (F + BitVec.ofNat 64 c) bs := by
   intro i hi
-  have hi' : c + i < 2032 := by omega
+  have hi' : c + i < 2336 := by omega
   have e : F + BitVec.ofNat 64 c + BitVec.ofNat 64 i = F + BitVec.ofNat 64 (c + i) :=
     addr_add_add _ _ _
   rw [e, hs]
@@ -175,7 +175,7 @@ theorem keep_two {d d' : DataMem} {F : BitVec 64} {o1 n1 o2 n2 c : Nat} {bs : Li
 /-- What the epilogue needs: SP, the output's pointer and the saved registers in the frame. -/
 structure Ep (m0 m : MachineData) : Prop where
   sp : m.regs.SP.toBitVec = frA m0
-  c80 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 80) (wordB (outA m0))
+  c96 : BytesAt m.dmem (frA m0 + BitVec.ofNat 64 96) (wordB (outA m0))
   slots : ∀ p ∈ slotList, BytesAt m.dmem (frA m0 + BitVec.ofNat 64 p.1)
     (wordB (m0.regs.getXReg p.2).toBitVec)
   same : SameOutside m0.dmem m.dmem (ChgW m0)

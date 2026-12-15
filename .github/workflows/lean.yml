@@ -180,8 +180,7 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh common Common \
             Common.indifferentiability Common.transfer Common.transfer2 \
             Common.keccak256_transfer Common.keccak256_transfer2 \
-            Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-            Common.SeedDuplex.duplex_le Rpm.Pr_run Rpm.SufCma.stronglyUnforgeable_iff_vcv \
+            Common.SeedDuplex.duplex_le Rpm.Pr_run \
             LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
@@ -196,17 +195,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Cheap first pass: the axiom guard in `XmssSecurity.lean` catches a `sorry`
-      # or a `native_decide` reaching the root theorem, this catches one parked
+      # Cheap first pass: this catches a `sorry` or a `native_decide` parked
       # anywhere in the project.
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/lean_xmss
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
-      # mathlib cache, and runs `lake build` on the default targets, which
-      # elaborate the root module and with it the `#guard_msgs` check, and
-      # `XmssSecurity.Tests.QueryBudget`. The checked-in manifest is used as
-      # is: no `lake update`.
+      # mathlib cache, and runs `lake build` on the default target, `LeanXmss`.
+      # The checked-in manifest is used as is: no `lake update`.
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_xmss
@@ -216,15 +212,13 @@ jobs:
         working-directory: formal/lean_xmss
         run: |
           lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
-          ! grep -E '^warning: (LeanXmss|XmssSecurity).*has been deprecated' "$RUNNER_TEMP/build.log"
+          ! grep -E '^warning: LeanXmss.*has been deprecated' "$RUNNER_TEMP/build.log"
       # The external check uses the toolchain's standard axioms as its reference.
       - name: Check the axiom footprint
         working-directory: formal/lean_xmss
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
-            XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
-            XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
+          lake env bash ../tools/axiom-footprint.sh lean_xmss LeanXmss 'LeanXmss.*' \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
@@ -250,33 +244,24 @@ jobs:
           lake-package-directory: formal/lean_sphincs
           use-github-cache: false
           build: false
-      # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
-      - name: Huge pages without synchronous compaction
-        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
-      # The kernel-checked certificates (`decide +kernel`) are the heavy modules: `lake-build.py`
-      # admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
-      # Fails on any warning.
+      # Builds the default targets: `LeanSphincs`, leanSPHINCS's key generation and signer, and `signature-kat`.
       - name: Build
         working-directory: formal/lean_sphincs
         run: |
           set -o pipefail
-          python3 -I ../lake-build.py . 2>&1 | tee "$RUNNER_TEMP/build.log"
-      - name: Forbid deprecated API
-        run: "! grep -E '^warning: (Sphincs|LeanSphincs)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
+          lake build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ! grep -E '^warning: LeanSphincs.*has been deprecated' "$RUNNER_TEMP/build.log"
       - name: Check the axiom footprint
         working-directory: formal/lean_sphincs
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
-            Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
-            leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
-      # The statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer, on the crates'
-      # known answers: the only check of leanSPHINCS's key generation and signer against a source the code under test
-      # did not write.
-      - name: The crates' known answers on the statement's schemes (signature-kat)
+          lake env bash ../tools/axiom-footprint.sh lean_sphincs LeanSphincs 'LeanSphincs.*' \
+            2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # leanSPHINCS's key generation and signer, and leanXMSS's one-time signer, on the crates' known answers: the only
+      # check of them against a source the code under test did not write.
+      - name: The crates' known answers on the schemes (signature-kat)
         working-directory: formal/lean_sphincs
         run: |
-          lake build signature-kat
           .lake/build/bin/signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'

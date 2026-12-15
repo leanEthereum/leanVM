@@ -267,7 +267,7 @@ def armPrefixMatches (bs : ByteArray) (off pc : Nat) : List Instr → Bool
       | .error _ => false
     | none => false
 
-/-- Every copy of the AArch64 function `prog` at 4-byte-aligned positions of the executable
+/-- Every copy of the AArch64 function `prog` at 4-byte-aligned addresses of the executable
 `PT_LOAD` segments (only those without `PF_W` unless `writable`): each address where the full
 function decodes and matches `prog` (any target for its calls to other functions) and whose calls
 agree with the already-located functions in `fnMap`. -/
@@ -280,10 +280,12 @@ def armFuncCopies (elf : File) (prog : Program) (fnMap : List (String × Nat))
   for seg in elf.execSegments do
     if writable || (seg.pFlags &&& PF_W) == 0 then
       let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
-      if avail >= totalBytes then
-        let nWords := (avail - totalBytes) / 4 + 1
+      -- An instruction runs at a 4-byte-aligned address, wherever the segment starts.
+      let pad := (4 - seg.pVaddr % 4) % 4
+      if avail >= pad + totalBytes then
+        let nWords := (avail - pad - totalBytes) / 4 + 1
         for wi in [:nWords] do
-          let off := wi * 4
+          let off := pad + wi * 4
           let filePos := seg.pOffset + off
           let va := seg.pVaddr + off
           if armPrefixMatches elf.bytes filePos va prefix4 then
@@ -368,43 +370,48 @@ def checkLinkedElfArm (spec : ArmElfSpec) (elfBytes : ByteArray)
   verifyArmElf spec elfBytes lay allowAdrpRelax
   pure lay
 
-/-- Whether one of the calls that the copy of `prog` at `va` makes lands on code that matches a
-program of `others` (strict or with relaxed `adrp` pairs). A wrapper is a few instructions around
-one call, so the wrapper of another scheme (`xmss_verify_bool` beside `sphincs_verify_bool`)
-matches its program word for word and differs only in its callee: with the other scheme's proved
-verifier as `others`, this tells the two apart. A copy whose bytes cannot be read back or scanned
-calls none. -/
-def armCopyCallsOther (elf : File) (prog : Program) (others : List Program) (va : Nat) : Bool :=
-  match elf.vaddrToSlice va (countArmInstrs prog * 4) with
-  | none => false
-  | some slice =>
-    match scanArmRefs slice va prog (allowAdrpRelax := true) with
-    | .error _ => false
-    | .ok (calls, _) =>
-      calls.any fun (_, cva) => others.any fun oprog =>
-        match elf.vaddrToSlice cva (countArmInstrs oprog * 4) with
-        | none => false
-        | some oslice =>
-          match matchArmProgram oslice cva oprog (fun _ => none) (fun _ => true) true with
-          | .ok () => true
-          | .error _ => false
+/-- Whether the words at `va` are the wrapper of another scheme: they decode to a program of
+`others`, with its own branch targets (strict or with relaxed `adrp` pairs), that makes at least
+one call (`bl`), and every call reaches `verifier`. A wrapper is a few instructions around one
+call, so one scheme's wrapper (`xmss_verify_bool` beside `sphincs_verify_bool`) can match the
+other's program word for word and differ only in its callee. Words that cannot be read back or
+scanned are no wrapper. -/
+def armIsOtherWrapper (elf : File) (others : List Program) (verifier : Nat) (va : Nat) : Bool :=
+  others.any fun oprog =>
+    match elf.vaddrToSlice va (countArmInstrs oprog * 4) with
+    | none => false
+    | some slice =>
+      let labels := armProgramLabels va oprog
+      match matchArmProgram slice va oprog (fun l => (labels.find? (fun p => p.1 == l)).map (·.2))
+          (fun _ => true) true with
+      | .error _ => false
+      | .ok () =>
+        match scanArmRefs slice va oprog (allowAdrpRelax := true) with
+        | .error _ => false
+        | .ok (calls, _) => !calls.isEmpty && calls.all (·.2 == verifier)
 
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. A copy whose calls reach a program of `others` does not count (`armCopyCallsOther`); every
-other copy counts, whatever it calls. It counts strict copies and relaxed ones (`armFuncCopies` with
-`allowAdrpRelax`, at every 4-byte-aligned position of every executable segment, writable ones
-included): words that decode to the instructions of the function, any target for its calls to
-other functions, or to the same with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr
-xN`. Applied to the entry points a binding calls: a second copy of one is code that `verifyArmElf`
-checks against nothing, so a caller could reach it in place of the checked one. A callee needs no
-such check, as the checked entry points call the checked callee addresses; rustc can also emit a
-callee such as `keccak_f` again for unrelated Rust code. -/
-def armDuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program) :
-    List (String × List Nat) :=
+copies. A copy does not count when it is the wrapper of another scheme: `otherVerifier` is the
+address of that scheme's verifier in `elf`, from a check of the whole file against that scheme's
+specification (`checkLinkedElfArm`), and `others` are that scheme's wrappers (`armIsOtherWrapper`).
+Without `otherVerifier` every copy counts, and so does every copy that calls anything else,
+whatever it calls. It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`,
+at every 4-byte-aligned address of every executable segment, writable ones included): words that
+decode to the instructions of the function, any target for its calls to other functions, or to the
+same with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry
+points a binding calls: a second copy of one is code that `verifyArmElf` checks against nothing, so
+a caller could reach it in place of the checked one. A callee needs no such check, as the checked
+entry points call the checked callee addresses; rustc can also emit a callee such as `keccak_f`
+again for unrelated Rust code. -/
+def armDuplicateCopies (fns : List (String × Program)) (elf : File) (others : List Program := [])
+    (otherVerifier : Option Nat := none) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    match (armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true)).filter
-        (! armCopyCallsOther elf prog others ·) with
-    | copies@(_ :: _ :: _) => some (name, copies)
+    let copies := armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true)
+    let counted := match otherVerifier with
+      | none => copies
+      | some verifier => copies.filter (! armIsOtherWrapper elf others verifier ·)
+    match counted with
+    | _ :: _ :: _ => some (name, counted)
     | _ => none
 
 /-- How many instructions `armCallersOf` looks ahead from `adrp` to `ldr`, and from `ldr` to `blr`. -/

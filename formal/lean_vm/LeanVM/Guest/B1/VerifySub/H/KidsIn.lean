@@ -108,11 +108,11 @@ theorem dimsW_eq (hbl : bytecode.length = 2 ^ 23) : S.H.dimsW = vsDimsW S.logMem
 theorem claims_columns (hbl : bytecode.length = 2 ^ 23) : S.claims.map (·.column) = Tables.claimColumns :=
   Tables.VtHonest.vtH_columns (S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).1 S.hrowsL
 
-theorem claims_length (hbl : bytecode.length = 2 ^ 23) : S.claims.length = 203 := by
+theorem claims_length (hbl : bytecode.length = 2 ^ 23) : S.claims.length = 212 := by
   rw [← List.length_map (f := (·.column)), S.claims_columns hbl, claimColumns_length]
 
-/-- **The `KECCAK` virtual claims** are claims `113 .. 168`. -/
-theorem virt_eq (hbl : bytecode.length = 2 ^ 23) : keccakVirt S.claims = (S.claims.drop 113).take 56 :=
+/-- **The `KECCAK` virtual claims** are claims `115 .. 177`. -/
+theorem virt_eq (hbl : bytecode.length = 2 ^ 23) : keccakVirt S.claims = (S.claims.drop 115).take 63 :=
   filter_lanes_eq (S.claims_columns hbl)
 
 /-- The `KECCAK` table's height. -/
@@ -120,31 +120,31 @@ theorem τ_eq : S.τ = Tables.vtHt S.rowsN 5 := by
   show S.layout.tableLogHeights.getD opKeccak 0 = _
   rw [S.hlayout]; rfl
 
-/-- **The `KECCAK` claims' point is a prefix of `chi`**: claim `113`'s, `chi` cut to the table's height. -/
+/-- **The `KECCAK` claims' point is a prefix of `chi`**: claim `115`'s, `chi` cut to the table's height. -/
 theorem kPt_eq (hbl : bytecode.length = 2 ^ 23) : S.kPt = S.H.chiW.take S.τ := by
   have hl := S.claims_length hbl
-  have h113 : S.claims[113].point = S.H.chiW.take (Tables.vtHt S.H.rows (Tables.vsEvTab 108)) := by
-    have e : (S.claims.map (·.point))[113]? = _ := congrArg (·[113]?)
+  have h115 : S.claims[115].point = S.H.chiW.take (Tables.vtHt S.H.rows (Tables.vsEvTab 110)) := by
+    have e : (S.claims.map (·.point))[115]? = _ := congrArg (·[115]?)
       (Tables.VtHonest.vtH_points (S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).1 S.hrowsL hbl)
-    rw [List.getElem?_map, List.getElem?_eq_getElem (show 113 < S.claims.length by omega), Option.map_some,
+    rw [List.getElem?_map, List.getElem?_eq_getElem (show 115 < S.claims.length by omega), Option.map_some,
       List.getElem?_append_left (by simp), List.getElem?_append_right (by simp)] at e
     simpa using e
-  have h5 : Tables.vtHt S.H.rows (Tables.vsEvTab 108) = S.τ := by
-    rw [S.τ_eq, show Tables.vsEvTab 108 = 5 by decide +kernel]; rfl
-  rw [h5] at h113
+  have h5 : Tables.vtHt S.H.rows (Tables.vsEvTab 110) = S.τ := by
+    rw [S.τ_eq, show Tables.vsEvTab 110 = 5 by decide +kernel]; rfl
+  rw [h5] at h115
   show ((keccakVirt S.claims).headD default).point = _
-  rw [S.virt_eq hbl, List.drop_eq_getElem_cons (by omega), List.take_succ_cons, List.headD_cons, h113]
+  rw [S.virt_eq hbl, List.drop_eq_getElem_cons (by omega), List.take_succ_cons, List.headD_cons, h115]
 
 theorem kPt_take (hbl : bytecode.length = 2 ^ 23) : S.kPt.take S.τ = S.H.chiW.take S.τ := by
   rw [S.kPt_eq hbl, List.take_take, Nat.min_self]
 
-/-- **The `KECCAK` claims' values are the tables' words at `cL`'s offset**: the evaluations from `108`. -/
+/-- **The `KECCAK` claims' values are the tables' words at `cL`'s offset**: the evaluations from `110`. -/
 theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kOuts ++ S.kIns) ++ R ∧
     P.length = S.xsT.length - Tables.nColEvals + (guest_const% KECCAK_OUT_POOL - Tables.nBusClaims) := by
   obtain ⟨h, hw, -, hxl⟩ := S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)
   have hn : S.H.n = S.nT := rfl
-  have hNW : Tables.vtNW = 195 := by decide +kernel
-  have hsl : S.H.sentW.length = 195 := by
+  have hNW : Tables.vtNW = 204 := by decide +kernel
+  have hsl : S.H.sentW.length = 204 := by
     have e : S.xsT.length = S.H.xs5.length + S.H.bcW.length + S.H.xsR.length + S.H.sentW.length := by
       rw [hw]; simp only [Tables.VtHonest.words, List.length_append]
     rw [h.hx5, h.hbcW, h.hxR] at e
@@ -152,10 +152,10 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
   have hv : S.claims.map (·.value) = S.H.xs5 ++ S.H.sentW ++ S.H.pcW := by
     rw [show S.H.sentW = S.H.evsT.flatten from Tables.flatMap_snd_zip _ _ h.hevl.symm]
     exact Tables.VtHonest.vtH_values h
-  have hkv : S.kVals = (S.H.sentW.drop 108).take 56 := by
-    have e : S.H.xs5 ++ S.H.sentW ++ S.H.pcW = S.H.xs5 ++ S.H.sentW.take 108 ++
-        ((S.H.sentW.drop 108).take 56 ++ (S.H.sentW.drop 164 ++ S.H.pcW)) := by
-      conv_lhs => rw [← List.take_append_drop 108 S.H.sentW, ← List.take_append_drop 56 (S.H.sentW.drop 108)]
+  have hkv : S.kVals = (S.H.sentW.drop 110).take 63 := by
+    have e : S.H.xs5 ++ S.H.sentW ++ S.H.pcW = S.H.xs5 ++ S.H.sentW.take 110 ++
+        ((S.H.sentW.drop 110).take 63 ++ (S.H.sentW.drop 173 ++ S.H.pcW)) := by
+      conv_lhs => rw [← List.take_append_drop 110 S.H.sentW, ← List.take_append_drop 63 (S.H.sentW.drop 110)]
       simp [List.drop_drop]
     show (keccakVirt S.claims).map (·.value) = _
     rw [S.virt_eq hbl, List.map_take, List.map_drop, hv, e,
@@ -163,9 +163,9 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
   have hk : S.kOuts ++ S.kIns = S.kVals := by
     obtain ⟨c1, c3⟩ := keccakWord_counts
     obtain ⟨k1, k3⟩ := LeanVM.Protocol.Verifier.Claims.keccakVirtual_cols
-    have hkl : S.kVals.length = 56 := by rw [hkv]; simp; omega
-    have e : S.kOuts ++ S.kIns = (List.range 56).map (S.kVals.getD · 0) := by
-      rw [show (56 : ℕ) = 35 + 21 from rfl, List.range_add, List.map_append, List.map_map]
+    have hkl : S.kVals.length = 63 := by rw [hkv]; simp; omega
+    have e : S.kOuts ++ S.kIns = (List.range 63).map (S.kVals.getD · 0) := by
+      rw [show (63 : ℕ) = 36 + 27 from rfl, List.range_add, List.map_append, List.map_map]
       unfold ChildSegs.kOuts ChildSegs.kIns
       rw [c1, c3, k1, k3]
       rfl
@@ -173,13 +173,13 @@ theorem kWords_in (hbl : bytecode.length = 2 ^ 23) : ∃ P R, S.xsT = P ++ (S.kO
     apply List.ext_getElem (by simp [hkl])
     intro i h1 h2
     rw [List.getElem_map, List.getElem_range, List.getD_eq_getElem _ _ h2]
-  refine ⟨S.H.xs5 ++ S.H.bcW ++ S.H.xsR ++ S.H.sentW.take 108, S.H.sentW.drop 164, ?_, ?_⟩
+  refine ⟨S.H.xs5 ++ S.H.bcW ++ S.H.xsR ++ S.H.sentW.take 110, S.H.sentW.drop 173, ?_, ?_⟩
   · rw [hk, hkv, hw]
     show S.H.xs5 ++ S.H.bcW ++ S.H.xsR ++ S.H.sentW = _
-    conv_lhs => rw [← List.take_append_drop 108 S.H.sentW, ← List.take_append_drop 56 (S.H.sentW.drop 108)]
+    conv_lhs => rw [← List.take_append_drop 110 S.H.sentW, ← List.take_append_drop 63 (S.H.sentW.drop 110)]
     simp [List.drop_drop]
-  · rw [show Tables.nColEvals = 195 by decide +kernel,
-      show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 108 by decide +kernel]
+  · rw [show Tables.nColEvals = 204 by decide +kernel,
+      show (guest_const% KECCAK_OUT_POOL : ℕ) - Tables.nBusClaims = 110 by decide +kernel]
     simp only [List.length_append, List.length_take, h.hx5, h.hbcW, h.hxR, hsl]
     omega
 

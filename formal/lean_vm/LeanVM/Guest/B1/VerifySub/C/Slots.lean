@@ -15,8 +15,8 @@ import LeanVM.Guest.B1.VerifySub.H.Runs
 # The slots' frames
 
 `VsSlotVals`: the body's values the slots' frames pass beyond `VsBodyVals`: the public input's digest halves
-(the parameters `0` and `1`), the bus's `β` (`.n 654`), the window table's pointer (`.n 2104`), the rate's
-selector (`.n 114`), the stacked opening's target (`.n 2101`), the root's halves (`.n 328`, `.n 331`), its cursor
+(the parameters `0` and `1`), the bus's `β` (`.n 654`), the window table's pointer (`.n 2112`), the rate's
+selector (`.n 114`), the stacked opening's target (`.n 2109`), the root's halves (`.n 328`, `.n 331`), its cursor
 (`.n 718`) and the batching challenge (`.n 1511`). `vs_frame3`, `vs_frame7`, `vs_frame12`, `vs_frame13`: the slots'
 frames match `honQ`'s slots.
 -/
@@ -36,11 +36,11 @@ structure VsSlotVals {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   pi1 : σ (.n 1) = (digestHalves (Node.statementDigest iv c.statement)).2
   beta : σ (.n 654) = S.wb.2
   rate : σ (.n 114) = Whir.rateSel S.rate
-  target : σ (.n 2101) = S.target
+  target : σ (.n 2109) = S.target
   root0 : σ (.n 328) = (digestHalves S.root).1
   root1 : σ (.n 331) = (digestHalves S.root).2
   osCur : σ (.n 718) = ptr (S.cW bs)
-  tab2104 : σ (.n 2104) = ptr sqE * gen ^ winTabAt
+  tab2112 : σ (.n 2112) = ptr sqE * gen ^ winTabAt
   lam : σ (.n 1511) = S.lam
 
 /-- A callee's result names a run at its result `j`: that result is the pointer `stAt` gives. -/
@@ -134,9 +134,9 @@ theorem vs_frame12 (W : VsSlotVals S bs sqE σ) :
   · show vsOpenNames.getD (logG (σ (.n 338))) 0 = Whir.openName S.μs
     rw [V.spfSel, logG_gen_pow (by omega)]
     exact vs_openName h20 h30
-  · show [σ (.n 114), σ (.n 2102), σ (.n 2101), σ (.n 328), σ (.n 331), σ (.n 334), σ (.n 718), σ (.n 2104),
+  · show [σ (.n 114), σ (.n 2110), σ (.n 2109), σ (.n 328), σ (.n 331), σ (.n 334), σ (.n 718), σ (.n 2112),
       σ (.n 4)] = _
-    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tab2104, V.sqE4]
+    rw [W.rate, V.run3, W.target, W.root0, W.root1, V.stack, W.osCur, W.tab2112, V.sqE4]
 
 open Classical in
 theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
@@ -192,7 +192,7 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   obtain ⟨-, r335, -⟩ := r3
   obtain ⟨r336, -⟩ := r4
   obtain ⟨-, -, r700, -, r702, -⟩ := r9
-  obtain ⟨r2105, r2106, r2107, r2108, r2109, -⟩ := r14
+  obtain ⟨r2113, r2114, r2115, r2116, r2117, -⟩ := r14
   have hb : ChildSegs.termBs (outs.take 13) = (e294, b, b1) := by
     unfold ChildSegs.termBs ChildSegs.cpRes ChildSegs.osRes
     rw [vs_take_getDV outs (show 3 < 13 by norm_num), vs_take_getDV outs (show 12 < 13 by norm_num), hcL, hoL]
@@ -200,12 +200,12 @@ theorem vs_frame13 (W : VsSlotVals S bs sqE σ) :
   refine frameOk_of rfl ek rfl (decide_eq_true hT).symm (fun _ ↦ ?_) fun _ ↦ V.ret 13 (by norm_num)
     (by rw [hR13.1]; simp [vsRetVarsV])
   show [σ (.n 4), σ (.n 314), σ (.n 661), σ (.n 702), σ (.n 313), σ (.n 700), σ (.n 120), σ (.n 704), σ (.n 131),
-    σ (.n 1511), σ (.n 335), σ (.n 705), σ (.n 982), σ (.n 2106), σ (.n 2107), σ (.n 2108), σ (.n 2109),
-    σ (.n 2105), σ (.n 359), σ (.n 336)] = _
+    σ (.n 1511), σ (.n 335), σ (.n 705), σ (.n 982), σ (.n 2114), σ (.n 2115), σ (.n 2116), σ (.n 2117),
+    σ (.n 2113), σ (.n 359), σ (.n 336)] = _
   rw [V.sqE4, vs_al S V (i := 5) (n := 314) (by norm_num) rfl, vs_al S V (i := 8) (n := 661) (by norm_num) rfl,
     r702, V.depth, r700, r120, V.tau, vs_al S V (i := 4) (n := 131) (by norm_num) rfl, W.lam, r335,
-    vs_al S V (i := 11) (n := 705) (by norm_num) rfl, vs_al S V (i := 16) (n := 982) (by norm_num) rfl, r2106,
-    r2107, r2108, r2109, r2105, vs_al S V (i := 6) (n := 359) (by norm_num) rfl, r336]
+    vs_al S V (i := 11) (n := 705) (by norm_num) rfl, vs_al S V (i := 16) (n := 982) (by norm_num) rfl, r2114,
+    r2115, r2116, r2117, r2113, vs_al S V (i := 6) (n := 359) (by norm_num) rfl, r336]
   simp only [termArgs, ChildSegs.termB, hb]
   rfl
 

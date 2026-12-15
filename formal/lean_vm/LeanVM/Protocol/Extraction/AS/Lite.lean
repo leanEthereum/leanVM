@@ -37,7 +37,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [15, 15, 8, 15, 14, 128]
+def tableWidthsL : List ℕ := [15, 15, 8, 15, 14, 137]
 
 /-- The tables' push counts. -/
 def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 32]

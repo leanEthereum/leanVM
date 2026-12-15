@@ -13,8 +13,8 @@ public import NativeRustcX64.XmssVerify.Blocks
   write (`bytesAt_of_block`).
 - Registers kept (`keepsRegs`), counted loops (`count_loop`), a loop's exit test (`loop_exit`),
   addresses (`alias_neg`, `bv_lin`, `eval_ptr`, `pc_next`).
-- The leaf index as `movl` loads it (`ofBytes_take4`) and stores it (`bytes_trunc`); the parsed
-  signature's chain values and path as slices (`flatten_slices`).
+- The leaf index as `movl` stores it (`bytes_trunc`); the parsed signature's chain values and path
+  as slices (`flatten_slices`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Parse
@@ -202,7 +202,7 @@ variable (r : Run) [Labels]
 /-- **Frame bytes kept** by a change in another range of the frame. -/
 theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8}
     (h : BytesAt d (r.off o) bs) (hs : SameOutside d d' (InRange (r.off a) n))
-    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 5192) (ha : a + n ≤ 5192) :
+    (hd : o + bs.length ≤ a ∨ a + n ≤ o) (ho : o + bs.length ≤ 6648) (ha : a + n ≤ 6648) :
     BytesAt d' (r.off o) bs :=
   bytesAt_of_sameOutside h hs fun i hi ↦ by
     rw [Run.off_add]
@@ -213,7 +213,7 @@ theorem fact_keep (hpre : r.Pre) {d d' : DataMem} {o a n : Nat} {bs : List UInt8
 theorem frame_of_hull (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
     {regions : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {ri d n lo hi : Nat} (hb : regions[ri]? = some (r.off d, n)) (hn : hi ≤ n) (hlo : lo ≤ hi)
-    (hhi : d + hi ≤ 5144) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
+    (hhi : d + hi ≤ 6600) {S' : SState} (hm' : Match (Env.ofMachine m regions vars ret) S' m')
     (hwf : (Env.ofMachine m regions vars ret).WF) (hw : writesIn S' ri lo hi = true)
     (hsp : rspOf m' = r.base) :
     r.Frame m' ∧ SameOutside m.dmem m'.dmem (InRange (r.off (d + lo)) (hi - lo)) := by
@@ -228,12 +228,12 @@ theorem written_frame (hpre : r.Pre) {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState}
     (hw : Run.frameWrites S = true) :
-    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
+    ∀ p, Sym.Written env S p → r.StackArea p ∧ ¬InRange (r.off 6600) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 5144) (by decide)
+  have hs := r.off_toNat hpre (a := 6600) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, h0] at hr
@@ -275,7 +275,7 @@ regions 0 and 1 are the frame's. -/
 theorem bytesAt_of_block (hpre : r.Pre) {m m' : MachineData} {env : Env}
     (h0 : env.regions[0]? = some (r.base, frameRegion))
     (h1 : env.regions[1]? = some (r.base - 16#64, 16)) {S : SState} (hm : Match env S m')
-    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 5192)
+    (hwf : env.WFRo) {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o bs.length = true)
     (hmem : env.mem0 = m.dmem := by rfl) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
@@ -299,14 +299,6 @@ end
 
 /-! ## The leaf index -/
 
-/-- **The leaf index as `movl` loads it**: the 4 bytes' number is `u32Of`'s. -/
-theorem ofBytes_take4 {bs : List UInt8} (h : bs.length = 4) :
-    BitVec.ofInt 64 (Int.ofBytes bs) = BitVec.ofNat 64 (u32Of bs).toNat := by
-  have hlt := natOfBytes_lt bs
-  rw [h, natOfBytes_eq_leNat] at hlt
-  rw [ofBytes_natCast, BitVec.ofInt_natCast, natOfBytes_eq_leNat, u32Of,
-    List.take_of_length_le (by omega), UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by simpa using hlt)]
-
 /-- **The leaf index as `movl` stores it**: the low 4 bytes of a register holding it are its
 little-endian bytes. -/
 theorem bytes_trunc (x : UInt32) :
@@ -325,16 +317,16 @@ theorem bytes_trunc (x : UInt32) :
 
 /-! ## The parsed signature's parts -/
 
-/-- `count` 18-byte slices from `off`, side by side, are the `18 count` bytes from `off`. -/
+/-- `count` 20-byte slices from `off`, side by side, are the `20 count` bytes from `off`. -/
 theorem flatten_slices (b : List UInt8) (off : Nat) :
-    ∀ count, ((List.range count).map fun i ↦ slice b (off + 18 * i) 18).flatten =
-      slice b off (18 * count)
+    ∀ count, ((List.range count).map fun i ↦ slice b (off + 20 * i) 20).flatten =
+      slice b off (20 * count)
   | 0 => by simp [slice]
   | c + 1 => by
     rw [List.range_succ, List.map_append, List.flatten_append, flatten_slices b off c]
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil,
       slice]
-    rw [show 18 * (c + 1) = 18 * c + 18 by omega, List.take_add, List.drop_drop]
+    rw [show 20 * (c + 1) = 20 * c + 20 by omega, List.take_add, List.drop_drop]
 
 end
 

@@ -35,10 +35,10 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `Sphincs.verifyWithKeccak` of a 36-byte key, a 36-byte message and a 5646-byte signature. -/
+/-- `Sphincs.verifyWithKeccak` of a 40-byte key, a 40-byte message and a 6772-byte signature. -/
 def statementVerify (pk msg sig : List UInt8) : Option Bool :=
-  if hpk : pk.toArray.size = 36 then
-    if hmsg : msg.toArray.size = 36 then
+  if hpk : pk.toArray.size = 40 then
+    if hmsg : msg.toArray.size = 40 then
       if hsig : sig.toArray.size = _root_.Sphincs.signatureByteCount then
         some (_root_.Sphincs.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
           ⟨⟨sig.toArray, hsig⟩⟩)
@@ -48,7 +48,7 @@ def statementVerify (pk msg sig : List UInt8) : Option Bool :=
 
 def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
   let some gotSpec := statementVerify pk msg sig
-    | do IO.eprintln s!"{label}: not a 36-byte key, a 36-byte message and a 5646-byte signature"
+    | do IO.eprintln s!"{label}: not a 40-byte key, a 40-byte message and a 6772-byte signature"
          return false
   let gotModel := NativeRustc.Sphincs.sphincsVerifyBytes pk msg sig
   let ok := gotSpec == expected && gotModel == expected
@@ -82,7 +82,7 @@ public def main (args : List String) : IO UInt32 := do
     return 2
   let some pk := hexBytes kaLines[0]! | do IO.eprintln "bad known_answer pk"; return 2
   let some sig := hexBytes kaLines[1]! | do IO.eprintln "bad known_answer sig"; return 2
-  let msg : List UInt8 := (List.range 36).map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : List UInt8 := (List.range 40).map fun i => UInt8.ofNat (7 * i + 3)
   let mut valid : Nat := 0
   if ← checkVector "known_answer.hex" pk msg sig true then valid := valid + 1
   else mismatches := mismatches + 1

@@ -34,8 +34,8 @@ variable {C : CallRel} {rd : Reader} {w : ℕ → E} {σ : Val}
 
 /-- The pointers the final section reads through, and their ranges. -/
 def finPs : List (V × ℕ × ℕ) :=
-  [(.n 4, 0, 56), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
-    (.n 1651, 0, 1), (.n 1756, 0, 6), (.n 3009, 0, 25)]
+  [(.n 4, 0, 63), (.n 7, 0, 4), (.n 8, 0, 64), (.n 92, 267, 286), (.n 718, 3, 5), (.n 719, 0, 6),
+    (.n 1652, 0, 1), (.n 1757, 0, 6), (.n 3010, 0, 25)]
 
 theorem fin_ker : vkFinA.all isAtom = true ∧ (resid (atomsL vkFinA)).all (ldR finPs) = true := by
   decide +kernel
@@ -55,7 +55,7 @@ theorem vkFinA_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ s ∈ vkFi
     ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkFinA next kret :=
   vkFinA_completeS fin_st hσ hg hW
 
-theorem vkE_eq : vkE = 3802 := by decide +kernel
+theorem vkE_eq : vkE = 3850 := by decide +kernel
 
 /-- **The check and the return, completely**: the checked value the slot rounds' claim, and the
 address of the slices' last run placed, the last state's challenge copied. -/

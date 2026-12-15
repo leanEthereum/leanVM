@@ -143,8 +143,8 @@ theorem VtMem.run2394 (M : VtMem H B cert fs S₀ fp fps rd) :
   M.fr (vtRunAt cert 2394 fp, cellsList H.Sz) (by simp [vtLfr])
 
 theorem VtMem.run7727 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 7727 fp)) (cellsList H.S') :=
-  M.fr (vtRunAt cert 7727 fp, cellsList H.S') (by simp [vtLret])
+    ReadsAt rd (ptr (vtRunAt cert 7844 fp)) (cellsList H.S') :=
+  M.fr (vtRunAt cert 7844 fp, cellsList H.S') (by simp [vtLret])
 
 /-- **Tail round `k`'s returned run.** -/
 theorem VtMem.otr (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) :

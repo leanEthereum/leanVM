@@ -43,7 +43,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
     (hmid : Mid m0 kids adrsB x21 x23 [] st.data) (hpc : st.pc = Host.addrOf (k + b2Offset)) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + b5Offset) ∧
       Mid m0 kids adrsB x21 x23
-        (bytesOf m0.dmem m0.regs.X1.toBitVec 18 ++ adrsB ++ kids) st'.data) st := by
+        (bytesOf m0.dmem m0.regs.X1.toBitVec 20 ++ adrsB ++ kids) st'.data) st := by
   obtain ⟨-, -, hst, hrc, -, -, hms, -, -⟩ := hpre
   have hf := fAt_toNat hg
   have hs0 := hg.s
@@ -52,7 +52,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
   simp only at hpc hmid ⊢
   subst hpc
   -- the seed
-  refine Eventually.bind (update_stage (A := []) (d := m0.regs.X1.toBitVec) (len := 18) hupd rfl hg hst
+  refine Eventually.bind (update_stage (A := []) (d := m0.regs.X1.toBitVec) (len := 20) hupd rfl hg hst
     hrc hmid (hb2 hp) run_b2 rfl rfl rfl rfl (by decide +kernel) hmid.ctx.x22 (by omega) hg.sw
     (fun i hi => hmid.ctx.fr.kept _ (hms i hi)) (Or.inl hg.so) rfl rfl) fun st1 ⟨hpc1, hmid1⟩ => ?_
   rw [Nat.add_assoc, b2_next] at hpc1
@@ -75,7 +75,7 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
   subst hpc2
   -- the children
   have hbF2 := base_frame d2 [] (fAt m0)
-  refine Eventually.bind (update_stage (d := fAt m0 + BitVec.ofNat 64 80) (len := 36) hupd rfl hg hst
+  refine Eventually.bind (update_stage (d := fAt m0 + BitVec.ofNat 64 80) (len := 40) hupd rfl hg hst
     hrc hmid2 (hb4 hp) run_b4 rfl rfl rfl rfl (by decide +kernel)
     (by simp only [Sym.eval, hbF2]; rfl) (by omega)
     (by rw [fAt_add hg (by omega)]; omega)
@@ -85,12 +85,12 @@ theorem hash_stage {m0 : MachineData} {x21 x23 : BitVec 64} {kids adrsB : List U
     fun st3 ⟨hpc3, hmid3⟩ => ?_
   rw [Nat.add_assoc, b4_next] at hpc3
   refine Eventually.done _ ⟨hpc3, ?_⟩
-  have h1 : bytesOf st0.dmem m0.regs.X1.toBitVec 18 = bytesOf m0.dmem m0.regs.X1.toBitVec 18 :=
+  have h1 : bytesOf st0.dmem m0.regs.X1.toBitVec 20 = bytesOf m0.dmem m0.regs.X1.toBitVec 20 :=
     hmid.ctx.fr.bytesOf hg.so hg.sw
   have h2 : bytesOf d1.dmem (fAt m0 + BitVec.ofNat 64 120) 22 = adrsB := by
     have := bytesOf_of_bytesAt hmid1.adrsAt
     rwa [hmid1.adrsLen] at this
-  have h3 : bytesOf d2.dmem (fAt m0 + BitVec.ofNat 64 80) 36 = kids := by
+  have h3 : bytesOf d2.dmem (fAt m0 + BitVec.ofNat 64 80) 40 = kids := by
     have := bytesOf_of_bytesAt hmid2.kidsAt
     rwa [hmid2.kidsLen] at this
   rw [h1, h2, h3, List.nil_append] at hmid3

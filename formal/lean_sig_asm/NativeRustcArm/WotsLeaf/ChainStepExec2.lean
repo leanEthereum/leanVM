@@ -40,8 +40,8 @@ public theorem b7_label : label_7Offset = b10Offset ∧ label_9Offset = b12Offse
 
 public theorem b7_cov : covers s14.mem 0 384 8 (.load 1 0 8) = true ∧
     covers s14.mem 0 392 8 (.load 1 8 8) = true ∧
-    covers s14.mem 0 400 2 (.load 1 16 2) = true ∧
-    covers s14.mem 0 520 8 (.lit 18) = true := by
+    covers s14.mem 0 400 4 (.load 1 16 4) = true ∧
+    covers s14.mem 0 520 8 (.lit 20) = true := by
   decide +kernel
 
 public theorem b14_mem : ∀ w ∈ s14.mem, w.r = 0 ∧ 384 ≤ w.off ∧ w.off + w.n ≤ 528 := by
@@ -49,14 +49,15 @@ public theorem b14_mem : ∀ w ∈ s14.mem, w.r = 0 ∧ 384 ≤ w.off ∧ w.off 
 
 public theorem b14_keeps : KeepsS s14 := by decide +kernel
 
-public theorem b14_regs : s14.reg .X0 = some (.ptr 0 402) ∧
-    s14.reg .X1 = some (.ptr 0 1568) ∧
+public theorem b14_regs : s14.reg .X0 = some (.ptr 0 404) ∧
+    s14.reg .X1 = some (.ptr 0 1872) ∧
     s14.reg .X2 = some (.lit 22) ∧
-    s14.reg .X20 = some (.lit 22) ∧
-    s14.reg .X23 = some (.ptr 0 1568) ∧
-    s14.reg .X24 = some (.lit 18) ∧
-    s14.reg .X25 = some (.lit 22) ∧
-    s14.reg .X19 = some (.bin .add .W64 (.reg .X19) (.lit 1)) := by
+    s14.reg .X21 = some (.lit 22) ∧
+    s14.reg .X23 = some (.ptr 0 1872) ∧
+    s14.reg .X24 = some (.lit 22) ∧
+    s14.reg .X25 = some (.lit 20) ∧
+    s14.reg .X28 = some (.bin .add .W64 (.reg .X28) (.lit 1)) ∧
+    s14.reg .X19 = some (.reg .X19) := by
   decide +kernel
 
 end NativeRustcArm.WotsLeaf

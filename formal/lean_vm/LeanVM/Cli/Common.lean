@@ -64,9 +64,9 @@ def hexDigit? (c : Char) : Option Nat :=
 def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
 
-/-- A leanSPHINCS public key of exactly its `36` bytes. -/
+/-- A leanSPHINCS public key of exactly its `40` bytes. -/
 def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
-  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
+  if bytes.length = 40 then some (Sphincs.PublicKey.ofBytes bytes) else none
 
 /-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
 def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=
@@ -100,7 +100,7 @@ def keccakFlagsOf? (word : K) : Option KeccakFlags :=
   if 2 ^ 13 ≤ word.lane.toNat ∨ 1 < places.length then none
   else
     let f : KeccakFlagBits :=
-      { odd := bit 0, outOdd := bit 1, outTwo := bit 2, outAll := bit 3, val := bit 4,
+      { odd := bit 0, outOdd := bit 1, val := bit 2, state := bit 3, two := bit 4,
         place := places.head? }
     if h : f.valid = true then some ⟨f, h⟩ else none
 

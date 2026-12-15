@@ -17,14 +17,14 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.WotsLeaf
 
 @[expose] public section
 
-/-- The state at `b15`: the length cell holds 18, `X20` and `X23` to `X25` as the address copy leaves
+/-- The state at `b15`: the length cell holds 20, `X21` and `X23` to `X25` as the address copy leaves
 them. -/
 def s15 : SState :=
-  stL [(.X20, .lit 22), (.X23, .ptr 0 1568), (.X24, .lit 18), (.X25, .lit 22)] 18
+  stL [(.X21, .lit 22), (.X23, .ptr 0 1872), (.X24, .lit 22), (.X25, .lit 20)] 20
 
-/-- The state at `b23`: the length cell holds 40, the value copied. -/
+/-- The state at `b23`: the length cell holds 42, the value copied. -/
 def s23 : SState :=
-  stL [(.X20, .lit 18), (.X23, .ptr 0 1536), (.X24, .lit 40), (.X25, .lit 18)] 40
+  stL [(.X21, .lit 20), (.X23, .ptr 0 1840), (.X24, .lit 20), (.X25, .lit 42)] 42
 
 end
 
@@ -57,23 +57,23 @@ public theorem b22_mem : ∀ w ∈ s22.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off 
 
 public theorem b22_keeps : KeepsS s22 := by decide +kernel
 
-public theorem b22_regs : s22.reg .X0 = some (.ptr 0 424) ∧ s22.reg .X1 = some (.ptr 0 1536) ∧
-    s22.reg .X2 = some (.lit 18) ∧ s22.reg .X20 = some (.lit 18) ∧ s22.reg .X23 = some (.ptr 0 1536) ∧
-    s22.reg .X24 = some (.lit 40) ∧ s22.reg .X25 = some (.lit 18) := by
+public theorem b22_regs : s22.reg .X0 = some (.ptr 0 426) ∧ s22.reg .X1 = some (.ptr 0 1840) ∧
+    s22.reg .X2 = some (.lit 20) ∧ s22.reg .X21 = some (.lit 20) ∧ s22.reg .X23 = some (.ptr 0 1840) ∧
+    s22.reg .X24 = some (.lit 20) ∧ s22.reg .X25 = some (.lit 42) := by
   decide +kernel
 
-public theorem b22_cov : covers s22.mem 0 520 8 (.lit 40) = true := by decide +kernel
+public theorem b22_cov : covers s22.mem 0 520 8 (.lit 42) = true := by decide +kernel
 
 public theorem b26_mem : ∀ w ∈ s26.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off + w.n ≤ 528 := by
   decide +kernel
 
 public theorem b26_keeps : KeepsS s26 := by decide +kernel
 
-public theorem b26_regs : s26.reg .X0 = some (.ptr 0 1592) ∧ s26.reg .X1 = some (.ptr 0 184) ∧
-    s26.reg .X2 = some (.lit 200) ∧ s26.reg .X20 = some (.lit 0) ∧ s26.reg .X24 = some (.lit 58) ∧
-    s26.reg .X25 = some (.lit 18) := by
+public theorem b26_regs : s26.reg .X0 = some (.ptr 0 1896) ∧ s26.reg .X1 = some (.ptr 0 184) ∧
+    s26.reg .X2 = some (.lit 200) ∧ s26.reg .X21 = some (.lit 0) ∧ s26.reg .X25 = some (.lit 62) ∧
+    s26.reg .X24 = some (.lit 20) := by
   decide +kernel
 
-public theorem b26_cov : covers s26.mem 0 520 8 (.lit 58) = true := by decide +kernel
+public theorem b26_cov : covers s26.mem 0 520 8 (.lit 62) = true := by decide +kernel
 
 end NativeRustcArm.WotsLeaf

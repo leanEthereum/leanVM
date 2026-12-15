@@ -10,8 +10,8 @@ machine code of `rustc/xmss.rs` to refine: the address of a hash call (`adrs`, F
 compressed address at layer 0 and tree 0, `keccak256`'s `adrs`), the tweakable hash `th`
 (`hashBytes`, Keccak-256, of `P | A | payload`, truncated: the `Hasher` of
 `NativeRustc.Keccak.Hasher` new, updated and finalized), a chain (`chain`), the message digest
-(`messageDigest`, `keccak256::hash` of `digestInput`), the codeword (`codeword`, `is_codeword` on
-the digest's three lanes with its `count_ones`, `digits`), the one-time leaf (`wotsLeaf`, its
+(`messageDigest`, `keccak256::hash` of `digestInput`), the codeword (`codeword`, the sum of
+its `digits`), the one-time leaf (`wotsLeaf`, its
 chain ends `chainEnds`, `wots.rs`), a Merkle node (`node`, `tree.rs`), the fold up the path with
 `keccak256`'s `path_fold` (`root`, `NativeRustc.Keccak.pathFold`) and `verify` (`scheme.rs`); the
 parsing of the key and the signature (`PublicKey.fromBytes`, `Signature.fromBytes`) and
@@ -19,8 +19,8 @@ parsing of the key and the signature (`PublicKey.fromBytes`, `Signature.fromByte
 `xmssVerifyBytes` equal to `verifyFieldsWithKeccak` of the decoded inputs (`verify_decode_bytes`),
 which is `LeanXmss.verifyWithKeccak` of the bytes (`Native.XmssVerifier.verifyWithKeccak_mk`).
 
-A digest, a randomizer, the public parameter and a chain value are 18 bytes, a message 36, the
-message digest 32, the codeword 72 digits of a byte each; the integers are Rust's (`u8`, `u32`,
+A digest, a randomizer, the public parameter and a chain value are 20 bytes, a message 40, the
+message digest 32, the codeword 80 digits of a byte each; the integers are Rust's (`u8`, `u32`,
 `u64`), a `usize` a `Nat`.
 -/
 
@@ -40,10 +40,10 @@ word3`, the words big-endian. -/
 def adrs (typ : UInt8) (keypair word2 word3 : UInt32) : List UInt8 :=
   List.replicate 9 0 ++ [typ] ++ be32 keypair ++ be32 word2 ++ be32 word3
 
-/-- `th`: `Truncate_18` of the hash of `P | A | payload` (`th_hasher(pp, a).update(payload)
+/-- `th`: `Truncate_20` of the hash of `P | A | payload` (`th_hasher(pp, a).update(payload)
 .finalize()`). -/
 def th (pp a payload : List UInt8) : List UInt8 :=
-  (hashBytes (pp ++ a ++ payload)).take 18
+  (hashBytes (pp ++ a ++ payload)).take 20
 
 /-! ## WOTS+C (`wots.rs`) -/
 
@@ -57,15 +57,15 @@ def chain (pp : List UInt8) (e : UInt32) (i start steps : Nat) (value : List UIn
 def wotsLeafHash (pp : List UInt8) (e : UInt32) (ends : List (List UInt8)) : List UInt8 :=
   th pp (adrs 1 e 0 0) ends.flatten
 
-/-- `CONTEXT`, the 26 ASCII bytes `leanXMSS:n18:h32:w4v72T147`. -/
+/-- `CONTEXT`, the 18 ASCII bytes `leanXMSS:h32w4T160`. -/
 def context : List UInt8 :=
-  [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x33, 0x32,
-    0x3a, 0x77, 0x34, 0x76, 0x37, 0x32, 0x54, 0x31, 0x34, 0x37]
+  [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x68, 0x33, 0x32, 0x77, 0x34, 0x54, 0x31,
+    0x36, 0x30]
 
-/-- `FRAME`, `keccak256::frame(&CONTEXT)`: `0 | 26 | CONTEXT`. -/
-def frame : List UInt8 := [0, 26] ++ context
+/-- `FRAME`, `keccak256::frame(&CONTEXT)`: `0 | 18 | CONTEXT`. -/
+def frame : List UInt8 := [0, 18] ++ context
 
-/-- `digest_input`: `R | P | root | FRAME | M | BE32(e)`, 122 bytes. -/
+/-- `digest_input`: `R | P | root | FRAME | M | BE32(e)`, 124 bytes. -/
 def digestInput (randomizer pp root : List UInt8) (e : UInt32) (message : List UInt8) :
     List UInt8 :=
   randomizer ++ pp ++ root ++ frame ++ message ++ be32 e
@@ -75,38 +75,18 @@ def messageDigest (randomizer pp root : List UInt8) (e : UInt32) (message : List
     List UInt8 :=
   hashBytes (digestInput randomizer pp root e message)
 
-/-- `value_lanes`: the three little-endian `u64`s of the digest's first 18 bytes, then 6 zeros. -/
-def valueLanes (digest : List UInt8) : List UInt64 :=
-  let bytes := digest.take 18 ++ List.replicate 6 0
-  (List.range 3).map fun j ↦ (leNat ((bytes.drop (8 * j)).take 8)).toUInt64
-
-/-- `LOW = u64::MAX / 3`: the low bit of every two-bit digit. -/
-def low : UInt64 := 0x5555555555555555
-
-/-- `u64::count_ones`. -/
-def countOnes (x : UInt64) : Nat := ∑ j ∈ Finset.range 64, (x.toNat.testBit j).toNat
-
-/-- `is_codeword`'s `digit_sum`: the low bits plus twice the high bits of a lane's digits. -/
-def digitSum (w : UInt64) : Nat := countOnes (w &&& low) + 2 * countOnes (w &&& ~~~low)
-
-/-- `is_codeword`: the digits of the three lanes, the third shifted past its 6 zero bytes, sum to
-`147`. -/
-def isCodeword : List UInt64 → Bool
-  | [a, b, c] => digitSum a + digitSum b + digitSum (c <<< 48) == 147
-  | _ => false
-
 /-- `digits`: digit `i` is bits `6 - 2 (i % 4)` and `7 - 2 (i % 4)` of byte `i / 4`. -/
 def digits (digest : List UInt8) : List UInt8 :=
-  (List.range 72).map fun i ↦ (digest.getD (i / 4) 0 >>> (6 - 2 * (i % 4)).toUInt8) &&& 3
+  (List.range 80).map fun i ↦ (digest.getD (i / 4) 0 >>> (6 - 2 * (i % 4)).toUInt8) &&& 3
 
-/-- `codeword`: the digest's 72 digits, if it is a codeword. -/
+/-- `codeword`: the digest's 80 digits, if they sum to `160`. -/
 def codeword (digest : List UInt8) : Option (List UInt8) :=
-  if isCodeword (valueLanes digest) then some (digits digest) else none
+  if ((digits digest).map UInt8.toNat).sum == 160 then some (digits digest) else none
 
 /-- `chain_ends`: each chain walked from the signature's value at its digit to its end. -/
 def chainEnds (pp : List UInt8) (e : UInt32) (x : List UInt8) (values : List (List UInt8)) :
     List (List UInt8) :=
-  (List.range 72).map fun i ↦
+  (List.range 80).map fun i ↦
     chain pp e i (x.getD i 0).toNat (3 - (x.getD i 0).toNat) (values.getD i [])
 
 /-- `wots_leaf`: the leaf of the chains walked from the signature's values to their ends, or
@@ -157,18 +137,18 @@ def verify (pk : PublicKey) (message : List UInt8) (sig : Signature) : Bool :=
 /-! ## Parsing -/
 
 /-- `LeanXmssPublicKey::from_bytes`: the root, then the public parameter. -/
-def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 18, bytes.drop 18⟩
+def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 20, bytes.drop 20⟩
 
-/-- `LeanXmssSignature::from_bytes`: the leaf index, the randomizer, the 72 chain values and the
-32 path nodes. -/
+/-- `LeanXmssSignature::from_bytes`: the leaf index (four bytes, little-endian), the randomizer,
+the 80 chain values and the 32 path nodes. -/
 def Signature.fromBytes (bytes : List UInt8) : Signature :=
-  ⟨u32Of (bytes.take 4), slice bytes 4 18, (List.range 72).map fun i ↦ slice bytes (22 + 18 * i) 18,
-    (List.range 32).map fun j ↦ slice bytes (1318 + 18 * j) 18⟩
+  ⟨u32Of (bytes.take 4), slice bytes 4 20, (List.range 80).map fun i ↦ slice bytes (24 + 20 * i) 20,
+    (List.range 32).map fun j ↦ slice bytes (1624 + 20 * j) 20⟩
 
 /-! ## The wrapper (`rustc/xmss.rs`) -/
 
-/-- **`xmss_verify`** on the crate's byte encodings (`pk`: 36, `msg`: 36, `sig`: 1894): `verify`
-of the key and the signature parsed from their bytes, and the message. -/
+/-- **`xmss_verify`** on the crate's byte encodings (`pk`: 40, `msg`: 40, `sig`: 2264):
+`verify` of the key and the signature parsed from their bytes, and the message. -/
 def xmssVerifyBytes (pk msg sig : List UInt8) : Bool :=
   verify (PublicKey.fromBytes pk) msg (Signature.fromBytes sig)
 

@@ -132,7 +132,7 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   set s0 := vtXiFs S4 σ with hs0
   obtain ⟨hT, xs, pts, claimN, SN, hrun, hSN, hxs, hxl, hpl, h2647, h2648, hchi, hcprod, hpeq⟩ :=
     vt_zc_run h (n := n) (by omega) hgn hS5
-  obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, h193, h194, h195⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
+  obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, hq0, hq1, hq2⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
   -- the GKR leaves
   have hv3 : values = [σ (.n (val% «verify_tables» "s46.u0.s5#0")), σ (.n (val% «verify_tables» "s46.u1.s5#0")), σ (.n (val% «verify_tables» "s46.u2.s5#0"))] := by
     have l0 := h.atomAt 2277 (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
@@ -229,7 +229,7 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
           multilinearEval [ofK ((digestHalves pi).1.limb limb),
             ofK ((digestHalves pi).2.limb limb)] [(vtEvalFs SN σ).squeeze.1]) with hpc
   have hAC := vt_asm_claims hμ Lm hrd h hbc hpi hz hmu hml hE hidxc hlm hr hτ hkb hgn hnm hτn hpl hchi
-    h193 h194 h195 bus rfl ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum
+    hq0 hq1 hq2 bus rfl ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum
       + 3)).take (tables.map Table.nConstraints).sum)
       ((powers s0.squeeze.1 ((tables.map Table.nConstraints).sum + 3)).drop
         (tables.map Table.nConstraints).sum) bus.forms (by rw [hforms]; exact hF7)

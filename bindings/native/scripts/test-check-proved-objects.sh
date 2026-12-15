@@ -13,13 +13,15 @@ arch=$1
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 check="$script_dir/check-proved-objects.sh"
 llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+llvm_objcopy=${LLVM_OBJCOPY:-$llvm_bin/llvm-objcopy}
+llvm_ar=${LLVM_AR:-$llvm_bin/llvm-ar}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 sh "$check" --reference "$tmp/ref" "$arch"
 archive() {
     rm -f "$tmp/$1.a"
-    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o proved_vm_asm.o)
+    (cd "$tmp/$1" && "$llvm_ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o proved_vm_asm.o)
 }
 archive ref
 sh "$check" "$tmp/ref.a" "$arch" > /dev/null
@@ -35,22 +37,22 @@ expect_fail() {
 
 cp -r "$tmp/ref" "$tmp/alloc"
 printf '\303' > "$tmp/ret.bin"
-"$llvm_bin/llvm-objcopy" --add-section .debug_planted="$tmp/ret.bin" \
+"$llvm_objcopy" --add-section .debug_planted="$tmp/ret.bin" \
     --set-section-flags .debug_planted=alloc,code,readonly "$tmp/alloc/proved_sphincs_asm.o"
 archive alloc
 expect_fail alloc "an allocatable section named .debug_planted" "allocatable debug-named sections: .debug_planted"
 
 cp -r "$tmp/ref" "$tmp/flip"
-"$llvm_bin/llvm-objcopy" -O binary --only-section=.text.memcpy "$tmp/flip/proved_sphincs_asm.o" "$tmp/text.bin"
+"$llvm_objcopy" -O binary --only-section=.text.memcpy "$tmp/flip/proved_sphincs_asm.o" "$tmp/text.bin"
 printf '\377' | dd of="$tmp/text.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
-"$llvm_bin/llvm-objcopy" --update-section .text.memcpy="$tmp/text.bin" "$tmp/flip/proved_sphincs_asm.o"
+"$llvm_objcopy" --update-section .text.memcpy="$tmp/text.bin" "$tmp/flip/proved_sphincs_asm.o"
 archive flip
 expect_fail flip "a changed byte in .text.memcpy" "differ"
 
 cp -r "$tmp/ref" "$tmp/vmflip"
-"$llvm_bin/llvm-objcopy" -O binary --only-section=.text.leanvm_verify "$tmp/vmflip/proved_vm_asm.o" "$tmp/vmtext.bin"
+"$llvm_objcopy" -O binary --only-section=.text.leanvm_verify "$tmp/vmflip/proved_vm_asm.o" "$tmp/vmtext.bin"
 printf '\377' | dd of="$tmp/vmtext.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
-"$llvm_bin/llvm-objcopy" --update-section .text.leanvm_verify="$tmp/vmtext.bin" "$tmp/vmflip/proved_vm_asm.o"
+"$llvm_objcopy" --update-section .text.leanvm_verify="$tmp/vmtext.bin" "$tmp/vmflip/proved_vm_asm.o"
 archive vmflip
 expect_fail vmflip "a changed byte in the leanVM verifier's .text.leanvm_verify" "differ"
 echo "check-proved-objects.sh tests passed ($arch)"

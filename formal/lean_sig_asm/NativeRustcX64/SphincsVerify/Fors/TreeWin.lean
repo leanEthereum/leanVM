@@ -6,7 +6,7 @@ public import NativeRustcX64.SphincsVerify.Fors.TreeKeep
 # The frame with a window (x86-64)
 
 Where a block reads or writes 16 bytes of the frame at an offset the proof knows but the block
-computes from a register (`b56`'s path node, `b87`'s root slot), the executor's regions are the
+computes from a register (`b40`'s path node, `b69`'s root slot), the executor's regions are the
 frame's first `n0` bytes (region 0, RSP its base), the 16 slots below it (region 1) and the
 window's 16 bytes at `o2 ≥ n0` (region 2): `Run.winRegs`, `Run.envW`. The environment is well
 formed (`Run.wfW`); a fresh symbolic state matches the machine (`Run.matchW`); after a block whose
@@ -25,7 +25,7 @@ variable (r : Run)
 
 /-- The regions: the frame's first `n0` bytes, the slots below, the window at `o2`. -/
 abbrev winRegs (n0 o2 : Nat) : List (BitVec 64 × Nat) :=
-  [(r.base, n0), (r.base - 16#64, 16), (r.off o2, 18)]
+  [(r.base, n0), (r.base - 16#64, 16), (r.off o2, 20)]
 
 /-- The environment with a window. -/
 abbrev envW (n0 o2 : Nat) (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0)
@@ -35,13 +35,13 @@ abbrev envW (n0 o2 : Nat) (m : MachineData) (vars : Nat → BitVec 64 := fun _ �
 /-- The writes of a symbolic state are in region 0 below `n0`, or in region 1 or 2. -/
 def winWrites (S : Sym.SState) (n0 : Nat) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ n0)) ||
-    (w.r == 1 && decide (w.off + w.n ≤ 16)) || (w.r == 2 && decide (w.off + w.n ≤ 18))
+    (w.r == 1 && decide (w.off + w.n ≤ 16)) || (w.r == 2 && decide (w.off + w.n ≤ 20))
 
 /-- No write of a symbolic state in region 0 touches the frame's bytes `o .. o + n`; the writes
 are in region 1 below 16 or in region 2. -/
 def noWriteW (S : Sym.SState) (o n : Nat) : Bool :=
   S.mem.all fun w ↦ (w.r == 0 && (decide (w.off + w.n ≤ o) || decide (o + n ≤ w.off))) ||
-    (w.r == 1 && decide (w.off + w.n ≤ 16)) || (w.r == 2 && decide (w.off + w.n ≤ 18))
+    (w.r == 1 && decide (w.off + w.n ≤ 16)) || (w.r == 2 && decide (w.off + w.n ≤ 20))
 
 end
 
@@ -62,7 +62,7 @@ variable [Labels] (r : Run)
 
 /-- **The environment with a window is well formed.** -/
 theorem wfW (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n0 o2 : Nat}
-    (h0 : n0 ≤ o2) (h2 : o2 + 18 ≤ 14392) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (h0 : n0 ≤ o2) (h2 : o2 + 20 ≤ 16936) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     (envW r n0 o2 m vars ret).WF := by
   have hb := r.base_toNat hpre
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
@@ -78,10 +78,10 @@ theorem wfW (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n0 o2
       omega
     · unfold NoWrap
       omega
-  have hr2 := r.frame_mapped hpre hk (a := o2) (n := 18) (by omega)
+  have hr2 := r.frame_mapped hpre hk (a := o2) (n := 20) (by omega)
   refine Sym.Env.wf_of ⟨hr0, hr1, hr2, trivial⟩ ?_
   show List.Pairwise (fun e e' : BitVec 64 × Nat ↦ Apart e.1 e.2 e'.1 e'.2)
-    [(r.base, n0), (r.base - 16#64, 16), (r.off o2, 18)]
+    [(r.base, n0), (r.base - 16#64, 16), (r.off o2, 20)]
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
     forall_eq, List.Pairwise.nil, and_true]
   refine ⟨⟨Or.inr ?_, Or.inl ?_⟩, Or.inl ?_, fun _ h ↦ h.elim⟩
@@ -98,7 +98,7 @@ theorem matchW {m : MachineData} (hF : r.Frame m) {n0 o2 : Nat} {vars : Nat → 
     (haliases : Sym.AllOf (fun p ↦ p.1.eval (envW r n0 o2 m vars ret) =
       (envW r n0 o2 m vars ret).base p.2.1 + BitVec.ofInt 64 p.2.2) aliases) :
     Sym.Match (envW r n0 o2 m vars ret)
-      (Sym.init [n0, 16, 18] ((.rsp, .ptr 0 0) :: known) [] bounds (Run.frameAliases ++ aliases)) m :=
+      (Sym.init [n0, 16, 20] ((.rsp, .ptr 0 0) :: known) [] bounds (Run.frameAliases ++ aliases)) m :=
   Sym.match_ofMachine ⟨rfl, rfl, rfl, trivial⟩
     ⟨by
       show rspOf m = r.base + BitVec.ofInt 64 0
@@ -113,13 +113,13 @@ theorem matchW {m : MachineData} (hF : r.Frame m) {n0 o2 : Nat} {vars : Nat → 
 
 /-- The places a block's writes (`winWrites`) cover are in the stack area off the saved
 registers. -/
-theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 14344)
-    (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
+theorem written_areaW (hpre : r.Pre) {m : MachineData} {n0 o2 : Nat} (hn0 : n0 ≤ 16888)
+    (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hw : winWrites S n0 = true) :
     ∀ p, Sym.Written (envW r n0 o2 m vars ret) S p →
-      r.StackArea p ∧ ¬InRange (r.off 14344) 48 p := by
+      r.StackArea p ∧ ¬InRange (r.off 16888) 48 p := by
   have hb := r.base_toNat hpre
-  have hs := r.off_toNat hpre (a := 14344) (by decide)
+  have hs := r.off_toNat hpre (a := 16888) (by decide)
   have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
   have h2 := r.off_toNat hpre (a := o2) (by omega)
   rintro p ⟨w, hwm, b, sz, hr, h1, h2'⟩
@@ -148,7 +148,7 @@ theorem rsp_base_of {m' : MachineData} {env : Sym.Env} {S : Sym.SState}
 
 /-- **The invariant after a block with a window**: RSP the base, the writes in the regions. -/
 theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 14344) (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 16888) (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 0))
     (hw : winWrites S n0 = true) : r.Frame m' :=
@@ -157,7 +157,7 @@ theorem frame_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0
 
 /-- **At a call after a block with a window**: RSP 8 below the base. -/
 theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n0 o2 : Nat}
-    (hn0 : n0 ≤ 14344) (ho2 : o2 + 18 ≤ 14344) {vars : Nat → BitVec 64} {ret : BitVec 64}
+    (hn0 : n0 ≤ 16888) (ho2 : o2 + 20 ≤ 16888) {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : Sym.SState} (hm : Sym.Match (envW r n0 o2 m vars ret) S m')
     (hwf : (envW r n0 o2 m vars ret).WF) (hsp : S.reg .rsp = some (.ptr 0 (-8)))
     (hw : winWrites S n0 = true) : r.AtCall m' := by
@@ -171,11 +171,11 @@ theorem atCall_of_matchW (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {n
 
 /-- **Bytes a block with a window does not write are kept**: the frame's bytes at `o`, where no
 write of region 0 reaches, apart from the window. -/
-theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 18 ≤ 14392)
+theorem bytesAt_keptW (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat} (ho2 : o2 + 20 ≤ 16936)
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 14392)
-    (hd : o + bs.length ≤ o2 ∨ o2 + 18 ≤ o) (h : BytesAt m.dmem (r.off o) bs)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936)
+    (hd : o + bs.length ≤ o2 ∨ o2 + 20 ≤ o) (h : BytesAt m.dmem (r.off o) bs)
     (hn : noWriteW S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -203,7 +203,7 @@ window nor the frame's bytes at `o` (`noWriteIn`). -/
 theorem bytesAt_keptW' (hpre : r.Pre) {m m' : MachineData} {n0 o2 : Nat}
     {vars : Nat → BitVec 64} {ret : BitVec 64} {S : Sym.SState}
     (hm : Sym.Match (envW r n0 o2 m vars ret) S m') (hwf : (envW r n0 o2 m vars ret).WF)
-    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 14392) (h : BytesAt m.dmem (r.off o) bs)
+    {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 16936) (h : BytesAt m.dmem (r.off o) bs)
     (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)

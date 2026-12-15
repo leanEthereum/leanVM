@@ -5,7 +5,7 @@ public import NativeRustcX64.WotsLeaf.ChainSteps
 /-!
 # The chain loop's reads and writes outside the step's environment
 
-`b6` reads the chain's digit and the signature's value and `b5` stores the chain's end at an
+`b7` reads the chain's digit and the signature's value and `b6` stores the chain's end at an
 address indexed by the chain: their symbolic states have the indexed bytes as a region of their
 own, region 0 a prefix of the frame (`Run.env2`). The signature's value (`Run.sig_at`), a frame
 word loaded (`load0_word`), the bytes the two blocks write (`written_two`).
@@ -47,28 +47,28 @@ namespace Run
 variable {r : Run} [Labels]
 
 omit [Labels] in
-theorem sig_getD (r : Run) {i : Nat} (hi : i < 36) :
-    r.sig.getD i [] = bytesOf r.m0.dmem (r.sigPtr + BitVec.ofNat 64 (18 * i)) 18 := by
+theorem sig_getD (r : Run) {i : Nat} (hi : i < 40) :
+    r.sig.getD i [] = bytesOf r.m0.dmem (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 := by
   simp [Run.sig, digestsOfMem, hi]
 
 omit [Labels] in
-theorem length_sigGetD (r : Run) {i : Nat} (hi : i < 36) : (r.sig.getD i []).length = 18 := by
+theorem length_sigGetD (r : Run) {i : Nat} (hi : i < 40) : (r.sig.getD i []).length = 20 := by
   rw [sig_getD r hi]
   simp [bytesOf]
 
 /-- **The signature's chain value** `i` is the entry's, in a state of the frame. -/
-theorem sig_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {i : Nat} (hi : i < 36) :
-    BytesAt m.dmem (r.sigPtr + BitVec.ofNat 64 (18 * i)) (r.sig.getD i []) := by
-  have hsg : Mapped r.m0.dmem r.sigPtr 648 := hpre.2.2.2.2.2.2.2.2.2.2.1
-  have hnw : NoWrap r.sigPtr 648 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hap : Apart r.sigPtr 648 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) :=
+theorem sig_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {i : Nat} (hi : i < 40) :
+    BytesAt m.dmem (r.sigPtr + BitVec.ofNat 64 (20 * i)) (r.sig.getD i []) := by
+  have hsg : Mapped r.m0.dmem r.sigPtr 800 := hpre.2.2.2.2.2.2.2.2.2.2.1
+  have hnw : NoWrap r.sigPtr 800 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  have hap : Apart r.sigPtr 800 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hnw' : r.sigPtr.toNat + 648 ≤ 2 ^ 64 := hnw
-  have hadd : (r.sigPtr + BitVec.ofNat 64 (18 * i)).toNat = r.sigPtr.toNat + 18 * i := by
+  have hnw' : r.sigPtr.toNat + 800 ≤ 2 ^ 64 := hnw
+  have hadd : (r.sigPtr + BitVec.ofNat 64 (20 * i)).toNat = r.sigPtr.toNat + 20 * i := by
     rw [Sym.toNat_add_ofNat _ _ (by omega)]
-  have hmap : Mapped r.m0.dmem (r.sigPtr + BitVec.ofNat 64 (18 * i)) 18 := fun j hj ↦ by
+  have hmap : Mapped r.m0.dmem (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 := fun j hj ↦ by
     rw [addr_add_add_c]
-    exact hsg (18 * i + j) (by omega)
+    exact hsg (20 * i + j) (by omega)
   have h0 := NativeRustcX64.Hasher.bytesAt_bytesOf hmap
   rw [← sig_getD r hi] at h0
   have hl := length_sigGetD r hi
@@ -83,14 +83,14 @@ theorem sig_at (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {i : Nat} (hi :
     omega
 
 
-/-- The environment of `b6` and `b5`: the frame's first `n` bytes and the 18 bytes at `a`. -/
+/-- The environment of `b7` and `b6`: the frame's first `n` bytes and the 20 bytes at `a`. -/
 abbrev env2 (r : Run) (n : Nat) (a : BitVec 64) (m : MachineData) : Env :=
-  Env.ofMachine m [(r.off 0, n), (a, 18)] (fun _ ↦ 0) 0
+  Env.ofMachine m [(r.off 0, n), (a, 20)] (fun _ ↦ 0) 0
 
-/-- **The environment of `b6` and `b5` is well formed.** -/
+/-- **The environment of `b7` and `b6` is well formed.** -/
 theorem env2_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {n : Nat}
-    (hn : n ≤ 2072) {a : BitVec 64} (hm : Mapped m.dmem a 18) (hnw : NoWrap a 18)
-    (hap : Apart (r.off 0) n a 18) : (r.env2 n a m).WF :=
+    (hn : n ≤ 2408) {a : BitVec 64} (hm : Mapped m.dmem a 20) (hnw : NoWrap a 20)
+    (hap : Apart (r.off 0) n a 20) : (r.env2 n a m).WF :=
   Env.wf_of ⟨⟨(r.frame_mapped hpre hk (a := 0) (n := n) (by omega)).1,
     (r.frame_mapped hpre hk (a := 0) (n := n) (by omega)).2⟩, ⟨hm, hnw⟩, trivial⟩
     (List.pairwise_pair.mpr hap)
@@ -102,7 +102,7 @@ theorem env2_region0 (n : Nat) (a : BitVec 64) (m : MachineData) :
 
 omit [Labels] in
 theorem env2_region1 (n : Nat) (a : BitVec 64) (m : MachineData) :
-    (r.env2 n a m).regions[1]? = some (a, 18) := rfl
+    (r.env2 n a m).regions[1]? = some (a, 20) := rfl
 
 theorem rsp_env2 {m : MachineData} (hF : r.Frame m) (n : Nat) (a : BitVec 64) :
     m.regs.get64 .rsp = (Sym.ptr 0 0).eval (r.env2 n a m) := by
@@ -114,7 +114,7 @@ theorem rsp_env2 {m : MachineData} (hF : r.Frame m) (n : Nat) (a : BitVec 64) :
 theorem written_two {env : Env} {S : SState} {m' : MachineData} (hm : Match env S m')
     (hwf : env.WF) (hpre : r.Pre) {n0 : Nat} (h0 : env.regions[0]? = some (r.base, n0))
     {b1 : BitVec 64} {n1 : Nat} (h1 : env.regions[1]? = some (b1, n1)) {a n : Nat}
-    (ha : a + n ≤ 2072)
+    (ha : a + n ≤ 2408)
     (hall : S.mem.all (fun w ↦ (w.r == 0 && (decide (a ≤ w.off) && decide (w.off + w.n ≤ a + n))) ||
       (w.r == 1 && decide (w.off + w.n ≤ n1))) = true) :
     SameOutside env.mem0 m'.dmem (fun p ↦ InRange (r.off a) n p ∨ InRange b1 n1 p) := by
@@ -137,55 +137,55 @@ theorem written_two {env : Env} {S : SState} {m' : MachineData} (hm : Match env 
     omega
 
 
-theorem sig_apart (hpre : r.Pre) {i : Nat} (hi : i < 36) :
-    Apart (r.sigPtr + BitVec.ofNat 64 (18 * i)) 18 (stackBelow r.m0 wotsLeafStack)
+theorem sig_apart (hpre : r.Pre) {i : Nat} (hi : i < 40) :
+    Apart (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 (stackBelow r.m0 wotsLeafStack)
       (wotsLeafStack + 8) := by
-  have hnw : NoWrap r.sigPtr 648 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hap : Apart r.sigPtr 648 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) :=
+  have hnw : NoWrap r.sigPtr 800 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  have hap : Apart r.sigPtr 800 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) :=
     hpre.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hnw' : r.sigPtr.toNat + 648 ≤ 2 ^ 64 := hnw
-  have hadd : (r.sigPtr + BitVec.ofNat 64 (18 * i)).toNat = r.sigPtr.toNat + 18 * i := by
+  have hnw' : r.sigPtr.toNat + 800 ≤ 2 ^ 64 := hnw
+  have hadd : (r.sigPtr + BitVec.ofNat 64 (20 * i)).toNat = r.sigPtr.toNat + 20 * i := by
     rw [Sym.toNat_add_ofNat _ _ (by omega)]
   unfold Apart at hap ⊢
   rw [hadd]
   omega
 
-theorem sig_nowrap (hpre : r.Pre) {i : Nat} (hi : i < 36) :
-    NoWrap (r.sigPtr + BitVec.ofNat 64 (18 * i)) 18 := by
-  have hnw : NoWrap r.sigPtr 648 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
-  have hnw' : r.sigPtr.toNat + 648 ≤ 2 ^ 64 := hnw
-  have hadd : (r.sigPtr + BitVec.ofNat 64 (18 * i)).toNat = r.sigPtr.toNat + 18 * i := by
+theorem sig_nowrap (hpre : r.Pre) {i : Nat} (hi : i < 40) :
+    NoWrap (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 := by
+  have hnw : NoWrap r.sigPtr 800 := hpre.2.2.2.2.2.2.2.2.2.2.2.1
+  have hnw' : r.sigPtr.toNat + 800 ≤ 2 ^ 64 := hnw
+  have hadd : (r.sigPtr + BitVec.ofNat 64 (20 * i)).toNat = r.sigPtr.toNat + 20 * i := by
     rw [Sym.toNat_add_ofNat _ _ (by omega)]
   unfold NoWrap
   rw [hadd]
   omega
 
 theorem sig_mapped (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem) {i : Nat}
-    (hi : i < 36) : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (18 * i)) 18 := fun j hj ↦ by
-  have hsg : Mapped r.m0.dmem r.sigPtr 648 := hpre.2.2.2.2.2.2.2.2.2.2.1
+    (hi : i < 40) : Mapped m.dmem (r.sigPtr + BitVec.ofNat 64 (20 * i)) 20 := fun j hj ↦ by
+  have hsg : Mapped r.m0.dmem r.sigPtr 800 := hpre.2.2.2.2.2.2.2.2.2.2.1
   rw [addr_add_add_c]
-  exact hk _ (hsg (18 * i + j) (by omega))
+  exact hk _ (hsg (20 * i + j) (by omega))
 
 variable {x : List UInt8}
 
 omit [Labels] in
 /-- **The chain loop's changes to the frame's bytes** that miss the key's words, the digits and the
 output's, signature's and seed's addresses keep `ChainKeep`. -/
-theorem ChainKeep.of_out (hx : x.length = 36) {m m' : MachineData} (h : r.ChainKeep x m)
+theorem ChainKeep.of_out (hx : x.length = 40) {m m' : MachineData} (h : r.ChainKeep x m)
     {R : BitVec 64 → Prop} (hout : SameOutside m.dmem m'.dmem R)
-    (hR : ∀ o, o < 2072 → ((11 ≤ o ∧ o < 48) ∨ (144 ≤ o ∧ o < 232) ∨ (320 ≤ o ∧ o < 328)) →
+    (hR : ∀ o, o < 2408 → ((7 ≤ o ∧ o < 48) ∨ (144 ≤ o ∧ o < 232) ∨ (352 ≤ o ∧ o < 360)) →
       ¬R (r.off o)) : r.ChainKeep x m' := by
   obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, k9, k10⟩ := h
-  have hk : ∀ {o : Nat} {bs : List UInt8}, ((11 ≤ o ∧ o + bs.length ≤ 48) ∨
-      (144 ≤ o ∧ o + bs.length ≤ 232) ∨ (320 ≤ o ∧ o + bs.length ≤ 328)) →
+  have hk : ∀ {o : Nat} {bs : List UInt8}, ((7 ≤ o ∧ o + bs.length ≤ 48) ∨
+      (144 ≤ o ∧ o + bs.length ≤ 232) ∨ (352 ≤ o ∧ o + bs.length ≤ 360)) →
       BytesAt m.dmem (r.off o) bs → BytesAt m'.dmem (r.off o) bs := fun {o} {bs} ho h ↦
     bytesAt_of_sameOutside h hout fun i hi hp ↦ by
       rw [Run.off_add] at hp
       exact hR (o + i) (by omega) (by omega) hp
-  have W : ∀ (o : Nat) (v : UInt64), ((144 ≤ o ∧ o + 8 ≤ 232) ∨ (320 ≤ o ∧ o + 8 ≤ 328)) →
+  have W : ∀ (o : Nat) (v : UInt64), ((144 ≤ o ∧ o + 8 ≤ 232) ∨ (352 ≤ o ∧ o + 8 ≤ 360)) →
       r.WordAt m o v → r.WordAt m' o v := fun o v ho h ↦
     hk (by rw [NativeRustc.length_wordBytes]; omega) h
-  refine ⟨hk (by omega) k1, W 320 _ (by omega) k2, W 184 _ (by omega) k3, W 192 _ (by omega) k4,
+  refine ⟨hk (by omega) k1, W 352 _ (by omega) k2, W 184 _ (by omega) k3, W 192 _ (by omega) k4,
     hk (by simp) k5, hk (by simp) k6, hk (by simp [length_be32_c]) k7,
     hk (by simp [length_be32_c]) k8, hk (by simp [length_be64_c]) k9,
     hk (by simp [length_be64_c]) k10⟩

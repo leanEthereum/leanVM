@@ -55,7 +55,6 @@ CODEOWNED = ("elf", "lean_sig_asm", "lean_vm_asm")
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Statement/`.
 NOT_STATEMENTS = {
-    "lean_xmss/LeanXmss/Statement.lean",
     "lean_vm/tests/LeanVMTests/Statement",
 }
 

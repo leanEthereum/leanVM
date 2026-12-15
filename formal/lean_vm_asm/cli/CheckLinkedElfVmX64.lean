@@ -86,7 +86,7 @@ def checkBytes (elfBytes : ByteArray) (entryHints : List (String × Nat)) (requi
       | none => hints) entryHints
   let lay ← checkLinkedElfX64 spec elfBytes entryHints
   -- The entry point: `leanvm_verify`, the first function.
-  for (name, copies) in x64DuplicateCopies (spec.codeFns.take 1) elf [] do
+  for (name, copies) in x64DuplicateCopies (spec.codeFns.take 1) elf do
     throw s!"{copies.length} copies of proved function `{name}` at {copies.map hexNat}"
   let proved := lay.codeAddrs.zip (lay.instrSizes.map fun szs => szs.foldl (· + ·) 0)
   let mut callerLines : List String := []

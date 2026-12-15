@@ -15,7 +15,7 @@ import LeanVM.Protocol.Keccak.Inj
 
 * `cellsOfState_injective`: the thirteen cells of a state, in either layout, hold all its `25`
   lanes (`limb_cellsOfState`), so they determine it.
-* `keccakHolds_outAll_input_eq`: two `KECCAK`s writing all thirteen cells (`outAll`, no placed
+* `keccakHolds_state_input_eq`: two `KECCAK`s writing all thirteen cells (`state`, no placed
   write) in the same layout, to the same words, read the same input, since Keccak-f[1600] is
   injective (`keccakF1600_injective`).
 -/
@@ -41,24 +41,24 @@ end LeanVM.Guest.Value.Keccak
 
 namespace LeanVM.Guest.Core
 
-/-- The thirteen cells a `KECCAK` without a placed write writes under `outAll`. -/
-theorem KeccakWrites.outAll {f : KeccakFlags} {output : KeccakState} {outs : List E}
-    (hp : f.place = none) (ha : f.outAll = true) (h : KeccakWrites f output outs) :
+/-- The thirteen cells a `KECCAK` without a placed write writes under `state`. -/
+theorem KeccakWrites.state {f : KeccakFlags} {output : KeccakState} {outs : List E}
+    (hp : f.place = none) (ha : f.state = true) (h : KeccakWrites f output outs) :
     ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState output f.outOdd c := by
   simp only [KeccakWrites, hp] at h
   intro c
-  exact h c (by simp [KeccakFlagBits.written, ha])
+  exact h c (by rw [written_of_state hp ha]; exact c.isLt)
 
 /-- **Two `KECCAK`s writing the same thirteen cells read the same input**: both write all thirteen
-(`outAll`, no placed write), in the same layout. -/
-theorem keccakHolds_outAll_input_eq {f f' : KeccakFlags} {ins ins' outs : List E}
-    (hp : f.place = none) (hp' : f'.place = none) (ha : f.outAll = true) (ha' : f'.outAll = true)
+(`state`, no placed write), in the same layout. -/
+theorem keccakHolds_state_input_eq {f f' : KeccakFlags} {ins ins' outs : List E}
+    (hp : f.place = none) (hp' : f'.place = none) (ha : f.state = true) (ha' : f'.state = true)
     (ho : f'.outOdd = f.outOdd) (h : KeccakHolds f ins outs) (h' : KeccakHolds f' ins' outs) :
     ∃ s, keccakInput f (cellsOf ins) = some s ∧ keccakInput f' (cellsOf ins') = some s := by
   obtain ⟨s, hs, hw⟩ := h
   obtain ⟨s', hs', hw'⟩ := h'
-  have hw := KeccakWrites.outAll hp ha hw
-  have hw' := KeccakWrites.outAll hp' ha' hw'
+  have hw := KeccakWrites.state hp ha hw
+  have hw' := KeccakWrites.state hp' ha' hw'
   rw [ho] at hw'
   have e : s' = s := Protocol.KeccakGkr.keccakF1600_injective
     (Value.Keccak.cellsOfState_injective fun c ↦ by rw [← hw' c, hw c])

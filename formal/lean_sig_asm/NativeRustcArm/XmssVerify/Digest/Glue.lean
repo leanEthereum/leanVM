@@ -7,8 +7,9 @@ public import NativeRustcArm.XmssVerify.Digest.Exec
 
 A piece of the digest's block runs with region 0 the frame and the rest `rs` (`penv`). From a
 state of the frame (`Frame`), its writes in the frame below the saved registers (`frameWrites`)
-and its callee-saved registers kept (`Sym.keeps`), it reaches a state of the frame with them kept
-(`Run.piece`). In that state: bytes it did not write (`kept`), bytes it stored from loads
+and its callee-saved registers but X19 kept (`keepsBut`), it reaches a state of the frame with
+them kept (`SavedBut`, `Run.piece`). The block sets X19, which is callee-saved, to the digest's
+address. In that state: bytes it did not write (`kept`), bytes it stored from loads
 (`copies`, `copy`), bytes of a register a load set in the piece before (`carry`). The call that
 ends the block: `Run.callStep`.
 -/
@@ -33,7 +34,7 @@ theorem infix_drop {α : Type} {l m : List α} {k n : Nat} (h : l.IsInfixAt m k)
 
 /-- The environment of a piece: region 0 the frame, then `rs`. -/
 @[expose] def penv (r : Run) (m : MachineData) (rs : List (BitVec 64 × Nat)) : Env :=
-  Env.ofMachine m ((r.base, 5184) :: rs)
+  Env.ofMachine m ((r.base, frameSize) :: rs)
 
 /-- Byte `i` of region `r` holds the byte at `o' + i` of region `r'` that a load read. -/
 @[expose] def copies (ws : List Write) (r o r' o' n : Nat) : Bool :=
@@ -103,7 +104,7 @@ theorem penv_base0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
 
 omit [Labels] in
 theorem penv_regions0 (m : MachineData) (rs : List (BitVec 64 × Nat)) :
-    (penv r m rs).regions[0]? = some (r.base, 5184) := rfl
+    (penv r m rs).regions[0]? = some (r.base, frameSize) := rfl
 
 theorem eval_ptr0' (m : MachineData) (rs : List (BitVec 64 × Nat)) (o : Nat) :
     (Sym.ptr 0 o).eval (penv r m rs) = r.off o := by
@@ -123,26 +124,30 @@ theorem regIs_ptr0 {m : MachineData} {rs : List (BitVec 64 × Nat)} {y : XReg} {
 
 /-- A frame byte written by a piece, as a frame offset. -/
 theorem write_val {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (penv r m rs) S m') {o n : Nat} (ho : o + n ≤ 5184) {v : Sym}
+    (hm : Match (penv r m rs) S m') {o n : Nat} (ho : o + n ≤ frameSize) {v : Sym}
     (hw : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (penv r m rs)))) :=
   bytesAt_write_val hm (penv_regions0 m rs) ho hw
 
 /-- **Frame bytes copied** by a piece from region `r'`. -/
 theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
-    (hm : Match (penv r m rs) S m') {o r' o' n : Nat} (ho : o + n ≤ 5184)
+    (hm : Match (penv r m rs) S m') {o r' o' n : Nat} (ho : o + n ≤ frameSize)
     (hc : copies S.mem 0 o r' o' n = true) {bs : List UInt8} (hl : bs.length = n)
     (h : BytesAt m.dmem ((penv r m rs).base r' + BitVec.ofNat 64 o') bs) :
     BytesAt m'.dmem (r.off o) bs :=
   copy hm (penv_regions0 m rs) ho hc hl h
 
+omit [Labels] in
+theorem frameSize_eq : frameSize = 6608 := rfl
+
 /-- **The frame's bytes a piece does not write** are kept. -/
 theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
     (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF) (hfw : Run.frameWrites S = true)
-    {o n : Nat} {bs : List UInt8} (hl : bs.length = n) (ho : o + n ≤ 5184)
+    {o n : Nat} {bs : List UInt8} (hl : bs.length = n) (ho : o + n ≤ frameSize)
     (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn S o n = true) :
     BytesAt m'.dmem (r.off o) bs := by
   subst hl
+  have := frameSize_eq
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -163,8 +168,9 @@ theorem kept (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)} 
 /-- **The inputs in the frame** through a piece that does not write them. -/
 theorem Inputs.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S : SState} (hm : Match (penv r m rs) S m') (hwf : (penv r m rs).WF)
-    (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 32 1934 = true) (h : r.Inputs m) :
+    (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 472 2304 = true) (h : r.Inputs m) :
     r.Inputs m' := by
+  have := frameSize_eq
   refine ⟨kept hpre hm hwf hfw (length_pkB r) (by omega) h.1
       (noWriteIn_mono hn (by omega) (by omega)),
     kept hpre hm hwf hfw (length_sigMem' r) (by omega) h.2
@@ -175,8 +181,8 @@ well-formed environment. -/
 theorem wf_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {bs : List UInt8} (hb : BytesAt m.dmem a bs) (hl : bs.length = n) (hw : NoWrap a n)
     (hA : Apart a n (stackBelow r.m0 xmssStack) xmssStack) : (penv r m [(a, n)]).WF := by
-  have h0 := r.frame_mapped hpre hF (a := 0) (n := 5184) le_rfl
-  have hA0 := r.apart_off_ext hpre (a := 0) (n := 5184) le_rfl hA
+  have h0 := r.frame_mapped hpre hF (a := 0) (n := frameSize) le_rfl
+  have hA0 := r.apart_off_ext hpre (a := 0) (n := frameSize) le_rfl hA
   rw [Run.off_zero] at h0 hA0
   refine Env.wf_of ⟨h0, ⟨fun i hi ↦ ?_, hw⟩, trivial⟩ (List.pairwise_pair.mpr hA0)
   have hi : i < n := hi
@@ -185,29 +191,66 @@ theorem wf_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 6
   rfl
 
 /-- **A piece's state** for a state of the frame: the region-1 pointers `k`, the labels at its
-base, X22 `1968`, X28 `3264`. -/
+base, X27 `2856`. -/
 theorem match_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {k : List (XReg × Sym)} {labels : List (Label × Nat)}
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (penv r m [(a, n)])) k)
     (hlabels : AllOf (fun p ↦ (penv r m [(a, n)]).base p.2 = (Labels.label p.1).toBitVec) labels)
-    (h22 : Run.RegIs m .X22 (r.off 1968)) (h28 : Run.RegIs m .X28 (r.off 3264)) :
+    (h27 : Run.RegIs m .X27 (r.off 2856)) :
     Match (penv r m [(a, n)]) (pieceS n k labels) m := by
   refine Sym.match_ofMachine
     ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h Bool.false_ne_true, trivial⟩
-    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 1968) h22, regIs_ptr0 (o := 3264) h28,
-      regIs_ptr0 (o := 5088) hF.2.1, trivial⟩) hlabels trivial trivial
+    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 2856) h27, regIs_ptr0 (o := 6512) hF.2.1, trivial⟩) hlabels trivial trivial
   show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0
   simp only [BitVec.ofInt_ofNat, BitVec.add_zero]
   exact hF.1
 
+/-- `S` keeps `S₀`'s SP and its known callee-saved registers but `x`. -/
+@[expose] def keepsBut (x : XReg) (S₀ S : SState) : Bool :=
+  allXRegs.all (fun y ↦ !calleeSaved y || y == x || ((S₀.reg y).isSome && S.reg y == S₀.reg y)) &&
+    S.sp == S₀.sp
+
+/-- What a piece keeps: the callee-saved registers but `x`, SP and the mapped bytes. -/
+def SavedBut (x : XReg) (m m' : MachineData) : Prop :=
+  (∀ y, calleeSaved y = true → y ≠ x → m'.regs.getXReg y = m.regs.getXReg y) ∧
+    m'.regs.SP = m.regs.SP ∧ Kept m.dmem m'.dmem
+
+omit [Labels] in
+theorem Saved.butX {x : XReg} {m m' : MachineData} (h : Saved m m') : SavedBut x m m' :=
+  ⟨fun y hy _ ↦ h.1 y hy, h.2.1, h.2.2⟩
+
+omit [Labels] in
+theorem SavedBut.trans {x : XReg} {m₁ m₂ m₃ : MachineData} (h₁ : SavedBut x m₁ m₂)
+    (h₂ : SavedBut x m₂ m₃) : SavedBut x m₁ m₃ :=
+  ⟨fun y hy hne ↦ (h₂.1 y hy hne).trans (h₁.1 y hy hne), h₂.2.1.trans h₁.2.1,
+    fun p hp ↦ h₂.2.2 p (h₁.2.2 p hp)⟩
+
+omit [Labels] in
+/-- A callee-saved register but `x` after a piece. -/
+theorem RegIs.of_savedBut {x : XReg} {m m' : MachineData} (hS : SavedBut x m m') {y : XReg}
+    (hy : calleeSaved y = true) (hne : y ≠ x) {v : BitVec 64} (h : Run.RegIs m y v) :
+    Run.RegIs m' y v := by
+  unfold Run.RegIs at *
+  rw [hS.1 y hy hne]
+  exact h
+
 /-- **The frame's invariant after a piece** whose writes are in the frame below the saved
-registers, and its callee-saved registers kept. -/
+registers, and its callee-saved registers but X19 kept. -/
 theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64 × Nat)}
     {S S' : SState} (hwf : (penv r m rs).WF) (hm : Match (penv r m rs) S m)
     (hm' : Match (penv r m rs) S' m') (hfw : Run.frameWrites S' = true)
-    (hkeeps : keeps S S' = true) (hF : r.Frame m) : r.Frame m' ∧ Saved m m' := by
-  have hS : Saved m m' := hm.saved hm' hwf rfl hkeeps
-  refine ⟨hF.of_post hS (hm'.sameOutside hwf) ?_, hS⟩
+    (hkeeps : keepsBut .X19 S S' = true) (hF : r.Frame m) : r.Frame m' ∧ SavedBut .X19 m m' := by
+  have hS : SavedBut .X19 m m' := by
+    simp only [keepsBut, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hkeeps
+    refine ⟨fun y hy hne ↦ ?_, Match.sp_eq hm hm' hkeeps.2, hm'.kept hwf⟩
+    have := hkeeps.1 y (mem_allXRegs y)
+    have hb : (y == XReg.X19) = false := by revert hne; cases y <;> decide
+    simp only [hy, hb, Bool.not_true, Bool.false_or, Bool.or_false, beq_iff_eq,
+      Bool.and_eq_true, Option.isSome_iff_exists] at this
+    obtain ⟨⟨v, hv⟩, hS⟩ := this
+    exact Match.reg_eq hm hm' hv (hS.trans hv)
+  refine ⟨hF.of_block (by rw [hS.2.1]; exact hF.1) (by rw [hS.1 .X29 rfl (by decide)]; exact hF.2.1)
+    (hm'.sameOutside hwf) ?_ hS.2.2, hS⟩
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hfw
@@ -216,7 +259,7 @@ theorem Frame.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 64
   cases hr
   have hb := r.base_toNat hpre
   have := r.m0.regs.SP.toNat_lt
-  exact r.inRange_off hpre (a := 0) (n := 5088) (by decide) (by
+  exact r.inRange_off hpre (a := 0) (n := 6512) (by decide) (by
     rw [Run.off_zero, Sym.inRange_iff (by omega)]
     omega)
 
@@ -241,10 +284,10 @@ in a state of the frame with the callee-saved registers kept. -/
 theorem Run.piece (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     {ds : List Directive} {j : Nat} (hb : ds.IsInfixAt Xmss.XmssVerify.code j) (hne : ds ≠ [])
     {rs : List (BitVec 64 × Nat)} {S S' : SState} (hx : exec ds S = some (S', .fall))
-    (hfw : Run.frameWrites S' = true) (hkeeps : keeps S S' = true) {m : MachineData}
+    (hfw : Run.frameWrites S' = true) (hkeeps : keepsBut .X19 S S' = true) {m : MachineData}
     (hwf : (penv r m rs).WF) (hm : Match (penv r m rs) S m) (hF : r.Frame m)
     {R : MachineState → Prop}
-    (cont : ∀ m', Match (penv r m rs) S' m' → r.Frame m' → Saved m m' →
+    (cont : ∀ m', Match (penv r m rs) S' m' → r.Frame m' → SavedBut .X19 m m' →
       Eventually (step1 NativeRustcArm.Host.exe) R ⟨m', r.pc (j + ds.length)⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc j⟩ :=
   blk r hp hb hne hx hwf hm fun st hm' hpc ↦ pc_at hpc <|

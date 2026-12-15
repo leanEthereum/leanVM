@@ -85,8 +85,8 @@ theorem cpGroup_loads : ∀ gi < 9, (cpGroup gi).filterMap Stmt.loadS =
     [(.n (cpQ gi + 4), 178), (.n (val% «certify_placement» "group_key"), gi), (.n (cpZ gi), 0), (.n (val% «certify_placement» "group_size"), gi)] := by decide +kernel
 
 theorem cpRank_loads : ∀ r < 8, (cpRank (r + 1)).filterMap Stmt.loadS =
-    [(.n (val% «certify_placement» "group_order"), r + 1), (.n (133 + 18 * (r + 1) + 5), 0), (.n (133 + 18 * (r + 1) + 14), 0),
-      (.n (133 + 18 * (r + 1) + 15), 0)] := by decide +kernel
+    [(.n (val% «certify_placement» "group_order"), r + 1), (.n (134 + 18 * (r + 1) + 5), 0), (.n (134 + 18 * (r + 1) + 14), 0),
+      (.n (134 + 18 * (r + 1) + 15), 0)] := by decide +kernel
 
 theorem cpCols_loads : ∀ gi < 9, (cpCols gi).filterMap Stmt.loadS =
     (.n (cpD gi), cpAdj gi) :: (.n (val% «certify_placement» "group_base"), gi) ::
@@ -97,8 +97,8 @@ theorem cp_loads {q : V × ℕ} (hq : q ∈ cpPre.filterMap Stmt.loadS) :
       (∃ gi < 9, q = (.n (cpQ gi + 4), 178) ∨ q = (.n (val% «certify_placement» "group_key"), gi) ∨ q = (.n (cpZ gi), 0) ∨
         q = (.n (val% «certify_placement» "group_size"), gi)) ∨
       q = (.n (val% «certify_placement» "group_order"), 0) ∨ q = (.n (val% «certify_placement» "key@1~0"), 0) ∨ q = (.n (val% «certify_placement» "s10.u0.s4#1"), 0) ∨ q = (.n (val% «certify_placement» "g_total@1~0"), 0) ∨
-      (∃ r < 8, q = (.n (val% «certify_placement» "group_order"), r + 1) ∨ q = (.n (133 + 18 * (r + 1) + 5), 0) ∨
-        q = (.n (133 + 18 * (r + 1) + 14), 0) ∨ q = (.n (133 + 18 * (r + 1) + 15), 0)) ∨
+      (∃ r < 8, q = (.n (val% «certify_placement» "group_order"), r + 1) ∨ q = (.n (134 + 18 * (r + 1) + 5), 0) ∨
+        q = (.n (134 + 18 * (r + 1) + 14), 0) ∨ q = (.n (134 + 18 * (r + 1) + 15), 0)) ∨
       (∃ gi < 9, q = (.n (cpD gi), cpAdj gi) ∨ q = (.n (val% «certify_placement» "group_base"), gi) ∨
         ∃ j < cpLen gi, q = (.n (val% «certify_placement» "col_off_g"), cpC0 gi + j)) := by
   simp only [cpPre, List.filterMap_append, List.filterMap_flatten, List.map_map,
@@ -151,7 +151,7 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
       (RegionL (cpLin lm hs ekb esq) i ∨ RegionL (cpOwn lm hs e10 e11 e138 e139 e295) i) := by
   set σ := cpσ lm hs ekb esq e10 e11 e138 e139 e295 rd with hσ
   have e6 : nPlaceTables = 6 := rfl
-  have h106 : nCommittedCols = 106 := rfl
+  have h108 : nCommittedCols = 108 := rfl
   have hKb : ∀ s < 8, RegionL (cpLin lm hs ekb esq) (ekb + s) := fun s h8 ↦
     cp_regionL (q := (ekb, 1 :: gen ^ lm :: hs.map (gen ^ ·))) (by simp [cpLin])
       (by simp [hl]; omega)
@@ -170,7 +170,7 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
   have hBase : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e138 e139 e295) (e139 + g) := fun g hg ↦
     cp_regionL (q := (e139, (List.range 9).map fun g ↦ gen ^ cpGP lm hs (cpRho lm hs g)))
       (by simp [cpOwn]) (by simp; omega)
-  have hOff : ∀ c < 106, RegionL (cpOwn lm hs e10 e11 e138 e139 e295) (e295 + c) := fun c hc ↦
+  have hOff : ∀ c < 108, RegionL (cpOwn lm hs e10 e11 e138 e139 e295) (e295 + c) := fun c hc ↦
     cp_regionL (q := (e295, (stackOffsets (cpKs lm hs)).1.map (gen ^ ·))) (by simp [cpOwn])
       (by simp [tb_stackOffsets_length, cpKs_length]; omega)
   have hκ : ∀ gi, cpKg lm hs gi < 34 := fun gi ↦ cpKc_lt hl hlm hhs h5 _
@@ -206,20 +206,20 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (
   · exact ⟨e138 + (r + 1), Main.addr_ofK _ _, Or.inr (hOrd _ (by omega))⟩
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
     refine ⟨e10 + cpPi lm hs (r + 1), ?_, Or.inr (h10 _ hp)⟩
-    rw [show σ (.n (133 + 18 * (r + 1) + 5)) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs (r + 1)
+    rw [show σ (.n (134 + 18 * (r + 1) + 5)) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs (r + 1)
       from cpσ_rank lm hs ekb esq _ _ _ _ _ rd (r := r + 1) (j := 5) (by omega) (by omega)
         (by norm_num), cp_limb_mul]
     rfl
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
     refine ⟨e139 + cpPi lm hs (r + 1), ?_, Or.inr (hBase _ hp)⟩
-    rw [show σ (.n (133 + 18 * (r + 1) + 14)) =
+    rw [show σ (.n (134 + 18 * (r + 1) + 14)) =
         ofK (addressOfIndex e139) * gen ^ cpPi lm hs (r + 1)
       from cpσ_rank lm hs ekb esq _ _ _ _ _ rd (r := r + 1) (j := 14) (by omega) (by omega)
         (by norm_num), cp_limb_mul]
     rfl
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
     refine ⟨e11 + cpPi lm hs (r + 1), ?_, Or.inr (h11 _ hp)⟩
-    rw [show σ (.n (133 + 18 * (r + 1) + 15)) =
+    rw [show σ (.n (134 + 18 * (r + 1) + 15)) =
         ofK (addressOfIndex e11) * gen ^ cpPi lm hs (r + 1)
       from cpσ_rank lm hs ekb esq _ _ _ _ _ rd (r := r + 1) (j := 15) (by omega) (by omega)
         (by norm_num), cp_limb_mul]

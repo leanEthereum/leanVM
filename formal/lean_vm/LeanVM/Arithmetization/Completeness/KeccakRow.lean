@@ -46,39 +46,31 @@ noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om :
     (otail ob8 ocap : K) (ox : Fin 2 → K) (f : KeccakFlags) : KeccakState :=
   (keccakInput f (keccakCellsAt mem fp om otail ob8 ocap ox)).getD (Vector.replicate 25 0)
 
-/-- The fill limbs `(fill, fill0, fill1)` of a `KECCAK` row (`keccakFills`), off its cells and its
-output cells. -/
+/-- The cells a `KECCAK` step writes from `[o_out]`, as the image holds them: the first `written` of
+the flags. -/
+noncomputable def keccakOutsAt {κ : ℕ} (mem : MemoryImage κ) (fp oout : K) (f : KeccakFlags) :
+    List E :=
+  (List.range f.written).map fun k ↦ cellAt mem (fp * (g ^ k * oout))
+
+/-- The fills `(fill, fill_b, part_b, part_a, fill_a)` of a `KECCAK` row (`keccakFills`), off its
+cells and the cells it writes. -/
 noncomputable def keccakFillsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) : K × K × K :=
-  LeanVM.Prover.keccakFills f (keccakCellsAt mem fp om otail ob8 ocap ox) (cellAt mem (fp * oout))
-    (cellAt mem (fp * (g * oout)))
+    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) : K × K × K × K × K :=
+  LeanVM.Prover.keccakFills f (keccakCellsAt mem fp om otail ob8 ocap ox) (keccakOutsAt mem fp oout f)
 
 /-- **The `KECCAK` row** of the step at `(pc, fp)` over the image with these operands and flags,
 the read counts `cnt` and the bytecode count `rbc`. -/
 noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K)
     (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K) :
     KeccakRow K :=
-  ⟨pc, fp, keccakFlagWord f, (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2,
-    #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout, #v[ox 0, ox 1], (keccakFillsAt mem fp om otail ob8 ocap oout ox f).1,
-    (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.1,
+  let F := keccakFillsAt mem fp om otail ob8 ocap oout ox f
+  ⟨pc, fp, keccakFlagWord f, F.2.2.1, F.2.2.2.1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+    #v[ox 0, ox 1], F.1, F.2.1, F.2.2.2.2,
     Vector.ofFn fun l : Fin 25 ↦ laneK (keccakInputAt mem fp om otail ob8 ocap ox f) l,
-    Vector.ofFn fun w : Fin 35 ↦
+    Vector.ofFn fun w : Fin 36 ↦
       outputWordK (keccakF1600 (keccakInputAt mem fp om otail ob8 ocap ox f)) w,
-    Vector.ofFn fun i : Fin 21 ↦ inputWordK (keccakInputAt mem fp om otail ob8 ocap ox f)
-      (keccakFlagWord f) (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2 i, cnt, rbc⟩
-
-/-- Output word `w` past the output words is `0`. -/
-theorem outputWordK_of_le (S : KeccakState) {w : ℕ} (hw : 35 ≤ w) : outputWordK S w = 0 := by
-  unfold outputWordK outputWords
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [keccakOutputWords, windowOffsets]; omega)]
-  rfl
-
-/-- Input word `v` past the input words is `0`. -/
-theorem inputWordK_of_le (L : KeccakState) (F fill1 : K) {v : ℕ} (hv : 21 ≤ v) :
-    inputWordK L F fill1 v = 0 := by
-  unfold inputWordK inputWords
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp [keccakInputWords, keccakFlagCount]; omega)]
-  rfl
+    Vector.ofFn fun i : Fin 27 ↦ inputWordK (keccakInputAt mem fp om otail ob8 ocap ox f)
+      (keccakFlagWord f) F.2.2.1 F.2.2.2.1 i, cnt, rbc⟩
 
 /-- A row whose input lanes are a state's has that state as its lanes. -/
 theorem KeccakRow.lanes_of_lin {r : KeccakRow K} {X : KeccakState}
@@ -111,36 +103,59 @@ theorem keccakRowOf_valid :
 theorem keccakRowOf_inwCol :
     (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).inwCol =
       inputWordK (keccakInputAt mem fp om otail ob8 ocap ox f) (keccakFlagWord f)
-        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2 := by
+        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.1
+        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.2.1 := by
   funext i
-  by_cases hi : i < 21
+  by_cases hi : i < 27
   · simp [KeccakRow.inwCol, keccakRowOf, hi]
   · simp only [KeccakRow.inwCol, hi, ↓reduceDIte]
-    exact (inputWordK_of_le _ _ _ (by omega)).symm
+    exact (inputWordK_of_le _ _ _ _ (by omega)).symm
 
 /-- The row's output words are its permutation's. -/
 theorem keccakRowOf_outCol :
     (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).outCol =
       outputWordK (keccakF1600 (keccakInputAt mem fp om otail ob8 ocap ox f)) := by
   funext w
-  by_cases hw : w < 35
+  by_cases hw : w < 36
   · simp [KeccakRow.outCol, keccakRowOf, hw]
   · simp only [KeccakRow.outCol, hw, ↓reduceDIte]
     exact (outputWordK_of_le _ (by omega)).symm
 
 end Row
 
+/-- A `mapM` that succeeds read each element, the results in order. -/
+theorem mapM_eq_some_getElem {α β : Type} (f : α → Option β) {xs : List α} {l : List β}
+    (h : xs.mapM f = some l) :
+    ∃ hl : l.length = xs.length, ∀ (i : ℕ) (hi : i < xs.length), f xs[i] = some (l[i]'(hl ▸ hi)) := by
+  induction xs generalizing l with
+  | nil => simp_all
+  | cons x xs ih =>
+    rw [List.mapM_cons] at h
+    cases hb : f x with
+    | none => simp [hb] at h
+    | some b =>
+    cases hr : xs.mapM f with
+    | none => simp [hb, hr] at h
+    | some bs =>
+    simp [hb, hr] at h
+    subst h
+    obtain ⟨hl, hget⟩ := ih hr
+    refine ⟨by simp [hl], fun i hi ↦ ?_⟩
+    cases i with
+    | zero => simpa using hb
+    | succ i => simpa using hget i (by simpa using hi)
+
 /-- **What a `KECCAK` step that executes reads and writes**: its cells, its input, and the output
-cells its flags name: under a placed write the two cells holding the output's value at its byte,
-otherwise the first `written` cells of the output. -/
+cells its flags name: under a placed write the `placedCells` cells holding the output's value at
+its byte, otherwise the first `written` cells of the output. -/
 theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Fin 4 → K}
     {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags} {r' : Registers K}
     (h : executeWith read ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some r') :
     ∃ cells input, readCells read fp (keccakInputCellOffset om otail ob8 ocap ox) = some cells ∧
       keccakInput f cells = some input ∧ r' = Registers.next ⟨pc, fp⟩ ∧
-      (∀ c, f.place = some c → ∃ a b, read (fp * oout) = some a ∧
-        read (fp * (g * oout)) = some b ∧ a.limb 2 = 0 ∧ b.limb 2 = 0 ∧
-        placedBytes c a b = outputValue (keccakF1600 input)) ∧
+      (∀ c, f.place = some c → ∃ written : List E,
+        (List.range (placedCells c)).mapM (fun k ↦ read (fp * (g ^ k * oout))) = some written ∧
+        (∀ x ∈ written, x.limb 2 = 0) ∧ placedBytes c written = outputValue (keccakF1600 input)) ∧
       (f.place = none → ∀ c : Fin 13, c.val < f.written →
         read (fp * (g ^ c.val * oout)) = some (cellsOfState (keccakF1600 input) f.outOdd c)) := by
   simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -154,37 +169,20 @@ theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Fin 4 → K}
     exact ⟨rfl, fun _ h ↦ absurd h (by simp), fun _ ↦ guard_eq_some hg⟩
   | some c =>
     simp only [hp, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
-    obtain ⟨a, ha, b, hb, u, hg, rfl⟩ := h
-    obtain ⟨h2a, h2b, hpb⟩ := guard_eq_some hg
-    exact ⟨rfl, fun c' hc' ↦ ⟨a, b, ha, hb, h2a, h2b, by cases hc'; exact hpb⟩,
+    obtain ⟨written, hw, u, hg, rfl⟩ := h
+    have hg' : (∀ x ∈ written, x.limb 2 = 0) ∧ placedBytes c written = outputValue O := by
+      by_contra hn
+      simp [guard, hn] at hg
+    obtain ⟨h2, hpb⟩ := hg'
+    exact ⟨rfl, fun c' hc' ↦ ⟨written, by cases hc'; exact hw, h2, by cases hc'; exact hpb⟩,
       fun h ↦ absurd h (by simp)⟩
 
 /-- The read limb's fill of a row is the read limb that holds no lane. -/
-theorem keccakFills_fst (f : KeccakFlags) (cells : Fin 17 → E) (a b : E) :
-    (LeanVM.Prover.keccakFills f cells a b).1 =
+theorem keccakFills_fst (f : KeccakFlags) (cells : Fin 17 → E) (outs : List E) :
+    (LeanVM.Prover.keccakFills f cells outs).1 =
       if f.odd then (cells 0).limb 0 else (cells 8).limb 1 := by
   unfold LeanVM.Prover.keccakFills
   cases f.place <;> rfl
-
-/-- An output's placed write's words are its value's windows. -/
-theorem outputWordK_placeWords (S : KeccakState) {w : ℕ} (hw : w ∈ placeWords) :
-    outputWordK S w = K.ofLane (valueWindow (outputValue S) (placeOffset w)) := by
-  simp only [placeWords, List.mem_cons, List.not_mem_nil, or_false] at hw
-  have hs : placeOffset w ∈ ([-6, -4, -2, 0, 2, 4, 6, 8, 10, 12, 14, 16] : List ℤ) := by
-    rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-  rw [outputWordK_eq S (by omega), valueWindow_outputValue S hs]
-  congr 2
-  rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-
-/-- The input words of `fill1`'s low `2`, `4` and `6` bytes. -/
-theorem inputWordK_fill (L : KeccakState) (F fill1 : K) {i : ℕ} (hi : i < 3) :
-    inputWordK L F fill1 (iwFillLo + i) =
-      K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))) := by
-  obtain ⟨f0, f1, f2⟩ := inputWordK_fills L F fill1
-  interval_cases i
-  · rw [Nat.add_zero, f0]; rfl
-  · rw [f1]; rfl
-  · rw [f2]; rfl
 
 /-- **The row of a step that executes is bound to the image**: if the `KECCAK` at `(pc, fp)`
 executes, its row's flag word is its flags' and every read and write the row names holds of the
@@ -199,8 +197,8 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
   have hat : keccakCellsAt mem fp om otail ob8 ocap ox = cells := by simp [keccakCellsAt, hc]
   have hin : keccakInputAt mem fp om otail ob8 ocap ox f = input := by
     simp [keccakInputAt, hat, hi]
-  have hF : keccakFillsAt mem fp om otail ob8 ocap oout ox f = LeanVM.Prover.keccakFills f cells
-      (cellAt mem (fp * oout)) (cellAt mem (fp * (g * oout))) := by
+  have hF : keccakFillsAt mem fp om otail ob8 ocap oout ox f =
+      LeanVM.Prover.keccakFills f cells (keccakOutsAt mem fp oout f) := by
     rw [keccakFillsAt, hat]
   have hlanes := keccakRowOf_lanes mem pc fp om otail ob8 ocap oout ox f cnt rbc
   have hW := keccakRowOf_inwCol mem pc fp om otail ob8 ocap oout ox f cnt rbc
@@ -216,50 +214,59 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fi
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fword = keccakFlagWord f ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fill =
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).1 ∧
-      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fill0 =
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fillB =
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.1 ∧
-      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fill1 =
-        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2 :=
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).partB =
+        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.1 ∧
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).partA =
+        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.2.1 ∧
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fillA =
+        (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2.2.2 :=
     ⟨rfl, funext fun i ↦ by fin_cases i <;> rfl, rfl, rfl, rfl, rfl,
-      funext fun i ↦ by fin_cases i <;> rfl, rfl, rfl, rfl, rfl⟩
+      funext fun i ↦ by fin_cases i <;> rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   generalize keccakFillsAt mem fp om otail ob8 ocap oout ox f = F at hF hW e
   generalize keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc = r at *
-  obtain ⟨fl, fl0, fl1⟩ := F
-  obtain ⟨rfp, rom, rotail, rob8, rocap, roout, rox, rword, rfill, rfill0, rfill1⟩ := e
+  obtain ⟨fl, fb, pb, pa, fa⟩ := F
+  obtain ⟨rfp, rom, rotail, rob8, rocap, roout, rox, rword, rfill, rfillB, rpartB, rpartA,
+    rfillA⟩ := e
+  simp only at rfill rfillB rpartB rpartA rfillA hW
   have hfl : fl = if f.odd then (cells 0).limb 0 else (cells 8).limb 1 := by
-    rw [← keccakFills_fst f cells (cellAt mem (fp * oout)) (cellAt mem (fp * (g * oout))), ← hF]
-  have hcells := rowCells_of_keccakInput f cells input fl fl1 (fun ho ↦ by simp [hfl, ho])
+    rw [← keccakFills_fst f cells (keccakOutsAt mem fp oout f), ← hF]
+  have hcells := rowCells_of_keccakInput f cells input fl pb pa (fun ho ↦ by simp [hfl, ho])
     (fun ho ↦ by simp [hfl, ho]) hi
   refine ⟨f, rword, ⟨fun c ↦ ?_, fun c hcw ↦ ?_⟩⟩
   · rw [rfp, rom, rotail, rob8, rocap, rox, hread c, hcells c, hlanes, hW, rfill]
-  · rw [rfp, roout, rfill0, rfill1, hO, hW]
+  · rw [rfp, roout, rfillB, rfillA, rpartA, hO, hW]
     cases hp : f.place with
     | none =>
-      rw [writeCell_state f.toKeccakFlagBits (keccakF1600 input) _ fl0 fl1 hp c]
-      exact hst hp c ((KeccakFlagBits.writes_iff _ c).mp hcw)
+      rw [writeCell_state f.toKeccakFlagBits (keccakF1600 input) _ fb fa pa hp c]
+      exact hst hp c ((KeccakFlagBits.writes_iff f.valid c).mp hcw)
     | some pc' =>
-      obtain ⟨a, b, ha, hb, ha2, hb2, hab⟩ := hpl pc' hp
-      have hfills : LeanVM.Prover.keccakFills f cells a b = (fl, fl0, fl1) := by
-        rw [← MemoryImage.ofLimbs_limbsAt ha, ← MemoryImage.ofLimbs_limbsAt hb]
-        exact hF.symm
-      obtain ⟨h0, h1⟩ := placedCells_eq f cells pc' hp a b (outputWordK (keccakF1600 input))
-        (inputWordK input (keccakFlagWord f) fl1) fl fl0 fl1 hfills
-        (fun w hw ↦ by rw [hab, outputWordK_placeWords _ hw])
-        (fun i hi ↦ inputWordK_fill _ _ _ hi) ha2 hb2
-      obtain ⟨htwo, -, hall⟩ := KeccakFlagBits.place_facts f.valid hp
-      have hc2 : c.val < 2 := by
-        have h2 : f.written = 2 := by simp [KeccakFlagBits.written, hall, htwo]
-        have := (KeccakFlagBits.writes_iff _ c).mp hcw
-        omega
-      rcases (show c.val = 0 ∨ c.val = 1 by omega) with hc0 | hc1
-      · obtain rfl : c = 0 := Fin.ext hc0
-        show mem.read (fp * (g ^ 0 * oout)) = _
-        rw [pow_zero, one_mul, ← h0]
-        exact ha
-      · obtain rfl : c = 1 := Fin.ext hc1
-        show mem.read (fp * (g ^ 1 * oout)) = _
-        rw [pow_one, ← h1]
-        exact hb
+      obtain ⟨written, hw, h2, hpb⟩ := hpl pc' hp
+      obtain ⟨hlen, hget⟩ := mapM_eq_some_getElem _ hw
+      simp only [List.length_range] at hlen hget
+      have hwr : f.written = placedCells pc' := by simp [KeccakFlagBits.written, hp]
+      have hcw' := (KeccakFlagBits.writes_iff f.valid c).mp hcw
+      rw [hwr] at hcw'
+      have houts : keccakOutsAt mem fp oout f = written := by
+        refine List.ext_getElem (by simp [keccakOutsAt, hwr, hlen]) fun k hk hk' ↦ ?_
+        have hg := hget k (by simp [keccakOutsAt, hwr] at hk; omega)
+        simp only [List.getElem_range] at hg
+        simp only [keccakOutsAt, List.getElem_map, List.getElem_range, cellAt]
+        exact (MemoryImage.ofLimbs_limbsAt hg)
+      rw [houts] at hF
+      rcases hpf : LeanVM.Prover.placeFills (2 * pc'.val)
+        (LeanVM.Arithmetization.cellLaneList written) with ⟨fb', pb', pa', fa'⟩
+      simp only [LeanVM.Prover.keccakFills, hp] at hF
+      rw [show (written.flatMap fun x ↦ [(x.limb 0).lane, (x.limb 1).lane]) = cellLaneList written
+        from rfl, hpf] at hF
+      simp only [Prod.mk.injEq] at hF
+      obtain ⟨-, rfl, rfl, rfl, rfl⟩ := hF
+      have hce := writtenCell_eq hp (keccakF1600 input) input (keccakFlagWord f) hlen h2 hpb hpf
+        (c := c.val) hcw'
+      rw [← hce]
+      have := hget c.val hcw'
+      simpa [List.getD_eq_getElem?_getD, hlen, hcw'] using this
 
 end LeanVM.Arithmetization
 

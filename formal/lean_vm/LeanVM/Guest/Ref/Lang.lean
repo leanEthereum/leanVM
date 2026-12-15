@@ -105,7 +105,7 @@ def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0]
 
 /-- The flags of `keccak(l, r, out)`: a fresh block in the even layout, the digest's two cells
 written. -/
-def hash2Flags : KeccakFlags := { outTwo := true }
+def hash2Flags : KeccakFlags := { two := true }
 
 /-- A runtime command. -/
 inductive Cmd (X : Type) where

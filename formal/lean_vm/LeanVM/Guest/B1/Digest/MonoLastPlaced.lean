@@ -142,7 +142,7 @@ the list's. -/
 theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23) (hm : ChildMem rd rg eP L n o cells (fun _ => base))
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k = n) (hl : cells.length = claimCells * n)
-    (hend : mStart o (s + k) ≤ L) (hk : k < 64) (hcan : CellsCanonical cells n)
+    (hend : mStart o (s + k) ≤ L) (hk : k < 64)
     (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hSB : 16 * (claimCells * s) = rate * B)
     (hin : RecState rd (gen ^ rP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * s)))))
     (hc0 : LoadHolds rd (gen ^ rP) keccakState (gen ^ (rg + mStart o s)))
@@ -167,7 +167,7 @@ theorem monoLastAt_honest {κ k rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells
       exact lastChain_honest (k := 0) (cells := []) hp (InitR.stateCells _) rfl (by simp) hd'
     · rw [← hq]; simp [covW, word_one]
   · refine ⟨cellsFrom cells s k, gapsW_length, by simp [cellsFrom],
-      monoClaims_honest hlow hκ hL hm hinc (by omega), cellsCanonical_slice hcan (by omega), ?_, q, hq, hr⟩
+      monoClaims_honest hlow hκ hL hm hinc (by omega), ?_, q, hq, hr⟩
     rw [cellsFrom, map_getD_slice (by omega), List.take_of_length_le hdl]
     exact lastChain_honest hp (InitR.stateCells _) (by simp only [List.length_drop]; omega)
       (fun x hx => hcs x (List.mem_of_mem_drop hx)) hd'
@@ -276,7 +276,7 @@ the digest the list's. -/
 theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ : ℕ} (hk : k < 17)
     (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} (hL : L < 2 ^ 23)
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k = n) (hl : cells.length = claimCells * n)
-    (hend : mStart o (s + k) ≤ L) (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hend : mStart o (s + k) ≤ L) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
     (hSB : 16 * (claimCells * s) = rate * B)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
       RecState rd (gen ^ rP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * s)))) ∧
@@ -302,7 +302,7 @@ theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ
   simp only [List.append_nil, List.nil_append] at hm
   obtain ⟨hcm, hin, hc0, he0⟩ := hmem rd hm
   obtain ⟨ρ, hp, hsat, hr, hg⟩ := cmlRef_bwdAt
-    (monoLastAt_honest hlow hκ hL hcm hinc hsk hl hend (by omega) hcan hcs hSB hin hc0 he0 hd)
+    (monoLastAt_honest hlow hκ hL hcm hinc hsk hl hend (by omega) hcs hSB hin hc0 he0 hd)
   obtain ⟨hp', hpos, hh⟩ := Map.check_bwd_at (C := coreProgram.Rel rd) (kret := fun r => r = [d0, d1]) hchk hown
     hsat hr
   rw [hb] at hh

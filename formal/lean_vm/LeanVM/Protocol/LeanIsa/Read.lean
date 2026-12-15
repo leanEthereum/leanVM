@@ -3,7 +3,7 @@
 
   Reading the leanISA stack: a committed column's cells at its block's offset, a `KECCAK` input
   lane's or spare column's cells at its slot of `QKECCAK`, an output word's as the permutation of
-  the input lanes, an input word's as a word of the input slots, `F` and `fill1`.
+  the input lanes, an input word's as a word of the input slots, `F`, `part_b` and `part_a`.
 -/
 
 module
@@ -21,7 +21,7 @@ a spare slot is word `x` of its slot `50 … 63` (`column_spare`). The derived c
 output word `w` is word `w` of the second segment of the middle state committed at step `x`
 (`column_outCol`), of Keccak-f[1600] of the state the region's slots `0 … 24` hold there with the
 Keccak predicate; input word `v` at `x` is word `v` of the state of slots `0 … 24`, slot `52` (`F`)
-and slot `53` (`fill1`) at `x` (`column_inwCol`).
+slot `53` (`part_b`) and slot `54` (`part_a`) at `x` (`column_inwCol`).
 -/
 
 namespace LeanVM.Protocol.LeanIsa
@@ -241,37 +241,39 @@ theorem slotWord_eq (slot : ℕ) (x : Fin (2 ^ s.τ 5)) :
 /-- **The output words are the second segment of the committed middle state**: cell `x` of
 output word `w` is word `w` of the last twelve rounds of Keccak-f[1600] of the state the region's
 slots `25 … 49` hold at step `x`. -/
-theorem column_outCol (w : Fin 35) (x : Fin (2 ^ s.τ 5)) :
+theorem column_outCol (w : Fin 36) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol w)).values.get x =
       (outWordsOf (keccakSegment 1 ((keccakRegion prog s).state
         ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 25 x)))[w] := by
   have ho : IsDerived (outCol w) := ⟨rfl, by simp [outCol], by simp [outCol]; omega⟩
   refine (column_derived prog s q (outCol w) ho x).trans ?_
-  have h1 : 41 + w.val < 76 := by omega
+  have h1 : 43 + w.val < 79 := by omega
   refine (Vector.get_ofFn _ _).trans ?_
   simp [outCol, outWords, ← midState_eq, h1]
 
-/-- **The input words are words of the input slots, `F` and `fill1`**: cell `x` of input word `v`
-is word `v` of the state the region's slots `0 … 24` hold at step `x`, its slot `52` and its slot
-`53`. -/
-theorem column_inwCol (v : Fin 21) (x : Fin (2 ^ s.τ 5)) :
+/-- **The input words are words of the input slots, `F`, `part_b` and `part_a`**: cell `x` of input word `v`
+is word `v` of the state the region's slots `0 … 24` hold at step `x`, its slots `52`, `53` and
+`54`. -/
+theorem column_inwCol (v : Fin 27) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (inwCol v)).values.get x =
       (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)
         ((keccakRegion prog s).word
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.flagSlot x)
         ((keccakRegion prog s).word
-          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.fillSlot x))[v] := by
+          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.partBSlot x)
+        ((keccakRegion prog s).word
+          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.partASlot x))[v] := by
   have hi : IsDerived (inwCol v) := ⟨rfl, by simp [inwCol]; omega, by simp [inwCol]; omega⟩
   refine (column_derived prog s q (inwCol v) hi x).trans ?_
-  have h1 : ¬ 76 + v.val < 76 := by omega
+  have h1 : ¬ 79 + v.val < 79 := by omega
   refine (Vector.get_ofFn _ _).trans ?_
   simp [inwCol, inWords, inState_eq, slotWord_eq, h1]
 
 /-- **With the Keccak predicate, the output words are those of the permutation of the input
 slots**: cell `x` of output word `w` is word `w` of Keccak-f[1600] of the state the region's
 slots `0 … 24` hold at step `x`. -/
-theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (w : Fin 35)
+theorem column_outCol_of_aux (h : (leanIsaInstance prog s).aux q) (w : Fin 36)
     (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (outCol w)).values.get x =
       (outWordsOf (keccakF1600 ((keccakRegion prog s).state

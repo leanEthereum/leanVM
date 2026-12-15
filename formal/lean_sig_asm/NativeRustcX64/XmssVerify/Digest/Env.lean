@@ -10,7 +10,7 @@ public import NativeRustcX64.XmssVerify.Digest.State
   describes a state of the frame there (`match_in`). After the block: at a call (`atCall_in`), the
   frame's bytes it does not write (`bytesAt_in`), a register it set to a frame pointer
   (`regIs_in`).
-- Bytes stored: the framed context's four immediates (`frame_lits`); the leaf index
+- Bytes stored: the framed context's three immediates (`frame_lits`); the leaf index
   byte-swapped and stored by `movl` is `be32` (`be32_bswap`).
 -/
 
@@ -22,7 +22,7 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym
 
 /-- The frame's regions and the input buffers: the public key, the raw signature, the message. -/
 abbrev regsIn (r : Run) [Labels] : List (BitVec 64 × Nat) :=
-  r.frameRegs ++ [(r.pkPtr, 36), (r.sigPtr, 1894), (r.msgPtr, 36)]
+  r.frameRegs ++ [(r.pkPtr, 40), (r.sigPtr, 2264), (r.msgPtr, 40)]
 
 /-- The environment of the frame and the input buffers, regions 2 to 6 read-only. -/
 abbrev envIn (r : Run) [Labels] (m : MachineData) (ret : BitVec 64) : Env :=
@@ -52,13 +52,13 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
   obtain ⟨-, hpw, hpA⟩ := r.pk_pre hpre
   obtain ⟨-, hsw, hsA⟩ := r.sig_pre hpre
   obtain ⟨-, hmw, hmA⟩ := r.msg_pre hpre
-  have hpm : Mapped m.dmem r.pkPtr 36 := fun i hi ↦ by
+  have hpm : Mapped m.dmem r.pkPtr 40 := fun i hi ↦ by
     rw [r.pk_at hpre hF.2.2.1 i (by rw [r.hpk]; exact hi)]
     rfl
-  have hsm : Mapped m.dmem r.sigPtr 1894 := fun i hi ↦ by
+  have hsm : Mapped m.dmem r.sigPtr 2264 := fun i hi ↦ by
     rw [r.sig_at hpre hF.2.2.1 i (by rw [r.hsig]; exact hi)]
     rfl
-  have hmm : Mapped m.dmem r.msgPtr 36 := fun i hi ↦ by
+  have hmm : Mapped m.dmem r.msgPtr 40 := fun i hi ↦ by
     rw [r.msg_at hpre hF.2.2.1 i (by rw [r.hmsg]; exact hi)]
     rfl
   have ⟨p0, p1⟩ := apart_in r hpre hpA
@@ -86,11 +86,11 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     | assumption
 
 /-- **A state of the frame at `b4`** in the frame's and the input buffers' environment: R12 the
-key, R13 the signature, RBX `memcpy`, the message's address at `8`. -/
+key, R13 the signature, RBX the message, R14 `memcpy`. -/
 theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     (h12 : Run.RegIs m .r12 r.pkPtr) (h13 : Run.RegIs m .r13 r.sigPtr)
-    (hbx : Run.RegIs m .rbx (Labels.label "memcpy").toBitVec)
-    (hmp : r.WordAt m 8 (UInt64.ofBitVec r.msgPtr)) : Match (envIn r m ret) inS m := by
+    (hbx : Run.RegIs m .rbx r.msgPtr)
+    (h14 : Run.RegIs m .r14 (Labels.label "memcpy").toBitVec) : Match (envIn r m ret) inS m := by
   have got : ∀ {l : Label}, l ∈ ["memcpy", "memset"] → ∀ {k : Nat},
       (envIn r m ret).base k = gotAddr l → ∀ i < 8, (envIn r m ret).mem0.get?
         ((envIn r m ret).base k + BitVec.ofNat 64 (0 + i)) =
@@ -101,7 +101,7 @@ theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec
   apply Match.withKnownBytes _ (got (by simp) rfl)
   apply Match.withKnownBytes _ (got (by simp) rfl)
   refine match_ofMachine_ro ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩
-    ⟨?_, ?_, ?_, hbx, trivial⟩ trivial trivial ⟨r.alias8, ?_, ?_, ?_, ?_, trivial⟩
+    ⟨?_, ?_, ?_, ?_, h14, trivial⟩ trivial trivial ⟨r.alias8, ?_, ?_, ?_, trivial⟩
   · show rspOf m = r.base + BitVec.ofInt 64 0
     simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hF.1
   · show reg m .r12 = r.pkPtr + BitVec.ofInt 64 0
@@ -110,16 +110,14 @@ theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec
   · show reg m .r13 = r.sigPtr + BitVec.ofInt 64 0
     rw [show reg m .r13 = r.sigPtr from h13]
     simp
+  · show reg m .rbx = r.msgPtr + BitVec.ofInt 64 0
+    rw [show reg m .rbx = r.msgPtr from hbx]
+    simp
   · show r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
     rw [show BitVec.ofInt 64 (-16) = -16#64 by decide, show BitVec.ofInt 64 0 = 0#64 by decide]
     bv_omega
   · simp [Sym.eval, Env.base, gotAddr]
   · simp [Sym.eval, Env.base, gotAddr]
-  · show Env.load _ 0 8 8 = r.msgPtr + BitVec.ofInt 64 0
-    rw [Env.load_of_bytesAt (env := envIn r m ret) (r := 0) (off := 8)
-      (NativeRustc.length_wordBytes _) (show BytesAt m.dmem (r.off 8) _ from hmp),
-      ofInt_ofBytes_wordBytes]
-    simp
 
 /-- The frame's pointer `o` in `envIn`. -/
 theorem eval_in {m : MachineData} {ret : BitVec 64} (o : Nat) :
@@ -138,12 +136,12 @@ theorem regIs_in {m m' : MachineData} {ret : BitVec 64} {S : SState}
 registers. -/
 theorem written_in (hpre : r.Pre) {m : MachineData} {ret : BitVec 64} {S : SState}
     (hw : Run.frameWrites S = true) :
-    ∀ p, Sym.Written (envIn r m ret) S p → r.StackArea p ∧ ¬InRange (r.off 5144) 48 p := by
+    ∀ p, Sym.Written (envIn r m ret) S p → r.StackArea p ∧ ¬InRange (r.off 6600) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1', h2⟩
   simp only [Run.frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     decide_eq_true_eq] at hw
-  have hs := r.off_toNat hpre (a := 5144) (by decide)
+  have hs := r.off_toNat hpre (a := 6600) (by decide)
   rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0, show (envIn r m ret).regions[0]? = some (r.base, frameRegion) from rfl] at hr
@@ -171,7 +169,7 @@ theorem atCall_in (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m) {ret : Bi
 /-- **Frame bytes `b4` does not write** (`Run.noWriteIn`) are kept. -/
 theorem bytesAt_in (hpre : r.Pre) {m m' : MachineData} {ret : BitVec 64} {S : SState}
     (hm : Match (envIn r m ret) S m') (hwf : (envIn r m ret).WFRo) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 5192) (h : BytesAt m.dmem (r.off o) bs)
+    (ho : o + bs.length ≤ 6648) (h : BytesAt m.dmem (r.off o) bs)
     (hn : Run.noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -194,12 +192,11 @@ end
 
 /-! ## Bytes stored -/
 
-/-- **The framed context**: the bytes of `b4`'s four immediates at `406`, `414`, `422`, `430`. -/
+/-- **The framed context**: the bytes of `b4`'s three immediates at `1196`, `1204`, `1212`. -/
 theorem frame_lits :
-    (List.range 8).map (byteOf (BitVec.ofNat 64 5573325903463455232)) ++
-        (List.range 8).map (byteOf (BitVec.ofNat 64 7510377113547592531)) ++
-        (List.range 8).map (byteOf (BitVec.ofNat 64 3618490793326162483)) ++
-        (List.range 4).map (byteOf (BitVec.ofNat 64 926167380)) = frame := by
+    (List.range 8).map (byteOf (BitVec.ofNat 64 5573325903463453184)) ++
+        (List.range 8).map (byteOf (BitVec.ofNat 64 3780545608574194515)) ++
+        (List.range 4).map (byteOf (BitVec.ofNat 64 808857940)) = frame := by
   decide
 
 /-- A value's byte `t`: its bits `8 t .. 8 t + 8`. -/

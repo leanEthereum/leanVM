@@ -18,7 +18,7 @@ pp.unicode.fun = true
 [[lean_lib]]
 name = "Statement"
 srcDir = ".."
-globs = ["Statement.Keccak", "Statement.Probability", "Statement.SufCma",
+globs = ["Statement.Keccak", "Statement.Probability",
   "Statement.HashSignatures", "Statement.LeanXmss", "Statement.LeanSphincs",
   "Statement.FieldK", "Statement.Field", "Statement.LeanDa", "Statement.LeanIsa",
   "Statement.LeanVmVerifier",
