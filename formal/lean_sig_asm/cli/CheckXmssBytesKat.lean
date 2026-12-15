@@ -7,12 +7,13 @@ import NativeRustc.Xmss.Verify
 
 Evaluates the expression of the end theorems' return value:
 ```
-LeanXmss.verifyWithKeccak ⟨pk⟩ ⟨msg⟩ ⟨sig⟩
+LeanXmss.verifyWithKeccak ⟨pk⟩ e ⟨msg⟩ ⟨sig⟩
 ```
-and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig` on
-`crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid), every line of
-`known_answer_rejects.hex` (each rejected), and the known answer with one byte changed at each
-place of `derivedRejects` (each rejected).
+and cross-checks it against `NativeRustc.Xmss.xmssVerifyBytes pk msg sig e` on
+`crates/lean_xmss/tests/lean_xmss/known_answer.hex` (valid, at the leaf index `knownLeafIndex`,
+which the file does not hold), every line of `known_answer_rejects.hex` (each rejected, a line
+being a name, a leaf index, the key, the message and the signature), and the known answer with one
+byte or the leaf index changed at each place of `derivedRejects` (each rejected).
 -/
 
 namespace CheckXmssBytesKat
@@ -34,22 +35,27 @@ partial def hexBytes (s : String) : Option (List UInt8) :=
     | [_] => none
   go s.toList
 
-/-- `LeanXmss.verifyWithKeccak` of a 36-byte key, a 36-byte message and a 1894-byte signature. -/
-def statementVerify (pk msg sig : List UInt8) : Option Bool :=
-  if hpk : pk.toArray.size = 36 then
-    if hmsg : msg.toArray.size = 36 then
+/-- The known answer's leaf index, which `known_answer.hex` does not hold. -/
+def knownLeafIndex : UInt32 := 0xA5C37E19
+
+/-- `LeanXmss.verifyWithKeccak` of a 40-byte key, a leaf index, a 40-byte message and a 2260-byte
+signature. -/
+def statementVerify (pk msg sig : List UInt8) (e : UInt32) : Option Bool :=
+  if hpk : pk.toArray.size = 40 then
+    if hmsg : msg.toArray.size = 40 then
       if hsig : sig.toArray.size = LeanXmss.signatureByteCount then
-        some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨⟨msg.toArray, hmsg⟩⟩
-          ⟨⟨sig.toArray, hsig⟩⟩)
+        some (LeanXmss.verifyWithKeccak ⟨⟨pk.toArray, hpk⟩⟩ ⟨e.toNat, e.toNat_lt⟩
+          ⟨⟨msg.toArray, hmsg⟩⟩ ⟨⟨sig.toArray, hsig⟩⟩)
       else none
     else none
   else none
 
-def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : IO Bool := do
-  let some gotSpec := statementVerify pk msg sig
-    | do IO.eprintln s!"{label}: not a 36-byte key, a 36-byte message and a 1894-byte signature"
+def checkVector (label : String) (pk msg sig : List UInt8) (e : UInt32) (expected : Bool) :
+    IO Bool := do
+  let some gotSpec := statementVerify pk msg sig e
+    | do IO.eprintln s!"{label}: not a 40-byte key, a 40-byte message and a 2260-byte signature"
          return false
-  let gotModel := NativeRustc.Xmss.xmssVerifyBytes pk msg sig
+  let gotModel := NativeRustc.Xmss.xmssVerifyBytes pk msg sig e
   let ok := gotSpec == expected && gotModel == expected
   IO.println s!"{label}: spec={gotSpec} model={gotModel} expected={expected} ({if ok then "ok" else "MISMATCH"})"
   return ok
@@ -59,25 +65,26 @@ inductive Part where
   | pk
   | msg
   | sig
+  | leaf
 
 /-- Reject cases that the crate's file does not hold: the known answer with the byte at `offset` of
-`part` XORed with `mask`. The crate's cases change the lowest bit of the first byte of each field
+`part` XORed with `mask` (the leaf index's byte `offset`, little-endian, for `.leaf`). The crate's cases change the lowest bit of the first byte of each field
 (the last byte, for the last chain value and the last path node); these change the highest bit of
-the bytes at the other end of each field and of fields in the middle. A signature is the leaf index
-(4 bytes), the randomizer (18), 72 chain values (18 each, from byte 22) and 32 path nodes (18 each,
-from byte 1318); a public key is the root (18) and the public parameter (18). -/
+the bytes at the other end of each field and of fields in the middle. A signature is the
+randomizer (20), 80 chain values (20 each, from byte 20) and 32 path nodes (20 each, from byte
+1620); a public key is the root (20) and the public parameter (20). -/
 def derivedRejects : List (String × Part × Nat × UInt8) := [
-  ("leaf_index_last_byte", .sig, 3, 0x80),
-  ("randomizer_last_byte", .sig, 21, 0x80),
-  ("first_chain_value_last_byte", .sig, 22 + 17, 0x80),
-  ("middle_chain_value", .sig, 22 + 36 * 18, 0x80),
-  ("last_chain_value_first_byte", .sig, 22 + 71 * 18, 0x80),
-  ("first_path_node_last_byte", .sig, 1318 + 17, 0x80),
-  ("middle_path_node", .sig, 1318 + 16 * 18, 0x80),
-  ("last_path_node_first_byte", .sig, 1318 + 31 * 18, 0x80),
-  ("root_last_byte", .pk, 17, 0x80),
-  ("public_param_last_byte", .pk, 35, 0x80),
-  ("message_last_byte", .msg, 35, 0x80)]
+  ("leaf_index_last_byte", .leaf, 3, 0x80),
+  ("randomizer_last_byte", .sig, 19, 0x80),
+  ("first_chain_value_last_byte", .sig, 20 + 19, 0x80),
+  ("middle_chain_value", .sig, 20 + 40 * 20, 0x80),
+  ("last_chain_value_first_byte", .sig, 20 + 79 * 20, 0x80),
+  ("first_path_node_last_byte", .sig, 1620 + 19, 0x80),
+  ("middle_path_node", .sig, 1620 + 16 * 20, 0x80),
+  ("last_path_node_first_byte", .sig, 1620 + 31 * 20, 0x80),
+  ("root_last_byte", .pk, 19, 0x80),
+  ("public_param_last_byte", .pk, 39, 0x80),
+  ("message_last_byte", .msg, 39, 0x80)]
 
 /-- `bytes` with the byte at `offset` XORed with `mask`. -/
 def flipAt (bytes : List UInt8) (offset : Nat) (mask : UInt8) : List UInt8 :=
@@ -90,9 +97,13 @@ def expectedFileRejects : Nat := 11
 `derivedRejects`. A change to either file or to the list that changes the count changes this. -/
 def expectedVectors : Nat := 1 + expectedFileRejects + derivedRejects.length
 
-/-- The reason the input lengths are not 36, 36 and 1894, if they are not. -/
+/-- `e` with byte `offset` (little-endian) XORed with `mask`. -/
+def flipLeaf (e : UInt32) (offset : Nat) (mask : UInt8) : UInt32 :=
+  e ^^^ (mask.toUInt32 <<< (8 * offset).toUInt32)
+
+/-- The reason the input lengths are not 40, 40 and 2260, if they are not. -/
 def badLengths (pk msg sig : List UInt8) : Option String :=
-  if pk.length != 36 || msg.length != 36 || sig.length != 1894 then
+  if pk.length != 40 || msg.length != 40 || sig.length != 2260 then
     some s!"pk={pk.length}, msg={msg.length}, sig={sig.length}"
   else none
 
@@ -120,26 +131,27 @@ public def main (args : List String) : IO UInt32 := do
     return 2
   let some pk := hexBytes kaLines[0]! | do IO.eprintln "malformed known_answer pk"; return 2
   let some sig := hexBytes kaLines[1]! | do IO.eprintln "malformed known_answer sig"; return 2
-  let msg : List UInt8 := (List.range 36).map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : List UInt8 := (List.range 40).map fun i => UInt8.ofNat (7 * i + 3)
   if let some reason := badLengths pk msg sig then
     IO.eprintln s!"unexpected known_answer lengths: {reason}"
     return 2
   checked := checked + 1
-  if ← checkVector "known_answer" pk msg sig true then
+  if ← checkVector "known_answer" pk msg sig knownLeafIndex true then
     validPassed := validPassed + 1
   else
     mismatches := mismatches + 1
   let rejectLines := (← IO.FS.readFile rejectsFile).splitOn "\n" |>.filter (· ≠ "")
   for line in rejectLines do
-    let some (name, pk, msg, sig) := (match line.splitOn " " with
-      | [name, pk, msg, sig] => do return (name, ← hexBytes pk, ← hexBytes msg, ← hexBytes sig)
+    let some (name, e, pk, msg, sig) := (match line.splitOn " " with
+      | [name, e, pk, msg, sig] => do
+          return (name, UInt32.ofNat (← e.toNat?), ← hexBytes pk, ← hexBytes msg, ← hexBytes sig)
       | _ => none)
       | do IO.eprintln s!"malformed line in {rejectsFile}: {line.take 40}"; return 2
     if let some reason := badLengths pk msg sig then
       IO.eprintln s!"unexpected lengths in reject {name}: {reason}"
       return 2
     checked := checked + 1
-    if ← checkVector name pk msg sig false then
+    if ← checkVector name pk msg sig e false then
       invalidPassed := invalidPassed + 1
     else
       mismatches := mismatches + 1
@@ -147,15 +159,16 @@ public def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"expected {expectedFileRejects} lines in {rejectsFile}, got {rejectLines.length}"
     return 2
   for (name, part, offset, mask) in derivedRejects do
-    let (pk', msg', sig') := match part with
-      | .pk => (flipAt pk offset mask, msg, sig)
-      | .msg => (pk, flipAt msg offset mask, sig)
-      | .sig => (pk, msg, flipAt sig offset mask)
-    if (pk', msg', sig') == (pk, msg, sig) then
+    let (pk', msg', sig', e') := match part with
+      | .pk => (flipAt pk offset mask, msg, sig, knownLeafIndex)
+      | .msg => (pk, flipAt msg offset mask, sig, knownLeafIndex)
+      | .sig => (pk, msg, flipAt sig offset mask, knownLeafIndex)
+      | .leaf => (pk, msg, sig, flipLeaf knownLeafIndex offset mask)
+    if (pk', msg', sig', e') == (pk, msg, sig, knownLeafIndex) then
       IO.eprintln s!"derived reject {name} does not change the known answer"
       return 2
     checked := checked + 1
-    if ← checkVector name pk' msg' sig' false then
+    if ← checkVector name pk' msg' sig' e' false then
       invalidPassed := invalidPassed + 1
     else
       mismatches := mismatches + 1
