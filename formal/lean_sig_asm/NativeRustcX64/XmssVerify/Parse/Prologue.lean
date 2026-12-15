@@ -30,12 +30,12 @@ def Regs (r : Run) (m : MachineData) : Prop :=
     Run.RegIs m .r15 (r.off 172)
 
 /-- **The copy loop at turn `j`** (`b1`): the first `80 j` bytes of the chain values at `2736`,
-RCX `84 + 80 j`, RDX the signature's `24 + 80 j`, R9 the leaf index, the registers `Regs`. -/
+RCX `84 + 80 j`, RDX the signature's `24 + 80 j`, R9 and R8 the leaf index, the registers `Regs`. -/
 def LS (r : Run) (j : Nat) (m : MachineData) : Prop :=
   r.Frame m ∧ Keep r m.dmem ∧ BytesAt m.dmem (r.off 2736) (slice r.sigB 24 (80 * j)) ∧
     Run.RegIs m .rcx (BitVec.ofNat 64 (84 + 80 * j)) ∧
     Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 (24 + 80 * j)) ∧ Run.RegIs m .r9 r.eReg ∧
-    Regs r m
+    Run.RegIs m .r8 r.eReg ∧ Regs r m
 
 /-- The writes are in region 0 below the return address, or in region 1. -/
 def entryWrites (S : SState) : Bool :=
@@ -128,7 +128,7 @@ theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
       (bytesAt_add_zero (r.pk_pre hpre).1)
   refine ⟨pc_next r hpc rfl, hF, hpk, fun i hi ↦ by simp [slice] at hi, ?_,
     (hm'.regs .rdx _ rfl).trans (by rw [eval_ptr h5]; simp),
-    (hm'.regs .r9 _ rfl).trans (load_eReg r hpre),
+    (hm'.regs .r9 _ rfl).trans (load_eReg r hpre), (hm'.regs .r8 _ rfl).trans (load_eReg r hpre),
     (hm'.regs .r13 _ rfl).trans (by rw [eval_ptr h5]; simp),
     (hm'.regs .r12 _ rfl).trans (by rw [eval_ptr h4]; simp), (hm'.regs .rbx _ rfl),
     (hm'.regs .r15 _ rfl).trans (eval_base r h0 172)⟩
