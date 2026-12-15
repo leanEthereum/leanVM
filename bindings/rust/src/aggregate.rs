@@ -9,6 +9,7 @@
 //! An encoded aggregate is the proof alone: the claims travel separately, and a receiver checks
 //! the proof against the claims it expects.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -17,7 +18,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 
 pub use lean_vm::PROTOCOL_VERSION;
-use lean_vm::{AggregateClaims, AggregateProof, OutputClaims, MAX_RECURSIONS};
+use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX_RECURSIONS};
 
 use crate::{sphincs, xmss, Error, Message};
 
@@ -101,26 +102,26 @@ pub fn warm_memory(bytes: usize) -> Result<(), Error> {
     if cfg!(not(unix)) {
         return Ok(());
     }
+    let mut buffer: Vec<u8> = Vec::new();
+    // Reserved before `start` fixes the thread count.
+    buffer
+        .try_reserve_exact(bytes)
+        .map_err(|_| Error::WarmMemory { bytes })?;
     start(0)?;
     let _memory = memory();
-    touch(bytes)
+    touch(&mut buffer.spare_capacity_mut()[..bytes]);
+    Ok(())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Writes one byte per 4 KiB page of a `bytes` buffer, on the prover's threads, then frees it.
-fn touch(bytes: usize) -> Result<(), Error> {
-    let mut buffer: Vec<u8> = Vec::new();
-    buffer
-        .try_reserve_exact(bytes)
-        .map_err(|_| Error::WarmMemory { bytes })?;
+/// Writes one byte per 4 KiB page of `buffer`, on the prover's threads.
+fn touch(buffer: &mut [MaybeUninit<u8>]) {
     // Left uninitialized: zeroing it would write it all on one thread.
-    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> = buffer.spare_capacity_mut()[..bytes]
-        .chunks_mut(2 << 20)
-        .map(Mutex::new)
-        .collect();
+    let chunks: Vec<Mutex<&mut [MaybeUninit<u8>]>> =
+        buffer.chunks_mut(2 << 20).map(Mutex::new).collect();
     lean_vm::__map_collect(chunks.len(), |i| {
         for page in lock(&chunks[i]).chunks_mut(4096) {
             page[0] = MaybeUninit::new(0);
@@ -128,7 +129,6 @@ fn touch(bytes: usize) -> Result<(), Error> {
     });
     // Keeps the compiler from dropping the writes.
     std::hint::black_box(&chunks);
-    Ok(())
 }
 
 /// Holds [`MEMORY`] during an aggregation, and starts the release when it ends, even on failure.
@@ -290,6 +290,19 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
+    // `start` fixes the thread count, so a request the prover refuses without proving fails first.
+    let claims = published(
+        xmss.iter().map(|(key, message, _)| (*key, *message)),
+        children.iter().map(|(claims, _)| &claims.lean_xmss[..]),
+        only.map(|claims| &claims.lean_xmss[..]),
+    )? + published(
+        sphincs.iter().map(|(key, message, _)| (*key, *message)),
+        children.iter().map(|(claims, _)| &claims.lean_sphincs[..]),
+        only.map(|claims| &claims.lean_sphincs[..]),
+    )?;
+    if claims == 0 {
+        return Err(invalid_input("nothing to publish"));
+    }
     let output = only.map_or(OutputClaims::All, OutputClaims::Only);
     on_own_thread(|| {
         start(0)?;
@@ -324,6 +337,30 @@ fn on_own_thread<T: Send>(f: impl FnOnce() -> Result<T, Error> + Send) -> Result
             .join()
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
     })
+}
+
+/// How many claims a proof of the request publishes: `only`, which the inputs must cover, or every
+/// claim they cover. Fails as the prover does.
+fn published<'a, K: Ord + Copy + 'a>(
+    raw: impl Iterator<Item = (K, Message)>,
+    children: impl Iterator<Item = &'a [(K, Message)]>,
+    only: Option<&[(K, Message)]>,
+) -> Result<usize, Error> {
+    let covered: BTreeSet<_> = raw.chain(children.flatten().copied()).collect();
+    match only {
+        None => Ok(covered.len()),
+        Some(only) if only.iter().all(|claim| covered.contains(claim)) => Ok(only.len()),
+        Some(_) => Err(invalid_input(
+            "a requested claim is not covered by the inputs",
+        )),
+    }
+}
+
+/// The error the prover returns for a request it refuses.
+fn invalid_input(reason: &'static str) -> Error {
+    Error::Aggregation {
+        reason: AggregateError::InvalidInput(reason).to_string(),
+    }
 }
 
 /// A verified recursive proof that each listed public key signed its message.
