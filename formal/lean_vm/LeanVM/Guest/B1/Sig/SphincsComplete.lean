@@ -54,7 +54,7 @@ def sphValOk (v : V) : Bool :=
 
 /-- **The values of `sphSeg`**: the claim's pointer, the window table, and those it defines. -/
 theorem sph_frame : (Stmt.valsList sphSeg).all sphValOk = true := by
-  decide +kernel
+  rw [← valsAllB_eq]; decide +kernel
 
 /-- The pointer and the table lie below the values the segment defines. -/
 theorem sph_pre_lo : sphSigner.idx < sphLo ∧ sphBb.idx < sphLo := by decide

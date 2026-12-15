@@ -173,6 +173,83 @@ theorem holdsList_frame {hi : Nat} {σ σ' : Val} {ss : List Stmt}
   | nil => rfl
   | cons x xs ih => simp [ih]
 
+/-! ## Values of blocks, by the recursors
+
+`(Stmt.valsList ss).all p` builds the list by structural appends before it tests a value; `valsAllB p ss` tests
+each value where a walk by the recursors meets it (`valsAllB_eq`), which the kernel decides faster. -/
+
+/-- Each value of a list passes `p`, by the recursor. -/
+noncomputable def valsAllL (p : V → Bool) (l : List V) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun v _ b ↦ p v && b) l
+
+/-- A statement's values pass `p` (`valsAllB`). -/
+noncomputable def valsAllS (p : V → Bool) (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ valsAllL p a.vals) (fun c _ _ bz bn ↦ p c && bz && bn) (fun x _ ba ↦ p x && ba)
+    (fun _ args rets ↦ valsAllL p args && valsAllL p rets) (fun c _ args ↦ p c && valsAllL p args)
+    (fun x _ args rets ↦ p x && valsAllL p args && valsAllL p rets) (fun vs ↦ valsAllL p vs) true
+    (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) s
+
+/-- **A block's values pass `p`**, by the recursors. -/
+noncomputable def valsAllB (p : V → Bool) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ valsAllL p a.vals) (fun c _ _ bz bn ↦ p c && bz && bn) (fun x _ ba ↦ p x && ba)
+    (fun _ args rets ↦ valsAllL p args && valsAllL p rets) (fun c _ args ↦ p c && valsAllL p args)
+    (fun x _ args rets ↦ p x && valsAllL p args && valsAllL p rets) (fun vs ↦ valsAllL p vs) true
+    (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) ss
+
+/-- Arms' values pass `p` (`valsAllB`). -/
+noncomputable def valsAllA (p : V → Bool) (as : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ valsAllL p a.vals) (fun c _ _ bz bn ↦ p c && bz && bn) (fun x _ ba ↦ p x && ba)
+    (fun _ args rets ↦ valsAllL p args && valsAllL p rets) (fun c _ args ↦ p c && valsAllL p args)
+    (fun x _ args rets ↦ p x && valsAllL p args && valsAllL p rets) (fun vs ↦ valsAllL p vs) true
+    (fun _ _ b bs ↦ b && bs) true (fun _ _ b bs ↦ b && bs) as
+
+theorem valsAllL_eq (p : V → Bool) : ∀ l : List V, valsAllL p l = l.all p
+  | [] => rfl
+  | v :: l => by
+    show (p v && valsAllL p l) = _
+    rw [valsAllL_eq p l, List.all_cons]
+
+mutual
+theorem valsAllS_eq (p : V → Bool) : ∀ s : Stmt, valsAllS p s = s.vals.all p
+  | .atom a => valsAllL_eq p a.vals
+  | .ite c z n => by
+    show (p c && valsAllB p z && valsAllB p n) = _
+    rw [valsAllB_eq p z, valsAllB_eq p n]
+    simp [Stmt.vals, Bool.and_assoc]
+  | .match_ x arms => by
+    show (p x && valsAllA p arms) = _
+    rw [valsAllA_eq p arms]
+    simp [Stmt.vals]
+  | .call _ args rets => by
+    show (valsAllL p args && valsAllL p rets) = _
+    rw [valsAllL_eq, valsAllL_eq]
+    simp [Stmt.vals]
+  | .callIf c _ args => by
+    show (p c && valsAllL p args) = _
+    rw [valsAllL_eq]
+    simp [Stmt.vals]
+  | .dispatch x _ args rets => by
+    show (p x && valsAllL p args && valsAllL p rets) = _
+    rw [valsAllL_eq, valsAllL_eq]
+    simp [Stmt.vals, Bool.and_assoc]
+  | .ret vs => valsAllL_eq p vs
+
+theorem valsAllB_eq (p : V → Bool) : ∀ ss : List Stmt, valsAllB p ss = (Stmt.valsList ss).all p
+  | [] => rfl
+  | s :: ss => by
+    show (valsAllS p s && valsAllB p ss) = _
+    rw [valsAllS_eq p s, valsAllB_eq p ss, valsList_cons, List.all_append]
+
+theorem valsAllA_eq (p : V → Bool) : ∀ as : List (List Stmt), valsAllA p as = (Stmt.valsArms as).all p
+  | [] => rfl
+  | a :: as => by
+    show (valsAllB p a && valsAllA p as) = _
+    rw [valsAllB_eq p a, valsAllA_eq p as, Stmt.valsArms, List.all_append]
+end
+
 /-! ## Blocks in sequence -/
 
 @[simp] theorem holdsList_cons_atom (a : Atom) (ss : List Stmt) (next : Prop) (kret : List E → Prop)
