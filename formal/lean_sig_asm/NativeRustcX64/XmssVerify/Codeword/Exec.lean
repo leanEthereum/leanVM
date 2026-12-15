@@ -86,7 +86,7 @@ def sumOk : Bool :=
           (List.range 80).all
             (fun i ↦ covers S'.mem 0 (72 + i) 1 (.un .trunc .W8 (zbS (2736 + i)))) &&
           covers S'.mem 0 640 8 t && Run.noWriteIn S' 0 16 && Run.noWriteIn S' 272 368 &&
-          Run.noWriteIn S' 1104 5496
+          Run.noWriteIn S' 160 40 && Run.noWriteIn S' 1104 5496
       | none => false
     | none => false
   | none => false
