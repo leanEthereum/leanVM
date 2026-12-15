@@ -43,8 +43,8 @@ theorem digitsPre_succ2 (D : List UInt8) (n : Nat) :
         (D.getD ((n + 1) / 4) 0 >>> (6 - 2 * ((n + 1) % 4)).toUInt8) &&& 3] := by
   simp [digitsPre, List.range_succ]
 
-/-- `digits` are the first 72. -/
-theorem digits_eq (D : List UInt8) : Xmss.digits D = digitsPre D 72 := rfl
+/-- `digits` are the first 80. -/
+theorem digits_eq (D : List UInt8) : Xmss.digits D = digitsPre D 80 := rfl
 
 /-- A byte register write keeps the written byte. -/
 theorem low8_merge (x y : BitVec 64) : low .W8 (BinOp.apply .merge .W8 x y) = low .W8 y := by
