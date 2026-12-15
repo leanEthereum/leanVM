@@ -27,7 +27,7 @@ variable [NativeRustcArm.Host]
 theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : Callees)
     (h1 : ParseSpec) (h2 : DigestSpec) (h3 : CodewordSpec) (h4 : ChainsSpec) (h5 : LeafSpec)
     (h6 : FoldSpec)
-    {pk msg sig : List UInt8}  (hmsg : msg.length = 40)
+    {pk msg sig : List UInt8} (hpk : pk.length = 40) (hmsg : msg.length = 40)
     (hsig : sig.length = 2260)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = retOf m ∧
@@ -45,11 +45,12 @@ theorem verify_correct_of {k : Nat} (hp : Placed Xmss.XmssVerify.code k) (hc : C
   rw [NativeRustc.Xmss.verify_decode_bytes pk msg sig _ hpk hmsg hsig] at this
   exact this
 
+omit [NativeRustcArm.Host] in
 /-- The leaf index the statement reads from a register word is the run's `e`. -/
 theorem leafOf_X3 (x : UInt64) :
     Native.XmssVerifier.leafOf (UInt32.ofNat x.toNat) = XmssAsm.Statement.leafIndexOf x.toBitVec := by
   apply Fin.ext
-  simp [Native.XmssVerifier.leafOf, XmssAsm.Statement.leafIndexOf, UInt32.toNat_ofNat, BitVec.toNat_setWidth]
+  simp [Native.XmssVerifier.leafOf, XmssAsm.Statement.leafIndexOf]
 
 end
 
