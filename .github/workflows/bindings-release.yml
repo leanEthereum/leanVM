@@ -859,7 +859,7 @@ jobs:
       - name: Attach to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*.a
+        run: sh .github/scripts/attach-release-assets.sh nim-package/lean-pq-native-*
 
   # One Node.js addon per napi target (bindings/node/package.json `napi.targets`). The version is
   # stamped before building because the generated loader (index.js) bakes it in.

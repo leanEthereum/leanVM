@@ -169,6 +169,11 @@ func WarmMemory(bytes int) error {
 	return call(func() C.int32_t { return C.lpq_warm_memory(C.size_t(bytes)) })
 }
 
+func init() {
+	// Referenced, so linking another ABI revision fails here.
+	C.lpq_abi_2()
+}
+
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
 func ProtocolVersion() uint32 {
 	return uint32(C.lpq_protocol_version())
