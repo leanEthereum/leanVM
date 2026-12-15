@@ -73,16 +73,32 @@ def spJunk (q r : ℕ) : Bool :=
 /-- The `T` bit at cell `q`'s bit `r`. -/
 def spTpos (q r : ℕ) : ℕ := 8 * (26 - (16 * q + r / 8)) + r % 8
 
-set_option synthInstance.maxSize 2000 in
+-- The statements below are checked as `Bool` folds: `decide` on the nested bounded `∀`s needs an
+-- instance past the default `synthInstance.maxSize`.
 theorem junk_no_field : ∀ q < 2, ∀ r < 128, spJunk q r = true → ∀ s < 39, ∀ i < spN s,
     ¬(spCellQ (spE s + i) = q ∧ spCellR (spE s + i) = r) := by
-  decide +kernel
+  have h : ((List.range 2).all fun q => (List.range 128).all fun r => !spJunk q r ||
+      (List.range 39).all fun s => (List.range (spN s)).all fun i =>
+        !(spCellQ (spE s + i) == q && spCellR (spE s + i) == r)) = true := by decide +kernel
+  intro q hq r hr hj s hs i hi
+  have h' := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) r
+    (List.mem_range.mpr hr)
+  simp only [hj, Bool.not_true, Bool.false_or, List.all_eq_true, List.mem_range, Bool.not_eq_true',
+    Bool.and_eq_false_iff, beq_eq_false_iff_ne] at h'
+  exact fun hc => (h' s hs i hi).elim (· hc.1) (· hc.2)
 
-set_option synthInstance.maxSize 2000 in
 theorem used_in_field : ∀ q < 2, ∀ r < 128, spJunk q r = false → ∃ s < 39, spE s ≤ spTpos q r ∧
     spTpos q r < spE s + spN s ∧ spTpos q r < 216 ∧ spCellQ (spTpos q r) = q ∧
     spCellR (spTpos q r) = r := by
-  decide +kernel
+  have h : ((List.range 2).all fun q => (List.range 128).all fun r => spJunk q r ||
+      (List.range 39).any fun s => decide (spE s ≤ spTpos q r) &&
+        decide (spTpos q r < spE s + spN s) && decide (spTpos q r < 216) &&
+        spCellQ (spTpos q r) == q && spCellR (spTpos q r) == r) = true := by
+    decide +kernel
+  intro q hq r hr hj
+  have h' := List.all_eq_true.mp (List.all_eq_true.mp h q (List.mem_range.mpr hq)) r
+    (List.mem_range.mpr hr)
+  simpa [hj, List.any_eq_true, List.mem_range, and_assoc] using h'
 
 /-- **The junk of cell `1`**: the bits `N` holds where no field of `T` sits. -/
 def spJ1 (N : ℕ) : ℕ :=
@@ -101,7 +117,6 @@ theorem testBit_slice (N a w r : ℕ) :
       simp [this, h2]
   · simp [h]
 
-set_option synthInstance.maxSize 2000 in
 theorem junk_key : ∀ r < 128, ((((decide (40 ≤ r ∧ r < 46) ^^ decide (49 ≤ r ∧ r < 56)) ^^
     decide (85 ≤ r ∧ r < 88)) ^^ decide (88 ≤ r ∧ r < 120)) ^^ decide (120 ≤ r ∧ r < 128)) =
     spJunk 1 r := by
@@ -232,7 +247,6 @@ def spLastOkB (q s : ℕ) : Bool :=
   | none => (List.range s).all fun j => !spWrites q j
   | some s' => decide (s' < s) && spWrites q s' && (List.range' (s' + 1) (s - s' - 1)).all fun j => !spWrites q j
 
-set_option synthInstance.maxSize 2000 in
 theorem spLastOkAll : ∀ q < 2, ∀ s < 39, spWrites q s = true → spLastOkB q s = true := by
   decide +kernel
 
@@ -503,7 +517,6 @@ theorem shAcc_eq (q s : ℕ) :
   unfold shAcc
   rw [shKv_funext]
 
-set_option synthInstance.maxSize 2000 in
 theorem spWrites_late : ∀ s < 39, 26 ≤ s → spWrites 0 s = false := by decide +kernel
 
 /-- Cell `0`'s accumulator at step `25` is the cell. -/

@@ -277,7 +277,6 @@ theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   link_norm
   omega
 
-set_option maxRecDepth 4000 in
 /-- **A layer's grid cell `k`'s word** (`slStR`) at a cell but the last: a name's word. -/
 theorem slStR_le_ne (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {k : ℕ} (hk : k < 2 ^ 32) (h48 : k ≠ 48) :
@@ -287,9 +286,9 @@ theorem slStR_le_ne (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   have e4 := Ext.op_le_word (o := .equal) (a := k) (b := 0) (by omega) (by norm_num)
   rw [slStR.c0.price_eq]
   bound_ops
+  rw [ite_eq_right_of_eq_false _ _ (eq_false h48)]
   split_ifs <;> kit_omega [sp_atoms]
 
-set_option maxRecDepth 4000 in
 /-- **The last grid cell's word** (`slStR` at `48`): two names' words and a product. -/
 theorem slStR_le_48 (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) : slStR.c0.price T d L fol 48 ≤ 2 * cW + 18600 := by
@@ -297,7 +296,9 @@ theorem slStR_le_48 (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   have e1 := slnR_le' h hT fol (x := .lw) (by simp [LRead])
   rw [slStR.c0.price_eq]
   bound_ops
-  split_ifs <;> kit_omega [sp_atoms]
+  rw [ite_eq_right_of_eq_false _ _ (eq_false (by norm_num : (48 : ℕ) ≠ 0)),
+    ite_eq_left_of_eq_true _ _ (eq_true rfl)]
+  kit_omega [sp_atoms]
 
 /-- **Three consecutive grid cells' words**: at most one is the last. -/
 theorem slStR_le_three (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)

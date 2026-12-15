@@ -314,11 +314,17 @@ theorem testBit_shift_false {a w n p : ℕ} (ha : a < 2 ^ w) (h : p < n ∨ n + 
   · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le ha (Nat.pow_le_pow_right (by decide) (by omega))),
       Bool.and_false]
 
-set_option synthInstance.maxSize 2000 in
 /-- The fields use none of the bits the hinted loads fill: they are bits `0` to `4`, `8` to `32` and
 `46` up of `T`. -/
 theorem spUsed : ∀ s < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s →
-    t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t := by decide +kernel
+    t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t := by
+  have h : ((List.range 39).all fun s => (List.range 216).all fun t =>
+      !(decide (spE s ≤ t) && decide (t < spE s + spN s)) ||
+        decide (t < 5 ∨ (8 ≤ t ∧ t < 33) ∨ 46 ≤ t)) = true := by decide +kernel
+  intro s hs t ht h1 h2
+  have h' := List.all_eq_true.mp (List.all_eq_true.mp h s (List.mem_range.mpr hs)) t
+    (List.mem_range.mpr ht)
+  simpa [h1, h2] using h'
 
 /-- **The digest's cells**: the first is the constants' sum, the second the sum with the hinted bits
 `J`, which no field of `T` reads (`sp_field_nat`'s hypothesis). -/

@@ -248,7 +248,6 @@ theorem acc_sat {q s : ℕ} (hq : q < 2) (hs : s < 39) (hw : spWrites q s = true
     (spAccEq q s (spCst s (shKv pk m σ s) q)).Sat rd (sphHonest pk m σ rd bb p) :=
   acc_step (ρ := sphHonest pk m σ rd bb p) (kv := shKv pk m σ) shKv_lt acc_hA s hs q hq hw
 
-set_option synthInstance.maxSize 2000 in
 theorem spWrites_fors : ∀ ch < 17, spCellOf ch < 2 ∧ spWrites (spCellOf ch) (2 * ch) = true ∧
     (spCrosses ch = true → spCellOf ch + 1 < 2 ∧ spWrites (spCellOf ch + 1) (2 * ch) = true) ∧
     spWrites (spCellOf ch) (2 * ch + 1) = true := by

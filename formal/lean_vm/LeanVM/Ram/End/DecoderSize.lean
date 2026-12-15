@@ -20,8 +20,6 @@ namespace LeanVM.Ram.End
 
 @[expose] public section
 
--- The kernel's evaluation walks the positions tables' literals too, past the default heartbeats.
-set_option maxHeartbeats 800000 in
 /-- **The evaluation.** -/
 theorem decoderProgram_eval :
     ramSizeOf (densify 0 decoderBodies) = 277006 ∧

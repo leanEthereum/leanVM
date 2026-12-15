@@ -106,9 +106,18 @@ def spN (s : ℕ) : ℕ := if s < 34 then 5 else if s = 36 then 7 else if s = 37
 
 theorem spField_fits : ∀ s < 39, spE s + spN s ≤ 216 := by decide +kernel
 
-set_option synthInstance.maxSize 2000 in
+theorem spField_disjoint : ∀ s < 39, ∀ s' < 39, s < s' →
+    spE s + spN s ≤ spE s' ∨ spE s' + spN s' ≤ spE s := by decide +kernel
+
 theorem spField_unique : ∀ s < 39, ∀ s' < 39, ∀ t < 216, spE s ≤ t → t < spE s + spN s →
-    spE s' ≤ t → t < spE s' + spN s' → s' = s := by decide +kernel
+    spE s' ≤ t → t < spE s' + spN s' → s' = s := by
+  intro s hs s' hs' t _ h1 h2 h3 h4
+  rcases lt_trichotomy s s' with h | h | h
+  · have := spField_disjoint s hs s' hs' h
+    omega
+  · exact h.symm
+  · have := spField_disjoint s' hs' s hs h
+    omega
 
 /-- `T`'s bit `t` in the digest: byte `26 - t / 8`, bit `t % 8`, in cell `spCellQ t` at its bit
 `spCellR t`. -/
