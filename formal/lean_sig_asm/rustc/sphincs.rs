@@ -12,7 +12,7 @@ use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, PUB_
 /// do not wrap the address space, and are disjoint from the callee's stack.
 /// The caller provides a valid ABI stack with at least 20,032 writable bytes below entry `RSP` on
 /// x86-64 (plus the 8-byte return address at `RSP`) or 19,888 writable bytes below 16-byte-aligned
-/// entry `SP` on AArch64; on x86-64 the direction flag is clear, as the System V ABI requires.
+/// entry `SP` on AArch64.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sphincs_verify(
     pk: *const [u8; PUB_KEY_SIZE],
