@@ -9,7 +9,6 @@ public import Elf.Arm.Restrict
 public import Elf.Arm.Spec.Mem
 public import NativeRustcArm.Rodata.Names
 public import NativeRustcArm.Code.Xmss
-public import NativeRustcArm.Code.Xmss.Names
 public import NativeRustcArm.Code.Xmss.XmssVerify
 public import NativeRustcArm.Code.Xmss.XmssVerify.Names
 public import NativeRustcArm.Code.Common.Program
@@ -47,7 +46,7 @@ abbrev roundConstsSize : Nat := roundConstsBytes.length
 
 /-- The label of the framed context `FRAME` (`0 | 26 | CONTEXT`, 28 bytes) in rustc's AArch64 data, whose first
 24 bytes the digest's input copies from `.rodata`. -/
-abbrev framedContextLabel : String := Xmss.Symbols.rodata6Label
+abbrev framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
 
 /-- The 28 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/
 abbrev framedContextTable : List UInt8 :=
