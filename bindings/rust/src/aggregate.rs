@@ -433,7 +433,8 @@ impl Aggregate {
     ///
     /// - Fails when the bytes are not a proof of exactly these claims.
     /// - Fails in a process forked while its parent was building the aggregation guest.
-    /// - Fails when the verifying thread does not start.
+    /// - Fails with [`Error::Thread`] when the verifying thread does not start: a resource failure,
+    ///   not an invalid aggregate.
     pub fn from_bytes(
         bytes: &[u8],
         xmss_claims: &[(xmss::PublicKey, Message)],

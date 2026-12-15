@@ -135,7 +135,10 @@ int32_t lpq_aggregate_create_only(lpq_aggregate *const *children, size_t child_c
 /*
  * Verifies that a proof proves exactly these claims, given as concatenated 80-byte public key (40)
  * | message (40) records in any order; a repeated claim counts once. A returned handle is always a
- * verified aggregate.
+ * verified aggregate. Returning 1 does not always mean the proof is invalid: it also does when the
+ * library cannot start the thread that verifies, a resource failure whose lpq_last_error message
+ * starts with "cannot start a thread", and in a process forked while its parent was building the
+ * aggregation guest.
  */
 int32_t lpq_aggregate_from_bytes(const uint8_t *data, size_t len, const uint8_t *xmss_claims, size_t xmss_count, const uint8_t *sphincs_claims, size_t sphincs_count, lpq_aggregate **out);
 /* The proof alone, without its claims. */
