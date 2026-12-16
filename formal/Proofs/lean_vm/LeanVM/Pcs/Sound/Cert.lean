@@ -272,21 +272,16 @@ theorem rooted_rootHistory (hv : shape.Valid) (W₀ : Word) (hW : WellShaped sha
 theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) := by
   sorry -- TODO(WP-S): `shape.lanes ≤ shape.lanes` and `3 · 2^ℓ ≤ leafWidth`
 
-/-- **leanPCS's completion fits the ghost program** (`Completion.Fits`): it gives each opened leaf
-the width its commitment declares. -/
+/-- **leanPCS's completion fits the ghost program**: it gives each opened leaf the width its
+commitment declares. -/
 theorem pcsCmp_fits (hv : shape.Valid) :
-    ∀ h i ps k, (pcsProgramI shape).Reachable h →
-      (pcsProgramI shape).after h = some (.query i ps k) → ∀ c, (commits h)[i]? = some c →
-      ∀ q ∈ ps, ∀ leaf : List K, leaf.length = c.2.1 →
-        (pcsCmp shape (pcsLevels shape) h q leaf).length = c.2.1 := by
+    Rom.Completion.Fits (pcsCmp shape (pcsLevels shape)) (pcsProgramI shape) := by
   sorry -- TODO(WP-S): the base case's completion appends three words to the `3 · 2^ℓ` it keeps
 
-/-- **leanPCS's completion does not read the committed words** (`Completion.Skeletal`): it is the
-same after two histories that differ in their commitments' words only. -/
-theorem pcsCmp_skeletal (levels : List Level) (h h' : List Ev)
-    (hh : List.Forall₂ (fun e e' ↦ e = e' ∨ ∃ ht w W W', e = Ev.commit ht w W ∧
-      e' = Ev.commit ht w W') h h') :
-    pcsCmp shape levels h = pcsCmp shape levels h' := by
+/-- **leanPCS's completion does not read the committed words**: it is the same after a history
+and after its skeleton. -/
+theorem pcsCmp_skeletal (levels : List Level) :
+    Rom.Completion.Skeletal (pcsCmp shape levels) := by
   sorry -- TODO(WP-S): `rootClaims` reads scalars, `completionAt` matches a commitment's kind only
 
 end

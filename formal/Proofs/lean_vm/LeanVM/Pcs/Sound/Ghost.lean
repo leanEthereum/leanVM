@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Pcs.Weights.State
-public import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Pcs.Zk.WithHash
+public import LeanVM.Protocol.Compile.Rom.RunC
 
 /-!
 # The ghost program of leanPCS's verifier
@@ -22,9 +23,10 @@ stock program, the ghost, and the compiled reading it is run with.
   statement: the commitment of level `0`, then the point, the two out-of-domain points of the
   commitment, the value and the two values of the commitment, as scalars (`rootHistory`). The
   verifier's run starts after them.
-* `runC π cmp`: the compiled reading of a stock program whose openings complete each leaf with
-  `cmp`, a function of the events so far, and `pcsCmp`, the completion of leanPCS.
-* `run_eq_runC`: the verifier's run is the ghost's.
+* `pcsCmp`: the completion of leanPCS, a `Completion` of the engine
+  (`LeanVM.Protocol.Compile.Rom`), read off the verifier's own program (`completionAt`).
+* `pcsRunWithHash_eq_runWithHashC`: the verifier's run is the ghost's, in the engine's reading
+  `runWithHashC`.
 -/
 
 namespace LeanPcs
@@ -32,7 +34,7 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-set_option warningAsError false -- TODO(WP-S): remove with `run_eq_runC`'s `sorry`
+set_option warningAsError false -- TODO(WP-S): remove with the last `sorry`
 
 @[expose] public section
 
@@ -204,74 +206,32 @@ def pcsCmp (shape : Shape) (levels : List Level) (h : List Ev) : Nat → List K 
 
 section Run
 
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-/-- **The compiled reading of a stock program with completed leaves**: the stock `Compile.run`,
-except that an opening after the events `h` completes the leaf of position `x` with `cmp h x`
-before it hashes it. `h` records the scalars, the challenges and the opened leaves, and each
-commitment with an empty word, which the run does not know. -/
-def runC (cmp : List Ev → Nat → List K → List K) {A : Type} :
-    VerifierProgram A → List Ev → VerifierProgramState → M (Option (A × VerifierProgramState))
-  | .ret a, _, s => pure (some (a, s))
-  | .fail, _, _ => pure none
-  | .read k, h, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x, rest), none => do
-      let sponge ← absorb π s.sponge x dsObserve
-      let read := { s.read with scalars := s.read.scalars ++ [x] }
-      runC cmp (k x) (h ++ [Ev.read x]) { s with sponge := sponge, proof := rest, read := read }
-    | _, _ => pure none
-  | .sample k, h, s => do
-    let (c, sponge) ← squeeze π s.sponge
-    runC cmp (k c) (h ++ [Ev.sample c]) { s with sponge := sponge }
-  | .grind bits k, h, s => match takeScalar s.proof, s.sponge.ground with
-    | some (n, rest), none => do
-      let (pow, sponge) ← absorbNonce π s.sponge n
-      let read := { s.read with scalars := s.read.scalars ++ [n] }
-      if powOk bits pow then
-        runC cmp k (h ++ [Ev.grind bits]) { s with sponge := sponge, proof := rest, read := read }
-      else pure none
-    | _, _ => pure none
-  | .commit height width row k, h, s => match takeDigest s.proof, s.sponge.ground with
-    | some (root, rest), none => do
-      let (x0, x1) := digestHalves root
-      let sponge ← absorb π s.sponge x0 dsObserve
-      let sponge ← absorb π sponge x1 dsObserve
-      let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-      let roots := s.roots ++ [(root, height, width, row)]
-      runC cmp k (h ++ [Ev.commit height width fun _ ↦ []])
-        { s with sponge := sponge, proof := rest, roots := roots, read := read }
-    | _, _ => pure none
-  | .query i ps k, h, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWith π root height width row (cmp h) ps s.proof with
-      | some (openings, rest) =>
-        let read := { s.read with openings := s.read.openings ++ [openings] }
-        runC cmp (k (openings.map (·.leaf))) (h ++ [Ev.query (openings.map (·.leaf))])
-          { s with proof := rest, read := read }
-      | none => pure none
-    | none => pure none
+variable {M : Type → Type} [Monad M] (H : Bytes → M Digest256) (F : KeccakState → M KeccakState)
 
 /-- What a run leaves, apart from the declared widths of the leaves: the sponge, the bytes not
 read, and what was read. -/
 def observed (s : VerifierProgramState) : Sponge × Bytes × Read := (s.sponge, s.proof, s.read)
 
-/-- **The verifier's run is the ghost's.** From the state the verifier starts in, with the root of
-level `0` as commitment `0`, `run` on `verifyWhir` and `runC` with leanPCS's completion on
-`verifyWhirI`, after the statement's root history, reject together and leave the same sponge,
-bytes and readings. Only the declared width of the last level's leaves differs. -/
-theorem run_eq_runC [LawfulMonad M] (shape : Shape) (levels : List Level) (first : Level)
-    (hfirst : levels.head? = some first) (hlen : 2 ≤ levels.length) (W₀ : Word) (root : Digest256)
-    (point ood₁ ood₂ : List E) (value value₁ value₂ : E)
+/-- **The verifier's run is the ghost's**, in the engine's reading. From the state the verifier
+starts in, with the root of level `0` as commitment `0`, `pcsRunWithHash` on `verifyWhir` and the
+engine's `runWithHashC` with leanPCS's completion on the ghost's node after the statement, from
+the statement's root history, reject together and leave the same sponge, bytes and readings. Only
+the declared width of the last level's leaves differs. The ghost returns `true` where it
+returns. -/
+theorem pcsRunWithHash_eq_runWithHashC [LawfulMonad M] (shape : Shape) (levels : List Level)
+    (first : Level) (hfirst : levels.head? = some first) (hlen : 2 ≤ levels.length) (W₀ : Word)
+    (root : Digest256) (point ood₁ ood₂ : List E) (value value₁ value₂ : E)
     (hpoint : point.length = shape.n) (hood₁ : ood₁.length = shape.n)
     (hood₂ : ood₂.length = shape.n) (sponge : Sponge) (proof : Bytes) (read : Read) :
     (Option.map fun r ↦ observed r.2) <$>
-        LeanPcs.run π (verifyWhir levels [(point, value), (ood₁, value₁), (ood₂, value₂)])
+        pcsRunWithHash H F (verifyWhir levels [(point, value), (ood₁, value₁), (ood₂, value₂)])
           ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩ =
       (Option.map fun r ↦ observed r.2) <$>
-        runC π (pcsCmp shape levels)
-          (verifyWhirI levels [(point, value), (ood₁, value₁), (ood₂, value₂)])
-          (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂)
-          ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩ := by
+        Rom.runWithHashC (pcsCmp shape levels) H F
+          ((verifyWhirI levels [(point, value), (ood₁, value₁), (ood₂, value₂)]).bind fun _ ↦
+            VerifierProgram.ret true)
+          ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩
+          (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂) := by
   sorry -- TODO(WP-S): see the report; follows `PcsProgram.completionAt` along the two programs
 
 end Run
