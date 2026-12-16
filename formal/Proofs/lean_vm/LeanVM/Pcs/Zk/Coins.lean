@@ -516,6 +516,149 @@ theorem columns_columns (h : Shaped m n ls) : LeanPcs.columns m (LeanPcs.columns
 
 end Shaped
 
+/-! ## Drawing lists -/
+
+theorem forall₂_replicate {A : Type} {S : Set A} (c : Rpm.Coins A) :
+    ∀ (n : Nat) (r : List A), List.Forall₂ (fun a (_ : Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c) ↔
+      r.length = n ∧ ∀ x ∈ r, x ∈ S
+  | 0, r => by cases r <;> simp
+  | n + 1, r => by
+    cases r with
+    | nil => simp
+    | cons a r =>
+      rw [List.replicate_succ, List.forall₂_cons, forall₂_replicate c n r]
+      simp only [List.length_cons, List.mem_cons, forall_eq_or_imp]
+      grind
+
+/-- **`n` independent draws** are uniform on the lists of `n` entries of `S`. -/
+theorem draws_uniformOn {A : Type} {c : Rpm.Coins A} {S : Set A} (h : c.UniformOn S) (n : Nat) :
+    (draws n c).UniformOn {l | l.length = n ∧ ∀ x ∈ l, x ∈ S} := by
+  have := Rpm.uniformOn_mapM (α := A) (ι := Rpm.Coins A) id (fun _ ↦ S) (List.replicate n c)
+    (fun x hx ↦ by rw [List.eq_of_mem_replicate hx]; exact h)
+  have hs : {l : List A | l.length = n ∧ ∀ x ∈ l, x ∈ S} = {r | List.Forall₂
+      (fun a (_ : Rpm.Coins A) ↦ a ∈ S) r (List.replicate n c)} :=
+    Set.ext fun r ↦ (forall₂_replicate c n r).symm
+  rw [hs]
+  exact this
+
+/-- `m` draws of `n` independent draws are uniform on the `m` rows of `n` cells. -/
+theorem draws_draws_uniformOn {A : Type} {c : Rpm.Coins A} (h : c.UniformOn Set.univ)
+    (m n : Nat) : (draws m (draws n c)).UniformOn {ls | Shaped m n ls} := by
+  convert draws_uniformOn (draws_uniformOn h n) m using 1
+  ext ls
+  simp [Shaped]
+
+theorem draws_length_uniformOn {A : Type} {c : Rpm.Coins A} (h : c.UniformOn Set.univ) (n : Nat) :
+    (draws n c).UniformOn {l | l.length = n} := by
+  convert draws_uniformOn h n using 1
+  ext l
+  simp
+
+/-! ## The structure of the randomness -/
+
+namespace Prover
+
+namespace LaneRandomness
+
+variable {A : Type}
+
+/-- **A level's randomness has the level's lengths**: `2^(ℓ_i)` seed lists of `ω_i + 1` cells and
+`ℓ_i + 1` mask lists of `p_i` cells. -/
+def WellFormed (level : Level) (r : LaneRandomness A) : Prop :=
+  Shaped (2 ^ level.fold) level.seedLen r.seeds ∧ Shaped (level.fold + 1) level.maskLen r.sigma
+
+/-- **The componentwise sum** of two lane randomness, cell by cell. -/
+def add [Add A] (r r' : LaneRandomness A) : LaneRandomness A :=
+  ⟨List.zipWith (List.zipWith (· + ·)) r.seeds r'.seeds,
+    List.zipWith (List.zipWith (· + ·)) r.sigma r'.sigma⟩
+
+end LaneRandomness
+
+end Prover
+
+namespace Shaped
+
+variable {A : Type} {m n : Nat}
+
+theorem zipWith_row [Add A] {x y : List A} (hx : x.length = n) (hy : y.length = n) :
+    (List.zipWith (· + ·) x y).length = n := by
+  rw [List.length_zipWith, hx, hy, min_self]
+
+theorem row_cancel [Add A] [IsRightCancelAdd A] :
+    ∀ {x y z : List A}, x.length = z.length → y.length = z.length →
+      List.zipWith (· + ·) x z = List.zipWith (· + ·) y z → x = y
+  | [], [], _, _, _, _ => rfl
+  | [], _ :: _, [], _, h, _ => by simp at h
+  | [], _ :: _, _ :: _, h, _, _ => by simp at h
+  | _ :: _, [], _, _, _, _ => by cases ‹List A› <;> simp_all
+  | a :: x, b :: y, c :: z, hx, hy, h => by
+    simp only [List.zipWith_cons_cons, List.cons.injEq] at h
+    simp only [List.length_cons, add_left_inj] at hx hy
+    rw [add_right_cancel h.1, row_cancel hx hy h.2]
+  | a :: x, b :: y, [], hx, _, _ => by simp at hx
+
+theorem zipWith_rows [Add A] :
+    ∀ {a b : List (List A)}, (∀ s ∈ a, s.length = n) → (∀ s ∈ b, s.length = n) →
+      ∀ s ∈ List.zipWith (List.zipWith (· + ·)) a b, s.length = n
+  | [], _, _, _, s, hs => by simp at hs
+  | _ :: _, [], _, _, s, hs => by simp at hs
+  | x :: a, y :: b, ha, hb, s, hs => by
+    rw [List.zipWith_cons_cons, List.mem_cons] at hs
+    rcases hs with rfl | hs
+    · exact zipWith_row (ha x (by simp)) (hb y (by simp))
+    · exact zipWith_rows (fun t ht ↦ ha t (List.mem_cons_of_mem _ ht))
+        (fun t ht ↦ hb t (List.mem_cons_of_mem _ ht)) s hs
+
+theorem zipWith_add [Add A] {a b : List (List A)} (ha : Shaped m n a) (hb : Shaped m n b) :
+    Shaped m n (List.zipWith (List.zipWith (· + ·)) a b) :=
+  ⟨by rw [List.length_zipWith, ha.1, hb.1, min_self], zipWith_rows ha.2 hb.2⟩
+
+theorem rows_cancel [Add A] [IsRightCancelAdd A] :
+    ∀ {a b η : List (List A)}, a.length = η.length → b.length = η.length →
+      (∀ s ∈ a, s.length = n) → (∀ s ∈ b, s.length = n) → (∀ s ∈ η, s.length = n) →
+      List.zipWith (List.zipWith (· + ·)) a η = List.zipWith (List.zipWith (· + ·)) b η → a = b
+  | [], [], _, _, _, _, _, _, _ => rfl
+  | [], _ :: _, _, ha, hb, _, _, _, _ => by
+    simp only [List.length_nil, List.length_cons] at ha hb; omega
+  | _ :: _, [], _, ha, hb, _, _, _, _ => by
+    simp only [List.length_nil, List.length_cons] at ha hb; omega
+  | _ :: _, _ :: _, [], ha, _, _, _, _, _ => by simp at ha
+  | x :: a, y :: b, z :: η, ha, hb, hxa, hyb, hzη, h => by
+    simp only [List.zipWith_cons_cons, List.cons.injEq] at h
+    simp only [List.length_cons, add_left_inj] at ha hb
+    rw [row_cancel (by rw [hxa x (by simp), hzη z (by simp)])
+      (by rw [hyb y (by simp), hzη z (by simp)]) h.1,
+      rows_cancel ha hb (fun t ht ↦ hxa t (List.mem_cons_of_mem _ ht))
+        (fun t ht ↦ hyb t (List.mem_cons_of_mem _ ht))
+        (fun t ht ↦ hzη t (List.mem_cons_of_mem _ ht)) h.2]
+
+theorem zipWith_add_right_cancel [Add A] [IsRightCancelAdd A] {a b η : List (List A)}
+    (ha : Shaped m n a) (hb : Shaped m n b) (hη : Shaped m n η)
+    (h : List.zipWith (List.zipWith (· + ·)) a η = List.zipWith (List.zipWith (· + ·)) b η) :
+    a = b :=
+  rows_cancel (ha.1.trans hη.1.symm) (hb.1.trans hη.1.symm) ha.2 hb.2 hη.2 h
+
+end Shaped
+
+namespace Prover.LaneRandomness
+
+variable {A : Type} {level : Level}
+
+theorem WellFormed.add [Add A] {r r' : LaneRandomness A} (h : r.WellFormed level)
+    (h' : r'.WellFormed level) : (r.add r').WellFormed level :=
+  ⟨h.1.zipWith_add h'.1, h.2.zipWith_add h'.2⟩
+
+theorem add_right_cancel [Add A] [IsRightCancelAdd A] {r r' η : LaneRandomness A}
+    (h : r.WellFormed level) (h' : r'.WellFormed level) (hη : η.WellFormed level)
+    (e : r.add η = r'.add η) : r = r' := by
+  obtain ⟨s, t⟩ := r
+  obtain ⟨s', t'⟩ := r'
+  simp only [add, LaneRandomness.mk.injEq] at e
+  simp only [LaneRandomness.mk.injEq]
+  exact ⟨h.1.zipWith_add_right_cancel h'.1 hη.1 e.1, h.2.zipWith_add_right_cancel h'.2 hη.2 e.2⟩
+
+end Prover.LaneRandomness
+
 end LeanPcs
 
 end
