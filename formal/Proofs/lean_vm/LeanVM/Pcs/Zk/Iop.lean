@@ -145,10 +145,12 @@ instance {n : Nat} : Add (ProverInput n) :=
   ⟨fun a b ↦ ⟨a.words + b.words, a.randomness + b.randomness,
     List.zipWith (· + ·) a.coins b.coins⟩⟩
 
-/-- **An input has the lengths of `levels`**: the coins of `commit` those of the first level, the
-coins of `prove` those of the code switches. -/
+/-- **An input has the lengths of `levels`**: the coins of `commit` those of the first level,
+empty if there is no level, and the coins of `prove` those of the code switches. -/
 def ProverInput.WellFormed {n : Nat} (levels : List Level) (input : ProverInput n) : Prop :=
-  (∀ first ∈ levels.head?, input.randomness.WellFormed first) ∧
+  (match levels with
+    | [] => input.randomness.seeds = [] ∧ input.randomness.sigma = []
+    | first :: _ => input.randomness.WellFormed first) ∧
     CoinsWellFormed levels input.coins
 
 /-! ## The honest prover against fixed answers -/

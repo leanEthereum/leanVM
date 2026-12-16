@@ -3,6 +3,7 @@ module
 public import LeanVM.Pcs.Zk.Iop
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Prover.Mle
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The honest prover's transcript is additive in its inputs
@@ -422,6 +423,17 @@ theorem of_flatMap {X : Type} (xs : List X) {f : X → List A} {g : X → List B
   induction xs with
   | nil => exact .nil
   | cons x xs ih => simpa only [List.flatMap_cons] using (h x).append ih
+
+/-- A property of the entries of the first of three related lists, from the relation. -/
+theorem forall_left {P : A → Prop} (h : Forall₃ R l la lb)
+    (hP : ∀ x a b, R x a b → a ∈ la → P x) : ∀ x ∈ l, P x := by
+  induction h with
+  | nil => simp
+  | cons hx _ ih =>
+    intro y hy
+    rcases List.mem_cons.1 hy with rfl | hy
+    · exact hP _ _ _ hx (by simp)
+    · exact ih (fun x a b hR ha ↦ hP x a b hR (by simp [ha])) y hy
 
 /-- Three related lists, each entry with its index. -/
 theorem zipIdx (h : Forall₃ R l la lb) (n : Nat) :
@@ -901,6 +913,130 @@ theorem coins_sum : ∀ (levels : List Level) {a b : List SwitchRandomness},
   | [], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
   | [_], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
 
+/-- **The sum of two levels' coins of the lengths of a level has them.** -/
+theorem _root_.LeanPcs.Prover.LaneRandomness.WellFormed.add [Add A] {level : Level}
+    {a b : LaneRandomness A} (ha : a.WellFormed level) (hb : b.WellFormed level) :
+    (a + b).WellFormed level := by
+  obtain ⟨hs, hσ⟩ := laneRandomness_sum ha hb
+  exact ⟨by rw [Forall₃.length_left hs, ha.1],
+    hs.forall_left fun x y z hx hy ↦ by rw [Forall₃.length_left hx, ha.2.1 y hy],
+    by rw [Forall₃.length_left hσ, ha.2.2.1],
+    hσ.forall_left fun x y z hx hy ↦ by rw [Forall₃.length_left hx, ha.2.2.2 y hy]⟩
+
+/-- **The sum of two code switches' coins of the lengths of a code switch has them.** -/
+theorem _root_.LeanPcs.Prover.SwitchRandomness.WellFormed.add {level next : Level} {last : Bool}
+    {a b : SwitchRandomness} (ha : a.WellFormed level next last)
+    (hb : b.WellFormed level next last) : (a + b).WellFormed level next last := by
+  obtain ⟨hp, -, hg⟩ := switchRandomness_sum ha hb
+  exact ⟨by rw [Forall₃.length_left hp, ha.1], ha.2.1.add hb.2.1,
+    by rw [Forall₃.length_left hg, ha.2.2]⟩
+
+/-- **The sum of two lists of coins of the lengths of the levels has them.** -/
+theorem CoinsWellFormed.add : ∀ (levels : List Level) {a b : List SwitchRandomness},
+    CoinsWellFormed levels a → CoinsWellFormed levels b →
+      CoinsWellFormed levels (List.zipWith (· + ·) a b)
+  | level :: next :: rest, ra :: a, rb :: b, ha, hb =>
+    ⟨ha.1.add hb.1, CoinsWellFormed.add (next :: rest) ha.2 hb.2⟩
+  | _ :: _ :: _, [], _, ha, _ => by simp [CoinsWellFormed] at ha
+  | _ :: _ :: _, _ :: _, [], _, hb => by simp [CoinsWellFormed] at hb
+  | [], [], [], _, _ => trivial
+  | [_], [], [], _, _ => trivial
+  | [], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [_], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
+  | [_], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
+
+/-- **The sum of two inputs of the lengths of the levels has them.** -/
+theorem ProverInput.WellFormed.add {n : Nat} {levels : List Level} {a b : ProverInput n}
+    (ha : a.WellFormed levels) (hb : b.WellFormed levels) : (a + b).WellFormed levels := by
+  refine ⟨?_, CoinsWellFormed.add levels ha.2 hb.2⟩
+  cases levels with
+  | nil =>
+    have h₁ := ha.1
+    have h₂ := hb.1
+    exact ⟨by show List.zipWith _ _ _ = _; rw [h₁.1, h₂.1]; rfl,
+      by show List.zipWith _ _ _ = _; rw [h₁.2, h₂.2]; rfl⟩
+  | cons first rest => exact LaneRandomness.WellFormed.add ha.1 hb.1
+
+/-- In characteristic two, adding a list of the same length twice changes nothing. -/
+theorem zipWith_add_cancel [AddCommGroup A] (h2 : ∀ x : A, x + x = 0) :
+    ∀ {a b : List A}, a.length = b.length →
+      List.zipWith (· + ·) (List.zipWith (· + ·) a b) b = a
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | x :: a, y :: b, h => by
+    simp only [List.zipWith_cons_cons, add_assoc, h2, add_zero, List.cons.injEq, true_and]
+    exact zipWith_add_cancel h2 (by simpa using h)
+
+/-- In characteristic two, adding rows of the same lengths twice changes nothing. -/
+theorem zipWith_zipWith_add_cancel [AddCommGroup A] (h2 : ∀ x : A, x + x = 0) {n : Nat} :
+    ∀ {a b : List (List A)}, a.length = b.length → (∀ row ∈ a, row.length = n) →
+      (∀ row ∈ b, row.length = n) →
+      List.zipWith (List.zipWith (· + ·)) (List.zipWith (List.zipWith (· + ·)) a b) b = a
+  | [], [], _, _, _ => rfl
+  | [], _ :: _, h, _, _ => by simp at h
+  | _ :: _, [], h, _, _ => by simp at h
+  | x :: a, y :: b, h, ha, hb => by
+    simp only [List.zipWith_cons_cons, List.cons.injEq]
+    exact ⟨zipWith_add_cancel h2 (by rw [ha x (by simp), hb y (by simp)]),
+      zipWith_zipWith_add_cancel h2 (by simpa using h) (fun row hrow ↦ ha row (by simp [hrow]))
+        fun row hrow ↦ hb row (by simp [hrow])⟩
+
+/-- **Adding a level's coins twice changes nothing**, in characteristic two. -/
+theorem laneRandomness_add_cancel [AddCommGroup A] (h2 : ∀ x : A, x + x = 0) {level : Level}
+    {a b : LaneRandomness A} (ha : a.WellFormed level) (hb : b.WellFormed level) :
+    a + b + b = a := by
+  obtain ⟨seeds, sigma⟩ := a
+  show LaneRandomness.mk _ _ = _
+  congr 1
+  · exact zipWith_zipWith_add_cancel h2 (by rw [ha.1, hb.1]) ha.2.1 hb.2.1
+  · exact zipWith_zipWith_add_cancel h2 (by rw [ha.2.2.1, hb.2.2.1]) ha.2.2.2 hb.2.2.2
+
+/-- **Adding a code switch's coins twice changes nothing.** -/
+theorem switchRandomness_add_cancel {level next : Level} {last : Bool} {a b : SwitchRandomness}
+    (ha : a.WellFormed level next last) (hb : b.WellFormed level next last) : a + b + b = a := by
+  obtain ⟨pad, nextRandomness, baseCaseMask⟩ := a
+  show SwitchRandomness.mk _ _ _ = _
+  congr 1
+  · exact zipWith_add_cancel CharTwo.add_self_eq_zero (by rw [ha.1, hb.1])
+  · exact laneRandomness_add_cancel CharTwo.add_self_eq_zero ha.2.1 hb.2.1
+  · exact zipWith_add_cancel CharTwo.add_self_eq_zero (by rw [ha.2.2, hb.2.2])
+
+/-- **Adding a list of coins twice changes nothing.** -/
+theorem coins_add_cancel : ∀ (levels : List Level) {a b : List SwitchRandomness},
+    CoinsWellFormed levels a → CoinsWellFormed levels b →
+      List.zipWith (· + ·) (List.zipWith (· + ·) a b) b = a
+  | level :: next :: rest, ra :: a, rb :: b, ha, hb => by
+    simp only [List.zipWith_cons_cons, List.cons.injEq]
+    exact ⟨switchRandomness_add_cancel ha.1 hb.1, coins_add_cancel (next :: rest) ha.2 hb.2⟩
+  | _ :: _ :: _, [], _, ha, _ => by simp [CoinsWellFormed] at ha
+  | _ :: _ :: _, _ :: _, [], _, hb => by simp [CoinsWellFormed] at hb
+  | [], [], [], _, _ => rfl
+  | [_], [], [], _, _ => rfl
+  | [], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [_], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
+  | [_], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
+
+/-- **Adding an input twice changes nothing**: on the inputs of the lengths of the levels, the
+sum with one of them is an involution. -/
+theorem ProverInput.add_cancel {n : Nat} {levels : List Level} {a b : ProverInput n}
+    (ha : a.WellFormed levels) (hb : b.WellFormed levels) : a + b + b = a := by
+  obtain ⟨words, randomness, coins⟩ := a
+  show ProverInput.mk _ _ _ = _
+  congr 1
+  · refine Vector.ext fun i hi ↦ ?_
+    show (words + b.words + b.words)[i] = words[i]
+    rw [Vector.getElem_add, Vector.getElem_add, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+  · cases levels with
+    | nil =>
+      obtain ⟨seeds, sigma⟩ := randomness
+      obtain ⟨rfl, rfl⟩ : seeds = [] ∧ sigma = [] := ha.1
+      rfl
+    | cons first rest => exact laneRandomness_add_cancel CharTwo.add_self_eq_zero ha.1 hb.1
+  · exact coins_add_cancel levels ha.2 hb.2
+
 /-- **The run on a sum of inputs is the sum of the runs**, message by message and matrix by
 matrix, for inputs of the lengths of the levels. -/
 theorem iopRun_sum {n : Nat} (levels : List Level) (claims : List (List E × E))
@@ -911,8 +1047,7 @@ theorem iopRun_sum {n : Nat} (levels : List Level) (claims : List (List E × E))
   cases levels with
   | nil => exact ⟨.nil, rfl, rfl, rfl, rfl, .nil⟩
   | cons first rest =>
-    have hl := levelLanes_sum first (words_sum a.words b.words)
-      (laneRandomness_sum (ha.1 first rfl) (hb.1 first rfl))
+    have hl := levelLanes_sum first (words_sum a.words b.words) (laneRandomness_sum ha.1 hb.1)
     exact whirLevels_sum (first :: rest) (coins_sum (first :: rest) ha.2 hb.2)
       (hl.map fun _ _ _ h ↦ Forall₃.map h fun _ _ _ hx ↦ by rw [hx, ofK_add]) .nil _
       ⟨.cons (encodeFirst_sum first hl) .nil, rfl, rfl, rfl, rfl, .nil⟩
