@@ -10,6 +10,7 @@ The end statement on leanPCS's verifier (`Spec/Schemes/LeanPcsVerifier.lean`) in
 random-permutation model (`Probability.lean`), `LeanPcs.Extraction`. It depends on no honest
 prover: completeness is `LeanPcsCompleteness.lean`.
 
+The rate exponent is fixed before the game, as the claim's bytes do not hold it (`verifyBytesWith`).
 An adversary commits, then opens its commitment at a point it chooses afterwards. A straight-line
 extractor reads the commitment and the queries the adversary asked before committing, and outputs
 words. Except with the bound's probability, every opening the verifier accepts is a claim that holds
@@ -25,12 +26,12 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-- **An adversary's commitment**: a shape and a commitment, and its opening phase, a computation of
-the model that outputs a claim on the commitment and a proof. -/
+/-- **An adversary's commitment**: the number of variables `n` and a commitment, and its opening
+phase, a computation of the model that outputs a claim on the commitment and a proof. -/
 structure CommitmentAndOpening where
-  shape : Shape
+  n : Nat
   commitment : Commitment
-  opening : Rpm.Comp (PcsClaim shape.n × Proof)
+  opening : Rpm.Comp (PcsClaim n × Proof)
 
 /-- **An adversary against extraction**: a computation of the model (coins, `π` and `π⁻¹`) that
 commits, its output the commitment and the opening phase. -/
@@ -54,14 +55,17 @@ structure ExtractionOutcome where
   /-- The verifier accepted the opening. -/
   accepted : Bool
 
-/-- **The extraction experiment**: the adversary until it commits, each of its queries recorded
-(`Rpm.recordQuery`) from an empty log; then its opening phase; then the verifier over `π`
-(`Rpm.queryPermutation`) on the opening. -/
-def extractionExperiment (adversary : ExtractionAdversary) : Rpm.Comp ExtractionOutcome := do
+/-- **The extraction experiment** at the rate exponent `logInvRate`: the adversary until it commits,
+each of its queries recorded (`Rpm.recordQuery`) from an empty log; then its opening phase; then
+the verifier over `π` (`Rpm.queryPermutation`) on the opening, at the shape of the adversary's `n`
+and `logInvRate`. -/
+def extractionExperiment (logInvRate : Nat) (adversary : ExtractionAdversary) :
+    Rpm.Comp ExtractionOutcome := do
   let (output, commitLog) ← (adversary.interp Rpm.recordQuery).run []
   let (claim, proof) ← output.opening
-  let accepted ← verifyWith Rpm.queryPermutation output.shape output.commitment claim proof
-  return ⟨output.shape, output.commitment, commitLog, claim, proof, accepted⟩
+  let shape : Shape := ⟨output.n, logInvRate⟩
+  let accepted ← verifyWith Rpm.queryPermutation shape output.commitment claim proof
+  return ⟨shape, output.commitment, commitLog, claim, proof, accepted⟩
 
 /-- **A straight-line extractor**: from a shape, a commitment and the queries asked before it was
 output (`Rpm.Log`), the `2^n` committed words, or none. It reads neither the claim nor the proof,
@@ -82,13 +86,13 @@ and each of the at most `2^15` of the verifier, and a quadratic term:
 def extractionBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 15) / 2 ^ 128 + ((Q : Rat) + 2 ^ 15) ^ 2 / 2 ^ 255
 
-/-- **Extraction in the random-permutation model**, for the extractor `extractor`: an adversary of
-at most `Q` calls of `π` and `π⁻¹` on every path (`ExtractionAdversary.CallsAtMost`, its coins
-free) breaks extraction, against the lazily sampled permutation, with probability at most
-`extractionBound Q`. -/
+/-- **Extraction in the random-permutation model**, for the extractor `extractor`: at every rate
+exponent, an adversary of at most `Q` calls of `π` and `π⁻¹` on every path
+(`ExtractionAdversary.CallsAtMost`, its coins free) breaks extraction, against the lazily sampled
+permutation, with probability at most `extractionBound Q`. -/
 def Extraction (extractor : CommitmentExtractor) : Prop :=
-  ∀ (adversary : ExtractionAdversary) (Q : Nat), adversary.CallsAtMost Q →
-    Rpm.Pr (Rpm.run (extractionExperiment adversary)) (BreaksExtraction extractor) ≤
+  ∀ (logInvRate : Nat) (adversary : ExtractionAdversary) (Q : Nat), adversary.CallsAtMost Q →
+    Rpm.Pr (Rpm.run (extractionExperiment logInvRate adversary)) (BreaksExtraction extractor) ≤
       extractionBound Q
 
 end LeanPcs
