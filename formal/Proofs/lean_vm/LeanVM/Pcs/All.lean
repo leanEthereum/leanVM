@@ -80,6 +80,11 @@ public import LeanVM.Pcs.Zk.Steps.FixedAnswer
 public import LeanVM.Pcs.Zk.Steps.Follows
 public import LeanVM.Pcs.Zk.Steps.History
 public import LeanVM.Pcs.Zk.Steps.HistoryWhir
+public import LeanVM.Pcs.Zk.Steps.MerkleCoupled
+public import LeanVM.Pcs.Zk.Steps.MerkleFollows
+public import LeanVM.Pcs.Zk.Steps.MerkleRel
+public import LeanVM.Pcs.Zk.Steps.MerkleUntilBad
+public import LeanVM.Pcs.Zk.Steps.MerkleWalk
 public import LeanVM.Pcs.Zk.Steps.Padding
 public import LeanVM.Pcs.Zk.Steps.Shift
 public import LeanVM.Pcs.Zk.Steps.WordsUntilBad
