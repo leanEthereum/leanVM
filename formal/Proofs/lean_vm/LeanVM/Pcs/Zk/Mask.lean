@@ -1135,11 +1135,11 @@ private theorem sumE_selectorPoint (k u : ℕ) (hu : u < 2 ^ k) :
 private theorem generators_take_length (h : ℕ) (hh : h ≤ 3) : (generators.take h).length = h := by
   simp [generators]; omega
 
-private theorem maskWeight_getD (h : ℕ) (hh : h ≤ 3) (s : E) (c : ℕ) (hc : c < h) :
-    (maskWeight (2 * h) s).getD c 0 = generators.getD c 0 ∧
-      (maskWeight (2 * h) s).getD (h + c) 0 = generators.getD c 0 * s := by
-  have hl := generators_take_length h hh
-  rw [maskWeight, show 2 * h / 2 = h by omega]
+private theorem maskWeight_getD (p : ℕ) (hp : p = 2 ∨ p = 6) (s : E) (c : ℕ) (hc : c < p / 2) :
+    (maskWeight p s).getD c 0 = generators.getD c 0 ∧
+      (maskWeight p s).getD (p / 2 + c) 0 = generators.getD c 0 * s := by
+  have hl := generators_take_length (p / 2) (by omega)
+  rw [maskWeight]
   constructor
   · rw [List.getD_append _ _ _ _ (by omega), List.getD_eq_getElem?_getD, List.getElem?_take,
       ite_eq_left hc, ← List.getD_eq_getElem?_getD]
@@ -1148,11 +1148,212 @@ private theorem maskWeight_getD (h : ℕ) (hh : h ≤ 3) (s : E) (c : ℕ) (hc :
       List.getD_eq_getElem?_getD]
     cases generators[c]? <;> simp
 
-private theorem length_maskWeight (h : ℕ) (hh : h ≤ 3) (s : E) :
-    (maskWeight (2 * h) s).length = 2 * h := by
-  rw [maskWeight, show 2 * h / 2 = h by omega, List.length_append, List.length_map,
-    generators_take_length h hh]
-  ring
+private theorem length_maskWeight (p : ℕ) (hp : p = 2 ∨ p = 6) (s : E) :
+    (maskWeight p s).length = p := by
+  rw [maskWeight, List.length_append, List.length_map, generators_take_length _ (by omega)]
+  omega
+
+/-! ## The messages of a level's rounds -/
+
+private theorem getD_zipWith_fun (f : E → E → E) (hf : f 0 0 = 0) (a b : List E)
+    (h : a.length = b.length) (c : ℕ) :
+    (List.zipWith f a b).getD c 0 = f (a.getD c 0) (b.getD c 0) := by
+  induction a generalizing b c with
+  | nil => cases b <;> simp_all
+  | cons x a ih =>
+    cases b with
+    | nil => simp at h
+    | cons y b =>
+      cases c with
+      | zero => simp
+      | succ c =>
+        rw [List.zipWith_cons_cons, List.getD_cons_succ, List.getD_cons_succ, List.getD_cons_succ,
+          ih b (by simpa using h) c]
+
+private theorem getD_map_zipIdx (l : List (List E)) (F : List E × ℕ → List E) (u : ℕ)
+    (hu : u < l.length) : (l.zipIdx.map F).getD u [] = F (l.getD u [], u) := by
+  rw [List.getD_eq_getElem _ _ (by simpa using hu), List.getElem_map, List.getElem_zipIdx,
+    List.getD_eq_getElem _ _ hu, zero_add]
+
+private theorem map_zipIdx_eq (l : List (List E)) (F : List E × ℕ → E) :
+    l.zipIdx.map F = (List.range l.length).map fun u ↦ F (l.getD u [], u) := by
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  rw [List.getElem_map, List.getElem_map, List.getElem_zipIdx, List.getElem_range,
+    List.getD_eq_getElem _ _ (by simpa using h1), zero_add]
+
+private theorem sumcheckRounds_unfold (level : Level) (lanes : List (List E))
+    (weightsOf : E → List (List E)) (epsilon : E) (alphas : List E) :
+    sendsWith (Prover.sumcheckRounds level lanes weightsOf) (epsilon :: alphas) =
+      sumE (lanes.zipIdx.map fun (lane, u) ↦ dot (laneMaskWeight level u)
+        ((lane.drop (2 ^ level.mainVars + level.seedLen)).take level.maskLen)) ::
+      sendsWith (foldRoundsA level.fold
+        (cellMajor ((weightsOf epsilon).zipIdx.map fun (weight, u) ↦
+          List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
+            (List.replicate (2 ^ level.mainVars + level.seedLen) 0 ++ laneMaskWeight level u ++
+              List.replicate level.auxLen 0)))
+        (cellMajor lanes)) alphas := rfl
+
+/-- The mask weight on cell `e` of lane `u`, zero from `2^k` on. -/
+private def maskCellWeight (level : Level) (e u : ℕ) : E :=
+  if u < 2 ^ level.fold then
+    (List.replicate (2 ^ level.mainVars + level.seedLen) 0 ++ laneMaskWeight level u ++
+      List.replicate level.auxLen 0).getD e 0
+  else 0
+
+private theorem maskCellWeight_other (level : Level) (h : level.maskLen = 2 ∨ level.maskLen = 6)
+    (e : ℕ) (he : e < 2 ^ level.mainVars + level.seedLen ∨
+      2 ^ level.mainVars + level.seedLen + level.maskLen ≤ e) :
+    maskCellWeight level e = fun _ ↦ 0 := by
+  funext u
+  unfold maskCellWeight
+  split_ifs with hu
+  · have hl : (laneMaskWeight level u).length = level.maskLen := by
+      rw [laneMaskWeight, length_maskWeight _ h]
+    rw [getD_three, List.length_replicate, hl]
+    split_ifs with h1 h2
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]; split_ifs; rfl
+    · exact absurd h2 (by omega)
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]; split_ifs <;> rfl
+  · rfl
+
+private theorem maskCellWeight_const (level : Level) (h : level.maskLen = 2 ∨ level.maskLen = 6)
+    (x : ℕ) (hx : x < level.maskLen / 2) :
+    maskCellWeight level (2 ^ level.mainVars + level.seedLen + x) =
+      constTable level.fold (generators.getD x 0) := by
+  funext u
+  unfold maskCellWeight constTable
+  split_ifs with hu
+  · have hw := maskWeight_getD level.maskLen h (sumE (selectorPoint u level.fold)) x hx
+    rw [laneMaskWeight, List.append_assoc,
+      List.getD_append_right _ _ _ _ (by simp), List.length_replicate, Nat.add_sub_cancel_left,
+      List.getD_append _ _ _ _ (by rw [length_maskWeight _ h]; omega), hw.1]
+  · rfl
+
+private theorem maskCellWeight_parity (level : Level) (h : level.maskLen = 2 ∨ level.maskLen = 6)
+    (x : ℕ) (hx : x < level.maskLen / 2) :
+    maskCellWeight level (2 ^ level.mainVars + level.seedLen + (level.maskLen / 2 + x)) =
+      fun u ↦ generators.getD x 0 * parityTable level.fold 0 u := by
+  funext u
+  unfold maskCellWeight
+  split_ifs with hu
+  · have hw := maskWeight_getD level.maskLen h (sumE (selectorPoint u level.fold)) x hx
+    rw [laneMaskWeight, List.append_assoc,
+      List.getD_append_right _ _ _ _ (by simp), List.length_replicate, Nat.add_sub_cancel_left,
+      List.getD_append _ _ _ _ (by rw [length_maskWeight _ h]; omega), hw.2,
+      sumE_selectorPoint _ _ hu]
+  · rw [parityTable, ite_eq_right hu, mul_zero]
+
+/-- **The messages of a level's rounds** on the lanes with the mask coefficients `σ`: the mask sum,
+then the rounds, the claim weights' part `ε` times the rounds of the weights on the lanes with
+`σ = 0`, the masks' part `Φ_α`'s. -/
+private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ level.maskLen = 6)
+    (message : Array E) (seeds sigma : List (List E)) (hseeds : SeedShape level seeds)
+    (hsigma : SigmaShape level sigma) (claimWeight : E → List E) (epsilon : E) (alphas : List E)
+    (halphas : alphas.length = level.fold) :
+    sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, sigma⟩)
+        fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas) =
+      maskSum level.fold (sigmaCombo (level.maskLen / 2) sigma 0)
+          (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) ::
+        pairs level.fold fun m c ↦
+          epsilon * roundValue level.laneLen level.fold (alphas.getD · 0)
+            (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
+            (flat level.fold (laneCell level message seeds (zeroSigma level))) m c +
+          maskRound level.fold (alphas.getD · 0) (sigmaCombo (level.maskLen / 2) sigma 0)
+            (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) m c := by
+  rw [sumcheckRounds_unfold]
+  have hh3 : level.maskLen / 2 ≤ 3 := by omega
+  have hp : level.maskLen = 2 * (level.maskLen / 2) := by omega
+  have hL : level.laneLen = 2 ^ level.mainVars + level.seedLen +
+      (level.maskLen / 2 + level.maskLen / 2) + level.auxLen := by
+    simp only [Level.laneLen, Level.seedMaskAuxLen, Level.seedMaskLen]; omega
+  have hzero : SigmaShape level (zeroSigma (A := E) level) :=
+    ⟨by simp [zeroSigma], fun s hs ↦ by
+      simp only [zeroSigma, List.mem_replicate] at hs; rw [hs.2, List.length_replicate]⟩
+  have hLWlen : (laneWeights level (claimWeight epsilon)).length = 2 ^ level.fold :=
+    laneWeights_length _ _
+  have hLWl : ∀ u < 2 ^ level.fold,
+      ((laneWeights level (claimWeight epsilon)).getD u []).length = level.laneLen := by
+    intro u hu
+    rw [List.getD_eq_getElem _ _ (by rw [hLWlen]; exact hu)]
+    exact laneWeights_lane_length _ _ _ (List.getElem_mem _)
+  have hpad : ∀ u, (List.replicate (2 ^ level.mainVars + level.seedLen) 0 ++
+      laneMaskWeight level u ++ List.replicate level.auxLen 0).length = level.laneLen := by
+    intro u
+    rw [List.length_append, List.length_append, List.length_replicate, List.length_replicate,
+      laneMaskWeight, length_maskWeight _ hmask, hL]
+    omega
+  generalize hW : (laneWeights level (claimWeight epsilon)).zipIdx.map (fun (weight, u) ↦
+    List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
+      (List.replicate (2 ^ level.mainVars + level.seedLen) 0 ++ laneMaskWeight level u ++
+        List.replicate level.auxLen 0)) = Wts
+  have hWlane : ∀ u < 2 ^ level.fold, Wts.getD u [] = List.zipWith
+      (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry)
+      ((laneWeights level (claimWeight epsilon)).getD u [])
+      (List.replicate (2 ^ level.mainVars + level.seedLen) 0 ++ laneMaskWeight level u ++
+        List.replicate level.auxLen 0) :=
+    fun u hu ↦ by rw [← hW, getD_map_zipIdx _ _ u (by rw [hLWlen]; exact hu)]
+  have hWtslen : Wts.length = 2 ^ level.fold := by rw [← hW]; simp [hLWlen]
+  have hWtsl : ∀ l ∈ Wts, l.length = level.laneLen := by
+    intro l hl
+    obtain ⟨u, hu, rfl⟩ := List.getElem_of_mem hl
+    rw [← List.getD_eq_getElem Wts [] hu, hWlane u (by omega), List.length_zipWith,
+      hLWl u (by omega), hpad, min_self]
+  have hWentry : ∀ e u, (Wts.getD u []).getD e 0 =
+      epsilon * ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0 +
+        maskCellWeight level e u := by
+    intro e u
+    by_cases hu : u < 2 ^ level.fold
+    · rw [hWlane u hu, getD_zipWith_fun _ (by simp) _ _ (by rw [hLWl u hu, hpad]),
+        maskCellWeight, ite_eq_left hu]
+    · rw [List.getD_eq_default Wts [] (by omega),
+        List.getD_eq_default (laneWeights level (claimWeight epsilon)) [] (by omega),
+        maskCellWeight, ite_eq_right hu]
+      simp
+  have hcW := cellMajor_spec level.fold level.laneLen Wts hWtslen hWtsl
+  have hcP := cellMajor_spec level.fold level.laneLen _ (length_levelLanes level message seeds sigma)
+    (levelLanes_lane_length level message seeds sigma hseeds hsigma)
+  rw [sendsWith_foldRoundsA level.laneLen level.fold _ _ hcW.1 hcP.1 alphas halphas, hcW.2, hcP.2]
+  have hflat : (flat level.fold fun e u ↦ (Wts.getD u []).getD e 0) = fun i ↦
+      epsilon * flat level.fold
+        (fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0) i +
+      flat level.fold (maskCellWeight level) i := by
+    funext i; simp only [flat, hWentry]
+  rw [hflat]
+  refine congrArg₂ List.cons ?_ (pairs_congr _ _ _ fun m hm c ↦ ?_)
+  · sorry
+  · rw [roundValue_linear]
+    have hWpart : roundValue level.laneLen level.fold (alphas.getD · 0)
+        (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
+        (flat level.fold (laneCell level message seeds sigma)) m c =
+      roundValue level.laneLen level.fold (alphas.getD · 0)
+        (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
+        (flat level.fold (laneCell level message seeds (zeroSigma level))) m c := by
+      rw [roundValue_flat _ _ _ _ _ m hm, roundValue_flat _ _ _ _ _ m hm]
+      refine Finset.sum_congr rfl fun e _ ↦ ?_
+      by_cases he : 2 ^ level.mainVars + level.seedLen ≤ e ∧
+          e < 2 ^ level.mainVars + level.seedLen + level.maskLen
+      · obtain ⟨c', rfl⟩ : ∃ c', e = 2 ^ level.mainVars + level.seedLen + c' :=
+          ⟨e - (2 ^ level.mainVars + level.seedLen), by omega⟩
+        have hz : (fun u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD
+            (2 ^ level.mainVars + level.seedLen + c') 0) = fun _ ↦ 0 :=
+          funext (laneWeights_mask level _ c' (by omega))
+        simp only [hz, roundValue_zero]
+      · rw [laneCell_other level message seeds sigma (zeroSigma level) hseeds hsigma hzero e
+          (by omega)]
+    have hMpart : roundValue level.laneLen level.fold (alphas.getD · 0)
+        (flat level.fold (maskCellWeight level)) (flat level.fold (laneCell level message seeds sigma))
+          m c =
+        maskRound level.fold (alphas.getD · 0) (sigmaCombo (level.maskLen / 2) sigma 0)
+          (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) m c := by
+      sorry
+    change epsilon * roundValue level.laneLen level.fold (alphas.getD · 0)
+        (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
+        (flat level.fold (laneCell level message seeds sigma)) m c +
+      roundValue level.laneLen level.fold (alphas.getD · 0)
+        (flat level.fold (maskCellWeight level)) (flat level.fold (laneCell level message seeds sigma))
+          m c = _
+    rw [hWpart, hMpart]
 
 /-- With two mask cells, the masks' part is `Φ_α` of `σ_t = (a_t, b_t)`. -/
 theorem maskMessages_two (level : Level) (h : level.maskLen = 2) (alphas : List E)
