@@ -150,6 +150,130 @@ noncomputable def trim : (Transcript Q A → Prop) → Free Q A α → Free Q A 
   | bad, .query q k =>
     if bad [] then .pure none else .query q fun r ↦ trim (fun τ ↦ bad (⟨q, r⟩ :: τ)) (k r)
 
+theorem everBad_nil_iff {bad : Transcript Q A → Prop} : EverBad bad [] ↔ bad [] :=
+  ⟨fun ⟨_, h₁, h₂⟩ ↦ List.prefix_nil.mp h₁ ▸ h₂, fun h ↦ ⟨[], List.nil_prefix, h⟩⟩
+
+theorem everBad_cons_iff {bad : Transcript Q A → Prop} {x : (q : Q) × A q}
+    {τ : Transcript Q A} :
+    EverBad bad (x :: τ) ↔ bad [] ∨ EverBad (fun τ' ↦ bad (x :: τ')) τ := by
+  refine ⟨fun ⟨τ', h₁, h₂⟩ ↦ ?_, fun h ↦ ?_⟩
+  · rcases List.prefix_cons_iff.mp h₁ with rfl | ⟨t, rfl, ht⟩
+    · exact .inl h₂
+    · exact .inr ⟨t, ht, h₂⟩
+  · rcases h with h | ⟨t, ht, h⟩
+    · exact ⟨[], List.nil_prefix, h⟩
+    · exact ⟨x :: t, List.cons_prefix_cons.mpr ⟨rfl, ht⟩, h⟩
+
+theorem trim_of_bad {bad : Transcript Q A → Prop} (h : bad []) (c : Free Q A α) :
+    c.trim bad = .pure none := by
+  cases c <;> simp only [trim, h, ↓reduceIte]
+
+theorem trim_pure {bad : Transcript Q A → Prop} (h : ¬bad []) (a : α) :
+    (Free.pure a : Free Q A α).trim bad = .pure (some a) := by
+  simp only [trim, h, ↓reduceIte]
+
+theorem trim_query {bad : Transcript Q A → Prop} (h : ¬bad []) (q : Q) (k : A q → Free Q A α) :
+    (Free.query q k).trim bad = .query q fun r ↦ (k r).trim fun τ ↦ bad (⟨q, r⟩ :: τ) := by
+  simp only [trim, h, ↓reduceIte]
+
+/-- **A history is bad for the first time**: it is bad and none of its other prefixes is. -/
+def FirstBad (bad : Transcript Q A → Prop) (τ : Transcript Q A) : Prop :=
+  bad τ ∧ ∀ τ', τ' <+: τ → bad τ' → τ' = τ
+
+theorem firstBad_nil_iff {bad : Transcript Q A → Prop} : FirstBad bad [] ↔ bad [] :=
+  ⟨And.left, fun h ↦ ⟨h, fun _ h' _ ↦ List.prefix_nil.mp h'⟩⟩
+
+theorem firstBad_of_bad_nil {bad : Transcript Q A → Prop} (h : bad []) {τ : Transcript Q A} :
+    FirstBad bad τ ↔ τ = [] :=
+  ⟨fun h' ↦ (h'.2 [] List.nil_prefix h).symm, fun h' ↦ h' ▸ firstBad_nil_iff.mpr h⟩
+
+theorem firstBad_cons_iff {bad : Transcript Q A → Prop} {x : (q : Q) × A q}
+    {τ : Transcript Q A} :
+    FirstBad bad (x :: τ) ↔ ¬bad [] ∧ FirstBad (fun τ' ↦ bad (x :: τ')) τ := by
+  refine ⟨fun ⟨h₁, h₂⟩ ↦ ⟨fun h ↦ List.cons_ne_nil _ _ (h₂ [] List.nil_prefix h).symm, h₁,
+    fun τ' hτ' hb ↦ List.tail_eq_of_cons_eq (h₂ (x :: τ') (List.cons_prefix_cons.mpr ⟨rfl, hτ'⟩) hb)⟩,
+    fun ⟨h₀, h₁, h₂⟩ ↦ ⟨h₁, fun τ' hτ' hb ↦ ?_⟩⟩
+  rcases List.prefix_cons_iff.mp hτ' with rfl | ⟨t, rfl, ht⟩
+  · exact absurd hb h₀
+  · rw [h₂ t ht hb]
+
+/-- The cut computation follows a transcript to a result of the computation exactly when the
+computation does and the transcript never turns bad. -/
+theorem follows_trim_some_iff {bad : Transcript Q A → Prop} {c : Free Q A α}
+    {τ : Transcript Q A} {a : α} :
+    (c.trim bad).Follows τ (some a) ↔ c.Follows τ a ∧ ¬EverBad bad τ := by
+  induction c generalizing bad τ with
+  | pure a' =>
+    by_cases hb : bad []
+    · rw [trim_of_bad hb, follows_pure_iff]
+      exact ⟨fun h ↦ (nomatch h.2), fun h ↦ absurd ⟨[], List.nil_prefix, hb⟩ h.2⟩
+    · rw [trim_pure hb, follows_pure_iff, follows_pure_iff, Option.some.injEq]
+      exact ⟨fun h ↦ ⟨h, h.1 ▸ mt everBad_nil_iff.mp hb⟩, And.left⟩
+  | query q k ih =>
+    by_cases hb : bad []
+    · rw [trim_of_bad hb, follows_pure_iff]
+      exact ⟨fun h ↦ (nomatch h.2), fun h ↦ absurd ⟨[], List.nil_prefix, hb⟩ h.2⟩
+    · rw [trim_query hb]
+      cases τ with
+      | nil => exact ⟨fun h ↦ absurd h not_follows_query_nil, fun h ↦ absurd h.1 not_follows_query_nil⟩
+      | cons x τ =>
+        obtain ⟨q', r⟩ := x
+        by_cases hq : q' = q
+        · subst hq
+          rw [follows_query_cons_self_iff, follows_query_cons_self_iff, ih, everBad_cons_iff,
+            or_iff_right hb]
+        · exact ⟨fun h ↦ absurd h (not_follows_query_cons_of_ne hq),
+            fun h ↦ absurd h.1 (not_follows_query_cons_of_ne hq)⟩
+
+/-- The cut computation follows a transcript to `none` exactly when the transcript is bad for the
+first time and the computation can be answered along it. -/
+theorem follows_trim_none_iff {bad : Transcript Q A → Prop} {c : Free Q A α}
+    {τ : Transcript Q A} :
+    (c.trim bad).Follows τ none ↔ FirstBad bad τ ∧ ∃ c', c.After τ c' := by
+  induction c generalizing bad τ with
+  | pure a =>
+    by_cases hb : bad []
+    · rw [trim_of_bad hb, follows_pure_iff, firstBad_of_bad_nil hb]
+      constructor
+      · rintro ⟨rfl, -⟩
+        exact ⟨rfl, _, .nil _⟩
+      · exact fun h ↦ ⟨h.1, rfl⟩
+    · rw [trim_pure hb, follows_pure_iff]
+      refine ⟨fun h ↦ (nomatch h.2), fun ⟨h₁, _, h₂⟩ ↦ ?_⟩
+      rw [(after_pure_iff.mp h₂).1] at h₁
+      exact absurd (firstBad_nil_iff.mp h₁) hb
+  | query q k ih =>
+    by_cases hb : bad []
+    · rw [trim_of_bad hb, follows_pure_iff, firstBad_of_bad_nil hb]
+      constructor
+      · rintro ⟨rfl, -⟩
+        exact ⟨rfl, _, .nil _⟩
+      · exact fun h ↦ ⟨h.1, rfl⟩
+    · rw [trim_query hb]
+      cases τ with
+      | nil =>
+        exact ⟨fun h ↦ absurd h not_follows_query_nil, fun h ↦ absurd (firstBad_nil_iff.mp h.1) hb⟩
+      | cons x τ =>
+        obtain ⟨q', r⟩ := x
+        by_cases hq : q' = q
+        · subst hq
+          simp only [follows_query_cons_self_iff, ih, firstBad_cons_iff, hb, not_false_eq_true,
+            true_and, after_query_cons_self_iff]
+        · exact ⟨fun h ↦ absurd h (not_follows_query_cons_of_ne hq),
+            fun ⟨_, _, h⟩ ↦ absurd h (not_after_query_cons_of_ne hq)⟩
+
+/-- A computation can be answered along a history and one more step exactly when it reaches the
+move of that step after the history. -/
+theorem exists_after_concat_iff {c : Free Q A α} {τ : Transcript Q A} {x : (q : Q) × A q} :
+    (∃ c', c.After (τ ++ [x]) c') ↔ c.Reaches τ x.1 := by
+  refine ⟨fun ⟨c', h⟩ ↦ ?_, fun ⟨k, h⟩ ↦ ⟨k x.2, after_append_iff.mpr ⟨_, h, .cons (.nil _)⟩⟩⟩
+  obtain ⟨c₁, h₁, h₂⟩ := after_append_iff.mp h
+  cases c₁ with
+  | pure a => exact absurd (after_pure_iff.mp h₂).1 (List.cons_ne_nil _ _)
+  | query q k =>
+    obtain ⟨r, rfl, _⟩ := after_query_cons_iff.mp h₂
+    exact ⟨k, h₁⟩
+
 /-! ## Deterministic answerers -/
 
 /-- **A deterministic answerer**: the answer to a move, from the transcript before it. -/
@@ -313,6 +437,71 @@ theorem prEvent_runTrace_eq (c : Free Q A α) (s : σ) (T : Trace Q A σ) (a : �
         exact prEvent_eq_zero_of_forall_not _ _ fun y h ↦
           hq (Sigma.mk.inj (List.head_eq_of_cons_eq (Prod.ext_iff.mp h).1)).1.symm
 
+open Classical in
+/-- **A run with its trace, cut at a bad history**: the result and the final state of the run
+from `s`, or `none` if its history turned bad. -/
+noncomputable def Trace.cut (bad : Transcript Q A → Prop) (s : σ) (y : Trace Q A σ × α) :
+    Option (α × σ) :=
+  if EverBad bad (Trace.transcript y.1) then none else some (y.2, Trace.finalState s y.1)
+
+@[simp] theorem Trace.cut_eq_none_iff {bad : Transcript Q A → Prop} {s : σ}
+    {y : Trace Q A σ × α} : Trace.cut bad s y = none ↔ EverBad bad (Trace.transcript y.1) := by
+  by_cases h : EverBad bad (Trace.transcript y.1) <;> simp [Trace.cut, h]
+
+theorem Trace.cut_of_everBad {bad : Transcript Q A → Prop} {s : σ} {y : Trace Q A σ × α}
+    (h : EverBad bad (Trace.transcript y.1)) : Trace.cut bad s y = none :=
+  Trace.cut_eq_none_iff.mpr h
+
+theorem Trace.cut_of_not_everBad {bad : Transcript Q A → Prop} {s : σ} {y : Trace Q A σ × α}
+    (h : ¬EverBad bad (Trace.transcript y.1)) :
+    Trace.cut bad s y = some (y.2, Trace.finalState s y.1) := by
+  simp [Trace.cut, h]
+
+/-- **The run cut at a bad history**: the result and the final state of the run from `s`, or
+`none` if its history turned bad. -/
+noncomputable def runCut (bad : Transcript Q A → Prop) (c : Free Q A α) (s : σ) :
+    ProbComp (Option (α × σ)) :=
+  Trace.cut bad s <$> c.runTrace env s
+
+/-- **The cut computation's run is the run cut at a bad history**, the final state forgotten
+where the history turned bad: stopping at the first bad history, or running on and erasing the
+outcome, give the same law. -/
+theorem map_run_trim_evalDistEq (bad : Transcript Q A → Prop) (c : Free Q A α) (s : σ) :
+    (fun z ↦ z.1.map (·, z.2)) <$> ((c.trim bad).interp env).run s =ᵈ c.runCut env bad s := by
+  induction c generalizing bad s with
+  | pure a =>
+    by_cases hb : bad []
+    · rw [trim_of_bad hb, runCut, runTrace_pure, map_pure, interp_pure, StateT.run_pure, map_pure,
+        Trace.cut_of_everBad (everBad_nil_iff.mpr hb)]
+      exact .rfl
+    · rw [trim_pure hb, runCut, runTrace_pure, map_pure, interp_pure, StateT.run_pure, map_pure,
+        Trace.cut_of_not_everBad (mt everBad_nil_iff.mp hb)]
+      exact .rfl
+  | query q k ih =>
+    by_cases hb : bad []
+    · have h : Trace.cut bad s = fun _ : Trace Q A σ × α ↦ none :=
+        funext fun _ ↦ Trace.cut_of_everBad ⟨[], List.nil_prefix, hb⟩
+      rw [trim_of_bad hb, runCut, h, interp_pure, StateT.run_pure, map_pure]
+      exact (EvalDistEq.map_const _ _).symm
+    · have h : ∀ z : A q × σ, (fun y : Trace Q A σ × α ↦ Trace.cut bad s (⟨q, z⟩ :: y.1, y.2)) =
+          Trace.cut (fun τ ↦ bad (⟨q, z.1⟩ :: τ)) z.2 := fun z ↦ funext fun y ↦ by
+        by_cases hy : EverBad (fun τ ↦ bad (⟨q, z.1⟩ :: τ)) (Trace.transcript y.1)
+        · rw [Trace.cut_of_everBad hy, Trace.cut_of_everBad (everBad_cons_iff.mpr (.inr hy))]
+        · rw [Trace.cut_of_not_everBad hy, Trace.cut_of_not_everBad fun h' ↦
+            hy ((everBad_cons_iff.mp h').resolve_left hb)]
+          rfl
+      rw [trim_query hb, runCut, runTrace_query]
+      simp only [interp_query, StateT.run_bind, map_bind, Functor.map_map, h]
+      exact EvalDistEq.bind_right _ fun z ↦ ih z.1 _ z.2
+
+/-- The cut computation returns `none` with the probability that the history of the run turns
+bad. -/
+theorem prEvent_run_trim_none (bad : Transcript Q A → Prop) (c : Free Q A α) (s : σ) :
+    Pr{let z ← ((c.trim bad).interp env).run s}[z.1 = none] =
+      Pr{let y ← c.runTrace env s}[EverBad bad (Trace.transcript y.1)] := by
+  have h := (map_run_trim_evalDistEq env bad c s).prEvent_eq (· = none)
+  simpa only [runCut, prEvent_map, Option.map_eq_none_iff, Trace.cut_eq_none_iff] using h
+
 end Run
 
 end Free
@@ -463,6 +652,90 @@ theorem adaptive_equiv {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbCo
   simp only [interp_run_eq_map_runTrace, ← map_bind]
   exact (runTrace_evalDistEq h env s).map _
 
+section Cut
+
+variable {γ δ : Type}
+
+/-- A computation on a result, run on `some` result and skipped on `none`. -/
+private def onSome (post : δ → ProbComp β) (o : Option δ) : ProbComp (Option β) :=
+  o.elim (pure none) fun z ↦ some <$> post z
+
+private theorem prEvent_onSome_some (post : δ → ProbComp β) (p : β → Prop) (z : δ) :
+    Pr{let b ← onSome post (some z)}[∃ b', b = some b' ∧ p b'] = Pr{let b ← post z}[p b] := by
+  rw [onSome, Option.elim_some, prEvent_map]
+  exact prEvent_congr _ _ _ fun b ↦ by simp
+
+private theorem prEvent_onSome_none (post : δ → ProbComp β) (p : β → Prop) :
+    Pr{let b ← onSome post none}[∃ b', b = some b' ∧ p b'] = 0 := by
+  classical
+  rw [onSome, Option.elim_none, prEvent_pure]
+  simp
+
+open Classical in
+/-- An event after a computation is at most the event after the computation cut where `isBad`,
+plus the probability of `isBad`. -/
+private theorem prEvent_bind_le_cut_add (Y : ProbComp γ) (out : γ → δ) (isBad : γ → Prop)
+    (post : δ → ProbComp β) (p : β → Prop) :
+    Pr{let b ← (out <$> Y) >>= post}[p b] ≤
+      Pr{let b ← ((fun y ↦ if isBad y then none else some (out y)) <$> Y) >>= onSome post}[
+          ∃ b', b = some b' ∧ p b'] + Pr{let y ← Y}[isBad y] := by
+  have key : ∀ y, Pr{let b ← post (out y)}[p b] ≤
+      Pr{let b ← onSome post (if isBad y then none else some (out y))}[∃ b', b = some b' ∧ p b'] +
+        Pr{let y' ← (pure y : ProbComp γ)}[isBad y'] := fun y ↦ by
+    by_cases hy : isBad y
+    · rw [prEvent_pure, ite_eq_left hy, ite_eq_left hy]
+      exact (prEvent_le_one _).trans le_add_self
+    · rw [ite_eq_right hy, prEvent_onSome_some]
+      exact le_self_add
+  have h := prEvent_bind_le_add_of_forall_le Y _ _ pure p _ isBad key
+  rw [bind_pure] at h
+  rw [bind_map_left, bind_map_left]
+  exact h
+
+open Classical in
+/-- The event after the computation cut where `isBad` is at most the event after the
+computation. -/
+private theorem prEvent_bind_cut_le (Y : ProbComp γ) (out : γ → δ) (isBad : γ → Prop)
+    (post : δ → ProbComp β) (p : β → Prop) :
+    Pr{let b ← ((fun y ↦ if isBad y then none else some (out y)) <$> Y) >>= onSome post}[
+        ∃ b', b = some b' ∧ p b'] ≤ Pr{let b ← (out <$> Y) >>= post}[p b] := by
+  rw [bind_map_left, bind_map_left]
+  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun y ↦ ?_
+  by_cases hy : isBad y
+  · rw [ite_eq_left hy, prEvent_onSome_none]
+    exact zero_le
+  · rw [ite_eq_right hy, prEvent_onSome_some]
+
+end Cut
+
+/-- **Adaptive lifting until bad, for the cut runs.** If the strategies cut at the first bad
+history are fixed-answer equivalent, the two runs cut at a bad history have the same law in every
+environment, from every state. -/
+theorem runCut_evalDistEq {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
+    {P' : Ω' → Free Q A α} (bad : Transcript Q A → Prop)
+    (h : FixedAnswerEquiv μ (fun ρ ↦ (P ρ).trim bad) μ' (fun ρ ↦ (P' ρ).trim bad))
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
+    (μ >>= fun ρ ↦ (P ρ).runCut env bad s) =ᵈ (μ' >>= fun ρ ↦ (P' ρ).runCut env bad s) :=
+  calc (μ >>= fun ρ ↦ (P ρ).runCut env bad s)
+      =ᵈ (μ >>= fun ρ ↦ (fun z ↦ z.1.map (·, z.2)) <$> (((P ρ).trim bad).interp env).run s) :=
+        EvalDistEq.bind_right _ fun ρ ↦ (map_run_trim_evalDistEq env bad (P ρ) s).symm
+    _ =ᵈ (μ' >>= fun ρ ↦ (fun z ↦ z.1.map (·, z.2)) <$>
+          (((P' ρ).trim bad).interp env).run s) := by
+        simp only [← map_bind]
+        exact (adaptive_equiv h env s).map _
+    _ =ᵈ (μ' >>= fun ρ ↦ (P' ρ).runCut env bad s) :=
+        EvalDistEq.bind_right _ fun ρ ↦ map_run_trim_evalDistEq env bad (P' ρ) s
+
+/-- The history turns bad with the same probability in both runs. -/
+theorem prEvent_everBad_eq {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
+    {P' : Ω' → Free Q A α} (bad : Transcript Q A → Prop)
+    (h : FixedAnswerEquiv μ (fun ρ ↦ (P ρ).trim bad) μ' (fun ρ ↦ (P' ρ).trim bad))
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
+    Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[EverBad bad y.1.transcript] =
+      Pr{let ρ ← μ'; let y ← (P' ρ).runTrace env s}[EverBad bad y.1.transcript] := by
+  have h := (runCut_evalDistEq bad h env s).prEvent_eq (· = none)
+  simpa only [runCut, map_bind, Functor.map_map, Trace.cut_eq_none_iff] using h
+
 /-- **Adaptive lifting until bad.** If the strategies cut at the first bad history are
 fixed-answer equivalent, then in every environment and from every state the two runs, followed by
 any computation `post` on the result and the final state, give every event probabilities within
@@ -475,16 +748,24 @@ theorem adaptive_equiv_untilBad {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ'
     Pr{let ρ ← μ; let z ← ((P ρ).interp env).run s; let b ← post z}[p b] ≤
       Pr{let ρ ← μ'; let z ← ((P' ρ).interp env).run s; let b ← post z}[p b] +
         Pr{let ρ ← μ'; let y ← (P' ρ).runTrace env s}[EverBad bad y.1.transcript] := by
-  sorry
-
-/-- The history turns bad with the same probability in both runs. -/
-theorem prEvent_everBad_eq {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
-    {P' : Ω' → Free Q A α} (bad : Transcript Q A → Prop)
-    (h : FixedAnswerEquiv μ (fun ρ ↦ (P ρ).trim bad) μ' (fun ρ ↦ (P' ρ).trim bad))
-    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
-    Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[EverBad bad y.1.transcript] =
-      Pr{let ρ ← μ'; let y ← (P' ρ).runTrace env s}[EverBad bad y.1.transcript] := by
-  sorry
+  classical
+  have hrun : ∀ {Ω : Type} (μ : ProbComp Ω) (P : Ω → Free Q A α),
+      Pr{let ρ ← μ; let z ← ((P ρ).interp env).run s; let b ← post z}[p b] =
+        Pr{let b ← ((fun y ↦ (y.2, Trace.finalState s y.1)) <$>
+          (μ >>= fun ρ ↦ (P ρ).runTrace env s)) >>= post}[p b] := fun μ P ↦ by
+    simp only [interp_run_eq_map_runTrace, map_bind, bind_map_left, bind_assoc]
+  have hcut : Trace.cut bad s <$> (μ >>= fun ρ ↦ (P ρ).runTrace env s) =ᵈ
+      Trace.cut bad s <$> (μ' >>= fun ρ ↦ (P' ρ).runTrace env s) := by
+    simpa only [runCut, map_bind] using runCut_evalDistEq bad h env s
+  have hbad := prEvent_everBad_eq bad h env s
+  simp only [← map_bind] at hbad
+  rw [hrun, hrun, ← map_bind]
+  refine (prEvent_bind_le_cut_add _ _
+    (fun y : Trace Q A σ × α ↦ EverBad bad y.1.transcript) post p).trans ?_
+  rw [hbad]
+  refine add_le_add (le_trans (le_of_eq ?_)
+    (prEvent_bind_cut_le _ _ (fun y : Trace Q A σ × α ↦ EverBad bad y.1.transcript) post p)) le_rfl
+  exact (hcut.bind_left _).prEvent_eq _
 
 /-- **Fixed-answer equivalence of the cut strategies**, from the strategies themselves: along
 every history that never turns bad, the two strategies follow it to each result, and reach each
@@ -496,7 +777,32 @@ theorem fixedAnswerEquiv_trim {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' :
     (hreaches : ∀ τ q, ¬EverBad bad τ →
       Pr{let ρ ← μ}[(P ρ).Reaches τ q] = Pr{let ρ ← μ'}[(P' ρ).Reaches τ q]) :
     FixedAnswerEquiv μ (fun ρ ↦ (P ρ).trim bad) μ' (fun ρ ↦ (P' ρ).trim bad) := by
-  sorry
+  intro τ o
+  cases o with
+  | some a =>
+    simp only [follows_trim_some_iff]
+    by_cases hτ : EverBad bad τ
+    · rw [prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ h.2 hτ,
+        prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ h.2 hτ]
+    · simpa only [hτ, not_false_eq_true, and_true] using hfollows τ a hτ
+  | none =>
+    simp only [follows_trim_none_iff]
+    by_cases hτ : FirstBad bad τ
+    · simp only [hτ, true_and]
+      rcases List.eq_nil_or_concat' τ with rfl | ⟨τ₀, x, rfl⟩
+      · have hnil : ∀ c : Free Q A α, (∃ c', c.After [] c') ↔ True :=
+          fun c ↦ iff_true_intro ⟨c, .nil c⟩
+        simp only [hnil, prEvent_true_eq_one]
+      · have hgood : ¬EverBad bad τ₀ := by
+          rintro ⟨τ', h₁, h₂⟩
+          have hlen := h₁.length_le
+          rw [hτ.2 τ' (h₁.trans (List.prefix_append _ _)) h₂, List.length_append,
+            List.length_singleton] at hlen
+          omega
+        simp only [exists_after_concat_iff]
+        exact hreaches τ₀ x.1 hgood
+    · rw [prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ hτ h.1,
+        prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ hτ h.1]
 
 /-! ## Unpredictability -/
 
