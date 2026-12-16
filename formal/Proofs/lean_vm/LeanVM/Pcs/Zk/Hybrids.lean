@@ -449,12 +449,26 @@ noncomputable def lazyWorld (late : Bool) (pick : Picker)
 def embedZ {α : Type} (x : OracleComp ZSpec α) : OracleComp LSpec α :=
   simulateQ (fun t ↦ liftM (LSpec.query (.inl t))) x
 
+/-- A computation of `ZSpec`, read among those of `LSpec`, runs as in `romWorld`: read on bytes,
+the indifferentiability simulator answering `π` and `π⁻¹` over the two random oracles. -/
+theorem simulateQ_embedZ_run {α : Type} (x : OracleComp ZSpec α) (σ : RomSim) :
+    (simulateQ (lazyImpl plainBase) (embedZ x)).run σ =
+      simulateQ LeanVM.RpmVcv.HFS.romImpl
+        ((simulateQ (Common.advImpl2 Common.keccakPadding) (simulateQ toRSpec x)).run σ) := by
+  induction x using OracleComp.inductionOn generalizing σ with
+  | pure a => simp [embedZ]
+  | query_bind t k ih =>
+    simp only [embedZ, simulateQ_bind, simulateQ_query, StateT.run_bind, OracleQuery.cont_query,
+      OracleQuery.input_query, id_map, lazyImpl, StateT.run_mk] at ih ⊢
+    exact bind_congr fun p ↦ ih p.1 p.2
+
 /-- **Hybrid `H1` in the form of the hybrids after it**: `romWorld` is the game `zkGame`, read
 among the computations of `LSpec`, run as they are. -/
 theorem romWorld_eq (distinguisher : ZeroKnowledgeDistinguisher) :
     romWorld distinguisher =
       runRom (simulateQ (lazyImpl plainBase) (embedZ (zkGame distinguisher))) := by
-  sorry -- TODO(WP6)
+  simp only [romWorld, zkAdversary, Common.romRun2, Common.advS2, runRom, StateT.run'_eq,
+    simulateQ_map, simulateQ_embedZ_run]
 
 /-! ## The hybrids -/
 
