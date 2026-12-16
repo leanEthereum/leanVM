@@ -200,7 +200,7 @@ theorem preTable_inputState (hv : shape.Valid) {level : Level}
 theorem claim_inputState_mul (claims : List (List E × E)) (epsilon : E) :
     epsilon * (inputState claims epsilon).claim =
       ∑ j : Fin claims.length, epsilon ^ (j.val + 1) * claims[j].2 := by
-  sorry -- TODO(WP-W): from `claim_inputState`
+  sorry -- TODO(WP-W): from `claim_inputState`, or `dot_powers_map`
 
 end Iface
 

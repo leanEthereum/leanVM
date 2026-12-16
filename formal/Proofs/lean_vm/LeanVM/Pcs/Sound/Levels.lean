@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Pcs.Sound.Spec
+import LeanVM.Protocol.ToArkLib.Whir.Counting
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The levels of leanPCS, specified
@@ -270,6 +272,16 @@ theorem escRet_switch_queries_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? 
       eQueryI shape i := by
   sorry -- TODO(WP-S): the agreement set of the named member, then `escRet_queries_le`
 
+/-- **The verifier's batch of the opened leaves** is `Σ_k λ^k c'(q_k)`, with `c'` the folded
+oracle, at a level before the last. -/
+theorem batchedI_eq (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (hi' : i + 1 < (pcsLevels shape).length) (halphas : alphas.length = level.fold)
+    {cs : List (ℕ × ℕ × Word)} (hS : Shaped shape i level cs) {qs : List ℕ}
+    (hqs : ∀ q ∈ qs, q < (pcsCodes shape i).n) (lam : E) :
+    batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i)) =
+      ∑ k : Fin qs.length, lam ^ (k : ℕ) * cAt shape i level alphas cs qs[k] := by
+  sorry -- TODO(WP-S): as leanVM's `batchedOf_eq`, with `dot_eqKernel_eq_foldsC`
+
 open Classical in
 /-- **The batching challenge's escape**: at most `(t + 1) L'` values of `λ` leave the next level's
 doom, the leaves being the words' at the positions. -/
@@ -281,7 +293,53 @@ theorem card_switch_lambda_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = s
     (univ.filter fun lam : E ↦ ¬ NextPre shape i next h64'
       (switchSt i level s alphas ob y qs lam (qs.map (wordOf cs i))) cs).card ≤
       (qs.length + 1) * (pcsCodes shape (i + 1)).L := by
-  sorry -- TODO(WP-S): `tclaimW_preTable_switchState`, a polynomial of degree `t + 1` in `λ`
+  obtain ⟨⟨⟨hF, hS, hS', hlen⟩, ho, hb, hsep⟩, hqs, hQ⟩ := hI
+  have hsw : level.Switch next := (pcsLevels_facts hv).2.switch hl hn
+  have hD' : (pcsCodes shape (i + 1)).D = next.laneLen - 1 := by
+    rw [D_eq hv (lt_of_level hn), code_level hn]
+  have hbatch := fun lam : E ↦ batchedI_eq hv hl (lt_of_level hn) halphas hS hqs lam
+  refine (card_le_card fun lam hlam ↦ ?_).trans ((card_filter_exists_le
+    (nextList shape i next h64' cs) (fun U (lam : E) ↦
+      (tclaimW level.logLaneLen (fun _ ↦ postTable level s)
+          (fun _ : Fin 0 → Bool ↦ switchPol level next U) - s.claim) +
+        lam * (oodPadValue (switchDec level next U).1 (switchDec level next U).2
+          (fun b ↦ ob.1.getD b 0) (fun j ↦ ob.2.getD j 0) - y) +
+        lam * lam * ∑ k : Fin qs.length, lam ^ (k : ℕ) *
+          ((switchPol level next U).eval (ofK (K.ofBits qs[k])) -
+            cAt shape i level alphas cs qs[k]) = 0)
+    (N := qs.length + 1) fun U hU ↦ ?_).trans
+    (by rw [mul_comm]; exact Nat.mul_le_mul_left _ (card_tlist_le hv (lt_of_level hn) _ _)))
+  · simp only [mem_filter, mem_univ, true_and] at hlam ⊢
+    by_contra hno
+    refine hlam ⟨switchState_before hs hsw ho hb _ _ _,
+      ⟨fun U hU hag ↦ ⟨0, fun heq ↦ hno ⟨U, (mem_tlist _ _ _ _ _).mpr ⟨hU, hag⟩, ?_⟩⟩, hS', hlen⟩⟩
+    have hid := tclaimW_preTable_switchState hv hl hn hs ho hb lam qs
+      (s.claim + lam * y + lam * lam *
+        batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i))) U
+      (by rw [← hD']; exact hU)
+    have heq' : tclaimW next.logLaneLen
+        (preTable next (switchSt i level s alphas ob y qs lam (qs.map (wordOf cs i)))) U =
+        s.claim + lam * y + lam * lam *
+          batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i)) := heq
+    rw [switchSt, hid, hbatch] at heq'
+    simp only [mul_sub, Finset.sum_sub_distrib]
+    linear_combination heq'
+  · have hne : ∃ t, (Fin.cons (tclaimW level.logLaneLen (fun _ ↦ postTable level s)
+          (fun _ : Fin 0 → Bool ↦ switchPol level next U) - s.claim)
+        (Fin.cons (oodPadValue (switchDec level next U).1 (switchDec level next U).2
+          (fun b ↦ ob.1.getD b 0) (fun j ↦ ob.2.getD j 0) - y)
+          fun k : Fin qs.length ↦ (switchPol level next U).eval (ofK (K.ofBits qs[k])) -
+            cAt shape i level alphas cs qs[k]) : Fin (qs.length + 2) → E) t ≠ 0 := by
+      by_cases h1 : oodOf level next ob U = y
+      · rcases hQ U hU h1 with h0 | ⟨k, hk⟩
+        · exact ⟨0, by simpa [sub_eq_zero] using h0⟩
+        · exact ⟨k.succ.succ, by simpa [sub_eq_zero] using hk⟩
+      · exact ⟨Fin.succ 0, by simpa [sub_eq_zero, oodOf] using h1⟩
+    refine (card_le_card fun lam hlam ↦ ?_).trans
+      ((card_powerBatch_eq_zero_le _ hne).trans (by omega))
+    simp only [mem_filter, mem_univ, true_and] at hlam ⊢
+    rewrite [sum_cons_cons]
+    exact hlam
 
 variable (shape i level next h64 h64' s alphas) in
 open Classical in

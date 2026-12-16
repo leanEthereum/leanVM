@@ -32,6 +32,17 @@ theorem dot_eqKernel_eq_foldsC (alphas vals : List E) (h : vals.length = 2 ^ alp
     dot (eqKernel alphas) vals = foldsC alphas (laneFn vals) 0 := by
   sorry -- TODO(WP-W): `multilinearEval vals alphas = dot (eqKernel alphas) vals`, then `foldRow_eq`
 
+/-- A power batch whose first two coefficients are split off. -/
+theorem sum_cons_cons {t : ℕ} (d0 d1 lam : E) (d : Fin t → E) :
+    ∑ j : Fin (t + 2), (Fin.cons d0 (Fin.cons d1 d) : Fin (t + 2) → E) j * lam ^ j.val =
+      d0 + lam * d1 + lam * lam * ∑ k : Fin t, lam ^ (k : ℕ) * d k := by
+  rewrite [Fin.sum_univ_succ, Fin.sum_univ_succ, Finset.mul_sum]
+  simp only [Fin.cons_zero, Fin.cons_succ, Fin.val_zero, Fin.val_succ, pow_zero, mul_one]
+  rewrite [add_assoc]
+  refine congrArg₂ (· + ·) rfl (congrArg₂ (· + ·) ?_ (Finset.sum_congr rfl fun k _ ↦ ?_))
+  · ring
+  · ring
+
 /-! ## The fold rounds -/
 
 section Rounds
