@@ -2,7 +2,7 @@
 //! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to `LEAN_XMSS_LEAVES`
 //! leaf indices, so its key generation is not the specification's.
 
-use bench_harness::{Metric, Plan, Timing, bencher_json};
+use bench_harness::{Plan, Timing, bencher_json};
 use isa::{Prover, pretty_f64, pretty_integer};
 use lean_sphincs::LeanSphincsExpandedSecretKey;
 use lean_xmss::LeanXmssExpandedSecretKey;
@@ -97,14 +97,8 @@ pub fn run_signing<P: Prover>(n_lean_xmss: usize, n_lean_sphincs: usize, threads
             .iter()
             .flat_map(|(id, _, keygen, sign)| {
                 [
-                    (
-                        format!("{id}-keygen{threads}"),
-                        vec![("per-op", Metric::nanoseconds(keygen))],
-                    ),
-                    (
-                        format!("{id}-sign{threads}"),
-                        vec![("per-op", Metric::nanoseconds(sign))],
-                    ),
+                    (format!("{id}-keygen{threads}"), "per-op", keygen),
+                    (format!("{id}-sign{threads}"), "per-op", sign),
                 ]
             })
             .collect();
