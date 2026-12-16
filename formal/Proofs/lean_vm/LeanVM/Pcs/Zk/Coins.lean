@@ -444,99 +444,77 @@ theorem prEvent_uniformElement (x : E) :
     ENNReal.ofReal_pow (by norm_num)]
   simp
 
-/-! ## The structure of the randomness -/
+/-! ## Rows of cells -/
 
-namespace Prover
+/-- **`ls` is `m` lists of `n` cells each.** -/
+def Shaped {A : Type} (m n : Nat) (ls : List (List A)) : Prop :=
+  ls.length = m ∧ ∀ s ∈ ls, s.length = n
 
-namespace LaneRandomness
+/-- **The columns** of the first `n` positions of the rows `ls`: list `u` collects the entry `u`
+of each row. -/
+def columns {A : Type} (n : Nat) (ls : List (List A)) : List (List A) :=
+  (List.range n).map fun u ↦ ls.filterMap (·[u]?)
 
-variable {A : Type}
+namespace Shaped
 
-/-- **A level's randomness has the level's lengths**: `2^(ℓ_i)` seed lists of `ω_i + 1` cells and
-`ℓ_i + 1` mask lists of `p_i` cells. -/
-def WellFormed (level : Level) (r : LaneRandomness A) : Prop :=
-  r.seeds.length = 2 ^ level.fold ∧ (∀ s ∈ r.seeds, s.length = level.seedLen) ∧
-    r.sigma.length = level.fold + 1 ∧ ∀ s ∈ r.sigma, s.length = level.maskLen
+variable {A : Type} {m n u : Nat} {ls : List (List A)}
 
-/-- **The componentwise sum** of two lane randomness, cell by cell. -/
-def add [Add A] (r r' : LaneRandomness A) : LaneRandomness A :=
-  ⟨List.zipWith (List.zipWith (· + ·)) r.seeds r'.seeds,
-    List.zipWith (List.zipWith (· + ·)) r.sigma r'.sigma⟩
+theorem getElem?_filterMap :
+    ∀ {ls : List (List A)}, (∀ s ∈ ls, u < s.length) → ∀ j : Nat,
+      (ls.filterMap (·[u]?))[j]? = ls[j]?.bind (·[u]?)
+  | [], _, j => by simp
+  | s :: ls, h, j => by
+    have hs : s[u]? = some (s[u]'(h s (by simp))) := List.getElem?_eq_getElem (h s (by simp))
+    rw [List.filterMap_cons_some (f := fun x : List A ↦ x[u]?) hs]
+    cases j with
+    | zero => simp [hs]
+    | succ j =>
+      simpa using getElem?_filterMap (fun t ht ↦ h t (List.mem_cons_of_mem _ ht)) j
 
-end LaneRandomness
+theorem length_filterMap :
+    ∀ {ls : List (List A)}, (∀ s ∈ ls, u < s.length) → (ls.filterMap (·[u]?)).length = ls.length
+  | [], _ => rfl
+  | s :: ls, h => by
+    have hs : s[u]? = some (s[u]'(h s (by simp))) := List.getElem?_eq_getElem (h s (by simp))
+    rw [List.filterMap_cons_some (f := fun x : List A ↦ x[u]?) hs, List.length_cons, List.length_cons,
+      length_filterMap fun t ht ↦ h t (List.mem_cons_of_mem _ ht)]
 
-namespace SwitchRandomness
+theorem getElem?_columns (n : Nat) (ls : List (List A)) (u : Nat) :
+    (LeanPcs.columns n ls)[u]? = if u < n then some (ls.filterMap (·[u]?)) else none := by
+  by_cases hu : u < n
+  · simp [LeanPcs.columns, hu]
+  · simp [LeanPcs.columns, hu]
 
-/-- **A code switch's randomness has the lengths of its levels**: the pad of `level.padLen`
-cells, the next level's randomness, and the mask lane of `next.laneLen` cells if `next` is the
-last level and none otherwise. -/
-def WellFormed (level next : Level) (isLast : Prop) [Decidable isLast] (r : SwitchRandomness) :
-    Prop :=
-  r.pad.length = level.padLen ∧ r.nextRandomness.WellFormed next ∧
-    r.baseCaseMask.length = if isLast then next.laneLen else 0
+/-- The columns of `m` rows of `n` cells are `n` lists of `m` cells. -/
+theorem columns (h : Shaped m n ls) : Shaped n m (columns n ls) := by
+  refine ⟨by simp [LeanPcs.columns], fun s hs ↦ ?_⟩
+  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hs
+  rw [length_filterMap fun t ht ↦ by rw [h.2 t ht]; exact List.mem_range.mp hu, h.1]
 
-/-- **The componentwise sum** of two code switches' randomness. -/
-def add (r r' : SwitchRandomness) : SwitchRandomness :=
-  ⟨List.zipWith (· + ·) r.pad r'.pad, r.nextRandomness.add r'.nextRandomness,
-    List.zipWith (· + ·) r.baseCaseMask r'.baseCaseMask⟩
+/-- Taking columns twice gives back the rows. -/
+theorem columns_columns (h : Shaped m n ls) : LeanPcs.columns m (LeanPcs.columns n ls) = ls := by
+  have h1 := h.1
+  refine List.ext_getElem? fun j ↦ ?_
+  by_cases hj : j < m
+  · obtain ⟨s, hs⟩ : ∃ s, ls[j]? = some s := ⟨ls[j]'(h1 ▸ hj), List.getElem?_eq_getElem _⟩
+    have hsn : s.length = n := h.2 s (List.mem_of_getElem? hs)
+    rw [hs, getElem?_columns]
+    simp only [hj, ↓reduceIte]
+    congr 1
+    refine List.ext_getElem? fun u ↦ ?_
+    rw [getElem?_filterMap fun t ht ↦ by rw [h.columns.2 t ht]; exact hj, getElem?_columns]
+    by_cases hu : u < n
+    · simp only [hu, ↓reduceIte]
+      rw [Option.bind_some, getElem?_filterMap fun t ht ↦ by rw [h.2 t ht]; exact hu, hs]
+      rfl
+    · simp only [hu, ↓reduceIte]
+      rw [List.getElem?_eq_none (show s.length ≤ u by omega)]
+      rfl
+  · rw [getElem?_columns]
+    simp only [hj, ↓reduceIte]
+    rw [List.getElem?_eq_none (by omega)]
 
-/-- The componentwise sum of two lists of code switches' randomness. -/
-def addList (rs rs' : List SwitchRandomness) : List SwitchRandomness :=
-  List.zipWith add rs rs'
-
-end SwitchRandomness
-
-end Prover
-
-/-- **`commit`'s randomness is well formed**: the lengths of level `0`; with no level, empty. -/
-def CommitWellFormed (shape : Shape) (r : Prover.LaneRandomness K) : Prop :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => r.WellFormed first
-  | _ => r = ⟨[], []⟩
-
-/-- **`prove`'s randomness is well formed**: one well-formed switch for each pair of consecutive
-levels. -/
-def ProveWellFormed (shape : Shape) (rs : List Prover.SwitchRandomness) : Prop :=
-  let levels := (ladder shape.n shape.logInvRate).getD []
-  List.Forall₂ (fun r (x : (Level × Level) × Nat) ↦
-      r.WellFormed x.1.1 x.1.2 (x.2 + 2 = levels.length)) rs (levels.zip levels.tail).zipIdx
-
-/-! ## The samplers are uniform -/
-
-/-- **A level's sampler is uniform** on the well-formed randomness, given a uniform cell. -/
-theorem sampleLaneRandomness_uniformOn {A : Type} (level : Level) {draw : Rpm.Coins A}
-    (h : draw.UniformOn Set.univ) :
-    (sampleLaneRandomness level draw).UniformOn {r | r.WellFormed level} := sorry
-
-/-- **`commit`'s coins are uniform** on the well-formed randomness. -/
-theorem sampleCommitRandomness_uniformOn (shape : Shape) :
-    (sampleCommitRandomness shape).UniformOn {r | CommitWellFormed shape r} := sorry
-
-/-- **`prove`'s coins are uniform** on the well-formed lists of code switches' randomness. -/
-theorem sampleProveRandomness_uniformOn (shape : Shape) :
-    (sampleProveRandomness shape).UniformOn {rs | ProveWellFormed shape rs} := sorry
-
-/-! ## Translation invariance -/
-
-/-- **Translation invariance of a level's sampler**: adding a well-formed `η` to the sampled
-randomness does not change the law. -/
-theorem sampleLaneRandomness_add {A : Type} [Add A] [IsRightCancelAdd A] (level : Level)
-    {draw : Rpm.Coins A} (h : draw.UniformOn Set.univ) {η : Prover.LaneRandomness A}
-    (hη : η.WellFormed level) :
-    ((fun r ↦ r.add η) <$> sampleLaneRandomness level draw).SameLaw
-      (sampleLaneRandomness level draw) := sorry
-
-/-- **Translation invariance of `commit`'s coins.** -/
-theorem sampleCommitRandomness_add (shape : Shape) {η : Prover.LaneRandomness K}
-    (hη : CommitWellFormed shape η) :
-    ((fun r ↦ r.add η) <$> sampleCommitRandomness shape).SameLaw
-      (sampleCommitRandomness shape) := sorry
-
-/-- **Translation invariance of `prove`'s coins.** -/
-theorem sampleProveRandomness_add (shape : Shape) {η : List Prover.SwitchRandomness}
-    (hη : ProveWellFormed shape η) :
-    ((fun rs ↦ Prover.SwitchRandomness.addList rs η) <$> sampleProveRandomness shape).SameLaw
-      (sampleProveRandomness shape) := sorry
+end Shaped
 
 end LeanPcs
 
