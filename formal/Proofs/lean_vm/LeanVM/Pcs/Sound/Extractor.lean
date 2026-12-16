@@ -694,11 +694,12 @@ theorem treeSafe_of_not_fail {X : Type} {σ : Seeds X} (h13 : 13 ∈ σ.offs) {�
   apply h
   refine ⟨j, hj, ?_⟩
   rw [he]
-  show BadH σ (ℓ.take j) x u
+  refine ⟨not_false, ?_⟩
   rcases hp with hout | ⟨y, hy, (⟨-, hc | hc⟩ | ⟨-, hc⟩)⟩
   · exact Or.inl hout
-  · exact Or.inr (Or.inl ⟨y, List.mem_cons_of_mem _ hy, 0, by simp, hc⟩)
-  · exact Or.inr (Or.inl ⟨y, List.mem_cons_of_mem _ hy, 32, by simp, hc⟩)
+  · exact Or.inr (Or.inl ⟨y, List.mem_cons_of_mem _ hy, 0, List.mem_cons_self, hc⟩)
+  · exact Or.inr (Or.inl ⟨y, List.mem_cons_of_mem _ hy, 32,
+      List.mem_cons_of_mem _ List.mem_cons_self, hc⟩)
   · exact Or.inr (Or.inl ⟨y, List.mem_cons_of_mem _ hy, 13,
       List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h13), hc⟩)
 
