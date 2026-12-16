@@ -4,7 +4,6 @@ public import LeanVM.Pcs.Sound.Spec
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Algebra.CharP.Two
-import Common.Log2Ceil
 
 /-!
 # The levels of leanPCS, specified
@@ -38,7 +37,8 @@ section Codes
 
 variable {shape : Shape} {i : ℕ} {level : Level}
 
-theorem code_level (hl : (pcsLevels shape)[i]? = some level) : (pcsCodes shape i).level = level := by
+theorem code_level (hl : (pcsLevels shape)[i]? = some level) :
+    (pcsCodes shape i).level = level := by
   simp [pcsCodes, List.getD_eq_getElem?_getD, hl]
 
 theorem lt_of_level (hl : (pcsLevels shape)[i]? = some level) : i < (pcsLevels shape).length := by
@@ -136,13 +136,6 @@ theorem inv_card_pow_mul (N : ℕ) {m : ℕ} (hm : 1 ≤ m) :
         ((Fintype.card E : ENNReal)⁻¹ ^ k * (Fintype.card E : ENNReal) ^ k) := by ring
     _ = _ := by rw [← mul_pow, ENNReal.inv_mul_cancel h0 ht, one_pow, mul_one]
 
-/-- The out-of-domain point of a level of a valid shape has at most `64` coordinates. -/
-theorem logLaneLen_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level) :
-    level.logLaneLen ≤ 64 := by
-  have hb := (pcsLevels_facts hv).2.level_bounds level (List.mem_of_getElem? hl)
-  rw [Level.logLaneLen, LeanVM.log2Ceil_eq_clog]
-  exact (Nat.clog_le_of_le_pow hb.2.2.2.2.2.1.le).trans hb.2.2.2.2.1
-
 /-- **The lane polynomial has degree at most `D`.** -/
 theorem natDegree_polyOf_lane (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
     {lane : List E} (h : lane.length = level.laneLen) :
@@ -220,7 +213,8 @@ noncomputable def oodOf (ob : List E × List E) (U : (Fin next.fold → Bool) �
 distinct out-of-domain values. -/
 def OodSepI (cs : List (ℕ × ℕ × Word)) (ob : List E × List E) : Prop :=
   ∀ U ∈ nextList shape i next h64' cs, ∀ U' ∈ nextList shape i next h64' cs,
-    switchDec level next U ≠ switchDec level next U' → oodOf level next ob U ≠ oodOf level next ob U'
+    switchDec level next U ≠ switchDec level next U' →
+      oodOf level next ob U ≠ oodOf level next ob U'
 
 /-- The folded oracle at the column of leaf `q`. -/
 noncomputable def cAt (cs : List (ℕ × ℕ × Word)) (q : ℕ) : E :=
@@ -359,8 +353,7 @@ theorem switch_commit {width : ℕ} (hwidth : width = widthAt shape (i + 1) next
 open Classical in
 /-- **The out-of-domain sample's escape** is at most `eOodI` (ZOOK Lemma 9.4). -/
 theorem escRet_switch_ood_le (hv : shape.Valid) (hn : (pcsLevels shape)[i + 1]? = some next)
-    (h₀ : List Ev)
-    (hI : SI1 shape i level next h64 s alphas (commits h₀)) :
+    (h₀ : List Ev) (hI : SI1 shape i level next h64 s alphas (commits h₀)) :
     escRet (fun ob h ↦ SI2 shape i level next h64 h64' s alphas ob (commits h)) h₀ []
       (sampleChallenges level.logLaneLen >>= fun oodPoint ↦
         sampleChallenges level.padLen >>= fun betas ↦ VerifierProgram.ret (oodPoint, betas)) ≤
@@ -447,7 +440,7 @@ theorem exists_agreeSetI (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some l
       by_contra hne
       exact hsep U hU U₀ hU₀ hne (h₁.trans ho.symm)
     have hdeg : DegLE (pcsCodes shape i).D (fun _ : Fin 0 → Bool ↦ switchPol level next U₀) :=
-      fun _ ↦ natDegree_polyOf_lane hv hl (by simp [switchF])
+      fun _ ↦ natDegree_polyOf_lane hv hl (length_switchF level next U₀)
     set S := agreeT (cdom (pcsCodes shape i) h64)
       (fun _ : Fin 0 → Bool ↦ switchPol level next U₀)
       (rowsOf 0 (foldsA alphas (orc shape i level cs))) with hSdef
@@ -522,7 +515,8 @@ theorem batchedI_eq (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
       have hfirst := ((pcsLevels_facts hv).2.first level (by
         rw [Option.mem_def, List.head?_eq_getElem?]
         exact hl)).2.1
-      rw [lanesAt, ite_eq_left rfl, List.length_map, hleaf, widthAt, ite_eq_left rfl, Shape.lanes, hfirst]
+      rw [lanesAt, ite_eq_left rfl, List.length_map, hleaf, widthAt, ite_eq_left rfl, Shape.lanes,
+        hfirst]
     · rw [lanesAt, ite_eq_right h0]
       exact length_extRow _ _ (by
         rw [List.length_take, hleaf, widthAt, ite_eq_right h0, ite_eq_right (by omega)]
@@ -544,8 +538,6 @@ theorem card_switch_lambda_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = s
       (qs.length + 1) * (pcsCodes shape (i + 1)).L := by
   obtain ⟨⟨⟨hF, hS, hS', hlen⟩, ho, hb, hsep⟩, hqs, hQ⟩ := hI
   have hsw : level.Switch next := (pcsLevels_facts hv).2.switch hl hn
-  have hD' : (pcsCodes shape (i + 1)).D = next.laneLen - 1 := by
-    rw [D_eq hv (lt_of_level hn), code_level hn]
   have hbatch := fun lam : E ↦ batchedI_eq hv hl (lt_of_level hn) halphas hS hqs lam
   refine (card_le_card fun lam hlam ↦ ?_).trans ((card_filter_exists_le
     (nextList shape i next h64' cs) (fun U (lam : E) ↦
@@ -565,7 +557,6 @@ theorem card_switch_lambda_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = s
     have hid := tclaimW_preTable_switchState hv hl hn hs ho hb lam qs
       (s.claim + lam * y + lam * lam *
         batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i))) U
-      (by rw [← hD']; exact hU)
     have heq' : tclaimW next.logLaneLen
         (preTable next (switchSt i level s alphas ob y qs lam (qs.map (wordOf cs i)))) U =
         s.claim + lam * y + lam * lam *
@@ -920,6 +911,11 @@ theorem leafWidth_eq {i : ℕ} {next : Level} {rest : List Level}
     have h3 : ¬ i + 1 + 1 = (pcsLevels shape).length := by omega
     simp only [h1, h2, h3, ↓reduceIte]
 
+/-- The table of a weight on the message is multiaffine in the lane coordinates. -/
+theorem isMultiaffine_weightTable (level : Level) (W : ℕ → E) (c : Fin level.logLaneLen → Bool) :
+    IsMultiaffine level.fold fun r ↦ weightTable level W r c :=
+  isMultiaffine_laneTable _ _ c
+
 variable (shape) in
 /-- **What a level's state must satisfy**, whatever the history: it is a state before the rounds,
 `ε` times its table is the batch of the tables `W j`, `ε` times its claim is the batch of the
@@ -938,7 +934,7 @@ theorem lvlHyp_one (hv : shape.Valid) {i : ℕ} {level : Level}
     (hl : (pcsLevels shape)[i]? = some level) {s : WhirState} (hB : s.Before shape.n level) :
     LvlHyp shape i level (fun _ : Fin 1 ↦ preTable level s) (fun _ ↦ s.claim) (fun _ ↦ s) :=
   ⟨fun _ ↦ hB, fun ε r c ↦ by simp, fun ε ↦ by simp,
-    fun _ c ↦ isMultiaffine_laneTable _ _ c,
+    fun _ c ↦ isMultiaffine_weightTable level _ c,
     by simpa [eBatchW] using batch_le hv (lt_of_level hl)⟩
 
 /-- After the rounds of a level, in the state `roundsState`, the doom after the rounds. -/
