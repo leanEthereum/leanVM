@@ -15,9 +15,9 @@ exponent:
 * `pcsSeed`: the seeding of `claimSeedWithHash`, one hash step on the claim's bytes
   (`claimBytes`), then the permutation of its answer (`pcsSeed_run`);
 * `pcsSeeds root`: the family over `pcsRefs`, the commitment's root given by the statement at a
-  shape with levels, for any root histories `root`. The claim's bytes hold the root at offset `2` (`chunkAt_claimBytes`),
-  are not of 47 bytes, so not programmed, and name the statement (`claimBytes_inj`): `n` by their
-  length, then the commitment, the point and the value.
+  shape with levels, for any root histories `root`. The claim's bytes hold the root at offset `2`
+  (`chunkAt_claimBytes`), are not of 47 bytes, so not programmed, and name the statement
+  (`claimBytes_inj`): `n` by their length, then the commitment, the point and the value.
 -/
 
 @[expose] public section

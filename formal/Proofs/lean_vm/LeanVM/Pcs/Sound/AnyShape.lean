@@ -110,13 +110,12 @@ theorem grindBits_read_cons (e : E) (h : List Ev) : grindBits (Ev.read e :: h) =
 
 end LeanVM.Protocol.Compile.Rom
 
-open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
 open LeanVM.Protocol.EndToEnd.Sound (wordE kNat limb_wordE kNat_ofBits reachable_drop esc_drop
   boundary_drop)
@@ -416,8 +415,8 @@ theorem pcsAnyCmp_fits (R : ℕ) : Completion.Fits (pcsAnyCmp R) (pcsAnyProgram 
     simp only [pcsAnyProgram, VerifierProgram.after, reduceCtorEq, Option.some.injEq] at ha
   rename_i e
   by_cases hv : (shapeOf R e).Valid
-  · exact pcsCmp_fits hv h' i ps k (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha c hc
-      q hq leaf hl
+  · exact pcsCmp_fits hv h' i ps k (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha
+      c hc q hq leaf hl
   · rw [pcsProgramI_eq_fail hv] at ha
     cases h' <;> simp only [VerifierProgram.after, reduceCtorEq, Option.some.injEq] at ha
 
