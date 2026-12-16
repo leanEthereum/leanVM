@@ -6,6 +6,7 @@ public import Mathlib.Algebra.BigOperators.Intervals
 import LeanVM.Prover.Mle
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The masks absorb the sumcheck rounds
@@ -132,10 +133,492 @@ def maskRound (k : ℕ) (α a b : ℕ → E) (m : ℕ) : Bool → E
 messages with `k` lane bits, the challenges `α` and the mask coefficients `σ_t = (a_t, b_t)`. -/
 def phi (k : ℕ) (α a b : ℕ → E) : List E := maskSum k a b :: pairs k (maskRound k α a b)
 
+/-! ## Sums over the lanes -/
+
+private theorem two_eq_zero : (2 : E) = 0 := CharTwo.two_eq_zero
+
+private theorem sum_range_two_mul (n : ℕ) (f : ℕ → E) :
+    ∑ u ∈ Finset.range (2 * n), f u = ∑ i ∈ Finset.range n, (f (2 * i) + f (2 * i + 1)) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by omega, Finset.sum_range_succ, Finset.sum_range_succ, ih,
+      Finset.sum_range_succ, add_assoc]
+
+private theorem div_two_pow_succ (u l : ℕ) : u / 2 ^ (l + 1) = u / 2 / 2 ^ l := by
+  rw [pow_succ', Nat.div_div_eq_div_mul]
+
+private theorem maskSelect_eq (k t u : ℕ) :
+    maskSelect k t u = if u / 2 ^ t = 2 ^ (k - t) - 1 then 1 else 0 := by
+  simp only [maskSelect, Nat.shiftRight_eq_div_pow]
+
+private theorem maskSelect_succ_succ (k t u : ℕ) :
+    maskSelect (k + 1) (t + 1) u = maskSelect k t (u / 2) := by
+  simp only [maskSelect_eq, div_two_pow_succ, Nat.add_sub_add_right]
+
+private theorem maskSelect_zero_even (k i : ℕ) : maskSelect (k + 1) 0 (2 * i) = 0 := by
+  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+  have h2 : 2 ^ (k + 1 - 0) = 2 * 2 ^ k := by rw [Nat.sub_zero, pow_succ']
+  simp only [maskSelect_eq, pow_zero, Nat.div_one, h2]
+  rw [ite_eq_right (by omega)]
+
+private theorem maskSelect_zero_odd (k i : ℕ) :
+    maskSelect (k + 1) 0 (2 * i + 1) = maskSelect k 0 i := by
+  have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+  have h2 : 2 ^ (k + 1) = 2 * 2 ^ k := pow_succ' 2 k
+  simp only [maskSelect_eq, pow_zero, Nat.div_one, Nat.sub_zero, h2]
+  split_ifs <;> first | rfl | (exfalso; omega)
+
+private theorem maskSelect_self (k u : ℕ) (hu : u < 2 ^ k) : maskSelect k k u = 1 := by
+  simp [maskSelect_eq, Nat.div_eq_of_lt hu]
+
+private theorem maskSelect_of_le (k t u : ℕ) (ht : t ≤ k) (hu : 2 ^ k ≤ u) :
+    maskSelect k t u = 0 := by
+  have h1 : 2 ^ k / 2 ^ t ≤ u / 2 ^ t := Nat.div_le_div_right hu
+  rw [Nat.pow_div ht (by norm_num)] at h1
+  have h2 : 1 ≤ 2 ^ (k - t) := Nat.one_le_two_pow
+  rw [maskSelect_eq, ite_eq_right (by omega)]
+
+private theorem bit_succ (u l : ℕ) :
+    ((u / 2 ^ (l + 1) % 2 : ℕ) : E) = ((u / 2 / 2 ^ l % 2 : ℕ) : E) := by
+  rw [div_two_pow_succ]
+
+/-! ## The tables of the masks and of their weights, folded -/
+
+private theorem maskTable_even (k : ℕ) (a : ℕ → E) (i : ℕ) :
+    maskTable (k + 1) a (2 * i) = maskTable k (fun t ↦ a (t + 1)) i := by
+  unfold maskTable
+  rw [Finset.sum_range_succ', maskSelect_zero_even, mul_zero, add_zero]
+  refine Finset.sum_congr rfl fun t _ ↦ ?_
+  rw [maskSelect_succ_succ, show 2 * i / 2 = i by omega]
+
+private theorem maskTable_odd (k : ℕ) (a : ℕ → E) (i : ℕ) :
+    maskTable (k + 1) a (2 * i + 1) = maskTable k (fun t ↦ a (t + 1)) i + a 0 * maskSelect k 0 i := by
+  unfold maskTable
+  rw [Finset.sum_range_succ', maskSelect_zero_odd]
+  congr 1
+  refine Finset.sum_congr rfl fun t _ ↦ ?_
+  rw [maskSelect_succ_succ, show (2 * i + 1) / 2 = i by omega]
+
+private theorem maskTable_succ_split (k : ℕ) (a : ℕ → E) (i : ℕ) :
+    maskTable k a i = a 0 * maskSelect k 0 i +
+      ∑ t ∈ Finset.range k, a (t + 1) * maskSelect k (t + 1) i := by
+  unfold maskTable
+  rw [Finset.sum_range_succ', add_comm]
+
+/-- One fold of the coefficients of a mask: `σ'_0 = r σ_0 + σ_1`, `σ'_t = σ_(t+1)`. -/
+private def shiftA (r : E) (a : ℕ → E) (t : ℕ) : E := if t = 0 then r * a 0 + a 1 else a (t + 1)
+
+private theorem shiftA_zero (r : E) (a : ℕ → E) : shiftA r a 0 = r * a 0 + a 1 := by simp [shiftA]
+
+private theorem shiftA_succ (r : E) (a : ℕ → E) (t : ℕ) : shiftA r a (t + 1) = a (t + 2) := by
+  simp [shiftA]
+
+private theorem foldF_maskTable (k : ℕ) (r : E) (a : ℕ → E) :
+    foldF r (maskTable (k + 1) a) = maskTable k (shiftA r a) := by
+  funext i
+  simp only [foldF, maskTable_even, maskTable_odd]
+  rw [maskTable_succ_split k (fun t ↦ a (t + 1)), maskTable_succ_split k (shiftA r a), shiftA_zero]
+  simp only [shiftA_succ]
+  linear_combination (a (0 + 1) * maskSelect k 0 i +
+    ∑ t ∈ Finset.range k, a (t + 2) * maskSelect k (t + 1) i) * r * two_eq_zero
+
+private theorem parityTable_even (k : ℕ) (A : E) (i : ℕ) :
+    parityTable (k + 1) A (2 * i) = parityTable k A i := by
+  unfold parityTable
+  by_cases hi : i < 2 ^ k
+  · rw [ite_eq_left (by rw [pow_succ']; omega), ite_eq_left hi, Finset.sum_range_succ']
+    simp only [bit_succ, show 2 * i / 2 = i by omega, pow_zero, Nat.div_one, Nat.mul_mod_right,
+      Nat.cast_zero, add_zero]
+  · rw [ite_eq_right (by rw [pow_succ']; omega), ite_eq_right hi]
+
+private theorem parityTable_odd (k : ℕ) (A : E) (i : ℕ) (hi : i < 2 ^ k) :
+    parityTable (k + 1) A (2 * i + 1) = 1 + parityTable k A i := by
+  unfold parityTable
+  rw [ite_eq_left (by rw [pow_succ']; omega), ite_eq_left hi, Finset.sum_range_succ']
+  simp only [bit_succ, show (2 * i + 1) / 2 = i by omega, pow_zero, Nat.div_one,
+    show (2 * i + 1) % 2 = 1 by omega, Nat.cast_one]
+  ring
+
+private theorem parityTable_eq (k : ℕ) (A : E) (u : ℕ) (hu : u < 2 ^ k) :
+    parityTable k A u = A + parityTable k 0 u := by
+  simp only [parityTable, ite_eq_left hu, zero_add]
+
+private theorem foldF_parityTable (k : ℕ) (r A : E) :
+    foldF r (parityTable (k + 1) A) = parityTable k (A + r) := by
+  funext i
+  simp only [foldF]
+  by_cases hi : i < 2 ^ k
+  · rw [parityTable_even, parityTable_odd k A i hi, parityTable_eq k A i hi,
+      parityTable_eq k (A + r) i hi]
+    linear_combination (A + parityTable k 0 i) * r * two_eq_zero
+  · have h1 : ¬ 2 * i < 2 ^ (k + 1) := by rw [pow_succ']; omega
+    have h2 : ¬ 2 * i + 1 < 2 ^ (k + 1) := by rw [pow_succ']; omega
+    simp [parityTable, h1, h2, hi]
+
+private theorem foldF_constTable (k : ℕ) (r g : E) :
+    foldF r (constTable (k + 1) g) = constTable k g := by
+  funext i
+  simp only [foldF, constTable]
+  by_cases hi : i < 2 ^ k
+  · rw [ite_eq_left (by rw [pow_succ']; omega), ite_eq_left (by rw [pow_succ']; omega), ite_eq_left hi]
+    linear_combination g * r * two_eq_zero
+  · rw [ite_eq_right (by rw [pow_succ']; omega), ite_eq_right (by rw [pow_succ']; omega), ite_eq_right hi]
+    ring
+
+/-- The coefficients of a mask after `m` folds at `α`: `Σ_(s ≤ m) a_s Γ_(s,m)`, then `a_(t+m)`. -/
+def shifted (α a : ℕ → E) (m t : ℕ) : E :=
+  if t = 0 then ∑ s ∈ Finset.range (m + 1), a s * gam α s m else a (t + m)
+
+private theorem shifted_zero (α a : ℕ → E) (m : ℕ) :
+    shifted α a m 0 = ∑ s ∈ Finset.range (m + 1), a s * gam α s m := by simp [shifted]
+
+private theorem shifted_succ (α a : ℕ → E) (m t : ℕ) : shifted α a m (t + 1) = a (t + 1 + m) := by
+  simp [shifted]
+
+private theorem exists_succ (k m : ℕ) (h : m < k) : ∃ j, k - m = j + 1 ∧ k - (m + 1) = j :=
+  ⟨k - m - 1, by omega, by omega⟩
+
+/-- A mask cell folded `m ≤ k` times is the mask cell of the coefficients `shifted`. -/
+theorem foldN_maskTable (α a : ℕ → E) (k : ℕ) :
+    ∀ m ≤ k, foldN α m (maskTable k a) = maskTable (k - m) (shifted α a m) := by
+  intro m
+  induction m with
+  | zero =>
+    intro _
+    simp only [foldN, Nat.sub_zero]
+    congr 1
+    funext t
+    rcases t with _ | t <;> simp [shifted, gam]
+  | succ m ih =>
+    intro hm
+    obtain ⟨j, hj, hj'⟩ := exists_succ k m hm
+    rw [foldN, ih (by omega), hj, foldF_maskTable, hj']
+    congr 1
+    funext t
+    rcases t with _ | t
+    · have hg : gam α (m + 1) (m + 1) = 1 := by simp [gam]
+      have hs : ∑ s ∈ Finset.range (m + 1), a s * gam α s (m + 1) =
+          α m * ∑ s ∈ Finset.range (m + 1), a s * gam α s m := by
+        rw [Finset.mul_sum]
+        refine Finset.sum_congr rfl fun s hs ↦ ?_
+        have hs' : s ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hs)
+        rw [gam, gam, Finset.prod_Ico_succ_top hs']
+        ring
+      rw [shiftA_zero, shifted_zero, shifted_zero, shifted_succ, Finset.sum_range_succ _ (m + 1), hs,
+        hg, mul_one, show 0 + 1 + m = m + 1 by omega]
+    · rw [shiftA_succ, shifted_succ, shifted_succ, show t + 2 + m = t + 1 + (m + 1) by omega]
+
+/-- A parity weight folded `m ≤ k` times keeps its form, its constant grown by `Σ_(l<m) α_l`. -/
+theorem foldN_parityTable (α : ℕ → E) (A : E) (k : ℕ) :
+    ∀ m ≤ k, foldN α m (parityTable k A) =
+      parityTable (k - m) (A + ∑ l ∈ Finset.range m, α l) := by
+  intro m
+  induction m with
+  | zero => intro _; simp [foldN]
+  | succ m ih =>
+    intro hm
+    obtain ⟨j, hj, hj'⟩ := exists_succ k m hm
+    rw [foldN, ih (by omega), hj, foldF_parityTable, hj', Finset.sum_range_succ, add_assoc]
+
+/-- A constant weight folded `m ≤ k` times stays constant. -/
+theorem foldN_constTable (α : ℕ → E) (g : E) (k : ℕ) :
+    ∀ m ≤ k, foldN α m (constTable k g) = constTable (k - m) g := by
+  intro m
+  induction m with
+  | zero => intro _; simp [foldN]
+  | succ m ih =>
+    intro hm
+    obtain ⟨j, hj, hj'⟩ := exists_succ k m hm
+    rw [foldN, ih (by omega), hj, foldF_constTable, hj']
+
+/-! ## Counting in characteristic two -/
+
+private theorem sum_maskSelect (k t : ℕ) (ht : t ≤ k) :
+    ∑ u ∈ Finset.range (2 ^ k), maskSelect k t u = if t = 0 then 1 else 0 := by
+  induction k generalizing t with
+  | zero =>
+    obtain rfl : t = 0 := by omega
+    simp [maskSelect_self 0 0 (by norm_num)]
+  | succ k ih =>
+    rw [pow_succ', sum_range_two_mul]
+    rcases t with _ | t
+    · simp only [maskSelect_zero_even, maskSelect_zero_odd, zero_add]
+      exact ih 0 (Nat.zero_le _)
+    · simp only [maskSelect_succ_succ, show ∀ i, 2 * i / 2 = i by omega,
+        show ∀ i, (2 * i + 1) / 2 = i by omega, CharTwo.add_self_eq_zero, Finset.sum_const_zero]
+      simp
+
+private theorem sum_parity_maskSelect (k t : ℕ) (ht : t ≤ k) :
+    ∑ u ∈ Finset.range (2 ^ k), parityTable k 0 u * maskSelect k t u =
+      (if t = 0 then (k : E) else 0) + if t = 1 then 1 else 0 := by
+  induction k generalizing t with
+  | zero =>
+    obtain rfl : t = 0 := by omega
+    simp [parityTable]
+  | succ k ih =>
+    rw [pow_succ', sum_range_two_mul]
+    have hsplit : ∀ i ∈ Finset.range (2 ^ k),
+        parityTable (k + 1) 0 (2 * i) * maskSelect (k + 1) t (2 * i) +
+          parityTable (k + 1) 0 (2 * i + 1) * maskSelect (k + 1) t (2 * i + 1) =
+        (if t = 0 then maskSelect k 0 i + parityTable k 0 i * maskSelect k 0 i
+          else maskSelect k (t - 1) i) := by
+      intro i hi
+      rw [parityTable_even, parityTable_odd k 0 i (Finset.mem_range.mp hi)]
+      rcases t with _ | t
+      · rw [maskSelect_zero_even, maskSelect_zero_odd, ite_eq_left rfl]
+        ring
+      · simp only [maskSelect_succ_succ, show 2 * i / 2 = i by omega,
+          show (2 * i + 1) / 2 = i by omega, Nat.add_eq_zero_iff, one_ne_zero, and_false,
+          ite_false, Nat.add_sub_cancel]
+        linear_combination parityTable k 0 i * maskSelect k t i * two_eq_zero
+    rw [Finset.sum_congr rfl hsplit]
+    rcases t with _ | t
+    · simp only [ite_eq_left, Finset.sum_add_distrib, sum_maskSelect k 0 (Nat.zero_le _),
+        ih 0 (Nat.zero_le _), zero_ne_one, ite_false, add_zero, Nat.cast_succ]
+      ring
+    · simp only [Nat.add_one_ne_zero, ite_false, Nat.add_sub_cancel]
+      rw [sum_maskSelect k t (by omega)]
+      rcases t with _ | t <;> simp
+
+/-- The sum of a mask cell over the lanes is its coefficient `a_0`. -/
+theorem sum_maskTable (k : ℕ) (a : ℕ → E) : ∑ u ∈ Finset.range (2 ^ k), maskTable k a u = a 0 := by
+  unfold maskTable
+  rw [Finset.sum_comm]
+  rw [Finset.sum_congr rfl fun t ht ↦ by
+    rw [← Finset.mul_sum, sum_maskSelect k t (Nat.lt_succ_iff.mp (Finset.mem_range.mp ht))]]
+  simp [mul_ite]
+
+/-- The sum of a mask cell times the parity weight over the lanes:
+`A a_0 + k a_0 + a_1` (`a_1` only if `k ≥ 1`). -/
+theorem sum_parity_maskTable (k : ℕ) (A : E) (b : ℕ → E) :
+    ∑ u ∈ Finset.range (2 ^ k), parityTable k A u * maskTable k b u =
+      A * b 0 + (k : E) * b 0 + if 1 ≤ k then b 1 else 0 := by
+  have h0 : ∑ u ∈ Finset.range (2 ^ k), parityTable k 0 u * maskTable k b u =
+      (k : E) * b 0 + if 1 ≤ k then b 1 else 0 := by
+    unfold maskTable
+    simp only [Finset.mul_sum]
+    rw [Finset.sum_comm]
+    rw [Finset.sum_congr rfl fun t ht ↦ by
+      rw [show ∑ u ∈ Finset.range (2 ^ k), parityTable k 0 u * (b t * maskSelect k t u) =
+          b t * ∑ u ∈ Finset.range (2 ^ k), parityTable k 0 u * maskSelect k t u by
+        rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ ↦ by ring,
+        sum_parity_maskSelect k t (Nat.lt_succ_iff.mp (Finset.mem_range.mp ht))]]
+    simp only [mul_add, mul_ite, mul_zero, mul_one, Finset.sum_add_distrib, Finset.sum_ite_eq',
+      Finset.mem_range]
+    rw [ite_eq_left (by omega)]
+    split_ifs with h1 h2 h2 <;> first | (exfalso; omega) | ring
+  rw [add_assoc, ← h0, ← sum_maskTable k b, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun u hu ↦ ?_
+  rw [parityTable_eq k A u (Finset.mem_range.mp hu)]
+  ring
+
+/-! ## One round on the masks -/
+
+private theorem round0_const_mask (j : ℕ) (g : E) (a : ℕ → E) :
+    round0 (2 ^ j) (constTable (j + 1) g) (maskTable (j + 1) a) = g * a 1 := by
+  unfold round0
+  rw [Finset.sum_congr rfl fun i hi ↦ by
+    rw [constTable, ite_eq_left (by rw [pow_succ']; have := Finset.mem_range.mp hi; omega),
+      maskTable_even]]
+  rw [← Finset.mul_sum, sum_maskTable]
+
+private theorem round2_const_mask (j : ℕ) (g : E) (a : ℕ → E) :
+    round2 (2 ^ j) (constTable (j + 1) g) (maskTable (j + 1) a) = 0 := by
+  unfold round2
+  refine Finset.sum_eq_zero fun i hi ↦ ?_
+  have hi' := Finset.mem_range.mp hi
+  have h1 : 2 * i < 2 ^ (j + 1) := by rw [pow_succ']; omega
+  have h2 : 2 * i + 1 < 2 ^ (j + 1) := by rw [pow_succ']; omega
+  simp only [constTable, h1, h2, ite_true, CharTwo.add_self_eq_zero, zero_mul]
+
+private theorem round0_parity_mask (j : ℕ) (A : E) (b : ℕ → E) :
+    round0 (2 ^ j) (parityTable (j + 1) A) (maskTable (j + 1) b) =
+      A * b 1 + (j : E) * b 1 + if 1 ≤ j then b 2 else 0 := by
+  unfold round0
+  simp only [parityTable_even, maskTable_even]
+  exact sum_parity_maskTable j A fun t ↦ b (t + 1)
+
+private theorem round2_parity_mask (j : ℕ) (A : E) (b : ℕ → E) :
+    round2 (2 ^ j) (parityTable (j + 1) A) (maskTable (j + 1) b) = b 0 := by
+  unfold round2
+  rw [Finset.sum_congr rfl fun i hi ↦ show (parityTable (j + 1) A (2 * i) +
+      parityTable (j + 1) A (2 * i + 1)) * (maskTable (j + 1) b (2 * i) +
+      maskTable (j + 1) b (2 * i + 1)) = b 0 * maskSelect j 0 i by
+    rw [parityTable_even, parityTable_odd j A i (Finset.mem_range.mp hi), maskTable_even,
+      maskTable_odd]
+    linear_combination (2 * parityTable j A i * maskTable j (fun t ↦ b (t + 1)) i +
+      parityTable j A i * (b 0 * maskSelect j 0 i) + maskTable j (fun t ↦ b (t + 1)) i) *
+        two_eq_zero]
+  rw [← Finset.mul_sum, sum_maskSelect j 0 (Nat.zero_le _), ite_eq_left rfl, mul_one]
+
+/-! ## The rounds of one mask cell -/
+
+private theorem exists_rest (k m : ℕ) (h : m < k) : ∃ j, k - m = j + 1 ∧ k - m - 1 = j :=
+  ⟨k - m - 1, by omega, rfl⟩
+
+/-- Round `m` of a mask cell of constant weight `g`: `c_(m,0) = g a_(m+1)` and `c_(m,2) = 0`. -/
+theorem roundValue_const_mask (k : ℕ) (α : ℕ → E) (g : E) (a : ℕ → E) (m : ℕ) (hm : m < k)
+    (b : Bool) :
+    roundValue 1 k α (constTable k g) (maskTable k a) m b = if b then 0 else g * a (m + 1) := by
+  obtain ⟨j, hj, hj'⟩ := exists_rest k m hm
+  unfold roundValue
+  rw [foldN_constTable α g k m hm.le, foldN_maskTable α a k m hm.le, hj', hj, one_mul]
+  cases b
+  · simp only [Bool.false_eq_true, ite_false, round0_const_mask, shifted, one_ne_zero]
+    rw [add_comm]
+  · simp only [ite_true, round2_const_mask]
+
+/-- Round `m` of a mask cell of parity weight: `c_(m,0) = b_(m+1) (Σ_(l<m) α_l + (k - m - 1)) +
+b_(m+2)` (`b_(m+2)` only if `m + 2 ≤ k`) and `c_(m,2) = Σ_(t ≤ m) b_t Γ_(t,m)`. -/
+theorem roundValue_parity_mask (k : ℕ) (α : ℕ → E) (b : ℕ → E) (m : ℕ) (hm : m < k)
+    (c : Bool) :
+    roundValue 1 k α (parityTable k 0) (maskTable k b) m c =
+      if c then ∑ t ∈ Finset.range (m + 1), b t * gam α t m
+      else b (m + 1) * (∑ l ∈ Finset.range m, α l + ((k - m - 1 : ℕ) : E)) +
+        if m + 2 ≤ k then b (m + 2) else 0 := by
+  obtain ⟨j, hj, hj'⟩ := exists_rest k m hm
+  unfold roundValue
+  rw [foldN_parityTable α 0 k m hm.le, foldN_maskTable α b k m hm.le, hj', hj, one_mul]
+  cases c
+  · simp only [Bool.false_eq_true, ite_false, round0_parity_mask, shifted, one_ne_zero,
+      OfNat.ofNat_ne_zero, zero_add]
+    rw [show 1 + m = m + 1 by omega, show 2 + m = m + 2 by omega,
+      if_congr (show 1 ≤ j ↔ m + 2 ≤ k by omega) rfl rfl]
+    ring
+  · simp only [ite_true, round2_parity_mask, shifted]
+
+/-- **`Φ_α`'s round messages are those of the two kinds of mask cells**: `a` of weight `1`, `b`
+of the parity weight. -/
+theorem maskRound_eq (k : ℕ) (α a b : ℕ → E) (m : ℕ) (hm : m < k) (c : Bool) :
+    maskRound k α a b m c = roundValue 1 k α (constTable k 1) (maskTable k a) m c +
+      roundValue 1 k α (parityTable k 0) (maskTable k b) m c := by
+  rw [roundValue_const_mask k α 1 a m hm, roundValue_parity_mask k α b m hm]
+  cases c <;> simp [maskRound, add_assoc]
+
+/-! ## `Φ_α` is onto -/
+
+private theorem pairs_succ (k : ℕ) (f : ℕ → Bool → E) :
+    pairs (k + 1) f = pairs k f ++ [f k false, f k true] := by
+  simp [pairs, List.range_succ, List.flatMap_append]
+
+private theorem length_pairs (k : ℕ) (f : ℕ → Bool → E) : (pairs k f).length = 2 * k := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [pairs_succ, List.length_append, ih]; simp; ring
+
+private theorem getD_pairs (k : ℕ) (f : ℕ → Bool → E) (m : ℕ) (hm : m < k) (c : Bool) :
+    (pairs k f).getD (2 * m + c.toNat) 0 = f m c := by
+  induction k with
+  | zero => omega
+  | succ k ih =>
+    rw [pairs_succ]
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hm with h | rfl
+    · rw [List.getD_append _ _ _ _ (by rw [length_pairs]; cases c <;> simp <;> omega), ih h]
+    · rw [List.getD_append_right _ _ _ _ (by rw [length_pairs]; omega), length_pairs]
+      cases c <;> simp
+
+private theorem pairs_congr (k : ℕ) (f g : ℕ → Bool → E) (h : ∀ m < k, ∀ c, f m c = g m c) :
+    pairs k f = pairs k g := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [pairs_succ, pairs_succ, ih fun m hm ↦ h m (by omega), h k (by omega), h k (by omega)]
+
+/-- A list of `2k` scalars is the messages of `k` rounds. -/
+private theorem eq_pairs (k : ℕ) (l : List E) (hl : l.length = 2 * k) :
+    l = pairs k fun m c ↦ l.getD (2 * m + c.toNat) 0 := by
+  apply List.ext_getElem (by rw [length_pairs, hl])
+  intro i h1 h2
+  rw [← List.getD_eq_getElem _ 0 h1, ← List.getD_eq_getElem _ 0 h2]
+  obtain ⟨m, c, rfl, hm⟩ : ∃ m c, i = 2 * m + Bool.toNat c ∧ m < k :=
+    ⟨i / 2, decide (i % 2 = 1), by
+      rcases Nat.mod_two_eq_zero_or_one i with h | h <;> simp [h] <;> omega, by omega⟩
+  rw [getD_pairs k _ m hm]
+
+/-- The scalars `b_t` that meet `Σ_(t ≤ m) b_t Γ_(t,m) = c_m` for `m < n`. -/
+private theorem exists_triangular (α c : ℕ → E) (n : ℕ) :
+    ∃ b : ℕ → E, ∀ m < n, ∑ t ∈ Finset.range (m + 1), b t * gam α t m = c m := by
+  induction n with
+  | zero => exact ⟨0, fun m hm ↦ absurd hm (Nat.not_lt_zero m)⟩
+  | succ n ih =>
+    obtain ⟨b, hb⟩ := ih
+    refine ⟨Function.update b n (c n - ∑ t ∈ Finset.range n, b t * gam α t n), fun m hm ↦ ?_⟩
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hm with h | rfl
+    · rw [← hb m h]
+      refine Finset.sum_congr rfl fun t ht ↦ ?_
+      rw [Function.update_of_ne (by have := Finset.mem_range.mp ht; omega)]
+    · rw [Finset.sum_range_succ, Function.update_self, show gam α m m = 1 by simp [gam]]
+      rw [Finset.sum_congr rfl fun t ht ↦ by
+        rw [Function.update_of_ne (by have := Finset.mem_range.mp ht; omega)]]
+      ring
+
 /-- **`Φ_α` is onto `E^(2k+1)`**, for every `α`. -/
 theorem phi_surjective (k : ℕ) (α : ℕ → E) (target : List E) (h : target.length = 2 * k + 1) :
     ∃ a b : ℕ → E, phi k α a b = target := by
-  sorry
+  obtain _ | ⟨mu, rest⟩ := target
+  · simp at h
+  have hrest : rest.length = 2 * k := by simpa using h
+  let c := fun m c ↦ rest.getD (2 * m + Bool.toNat c) 0
+  obtain ⟨b, hb⟩ := exists_triangular α (fun m ↦ c m true) k
+  let a : ℕ → E := fun t ↦ if t = 0 then mu - ((k : E) * b 0 + if 1 ≤ k then b 1 else 0)
+    else c (t - 1) false - (b t * (∑ l ∈ Finset.range (t - 1), α l + ((k - (t - 1) - 1 : ℕ) : E)) +
+      if t + 1 ≤ k then b (t + 1) else 0)
+  refine ⟨a, b, ?_⟩
+  rw [phi, eq_pairs k rest hrest]
+  congr 1
+  · simp only [maskSum, a, ite_eq_left]
+    ring
+  · refine pairs_congr k _ _ fun m hm c' ↦ ?_
+    cases c'
+    · simp only [maskRound, a, Nat.add_eq_zero_iff, one_ne_zero, and_false, ite_false,
+        Nat.add_sub_cancel, c]
+      rw [show m + 1 + 1 = m + 2 by omega]
+      ring
+    · exact hb m hm
+
+/-- `Φ_α` reads the coefficients `a_t` and `b_t` for `t ≤ k` only. -/
+theorem phi_congr (k : ℕ) (α a b a' b' : ℕ → E) (ha : ∀ t ≤ k, a t = a' t)
+    (hb : ∀ t ≤ k, b t = b' t) : phi k α a b = phi k α a' b' := by
+  rw [phi, phi]
+  congr 1
+  · simp only [maskSum, ha 0 (Nat.zero_le _), hb 0 (Nat.zero_le _)]
+    split_ifs with h
+    · rw [hb 1 h]
+    · rfl
+  · refine pairs_congr k _ _ fun m hm c ↦ ?_
+    cases c
+    · simp only [maskRound, ha (m + 1) (by omega), hb (m + 1) (by omega)]
+      split_ifs with h
+      · rw [hb (m + 2) h]
+      · rfl
+    · simp only [maskRound]
+      exact Finset.sum_congr rfl fun t ht ↦ by
+        rw [hb t (by have := Finset.mem_range.mp ht; omega)]
+
+private theorem zipWith_pairs (k : ℕ) (f g : ℕ → Bool → E) :
+    List.zipWith (· + ·) (pairs k f) (pairs k g) = pairs k fun m c ↦ f m c + g m c := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [pairs_succ, pairs_succ, pairs_succ, List.zipWith_append (by rw [length_pairs, length_pairs]),
+      ih]
+    rfl
+
+/-- **`Φ_α` is additive.** -/
+theorem phi_add (k : ℕ) (α a b a' b' : ℕ → E) :
+    phi k α (fun t ↦ a t + a' t) (fun t ↦ b t + b' t) =
+      List.zipWith (· + ·) (phi k α a b) (phi k α a' b') := by
+  rw [phi, phi, phi, List.zipWith_cons_cons, zipWith_pairs]
+  congr 1
+  · simp only [maskSum]
+    split_ifs <;> ring
+  · refine pairs_congr k _ _ fun m _ c ↦ ?_
+    cases c
+    · simp only [maskRound]
+      split_ifs <;> ring
+    · simp only [maskRound, ← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl fun _ _ ↦ by ring
 
 /-! ## The masks of a level -/
 
