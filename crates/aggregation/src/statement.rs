@@ -47,7 +47,10 @@ type Value = [u8; 20];
 
 /// A claim's cells in a list, its bytes `root | P | M` 16 a cell.
 fn claim_cells(root: &Value, p: &Value, message: &[u8; 40]) -> [F192; CLAIM_CELLS] {
-    let bytes = [&root[..], p, message].concat();
+    let mut bytes = [0; CLAIM_CELLS * 16];
+    bytes[..20].copy_from_slice(root);
+    bytes[20..40].copy_from_slice(p);
+    bytes[40..].copy_from_slice(message);
     std::array::from_fn(|k| pack_16_bytes(&bytes[16 * k..]))
 }
 
