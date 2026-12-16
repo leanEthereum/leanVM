@@ -656,6 +656,24 @@ theorem getD_inducedAuxWeight (level : Level) (whats : List (List K))
   obtain ⟨weight, what⟩ := pair
   exact auxTerm_eq level alphas weight what hh hfit halphas (hwhats what (List.of_mem_zip hpair).2)
 
+/-- **`inducedAuxWeight` at the cube point of lane `u`**: entry `h` is `Σ_q w_q B_k(x_q)` for the
+carried cell `k = h 2^ℓ + u`. -/
+theorem getD_inducedAuxWeight_boolPoint (level : Level) (whats : List (List K))
+    (queryWeights : List E) {ℓ u h : ℕ} (hu : u < 2 ^ ℓ)
+    (hh : h < (level.seedMaskAuxLen + level.padLen) / 2 ^ ℓ)
+    (hfit : level.seedMaskAuxLen + level.padLen ≤ 2 ^ level.mainVars) (hℓ : ℓ ≤ level.mainVars)
+    (hwhats : ∀ what ∈ whats, level.mainVars < what.length) :
+    (inducedAuxWeight level whats queryWeights (boolPoint ℓ u) (eqKernel (boolPoint ℓ u))).getD h 0 =
+      weightedSum queryWeights whats fun what ↦
+        ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ ℓ + u))) := by
+  have hlen : (boolPoint ℓ u).length = ℓ := Complete.length_boolPoint ℓ u
+  rw [getD_inducedAuxWeight level whats queryWeights (boolPoint ℓ u) (by rw [hlen]; exact hh) hfit
+    (by rw [hlen]; exact hℓ) hwhats]
+  refine weightedSum_congr _ _ fun what _ ↦ ?_
+  rw [hlen]
+  exact sum_eqKernel_boolPoint_mul hu fun u ↦
+    ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ ℓ + u)))
+
 /-! ## The mask weight -/
 
 theorem length_maskWeight (maskLen : ℕ) (sum : E) (h : maskLen ≤ 6) :

@@ -55,8 +55,6 @@ level for all data, honest or not.
   multilinear extension at `tail` of the weight on the main cells of `F`.
 -/
 
-set_option warningAsError false -- TODO(WP-W): remove with the last `sorry`
-
 @[expose] public section
 
 namespace LeanPcs
@@ -662,27 +660,187 @@ theorem codeSwitch_eq (index : ℕ) (level next : Level) (eqs : List E) (s : Whi
       return (switchState level s oodPoint betas lam queries
         (s.claim + lam * oodValue + lam * lam * batched), betas)) := rfl
 
+/-- `inducedWeight` is multiaffine in the point. -/
+theorem isMultiaffine_inducedWeight (start d : ℕ) (whats : List (List K)) (queryWeights : List E)
+    (hstart : start < 2 ^ d) (hwhats : ∀ what ∈ whats, d < what.length) :
+    IsMultiaffine d (inducedWeight start whats queryWeights) := by
+  refine isMultiaffine_congr (Ψ := fun point ↦ weightedSum queryWeights whats fun what ↦
+    ∑ e ∈ range (2 ^ d), ofK (basisAt what (start + e)) * eqEval (boolPoint d e) point) ?_
+    fun point hpoint ↦ ?_
+  · refine isMultiaffine_weightedSum _ _ (fun what point ↦ ∑ e ∈ range (2 ^ d),
+      ofK (basisAt what (start + e)) * eqEval (boolPoint d e) point) fun what _ ↦ ?_
+    refine IsMultiaffine.sum _ _ fun e _ ↦ ?_
+    have h := Sound.isMultiaffine_eqEval (boolPoint d e)
+    rw [Complete.length_boolPoint] at h
+    exact h.const_mul _
+  · rw [inducedWeight_eq_sum start whats queryWeights point (by rw [hpoint]; exact hstart)
+      (by rw [hpoint]; exact hwhats)]
+    refine weightedSum_congr _ _ fun what _ ↦ ?_
+    rw [hpoint]
+    refine Finset.sum_congr rfl fun e he ↦ ?_
+    rw [Complete.getD_eqKernel _ _ (by rw [hpoint]; exact Finset.mem_range.mp he), hpoint,
+      mul_comm]
+
+/-- Every queried leaf has a value `What_b` for each `b ≤ d_i`. -/
+private theorem mainVars_lt_length_what (level : Level) (queries : List ℕ) :
+    ∀ what ∈ queries.map (subspaceAtLeaf level), level.mainVars < what.length := by
+  intro what hwhat
+  obtain ⟨x, -, rfl⟩ := List.mem_map.mp hwhat
+  rw [level.length_subspaceAtLeaf]
+  exact level.mainVars_lt_logLaneLen
+
+/-- The weight of the glued claims after a code switch: the weight before, plus `λ` times the
+out-of-domain weight and `λ²` times the weight of the queries. -/
+theorem mainWeightAt_switchState (level : Level) (s : WhirState) (oodPoint betas : List E)
+    (lam : E) (queries : List ℕ) (claim : E) (x : List E) :
+    (switchState level s oodPoint betas lam queries claim).mainWeightAt x =
+      s.mainWeightAt x +
+        lam * eqEval oodPoint (x ++ List.replicate (level.logLaneLen - level.mainVars) 0) +
+        lam * lam * inducedWeight level.seedMaskLen (queries.map (subspaceAtLeaf level))
+          (powers lam queries.length) x := by
+  change ((s.glued ++ ([⟨lam, s.alphas.length, fun point ↦
+      eqEval oodPoint (point ++ List.replicate (level.logLaneLen - level.mainVars) 0)⟩,
+    ⟨lam * lam, s.alphas.length, inducedWeight level.seedMaskLen
+      (queries.map (subspaceAtLeaf level)) (powers lam queries.length)⟩] : List GluedClaim)).map
+    fun glued ↦ glued.scalar * glued.weightAt ((s.alphas ++ x).drop glued.foldStart)).sum = _
+  rw [List.map_append, List.sum_append]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, List.drop_left, add_zero]
+  exact (add_assoc _ _ _).symm
+
+/-- **The weight of the queries of a code switch on aux cell `h` of lane `u` of the next level**:
+`λ² Σ_q λ^q B_k(x_q)` for the carried cell `k = h 2^(ℓ_(i+1)) + u`. -/
+theorem auxQueryAt_switchState {level next : Level} (hswitch : level.Switch next) (s : WhirState)
+    (oodPoint betas : List E) (lam : E) (queries : List ℕ) (claim : E) {u h : ℕ}
+    (hu : u < 2 ^ next.fold) (hh : h < next.auxLen) :
+    (switchState level s oodPoint betas lam queries claim).auxQueryAt next.fold u h =
+      lam * lam * weightedSum (powers lam queries.length) (queries.map (subspaceAtLeaf level))
+        fun what ↦ ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ next.fold + u))) := by
+  have hrow : h < (level.seedMaskAuxLen + level.padLen) / 2 ^ next.fold := by
+    rw [hswitch.carried_eq, Nat.mul_div_cancel _ (by positivity)]
+    exact hh
+  change ((inducedAuxWeight level (queries.map (subspaceAtLeaf level)) (powers lam queries.length)
+    (boolPoint next.fold u) (eqKernel (boolPoint next.fold u))).map (lam * lam * ·)).getD h 0 = _
+  rw [getD_map_mul_left, getD_inducedAuxWeight_boolPoint level _ _ hu hrow hswitch.carried_le
+    (by have := hswitch.mainVars_eq; omega) (mainVars_lt_length_what level queries)]
+
 theorem switchState_before {n : ℕ} {level next : Level} {s : WhirState} (hs : s.After n level)
     (hswitch : level.Switch next) {oodPoint betas : List E}
     (hood : oodPoint.length = level.logLaneLen) (hbetas : betas.length = level.padLen) (lam : E)
     (queries : List ℕ) (claim : E) :
     (switchState level s oodPoint betas lam queries claim).Before n next := by
-  sorry
+  have hwhats := mainVars_lt_length_what level queries
+  have hvars : n - s.alphas.length = level.mainVars := by
+    have := hs.vars
+    omega
+  have hfit : level.seedMaskAuxLen ≤ 2 ^ level.mainVars :=
+    le_trans (Nat.le_add_right _ _) hswitch.carried_le
+  have hrow : ∀ alphas : List E, alphas.length = next.fold →
+      (level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length = next.auxLen := fun alphas h ↦ by
+    rw [h, hswitch.carried_eq, Nat.mul_div_cancel _ (by positivity)]
+  refine ⟨fun glued hglued ↦ ?_, ?_, ?_, ?_, ?_⟩
+  · rcases List.mem_append.mp hglued with hold | hnew
+    · exact hs.glued glued hold
+    · rcases List.mem_cons.mp hnew with rfl | hnew
+      · refine ⟨le_rfl, ?_⟩
+        change IsMultiaffine (n - s.alphas.length) fun point ↦
+          eqEval oodPoint (point ++ List.replicate (level.logLaneLen - level.mainVars) 0)
+        rw [hvars]
+        refine isMultiaffine_append_right ?_ _ (List.length_replicate ..)
+        rw [Nat.add_sub_cancel' level.mainVars_lt_logLaneLen.le, ← hood]
+        exact Sound.isMultiaffine_eqEval oodPoint
+      · obtain rfl := List.mem_singleton.mp hnew
+        refine ⟨le_rfl, ?_⟩
+        change IsMultiaffine (n - s.alphas.length) (inducedWeight level.seedMaskLen
+          (queries.map (subspaceAtLeaf level)) (powers lam queries.length))
+        rw [hvars]
+        exact isMultiaffine_inducedWeight _ _ _ _ hswitch.seedMaskLen_lt hwhats
+  · change s.alphas.length + (next.fold + next.mainVars) = n
+    rw [hswitch.mainVars_eq]
+    exact hs.vars
+  · change (List.zipWith (· + ·) s.auxWeight (carriedOodWeight level oodPoint lam) ++
+      betas.map (lam * ·)).length = _
+    rw [List.length_append, List.length_zipWith, hs.length_auxWeight,
+      length_carriedOodWeight level oodPoint lam hood hfit, List.length_map, hbetas, min_self,
+      hswitch.carried_eq]
+  · intro weight hweight alphas halphas
+    obtain rfl := Option.some.inj hweight
+    change ((inducedAuxWeight level (queries.map (subspaceAtLeaf level))
+      (powers lam queries.length) alphas (eqKernel alphas)).map (lam * lam * ·)).length = _
+    rw [List.length_map, length_inducedAuxWeight, hrow alphas halphas]
+  · intro weight hweight alphas halphas h hh
+    obtain rfl := Option.some.inj hweight
+    change ((inducedAuxWeight level (queries.map (subspaceAtLeaf level))
+      (powers lam queries.length) alphas (eqKernel alphas)).map (lam * lam * ·)).getD h 0 = _
+    have hterm : ∀ u ∈ range (2 ^ next.fold), (eqKernel alphas).getD u 0 *
+        (switchState level s oodPoint betas lam queries claim).auxQueryAt next.fold u h =
+        lam * lam * weightedSum (powers lam queries.length) (queries.map (subspaceAtLeaf level))
+          fun what ↦ (eqKernel alphas).getD u 0 *
+            ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ next.fold + u))) :=
+      fun u hu ↦ by
+        rw [auxQueryAt_switchState hswitch s oodPoint betas lam queries claim
+          (Finset.mem_range.mp hu) hh, weightedSum_mul_left]
+        ring
+    rw [Finset.sum_congr rfl hterm, ← Finset.mul_sum, ← weightedSum_sum, getD_map_mul_left,
+      getD_inducedAuxWeight level _ _ alphas (by rw [hrow alphas halphas]; exact hh)
+        hswitch.carried_le (by have := hswitch.mainVars_eq; omega) hwhats, halphas]
 
 /-- **The weight after a code switch**, on the next message `F ++ r_ood`: cell `t` of `F` weighs
 `W'[t] + λ eq(oodPoint, t) + λ² Σ_q λ^q X_j(K(x_q))`, with `j` the coefficient index of cell `t`,
 and pad cell `t - laneLen` weighs `λ β`. -/
 theorem denote_switchState {n : ℕ} {level next : Level} {s : WhirState} (hs : s.After n level)
-    (hswitch : level.Switch next) {oodPoint betas : List E}
-    (hood : oodPoint.length = level.logLaneLen) (hbetas : betas.length = level.padLen) (lam : E)
-    (queries : List ℕ) (claim : E) {t : ℕ} (ht : t < level.laneLen + level.padLen) :
+    (hswitch : level.Switch next) {oodPoint : List E} (hood : oodPoint.length = level.logLaneLen)
+    (betas : List E) (lam : E) (queries : List ℕ) (claim : E) {t : ℕ}
+    (ht : t < level.laneLen + level.padLen) :
     (switchState level s oodPoint betas lam queries claim).denote next t =
       if t < level.laneLen then
         s.denoteFolded level t + lam * (eqKernel oodPoint).getD t 0 +
           lam * lam * weightedSum (powers lam queries.length) (queries.map (subspaceAtLeaf level))
             fun what ↦ ofK (basisAt what (level.coefficientIndex t))
       else lam * betas.getD (t - level.laneLen) 0 := by
-  sorry
+  have hwhats := mainVars_lt_length_what level queries
+  have hvars := hswitch.mainVars_eq
+  have hlen : level.laneLen = 2 ^ level.mainVars + level.seedMaskAuxLen := rfl
+  have hpos : 0 < 2 ^ next.fold := by positivity
+  have hfit : level.seedMaskAuxLen ≤ 2 ^ level.mainVars :=
+    le_trans (Nat.le_add_right _ _) hswitch.carried_le
+  by_cases hmain : t < 2 ^ level.mainVars
+  · -- A main cell: the two glued claims of the code switch at its cube point.
+    rw [ite_eq_left (lt_trans hmain level.two_pow_mainVars_lt_laneLen),
+      WhirState.denote_main _ _ (by rw [hvars]; exact hmain), hvars, s.denoteFolded_main level hmain,
+      mainWeightAt_switchState, ← hood,
+      eqEval_boolPoint_append_replicate oodPoint hmain
+        (by rw [hood]; exact level.mainVars_lt_logLaneLen.le),
+      inducedWeight_boolPoint _ _ _ hmain hswitch.seedMaskLen_lt hwhats, Level.coefficientIndex,
+      ite_eq_left hmain]
+  · obtain ⟨k, rfl⟩ : ∃ k, t = 2 ^ level.mainVars + k := ⟨t - 2 ^ level.mainVars, by omega⟩
+    have hk : k < level.seedMaskAuxLen + level.padLen := by omega
+    have hdenote := (switchState level s oodPoint betas lam queries claim).denote_carried next k
+    rw [hvars] at hdenote
+    rw [hdenote, auxQueryAt_switchState hswitch s oodPoint betas lam queries claim
+      (Nat.mod_lt _ hpos) (by
+        rw [Nat.div_lt_iff_lt_mul hpos, ← hswitch.carried_eq]
+        exact hk), Nat.div_add_mod']
+    change (List.zipWith (· + ·) s.auxWeight (carriedOodWeight level oodPoint lam) ++
+      betas.map (lam * ·)).getD k 0 + _ = _
+    have hcarriedLen : (List.zipWith (· + ·) s.auxWeight
+        (carriedOodWeight level oodPoint lam)).length = level.seedMaskAuxLen := by
+      rw [List.length_zipWith, hs.length_auxWeight,
+        length_carriedOodWeight level oodPoint lam hood hfit, min_self]
+    by_cases hcarried : k < level.seedMaskAuxLen
+    · -- A cell of `F` after the main cells.
+      have hlane : 2 ^ level.mainVars + k < level.laneLen := by omega
+      rw [ite_eq_left hlane, List.getD_append _ _ _ _ (by rw [hcarriedLen]; exact hcarried),
+        getD_zipWith_add _ _ (by rw [hs.length_auxWeight]; exact hcarried)
+          (by rw [length_carriedOodWeight level oodPoint lam hood hfit]; exact hcarried),
+        getD_carriedOodWeight level oodPoint lam hcarried hood hfit, s.denoteFolded_carried]
+      simp only [Level.cellBasis, hlane, ite_true]
+    · -- A pad cell: `λ β`, and no weight of the queries.
+      have hlane : ¬2 ^ level.mainVars + k < level.laneLen := by omega
+      rw [ite_eq_right hlane, List.getD_append_right _ _ _ _ (by rw [hcarriedLen]; omega),
+        hcarriedLen, getD_map_mul_left]
+      simp only [Level.cellBasis, hlane, ite_false, ofK_zero, weightedSum_zero, mul_zero, add_zero]
+      congr 2
+      omega
 
 /-- **The weight after a code switch against a message** `F ++ r_ood`:
 `⟨W_(i+1), F ++ r_ood⟩ = ⟨W', F⟩ + λ (⟨eq(oodPoint, ·), F⟩ + ⟨β, r_ood⟩) + λ² Σ_q λ^q P_F(x_q)`,
@@ -699,7 +857,37 @@ theorem sum_denote_switchState {n : ℕ} {level next : Level} {s : WhirState} (h
         lam * (dot (eqKernel oodPoint) F + dot betas pad) +
         lam * lam * weightedSum (powers lam queries.length) queries fun x ↦
           novelEval (toCoefficientOrder level F) (subspaceAtLeaf level x) := by
-  sorry
+  have hlane : ∀ t ∈ range level.laneLen,
+      (switchState level s oodPoint betas lam queries claim).denote next t * (F ++ pad).getD t 0 =
+        s.denoteFolded level t * F.getD t 0 + lam * ((eqKernel oodPoint).getD t 0 * F.getD t 0) +
+          lam * lam * weightedSum (powers lam queries.length) (queries.map (subspaceAtLeaf level))
+            fun what ↦ F.getD t 0 * ofK (basisAt what (level.coefficientIndex t)) := fun t ht ↦ by
+    have ht' := Finset.mem_range.mp ht
+    rw [denote_switchState hs hswitch hood betas lam queries claim (by omega), ite_eq_left ht',
+      List.getD_append _ _ _ _ (by rw [hF]; exact ht'), weightedSum_mul_left]
+    ring
+  have hpadCell : ∀ j ∈ range level.padLen,
+      (switchState level s oodPoint betas lam queries claim).denote next (level.laneLen + j) *
+        (F ++ pad).getD (level.laneLen + j) 0 = lam * (betas.getD j 0 * pad.getD j 0) :=
+    fun j hj ↦ by
+      have hj' := Finset.mem_range.mp hj
+      rw [denote_switchState hs hswitch hood betas lam queries claim (by omega),
+        ite_eq_right (by omega), Nat.add_sub_cancel_left,
+        List.getD_append_right _ _ _ _ (by rw [hF]; omega), hF, Nat.add_sub_cancel_left, mul_assoc]
+  have hqueries : weightedSum (powers lam queries.length) queries (fun x ↦
+      novelEval (toCoefficientOrder level F) (subspaceAtLeaf level x)) =
+      weightedSum (powers lam queries.length) (queries.map (subspaceAtLeaf level)) fun what ↦
+        ∑ t ∈ range level.laneLen, F.getD t 0 * ofK (basisAt what (level.coefficientIndex t)) := by
+    rw [weightedSum_map]
+    refine weightedSum_congr _ _ fun x _ ↦ ?_
+    exact novelEval_toCoefficientOrder level F _ hF
+      (by rw [level.length_subspaceAtLeaf]; exact level.laneLen_le)
+  rw [Finset.sum_range_add, Finset.sum_congr rfl hlane, Finset.sum_congr rfl hpadCell,
+    Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum,
+    ← Finset.mul_sum, ← weightedSum_sum, hqueries, dot_eq_sum_min (eqKernel oodPoint) F,
+    eqKernel_length, hood, hF, min_eq_right level.laneLen_le,
+    Complete.dot_eq_sum betas pad (by rw [hbetas, hpad]), hbetas]
+  ring
 
 /-- **The claim after a code switch is the weight against the next message**, whenever the claim
 after the rounds is `⟨W', F⟩`, the out-of-domain value is `⟨eq(oodPoint, ·), F⟩ + ⟨β, r_ood⟩`
@@ -719,7 +907,9 @@ theorem claim_switchState {n : ℕ} {level next : Level} {s : WhirState} (hs : s
         (switchState level s oodPoint betas lam queries
           (s.claim + lam * oodValue + lam * lam * batched)).denote next t *
           (F ++ pad).getD t 0 := by
-  sorry
+  rw [sum_denote_switchState hs hswitch hood hbetas lam queries _ hF hpad, ← hclaim, ← hoodValue,
+    ← hbatched]
+  rfl
 
 /-! ## The base case -/
 
@@ -729,7 +919,14 @@ theorem mainWeightAt_eq_multilinearEval {n : ℕ} {level : Level} {s : WhirState
     (hs : s.After n level) {tail : List E} (htail : tail.length = level.mainVars) :
     s.mainWeightAt tail =
       multilinearEval ((List.range (2 ^ level.mainVars)).map (s.denoteFolded level)) tail := by
-  sorry
+  have h := s.mainWeightAt_append hs.glued tail []
+    (by rw [List.length_nil, Nat.add_zero, htail]; exact hs.vars)
+  rw [List.append_nil] at h
+  rw [h, Complete.multilinearEval_eq_sum level.mainVars _ tail (by simp) htail, htail]
+  refine Finset.sum_congr rfl fun u hu ↦ ?_
+  have hu' := Finset.mem_range.mp hu
+  rw [getD_map_range _ hu', s.denoteFolded_main level hu', List.append_nil,
+    Complete.getD_eqKernel _ _ (by rw [htail]; exact hu'), htail, mul_comm]
 
 /-- **The weight against a lane in the weight order**, as the base case splits it: the main cells
 against the weight on the main cells, and the cells after them against `auxWeight`. -/
@@ -739,7 +936,28 @@ theorem sum_denoteFolded_mul {n : ℕ} {level : Level} {s : WhirState} (hs : s.A
       dot ((List.range (2 ^ level.mainVars)).map (s.denoteFolded level))
           (answer.take (2 ^ level.mainVars)) +
         dot s.auxWeight (answer.drop (2 ^ level.mainVars)) := by
-  sorry
+  have hlen : level.laneLen = 2 ^ level.mainVars + level.seedMaskAuxLen := rfl
+  have hmain : dot ((List.range (2 ^ level.mainVars)).map (s.denoteFolded level))
+      (answer.take (2 ^ level.mainVars)) =
+      ∑ c ∈ range (2 ^ level.mainVars), s.denoteFolded level c * answer.getD c 0 := by
+    rw [Complete.dot_eq_sum _ _ (by
+      rw [List.length_map, List.length_range, List.length_take, hanswer, hlen]; omega),
+      List.length_map, List.length_range]
+    refine Finset.sum_congr rfl fun c hc ↦ ?_
+    have hc' := Finset.mem_range.mp hc
+    rw [getD_map_range _ hc']
+    congr 1
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hc', ← List.getD_eq_getElem?_getD]
+  have hcarried : dot s.auxWeight (answer.drop (2 ^ level.mainVars)) =
+      ∑ k ∈ range level.seedMaskAuxLen,
+        s.denoteFolded level (2 ^ level.mainVars + k) * answer.getD (2 ^ level.mainVars + k) 0 := by
+    rw [Complete.dot_eq_sum _ _ (by
+      rw [hs.length_auxWeight, List.length_drop, hanswer, hlen]; omega), hs.length_auxWeight]
+    refine Finset.sum_congr rfl fun k _ ↦ ?_
+    rw [s.denoteFolded_carried]
+    congr 1
+    rw [List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
+  rw [hmain, hcarried, hlen, Finset.sum_range_add]
 
 end LeanPcs
 
