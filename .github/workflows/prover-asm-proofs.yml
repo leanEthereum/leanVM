@@ -51,8 +51,14 @@ jobs:
       # cargo, for the known answers (`scripts/transcript-kat.sh`), and the toolchain's `rust-lld`, which links the
       # pinned assembly for the empirical check.
       - uses: dtolnay/rust-toolchain@stable
-      # The assembler and `llvm-readelf`, for the alignment files, the ingestion's faithfulness and the empirical check,
-      # and the emulator that check runs the AArch64 assembly under, at the version `sig-asm-proofs.yml` pins.
+      # The interpreter that `python3` names, as in `sig-asm-proofs.yml`: the runner's own has no pip, the emulator below
+      # is installed into this one, and the gate mutation tests read the lakefile with its `tomllib`.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The assembler, `llvm-objdump` and `llvm-readelf`, for the alignment files, the ingestion's faithfulness, the
+      # gate mutation tests and the empirical check, and the emulator that check runs both architectures' assembly
+      # under, at the version `sig-asm-proofs.yml` pins.
       - name: Install the assembler and the emulator
         run: |
           "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm
