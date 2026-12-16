@@ -39,7 +39,7 @@ Everything else exists once, leaves first:
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar. `formal/lean_sig_asm` and `formal/lean_prover_asm` prove rustc's x86-64 and AArch64 machine code, of the signature verifiers and of the prover's Fiat-Shamir state (`crates/fiat_shamir_prover/src/state.rs`), each as its `rustc/build.sh` compiles it and its `TCB.md` qualifies.
 
 Rules:
 
@@ -55,6 +55,7 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Statement/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **`crates/fiat_shamir_prover/src/state.rs`, `crates/keccak256` or the compiler `formal/lean_sig_asm/rustc/rust-toolchain.toml` pins**, when the assembly `formal/lean_prover_asm/rustc/SHA256SUMS` pins moves: `formal/lean_prover_asm/rustc/build.sh --pin` and the machine-code proofs (skill `formal-prover-asm-repair`), in the same PR. CI's `lean-prover-asm-formalization` fails until then. `state.rs` is also a module of `formal/lean_prover_asm/rustc/transcript.rs`, compiled without `std`, and of its `scripts/transcript-kat`, whose known answers (`scripts/transcript-kat.sh`) follow a change to a step.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`crates/verifier`'s `layout.rs`, which both provers and `aggregation` read): both provers' tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
@@ -179,6 +180,7 @@ Procedures for agents, in `.agents/skills/`:
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
 | repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
+| repair the assembly-level proofs of the prover's transcript after a change | `formal-prover-asm-repair` |
 
 ## Env knobs
 

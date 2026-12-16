@@ -29,7 +29,8 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
 
 3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
    `CODEOWNED` (`formal/elf`, `formal/lean_sig_asm`, `formal/lean_prover_asm`) among the transitive
-   import closure of all discovered statement files, the adjacent root witness files and the pinned
+   import closure of all discovered statement files, the adjacent root witness files (`<Root>/*.lean`,
+   and `<Root>/<Block>/*.lean` for each directory `<Root>/Statement/<Block>/`) and the pinned
    assembly hashes (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each
    owner an `@user` or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of
    other projects need no owner.
@@ -384,15 +385,20 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str]]:
         #    `Statement/` directory in project `p`, and any `formal/P/<Root>/Statement.lean`.
         stmt_files = statement_files(formal, p, p_dir)
         for entry in sorted({root for root, _ in stmt_files}) if p != "Statement" else []:
-            # Guard adjacent root witness files (e.g. `SphincsAsm/{X64,Arm}.lean` or `<Root>.lean`).
+            # Guard adjacent root witness files (e.g. `SphincsAsm/{X64,Arm}.lean` or `<Root>.lean`), and those of
+            # each block `<Root>/Statement/<Block>/` (e.g. `ProverAsm/Transcript/{X64,Arm}.lean`).
             root_lean = os.path.join(p_dir, f"{entry}.lean")
             if os.path.isfile(root_lean):
                 guarded_paths.add(os.path.abspath(root_lean))
             root_dir = os.path.join(p_dir, entry)
-            for name in sorted(os.listdir(root_dir)):
-                cand_witness = os.path.join(root_dir, name)
-                if name.endswith(".lean") and os.path.isfile(cand_witness):
-                    guarded_paths.add(os.path.abspath(cand_witness))
+            stmt_dir = os.path.join(root_dir, "Statement")
+            blocks = sorted(os.listdir(stmt_dir)) if os.path.isdir(stmt_dir) else []
+            for witness_dir in [root_dir] + [os.path.join(root_dir, b) for b in blocks
+                                             if os.path.isdir(os.path.join(stmt_dir, b))]:
+                for name in sorted(os.listdir(witness_dir)) if os.path.isdir(witness_dir) else []:
+                    cand_witness = os.path.join(witness_dir, name)
+                    if name.endswith(".lean") and os.path.isfile(cand_witness):
+                        guarded_paths.add(os.path.abspath(cand_witness))
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))

@@ -481,6 +481,21 @@ NAME="--codeowners: missing lean_prover_asm ingested program in the closure" \
   EXPECT="statement/guard file \`formal/lean_prover_asm/NativeRustcProverX64/Transcript/Code/New.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS.missing-code" "$TMP/pa_repo/formal"
 
+# The root theorems of a block, `ProverAsm/Transcript/X64.lean` beside `ProverAsm/Statement/Transcript/`, need owners
+# as `SphincsAsm/X64.lean` does.
+mkdir -p "$TMP/pa_repo/formal/lean_prover_asm/ProverAsm/Transcript"
+cat > "$TMP/pa_repo/formal/lean_prover_asm/ProverAsm/Transcript/X64.lean" <<'EOF'
+module
+public import ProverAsm.Statement.Transcript.X64
+EOF
+NAME="lean_prover_asm: a block's root theorems covered" \
+  expect_accept statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS" "$TMP/pa_repo/formal"
+sed 's|/ProverAsm/ @owner|/ProverAsm/Statement/ @owner|' "$TMP/pa_repo/.github/CODEOWNERS" \
+  > "$TMP/pa_repo/.github/CODEOWNERS.missing-root"
+NAME="--codeowners: missing lean_prover_asm root theorems of a block" \
+  EXPECT="statement/guard file \`formal/lean_prover_asm/ProverAsm/Transcript/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS.missing-root" "$TMP/pa_repo/formal"
+
 make_prover_tree "$TMP/pa_proof"
 prover_stmt_x64 "$TMP/pa_proof" <<'EOF'
 module
