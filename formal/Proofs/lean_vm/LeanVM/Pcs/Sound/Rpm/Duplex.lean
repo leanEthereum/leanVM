@@ -37,12 +37,11 @@ theorem hOnly_climbLevelsWithHash : ∀ (height : Nat) (nodes : List (Nat × Dig
       split <;> trivial
 
 /-- An opening queries the hash only. -/
-theorem hOnly_openWithHash (root : Digest256) (height width row : Nat)
+theorem hOnly_pcsOpenWithHash (root : Digest256) (height width row : Nat)
     (complete : Nat → List K → List K) (ps : List Nat) (bytes : Bytes) :
-    HOnly (openWithHash callKeccak256 root height width row complete ps bytes) := by
-  unfold openWithHash
-  generalize readCompletedLeaves width row complete ps bytes = r
-  rcases r with _ | ⟨leaves, b⟩
+    HOnly (pcsOpenWithHash callKeccak256 root height width row complete ps bytes) := by
+  dsimp only [pcsOpenWithHash]
+  split
   · trivial
   · refine (hOnly_mapM _ (fun _ ↦ (hOnly_queryH _).bind fun _ ↦ hOnly_pure _) _).bind fun _ ↦
       (hOnly_climbLevelsWithHash _ _ _).bind fun r ↦ ?_
@@ -51,25 +50,25 @@ theorem hOnly_openWithHash (root : Digest256) (height width row : Nat)
     · split <;> trivial
 
 /-- **The run keeps the discipline**, from a sponge whose state is an earlier answer. -/
-theorem duplexP_runWithHash {A : Type} (P : PcsProgram A) :
+theorem duplexP_pcsRunWithHash {A : Type} (P : PcsProgram A) :
     ∀ (s : VerifierProgramState) (h : List KeccakState), s.sponge.state ∈ h →
-      DuplexP (runWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
+      DuplexP (pcsRunWithHash callKeccak256 callKeccakF1600 P s) h fun _ _ ↦ True := by
   induction P with
   | ret a => intro s h _; trivial
   | fail => intro s h _; trivial
   | read k ih =>
     intro s h hs
-    simp only [runWithHash]
+    simp only [pcsRunWithHash]
     split
     · exact (duplexP_absorb hs _ _).bind fun sp h' hsp ↦ ih _ _ _ hsp
     · trivial
   | sample k ih =>
     intro s h hs
-    simp only [runWithHash]
+    simp only [pcsRunWithHash]
     exact (duplexP_squeeze hs).bind fun r h' hr ↦ ih _ _ _ hr
   | grind bits k ih =>
     intro s h hs
-    simp only [runWithHash]
+    simp only [pcsRunWithHash]
     split
     · refine (duplexP_absorbNonce hs _).bind fun r h' hr ↦ ?_
       split
@@ -78,16 +77,16 @@ theorem duplexP_runWithHash {A : Type} (P : PcsProgram A) :
     · trivial
   | commit height width row k ih =>
     intro s h hs
-    simp only [runWithHash]
+    simp only [pcsRunWithHash]
     split
     · refine (duplexP_absorb hs _ _).bind fun sp h' hsp ↦ ?_
       exact (duplexP_absorb hsp _ _).bind fun sp' h'' hsp' ↦ ih _ _ hsp'
     · trivial
   | query i ps c k ih =>
     intro s h hs
-    simp only [runWithHash]
+    simp only [pcsRunWithHash]
     split
-    · refine ((hOnly_openWithHash _ _ _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
+    · refine ((hOnly_pcsOpenWithHash _ _ _ _ _ _ _).duplexP h).bind fun r h' hh ↦ ?_
       subst hh
       split
       · exact ih _ _ _ hs
@@ -120,7 +119,7 @@ theorem duplexVm_pcsVerifier (shape : Shape) (commitment : Commitment) (claim : 
   · refine ((hOnly_oodPointsWithHash _ _).duplexP []).bind fun _ h' hh ↦ ?_
     subst hh
     refine (duplexP_claimSeedWithHash _ _ _ []).bind fun seed h' hs ↦ ?_
-    refine (duplexP_runWithHash _ _ h' hs).bind fun r _ _ ↦ ?_
+    refine (duplexP_pcsRunWithHash _ _ h' hs).bind fun r _ _ ↦ ?_
     split <;> trivial
   · trivial
 

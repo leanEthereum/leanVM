@@ -12,9 +12,9 @@ import VCVio.EvalDist.Monad.Basic
 
 The transfer of `LeanVM.RpmVcv.detRun_le_rom`, for `detRun (twoPhase logInvRate A) pcsV`: the
 verifier follows the duplex discipline (`duplexVm_pcsVerifier`) and makes at most
-`verifierCalls = 11818` permutation calls (`pcsVerifier_calls_le`), and `twoPhase` makes at most the
-adversary's `Q` queries (`callsAtMost_isTotalQueryBound`). So every event costs at most
-`rpmError (Q + 11818)` (`detRun_le_rom_pcs`).
+`verifierCallBound = 2^14` permutation calls (`pcsVerifier_calls_le`), and `twoPhase` makes at
+most the adversary's `Q` queries (`callsAtMost_isTotalQueryBound`). So every event costs at most
+`rpmError (Q + 2^14)` (`detRun_le_rom_pcs`).
 
 `detRun_le_rom` ends with a deterministic adversary of the random oracles, chosen by
 derandomizing the transfer's adversary as one computation, which forgets where the commit phase
@@ -25,9 +25,9 @@ the commit phase left (`openRom`). At the end of the commit phase, the Keccak-25
 the commit transcript, which the extractor reads, are exactly the cache's hash answers
 (`commitEvals_eq_prefix`).
 
-The bound: the engine's failure term `N (N + 1) / 2^255` at `N = Q + 11818` and `rpmError`, at
-`Q + 11818` too, fit in the statement's quadratic term `(Q + 2^15)² / 2^255` for `Q ≤ 2^128`
-(`quadratic_le`); the slack is `(41899 Q + 934064882) / 2^255 - (Q + 11818)² / 2^508`.
+The bound: the engine's failure term `N (N + 1) / 2^255` at `N = Q + 2^14` and `rpmError`, at
+`Q + 2^14` too, fit in the statement's quadratic term `(Q + 2^15)² / 2^255` for `Q ≤ 2^128`
+(`quadratic_le`); the slack is `(32767 Q + 805289984) / 2^255 - (Q + 2^14)² / 2^508`.
 -/
 
 @[expose] public section
@@ -40,25 +40,25 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 
-/-- The verifier's permutation calls the transfer charges: `2^15 - 20950`. -/
-def verifierCalls : Nat := 11818
+/-- The verifier's permutation calls the transfer charges: `2^14 = 2^15 - 2^14`. -/
+def verifierCallBound : Nat := 2 ^ 14
 
 theorem pcsV_duplex (z : ExtractionInput) : DuplexVm (pcsV z) [] :=
   duplexVm_pcsVerifier _ _ _ _
 
 theorem pcsV_calls (z : ExtractionInput) :
-    Common.QueryCostAtMost (pcsV z) hashBlocks verifierCalls :=
+    Common.QueryCostAtMost (pcsV z) hashBlocks verifierCallBound :=
   pcsVerifier_calls_le _ _ _ _
 
 /-- **The transfer, `detRun_le_rom` for leanPCS**: every event of
 `detRun (twoPhase logInvRate A) pcsV` has at most the probability of the random-oracle experiment
-of some deterministic adversary of `Q` queries, plus `rpmError (Q + 11818)`. -/
+of some deterministic adversary of `Q` queries, plus `rpmError (Q + 2^14)`. -/
 theorem detRun_le_rom_pcs (logInvRate : Nat) {A : ExtractionAdversaryDet} {Q : Nat}
     (hA : A.CallsAtMost Q) (E : ExtractionInput × Bool → Prop) :
     ∃ A' : OracleComp KeccakCalls ExtractionInput, A'.IsTotalQueryBound Q ∧
       Pr{let z ← detRun (twoPhase logInvRate A) pcsV}[E z] ≤
         Pr{let z ← (simulateQ KeccakCalls.randomOracle A').run ∅ >>= romStep pcsV}[E z] +
-          rpmError (Q + verifierCalls) :=
+          rpmError (Q + verifierCallBound) :=
   detRun_le_rom _ _ pcsV_duplex (callsAtMost_isTotalQueryBound logInvRate hA) pcsV_calls E
 
 /-! ## The commit phase in the random-oracle game -/
@@ -118,15 +118,15 @@ theorem romGame_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
 
 /-- **The transfer with the commit phase kept**: every event of `detRun (twoPhase logInvRate A)
 pcsV` has at most the probability of the random-oracle game run as its commit phase
-(`commitRom`), then the rest (`openRom`), plus `rpmError (Q + 11818)`. -/
+(`commitRom`), then the rest (`openRom`), plus `rpmError (Q + 2^14)`. -/
 theorem detRun_le_romCommit (logInvRate : Nat) {A : ExtractionAdversaryDet} {Q : Nat}
     (hA : A.CallsAtMost Q) (E : ExtractionInput × Bool → Prop) :
     Pr{let z ← detRun (twoPhase logInvRate A) pcsV}[E z] ≤
       Pr{let z ← commitRom A >>= fun y ↦ openRom logInvRate y.1.1 y.1.2 y.2}[E z] +
-        rpmError (Q + verifierCalls) := by
+        rpmError (Q + verifierCallBound) := by
   rw [(detRun_evalDistEq _ _).prEvent_eq, gameG]
   obtain ⟨h1, -⟩ := Common.keccak256_transfer2 (pure ()) (fun _ ↦ advRG (twoPhase logInvRate A))
-    (fun _ z ↦ postG pcsV z) (fun _ z ↦ duplex_postG pcsV pcsV_duplex z) (Q + verifierCalls)
+    (fun _ z ↦ postG pcsV z) (fun _ z ↦ duplex_postG pcsV pcsV_duplex z) (Q + verifierCallBound)
     (isWeightBound_gameG (callsAtMost_isTotalQueryBound logInvRate hA) pcsV_calls) E
   refine h1.trans (add_le_add (le_of_eq ?_) le_rfl)
   have e1 : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
@@ -243,29 +243,31 @@ theorem div_add_div_le {x y z : Nat} (h : x * 2 ^ 253 + y ≤ z * 2 ^ 253) :
   exact ENNReal.div_le_div_right (Nat.cast_le.mpr h) _
 
 /-- **The quadratic terms fit**: the engine's failure term `N (N + 1) / 2^255` and the transfer's
-`rpmError N`, at `N = Q + 11818`, are at most the statement's `(Q + 2^15)² / 2^255` for
+`rpmError N`, at `N = Q + 2^14`, are at most the statement's `(Q + 2^15)² / 2^255` for
 `Q ≤ 2^128`. -/
 theorem quadratic_le {Q : Nat} (hQ : Q ≤ 2 ^ 128) :
-    (((Q + verifierCalls) * (Q + verifierCalls + 1) : Nat) : ℝ≥0∞) / 2 ^ 255 +
-        rpmError (Q + verifierCalls) ≤
+    (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : Nat) : ℝ≥0∞) / 2 ^ 255 +
+        rpmError (Q + verifierCallBound) ≤
       (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
-  have hb : (Q + verifierCalls) * (Q + verifierCalls) ≤ 2 ^ 253 * (41899 * Q + 934064882) := by
-    have h1 : (Q + verifierCalls) * (Q + verifierCalls) ≤ (Q + verifierCalls) * 2 ^ 129 :=
-      Nat.mul_le_mul_left _ (by simp only [verifierCalls]; omega)
-    have h2 : (Q + verifierCalls) * 2 ^ 129 ≤ (41899 * Q + 934064882) * 2 ^ 253 :=
-      Nat.mul_le_mul (by simp only [verifierCalls]; omega)
+  set V := verifierCallBound
+  have hb : (Q + V) * (Q + V) ≤
+      2 ^ 253 * (32767 * Q + 805289984) := by
+    have h1 : (Q + V) * (Q + V) ≤ (Q + V) * 2 ^ 129 :=
+      Nat.mul_le_mul_left _ (by simp only [V, verifierCallBound, Nat.reducePow] at hQ ⊢; omega)
+    have h2 : (Q + V) * 2 ^ 129 ≤ (32767 * Q + 805289984) * 2 ^ 253 :=
+      Nat.mul_le_mul (by simp only [V, verifierCallBound, Nat.reducePow] at hQ ⊢; omega)
         (Nat.pow_le_pow_right (by norm_num) (by norm_num))
     rw [Nat.mul_comm (2 ^ 253)]
     exact h1.trans h2
-  have hc : (Q + 2 ^ 15) ^ 2 = (Q + verifierCalls) * (Q + verifierCalls + 1) +
-      (41899 * Q + 934064882) := by
-    simp only [verifierCalls]; ring
-  have hn : (Q + verifierCalls) * (Q + verifierCalls + 1) * 2 ^ 253 + (Q + verifierCalls) ^ 2 ≤
+  have hc : (Q + 2 ^ 15) ^ 2 = (Q + V) * (Q + V + 1) +
+      (32767 * Q + 805289984) := by
+    simp only [V, verifierCallBound]; ring
+  have hn : (Q + V) * (Q + V + 1) * 2 ^ 253 + (Q + V) ^ 2 ≤
       (Q + 2 ^ 15) ^ 2 * 2 ^ 253 := by
-    rw [hc, pow_two, Nat.add_mul ((Q + verifierCalls) * (Q + verifierCalls + 1))]
+    rw [hc, pow_two, Nat.add_mul ((Q + V) * (Q + V + 1))]
     rw [Nat.mul_comm (2 ^ 253)] at hb
     omega
-  have hL : rpmError (Q + verifierCalls) = (((Q + verifierCalls) ^ 2 : Nat) : ℝ≥0∞) / 2 ^ 508 := by
+  have hL : rpmError (Q + V) = (((Q + V) ^ 2 : Nat) : ℝ≥0∞) / 2 ^ 508 := by
     unfold rpmError; rw [Nat.cast_pow]
   have hR : (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 =
       (((Q + 2 ^ 15) ^ 2 : Nat) : ℝ≥0∞) / 2 ^ 255 := by
