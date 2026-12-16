@@ -61,14 +61,18 @@ theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← kuSKFast_eq]
   exact Nat.eq_of_beq_eq_true (List.all_eq_true.mp vtWForm_all op (by cases op <;> simp))
 
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
+/-- The terminal's closed form at the lookups by index equals `kcTermW` for every opcode. -/
+private theorem termWForm_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all
+    (fun op => Nat.beq (termWForm (ωArmFast op) (kuSBFast op) fsFast (krVl15A op) (krVrswA op))
+      (kcTermW op)) = true := by
+  decide +kernel
+
 /-- **The terminal's weight bound at the deployed instance**: its closed form (`termW_form`) at the search
 tree's lookups. -/
 theorem termWB_eq (op : Opcode) : B1.VerifySub.termWB vsWords op = kcTermW op := by
   refine (termW_form op).trans ?_
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← fsFast_eq]
-  cases op <;> decide +kernel
+  exact Nat.eq_of_beq_eq_true (List.all_eq_true.mp termWForm_all op (by cases op <;> simp))
 
 end
 end LeanVM.Guest.Count
