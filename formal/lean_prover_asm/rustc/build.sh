@@ -15,9 +15,10 @@
 #
 # One flag more, on the entry crate alone: `-Z inline-mir=no`, an unstable option of the pinned compiler, which
 # `RUSTC_BOOTSTRAP=1` lets it take. rustc's MIR inliner otherwise copies `keccak256::keccak_f` into each caller of this
-# crate, `transcript_keccak_f` is the second caller that keeps LLVM from doing the same, and the Keccak-f proofs of `formal/lean_sig_asm` are about the function. Without the MIR inliner `keccak_f` is
-# a function of its own here, with the instructions of the one in `formal/lean_sig_asm/rustc/asm/signatures-*.s`
-# (`rustc/ingest/shared.py` compares them).
+# crate, and the Keccak-f proofs of `formal/lean_sig_asm` are about the function. `transcript_keccak_f` is the second
+# caller that keeps LLVM from doing the same. Without the MIR inliner `keccak_f` is a function of its own here, with
+# the instructions of the one in `formal/lean_sig_asm/rustc/asm/signatures-*.s` (`rustc/ingest/shared.py` compares
+# them).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

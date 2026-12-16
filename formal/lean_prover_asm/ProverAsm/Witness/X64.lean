@@ -258,7 +258,7 @@ theorem new_hypotheses_hold_together :
     callHyps sn rfl rfl _ (Nat.le_refl _), stateBuf sn rfl rfl _ (Nat.le_refl _),
     readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [NativeProver.Transcript.length_digestBytes]; decide),
     readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [NativeProver.Transcript.length_digestBytes]; decide),
-    by unfold Apart; decide, by unfold Apart; decide, ?_, ?_⟩
+    ?_, ?_⟩
   · intro l hl
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl

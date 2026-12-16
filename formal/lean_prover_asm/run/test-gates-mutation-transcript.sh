@@ -2,12 +2,15 @@
 # Deliberate-break mutation tests for the prover's transcript, as `formal/lean_sig_asm`'s
 # `test-gates-mutation-xmss.sh` has them for leanXMSS: the assembly pin (`rustc/build.sh`, and the pin
 # check of `rustc/ingest/faithful.sh`), the ingestion's faithfulness (`rustc/ingest/compare.py`, which
-# `faithful.sh` runs), the known answers (`check-transcript-kat`) and the proofs of the statement
-# (`ProverAsm/Transcript/{X64,Arm}.lean` and the modules they import) each fail on a real change.
+# `faithful.sh` runs), the functions shared with the signature verifiers (`rustc/ingest/shared.sh`),
+# the zero-padding alignments (`rustc/ingest/aligns.sh --check`), the known answers
+# (`check-transcript-kat`) and the proofs of the statement (`ProverAsm/Transcript/{X64,Arm}.lean` and
+# the modules they import) each fail on a real change.
 # Runs in a temporary directory and never modifies the working tree.
 #
-# Usage: formal/lean_prover_asm/run/test-gates-mutation-transcript.sh [pin] [compare] [kat] [statement]
-# With no argument, all four parts run. `JOBS` is the number of statement mutants checked at once
+# Usage: formal/lean_prover_asm/run/test-gates-mutation-transcript.sh
+#          [pin] [compare] [shared] [aligns] [kat] [statement]
+# With no argument, all six parts run. `JOBS` is the number of statement mutants checked at once
 # (default: the processors, at most 8).
 set -euo pipefail
 
@@ -20,7 +23,7 @@ pids=()
 trap '[ ${#pids[@]} -eq 0 ] || { kill "${pids[@]}" 2>/dev/null; wait "${pids[@]}" 2>/dev/null; } || true; rm -rf "$tmp"' EXIT
 
 parts=("$@")
-if [ ${#parts[@]} -eq 0 ]; then parts=(pin compare kat statement); fi
+if [ ${#parts[@]} -eq 0 ]; then parts=(pin compare shared aligns kat statement); fi
 wants() {
   local part
   for part in "${parts[@]}"; do
@@ -30,9 +33,9 @@ wants() {
 }
 for part in "${parts[@]}"; do
   case $part in
-    pin | compare | kat | statement) ;;
+    pin | compare | shared | aligns | kat | statement) ;;
     *)
-      echo "usage: $0 [pin] [compare] [kat] [statement]" >&2
+      echo "usage: $0 [pin] [compare] [shared] [aligns] [kat] [statement]" >&2
       exit 2
       ;;
   esac
@@ -270,7 +273,125 @@ if wants compare; then
 fi
 
 # ------------------------------------------------------------------------------
-# 3. `check-transcript-kat` must reject one flipped byte of the known answers, in a line of each
+# 3. `rustc/ingest/shared.sh` must reject, on both architectures, a transcript assembly whose
+#    `keccak_f`, `memset` or round constants are not those of the signature verifiers' assembly: one
+#    flipped instruction in `keccak_f`, an inserted instruction in `memset`, a changed first round
+#    constant. It must also reject a function with no instruction in both files, where two equal
+#    empty bodies would compare nothing.
+# ------------------------------------------------------------------------------
+
+# ingest_copy: a copy of the two gates' scripts and of the assembly they read, laid out as in the
+# repository, in `$tmp/ingest`.
+ingest_copy() {
+  local p
+  ingest_pkg="$tmp/ingest/formal/lean_prover_asm"
+  if [ -d "$ingest_pkg" ]; then return 0; fi
+  for p in formal/lean_prover_asm/rustc/ingest formal/lean_prover_asm/rustc/asm \
+    formal/lean_sig_asm/rustc/ingest/zero_aligns.py formal/lean_sig_asm/rustc/asm; do
+    mkdir -p "$(dirname "$tmp/ingest/$p")"
+    cp -R "$root/$p" "$tmp/ingest/$p"
+  done
+}
+
+# expect_gate_reject LABEL PATTERN COMMAND...: COMMAND fails with a message matching PATTERN.
+expect_gate_reject() {
+  local label=$1 pattern=$2
+  shift 2
+  if "$@" >"$tmp/gate.log" 2>&1; then
+    echo "FAIL: $label accepted" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  fi
+  if ! grep -Eq "$pattern" "$tmp/gate.log"; then
+    echo "FAIL: $label rejected without a message matching \`$pattern\`:" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  fi
+  echo "PASS [reject] $label -> $(grep -Em1 "$pattern" "$tmp/gate.log" | cut -c1-120)"
+}
+
+if wants shared; then
+  ingest_copy
+  shared="$ingest_pkg/rustc/ingest/shared.sh"
+  if ! "$shared" >"$tmp/gate.log" 2>&1; then
+    echo "FAIL: rustc/ingest/shared.sh rejected the unmodified assembly" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  fi
+  echo "PASS [accept] shared.sh: the unmodified assembly"
+
+  # shared_mutant TARGET LABEL PATTERN OLD NEW: `shared.sh` rejects the transcript's assembly with its
+  # first line OLD replaced by NEW.
+  shared_mutant() {
+    local asm="$ingest_pkg/rustc/asm/transcript-$1.s"
+    FIRST=1 mutate "$pkg/rustc/asm/transcript-$1.s" "$asm" "$4" "$5"
+    expect_gate_reject "shared.sh ($1): $2" "$3" "$shared"
+    cp "$pkg/rustc/asm/transcript-$1.s" "$asm"
+  }
+  for target in x86_64 aarch64; do
+    case $target in
+      x86_64)
+        shared_mutant $target "one flipped instruction in keccak_f (xorq %r13, %rdx -> orq %r13, %rdx)" \
+          'keccak_f differs at its line' $'\txorq\t%r13, %rdx' $'\torq\t%r13, %rdx'
+        ;;
+      aarch64)
+        shared_mutant $target "one flipped instruction in keccak_f (eor x8, x8, x9 -> orr x8, x8, x9)" \
+          'keccak_f differs at its line' $'\teor\tx8, x8, x9' $'\torr\tx8, x8, x9'
+        ;;
+    esac
+    shared_mutant $target "an inserted nop in memset" '^memset differs at its line' 'memset:' $'memset:\n\tnop'
+    constants=$(grep -m1 -F $'\t.ascii\t"\\001\\000\\000\\000\\000\\000\\000\\000\\202\\200' \
+      "$pkg/rustc/asm/transcript-$target.s")
+    shared_mutant $target "the first round constant 2" '^the round constants differ' \
+      "$constants" "${constants/'"\001'/'"\002'}"
+
+    # `memset` with no instruction, in the transcript's assembly and in the signature verifiers'.
+    for asm in "$ingest_pkg/rustc/asm/transcript-$target.s" \
+      "$ingest_pkg/../lean_sig_asm/rustc/asm/signatures-$target.s"; do
+      python3 - "$asm" <<'PY'
+import sys
+lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
+start = lines.index("memset:")
+end = next(i for i in range(start, len(lines)) if lines[i].startswith(".Lfunc_end"))
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(lines[: start + 1] + lines[end:]))
+PY
+    done
+    expect_gate_reject "shared.sh ($target): memset with no instruction in both files" '^memset: an empty body' \
+      "$shared"
+    cp "$pkg/rustc/asm/transcript-$target.s" "$ingest_pkg/rustc/asm/transcript-$target.s"
+    cp "$root/formal/lean_sig_asm/rustc/asm/signatures-$target.s" "$ingest_pkg/../lean_sig_asm/rustc/asm/"
+  done
+fi
+
+# ------------------------------------------------------------------------------
+# 4. `rustc/ingest/aligns.sh --check` must reject, on both architectures, a committed `.aligns` file
+#    that is not the one the pinned assembly gives: an alignment directive of `memset` that it does
+#    not have, and on x86-64 one of `memset`'s said to pad zero bytes.
+# ------------------------------------------------------------------------------
+if wants aligns; then
+  ingest_copy
+  aligns="$ingest_pkg/rustc/ingest/aligns.sh"
+  if ! "$aligns" --check >"$tmp/gate.log" 2>&1; then
+    echo "FAIL: rustc/ingest/aligns.sh --check rejected the unmodified files" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  fi
+  echo "PASS [accept] aligns.sh --check: the unmodified files"
+  for target in x86_64 aarch64; do
+    file="$ingest_pkg/rustc/asm/transcript-$target.aligns"
+    printf '%s\n' 'memset 9 -' >>"$file"
+    expect_gate_reject "aligns.sh --check ($target): an alignment directive more" '^> memset 9 -$' "$aligns" --check
+    cp "$pkg/rustc/asm/transcript-$target.aligns" "$file"
+  done
+  mutate "$pkg/rustc/asm/transcript-x86_64.aligns" "$ingest_pkg/rustc/asm/transcript-x86_64.aligns" \
+    'memset 2 -' 'memset 2 0'
+  expect_gate_reject "aligns.sh --check (x86_64): an alignment directive of memset said to pad zero bytes" \
+    '^> memset 2 0$' "$aligns" --check
+  cp "$pkg/rustc/asm/transcript-x86_64.aligns" "$ingest_pkg/rustc/asm/transcript-x86_64.aligns"
+fi
+
+# ------------------------------------------------------------------------------
+# 5. `check-transcript-kat` must reject one flipped byte of the known answers, in a line of each
 #    kind: the layout, a digest of `new`, the scalar of an `observe`, the challenge of a `sample`,
 #    the state after an `absorb_nonce`, and the bytes of `proof`.
 # ------------------------------------------------------------------------------
@@ -313,7 +434,7 @@ PY
 fi
 
 # ------------------------------------------------------------------------------
-# 4. `ProverAsm/Transcript/{X64,Arm}.lean` must not check against a changed statement: the sponge an
+# 6. `ProverAsm/Transcript/{X64,Arm}.lean` must not check against a changed statement: the sponge an
 #    entry point leaves, the bytes of a state, a constant of the layout, a result at another
 #    address, a smaller write set, a smaller stack, a region left out, and a hypothesis replaced by
 #    `True`. The proofs import the statement, so each mutant is the changed statement module and
@@ -577,6 +698,7 @@ if wants statement; then
       Arm)
         fs='m.regs.X0.toBitVec' arg='m.regs.X1.toBitVec' other='m.regs.X2.toBitVec'
         fs_region=$fs arg_region=$arg other_region=$other span=''
+        unproved $arch $arch "the nonce in X2" 'nonce : m.regs.X1 = nonce' 'nonce : m.regs.X2 = nonce'
         unproved $arch $arch "keccak_f's stack 16 bytes smaller" \
           'abbrev keccakFCallSize : Nat := 192' 'abbrev keccakFCallSize : Nat := 176'
         unproved $arch $arch "transcript_new's stack 16 bytes smaller" \
@@ -628,12 +750,6 @@ if wants statement; then
     done
     hypothesis rejected $arch NewHyps iv
     hypothesis rejected $arch NewHyps publicInput
-    # No proof reads the apartness of the state from the two digests, on either architecture, so the
-    # proofs check without it: `transcript_new` reads both digests into its frame before its first
-    # write to the state, which it copies from the frame last. The hypotheses are the contract of
-    # `transcript_new` in `rustc/transcript.rs`, which a compiler may rely on.
-    hypothesis proved $arch NewHyps apartIv
-    hypothesis proved $arch NewHyps apartPublicInput
     hypothesis rejected $arch ObserveHyps holds
     hypothesis rejected $arch ObserveHyps noGround
     hypothesis rejected $arch ObserveHyps scalar

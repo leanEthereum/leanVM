@@ -176,10 +176,11 @@ mod tests {
         }
     }
 
-    /// The state over a scalar's limbs, which `formal/lean_prover_asm` compiles, is the state over `E`.
+    /// The state over a scalar's limbs, which `formal/lean_prover_asm` compiles, is the state over `E`. The limbs are
+    /// `E`'s fields, not `Scalar`'s: the two states are one body, so they agree under any limb order `Scalar` gives.
     #[test]
     fn the_state_over_limbs_is_the_state_over_e() {
-        let limbs = |x: E| x.to_limbs();
+        let limbs = |x: E| [x.c0, x.c1, x.c2];
         let (iv, public_input) = (Digest(keccak256::hash(b"t")).words(), pi(1));
         let mut a = State::new(iv, public_input);
         let mut b = FiatShamirState::<[u64; 3]>::new(iv, public_input);
