@@ -34,6 +34,12 @@ that it takes every value (ZOOK Definition 6.1 and Lemma 6.2).
 * **The shift** (`exists_mask_shift`, `exists_mask_shift_first`): for every target there is a
   `δσ` of the level's field that adds exactly the target to the messages, whatever the message,
   the seeds, `σ`, `ε` and the claim weights.
+
+The messages are read on fixed challenges (`sendsWith`), the tables as functions: the rounds of a
+table of cells are the sums of the rounds of each cell (`roundValue_flat`) and are linear in the
+weight (`roundValue_linear`), and the claim weights are zero on the mask cells. A mask cell folded
+at `α_0, ..., α_(m-1)` is the mask cell of the coefficients `Σ_(s ≤ m) a_s Γ_(s,m), a_(m+1), ...`
+(`foldN_maskTable`), and the parity weight keeps its form (`foldN_parityTable`).
 -/
 
 namespace LeanPcs.Mask
@@ -193,7 +199,8 @@ private theorem maskTable_even (k : ℕ) (a : ℕ → E) (i : ℕ) :
   rw [maskSelect_succ_succ, show 2 * i / 2 = i by omega]
 
 private theorem maskTable_odd (k : ℕ) (a : ℕ → E) (i : ℕ) :
-    maskTable (k + 1) a (2 * i + 1) = maskTable k (fun t ↦ a (t + 1)) i + a 0 * maskSelect k 0 i := by
+    maskTable (k + 1) a (2 * i + 1) =
+      maskTable k (fun t ↦ a (t + 1)) i + a 0 * maskSelect k 0 i := by
   unfold maskTable
   rw [Finset.sum_range_succ', maskSelect_zero_odd]
   congr 1
@@ -261,9 +268,11 @@ private theorem foldF_constTable (k : ℕ) (r g : E) :
   funext i
   simp only [foldF, constTable]
   by_cases hi : i < 2 ^ k
-  · rw [ite_eq_left (by rw [pow_succ']; omega), ite_eq_left (by rw [pow_succ']; omega), ite_eq_left hi]
+  · rw [ite_eq_left (by rw [pow_succ']; omega), ite_eq_left (by rw [pow_succ']; omega),
+      ite_eq_left hi]
     linear_combination g * r * two_eq_zero
-  · rw [ite_eq_right (by rw [pow_succ']; omega), ite_eq_right (by rw [pow_succ']; omega), ite_eq_right hi]
+  · rw [ite_eq_right (by rw [pow_succ']; omega), ite_eq_right (by rw [pow_succ']; omega),
+      ite_eq_right hi]
     ring
 
 /-- The coefficients of a mask after `m` folds at `α`: `Σ_(s ≤ m) a_s Γ_(s,m)`, then `a_(t+m)`. -/
@@ -305,8 +314,8 @@ theorem foldN_maskTable (α a : ℕ → E) (k : ℕ) :
         have hs' : s ≤ m := Nat.lt_succ_iff.mp (Finset.mem_range.mp hs)
         rw [gam, gam, Finset.prod_Ico_succ_top hs']
         ring
-      rw [shiftA_zero, shifted_zero, shifted_zero, shifted_succ, Finset.sum_range_succ _ (m + 1), hs,
-        hg, mul_one, show 0 + 1 + m = m + 1 by omega]
+      rw [shiftA_zero, shifted_zero, shifted_zero, shifted_succ, Finset.sum_range_succ _ (m + 1),
+        hs,         hg, mul_one, show 0 + 1 + m = m + 1 by omega]
     · rw [shiftA_succ, shifted_succ, shifted_succ, show t + 2 + m = t + 1 + (m + 1) by omega]
 
 /-- A parity weight folded `m ≤ k` times keeps its form, its constant grown by `Σ_(l<m) α_l`. -/
@@ -488,14 +497,6 @@ theorem roundValue_parity_mask (k : ℕ) (α : ℕ → E) (b : ℕ → E) (m : �
     ring
   · simp only [ite_true, round2_parity_mask, shifted]
 
-/-- **`Φ_α`'s round messages are those of the two kinds of mask cells**: `a` of weight `1`, `b`
-of the parity weight. -/
-theorem maskRound_eq (k : ℕ) (α a b : ℕ → E) (m : ℕ) (hm : m < k) (c : Bool) :
-    maskRound k α a b m c = roundValue 1 k α (constTable k 1) (maskTable k a) m c +
-      roundValue 1 k α (parityTable k 0) (maskTable k b) m c := by
-  rw [roundValue_const_mask k α 1 a m hm, roundValue_parity_mask k α b m hm]
-  cases c <;> simp [maskRound, add_assoc]
-
 /-! ## `Φ_α` is onto -/
 
 private theorem pairs_succ (k : ℕ) (f : ℕ → Bool → E) :
@@ -601,8 +602,8 @@ private theorem zipWith_pairs (k : ℕ) (f g : ℕ → Bool → E) :
   induction k with
   | zero => rfl
   | succ k ih =>
-    rw [pairs_succ, pairs_succ, pairs_succ, List.zipWith_append (by rw [length_pairs, length_pairs]),
-      ih]
+    rw [pairs_succ, pairs_succ, pairs_succ,
+      List.zipWith_append (by rw [length_pairs, length_pairs]), ih]
     rfl
 
 /-- **`Φ_α` is additive.** -/
@@ -679,7 +680,8 @@ private theorem size_foldPairsA (r : E) (t : Array E) : (foldPairsA r t).size = 
 
 private theorem wire_prodRound (w p : Array E) :
     wire none (prodRound (w, p)) =
-      [round0 (w.size / 2) (w.getD · 0) (p.getD · 0), round2 (w.size / 2) (w.getD · 0) (p.getD · 0)] := by
+      [round0 (w.size / 2) (w.getD · 0) (p.getD · 0),
+        round2 (w.size / 2) (w.getD · 0) (p.getD · 0)] := by
   have hl := length_prodRound (w, p)
   have h0 := getD_prodRound w p 0
   have h2 := getD_prodRound w p 2
@@ -895,7 +897,9 @@ private theorem sumE_map_range (n : ℕ) (f : ℕ → E) :
   rw [sumE, foldl_add, zero_add]
   induction n with
   | zero => simp
-  | succ n ih => rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]; simp
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, List.sum_append, ih, Finset.sum_range_succ]
+    simp
 
 private theorem dot_eq_sum (l r : List E) (n : ℕ) (hl : l.length = n) (hr : r.length = n) :
     dot l r = ∑ c ∈ Finset.range n, l.getD c 0 * r.getD c 0 := by
@@ -1028,7 +1032,8 @@ private theorem levelLanes_split (level : Level) (message : Array E) (seeds : Li
     (hseeds : SeedShape level seeds) (u : ℕ) (hu : u < 2 ^ level.fold) :
     ∃ X Y : List E, X.length = 2 ^ level.mainVars + level.seedLen ∧ Y.length = level.auxLen ∧
       ∀ sigma : List (List E),
-        (levelLanes level message ⟨seeds, sigma⟩).getD u [] = X ++ laneMask level.fold u sigma ++ Y :=
+        (levelLanes level message ⟨seeds, sigma⟩).getD u [] =
+          X ++ laneMask level.fold u sigma ++ Y :=
   ⟨(List.range (2 ^ level.mainVars)).map (fun row ↦ message.getD (level.messageIndex u row) 0) ++
       seeds.getD u [], (List.range level.auxLen).map
         fun h ↦ message.getD (level.messageIndex u (2 ^ level.mainVars + h)) 0,
@@ -1036,7 +1041,8 @@ private theorem levelLanes_split (level : Level) (message : Array E) (seeds : Li
     fun sigma ↦ by
     rw [levelLanes, messageLanes_getD _ _ _ _ hu, List.append_assoc _ (seeds.getD u [])]⟩
 
-private theorem length_levelLanes (level : Level) (message : Array E) (seeds sigma : List (List E)) :
+private theorem length_levelLanes (level : Level) (message : Array E)
+    (seeds sigma : List (List E)) :
     (levelLanes level message ⟨seeds, sigma⟩).length = 2 ^ level.fold :=
   length_messageLanes _ _ _
 
@@ -1105,7 +1111,8 @@ private theorem laneWeights_lane_length (level : Level) (message : List E) :
 
 private theorem laneWeights_mask (level : Level) (message : List E) (c : ℕ)
     (hc : c < level.maskLen) (u : ℕ) :
-    ((laneWeights level message).getD u []).getD (2 ^ level.mainVars + level.seedLen + c) 0 = 0 := by
+    ((laneWeights level message).getD u []).getD (2 ^ level.mainVars + level.seedLen + c) 0 =
+      0 := by
   by_cases hu : u < 2 ^ level.fold
   · rw [laneWeights, messageLanes_getD _ _ _ _ hu, getD_three]
     simp only [List.length_map, List.length_range, List.length_replicate]
@@ -1257,13 +1264,12 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
           (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) ::
         pairs level.fold fun m c ↦
           epsilon * roundValue level.laneLen level.fold (alphas.getD · 0)
-            (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
+            (flat level.fold fun e u ↦
+              ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
             (flat level.fold (laneCell level message seeds (zeroSigma level))) m c +
           maskRound level.fold (alphas.getD · 0) (sigmaCombo (level.maskLen / 2) sigma 0)
             (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) m c := by
   rw [sumcheckRounds_unfold]
-  have hh3 : level.maskLen / 2 ≤ 3 := by omega
-  have hp : level.maskLen = 2 * (level.maskLen / 2) := by omega
   have hL : level.laneLen = 2 ^ level.mainVars + level.seedLen +
       (level.maskLen / 2 + level.maskLen / 2) + level.auxLen := by
     simp only [Level.laneLen, Level.seedMaskAuxLen, Level.seedMaskLen]; omega
@@ -1311,7 +1317,8 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
         maskCellWeight, ite_eq_right hu]
       simp
   have hcW := cellMajor_spec level.fold level.laneLen Wts hWtslen hWtsl
-  have hcP := cellMajor_spec level.fold level.laneLen _ (length_levelLanes level message seeds sigma)
+  have hcP := cellMajor_spec level.fold level.laneLen _
+    (length_levelLanes level message seeds sigma)
     (levelLanes_lane_length level message seeds sigma hseeds hsigma)
   rw [sendsWith_foldRoundsA level.laneLen level.fold _ _ hcW.1 hcP.1 alphas halphas, hcW.2, hcP.2]
   have hflat : (flat level.fold fun e u ↦ (Wts.getD u []).getD e 0) = fun i ↦
@@ -1328,7 +1335,8 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
         ∑ x ∈ Finset.range (level.maskLen / 2),
           (generators.getD x 0 * maskTable level.fold (fun t ↦ (sigma.getD t []).getD x 0) u +
             generators.getD x 0 * (parityTable level.fold 0 u *
-              maskTable level.fold (fun t ↦ (sigma.getD t []).getD (level.maskLen / 2 + x) 0) u)) := by
+              maskTable level.fold
+                (fun t ↦ (sigma.getD t []).getD (level.maskLen / 2 + x) 0) u)) := by
       intro u hu
       obtain ⟨X, Y, hX, hY, hsplit⟩ := levelLanes_split level message seeds hseeds u hu
       have hM := laneMask_spec _ u hu sigma _ hsigma.length_getD
@@ -1370,7 +1378,8 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
       · rw [laneCell_other level message seeds sigma (zeroSigma level) hseeds hsigma hzero e
           (by omega)]
     have hMpart : roundValue level.laneLen level.fold (alphas.getD · 0)
-        (flat level.fold (maskCellWeight level)) (flat level.fold (laneCell level message seeds sigma))
+        (flat level.fold (maskCellWeight level))
+        (flat level.fold (laneCell level message seeds sigma))
           m c =
         maskRound level.fold (alphas.getD · 0) (sigmaCombo (level.maskLen / 2) sigma 0)
           (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) m c := by
@@ -1388,7 +1397,8 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
           (level.maskLen / 2 + level.maskLen / 2),
         Finset.sum_range_add _ (level.maskLen / 2) (level.maskLen / 2)]
       rw [Finset.sum_eq_zero fun e he ↦ by
-          rw [maskCellWeight_other level hmask e (Or.inl (Finset.mem_range.mp he)), roundValue_zero],
+          rw [maskCellWeight_other level hmask e (Or.inl (Finset.mem_range.mp he)),
+            roundValue_zero],
         Finset.sum_eq_zero (s := Finset.range level.auxLen) fun x _ ↦ by
           rw [maskCellWeight_other level hmask _ (Or.inr (by omega)), roundValue_zero],
         zero_add, add_zero]
@@ -1434,7 +1444,8 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
         (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
         (flat level.fold (laneCell level message seeds sigma)) m c +
       roundValue level.laneLen level.fold (alphas.getD · 0)
-        (flat level.fold (maskCellWeight level)) (flat level.fold (laneCell level message seeds sigma))
+        (flat level.fold (maskCellWeight level))
+        (flat level.fold (laneCell level message seeds sigma))
           m c = _
     rw [hWpart, hMpart]
 
@@ -1444,13 +1455,14 @@ private theorem zeroSigma_cell {A : Type} [Zero A] (level : Level) (t i : ℕ) :
     ((zeroSigma (A := A) level).getD t []).getD i 0 = 0 := by
   unfold zeroSigma
   by_cases ht : t < level.fold + 1
-  · rw [List.getD_eq_getElem (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A)))
-      [] (by simpa using ht), List.getElem_replicate]
+  · rw [List.getD_eq_getElem
+      (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A))) []
+      (by simpa using ht), List.getElem_replicate]
     by_cases hi : i < level.maskLen
     · rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_replicate]
     · exact List.getD_eq_default _ _ (by simp; omega)
-  · rw [List.getD_eq_default (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A)))
-      [] (by simp; omega)]
+  · rw [List.getD_eq_default
+      (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A))) [] (by simp; omega)]
     rfl
 
 private theorem zeroSigma_shape {A : Type} [Zero A] (level : Level) :
@@ -1467,7 +1479,8 @@ private theorem addSigma_shape {A : Type} [Add A] (level : Level) (sigma tau : L
   rw [List.getElem_zipWith, List.length_zipWith, hsigma.2 _ (List.getElem_mem _),
     htau.2 _ (List.getElem_mem _), min_self]
 
-private theorem addSigma_cell {A : Type} [AddZeroClass A] (level : Level) (sigma tau : List (List A))
+private theorem addSigma_cell {A : Type} [AddZeroClass A] (level : Level)
+    (sigma tau : List (List A))
     (hsigma : SigmaShape level sigma) (htau : SigmaShape level tau) (t i : ℕ) :
     ((addSigma sigma tau).getD t []).getD i 0 =
       (sigma.getD t []).getD i 0 + (tau.getD t []).getD i 0 := by
@@ -1528,7 +1541,8 @@ theorem sendsWith_sumcheckRounds (level : Level) (hmask : level.maskLen = 2 ∨ 
         (sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, zeroSigma level⟩)
           fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas))
         (maskMessages level alphas sigma) := by
-  rw [sends_formula level hmask message seeds sigma hseeds hsigma claimWeight epsilon alphas halphas,
+  rw [sends_formula level hmask message seeds sigma hseeds hsigma claimWeight epsilon alphas
+      halphas,
     sends_formula level hmask message seeds (zeroSigma level) hseeds (zeroSigma_shape level)
       claimWeight epsilon alphas halphas]
   have hz : ∀ off, sigmaCombo (level.maskLen / 2) (zeroSigma level) off = fun _ ↦ 0 := by
@@ -1604,7 +1618,8 @@ theorem sendsWith_sumcheckRounds_first (level : Level) (hmask : level.maskLen = 
     (message : Array K) (seeds sigma : List (List K)) (hseeds : SeedShape level seeds)
     (hsigma : SigmaShape level sigma) (claimWeight : E → List E) (epsilon : E) (alphas : List E)
     (halphas : alphas.length = level.fold) :
-    sendsWith (Prover.sumcheckRounds level ((levelLanes level message ⟨seeds, sigma⟩).map (·.map ofK))
+    sendsWith (Prover.sumcheckRounds level
+        ((levelLanes level message ⟨seeds, sigma⟩).map (·.map ofK))
         fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas) =
       List.zipWith (· + ·)
         (sendsWith (Prover.sumcheckRounds level
@@ -1636,7 +1651,8 @@ theorem maskMessages_surjective (level : Level) (hmask : level.maskLen = 2) (alp
 /-- **Level `0`'s masks' part takes every value**, for mask coefficients in `K` with six cells. -/
 theorem maskMessagesK_surjective (level : Level) (hmask : level.maskLen = 6) (alphas : List E)
     (target : List E) (htarget : target.length = 2 * level.fold + 1) :
-    ∃ sigma : List (List K), SigmaShape level sigma ∧ maskMessagesK level alphas sigma = target := by
+    ∃ sigma : List (List K), SigmaShape level sigma ∧
+      maskMessagesK level alphas sigma = target := by
   obtain ⟨a, b, hab⟩ := phi_surjective level.fold (alphas.getD · 0) target htarget
   refine ⟨(List.range (level.fold + 1)).map fun t ↦
       [(a t).c0, (a t).c1, (a t).c2, (b t).c0, (b t).c1, (b t).c2], ⟨by simp, fun s hs ↦ ?_⟩, ?_⟩
@@ -1657,7 +1673,8 @@ theorem exists_mask_shift (level : Level) (hmask : level.maskLen = 2) (alphas : 
     ∃ delta : List (List E), SigmaShape level delta ∧
       ∀ (message : Array E) (seeds sigma : List (List E)), SeedShape level seeds →
         SigmaShape level sigma → ∀ (claimWeight : E → List E) (epsilon : E),
-        sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, addSigma sigma delta⟩)
+        sendsWith (Prover.sumcheckRounds level
+            (levelLanes level message ⟨seeds, addSigma sigma delta⟩)
             fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas) =
           List.zipWith (· + ·)
             (sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, sigma⟩)
