@@ -8,7 +8,7 @@ public import LeanVM.Pcs.Zk.Simulator
 `words_untilBad_proved`: hybrid `H2'` on the distinguisher's words and on the simulator's output
 `true` with probabilities within that of `TrimBad` in the run on the distinguisher's words. It is
 `Common.Interactive.adaptive_equiv_untilBad` applied to the prover's strategy `iopStrategy`, with
-`fixedAnswer_equiv` its hypothesis.
+`fixedAnswer_equiv` its hypothesis (`WordsEquiv`; `words_untilBad_of` takes it as one).
 
 * **The random-oracle run as a monad morphism** (`romRun`): the run of a computation of the game
   from a state of the simulator and of the two random oracles. A record of leaves does nothing
@@ -19,7 +19,15 @@ public import LeanVM.Pcs.Zk.Simulator
   transcript (`heard_runTrace`).
 * **The opening** (`romRun_lazyProve`): the out-of-domain points and the seed, the coins, the
   strategy in the environment, and the verifier's run (`proveEnd`).
-* **The engine** (`untilBad_both`), then the opening (`lazyProve_untilBad`) and the world.
+* **Agreement until bad** (`UntilBad`): two computations, followed by any other, give every event
+  probabilities within that of a bad event of the first. It goes through a common draw before
+  (`UntilBad.bind`) and a common continuation after (`UntilBad.bind_right`), and the engine gives
+  it for two strategies in one environment (`untilBad_engine`).
+* **The step**: the two openings agree until bad (`openRun_untilBad`). The out-of-domain points
+  and the seed are a common draw. If the words take the commitment's values at the points, the two
+  words have one leakage (`leakage_fakeWords`) and the engine applies; otherwise the bad event
+  holds. Then the two worlds (`lazyWorld_untilBad`): the opening between the distinguisher's
+  phases.
 -/
 
 @[expose] public section
@@ -45,20 +53,24 @@ abbrev RomState : Type := RomSim × RomCache
 noncomputable def romRun {α : Type} (x : OracleComp LSpec α) : StateT RomState ProbComp α :=
   fun s ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> ((simulateQ (lazyImpl plainBase) x).run s.1).run s.2
 
+/-- The run from a state, unfolded. -/
 theorem romRun_run {α : Type} (x : OracleComp LSpec α) (s : RomState) :
     (romRun x).run s =
       (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> ((simulateQ (lazyImpl plainBase) x).run s.1).run s.2 :=
   rfl
 
+/-- The run of a value. -/
 theorem romRun_pure {α : Type} (a : α) : romRun (pure a : OracleComp LSpec α) = pure a := by
   refine StateT.ext fun s ↦ ?_
   simp only [romRun_run, simulateQ_pure, StateT.run_pure, map_pure]
 
+/-- The run of a sequence is the sequence of the runs. -/
 theorem romRun_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) :
     romRun (x >>= f) = romRun x >>= fun a ↦ romRun (f a) := by
   refine StateT.ext fun s ↦ ?_
   simp only [romRun_run, simulateQ_bind, StateT.run_bind, map_bind, bind_map_left]
 
+/-- The run of a mapped computation. -/
 theorem romRun_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) :
     romRun (f <$> x) = f <$> romRun x := by
   rw [map_eq_bind_pure_comp, romRun_bind, map_eq_bind_pure_comp]
@@ -101,11 +113,14 @@ state. -/
 def Returns {α : Type} (x : OracleComp LSpec α) (P : α → Prop) : Prop :=
   ∀ s, ∀ z ∈ support ((romRun x).run s), P z.1
 
+/-- A value that satisfies `P`. -/
 theorem Returns.pure {α : Type} {a : α} {P : α → Prop} (h : P a) :
     Returns (Pure.pure a : OracleComp LSpec α) P := fun s z hz ↦ by
   rw [romRun_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
   exact hz ▸ h
 
+/-- A sequence returns values satisfying `P` if its second part does, after each value of the
+first. -/
 theorem Returns.bind {α β : Type} {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     {Q : α → Prop} {P : β → Prop} (hx : Returns x Q) (hf : ∀ a, Q a → Returns (f a) P) :
     Returns (x >>= f) P := fun s z hz ↦ by
@@ -113,9 +128,11 @@ theorem Returns.bind {α β : Type} {x : OracleComp LSpec α} {f : α → Oracle
   obtain ⟨r, hr, hz⟩ := hz
   exact hf r.1 (hx s r hr) r.2 z hz
 
+/-- Every value satisfies `True`. -/
 theorem Returns.trivial {α : Type} (x : OracleComp LSpec α) : Returns x fun _ ↦ True :=
   fun _ _ _ ↦ True.intro
 
+/-- A sequence returns values satisfying `P` if its second part does, after any value. -/
 theorem Returns.bind_any {α β : Type} {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     {P : β → Prop} (hf : ∀ a, Returns (f a) P) : Returns (x >>= f) P :=
   (Returns.trivial x).bind fun a _ ↦ hf a
@@ -148,15 +165,18 @@ noncomputable def flat {D α : Type} (x : StateT D (OracleComp LSpec) α) :
     StateT (D × RomState) ProbComp α :=
   fun s ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (romRun (x.run s.1)).run s.2
 
+/-- The run from a state, unfolded. -/
 theorem flat_run {D α : Type} (x : StateT D (OracleComp LSpec) α) (s : D × RomState) :
     (flat x).run s = (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (romRun (x.run s.1)).run s.2 :=
   rfl
 
+/-- The run of a value. -/
 theorem flat_pure {D α : Type} (a : α) :
     flat (pure a : StateT D (OracleComp LSpec) α) = pure a := by
   refine StateT.ext fun s ↦ ?_
   simp only [flat_run, StateT.run_pure, romRun_pure, map_pure]
 
+/-- The run of a sequence is the sequence of the runs. -/
 theorem flat_bind {D α β : Type} (x : StateT D (OracleComp LSpec) α)
     (f : α → StateT D (OracleComp LSpec) β) : flat (x >>= f) = flat x >>= fun a ↦ flat (f a) := by
   refine StateT.ext fun s ↦ ?_
@@ -301,16 +321,17 @@ end Env
 /-- **Two computations agree until `bad`**: followed by any computation, they give every event
 probabilities within the probability of `bad` in the first, both ways. -/
 def UntilBad {γ : Type} (x x' : ProbComp γ) (bad : γ → Prop) : Prop :=
-  ∀ {β : Type} (post : γ → ProbComp β) (p : β → Prop),
+  ∀ (β : Type) (post : γ → ProbComp β) (p : β → Prop),
     Pr{let b ← x >>= post}[p b] ≤ Pr{let b ← x' >>= post}[p b] + Pr{let r ← x}[bad r] ∧
       Pr{let b ← x' >>= post}[p b] ≤ Pr{let b ← x >>= post}[p b] + Pr{let r ← x}[bad r]
 
+/-- A computation agrees with itself. -/
 theorem UntilBad.refl {γ : Type} (x : ProbComp γ) (bad : γ → Prop) : UntilBad x x bad :=
-  fun _ _ ↦ ⟨le_self_add, le_self_add⟩
+  fun _ _ _ ↦ ⟨le_self_add, le_self_add⟩
 
 /-- Computations agree until an event that the first always meets. -/
 theorem UntilBad.of_bad {γ : Type} {x : ProbComp γ} (x' : ProbComp γ) {bad : γ → Prop}
-    (h : ∀ r ∈ support x, bad r) : UntilBad x x' bad := fun post p ↦ by
+    (h : ∀ r ∈ support x, bad r) : UntilBad x x' bad := fun β post p ↦ by
   rw [prEvent_eq_one_of_forall_mem_support x bad h]
   exact ⟨(prEvent_le_one _).trans le_add_self, (prEvent_le_one _).trans le_add_self⟩
 
@@ -319,8 +340,9 @@ theorem UntilBad.bind {α γ : Type} (mx : ProbComp α) {f g : α → ProbComp �
     (h : ∀ a ∈ support mx, UntilBad (f a) (g a) bad) : UntilBad (mx >>= f) (mx >>= g) bad := by
   intro β post p
   simp only [bind_assoc]
-  exact ⟨prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad fun a ha ↦ (h a ha post p).1,
-    prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad fun a ha ↦ (h a ha post p).2⟩
+  exact ⟨prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad
+      fun a ha ↦ (h a ha β post p).1,
+    prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad fun a ha ↦ (h a ha β post p).2⟩
 
 /-- Agreement until bad before a common continuation that keeps the bad event. -/
 theorem UntilBad.bind_right {γ δ : Type} {x x' : ProbComp γ} {bad : γ → Prop}
@@ -331,7 +353,7 @@ theorem UntilBad.bind_right {γ δ : Type} {x x' : ProbComp γ} {bad : γ → Pr
   have hb : Pr{let r ← x}[bad r] ≤ Pr{let y ← x >>= k}[bad' y] :=
     prEvent_le_prEvent_bind_of_support x k bad bad' fun r hr hbad ↦
       prEvent_eq_one_of_forall_mem_support _ _ (hk r hr hbad)
-  obtain ⟨h1, h2⟩ := h (fun r ↦ k r >>= post) p
+  obtain ⟨h1, h2⟩ := h β (fun r ↦ k r >>= post) p
   rw [bind_assoc, bind_assoc]
   exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
 
@@ -361,6 +383,7 @@ theorem untilBad_engine {Ω Q σ : Type} {A : Q → Type} (μ : ProbComp Ω)
 
 /-! ## The opening in the random-oracle run -/
 
+/-- The run of a mapped computation, from a state. -/
 theorem romRun_run_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) (s : RomState) :
     (romRun (f <$> x)).run s = (fun r ↦ (f r.1, r.2)) <$> (romRun x).run s := by
   rw [romRun_map, StateT.run_map]
@@ -465,14 +488,76 @@ theorem openRun_untilBad (hequiv : WordsEquiv) {shape : Shape} (hvalid : shape.V
     UntilBad (openRun realPick shape words commitment claim firstLevels s)
       (openRun fakePick shape words commitment claim firstLevels s)
       fun r ↦ ViewBad shape words commitment r.1.2 := by
-  sorry
+  rcases hlevels : ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
+  -- Without levels the opening reads no words.
+  iterate 2
+    rw [show openRun fakePick shape words commitment claim firstLevels s =
+      openRun realPick shape words commitment claim firstLevels s by
+        simp only [openRun, lazyProve, hlevels]]
+    exact .refl _ _
+  -- The out-of-domain points and the seed are a common draw.
+  · rw [openRun, openRun, romRun_lazyProve _ _ _ _ _ hlevels, romRun_lazyProve _ _ _ _ _ hlevels]
+    refine .bind _ fun o ho ↦ .bind _ fun sd _ ↦ ?_
+    have hood := oodPointsWith_returns shape commitment.root s o ho
+    have hview : ∀ (z : Unit × LazyDriver (List (List E)) × RomState)
+        (y : (Option Proof × ProveView) × RomState),
+        y ∈ support ((fun r ↦ ((r.1, (⟨o.1, z.2.1.heard⟩ : ProveView)), r.2)) <$>
+          (romRun (proveEnd shape (first :: rest) first commitment claim o.1 sd.1
+            z.2.1)).run z.2.2) → y.1.2 = ⟨o.1, z.2.1.heard⟩ := by
+      intro z y hy
+      rw [support_map] at hy
+      obtain ⟨r, _, rfl⟩ := hy
+      rfl
+    by_cases hcons : (multilinearEval (words.toList.map ofK) o.1.1,
+        multilinearEval (words.toList.map ofK) o.1.2) = commitment.oodValues
+    -- The words take the commitment's values: one leakage, and the engine applies.
+    · have hleak : leakage shape claim.point o.1 words = (claim.value, commitment.oodValues) := by
+        rw [← hcons, hvalue]
+        rfl
+      have hfake : leakage shape claim.point o.1 (realPick shape words commitment claim o.1) =
+          leakage shape claim.point o.1 (fakePick shape words commitment claim o.1) := by
+        rw [fakePick, ← hleak]
+        exact (leakage_fakeWords shape claim.point o.1 words).symm
+      refine (untilBad_engine _ _ _ _
+        (hequiv hvalid hlevels commitment claim o.1 hood _ _ hfake) _ _ (fun st ↦ st.1.heard)
+        fun c y hy ↦ ?_).bind_right _ fun z _ hbad y hy ↦ ?_
+      · rw [heard_runTrace _ _ c _ y hy]
+        rfl
+      · rw [hview z y hy]
+        refine .inr ?_
+        rw [hlevels]
+        exact hbad
+    -- They do not: the bad event holds.
+    · refine .of_bad _ fun y hy ↦ ?_
+      rw [mem_support_bind_iff] at hy
+      obtain ⟨z, _, hy⟩ := hy
+      rw [hview z y hy]
+      exact .inl (decide_eq_false hcons)
 
 /-- **The Merkle-lazy worlds on the distinguisher's words and on the simulator's agree until
 `TrimBad`.** -/
 theorem lazyWorld_untilBad (hequiv : WordsEquiv) (distinguisher : ZeroKnowledgeDistinguisher) :
     UntilBad (lazyWorld true realPick distinguisher) (lazyWorld true fakePick distinguisher)
       fun r ↦ TrimBad r.2 := by
-  sorry
+  simp only [lazyWorld_eq, StateT.run'_eq, lazyGame, lazyWorldWith, romRun_bind, StateT.run_bind,
+    map_bind]
+  refine .bind _ fun c _ ↦ ?_
+  by_cases hvalid : c.1.shape.Valid
+  · simp only [hvalid, ↓reduceIte, romRun_bind, romRun_pure, StateT.run_bind, StateT.run_pure,
+      pure_bind, map_bind, map_pure]
+    refine .bind _ fun fl _ ↦ .bind _ fun o _ ↦ .bind _ fun pd _ ↦ ?_
+    refine (openRun_untilBad hequiv hvalid c.1.words
+      ⟨firstRoot c.1.shape fl.1, (multilinearEval (c.1.words.toList.map ofK) o.1.1,
+        multilinearEval (c.1.words.toList.map ofK) o.1.2)⟩
+      ⟨pd.1.1, multilinearEval (c.1.words.toList.map ofK) pd.1.1.toList⟩ rfl fl.1
+      pd.2).bind_right _ fun a _ hbad y hy ↦ ?_
+    rw [mem_support_bind_iff] at hy
+    obtain ⟨b, _, hy⟩ := hy
+    rw [support_pure, Set.mem_singleton_iff] at hy
+    subst hy
+    exact hbad
+  · simp only [hvalid, ↓reduceIte, romRun_pure, StateT.run_pure, map_pure]
+    exact .refl _ _
 
 /-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**, from
 the fixed-answer equivalence of the prover's strategies cut at the first bad history. -/
@@ -483,7 +568,7 @@ theorem words_untilBad_of (hequiv : WordsEquiv) (distinguisher : ZeroKnowledgeDi
       Pr{let b ← hybrid2' fakePick distinguisher}[b = true] ≤
         Pr{let b ← hybrid2' realPick distinguisher}[b = true] +
           Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] := by
-  have h := lazyWorld_untilBad hequiv distinguisher (fun r ↦ pure r.1) (· = true)
+  have h := lazyWorld_untilBad hequiv distinguisher Bool (fun r ↦ pure r.1) (· = true)
   simpa only [hybrid2', bind_pure_comp] using h
 
 /-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**
