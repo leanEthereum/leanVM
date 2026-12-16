@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Extractor
-public import LeanVM.Pcs.Sound.GhostMoves
+public import LeanVM.Pcs.Sound.GhostCmp
 public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
@@ -296,13 +296,16 @@ theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) :=
 commitment declares. -/
 theorem pcsCmp_fits (hv : shape.Valid) :
     Rom.Completion.Fits (pcsCmp shape (pcsLevels shape)) (pcsProgramI shape) := by
-  sorry -- TODO(WP-S): the base case's completion appends three words to the `3 · 2^ℓ` it keeps
+  intro h i ps k _ ha c hc q _ leaf hl
+  rw [← pcsProgramI_eq hv] at ha
+  exact pcsCmp_length shape (pcsLevels shape) (level₀ shape) (head_levels hv)
+    (by have := (pcsLevels_facts hv).2.three_le_length; omega) ha hc q leaf hl
 
 /-- **leanPCS's completion does not read the committed words**: it is the same after a history
 and after its skeleton. -/
 theorem pcsCmp_skeletal (levels : List Level) :
-    Rom.Completion.Skeletal (pcsCmp shape levels) := by
-  sorry -- TODO(WP-S): `rootClaims` reads scalars, `completionAt` matches a commitment's kind only
+    Rom.Completion.Skeletal (pcsCmp shape levels) :=
+  fun h _ _ ↦ by rw [pcsCmp_skel]
 
 end
 end LeanPcs
