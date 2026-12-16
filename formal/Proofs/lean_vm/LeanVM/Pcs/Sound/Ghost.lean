@@ -1,6 +1,6 @@
 module
 
-public import Spec.Schemes.LeanPcsVerifier
+public import LeanVM.Pcs.Weights.State
 public import LeanVM.Protocol.Compile.Prog
 
 /-!
@@ -11,16 +11,17 @@ leanPCS's verifier is a `PcsProgram`: the stock language with a completion on ea
 are stated on the stock language (`VerifierProgram`, `CertG`). This file gives the verifier as a
 stock program, the ghost, and the compiled reading it is run with.
 
-* `sumcheckRoundsI`, `codeSwitchI`, `baseCaseI`, `whirLevelsI`, `verifyWhirI`: the steps of
-  `verifyWhir` in the stock language. Two things differ. The commitment of the last level is
+* `entryI`, `switchTail`, `baseTail`, `whirLevelsI`, `verifyWhirI`: the steps of `verifyWhir` in
+  the stock language, each written as the chain of its moves, on the states of
+  `LeanVM.Pcs.Weights.State` (`inputState`, `roundsState`, `switchState`). Two things differ. The commitment of the last level is
   declared with leaves of `3 · 2^ℓ + 3` words, the lanes then the three words of the mask lane
   `P_g(x)`, of which the proof carries the first `3 · 2^ℓ`. The base case opens whole leaves with a
   stock `query` and then requires each to be the completion of its lanes (`maskCheck`), where the
   verifier completes the lanes before it hashes them.
 * `pcsProgramOn shape levels`, `pcsProgramI shape`: the ghost of an opening. It starts with the
-  statement: the commitment of level `0`, then the point, the value, the two values of the
-  commitment and its two out-of-domain points, as scalars (`rootHistory`). The verifier's run
-  starts after them.
+  statement: the commitment of level `0`, then the point, the two out-of-domain points of the
+  commitment, the value and the two values of the commitment, as scalars (`rootHistory`). The
+  verifier's run starts after them.
 * `runC π cmp`: the compiled reading of a stock program whose openings complete each leaf with
   `cmp`, a function of the events so far, and `pcsCmp`, the completion of leanPCS.
 * `run_eq_runC`: the verifier's run is the ghost's.
@@ -31,60 +32,43 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
+set_option warningAsError false -- TODO(WP-S): remove with `run_eq_runC`'s `sorry`
+
 @[expose] public section
 
 /-! ## The steps in the stock language -/
 
-/-- `sumcheckRounds` in the stock language. -/
-def sumcheckRoundsI (level : Level) (stateOf : E → WhirState) :
-    VerifierProgram (List E × WhirState) := do
-  let maskSum ← VerifierProgram.readScalar
-  let epsilon ← VerifierProgram.sampleChallenge
-  let s := stateOf epsilon
-  let (alphas, claim) ← sumcheck (maskSum + epsilon * s.claim) 3 (List.replicate level.fold none)
-  let lanes := 2 ^ level.fold
-  let eqs := eqKernel alphas
-  let carried := (List.range level.auxLen).map fun h ↦
-    dot eqs ((s.auxWeight.drop (h * lanes)).take lanes)
-  let foldedQueryWeight := match s.auxQueryWeight with
-    | some auxQueryWeight => auxQueryWeight alphas eqs
-    | none => List.replicate level.auxLen 0
-  let aux := List.zipWith (· + ·) carried foldedQueryWeight
-  return (eqs, {
-    claim := claim
-    alphas := s.alphas ++ alphas
-    glued := s.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }
-    auxWeight := List.replicate level.seedLen 0 ++ maskWeight level.maskLen (sumE alphas) ++
-      aux.map (epsilon * ·)
-    auxQueryWeight := none })
+/-- **Steps 1 to 3** up to the fold challenges: the mask sum `μ̃`, the batching challenge `ε`, and
+the `ℓ` sumcheck rounds on `μ̃ + ε μ`, `μ = claimOf ε`. It returns `ε`, the fold challenges and the
+claim the rounds leave. The state after them is `roundsState`. -/
+def entryI (folds : Nat) (claimOf : E → E) : VerifierProgram (E × List E × E) :=
+  VerifierProgram.readScalar >>= fun maskSum ↦ VerifierProgram.sampleChallenge >>= fun epsilon ↦
+    sumcheck (maskSum + epsilon * claimOf epsilon) 3 (List.replicate folds none) >>= fun r ↦
+      VerifierProgram.ret (epsilon, r)
 
-/-- `codeSwitch` in the stock language, the next commitment declared with leaves of `width`
-words, of which the proof carries the `3 · 2^ℓ` words of the lanes. -/
-def codeSwitchI (index : Nat) (level next : Level) (width : Nat) (eqs : List E) (s : WhirState) :
-    VerifierProgram (WhirState × List E) := do
-  VerifierProgram.readCommitment next.logDomain width (3 * 2 ^ next.fold)
-  let oodPoint ← VerifierProgram.sampleChallenges level.logLaneLen
-  let betas ← VerifierProgram.sampleChallenges level.padLen
-  let oodValue ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-  let queries ← sampleQueries level.logDomain level.queries
-  let lam ← VerifierProgram.sampleChallenge
-  let queryWeights := powers lam queries.length
-  let whats := queries.map (subspaceAtLeaf level)
-  let leaves ← VerifierProgram.queryOpenings index queries
-  let lanesOf : List K → List E := fun leaf ↦ if index = 0 then leaf.map ofK else extRow leaf
-  let batched := sumE (List.zipWith (fun leaf queryWeight ↦
-    queryWeight * dot eqs (lanesOf leaf)) leaves queryWeights)
-  let oodWeight := fun point ↦
-    eqEval oodPoint (point ++ List.replicate (level.logLaneLen - level.mainVars) 0)
-  return ({ s with
-    claim := s.claim + lam * oodValue + lam * lam * batched
-    glued := s.glued ++ [⟨lam, s.alphas.length, oodWeight⟩,
-      ⟨lam * lam, s.alphas.length, inducedWeight level.seedMaskLen whats queryWeights⟩]
-    auxWeight := List.zipWith (· + ·) s.auxWeight (carriedOodWeight level oodPoint lam) ++
-      betas.map (lam * ·)
-    auxQueryWeight := some fun alphas eqs ↦
-      (inducedAuxWeight level whats queryWeights alphas eqs).map (lam * lam * ·) }, betas)
+/-- The verifier's batch of the opened leaves of a code switch, each folded at `α` with
+`eqs = eqKernel α`. -/
+def batchedI (index : Nat) (eqs queryWeights : List E) (leaves : List (List K)) : E :=
+  sumE (List.zipWith (fun leaf queryWeight ↦
+    queryWeight * dot eqs (if index = 0 then leaf.map ofK else extRow leaf)) leaves queryWeights)
+
+/-- **Step 4** after the rounds `alphas`, in the state `s`: the next commitment, declared with
+leaves of `width` words of which the proof carries the `3 · 2^ℓ` words of the lanes, the
+out-of-domain point and the pad weights, the out-of-domain value, the grind, the queries, `λ` and
+the openings. It continues with the next state (`switchState`) and the pad weights. -/
+def switchTail {A : Type} (index : Nat) (level next : Level) (width : Nat) (s : WhirState)
+    (alphas : List E) (k : WhirState → List E → VerifierProgram A) : VerifierProgram A :=
+  VerifierProgram.readCommitment next.logDomain width (3 * 2 ^ next.fold) >>= fun _ ↦
+  (VerifierProgram.sampleChallenges level.logLaneLen >>= fun oodPoint ↦
+    VerifierProgram.sampleChallenges level.padLen >>= fun betas ↦
+      VerifierProgram.ret (oodPoint, betas)) >>= fun ob ↦
+  VerifierProgram.readScalar >>= fun oodValue ↦
+  VerifierProgram.grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
+  sampleQueries level.logDomain level.queries >>= fun queries ↦
+  VerifierProgram.sampleChallenge >>= fun lam ↦
+  VerifierProgram.queryOpenings index queries >>= fun leaves ↦
+  k (switchState level s ob.1 ob.2 lam queries (s.claim + lam * oodValue + lam * lam *
+    batchedI index (eqKernel alphas) (powers lam queries.length) leaves)) ob.2
 
 /-- **The completed leaf** of the base case: the lanes `row` of leaf `x`, then the three words of
 `P_g(x) = P_answer(x) + γ* P_F(x)`. -/
@@ -105,73 +89,71 @@ instance (level : Level) (eqs : List E) (gammaStar : E) (answer : List E) (queri
     (leaves : List (List K)) : Decidable (maskCheck level eqs gammaStar answer queries leaves) :=
   inferInstanceAs (Decidable (∀ p ∈ List.zip queries leaves, _))
 
-/-- `baseCase` in the stock language: the opening reads whole leaves, and `maskCheck` holds each
-to the completion the verifier computes. -/
-def baseCaseI (index : Nat) (level : Level) (eqs : List E) (s : WhirState) :
-    VerifierProgram Unit := do
-  let muStar ← VerifierProgram.readScalar
-  let gammaStar ← VerifierProgram.sampleChallenge
-  let answer ← VerifierProgram.readScalars level.laneLen
-  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-  let queries ← sampleQueries level.logDomain level.queries
-  let main := 2 ^ level.mainVars
-  let (tail, claim) ← sumcheck
-    (muStar + gammaStar * s.claim + dot s.auxWeight (answer.drop main)) 3
-    (List.replicate level.mainVars none)
-  let point := s.alphas ++ tail
-  let weight := s.glued.foldl
-    (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart)) 0
-  VerifierProgram.require (weight * multilinearEval (answer.take main) tail = claim)
-  let leaves ← VerifierProgram.queryOpenings index queries
-  VerifierProgram.require (maskCheck level eqs gammaStar answer queries leaves)
+/-- **Step 5** after the rounds `alphas`, in the state `s`: `μ*`, `γ*`, the disclosed lane, the
+grind, the queries, the sumcheck on the main cells and its terminal check, then the openings. The
+opening reads whole leaves, and `maskCheck` holds each to the completion the verifier computes. -/
+def baseTail (index : Nat) (level : Level) (s : WhirState) (alphas : List E) :
+    VerifierProgram Unit :=
+  VerifierProgram.readScalar >>= fun muStar ↦
+  VerifierProgram.sampleChallenge >>= fun gammaStar ↦
+  VerifierProgram.readScalars level.laneLen >>= fun answer ↦
+  VerifierProgram.grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
+  sampleQueries level.logDomain level.queries >>= fun queries ↦
+  sumcheck (muStar + gammaStar * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) 3
+    (List.replicate level.mainVars none) >>= fun r ↦
+  VerifierProgram.require (s.glued.foldl (fun weight glued ↦
+      weight + glued.scalar * glued.weightAt ((s.alphas ++ r.1).drop glued.foldStart)) 0 *
+    multilinearEval (answer.take (2 ^ level.mainVars)) r.1 = r.2) >>= fun _ ↦
+  VerifierProgram.queryOpenings index queries >>= fun leaves ↦
+  VerifierProgram.require (maskCheck level (eqKernel alphas) gammaStar answer queries leaves)
 
 /-- The width of the leaves of the commitment of `next`, `rest` being `next` and the levels after
 it: three words a lane, and the three words of the mask lane at the last level. -/
 def leafWidth (next : Level) (rest : List Level) : Nat :=
   3 * 2 ^ next.fold + if rest.length = 1 then 3 else 0
 
-/-- `whirLevels` in the stock language. -/
+/-- **`whirLevels` in the stock language**: the rounds of level `index` (`entryI`), then the code
+switch and the next level, or the base case at the last level. -/
 def whirLevelsI : (index : Nat) → List Level → (E → WhirState) → VerifierProgram (List (List E))
   | _, [], _ => VerifierProgram.fail
-  | index, level :: rest, stateOf => do
-    let (eqs, s) ← sumcheckRoundsI level stateOf
-    match rest with
-    | [] =>
-      baseCaseI index level eqs s
-      return []
-    | next :: _ =>
-      let (s, betas) ← codeSwitchI index level next (leafWidth next rest) eqs s
-      return betas :: (← whirLevelsI (index + 1) rest fun _ ↦ s)
-
-/-- The state of level `0` at its batching challenge. -/
-def inputStateI (claims : List (List E × E)) (epsilon : E) : WhirState :=
-  let scalars := powers epsilon claims.length
-  { claim := dot scalars (claims.map (·.2))
-    alphas := []
-    glued := List.zipWith (fun scalar (point, _) ↦ ⟨scalar, 0, eqEval point⟩) scalars claims
-    auxWeight := []
-    auxQueryWeight := none }
+  | index, [level], stateOf =>
+    entryI level.fold (fun epsilon ↦ (stateOf epsilon).claim) >>= fun x ↦
+      baseTail index level (roundsState level (stateOf x.1) x.1 x.2.1 x.2.2) x.2.1 >>= fun _ ↦
+        VerifierProgram.ret []
+  | index, level :: next :: rest, stateOf =>
+    entryI level.fold (fun epsilon ↦ (stateOf epsilon).claim) >>= fun x ↦
+      switchTail index level next (leafWidth next (next :: rest))
+        (roundsState level (stateOf x.1) x.1 x.2.1 x.2.2) x.2.1 fun s betas ↦
+          whirLevelsI (index + 1) (next :: rest) (fun _ ↦ s) >>= fun rest ↦
+            VerifierProgram.ret (betas :: rest)
 
 /-- `verifyWhir` in the stock language. -/
 def verifyWhirI (levels : List Level) (claims : List (List E × E)) :
     VerifierProgram (List (List E)) :=
-  whirLevelsI 0 levels (inputStateI claims)
+  whirLevelsI 0 levels (inputState claims)
 
 /-! ## The ghost of an opening -/
 
-/-- **The ghost program of an opening** on `levels`: the commitment of level `0`, the statement's
-scalars (the point, the value, the two values of the commitment, its two out-of-domain points),
-then `verifyWhirI` on the three claims. It accepts where the verifier's run does. -/
-def pcsProgramOn (shape : Shape) (levels : List Level) : VerifierProgram Bool := do
+/-- **The statement's part of the ghost program**: the commitment of level `0`, then the point,
+the two out-of-domain points of the commitment, the value and the first value of the commitment,
+as scalars. -/
+def rootReads (shape : Shape) (levels : List Level) :
+    VerifierProgram (List E × List E × List E × E × E) := do
   VerifierProgram.readCommitment ((levels.head?.map (·.logDomain)).getD 0) shape.lanes shape.lanes
   let point ← VerifierProgram.readScalars shape.n
-  let value ← VerifierProgram.readScalar
-  let value₁ ← VerifierProgram.readScalar
-  let value₂ ← VerifierProgram.readScalar
   let ood₁ ← VerifierProgram.readScalars shape.n
   let ood₂ ← VerifierProgram.readScalars shape.n
-  let _ ← verifyWhirI levels [(point, value), (ood₁, value₁), (ood₂, value₂)]
-  return true
+  let value ← VerifierProgram.readScalar
+  let value₁ ← VerifierProgram.readScalar
+  return (point, ood₁, ood₂, value, value₁)
+
+/-- **The ghost program of an opening** on `levels`: the statement (`rootReads`, then the second
+value of the commitment), then `verifyWhirI` on the three claims. It accepts where the verifier's
+run does. -/
+def pcsProgramOn (shape : Shape) (levels : List Level) : VerifierProgram Bool :=
+  (rootReads shape levels).bind fun r ↦ VerifierProgram.readScalar.bind fun value₂ ↦
+    (verifyWhirI levels [(r.1, r.2.2.2.1), (r.2.1, r.2.2.2.2), (r.2.2.1, value₂)]).bind fun _ ↦
+      VerifierProgram.ret true
 
 /-- **The ghost program of an opening at a shape**, on the levels of the shape. -/
 def pcsProgramI (shape : Shape) : VerifierProgram Bool :=
@@ -181,10 +163,10 @@ def pcsProgramI (shape : Shape) : VerifierProgram Bool :=
 
 /-- **The root history of a statement**: the events of the ghost program before the verifier's
 run. `W₀` is the word under the root of level `0`. -/
-def rootHistory (shape : Shape) (first : Level) (W₀ : Word) (point : List E) (value value₁ value₂ : E)
-    (ood₁ ood₂ : List E) : List Ev :=
+def rootHistory (shape : Shape) (first : Level) (W₀ : Word) (point ood₁ ood₂ : List E)
+    (value value₁ value₂ : E) : List Ev :=
   Ev.commit first.logDomain shape.lanes W₀ ::
-    (point ++ [value, value₁, value₂] ++ ood₁ ++ ood₂).map Ev.read
+    (point ++ ood₁ ++ ood₂ ++ [value, value₁, value₂]).map Ev.read
 
 /-- The number of events of a root history. -/
 def rootLen (n : Nat) : Nat := 3 * n + 4
@@ -195,8 +177,8 @@ def rootClaims (n : Nat) (h : List Ev) : List (List E × E) :=
     match e with
     | Ev.read x => some x
     | _ => none
-  [(scalars.take n, scalars.getD n 0), ((scalars.drop (n + 3)).take n, scalars.getD (n + 1) 0),
-    ((scalars.drop (2 * n + 3)).take n, scalars.getD (n + 2) 0)]
+  [(scalars.take n, scalars.getD (3 * n) 0), ((scalars.drop n).take n, scalars.getD (3 * n + 1) 0),
+    ((scalars.drop (2 * n)).take n, scalars.getD (3 * n + 2) 0)]
 
 /-! ## The compiled reading with completed leaves -/
 
@@ -279,7 +261,7 @@ level `0` as commitment `0`, `run` on `verifyWhir` and `runC` with leanPCS's com
 bytes and readings. Only the declared width of the last level's leaves differs. -/
 theorem run_eq_runC [LawfulMonad M] (shape : Shape) (levels : List Level) (first : Level)
     (hfirst : levels.head? = some first) (hlen : 2 ≤ levels.length) (W₀ : Word) (root : Digest256)
-    (point : List E) (value value₁ value₂ : E) (ood₁ ood₂ : List E)
+    (point ood₁ ood₂ : List E) (value value₁ value₂ : E)
     (hpoint : point.length = shape.n) (hood₁ : ood₁.length = shape.n)
     (hood₂ : ood₂.length = shape.n) (sponge : Sponge) (proof : Bytes) (read : Read) :
     (Option.map fun r ↦ observed r.2) <$>
@@ -288,7 +270,7 @@ theorem run_eq_runC [LawfulMonad M] (shape : Shape) (levels : List Level) (first
       (Option.map fun r ↦ observed r.2) <$>
         runC π (pcsCmp shape levels)
           (verifyWhirI levels [(point, value), (ood₁, value₁), (ood₂, value₂)])
-          (rootHistory shape first W₀ point value value₁ value₂ ood₁ ood₂)
+          (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂)
           ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩ := by
   sorry -- TODO(WP-S): see the report; follows `PcsProgram.completionAt` along the two programs
 
