@@ -569,7 +569,7 @@ consumed, lead to `h` and `p` (`SpInv`), and the group starting at `h` is carrie
 
 The run's squeezes and openings until the next prover move or the verdict are the ones `gv`
 follows (`follow`): the squeezes are lookups in `ℓ`, and the openings return the extracted rows
-because the answers are injective (`answer_of_openWithHash`). So the record's term is at least
+because the answers are injective (`answer_of_openWithHashC`). So the record's term is at least
 `[D h] · esc D` at the group's end, which is `1` if `D h` holds there and not at the end
 (`group`).
 
