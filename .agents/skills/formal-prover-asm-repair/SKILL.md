@@ -1,6 +1,6 @@
 ---
 name: formal-prover-asm-repair
-description: Bring leanVM's machine-code proofs of the prover's Fiat-Shamir transcript (`formal/lean_prover_asm`) back to green after a change to `crates/fiat_shamir_prover/src/state.rs`, `crates/keccak256`, `formal/lean_sig_asm/rustc/mem.rs`, `rustc/transcript.rs`, the pinned compiler, or Kraken. Use when `formal/lean_prover_asm/rustc/build.sh --check`, `aligns.sh --check`, `shared.sh`, `faithful.sh`, `transcript-kat.sh --check`, `prover-check.sh`, `test-gates-mutation-transcript.sh`, `formal/check-all.sh lean_prover_asm` or `lean-prover-asm-formalization` fails.
+description: Bring leanVM's machine-code proofs of the prover's Fiat-Shamir transcript (`formal/lean_prover_asm`) back to green after a change to `crates/fiat_shamir_prover/src/state.rs`, `crates/keccak256`, `formal/lean_sig_asm/rustc/mem.rs`, `rustc/transcript.rs`, the pinned compiler, or Kraken. Use when `formal/lean_prover_asm/rustc/build.sh --check`, `aligns.sh --check`, `shared.sh`, `faithful.sh`, `transcript-kat.sh --check`, `prover-check.sh`, `empirical-check.sh`, `test-gates-mutation-transcript.sh`, `formal/check-all.sh lean_prover_asm` or `lean-prover-asm-formalization` fails.
 ---
 
 # Repair the machine-code proofs of the prover's transcript
@@ -40,13 +40,13 @@ awk '/^transcript_observe:/,/\.size\ttranscript_observe/' formal/lean_prover_asm
 diff /tmp/old.s /tmp/new.s | head
 ```
 
-- **No proved function moved** (a panic location's line number, an anonymous constant label, `transcript_keccak_f`): run steps 2, 3 and 9, and commit the new assembly and `SHA256SUMS`.
+- **No proved function moved** (a panic location's line number, an anonymous constant label, `transcript_keccak_f`): run steps 2, 3 and 9, and commit the new assembly and `SHA256SUMS`. An edit above `absorb`'s `assert!` in `state.rs` does this on AArch64, whose assembly holds that line's number.
 - **A shared function moved** (`keccak_f`, `memcpy`, `memset`): `rustc/ingest/shared.sh` fails until `formal/lean_sig_asm` pins the same instructions. Repair that project first. If its contracts (`keccakF_spec`, `Mem.Memcpy.memcpy_spec`, `Mem.Memset.memset_spec`) keep their statements, the entry points here need a build and no more. A changed stack budget of `keccak_f` changes `keccakFCallSize` in `ProverAsm/Statement/Transcript/{X64,Arm}.lean`, a statement change.
 - **An entry point moved**: repair it by steps 5 and 6, one architecture at a time. Each entry point's proof is independent of the others given `Frame.lean`, `Rodata.lean` and `Common.lean`.
 - **`keccak_f` is no longer called** (rustc inlined it into an entry point, or the assembly has no function of that name): the proofs cannot use `formal/lean_sig_asm`'s contract. Check that `rustc/build.sh` still passes `-Z inline-mir=no` under `RUSTC_BOOTSTRAP=1` and that `rustc/transcript.rs` still exports `transcript_keccak_f`, the second caller that keeps LLVM from inlining it. A compiler that inlines it all the same needs a decision from the owners, not a local fix.
 - **The layout of the state changed** (the size, an offset, the tag of `ground`): step 4.
 - **A step's meaning changed** (`state.rs` computes another sponge): the specification is the verifier's, `formal/Statement/Verifier/Transcript.lean`. A protocol change lands there first, with the Rust verifier and the other proofs (`.agents/skills/formal-repair/SKILL.md`); `ProverAsm/Statement/Transcript/Spec.lean` names its transitions and changes only if their names or arguments do. Then step 4.
-- **The ABI changed** (an argument, a new entry point): update the `# Safety` text in `rustc/transcript.rs` and the statement files, which need a review by their owners in `.github/CODEOWNERS`. A new entry point needs its code module (`ingest_x64_fn` and its AArch64 form, as in `NativeRustcProver{X64,Arm}/Transcript/Code/`), its printer mode in `cli/PrintTranscriptCode{X64,Arm}.lean` and `rustc/ingest/faithful.sh`, its statements, its three proof modules, its fields in `Theorems` and the root theorems, its witness, its lines in `scripts/transcript-kat` and `cli/CheckTranscriptKat.lean`, and its mutants in `run/test-gates-mutation-transcript.sh`.
+- **The ABI changed** (an argument, a new entry point): update the `# Safety` text in `rustc/transcript.rs` and the statement files, which need a review by their owners in `.github/CODEOWNERS`. A new entry point needs its code module (`ingest_x64_fn` and its AArch64 form, as in `NativeRustcProver{X64,Arm}/Transcript/Code/`), its printer mode in `cli/PrintTranscriptCode{X64,Arm}.lean` and `rustc/ingest/faithful.sh`, its statements, its three proof modules, its fields in `Theorems` and the root theorems, its witness, its lines in `scripts/transcript-kat` and `cli/CheckTranscriptKat.lean`, its step in `run/replay-kat.c`, and its mutants in `run/test-gates-mutation-transcript.sh`.
 
 A change to the compiler or its flags moves the assembly of `formal/lean_sig_asm` too: both packages read `formal/lean_sig_asm/rustc/rust-toolchain.toml`, and `rustc/build.sh` repeats the flags of `formal/lean_sig_asm/rustc/build.sh`. Keep the two scripts' flags the same, apart from `-Z inline-mir=no`.
 
@@ -135,6 +135,14 @@ formal/lean_prover_asm/scripts/transcript-kat.sh --check
 
 If `--check` fails, the crate prints other states than the committed ones: run `scripts/transcript-kat.sh` and read the diff of `scripts/transcript_kat.txt` before you commit it. A changed `layout` line means the host compiler's layout moved, which says nothing certain of the pinned compiler's: compare with the pinned assembly (step 4). If `check-transcript-kat` reports a mismatch, the Lean specification or `StateBytes` disagrees with the Rust: repair `Layout.lean` or the model, not the vectors. `run/prover-check.sh` expects the checker's summary line with the number of lines: update it there when the helper prints more or fewer.
 
+Then run the pinned assembly on the vectors:
+
+```bash
+formal/lean_prover_asm/run/empirical-check.sh
+```
+
+It links each `rustc/asm/transcript-*.s` with `run/replay-kat.c` and replays the steps through the four entry points, on the processor where this is Linux on that architecture and under Unicorn where `python3` has `unicorn` (`PYTHON` names another interpreter); it names the runs it skips, and `--strict`, which CI passes, fails on one. A mismatch after a repair that the proofs accept means the vectors and the assembly are of different sources: print the vectors again. Its mutant names one instruction of `transcript_observe` in each file, the store of the word that ends a scalar: after a re-pin that moves it, update the instruction's text in the script.
+
 The helper (`scripts/transcript-kat/`) builds against this repository's crates with the stable toolchain. If `state.rs` gains a dependency or an item the helper names, update `scripts/transcript-kat/src/main.rs` and `scripts/Cargo.lock`.
 
 ## 9. Run the full gate
@@ -145,8 +153,8 @@ formal/tools/test-statement-scan.sh
 formal/tools/test-kernel-replay.sh
 ```
 
-`formal/check-all.sh lean_prover_asm` runs the scanners, `rustc/build.sh --check`, the build with the witnesses and the executables, `aligns.sh --check`, `shared.sh`, `faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh`, the axiom footprints and `formal/tools/kernel-replay.sh` on the package. It needs `rustup`, `cargo`, `clang` and `llvm-readelf`.
+`formal/check-all.sh lean_prover_asm` runs the scanners, `rustc/build.sh --check`, the build with the witnesses and the executables, `aligns.sh --check`, `shared.sh`, `faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh`, `run/empirical-check.sh`, the axiom footprints and `formal/tools/kernel-replay.sh` on the package. It needs `rustup`, `cargo`, `clang` with the two musl targets, an LLVM linker and `llvm-readelf`.
 
-`run/test-gates-mutation-transcript.sh` names lines of `state.rs`, of the pinned assembly, of the ingested programs and of the statement files. After a re-pin its mutants may no longer apply: a mutant that reports `broken` names a line that moved. Update the old and new text of that mutant to the same change on the new line, and never drop a mutant to make the test pass. A hypothesis mutant that changes from `rejected` to `proved` means a proof stopped reading that hypothesis: find out why before you mark it `proved`, and record the reason in the script and in `TCB.md`, "Hypotheses no proof reads". Run one part alone with `run/test-gates-mutation-transcript.sh statement` (or `pin`, `compare`, `kat`).
+`run/test-gates-mutation-transcript.sh` names lines of `state.rs`, of the pinned assembly, of the ingested programs, of the alignment files and of the statement files. After a re-pin its mutants may no longer apply: a mutant that reports `broken` names a line that moved. Update the old and new text of that mutant to the same change on the new line, and never drop a mutant to make the test pass. A hypothesis mutant that changes from `rejected` to `proved` means a proof stopped reading that hypothesis: find out why before you mark it `proved`, and record the reason in the script and in `TCB.md`, "The hypothesis no proof reads". Run one part alone with `run/test-gates-mutation-transcript.sh statement` (or `pin`, `compare`, `shared`, `aligns`, `kat`).
 
 If you add a statement file or a module to the local import closure of `ProverAsm/Statement/`, add its path to `.github/CODEOWNERS` so that `statement-scan.py --codeowners .github/CODEOWNERS formal` passes. If the statement, a stack budget, a gate or the list of what is trusted changed, update `README.md` and `TCB.md` of the package in the same change, and run `python3 -I formal/tools/docnames.py` for the names they cite.
