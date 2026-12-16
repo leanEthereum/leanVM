@@ -374,13 +374,6 @@ fn butterfly_lanes(top: &mut [F64], bot: &mut [F64], twiddle: F64) {
 /// The transpose of [`butterfly_lanes`]: `s = u + v; u' = s; v' = s * t + v` over a pair of rows.
 pub(crate) fn transpose_butterfly_lanes(top: &mut [F64], bot: &mut [F64], twiddle: F64) {
     debug_assert_eq!(top.len(), bot.len());
-    // Every layer's block 0 has twiddle zero: `u' = u + v`, `v' = v`, no product.
-    if twiddle == F64::ZERO {
-        for (u, &v) in top.iter_mut().zip(bot.iter()) {
-            *u += v;
-        }
-        return;
-    }
     let done: usize;
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
     {
