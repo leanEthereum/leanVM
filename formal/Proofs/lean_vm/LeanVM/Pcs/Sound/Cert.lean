@@ -231,5 +231,63 @@ theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped shape.l
       (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) := by
   sorry -- TODO(WP-S): unfold the doom of `Spec.bind` along the statement's reads
 
+/-! ## What the random-oracle engine asks of the ghost program
+
+The hypotheses of `romSound_logGen` (`LeanVM.Protocol.Compile.Rom.SoundG`) on the program, its
+root histories and its completion, stated on `pcsProgramI` and `pcsCmp`. -/
+
+/-- A reachable history of the ghost program ends with a grind of at most `64` bits: its grinds
+have `Whir.queryGrindingBits` bits. -/
+theorem grindBits_le_of_reachable_pcs {h : List Ev} (hr : (pcsProgramI shape).Reachable h) :
+    grindBits h ≤ 64 := by
+  sorry -- TODO(WP-S): every `grind` node of the ghost has `Whir.queryGrindingBits` bits
+
+/-- **The certificate's bound, as the engine reads it**: with the grind's discount capped at `64`
+bits. -/
+theorem pcsCert_bound_min (hv : shape.Valid) (h : List Ev) :
+    (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * (pcsCert shape hv).ε h ≤ pcsTau := by
+  by_cases hr : (pcsProgramI shape).Reachable h
+  · rw [min_eq_left (grindBits_le_of_reachable_pcs hr)]
+    exact pcsCert_bound hv h
+  · change (2 : ENNReal)⁻¹ ^ min (grindBits h) 64 * Spec.certε _ h ≤ pcsTau
+    simp only [Spec.certε, hr, false_and, ↓reduceIte, mul_zero, zero_le]
+
+/-- **A root history is a root of the ghost program** (`Rooted`): reachable, a boundary with no
+grind, at a node of the program. -/
+theorem rooted_rootHistory (hv : shape.Valid) (W₀ : Word) (hW : WellShaped shape.lanes W₀)
+    (point ood₁ ood₂ : List E) (value value₁ value₂ : E) (hpoint : point.length = shape.n)
+    (hood₁ : ood₁.length = shape.n) (hood₂ : ood₂.length = shape.n) :
+    (pcsProgramI shape).Reachable
+        (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) ∧
+      Boundary (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) ∧
+      grindBits (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) = 0 ∧
+      (pcsProgramI shape).after
+          (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) =
+        some ((verifyWhirI (pcsLevels shape)
+          [(point, value), (ood₁, value₁), (ood₂, value₂)]).bind fun _ ↦
+            VerifierProgram.ret true) := by
+  sorry -- TODO(WP-S): follow `rootReads` and the last read
+
+/-- The rows of every commitment of the ghost program fit its leaves. -/
+theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) := by
+  sorry -- TODO(WP-S): `shape.lanes ≤ shape.lanes` and `3 · 2^ℓ ≤ leafWidth`
+
+/-- **leanPCS's completion fits the ghost program** (`Completion.Fits`): it gives each opened leaf
+the width its commitment declares. -/
+theorem pcsCmp_fits (hv : shape.Valid) :
+    ∀ h i ps k, (pcsProgramI shape).Reachable h →
+      (pcsProgramI shape).after h = some (.query i ps k) → ∀ c, (commits h)[i]? = some c →
+      ∀ q ∈ ps, ∀ leaf : List K, leaf.length = c.2.1 →
+        (pcsCmp shape (pcsLevels shape) h q leaf).length = c.2.1 := by
+  sorry -- TODO(WP-S): the base case's completion appends three words to the `3 · 2^ℓ` it keeps
+
+/-- **leanPCS's completion does not read the committed words** (`Completion.Skeletal`): it is the
+same after two histories that differ in their commitments' words only. -/
+theorem pcsCmp_skeletal (levels : List Level) (h h' : List Ev)
+    (hh : List.Forall₂ (fun e e' ↦ e = e' ∨ ∃ ht w W W', e = Ev.commit ht w W ∧
+      e' = Ev.commit ht w W') h h') :
+    pcsCmp shape levels h = pcsCmp shape levels h' := by
+  sorry -- TODO(WP-S): `rootClaims` reads scalars, `completionAt` matches a commitment's kind only
+
 end
 end LeanPcs
