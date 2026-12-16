@@ -33,14 +33,14 @@ pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
-/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) by
+/// Announce the prover's sizes (the memory's cells, every table's row count, the PCS rate) by
 /// writing them onto the scalar stream, which binds them into the state and lets the
 /// verifier reconstruct the layout, every table's height following from its rows. The
 /// public statement (program + input) is not announced here; it seeds the transcript at
 /// construction (the program's Fiat-Shamir IV). The boundary states are derived from the
 /// program, so they need no binding.
-fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
-    ps.add_scalar(F192::new(log_mem as u64, 0, 0));
+fn announce_public(ps: &mut ProverState, memory_cells: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
+    ps.add_scalar(F192::new(memory_cells as u64, 0, 0));
     for n in rows {
         ps.add_scalar(F192::new(n as u64, 0, 0));
     }
@@ -227,7 +227,7 @@ pub fn prove(
     );
 
     // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
-    announce_public(&mut ps, w.layout.log_mem, w.layout.rows, log_inv_rate);
+    announce_public(&mut ps, w.layout.memory_cells, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)
     });
@@ -508,5 +508,32 @@ mod tests {
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");
+    }
+
+    /// A memory of `2^13 + 2^11 + 2^10` cells, the least covering a write to cell `2^13 + 2^11`, is committed in three
+    /// pieces, and the bus seeds and finalizes those cells alone: the verifier accepts the run.
+    #[test]
+    fn memory_in_three_pieces_verifies() {
+        let pi = [w(7), w(11)];
+        let far = (1 << 13) + (1 << 11);
+        let (last_pc, other_fp) = (F192::from(g_pow(7)), F192::from(g_pow(1)));
+        let fill = Op::Xor { a: 0, b: 0, c: 0 };
+        let code = vec![
+            set(2, F192::ONE),
+            set(3, last_pc),
+            set(4, other_fp),
+            set(far, w(5)),
+            Op::Jump { oc: 2, od: 3, of: 4 }, // -> (g^7, g)
+            fill,
+            fill,
+            Op::Jump { oc: 1, od: 2, of: 1 }, // -> (g^7, g^0)
+        ];
+        let program = from_bytecode(code, far + 1);
+        let exec = execute(&program, &[], pi).expect("the run halts in the final state");
+        let cells = verifier::layout::memory_cells(exec.mem_used as u64);
+        assert_eq!(cells, (1 << 13) + (1 << 11) + (1 << 10));
+        let (proof, stats) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        assert_eq!(stats.memory_used, far as usize + 1);
+        verify(&program, &pi, &proof).expect("the verifier accepts the run");
     }
 }

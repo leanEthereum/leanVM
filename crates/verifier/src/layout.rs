@@ -101,15 +101,28 @@ pub const MEMORY_COLUMNS: usize = 4;
 const _: () =
     assert!(MEMORY_0 == 0 && MEMORY_1 == 1 && MEMORY_2 == 2 && MEMORY_FINAL_COUNTERS == 3 && MEMORY_COLUMNS == 4);
 
-/// Whether a proof may announce a memory of `cells` cells: a power of two from `2^MIN_LOG_MEMORY` to
-/// `2^MAX_LOG_MEMORY`.
+/// The most pieces a memory is committed in, and the least piece of a memory in more than one.
+pub const MAX_MEMORY_PIECES: usize = 3;
+pub const MIN_MEMORY_PIECE_LOG: usize = 10;
+
+/// Whether a proof may announce a memory of `cells` cells: from `2^MIN_LOG_MEMORY` to `2^MAX_LOG_MEMORY`, and a power
+/// of two or at most [`MAX_MEMORY_PIECES`] set bits, none below `2^MIN_MEMORY_PIECE_LOG`.
 pub fn memory_cells_valid(cells: u64) -> bool {
-    cells.is_power_of_two() && (MIN_LOG_MEMORY..=MAX_LOG_MEMORY).contains(&(cells.trailing_zeros() as usize))
+    (1 << MIN_LOG_MEMORY..=1 << MAX_LOG_MEMORY).contains(&cells)
+        && (cells.is_power_of_two()
+            || cells.count_ones() as usize <= MAX_MEMORY_PIECES
+                && cells.trailing_zeros() as usize >= MIN_MEMORY_PIECE_LOG)
 }
 
 /// The least memory a proof can announce holding the cells `0..used`.
 pub fn memory_cells(used: u64) -> u64 {
-    used.max(1 << MIN_LOG_MEMORY).next_power_of_two()
+    let used = used.max(1 << MIN_LOG_MEMORY);
+    // Rounding up at the lowest set bit is the least step that drops a set bit.
+    let mut cells = used.next_multiple_of(1 << MIN_MEMORY_PIECE_LOG);
+    while cells.count_ones() as usize > MAX_MEMORY_PIECES {
+        cells += 1 << cells.trailing_zeros();
+    }
+    cells.min(used.next_power_of_two())
 }
 
 /// Cells `first..first + 2^variables` of every memory column, which each memory column commits at its own offset.
@@ -1108,6 +1121,31 @@ mod tests {
             });
             assert_eq!(stack_log, MIN_STACKED_LOG.max(log2_ceil(placed)));
             assert_eq!(lanes, committed_lanes(placed, stack_log));
+        }
+    }
+
+    #[test]
+    fn memory_cells_is_the_least_valid_cover() {
+        // The memory a prover announces is valid, covers the cells used, and no valid memory between them does.
+        //
+        // Fixture state: every use up to 2^15 cells, and uses around large pieces.
+        let large = [
+            (1 << 21) + (1 << 18) + 1,
+            (1 << 22) - 1,
+            (1 << 20) + 3 * (1 << 17) + 5,
+            1 << 30,
+        ];
+        for used in (0..1u64 << 15).chain(large) {
+            let cells = memory_cells(used);
+            assert!(memory_cells_valid(cells) && cells >= used, "{used} cells used");
+            let below = (used.max(1)..cells).rev().take(1 << 12);
+            assert!(below.into_iter().all(|c| !memory_cells_valid(c)), "{used} cells used");
+            let pieces = memory_pieces(cells);
+            assert_eq!(pieces.iter().map(|&(_, k)| 1u64 << k).sum::<u64>(), cells);
+            assert!(
+                pieces.iter().all(|&(first, k)| first.is_multiple_of(1 << k)),
+                "{used} cells used"
+            );
         }
     }
 
