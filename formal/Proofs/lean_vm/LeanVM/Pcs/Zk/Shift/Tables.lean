@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Iop
 public import LeanVM.Pcs.Zk.Mask
+public import LeanVM.Pcs.Weights.Basis
 import LeanVM.Prover.Mle
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
@@ -29,7 +30,7 @@ The fold rounds of a level of leanPCS run on a weight table and a lane table (`f
 
 namespace LeanPcs
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover Finset
+open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Prover Finset
 
 /-! ## Dot products -/
 
@@ -37,22 +38,15 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Prover Finset
 theorem dot_eq_zipWith_sum (a b : List E) : dot a b = (List.zipWith (· * ·) a b).sum := by
   rw [dot, List.sum_eq_foldl]
 
-theorem dot_nil_left (b : List E) : dot [] b = 0 := by simp [dot]
-
-theorem dot_nil_right (a : List E) : dot a [] = 0 := by simp [dot]
-
-theorem dot_cons (x y : E) (a b : List E) : dot (x :: a) (y :: b) = x * y + dot a b := by
-  simp only [dot_eq_zipWith_sum, List.zipWith_cons_cons, List.sum_cons]
-
 /-- **`dot` as a sum over the indices** below any `n` that one of the two lists does not
 exceed. -/
 theorem dot_eq_sum_range : ∀ (a b : List E) (n : ℕ), a.length ≤ n ∨ b.length ≤ n →
     dot a b = ∑ i ∈ range n, a.getD i 0 * b.getD i 0
-  | [], b, n, _ => by simp [dot_nil_left]
-  | _ :: _, [], n, _ => by simp [dot_nil_right]
+  | [], b, n, _ => by simp [Complete.dot_nil_left]
+  | _ :: _, [], n, _ => by simp [Complete.dot_nil_right]
   | x :: a, y :: b, 0, h => by simp at h
   | x :: a, y :: b, n + 1, h => by
-    rw [dot_cons, dot_eq_sum_range a b n (by simpa using h), sum_range_succ']
+    rw [Complete.dot_cons, dot_eq_sum_range a b n (by simpa using h), sum_range_succ']
     simp [add_comm]
 
 /-- `dot` of lists in a row, the first two of one length. -/
@@ -64,29 +58,29 @@ theorem dot_append {a a' : List E} (h : a.length = a'.length) (b b' : List E) :
 theorem dot_zipWith_lin (f : E → E → E) (c d : E) (hf : ∀ x y, f x y = c * x + d * y) :
     ∀ (a b l : List E), a.length = b.length →
       dot (List.zipWith f a b) l = c * dot a l + d * dot b l
-  | [], [], l, _ => by simp [dot_nil_left]
+  | [], [], l, _ => by simp [Complete.dot_nil_left]
   | [], _ :: _, _, h => by simp at h
   | _ :: _, [], _, h => by simp at h
-  | x :: a, y :: b, [], _ => by simp [dot_nil_right]
+  | x :: a, y :: b, [], _ => by simp [Complete.dot_nil_right]
   | x :: a, y :: b, z :: l, h => by
-    rw [List.zipWith_cons_cons, dot_cons, dot_cons, dot_cons,
+    rw [List.zipWith_cons_cons, Complete.dot_cons, Complete.dot_cons, Complete.dot_cons,
       dot_zipWith_lin f c d hf a b l (by simpa using h), hf]
     ring
 
 /-- `dot` of a scaled list, on the left. -/
 theorem dot_map_mul_left (c : E) : ∀ (a l : List E), dot (a.map (c * ·)) l = c * dot a l
-  | [], l => by simp [dot_nil_left]
-  | _ :: _, [] => by simp [dot_nil_right]
+  | [], l => by simp [Complete.dot_nil_left]
+  | _ :: _, [] => by simp [Complete.dot_nil_right]
   | x :: a, z :: l => by
-    rw [List.map_cons, dot_cons, dot_cons, dot_map_mul_left c a l]
+    rw [List.map_cons, Complete.dot_cons, Complete.dot_cons, dot_map_mul_left c a l]
     ring
 
 /-- `dot` of a scaled list, on the right. -/
 theorem dot_map_mul_right (c : E) : ∀ (a l : List E), dot a (l.map (c * ·)) = c * dot a l
-  | [], l => by simp [dot_nil_left]
-  | _ :: _, [] => by simp [dot_nil_right]
+  | [], l => by simp [Complete.dot_nil_left]
+  | _ :: _, [] => by simp [Complete.dot_nil_right]
   | x :: a, z :: l => by
-    rw [List.map_cons, dot_cons, dot_cons, dot_map_mul_right c a l]
+    rw [List.map_cons, Complete.dot_cons, Complete.dot_cons, dot_map_mul_right c a l]
     ring
 
 /-- `dot` reads the left list up to the length of the right one. -/
@@ -109,7 +103,8 @@ theorem dot_map_range (n : ℕ) (f g : ℕ → E) :
 theorem dot_replicate_zero (n : ℕ) (l : List E) : dot (List.replicate n 0) l = 0 := by
   rw [dot_eq_sum_range _ _ n (Or.inl (by simp))]
   refine sum_eq_zero fun i hi ↦ ?_
-  rw [List.getD_eq_getElem _ _ (by simpa using mem_range.mp hi), List.getElem_replicate, zero_mul]
+  rw [List.getD_eq_getElem _ _ (by simpa using mem_range.mp hi), List.getElem_replicate,
+    zero_mul]
 
 /-- A sum over `R · N` entries, by `N` residues of `R` blocks. -/
 theorem sum_range_sum_range (R N : ℕ) (g : ℕ → E) :
