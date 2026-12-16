@@ -352,5 +352,249 @@ noncomputable def switchTailSpec {α : Type} {Post : α → List Ev → Prop} {T
 
 end Steps
 
+/-! ## The base case -/
+
+section Base
+
+variable (shape : Shape) (i : ℕ) (level : Level) (h64 : (pcsCodes shape i).cert.logN ≤ 64)
+  (s : WhirState) (alphas : List E)
+
+/-- **The mask lane** `g` of the last level: the three words after the lanes of each leaf. -/
+def maskLane (cs : List (ℕ × ℕ × Word)) : Fin (pcsCodes shape i).n → E :=
+  fun v ↦ (extRow ((wordOf cs i v).drop (3 * 2 ^ level.fold))).getD 0 0
+
+/-- **The doom after `γ*`** (ZOOK Lemma 7.4): every polynomial of degree at most `D` agreeing with
+`g + γ* F` on at least `A` columns violates the table after the rounds and `μ* + γ* μ'`. -/
+def GInv (γ μStar : E) (cs : List (ℕ × ℕ × Word)) : Prop :=
+  TViolW level.logLaneLen (cdom (pcsCodes shape i) h64)
+    (fun u x ↦ maskLane shape i level cs x +
+      γ * rowsOf 0 (foldsA alphas (orc shape i level cs)) u x)
+    (fun _ ↦ postTable level s) (μStar + γ * s.claim) (pcsCodes shape i).A (pcsCodes shape i).D
+
+/-- **A queried leaf fails the completion check**: the leaves that commitment `i` holds at `qs`
+fail `maskCheck`. -/
+def XB (γ : E) (answer : List E) (qs : List ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
+  i < cs.length ∧ ∀ rows, (cs[i]?.map fun c ↦ qs.map fun p ↦ c.2.2 (p % 2 ^ c.1)) = some rows →
+    ¬ maskCheck level (eqKernel alphas) γ answer qs rows
+
+/-- `γ*`'s escape, `(L + exc)/|E|`. -/
+noncomputable def eGammaI : ENNReal :=
+  (((pcsCodes shape i).L + (pcsCodes shape i).exc : ℕ) : ENNReal) / Fintype.card E
+
+variable {shape i level h64 s alphas}
+
+theorem xb_append {γ : E} {answer : List E} {qs : List ℕ} {cs : List (ℕ × ℕ × Word)}
+    (l : List (ℕ × ℕ × Word)) (h : XB i level alphas γ answer qs cs) :
+    XB i level alphas γ answer qs (cs ++ l) :=
+  ⟨by simp; have := h.1; omega, by rw [List.getElem?_append_left h.1]; exact h.2⟩
+
+open Classical in
+/-- **`γ*`'s escapes**: at most `L + exc` values leave the doom of the line. -/
+theorem card_base_gamma_le (hv : shape.Valid) (hi : i < (pcsLevels shape).length) (μStar : E)
+    (cs : List (ℕ × ℕ × Word)) (hF : FInv shape i level h64 s alphas cs) :
+    (univ.filter fun γ : E ↦ ¬ GInv shape i level h64 s alphas γ μStar cs).card ≤
+      (pcsCodes shape i).L + (pcsCodes shape i).exc :=
+  (card_gammaEsc_le (cdom (pcsCodes shape i) h64) (fun _ : Fin 0 → Bool ↦ maskLane shape i level cs)
+    (rowsOf 0 (foldsA alphas (orc shape i level cs))) _ _ (fun _ ↦ postTable level s) s.claim μStar
+    ((foldExact hv hi _ _ _).mono (by simp)) hF).trans
+    (Nat.add_le_add (card_tlist_le hv hi _ _) le_rfl)
+
+open Classical in
+/-- **The base case's query group**: unless the disclosed lane violates the claim, which is the
+tail sumcheck's doom, its polynomial agrees with `g + γ* F` on fewer than `A` columns, and a
+position off the agreement set opens a leaf that fails `maskCheck`. -/
+theorem escRet_base_queries_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (hlast : i + 1 = (pcsLevels shape).length) (hs : s.After shape.n level)
+    (halphas : alphas.length = level.fold) (γ μStar : E) (answer : List E) (h₀ : List Ev)
+    (hI : answer.length = level.laneLen ∧ GInv shape i level h64 s alphas γ μStar (commits h₀) ∧
+      Shaped shape i level (commits h₀)) :
+    escRet (fun qs h ↦ TailInv s.mainWeightAt (answer.take (2 ^ level.mainVars)) []
+        level.mainVars (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) ∨
+      XB i level alphas γ answer qs (commits h)) h₀ []
+      (sampleQueries level.logDomain level.queries) ≤ eQueryI shape i := by
+  sorry -- TODO(WP-S): `tclaimW_postTable_polyOf`, `novelEval_eq`, then `escRet_firstQueries_le`
+
+variable (shape i level h64 s alphas) in
+open Classical in
+/-- **The base case**: from the doom after the rounds, `γ*`, the query group after its grind and
+the tail rounds escape within `τ`, and the terminal check or `maskCheck` rejects. -/
+noncomputable def baseTailSpec (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (hlast : i + 1 = (pcsLevels shape).length) :
+    Spec (baseTail i level s alphas)
+      (fun h ↦ (s.After shape.n level ∧ alphas.length = level.fold) ∧
+        FInvS shape i level h64 s alphas (commits h)) (fun _ _ ↦ False) pcsTau 0 0 :=
+  if hp : s.After shape.n level ∧ alphas.length = level.fold then
+  have hi : i < (pcsLevels shape).length := lt_of_level hl
+  have hG : eGammaI shape i ≤ pcsTau := gamma_le hv hlast
+  have hQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQueryI shape i ≤ pcsTau :=
+    query_last_le hv hlast
+  (readInv (fun cs ↦ (s.After shape.n level ∧ alphas.length = level.fold) ∧
+      FInvS shape i level h64 s alphas cs) (T := eGammaI shape i + 0)
+    (by simpa using hG)).bind' fun μStar ↦
+  (Spec.sampleE (Pre := fun h ↦ (s.After shape.n level ∧ alphas.length = level.fold) ∧
+      FInvS shape i level h64 s alphas (commits h))
+    (Post := fun γ h ↦ GInv shape i level h64 s alphas γ μStar (commits h) ∧
+      Shaped shape i level (commits h)) (εmax := pcsTau) (T := 0) (eGammaI shape i)
+    fun h₀ hI ↦ by
+      rw [eGammaI, ENNReal.div_eq_inv_mul]
+      refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun γ hγ ↦ ?_).trans
+        (card_base_gamma_le hv hi μStar _ hI.2.1)))
+      simp only [mem_filter, mem_univ, true_and, commits_append_sample, not_and] at hγ ⊢
+      exact fun h ↦ hγ h hI.2.2.1).bind' fun γ ↦
+  (readNInv (fun cs ↦ GInv shape i level h64 s alphas γ μStar cs ∧ Shaped shape i level cs)
+    (T := 0) zero_le level.laneLen).bind' fun answer ↦
+  (grindInv (fun cs ↦ answer.length = level.laneLen ∧
+      (GInv shape i level h64 s alphas γ μStar cs ∧ Shaped shape i level cs))
+    (b := Whir.queryGrindingBits) (by decide) (T := eQueryI shape i + 0)
+    (by simpa using hQ)).bind' fun _ ↦
+  (Spec.ofNoMove (Pre := fun h ↦ answer.length = level.laneLen ∧
+      (GInv shape i level h64 s alphas γ μStar (commits h) ∧ Shaped shape i level (commits h)))
+    (Post := fun qs h ↦ TailInv s.mainWeightAt (answer.take (2 ^ level.mainVars)) []
+        level.mainVars (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) ∨
+      XB i level alphas γ answer qs (commits h)) (T := 0)
+    (noMoves_sampleQueriesAux _ _ _).noMove (eQueryI_lt_one hv hi)
+    fun h₀ hI ↦ escRet_base_queries_le hv hl hlast hp.1 hp.2 γ μStar answer h₀ hI).bind' fun qs ↦
+  (orInvSpec (tailSpec s.mainWeightAt (answer.take (2 ^ level.mainVars)) (εmax := pcsTau) tail_le
+      level.mainVars []
+      (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))))
+    (fun h ↦ XB i level alphas γ answer qs (commits h)) (fun h l hx ↦ by
+      rw [commits_append]; exact xb_append _ hx)).bind' fun r ↦
+  (Spec.require (Post := fun _ h ↦ XB i level alphas γ answer qs (commits h)) fun _ hd hc ↦ by
+    rcases hd with hd | hd
+    · rw [foldl_glued_eq_mainWeightAt] at hc
+      exact absurd hc (tailDone_ne _ _ (by simpa using hd))
+    · exact hd).bind' fun _ ↦
+  (Spec.queryP (Pre := fun h ↦ XB i level alphas γ answer qs (commits h))
+    (Post := fun leaves _ ↦ ¬ maskCheck level (eqKernel alphas) γ answer qs leaves) (T := 0) i qs
+    fun h₀ rows hx hans ↦ hx.2 rows hans).bind' fun leaves ↦
+  Spec.require (Post := fun _ _ ↦ False) fun _ hx hc ↦ hx hc
+  else Spec.dead.mono (fun _ h ↦ hp h.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+
+end Base
+
+/-! ## The levels -/
+
+section Levels
+
+variable {shape : Shape}
+
+theorem level_of_drop {l : List Level} {i : ℕ} {a : Level} {rest : List Level}
+    (h : l.drop i = a :: rest) : l[i]? = some a := by
+  have := congrArg (·[0]?) h
+  simpa using this
+
+theorem drop_succ_of_drop {l : List Level} {i : ℕ} {a : Level} {rest : List Level}
+    (h : l.drop i = a :: rest) : l.drop (i + 1) = rest := by
+  have := congrArg List.tail h
+  simpa using this
+
+theorem last_of_drop {l : List Level} {i : ℕ} {a : Level} (h : l.drop i = [a]) :
+    i + 1 = l.length := by
+  have := congrArg List.length h
+  simp at this
+  omega
+
+theorem leafWidth_eq {i : ℕ} {next : Level} {rest : List Level}
+    (h : (pcsLevels shape).drop (i + 1) = next :: rest) :
+    leafWidth next (next :: rest) = widthAt shape (i + 1) next := by
+  have hlen := congrArg List.length h
+  simp at hlen
+  unfold leafWidth widthAt
+  have h1 : ¬ i + 1 = 0 := Nat.succ_ne_zero i
+  by_cases hr : rest.length = 0
+  · have h2 : (next :: rest).length = 1 := by simp [hr]
+    have h3 : i + 1 + 1 = (pcsLevels shape).length := by omega
+    simp only [h1, h2, h3, ↓reduceIte]
+  · have h2 : ¬ (next :: rest).length = 1 := by simp [hr]
+    have h3 : ¬ i + 1 + 1 = (pcsLevels shape).length := by omega
+    simp only [h1, h2, h3, ↓reduceIte]
+
+variable (shape) in
+/-- **What a level's state must satisfy**, whatever the history: it is a state before the rounds,
+`ε` times its table is the batch of the tables `W j`, `ε` times its claim is the batch of the
+values `μ j`, and the batching's escape is within `τ`. -/
+structure LvlHyp (i : ℕ) (level : Level) {J : ℕ}
+    (W : Fin J → List E → (Fin level.logLaneLen → Bool) → E) (μ : Fin J → E)
+    (stateOf : E → WhirState) : Prop where
+  before : ∀ ε, (stateOf ε).Before shape.n level
+  table : ∀ ε r c, ε * preTable level (stateOf ε) r c = ∑ j, ε ^ (j.val + 1) * W j r c
+  claim : ∀ ε, ε * (stateOf ε).claim = ∑ j, ε ^ (j.val + 1) * μ j
+  multi : ∀ j c, IsMultiaffine level.fold fun r ↦ W j r c
+  batch : eBatchW J (pcsCodes shape i).L ≤ pcsTau
+
+/-- A level after the first, in the state `s`, has one claim. -/
+theorem lvlHyp_one (hv : shape.Valid) {i : ℕ} {level : Level}
+    (hl : (pcsLevels shape)[i]? = some level) {s : WhirState} (hB : s.Before shape.n level) :
+    LvlHyp shape i level (fun _ : Fin 1 ↦ preTable level s) (fun _ ↦ s.claim) (fun _ ↦ s) :=
+  ⟨fun _ ↦ hB, fun ε r c ↦ by simp, fun ε ↦ by simp,
+    fun _ c ↦ isMultiaffine_laneTable _ _ c,
+    by simpa [eBatchW] using batch_le hv (lt_of_level hl)⟩
+
+/-- After the rounds of a level, in the state `roundsState`, the doom after the rounds. -/
+theorem after_rounds (hv : shape.Valid) {i : ℕ} {level : Level}
+    (hl : (pcsLevels shape)[i]? = some level) (h64 : (pcsCodes shape i).cert.logN ≤ 64) {J : ℕ}
+    {W : Fin J → List E → (Fin level.logLaneLen → Bool) → E} {μ : Fin J → E}
+    {stateOf : E → WhirState} (H : LvlHyp shape i level W μ stateOf) (x : E × List E × E)
+    {cs : List (ℕ × ℕ × Word)}
+    (hp : (RInv (cdom (pcsCodes shape i) h64) level.fold (pcsCodes shape i).A
+        (pcsCodes shape i).D (orc shape i level) (batchW (maskTable level) W x.1) x.2.1 x.2.2 cs ∧
+      Shaped shape i level cs ∧ cs.length = i + 1) ∧ x.2.1.length = level.fold) :
+    ((roundsState level (stateOf x.1) x.1 x.2.1 x.2.2).After shape.n level ∧
+        x.2.1.length = level.fold) ∧
+      FInvS shape i level h64 (roundsState level (stateOf x.1) x.1 x.2.1 x.2.2) x.2.1 cs := by
+  have hmask : level.MaskOK :=
+    (pcsLevels_facts hv).2.maskOK (List.mem_of_getElem? hl)
+  refine ⟨⟨roundsState_after (H.before _) hmask _ hp.2 _, hp.2⟩,
+    finv_of_rInv hp.2 (fun c ↦ ?_) rfl hp.1.1, hp.1.2⟩
+  rw [postTable_roundsState hv hl (H.before _) _ hp.2, H.table]
+  rfl
+
+open Classical in
+/-- **The levels' specification**: from the doom of level `i`, every group escapes within `τ`
+after its grind, and the levels do not return. -/
+noncomputable def levelsSpecI (hv : shape.Valid) :
+    (rest : List Level) → (i : ℕ) → (level : Level) →
+      (pcsLevels shape).drop i = level :: rest → (h64 : (pcsCodes shape i).cert.logN ≤ 64) →
+      {J : ℕ} → (W : Fin J → List E → (Fin level.logLaneLen → Bool) → E) → (μ : Fin J → E) →
+      (stateOf : E → WhirState) → LvlHyp shape i level W μ stateOf →
+      Spec (whirLevelsI i (level :: rest) stateOf)
+        (fun h ↦ LvlPre shape i level h64 W μ (commits h)) (fun _ _ ↦ False) pcsTau 0 0
+  | [], i, level, hdrop, h64, _, W, μ, stateOf, H =>
+    have hl : (pcsLevels shape)[i]? = some level := level_of_drop hdrop
+    (entrySpec (cdom (pcsCodes shape i) h64) level.fold (pcsCodes shape i).A (pcsCodes shape i).D
+        (pcsCodes shape i).L (pcsCodes shape i).exc (orc shape i level)
+        (fun cs ↦ Shaped shape i level cs ∧ cs.length = i + 1) (maskTable level) W μ
+        (fun ε ↦ (stateOf ε).claim) H.claim
+        (fun ε ↦ roundOK hv hl h64 _
+          (isMultiaffine_batchW _ _ (isMultiaffine_laneTable _ _) H.multi ε)) H.batch).bind'
+      fun x ↦
+    ((baseTailSpec shape i level h64 (roundsState level (stateOf x.1) x.1 x.2.1 x.2.2) x.2.1 hv hl
+        (last_of_drop hdrop)).mono (fun _ hp ↦ after_rounds hv hl h64 H x hp) (fun _ _ h ↦ h)
+        le_rfl le_rfl le_rfl).bind' fun _ ↦
+    Spec.ret (Post := fun _ _ ↦ False) (T := 0) []
+  | next :: rest, i, level, hdrop, h64, _, W, μ, stateOf, H =>
+    have hl : (pcsLevels shape)[i]? = some level := level_of_drop hdrop
+    have hdrop' : (pcsLevels shape).drop (i + 1) = next :: rest := drop_succ_of_drop hdrop
+    have hn : (pcsLevels shape)[i + 1]? = some next := level_of_drop hdrop'
+    have h64' : (pcsCodes shape (i + 1)).cert.logN ≤ 64 := logN_le hv (lt_of_level hn)
+    (entrySpec (cdom (pcsCodes shape i) h64) level.fold (pcsCodes shape i).A (pcsCodes shape i).D
+        (pcsCodes shape i).L (pcsCodes shape i).exc (orc shape i level)
+        (fun cs ↦ Shaped shape i level cs ∧ cs.length = i + 1) (maskTable level) W μ
+        (fun ε ↦ (stateOf ε).claim) H.claim
+        (fun ε ↦ roundOK hv hl h64 _
+          (isMultiaffine_batchW _ _ (isMultiaffine_laneTable _ _) H.multi ε)) H.batch).bind'
+      fun x ↦
+    (switchTailSpec shape i level next h64 h64' (roundsState level (stateOf x.1) x.1 x.2.1 x.2.2)
+        x.2.1 hv hl hn _ (leafWidth_eq hdrop') _ fun s' betas ↦
+      if hB : s'.Before shape.n next then
+        ((levelsSpecI hv rest (i + 1) next hdrop' h64' (fun _ : Fin 1 ↦ preTable next s')
+          (fun _ ↦ s'.claim) (fun _ ↦ s') (lvlHyp_one hv hn hB)).mono (fun _ hp ↦ hp.2)
+          (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun bs ↦
+        Spec.ret (Post := fun _ _ ↦ False) (T := 0) (betas :: bs)
+      else Spec.dead.mono (fun _ hp ↦ hB hp.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl).mono
+      (fun _ hp ↦ after_rounds hv hl h64 H x hp) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+
+end Levels
+
 end
 end LeanPcs
