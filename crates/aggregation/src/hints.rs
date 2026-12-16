@@ -78,7 +78,7 @@ impl Hints {
 
     /// The streams as [`isa::Prover::prove`] takes them.
     pub(super) fn witness(self) -> Vec<(String, Vec<Vec<verifier::E>>)> {
-        let scalars = |entry: Vec<F192>| entry.iter().map(to_scalar).collect();
+        let scalars = |entry: Vec<F192>| entry.into_iter().map(|word| to_scalar(&word)).collect();
         let streams = self.0.into_iter();
         streams
             .map(|(name, entries)| (name, entries.into_iter().map(scalars).collect()))
