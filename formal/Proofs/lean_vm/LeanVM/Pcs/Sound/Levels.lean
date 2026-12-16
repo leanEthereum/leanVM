@@ -911,11 +911,6 @@ theorem leafWidth_eq {i : ℕ} {next : Level} {rest : List Level}
     have h3 : ¬ i + 1 + 1 = (pcsLevels shape).length := by omega
     simp only [h1, h2, h3, ↓reduceIte]
 
-/-- The table of a weight on the message is multiaffine in the lane coordinates. -/
-theorem isMultiaffine_weightTable (level : Level) (W : ℕ → E) (c : Fin level.logLaneLen → Bool) :
-    IsMultiaffine level.fold fun r ↦ weightTable level W r c :=
-  isMultiaffine_laneTable _ _ c
-
 variable (shape) in
 /-- **What a level's state must satisfy**, whatever the history: it is a state before the rounds,
 `ε` times its table is the batch of the tables `W j`, `ε` times its claim is the batch of the
@@ -934,7 +929,7 @@ theorem lvlHyp_one (hv : shape.Valid) {i : ℕ} {level : Level}
     (hl : (pcsLevels shape)[i]? = some level) {s : WhirState} (hB : s.Before shape.n level) :
     LvlHyp shape i level (fun _ : Fin 1 ↦ preTable level s) (fun _ ↦ s.claim) (fun _ ↦ s) :=
   ⟨fun _ ↦ hB, fun ε r c ↦ by simp, fun ε ↦ by simp,
-    fun _ c ↦ isMultiaffine_weightTable level _ c,
+    fun _ c ↦ isMultiaffine_laneTable _ _ c,
     by simpa [eBatchW] using batch_le hv (lt_of_level hl)⟩
 
 /-- After the rounds of a level, in the state `roundsState`, the doom after the rounds. -/
