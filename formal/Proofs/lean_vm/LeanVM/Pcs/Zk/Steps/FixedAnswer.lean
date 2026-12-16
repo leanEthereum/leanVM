@@ -175,7 +175,7 @@ theorem exists_shift_history {shape : Shape} (hvalid : shape.Valid) {first : Lev
   have hmessages := iopMessages_add_of_iopTranscript_eq_zero (first :: rest)
     (inputClaims commitment claim oodPoints) (whirAnswers (first :: rest)
       (challengesOf history ++ ext)) ha hwf hsilent
-  have h := follows_congr hvalid hlevels (inputClaims commitment claim oodPoints) ha
+  have h := follows_congr (inputClaims commitment claim oodPoints) ha
     (ha.add hwf) history hgood ext hmessages.symm
   rw [hsum] at h
   exact h
