@@ -53,7 +53,8 @@ theorem StateFree.bind_const {x : StateT σ (StateT τ ProbComp) α} {p : ProbCo
   exact EvalDistEq.bind_const p _
 
 /-- A value is a draw that reads no state. -/
-theorem StateFree.pure (a : α) : StateFree (Pure.pure a : StateT σ (StateT τ ProbComp) α) (Pure.pure a) := by
+theorem StateFree.pure (a : α) :
+    StateFree (Pure.pure a : StateT σ (StateT τ ProbComp) α) (Pure.pure a) := by
   intro s t
   simp
 
@@ -66,7 +67,8 @@ theorem StateFree.bind {x : StateT σ (StateT τ ProbComp) α} {p : ProbComp α}
   simp only [StateT.run_bind, hx, hf, bind_map_left, map_bind]
 
 /-- A coin computation whose coins read no state reads no state. -/
-theorem StateFree.interp (c : Rpm.Coins α) {g : (n : Nat) → StateT σ (StateT τ ProbComp) (Fin (n + 1))}
+theorem StateFree.interp (c : Rpm.Coins α)
+    {g : (n : Nat) → StateT σ (StateT τ ProbComp) (Fin (n + 1))}
     (hg : ∀ n, StateFree (g n) $[0..n]) : StateFree (c.interp g) c.toProbComp := by
   induction c with
   | pure a => exact StateFree.pure a
@@ -105,10 +107,13 @@ namespace LazyEq
 
 variable {α β γ : Type}
 
+/-- A computation has its own law. -/
 theorem refl (a : OracleComp LSpec α) : LazyEq a a := fun _ _ ↦ EvalDistEq.rfl
 
+/-- One law, either way. -/
 theorem symm {a b : OracleComp LSpec α} (h : LazyEq a b) : LazyEq b a := fun s t ↦ (h s t).symm
 
+/-- One law, in a chain. -/
 theorem trans {a b c : OracleComp LSpec α} (h : LazyEq a b) (h' : LazyEq b c) : LazyEq a c :=
   fun s t ↦ (h s t).trans (h' s t)
 
@@ -137,13 +142,67 @@ theorem coins_const (c : Rpm.Coins α) (y : OracleComp LSpec β) :
   simp only [simulateQ_bind]
   exact (coins_stateFree c).bind_const _ s t
 
+/-- Coins commute with two computations in a row that do not read them. -/
+theorem coins_comm₂ {δ : Type} (c : Rpm.Coins α) (y : OracleComp LSpec β)
+    (z : β → OracleComp LSpec δ) (k : α → β → δ → OracleComp LSpec γ) :
+    LazyEq (lazyOps.lift (Rpm.liftCoins c) >>= fun a ↦ y >>= fun b ↦ z b >>= fun d ↦ k a b d)
+      (y >>= fun b ↦ z b >>= fun d ↦ lazyOps.lift (Rpm.liftCoins c) >>= fun a ↦ k a b d) :=
+  (coins_comm c y _).trans (bind_right y fun b ↦ coins_comm c (z b) _)
+
 end LazyEq
+
+/-- Coins drawn in sequence, asked in the Merkle-lazy game, are asked in sequence. -/
+theorem lift_liftCoins_bind {α β : Type} (c : Rpm.Coins α) (f : α → Rpm.Coins β) :
+    lazyOps.lift (Rpm.liftCoins (c >>= f)) =
+      lazyOps.lift (Rpm.liftCoins c) >>= fun a ↦ lazyOps.lift (Rpm.liftCoins (f a)) := by
+  simp only [lazyOps, Rpm.liftCoins]
+  rw [show c >>= f = Rpm.Free.bind c f from rfl, Rpm.Free.interp_bind]
+  exact Rpm.Free.interp_bind askL _ _
+
+/-- Coins that draw nothing, asked in the Merkle-lazy game, return their value. -/
+theorem lift_liftCoins_pure {α : Type} (a : α) :
+    lazyOps.lift (Rpm.liftCoins (pure a)) = pure a := rfl
+
+/-- The prover's coins are the coins of `commit`, then those of `prove`. -/
+theorem lift_liftCoins_proverCoins (shape : Shape) :
+    lazyOps.lift (Rpm.liftCoins (proverCoins shape)) =
+      lazyOps.lift (Rpm.liftCoins (sampleCommitRandomness shape)) >>= fun r ↦
+        lazyOps.lift (Rpm.liftCoins (sampleProveRandomness shape)) >>= fun c ↦ pure (r, c) := by
+  simp only [proverCoins, lift_liftCoins_bind, lift_liftCoins_pure]
+
+/-- **The opening draws the prover's coins late with the same law**: the coins of `commit` drawn
+before the opening, and all of the prover's coins drawn after the seed. -/
+theorem lazyEq_lazyProve (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (firstLevels : Array (Array Digest256))
+    (usedWords : List E × List E → Vector K (2 ^ shape.n)) :
+    LazyEq (lazyOps.lift (Rpm.liftCoins (sampleCommitRandomness shape)) >>= fun r ↦
+        lazyProve lazyOps shape commitment claim firstLevels (some r) usedWords)
+      (lazyProve lazyOps shape commitment claim firstLevels none usedWords) := by
+  unfold lazyProve
+  simp only [Option.mapM_some, Option.mapM_none, lift_liftCoins_proverCoins, map_bind, map_pure,
+    bind_assoc, pure_bind]
+  generalize ladder shape.n shape.logInvRate = L
+  rcases L with _ | _ | ⟨first, rest⟩
+  · exact (LazyEq.bind_right _ fun _ ↦ LazyEq.coins_const _ _).trans (LazyEq.coins_const _ _)
+  · exact (LazyEq.bind_right _ fun _ ↦ LazyEq.coins_const _ _).trans (LazyEq.coins_const _ _)
+  · exact (LazyEq.bind_right _ fun _ ↦ LazyEq.coins_comm₂ _ _ _ _).trans
+      (LazyEq.coins_comm₂ _ _ _ _)
 
 /-- **The game draws the prover's coins late with the same law**: the Merkle-lazy game with the
 coins drawn where the real world draws them and with them drawn after the seed. -/
 theorem lazyEq_lazyGame (distinguisher : ZeroKnowledgeDistinguisher) :
     LazyEq (lazyGame false realPick distinguisher) (lazyGame true realPick distinguisher) := by
-  sorry
+  unfold lazyGame lazyWorldWith
+  refine LazyEq.bind_right _ fun choice ↦ ?_
+  by_cases h : choice.shape.Valid
+  · simp only [h, Bool.false_eq_true, ↓reduceIte, bind_map_left, pure_bind]
+    refine (LazyEq.coins_comm₂ _ _ _ _).trans
+      (LazyEq.bind_right _ fun _ ↦ LazyEq.bind_right _ fun _ ↦ ?_)
+    refine (LazyEq.coins_comm _ _ _).trans (LazyEq.bind_right _ fun _ ↦ ?_)
+    rw [← bind_assoc]
+    exact (lazyEq_lazyProve _ _ _ _ _).bind fun _ ↦ LazyEq.refl _
+  · simp only [h, ↓reduceIte]
+    exact LazyEq.refl _
 
 /-- **From `H2` to `H2'`** (`commit_coins_commute`): the Merkle-lazy commitment does not read the
 coins of `commit`, and the out-of-domain points and the seed read no coin of the prover, so
