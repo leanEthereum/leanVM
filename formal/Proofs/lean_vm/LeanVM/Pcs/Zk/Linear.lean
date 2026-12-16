@@ -257,6 +257,16 @@ theorem iopRun_whirLevels_cons (level next : Level) (rest : List Level)
 
 /-! ## The opened rows -/
 
+/-- A codeword at a leaf of the domain is the lane's polynomial there, the novel-basis evaluation
+of the lane in the coefficient order. It is zero past the domain. -/
+theorem getD_encode (level : Level) (lane : List E) (x : Nat) :
+    (encode level lane).getD x 0 =
+      if x < 2 ^ level.logDomain then
+        novelEval (toCoefficientOrder level lane) (subspaceAtLeaf level x)
+      else 0 := by
+  unfold encode
+  split <;> simp [Array.getD_eq_getD_getElem?, *]
+
 /-- **An opened row of a later level**: the lanes' polynomials at the leaf, each the novel-basis
 evaluation of the lane in the coefficient order, then that of the mask lane `g` if there is
 one. -/
@@ -265,7 +275,13 @@ theorem extRow_encodeNext (level : Level) (lanes : List (List E)) (g : List E) {
     extRow (encodeNext level lanes g x) =
       (lanes ++ if g = [] then [] else [g]).map fun lane ↦
         novelEval (toCoefficientOrder level lane) (subspaceAtLeaf level x) := by
-  sorry
+  simp only [encodeNext, encodeNext.leavesOf]
+  generalize lanes ++ (if g = [] then [] else [g]) = all
+  induction all with
+  | nil => rfl
+  | cons lane all ih =>
+    simp only [List.map_cons, List.flatMap_cons, List.cons_append, List.nil_append, extRow, ih,
+      getD_encode, hx, ↓reduceIte]
 
 /-- **An opened row of level `0`**: limb `0` of the lanes' polynomials at the leaf, each the
 novel-basis evaluation of the lane in the coefficient order. -/
@@ -274,7 +290,9 @@ theorem encodeFirst_apply (level : Level) (lanes : List (List K)) {x : Nat}
     encodeFirst level lanes x =
       lanes.map fun lane ↦
         (novelEval (toCoefficientOrder level (lane.map ofK)) (subspaceAtLeaf level x)).c0 := by
-  sorry
+  simp only [encodeFirst, encodeFirst.leavesOf, List.map_map]
+  refine List.map_congr_left fun lane _ ↦ ?_
+  simp only [Function.comp_apply, getD_encode, hx, ↓reduceIte]
 
 /-! ## The weights do not depend on the data -/
 
@@ -282,9 +300,11 @@ theorem encodeFirst_apply (level : Level) (lanes : List (List K)) {x : Nat}
 challenges. -/
 theorem foldTables_fst (w p : Array E) (alphas : List E) :
     (foldTables (w, p) alphas).1 = alphas.foldl (fun table alpha ↦ foldPairsA alpha table) w := by
-  sorry
+  induction alphas generalizing w p with
+  | nil => rfl
+  | cons alpha alphas ih => exact ih _ _
 
-/-! ## Additivity -/
+/-! ## Lists related entry by entry -/
 
 /-- Three lists of one length, related entry by entry. -/
 inductive Forall₃ {A B C : Type} (R : A → B → C → Prop) : List A → List B → List C → Prop
@@ -292,12 +312,423 @@ inductive Forall₃ {A B C : Type} (R : A → B → C → Prop) : List A → Lis
   | cons {x : A} {a : B} {b : C} {l : List A} {la : List B} {lb : List C} :
     R x a b → Forall₃ R l la lb → Forall₃ R (x :: l) (a :: la) (b :: lb)
 
+namespace Forall₃
+
+variable {A B C A' B' C' : Type} {R : A → B → C → Prop} {l : List A} {la : List B}
+  {lb : List C}
+
+theorem length_left (h : Forall₃ R l la lb) : l.length = la.length := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+
+theorem length_right (h : Forall₃ R l la lb) : la.length = lb.length := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+
+theorem map {S : A' → B' → C' → Prop} {f : A → A'} {g : B → B'} {k : C → C'}
+    (h : Forall₃ R l la lb) (hS : ∀ x a b, R x a b → S (f x) (g a) (k b)) :
+    Forall₃ S (l.map f) (la.map g) (lb.map k) := by
+  induction h with
+  | nil => exact .nil
+  | cons hx _ ih => exact .cons (hS _ _ _ hx) ih
+
+/-- Three maps of one list are related if the three functions are, at each entry. -/
+theorem of_map {X : Type} (xs : List X) {f : X → A} {g : X → B} {k : X → C}
+    (h : ∀ x ∈ xs, R (f x) (g x) (k x)) : Forall₃ R (xs.map f) (xs.map g) (xs.map k) := by
+  induction xs with
+  | nil => exact .nil
+  | cons x xs ih => exact .cons (h x (by simp)) (ih fun y hy ↦ h y (by simp [hy]))
+
+/-- A list is related to itself by a relation that holds on the diagonal. -/
+theorem same {R : A → A → A → Prop} (l : List A) (h : ∀ x, R x x x) : Forall₃ R l l l := by
+  induction l with
+  | nil => exact .nil
+  | cons x l ih => exact .cons (h x) ih
+
+theorem append {m : List A} {ma : List B} {mb : List C} (h : Forall₃ R l la lb)
+    (h' : Forall₃ R m ma mb) : Forall₃ R (l ++ m) (la ++ ma) (lb ++ mb) := by
+  induction h with
+  | nil => exact h'
+  | cons hx _ ih => exact .cons hx ih
+
+theorem drop (h : Forall₃ R l la lb) (n : Nat) :
+    Forall₃ R (l.drop n) (la.drop n) (lb.drop n) := by
+  induction h generalizing n with
+  | nil => simpa using .nil
+  | cons hx h ih =>
+    cases n with
+    | zero => exact .cons hx h
+    | succ n => exact ih n
+
+theorem take (h : Forall₃ R l la lb) (n : Nat) :
+    Forall₃ R (l.take n) (la.take n) (lb.take n) := by
+  induction h generalizing n with
+  | nil => simpa using .nil
+  | cons hx h ih =>
+    cases n with
+    | zero => exact .nil
+    | succ n => exact .cons hx (ih n)
+
+theorem getD (h : Forall₃ R l la lb) (i : Nat) {d : A} {da : B} {db : C} (hd : R d da db) :
+    R (l.getD i d) (la.getD i da) (lb.getD i db) := by
+  induction h generalizing i with
+  | nil => simpa using hd
+  | cons hx _ ih =>
+    cases i with
+    | zero => simpa using hx
+    | succ i => simpa using ih i
+
+theorem headD (h : Forall₃ R l la lb) {d : A} {da : B} {db : C} (hd : R d da db) :
+    R (l.headD d) (la.headD da) (lb.headD db) := by
+  cases h <;> assumption
+
+/-- Entry `i` of three related lists: missing in all, or related. -/
+theorem getElem? (h : Forall₃ R l la lb) (i : Nat) :
+    (l[i]? = none ∧ la[i]? = none ∧ lb[i]? = none) ∨
+      ∃ x a b, l[i]? = some x ∧ la[i]? = some a ∧ lb[i]? = some b ∧ R x a b := by
+  induction h generalizing i with
+  | nil => exact .inl ⟨rfl, rfl, rfl⟩
+  | cons hx _ ih =>
+    cases i with
+    | zero => exact .inr ⟨_, _, _, rfl, rfl, rfl, hx⟩
+    | succ i => simpa using ih i
+
+theorem zipWith {A₂ B₂ C₂ : Type} {R' : A₂ → B₂ → C₂ → Prop} {S : A' → B' → C' → Prop}
+    {f : A → A₂ → A'} {g : B → B₂ → B'} {k : C → C₂ → C'} {m : List A₂} {ma : List B₂}
+    {mb : List C₂} (h : Forall₃ R l la lb) (h' : Forall₃ R' m ma mb)
+    (hS : ∀ x a b y c d, R x a b → R' y c d → S (f x y) (g a c) (k b d)) :
+    Forall₃ S (List.zipWith f l m) (List.zipWith g la ma) (List.zipWith k lb mb) := by
+  induction h generalizing m ma mb with
+  | nil => simpa using .nil
+  | cons hx _ ih =>
+    cases h' with
+    | nil => exact .nil
+    | cons hy h' => exact .cons (hS _ _ _ _ _ _ hx hy) (ih h')
+
+theorem flatMap {S : A' → B' → C' → Prop} {f : A → List A'} {g : B → List B'}
+    {k : C → List C'} (h : Forall₃ R l la lb)
+    (hS : ∀ x a b, R x a b → Forall₃ S (f x) (g a) (k b)) :
+    Forall₃ S (l.flatMap f) (la.flatMap g) (lb.flatMap k) := by
+  induction h with
+  | nil => exact .nil
+  | cons hx _ ih => simpa only [List.flatMap_cons] using (hS _ _ _ hx).append ih
+
+/-- Three `flatMap`s of one list are related if the three functions are, at each entry. -/
+theorem of_flatMap {X : Type} (xs : List X) {f : X → List A} {g : X → List B}
+    {k : X → List C} (h : ∀ x, Forall₃ R (f x) (g x) (k x)) :
+    Forall₃ R (xs.flatMap f) (xs.flatMap g) (xs.flatMap k) := by
+  induction xs with
+  | nil => exact .nil
+  | cons x xs ih => simpa only [List.flatMap_cons] using (h x).append ih
+
+/-- Three related lists, each entry with its index. -/
+theorem zipIdx (h : Forall₃ R l la lb) (n : Nat) :
+    Forall₃ (fun x a b ↦ R x.1 a.1 b.1 ∧ a.2 = x.2 ∧ b.2 = x.2) (l.zipIdx n) (la.zipIdx n)
+      (lb.zipIdx n) := by
+  induction h generalizing n with
+  | nil => exact .nil
+  | cons hx _ ih => exact .cons ⟨hx, rfl, rfl⟩ (ih (n + 1))
+
+end Forall₃
+
+/-! ## Sums of lists and arrays -/
+
 /-- **A list is the sum of two lists** of its length, entry by entry. -/
 abbrev ListSum {A : Type} [Add A] : List A → List A → List A → Prop :=
   Forall₃ fun x a b ↦ x = a + b
 
+/-- **An array is the sum of two arrays** of its size, entry by entry. -/
+def ArraySum {A : Type} [Add A] (t a b : Array A) : Prop := ListSum t.toList a.toList b.toList
+
+variable {A : Type}
+
+/-- The sum of two lists of one length, entry by entry, is their sum. -/
+theorem listSum_zipWith [Add A] {a b : List A} (h : a.length = b.length) :
+    ListSum (List.zipWith (· + ·) a b) a b := by
+  induction a generalizing b with
+  | nil =>
+    cases b with
+    | nil => exact .nil
+    | cons y b => simp at h
+  | cons x a ih =>
+    cases b with
+    | nil => simp at h
+    | cons y b => exact .cons rfl (ih (by simpa using h))
+
+/-- A list is the sum of two lists if the lengths agree and each entry is the sum. -/
+theorem listSum_of_getD [AddZeroClass A] {l a b : List A} (h₁ : l.length = a.length)
+    (h₂ : a.length = b.length) (h : ∀ i < l.length, l.getD i 0 = a.getD i 0 + b.getD i 0) :
+    ListSum l a b := by
+  induction l generalizing a b with
+  | nil =>
+    cases a with
+    | cons y a => simp at h₁
+    | nil =>
+      cases b with
+      | nil => exact .nil
+      | cons z b => simp at h₂
+  | cons x l ih =>
+    cases a with
+    | nil => simp at h₁
+    | cons y a =>
+      cases b with
+      | nil => simp at h₂
+      | cons z b =>
+        exact .cons (by simpa using h 0 (by simp))
+          (ih (by simpa using h₁) (by simpa using h₂) fun i hi ↦ by
+            simpa using h (i + 1) (by simpa using hi))
+
+/-- Lists of lists of one length sum row by row. -/
+theorem lanesSum_zipWith [Add A] {a b : List (List A)} {n : Nat} (h : a.length = b.length)
+    (ha : ∀ row ∈ a, row.length = n) (hb : ∀ row ∈ b, row.length = n) :
+    Forall₃ ListSum (List.zipWith (List.zipWith (· + ·)) a b) a b := by
+  induction a generalizing b with
+  | nil =>
+    cases b with
+    | nil => exact .nil
+    | cons y b => simp at h
+  | cons x a ih =>
+    cases b with
+    | nil => simp at h
+    | cons y b =>
+      exact .cons (listSum_zipWith (by rw [ha x (by simp), hb y (by simp)]))
+        (ih (by simpa using h) (fun row hrow ↦ ha row (by simp [hrow]))
+          fun row hrow ↦ hb row (by simp [hrow]))
+
+theorem ArraySum.getD [AddZeroClass A] {t a b : Array A} (h : ArraySum t a b) (i : Nat) :
+    t.getD i 0 = a.getD i 0 + b.getD i 0 := by
+  simp only [getD_toList]
+  exact Forall₃.getD h i (zero_add 0).symm
+
+theorem ArraySum.size_left [Add A] {t a b : Array A} (h : ArraySum t a b) : t.size = a.size := by
+  simpa using Forall₃.length_left h
+
+theorem ArraySum.size_right [Add A] {t a b : Array A} (h : ArraySum t a b) :
+    a.size = b.size := by
+  simpa using Forall₃.length_right h
+
+/-- An array is the sum of two arrays if the sizes agree and each entry is the sum. -/
+theorem arraySum_of_getD [AddZeroClass A] {t a b : Array A} (h₁ : t.size = a.size)
+    (h₂ : a.size = b.size) (h : ∀ i < t.size, t.getD i 0 = a.getD i 0 + b.getD i 0) :
+    ArraySum t a b :=
+  listSum_of_getD (by simpa using h₁) (by simpa using h₂) fun i hi ↦ by
+    simpa only [getD_toList] using h i (by simpa using hi)
+
+theorem ListSum.toArray [Add A] {l a b : List A} (h : ListSum l a b) :
+    ArraySum l.toArray a.toArray b.toArray := h
+
+/-! ## Sums of the pieces -/
+
+private theorem sumE_eq_sum (l : List E) : sumE l = l.sum := by
+  rw [sumE, List.sum_eq_foldl]
+
+/-- `sumE` of a sum of lists. -/
+theorem sumE_add {l a b : List E} (h : ListSum l a b) : sumE l = sumE a + sumE b := by
+  simp only [sumE_eq_sum]
+  induction h with
+  | nil => simp
+  | cons hx _ ih => rw [List.sum_cons, List.sum_cons, List.sum_cons, hx, ih, add_add_add_comm]
+
+/-- `dot` with a fixed weight, of a sum of lists. -/
+theorem dot_add_right (w : List E) {l a b : List E} (h : ListSum l a b) :
+    dot w l = dot w a + dot w b :=
+  sumE_add (l := List.zipWith (· * ·) w l) (a := List.zipWith (· * ·) w a)
+    (b := List.zipWith (· * ·) w b)
+    (Forall₃.zipWith (Forall₃.same (R := fun x a b ↦ a = x ∧ b = x) w fun _ ↦ ⟨rfl, rfl⟩) h
+      fun x a b y c d hx hy ↦ by rw [hx.1, hx.2, hy, mul_add])
+
+/-- `ofK` of a sum. -/
+theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b :=
+  E.ext_c (by simp) (by simp) (by simp)
+
+/-- The mask sum of a sum of lanes. -/
+theorem maskSum_add (level : Level) {L A B : List (List E)} (h : Forall₃ ListSum L A B) :
+    maskSum level L = maskSum level A + maskSum level B := by
+  refine sumE_add ((h.zipIdx 0).map ?_)
+  rintro ⟨x, u⟩ ⟨a, ua⟩ ⟨b, ub⟩ ⟨hx, rfl, rfl⟩
+  exact dot_add_right _ ((Forall₃.drop hx _).take _)
+
+/-- The cells of the lanes side by side, as a list. -/
+theorem toList_cellMajor (lanes : List (List E)) :
+    (cellMajor lanes).toList =
+      (List.range (lanes.headD []).length).flatMap fun e ↦ lanes.map (·.getD e 0) := by
+  cases lanes <;> simp [cellMajor, Function.comp_def]
+
+/-- The cells side by side of a sum of lanes. -/
+theorem cellMajor_sum {L A B : List (List E)} (h : Forall₃ ListSum L A B) :
+    ArraySum (cellMajor L) (cellMajor A) (cellMajor B) := by
+  have h₁ : (A.headD []).length = (L.headD []).length :=
+    (Forall₃.length_left (h.headD .nil)).symm
+  have h₂ : (B.headD []).length = (L.headD []).length := by
+    rw [← Forall₃.length_right (h.headD .nil), h₁]
+  rw [ArraySum, toList_cellMajor, toList_cellMajor, toList_cellMajor, h₁, h₂]
+  exact Forall₃.of_flatMap _ fun e ↦ h.map fun x a b hx ↦ Forall₃.getD hx e (zero_add 0).symm
+
+/-- A fold of a sum of tables. -/
+theorem foldPairsA_sum (r : E) {t a b : Array E} (h : ArraySum t a b) :
+    ArraySum (foldPairsA r t) (foldPairsA r a) (foldPairsA r b) := by
+  have h₁ := h.size_left
+  have h₂ := h.size_right
+  refine arraySum_of_getD (by simp [foldPairsA, h₁]) (by simp [foldPairsA, h₂]) fun i hi ↦ ?_
+  have hi : i < t.size / 2 := by simpa [foldPairsA] using hi
+  rw [getD_foldPairsA r t hi, getD_foldPairsA r a (h₁ ▸ hi),
+    getD_foldPairsA r b (h₂ ▸ h₁ ▸ hi), h.getD, h.getD]
+  ring
+
+/-- The round polynomial of a weight table and a sum of lane tables. -/
+theorem prodRound_sum (w : Array E) {p a b : Array E} (h : ArraySum p a b) :
+    ListSum (prodRound (w, p)) (prodRound (w, a)) (prodRound (w, b)) := by
+  refine listSum_of_getD (by simp [length_prodRound]) (by simp [length_prodRound])
+    fun j hj ↦ ?_
+  rw [length_prodRound] at hj
+  rw [getD_prodRound, getD_prodRound, getD_prodRound, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun u _ ↦ ?_
+  rw [h.getD, h.getD]
+  interval_cases j <;> simp only [List.getD_cons_zero, List.getD_cons_succ] <;> ring
+
+/-- The coefficients on the wire of a sum of round polynomials. -/
+theorem wire_none_sum {c a b : List E} (h : ListSum c a b) :
+    ListSum (wire none c) (wire none a) (wire none b) :=
+  .cons (Forall₃.headD h (zero_add 0).symm) (Forall₃.drop h 2)
+
+/-- The coefficients of the fold rounds on a weight table and a sum of lane tables. -/
+theorem roundCoefficients_sum : ∀ (alphas : List E) (w : Array E) {p a b : Array E},
+    ArraySum p a b →
+      ListSum (roundCoefficients (w, p) alphas) (roundCoefficients (w, a) alphas)
+        (roundCoefficients (w, b) alphas)
+  | [], _, _, _, _, _ => .nil
+  | alpha :: alphas, w, _, _, _, h =>
+    (wire_none_sum (prodRound_sum w h)).append
+      (roundCoefficients_sum alphas (foldPairsA alpha w) (foldPairsA_sum alpha h))
+
+/-- The folded lane of a sum of lane tables. -/
+theorem foldTables_snd_sum : ∀ (alphas : List E) (w : Array E) {p a b : Array E},
+    ArraySum p a b →
+      ArraySum (foldTables (w, p) alphas).2 (foldTables (w, a) alphas).2
+        (foldTables (w, b) alphas).2
+  | [], _, _, _, _, h => h
+  | alpha :: alphas, w, _, _, _, h =>
+    foldTables_snd_sum alphas (foldPairsA alpha w) (foldPairsA_sum alpha h)
+
+/-- A sum of lanes in the coefficient order. -/
+theorem toCoefficientOrder_sum [Add A] (level : Level) {l a b : List A} (h : ListSum l a b) :
+    ListSum (toCoefficientOrder level l) (toCoefficientOrder level a)
+      (toCoefficientOrder level b) :=
+  (((Forall₃.drop h _).take _).append (Forall₃.take h _)).append (Forall₃.drop h _)
+
+/-- The novel-basis evaluation of a sum of coefficient lists. -/
+theorem novelEval_add {c a b : List E} (h : ListSum c a b) (what : List K) :
+    novelEval c what = novelEval a what + novelEval b what := by
+  unfold novelEval
+  rw [show a.length = c.length from (Forall₃.length_left h).symm,
+    show b.length = c.length by rw [← Forall₃.length_right h, Forall₃.length_left h]]
+  exact sumE_add (Forall₃.zipWith h
+    (Forall₃.same (R := fun x a b ↦ a = x ∧ b = x) _ fun _ ↦ ⟨rfl, rfl⟩)
+    fun x a b y c d hx hy ↦ by rw [hx, hy.1, hy.2, add_mul])
+
+/-- A codeword of a sum of lanes, at a leaf. -/
+theorem getD_encode_add (level : Level) {l a b : List E} (h : ListSum l a b) (x : Nat) :
+    (encode level l).getD x 0 = (encode level a).getD x 0 + (encode level b).getD x 0 := by
+  simp only [getD_encode]
+  split
+  · exact novelEval_add (toCoefficientOrder_sum level h) _
+  · exact (zero_add 0).symm
+
 /-- A matrix is the sum of two matrices, row by row. -/
 def WordSum (w a b : Word) : Prop := ∀ x, ListSum (w x) (a x) (b x)
+
+/-- The oracle of a later level, of a sum of lanes and a sum of mask lanes. -/
+theorem encodeNext_sum (level : Level) {L A B : List (List E)} (hl : Forall₃ ListSum L A B)
+    {g ga gb : List E} (hg : ListSum g ga gb) :
+    WordSum (encodeNext level L g) (encodeNext level A ga) (encodeNext level B gb) := by
+  intro x
+  have hg' : Forall₃ ListSum (if g = [] then [] else [g]) (if ga = [] then [] else [ga])
+      (if gb = [] then [] else [gb]) := by
+    cases hg with
+    | nil => exact .nil
+    | cons hx h => simpa using Forall₃.cons (R := ListSum) (.cons hx h) .nil
+  simp only [encodeNext, encodeNext.leavesOf]
+  refine Forall₃.flatMap (Forall₃.map
+    (S := fun t ta tb : Array E ↦ t.getD x 0 = ta.getD x 0 + tb.getD x 0) (hl.append hg')
+    fun l a b h ↦ getD_encode_add level h x) ?_
+  intro t ta tb h
+  exact .cons (by rw [h, E.c0_add]) (.cons (by rw [h, E.c1_add]) (.cons (by rw [h, E.c2_add]) .nil))
+
+/-- The oracle of level `0`, of a sum of lanes. -/
+theorem encodeFirst_sum (level : Level) {L A B : List (List K)} (hl : Forall₃ ListSum L A B) :
+    WordSum (encodeFirst level L) (encodeFirst level A) (encodeFirst level B) := by
+  intro x
+  simp only [encodeFirst, encodeFirst.leavesOf, List.map_map]
+  refine hl.map fun l a b h ↦ ?_
+  simp only [Function.comp_apply]
+  rw [getD_encode_add level (Forall₃.map h fun _ _ _ hx ↦ by rw [hx, ofK_add]) x, E.c0_add]
+
+private theorem foldl_zipWith_sum [AddCommMonoid A] {σ σa σb : List (List A)}
+    (h : Forall₃ ListSum σ σa σb) : ∀ (ts : List Nat) {m ma mb : List A}, ListSum m ma mb →
+      ListSum (ts.foldl (fun mask t ↦ List.zipWith (· + ·) mask (σ.getD t [])) m)
+        (ts.foldl (fun mask t ↦ List.zipWith (· + ·) mask (σa.getD t [])) ma)
+        (ts.foldl (fun mask t ↦ List.zipWith (· + ·) mask (σb.getD t [])) mb)
+  | [], _, _, _, hm => hm
+  | t :: ts, _, _, _, hm =>
+    foldl_zipWith_sum h ts (Forall₃.zipWith hm (Forall₃.getD h t .nil)
+      fun _ _ _ _ _ _ hx hy ↦ by rw [hx, hy, add_add_add_comm])
+
+/-- The mask of a lane, of a sum of mask coefficients. -/
+theorem laneMask_sum [AddCommMonoid A] (fold u : Nat) {σ σa σb : List (List A)}
+    (h : Forall₃ ListSum σ σa σb) :
+    ListSum (laneMask fold u σ) (laneMask fold u σa) (laneMask fold u σb) :=
+  foldl_zipWith_sum h _ (Forall₃.getD h fold .nil)
+
+/-- The lanes of a level, of a sum of messages and a sum of seeds and masks. -/
+theorem messageLanes_sum [AddCommMonoid A] (level : Level) {m ma mb : Array A}
+    (hm : ArraySum m ma mb) {f fa fb : Nat → List A} (hf : ∀ u, ListSum (f u) (fa u) (fb u)) :
+    Forall₃ ListSum (messageLanes level m f) (messageLanes level ma fa)
+      (messageLanes level mb fb) :=
+  Forall₃.of_map _ fun u _ ↦
+    ((Forall₃.of_map _ fun _ _ ↦ hm.getD _).append (hf u)).append
+      (Forall₃.of_map _ fun _ _ ↦ hm.getD _)
+
+/-- The coins of a level are the sum of two levels' coins. -/
+structure LaneRandomnessSum [Add A] (r a b : LaneRandomness A) : Prop where
+  seeds : Forall₃ ListSum r.seeds a.seeds b.seeds
+  sigma : Forall₃ ListSum r.sigma a.sigma b.sigma
+
+/-- The lanes of a level, of a sum of messages and a sum of coins. -/
+theorem levelLanes_sum [AddCommMonoid A] (level : Level) {m ma mb : Array A}
+    (hm : ArraySum m ma mb) {r ra rb : LaneRandomness A} (hr : LaneRandomnessSum r ra rb) :
+    Forall₃ ListSum (levelLanes level m r) (levelLanes level ma ra) (levelLanes level mb rb) :=
+  messageLanes_sum level hm fun u ↦
+    (Forall₃.getD hr.seeds u .nil).append (laneMask_sum level.fold u hr.sigma)
+
+/-- The coins of a code switch are the sum of two code switches' coins. -/
+structure SwitchSum (r a b : SwitchRandomness) : Prop where
+  pad : ListSum r.pad a.pad b.pad
+  nextRandomness : LaneRandomnessSum r.nextRandomness a.nextRandomness b.nextRandomness
+  baseCaseMask : ListSum r.baseCaseMask a.baseCaseMask b.baseCaseMask
+
+/-- The lanes of the next level, of a sum of folded lanes and a sum of coins. -/
+theorem switchLanes_sum (next : Level) {F Fa Fb : Array E} (hF : ArraySum F Fa Fb)
+    {r ra rb : SwitchRandomness} (hr : SwitchSum r ra rb) :
+    Forall₃ ListSum (switchLanes next F r) (switchLanes next Fa ra) (switchLanes next Fb rb) :=
+  levelLanes_sum next (ListSum.toArray (Forall₃.append hF hr.pad)) hr.nextRandomness
+
+/-- The out-of-domain value of a sum of folded lanes and a sum of pads. -/
+theorem oodValue_add (oodPoint betas : List E) {F Fa Fb : Array E} (hF : ArraySum F Fa Fb)
+    {pad pa pb : List E} (hp : ListSum pad pa pb) :
+    oodValue oodPoint betas F pad = oodValue oodPoint betas Fa pa + oodValue oodPoint betas Fb pb := by
+  simp only [oodValue, dot_add_right _ hF, dot_add_right _ hp]
+  exact add_add_add_comm _ _ _ _
+
+/-- The disclosed lane of a sum of mask lanes and a sum of folded lanes. -/
+theorem baseAnswer_sum (gammaStar : E) {g ga gb : List E} (hg : ListSum g ga gb)
+    {F Fa Fb : Array E} (hF : ArraySum F Fa Fb) :
+    ListSum (baseAnswer gammaStar g F) (baseAnswer gammaStar ga Fa)
+      (baseAnswer gammaStar gb Fb) :=
+  Forall₃.zipWith hg hF fun x a b y c d hx hy ↦ by rw [hx, hy]; ring
+
+/-! ## Sums of runs -/
 
 /-- A message is the sum of two messages of its shape. -/
 def MessageSum : Message → Message → Message → Prop
@@ -309,11 +740,166 @@ def MessageSum : Message → Message → Message → Prop
 the messages summed. -/
 structure RunSum (s a b : RunState) : Prop where
   words : Forall₃ WordSum s.words a.words b.words
-  challenges_left : a.challenges = s.challenges
-  challenges_right : b.challenges = s.challenges
-  openings_left : a.openings = s.openings
-  openings_right : b.openings = s.openings
+  challenges_left : s.challenges = a.challenges
+  challenges_right : s.challenges = b.challenges
+  openings_left : s.openings = a.openings
+  openings_right : s.openings = b.openings
   messages : Forall₃ MessageSum s.messages a.messages b.messages
+
+theorem MessageSum.rows {r a b : List (List K)} (h : Forall₃ ListSum r a b) :
+    MessageSum (.rows r) (.rows a) (.rows b) := h
+
+theorem MessageSum.scalar {x a b : E} (h : x = a + b) :
+    MessageSum (.scalar x) (.scalar a) (.scalar b) := h
+
+/-- Scalars that sum, as messages. -/
+theorem ListSum.scalars {l a b : List E} (h : ListSum l a b) :
+    Forall₃ MessageSum (l.map .scalar) (a.map .scalar) (b.map .scalar) :=
+  Forall₃.map h fun _ _ _ hx ↦ hx
+
+/-- The rows the next query opens, of a sum of states. -/
+theorem RunSum.nextRows {s a b : RunState} (h : RunSum s a b) :
+    Forall₃ ListSum s.nextRows a.nextRows b.nextRows := by
+  unfold RunState.nextRows
+  rw [← h.openings_left, ← h.openings_right]
+  exact Forall₃.of_map _ fun x _ ↦ Forall₃.getD h.words _ (fun _ ↦ .nil) x
+
+/-- The tables of a level are the sum of two tables: the same weights, the lanes summed. -/
+def TablesSum (t a b : Array E × Array E) : Prop :=
+  a.1 = t.1 ∧ b.1 = t.1 ∧ ArraySum t.2 a.2 b.2
+
+/-- **Steps 1 to 3 on a sum of lanes**: the same folded weight, and the folded lanes and the
+messages summed. -/
+theorem sumcheckRounds_sum (level : Level) (weightsOf : E → List (List E))
+    {L A B : List (List E)} (hl : Forall₃ ListSum L A B) {s a b : RunState} (hs : RunSum s a b) :
+    TablesSum ((Prover.sumcheckRounds level L weightsOf).iopRun s).1
+        ((Prover.sumcheckRounds level A weightsOf).iopRun a).1
+        ((Prover.sumcheckRounds level B weightsOf).iopRun b).1 ∧
+      RunSum ((Prover.sumcheckRounds level L weightsOf).iopRun s).2
+        ((Prover.sumcheckRounds level A weightsOf).iopRun a).2
+        ((Prover.sumcheckRounds level B weightsOf).iopRun b).2 := by
+  obtain ⟨ws, cs, os, ms⟩ := s
+  obtain ⟨wa, ca, oa, ma⟩ := a
+  obtain ⟨wb, cb, ob, mb⟩ := b
+  obtain ⟨hw, rfl, rfl, rfl, rfl, hm⟩ := hs
+  simp only [iopRun_sumcheckRounds]
+  have ht := cellMajor_sum hl
+  refine ⟨⟨?_, ?_, foldTables_snd_sum _ _ ht⟩, hw, rfl, rfl, rfl, rfl,
+    hm.append (.cons (.scalar (maskSum_add level hl)) (roundCoefficients_sum _ _ ht).scalars)⟩ <;>
+  simp only [roundTables, foldTables_fst]
+
+/-- **Step 4 on a sum of folded lanes and a sum of coins**: the lanes of the next level, the
+matrices and the messages summed, and the same weights. -/
+theorem codeSwitch_sum (level next : Level) {f fa fb : Array E × Array E}
+    (hf : TablesSum f fa fb) {r ra rb : SwitchRandomness} (hr : SwitchSum r ra rb)
+    {s a b : RunState} (hs : RunSum s a b) :
+    Forall₃ ListSum ((Prover.codeSwitch level next f r).iopRun s).1.1
+        ((Prover.codeSwitch level next fa ra).iopRun a).1.1
+        ((Prover.codeSwitch level next fb rb).iopRun b).1.1 ∧
+      ((Prover.codeSwitch level next fa ra).iopRun a).1.2 =
+        ((Prover.codeSwitch level next f r).iopRun s).1.2 ∧
+      ((Prover.codeSwitch level next fb rb).iopRun b).1.2 =
+        ((Prover.codeSwitch level next f r).iopRun s).1.2 ∧
+      RunSum ((Prover.codeSwitch level next f r).iopRun s).2
+        ((Prover.codeSwitch level next fa ra).iopRun a).2
+        ((Prover.codeSwitch level next fb rb).iopRun b).2 := by
+  obtain ⟨ws, cs, os, ms⟩ := s
+  obtain ⟨wa, ca, oa, ma⟩ := a
+  obtain ⟨wb, cb, ob, mb⟩ := b
+  obtain ⟨hw, rfl, rfl, rfl, rfl, hm⟩ := hs
+  obtain ⟨W, F⟩ := f
+  obtain ⟨Wa, Fa⟩ := fa
+  obtain ⟨Wb, Fb⟩ := fb
+  obtain ⟨rfl, rfl, hF⟩ := hf
+  rw [iopRun_codeSwitch, iopRun_codeSwitch, iopRun_codeSwitch]
+  have hl := switchLanes_sum next hF hr
+  have hw' := hw.append (.cons (encodeNext_sum next hl hr.baseCaseMask) .nil)
+  exact ⟨hl, rfl, rfl, hw', rfl, rfl, rfl, rfl,
+    hm.append (.cons (.scalar (oodValue_add _ _ hF hr.pad))
+      (.cons (.rows (RunSum.nextRows ⟨hw', rfl, rfl, rfl, rfl, hm⟩)) .nil))⟩
+
+/-- **Step 5 on a sum of folded lanes and a sum of mask lanes**: the messages summed. -/
+theorem baseCase_sum (level : Level) {f fa fb : Array E × Array E} (hf : TablesSum f fa fb)
+    {g ga gb : List E} (hg : ListSum g ga gb) {s a b : RunState} (hs : RunSum s a b) :
+    RunSum ((Prover.baseCase level f g).iopRun s).2 ((Prover.baseCase level fa ga).iopRun a).2
+      ((Prover.baseCase level fb gb).iopRun b).2 := by
+  obtain ⟨ws, cs, os, ms⟩ := s
+  obtain ⟨wa, ca, oa, ma⟩ := a
+  obtain ⟨wb, cb, ob, mb⟩ := b
+  obtain ⟨hw, rfl, rfl, rfl, rfl, hm⟩ := hs
+  obtain ⟨W, F⟩ := f
+  obtain ⟨Wa, Fa⟩ := fa
+  obtain ⟨Wb, Fb⟩ := fb
+  obtain ⟨rfl, rfl, hF⟩ := hf
+  rw [iopRun_baseCase, iopRun_baseCase, iopRun_baseCase]
+  have hanswer := baseAnswer_sum (baseChallenges level cs).gammaStar hg hF
+  exact ⟨hw, rfl, rfl, rfl, rfl,
+    hm.append (.cons (.scalar (dot_add_right _ hg))
+      ((hanswer.scalars.append
+        (roundCoefficients_sum _ _ (ListSum.toArray (Forall₃.take hanswer _))).scalars).append
+        (.cons (.rows (RunSum.nextRows ⟨hw, rfl, rfl, rfl, rfl, hm⟩)) .nil)))⟩
+
+/-- **The levels on a sum of lanes, of mask lanes and of coins**: the matrices and the messages
+summed. -/
+theorem whirLevels_sum : ∀ (levels : List Level) {coins ca cb : List SwitchRandomness},
+    Forall₃ SwitchSum coins ca cb → ∀ {L A B : List (List E)}, Forall₃ ListSum L A B →
+    ∀ {g ga gb : List E}, ListSum g ga gb → ∀ (weightsOf : E → List (List E))
+      {s a b : RunState}, RunSum s a b →
+    RunSum ((Prover.whirLevels levels coins L g weightsOf).iopRun s).2
+      ((Prover.whirLevels levels ca A ga weightsOf).iopRun a).2
+      ((Prover.whirLevels levels cb B gb weightsOf).iopRun b).2
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hs => by
+    simpa only [Prover.whirLevels, Script.iopRun_pure] using hs
+  | [level], _, _, _, _, _, _, _, hl, _, _, _, hg, weightsOf, _, _, _, hs => by
+    rw [iopRun_whirLevels_last, iopRun_whirLevels_last, iopRun_whirLevels_last]
+    exact baseCase_sum level (sumcheckRounds_sum level weightsOf hl hs).1 hg
+      (sumcheckRounds_sum level weightsOf hl hs).2
+  | level :: next :: rest, _, _, _, hc, _, _, _, hl, _, _, _, _, weightsOf, _, _, _, hs => by
+    cases hc with
+    | nil => simpa only [Prover.whirLevels, Script.iopRun_pure] using hs
+    | cons hr hc =>
+      rw [iopRun_whirLevels_cons, iopRun_whirLevels_cons, iopRun_whirLevels_cons]
+      have h₁ := sumcheckRounds_sum level weightsOf hl hs
+      have h₂ := codeSwitch_sum level next h₁.1 hr h₁.2
+      rw [h₂.2.1, h₂.2.2.1]
+      exact whirLevels_sum (next :: rest) hc h₂.1 hr.baseCaseMask _ h₂.2.2.2
+
+/-! ## The sum of two inputs -/
+
+/-- The words of a sum of inputs. -/
+theorem words_sum {n : Nat} (x y : Vector K n) :
+    ArraySum (x + y).toArray x.toArray y.toArray := by
+  refine arraySum_of_getD (by simp) (by simp) fun i hi ↦ ?_
+  have hi : i < n := by simpa using hi
+  simp [Array.getD_eq_getD_getElem?, hi]
+
+/-- The sum of two levels' coins of the lengths of one level. -/
+theorem laneRandomness_sum [Add A] {level : Level} {a b : LaneRandomness A}
+    (ha : a.WellFormed level) (hb : b.WellFormed level) : LaneRandomnessSum (a + b) a b :=
+  ⟨lanesSum_zipWith (by rw [ha.1, hb.1]) ha.2.1 hb.2.1,
+    lanesSum_zipWith (by rw [ha.2.2.1, hb.2.2.1]) ha.2.2.2 hb.2.2.2⟩
+
+/-- The sum of two code switches' coins of the lengths of one code switch. -/
+theorem switchRandomness_sum {level next : Level} {last : Bool} {a b : SwitchRandomness}
+    (ha : a.WellFormed level next last) (hb : b.WellFormed level next last) :
+    SwitchSum (a + b) a b :=
+  ⟨listSum_zipWith (by rw [ha.1, hb.1]), laneRandomness_sum ha.2.1 hb.2.1,
+    listSum_zipWith (by rw [ha.2.2, hb.2.2])⟩
+
+/-- The sum of two lists of code switches' coins of the lengths of the levels. -/
+theorem coins_sum : ∀ (levels : List Level) {a b : List SwitchRandomness},
+    CoinsWellFormed levels a → CoinsWellFormed levels b →
+      Forall₃ SwitchSum (List.zipWith (· + ·) a b) a b
+  | level :: next :: rest, ra :: a, rb :: b, ha, hb =>
+    .cons (switchRandomness_sum ha.1 hb.1) (coins_sum (next :: rest) ha.2 hb.2)
+  | _ :: _ :: _, [], _, ha, _ => by simp [CoinsWellFormed] at ha
+  | _ :: _ :: _, _ :: _, [], _, hb => by simp [CoinsWellFormed] at hb
+  | [], [], [], _, _ => .nil
+  | [_], [], [], _, _ => .nil
+  | [], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [_], _ :: _, _, ha, _ => by simp [CoinsWellFormed] at ha
+  | [], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
+  | [_], [], _ :: _, _, hb => by simp [CoinsWellFormed] at hb
 
 /-- **The run on a sum of inputs is the sum of the runs**, message by message and matrix by
 matrix, for inputs of the lengths of the levels. -/
@@ -322,7 +908,49 @@ theorem iopRun_sum {n : Nat} (levels : List Level) (claims : List (List E × E))
     (hb : b.WellFormed levels) :
     RunSum (iopRun levels claims answers (a + b)) (iopRun levels claims answers a)
       (iopRun levels claims answers b) := by
-  sorry
+  cases levels with
+  | nil => exact ⟨.nil, rfl, rfl, rfl, rfl, .nil⟩
+  | cons first rest =>
+    have hl := levelLanes_sum first (words_sum a.words b.words)
+      (laneRandomness_sum (ha.1 first rfl) (hb.1 first rfl))
+    exact whirLevels_sum (first :: rest) (coins_sum (first :: rest) ha.2 hb.2)
+      (hl.map fun _ _ _ h ↦ Forall₃.map h fun _ _ _ hx ↦ by rw [hx, ofK_add]) .nil _
+      ⟨.cons (encodeFirst_sum first hl) .nil, rfl, rfl, rfl, rfl, .nil⟩
+
+/-! ## The transcript -/
+
+/-- The entry of a sum of messages. -/
+theorem MessageSum.entry {m a b : Message} (h : MessageSum m a b) :
+    m.entry = a.entry + b.entry := by
+  cases m <;> cases a <;> cases b <;> simp only [MessageSum] at h
+  · simp [Message.entry, h]
+  · refine Prod.ext (by simp [Message.entry]) ?_
+    funext q c
+    exact Forall₃.getD (Forall₃.getD h q .nil) c (zero_add 0).symm
+
+/-- The shape of a sum of messages. -/
+theorem MessageSum.shape {m a b : Message} (h : MessageSum m a b) : a.shape = b.shape := by
+  cases m <;> cases a <;> cases b <;> simp only [MessageSum] at h
+  · rfl
+  · simp only [Message.shape, Option.some.injEq]
+    induction h with
+    | nil => rfl
+    | cons hx _ ih => simp [ih, Forall₃.length_right hx]
+
+/-- The shapes of the messages of a sum. -/
+theorem map_shape_eq {ms ma mb : List Message} (h : Forall₃ MessageSum ms ma mb) :
+    ma.map Message.shape = mb.map Message.shape := by
+  induction h with
+  | nil => rfl
+  | cons hx _ ih => rw [List.map_cons, List.map_cons, hx.shape, ih]
+
+/-- The transcript of a sum of messages. -/
+theorem transcriptOf_add {ms ma mb : List Message} (h : Forall₃ MessageSum ms ma mb) :
+    transcriptOf ms = transcriptOf ma + transcriptOf mb := by
+  funext i
+  rcases h.getElem? i with ⟨h₁, h₂, h₃⟩ | ⟨x, a, b, h₁, h₂, h₃, hx⟩
+  · simp [transcriptOf, h₁, h₂, h₃]
+  · simp [transcriptOf, h₁, h₂, h₃, hx.entry]
 
 /-- **The honest prover's transcript is additive**: against fixed answers, the transcript of a sum
 of inputs of the lengths of the levels is the sum of their transcripts. -/
@@ -330,8 +958,8 @@ theorem iopTranscript_add {n : Nat} (levels : List Level) (claims : List (List E
     (answers : Answers) {a b : ProverInput n} (ha : a.WellFormed levels)
     (hb : b.WellFormed levels) :
     iopTranscript levels claims answers (a + b) =
-      iopTranscript levels claims answers a + iopTranscript levels claims answers b := by
-  sorry
+      iopTranscript levels claims answers a + iopTranscript levels claims answers b :=
+  transcriptOf_add (iopRun_sum levels claims answers ha hb).messages
 
 /-- **The shapes of the honest prover's messages do not depend on the inputs**, for inputs of the
 lengths of the levels. -/
@@ -340,13 +968,41 @@ theorem iopMessages_shape {n : Nat} (levels : List Level) (claims : List (List E
     (hb : b.WellFormed levels) :
     (iopMessages levels claims answers a).map Message.shape =
       (iopMessages levels claims answers b).map Message.shape := by
-  sorry
+  exact map_shape_eq (iopRun_sum levels claims answers ha hb).messages
+
+/-- A message is its shape and its entry. -/
+theorem Message.ext_entry {m m' : Message} (hs : m.shape = m'.shape) (he : m.entry = m'.entry) :
+    m = m' := by
+  cases m with
+  | scalar x =>
+    cases m' with
+    | scalar x' => simpa [Message.entry] using he
+    | rows r' => simp [Message.shape] at hs
+  | rows r =>
+    cases m' with
+    | scalar x' => simp [Message.shape] at hs
+    | rows r' =>
+      simp only [Message.shape, Option.some.injEq] at hs
+      simp only [Message.entry, Prod.mk.injEq, true_and] at he
+      congr 1
+      refine List.ext_getElem (by simpa using congrArg List.length hs) fun q h₁ h₂ ↦ ?_
+      have hlen : r[q].length = r'[q].length := by
+        have := congrArg (·[q]?) hs
+        simpa [h₁, h₂] using this
+      refine List.ext_getElem hlen fun c h₃ h₄ ↦ ?_
+      have := congrFun (congrFun he q) c
+      simpa [List.getD_eq_getElem?_getD, h₁, h₂, h₃, h₄] using this
 
 /-- **Messages of the same shapes and the same transcript are equal.** -/
 theorem messages_eq_of_transcriptOf_eq {messages messages' : List Message}
     (hshape : messages.map Message.shape = messages'.map Message.shape)
     (h : transcriptOf messages = transcriptOf messages') : messages = messages' := by
-  sorry
+  refine List.ext_getElem (by simpa using congrArg List.length hshape) fun i h₁ h₂ ↦ ?_
+  refine Message.ext_entry ?_ ?_
+  · have := congrArg (·[i]?) hshape
+    simpa [h₁, h₂] using this
+  · have := congrFun h i
+    simpa [transcriptOf, h₁, h₂] using this
 
 /-- **The honest prover's messages are its transcript**: two inputs of the lengths of the levels
 with the same transcript send the same messages. -/
