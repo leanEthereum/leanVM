@@ -22,7 +22,8 @@ keeps its type: an entry is programmed when it is a left entry whose input satis
 When `P` has finitely many inputs, running against `loggedRO` has the distribution of output and
 final log of drawing a uniform table and running against `programmedRO`
 (`run_loggedRO_evalDistEq`), so the logged experiment is the average of the programmed
-experiments (`logExperiment_evalDistEq`, `prEvent_logExperiment_eq_sum_div`), and a bound on an
+experiments (`logExperiment_evalDistEq`, `prEvent_logExperiment_eq_sum_div`,
+`prEvent_romExperiment_eq_sum_div`), and a bound on an
 event of the adversary's output, the verdict and the final log that holds in the programmed
 experiment of every table holds in the logged experiment (`prEvent_logExperiment_le_of_forall`)
 and, for an event of the final cache, in VCVio's `romExperiment`
@@ -187,6 +188,17 @@ theorem prEvent_logExperiment_le_of_forall (A : OracleComp (Spec₂ D₁ R₁ D�
     Pr{let z ← logExperiment A V}[ev z.1 z.2] ≤ ε :=
   ((logExperiment_evalDistEq P A V).prEvent_eq fun z ↦ ev z.1 z.2).trans_le
     (prEvent_bind_le_of_forall_le _ _ _ h)
+
+/-- The probability of an event of VCVio's `romExperiment` is the average, over the tables on `P`,
+of its probability in the programmed experiment, read through `cacheOf`. -/
+theorem prEvent_romExperiment_eq_sum_div [Fintype ({x // P x} → R₁)]
+    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool)
+    (ev : (α × Bool) → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop) :
+    Pr{let z ← romExperiment A V}[ev z.1 z.2] =
+      (∑ O : {x // P x} → R₁, Pr{let z ← progExperiment P O A V}[ev z.1 (cacheOf z.2)]) /
+        Fintype.card ({x // P x} → R₁) := by
+  rw [prEvent_romExperiment_eq_logExperiment A V ev]
+  exact prEvent_logExperiment_eq_sum_div P A V fun r ℓ ↦ ev r (cacheOf ℓ)
 
 /-- A bound on an event of the adversary's output, the verdict and the final cache that holds in
 the programmed experiment of every table, read through `cacheOf`, holds in VCVio's
