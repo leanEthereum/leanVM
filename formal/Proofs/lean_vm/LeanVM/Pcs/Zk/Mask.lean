@@ -620,6 +620,209 @@ theorem phi_add (k : ℕ) (α a b a' b' : ℕ → E) :
     · simp only [maskRound, ← Finset.sum_add_distrib]
       exact Finset.sum_congr rfl fun _ _ ↦ by ring
 
+/-! ## Scripts on fixed challenges -/
+
+/-- The scalars a sequence of two scripts sends: the first's, then, if it ends, the second's on
+the challenges left. -/
+theorem sendsWith_bind {α β : Type} (s : Script α) (f : α → Script β) (cs : List E) :
+    sendsWith (s.bind f) cs = sendsWith s cs ++
+      match resultWith s cs with
+      | some (a, cs') => sendsWith (f a) cs'
+      | none => [] := by
+  induction s generalizing cs with
+  | ret a => simp [Script.bind, sendsWith, resultWith]
+  | send x k ih => simp [Script.bind, sendsWith, resultWith, ih]
+  | sample k ih =>
+    cases cs with
+    | nil => simp [Script.bind, sendsWith, resultWith]
+    | cons c cs => simp [Script.bind, sendsWith, resultWith, ih]
+  | grind k ih => simp [Script.bind, sendsWith, resultWith, ih]
+  | commit w k ih => simp [Script.bind, sendsWith, resultWith, ih]
+  | query k _ => simp [Script.bind, sendsWith, resultWith]
+
+private theorem sendsWith_bind_ret {α β : Type} (s : Script α) (f : α → β) (cs : List E) :
+    sendsWith (s.bind fun a ↦ .ret (f a)) cs = sendsWith s cs := by
+  rw [sendsWith_bind]
+  rcases resultWith s cs with _ | ⟨a, cs'⟩ <;> simp [sendsWith]
+
+private theorem sendsWith_sendList_bind {β : Type} (l : List E) (f : Unit → Script β)
+    (cs : List E) : sendsWith ((Script.sendList l).bind f) cs = l ++ sendsWith (f ()) cs := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => simp [Script.sendList, Script.bind, sendsWith, ih]
+
+private theorem sendsWith_sumcheckBy_cons {σ : Type} (round : σ → List E) (fold : σ → E → σ)
+    (mode : Option E) (modes : List (Option E)) (st : σ) (c : E) (cs : List E) :
+    sendsWith (sumcheckBy round fold (mode :: modes) st) (c :: cs) =
+      wire mode (round st) ++ sendsWith (sumcheckBy round fold modes (fold st c)) cs := by
+  rw [sumcheckBy, sendsWith_sendList_bind]
+  simp only [Script.sampleE, Script.bind, sendsWith]
+  rw [sendsWith_bind_ret]
+
+/-! ## Arrays as functions -/
+
+private theorem getD_of_size_le (a : Array E) (i : ℕ) (h : a.size ≤ i) : a.getD i 0 = 0 := by
+  simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
+
+private theorem getD_foldPairsA (r : E) (t : Array E) (ht : 2 ∣ t.size) :
+    (fun i ↦ (foldPairsA r t).getD i 0) = foldF r (t.getD · 0) := by
+  funext i
+  have hs : (foldPairsA r t).size = t.size / 2 := by simp [foldPairsA]
+  by_cases hi : i < t.size / 2
+  · exact LeanVM.Prover.getD_foldPairsA r t hi
+  · rw [getD_of_size_le _ _ (by omega), foldF, getD_of_size_le t _ (by omega),
+      getD_of_size_le t _ (by omega)]
+    ring
+
+private theorem size_foldPairsA (r : E) (t : Array E) : (foldPairsA r t).size = t.size / 2 := by
+  simp [foldPairsA]
+
+private theorem wire_prodRound (w p : Array E) :
+    wire none (prodRound (w, p)) =
+      [round0 (w.size / 2) (w.getD · 0) (p.getD · 0), round2 (w.size / 2) (w.getD · 0) (p.getD · 0)] := by
+  have hl := length_prodRound (w, p)
+  have h0 := getD_prodRound w p 0
+  have h2 := getD_prodRound w p 2
+  rcases h : prodRound (w, p) with _ | ⟨c0, _ | ⟨c1, _ | ⟨c2, _ | ⟨c3, l⟩⟩⟩⟩
+  all_goals rw [h] at hl h0 h2
+  all_goals simp at hl
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at h0 h2
+  simp only [wire, List.headD_cons, List.drop_succ_cons, List.drop_zero, h0, h2, round0, round2]
+
+/-- A table folded `m + 1` times: first at `α 0`, then `m` times at the challenges after it. -/
+private theorem foldN_succ_head (α : ℕ → E) (m : ℕ) (f : ℕ → E) :
+    foldN α (m + 1) f = foldN (fun l ↦ α (l + 1)) m (foldF (α 0) f) := by
+  induction m with
+  | zero => rfl
+  | succ m ih => rw [foldN, ih]; rfl
+
+private theorem pairs_succ_head (k : ℕ) (f : ℕ → Bool → E) :
+    pairs (k + 1) f = [f 0 false, f 0 true] ++ pairs k fun m ↦ f (m + 1) := by
+  simp [pairs, List.range_succ_eq_map, List.flatMap_map]
+
+/-- **The messages of `k` fold rounds** (`foldRoundsA`) on two tables of `L · 2^k` entries, at the
+challenges `α`: the round values of the tables read as functions. -/
+theorem sendsWith_foldRoundsA (L k : ℕ) (w p : Array E) (hw : w.size = L * 2 ^ k)
+    (hp : p.size = L * 2 ^ k) (alphas : List E) (halphas : alphas.length = k) :
+    sendsWith (foldRoundsA k w p) alphas =
+      pairs k (roundValue L k (alphas.getD · 0) (w.getD · 0) (p.getD · 0)) := by
+  rw [foldRoundsA, sendsWith_bind_ret]
+  induction k generalizing w p alphas with
+  | zero => simp [sumcheckBy, sendsWith, pairs]
+  | succ k ih =>
+    obtain _ | ⟨r, rs⟩ := alphas
+    · simp at halphas
+    have hw2 : 2 ∣ w.size := ⟨L * 2 ^ k, by rw [hw, pow_succ]; ring⟩
+    have hp2 : 2 ∣ p.size := ⟨L * 2 ^ k, by rw [hp, pow_succ]; ring⟩
+    have hhalf : w.size / 2 = L * 2 ^ k := by rw [hw, pow_succ, ← mul_assoc]; simp
+    rw [List.replicate_succ, sendsWith_sumcheckBy_cons, wire_prodRound]
+    rw [show prodFold (w, p) r = (foldPairsA r w, foldPairsA r p) from rfl]
+    rw [ih (foldPairsA r w) (foldPairsA r p) (by rw [size_foldPairsA, hhalf])
+      (by rw [size_foldPairsA, hp, pow_succ, ← mul_assoc]; simp) rs (by simpa using halphas)]
+    rw [pairs_succ_head, getD_foldPairsA r w hw2, getD_foldPairsA r p hp2, hhalf]
+    refine congrArg₂ (· ++ ·) ?_ (pairs_congr k _ _ fun m _ c ↦ ?_)
+    · simp only [roundValue, foldN, Bool.false_eq_true, ↓reduceIte, Nat.sub_zero,
+        Nat.add_sub_cancel]
+    · simp only [roundValue, foldN_succ_head, List.getD_cons_zero, List.getD_cons_succ,
+        Nat.add_sub_add_right]
+
+/-! ## Tables of cells -/
+
+private theorem div_mod_two_mul (j i b : ℕ) (hb : b < 2) :
+    (2 * i + b) / 2 ^ (j + 1) = i / 2 ^ j ∧ (2 * i + b) % 2 ^ (j + 1) = 2 * (i % 2 ^ j) + b := by
+  have hP : 0 < 2 ^ j := Nat.two_pow_pos j
+  have hi := Nat.div_add_mod i (2 ^ j)
+  have hr := Nat.mod_lt i hP
+  have he : 2 * i + b = (2 * (i % 2 ^ j) + b) + 2 ^ (j + 1) * (i / 2 ^ j) := by
+    rw [pow_succ']; nth_rewrite 1 [← hi]; ring
+  have hlt : 2 * (i % 2 ^ j) + b < 2 ^ (j + 1) := by rw [pow_succ']; omega
+  rw [he, Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt hlt, zero_add,
+    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
+  exact ⟨rfl, rfl⟩
+
+private theorem foldF_flat (j : ℕ) (r : E) (W : ℕ → ℕ → E) :
+    foldF r (flat (j + 1) W) = flat j fun e ↦ foldF r (W e) := by
+  funext i
+  have h0 := div_mod_two_mul j i 0 (by norm_num)
+  have h1 := div_mod_two_mul j i 1 (by norm_num)
+  simp only [add_zero] at h0
+  simp only [foldF, flat, h0.1, h0.2, h1.1, h1.2]
+
+private theorem foldN_flat (α : ℕ → E) (k : ℕ) (W : ℕ → ℕ → E) :
+    ∀ m ≤ k, foldN α m (flat k W) = flat (k - m) fun e ↦ foldN α m (W e) := by
+  intro m
+  induction m with
+  | zero => intro _; rfl
+  | succ m ih =>
+    intro hm
+    obtain ⟨j, hj, hj'⟩ := exists_succ k m hm
+    rw [foldN, ih (by omega), hj, foldF_flat, hj']
+    rfl
+
+private theorem sum_range_mul (L N : ℕ) (G : ℕ → ℕ → E) :
+    ∑ i ∈ Finset.range (L * N), G (i / N) (i % N) =
+      ∑ e ∈ Finset.range L, ∑ u ∈ Finset.range N, G e u := by
+  induction L with
+  | zero => simp
+  | succ L ih =>
+    rw [Nat.succ_mul, Finset.sum_range_add, ih, Finset.sum_range_succ]
+    congr 1
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hu' := Finset.mem_range.mp hu
+    rw [show L * N + u = u + N * L by ring, Nat.add_mul_div_left _ _ (by omega),
+      Nat.div_eq_of_lt hu', zero_add, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hu']
+
+private theorem round_flat (L j : ℕ) (W P : ℕ → ℕ → E) :
+    round0 (L * 2 ^ j) (flat (j + 1) W) (flat (j + 1) P) =
+        ∑ e ∈ Finset.range L, round0 (1 * 2 ^ j) (W e) (P e) ∧
+      round2 (L * 2 ^ j) (flat (j + 1) W) (flat (j + 1) P) =
+        ∑ e ∈ Finset.range L, round2 (1 * 2 ^ j) (W e) (P e) := by
+  have h0 := fun i ↦ div_mod_two_mul j i 0 (by norm_num)
+  have h1 := fun i ↦ div_mod_two_mul j i 1 (by norm_num)
+  simp only [add_zero] at h0
+  simp only [round0, round2, flat, one_mul, h0, h1]
+  exact ⟨sum_range_mul L (2 ^ j) fun e u ↦ W e (2 * u) * P e (2 * u),
+    sum_range_mul L (2 ^ j) fun e u ↦ (W e (2 * u) + W e (2 * u + 1)) *
+      (P e (2 * u) + P e (2 * u + 1))⟩
+
+/-- **The rounds on `L` cells are the sum of the rounds on each cell.** -/
+theorem roundValue_flat (L k : ℕ) (α : ℕ → E) (W P : ℕ → ℕ → E) (m : ℕ) (hm : m < k) (c : Bool) :
+    roundValue L k α (flat k W) (flat k P) m c =
+      ∑ e ∈ Finset.range L, roundValue 1 k α (W e) (P e) m c := by
+  obtain ⟨j, hj, hj'⟩ := exists_rest k m hm
+  unfold roundValue
+  rw [foldN_flat α k W m hm.le, foldN_flat α k P m hm.le, hj', hj]
+  have h := round_flat L j (fun e ↦ foldN α m (W e)) (fun e ↦ foldN α m (P e))
+  cases c
+  · simpa using h.1
+  · simpa using h.2
+
+private theorem foldN_linear (α : ℕ → E) (x : E) (f g : ℕ → E) (m : ℕ) :
+    foldN α m (fun i ↦ x * f i + g i) = fun i ↦ x * foldN α m f i + foldN α m g i := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    simp only [foldN, ih]
+    funext i
+    simp only [foldF]
+    ring
+
+/-- The rounds are linear in the weight. -/
+theorem roundValue_linear (L k : ℕ) (α : ℕ → E) (x : E) (w w' p : ℕ → E) (m : ℕ) (c : Bool) :
+    roundValue L k α (fun i ↦ x * w i + w' i) p m c =
+      x * roundValue L k α w p m c + roundValue L k α w' p m c := by
+  unfold roundValue
+  rw [foldN_linear]
+  cases c <;> simp only [Bool.false_eq_true, ↓reduceIte, round0, round2] <;>
+    rw [Finset.mul_sum, ← Finset.sum_add_distrib] <;>
+    exact Finset.sum_congr rfl fun _ _ ↦ by ring
+
+private theorem roundValue_zero (L k : ℕ) (α p : ℕ → E) (m : ℕ) (c : Bool) :
+    roundValue L k α (fun _ ↦ 0) p m c = 0 := by
+  have h := roundValue_linear L k α 1 (fun _ ↦ 0) (fun _ ↦ 0) p m c
+  simp only [one_mul, add_zero] at h
+  linear_combination -h
+
 /-! ## The masks of a level -/
 
 /-- The mask coefficients of a level: `σ_t` for `t ≤ ℓ_i`, each of `p_i` cells. -/
