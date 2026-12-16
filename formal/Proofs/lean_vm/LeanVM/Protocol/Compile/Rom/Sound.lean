@@ -40,7 +40,7 @@ where
 * `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h`: the certificate's
   escape bound of each group of challenges, discounted by the proof of work before it;
 * `failBound σ N = (4 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
-  `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`, the probability that a fresh answer at a log of
+  `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256` (`Seeds.refsOf`), the probability that a fresh answer at a log of
   `k` entries collides with or predicts a value the log refers to (`Fail`): a hash answer that is an
   earlier hash output, a Merkle child or seeding digest inside an earlier input, a root absorbed
   by a permutation input of nonzero capacity, or the IV one of zero capacity carries (at most four
@@ -95,17 +95,17 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-- The failure term of `N` fresh answers, `failStep σ k` summed over `k < N`:
-`(4 + |σ.offs|) N (N + 1) / 2^257` bounds the probability that some answer collides with or
+/-- The failure term of `N` fresh answers, `failStep R k` summed over `k < N`:
+`(4 + extra) N (N + 1) / 2^257` bounds the probability that some answer collides with or
 predicts one of the values the log before it refers to. -/
-noncomputable def failBound {X : Type} (σ : Seeds X) (N : ℕ) : ℝ≥0∞ :=
-  ((4 + σ.offs.length) * (N * (N + 1)) : ℕ) / 2 ^ 257
+noncomputable def failBound (R : HashRefs) (N : ℕ) : ℝ≥0∞ :=
+  ((4 + R.extra) * (N * (N + 1)) : ℕ) / 2 ^ 257
 
-/-- The failure terms of the first `N` answers sum to `failBound σ N`. -/
-theorem sum_failStep {X : Type} (σ : Seeds X) (N : ℕ) :
-    ∑ k ∈ Finset.range N, failStep σ k = failBound σ N := by
-  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (4 + σ.offs.length) * (k + 1) =
-      (4 + σ.offs.length) * (n * (n + 1)) := fun n ↦ by
+/-- The failure terms of the first `N` answers sum to `failBound R N`. -/
+theorem sum_failStep (R : HashRefs) (N : ℕ) :
+    ∑ k ∈ Finset.range N, failStep R k = failBound R N := by
+  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (4 + R.extra) * (k + 1) =
+      (4 + R.extra) * (n * (n + 1)) := fun n ↦ by
     induction n with
     | zero => rfl
     | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; ring
@@ -117,7 +117,8 @@ theorem sum_failStep {X : Type} (σ : Seeds X) (N : ℕ) :
 `N (N + 1) / 2^255`. -/
 theorem failBound_of_offs_nil {X : Type} {σ : Seeds X} (h : σ.offs = []) (N : ℕ) :
     failBound σ N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  rw [failBound, h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
+  show (((4 + σ.offs.length) * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 = _
+  rw [h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
     show (2 : ℝ≥0∞) ^ 257 = 4 * 2 ^ 255 by
       rw [show (4 : ℝ≥0∞) = 2 ^ 2 by norm_num, ← pow_add],
     ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)]
@@ -150,8 +151,8 @@ theorem pot_logStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev → Pro
     fun ℓ s hs ↦ step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)⟩
 
 /-- The engine's sum of the step increments. -/
-theorem sum_step {X : Type} (σ : Seeds X) (εmax : ℝ≥0∞) (N : ℕ) :
-    ∑ k ∈ Finset.range N, (εmax + failStep σ k) = N * εmax + failBound σ N := by
+theorem sum_step (R : HashRefs) (εmax : ℝ≥0∞) (N : ℕ) :
+    ∑ k ∈ Finset.range N, (εmax + failStep R k) = N * εmax + failBound R N := by
   rw [Finset.sum_add_distrib, sum_failStep, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
 /-- **The random-oracle theorem for an event of the log**: for a certificate `C : CertG P G`,

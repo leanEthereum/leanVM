@@ -44,18 +44,18 @@ theorem FirstAt.lookF_take {ℓ : Log} {j : ℕ} {x : KeccakState} (h : FirstAt 
   rw [h1, lookF_eq_some_iff]
   exact ⟨j, by simp; omega, by simpa using hej, by rwa [List.take_take, min_eq_left hm.le]⟩
 
-variable {X : Type} {σ : Seeds X} {ℓ : Log}
+variable {R : HashRefs} {ℓ : Log}
 
 /-- **One link of the chain**: without failure, an input carrying the capacity of the answer of
 the entry `i` is first answered past `i`. -/
-theorem chain_step (hf : ¬ Fail σ ℓ) {i : ℕ} {u t v : KeccakState} (hu : OutAt ℓ i u)
+theorem chain_step (hf : ¬ Fail R ℓ) {i : ℕ} {u t v : KeccakState} (hu : OutAt ℓ i u)
     (hc : capOf t = capOf u) (ht : lookF ℓ t = some v) :
     ∃ j, i < j ∧ FirstAt ℓ j t ∧ OutAt ℓ j v := by
   obtain ⟨j, hj, hej, hn⟩ := (lookF_eq_some_iff ℓ t v).mp ht
   obtain ⟨hi, x, hei⟩ := hu
   exact ⟨j, lt_of_cap hf hi hj hei hej hc, ⟨hj, v, hej, hn⟩, ⟨hj, t, hej⟩⟩
 
-theorem duplex_chain (hf : ¬ Fail σ ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
+theorem duplex_chain (hf : ¬ Fail R ℓ) {i : ℕ} {sp sp' : Sponge} (hs : OutAt ℓ i sp.state)
     (h : duplex (m := Option) (lookF ℓ) sp = some sp') :
     ∃ j, i < j ∧ FirstAt ℓ j (duplexInput sp) ∧ OutAt ℓ j sp'.state := by
   simp only [duplex, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
