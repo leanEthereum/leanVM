@@ -1,7 +1,7 @@
 //! The Fiat-Shamir state and its sequential steps (the crate's documentation describes the sponge): seeding, absorbing
 //! a scalar, drawing a challenge, and binding a grinding nonce. Written over `core` and `keccak256` alone, so that
-//! `formal/lean_prover_asm/rustc/transcript.rs` compiles this file without `std` and its machine code is the one
-//! proved there.
+//! `formal/Bridge/rustc/transcript.rs` compiles this file without `std` and its machine code is the one
+//! `formal/Proofs/lean_prover_asm` proves.
 
 use keccak256::STATE_LANES;
 
@@ -12,8 +12,8 @@ pub trait Scalar: Copy {
     fn from_limbs(limbs: [u64; 3]) -> Self;
 }
 
-/// A scalar given as its limbs: what `formal/lean_prover_asm` compiles the state at, `verifier::E` being its three
-/// limbs.
+/// A scalar given as its limbs: what `formal/Bridge/rustc/transcript.rs` compiles the state at, `verifier::E` being
+/// its three limbs.
 impl Scalar for [u64; 3] {
     fn to_limbs(self) -> [u64; 3] {
         self
