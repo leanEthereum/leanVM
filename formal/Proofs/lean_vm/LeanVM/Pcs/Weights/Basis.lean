@@ -198,6 +198,40 @@ theorem basisAt_append {what : List K} (more : List K) {j : ℕ} (hj : j < 2 ^ w
   refine Finset.prod_congr rfl fun b hb ↦ ?_
   rw [List.getD_append _ _ _ _ (Finset.mem_range.mp hb)]
 
+/-- `X_j` reads only the bits of `j` below `|what|`. -/
+theorem basisAt_congr {what : List K} {j j' : ℕ}
+    (h : ∀ b < what.length, j.testBit b = j'.testBit b) : basisAt what j = basisAt what j' :=
+  Finset.prod_congr rfl fun b hb ↦ by rw [h b (Finset.mem_range.mp hb)]
+
+/-- One more value multiplies `X_j` by it if `j` has its bit. -/
+theorem basisAt_snoc (what : List K) (value : K) (j : ℕ) :
+    basisAt (what ++ [value]) j =
+      basisAt what j * if j.testBit what.length then value else 1 := by
+  unfold basisAt
+  rw [List.length_append, List.length_singleton, Finset.prod_range_succ]
+  congr 1
+  · refine Finset.prod_congr rfl fun b hb ↦ ?_
+    rw [List.getD_append _ _ _ _ (Finset.mem_range.mp hb)]
+  · rw [List.getD_append_right _ _ _ _ le_rfl, Nat.sub_self]
+    rfl
+
+/-- `X_(2u)` and `X_(2u + 1)` with a first value: `X_u` of the other values, times the first
+value for the odd index. -/
+theorem basisAt_cons (value : K) (what : List K) (u : ℕ) :
+    basisAt (value :: what) (2 * u) = basisAt what u ∧
+      basisAt (value :: what) (2 * u + 1) = value * basisAt what u := by
+  unfold basisAt
+  rw [List.length_cons, Finset.prod_range_succ', Finset.prod_range_succ']
+  have h0 : (2 * u).testBit 0 = false := by simp
+  have h1 : (2 * u + 1).testBit 0 = true := by simp
+  have hs0 : ∀ b, (2 * u).testBit (b + 1) = u.testBit b := fun b ↦ by
+    rw [Nat.testBit_succ, Nat.mul_div_cancel_left u (by norm_num)]
+  have hs1 : ∀ b, (2 * u + 1).testBit (b + 1) = u.testBit b := fun b ↦ by
+    rw [Nat.testBit_succ, show (2 * u + 1) / 2 = u by omega]
+  simp only [h0, h1, hs0, hs1, List.getD_cons_succ, List.getD_cons_zero, ite_true, mul_one,
+    Bool.false_eq_true, ite_false]
+  exact ⟨trivial, mul_comm _ _⟩
+
 /-- The loop of `novelBasis`: the basis doubled by each value until it has `count` elements. -/
 private def basisLoop (count : ℕ) (what : List K) : List K :=
   what.foldl (fun basis value ↦
