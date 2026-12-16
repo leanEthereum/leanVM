@@ -2,7 +2,7 @@
 
 use super::MAX_RECURSIONS;
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
-use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
+use super::claim_pool::{ClaimSite, claim_pool, coord_at, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
 use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
@@ -196,7 +196,7 @@ fn poly_factors(mut p: u64) -> Vec<u64> {
 pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     // Only block and coordinate structure is used here; stand-in sizes let us derive it before the guest's
     // bytecode exists.
-    let layout = layout_of(kbc, 20, [1 << 10; N_TABLES]);
+    let layout = layout_of(kbc, 20, [1 << 10; N_TABLES], [F192::ZERO; 2]);
     let sides = [layout.push, layout.pull, layout.count];
     let mut ph = Placeholders::default();
     constants(&mut ph);
@@ -206,7 +206,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     keccak_placeholders(&mut ph);
     // The bus's least push depth over every execution of this bytecode: the least memory, every table at its floor.
     // The GKR's root-most layer is never its last.
-    let bus_min_mu = leaf::layout(&layout_of(kbc, verifier::MIN_LOG_MEMORY, [0; N_TABLES]).push).mu;
+    let bus_min_mu = leaf::layout(&layout_of(kbc, verifier::MIN_LOG_MEMORY, [0; N_TABLES], [F192::ZERO; 2]).push).mu;
     assert!(bus_min_mu > 2);
     ph.set("BUS_MIN_MU", bus_min_mu);
     field_placeholders(&mut ph);
@@ -329,16 +329,31 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     // Per coordinate: its kind, its constant, its value on its table's padding row (zero for a framework
     // coordinate) and its terms.
     let (mut block_coords, mut coordinates, mut terms) = (Vec::new(), Vec::new(), Vec::new());
+    let mut paddings: Vec<Vec<u64>> = Vec::new();
+    let tables = tables();
     for (blk, &(source, _)) in sides.iter().flatten().zip(&bks) {
         block_coords.push(coordinates.len()..coordinates.len() + blk.coords.len());
-        for (i, c) in blk.coords.iter().enumerate() {
+        // The table's padding row, in its local columns.
+        let table = source.checked_sub(2).map(|t| {
+            let row: Vec<F64> = (tables[t].padding.iter())
+                .map(|v| {
+                    assert!(v.c1 == 0 && v.c2 == 0, "a padding entry is in K");
+                    F64(v.c0)
+                })
+                .collect();
+            (GLOBAL_COLUMN_BASES[t], row)
+        });
+        let mut padding = Vec::new();
+        for c in &blk.coords {
             let start = terms.len();
-            if let Some(t) = source.checked_sub(2) {
-                push_coord_terms(c, GLOBAL_COLUMN_BASES[t], &mut terms);
+            if let Some((base, _)) = &table {
+                push_coord_terms(c, *base, &mut terms);
             }
-            let padding = blk.padding.get(i).map_or(0, |v| v.0);
-            coordinates.push((coord_kind(c), coord_scale(c), padding, start..terms.len()));
+            let value = table.as_ref().map_or(0, |(base, row)| coord_at(c, *base, row).0);
+            padding.push(value);
+            coordinates.push((coord_kind(c), coord_scale(c), value, start..terms.len()));
         }
+        paddings.push(padding);
     }
     ph.set("SIDE_BLOCK_START", &sblk);
     ph.set("N_BLOCKS", sblk[3]);
@@ -353,8 +368,9 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     );
     // The guest also reuses push's padding term for pull, which needs the same padding
     // tuples (a padding row's counts are zero, so a count's `g·` changes nothing).
-    assert!(
-        sides[0].iter().zip(&sides[1]).all(|(a, b)| a.padding == b.padding),
+    assert_eq!(
+        paddings[sblk[0]..sblk[1]],
+        paddings[sblk[1]..sblk[2]],
         "push/pull padding tuples must match"
     );
     let bgroups = block_groups(&bks, &sblk);

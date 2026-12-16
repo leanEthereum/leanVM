@@ -95,7 +95,7 @@ MU_CAP = MU_CAP_PLACEHOLDER
 # [SIDE_BLOCK_START[s], SIDE_BLOCK_START[s+1])). The block STRUCTURE is
 # protocol-fixed and baked: each block's coord range [BLOCK_COORD_OFF,
 # +BLOCK_COORD_COUNT), per coord its COORD_TYPE kind (mirroring leaf.rs::Coord),
-# COORD_CONST (the const value, a product's or gcol's g^k, else 0), and the kappa
+# COORD_CONST (the const value, a product's or scaled column's K coefficient, else 0), and the kappa
 # SOURCE map (BLOCK_KAPPA_SRC/ADJ: 0 = const adj, 1 = log_mem, 2+t = tau_t). The
 # block SHAPES are all reconstructed at runtime from the certified logs: kappa
 # directly, the selector bits by pinned advice-decompositions. BLOCK_TABLE names

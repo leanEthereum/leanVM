@@ -63,7 +63,7 @@ jobs:
             args: --json
           # One thread, so that a time is one task's, whatever the runner's core count.
           - benchmark: signing
-            args: --prover stable --threads 1 --repeat 1 --cooldown 0 sign --xmss 64 --sphincs 16 --json
+            args: --threads 1 --repeat 1 --cooldown 0 sign --xmss 64 --sphincs 16 --json
     env:
       RUSTFLAGS: ${{ matrix.testbed.rustflags }}
       KECCAK_N_LOG: 18
@@ -91,10 +91,10 @@ jobs:
           # `build` writes the benchmark's executable to `ab/<side>/bench`, `has` tells whether the checkout has it.
           case "$BENCHMARK" in
             keccak-hash-batch-262144)
-              # The experimental prover's Keccak GKR, named `keccak_gkr` before the provers split.
+              # The prover's Keccak GKR.
               package() {
                 cargo metadata --no-deps --format-version 1 \
-                  | jq -r '[.packages[] | select(.name == "experimental_keccak_gkr" or .name == "keccak_gkr") | select(any(.targets[]; .name == "hash_batch")) | .name] | first // empty'
+                  | jq -r '[.packages[] | select(.name == "keccak_gkr") | select(any(.targets[]; .name == "hash_batch")) | .name] | first // empty'
               }
               build() {
                 exe=$(cargo bench -p "$(package)" --bench hash_batch --no-run --message-format=json \

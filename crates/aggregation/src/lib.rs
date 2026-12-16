@@ -1,5 +1,5 @@
-//! Recursive aggregation of signature claims and LeanDA blobs, on either prover: everything here is generic over
-//! [`isa::Prover`], which each prover tree implements.
+//! Recursive aggregation of signature claims and LeanDA blobs: everything here is generic over [`isa::Prover`], which
+//! the prover implements.
 //!
 //! One bytecode (`guests/lean_ethereum.py`) serves every node of an aggregation tree.
 //!
@@ -34,7 +34,7 @@
 //! the root's is discharged natively, by [`AggregateProof::verify`].
 //!
 //! `gen_verify` derives the guest's whole witness for a child from the layout
-//! of the inner program (the stable prover's `cpu::layout`) and the summary the `verifier`
+//! of the inner program (the prover's `cpu::layout`) and the summary the `verifier`
 //! crate reads out of the child's proof.
 
 mod cells;
@@ -64,6 +64,6 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 16;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 10;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

@@ -3,8 +3,7 @@
 //! - leanSPHINCS (stateless, for the execution layer)
 //! - LeanDA (PQ blobs)
 //!
-//! Proving runs the stable prover, or with the `experimental_prover` feature the experimental one: the same proofs.
-//! `cpu_tiers` adds the experimental prover's CPU tiers (`crates/experimental_tiers`), which `cargo vendor` cannot copy.
+//! `cpu_tiers` adds the prover's CPU tiers (`crates/tiers`), which `cargo vendor` cannot copy.
 //!
 //! Example: [`crates/lean_vm/tests/api.rs`](https://github.com/leanEthereum/leanVM/blob/main/crates/lean_vm/tests/api.rs).
 
@@ -15,13 +14,11 @@ pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims}
 use isa::Prover;
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
-#[cfg(feature = "experimental_prover")]
-type P = experimental_dispatch::ExperimentalProver;
-#[cfg(not(feature = "experimental_prover"))]
-type P = stable_lean_vm_core::StableProver;
+type P = dispatch::TieredProver;
 
 /// Call this function before generating / verifying proofs: it starts the prover's thread pool, with `threads` threads
-/// (0: one per physical core), picks the experimental prover's CPU tier, and builds the aggregation program.
+/// (0: one per physical core, less one performance core on a host with efficiency cores), picks the prover's CPU tier,
+/// and builds the aggregation program.
 ///
 /// # Panics
 /// If the pool already runs with another thread count, or `LEANVM_TIER` names a tier this build does not run on this CPU.
@@ -31,8 +28,8 @@ pub fn setup(threads: usize) {
     aggregation::unified_guest();
 }
 
-/// When `on`, the experimental prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory for large
-/// proofs, slower proving. Off by default. The stable prover, and macOS on Apple silicon, ignore it.
+/// When `on`, the prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory for large proofs, slower
+/// proving. Off by default. macOS on Apple silicon ignores it.
 pub fn set_low_memory(on: bool) {
     P::set_low_memory(on);
 }

@@ -48,12 +48,23 @@ name = "keccak256"
 version = "0.1.0"
 
 [[package]]
+name = "keccak_gkr"
+version = "0.1.0"
+dependencies = [
+ "parallel",
+ "pcs",
+ "primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "lean_da"
 version = "0.1.0"
 dependencies = [
  "keccak256",
- "stable_pcs",
- "stable_primitives",
+ "pcs",
+ "primitives",
  "tracing",
  "verifier",
 ]
@@ -63,6 +74,19 @@ name = "lean_sphincs"
 version = "0.1.0"
 dependencies = [
  "keccak256",
+]
+
+[[package]]
+name = "lean_vm_core"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "keccak_gkr",
+ "parallel",
+ "pcs",
+ "primitives",
+ "tracing",
+ "verifier",
 ]
 
 [[package]]
@@ -78,8 +102,8 @@ version = "0.0.0"
 dependencies = [
  "isa",
  "keccak256",
- "stable_lean_vm_core",
- "stable_primitives",
+ "lean_vm_core",
+ "primitives",
  "verifier",
  "zkdsl_compiler",
 ]
@@ -94,12 +118,12 @@ dependencies = [
  "keccak256",
  "lean_da",
  "lean_sphincs",
+ "lean_vm_core",
  "lean_xmss",
+ "parallel",
+ "pcs",
+ "primitives",
  "rand",
- "stable_lean_vm_core",
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
  "tracing",
  "verifier",
  "zkdsl_compiler",
@@ -125,6 +149,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "pcs"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "parallel",
+ "primitives",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -137,6 +179,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
 dependencies = [
  "zerocopy",
+]
+
+[[package]]
+name = "primitives"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "keccak256",
+ "parallel",
+ "verifier",
 ]
 
 [[package]]
@@ -190,55 +242,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c"
 dependencies = [
  "getrandom",
-]
-
-[[package]]
-name = "stable_keccak_gkr"
-version = "0.1.0"
-dependencies = [
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_lean_vm_core"
-version = "0.1.0"
-dependencies = [
- "isa",
- "stable_keccak_gkr",
- "stable_parallel",
- "stable_pcs",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_parallel"
-version = "0.1.0"
-
-[[package]]
-name = "stable_pcs"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "stable_parallel",
- "stable_primitives",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "stable_primitives"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "keccak256",
- "stable_parallel",
- "verifier",
 ]
 
 [[package]]

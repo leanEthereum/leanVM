@@ -9,9 +9,9 @@ workspace = true
 
 [dependencies]
 keccak256.workspace = true
-# The stable prover's additive NTT, the blobs' Reed-Solomon encoder.
-pcs = { package = "stable_pcs", path = "../stable_prover/pcs" }
-primitives = { package = "stable_primitives", path = "../stable_prover/primitives" }
+# The prover's additive NTT, the blobs' Reed-Solomon encoder.
+pcs.workspace = true
+primitives.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 

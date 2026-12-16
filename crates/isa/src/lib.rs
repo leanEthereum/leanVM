@@ -1,9 +1,9 @@
-//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and both provers, which execute and prove
+//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and the prover, which executes and proves
 //! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
-//! compiler hands it over ([`CompiledProgram`]) and as the provers prove it ([`Program`]). Machine words are the
-//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements
-//! [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, provers and benchmarks print.
-//! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which both executors run.
+//! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
+//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. The prover implements
+//! [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
+//! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
 mod export_hints;
 mod keccak;
@@ -113,7 +113,7 @@ pub enum Op {
     /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
     /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
     /// of the cells from `out`, two, or three when `o = 14`; the executor keeps the cells' other bytes, which the proof
-    /// does not pin. Each prover proves the relation by its Keccak reduction.
+    /// does not pin. The prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; 4],
         tail: u32,

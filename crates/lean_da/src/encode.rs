@@ -1,4 +1,4 @@
-//! Systematic Reed-Solomon encoding at rate one half, by the stable prover's additive NTT (Annex D).
+//! Systematic Reed-Solomon encoding at rate one half, by the additive NTT (Annex D), on the calling thread.
 
 use pcs::ntt::AdditiveNttF64;
 use primitives::cast_slice_mut;
@@ -7,7 +7,7 @@ use primitives::field::F64;
 use crate::{BLOB_SYMBOLS, Blob, CODEWORD_SYMBOLS, LOG_BLOB_SYMBOLS, LOG_CODEWORD_SYMBOLS, Symbol};
 
 /// Each blob's codeword, end to end, the blob unchanged in its first half: its novel-basis coefficients, interpolated
-/// on the payload's domain, evaluated on the domain twice its size. A symbol's words in memory are its limbs, low first,
+/// on the payload's domain, evaluated on the domain twice its size (the coefficients past the blob's are zero). A symbol's words in memory are its limbs, low first,
 /// so its two limbs are the transforms' two lanes.
 pub(crate) fn encode_rows(blobs: &[Blob]) -> Vec<Symbol> {
     let interpolation = AdditiveNttF64::standard(LOG_BLOB_SYMBOLS);
@@ -17,7 +17,7 @@ pub(crate) fn encode_rows(blobs: &[Blob]) -> Vec<Symbol> {
         codeword[..BLOB_SYMBOLS].copy_from_slice(blob);
         let words = cast_slice_mut::<Symbol, F64>(codeword);
         interpolation.inverse_transform(&mut words[..2 * BLOB_SYMBOLS], 2);
-        ntt.encode_interleaved_in_place(words, 2, 1);
+        ntt.forward_transform(words, 2);
     }
     codewords
 }

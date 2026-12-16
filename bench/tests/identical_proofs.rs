@@ -1,18 +1,15 @@
-//! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
-//! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
-//! blobs, with 22 signatures of each, the fewest iterations a loop needs to run as parallel segments, which
+//! Every CPU tier this machine runs gives the build's own tier's proof of the same statement, byte for byte: three
+//! leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and blobs, with 22 signatures of each,
+//! the fewest iterations a loop needs to run as parallel segments, which
 //! `loops_of_22_iterations_may_run_as_segments` pins), a recursion node over them, at the four rates, and a
 //! second-level node over that node, a leaf and a raw signature; the same refusal of a node child with a flipped proof
 //! byte, which the replay walks and the guest refuses; every compiler test program, or the same refusal; a
 //! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
 //! rows, every valid flag word's among them.
-//! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
-//! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
-use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
+use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
 use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
-use stable_lean_vm_core::StableProver;
 use verifier::E;
 
 // The verifier's layout tests read the flags this file does not.
@@ -21,9 +18,8 @@ use verifier::E;
 mod keccak_model;
 use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
-/// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
-/// forged child.
-fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
+/// The proofs, the three leaves', the node's and the second-level node's, then why the prover refuses a forged child.
+fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
         aggregation::aggregate::<P>(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
@@ -56,29 +52,38 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
     )
 }
 
+/// The CPU tiers this machine runs besides the build's own.
+fn other_tiers() -> impl Iterator<Item = Tier> {
+    __tiers_here().into_iter().filter(|&tier| tier != Tier::base)
+}
+
 #[test]
-fn stable_and_experimental_proofs_are_identical() {
-    let (stable, stable_refusal) = proofs::<StableProver>();
-    assert_eq!(stable_refusal, Some(AggregateError::ProvingFailed));
-    for tier in __tiers_here() {
-        let (experimental, experimental_refusal) = __with_tier(tier, proofs::<ExperimentalProver>);
-        for (name, (e, s)) in ["left leaf", "right leaf", "mixed leaf", "node", "second-level node"]
+fn every_tier_gives_identical_proofs() {
+    assert!(
+        std::env::var_os("RUSTC_WRAPPER").is_none() || other_tiers().next().is_some(),
+        "built by the tier wrapper, yet no tier above the build's runs here: build at a lower target-cpu"
+    );
+    let (base, base_refusal) = __with_tier(Tier::base, proofs);
+    assert_eq!(base_refusal, Some(AggregateError::ProvingFailed));
+    for tier in other_tiers() {
+        let (tiered, tiered_refusal) = __with_tier(tier, proofs);
+        for (name, (t, b)) in ["left leaf", "right leaf", "mixed leaf", "node", "second-level node"]
             .iter()
-            .zip(experimental.iter().zip(&stable))
+            .zip(tiered.iter().zip(&base))
         {
             assert!(
-                e == s,
+                t == b,
                 "{tier:?}: the {name}'s proofs differ ({} and {} bytes)",
-                e.len(),
-                s.len()
+                t.len(),
+                b.len()
             );
         }
-        assert_eq!(experimental_refusal, stable_refusal, "{tier:?}");
+        assert_eq!(tiered_refusal, base_refusal, "{tier:?}");
     }
 }
 
 /// `program`'s proof at rate `2^-log_inv_rate` on `public_input`, or why there is none.
-fn prove<P: Prover>(
+fn prove(
     program: &Program,
     public_input: [E; 2],
     witness: &[(String, Vec<Vec<E>>)],
@@ -88,7 +93,7 @@ fn prove<P: Prover>(
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }
 
-/// `program`'s proof by stable, or why there is none, experimental's being the same in every tier.
+/// `program`'s proof in the build's own tier, or why there is none, every other tier's being the same.
 fn prove_identically(
     program: &Program,
     public_input: [E; 2],
@@ -96,23 +101,21 @@ fn prove_identically(
     rate: usize,
     what: &str,
 ) -> Result<Vec<u8>, String> {
-    let stable = prove::<StableProver>(program, public_input, witness, rate);
-    for tier in __tiers_here() {
-        let experimental = __with_tier(tier, || {
-            prove::<ExperimentalProver>(program, public_input, witness, rate)
-        });
-        assert!(experimental == stable, "{tier:?}: {what}: the provers disagree");
+    let base = __with_tier(Tier::base, || prove(program, public_input, witness, rate));
+    for tier in other_tiers() {
+        let tiered = __with_tier(tier, || prove(program, public_input, witness, rate));
+        assert!(tiered == base, "{tier:?}: {what}: the tiers disagree");
     }
-    stable
+    base
 }
 
-/// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
+/// The build's own tier proves `program` at each rate, the verifier accepts, and every tier gives the same bytes.
 fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
     let public_input = [E::new(3, 0, 0), E::new(5, 0, 0)];
-    let statement = stable_lean_vm_core::cpu::public_input_bytes(&public_input.map(Into::into));
+    let statement = lean_vm_core::cpu::public_input_bytes(&public_input.map(Into::into));
     for &rate in rates {
-        let stable = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
-        let proof = stable.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
+        let proof = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
+        let proof = proof.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
         verifier::verify_execution(program.bytecode(), &statement, &proof).unwrap();
     }
 }
@@ -141,8 +144,8 @@ fn program(
     })
 }
 
-/// The compiler suite runs on stable alone; this runs its programs, with their annotated inputs (`# public_input:`,
-/// `# witness name:`) and with a wrong public input, through experimental's interpreter and hints too, at every rate.
+/// The compiler suite runs in the build's own tier alone; this runs its programs, with their annotated inputs
+/// (`# public_input:`, `# witness name:`) and with a wrong public input, in every tier, at every rate.
 #[test]
 fn compiler_programs_prove_identically() {
     let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/zkdsl_compiler/tests/programs");
@@ -179,14 +182,14 @@ fn compiler_programs_prove_identically() {
         for (input, rate) in runs {
             let annotated = input == public_input;
             let what = format!("{} at rate {rate}", path.display());
-            let stable = prove_identically(&program, input, &witness, rate, &what);
-            assert!(!annotated || stable.is_ok(), "{what}: {:?}", stable.err());
+            let proof = prove_identically(&program, input, &witness, rate, &what);
+            assert!(!annotated || proof.is_ok(), "{what}: {:?}", proof.err());
         }
     }
 }
 
 /// A `DEREF` whose `o2` exceeds every cell the run used: its pointer `g^-o2` is no address, so it reads the cell at the
-/// product, `g^0`. Both provers prove it alike, and the proof verifies.
+/// product, `g^0`. Every tier proves it alike, and the proof verifies.
 #[test]
 fn deref_offset_past_the_used_cells_proves_identically() {
     let o2 = 100_000;
@@ -206,7 +209,7 @@ fn deref_offset_past_the_used_cells_proves_identically() {
 
 // ---- KECCAK rows against the row model ----
 //
-// Rows built from the row model (`keccak_model`), independently of both executors: their expected output cells are set
+// Rows built from the row model (`keccak_model`), independently of the executor: their expected output cells are set
 // before the row runs, so an executor computing anything else faults on a written cell.
 
 /// One `KECCAK` row and the cells around it, as the row model gives them.
@@ -300,7 +303,7 @@ fn model_program(cases: &[Case]) -> Program {
     program(prog, [], base(cases.len()) + 64).unwrap()
 }
 
-/// A row of every valid flag word, after random cells, computes what the row model says: both provers prove it, and
+/// A row of every valid flag word, after random cells, computes what the row model says: every tier proves it, and
 /// the proof verifies.
 #[test]
 fn keccak_rows_of_every_flag_word_follow_the_model() {
@@ -313,7 +316,7 @@ fn keccak_rows_of_every_flag_word_follow_the_model() {
 
 /// An even row placing its value at byte 8 of the cells from `b8`, the message cell it reads: the cell's low limb is
 /// lane 16, kept, and its high limb, the read limb with no lane, is the value's bytes 0 to 8, which the row also
-/// writes. Both provers prove the row that reads and writes one cell alike, and the proof verifies.
+/// writes. Every tier proves the row that reads and writes one cell alike, and the proof verifies.
 #[test]
 fn keccak_row_reading_and_writing_one_cell_proves_identically() {
     let mut rng = Rng(0x5eed_0b8b_8b8b_0001);
@@ -353,7 +356,7 @@ fn keccak_row_reading_and_writing_one_cell_proves_identically() {
 }
 
 /// A `KECCAK` row with two faults, a set top limb in a read cell and a capacity cell past the address space, is refused
-/// with the same fault by both provers: every address before any read.
+/// with the same fault in every tier: every address before any read.
 #[test]
 fn keccak_faults_are_reported_in_one_order() {
     let ops = vec![
@@ -386,7 +389,7 @@ fn keccak_faults_are_reported_in_one_order() {
     assert!(refused.is_err());
 }
 
-/// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
+/// A row whose cells hold bits their reads pin otherwise is refused alike in every tier: under `val` a message cell
 /// with a value byte set (lane 5's byte 42, lane 9, lane 10's bytes 80 and 81) or a slot with a byte from 20 on set,
 /// without `val` a slot set. A flag word no verifier accepts, `val` on an odd row, is no program.
 #[test]

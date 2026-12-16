@@ -1,0 +1,26 @@
+[package]
+name = "pcs"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+parallel.workspace = true
+primitives.workspace = true
+fiat_shamir = { package = "fiat_shamir_prover", path = "../../fiat_shamir_prover" }
+tracing.workspace = true
+verifier.workspace = true
+
+[dev-dependencies]
+primitives = { workspace = true, features = ["test-util"] }
+rand.workspace = true
+allocator.workspace = true
+bench_harness.workspace = true
+isa.workspace = true
+
+[[bench]]
+name = "throughput"
+harness = false

@@ -1,14 +1,11 @@
-//! What the crates both provers share (`aggregation`, `lean_vm`) need of a prover. Each prover tree implements
-//! [`Prover`] once, beside its `cpu::prove`.
+//! What the shared crates (`aggregation`, `lean_vm`) need of a prover: `lean_vm_core::BaseProver` implements
+//! [`Prover`] beside its `cpu::prove`, and `dispatch::TieredProver` over its CPU tiers.
 
 use crate::Program;
 use verifier::{E, layout::N_TABLES};
 
 /// A prover of ISA programs, and the thread pool and field kernels it brings for the work around a proof.
 pub trait Prover: 'static {
-    /// The prover's name: `stable` or `experimental`.
-    const NAME: &'static str;
-
     /// Warm up the prover's thread pool, so that no timed work pays for starting it. Idempotent.
     fn init();
 

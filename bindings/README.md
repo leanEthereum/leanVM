@@ -40,7 +40,7 @@ requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0
 Rust: install jemalloc as [`crates/allocator`](../crates/allocator/src/lib.rs) does and call `allocator::release` once idle. Build with `RUSTFLAGS="-C target-cpu=native"` and depend on `lean_vm` directly:
 
 ```toml
-lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["experimental_prover"] }
+lean_vm = { git = "https://github.com/leanEthereum/leanVM.git" }
 ```
 
 ## Proving

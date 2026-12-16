@@ -4,16 +4,16 @@
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 use clap::{Parser, Subcommand};
-use experimental_dispatch::ExperimentalProver;
-use stable_lean_vm_core::StableProver;
+use dispatch::TieredProver as P;
+use isa::Prover;
 
 mod benchmark;
 mod fibonacci;
 mod report;
 mod signing;
 
-/// Run the CLI's command on prover `P`.
-fn run<P: isa::Prover>(cli: Cli) {
+/// Run the CLI's command.
+fn run(cli: Cli) {
     P::set_num_threads(cli.threads);
     P::set_low_memory(cli.low_memory);
     P::init();
@@ -48,15 +48,6 @@ fn run<P: isa::Prover>(cli: Cli) {
     }
 }
 
-/// Which of the two provers runs.
-#[derive(Clone, Copy, clap::ValueEnum)]
-enum Prover {
-    /// The stable prover.
-    Stable,
-    /// The experimental prover.
-    Experimental,
-}
-
 #[derive(Parser)]
 #[command(name = "leanvm-bench")]
 struct Cli {
@@ -86,17 +77,13 @@ struct Cli {
     #[arg(long, global = true, default_value_t = 0)]
     threads: usize,
 
-    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`), experimental prover only.
+    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`).
     #[arg(long, global = true)]
     low_memory: bool,
 
     /// Idle seconds before each measured pass.
     #[arg(long, global = true, default_value_t = 2)]
     cooldown: u64,
-
-    /// The prover to run, before the subcommand.
-    #[arg(long, value_enum)]
-    prover: Prover,
 
     #[command(subcommand)]
     command: Command,
@@ -168,11 +155,6 @@ enum Command {
 
 fn main() {
     let cli = Cli::parse();
-    match cli.prover {
-        Prover::Stable => run::<StableProver>(cli),
-        Prover::Experimental => {
-            eprintln!("experimental prover tier: {:?}", experimental_dispatch::tier());
-            run::<ExperimentalProver>(cli)
-        }
-    }
+    eprintln!("prover tier: {:?}", dispatch::tier());
+    run(cli)
 }

@@ -8,7 +8,7 @@ use isa::Prover;
 use lean_vm_core::cpu::{from_scalar, to_scalar};
 use primitives::field::F192;
 use verifier::layout::BUS_BITS;
-// `eq` tables on the calling thread: the batch runs under either prover, some of it in its pool's tasks.
+// `eq` tables on the calling thread: some of the batch runs in the prover's pool's tasks.
 use primitives::multilinear::{eq_table_serial as eq_table, interp};
 use std::ops::Range;
 

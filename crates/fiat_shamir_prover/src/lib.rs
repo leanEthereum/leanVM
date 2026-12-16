@@ -1,5 +1,5 @@
 // CREDIT: the duplex challenger of https://github.com/Plonky3/Plonky3 (`challenger`), MIT OR Apache-2.0.
-//! The prover's Fiat-Shamir state and proof transport, for both provers. The state is a duplex sponge over
+//! The prover's Fiat-Shamir state and proof transport. The state is a duplex sponge over
 //! Keccak-f\[1600\], in overwrite mode; the verifier's is `verifier`'s transcript, which reads the bytes it writes.
 //!
 //! The state is 25 lanes: the rate is lanes `0..16` and the capacity lanes `16..25`. Absorbed scalars wait, up to
@@ -22,7 +22,7 @@ use verifier::Digest;
 
 use keccak256::STATE_LANES;
 
-/// A field element of the challenge field `E`, as its three `K` limbs: what each prover's field implements to run on
+/// A field element of the challenge field `E`, as its three `K` limbs: what the prover's field implements to run on
 /// this transcript.
 pub trait Scalar: Copy {
     fn to_limbs(self) -> [u64; 3];
@@ -39,7 +39,7 @@ impl Scalar for verifier::E {
     }
 }
 
-/// Where a long grind searches: the least `i < n` with `f(i)`, if any. Each prover runs it on its own pool.
+/// Where a long grind searches: the least `i < n` with `f(i)`, if any. The prover runs it on its pool.
 pub trait Search {
     fn find_first(n: usize, f: &(dyn Fn(usize) -> bool + Sync)) -> Option<usize>;
 }
