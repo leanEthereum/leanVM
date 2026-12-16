@@ -33,7 +33,13 @@ public import LeanVM.Pcs.Params.Check
 public import LeanVM.Pcs.Params.Deployed
 public import LeanVM.Pcs.Params.Table
 public import LeanVM.Pcs.Sound.Batch
+public import LeanVM.Pcs.Sound.Cert
 public import LeanVM.Pcs.Sound.Extractor
+public import LeanVM.Pcs.Sound.Ghost
+public import LeanVM.Pcs.Sound.GhostCmp
+public import LeanVM.Pcs.Sound.GhostMoves
+public import LeanVM.Pcs.Sound.GhostRun
+public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Ood
 public import LeanVM.Pcs.Sound.OodBind
 public import LeanVM.Pcs.Sound.Rpm.Cost
@@ -43,7 +49,9 @@ public import LeanVM.Pcs.Sound.Rpm.Experiment
 public import LeanVM.Pcs.Sound.Rpm.Rom
 public import LeanVM.Pcs.Sound.Rpm.Transfer
 public import LeanVM.Pcs.Sound.Rpm.WithHash
+public import LeanVM.Pcs.Sound.Spec
 public import LeanVM.Pcs.Sound.TViolW
+public import LeanVM.Pcs.Sound.Tables
 public import LeanVM.Pcs.Sound.TreeSafeOff
 public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
