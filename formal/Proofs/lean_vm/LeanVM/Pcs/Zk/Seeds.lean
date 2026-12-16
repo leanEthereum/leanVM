@@ -59,24 +59,81 @@ variable {F : Type*} [Field F]
 def seedEval (B : ℕ → F[X]) {m : ℕ} (r : Fin m → F) (a : F) : F :=
   ∑ j, r j * (B j).eval a
 
+/-- The values of a combination of the basis are its coefficients' sum. -/
+theorem eval_sum_smul (B : ℕ → F[X]) {m : ℕ} (r : Fin m → F) (a : F) :
+    (∑ j, r j • B j).eval a = seedEval B r a := by
+  simp only [eval_finsetSum, eval_smul, smul_eq_mul, seedEval]
+
+/-- `seedEval` along a direction: `r + y z` adds `y` times the value of `z`. -/
+theorem seedEval_add_mul (B : ℕ → F[X]) {m : ℕ} (r z : Fin m → F) (y a : F) :
+    seedEval B (fun j ↦ r j + y * z j) a = seedEval B r a + y * seedEval B z a := by
+  simp only [seedEval, add_mul, Finset.sum_add_distrib, Finset.mul_sum, mul_assoc]
+
+/-- The span of `B_0, ..., B_(n-1)`, for the induction of `exists_eq_sum_smul`. -/
+private theorem exists_eq_sum_range (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j) :
+    ∀ n ≤ m, ∀ p : F[X], p.degree < n → ∃ c : ℕ → F, p = ∑ j ∈ range n, c j • B j := by
+  intro n
+  induction n with
+  | zero =>
+    intro _ p hp
+    refine ⟨0, ?_⟩
+    have h0 : p.degree < 0 := by exact_mod_cast hp
+    rw [degree_eq_bot.mp (Nat.WithBot.lt_zero_iff.mp h0)]
+    simp
+  | succ n ih =>
+    intro hn p hp
+    have hBn := hB n (by omega)
+    have hne : B n ≠ 0 := fun h ↦ by rw [h, degree_zero] at hBn; exact WithBot.bot_ne_coe hBn
+    have hnat : (B n).natDegree = n := natDegree_eq_of_degree_eq_some hBn
+    have hlc : (B n).leadingCoeff ≠ 0 := leadingCoeff_ne_zero.mpr hne
+    set a := p.coeff n / (B n).leadingCoeff
+    have hq : (p - a • B n).degree < n := by
+      rw [degree_lt_iff_coeff_zero]
+      intro k hk
+      rw [coeff_sub, AddMonoidAlgebra.coeff_smul_apply, smul_eq_mul]
+      rcases eq_or_lt_of_le hk with h | hk
+      · have hlead : (B n).coeff n = (B n).leadingCoeff := by rw [leadingCoeff, hnat]
+        rw [← h, hlead, div_mul_cancel₀ _ hlc, sub_self]
+      · rw [degree_lt_iff_coeff_zero] at hp
+        rw [hp k (by exact_mod_cast hk), coeff_eq_zero_of_natDegree_lt (by omega), mul_zero,
+          sub_zero]
+    obtain ⟨c, hc⟩ := ih (by omega) _ hq
+    refine ⟨Function.update c n a, ?_⟩
+    rw [Finset.sum_range_succ, Function.update_self]
+    rw [Finset.sum_congr rfl fun j hj ↦ by
+      rw [Function.update_of_ne (Finset.mem_range.mp hj).ne]]
+    rw [← hc, sub_add_cancel]
+
 /-- **A triangular basis spans**: if `deg B_j = j` for `j < m`, every polynomial of degree below
 `m` is a combination of `B_0, ..., B_(m-1)`. -/
 theorem exists_eq_sum_smul (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j) {p : F[X]}
     (hp : p.degree < m) : ∃ c : Fin m → F, p = ∑ j, c j • B j := by
-  sorry
+  obtain ⟨c, hc⟩ := exists_eq_sum_range B hB m le_rfl p hp
+  exact ⟨fun j ↦ c j, by rw [hc, Fin.sum_univ_eq_sum_range (fun j ↦ c j • B j)]⟩
 
-/-- **Interpolation in a triangular basis**: on at most `m` points, some coefficients give any
-values. -/
-theorem exists_seedEval_eq (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j)
-    {S : Finset F} (hS : S.card ≤ m) (t : F → F) : ∃ r : Fin m → F, ∀ a ∈ S, seedEval B r a = t a := by
-  sorry
+/-- **Interpolation in a triangular basis**: at most `m` distinct points `P i`, `i ∈ S`, take any
+values for some coefficients. -/
+theorem exists_seedEval_eq (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j) {ι : Type*}
+    [DecidableEq ι] {S : Finset ι} (P : ι → F) (hP : Set.InjOn P S) (hS : S.card ≤ m)
+    (t : ι → F) : ∃ r : Fin m → F, ∀ i ∈ S, seedEval B r (P i) = t i := by
+  obtain ⟨r, hr⟩ := exists_eq_sum_smul B hB
+    ((Lagrange.degree_interpolate_lt (r := t) hP).trans_le (by exact_mod_cast hS))
+  refine ⟨r, fun i hi ↦ ?_⟩
+  rw [← eval_sum_smul, ← hr, Lagrange.eval_interpolate_at_node _ hP hi]
 
-/-- **A separating seed**: coefficients that vanish on fewer than `m` points and are `1` at another
-point. -/
+/-- **A separating seed**: coefficients that vanish on fewer than `m` points `P i`, `i ∈ S`, and
+are `1` at another point. -/
 theorem exists_seedEval_separator (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j)
-    {S : Finset F} (hS : S.card < m) {x : F} (hx : x ∉ S) :
-    ∃ z : Fin m → F, (∀ a ∈ S, seedEval B z a = 0) ∧ seedEval B z x = 1 := by
-  sorry
+    {ι : Type*} [DecidableEq ι] {S : Finset ι} {x : ι} (P : ι → F)
+    (hP : Set.InjOn P (insert x S)) (hS : S.card < m) (hx : x ∉ S) :
+    ∃ z : Fin m → F, (∀ i ∈ S, seedEval B z (P i) = 0) ∧ seedEval B z (P x) = 1 := by
+  obtain ⟨z, hz⟩ := exists_seedEval_eq B hB (S := insert x S) P (by rwa [Finset.coe_insert])
+    (by rw [Finset.card_insert_of_notMem hx]; omega) fun i ↦ if i = x then 1 else 0
+  refine ⟨z, fun i hi ↦ ?_, ?_⟩
+  · rw [hz i (Finset.mem_insert_of_mem hi)]
+    simp [show i ≠ x by rintro rfl; exact hx hi]
+  · rw [hz x (Finset.mem_insert_self _ _)]
+    simp
 
 end Triangular
 
@@ -92,7 +149,19 @@ theorem card_filter_mul_card_le {Ω N V : Type*} [Fintype N] [AddGroup V] [Decid
     (hT : ∀ n, Function.Injective (T n)) (hs : ∀ ρ ∈ s, ∀ n, T n ρ ∈ s)
     (hcol : ∀ ρ n, col (T n ρ) = col ρ + δ n) (v : V) :
     (s.filter (col · = v)).card * Fintype.card N ≤ s.card := by
-  sorry
+  rw [← Finset.card_univ, ← Finset.card_product]
+  refine Finset.card_le_card_of_injOn (fun p ↦ T p.2 p.1) (fun p hp ↦ ?_) fun p hp q hq hpq ↦ ?_
+  · simp only [Finset.coe_product, Set.mem_prod, Finset.coe_filter, Set.mem_ofPred_eq] at hp
+    exact hs _ hp.1.1 _
+  · simp only [Finset.coe_product, Set.mem_prod, Finset.coe_filter, Set.mem_ofPred_eq] at hp hq
+    have hcol' := congrArg col hpq
+    simp only [hcol, hp.1.2, hq.1.2, add_right_inj] at hcol'
+    have h2 := hδ hcol'
+    obtain ⟨p1, p2⟩ := p
+    obtain ⟨q1, q2⟩ := q
+    simp only at h2 hpq
+    subst h2
+    rw [hT _ hpq]
 
 /-- **The folded seeds** `Σ_u c_u r_u`, the seed cells of the folded lane, for seeds `r_u` in
 `F` and fold coefficients `c_u` in `G`. -/
@@ -105,7 +174,18 @@ theorem card_pow_le_card_fold_kernel_mul {U F G : Type*} [Fintype U] [DecidableE
     [Fintype F] [DecidableEq F] [CommRing G] [Algebra F G] [Fintype G] [DecidableEq G] (c : U → G) :
     Fintype.card F ^ Fintype.card U ≤
       Fintype.card {y : U → F // ∑ u, c u * algebraMap F G (y u) = 0} * Fintype.card G := by
-  sorry
+  set L : (U → F) → G := fun y ↦ ∑ u, c u * algebraMap F G (y u)
+  have hL : ∀ y y', L (y - y') = L y - L y' := fun y y' ↦ by
+    simp only [L, Pi.sub_apply, map_sub, mul_sub, Finset.sum_sub_distrib]
+  rw [← Fintype.card_fun, ← Finset.card_univ]
+  refine (Finset.card_le_mul_card_image (f := L) _ _ fun b hb ↦ ?_).trans
+    (Nat.mul_le_mul_left _ (Finset.card_le_univ _))
+  obtain ⟨y0, -, rfl⟩ := Finset.mem_image.mp hb
+  refine (Finset.card_le_card (t := (Finset.univ.image fun k : {y : U → F // L y = 0} ↦ k.1 + y0))
+    fun y hy ↦ ?_).trans Finset.card_image_le
+  have hy : L y = L y0 := (Finset.mem_filter.mp hy).2
+  exact Finset.mem_image.mpr ⟨⟨y - y0, by rw [hL, hy, sub_self]⟩, Finset.mem_univ _,
+    sub_add_cancel _ _⟩
 
 end Counting
 
@@ -118,19 +198,50 @@ variable {F G U Ω : Type*} [Field F] [Fintype F] [DecidableEq F] [CommRing G] [
 
 /-- **The coset lemma** (ZOOK Lemma B.1). Lanes `u ∈ U` have the seeds `r_u` (`m` coefficients
 in the triangular basis `B`) and take `Σ_j r_(u,j) B_j(a) + w_u(ω)` at a point `a`. On a set `s`
-that holds every change of the seeds keeping the values on the points `S`, `|S| < m`, and the
-folded seed `Σ_u c_u r_u`, the column at a point `x ∉ S` takes each value `v` on at most a
-`|G| / |F|^|U|` share of `s`. -/
-theorem card_column_mul_le (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j)
-    {S : Finset F} (hS : S.card < m) {x : F} (hx : x ∉ S) (c : U → G) (w : Ω → U → F)
+that holds every change of the seeds keeping the values at the distinct points `P i`, `i ∈ S`,
+`|S| < m`, and the folded seed `Σ_u c_u r_u`, the column at another point `P x` takes each value
+`v` on at most a `|G| / |F|^|U|` share of `s`. -/
+theorem card_column_mul_le (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j).degree = j) {ι : Type*}
+    [DecidableEq ι] {S : Finset ι} {x : ι} (P : ι → F) (hP : Set.InjOn P (insert x S))
+    (hS : S.card < m) (hx : x ∉ S) (c : U → G) (w : Ω → U → F)
     (s : Finset ((U → Fin m → F) × Ω))
     (hs : ∀ ρ ∈ s, ∀ r : U → Fin m → F,
-      (∀ u, ∀ a ∈ S, seedEval B (r u) a = seedEval B (ρ.1 u) a) →
+      (∀ u, ∀ i ∈ S, seedEval B (r u) (P i) = seedEval B (ρ.1 u) (P i)) →
         foldSeeds c r = foldSeeds c ρ.1 → (r, ρ.2) ∈ s)
     (v : U → F) :
-    (s.filter fun ρ ↦ ∀ u, seedEval B (ρ.1 u) x + w ρ.2 u = v u).card *
+    (s.filter fun ρ ↦ ∀ u, seedEval B (ρ.1 u) (P x) + w ρ.2 u = v u).card *
         Fintype.card F ^ Fintype.card U ≤ s.card * Fintype.card G := by
-  sorry
+  classical
+  obtain ⟨z, hzS, hzx⟩ := exists_seedEval_separator B hB P hP hS hx
+  set N := {y : U → F // ∑ u, c u * algebraMap F G (y u) = 0}
+  let T : N → (U → Fin m → F) × Ω → (U → Fin m → F) × Ω :=
+    fun y ρ ↦ (fun u j ↦ ρ.1 u j + y.1 u * z j, ρ.2)
+  have hcount := card_filter_mul_card_le s T (fun ρ u ↦ seedEval B (ρ.1 u) (P x) + w ρ.2 u)
+    (fun y ↦ y.1) Subtype.val_injective
+    (fun y ρ ρ' h ↦ by
+      obtain ⟨r, ω⟩ := ρ
+      obtain ⟨r', ω'⟩ := ρ'
+      simp only [T, Prod.mk.injEq] at h
+      refine Prod.ext (funext fun u ↦ funext fun j ↦ ?_) h.2
+      simpa using congrFun (congrFun h.1 u) j)
+    (fun ρ hρ y ↦ hs ρ hρ _ (fun u i hi ↦ by rw [seedEval_add_mul, hzS i hi, mul_zero, add_zero])
+      (funext fun j ↦ by
+        simp only [foldSeeds, map_add, map_mul, mul_add, Finset.sum_add_distrib, add_eq_left,
+          ← mul_assoc]
+        have hy : ∑ u, c u * algebraMap F G (y.1 u) = 0 := y.2
+        rw [← Finset.sum_mul, hy, zero_mul]))
+    (fun ρ y ↦ funext fun u ↦ by
+      simp only [T, seedEval_add_mul, hzx, mul_one, Pi.add_apply]
+      ring)
+    v
+  have hfilter : (s.filter fun ρ ↦ ∀ u, seedEval B (ρ.1 u) (P x) + w ρ.2 u = v u) =
+      s.filter fun ρ ↦ (fun u ↦ seedEval B (ρ.1 u) (P x) + w ρ.2 u) = v :=
+    Finset.filter_congr fun ρ _ ↦ funext_iff.symm
+  rw [hfilter]
+  calc _ ≤ (s.filter fun ρ ↦ (fun u ↦ seedEval B (ρ.1 u) (P x) + w ρ.2 u) = v).card *
+        (Fintype.card N * Fintype.card G) :=
+        Nat.mul_le_mul_left _ (card_pow_le_card_fold_kernel_mul c)
+    _ ≤ s.card * Fintype.card G := by rw [← mul_assoc]; exact Nat.mul_le_mul_right _ hcount
 
 /-- **Two points** (ZOOK Appendix B, distinct leaves): on a set `s` that holds every change of
 the seeds, with `m ≥ 2` seeds a lane, the columns at two distinct points are equal on at most a
@@ -140,7 +251,48 @@ theorem card_column_eq_mul_le (B : ℕ → F[X]) {m : ℕ} (hB : ∀ j < m, (B j
     (s : Finset ((U → Fin m → F) × Ω)) (hs : ∀ ρ ∈ s, ∀ r : U → Fin m → F, (r, ρ.2) ∈ s) :
     (s.filter fun ρ ↦ ∀ u, seedEval B (ρ.1 u) x + w ρ.2 u = seedEval B (ρ.1 u) x' + w' ρ.2 u).card *
         Fintype.card F ^ Fintype.card U ≤ s.card := by
-  sorry
+  classical
+  have h1 := hB 1 (by omega)
+  have hlin := eq_X_add_C_of_degree_le_one h1.le
+  have hne : B 1 ≠ 0 := fun h ↦ by rw [h, degree_zero] at h1; exact WithBot.bot_ne_coe h1
+  have hc1 : (B 1).coeff 1 ≠ 0 := by
+    have := leadingCoeff_ne_zero.mpr hne
+    rwa [leadingCoeff, natDegree_eq_of_degree_eq_some h1] at this
+  set d := (B 1).eval x - (B 1).eval x'
+  have hd : d ≠ 0 := by
+    simp only [d]
+    rw [hlin]
+    simp only [eval_add, eval_mul, eval_C, eval_X, add_sub_add_right_eq_sub, ← mul_sub]
+    exact mul_ne_zero hc1 (sub_ne_zero.mpr hxx)
+  set z : Fin m → F := fun j ↦ if (j : ℕ) = 1 then d⁻¹ else 0
+  have hz : seedEval B z x - seedEval B z x' = 1 := by
+    simp only [seedEval, z, ite_mul, zero_mul, ← Finset.sum_sub_distrib]
+    rw [Finset.sum_eq_single ⟨1, by omega⟩ (fun j _ hj ↦ by
+      have : (j : ℕ) ≠ 1 := fun h ↦ hj (Fin.ext h)
+      simp [this]) (by simp)]
+    simp only [↓reduceIte, ← mul_sub]
+    exact inv_mul_cancel₀ hd
+  let col : (U → Fin m → F) × Ω → U → F := fun ρ u ↦
+    (seedEval B (ρ.1 u) x + w ρ.2 u) - (seedEval B (ρ.1 u) x' + w' ρ.2 u)
+  let T : (U → F) → (U → Fin m → F) × Ω → (U → Fin m → F) × Ω :=
+    fun y ρ ↦ (fun u j ↦ ρ.1 u j + y u * z j, ρ.2)
+  have hcount := card_filter_mul_card_le s T col id Function.injective_id
+    (fun y ρ ρ' h ↦ by
+      obtain ⟨r, ω⟩ := ρ
+      obtain ⟨r', ω'⟩ := ρ'
+      simp only [T, Prod.mk.injEq] at h
+      refine Prod.ext (funext fun u ↦ funext fun j ↦ ?_) h.2
+      simpa using congrFun (congrFun h.1 u) j)
+    (fun ρ hρ y ↦ hs ρ hρ _)
+    (fun ρ y ↦ funext fun u ↦ by
+      simp only [col, T, seedEval_add_mul, Pi.add_apply, id]
+      linear_combination y u * hz)
+    0
+  rw [Fintype.card_fun] at hcount
+  refine le_of_eq_of_le ?_ hcount
+  congr 2
+  exact Finset.filter_congr fun ρ _ ↦ by
+    simp only [col, funext_iff, Pi.zero_apply, sub_eq_zero]
 
 end Coset
 
