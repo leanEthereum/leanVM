@@ -1,7 +1,6 @@
 //! The guest's claim pool and its coordinate terms.
 
 use lean_vm_core::leaf::{Block, Coord};
-use primitives::field::F64;
 use std::collections::{BTreeMap, HashMap};
 use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, block_kappa_sources, keccak_column};
 use verifier::layout::{MEMORY_0, MEMORY_1, MEMORY_2};
@@ -36,18 +35,6 @@ pub(super) fn coord_scale(c: &Coord) -> u64 {
     match c {
         Coord::Const(v) | Coord::Scaled(_, v) | Coord::Prod(_, _, v) => v.0,
         _ => 0,
-    }
-}
-
-/// A table coordinate's value on a row whose columns from `base` are `row`.
-pub(super) fn coord_at(c: &Coord, base: usize, row: &[F64]) -> F64 {
-    match c {
-        Coord::Const(v) => *v,
-        Coord::Col(i) => row[i - base],
-        Coord::Scaled(i, k) => *k * row[i - base],
-        Coord::Prod(i, j, k) => *k * row[i - base] * row[j - base],
-        Coord::Sum(cs) => cs.iter().fold(F64::ZERO, |sum, c| sum + coord_at(c, base, row)),
-        Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
     }
 }
 

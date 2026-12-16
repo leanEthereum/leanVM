@@ -2,7 +2,7 @@
 
 use super::MAX_RECURSIONS;
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
-use super::claim_pool::{ClaimSite, claim_pool, coord_at, coord_difference, coord_kind, coord_scale, push_coord_terms};
+use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
 use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
 use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
@@ -349,7 +349,7 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
             if let Some((base, _)) = &table {
                 push_coord_terms(c, *base, &mut terms);
             }
-            let value = table.as_ref().map_or(0, |(base, row)| coord_at(c, *base, row).0);
+            let value = table.as_ref().map_or(0, |(base, row)| c.value(&|i| row[i - base]).0);
             padding.push(value);
             coordinates.push((coord_kind(c), coord_scale(c), value, start..terms.len()));
         }

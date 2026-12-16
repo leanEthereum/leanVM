@@ -367,6 +367,40 @@ impl<'a> Column<'a> {
     }
 }
 
+/// Run every instance of `inputs`, padded with all-zero inputs, writing the committed lanes into `committed` as
+/// [`Witness::generate`] lays them out and, with `extent`, each block's rounds into its slot. `padding` holds the
+/// padding block's lanes, if blocks follow the inputs.
+fn run(
+    shape: Shape,
+    inputs: &[[u64; STATE_LANES]],
+    committed: &mut [MaybeUninit<F64>],
+    extent: Option<&mut Extent>,
+    padding: Option<&[u64]>,
+) {
+    assert!(inputs.len() <= shape.n());
+    let column = Column::new(shape, committed);
+    let written = inputs.len().div_ceil(BLOCK);
+    let slots: Option<Vec<Slot>> = extent.map(|extent| (0..written).map(|g| extent.slot(g)).collect());
+    parallel::for_each(shape.n_blocks(), |g| {
+        // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
+        unsafe {
+            if g < written {
+                // SAFETY: the region drops at the end of this block, before anything else accesses what it copies.
+                let stream = Stream::new();
+                let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
+                block(
+                    shape.depth,
+                    inputs,
+                    slots.as_ref().map(|slots| slots[g]),
+                    |slot, w, lanes| column.write(&stream, slot, g, 64 * w, lanes),
+                );
+            } else {
+                column.write_block(g, padding.expect("a padding block"));
+            }
+        }
+    });
+}
+
 impl Witness {
     /// Run every instance, padding the batch with all-zero inputs, and write the committed
     /// lanes into `committed`: lane `l` of the state after `depth * m` rounds, for `m` below the
@@ -374,27 +408,16 @@ impl Witness {
     /// the last slot is zeroed, so a caller whose spare slots carry other columns (§cpu) passes
     /// the states' prefix alone. The blocks after the last input are run once, as the padding block.
     pub fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [MaybeUninit<F64>]) -> Self {
-        assert!(inputs.len() <= shape.n());
-        let column = Column::new(shape, committed);
         let written = inputs.len().div_ceil(BLOCK);
         let padding = padding(shape, written);
         let mut extent = Extent::new(0, written);
-        let slots: Vec<Slot> = (0..written).map(|g| extent.slot(g)).collect();
-        parallel::for_each(shape.n_blocks(), |g| {
-            // SAFETY: block `g` owns its slot and its instances' words of every committed lane.
-            unsafe {
-                if g < written {
-                    // SAFETY: the region drops at the end of this block, before anything else accesses what it copies.
-                    let stream = Stream::new();
-                    let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
-                    block(shape.depth, inputs, Some(slots[g]), |slot, w, lanes| {
-                        column.write(&stream, slot, g, 64 * w, lanes)
-                    });
-                } else {
-                    column.write_block(g, &padding.as_ref().expect("a padding block").1);
-                }
-            }
-        });
+        run(
+            shape,
+            inputs,
+            committed,
+            Some(&mut extent),
+            padding.as_ref().map(|(_, lanes)| &lanes[..]),
+        );
         // SAFETY: the blocks below `written` were run into `extent` just above.
         unsafe { Self::from_extents(shape, vec![extent], written, padding.map(|(extent, _)| extent)) }
     }
@@ -402,25 +425,9 @@ impl Witness {
     /// Write the committed lanes of `inputs`, padded with all-zero steps, into `committed`, laid out as `generate`
     /// writes it, keeping no round.
     pub fn write_committed(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [MaybeUninit<F64>]) {
-        assert!(inputs.len() <= shape.n());
-        let column = Column::new(shape, committed);
         let written = inputs.len().div_ceil(BLOCK);
         let padding = (written < shape.n_blocks()).then(|| block_lanes(shape.depth, &[]));
-        parallel::for_each(shape.n_blocks(), |g| {
-            // SAFETY: block `g` owns its instances' words of every committed lane.
-            unsafe {
-                if g < written {
-                    // SAFETY: the region drops at the end of this block, before anything else accesses what it copies.
-                    let stream = Stream::new();
-                    let inputs = &inputs[g * BLOCK..((g + 1) * BLOCK).min(inputs.len())];
-                    block(shape.depth, inputs, None, |slot, w, lanes| {
-                        column.write(&stream, slot, g, 64 * w, lanes)
-                    });
-                } else {
-                    column.write_block(g, padding.as_ref().expect("a padding block"));
-                }
-            }
-        });
+        run(shape, inputs, committed, None, padding.as_deref());
     }
 
     /// The witness of the first `instances` instances, rebuilt from their committed inputs.

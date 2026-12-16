@@ -47,6 +47,20 @@ pub enum Coord {
     Sum(Vec<Coord>),
 }
 
+impl Coord {
+    /// A table coordinate's value on a row whose column `i` is `col(i)`.
+    pub fn value(&self, col: &impl Fn(usize) -> F64) -> F64 {
+        match self {
+            Coord::Const(v) => *v,
+            Coord::Col(i) => col(*i),
+            Coord::Scaled(i, k) => *k * col(*i),
+            Coord::Prod(i, j, k) => *k * col(*i) * col(*j),
+            Coord::Sum(cs) => cs.iter().map(|c| c.value(col)).sum(),
+            Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
+        }
+    }
+}
+
 /// A flushing rule: `2^kappa` rows, each a tuple of coordinates. The first `rows` flush;
 /// the rest are a table's padding rows (§sec:e2e-pad), whose leaves are `1`.
 #[derive(Clone, Debug)]
@@ -806,13 +820,9 @@ mod tests {
     /// A coordinate's value at row `z`, from its definition.
     fn coord_value(c: &Coord, cols: &[&[F64]], public: &[&[F64]], z: usize) -> F64 {
         match c {
-            Coord::Const(v) => *v,
-            Coord::Col(i) => cols[*i][z],
-            Coord::Scaled(i, k) => *k * cols[*i][z],
-            Coord::Prod(i, j, k) => *k * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
             Coord::Public(s) => public[*s][z],
-            Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
+            c => c.value(&|i| cols[i][z]),
         }
     }
 

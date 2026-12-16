@@ -658,18 +658,6 @@ mod tests {
         E::new(c0, c1, c2)
     }
 
-    /// A table coordinate's value on one row of its local columns.
-    fn coord_at(c: &Coord, row: &[F64]) -> F64 {
-        match c {
-            Coord::Const(v) => *v,
-            Coord::Col(i) => row[*i],
-            Coord::Scaled(i, k) => *k * row[*i],
-            Coord::Prod(i, j, k) => *k * row[*i] * row[*j],
-            Coord::Sum(cs) => cs.iter().map(|c| coord_at(c, row)).sum(),
-            Coord::Index | Coord::Public(_) => unreachable!("a table's bus block carries no virtual coordinate"),
-        }
-    }
-
     /// The verifier's push, pull and count blocks of the smallest execution of a one-instruction program, each over
     /// its owner's local columns.
     fn verifier_blocks() -> [Vec<BusBlock>; 3] {
@@ -738,7 +726,7 @@ mod tests {
                         let lifted: Vec<E> = row.iter().map(|&v| E::from(verifier::K(v.0))).collect();
                         for (i, (coord, form)) in ours.iter().zip(theirs).enumerate() {
                             assert_eq!(
-                                E::from(verifier::K(coord_at(coord, row).0)),
+                                E::from(verifier::K(coord.value(&|i| row[i]).0)),
                                 form.evaluate(&lifted),
                                 "table {t}: {side} block {b}, coordinate {i}"
                             );
