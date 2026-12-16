@@ -502,6 +502,162 @@ theorem prEvent_run_trim_none (bad : Transcript Q A → Prop) (c : Free Q A α) 
   have h := (map_run_trim_evalDistEq env bad c s).prEvent_eq (· = none)
   simpa only [runCut, prEvent_map, Option.map_eq_none_iff, Trace.cut_eq_none_iff] using h
 
+/-! ## The steps of a run, summed -/
+
+/-- **The expected sum of `w` over the steps of the run** from the state `s`: `w` is of the
+transcript before a step, its move, the state before, the answer and the state after. -/
+noncomputable def runSum :
+    (Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) → Free Q A α → σ → ℝ≥0∞
+  | _, .pure _, _ => 0
+  | w, .query q k, s => ∑' z : A q × σ, Pr{let y ← (env q).run s}[y = z] *
+      (w [] q s z.1 z.2 + runSum (fun τ ↦ w (⟨q, z.1⟩ :: τ)) (k z.1) z.2)
+
+open Classical in
+/-- **A step of the run satisfies `H`** with probability at most the expected number of such
+steps. -/
+theorem prEvent_any_le_runSum (H : Transcript Q A → (q : Q) → σ → A q → σ → Prop)
+    (c : Free Q A α) (s : σ) :
+    Pr{let y ← c.runTrace env s}[Trace.Any H s y.1] ≤
+      c.runSum env (fun τ q s r s' ↦ if H τ q s r s' then 1 else 0) s := by
+  induction c generalizing H s with
+  | pure a =>
+    rw [runTrace_pure, prEvent_pure]
+    exact (ite_eq_right (show ¬Trace.Any H s ([] : Trace Q A σ) from id)).le.trans zero_le
+  | query q k ih =>
+    rw [runTrace_query, prEvent_bind_eq_tsum, runSum]
+    refine tsum_le_tsum fun z ↦ mul_le_mul' le_rfl ?_
+    rw [prEvent_map]
+    by_cases hH : H [] q s z.1 z.2
+    · rw [ite_eq_left hH]
+      exact (prEvent_le_one _).trans le_self_add
+    · rw [ite_eq_right hH, zero_add]
+      exact (le_of_eq (prEvent_congr _ _ _ fun y ↦ or_iff_right hH)).trans (ih z.1 _ z.2)
+
+/-- **The expected sum is at most a potential** that pays for every step: on every step the
+environment can take, `w` of the step plus the potential after is at most the potential before. -/
+theorem runSum_le_potential (w : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+    (Φ : Transcript Q A → σ → ℝ≥0∞)
+    (hΦ : ∀ τ q s, ∀ z ∈ support ((env q).run s),
+      w τ q s z.1 z.2 + Φ (τ ++ [⟨q, z.1⟩]) z.2 ≤ Φ τ s)
+    (c : Free Q A α) (s : σ) : c.runSum env w s ≤ Φ [] s := by
+  induction c generalizing w Φ s with
+  | pure a => exact zero_le
+  | query q k ih =>
+    rw [runSum]
+    calc ∑' z : A q × σ, Pr{let y ← (env q).run s}[y = z] *
+          (w [] q s z.1 z.2 + (k z.1).runSum env (fun τ ↦ w (⟨q, z.1⟩ :: τ)) z.2)
+        ≤ ∑' z : A q × σ, Pr{let y ← (env q).run s}[y = z] * Φ [] s := by
+          refine tsum_le_tsum fun z ↦ ?_
+          by_cases hz : z ∈ support ((env q).run s)
+          · refine mul_le_mul' le_rfl (le_trans (add_le_add le_rfl ?_) (hΦ [] q s z hz))
+            exact ih z.1 _ (fun τ ↦ Φ (⟨q, z.1⟩ :: τ))
+              (fun τ q' s' z' hz' ↦ hΦ (⟨q, z.1⟩ :: τ) q' s' z' hz') z.2
+          · rw [prEvent_eq_zero_of_not_mem_support _ hz, zero_mul, zero_mul]
+      _ = Φ [] s := by rw [ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
+
+/-- A sum over lists is its term at the empty list plus the sum over a head and a tail. -/
+theorem tsum_list_eq {X : Type} (F : List X → ℝ≥0∞) :
+    ∑' l, F l = F [] + ∑' x, ∑' l, F (x :: l) := by
+  classical
+  have hinj : Function.Injective fun p : X × List X ↦ p.1 :: p.2 :=
+    fun p p' h ↦ Prod.ext (List.head_eq_of_cons_eq h) (List.tail_eq_of_cons_eq h)
+  rw [tsum_eq_add_tsum_ite [], ← tsum_prod' (f := fun p : X × List X ↦ F (p.1 :: p.2))]
+  congr 1
+  refine (hinj.tsum_eq fun l hl ↦ ?_).symm.trans
+    (tsum_congr fun p ↦ ite_eq_right (List.cons_ne_nil _ _))
+  cases l with
+  | nil => exact absurd (ite_eq_left rfl) hl
+  | cons x l => exact ⟨(x, l), rfl⟩
+
+/-- A sum over a dependent pair whose terms vanish off the first component `q` is the sum over
+the second components at `q`. -/
+theorem tsum_sigma_eq_single {B : Q → Type} (q : Q) (F : ((q' : Q) × B q') → ℝ≥0∞)
+    (hF : ∀ x, x.1 ≠ q → F x = 0) : ∑' x, F x = ∑' z : B q, F ⟨q, z⟩ := by
+  rw [tsum_sigma' F]
+  refine tsum_eq_single q fun q' hq' ↦ ?_
+  have h : ∀ z : B q', F ⟨q', z⟩ = 0 := fun z ↦ hF ⟨q', z⟩ hq'
+  simp only [h, tsum_zero]
+
+open Classical in
+/-- **The term of a step in the expected sum**: for the trace `T` before the step and the step
+`x`, its move, answer and state after, the weight of `T` and of the step, times `v` of the step,
+if the computation reaches the move of `x` after the transcript of `T`. -/
+noncomputable def runSumTerm (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+    (c : Free Q A α) (s : σ) (T : Trace Q A σ) (x : (q : Q) × A q × σ) : ℝ≥0∞ :=
+  if c.Reaches (Trace.transcript T) x.1 then
+    Trace.weight env s T * (Pr{let y ← (env x.1).run (Trace.finalState s T)}[y = x.2] *
+      v (Trace.transcript T) x.1 (Trace.finalState s T) x.2.1 x.2.2)
+  else 0
+
+theorem runSumTerm_pure (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (a : α) (s : σ)
+    (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
+    runSumTerm env v (Free.pure a : Free Q A α) s T x = 0 :=
+  ite_eq_right not_reaches_pure
+
+open Classical in
+theorem runSumTerm_query_nil (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
+    (k : A q → Free Q A α) (s : σ) (z : A q × σ) :
+    runSumTerm env v (Free.query q k) s [] ⟨q, z⟩ =
+      Pr{let y ← (env q).run s}[y = z] * v [] q s z.1 z.2 := by
+  simp only [runSumTerm, Trace.transcript_nil, reaches_query_nil_iff, ↓reduceIte, Trace.weight,
+    Trace.finalState, one_mul]
+
+theorem runSumTerm_query_nil_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
+    (k : A q → Free Q A α) (s : σ) {x : (q : Q) × A q × σ} (hx : x.1 ≠ q) :
+    runSumTerm env v (Free.query q k) s [] x = 0 :=
+  ite_eq_right fun h ↦ hx (reaches_query_nil_iff.mp h)
+
+open Classical in
+theorem runSumTerm_query_cons (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
+    (k : A q → Free Q A α) (s : σ) (z : A q × σ) (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
+    runSumTerm env v (Free.query q k) s (⟨q, z⟩ :: T) x =
+      Pr{let y ← (env q).run s}[y = z] *
+        runSumTerm env (fun τ ↦ v (⟨q, z.1⟩ :: τ)) (k z.1) z.2 T x := by
+  simp only [runSumTerm, Trace.transcript_cons, reaches_query_cons_self_iff, Trace.weight,
+    Trace.finalState]
+  split_ifs
+  · rw [mul_assoc]
+  · rw [mul_zero]
+
+theorem runSumTerm_query_cons_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+    (q : Q) (k : A q → Free Q A α) (s : σ) {x₀ : (q : Q) × A q × σ} (hx₀ : x₀.1 ≠ q)
+    (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
+    runSumTerm env v (Free.query q k) s (x₀ :: T) x = 0 :=
+  ite_eq_right (not_reaches_query_cons_of_ne hx₀)
+
+open Classical in
+/-- The term of a step: `v` of the step where the computation reaches it, times the weights. -/
+theorem runSumTerm_eq (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (c : Free Q A α)
+    (s : σ) (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
+    runSumTerm env v c s T x =
+      (if c.Reaches (Trace.transcript T) x.1 then
+        v (Trace.transcript T) x.1 (Trace.finalState s T) x.2.1 x.2.2 else 0) *
+      (Trace.weight env s T * Pr{let y ← (env x.1).run (Trace.finalState s T)}[y = x.2]) := by
+  rw [runSumTerm]
+  split_ifs
+  · ring
+  · rw [zero_mul]
+
+/-- **The expected sum, over the traces**: the sum, over the trace before a step and the step,
+of the step's term. -/
+theorem runSum_eq_tsum (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (c : Free Q A α)
+    (s : σ) : c.runSum env v s = ∑' T, ∑' x, runSumTerm env v c s T x := by
+  induction c generalizing v s with
+  | pure a => simp only [runSum, runSumTerm_pure, tsum_zero]
+  | query q k ih =>
+    have h₀ : ∑' x, runSumTerm env v (Free.query q k) s [] x =
+        ∑' z : A q × σ, Pr{let y ← (env q).run s}[y = z] * v [] q s z.1 z.2 := by
+      rw [tsum_sigma_eq_single q _ fun x hx ↦ runSumTerm_query_nil_of_ne env v q k s hx]
+      simp only [runSumTerm_query_nil]
+    have h₁ : ∑' x₀, ∑' T, ∑' x, runSumTerm env v (Free.query q k) s (x₀ :: T) x =
+        ∑' z : A q × σ, Pr{let y ← (env q).run s}[y = z] *
+          (k z.1).runSum env (fun τ ↦ v (⟨q, z.1⟩ :: τ)) z.2 := by
+      rw [tsum_sigma_eq_single q _ fun x₀ hx₀ ↦ ?_]
+      · simp only [runSumTerm_query_cons, ENNReal.tsum_mul_left, ← ih]
+      · simp only [runSumTerm_query_cons_of_ne env v q k s hx₀, tsum_zero]
+    rw [tsum_list_eq, h₀, h₁, runSum, ← tsum_add]
+    exact tsum_congr fun z ↦ mul_add _ _ _
+
 end Run
 
 end Free
@@ -806,6 +962,80 @@ theorem fixedAnswerEquiv_trim {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' :
 
 /-! ## Unpredictability -/
 
+section Sums
+
+variable {γ κ X Y : Type}
+
+private theorem tsum_mul_tsum_comm (c : Ω → ℝ≥0∞) (f : Ω → X → Y → ℝ≥0∞) :
+    ∑' ρ, c ρ * ∑' T, ∑' x, f ρ T x = ∑' T, ∑' x, ∑' ρ, c ρ * f ρ T x := by
+  simp only [← ENNReal.tsum_mul_left]
+  rw [tsum_comm]
+  exact tsum_congr fun T ↦ tsum_comm
+
+open Classical in
+/-- A bound on a conditional probability, summed against a weight. -/
+private theorem tsum_ite_le (μ : ProbComp Ω) (R H : Ω → Prop) (wv W : ℝ≥0∞)
+    (h : Pr{let ρ ← μ}[R ρ ∧ H ρ] ≤ wv * Pr{let ρ ← μ}[R ρ]) :
+    ∑' ρ, Pr{let y ← μ}[y = ρ] * ((if R ρ then (if H ρ then 1 else 0) else 0) * W) ≤
+      ∑' ρ, Pr{let y ← μ}[y = ρ] * ((if R ρ then wv else 0) * W) :=
+  calc ∑' ρ, Pr{let y ← μ}[y = ρ] * ((if R ρ then (if H ρ then 1 else 0) else 0) * W)
+      = ∑' ρ, (if R ρ ∧ H ρ then Pr{let y ← μ}[y = ρ] else 0) * W :=
+        tsum_congr fun ρ ↦ by by_cases h₁ : R ρ <;> by_cases h₂ : H ρ <;> simp [h₁, h₂]
+    _ = Pr{let ρ ← μ}[R ρ ∧ H ρ] * W := by rw [ENNReal.tsum_mul_right, ← prEvent_eq_tsum_ite]
+    _ ≤ wv * Pr{let ρ ← μ}[R ρ] * W := mul_le_mul' h le_rfl
+    _ = ∑' ρ, wv * (if R ρ then Pr{let y ← μ}[y = ρ] else 0) * W := by
+        rw [prEvent_eq_tsum_ite, ENNReal.tsum_mul_right, ENNReal.tsum_mul_left]
+    _ = ∑' ρ, Pr{let y ← μ}[y = ρ] * ((if R ρ then wv else 0) * W) :=
+        tsum_congr fun ρ ↦ by
+          by_cases h₁ : R ρ
+          · simp only [h₁, ↓reduceIte]
+            ring
+          · simp only [h₁, ↓reduceIte, mul_zero, zero_mul]
+
+/-- The union bound over a list. -/
+private theorem prEvent_exists_mem_list_le (mx : ProbComp γ) (L : List κ) (p : κ → γ → Prop)
+    {ε : ℝ≥0∞} (h : ∀ g ∈ L, Pr{let x ← mx}[p g x] ≤ ε) :
+    Pr{let x ← mx}[∃ g ∈ L, p g x] ≤ L.length * ε := by
+  induction L with
+  | nil =>
+    exact (prEvent_eq_zero_of_forall_not _ _ fun x ⟨_, hg, _⟩ ↦
+      absurd hg List.not_mem_nil).le.trans zero_le
+  | cons g L ih =>
+    calc Pr{let x ← mx}[∃ g' ∈ g :: L, p g' x]
+        = Pr{let x ← mx}[p g x ∨ ∃ g' ∈ L, p g' x] := prEvent_congr _ _ _ fun x ↦ by simp
+      _ ≤ Pr{let x ← mx}[p g x] + Pr{let x ← mx}[∃ g' ∈ L, p g' x] := prEvent_or_le _ _ _
+      _ ≤ ε + L.length * ε :=
+        add_le_add (h g List.mem_cons_self) (ih fun g' hg' ↦ h g' (List.mem_cons_of_mem _ hg'))
+      _ = (g :: L).length * ε := by
+        rw [List.length_cons]
+        push_cast
+        ring
+
+end Sums
+
+open Classical in
+/-- **The expected number of hits is at most the expected sum of the bounds.** If, given that the
+strategy reaches `q` after `τ`, a step hits with probability at most `w` of the step, then the
+expected number of steps that hit the secret is at most the expected sum of `w` over the
+steps. -/
+theorem tsum_runSum_le (μ : ProbComp Ω) (P : Ω → Free Q A α)
+    (env : (q : Q) → StateT σ ProbComp (A q))
+    (hit : Ω → Transcript Q A → (q : Q) → σ → A q → σ → Prop)
+    (w : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+    (hw : ∀ τ q s r s', Pr{let ρ ← μ}[(P ρ).Reaches τ q ∧ hit ρ τ q s r s'] ≤
+      w τ q s r s' * Pr{let ρ ← μ}[(P ρ).Reaches τ q])
+    (s : σ) :
+    ∑' ρ, Pr{let y ← μ}[y = ρ] *
+        (P ρ).runSum env (fun τ q s r s' ↦ if hit ρ τ q s r s' then 1 else 0) s ≤
+      ∑' ρ, Pr{let y ← μ}[y = ρ] * (P ρ).runSum env w s := by
+  simp only [runSum_eq_tsum]
+  rw [tsum_mul_tsum_comm, tsum_mul_tsum_comm]
+  refine tsum_le_tsum fun T ↦ tsum_le_tsum fun x ↦ ?_
+  simp only [runSumTerm_eq]
+  exact tsum_ite_le μ (fun ρ ↦ (P ρ).Reaches (Trace.transcript T) x.1)
+    (fun ρ ↦ hit ρ (Trace.transcript T) x.1 (Trace.finalState s T) x.2.1 x.2.2) _ _
+    (hw _ _ _ _ _)
+
 /-- **Unpredictability, with a potential.** Let `hit ρ τ q s r s'` say that the step of move `q`
 after the history `τ`, which took the environment from `s` to `s'` with the answer `r`, hits the
 secret `ρ`. Suppose that, given that the strategy reaches `q` after `τ`, the step hits with
@@ -822,7 +1052,18 @@ theorem prEvent_any_le_potential (μ : ProbComp Ω) (P : Ω → Free Q A α)
       w τ q s z.1 z.2 + Φ (τ ++ [⟨q, z.1⟩]) z.2 ≤ Φ τ s)
     (s : σ) :
     Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[y.1.Any (hit ρ) s] ≤ Φ [] s := by
-  sorry
+  classical
+  calc Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[y.1.Any (hit ρ) s]
+      = ∑' ρ, Pr{let y ← μ}[y = ρ] *
+          Pr{let y ← (P ρ).runTrace env s}[Trace.Any (hit ρ) s y.1] :=
+        prEvent_bind_eq_tsum_prEvent _ _
+    _ ≤ ∑' ρ, Pr{let y ← μ}[y = ρ] *
+          (P ρ).runSum env (fun τ q s r s' ↦ if hit ρ τ q s r s' then 1 else 0) s :=
+        tsum_le_tsum fun ρ ↦ mul_le_mul' le_rfl (prEvent_any_le_runSum env (hit ρ) (P ρ) s)
+    _ ≤ ∑' ρ, Pr{let y ← μ}[y = ρ] * (P ρ).runSum env w s := tsum_runSum_le μ P env hit w hw s
+    _ ≤ ∑' ρ, Pr{let y ← μ}[y = ρ] * Φ [] s :=
+        tsum_le_tsum fun ρ ↦ mul_le_mul' le_rfl (runSum_le_potential env w Φ hΦ (P ρ) s)
+    _ = Φ [] s := by rw [ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
 
 /-- **Unpredictability.** Let the environment make the guesses `guesses q s r s'` in the step of
 move `q` that takes it from `s` to `s'` with the answer `r`, and let `hit ρ τ q g` say that the
@@ -842,6 +1083,16 @@ theorem secret_unpredictable (μ : ProbComp Ω) (P : Ω → Free Q A α)
     (s : σ) :
     Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[
         y.1.Any (fun τ q s r s' ↦ ∃ g ∈ guesses q s r s', hit ρ τ q g) s] ≤ budget s * δ := by
-  sorry
+  refine prEvent_any_le_potential μ P env
+    (fun ρ τ q s r s' ↦ ∃ g ∈ guesses q s r s', hit ρ τ q g)
+    (fun _ q s r s' ↦ (guesses q s r s').length * δ) (fun _ s ↦ budget s * δ)
+    (fun τ q s r s' ↦ ?_) (fun τ q s z hz ↦ ?_) s
+  · refine le_trans (prEvent_mono _ _
+      (fun ρ ↦ ∃ g ∈ guesses q s r s', (P ρ).Reaches τ q ∧ hit ρ τ q g)
+      fun ρ ⟨h, g, hg, hh⟩ ↦ ⟨g, hg, h, hh⟩) ?_
+    rw [mul_assoc]
+    exact prEvent_exists_mem_list_le _ _ _ fun g _ ↦ hδ τ q g
+  · rw [← add_mul]
+    exact mul_le_mul' (by exact_mod_cast hbudget q s z hz) le_rfl
 
 end Common.Interactive
