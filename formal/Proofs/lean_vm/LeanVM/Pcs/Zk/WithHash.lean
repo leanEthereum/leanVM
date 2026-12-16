@@ -8,8 +8,8 @@ public import Common.MonadMorphism
 /-!
 # The honest prover of leanPCS with a hash of its own
 
-The statement's `Prover.commit` and `Prover.prove` hash with Keccak-256 over the permutation they are
-given. Here the Merkle hashing (the leaves and the nodes of every tree the prover builds, and
+The statement's `Prover.commit` and `Prover.prove` hash with Keccak-256 over the permutation they
+are given. Here the Merkle hashing (the leaves and the nodes of every tree the prover builds, and
 the leaves and the nodes the verifier's run inside `prove` hashes) is a call `H` of its own, beside
 the permutation `F`, which also computes the out-of-domain points and the claim's IV as Keccak-256
 over `F`, runs the duplex and grinds. With `H = keccak256With F` they are the statement's
@@ -133,7 +133,8 @@ def runFromWithHash (fuel : Nat) {A B : Type} :
       let rowTree := { tree with word := fun x ↦ (tree.word x).take row }
       pure (rest.map (· ++ rowTree.openingBytes row ps))
 
-/-- `Prover.commit` with the tree's digests `H`; the out-of-domain points are Keccak-256 over `F`. -/
+/-- `Prover.commit` with the tree's digests `H`; the out-of-domain points are Keccak-256 over
+`F`. -/
 def commitWithHash (shape : Shape) (words : Vector K (2 ^ shape.n))
     (randomness : LaneRandomness K) : M (Option (Committed shape)) :=
   match ladder shape.n shape.logInvRate with
