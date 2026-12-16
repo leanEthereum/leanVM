@@ -67,6 +67,13 @@ theorem weightedSum_mul_right {α : Type} (weights : List E) (items : List α) (
   rw [← List.sum_map_mul_right]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ (mul_assoc _ _ _).symm)
 
+theorem weightedSum_mul_left {α : Type} (weights : List E) (items : List α) (f : α → E)
+    (c : E) :
+    weightedSum weights items (fun item ↦ c * f item) = c * weightedSum weights items f := by
+  unfold weightedSum
+  rw [← List.sum_map_mul_left]
+  exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_left_comm _ _ _)
+
 theorem weightedSum_sum {α ι : Type} (weights : List E) (items : List α) (s : Finset ι)
     (f : ι → α → E) :
     weightedSum weights items (fun item ↦ ∑ i ∈ s, f i item) =
@@ -129,6 +136,25 @@ theorem sum_zipWith {α β : Type} (f : α → β → E) (a : α) (b : β) (l₁
       rw [List.zipWith_cons_cons, List.sum_cons, ih, List.length_cons, List.length_cons,
         Nat.succ_min_succ, Finset.sum_range_succ', add_comm]
       simp only [List.getD_cons_succ, List.getD_cons_zero]
+
+/-- `dot` as a sum over the indices of the shorter list. -/
+theorem dot_eq_sum_min (left right : List E) :
+    dot left right = ∑ j ∈ range (min left.length right.length), left.getD j 0 * right.getD j 0 := by
+  rw [dot, List.foldl_add_eq_add_sum, zero_add, sum_zipWith _ 0 0]
+
+/-- `dot` of the weights with the values of the items is the weighted sum. -/
+theorem dot_map_eq_weightedSum {α : Type} (weights : List E) (items : List α) (f : α → E) :
+    dot weights (items.map f) = weightedSum weights items f := by
+  unfold weightedSum
+  rw [dot, List.foldl_add_eq_add_sum, zero_add]
+  induction items generalizing weights with
+  | nil => cases weights <;> rfl
+  | cons item items ih =>
+    cases weights with
+    | nil => rfl
+    | cons weight weights =>
+      rw [List.map_cons, List.zipWith_cons_cons, List.sum_cons, ih, List.zip_cons_cons,
+        List.map_cons, List.sum_cons]
 
 theorem getD_map_mul_left (l : List E) (c : E) (j : ℕ) :
     (l.map (c * ·)).getD j 0 = c * l.getD j 0 := by

@@ -7,7 +7,9 @@ import LeanVM.Protocol.Whir.Sound.Weights
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The weight that the verifier's state denotes
@@ -82,12 +84,29 @@ structure Level.Switch (level next : Level) : Prop where
 theorem LadderFacts.switch {shape : Shape} {levels : List Level} (h : LadderFacts shape levels)
     {i : ℕ} {level next : Level} (hlevel : levels[i]? = some level)
     (hnext : levels[i + 1]? = some next) : level.Switch next := by
-  sorry
+  have hpair : (level, next) ∈ levels.zip levels.tail :=
+    List.mem_iff_getElem?.mpr ⟨i, List.getElem?_zip_eq_some.mpr
+      ⟨hlevel, by rw [List.getElem?_tail]; exact hnext⟩⟩
+  have hlt : i + 1 < levels.length := (List.getElem?_eq_some_iff.mp hnext).1
+  have hdrop : level ∈ levels.dropLast := List.mem_iff_getElem?.mpr ⟨i, by
+    rw [List.dropLast_eq_take, List.getElem?_take_of_lt (by omega)]
+    exact hlevel⟩
+  obtain ⟨hmain, hcarried⟩ := h.chain _ hpair
+  obtain ⟨-, hseed, hfit⟩ := h.before_last _ hdrop
+  exact ⟨by rw [← hmain]; exact Nat.add_comm _ _, hcarried, hseed, hfit⟩
 
 /-- Every level of a valid shape has a mask of six or two cells. -/
 theorem LadderFacts.maskOK {shape : Shape} {levels : List Level} (h : LadderFacts shape levels)
     {level : Level} (hlevel : level ∈ levels) : level.MaskOK := by
-  sorry
+  unfold Level.MaskOK
+  cases levels with
+  | nil => simp at hlevel
+  | cons first rest =>
+    rcases List.mem_cons.mp hlevel with rfl | hrest
+    · have := (h.first level (by simp)).2.2.1
+      omega
+    · have := (h.rest level hrest).2
+      omega
 
 /-! ## The weight of a lane -/
 
@@ -113,7 +132,74 @@ theorem Level.sum_eqKernel_mul_maskCell (level : Level) (hmask : level.MaskOK) (
     ∑ u ∈ range (2 ^ alphas.length), (eqKernel alphas).getD u 0 *
         level.maskCell (sumE (selectorPoint u alphas.length)) c =
       level.maskCell (sumE alphas) c := by
-  sorry
+  unfold Level.maskCell
+  split
+  · exact sum_eqKernel_mul_maskWeight _ _ _ hmask.2
+  · simp
+
+/-! ## Multiaffine weights -/
+
+/-- A weight that agrees with a multiaffine weight on the points of `n` coordinates is
+multiaffine. -/
+theorem isMultiaffine_congr {n : ℕ} {Φ Ψ : List E → E} (hΨ : IsMultiaffine n Ψ)
+    (h : ∀ l : List E, l.length = n → Φ l = Ψ l) : IsMultiaffine n Φ := by
+  intro l hl k hk X
+  rw [h _ (by rw [List.length_set]; exact hl), h _ (by rw [List.length_set]; exact hl),
+    h _ (by rw [List.length_set]; exact hl)]
+  exact hΨ l hl k hk X
+
+/-- Binding a suffix keeps a weight multiaffine. -/
+theorem isMultiaffine_append_right {m n : ℕ} {Φ : List E → E} (hΦ : IsMultiaffine (m + n) Φ)
+    (suffix : List E) (hsuffix : suffix.length = n) : IsMultiaffine m fun l ↦ Φ (l ++ suffix) := by
+  intro l hl k hk X
+  have h := hΦ (l ++ suffix) (by rw [List.length_append, hl, hsuffix]) k (by omega) X
+  rwa [List.set_append_left _ _ (by omega), List.set_append_left _ _ (by omega),
+    List.set_append_left _ _ (by omega)] at h
+
+/-- A sum of multiaffine weights over a list is multiaffine. -/
+theorem isMultiaffine_list_sum {α : Type} {n : ℕ} (l : List α) (F : α → List E → E)
+    (hF : ∀ a ∈ l, IsMultiaffine n (F a)) :
+    IsMultiaffine n fun x ↦ (l.map fun a ↦ F a x).sum := by
+  induction l with
+  | nil => exact IsMultiaffine.zero
+  | cons a l ih =>
+    exact (hF a List.mem_cons_self).add (ih fun b hb ↦ hF b (List.mem_cons_of_mem _ hb))
+
+/-- A weighted sum of multiaffine weights over the queries is multiaffine. -/
+theorem isMultiaffine_weightedSum {α : Type} {n : ℕ} (weights : List E) (items : List α)
+    (F : α → List E → E) (hF : ∀ item ∈ items, IsMultiaffine n (F item)) :
+    IsMultiaffine n fun l ↦ weightedSum weights items fun item ↦ F item l :=
+  isMultiaffine_list_sum (List.zip weights items) (fun pair l ↦ pair.1 * F pair.2 l)
+    fun pair hpair ↦ (hF pair.2 (List.of_mem_zip (a := pair.1) (b := pair.2) hpair).2).const_mul _
+
+/-- **A multiaffine weight at `α ++ x`** is the combination of its values at the cube points of
+the coordinates of `α`, with the coefficients `eq(α, u)`. -/
+theorem isMultiaffine_eq_sum_eqKernel : ∀ (alphas : List E) {n : ℕ} {Φ : List E → E},
+    IsMultiaffine (alphas.length + n) Φ → ∀ x : List E, x.length = n →
+    Φ (alphas ++ x) = ∑ u ∈ range (2 ^ alphas.length),
+      (eqKernel alphas).getD u 0 * Φ (boolPoint alphas.length u ++ x)
+  | [], n, Φ, _, x, _ => by simp [eqKernel]
+  | alpha :: alphas, n, Φ, hΦ, x, hx => by
+    have hΦ' : IsMultiaffine (alphas.length + n + 1) Φ := by
+      rw [List.length_cons, Nat.add_right_comm] at hΦ
+      exact hΦ
+    have hΦ'' : IsMultiaffine (1 + (alphas.length + n)) Φ := by
+      rw [Nat.add_comm]
+      exact hΦ'
+    have hbit : ∀ bit : E, Φ (bit :: (alphas ++ x)) = ∑ u ∈ range (2 ^ alphas.length),
+        (eqKernel alphas).getD u 0 * Φ (bit :: (boolPoint alphas.length u ++ x)) := fun bit ↦
+      isMultiaffine_eq_sum_eqKernel alphas (Φ := fun l ↦ Φ ([bit] ++ l)) (hΦ''.append [bit] rfl)
+        x hx
+    rw [List.cons_append, hΦ'.head (alphas ++ x) (by rw [List.length_append, hx]) alpha, hbit,
+      hbit, List.length_cons, pow_succ, mul_comm (2 ^ alphas.length) 2, Finset.sum_range_two_mul,
+      Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hu' := Finset.mem_range.mp hu
+    rw [getD_eqKernel_cons_two_mul alpha alphas hu',
+      getD_eqKernel_cons_two_mul_add_one alpha alphas hu', Complete.boolPoint_two_mul,
+      Complete.boolPoint_two_mul_add_one, List.cons_append, List.cons_append,
+      CharTwo.sub_eq_add]
+    ring
 
 /-! ## The denotation of a state -/
 
@@ -128,21 +214,26 @@ theorem foldl_glued_eq_mainWeightAt (s : WhirState) (tail : List E) :
     s.glued.foldl (fun weight glued ↦
       weight + glued.scalar * glued.weightAt ((s.alphas ++ tail).drop glued.foldStart)) 0 =
       s.mainWeightAt tail := by
-  sorry
+  rw [WhirState.mainWeightAt, List.foldl_add_eq_add_sum_map, zero_add]
+
+/-- **Entry `h` of the weight of the queries of the last code switch, at lane `u`**:
+`auxQueryWeight` at the cube point of `u`, on aux cell `h`, and zero if there was no code
+switch. -/
+def WhirState.auxQueryAt (s : WhirState) (fold u h : ℕ) : E :=
+  match s.auxQueryWeight with
+  | some weight => (weight (boolPoint fold u) (eqKernel (boolPoint fold u))).getD h 0
+  | none => 0
 
 /-- **The weight on the message of `level` that a state denotes before the rounds of `level`**.
 Entry `t < 2^(ℓ_i + d_i)` is a main cell and weighs the glued claims at its cube point. Entry
 `2^(ℓ_i + d_i) + k` is carried cell `k = h 2^(ℓ_i) + u`, aux cell `h` of lane `u`: it weighs
-`auxWeight[k]`, plus entry `h` of `auxQueryWeight` at the cube point of `u`. -/
+`auxWeight[k]`, plus entry `h` of `auxQueryWeight` at the cube point of `u` (`auxQueryAt`). -/
 def WhirState.denote (s : WhirState) (level : Level) (t : ℕ) : E :=
   if t < 2 ^ (level.fold + level.mainVars) then
     s.mainWeightAt (boolPoint (level.fold + level.mainVars) t)
   else
     let k := t - 2 ^ (level.fold + level.mainVars)
-    let lane := boolPoint level.fold (k % 2 ^ level.fold)
-    s.auxWeight.getD k 0 + match s.auxQueryWeight with
-      | some weight => (weight lane (eqKernel lane)).getD (k / 2 ^ level.fold) 0
-      | none => 0
+    s.auxWeight.getD k 0 + s.auxQueryAt level.fold (k % 2 ^ level.fold) (k / 2 ^ level.fold)
 
 /-- **The weight on the folded lane `F` that a state denotes after the rounds of `level`**: cell
 `c < 2^(d_i)` weighs the glued claims at its cube point, and cell `2^(d_i) + k` weighs
@@ -169,8 +260,7 @@ structure WhirState.Before (n : ℕ) (level : Level) (s : WhirState) : Prop wher
   auxQuery_fold : ∀ weight, s.auxQueryWeight = some weight → ∀ alphas : List E,
     alphas.length = level.fold → ∀ h < level.auxLen,
       (weight alphas (eqKernel alphas)).getD h 0 = ∑ u ∈ range (2 ^ level.fold),
-        (eqKernel alphas).getD u 0 *
-          (weight (boolPoint level.fold u) (eqKernel (boolPoint level.fold u))).getD h 0
+        (eqKernel alphas).getD u 0 * s.auxQueryAt level.fold u h
 
 /-- **A state after the rounds of `level`**, on `n` variables: the glued claims are multiaffine,
 `d_i` variables are left, and `auxWeight` covers the cells `[r̄ | s̄ | v̄]` of `F`. -/
@@ -180,10 +270,58 @@ structure WhirState.After (n : ℕ) (level : Level) (s : WhirState) : Prop where
   length_auxWeight : s.auxWeight.length = level.seedMaskAuxLen
   auxQuery : s.auxQueryWeight = none
 
+/-- A glued claim reads the fold challenges since its `foldStart`, then the point. -/
+private theorem isMultiaffine_glued {n : ℕ} {s : WhirState} (hs : s.GluedOK n)
+    (hle : s.alphas.length ≤ n) {glued : GluedClaim} (hglued : glued ∈ s.glued) :
+    (∀ x : List E, glued.weightAt ((s.alphas ++ x).drop glued.foldStart) =
+      glued.weightAt (s.alphas.drop glued.foldStart ++ x)) ∧
+    IsMultiaffine (n - s.alphas.length)
+      fun x ↦ glued.weightAt (s.alphas.drop glued.foldStart ++ x) := by
+  obtain ⟨hstart, hweight⟩ := hs glued hglued
+  refine ⟨fun x ↦ by rw [List.drop_append_of_le_length hstart], ?_⟩
+  refine IsMultiaffine.append (m := (s.alphas.drop glued.foldStart).length) ?_ _ rfl
+  rw [List.length_drop, show s.alphas.length - glued.foldStart + (n - s.alphas.length) =
+    n - glued.foldStart by omega]
+  exact hweight
+
 /-- The weight of the glued claims is multiaffine in the variables left. -/
-theorem WhirState.isMultiaffine_mainWeightAt {n : ℕ} {s : WhirState} (hs : s.GluedOK n) :
-    IsMultiaffine (n - s.alphas.length) s.mainWeightAt := by
-  sorry
+theorem WhirState.isMultiaffine_mainWeightAt {n : ℕ} {s : WhirState} (hs : s.GluedOK n)
+    (hle : s.alphas.length ≤ n) : IsMultiaffine (n - s.alphas.length) s.mainWeightAt := by
+  refine isMultiaffine_congr (isMultiaffine_list_sum s.glued
+    (fun glued x ↦ glued.scalar * glued.weightAt (s.alphas.drop glued.foldStart ++ x))
+    fun glued hglued ↦ (isMultiaffine_glued hs hle hglued).2.const_mul _) fun x _ ↦ ?_
+  refine congrArg List.sum (List.map_congr_left fun glued hglued ↦ ?_)
+  rw [(isMultiaffine_glued hs hle hglued).1]
+
+/-- **The weight of the glued claims at `α ++ x`** is the combination of its values at the cube
+points of the coordinates of `α`, with the coefficients `eq(α, u)`. -/
+theorem WhirState.mainWeightAt_append {n : ℕ} {s : WhirState} (hs : s.GluedOK n)
+    (alphas x : List E) (hn : s.alphas.length + (alphas.length + x.length) = n) :
+    s.mainWeightAt (alphas ++ x) = ∑ u ∈ range (2 ^ alphas.length),
+      (eqKernel alphas).getD u 0 * s.mainWeightAt (boolPoint alphas.length u ++ x) :=
+  isMultiaffine_eq_sum_eqKernel alphas
+    (by rw [show alphas.length + x.length = n - s.alphas.length by omega]
+        exact s.isMultiaffine_mainWeightAt hs (by omega)) x rfl
+
+theorem WhirState.denote_main (s : WhirState) (level : Level) {t : ℕ}
+    (ht : t < 2 ^ (level.fold + level.mainVars)) :
+    s.denote level t = s.mainWeightAt (boolPoint (level.fold + level.mainVars) t) := by
+  rw [WhirState.denote, ite_eq_left ht]
+
+theorem WhirState.denote_carried (s : WhirState) (level : Level) (k : ℕ) :
+    s.denote level (2 ^ (level.fold + level.mainVars) + k) =
+      s.auxWeight.getD k 0 + s.auxQueryAt level.fold (k % 2 ^ level.fold) (k / 2 ^ level.fold) := by
+  rw [WhirState.denote, ite_eq_right (by omega)]
+  simp only [Nat.add_sub_cancel_left]
+
+theorem WhirState.denoteFolded_main (s : WhirState) (level : Level) {c : ℕ}
+    (hc : c < 2 ^ level.mainVars) :
+    s.denoteFolded level c = s.mainWeightAt (boolPoint level.mainVars c) := by
+  rw [WhirState.denoteFolded, ite_eq_left hc]
+
+theorem WhirState.denoteFolded_carried (s : WhirState) (level : Level) (k : ℕ) :
+    s.denoteFolded level (2 ^ level.mainVars + k) = s.auxWeight.getD k 0 := by
+  rw [WhirState.denoteFolded, ite_eq_right (by omega), Nat.add_sub_cancel_left]
 
 /-! ## Level `0` -/
 
@@ -200,10 +338,36 @@ def inputState (claims : List (List E × E)) (epsilon : E) : WhirState :=
 theorem verifyWhir_eq (levels : List Level) (claims : List (List E × E)) :
     verifyWhir levels claims = whirLevels 0 levels (inputState claims) := rfl
 
+/-- A property of every `zipWith` of two lists holds of its entries. -/
+private theorem forall_mem_zipWith {α β γ : Type} (G : α → β → γ) (P : γ → Prop) :
+    ∀ (l₁ : List α) (l₂ : List β), (∀ a, ∀ b ∈ l₂, P (G a b)) → ∀ c ∈ List.zipWith G l₁ l₂, P c
+  | [], _, _, c, hc => by simp at hc
+  | _ :: _, [], _, c, hc => by simp at hc
+  | a :: l₁, b :: l₂, h, c, hc => by
+    rw [List.zipWith_cons_cons, List.mem_cons] at hc
+    rcases hc with rfl | hc
+    · exact h a b List.mem_cons_self
+    · exact forall_mem_zipWith G P l₁ l₂ (fun a b hb ↦ h a b (List.mem_cons_of_mem _ hb)) c hc
+
+/-- The sum of a function over a `zipWith` of the weights and the items is a weighted sum. -/
+private theorem sum_map_zipWith {α β : Type} (G : E → α → β) (H : β → E) (F : α → E) :
+    ∀ (weights : List E) (items : List α),
+      (∀ weight, ∀ item ∈ items, H (G weight item) = weight * F item) →
+      ((List.zipWith G weights items).map H).sum = weightedSum weights items F
+  | [], _, _ => by simp [weightedSum]
+  | _ :: _, [], _ => by simp [weightedSum]
+  | weight :: weights, item :: items, h => by
+    rw [List.zipWith_cons_cons, List.map_cons, List.sum_cons, h weight item List.mem_cons_self,
+      sum_map_zipWith G H F weights items fun w i hi ↦ h w i (List.mem_cons_of_mem _ hi)]
+    rfl
+
 theorem inputState_before {n : ℕ} {level : Level} (claims : List (List E × E)) (epsilon : E)
     (hclaims : ∀ claim ∈ claims, claim.1.length = n) (hvars : level.fold + level.mainVars = n)
     (haux : level.auxLen = 0) : (inputState claims epsilon).Before n level := by
-  sorry
+  refine ⟨?_, by rw [hvars]; exact Nat.zero_add n, by rw [haux, Nat.zero_mul]; rfl, nofun, nofun⟩
+  refine forall_mem_zipWith _ _ _ _ fun scalar claim hclaim ↦ ⟨le_rfl, ?_⟩
+  rw [← hclaims claim hclaim]
+  exact Sound.isMultiaffine_eqEval claim.1
 
 /-- **The weight of level `0`**: word `t` weighs `Σ_j ε^j eq(point_j, t)`. -/
 theorem denote_inputState {n : ℕ} {level : Level} (claims : List (List E × E)) (epsilon : E)
@@ -213,7 +377,14 @@ theorem denote_inputState {n : ℕ} {level : Level} (claims : List (List E × E)
       if t < 2 ^ n then
         weightedSum (powers epsilon claims.length) claims fun claim ↦ (eqKernel claim.1).getD t 0
       else 0 := by
-  sorry
+  by_cases ht : t < 2 ^ n
+  · rw [ite_eq_left ht, WhirState.denote_main _ _ (by rw [hvars]; exact ht), hvars]
+    refine sum_map_zipWith _ _ _ _ _ fun scalar claim hclaim ↦ ?_
+    rw [Complete.getD_eqKernel _ _ (by rw [hclaims claim hclaim]; exact ht), hclaims claim hclaim,
+      Complete.eqEval_comm]
+    rfl
+  · rw [ite_eq_right ht, WhirState.denote, ite_eq_right (by rw [hvars]; exact ht)]
+    simp [inputState, WhirState.auxQueryAt]
 
 /-- **The weight of level `0` against the words** is the batch of the values of their
 multilinear extension at the points of the claims. -/
@@ -223,15 +394,48 @@ theorem sum_denote_inputState {n : ℕ} {level : Level} (claims : List (List E �
     ∑ t ∈ range (2 ^ n), (inputState claims epsilon).denote level t * words.getD t 0 =
       weightedSum (powers epsilon claims.length) claims fun claim ↦
         multilinearEval words claim.1 := by
-  sorry
+  have hterm : ∀ t ∈ range (2 ^ n), (inputState claims epsilon).denote level t * words.getD t 0 =
+      weightedSum (powers epsilon claims.length) claims fun claim ↦
+        (eqKernel claim.1).getD t 0 * words.getD t 0 := fun t ht ↦ by
+    rw [denote_inputState claims epsilon hclaims hvars, ite_eq_left (Finset.mem_range.mp ht),
+      weightedSum_mul_right]
+  rw [Finset.sum_congr rfl hterm, ← weightedSum_sum]
+  refine weightedSum_congr _ _ fun claim hclaim ↦ ?_
+  rw [Complete.multilinearEval_eq_sum n words claim.1 hwords (hclaims claim hclaim)]
+  refine Finset.sum_congr rfl fun t ht ↦ ?_
+  rw [Complete.getD_eqKernel _ _ (by rw [hclaims claim hclaim]; exact Finset.mem_range.mp ht),
+    hclaims claim hclaim, mul_comm]
 
 /-- The claim of level `0` is the batch of the values of the claims. -/
 theorem claim_inputState (claims : List (List E × E)) (epsilon : E) :
     (inputState claims epsilon).claim =
-      weightedSum (powers epsilon claims.length) claims fun claim ↦ claim.2 := by
-  sorry
+      weightedSum (powers epsilon claims.length) claims fun claim ↦ claim.2 :=
+  dot_map_eq_weightedSum _ _ _
 
 /-! ## The rounds -/
+
+/-- **The weight of the queries of the last code switch on the aux cells, folded at `α`**, and
+zero if there was no code switch. -/
+def WhirState.foldedQueryWeight (s : WhirState) (level : Level) (alphas : List E) : List E :=
+  match s.auxQueryWeight with
+  | some auxQueryWeight => auxQueryWeight alphas (eqKernel alphas)
+  | none => List.replicate level.auxLen 0
+
+/-- The folded weight of the queries covers the aux cells, and its entry `h` is the combination of
+the entries of the lanes with the coefficients `eq(α, u)`. -/
+private theorem foldedQueryWeight_spec {n : ℕ} {level : Level} {s : WhirState}
+    (hs : s.Before n level) {alphas : List E} (halphas : alphas.length = level.fold) :
+    (s.foldedQueryWeight level alphas).length = level.auxLen ∧ ∀ h < level.auxLen,
+      (s.foldedQueryWeight level alphas).getD h 0 = ∑ u ∈ range (2 ^ level.fold),
+        (eqKernel alphas).getD u 0 * s.auxQueryAt level.fold u h := by
+  unfold WhirState.foldedQueryWeight
+  rcases hquery : s.auxQueryWeight with _ | weight
+  · refine ⟨List.length_replicate .., fun h hh ↦ ?_⟩
+    have hzero : ∀ u h, s.auxQueryAt level.fold u h = 0 := fun u h ↦ by
+      rw [WhirState.auxQueryAt, hquery]
+    simp [hzero, hh]
+  · exact ⟨hs.length_auxQuery weight hquery alphas halphas,
+      hs.auxQuery_fold weight hquery alphas halphas⟩
 
 /-- **The state after the rounds of `level`** from the state `s` before them, with the batching
 challenge `ε`, the fold challenges `α` and the claim that the sumcheck leaves. -/
@@ -241,10 +445,7 @@ def roundsState (level : Level) (s : WhirState) (epsilon : E) (alphas : List E) 
   let eqs := eqKernel alphas
   let carried := (List.range level.auxLen).map fun h ↦
     dot eqs ((s.auxWeight.drop (h * lanes)).take lanes)
-  let foldedQueryWeight := match s.auxQueryWeight with
-    | some auxQueryWeight => auxQueryWeight alphas eqs
-    | none => List.replicate level.auxLen 0
-  let aux := List.zipWith (· + ·) carried foldedQueryWeight
+  let aux := List.zipWith (· + ·) carried (s.foldedQueryWeight level alphas)
   { claim := claim
     alphas := s.alphas ++ alphas
     glued := s.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }
@@ -263,7 +464,55 @@ theorem sumcheckRounds_eq (level : Level) (stateOf : E → WhirState) :
 theorem roundsState_after {n : ℕ} {level : Level} {s : WhirState} (hs : s.Before n level)
     (hmask : level.MaskOK) (epsilon : E) {alphas : List E} (halphas : alphas.length = level.fold)
     (claim : E) : (roundsState level s epsilon alphas claim).After n level := by
-  sorry
+  refine ⟨fun glued hglued ↦ ?_, ?_, ?_, rfl⟩
+  · obtain ⟨old, hold, rfl⟩ := List.mem_map.mp hglued
+    obtain ⟨hstart, hweight⟩ := hs.glued old hold
+    exact ⟨le_trans hstart (by simp [roundsState]), hweight⟩
+  · have := hs.vars
+    simp only [roundsState, List.length_append]
+    omega
+  · have hquery := (foldedQueryWeight_spec hs halphas).1
+    have hmaskLen := length_maskWeight level.maskLen (sumE alphas) hmask.2
+    have := hmask.1
+    simp only [roundsState, List.length_append, List.length_replicate, List.length_map,
+      List.length_zipWith, List.length_range, hquery, hmaskLen, Level.seedMaskAuxLen,
+      Level.seedMaskLen]
+    omega
+
+/-- The weight of the glued claims after the rounds: `ε` times the weight before, at `α`. -/
+theorem mainWeightAt_roundsState (level : Level) (s : WhirState) (epsilon : E) (alphas : List E)
+    (claim : E) (x : List E) :
+    (roundsState level s epsilon alphas claim).mainWeightAt x =
+      epsilon * s.mainWeightAt (alphas ++ x) := by
+  change ((s.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }).map
+    fun glued ↦ glued.scalar * glued.weightAt (((s.alphas ++ alphas) ++ x).drop glued.foldStart)).sum
+    = epsilon * (s.glued.map fun glued ↦
+      glued.scalar * glued.weightAt ((s.alphas ++ (alphas ++ x)).drop glued.foldStart)).sum
+  rw [List.map_map, ← List.sum_map_mul_left, List.append_assoc]
+  exact congrArg List.sum (List.map_congr_left fun glued _ ↦ mul_assoc _ _ _)
+
+/-- The lane weight of a main cell. -/
+theorem Level.laneWeight_main (level : Level) (W : ℕ → E) (u : ℕ) {c : ℕ}
+    (hc : c < 2 ^ level.mainVars) : level.laneWeight W u c = W (c * 2 ^ level.fold + u) := by
+  rw [Level.laneWeight, ite_eq_left hc, Level.messageIndex]
+
+/-- The lane weight of a seed or mask cell is zero. -/
+theorem Level.laneWeight_seedMask (level : Level) (W : ℕ → E) (u : ℕ) {j : ℕ}
+    (hj : j < level.seedMaskLen) : level.laneWeight W u (2 ^ level.mainVars + j) = 0 := by
+  rw [Level.laneWeight, ite_eq_right (by omega), ite_eq_left (by omega)]
+
+/-- The lane weight of aux cell `h` of lane `u`: the weight of carried cell `h 2^ℓ + u`. -/
+theorem Level.laneWeight_aux (level : Level) (W : ℕ → E) (u h : ℕ) :
+    level.laneWeight W u (2 ^ level.mainVars + level.seedMaskLen + h) =
+      W (2 ^ (level.fold + level.mainVars) + (h * 2 ^ level.fold + u)) := by
+  have hrow : 2 ^ level.mainVars + level.seedMaskLen + h - level.seedMaskLen =
+      2 ^ level.mainVars + h := by
+    have := Nat.two_pow_pos level.mainVars
+    omega
+  rw [Level.laneWeight, ite_eq_right (by omega), ite_eq_right (by omega), Level.messageIndex,
+    hrow, pow_add]
+  congr 1
+  ring
 
 /-- **The weight after the rounds** (ZOOK eq. (12)): cell `c` of `F` weighs `ε` times the weights
 of cell `c` of the lanes combined with the coefficients `eq(α, u)`, plus the mask weight
@@ -275,7 +524,93 @@ theorem denoteFolded_roundsState {n : ℕ} {level : Level} {s : WhirState} (hs :
       epsilon * ∑ u ∈ range (2 ^ level.fold),
         (eqKernel alphas).getD u 0 * level.laneWeight (s.denote level) u c +
       level.maskCell (sumE alphas) c := by
-  sorry
+  have hpos : 0 < 2 ^ level.fold := by positivity
+  have hmaskLen : (maskWeight level.maskLen (sumE alphas)).length = level.maskLen := by
+    rw [length_maskWeight _ _ hmask.2]
+    have := hmask.1
+    omega
+  by_cases hmain : c < 2 ^ level.mainVars
+  · -- A main cell: the glued claims at `α`, then the cube point of the cell.
+    rw [WhirState.denoteFolded_main _ _ hmain, mainWeightAt_roundsState,
+      s.mainWeightAt_append hs.glued alphas _ (by
+        rw [Complete.length_boolPoint, halphas]; exact hs.vars), halphas,
+      Level.maskCell, ite_eq_right (by unfold Level.seedLen; omega), add_zero]
+    congr 1
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hu' := Finset.mem_range.mp hu
+    have hcell : c * 2 ^ level.fold + u < 2 ^ (level.fold + level.mainVars) := by
+      rw [pow_add, Nat.add_comm, Nat.mul_comm c]
+      exact Complete.add_mul_lt hu' hmain
+    rw [level.laneWeight_main _ u hmain, s.denote_main level hcell,
+      show c * 2 ^ level.fold + u = u + 2 ^ level.fold * c by ring,
+      Complete.boolPoint_add _ _ _ _ hu']
+  · obtain ⟨j, rfl⟩ : ∃ j, c = 2 ^ level.mainVars + j := ⟨c - 2 ^ level.mainVars, by omega⟩
+    have hj : j < level.seedLen + level.maskLen + level.auxLen := by
+      unfold Level.laneLen Level.seedMaskAuxLen Level.seedMaskLen at hc
+      omega
+    rw [WhirState.denoteFolded_carried]
+    change (List.replicate level.seedLen 0 ++ maskWeight level.maskLen (sumE alphas) ++
+      (List.zipWith (· + ·) ((List.range level.auxLen).map fun h ↦
+        dot (eqKernel alphas) ((s.auxWeight.drop (h * 2 ^ level.fold)).take (2 ^ level.fold)))
+        (s.foldedQueryWeight level alphas)).map (epsilon * ·)).getD j 0 = _
+    by_cases hseedMask : j < level.seedMaskLen
+    · -- A seed or mask cell: no lane weight, and the mask weight on a mask cell.
+      have hzero : ∀ u ∈ range (2 ^ level.fold), (eqKernel alphas).getD u 0 *
+          level.laneWeight (s.denote level) u (2 ^ level.mainVars + j) = 0 := fun u _ ↦ by
+        rw [level.laneWeight_seedMask _ u hseedMask, mul_zero]
+      rw [Finset.sum_congr rfl hzero, Finset.sum_const_zero, mul_zero, zero_add, Level.maskCell,
+        List.getD_append _ _ _ _ (by
+          rw [List.length_append, List.length_replicate, hmaskLen]; exact hseedMask)]
+      by_cases hseed : j < level.seedLen
+      · rw [List.getD_append _ _ _ _ (by rw [List.length_replicate]; exact hseed),
+          ite_eq_right (by omega)]
+        simp [hseed]
+      · rw [List.getD_append_right _ _ _ _ (by rw [List.length_replicate]; omega),
+          List.length_replicate, ite_eq_left (by omega)]
+        congr 1
+        omega
+    · -- An aux cell: the carried weight and the weight of the queries, both folded.
+      obtain ⟨h, rfl⟩ : ∃ h, j = level.seedMaskLen + h := ⟨j - level.seedMaskLen, by omega⟩
+      have hh : h < level.auxLen := by
+        unfold Level.seedMaskLen at hj
+        omega
+      obtain ⟨hqueryLen, hquery⟩ := foldedQueryWeight_spec hs halphas
+      have hblock : ((s.auxWeight.drop (h * 2 ^ level.fold)).take (2 ^ level.fold)).length =
+          2 ^ level.fold := by
+        have hrow : h * 2 ^ level.fold + 2 ^ level.fold ≤ level.auxLen * 2 ^ level.fold := by
+          rw [← Nat.succ_mul]
+          exact Nat.mul_le_mul_right _ hh
+        rw [List.length_take, List.length_drop, hs.length_auxWeight]
+        omega
+      have hcarried : dot (eqKernel alphas)
+          ((s.auxWeight.drop (h * 2 ^ level.fold)).take (2 ^ level.fold)) =
+          ∑ u ∈ range (2 ^ level.fold),
+            (eqKernel alphas).getD u 0 * s.auxWeight.getD (h * 2 ^ level.fold + u) 0 := by
+        rw [Complete.dot_eq_sum _ _ (by rw [eqKernel_length, halphas, hblock]), eqKernel_length,
+          halphas]
+        refine Finset.sum_congr rfl fun u hu ↦ ?_
+        congr 1
+        rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (Finset.mem_range.mp hu),
+          List.getElem?_drop, ← List.getD_eq_getElem?_getD]
+      have hmaskZero : level.maskCell (sumE alphas)
+          (2 ^ level.mainVars + (level.seedMaskLen + h)) = 0 := by
+        rw [Level.maskCell, ite_eq_left (by unfold Level.seedMaskLen; omega)]
+        exact List.getD_eq_default _ _ (by rw [hmaskLen]; unfold Level.seedMaskLen; omega)
+      rw [hmaskZero, add_zero, List.getD_append_right _ _ _ _ (by
+          rw [List.length_append, List.length_replicate, hmaskLen]; unfold Level.seedMaskLen; omega),
+        List.length_append, List.length_replicate, hmaskLen,
+        show level.seedMaskLen + h - (level.seedLen + level.maskLen) = h by
+          unfold Level.seedMaskLen; omega,
+        getD_map_mul_left, getD_zipWith_add _ _ (by simpa using hh) (by rw [hqueryLen]; exact hh),
+        getD_map_range _ hh, hcarried, hquery h hh, ← Finset.sum_add_distrib]
+      congr 1
+      refine Finset.sum_congr rfl fun u hu ↦ ?_
+      have hu' := Finset.mem_range.mp hu
+      have hmod : (h * 2 ^ level.fold + u) % 2 ^ level.fold = u := by
+        rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hu']
+      have hdiv : (h * 2 ^ level.fold + u) / 2 ^ level.fold = h := by
+        rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hu', Nat.zero_add]
+      rw [← Nat.add_assoc, level.laneWeight_aux, s.denote_carried, hmod, hdiv, mul_add]
 
 /-- **The weight after the rounds as the fold of the lane weights with their masks**: the weight
 `ε W_u + sl_U(u, m)` of lane `u`, combined with the coefficients `eq(α, u)`. -/
@@ -286,7 +621,10 @@ theorem denoteFolded_roundsState_eq_fold {n : ℕ} {level : Level} {s : WhirStat
       ∑ u ∈ range (2 ^ level.fold), (eqKernel alphas).getD u 0 *
         (epsilon * level.laneWeight (s.denote level) u c +
           level.maskCell (sumE (selectorPoint u level.fold)) c) := by
-  sorry
+  rw [denoteFolded_roundsState hs hmask epsilon halphas claim hc,
+    ← level.sum_eqKernel_mul_maskCell hmask alphas c, halphas, Finset.mul_sum,
+    ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun u _ ↦ by ring
 
 /-! ## The code switch -/
 
