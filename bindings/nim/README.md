@@ -4,7 +4,7 @@ Nim bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their agg
 
 ## Install
 
-Needs Nim 2.2.12+. In your `.nimble`:
+Needs Nim 2.4.4+. In your `.nimble`:
 
 <!-- x-release-please-start-version -->
 ```nim
