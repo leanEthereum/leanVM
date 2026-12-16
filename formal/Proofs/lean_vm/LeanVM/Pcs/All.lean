@@ -86,6 +86,7 @@ public import LeanVM.Pcs.Zk.Steps.MerkleRel
 public import LeanVM.Pcs.Zk.Steps.MerkleUntilBad
 public import LeanVM.Pcs.Zk.Steps.MerkleWalk
 public import LeanVM.Pcs.Zk.Steps.Padding
+public import LeanVM.Pcs.Zk.Steps.RomRun
 public import LeanVM.Pcs.Zk.Steps.Shift
 public import LeanVM.Pcs.Zk.Steps.TrimBad
 public import LeanVM.Pcs.Zk.Steps.TrimCalls

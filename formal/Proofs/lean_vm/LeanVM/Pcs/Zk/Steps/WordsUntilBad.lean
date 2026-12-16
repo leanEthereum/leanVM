@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Simulator
 public import LeanVM.Pcs.Zk.Steps.FixedAnswer
+public import LeanVM.Pcs.Zk.Steps.RomRun
 
 /-!
 # The words' step, until a bad history
@@ -45,10 +46,6 @@ open Common.Interactive (FixedAnswerEquiv)
 open scoped ENNReal
 
 /-! ## The random-oracle run as a monad morphism -/
-
-/-- The state of the random-oracle run: the indifferentiability simulator's, and the cache of the
-two random oracles. -/
-abbrev RomState : Type := RomSim × RomCache
 
 /-- **The random-oracle run of a computation of the Merkle-lazy game**, from a state. -/
 noncomputable def romRun {α : Type} (x : OracleComp LSpec α) : StateT RomState ProbComp α :=

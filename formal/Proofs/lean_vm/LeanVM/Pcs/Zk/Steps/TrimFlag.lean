@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Zk.Hybrids
+public import LeanVM.Pcs.Zk.Steps.RomRun
 public import LeanVM.Protocol.Compile.Rom.Encoding
 public import Common.Prob
 import Common.Keccak
@@ -31,10 +31,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The run with one state -/
-
-/-- The state of the Merkle-lazy world: the simulator's, and the cache of the two random
-oracles. -/
-abbrev RomState : Type := RomSim × RomCache
 
 /-- **The Merkle-lazy game's oracles with one state**: `lazyImpl plainBase`, its two states
 paired. -/
