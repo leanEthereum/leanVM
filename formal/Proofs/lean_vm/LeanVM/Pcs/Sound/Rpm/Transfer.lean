@@ -32,8 +32,6 @@ The bound: the engine's failure term `N (N + 1) / 2^255` at `N = Q + 11818` and 
 
 @[expose] public section
 
-set_option warningAsError false -- TEMP while statements carry sorry
-
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -86,7 +84,7 @@ noncomputable def openRom (logInvRate : Nat) (x : CommitmentAndOpeningDet × Per
     ((simulateQ logRel (twoPhaseRest logInvRate x)).run x.2)).run' σ)).run c >>= fun p ↦
       (simulateQ HFS.romImpl (postG pcsV p.1)).run' p.2
 
-theorem twoPhase_eq (logInvRate : Nat) (A : ExtractionAdversaryDet) :
+theorem twoPhase_eq_rest (logInvRate : Nat) (A : ExtractionAdversaryDet) :
     twoPhase logInvRate A = (simulateQ recordPerm A).run [] >>= twoPhaseRest logInvRate := rfl
 
 /-- Recording a transcript inside the transfer's recording records the same transcript. -/
@@ -106,7 +104,7 @@ theorem logRel_recordPerm {α : Type} (A : OracleComp PermSpec α) :
 theorem advRG_twoPhase (logInvRate : Nat) (A : ExtractionAdversaryDet) :
     advRG (twoPhase logInvRate A) =
       advRG A >>= fun p ↦ (simulateQ logRel (twoPhaseRest logInvRate p)).run p.2 := by
-  rw [advRG, twoPhase_eq, simulateQ_bind, StateT.run_bind, logRel_recordPerm, bind_map_left]
+  rw [advRG, twoPhase_eq_rest, simulateQ_bind, StateT.run_bind, logRel_recordPerm, bind_map_left]
   rfl
 
 /-- **The random-oracle game of `twoPhase`** is its commit phase, then the rest. -/

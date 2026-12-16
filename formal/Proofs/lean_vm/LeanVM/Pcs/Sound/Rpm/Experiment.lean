@@ -190,7 +190,8 @@ theorem extractionBound_nonneg (Q : Nat) : 0 ≤ extractionBound Q := by
 statement's. -/
 theorem extraction_iff_vcv (extractor : CommitmentExtractor) :
     Extraction extractor ↔
-      ExtractionVcv fun shape commitment log ↦ extractor shape commitment (transcriptOfVcv log) := by
+      ExtractionVcv fun shape commitment log ↦
+        extractor shape commitment (transcriptOfVcv log) := by
   refine forall_congr' fun logInvRate ↦ ?_
   rw [← forall_toVcv]
   refine forall_congr' fun adversary ↦ forall_congr' fun Q ↦ ?_
