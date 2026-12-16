@@ -105,6 +105,7 @@ theorem pcsCodes_level (hi : i < (pcsLevels shape).length) :
 
 /-! ## What the check gives -/
 
+/-- What `chainOK` checks of its level `j`. -/
 theorem chainOK_at : ∀ (j : ℕ) {b : ℕ} {levels : List Level} {cs : List PcsCert},
     chainOK b levels cs = true → j < levels.length →
       levelOK (if j = 0 then b else 1) (levels.getD j junkLevel) (cs.getD j junkCert) = true ∧
@@ -129,6 +130,7 @@ theorem chainOK_at : ∀ (j : ℕ) {b : ℕ} {levels : List Level} {cs : List Pc
   | _, _, _ :: _ :: _, [], h, _ => by simp [chainOK] at h
   | _, _, _ :: _ :: _, [_], h, _ => by simp [chainOK] at h
 
+/-- What `pcsShapeOK` checks of a valid shape. -/
 theorem shape_facts (h : shape.Valid) :
     chainOK 3 (pcsLevels shape) (pcsCertsOf shape.n shape.logInvRate) = true ∧
       (pcsCodes shape 0).L * ((pcsCodes shape 0).L - 1) / 2 * (shape.n + 1) ≤ tauNum ∧
@@ -143,6 +145,7 @@ theorem shape_facts (h : shape.Valid) :
     have h0 : (pcsCodes shape 0).cert = c := by simp [pcsCodes, hc]
     exact ⟨h1, by simpa only [PcsCode.L, h0] using h2, by simpa only [PcsCode.L, h0] using h3⟩
 
+/-- What the check gives of level `i`'s code. -/
 theorem codes_ok (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
     levelOK (if i = 0 then 3 else 1) (pcsCodes shape i).level (pcsCodes shape i).cert = true ∧
       (i + 1 < (pcsLevels shape).length → nextOK (pcsCodes shape i).level (pcsCodes shape i).cert
@@ -151,6 +154,7 @@ theorem codes_ok (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
         lastOK (pcsCodes shape i).level (pcsCodes shape i).cert = true) :=
   chainOK_at i (shape_facts h).1 hi
 
+/-- Level `i`'s own checks. -/
 theorem level_facts (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
     (pcsCodes shape i).D = (pcsCodes shape i).level.laneLen - 1 ∧
       (pcsCodes shape i).cert.logN = (pcsCodes shape i).level.logDomain ∧
@@ -214,6 +218,7 @@ theorem foldExact (h : shape.Valid) (hi : i < (pcsLevels shape).length)
 
 /-! ## The errors -/
 
+/-- `2^m 2^-m = 1`. -/
 theorem inv_two_pow_cancel (m : ℕ) : (2 : ℝ≥0∞) ^ m * 2⁻¹ ^ m = 1 := by
   rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
 
@@ -228,6 +233,7 @@ theorem natMul_le {X c b k : ℕ} (h : X * 2 ^ k ≤ c * 2 ^ b) :
     _ ≤ c * 2 ^ b * 2⁻¹ ^ b * 2⁻¹ ^ k := by gcongr
     _ = c * 2⁻¹ ^ k := by rw [mul_assoc (c : ℝ≥0∞), inv_two_pow_cancel, mul_one]
 
+/-- A count over `|E|` is the count times `2^-192`. -/
 theorem div_card (X : ℕ) : (X : ℝ≥0∞) / Fintype.card E = X * 2⁻¹ ^ 192 := by
   rw [card_E, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
 
@@ -287,6 +293,7 @@ theorem fold_one_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
   have := Nat.mul_le_mul_right (pcsCodes shape i).exc this
   omega
 
+/-- A valid shape has a level `0`. -/
 theorem length_pos (h : shape.Valid) : 0 < (pcsLevels shape).length := by
   have := (pcsLevels_facts h).2.three_le_length
   omega
@@ -302,6 +309,7 @@ theorem batch_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
   refine div_card_le_tau (le_trans ?_ (level_facts h hi).2.2.2.2.2)
   split_ifs <;> omega
 
+/-- The checks of a level before the last with the next one. -/
 theorem next_facts (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
     (pcsCodes shape (i + 1)).L * ((pcsCodes shape (i + 1)).L - 1) / 2 *
         ((pcsCodes shape i).level.logLaneLen + 1) ≤ tauNum ∧
@@ -314,6 +322,7 @@ theorem next_facts (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
   simp only [nextOK, queryOK, Bool.and_eq_true, decide_eq_true_eq] at this
   exact this
 
+/-- The checks of the last level. -/
 theorem last_facts (h : shape.Valid) (hi : i + 1 = (pcsLevels shape).length) :
     (pcsCodes shape i).L + (pcsCodes shape i).exc ≤ tauNum ∧
       ((pcsCodes shape i).A - 1) ^ (pcsCodes shape i).t * 2 ^ 192 +
