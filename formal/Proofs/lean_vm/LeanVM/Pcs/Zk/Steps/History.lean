@@ -33,6 +33,11 @@ variable {α β : Type}
 
 /-! ## Lists read with a default -/
 
+/-- The entry of a list at the length of a prefix is the entry after the prefix. -/
+theorem getD_append_cons {A : Type} (a b : List A) (r d : A) :
+    (a ++ r :: b).getD a.length d = r := by
+  simp
+
 /-- An entry of the first `n` entries of a list, read with a default, is the list's entry. -/
 theorem getD_of_takeD_eq {A : Type} {d : A} {n : Nat} {l a b : List A} {r : A}
     (h : l.takeD n d = a ++ r :: b) : l.getD a.length d = r := by
@@ -379,6 +384,18 @@ theorem kinds_bind' (S : Script α) (f : α → Script β) (s : RunState) :
 theorem kinds_bind (S : Script α) (f : α → Script β) (s : RunState) :
     (S >>= f).kinds s = S.kinds s ++ (f (S.iopRun s).1).kinds (S.iopRun s).2 :=
   kinds_bind' S f s
+
+/-- The challenges of the history of a run: as many as its sample moves. -/
+theorem challengesOf_iopHist_kinds (S : Script α) (s : RunState) :
+    challengesOf (S.iopHist s) = s.challenges.takeD ((S.kinds s).count .sample) 0 := by
+  rw [Script.kinds, ← length_challengesOf]
+  exact challengesOf_iopHist S s
+
+/-- The openings of the history of a run: as many as its query moves. -/
+theorem openingsOf_iopHist_kinds (S : Script α) (s : RunState) :
+    openingsOf (S.iopHist s) = s.openings.takeD ((S.kinds s).count .query) (0, []) := by
+  rw [Script.kinds, ← length_openingsOf]
+  exact openingsOf_iopHist S s
 
 theorem kinds_ret (a : α) (s : RunState) : (Script.ret a).kinds s = [] := rfl
 
