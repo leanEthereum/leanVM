@@ -75,19 +75,31 @@ pub enum StackClaim {
         low_point: Vec<F192>,
         value: F192,
     },
+    /// `sum_i coefficient_i * eq(low_point_i, .)`, each term on its aligned slice `[offset_i, offset_i +
+    /// 2^|low_point_i|)` as in [`StackClaim::Point`]: a column committed in pieces, `(offset, low_point,
+    /// coefficient)` each.
+    Jagged {
+        pieces: Vec<(usize, Vec<F192>, F192)>,
+        value: F192,
+    },
 }
 
 impl StackClaim {
     #[inline]
     pub fn value(&self) -> F192 {
-        let StackClaim::Point { value, .. } = self;
-        *value
+        match self {
+            StackClaim::Point { value, .. } | StackClaim::Jagged { value, .. } => *value,
+        }
     }
 
-    /// The aligned dyadic range of the stack its weight is supported on.
-    fn range(&self) -> (usize, usize) {
-        let StackClaim::Point { offset, low_point, .. } = self;
-        (*offset, *offset + (1usize << low_point.len()))
+    /// The terms of its weight, `(offset, low_point, coefficient)` each.
+    pub(crate) fn terms(&self) -> Vec<(usize, &[F192], F192)> {
+        match self {
+            StackClaim::Point { offset, low_point, .. } => vec![(*offset, low_point, F192::ONE)],
+            StackClaim::Jagged { pieces, .. } => (pieces.iter())
+                .map(|(offset, low_point, coefficient)| (*offset, &low_point[..], *coefficient))
+                .collect(),
+        }
     }
 }
 
@@ -154,8 +166,14 @@ pub fn open_batch_mixed_whir_stacked(
         ring.offset + qkeccak_len <= 1 << log_n,
         "q_keccak slice must fit inside the stack"
     );
+    // Every claim's terms, each one weight of the basis: its slice and its claim's power times its coefficient.
+    let terms: Vec<(usize, &[F192], usize, F192)> = (point_claims.iter().enumerate())
+        .flat_map(|(c, claim)| claim.terms().into_iter().map(move |(o, p, e)| (o, p, c, e)))
+        .collect();
     assert!(
-        point_claims.iter().all(|c| c.range().1 <= 1 << log_n),
+        terms
+            .iter()
+            .all(|&(offset, point, ..)| offset + (1usize << point.len()) <= 1 << log_n),
         "every claim must live inside the stack"
     );
     assert!(
@@ -211,8 +229,10 @@ pub fn open_batch_mixed_whir_stacked(
     // lifted weight over the stack is never built.
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
+    let slices: Vec<(usize, &[F192])> = terms.iter().map(|&(offset, point, ..)| (offset, point)).collect();
+    let scales: Vec<F192> = terms.iter().map(|&(.., c, e)| lambdas_pd[c] * e).collect();
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, &slices, &scales, ring, &rings));
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
@@ -309,21 +329,23 @@ mod tests {
                 shapes.retain(|&(offset, vars, _)| offset + (1 << vars) <= stack.len());
                 // The whole stack, past the committed lanes.
                 shapes.push((0, lane_vars + LANE_ROUNDS, None));
-                let claims: Vec<_> = shapes
+                let claims: Vec<(usize, Vec<F192>)> = shapes
                     .into_iter()
-                    .map(|(offset, vars, point)| StackClaim::Point {
-                        offset,
-                        low_point: point.unwrap_or_else(|| (0..vars).map(|_| rng.random()).collect()),
-                        value: rng.random(),
+                    .map(|(offset, vars, point)| {
+                        (
+                            offset,
+                            point.unwrap_or_else(|| (0..vars).map(|_| rng.random()).collect()),
+                        )
                     })
                     .collect();
+                let claims: Vec<(usize, &[F192])> =
+                    claims.iter().map(|(offset, point)| (*offset, &point[..])).collect();
                 let lambdas: Vec<F192> = (0..claims.len()).map(|_| rng.random()).collect();
 
                 // Oracle: the dense weight written out naively, one eq entry at a time.
                 let mut dense = vec![F192::ZERO; lane_block << LANE_ROUNDS];
                 ring_switch::combine_deferred_chunk(&rs_outputs, &mut dense[offset..offset + qkeccak_len]);
-                for (claim, &lambda) in claims.iter().zip(&lambdas) {
-                    let StackClaim::Point { offset, low_point, .. } = claim;
+                for (&(offset, low_point), &lambda) in claims.iter().zip(&lambdas) {
                     for j in 0..1usize << low_point.len() {
                         let w = low_point.iter().enumerate().fold(lambda, |w, (i, &p_i)| {
                             w * if (j >> i) & 1 == 1 { p_i } else { F192::ONE + p_i }

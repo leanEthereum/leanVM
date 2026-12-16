@@ -67,6 +67,46 @@ impl Block {
     }
 }
 
+/// Columns committed in aligned pieces (`verifier::layout::MemoryPiece`), zero past them: the memory columns. A
+/// framework block reading them flushes their rows `0..rows()` and holds 1 past them.
+#[derive(Default)]
+pub(crate) struct Pieces<'a> {
+    /// The columns, by global index.
+    pub columns: Vec<usize>,
+    /// Each piece's first row and log size, largest first.
+    pub pieces: Vec<(usize, usize)>,
+    /// `words[j][p]`: piece `p` of column `columns[j]`.
+    pub words: Vec<Vec<&'a [F64]>>,
+}
+
+impl Pieces<'_> {
+    fn position(&self, col: usize) -> Option<usize> {
+        self.columns.iter().position(|&c| c == col)
+    }
+
+    /// The rows the pieces cover.
+    fn rows(&self) -> usize {
+        self.pieces.iter().map(|&(_, log)| 1 << log).sum()
+    }
+
+    /// The column `columns[j]`, zero past its pieces, at `point`: each piece's evaluation at the low coordinates,
+    /// weighed by its selector.
+    fn evaluate(&self, j: usize, point: &[F192]) -> F192 {
+        (self.pieces.iter().zip(&self.words[j]))
+            .map(|(&(first, log), words)| piece_selector(first, log, point) * mle_eval_par(words, &point[..log]))
+            .sum()
+    }
+}
+
+/// A piece's share of a claim at `point` on its whole column, the piece being the column's `2^log` rows from `first`:
+/// `eq` of the coordinates above `log` and the bits of `first`.
+pub(crate) fn piece_selector(first: usize, log: usize, point: &[F192]) -> F192 {
+    let bits: Vec<F192> = (log..point.len())
+        .map(|k| F192::from(F64(((first >> k) & 1) as u64)))
+        .collect();
+    eq_eval(&bits, &point[log..])
+}
+
 /// Placement of each block in the stacked leaf vector (input order).
 #[derive(Clone, Debug)]
 pub struct Layout {
@@ -325,6 +365,7 @@ pub(crate) fn build_leaves(
     sides: [(&[Block], &Layout, &[F192], F192); N_BUS_TREES],
     cols: &[&[F64]],
     public: &[&[F64]],
+    pieces: &Pieces,
 ) -> [gkr::Leaves; N_BUS_TREES] {
     /// Rows staged at a time: one block's chunk stays in L1 while its products are formed.
     const CHUNK: usize = 1 << 11;
@@ -334,9 +375,11 @@ pub(crate) fn build_leaves(
     /// whole sixteen-tuples.
     const CHUNKED: usize = 4;
 
-    // A term reads the stacked bytecode's columns after the committed ones.
+    // A term reads the stacked bytecode's columns after the committed ones, then the pieces' words.
     let committed = cols.len();
-    let cols = &[cols, public].concat();
+    let first_piece = committed + public.len();
+    let piece_words: Vec<&[F64]> = pieces.words.iter().flatten().copied().collect();
+    let cols = &[cols, public, &piece_words].concat();
     let mut blocks: Vec<LeafBlock> = Vec::new();
     let mut lens = [1usize; N_BUS_TREES];
     for (side, &(side_blocks, lay, w, beta)) in sides.iter().enumerate() {
@@ -355,6 +398,54 @@ pub(crate) fn build_leaves(
             let mut terms: Vec<Term> = Vec::with_capacity(blk.coords.len());
             for (i, c) in blk.coords.iter().enumerate() {
                 push_terms(c, w[i], committed, &mut terms, &mut const_part);
+            }
+            let reads_pieces = |&(source, _): &Term| matches!(source, Source::Col(i) if pieces.position(i).is_some());
+            if terms.iter().any(reads_pieces) {
+                // A leaf block per piece, reading the piece's words, its index column scaled by `g^first`, then
+                // blocks of 1 up to the block's height.
+                assert_eq!(
+                    blk.rows,
+                    pieces.rows(),
+                    "a block reading pieces flushes the rows they cover"
+                );
+                for (p, &(first, log)) in pieces.pieces.iter().enumerate() {
+                    let terms = (terms.iter())
+                        .map(|&(source, c)| match source {
+                            Source::Col(i) if i < committed => {
+                                let j = pieces
+                                    .position(i)
+                                    .expect("a block reading pieces reads no other column");
+                                (Source::Col(first_piece + j * pieces.pieces.len() + p), c)
+                            }
+                            Source::Index => (Source::Index, c.mul_base(g_pow(first))),
+                            _ => panic!("a block reading pieces reads no product and no public column"),
+                        })
+                        .collect();
+                    blocks.push(LeafBlock {
+                        side,
+                        offset: lay.offsets[b] + first,
+                        kappa: log,
+                        rows: 1 << log,
+                        const_part,
+                        terms,
+                        onto: false,
+                    });
+                }
+                let mut at = blk.rows;
+                while at < 1 << blk.kappa {
+                    let log = at.trailing_zeros() as usize;
+                    blocks.push(LeafBlock {
+                        side,
+                        offset: lay.offsets[b] + at,
+                        kappa: log,
+                        rows: 0,
+                        const_part,
+                        terms: Vec::new(),
+                        onto: false,
+                    });
+                    at += 1 << log;
+                }
+                continue;
             }
             blocks.push(LeafBlock {
                 side,
@@ -475,6 +566,14 @@ pub(crate) fn build_leaves(
             .map(|blk| blk.offset + blk.rows..blk.offset + (1 << blk.kappa))
             .collect();
         ones.sort_unstable_by_key(|r| r.start);
+        // Adjacent runs as one, so that a level up covers the rows straddling them.
+        ones.dedup_by(|next, run| {
+            let adjacent = run.end == next.start;
+            if adjacent {
+                run.end = next.end;
+            }
+            adjacent
+        });
         // SAFETY: every leaf is written, as above, and every tuple's product: the chunks' inside the chunked
         // blocks, and `padded_products`' from the smallest blocks on.
         let (values, fours, sixteens) = unsafe {
@@ -607,6 +706,7 @@ fn decompose_prove(
     w: &[F192],
     beta: F192,
     owners: &[Option<(usize, usize)>],
+    pieces: &Pieces,
     forms: &mut [BusForm],
     claims: &mut Vec<ColumnClaim>,
     ps: &mut ProverState,
@@ -641,7 +741,10 @@ fn decompose_prove(
     // per worker, would leave the rest of it idle.
     for (col, kappa) in jobs {
         let point = &zeta[..kappa];
-        let value = mle_eval_par(cols[col], point);
+        let value = match pieces.position(col) {
+            Some(j) => pieces.evaluate(j, point),
+            None => mle_eval_par(cols[col], point),
+        };
         ps.add_scalar(value);
         claims.push(ColumnClaim {
             col,
@@ -722,6 +825,7 @@ pub(crate) fn prove_balance(
     pull: &[Block],
     count: &[Block],
     cols: &[&[F64]],
+    pieces: &Pieces,
     stacked_bytecode: &[u64],
     owners: &[Vec<Option<(usize, usize)>>; 3],
     tables: &[(usize, usize)],
@@ -743,7 +847,7 @@ pub(crate) fn prove_balance(
     let blocks = [push, pull, count];
     let lays = [&push_lay, &pull_lay, &count_lay];
     let sides = sides(blocks, lays, &w, &count_w, beta);
-    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public));
+    let leaves = crate::stage!("Bus leaves", || build_leaves(sides, cols, &public, pieces));
     // All three trees run as ONE RLC-batched GKR (equal μ: push/pull match
     // block-for-block, count is padded), so every claim lands on ONE point ζ.
     let bus_gkr = crate::stage!("Bus GKR", || gkr::prove_products(leaves, ps));
@@ -765,6 +869,7 @@ pub(crate) fn prove_balance(
                 a,
                 g,
                 &owners[s],
+                pieces,
                 &mut forms[s],
                 &mut claims,
                 ps,
@@ -885,7 +990,7 @@ mod tests {
         );
         let want = sides.map(|(blocks, lay, w, beta)| naive_leaves(blocks, lay, &cols, &public, w, beta));
 
-        let built = build_leaves(sides, &cols, &public);
+        let built = build_leaves(sides, &cols, &public, &Pieces::default());
         for (got, want) in built.iter().zip(&want) {
             let reference = Leaves::new(want.clone());
             assert_eq!(

@@ -6,7 +6,8 @@ pub use crate::witness::StackShape;
 use std::mem::MaybeUninit;
 use verifier::Placement;
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakColumn, OP_KECCAK, keccak_column, spare_local, stacked_placements, table_log_heights,
+    GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_COLUMNS, MemoryPiece, OP_KECCAK, jagged_placements, keccak_column,
+    spare_local, table_log_heights,
 };
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
@@ -39,8 +40,13 @@ pub struct Layout {
     /// Count channel: read-count columns whose product must be nonzero (§sec:memchan).
     pub count: Vec<Block>,
     /// Each column's placement in the stacked witness, `None` for a column with no block of its own
-    /// ([`keccak_column`]); from the columns' log sizes alone, so reconstructable by the verifier.
+    /// ([`keccak_column`]) and for a memory column; from the columns' log sizes alone, so reconstructable by the
+    /// verifier.
     pub placements: Vec<Option<Placement>>,
+    /// The memory's cells and its log size rounded up, and where the memory columns' pieces sit.
+    pub memory_cells: usize,
+    pub log_mem: usize,
+    pub memory: Vec<MemoryPiece>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
     /// blocks of it the prover actually commits (see [`StackShape`]).
     pub shape: StackShape,
@@ -62,7 +68,6 @@ pub(crate) struct Witness {
     /// words.
     pub(crate) virt: (Vec<Vec<F64>>, Vec<Vec<F64>>),
     pub(crate) layout: Layout,
-    pub(crate) log_mem: usize,
     /// What the Keccak reduction needs beside `q`, which holds the states it rebuilds its witness from.
     pub(crate) keccak_reduction: crate::keccak::Reduction,
 }
@@ -97,6 +102,26 @@ impl Witness {
         cols
     }
 
+    /// The memory columns' pieces, read in place in the stack.
+    pub(crate) fn memory(&self) -> leaf::Pieces<'_> {
+        let l = &self.layout;
+        leaf::Pieces {
+            columns: (0..MEMORY_COLUMNS).collect(),
+            pieces: l
+                .memory
+                .iter()
+                .map(|piece| (piece.first as usize, piece.variables))
+                .collect(),
+            words: (0..MEMORY_COLUMNS)
+                .map(|column| {
+                    (l.memory.iter())
+                        .map(|piece| &self.q[piece.index[column] as usize..][..1 << piece.variables])
+                        .collect()
+                })
+                .collect(),
+        }
+    }
+
     /// Committed data before the zero-pad to `2^m`: the real witness size.
     pub(crate) fn committed_size(&self) -> usize {
         self.layout
@@ -104,7 +129,8 @@ impl Witness {
             .iter()
             .flatten()
             .map(|p| 1usize << p.variables)
-            .sum()
+            .sum::<usize>()
+            + MEMORY_COLUMNS * self.layout.memory_cells
     }
 }
 
@@ -116,11 +142,17 @@ impl Layout {
     }
 }
 
-/// Build the public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory,
+/// Build the public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `memory_cells` cells of memory,
 /// `rows` rows in each table and the public input `pi`. The flush blocks reference columns only by INDEX and the
 /// program only through its public columns ([`Coord::Public`]), so this needs no committed witness: both prover and
 /// verifier reconstruct exactly the same structure.
-pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES], pi: [F192; 2]) -> Layout {
+pub(crate) fn layout_of(
+    log_bytecode: usize,
+    memory_cells: usize,
+    rows: [usize; tables::N_TABLES],
+    pi: [F192; 2],
+) -> Layout {
+    let log_mem = memory_cells.next_power_of_two().ilog2() as usize;
     let heights = table_log_heights(&rows.map(|rows| rows as u64));
     let taus: [usize; tables::N_TABLES] = std::array::from_fn(|t| heights[t]);
     debug_assert_eq!(
@@ -150,30 +182,29 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
         0,
         vec![Const(SEP_STATE), Const(g_pow(final_pc as usize)), Const(one)],
     ));
-    // memory seed + finalize (every address real, no padding). The value is the
+    // memory seed + finalize, of the first `memory_cells` cells, the rows past them padding. The value is the
     // full three-limb 192-bit word.
-    push.push(Block::full(
-        log_mem,
-        vec![
-            Const(SEP_MEM),
-            Index,
-            Const(one),
-            Col(MEMORY_0),
-            Col(MEMORY_1),
-            Col(MEMORY_2),
-        ],
-    ));
-    pull.push(Block::full(
-        log_mem,
-        vec![
-            Const(SEP_MEM),
-            Index,
-            Col(MEMORY_FINAL_COUNTERS),
-            Col(MEMORY_0),
-            Col(MEMORY_1),
-            Col(MEMORY_2),
-        ],
-    ));
+    let memory_block = |coords| Block {
+        kappa: log_mem,
+        rows: memory_cells,
+        coords,
+    };
+    push.push(memory_block(vec![
+        Const(SEP_MEM),
+        Index,
+        Const(one),
+        Col(MEMORY_0),
+        Col(MEMORY_1),
+        Col(MEMORY_2),
+    ]));
+    pull.push(memory_block(vec![
+        Const(SEP_MEM),
+        Index,
+        Col(MEMORY_FINAL_COUNTERS),
+        Col(MEMORY_0),
+        Col(MEMORY_1),
+        Col(MEMORY_2),
+    ]));
     // bytecode seed + finalize (program columns are public; padding entries
     // self-cancel at count 1, so the whole 2^log_bytecode is "real").
     let bytecode_block = |count: Coord| {
@@ -200,13 +231,16 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
         count_blocks.extend(table.count_columns().iter().map(|&c| table_block(vec![Col(c)])));
     }
 
-    let (placements, mu, n_lanes) = stacked_placements(log_mem, log_bytecode, &taus);
+    let (placements, memory, mu, n_lanes) = jagged_placements(memory_cells as u64, log_bytecode, &taus);
     let shape = StackShape { mu, n_lanes };
     Layout {
         push,
         pull,
         count: count_blocks,
         placements,
+        memory_cells,
+        log_mem,
+        memory,
         shape,
         pi,
         taus,
@@ -216,12 +250,14 @@ pub(crate) fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; table
 
 /// `keccak_blocks` is what [`crate::keccak::while_executing`] built behind `exec`'s run.
 pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_blocks: crate::keccak::Blocks) -> Witness {
-    assert!(exec.mem.len().is_power_of_two());
     // The trace was emitted in the same walk as the memory image (no re-walk).
     let tr = &exec.trace;
-    let cells = exec.mem.len();
+    let cells = l.memory_cells;
+    assert!(
+        exec.mem_used <= cells && cells <= exec.mem.len(),
+        "the memory covers the cells the run used"
+    );
     let bytecode_size = program.prog.len();
-    let log_mem = crate::log2_strict_usize(cells);
 
     // g^0..g^{span-1}, so a pc/frame/offset/count fill is a lookup: a frame base or a frame
     // offset is below the cells the run used (a DEREF's `o2` need not be, `FillCtx::g_at`).
@@ -253,7 +289,13 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
     let mut inputs: Vec<Vec<MaybeUninit<F64>>> = (0..verifier::keccak::INPUT_WORDS)
         .map(|_| primitives::uninit_vec::<F64>(steps))
         .collect();
-    let mut windows = witness::split_stack(&mut q, &l.placements);
+    // The memory columns' pieces get windows past the columns', piece `p` of column `c` at `N_COLUMNS + p * 4 + c`.
+    let piece_placements = l
+        .memory
+        .iter()
+        .flat_map(|piece| (0..MEMORY_COLUMNS).map(|c| Some(piece.placement(c))));
+    let placements: Vec<Option<Placement>> = l.placements.iter().copied().chain(piece_placements).collect();
+    let mut windows = witness::split_stack(&mut q, &placements);
     for (w, word) in words.iter_mut().enumerate() {
         windows[GLOBAL_COLUMN_BASES[OP_KECCAK] + tables::keccakt::V_OUT + w] = &mut word[..];
     }
@@ -299,10 +341,27 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         const LINE: usize = 8;
         const BLOCK: usize = 1 << 10;
         let page_log = Memory::page_log();
-        let image = [MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS].map(|c| {
-            assert_eq!(windows[c].len(), cells, "a memory column spans the image");
-            parallel::SendPtr(windows[c].as_mut_ptr().cast::<F64>())
-        });
+        // Each piece's first cell and its window in each memory column.
+        let pieces: Vec<(usize, [parallel::SendPtr<F64>; MEMORY_COLUMNS])> = (l.memory.iter().enumerate())
+            .map(|(p, piece)| {
+                let image = std::array::from_fn(|c| {
+                    let window = &mut windows[N_COLUMNS + p * MEMORY_COLUMNS + c];
+                    assert_eq!(window.len(), 1 << piece.variables, "a piece spans its cells");
+                    parallel::SendPtr(window.as_mut_ptr().cast::<F64>())
+                });
+                (piece.first as usize, image)
+            })
+            .collect();
+        assert!(
+            pieces.len() == 1 || l.memory.iter().all(|piece| piece.variables >= BLOCK.ilog2() as usize),
+            "a block of cells lies in one piece"
+        );
+        // The windows of the piece holding cell `at`, from that cell on.
+        let image_at = |at: usize| {
+            let (first, image) = &pieces[pieces.partition_point(|(first, _)| *first <= at) - 1];
+            // SAFETY: `at` is a cell of the piece starting at `first`.
+            image.map(|column| parallel::SendPtr(unsafe { column.add(at - first) }))
+        };
         // Cell `i`'s three limbs and its count, which ended at g^{A[i]}.
         let values = |page: Option<&[Cell]>, i: usize| {
             let cell = page.map_or(&Cell::UNWRITTEN, |p| &p[i & ((1 << page_log) - 1)]);
@@ -310,7 +369,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
             [c0, c1, c2, gpow[cell.count as usize]]
         };
         if cells < BLOCK {
-            // A memory smaller than a block, cell by cell.
+            // A memory smaller than a block, cell by cell, in one piece.
+            let image = image_at(0);
             let page = exec.mem.page(0);
             for i in 0..cells {
                 for (column, value) in image.iter().zip(values(page, i)) {
@@ -324,6 +384,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
                 let stream = unsafe { primitives::stream::Stream::new() };
                 for b in first..end {
                     let at = b * BLOCK;
+                    let image = image_at(at);
                     let page = exec.mem.page(at >> page_log);
                     for line in (at..at + BLOCK).step_by(LINE) {
                         let mut buf = [[F64::ZERO; LINE]; 4];
@@ -334,8 +395,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
                         }
                         for (column, values) in image.iter().zip(&buf) {
                             // SAFETY: block `b` owns cells `b·BLOCK..(b+1)·BLOCK` of every
-                            // column, in bounds as `cells` is a whole number of blocks.
-                            unsafe { stream.copy_uninit(column.add(line), values) };
+                            // column, in bounds as `cells` is a whole number of blocks, all in one piece.
+                            unsafe { stream.copy_uninit(column.add(line - at), values) };
                         }
                     }
                 }
@@ -365,7 +426,6 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
         q,
         virt,
         layout: l,
-        log_mem,
         keccak_reduction,
     }
 }

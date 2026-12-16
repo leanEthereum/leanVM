@@ -3,7 +3,7 @@
 use crate::field::E;
 use crate::layout::{
     BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1, MEMORY_2,
-    MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
+    MEMORY_COLUMNS, MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
 };
 use crate::multilinear::{
     Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
@@ -100,14 +100,31 @@ pub struct ColumnClaim {
 }
 
 impl ColumnClaim {
-    /// `None` for a column nothing commits, whose claim never reaches the stack.
+    /// `None` for a column nothing commits, whose claim never reaches the stack. A memory column's claim, on the column
+    /// zero past its cells, weighs each of its pieces by the piece's selector.
     pub fn on_stack(&self, layout: &Layout) -> Option<StackClaim<'static>> {
+        if self.column < MEMORY_COLUMNS {
+            let pieces: Vec<(E, Vec<E>)> = (layout.memory.iter())
+                .map(|piece| {
+                    let low = &self.point[..piece.variables];
+                    let point = piece.placement(self.column).stack_point(low, layout.stack_log);
+                    (piece.selector(&self.point), point)
+                })
+                .collect();
+            let weight = move |x: &[E]| {
+                pieces
+                    .iter()
+                    .map(|(selector, point)| *selector * eq_eval(point, x))
+                    .sum()
+            };
+            return Some((Box::new(weight), self.value));
+        }
         let point = layout.placements[self.column]?.stack_point(&self.point, layout.stack_log);
         Some((Box::new(move |x| eq_eval(&point, x)), self.value))
     }
 }
 
-/// One bus tree: its blocks, their layout, its framework fingerprints, its tuple weights and its beta.
+/// One bus tree: its blocks, their layout, its framework blocks' leaf values at zeta, its tuple weights and its beta.
 type Side<'a> = (&'a [BusBlock], &'a BusLayout, Vec<E>, &'a [E], E);
 
 pub struct BusResult {
@@ -153,7 +170,13 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         .into();
     claims.push(claim(MEMORY_FINAL_COUNTERS, memory_low, memory_final));
     claims.push(claim(BYTECODE_FINAL_COUNTERS, bytecode_low, bytecode_final));
-    let memory_index = index_mle(memory_low);
+    // The memory blocks flush their first `memory_cells` rows, a piece of the memory columns at a time, and hold 1
+    // past them: `memory_rows` is the weight of the rows that flush, `memory_index` the index column's share there.
+    let selectors: Vec<E> = layout.memory.iter().map(|piece| piece.selector(memory_low)).collect();
+    let memory_rows = selectors.iter().copied().sum::<E>();
+    let memory_index = (layout.memory.iter().zip(&selectors))
+        .map(|(piece, &selector)| selector * gpow(piece.first) * index_mle(&memory_low[..piece.variables]))
+        .sum::<E>();
     let bytecode_index = index_mle(bytecode_low);
 
     // The program's share of a bytecode leaf, `sum_x weights[x] P(bytecode_low, x)` over the stacked bytecode's slots,
@@ -170,17 +193,28 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         )?;
     }
 
-    // The three framework tuples, each its coordinates weighted by the slots' weights; slots past the ones
-    // named are zero. A side differs only here: push seeds each array at count one, pull finalizes it
-    // with the committed final count and ends at the last pc. Both boundaries sit in frame 0.
+    // The three framework blocks' leaves at zeta, beta plus their tuples, each its coordinates weighted by the slots'
+    // weights; slots past the ones named are zero. A side differs only here: push seeds each array at count one, pull
+    // finalizes it with the committed final count and ends at the last pc. Both boundaries sit in frame 0. The memory
+    // block's leaves past its cells are 1, and its committed columns' claims are on the columns zero there.
     let framework = |pc: E, memory_count: E, bytecode_count: E| {
         vec![
-            dot(&weights[..3], &[SEP_STATE, pc, gpow(0)]),
-            dot(
-                &weights[..6],
-                &[SEP_MEM, memory_index, memory_count, memory[0], memory[1], memory[2]],
-            ),
-            dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_share,
+            beta + dot(&weights[..3], &[SEP_STATE, pc, gpow(0)]),
+            memory_rows * beta
+                + dot(
+                    &weights[..6],
+                    &[
+                        SEP_MEM * memory_rows,
+                        memory_index,
+                        memory_count,
+                        memory[0],
+                        memory[1],
+                        memory[2],
+                    ],
+                )
+                + E::ONE
+                + memory_rows,
+            beta + dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_share,
         ]
     };
 
@@ -189,7 +223,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         (
             &layout.push,
             &push_layout,
-            framework(gpow(0), E::ONE, E::ONE),
+            framework(gpow(0), memory_rows, E::ONE),
             &weights,
             beta,
         ),
@@ -205,12 +239,10 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 
     let mut totals = Vec::new(); // what remains to be proven by the next table sumcheck
     let mut forms = vec![vec![Form::default(); N_TREES]; layout.tables.len()];
-    for (side, (blocks, side_layout, framework_fingerprints, side_weights, side_beta)) in sides.into_iter().enumerate()
-    {
+    for (side, (blocks, side_layout, framework_leaves, side_weights, side_beta)) in sides.into_iter().enumerate() {
         let framework_selectors: Vec<E> = side_layout.framework.iter().map(|p| p.eq_above(&point)).collect();
         let table_selectors: Vec<E> = side_layout.tables.iter().map(|p| p.eq_above(&point)).collect();
-        let shifted: Vec<E> = framework_fingerprints.iter().map(|&f| side_beta + f).collect();
-        let known = dot(&framework_selectors, &shifted);
+        let known = dot(&framework_selectors, &framework_leaves);
         // A table's blocks stay symbolic: they accumulate into the form its sumcheck settles over its own columns.
         // That form is summed over the padding rows too, whose leaves hold 1 instead: the difference is public.
         let mut padding_rows = E::ZERO;

@@ -678,7 +678,7 @@ mod tests {
         let mut stacked = [0u64; 1 << verifier::layout::BUS_BITS];
         stacked[3] = verifier::layout::gpow(verifier::layout::OP_XOR as u64).c0;
         let bytecode = Bytecode::new(&stacked).expect("a one-instruction program");
-        let layout = build_layout(&bytecode, 1, &[1; N_TABLES]).expect("the least sizes are valid");
+        let layout = build_layout(&bytecode, 2, &[1; N_TABLES]).expect("the least sizes are valid");
         [layout.push, layout.pull, layout.count]
     }
 

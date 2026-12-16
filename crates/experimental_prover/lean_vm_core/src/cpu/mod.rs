@@ -16,8 +16,8 @@ use crate::transcript::ProverState;
 use crate::witness;
 use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
-    N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_COLUMNS,
+    MEMORY_FINAL_COUNTERS, N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
 };
 use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
@@ -205,7 +205,7 @@ pub fn prove(
     // before its witness is built.
     let layout = layout_of(
         crate::log2_strict_usize(program.prog.len()),
-        crate::log2_strict_usize(exec.mem.len()),
+        verifier::layout::memory_cells(exec.mem_used as u64) as usize,
         exec.trace.row_counts(),
         public_input,
     );
@@ -227,7 +227,7 @@ pub fn prove(
     );
 
     // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
-    announce_public(&mut ps, w.log_mem, w.layout.rows, log_inv_rate);
+    announce_public(&mut ps, w.layout.log_mem, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)
     });
@@ -246,12 +246,14 @@ pub fn prove(
     let (bus, table_claims) = {
         let l = &w.layout;
         let cols = w.columns();
+        let memory = w.memory();
         let bus = crate::stage!("Prove bus", || {
             leaf::prove_balance(
                 &l.push,
                 &l.pull,
                 &l.count,
                 &cols,
+                &memory,
                 program.stacked_bytecode(),
                 &owners,
                 &spans,
@@ -347,7 +349,7 @@ fn finish_claims(
 fn bind_pi_claim(r: F192, l: &Layout) -> [ColumnClaim; 3] {
     let [a, b] = l.pi;
     let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
-    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
+    let mut point = vec![F192::ZERO; l.log_mem];
     point[0] = r;
     [MEMORY_0, MEMORY_1, MEMORY_2].map(|col| {
         let (x, y) = limbs[col - MEMORY_0];
@@ -413,6 +415,20 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
                     low_point: c.point,
                     value: c.value,
                 };
+            }
+            // A memory column's claim, on the column zero past its cells: each piece weighed by its selector.
+            if c.col < MEMORY_COLUMNS {
+                let pieces = (l.memory.iter())
+                    .map(|piece| {
+                        let selector = leaf::piece_selector(piece.first as usize, piece.variables, &c.point);
+                        (
+                            piece.index[c.col] as usize,
+                            c.point[..piece.variables].to_vec(),
+                            selector,
+                        )
+                    })
+                    .collect();
+                return pcs::StackClaim::Jagged { pieces, value: c.value };
             }
             pcs::StackClaim::Point {
                 offset: l.window(c.col).0,

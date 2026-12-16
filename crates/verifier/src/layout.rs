@@ -95,6 +95,67 @@ pub const MAX_TABLE_LOG: usize = 30;
 /// The least memory a proof announces, as a log: the public input's two cells.
 pub const MIN_LOG_MEMORY: usize = 1;
 pub const MAX_LOG_MEMORY: usize = 30;
+/// The memory columns, the first global columns. Each is committed as one aligned piece per set bit of the memory's
+/// size ([`MemoryPiece`]), and the bus seeds and finalizes only those cells.
+pub const MEMORY_COLUMNS: usize = 4;
+const _: () =
+    assert!(MEMORY_0 == 0 && MEMORY_1 == 1 && MEMORY_2 == 2 && MEMORY_FINAL_COUNTERS == 3 && MEMORY_COLUMNS == 4);
+
+/// Whether a proof may announce a memory of `cells` cells: a power of two from `2^MIN_LOG_MEMORY` to
+/// `2^MAX_LOG_MEMORY`.
+pub fn memory_cells_valid(cells: u64) -> bool {
+    cells.is_power_of_two() && (MIN_LOG_MEMORY..=MAX_LOG_MEMORY).contains(&(cells.trailing_zeros() as usize))
+}
+
+/// The least memory a proof can announce holding the cells `0..used`.
+pub fn memory_cells(used: u64) -> u64 {
+    used.max(1 << MIN_LOG_MEMORY).next_power_of_two()
+}
+
+/// Cells `first..first + 2^variables` of every memory column, which each memory column commits at its own offset.
+#[derive(Clone, Copy, Debug)]
+pub struct MemoryPiece {
+    pub first: u64,
+    pub variables: usize,
+    /// Each memory column's offset in the stack.
+    pub index: [u64; MEMORY_COLUMNS],
+}
+
+impl MemoryPiece {
+    /// Where memory column `column`'s piece sits in the stack.
+    pub fn placement(&self, column: usize) -> Placement {
+        Placement {
+            variables: self.variables,
+            index: self.index[column],
+        }
+    }
+
+    /// The piece's share of a claim at `point` on a whole memory column: `eq` of the coordinates above the piece and
+    /// the bits of its first cell.
+    pub fn selector(&self, point: &[E]) -> E {
+        Placement {
+            variables: self.variables,
+            index: self.first,
+        }
+        .eq_above(point)
+    }
+}
+
+/// The pieces of a memory of `cells` cells, largest first: each its first cell and its log size, one per set bit.
+/// Each is aligned to its size, as the larger pieces before it are.
+pub fn memory_pieces(cells: u64) -> Vec<(u64, usize)> {
+    let mut first = 0;
+    (0..u64::BITS as usize)
+        .rev()
+        .filter(|&k| cells >> k & 1 == 1)
+        .map(|k| {
+            let piece = (first, k);
+            first += 1 << k;
+            piece
+        })
+        .collect()
+}
+
 /// The largest bytecode, as a log of its instructions.
 pub const MAX_LOG_BYTECODE: usize = 30;
 /// The PCS's least stack, as a log.
@@ -102,7 +163,12 @@ pub const MIN_STACKED_LOG: usize = 16;
 pub const MAX_STACKED_LOG: usize = 30;
 
 pub struct Layout<'a> {
+    /// The memory's cells, and its log size rounded up: the bus's memory blocks span `2^log_memory` rows, of which the
+    /// first `memory_cells` flush.
+    pub memory_cells: u64,
     pub log_memory: usize,
+    /// Where the memory columns sit: in these pieces ([`MemoryPiece`]), their placements being `None`.
+    pub memory: Vec<MemoryPiece>,
     pub log_bytecode: usize,
     pub bytecode: &'a Bytecode,
     pub tables: Vec<Table>,
@@ -816,11 +882,24 @@ fn stacked_blocks(columns: usize) -> Vec<usize> {
         .collect()
 }
 
-/// The stack of columns of these log sizes: each stacked column's offset, its log size, floored at the PCS minimum,
-/// and the lanes its commitment encodes.
-fn stack(kappas: &[usize]) -> (BTreeMap<usize, u64>, usize, usize) {
-    let blocks = stacked_blocks(kappas.len());
-    let block_kappas: Vec<usize> = blocks.iter().map(|&column| kappas[column]).collect();
+/// The stack of columns of these log sizes, the memory columns in the pieces of a memory of `memory_cells` cells: each
+/// stacked block's offset, by `(column, piece)`, a column with no pieces being piece 0, its log size, floored at the
+/// PCS minimum, and the lanes its commitment encodes.
+fn stack(kappas: &[usize], memory_cells: u64) -> (BTreeMap<(usize, usize), u64>, usize, usize) {
+    let pieces = memory_pieces(memory_cells);
+    let mut blocks = Vec::new();
+    let mut block_kappas = Vec::new();
+    for column in stacked_blocks(kappas.len()) {
+        if column < MEMORY_COLUMNS {
+            for (piece, &(_, variables)) in pieces.iter().enumerate() {
+                blocks.push((column, piece));
+                block_kappas.push(variables);
+            }
+        } else {
+            blocks.push((column, 0));
+            block_kappas.push(kappas[column]);
+        }
+    }
     let (block_offsets, total_log) = stack_offsets(&block_kappas);
     let stack_log = MIN_STACKED_LOG.max(total_log);
     let placed = block_kappas.iter().map(|&kappa| 1 << kappa).sum();
@@ -844,12 +923,45 @@ pub fn stacked_placements(
     log_bytecode: usize,
     table_log_heights: &[usize],
 ) -> (Vec<Option<Placement>>, usize, usize) {
-    let kappas = column_kappas(&tables(), log_memory, log_bytecode, table_log_heights);
-    let (offsets, stack_log, lanes) = stack(&kappas);
-    let placements = (kappas.iter().enumerate())
-        .map(|(column, &variables)| offsets.get(&column).map(|&index| Placement { variables, index }))
-        .collect();
+    let (mut placements, memory, stack_log, lanes) =
+        jagged_placements(1 << log_memory, log_bytecode, table_log_heights);
+    for (column, placement) in placements[..MEMORY_COLUMNS].iter_mut().enumerate() {
+        *placement = Some(memory[0].placement(column));
+    }
     (placements, stack_log, lanes)
+}
+
+/// Each column's place in the stack for a memory of `memory_cells` cells, `None` for a memory column, committed in
+/// the pieces returned, and for a column with no block of its own ([`keccak_column`]), with the stack's log size and
+/// the lanes its commitment encodes.
+pub fn jagged_placements(
+    memory_cells: u64,
+    log_bytecode: usize,
+    table_log_heights: &[usize],
+) -> (Vec<Option<Placement>>, Vec<MemoryPiece>, usize, usize) {
+    let kappas = column_kappas(&tables(), log2_ceil(memory_cells), log_bytecode, table_log_heights);
+    placements_in_pieces(&kappas, memory_cells)
+}
+
+fn placements_in_pieces(
+    kappas: &[usize],
+    memory_cells: u64,
+) -> (Vec<Option<Placement>>, Vec<MemoryPiece>, usize, usize) {
+    let (offsets, stack_log, lanes) = stack(kappas, memory_cells);
+    let placements = (kappas.iter().enumerate())
+        .map(|(column, &variables)| {
+            let index = *offsets.get(&(column, 0)).filter(|_| column >= MEMORY_COLUMNS)?;
+            Some(Placement { variables, index })
+        })
+        .collect();
+    let memory = (memory_pieces(memory_cells).into_iter().enumerate())
+        .map(|(piece, (first, variables))| MemoryPiece {
+            first,
+            variables,
+            index: std::array::from_fn(|column| offsets[&(column, piece)]),
+        })
+        .collect();
+    (placements, memory, stack_log, lanes)
 }
 
 /// Each column's log size as a source and an offset, for the recursion guest's in-circuit certification of the
@@ -897,29 +1009,27 @@ pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
 /// The stack of the smallest execution of a bytecode of `2^log_bytecode` instructions: the least memory, every table at
 /// its floor. A recursion guest, whose children are proofs of its own bytecode, need open no smaller one.
 pub fn min_execution_stacked_log(log_bytecode: usize) -> usize {
-    stack(&column_kappas(
-        &tables(),
-        MIN_LOG_MEMORY,
-        log_bytecode,
-        &TABLE_LOG_FLOORS,
-    ))
+    stack(
+        &column_kappas(&tables(), MIN_LOG_MEMORY, log_bytecode, &TABLE_LOG_FLOORS),
+        1 << MIN_LOG_MEMORY,
+    )
     .1
 }
 
 pub fn build_layout<'a>(
     bytecode: &'a Bytecode,
-    log_memory: u64,
+    memory_cells: u64,
     table_rows: &[u64],
 ) -> Result<Layout<'a>, VerifierError> {
     let log_bytecode = log2_strict(bytecode.len() as u64)?;
     require(
-        (MIN_LOG_MEMORY as u64..=MAX_LOG_MEMORY as u64).contains(&log_memory)
+        memory_cells_valid(memory_cells)
             && table_rows.iter().all(|&rows| rows <= 1 << MAX_TABLE_LOG)
             && (BUS_BITS..=MAX_LOG_BYTECODE + BUS_BITS).contains(&log_bytecode),
         VerifierError::AnnouncedTableSizes,
     )?;
     let log_bytecode = log_bytecode - BUS_BITS;
-    let log_memory = log_memory as usize;
+    let log_memory = log2_ceil(memory_cells);
     let table_log_heights = table_log_heights(table_rows);
 
     let tables = tables();
@@ -927,20 +1037,20 @@ pub fn build_layout<'a>(
 
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
-    let (offsets, stack_log, stack_lanes) = stack(&kappas);
-    let placement = |(column, &kappa): (usize, &usize)| {
-        let index = match qkeccak_slot(column) {
-            Some(slot) => offsets[&QKECCAK] + ((slot as u64) << kappa),
-            None => *offsets.get(&column)?,
-        };
-        Some(Placement {
-            variables: kappa,
-            index,
-        })
-    };
-    let placements = kappas.iter().enumerate().map(placement).collect();
+    let (mut placements, memory, stack_log, stack_lanes) = placements_in_pieces(&kappas, memory_cells);
+    let qkeccak = placements[QKECCAK].expect("q_keccak is stacked");
+    for (column, placement) in placements.iter_mut().enumerate() {
+        if let Some(slot) = qkeccak_slot(column) {
+            *placement = Some(Placement {
+                variables: kappas[column],
+                index: qkeccak.index + ((slot as u64) << kappas[column]),
+            });
+        }
+    }
     Ok(Layout {
+        memory_cells,
         log_memory,
+        memory,
         log_bytecode,
         bytecode,
         tables,

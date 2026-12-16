@@ -18,7 +18,7 @@ use primitives::bits::bit_transpose_64bytes;
 use primitives::field::{Acc8, F64, F192, F192x8, Weights8, dot_base, msg_lone8_ext, xor_into8};
 use std::mem::MaybeUninit;
 
-use super::{RingSwitchOpen, StackClaim};
+use super::RingSwitchOpen;
 use crate::ring_switch::{RingWeight, coordinate_basis};
 use crate::tensor_algebra::{DEGREE_E, transpose_s_hat};
 use crate::whir::InitialBasis;
@@ -398,12 +398,13 @@ impl Projection {
 /// The opening's weight as terms: its table `A`, a row for each of the `2^(log_n - lane_vars)` lanes, and the terms,
 /// which project lanes onto them and lift a row of `A`.
 ///
-/// `stack` is the committed lanes, `lane_vars` must be at least 6, and every claim must lie inside `2^log_n` words.
+/// `stack` is the committed lanes, `lane_vars` must be at least 6, and every claim, an `eq(low_point, .)` at an
+/// aligned `(offset, low_point)`, must lie inside `2^log_n` words.
 pub(super) fn initial_basis(
     stack: &[F64],
     log_n: usize,
     lane_vars: usize,
-    claims: &[StackClaim],
+    claims: &[(usize, &[F192])],
     lambdas: &[F192],
     ring: &RingSwitchOpen,
     rings: &[RingWeight],
@@ -436,9 +437,8 @@ pub(super) fn initial_basis(
     };
     // The claims' lane weights, then the rings', each `1 << lane_bits` long.
     let mut lanes: Vec<F192> = Vec::new();
-    for (c, claim) in claims.iter().enumerate() {
-        let StackClaim::Point { offset, low_point, .. } = claim;
-        let factors = point_factors(low_point, *offset, bits);
+    for (c, &(offset, low_point)) in claims.iter().enumerate() {
+        let factors = point_factors(low_point, offset, bits);
         let (low, rest) = factors.split_at(low_vars);
         let (mid, lane) = rest.split_at(lane_vars - low_vars);
         extend_table(&mut terms.gamma, mid);
