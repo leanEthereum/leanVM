@@ -7,9 +7,7 @@ import LeanVM.Protocol.Whir.Sound.Weights
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
-import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import Mathlib.Algebra.CharP.Two
-import Mathlib.Tactic.LinearCombination
 
 /-!
 # The weight that the verifier's state denotes
@@ -35,7 +33,8 @@ level for all data, honest or not.
 * `WhirState.mainWeightAt s x` is the weight of the glued claims at the point `x` of the variables
   left, the value the base case computes (`foldl_glued_eq_mainWeightAt`).
 * `WhirState.denote s level t` is the weight of entry `t` of the message of `level`, for a state
-  before the rounds of `level` (`WhirState.Before`).
+  before the rounds of `level` (`WhirState.Before`). On a carried cell it adds `auxWeight` and
+  `auxQueryWeight` at the cube point of the cell's lane (`WhirState.auxQueryAt`).
 * `WhirState.denoteFolded s level c` is the weight of cell `c` of `F`, for a state after the
   rounds of `level` (`WhirState.After`).
 
@@ -52,7 +51,12 @@ level for all data, honest or not.
   cell `t`, and `λ β` on the pad. `sum_denote_switchState` is the same on a message:
   `⟨W_(i+1), F ++ r_ood⟩ = ⟨W', F⟩ + λ (⟨eq(oodPoint, ·), F⟩ + ⟨β, r_ood⟩) + λ² Σ_q λ^q P_F(x_q)`.
 * `mainWeightAt_eq_multilinearEval`: at the base case the glued claims at `α ++ tail` are the
-  multilinear extension at `tail` of the weight on the main cells of `F`.
+  multilinear extension at `tail` of the weight on the main cells of `F`, and
+  `sum_denoteFolded_mul` splits the weight against `answer` as the base case does.
+
+The glued claims are multiaffine (`WhirState.GluedOK`), so their weight at `α ++ x` is the
+combination of its values at the cube points of `α` (`isMultiaffine_eq_sum_eqKernel`,
+`WhirState.mainWeightAt_append`).
 -/
 
 @[expose] public section
@@ -301,22 +305,27 @@ theorem WhirState.mainWeightAt_append {n : ℕ} {s : WhirState} (hs : s.GluedOK 
     (by rw [show alphas.length + x.length = n - s.alphas.length by omega]
         exact s.isMultiaffine_mainWeightAt hs (by omega)) x rfl
 
+/-- The weight of a main cell of the message: the glued claims at its cube point. -/
 theorem WhirState.denote_main (s : WhirState) (level : Level) {t : ℕ}
     (ht : t < 2 ^ (level.fold + level.mainVars)) :
     s.denote level t = s.mainWeightAt (boolPoint (level.fold + level.mainVars) t) := by
   rw [WhirState.denote, ite_eq_left ht]
 
+/-- The weight of carried cell `k` of the message: `auxWeight[k]`, plus the weight of the queries
+on aux cell `k / 2^ℓ` of lane `k mod 2^ℓ`. -/
 theorem WhirState.denote_carried (s : WhirState) (level : Level) (k : ℕ) :
     s.denote level (2 ^ (level.fold + level.mainVars) + k) =
       s.auxWeight.getD k 0 + s.auxQueryAt level.fold (k % 2 ^ level.fold) (k / 2 ^ level.fold) := by
   rw [WhirState.denote, ite_eq_right (by omega)]
   simp only [Nat.add_sub_cancel_left]
 
+/-- The weight of a main cell of `F`: the glued claims at its cube point. -/
 theorem WhirState.denoteFolded_main (s : WhirState) (level : Level) {c : ℕ}
     (hc : c < 2 ^ level.mainVars) :
     s.denoteFolded level c = s.mainWeightAt (boolPoint level.mainVars c) := by
   rw [WhirState.denoteFolded, ite_eq_left hc]
 
+/-- The weight of cell `2^(d_i) + k` of `F`: `auxWeight[k]`. -/
 theorem WhirState.denoteFolded_carried (s : WhirState) (level : Level) (k : ℕ) :
     s.denoteFolded level (2 ^ level.mainVars + k) = s.auxWeight.getD k 0 := by
   rw [WhirState.denoteFolded, ite_eq_right (by omega), Nat.add_sub_cancel_left]
@@ -333,6 +342,7 @@ def inputState (claims : List (List E × E)) (epsilon : E) : WhirState :=
     auxWeight := []
     auxQueryWeight := none }
 
+/-- `verifyWhir` runs the levels from `inputState`. -/
 theorem verifyWhir_eq (levels : List Level) (claims : List (List E × E)) :
     verifyWhir levels claims = whirLevels 0 levels (inputState claims) := rfl
 
@@ -359,6 +369,7 @@ private theorem sum_map_zipWith {α β : Type} (G : E → α → β) (H : β →
       sum_map_zipWith G H F weights items fun w i hi ↦ h w i (List.mem_cons_of_mem _ hi)]
     rfl
 
+/-- The state of level `0` is a state before its rounds. -/
 theorem inputState_before {n : ℕ} {level : Level} (claims : List (List E × E)) (epsilon : E)
     (hclaims : ∀ claim ∈ claims, claim.1.length = n) (hvars : level.fold + level.mainVars = n)
     (haux : level.auxLen = 0) : (inputState claims epsilon).Before n level := by
@@ -451,6 +462,7 @@ def roundsState (level : Level) (s : WhirState) (epsilon : E) (alphas : List E) 
       aux.map (epsilon * ·)
     auxQueryWeight := none }
 
+/-- `sumcheckRounds` returns `eqKernel α` and `roundsState`. -/
 theorem sumcheckRounds_eq (level : Level) (stateOf : E → WhirState) :
     sumcheckRounds level stateOf = (do
       let maskSum ← VerifierProgram.readScalar
@@ -459,6 +471,7 @@ theorem sumcheckRounds_eq (level : Level) (stateOf : E → WhirState) :
         (List.replicate level.fold none)
       return (eqKernel alphas, roundsState level (stateOf epsilon) epsilon alphas claim)) := rfl
 
+/-- The rounds take a state before them to a state after them. -/
 theorem roundsState_after {n : ℕ} {level : Level} {s : WhirState} (hs : s.Before n level)
     (hmask : level.MaskOK) (epsilon : E) {alphas : List E} (halphas : alphas.length = level.fold)
     (claim : E) : (roundsState level s epsilon alphas claim).After n level := by
@@ -483,8 +496,9 @@ theorem mainWeightAt_roundsState (level : Level) (s : WhirState) (epsilon : E) (
     (roundsState level s epsilon alphas claim).mainWeightAt x =
       epsilon * s.mainWeightAt (alphas ++ x) := by
   change ((s.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }).map
-    fun glued ↦ glued.scalar * glued.weightAt (((s.alphas ++ alphas) ++ x).drop glued.foldStart)).sum
-    = epsilon * (s.glued.map fun glued ↦
+    fun glued ↦
+      glued.scalar * glued.weightAt (((s.alphas ++ alphas) ++ x).drop glued.foldStart)).sum =
+    epsilon * (s.glued.map fun glued ↦
       glued.scalar * glued.weightAt ((s.alphas ++ (alphas ++ x)).drop glued.foldStart)).sum
   rw [List.map_map, ← List.sum_map_mul_left, List.append_assoc]
   exact congrArg List.sum (List.map_congr_left fun glued _ ↦ mul_assoc _ _ _)
@@ -511,6 +525,25 @@ theorem Level.laneWeight_aux (level : Level) (W : ℕ → E) (u h : ℕ) :
     hrow, pow_add]
   congr 1
   ring
+
+/-- The lane weights read the weight of the message on its entries only. -/
+theorem Level.laneWeight_congr (level : Level) {W W' : ℕ → E}
+    (h : ∀ t < (2 ^ level.mainVars + level.auxLen) * 2 ^ level.fold, W t = W' t) {u c : ℕ}
+    (hu : u < 2 ^ level.fold) (hc : c < level.laneLen) :
+    level.laneWeight W u c = level.laneWeight W' u c := by
+  have hlen : level.laneLen = 2 ^ level.mainVars + level.seedMaskLen + level.auxLen :=
+    (Nat.add_assoc _ _ _).symm
+  have hpos := Nat.two_pow_pos level.mainVars
+  have hentry : ∀ row < 2 ^ level.mainVars + level.auxLen,
+      W (level.messageIndex u row) = W' (level.messageIndex u row) := fun row hrow ↦ by
+    refine h _ (lt_of_lt_of_le ?_ (Nat.mul_le_mul_right _ (Nat.succ_le_of_lt hrow)))
+    rw [Level.messageIndex, Nat.succ_mul]
+    omega
+  unfold Level.laneWeight
+  split_ifs
+  · exact hentry _ (by omega)
+  · rfl
+  · exact hentry _ (by omega)
 
 /-- **The weight after the rounds** (ZOOK eq. (12)): cell `c` of `F` weighs `ε` times the weights
 of cell `c` of the lanes combined with the coefficients `eq(α, u)`, plus the mask weight
@@ -595,7 +628,9 @@ theorem denoteFolded_roundsState {n : ℕ} {level : Level} {s : WhirState} (hs :
         rw [Level.maskCell, ite_eq_left (by unfold Level.seedMaskLen; omega)]
         exact List.getD_eq_default _ _ (by rw [hmaskLen]; unfold Level.seedMaskLen; omega)
       rw [hmaskZero, add_zero, List.getD_append_right _ _ _ _ (by
-          rw [List.length_append, List.length_replicate, hmaskLen]; unfold Level.seedMaskLen; omega),
+          rw [List.length_append, List.length_replicate, hmaskLen]
+          unfold Level.seedMaskLen
+          omega),
         List.length_append, List.length_replicate, hmaskLen,
         show level.seedMaskLen + h - (level.seedLen + level.maskLen) = h by
           unfold Level.seedMaskLen; omega,
@@ -644,6 +679,8 @@ def switchState (level : Level) (s : WhirState) (oodPoint betas : List E) (lam :
     auxQueryWeight := some fun alphas eqs ↦
       (inducedAuxWeight level whats queryWeights alphas eqs).map (lam * lam * ·) }
 
+/-- `codeSwitch` returns `switchState` with the claim
+`μ' + λ oodValue + λ² Σ_q λ^q P_F(x_q)`, and `β`. -/
 theorem codeSwitch_eq (index : ℕ) (level next : Level) (eqs : List E) (s : WhirState) :
     codeSwitch index level next eqs s = (do
       VerifierProgram.readCommitment next.logDomain (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
@@ -723,6 +760,8 @@ theorem auxQueryAt_switchState {level next : Level} (hswitch : level.Switch next
   rw [getD_map_mul_left, getD_inducedAuxWeight_boolPoint level _ _ hu hrow hswitch.carried_le
     (by have := hswitch.mainVars_eq; omega) (mainVars_lt_length_what level queries)]
 
+/-- A code switch takes a state after the rounds of `level` to a state before the rounds of
+`next`. -/
 theorem switchState_before {n : ℕ} {level next : Level} {s : WhirState} (hs : s.After n level)
     (hswitch : level.Switch next) {oodPoint betas : List E}
     (hood : oodPoint.length = level.logLaneLen) (hbetas : betas.length = level.padLen) (lam : E)
@@ -806,8 +845,8 @@ theorem denote_switchState {n : ℕ} {level next : Level} {s : WhirState} (hs : 
   by_cases hmain : t < 2 ^ level.mainVars
   · -- A main cell: the two glued claims of the code switch at its cube point.
     rw [ite_eq_left (lt_trans hmain level.two_pow_mainVars_lt_laneLen),
-      WhirState.denote_main _ _ (by rw [hvars]; exact hmain), hvars, s.denoteFolded_main level hmain,
-      mainWeightAt_switchState, ← hood,
+      WhirState.denote_main _ _ (by rw [hvars]; exact hmain), hvars,
+      s.denoteFolded_main level hmain, mainWeightAt_switchState, ← hood,
       eqEval_boolPoint_append_replicate oodPoint hmain
         (by rw [hood]; exact level.mainVars_lt_logLaneLen.le),
       inducedWeight_boolPoint _ _ _ hmain hswitch.seedMaskLen_lt hwhats, Level.coefficientIndex,

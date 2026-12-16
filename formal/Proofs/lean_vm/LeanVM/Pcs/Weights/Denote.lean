@@ -38,7 +38,6 @@ open LeanVM (log2Ceil)
 
 /-! ## The equality kernel -/
 
-/-- Entry `j` of the equality kernel is the product of the factors of the bits of `j`. -/
 private theorem eqEval_boolPoint_eq_prod : ∀ (point : List E) (j : ℕ),
     eqEval (boolPoint point.length j) point =
       ∏ b ∈ range point.length, if j.testBit b then point.getD b 0 else 1 + point.getD b 0
@@ -53,6 +52,7 @@ private theorem eqEval_boolPoint_eq_prod : ∀ (point : List E) (j : ℕ),
     · simp [h, CharTwo.add_self_eq_zero]
     · simp [h]
 
+/-- Entry `j` of the equality kernel is the product of the factors of the bits of `j`. -/
 theorem getD_eqKernel_eq_prod (point : List E) {j : ℕ} (hj : j < 2 ^ point.length) :
     (eqKernel point).getD j 0 =
       ∏ b ∈ range point.length, if j.testBit b then point.getD b 0 else 1 + point.getD b 0 := by
@@ -81,7 +81,8 @@ theorem getD_eqKernel_snoc_left (point : List E) (r : E) {e : ℕ} (he : e < 2 ^
 /-- The entries of the equality kernel with a last coordinate `r`, second half. -/
 theorem getD_eqKernel_snoc_right (point : List E) (r : E) (e : ℕ) :
     (eqKernel (point ++ [r])).getD (2 ^ point.length + e) 0 = (eqKernel point).getD e 0 * r := by
-  rw [eqKernel_snoc, List.getD_append_right _ _ _ _ (by rw [List.length_map, eqKernel_length]; omega),
+  rw [eqKernel_snoc,
+    List.getD_append_right _ _ _ _ (by rw [List.length_map, eqKernel_length]; omega),
     List.length_map, eqKernel_length, Nat.add_sub_cancel_left, getD_map_mul_right]
 
 /-- The equality kernel of a cube point is the indicator of its index. -/
@@ -134,7 +135,8 @@ theorem eqEval_boolPoint_append_replicate (oodPoint : List E) {d e : ℕ} (he : 
     (hd : d ≤ oodPoint.length) :
     eqEval oodPoint (boolPoint d e ++ List.replicate (oodPoint.length - d) 0) =
       (eqKernel oodPoint).getD e 0 := by
-  have hzero : List.replicate (oodPoint.length - d) (0 : E) = boolPoint (oodPoint.length - d) 0 := by
+  have hzero : List.replicate (oodPoint.length - d) (0 : E) =
+      boolPoint (oodPoint.length - d) 0 := by
     simp [boolPoint]
   rw [Complete.getD_eqKernel _ _ (lt_of_lt_of_le he (Nat.pow_le_pow_right (by norm_num) hd)),
     Complete.eqEval_comm, hzero, ← Complete.boolPoint_add d _ e 0 he, Nat.mul_zero, Nat.add_zero,
@@ -150,6 +152,7 @@ private theorem log2Ceil_seedMaskAuxLen_le (level : Level)
   rw [LeanVM.log2Ceil_eq_clog]
   exact Nat.clog_le_of_le_pow hfit
 
+/-- `carriedOodWeight` covers the carried cells before the pad. -/
 theorem length_carriedOodWeight (level : Level) (oodPoint : List E) (lam : E)
     (hood : oodPoint.length = level.logLaneLen)
     (hfit : level.seedMaskAuxLen ≤ 2 ^ level.mainVars) :
@@ -432,7 +435,8 @@ leaves with a value `What_b` for each `b ≤ |point|`. -/
 theorem inducedWeight_eq_sum (start : ℕ) (whats : List (List K)) (queryWeights point : List E)
     (hstart : start < 2 ^ point.length) (hwhats : ∀ what ∈ whats, point.length < what.length) :
     inducedWeight start whats queryWeights point = weightedSum queryWeights whats fun what ↦
-      ∑ e ∈ range (2 ^ point.length), (eqKernel point).getD e 0 * ofK (basisAt what (start + e)) := by
+      ∑ e ∈ range (2 ^ point.length),
+        (eqKernel point).getD e 0 * ofK (basisAt what (start + e)) := by
   unfold inducedWeight
   refine (foldl_add_eq_weightedSum queryWeights whats (fun what ↦
     (carryFrom start point what 0 (1, 0)).1 +
@@ -539,6 +543,7 @@ private theorem inducedAuxWeight_eq_foldl (level : Level) (whats : List (List K)
           (auxTerm level alphas eqs pair)))
         (List.replicate ((level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length) 0) := rfl
 
+/-- `inducedAuxWeight` covers the aux cells of the next level. -/
 theorem length_inducedAuxWeight (level : Level) (whats : List (List K))
     (queryWeights alphas eqs : List E) :
     (inducedAuxWeight level whats queryWeights alphas eqs).length =
@@ -663,7 +668,8 @@ theorem getD_inducedAuxWeight_boolPoint (level : Level) (whats : List (List K))
     (hh : h < (level.seedMaskAuxLen + level.padLen) / 2 ^ ℓ)
     (hfit : level.seedMaskAuxLen + level.padLen ≤ 2 ^ level.mainVars) (hℓ : ℓ ≤ level.mainVars)
     (hwhats : ∀ what ∈ whats, level.mainVars < what.length) :
-    (inducedAuxWeight level whats queryWeights (boolPoint ℓ u) (eqKernel (boolPoint ℓ u))).getD h 0 =
+    (inducedAuxWeight level whats queryWeights (boolPoint ℓ u)
+        (eqKernel (boolPoint ℓ u))).getD h 0 =
       weightedSum queryWeights whats fun what ↦
         ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ ℓ + u))) := by
   have hlen : (boolPoint ℓ u).length = ℓ := Complete.length_boolPoint ℓ u
@@ -676,6 +682,7 @@ theorem getD_inducedAuxWeight_boolPoint (level : Level) (whats : List (List K))
 
 /-! ## The mask weight -/
 
+/-- The mask weight covers an even number of mask cells. -/
 theorem length_maskWeight (maskLen : ℕ) (sum : E) (h : maskLen ≤ 6) :
     (maskWeight maskLen sum).length = 2 * (maskLen / 2) := by
   have hlen : (generators.take (maskLen / 2)).length = maskLen / 2 := by

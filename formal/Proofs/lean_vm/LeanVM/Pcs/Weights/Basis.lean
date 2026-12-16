@@ -38,6 +38,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.
 def weightedSum {α : Type} (weights : List E) (items : List α) (f : α → E) : E :=
   ((List.zip weights items).map fun pair ↦ pair.1 * f pair.2).sum
 
+/-- A weighted sum reads `f` at the items only. -/
 theorem weightedSum_congr {α : Type} (weights : List E) (items : List α) {f g : α → E}
     (h : ∀ item ∈ items, f item = g item) :
     weightedSum weights items f = weightedSum weights items g := by
@@ -46,6 +47,7 @@ theorem weightedSum_congr {α : Type} (weights : List E) (items : List α) {f g 
   obtain ⟨weight, item⟩ := pair
   rw [h item (List.of_mem_zip hp).2]
 
+/-- The weighted sum of zeros is zero. -/
 theorem weightedSum_zero {α : Type} (weights : List E) (items : List α) :
     weightedSum weights items (fun _ ↦ 0) = 0 := by
   unfold weightedSum
@@ -53,6 +55,7 @@ theorem weightedSum_zero {α : Type} (weights : List E) (items : List α) :
   | nil => rfl
   | cons pair l ih => rw [List.map_cons, List.sum_cons, ih, mul_zero, add_zero]
 
+/-- A weighted sum is additive in `f`. -/
 theorem weightedSum_add {α : Type} (weights : List E) (items : List α) (f g : α → E) :
     weightedSum weights items (fun item ↦ f item + g item) =
       weightedSum weights items f + weightedSum weights items g := by
@@ -60,6 +63,7 @@ theorem weightedSum_add {α : Type} (weights : List E) (items : List α) (f g : 
   rw [← List.sum_map_add]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_add _ _ _)
 
+/-- A weighted sum commutes with a product on the right. -/
 theorem weightedSum_mul_right {α : Type} (weights : List E) (items : List α) (f : α → E)
     (c : E) :
     weightedSum weights items (fun item ↦ f item * c) = weightedSum weights items f * c := by
@@ -67,6 +71,7 @@ theorem weightedSum_mul_right {α : Type} (weights : List E) (items : List α) (
   rw [← List.sum_map_mul_right]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ (mul_assoc _ _ _).symm)
 
+/-- A weighted sum commutes with a product on the left. -/
 theorem weightedSum_mul_left {α : Type} (weights : List E) (items : List α) (f : α → E)
     (c : E) :
     weightedSum weights items (fun item ↦ c * f item) = c * weightedSum weights items f := by
@@ -74,6 +79,7 @@ theorem weightedSum_mul_left {α : Type} (weights : List E) (items : List α) (f
   rw [← List.sum_map_mul_left]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_left_comm _ _ _)
 
+/-- Scaling every weight scales the weighted sum. -/
 theorem weightedSum_map_weights {α : Type} (c : E) (weights : List E) (items : List α)
     (f : α → E) :
     weightedSum (weights.map (c * ·)) items f = c * weightedSum weights items f := by
@@ -81,6 +87,7 @@ theorem weightedSum_map_weights {α : Type} (c : E) (weights : List E) (items : 
   rw [List.zip_map_left, List.map_map, ← List.sum_map_mul_left]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_assoc _ _ _)
 
+/-- A weighted sum commutes with a finite sum. -/
 theorem weightedSum_sum {α ι : Type} (weights : List E) (items : List α) (s : Finset ι)
     (f : ι → α → E) :
     weightedSum weights items (fun item ↦ ∑ i ∈ s, f i item) =
@@ -92,6 +99,7 @@ theorem weightedSum_sum {α ι : Type} (weights : List E) (items : List α) (s :
     rw [List.map_cons, List.sum_cons, ih]
     simp only [List.map_cons, List.sum_cons, Finset.mul_sum, Finset.sum_add_distrib]
 
+/-- A weighted sum over mapped items. -/
 theorem weightedSum_map {α β : Type} (weights : List E) (items : List α) (g : α → β)
     (f : β → E) :
     weightedSum weights (items.map g) f = weightedSum weights items (f ∘ g) := by
@@ -117,6 +125,7 @@ theorem sumE_zipWith_eq_weightedSum {α : Type} (weights : List E) (items : List
 
 /-! ## Lists as sums over their indices -/
 
+/-- Entry `j` of a list built from a range. -/
 theorem getD_map_range {α : Type} (f : ℕ → α) {n j : ℕ} (hj : j < n) (a : α) :
     ((List.range n).map f).getD j a = f j := by
   simp [hj]
@@ -146,7 +155,8 @@ theorem sum_zipWith {α β : Type} (f : α → β → E) (a : α) (b : β) (l₁
 
 /-- `dot` as a sum over the indices of the shorter list. -/
 theorem dot_eq_sum_min (left right : List E) :
-    dot left right = ∑ j ∈ range (min left.length right.length), left.getD j 0 * right.getD j 0 := by
+    dot left right =
+      ∑ j ∈ range (min left.length right.length), left.getD j 0 * right.getD j 0 := by
   rw [dot, List.foldl_add_eq_add_sum, zero_add, sum_zipWith _ 0 0]
 
 /-- `dot` of the weights with the values of the items is the weighted sum. -/
@@ -163,11 +173,13 @@ theorem dot_map_eq_weightedSum {α : Type} (weights : List E) (items : List α) 
       rw [List.map_cons, List.zipWith_cons_cons, List.sum_cons, ih, List.zip_cons_cons,
         List.map_cons, List.sum_cons]
 
+/-- Entry `j` of a list scaled on the left. -/
 theorem getD_map_mul_left (l : List E) (c : E) (j : ℕ) :
     (l.map (c * ·)).getD j 0 = c * l.getD j 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases l[j]? <;> simp
 
+/-- Entry `j` of a list scaled on the right. -/
 theorem getD_map_mul_right (l : List E) (c : E) (j : ℕ) :
     (l.map (· * c)).getD j 0 = l.getD j 0 * c := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
@@ -406,6 +418,7 @@ def weightIndex (j : ℕ) : ℕ :=
   else if j < level.seedMaskLen + 2 ^ level.mainVars then j - level.seedMaskLen
   else j
 
+/-- The coefficient index of a cell of a lane is below the lane's length. -/
 theorem coefficientIndex_lt {c : ℕ} (hc : c < level.laneLen) :
     level.coefficientIndex c < level.laneLen := by
   unfold coefficientIndex
@@ -413,18 +426,21 @@ theorem coefficientIndex_lt {c : ℕ} (hc : c < level.laneLen) :
   generalize 2 ^ level.mainVars = main at hc ⊢
   split_ifs <;> omega
 
+/-- The cell of a coefficient of a lane is below the lane's length. -/
 theorem weightIndex_lt {j : ℕ} (hj : j < level.laneLen) : level.weightIndex j < level.laneLen := by
   unfold weightIndex
   unfold laneLen seedMaskAuxLen at hj ⊢
   generalize 2 ^ level.mainVars = main at hj ⊢
   split_ifs <;> omega
 
+/-- The cell of the coefficient index of a cell is the cell. -/
 @[simp] theorem weightIndex_coefficientIndex (c : ℕ) :
     level.weightIndex (level.coefficientIndex c) = c := by
   unfold weightIndex coefficientIndex
   generalize 2 ^ level.mainVars = main
   split_ifs <;> omega
 
+/-- The coefficient index of the cell of a coefficient is the coefficient. -/
 @[simp] theorem coefficientIndex_weightIndex (j : ℕ) :
     level.coefficientIndex (level.weightIndex j) = j := by
   unfold weightIndex coefficientIndex
@@ -458,8 +474,10 @@ theorem getD_toCoefficientOrder {A : Type} (level : Level) (lane : List A) (a : 
     congr 1
     omega
 
+/-- The coefficient order keeps the length of a lane. -/
 theorem length_toCoefficientOrder {A : Type} (level : Level) (lane : List A)
-    (hl : lane.length = level.laneLen) : (toCoefficientOrder level lane).length = level.laneLen := by
+    (hl : lane.length = level.laneLen) :
+    (toCoefficientOrder level lane).length = level.laneLen := by
   unfold Level.laneLen Level.seedMaskAuxLen at hl ⊢
   unfold toCoefficientOrder
   generalize 2 ^ level.mainVars = main at hl ⊢

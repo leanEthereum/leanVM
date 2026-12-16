@@ -44,6 +44,7 @@ private theorem eq_map_range {l : List E} {n : ℕ} {f : ℕ → E} (hlen : l.le
 
 /-! ## The lane weights -/
 
+/-- `laneWeights` gives one weight for each lane. -/
 theorem length_laneWeights (level : Level) (message : List E) :
     (laneWeights level message).length = 2 ^ level.fold := by
   rw [laneWeights, messageLanes, List.length_map, List.length_range]
@@ -60,6 +61,7 @@ private theorem getD_laneWeights_eq (level : Level) (message : List E) {u : ℕ}
   rw [laneWeights, messageLanes, getD_map_range _ hu]
   simp only [getD_toArray]
 
+/-- A lane weight covers the cells of a lane. -/
 theorem length_getD_laneWeights (level : Level) (message : List E) {u : ℕ}
     (hu : u < 2 ^ level.fold) : ((laneWeights level message).getD u []).length = level.laneLen := by
   rw [getD_laneWeights_eq level message hu]
@@ -95,25 +97,6 @@ theorem getD_laneWeights (level : Level) (message : List E) {u c : ℕ} (hu : u 
       congr 2
       omega
 
-/-- The lane weights read the weight of the message on its entries only. -/
-theorem _root_.LeanPcs.Level.laneWeight_congr (level : Level) {W W' : ℕ → E}
-    (h : ∀ t < (2 ^ level.mainVars + level.auxLen) * 2 ^ level.fold, W t = W' t) {u c : ℕ}
-    (hu : u < 2 ^ level.fold) (hc : c < level.laneLen) :
-    level.laneWeight W u c = level.laneWeight W' u c := by
-  have hlen : level.laneLen = 2 ^ level.mainVars + level.seedMaskLen + level.auxLen :=
-    (Nat.add_assoc _ _ _).symm
-  have hpos := Nat.two_pow_pos level.mainVars
-  have hentry : ∀ row < 2 ^ level.mainVars + level.auxLen,
-      W (level.messageIndex u row) = W' (level.messageIndex u row) := fun row hrow ↦ by
-    refine h _ (lt_of_lt_of_le ?_ (Nat.mul_le_mul_right _ (Nat.succ_le_of_lt hrow)))
-    rw [Level.messageIndex, Nat.succ_mul]
-    omega
-  unfold Level.laneWeight
-  split_ifs
-  · exact hentry _ (by omega)
-  · rfl
-  · exact hentry _ (by omega)
-
 /-! ## Level `0` -/
 
 /-- A linear combination of vectors of `length` entries, from any first vector: entry `t` is the
@@ -138,14 +121,14 @@ private theorem foldl_linearCombination (length : ℕ) :
       (by rw [List.length_map, hpair]; exact ht), getD_map_mul_left, List.map_cons, List.sum_cons,
       add_assoc]
 
-/-- **The prover's weights of level `0` are the verifier's**: `inputWeights` cuts the weight that
-`inputState` denotes into the lanes. -/
 private theorem linearCombination_eq (coefficients : List E) (vectors : List (List E))
     (length : ℕ) :
     linearCombination coefficients vectors length = (List.zip coefficients vectors).foldl
       (fun sum pair ↦ List.zipWith (· + ·) sum (pair.2.map (pair.1 * ·)))
       (List.replicate length 0) := rfl
 
+/-- **The prover's weights of level `0` are the verifier's**: `inputWeights` cuts the weight that
+`inputState` denotes into the lanes. -/
 theorem inputWeights_eq {n : ℕ} {level : Level} (claims : List (List E × E)) (epsilon : E)
     (hclaims : ∀ claim ∈ claims, claim.1.length = n) (hvars : level.fold + level.mainVars = n) :
     inputWeights level claims epsilon =
@@ -178,6 +161,7 @@ def roundWeights (level : Level) (weights : List (List E)) (epsilon : E) : List 
     List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
       paddedMaskWeight
 
+/-- The prover's rounds fold `roundWeights` and the lanes. -/
 theorem sumcheckRounds_eq (level : Level) (lanes : List (List E))
     (weightsOf : E → List (List E)) :
     sumcheckRounds level lanes weightsOf = (do
@@ -189,6 +173,7 @@ theorem sumcheckRounds_eq (level : Level) (lanes : List (List E))
       foldRoundsA level.fold (cellMajor (roundWeights level (weightsOf epsilon) epsilon))
         (cellMajor lanes)) := rfl
 
+/-- `roundWeights` gives one weight for each lane. -/
 theorem length_roundWeights (level : Level) (weights : List (List E)) (epsilon : E) :
     (roundWeights level weights epsilon).length = weights.length := by
   rw [roundWeights, List.length_map, List.length_zipIdx]
@@ -257,6 +242,7 @@ theorem getD_roundWeights (level : Level) (hmask : level.MaskOK) (message : List
     List.getElem_zipWith, ← List.getD_eq_getElem _ 0, ← List.getD_eq_getElem _ 0,
     getD_laneWeights level message hu hc, getD_paddedMaskWeight level hmask]
 
+/-- A lane of `roundWeights` covers the cells of a lane. -/
 theorem length_getD_roundWeights (level : Level) (hmask : level.MaskOK) (message : List E)
     (epsilon : E) {u : ℕ} (hu : u < 2 ^ level.fold) :
     ((roundWeights level (laneWeights level message) epsilon).getD u []).length =
@@ -309,6 +295,7 @@ theorem getD_toWeightOrder {A : Type} (level : Level) (coefficients : List A) (a
     congr 1
     omega
 
+/-- The weight order keeps the length of a lane. -/
 theorem length_toWeightOrder {A : Type} (level : Level) (coefficients : List A)
     (hl : coefficients.length = level.laneLen) :
     (toWeightOrder level coefficients).length = level.laneLen := by
