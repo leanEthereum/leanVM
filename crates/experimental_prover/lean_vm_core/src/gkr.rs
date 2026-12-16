@@ -297,13 +297,6 @@ impl QuaternaryLayerState {
         }
     }
 
-    /// The stored rows and the runs of identity rows among them.
-    #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-    fn rows(&self) -> two_rounds::Rows<'_> {
-        debug_assert!(self.groups.is_empty(), "the rows are in `values`");
-        (&self.values, &self.ones)
-    }
-
     /// `(q(0)+q(1), [X²]q, [X³]q, [X⁴]q)`.
     fn round_message(&self, eq: &SplitEq) -> [F192; 4] {
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "vpclmulqdq"))]
@@ -838,58 +831,6 @@ fn batch(messages: [[F192; 4]; N_BUS_TREES], lambda: F192) -> [F192; 4] {
     })
 }
 
-/// Below this logical height a layer's rounds run one per pass.
-///
-/// The layers it leaves, down to `VERTICAL_ROWS`, are the vertical kernels'. It is at least the 32 rows of a group,
-/// which the weights of a pair of rounds index by.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-const TWO_ROUND_ROWS: usize = 1 << 12;
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-const _: () = assert!(TWO_ROUND_ROWS >= 32 && TWO_ROUND_ROWS >= VERTICAL_ROWS);
-
-/// Prove a layer's rounds two per pass while it is tall, leaving its rows folded by every round proven.
-#[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-fn prove_two_rounds_per_pass(
-    trees: &mut [QuaternaryLayerState; N_BUS_TREES],
-    point: &[F192],
-    lambda: F192,
-    ps: &mut ProverState,
-    challenges: &mut Vec<F192>,
-) {
-    let width = trees[0].logical_rows;
-    // The pair of rounds from `round` weights its blocks by `eq(point[round + 2..], q)`.
-    let pair = |round: usize| (width >> round >= TWO_ROUND_ROWS).then(|| SplitEq::new(&point[round + 2..]));
-    let Some(eq) = pair(0) else { return };
-    let mut grids = two_rounds::grids(trees.each_ref().map(QuaternaryLayerState::rows), &eq);
-    loop {
-        let round = challenges.len();
-        ps.add_scalars(&batch(
-            grids.each_ref().map(|g| g.first_round(point[round + 1])),
-            lambda,
-        ));
-        let low = ps.sample();
-        ps.add_scalars(&batch(grids.each_ref().map(|g| g.second_round(low)), lambda));
-        let high = ps.sample();
-        challenges.extend([low, high]);
-
-        let next = pair(round + 2);
-        let (folded, next_grids) = two_rounds::fold(
-            trees.each_ref().map(QuaternaryLayerState::rows),
-            [low, high],
-            next.as_ref(),
-        );
-        for (tree, values) in trees.iter_mut().zip(folded) {
-            tree.values = values;
-            tree.logical_rows >>= 2;
-            tree.ones = coarsen(&tree.ones, 2);
-        }
-        match next_grids {
-            Some(next) => grids = next,
-            None => return,
-        }
-    }
-}
-
 /// The products' proof, a tall layer's rounds two per pass when `two_rounds` is set. Either way the proof is the same.
 fn prove_products_with(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState, two_rounds: bool) -> Products {
     #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq")))]
@@ -947,7 +888,7 @@ fn prove_products_with(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState, two_
         let mut round_point = Vec::with_capacity(round_count);
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
         if two_rounds {
-            prove_two_rounds_per_pass(&mut trees, &point, lambda, ps, &mut round_point);
+            two_rounds::prove(&mut trees, &point, lambda, ps, &mut round_point);
         }
         let first = round_point.len();
         // Round `j` weights its pairs by `eq(point[1 + j..], ·)`.
@@ -1106,7 +1047,7 @@ mod tests {
         [sum + c2 + c3 + c4, c2, c3, c4]
     }
 
-    /// Two rounds per pass, the grids and the double fold, against the scalar rounds they replace, pass after pass.
+    /// The round pairs and the double fold, against the scalar rounds they replace, pass after pass.
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
     #[test]
     fn two_rounds_per_pass_match_single_rounds() {
@@ -1125,31 +1066,28 @@ mod tests {
                 let eq = |round: usize| SplitEq::new(&point[round..]);
                 let mut reference = lens.map(|n| layer_with_ones(n, width, &ones));
                 let mut paired = lens.map(|n| layer_with_ones(n, width, &ones));
-                let mut grids = two_rounds::grids(paired.each_ref().map(QuaternaryLayerState::rows), &eq(2));
+                let mut pairs = two_rounds::round_pairs(paired.each_ref().map(two_rounds::rows), &eq(2));
                 let mut round = 0;
                 loop {
                     let challenges = [F192::new(5 + round as u64, 6, 7), F192::new(9, 10 + round as u64, 11)];
-                    for ((grid, r), n) in grids.iter().zip(&mut reference).zip(lens) {
+                    for ((pair, r), n) in pairs.iter().zip(&mut reference).zip(lens) {
                         assert_eq!(
-                            grid.first_round(point[round + 1]),
+                            pair.first_round(point[round + 1]),
                             wire(r.round_message_scalar(&eq(round + 1)))
                         );
                         r.fold_scalar(challenges[0]);
                         let second = wire(r.round_message_scalar(&eq(round + 2)));
                         assert_eq!(
-                            grid.second_round(challenges[0]),
+                            pair.second_round(challenges[0]),
                             second,
                             "width={width}, n={n}, round={round}"
                         );
                         r.fold_scalar(challenges[1]);
                     }
-                    // A grid needs a whole group of eight blocks: three variables past the pair's two.
+                    // A round pair needs a whole group of eight blocks: three variables past the pair's two.
                     let eq = (round + 7 <= point.len()).then(|| eq(round + 4));
-                    let (folded, next) = two_rounds::fold(
-                        paired.each_ref().map(QuaternaryLayerState::rows),
-                        challenges,
-                        eq.as_ref(),
-                    );
+                    let (folded, next) =
+                        two_rounds::fold(paired.each_ref().map(two_rounds::rows), challenges, eq.as_ref());
                     for ((tree, values), r) in paired.iter_mut().zip(folded).zip(&reference) {
                         assert_eq!(values, r.values, "width={width}, lens={lens:?}, round={round}");
                         tree.values = values;
@@ -1158,7 +1096,7 @@ mod tests {
                     }
                     round += 2;
                     match next {
-                        Some(next) => grids = next,
+                        Some(next) => pairs = next,
                         None => break,
                     }
                 }
@@ -1167,41 +1105,42 @@ mod tests {
     }
 
     /// Two rounds per pass leave the proof and the claim it reduces to unchanged, identity runs and an implicit
-    /// identity suffix included.
+    /// identity suffix included. An odd `mu` hands a layer to the single rounds at an odd height.
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
     #[test]
     fn two_rounds_per_pass_leave_the_proof_unchanged() {
-        let mu = 18;
-        let lengths = [(1usize << mu) - 3, (1 << (mu - 1)) + 5, (1 << (mu - 2)) + 7];
-        let ones = [1000..5000, 40_003..60_017, 65_536..70_000];
-        let mut leaves: [Vec<F192>; 3] = std::array::from_fn(|lane| {
-            (0..lengths[lane])
-                .map(|row| {
-                    if ones.iter().any(|r| r.contains(&row)) {
-                        F192::ONE
-                    } else {
-                        F192::new((3 + row + lane * 10_007) as u64, row as u64, lane as u64)
-                    }
-                })
-                .collect()
-        });
-        balance(&mut leaves);
-        let tree = |lane: &Vec<F192>| {
-            let mut tree = Leaves::new(lane.clone());
-            tree.ones = ones.iter().filter(|r| r.end <= lane.len()).cloned().collect();
-            tree
-        };
-        let [paired, single] = [true, false].map(|two_rounds| {
-            let mut ps = ProverState::from_label(b"two-round-radix-four-gkr-test");
-            let proved = prove_products_with(leaves.each_ref().map(tree), &mut ps, two_rounds);
-            (proved.point, proved.values, ps.into_proof())
-        });
-        assert!(paired == single, "two rounds per pass changed the proof");
-        let (point, values, _) = paired;
-        for lane in 0..3 {
-            let mut dense = leaves[lane].clone();
-            dense.resize(1 << mu, F192::ONE);
-            assert_eq!(values[lane], mle_eval_e(&dense, &point));
+        for mu in [17, 18] {
+            let lengths = [(1usize << mu) - 3, (1 << (mu - 1)) + 5, (1 << (mu - 2)) + 7];
+            let ones = [1000..5000, 40_003..60_017, 65_536..70_000];
+            let mut leaves: [Vec<F192>; 3] = std::array::from_fn(|lane| {
+                (0..lengths[lane])
+                    .map(|row| {
+                        if ones.iter().any(|r| r.contains(&row)) {
+                            F192::ONE
+                        } else {
+                            F192::new((3 + row + lane * 10_007) as u64, row as u64, lane as u64)
+                        }
+                    })
+                    .collect()
+            });
+            balance(&mut leaves);
+            let tree = |lane: &Vec<F192>| {
+                let mut tree = Leaves::new(lane.clone());
+                tree.ones = ones.iter().filter(|r| r.end <= lane.len()).cloned().collect();
+                tree
+            };
+            let [paired, single] = [true, false].map(|two_rounds| {
+                let mut ps = ProverState::from_label(b"two-round-radix-four-gkr-test");
+                let proved = prove_products_with(leaves.each_ref().map(tree), &mut ps, two_rounds);
+                (proved.point, proved.values, ps.into_proof())
+            });
+            assert!(paired == single, "two rounds per pass changed the proof, mu={mu}");
+            let (point, values, _) = paired;
+            for lane in 0..3 {
+                let mut dense = leaves[lane].clone();
+                dense.resize(1 << mu, F192::ONE);
+                assert_eq!(values[lane], mle_eval_e(&dense, &point), "mu={mu}, lane={lane}");
+            }
         }
     }
 

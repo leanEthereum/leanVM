@@ -69,6 +69,8 @@ const EVEN: [i64; 8] = [0, 2, 4, 6, 8, 10, 12, 14];
 const ODD: [i64; 8] = [1, 3, 5, 7, 9, 11, 13, 15];
 const LO: [i64; 8] = [0, 8, 1, 9, 2, 10, 3, 11];
 const HI: [i64; 8] = [4, 12, 5, 13, 6, 14, 7, 15];
+const LOW_HALVES: [i64; 8] = [0, 1, 2, 3, 8, 9, 10, 11];
+const HIGH_HALVES: [i64; 8] = [4, 5, 6, 7, 12, 13, 14, 15];
 
 /// Qword `i` of the result is `c[idx[i]]` where `mask` has bit `i`, else `src[i]`.
 #[inline(always)]
@@ -210,13 +212,10 @@ impl F192x8 {
     /// Lanes `0..4` of `a` then of `b`, and lanes `4..8` of `a` then of `b`.
     #[inline(always)]
     pub fn low_high(a: Self, b: Self) -> (Self, Self) {
-        // SAFETY: the module's cfg enables avx512f.
-        unsafe {
-            (
-                Self(std::array::from_fn(|k| _mm512_shuffle_i64x2::<0x44>(a.0[k], b.0[k]))),
-                Self(std::array::from_fn(|k| _mm512_shuffle_i64x2::<0xEE>(a.0[k], b.0[k]))),
-            )
-        }
+        (
+            Self(std::array::from_fn(|k| select(a.0[k], LOW_HALVES, b.0[k]))),
+            Self(std::array::from_fn(|k| select(a.0[k], HIGH_HALVES, b.0[k]))),
+        )
     }
 
     /// The product by `y`: a permutation of the coefficients and one sum, as `y^3 = y + 1`.

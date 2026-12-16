@@ -9,15 +9,16 @@
 //!
 //! One pass sums `P(Y1, Y2) = Σ_q eq(q) ∏_c V_c(Y1, Y2)` over the blocks `q`, of degree four in each variable. It gives
 //! the first round's message, and the second's once the first challenge is drawn. The next pass folds each block into
-//! one row at both challenges, and sums the next pair's polynomial from the folded rows while they are in L1. A layer
-//! is therefore read once every two rounds rather than once a round.
+//! one row at both challenges, and sums the next pair's polynomial from the folded rows it has just written. A layer is
+//! therefore read once every two rounds rather than once a round.
 //!
 //! A block's product is Karatsuba's for each pair of children, nine products each. The two halves are multiplied at
 //! the 25 points of a grid, `{0, 1, t, t + 1, ∞}` in each variable, with `t = y`. Those products are summed over the
 //! blocks unreduced, and interpolated to coefficients once per pass. The eight lanes hold eight blocks.
 
 use super::vertical::covered;
-use super::{N_BUS_TREES, SplitEq, coarsen};
+use super::{N_BUS_TREES, QuaternaryLayerState, SplitEq, VERTICAL_ROWS, batch, coarsen};
+use crate::transcript::ProverState;
 use parallel::SendPtr;
 use primitives::field::F192;
 use primitives::field::x8::{F192x8, Sum8};
@@ -34,6 +35,13 @@ const TASK: usize = 16 * GROUP;
 /// Elements of the stage a fold writes for one task.
 const STAGE: usize = TASK / 4;
 
+/// Below this logical height a layer's rounds run one per pass.
+///
+/// The layers it leaves, down to `VERTICAL_ROWS`, are the vertical kernels'. It is at least the 32 rows of a group,
+/// which the weights of a pair of rounds index by.
+const TWO_ROUND_ROWS: usize = 1 << 12;
+const _: () = assert!(TWO_ROUND_ROWS >= 32 && TWO_ROUND_ROWS >= VERTICAL_ROWS);
+
 /// A block's product at the grid's points, `[Y1 point][Y2 point]`, summed over blocks.
 type Values = [[F192; 5]; 5];
 
@@ -44,10 +52,9 @@ type Sums = [[Sum8; 5]; 5];
 pub(super) type Rows<'a> = (&'a [F192], &'a [Range<usize>]);
 
 /// The polynomial `P(Y1, Y2)` of two consecutive rounds, as coefficients `[Y2 power][Y1 power]`.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) struct Grid([[F192; 5]; 5]);
+pub(super) struct RoundPair([[F192; 5]; 5]);
 
-impl Grid {
+impl RoundPair {
     /// The polynomial whose values at the grid's points are `values`.
     fn interpolate(values: Values) -> Self {
         let in_y2 = values.map(coefficients);
@@ -181,18 +188,19 @@ fn load(values: &[F192], g: usize, out: &mut [F192x8; 16]) {
     }
 }
 
-/// Two blocks folded at `r0` then `r1`, one row each: lanes `0..4` hold the first block's row, `4..8` the second's.
+/// Two blocks folded at `r0` and `r1`, one row each: lanes `0..4` hold the first block's row, `4..8` the second's.
+///
+/// Each block binds `Y2` first, on its rows as they are stored, rows `0, 1` against rows `2, 3`. One `low_high` then
+/// separates the rows that `Y1` binds.
 #[inline(always)]
 fn fold_pair(pair: &[F192; 32], r0: F192x8, r1: F192x8) -> F192x8 {
-    let rows = |at: usize| {
-        let load = |b: usize| F192x8::load(pair[at + 16 * b..at + 16 * b + 8].try_into().expect("two rows"));
-        F192x8::low_high(load(0), load(1))
+    let load = |at: usize| F192x8::load(pair[at..at + 8].try_into().expect("two rows"));
+    let block = |b: usize| {
+        let (low, high) = (load(16 * b), load(16 * b + 8));
+        low + r1 * (low + high)
     };
-    let (low, high) = rows(0);
-    let low = low + r0 * (low + high);
-    let (high_low, high_high) = rows(8);
-    let high = high_low + r0 * (high_low + high_high);
-    low + r1 * (low + high)
+    let (low, high) = F192x8::low_high(block(0), block(1));
+    low + r0 * (low + high)
 }
 
 /// Adds the groups `groups` of `values` to `sums`, skipping those `ones` covers, group `g` being `first + g` of the
@@ -224,14 +232,9 @@ fn add(a: [Values; N_BUS_TREES], b: [Values; N_BUS_TREES]) -> [Values; N_BUS_TRE
     std::array::from_fn(|t| std::array::from_fn(|j| std::array::from_fn(|i| a[t][j][i] + b[t][j][i])))
 }
 
-/// `Σ_i f(i)` over `0..tasks`, in parallel when there are several.
+/// `Σ_i f(i)` over `0..tasks`, in parallel.
 fn sum_tasks(tasks: usize, f: impl Fn(usize) -> [Values; N_BUS_TREES] + Sync) -> [Values; N_BUS_TREES] {
-    let zero = [[[F192::ZERO; 5]; 5]; N_BUS_TREES];
-    if tasks > 1 {
-        parallel::map_reduce(tasks, || zero, f, add)
-    } else {
-        (0..tasks).map(f).fold(zero, add)
-    }
+    parallel::map_reduce(tasks, || [[[F192::ZERO; 5]; 5]; N_BUS_TREES], f, add)
 }
 
 /// The tasks of a pass over the layers: the tree and the task's index in it.
@@ -242,7 +245,7 @@ fn tasks(layers: &[Rows; N_BUS_TREES]) -> Vec<(usize, usize)> {
 }
 
 /// The polynomials of the next two rounds of the layers, from their stored rows and runs of identity rows.
-pub(super) fn grids(layers: [Rows; N_BUS_TREES], eq: &SplitEq) -> [Grid; N_BUS_TREES] {
+pub(super) fn round_pairs(layers: [Rows; N_BUS_TREES], eq: &SplitEq) -> [RoundPair; N_BUS_TREES] {
     let tasks = tasks(&layers);
     let values = sum_tasks(tasks.len(), |i| {
         let (t, k) = tasks[i];
@@ -254,7 +257,7 @@ pub(super) fn grids(layers: [Rows; N_BUS_TREES], eq: &SplitEq) -> [Grid; N_BUS_T
         out[t] = reduce(sums);
         out
     });
-    values.map(Grid::interpolate)
+    values.map(RoundPair::interpolate)
 }
 
 /// Binds the next two variables of the layers to `r`, returning the folded rows and, given `eq`, the polynomials of
@@ -265,7 +268,7 @@ pub(super) fn fold(
     layers: [Rows; N_BUS_TREES],
     r: [F192; 2],
     eq: Option<&SplitEq>,
-) -> ([Vec<F192>; N_BUS_TREES], Option<[Grid; N_BUS_TREES]>) {
+) -> ([Vec<F192>; N_BUS_TREES], Option<[RoundPair; N_BUS_TREES]>) {
     let lens = layers.map(|(values, _)| 4 * values.len().div_ceil(16));
     let mut outs = lens.map(primitives::uninit_vec::<F192>);
     let dst = outs.each_mut().map(|out| SendPtr(out.as_mut_ptr()));
@@ -312,7 +315,7 @@ pub(super) fn fold(
             );
         }
 
-        // The next pass reads the output long after this one evicts it.
+        // Only the next pass over the layer reads the output, once this pass has written all of it.
         // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
         let stream = unsafe { Stream::new() };
         // SAFETY: task `(t, k)` writes the window `TASK / 4 * k..` of `4 * rows` elements of tree `t`'s output, inside
@@ -324,7 +327,51 @@ pub(super) fn fold(
     });
     // SAFETY: the tasks' windows cover every element of every output.
     let outs = outs.map(|out| unsafe { primitives::assume_init_vec(out) });
-    (outs, eq.map(|_| values.map(Grid::interpolate)))
+    (outs, eq.map(|_| values.map(RoundPair::interpolate)))
+}
+
+/// A layer's stored rows and the runs of identity rows among them.
+pub(super) fn rows(tree: &QuaternaryLayerState) -> Rows<'_> {
+    debug_assert!(tree.groups.is_empty(), "the rows are in `values`");
+    (&tree.values, &tree.ones)
+}
+
+/// Proves a layer's rounds two per pass while it is tall, leaving its rows folded by every round proven.
+pub(super) fn prove(
+    trees: &mut [QuaternaryLayerState; N_BUS_TREES],
+    point: &[F192],
+    lambda: F192,
+    ps: &mut ProverState,
+    challenges: &mut Vec<F192>,
+) {
+    let width = trees[0].logical_rows;
+    // The pair of rounds from `round` weights its blocks by `eq(point[round + 2..], q)`.
+    let eq = |round: usize| (width >> round >= TWO_ROUND_ROWS).then(|| SplitEq::new(&point[round + 2..]));
+    let Some(first) = eq(0) else { return };
+    let mut pairs = round_pairs(trees.each_ref().map(rows), &first);
+    loop {
+        let round = challenges.len();
+        ps.add_scalars(&batch(
+            pairs.each_ref().map(|p| p.first_round(point[round + 1])),
+            lambda,
+        ));
+        let low = ps.sample();
+        ps.add_scalars(&batch(pairs.each_ref().map(|p| p.second_round(low)), lambda));
+        let high = ps.sample();
+        challenges.extend([low, high]);
+
+        let next = eq(round + 2);
+        let (folded, next_pairs) = fold(trees.each_ref().map(rows), [low, high], next.as_ref());
+        for (tree, values) in trees.iter_mut().zip(folded) {
+            tree.values = values;
+            tree.logical_rows >>= 2;
+            tree.ones = coarsen(&tree.ones, 2);
+        }
+        match next_pairs {
+            Some(next) => pairs = next,
+            None => return,
+        }
+    }
 }
 
 #[cfg(test)]
