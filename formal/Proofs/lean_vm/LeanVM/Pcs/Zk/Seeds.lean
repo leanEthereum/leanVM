@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Whir.NovelBasis
 public import Spec.Schemes.LeanPcsProver
 import LeanVM.Protocol.Whir.Sound.Novel
 import LeanVM.Parameters.Field
+import Common.Log2Ceil
 import Mathlib.LinearAlgebra.Lagrange
 
 /-!
@@ -19,7 +20,7 @@ import Mathlib.LinearAlgebra.Lagrange
 A lane's codeword is the evaluation at the domain points `K(x) = K.ofBits x` of the polynomial
 whose novel-basis coefficients are the lane's cells in the coefficient order `[r | s | f | v]`
 (`Prover.encode`). The seeds `r` are its first `ω + 1` coefficients, and `deg X_j = j`. ZOOK
-Lemma 3.29 and Appendix B (Lemmas B.1, B.2) read:
+Lemma 3.29 and Appendix B (Lemma B.1 and the distinct leaves) read:
 
 * **Interpolation** (`exists_seedEval_eq`, `exists_seeds_encode_eq`): on at most `ω + 1` leaves,
   some seeds give a lane any values there, whatever its other cells. At level `0` the seeds are
@@ -31,7 +32,7 @@ Lemma 3.29 and Appendix B (Lemmas B.1, B.2) read:
   `|E|^-(|U| - 1)` later.
 * **Two leaves** (`card_column_eq_mul_le`, `card_column_eq_mul_le_ext`,
   `card_column_eq_mul_le_ofK`): two distinct leaves have equal columns for at most a
-  `|F|^-|U|` share of the seeds, as the seed of index `1` weighs `K(x) - K(x') ≠ 0`.
+  `|F|^-|U|` share of the seeds, as the seed of index `1` weighs `X_1(K(x)) - X_1(K(x')) ≠ 0`.
 
 The counts are over a finite set `s` of randomness `(r, ω)`, the seeds `r` of every lane and the
 rest `ω`, closed under the changes of seeds that the hypotheses allow: the uniform law on such a
@@ -45,6 +46,7 @@ unopened one, and `Σ_u c_u y_u = 0`.
 namespace LeanPcs
 
 open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Verifier Polynomial Finset
+open LeanVM.Protocol.Whir.Sound (polyOf novelEval_eq eval_polyOf)
 
 @[expose] public section
 
@@ -300,16 +302,21 @@ end Coset
 
 /-- `deg X_j = j` for `j < 2^64`. -/
 theorem degree_novel {j : ℕ} (hj : j < 2 ^ 64) : (novel j).degree = j := by
-  sorry
+  rw [degree_eq_natDegree (novel_ne_zero j), natDegree_novel hj]
 
 /-- `deg X_j = j` over `E`, for `j < 2^64`. -/
 theorem degree_novelE {j : ℕ} (hj : j < 2 ^ 64) : (novelE j).degree = j := by
-  sorry
+  rw [novelE, degree_map, degree_novel hj]
 
 /-- Distinct leaves below `2^64` have distinct domain points. -/
 theorem ofBits_ne_ofBits {x x' : ℕ} (hx : x < 2 ^ 64) (hx' : x' < 2 ^ 64) (h : x ≠ x') :
-    K.ofBits x ≠ K.ofBits x' := by
-  sorry
+    K.ofBits x ≠ K.ofBits x' :=
+  fun he ↦ h (K.ofBits_injOn hx hx' he)
+
+/-- The domain points of the leaves below `2^64` are distinct in `E`. -/
+private theorem point_injOn {T : Set ℕ} (hT : ∀ a ∈ T, a < 2 ^ 64) :
+    Set.InjOn (fun a ↦ ofK (K.ofBits a)) T :=
+  fun _ ha _ hb h ↦ K.ofBits_injOn (hT _ ha) (hT _ hb) (ofK_injective h)
 
 /-! ## The lanes of a level -/
 
@@ -333,22 +340,147 @@ def Fits {A : Type} (rest : LaneRest A) (level : Level) : Prop :=
 
 end LaneRest
 
+/-! ### The codeword of a lane -/
+
+private theorem two_le_laneLen (level : Level) : 2 ≤ level.laneLen := by
+  have := Nat.one_le_two_pow (n := level.mainVars)
+  unfold Level.laneLen Level.seedMaskAuxLen Level.seedMaskLen Level.seedLen
+  omega
+
+/-- A lane fits the novel basis of `subspaceAtLeaf`. -/
+private theorem laneLen_le (level : Level) : level.laneLen ≤ 2 ^ (level.logLaneLen - 1 + 1) := by
+  have h1 : 1 ≤ level.logLaneLen := by
+    rw [Level.logLaneLen, LeanVM.log2Ceil_eq_clog]
+    exact Nat.clog_pos (by norm_num) (two_le_laneLen level)
+  rw [Nat.sub_add_cancel h1, Level.logLaneLen, LeanVM.log2Ceil_eq_clog]
+  exact Nat.le_pow_clog (by norm_num) _
+
+private theorem seedLen_lt (level : Level) (hlog : level.logLaneLen ≤ 64) {j : ℕ}
+    (hj : j < level.seedLen) : j < 2 ^ 64 := by
+  have h1 : level.seedLen ≤ level.laneLen := by
+    unfold Level.laneLen Level.seedMaskAuxLen Level.seedMaskLen
+    generalize 2 ^ level.mainVars = d
+    omega
+  exact hj.trans_le (h1.trans ((laneLen_le level).trans
+    (Nat.pow_le_pow_right (by norm_num) (by omega))))
+
+private theorem encode_getD (level : Level) (lane : List E) {x : ℕ}
+    (hx : x < 2 ^ level.logDomain) :
+    (Prover.encode level lane).getD x 0 =
+      novelEval (toCoefficientOrder level lane) (subspaceAtLeaf level x) := by
+  simp [Prover.encode, Array.getD, hx]
+
+private theorem toCoefficientOrder_lane {A : Type} (level : Level) {rest : LaneRest A}
+    (hfit : rest.Fits level) (r : Fin level.seedLen → A) :
+    toCoefficientOrder level (rest.lane r) =
+      List.ofFn r ++ (rest.mask ++ (rest.main ++ rest.aux)) := by
+  obtain ⟨h1, h2, h3⟩ := hfit
+  simp [toCoefficientOrder, LaneRest.lane, Level.seedMaskLen, List.take_append, List.drop_append,
+    List.take_of_length_le, List.drop_eq_nil_of_le, h1, h2]
+
+private theorem polyOf_ofFn_append {k : ℕ} (r : Fin k → E) (T : List E) :
+    polyOf (List.ofFn r ++ T) =
+      ∑ j, r j • novelE j + polyOf (List.ofFn (0 : Fin k → E) ++ T) := by
+  have hlow : ∀ (r' : Fin k → E), ∀ c ∈ range k,
+      (List.ofFn r' ++ T).getD c 0 • novelE c = (List.ofFn r').getD c 0 • novelE c :=
+    fun r' c hc ↦ by
+      rw [List.getD_append _ _ _ _ (by simpa using Finset.mem_range.mp hc)]
+  have hhigh : ∀ (r' : Fin k → E) (i : ℕ), (List.ofFn r' ++ T).getD (k + i) 0 = T.getD i 0 :=
+    fun r' i ↦ by rw [List.getD_append_right _ _ _ _ (by simp)]; simp
+  simp only [polyOf, List.length_append, List.length_ofFn, Finset.sum_range_add,
+    hhigh]
+  rw [Finset.sum_congr rfl (hlow r), Finset.sum_congr rfl (hlow 0), ← add_assoc]
+  congr 1
+  rw [← Fin.sum_univ_eq_sum_range (fun c ↦ (List.ofFn r).getD c 0 • novelE c),
+    ← Fin.sum_univ_eq_sum_range (fun c ↦ (List.ofFn (0 : Fin k → E)).getD c 0 • novelE c)]
+  simp [List.getD_eq_getElem?_getD]
+
 /-- **The seeds enter a lane's codeword linearly**: at leaf `x`, the codeword is
 `Σ_j r_j X_j(K(x))` plus the codeword of the lane with zero seeds. -/
 theorem encode_getD_lane (level : Level) (hlog : level.logLaneLen ≤ 64) {rest : LaneRest E}
     (hfit : rest.Fits level) (r : Fin level.seedLen → E) {x : ℕ} (hx : x < 2 ^ level.logDomain) :
     (Prover.encode level (rest.lane r)).getD x 0 =
-      seedEval novelE r (ofK (K.ofBits x)) + (Prover.encode level (rest.lane (0 : Fin level.seedLen → E))).getD x 0 := by
-  sorry
+      seedEval novelE r (ofK (K.ofBits x)) +
+        (Prover.encode level (rest.lane (0 : Fin level.seedLen → E))).getD x 0 := by
+  have hmu : level.logLaneLen - 1 < 64 := by omega
+  have hlen : ∀ r' : Fin level.seedLen → E,
+      (List.ofFn r' ++ (rest.mask ++ (rest.main ++ rest.aux))).length ≤
+        2 ^ (level.logLaneLen - 1 + 1) := fun r' ↦ by
+    have := laneLen_le level
+    obtain ⟨h1, h2, h3⟩ := hfit
+    simp only [List.length_append, List.length_ofFn, h1, h2, h3]
+    unfold Level.laneLen Level.seedMaskAuxLen Level.seedMaskLen at this
+    omega
+  rw [encode_getD level _ hx, encode_getD level _ hx, toCoefficientOrder_lane level hfit,
+    toCoefficientOrder_lane level hfit, subspaceAtLeaf, novelEval_eq hmu _ (hlen r),
+    novelEval_eq hmu _ (hlen 0), polyOf_ofFn_append, eval_add, eval_sum_smul]
+
+/-- The lane of `K` as a lane of `E`. -/
+private theorem lane_map_ofK {rest : LaneRest K} {m : ℕ} (r : Fin m → K) :
+    (rest.lane r).map ofK =
+      (⟨rest.main.map ofK, rest.mask.map ofK, rest.aux.map ofK⟩ : LaneRest E).lane
+        fun j ↦ ofK (r j) := by
+  simp [LaneRest.lane, List.map_ofFn, Function.comp_def]
+
+private theorem fits_map_ofK {level : Level} {rest : LaneRest K} (hfit : rest.Fits level) :
+    (⟨rest.main.map ofK, rest.mask.map ofK, rest.aux.map ofK⟩ : LaneRest E).Fits level := by
+  obtain ⟨h1, h2, h3⟩ := hfit
+  exact ⟨by simpa using h1, by simpa using h2, by simpa using h3⟩
+
+/-- `X_j(a)` over `E` at a point of `K`. -/
+private theorem eval_novelE_ofK (j : ℕ) (a : K) :
+    (novelE j).eval (ofK a) = ofK ((novel j).eval a) := by
+  rw [novelE, eval_map, show ofK a = algebraMap K E a from rfl, eval₂_hom]
+  rfl
+
+private theorem seedEval_ofK {m : ℕ} (r : Fin m → K) (a : K) :
+    seedEval novelE (fun j ↦ ofK (r j)) (ofK a) = ofK (seedEval novel r a) := by
+  simp only [seedEval, eval_novelE_ofK]
+  simp only [← algebraMap_apply_eq_ofK, ← map_mul, ← map_sum]
+
+/-- The codeword of a lane of `K` is in `K`. -/
+private theorem exists_encode_getD_ofK (level : Level) (hlog : level.logLaneLen ≤ 64)
+    {rest : LaneRest K} (hfit : rest.Fits level) (r : Fin level.seedLen → K) {x : ℕ}
+    (hx : x < 2 ^ level.logDomain) :
+    ∃ k : K, (Prover.encode level ((rest.lane r).map ofK)).getD x 0 = ofK k := by
+  have hmu : level.logLaneLen - 1 < 64 := by omega
+  have hfit' := fits_map_ofK hfit
+  set cs := List.ofFn r ++ (rest.mask ++ (rest.main ++ rest.aux))
+  have hcs : List.ofFn (fun j ↦ ofK (r j)) ++ (rest.mask.map ofK ++ (rest.main.map ofK ++
+      rest.aux.map ofK)) = cs.map ofK := by
+    simp [cs, List.map_ofFn, Function.comp_def]
+  have hlen : (cs.map ofK).length ≤ 2 ^ (level.logLaneLen - 1 + 1) := by
+    have := laneLen_le level
+    obtain ⟨h1, h2, h3⟩ := hfit
+    simp only [cs, List.length_map, List.length_append, List.length_ofFn, h1, h2, h3]
+    unfold Level.laneLen Level.seedMaskAuxLen Level.seedMaskLen at this
+    omega
+  rw [lane_map_ofK, encode_getD level _ hx, toCoefficientOrder_lane level hfit', hcs,
+    subspaceAtLeaf, novelEval_eq hmu _ hlen, eval_polyOf]
+  refine ⟨∑ c ∈ range (cs.map ofK).length, cs.getD c 0 * novelAt c (K.ofBits x), ?_⟩
+  simp only [← algebraMap_apply_eq_ofK, map_sum, map_mul]
+  refine Finset.sum_congr rfl fun c _ ↦ ?_
+  simp only [algebraMap_apply_eq_ofK]
+  rw [show (0 : E) = ofK 0 from ofK_zero.symm, List.getD_map]
 
 /-- **A lane of `K` has its codeword in `K`**, and its seeds enter it linearly. -/
 theorem encode_getD_lane_ofK (level : Level) (hlog : level.logLaneLen ≤ 64) {rest : LaneRest K}
     (hfit : rest.Fits level) (r : Fin level.seedLen → K) {x : ℕ} (hx : x < 2 ^ level.logDomain) :
     (Prover.encode level ((rest.lane r).map ofK)).getD x 0 =
-      ofK (seedEval novel r (K.ofBits x) + ((Prover.encode level ((rest.lane (0 : Fin level.seedLen → K)).map ofK)).getD x 0).c0) := by
-  sorry
+      ofK (seedEval novel r (K.ofBits x) +
+        ((Prover.encode level ((rest.lane (0 : Fin level.seedLen → K)).map ofK)).getD x 0).c0) := by
+  obtain ⟨k, hk⟩ := exists_encode_getD_ofK level hlog hfit 0 hx
+  have h0 : (0 : Fin level.seedLen → E) = fun j ↦ ofK ((0 : Fin level.seedLen → K) j) :=
+    funext fun _ ↦ ofK_zero.symm
+  rw [lane_map_ofK, encode_getD_lane level hlog (fits_map_ofK hfit) _ hx, seedEval_ofK, h0,
+    ← lane_map_ofK, hk, ← ofK_add]
+  rfl
 
 /-! ## Interpolation on the opened leaves -/
+
+private theorem lt_two_pow_64 {level : Level} (hdom : level.logDomain ≤ 64) {a : ℕ}
+    (ha : a < 2 ^ level.logDomain) : a < 2 ^ 64 :=
+  ha.trans_le (Nat.pow_le_pow_right (by norm_num) hdom)
 
 /-- **Interpolation** (ZOOK Lemma 3.29): on at most `ω + 1` leaves of a level, some seeds give
 a lane any values, whatever its other cells. -/
@@ -356,7 +488,11 @@ theorem exists_seeds_encode_eq (level : Level) (hlog : level.logLaneLen ≤ 64)
     (hdom : level.logDomain ≤ 64) {rest : LaneRest E} (hfit : rest.Fits level) {S : Finset ℕ}
     (hS : S.card ≤ level.seedLen) (hSdom : ∀ a ∈ S, a < 2 ^ level.logDomain) (t : ℕ → E) :
     ∃ r : Fin level.seedLen → E, ∀ a ∈ S, (Prover.encode level (rest.lane r)).getD a 0 = t a := by
-  sorry
+  obtain ⟨r, hr⟩ := exists_seedEval_eq novelE (fun j hj ↦ degree_novelE (seedLen_lt level hlog hj))
+    (S := S) _ (point_injOn fun a ha ↦ lt_two_pow_64 hdom (hSdom a ha)) hS
+    fun a ↦ t a - (Prover.encode level (rest.lane (0 : Fin level.seedLen → E))).getD a 0
+  refine ⟨r, fun a ha ↦ ?_⟩
+  rw [encode_getD_lane level hlog hfit r (hSdom a ha), hr a ha, sub_add_cancel]
 
 /-- **Interpolation in `K`**, for the lanes of level `0`: values in `K` need seeds in `K` only. -/
 theorem exists_seeds_encode_eq_ofK (level : Level) (hlog : level.logLaneLen ≤ 64)
@@ -364,7 +500,13 @@ theorem exists_seeds_encode_eq_ofK (level : Level) (hlog : level.logLaneLen ≤ 
     (hS : S.card ≤ level.seedLen) (hSdom : ∀ a ∈ S, a < 2 ^ level.logDomain) (t : ℕ → K) :
     ∃ r : Fin level.seedLen → K,
       ∀ a ∈ S, (Prover.encode level ((rest.lane r).map ofK)).getD a 0 = ofK (t a) := by
-  sorry
+  obtain ⟨r, hr⟩ := exists_seedEval_eq novel (fun j hj ↦ degree_novel (seedLen_lt level hlog hj))
+    (S := S) K.ofBits (fun _ ha _ hb h ↦ K.ofBits_injOn (lt_two_pow_64 hdom (hSdom _ ha))
+      (lt_two_pow_64 hdom (hSdom _ hb)) h) hS
+    fun a ↦
+      t a - ((Prover.encode level ((rest.lane (0 : Fin level.seedLen → K)).map ofK)).getD a 0).c0
+  refine ⟨r, fun a ha ↦ ?_⟩
+  rw [encode_getD_lane_ofK level hlog hfit r (hSdom a ha), hr a ha, sub_add_cancel]
 
 /-! ## The coset lemma on a level -/
 
@@ -384,7 +526,21 @@ theorem card_column_mul_le_ext (level : Level) (hlog : level.logLaneLen ≤ 64)
     (v : U → E) :
     (s.filter fun ρ ↦ ∀ u, (Prover.encode level ((rest ρ.2 u).lane (ρ.1 u))).getD x 0 = v u).card *
         2 ^ (192 * Fintype.card U) ≤ s.card * 2 ^ 192 := by
-  sorry
+  set w : Ω → U → E := fun ω u ↦
+    (Prover.encode level ((rest ω u).lane (0 : Fin level.seedLen → E))).getD x 0
+  have hdom' : ∀ a ∈ insert x (S : Set ℕ), a < 2 ^ 64 := fun a ha ↦ by
+    rcases ha with rfl | ha
+    · exact lt_two_pow_64 hdom hxdom
+    · exact lt_two_pow_64 hdom (hSdom a ha)
+  have h := card_column_mul_le novelE (fun j hj ↦ degree_novelE (seedLen_lt level hlog hj))
+    (S := S) (x := x) _ (point_injOn hdom') (Nat.lt_succ_of_le hS) hx c w s
+    (fun ρ hρ r hr hfold ↦ hs ρ hρ r (fun u a ha ↦ by
+      rw [encode_getD_lane level hlog (hfit _ u) (r u) (hSdom a ha),
+        encode_getD_lane level hlog (hfit _ u) (ρ.1 u) (hSdom a ha), hr u a ha]) hfold) v
+  rw [Finset.filter_congr fun ρ _ ↦ forall_congr' fun u ↦ by
+    rw [encode_getD_lane level hlog (hfit _ _) (ρ.1 u) hxdom]]
+  simp only [E.card] at h
+  rwa [← pow_mul] at h
 
 /-- **The coset lemma on level `0`** (ZOOK Lemma B.1 with seeds in `K`): as
 `card_column_mul_le_ext` for lanes of `K`, the fold coefficients in `E`. Each column value is
@@ -402,7 +558,27 @@ theorem card_column_mul_le_ofK (level : Level) (hlog : level.logLaneLen ≤ 64)
     (s.filter fun ρ ↦
         ∀ u, (Prover.encode level (((rest ρ.2 u).lane (ρ.1 u)).map ofK)).getD x 0 = v u).card *
         2 ^ (64 * Fintype.card U) ≤ s.card * 2 ^ 192 := by
-  sorry
+  set w : Ω → U → K := fun ω u ↦
+    ((Prover.encode level (((rest ω u).lane (0 : Fin level.seedLen → K)).map ofK)).getD x 0).c0
+  have hdom' : ∀ a ∈ insert x (S : Set ℕ), a < 2 ^ 64 := fun a ha ↦ by
+    rcases ha with rfl | ha
+    · exact lt_two_pow_64 hdom hxdom
+    · exact lt_two_pow_64 hdom (hSdom a ha)
+  have h := card_column_mul_le novel (fun j hj ↦ degree_novel (seedLen_lt level hlog hj))
+    (S := S) (x := x) K.ofBits (fun _ ha _ hb he ↦ K.ofBits_injOn (hdom' _ ha) (hdom' _ hb) he)
+    (Nat.lt_succ_of_le hS) hx c w s
+    (fun ρ hρ r hr hfold ↦ hs ρ hρ r (fun u a ha ↦ by
+      rw [encode_getD_lane_ofK level hlog (hfit _ u) (r u) (hSdom a ha),
+        encode_getD_lane_ofK level hlog (hfit _ u) (ρ.1 u) (hSdom a ha), hr u a ha]) hfold)
+    fun u ↦ (v u).c0
+  simp only [K.card, E.card, ← pow_mul] at h
+  refine le_trans (Nat.mul_le_mul_right _ (Finset.card_le_card fun ρ hρ ↦ ?_)) h
+  rw [Finset.mem_filter] at hρ ⊢
+  refine ⟨hρ.1, fun u ↦ ?_⟩
+  have hu := hρ.2 u
+  rw [encode_getD_lane_ofK level hlog (hfit _ _) (ρ.1 u) hxdom] at hu
+  rw [← hu]
+  rfl
 
 /-! ## Two leaves of a level -/
 
@@ -417,7 +593,18 @@ theorem card_column_eq_mul_le_ext (level : Level) (hlog : level.logLaneLen ≤ 6
     (s.filter fun ρ ↦ ∀ u, (Prover.encode level ((rest ρ.2 u).lane (ρ.1 u))).getD x 0 =
         (Prover.encode level ((rest ρ.2 u).lane (ρ.1 u))).getD x' 0).card *
         2 ^ (192 * Fintype.card U) ≤ s.card := by
-  sorry
+  have h := card_column_eq_mul_le novelE (fun j hj ↦ degree_novelE (seedLen_lt level hlog hj))
+    (show 2 ≤ level.queries + 1 by omega)
+    (fun he ↦ ofBits_ne_ofBits (lt_two_pow_64 hdom hx) (lt_two_pow_64 hdom hx') hxx
+      (ofK_injective he))
+    (fun ω u ↦ (Prover.encode level ((rest ω u).lane (0 : Fin level.seedLen → E))).getD x 0)
+    (fun ω u ↦ (Prover.encode level ((rest ω u).lane (0 : Fin level.seedLen → E))).getD x' 0)
+    s hs
+  rw [Finset.filter_congr fun ρ _ ↦ forall_congr' fun u ↦ by
+    rw [encode_getD_lane level hlog (hfit _ _) (ρ.1 u) hx,
+      encode_getD_lane level hlog (hfit _ _) (ρ.1 u) hx']]
+  simp only [E.card] at h
+  rwa [← pow_mul] at h
 
 /-- **Two leaves of level `0`**: as `card_column_eq_mul_le_ext` for lanes of `K`, a
 `2^-(64 |U|)` share. -/
@@ -430,7 +617,19 @@ theorem card_column_eq_mul_le_ofK (level : Level) (hlog : level.logLaneLen ≤ 6
     (s.filter fun ρ ↦ ∀ u, (Prover.encode level (((rest ρ.2 u).lane (ρ.1 u)).map ofK)).getD x 0 =
         (Prover.encode level (((rest ρ.2 u).lane (ρ.1 u)).map ofK)).getD x' 0).card *
         2 ^ (64 * Fintype.card U) ≤ s.card := by
-  sorry
+  have h := card_column_eq_mul_le novel (fun j hj ↦ degree_novel (seedLen_lt level hlog hj))
+    (show 2 ≤ level.queries + 1 by omega)
+    (ofBits_ne_ofBits (lt_two_pow_64 hdom hx) (lt_two_pow_64 hdom hx') hxx)
+    (fun ω u ↦
+      ((Prover.encode level (((rest ω u).lane (0 : Fin level.seedLen → K)).map ofK)).getD x 0).c0)
+    (fun ω u ↦
+      ((Prover.encode level (((rest ω u).lane (0 : Fin level.seedLen → K)).map ofK)).getD x' 0).c0)
+    s hs
+  rw [Finset.filter_congr fun ρ _ ↦ forall_congr' fun u ↦ by
+    rw [encode_getD_lane_ofK level hlog (hfit _ _) (ρ.1 u) hx,
+      encode_getD_lane_ofK level hlog (hfit _ _) (ρ.1 u) hx', ofK_injective.eq_iff]]
+  simp only [K.card] at h
+  rwa [← pow_mul] at h
 
 end
 
