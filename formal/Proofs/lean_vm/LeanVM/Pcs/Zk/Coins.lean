@@ -659,6 +659,43 @@ theorem add_right_cancel [Add A] [IsRightCancelAdd A] {r r' η : LaneRandomness 
 
 end Prover.LaneRandomness
 
+/-! ## A level's sampler -/
+
+/-- **A level's sampler is uniform** on the well-formed randomness, given a uniform cell. -/
+theorem sampleLaneRandomness_uniformOn {A : Type} (level : Level) {draw : Rpm.Coins A}
+    (h : draw.UniformOn Set.univ) :
+    (sampleLaneRandomness level draw).UniformOn {r | r.WellFormed level} := by
+  have h2 := Rpm.uniformOn_map2 (draws_draws_uniformOn h level.seedLen (2 ^ level.fold))
+    (draws_draws_uniformOn h (level.fold + 1) level.maskLen)
+    (F := fun cells sigma ↦ (⟨columns (2 ^ level.fold) cells, sigma⟩ : Prover.LaneRandomness A))
+    (by
+      intro a ha a' ha' b _ b' _ e
+      simp only [Prover.LaneRandomness.mk.injEq] at e
+      refine ⟨?_, e.2⟩
+      rw [← ha.columns_columns, ← ha'.columns_columns, e.1])
+  have h3 : (sampleLaneRandomness level draw).UniformOn
+      {r | ∃ cells ∈ {ls | Shaped level.seedLen (2 ^ level.fold) ls},
+        ∃ sigma ∈ {ls | Shaped (level.fold + 1) level.maskLen ls},
+        r = (⟨columns (2 ^ level.fold) cells, sigma⟩ : Prover.LaneRandomness A)} := h2
+  convert h3 using 1
+  refine Set.ext fun r ↦ ⟨fun hr ↦ ⟨columns level.seedLen r.seeds, hr.1.columns, r.sigma, hr.2, ?_⟩,
+    fun ⟨cells, hc, sigma, hs, hr⟩ ↦ ?_⟩
+  · rw [hr.1.columns_columns]
+  · subst hr
+    exact ⟨hc.columns, hs⟩
+
+/-- **Translation invariance of a level's sampler**: adding a well-formed `η` to the sampled
+randomness does not change the law. -/
+theorem sampleLaneRandomness_add {A : Type} [Add A] [IsRightCancelAdd A] (level : Level)
+    {draw : Rpm.Coins A} (h : draw.UniformOn Set.univ) {η : Prover.LaneRandomness A}
+    (hη : η.WellFormed level) :
+    ((fun r ↦ r.add η) <$> sampleLaneRandomness level draw).SameLaw
+      (sampleLaneRandomness level draw) := by
+  have hu := sampleLaneRandomness_uniformOn level h
+  exact Rpm.Coins.SameLaw.of_uniformOn (Rpm.uniformOn_map_self hu
+    (fun r hr ↦ hr.add hη)
+    (fun r hr r' hr' e ↦ Prover.LaneRandomness.add_right_cancel hr hr' hη e)) hu
+
 end LeanPcs
 
 end
