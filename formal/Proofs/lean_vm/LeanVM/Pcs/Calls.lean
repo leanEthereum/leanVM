@@ -785,6 +785,35 @@ theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L :
 
 end OWordsLe
 
+/-! ## The commitment and the opening -/
+
+/-- **The calls of `commit`**: the tree of level `0`, `2^(d_0 + ν_0)` leaves of `2^(ℓ_0)` words,
+and the `2 n` coordinates of the out-of-domain points. -/
+def commitCalls (shape : Shape) : Nat :=
+  match ladder shape.n shape.logInvRate with
+  | some (first :: _) => 2 ^ first.logDomain * (blocks (8 * 2 ^ first.fold) + 1) + 2 * shape.n
+  | _ => 0
+
+/-- **What the levels fit in**: every level's out-of-domain point has at most `logDomain`
+coordinates and its code at most `2^height` points; the first level's leaves have at most `width`
+words; a later level's leaves at most `width` words and, with the mask lane, at most `L`. -/
+structure Fits (shape : Shape) (levels : List Level) (height width L : Nat) : Prop where
+  logLaneLen : ∀ l ∈ levels, l.logLaneLen ≤ l.logDomain
+  height : ∀ l ∈ levels, l.logDomain ≤ height
+  first : shape.lanes ≤ width
+  tail : ∀ l ∈ levels.tail, 3 * (2 ^ l.fold + 1) ≤ L ∧ 3 * 2 ^ l.fold ≤ width
+
+/-- **The verifier's calls on the opening of a claim**: the out-of-domain points, the claim's
+seed, and the moves of `verifyWhir`. -/
+def verifierCalls (shape : Shape) (levels : List Level) (height width : Nat) : Nat :=
+  2 * shape.n + (blocks (106 + 24 * shape.n) + 1) + whirCost (verifierCosts height width) levels
+
+/-- **The calls of `prove`**, `fuel` nonces a grind: the out-of-domain points, the claim's seed,
+the prover's run beside `verifyWhir` and the verifier's run. -/
+def proveCalls (shape : Shape) (levels : List Level) (fuel height width L : Nat) : Nat :=
+  2 * shape.n + (blocks (106 + 24 * shape.n) + 1) +
+    whirCost (proverCosts fuel L height width) levels + whirCost (verifierCosts height width) levels
+
 section Runs
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
@@ -914,6 +943,72 @@ theorem runFromWithHash_cost (fuel L height width : Nat) {α β : Type} {post : 
     · exact cost_pure _ _
     · exact cost_bind (b := 0) (ih _ _ _ _ _ (h2 _) (hS.afterQuery _)) (fun _ ↦ cost_pure _ _)
         (by omega)
+
+/-- **The commitment** costs at most `commitCalls`. -/
+theorem commitWithHash_cost (shape : Shape) (words : Vector K (2 ^ shape.n))
+    (randomness : Prover.LaneRandomness K) :
+    Common.QueryCostAtMost (Prover.commitWithHash H F shape words randomness) w
+      (commitCalls shape) := by
+  unfold Prover.commitWithHash commitCalls
+  split
+  · next first rest hl =>
+    rw [hl]
+    refine cost_bind (buildTreeWithHash_cost hc _ (2 ^ first.fold) _ fun x ↦ ?_)
+      (fun _ ↦ cost_bind (oodPointsWith_cost hc _ _) (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
+    simp [Prover.encodeFirst, Prover.encodeFirst.leavesOf, levelLanes_length]
+  · next hl =>
+    split
+    · next first rest hl' => exact absurd hl' (hl first rest)
+    · exact cost_pure _ _
+
+omit hc in
+/-- The verifier's program on a valid shape's levels. -/
+theorem verifyWhir_verifierCost {shape : Shape} {levels : List Level} {height width L : Nat}
+    (hf : Fits shape levels height width L) (claims : List (List E × E)) :
+    PCost (verifierCosts height width) (fun _ ↦ True) (verifyWhir levels claims)
+      (whirCost (verifierCosts height width) levels) :=
+  whirLevels_cost (fun _ _ hab ↦ Nat.mul_le_mul_right _ hab) levels 0 _ hf.logLaneLen
+    fun l hl ↦ ⟨hf.height l (List.mem_of_mem_tail hl), (hf.tail l hl).2⟩
+
+omit hc in
+/-- The prover's program on a valid shape's levels. -/
+theorem verifyWhir_proverCost {shape : Shape} {levels : List Level} {height width L : Nat}
+    (hf : Fits shape levels height width L) (fuel : Nat) (claims : List (List E × E)) :
+    PCost (proverCosts fuel L height width) (fun _ ↦ True) (verifyWhir levels claims)
+      (whirCost (proverCosts fuel L height width) levels) :=
+  whirLevels_cost (fun _ _ _ ↦ le_rfl) levels 0 _ hf.logLaneLen
+    fun l hl ↦ ⟨hf.height l (List.mem_of_mem_tail hl), (hf.tail l hl).2⟩
+
+/-- **The opening** costs at most `proveCalls` on levels it fits. -/
+theorem proveWithHash_cost {shape : Shape} (committed : Prover.Committed shape)
+    (point : Vector E shape.n) (coins : List Prover.SwitchRandomness) (fuel : Nat)
+    {levels : List Level} (hl : ladder shape.n shape.logInvRate = some levels)
+    {height width L : Nat} (hf : Fits shape levels height width L) :
+    Common.QueryCostAtMost (Prover.proveWithHash H F committed point coins fuel) w
+      (proveCalls shape levels fuel height width L) := by
+  unfold Prover.proveWithHash
+  split
+  · next levels' first rest hl' =>
+    rw [hl] at hl'
+    obtain rfl := Option.some.inj hl'
+    unfold proveCalls
+    refine cost_bind (oodPointsWith_cost hc _ _) (fun _ ↦ ?_) (b := blocks (106 + 24 * shape.n) +
+      1 + whirCost (proverCosts fuel L height width) (first :: rest) +
+        whirCost (verifierCosts height width) (first :: rest)) (by omega)
+    refine cost_bind (claimSeedWith_cost hc _ _ _) (fun _ ↦ ?_) (b :=
+      whirCost (proverCosts fuel L height width) (first :: rest) +
+        whirCost (verifierCosts height width) (first :: rest)) (by omega)
+    refine cost_bind (runFromWithHash_cost hc fuel L height width _ _ _ _ _
+      (verifyWhir_proverCost hf fuel _) (wordsLe_proveWhir _ _ _ _ fun l hl ↦ (hf.tail l hl).1))
+      (fun r ↦ ?_) (Nat.le_refl _)
+    split
+    · exact cost_pure _ _
+    · refine cost_bind (b := 0) (pcsRunWithHash_cost hc height width _ _ _
+        (verifyWhir_verifierCost hf _) ?_) (fun r ↦ by split <;> exact cost_pure _ _) (by omega)
+      intro r hr
+      obtain rfl := List.mem_singleton.1 hr
+      exact ⟨hf.height _ (by simp), le_rfl, hf.first⟩
+  · exact cost_pure _ _
 
 end Runs
 
