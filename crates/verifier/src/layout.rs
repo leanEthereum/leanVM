@@ -169,6 +169,37 @@ pub fn memory_pieces(cells: u64) -> Vec<(u64, usize)> {
         .collect()
 }
 
+/// The least run of rows a table column commits as a block of its own, as a log.
+pub const MIN_RUN_LOG: usize = 6;
+
+/// The runs of rows a column of a table with `rows` rows and `2^log_height` height commits, `(first row, log length)`:
+/// at most three aligned dyadic runs, largest first, covering the rows. The rows past them are padding, zero, and
+/// committed nowhere. A full table, or a short one, is one run; an empty one none.
+pub fn dyadic_runs(rows: u64, log_height: usize) -> Vec<(u64, usize)> {
+    if log_height <= MIN_RUN_LOG || rows >= 1 << log_height {
+        return vec![(0, log_height)];
+    }
+    let mut runs = Vec::new();
+    let mut first = 0;
+    while first < rows {
+        let rest = rows - first;
+        let log = if runs.len() == 2 {
+            log2_ceil(rest)
+        } else {
+            rest.ilog2() as usize
+        };
+        let log = log.max(MIN_RUN_LOG);
+        runs.push((first, log));
+        first += 1 << log;
+    }
+    runs
+}
+
+/// The table column `column` belongs to, `None` for a framework column.
+fn table_of(column: usize) -> Option<usize> {
+    (0..N_TABLES).rev().find(|&t| column >= GLOBAL_COLUMN_BASES[t])
+}
+
 /// The largest bytecode, as a log of its instructions.
 pub const MAX_LOG_BYTECODE: usize = 30;
 /// The PCS's least stack, as a log.
@@ -188,8 +219,11 @@ pub struct Layout<'a> {
     pub push: Vec<BusBlock>,
     pub pull: Vec<BusBlock>,
     pub count: Vec<BusBlock>,
-    /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output and input words.
+    /// Where each column sits, `None` for a column nothing commits (the `KECCAK` output and input words), a memory
+    /// column and a table column stacked as runs.
     pub placements: Vec<Option<Placement>>,
+    /// A table column stacked as runs of its rows ([`dyadic_runs`]): each run's first row and block.
+    pub runs: Vec<Option<Vec<(u64, Placement)>>>,
     pub stack_log: usize,
     /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
     pub stack_lanes: usize,
@@ -895,22 +929,23 @@ fn stacked_blocks(columns: usize) -> Vec<usize> {
         .collect()
 }
 
-/// The stack of columns of these log sizes, the memory columns in the pieces of a memory of `memory_cells` cells: each
-/// stacked block's offset, by `(column, piece)`, a column with no pieces being piece 0, its log size, floored at the
-/// PCS minimum, and the lanes its commitment encodes.
-fn stack(kappas: &[usize], memory_cells: u64) -> (BTreeMap<(usize, usize), u64>, usize, usize) {
+/// The stack of columns of these log sizes, the memory columns in the pieces of a memory of `memory_cells` cells and
+/// each table column in the runs of its table's `table_rows` ([`dyadic_runs`]): each stacked block's offset, by
+/// `(column, piece)`, a column with no pieces being piece 0, its log size, floored at the PCS minimum, and the lanes
+/// its commitment encodes.
+fn stack(kappas: &[usize], memory_cells: u64, table_rows: &[u64]) -> (BTreeMap<(usize, usize), u64>, usize, usize) {
     let pieces = memory_pieces(memory_cells);
     let mut blocks = Vec::new();
     let mut block_kappas = Vec::new();
     for column in stacked_blocks(kappas.len()) {
-        if column < MEMORY_COLUMNS {
-            for (piece, &(_, variables)) in pieces.iter().enumerate() {
-                blocks.push((column, piece));
-                block_kappas.push(variables);
-            }
-        } else {
-            blocks.push((column, 0));
-            block_kappas.push(kappas[column]);
+        let column_pieces = match table_of(column) {
+            _ if column < MEMORY_COLUMNS => pieces.clone(),
+            Some(table) => dyadic_runs(table_rows[table], kappas[column]),
+            None => vec![(0, kappas[column])],
+        };
+        for (piece, (_, variables)) in column_pieces.into_iter().enumerate() {
+            blocks.push((column, piece));
+            block_kappas.push(variables);
         }
     }
     let (block_offsets, total_log) = stack_offsets(&block_kappas);
@@ -936,34 +971,62 @@ pub fn stacked_placements(
     log_bytecode: usize,
     table_log_heights: &[usize],
 ) -> (Vec<Option<Placement>>, usize, usize) {
-    let (mut placements, memory, stack_log, lanes) =
-        jagged_placements(1 << log_memory, log_bytecode, table_log_heights);
+    let full_tables: Vec<u64> = table_log_heights.iter().map(|&height| 1 << height).collect();
+    let kappas = column_kappas(&tables(), log_memory, log_bytecode, table_log_heights);
+    let (mut placements, memory, _, stack_log, lanes) = placements_in_pieces(&kappas, 1 << log_memory, &full_tables);
     for (column, placement) in placements[..MEMORY_COLUMNS].iter_mut().enumerate() {
         *placement = Some(memory[0].placement(column));
     }
     (placements, stack_log, lanes)
 }
 
-/// Each column's place in the stack for a memory of `memory_cells` cells, `None` for a memory column, committed in
-/// the pieces returned, and for a column with no block of its own ([`keccak_column`]), with the stack's log size and
-/// the lanes its commitment encodes.
-pub fn jagged_placements(
-    memory_cells: u64,
-    log_bytecode: usize,
-    table_log_heights: &[usize],
-) -> (Vec<Option<Placement>>, Vec<MemoryPiece>, usize, usize) {
-    let kappas = column_kappas(&tables(), log2_ceil(memory_cells), log_bytecode, table_log_heights);
-    placements_in_pieces(&kappas, memory_cells)
+/// Each column's place in the stack, `None` for a memory column, committed in the pieces returned, for a table column
+/// stacked as runs, its runs returned, and for a column with no block of its own ([`keccak_column`]), with the stack's
+/// log size and the lanes its commitment encodes.
+pub type JaggedPlacements = (
+    Vec<Option<Placement>>,
+    Vec<MemoryPiece>,
+    Vec<Option<Vec<(u64, Placement)>>>,
+    usize,
+    usize,
+);
+
+/// [`JaggedPlacements`] for a memory of `memory_cells` cells and tables of `table_rows` rows.
+pub fn jagged_placements(memory_cells: u64, log_bytecode: usize, table_rows: &[u64]) -> JaggedPlacements {
+    let kappas = column_kappas(
+        &tables(),
+        log2_ceil(memory_cells),
+        log_bytecode,
+        &table_log_heights(table_rows),
+    );
+    placements_in_pieces(&kappas, memory_cells, table_rows)
 }
 
-fn placements_in_pieces(
-    kappas: &[usize],
-    memory_cells: u64,
-) -> (Vec<Option<Placement>>, Vec<MemoryPiece>, usize, usize) {
-    let (offsets, stack_log, lanes) = stack(kappas, memory_cells);
+fn placements_in_pieces(kappas: &[usize], memory_cells: u64, table_rows: &[u64]) -> JaggedPlacements {
+    let (offsets, stack_log, lanes) = stack(kappas, memory_cells, table_rows);
+    // A stacked table column is whole when its one run is all its rows; an empty table's columns have no runs.
+    let mut runs: Vec<Option<Vec<(u64, Placement)>>> = vec![None; kappas.len()];
+    for column in stacked_blocks(kappas.len()) {
+        let Some(table) = table_of(column) else { continue };
+        let column_runs = dyadic_runs(table_rows[table], kappas[column]);
+        if column_runs != [(0, kappas[column])] {
+            let blocks = (column_runs.into_iter().enumerate()).map(|(piece, (first, variables))| {
+                (
+                    first,
+                    Placement {
+                        variables,
+                        index: offsets[&(column, piece)],
+                    },
+                )
+            });
+            runs[column] = Some(blocks.collect());
+        }
+    }
     let placements = (kappas.iter().enumerate())
         .map(|(column, &variables)| {
-            let index = *offsets.get(&(column, 0)).filter(|_| column >= MEMORY_COLUMNS)?;
+            let index = *offsets
+                .get(&(column, 0))
+                .filter(|_| column >= MEMORY_COLUMNS && runs[column].is_none())?;
             Some(Placement { variables, index })
         })
         .collect();
@@ -974,7 +1037,7 @@ fn placements_in_pieces(
             index: std::array::from_fn(|column| offsets[&(column, piece)]),
         })
         .collect();
-    (placements, memory, stack_log, lanes)
+    (placements, memory, runs, stack_log, lanes)
 }
 
 /// Each column's log size as a source and an offset, for the recursion guest's in-circuit certification of the
@@ -1025,6 +1088,7 @@ pub fn min_execution_stacked_log(log_bytecode: usize) -> usize {
     stack(
         &column_kappas(&tables(), MIN_LOG_MEMORY, log_bytecode, &TABLE_LOG_FLOORS),
         1 << MIN_LOG_MEMORY,
+        &TABLE_LOG_FLOORS.map(|floor| 1 << floor),
     )
     .1
 }
@@ -1050,7 +1114,8 @@ pub fn build_layout<'a>(
 
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
-    let (mut placements, memory, stack_log, stack_lanes) = placements_in_pieces(&kappas, memory_cells);
+    let (mut placements, memory, runs, stack_log, stack_lanes) =
+        placements_in_pieces(&kappas, memory_cells, table_rows);
     let qkeccak = placements[QKECCAK].expect("q_keccak is stacked");
     for (column, placement) in placements.iter_mut().enumerate() {
         if let Some(slot) = qkeccak_slot(column) {
@@ -1071,6 +1136,7 @@ pub fn build_layout<'a>(
         pull,
         count,
         placements,
+        runs,
         stack_log,
         stack_lanes,
         table_log_heights,
@@ -1146,6 +1212,27 @@ mod tests {
                 pieces.iter().all(|&(first, k)| first.is_multiple_of(1 << k)),
                 "{used} cells used"
             );
+        }
+    }
+
+    #[test]
+    fn dyadic_runs_cover_the_rows_in_at_most_three_aligned_runs() {
+        // A table's runs are at most three, each aligned to its size and at least `2^MIN_RUN_LOG` rows unless the
+        // table is one run, laid end to end from row 0 inside the table's height, and cover its rows.
+        //
+        // Fixture state: every row count of tables up to 2^12 rows, and counts around large runs.
+        let large = [(1 << 21) + (1 << 18) + 1, (1 << 22) - 1, 377_340, 169_772, 1 << 30];
+        for rows in (0..=1u64 << 12).chain(large) {
+            let log_height = log2_ceil(rows).max(TABLE_LOG_FLOORS[OP_KECCAK]);
+            let runs = dyadic_runs(rows, log_height);
+            assert!(runs.len() <= 3, "{rows} rows");
+            let end = runs.iter().fold(0, |end, &(first, log)| {
+                assert_eq!(first, end, "{rows} rows");
+                assert!(first.is_multiple_of(1 << log), "{rows} rows");
+                assert!(runs.len() == 1 || log >= MIN_RUN_LOG, "{rows} rows");
+                end + (1 << log)
+            });
+            assert!(rows <= end && end <= 1 << log_height, "{rows} rows");
         }
     }
 

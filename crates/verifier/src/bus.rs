@@ -101,14 +101,30 @@ pub struct ColumnClaim {
 
 impl ColumnClaim {
     /// `None` for a column nothing commits, whose claim never reaches the stack. A memory column's claim, on the column
-    /// zero past its cells, weighs each of its pieces by the piece's selector.
+    /// zero past its cells, weighs each of its pieces by the piece's selector, and a table column stacked as runs, zero
+    /// past them, each run by its own.
     pub fn on_stack(&self, layout: &Layout) -> Option<StackClaim<'static>> {
-        if self.column < MEMORY_COLUMNS {
-            let pieces: Vec<(E, Vec<E>)> = (layout.memory.iter())
-                .map(|piece| {
-                    let low = &self.point[..piece.variables];
-                    let point = piece.placement(self.column).stack_point(low, layout.stack_log);
-                    (piece.selector(&self.point), point)
+        let pieces: Option<Vec<(u64, Placement)>> = if self.column < MEMORY_COLUMNS {
+            Some(
+                layout
+                    .memory
+                    .iter()
+                    .map(|piece| (piece.first, piece.placement(self.column)))
+                    .collect(),
+            )
+        } else {
+            layout.runs[self.column].clone()
+        };
+        if let Some(pieces) = pieces {
+            let pieces: Vec<(E, Vec<E>)> = (pieces.into_iter())
+                .map(|(first, block)| {
+                    let low = &self.point[..block.variables];
+                    let selector = Placement {
+                        variables: block.variables,
+                        index: first,
+                    }
+                    .eq_above(&self.point);
+                    (selector, block.stack_point(low, layout.stack_log))
                 })
                 .collect();
             let weight = move |x: &[E]| {

@@ -274,8 +274,9 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The table sumcheck was the virtual columns' last reader.
+    // The table sumcheck was the virtual columns' and the arena's last reader.
     drop(std::mem::take(&mut w.virt));
+    drop(std::mem::take(&mut w.arena));
 
     // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
     // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
@@ -415,6 +416,16 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
                     low_point: c.point,
                     value: c.value,
                 };
+            }
+            // A table column's claim, on the column zero past its runs: each run weighed by its selector.
+            if let Some(runs) = &l.runs[c.col] {
+                let pieces = (runs.iter())
+                    .map(|&(first, p)| {
+                        let selector = leaf::piece_selector(first as usize, p.variables, &c.point);
+                        (p.index as usize, c.point[..p.variables].to_vec(), selector)
+                    })
+                    .collect();
+                return pcs::StackClaim::Jagged { pieces, value: c.value };
             }
             // A memory column's claim, on the column zero past its cells: each piece weighed by its selector.
             if c.col < MEMORY_COLUMNS {
