@@ -24,12 +24,12 @@ gated="
 x86_64 avx2 pclmulqdq bmi2 vpclmulqdq gfni avx512f avx512bw avx512vbmi
 aarch64 aes sha3
 "
-# A copied crate, its sources under crates/, and its dependencies as `alias=crate`, or `crate`.
+# A copied crate, its sources under crates/, and its dependencies.
 crates="
 keccak256 keccak256
 primitives prover/primitives keccak256 parallel verifier
 fiat_shamir_prover fiat_shamir_prover verifier keccak256 parallel primitives
-pcs prover/pcs parallel primitives fiat_shamir=fiat_shamir_prover tracing verifier
+pcs prover/pcs parallel primitives fiat_shamir_prover tracing verifier
 keccak_gkr prover/keccak_gkr parallel primitives pcs fiat_shamir_prover tracing verifier
 lean_vm_core prover/lean_vm_core isa parallel primitives pcs fiat_shamir_prover keccak_gkr verifier tracing
 "
@@ -54,15 +54,15 @@ done
 # The copies sit outside the workspace, so they take its settings literally.
 workspace() { sed -n "s/^$1 = \"\(.*\)\"$/\1/p" ../../Cargo.toml | head -n 1; }
 
-dependency() { # tier, alias, crate
-    case "$3" in
+dependency() { # tier, crate
+    case "$2" in
     parallel) echo "$2 = { path = \"../../../prover/parallel\" }" ;;
     tracing) echo "$2 = \"$(workspace tracing)\"" ;;
     *)
-        if echo "$copied" | grep -qx "$3"; then
-            echo "$2 = { package = \"$3_$1\", path = \"../$3\" }"
+        if echo "$copied" | grep -qx "$2"; then
+            echo "$2 = { package = \"$2_$1\", path = \"../$2\" }"
         else
-            echo "$2 = { path = \"../../../$3\" }"
+            echo "$2 = { path = \"../../../$2\" }"
         fi
         ;;
     esac
@@ -96,7 +96,7 @@ echo "$tiers" | while read -r tier arch features; do
             printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }\n'
             [ -z "$deps" ] || printf '\n[dependencies]\n'
             for dep in $deps; do
-                dependency "$tier" "${dep%%=*}" "${dep#*=}"
+                dependency "$tier" "$dep"
             done
             # Features the sources gate code on, never enabled in a copy.
             case "$name" in

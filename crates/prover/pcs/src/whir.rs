@@ -25,8 +25,8 @@
 use crate::merkle;
 use crate::ntt::{AdditiveNttF64, Codeword, Keep};
 use crate::stack_open::Terms;
-use fiat_shamir::ProverState;
-use fiat_shamir::merkle::Hash;
+use fiat_shamir_prover::ProverState;
+use fiat_shamir_prover::merkle::Hash;
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::multilinear::{eq_table, interp};
 use std::mem::MaybeUninit;
@@ -881,7 +881,7 @@ pub(crate) mod tests {
 
                 let prove = |msg: &[F64]| {
                     let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
-                    let mut ps = fiat_shamir::ProverState::from_label(b"whir-test");
+                    let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                     open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
                     (cm.root, ps.sample())
                 };
@@ -920,7 +920,7 @@ pub(crate) mod tests {
             let prove = |max_keep| {
                 let (cm, pd) = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
-                let mut ps = fiat_shamir::ProverState::from_label(b"whir-test");
+                let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                 open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
                 (cm.root, ps.into_proof())
             };

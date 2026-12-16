@@ -61,7 +61,7 @@
 //! builds the vector at all: it evaluates its MLE at the WHIR final point from
 //! `Phi`'s challenges.
 
-use fiat_shamir::ProverState;
+use fiat_shamir_prover::ProverState;
 use primitives::bit_fold::{BLOCK, BitFold};
 use primitives::field::xor_into8;
 use primitives::field::{F64, F192, mul4};

@@ -1,7 +1,7 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Binary Merkle tree with Keccak-256, built in cache-resident subtree blocks.
 //!
-//! The committer's half. What a proof carries lives in [`fiat_shamir::merkle`].
+//! The committer's half. What a proof carries lives in [`fiat_shamir_prover::merkle`].
 //!
 //! Layout for `n = 2^k` leaves, level `j` counted from the leaves:
 //!
@@ -24,7 +24,7 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use fiat_shamir::merkle::Hash;
+use fiat_shamir_prover::merkle::Hash;
 use parallel::SendPtr;
 use primitives::field::F64;
 use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, zero_prefix_state};
@@ -340,7 +340,7 @@ impl CutTree {
             .collect()
     }
 
-    /// The opening of `positions` ([`fiat_shamir::merkle::open`]), with `row(q)` the row at `q`.
+    /// The opening of `positions` ([`fiat_shamir_prover::merkle::open`]), with `row(q)` the row at `q`.
     ///
     /// `group_rows` are the full rows of [`Self::group_positions`], `row_words` each, back to back, hashed
     /// as the leaves `zeros(leaf_words - row_words) ‖ row`.
@@ -381,7 +381,7 @@ impl CutTree {
             local[Self::start(n, level) + group * width + i % width]
         };
         let row = |q| row(q).iter().map(|word| word.0);
-        fiat_shamir::merkle::open(self.num_leaves, positions, node, row)
+        fiat_shamir_prover::merkle::open(self.num_leaves, positions, node, row)
     }
 }
 
@@ -647,7 +647,7 @@ mod tests {
                 let level_start = |level: usize| 2 * num_leaves - ((2 * num_leaves) >> level);
                 let node = |level: usize, i: usize| full[level_start(level) + i];
                 let row = |q| row(q).iter().map(|word| word.0);
-                assert_eq!(got, fiat_shamir::merkle::open(num_leaves, &positions, node, row));
+                assert_eq!(got, fiat_shamir_prover::merkle::open(num_leaves, &positions, node, row));
             }
         }
     }

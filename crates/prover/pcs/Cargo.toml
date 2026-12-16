@@ -10,7 +10,7 @@ workspace = true
 [dependencies]
 parallel.workspace = true
 primitives.workspace = true
-fiat_shamir = { package = "fiat_shamir_prover", path = "../../fiat_shamir_prover" }
+fiat_shamir_prover.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 

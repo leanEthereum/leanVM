@@ -83,7 +83,7 @@ fn main() {
         let (cm, pd) = tracing::info_span!("Commit").in_scope(|| commit(&witness, log_n, log_inv_rate));
         commit_t.push(t.elapsed().as_secs_f64());
 
-        let mut ch = fiat_shamir::ProverState::from_label(b"pcs-throughput");
+        let mut ch = fiat_shamir_prover::ProverState::from_label(b"pcs-throughput");
         let stack = witness.clone();
         let t = Instant::now();
         tracing::info_span!("PCS open").in_scope(|| {

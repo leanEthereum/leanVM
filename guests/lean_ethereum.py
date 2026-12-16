@@ -625,7 +625,7 @@ def challenge_lanes(state):
 
 
 # ==================================== Fiat-Shamir ===================================
-# A duplex sponge over Keccak-f in overwrite mode (fiat_shamir::FiatShamirState). The
+# A duplex sponge over Keccak-f in overwrite mode (fiat_shamir_prover::FiatShamirState). The
 # sponge is the state its last permutation wrote, KECCAK_STATE cells in the even layout,
 # whose cells 8 to 12 the next permutation keeps, its rate the waiting scalars: between
 # functions and loop frames a pointer to those cells is all that travels, `fs0`

@@ -49,7 +49,7 @@
 //! sumcheck's xi ranges do, so every claim carries a distinct power (the
 //! batching step of `thm:rbr`).
 
-use fiat_shamir::ProverState;
+use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
