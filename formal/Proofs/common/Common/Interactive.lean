@@ -317,6 +317,51 @@ theorem play_eq_iff {h : Answerer Q A} {c : Free Q A α} {τ : Transcript Q A} {
       · exact ⟨fun h' ↦ absurd (Sigma.mk.inj (List.head_eq_of_cons_eq h'.1)).1.symm hq,
           fun h' ↦ absurd h'.2 (not_follows_query_cons_of_ne hq)⟩
 
+/-- The computation follows its transcript against an answerer to its result. -/
+theorem follows_play (h : Answerer Q A) (c : Free Q A α) : c.Follows (c.play h).1 (c.play h).2 :=
+  (play_eq_iff.mp rfl).2
+
+/-- An answerer gives the answers of the transcripts played against it. -/
+theorem agrees_play (h : Answerer Q A) (c : Free Q A α) : Answerer.Agrees h (c.play h).1 :=
+  (play_eq_iff.mp rfl).1
+
+/-- A computation that follows a transcript reaches each of its moves after the history before
+it. -/
+theorem reaches_of_follows_append {c : Free Q A α} {τ τ' : Transcript Q A} {x : (q : Q) × A q}
+    {a : α} (h : c.Follows (τ ++ x :: τ') a) : c.Reaches τ x.1 := by
+  obtain ⟨c₁, h₁, h₂⟩ := after_append_iff.mp h
+  cases c₁ with
+  | pure a' => exact absurd (after_pure_iff.mp h₂).1 (List.cons_ne_nil _ _)
+  | query q k =>
+    obtain ⟨r, rfl, _⟩ := after_query_cons_iff.mp h₂
+    exact ⟨k, h₁⟩
+
+/-- **Reaching a move, against an answerer** that gives the answers of the history `τ`: the
+computation reaches the move `q` after `τ` exactly when its transcript against the answerer
+starts with `τ` and then the move `q`. -/
+theorem reaches_iff_play {h : Answerer Q A} {c : Free Q A α} {τ : Transcript Q A} {q : Q}
+    (hh : Answerer.Agrees h τ) :
+    c.Reaches τ q ↔ ∃ r τ', (c.play h).1 = τ ++ ⟨q, r⟩ :: τ' := by
+  refine ⟨fun hc ↦ ?_, fun ⟨r, τ', hp⟩ ↦
+    reaches_of_follows_append (x := ⟨q, r⟩) (hp ▸ follows_play h c)⟩
+  induction τ generalizing c h with
+  | nil =>
+    cases c with
+    | pure a => exact absurd hc not_reaches_pure
+    | query q' k =>
+      obtain rfl := reaches_query_nil_iff.mp hc
+      exact ⟨_, _, rfl⟩
+  | cons x τ ih =>
+    cases c with
+    | pure a => exact absurd hc not_reaches_pure
+    | query q' k =>
+      obtain ⟨k', hk'⟩ := hc
+      obtain ⟨r, rfl, hr⟩ := after_query_cons_iff.mp hk'
+      obtain ⟨h₁, h₂⟩ := hh
+      obtain rfl : h [] q' = r := h₁
+      obtain ⟨r', τ', hp⟩ := ih h₂ ⟨k', hr⟩
+      exact ⟨r', τ', by rw [play, hp, List.cons_append]⟩
+
 open Classical in
 /-- Every transcript is the answers of some answerer. -/
 theorem exists_agrees [∀ q, Nonempty (A q)] (τ : Transcript Q A) :
@@ -790,6 +835,31 @@ transcripts and results have the same law against every deterministic answerer
 def FixedAnswerEquiv (μ : ProbComp Ω) (P : Ω → Free Q A α) (μ' : ProbComp Ω')
     (P' : Ω' → Free Q A α) : Prop :=
   ∀ τ a, Pr{let ρ ← μ}[(P ρ).Follows τ a] = Pr{let ρ ← μ'}[(P' ρ).Follows τ a]
+
+theorem FixedAnswerEquiv.refl (μ : ProbComp Ω) (P : Ω → Free Q A α) :
+    FixedAnswerEquiv μ P μ P :=
+  fun _ _ ↦ rfl
+
+theorem FixedAnswerEquiv.symm {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
+    {P' : Ω' → Free Q A α} (h : FixedAnswerEquiv μ P μ' P') : FixedAnswerEquiv μ' P' μ P :=
+  fun τ a ↦ (h τ a).symm
+
+theorem FixedAnswerEquiv.trans {Ω'' : Type} {μ : ProbComp Ω} {P : Ω → Free Q A α}
+    {μ' : ProbComp Ω'} {P' : Ω' → Free Q A α} {μ'' : ProbComp Ω''} {P'' : Ω'' → Free Q A α}
+    (h : FixedAnswerEquiv μ P μ' P') (h' : FixedAnswerEquiv μ' P' μ'' P'') :
+    FixedAnswerEquiv μ P μ'' P'' :=
+  fun τ a ↦ (h τ a).trans (h' τ a)
+
+/-- **Fixed-answer equivalence from maps of the secrets.** The strategies are equivalent if, for
+each transcript and result, a map of the secrets carries the first law to the second and a secret
+of the first strategy that follows the transcript to the result to one of the second, and back.
+The map may depend on the transcript: on its answers, for a strategy shifted by them. -/
+theorem fixedAnswerEquiv_of_map {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
+    {P' : Ω' → Free Q A α}
+    (h : ∀ τ a, ∃ f : Ω → Ω', f <$> μ =ᵈ μ' ∧ ∀ ρ, (P ρ).Follows τ a ↔ (P' (f ρ)).Follows τ a) :
+    FixedAnswerEquiv μ P μ' P' := fun τ a ↦ by
+  obtain ⟨f, hf, hP⟩ := h τ a
+  rw [prEvent_congr _ _ _ hP, ← hf.prEvent_eq, prEvent_map]
 
 /-- **Fixed-answer equivalence is equality of the transcripts' laws against every deterministic
 answerer.** -/
