@@ -34,7 +34,7 @@ Completeness assumes two hypotheses beside `NodeRelation`, each a precise predic
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
   least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
-  opens each distinct position once and ties its path to the one before it, so two openings of one
+  opens every query in position order and ties its path to the one before it, so two openings of one
   query step meeting at a node of the tree must give it one digest, and two at one position must be
   one), which the verifier's walk gives: it rebuilds an opening's paths from one partial tree
   (`Child/Agree.lean`). So with `NodeRelation`, `ChildrenOk` holds (`Child.acceptableChildren`).

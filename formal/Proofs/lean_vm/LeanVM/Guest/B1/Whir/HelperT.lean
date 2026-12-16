@@ -23,15 +23,13 @@ expansion numbers it (`lean_ethereum.py`):
   `decode_query_windows__L{d}_L{cd}`), the pointers already shifted to the level's slots;
 * `lqBody q base folds leaf d cd mu fin`: `level_queries(lam, alphas, hs, queries, zeros, tabs)`:
   the eq table of the alphas (`eqtree`), the cap hinted and checked to its root, the
-  `opening_queries` specialization on the hinted counts and the table's last row, `level_repeats`,
-  the final level's `final_folds`, `lam^q`;
+  `opening_queries` specialization on the counts of its `q` queries and the table's last row, the
+  final level's `final_folds`, `lam^q`;
 * `lrBody loop1 loop2`: `level_residual(queries, row_d, mu, batches_g, rest_g)`, the query
   counts runtime: the batches' loop `loop1` (`lrLoop1Body`, `resBatch` inline `residual_query`s an
   iteration), then the rest's loop `loop2` (`lrLoop2Body`, one an iteration); the body and the
   loops' frames (`resBodyA`, `resLoop1Body`, `resLoop2Body`) are `level_residual_sum`'s too
   (`Whir/SlowT.lean`);
-* `lrpBody loop`, `lrpLoopBody loop`: `level_repeats(queries, repeats_g, n_last)` and its loop, a
-  repeat an iteration;
 * `ffBody loop`, `ffLoopBody mu loop`: `final_folds(queries, hs, n_g)` at a final level's message log
   and its loop, a query an iteration.
 
@@ -105,73 +103,59 @@ statements, its value and the next free value. -/
 def eqwT (n k : ℕ) : List Stmt × ℕ × ℕ :=
   if 2 ^ n - 2 = 0 then ([], 7, k) else ([osCst k (gw (2 ^ n - 2)), osMul (k + 1) 7 k], k + 1, k + 2)
 
-/-- `LIG_POS_CAP`: the bound of a level's count of `opening_queries`' iterations. -/
+/-- `LIG_POS_CAP`: a level's queries are fewer, their records' cells this far apart. -/
 abbrev ligPosCap : ℕ := guest_const% LIG_POS_CAP
 
 /-- `level_queries`' cap pointer and flags' pointer, from the first value `o` past the eq table. -/
 abbrev lqCap (o : ℕ) : ℕ := o + 1
 abbrev lqFlags (o : ℕ) : ℕ := o + 3
 
-/-- `level_queries`' hinted count of `opening_queries`' iterations. -/
-abbrev lqItersG (o : ℕ) : ℕ := o + 4
-
-/-- The values of `level_queries`' head after the eq table and the cap's hints, from `o`: at base `1`
-(level `0`) two hinted counts, else one. -/
-def lqHeadLen (base : ℕ) : ℕ := if base = 1 then 3 else 0
-
 /-- The cap's root, the first value its check returns. -/
-def lqRoot (base o : ℕ) : ℕ := o + 9 + lqHeadLen base
+def lqRoot (o : ℕ) : ℕ := o + 4
+
+/-- `opening_queries`' iterations at `q` queries: two queries an iteration at level 0 (`base = 1`),
+one deeper. -/
+def lqIters (q base : ℕ) : ℕ := if base = 1 then q / 2 else q
+
+/-- `opening_queries`' odd first query at `q` queries, at level 0 alone. -/
+def lqOdd (q base : ℕ) : ℕ := if base = 1 then q % 2 else 0
 
 /-- `level_queries`' body up to its `opening_queries` call, from the first value `o` past the eq
-table: the cap (`4·2^cd` cells) and its flags (`2·2^cd`) hinted, the hinted counts (two at level 0,
-`g^iters` and `odd_g`, their product `g^D = (g^iters)^2·odd_g`; one deeper), `g^iters` range
-checked below `g^ligPosCap`, the cap checked to its root, the cap's leaves and their flags offset
-past the levels above, the eq table's last row, `odd_g` (the constant `1` deeper), `g^(q - 1)`.
-The statements, then `odd_g`'s, `g^D`'s and `g^(q - 1)`'s values, the leaves', the flags', the
-row's and the next free value. -/
+table: the cap (`4·2^cd` cells) and its flags (`2·2^cd`) hinted, the cap checked to its root, the
+cap's leaves and their flags offset past the levels above, the eq table's last row, then the
+constants `g^iters` (`lqIters`), `odd_g` (`g^lqOdd`) and `g^(q - 1)`. The statements, then
+`odd_g`'s, `g^iters`' and `g^(q - 1)`'s values, the leaves', the flags', the row's and the next free
+value. -/
 def lqHead (q base folds cd o : ℕ) : List Stmt × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ :=
-  let h := lqHeadLen base
-  let rt := lqRoot base o
-  let cnt : List Stmt :=
-    if base = 1 then
-      [.atom (.hint (.witness "merkle_distinct" (.stack [.n (o + 4), .n (o + 5)]))),
-        osMul (o + 6) (o + 4) (o + 4), osMul (o + 7) (o + 6) (o + 5)]
-    else [.atom (.hint (.witness "merkle_distinct" (.stack [.n (o + 4)])))]
-  let c := rt + 2
+  let c := lqRoot o + 2
   let w := eqwT folds (c + 4)
-  let od : List Stmt × ℕ × ℕ :=
-    if base = 1 then ([], o + 5, w.2.2) else ([osCst w.2.2 (gw 0)], w.2.2, w.2.2 + 1)
+  let k := w.2.2
   (osHeap (4 * 2 ^ cd) o ⧺
     [.atom (.hint (.witness "merkle_caps" (.heap (.n (lqCap o)) 0 (4 * 2 ^ cd))))] ⧺
     osHeap (2 ^ (cd + 1)) (o + 2) ⧺
     [.atom (.hint (.witness "merkle_cap_active" (.heap (.n (lqFlags o)) 0 (2 ^ (cd + 1)))))] ⧺
-    cnt ⧺
-    [osCst (o + 5 + h) (gw (ligPosCap - 1)),
-      .atom (.rangeCheck (.n (o + 4)) (.n (o + 6 + h)) (.n (o + 7 + h)) (.n (o + 8 + h)) (.n (o + 5 + h))),
-      .call (merkleCapName cd) [.n (lqCap o), .n (lqFlags o)] [.n rt, .n (rt + 1)],
+    [.call (merkleCapName cd) [.n (lqCap o), .n (lqFlags o)] [.n (lqRoot o), .n (lqRoot o + 1)],
       osCst c (gw (2 ^ (cd + 1))), osMul (c + 1) (lqCap o) c, osCst (c + 2) (gw (2 ^ cd)),
       osMul (c + 3) (lqFlags o) (c + 2)] ⧺
-    w.1 ⧺ (od.1 ++ [osCst od.2.2 (gw (q - 1))]),
-   od.2.1, (if base = 1 then o + 7 else o + 4), od.2.2, c + 1, c + 3, w.2.1, od.2.2 + 1)
+    w.1 ⧺ [osCst k (gw (lqIters q base)), osCst (k + 1) (gw (lqOdd q base)), osCst (k + 2) (gw (q - 1))],
+   k + 1, k, k + 2, c + 1, c + 3, w.2.1, k + 3)
 
 /-- `level_queries`' body but its return, and its returned values: the eq table (`eqTreeT`), the
-head (`lqHead`), the opened positions on the cap's leaves and their flags at the table's last row
-(`opening_queries`), the repeats, `g^q / g^D` of them (`level_repeats`), at the final level
-(`fin = 1`) the folds' checks (`final_folds`), the root copied, `lam^q`. -/
+head (`lqHead`), every query opened on the cap's leaves and their flags at the table's last row
+(`opening_queries`), at the final level (`fin = 1`) the folds' checks (`final_folds`), the root
+copied, `lam^q`. -/
 def lqBodyR (q base folds leaf d cd mu fin : ℕ) : List Stmt × List ℕ :=
   let o := eqEnd folds
   let h := lqHead q base folds cd o
   let e := h.2.2.2.2.2.2.2
-  let f := e + 3 + fin
+  let f := e + fin
   let pw := osPowSteps 0 (osPowDigits q) 0 (f + 2)
   (eqTreeT folds ⧺ (h.1 ⧺
     ([.call (oqName base folds leaf (d - cd))
-        [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n (lqItersG o), .n h.2.1,
-          .n h.2.2.2.1, .n 4] [],
-      osCst e (gw q), osMul e (e + 1) h.2.2.1, osCst (e + 2) (gw (q - 1)),
-      .call levelRepeatsName [.n 3, .n (e + 1), .n (e + 2)] []] ⧺
-    ((if fin = 1 then [osCst (e + 3) (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n (e + 3)] []] else []) ⧺
-    ([osCp f (lqRoot base o), osCp (f + 1) (lqRoot base o + 1)] ⧺
+        [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n h.2.2.1, .n h.2.1,
+          .n h.2.2.2.1, .n 4] []] ⧺
+    ((if fin = 1 then [osCst e (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n e] []] else []) ⧺
+    ([osCp f (lqRoot o), osCp (f + 1) (lqRoot o + 1)] ⧺
     (pw.1 ⧺ [osCp (f + 2 + osPowLen q) pw.2]))))),
    [f, f + 1, f + 2 + osPowLen q])
 
@@ -243,24 +227,7 @@ def lrLoop2Body (cols : ℕ) (name : FnId) : List Stmt :=
       osAdd (e + 4) (e + 2) (e + 3), osMul (e + 5) (e + 4) 5, osLd (e + 5) 7 3] ⧺
     osLoopTail name 6 (e + 6)
 
-/-! ## `level_repeats` and `final_folds` -/
-
-/-- `level_repeats` at `queries, repeats_g, n_last` (values `0 .. 2`): the loop `loop` over the
-repeats. -/
-def lrpBody (loop : FnId) : List Stmt := osLoopCallR loop 0 1 [2, 0] 3 ⧺ [.ret []]
-
-/-- `level_repeats`' loop but its tail, at `x, N, n_last, queries` (values `0 .. 3`): the hinted
-pair, each below `n_last·g`, the repeat `queries·pair[0]` and the opener `queries·pair[1]`, the
-opener's mark `1`, the repeat's mark `x·g`, their positions equal, their folds equal. -/
-def lrpLoopA : List Stmt :=
-  [.atom (.hint (.witness "merkle_repeats" (.stack [.n 4, .n 5]))),
-    .atom (.rangeCheck (.n 4) (.n 6) (.n 7) (.n 8) (.n 2)),
-    .atom (.rangeCheck (.n 5) (.n 9) (.n 10) (.n 11) (.n 2)),
-    osMul 12 3 4, osMul 13 3 5, osCst 14 (gw 0), osLd 14 13 qMark, osCst 15 (gw 1), osMul 16 0 15,
-    osLd 16 12 qMark, osLd 17 13 0, osLd 17 12 0, osLd 18 13 qFold, osLd 18 12 qFold]
-
-/-- `level_repeats`' loop: `lrpLoopA`, then the loop's tail. -/
-def lrpLoopBody (name : FnId) : List Stmt := lrpLoopA ⧺ osLoopTail name 4 19
+/-! ## `final_folds` -/
 
 /-- `final_folds` at `queries, hs, n_g` (values `0 .. 2`): the loop `loop` over the queries. -/
 def ffBody (loop : FnId) : List Stmt := osLoopCallR loop 0 2 [0, 1] 3 ⧺ [.ret []]

@@ -19,8 +19,7 @@ import Mathlib.Tactic.Ring
 # `main` on an honest run, its callees discharged
 
 `log2_of_length`: a bytecode of `2^23` words has log `23`. `freshShaped_of`: the children's fresh
-claims have `23` coordinates. `VerifySubGoals`: each child's `verify_sub` call complete at the words
-`main`'s children's loop passes it.
+claims have `23` coordinates.
 -/
 
 /-!
@@ -30,8 +29,7 @@ claims have `23` coordinates. `VerifySubGoals`: each child's `verify_sub` call c
 there, and the coverage word there marks the claim's global index (`kid_hCover_x`,
 `kid_hCover_s`: `g^(hW c + j)`, after the child's leanXMSS claims for leanSPHINCS). The children's
 DA digests lie in `da_digests` before the own one (`reads_buf`).
-`kidOk`: child `c` is `KidOkC` at `main`'s words, its two `child_claim_list_digest` calls and its
-`verify_sub` call complete by hypothesis (the lists: `MainGoalsHClTBP`).
+`kidOk`: child `c` is `KidOkC` at `main`'s words.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -190,35 +188,13 @@ theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [h
   rw [kid_length_flatMap_const (f := digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
-/-- **Child `c` is as `main_loop4` needs it**, at `main`'s honest words. -/
-theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
+/-- **Child `c` is as `main_loop4` and `main_loop5` need it**, at `main`'s honest words. -/
+theorem kidOk {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hrel : NodeRelation bytecode iv s w)
-    (hl : GuestLimits s w)
-    (hV : ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp iv s w)
-      [(digestHalves (statementDigest iv w.children[c].statement)).1,
-        (digestHalves (statementDigest iv w.children[c].statement)).2,
-        (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
-        (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns []))
-    {c : ℕ}
-    (hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
-      [(hm fs fp iv s w).a77, (hm fs fp iv s w).a117, (hKid s w c).base,
-        gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), gen ^ (hKid s w c).ex]
-      (Returns [(hKid s w c).cx.1, (hKid s w c).cx.2]))
-    (hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» (hLmain fs fp iv s w)
-      [(hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hKid s w c).base * gen ^ (hKid s w c).ex,
-        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
-      (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]))
-    (hc : c < w.children.length) :
-    KidOkC fs cert (hLmain fs fp iv s w) (hP fs fp iv s w 7) (hP fs fp iv s w 3)
+    (hl : GuestLimits s w) {c : ℕ} (hc : c < w.children.length) :
+    KidOkC (hLmain fs fp iv s w) (hP fs fp iv s w 7) (hP fs fp iv s w 3)
       (hP fs fp iv s w 4) (hP fs fp iv s w 6)
-      (hm fs fp iv s w).a77 (hm fs fp iv s w).a117
-      (gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd)) (hm fs fp iv s w).a80
-      ((hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd))
-      (gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd))
-      (digestHalves iv).1 (digestHalves iv).2 (hm fs fp iv s w).et
-      (hm fs fp iv s w).a400 c (hKid s w c) := by
+      (digestHalves iv).1 (digestHalves iv).2 c (hKid s w c) := by
   have hsh := kid_shapes hbl hrel
   have hb : bytecodeVars = 23 := rfl
   have hmem := List.getElem_mem hc
@@ -227,8 +203,7 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
   have hpi := hKid_pi iv (s := s) hc
   have hW1 : hW s w (c + 1) = hW s w c + (hEx w c + hEs w c) := by
     simp only [hW]
-  refine ⟨?_, ?_, by rw [hKid_defer hc]; exact hdl, fun rd hM => ?_, ?_, hX, hS,
-    by rw [hpi]; exact hV c hc, ?_⟩
+  refine ⟨?_, ?_, by rw [hKid_defer hc]; exact hdl, fun rd hM => ?_, ?_, ?_⟩
   · rw [hKid_ex hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).1; omega
   · rw [hKid_es hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).2; omega
   · -- the memory
@@ -300,16 +275,6 @@ theorem log2_of_length (hbl : bytecode.length = 2 ^ 23) : Nat.log2 bytecode.leng
 theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) :
     FreshShaped w := fun c hc => (kid_shapes hbl hr c hc).1
 
-/-- **Each child's `verify_sub` on the honest run**, at the words `main`'s children's loop passes
-it (B1-d's `verify_sub` completeness, per honest child). -/
-def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256)
-    (s : NodeStatement) (w : NodeWitness) : Prop :=
-  ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp iv s w)
-    [(digestHalves (statementDigest iv w.children[c].statement)).1,
-      (digestHalves (statementDigest iv w.children[c].statement)).2,
-      (digestHalves iv).1, (digestHalves iv).2, (hm fs fp iv s w).et,
-      (hm fs fp iv s w).a400 * gen ^ (24 * c)] (Returns [])
-
 end
 end LeanVM.Guest.B1.Main
 
@@ -317,7 +282,7 @@ end LeanVM.Guest.B1.Main
 # The predicates on `main`'s callees' trees
 
 `MainPreds`: the predicates on `main`'s claim lists' digests, `da_verify`'s, `aggregate_claims`'
-and the children's loop's trees. `mTs m p`: those predicates aligned with `mKids`, none on the
+and the children's two loops' trees. `mTs m p`: those predicates aligned with `mKids`, none on the
 others'.
 -/
 
@@ -332,18 +297,20 @@ open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Re
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **The predicates on `main`'s callees' trees**: on its claim lists' digests (`Px`, `Ps`),
-`da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the children's loop's (`T5`). -/
+`da_verify`'s (`Pd`), `aggregate_claims`' (`Pa`), the children's statements' loop's (`T5`) and proofs' loop's
+(`T6`). -/
 structure MainPreds where
   Px : Tree → Prop
   Ps : Tree → Prop
   Pd : Tree → Prop
   Pa : Tree → Prop
   T5 : Tree → Prop
+  T6 : Tree → Prop
 
 /-- **The predicates on `main`'s callees' trees**, aligned with `mKids`. -/
 def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
   [p.Px, p.Ps, fun _ => True, fun _ => True, fun _ => True, fun _ => True] ++
-    (if m.nd = 1 then [p.Pd] else []) ++ [p.T5] ++
+    (if m.nd = 1 then [p.Pd] else []) ++ [p.T5, p.T6] ++
     (if m.nc = 0 then [] else [p.Pa]) ++ [fun _ => True]
 
 variable {fp : ℕ} {iv : Digest256} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}

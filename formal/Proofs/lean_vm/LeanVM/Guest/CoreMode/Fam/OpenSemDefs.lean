@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 
-  The sets the opening functions' semantic contracts name: the opened queries' fold cells by rank of position, and a
-  path run's window cells.
+  The sets the opening functions' semantic contracts name: the queries' fold cells by their marks, and a path run's
+  window cells.
 -/
 
 module
@@ -14,73 +14,47 @@ public import LeanVM.Guest.CoreMode.Core
 /-!
 # The opening functions' sets
 
-A level's opened queries are its queries marked `1` (`B1/Opening/Marks.lean`), the paths open them in increasing
-order of position, and `links` holds each path's run in that order. A fold cell written by a path is named here by
-the rank of its query's position among the marked queries, read off the final memory:
+A level's `n` paths each mark the query they open with a mark of their own, the loop's `k`-th path's query marked
+`g^k`, `opening_first`'s `0` (`B1/Opening/Marks.lean`), and `links` holds each path's run in position order. A fold
+cell written by a path is named here by its query's mark, read off the final memory:
 
-* `Mk rd Q j`: query `j` is marked `1`; `posOf rd Q j`: its record's position;
-* `geCnt rd Q n j`, `ltCnt rd Q n j`: the marked queries at or above, below `j`'s position;
-* `oqTop c rd ws`: at a loop iteration `x = g^i` of `N`, `c` paths an iteration, the fold cells of the marked queries
-  with at most `c·(N - i)` marked queries at or above their position: those the iterations from `i` on open;
-* `oqFirstAt pd rd ws`: `opening_first`'s, the fold cell of the marked query lowest in position, and its run's windows;
+* `oqTop c rd ws`: at a loop iteration `x = g^i` of `N`, `c` paths an iteration, the fold cells of the queries marked
+  `g^k`, `c·i ≤ k < c·N`: those the iterations from `i` on open;
+* `oqFirstAt pd rd ws`: `opening_first`'s, the fold cell of the query marked `0`, and its run's windows;
 * `RunWinCells pd rd link k`: the window cells of the run whose pointer is at `link·g^k`, not `0`.
 -/
 
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
-open LeanVM.Guest.B1 (qMark qFold recPos)
+open LeanVM.Guest.B1 (qMark qFold)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
-
-/-- Query `j` of the records at `Q` is marked `1`. -/
-def Mk (rd : Reader) (Q : E) (j : ℕ) : Prop := LoadHolds rd Q (qMark + j) 1
-
-/-- The position query `j`'s record holds. -/
-noncomputable def posOf (rd : Reader) (Q : E) (j : ℕ) : ℕ := recPos rd (Q * gen ^ j)
-
-open Classical in
-/-- **The marked queries** of a level of `n` queries at `Q`. -/
-noncomputable def marked (rd : Reader) (Q : E) (n : ℕ) : Finset ℕ := (Finset.range n).filter (Mk rd Q)
-
-open Classical in
-/-- **The marked queries at or above query `j`'s position.** -/
-noncomputable def geCnt (rd : Reader) (Q : E) (n j : ℕ) : ℕ :=
-  ((marked rd Q n).filter fun j' ↦ posOf rd Q j ≤ posOf rd Q j').card
-
-open Classical in
-/-- **The marked queries below query `j`'s position.** -/
-noncomputable def ltCnt (rd : Reader) (Q : E) (n j : ℕ) : ℕ :=
-  ((marked rd Q n).filter fun j' ↦ posOf rd Q j' < posOf rd Q j).card
-
-/-- **No two marked queries share a position.** -/
-def MarkUniq (rd : Reader) (Q : E) (n : ℕ) : Prop :=
-  ∀ j < n, ∀ j' < n, Mk rd Q j → Mk rd Q j' → posOf rd Q j = posOf rd Q j' → j = j'
 
 /-- **A path run's windows**: the cells `w·g^(4·pd + 2 + o)`, `o ≤ pd / 6`, of the run whose pointer `w ≠ 0` is at
 `link·g^k`. -/
 def RunWinCells (pd : ℕ) (rd : Reader) (link : E) (k : ℕ) (y : K) : Prop :=
   ∃ w, w ≠ 0 ∧ LoadHolds rd link k w ∧ ∃ o ≤ pd / 6, y = w.limb 0 * addressOfIndex (4 * pd + 2 + o)
 
-/-- **The folds the iterations from `x = g^i` on open**, `c` paths an iteration, at a loop's slot words `ws`
-(`x, N, links, queries, n_last, …`): the marked queries with at most `c·(N - i)` marked queries at or above their
-position, `N = g^N`, `n_last = g^m`, the level's `m + 1` queries. -/
+/-- **The folds the iterations from `x = g^i` on write**, `c` paths an iteration, at a loop's slot words `ws`
+(`x, N, links, queries, n_last, …`): the fold cells of the queries marked `g^k`, `c·i ≤ k < c·N`, `N = g^N`,
+`n_last = g^m`, the level's `m + 1` queries. -/
 def oqTop (c : ℕ) (rd : Reader) (ws : List E) (y : K) : Prop :=
   ∃ m i N, m < 2 ^ 32 ∧ i < 2 ^ 32 ∧ N < 2 ^ 32 ∧ ws.getD 4 0 = gen ^ m ∧ ws.getD 0 0 = gen ^ i ∧
-    ws.getD 1 0 = gen ^ N ∧ ∃ j < m + 1, Mk rd (ws.getD 3 0) j ∧ geCnt rd (ws.getD 3 0) (m + 1) j ≤ c * (N - i) ∧
-      y = foldAddr (ws.getD 3 0) j
+    ws.getD 1 0 = gen ^ N ∧ ∃ j < m + 1, ∃ k, c * i ≤ k ∧ k < c * N ∧
+      LoadHolds rd (ws.getD 3 0) (qMark + j) (gen ^ k) ∧ y = foldAddr (ws.getD 3 0) j
 
 /-- **`opening_first`'s folds and run**, at its slot words (`cap, flags, coefs, queries, links, tabs, n_last, …`):
-the fold of the marked query lowest in position, and the windows of the run at `links[1]`. -/
+the fold cell of the query marked `0`, and the windows of the run at `links[1]`. -/
 def oqFirstAt (pd : ℕ) (rd : Reader) (ws : List E) (y : K) : Prop :=
-  (∃ m < 2 ^ 32, ws.getD 6 0 = gen ^ m ∧ ∃ j < m + 1, Mk rd (ws.getD 3 0) j ∧
-    ltCnt rd (ws.getD 3 0) (m + 1) j = 0 ∧ y = foldAddr (ws.getD 3 0) j) ∨
+  (∃ m < 2 ^ 32, ws.getD 6 0 = gen ^ m ∧ ∃ j < m + 1, LoadHolds rd (ws.getD 3 0) (qMark + j) 0 ∧
+    y = foldAddr (ws.getD 3 0) j) ∨
   RunWinCells pd rd (ws.getD 4 0) 1 y
 
 /-! ## The contracts -/
 
-/-- The positions an iteration of a loop of base `base` opens: two at level 0, one deeper. -/
+/-- The paths an iteration of a loop of base `base` walks: two at level 0, one deeper. -/
 def oqC (base : ℕ) : ℕ := if base = 1 then 2 else 1
 
 @[simp] theorem oqC_zero : oqC 0 = 1 := rfl

@@ -23,25 +23,24 @@ CONTRACTS = {k: _contract(n, folds, depth - cap, 2 ** mu, final)
              for k, (n, _, folds, _, depth, cap, mu, final) in fnrules.shapes('level_queries').items()}
 
 
-# ---- its counts (`scripts/count`): its loops' counts are hinted, so no static certificate bounds its trees
+# ---- its counts (`scripts/count`): its words, bounded per specialization
 
 def _words(fs, L, f):
     """A bound of `B1.lqNB B2C.fs` at the specialization of compiler name `f` (`Place/LqWords.lean`): its placed
-    words at every count of distinct positions and of zero lanes, the eq table's `2^(folds + 1) - 2`, `opening_queries`
-    on `q / (1 + base)` iterations and `level_repeats` on `q - 1` repeats; a loop's last call's tail frame counted as
-    its frame (`B2C.tailFs f <= B2C.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler
-    name."""
+    words at every count of zero lanes, the eq table's `2^(folds + 1) - 2`, `opening_queries` on `q / (1 + base)`
+    iterations after `q % 2` paths alone at level 0; a loop's last call's tail frame counted as its frame
+    (`B2C.tailFs f <= B2C.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler name."""
     import re
     q, base, folds, leaf, d, cd, mu, fin = map(int, re.findall(r'_L(\d+)', f[len('level_queries_'):]))
     N = q // (1 + base)
     loop = lambda n, k: fs(L(n)) + k * fs(L(n + '_loop0')) + fs(L(n + '_loop0'))
     rows = lambda n: max(fs(L('%s__L%d_L%d' % (n, folds, z))) for z in range(fnrules.guest_const('ZERO_LANES_CAP')))
-    first = (fs(L('opening_first__L%d_L%d_L%d' % (folds, leaf, d - cd))) + rows('level0_row') + N * rows('level0_rows')
-             if base == 1 else 0)
+    first = ((q % 2) * (fs(L('opening_first__L%d_L%d_L%d' % (folds, leaf, d - cd))) + rows('level0_row'))
+             + N * rows('level0_rows') if base == 1 else 0)
     ff = loop('final_folds__L%d' % mu, q) if fin == 1 else 0
     return fs(f) + 2 ** (folds + 1) - 2 + 6 * 2 ** cd + fs(L('verify_merkle_cap__L%d' % cd)) + \
         loop('opening_queries__L%d_L%d_L%d_L%d' % (base, folds, leaf, d - cd), N) + \
-        (2 * N + 2 if base == 1 else N + 2) + first + loop('level_repeats', q - 1) + ff
+        (2 * N + 2 if base == 1 else N + 2) + first + ff
 
 
 def count_os_words(fs, L, f):

@@ -33,7 +33,7 @@ callee's instructions of `op`, the static ones' from the `V` certificates, the s
 of its arms' (`vsSqMax`), `verify_tables`' and the terminal's from the `W` certificates (`kcVtW`,
 `kcTermW`: their trees within B1's `vtWB`, `termWB`), `verify_bus_gkr`'s, the point-copy loop
 `verify_sub_loop0`'s and `verify_keccak`'s within their ratios of their words `Bs[6]`, `Bs[8]`, `Bs[10]`, the arm's (arm `c`,
-stack log `20 + c`) callee by callee (`kcOsT`, which is `Count.osCnt`: `level_queries`, whose loops' counts are hinted, within
+stack log `20 + c`) callee by callee (`kcOsT`, which is `Count.osCnt`: `level_queries` within
 its ratio of its words). `vs_weight_le`: a `verify_sub` node of
 B1-d's shape (`vsTs` at `Count.vsWordsOs`) weighs at most its frame's weight and `vsWs`.
 `vs_weight_le_vsTs`: with `verify_bus_gkr`, `verify_sub_loop0` and `verify_keccak` within their ratio words
@@ -102,7 +102,7 @@ theorem vsTab_parts (op : Opcode) :
     (kvOkB op lsJ fn_idx% «list_split» && kvSBJ op lsJ == kcLs op) = true ∧
     (∀ i < 4, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
       kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0) = true) ∧
-    (∀ i < 5, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
+    (∀ i < 6, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
       (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (omT op).getD i 0) := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -144,8 +144,8 @@ theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 4) :
   loopWeightLe_tab ((vsTab_parts op).2.2.2.2.1 i hi)
 
 /-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop4`,
-`child_claim_list_any`, `child_claim_list_mono`. -/
-theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 5) :
+`child_claim_list_any`, `child_claim_list_mono`, `main_loop5`. -/
+theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
     B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]

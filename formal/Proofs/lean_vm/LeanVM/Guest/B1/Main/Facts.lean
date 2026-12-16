@@ -167,7 +167,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     pm335, pm336, pa338, pc337⟩ := hP
   obtain ⟨dflat, dct, dmt, dver, -⟩ := hD
   obtain ⟨zflat, zc362, zl362, zc363, zl363⟩ := hZ
-  obtain ⟨mflat, mm381, ml381, ml5, mm385, ml386, meq, mrc, ma395, ma397, mc396,
+  obtain ⟨mflat, mm381, ml381, ml5, mm385, ml386, meq, ml6, mrc, ma395, ma397, mc396,
     mm398, mc399, mae, mm400, mm401, ma404, mc403⟩ := hM
   obtain ⟨lflat, lzero, l405, aflat, acall⟩ := hL
   obtain ⟨qflat, ql429, ql430, qsd, qc433, ql434, qe1, qc437, ql438, qe2⟩ := hQ
@@ -303,23 +303,30 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     exact ⟨z0, z1⟩
   · have := load_sound ml381 atM
     rwa [isMul_sound mm381 atM, c2, c5, ← pow_add] at this
-  · -- the children
-    have hguard5 := guard_soundC ml5 hmid
-    refine loop_soundC (f := fn_idx% «main_loop4»)
+  · -- the children: each one's statement from `main_loop4`, its proof's check from `main_loop5`
+    have hdig := loop_soundC (f := fn_idx% «main_loop4»)
       (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
-        σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "g_squares")),
+        σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi"))])
+      (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
+      (fun x hx => ⟨(l5_stepC hC hle hm hx).1 _ _ _ _ _ _ _ _ _ _ _ _ _ rfl, (l5_stepC hC hle hm hx).2⟩)
+      (fun hne => by simpa using guard_soundC ml5 hmid hne)
+    have hsub := loop_soundC (f := fn_idx% «main_loop5»)
+      (ps := [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "g_squares")),
         σ (.n (val% «main» "child_fresh"))])
-      (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6 (fun x hx => ?_)
-      (fun hne => by simpa using hguard5 hne)
-    obtain ⟨h1, h2⟩ := l5_stepC hC hle hm hx
-    exact ⟨h1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl, h2⟩
+      (N := σ (.n (val% «main» "meta[6]"))) (by unfold ordG; omega) l6
+      (fun x hx => ⟨(l6_stepC hC hx).1 _ _ _ _ _ _ rfl, (l6_stepC hC hx).2⟩)
+      (fun hne => by simpa using guard_soundC ml6 hmid hne)
+    intro c hc
+    obtain ⟨p0, p1, hd⟩ := hdig c hc
+    obtain ⟨q0, q1, hs⟩ := hsub c hc
+    exact hd.step hs
   · have := load_sound ml386 atM
     rw [isMul_sound mm385 atM, l6, assertEq_sound meq atM] at this
     have := (loadHolds_mul_gen_pow rd _ (lg σ 6) 0 _).mp this
     simpa using this
   · -- with a direct DA check, the node's own slot
     intro h71
-    have h398 : σ (.n (val% «main» "s57#3")) = 0 := by
+    have h398 : σ (.n (val% «main» "s58#3")) = 0 := by
       rw [assertEq_sound mae atM, const_sound mc399 atM, word_zero]
     rw [isMul_sound mm398 atM, add_sound ma395 atM, add_sound ma397 atM, const_sound mc396 atM,
       word_one, l7, h71, pow_one] at h398
@@ -330,7 +337,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     · exact absurd h0 gen_add_one_ne
   · rw [isMul_sound mm401 atM, isMul_sound mm400 atM, lp, ← pow_add, two_mul]
   · intro h60 k hk
-    have h404 : σ (.n (val% «main» "s60#1")) = 0 := by
+    have h404 : σ (.n (val% «main» "s61#1")) = 0 := by
       rw [add_sound ma404 atM, const_sound mc403 atM, word_one, l6, h60, pow_zero, e_add_self]
     obtain ⟨hlall, -⟩ := holdsList_flat mLeaf (List.all_eq_true.mpr lflat) _ _ (hlz h404)
     have atL := atoms_of_flat hlall
@@ -338,7 +345,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have := load_sound hl atL
     rwa [const_sound hz atL, word_zero] at this
   · intro h60
-    have h404 : σ (.n (val% «main» "s60#1")) ≠ 0 := by
+    have h404 : σ (.n (val% «main» "s61#1")) ≠ 0 := by
       rw [add_sound ma404 atM, const_sound mc403 atM, word_one, l6]
       intro he
       have h2 : gen ^ 0 = gen ^ lg σ 6 := (pow_zero gen).trans (e_add_eq_zero_iff.mp he).symm

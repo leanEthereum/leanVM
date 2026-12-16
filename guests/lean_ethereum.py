@@ -1282,15 +1282,15 @@ def plain_round(sp, cursor, claim):
 def walk_run(path_depth: Const):
     # A path's run, of path_depth // QW windows: level l's node at cells 4l, 4l + 1 and its sibling
     # at 4l + 2, 4l + 3, from the leaf up, then the cap leaf's node, then the position's windows
-    # (`decode_query_windows`), its path's and the cap leaf's index.
+    # (`decode_query_windows`), its path's and the cap leaf's index, then its query's fold.
     if const(path_depth == QW):
-        walk = StackBuf(4 * QW + 4)
+        walk = StackBuf(4 * QW + 5)
     elif const(path_depth == 2 * QW):
-        walk = StackBuf(8 * QW + 5)
+        walk = StackBuf(8 * QW + 6)
     elif const(path_depth == 3 * QW):
-        walk = StackBuf(12 * QW + 6)
+        walk = StackBuf(12 * QW + 7)
     else:
-        walk = StackBuf(16 * QW + 7)
+        walk = StackBuf(16 * QW + 8)
     return walk
 
 
@@ -1311,9 +1311,9 @@ def walk_window(walk, i: Const, k: Const):
 @inline
 def walk_link(walk, run, prev, tabs, cap, flags, path_depth: Const, c: Const):
     # Ties a hashed path to the one before it in position order, whose run is at `prev`, where they
-    # part: c = 1 at two cap leaves, 2 + t at level t. Each puts this position after that one.
-    # c = 0 is the first position, with 0 for `prev`. Every cell it stores into is written, by the
-    # hints or the hashes, so each store is an equality.
+    # part: c = 1 at two cap leaves, 2 + t at level t, each putting this position after that one;
+    # or c = path_depth + 2 at the same position. c = 0 is the first position, with 0 for `prev`.
+    # Every cell it stores into is written, by the hints or the hashes, so each store is an equality.
     win = 4 * path_depth + 2
     index = win + path_depth // QW
     if const(c // 2 == 0):
@@ -1330,6 +1330,16 @@ def walk_link(walk, run, prev, tabs, cap, flags, path_depth: Const, c: Const):
         leaf = cap * walk[index] * walk[index]
         walk[4 * path_depth] = leaf[GEN ** 0]
         walk[4 * path_depth + 1] = leaf[GEN ** 1]
+    elif const(c == path_depth + 2):
+        # The same position: its windows, its fold, its row's digest and its siblings are the
+        # other's, so its path is the other's, its fold is that of the other's row, and its run is
+        # the other's to a later path.
+        for j in unroll(0, path_depth // QW + 2):
+            walk[win + j] = prev[GEN ** (win + j)]
+        for half in unroll(0, 2):
+            walk[half] = prev[GEN ** half]
+            for lvl in unroll(0, path_depth):
+                walk[4 * lvl + 2 + half] = prev[GEN ** (4 * lvl + 2 + half)]
     else:
         # The same bits above bit t, bit b of window i, which is 0 there and 1 here. So at level t
         # each one's node is the other's sibling, and from there up the two paths are one: this
@@ -1353,43 +1363,44 @@ def walk_link(walk, run, prev, tabs, cap, flags, path_depth: Const, c: Const):
 
 
 @inline
-def walk_path(walk, run, wins, prev, tie, tabs, cap, flags, path_depth: Const):
-    # A Merkle path from its leaf's digest, in walk[0:2], into the cap: its siblings hinted, a
-    # window of QW levels a dispatch, each arm knowing its levels' order bits. Then `walk_link`
-    # ties it to the path before it, where the hinted g^tie says they part. The dispatches sit in
-    # one `unroll`, which chains them: an arm ends in the next one's. Their ranges are literals:
-    # 2^QW windows, path_depth + 2 ties.
+def walk_path(walk, run, wins, fold, prev, tie, tabs, cap, flags, path_depth: Const):
+    # A Merkle path from its leaf's digest, in walk[0:2], into the cap, with its query's windows
+    # and fold: its siblings hinted, a window of QW levels a dispatch, each arm knowing its levels'
+    # order bits. Then `walk_link` ties it to the path before it, where the hinted g^tie says they
+    # part. The dispatches sit in one `unroll`, which chains them: an arm ends in the next one's.
+    # Their ranges are literals: 2^QW windows, path_depth + 3 ties.
     win = 4 * path_depth + 2
     for i in unroll(0, path_depth // QW + 1):
         walk[win + i] = wins[GEN ** i]
+    walk[win + path_depth // QW + 1] = fold
     for lvl in unroll(0, path_depth):
         hint_witness(walk[4 * lvl + 2:4 * lvl + 4], "merkle_children")
     if const(path_depth == QW):
-        assert log(tie) < 8
+        assert log(tie) < 9
         for once in unroll(0, 1):
             top = match(log(walk[win]), range(0, 64), lambda k: walk_window(walk, 0, k))
-            tied = match(log(tie), range(0, 8), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
+            tied = match(log(tie), range(0, 9), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
     elif const(path_depth == 2 * QW):
-        assert log(tie) < 14
+        assert log(tie) < 15
         for once in unroll(0, 1):
             top = match(log(walk[win]), range(0, 64), lambda k: walk_window(walk, 0, k))
             top = match(log(walk[win + 1]), range(0, 64), lambda k: walk_window(walk, 1, k))
-            tied = match(log(tie), range(0, 14), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
+            tied = match(log(tie), range(0, 15), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
     elif const(path_depth == 3 * QW):
-        assert log(tie) < 20
+        assert log(tie) < 21
         for once in unroll(0, 1):
             top = match(log(walk[win]), range(0, 64), lambda k: walk_window(walk, 0, k))
             top = match(log(walk[win + 1]), range(0, 64), lambda k: walk_window(walk, 1, k))
             top = match(log(walk[win + 2]), range(0, 64), lambda k: walk_window(walk, 2, k))
-            tied = match(log(tie), range(0, 20), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
+            tied = match(log(tie), range(0, 21), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
     else:
-        assert log(tie) < 26
+        assert log(tie) < 27
         for once in unroll(0, 1):
             top = match(log(walk[win]), range(0, 64), lambda k: walk_window(walk, 0, k))
             top = match(log(walk[win + 1]), range(0, 64), lambda k: walk_window(walk, 1, k))
             top = match(log(walk[win + 2]), range(0, 64), lambda k: walk_window(walk, 2, k))
             top = match(log(walk[win + 3]), range(0, 64), lambda k: walk_window(walk, 3, k))
-            tied = match(log(tie), range(0, 26), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
+            tied = match(log(tie), range(0, 27), lambda c: walk_link(walk, run, prev, tabs, cap, flags, path_depth, c))
     return
 
 
@@ -1489,26 +1500,27 @@ def level0_rows(eqw, query0, query1, folds: Const, z: Const):
 
 
 @inline
-def open_query(queries, n_last):
-    # The next position to open: a sampled query's, g^its index hinted, below n_last * g. Marks the
-    # query 1 and returns its cells and the tie of its path (`walk_link`).
+def open_query(queries, n_last, mark):
+    # The next query to open: g^its index hinted, below n_last * g. Marks it with `mark`, which no
+    # other opening of the level writes, so no query is opened twice; returns its cells and the tie
+    # of its path (`walk_link`).
     slot = StackBuf(2)
     hint_witness(slot, "merkle_slots")
     assert log(slot[0]) < log(n_last * GEN)
     query = queries * slot[0]
-    query[GEN ** Q_MARK] = 1
+    query[GEN ** Q_MARK] = mark
     return query, slot[1]
 
 
 @inline
-def opening_query(cap, flags, eqw, queries, link, tabs, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
-    # One opened position: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and
+def opening_query(cap, flags, eqw, queries, link, mark, tabs, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
+    # One opened query: the hinted row hashed up its Merkle path, tied to the path whose run is at link[0], and
     # folded as the prover folded the lanes, into the query's fold cell, a dot product with the level's eq table eqw.
     # A level-0 row is one hinted K word a lane, its leaf image listing the lanes from the top down. A deeper row is
     # its leaf's hinted cells, three for every two E lanes, (c0, c1) (c2, c0') (c1', c2'): the middle one's limbs
     # exposed (`split_limbs`), they are the lanes again. Stores the path's run at link[1], before the walk reads
-    # through it.
-    query, tie = open_query(queries, n_last)
+    # through it. Marks the query with `mark`.
+    query, tie = open_query(queries, n_last, mark)
     walk = walk_run(path_depth)
     if const(base == 1):
         # The row's shape depends on its zero lanes, one arm each.
@@ -1530,25 +1542,27 @@ def opening_query(cap, flags, eqw, queries, link, tabs, n_last, zeros, base: Con
         query[GEN ** Q_FOLD] = acc[interleave - 1]
     run = addr(walk)
     link[GEN ** 1] = run
-    walk_path(walk, run, query[GEN ** Q_WINS], link[GEN ** 0], tie, tabs, cap, flags, path_depth)
+    walk_path(walk, run, query[GEN ** Q_WINS], query[GEN ** Q_FOLD], link[GEN ** 0], tie, tabs, cap, flags, path_depth)
     return
 
 
 def opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros, folds: Const, leaf_cells: Const, path_depth: Const):
-    # A level-0 opening's odd first position, the first of all: tied to nothing, its run stored for
-    # the path after it (`opening_query`). A function of its own, where its path's dispatches chain.
-    opening_query(cap, flags, eqw, queries, links, tabs, n_last, zeros, 1, folds, leaf_cells, path_depth)
+    # A level-0 opening's odd first query, the first of all, marked 0: tied to nothing, its run
+    # stored for the path after it (`opening_query`). A function of its own, where its path's
+    # dispatches chain.
+    opening_query(cap, flags, eqw, queries, links, 0, tabs, n_last, zeros, 1, folds, leaf_cells, path_depth)
     return
 
 
 def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros, base: Const, folds: Const, leaf_cells: Const, path_depth: Const):
-    # A level's opened positions, as the native verifier reads them: the distinct ones, in
-    # increasing order, each a sampled query's, its path tied to the one before it. The counts are
-    # hinted, and the ties and the marks leave one value for them: two positions an iteration at
-    # level 0, in one call for their rows, after one alone when odd_g = g; one an iteration deeper,
-    # odd_g = 1. Specialized by row and path shape, so opening configurations share the code.
-    # links holds each path's run, in position order, after 0 for the first of all: a path stores
-    # its own after the run before it, which it reads.
+    # A level's queries, each opened, in the order of their positions, its path tied to the one
+    # before it: two an iteration at level 0, in one call for their rows, after one alone when
+    # odd_g = g; one an iteration deeper, odd_g = 1. A query at another's position is opened
+    # again, tied to it, so two children of one shape pop and allocate alike. Specialized by row and
+    # path shape, so opening configurations share the code. links holds each path's run, in
+    # position order, after 0 for the first of all: a path stores its own after the run before it,
+    # which it reads. Each opening marks its query with a value no other writes: at level 0
+    # iteration xi's two xi^2 and xi^2 * g, the first of all 0; deeper iteration xi's xi.
     if const(base == 1):
         links = HeapBuf(n_iters_g * n_iters_g * GEN * GEN)
         links[GEN ** 0] = 0
@@ -1563,39 +1577,21 @@ def opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, ze
     for xi in mul_range(1, n_iters_g):
         if const(base == 1):
             link = loop_links * xi * xi
-            query_a, tie_a = open_query(queries, n_last)
-            query_b, tie_b = open_query(queries, n_last)
+            mark = xi * xi
+            query_a, tie_a = open_query(queries, n_last, mark)
+            query_b, tie_b = open_query(queries, n_last, mark * GEN)
             walk_a = walk_run(path_depth)
             walk_b = walk_run(path_depth)
             walk_a[0], walk_a[1], walk_b[0], walk_b[1] = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, query_a, query_b, folds, z))
             run_a = addr(walk_a)
             link[GEN ** 1] = run_a
-            walk_path(walk_a, run_a, query_a[GEN ** Q_WINS], link[GEN ** 0], tie_a, tabs, cap, flags, path_depth)
+            walk_path(walk_a, run_a, query_a[GEN ** Q_WINS], query_a[GEN ** Q_FOLD], link[GEN ** 0], tie_a, tabs, cap, flags, path_depth)
             run_b = addr(walk_b)
             link[GEN ** 2] = run_b
-            walk_path(walk_b, run_b, query_b[GEN ** Q_WINS], run_a, tie_b, tabs, cap, flags, path_depth)
+            walk_path(walk_b, run_b, query_b[GEN ** Q_WINS], query_b[GEN ** Q_FOLD], run_a, tie_b, tabs, cap, flags, path_depth)
         else:
             link = loop_links * xi
-            opening_query(cap, flags, eqw, queries, link, tabs, n_last, 0, base, folds, leaf_cells, path_depth)
-    return
-
-
-def level_repeats(queries, repeats_g, n_last):
-    # The queries that sample an opened position again, repeats_g = g^(how many). Each hints itself
-    # and the query that opened its position, both below n_last * g, and takes that one's position
-    # and fold. Its mark is no opened query's, 1, and no other repeat's. So the level's marks are as
-    # many writes of distinct cells as it has queries: no query is left out.
-    for xd in mul_range(1, repeats_g):
-        pair = StackBuf(2)
-        hint_witness(pair, "merkle_repeats")
-        assert log(pair[0]) < log(n_last * GEN)
-        assert log(pair[1]) < log(n_last * GEN)
-        repeat = queries * pair[0]
-        opened = queries * pair[1]
-        opened[GEN ** Q_MARK] = 1
-        repeat[GEN ** Q_MARK] = xd * GEN
-        repeat[GEN ** 0] = opened[GEN ** 0]
-        repeat[GEN ** Q_FOLD] = opened[GEN ** Q_FOLD]
+            opening_query(cap, flags, eqw, queries, link, xi, tabs, n_last, 0, base, folds, leaf_cells, path_depth)
     return
 
 
@@ -1734,13 +1730,13 @@ def level_positions(word0, fs0, queries, tabs, squeezes_g, depth: Const, cap_dep
 
 
 def level_queries(lam, alphas, hs, queries, zeros, tabs, n_queries: Const, base: Const, folds: Const, leaf_cells: Const, depth: Const, cap_depth: Const, mu: Const, final: Const):
-    # A level's Merkle cap, hinted and checked up to its root, the level's distinct query
-    # positions walked into it (`opening_queries`), and the queries that repeat one
-    # (`level_repeats`), which leaves every query's fold in its cell: for `level_residual`, or at
-    # the final level for `final_folds`. Returns the root and lam^n_queries. At level 0 a leaf
-    # image lists its lanes from the top down: the lanes a padding-free commitment leaves out are
-    # its LEADING words, whose whole blocks the committer hashes once for all leaves. The flip is a
-    # compile-time index. Every opened row folds by the eq table of the level's challenges.
+    # A level's Merkle cap, hinted and checked up to its root, and its queries opened and walked
+    # into it (`opening_queries`), which leaves every query's fold in its cell: for
+    # `level_residual`, or at the final level for `final_folds`. Returns the root and
+    # lam^n_queries. At level 0 a leaf image lists its lanes from the top down: the lanes a
+    # padding-free commitment leaves out are its LEADING words, whose whole blocks the committer
+    # hashes once for all leaves. The flip is a compile-time index. Every opened row folds by the
+    # eq table of the level's challenges.
     eqs = HeapBuf(GEN ** (2 ** (folds + 1) - 2))
     eqtree(alphas, eqs, folds)
     eqw = eqs * GEN ** (2 ** folds - 2)
@@ -1748,23 +1744,16 @@ def level_queries(lam, alphas, hs, queries, zeros, tabs, n_queries: Const, base:
     hint_witness(cap[0:4 * 2 ** cap_depth], "merkle_caps")
     flags = HeapBuf(GEN ** (2 ** (cap_depth + 1)))
     hint_witness(flags[0:2 ** (cap_depth + 1)], "merkle_cap_active")
-    # The distinct positions' count, as `opening_queries` loops: its iterations, and at level 0,
-    # two positions an iteration, g when one more leads.
-    counts = StackBuf(2)
-    if const(base == 1):
-        hint_witness(counts, "merkle_distinct")
-        odd_g = counts[1]
-        distinct_g = counts[0] * counts[0] * odd_g
-    else:
-        hint_witness(counts[0:1], "merkle_distinct")
-        odd_g = 1
-        distinct_g = counts[0]
-    # A power of g, as the size of `opening_queries`' links must be.
-    assert log(counts[0]) < LIG_POS_CAP
     root_0, root_1 = verify_merkle_cap(cap, flags, cap_depth)
+    # At level 0, two queries an iteration, g when one more leads.
+    if const(base == 1):
+        n_iters_g = GEN ** (n_queries // 2)
+        odd_g = GEN ** (n_queries % 2)
+    else:
+        n_iters_g = GEN ** n_queries
+        odd_g = 1
     # A cap leaf's cells and flag, offset past the levels above it.
-    opening_queries(cap * GEN ** (2 ** (cap_depth + 1)), flags * GEN ** (2 ** cap_depth), eqw, queries, tabs, counts[0], odd_g, GEN ** (n_queries - 1), zeros, base, folds, leaf_cells, depth - cap_depth)
-    level_repeats(queries, GEN ** n_queries / distinct_g, GEN ** (n_queries - 1))
+    opening_queries(cap * GEN ** (2 ** (cap_depth + 1)), flags * GEN ** (2 ** cap_depth), eqw, queries, tabs, n_iters_g, odd_g, GEN ** (n_queries - 1), zeros, base, folds, leaf_cells, depth - cap_depth)
     if const(final == 1):
         final_folds(queries, hs, GEN ** n_queries, mu)
     return root_0, root_1, lam ** n_queries
@@ -5331,9 +5320,14 @@ def main():
         pi = xc * xc
         child_pi[pi] = pi_0
         child_pi[pi * GEN] = pi_1
-        verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, child_fresh * xc ** DEFER_SIZE)
         written[xc * GEN] = base * nsub_g
     assert written[n_children_g] == n_total_g
+    # Each child's proof, of the statement above. A loop of its own: an iteration reads
+    # nothing another writes, and children of one shape pop and allocate alike, so an
+    # executor can run them in parallel.
+    for xc in mul_range(1, n_children_g):
+        pi = xc * xc
+        verify_sub(child_pi[pi], child_pi[pi * GEN], iv_0, iv_1, g_squares, child_fresh * xc ** DEFER_SIZE)
 
     # The published DA digest: a child's or the node's own, its own if it has blobs.
     da_pick = hint_witness("da_pick")

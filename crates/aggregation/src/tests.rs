@@ -165,7 +165,7 @@ fn opened_levels(node: &Node) -> Vec<(Vec<u64>, usize)> {
     summary.read.openings.iter().map(level).collect()
 }
 
-/// The positions a level opens: the distinct ones, in increasing order.
+/// A level's distinct positions, in increasing order.
 fn distinct(positions: &[u64]) -> Vec<u64> {
     let mut distinct = positions.to_vec();
     distinct.sort_unstable();
@@ -228,7 +228,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (9, "4dba2746f36bbc3bc5bfd81e6f79e11b187a89ad06a6ccda3a541adda73d9fb6"),
+        (10, "0d52d4e5a369e358049a55ce05db4663a96de0eb56cbe1a85ed89a2a9cd0d6a9"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1563,8 +1563,9 @@ fn forged_opening_hints_are_rejected() {
     for forgery in forgeries {
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }
-    // No path is before the first: it is tied at no cap leaf and at no level.
-    for tie in [1, 2, 1 + QUERY_WINDOW_BITS] {
+    // No path is before the first: it is tied at no cap leaf, at no level and to no path at its position.
+    let path_depth = opened_levels(&child)[0].1;
+    for tie in [1, 2, 1 + QUERY_WINDOW_BITS, path_depth + 2] {
         let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", 0)[1] = count(tie));
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }
@@ -1616,62 +1617,12 @@ fn an_unflagged_cap_node_unflags_its_children() {
     }
 }
 
-/// Every sampled query is opened, or repeats an opened query at its position: with the last level's last position
-/// left out, its query repeats no other opened query, and not itself.
-#[test]
-fn a_sampled_query_cannot_go_unopened() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let levels = opened_levels(&child);
-    let level = levels.len() - 1;
-    let (positions, path_depth) = levels[level].clone();
-    let left = distinct(&positions).len() - 1;
-    assert!(left > 0, "a level of one position");
-    for itself in [false, true] {
-        let forgery = Box::new(move |hints: &mut Hints| {
-            hints.entry_mut("merkle_distinct", level)[0] = count(left);
-            let slots = hints.stream_mut("merkle_slots");
-            let query = slots.pop().unwrap()[0];
-            let first = slots[slots.len() - left][0];
-            hints.stream_mut("merkle_leaf_rows").pop();
-            let siblings = hints.stream_mut("merkle_children");
-            siblings.truncate(siblings.len() - path_depth);
-            hints.push("merkle_repeats", vec![query, if itself { query } else { first }]);
-        });
-        assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
-    }
-}
-
-/// A level's count of distinct positions is bounded where it is read, before anything loops on it or sizes a buffer
-/// by it: a count past `LIG_POS_CAP` fails there.
-#[test]
-fn a_distinct_count_past_its_cap_is_refused_at_once() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let forgery = Box::new(|hints: &mut Hints| hints.entry_mut("merkle_distinct", 0)[0] = count(1 << 40));
-    let refused = refusal(
-        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
-        "a count past its cap",
-    );
-    assert_refused_at(&refused, "level_queries", "assert log(counts[0]) < LIG_POS_CAP");
-}
-
-/// Level 0 opens one position before its pairs exactly when it opens an odd count of them: the flag saying so is 1 or
-/// g, and any other value is refused where it is read.
-#[test]
-fn the_odd_position_flag_is_one_or_g() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let forgery = Box::new(|hints: &mut Hints| hints.entry_mut("merkle_distinct", 0)[1] = count(2));
-    let refused = refusal(
-        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
-        "an odd flag past g",
-    );
-    assert_refused_at(&refused, "opening_queries", "assert odd_g == GEN");
-}
-
-/// A path's tie is bounded before the dispatch on it: a tie past the walk's levels is refused there.
+/// A path's tie is bounded before the dispatch on it: a tie past the walk's levels and the same position is refused
+/// there.
 #[test]
 fn a_tie_past_the_walk_is_refused_at_once() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let ties = 2 + opened_levels(&child)[0].1;
+    let ties = 3 + opened_levels(&child)[0].1;
     let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", 0)[1] = count(ties));
     let refused = refusal(
         aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
@@ -1681,10 +1632,11 @@ fn a_tie_past_the_walk_is_refused_at_once() {
     assert_refused_at(&refused, "", &format!("assert log(tie) < {ties}"));
 }
 
-/// Two queries at one position open it once, either of them, and the other repeats that one: not another opened
-/// query, and the one that opened it repeats nothing.
+/// Two queries at one position are both opened, the second tied to the first at the same position: its row, its
+/// siblings and its position are the first's. A row or a sibling forged there is refused, and so is the same-position
+/// tie where the position changes.
 #[test]
-fn a_repeated_position_opens_once() {
+fn a_repeated_position_is_opened_again() {
     let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
     let repeats = |(positions, _): &(Vec<u64>, usize)| distinct(positions).len() < positions.len();
     // The first child sampling a position twice, with its opening.
@@ -1694,39 +1646,83 @@ fn a_repeated_position_opens_once() {
         .map(|child| (opened_levels(&child), child))
         .find_map(|(levels, child)| levels.iter().any(repeats).then_some((child, levels)))
         .expect("a child sampling a position twice");
-    // The first level doing so, whose first repeat is the hints' first: of the first position it samples twice.
+    // The first level doing so, its queries in the guest's order: by position, then by index.
     let level = levels.iter().position(repeats).unwrap();
-    let positions = &levels[level].0;
-    let twice = |at: &u64| positions.iter().filter(|&position| position == at).count() > 1;
-    let rank = distinct(positions).iter().position(twice).unwrap();
-    // The levels before it open as many positions as they sample, so this is where the level's opened queries start.
+    let (positions, path_depth) = &levels[level];
+    let mut order: Vec<usize> = (0..positions.len()).collect();
+    order.sort_by_key(|&query| positions[query]);
+    let rank = (1..order.len())
+        .find(|&r| positions[order[r]] == positions[order[r - 1]])
+        .unwrap();
+    let moved = (1..order.len())
+        .find(|&r| positions[order[r]] != positions[order[r - 1]])
+        .unwrap();
+    // Every level before it opens every query it samples, each with its level's path depth of siblings.
     let start: usize = levels[..level].iter().map(|(positions, _)| positions.len()).sum();
-    let (opener, other) = (start + rank, start + usize::from(rank == 0));
-    let run = |forgery: Forgery| aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
-    // The repeat opens the position and the query that opened it repeats: the same opening.
-    let node = run(Box::new(move |hints: &mut Hints| {
-        let [repeat, opened] = hints.entry_mut("merkle_repeats", 0)[..] else {
-            panic!("a repeat names two queries");
-        };
-        assert_eq!(
-            hints.entry_mut("merkle_slots", opener)[0],
-            opened,
-            "the query that opened it"
-        );
-        hints.entry_mut("merkle_slots", opener)[0] = repeat;
-        *hints.entry_mut("merkle_repeats", 0) = vec![opened, repeat];
-    }))
-    .expect("either query opens the position");
-    assert!(node.1.verify(&node.0), "verifies");
-    let forgeries: [Forgery; 2] = [
+    let siblings: usize = levels[..level].iter().map(|(positions, d)| positions.len() * d).sum();
+    let (again, other, depth) = (start + rank, start + moved, *path_depth);
+    let same = count(depth + 2);
+    let forgeries: [Forgery; 3] = [
         Box::new(move |hints: &mut Hints| {
-            hints.entry_mut("merkle_repeats", 0)[1] = hints.entry_mut("merkle_slots", other)[0]
+            assert_eq!(
+                hints.entry_mut("merkle_slots", again)[1],
+                same,
+                "the same position's tie"
+            );
+            hints.entry_mut("merkle_leaf_rows", again)[0] += F192::ONE;
         }),
-        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_repeats", 0)[0] = hints.entry_mut("merkle_repeats", 0)[1]),
+        Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("merkle_children", siblings + rank * depth + depth - 1)[0] += F192::ONE
+        }),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", other)[1] = same),
     ];
+    aggregate(std::slice::from_ref(&child), vec![], vec![], None, OutputClaims::All).expect("the honest hints");
     for forgery in forgeries {
-        refusal(run(forgery), "a forged repeat");
+        assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
     }
+}
+
+/// Every query is opened once: an opening that takes the query the opening before it took, with its row, its siblings
+/// and the same-position tie, is refused at its mark, the second stored into that query's cell. At every level, and at
+/// level 0 after its odd first query, within a pair and across two pairs, whose marks are `0`, `xi^2` and `xi^2 * g`;
+/// and the first pair's second taking the odd first's query.
+#[test]
+fn no_query_is_opened_twice() {
+    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let levels = opened_levels(&child);
+    assert_eq!(levels[0].0.len() % 2, 1, "level 0 has an odd first query");
+    let (mut start, mut siblings) = (0, 0);
+    for (positions, depth) in levels {
+        let n = positions.len();
+        for rank in [1, 2, 3, n - 1].into_iter().filter(|&rank| rank < n) {
+            let forgery = Box::new(move |hints: &mut Hints| {
+                let (at, before) = (start + rank, start + rank - 1);
+                let query = hints.entry_mut("merkle_slots", before)[0];
+                *hints.entry_mut("merkle_slots", at) = vec![query, count(depth + 2)];
+                *hints.entry_mut("merkle_leaf_rows", at) = hints.entry_mut("merkle_leaf_rows", before).clone();
+                for level in 0..depth {
+                    let sibling = hints
+                        .entry_mut("merkle_children", siblings + (rank - 1) * depth + level)
+                        .clone();
+                    *hints.entry_mut("merkle_children", siblings + rank * depth + level) = sibling;
+                }
+            });
+            let refused = refusal(
+                aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+                "a query opened twice",
+            );
+            assert_refused_at(&refused, "", "query[GEN ** Q_MARK] = mark");
+        }
+        start += n;
+        siblings += n * depth;
+    }
+    let forgery =
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_slots", 2)[0] = hints.entry_mut("merkle_slots", 0)[0]);
+    let refused = refusal(
+        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+        "the odd first query opened twice",
+    );
+    assert_refused_at(&refused, "", "query[GEN ** Q_MARK] = mark");
 }
 
 #[test]
@@ -2241,7 +2237,8 @@ fn level0_rows_are_the_native_leaves() {
     }
 }
 
-/// `walk_link` takes two paths in increasing order, tied where they part, and nothing else, at every walked depth.
+/// `walk_link` takes two paths in increasing order, tied where they part, or one position twice, and nothing else, at
+/// every walked depth.
 /// Each path is walked into a cap of its own, so only the tie compares them: no honest proof shows it, since its
 /// paths meet in one cap.
 #[test]
@@ -2263,6 +2260,8 @@ fn walk_link_ties_consecutive_paths() {
     hint_witness(wins[0:{both}], "wins")
     ties = StackBuf(2)
     hint_witness(ties, "ties")
+    folds = StackBuf(2)
+    hint_witness(folds, "folds")
     caps = HeapBuf(GEN ** 64)
     hint_witness(caps[0:64], "caps")
     flags = HeapBuf(GEN ** 32)
@@ -2271,11 +2270,11 @@ fn walk_link_ties_consecutive_paths() {
     walk_a = walk_run({depth})
     hint_witness(walk_a[0:2], "leaves")
     run_a = addr(walk_a)
-    walk_path(walk_a, run_a, wins, none[0], ties[0], tabs, caps, flags, {depth})
+    walk_path(walk_a, run_a, wins, folds[0], none[0], ties[0], tabs, caps, flags, {depth})
     walk_b = walk_run({depth})
     hint_witness(walk_b[0:2], "leaves")
     run_b = addr(walk_b)
-    walk_path(walk_b, run_b, wins * GEN ** {windows}, run_a, ties[1], tabs, caps * GEN ** 32, flags * GEN ** 16, {depth})
+    walk_path(walk_b, run_b, wins * GEN ** {windows}, folds[1], run_a, ties[1], tabs, caps * GEN ** 32, flags * GEN ** 16, {depth})
     return
 "#,
                 both = 2 * windows
@@ -2295,8 +2294,9 @@ fn walk_link_ties_consecutive_paths() {
             let siblings = (0..depth).map(|_| rand::Rng::random(rng)).collect();
             (position, rand::Rng::random(rng), siblings)
         };
-        // Walks `a`, then `b` tied at `tie`, each into a cap of its own, with `tops` at the leaves they reach.
-        let run_into = |a: &Path, b: &Path, tie: usize, tops: [Hash; 2]| {
+        // Walks `a`, then `b` tied at `tie`, each into a cap of its own, with `tops` at the leaves they reach and
+        // `folds` their queries' folds.
+        let run_into = |a: &Path, b: &Path, tie: usize, tops: [Hash; 2], folds: [usize; 2]| {
             let wins = |(path, leaf): Position| {
                 let mask = (1 << BITS) - 1;
                 (0..depth / BITS).map(move |i| path >> (BITS * i) & mask).chain([leaf])
@@ -2304,6 +2304,7 @@ fn walk_link_ties_consecutive_paths() {
             let mut hints = Hints::default();
             hints.push("wins", wins(a.0).chain(wins(b.0)).map(count).collect());
             hints.push("ties", vec![count(0), count(tie)]);
+            hints.push("folds", folds.map(count).to_vec());
             let mut caps = vec![F192::ZERO; 64];
             for (half, (path, top)) in [a, b].into_iter().zip(&tops).enumerate() {
                 let at = 32 * half + 2 * path.0.1;
@@ -2318,8 +2319,9 @@ fn walk_link_ties_consecutive_paths() {
             }
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
         };
-        // Each cap leaf is its path's top node.
-        let run = |a: &Path, b: &Path, tie: usize| run_into(a, b, tie, [node(a, depth), node(b, depth)]);
+        // Each cap leaf is its path's top node, and each fold its position's.
+        let tops = |a: &Path, b: &Path| [node(a, depth), node(b, depth)];
+        let run = |a: &Path, b: &Path, tie: usize| run_into(a, b, tie, tops(a, b), [a.0.0, b.0.0]);
         let accepts = |a: &Path, b: &Path, tie: usize| {
             let execution = run(a, b, tie).expect("a tie where the paths part");
             assert!(execution.unconstrained_reads.is_empty());
@@ -2335,8 +2337,8 @@ fn walk_link_ties_consecutive_paths() {
             b.2[parting] = node(&a, parting);
             b.2[parting + 1..].clone_from_slice(&a.2[parting + 1..]);
             accepts(&a, &b, LEVELS + parting);
-            // Any other tie, the first position's among them, and the other order.
-            for tie in (0..LEVELS + depth).filter(|&tie| tie != LEVELS + parting) {
+            // Any other tie, the first position's and the same position's among them, and the other order.
+            for tie in (0..=LEVELS + depth).filter(|&tie| tie != LEVELS + parting) {
                 assert!(run(&a, &b, tie).is_err(), "parting at {parting}, tied at {tie}");
             }
             assert!(run(&b, &a, LEVELS + parting).is_err(), "out of order at {parting}");
@@ -2366,86 +2368,93 @@ fn walk_link_ties_consecutive_paths() {
         let (left, right) = (at((5, 4)), at((3, 5)));
         accepts(&left, &right, CAP);
         assert!(run(&right, &left, CAP).is_err(), "two cap leaves out of order");
-        // A tie past the walk's levels is refused at its bound, before the dispatch on it.
-        let refused = run(&left, &right, LEVELS + depth)
+        // A tie past the walk's levels and the same position is refused at its bound, before the dispatch on it.
+        let refused = run(&left, &right, LEVELS + depth + 1)
             .err()
             .expect("a tie past the walk")
             .to_string();
-        assert_refused_at(&refused, "", &format!("assert log(tie) < {}", LEVELS + depth));
+        assert_refused_at(&refused, "", &format!("assert log(tie) < {}", LEVELS + depth + 1));
         // A path that reaches a cap leaf first hashes to it, in both of its cells.
         for (path, byte) in [(0, 0), (0, 31), (1, 0), (1, 31)] {
-            let mut tops = [node(&left, depth), node(&right, depth)];
+            let mut tops = tops(&left, &right);
             tops[path][byte] ^= 1;
             assert!(
-                run_into(&left, &right, CAP, tops).is_err(),
+                run_into(&left, &right, CAP, tops, [left.0.0, right.0.0]).is_err(),
                 "another cap leaf for path {path}"
             );
         }
-        for tie in 0..LEVELS + depth {
+        // One position twice, tied at the same position: its leaf, its siblings, its position and its fold are the
+        // first's.
+        let same = LEVELS + depth;
+        accepts(&left, &left, same);
+        let refused = run_into(&left, &left, same, tops(&left, &left), [left.0.0, left.0.0 + 1]).is_err();
+        assert!(refused, "another fold at the same position");
+        for tie in 0..same {
             assert!(run(&left, &left, tie).is_err(), "a position twice, tied at {tie}");
         }
+        // Each byte of a digest in either of its two cells, and every bit of the position.
+        for byte in [0, 31] {
+            let mut forged = left.clone();
+            forged.1[byte] ^= 1;
+            assert!(
+                run(&left, &forged, same).is_err(),
+                "another leaf at byte {byte}, the same position"
+            );
+            for level in 0..depth {
+                let mut forged = left.clone();
+                forged.2[level][byte] ^= 1;
+                assert!(
+                    run(&left, &forged, same).is_err(),
+                    "another sibling at {level}, byte {byte}, the same position"
+                );
+            }
+        }
+        // With one fold for both, so that only the windows tell the positions apart.
+        for bit in 0..depth {
+            let mut forged = left.clone();
+            forged.0.0 ^= 1 << bit;
+            assert!(
+                run_into(&left, &forged, same, tops(&left, &forged), [left.0.0; 2]).is_err(),
+                "bit {bit} apart, tied at the same position"
+            );
+        }
+        let mut forged = left.clone();
+        forged.0.1 += 1;
+        assert!(
+            run(&left, &forged, same).is_err(),
+            "a cap leaf apart, tied at the same position"
+        );
         assert!(run(&at((4, 4)), &at((5, 5)), LEVELS).is_err(), "two cap leaves' paths");
     }
 }
 
-/// `open_query` and `level_repeats` take the level's queries and no others, and give a query the fold of the query that
-/// opened its position: with two of four queries opened, the two repeats must be the other two, each of an opened query
-/// at its own position. The buffer has room for every level's queries, as the guest's does, so a query past the level's
-/// is a cell of the next level's, which nothing wrote yet. The folds are stored last, so a query left out takes any.
+/// `open_query` takes the level's queries, each once: two openings take two queries below the bound, in either order,
+/// and one query twice or one past the bound is refused.
 #[test]
-fn level_repeats_take_opened_queries() {
+fn open_query_takes_each_query_once() {
     let guest = guest_snippet(
         r#"    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
-    hint_witness(queries[0:4], "positions")
     last = StackBuf(1)
     hint_witness(last, "last")
-    for opened in unroll(0, 2):
-        query, tie = open_query(queries, last[0])
-        query[GEN ** Q_FOLD] = 7 + opened
-    level_repeats(queries, GEN ** 2, GEN ** 3)
-    want = StackBuf(2)
-    hint_witness(want, "want")
-    queries[GEN ** (Q_FOLD + 2)] = want[0]
-    queries[GEN ** (Q_FOLD + 3)] = want[1]
+    for k in unroll(0, 2):
+        query, tie = open_query(queries, last[0], GEN ** k)
     return
 "#,
         20,
     );
-    // The positions, the opened queries, each repeat with the query it names, and the openers the repeats' folds are.
-    let run = |positions: [u64; 4], opened: [usize; 2], repeats: [(usize, usize); 2], want: [usize; 2]| {
+    let run = |opened: [usize; 2]| {
         let mut hints = Hints::default();
-        hints.push("positions", positions.map(|x| F192::new(x, 0, 0)).to_vec());
         hints.push("last", vec![count(3)]);
         for query in opened {
             hints.push("merkle_slots", vec![count(query), count(0)]);
         }
-        for (repeat, opened) in repeats {
-            hints.push("merkle_repeats", vec![count(repeat), count(opened)]);
-        }
-        hints.push("want", want.map(|opener| F192::new(7 ^ opener as u64, 0, 0)).to_vec());
         execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
     };
-    for (positions, repeats, want) in [
-        ([5, 6, 5, 6], [(2, 0), (3, 1)], [0, 1]),
-        ([5, 6, 6, 5], [(3, 0), (2, 1)], [1, 0]),
-        ([5, 6, 6, 6], [(2, 1), (3, 1)], [1, 1]),
-    ] {
-        let execution = run(positions, [0, 1], repeats, want).expect("repeats of opened queries");
-        assert!(execution.unconstrained_reads.is_empty());
+    for opened in [[0, 1], [1, 0], [3, 2]] {
+        assert!(run(opened).is_ok(), "{opened:?}");
     }
-    let refused = [
-        ("another position", [5, 6, 5, 6], [0, 1], [(2, 1), (3, 1)]),
-        ("itself", [5, 6, 5, 6], [0, 1], [(2, 2), (3, 1)]),
-        ("a repeat", [5, 6, 6, 6], [0, 1], [(2, 1), (3, 2)]),
-        ("an opened query", [5, 5, 5, 5], [0, 1], [(1, 0), (2, 0)]),
-        ("one query twice", [5, 6, 5, 6], [0, 1], [(2, 0), (2, 0)]),
-        ("past the queries", [5, 6, 5, 6], [0, 1], [(2, 0), (4, 1)]),
-        ("a query past them", [5, 6, 5, 6], [0, 1], [(2, 0), (3, 4)]),
-        ("an opening past them", [5, 6, 5, 5], [0, 4], [(2, 0), (3, 0)]),
-    ];
-    for (what, positions, opened, repeats) in refused {
-        let all = (0..2).all(|a| (0..2).all(|b| run(positions, opened, repeats, [a, b]).is_err()));
-        assert!(all, "{what}");
+    for (what, opened) in [("one query twice", [2, 2]), ("past the queries", [0, 4])] {
+        assert!(run(opened).is_err(), "{what}");
     }
 }
 
@@ -2549,7 +2558,7 @@ fn a_final_query_off_the_lane_is_refused() {
         tree.push(level);
     }
     // The opening's hints, as `merkle_hints` gives them: the cap's nodes, node k at height depth - log2(k), flagged
-    // where a path climbs; then the positions in increasing order, each tied to the one before where they part.
+    // where a path climbs; then the queries by position, here distinct, each tied to the one before where they part.
     let run = |lane: &[F192]| {
         let mut hints = Hints::default();
         let word = |chunk: &[u64]| {
@@ -2579,7 +2588,6 @@ fn a_final_query_off_the_lane_is_refused() {
             }
         }
         hints.push("merkle_cap_active", active);
-        hints.push("merkle_distinct", vec![count(n)]);
         let mut by_position: Vec<usize> = (0..n).collect();
         by_position.sort_by_key(|&q| positions[q]);
         for (i, &q) in by_position.iter().enumerate() {

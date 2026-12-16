@@ -344,24 +344,36 @@ section Honest
 variable {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
 
 theorem osTieA_succ (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (l j : ℕ) :
-    osTieA H l (j + 1) = if Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd then
-      2 + Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) else 1 := by
+    osTieA H l (j + 1) = if H.ops l j = H.ops l (j + 1) then (oqSA c l).pd + 2
+      else if Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd then
+        2 + Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) else 1 := by
   unfold osTieA
   rw [show (if j + 1 = 0 then none else some (H.ops l (j + 1 - 1))) = some (H.ops l j) by simp]
   rfl
 
-/-- Every query's position is an opened one. -/
+/-- Every query is a path's. -/
 theorem osOpened_of (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
-    {k : ℕ} (hk : k < (osLvA c l).queries) : ∃ j < H.nd l, H.qs l k = H.ops l j := by
-  have hm : k ∈ (List.range (H.nd l)).map (H.slot l) ++
-      (List.range ((osLvA c l).queries - H.nd l)).map fun r ↦ (H.reps l r).1 :=
-    (H.cover l hl).mem_iff.mpr (List.mem_range.mpr hk)
-  rcases List.mem_append.mp hm with h | h
-  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp h
-    exact ⟨j, List.mem_range.mp hj, (H.slot_ok l hl j (List.mem_range.mp hj)).2⟩
-  · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
-    obtain ⟨-, ⟨j, hj, hs⟩, he⟩ := H.reps_ok l hl r (List.mem_range.mp hr)
-    exact ⟨j, hj, by rw [he, ← hs]; exact (H.slot_ok l hl j hj).2⟩
+    {k : ℕ} (hk : k < (osLvA c l).queries) : ∃ j < (osLvA c l).queries, H.slot l j = k := by
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ((H.cover l hl).mem_iff.mpr (List.mem_range.mpr hk))
+  exact ⟨j, List.mem_range.mp hj, rfl⟩
+
+/-- The paths' positions ascend. -/
+theorem osOps_le (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    {a b : ℕ} (hab : a ≤ b) (hb : b < (osLvA c l).queries) : H.ops l a ≤ H.ops l b := by
+  induction b, hab using Nat.le_induction with
+  | base => exact le_rfl
+  | succ b _ ih => exact (ih (by omega)).trans (H.ops_mono l hl b hb)
+
+/-- **Paths at one position have one row**: the paths between are at it too. -/
+theorem osRows_eq (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
+    {a b : ℕ} (hab : a ≤ b) (hb : b < (osLvA c l).queries) (heq : H.ops l a = H.ops l b) :
+    H.rows l b = H.rows l a := by
+  induction b, hab using Nat.le_induction with
+  | base => rfl
+  | succ b hab ih =>
+    have h1 := osOps_le H hl hab (by omega)
+    have h2 := H.ops_mono l hl b hb
+    rw [(H.same l hl b hb (by omega)).1, ih (by omega) (by omega)]
 
 /-- A query's position's word in the queries' cells. -/
 theorem osPos_word (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
@@ -383,8 +395,14 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
         (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 := by
   classical
   have hd : (osLvA c l).depth ≤ 28 := (qwShape_all _ (lpTable_facts _ hF.1).2).2.1
+  -- a query's fold is its path's row's
+  have hpath : ∀ k < (osLvA c l).queries, ∃ j < (osLvA c l).queries, H.qs l k = H.ops l j ∧
+      (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0 =
+        foldRow (lanesOf (oqSA c l).base (H.rows l j)) (H.alphas l) := fun k hk ↦ by
+    obtain ⟨j, hj, rfl⟩ := osOpened_of H hl hk
+    exact ⟨j, hj, (H.slot_ok l hl j hj).2, H.folds l hl j hj⟩
   have h64 : ∀ k < (osLvA c l).queries, H.qs l k < 2 ^ 64 := fun k hk ↦ by
-    obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
+    obtain ⟨j, hj, hjk, -⟩ := hpath k hk
     rw [hjk]
     exact lt_of_lt_of_le (H.ops_lt l hl j hj) (Nat.pow_le_pow_right (by decide) (by omega))
   refine ⟨fun x ↦ if h : ∃ k, k < (osLvA c l).queries ∧ eOfNat (H.qs l k) = x then
@@ -392,13 +410,19 @@ theorem osFold_fn (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ
   rw [osPos_word H hl hF.2.2.2.2.1 hF.2.2.2.2.2.1 hk]
   have hex : ∃ k', k' < (osLvA c l).queries ∧ eOfNat (H.qs l k') = eOfNat (H.qs l k) := ⟨k, hk, rfl⟩
   obtain ⟨hk', he⟩ := hex.choose_spec
-  obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
   simp only [dite_eq_left hex]
-  rw [H.folds l hl j hj _ hk' ((eOfNat_inj (h64 _ hk') (h64 _ hk) he).trans hjk),
-    H.folds l hl j hj k hk hjk]
+  obtain ⟨j, hj, hjk, hf⟩ := hpath k hk
+  obtain ⟨j', hj', hjk', hf'⟩ := hpath _ hk'
+  have hop : H.ops l j' = H.ops l j := by
+    rw [← hjk', ← hjk]; exact eOfNat_inj (h64 _ hk') (h64 _ hk) he
+  have hrow : H.rows l j' = H.rows l j := by
+    rcases Nat.le_total j j' with h | h
+    · exact osRows_eq H hl h hj' hop.symm
+    · exact (osRows_eq H hl h hj hop).symm
+  rw [hf, hf', hrow]
 
-/-- **Level `l`'s static facts**, as `level_queries` takes them: its opened positions tied in order, the marks and
-folds its queries' cells end with, the final level's folds the final polynomial's values. -/
+/-- **Level `l`'s static facts**, as `level_queries` takes them: its paths tied in order, the marks and folds its
+queries' cells end with, the final level's folds the final polynomial's values. -/
 theorem osLq_static (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
     (hpd : (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth) :
     LqStatic (oqSA c l) (osLvA c l).capDepth (osLvA c l).queries
@@ -406,37 +430,34 @@ theorem osLq_static (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : �
       (H.qs l)
       (fun k ↦ (osOwnA H.own osIxQposA).getD (qMark + (osLvA c l).posOff + k) 0)
       (fun k ↦ (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + k) 0)
-      (H.nd l) (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l) (fun r ↦ (H.reps l r).1)
-      (fun r ↦ (H.reps l r).2) := by
-  refine ⟨H.nd_pos l hl, H.nd_le l hl, ⟨fun j hj ↦ ⟨(H.slot_ok l hl j hj).1, ?_, H.rows_len l hl j hj,
-    H.sibs_len l hl j hj⟩, fun _ ↦ rfl, fun j hj ↦ ?_⟩, fun j hj ↦ ⟨(H.slot_ok l hl j hj).2,
-      (H.marks l hl).1 j hj, H.folds l hl j hj _ (H.slot_ok l hl j hj).1 (H.slot_ok l hl j hj).2⟩,
-    fun r hr ↦ ?_, fun hf ↦ ?_⟩
+      (H.slot l) (osTieA H l) (H.ops l) (H.rows l) (H.sibs l) := by
+  refine ⟨⟨fun j hj ↦ ⟨(H.slot_ok l hl j hj).1, ?_, H.rows_len l hl j hj, H.sibs_len l hl j hj⟩,
+    fun _ ↦ rfl, fun j hj ↦ ?_⟩, fun j hj ↦ ⟨(H.slot_ok l hl j hj).2, H.marks l hl j hj, H.folds l hl j hj⟩,
+    fun hf ↦ ?_⟩
   · rw [hpd]
     exact H.ops_lt l hl j hj
-  · -- neighbouring positions part in the cap, or below it where their paths meet
-    obtain ⟨h1, h2, h3⟩ := Whir.xor_parting (H.ops_mono l hl j hj)
-    rw [osTieA_succ]
-    by_cases ht : Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd
-    · exact Or.inr ⟨_, ht, by simp only [ht, ↓reduceIte], h1, h2, h3, H.ties l hl j hj ht⟩
-    · exact Or.inl ⟨by simp only [ht, ↓reduceIte], Whir.parting_cap (Nat.le_of_not_lt ht) h1 h2 h3⟩
-  · obtain ⟨h1, ⟨j, hj, hs⟩, he⟩ := H.reps_ok l hl r hr
-    have hjs := H.slot_ok l hl j hj
-    have hm1 := (H.marks l hl).1 j hj
-    rw [hs] at hjs hm1
-    refine ⟨h1, hjs.1, hm1, (H.marks l hl).2 r hr, he, ?_⟩
-    show (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + (H.reps l r).1) 0 =
-      (osOwnA H.own osIxQposA).getD (qFold + (osLvA c l).posOff + (H.reps l r).2) 0
-    rw [H.folds l hl j hj _ h1 (he.trans hjs.2), H.folds l hl j hj _ hjs.1 hjs.2]
+  · rw [osTieA_succ]
+    by_cases heq : H.ops l j = H.ops l (j + 1)
+    · -- one position: one opening
+      obtain ⟨hr, hs⟩ := H.same l hl j hj heq
+      refine Or.inr (Or.inr ⟨by simp only [heq, ↓reduceIte], ?_⟩)
+      simp only [oqQW, ← heq, hr, hs]
+    · -- neighbouring positions part in the cap, or below it where their paths meet
+      have hlt := Nat.lt_of_le_of_ne (H.ops_mono l hl j hj) heq
+      obtain ⟨h1, h2, h3⟩ := Whir.xor_parting hlt
+      by_cases ht : Nat.log2 (H.ops l (j + 1) ^^^ H.ops l j) < (oqSA c l).pd
+      · exact Or.inr (Or.inl ⟨_, ht, by simp only [heq, ht, ↓reduceIte], h1, h2, h3,
+          H.ties l hl j hj heq ht⟩)
+      · exact Or.inl ⟨by simp only [heq, ht, ↓reduceIte], Whir.parting_cap (Nat.le_of_not_lt ht) h1 h2 h3⟩
   · have hy : l = c.yrLevel := by
       by_contra h
       exact absurd hf (by simp [h])
     subst hy
     simp only [↓reduceIte]
     refine ⟨H.hsv_len, fun k hk ↦ ?_⟩
-    obtain ⟨j, hj, hjk⟩ := osOpened_of H hl hk
-    show (osOwnA H.own osIxQposA).getD (qFold + (osLvA c c.yrLevel).posOff + k) 0 = _
-    rw [H.folds c.yrLevel hl j hj k hk hjk, hjk]
+    obtain ⟨j, hj, rfl⟩ := osOpened_of H hl hk
+    show (osOwnA H.own osIxQposA).getD (qFold + (osLvA c c.yrLevel).posOff + H.slot c.yrLevel j) 0 = _
+    rw [H.folds c.yrLevel hl j hj, (H.slot_ok c.yrLevel hl j hj).2]
     exact H.finals j hj
 
 end Honest
