@@ -6,9 +6,9 @@ public import LeanVM.Pcs.Sound.ExtractStatic
 /-!
 # The random-oracle engine's event for leanPCS
 
-What the assembly of leanPCS's extraction (`Pcs/Sound/Main.lean`) takes of the random-oracle
-engine (`romSound_logGen`, `LeanVM.Protocol.Compile.Rom.SoundG`) and of the doom certificate of
-leanPCS's verifier (`pcsCert`, `Pcs/Sound/Cert.lean`), as one bound on the logged experiment.
+The event that the assembly of leanPCS's extraction (`Pcs/Sound/Main.lean`) takes of the
+random-oracle engine (`romSound_logGen`, `LeanVM.Protocol.Compile.Rom.SoundG`): the verifier
+accepts while the final log fails (`Fail pcsRefs`) or is not good for the opening (`GoodLog`).
 
 * `pcsRefs`: leanPCS's reading of the hash inputs, the engine's `HashRefs`: a 64-byte input holds
   earlier answers at `0` and `32` (a Merkle node), a 47-byte input at `13` (the root in an
@@ -18,12 +18,9 @@ leanPCS's verifier (`pcsCert`, `Pcs/Sound/Cert.lean`), as one bound on the logge
 * `GoodLog a ℓ`: on the final log `ℓ`, the opening `a` has a level `0`, the log answers both
   out-of-domain points of its commitment's root, and the static condition holds at the word under
   the root (`Static`): what `extract_of_static` asks beside the absence of the events.
-* `prEvent_engine_le`: at a fixed rate exponent, the verifier accepts while the log fails
-  (`Fail pcsRefs`) or is not good with probability at most
-  `(QA + 2^14) · pcsTau + N (N + 1) / 2^255`, `N = QA + 2^14`.
--/
 
-set_option warningAsError false -- TODO(WP-S, WP-A): remove with `prEvent_engine_le`'s `sorry`
+The bound itself, `prEvent_engine_le`, is `Pcs/Sound/EngineBound.lean`'s.
+-/
 
 @[expose] public section
 
@@ -91,23 +88,6 @@ def GoodLog (a : ExtractionInput) (ℓ : Log) : Prop :=
 /-- An opening read at the rate exponent `logInvRate`. -/
 def ExtractionInput.atRate (logInvRate : ℕ) (a : ExtractionInput) : ExtractionInput :=
   ⟨⟨a.shape.n, logInvRate⟩, a.commitment, a.commitTranscript, a.claim, a.proof⟩
-
-/-- **The engine's bound for leanPCS.** At a rate exponent, for an adversary of at most `QA`
-queries to the two random oracles that outputs an opening, the verifier accepts while the final
-log fails (`Fail pcsRefs`) or is not good for the opening (`GoodLog`) with probability at most
-`(QA + 2^14) · pcsTau + N (N + 1) / 2^255`, `N = QA + 2^14`. -/
-theorem prEvent_engine_le (logInvRate : ℕ) (A : OracleComp KeccakCalls ExtractionInput) (QA : ℕ)
-    (hA : IsTotalQueryBound A QA) :
-    Pr{let z ← logExperiment A fun a ↦ pcsV (a.atRate logInvRate)}[
-        z.1.2 = true ∧ (Fail pcsRefs z.2 ∨ ¬ GoodLog (z.1.1.atRate logInvRate) z.2)] ≤
-      ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsTau +
-        (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  /- TODO(WP-S, WP-A): `prEvent_logExperiment_le_of_forall_ofLength 47`, then, for each table `O`
-  of out-of-domain answers, `romSound_logGen` at the program of every `n` (a read of `n`, then
-  `pcsProgramI ⟨n, logInvRate⟩`), its certificate glued from `pcsCert`, seedings over `pcsRefs`
-  with the root history `rootHistory` (the points read off `O`), the completion `pcsCmp`, and
-  `bad z ℓ := Fail pcsRefs ℓ ∨ ¬ GoodLog z ℓ`. -/
-  sorry
 
 end LeanPcs
 

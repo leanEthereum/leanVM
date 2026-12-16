@@ -11,7 +11,7 @@ import LeanVM.Protocol.Whir.Sound.Tuple
 /-!
 # The commitment binds: the probabilities of the extractor's events
 
-The events of `extract_of_static` (`Pcs/Sound/Extractor.lean`) are rare in the random-oracle
+The events of `extract_of_static` (`Pcs/Sound/ExtractStatic.lean`) are rare in the random-oracle
 experiment split at the commitment (`commitExperiment`): the adversary's commit phase `A₁`, its
 opening phase `A₂`, then the verifier `V`, against the two lazily sampled random oracles over one
 ordered log (`LeanVM.Protocol.Rom.loggedRO`); the outcome holds the commit phase's output, the

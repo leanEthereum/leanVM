@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Sound.Engine
+public import LeanVM.Pcs.Sound.EngineBound
 import VCVio.EvalDist.Monad.Basic
 import Common.Linear
 

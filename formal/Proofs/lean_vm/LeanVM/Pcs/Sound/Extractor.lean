@@ -17,7 +17,8 @@ import Common.Log2Ceil
 # leanPCS's commit-time extractor
 
 The straight-line extractor of `LeanPcs.Extraction` (`Security/LeanPcsSoundness.lean`),
-`pcsExtractor`, and its correctness given the static condition, `extract_of_static`.
+`pcsExtractor`, and the events outside which it is correct given the static condition
+(`extract_of_static`, `Pcs/Sound/ExtractStatic.lean`).
 
 ## The extractor
 
