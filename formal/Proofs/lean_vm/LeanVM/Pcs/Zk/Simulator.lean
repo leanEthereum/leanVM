@@ -15,7 +15,8 @@ are pending.
 * `commit` plants the tree of level `0` (`plantFirst`): uniform leaf digests, the nodes hashed
   through `H`, and returns its root.
 * `prove` is the Merkle-lazy opening (`lazyProve`) on words with the leakage that the commitment
-  and the claim state (`fakeWords`), the coins of `commit` and of `prove` drawn there.
+  and the claim state (`fakeWords`), the coins of `commit` and of `prove` drawn there, after the
+  out-of-domain points, which it computes again.
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
 (`Rpm.Coins.ofProbComp`), which reading back gives again (`Rpm.Coins.toProbComp_ofProbComp`). So
@@ -81,7 +82,7 @@ noncomputable def zkSimulator : Simulator where
     ((fun r ↦ (firstRoot shape r.1, { r.2 with firstLevels := r.1 })) <$>
       world.run (plantFirst lazyOps shape))
   prove world shape commitment claim := Rpm.Coins.ofProbComp
-    (world.run (lazyProve lazyOps false shape commitment claim world.firstLevels none
+    (world.run (Prod.fst <$> lazyProve lazyOps shape commitment claim world.firstLevels none
       fun oodPoints ↦ fakeWords shape claim.point oodPoints (claim.value, commitment.oodValues)))
 
 /-- **The ideal world is hybrid `H2'` on the simulator's words** (`ideal_eq`): the ideal world of
