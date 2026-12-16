@@ -28,7 +28,8 @@ lazy run the average of its probabilities in the programmed runs
 The final state of the programmed run is the lazy run's own: nothing in it tells a programmed
 answer from a drawn one, beyond `P` of its input. The table shows only where the state reads it:
 from a state whose answers on `P` are the table's, every answer of the final state on `P` is the
-table's (`lookup_eq_of_mem_support_run_programmedOn`).
+table's (`lookup_eq_of_mem_support_run_programmedOn`). Every outcome of a programmed run is an
+outcome of the lazy run (`support_run_programmedOn_subset`).
 -/
 
 open OracleComp OracleSpec MeasureTheory
@@ -247,6 +248,14 @@ theorem run_lazyOn_evalDistEq (hk : KeepsAnswers P lookup record base)
       · rw [lazyOn_inl_of_not hx]
         exact hbase fun O ↦ programmedOn_inl_of_not O hx
     · exact hbase fun O ↦ rfl
+
+/-- Every outcome of a programmed run is an outcome of the lazy run. -/
+theorem support_run_programmedOn_subset (hk : KeepsAnswers P lookup record base)
+    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) (O : {x // P x} → R₁) :
+    support ((simulateQ (programmedOn P lookup record base O) oa).run s) ⊆
+      support ((simulateQ (lazyOn P lookup record base) oa).run s) := fun z hz ↦ by
+  rw [support_eq_of_evalDistEq (run_lazyOn_evalDistEq hk oa s)]
+  exact (mem_support_bind_iff _ _ _).mpr ⟨O, mem_support_uniformSample _, hz⟩
 
 /-- An event of the output and final state has the same probability in the lazy run and in the
 run that draws the table first. -/
