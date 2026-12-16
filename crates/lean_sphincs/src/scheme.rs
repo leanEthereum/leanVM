@@ -296,18 +296,6 @@ impl TopTree {
     }
 }
 
-/// `keygen`: the public key of `secret_key`. It hashes the `2^10` one-time keys the top tree keeps, about 629
-/// thousand permutations, on one thread: the key derivation's SHAKE256, then [`TopTree::build`]'s calls.
-#[cfg(feature = "std")]
-pub fn key_gen(secret_key: &SecretKey) -> LeanSphincsPublicKey {
-    let sk = ExpandedKey::new(secret_key);
-    let top = TopTree::build(&sk);
-    LeanSphincsPublicKey {
-        pk_seed: sk.pk_seed,
-        root: top.root,
-    }
-}
-
 /// `R + 1` modulo `2^(8n)`, `R` read big endian.
 #[cfg(feature = "std")]
 fn next_randomizer(mut r: Digest) -> Digest {
@@ -321,63 +309,109 @@ fn next_randomizer(mut r: Digest) -> Digest {
     r
 }
 
-/// `sign`. Deterministic and stateless. A key takes at most [`SIGNATURE_LIMIT`] signing requests. Each call builds the
-/// kept part of the top tree again, as [`key_gen`] does: about 629 thousand permutations, before the signature's own.
-///
-/// The calls, in order: [`key_gen`]'s; `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s
-/// output on, until the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its
-/// levels, then the FORS key; then per layer, bottom first, the encoding counter search, the chain starts' SHAKE256
-/// and each chain to its digit, then for the two lower layers the whole tree again (each one-time key's secrets,
-/// chains and public key, then the levels). The top layer's path reads the kept levels and the surrogates. The FORS
-/// leaves, the nodes of a level, and the one-time keys' chains of a rebuilt tree are hashed together: they do not
-/// depend on each other.
+/// A key that signs: what the key derivation gives, and the kept part of the top tree, which every signature reads.
+/// Dropping it wipes the seed and `SK.prf` (best effort).
+#[cfg(feature = "std")]
+pub struct LeanSphincsExpandedSecretKey {
+    key: ExpandedKey,
+    top: TopTree,
+}
+
+#[cfg(feature = "std")]
+impl LeanSphincsExpandedSecretKey {
+    /// `keygen`, keeping what it builds. It hashes the `2^10` one-time keys the top tree keeps, about 629 thousand
+    /// permutations, on one thread: the key derivation's SHAKE256, then [`TopTree::build`]'s calls.
+    pub fn new(secret_key: &SecretKey) -> Self {
+        let key = ExpandedKey::new(secret_key);
+        let top = TopTree::build(&key);
+        Self { key, top }
+    }
+
+    /// `SK.seed`, which [`Self::new`] takes.
+    pub fn secret_key(&self) -> &SecretKey {
+        &self.key.sk_seed
+    }
+
+    /// `PK.seed` and `PK.root`.
+    pub fn public_key(&self) -> LeanSphincsPublicKey {
+        LeanSphincsPublicKey {
+            pk_seed: self.key.pk_seed,
+            root: self.top.root,
+        }
+    }
+
+    /// `sign`. Deterministic and stateless. A key takes at most [`SIGNATURE_LIMIT`] signing requests.
+    ///
+    /// The calls, in order: `PRF_msg`; the randomizer search, one `H_msg` per attempt from `PRF_msg`'s output on,
+    /// until the index's top leaf is kept; each FORS tree in turn, its secrets' SHAKE256, its leaves and its levels,
+    /// then the FORS key; then per layer, bottom first, the encoding counter search, the chain starts' SHAKE256 and
+    /// each chain to its digit, then for the two lower layers the whole tree again (each one-time key's secrets,
+    /// chains and public key, then the levels). The top layer's path reads the kept levels and the surrogates. The
+    /// FORS leaves, the nodes of a level, and the one-time keys' chains of a rebuilt tree are hashed together: they
+    /// do not depend on each other.
+    ///
+    /// # Panics
+    ///
+    /// Where the specification's `sign` fails: when none of `2^32` randomizers gives an index whose top leaf is kept,
+    /// or none of `2^32` encoding counters of a layer gives a codeword, each with probability below `2^-1000`:
+    /// impossible in practice.
+    pub fn sign(&self, message: &Message) -> LeanSphincsSignature {
+        let key = &self.key;
+        let mut r = prf_msg(&key.sk_prf, &key.pk_seed, message);
+        let mut attempts = 1;
+        let (idx, leaves) = loop {
+            let (idx, leaves) = index_and_leaves(&key.pk_seed, &self.top.root, &r, message);
+            if OtsKey::of_index(LAYERS - 1, idx).leaf >> KEPT_HEIGHT == 0 {
+                break (idx, leaves);
+            }
+            assert!(
+                attempts < MAX_ATTEMPTS,
+                "a kept top leaf within 2^32 randomizers (see `sign`)"
+            );
+            attempts += 1;
+            r = next_randomizer(r);
+        };
+        let (mut signed, fors) = fors_open(key, &OtsKey::of_index(0, idx), &leaves);
+        let mut paths = [[0; N]; H];
+        let layers = core::array::from_fn(|layer| {
+            let ots = OtsKey::of_index(layer, idx);
+            let (counter, wots) = wots_sign(key, &ots, &signed).expect("a codeword within 2^32 counters (see `sign`)");
+            let path = &mut paths[path_range(layer)];
+            if layer + 1 < LAYERS {
+                let levels = tree_levels(key, &ots);
+                for (z, node) in path.iter_mut().enumerate() {
+                    *node = levels[z][(ots.leaf as usize >> z) ^ 1];
+                }
+                signed = levels[LAYER_HEIGHTS[layer]][0];
+            } else {
+                path.copy_from_slice(&self.top.path(ots.leaf));
+            }
+            LayerSignature { counter, wots }
+        });
+        LeanSphincsSignature {
+            randomizer: r,
+            fors,
+            layers,
+            paths,
+        }
+    }
+}
+
+/// `keygen`: the public key of `secret_key`, by [`LeanSphincsExpandedSecretKey::new`].
+#[cfg(feature = "std")]
+pub fn key_gen(secret_key: &SecretKey) -> LeanSphincsPublicKey {
+    LeanSphincsExpandedSecretKey::new(secret_key).public_key()
+}
+
+/// `sign` from the seed. Each call builds the key again, as [`key_gen`] does, before the signature's own calls: a
+/// [`LeanSphincsExpandedSecretKey`] builds it once.
 ///
 /// # Panics
 ///
-/// Where the specification's `sign` fails: when none of `2^32` randomizers gives an index whose top leaf is kept, or
-/// none of `2^32` encoding counters of a layer gives a codeword, each with probability below `2^-1000`: impossible in
-/// practice.
+/// As [`LeanSphincsExpandedSecretKey::sign`].
 #[cfg(feature = "std")]
 pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
-    let key = &ExpandedKey::new(secret_key);
-    let top = TopTree::build(key);
-    let mut r = prf_msg(&key.sk_prf, &key.pk_seed, message);
-    let mut attempts = 1;
-    let (idx, leaves) = loop {
-        let (idx, leaves) = index_and_leaves(&key.pk_seed, &top.root, &r, message);
-        if OtsKey::of_index(LAYERS - 1, idx).leaf >> KEPT_HEIGHT == 0 {
-            break (idx, leaves);
-        }
-        assert!(
-            attempts < MAX_ATTEMPTS,
-            "a kept top leaf within 2^32 randomizers (see `sign`)"
-        );
-        attempts += 1;
-        r = next_randomizer(r);
-    };
-    let (mut signed, fors) = fors_open(key, &OtsKey::of_index(0, idx), &leaves);
-    let mut paths = [[0; N]; H];
-    let layers = core::array::from_fn(|layer| {
-        let ots = OtsKey::of_index(layer, idx);
-        let (counter, wots) = wots_sign(key, &ots, &signed).expect("a codeword within 2^32 counters (see `sign`)");
-        let path = &mut paths[path_range(layer)];
-        if layer + 1 < LAYERS {
-            let levels = tree_levels(key, &ots);
-            for (z, node) in path.iter_mut().enumerate() {
-                *node = levels[z][(ots.leaf as usize >> z) ^ 1];
-            }
-            signed = levels[LAYER_HEIGHTS[layer]][0];
-        } else {
-            path.copy_from_slice(&top.path(ots.leaf));
-        }
-        LayerSignature { counter, wots }
-    });
-    LeanSphincsSignature {
-        randomizer: r,
-        fors,
-        layers,
-        paths,
-    }
+    LeanSphincsExpandedSecretKey::new(secret_key).sign(message)
 }
 
 /// `Tree.fold`: the root a key's leaf and its path reach.

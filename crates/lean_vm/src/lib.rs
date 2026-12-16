@@ -83,8 +83,8 @@ pub mod lean_xmss {
 /// The leanSPHINCS signature scheme.
 pub mod lean_sphincs {
     pub use lean_sphincs::{
-        LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE, SECRET_KEY_LEN, SIG_SIZE,
-        SIGNATURE_LIMIT, SecretKey, key_gen, sign, verify,
+        LeanSphincsExpandedSecretKey, LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE,
+        SECRET_KEY_LEN, SIG_SIZE, SIGNATURE_LIMIT, SecretKey, key_gen, sign, verify,
     };
 }
 
