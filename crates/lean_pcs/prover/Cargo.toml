@@ -1,0 +1,28 @@
+[package]
+name = "lean_pcs_prover"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Prover of leanPCS, the leanVM PCS with zero knowledge, on the stable prover tree"
+
+[lints]
+workspace = true
+
+[dependencies]
+lean_pcs_verifier = { path = "../verifier" }
+parallel = { package = "stable_parallel", path = "../../stable_prover/parallel" }
+pcs = { package = "stable_pcs", path = "../../stable_prover/pcs" }
+primitives = { package = "stable_primitives", path = "../../stable_prover/primitives" }
+rand.workspace = true
+tracing.workspace = true
+verifier.workspace = true
+
+[dev-dependencies]
+primitives = { package = "stable_primitives", path = "../../stable_prover/primitives", features = ["test-util"] }
+allocator.workspace = true
+bench_harness.workspace = true
+isa.workspace = true
+
+[[bench]]
+name = "throughput"
+harness = false

@@ -53,7 +53,7 @@ fn fold_pairs(x: &[F192], r: F192) -> Vec<F192> {
 }
 
 /// [`dot`] with the pool.
-fn dot_par(a: &[F192], b: &[F192]) -> F192 {
+pub fn dot_par(a: &[F192], b: &[F192]) -> F192 {
     assert_eq!(a.len(), b.len());
     let chunk = |t: usize| t * CHUNK..((t + 1) * CHUNK).min(a.len());
     parallel::map_reduce(
@@ -154,7 +154,7 @@ fn commit_ext(message: &[F192], log_msg_cols: usize, log_lanes: usize, log_inv_r
 
 /// A level's fold rounds: round `j` binds lane variable `j`, pairing the lanes `2m` and `2m + 1`, which become
 /// `(1 + alpha) v_2m + alpha v_(2m+1)`, and so does the weight.
-pub(crate) trait FoldRounds {
+pub trait FoldRounds {
     /// The round polynomial of the weight times the lanes, summed over the pairs: its value at zero and its coefficient
     /// of `X^2`.
     fn message(&mut self) -> [F192; 2];
@@ -162,7 +162,7 @@ pub(crate) trait FoldRounds {
 }
 
 /// Level `level`'s `k` fold rounds: each round's polynomial, then its challenge.
-fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, k: usize) {
+pub fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, k: usize) {
     for round in 0..k {
         let _span = tracing::info_span!("Fold round", level, round).entered();
         let [zero, infinity] = lanes.message();
@@ -173,9 +173,9 @@ fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, 
 
 /// A deeper level's polynomial and weight in the clear, a round's lanes their low index bits: a round's pair `q` is
 /// `(f[2q], f[2q + 1])` under the weights `(w[2q], w[2q + 1])`.
-pub(crate) struct Dense {
-    pub(crate) f: Vec<F192>,
-    pub(crate) w: Vec<F192>,
+pub struct Dense {
+    pub f: Vec<F192>,
+    pub w: Vec<F192>,
 }
 
 impl FoldRounds for Dense {
@@ -205,7 +205,7 @@ impl FoldRounds for Dense {
 /// `count` query positions in `0..block_len` in transcript order, duplicates kept: each challenge `c_0 + c_1 y +
 /// c_2 y^2`, as the integer `c_0 + 2^64 c_1 + 2^128 c_2`, gives `floor(192 / log_2(block_len))` of them, its runs of
 /// `log_2(block_len)` bits from the low end, as `verifier`'s `whir.rs` reads them.
-fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
+pub fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
     let d = block_len.trailing_zeros() as usize;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {

@@ -40,18 +40,22 @@ pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
+// What leanPCS reads of the protocol.
+pub use field::powers;
+pub use hash::keccak_hash;
+pub use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
+pub use transcript::{Transcript, sumcheck};
+pub use whir::{ext_row, novel_eval, sample_queries};
+
 use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
-use field::powers;
 use hash::{ROUNDS, STATE_LANES};
 use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
 use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
-use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use transcript::Transcript;
 use whir::verify_whir;
 
 /// Why a proof was rejected.
@@ -120,7 +124,8 @@ impl std::fmt::Display for VerifierError {
 
 impl std::error::Error for VerifierError {}
 
-fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
+/// `Ok` if `condition` holds, or else `error`.
+pub fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
     if condition { Ok(()) } else { Err(error) }
 }
 

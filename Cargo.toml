@@ -12,6 +12,7 @@ members = [
     "crates/lean_vrf",
     "crates/lean_da",
     "crates/claims",
+    "crates/lean_pcs/*",
     "crates/aggregation",
     "crates/lean_vm",
     "crates/stable_prover/*",
