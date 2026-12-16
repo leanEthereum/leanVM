@@ -34,7 +34,9 @@ record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows
 
 * **Seeding.** If, for some statement `x` of the family of seedings, the hash entries before it
   answer `x`'s seeding and `t` is its permutation input (`rootAt`), `u` is the seed: the state at
-  `x`'s root history (`rootStep`, when that history is a root of the program, `RootOk`).
+  `x`'s root history under those entries (`SeedsGen.rootH`: the words of the roots the statement
+  gives are extracted from them; `rootStep`, when that history is a root of the program,
+  `Rooted`).
 * **A permutation of the sponge.** Otherwise, if the capacity of `t` is decoded at a history `h`
   and position `pos`, the waiting scalars of `t` (`parsePending`) are consumed from there
   (`consume`): a scalar of tag `1` at a `read` node is the prover's scalar; at a `commit` node the
@@ -253,24 +255,32 @@ def decodeAt : Cons → List (E × ℕ) → Shape × (KeccakState → Option Inf
       | _ => none)
   | .bad, _ => (.none, fun _ ↦ none)
 
-/-- A history at which a seed can put the program: reachable, a boundary without proof of work
-and without commitment, at a node of the program. -/
+/-- A history at which a seed can put the program: reachable, a boundary without proof of work,
+at a node of the program. -/
+def Rooted (P : VerifierProgram Bool) (h : List Ev) : Prop :=
+  P.Reachable h ∧ Boundary h ∧ grindBits h = 0 ∧ (P.after h).isSome
+
+/-- A history at which a stock seed can put the program: reachable, a boundary without proof of
+work and without commitment, at a node of the program. -/
 def RootOk (P : VerifierProgram Bool) (h : List Ev) : Prop :=
   P.Reachable h ∧ Boundary h ∧ grindBits h = 0 ∧ commits h = [] ∧ (P.after h).isSome
+
+theorem RootOk.rooted {P : VerifierProgram Bool} {h : List Ev} (hr : RootOk P h) : Rooted P h :=
+  ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.2⟩
 
 /-- The node of the program at a history (`fail` off the program). -/
 def nodeAt (P : VerifierProgram Bool) (h : List Ev) : VerifierProgram Bool := (P.after h).getD .fail
 
-theorem after_nodeAt {P : VerifierProgram Bool} {h : List Ev} (hr : RootOk P h) :
+theorem after_nodeAt {P : VerifierProgram Bool} {h : List Ev} (hr : Rooted P h) :
     P.after h = some (nodeAt P h) := by
-  obtain ⟨-, -, -, -, hs⟩ := hr
+  obtain ⟨-, -, -, hs⟩ := hr
   rcases ha : P.after h with _ | p
   · rw [ha] at hs; cases hs
   · simp [nodeAt, ha]
 
 section Step
 
-variable {X : Type} (σ : Seeds X) (P : VerifierProgram Bool)
+variable {X : Type} (σ : SeedsGen X) (P : VerifierProgram Bool)
 
 open Classical in
 /-- The statement whose seeding the permutation input `t` completes after the entries `ℓ`, if
@@ -282,14 +292,14 @@ noncomputable def rootAt (ℓ : Log) (t : KeccakState) : Option X :=
 open Classical in
 /-- The seed of a statement: a state at its root history, if that history is a root. -/
 noncomputable def rootStep (h : List Ev) : Shape × (KeccakState → Option Info) :=
-  if RootOk P h then (.st h (nodeAt P h) none, fun _ ↦ some (h, .node (nodeAt P h)))
+  if Rooted P h then (.st h (nodeAt P h) none, fun _ ↦ some (h, .node (nodeAt P h)))
   else (.none, fun _ ↦ none)
 
 /-- Reading a permutation entry with input `t` after the entries `ℓ`, decoded as `δ`: the
 record, and the decoding of the output as a function of the output. -/
 noncomputable def stepF (ℓ : Log) (δ : Dec) (t : KeccakState) : Shape × (KeccakState → Option Info) :=
   match rootAt σ ℓ t with
-  | some x => rootStep P (σ.root x)
+  | some x => rootStep P (σ.rootH x (lookH ℓ))
   | none => match δ.info (capOf t) with
     | some (h, pos) =>
       decodeAt (consume (extract (lookH ℓ)) h pos (parsePending t)) (parsePending t)
@@ -353,7 +363,7 @@ end Step
 
 section Invariants
 
-variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+variable {X : Type} {σ : SeedsGen X} {P : VerifierProgram Bool}
 
 /-- A decoded state is at a reachable history where the program is at the recorded position. -/
 def InfoOk (P : VerifierProgram Bool) : Info → Prop
@@ -977,7 +987,7 @@ theorem term_append_inl (ℓ : Log) (e : Bytes × Digest256) (κ : Shape × Kecc
   | st h p pw => cases pw <;> simp only [term, stGv, gv_append_inl, gv1_append_inl]
   | sq h p => simp only [term, gv1_append_inl]
 
-variable {X : Type} (σ : Seeds X) (P : VerifierProgram Bool)
+variable {X : Type} (σ : SeedsGen X) (P : VerifierProgram Bool)
 
 /-- The sum of the terms of the records of a log. -/
 noncomputable def termSum (ℓ : Log) : ℝ≥0∞ := ((decode σ P ℓ).kinds.map (term D ℓ)).sum

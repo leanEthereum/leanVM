@@ -12,7 +12,7 @@ In the random-permutation model a Keccak-256 hash of `m` bytes costs `⌊m / 136
 permutation and a direct call one (`LeanVM.RpmVcv.hashBlocks`): the two calls `KeccakCalls` are
 oracles of the costs `LeanPcs.Calls.HashCost` asks (`hashCost_keccakCalls`). The verifier over
 them (`pcsVerifierWithHash`) makes the `2n` out-of-domain coordinates, each a hash of `47` bytes
-(`oodInput_length`), the claim's IV and the seed (`claimSeedWithHash_cost`) and the run of
+(`length_oodInput`), the claim's IV and the seed (`claimSeedWithHash_cost`) and the run of
 `verifyWhir` (`LeanPcs.Calls.verifyWhir_run_cost`): at most `LeanPcs.Calls.verifierCalls`, which is
 at most `2^14` at every valid shape (`LeanPcs.Calls.calls_le`). So it makes at most
 `2^15 - 2^14` permutation calls on every proof, at every shape (`pcsVerifier_calls_le`).
@@ -31,12 +31,6 @@ theorem hashCost_keccakCalls : Calls.HashCost hashBlocks callKeccak256 callKecca
   ⟨fun data ↦ Common.isWeightBound_query hashBlocks (.inl data),
     fun x ↦ Common.isWeightBound_query hashBlocks (.inr x)⟩
 
-/-- An out-of-domain input has `47` bytes. -/
-theorem oodInput_length (shape : Shape) (root : Digest256) (index b : Nat) :
-    (oodInput shape root index b).length = 47 := by
-  simp only [oodInput, List.length_append, List.length_cons, List.length_nil, digestBytes_length]
-  decide +kernel
-
 /-- The out-of-domain points cost one call for each of their `2n` coordinates. -/
 theorem oodPointsWithHash_cost (shape : Shape) (root : Digest256) :
     Common.QueryCostAtMost (oodPointsWithHash callKeccak256 shape root) hashBlocks
@@ -46,7 +40,7 @@ theorem oodPointsWithHash_cost (shape : Shape) (root : Digest256) :
       pure (elementOfBytes ((digestBytes digest).drop (32 - 24))) :
         OracleComp KeccakCalls E) hashBlocks 1 := fun index b ↦
     Calls.cost_bind (hashCost_keccakCalls.hash _) (fun _ ↦ Calls.cost_pure _ 0)
-      (by rw [oodInput_length]; decide)
+      (by rw [length_oodInput]; decide)
   unfold oodPointsWithHash
   refine Calls.cost_bind (Calls.mapM_cost _ 1 _ fun b _ ↦ hcoord 0 b) (fun _ ↦ Calls.cost_bind
     (Calls.mapM_cost _ 1 _ fun b _ ↦ hcoord 1 b) (fun _ ↦ Calls.cost_pure _ 0) le_rfl) ?_

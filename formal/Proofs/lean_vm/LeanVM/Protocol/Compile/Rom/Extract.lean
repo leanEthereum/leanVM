@@ -31,12 +31,15 @@ drawn. Here is that condition.
 
 ### Failure
 
-A fresh hash answer `u` at the input `x`, appended to the log `ℓ`, *fails* (`BadH`) if
+A hash entry whose input is programmed (`HashRefs.prog`) does not fail: its answer was not drawn.
+A fresh hash answer `u` at an input `x` that is not programmed, appended to the log `ℓ`, *fails*
+(`BadH`) if
 
 * `u` is the output of a hash entry of `ℓ` (a collision);
-* `u` is the 32-byte chunk at offset `0`, `32` or one of the seeding offsets `σ.offs` of `x` or
-  of a hash input of `ℓ` (a prediction: Merkle node inputs carry their children at `0` and `32`,
-  the IV's preimage the relation's and the bytecode's digests);
+* `u` is the 32-byte chunk of `x`, or of a hash input `y` of `ℓ`, at one of the offsets at which
+  that input holds earlier answers (`HashRefs.offsOf`): a prediction. Merkle node inputs carry
+  their children at `0` and `32`. For the stock seedings (`Seeds`) every input has the offsets
+  `0`, `32` and the seeding offsets `σ.offs`;
 * `u` is a value a permutation input of `ℓ` refers to (`RefOf`): for an input of nonzero capacity,
   which continues a state, a root it absorbs (`RootOf`): two adjacent waiting scalars with tag `1`
   that encode it, or the last waiting scalar of the input that produced the state (the first
@@ -53,9 +56,10 @@ continues), or zero (the capacity of the seed's input).
 
 ### The count
 
-At most `(4 + |σ.offs|) · (|ℓ| + 1)` hash answers fail (`sum_badH_le`): `3 + |σ.offs|` per hash
-entry (its output and its input's chunks), four per permutation input (three pairs of slots and a
-straddling root, or one IV), and the `2 + |σ.offs|` chunks of `x`; and each of at most
+An input has at most `2 + extra` offsets (`HashRefs.offsOf_le`; `extra = |σ.offs|` for the stock
+seedings). At most `(4 + extra) · (|ℓ| + 1)` hash answers fail (`sum_badH_le`): `3 + extra` per
+hash entry (its output and its input's chunks), four per permutation input (three pairs of slots
+and a straddling root, or one IV), and the `2 + extra` chunks of `x`; and each of at most
 `2|ℓ| + 2` capacities excludes a `2^-576 ≤ 2^-256` fraction of the permutation's answers
 (`sum_badF_div_le`).
 
@@ -63,17 +67,25 @@ straddling root, or one IV), and the `2 + |σ.offs|` chunks of `x`; and each of 
 
 In a log without failure, an entry whose output a later input refers to comes before it
 (`lt_of_chunk`, `lt_of_cap`, `lt_of_rootOf`, `lt_of_laneDigest`), hash outputs are distinct
-(`hOut_ne`), and so are the capacities of permutation outputs (`fCap_ne`), none of them zero.
+(`hOut_ne`), and so are the capacities of permutation outputs (`fCap_ne`), none of them zero. For
+the hash entries these hold of the entries that are not programmed, a hypothesis that fills
+itself for a stock family of seedings, which programs nothing.
 
 ### The seeding
 
 leanVM's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
 a list of hash steps, each input a function of the answers before it, then one permutation step
-whose input is a function of all of them. The theorem takes a family of seedings (`Seeds`), one
-per statement: the adversary chooses the statement. Every hash answer of a seeding is referred to
-by a later step, at a byte offset among `σ.offs`, or by the permutation input's first four lanes
-(`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`); and the permutation
-input names its statement for answers without collisions (`Seeds.inj`).
+whose input is a function of all of them. The theorem takes a family of seedings, one per
+statement: the adversary chooses the statement. In a stock family (`Seeds`) every hash answer of a
+seeding is referred to by a later step, at a byte offset among `σ.offs`, or by the permutation
+input's first four lanes (`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`);
+and the permutation input names its statement for answers without collisions (`Seeds.inj`).
+
+The decoder and the potential read a family with statement-given roots (`SeedsGen`): the
+statement may give the roots of commitments that the proof does not carry (`SeedsGen.pre`), each
+held by a hash step of its seeding (`SeedsGen.preRefs`), and the history at which the seed puts
+the program is a function of the words extracted for them (`SeedsGen.rootH`). A stock family is
+one with no such root (`Seeds.gen`).
 -/
 
 section
@@ -342,6 +354,33 @@ theorem answered_of_hsRun {H : Bytes → Option Digest256} {σ : Seed} {ds : Lis
 def AnswersInj (H : Bytes → Option Digest256) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 
+/-- Answers that are injective off the inputs that satisfy `S`: one answer, one input, among the
+other inputs. -/
+def AnswersInjOff (S : Bytes → Prop) (H : Bytes → Option Digest256) : Prop :=
+  ∀ x y v, ¬ S x → ¬ S y → H x = some v → H y = some v → x = y
+
+/-- **What the failure condition reads of the hash inputs**: the byte offsets at which an input
+holds earlier answers (`offsOf`), at most `2 + extra` of them, a Merkle node's input holding its
+children at `0` and `32`; and the *programmed* inputs (`prog`), whose answers are fixed in
+advance and not drawn (`LeanVM.Protocol.Rom.loggedROProg`), so that the failure condition does not
+read them. No Merkle node's or leaf's input is programmed. -/
+structure HashRefs where
+  /-- The byte offsets at which a hash input holds earlier answers. -/
+  offsOf : Bytes → List ℕ
+  /-- The offsets an input has beyond two. -/
+  extra : ℕ
+  /-- The inputs whose answers are programmed. -/
+  prog : Bytes → Prop
+  /-- An input has at most `2 + extra` offsets. -/
+  offsOf_le : ∀ y, (offsOf y).length ≤ 2 + extra
+  /-- A Merkle node's input holds its children at `0` and `32`. -/
+  node : ∀ a b : Digest256, 0 ∈ offsOf (digestBytes a ++ digestBytes b) ∧
+    32 ∈ offsOf (digestBytes a ++ digestBytes b)
+  /-- No Merkle node's input is programmed. -/
+  nodeOff : ∀ a b : Digest256, ¬ prog (digestBytes a ++ digestBytes b)
+  /-- No leaf's input is programmed. -/
+  leafOff : ∀ leaf : List K, ¬ prog (leaf.flatMap K.toBytes)
+
 /-- **A family of seedings**, one per statement `x : X`: the seeding `seed x`, and the history
 `root x` of the verifier program at which its seed puts the sponge. Every hash answer of a
 seeding is referred to by a later hash step, at an offset among `offs`, or by the first four
@@ -364,6 +403,81 @@ structure Seeds (X : Type) where
   /-- The permutation input names the statement, for answers without collisions. -/
   inj : ∀ H : Bytes → Option Digest256, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
     Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' → x = x'
+
+/-- What the failure condition reads of the hash inputs for a stock family of seedings: every
+input holds earlier answers at `0`, `32` and the seeding offsets. -/
+def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs where
+  offsOf _ := 0 :: 32 :: σ.offs
+  extra := σ.offs.length
+  prog _ := False
+  offsOf_le _ := by simp only [List.length_cons]; omega
+  node _ _ := ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩
+  nodeOff _ _ := id
+  leafOff _ := id
+
+/-- A stock family of seedings programs no input. -/
+instance {X : Type} (σ : Seeds X) : DecidablePred σ.refsOf.prog := fun _ ↦ instDecidableFalse
+
+/-- A stock family of seedings is read by the failure condition as `Seeds.refsOf`. -/
+instance {X : Type} : CoeOut (Seeds X) HashRefs := ⟨Seeds.refsOf⟩
+
+/-- **A family of seedings with statement-given roots**, one per statement `x : X`. Beside the
+seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does not carry,
+each with its height, leaf width and row width, and the history at which the seed puts the program
+is `root x` of the words extracted for those roots, one per root in order (`SeedsGen.rootH`). What
+the failure condition reads of the hash inputs is the family's own (`toHashRefs`): every hash
+answer of a seeding is referred to by a later hash step, at one of its input's offsets, or by the
+first four lanes of the permutation input (`refs`), and every statement-given root by a hash step
+of the seeding, at one of its input's offsets (`preRefs`). No hash step of a seeding is programmed
+(`seedOff`), and the permutation input names its statement for answers without collisions off
+the programmed inputs (`inj`). A stock family is `Seeds.gen`. -/
+structure SeedsGen (X : Type) extends HashRefs where
+  /-- The seeding of a statement. -/
+  seed : X → Seed
+  /-- The roots the statement gives, each with its height, leaf width and row width. -/
+  pre : X → List (Digest256 × ℕ × ℕ × ℕ)
+  /-- The history at which the seed puts the program, from the words of the statement's roots. -/
+  root : X → List Word → List Ev
+  /-- Every hash answer is referred to later. -/
+  refs : ∀ x (ds : List Digest256), ds.length = (seed x).hs.length → ∀ (i : ℕ) (hi : i < ds.length),
+    laneDigest ((seed x).fin ds) = ds[i] ∨
+      ∃ j f, i < j ∧ (seed x).hs[j]? = some f ∧ ∃ o ∈ offsOf (f (ds.take j)),
+        chunkAt o (f (ds.take j)) = digestBytes ds[i]
+  /-- Every root the statement gives is held by a hash step of its seeding. -/
+  preRefs : ∀ x (ds : List Digest256), ds.length = (seed x).hs.length → ∀ r ∈ pre x,
+    ∃ (j : ℕ) (f : List Digest256 → Bytes), (seed x).hs[j]? = some f ∧
+      ∃ o ∈ offsOf (f (ds.take j)), chunkAt o (f (ds.take j)) = digestBytes r.1
+  /-- No hash step of a seeding is programmed. -/
+  seedOff : ∀ x, ∀ f ∈ (seed x).hs, ∀ ds, ¬ prog (f ds)
+  /-- The permutation inputs have zero capacity. -/
+  cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
+  /-- The permutation input names the statement, for answers without collisions off the programmed
+  inputs. -/
+  inj : ∀ H : Bytes → Option Digest256, AnswersInjOff prog H → ∀ x x' ds ds',
+    Answered H (seed x) ds → Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' →
+      x = x'
+
+/-- A family of seedings is read by the failure condition as its `HashRefs`. -/
+instance {X : Type} : CoeOut (SeedsGen X) HashRefs := ⟨SeedsGen.toHashRefs⟩
+
+/-- **A stock family of seedings as a family with statement-given roots**: no such root, and the
+root history of the family. -/
+def Seeds.gen {X : Type} (σ : Seeds X) : SeedsGen X where
+  toHashRefs := σ.refsOf
+  seed := σ.seed
+  pre _ := []
+  root x _ := σ.root x
+  refs x ds hds i hi := (σ.refs x ds hds i hi).imp id fun ⟨j, f, hij, hf, o, ho, hc⟩ ↦
+    ⟨j, f, hij, hf, o, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ho), hc⟩
+  preRefs _ _ _ _ hr := absurd hr List.not_mem_nil
+  seedOff _ _ _ _ := id
+  cap0 := σ.cap0
+  inj H hH := σ.inj H fun x y v hx hy ↦ hH x y v id id hx hy
+
+@[simp] theorem Seeds.gen_toHashRefs {X : Type} (σ : Seeds X) : σ.gen.toHashRefs = σ.refsOf := rfl
+
+/-- A stock family of seedings programs no input. -/
+instance {X : Type} (σ : Seeds X) : DecidablePred σ.gen.prog := fun _ ↦ instDecidableFalse
 
 /-! ### Failure -/
 
@@ -395,29 +509,30 @@ def RefOf (ℓ : Log) (t : KeccakState) (u : Digest256) : Prop :=
   if capOf t = 0 then laneDigest t = u else RootOf ℓ t u
 
 /-- A fresh hash answer `u` at `x` appended to `ℓ` fails. -/
-def BadH {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) (u : Digest256) : Prop :=
+def BadH (R : HashRefs) (ℓ : Log) (x : Bytes) (u : Digest256) : Prop :=
   u ∈ hOuts ℓ ∨
-    (∃ y ∈ x :: hIns ℓ, ∃ o ∈ 0 :: 32 :: σ.offs, chunkAt o y = digestBytes u) ∨
+    (∃ y ∈ x :: hIns ℓ, ∃ o ∈ R.offsOf y, chunkAt o y = digestBytes u) ∨
     ∃ t ∈ fIns ℓ, RefOf ℓ t u
 
 /-- A fresh permutation answer `u` at `s` appended to `ℓ` fails. -/
 def BadF (ℓ : Log) (s u : KeccakState) : Prop :=
   (∃ v ∈ fOuts ℓ, capOf v = capOf u) ∨ (∃ y ∈ s :: fIns ℓ, capOf y = capOf u) ∨ capOf u = 0
 
-/-- A fresh entry appended to `ℓ` fails. -/
-def BadEntry {X : Type} (σ : Seeds X) (ℓ : Log) : Entry → Prop
-  | .inl (x, u) => BadH σ ℓ x u
+/-- A fresh entry appended to `ℓ` fails: a hash entry whose input is not programmed, by its
+answer; a permutation entry, by its answer. A programmed entry does not fail. -/
+def BadEntry (R : HashRefs) (ℓ : Log) : Entry → Prop
+  | .inl (x, u) => ¬ R.prog x ∧ BadH R ℓ x u
   | .inr (s, u) => BadF ℓ s u
 
 /-- Some entry of the log failed with respect to the entries before it. -/
-def Fail {X : Type} (σ : Seeds X) (ℓ : Log) : Prop :=
-  ∃ (i : ℕ) (hi : i < ℓ.length), BadEntry σ (ℓ.take i) ℓ[i]
+def Fail (R : HashRefs) (ℓ : Log) : Prop :=
+  ∃ (i : ℕ) (hi : i < ℓ.length), BadEntry R (ℓ.take i) ℓ[i]
 
-theorem not_fail_nil {X : Type} (σ : Seeds X) : ¬ Fail σ [] := fun ⟨_, hi, _⟩ ↦ by simp at hi
+theorem not_fail_nil (R : HashRefs) : ¬ Fail R [] := fun ⟨_, hi, _⟩ ↦ by simp at hi
 
 /-- The log with one more entry fails exactly if the log fails or the entry does. -/
-theorem fail_append {X : Type} (σ : Seeds X) (ℓ : Log) (e : Entry) :
-    Fail σ (ℓ ++ [e]) ↔ Fail σ ℓ ∨ BadEntry σ ℓ e := by
+theorem fail_append (R : HashRefs) (ℓ : Log) (e : Entry) :
+    Fail R (ℓ ++ [e]) ↔ Fail R ℓ ∨ BadEntry R ℓ e := by
   constructor
   · rintro ⟨i, hi, h⟩
     rw [List.length_append, List.length_singleton] at hi
@@ -433,8 +548,8 @@ theorem fail_append {X : Type} (σ : Seeds X) (ℓ : Log) (e : Entry) :
     · exact ⟨ℓ.length, by simp, by simpa using h⟩
 
 /-- A prefix of a log without failure has no failure. -/
-theorem not_fail_take {X : Type} {σ : Seeds X} {ℓ : Log} (h : ¬ Fail σ ℓ) (n : ℕ) :
-    ¬ Fail σ (ℓ.take n) := by
+theorem not_fail_take {R : HashRefs} {ℓ : Log} (h : ¬ Fail R ℓ) (n : ℕ) :
+    ¬ Fail R (ℓ.take n) := by
   rintro ⟨i, hi, hb⟩
   simp only [List.length_take] at hi
   refine h ⟨i, by omega, ?_⟩
@@ -502,15 +617,14 @@ theorem sum_refOf_le (ℓ : Log) (t : KeccakState) : ∑ u, ind (RefOf ℓ t u) 
   · simp only [RefOf, h0, ↓reduceIte]
     exact sum_rootOf_le ℓ t
 
-/-- **The count of failing hash answers**: at most `(4 + |σ.offs|) · (|ℓ| + 1)` digests fail at a
+/-- **The count of failing hash answers**: at most `(4 + extra) · (|ℓ| + 1)` digests fail at a
 fresh input. -/
-theorem sum_badH_le {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    ∑ u, ind (BadH σ ℓ x u) ≤ ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) := by
-  set O := 0 :: 32 :: σ.offs
+theorem sum_badH_le (R : HashRefs) (ℓ : Log) (x : Bytes) :
+    ∑ u, ind (BadH R ℓ x u) ≤ ((4 + R.extra) * (ℓ.length + 1) : ℕ) := by
   set L := x :: hIns ℓ
-  have hpt : ∀ u, ind (BadH σ ℓ x u) ≤
+  have hpt : ∀ u, ind (BadH R ℓ x u) ≤
       ((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
-        (L.map fun y ↦ (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
+        (L.map fun y ↦ ((R.offsOf y).map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
         ((fIns ℓ).map fun t ↦ ind (RefOf ℓ t u)).sum := by
     intro u
     refine (ind_or_le _ _).trans (add_le_add ?_ ?_) |>.trans_eq (add_assoc _ _ _).symm
@@ -520,38 +634,40 @@ theorem sum_badH_le {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) :
     · exact ind_exists_le _ _
   have h1 : ∀ v ∈ hOuts ℓ, ∑ u, ind (v = u) ≤ 1 := fun v _ ↦
     sum_ind_le_one fun u u' hu hu' ↦ hu.symm.trans hu'
-  have h2 : ∀ y ∈ L, ∑ u, (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum ≤
-      (O.length : ℝ≥0∞) := by
+  have h2 : ∀ y ∈ L, ∑ u, ((R.offsOf y).map fun o ↦ ind (chunkAt o y = digestBytes u)).sum ≤
+      ((2 + R.extra : ℕ) : ℝ≥0∞) := by
     intro y _
     rw [sum_list_sum_comm]
-    have := list_sum_le O (fun o ↦ ∑ u, ind (chunkAt o y = digestBytes u)) 1 fun o _ ↦
+    have := list_sum_le (R.offsOf y) (fun o ↦ ∑ u, ind (chunkAt o y = digestBytes u)) 1 fun o _ ↦
       sum_ind_le_one fun u u' hu hu' ↦ digestBytes_injective (hu.symm.trans hu')
-    rwa [mul_one] at this
+    rw [mul_one] at this
+    exact this.trans (by exact_mod_cast R.offsOf_le y)
   have h3 : ∀ t ∈ fIns ℓ, ∑ u, ind (RefOf ℓ t u) ≤ 4 := fun t _ ↦ sum_refOf_le ℓ t
   have hlen := length_leftOf_add_rightOf ℓ
-  calc ∑ u, ind (BadH σ ℓ x u)
+  calc ∑ u, ind (BadH R ℓ x u)
       ≤ ∑ u, (((hOuts ℓ).map fun v ↦ ind (v = u)).sum +
-          (L.map fun y ↦ (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
+          (L.map fun y ↦ ((R.offsOf y).map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
           ((fIns ℓ).map fun t ↦ ind (RefOf ℓ t u)).sum) :=
         Finset.sum_le_sum fun u _ ↦ hpt u
     _ = ((hOuts ℓ).map fun v ↦ ∑ u, ind (v = u)).sum +
-          (L.map fun y ↦ ∑ u, (O.map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
+          (L.map fun y ↦
+            ∑ u, ((R.offsOf y).map fun o ↦ ind (chunkAt o y = digestBytes u)).sum).sum +
           ((fIns ℓ).map fun t ↦ ∑ u, ind (RefOf ℓ t u)).sum := by
         rw [Finset.sum_add_distrib, Finset.sum_add_distrib, sum_list_sum_comm, sum_list_sum_comm,
           sum_list_sum_comm]
-    _ ≤ (hOuts ℓ).length * 1 + L.length * (O.length : ℝ≥0∞) + (fIns ℓ).length * 4 :=
+    _ ≤ (hOuts ℓ).length * 1 + L.length * ((2 + R.extra : ℕ) : ℝ≥0∞) + (fIns ℓ).length * 4 :=
         add_le_add (add_le_add (list_sum_le _ _ _ h1) (list_sum_le _ _ _ h2))
           (list_sum_le _ _ _ h3)
     _ ≤ _ := by
-        simp only [hOuts, fIns, L, O, hIns, List.length_map, List.length_cons, mul_one]
+        simp only [hOuts, fIns, L, hIns, List.length_map, List.length_cons, mul_one]
         have : ((leftOf ℓ).length : ℝ≥0∞) + (rightOf ℓ).length = ℓ.length := by
           exact_mod_cast hlen
         push_cast
         rw [← this]
         set a : ℝ≥0∞ := ((leftOf ℓ).length : ℝ≥0∞)
         set b : ℝ≥0∞ := ((rightOf ℓ).length : ℝ≥0∞)
-        set o : ℝ≥0∞ := (σ.offs.length : ℝ≥0∞)
-        have e1 : a + (a + 1) * (o + 1 + 1) + b * 4 = a * (3 + o) + b * 4 + (2 + o) := by ring
+        set o : ℝ≥0∞ := (R.extra : ℝ≥0∞)
+        have e1 : a + (a + 1) * (2 + o) + b * 4 = a * (3 + o) + b * 4 + (2 + o) := by ring
         have e2 : (4 + o) * (a + b + 1) = a * (3 + o) + a + (b * 4 + b * o) + (4 + o) := by
           ring
         rw [e1, e2]
@@ -589,10 +705,33 @@ theorem sum_badF_div_le (ℓ : Log) (s : KeccakState) :
     _ ≤ C.length * 2⁻¹ ^ 256 := list_sum_le _ _ _ fun c _ ↦ sum_capOf_div_le c
     _ ≤ _ := by gcongr
 
-/-- The failure term of one fresh answer at a log of `k` entries: `(4 + |σ.offs|)(k + 1) / 2^256`
+/-- The failure term of one fresh answer at a log of `k` entries: `(4 + extra)(k + 1) / 2^256`
 bounds the probability that it collides with or predicts one of the values the log refers to. -/
-noncomputable def failStep {X : Type} (σ : Seeds X) (k : ℕ) : ℝ≥0∞ :=
-  ((4 + σ.offs.length) * (k + 1) : ℕ) / 2 ^ 256
+noncomputable def failStep (R : HashRefs) (k : ℕ) : ℝ≥0∞ :=
+  ((4 + R.extra) * (k + 1) : ℕ) / 2 ^ 256
+
+/-- The failure term of `N` fresh answers, `failStep R k` summed over `k < N`:
+`(4 + extra) N (N + 1) / 2^257` bounds the probability that some answer collides with or
+predicts one of the values the log before it refers to. -/
+noncomputable def failBound (R : HashRefs) (N : ℕ) : ℝ≥0∞ :=
+  ((4 + R.extra) * (N * (N + 1)) : ℕ) / 2 ^ 257
+
+/-- The failure terms of the first `N` answers sum to `failBound R N`. -/
+theorem sum_failStep (R : HashRefs) (N : ℕ) :
+    ∑ k ∈ Finset.range N, failStep R k = failBound R N := by
+  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (4 + R.extra) * (k + 1) =
+      (4 + R.extra) * (n * (n + 1)) := fun n ↦ by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; ring
+  rw [failBound, ← hsum, Nat.cast_mul, Nat.cast_ofNat, pow_succ, mul_comm _ (2 : ℝ≥0∞),
+    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top, Nat.cast_sum]
+  simp only [failStep, div_eq_mul_inv, Finset.sum_mul]
+
+/-- The sum of the step increments of the first `N` answers. -/
+theorem sum_step (R : HashRefs) (εmax : ℝ≥0∞) (N : ℕ) :
+    ∑ k ∈ Finset.range N, (εmax + failStep R k) = N * εmax + failBound R N := by
+  rw [Finset.sum_add_distrib, sum_failStep, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
 end Count
 
@@ -600,29 +739,31 @@ end Count
 
 section Order
 
-variable {X : Type} {σ : Seeds X} {ℓ : Log}
+variable {R : HashRefs} {ℓ : Log}
 
-/-- Without failure, hash outputs are distinct. -/
-theorem hOut_ne (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
-    {x y : Bytes} {u v : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) :
-    u ≠ v := by
+/-- Without failure, the output of a hash entry that is not programmed differs from the outputs
+before it. -/
+theorem hOut_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
+    {x y : Bytes} {u v : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v))
+    (hy : ¬ R.prog y := by exact not_false) : u ≠ v := by
   rintro rfl
   have hb := h
   refine hb ⟨j, hj, ?_⟩
   rw [hej]
-  exact Or.inl (mem_hOuts_of_getElem (ℓ := ℓ.take j) (i := i) (by simp; omega)
-    (by simpa using hei))
+  exact ⟨hy, Or.inl (mem_hOuts_of_getElem (ℓ := ℓ.take j) (i := i) (by simp; omega)
+    (by simpa using hei))⟩
 
-/-- Without failure, two hash entries with one output are one entry. -/
-theorem index_eq_of_hOut (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x y : Bytes} {u : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u)) : i = j := by
+/-- Without failure, two hash entries with one output, neither programmed, are one entry. -/
+theorem index_eq_of_hOut (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
+    {x y : Bytes} {u : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u))
+    (hx : ¬ R.prog x := by exact not_false) (hy : ¬ R.prog y := by exact not_false) : i = j := by
   rcases lt_trichotomy i j with hij | rfl | hij
-  · exact absurd rfl (hOut_ne h hi hj hij hei hej)
+  · exact absurd rfl (hOut_ne h hi hj hij hei hej hy)
   · rfl
-  · exact absurd rfl (hOut_ne h hj hi hij hej hei)
+  · exact absurd rfl (hOut_ne h hj hi hij hej hei hx)
 
 /-- Without failure, the capacities of permutation outputs are distinct. -/
-theorem fCap_ne (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
+theorem fCap_ne (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
     {s t u v : KeccakState} (hei : ℓ[i] = .inr (s, u)) (hej : ℓ[j] = .inr (t, v)) :
     capOf u ≠ capOf v := by
   intro hc
@@ -632,7 +773,7 @@ theorem fCap_ne (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j <
     (by simpa using hei), hc⟩
 
 /-- Without failure, no permutation output has the zero capacity. -/
-theorem fCap_ne_zero (h : ¬ Fail σ ℓ) {i : ℕ} (hi : i < ℓ.length) {s u : KeccakState}
+theorem fCap_ne_zero (h : ¬ Fail R ℓ) {i : ℕ} (hi : i < ℓ.length) {s u : KeccakState}
     (hei : ℓ[i] = .inr (s, u)) : capOf u ≠ 0 := by
   intro hc
   refine h ⟨i, hi, ?_⟩
@@ -641,7 +782,7 @@ theorem fCap_ne_zero (h : ¬ Fail σ ℓ) {i : ℕ} (hi : i < ℓ.length) {s u :
 
 /-- Without failure, a permutation entry whose output's capacity a permutation input carries
 comes before it. -/
-theorem lt_of_cap (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
+theorem lt_of_cap (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {s t u v : KeccakState} (hei : ℓ[i] = .inr (s, u)) (hej : ℓ[j] = .inr (t, v))
     (hc : capOf t = capOf u) : i < j := by
   by_contra hji
@@ -655,15 +796,16 @@ theorem lt_of_cap (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j
     cases hej
     exact List.mem_cons_self
 
-/-- Without failure, a hash entry whose output is a chunk, at an offset among `0`, `32` and the
-seeding offsets, of a hash input comes before it. -/
-theorem lt_of_chunk (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
+/-- Without failure, a hash entry, not programmed, whose output is a chunk of a hash input, at
+one of the input's offsets, comes before it. -/
+theorem lt_of_chunk (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x y : Bytes} {u v : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) {o : ℕ}
-    (ho : o ∈ 0 :: 32 :: σ.offs) (hc : chunkAt o y = digestBytes u) : i < j := by
+    (ho : o ∈ R.offsOf y) (hc : chunkAt o y = digestBytes u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  refine Or.inr (Or.inl ⟨y, ?_, o, ho, hc⟩)
+  refine ⟨hx, Or.inr (Or.inl ⟨y, ?_, o, ho, hc⟩)⟩
   rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt hji) with hlt | rfl
   · exact List.mem_cons_of_mem _ (mem_hIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
       (by simpa using hej))
@@ -671,17 +813,18 @@ theorem lt_of_chunk (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj :
     cases hej
     exact List.mem_cons_self
 
-/-- Without failure, a hash entry whose output is the IV a permutation input carries comes
-before it. -/
-theorem lt_of_laneDigest (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
+/-- Without failure, a hash entry, not programmed, whose output is the IV a permutation input
+carries comes before it. -/
+theorem lt_of_laneDigest (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t = 0) (hc : laneDigest t = u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), by simpa [RefOf, h0] using hc⟩)
+  exact ⟨hx, Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
+    (by simpa using hej), by simpa [RefOf, h0] using hc⟩)⟩
 
 /-- The predecessor found in a prefix is found in every longer prefix. -/
 theorem predIn_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t t' : KeccakState}
@@ -706,17 +849,18 @@ theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakStat
     · rw [hp] at h; simp at h
     · rw [hp] at h; rw [predIn_take_mono hji hp]; exact h
 
-/-- Without failure, a hash entry whose output is a root a permutation input absorbs comes
-before it. -/
-theorem lt_of_rootOf (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
+/-- Without failure, a hash entry, not programmed, whose output is a root a permutation input
+absorbs comes before it. -/
+theorem lt_of_rootOf (h : ¬ Fail R ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
     {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
-    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf (ℓ.take j) t u) : i < j := by
+    (hej : ℓ[j] = .inr (t, v)) (h0 : capOf t ≠ 0) (hr : RootOf (ℓ.take j) t u)
+    (hx : ¬ R.prog x := by exact not_false) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
   refine h ⟨i, hi, ?_⟩
   rw [hei]
-  exact Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
-    (by simpa using hej), by simpa [RefOf, h0] using rootOf_take_mono (by omega) hr⟩)
+  exact ⟨hx, Or.inr (Or.inr ⟨t, mem_fIns_of_getElem (ℓ := ℓ.take i) (i := j) (by simp; omega)
+    (by simpa using hej), by simpa [RefOf, h0] using rootOf_take_mono (by omega) hr⟩)⟩
 
 end Order
 
@@ -736,11 +880,13 @@ The hash is a partial function `H : Bytes → Option Digest256` (the answers rec
 climb runs in `Option`, a missing answer failing it.
 
 * **Openings read the extracted rows** (`extract_eq_of_openOne`). If `H` is injective on its
-  answers (no collision), an accepted opening at position `q` has the leaf the extraction
+  answers off the programmed inputs (no collision; no node's or leaf's input is programmed), an
+  accepted opening at position `q` has the leaf the extraction
   chooses at `q mod 2^height`: two climbs to one root through injective answers pass through
   the same nodes (`climb_inj`), and leaves of one length with one hash are equal.
-* **Extraction is stable** (`extract_take_eq`). Without failure, if every hash entry answering
-  the root comes before the `j`-th entry (`HEntriesBefore`), the word extracted from the first
+* **Extraction is stable** (`extract_take_eq_off`, `extract_take_eq`). Without failure, if every
+  hash entry answering the root, the programmed ones apart, comes before the `j`-th entry
+  (`HEntriesBeforeOff`), the word extracted from the first
   `j` entries is the word extracted from the whole log: each node of an accepted climb is an
   aligned chunk of its parent's input, so its entry comes before the parent's (`climb_take`).
 -/
@@ -787,8 +933,16 @@ theorem nodeInput_inj {n n' s s' : Digest256} {q : ℕ}
   · exact (pairInput_inj h).1
   · exact (pairInput_inj h).2
 
-/-- Two climbs of one length to one root through injective answers start at one node. -/
-theorem climb_inj {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256} :
+/-- No Merkle node's input is programmed. -/
+theorem HashRefs.nodeInputOff (R : HashRefs) (node s : Digest256) (q : ℕ) :
+    ¬ R.prog (nodeInput node s q) := by
+  unfold nodeInput
+  split <;> exact R.nodeOff _ _
+
+/-- Two climbs of one length to one root through answers injective off the programmed inputs
+start at one node. -/
+theorem climb_inj {R : HashRefs} {H : Bytes → Option Digest256} (hH : AnswersInjOff R.prog H)
+    {r : Digest256} :
     ∀ (path path' : List Digest256) (n n' : Digest256) (q : ℕ), path.length = path'.length →
       climbWithHash (m := Option) H n q path = some r → climbWithHash (m := Option) H n' q path' = some r →
         n = n'
@@ -801,7 +955,7 @@ theorem climb_inj {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Dige
     obtain ⟨p', hp', hc'⟩ := h'
     have := climb_inj hH ss ss' p p' (q / 2) (by simpa using hl) hc hc'
     subst this
-    exact nodeInput_inj (hH _ _ _ hp hp')
+    exact nodeInput_inj (hH _ _ _ (R.nodeInputOff _ _ _) (R.nodeInputOff _ _ _) hp hp')
 
 /-- An accepted opening: the shapes match, the leaf is answered, and the climb reaches the
 root. -/
@@ -846,8 +1000,10 @@ theorem wellShaped_extract (H : Bytes → Option Digest256) (r : Digest256) (ht 
     exact ((openOne_eq_some_true_iff _ _ _ _ _ _).mp (Classical.choose_spec h)).1
   · simp
 
-/-- Two accepted openings at one position through injective answers have one leaf. -/
-theorem leaf_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256}
+/-- Two accepted openings at one position through answers injective off the programmed inputs
+have one leaf. -/
+theorem leaf_eq_of_openOne {R : HashRefs} {H : Bytes → Option Digest256}
+    (hH : AnswersInjOff R.prog H) {r : Digest256}
     {ht w q : ℕ} {o o' : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true)
     (h' : openOneWithHash (m := Option) H r ht w q o' = some true) : o.leaf = o'.leaf := by
   rw [openOne_eq_some_true_iff] at h h'
@@ -855,7 +1011,7 @@ theorem leaf_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj H) 
   obtain ⟨hw', hl', ld', hld', hc'⟩ := h'
   have := climb_inj hH _ _ ld ld' q (hl.trans hl'.symm) hc hc'
   subst this
-  exact flatMap_kBytes_inj (hw.trans hw'.symm) (hH _ _ _ hld hld')
+  exact flatMap_kBytes_inj (hw.trans hw'.symm) (hH _ _ _ (R.leafOff _) (R.leafOff _) hld hld')
 
 /-- An accepted opening at `q` is accepted at `q mod 2^height`. -/
 theorem openOne_mod {H : Bytes → Option Digest256} {r : Digest256} {ht w q : ℕ} {o : Opening}
@@ -868,7 +1024,8 @@ theorem openOne_mod {H : Bytes → Option Digest256} {r : Digest256} {ht w q : �
   exact hc
 
 /-- **An accepted opening reads the extracted row.** -/
-theorem extract_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256}
+theorem extract_eq_of_openOne {R : HashRefs} {H : Bytes → Option Digest256}
+    (hH : AnswersInjOff R.prog H) {r : Digest256}
     {ht w q : ℕ} {o : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true) :
     extract H r ht w (q % 2 ^ ht) = o.leaf := by
   have hm := openOne_mod h
@@ -899,29 +1056,39 @@ theorem openOne_mono {H H' : Bytes → Option Digest256} (hH : ∀ x v, H x = so
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
   exact ⟨hw, hl, ld, hH _ _ hld, climb_mono hH _ _ _ _ hc⟩
 
-/-- The hash answers of a log without collisions are injective. -/
-theorem answersInj_lookH {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) :
-    AnswersInj (lookH ℓ) := by
-  intro x y v hx hy
+/-- The hash answers of a log without failure are injective off the programmed inputs. -/
+theorem answersInjOff_lookH {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) :
+    AnswersInjOff R.prog (lookH ℓ) := by
+  intro x y v hpx hpy hx hy
   obtain ⟨i, hi, hei, -⟩ := (lookH_eq_some_iff ℓ x v).mp hx
   obtain ⟨j, hj, hej, -⟩ := (lookH_eq_some_iff ℓ y v).mp hy
-  have := index_eq_of_hOut hf hi hj hei hej
+  have := index_eq_of_hOut hf hi hj hei hej hpx hpy
   subst this
   rw [hei] at hej
   cases hej
   rfl
 
+/-- The hash answers of a log without failure, for a stock family of seedings, are injective. -/
+theorem answersInj_lookH {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) :
+    AnswersInj (lookH ℓ) :=
+  fun x y v hx hy ↦ answersInjOff_lookH hf x y v id id hx hy
+
 /-- Every hash entry with output `r` comes before the `j`-th. -/
 def HEntriesBefore (ℓ : Log) (r : Digest256) (j : ℕ) : Prop :=
   ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → i < j
 
-/-- Without failure, a climb in the log whose root's entries all come before the `j`-th is a
-climb in the first `j` entries, and so are the entries of its start. -/
-theorem climb_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
-    (hr : HEntriesBefore ℓ r j) :
+/-- Every hash entry with output `r` whose input does not satisfy `S` comes before the `j`-th. -/
+def HEntriesBeforeOff (S : Bytes → Prop) (ℓ : Log) (r : Digest256) (j : ℕ) : Prop :=
+  ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → ¬ S x → i < j
+
+/-- Without failure, a climb in the log whose root's entries, the programmed ones apart, all come
+before the `j`-th is a climb in the first `j` entries, and so are the entries of its start. -/
+theorem climb_take {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest256}
+    (hr : HEntriesBeforeOff R.prog ℓ r j) :
     ∀ (path : List Digest256) (n : Digest256) (q : ℕ),
       climbWithHash (m := Option) (lookH ℓ) n q path = some r →
-        climbWithHash (m := Option) (lookH (ℓ.take j)) n q path = some r ∧ HEntriesBefore ℓ n j
+        climbWithHash (m := Option) (lookH (ℓ.take j)) n q path = some r ∧
+          HEntriesBeforeOff R.prog ℓ n j
   | [], n, q, h => by
     simp only [climbWithHash, pure, Option.some.injEq] at h
     subst h
@@ -931,34 +1098,34 @@ theorem climb_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {
     obtain ⟨p, hp, hc⟩ := h
     obtain ⟨hc', hpj⟩ := climb_take hf hr ss p (q / 2) hc
     obtain ⟨k, hk, hek, hn⟩ := (lookH_eq_some_iff ℓ _ p).mp hp
-    have hkj : k < j := hpj k hk _ hek
-    refine ⟨?_, fun i hi x hin ↦ ?_⟩
+    have hkj : k < j := hpj k hk _ hek (R.nodeInputOff _ _ _)
+    refine ⟨?_, fun i hi x hin hx ↦ ?_⟩
     · rw [climb_cons, lookH_take_of_first hk hek hn hkj]
       exact hc'
     · unfold nodeInput at hek
       split at hek
-      · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 0) (by simp)
-          (chunkAt_zero_append _ _)) hkj
-      · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 32) (by simp)
-          (chunkAt_32_append _ _)) hkj
+      · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 0) (R.node _ _).1
+          (chunkAt_zero_append _ _) hx) hkj
+      · exact lt_trans (lt_of_chunk hf hi hk hin hek (o := 32) (R.node _ _).2
+          (chunkAt_32_append _ _) hx) hkj
 
 /-- Without failure, an accepted opening in the log is accepted in the first `j` entries, if
-every entry answering the root comes before the `j`-th. -/
-theorem openOne_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
-    (hr : HEntriesBefore ℓ r j) {ht w q : ℕ} {o : Opening}
+every entry answering the root, the programmed ones apart, comes before the `j`-th. -/
+theorem openOne_take {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest256}
+    (hr : HEntriesBeforeOff R.prog ℓ r j) {ht w q : ℕ} {o : Opening}
     (h : openOneWithHash (m := Option) (lookH ℓ) r ht w q o = some true) :
     openOneWithHash (m := Option) (lookH (ℓ.take j)) r ht w q o = some true := by
   rw [openOne_eq_some_true_iff] at h ⊢
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
   obtain ⟨hc', hldj⟩ := climb_take hf hr o.path ld q hc
   obtain ⟨k, hk, hek, hn⟩ := (lookH_eq_some_iff ℓ _ ld).mp hld
-  exact ⟨hw, hl, ld, lookH_take_of_first hk hek hn (hldj k hk _ hek), hc'⟩
+  exact ⟨hw, hl, ld, lookH_take_of_first hk hek hn (hldj k hk _ hek (R.leafOff _)), hc'⟩
 
-/-- **Extraction is stable.** Without failure, if every entry answering the root comes before
-the `j`-th, the word extracted from the first `j` entries is the word extracted from the
-log. -/
-theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
-    (hr : HEntriesBefore ℓ r j) (ht w : ℕ) :
+/-- **Extraction is stable.** Without failure, if every entry answering the root, the programmed
+ones apart, comes before the `j`-th, the word extracted from the first `j` entries is the word
+extracted from the log. -/
+theorem extract_take_eq_off {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest256}
+    (hr : HEntriesBeforeOff R.prog ℓ r j) (ht w : ℕ) :
     extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w := by
   have hpre : ∀ x v, lookH (ℓ.take j) x = some v → lookH ℓ x = some v := fun x v h ↦
     lookH_of_prefix (List.take_prefix j ℓ) h
@@ -968,6 +1135,29 @@ theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ �
   funext p
   show pickLeaf _ w = pickLeaf _ w
   rw [heq p]
+
+/-- **Extraction is stable**, every entry answering the root coming before the `j`-th. -/
+theorem extract_take_eq {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest256}
+    (hr : HEntriesBefore ℓ r j) (ht w : ℕ) :
+    extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w :=
+  extract_take_eq_off hf (fun i hi x h _ ↦ hr i hi x h) ht w
+
+/-! ### The statement's roots -/
+
+/-- The words extracted for roots under the answers `H`, one per root. -/
+noncomputable def preWords (H : Bytes → Option Digest256) (pre : List (Digest256 × ℕ × ℕ × ℕ)) :
+    List Word :=
+  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2.1
+
+/-- **The root history of a statement under the answers `H`**: the family's root, of the words
+extracted for the statement's roots. -/
+noncomputable def SeedsGen.rootH {X : Type} (σ : SeedsGen X) (x : X)
+    (H : Bytes → Option Digest256) : List Ev :=
+  σ.root x (preWords H (σ.pre x))
+
+/-- The root history of a stock family is the family's, whatever the answers. -/
+@[simp] theorem Seeds.gen_rootH {X : Type} (σ : Seeds X) (x : X) (H : Bytes → Option Digest256) :
+    σ.gen.rootH x H = σ.root x := rfl
 
 end
 

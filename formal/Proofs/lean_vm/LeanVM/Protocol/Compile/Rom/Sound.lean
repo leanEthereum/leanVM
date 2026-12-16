@@ -9,8 +9,7 @@
 
 module
 
-import LeanVM.Protocol.Compile.Rom.Step
-import LeanVM.Protocol.Compile.Rom.Final
+import LeanVM.Protocol.Compile.Rom.SoundG
 public import LeanVM.Protocol.Compile.Rom.Bridge
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
@@ -40,7 +39,7 @@ where
 * `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h`: the certificate's
   escape bound of each group of challenges, discounted by the proof of work before it;
 * `failBound σ N = (4 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
-  `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`, the probability that a fresh answer at a log of
+  `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256` (`Seeds.refsOf`), the probability that a fresh answer at a log of
   `k` entries collides with or predicts a value the log refers to (`Fail`): a hash answer that is an
   earlier hash output, a Merkle child or seeding digest inside an earlier input, a root absorbed
   by a permutation input of nonzero capacity, or the IV one of zero capacity carries (at most four
@@ -61,10 +60,12 @@ the groups of challenges the log has started from doomed boundaries, of their es
 probabilities conditioned on the challenges drawn so far, capped at `1`. It vanishes on the empty
 log (`pot_nil`), rises by at most `εmax + failStep σ |ℓ|` in expectation at each fresh query to
 either oracle (`step_ineqH`, `step_ineqF`), and is `1` on every reachable final
-log on which the verifier accepts with a doomed boundary prefix (`final_ineq`, through
-`verifyFam_of_mem_support_logExperiment`). The engine
-`prEvent_romExperiment_le_of_logFreshStepAt` (`LeanVM.Protocol.ToVCVio.Rom`) sums these increments
-over the log's lengths `0` to `Q_A + Q_V - 1` into the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at least once).
+log on which the verifier accepts with a doomed boundary prefix (`final_ineqGen`). The engine
+(`LeanVM.Protocol.ToVCVio.Rom`) sums these increments over the log's lengths `0` to
+`Q_A + Q_V - 1` into the bound. When `εmax ≥ 1` the bound exceeds one (the verifier queries at
+least once). The proof is that of the general form, `romSound_logGen`
+(`LeanVM.Protocol.Compile.Rom.SoundG`), of which the theorems here are the case of a stock family
+of seedings, the stock completion and nothing programmed.
 
 ## Decisions
 
@@ -95,29 +96,12 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-- The failure term of `N` fresh answers, `failStep σ k` summed over `k < N`:
-`(4 + |σ.offs|) N (N + 1) / 2^257` bounds the probability that some answer collides with or
-predicts one of the values the log before it refers to. -/
-noncomputable def failBound {X : Type} (σ : Seeds X) (N : ℕ) : ℝ≥0∞ :=
-  ((4 + σ.offs.length) * (N * (N + 1)) : ℕ) / 2 ^ 257
-
-/-- The failure terms of the first `N` answers sum to `failBound σ N`. -/
-theorem sum_failStep {X : Type} (σ : Seeds X) (N : ℕ) :
-    ∑ k ∈ Finset.range N, failStep σ k = failBound σ N := by
-  have hsum : ∀ n, 2 * ∑ k ∈ Finset.range n, (4 + σ.offs.length) * (k + 1) =
-      (4 + σ.offs.length) * (n * (n + 1)) := fun n ↦ by
-    induction n with
-    | zero => rfl
-    | succ n ih => rw [Finset.sum_range_succ, mul_add, ih]; ring
-  rw [failBound, ← hsum, Nat.cast_mul, Nat.cast_ofNat, pow_succ, mul_comm _ (2 : ℝ≥0∞),
-    ENNReal.mul_div_mul_left _ _ two_ne_zero ENNReal.ofNat_ne_top, Nat.cast_sum]
-  simp only [failStep, div_eq_mul_inv, Finset.sum_mul]
-
 /-- For seedings with no offsets, as leanVM's and the batching's, the failure term is
 `N (N + 1) / 2^255`. -/
 theorem failBound_of_offs_nil {X : Type} {σ : Seeds X} (h : σ.offs = []) (N : ℕ) :
     failBound σ N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  rw [failBound, h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
+  show (((4 + σ.offs.length) * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 = _
+  rw [h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
     show (2 : ℝ≥0∞) ^ 257 = 4 * 2 ^ 255 by
       rw [show (4 : ℝ≥0∞) = 2 ^ 2 by norm_num, ← pow_add],
     ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)]
@@ -129,30 +113,6 @@ def Doomed {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : Cer
   ∃ h₀, h₀ <+: extractedFrom (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
       (nodeAt P (σ.root z.1)) (σ.root z.1) z.2 ∧
     (σ.root z.1).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀
-
-/-- The seeded verifier always queries an oracle: it makes at least one query. -/
-theorem not_isTotalQueryBound_verifierComp_zero (σ₀ : Seed) (P : VerifierProgram Bool) (π : Proof) :
-    ¬ IsTotalQueryBound (verifierComp σ₀ P π) 0 := by
-  unfold verifierComp verify Seed.run
-  rcases hs : σ₀.hs with _ | ⟨f, fs⟩
-  · simp only [Seed.hsRun, pure_bind, callKeccakF1600]
-    exact fun h ↦ absurd (isTotalQueryBound_query_bind_iff.mp h).1 (lt_irrefl 0)
-  · simp only [Seed.hsRun, callKeccak256, bind_assoc]
-    exact fun h ↦ absurd (isTotalQueryBound_query_bind_iff.mp h).1 (lt_irrefl 0)
-
-/-- **The step inequality, packaged for the engine**: at a log of `k` entries, a fresh answer to
-either oracle raises the potential by at most `εmax + failStep σ k` in expectation. -/
-theorem pot_logStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G)
-    (σ : Seeds X) {εmax : ℝ≥0∞}
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) :
-    LogStepAt (pot C.D σ P) fun k ↦ εmax + failStep σ k :=
-  ⟨fun ℓ x _ ↦ (step_ineqH C.D ℓ x).trans (add_le_add le_rfl le_add_self),
-    fun ℓ s hs ↦ step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)⟩
-
-/-- The engine's sum of the step increments. -/
-theorem sum_step {X : Type} (σ : Seeds X) (εmax : ℝ≥0∞) (N : ℕ) :
-    ∑ k ∈ Finset.range N, (εmax + failStep σ k) = N * εmax + failBound σ N := by
-  rw [Finset.sum_add_distrib, sum_failStep, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
 
 /-- **The random-oracle theorem for an event of the log**: for a certificate `C : CertG P G`,
 whose doom may accept where the history satisfies `G`, the probability that the verifier accepts
@@ -172,29 +132,29 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
             (σ.root z.1) z.2)) :
     Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
       (QA + QV : ℕ) * εmax + failBound σ (QA + QV) := by
-  by_cases hlt : εmax < 1
-  · have hε1 : ∀ h, grindBits h = 0 → C.ε h < 1 := fun h hg ↦ by
-      have := hε h
-      rw [hg, Nat.zero_min, pow_zero, one_mul] at this
-      exact this.trans_lt hlt
-    rw [← sum_step]
-    refine prEvent_logExperiment_le_of_freshStepAt (pot_logStepAt C σ hε)
-      (pot_nil C.D σ P) A (verifierFam σ P) QA QV hA hV bad ?_
-    intro z hz hacc hb
-    by_cases hf : Fail σ z.2
-    · simp only [pot, hf, ↓reduceIte, le_refl]
-    · have hv := verifyFam_of_mem_support_logExperiment A hz hacc
-      obtain ⟨hD, hG⟩ := hbad z.1.1 z.2 hf hv hb
-      exact final_ineq C hf hfit hε1 (hroot _) hv hG hD
-  · rw [not_lt] at hlt
-    by_cases hQ : QA + QV = 0
-    · have hQV : QV = 0 := by omega
-      refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ _ ↦ ?_) bot_le
-      exact not_isTotalQueryBound_verifierComp_zero _ _ _ (hQV ▸ hV z.1.1)
-    · refine (prEvent_le_one _).trans (le_add_right ?_)
-      calc (1 : ℝ≥0∞) = 1 * 1 := (one_mul 1).symm
-        _ ≤ (QA + QV : ℕ) * εmax :=
-          mul_le_mul' (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hQ) hlt
+  have hv : ∀ z ℓ, simulateQ (lookImpl ℓ) (verifierFam σ P z) = some true →
+      verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true :=
+    fun z ℓ h ↦ by
+      rw [verifierFam, simulateQ_verify] at h
+      exact h
+  have h := romSound_logGen P C σ.gen Completion.stock (Completion.fits_stock P)
+    (rootOkGen_gen hroot) hfit εmax hε (fun _ ↦ default) A QA hA (verifierFam σ P) QV hV
+    (fun z ℓ _ _ hs ↦ by
+      obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root z.1) (hv z ℓ hs)
+      rw [xrun_eq_xrunC] at hx
+      exact ⟨seed, s, _, hseed, hx⟩)
+    bad
+    (fun z ℓ hf _ hs hb ↦ by
+      obtain ⟨⟨h₀, h1, h2, h3, h4⟩, hG⟩ := hbad z ℓ hf (hv z ℓ hs) hb
+      refine ⟨⟨h₀, ?_, h2, h3, h4⟩, ?_⟩
+      · rw [extractedGen_stock]
+        exact h1
+      · rw [extractedGen_stock]
+        exact hG)
+  have e : logExperimentProg σ.gen.prog (fun _ ↦ default) A (verifierFam σ P) =
+      logExperiment A (verifierFam σ P) := logExperimentProg_false _ A _
+  rw [e] at h
+  exact h
 
 /-- **The random-oracle theorem for an event of the log that implies doom** on accepted proofs
 without failure: `romSound_logG` with no acceptance predicate. -/

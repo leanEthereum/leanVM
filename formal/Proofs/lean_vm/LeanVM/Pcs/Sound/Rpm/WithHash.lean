@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.WithHash
+public import LeanVM.Pcs.Sound.Extractor
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Bridge
 import Common.MonadMorphism
@@ -37,12 +38,6 @@ open OracleComp OracleSpec
 section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
-
-/-- The input of coordinate `b` of out-of-domain point `index` of a root: `leanPCS-ood`, the
-version, `n`, the root, `index` and `b`. -/
-def oodInput (shape : Shape) (root : Digest256) (index b : Nat) : Bytes :=
-  "leanPCS-ood".toUTF8.toList ++ [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++
-    [index.toUInt8, b.toUInt8]
 
 /-- **The out-of-domain points** of a root, with the hash `H` (the statement's `oodPointsWith`). -/
 def oodPointsWithHash (shape : Shape) (root : Digest256) : m (List E × List E) := do
