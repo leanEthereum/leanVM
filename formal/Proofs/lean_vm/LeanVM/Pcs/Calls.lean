@@ -333,6 +333,259 @@ theorem claimSeedWith_cost (shape : Shape) (commitment : Commitment) (claim : Pc
 
 end Generic
 
+/-! ## A budget for a program -/
+
+/-- **The costs of a program's moves**: a read, a sample, a grind, a commitment of `2^h` leaves, an
+opening at `p` positions; and the heights and the widths its commitments may have. -/
+structure Costs where
+  read : Nat
+  sample : Nat
+  grind : Nat
+  commit : Nat → Nat
+  query : Nat → Nat
+  height : Nat
+  width : Nat
+
+/-- **A program within a budget**: on every path its moves cost at most `b`, its commitments have
+heights at most `c.height`, rows at most their widths and widths at most `c.width`, its openings
+complete a leaf with at most three words, and its value satisfies `post`. -/
+def PCost (c : Costs) {α : Type} (post : α → Prop) : PcsProgram α → Nat → Prop
+  | .ret a, _ => post a
+  | .fail, _ => True
+  | .read k, b => c.read ≤ b ∧ ∀ x, PCost c post (k x) (b - c.read)
+  | .sample k, b => c.sample ≤ b ∧ ∀ x, PCost c post (k x) (b - c.sample)
+  | .grind _ k, b => c.grind ≤ b ∧ PCost c post k (b - c.grind)
+  | .commit height width row k, b => height ≤ c.height ∧ row ≤ width ∧ width ≤ c.width ∧
+      c.commit height ≤ b ∧ PCost c post k (b - c.commit height)
+  | .query _ ps complete k, b => (∀ q l, (complete q l).length ≤ l.length + 3) ∧
+      c.query ps.length ≤ b ∧ ∀ leaves, PCost c post (k leaves) (b - c.query ps.length)
+
+namespace PCost
+
+variable {c : Costs} {α β : Type}
+
+/-- A larger budget and a weaker value condition. -/
+theorem mono {post post' : α → Prop} (hp : ∀ a, post a → post' a) :
+    ∀ {P : PcsProgram α} {b b' : Nat}, PCost c post P b → b ≤ b' → PCost c post' P b'
+  | .ret a, _, _, h, _ => hp a h
+  | .fail, _, _, _, _ => trivial
+  | .read _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
+  | .sample _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
+  | .grind _ _, _, _, ⟨h1, h2⟩, hb => ⟨by omega, mono hp h2 (by omega)⟩
+  | .commit _ _ _ _, _, _, ⟨h0, h0', h0'', h1, h2⟩, hb =>
+    ⟨h0, h0', h0'', by omega, mono hp h2 (by omega)⟩
+  | .query _ _ _ _, _, _, ⟨h0, h1, h2⟩, hb => ⟨h0, by omega, fun x ↦ mono hp (h2 x) (by omega)⟩
+
+/-- **A program, then a continuation**: the continuation runs on the rest of the budget. -/
+theorem bind {Q : α → Prop} {post : β → Prop} {f : α → PcsProgram β} :
+    ∀ {P : PcsProgram α} {a b : Nat}, PCost c Q P a → a ≤ b →
+      (∀ x, Q x → PCost c post (f x) (b - a)) → PCost c post (P >>= f) b
+  | .ret x, a, b, h, _, hf => (hf x h).mono (fun _ h ↦ h) (by omega)
+  | .fail, _, _, _, _, _ => trivial
+  | .read k, a, b, ⟨h1, h2⟩, hab, hf => ⟨by omega, fun x ↦ bind (h2 x) (by omega) fun y hy ↦
+      (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
+  | .sample k, a, b, ⟨h1, h2⟩, hab, hf => ⟨by omega, fun x ↦ bind (h2 x) (by omega) fun y hy ↦
+      (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
+  | .grind _ k, a, b, ⟨h1, h2⟩, hab, hf => ⟨by omega, bind h2 (by omega) fun y hy ↦
+      (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
+  | .commit _ _ _ k, a, b, ⟨h0, h0', h0'', h1, h2⟩, hab, hf => ⟨h0, h0', h0'', by omega,
+      bind h2 (by omega) fun y hy ↦ (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
+  | .query _ _ _ k, a, b, ⟨h0, h1, h2⟩, hab, hf => ⟨h0, by omega, fun x ↦ bind (h2 x) (by omega)
+      fun y hy ↦ (hf y hy).mono (fun _ h ↦ h) (by omega)⟩
+
+end PCost
+
+/-- A stock program lifted keeps its binds. -/
+theorem lift_bind {α β : Type} (V : VerifierProgram α) (f : α → VerifierProgram β) :
+    PcsProgram.lift (V >>= f) = PcsProgram.lift V >>= fun a ↦ PcsProgram.lift (f a) := by
+  induction V with
+  | ret a => rfl
+  | fail => rfl
+  | read k ih => exact congrArg PcsProgram.read (funext ih)
+  | sample k ih => exact congrArg PcsProgram.sample (funext ih)
+  | grind bits k ih => exact congrArg (PcsProgram.grind bits) ih
+  | commit h w r k ih => exact congrArg (PcsProgram.commit h w r) ih
+  | query i ps k ih => exact congrArg (PcsProgram.query i ps _) (funext ih)
+
+section Pieces
+
+variable {c : Costs}
+
+theorem readScalar_cost : PCost c (fun _ ↦ True) (PcsProgram.lift VerifierProgram.readScalar)
+    c.read := ⟨le_rfl, fun _ ↦ trivial⟩
+
+theorem sampleChallenge_cost :
+    PCost c (fun _ ↦ True) (PcsProgram.lift VerifierProgram.sampleChallenge) c.sample :=
+  ⟨le_rfl, fun _ ↦ trivial⟩
+
+theorem readScalars_cost : ∀ n,
+    PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.readScalars n)) (n * c.read)
+  | 0 => trivial
+  | n + 1 => by
+    rw [VerifierProgram.readScalars, lift_bind]
+    refine PCost.bind readScalar_cost (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ ?_
+    rw [lift_bind]
+    exact PCost.bind (readScalars_cost n) (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ trivial
+
+theorem sampleChallenges_cost : ∀ n,
+    PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.sampleChallenges n)) (n * c.sample)
+  | 0 => trivial
+  | n + 1 => by
+    rw [VerifierProgram.sampleChallenges, lift_bind]
+    refine PCost.bind sampleChallenge_cost (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ ?_
+    rw [lift_bind]
+    exact PCost.bind (sampleChallenges_cost n) (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ trivial
+
+theorem grindProofOfWork_cost (bits : Nat) :
+    PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.grindProofOfWork bits)) c.grind := by
+  unfold VerifierProgram.grindProofOfWork
+  split
+  · trivial
+  · exact ⟨le_rfl, trivial⟩
+
+theorem require_cost (p : Prop) [Decidable p] :
+    PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.require p)) 0 := by
+  unfold VerifierProgram.require
+  split <;> trivial
+
+theorem sumcheck_cost : ∀ (k : Nat) (claim : E),
+    PCost c (fun _ ↦ True) (PcsProgram.lift (sumcheck claim 3 (List.replicate k none)))
+      (k * (2 * c.read + c.sample))
+  | 0, _ => trivial
+  | k + 1, claim => by
+    rw [List.replicate_succ, sumcheck, lift_bind]
+    refine PCost.bind (Q := fun _ ↦ True) (a := 2 * c.read) ?_ (by rw [Nat.succ_mul k]; omega) fun _ _ ↦ ?_
+    · rw [sumcheckRoundPoly, lift_bind]
+      refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
+      rw [lift_bind]
+      exact PCost.bind (readScalars_cost 1) (by omega) fun _ _ ↦ trivial
+    · rw [lift_bind]
+      refine PCost.bind sampleChallenge_cost (by rw [Nat.succ_mul k]; omega) fun _ _ ↦ ?_
+      rw [lift_bind]
+      exact PCost.bind (sumcheck_cost k _) (by rw [Nat.succ_mul k]; omega) fun _ _ ↦ trivial
+
+theorem sampleQueriesAux_cost (depth : Nat) : ∀ (fuel remaining : Nat),
+    PCost c (fun qs : List Nat ↦ qs.length ≤ remaining)
+      (PcsProgram.lift (sampleQueriesAux depth fuel remaining)) (fuel * c.sample)
+  | 0, _ => Nat.zero_le _
+  | fuel + 1, remaining => by
+    rw [sampleQueriesAux]
+    split
+    · exact Nat.zero_le _
+    · rw [lift_bind]
+      refine PCost.bind sampleChallenge_cost (by rw [Nat.succ_mul fuel]; omega) fun x _ ↦ ?_
+      dsimp only
+      rw [lift_bind]
+      refine PCost.bind (sampleQueriesAux_cost depth fuel _) (by rw [Nat.succ_mul fuel]; omega)
+        fun rest hrest ↦ ?_
+      show _ ≤ _
+      simp only [List.length_append, List.length_map, List.length_range]
+      omega
+
+/-- **The query positions**: one sample a round, at most `count` positions. -/
+theorem sampleQueries_cost (depth count : Nat) :
+    PCost c (fun qs : List Nat ↦ qs.length ≤ count)
+      (PcsProgram.lift (sampleQueries depth count)) (count * c.sample) :=
+  sampleQueriesAux_cost depth count count
+
+end Pieces
+
+/-! ## The verifier's program -/
+
+/-- The moves of the rounds of a level: `μ̃`, `ε`, and two reads and a sample a fold. -/
+def roundsCost (c : Costs) (level : Level) : Nat :=
+  c.read + c.sample + level.fold * (2 * c.read + c.sample)
+
+/-- The moves of the code switch from `level` to `next`: the next root, the out-of-domain point
+(at most `logDomain` coordinates) and `β`, the value, the grind, the queries, `λ`, the openings. -/
+def switchCost (c : Costs) (level next : Level) : Nat :=
+  c.commit next.logDomain + level.logDomain * c.sample + level.padLen * c.sample + c.read +
+    c.grind + level.queries * c.sample + c.sample + c.query level.queries
+
+/-- The moves of the base case: `μ*`, `γ*`, the answer, the grind, the queries, the sumcheck on the
+main cells, the openings. -/
+def baseCost (c : Costs) (level : Level) : Nat :=
+  c.read + c.sample + level.laneLen * c.read + c.grind + level.queries * c.sample +
+    level.mainVars * (2 * c.read + c.sample) + c.query level.queries
+
+/-- **The moves of the WHIR opening** on `levels`. -/
+def whirCost (c : Costs) : List Level → Nat
+  | [] => 0
+  | [level] => roundsCost c level + baseCost c level
+  | level :: next :: rest => roundsCost c level + switchCost c level next + whirCost c (next :: rest)
+
+section Program
+
+variable {c : Costs}
+
+theorem sumcheckRounds_cost (level : Level) (stateOf : E → WhirState) :
+    PCost c (fun _ ↦ True) (LeanPcs.sumcheckRounds level stateOf) (roundsCost c level) := by
+  unfold LeanPcs.sumcheckRounds roundsCost
+  refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
+  refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
+  exact PCost.bind (sumcheck_cost _ _) (by omega) fun ⟨_, _⟩ _ ↦ trivial
+
+theorem codeSwitch_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) (index : Nat)
+    (level next : Level) (eqs : List E) (s : WhirState) (hlog : level.logLaneLen ≤ level.logDomain)
+    (hh : next.logDomain ≤ c.height) (hw : 3 * 2 ^ next.fold ≤ c.width) :
+    PCost c (fun _ ↦ True) (LeanPcs.codeSwitch index level next eqs s) (switchCost c level next) := by
+  unfold LeanPcs.codeSwitch switchCost
+  have h1 := Nat.mul_le_mul_right c.sample hlog
+  refine PCost.bind (Q := fun _ ↦ True) (a := c.commit next.logDomain)
+    ⟨hh, le_rfl, hw, le_rfl, trivial⟩ (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (sampleChallenges_cost _) (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (sampleChallenges_cost _) (by omega) fun _ _ ↦ ?_
+  refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (sampleQueries_cost _ _) (by omega) fun queries hq ↦ ?_
+  refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
+  have h2 := hmono _ _ hq
+  exact PCost.bind (Q := fun _ ↦ True) (a := c.query queries.length)
+    ⟨fun _ l ↦ by simp, le_rfl, fun _ ↦ trivial⟩ (by omega) fun _ _ ↦ trivial
+
+theorem baseCase_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) (index : Nat)
+    (level : Level) (eqs : List E) (s : WhirState) :
+    PCost c (fun _ ↦ True) (LeanPcs.baseCase index level eqs s) (baseCost c level) := by
+  unfold LeanPcs.baseCase baseCost
+  refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
+  refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (readScalars_cost _) (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
+  refine PCost.bind (sampleQueries_cost _ _) (by omega) fun queries hq ↦ ?_
+  refine PCost.bind (sumcheck_cost _ _) (by omega) fun ⟨_, _⟩ _ ↦ ?_
+  refine PCost.bind (require_cost _) (by omega) fun _ _ ↦ ?_
+  have h2 := hmono _ _ hq
+  exact PCost.bind (Q := fun _ ↦ True) (a := c.query queries.length)
+    ⟨fun _ l ↦ by simp, le_rfl, fun _ ↦ trivial⟩ (by omega) fun _ _ ↦ trivial
+
+/-- **The verifier's program of the WHIR opening** within `whirCost`, its commitments of heights
+at most `c.height` and widths at most `c.width`. -/
+theorem whirLevels_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) :
+    ∀ (levels : List Level) (index : Nat) (stateOf : E → WhirState),
+      (∀ l ∈ levels, l.logLaneLen ≤ l.logDomain) →
+      (∀ l ∈ levels.tail, l.logDomain ≤ c.height ∧ 3 * 2 ^ l.fold ≤ c.width) →
+      PCost c (fun _ ↦ True) (LeanPcs.whirLevels index levels stateOf) (whirCost c levels)
+  | [], _, _, _, _ => trivial
+  | [level], index, stateOf, _, _ => by
+    unfold LeanPcs.whirLevels
+    refine PCost.bind (sumcheckRounds_cost level stateOf) (by simp only [whirCost]; omega)
+      fun ⟨eqs, s⟩ _ ↦ ?_
+    exact PCost.bind (baseCase_cost hmono index level eqs s) (by simp only [whirCost]; omega)
+      fun _ _ ↦ trivial
+  | level :: next :: rest, index, stateOf, hlog, htail => by
+    unfold LeanPcs.whirLevels
+    refine PCost.bind (sumcheckRounds_cost level stateOf) (by simp only [whirCost]; omega)
+      fun ⟨eqs, s⟩ _ ↦ ?_
+    obtain ⟨hh, hw⟩ := htail next (by simp)
+    refine PCost.bind (codeSwitch_cost hmono index level next eqs s (hlog level (by simp)) hh hw)
+      (by simp only [whirCost]; omega) fun ⟨s', betas⟩ _ ↦ ?_
+    refine PCost.bind (whirLevels_cost hmono (next :: rest) (index + 1) (fun _ ↦ s')
+      (fun l hl ↦ hlog l (List.mem_cons_of_mem _ hl))
+      (fun l hl ↦ htail l (by simp only [List.tail_cons] at hl ⊢; exact List.mem_cons_of_mem _ hl)))
+      (by simp only [whirCost]; omega) fun _ _ ↦ trivial
+
+end Program
+
 end LeanPcs.Calls
 
 end
