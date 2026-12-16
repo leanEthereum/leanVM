@@ -71,22 +71,82 @@ instance (shape : Shape) (levels : List Level) : Decidable (LadderFacts shape le
     ⟨fun ⟨a, b, c, d, e, f, g, h, i, j⟩ ↦ ⟨a, b, c, d, e, f, g, h, i, j⟩,
       fun ⟨a, b, c, d, e, f, g, h, i, j⟩ ↦ ⟨a, b, c, d, e, f, g, h, i, j⟩⟩
 
+/-- Whether the ladder of the shape `(n, logInvRate)` is `some` levels with `LadderFacts`. -/
+def checkShape (n logInvRate : Nat) : Bool :=
+  match ladder n logInvRate with
+  | some levels => decide (LadderFacts ⟨n, logInvRate⟩ levels)
+  | none => false
+
+theorem checkShape_all :
+    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkShape n)) = true := by
+  decide +kernel
+
 /-- **The ladder of a valid shape is `some levels`, and `levels` satisfies `LadderFacts`.** -/
 theorem ladder_facts {shape : Shape} (h : shape.Valid) :
     ∃ levels, ladder shape.n shape.logInvRate = some levels ∧ LadderFacts shape levels := by
-  sorry
+  obtain ⟨n, r⟩ := shape
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  dsimp only at h1 h2 h3 h4
+  unfold minVariables at h1
+  unfold maxVariables at h2
+  have hc := List.all_eq_true.1 checkShape_all n (List.mem_range'_1.2 (by omega))
+  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
+  unfold checkShape at hc
+  split at hc
+  · rename_i levels hl
+    exact ⟨levels, hl, of_decide_eq_true hc⟩
+  · exact absurd hc (by simp)
+
+/-- The ladder of a valid shape is not `none`. -/
+theorem ladder_ne_none {shape : Shape} (h : shape.Valid) :
+    ladder shape.n shape.logInvRate ≠ none := by
+  obtain ⟨levels, hl, -⟩ := ladder_facts h
+  simp [hl]
+
+/-- Every level of a valid shape folds at least one variable. -/
+theorem fold_pos {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hl : ladder shape.n shape.logInvRate = some levels) (level : Level) (hm : level ∈ levels) :
+    1 ≤ level.fold := by
+  obtain ⟨levels', hl', hf⟩ := ladder_facts h
+  obtain rfl := Option.some.inj (hl.symm.trans hl')
+  have := (hf.level_bounds level hm).1
+  omega
 
 /-- The folds and the last level's main variables sum to `n`. -/
 theorem LadderFacts.sum_fold {shape : Shape} {levels : List Level} (h : LadderFacts shape levels)
     (last : Level) (hl : last ∈ levels.getLast?) :
     (levels.map Level.fold).sum + last.mainVars = shape.n := by
-  sorry
+  have key : ∀ (l : List Level) (a : Level),
+      (∀ p ∈ (a :: l).zip (a :: l).tail, p.2.mainVars + p.2.fold = p.1.mainVars ∧
+        p.1.seedMaskAuxLen + p.1.padLen = p.2.auxLen * 2 ^ p.2.fold) →
+      (((a :: l).map Level.fold).sum + ((a :: l).getLast (by simp)).mainVars =
+        a.mainVars + a.fold) := by
+    intro l
+    induction l with
+    | nil => intro a _; simp; omega
+    | cons b t ih =>
+      intro a hc
+      have hb := ih b (fun p hp ↦ hc p (by simp at hp ⊢; exact Or.inr hp))
+      have hab := (hc (a, b) (by simp)).1
+      dsimp only at hab
+      simp only [List.map_cons, List.sum_cons, List.getLast_cons_cons] at hb ⊢
+      omega
+  obtain ⟨a, l, rfl⟩ : ∃ a l, levels = a :: l := by
+    cases levels with
+    | nil => exact absurd h.three_le_length (by simp)
+    | cons a l => exact ⟨a, l, rfl⟩
+  have hk := key l a h.chain
+  have hf := (h.first a (by simp)).2.2.2.2
+  rw [List.getLast?_eq_some_getLast (by simp), Option.mem_some_iff] at hl
+  subst hl
+  omega
 
 /-- `K.ofBits` is injective below `2^64`: distinct leaf indices of a domain of at most `2^64`
 points are distinct domain points. -/
 theorem K_ofBits_inj {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : K.ofBits x = K.ofBits y) :
     x = y := by
-  sorry
+  have := congrArg (fun k : K ↦ k.lane.toNat) h
+  simpa [K.ofBits, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] using this
 
 /-- Distinct leaves `x ≠ y` of a level's domain are distinct domain points. -/
 theorem Level.ofBits_inj {level : Level} (hd : level.logDomain ≤ 64) {x y : Nat}
