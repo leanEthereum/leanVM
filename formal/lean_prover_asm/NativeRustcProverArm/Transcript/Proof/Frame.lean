@@ -109,8 +109,9 @@ theorem returns_of_spec [Host] {entry : Int64} {P : MachineData → Prop}
     returns_of_post hpc (hpost fin.data h).1 (hpost fin.data h).2.1 (hpost fin.data h).2.2
 
 /-- A byte the confined run kept, outside what it may write, is as at entry in the whole
-memory. -/
-private theorem sameOutside_of_frame {d d₁ d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
+memory. It repeats `frame_sameOutside` of `lean_sig_asm`'s `XmssAsm/Arm.lean`, which is `private`
+there and so cannot be imported. -/
+private theorem frame_sameOutside {d d₁ d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
     {R : BitVec 64 → Prop} (hframe : MemFrame (restrictMemory d regions) d d₁ d₂)
     (hsame : SameOutside (restrictMemory d regions) d₁ R) : SameOutside d d₂ R := by
   intro p hp
@@ -122,8 +123,9 @@ private theorem sameOutside_of_frame {d d₁ d₂ : DataMem} {regions : List (Bi
     rw [hframe.sub p b hs, restrictMemory_sub d regions p b hd]
 
 /-- The whole memory keeps every byte it had: the confined run's bytes stay, and the others are
-untouched. -/
-private theorem kept_of_frame {d d₁ d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
+untouched. It repeats `frame_memKept` of `lean_sig_asm`'s `XmssAsm/Arm.lean`, which is `private`
+there and so cannot be imported. -/
+private theorem frame_memKept {d d₁ d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
     (hframe : MemFrame (restrictMemory d regions) d d₁ d₂) : Kept d d₂ := by
   intro p hp
   cases hd : (restrictMemory d regions).get? p with
@@ -151,8 +153,8 @@ theorem returns_of_frame [Host] {m : MachineData} {regions : List (BitVec 64 × 
       ⟨m, entry⟩ := by
   refine (Eventually.frame_restrict hev).mono ?_
   intro fin ⟨d₁, hframe, hpc, hq, hsame, hregs, hsp, _⟩
-  exact ⟨hpc, hQ { fin.data with dmem := d₁ } _ hframe.sub hq, sameOutside_of_frame hframe hsame, hregs, hsp,
-    kept_of_frame hframe⟩
+  exact ⟨hpc, hQ { fin.data with dmem := d₁ } _ hframe.sub hq, frame_sameOutside hframe hsame, hregs, hsp,
+    frame_memKept hframe⟩
 
 end NativeRustcProverArm.Transcript
 

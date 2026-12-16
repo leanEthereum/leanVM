@@ -12,7 +12,6 @@ What two or more of `transcript_new`, `transcript_observe`, `transcript_sample` 
 `NativeRustcX64.TreeFold`'s lemmas (`bytesOf_of_bytesAt`, `TreeFold.bytesOf_append`,
 `TreeFold.bytesAt_append`), which they import:
 
-- `length_digestBytes`: a digest is 32 bytes.
 - `wordBytes_toBitVec`: a word's bytes are its bit vector's `byteOf`s, for a word that is no
   `UInt64.ofBitVec` (`NativeRustcX64.Hasher.wordBytes_ofBitVec`).
 - `bytesOf_zero`: bytes that are all zero. `bytesOf_state`: the state's 240 bytes by field.
@@ -26,11 +25,6 @@ namespace NativeRustcProverX64.Transcript
 open NativeRustc NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Hasher NativeRustcX64.KeccakF
 open ProverAsm.Statement.Transcript
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-/-- A digest is 32 bytes. -/
-theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
-  rw [show digestBytes d = Native.Keccak.wordsBytes d.toList from rfl,
-    Native.Keccak.Proof.length_wordsBytes, Vector.length_toList]
 
 /-- A word's bytes are its bit vector's `byteOf`s. -/
 theorem wordBytes_toBitVec (w : UInt64) : wordBytes w = (List.range 8).map (byteOf w.toBitVec) :=

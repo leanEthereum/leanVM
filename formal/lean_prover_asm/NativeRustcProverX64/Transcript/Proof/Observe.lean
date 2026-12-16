@@ -363,7 +363,7 @@ end
 
 end Observe
 
-open NativeRustcX64.Sym Observe
+open NativeRustcX64.Sym NativeProver.Transcript Observe
 
 public section
 

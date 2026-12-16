@@ -196,20 +196,6 @@ theorem Permuted.lane {m0 m : MachineData} {A : KeccakState} (h : Permuted m0 A 
   rw [← add_ofNat_add]
   exact wordAt_of_stateBytes h.lanes hj
 
-/-! ## The model on lanes -/
-
-theorem lane_writeScalar (L : KeccakState) (c : Nat) (x : E) (tag : UInt64) {j : Nat}
-    (hj : j < 25) :
-    Keccak.lane (writeScalar L c x tag) j =
-      if j = 4 * c then (x.limb 0).lane else if j = 4 * c + 1 then (x.limb 1).lane
-      else if j = 4 * c + 2 then (x.limb 2).lane else if j = 4 * c + 3 then tag
-      else Keccak.lane L j := by
-  rw [writeScalar, lane_ofFn _ hj]
-
-private theorem lane_zeroRate (A : KeccakState) {j : Nat} (hj : j < 25) :
-    Keccak.lane (zeroRate A) j = if j < 16 then 0 else Keccak.lane A j := by
-  rw [zeroRate, lane_ofFn _ hj]
-
 /-- **A state of a sponge with no challenge waiting**, as the code reads it. -/
 theorem held_of_stateBytes {d : DataMem} {a : BitVec 64} {sponge : Sponge}
     (hS : StateBytes (bytesOf d a 240) sponge) (hg : sponge.ground = none)

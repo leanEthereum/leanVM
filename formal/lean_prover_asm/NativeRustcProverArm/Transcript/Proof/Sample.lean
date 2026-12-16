@@ -314,10 +314,10 @@ theorem drawn_spec (hp : Placed code k)
       have h2 := hword 2 (by omega)
       simp only [challengeW, Sym.eval, BinOp.apply, low_W64, ext_W64] at h0 h1 h2
       rw [hlane 3 (by omega), hlane 0 (by omega), BitVec.xor_comm, ← UInt64.toBitVec_xor,
-        map_byteOf_toBitVec] at h0
+        ← wordBytes_toBitVec] at h0
       rw [hlane 1 (by omega), hlane 3 (by omega), ← UInt64.toBitVec_xor,
-        map_byteOf_toBitVec] at h1
-      rw [hlane 2 (by omega), map_byteOf_toBitVec] at h2
+        ← wordBytes_toBitVec] at h1
+      rw [hlane 2 (by omega), ← wordBytes_toBitVec] at h2
       rw [toBytes_challengeOf]
       refine bytesAt_append (bytesAt_append (by simpa using h0) ?_) ?_
       · rw [length_wordBytes]

@@ -78,27 +78,6 @@ end
 
 public section
 
-/-- A write inside the middle of three lists is a write on the middle one. -/
-private theorem writeAt_mid {G A W src : List UInt8} {g o : Nat} (hG : G.length = g)
-    (h : o + src.length ≤ A.length) :
-    writeAt (G ++ A ++ W) (g + o) src = G ++ writeAt A o src ++ W := by
-  subst hG
-  simp only [writeAt, List.append_assoc, List.take_append, List.drop_append]
-  rw [List.take_of_length_le (by omega), List.drop_of_length_le (by omega), List.nil_append,
-    show G.length + o - G.length = o by omega, show o - A.length = 0 by omega,
-    show G.length + o + src.length - G.length = o + src.length by omega,
-    show o + src.length - A.length = 0 by omega, List.take_zero, List.drop_zero, List.nil_append]
-
-/-- A write over a whole list is what it writes. -/
-private theorem writeAt_all {A src : List UInt8} (h : src.length = A.length) : writeAt A 0 src = src := by
-  simp [writeAt, h]
-
-/-- A write over the last of two lists replaces it. -/
-private theorem writeAt_last {P W W' : List UInt8} {p : Nat} (hP : P.length = p)
-    (h : W'.length = W.length) : writeAt (P ++ W) p W' = P ++ W' := by
-  subst hP
-  simp [writeAt, h]
-
 /-- `absorb`'s writes on the ground, the lanes and the count: the scalar and its tag in the
 lanes, and the count. -/
 theorem tailBytes_append {G A W X : List UInt8} {c : Nat} (hG : G.length = 32)
@@ -108,8 +87,8 @@ theorem tailBytes_append {G A W X : List UInt8} {c : Nat} (hG : G.length = 32)
   have hsrc : (X ++ wordBytes 1).length = 32 := by rw [List.length_append, hX, length_wordBytes]
   have hA' : (writeAt A (32 * c) (X ++ wordBytes 1)).length = 200 := by
     rw [length_writeAt (by omega), hA]
-  rw [tailBytes, Nat.add_comm (32 * c) 32, writeAt_mid hG (by omega),
-    writeAt_last (by rw [List.length_append, hG, hA']) (by rw [length_wordBytes, hW])]
+  rw [tailBytes, writeAt_mid _ _ _ _ (o := 32 * c) (by rw [hG]; omega) (by omega),
+    writeAt_last _ _ _ (by rw [List.length_append, hG, hA']) (by rw [length_wordBytes, hW])]
 
 /-- `duplex` on the ground, the lanes and the count: `duplexLanes` of the lanes, no scalar
 waiting. -/
@@ -124,10 +103,11 @@ theorem duplexBytes_append {G W : List UInt8} (L : KeccakState) (hG : G.length =
       lanesBytes (duplexLanes L) := by
     rw [duplexLanes, lanesBytes_zeroRate]
     simp [writeAt]
-  rw [duplexBytes, hsub, keccakF_lanesBytes, show 32 = 32 + 0 from rfl,
-    writeAt_mid hG (by rw [hK, hA]; exact Nat.le_refl _), writeAt_all (by rw [hK, hA]),
-    writeAt_mid hG (by rw [hK, List.length_replicate]; decide), hzero,
-    writeAt_last (by rw [List.length_append, hG, length_lanesBytes]; rfl)
+  rw [duplexBytes, hsub, keccakF_lanesBytes,
+    writeAt_mid _ _ _ _ (o := 0) hG.symm (by rw [hK, hA]; exact Nat.le_refl _),
+    writeAt_all _ _ (by rw [hK, hA]),
+    writeAt_mid _ _ _ _ (o := 0) hG.symm (by rw [hK, List.length_replicate]; decide), hzero,
+    writeAt_last _ _ _ (by rw [List.length_append, hG, length_lanesBytes]; rfl)
       (by rw [length_wordBytes, hW])]
 
 /-- **A byte after `duplex`**: zero in the rate and the count, the permutation's in the capacity,
@@ -195,16 +175,15 @@ theorem ready_of_stateBytes {H : List UInt8} {sponge : Sponge} (h : StateBytes H
     H.length = 240 ∧ H.take 8 = wordBytes 0 ∧ countOf H ≤ 4 ∧
       H.drop 232 = wordBytes (countOf H).toUInt64 := by
   have hlen := length_stateBytes h
+  have htag := take_tag h hg
+  have hcount := drop_count h
   obtain ⟨spare, hspare, hholds, rfl⟩ := holds_of_stateBytes h
   have hGA : (groundBytes sponge.ground spare ++ lanesBytes (duplexInput sponge)).length = 232 := by
     rw [List.length_append, length_groundBytes _ hspare, length_lanesBytes]
     rfl
   have hc := countOf_append hGA sponge.pending.length.toUInt64
   rw [hholds.nPending] at hc
-  refine ⟨hlen, ?_, by rw [hc]; exact hholds.bound, ?_⟩
-  · rw [hg, groundBytes_none, List.append_assoc, List.append_assoc,
-      List.take_left' (length_wordBytes 0)]
-  · rw [hc, List.drop_left' hGA]
+  exact ⟨hlen, htag, by rw [hc]; exact hholds.bound, by rw [hc]; exact hcount⟩
 
 /-- **`observe` on the bytes of a state of a sponge** gives a state of the sponge that absorbed
 the scalar. -/
