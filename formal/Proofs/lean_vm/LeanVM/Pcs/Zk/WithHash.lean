@@ -8,8 +8,8 @@ public import Common.MonadMorphism
 /-!
 # The honest prover of leanPCS with a hash of its own
 
-The statement's `LeanPcs.Prover.commit` and `LeanPcs.Prover.prove` hash with Keccak-256 over the permutation they
-are given. Here the Merkle hashing (the leaves and the nodes of every tree the prover builds, and
+The statement's `Prover.commit` and `Prover.prove` hash with Keccak-256 over the permutation they are
+given. Here the Merkle hashing (the leaves and the nodes of every tree the prover builds, and
 the leaves and the nodes the verifier's run inside `prove` hashes) is a call `H` of its own, beside
 the permutation `F`, which also computes the out-of-domain points and the claim's IV as Keccak-256
 over `F`, runs the duplex and grinds. With `H = keccak256With F` they are the statement's
@@ -70,7 +70,8 @@ def pcsRunWithHash {A : Type} : PcsProgram A → VerifierProgramState →
     | some (n, rest), none => do
       let (pow, sponge) ← absorbNonce F s.sponge n
       let read := { s.read with scalars := s.read.scalars ++ [n] }
-      if powOk bits pow then pcsRunWithHash k { s with sponge := sponge, proof := rest, read := read }
+      if powOk bits pow then
+        pcsRunWithHash k { s with sponge := sponge, proof := rest, read := read }
       else pure none
     | _, _ => pure none
   | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
@@ -132,8 +133,7 @@ def runFromWithHash (fuel : Nat) {A B : Type} :
       let rowTree := { tree with word := fun x ↦ (tree.word x).take row }
       pure (rest.map (· ++ rowTree.openingBytes row ps))
 
-/-- `LeanPcs.Prover.commit` with the tree's digests `H`; the out-of-domain points are Keccak-256 over
-`F`. -/
+/-- `Prover.commit` with the tree's digests `H`; the out-of-domain points are Keccak-256 over `F`. -/
 def commitWithHash (shape : Shape) (words : Vector K (2 ^ shape.n))
     (randomness : LaneRandomness K) : M (Option (Committed shape)) :=
   match ladder shape.n shape.logInvRate with
@@ -146,8 +146,8 @@ def commitWithHash (shape : Shape) (words : Vector K (2 ^ shape.n))
     return some ⟨words, randomness, ⟨tree.root, oodValues⟩, tree⟩
   | _ => pure none
 
-/-- `LeanPcs.Prover.prove` with the Merkle digests `H`, of the prover's trees and of the verifier's run;
-the out-of-domain points, the claim's seed, the duplex and the grinds are over `F`. -/
+/-- `Prover.prove` with the Merkle digests `H`, of the prover's trees and of the verifier's run; the
+out-of-domain points, the claim's seed, the duplex and the grinds are over `F`. -/
 def proveWithHash {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
     (coins : List SwitchRandomness) (fuel : Nat) : M (Option Proof) :=
   match ladder shape.n shape.logInvRate with
@@ -179,6 +179,7 @@ section Bridge
 
 variable {M : Type → Type} [Monad M] (F : KeccakState → M KeccakState)
 
+/-- The statement's opening of a commitment is `pcsOpenWithHash` at Keccak-256. -/
 theorem openWith_eq_withHash (root : Digest256) (height width row : Nat)
     (complete : Nat → List K → List K) (ps : List Nat) (bytes : Bytes) :
     openWith F root height width row complete ps bytes =
@@ -186,6 +187,7 @@ theorem openWith_eq_withHash (root : Digest256) (height width row : Nat)
   simp only [openWith, pcsOpenWithHash, climbLevels_eq_withHash]
   rfl
 
+/-- The statement's run of the verifier is `pcsRunWithHash` at Keccak-256. -/
 theorem run_eq_withHash {A : Type} (P : PcsProgram A) : ∀ s : VerifierProgramState,
     run F P s = pcsRunWithHash (keccak256With F) F P s := by
   induction P with
@@ -199,6 +201,7 @@ theorem run_eq_withHash {A : Type} (P : PcsProgram A) : ∀ s : VerifierProgramS
 
 namespace Prover
 
+/-- The statement's run of the prover is `runFromWithHash` at Keccak-256. -/
 theorem runFrom_eq_withHash (fuel : Nat) {A B : Type} (P : PcsProgram A) :
     ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × Nat)),
       runFrom F fuel P S sp cs = runFromWithHash (keccak256With F) F fuel P S sp cs := by
@@ -216,7 +219,8 @@ theorem runFrom_eq_withHash (fuel : Nat) {A B : Type} (P : PcsProgram A) :
 /-- **The statement's commitment is the one with Keccak-256 for the hash.** -/
 theorem commit_eq_withHash (shape : Shape) (words : Vector K (2 ^ shape.n))
     (randomness : LaneRandomness K) :
-    commit F shape words randomness = commitWithHash (keccak256With F) F shape words randomness := by
+    commit F shape words randomness =
+      commitWithHash (keccak256With F) F shape words randomness := by
   simp only [commit, commitWithHash, LeanVM.Prover.buildTreeM_eq_withHash]
   rfl
 
@@ -244,28 +248,33 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with a duplexing. -/
 theorem duplex_natural (sp : Sponge) :
     φ (duplex F sp) = duplex (fun x ↦ φ (F x)) sp := by
   simp only [duplex, hbind, hpure]
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with an absorption. -/
 theorem absorb_natural (sp : Sponge) (x : E) (t : Nat) :
     φ (absorb F sp x t) = absorb (fun x ↦ φ (F x)) sp x t := by
   unfold absorb
   split <;> simp only [hbind, hpure, duplex_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with a squeeze. -/
 theorem squeeze_natural (sp : Sponge) :
     φ (squeeze F sp) = squeeze (fun x ↦ φ (F x)) sp := by
   unfold squeeze
   split <;> simp only [hbind, hpure, duplex_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with the absorption of a nonce. -/
 theorem absorbNonce_natural (sp : Sponge) (x : E) :
     φ (absorbNonce F sp x) = absorbNonce (fun x ↦ φ (F x)) sp x := by
   simp only [absorbNonce, hbind, hpure, absorb_natural φ hpure hbind, duplex_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with a nonce search. -/
 theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
     φ (LeanVM.Prover.searchM F bits sp start count) =
       LeanVM.Prover.searchM (fun x ↦ φ (F x)) bits sp start count
@@ -278,16 +287,19 @@ theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
     · exact searchM_natural bits sp (start + 1) count
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with a proof-of-work search. -/
 theorem findNonceM_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
     φ (findNonceM F bits sp fuel) = findNonceM (fun x ↦ φ (F x)) bits sp fuel :=
   searchM_natural φ hpure hbind F bits sp 0 fuel
 
+/-- A monad morphism commutes with `Array.mapM`. -/
 theorem arrayMapM_natural {α β : Type} (f : α → m β) (arr : Array α) :
     φ (arr.mapM f) = arr.mapM fun a ↦ φ (f a) := by
   rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList,
     HashSig.OverPermutation.map_natural φ hpure hbind,
     HashSig.OverPermutation.mapM_natural φ hpure hbind]
 
+/-- A monad morphism commutes with the levels of a tree. -/
 theorem levelsWithHash_natural : ∀ (k : Nat) (level : Array Digest256),
     φ (LeanVM.Prover.levelsWithHash H k level) =
       LeanVM.Prover.levelsWithHash (fun x ↦ φ (H x)) k level
@@ -296,12 +308,14 @@ theorem levelsWithHash_natural : ∀ (k : Nat) (level : Array Digest256),
     simp only [LeanVM.Prover.levelsWithHash, LeanVM.Prover.parentsWithHash, hbind, hpure,
       arrayMapM_natural φ hpure hbind, levelsWithHash_natural k]
 
+/-- A monad morphism commutes with the building of a tree. -/
 theorem buildTreeWithHash_natural (height : Nat) (word : Word) :
     φ (LeanVM.Prover.buildTreeWithHash H height word) =
       LeanVM.Prover.buildTreeWithHash (fun x ↦ φ (H x)) height word := by
   simp only [LeanVM.Prover.buildTreeWithHash, LeanVM.Prover.leafDigestsWithHash, hbind, hpure,
     arrayMapM_natural φ hpure hbind, levelsWithHash_natural φ hpure hbind]
 
+/-- A monad morphism commutes with an opening. -/
 theorem pcsOpenWithHash_natural (root : Digest256) (height width row : Nat)
     (complete : Nat → List K → List K) (ps : List Nat) (bytes : Bytes) :
     φ (pcsOpenWithHash H root height width row complete ps bytes) =
@@ -316,6 +330,7 @@ theorem pcsOpenWithHash_natural (root : Digest256) (height width row : Nat)
     · exact hpure _
     · split <;> exact hpure _
 
+/-- A monad morphism commutes with the verifier's run. -/
 theorem pcsRunWithHash_natural {A : Type} (P : PcsProgram A) : ∀ s : VerifierProgramState,
     φ (pcsRunWithHash H F P s) = pcsRunWithHash (fun x ↦ φ (H x)) (fun x ↦ φ (F x)) P s := by
   induction P with
@@ -358,12 +373,14 @@ theorem pcsRunWithHash_natural {A : Type} (P : PcsProgram A) : ∀ s : VerifierP
     · exact hpure _
 
 omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with the claim's seed. -/
 theorem claimSeedWith_natural (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) :
     φ (claimSeedWith F shape commitment claim) =
       claimSeedWith (fun x ↦ φ (F x)) shape commitment claim := by
   simp only [claimSeedWith, claimIvWith, hbind, keccak256With_natural φ hpure hbind]
 
+/-- A monad morphism commutes with the out-of-domain points. -/
 theorem oodPointsWith_natural (shape : Shape) (root : Digest256) :
     φ (oodPointsWith F shape root) = oodPointsWith (fun x ↦ φ (F x)) shape root := by
   simp only [oodPointsWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
@@ -371,6 +388,7 @@ theorem oodPointsWith_natural (shape : Shape) (root : Digest256) :
 
 namespace Prover
 
+/-- A monad morphism commutes with the prover's run. -/
 theorem runFromWithHash_natural (fuel : Nat) {A B : Type} (P : PcsProgram A) :
     ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × Nat)),
       φ (runFromWithHash H F fuel P S sp cs) =
