@@ -35,6 +35,7 @@ open OracleComp OracleSpec
 /-- The blocks of the padded message of `len` bytes, the permutation calls of its Keccak-256. -/
 def blocks (len : Nat) : Nat := len / 136 + 1
 
+/-- More bytes, no fewer blocks. -/
 theorem blocks_mono {a b : Nat} (h : a ≤ b) : blocks a ≤ blocks b :=
   Nat.add_le_add_right (Nat.div_le_div_right h) 1
 
@@ -82,7 +83,8 @@ theorem foldlM_leaves (bound : Nat)
     · exact Or.inr hp
 
 /-- The bytes of `l` elements of `E` are `24` an element. -/
-theorem flatMap_elementBytes_length (l : List E) : (l.flatMap elementBytes).length = 24 * l.length := by
+theorem flatMap_elementBytes_length (l : List E) :
+    (l.flatMap elementBytes).length = 24 * l.length := by
   induction l with
   | nil => rfl
   | cons a l ih =>
@@ -90,6 +92,7 @@ theorem flatMap_elementBytes_length (l : List E) : (l.flatMap elementBytes).leng
       List.length_reverse, E.toBytes, kBytes_length]
     omega
 
+/-- An element of `E` is `24` bytes. -/
 theorem elementBytes_length (x : E) : (elementBytes x).length = 24 := by
   simp only [elementBytes, List.length_reverse, E.toBytes, List.length_append, kBytes_length]
 
@@ -175,9 +178,11 @@ include hc
 
 /-! ## The pieces -/
 
+/-- A duplexing costs one call. -/
 theorem duplex_cost (sp : Sponge) : Common.QueryCostAtMost (duplex F sp) w 1 :=
   cost_bind (hc.perm _) (fun _ ↦ cost_pure _ 0) le_rfl
 
+/-- An absorption costs at most one call. -/
 theorem absorb_cost (sp : Sponge) (x : E) (t : Nat) :
     Common.QueryCostAtMost (absorb F sp x t) w 1 := by
   unfold absorb
@@ -185,17 +190,20 @@ theorem absorb_cost (sp : Sponge) (x : E) (t : Nat) :
   · exact cost_bind (duplex_cost hc sp) (fun _ ↦ cost_pure _ 0) le_rfl
   · exact cost_bind (cost_pure _ 0) (fun _ ↦ cost_pure _ 0) (Nat.zero_le _)
 
+/-- A squeeze costs at most one call. -/
 theorem squeeze_cost (sp : Sponge) : Common.QueryCostAtMost (squeeze F sp) w 1 := by
   unfold squeeze
   split
   · exact cost_pure _ 1
   · exact cost_bind (duplex_cost hc sp) (fun _ ↦ cost_pure _ 0) le_rfl
 
+/-- A nonce's absorption costs at most two calls. -/
 theorem absorbNonce_cost (sp : Sponge) (x : E) :
     Common.QueryCostAtMost (absorbNonce F sp x) w 2 :=
   cost_bind (absorb_cost hc sp x _) (fun _ ↦ cost_bind (duplex_cost hc _)
     (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
 
+/-- A nonce search costs at most two calls a nonce. -/
 theorem searchM_cost (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
     Common.QueryCostAtMost (LeanVM.Prover.searchM F bits sp start count) w (2 * count)
   | _, 0 => cost_pure _ _
@@ -210,6 +218,7 @@ theorem findNonceM_cost (bits : Nat) (sp : Sponge) (fuel : Nat) :
     Common.QueryCostAtMost (findNonceM F bits sp fuel) w (2 * fuel) :=
   searchM_cost hc bits sp 0 fuel
 
+/-- Absorbing `k` whole blocks and the last costs `k + 1` calls. -/
 theorem absorbWith_cost : ∀ (k : Nat) (s : KeccakState) (d : List UInt8),
     Common.QueryCostAtMost (absorbWith F k s d) w (k + 1)
   | 0, _, _ => hc.perm _
@@ -220,6 +229,7 @@ theorem keccak256With_cost (data : Bytes) :
     Common.QueryCostAtMost (keccak256With F data) w (blocks data.length) :=
   cost_bind (absorbWith_cost hc _ _ _) (fun _ ↦ cost_pure _ 0) le_rfl
 
+/-- The nodes above `2^k` leaves cost at most `2^k` calls, one a node. -/
 theorem levelsWithHash_cost : ∀ (k : Nat) (level : Array Digest256),
     Common.QueryCostAtMost (LeanVM.Prover.levelsWithHash H k level) w (2 ^ k)
   | 0, _ => cost_pure _ _
@@ -248,6 +258,7 @@ theorem buildTreeWithHash_cost (height L : Nat) (word : LeanVM.Protocol.Compile.
   exact h
 
 
+/-- Climbing `height` levels from `nodes` costs at most `height` calls a node. -/
 theorem climbLevelsWithHash_cost : ∀ (height : Nat) (nodes : List (Nat × Digest256))
     (bytes : Bytes), Common.QueryCostAtMost (climbLevelsWithHash H height nodes bytes) w
       (height * nodes.length)
@@ -290,9 +301,10 @@ theorem pcsOpenWithHash_cost (root : Digest256) (height width row : Nat)
     simp only [List.length_nil, Nat.zero_add] at hlen
     have hd : leaves.length ≤ ps.length := by
       rw [hlen, List.length_mergeSort]; exact length_eraseDups_le ps
-    refine (cost_bind_of_support (b := height * leaves.length) (mapM_cost _ (blocks (8 * (width + 3)))
-      leaves fun ⟨q, leaf⟩ hq ↦ cost_bind ((hc.hash _).mono (blocks_mono ?_))
-        (fun _ ↦ cost_pure _ 0) le_rfl) fun nodes hnodes ↦ ?_).mono ?_
+    refine (cost_bind_of_support (b := height * leaves.length)
+      (mapM_cost _ (blocks (8 * (width + 3))) leaves fun ⟨q, leaf⟩ hq ↦
+        cost_bind ((hc.hash _).mono (blocks_mono ?_)) (fun _ ↦ cost_pure _ 0) le_rfl)
+      fun nodes hnodes ↦ ?_).mono ?_
     · rw [flatMap_toBytes_length]
       rcases hmem _ hq with h | h
       · simp at h
@@ -411,13 +423,16 @@ section Pieces
 
 variable {c : Costs}
 
+/-- A read. -/
 theorem readScalar_cost : PCost c (fun _ ↦ True) (PcsProgram.lift VerifierProgram.readScalar)
     c.read := ⟨le_rfl, fun _ ↦ trivial⟩
 
+/-- A sample. -/
 theorem sampleChallenge_cost :
     PCost c (fun _ ↦ True) (PcsProgram.lift VerifierProgram.sampleChallenge) c.sample :=
   ⟨le_rfl, fun _ ↦ trivial⟩
 
+/-- `n` reads. -/
 theorem readScalars_cost : ∀ n,
     PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.readScalars n)) (n * c.read)
   | 0 => trivial
@@ -427,6 +442,7 @@ theorem readScalars_cost : ∀ n,
     rw [lift_bind]
     exact PCost.bind (readScalars_cost n) (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ trivial
 
+/-- `n` samples. -/
 theorem sampleChallenges_cost : ∀ n,
     PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.sampleChallenges n)) (n * c.sample)
   | 0 => trivial
@@ -436,6 +452,7 @@ theorem sampleChallenges_cost : ∀ n,
     rw [lift_bind]
     exact PCost.bind (sampleChallenges_cost n) (by rw [Nat.succ_mul n]; omega) fun _ _ ↦ trivial
 
+/-- A grind, or nothing at `0` bits. -/
 theorem grindProofOfWork_cost (bits : Nat) :
     PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.grindProofOfWork bits)) c.grind := by
   unfold VerifierProgram.grindProofOfWork
@@ -443,18 +460,21 @@ theorem grindProofOfWork_cost (bits : Nat) :
   · trivial
   · exact ⟨le_rfl, trivial⟩
 
+/-- A check costs nothing. -/
 theorem require_cost (p : Prop) [Decidable p] :
     PCost c (fun _ ↦ True) (PcsProgram.lift (VerifierProgram.require p)) 0 := by
   unfold VerifierProgram.require
   split <;> trivial
 
+/-- A sumcheck of `k` plain rounds of degree two: two reads and a sample a round. -/
 theorem sumcheck_cost : ∀ (k : Nat) (claim : E),
     PCost c (fun _ ↦ True) (PcsProgram.lift (sumcheck claim 3 (List.replicate k none)))
       (k * (2 * c.read + c.sample))
   | 0, _ => trivial
   | k + 1, claim => by
     rw [List.replicate_succ, sumcheck, lift_bind]
-    refine PCost.bind (Q := fun _ ↦ True) (a := 2 * c.read) ?_ (by rw [Nat.succ_mul k]; omega) fun _ _ ↦ ?_
+    refine PCost.bind (Q := fun _ ↦ True) (a := 2 * c.read) ?_ (by rw [Nat.succ_mul k]; omega)
+      fun _ _ ↦ ?_
     · rw [sumcheckRoundPoly, lift_bind]
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
       rw [lift_bind]
@@ -464,6 +484,7 @@ theorem sumcheck_cost : ∀ (k : Nat) (claim : E),
       rw [lift_bind]
       exact PCost.bind (sumcheck_cost k _) (by rw [Nat.succ_mul k]; omega) fun _ _ ↦ trivial
 
+/-- The loop of `sampleQueries`: a sample a round, at most `remaining` positions. -/
 theorem sampleQueriesAux_cost (depth : Nat) : ∀ (fuel remaining : Nat),
     PCost c (fun qs : List Nat ↦ qs.length ≤ remaining)
       (PcsProgram.lift (sampleQueriesAux depth fuel remaining)) (fuel * c.sample)
@@ -512,12 +533,14 @@ def baseCost (c : Costs) (level : Level) : Nat :=
 def whirCost (c : Costs) : List Level → Nat
   | [] => 0
   | [level] => roundsCost c level + baseCost c level
-  | level :: next :: rest => roundsCost c level + switchCost c level next + whirCost c (next :: rest)
+  | level :: next :: rest =>
+    roundsCost c level + switchCost c level next + whirCost c (next :: rest)
 
 section Program
 
 variable {c : Costs}
 
+/-- The rounds of a level. -/
 theorem sumcheckRounds_cost (level : Level) (stateOf : E → WhirState) :
     PCost c (fun _ ↦ True) (LeanPcs.sumcheckRounds level stateOf) (roundsCost c level) := by
   unfold LeanPcs.sumcheckRounds roundsCost
@@ -525,10 +548,12 @@ theorem sumcheckRounds_cost (level : Level) (stateOf : E → WhirState) :
   refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
   exact PCost.bind (sumcheck_cost _ _) (by omega) fun ⟨_, _⟩ _ ↦ trivial
 
+/-- The code switch from `level` to `next`. -/
 theorem codeSwitch_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) (index : Nat)
     (level next : Level) (eqs : List E) (s : WhirState) (hlog : level.logLaneLen ≤ level.logDomain)
     (hh : next.logDomain ≤ c.height) (hw : 3 * 2 ^ next.fold ≤ c.width) :
-    PCost c (fun _ ↦ True) (LeanPcs.codeSwitch index level next eqs s) (switchCost c level next) := by
+    PCost c (fun _ ↦ True) (LeanPcs.codeSwitch index level next eqs s)
+      (switchCost c level next) := by
   unfold LeanPcs.codeSwitch switchCost
   have h1 := Nat.mul_le_mul_right c.sample hlog
   refine PCost.bind (Q := fun _ ↦ True) (a := c.commit next.logDomain)
@@ -543,6 +568,7 @@ theorem codeSwitch_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) (
   exact PCost.bind (Q := fun _ ↦ True) (a := c.query queries.length)
     ⟨fun _ l ↦ by simp, le_rfl, fun _ ↦ trivial⟩ (by omega) fun _ _ ↦ trivial
 
+/-- The base case. -/
 theorem baseCase_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) (index : Nat)
     (level : Level) (eqs : List E) (s : WhirState) :
     PCost c (fun _ ↦ True) (LeanPcs.baseCase index level eqs s) (baseCost c level) := by
@@ -632,6 +658,7 @@ namespace WordsLe
 
 variable {L : Nat} {α β : Type}
 
+/-- A script, then a continuation. -/
 theorem bind {S : Script α} {f : α → Script β} (hS : WordsLe L S) (hf : ∀ a, WordsLe L (f a)) :
     WordsLe L (S >>= f) := by
   induction S with
@@ -642,18 +669,22 @@ theorem bind {S : Script α} {f : α → Script β} (hS : WordsLe L S) (hf : ∀
   | commit word k ih => exact ⟨hS.1, ih hS.2⟩
   | query k ih => exact fun rows ↦ ih rows (hS rows)
 
+/-- Sending commits nothing. -/
 theorem sendList : ∀ xs : List E, WordsLe L (Script.sendList xs)
   | [] => trivial
   | _ :: xs => sendList xs
 
+/-- Sampling commits nothing. -/
 theorem sampleN : ∀ n, WordsLe L (Script.sampleN n)
   | 0 => trivial
   | n + 1 => bind (fun _ ↦ trivial) fun _ ↦ bind (sampleN n) fun _ ↦ trivial
 
+/-- A grind commits nothing. -/
 theorem grindBits (bits : Nat) : WordsLe L (Script.grindBits bits) := by
   unfold Script.grindBits
   split <;> trivial
 
+/-- Following a program that reads nothing commits nothing. -/
 theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe L (Script.follow V)
   | .ret _ => trivial
   | .fail => trivial
@@ -663,12 +694,14 @@ theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe 
   | .commit _ _ _ _ => trivial
   | .query _ _ _ => trivial
 
+/-- A sumcheck prover commits nothing. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     ∀ (modes : List (Option E)) (st : σ), WordsLe L (LeanVM.Prover.sumcheckBy round fold modes st)
   | [], _ => trivial
   | _ :: modes, _ => bind (sendList _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
       bind (sumcheckBy round fold modes _) fun _ ↦ trivial
 
+/-- The fold rounds commit nothing. -/
 theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (LeanVM.Prover.foldRoundsA k wt p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
 
@@ -689,6 +722,7 @@ theorem encodeNext_length (level : Level) (lanes : List (List E)) (g : List E) (
   rw [Prover.encodeNext, key, List.length_map, List.length_append]
   split <;> simp
 
+/-- A level has `2^(ℓ_i)` lanes. -/
 theorem levelLanes_length {A : Type} [Zero A] [Add A] (level : Level) (message : Array A)
     (randomness : Prover.LaneRandomness A) :
     (Prover.levelLanes level message randomness).length = 2 ^ level.fold := by
@@ -723,8 +757,9 @@ theorem wordsLe_baseCase {L : Nat} (level : Level) (folded : Array E × Array E)
 
 /-- **The prover's levels** commit leaves of at most `L` words, `L` bounding
 `3 (2^(ℓ_i) + 1)` on every level after the first. -/
-theorem wordsLe_whirLevels {L : Nat} : ∀ (levels : List Level) (coins : List Prover.SwitchRandomness)
-    (lanes : List (List E)) (g : List E) (weightsOf : E → List (List E)),
+theorem wordsLe_whirLevels {L : Nat} :
+    ∀ (levels : List Level) (coins : List Prover.SwitchRandomness) (lanes : List (List E))
+      (g : List E) (weightsOf : E → List (List E)),
     (∀ l ∈ levels.tail, 3 * (2 ^ l.fold + 1) ≤ L) →
     WordsLe L (Prover.whirLevels levels coins lanes g weightsOf)
   | [], _, _, _, _, _ => by rw [Prover.whirLevels]; trivial
@@ -739,6 +774,7 @@ theorem wordsLe_whirLevels {L : Nat} : ∀ (levels : List Level) (coins : List P
         wordsLe_whirLevels (next :: rest) coins _ _ _ fun l hl ↦ h l (by
           simp only [List.tail_cons] at hl ⊢; exact List.mem_cons_of_mem _ hl)
 
+/-- **The prover's program** commits leaves of at most `L` words. -/
 theorem wordsLe_proveWhir {L : Nat} (levels : List Level) (lanes : List (List K))
     (claims : List (List E × E)) (coins : List Prover.SwitchRandomness)
     (h : ∀ l ∈ levels.tail, 3 * (2 ^ l.fold + 1) ≤ L) :
@@ -752,32 +788,38 @@ namespace OWordsLe
 
 variable {L : Nat} {β : Type} {S : Option (Script β)}
 
+/-- After a send. -/
 theorem afterSend (h : OWordsLe L S) : OWordsLe L (Script.afterSend S) := by
   rcases S with _ | S
   · trivial
   · cases S <;> trivial
 
+/-- After a sample. -/
 theorem afterSample (x : E) (h : OWordsLe L S) : OWordsLe L (Script.afterSample x S) := by
   rcases S with _ | S
   · trivial
   · cases S <;> first | trivial | exact h x
 
+/-- After a grind. -/
 theorem afterGrind (h : OWordsLe L S) : OWordsLe L (Script.afterGrind S) := by
   rcases S with _ | S
   · trivial
   · cases S <;> trivial
 
+/-- After a commitment. -/
 theorem afterCommit (h : OWordsLe L S) : OWordsLe L (Script.afterCommit S) := by
   rcases S with _ | S
   · trivial
   · cases S <;> first | trivial | exact h.2
 
+/-- After an opening. -/
 theorem afterQuery (rows : List (List K)) (h : OWordsLe L S) :
     OWordsLe L (Script.afterQuery rows S) := by
   rcases S with _ | S
   · trivial
   · cases S <;> first | trivial | exact h rows
 
+/-- The matrix a script commits has rows of at most `L` words. -/
 theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L := by
   rcases S with _ | S
   · exact Nat.zero_le _
@@ -1011,6 +1053,109 @@ theorem proveWithHash_cost {shape : Shape} (committed : Prover.Committed shape)
   · exact cost_pure _ _
 
 end Runs
+
+/-! ## The numbers at each valid shape -/
+
+/-- The largest code length's exponent among the levels. -/
+def maxLogDomain (levels : List Level) : Nat := (levels.map Level.logDomain).foldr max 0
+
+/-- Every level's code is at most the largest. -/
+theorem le_maxLogDomain {levels : List Level} {l : Level} (h : l ∈ levels) :
+    l.logDomain ≤ maxLogDomain levels := by
+  induction levels with
+  | nil => simp at h
+  | cons a t ih =>
+    simp only [maxLogDomain, List.map_cons, List.foldr_cons] at ih ⊢
+    rcases List.mem_cons.1 h with rfl | h
+    · exact le_max_left _ _
+    · exact (ih h).trans (le_max_right _ _)
+
+/-- Whether the shape `(n, logInvRate)` has levels whose commitment costs at most `2^33` calls,
+whose opening with `2^25` nonces a grind at most `2^33`, and whose verifier at most `2^14`. -/
+def checkCalls (n logInvRate : Nat) : Bool :=
+  match ladder n logInvRate with
+  | some levels =>
+    decide (commitCalls ⟨n, logInvRate⟩ ≤ 2 ^ 33) &&
+      decide (proveCalls ⟨n, logInvRate⟩ levels (2 ^ 25) (maxLogDomain levels) 64 51 ≤ 2 ^ 33) &&
+      decide (verifierCalls ⟨n, logInvRate⟩ levels (maxLogDomain levels) 64 ≤ 2 ^ 14)
+  | none => false
+
+/-- The numbers hold at each of the 68 valid shapes, by one kernel check. -/
+theorem checkCalls_all :
+    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCalls n)) = true := by
+  decide +kernel
+
+/-- **The numbers at a valid shape**: its levels' commitment costs at most `2^33` calls, the
+opening with `2^25` nonces a grind at most `2^33`, and the verifier at most `2^14`. -/
+theorem calls_le {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hl : ladder shape.n shape.logInvRate = some levels) :
+    commitCalls shape ≤ 2 ^ 33 ∧
+      proveCalls shape levels (2 ^ 25) (maxLogDomain levels) 64 51 ≤ 2 ^ 33 ∧
+      verifierCalls shape levels (maxLogDomain levels) 64 ≤ 2 ^ 14 := by
+  obtain ⟨n, r⟩ := shape
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  dsimp only at h1 h2 h3 h4 hl
+  unfold minVariables at h1
+  unfold maxVariables at h2
+  have hc := List.all_eq_true.1 checkCalls_all n (List.mem_range'_1.2 (by omega))
+  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
+  unfold checkCalls at hc
+  rw [hl] at hc
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+  exact ⟨hc.1.1, hc.1.2, hc.2⟩
+
+/-- **A valid shape's levels fit** in heights `maxLogDomain`, widths `64` and later leaves of `51`
+words. -/
+theorem fits {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hl : ladder shape.n shape.logInvRate = some levels) :
+    Fits shape levels (maxLogDomain levels) 64 51 := by
+  obtain ⟨levels', hl', hf⟩ := ladder_facts h
+  obtain rfl := Option.some.inj (hl.symm.trans hl')
+  refine ⟨fun l hm ↦ ?_, fun _ hm ↦ le_maxLogDomain hm, ?_, fun l hm ↦ ?_⟩
+  · have hb := hf.level_bounds l hm
+    rw [Level.logLaneLen, log2Ceil_eq_clog]
+    exact Nat.clog_le_of_le_pow hb.2.2.2.2.2.1.le
+  · exact (Nat.pow_le_pow_right (by norm_num) (min_le_right _ _) :
+      2 ^ min (shape.n - 12) Whir.initialFold ≤ 2 ^ Whir.initialFold)
+  · rw [(hf.rest l hm).1]
+    omega
+
+section Valid
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {H : Bytes → OracleComp spec Digest256} {F : KeccakState → OracleComp spec KeccakState}
+  (hc : HashCost w H F)
+include hc
+
+/-- **The commitment at a valid shape** makes at most `2^33` permutation calls. -/
+theorem commitWithHash_le {shape : Shape} (h : shape.Valid) (words : Vector K (2 ^ shape.n))
+    (randomness : Prover.LaneRandomness K) :
+    Common.QueryCostAtMost (Prover.commitWithHash H F shape words randomness) w (2 ^ 33) := by
+  obtain ⟨levels, hl, -⟩ := ladder_facts h
+  exact (commitWithHash_cost hc shape words randomness).mono (calls_le h hl).1
+
+/-- **The opening at a valid shape**, `2^25` nonces a grind, makes at most `2^33` permutation
+calls, its verifier's run included. -/
+theorem proveWithHash_le {shape : Shape} (h : shape.Valid) (committed : Prover.Committed shape)
+    (point : Vector E shape.n) (coins : List Prover.SwitchRandomness) :
+    Common.QueryCostAtMost (Prover.proveWithHash H F committed point coins (2 ^ 25)) w
+      (2 ^ 33) := by
+  obtain ⟨levels, hl, -⟩ := ladder_facts h
+  exact (proveWithHash_cost hc committed point coins _ hl (fits h hl)).mono (calls_le h hl).2.1
+
+/-- **The verifier's run at a valid shape**, from roots of heights at most `maxLogDomain` and
+widths at most `64`, makes at most `whirCost` permutation calls; with the out-of-domain points
+(`oodPointsWith_cost`) and the claim's seed (`claimSeedWith_cost`), at most `verifierCalls ≤ 2^14`
+(`calls_le`). -/
+theorem verifyWhir_run_cost {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hl : ladder shape.n shape.logInvRate = some levels) (claims : List (List E × E))
+    (s : VerifierProgramState)
+    (hroots : ∀ r ∈ s.roots, r.2.1 ≤ maxLogDomain levels ∧ r.2.2.2 ≤ r.2.2.1 ∧ r.2.2.1 ≤ 64) :
+    Common.QueryCostAtMost (pcsRunWithHash H F (verifyWhir levels claims) s) w
+      (whirCost (verifierCosts (maxLogDomain levels) 64) levels) :=
+  pcsRunWithHash_cost hc _ _ _ s _ (verifyWhir_verifierCost (fits h hl) claims) hroots
+
+end Valid
 
 end LeanPcs.Calls
 
