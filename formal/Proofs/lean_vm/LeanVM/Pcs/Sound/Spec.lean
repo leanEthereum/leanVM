@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Sound.Tables
 public import LeanVM.Protocol.Whir.Sound.Spec
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The round-by-round specification of leanPCS's verifier
@@ -17,8 +18,6 @@ with the weighted invariant `TViolW` (ZOOK, ePrint 2026/391, Theorem 9.8).
   with probability at most `J L/|E|` of escape.
 -/
 
-set_option warningAsError false -- TODO(WP-S): remove with the last `sorry`
-
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -30,7 +29,11 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-- The fold of an opened leaf at `α` is the dot product of its lanes with `eqKernel α`. -/
 theorem dot_eqKernel_eq_foldsC (alphas vals : List E) (h : vals.length = 2 ^ alphas.length) :
     dot (eqKernel alphas) vals = foldsC alphas (laneFn vals) 0 := by
-  sorry -- TODO(WP-W): `multilinearEval vals alphas = dot (eqKernel alphas) vals`, then `foldRow_eq`
+  rw [← foldRow_eq alphas vals h, foldRow,
+    Complete.multilinearEval_eq_sum alphas.length vals alphas h rfl,
+    Complete.dot_eq_sum _ _ (by rw [eqKernel_length, h]), eqKernel_length]
+  refine Finset.sum_congr rfl fun j hj ↦ ?_
+  rw [Complete.getD_eqKernel alphas j (Finset.mem_range.mp hj), mul_comm]
 
 /-- A power batch whose first two coefficients are split off. -/
 theorem sum_cons_cons {t : ℕ} (d0 d1 lam : E) (d : Fin t → E) :

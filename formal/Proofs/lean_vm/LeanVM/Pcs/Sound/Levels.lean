@@ -3,6 +3,7 @@ module
 public import LeanVM.Pcs.Sound.Spec
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The levels of leanPCS, specified
@@ -22,8 +23,6 @@ The steps of the ghost program on the levels of a valid shape, with the certifie
 * **The levels** (`levelsSpecI`): from the doom of a level, no accepting return.
 -/
 
-set_option warningAsError false -- TODO(WP-S): remove with the last `sorry`
-
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -38,7 +37,8 @@ section Codes
 
 variable {shape : Shape} {i : ℕ} {level : Level}
 
-theorem code_level (hl : (pcsLevels shape)[i]? = some level) : (pcsCodes shape i).level = level := by
+theorem code_level (hl : (pcsLevels shape)[i]? = some level) :
+    (pcsCodes shape i).level = level := by
   simp [pcsCodes, List.getD_eq_getElem?_getD, hl]
 
 theorem lt_of_level (hl : (pcsLevels shape)[i]? = some level) : i < (pcsLevels shape).length := by
@@ -113,6 +113,54 @@ theorem roundOK (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
     fun f g ↦ by simpa using foldExact hv (lt_of_level hl) (cdom (pcsCodes shape i) h64) f g,
     fun _ ↦ by have := fold_le hv (lt_of_level hl); rwa [code_level hl] at this⟩
 
+/-! ### Lanes and positions -/
+
+/-- Entry `b` of the list of a tuple. -/
+theorem getD_ofFn_fin {n : ℕ} (f : Fin n → E) (b : Fin n) : (List.ofFn f).getD b 0 = f b := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some,
+    List.getElem_ofFn]
+
+/-- With no lane bit, the lanes are lane `0`. -/
+theorem rowsOf_zero {ι : Type*} (O : ℕ → ι → E) (u : Fin 0 → Bool) : rowsOf 0 O u = O 0 := by
+  simp [rowsOf, bitsToNat]
+
+/-- `N |E|^(m - 1)` of the `|E|^m` samples have probability `N/|E|`. -/
+theorem inv_card_pow_mul (N : ℕ) {m : ℕ} (hm : 1 ≤ m) :
+    (Fintype.card E : ENNReal)⁻¹ ^ m * ((N * Fintype.card E ^ (m - 1) : ℕ) : ENNReal) =
+      (N : ENNReal) / Fintype.card E := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' hm
+  have h0 : (Fintype.card E : ENNReal) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have ht : (Fintype.card E : ENNReal) ≠ ⊤ := ENNReal.natCast_ne_top _
+  rw [Nat.add_sub_cancel, pow_succ, Nat.cast_mul, Nat.cast_pow, div_eq_mul_inv]
+  calc _ = (N : ENNReal) * (Fintype.card E : ENNReal)⁻¹ *
+        ((Fintype.card E : ENNReal)⁻¹ ^ k * (Fintype.card E : ENNReal) ^ k) := by ring
+    _ = _ := by rw [← mul_pow, ENNReal.inv_mul_cancel h0 ht, one_pow, mul_one]
+
+/-- **The lane polynomial has degree at most `D`.** -/
+theorem natDegree_polyOf_lane (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    {lane : List E} (h : lane.length = level.laneLen) :
+    (polyOf (toCoefficientOrder level lane)).natDegree ≤ (pcsCodes shape i).D := by
+  have hb := (pcsLevels_facts hv).2.level_bounds level (List.mem_of_getElem? hl)
+  have hd := natDegree_polyOf_le (toCoefficientOrder level lane) (by
+    rw [length_toCoefficientOrder level _ h]
+    exact hb.2.2.2.2.2.1.le.trans (Nat.pow_le_pow_right (by norm_num) hb.2.2.2.2.1))
+  rw [length_toCoefficientOrder level _ h] at hd
+  have := level.two_pow_mainVars_lt_laneLen
+  rw [D_eq hv (lt_of_level hl), code_level hl]
+  omega
+
+/-- **The verifier's value of a lane at a leaf** is the value of its polynomial at the leaf's
+point. -/
+theorem novelEval_lane (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    {lane : List E} (h : lane.length = level.laneLen) (x : ℕ) :
+    novelEval (toCoefficientOrder level lane) (subspaceAtLeaf level x) =
+      (polyOf (toCoefficientOrder level lane)).eval (ofK (K.ofBits x)) := by
+  have h1 := level.mainVars_lt_logLaneLen
+  have h64 := logLaneLen_le hv hl
+  rw [subspaceAtLeaf, novelEval_eq (by omega) _ (by
+    rw [length_toCoefficientOrder level _ h, Nat.sub_add_cancel (by omega)]
+    exact level.laneLen_le)]
+
 end Codes
 
 /-! ## After the rounds -/
@@ -165,7 +213,8 @@ noncomputable def oodOf (ob : List E × List E) (U : (Fin next.fold → Bool) �
 distinct out-of-domain values. -/
 def OodSepI (cs : List (ℕ × ℕ × Word)) (ob : List E × List E) : Prop :=
   ∀ U ∈ nextList shape i next h64' cs, ∀ U' ∈ nextList shape i next h64' cs,
-    switchDec level next U ≠ switchDec level next U' → oodOf level next ob U ≠ oodOf level next ob U'
+    switchDec level next U ≠ switchDec level next U' →
+      oodOf level next ob U ≠ oodOf level next ob U'
 
 /-- The folded oracle at the column of leaf `q`. -/
 noncomputable def cAt (cs : List (ℕ × ℕ × Word)) (q : ℕ) : E :=
@@ -227,7 +276,59 @@ variable {shape i level next h64 h64' s alphas}
 /-- The query group's escape is below one. -/
 theorem eQueryI_lt_one (hv : shape.Valid) (hi : i < (pcsLevels shape).length) :
     eQueryI shape i < 1 := by
-  sorry -- TODO(WP-S): from `query_le` or `query_last_le`, `2^17 τ < 1`
+  have h : (2 : ENNReal)⁻¹ ^ 17 * eQueryI shape i ≤ pcsTau := by
+    rcases Nat.lt_or_ge (i + 1) (pcsLevels shape).length with hi' | hi'
+    · exact (mul_le_mul' le_rfl le_self_add).trans (query_le hv hi')
+    · exact query_last_le hv (by omega)
+  have hτ : pcsTau ≤ (2 : ENNReal)⁻¹ ^ 17 * 2⁻¹ ^ 111 :=
+    calc pcsTau ≤ pcsTau + 2⁻¹ ^ 131 := le_self_add
+      _ = 2⁻¹ ^ (17 + 111) := pcsTau_add
+      _ = _ := pow_add _ _ _
+  calc eQueryI shape i = 2 ^ 17 * (2⁻¹ ^ 17 * eQueryI shape i) := by
+        rw [← mul_assoc, inv_two_pow_cancel, one_mul]
+    _ ≤ 2 ^ 17 * (2⁻¹ ^ 17 * 2⁻¹ ^ 111) := mul_le_mul' le_rfl (h.trans hτ)
+    _ = 2⁻¹ ^ 111 := by rw [← mul_assoc, inv_two_pow_cancel, one_mul]
+    _ < 1 := by
+        rw [← ENNReal.inv_pow, ENNReal.inv_lt_one]
+        exact_mod_cast (show (1 : ℕ) < 2 ^ 111 by norm_num)
+
+/-- **The positions' escape** from a predicate of the positions and the commitments: if the
+positions breaking it, in range and `t` of them, all lie in a set of fewer than `A` columns, its
+escape is at most `((A - 1)/n)^t`. -/
+theorem escRet_positions_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (Q : List ℕ → List (ℕ × ℕ × Word) → Prop) (h₀ : List Ev)
+    (S : Finset (Fin (pcsCodes shape i).n)) (hS : S.card + 1 ≤ (pcsCodes shape i).A)
+    (hQ : ∀ qs : List ℕ, (∀ q ∈ qs, q < (pcsCodes shape i).n) → qs.length = level.queries →
+      ¬ Q qs (commits h₀) → ∀ q ∈ qs, ∀ h : q < (pcsCodes shape i).n,
+        (⟨q, h⟩ : Fin (pcsCodes shape i).n) ∈ S) :
+    escRet (fun qs h ↦ Q qs (commits h)) h₀ [] (sampleQueries level.logDomain level.queries) ≤
+      eQueryI shape i := by
+  classical
+  have hi := lt_of_level hl
+  have hlog : (pcsCodes shape i).cert.logN = level.logDomain := by
+    rw [(level_facts hv hi).2.1, code_level hl]
+  have hb := (pcsLevels_facts hv).2.level_bounds level (List.mem_of_getElem? hl)
+  have h1 : 1 ≤ level.logDomain := Nat.pos_of_ne_zero fun h0 ↦ by
+    have := hb.2.2.2.2.2.1
+    rw [h0] at this
+    have := level.two_pow_mainVars_lt_laneLen
+    have := Nat.one_le_two_pow (n := level.mainVars)
+    omega
+  have h192 : level.logDomain ≤ 192 := hb.2.2.2.2.1.trans (by norm_num)
+  rw [← hlog] at h1 h192 ⊢
+  refine (escRet_queries_le Q _ level.queries h1 h192 h₀
+    (fun j ↦ ∃ h : j < (pcsCodes shape i).n, (⟨j, h⟩ : Fin (pcsCodes shape i).n) ∈ S)
+    fun qs hqs hlen hQ' q hq ↦ ⟨hqs q hq, hQ qs hqs hlen hQ' q hq (hqs q hq)⟩).trans ?_
+  have hcard : (univ.filter fun j : Fin (2 ^ (pcsCodes shape i).cert.logN) ↦
+      ∃ h : (j : ℕ) < (pcsCodes shape i).n, (⟨j, h⟩ : Fin (pcsCodes shape i).n) ∈ S).card ≤
+      (pcsCodes shape i).A - 1 := by
+    refine le_trans (card_le_card fun j hj ↦ ?_) (by omega : S.card ≤ (pcsCodes shape i).A - 1)
+    obtain ⟨-, h, hjS⟩ := mem_filter.mp hj
+    exact hjS
+  rw [eQueryI, PcsCode.t, code_level hl,
+    show (((pcsCodes shape i).n : ℕ) : ENNReal) = 2 ^ (pcsCodes shape i).cert.logN by
+      simp [PcsCode.n, PcsCert.n]]
+  gcongr
 
 /-- The next commitment appends the next level's word, of its shape. -/
 theorem switch_commit {width : ℕ} (hwidth : width = widthAt shape (i + 1) next)
@@ -251,26 +352,134 @@ theorem switch_commit {width : ℕ} (hwidth : width = widthAt shape (i + 1) next
 
 open Classical in
 /-- **The out-of-domain sample's escape** is at most `eOodI` (ZOOK Lemma 9.4). -/
-theorem escRet_switch_ood_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
-    (hn : (pcsLevels shape)[i + 1]? = some next) (h₀ : List Ev)
-    (hI : SI1 shape i level next h64 s alphas (commits h₀)) :
+theorem escRet_switch_ood_le (hv : shape.Valid) (hn : (pcsLevels shape)[i + 1]? = some next)
+    (h₀ : List Ev) (hI : SI1 shape i level next h64 s alphas (commits h₀)) :
     escRet (fun ob h ↦ SI2 shape i level next h64 h64' s alphas ob (commits h)) h₀ []
       (sampleChallenges level.logLaneLen >>= fun oodPoint ↦
         sampleChallenges level.padLen >>= fun betas ↦ VerifierProgram.ret (oodPoint, betas)) ≤
       eOodI shape i level := by
-  sorry -- TODO(WP-S): `retExp_bind`, `retExp_sampleN`, then `card_oodPadEsc_le` on `nextList`
+  have hμ : 1 ≤ level.logLaneLen := by have := level.mainVars_lt_logLaneLen; omega
+  let G : List E × List E → ENNReal := fun ob ↦
+    if SI2 shape i level next h64 h64' s alphas ob (commits h₀) then 0 else 1
+  let bad := univ.filter fun ob : (Fin level.logLaneLen → E) × (Fin level.padLen → E) ↦
+    ∃ U ∈ nextList shape i next h64' (commits h₀), ∃ U' ∈ nextList shape i next h64' (commits h₀),
+      switchDec level next U ≠ switchDec level next U' ∧
+      oodPadValue (switchDec level next U).1 (switchDec level next U).2 ob.1 ob.2 =
+        oodPadValue (switchDec level next U').1 (switchDec level next U').2 ob.1 ob.2
+  have hG : ∀ f g, G (List.ofFn f, List.ofFn g) ≤ if (f, g) ∈ bad then 1 else 0 := by
+    intro f g
+    by_cases hq : SI2 shape i level next h64 h64' s alphas (List.ofFn f, List.ofFn g) (commits h₀)
+    · simp [G, hq]
+    · have hb : (f, g) ∈ bad := by
+        simp only [bad, mem_filter, mem_univ, true_and]
+        by_contra hno
+        refine hq ⟨hI, by simp, by simp, fun U hU U' hU' hne heq ↦ hno ⟨U, hU, U', hU', hne, ?_⟩⟩
+        simpa [oodOf, getD_ofFn_fin] using heq
+      simp [G, hq, hb]
+  have hexp : escRet (fun ob h ↦ SI2 shape i level next h64 h64' s alphas ob (commits h)) h₀ []
+      (sampleChallenges level.logLaneLen >>= fun oodPoint ↦
+        sampleChallenges level.padLen >>= fun betas ↦ VerifierProgram.ret (oodPoint, betas)) =
+      (Fintype.card E : ENNReal)⁻¹ ^ level.logLaneLen * ∑ f : Fin level.logLaneLen → E,
+        (Fintype.card E : ENNReal)⁻¹ ^ level.padLen * ∑ g : Fin level.padLen → E,
+          G (List.ofFn f, List.ofFn g) := by
+    unfold escRet
+    rw [retExp_commits (fun ob cs ↦
+      if SI2 shape i level next h64 h64' s alphas ob cs then (0 : ENNReal) else 1), List.append_nil]
+    change retExp (fun ob _ ↦ G ob) h₀ [] ((sampleChallenges level.logLaneLen).bind fun o ↦
+      (sampleChallenges level.padLen).bind fun β ↦ VerifierProgram.ret (o, β)) = _
+    rw [retExp_bind]
+    have hin : (fun o (h : List Ev) ↦ retExp (fun ob _ ↦ G ob) h []
+        ((sampleChallenges level.padLen).bind fun β ↦ VerifierProgram.ret (o, β))) =
+        fun o _ ↦ (Fintype.card E : ENNReal)⁻¹ ^ level.padLen *
+          ∑ g : Fin level.padLen → E, G (o, List.ofFn g) := by
+      funext o h
+      rw [retExp_bind]
+      have hret : (fun β (h' : List Ev) ↦ retExp (fun ob _ ↦ G ob) h' []
+          (VerifierProgram.ret (o, β))) = fun β _ ↦ G (o, β) := by
+        funext β h'
+        simp [retExp]
+      rw [hret, retExp_sampleN]
+    rw [hin, retExp_sampleN]
+  rw [hexp]
+  calc _ ≤ (Fintype.card E : ENNReal)⁻¹ ^ level.logLaneLen * ∑ f : Fin level.logLaneLen → E,
+        (Fintype.card E : ENNReal)⁻¹ ^ level.padLen * ∑ g : Fin level.padLen → E,
+          (if (f, g) ∈ bad then (1 : ENNReal) else 0) := by
+        gcongr
+        exact hG _ _
+    _ = (Fintype.card E : ENNReal)⁻¹ ^ (level.logLaneLen + level.padLen) * bad.card := by
+        rw [← Finset.mul_sum, ← mul_assoc, ← pow_add, ← Fintype.sum_prod_type', Finset.sum_boole]
+        simp
+    _ ≤ (Fintype.card E : ENNReal)⁻¹ ^ (level.logLaneLen + level.padLen) *
+          (((pcsCodes shape (i + 1)).L.choose 2 * max level.logLaneLen 1 *
+            Fintype.card E ^ (level.logLaneLen + level.padLen - 1) : ℕ) : ENNReal) := by
+        gcongr
+        rw [mul_assoc]
+        exact (card_oodPadEsc_le _ (switchDec level next)).trans (Nat.mul_le_mul_right _
+          (Nat.choose_le_choose 2 (card_tlist_le hv (lt_of_level hn) _ _)))
+    _ = eOodI shape i level := by rw [inv_card_pow_mul _ (by omega), eOodI]
+
+open Classical in
+/-- **The query step** (ZOOK Theorem 9.8, the query message). Let every polynomial of degree at
+most `D` close to the folded oracle violate the claim after the rounds, and the out-of-domain
+sample separate the next list. The positions that break `QDoomI` all lie in a set of at most
+`A - 1` columns: the agreement set of the lane polynomial of the one message consistent with the
+out-of-domain value. -/
+theorem exists_agreeSetI (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (cs : List (ℕ × ℕ × Word)) (ob : List E × List E) (y : E)
+    (hF : FInv shape i level h64 s alphas cs) (hsep : OodSepI shape i level next h64' cs ob) :
+    ∃ S : Finset (Fin (pcsCodes shape i).n), S.card + 1 ≤ (pcsCodes shape i).A ∧
+      ∀ qs : List ℕ, ¬ QDoomI shape i level next h64' s alphas cs ob y qs →
+        ∀ q ∈ qs, ∀ h : q < (pcsCodes shape i).n, (⟨q, h⟩ : Fin (pcsCodes shape i).n) ∈ S := by
+  have hA : 1 ≤ (pcsCodes shape i).A := by have := D_lt_A hv (lt_of_level hl); omega
+  by_cases hex : ∃ U ∈ nextList shape i next h64' cs, oodOf level next ob U = y
+  · obtain ⟨U₀, hU₀, ho⟩ := hex
+    -- The one message consistent with the answer, as a lane polynomial.
+    have huniq : ∀ U ∈ nextList shape i next h64' cs, oodOf level next ob U = y →
+        switchPol level next U = switchPol level next U₀ := fun U hU h₁ ↦ by
+      refine switchPol_eq_of_dec level.laneLen_le ?_
+      by_contra hne
+      exact hsep U hU U₀ hU₀ hne (h₁.trans ho.symm)
+    have hdeg : DegLE (pcsCodes shape i).D (fun _ : Fin 0 → Bool ↦ switchPol level next U₀) :=
+      fun _ ↦ natDegree_polyOf_lane hv hl (length_switchF level next U₀)
+    set S := agreeT (cdom (pcsCodes shape i) h64)
+      (fun _ : Fin 0 → Bool ↦ switchPol level next U₀)
+      (rowsOf 0 (foldsA alphas (orc shape i level cs))) with hSdef
+    by_cases hS : (pcsCodes shape i).A ≤ S.card
+    · -- It is close, so it violates the claim, and so does every member: no escape.
+      have hviol := hF _ hdeg hS
+      refine ⟨∅, by simpa using hA, fun qs hqs ↦ absurd (fun U hU h₁ ↦ ?_) hqs⟩
+      rw [huniq U hU h₁]
+      exact Or.inl hviol
+    · refine ⟨S, by omega, fun qs hqs q hq hlt ↦ ?_⟩
+      simp only [QDoomI, not_forall, not_or, not_not, not_exists, ne_eq] at hqs
+      obtain ⟨U, hU, h₁, -, hall⟩ := hqs
+      obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq
+      have he := hall ⟨k, hk⟩
+      rw [huniq U hU h₁] at he
+      have hc : cAt shape i level alphas cs qs[k] =
+          foldsA alphas (orc shape i level cs) 0 ⟨qs[k], hlt⟩ := dite_eq_left hlt
+      rw [hSdef, mem_agreeT]
+      intro r
+      rw [rowsOf_zero]
+      exact he.trans hc
+  · refine ⟨∅, by simpa using hA, fun qs hqs ↦ absurd (fun U hU h₁ ↦ ?_) hqs⟩
+    exact absurd ⟨U, hU, h₁⟩ hex
 
 open Classical in
 /-- **The query group's escape** is at most `eQueryI`: unless the member of the next list that
 the out-of-domain value names violates the claim, its lane polynomial agrees with the folded
 oracle on fewer than `A` columns. -/
 theorem escRet_switch_queries_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
-    (hn : (pcsLevels shape)[i + 1]? = some next) (ob : List E × List E) (y : E) (h₀ : List Ev)
+    (ob : List E × List E) (y : E) (h₀ : List Ev)
     (hI : SI2 shape i level next h64 h64' s alphas ob (commits h₀)) :
     escRet (fun qs h ↦ SI3 shape i level next h64 h64' s alphas ob y qs (commits h) ∧
       qs.length = level.queries) h₀ [] (sampleQueries level.logDomain level.queries) ≤
       eQueryI shape i := by
-  sorry -- TODO(WP-S): the agreement set of the named member, then `escRet_queries_le`
+  obtain ⟨hI1, ho, hb, hsep⟩ := hI
+  obtain ⟨S, hScard, hSq⟩ := exists_agreeSetI hv hl (commits h₀) ob y hI1.1 hsep
+  exact escRet_positions_le hv hl (fun qs cs ↦
+    SI3 shape i level next h64 h64' s alphas ob y qs cs ∧ qs.length = level.queries) h₀ S hScard
+    fun qs hqs hlen hQ ↦ hSq qs fun hD ↦ hQ ⟨⟨⟨hI1, ho, hb, hsep⟩, hqs, hD⟩, hlen⟩
 
 /-- **The verifier's batch of the opened leaves** is `Σ_k λ^k c'(q_k)`, with `c'` the folded
 oracle, at a level before the last. -/
@@ -280,7 +489,41 @@ theorem batchedI_eq (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
     (hqs : ∀ q ∈ qs, q < (pcsCodes shape i).n) (lam : E) :
     batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i)) =
       ∑ k : Fin qs.length, lam ^ (k : ℕ) * cAt shape i level alphas cs qs[k] := by
-  sorry -- TODO(WP-S): as leanVM's `batchedOf_eq`, with `dot_eqKernel_eq_foldsC`
+  rw [← sum_zip_powers]
+  unfold batchedI
+  rw [sumE_zipWith_map
+    (fun leaf ↦ dot (eqKernel alphas) (if i = 0 then leaf.map ofK else extRow leaf))
+    (wordOf cs i) qs _ (length_powers _ _)]
+  refine congrArg List.sum (List.map_congr_left fun wq hwq ↦ ?_)
+  have hlt := hqs _ (List.of_mem_zip hwq).2
+  obtain ⟨W, hW, hlen⟩ := hS
+  have hleaf : (wordOf cs i wq.2).length = widthAt shape i level := by
+    rw [wordOf_eq hW]
+    exact hlen _
+  -- Before the last level the lanes are the whole leaf.
+  have hlanes : (if i = 0 then (wordOf cs i wq.2).map ofK else extRow (wordOf cs i wq.2)) =
+      lanesAt i level (wordOf cs i wq.2) := by
+    by_cases h0 : i = 0
+    · rw [lanesAt, ite_eq_left h0, ite_eq_left h0]
+    · rw [lanesAt, ite_eq_right h0, ite_eq_right h0, List.take_of_length_le (by
+        rw [hleaf, widthAt, ite_eq_right h0, ite_eq_right (by omega)]
+        omega)]
+  have hrow : (lanesAt i level (wordOf cs i wq.2)).length = 2 ^ alphas.length := by
+    rw [halphas]
+    by_cases h0 : i = 0
+    · subst h0
+      have hfirst := ((pcsLevels_facts hv).2.first level (by
+        rw [Option.mem_def, List.head?_eq_getElem?]
+        exact hl)).2.1
+      rw [lanesAt, ite_eq_left rfl, List.length_map, hleaf, widthAt, ite_eq_left rfl, Shape.lanes,
+        hfirst]
+    · rw [lanesAt, ite_eq_right h0]
+      exact length_extRow _ _ (by
+        rw [List.length_take, hleaf, widthAt, ite_eq_right h0, ite_eq_right (by omega)]
+        omega)
+  simp only [cAt, hlt, ↓reduceDIte]
+  rw [hlanes, dot_eqKernel_eq_foldsC alphas _ hrow]
+  rfl
 
 open Classical in
 /-- **The batching challenge's escape**: at most `(t + 1) L'` values of `λ` leave the next level's
@@ -295,8 +538,6 @@ theorem card_switch_lambda_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = s
       (qs.length + 1) * (pcsCodes shape (i + 1)).L := by
   obtain ⟨⟨⟨hF, hS, hS', hlen⟩, ho, hb, hsep⟩, hqs, hQ⟩ := hI
   have hsw : level.Switch next := (pcsLevels_facts hv).2.switch hl hn
-  have hD' : (pcsCodes shape (i + 1)).D = next.laneLen - 1 := by
-    rw [D_eq hv (lt_of_level hn), code_level hn]
   have hbatch := fun lam : E ↦ batchedI_eq hv hl (lt_of_level hn) halphas hS hqs lam
   refine (card_le_card fun lam hlam ↦ ?_).trans ((card_filter_exists_le
     (nextList shape i next h64' cs) (fun U (lam : E) ↦
@@ -316,7 +557,6 @@ theorem card_switch_lambda_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = s
     have hid := tclaimW_preTable_switchState hv hl hn hs ho hb lam qs
       (s.claim + lam * y + lam * lam *
         batchedI i (eqKernel alphas) (powers lam qs.length) (qs.map (wordOf cs i))) U
-      (by rw [← hD']; exact hU)
     have heq' : tclaimW next.logLaneLen
         (preTable next (switchSt i level s alphas ob y qs lam (qs.map (wordOf cs i)))) U =
         s.claim + lam * y + lam * lam *
@@ -369,7 +609,7 @@ noncomputable def switchTailSpec {α : Type} {Post : α → List Ev → Prop} {T
   (Spec.ofNoMove (Pre := fun h ↦ SI1 shape i level next h64 s alphas (commits h))
     (Post := fun ob h ↦ SI2 shape i level next h64 h64' s alphas ob (commits h)) (T := 0)
     ((noMoves_sampleN _).bind fun _ ↦ (noMoves_sampleN _).bind fun _ ↦ NoMoves.ret _).noMove
-    (lt_of_le_of_lt hO pcsTau_lt_one) fun h₀ hI ↦ escRet_switch_ood_le hv hl hn h₀ hI).bind'
+    (lt_of_le_of_lt hO pcsTau_lt_one) fun h₀ hI ↦ escRet_switch_ood_le hv hn h₀ hI).bind'
       fun ob ↦
   (readInv (SI2 shape i level next h64 h64' s alphas ob) (T := 0) zero_le).bind' fun y ↦
   (grindInv (SI2 shape i level next h64 h64' s alphas ob) (b := Whir.queryGrindingBits)
@@ -378,7 +618,7 @@ noncomputable def switchTailSpec {α : Type} {Post : α → List Ev → Prop} {T
     (Post := fun qs h ↦ SI3 shape i level next h64 h64' s alphas ob y qs (commits h) ∧
       qs.length = level.queries) (T := eLamI shape i + 0)
     (noMoves_sampleQueriesAux _ _ _).noMove (eQueryI_lt_one hv (lt_of_level hl))
-    fun h₀ hI ↦ escRet_switch_queries_le hv hl hn ob y h₀ hI).bind' fun qs ↦
+    fun h₀ hI ↦ escRet_switch_queries_le hv hl ob y h₀ hI).bind' fun qs ↦
   (Spec.sampleE (Pre := fun h ↦ SI3 shape i level next h64 h64' s alphas ob y qs (commits h) ∧
       qs.length = level.queries)
     (Post := fun lam h ↦ NextPre shape i next h64'
@@ -457,6 +697,105 @@ theorem card_base_gamma_le (hv : shape.Valid) (hi : i < (pcsLevels shape).length
     ((foldExact hv hi _ _ _).mono (by simp)) hF).trans
     (Nat.add_le_add (card_tlist_le hv hi _ _) le_rfl)
 
+/-- **The mask lane of a completed leaf** at the last level: the leaf's last three words are the
+value of the disclosed lane's polynomial plus `γ*` times the fold of its lanes. -/
+theorem maskLane_of_complete (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (hlast : i + 1 = (pcsLevels shape).length) (halphas : alphas.length = level.fold) (γ : E)
+    {answer : List E} (hans : answer.length = level.laneLen) {cs : List (ℕ × ℕ × Word)}
+    (hS : Shaped shape i level cs) (q : Fin (pcsCodes shape i).n)
+    (hm : wordOf cs i q = completeLeaf level (eqKernel alphas) γ answer q
+      ((wordOf cs i q).take (3 * 2 ^ level.fold))) :
+    maskLane shape i level cs q =
+      (polyOf (toCoefficientOrder level answer)).eval (cdom (pcsCodes shape i) h64 q) +
+        γ * foldsA alphas (orc shape i level cs) 0 q := by
+  obtain ⟨W, hW, hlen⟩ := hS
+  have hi0 : i ≠ 0 := by have := (pcsLevels_facts hv).2.three_le_length; omega
+  have hleaf : (wordOf cs i q).length = 3 * 2 ^ level.fold + 3 := by
+    rw [wordOf_eq hW]
+    exact (hlen _).trans (by rw [widthAt, ite_eq_right hi0, ite_eq_left hlast])
+  have htake : ((wordOf cs i q).take (3 * 2 ^ level.fold)).length = 3 * 2 ^ level.fold := by
+    rw [List.length_take, hleaf]
+    omega
+  have hlanes : lanesAt i level (wordOf cs i q) =
+      extRow ((wordOf cs i q).take (3 * 2 ^ level.fold)) := ite_eq_right hi0
+  have hfold : foldsA alphas (orc shape i level cs) 0 q =
+      dot (eqKernel alphas) (extRow ((wordOf cs i q).take (3 * 2 ^ level.fold))) := by
+    rw [dot_eqKernel_eq_foldsC alphas _ (by rw [halphas]; exact length_extRow _ _ htake), ← hlanes]
+    rfl
+  have hdrop := congrArg (List.drop (3 * 2 ^ level.fold)) hm
+  simp only [completeLeaf] at hdrop
+  rw [List.drop_left' htake] at hdrop
+  show (extRow ((wordOf cs i q).drop (3 * 2 ^ level.fold))).getD 0 0 =
+    (polyOf (toCoefficientOrder level answer)).eval (ofK (K.ofBits q)) +
+      γ * foldsA alphas (orc shape i level cs) 0 q
+  rw [hdrop, hfold, ← novelEval_lane hv hl hans q]
+  rfl
+
+open Classical in
+/-- **The base case's query step** (ZOOK Lemma 7.4, the query message). From the doom of the line
+`g + γ* F`, the positions that leave neither the tail sumcheck's doom nor a leaf that fails
+`maskCheck` all lie in a set of at most `A - 1` columns: the agreement set of the disclosed lane's
+polynomial with `g + γ* F`. -/
+theorem exists_agreeSet_base (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = some level)
+    (hlast : i + 1 = (pcsLevels shape).length) (hs : s.After shape.n level)
+    (halphas : alphas.length = level.fold) (γ μStar : E) {answer : List E}
+    (hans : answer.length = level.laneLen) {cs : List (ℕ × ℕ × Word)}
+    (hG : GInv shape i level h64 s alphas γ μStar cs) (hS : Shaped shape i level cs) :
+    ∃ S : Finset (Fin (pcsCodes shape i).n), S.card + 1 ≤ (pcsCodes shape i).A ∧
+      ∀ qs : List ℕ, (∀ q ∈ qs, q < (pcsCodes shape i).n) →
+        ¬ (TailInv s.mainWeightAt (answer.take (2 ^ level.mainVars)) [] level.mainVars
+            (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) ∨
+          XB i level alphas γ answer qs cs) →
+        ∀ q ∈ qs, ∀ h : q < (pcsCodes shape i).n, (⟨q, h⟩ : Fin (pcsCodes shape i).n) ∈ S := by
+  have hi := lt_of_level hl
+  have hA : 1 ≤ (pcsCodes shape i).A := by have := D_lt_A hv hi; omega
+  have hdeg : DegLE (pcsCodes shape i).D
+      (fun _ : Fin 0 → Bool ↦ polyOf (toCoefficientOrder level answer)) :=
+    fun _ ↦ natDegree_polyOf_lane hv hl hans
+  set S := agreeT (cdom (pcsCodes shape i) h64)
+    (fun _ : Fin 0 → Bool ↦ polyOf (toCoefficientOrder level answer))
+    (fun u x ↦ maskLane shape i level cs x +
+      γ * rowsOf 0 (foldsA alphas (orc shape i level cs)) u x) with hSdef
+  by_cases hSc : (pcsCodes shape i).A ≤ S.card
+  · -- The lane is close to the line, so it violates the claim: the tail sumcheck's doom.
+    have hne := hG _ hdeg hSc
+    rw [tclaimW_postTable_polyOf hv hl hs hans] at hne
+    refine ⟨∅, by simpa using hA, fun qs _ hno ↦ absurd (Or.inl ⟨?_, ?_, ?_⟩) hno⟩
+    · have := level.two_pow_mainVars_lt_laneLen
+      rw [List.length_take, hans, List.length_nil, zero_add]
+      omega
+    · have := s.isMultiaffine_mainWeightAt hs.glued (by have := hs.vars; omega)
+      rwa [List.length_nil, zero_add, show level.mainVars = shape.n - s.alphas.length by
+        have := hs.vars; omega]
+    · rw [claimSum_msg0]
+      intro heq
+      have heq' : ∑ u : Fin level.mainVars → Bool, s.mainWeightAt (bitsL u) *
+          (answer.take (2 ^ level.mainVars)).getD (bitsToNat u) 0 =
+          μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars)) := heq
+      refine hne ?_
+      rw [heq', add_assoc, CharTwo.add_self_eq_zero, add_zero]
+  · refine ⟨S, by omega, fun qs hqs hno q hq hlt ↦ ?_⟩
+    obtain ⟨W, hW, hlen⟩ := hS
+    have hlog : (pcsCodes shape i).cert.logN = level.logDomain := by
+      rw [(level_facts hv hi).2.1, code_level hl]
+    -- The leaves pass `maskCheck`.
+    have hcheck : maskCheck level (eqKernel alphas) γ answer qs
+        (qs.map fun p ↦ W (p % 2 ^ level.logDomain)) := by
+      by_contra hc
+      refine hno (Or.inr ⟨(List.getElem?_eq_some_iff.mp hW).1, fun rows hrows hm ↦ hc ?_⟩)
+      simp only [hW, Option.map_some, Option.some.injEq] at hrows
+      rwa [hrows]
+    have hmod : q % 2 ^ level.logDomain = q := Nat.mod_eq_of_lt (by rw [← hlog]; exact hlt)
+    have hw : wordOf cs i = W := wordOf_eq hW
+    have hm := hcheck _ (mem_zip_map_self (fun p ↦ W (p % 2 ^ level.logDomain)) hq)
+    simp only [hmod] at hm
+    rw [← hw] at hm
+    have hmask := maskLane_of_complete (h64 := h64) hv hl hlast halphas γ hans ⟨W, hW, hlen⟩
+      ⟨q, hlt⟩ hm
+    rw [hSdef, mem_agreeT]
+    intro r
+    rw [hmask, rowsOf_zero, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+
 open Classical in
 /-- **The base case's query group**: unless the disclosed lane violates the claim, which is the
 tail sumcheck's doom, its polynomial agrees with `g + γ* F` on fewer than `A` columns, and a
@@ -470,7 +809,12 @@ theorem escRet_base_queries_le (hv : shape.Valid) (hl : (pcsLevels shape)[i]? = 
         level.mainVars (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) ∨
       XB i level alphas γ answer qs (commits h)) h₀ []
       (sampleQueries level.logDomain level.queries) ≤ eQueryI shape i := by
-  sorry -- TODO(WP-S): `tclaimW_postTable_polyOf`, `novelEval_eq`, then `escRet_firstQueries_le`
+  obtain ⟨hans, hG, hS⟩ := hI
+  obtain ⟨S, hScard, hSq⟩ := exists_agreeSet_base hv hl hlast hs halphas γ μStar hans hG hS
+  exact escRet_positions_le hv hl (fun qs cs ↦
+    TailInv s.mainWeightAt (answer.take (2 ^ level.mainVars)) [] level.mainVars
+        (μStar + γ * s.claim + dot s.auxWeight (answer.drop (2 ^ level.mainVars))) ∨
+      XB i level alphas γ answer qs cs) h₀ S hScard fun qs hqs _ hQ ↦ hSq qs hqs hQ
 
 variable (shape i level h64 s alphas) in
 open Classical in
