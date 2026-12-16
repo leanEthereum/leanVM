@@ -21,8 +21,8 @@ pub struct Committed {
     words: Vec<F64>,
     /// The seed and mask cells of the lanes of level 0.
     seed_mask: Vec<F64>,
-    /// The values of the lanes of level 0 at the last `main_vars` coordinates of each out-of-domain point.
-    ood_lane_values: [Vec<F192>; 2],
+    /// The evaluations of the lanes of level 0 at the last `main_vars` coordinates of each out-of-domain point.
+    ood_lane_evals: [Vec<F192>; 2],
     oracle: Oracle,
 }
 
@@ -35,11 +35,11 @@ impl Committed {
 
 /// Evaluates each lane of level 0 at the main coordinates `point[fold..]`, then the polynomial at `point`. Word `i` is
 /// cell `i >> fold` of lane `i mod 2^fold`.
-fn lane_values(words: &[F64], point: &[F192], fold: usize) -> (Vec<F192>, F192) {
+fn evaluate_lanes(words: &[F64], point: &[F192], fold: usize) -> (Vec<F192>, F192) {
     let lanes = 1 << fold;
     let lo = (point.len() - fold) / 2;
     let (low, high) = (eq_table(&point[fold..][..lo]), eq_table(&point[fold + lo..]));
-    let values = parallel::map_reduce(
+    let lane_evals = parallel::map_reduce(
         high.len(),
         || vec![F192::ZERO; lanes],
         |k| {
@@ -55,8 +55,8 @@ fn lane_values(words: &[F64], point: &[F192], fold: usize) -> (Vec<F192>, F192) 
         },
         |x, y| x.iter().zip(&y).map(|(&a, &b)| a + b).collect(),
     );
-    let value = dot(&values, &eq_table(&point[..fold]));
-    (values, value)
+    let eval = dot(&lane_evals, &eq_table(&point[..fold]));
+    (lane_evals, eval)
 }
 
 /// Commits to `2^n` words at rate `1/2`, for `16 <= n <= 32`.
@@ -84,12 +84,12 @@ pub fn commit_at_rate(words: Vec<F64>, log_inv_rate: usize, rng: &mut impl Crypt
     let levels = ladder(n.into(), log_inv_rate).expect("a supported number of words");
     let level = &levels[0];
     let seed_mask: Vec<F64> = sample_lane_randomness(level, rng);
-    let oracle = Oracle::encode_first(level, &words, &seed_mask);
+    let oracle = Oracle::encode_initial(level, &words, &seed_mask);
     let root = Digest(oracle.tree.root());
     let evaluations = tracing::info_span!("OOD").in_scope(|| {
         ood_points(n, &root).map(|ood_point| {
             let ood_point: Vec<F192> = ood_point.into_iter().map(F192::from).collect();
-            lane_values(&words, &ood_point, level.fold)
+            evaluate_lanes(&words, &ood_point, level.fold)
         })
     });
     let ood = evaluations.each_ref().map(|&(_, value)| E::from(value));
@@ -98,7 +98,7 @@ pub fn commit_at_rate(words: Vec<F64>, log_inv_rate: usize, rng: &mut impl Crypt
         levels,
         words,
         seed_mask,
-        ood_lane_values: evaluations.map(|(values, _)| values),
+        ood_lane_evals: evaluations.map(|(lane_evals, _)| lane_evals),
         oracle,
     }
 }
@@ -117,14 +117,14 @@ pub fn open(committed: Committed, point: &[E], rng: &mut impl CryptoRng) -> (Pcs
     assert_eq!(point.len(), n, "a point of n coordinates");
     let claim_point = point.to_vec();
     let point: Vec<F192> = point.iter().map(|&x| F192::from(x)).collect();
-    let (lane_values, value) =
-        tracing::info_span!("Lanes").in_scope(|| lane_values(&committed.words, &point, level.fold));
+    let (lane_evals, value) =
+        tracing::info_span!("Lanes").in_scope(|| evaluate_lanes(&committed.words, &point, level.fold));
     let claim = PcsClaim {
         commitment: committed.commitment,
         point: claim_point,
         value: E::from(value),
     };
     let mut ps = ProverState::new(claim_iv(&claim).words(), [0; 4]);
-    prove_whir(&mut ps, &committed, point, &lane_values, rng);
+    prove_whir(&mut ps, committed, point, lane_evals, rng);
     (claim, ps.into_proof())
 }

@@ -1,5 +1,5 @@
 //! WHIR opening of ZOOK Construction 11.1. Level `i` is stage `i + 1`. In a table of the `2^ell_i` lanes of a level,
-//! cell `e` of lane `u` is at `e 2^ell_i + u`.
+//! cell `c` of lane `u` is at `c 2^ell_i + u`.
 
 use std::iter::repeat_n;
 use std::ops::Add;
@@ -117,7 +117,7 @@ impl Oracle {
     }
 
     /// Level 0's oracle. Leaf `x` holds the code of each lane at `K(x)`, one word of `K` a lane.
-    pub(crate) fn encode_first(level: &Level, words: &[F64], seed_mask: &[F64]) -> Self {
+    pub(crate) fn encode_initial(level: &Level, words: &[F64], seed_mask: &[F64]) -> Self {
         Self::encode(level, 1 << level.fold, |w, out| {
             for (word, k) in out.iter_mut().zip(w..) {
                 *word = match k.checked_sub(words.len()) {
@@ -160,26 +160,26 @@ impl Oracle {
     }
 
     /// The Merkle opening of the leaves at `queries`, without `P_g(x)` at the last level, which the verifier computes.
-    fn open(&self, queries: &[usize]) -> Vec<u8> {
+    fn open(self, queries: &[usize]) -> Vec<u8> {
         let mask_words = if self.base_case_mask.is_empty() { 0 } else { EXT_DEG };
         self.tree
             .open(queries, |x| &self.leaf(x)[..self.leaf_words - mask_words])
     }
 }
 
-/// Reads the coefficients `[r | s | f | v]` at the cell indices of `[f | r | s | v]`.
-fn to_weight_order<T: Copy + Sync>(level: &Level, coefficients: &[T]) -> impl Fn(usize) -> T + Sync {
+/// The coefficient index of cell `c` of a lane. The cells are `[f | r | s | v]`, the coefficients `[r | s | f | v]`.
+fn coefficient_index(level: &Level, c: usize) -> usize {
     let (main, seed_mask_len) = (1 << level.main_vars, level.seed_mask_len());
-    move |e| match e {
-        e if e < main => coefficients[seed_mask_len + e],
-        e if e < main + seed_mask_len => coefficients[e - main],
-        e => coefficients[e],
+    match c {
+        c if c < main => seed_mask_len + c,
+        c if c < main + seed_mask_len => c - main,
+        c => c,
     }
 }
 
-/// The weight `sum_h scalars[h] eq(points[h], .)` of the input claims on the main cells of the folded lane. Each `eq`
+/// The weight `sum_h scalars[h] eq(points[h], .)` of the initial claims on the main cells of the folded lane. Each `eq`
 /// splits into a low and a high table on the bits of a cell.
-fn folded_input_weights(points: [&[F192]; 3], scalars: [F192; 3]) -> Vec<F192> {
+fn folded_initial_weights(points: [&[F192]; 3], scalars: [F192; 3]) -> Vec<F192> {
     let main_vars = points[0].len();
     let lo = main_vars / 2;
     let tables = points.map(|point| (eq_table(&point[..lo]), eq_table(&point[lo..])));
@@ -199,8 +199,8 @@ fn folded_input_weights(points: [&[F192]; 3], scalars: [F192; 3]) -> Vec<F192> {
     out
 }
 
-/// The weight of the next message after the code switch of `level`. Cell `e` of the folded lane weighs
-/// `weight[e] + lam eq(ood_point, e) + sum_q lam^(q + 2) X_j(x_q)`, `j` the coefficient index of cell `e`, and the pad
+/// The weight of the next message after the code switch of `level`. Cell `c` of the folded lane weighs
+/// `weight[c] + lam eq(ood_point, c) + sum_q lam^(q + 2) X_j(x_q)`, `j` the coefficient index of cell `c`, and the pad
 /// weighs `lam betas`. `eq_ood` is `eq(ood_point, .)`.
 fn message_weight(
     level: &Level,
@@ -213,34 +213,24 @@ fn message_weight(
     let query_weights = powers(lam, queries.len() + 2).split_off(2);
     let induced = tracing::info_span!("Induce")
         .in_scope(|| induce_prefix(level.log_lane_len(), level.lane_len(), queries, &query_weights));
-    let induced_at = to_weight_order(level, &induced);
-    let mut next = parallel::map_collect(weight.len(), |e| weight[e] + lam * eq_ood[e] + induced_at(e));
+    // `induced` is in the coefficient order.
+    let mut next = parallel::map_collect(weight.len(), |c| {
+        weight[c] + lam * eq_ood[c] + induced[coefficient_index(level, c)]
+    });
     next.extend(betas.iter().map(|&beta| lam * beta));
     next
 }
 
-/// The folded lane and its weight after the rounds (ZOOK equation (12)).
-///
-/// ```text
-/// lane    [ fbar | rbar | sbar            | vbar ]
-/// weight  [ c'   | 0    | sl_U(alphas, m) | d'   ]
-/// ```
-struct Folded {
-    lane: Vec<F192>,
-    weight: Vec<F192>,
-}
-
 /// The folded lane `sum_u eqs[u] (f_u, r_u, s_u)` of level 0, eight lanes at a time.
-fn fold_lanes(committed: &Committed, eqs: &[F192]) -> Vec<F192> {
-    let level = &committed.levels[0];
-    let (lanes, main_words) = (eqs.len(), committed.words.len());
+fn fold_initial_lanes(level: &Level, words: &[F64], seed_mask: &[F64], eqs: &[F192]) -> Vec<F192> {
+    let (lanes, main_words) = (eqs.len(), words.len());
     let eqs: Vec<F192x8> = eqs.as_chunks().0.iter().map(F192x8::from_array).collect();
     collect_chunks((1 << level.main_vars) + level.seed_mask_aux_len(), |k| {
         std::array::from_fn::<_, 8, _>(|t| {
             let w = (8 * k + t) * lanes;
             let cell = match w.checked_sub(main_words) {
-                None => &committed.words[w..][..lanes],
-                Some(at) => committed.seed_mask.get(at..).unwrap_or_default(),
+                None => &words[w..][..lanes],
+                Some(at) => seed_mask.get(at..).unwrap_or_default(),
             };
             let mut acc = Acc8::ZERO;
             for (eq, words) in eqs.iter().zip(cell.as_chunks::<8>().0) {
@@ -251,109 +241,136 @@ fn fold_lanes(committed: &Committed, eqs: &[F192]) -> Vec<F192> {
     })
 }
 
+/// The prover's state before the rounds of a level: its oracle and its lanes with their weight.
+struct WhirState {
+    oracle: Oracle,
+    lanes: Lanes,
+}
+
 /// The lanes that the rounds of a level fold, and what their weight needs.
-enum Lanes<'a> {
-    /// Level 0: the committed words, the three points, and each lane's value at the main coordinates of each point.
-    First {
-        committed: &'a Committed,
+enum Lanes {
+    /// Level 0: the committed words and the seed and mask cells, the three points, and the evaluations of each lane at
+    /// the main coordinates of each point.
+    Initial {
+        words: Vec<F64>,
+        seed_mask: Vec<F64>,
         points: [Vec<F192>; 3],
-        lane_values: [&'a [F192]; 3],
+        lane_evals: [Vec<F192>; 3],
     },
     /// Level `i >= 1`: the cells of its lanes and the weight on the cells of its message.
-    Next {
-        i: usize,
-        lanes: Vec<F192>,
-        weight: Vec<F192>,
-    },
+    Next { lanes: Vec<F192>, weight: Vec<F192> },
 }
 
-/// Sends `mu~ = sum_u <sl_U(u, m), s_u>`. Returns the mask weights and the challenge `epsilon`.
-fn mask_sum<T: Copy + Into<F192>>(ps: &mut ProverState, level: &Level, masks: &[T]) -> (Vec<F192>, F192) {
-    let lanes = 1 << level.fold;
-    let lane_weights: Vec<Vec<E>> = (0..lanes).map(|u| lane_mask_weight(level, u)).collect();
-    let mask_weights: Vec<F192> = (0..level.mask_len * lanes)
-        .map(|k| F192::from(lane_weights[k % lanes][k / lanes]))
-        .collect();
-    let mask_sum: F192 = (mask_weights.iter().zip(masks))
-        .map(|(&weight, &cell)| weight * cell.into())
-        .sum();
-    ps.add_scalar(mask_sum);
-    (mask_weights, ps.sample())
+impl Lanes {
+    /// The mask weights `sl_U(u, m)` of `level` and the mask sum `mu~ = sum_u <sl_U(u, m), s_u>`, `s_u` the mask cells
+    /// of lane `u`.
+    fn mask_sum(&self, level: &Level) -> (Vec<F192>, F192) {
+        let lanes = 1 << level.fold;
+        let lane_weights: Vec<Vec<E>> = (0..lanes).map(|u| lane_mask_weight(level, u)).collect();
+        let mask_weights: Vec<F192> = (0..level.mask_len * lanes)
+            .map(|k| F192::from(lane_weights[k % lanes][k / lanes]))
+            .collect();
+        // The mask cells follow the seed cells, and at a later level the seed cells follow the main cells.
+        let seeds = level.seed_len() << level.fold;
+        let mask_sum = match self {
+            Self::Initial { seed_mask, .. } => (mask_weights.iter().zip(&seed_mask[seeds..]))
+                .map(|(&weight, &cell)| weight * F192::from(cell))
+                .sum(),
+            Self::Next { lanes: cells, .. } => dot(
+                &mask_weights,
+                &cells[(1 << (level.main_vars + level.fold)) + seeds..][..mask_weights.len()],
+            ),
+        };
+        (mask_weights, mask_sum)
+    }
 }
 
-/// Steps 1 to 3: the mask sum, `epsilon`, and `ell_i` sumcheck rounds, lowest lane bit first, on the weight
-/// `epsilon W_u` of lane `u` plus `sl_U(u, m)` on its mask cells. At level 0 each `eq` of the claims' weight splits at
-/// the lane bits, so only [`fold_lanes`] reads the main cells.
-fn sumcheck_rounds(ps: &mut ProverState, level: &Level, lanes: Lanes) -> Folded {
+/// The state after the rounds of a level: its oracle, the folded lane and its weight (ZOOK equation (12)).
+///
+/// ```text
+/// lane    [ fbar | rbar | sbar            | vbar ]
+/// weight  [ c'   | 0    | sl_U(alphas, m) | d'   ]
+/// ```
+struct Folded {
+    oracle: Oracle,
+    lane: Vec<F192>,
+    weight: Vec<F192>,
+}
+
+/// Step 3 at the mask weights `sl_U(u, m)` and the batching challenge `epsilon` of steps 1 and 2: `ell_i` sumcheck
+/// rounds, lowest lane bit first, on the weight `epsilon W_u` of lane `u` plus `sl_U(u, m)` on its mask cells. `index`
+/// is the index of `level`.
+fn sumcheck_rounds(
+    ps: &mut ProverState,
+    index: usize,
+    level: &Level,
+    mask_weights: Vec<F192>,
+    epsilon: F192,
+    state: WhirState,
+) -> Folded {
     let (fold, lane_count) = (level.fold, 1 << level.fold);
-    match lanes {
-        Lanes::First {
-            committed,
+    let (lane, weight) = match state.lanes {
+        Lanes::Initial {
+            words,
+            seed_mask,
             points,
-            lane_values,
+            lane_evals,
         } => {
-            let seed_mask = &committed.seed_mask;
-            let (mask_weights, epsilon) = mask_sum(ps, level, &seed_mask[level.seed_len() * lane_count..]);
+            // Each `eq` of the claims' weight splits at the lane bits, so only `fold_initial_lanes` reads the main
+            // cells.
             let lane_eqs = points.each_ref().map(|point| eq_table(&point[..fold]));
             // Claim `h` weighs `epsilon^h` in `mu`, so `epsilon^(h + 1)` in `mu~ + epsilon mu`.
             let scales = powers(epsilon, 4);
             let (mut weights, mut values) = (Vec::new(), Vec::new());
             for u in 0..lane_count {
                 weights.extend((0..3).map(|h| scales[h + 1] * lane_eqs[h][u]));
-                weights.extend((0..level.mask_len).map(|e| mask_weights[e * lane_count + u]));
-                values.extend(lane_values.map(|lane_values| lane_values[u]));
+                weights.extend((0..level.mask_len).map(|c| mask_weights[c * lane_count + u]));
+                values.extend(lane_evals.each_ref().map(|lane_evals| lane_evals[u]));
                 let masks = level.seed_len()..level.seed_mask_len();
-                values.extend(masks.map(|e| F192::from(seed_mask[e * lane_count + u])));
+                values.extend(masks.map(|c| F192::from(seed_mask[c * lane_count + u])));
             }
             let (weight, _, alphas) = product_sumcheck(ps, weights, values, 3 + level.mask_len, F192::ONE);
             let main_points = points.each_ref().map(|point| &point[fold..]);
-            Folded {
-                lane: fold_lanes(committed, &eq_table(&alphas)),
-                weight: folded_input_weights(main_points, [weight[0], weight[1], weight[2]])
-                    .into_iter()
-                    .chain(repeat_n(F192::ZERO, level.seed_len()))
-                    .chain(weight[3..].iter().copied())
-                    .collect(),
-            }
+            let folded_weight = folded_initial_weights(main_points, [weight[0], weight[1], weight[2]])
+                .into_iter()
+                .chain(repeat_n(F192::ZERO, level.seed_len()))
+                .chain(weight[3..].iter().copied())
+                .collect();
+            // The fold comes last, so the words of level 0 drop right after it.
+            (
+                fold_initial_lanes(level, &words, &seed_mask, &eq_table(&alphas)),
+                folded_weight,
+            )
         }
-        Lanes::Next { i, lanes, weight } => {
+        Lanes::Next { lanes, weight } => {
             let (main, seeds) = (1 << (level.main_vars + fold), level.seed_len() << fold);
-            let masks = &lanes[main + seeds..][..level.mask_len << fold];
-            let (mask_weights, epsilon) = mask_sum(ps, level, masks);
             let mut weights = parallel::map_collect(weight.len(), |k| epsilon * weight[k]);
             drop(weight);
             weights.splice(main..main, repeat_n(F192::ZERO, seeds).chain(mask_weights));
             let mut dense = Dense { f: lanes, w: weights };
-            fold_rounds(ps, &mut dense, i, fold);
-            Folded {
-                lane: dense.f,
-                weight: dense.w,
-            }
+            fold_rounds(ps, &mut dense, index, fold);
+            (dense.f, dense.w)
         }
+    };
+    Folded {
+        oracle: state.oracle,
+        lane,
+        weight,
     }
 }
 
-/// The next level's oracle and the input of its rounds.
-struct Switched {
-    oracle: Oracle,
-    /// The cells of the next level's lanes, the main cells, the seed and mask cells, then the aux cells.
-    lanes: Vec<F192>,
-    /// The weight on the cells of the next message.
-    weight: Vec<F192>,
-}
-
 /// Step 4, the code switch from `level` to `next`. The next message is the folded lane, then the pad `r_ood`. Its aux
-/// cells are `[rbar | sbar | vbar | r_ood]`, which ZOOK equation (13) orders `[vbar | sbar | rbar | r_ood]`. Draws the
-/// pad, the seeds and `sigma` of `next`, then `g` if `next` is the last level.
+/// cells are `[rbar | sbar | vbar | r_ood]`, which ZOOK equation (13) orders `[vbar | sbar | rbar | r_ood]`. Returns
+/// the state of `next` before its rounds.
 fn code_switch(
     ps: &mut ProverState,
     level: &Level,
     next: &Level,
     folded: Folded,
-    oracle: &Oracle,
     rng: &mut impl CryptoRng,
-) -> Switched {
+) -> WhirState {
     let mut lanes = folded.lane;
+    // The draws, in order: the pad, the seeds and sigma of next, then g if next is the last level.
     lanes.extend((0..level.pad_len).map(|_| F192::uniform(rng)));
     let main = 1 << level.main_vars;
     lanes.splice(main..main, sample_lane_randomness::<F192>(next, rng));
@@ -375,19 +392,22 @@ fn code_switch(
     tracing::info_span!("Grind").in_scope(|| ps.grind(QUERY_GRINDING_BITS));
     let queries = sample_queries(ps, 1 << level.log_domain(), level.queries);
     let lam = ps.sample();
-    ps.add_merkle_opening(oracle.open(&queries));
-    Switched {
+    ps.add_merkle_opening(folded.oracle.open(&queries));
+    WhirState {
         oracle: next_oracle,
-        lanes,
-        weight: message_weight(level, folded.weight, eq_ood, &betas, lam, &queries),
+        lanes: Lanes::Next {
+            lanes,
+            weight: message_weight(level, folded.weight, eq_ood, &betas, lam, &queries),
+        },
     }
 }
 
 /// Step 5: sends `mu* = <weight, g>`, discloses `answer = g + gamma* folded_lane`, proves its inner product with the
 /// weight on the main cells with a sumcheck, and opens the queried leaves.
-fn base_case(ps: &mut ProverState, level: &Level, folded: Folded, oracle: &Oracle) {
+fn base_case(ps: &mut ProverState, level: &Level, folded: Folded) {
     let _span = tracing::info_span!("Base case").entered();
     let Folded {
+        oracle,
         lane: folded_lane,
         weight,
     } = folded;
@@ -406,53 +426,51 @@ fn base_case(ps: &mut ProverState, level: &Level, folded: Folded, oracle: &Oracl
     ps.add_merkle_opening(oracle.open(&queries));
 }
 
-/// The levels from `lanes` at `first_oracle`: the rounds, then the code switch, or the base case at the last level.
-fn whir_levels(
-    ps: &mut ProverState,
-    levels: &[Level],
-    mut lanes: Lanes,
-    first_oracle: &Oracle,
-    rng: &mut impl CryptoRng,
-) {
-    let mut oracle = None;
-    for (i, level) in levels.iter().enumerate() {
-        let current = oracle.as_ref().unwrap_or(first_oracle);
-        let folded = tracing::info_span!("Level", level = i).in_scope(|| sumcheck_rounds(ps, level, lanes));
-        let Some(next) = levels.get(i + 1) else {
-            return base_case(ps, level, folded, current);
+/// Every level of `levels`, from the `state` of the first one before its rounds.
+fn whir_levels(ps: &mut ProverState, levels: &[Level], mut state: WhirState, rng: &mut impl CryptoRng) {
+    for (index, level) in levels.iter().enumerate() {
+        let folded = tracing::info_span!("Level", level = index).in_scope(|| {
+            // Steps 1 and 2.
+            let (mask_weights, mask_sum) = state.lanes.mask_sum(level);
+            ps.add_scalar(mask_sum);
+            let epsilon = ps.sample();
+            sumcheck_rounds(ps, index, level, mask_weights, epsilon, state)
+        });
+        let Some(next) = levels.get(index + 1) else {
+            return base_case(ps, level, folded);
         };
-        let switched = tracing::info_span!("Code switch", level = i)
-            .in_scope(|| code_switch(ps, level, next, folded, current, rng));
-        lanes = Lanes::Next {
-            i: i + 1,
-            lanes: switched.lanes,
-            weight: switched.weight,
-        };
-        oracle = Some(switched.oracle);
+        state =
+            tracing::info_span!("Code switch", level = index).in_scope(|| code_switch(ps, level, next, folded, rng));
     }
 }
 
-/// The WHIR opening of the claim at `point` and of the commitment's two out-of-domain claims, `lane_values` the values
-/// of the lanes of level 0 at the main coordinates of `point`.
+/// The WHIR opening of the three initial claims, the claim at `point` and the commitment's two out-of-domain claims,
+/// batched by the powers of level 0's `epsilon`. `lane_evals` holds the evaluations of the lanes of level 0 at the main
+/// coordinates of `point`.
 pub(crate) fn prove_whir(
     ps: &mut ProverState,
-    committed: &Committed,
+    committed: Committed,
     point: Vec<F192>,
-    lane_values: &[F192],
+    lane_evals: Vec<F192>,
     rng: &mut impl CryptoRng,
 ) {
-    let [ood_0, ood_1] = ood_points(point.len() as u8, &committed.commitment.root)
+    let Committed {
+        commitment,
+        levels,
+        words,
+        seed_mask,
+        ood_lane_evals: [ood_lane_evals_0, ood_lane_evals_1],
+        oracle,
+    } = committed;
+    let [ood_0, ood_1] = ood_points(point.len() as u8, &commitment.root)
         .map(|ood_point| ood_point.into_iter().map(F192::from).collect());
-    let lanes = Lanes::First {
-        committed,
+    let lanes = Lanes::Initial {
+        words,
+        seed_mask,
         points: [point, ood_0, ood_1],
-        lane_values: [
-            lane_values,
-            &committed.ood_lane_values[0],
-            &committed.ood_lane_values[1],
-        ],
+        lane_evals: [lane_evals, ood_lane_evals_0, ood_lane_evals_1],
     };
-    whir_levels(ps, &committed.levels, lanes, &committed.oracle, rng);
+    whir_levels(ps, &levels, WhirState { oracle, lanes }, rng);
 }
 
 #[cfg(test)]
@@ -463,7 +481,7 @@ mod tests {
 
     use crate::tests::{point, words};
     use crate::whir::*;
-    use crate::{commit, lane_values};
+    use crate::{commit, evaluate_lanes};
 
     /// The prover changes one cell of the last folded lane before the base case. A changed main cell fails the final
     /// sumcheck, and a changed seed cell, of weight zero, fails the Merkle paths of the queries.
@@ -479,39 +497,41 @@ mod tests {
             let committed = commit(words(17, &mut rng), &mut rng);
             let point = point(17, &mut rng);
             let field_point: Vec<F192> = point.iter().map(|&x| F192::from(x)).collect();
-            let (lane_values, value) = lane_values(&committed.words, &field_point, levels[0].fold);
+            let (lane_evals, value) = evaluate_lanes(&committed.words, &field_point, levels[0].fold);
             let claim = PcsClaim {
                 commitment: committed.commitment,
                 point,
                 value: E::from(value),
             };
             let mut ps = ProverState::new(claim_iv(&claim).words(), [0; 4]);
+            let Committed {
+                words,
+                seed_mask,
+                ood_lane_evals: [ood_lane_evals_0, ood_lane_evals_1],
+                oracle,
+                ..
+            } = committed;
             let [ood_0, ood_1] =
                 ood_points(17, &claim.commitment.root).map(|ood_point| ood_point.into_iter().map(F192::from).collect());
-            let mut lanes = Lanes::First {
-                committed: &committed,
+            let lanes = Lanes::Initial {
+                words,
+                seed_mask,
                 points: [field_point, ood_0, ood_1],
-                lane_values: [
-                    &lane_values,
-                    &committed.ood_lane_values[0],
-                    &committed.ood_lane_values[1],
-                ],
+                lane_evals: [lane_evals, ood_lane_evals_0, ood_lane_evals_1],
             };
-            let mut oracle = None;
-            for (i, pair) in levels.windows(2).enumerate() {
-                let folded = sumcheck_rounds(&mut ps, &pair[0], lanes);
-                let previous = oracle.as_ref().unwrap_or(&committed.oracle);
-                let switched = code_switch(&mut ps, &pair[0], &pair[1], folded, previous, &mut rng);
-                lanes = Lanes::Next {
-                    i: i + 1,
-                    lanes: switched.lanes,
-                    weight: switched.weight,
+            let mut state = WhirState { oracle, lanes };
+            for (i, level) in levels.iter().enumerate() {
+                let (mask_weights, mask_sum) = state.lanes.mask_sum(level);
+                ps.add_scalar(mask_sum);
+                let epsilon = ps.sample();
+                let mut folded = sumcheck_rounds(&mut ps, i, level, mask_weights, epsilon, state);
+                let Some(next) = levels.get(i + 1) else {
+                    folded.lane[cell] += F192::ONE;
+                    base_case(&mut ps, level, folded);
+                    break;
                 };
-                oracle = Some(switched.oracle);
+                state = code_switch(&mut ps, level, next, folded, &mut rng);
             }
-            let mut folded = sumcheck_rounds(&mut ps, last, lanes);
-            folded.lane[cell] += F192::ONE;
-            base_case(&mut ps, last, folded, &oracle.unwrap());
             assert_eq!(verify_at_rate(&claim, LOG_INV_RATE, &ps.into_proof()), Err(error));
         }
     }
@@ -543,7 +563,7 @@ mod tests {
                 let oracle = if i == 0 {
                     let words: Vec<F64> = interleaved.iter().map(|&x| F64(E::from(x).c0)).collect();
                     let (main, rest) = words.split_at(lanes << level.main_vars);
-                    Oracle::encode_first(level, main, rest)
+                    Oracle::encode_initial(level, main, rest)
                 } else {
                     Oracle::encode_next(level, &interleaved, cells[lanes * lane_len..].to_vec())
                 };

@@ -1,9 +1,10 @@
 //! WHIR opening of ZOOK Construction 11.1. Level `i` is stage `i + 1`.
 //!
-//! A lane is a row of ZOOK's interleaved code, and a cell is one entry of a lane. A leaf holds the code of each lane at
-//! one domain point. The weight order of a lane is `[f | r | s | v]`: its main, seed, mask and aux cells. The sumcheck,
-//! the fold and the weights read the cells in this order. The coefficient order `[r | s | f | v]` is the order in
-//! which the code takes the cells as the coefficients of the lane polynomial in the novel basis.
+//! A lane is a row of ZOOK's interleaved code, and a cell is one entry of a lane, cell `c` of lane `u`. A leaf holds
+//! the code of each lane at one domain point. The weight order of a lane is `[f | r | s | v]`: its main, seed, mask and
+//! aux cells. The sumcheck, the fold and the weights read the cells in this order. The coefficient order
+//! `[r | s | f | v]` is the order in which the code takes the cells as the coefficients of the lane polynomial in the
+//! novel basis.
 
 use std::iter::repeat_n;
 use std::rc::Rc;
@@ -52,16 +53,25 @@ const WHIR_QUERIES: [[&[usize]; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_
     [&[56,33,27], &[56,33,27], &[56,33,27], &[56,33,25], &[56,33,24,23], &[56,32,23,21], &[56,32,23,20], &[56,32,23,19], &[56,32,23,18,17], &[56,32,23,18,16], &[56,32,23,18,16], &[56,32,23,18,15], &[56,32,23,18,15,14], &[57,32,23,18,15,14], &[57,33,23,18,15,13], &[57,33,23,18,15,13], &[57,33,23,18,15,13,12]],
 ];
 
-/// One level of the opening, with `2^fold` lanes.
+/// One level of the opening, with `2^fold` lanes. A lane holds four kinds of cells.
+///
+/// - `f` is its `2^main_vars` main cells.
+/// - `r` is its `queries + 1` seed cells.
+/// - `s` is its `mask_len` mask cells.
+/// - `v` is its `aux_len` aux cells.
 ///
 /// ```text
-/// weight order       [ f, 2^main_vars main | r, queries + 1 seed | s, mask_len mask | v, aux_len aux ]
+/// weight order       [ f | r | s | v ]
 /// coefficient order  [ r | s | f | v ]
 /// ```
 ///
 /// The fold of the lanes is one lane of the same length. Before the last level, its main cells are the main cells of
 /// the next level, and its seed, mask and aux cells, then `pad_len` random cells, the pad, are the carried cells: the
 /// aux cells of the next level.
+///
+/// The message of the level is the cells its lanes take from the level before, the words at level 0. Its entry
+/// `c 2^fold + u` belongs to lane `u`. The entries with `c < 2^main_vars` are the main cells of the lanes, and the
+/// later ones are their aux cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Level {
     /// `ell_i`, the number of fold rounds.
@@ -129,11 +139,11 @@ fn ladder_shape(n: usize, log_inv_rate: usize) -> Vec<(usize, usize)> {
     shape
 }
 
-/// The levels from `i`, with `main_vars_before` variables before its folds and `aux_len` aux cells per lane, until
+/// The levels from `index`, with `main_vars_before` variables before its folds and `aux_len` aux cells per lane, until
 /// either list ends. The mask has `2 * 3` cells of `K` at level 0 and 2 cells of `E` after (ZOOK Definition 6.1). The
 /// pad fills the next row of the next level's lanes with at least one cell (ZOOK equation (13)).
 fn levels_from(
-    i: usize,
+    index: usize,
     main_vars_before: usize,
     aux_len: usize,
     shape: &[(usize, usize)],
@@ -142,12 +152,12 @@ fn levels_from(
     let ([(fold, log_inv_rate), rest @ ..], [queries, more_queries @ ..]) = (shape, queries) else {
         return Vec::new();
     };
-    let mask_len = if i == 0 { 2 * EXT_DEG } else { 2 };
+    let mask_len = if index == 0 { 2 * EXT_DEG } else { 2 };
     let seed_mask_aux_len = queries + 1 + mask_len + aux_len;
     let (next_aux_len, pad_len) = match rest {
-        [(next, _), ..] => {
-            let next_aux_len = (seed_mask_aux_len + (1 << next)) >> next;
-            (next_aux_len, (next_aux_len << next) - seed_mask_aux_len)
+        [(next_fold, _), ..] => {
+            let next_aux_len = (seed_mask_aux_len + (1 << next_fold)) >> next_fold;
+            (next_aux_len, (next_aux_len << next_fold) - seed_mask_aux_len)
         }
         [] => (0, 0),
     };
@@ -162,7 +172,7 @@ fn levels_from(
     };
     let mut levels = vec![level];
     levels.extend(levels_from(
-        i + 1,
+        index + 1,
         main_vars_before - fold,
         next_aux_len,
         rest,
@@ -184,18 +194,9 @@ pub fn ladder(n: usize, log_inv_rate: usize) -> Option<Vec<Level>> {
     if !(Shape { n, log_inv_rate }).is_valid() {
         return None;
     }
-    let geometry = ladder_shape(n, log_inv_rate);
+    let shape = ladder_shape(n, log_inv_rate);
     let queries = WHIR_QUERIES[log_inv_rate - MIN_LOG_INV_RATE][n - MIN_VARIABLES];
-    (geometry.len() == queries.len()).then(|| levels_from(0, n, 0, &geometry, queries))
-}
-
-impl Level {
-    /// `row 2^ell_i + u`, the index in the message of the entry of lane `u` in row `row`. The message of a level is
-    /// the cells its lanes take from the level before, the words at level 0. Its rows below `2^d_i` hold the main cells
-    /// of the lanes, and the rows after them their aux cells.
-    pub fn message_index(&self, u: usize, row: usize) -> usize {
-        (row << self.fold) + u
-    }
+    (shape.len() == queries.len()).then(|| levels_from(0, n, 0, &shape, queries))
 }
 
 /// A lane of `lane_len` cells in the coefficient order from the lane in the weight order.
@@ -228,7 +229,7 @@ type WeightAt = Box<dyn Fn(&[E]) -> E>;
 
 /// A term of the running weight on the main cells.
 struct GluedClaim {
-    /// `epsilon^h` for input claim `h`, or `lam` or `lam^2`, times the `epsilon` of each sumcheck after it is added.
+    /// `epsilon^h` for initial claim `h`, or `lam` or `lam^2`, times the `epsilon` of each sumcheck after it is added.
     scalar: E,
     /// The number of fold challenges sampled before the claim.
     fold_start: usize,
@@ -236,21 +237,31 @@ struct GluedClaim {
     weight_at: WeightAt,
 }
 
-/// The weight of the queries of a code switch on the aux cells, at the next `alphas` and `eq(alphas, .)`.
-type AuxQueryWeight = Box<dyn FnOnce(&[E], &[E]) -> Vec<E>>;
+/// The weight on the aux cells of a level, folded at its `alphas`: a function of `alphas` and `eq(alphas, .)`.
+type AuxWeightAt = Box<dyn FnOnce(&[E], &[E]) -> Vec<E>>;
 
-/// The running claim and its weights, before or after the rounds of a level.
+/// The state before the rounds of a level: the running claim `mu` and its weight.
 struct WhirState {
     claim: E,
     /// Every fold challenge so far.
     alphas: Vec<E>,
     /// The weight on the main cells.
     glued: Vec<GluedClaim>,
-    /// The weight on the cells after the main cells. Before the rounds it is on the aux cells, without the weight of
-    /// the queries. After the rounds it is on the cells `[r | s | v]` of the folded lane.
-    aux_weight: Vec<E>,
-    /// The weight of the queries of the last code switch on the aux cells, which the next rounds evaluate.
-    aux_query_weight: Option<AuxQueryWeight>,
+    /// The weight on the aux cells.
+    aux_weight_at: AuxWeightAt,
+}
+
+/// The state after the rounds of a level. The rounds fold the lanes of the level into one lane `F` at `alphas`, and
+/// the claim becomes `mu' = <W', F>` for the folded weight `W'`.
+struct Folded {
+    claim: E,
+    alphas: Vec<E>,
+    /// `W'` on the main cells of `F`.
+    glued: Vec<GluedClaim>,
+    /// `W'` on the carried cells `[r | s | v]` of `F`, before the pad.
+    carried_weight: Vec<E>,
+    /// `eq(alphas, .)` at the `alphas` of the level, which folds an opened leaf.
+    eqs: Vec<E>,
 }
 
 /// `lam eq(ood_point, 2^d_i + k)` for each carried cell `k < omega_i + 1 + p_i + a_i` before the pad: the low
@@ -305,16 +316,15 @@ fn novel_eval(coefficients: &[E], what: &[K]) -> E {
     }
 }
 
-/// The weight at `point` of the queries `x_q`, with the weights `w_q`, on the main cells, main cell `e` at the
-/// coefficient `start + e`, for `start < 2^|point|`. `whats[q]` holds `What_b(x_q)` for `b <= |point|`.
+/// The weight at `point` of the queries `x_q`, with the weights `w_q`, on the main cells, main cell `c` at the
+/// coefficient `start + c`, for `start < 2^|point|`. `whats[q]` holds `What_b(x_q)` for `b <= |point|`.
 ///
 /// ```text
-/// induced_weight = sum_q w_q sum_e eq(point, e) X_(start + e)(x_q)        over e < 2^|point|
+/// induced_weight = sum_q w_q sum_c eq(point, c) X_(start + c)(x_q)        over c < 2^|point|
 /// ```
-///
-/// The sum over `e` runs over its bits, lowest first, with the sums `(no_carry, carry)` of the terms without and with
-/// a carry into the next bit of `start + e`.
 fn induced_weight(start: usize, whats: &[Vec<K>], query_weights: &[E], point: &[E]) -> E {
+    // The sum over `c` runs over its bits, lowest first, with the sums `(no_carry, carry)` of the terms without and
+    // with a carry into the next bit of `start + c`.
     let weight_at = |what: &[K]| {
         let (mut no_carry, mut carry) = (E::ONE, E::ZERO);
         for (b, &coordinate) in point.iter().enumerate() {
@@ -356,29 +366,29 @@ fn induced_weight(start: usize, whats: &[Vec<K>], query_weights: &[E], point: &[
 /// `w_q eq(alphas, u) (phi_k + phi_middle) X_k`.
 fn induced_aux_weight(level: &Level, whats: &[Vec<K>], query_weights: &[E], alphas: &[E], eqs: &[E]) -> Vec<E> {
     let lanes = eqs.len();
-    let aux_len = (level.seed_mask_aux_len() + level.pad_len) / lanes;
+    let next_aux_len = (level.seed_mask_aux_len() + level.pad_len) / lanes;
     // The factor of carried cell `k` is `[1, What_(d_i), 0][kind(k)]`.
     let kind = |k: usize| usize::from(k >= level.seed_mask_len()) + usize::from(k >= level.seed_mask_aux_len());
     let middle_kind = |h: usize| kind(h * lanes + lanes / 2);
     // Aux cell `h` takes the factor 1 below `one_end`, `What_(d_i)` below `top_end` and 0 after.
-    let one_end = (0..aux_len).take_while(|&h| middle_kind(h) == 0).count();
-    let top_end = (0..aux_len).take_while(|&h| middle_kind(h) <= 1).count();
-    let corrections: Vec<(usize, usize, usize)> = (0..aux_len * lanes)
+    let one_end = (0..next_aux_len).take_while(|&h| middle_kind(h) == 0).count();
+    let top_end = (0..next_aux_len).take_while(|&h| middle_kind(h) <= 1).count();
+    let corrections: Vec<(usize, usize, usize)> = (0..next_aux_len * lanes)
         .filter(|&k| kind(k) != middle_kind(k / lanes))
         .map(|k| (k, kind(k), middle_kind(k / lanes)))
         .collect();
-    let (mut total, mut correction_sums) = (vec![E::ZERO; aux_len], vec![E::ZERO; corrections.len()]);
+    let (mut total, mut correction_sums) = (vec![E::ZERO; next_aux_len], vec![E::ZERO; corrections.len()]);
     for (&weight, what) in query_weights.iter().zip(whats) {
         let top = what[level.main_vars];
         let factors = [K::ONE, top, K::ZERO];
         let lane_sum = (alphas.iter().zip(what))
             .map(|(&alpha, &value)| E::ONE + alpha * (K::ONE + value))
             .fold(weight, |product, factor| product * factor);
-        let cell_what = &what[alphas.len()..];
-        novel_spread(&mut total[..one_end], lane_sum, cell_what);
+        let aux_what = &what[alphas.len()..];
+        novel_spread(&mut total[..one_end], lane_sum, aux_what);
         let top_lane_sum = lane_sum * top;
         for h in one_end..top_end {
-            total[h] += top_lane_sum * novel_at(h, cell_what);
+            total[h] += top_lane_sum * novel_at(h, aux_what);
         }
         for (sum, &(k, cell_kind, middle_kind)) in correction_sums.iter_mut().zip(&corrections) {
             let (factor, basis) = (factors[cell_kind] + factors[middle_kind], novel_at(k, what));
@@ -391,53 +401,67 @@ fn induced_aux_weight(level: &Level, whats: &[Vec<K>], query_weights: &[E], alph
     total
 }
 
-/// Steps 1 to 3: the mask sum `mu~`, the batching challenge `epsilon`, and `ell_i` sumcheck rounds on
+/// The state of level 0 at its `epsilon`: the three initial claims `(point, value)` batched with the powers of
+/// `epsilon`, each point glued with the weight `eq(point, .)`.
+fn initial_state(epsilon: E, claims: [(Vec<E>, E); 3]) -> WhirState {
+    let scalars = powers(epsilon, claims.len());
+    let claim = (scalars.iter().zip(&claims))
+        .map(|(&scalar, &(_, value))| scalar * value)
+        .sum();
+    let glued = (scalars.into_iter().zip(claims))
+        .map(|(scalar, (point, _))| GluedClaim {
+            scalar,
+            fold_start: 0,
+            weight_at: Box::new(move |x| eq_eval(&point, x)),
+        })
+        .collect();
+    WhirState {
+        claim,
+        alphas: Vec::new(),
+        glued,
+        aux_weight_at: Box::new(|_, _| Vec::new()),
+    }
+}
+
+/// Step 3 at the mask sum `mu~` and the batching challenge `epsilon` of steps 1 and 2: `ell_i` sumcheck rounds on
 /// `mu~ + epsilon mu`, lowest lane bit first. The weight becomes `epsilon` times the weight folded at `alphas`, and
-/// `sl_U(alphas, m)` on the mask cells (ZOOK equation (12)). Returns `eq(alphas, .)` and the state.
+/// `sl_U(alphas, m)` on the mask cells (ZOOK equation (12)).
 fn sumcheck_rounds(
     transcript: &mut Transcript,
     level: &Level,
-    state_of: Box<dyn FnOnce(E) -> WhirState>,
-) -> Result<(Vec<E>, WhirState), VerifierError> {
-    let mask_sum = transcript.next_scalar()?;
-    let epsilon = transcript.sample();
-    let mut s = state_of(epsilon);
-    let (alphas, claim) = sumcheck(transcript, mask_sum + epsilon * s.claim, 3, &vec![None; level.fold])?;
+    mask_sum: E,
+    epsilon: E,
+    mut state: WhirState,
+) -> Result<Folded, VerifierError> {
+    let (alphas, claim) = sumcheck(transcript, mask_sum + epsilon * state.claim, 3, &vec![None; level.fold])?;
     let eqs = eq_kernel(&alphas);
-    let carried = (s.aux_weight.chunks_exact(eqs.len())).map(|weights| dot(&eqs, weights));
-    let folded_query_weight =
-        (s.aux_query_weight).map_or_else(|| vec![E::ZERO; level.aux_len], |weight| weight(&alphas, &eqs));
-    let aux = carried
-        .zip(folded_query_weight)
-        .map(|(weight, query)| epsilon * (weight + query));
-    for glued in &mut s.glued {
+    let aux_weight = (state.aux_weight_at)(&alphas, &eqs);
+    for glued in &mut state.glued {
         glued.scalar *= epsilon;
     }
-    s.alphas.extend(&alphas);
-    let state = WhirState {
+    state.alphas.extend(&alphas);
+    Ok(Folded {
         claim,
-        alphas: s.alphas,
-        glued: s.glued,
-        aux_weight: repeat_n(E::ZERO, level.seed_len())
+        alphas: state.alphas,
+        glued: state.glued,
+        carried_weight: repeat_n(E::ZERO, level.seed_len())
             .chain(mask_weight(level.mask_len, alphas.iter().copied().sum()))
-            .chain(aux)
+            .chain(aux_weight.into_iter().map(|weight| epsilon * weight))
             .collect(),
-        aux_query_weight: None,
-    };
-    Ok((eqs, state))
+        eqs,
+    })
 }
 
 /// Step 4, the code switch from `level`. The claim becomes `mu' + lam ood_value + lam^2 sum_q lam^q P_F(x_q)`, `P_F(x)`
-/// the lanes of leaf `x` folded by `eqs`. The out-of-domain claim and the queries are glued on the main cells.
-/// The carried cells before the pad gain their out-of-domain weight, the pad weighs `lam betas`, and the queries weigh
-/// the aux cells of the next level after its rounds.
+/// the lanes of leaf `x` folded by `eq(alphas, .)`. The out-of-domain claim and the queries are glued on the main
+/// cells. The carried cells before the pad gain their out-of-domain weight, the pad weighs `lam betas`, and the
+/// queries weigh `lam^2` times `induced_aux_weight` on the aux cells of the next level.
 fn code_switch(
     transcript: &mut Transcript,
     index: usize,
     level: &Level,
     root: Digest,
-    eqs: &[E],
-    s: WhirState,
+    folded: Folded,
 ) -> Result<(WhirState, Digest), VerifierError> {
     let next_root = transcript.next_digest()?;
     let ood_point = transcript.samples(level.log_lane_len());
@@ -459,66 +483,67 @@ fn code_switch(
         }
     };
     let batched: E = (leaves.iter().zip(query_weights.iter()))
-        .map(|(leaf, &query_weight)| query_weight * dot(eqs, &lanes_of(leaf)))
+        .map(|(leaf, &query_weight)| query_weight * dot(&folded.eqs, &lanes_of(leaf)))
         .sum();
-    let aux_weight = (s.aux_weight.iter().zip(carried_ood_weight(level, &ood_point, lam)))
-        .map(|(&weight, ood)| weight + ood)
-        .chain(betas.iter().map(|&beta| lam * beta))
-        .collect();
-    let (lam_2, fold_start, start, level) = (lam * lam, s.alphas.len(), level.seed_mask_len(), *level);
-    let ood_weight = move |point: &[E]| {
-        let zeros = repeat_n(E::ZERO, ood_point.len() - point.len());
-        eq_eval(&ood_point, &point.iter().copied().chain(zeros).collect::<Vec<E>>())
-    };
-    let query_weight = {
-        let (whats, query_weights) = (whats.clone(), query_weights.clone());
-        move |point: &[E]| induced_weight(start, &whats, &query_weights, point)
-    };
-    let mut glued = s.glued;
+    // The weight on the carried cells and the pad, which are the aux cells of the lanes of the next level.
+    let aux_weight: Vec<E> = (folded
+        .carried_weight
+        .iter()
+        .zip(carried_ood_weight(level, &ood_point, lam)))
+    .map(|(&weight, ood)| weight + ood)
+    .chain(betas.iter().map(|&beta| lam * beta))
+    .collect();
+    let (lam_sqr, fold_start, start, level) = (lam * lam, folded.alphas.len(), level.seed_mask_len(), *level);
+    let mut glued = folded.glued;
     glued.push(GluedClaim {
         scalar: lam,
         fold_start,
-        weight_at: Box::new(ood_weight),
+        weight_at: Box::new(move |point: &[E]| {
+            let zeros = repeat_n(E::ZERO, ood_point.len() - point.len());
+            eq_eval(&ood_point, &point.iter().copied().chain(zeros).collect::<Vec<E>>())
+        }),
     });
     glued.push(GluedClaim {
-        scalar: lam_2,
+        scalar: lam_sqr,
         fold_start,
-        weight_at: Box::new(query_weight),
+        weight_at: Box::new({
+            let (whats, query_weights) = (whats.clone(), query_weights.clone());
+            move |point: &[E]| induced_weight(start, &whats, &query_weights, point)
+        }),
     });
     let state = WhirState {
-        claim: s.claim + lam * ood_value + lam_2 * batched,
-        alphas: s.alphas,
+        claim: folded.claim + lam * ood_value + lam_sqr * batched,
+        alphas: folded.alphas,
         glued,
-        aux_weight,
-        aux_query_weight: Some(Box::new(move |alphas, eqs| {
-            let weight = induced_aux_weight(&level, &whats, &query_weights, alphas, eqs);
-            weight.into_iter().map(|weight| lam_2 * weight).collect()
-        })),
+        // Each aux cell: its weights on the lanes folded by `eqs`, plus `lam^2` times the weight of the queries.
+        aux_weight_at: Box::new(move |alphas, eqs| {
+            let queries = induced_aux_weight(&level, &whats, &query_weights, alphas, eqs);
+            (aux_weight.chunks_exact(eqs.len()).zip(queries))
+                .map(|(cell, query)| dot(eqs, cell) + lam_sqr * query)
+                .collect()
+        }),
     };
     Ok((state, next_root))
 }
 
-/// Step 5, the base case: `answer = g + gamma* F`, `F` the folded lane, `W'` its weight, `mu' = <W', F>` and `g` a
-/// mask lane. The aux part of `<W', answer>` is added to `mu* + gamma* mu'`, and a sumcheck checks the main part, its
-/// last claim the glued weight at the terminal point times the main cells of `answer` at `tail`. Each opened leaf ends
-/// with `P_g(x) = P_answer(x) + gamma* P_F(x)`, which its Merkle path checks.
-fn base_case(
-    transcript: &mut Transcript,
-    level: &Level,
-    root: Digest,
-    eqs: &[E],
-    s: WhirState,
-) -> Result<(), VerifierError> {
+/// Step 5, the base case at the folded lane `F`, its weight `W'`, the claim `mu' = <W', F>` and a mask lane `g`. It
+/// reads `mu* = <W', g>` from the prover, samples `gamma*`, and checks `<W', answer> = mu* + gamma* mu'` for
+/// `answer = g + gamma* F`, and the Merkle path of each opened leaf `x` with `P_g(x) = P_answer(x) + gamma* P_F(x)` at
+/// its end.
+fn base_case(transcript: &mut Transcript, level: &Level, root: Digest, folded: Folded) -> Result<(), VerifierError> {
     let mu_star = transcript.next_scalar()?;
     let gamma_star = transcript.sample();
     let answer = transcript.next_scalars(level.lane_len())?;
     transcript.grind_check(QUERY_GRINDING_BITS)?;
     let queries = sample_queries(transcript, level.log_domain(), level.queries);
     let main = 1 << level.main_vars;
-    let target = mu_star + gamma_star * s.claim + dot(&s.aux_weight, &answer[main..]);
+    // The known contribution of the seed, mask and aux cells to `<W', answer>` goes into the target. The sumcheck
+    // checks the main part.
+    let target = mu_star + gamma_star * folded.claim + dot(&folded.carried_weight, &answer[main..]);
     let (tail, claim) = sumcheck(transcript, target, 3, &vec![None; level.main_vars])?;
-    let point = [&s.alphas[..], &tail].concat();
-    let weight: E = (s.glued.iter())
+    // The last claim is the glued weight at the terminal point times the main cells of `answer` at `tail`.
+    let point = [&folded.alphas[..], &tail].concat();
+    let weight: E = (folded.glued.iter())
         .map(|glued| glued.scalar * (glued.weight_at)(&point[glued.fold_start..]))
         .sum();
     require(
@@ -527,60 +552,59 @@ fn base_case(
     )?;
     let (coefficients, subspace_at_leaf) = (to_coefficient_order(level, &answer), subspace_at_leaf(level));
     let row_words = EXT_DEG << level.fold;
+    // The proof does not hold `P_g(x)`, so the verifier adds it to the end of each opened leaf.
     transcript.merkle_with(root, level.log_domain(), &queries, row_words, row_words, |x, row| {
-        let g_at_leaf = novel_eval(&coefficients, &subspace_at_leaf(x)) + gamma_star * dot(eqs, &ext_row(row));
+        let g_at_leaf = novel_eval(&coefficients, &subspace_at_leaf(x)) + gamma_star * dot(&folded.eqs, &ext_row(row));
         row.extend([g_at_leaf.c0, g_at_leaf.c1, g_at_leaf.c2].map(K));
     })?;
     Ok(())
 }
 
-/// Level `index` at `root` and the levels after it, the first at the state `state_of(epsilon)`: the rounds, then the
-/// code switch and the next level, or the base case at the last level.
+/// Level `index` at `root` from step 3 and the levels after it, at the `mask_sum` and `epsilon` of level `index` and
+/// from `state`.
 fn whir_levels(
     transcript: &mut Transcript,
     index: usize,
     levels: &[Level],
     root: Digest,
-    state_of: Box<dyn FnOnce(E) -> WhirState>,
+    mask_sum: E,
+    epsilon: E,
+    state: WhirState,
 ) -> Result<(), VerifierError> {
     let [level, rest @ ..] = levels else {
         return Err(VerifierError::WhirNoTerminalLevel);
     };
-    let (eqs, s) = sumcheck_rounds(transcript, level, state_of)?;
+    let folded = sumcheck_rounds(transcript, level, mask_sum, epsilon, state)?;
     if rest.is_empty() {
-        return base_case(transcript, level, root, &eqs, s);
+        return base_case(transcript, level, root, folded);
     }
-    let (s, next_root) = code_switch(transcript, index, level, root, &eqs, s)?;
-    whir_levels(transcript, index + 1, rest, next_root, Box::new(|_| s))
+    let (state, next_root) = code_switch(transcript, index, level, root, folded)?;
+    // Step 1 and step 2 of the next level.
+    let mask_sum = transcript.next_scalar()?;
+    let epsilon = transcript.sample();
+    whir_levels(transcript, index + 1, rest, next_root, mask_sum, epsilon, state)
 }
 
-/// Verifies the opening at `root` of the claims `(point_j, value_j)`, batched by the powers of level 0's `epsilon` and
-/// each glued with the weight `eq(point_j, .)`.
+/// Verifies the opening at `root` of the three initial claims `(point_j, value_j)`, batched by the powers of level 0's
+/// `epsilon` and each glued with the weight `eq(point_j, .)`.
 pub(crate) fn verify_whir(
     transcript: &mut Transcript,
     levels: &[Level],
     root: Digest,
     claims: [(Vec<E>, E); 3],
 ) -> Result<(), VerifierError> {
-    let state_of: Box<dyn FnOnce(E) -> WhirState> = Box::new(|epsilon| {
-        let scalars = powers(epsilon, claims.len());
-        let values = claims.each_ref().map(|&(_, value)| value);
-        let glued = (scalars.iter().zip(claims))
-            .map(|(&scalar, (point, _))| GluedClaim {
-                scalar,
-                fold_start: 0,
-                weight_at: Box::new(move |x| eq_eval(&point, x)),
-            })
-            .collect();
-        WhirState {
-            claim: dot(&scalars, &values),
-            alphas: Vec::new(),
-            glued,
-            aux_weight: Vec::new(),
-            aux_query_weight: None,
-        }
-    });
-    whir_levels(transcript, 0, levels, root, state_of)
+    // Steps 1 and 2 of level 0. Its `epsilon` batches the initial claims before step 3.
+    let mask_sum = transcript.next_scalar()?;
+    let epsilon = transcript.sample();
+    whir_levels(
+        transcript,
+        0,
+        levels,
+        root,
+        mask_sum,
+        epsilon,
+        initial_state(epsilon, claims),
+    )
 }
 
 #[cfg(test)]
@@ -625,8 +649,9 @@ mod tests {
     }
 
     /// Every shape has at least three levels, the first fold `min(n - 12, 6)` at the rate exponent `log_inv_rate`,
-    /// level 1 at `log_inv_rate + 3` and folds that sum to `n`. Each lane is shorter than its domain, and each code
-    /// switch pads its carried cells to the aux cells of the next level, which fit below `2^d_i`.
+    /// level 1 at `log_inv_rate + 3`, and the folds plus the main variables of the last level sum to `n`. Each lane is
+    /// shorter than its domain, and each code switch pads its carried cells to the aux cells of the next level, which
+    /// fit below `2^d_i`.
     #[test]
     fn every_shape_has_levels() {
         for (n, log_inv_rate, levels) in shapes() {
@@ -656,19 +681,7 @@ mod tests {
         assert_eq!(ladder(MIN_VARIABLES, MIN_LOG_INV_RATE - 1), None);
     }
 
-    #[test]
-    fn message_index_interleaves_the_lanes() {
-        let level = ladder(MIN_VARIABLES, MIN_LOG_INV_RATE).unwrap()[1];
-        assert_eq!(level.fold, 4);
-        let rows = (1 << level.main_vars) + level.aux_len;
-        let message: Vec<(usize, usize)> = (0..rows).flat_map(|row| (0..16).map(move |u| (u, row))).collect();
-        for (index, &(u, row)) in message.iter().enumerate() {
-            assert_eq!(level.message_index(u, row), index);
-        }
-        assert_eq!(Level { fold: 2, ..level }.message_index(2, 3), 14);
-    }
-
-    /// `sum_q w_q sum_e eq(point, e) X_(start + e)(x_q)`, with the stock novel basis.
+    /// `sum_q w_q sum_c eq(point, c) X_(start + c)(x_q)`, with the stock novel basis.
     fn induced_weight_written_out(start: usize, whats: &[Vec<K>], query_weights: &[E], point: &[E]) -> E {
         let coefficients: Vec<E> = repeat_n(E::ZERO, start).chain(eq_kernel(point)).collect();
         (query_weights.iter().zip(whats))
@@ -716,8 +729,8 @@ mod tests {
         }
     }
 
-    /// `sum_q w_q sum_u eq(alphas, u) X_j(x_q)` on each aux cell `e` of the next level, `j` the coefficient of carried
-    /// cell `e 2^|alphas| + u` in the code of `level`, and zero for a pad cell.
+    /// `sum_q w_q sum_u eq(alphas, u) X_j(x_q)` on each aux cell `h` of the next level, `j` the coefficient of carried
+    /// cell `h 2^|alphas| + u` in the code of `level`, and zero for a pad cell.
     fn induced_aux_weight_written_out(level: &Level, whats: &[Vec<K>], query_weights: &[E], alphas: &[E]) -> Vec<E> {
         let (lanes, eqs) = (1 << alphas.len(), eq_kernel(alphas));
         let coefficient = |k: usize| match k {
@@ -739,7 +752,7 @@ mod tests {
                 .sum()
         };
         (0..(level.seed_mask_aux_len() + level.pad_len) / lanes)
-            .map(|e| (0..lanes).map(|u| eqs[u] * cell(e * lanes + u)).sum())
+            .map(|h| (0..lanes).map(|u| eqs[u] * cell(h * lanes + u)).sum())
             .collect()
     }
 

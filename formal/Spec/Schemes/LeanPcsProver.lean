@@ -61,14 +61,15 @@ def laneMask {A : Type} [Add A] (fold u : Nat) (sigma : List (List A)) : List A 
 def laneMaskWeight (level : Level) (u : Nat) : List E :=
   maskWeight level.maskLen (sumE (selectorPoint u level.fold))
 
-/-- **The lanes of a level from its message**, in the weight order: lane `u` takes its main cells
-from the message rows `0` to `2^(d_i) - 1` and its aux cells from the next `a_i` rows
-(`Level.messageIndex`), with `seedAndMask u` between them. -/
+/-- **The lanes of a level from its message**, in the weight order. Entry `c 2^(ℓ_i) + u` of the
+message belongs to lane `u`. At level `0` the message is the words. Lane `u` takes its main cells
+from the entries with `c < 2^(d_i)` and its aux cells from those with the next `a_i` values of `c`,
+with `seedMask u` between them. -/
 def messageLanes {A : Type} [Zero A] (level : Level) (message : Array A)
-    (seedAndMask : Nat → List A) : List (List A) :=
+    (seedMask : Nat → List A) : List (List A) :=
   (List.range (2 ^ level.fold)).map fun u ↦
-    let entry := fun row ↦ message.getD (level.messageIndex u row) 0
-    (List.range (2 ^ level.mainVars)).map entry ++ seedAndMask u ++
+    let entry := fun c ↦ message.getD (c * 2 ^ level.fold + u) 0
+    (List.range (2 ^ level.mainVars)).map entry ++ seedMask u ++
       (List.range level.auxLen).map fun h ↦ entry (2 ^ level.mainVars + h)
 
 /-- **The lanes of a level** in the weight order, from its message and the seed and the mask
@@ -88,7 +89,7 @@ def encode (level : Level) (lane : List E) : Array E :=
 
 /-- **The oracle of level `0`**, the leaves from the lanes, which are in `K`: leaf `x` holds
 `P_lane(x)` of each lane (`encode`), one word of `K` a lane, lane `0` first. -/
-@[macro_inline] def encodeFirst (level : Level) (lanes : List (List K)) : Word :=
+@[macro_inline] def encodeInitial (level : Level) (lanes : List (List K)) : Word :=
   leavesOf (lanes.map fun lane ↦ encode level (lane.map ofK))
 where
   /-- Leaf `x`: limb `c_0` of each codeword at `x`. The other limbs are zero, as the lanes and the
@@ -98,12 +99,12 @@ where
 
 /-- **The oracle of a later level**, the leaves from the lanes and the mask lane `g`, which is
 empty before the last level: leaf `x` holds the limbs `c_0, c_1, c_2` of `P_lane(x)` of each lane
-in order (`encode`), then those of `P_g(x)`. The proof row omits these last three words, which the
-verifier computes. -/
+(`encode`), lane `0` first, then those of `P_g(x)`. The proof row omits these last three words,
+which the verifier computes. -/
 @[macro_inline] def encodeNext (level : Level) (lanes : List (List E)) (g : List E) : Word :=
   leavesOf ((lanes ++ if g = [] then [] else [g]).map (encode level))
 where
-  /-- Leaf `x`: the three limbs of each codeword at `x`, in lane order. -/
+  /-- Leaf `x`: the three limbs of each codeword at `x`, lane `0` first. -/
   leavesOf (codes : List (Array E)) (x : Nat) : List K :=
     codes.flatMap fun code ↦
       let value := code.getD x 0
@@ -124,21 +125,21 @@ def toWeightOrder {A : Type} (level : Level) (coefficients : List A) : List A :=
     coefficients.take level.seedMaskLen ++
     coefficients.drop (level.seedMaskLen + 2 ^ level.mainVars)
 
-/-- **The lane weights of a level** from the weight of its message (`messageLanes`), zero on the
-seed and mask cells. -/
-def laneWeights (level : Level) (message : List E) : List (List E) :=
-  messageLanes level message.toArray fun _ ↦ List.replicate level.seedMaskLen 0
+/-- **The lane weights of a level** from `weight`, the weight of its message (`messageLanes`), zero
+on the seed and mask cells. -/
+def laneWeights (level : Level) (weight : List E) : List (List E) :=
+  messageLanes level weight.toArray fun _ ↦ List.replicate level.seedMaskLen 0
 
-/-- **The claim weights before the folds of level `0`**, at its batching challenge `ε`: the
-claims `(point, value)` batched by the powers `1, ε, ε², ...` of `ε`, each with the weight
-`eq(point, t)` on word `t`, cut into the lanes. The seed and mask cells weigh zero. -/
-def inputWeights (level : Level) (claims : List (List E × E)) (epsilon : E) : List (List E) :=
+/-- **The claim weights of level `0` at its `ε`**: the initial claims `(point, value)` batched with
+the powers `1, ε, ε², ...`, each with the weight `eq(point, t)` on word `t`, cut into the lanes.
+The seed and mask cells weigh zero. -/
+def initialWeights (level : Level) (epsilon : E) (claims : List (List E × E)) : List (List E) :=
   laneWeights level (linearCombination (powers epsilon claims.length)
     (claims.map (eqKernel ·.1)) (2 ^ (level.fold + level.mainVars)))
 
 /-- **The weight of the next message** after the code switch of a level, ZOOK Construction 11.1
-step 4. The message is `F`, then the pad `r_ood`. Cell `e` of `F` weighs
-`W'[e] + λ eq(oodPoint, e) + Σ_q λ^(q+2) X_j(K(x_q))`, with `j` the index of cell `e` in the
+step 4. The message is `F`, then the pad `r_ood`. Cell `c` of `F` weighs
+`W'[c] + λ eq(oodPoint, c) + Σ_q λ^(q+2) X_j(K(x_q))`, with `j` the index of cell `c` in the
 coefficient order (`toWeightOrder`), and the pad weighs `λ β`. -/
 def messageWeight (level : Level) (weight oodPoint betas : List E) (lam : E)
     (queries : List Nat) : List E :=
@@ -150,42 +151,62 @@ def messageWeight (level : Level) (weight oodPoint betas : List E) (lam : E)
       List.zipWith (fun w b ↦ w + queryWeight * ofK b) total basis) withOod
   withQueries ++ betas.map (lam * ·)
 
-/-- **The cells of one index of all lanes side by side**: for `2^(ℓ_i)` lanes of equal length,
-cell `e` of lane `u` is at `e 2^(ℓ_i) + u`, so that a sumcheck round folds the lowest lane bit
-first (`foldRoundsA`). -/
-def cellMajor (lanes : List (List E)) : Array E :=
+/-- **The lanes interleaved** into one table: for `2^(ℓ_i)` lanes of equal length, cell `c` of
+lane `u` is at `c 2^(ℓ_i) + u`, so that a sumcheck round folds the lowest lane bit first
+(`foldRoundsA`). -/
+def interleave (lanes : List (List E)) : Array E :=
   let lanes := lanes.toArray.map List.toArray
-  ((List.range (lanes.getD 0 #[]).size).flatMap fun e ↦ (lanes.map (·.getD e 0)).toList).toArray
+  ((List.range (lanes.getD 0 #[]).size).flatMap fun c ↦ (lanes.map (·.getD c 0)).toList).toArray
 
 /-! ## The steps of a level -/
 
-/-- **Steps 1 to 3 of ZOOK Construction 11.1** at a level, on its lanes with the claim weights
-`weightsOf ε`, `W_u` on lane `u`. The prover sends the mask sum `μ̃ = Σ_u ⟨sl_U(u, m), s_u⟩`,
-receives `ε`, then runs `ℓ_i` sumcheck rounds on `Σ_u ⟨ε W_u + sl_U(u, m), lane_u⟩`, with
-`sl_U(u, m)` zero outside the mask cells, lowest lane bit first, each round as leanVM's prover
-sends it (`foldRoundsA`). It returns the folded weight `W'` and the folded lane `F`. -/
-def sumcheckRounds (level : Level) (lanes : List (List E)) (weightsOf : E → List (List E)) :
-    Script (Array E × Array E) := do
+/-- **The prover's state before the rounds of a level**: its lanes with their claim weights. -/
+structure WhirState where
+  lanes : List (List E)
+  /-- The claim weight `W_u` on lane `u`. -/
+  weights : List (List E)
+  /-- The mask lane `g` of the base case, empty before the last level. -/
+  baseCaseMask : List E
+
+/-- **The prover's state after the rounds of a level**: the folded lane `F` and its weight `W'`. -/
+structure Folded where
+  lane : Array E
+  weight : Array E
+  /-- The mask lane `g` of the base case, empty before the last level. -/
+  baseCaseMask : List E
+
+/-- **The mask sum** `μ̃ = Σ_u ⟨sl_U(u, m), s_u⟩` of a level on its lanes, `s_u` the mask cells of
+lane `u`. -/
+def maskSum (level : Level) (lanes : List (List E)) : E :=
   let maskStart := 2 ^ level.mainVars + level.seedLen
   let mask := fun lane : List E ↦ (lane.drop maskStart).take level.maskLen
-  Script.sendE (sumE (lanes.zipIdx.map fun (lane, u) ↦ dot (laneMaskWeight level u) (mask lane)))
-  let epsilon ← Script.sampleE
-  let weights := (weightsOf epsilon).zipIdx.map fun (weight, u) ↦
+  sumE (lanes.zipIdx.map fun (lane, u) ↦ dot (laneMaskWeight level u) (mask lane))
+
+/-- **Step 3 of ZOOK Construction 11.1** at a level, at the batching challenge `ε` of steps 1
+and 2, on the lanes of `state` with the claim weights `W_u` on lane `u`: `ℓ_i` sumcheck rounds on
+`Σ_u ⟨ε W_u + sl_U(u, m), lane_u⟩`, with `sl_U(u, m)` zero outside the mask cells, lowest lane bit
+first, each round as leanVM's prover sends it (`foldRoundsA`). It returns the folded lane `F` and
+the folded weight `W'`. -/
+def sumcheckRounds (level : Level) (epsilon : E) (state : WhirState) : Script Folded := do
+  let maskStart := 2 ^ level.mainVars + level.seedLen
+  let weights := state.weights.zipIdx.map fun (weight, u) ↦
     let paddedMaskWeight := List.replicate maskStart 0 ++ laneMaskWeight level u ++
       List.replicate level.auxLen 0
     List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
       paddedMaskWeight
-  foldRoundsA level.fold (cellMajor weights) (cellMajor lanes)
+  -- `foldRoundsA` returns the folded weight first.
+  let (weight, lane) ← foldRoundsA level.fold (interleave weights) (interleave state.lanes)
+  return { lane, weight, baseCaseMask := state.baseCaseMask }
 
-/-- **Step 4 of ZOOK Construction 11.1**, the code switch from `level` to `next`, after the rounds
-gave the weight `W'` and the folded lane `F`. The prover commits the lanes of the next level
-(`levelLanes`), and `g` if it is the last. It receives `oodPoint` and `β`, sends
-`Σ_e eq(oodPoint, e) F[e] + ⟨β, r_ood⟩` over the cells `e` of `F`, grinds, receives the queries
-and `λ`, and opens the queried leaves. It returns the next lanes and their weights
-(`messageWeight`, `laneWeights`). -/
-def codeSwitch (level next : Level) (folded : Array E × Array E) (randomness : SwitchRandomness) :
-    Script (List (List E) × List (List E)) := do
-  let (weight, foldedLane) := folded
+/-- **Step 4 of ZOOK Construction 11.1**, the code switch from `level` to `next` at the folded lane
+`F` and its weight `W'`. The prover commits the lanes of the next level (`levelLanes`), and the mask
+lane `g` if it is the last. It receives `oodPoint` and `β`, sends
+`Σ_c eq(oodPoint, c) F[c] + ⟨β, r_ood⟩` over the cells `c` of `F`, grinds, receives the queries
+and `λ`, and opens the queried leaves. It returns the state of `next` before its rounds, the
+weight of the next message (`messageWeight`) cut into the lanes (`laneWeights`). -/
+def codeSwitch (level next : Level) (folded : Folded) (randomness : SwitchRandomness) :
+    Script WhirState := do
+  let ⟨foldedLane, weight, _⟩ := folded
   let message := foldedLane.toList ++ randomness.pad
   let lanes := levelLanes next message.toArray randomness.nextRandomness
   Script.commitS (encodeNext next lanes randomness.baseCaseMask)
@@ -196,14 +217,15 @@ def codeSwitch (level next : Level) (folded : Array E × Array E) (randomness : 
   let queries ← Script.follow (sampleQueries level.logDomain level.queries)
   let lam ← Script.sampleE
   let _ ← Script.queryS
-  return (lanes, laneWeights next (messageWeight level weight.toList oodPoint betas lam queries))
+  let weights := laneWeights next (messageWeight level weight.toList oodPoint betas lam queries)
+  return { lanes, weights, baseCaseMask := randomness.baseCaseMask }
 
-/-- **Step 5 of ZOOK Construction 11.1**, the base case at the last level, with the weight `W'`,
-the folded lane `F` and the mask lane `g`. The prover sends `μ* = ⟨W', g⟩`, receives `γ*`, sends
+/-- **Step 5 of ZOOK Construction 11.1**, the base case at the last level, at the folded lane `F`,
+its weight `W'` and the mask lane `g`. The prover sends `μ* = ⟨W', g⟩`, receives `γ*`, sends
 `answer = g + γ* F`, grinds, receives the queries, runs the sumcheck of `⟨W', answer⟩` on the
 `2^(d_i)` main cells, and opens the queried leaves. -/
-def baseCase (level : Level) (folded : Array E × Array E) (g : List E) : Script Unit := do
-  let (weight, foldedLane) := folded
+def baseCase (level : Level) (folded : Folded) : Script Unit := do
+  let ⟨foldedLane, weight, g⟩ := folded
   let main := 2 ^ level.mainVars
   let muStar := dot weight.toList g
   Script.sendE muStar
@@ -215,31 +237,35 @@ def baseCase (level : Level) (folded : Array E × Array E) (g : List E) : Script
   let _ ← foldRoundsA level.mainVars (weight.extract 0 main) (answer.take main).toArray
   discard Script.queryS
 
-/-- **A level and every level after it**, on the lanes of the first with the claim weights
-`weightsOf ε`: the rounds, then the code switch with its coins (`SwitchRandomness`) and the next
-level, or the base case with the mask lane `g` at the last level. An empty ladder or a missing
-`SwitchRandomness` ends the program. -/
+/-- **The first of `levels` from step 3 and every level after it**, at the `ε` of the first of
+`levels` and from its state before the rounds, with the coins of the code switches
+(`SwitchRandomness`). An empty ladder or a missing `SwitchRandomness` ends the program. -/
 def whirLevels :
-    List Level → List SwitchRandomness → List (List E) → List E → (E → List (List E)) →
-      Script Unit
-  | [], _, _, _, _ => pure ()
-  | [level], _, lanes, g, weightsOf => do
-    let folded ← sumcheckRounds level lanes weightsOf
-    baseCase level folded g
-  | level :: rest@(next :: _), randomness :: coins, lanes, _, weightsOf => do
-    let folded ← sumcheckRounds level lanes weightsOf
-    let (nextLanes, weights) ← codeSwitch level next folded randomness
-    whirLevels rest coins nextLanes randomness.baseCaseMask fun _ ↦ weights
-  | _ :: _ :: _, [], _, _, _ => pure ()
+    (levels : List Level) → (epsilon : E) → WhirState → List SwitchRandomness → Script Unit
+  | [level], epsilon, state, _ => do
+    let folded ← sumcheckRounds level epsilon state
+    baseCase level folded
+  | level :: rest@(next :: _), epsilon, state, randomness :: coins => do
+    let folded ← sumcheckRounds level epsilon state
+    let state ← codeSwitch level next folded randomness
+    -- Steps 1 and 2 of the next level.
+    Script.sendE (maskSum next state.lanes)
+    let epsilon ← Script.sampleE
+    whirLevels rest epsilon state coins
+  | _, _, _, _ => pure ()
 
-/-- **The prover's program of the WHIR opening** on the lanes of level `0`: the levels
-(`whirLevels`) with the coins of the code switches, the first level batching the claims as the
-verifier does once it has `ε` (`inputWeights`). -/
+/-- **The prover's program of the WHIR opening** on `levels` of the initial claims `(point, value)`,
+with the lanes of level `0` and the coins of the code switches: the initial claims batched by the
+powers of `ε` of level `0`, each with the weight `eq(point, ·)` on the words. -/
 def proveWhir (levels : List Level) (lanes : List (List K)) (claims : List (List E × E))
-    (coins : List SwitchRandomness) : Script Unit :=
-  match levels with
-  | [] => pure ()
-  | first :: _ => whirLevels levels coins (lanes.map (·.map ofK)) [] (inputWeights first claims)
+    (coins : List SwitchRandomness) : Script Unit := do
+  let first :: _ := levels | pure ()
+  let lanes := lanes.map (·.map ofK)
+  -- Steps 1 and 2 of level `0`. Its `ε` batches the initial claims before step 3.
+  Script.sendE (maskSum first lanes)
+  let epsilon ← Script.sampleE
+  whirLevels levels epsilon
+    { lanes, weights := initialWeights first epsilon claims, baseCaseMask := [] } coins
 
 /-! ## The run -/
 
@@ -285,8 +311,6 @@ def runFrom (fuel : Nat) {A B : Type} :
       let rowTree := { tree with word := fun x ↦ (tree.word x).take row }
       pure (rest.map (· ++ rowTree.openingBytes row ps))
 
-end Run
-
 /-! ## `commit` and `prove` -/
 
 /-- **The honest prover's state** from `commit` to `prove` on `2^n` words. -/
@@ -301,55 +325,44 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
     PcsClaim shape.n :=
   ⟨point, multilinearEval (committed.words.toList.map ofK) point.toList⟩
 
-section Prove
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
 /-- **The honest commitment** over `π` to the words with the coins `randomness`, of the lengths of
-the first level. It builds the tree of the
-oracle of level `0` (`encodeFirst`), and the commitment is its root with the values of the words'
-multilinear extension `f` at the two points that `n` and the root fix (`oodPointsWith`). It is none
-if the shape has no levels. -/
+level `0`. It builds the tree of the oracle of level `0` (`encodeInitial`), and the commitment is
+its root with the values of the words' multilinear extension `f` at the two points that `n` and the
+root fix (`oodPointsWith`). It is none if the shape has no levels. -/
 def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) (randomness : LaneRandomness K) :
-    M (Option (Committed shape)) :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => do
-    let lanes := levelLanes first words.toArray randomness
-    let tree ← buildTreeM π first.logDomain (encodeFirst first lanes)
-    let oodPoints ← oodPointsWith π shape tree.root
-    let wordTable := words.toList.map ofK
-    let oodValues := (multilinearEval wordTable oodPoints.1, multilinearEval wordTable oodPoints.2)
-    return some ⟨words, randomness, ⟨tree.root, oodValues⟩, tree⟩
-  | _ => pure none
+    M (Option (Committed shape)) := do
+  let some (first :: _) := ladder shape.n shape.logInvRate | pure none
+  let lanes := levelLanes first words.toArray randomness
+  let tree ← buildTreeM π first.logDomain (encodeInitial first lanes)
+  let oodPoints ← oodPointsWith π shape tree.root
+  let wordTable := words.toList.map ofK
+  let oodValues := (multilinearEval wordTable oodPoints.1, multilinearEval wordTable oodPoints.2)
+  return some ⟨words, randomness, ⟨tree.root, oodValues⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with the coins
 of the code switches and at most `fuel` nonce candidates per grind. It runs the prover's program
-(`proveWhir`) beside the verifier's program (`verifyWhir`) on the three claims (`inputClaims`),
+(`proveWhir`) beside the verifier's program (`verifyWhir`) on the three claims (`initialClaims`),
 from `claimSeedWith`, the tree of level `0` as commitment `0`. It is none if the shape has no
 levels, if a grind finds no nonce below `fuel`, if a run of `verifyWhir` on the proof rejects, or
 if every pad weight `β` that this run samples at one code switch is zero. -/
 def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (coins : List SwitchRandomness) (fuel : Nat) : M (Option Proof) :=
-  match ladder shape.n shape.logInvRate with
-  | some levels@(first :: _) => do
-    let claim := committed.claimAt point
-    let oodPoints ← oodPointsWith π shape committed.commitment.root
-    let seed ← claimSeedWith π shape committed.commitment claim
-    let claims := inputClaims committed.commitment claim oodPoints
-    let verifier := verifyWhir levels claims
-    let lanes := levelLanes first committed.words.toArray committed.randomness
-    let prover := proveWhir levels lanes claims coins
-    let trees := [(committed.tree, shape.lanes)]
-    match ← LeanPcs.Prover.runFrom π fuel verifier (some prover) ⟨seed, [], none⟩ trees with
-    | none => pure none
-    | some proof =>
-      let roots := [(committed.commitment.root, first.logDomain, shape.lanes, shape.lanes)]
-      match ← LeanPcs.run π verifier ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
-      | some (betas, _) => pure (if betas.all (·.any (· ≠ 0)) then some proof else none)
-      | none => pure none
-  | _ => pure none
+    (coins : List SwitchRandomness) (fuel : Nat) : M (Option Proof) := do
+  let some levels@(first :: _) := ladder shape.n shape.logInvRate | pure none
+  let claim := committed.claimAt point
+  let oodPoints ← oodPointsWith π shape committed.commitment.root
+  let seed ← claimSeedWith π shape committed.commitment claim
+  let claims := initialClaims committed.commitment claim oodPoints
+  let verifier := verifyWhir levels claims
+  let lanes := levelLanes first committed.words.toArray committed.randomness
+  let prover := proveWhir levels lanes claims coins
+  let trees := [(committed.tree, shape.lanes)]
+  let some proof ← LeanPcs.Prover.runFrom π fuel verifier (some prover) ⟨seed, [], none⟩ trees
+    | pure none
+  let roots := [(committed.commitment.root, first.logDomain, shape.lanes, shape.lanes)]
+  let some (betas, _) ← LeanPcs.run π verifier ⟨⟨seed, [], none⟩, proof, roots, {}⟩ | pure none
+  pure (if betas.all (·.any (· ≠ 0)) then some proof else none)
 
-end Prove
+end Run
 
 end LeanPcs.Prover
 

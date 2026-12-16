@@ -11,7 +11,8 @@ commitment fixes. The protocol is honest-verifier zero knowledge for one honest 
 these values. It is ZOOK [CFW26] (ePrint 2026/391) Construction 11.1 on leanVM's transcript,
 Merkle tree and novel basis, in the form of leanVM's WHIR verifier (`Verifier/Whir.lean`): a
 running claim, its weight on the main cells held as glued claims (`GluedClaim`) that are evaluated
-once at the terminal point, and the other weights carried through the levels (`WhirState`).
+once at the terminal point, and the other weights carried through the levels (`WhirState` before
+the rounds of a level, `Folded` after them).
 
 ## Notation
 
@@ -19,9 +20,9 @@ Stage `i + 1` of ZOOK is level `i`, which folds `ℓ_i` variables, leaves `d_i` 
 queries, on a code of `2^(d_i + ν_i)` points. Its claim is `μ`, the prover sends the mask sum `μ̃`,
 and the verifier samples the batching challenge `ε` and the fold challenges `α`.
 
-* A lane is one of the `2^(ℓ_i)` vectors of a level, a row in ZOOK. A cell is one entry of a lane.
-  Lane `u` has `2^(d_i)` main cells `f_u`, `ω_i + 1` seed cells `r_u`, `p_i` mask cells `s_u` and
-  `a_i` auxiliary (aux) cells `v_u`.
+* A lane is one of the `2^(ℓ_i)` vectors of a level, a row in ZOOK. A cell is one entry of a lane,
+  cell `c` of lane `u`. Lane `u` has `2^(d_i)` main cells `f_u`, `ω_i + 1` seed cells `r_u`, `p_i`
+  mask cells `s_u` and `a_i` auxiliary (aux) cells `v_u`.
 * The sumcheck, the fold and the weights use the weight order `[f_u | r_u | s_u | v_u]`. The lane
   polynomial `P_lane` has the cells in the coefficient order `[r_u | s_u | f_u | v_u]` as its
   coefficients in the novel basis.
@@ -46,7 +47,8 @@ and the verifier samples the batching challenge `ε` and the fold challenges `α
 | `y`                  | `oodValue`                    | OOD answer       |
 | `(f̄, v̄, s̄, r̄)`       | `F = [f̄, r̄, s̄, v̄]`            | folded lane      |
 | `c`                  | `glued`                       | main weight      |
-| `d`                  | `auxWeight`, `auxQueryWeight` | aux weight       |
+| `d`                  | `auxWeightAt`                 | aux weight       |
+| `μ⋆`, `γ⋆`           | `μ*`, `γ*`                    | base case        |
 | `(f*, v*, s*, r*)`   | `answer = [f*, r*, s*, v*]`   | disclosed lane   |
 
 ## The protocol, in order
@@ -54,8 +56,10 @@ and the verifier samples the batching challenge `ε` and the fold challenges `α
 * **The levels** (`ladder`), from `n` and the rate exponent.
 * **The claim.** A commitment is the Merkle root of level `0` and the values of `f` at the two
   points that `n` and the root fix (`oodPointsWith`). The transcript starts from the hash of the
-  claim's bytes (`claimSeedWith`). The powers of `ε` of level `0` batch the three claims.
-* **Steps 1 to 3** (`sumcheckRounds`): `μ̃`, `ε`, and the sumcheck rounds that give `α`.
+  claim's bytes (`claimSeedWith`).
+* **Steps 1 and 2**, before each level: `μ̃` and `ε`. At level `0` the powers of `ε` batch the
+  three initial claims (`initialState`).
+* **Step 3** (`sumcheckRounds`): the sumcheck rounds that give `α`.
 * **Step 4** (`codeSwitch`), before the last level: the next root, `oodPoint` and `β`, the OOD
   value, the grind, the queries, `λ` and the opened leaves.
 * **Step 5** (`baseCase`), at the last level: `μ*`, `γ*`, `answer`, the grind, the queries, a
@@ -74,9 +78,6 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.K
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 /-! ## The public shape -/
-
-/-- The version of the claim's bytes. -/
-def version : Nat := 1
 
 /-- The smallest number of variables `n`. -/
 def minVariables : Nat := 16
@@ -185,26 +186,26 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
   (firstFold n, logInvRate) ::
     Whir.levelsFrom n (n - firstFold n) Whir.initialFold logInvRate Whir.initialReduction
 
-/-- Level `i` and the levels after it, from the pairs `(ℓ_i, ν_i), ...` (`ladderShape`) and the
-query counts `ω_i, ω_(i+1), ...`, with `mainVarsBefore` the number of variables before the folds of
-level `i` (`n` at level `0`) and `a_i = auxLen`. It stops when either list ends.
+/-- Level `i = index` and the levels after it, from the pairs `(ℓ_i, ν_i), ...` (`ladderShape`) and
+the query counts `ω_i, ω_(i+1), ...`, with `mainVarsBefore` the number of variables before the
+folds of level `i` (`n` at level `0`) and `a_i = auxLen`. It stops when either list ends.
 
 * The mask has `p_0 = 2 · 3` cells of `K` at level `0`, two triples that the generators `1, y, y²`
   of `E` over `K` weigh (`maskWeight`), and `p_i = 2` cells of `E` after (ZOOK Definition 6.1).
 * Before the last level, `padLen` is the smallest positive count for which
   `seedMaskAuxLen + padLen` is a multiple of `2^(ℓ_(i+1))`, the multiple `a_(i+1) 2^(ℓ_(i+1))` of
   ZOOK eq. (10). -/
-def levelsFrom (i mainVarsBefore auxLen : Nat) : List (Nat × Nat) → List Nat → List Level
+def levelsFrom (index mainVarsBefore auxLen : Nat) : List (Nat × Nat) → List Nat → List Level
   | (fold, logInvRate) :: rest, queries :: moreQueries =>
-    let maskLen := if i = 0 then 2 * 3 else 2
+    let maskLen := if index = 0 then 2 * 3 else 2
     let seedMaskAuxLen := queries + 1 + maskLen + auxLen
     let (nextAuxLen, padLen) := match rest with
-      | (next, _) :: _ =>
-        let nextAuxLen := (seedMaskAuxLen + 2 ^ next) / 2 ^ next
-        (nextAuxLen, nextAuxLen * 2 ^ next - seedMaskAuxLen)
+      | (nextFold, _) :: _ =>
+        let nextAuxLen := (seedMaskAuxLen + 2 ^ nextFold) / 2 ^ nextFold
+        (nextAuxLen, nextAuxLen * 2 ^ nextFold - seedMaskAuxLen)
       | [] => (0, 0)
     ⟨fold, logInvRate, queries, mainVarsBefore - fold, maskLen, auxLen, padLen⟩ ::
-      levelsFrom (i + 1) (mainVarsBefore - fold) nextAuxLen rest moreQueries
+      levelsFrom (index + 1) (mainVarsBefore - fold) nextAuxLen rest moreQueries
   | _, _ => []
 
 /-- **The levels of `2^n` words** at the rate exponent `logInvRate`, with the tabulated query
@@ -217,17 +218,12 @@ On each valid shape the result has at least three levels, `logDomain ≤ 64` and
 weights of the queries and of the carried cells need. The tests check them on each valid shape. -/
 def ladder (n logInvRate : Nat) : Option (List Level) :=
   if Shape.Valid ⟨n, logInvRate⟩ then
-    let geometry := ladderShape n logInvRate
+    let shape := ladderShape n logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (n - minVariables) []
-    if geometry.length = queries.length then some (levelsFrom 0 n 0 geometry queries) else none
+    if shape.length = queries.length then some (levelsFrom 0 n 0 shape queries) else none
   else none
 
 /-! ## The lane layout -/
-
-/-- **The index in the message of the entry of lane `u` in row `row`**, `row 2^(ℓ_i) + u`. The
-message has `2^(ℓ_i)` entries a row. The rows below `2^(d_i)` hold the main cells of the lanes, and
-the rows after them hold their aux cells. At level `0` the message is the words. -/
-def Level.messageIndex (level : Level) (u row : Nat) : Nat := row * 2 ^ level.fold + u
 
 /-- **A lane in the coefficient order** `[r_u | s_u | f_u | v_u]`, from the weight order
 `[f_u | r_u | s_u | v_u]`: `P_lane(x) = novelEval (toCoefficientOrder level lane) what` at leaf `x`,
@@ -242,106 +238,11 @@ of the novel basis, and they include `What_(d_i)` as `laneLen > 2^(d_i)`. -/
 def subspaceAtLeaf (level : Level) (x : Nat) : List K :=
   subspaceAt (level.logLaneLen - 1) (K.ofBits x)
 
-/-! ## The claim and its bytes -/
-
-/-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0` and the values `f` takes at the two points that `n` and the root fix (`oodPointsWith`). Except
-with a probability that the knowledge-soundness bound counts, the two values select at most one
-polynomial near the committed oracle. -/
-structure Commitment where
-  root : Digest256
-  oodValues : E × E
-
-/-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
-commitment is given separately. -/
-structure PcsClaim (n : Nat) where
-  point : Vector E n
-  value : E
-
-/-- **A claim holds of the words** if the multilinear extension of the words at the point is the
-value, the word of index `t` at the bits of `t`, bit `0` first. -/
-def PcsClaim.Holds {n : Nat} (claim : PcsClaim n) (words : Vector K (2 ^ n)) : Prop :=
-  multilinearEval (words.toList.map ofK) claim.point.toList = claim.value
-
-/-- **The 24 bytes of an element** `c_0 + c_1 y + c_2 y²` of `E`: the integer
-`c_0 + c_1 2^64 + c_2 2^128`, big-endian, as the EVM holds an integer. They are the little-endian
-bytes `E.toBytes` in reverse order. -/
-def elementBytes (x : E) : Bytes := x.toBytes.reverse
-
-/-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
-if `bytes` is shorter. `decodeClaim` rejects a claim of the wrong length. -/
-def elementOfBytes (bytes : Bytes) : E :=
-  let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
-  E.ofLimbs (limb 0) (limb 1) (limb 2)
-
-/-- The bytes of a commitment: the root, then the two values. -/
-def Commitment.bytes (commitment : Commitment) : Bytes :=
-  digestBytes commitment.root ++ elementBytes commitment.oodValues.1 ++
-    elementBytes commitment.oodValues.2
-
-/-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
-point and the value. -/
-def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
-  [version.toUInt8, shape.n.toUInt8] ++ commitment.bytes ++
-    claim.point.toList.flatMap elementBytes ++ elementBytes claim.value
-
-/-- **The claim that `bytes` encode** at the rate exponent `logInvRate`: the valid shape, the
-commitment and the claim whose `claimBytes` are `bytes`, if there are any. -/
-def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
-    Option ((shape : Shape) × Commitment × PcsClaim shape.n) := do
-  let _ :: n :: rest := bytes | none
-  let shape : Shape := ⟨n.toNat, logInvRate⟩
-  let (root, rest) ← takeDigest rest
-  let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨root, (element 0, element 1)⟩
-  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 2), element (shape.n + 2)⟩
-  if shape.Valid ∧ claimBytes shape commitment claim = bytes then
-    some ⟨shape, commitment, claim⟩
-  else none
-
-section Hash
-
-variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
-
-/-- **The out-of-domain points** of a root, over `π`. Coordinate `b` of point `index ∈ {0, 1}` is
-the element of the last 24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the
-root, `index` and `b`. -/
-def oodPointsWith (shape : Shape) (root : Digest256) : M (List E × List E) := do
-  let coordinate := fun index b : Nat ↦ do
-    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
-      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [index.toUInt8, b.toUInt8])
-    pure (elementOfBytes ((digestBytes digest).drop (32 - 24)))
-  let first ← (List.range shape.n).mapM (coordinate 0)
-  let second ← (List.range shape.n).mapM (coordinate 1)
-  pure (first, second)
-
-/-- **The IV of an opening**, over `π`: the Keccak-256 hash of the claim's bytes, in the place of
-the stock `fiatShamirIvWith`. -/
-def claimIvWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    M Digest256 :=
-  keccak256With π (claimBytes shape commitment claim)
-
-/-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
-seed input from the IV (`claimIvWith`) and the zero public input. -/
-def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    M KeccakState := do
-  let iv ← claimIvWith π shape commitment claim
-  π (seedInput iv (Vector.replicate 4 0))
-
-end Hash
-
-/-- **The three claims of an opening**, each a point and the value of `f` there: the claim, then
-the two values of the commitment at its out-of-domain points (`oodPointsWith`). -/
-def inputClaims {n : Nat} (commitment : Commitment) (claim : PcsClaim n)
-    (oodPoints : List E × List E) : List (List E × E) :=
-  [(claim.point.toList, claim.value), (oodPoints.1, commitment.oodValues.1),
-    (oodPoints.2, commitment.oodValues.2)]
-
 /-! ## The weights
 
-The weights are held as `WhirState` states. In `eq(point, j)` the integer `j` stands for its bits,
-lowest first. Query `q`, numbered from `0`, opens leaf `x_q` with the weight `w_q = λ^q`, and a
-repeated leaf keeps the weight of each of its queries. -/
+The weights are held in `WhirState` and `Folded`. In `eq(point, j)` the integer `j` stands for its
+bits, lowest first. Query `q`, numbered from `0`, opens leaf `x_q` with the weight `w_q = λ^q`, and
+a repeated leaf keeps the weight of each of its queries. -/
 
 /-- `(1, y, y²)`, the generators of `E` over `K`. -/
 def generators : List E := [⟨1, 0, 0⟩, ⟨0, 1, 0⟩, ⟨0, 0, 1⟩]
@@ -352,26 +253,33 @@ then `m` times `sum`. -/
 def maskWeight (maskLen : Nat) (sum : E) : List E :=
   generators.take (maskLen / 2) ++ (generators.take (maskLen / 2)).map (· * sum)
 
-/-- **The running state of `verifyWhir`**, the stock `WhirState` with the weights on the cells
-after the main cells. Before the rounds of a level, the claim is `μ = Σ_u ⟨W_u, lane_u⟩`, with `W_u`
-the weight on lane `u`. After the rounds, `W'` is the folded weight with the mask weight, and the
-claim is `μ' = ⟨W', F⟩`. -/
+/-- **The state of `verifyWhir` before the rounds of a level**, the stock `WhirState` with the
+weight on the aux cells. The claim is `μ = Σ_u ⟨W_u, lane_u⟩`, with `W_u` the weight on lane `u`. -/
 structure WhirState where
   claim : E
   /-- Every fold challenge so far, the coordinates the weight is folded at. -/
   alphas : List E
-  /-- The weight on the main cells, as the stock glued claims. The scalars of the three input
+  /-- The weight on the main cells, as the stock glued claims. The scalars of the three initial
   claims start at `1`, `ε`, `ε²` of level `0`, and a code switch adds the scalars `λ` and `λ²`. The
   rounds of each level multiply every scalar present by its `ε`. -/
   glued : List GluedClaim
-  /-- The weight on the cells after the main cells. Before the rounds, it is on the aux cells,
-  without the part of the queries, and empty at level `0`. After the rounds, it is on the cells
-  `[r̄ | s̄ | v̄]` of `F`. -/
-  auxWeight : List E
-  /-- The weight of the queries of the last code switch on the aux cells, as a function of the next
-  `α` and of `eqKernel α` (`inducedAuxWeight`). The code switch sets it. The next rounds use it and
-  set it to `none`. -/
-  auxQueryWeight : Option (List E → List E → List E)
+  /-- The weight on the aux cells, folded at the `α` of the level, as a function of `α` and of
+  `eqKernel α`. Entry `h` is `Σ_u eq(α, u) W_u[h]`, with `W_u[h]` the weight of aux cell `h` of
+  lane `u`. It is empty at level `0`. -/
+  auxWeightAt : List E → List E → List E
+
+/-- **The state of `verifyWhir` after the rounds of a level**. The rounds fold the lanes of the
+level into the one lane `F` at `α`, and the claim becomes `μ' = ⟨W', F⟩`, with `W'` the folded
+weight and the mask weight. -/
+structure Folded where
+  claim : E
+  alphas : List E
+  /-- `W'` on the main cells of `F`. -/
+  glued : List GluedClaim
+  /-- `W'` on the carried cells `[r̄ | s̄ | v̄]` of `F`, before the pad `r_ood`. -/
+  carriedWeight : List E
+  /-- `eqKernel α` at the `α` of the level, which folds an opened leaf. -/
+  eqs : List E
 
 /-- **The out-of-domain weight of the carried cells before the pad**, times `λ`. Carried cell `k`
 is cell `2^(d_i) + k` of `F`, so its entry is `λ eq(oodPoint, 2^(d_i) + k)`. With
@@ -379,18 +287,18 @@ is cell `2^(d_i) + k` of `F`, so its entry is `λ eq(oodPoint, 2^(d_i) + k)`. Wi
 `λ eq(oodPoint[lowBits..], 2^(d_i - lowBits))` times `eq(oodPoint[..lowBits], k)`. -/
 def carriedOodWeight (level : Level) (oodPoint : List E) (lam : E) : List E :=
   let lowBits := log2Ceil level.seedMaskAuxLen
-  let high := lam * eqEval (oodPoint.drop lowBits)
+  let lamHigh := lam * eqEval (oodPoint.drop lowBits)
     (selectorPoint (2 ^ (level.mainVars - lowBits)) (level.logLaneLen - lowBits))
-  ((eqKernel (oodPoint.take lowBits)).take level.seedMaskAuxLen).map (high * ·)
+  ((eqKernel (oodPoint.take lowBits)).take level.seedMaskAuxLen).map (lamHigh * ·)
 
 /-- **The batched query claims as one weight on the main cells**: the stock `inducedWeight` with
-main cell `e` at the coefficient index `start + e`. `whats[q]` holds the values `What_b(K(x_q))`
+main cell `c` at the coefficient index `start + c`. `whats[q]` holds the values `What_b(K(x_q))`
 for `b ≤ |point|`. The value is the plain sum
 
-`Σ_q w_q Σ_e eq(point, e) X_(start + e)(K(x_q))`, over `e < 2^|point|`, for `start < 2^|point|`.
+`Σ_q w_q Σ_c eq(point, c) X_(start + c)(K(x_q))`, over `c < 2^|point|`, for `start < 2^|point|`.
 
-The fold runs over the bits of `e`, lowest first: `noCarry` sums the terms with no carry into the
-next bit of `start + e`, and `carry` the others. With `start = 0` the carry stays zero, and each
+The fold runs over the bits of `c`, lowest first: `noCarry` sums the terms with no carry into the
+next bit of `start + c`, and `carry` the others. With `start = 0` the carry stays zero, and each
 bit gives the stock factor `1 + point[b] (1 + What_b)`. -/
 def inducedWeight (start : Nat) (whats : List (List K)) (queryWeights point : List E) : E :=
   (List.zip queryWeights whats).foldl (fun total (weight, what) ↦
@@ -415,33 +323,30 @@ and a pad cell has none. Entry `h` is the plain sum
 `Σ_q w_q Σ_u eq(α, u) φ_k X_k(K(x_q))`, with `φ_k = 1`, `What_(d_i)` or `0` for the three kinds,
 
 as `X_(2^(d_i) + k) = What_(d_i) X_k` for `k < 2^(d_i)` (`ladder`). The basis splits as
-`X_k = X_h(What_(ℓ_(i+1) + ·)) X_u` (`cellBasis`, `laneBasis`). Let `φ` be the factor of the
+`X_k = X_h(What_(ℓ_(i+1) + ·)) X_u` (`auxBasis`, `laneBasis`). Let `φ` be the factor of the
 middle cell `h 2^(ℓ_(i+1)) + 2^(ℓ_(i+1) - 1)` and `laneSum = w_q Π_b (1 + α_b (1 + What_b))`. The
-term of query `q` is `X_h` times `φ laneSum` plus `w_q eq(α, u) (φ_k + φ) X_u` for each cell `k` of
-another kind. -/
+term of query `q` on aux cell `h` is `X_h (φ laneSum + Σ_u w_q eq(α, u) (φ_k + φ) X_u)`, with the
+sum over the cells `k = h 2^(ℓ_(i+1)) + u` of another kind than the middle cell. -/
 def inducedAuxWeight (level : Level) (whats : List (List K)) (queryWeights alphas eqs : List E) :
     List E :=
   let lanes := 2 ^ alphas.length
-  let auxLen := (level.seedMaskAuxLen + level.padLen) / lanes
-  let sameKind := fun k middle ↦
-    (decide (k < level.seedMaskLen) == decide (middle < level.seedMaskLen)) &&
-      (decide (k < level.seedMaskAuxLen) == decide (middle < level.seedMaskAuxLen))
+  let nextAuxLen := (level.seedMaskAuxLen + level.padLen) / lanes
+  let kind := fun k ↦ (decide (k < level.seedMaskLen), decide (k < level.seedMaskAuxLen))
   (List.zip queryWeights whats).foldl (fun total (weight, what) ↦
     let top := what.getD level.mainVars 0
     let factor := fun k ↦
       if k < level.seedMaskLen then (1 : K) else if k < level.seedMaskAuxLen then top else 0
     let laneSum := (List.zip alphas what).foldl
       (fun product (alpha, value) ↦ product * (1 + alpha * ofK (1 + value))) weight
-    let cellBasis := novelBasis (what.drop alphas.length) auxLen
+    let auxBasis := novelBasis (what.drop alphas.length) nextAuxLen
     let laneBasis := novelBasis what lanes
-    let cellWeight := fun h ↦
+    List.zipWith (· + ·) total ((List.range nextAuxLen).map fun h ↦
       let middle := h * lanes + lanes / 2
-      let corrections := (List.range lanes).filter fun u ↦ !sameKind (h * lanes + u) middle
-      ofK (factor middle) * laneSum + sumE (corrections.map fun u ↦
+      let corrections := (List.range lanes).filter fun u ↦ kind (h * lanes + u) != kind middle
+      let sumOverLanes := ofK (factor middle) * laneSum + sumE (corrections.map fun u ↦
         weight * eqs.getD u 0 * ofK ((factor (h * lanes + u) + factor middle) * laneBasis.getD u 0))
-    List.zipWith (· + ·) total
-      ((List.range auxLen).map fun h ↦ ofK (cellBasis.getD h 0) * cellWeight h))
-    (List.replicate auxLen 0)
+      ofK (auxBasis.getD h 0) * sumOverLanes))
+    (List.replicate nextAuxLen 0)
 
 /-! ## The opening with completed leaves
 
@@ -481,7 +386,8 @@ def bind : PcsProgram A → (A → PcsProgram B) → PcsProgram B
   | sample k, continuation => sample fun x ↦ (k x).bind continuation
   | grind bits k, continuation => grind bits (k.bind continuation)
   | commit height width row k, continuation => commit height width row (k.bind continuation)
-  | query i ps c k, continuation => query i ps c fun leaves ↦ (k leaves).bind continuation
+  | query i ps complete k, continuation =>
+    query i ps complete fun leaves ↦ (k leaves).bind continuation
 
 instance : Monad PcsProgram where
   pure := ret
@@ -579,42 +485,44 @@ end Run
 
 /-! ## The steps of a level -/
 
-/-- **Steps 1 to 3** of ZOOK Construction 11.1, at a level whose state is `stateOf ε`. The verifier
-reads `μ̃`, samples `ε`, and runs `ℓ_i` sumcheck rounds on `μ̃ + ε μ`, lowest lane bit first. The
-new weight is ZOOK eq. (12): `ε` times the weight folded at `α`, and `sl_U(α, m)` on the mask
-cells. It returns `eqKernel α` and the state. -/
-def sumcheckRounds (level : Level) (stateOf : E → WhirState) : PcsProgram (List E × WhirState) := do
-  let maskSum ← VerifierProgram.readScalar
-  let epsilon ← VerifierProgram.sampleChallenge
-  let s := stateOf epsilon
-  let (alphas, claim) ← sumcheck (maskSum + epsilon * s.claim) 3 (List.replicate level.fold none)
-  let lanes := 2 ^ level.fold
+/-- **The state of level `0` at its `ε`**: the initial claims `(point, value)` batched with the
+powers `1, ε, ε², ...`. The claim is the sum of the values times the powers, and the weight on the
+words is the sum of `eq(point, ·)` times the powers, each a glued claim. -/
+def initialState (epsilon : E) (claims : List (List E × E)) : WhirState :=
+  let scalars := powers epsilon claims.length
+  { claim := dot scalars (claims.map (·.2))
+    alphas := []
+    glued := List.zipWith (fun scalar (point, _) ↦ ⟨scalar, 0, eqEval point⟩) scalars claims
+    auxWeightAt := fun _ _ ↦ [] }
+
+/-- **Step 3** of ZOOK Construction 11.1, at a level with `state`, the mask sum `μ̃` and the
+batching challenge `ε` of steps 1 and 2. The verifier runs `ℓ_i` sumcheck rounds on `μ̃ + ε μ`,
+lowest lane bit first. The new weight is ZOOK eq. (12): `ε` times the weight folded at `α`, and
+`sl_U(α, m)` on the mask cells. -/
+def sumcheckRounds (level : Level) (maskSum epsilon : E) (state : WhirState) :
+    PcsProgram Folded := do
+  let (alphas, claim) ← sumcheck (maskSum + epsilon * state.claim) 3
+    (List.replicate level.fold none)
   let eqs := eqKernel alphas
-  let carried := (List.range level.auxLen).map fun h ↦
-    dot eqs ((s.auxWeight.drop (h * lanes)).take lanes)
-  let foldedQueryWeight := match s.auxQueryWeight with
-    | some auxQueryWeight => auxQueryWeight alphas eqs
-    | none => List.replicate level.auxLen 0
-  let aux := List.zipWith (· + ·) carried foldedQueryWeight
-  return (eqs, {
+  return {
     claim := claim
-    alphas := s.alphas ++ alphas
-    glued := s.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }
-    auxWeight := List.replicate level.seedLen 0 ++ maskWeight level.maskLen (sumE alphas) ++
-      aux.map (epsilon * ·)
-    auxQueryWeight := none })
+    alphas := state.alphas ++ alphas
+    glued := state.glued.map fun glued ↦ { glued with scalar := epsilon * glued.scalar }
+    carriedWeight := List.replicate level.seedLen 0 ++ maskWeight level.maskLen (sumE alphas) ++
+      (state.auxWeightAt alphas eqs).map (epsilon * ·)
+    eqs := eqs }
 
 /-- **Step 4** of ZOOK Construction 11.1, the code switch from `level` to `next`. The claim
 becomes `μ' + λ oodValue + λ² Σ_q λ^q P_F(x_q)`, where `P_F(x_q)` is the opened leaf `x_q` folded
-at `α`, the dot product of its lanes with `eqs = eqKernel α`. The weight gains these terms:
+at `α`, the dot product of its lanes with `eqKernel α`. The weight gains these terms:
 
 * on the main cells, `λ eq(oodPoint, (point, 0))` and `λ²` times `inducedWeight`;
 * on the carried cells before the pad, `carriedOodWeight`;
 * on the pad, `λ β`;
-* on the aux cells of `next`, `λ²` times `inducedAuxWeight`, once the `α` of `next` are known.
+* on the aux cells of `next`, `λ²` times `inducedAuxWeight`, at the `α` of `next`.
 
 It returns the state and `β`. -/
-def codeSwitch (index : Nat) (level next : Level) (eqs : List E) (s : WhirState) :
+def codeSwitch (index : Nat) (level next : Level) (folded : Folded) :
     PcsProgram (WhirState × List E) := do
   VerifierProgram.readCommitment next.logDomain (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
   let oodPoint ← VerifierProgram.sampleChallenges level.logLaneLen
@@ -629,27 +537,30 @@ def codeSwitch (index : Nat) (level next : Level) (eqs : List E) (s : WhirState)
   -- The lanes of an opened leaf: one word of `K` a lane at level `0`, three words a lane after.
   let lanesOf : List K → List E := fun leaf ↦ if index = 0 then leaf.map ofK else extRow leaf
   let batched := sumE (List.zipWith (fun leaf queryWeight ↦
-    queryWeight * dot eqs (lanesOf leaf)) leaves queryWeights)
+    queryWeight * dot folded.eqs (lanesOf leaf)) leaves queryWeights)
   let oodWeight := fun point ↦
     eqEval oodPoint (point ++ List.replicate (level.logLaneLen - level.mainVars) 0)
-  return ({ s with
-    claim := s.claim + lam * oodValue + lam * lam * batched
-    glued := s.glued ++ [⟨lam, s.alphas.length, oodWeight⟩,
-      ⟨lam * lam, s.alphas.length, inducedWeight level.seedMaskLen whats queryWeights⟩]
-    auxWeight := List.zipWith (· + ·) s.auxWeight (carriedOodWeight level oodPoint lam) ++
-      betas.map (lam * ·)
-    auxQueryWeight := some fun alphas eqs ↦
-      (inducedAuxWeight level whats queryWeights alphas eqs).map (lam * lam * ·) }, betas)
+  -- The weight on the carried cells and the pad, which are the aux cells of the lanes of `next`.
+  let auxWeight := List.zipWith (· + ·) folded.carriedWeight
+    (carriedOodWeight level oodPoint lam) ++ betas.map (lam * ·)
+  let lanes := 2 ^ next.fold
+  return ({
+    claim := folded.claim + lam * oodValue + lam * lam * batched
+    alphas := folded.alphas
+    glued := folded.glued ++ [⟨lam, folded.alphas.length, oodWeight⟩,
+      ⟨lam * lam, folded.alphas.length, inducedWeight level.seedMaskLen whats queryWeights⟩]
+    auxWeightAt := fun alphas eqs ↦ List.zipWith (· + ·)
+      ((List.range next.auxLen).map fun h ↦ dot eqs ((auxWeight.drop (h * lanes)).take lanes))
+      ((inducedAuxWeight level whats queryWeights alphas eqs).map (lam * lam * ·)) }, betas)
 
 /-- **Step 5** of ZOOK Construction 11.1, the base case at the last level. The prover sends
 `μ* = ⟨W', g⟩`, receives `γ*` and discloses `answer = g + γ* F` in the weight order. The verifier
 checks `⟨W', answer⟩ = μ* + γ* μ'` by a sumcheck on the main cells of `answer`. The part
-`⟨auxWeight, answer[2^(d_i)..]⟩` of the seed, mask and aux cells goes into the start of the
+`⟨carriedWeight, answer[2^(d_i)..]⟩` of the seed, mask and aux cells goes into the start of the
 sumcheck (`E` has characteristic 2). Each glued claim reads the terminal point from its
 `foldStart` on. The verifier completes the opened leaf `x` with `P_g(x) = P_answer(x) + γ* P_F(x)`,
-where `P_F(x)` is the leaf folded at `α`, the dot product of its lanes with `eqs = eqKernel α`. -/
-def baseCase (index : Nat) (level : Level) (eqs : List E) (s : WhirState) :
-    PcsProgram Unit := do
+where `P_F(x)` is the leaf folded at `α`, the dot product of its lanes with `eqKernel α`. -/
+def baseCase (index : Nat) (level : Level) (folded : Folded) : PcsProgram Unit := do
   let muStar ← VerifierProgram.readScalar
   let gammaStar ← VerifierProgram.sampleChallenge
   let answer ← VerifierProgram.readScalars level.laneLen
@@ -657,44 +568,99 @@ def baseCase (index : Nat) (level : Level) (eqs : List E) (s : WhirState) :
   let queries ← sampleQueries level.logDomain level.queries
   let main := 2 ^ level.mainVars
   let (tail, claim) ← sumcheck
-    (muStar + gammaStar * s.claim + dot s.auxWeight (answer.drop main)) 3
+    (muStar + gammaStar * folded.claim + dot folded.carriedWeight (answer.drop main)) 3
     (List.replicate level.mainVars none)
-  let point := s.alphas ++ tail
-  let weight := s.glued.foldl
+  let point := folded.alphas ++ tail
+  let weight := folded.glued.foldl
     (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart)) 0
   VerifierProgram.require (weight * multilinearEval (answer.take main) tail = claim)
   let coefficients := toCoefficientOrder level answer
   let _ ← PcsProgram.queryOpenings index queries fun x row ↦
     let gAtLeaf := novelEval coefficients (subspaceAtLeaf level x) +
-      gammaStar * dot eqs (extRow row)
+      gammaStar * dot folded.eqs (extRow row)
     row ++ [gAtLeaf.c0, gAtLeaf.c1, gAtLeaf.c2]
 
-/-- **Level `index` and every level after it**, the state of the first at its `ε` being
-`stateOf ε`: the rounds, then the code switch and the next level, or the base case at the last
-level. It returns `β` of each code switch in order, which the honest prover checks. -/
-def whirLevels : (index : Nat) → List Level → (E → WhirState) → PcsProgram (List (List E))
-  | _, [], _ => PcsProgram.fail
-  | index, level :: rest, stateOf => do
-    let (eqs, s) ← sumcheckRounds level stateOf
+/-- **Level `index` from step 3 and every level after it**, at the `μ̃` and `ε` of level `index`
+and from `state`. It returns `β` of each code switch in order, which the honest prover checks. -/
+def whirLevels : (index : Nat) → List Level → (maskSum epsilon : E) → WhirState →
+    PcsProgram (List (List E))
+  | _, [], _, _, _ => PcsProgram.fail
+  | index, level :: rest, maskSum, epsilon, state => do
+    let folded ← sumcheckRounds level maskSum epsilon state
     match rest with
     | [] =>
-      baseCase index level eqs s
+      baseCase index level folded
       return []
     | next :: _ =>
-      let (s, betas) ← codeSwitch index level next eqs s
-      return betas :: (← whirLevels (index + 1) rest fun _ ↦ s)
+      let (state, betas) ← codeSwitch index level next folded
+      -- Step 1 and step 2 of the next level.
+      let maskSum ← VerifierProgram.readScalar
+      let epsilon ← VerifierProgram.sampleChallenge
+      return betas :: (← whirLevels (index + 1) rest maskSum epsilon state)
 
-/-- **The verifier's program of the WHIR opening** on `levels` of the claims `(point, value)`, the
-root of level `0` being commitment `0`: the claims batched by the powers of `ε` of level `0`, each
-glued with the weight `eq(point, ·)` on the words, then the levels (`whirLevels`). -/
-def verifyWhir (levels : List Level) (claims : List (List E × E)) : PcsProgram (List (List E)) :=
-  whirLevels 0 levels fun epsilon ↦
-    let scalars := powers epsilon claims.length
-    { claim := dot scalars (claims.map (·.2))
-      alphas := []
-      glued := List.zipWith (fun scalar (point, _) ↦ ⟨scalar, 0, eqEval point⟩) scalars claims
-      auxWeight := []
-      auxQueryWeight := none }
+/-- **The verifier's program of the WHIR opening** on `levels` of the initial claims
+`(point, value)`, the root of level `0` being commitment `0`: the initial claims batched by the
+powers of `ε` of level `0`, each glued with the weight `eq(point, ·)` on the words. -/
+def verifyWhir (levels : List Level) (claims : List (List E × E)) :
+    PcsProgram (List (List E)) := do
+  -- Steps 1 and 2 of level `0`. Its `ε` batches the initial claims before step 3.
+  let maskSum ← VerifierProgram.readScalar
+  let epsilon ← VerifierProgram.sampleChallenge
+  whirLevels 0 levels maskSum epsilon (initialState epsilon claims)
+
+/-! ## The claim and its bytes -/
+
+/-- The version of the claim's bytes. -/
+def version : Nat := 1
+
+/-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
+`0` and the values `f` takes at the two points that `n` and the root fix (`oodPointsWith`). Except
+with a probability that the knowledge-soundness bound counts, the two values select at most one
+polynomial near the committed oracle. -/
+structure Commitment where
+  root : Digest256
+  oodValues : E × E
+
+/-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
+commitment is given separately. -/
+structure PcsClaim (n : Nat) where
+  point : Vector E n
+  value : E
+
+/-- **The 24 bytes of an element** `c_0 + c_1 y + c_2 y²` of `E`: the integer
+`c_0 + c_1 2^64 + c_2 2^128`, big-endian, as the EVM holds an integer. They are the little-endian
+bytes `E.toBytes` in reverse order. -/
+def elementBytes (x : E) : Bytes := x.toBytes.reverse
+
+/-- The element of `E` whose `elementBytes` are the last 24 bytes of `bytes`, with zeros on the left
+if `bytes` is shorter. `decodeClaim` rejects a claim of the wrong length. -/
+def elementOfBytes (bytes : Bytes) : E :=
+  let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
+  E.ofLimbs (limb 0) (limb 1) (limb 2)
+
+/-- The bytes of a commitment: the root, then the two values. -/
+def Commitment.bytes (commitment : Commitment) : Bytes :=
+  digestBytes commitment.root ++ elementBytes commitment.oodValues.1 ++
+    elementBytes commitment.oodValues.2
+
+/-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
+point and the value. -/
+def claimBytes (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) : Bytes :=
+  [version.toUInt8, shape.n.toUInt8] ++ commitment.bytes ++
+    claim.point.toList.flatMap elementBytes ++ elementBytes claim.value
+
+/-- **The claim that `bytes` encode** at the rate exponent `logInvRate`: the valid shape, the
+commitment and the claim whose `claimBytes` are `bytes`, if there are any. -/
+def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
+    Option ((shape : Shape) × Commitment × PcsClaim shape.n) := do
+  let _ :: n :: rest := bytes | none
+  let shape : Shape := ⟨n.toNat, logInvRate⟩
+  let (root, rest) ← takeDigest rest
+  let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
+  let commitment : Commitment := ⟨root, (element 0, element 1)⟩
+  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 2), element (shape.n + 2)⟩
+  guard (shape.Valid ∧ claimBytes shape commitment claim = bytes)
+  pure ⟨shape, commitment, claim⟩
 
 /-! ## The verifier -/
 
@@ -702,8 +668,39 @@ section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
+/-- **The out-of-domain points** of a root, over `π`. Coordinate `b` of point `index ∈ {0, 1}` is
+the element of the last 24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the
+root, `index` and `b`. -/
+def oodPointsWith (shape : Shape) (root : Digest256) : M (List E × List E) := do
+  let coordinate := fun index b : Nat ↦ do
+    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
+      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [index.toUInt8, b.toUInt8])
+    pure (elementOfBytes ((digestBytes digest).drop (32 - 24)))
+  let point := fun index ↦ (List.range shape.n).mapM (coordinate index)
+  pure (← point 0, ← point 1)
+
+/-- **The IV of an opening**, over `π`: the Keccak-256 hash of the claim's bytes, in the place of
+the stock `fiatShamirIvWith`. -/
+def claimIvWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    M Digest256 :=
+  keccak256With π (claimBytes shape commitment claim)
+
+/-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
+seed input from the IV (`claimIvWith`) and the zero public input. -/
+def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    M KeccakState := do
+  let iv ← claimIvWith π shape commitment claim
+  π (seedInput iv (Vector.replicate 4 0))
+
+/-- **The three claims of an opening**, each a point and the value of `f` there: the claim, then
+the two values of the commitment at its out-of-domain points (`oodPointsWith`). -/
+def initialClaims {n : Nat} (commitment : Commitment) (claim : PcsClaim n)
+    (oodPoints : List E × List E) : List (List E × E) :=
+  [(claim.point.toList, claim.value), (oodPoints.1, commitment.oodValues.1),
+    (oodPoints.2, commitment.oodValues.2)]
+
 /-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`. It rejects a
-shape with no levels, and otherwise runs `verifyWhir` on the three claims (`inputClaims`) from
+shape with no levels, and otherwise runs `verifyWhir` on the three claims (`initialClaims`) from
 `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of `2^(ℓ_0)` words. Every
 byte of the proof must be read. -/
 def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
@@ -712,7 +709,7 @@ def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape
   | some levels@(first :: _) => do
     let oodPoints ← oodPointsWith π shape commitment.root
     let seed ← claimSeedWith π shape commitment claim
-    let program := verifyWhir levels (inputClaims commitment claim oodPoints)
+    let program := verifyWhir levels (initialClaims commitment claim oodPoints)
     let roots := [(commitment.root, first.logDomain, shape.lanes, shape.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
     | some (_, s) => pure s.proof.isEmpty

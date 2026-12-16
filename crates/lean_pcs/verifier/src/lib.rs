@@ -137,7 +137,7 @@ pub fn claim_iv(claim: &PcsClaim) -> Digest {
 }
 
 /// The evaluation claim followed by the commitment's two out-of-domain claims.
-fn input_claims(claim: &PcsClaim, ood_points: [Vec<E>; 2]) -> [(Vec<E>, E); 3] {
+fn initial_claims(claim: &PcsClaim, ood_points: [Vec<E>; 2]) -> [(Vec<E>, E); 3] {
     let [first_value, second_value] = claim.commitment.ood;
     let [first, second] = ood_points;
     [
@@ -161,7 +161,7 @@ pub fn verify_at_rate(claim: &PcsClaim, log_inv_rate: usize, proof: &[u8]) -> Re
         &mut transcript,
         &levels,
         claim.commitment.root,
-        input_claims(claim, ood_points),
+        initial_claims(claim, ood_points),
     )?;
     transcript.finish()
 }
