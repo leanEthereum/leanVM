@@ -60,7 +60,7 @@ Every hypothesis reads the arguments from the registers at entry. `Mapped` says 
 | Hypotheses | x86-64 (`ProverAsm/Statement/Transcript/X64.lean`) | AArch64 (`ProverAsm/Statement/Transcript/Arm.lean`) |
 | --- | --- | --- |
 | `CallHyps` | `StackOk` for the entry point's budget; the return address in the 8 bytes at RSP; the 192 bytes of the round constants at their label, `ReadOnlyBuf` | `StackOk` for the budget; the round constants as on x86-64; `RetOutside`: the return address in X30 is at no directive of the functions the call runs |
-| `NewHyps` | `CallHyps`; `fs` (RDI) a `WritableBuf` of 240 bytes; the digests at RSI and RDX, `ReadOnlyBuf` of 32 bytes each, `Apart` from `fs`; `GotAt` for the GOT slots of `memset` and `memcpy`, apart from the stack and `fs` | as on x86-64 in X0, X1 and X2, without `GotAt` |
+| `NewHyps` | `CallHyps`; `fs` (RDI) a `WritableBuf` of 240 bytes; the digests at RSI and RDX, `ReadOnlyBuf` of 32 bytes each; `GotAt` for the GOT slots of `memset` and `memcpy`, apart from the stack and `fs` | as on x86-64 in X0, X1 and X2, without `GotAt` |
 | `ObserveHyps` | `CallHyps`; `fs` (RDI) a `WritableBuf` and `StateAt` a sponge whose `ground` is `none`; the scalar at RSI, a `ReadOnlyBuf` of 24 bytes, `Apart` from `fs` | as on x86-64 in X0 and X1 |
 | `SampleHyps` | `CallHyps`; `fs` (RDI) a `WritableBuf` and `StateAt` a sponge; `out` (RSI) a `WritableBuf` of 24 bytes, `Apart` from `fs` | as on x86-64 in X0 and X1 |
 | `AbsorbNonceHyps` | `CallHyps`; `fs` (RDI) a `WritableBuf` and `StateAt` a sponge whose `ground` is `none`; the nonce in RSI | as on x86-64 in X0 and X1 |
@@ -75,8 +75,8 @@ The stack budgets, in bytes below the entry stack pointer, with `keccak_f`'s (x8
 | `absorbNonceStackSize` | 320 | 224 |
 
 - `transcript_observe` and `transcript_absorb_nonce` require that no grind's challenge waits (`noGround`). The code traps otherwise (`absorb`'s `assert!`), and the statements say nothing of a trap.
-- `StateBytes` bounds the waiting scalars by `rateScalars`, four. Every state the four entry points leave meets the bound, and with it the code never reaches its call of `slice_index_fail`.
-- The digests of `transcript_new` may alias each other. The two inputs of the other entry points are apart from the state.
+- `StateBytes` bounds the waiting scalars by `rateScalars`, four. Every state the four entry points leave meets the bound, and with it the code never reaches its call of `slice_index_fail`. The statements say nothing of a state with a larger count ([`TCB.md`](TCB.md), "The statement").
+- The digests of `transcript_new` may overlap each other and the state: the code reads both before it writes the state. The second argument of `transcript_observe` and of `transcript_sample` is apart from the state.
 - The AArch64 run ends when the program counter reaches the return address in X30, so an end statement that should mean that the function ran also assumes `RetOutside`, as those of `formal/lean_sig_asm` do.
 
 ## Trusted parts
@@ -89,7 +89,7 @@ The stack budgets, in bytes below the entry stack pointer, with `keccak_f`'s (x8
 | Assembly ingestion | `formal/elf/RustcIngest/` (Lean meta code) | turns `rustc/asm/*.s` into the Kraken programs during elaboration |
 | Kraken's parsers and printers | `Kraken/{X64,AArch64}/Parser*` in the pinned Kraken | the parsers turn assembly text into `Program` values; `rustc/ingest/faithful.sh` uses the printers |
 | Kraken's semantics | `Kraken/{X64,AArch64}/Semantics.lean` in the pinned Kraken | `step1`, the meaning of each instruction |
-| The shared functions' proofs | `formal/lean_sig_asm` (`keccakF_spec`, `Mem.Memcpy.memcpy_spec`, `Mem.Memset.memset_spec`) | proved there, on the programs the statements place; `rustc/ingest/shared.sh` checks that this assembly's copies are the same instructions |
+| The shared functions' proofs | `formal/lean_sig_asm` (`keccakF_spec`, `Mem.Memcpy.memcpy_spec`, `Mem.Memset.memset_spec`) | proved there, on the programs the statements place; `rustc/ingest/shared.sh` checks that this assembly's copies are the same instructions, by comparing text |
 | Lean kernel, compiler, runtime | the toolchain | check the theorems; run `check-transcript-kat` and the printers |
 
 ## What is proved: one configuration
@@ -119,7 +119,7 @@ formal/lean_prover_asm/rustc/ingest/shared.sh  # keccak_f, memcpy, memset and th
 formal/lean_prover_asm/rustc/ingest/faithful.sh  # each ingested entry point, printed and assembled, is rustc's
 ```
 
-Only `--pin` writes `SHA256SUMS`, so any change to a pinned file fails `build.sh --check` until the assembly, `SHA256SUMS` and the proofs change together. The pinned file also holds source line numbers of panic locations, so a Rust edit that moves no proved instruction can still change it.
+Only `--pin` writes `SHA256SUMS`, so any change to a pinned file fails `build.sh --check` until the assembly, `SHA256SUMS` and the proofs change together. The AArch64 file also holds the panic location of `absorb`'s `assert!` (the file, line and column in `state.rs`), so a Rust edit above that line changes it and moves no proved instruction.
 
 After an intentional change, follow `.agents/skills/formal-prover-asm-repair/SKILL.md`.
 
@@ -131,28 +131,31 @@ From the repository root:
 formal/check-all.sh lean_prover_asm
 ```
 
-It runs the scanners, `rustc/build.sh --check`, the build with the witnesses and the executables, `rustc/ingest/aligns.sh --check`, `rustc/ingest/shared.sh`, `rustc/ingest/faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh` (the known answers and the axioms of the end theorems and the witnesses), the axiom footprint of every module, and `formal/tools/kernel-replay.sh` on the package. It needs `rustup`, `cargo`, `clang` and `llvm-readelf`.
+It runs the scanners, `rustc/build.sh --check`, the build with the witnesses and the executables, `rustc/ingest/aligns.sh --check`, `rustc/ingest/shared.sh`, `rustc/ingest/faithful.sh`, `run/test-gates-mutation-transcript.sh`, `run/prover-check.sh` (the known answers and the axioms of the end theorems and the witnesses), `run/empirical-check.sh` (the pinned assembly run on the known answers, skipping the runs the machine cannot make), the axiom footprint of every module, and `formal/tools/kernel-replay.sh` on the package. It needs `rustup`, `cargo`, `clang` with the two musl targets and `llvm-readelf`; the empirical check also an LLVM linker (`ld.lld`, or the toolchain's `rust-lld`) and, for its emulated runs, `python3` with `unicorn`.
 
 From `formal/lean_prover_asm`:
 
 ```sh
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
-run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, kat, statement)
+run/test-gates-mutation-transcript.sh    # each gate fails on a real change (parts: pin, compare, shared, aligns, kat, statement)
+run/empirical-check.sh                   # the pinned assembly, linked with run/replay-kat.c, reproduces the known answers (--strict: no run skipped)
 scripts/transcript-kat.sh --check        # scripts/transcript_kat.txt is what crates/fiat_shamir_prover prints
 ```
 
-`.github/workflows/prover-asm-proofs.yml` runs the same checks in one job, `lean-prover-asm-formalization` of `lean.yml`, and the kernel replay on scheduled and manual runs.
+`.github/workflows/prover-asm-proofs.yml` runs the same checks in one job, `lean-prover-asm-formalization` of `lean.yml`, with `run/empirical-check.sh --strict` (x86-64 on the runner's processor, both architectures under Unicorn), and the kernel replay on scheduled and manual runs only.
 
 The package requires `formal/lean_sig_asm`, `formal/elf` and `formal/Statement` by path, and Kraken and Mathlib at the commits `formal/lean_sig_asm` pins.
 
 ## What the theorems do not cover
 
-- **The prover as it runs**: no linked file and no binding holds these entry points. The theorems are about the pinned assembly's instructions at a layout, and the prover's build compiles other instructions from the same source.
-- **The scalar type**: the code is compiled at three `u64` limbs. A crate test, not a proof, relates that state to the one over `verifier::E`.
+- **The prover as it runs**: no prover and no binding links or calls these entry points. The theorems are about the pinned assembly's instructions at a layout, and the prover's build compiles other instructions from the same source. The one program that links them is the test driver of `run/empirical-check.sh`.
+- **A transcript**: each theorem is about one call. No theorem composes calls, and none says that a prover's transcript is the one the verifier replays.
+- **The scalar type**: the code is compiled at three `u64` limbs. A crate test, not a proof, relates that state to the one over `verifier::E`, and no `Scalar` implementation is proved.
 - **The rest of `fiat_shamir_prover`**: `grind`'s search for a nonce, `ProverState` and the proof's bytes, `merkle.rs`, `from_label`, `sample_vec`.
 - **Vectorized or `std` builds, threads**: only the pinned configuration above is proved, and one call at a time.
 - **Other compiler versions or flags**.
 - **`transcript_keccak_f`**: exported, with no statement.
+- **The trap paths**: a call of `transcript_observe` or `transcript_absorb_nonce` with a grind's challenge waiting, and any call on bytes that are no state.
 
 [`TCB.md`](TCB.md) gives each of these with its reason.
