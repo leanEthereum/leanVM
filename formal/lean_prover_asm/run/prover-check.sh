@@ -4,14 +4,16 @@
 #      are what `crates/fiat_shamir_prover` prints.
 #   2. `check-transcript-kat`: the statement's steps and the layout of `StateBytes` on those known
 #      answers, with the summary line this script expects.
-#   3. For x86-64 and AArch64: Lean prints the axioms of the root theorems
+#   3. The build of the end theorems and the witnesses (`ProverAsm`, `ProverAsmWitness`).
+#   4. For x86-64 and AArch64: Lean prints the axioms of the root theorems
 #      (`ProverAsm.Transcript.{X64,Arm}.theorems_hold`), of the contract and the two end lemmas of
 #      each entry point (`NativeRustcProver{X64,Arm}.Transcript.*_{spec,correct,confined}`) and of
 #      the witnesses (`ProverAsm.Witness.{X64,Arm}.*_hypotheses_hold_together`, `theorems_apply`,
 #      `ProverAsm.Witness.stateBytes_exists`), requiring `[propext, Classical.choice, Quot.sound]`
 #      of each, by name (`[propext]` of `stateBytes_exists`), and no other axiom line.
 #
-# No linked ELF and no binding holds these entry points (`TCB.md`), so no step here links a file.
+# No prover and no binding links these entry points (`TCB.md`), so no step here links a file. The
+# pinned assembly runs on the known answers in `empirical-check.sh`, which links it with a test driver.
 #
 # Needs cargo, for step 1.
 #

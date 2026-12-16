@@ -5,7 +5,7 @@ description: Bring leanVM's machine-code proofs of the leanSPHINCS and leanXMSS 
 
 # Repair the machine-code proofs of leanSPHINCS and leanXMSS
 
-The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
+The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together. The pinned compiler, `crates/keccak256` and `rustc/mem.rs` are also inputs of the assembly that `formal/lean_prover_asm` pins: a change to one of them that moves that assembly is repaired there too, by `.agents/skills/formal-prover-asm-repair/SKILL.md`, after this project builds.
 
 Never weaken a theorem in `SphincsAsm/Statement/` or `XmssAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, or the kernel replay.
 
