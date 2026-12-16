@@ -138,8 +138,8 @@ private theorem bytes :
   have g2 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := length_wordBytes _
   have hstateL := length_stateV
-  have hivL := Transcript.length_digestBytes ivV
-  have hinputL := Transcript.length_digestBytes inputV
+  have hivL : (digestBytes ivV).length = 32 := NativeProver.Transcript.length_digestBytes ivV
+  have hinputL : (digestBytes inputV).length = 32 := NativeProver.Transcript.length_digestBytes inputV
   have hscalarL := length_toBytes scalarV
   have houtL : (List.replicate scalarSize (0 : UInt8)).length = 24 := List.length_replicate
   have hz : (List.replicate newStackSize (0 : UInt8)).length = 624 := List.length_replicate
@@ -256,8 +256,8 @@ theorem new_hypotheses_hold_together :
   obtain ⟨-, -, -, -, hivB, hinputB, -, -, g1, g2⟩ := bytes
   refine ⟨_, _, _, _, hNew, hKeccakF, hMemcpy, hMemset, ivV, inputV, sn, ret,
     callHyps sn rfl rfl _ (Nat.le_refl _), stateBuf sn rfl rfl _ (Nat.le_refl _),
-    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [Transcript.length_digestBytes]; decide),
-    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [Transcript.length_digestBytes]; decide),
+    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [NativeProver.Transcript.length_digestBytes]; decide),
+    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [NativeProver.Transcript.length_digestBytes]; decide),
     by unfold Apart; decide, by unfold Apart; decide, ?_, ?_⟩
   · intro l hl
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl

@@ -111,7 +111,9 @@ theorem callHyps_confine [Labels] {m : MachineData} {retAddr : Int64} {stackSize
 
 /-! ## From a contract to `Returns` -/
 
-/-- `ret` goes to the return address a call's hypotheses place at RSP. -/
+/-- `ret` goes to the return address a call's hypotheses place at RSP. It repeats
+`retOf_of_bytesAt_retAddr` of `lean_sig_asm`'s `NativeRustcX64/Xmss.lean`, which is `private` there
+and so cannot be imported. -/
 theorem retOf_of_callHyps [Labels] {m : MachineData} {retAddr : Int64} {stackSize : Nat}
     (h : CallHyps m retAddr stackSize) : retOf m = retAddr := by
   have hload : Mem.loadInt m.dmem (rspOf m) 8 = some (retAddr.toBitVec.toNat : Int) := by
@@ -155,6 +157,9 @@ theorem stateAt_of_memSub {d d' : DataMem} {addr : BitVec 64} {sponge : Sponge}
   have ⟨bytes, hb, hat⟩ := h
   ⟨bytes, hb, bytesAt_of_memSub hsub hat⟩
 
+/-- A byte the confined run kept, outside what it may write, is as at entry in the whole
+memory. It repeats `frame_sameOutside` of `lean_sig_asm`'s `XmssAsm/X64.lean`, which is `private`
+there and so cannot be imported. -/
 private theorem frame_sameOutside {d d₁' d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
     {R : BitVec 64 → Prop} (hframe : MemFrame (restrictMemory d regions) d d₁' d₂)
     (hsame : SameOutside (restrictMemory d regions) d₁' R) : SameOutside d d₂ R := by
@@ -166,7 +171,10 @@ private theorem frame_sameOutside {d d₁' d₂ : DataMem} {regions : List (BitV
     rw [hd0] at hs
     rw [hframe.sub p b hs, restrictMemory_sub d regions p b hd0]
 
-private theorem frame_kept {d d₁' d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
+/-- The whole memory keeps every byte it had: the confined run's bytes stay, and the others are
+untouched. It repeats `frame_memKept` of `lean_sig_asm`'s `XmssAsm/X64.lean`, which is `private`
+there and so cannot be imported. -/
+private theorem frame_memKept {d d₁' d₂ : DataMem} {regions : List (BitVec 64 × Nat)}
     (hframe : MemFrame (restrictMemory d regions) d d₁' d₂) : Kept d d₂ := by
   intro p hp
   cases hd0 : (restrictMemory d regions).get? p with
@@ -197,7 +205,7 @@ theorem returns_of_frame [Host] {m : MachineData} {retAddr : Int64} {stackSize :
   refine NativeRustcX64.Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st ⟨d₁', hframe, hpc, hrsp, hq, hsame, ⟨hregs, _⟩, hzmms, hdf⟩
   exact ⟨hpc, hrsp, hQ _ _ hframe.sub hq, frame_sameOutside hframe hsame,
-    ⟨hregs, frame_kept hframe⟩, hzmms, hdf⟩
+    ⟨hregs, frame_memKept hframe⟩, hzmms, hdf⟩
 
 end NativeRustcProverX64.Transcript
 

@@ -12,7 +12,14 @@ zeroed rate (`lanesBytes_zeroRate`), a scalar and its tag (`lanesBytes_writeScal
 digests of the seed (`lanesBytes_seedInput`). The challenge a permutation gives is three words of
 its lanes (`toBytes_challengeOf`), a nonce one word (`toBytes_nonce`), and `ground` a tag word and
 24 bytes (`groundBytes_some`, `groundBytes_none`). The lengths: `length_lanesBytes`,
-`length_groundBytes`, `length_stateBytes`.
+`length_digestBytes`, `length_groundBytes`, `length_stateBytes`.
+
+What the entry points' proofs read of those bytes on either architecture: a word of the lanes
+(`slice_lanesBytes`) and a byte of a zeroed rate (`getD_zeroRate`); writes on a state split into
+`ground`, the lanes and the count (`writeAt_mid`, `writeAt_all`, `writeAt_last`); a word from its
+bytes (`wordBytes_injective`, `count_unique`); and of a state of a sponge, its tag (`take_tag`),
+its count (`drop_count`), that its lanes and its count are the sponge's (`stateBytes_inj`), and
+`sample` on it (`stateBytes_ground`, `stateBytes_fresh`).
 -/
 
 public section
@@ -36,6 +43,52 @@ theorem length_lanesBytes (a : KeccakState) : (lanesBytes a).length = lanesSize 
 theorem keccakF_lanesBytes (a : KeccakState) :
     Keccak.keccakF (lanesBytes a) = lanesBytes (keccakF1600 a) := by
   rw [lanesBytes_eq_stateBytes, Keccak.keccakF_stateBytes, lanesBytes_eq_stateBytes]
+
+/-- Word `i` of the lanes' bytes. -/
+theorem slice_lanesBytes (a : KeccakState) {i : Nat} (hi : i < 25) :
+    ((lanesBytes a).drop (8 * i)).take 8 = wordBytes (Keccak.lane a i) := by
+  rw [lanesBytes_eq_stateBytes, Keccak.stateBytes, show 8 = 8 * 1 from rfl, slice_wordsBytes,
+    List.take_one_drop_eq_of_lt_length (by simpa using hi)]
+  simp [Native.Keccak.wordsBytes, Keccak.lane, hi]
+
+/-- A digest is 32 bytes. -/
+theorem length_digestBytes (d : Digest256) : (digestBytes d).length = digestSize := by
+  rw [show digestBytes d = wordsBytes d.toList from rfl, Native.Keccak.Proof.length_wordsBytes,
+    Vector.length_toList]
+
+/-! ## Words from their bytes -/
+
+theorem wordBytes_injective {v w : UInt64} (h : wordBytes v = wordBytes w) : v = w := by
+  rw [← littleEndianLane_wordBytes v, h, littleEndianLane_wordBytes]
+
+/-- Two counts of at most four with the same bytes are the same. -/
+theorem count_unique {c c' : Nat} (hc : c ≤ 4) (hc' : c' ≤ 4)
+    (h : wordBytes c.toUInt64 = wordBytes c'.toUInt64) : c = c' := by
+  have h' := congrArg UInt64.toNat (wordBytes_injective h)
+  simp only [Nat.toUInt64_eq, UInt64.toNat_ofNat'] at h'
+  omega
+
+/-! ## Writes on a state's fields -/
+
+/-- Writing inside the middle of three lists. -/
+theorem writeAt_mid (p q r src : List UInt8) {off o : Nat} (hoff : off = p.length + o)
+    (ho : o + src.length ≤ q.length) :
+    writeAt (p ++ q ++ r) off src = p ++ writeAt q o src ++ r := by
+  subst hoff
+  have h1 : p.length + o + src.length - p.length = o + src.length := by omega
+  have h2 : p.length ≤ p.length + o + src.length := by omega
+  simp [writeAt, List.take_append, List.drop_append, h1, h2,
+    show o + src.length - q.length = 0 by omega, show o - q.length = 0 by omega,
+    List.take_of_length_le (Nat.le_add_right p.length o)]
+
+/-- Writing over a whole list gives what is written. -/
+theorem writeAt_all (q src : List UInt8) (h : src.length = q.length) : writeAt q 0 src = src := by
+  simp [writeAt, h]
+
+/-- Writing over the last of two lists replaces it. -/
+theorem writeAt_last (p q src : List UInt8) {off : Nat} (hoff : off = p.length)
+    (h : src.length = q.length) : writeAt (p ++ q) off src = p ++ src := by
+  rw [writeAt_append p q src hoff, List.drop_eq_nil_of_le h.ge, List.append_nil]
 
 /-! ## Lanes as lists -/
 
@@ -127,6 +180,18 @@ theorem lanesBytes_seedInput (iv publicInput : Digest256) :
     List.flatMap_append, ← List.append_assoc]
   exact congrArg (digestBytes iv ++ digestBytes publicInput ++ ·) hzero
 
+/-- **A byte of lanes whose rate is zeroed.** -/
+theorem getD_zeroRate (a : KeccakState) {j : Nat} (hj : j < 200) :
+    (lanesBytes (zeroRate a)).getD j 0 = if j < 128 then 0 else (lanesBytes a).getD j 0 := by
+  rw [lanesBytes_zeroRate]
+  by_cases h : j < 128
+  · rw [ite_eq_left h, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using h),
+      List.getElem?_replicate]
+    simp [h]
+  · rw [ite_eq_right h, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp; omega),
+      List.length_replicate, ← List.getD_eq_getElem?_getD, Native.Keccak.Proof.getD_drop,
+      show 128 + (j - 128) = j by omega]
+
 /-! ## Challenges and nonces -/
 
 /-- **A challenge's bytes** are three words of the permutation's output: lanes 0 and 1, each
@@ -167,6 +232,83 @@ theorem length_stateBytes {bytes : List UInt8} {sponge : Sponge} (h : StateBytes
   rw [List.length_append, List.length_append, length_groundBytes _ hspare, length_lanesBytes,
     length_wordBytes]
   rfl
+
+/-! ## A state of a sponge -/
+
+section
+
+variable {bytes : List UInt8} {sponge : Sponge}
+
+/-- The tag of a state with no challenge waiting is zero. -/
+theorem take_tag (h : StateBytes bytes sponge) (hg : sponge.ground = none) :
+    bytes.take 8 = wordBytes 0 := by
+  obtain ⟨_, spare, _, rfl⟩ := h
+  rw [hg, groundBytes_none, List.append_assoc, List.append_assoc,
+    List.take_left' (length_wordBytes 0)]
+
+/-- The count of a state is the number of waiting scalars. -/
+theorem drop_count (h : StateBytes bytes sponge) :
+    bytes.drop 232 = wordBytes sponge.pending.length.toUInt64 := by
+  obtain ⟨_, spare, hspare, rfl⟩ := h
+  exact List.drop_left' (by
+    rw [List.length_append, length_groundBytes _ hspare, length_lanesBytes]; rfl)
+
+/-- The lanes and the count of a state's bytes are those of every sponge they are a state of. -/
+theorem stateBytes_inj {s s' : Sponge} (h : StateBytes bytes s) (h' : StateBytes bytes s') :
+    duplexInput s = duplexInput s' ∧
+      s.pending.length.toUInt64 = s'.pending.length.toUInt64 := by
+  obtain ⟨-, spare, hspare, rfl⟩ := h
+  obtain ⟨-, spare', hspare', heq⟩ := h'
+  have hG := length_groundBytes s.ground hspare
+  have hG' := length_groundBytes s'.ground hspare'
+  obtain ⟨h1, hC⟩ := List.append_inj heq (by
+    rw [List.length_append, List.length_append, hG, hG', length_lanesBytes, length_lanesBytes])
+  obtain ⟨-, hL⟩ := List.append_inj h1 (hG.trans hG'.symm)
+  rw [lanesBytes_eq_stateBytes, lanesBytes_eq_stateBytes] at hL
+  have hL' := congrArg Keccak.stateOf hL
+  rw [Keccak.stateOf_stateBytes, Keccak.stateOf_stateBytes] at hL'
+  exact ⟨hL', wordBytes_injective hC⟩
+
+/-- **A waiting challenge**: the tag is 1, the challenge is the 24 bytes after it, and the bytes
+with the tag zeroed are a state of the sponge `sample` leaves. -/
+theorem stateBytes_ground {c : E} (h : StateBytes bytes sponge) (hg : sponge.ground = some c) :
+    bytes.take 8 = wordBytes 1 ∧ (bytes.drop 8).take 24 = (sampled sponge).1.toBytes ∧
+      StateBytes (wordBytes 0 ++ bytes.drop 8) (sampled sponge).2 := by
+  obtain ⟨spare, hspare, hh, rfl⟩ := holds_of_stateBytes h
+  rw [hg] at hh ⊢
+  have hs := holds_sampled hh
+  rw [groundBytes_some, List.append_assoc, List.append_assoc,
+    List.take_left' (length_wordBytes 1), List.drop_left' (length_wordBytes 1),
+    List.take_left' (length_toBytes c)]
+  refine ⟨rfl, congrArg E.toBytes hs.1, ?_⟩
+  have := stateBytes_of_holds hs.2 (length_toBytes c)
+  rwa [groundBytes_none, List.append_assoc, List.append_assoc] at this
+
+/-- **No challenge waiting**: the tag is 0, `keccak_f` of the lanes gives the lanes `a` whose
+first words are the challenge, and the bytes with the rate and the count zeroed are a state of
+the sponge `sample` leaves, whatever the 24 bytes after the tag. -/
+theorem stateBytes_fresh (h : StateBytes bytes sponge) (hg : sponge.ground = none) :
+    bytes.take 8 = wordBytes 0 ∧ ∃ a : KeccakState,
+      Keccak.keccakF ((bytes.drop 32).take 200) = lanesBytes a ∧
+      (sampled sponge).1.toBytes = wordBytes (Keccak.lane a 0 ^^^ Keccak.lane a 3) ++
+        wordBytes (Keccak.lane a 1 ^^^ Keccak.lane a 3) ++ wordBytes (Keccak.lane a 2) ∧
+      ∀ spare : List UInt8, spare.length = 24 →
+        StateBytes (wordBytes 0 ++ spare ++ (List.replicate 128 0 ++ (lanesBytes a).drop 128) ++
+          wordBytes 0) (sampled sponge).2 := by
+  have htag := take_tag h hg
+  obtain ⟨spare, hspare, hh, rfl⟩ := holds_of_stateBytes h
+  rw [hg] at hh htag ⊢
+  have hs := holds_sampled hh
+  refine ⟨htag, keccakF1600 (duplexInput sponge), ?_, ?_, fun spare' hspare' => ?_⟩
+  · rw [List.append_assoc, List.drop_left' (length_groundBytes none hspare),
+      List.take_left' (length_lanesBytes _), keccakF_lanesBytes]
+  · rw [← hs.1]
+    exact toBytes_challengeOf _
+  · have := stateBytes_of_holds hs.2 hspare'
+    simp only [sampleLanes, sampleCount, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at this
+    rwa [groundBytes_none, duplexLanes, lanesBytes_zeroRate] at this
+
+end
 
 end NativeProver.Transcript
 

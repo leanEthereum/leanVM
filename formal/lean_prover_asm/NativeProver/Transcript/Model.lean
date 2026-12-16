@@ -88,6 +88,20 @@ theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) :
     Keccak.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
   simp [Keccak.lane, hi]
 
+/-- A lane after a scalar is written: its limbs and its tag at lanes `4 c` to `4 c + 3`. -/
+theorem lane_writeScalar (L : KeccakState) (c : Nat) (x : E) (tag : UInt64) {j : Nat}
+    (hj : j < 25) :
+    Keccak.lane (writeScalar L c x tag) j =
+      if j = 4 * c then (x.limb 0).lane else if j = 4 * c + 1 then (x.limb 1).lane
+      else if j = 4 * c + 2 then (x.limb 2).lane else if j = 4 * c + 3 then tag
+      else Keccak.lane L j := by
+  rw [writeScalar, lane_ofFn _ hj]
+
+/-- A lane after the rate is zeroed. -/
+theorem lane_zeroRate (A : KeccakState) {j : Nat} (hj : j < 25) :
+    Keccak.lane (zeroRate A) j = if j < 16 then 0 else Keccak.lane A j := by
+  rw [zeroRate, lane_ofFn _ hj]
+
 theorem duplexInput_nil (state : KeccakState) (ground : Option E) :
     duplexInput ⟨state, [], ground⟩ = zeroRate state := by
   simp [duplexInput, zeroRate, pendingLanes]

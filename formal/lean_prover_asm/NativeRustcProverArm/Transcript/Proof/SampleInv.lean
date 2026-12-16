@@ -290,32 +290,6 @@ theorem bytesOf_zeros {d : DataMem} {a : BitVec 64} {n : Nat}
     rw [getD_bytesOf _ _ hi, h i hi]
     simp [List.getD_eq_getElem?_getD, hi]
 
-theorem wordBytes_injective {v w : UInt64} (h : wordBytes v = wordBytes w) : v = w := by
-  rw [← littleEndianLane_wordBytes v, h, littleEndianLane_wordBytes]
-
-/-- A word's `byteOf`s are its bytes. -/
-theorem map_byteOf_toBitVec (w : UInt64) : (List.range 8).map (byteOf w.toBitVec) = wordBytes w :=
-  (wordBytes_ofBitVec w.toBitVec).symm
-
-/-- Word `i` of the lanes' bytes. -/
-theorem slice_lanesBytes (a : KeccakState) {i : Nat} (hi : i < 25) :
-    ((lanesBytes a).drop (8 * i)).take 8 = wordBytes (Keccak.lane a i) := by
-  rw [lanesBytes_eq_stateBytes, Keccak.stateBytes, show 8 = 8 * 1 from rfl, slice_wordsBytes,
-    List.take_one_drop_eq_of_lt_length (by simpa using hi)]
-  simp [Native.Keccak.wordsBytes, Keccak.lane, hi]
-
-/-- **A byte of lanes whose rate is zeroed.** -/
-theorem getD_zeroRate (a : KeccakState) {j : Nat} (hj : j < 200) :
-    (lanesBytes (zeroRate a)).getD j 0 = if j < 128 then 0 else (lanesBytes a).getD j 0 := by
-  rw [lanesBytes_zeroRate]
-  by_cases h : j < 128
-  · rw [ite_pos' h, List.getD_eq_getElem?_getD, List.getElem?_append_left (by simpa using h),
-      List.getElem?_replicate]
-    simp [h]
-  · rw [ite_neg' h, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp; omega),
-      List.length_replicate, ← List.getD_eq_getElem?_getD, Native.Keccak.Proof.getD_drop,
-      show 128 + (j - 128) = j by omega]
-
 /-- **A lane the environment holds**: the word at `off + 8 i` in a region whose bytes from `off`
 are lanes' is lane `i`. -/
 theorem load_lane {env : Env} {r off : Nat} {a : KeccakState}

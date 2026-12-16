@@ -29,7 +29,8 @@ open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge NativeRustcProverArm
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash
 open ProverAsm.Statement.Transcript ProverAsm.Statement.Transcript.Arm XmssAsm.Witness
-open NativeRustcProverArm.Transcript (length_digestBytes roundConstsSize_eq)
+open NativeProver.Transcript (length_digestBytes)
+open NativeRustcProverArm.Transcript (roundConstsSize_eq)
 
 /-- The four entry points, the functions they call and the round constants. -/
 def spec : ArmElfSpec where

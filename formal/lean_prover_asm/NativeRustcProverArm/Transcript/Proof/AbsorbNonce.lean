@@ -61,25 +61,6 @@ theorem entry_of {m0 : MachineData} {L : KeccakState} {n : UInt64} {spare : List
   · rw [bytesOf_add _ _ (n := 240) (by omega), hB, List.drop_left' hGL,
       List.take_of_length_le (length_wordBytes n).le]
 
-/-- The lanes and the count of a state's bytes are those of every sponge they are a state of. -/
-private theorem stateBytes_inj {bytes : List UInt8} {s s' : Sponge} (h : StateBytes bytes s)
-    (h' : StateBytes bytes s') :
-    duplexInput s = duplexInput s' ∧
-      s.pending.length.toUInt64 = s'.pending.length.toUInt64 := by
-  obtain ⟨-, spare, hspare, rfl⟩ := h
-  obtain ⟨-, spare', hspare', heq⟩ := h'
-  have hG := length_groundBytes s.ground hspare
-  have hG' := length_groundBytes s'.ground hspare'
-  obtain ⟨h1, hC⟩ := List.append_inj heq (by
-    rw [List.length_append, List.length_append, hG, hG', length_lanesBytes, length_lanesBytes])
-  obtain ⟨-, hL⟩ := List.append_inj h1 (hG.trans hG'.symm)
-  rw [lanesBytes_eq_stateBytes, lanesBytes_eq_stateBytes] at hL
-  have hL' := congrArg stateOf hL
-  rw [stateOf_stateBytes, stateOf_stateBytes] at hL'
-  have hC' := congrArg (littleEndianLane · 0) hC
-  simp only [littleEndianLane_wordBytes] at hC'
-  exact ⟨hL', hC'⟩
-
 /-- A count below four, as a value. -/
 private theorem count_cases {n : UInt64} (hn : n.toNat ≤ 4) (h4 : n ≠ 4) :
     n = 0 ∨ n = 1 ∨ n = 2 ∨ n = 3 := by

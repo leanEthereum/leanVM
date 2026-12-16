@@ -15,7 +15,8 @@ challenge waiting, become a state of the sponge that has absorbed the scalar who
 `x`.
 
 `absorbBytes`: `absorb` of `state.rs` on the state's 240 bytes, which `stateBytes_absorb` reads as
-the verifier's `absorb`; `take_tag` and `drop_count` are the tag and the count the code tests.
+the verifier's `absorb`; the tag and the count the code tests are
+`NativeProver.Transcript.take_tag` and `drop_count`.
 
 From the entry state `m0` (the state at `fsAt m0`, the scalar at `xAt m0`, RSP `spAt m0`, the
 frame at `frm m0`): `ObservePre`'s addresses as numbers (`Geo`, `geo_of`, `geoRc_of`), the entry's
@@ -90,32 +91,7 @@ theorem absorbBytes_full (bytes src : List UInt8) :
         (List.replicate 128 0)) (32 + 32 * 0) src) 232 (wordBytes (0 + 1).toUInt64) := by
   simp only [absorbBytes, ↓reduceIte]
 
-/-- Writing inside the middle of three lists. -/
-theorem writeAt_mid (p q r src : List UInt8) {off o : Nat} (hoff : off = p.length + o)
-    (ho : o + src.length ≤ q.length) :
-    writeAt (p ++ q ++ r) off src = p ++ writeAt q o src ++ r := by
-  subst hoff
-  have h1 : p.length + o + src.length - p.length = o + src.length := by omega
-  have h2 : p.length ≤ p.length + o + src.length := by omega
-  simp [writeAt, List.take_append, List.drop_append, h1, h2,
-    show o + src.length - q.length = 0 by omega, show o - q.length = 0 by omega,
-    List.take_of_length_le (Nat.le_add_right p.length o)]
-
 variable {bytes : List UInt8} {sponge : Sponge}
-
-/-- The tag of a state with no challenge waiting is zero. -/
-theorem take_tag (h : StateBytes bytes sponge) (hg : sponge.ground = none) :
-    bytes.take 8 = wordBytes 0 := by
-  obtain ⟨_, spare, _, rfl⟩ := h
-  rw [hg, groundBytes_none, List.append_assoc, List.append_assoc,
-    List.take_left' (length_wordBytes 0)]
-
-/-- The count of a state is the number of waiting scalars. -/
-theorem drop_count (h : StateBytes bytes sponge) :
-    bytes.drop 232 = wordBytes sponge.pending.length.toUInt64 := by
-  obtain ⟨_, spare, hspare, rfl⟩ := h
-  exact List.drop_left' (by
-    rw [List.length_append, length_groundBytes _ hspare, length_lanesBytes]; rfl)
 
 /-- **`absorb` on the state's bytes is the verifier's `absorb`.** -/
 theorem stateBytes_absorb (h : StateBytes bytes sponge) (x : E) (tag : Nat) :
@@ -138,8 +114,8 @@ theorem stateBytes_absorb (h : StateBytes bytes sponge) (x : E) (tag : Nat) :
     intro L i w w' hi
     rw [writeAt_mid _ _ _ _ (by rw [hG]) (by rw [hsrc, hL]; omega),
       ← lanesBytes_writeScalar L hi,
-      writeAt_append _ _ _ (by rw [List.length_append, hG, hL]),
-      List.drop_eq_nil_of_le (by rw [length_wordBytes, length_wordBytes]), List.append_nil]
+      writeAt_last _ _ _ (by rw [List.length_append, hG, hL])
+        (by rw [length_wordBytes, length_wordBytes])]
   by_cases h4 : sponge.pending.length = 4
   · simp only [absorbLanes, absorbCount, hc.mpr h4, ↓reduceIte] at hS
     rw [h4, absorbBytes_full]
@@ -161,13 +137,6 @@ theorem stateBytes_absorb (h : StateBytes bytes sponge) (x : E) (tag : Nat) :
         UInt64.ofNat_add _ _]
     rw [show sponge.pending.length.toUInt64.toNat = sponge.pending.length from hh.nPending] at hS
     exact hS
-
-/-- Two counts of at most four with the same bytes are the same. -/
-theorem count_unique {c c' : Nat} (hc : c ≤ 4) (hc' : c' ≤ 4)
-    (h : wordBytes c.toUInt64 = wordBytes c'.toUInt64) : c = c' := by
-  have h' := congrArg (fun b ↦ (littleEndianLane b 0).toNat) h
-  simp only [littleEndianLane_wordBytes, Nat.toUInt64_eq, UInt64.toNat_ofNat'] at h'
-  omega
 
 end
 

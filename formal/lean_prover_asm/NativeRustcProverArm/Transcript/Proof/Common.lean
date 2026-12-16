@@ -8,11 +8,10 @@ public import NativeRustcArm.Hasher.Bytes
 
 What two or more of `transcript_new`, `transcript_observe`, `transcript_sample` and
 `transcript_absorb_nonce` use of memory, beyond `NativeRustcArm.Hasher`'s lemmas on `bytesOf`:
-- bytes: a digest's length (`length_digestBytes`), the bytes from an address as a prefix and the
-  rest (`bytesOf_append`), the concatenation of bytes in memory (`bytesAt_append`), and that they
-  are data memory (`mapped_of_bytesAt`);
-- words: a byte of a word's bytes (`getD_wordBytes`), the value of a word's bytes
-  (`ofBytes_wordBytes`) and the word a load reads (`load_word`);
+- bytes: the bytes from an address as a prefix and the rest (`bytesOf_append`), the concatenation
+  of bytes in memory (`bytesAt_append`), and that they are data memory (`mapped_of_bytesAt`);
+- words: a word's bytes as `byteOf`s (`wordBytes_toBitVec`), one of them (`getD_wordBytes`), the
+  value of a word's bytes (`ofBytes_wordBytes`) and the word a load reads (`load_word`);
 - the frame of 32 bytes above `keccak_f`'s stack, which `transcript_sample` and
   `transcript_absorb_nonce` both have (`stack_frame`).
 -/
@@ -26,10 +25,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile 
 public section
 
 /-! ## Bytes -/
-
-/-- A digest is 32 bytes. -/
-theorem length_digestBytes (d : Digest256) : (digestBytes d).length = digestSize := by
-  simp [digestBytes, List.length_flatMap, length_wordBytes]
 
 /-- The bytes from `a` are those of a prefix, then the rest. -/
 theorem bytesOf_append (d : DataMem) (a : BitVec 64) (n k : Nat) :
@@ -65,10 +60,14 @@ theorem mapped_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8}
 
 /-! ## Words -/
 
+/-- A word's bytes are its bit vector's `byteOf`s. -/
+theorem wordBytes_toBitVec (w : UInt64) : wordBytes w = (List.range 8).map (byteOf w.toBitVec) :=
+  wordBytes_ofBitVec w.toBitVec
+
 /-- A byte of a word's bytes. -/
 theorem getD_wordBytes (w : UInt64) {t : Nat} (ht : t < 8) :
     (wordBytes w).getD t 0 = byteOf w.toBitVec t := by
-  rw [show wordBytes w = (List.range 8).map (byteOf w.toBitVec) from wordBytes_ofBitVec w.toBitVec]
+  rw [wordBytes_toBitVec]
   simp [List.getD_eq_getElem?_getD, ht]
 
 /-- The value Kraken loads from a word's bytes is the word. -/

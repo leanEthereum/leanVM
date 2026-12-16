@@ -9,15 +9,16 @@ public import NativeRustcX64.Hasher.FinalizeInv
 public import NativeRustcX64.TreeFold.Bytes
 
 /-!
-# `transcript_sample` (x86-64): its contract, the state's bytes, where things are
+# `transcript_sample` (x86-64): its contract, where things are
 
 `SamplePre`, `SamplePost`: the contract of `transcript_sample(fs, out)` (RDI, RSI), over the 240
 bytes at `fs`: for every sponge they are a state of (`StateBytes`), the 24 bytes at `out` become
 the challenge `sampled` draws and the bytes at `fs` a state of the sponge it leaves.
 
-What `sampled` is on the bytes: with a challenge waiting the tag is 1 and the function zeroes it
-and copies the challenge out (`stateBytes_ground`); with none it is 0 and the function permutes
-the lanes, reads the challenge from them and zeroes the rate and the count (`stateBytes_fresh`).
+What `sampled` is on the bytes is `NativeProver.Transcript`'s: with a challenge waiting the tag is
+1 and the function zeroes it and copies the challenge out (`stateBytes_ground`); with none it is 0
+and the function permutes the lanes, reads the challenge from them and zeroes the rate and the
+count (`stateBytes_fresh`).
 
 From the entry state `m0`: `SamplePre`'s addresses as numbers (`Geo`, `geo_of`); the frame of 40
 bytes at `frAt m0`, 32 below RSP, and the three regions every block runs over (`regions`,
@@ -95,51 +96,6 @@ structure Geo [Labels] (m0 : MachineData) : Prop where
 end
 
 public section
-
-/-! ## The state's bytes -/
-
-/-- **A waiting challenge**: the tag is 1, the challenge is the 24 bytes after it, and the bytes
-with the tag zeroed are a state of the sponge `sample` leaves. -/
-theorem stateBytes_ground {bytes : List UInt8} {sponge : Sponge} {c : E}
-    (h : StateBytes bytes sponge) (hg : sponge.ground = some c) :
-    bytes.take 8 = wordBytes 1 ∧ (bytes.drop 8).take 24 = (sampled sponge).1.toBytes ∧
-      StateBytes (wordBytes 0 ++ bytes.drop 8) (sampled sponge).2 := by
-  obtain ⟨spare, hspare, hh, rfl⟩ := holds_of_stateBytes h
-  rw [hg] at hh ⊢
-  have hs := holds_sampled hh
-  rw [groundBytes_some, List.append_assoc, List.append_assoc,
-    List.take_left' (length_wordBytes 1), List.drop_left' (length_wordBytes 1),
-    List.take_left' (length_toBytes c)]
-  refine ⟨rfl, congrArg E.toBytes hs.1, ?_⟩
-  have := stateBytes_of_holds hs.2 (length_toBytes c)
-  rwa [groundBytes_none, List.append_assoc, List.append_assoc] at this
-
-/-- **No challenge waiting**: the tag is 0, `keccak_f` of the lanes gives the lanes `a` whose
-first words are the challenge, and the bytes with the rate and the count zeroed are a state of
-the sponge `sample` leaves, whatever the 24 bytes after the tag. -/
-theorem stateBytes_fresh {bytes : List UInt8} {sponge : Sponge}
-    (h : StateBytes bytes sponge) (hg : sponge.ground = none) :
-    bytes.take 8 = wordBytes 0 ∧ ∃ a : KeccakState,
-      Keccak.keccakF ((bytes.drop 32).take 200) = lanesBytes a ∧
-      (sampled sponge).1.toBytes = wordBytes (Keccak.lane a 0 ^^^ Keccak.lane a 3) ++
-        wordBytes (Keccak.lane a 1 ^^^ Keccak.lane a 3) ++ wordBytes (Keccak.lane a 2) ∧
-      ∀ spare : List UInt8, spare.length = 24 →
-        StateBytes (wordBytes 0 ++ spare ++ (List.replicate 128 0 ++ (lanesBytes a).drop 128) ++
-          wordBytes 0) (sampled sponge).2 := by
-  obtain ⟨spare, hspare, hh, rfl⟩ := holds_of_stateBytes h
-  rw [hg] at hh ⊢
-  have hs := holds_sampled hh
-  refine ⟨?_, keccakF1600 (duplexInput sponge), ?_, ?_, fun spare' hspare' => ?_⟩
-  · rw [groundBytes_none, List.append_assoc, List.append_assoc,
-      List.take_left' (length_wordBytes 0)]
-  · rw [List.append_assoc, List.drop_left' (length_groundBytes none hspare),
-      List.take_left' (length_lanesBytes _), keccakF_lanesBytes]
-  · rw [← hs.1]
-    exact toBytes_challengeOf _
-  · have := stateBytes_of_holds hs.2 hspare'
-    simp only [sampleLanes, sampleCount, Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at this
-    rwa [groundBytes_none, duplexLanes, lanesBytes_zeroRate] at this
-
 
 /-! ## Places -/
 
