@@ -428,12 +428,13 @@ private theorem fits_map_ofK {level : Level} {rest : LaneRest K} (hfit : rest.Fi
   exact ⟨by simpa using h1, by simpa using h2, by simpa using h3⟩
 
 /-- `X_j(a)` over `E` at a point of `K`. -/
-private theorem eval_novelE_ofK (j : ℕ) (a : K) :
+theorem eval_novelE_ofK (j : ℕ) (a : K) :
     (novelE j).eval (ofK a) = ofK ((novel j).eval a) := by
   rw [novelE, eval_map, show ofK a = algebraMap K E a from rfl, eval₂_hom]
   rfl
 
-private theorem seedEval_ofK {m : ℕ} (r : Fin m → K) (a : K) :
+/-- A combination of the basis with coefficients in `K`, over `E` at a point of `K`. -/
+theorem seedEval_ofK {m : ℕ} (r : Fin m → K) (a : K) :
     seedEval novelE (fun j ↦ ofK (r j)) (ofK a) = ofK (seedEval novel r a) := by
   simp only [seedEval, eval_novelE_ofK]
   simp only [← algebraMap_apply_eq_ofK, ← map_mul, ← map_sum]
