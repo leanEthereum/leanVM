@@ -66,6 +66,81 @@ def Reaches (c : Free Q A α) (τ : Transcript Q A) (q : Q) : Prop := ∃ k, c.A
 /-- **A history turns bad**: one of its prefixes, itself included, is bad. -/
 def EverBad (bad : Transcript Q A → Prop) (τ : Transcript Q A) : Prop := ∃ τ', τ' <+: τ ∧ bad τ'
 
+theorem after_nil_iff {c c' : Free Q A α} : c.After [] c' ↔ c' = c :=
+  ⟨fun h ↦ by cases h; rfl, fun h ↦ h ▸ .nil c⟩
+
+theorem after_pure_iff {a : α} {τ : Transcript Q A} {c' : Free Q A α} :
+    (Free.pure a : Free Q A α).After τ c' ↔ τ = [] ∧ c' = .pure a :=
+  ⟨fun h ↦ by cases h; exact ⟨rfl, rfl⟩, fun ⟨h₁, h₂⟩ ↦ h₁ ▸ h₂ ▸ .nil _⟩
+
+theorem after_query_cons_iff {q : Q} {k : A q → Free Q A α} {x : (q : Q) × A q}
+    {τ : Transcript Q A} {c' : Free Q A α} :
+    (Free.query q k).After (x :: τ) c' ↔ ∃ r, x = ⟨q, r⟩ ∧ (k r).After τ c' :=
+  ⟨fun h ↦ by cases h with | cons h => exact ⟨_, rfl, h⟩, fun ⟨_, hx, h⟩ ↦ hx ▸ .cons h⟩
+
+theorem after_query_cons_self_iff {q : Q} {k : A q → Free Q A α} {r : A q}
+    {τ : Transcript Q A} {c' : Free Q A α} :
+    (Free.query q k).After (⟨q, r⟩ :: τ) c' ↔ (k r).After τ c' :=
+  ⟨fun h ↦ by cases h with | cons h => exact h, .cons⟩
+
+theorem not_after_query_cons_of_ne {q q' : Q} {k : A q → Free Q A α} {r : A q'}
+    {τ : Transcript Q A} {c' : Free Q A α} (hq : q' ≠ q) :
+    ¬(Free.query q k).After (⟨q', r⟩ :: τ) c' :=
+  fun h ↦ by cases h; exact hq rfl
+
+/-- The computation answered along two transcripts in a row. -/
+theorem after_append_iff {c c' : Free Q A α} {τ₁ τ₂ : Transcript Q A} :
+    c.After (τ₁ ++ τ₂) c' ↔ ∃ c₁, c.After τ₁ c₁ ∧ c₁.After τ₂ c' := by
+  induction τ₁ generalizing c with
+  | nil => exact ⟨fun h ↦ ⟨c, .nil c, h⟩, fun ⟨_, h₁, h₂⟩ ↦ after_nil_iff.mp h₁ ▸ h₂⟩
+  | cons x τ₁ ih =>
+    cases c with
+    | pure a =>
+      refine ⟨fun h ↦ ?_, fun ⟨_, h₁, _⟩ ↦ ?_⟩
+      · exact absurd (after_pure_iff.mp h).1 (List.cons_ne_nil _ _)
+      · exact absurd (after_pure_iff.mp h₁).1 (List.cons_ne_nil _ _)
+    | query q k =>
+      simp only [List.cons_append, after_query_cons_iff, ih]
+      exact ⟨fun ⟨r, hx, c₁, h₁, h₂⟩ ↦ ⟨c₁, ⟨r, hx, h₁⟩, h₂⟩,
+        fun ⟨c₁, ⟨r, hx, h₁⟩, h₂⟩ ↦ ⟨r, hx, c₁, h₁, h₂⟩⟩
+
+theorem follows_pure_iff {a a' : α} {τ : Transcript Q A} :
+    (Free.pure a' : Free Q A α).Follows τ a ↔ τ = [] ∧ a' = a := by
+  rw [Follows, after_pure_iff, Free.pure.injEq, eq_comm (a := a)]
+
+theorem not_follows_query_nil {q : Q} {k : A q → Free Q A α} {a : α} :
+    ¬(Free.query q k).Follows [] a :=
+  fun h ↦ nomatch after_nil_iff.mp h
+
+theorem follows_query_cons_self_iff {q : Q} {k : A q → Free Q A α} {r : A q}
+    {τ : Transcript Q A} {a : α} :
+    (Free.query q k).Follows (⟨q, r⟩ :: τ) a ↔ (k r).Follows τ a :=
+  after_query_cons_self_iff
+
+theorem not_follows_query_cons_of_ne {q q' : Q} {k : A q → Free Q A α} {r : A q'}
+    {τ : Transcript Q A} {a : α} (hq : q' ≠ q) : ¬(Free.query q k).Follows (⟨q', r⟩ :: τ) a :=
+  not_after_query_cons_of_ne hq
+
+theorem not_reaches_pure {a : α} {τ : Transcript Q A} {q : Q} :
+    ¬(Free.pure a : Free Q A α).Reaches τ q :=
+  fun ⟨_, h⟩ ↦ nomatch (after_pure_iff.mp h).2
+
+theorem reaches_query_nil_iff {q q' : Q} {k : A q → Free Q A α} :
+    (Free.query q k).Reaches [] q' ↔ q' = q := by
+  refine ⟨fun ⟨_, h⟩ ↦ ?_, fun h ↦ ?_⟩
+  · injection after_nil_iff.mp h
+  · subst h
+    exact ⟨k, .nil _⟩
+
+theorem reaches_query_cons_self_iff {q q' : Q} {k : A q → Free Q A α} {r : A q}
+    {τ : Transcript Q A} :
+    (Free.query q k).Reaches (⟨q, r⟩ :: τ) q' ↔ (k r).Reaches τ q' :=
+  exists_congr fun _ ↦ after_query_cons_self_iff
+
+theorem not_reaches_query_cons_of_ne {q q' q'' : Q} {k : A q → Free Q A α} {r : A q'}
+    {τ : Transcript Q A} (hq : q' ≠ q) : ¬(Free.query q k).Reaches (⟨q', r⟩ :: τ) q'' :=
+  fun ⟨_, h⟩ ↦ not_after_query_cons_of_ne hq h
+
 open Classical in
 /-- **The computation cut at the first bad history**: it runs as `c` while no prefix of the
 history is bad and returns `some` of the result of `c`; at the first bad prefix it returns `none`
@@ -124,6 +199,78 @@ def runTrace (env : (q : Q) → StateT σ ProbComp (A q)) :
     let y ← runTrace env (k z.1) z.2
     Pure.pure (⟨q, z⟩ :: y.1, y.2)
 
+@[simp] theorem Trace.transcript_nil : Trace.transcript ([] : Trace Q A σ) = [] := rfl
+
+@[simp] theorem Trace.transcript_cons (x : (q : Q) × A q × σ) (T : Trace Q A σ) :
+    Trace.transcript (x :: T) = ⟨x.1, x.2.1⟩ :: Trace.transcript T := rfl
+
+theorem Trace.transcript_eq_nil_iff {T : Trace Q A σ} : Trace.transcript T = [] ↔ T = [] :=
+  List.map_eq_nil_iff
+
+section Run
+
+variable (env : (q : Q) → StateT σ ProbComp (A q))
+
+theorem runTrace_pure (a : α) (s : σ) :
+    (Free.pure a : Free Q A α).runTrace env s = Pure.pure ([], a) := rfl
+
+theorem runTrace_query (q : Q) (k : A q → Free Q A α) (s : σ) :
+    (Free.query q k).runTrace env s =
+      (env q).run s >>= fun z ↦ (fun y ↦ (⟨q, z⟩ :: y.1, y.2)) <$> (k z.1).runTrace env z.2 := by
+  simp only [runTrace, bind_pure_comp]
+
+/-- **The run is the run with its trace**, the trace forgotten but for its last state. -/
+theorem interp_run_eq_map_runTrace (c : Free Q A α) (s : σ) :
+    (c.interp env).run s = (fun y ↦ (y.2, Trace.finalState s y.1)) <$> c.runTrace env s := by
+  induction c generalizing s with
+  | pure a => simp only [interp_pure, StateT.run_pure, runTrace_pure, map_pure, Trace.finalState]
+  | query q k ih =>
+    simp only [interp_query, StateT.run_bind, runTrace_query, map_bind, Functor.map_map, ih,
+      Trace.finalState]
+
+open Classical in
+/-- **The law of the run with its trace.** The computation returns the trace `T` and the result
+`a` with the weight of `T` if it follows the transcript of `T` to `a`, and never otherwise. -/
+theorem prEvent_runTrace_eq (c : Free Q A α) (s : σ) (T : Trace Q A σ) (a : α) :
+    Pr{let y ← c.runTrace env s}[y = (T, a)] =
+      if c.Follows T.transcript a then T.weight env s else 0 := by
+  induction c generalizing s T with
+  | pure a' =>
+    rw [runTrace_pure, prEvent_pure]
+    cases T with
+    | nil => simp [follows_pure_iff, Trace.weight]
+    | cons x T => simp [follows_pure_iff]
+  | query q k ih =>
+    rw [runTrace_query]
+    cases T with
+    | nil =>
+      rw [Trace.transcript_nil, ite_eq_right not_follows_query_nil, prEvent_bind_eq_tsum]
+      refine tsum_eq_zero_iff.mpr fun z ↦ mul_eq_zero_of_right _ ?_
+      rw [prEvent_map]
+      exact prEvent_eq_zero_of_forall_not _ _ fun y h ↦ List.cons_ne_nil _ _ (Prod.ext_iff.mp h).1
+    | cons x T =>
+      obtain ⟨q', z'⟩ := x
+      by_cases hq : q' = q
+      · subst hq
+        have hinj : Function.Injective fun y : Trace Q A σ × α ↦
+            ((⟨q', z'⟩ :: y.1, y.2) : Trace Q A σ × α) := fun y y' h ↦
+          Prod.ext (List.tail_eq_of_cons_eq (Prod.ext_iff.mp h).1) (Prod.ext_iff.mp h).2
+        rw [prEvent_bind_eq_mul_of_unique _ _ z', prEvent_map_injective _ hinj (T, a), ih,
+          Trace.transcript_cons, Trace.weight]
+        · simp only [follows_query_cons_self_iff]
+          split_ifs <;> simp
+        · intro z _ hz
+          simp only [support_map, Set.mem_image] at hz
+          obtain ⟨y, _, hy⟩ := hz
+          exact eq_of_heq (Sigma.mk.inj (List.head_eq_of_cons_eq (Prod.ext_iff.mp hy).1)).2
+      · rw [Trace.transcript_cons, ite_eq_right (not_follows_query_cons_of_ne hq), prEvent_bind_eq_tsum]
+        refine tsum_eq_zero_iff.mpr fun z ↦ mul_eq_zero_of_right _ ?_
+        rw [prEvent_map]
+        exact prEvent_eq_zero_of_forall_not _ _ fun y h ↦
+          hq (Sigma.mk.inj (List.head_eq_of_cons_eq (Prod.ext_iff.mp h).1)).1.symm
+
+end Run
+
 end Free
 
 end Rpm
@@ -144,7 +291,14 @@ theorem posterior_factor (μ : ProbComp Ω) (P : Ω → Free Q A α)
     (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) (T : Trace Q A σ) (a : α) (R : Ω → Prop) :
     Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[y = (T, a) ∧ R ρ] =
       Pr{let ρ ← μ}[(P ρ).Follows T.transcript a ∧ R ρ] * T.weight env s := by
-  sorry
+  classical
+  rw [prEvent_bind_eq_tsum_prEvent, prEvent_eq_tsum_ite, ← ENNReal.tsum_mul_right]
+  refine tsum_congr fun ρ ↦ ?_
+  by_cases hR : R ρ
+  · simp only [hR, and_true, prEvent_runTrace_eq]
+    split_ifs <;> simp
+  · simp only [hR, and_false, ite_false, zero_mul]
+    exact mul_eq_zero_of_right _ (prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ h)
 
 /-- **The posterior.** Given the trace `T` and the result `a` of the run, the secret is in `R`
 with the probability `μ` gives `R` given that the strategy follows the transcript of `T` to `a`,
@@ -156,7 +310,10 @@ theorem posterior (μ : ProbComp Ω) (P : Ω → Free Q A α)
         Pr{let ρ ← μ}[(P ρ).Follows T.transcript a] =
       Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[y = (T, a)] *
         Pr{let ρ ← μ}[(P ρ).Follows T.transcript a ∧ R ρ] := by
-  sorry
+  have h := posterior_factor μ P env s T a fun _ ↦ True
+  simp only [and_true] at h
+  rw [posterior_factor, h]
+  ring
 
 /-- **The secret drawn last.** Let `sample τ a` draw from `μ` conditioned on the strategy
 following `τ` to `a`. Drawing the secret first and running the strategy gives the trace, the
@@ -197,13 +354,32 @@ theorem fixedAnswerEquiv_iff_play [∀ q, Nonempty (A q)] (μ : ProbComp Ω) (P 
       ∀ h : Answerer Q A, (fun ρ ↦ (P ρ).play h) <$> μ =ᵈ (fun ρ ↦ (P' ρ).play h) <$> μ' := by
   sorry
 
+/-- The point mass of the run with its trace, the secret forgotten. -/
+theorem prEvent_bind_runTrace_eq (μ : ProbComp Ω) (P : Ω → Free Q A α)
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) (T : Trace Q A σ) (a : α) :
+    Pr{let y ← μ >>= fun ρ ↦ (P ρ).runTrace env s}[y = (T, a)] =
+      Pr{let ρ ← μ}[(P ρ).Follows T.transcript a] * T.weight env s := by
+  have h := posterior_factor μ P env s T a fun _ ↦ True
+  simp only [and_true] at h
+  rw [map_bind, h]
+
+/-- **Adaptive lifting, for the traces.** Fixed-answer equivalent strategies give the trace and
+the result the same law in every environment, from every state. -/
+theorem runTrace_evalDistEq {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
+    {P' : Ω' → Free Q A α} (h : FixedAnswerEquiv μ P μ' P')
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
+    (μ >>= fun ρ ↦ (P ρ).runTrace env s) =ᵈ (μ' >>= fun ρ ↦ (P' ρ).runTrace env s) :=
+  evalDistEq_of_forall_prEvent_eq_output fun y ↦ by
+    rw [prEvent_bind_runTrace_eq, prEvent_bind_runTrace_eq, h]
+
 /-- **Adaptive lifting.** Fixed-answer equivalent strategies give the result and the final state
 the same law in every environment, from every state. -/
 theorem adaptive_equiv {μ : ProbComp Ω} {P : Ω → Free Q A α} {μ' : ProbComp Ω'}
     {P' : Ω' → Free Q A α} (h : FixedAnswerEquiv μ P μ' P')
     (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
     (μ >>= fun ρ ↦ ((P ρ).interp env).run s) =ᵈ (μ' >>= fun ρ ↦ ((P' ρ).interp env).run s) := by
-  sorry
+  simp only [interp_run_eq_map_runTrace, ← map_bind]
+  exact (runTrace_evalDistEq h env s).map _
 
 /-- **Adaptive lifting until bad.** If the strategies cut at the first bad history are
 fixed-answer equivalent, then in every environment and from every state the two runs, followed by
