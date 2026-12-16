@@ -211,9 +211,11 @@ trees. A commitment records the leaves of the matrix it is shown and plants a tr
 (`plantLevels`), hashing no leaf. A query names the opened positions, and the rows the script
 then sends are the opened leaves: `H` is programmed at each with the leaf's digest, and the
 proof's bytes and the verifier's program go on with them. Any move that is not the program's next
-step stops the script's moves from counting. Every move joins the history with its answer, a
-commitment showing nothing. -/
-def driveLazy (fuel : Nat) {A : Type} : (q : Move Word) → StateT (LazyDriver A) M q.Answer
+step stops the script's moves from counting, as does a grind that finds no nonce; from then on a
+sample is answered by one and a query by `fallback` of the history, so that a stopped run turns
+no history bad. Every move joins the history with its answer, a commitment showing nothing. -/
+def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
+    (q : Move Word) → StateT (LazyDriver A) M q.Answer
   | .send x => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .read k => do
       let sponge ← absorb ops.perm d.sponge x dsObserve
@@ -225,7 +227,7 @@ def driveLazy (fuel : Nat) {A : Type} : (q : Move Word) → StateT (LazyDriver A
       let (challenge, sponge) ← squeeze ops.perm d.sponge
       pure (challenge, LazyDriver.hear
         { d with program := k challenge, sponge := sponge } .sample challenge)
-    | _, _, _ => pure ((0 : E), d.stop.hear .sample (0 : E))
+    | _, _, _ => pure ((1 : E), d.stop.hear .sample (1 : E))
   | .grind => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .grind bits k => do
       match ← findNonceM ops.perm bits d.sponge fuel with
@@ -249,11 +251,11 @@ def driveLazy (fuel : Nat) {A : Type} : (q : Move Word) → StateT (LazyDriver A
     | _, _, _ => pure ((), d.stop.hear (.commit ()) ())
   | .query => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .query i ps _ _ => match d.trees[i]? with
-      | none => pure ((0, []), d.stop.hear .query (0, []))
+      | none => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
       | some (tree, _) =>
         pure ((i, ps.map (· % 2 ^ tree.height)),
           LazyDriver.hear { d with awaiting := true } .query (i, ps.map (· % 2 ^ tree.height)))
-    | _, _, _ => pure ((0, []), d.stop.hear .query (0, []))
+    | _, _, _ => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
   | .rows opened => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, true, .query i ps _ k => match d.trees[i]? with
       | none => pure ((), d.stop.hear (.rows opened) ())
@@ -322,7 +324,7 @@ def lazyProve (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.
         [], [], [], false, false, false⟩
     let (_, driver) ←
       (((proveWhir levels lanes claims coins).moves id [firstWord]).interp
-        (driveLazy ops proverFuel)).run start
+        (driveLazy ops proverFuel (expectedOpening levels))).run start
     match driver.proof with
     | none => pure (none, ⟨oodPoints, driver.heard⟩)
     | some proof =>
