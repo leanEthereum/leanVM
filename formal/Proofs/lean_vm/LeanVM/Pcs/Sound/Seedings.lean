@@ -149,6 +149,10 @@ def pcsSeeds (logInvRate : ℕ) (root : PcsStatement → List Word → List Ev) 
       omega
     exact claimBytes_inj logInvRate (hH _ _ _ (h47 x) (h47 x') hH0 hH0')
 
+instance (logInvRate : ℕ) (root : PcsStatement → List Word → List Ev) :
+    DecidablePred (pcsSeeds logInvRate root).prog :=
+  inferInstanceAs (DecidablePred pcsRefs.prog)
+
 end LeanPcs
 
 end

@@ -21,7 +21,7 @@ bytecode (`LeanVM.Protocol.EndToEnd.Sound.anyProgram`):
 * `pcsAnyRoot R O`: the root history of a statement, the scalar of its `n` (`nScalar`), then the
   ghost's root history (`pcsRootOf`) of the word under the commitment's root, with the two
   out-of-domain points read off the table `O` that programs Keccak-256 on the out-of-domain inputs
-  (`oodOf`). It is a root of the program (`rootOkGen_pcs`).
+  (`oodAt`). It is a root of the program (`rootOkGen_pcs`).
 * `pcsAnyCert R`: past the read, the doom of the shape's certificate on the rest, at a valid shape;
   an accepting run from doom satisfies the shape's static condition past the read (`pcsAnyG`).
 * `pcsAnyCmp R`: past the read, the shape's completion on the rest.
@@ -127,14 +127,6 @@ section Levels
 
 variable {shape : Shape}
 
-/-- A shape with levels is valid. -/
-theorem valid_of_ladder {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) : shape.Valid := by
-  unfold ladder at hl
-  split at hl
-  · assumption
-  · cases hl
-
 /-- The ladder of a valid shape: level `0`, then the levels after it. -/
 theorem ladder_eq_of_valid (hv : shape.Valid) :
     ladder shape.n shape.logInvRate = some (level₀ shape :: (pcsLevels shape).tail) := by
@@ -167,6 +159,11 @@ theorem shapeOf_nScalar {n : ℕ} (R : ℕ) (hn : n < 2 ^ 64) : shapeOf R (nScal
 ghost program of the shape it names. -/
 def pcsAnyProgram (R : ℕ) : VerifierProgram Bool := .read fun e ↦ pcsProgramI (shapeOf R e)
 
+/-- Past the read of a scalar, the program is the ghost program of the shape it names. -/
+theorem after_read_pcsAnyProgram (R : ℕ) (e : E) :
+    (pcsAnyProgram R).after [Ev.read e] = some (pcsProgramI (shapeOf R e)) :=
+  after_nil _
+
 /-- The rows of every commitment of the program fit its leaves. -/
 theorem rowsFit_pcsAnyProgram (R : ℕ) : RowsFit (pcsAnyProgram R) := by
   intro h ht w r k ha
@@ -178,21 +175,21 @@ theorem rowsFit_pcsAnyProgram (R : ℕ) : RowsFit (pcsAnyProgram R) := by
 
 /-- **Out-of-domain point `index` of a root under the table `O`**: coordinate `b` is the one
 `O`'s answer to its input gives. -/
-def oodOf (O : Bytes → Digest256) (shape : Shape) (root : Digest256) (index : ℕ) : List E :=
+def oodAt (O : Bytes → Digest256) (shape : Shape) (root : Digest256) (index : ℕ) : List E :=
   (List.range shape.n).map fun b ↦ oodCoordinate (O (oodInput shape root index b))
 
-@[simp] theorem length_oodOf (O : Bytes → Digest256) (shape : Shape) (root : Digest256)
-    (index : ℕ) : (oodOf O shape root index).length = shape.n := by
-  rw [oodOf, List.length_map, List.length_range]
+@[simp] theorem length_oodAt (O : Bytes → Digest256) (shape : Shape) (root : Digest256)
+    (index : ℕ) : (oodAt O shape root index).length = shape.n := by
+  rw [oodAt, List.length_map, List.length_range]
 
 /-- **The points the answers hold are the table's**, if every answer at a 47-byte input is the
 table's. -/
-theorem partialPoint_eq_oodOf {H : Bytes → Option Digest256} {O : Bytes → Digest256}
+theorem partialPoint_eq_oodAt {H : Bytes → Option Digest256} {O : Bytes → Digest256}
     (hO : ∀ y d, y.length = 47 → H y = some d → d = O y) {shape : Shape} {root : Digest256}
     {index : ℕ} {p : List E} (h : partialPoint H shape root index = p.map some) :
-    p = oodOf O shape root index := by
+    p = oodAt O shape root index := by
   apply List.map_injective_iff.mpr (Option.some_injective E)
-  rw [← h, oodOf, List.map_map, partialPoint]
+  rw [← h, oodAt, List.map_map, partialPoint]
   refine List.map_congr_left fun b hb ↦ ?_
   have hb' : b < shape.n := List.mem_range.mp hb
   have hl : p.length = shape.n := by
@@ -215,7 +212,7 @@ table `O`, the claim's value and the commitment's two values. -/
 noncomputable def pcsRootOf (R : ℕ) (O : Bytes → Digest256) (x : PcsStatement) (W₀ : Word) :
     List Ev :=
   rootHistory ⟨x.n, R⟩ (level₀ ⟨x.n, R⟩) W₀ x.claim.point.toList
-    (oodOf O ⟨x.n, R⟩ x.commitment.root 0) (oodOf O ⟨x.n, R⟩ x.commitment.root 1)
+    (oodAt O ⟨x.n, R⟩ x.commitment.root 0) (oodAt O ⟨x.n, R⟩ x.commitment.root 1)
     x.claim.value x.commitment.oodValues.1 x.commitment.oodValues.2
 
 /-- **The root history of a statement** at the rate exponent `R`: the scalar of its `n`, then the
@@ -227,10 +224,9 @@ noncomputable def pcsAnyRoot (R : ℕ) (O : Bytes → Digest256) (x : PcsStateme
   | [] => [Ev.read (nScalar x.n)]
 
 theorem length_pcsRootOf (R : ℕ) (O : Bytes → Digest256) (x : PcsStatement) (W₀ : Word) :
-    (pcsRootOf R O x W₀).length = rootLen x.n := by
-  simp only [pcsRootOf, rootHistory, rootLen, List.length_cons, List.length_map,
-    List.length_append, Vector.length_toList, length_oodOf, List.length_nil]
-  omega
+    (pcsRootOf R O x W₀).length = rootLen x.n :=
+  length_rootHistory ⟨x.n, R⟩ _ _ _ _ _ _ _ _ (Vector.length_toList ..) (length_oodAt ..)
+    (length_oodAt ..)
 
 section Roots
 
@@ -271,14 +267,14 @@ theorem after_rootH_pcsSeeds (hv : Shape.Valid ⟨x.n, R⟩) :
     (pcsAnyProgram R).after ((pcsSeeds R (pcsAnyRoot R O)).rootH x H) =
       some ((verifyWhirI (pcsLevels ⟨x.n, R⟩)
         [(x.claim.point.toList, x.claim.value),
-          (oodOf O ⟨x.n, R⟩ x.commitment.root 0, x.commitment.oodValues.1),
-          (oodOf O ⟨x.n, R⟩ x.commitment.root 1, x.commitment.oodValues.2)]).bind fun _ ↦
+          (oodAt O ⟨x.n, R⟩ x.commitment.root 0, x.commitment.oodValues.1),
+          (oodAt O ⟨x.n, R⟩ x.commitment.root 1, x.commitment.oodValues.2)]).bind fun _ ↦
         VerifierProgram.ret true) := by
   rw [rootH_pcsSeeds R O x H hv]
   show (pcsProgramI (shapeOf R (nScalar x.n))).after _ = _
   rw [shapeOf_nScalar R (n_lt_of_valid hv)]
-  exact (rooted_rootHistory hv _ (wellShaped_extract ..) _ _ _ _ _ _ (Vector.length_toList ..)
-    (length_oodOf ..) (length_oodOf ..)).2.2.2
+  exact (rooted_rootHistory hv _ (wellShaped_extract _ _ _ _) _ _ _ _ _ _ (Vector.length_toList ..)
+    (length_oodAt ..) (length_oodAt ..)).2.2.2
 
 /-- **The root histories of the statements are roots of the program**, their commitment the word
 extracted for the commitment's root. -/
@@ -287,14 +283,15 @@ theorem rootOkGen_pcs : RootOkGen (pcsAnyProgram R) (pcsSeeds R (pcsAnyRoot R O)
   rcases hl : ladder x.n R with _ | levels
   · obtain ⟨hroot, hpre⟩ := rootH_pcsSeeds_none R O x H hl
     rw [hroot, hpre]
-    exact ⟨⟨reachable_read_cons .nil, trivial, rfl, rfl⟩, rfl, fun _ hr ↦ absurd hr List.not_mem_nil⟩
+    exact ⟨⟨reachable_read_cons .nil, trivial, rfl, by rw [after_read_pcsAnyProgram]; rfl⟩, rfl,
+      fun _ hr ↦ absurd hr List.not_mem_nil⟩
   · have hv : Shape.Valid ⟨x.n, R⟩ := valid_of_ladder hl
     have ha := after_rootH_pcsSeeds R O x H hv
     have hR := rooted_rootHistory hv _
       (wellShaped_extract H x.commitment.root (level₀ ⟨x.n, R⟩).logDomain (⟨x.n, R⟩ : Shape).lanes)
-      x.claim.point.toList (oodOf O ⟨x.n, R⟩ x.commitment.root 0)
-      (oodOf O ⟨x.n, R⟩ x.commitment.root 1) x.claim.value x.commitment.oodValues.1
-      x.commitment.oodValues.2 (Vector.length_toList ..) (length_oodOf ..) (length_oodOf ..)
+      x.claim.point.toList (oodAt O ⟨x.n, R⟩ x.commitment.root 0)
+      (oodAt O ⟨x.n, R⟩ x.commitment.root 1) x.claim.value x.commitment.oodValues.1
+      x.commitment.oodValues.2 (Vector.length_toList ..) (length_oodAt ..) (length_oodAt ..)
     rw [rootH_pcsSeeds R O x H hv] at ha ⊢
     rw [pre_pcsSeeds R x _ hv]
     refine ⟨⟨?_, ?_, ?_, by rw [ha]; rfl⟩, ?_, ?_⟩
@@ -305,8 +302,7 @@ theorem rootOkGen_pcs : RootOkGen (pcsAnyProgram R) (pcsSeeds R (pcsAnyRoot R O)
       exact boundary_append_read (Ev.read (nScalar x.n) :: _) _
     · rw [pcsRootOf, rootHistory_eq_concat]
       exact grindBits_append_read (Ev.read (nScalar x.n) :: _) _
-    · simp only [pcsRootOf, rootHistory, commits, EndToEnd.Sound.commits_map_read, List.map_cons,
-        List.map_nil]
+    · exact commits_rootHistory ..
     · intro r hr
       obtain rfl := List.mem_singleton.mp hr
       exact le_rfl
@@ -369,41 +365,41 @@ noncomputable def pcsAnyCert (R : ℕ) : CertG (pcsAnyProgram R) (pcsAnyG R) whe
   read := by
     rintro h k x hr ha ⟨e, h', rfl, hv, hD⟩
     exact ⟨e, _, rfl, hv, (pcsCert _ hv).read x
-      (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl) ha hD⟩
+      (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hD⟩
   grind := by
     rintro h b k hr ha ⟨e, h', rfl, hv, hD⟩
     exact ⟨e, _, rfl, hv, (pcsCert _ hv).grind
-      (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl) ha hD⟩
+      (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hD⟩
   commit := by
     rintro h ht w r k word hr ha hw ⟨e, h', rfl, hv, hD⟩
     exact ⟨e, _, rfl, hv, (pcsCert _ hv).commit word
-      (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl) ha hw hD⟩
+      (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hw hD⟩
   group := by
     rintro h p hr hb ha hp ⟨e, h', rfl, hv, hD⟩
-    have hε : pcsAnyε R (Ev.read e :: h') = (pcsCert _ hv).ε h' := dif_pos hv
+    have hε : pcsAnyε R (Ev.read e :: h') = (pcsCert _ hv).ε h' := by
+      simp only [pcsAnyε, hv, ↓reduceDIte]
     have hesc := esc_drop (h₀ := [Ev.read e]) (D := pcsAnyD R) (D' := (pcsCert _ hv).D) rfl
       (fun h'' ↦ pcsAnyD_cons.trans ⟨fun ⟨_, h⟩ ↦ h, fun h ↦ ⟨hv, h⟩⟩) h' p
     rw [hε, show esc (pcsAnyD R) (Ev.read e :: h') p = _ from hesc]
-    exact (pcsCert _ hv).group (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl)
+    exact (pcsCert _ hv).group (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl)
       (boundary_drop (h₀ := [Ev.read e]) hb) ha hp hD
   final := by
     rintro h hr ha ⟨e, h', rfl, hv, hD⟩
     exact ⟨e, h', rfl, (pcsCert _ hv).final
-      (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl) ha hD⟩
+      (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha hD⟩
 
 /-- **The certificate's bound**: every escape bound, discounted by the proof of work before its
 group, is at most `τ = 7/2^131`. -/
 theorem pcsAnyCert_bound (R : ℕ) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (pcsAnyCert R).ε h ≤ pcsTau := by
   show _ * pcsAnyε R h ≤ _
-  rcases h with _ | ⟨_ | _ | _ | _ | _, h'⟩ <;> try simp only [pcsAnyε, mul_zero, zero_le]
+  rcases h with _ | ⟨_ | _ | _ | _ | _, h'⟩ <;> simp only [pcsAnyε, mul_zero, zero_le]
   rename_i e
   rw [grindBits_read_cons]
   by_cases hv : (shapeOf R e).Valid
-  · rw [dif_pos hv]
+  · simp only [hv, ↓reduceDIte]
     exact pcsCert_bound_min hv h'
-  · rw [dif_neg hv, mul_zero]
-    exact zero_le _
+  · simp only [hv, ↓reduceDIte, mul_zero, zero_le]
 
 /-! ## The completion -/
 
@@ -420,7 +416,7 @@ theorem pcsAnyCmp_fits (R : ℕ) : Completion.Fits (pcsAnyCmp R) (pcsAnyProgram 
     simp only [pcsAnyProgram, VerifierProgram.after, reduceCtorEq, Option.some.injEq] at ha
   rename_i e
   by_cases hv : (shapeOf R e).Valid
-  · exact pcsCmp_fits hv h' i ps k (reachable_drop (h₀ := [Ev.read e]) rfl rfl hr h' rfl) ha c hc
+  · exact pcsCmp_fits hv h' i ps k (reachable_drop (after_read_pcsAnyProgram R e) rfl hr h' rfl) ha c hc
       q hq leaf hl
   · rw [pcsProgramI_eq_fail hv] at ha
     cases h' <;> simp only [VerifierProgram.after, reduceCtorEq, Option.some.injEq] at ha
@@ -454,13 +450,13 @@ theorem points_of_accept (hp : ProgLog pcsRefs.prog O ℓ)
       some true) :
     Shape.Valid ⟨x.n, R⟩ ∧
       partialPoint (lookH ℓ) ⟨x.n, R⟩ x.commitment.root 0 =
-        (oodOf O ⟨x.n, R⟩ x.commitment.root 0).map some ∧
+        (oodAt O ⟨x.n, R⟩ x.commitment.root 0).map some ∧
       partialPoint (lookH ℓ) ⟨x.n, R⟩ x.commitment.root 1 =
-        (oodOf O ⟨x.n, R⟩ x.commitment.root 1).map some := by
+        (oodAt O ⟨x.n, R⟩ x.commitment.root 1).map some := by
   obtain ⟨first, rest, o, -, -, -, hl, ho, -⟩ := accepts_of_verifyWithHash h
   obtain ⟨h0, h1⟩ := partialPoint_of_oodPoints ho
-  rw [← partialPoint_eq_oodOf (lookH_of_progLog O hp) h0,
-    ← partialPoint_eq_oodOf (lookH_of_progLog O hp) h1]
+  rw [← partialPoint_eq_oodAt (lookH_of_progLog O hp) h0,
+    ← partialPoint_eq_oodAt (lookH_of_progLog O hp) h1]
   exact ⟨valid_of_ladder hl, h0, h1⟩
 
 /-- **An accepted opening is an accepting run of the program** from the statement's root history,
@@ -473,8 +469,8 @@ theorem acceptsGen_pcs (hp : ProgLog pcsRefs.prog O ℓ)
   obtain ⟨hv, -, -⟩ := points_of_accept R O hp h
   obtain ⟨first, rest, o, seed, hl, ho, hseed, hx⟩ := xrunC_of_verifyWithHash hv h
   obtain ⟨h0, h1⟩ := partialPoint_of_oodPoints ho
-  have ho0 := partialPoint_eq_oodOf (lookH_of_progLog O hp) h0
-  have ho1 := partialPoint_eq_oodOf (lookH_of_progLog O hp) h1
+  have ho0 := partialPoint_eq_oodAt (lookH_of_progLog O hp) h0
+  have ho1 := partialPoint_eq_oodAt (lookH_of_progLog O hp) h1
   obtain ⟨o₀, o₁⟩ := o
   dsimp only at ho0 ho1
   subst ho0 ho1
@@ -513,12 +509,12 @@ theorem doomedGen_pcs (hp : ProgLog pcsRefs.prog O ℓ)
   refine ⟨⟨_, hpre, le_rfl, (rootOkGen_pcs R O x (lookH ℓ)).1.2.1, ?_⟩, fun hG ↦ hg ?_⟩
   · rw [hroot]
     exact (pcsAnyD_nScalar hv _).mpr (pcsCert_D_root hv _ hW _ _ _ _ _ _ (Vector.length_toList ..)
-      (length_oodOf ..) (length_oodOf ..))
+      (length_oodAt ..) (length_oodAt ..))
   · rw [hroot] at hpre
     obtain ⟨t, ht⟩ := hpre
     rw [← ht, List.cons_append, pcsAnyG_nScalar hv] at hG
     exact ⟨level₀ ⟨x.n, R⟩, _, _, levelZero_of_valid hv, h0, h1,
-      hG.2 _ x.commitment x.claim _ _ hW (length_oodOf ..) (length_oodOf ..)
+      hG.2 _ x.commitment x.claim _ _ hW (length_oodAt ..) (length_oodAt ..)
         (List.take_left' (length_pcsRootOf R O x _))⟩
 
 end Verifier

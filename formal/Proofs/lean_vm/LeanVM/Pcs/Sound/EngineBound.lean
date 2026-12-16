@@ -82,9 +82,10 @@ theorem prEvent_engineProg_le (logInvRate : ℕ) (O : Bytes → Digest256)
     (pcsAnyCmp_fits logInvRate) (rootOkGen_pcs logInvRate O) (rowsFit_pcsAnyProgram logInvRate)
     pcsTau (pcsAnyCert_bound logInvRate) O A QA hA
     (fun z ↦ pcsV (PcsStatement.input logInvRate z)) verifierCallBound (fun z ↦ pcsV_queries _)
-    (fun z ℓ _ hp hv ↦ acceptsGen_pcs logInvRate O hp (pcsV_look ℓ _ ▸ hv))
+    (fun z ℓ _ hp hv ↦ acceptsGen_pcs logInvRate O hp ((pcsV_look ℓ _).symm.trans hv))
     (fun z ℓ ↦ Fail pcsRefs ℓ ∨ ¬ GoodLog (PcsStatement.input logInvRate z) ℓ)
-    (fun z ℓ hf hp hv hb ↦ doomedGen_pcs logInvRate O hp (pcsV_look ℓ _ ▸ hv) (hb.resolve_left hf))
+    (fun z ℓ hf hp hv hb ↦ doomedGen_pcs logInvRate O hp ((pcsV_look ℓ _).symm.trans hv)
+      (hb.resolve_left hf))
   rwa [show failBound (pcsSeeds logInvRate (pcsAnyRoot logInvRate O)).toHashRefs _ =
     failBound pcsRefs _ from rfl, failBound_pcsRefs] at h
 
