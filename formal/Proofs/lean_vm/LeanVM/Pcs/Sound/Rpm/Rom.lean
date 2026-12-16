@@ -23,7 +23,8 @@ the log at the commitment.
   `extract_of_static` asks for (`commitEvals_transcriptOfVcv` reads the statement's commit log
   this way).
 
-`detRun_le_commitExperiment` concludes, at the cost `rpmError (Q + 2^14)` of the transfer.
+`detRun_le_commitExperiment` concludes, at the cost `rpmError (Q + 2^14)` of the transfer. The
+two phases together make at most the adversary's `Q` queries.
 -/
 
 @[expose] public section
@@ -283,11 +284,13 @@ theorem det_le_commitExperiment (logInvRate : Nat) {Q : Nat}
 /-- **leanPCS's extraction experiment against a deterministic two-phase adversary, in the
 random-oracle model**: every event of `detRun (twoPhase logInvRate A) pcsV` has at most the
 probability of the same event, together with `CommitPrefix`, in the commit experiment of a
-deterministic commit phase `A₁` of at most `Q` queries, its openings of at most `Q` queries each
-(`RomCommit.bound`), plus `rpmError (Q + 2^14)`. -/
+deterministic commit phase `A₁` of at most `Q` queries with its opening, so of at most `Q` queries
+itself, its openings of at most `Q` queries each (`RomCommit.bound`), plus
+`rpmError (Q + 2^14)`. -/
 theorem detRun_le_commitExperiment (logInvRate : Nat) {A : ExtractionAdversaryDet} {Q : Nat}
     (hA : A.CallsAtMost Q) (E : ExtractionInput × Bool → Prop) :
-    ∃ A₁ : OracleComp KeccakCalls (RomCommit Q), A₁.IsTotalQueryBound Q ∧
+    ∃ A₁ : OracleComp KeccakCalls (RomCommit Q),
+      (A₁ >>= romOpening logInvRate).IsTotalQueryBound Q ∧
       Pr{let z ← detRun (twoPhase logInvRate A) pcsV}[E z] ≤
         Pr{let z ← commitExperiment A₁ (romOpening logInvRate) pcsV}[
           E (z.1.2.1, z.1.2.2) ∧ CommitPrefix z.1.1 z.2.1 z.2.2] +
@@ -295,8 +298,9 @@ theorem detRun_le_commitExperiment (logInvRate : Nat) {A : ExtractionAdversaryDe
   obtain ⟨A₁, hA₁, hle⟩ := exists_det_twoPhaseRom (romVerify logInvRate)
     (fun y ↦ E y.1 ∧ lookupEvaluation (keccakEvaluationsOfTranscript y.1.1.commitTranscript) =
       fun m ↦ y.2 (.inl m)) Q (romCommitPhase A) Q le_rfl (romPhases_cost logInvRate hA) ∅
-  refine ⟨A₁, hA₁.of_bind_left, (detRun_le_romCommit logInvRate hA E).trans
-    (add_le_add ?_ le_rfl)⟩
+  refine ⟨A₁, ?_, (detRun_le_romCommit logInvRate hA E).trans (add_le_add ?_ le_rfl)⟩
+  · rw [← isTotalQueryBound_map_iff _ (fun _ ↦ ())]
+    simpa only [map_bind, romOpening, Functor.map_map] using hA₁
   rw [romGameCoins_eq]
   refine le_trans ?_ (hle.trans (det_le_commitExperiment logInvRate A₁ E))
   unfold romGameCoins
