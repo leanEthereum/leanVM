@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Builds and checks the statement package and the seven proof projects as .github/workflows/lean.yml
+# Builds and checks the statement package and the eight proof projects as .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build
 # that reads them writes them (`regen-guest.sh`), so `statement`, `lean_vm`, `leanvm` and `lean` need
-# cargo; `lean_sig_asm` and `lean` need rustup, for the pinned assembly (`lean_sig_asm/rustc/build.sh
-# --check`). `lake build` at the root runs it.
+# cargo; `lean_sig_asm`, `lean_prover_asm` and `lean` need rustup, for the pinned assembly
+# (`lean_sig_asm/rustc/build.sh --check`, `lean_prover_asm/rustc/build.sh --check`), and
+# `lean_prover_asm` needs cargo, for its known answers. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [leanvm]
-#   (default: all nine; `lean` is the first eight, the first six built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_xmss] [lean_sphincs] [lean_da] [lean_vm] [elf] [lean_sig_asm] [lean_prover_asm] [leanvm]
+#   (default: all ten; `lean` is the first nine, the first six built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -331,14 +332,15 @@ elf() {
 
 # The assembly the proofs read is rustc's, reproduced from this commit's Rust in two fresh trees and pinned by
 # `rustc/SHA256SUMS`, as `.github/actions/proved-assembly` checks it.
+# `lean_prover_asm`'s is built by the same compiler, the one `lean_sig_asm/rustc/rust-toolchain.toml` pins.
 assembly() {
   local toolchain
-  command -v rustup > /dev/null || fail "lean_sig_asm: the pinned assembly needs rustup (rustc/build.sh)"
+  command -v rustup > /dev/null || fail "$1: the pinned assembly needs rustup (rustc/build.sh)"
   toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' lean_sig_asm/rustc/rust-toolchain.toml)
   rustup toolchain install "$toolchain" --profile minimal \
     --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
-  step "lean_sig_asm: the pinned assembly reproduces (rustc/build.sh --check)"
-  lean_sig_asm/rustc/build.sh --check || fail "lean_sig_asm: the assembly is not the pinned one"
+  step "$1: the pinned assembly reproduces (rustc/build.sh --check)"
+  "$1/rustc/build.sh" --check || fail "$1: the assembly is not the pinned one"
 }
 
 lean_sig_asm() {
@@ -348,7 +350,7 @@ lean_sig_asm() {
   lakefiles
   step "lean_sig_asm: the statement imports no proof, and CODEOWNERS covers its closure (statement-scan)"
   python3 -I tools/statement-scan.py --codeowners ../.github/CODEOWNERS . || fail "a statement boundary or its owners"
-  assembly
+  assembly lean_sig_asm
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
   build lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
@@ -402,6 +404,42 @@ lean_sig_asm() {
   axioms lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
   axioms lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   if wants elf; then replay elf lean_sig_asm; else replay lean_sig_asm; fi
+}
+
+# The machine-code proofs of the prover's transcript (`lean_prover_asm`), a workspace of its own that requires `elf`
+# and `lean_sig_asm`, whose modules its build writes too, so built and asked for its axioms there, as
+# `.github/workflows/prover-asm-proofs.yml` does. Every module of it, and of its Kraken closure, is replayed through
+# the kernel.
+lean_prover_asm() {
+  local axioms_in=""
+  no_escapes elf
+  no_escapes lean_sig_asm
+  no_escapes lean_prover_asm
+  lakefiles
+  step "lean_prover_asm: the statement imports no proof, and CODEOWNERS covers its closure (statement-scan)"
+  python3 -I tools/statement-scan.py --codeowners ../.github/CODEOWNERS . || fail "a statement boundary or its owners"
+  assembly lean_prover_asm
+  cache_get lean_prover_asm
+  build lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
+  step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
+  (cd lean_prover_asm && lake build print-transcript-code-arm print-transcript-code-x64 check-transcript-kat) >&2 ||
+    fail "lean_prover_asm: an executable"
+  step "lakefiles: again, with the packages the build fetched"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
+  step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
+  lean_prover_asm/rustc/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
+  lean_prover_asm/rustc/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
+  lean_prover_asm/rustc/ingest/faithful.sh || fail "lean_prover_asm: an ingested program is not rustc's (faithful.sh)"
+  step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh)"
+  lean_prover_asm/run/test-gates-mutation-transcript.sh >&2 || fail "lean_prover_asm: a gate accepts a mutant"
+  step "lean_prover_asm: the known answers, and the axioms of the end theorems and the witnesses (prover-check.sh)"
+  lean_prover_asm/run/prover-check.sh >&2 || fail "lean_prover_asm: the known answers or an end theorem's axioms"
+  axioms lean_prover_asm "$(modules_in lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm)" \
+    'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*'
+  axioms lean_prover_asm "$(modules_in lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm)" \
+    'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*'
+  replay lean_prover_asm
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
@@ -564,16 +602,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm) ;;
+    lean) projects+=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm lean_prover_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_xmss lean_sphincs lean_da lean_vm elf lean_sig_asm lean_prover_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -584,7 +622,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
+    together | statement | common | lean_xmss | lean_sphincs | lean_da | lean_vm | elf | lean_sig_asm | lean_prover_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done
