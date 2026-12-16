@@ -14,7 +14,7 @@ program. Here the script is a computation that asks its moves (`Script.moves`, i
   commitment shows the matrix (`Script.moves id`), or nothing: `Script.toIop`, the IOP view, whose
   moves are the scalars and the opened rows.
 * `answerFixed`, `interp_moves_answerFixed`: against fixed answers, the moves of a script are its
-  run `Script.iopRun`, so those of the honest prover are `iopMessages`.
+  run `Script.iopRun`, so those of the honest prover are `iopMessages` (`interp_toIop_proveWhir`).
 * `interp_moves_comap`: an environment that reads no committed matrix interprets the script as it
   interprets its IOP view.
 * `drive`, `runFrom_eq_interp`: `Prover.runFrom` is the script's moves interpreted in the
@@ -134,6 +134,18 @@ theorem interp_moves_answerFixed {W α : Type} (shown : Word → W) (S : Script 
   | grind k ih => exact ih words _
   | commit word k ih => exact ih _ _
   | query k ih => exact ih _ words _
+
+/-- **Against fixed answers, the IOP view of the honest prover sends `iopMessages`**: the moves
+of `proveWhir` on the lanes of level `0`, from the oracle of level `0`. -/
+theorem interp_toIop_proveWhir {n : Nat} (first : Level) (rest : List Level)
+    (claims : List (List E × E)) (answers : Answers) (input : ProverInput n) :
+    (Id.run ((((proveWhir (first :: rest) (levelLanes first input.words.toArray input.randomness)
+        claims input.coins).toIop
+          [encodeFirst first (levelLanes first input.words.toArray input.randomness)]).interp
+        answerFixed).run ⟨answers.challenges, answers.openings, []⟩)).2.messages =
+      iopMessages (first :: rest) claims answers input := by
+  rw [Script.toIop, interp_moves_answerFixed]
+  rfl
 
 /-! ## The run of the verifier's program against a script's moves -/
 
