@@ -1321,7 +1321,35 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
     funext i; simp only [flat, hWentry]
   rw [hflat]
   refine congrArg₂ List.cons ?_ (pairs_congr _ _ _ fun m hm c ↦ ?_)
-  · sorry
+  · rw [map_zipIdx_eq, sumE_map_range, length_levelLanes]
+    have hdot : ∀ u < 2 ^ level.fold, dot (laneMaskWeight level u)
+        ((((levelLanes level message ⟨seeds, sigma⟩).getD u []).drop
+          (2 ^ level.mainVars + level.seedLen)).take level.maskLen) =
+        ∑ x ∈ Finset.range (level.maskLen / 2),
+          (generators.getD x 0 * maskTable level.fold (fun t ↦ (sigma.getD t []).getD x 0) u +
+            generators.getD x 0 * (parityTable level.fold 0 u *
+              maskTable level.fold (fun t ↦ (sigma.getD t []).getD (level.maskLen / 2 + x) 0) u)) := by
+      intro u hu
+      obtain ⟨X, Y, hX, hY, hsplit⟩ := levelLanes_split level message seeds hseeds u hu
+      have hM := laneMask_spec _ u hu sigma _ hsigma.length_getD
+      rw [hsplit sigma, List.append_assoc, List.drop_left' hX, List.take_left' hM.1,
+        dot_eq_sum _ _ level.maskLen (by rw [laneMaskWeight, length_maskWeight _ hmask]) hM.1,
+        show Finset.range level.maskLen =
+          Finset.range (level.maskLen / 2 + level.maskLen / 2) by congr 1; omega,
+        Finset.sum_range_add, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun x hx ↦ ?_
+      have hw := maskWeight_getD level.maskLen hmask (sumE (selectorPoint u level.fold)) x
+        (Finset.mem_range.mp hx)
+      rw [laneMaskWeight, hw.1, hw.2, hM.2, hM.2, sumE_selectorPoint _ _ hu]
+      ring
+    rw [Finset.sum_congr rfl fun u hu ↦ hdot u (Finset.mem_range.mp hu), Finset.sum_comm]
+    simp only [Finset.sum_add_distrib, ← Finset.mul_sum, sum_maskTable, sum_parity_maskTable,
+      maskSum, sigmaCombo, zero_add, zero_mul]
+    split_ifs
+    · simp only [Finset.mul_sum, ← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl fun _ _ ↦ by ring
+    · simp only [Finset.mul_sum, ← Finset.sum_add_distrib, add_zero]
+      exact Finset.sum_congr rfl fun _ _ ↦ by ring
   · rw [roundValue_linear]
     have hWpart : roundValue level.laneLen level.fold (alphas.getD · 0)
         (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
@@ -1346,7 +1374,62 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
           m c =
         maskRound level.fold (alphas.getD · 0) (sigmaCombo (level.maskLen / 2) sigma 0)
           (sigmaCombo (level.maskLen / 2) sigma (level.maskLen / 2)) m c := by
-      sorry
+      have hsmul : ∀ (x : E) (w p : ℕ → E),
+          roundValue 1 level.fold (alphas.getD · 0) (fun u ↦ x * w u) p m c =
+            x * roundValue 1 level.fold (alphas.getD · 0) w p m c := by
+        intro x w p
+        have := roundValue_linear 1 level.fold (alphas.getD · 0) x w (fun _ ↦ 0) p m c
+        simp only [add_zero, roundValue_zero] at this
+        exact this
+      rw [roundValue_flat _ _ _ _ _ m hm, hL,
+        Finset.sum_range_add _ (2 ^ level.mainVars + level.seedLen +
+          (level.maskLen / 2 + level.maskLen / 2)) level.auxLen,
+        Finset.sum_range_add _ (2 ^ level.mainVars + level.seedLen)
+          (level.maskLen / 2 + level.maskLen / 2),
+        Finset.sum_range_add _ (level.maskLen / 2) (level.maskLen / 2)]
+      rw [Finset.sum_eq_zero fun e he ↦ by
+          rw [maskCellWeight_other level hmask e (Or.inl (Finset.mem_range.mp he)), roundValue_zero],
+        Finset.sum_eq_zero (s := Finset.range level.auxLen) fun x _ ↦ by
+          rw [maskCellWeight_other level hmask _ (Or.inr (by omega)), roundValue_zero],
+        zero_add, add_zero]
+      have hA : ∑ x ∈ Finset.range (level.maskLen / 2), roundValue 1 level.fold (alphas.getD · 0)
+          (maskCellWeight level (2 ^ level.mainVars + level.seedLen + x))
+          (laneCell level message seeds sigma (2 ^ level.mainVars + level.seedLen + x)) m c =
+          ∑ x ∈ Finset.range (level.maskLen / 2),
+            (if c then 0 else generators.getD x 0 * (sigma.getD (m + 1) []).getD x 0) :=
+        Finset.sum_congr rfl fun x hx ↦ by
+          rw [maskCellWeight_const level hmask x (Finset.mem_range.mp hx),
+            laneCell_mask level message seeds sigma hseeds hsigma x
+              (by have := Finset.mem_range.mp hx; omega),
+            roundValue_const_mask _ _ _ _ m hm]
+      have hB : ∑ x ∈ Finset.range (level.maskLen / 2), roundValue 1 level.fold (alphas.getD · 0)
+          (maskCellWeight level (2 ^ level.mainVars + level.seedLen + (level.maskLen / 2 + x)))
+          (laneCell level message seeds sigma
+            (2 ^ level.mainVars + level.seedLen + (level.maskLen / 2 + x))) m c =
+          ∑ x ∈ Finset.range (level.maskLen / 2), generators.getD x 0 *
+            (if c then ∑ t ∈ Finset.range (m + 1),
+                (sigma.getD t []).getD (level.maskLen / 2 + x) 0 * gam (alphas.getD · 0) t m
+              else (sigma.getD (m + 1) []).getD (level.maskLen / 2 + x) 0 *
+                (∑ l ∈ Finset.range m, alphas.getD l 0 + ((level.fold - m - 1 : ℕ) : E)) +
+                if m + 2 ≤ level.fold then (sigma.getD (m + 2) []).getD (level.maskLen / 2 + x) 0
+                else 0) :=
+        Finset.sum_congr rfl fun x hx ↦ by
+          rw [maskCellWeight_parity level hmask x (Finset.mem_range.mp hx),
+            laneCell_mask level message seeds sigma hseeds hsigma _
+              (by have := Finset.mem_range.mp hx; omega),
+            hsmul, roundValue_parity_mask _ _ _ m hm]
+      rw [hA, hB]
+      cases c
+      · simp only [Bool.false_eq_true, ite_false, maskRound, sigmaCombo, zero_add]
+        split_ifs
+        · simp only [Finset.sum_mul, ← Finset.sum_add_distrib]
+          exact Finset.sum_congr rfl fun _ _ ↦ by ring
+        · simp only [Finset.sum_mul, ← Finset.sum_add_distrib, add_zero]
+          exact Finset.sum_congr rfl fun _ _ ↦ by ring
+      · simp only [ite_true, Finset.sum_const_zero, zero_add, maskRound, sigmaCombo,
+          Finset.mul_sum, Finset.sum_mul]
+        rw [Finset.sum_comm]
+        exact Finset.sum_congr rfl fun _ _ ↦ Finset.sum_congr rfl fun _ _ ↦ by ring
     change epsilon * roundValue level.laneLen level.fold (alphas.getD · 0)
         (flat level.fold fun e u ↦ ((laneWeights level (claimWeight epsilon)).getD u []).getD e 0)
         (flat level.fold (laneCell level message seeds sigma)) m c +
