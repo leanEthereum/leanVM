@@ -22,13 +22,14 @@ every log `ℓ`:
   `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + failStep σ |ℓ|)`,
 
 where `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h` and
-`failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`.
+`failStep σ k = (4 + extra)(k + 1) / 2^256`, `extra = |σ.offs|`.
 
 The proof (see `LeanVM.Protocol.Compile.Rom.Potential` for the terms):
 
 * a failed log has potential `1`, and the potential never exceeds `1`;
 * a hash entry changes no record and no term: only its failure (`sum_badH_le`) raises the
-  potential;
+  potential, and a programmed entry, which does not fail, leaves it as it is
+  (`pot_append_inl_prog`);
 * a permutation entry fails with probability at most `(2|ℓ| + 2) · 2^-256`
   (`sum_badF_div_le`), and on the other answers the answer is fresh and the potential is the
   capped sum of the terms;
@@ -51,7 +52,7 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+variable {X : Type} {σ : SeedsGen X} {P : VerifierProgram Bool}
 
 /-- The certificate's bound at a doomed boundary, discounted by the proof of work before it. -/
 theorem ind_mul_esc_le {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}
@@ -137,19 +138,19 @@ theorem list_sum_div {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ�
   simp only [div_eq_mul_inv, List.sum_map_mul_right]
 
 /-- The failure bound of one hash answer. -/
-theorem sum_badH_div_le (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Digest256 ≤ failStep σ ℓ.length := by
+theorem sum_badH_div_le (R : HashRefs) (ℓ : Log) (x : Bytes) :
+    (∑ u, ind (BadH R ℓ x u)) / Fintype.card Digest256 ≤ failStep R ℓ.length := by
   rw [failStep, card_digest, Nat.cast_pow, Nat.cast_ofNat]
-  exact ENNReal.div_le_div_right (sum_badH_le σ ℓ x) _
+  exact ENNReal.div_le_div_right (sum_badH_le R ℓ x) _
 
 /-- The failure bound of one permutation answer. -/
-theorem sum_badF_div_le' (σ : Seeds X) (ℓ : Log) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep σ ℓ.length := by
+theorem sum_badF_div_le' (R : HashRefs) (ℓ : Log) (s : KeccakState) :
+    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep R ℓ.length := by
   refine (sum_badF_div_le ℓ s).trans ?_
   rw [failStep, div_eq_mul_inv, ENNReal.inv_pow]
   gcongr
   calc 2 * ℓ.length + 2 = 2 * (ℓ.length + 1) := by ring
-    _ ≤ (4 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
+    _ ≤ (4 + R.extra) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
 
 /-- A hash entry raises the potential only by failing. -/
 theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Digest256) :
@@ -161,8 +162,21 @@ theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Di
     · have h1 : pot D σ P ℓ = 1 := by simp only [pot, hf, ↓reduceIte]
       rw [h1]; exact pot_le_one D σ P _
     · have hnf : ¬ Fail σ (ℓ ++ [.inl (x, u)]) := by
-        rw [fail_append]; exact fun h ↦ h.elim hf hb
+        rw [fail_append]; exact fun h ↦ h.elim hf fun h' ↦ hb h'.2
       simp only [pot, hnf, hf, ↓reduceIte, termSum_append_inl, le_refl]
+
+/-- **A programmed entry leaves the potential as it is**: it does not fail, and it changes no
+record and no term. -/
+theorem pot_append_inl_prog (D : List Ev → Prop) (ℓ : Log) {x : Bytes} (hx : σ.prog x)
+    (u : Digest256) : pot D σ P (ℓ ++ [.inl (x, u)]) = pot D σ P ℓ := by
+  have hfail : Fail σ (ℓ ++ [.inl (x, u)]) ↔ Fail σ ℓ := by
+    rw [fail_append]
+    exact ⟨fun h ↦ h.elim id fun h' ↦ absurd hx h'.1, Or.inl⟩
+  by_cases hf : Fail σ ℓ
+  · have hf' := hfail.mpr hf
+    simp only [pot, hf, hf', ↓reduceIte]
+  · have hf' : ¬ Fail σ (ℓ ++ [.inl (x, u)]) := fun h ↦ hf (hfail.mp h)
+    simp only [pot, hf, hf', ↓reduceIte, termSum_append_inl]
 
 /-- **The step inequality for the hash.** A fresh hash answer raises the potential only by
 failing. -/
