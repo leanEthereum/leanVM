@@ -267,6 +267,58 @@ theorem uniformOn_mapM {ι : Type} (g : ι → Coins α) (S : ι → Set α) (l 
     ext r
     cases r <;> simp [eq_comm]
 
+/-- **Two independent samples, combined by an injective `F`**: uniform on the combinations. -/
+theorem uniformOn_map2 {c : Coins α} {d : Coins β} {S : Set α} {T : Set β} (hc : c.UniformOn S)
+    (hd : d.UniformOn T) {F : α → β → γ}
+    (hF : ∀ a ∈ S, ∀ a' ∈ S, ∀ b ∈ T, ∀ b' ∈ T, F a b = F a' b' → a = a' ∧ b = b') :
+    (do let a ← c; let b ← d; pure (F a b) : Coins γ).UniformOn
+      {r | ∃ a ∈ S, ∃ b ∈ T, r = F a b} := by
+  have h := uniformOn_map (uniformOn_prod hc hd) (f := fun p : α × β ↦ F p.1 p.2)
+    (fun p hp q hq hpq ↦ Prod.ext (hF _ hp.1 _ hq.1 _ hp.2 _ hq.2 hpq).1
+      (hF _ hp.1 _ hq.1 _ hp.2 _ hq.2 hpq).2)
+  have e : (fun p : α × β ↦ F p.1 p.2) <$> (do let a ← c; let b ← d; pure (a, b) :
+      Coins (α × β)) = (do let a ← c; let b ← d; pure (F a b) : Coins γ) := by
+    show Free.bind (Free.bind c fun a ↦ Free.bind d fun b ↦ Free.pure (a, b))
+      (fun p ↦ Free.pure (F p.1 p.2)) = _
+    rw [Free.bind_bind_eq]
+    refine congrArg (Free.bind c) (funext fun a ↦ ?_)
+    rw [Free.bind_bind_eq]
+    rfl
+  rw [e] at h
+  convert h using 1
+  ext r
+  simp [eq_comm]
+
+/-- **Three independent samples, combined by an injective `F`**. -/
+theorem uniformOn_map3 {δ : Type} {c : Coins α} {d : Coins β} {e : Coins γ} {S : Set α}
+    {T : Set β} {U : Set γ} (hc : c.UniformOn S) (hd : d.UniformOn T) (he : e.UniformOn U)
+    {F : α → β → γ → δ}
+    (hF : ∀ a ∈ S, ∀ a' ∈ S, ∀ b ∈ T, ∀ b' ∈ T, ∀ x ∈ U, ∀ x' ∈ U, F a b x = F a' b' x' →
+      a = a' ∧ b = b' ∧ x = x') :
+    (do let a ← c; let b ← d; let x ← e; pure (F a b x) : Coins δ).UniformOn
+      {r | ∃ a ∈ S, ∃ b ∈ T, ∃ x ∈ U, r = F a b x} := by
+  have h := uniformOn_map2 hc (uniformOn_map2 hd he (F := fun b x ↦ (b, x))
+    (fun b hb b' hb' x hx x' hx' h ↦ ⟨(Prod.mk.inj h).1, (Prod.mk.inj h).2⟩))
+    (F := fun a p ↦ F a p.1 p.2) (by
+      rintro a ha a' ha' _ ⟨b, hb, x, hx, rfl⟩ _ ⟨b', hb', x', hx', rfl⟩ h
+      obtain ⟨h1, h2, h3⟩ := hF a ha a' ha' b hb b' hb' x hx x' hx' h
+      exact ⟨h1, by rw [h2, h3]⟩)
+  have e' : Free.bind c (fun a ↦ Free.bind (Free.bind d fun b ↦ Free.bind e fun x ↦
+      Free.pure (b, x)) fun p ↦ Free.pure (F a p.1 p.2)) =
+      (do let a ← c; let b ← d; let x ← e; pure (F a b x) : Coins δ) := by
+    refine congrArg (Free.bind c) (funext fun a ↦ ?_)
+    rw [Free.bind_bind_eq]
+    refine congrArg (Free.bind d) (funext fun b ↦ ?_)
+    rw [Free.bind_bind_eq]
+    rfl
+  rw [← e']
+  have h2 : Coins.UniformOn (Free.bind c (fun a ↦ Free.bind (Free.bind d fun b ↦ Free.bind e
+      fun x ↦ Free.pure (b, x)) fun p ↦ Free.pure (F a p.1 p.2)))
+      {r | ∃ a ∈ S, ∃ b ∈ {r | ∃ a ∈ T, ∃ b ∈ U, r = (a, b)}, r = F a b.1 b.2} := h
+  convert h2 using 1
+  exact Set.ext fun r ↦ ⟨fun ⟨a, ha, b, hb, x, hx, hr⟩ ↦ ⟨a, ha, (b, x), ⟨b, hb, x, hx, rfl⟩, hr⟩,
+    fun ⟨a, ha, _, ⟨b, hb, x, hx, hp⟩, hr⟩ ↦ ⟨a, ha, b, hb, x, hx, by rw [hr, hp]⟩⟩
+
 /-- Binding a coin query. -/
 theorem Pr_bind_query_comm (n : Nat) (c : Coins α) (g : α → Fin (n + 1) → Coins β) (p : β → Prop) :
     Pr (c >>= fun a ↦ Free.query n (g a)) p =
@@ -339,24 +391,58 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-! ## `uniformWord` and `uniformElement` -/
 
 /-- `K.ofBits ∘ Fin.val` enumerates `K`. -/
-theorem ofBits_bijective : Function.Bijective fun i : Fin (2 ^ 64) ↦ K.ofBits i.val := sorry
+theorem ofBits_bijective : Function.Bijective fun i : Fin (2 ^ 64) ↦ K.ofBits i.val := by
+  have h : ∀ i : Fin (2 ^ 64), K.ofBits i.val = K.equivFin.symm i := fun i ↦ by
+    apply K.equivFin.injective
+    rw [Equiv.apply_symm_apply]
+    refine Fin.ext ?_
+    simp [K.equivFin, K.ofBits]
+  have : (fun i : Fin (2 ^ 64) ↦ K.ofBits i.val) = K.equivFin.symm := funext h
+  rw [this]
+  exact K.equivFin.symm.bijective
 
 /-- **`uniformWord` is uniform on `K`**: each word with probability `2^-64`. -/
-theorem uniformWord_uniformOn : uniformWord.UniformOn Set.univ := sorry
+theorem uniformWord_uniformOn : uniformWord.UniformOn Set.univ := by
+  have hb : Function.Bijective fun i : Fin (2 ^ 64 - 1 + 1) ↦ K.ofBits i.val :=
+    ofBits_bijective.comp (finCongr (by norm_num)).bijective
+  have := Rpm.uniformOn_map (Rpm.uniformOn_coin (2 ^ 64 - 1)) hb.injective.injOn
+  rwa [Set.image_univ, hb.surjective.range_eq] at this
 
-theorem uniformWord_pr (a : K) : Rpm.Pr uniformWord (· = a) = 1 / 2 ^ 64 := sorry
+theorem uniformWord_pr (a : K) : Rpm.Pr uniformWord (· = a) = 1 / 2 ^ 64 := by
+  rw [uniformWord_uniformOn.2.2 a, Set.ncard_univ, Nat.card_eq_fintype_card, K.card]
+  norm_num
 
 /-- **`uniformElement` is uniform on `E`**: each element with probability `2^-192`. -/
-theorem uniformElement_uniformOn : uniformElement.UniformOn Set.univ := sorry
+theorem uniformElement_uniformOn : uniformElement.UniformOn Set.univ := by
+  have h := Rpm.uniformOn_map3 uniformWord_uniformOn uniformWord_uniformOn uniformWord_uniformOn
+    (F := E.ofLimbs) (by
+      intro a _ a' _ b _ b' _ c _ c' _ h
+      simpa using h)
+  have h' : uniformElement.UniformOn {r | ∃ a ∈ (Set.univ : Set K), ∃ b ∈ (Set.univ : Set K),
+      ∃ x ∈ (Set.univ : Set K), r = E.ofLimbs a b x} := h
+  have hs : {r | ∃ a ∈ (Set.univ : Set K), ∃ b ∈ (Set.univ : Set K), ∃ x ∈ (Set.univ : Set K),
+      r = E.ofLimbs a b x} = Set.univ := by
+    exact Set.ext fun x ↦ ⟨fun _ ↦ trivial, fun _ ↦ ⟨x.c0, trivial, x.c1, trivial, x.c2, trivial, rfl⟩⟩
+  rwa [hs] at h'
 
-theorem uniformElement_pr (x : E) : Rpm.Pr uniformElement (· = x) = 1 / 2 ^ 192 := sorry
+theorem uniformElement_pr (x : E) : Rpm.Pr uniformElement (· = x) = 1 / 2 ^ 192 := by
+  rw [uniformElement_uniformOn.2.2 x, Set.ncard_univ, Nat.card_eq_fintype_card, E.card]
+  norm_num
 
 /-- **`uniformWord` as VCVio's**: its law is the uniform one on `K`. -/
 theorem prEvent_uniformWord (a : K) :
-    Pr{let x ← uniformWord.toProbComp}[x = a] = ((2 : ENNReal) ^ 64)⁻¹ := sorry
+    Pr{let x ← uniformWord.toProbComp}[x = a] = ((2 : ENNReal) ^ 64)⁻¹ := by
+  rw [Rpm.prEvent_toProbComp, uniformWord_pr]
+  rw [one_div, Rat.cast_inv, Rat.cast_pow, Rat.cast_ofNat, ENNReal.ofReal_inv_of_pos (by positivity),
+    ENNReal.ofReal_pow (by norm_num)]
+  simp
 
 theorem prEvent_uniformElement (x : E) :
-    Pr{let y ← uniformElement.toProbComp}[y = x] = ((2 : ENNReal) ^ 192)⁻¹ := sorry
+    Pr{let y ← uniformElement.toProbComp}[y = x] = ((2 : ENNReal) ^ 192)⁻¹ := by
+  rw [Rpm.prEvent_toProbComp, uniformElement_pr]
+  rw [one_div, Rat.cast_inv, Rat.cast_pow, Rat.cast_ofNat, ENNReal.ofReal_inv_of_pos (by positivity),
+    ENNReal.ofReal_pow (by norm_num)]
+  simp
 
 /-! ## The structure of the randomness -/
 
