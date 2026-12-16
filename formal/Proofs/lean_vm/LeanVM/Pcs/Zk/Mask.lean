@@ -1438,12 +1438,82 @@ private theorem sends_formula (level : Level) (hmask : level.maskLen = 2 ∨ lev
           m c = _
     rw [hWpart, hMpart]
 
+/-! ## Mask coefficients -/
+
+private theorem zeroSigma_cell {A : Type} [Zero A] (level : Level) (t i : ℕ) :
+    ((zeroSigma (A := A) level).getD t []).getD i 0 = 0 := by
+  unfold zeroSigma
+  by_cases ht : t < level.fold + 1
+  · rw [List.getD_eq_getElem (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A)))
+      [] (by simpa using ht), List.getElem_replicate]
+    by_cases hi : i < level.maskLen
+    · rw [List.getD_eq_getElem _ _ (by simpa using hi), List.getElem_replicate]
+    · exact List.getD_eq_default _ _ (by simp; omega)
+  · rw [List.getD_eq_default (List.replicate (level.fold + 1) (List.replicate level.maskLen (0 : A)))
+      [] (by simp; omega)]
+    rfl
+
+private theorem zeroSigma_shape {A : Type} [Zero A] (level : Level) :
+    SigmaShape level (zeroSigma (A := A) level) :=
+  ⟨by simp [zeroSigma], fun s hs ↦ by
+    simp only [zeroSigma, List.mem_replicate] at hs; rw [hs.2, List.length_replicate]⟩
+
+private theorem addSigma_shape {A : Type} [Add A] (level : Level) (sigma tau : List (List A))
+    (hsigma : SigmaShape level sigma) (htau : SigmaShape level tau) :
+    SigmaShape level (addSigma sigma tau) := by
+  unfold addSigma
+  refine ⟨by rw [List.length_zipWith, hsigma.1, htau.1, min_self], fun s hs ↦ ?_⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hs
+  rw [List.getElem_zipWith, List.length_zipWith, hsigma.2 _ (List.getElem_mem _),
+    htau.2 _ (List.getElem_mem _), min_self]
+
+private theorem addSigma_cell {A : Type} [AddZeroClass A] (level : Level) (sigma tau : List (List A))
+    (hsigma : SigmaShape level sigma) (htau : SigmaShape level tau) (t i : ℕ) :
+    ((addSigma sigma tau).getD t []).getD i 0 =
+      (sigma.getD t []).getD i 0 + (tau.getD t []).getD i 0 := by
+  by_cases ht : t < level.fold + 1
+  · have hs : t < sigma.length := by rw [hsigma.1]; omega
+    have ht' : t < tau.length := by rw [htau.1]; omega
+    rw [addSigma, List.getD_eq_getElem (List.zipWith (List.zipWith (· + ·)) sigma tau) []
+        (by rw [List.length_zipWith, hsigma.1, htau.1, min_self]; omega),
+      List.getElem_zipWith, List.getD_eq_getElem sigma [] (by rw [hsigma.1]; omega),
+      List.getD_eq_getElem tau [] (by rw [htau.1]; omega)]
+    have hl : sigma[t].length = tau[t].length := by
+      rw [hsigma.2 _ (List.getElem_mem _), htau.2 _ (List.getElem_mem _)]
+    generalize sigma[t] = a at hl ⊢
+    generalize tau[t] = b at hl ⊢
+    induction a generalizing b i with
+    | nil => cases b <;> simp_all
+    | cons x a ih =>
+      cases b with
+      | nil => simp at hl
+      | cons y b =>
+        cases i with
+        | zero => simp
+        | succ i =>
+          rw [List.zipWith_cons_cons, List.getD_cons_succ, List.getD_cons_succ,
+            List.getD_cons_succ, ih (b := b) (i := i) (by simpa using hl)]
+  · rw [List.getD_eq_default (addSigma sigma tau) [] (by
+        rw [addSigma, List.length_zipWith, hsigma.1, htau.1, min_self]; omega),
+      List.getD_eq_default sigma [] (by rw [hsigma.1]; omega),
+      List.getD_eq_default tau [] (by rw [htau.1]; omega)]
+    simp
+
+private theorem zipWith_add_assoc (a b c : List E) :
+    List.zipWith (· + ·) (List.zipWith (· + ·) a b) c =
+      List.zipWith (· + ·) a (List.zipWith (· + ·) b c) := by
+  induction a generalizing b c with
+  | nil => simp
+  | cons x a ih => cases b <;> cases c <;> simp [ih, add_assoc]
+
 /-- With two mask cells, the masks' part is `Φ_α` of `σ_t = (a_t, b_t)`. -/
 theorem maskMessages_two (level : Level) (h : level.maskLen = 2) (alphas : List E)
     (sigma : List (List E)) :
     maskMessages level alphas sigma = phi level.fold (alphas.getD · 0)
       (fun t ↦ (sigma.getD t []).getD 0 0) (fun t ↦ (sigma.getD t []).getD 1 0) := by
-  sorry
+  rw [maskMessages, h]
+  refine phi_congr _ _ _ _ _ _ (fun t _ ↦ ?_) (fun t _ ↦ ?_) <;>
+    simp [sigmaCombo, generators, ← E.one_def]
 
 /-- **The messages of a level's rounds**: on the lanes with the mask coefficients `σ`, the
 messages with `σ = 0`, plus `Φ_α` of `σ` (`maskMessages`), for the claim weights of a level
@@ -1458,7 +1528,75 @@ theorem sendsWith_sumcheckRounds (level : Level) (hmask : level.maskLen = 2 ∨ 
         (sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, zeroSigma level⟩)
           fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas))
         (maskMessages level alphas sigma) := by
-  sorry
+  rw [sends_formula level hmask message seeds sigma hseeds hsigma claimWeight epsilon alphas halphas,
+    sends_formula level hmask message seeds (zeroSigma level) hseeds (zeroSigma_shape level)
+      claimWeight epsilon alphas halphas]
+  have hz : ∀ off, sigmaCombo (level.maskLen / 2) (zeroSigma level) off = fun _ ↦ 0 := by
+    intro off; funext t; simp only [sigmaCombo, zeroSigma_cell, mul_zero, Finset.sum_const_zero]
+  rw [hz, hz, maskMessages, phi, List.zipWith_cons_cons, zipWith_pairs]
+  refine congrArg₂ List.cons (by simp [maskSum]) (pairs_congr _ _ _ fun m _ c ↦ ?_)
+  cases c <;> simp [maskRound]
+
+/-! ## Level `0`: the lanes in `K` -/
+
+private theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b :=
+  E.ext_c (by simp) (by simp) (by simp)
+
+private theorem ofK_zero : ofK 0 = 0 := E.ext_c (by simp) (by simp) (by simp)
+
+private theorem getD_map_list {α β : Type} (f : α → β) (l : List (List α)) (t : ℕ) :
+    (l.map (·.map f)).getD t [] = (l.getD t []).map f := by
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases l[t]? <;> simp
+
+private theorem getD_map_ofK (l : List K) (i : ℕ) : (l.map ofK).getD i 0 = ofK (l.getD i 0) := by
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases l[i]? <;> simp
+
+private theorem arrayGetD_map_ofK (message : Array K) (i : ℕ) :
+    (message.map ofK).getD i 0 = ofK (message.getD i 0) := by
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
+  cases message[i]? <;> simp
+
+private theorem laneMask_map_ofK (k u : ℕ) (sigma : List (List K)) :
+    (laneMask k u sigma).map ofK = laneMask k u (sigma.map (·.map ofK)) := by
+  unfold laneMask
+  simp only [getD_map_list]
+  generalize (List.range k).filter _ = ts
+  generalize sigma.getD k [] = x
+  induction ts generalizing x with
+  | nil => rfl
+  | cons t ts ih =>
+    rw [List.foldl_cons, List.foldl_cons, ih, List.map_zipWith, List.zipWith_map]
+    congr 2
+    funext a b
+    exact ofK_add a b
+
+private theorem levelLanes_map_ofK (level : Level) (message : Array K)
+    (seeds sigma : List (List K)) :
+    (levelLanes level message ⟨seeds, sigma⟩).map (·.map ofK) =
+      levelLanes level (message.map ofK) ⟨seeds.map (·.map ofK), sigma.map (·.map ofK)⟩ := by
+  simp only [levelLanes, messageLanes, List.map_map]
+  apply List.map_congr_left
+  intro u _
+  simp only [Function.comp_def, List.map_append, List.map_map, arrayGetD_map_ofK, getD_map_list,
+    laneMask_map_ofK]
+
+private theorem zeroSigma_map_ofK (level : Level) :
+    (zeroSigma (A := K) level).map (·.map ofK) = zeroSigma level := by
+  simp [zeroSigma, List.map_replicate]
+
+private theorem maskMessages_ofK (level : Level) (h : level.maskLen = 6) (alphas : List E)
+    (sigma : List (List K)) :
+    maskMessages level alphas (sigma.map (·.map ofK)) = maskMessagesK level alphas sigma := by
+  have hg : ∀ x0 x1 x2 : K, generators.getD 0 0 * ofK x0 + generators.getD 1 0 * ofK x1 +
+      generators.getD 2 0 * ofK x2 = E.ofLimbs x0 x1 x2 := by
+    intro x0 x1 x2
+    apply E.ext_c <;> simp [generators, E.mul_def]
+  rw [maskMessages, maskMessagesK, h]
+  refine phi_congr _ _ _ _ _ _ (fun t _ ↦ ?_) (fun t _ ↦ ?_) <;>
+    simp only [sigmaCombo, show 6 / 2 = 3 from rfl, Finset.sum_range_succ, Finset.sum_range_zero,
+      zero_add, add_zero, getD_map_list, getD_map_ofK, hg]
 
 /-- **The messages of level `0`'s rounds**, its lanes in `K`: the messages with `σ = 0`, plus
 `Φ_α` of `σ` (`maskMessagesK`). -/
@@ -1473,19 +1611,41 @@ theorem sendsWith_sumcheckRounds_first (level : Level) (hmask : level.maskLen = 
           ((levelLanes level message ⟨seeds, zeroSigma level⟩).map (·.map ofK))
           fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas))
         (maskMessagesK level alphas sigma) := by
-  sorry
+  have hshape : ∀ tau : List (List K), SigmaShape level tau →
+      SigmaShape level (tau.map (·.map ofK)) := fun tau h ↦
+    ⟨by rw [List.length_map, h.1], fun s hs ↦ by
+      obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs; rw [List.length_map, h.2 _ hs']⟩
+  have hseeds' : SeedShape level (seeds.map (·.map ofK)) := fun u hu ↦ by
+    rw [getD_map_list, List.length_map, hseeds u hu]
+  rw [levelLanes_map_ofK, levelLanes_map_ofK, zeroSigma_map_ofK,
+    sendsWith_sumcheckRounds level (Or.inr hmask) _ _ _ hseeds' (hshape sigma hsigma) claimWeight
+      epsilon alphas halphas,
+    maskMessages_ofK level hmask]
 
 /-- **The masks' part takes every value**, for mask coefficients in `E` with two cells. -/
 theorem maskMessages_surjective (level : Level) (hmask : level.maskLen = 2) (alphas : List E)
     (target : List E) (htarget : target.length = 2 * level.fold + 1) :
     ∃ sigma : List (List E), SigmaShape level sigma ∧ maskMessages level alphas sigma = target := by
-  sorry
+  obtain ⟨a, b, hab⟩ := phi_surjective level.fold (alphas.getD · 0) target htarget
+  refine ⟨(List.range (level.fold + 1)).map fun t ↦ [a t, b t], ⟨by simp, fun s hs ↦ ?_⟩, ?_⟩
+  · obtain ⟨t, _, rfl⟩ := List.mem_map.mp hs; simp [hmask]
+  · rw [maskMessages_two level hmask, ← hab]
+    refine phi_congr _ _ _ _ _ _ (fun t ht ↦ ?_) (fun t ht ↦ ?_) <;>
+      simp [List.getD_eq_getElem?_getD, Nat.lt_succ_of_le ht]
 
 /-- **Level `0`'s masks' part takes every value**, for mask coefficients in `K` with six cells. -/
 theorem maskMessagesK_surjective (level : Level) (hmask : level.maskLen = 6) (alphas : List E)
     (target : List E) (htarget : target.length = 2 * level.fold + 1) :
     ∃ sigma : List (List K), SigmaShape level sigma ∧ maskMessagesK level alphas sigma = target := by
-  sorry
+  obtain ⟨a, b, hab⟩ := phi_surjective level.fold (alphas.getD · 0) target htarget
+  refine ⟨(List.range (level.fold + 1)).map fun t ↦
+      [(a t).c0, (a t).c1, (a t).c2, (b t).c0, (b t).c1, (b t).c2], ⟨by simp, fun s hs ↦ ?_⟩, ?_⟩
+  · obtain ⟨t, _, rfl⟩ := List.mem_map.mp hs; simp [hmask]
+  · rw [maskMessagesK, ← hab]
+    refine phi_congr _ _ _ _ _ _ (fun t ht ↦ ?_) (fun t ht ↦ ?_) <;>
+      exact E.ext_c (by simp [List.getD_eq_getElem?_getD, Nat.lt_succ_of_le ht])
+        (by simp [List.getD_eq_getElem?_getD, Nat.lt_succ_of_le ht])
+        (by simp [List.getD_eq_getElem?_getD, Nat.lt_succ_of_le ht])
 
 /-- **The shift of a level's masks**: for `ℓ_i` fold challenges and every target of `2ℓ_i + 1`
 scalars, there are mask coefficients `δσ` in `E` that add exactly the target to the messages of
@@ -1503,7 +1663,17 @@ theorem exists_mask_shift (level : Level) (hmask : level.maskLen = 2) (alphas : 
             (sendsWith (Prover.sumcheckRounds level (levelLanes level message ⟨seeds, sigma⟩)
               fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas))
             target := by
-  sorry
+  obtain ⟨delta, hdelta, hd⟩ := maskMessages_surjective level hmask alphas target htarget
+  refine ⟨delta, hdelta, fun message seeds sigma hseeds hsigma claimWeight epsilon ↦ ?_⟩
+  rw [sendsWith_sumcheckRounds level (Or.inl hmask) message seeds _ hseeds
+      (addSigma_shape level sigma delta hsigma hdelta) claimWeight epsilon alphas halphas,
+    sendsWith_sumcheckRounds level (Or.inl hmask) message seeds sigma hseeds hsigma claimWeight
+      epsilon alphas halphas, zipWith_add_assoc, ← hd]
+  congr 1
+  rw [maskMessages_two level hmask, maskMessages_two level hmask, maskMessages_two level hmask,
+    ← phi_add]
+  exact phi_congr _ _ _ _ _ _ (fun t _ ↦ addSigma_cell level sigma delta hsigma hdelta t 0)
+    (fun t _ ↦ addSigma_cell level sigma delta hsigma hdelta t 1)
 
 /-- **The shift of level `0`'s masks**, with `δσ` in `K`: as `exists_mask_shift`, on the lanes of
 the words in `K`. -/
@@ -1521,7 +1691,17 @@ theorem exists_mask_shift_first (level : Level) (hmask : level.maskLen = 6) (alp
               ((levelLanes level message ⟨seeds, sigma⟩).map (·.map ofK))
               fun e ↦ laneWeights level (claimWeight e)) (epsilon :: alphas))
             target := by
-  sorry
+  obtain ⟨delta, hdelta, hd⟩ := maskMessagesK_surjective level hmask alphas target htarget
+  refine ⟨delta, hdelta, fun message seeds sigma hseeds hsigma claimWeight epsilon ↦ ?_⟩
+  rw [sendsWith_sumcheckRounds_first level hmask message seeds _ hseeds
+      (addSigma_shape level sigma delta hsigma hdelta) claimWeight epsilon alphas halphas,
+    sendsWith_sumcheckRounds_first level hmask message seeds sigma hseeds hsigma claimWeight
+      epsilon alphas halphas, zipWith_add_assoc, ← hd]
+  congr 1
+  rw [maskMessagesK, maskMessagesK, maskMessagesK, ← phi_add]
+  refine phi_congr _ _ _ _ _ _ (fun t _ ↦ ?_) (fun t _ ↦ ?_) <;>
+    simp only [addSigma_cell level sigma delta hsigma hdelta] <;>
+    exact E.ext_c (by simp) (by simp) (by simp)
 
 end
 
