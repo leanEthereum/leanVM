@@ -14,27 +14,33 @@ stock program, the ghost, and the compiled reading it is run with.
 
 * `entryI`, `switchTail`, `baseTail`, `whirLevelsI`, `verifyWhirI`: the steps of `verifyWhir` in
   the stock language, each written as the chain of its moves, on the states of
-  `LeanVM.Pcs.Weights.State` (`inputState`, `roundsState`, `switchState`). Two things differ. The commitment of the last level is
-  declared with leaves of `3 · 2^ℓ + 3` words, the lanes then the three words of the mask lane
-  `P_g(x)`, of which the proof carries the first `3 · 2^ℓ`. The base case opens whole leaves with a
-  stock `query` and then requires each to be the completion of its lanes (`maskCheck`), where the
-  verifier completes the lanes before it hashes them.
+  `LeanVM.Pcs.Weights.State` (`inputState`, `roundsState`, `switchState`). Two things differ. The
+  commitment of the last level is declared with leaves of `3 · 2^ℓ + 3` words, the lanes then the
+  three words of the mask lane `P_g(x)`, of which the proof carries the first `3 · 2^ℓ`. The base
+  case opens whole leaves with a stock `query` and then requires each to be the completion of its
+  lanes (`maskCheck`), where the verifier completes the lanes before it hashes them.
 * `pcsProgramOn shape levels`, `pcsProgramI shape`: the ghost of an opening. It starts with the
   statement: the commitment of level `0`, then the point, the two out-of-domain points of the
   commitment, the value and the two values of the commitment, as scalars (`rootHistory`). The
   verifier's run starts after them.
 * `pcsCmp`: the completion of leanPCS, a `Completion` of the engine
   (`LeanVM.Protocol.Compile.Rom`), read off the verifier's own program (`completionAt`).
-* `pcsRunWithHash_eq_runWithHashC`: the verifier's run is the ghost's, in the engine's reading
-  `runWithHashC`.
+* `Ghost R rows P Q`: the stock program `Q` makes the moves of the `PcsProgram` `P`, with wider
+  leaves declared and a check where `P` completes. `Plain` programs, which read no commitment and
+  open none, are their own ghosts (`Ghost.lift_bind`), and `verifyWhirI` is a ghost of `verifyWhir`
+  (`ghost_verifyWhir`).
+* `pcsRunWithHash_ghost`: a program runs as a ghost of it, in the engine's reading `runWithHashC`
+  with the program's completion.
+* `pcsRunWithHash_eq_runWithHashC`: the verifier's run is the ghost's.
+* `xrunC_of_pcsRunWithHash`, `xrunC_of_pcsRunWithHash_valid`: where the verifier's run returns, on
+  answers in `Option`, the ghost's run with its extracted history (`xrunC`) returns `true`.
+  `pcsCmp_skel`: the completion does not read the committed words.
 -/
 
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-set_option warningAsError false -- TODO(WP-S): remove with the last `sorry`
 
 @[expose] public section
 
@@ -228,16 +234,20 @@ theorem Plain.bind {C D : Type} {f : C → VerifierProgram D} :
   | .commit _ _ _ _, h, _ => h.elim
   | .query _ _ _, h, _ => h.elim
 
+/-- A read is plain. -/
 theorem plain_readScalar : Plain VerifierProgram.readScalar := fun _ ↦ trivial
 
+/-- A sample is plain. -/
 theorem plain_sampleChallenge : Plain VerifierProgram.sampleChallenge := fun _ ↦ trivial
 
+/-- `n` reads are plain. -/
 theorem plain_readScalars : ∀ n, Plain (VerifierProgram.readScalars n)
   | 0 => trivial
   | n + 1 => by
     rw [VerifierProgram.readScalars]
     exact Plain.bind plain_readScalar fun _ ↦ Plain.bind (plain_readScalars n) fun _ ↦ trivial
 
+/-- `n` samples are plain. -/
 theorem plain_sampleChallenges : ∀ n, Plain (VerifierProgram.sampleChallenges n)
   | 0 => trivial
   | n + 1 => by
@@ -245,19 +255,23 @@ theorem plain_sampleChallenges : ∀ n, Plain (VerifierProgram.sampleChallenges 
     exact Plain.bind plain_sampleChallenge fun _ ↦
       Plain.bind (plain_sampleChallenges n) fun _ ↦ trivial
 
+/-- A proof of work is plain. -/
 theorem plain_grindProofOfWork (bits : Nat) : Plain (VerifierProgram.grindProofOfWork bits) := by
   unfold VerifierProgram.grindProofOfWork
   split <;> trivial
 
+/-- A check is plain. -/
 theorem plain_require (p : Prop) [Decidable p] : Plain (VerifierProgram.require p) := by
   unfold VerifierProgram.require
   split <;> trivial
 
+/-- The polynomial of a sumcheck round is plain. -/
 theorem plain_sumcheckRoundPoly (count : Nat) (claim : E) :
     ∀ equality, Plain (sumcheckRoundPoly count claim equality)
   | none => Plain.bind plain_readScalar fun _ ↦ Plain.bind (plain_readScalars _) fun _ ↦ trivial
   | some _ => Plain.bind (plain_readScalars _) fun _ ↦ trivial
 
+/-- A sumcheck is plain. -/
 theorem plain_sumcheck (count : Nat) : ∀ (equalities : List (Option E)) (claim : E),
     Plain (sumcheck claim count equalities)
   | [], _ => trivial
@@ -267,6 +281,7 @@ theorem plain_sumcheck (count : Nat) : ∀ (equalities : List (Option E)) (claim
       Plain.bind plain_sampleChallenge fun _ ↦
         Plain.bind (plain_sumcheck count equalities _) fun ⟨_, _⟩ ↦ trivial
 
+/-- The loop of `sampleQueries` is plain. -/
 theorem plain_sampleQueriesAux (depth : Nat) : ∀ fuel remaining,
     Plain (sampleQueriesAux depth fuel remaining)
   | 0, _ => trivial
@@ -277,6 +292,7 @@ theorem plain_sampleQueriesAux (depth : Nat) : ∀ fuel remaining,
     · exact Plain.bind plain_sampleChallenge fun _ ↦
         Plain.bind (plain_sampleQueriesAux depth fuel _) fun _ ↦ trivial
 
+/-- The query positions are plain. -/
 theorem plain_sampleQueries (depth count : Nat) : Plain (sampleQueries depth count) :=
   plain_sampleQueriesAux depth count count
 
@@ -302,7 +318,8 @@ inductive Ghost {A B : Type} (R : List Nat → A → B → Prop) :
   | query {rows : List Nat} {i : Nat} {ps : List Nat} {complete : Nat → List K → List K}
       {k : List (List K) → PcsProgram A} {k' : List (List K) → VerifierProgram B}
       (h : ∀ leaves : List (List K), (∀ p ∈ ps.zip leaves, ∃ words : List K,
-        words.length = rows.getD i 0 ∧ p.2 = complete p.1 words) → Ghost R rows (k leaves) (k' leaves)) :
+        words.length = rows.getD i 0 ∧ p.2 = complete p.1 words) →
+          Ghost R rows (k leaves) (k' leaves)) :
       Ghost R rows (.query i ps complete k) (.query i ps k')
 
 namespace Ghost
@@ -715,9 +732,9 @@ theorem pcsCmp_rootHistory_append (shape : Shape) (levels : List Level) (first :
 /-- **The verifier's run is the ghost's**, in the engine's reading. From the state the verifier
 starts in, with the root of level `0` as commitment `0`, `pcsRunWithHash` on `verifyWhir` and the
 engine's `runWithHashC` with leanPCS's completion on the ghost's node after the statement, from
-the statement's root history, reject together and leave the same sponge, bytes and readings. Only
-the declared width of the last level's leaves differs. The ghost returns `true` where it
-returns. -/
+the statement's root history of any word `W₀`, reject together and leave the same sponge, bytes
+and readings, on two levels at least. Only the declared width of the last level's leaves differs.
+The ghost returns `true` where it returns. -/
 theorem pcsRunWithHash_eq_runWithHashC [LawfulMonad M] (shape : Shape) (levels : List Level)
     (first : Level) (hlen : 2 ≤ levels.length) (W₀ : Word)
     (root : Digest256) (point ood₁ ood₂ : List E) (value value₁ value₂ : E)
@@ -734,9 +751,10 @@ theorem pcsRunWithHash_eq_runWithHashC [LawfulMonad M] (shape : Shape) (levels :
           (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂) :=
   pcsRunWithHash_ghost H F (f := fun _ ↦ true)
     ((ghost_verifyWhir levels _ shape.lanes hlen).bind_right fun _ _ _ _ ↦ Ghost.ret rfl)
-    (pcsCmp shape levels) ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩
-    _ rfl (pcsCmp_rootHistory_append shape levels first W₀ point ood₁ ood₂ value value₁ value₂
-      hpoint hood₁ hood₂)
+    (pcsCmp shape levels)
+    ⟨sponge, proof, [(root, first.logDomain, shape.lanes, shape.lanes)], read⟩ _ rfl
+    (pcsCmp_rootHistory_append shape levels first W₀ point ood₁ ood₂ value value₁ value₂ hpoint
+      hood₁ hood₂)
 
 end Run
 
