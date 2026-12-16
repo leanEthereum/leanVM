@@ -14,20 +14,31 @@ environment and every state.
 
 * **The posterior** (`posterior_factor`, `posterior`, `posterior_resample`). The run that records
   its trace (`Free.runTrace`: each move with its answer and the environment's state after it)
-  returns a trace `T` and a result `a` with the secret in `R` with probability
-  `Pr[P ρ follows T to a, ρ ∈ R] * T.weight`, and the weight of `T` is the environment's alone.
-  So given everything the environment sees, the secret has the law of `μ` conditioned on the
-  strategy following the transcript (`Free.Follows`), in every environment.
+  returns a trace `T` and a result `a`, with the secret in `R`, with the probability that the
+  strategy follows the transcript of `T` to `a` (`Free.Follows`) with its secret in `R`, times
+  the weight of `T` (`Free.Trace.weight`), which is the environment's alone. So given everything
+  the environment sees, the secret has the law of `μ` conditioned on the strategy following the
+  transcript to the result, in every environment: drawing the secret first, or last from that
+  conditional law, gives the same joint law.
 * **Adaptive lifting** (`adaptive_equiv`, `adaptive_equiv_untilBad`). Two strategies with their
   secrets' laws are fixed-answer equivalent (`FixedAnswerEquiv`) when every transcript with every
-  result is followed with the same probability, which says that their transcripts have the same
-  law against every deterministic answerer (`fixedAnswerEquiv_iff_play`). They then have the same
-  law of the result and the final state in every environment. If only the strategies cut at the
-  first bad history (`Free.trim`) are equivalent, the two runs, followed by any computation, give
-  every event probabilities within the probability that the history turns bad.
-* **Unpredictability** (`secret_unpredictable`, `prEvent_any_le_potential`). If, given any history
-  and the pending move, a guess hits the secret with probability at most `δ`, the guesses the
+  result is followed with the same probability: their transcripts have the same law against every
+  deterministic answerer (`fixedAnswerEquiv_iff_play`). They then give the result and the final
+  state the same law in every environment. If only the strategies cut at the first bad history
+  (`Free.trim`) are equivalent, which holds when the strategies agree along the histories that
+  never turn bad (`fixedAnswerEquiv_trim`), the two runs, followed by any computation, give every
+  event probabilities within the probability that the history turns bad, the same in both runs
+  (`prEvent_everBad_eq`).
+* **Unpredictability** (`secret_unpredictable`, `prEvent_any_le_potential`,
+  `secret_unpredictable_end`). If, given any history and the move the strategy reaches after it
+  (`Free.Reaches`), a guess hits the secret with probability at most `δ`, the guesses the
   environment makes along the run, at most `N` of them, hit with probability at most `N * δ`.
+  The secret a guess must hit may depend on the history: what is hidden at one step may be sent
+  at a later one. A guess made after the run is bounded given the whole transcript and the
+  result.
+
+The three rest on one law (`Free.prEvent_runTrace_eq`): a computation returns a trace and a result
+with the weight of the trace if it follows the transcript to the result, and never otherwise.
 -/
 
 @[expose] public section
@@ -62,9 +73,6 @@ def Follows (c : Free Q A α) (τ : Transcript Q A) (a : α) : Prop := c.After �
 /-- **The computation reaches the move `q` after the history `τ`**: it asks the moves of `τ` in
 order and, given the answers of `τ`, asks `q` next. -/
 def Reaches (c : Free Q A α) (τ : Transcript Q A) (q : Q) : Prop := ∃ k, c.After τ (.query q k)
-
-/-- **A history turns bad**: one of its prefixes, itself included, is bad. -/
-def EverBad (bad : Transcript Q A → Prop) (τ : Transcript Q A) : Prop := ∃ τ', τ' <+: τ ∧ bad τ'
 
 theorem after_nil_iff {c c' : Free Q A α} : c.After [] c' ↔ c' = c :=
   ⟨fun h ↦ by cases h; rfl, fun h ↦ h ▸ .nil c⟩
@@ -141,6 +149,11 @@ theorem not_reaches_query_cons_of_ne {q q' q'' : Q} {k : A q → Free Q A α} {r
     {τ : Transcript Q A} (hq : q' ≠ q) : ¬(Free.query q k).Reaches (⟨q', r⟩ :: τ) q'' :=
   fun ⟨_, h⟩ ↦ not_after_query_cons_of_ne hq h
 
+/-! ## Bad histories and the computation cut at the first one -/
+
+/-- **A history turns bad**: one of its prefixes, itself included, is bad. -/
+def EverBad (bad : Transcript Q A → Prop) (τ : Transcript Q A) : Prop := ∃ τ', τ' <+: τ ∧ bad τ'
+
 open Classical in
 /-- **The computation cut at the first bad history**: it runs as `c` while no prefix of the
 history is bad and returns `some` of the result of `c`; at the first bad prefix it returns `none`
@@ -191,7 +204,8 @@ theorem firstBad_cons_iff {bad : Transcript Q A → Prop} {x : (q : Q) × A q}
     {τ : Transcript Q A} :
     FirstBad bad (x :: τ) ↔ ¬bad [] ∧ FirstBad (fun τ' ↦ bad (x :: τ')) τ := by
   refine ⟨fun ⟨h₁, h₂⟩ ↦ ⟨fun h ↦ List.cons_ne_nil _ _ (h₂ [] List.nil_prefix h).symm, h₁,
-    fun τ' hτ' hb ↦ List.tail_eq_of_cons_eq (h₂ (x :: τ') (List.cons_prefix_cons.mpr ⟨rfl, hτ'⟩) hb)⟩,
+    fun τ' hτ' hb ↦ List.tail_eq_of_cons_eq
+      (h₂ (x :: τ') (List.cons_prefix_cons.mpr ⟨rfl, hτ'⟩) hb)⟩,
     fun ⟨h₀, h₁, h₂⟩ ↦ ⟨h₁, fun τ' hτ' hb ↦ ?_⟩⟩
   rcases List.prefix_cons_iff.mp hτ' with rfl | ⟨t, rfl, ht⟩
   · exact absurd hb h₀
@@ -215,7 +229,8 @@ theorem follows_trim_some_iff {bad : Transcript Q A → Prop} {c : Free Q A α}
       exact ⟨fun h ↦ (nomatch h.2), fun h ↦ absurd ⟨[], List.nil_prefix, hb⟩ h.2⟩
     · rw [trim_query hb]
       cases τ with
-      | nil => exact ⟨fun h ↦ absurd h not_follows_query_nil, fun h ↦ absurd h.1 not_follows_query_nil⟩
+      | nil =>
+        exact ⟨fun h ↦ absurd h not_follows_query_nil, fun h ↦ absurd h.1 not_follows_query_nil⟩
       | cons x τ =>
         obtain ⟨q', r⟩ := x
         by_cases hq : q' = q
@@ -498,7 +513,8 @@ theorem prEvent_runTrace_eq (c : Free Q A α) (s : σ) (T : Trace Q A σ) (a : �
           simp only [support_map, Set.mem_image] at hz
           obtain ⟨y, _, hy⟩ := hz
           exact eq_of_heq (Sigma.mk.inj (List.head_eq_of_cons_eq (Prod.ext_iff.mp hy).1)).2
-      · rw [Trace.transcript_cons, ite_eq_right (not_follows_query_cons_of_ne hq), prEvent_bind_eq_tsum]
+      · rw [Trace.transcript_cons, ite_eq_right (not_follows_query_cons_of_ne hq),
+          prEvent_bind_eq_tsum]
         refine tsum_eq_zero_iff.mpr fun z ↦ mul_eq_zero_of_right _ ?_
         rw [prEvent_map]
         exact prEvent_eq_zero_of_forall_not _ _ fun y h ↦
@@ -623,7 +639,7 @@ theorem runSum_le_potential (w : Transcript Q A → (q : Q) → σ → A q → �
       _ = Φ [] s := by rw [ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
 
 /-- A sum over lists is its term at the empty list plus the sum over a head and a tail. -/
-theorem tsum_list_eq {X : Type} (F : List X → ℝ≥0∞) :
+private theorem tsum_list_eq {X : Type} (F : List X → ℝ≥0∞) :
     ∑' l, F l = F [] + ∑' x, ∑' l, F (x :: l) := by
   classical
   have hinj : Function.Injective fun p : X × List X ↦ p.1 :: p.2 :=
@@ -638,7 +654,7 @@ theorem tsum_list_eq {X : Type} (F : List X → ℝ≥0∞) :
 
 /-- A sum over a dependent pair whose terms vanish off the first component `q` is the sum over
 the second components at `q`. -/
-theorem tsum_sigma_eq_single {B : Q → Type} (q : Q) (F : ((q' : Q) × B q') → ℝ≥0∞)
+private theorem tsum_sigma_eq_single {B : Q → Type} (q : Q) (F : ((q' : Q) × B q') → ℝ≥0∞)
     (hF : ∀ x, x.1 ≠ q → F x = 0) : ∑' x, F x = ∑' z : B q, F ⟨q, z⟩ := by
   rw [tsum_sigma' F]
   refine tsum_eq_single q fun q' hq' ↦ ?_
@@ -656,26 +672,26 @@ noncomputable def runSumTerm (v : Transcript Q A → (q : Q) → σ → A q → 
       v (Trace.transcript T) x.1 (Trace.finalState s T) x.2.1 x.2.2)
   else 0
 
-theorem runSumTerm_pure (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (a : α) (s : σ)
+private theorem runSumTerm_pure (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (a : α) (s : σ)
     (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
     runSumTerm env v (Free.pure a : Free Q A α) s T x = 0 :=
   ite_eq_right not_reaches_pure
 
 open Classical in
-theorem runSumTerm_query_nil (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
+private theorem runSumTerm_query_nil (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
     (k : A q → Free Q A α) (s : σ) (z : A q × σ) :
     runSumTerm env v (Free.query q k) s [] ⟨q, z⟩ =
       Pr{let y ← (env q).run s}[y = z] * v [] q s z.1 z.2 := by
   simp only [runSumTerm, Trace.transcript_nil, reaches_query_nil_iff, ↓reduceIte, Trace.weight,
     Trace.finalState, one_mul]
 
-theorem runSumTerm_query_nil_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
-    (k : A q → Free Q A α) (s : σ) {x : (q : Q) × A q × σ} (hx : x.1 ≠ q) :
+private theorem runSumTerm_query_nil_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+    (q : Q) (k : A q → Free Q A α) (s : σ) {x : (q : Q) × A q × σ} (hx : x.1 ≠ q) :
     runSumTerm env v (Free.query q k) s [] x = 0 :=
   ite_eq_right fun h ↦ hx (reaches_query_nil_iff.mp h)
 
 open Classical in
-theorem runSumTerm_query_cons (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
+private theorem runSumTerm_query_cons (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞) (q : Q)
     (k : A q → Free Q A α) (s : σ) (z : A q × σ) (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
     runSumTerm env v (Free.query q k) s (⟨q, z⟩ :: T) x =
       Pr{let y ← (env q).run s}[y = z] *
@@ -686,7 +702,7 @@ theorem runSumTerm_query_cons (v : Transcript Q A → (q : Q) → σ → A q →
   · rw [mul_assoc]
   · rw [mul_zero]
 
-theorem runSumTerm_query_cons_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
+private theorem runSumTerm_query_cons_of_ne (v : Transcript Q A → (q : Q) → σ → A q → σ → ℝ≥0∞)
     (q : Q) (k : A q → Free Q A α) (s : σ) {x₀ : (q : Q) × A q × σ} (hx₀ : x₀.1 ≠ q)
     (T : Trace Q A σ) (x : (q : Q) × A q × σ) :
     runSumTerm env v (Free.query q k) s (x₀ :: T) x = 0 :=
@@ -1084,8 +1100,9 @@ private theorem tsum_ite_le (μ : ProbComp Ω) (R H : Ω → Prop) (wv W : ℝ�
             ring
           · simp only [h₁, ↓reduceIte, mul_zero, zero_mul]
 
-/-- The union bound over a list. -/
-private theorem prEvent_exists_mem_list_le (mx : ProbComp γ) (L : List κ) (p : κ → γ → Prop)
+/-- **The union bound over a list**: if each event of the list has probability at most `ε`, one
+of them holds with probability at most the length of the list times `ε`. -/
+theorem prEvent_exists_mem_list_le (mx : ProbComp γ) (L : List κ) (p : κ → γ → Prop)
     {ε : ℝ≥0∞} (h : ∀ g ∈ L, Pr{let x ← mx}[p g x] ≤ ε) :
     Pr{let x ← mx}[∃ g ∈ L, p g x] ≤ L.length * ε := by
   induction L with
