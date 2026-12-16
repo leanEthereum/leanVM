@@ -210,6 +210,228 @@ def Driver.finish {A : Type} (B : Type) (d : Driver A) : M (Option Bytes) :=
     let rest ← Prover.runFrom π fuel d.program (none : Option (Script B)) d.sponge d.trees
     pure (rest.map fun bytes ↦ d.front ++ bytes ++ d.back)
 
+/-- Whether a script's next move is the program's next step. -/
+private def meets {A B : Type} : Script B → PcsProgram A → Bool
+  | .send _ _, .read _ => true
+  | .sample _, .sample _ => true
+  | .grind _, .grind _ _ => true
+  | .commit _ _, .commit _ _ _ _ => true
+  | .query _, .query _ _ _ _ => true
+  | _, _ => false
+
+/-- A script whose next move is not the program's next step runs as no script. -/
+private theorem runFrom_of_not_meets {A B : Type} (P : PcsProgram A) (S : Script B)
+    (h : meets S P = false) (sponge : Sponge) (trees : List (Tree × Nat)) :
+    Prover.runFrom π fuel P (some S) sponge trees =
+      Prover.runFrom π fuel P (none : Option (Script B)) sponge trees := by
+  cases S <;> cases P <;>
+    first | rfl | (simp only [Prover.runFrom, Script.afterQuery]; done) | simp [meets] at h
+
+/-- Once the script's moves count no more, a move changes nothing. -/
+private theorem drive_stopped {A : Type} (q : Move Word) (d : Driver A) (h : d.stopped = true) :
+    ∃ r, (drive π fuel q).run d = pure (r, d) := by
+  obtain ⟨program, sponge, trees, front, back, stopped, failed⟩ := d
+  subst h
+  cases q <;> exact ⟨_, rfl⟩
+
+/-- Once the script's moves count no more, the script changes nothing. -/
+private theorem interp_stopped [LawfulMonad M] {A α : Type}
+    (c : Rpm.Free (Move Word) Move.Answer α) (d : Driver A) (h : d.stopped = true) :
+    ∃ a, (c.interp (drive π fuel)).run d = pure (a, d) := by
+  induction c with
+  | pure a => exact ⟨a, rfl⟩
+  | query q k ih =>
+    obtain ⟨r, hr⟩ := drive_stopped π fuel q d h
+    obtain ⟨a, ha⟩ := ih r
+    exact ⟨a, by rw [Rpm.Free.interp, StateT.run_bind, hr, pure_bind, ha]⟩
+
+/-- A script whose first move stops its moves from counting ends in the stopped state. -/
+private theorem run_of_first_stop [LawfulMonad M] {A α : Type} (B : Type) (q : Move Word)
+    (k : q.Answer → Rpm.Free (Move Word) Move.Answer α) (d : Driver A) (r : q.Answer)
+    (hq : (drive π fuel q).run d = pure (r, d.stop)) :
+    (((Rpm.Free.query q k).interp (drive π fuel)).run d >>= fun r ↦ r.2.finish π fuel B) =
+      d.stop.finish π fuel B := by
+  obtain ⟨a, ha⟩ := interp_stopped π fuel (k r) d.stop rfl
+  rw [Rpm.Free.interp, StateT.run_bind, hq, pure_bind, ha, pure_bind]
+
+/-- A script whose next move is not the program's next step: the program runs with no script. -/
+private theorem interp_of_not_meets [LawfulMonad M] {A B : Type} (S : Script B)
+    (P : PcsProgram A) (h : meets S P = false) (words : List Word) (sponge : Sponge)
+    (trees : List (Tree × Nat)) (front back : Bytes) :
+    (((S.moves id words).interp (drive π fuel)).run ⟨P, sponge, trees, front, back, false, false⟩
+        >>= fun r ↦ r.2.finish π fuel B) =
+      Driver.finish π fuel B ⟨P, sponge, trees, front, back, false, false⟩ := by
+  cases S with
+  | ret a => exact pure_bind _ _
+  | send x k =>
+    exact run_of_first_stop π fuel B (.send x) _ _ ()
+      (by cases P <;> first | rfl | simp [meets] at h)
+  | sample k =>
+    exact run_of_first_stop π fuel B .sample _ _ (0 : E)
+      (by cases P <;> first | rfl | simp [meets] at h)
+  | grind k =>
+    exact run_of_first_stop π fuel B .grind _ _ ()
+      (by cases P <;> first | rfl | simp [meets] at h)
+  | commit word k =>
+    exact run_of_first_stop π fuel B (.commit word) _ _ ()
+      (by cases P <;> first | rfl | simp [meets] at h)
+  | query k =>
+    exact run_of_first_stop π fuel B .query _ _ ((0, []) : Nat × List Nat)
+      (by cases P <;> first | rfl | simp [meets] at h)
+
+private theorem drive_send {A : Type} (x : E) (k' : E → PcsProgram A) (sponge : Sponge)
+    (trees : List (Tree × Nat)) (front back : Bytes) :
+    (drive π fuel (.send x)).run ⟨.read k', sponge, trees, front, back, false, false⟩ =
+      (absorb π sponge x dsObserve >>= fun sponge' ↦
+        pure ((), ⟨k' x, sponge', trees, front ++ x.toBytes, back, false, false⟩) :
+        M (Move.Answer (Move.send x : Move Word) × Driver A)) := rfl
+
+private theorem drive_sample {A : Type} (k' : E → PcsProgram A) (sponge : Sponge)
+    (trees : List (Tree × Nat)) (front back : Bytes) :
+    (drive π fuel .sample).run ⟨.sample k', sponge, trees, front, back, false, false⟩ =
+      (squeeze π sponge >>= fun p ↦
+        pure (p.1, ⟨k' p.1, p.2, trees, front, back, false, false⟩) :
+        M (Move.Answer (Move.sample : Move Word) × Driver A)) := rfl
+
+private theorem drive_grind {A : Type} (bits : Nat) (k' : PcsProgram A) (sponge : Sponge)
+    (trees : List (Tree × Nat)) (front back : Bytes) :
+    (drive π fuel .grind).run ⟨.grind bits k', sponge, trees, front, back, false, false⟩ =
+      (findNonceM π bits sponge fuel >>= fun r ↦ match r with
+        | none => pure ((), ⟨.grind bits k', sponge, trees, front, back, true, true⟩)
+        | some n => absorbNonce π sponge n >>= fun p ↦
+          pure ((), ⟨k', p.2, trees, front ++ n.toBytes, back, false, false⟩) :
+        M (Move.Answer (Move.grind : Move Word) × Driver A)) := rfl
+
+private theorem drive_commit {A : Type} (word : Word) (height width row : Nat)
+    (k' : PcsProgram A) (sponge : Sponge) (trees : List (Tree × Nat)) (front back : Bytes) :
+    (drive π fuel (.commit word)).run
+        ⟨.commit height width row k', sponge, trees, front, back, false, false⟩ =
+      (buildTreeM π height word >>= fun tree ↦
+        absorb π sponge (digestHalves tree.root).1 dsObserve >>= fun sp0 ↦
+          absorb π sp0 (digestHalves tree.root).2 dsObserve >>= fun sp1 ↦
+            pure ((), ⟨k', sp1, trees ++ [(tree, row)], front ++ digestBytes tree.root, back,
+              false, false⟩) :
+        M (Move.Answer (Move.commit word) × Driver A)) := rfl
+
+private theorem drive_query {A : Type} (i : Nat) (ps : List Nat)
+    (complete : Nat → List K → List K) (k' : List (List K) → PcsProgram A) (sponge : Sponge)
+    (trees : List (Tree × Nat)) (front back : Bytes) :
+    (drive π fuel .query).run ⟨.query i ps complete k', sponge, trees, front, back, false, false⟩ =
+      (match trees[i]? with
+      | none => pure ((0, []), ⟨.query i ps complete k', sponge, trees, front, back, true, false⟩)
+      | some (tree, row) =>
+        pure ((i, ps.map (· % 2 ^ tree.height)),
+          ⟨k' ((ps.map (· % 2 ^ tree.height)).map tree.word), sponge, trees, front,
+            Tree.openingBytes { tree with word := fun x ↦ (tree.word x).take row } row ps ++ back,
+            false, false⟩) :
+        M (Move.Answer (Move.query : Move Word) × Driver A)) := rfl
+
+private theorem drive_rows {A : Type} (opened : List (List K)) (d : Driver A) :
+    (drive π fuel (.rows opened)).run d =
+      (pure ((), d) : M (Move.Answer (Move.rows opened : Move Word) × Driver A)) := rfl
+
+/-- `runFrom_eq_interp` from any bytes so far. -/
+private theorem runFrom_eq_interp_aux [LawfulMonad M] {A B : Type} (S : Script B) :
+    ∀ (P : PcsProgram A) (sponge : Sponge) (trees : List (Tree × Nat)) (front back : Bytes),
+      (Prover.runFrom π fuel P (some S) sponge trees >>= fun rest ↦
+          pure (rest.map fun bytes ↦ front ++ bytes ++ back)) =
+        ((S.moves id (trees.map (·.1.word))).interp (drive π fuel)).run
+            ⟨P, sponge, trees, front, back, false, false⟩ >>=
+          fun r ↦ r.2.finish π fuel B := by
+  induction S with
+  | ret a =>
+    intro P sponge trees front back
+    rw [runFrom_of_not_meets π fuel P _ rfl]
+    exact (interp_of_not_meets π fuel _ P rfl _ sponge trees front back).symm
+  | send x k ih =>
+    intro P sponge trees front back
+    by_cases h : meets (.send x k) P = false
+    · rw [runFrom_of_not_meets π fuel P _ h]
+      exact (interp_of_not_meets π fuel _ P h _ sponge trees front back).symm
+    · cases P <;> try exact absurd rfl h
+      rename_i k'
+      simp only [Prover.runFrom, Script.msgOf, Script.afterSend, Script.moves, Rpm.Free.interp,
+        StateT.run_bind, drive_send, bind_assoc, pure_bind]
+      refine bind_congr fun sponge' ↦ ?_
+      rw [← ih (k' x) sponge' trees (front ++ x.toBytes) back]
+      simp only [Option.map_map, Function.comp_def, List.append_assoc]
+  | sample k ih =>
+    intro P sponge trees front back
+    by_cases h : meets (.sample k) P = false
+    · rw [runFrom_of_not_meets π fuel P _ h]
+      exact (interp_of_not_meets π fuel _ P h _ sponge trees front back).symm
+    · cases P <;> try exact absurd rfl h
+      rename_i k'
+      simp only [Prover.runFrom, Script.afterSample, Script.moves, Rpm.Free.interp,
+        StateT.run_bind, drive_sample, bind_assoc, pure_bind]
+      refine bind_congr fun p ↦ ?_
+      exact ih p.1 (k' p.1) p.2 trees front back
+  | grind k ih =>
+    intro P sponge trees front back
+    by_cases h : meets (.grind k) P = false
+    · rw [runFrom_of_not_meets π fuel P _ h]
+      exact (interp_of_not_meets π fuel _ P h _ sponge trees front back).symm
+    · cases P <;> try exact absurd rfl h
+      rename_i bits k'
+      simp only [Prover.runFrom, Script.afterGrind, Script.moves, Rpm.Free.interp,
+        StateT.run_bind, drive_grind, bind_assoc]
+      refine bind_congr fun r ↦ ?_
+      cases r with
+      | none =>
+        obtain ⟨a, ha⟩ := interp_stopped π fuel (k.moves id (trees.map (·.1.word)))
+          (⟨.grind bits k', sponge, trees, front, back, true, true⟩ : Driver A) rfl
+        simp only [pure_bind, ha, Driver.finish, Option.map_none, ↓reduceIte]
+      | some n =>
+        simp only [bind_assoc, pure_bind]
+        refine bind_congr fun p ↦ ?_
+        rw [← ih k' p.2 trees (front ++ n.toBytes) back]
+        simp only [Option.map_map, Function.comp_def, List.append_assoc]
+  | commit word k ih =>
+    intro P sponge trees front back
+    by_cases h : meets (.commit word k) P = false
+    · rw [runFrom_of_not_meets π fuel P _ h]
+      exact (interp_of_not_meets π fuel _ P h _ sponge trees front back).symm
+    · cases P <;> try exact absurd rfl h
+      rename_i height width row k'
+      simp only [Prover.runFrom, Script.wordOf, Script.afterCommit, Script.moves,
+        Rpm.Free.interp, StateT.run_bind, drive_commit, buildTreeM, bind_assoc, pure_bind, id_eq]
+      refine bind_congr fun leaves ↦ bind_congr fun levels ↦ bind_congr fun sp0 ↦
+        bind_congr fun sp1 ↦ ?_
+      have h' := ih k' sp1 (trees ++ [(⟨height, word, levels.toArray⟩, row)])
+        (front ++ digestBytes (Tree.root ⟨height, word, levels.toArray⟩)) back
+      simp only [List.map_append, List.map_cons, List.map_nil] at h'
+      rw [← h']
+      simp only [Option.map_map, Function.comp_def, List.append_assoc]
+  | query k ih =>
+    intro P sponge trees front back
+    by_cases h : meets (.query k) P = false
+    · rw [runFrom_of_not_meets π fuel P _ h]
+      exact (interp_of_not_meets π fuel _ P h _ sponge trees front back).symm
+    · cases P <;> try exact absurd rfl h
+      rename_i i ps complete k'
+      cases ht : trees[i]? with
+      | none =>
+        have hq : (drive π fuel .query).run
+            ⟨.query i ps complete k', sponge, trees, front, back, false, false⟩ =
+            pure ((0, []), Driver.stop
+              ⟨.query i ps complete k', sponge, trees, front, back, false, false⟩) := by
+          rw [drive_query, ht]
+          rfl
+        rw [show (Script.query k).moves id (trees.map (·.1.word)) = Rpm.Free.query .query _
+          from rfl, run_of_first_stop π fuel B .query _ _ _ hq]
+        simp only [Prover.runFrom, ht, Driver.finish, Driver.stop]
+        rfl
+      | some treeRow =>
+        obtain ⟨tree, row⟩ := treeRow
+        have hword : (trees.map (·.1.word)).getD i (fun _ ↦ []) = tree.word := by
+          simp [List.getD_eq_getElem?_getD, ht]
+        simp only [Prover.runFrom, ht, Script.afterQuery, Script.moves, Rpm.Free.interp,
+          StateT.run_bind, drive_query, drive_rows, bind_assoc, pure_bind, hword, List.map_map,
+          Function.comp_def]
+        rw [← ih _ (k' (ps.map fun x ↦ tree.word (x % 2 ^ tree.height))) sponge trees front
+          (Tree.openingBytes { tree with word := fun x ↦ (tree.word x).take row } row ps ++ back)]
+        simp only [Option.map_map, Function.comp_def, List.append_assoc]
+
 /-- **`Prover.runFrom` is the script's moves interpreted in `drive`**, from the program, the
 sponge and the trees, the script holding the trees' matrices: the proof is that of the last state
 (`Driver.finish`). The run reads the script through its moves alone, a scalar or a matrix at a
@@ -220,7 +442,8 @@ theorem runFrom_eq_interp [LawfulMonad M] {A B : Type} (P : PcsProgram A) (S : S
       ((S.moves id (trees.map (·.1.word))).interp (drive π fuel)).run
           ⟨P, sponge, trees, [], [], false, false⟩ >>=
         fun r ↦ r.2.finish π fuel B := by
-  sorry -- TODO(WP6)
+  rw [← runFrom_eq_interp_aux π fuel S P sponge trees [] []]
+  simp
 
 end Driver
 
