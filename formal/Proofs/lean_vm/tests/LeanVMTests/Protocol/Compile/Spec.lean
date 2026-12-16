@@ -2,6 +2,8 @@ import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Compile.Prover
 import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.Compile.Rom.Sound
+import LeanVM.Protocol.Compile.Rom.SoundG
+import LeanVM.Protocol.Compile.Rom.RunC
 import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
@@ -390,6 +392,31 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
       (QA + QV : ℕ) * εmax + ((4 + σ.offs.length) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
   romSound P C σ hroot hfit εmax hε A QA hA QV hV
+
+/-- The general form: statement-given roots, completed leaves, a programmed hash, any verifier
+whose acceptance gives an accepting seeded run. -/
+example {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop} (C : CertG P G)
+    (σ : SeedsGen X) [DecidablePred σ.prog] (cmp : Completion) (hcmp : cmp.Fits P)
+    (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞)
+    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (O : Bytes → Digest256)
+    (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    (V : X × Proof → OracleComp KeccakCalls Bool) (QV : ℕ)
+    (hV : ∀ z, IsTotalQueryBound (V z) QV)
+    (hacc : ∀ z ℓ, ¬ Fail σ ℓ → Rom.ProgLog σ.prog O ℓ →
+      simulateQ (lookImpl ℓ) (V z) = some true → AcceptsGen cmp σ P (lookH ℓ) (lookF ℓ) z) :
+    Pr{let z ← Rom.logExperimentProg σ.prog O A V}[z.1.2 = true ∧
+        (DoomedGen C cmp σ (lookH z.2) (lookF z.2) z.1.1 ∧
+          ¬ G (extractedGen cmp σ P (lookH z.2) (lookF z.2) z.1.1))] ≤
+      (QA + QV : ℕ) * εmax + ((4 + σ.extra) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ 257 :=
+  romSound_logGen P C σ cmp hcmp hroot hfit εmax hε O A QA hA V QV hV hacc _
+    fun _ _ _ _ _ h ↦ h
+
+/-- The compiled reading with the stock completion is the stock one, and a program follows a
+history as its skeleton. -/
+example {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
+    (p : VerifierProgram Bool) (s : VerifierProgramState) (h : List Ev) :
+    runWithHashC Completion.stock H F p s h = runWithHash H F p s :=
+  runWithHashC_stock H F p s h
 
 /-! ### A tiny program and its certificate -/
 
