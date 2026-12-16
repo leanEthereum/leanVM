@@ -1155,18 +1155,15 @@ pub mod software {
     use super::{F192, F192Unreduced};
     use crate::field::gf2_64::software::clmul;
 
-    /// Schoolbook: nine base products into the five coefficients of y^0..y^4, then the y-fold.
+    /// Karatsuba: six base products into the five coefficients of y^0..y^4, then the y-fold (y^3 = y + 1,
+    /// y^4 = y^2 + y).
     pub fn mul_unreduced(a: F192, b: F192) -> F192Unreduced {
-        let (a, b) = (a.to_limbs(), b.to_limbs());
-        let mut e = [0u128; 5];
-        // a_i * b_j lands on y^(i + j).
-        for i in 0..3 {
-            for j in 0..3 {
-                e[i + j] ^= clmul(a[i], b[j]);
-            }
-        }
-        // y^3 = y + 1 and y^4 = y^2 + y.
-        F192Unreduced::from_wide([e[0] ^ e[3], e[1] ^ e[3] ^ e[4], e[2] ^ e[4]])
+        let ([a0, a1, a2], [b0, b1, b2]) = (a.to_limbs(), b.to_limbs());
+        let (p0, p1, p2) = (clmul(a0, b0), clmul(a1, b1), clmul(a2, b2));
+        let e1 = clmul(a0 ^ a1, b0 ^ b1) ^ p0 ^ p1;
+        let e2 = clmul(a0 ^ a2, b0 ^ b2) ^ p0 ^ p1 ^ p2;
+        let e3 = clmul(a1 ^ a2, b1 ^ b2) ^ p1 ^ p2;
+        F192Unreduced::from_wide([p0 ^ e3, e1 ^ e3 ^ p2, e2 ^ p2])
     }
 
     pub fn mul(a: F192, b: F192) -> F192 {
