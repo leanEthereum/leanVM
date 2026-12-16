@@ -375,6 +375,28 @@ def runTrace (env : (q : Q) → StateT σ ProbComp (A q)) :
 theorem Trace.transcript_eq_nil_iff {T : Trace Q A σ} : Trace.transcript T = [] ↔ T = [] :=
   List.map_eq_nil_iff
 
+/-- A step of the trace satisfies `H` exactly when the trace splits at such a step. -/
+theorem Trace.any_iff_exists {H : Transcript Q A → (q : Q) → σ → A q → σ → Prop} {s : σ}
+    {T : Trace Q A σ} :
+    Trace.Any H s T ↔ ∃ T₁ x T₂, T = T₁ ++ x :: T₂ ∧
+      H (Trace.transcript T₁) x.1 (Trace.finalState s T₁) x.2.1 x.2.2 := by
+  induction T generalizing H s with
+  | nil => exact ⟨False.elim, fun ⟨T₁, x, T₂, h, _⟩ ↦ by simp at h⟩
+  | cons y T ih =>
+    rw [Trace.Any, ih]
+    constructor
+    · rintro (h | ⟨T₁, x, T₂, rfl, h⟩)
+      · exact ⟨[], y, T, rfl, h⟩
+      · exact ⟨y :: T₁, x, T₂, rfl, h⟩
+    · rintro ⟨T₁, x, T₂, hT, h⟩
+      cases T₁ with
+      | nil =>
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hT
+        exact .inl h
+      | cons y' T₁ =>
+        obtain ⟨rfl, rfl⟩ := List.cons.inj hT
+        exact .inr ⟨T₁, x, T₂, rfl, h⟩
+
 section Run
 
 variable (env : (q : Q) → StateT σ ProbComp (A q))
@@ -1069,30 +1091,91 @@ theorem prEvent_any_le_potential (μ : ProbComp Ω) (P : Ω → Free Q A α)
 move `q` that takes it from `s` to `s'` with the answer `r`, and let `hit ρ τ q g` say that the
 guess `g`, made in the step of move `q` after the history `τ`, hits the secret `ρ`. Suppose that,
 given that the strategy reaches `q` after `τ`, each guess hits with probability at most `δ`, and
-that a step's guesses are paid from a budget of the state: their number plus the budget after is
-at most the budget before. Then some guess of the run hits the secret with probability at most
-the budget at the start times `δ`. -/
+that, on the states of an invariant the environment keeps, a step's guesses are paid from a
+budget of the state: their number plus the budget after is at most the budget before. Then some
+guess of the run hits the secret with probability at most the budget at the start times `δ`. -/
 theorem secret_unpredictable (μ : ProbComp Ω) (P : Ω → Free Q A α)
     (env : (q : Q) → StateT σ ProbComp (A q)) (guesses : (q : Q) → σ → A q → σ → List G)
     (hit : Ω → Transcript Q A → Q → G → Prop) (δ : ℝ≥0∞)
     (hδ : ∀ τ q g, Pr{let ρ ← μ}[(P ρ).Reaches τ q ∧ hit ρ τ q g] ≤
       δ * Pr{let ρ ← μ}[(P ρ).Reaches τ q])
-    (budget : σ → ℕ)
-    (hbudget : ∀ q s, ∀ z ∈ support ((env q).run s),
+    (inv : σ → Prop) (budget : σ → ℕ)
+    (hinv : ∀ q s, inv s → ∀ z ∈ support ((env q).run s), inv z.2)
+    (hbudget : ∀ q s, inv s → ∀ z ∈ support ((env q).run s),
       (guesses q s z.1 z.2).length + budget z.2 ≤ budget s)
-    (s : σ) :
+    (s : σ) (hs : inv s) :
     Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[
         y.1.Any (fun τ q s r s' ↦ ∃ g ∈ guesses q s r s', hit ρ τ q g) s] ≤ budget s * δ := by
-  refine prEvent_any_le_potential μ P env
+  classical
+  refine le_trans (prEvent_any_le_potential μ P env
     (fun ρ τ q s r s' ↦ ∃ g ∈ guesses q s r s', hit ρ τ q g)
-    (fun _ q s r s' ↦ (guesses q s r s').length * δ) (fun _ s ↦ budget s * δ)
-    (fun τ q s r s' ↦ ?_) (fun τ q s z hz ↦ ?_) s
+    (fun _ q s r s' ↦ (guesses q s r s').length * δ)
+    (fun _ s ↦ if inv s then budget s * δ else ⊤)
+    (fun τ q s r s' ↦ ?_) (fun τ q s z hz ↦ ?_) s) (le_of_eq (ite_eq_left hs))
   · refine le_trans (prEvent_mono _ _
       (fun ρ ↦ ∃ g ∈ guesses q s r s', (P ρ).Reaches τ q ∧ hit ρ τ q g)
       fun ρ ⟨h, g, hg, hh⟩ ↦ ⟨g, hg, h, hh⟩) ?_
     rw [mul_assoc]
     exact prEvent_exists_mem_list_le _ _ _ fun g _ ↦ hδ τ q g
-  · rw [← add_mul]
-    exact mul_le_mul' (by exact_mod_cast hbudget q s z hz) le_rfl
+  · by_cases hs' : inv s
+    · rw [ite_eq_left hs', ite_eq_left (hinv q s hs' z hz), ← add_mul]
+      exact mul_le_mul' (by exact_mod_cast hbudget q s hs' z hz) le_rfl
+    · rw [ite_eq_right hs']
+      exact le_top
+
+/-- **Unpredictability at the end of the run.** Let `post` run after the strategy, on the trace
+and the result, and let `hit ρ y z` say that its outcome `z`, after the trace and the result `y`,
+hits the secret `ρ`. If, given that the strategy follows the transcript to the result, each
+outcome `post` can give hits with probability at most `ε`, then the outcome of `post` after the
+run hits the secret with probability at most `ε`. -/
+theorem secret_unpredictable_end {γ : Type} (μ : ProbComp Ω) (P : Ω → Free Q A α)
+    (env : (q : Q) → StateT σ ProbComp (A q)) (post : Trace Q A σ × α → ProbComp γ)
+    (hit : Ω → Trace Q A σ × α → γ → Prop) (ε : ℝ≥0∞)
+    (hε : ∀ y, ∀ z ∈ support (post y),
+      Pr{let ρ ← μ}[(P ρ).Follows y.1.transcript y.2 ∧ hit ρ y z] ≤
+        ε * Pr{let ρ ← μ}[(P ρ).Follows y.1.transcript y.2])
+    (s : σ) :
+    Pr{let ρ ← μ; let y ← (P ρ).runTrace env s; let z ← post y}[hit ρ y z] ≤ ε := by
+  classical
+  have hW : ∀ ρ (y : Trace Q A σ × α), Pr{let y' ← (P ρ).runTrace env s}[y' = y] =
+      if (P ρ).Follows y.1.transcript y.2 then Trace.weight env s y.1 else 0 :=
+    fun ρ y ↦ prEvent_runTrace_eq env (P ρ) s y.1 y.2
+  calc Pr{let ρ ← μ; let y ← (P ρ).runTrace env s; let z ← post y}[hit ρ y z]
+      = ∑' ρ, Pr{let x ← μ}[x = ρ] * ∑' y, ∑' z,
+          (if (P ρ).Follows y.1.transcript y.2 then (if hit ρ y z then 1 else 0) else 0) *
+            (Trace.weight env s y.1 * Pr{let x ← post y}[x = z]) := by
+        rw [prEvent_bind_eq_tsum_prEvent]
+        refine tsum_congr fun ρ ↦ congrArg _ ?_
+        rw [prEvent_bind_eq_tsum_prEvent]
+        refine tsum_congr fun y ↦ ?_
+        rw [hW, prEvent_eq_tsum_ite, ← ENNReal.tsum_mul_left]
+        refine tsum_congr fun z ↦ ?_
+        by_cases h₁ : (P ρ).Follows y.1.transcript y.2 <;> by_cases h₂ : hit ρ y z <;>
+          simp [h₁, h₂]
+    _ = ∑' y, ∑' z, ∑' ρ, Pr{let x ← μ}[x = ρ] *
+          ((if (P ρ).Follows y.1.transcript y.2 then (if hit ρ y z then 1 else 0) else 0) *
+            (Trace.weight env s y.1 * Pr{let x ← post y}[x = z])) := tsum_mul_tsum_comm _ _
+    _ ≤ ∑' y, ∑' z, ∑' ρ, Pr{let x ← μ}[x = ρ] *
+          ((if (P ρ).Follows y.1.transcript y.2 then ε else 0) *
+            (Trace.weight env s y.1 * Pr{let x ← post y}[x = z])) := by
+        refine tsum_le_tsum fun y ↦ tsum_le_tsum fun z ↦ ?_
+        by_cases hz : z ∈ support (post y)
+        · exact tsum_ite_le μ (fun ρ ↦ (P ρ).Follows y.1.transcript y.2) (fun ρ ↦ hit ρ y z) _ _
+            (hε y z hz)
+        · simp only [prEvent_eq_zero_of_not_mem_support _ hz, mul_zero, tsum_zero, le_refl]
+    _ = ∑' ρ, Pr{let x ← μ}[x = ρ] * ∑' y, ∑' z,
+          (if (P ρ).Follows y.1.transcript y.2 then ε else 0) *
+            (Trace.weight env s y.1 * Pr{let x ← post y}[x = z]) :=
+        (tsum_mul_tsum_comm _ _).symm
+    _ = ∑' ρ, Pr{let x ← μ}[x = ρ] * ε := by
+        refine tsum_congr fun ρ ↦ congrArg _ ?_
+        calc ∑' y, ∑' z, (if (P ρ).Follows y.1.transcript y.2 then ε else 0) *
+              (Trace.weight env s y.1 * Pr{let x ← post y}[x = z])
+            = ∑' y, ε * Pr{let y' ← (P ρ).runTrace env s}[y' = y] := tsum_congr fun y ↦ by
+              rw [hW]
+              simp only [ENNReal.tsum_mul_left, tsum_prEvent_eq_one, mul_one]
+              split_ifs <;> simp
+          _ = ε := by rw [ENNReal.tsum_mul_left, tsum_prEvent_eq_one, mul_one]
+    _ = ε := by rw [ENNReal.tsum_mul_right, tsum_prEvent_eq_one, one_mul]
 
 end Common.Interactive
