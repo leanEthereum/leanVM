@@ -51,7 +51,7 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+variable {X : Type} {σ : SeedsGen X} {P : VerifierProgram Bool}
 
 /-- The certificate's bound at a doomed boundary, discounted by the proof of work before it. -/
 theorem ind_mul_esc_le {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞}

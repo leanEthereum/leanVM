@@ -38,16 +38,18 @@ final inequality (below) uses.
   entries before it, which is the word extracted from the whole log, every root it absorbs
   being answered before it (`lt_of_rootOf`, `extract_take_eq`, `consume_congr`).
 * `seed_known`: if the seeding of the statement `x` computes the seed `s₀` through the log's
-  answers, the entry that computes it is read as `x`'s seed (`Seeds.inj`): the record
-  `st (root x) …` of `s₀` is among the log's records, and `s₀`'s decoding is `Known`. The
-  seeding's hash entries all come before it (`seed_order`, from `Seeds.refs`).
+  answers, the entry that computes it is read as `x`'s seed (`SeedsGen.inj`): the record
+  `st (rootH x …) …` of `s₀` is among the log's records, and `s₀`'s decoding is `Known`. The
+  seeding's hash entries all come before it (`seed_order`, from `SeedsGen.refs`), and so do the
+  entries answering the roots the statement gives, whose words are therefore the whole log's
+  (`preWords_take`, from `SeedsGen.preRefs`).
 -/
 
 section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
-variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+variable {X : Type} {σ : SeedsGen X} {P : VerifierProgram Bool}
 
 /-! ### Recording decodings -/
 
@@ -61,14 +63,14 @@ theorem setInfo_self (f : (Fin 9 → UInt64) → Option Info) (c : Fin 9 → UIn
     setInfo f c (some i) c = some i := by
   simp [setInfo]
 
-theorem decode_take_succ (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) {j : ℕ} (hj : j <
+theorem decode_take_succ (σ : SeedsGen X) (P : VerifierProgram Bool) (ℓ : Log) {j : ℕ} (hj : j <
     ℓ.length) :
     decode σ P (ℓ.take (j + 1)) = decStep σ P (ℓ.take j) (decode σ P (ℓ.take j)) ℓ[j] := by
   rw [← List.take_append_getElem hj]
   exact decode_append σ P _ ℓ[j]
 
 /-- The records of a log extend the records of every prefix. -/
-theorem kinds_prefix (σ : Seeds X) (P : VerifierProgram Bool) (l r : Log) :
+theorem kinds_prefix (σ : SeedsGen X) (P : VerifierProgram Bool) (l r : Log) :
     (decode σ P l).kinds <+: (decode σ P (l ++ r)).kinds := by
   induction r using List.reverseRecOn with
   | nil => simp
@@ -79,7 +81,7 @@ theorem kinds_prefix (σ : Seeds X) (P : VerifierProgram Bool) (l r : Log) :
     · rw [kinds_decode_append_inr]
       exact ih.trans (List.prefix_append _ _)
 
-theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (j : ℕ)
+theorem kinds_mem_of_take (σ : SeedsGen X) (P : VerifierProgram Bool) (ℓ : Log) (j : ℕ)
     {κ : Shape × KeccakState} (h : κ ∈ (decode σ P (ℓ.take j)).kinds) :
     κ ∈ (decode σ P ℓ).kinds := by
   have := kinds_prefix σ P (ℓ.take j) (ℓ.drop j)
@@ -95,7 +97,7 @@ def HalfOk (s : KeccakState) (inf : Info) : Prop :=
 
 /-- The capacity `c` is the capacity of the output of the permutation entry `m` of `ℓ`, and every
 prefix of `ℓ` past that entry decodes it as `inf`. -/
-def Known (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (c : Fin 9 → UInt64) (inf : Info) :
+def Known (σ : SeedsGen X) (P : VerifierProgram Bool) (ℓ : Log) (c : Fin 9 → UInt64) (inf : Info) :
     Prop :=
   ∃ (m : ℕ) (hm : m < ℓ.length) (s u : KeccakState), ℓ[m] = .inr (s, u) ∧ capOf u = c ∧
     HalfOk s inf ∧ ∀ j, m < j → j ≤ ℓ.length → (decode σ P (ℓ.take j)).info c = some inf
@@ -430,14 +432,14 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
 
 /-! ### The seed -/
 
-/-- **The seeding's hash entries come before its permutation entry.** Every hash answer of the
-seeding is answered by an entry before the `j`-th, the permutation entry of its input. -/
-theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
+/-- **The seeding's hash entries come before its permutation entry.** The entry answering a hash
+step of the seeding comes before the `j`-th, the permutation entry of its input. -/
+theorem seed_entry_lt {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
     (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
-    (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
-    Answered (lookH (ℓ.take j)) (σ.seed x) ds := by
+    (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) {i : ℕ} (hi : i < ds.length)
+    {f : List Digest256 → Bytes} (hfi : (σ.seed x).hs[i]? = some f) {k : ℕ} (hk : k < ℓ.length)
+    (hek : ℓ[k] = .inl (f (ds.take i), ds[i])) : k < j := by
   obtain ⟨hlen, hall⟩ := hans
-  -- the entry answering step `i` comes before `j`
   have key : ∀ n, ∀ i (hi : i < ds.length), ds.length - i ≤ n →
       ∀ f, (σ.seed x).hs[i]? = some f → ∀ k (hk : k < ℓ.length),
         ℓ[k] = .inl (f (ds.take i), ds[i]) → k < j := by
@@ -455,13 +457,37 @@ theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest25
         cases hg
         obtain ⟨k', hk', hek', -⟩ := (lookH_eq_some_iff ℓ _ _).mp hgl
         have hk'j := ih j' hj' (by omega) f' hf'' k' hk' hek'
-        exact lt_trans (lt_of_chunk hf hk hk' hek hek' (List.mem_cons_of_mem _
-          (List.mem_cons_of_mem _ ho)) hc) hk'j
-  refine ⟨hlen, fun i hi ↦ ?_⟩
-  obtain ⟨f, hf', hH⟩ := hall i hi
+        exact lt_trans (lt_of_chunk hf hk hk' hek hek' ho hc) hk'j
+  exact key ds.length i hi (by omega) f hfi k hk hek
+
+/-- The seeding's hash steps are answered by the entries before its permutation entry. -/
+theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
+    (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
+    (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
+    Answered (lookH (ℓ.take j)) (σ.seed x) ds := by
+  refine ⟨hans.1, fun i hi ↦ ?_⟩
+  obtain ⟨f, hf', hH⟩ := hans.2 i hi
   refine ⟨f, hf', ?_⟩
   obtain ⟨k, hk, hek, hn⟩ := (lookH_eq_some_iff ℓ _ _).mp hH
-  exact lookH_take_of_first hk hek hn (key ds.length i hi (by omega) f hf' k hk hek)
+  exact lookH_take_of_first hk hek hn (seed_entry_lt hf hans hj hej hi hf' hk hek)
+
+/-- **The statement's roots are answered before the seeding's permutation entry**: the words
+extracted for them from the entries before it are the words extracted from the log. Each root is
+held by a hash step of the seeding, whose entry comes before the permutation's. -/
+theorem preWords_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
+    (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
+    (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
+    preWords (lookH (ℓ.take j)) (σ.pre x) = preWords (lookH ℓ) (σ.pre x) := by
+  refine List.map_congr_left fun r hr ↦ extract_take_eq hf (fun i hi y hei ↦ ?_) _ _
+  obtain ⟨j', f, hf', o, ho, hc⟩ := σ.preRefs x ds hans.1 r hr
+  have hj' : j' < ds.length := by
+    rw [hans.1]; exact (List.getElem?_eq_some_iff.mp hf').1
+  obtain ⟨g, hg, hgl⟩ := hans.2 j' hj'
+  rw [hf'] at hg
+  cases hg
+  obtain ⟨k', hk', hek', -⟩ := (lookH_eq_some_iff ℓ _ _).mp hgl
+  exact lt_trans (lt_of_chunk hf hi hk' hei hek' ho hc)
+    (seed_entry_lt hf hans hj hej hj' hf' hk' hek')
 
 /-- The seed of a statement, computed through answers in `Option`. -/
 theorem seedRun_option {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ₀ : Seed}
@@ -472,12 +498,13 @@ theorem seedRun_option {H : Bytes → Option Digest256} {F : KeccakState → Opt
   exact ⟨ds, answered_of_hsRun hds, hF⟩
 
 /-- **The seed is decoded.** If the seeding of `x` computes `s₀` through the log's answers and
-its root is a root of the program, the record `st (root x)` of `s₀` is among the log's records
-and `s₀`'s decoding is known. -/
+its root history under them is a root of the program, the record `st` of `s₀` at that history is
+among the log's records and `s₀`'s decoding is known. -/
 theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState}
-    (hs : (σ.seed x).run (lookH ℓ) (lookF ℓ) = some s₀) (hr : RootOk P (σ.root x)) :
-    (Shape.st (σ.root x) (nodeAt P (σ.root x)) none, s₀) ∈ (decode σ P ℓ).kinds ∧
-      Known σ P ℓ (capOf s₀) (σ.root x, .node (nodeAt P (σ.root x))) := by
+    (hs : (σ.seed x).run (lookH ℓ) (lookF ℓ) = some s₀) (hr : Rooted P (σ.rootH x (lookH ℓ))) :
+    (Shape.st (σ.rootH x (lookH ℓ)) (nodeAt P (σ.rootH x (lookH ℓ))) none, s₀) ∈
+        (decode σ P ℓ).kinds ∧
+      Known σ P ℓ (capOf s₀) (σ.rootH x (lookH ℓ), .node (nodeAt P (σ.rootH x (lookH ℓ)))) := by
   obtain ⟨ds, hans, hF⟩ := seedRun_option hs
   obtain ⟨j, hj, hej, -⟩ := (lookF_eq_some_iff ℓ _ s₀).mp hF
   have hans' := seed_order hf hans hj hej
@@ -490,11 +517,13 @@ theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState
     obtain ⟨ds', hans'', hfin⟩ := hex.choose_spec
     rw [σ.inj _ (answersInj_lookH hfj) _ _ _ _ hans'' hans' hfin]
   have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) ((σ.seed x).fin ds) =
-      (.st (σ.root x) (nodeAt P (σ.root x)) none,
-        fun _ ↦ some (σ.root x, .node (nodeAt P (σ.root x)))) := by
+      (.st (σ.rootH x (lookH ℓ)) (nodeAt P (σ.rootH x (lookH ℓ))) none,
+        fun _ ↦ some (σ.rootH x (lookH ℓ), .node (nodeAt P (σ.rootH x (lookH ℓ))))) := by
     unfold stepF
     rw [hroot]
-    simp only [rootStep, hr, ↓reduceIte]
+    simp only [SeedsGen.rootH, preWords_take hf hans hj hej]
+    simp only [rootStep, show Rooted P (σ.root x (preWords (lookH ℓ) (σ.pre x))) from hr,
+      ↓reduceIte]
   have hdec := decode_take_succ σ P ℓ hj
   rw [hej] at hdec
   refine ⟨?_, ?_⟩
@@ -514,10 +543,11 @@ end
 /-!
 ## The final inequality
 
-`final_ineq`: let `C : Cert P` be a doom certificate whose escape bound is below one at every
-history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded verifier
-accepts with every query answered by `ℓ`. If some boundary prefix of the extracted history
-(`extractedFrom`) is doomed, then `1 ≤ pot C.D σ P ℓ`.
+`final_ineqGen`: let `C : Cert P` be a doom certificate whose escape bound is below one at every
+history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded run accepts
+with every query answered by `ℓ`. If some boundary prefix of the run's history is doomed, then
+`1 ≤ pot C.D σ P ℓ`. `final_ineq` is its form for a stock family of seedings and the seeded
+verifier (`verify`, `extractedFrom`).
 
 The run is followed group by group. A *boundary* of the run is the seed or the point right after
 a prover move (a scalar, a commitment, a proof of work). At each boundary `h`, with node `p`, the
@@ -558,7 +588,7 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
+variable {X : Type} {σ : SeedsGen X} {P : VerifierProgram Bool}
 
 /-! ### The sponge in `Option` -/
 
@@ -758,7 +788,7 @@ def Absorbs : VerifierProgram Bool → Prop
 /-- **The sponge at a point of the run.** Its waiting scalars are as the verifier keeps them; its
 state's capacity is known at `(h₀, pos₀)`; consuming the waiting scalars from there, with the
 whole log's words, reaches `(h₁, p₁)`, from which openings reach the run's `(h, p)`. -/
-def SpInv (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (sp : Sponge) (h : List Ev) (p :
+def SpInv (σ : SeedsGen X) (P : VerifierProgram Bool) (ℓ : Log) (sp : Sponge) (h : List Ev) (p :
     VerifierProgram Bool) :
     Prop :=
   ValidPending sp.pending ∧ sp.ground = none ∧ ∃ h₀ pos₀ h₁ p₁, Known σ P ℓ (capOf sp.state) (h₀, pos₀) ∧
@@ -821,7 +851,7 @@ theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ :
 
 /-- What the decoder knows of the state a grind's permutation left at `(h, p)`, its challenge
 waiting: after the openings, at the squeeze that returns that challenge. -/
-def GroundKnown (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : KeccakState)
+def GroundKnown (σ : SeedsGen X) (P : VerifierProgram Bool) (ℓ : Log) (u : KeccakState)
     (h : List Ev) (p : VerifierProgram Bool) : Prop :=
   ∀ h₁ k, settle h p = some (h₁, .sample k) →
     Known σ P ℓ (capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
@@ -1303,31 +1333,50 @@ theorem from_boundary (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
     · obtain ⟨h₀, hh₀, hl, hb₀, hD₀⟩ := hbad
       exact ⟨h₀, hh₀, by have := hpast hD h₀ hh₀ hl hb₀ hD₀; omega, hb₀, hD₀⟩
 
-/-- **The final inequality.** If the seeded verifier of the statement `x`, whose root is a root
-of the program, accepts `π` with every query answered by a log without failure, and some
-boundary prefix of the extracted history past the root is doomed, while the extracted history
-fails `G`, the potential of the log is at least one. The certificate's escape bounds are below one
-at histories without proof of work. -/
-theorem final_ineq (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
+/-- **The final inequality.** If the seeded run of the statement `x`, from its roots and its root
+history under the answers of a log without failure, a root of the program, accepts `π` with every
+query answered by the log, and some boundary prefix of the run's history past the root is doomed,
+while the history fails `G`, the potential of the log is at least one. The certificate's escape
+bounds are below one at histories without proof of work. -/
+theorem final_ineqGen (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
+    (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X} {π : Proof}
+    (hroot : Rooted P (σ.rootH x (lookH ℓ)))
+    (hR : RootsInv (lookH ℓ) (σ.pre x) (σ.rootH x (lookH ℓ)))
+    {seed : KeccakState} {s : VerifierProgramState} {hist : List Ev}
+    (hseed : (σ.seed x).run (lookH ℓ) (lookF ℓ) = some seed)
+    (hx : xrun (lookH ℓ) (lookF ℓ) (nodeAt P (σ.rootH x (lookH ℓ)))
+      ⟨⟨seed, [], none⟩, π, σ.pre x, {}⟩ (σ.rootH x (lookH ℓ)) = some (true, s, hist))
+    (hG : ¬ G hist)
+    (hbad : ∃ h₀, h₀ <+: hist ∧ (σ.rootH x (lookH ℓ)).length ≤ h₀.length ∧ Boundary h₀ ∧
+      C.D h₀) :
+    1 ≤ pot C.D σ P ℓ := by
+  obtain ⟨hkind, hknown⟩ := seed_known (P := P) hf hseed hroot
+  have hS : 1 ≤ termSum C.D σ P ℓ := by
+    refine from_boundary C hf hfit hε1 hG (π.length + 1)
+      ⟨⟨seed, [], none⟩, π, σ.pre x, {}⟩ (σ.rootH x (lookH ℓ))
+      (nodeAt P (σ.rootH x (lookH ℓ)))
+      (Nat.lt_succ_self _) hR hroot.1 (after_nodeAt hroot) hroot.2.1
+      (Or.inl ⟨rfl, ⟨by simp, by simp⟩, ⟨_, _, hknown, rfl⟩, Or.inl ⟨rfl, _, hkind, ?_⟩⟩) hx hbad
+    simp only [term, powF, stGv, one_mul, le_refl]
+  simp only [pot, hf, ↓reduceIte]
+  exact le_min le_rfl hS
+
+/-- **The final inequality, for a stock family of seedings.** If the seeded verifier of the
+statement `x`, whose root is a root of the program, accepts `π` with every query answered by a log
+without failure, and some boundary prefix of the extracted history past the root is doomed, while
+the extracted history fails `G`, the potential of the log is at least one. The certificate's escape
+bounds are below one at histories without proof of work. -/
+theorem final_ineq {σ : Seeds X} (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
     (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X}
     {π : Proof} (hroot : RootOk P (σ.root x))
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hG : ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) (σ.root x) π))
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
       (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ P ℓ := by
+    1 ≤ pot C.D σ.gen P ℓ := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root x) hv
-  obtain ⟨hkind, hknown⟩ := seed_known (P := P) hf hseed hroot
-  have hS : 1 ≤ termSum C.D σ P ℓ := by
-    refine from_boundary C hf hfit hε1 hG (π.length + 1)
-      ⟨⟨seed, [], none⟩, π, [], {}⟩ (σ.root x) (nodeAt P (σ.root x))
-      (Nat.lt_succ_self _) ⟨?_, by simp⟩ hroot.1 (after_nodeAt hroot) hroot.2.1
-      (Or.inl ⟨rfl, ⟨by simp, by simp⟩, ⟨_, _, hknown, rfl⟩, Or.inl ⟨rfl, _, hkind, ?_⟩⟩) hx hbad
-    · show commits (σ.root x) = []
-      exact hroot.2.2.2.1
-    · simp only [term, powF, stGv, one_mul, le_refl]
-  simp only [pot, hf, ↓reduceIte]
-  exact le_min le_rfl hS
+  exact final_ineqGen (σ := σ.gen) C hf hfit hε1 hroot.rooted
+    ⟨hroot.2.2.2.1, fun _ hr ↦ absurd hr List.not_mem_nil⟩ hseed hx hG hbad
 
 end Final
 

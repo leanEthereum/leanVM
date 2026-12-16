@@ -144,7 +144,7 @@ theorem not_isTotalQueryBound_verifierComp_zero (σ₀ : Seed) (P : VerifierProg
 /-- **The step inequality, packaged for the engine**: at a log of `k` entries, a fresh answer to
 either oracle raises the potential by at most `εmax + failStep σ k` in expectation. -/
 theorem pot_logStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G)
-    (σ : Seeds X) {εmax : ℝ≥0∞}
+    (σ : SeedsGen X) {εmax : ℝ≥0∞}
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) :
     LogStepAt (pot C.D σ P) fun k ↦ εmax + failStep σ k :=
   ⟨fun ℓ x _ ↦ (step_ineqH C.D ℓ x).trans (add_le_add le_rfl le_add_self),
@@ -179,11 +179,12 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
       rw [hg, Nat.zero_min, pow_zero, one_mul] at this
       exact this.trans_lt hlt
     rw [← sum_step]
-    refine prEvent_logExperiment_le_of_freshStepAt (pot_logStepAt C σ hε)
-      (pot_nil C.D σ P) A (verifierFam σ P) QA QV hA hV bad ?_
+    refine prEvent_logExperiment_le_of_freshStepAt (pot_logStepAt C σ.gen hε)
+      (pot_nil C.D σ.gen P) A (verifierFam σ P) QA QV hA hV bad ?_
     intro z hz hacc hb
     by_cases hf : Fail σ z.2
-    · simp only [pot, hf, ↓reduceIte, le_refl]
+    · have hf' : Fail σ.gen z.2 := hf
+      simp only [pot, hf', ↓reduceIte, le_refl]
     · have hv := verifyFam_of_mem_support_logExperiment A hz hacc
       obtain ⟨hD, hG⟩ := hbad z.1.1 z.2 hf hv hb
       exact final_ineq C hf hfit hε1 (hroot _) hv hG hD

@@ -71,11 +71,17 @@ In a log without failure, an entry whose output a later input refers to comes be
 
 leanVM's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
 a list of hash steps, each input a function of the answers before it, then one permutation step
-whose input is a function of all of them. The theorem takes a family of seedings (`Seeds`), one
-per statement: the adversary chooses the statement. Every hash answer of a seeding is referred to
-by a later step, at a byte offset among `σ.offs`, or by the permutation input's first four lanes
-(`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`); and the permutation
-input names its statement for answers without collisions (`Seeds.inj`).
+whose input is a function of all of them. The theorem takes a family of seedings, one per
+statement: the adversary chooses the statement. In a stock family (`Seeds`) every hash answer of a
+seeding is referred to by a later step, at a byte offset among `σ.offs`, or by the permutation
+input's first four lanes (`Seeds.refs`); the permutation inputs have zero capacity (`Seeds.cap0`);
+and the permutation input names its statement for answers without collisions (`Seeds.inj`).
+
+The decoder and the potential read a family with statement-given roots (`SeedsGen`): the
+statement may give the roots of commitments that the proof does not carry (`SeedsGen.pre`), each
+held by a hash step of its seeding (`SeedsGen.preRefs`), and the history at which the seed puts
+the program is a function of the words extracted for them (`SeedsGen.rootH`). A stock family is
+one with no such root (`Seeds.gen`).
 -/
 
 section
@@ -391,6 +397,54 @@ def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs where
 
 /-- A stock family of seedings is read by the failure condition as `Seeds.refsOf`. -/
 instance {X : Type} : CoeOut (Seeds X) HashRefs := ⟨Seeds.refsOf⟩
+
+/-- **A family of seedings with statement-given roots**, one per statement `x : X`. Beside the
+seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does not carry,
+each with its height, leaf width and row width, and the history at which the seed puts the program
+is `root x` of the words extracted for those roots, one per root in order (`SeedsGen.rootH`). What
+the failure condition reads of the hash inputs is the family's own (`toHashRefs`): every hash
+answer of a seeding is referred to by a later hash step, at one of its input's offsets, or by the
+first four lanes of the permutation input (`refs`), and every statement-given root by a hash step
+of the seeding, at one of its input's offsets (`preRefs`). A stock family is `Seeds.gen`. -/
+structure SeedsGen (X : Type) extends HashRefs where
+  /-- The seeding of a statement. -/
+  seed : X → Seed
+  /-- The roots the statement gives, each with its height, leaf width and row width. -/
+  pre : X → List (Digest256 × ℕ × ℕ × ℕ)
+  /-- The history at which the seed puts the program, from the words of the statement's roots. -/
+  root : X → List Word → List Ev
+  /-- Every hash answer is referred to later. -/
+  refs : ∀ x (ds : List Digest256), ds.length = (seed x).hs.length → ∀ (i : ℕ) (hi : i < ds.length),
+    laneDigest ((seed x).fin ds) = ds[i] ∨
+      ∃ j f, i < j ∧ (seed x).hs[j]? = some f ∧ ∃ o ∈ offsOf (f (ds.take j)),
+        chunkAt o (f (ds.take j)) = digestBytes ds[i]
+  /-- Every root the statement gives is held by a hash step of its seeding. -/
+  preRefs : ∀ x (ds : List Digest256), ds.length = (seed x).hs.length → ∀ r ∈ pre x,
+    ∃ (j : ℕ) (f : List Digest256 → Bytes), (seed x).hs[j]? = some f ∧
+      ∃ o ∈ offsOf (f (ds.take j)), chunkAt o (f (ds.take j)) = digestBytes r.1
+  /-- The permutation inputs have zero capacity. -/
+  cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
+  /-- The permutation input names the statement, for answers without collisions. -/
+  inj : ∀ H : Bytes → Option Digest256, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
+    Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' → x = x'
+
+/-- A family of seedings is read by the failure condition as its `HashRefs`. -/
+instance {X : Type} : CoeOut (SeedsGen X) HashRefs := ⟨SeedsGen.toHashRefs⟩
+
+/-- **A stock family of seedings as a family with statement-given roots**: no such root, and the
+root history of the family. -/
+def Seeds.gen {X : Type} (σ : Seeds X) : SeedsGen X where
+  toHashRefs := σ.refsOf
+  seed := σ.seed
+  pre _ := []
+  root x _ := σ.root x
+  refs x ds hds i hi := (σ.refs x ds hds i hi).imp id fun ⟨j, f, hij, hf, o, ho, hc⟩ ↦
+    ⟨j, f, hij, hf, o, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ho), hc⟩
+  preRefs _ _ _ _ hr := absurd hr List.not_mem_nil
+  cap0 := σ.cap0
+  inj := σ.inj
+
+@[simp] theorem Seeds.gen_toHashRefs {X : Type} (σ : Seeds X) : σ.gen.toHashRefs = σ.refsOf := rfl
 
 /-! ### Failure -/
 
@@ -996,6 +1050,23 @@ theorem extract_take_eq {R : HashRefs} {ℓ : Log} (hf : ¬ Fail R ℓ) {j : ℕ
   funext p
   show pickLeaf _ w = pickLeaf _ w
   rw [heq p]
+
+/-! ### The statement's roots -/
+
+/-- The words extracted for roots under the answers `H`, one per root. -/
+noncomputable def preWords (H : Bytes → Option Digest256) (pre : List (Digest256 × ℕ × ℕ × ℕ)) :
+    List Word :=
+  pre.map fun r ↦ extract H r.1 r.2.1 r.2.2.1
+
+/-- **The root history of a statement under the answers `H`**: the family's root, of the words
+extracted for the statement's roots. -/
+noncomputable def SeedsGen.rootH {X : Type} (σ : SeedsGen X) (x : X)
+    (H : Bytes → Option Digest256) : List Ev :=
+  σ.root x (preWords H (σ.pre x))
+
+/-- The root history of a stock family is the family's, whatever the answers. -/
+@[simp] theorem Seeds.gen_rootH {X : Type} (σ : Seeds X) (x : X) (H : Bytes → Option Digest256) :
+    σ.gen.rootH x H = σ.root x := rfl
 
 end
 

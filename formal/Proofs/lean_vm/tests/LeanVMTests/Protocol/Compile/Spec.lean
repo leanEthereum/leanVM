@@ -359,19 +359,19 @@ example (ℓ : Log) (s : KeccakState) :
 
 example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
-    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
-      pot D σ P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
+    (∑ u, pot D σ.gen P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
+      pot D σ.gen P ℓ + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) {εmax : ℝ≥0∞}
     (hε : ∀ h, 2⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (ℓ : Log) (t : KeccakState)
     (ht : lookF ℓ t = none) :
-    (∑ u, pot C.D σ P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
-      pot C.D σ P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
+    (∑ u, pot C.D σ.gen P (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
+      pot C.D σ.gen P ℓ + (εmax + ((4 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256) :=
   step_ineqF C hε ℓ t ht
 
-example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ P [] = 0 :=
-  pot_nil C.D σ P
+example {X : Type} {P : VerifierProgram Bool} (C : Cert P) (σ : Seeds X) : pot C.D σ.gen P [] = 0 :=
+  pot_nil C.D σ.gen P
 
 example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ)
     (hfit : RowsFit P)
@@ -379,7 +379,7 @@ example {X : Type} {P : VerifierProgram Bool} (C : Cert P) {σ : Seeds X} {ℓ :
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
       (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ P ℓ :=
+    1 ≤ pot C.D σ.gen P ℓ :=
   final_ineq C hf hfit hε1 hroot hv id hbad
 
 example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
