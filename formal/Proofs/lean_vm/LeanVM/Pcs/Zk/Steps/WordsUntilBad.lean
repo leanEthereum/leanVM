@@ -296,6 +296,210 @@ theorem heard_runTrace {α : Type} (c : Rpm.Free (Move Unit) Move.Answer α)
 
 end Env
 
+/-! ## Two runs within a bad event of the first -/
+
+/-- **Two computations agree until `bad`**: followed by any computation, they give every event
+probabilities within the probability of `bad` in the first, both ways. -/
+def UntilBad {γ : Type} (x x' : ProbComp γ) (bad : γ → Prop) : Prop :=
+  ∀ {β : Type} (post : γ → ProbComp β) (p : β → Prop),
+    Pr{let b ← x >>= post}[p b] ≤ Pr{let b ← x' >>= post}[p b] + Pr{let r ← x}[bad r] ∧
+      Pr{let b ← x' >>= post}[p b] ≤ Pr{let b ← x >>= post}[p b] + Pr{let r ← x}[bad r]
+
+theorem UntilBad.refl {γ : Type} (x : ProbComp γ) (bad : γ → Prop) : UntilBad x x bad :=
+  fun _ _ ↦ ⟨le_self_add, le_self_add⟩
+
+/-- Computations agree until an event that the first always meets. -/
+theorem UntilBad.of_bad {γ : Type} {x : ProbComp γ} (x' : ProbComp γ) {bad : γ → Prop}
+    (h : ∀ r ∈ support x, bad r) : UntilBad x x' bad := fun post p ↦ by
+  rw [prEvent_eq_one_of_forall_mem_support x bad h]
+  exact ⟨(prEvent_le_one _).trans le_add_self, (prEvent_le_one _).trans le_add_self⟩
+
+/-- Agreement until bad after a common draw, from agreement after each of its values. -/
+theorem UntilBad.bind {α γ : Type} (mx : ProbComp α) {f g : α → ProbComp γ} {bad : γ → Prop}
+    (h : ∀ a ∈ support mx, UntilBad (f a) (g a) bad) : UntilBad (mx >>= f) (mx >>= g) bad := by
+  intro β post p
+  simp only [bind_assoc]
+  exact ⟨prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad fun a ha ↦ (h a ha post p).1,
+    prEvent_bind_le_add_of_forall_le_of_support mx _ _ _ p p bad fun a ha ↦ (h a ha post p).2⟩
+
+/-- Agreement until bad before a common continuation that keeps the bad event. -/
+theorem UntilBad.bind_right {γ δ : Type} {x x' : ProbComp γ} {bad : γ → Prop}
+    (h : UntilBad x x' bad) (k : γ → ProbComp δ) {bad' : δ → Prop}
+    (hk : ∀ r ∈ support x, bad r → ∀ y ∈ support (k r), bad' y) :
+    UntilBad (x >>= k) (x' >>= k) bad' := by
+  intro β post p
+  have hb : Pr{let r ← x}[bad r] ≤ Pr{let y ← x >>= k}[bad' y] :=
+    prEvent_le_prEvent_bind_of_support x k bad bad' fun r hr hbad ↦
+      prEvent_eq_one_of_forall_mem_support _ _ (hk r hr hbad)
+  obtain ⟨h1, h2⟩ := h (fun r ↦ k r >>= post) p
+  rw [bind_assoc, bind_assoc]
+  exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
+
+/-- **Adaptive lifting until bad, both ways** (`Common.Interactive.adaptive_equiv_untilBad`).
+Strategies whose cuts at the first bad history are fixed-answer equivalent, run in an environment
+whose state holds the transcript of the run (`heardOf`), agree until the transcript turns bad. -/
+theorem untilBad_engine {Ω Q σ : Type} {A : Q → Type} (μ : ProbComp Ω)
+    (P P' : Ω → Rpm.Free Q A Unit) (bad : Rpm.Free.Transcript Q A → Prop)
+    (h : FixedAnswerEquiv μ (fun ρ ↦ (P ρ).trim bad) μ (fun ρ ↦ (P' ρ).trim bad))
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) (heardOf : σ → Rpm.Free.Transcript Q A)
+    (hheard : ∀ c : Rpm.Free Q A Unit, ∀ y ∈ support (c.runTrace env s),
+      heardOf (Trace.finalState s y.1) = Trace.transcript y.1) :
+    UntilBad (μ >>= fun ρ ↦ ((P ρ).interp env).run s) (μ >>= fun ρ ↦ ((P' ρ).interp env).run s)
+      fun z ↦ EverBad bad (heardOf z.2) := by
+  intro β post p
+  have hbad : Pr{let ρ ← μ; let y ← (P ρ).runTrace env s}[EverBad bad (Trace.transcript y.1)] =
+      Pr{let z ← μ >>= fun ρ ↦ ((P ρ).interp env).run s}[EverBad bad (heardOf z.2)] := by
+    simp only [Rpm.Free.interp_run_eq_map_runTrace, map_bind, Functor.map_map]
+    exact prEvent_bind_congr_of_support μ _ _ fun ρ _ ↦
+      prEvent_congr_of_support _ _ _ fun y hy ↦ by rw [hheard (P ρ) y hy]
+  have h1 := Common.Interactive.adaptive_equiv_untilBad bad h env s post p
+  have h2 := Common.Interactive.adaptive_equiv_untilBad bad h.symm env s post p
+  rw [← Common.Interactive.prEvent_everBad_eq bad h env s, hbad] at h1
+  rw [hbad] at h2
+  simp only [bind_assoc, map_bind] at h1 h2 ⊢
+  exact ⟨h1, h2⟩
+
+/-! ## The opening in the random-oracle run -/
+
+theorem romRun_run_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) (s : RomState) :
+    (romRun (f <$> x)).run s = (fun r ↦ (f r.1, r.2)) <$> (romRun x).run s := by
+  rw [romRun_map, StateT.run_map]
+
+/-- The driver's first state in an opening: the verifier's program on the three claims, the
+sponge on the seed, the lazy tree of level `0`, no byte and no move. -/
+def startDriver (shape : Shape) (levels : List Level) (first : Level) (commitment : Commitment)
+    (claim : PcsClaim shape.n) (firstLevels : Array (Array Digest256))
+    (oodPoints : List E × List E) (seed : KeccakState) : LazyDriver (List (List E)) :=
+  ⟨verifyWhir levels (inputClaims commitment claim oodPoints), ⟨seed, [], none⟩,
+    [(⟨first.logDomain, fun _ ↦ [], firstLevels⟩, shape.lanes)], [], [], [], false, false, false⟩
+
+/-- **The end of a Merkle-lazy opening**: the verifier's program run on the proof of the driver's
+last state; the proof if it ends with a nonzero pad weight at every code switch. -/
+def proveEnd (shape : Shape) (levels : List Level) (first : Level) (commitment : Commitment)
+    (claim : PcsClaim shape.n) (oodPoints : List E × List E) (seed : KeccakState)
+    (driver : LazyDriver (List (List E))) : OracleComp LSpec (Option Proof) :=
+  match driver.proof with
+  | none => pure none
+  | some proof => do
+    match ← pcsRunWithHash lazyOps.hash lazyOps.perm
+        (verifyWhir levels (inputClaims commitment claim oodPoints))
+        ⟨⟨seed, [], none⟩, proof, [(commitment.root, first.logDomain, shape.lanes, shape.lanes)],
+          {}⟩ with
+    | some (betas, _) => pure (if betas.all (·.any (· ≠ 0)) then some proof else none)
+    | none => pure none
+
+/-- **The Merkle-lazy opening in the random-oracle run**, the coins drawn in it: the out-of-domain
+points and the seed, the prover's coins, its strategy (`iopStrategy`) in the environment `iopEnv`
+from the first state, and the verifier's run (`proveEnd`). -/
+theorem romRun_lazyProve (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (firstLevels : Array (Array Digest256)) (usedWords : List E × List E → Vector K (2 ^ shape.n))
+    {first : Level} {rest : List Level}
+    (hlevels : ladder shape.n shape.logInvRate = some (first :: rest)) (s : RomState) :
+    (romRun (lazyProve lazyOps shape commitment claim firstLevels none usedWords)).run s =
+      (romRun (oodPointsWith lazyOps.perm shape commitment.root)).run s >>= fun o ↦
+        (romRun (claimSeedWith lazyOps.perm shape commitment claim)).run o.2 >>= fun sd ↦
+          ((proverCoins shape).toProbComp >>= fun coins ↦
+            ((iopStrategy shape (first :: rest) first commitment claim o.1 (usedWords o.1)
+              coins).interp (iopEnv proverFuel (expectedOpening (first :: rest)))).run
+              (startDriver shape (first :: rest) first commitment claim firstLevels o.1 sd.1,
+                sd.2)) >>= fun z ↦
+            (fun r ↦ ((r.1, (⟨o.1, z.2.1.heard⟩ : ProveView)), r.2)) <$>
+              (romRun (proveEnd shape (first :: rest) first commitment claim o.1 sd.1
+                z.2.1)).run z.2.2 := by
+  unfold lazyProve
+  simp only [Option.mapM_none, pure_bind, hlevels, romRun_bind, StateT.run_bind, bind_assoc]
+  refine bind_congr fun o ↦ bind_congr fun sd ↦ ?_
+  simp only [romRun_liftCoins, bind_map_left, romRun_note, StateT.run_pure, pure_bind,
+    romRun_moves]
+  refine bind_congr fun coins ↦ bind_congr fun z ↦ ?_
+  refine Eq.trans ?_
+    (romRun_run_map (fun proof ↦ (proof, (⟨o.1, z.2.1.heard⟩ : ProveView))) _ _)
+  refine congrArg (fun x ↦ (romRun x).run z.2.2) ?_
+  unfold proveEnd
+  rcases z.2.1.proof with _ | proof
+  · exact (map_pure _ _).symm
+  · rw [map_bind]
+    refine bind_congr fun r ↦ ?_
+    rcases r with _ | ⟨betas, _⟩ <;> exact (map_pure _ _).symm
+
+/-! ## The words' step -/
+
+/-- **The hypothesis of the words' step**: the statement of `fixedAnswer_equiv`. -/
+def WordsEquiv : Prop :=
+  ∀ {shape : Shape}, shape.Valid → ∀ {first : Level} {rest : List Level},
+    ladder shape.n shape.logInvRate = some (first :: rest) →
+    ∀ (commitment : Commitment) (claim : PcsClaim shape.n) (oodPoints : List E × List E),
+      oodPoints.1.length = shape.n ∧ oodPoints.2.length = shape.n →
+      ∀ words words' : Vector K (2 ^ shape.n),
+        leakage shape claim.point oodPoints words = leakage shape claim.point oodPoints words' →
+        FixedAnswerEquiv (proverCoins shape).toProbComp
+          (fun coins ↦ (iopStrategy shape (first :: rest) first commitment claim oodPoints words
+            coins).trim (BadHistory (first :: rest)))
+          (proverCoins shape).toProbComp
+          (fun coins ↦ (iopStrategy shape (first :: rest) first commitment claim oodPoints words'
+            coins).trim (BadHistory (first :: rest)))
+
+/-- **The Merkle-lazy opening on the words `pick` gives**, the coins drawn in it, in the
+random-oracle run from a state. -/
+noncomputable def openRun (pick : Picker) (shape : Shape) (words : Vector K (2 ^ shape.n))
+    (commitment : Commitment) (claim : PcsClaim shape.n) (firstLevels : Array (Array Digest256))
+    (s : RomState) : ProbComp ((Option Proof × ProveView) × RomState) :=
+  (romRun (lazyProve lazyOps shape commitment claim firstLevels none
+    (pick shape words commitment claim))).run s
+
+/-- **The bad event of the words' step on the view of an opening**: the words do not take the
+commitment's values at the recomputed out-of-domain points, or the history of the prover's moves
+turns bad. -/
+def ViewBad (shape : Shape) (words : Vector K (2 ^ shape.n)) (commitment : Commitment)
+    (view : ProveView) : Prop :=
+  decide ((multilinearEval (words.toList.map ofK) view.oodPoints.1,
+      multilinearEval (words.toList.map ofK) view.oodPoints.2) = commitment.oodValues) = false ∨
+    EverBad (BadHistory ((ladder shape.n shape.logInvRate).getD [])) view.heard
+
+/-- **The openings on the distinguisher's words and on the simulator's agree until bad**, at a
+valid shape and a claim of the words' value. -/
+theorem openRun_untilBad (hequiv : WordsEquiv) {shape : Shape} (hvalid : shape.Valid)
+    (words : Vector K (2 ^ shape.n)) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (hvalue : claim.value = multilinearEval (words.toList.map ofK) claim.point.toList)
+    (firstLevels : Array (Array Digest256)) (s : RomState) :
+    UntilBad (openRun realPick shape words commitment claim firstLevels s)
+      (openRun fakePick shape words commitment claim firstLevels s)
+      fun r ↦ ViewBad shape words commitment r.1.2 := by
+  sorry
+
+/-- **The Merkle-lazy worlds on the distinguisher's words and on the simulator's agree until
+`TrimBad`.** -/
+theorem lazyWorld_untilBad (hequiv : WordsEquiv) (distinguisher : ZeroKnowledgeDistinguisher) :
+    UntilBad (lazyWorld true realPick distinguisher) (lazyWorld true fakePick distinguisher)
+      fun r ↦ TrimBad r.2 := by
+  sorry
+
+/-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**, from
+the fixed-answer equivalence of the prover's strategies cut at the first bad history. -/
+theorem words_untilBad_of (hequiv : WordsEquiv) (distinguisher : ZeroKnowledgeDistinguisher) :
+    Pr{let b ← hybrid2' realPick distinguisher}[b = true] ≤
+        Pr{let b ← hybrid2' fakePick distinguisher}[b = true] +
+          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] ∧
+      Pr{let b ← hybrid2' fakePick distinguisher}[b = true] ≤
+        Pr{let b ← hybrid2' realPick distinguisher}[b = true] +
+          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] := by
+  have h := lazyWorld_untilBad hequiv distinguisher (fun r ↦ pure r.1) (· = true)
+  simpa only [hybrid2', bind_pure_comp] using h
+
+/-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**
+(`words_untilBad`). -/
+theorem words_untilBad_proved (distinguisher : ZeroKnowledgeDistinguisher) :
+    Pr{let b ← hybrid2' realPick distinguisher}[b = true] ≤
+        Pr{let b ← hybrid2' fakePick distinguisher}[b = true] +
+          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] ∧
+      Pr{let b ← hybrid2' fakePick distinguisher}[b = true] ≤
+        Pr{let b ← hybrid2' realPick distinguisher}[b = true] +
+          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] :=
+  words_untilBad_of
+    (fun hvalid _ _ hlevels commitment claim oodPoints hood words words' hleak ↦
+      fixedAnswer_equiv hvalid hlevels commitment claim oodPoints hood words words' hleak)
+    distinguisher
+
 end LeanPcs.Zk
 
 end
