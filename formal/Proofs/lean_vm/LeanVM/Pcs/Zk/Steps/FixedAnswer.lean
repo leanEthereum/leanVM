@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Steps.Shift
 public import LeanVM.Pcs.Zk.Steps.Follows
+public import LeanVM.Pcs.Zk.Steps.Padding
 public import LeanVM.Pcs.Zk.Coins
 import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
