@@ -628,12 +628,6 @@ if wants statement; then
     done
     hypothesis rejected $arch NewHyps iv
     hypothesis rejected $arch NewHyps publicInput
-    # No proof reads the apartness of the state from the two digests, on either architecture, so the
-    # proofs check without it: `transcript_new` reads both digests into its frame before its first
-    # write to the state, which it copies from the frame last. The hypotheses are the contract of
-    # `transcript_new` in `rustc/transcript.rs`, which a compiler may rely on.
-    hypothesis proved $arch NewHyps apartIv
-    hypothesis proved $arch NewHyps apartPublicInput
     hypothesis rejected $arch ObserveHyps holds
     hypothesis rejected $arch ObserveHyps noGround
     hypothesis rejected $arch ObserveHyps scalar

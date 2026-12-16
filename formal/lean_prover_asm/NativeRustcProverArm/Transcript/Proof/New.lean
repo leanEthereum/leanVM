@@ -388,7 +388,7 @@ private theorem newPre_of_hyps {iv publicInput : Digest256} {m : MachineData}
       Mapped m.dmem a digestSize := fun i hi => by
     rw [hb i (by rw [length_digestBytes]; exact hi)]
     rfl
-  obtain ⟨hcall, ⟨hfs, hfsw, hfsS, hfsR⟩, ⟨hivB, hivW, hivS⟩, ⟨hpiB, hpiW, hpiS⟩, -, -⟩ := h
+  obtain ⟨hcall, ⟨hfs, hfsw, hfsS, hfsR⟩, ⟨hivB, hivW, hivS⟩, ⟨hpiB, hpiW, hpiS⟩⟩ := h
   rw [length_digestBytes] at hivW hivS hpiW hpiS
   rw [hrc] at hfsR
   exact ⟨hcall.stackOk, rcAt_of_callHyps hcall, hfs, hfsw, hmap hivB, hivW, hmap hpiB, hpiW, hfsS,
@@ -401,8 +401,6 @@ private theorem newHyps_confine {iv publicInput : Digest256} {m : MachineData}
   state := writableBuf_confine h.state (by simp)
   iv := readOnlyBuf_confine h.iv (length_digestBytes iv) (by simp)
   publicInput := readOnlyBuf_confine h.publicInput (length_digestBytes publicInput) (by simp)
-  apartIv := h.apartIv
-  apartPublicInput := h.apartPublicInput
 
 /-- `transcript_new` returns from an entry state of a call with the state seeded. -/
 private theorem new_runs {kNew kKeccakF kMemcpy : Nat} (hNew : Placed New.code kNew)

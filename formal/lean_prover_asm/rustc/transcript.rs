@@ -44,11 +44,11 @@ pub unsafe extern "C" fn transcript_keccak_f(a: *mut [u64; 25]) {
 ///
 /// # Safety
 /// `fs` is non-null, aligned and writable over a `State`. `iv` and `public_input` are non-null, aligned and readable
-/// over four words each. The three do not wrap the address space, and `fs` is apart from the other two and from the
-/// callee's stack.
+/// over four words each, and either may overlap `fs`: both are read before `fs` is written. The three do not wrap the
+/// address space, and `fs` is apart from the callee's stack.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn transcript_new(fs: *mut State, iv: *const [u64; 4], public_input: *const [u64; 4]) {
-    // SAFETY: the caller supplies `iv` and `public_input` readable, and `fs` writable and apart from both.
+    // SAFETY: the caller supplies `iv` and `public_input` readable and `fs` writable, and both are read first.
     unsafe { fs.write(State::new(*iv, *public_input)) }
 }
 

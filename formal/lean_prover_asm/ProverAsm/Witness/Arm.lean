@@ -236,8 +236,7 @@ theorem new_hypotheses_hold_together :
   exact ⟨_, _, _, hNew, hKeccakF, hMemcpy, ivV, inputV, sn,
     callHyps sn rfl rfl rfl _ (by simp) _ (Nat.le_refl _), stateBuf sn rfl rfl _ (Nat.le_refl _),
     readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [length_digestBytes]; decide),
-    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [length_digestBytes]; decide),
-    by unfold Apart; decide, by unfold Apart; decide⟩
+    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [length_digestBytes]; decide)⟩
 
 /-- **The hypotheses of `ObserveCorrect` and `ObserveConfined` hold together.** On `host` the
 programs of `transcript_observe` are placed, and an entry state meets `ObserveHyps`. -/
