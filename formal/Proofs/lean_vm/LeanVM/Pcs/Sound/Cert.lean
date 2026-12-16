@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Extractor
-public import LeanVM.Pcs.Sound.GhostMoves
+public import LeanVM.Pcs.Sound.GhostCmp
 public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
@@ -21,8 +21,6 @@ The specification of the ghost program of an opening (`pcsProgramI`), and its ce
 * `pcsCert : CertG (pcsProgramI shape) (StaticG shape)` and `pcsCert_bound`: every group's escape,
   after the grind before it, is at most `pcsTau = 7/2^131`.
 -/
-
-set_option warningAsError false -- TODO(WP-S): remove with the last `sorry`
 
 namespace LeanPcs
 
@@ -137,6 +135,53 @@ noncomputable def rootReadsSpec (hv : shape.Valid) :
 
 /-! ## The verifier's run -/
 
+/-- **A claim's table against a tuple of level `0`** is the multilinear extension of the tuple's
+main cells at the claim's point. -/
+theorem tclaimW_claimTable {level : Level} {n : ℕ} (haux : level.auxLen = 0)
+    (hvars : level.mainVars + level.fold = n) {point : List E} (hpoint : point.length = n)
+    (U : (Fin level.fold → Bool) → E[X]) :
+    tclaimW level.logLaneLen (claimTable level n point) U =
+      multilinearEval (mainCells level U) point := by
+  rw [claimTable_eq, tclaimW_weightTable,
+    Complete.multilinearEval_eq_sum n _ point (by rw [length_mainCells, hvars]) hpoint, haux,
+    Nat.add_zero, ← pow_add, hvars]
+  refine Finset.sum_congr rfl fun t ht ↦ ?_
+  have ht' := Finset.mem_range.mp ht
+  rw [ite_eq_left ht', Complete.getD_eqKernel point t (by rw [hpoint]; exact ht'), hpoint,
+    mul_comm, mainCells, getD_map_range _ (by rw [hvars]; exact ht')]
+  rfl
+
+/-- **The list of level `0` on tuples**: a tuple that agrees with the lane oracle of commitment
+`0` on at least `A` columns of the code's domain has its main cells in the list of the word. -/
+theorem mainCells_mem_list0 (hv : shape.Valid) (h64 : (pcsCodes shape 0).cert.logN ≤ 64)
+    (W₀ : Word) {U : (Fin (level₀ shape).fold → Bool) → E[X]}
+    (hU : DegLE (pcsCodes shape 0).D U)
+    (hag : (pcsCodes shape 0).A ≤ (agreeT (cdom (pcsCodes shape 0) h64) U
+      (rowsOf (level₀ shape).fold (orc shape 0 (level₀ shape)
+        [((level₀ shape).logDomain, shape.lanes, W₀)]))).card) :
+    mainCells (level₀ shape) U ∈
+      list0 (level₀ shape) (pcsCodes shape 0).A (pcsCodes shape 0).D W₀ := by
+  have hN : (pcsCodes shape 0).cert.logN = (level₀ shape).logDomain :=
+    (level_facts hv (length_pos hv)).2.1
+  have hdom : (level₀ shape).logDomain ≤ 64 := hN ▸ h64
+  have hn : (pcsCodes shape 0).n = 2 ^ (level₀ shape).logDomain := by
+    rw [← hN]
+    rfl
+  rw [list0_eq hdom]
+  refine Finset.mem_image_of_mem _ ((mem_tlist _ _ _ _ _).mpr ⟨hU, hag.trans ?_⟩)
+  refine Finset.card_le_card_of_injOn (Fin.cast hn) (fun x hx ↦ ?_)
+    fun x _ y _ hxy ↦ Fin.cast_injective hn hxy
+  simp only [Finset.mem_coe, mem_agreeT] at hx ⊢
+  intro r
+  have hw : wordOf [((level₀ shape).logDomain, shape.lanes, W₀)] 0 = W₀ := wordOf_eq rfl
+  have hq : wordQ (level₀ shape) W₀ r (Fin.cast hn x) =
+      rowsOf (level₀ shape).fold (orc shape 0 (level₀ shape)
+        [((level₀ shape).logDomain, shape.lanes, W₀)]) r x := by
+    simp only [wordQ, rowsOf, orc, lanesAt, hw, ↓reduceIte, Fin.val_cast]
+    rw [← ofK_zero, List.getD_map]
+  rw [hq, ← hx r]
+  rfl
+
 /-- **The doom of level `0` after the statement**: unless the static condition holds, every
 member of level `0`'s list violates one of the three claims. It is the extractor's `Static` read
 on tuples: the members of `list0` are the main cells of the tuples of `tlist`, and the table of a
@@ -148,7 +193,32 @@ theorem lvlPre_of_root (hv : shape.Valid) (r : List E × List E × List E × E �
       (fun j : Fin (claimsOf r value₂).length ↦
         claimTable (level₀ shape) shape.n (claimsOf r value₂)[j].1)
       (fun j ↦ (claimsOf r value₂)[j].2) (commits h) := by
-  sorry -- TODO(WP-S): see the report
+  obtain ⟨W₀, hW, h1, h2, h3, rfl⟩ := hr
+  have hf := (pcsLevels_facts hv).2.first (level₀ shape) (head_levels hv)
+  have hlen := length_rootHistory shape (level₀ shape) W₀ r.1 r.2.1 r.2.2.1 r.2.2.2.1 r.2.2.2.2
+    value₂ h1 h2 h3
+  rw [commits_rootHistory]
+  refine ⟨fun U hU hag ↦ ?_, ⟨W₀, rfl, hW⟩, rfl⟩
+  by_contra hno
+  rw [not_exists] at hno
+  refine hS ⟨hlen.ge, fun W₀' commitment claim o₀ o₁ _ ho₀ ho₁ heq ↦ ?_⟩
+  rw [List.take_of_length_le hlen.le] at heq
+  obtain ⟨rfl, hp, rfl, rfl, hv0, hv1, hv2⟩ := rootHistory_inj
+    (h1.trans (by simp)) (h2.trans ho₀.symm) (h3.trans ho₁.symm) heq
+  have hc : ∀ {point : List E}, point.length = shape.n →
+      tclaimW (level₀ shape).logLaneLen (claimTable (level₀ shape) shape.n point) U =
+        multilinearEval (mainCells (level₀ shape) U) point := fun hpoint ↦
+    tclaimW_claimTable hf.2.2.2.1 hf.2.2.2.2 hpoint U
+  have e0 := not_not.mp (hno (⟨0, by decide⟩ : Fin 3))
+  have e1 := not_not.mp (hno (⟨1, by decide⟩ : Fin 3))
+  have e2 := not_not.mp (hno (⟨2, by decide⟩ : Fin 3))
+  refine ⟨mainCells (level₀ shape) U, mainCells_mem_list0 hv h64 W₀ hU hag, ?_, ?_, ?_⟩
+  · rw [← hp, ← hv0, ← hc h1]
+    exact e0
+  · rw [← hv1, ← hc h2]
+    exact e1
+  · rw [← hv2, ← hc h3]
+    exact e2
 
 open Classical in
 variable (shape) in
@@ -205,8 +275,8 @@ noncomputable def pcsSpecOn (hv : shape.Valid) :
 
 /-- The ghost program of a valid shape is the ghost on its levels. -/
 theorem pcsProgramI_eq (hv : shape.Valid) :
-    pcsProgramOn shape (pcsLevels shape) = pcsProgramI shape := by
-  rw [pcsProgramI, (pcsLevels_facts hv).1]
+    pcsProgramOn shape (pcsLevels shape) = pcsProgramI shape :=
+  (pcsProgramI_eq_on hv).symm
 
 variable (shape) in
 /-- **The specification of the ghost program of a valid shape** from the empty history. -/
@@ -296,13 +366,16 @@ theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) :=
 commitment declares. -/
 theorem pcsCmp_fits (hv : shape.Valid) :
     Rom.Completion.Fits (pcsCmp shape (pcsLevels shape)) (pcsProgramI shape) := by
-  sorry -- TODO(WP-S): the base case's completion appends three words to the `3 · 2^ℓ` it keeps
+  intro h i ps k _ ha c hc q _ leaf hl
+  rw [← pcsProgramI_eq hv] at ha
+  exact pcsCmp_length shape (pcsLevels shape) (level₀ shape) (head_levels hv)
+    (by have := (pcsLevels_facts hv).2.three_le_length; omega) ha hc q leaf hl
 
 /-- **leanPCS's completion does not read the committed words**: it is the same after a history
 and after its skeleton. -/
 theorem pcsCmp_skeletal (levels : List Level) :
-    Rom.Completion.Skeletal (pcsCmp shape levels) := by
-  sorry -- TODO(WP-S): `rootClaims` reads scalars, `completionAt` matches a commitment's kind only
+    Rom.Completion.Skeletal (pcsCmp shape levels) :=
+  fun h _ _ ↦ by rw [pcsCmp_skel]
 
 end
 end LeanPcs
