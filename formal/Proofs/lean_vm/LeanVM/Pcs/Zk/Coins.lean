@@ -806,6 +806,95 @@ theorem sampleProveRandomness_uniformOn (shape : Shape) :
     (by rintro ⟨⟨level, next⟩, i⟩ _; exact switchStep_uniformOn level next _)
   exact h
 
+/-! ## `commit`'s sampler -/
+
+/-- **`commit`'s coins are uniform** on the well-formed randomness. -/
+theorem sampleCommitRandomness_uniformOn (shape : Shape) :
+    (sampleCommitRandomness shape).UniformOn {r | CommitWellFormed shape r} := by
+  unfold sampleCommitRandomness CommitWellFormed
+  generalize ladder shape.n shape.logInvRate = L
+  rcases L with _ | _ | ⟨first, rest⟩
+  · exact Rpm.uniformOn_pure (⟨[], []⟩ : Prover.LaneRandomness K)
+  · exact Rpm.uniformOn_pure (⟨[], []⟩ : Prover.LaneRandomness K)
+  · exact sampleLaneRandomness_uniformOn first uniformWord_uniformOn
+
+theorem CommitWellFormed.add {shape : Shape} {r r' : Prover.LaneRandomness K}
+    (h : CommitWellFormed shape r) (h' : CommitWellFormed shape r') :
+    CommitWellFormed shape (r.add r') := by
+  unfold CommitWellFormed at *
+  generalize ladder shape.n shape.logInvRate = L at *
+  rcases L with _ | _ | ⟨first, rest⟩
+  all_goals first | exact h.add h' | (subst h h'; rfl)
+
+theorem CommitWellFormed.add_right_cancel {shape : Shape} {r r' η : Prover.LaneRandomness K}
+    (h : CommitWellFormed shape r) (h' : CommitWellFormed shape r')
+    (hη : CommitWellFormed shape η) (e : r.add η = r'.add η) : r = r' := by
+  unfold CommitWellFormed at *
+  generalize ladder shape.n shape.logInvRate = L at *
+  rcases L with _ | _ | ⟨first, rest⟩
+  all_goals first | exact Prover.LaneRandomness.add_right_cancel h h' hη e | exact h.trans h'.symm
+
+/-- **Translation invariance of `commit`'s coins.** -/
+theorem sampleCommitRandomness_add (shape : Shape) {η : Prover.LaneRandomness K}
+    (hη : CommitWellFormed shape η) :
+    ((fun r ↦ r.add η) <$> sampleCommitRandomness shape).SameLaw
+      (sampleCommitRandomness shape) := by
+  have hu := sampleCommitRandomness_uniformOn shape
+  exact Rpm.Coins.SameLaw.of_uniformOn (Rpm.uniformOn_map_self hu
+    (fun r hr ↦ hr.add hη)
+    (fun r hr r' hr' e ↦ CommitWellFormed.add_right_cancel hr hr' hη e)) hu
+
+/-! ## `prove`'s sampler -/
+
+theorem forall₂_zipWith {α ι : Type} {R : α → ι → Prop} {f : α → α → α}
+    (hf : ∀ a b x, R a x → R b x → R (f a b) x) {as bs : List α} {l : List ι}
+    (h : List.Forall₂ R as l) (h' : List.Forall₂ R bs l) : List.Forall₂ R (List.zipWith f as bs) l := by
+  induction h generalizing bs with
+  | nil => cases h'; exact .nil
+  | cons ha _ ih =>
+    cases h' with
+    | cons hb hbs => exact .cons (hf _ _ _ ha hb) (ih hbs)
+
+theorem forall₂_zipWith_cancel {α ι : Type} {R : α → ι → Prop} {f : α → α → α}
+    (hf : ∀ a b c x, R a x → R b x → R c x → f a c = f b c → a = b) {as bs cs : List α}
+    {l : List ι} (h : List.Forall₂ R as l) (h' : List.Forall₂ R bs l) (h'' : List.Forall₂ R cs l)
+    (e : List.zipWith f as cs = List.zipWith f bs cs) : as = bs := by
+  induction h generalizing bs cs with
+  | nil => cases h'; rfl
+  | cons ha _ ih =>
+    cases h' with
+    | cons hb hbs =>
+      cases h'' with
+      | cons hc hcs =>
+        simp only [List.zipWith_cons_cons, List.cons.injEq] at e
+        rw [hf _ _ _ _ ha hb hc e.1, ih hbs hcs e.2]
+
+theorem ProveWellFormed.add {shape : Shape} {rs rs' : List Prover.SwitchRandomness}
+    (h : ProveWellFormed shape rs) (h' : ProveWellFormed shape rs') :
+    ProveWellFormed shape (Prover.SwitchRandomness.addList rs rs') :=
+  forall₂_zipWith (fun _ _ _ ha hb ↦ ha.add hb) h h'
+
+theorem ProveWellFormed.add_right_cancel {shape : Shape} {rs rs' η : List Prover.SwitchRandomness}
+    (h : ProveWellFormed shape rs) (h' : ProveWellFormed shape rs')
+    (hη : ProveWellFormed shape η)
+    (e : Prover.SwitchRandomness.addList rs η = Prover.SwitchRandomness.addList rs' η) :
+    rs = rs' := by
+  unfold ProveWellFormed at h h' hη
+  exact forall₂_zipWith_cancel (R := fun r (x : (Level × Level) × Nat) ↦ r.WellFormed x.1.1 x.1.2
+      (x.2 + 2 = ((ladder shape.n shape.logInvRate).getD []).length))
+    (f := Prover.SwitchRandomness.add)
+    (fun _ _ _ _ ha hb hc e ↦ Prover.SwitchRandomness.add_right_cancel ha hb hc e) h h' hη e
+
+/-- **Translation invariance of `prove`'s coins.** -/
+theorem sampleProveRandomness_add (shape : Shape) {η : List Prover.SwitchRandomness}
+    (hη : ProveWellFormed shape η) :
+    ((fun rs ↦ Prover.SwitchRandomness.addList rs η) <$> sampleProveRandomness shape).SameLaw
+      (sampleProveRandomness shape) := by
+  have hu := sampleProveRandomness_uniformOn shape
+  exact Rpm.Coins.SameLaw.of_uniformOn (Rpm.uniformOn_map_self hu
+    (fun r hr ↦ hr.add hη)
+    (fun r hr r' hr' e ↦ ProveWellFormed.add_right_cancel hr hr' hη e)) hu
+
 end LeanPcs
 
 end
