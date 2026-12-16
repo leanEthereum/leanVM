@@ -1,0 +1,157 @@
+name: Prover assembly proofs (transcript)
+
+# The proofs of rustc's machine code for the prover's Fiat-Shamir transcript (`formal/lean_prover_asm`, over
+# `formal/elf` and `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
+# tests, the build, the alignment files, the shared functions, the ingestion's faithfulness, the gate mutation tests,
+# the known answers, the axiom footprint and the kernel replay (input `replay`). The replay adds every module of
+# `formal/lean_prover_asm`, and every Kraken module that its imports reach, again through the kernel.
+# `lean.yml` calls it (job `lean-prover-asm-formalization`).
+on:
+  workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing, as `lean.yml`'s nightly run does
+        type: boolean
+        default: false
+      # `false` skips the job inside this workflow, so that its check keeps one name,
+      # `lean-prover-asm-formalization / proofs`, whether it runs or is skipped.
+      run:
+        description: Run the proofs (`lean.yml`'s job selection)
+        type: boolean
+        default: true
+      # `lean.yml`'s nightly and manual runs replay every module through the kernel, as for its other projects.
+      replay:
+        description: Replay every module through the kernel
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# As `lean.yml`, whose environment a called workflow does not inherit (`COLD`: no Lake build restored or saved).
+env:
+  RUSTFLAGS: -C target-cpu=haswell
+  LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+
+jobs:
+  proofs:
+    if: inputs.run
+    # On EF DevOps' self-hosted runners (`self-hosted-ghr`: one ephemeral machine per job), in their largest size, as
+    # `sig-asm-proofs.yml`'s proofs: a cold build builds what it imports of `formal/lean_sig_asm` too.
+    runs-on: ["self-hosted-ghr", "size-xl-x64"]
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
+      # cargo, for the known answers (`scripts/transcript-kat.sh`).
+      - uses: dtolnay/rust-toolchain@stable
+      # The assembler and `llvm-readelf`, for the alignment files and the ingestion's faithfulness.
+      - name: Install the assembler
+        run: |
+          "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm
+      # The compiler is the one `formal/lean_sig_asm/rustc/rust-toolchain.toml` pins, which `build.sh` reads.
+      - name: Install the pinned compiler
+        run: |
+          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/lean_sig_asm/rustc/rust-toolchain.toml)
+          rustup toolchain install "$toolchain" --profile minimal \
+            --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+      - name: Check proved assembly reproducibility
+        run: formal/lean_prover_asm/rustc/build.sh --check
+      - name: Test the scanners
+        run: |
+          formal/tools/test-statement-scan.sh
+          bash formal/tools/test-lakefile-scan.sh
+      - name: Forbid proof escapes and enforce statement/layering boundaries
+        run: |
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm formal/lean_prover_asm
+          python3 -I formal/tools/lakefile-scan.py formal
+          python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+      - name: Restore the Lake build
+        if: env.COLD != 'true'
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            formal/lean_prover_asm/.lake
+            !formal/lean_prover_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+          key: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/lean_prover_asm/lean-toolchain', 'formal/lean_prover_asm/lake-manifest.json', 'formal/lean_prover_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/lean_prover_asm/**/*.lean', 'formal/lean_prover_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-prover-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/lean_prover_asm/lean-toolchain', 'formal/lean_prover_asm/lake-manifest.json', 'formal/lean_prover_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_prover_asm
+          use-github-cache: false
+          build: false
+      # They build small Lean projects, so they need the toolchain that `lean-action` installs.
+      - name: Test the axiom footprint checker and the kernel replay
+        run: |
+          bash formal/tools/test-axiom-footprint.sh
+          formal/tools/test-kernel-replay.sh
+      - name: Build the prover assembly proofs
+        run: |
+          # One Lake run for every target, so that their modules share the cores: the package's default targets
+          # (`@lean-prover-asm`, the witnesses among them) and the executables.
+          (cd formal/lean_prover_asm && lake build @lean-prover-asm \
+            print-transcript-code-arm print-transcript-code-x64 check-transcript-kat)
+      # Every declaration of every module of the trees `NativeProver`, `NativeRustcProver{X64,Arm}` and `ProverAsm`
+      # (`ROOT.*`), the root theorems and the witnesses among them, depends on Lean's three standard axioms at most,
+      # as `check-all.sh` checks it. Kraken's x86-64 and AArch64 modules cannot be loaded together, so each
+      # architecture has its own run.
+      - name: Check the axiom footprint
+        working-directory: formal
+        run: |
+          set -o pipefail
+          modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
+          footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
+          {
+            footprint lean_prover_asm "$(modules_in lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm)" \
+              'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*'
+            footprint lean_prover_asm "$(modules_in lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm)" \
+              'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*'
+          } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # Again with the packages that the build fetched (Kraken's checkout among them).
+      - name: Forbid kernel-skipping options in the fetched lakefiles
+        run: python3 -I formal/tools/lakefile-scan.py formal
+      - name: Check the alignment files, the shared functions and assembly faithfulness
+        working-directory: formal/lean_prover_asm
+        run: |
+          ./rustc/ingest/aligns.sh --check
+          ./rustc/ingest/shared.sh
+          ./rustc/ingest/faithful.sh
+      # The gates fail on a real change: an edit of `state.rs` and a flipped instruction against the pin, a changed
+      # instruction or relocation against the ingestion, a flipped byte of the known answers, and a changed statement
+      # that still elaborates against its proofs. A hypothesis that no proof uses is listed there as one.
+      - name: Run the gate mutation tests
+        working-directory: formal/lean_prover_asm
+        run: ./run/test-gates-mutation-transcript.sh
+      # The known answers are what `crates/fiat_shamir_prover` prints, the statement's steps agree with them, and the
+      # root theorems, each entry point's end lemmas and the witnesses depend on the three standard axioms, by name.
+      - name: Check the known answers and the axioms of the end theorems
+        working-directory: formal/lean_prover_asm
+        run: ./run/prover-check.sh
+      # Every module that the project builds, and those of its Kraken closure, added again through the kernel: a
+      # declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom for it.
+      # After every build above, so that the replay covers the witnesses and the executables' modules.
+      - name: Replay every module through the kernel
+        if: inputs.replay
+        timeout-minutes: 120
+        run: |
+          set -o pipefail
+          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/lean_prover_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            formal/lean_prover_asm/.lake
+            !formal/lean_prover_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

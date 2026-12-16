@@ -18,10 +18,12 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
+# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `prover_asm` is
+# `lean-prover-asm-formalization`), every job of `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and
+# `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "prover_asm"})
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "prover_asm", "rust",
+          "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -35,14 +37,16 @@ PROJECT_GROUP = {
     "lean_vm": "lean_vm",
     "elf": "sig_asm",
     "lean_sig_asm": "sig_asm",
+    "lean_prover_asm": "prover_asm",
 }
 
 RUST = frozenset({"rust", "bench"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Statement/Data`
 # from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
 RUST_READERS = RUST | {"statement", "lean_vm"}
-# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
-SCANS = frozenset({"statement", "sig_asm"})
+# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement`, `sig_asm` and `prover_asm` jobs run
+# them.
+SCANS = frozenset({"statement", "sig_asm", "prover_asm"})
 
 # First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
 # `dependents` takes to the groups it adds).
@@ -68,8 +72,14 @@ RULES = [
     (r"formal/(?P<project>[^/]+)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (r"formal/(?P<project>[^/]+)/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
-    # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
-    (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves, and
+    # `formal/lean_prover_asm/rustc/build.sh` compiles `keccak256` and `state.rs` into the assembly that
+    # `lean_prover_asm` proves.
+    (r"crates/keccak256/src/.*", RUST_READERS | {"sig_asm", "prover_asm"}, None),
+    (r"crates/(lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `lean_prover_asm`'s `transcript-kat` prints its known answers from these crates, built with their manifests
+    # (`formal/lean_prover_asm/scripts/transcript-kat.sh --check`).
+    (r"crates/(fiat_shamir_prover|keccak256|verifier)/.*", RUST_READERS | {"prover_asm"}, None),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them,
     # and `lean_sphincs`'s `signature-kat` the statement's schemes on the known answers.
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer_rejects\.hex", RUST_READERS | {"sig_asm"}, None),
