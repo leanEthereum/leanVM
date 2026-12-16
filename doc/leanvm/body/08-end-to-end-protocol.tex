@@ -23,7 +23,7 @@ Instruction & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ & $12$ & $13
 \hline
 \end{tabular}
 \end{center}
-So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. Every slot the table shows as $0$ must be $0$.
+So $P(z,1,1,0,0)$ is instruction $z$'s opcode, $P(z,0,0,1,0)$ its first operand, and $P(z,0,0,0,0)=0$. Valid encodings restrict the \texttt{DEREF} mode flags to $(f_{\pc},f_{\fp})\in\{(0,0),(1,0),(0,1)\}$ and the \texttt{KECCAK} flag word $F$ as \S\ref{sec:vm} does. Every slot the table shows as $0$ must be $0$. The bytecode is public, so the verifier checks these rules on it directly and rejects a bytecode that is not the encoding of a valid program.
 
 \paragraph{The program's share.} The slots of $P$ are those of the bytecode tuple (\S\ref{sec:bytecode}), so at the bus point the program's part of a bytecode block's fingerprint is one weighted sum, the same on both sides:
 \[
