@@ -52,26 +52,6 @@ theorem pcsExtractor_transcriptOfVcv (shape : Shape) (commitment : Commitment)
 
 /-! ## Queries -/
 
-/-- A computation of cost at most `Q`, each query costing at least one, makes at most `Q`
-queries. -/
-theorem isTotalQueryBound_of_cost {ι α : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
-    (hw : ∀ t, 1 ≤ w t) {oa : OracleComp spec α} {Q : ℕ} (h : Common.QueryCostAtMost oa w Q) :
-    IsTotalQueryBound oa Q := by
-  induction oa using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at h
-    have := hw t
-    exact isTotalQueryBound_query_bind_iff.mpr
-      ⟨by omega, fun u ↦ (ih u (h.2 u)).mono (by omega)⟩
-
-/-- The verifier makes at most `2^14` queries to the two random oracles. -/
-theorem pcsV_queries (a : ExtractionInput) : IsTotalQueryBound (pcsV a) verifierCallBound :=
-  isTotalQueryBound_of_cost (fun t ↦ by
-    rcases t with x | s
-    · exact Nat.le_add_left 1 _
-    · exact le_rfl) (pcsV_calls a)
-
 /-- An opening phase makes at most `Q` queries. -/
 theorem romOpening_queries (logInvRate : ℕ) {Q : ℕ} (c : RomCommit Q) :
     IsTotalQueryBound (romOpening logInvRate c) Q :=

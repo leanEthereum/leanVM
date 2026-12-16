@@ -14,8 +14,8 @@ exponent:
 * `PcsStatement`: what the adversary's opening states, `n`, the commitment and the claim;
 * `pcsSeed`: the seeding of `claimSeedWithHash`, one hash step on the claim's bytes
   (`claimBytes`), then the permutation of its answer (`pcsSeed_run`);
-* `pcsSeeds root`: the family over `pcsRefs`, the commitment's root given by the statement, for
-  any root histories `root`. The claim's bytes hold the root at offset `2` (`chunkAt_claimBytes`),
+* `pcsSeeds root`: the family over `pcsRefs`, the commitment's root given by the statement at a
+  shape with levels, for any root histories `root`. The claim's bytes hold the root at offset `2` (`chunkAt_claimBytes`),
   are not of 47 bytes, so not programmed, and name the statement (`claimBytes_inj`): `n` by their
   length, then the commitment, the point and the value.
 -/
@@ -98,19 +98,17 @@ theorem pcsSeed_run {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes →
   simp only [Seed.run, pcsSeed, Seed.hsRun, List.nil_append, bind_assoc, pure_bind,
     claimSeedWithHash, List.getD_cons_zero]
 
-/-- The height of the tree under the commitment's root: level `0`'s, `0` at a shape without
-levels. -/
-def rootHeight (shape : Shape) : ℕ := ((levelZero shape).map (·.logDomain)).getD 0
-
 /-- **The seedings of leanPCS's openings** at a rate exponent, for the root histories `root`:
 `pcsRefs`' reading of the hash inputs, the seeding `pcsSeed`, and the commitment's root given by
-the statement, with leaves and rows of `2^(ℓ_0)` words. -/
+the statement, a tree of level `0`'s height with leaves and rows of `2^(ℓ_0)` words. A shape
+without levels gives no root: no opening is accepted there. -/
 def pcsSeeds (logInvRate : ℕ) (root : PcsStatement → List Word → List Ev) :
     SeedsGen PcsStatement where
   toHashRefs := pcsRefs
   seed := pcsSeed logInvRate
-  pre x := [(x.commitment.root, rootHeight ⟨x.n, logInvRate⟩, (⟨x.n, logInvRate⟩ : Shape).lanes,
-    (⟨x.n, logInvRate⟩ : Shape).lanes)]
+  pre x := ((levelZero ⟨x.n, logInvRate⟩).map fun level ↦
+    (x.commitment.root, level.logDomain, (⟨x.n, logInvRate⟩ : Shape).lanes,
+      (⟨x.n, logInvRate⟩ : Shape).lanes)).toList
   root := root
   refs x ds hds i hi := by
     have hl : ds.length = 1 := hds
@@ -121,7 +119,8 @@ def pcsSeeds (logInvRate : ℕ) (root : PcsStatement → List Word → List Ev) 
     show laneDigest (seedInput (ds.getD 0 default) _) = ds[0]
     rw [laneDigest_seedInput, hd0]
   preRefs x ds _ r hr := by
-    obtain rfl := List.mem_singleton.mp hr
+    rw [Option.mem_toList, Option.map_eq_some_iff] at hr
+    obtain ⟨level, -, rfl⟩ := hr
     exact ⟨0, _, rfl, 2, by rw [offsOf_claimBytes]; exact List.mem_singleton_self 2,
       chunkAt_claimBytes _ _ _⟩
   seedOff x f hf ds := by

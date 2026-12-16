@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Sound.Seedings
+public import LeanVM.Pcs.Sound.AnyShape
 public import LeanVM.Protocol.Compile.Rom.Eager
 import VCVio.EvalDist.Monad.Basic
 
@@ -19,11 +19,10 @@ the bound in the lazy experiment (`prEvent_logExperiment_le_of_forall_ofLength`)
 
 `prEvent_engineProg_le` is the random-oracle engine's theorem (`romSound_logGen`,
 `LeanVM.Protocol.Compile.Rom.SoundG`) at the seedings `pcsSeeds` (`Pcs/Sound/Seedings.lean`), whose
-failure term is `failBound_pcsRefs`, the doom certificate of the ghost program (`pcsCert`,
-`Pcs/Sound/Cert.lean`) and the event `Fail pcsRefs ℓ ∨ ¬ GoodLog z ℓ`.
+failure term is `failBound_pcsRefs`, the ghost program of every shape with its certificate, root
+histories and completion (`Pcs/Sound/AnyShape.lean`, glued from `pcsCert`, `Pcs/Sound/Cert.lean`)
+and the event `Fail pcsRefs ℓ ∨ ¬ GoodLog z ℓ`.
 -/
-
-set_option warningAsError false -- TODO(WP-S, WP-A): remove with `prEvent_engineProg_le`'s `sorry`
 
 @[expose] public section
 
@@ -45,6 +44,26 @@ def PcsStatement.input (logInvRate : ℕ) (z : PcsStatement × Proof) : Extracti
 def ExtractionInput.statement (a : ExtractionInput) : PcsStatement × Proof :=
   (⟨a.shape.n, a.commitment, a.claim⟩, a.proof)
 
+/-- A computation of cost at most `Q`, each query costing at least one, makes at most `Q`
+queries. -/
+theorem isTotalQueryBound_of_cost {ι α : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
+    (hw : ∀ t, 1 ≤ w t) {oa : OracleComp spec α} {Q : ℕ} (h : Common.QueryCostAtMost oa w Q) :
+    IsTotalQueryBound oa Q := by
+  induction oa using OracleComp.inductionOn generalizing Q with
+  | pure a => trivial
+  | query_bind t k ih =>
+    rw [Common.isWeightBound_query_bind_iff] at h
+    have := hw t
+    exact isTotalQueryBound_query_bind_iff.mpr
+      ⟨by omega, fun u ↦ (ih u (h.2 u)).mono (by omega)⟩
+
+/-- The verifier makes at most `2^14` queries to the two random oracles. -/
+theorem pcsV_queries (a : ExtractionInput) : IsTotalQueryBound (pcsV a) verifierCallBound :=
+  isTotalQueryBound_of_cost (fun t ↦ by
+    rcases t with x | s
+    · exact Nat.le_add_left 1 _
+    · exact le_rfl) (pcsV_calls a)
+
 /-- **The engine's bound for leanPCS, Keccak-256 programmed on the out-of-domain inputs.** At a
 rate exponent and for every table `O` of answers at the 47-byte inputs, an adversary of at most
 `QA` queries that outputs a statement and a proof makes the verifier accept while the final log
@@ -58,21 +77,16 @@ theorem prEvent_engineProg_le (logInvRate : ℕ) (O : Bytes → Digest256)
           (Fail pcsRefs z.2 ∨ ¬ GoodLog (PcsStatement.input logInvRate z.1.1) z.2)] ≤
       ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsTau +
         (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  /- TODO(WP-S, WP-A): `romSound_logGen` at
-  * the program of every `n`: a read of `n`, then `pcsProgramI ⟨n, logInvRate⟩`, its certificate
-    glued from `pcsCert` (`.fail`'s at a shape without levels), `εmax = pcsTau`
-    (`pcsCert_bound_min`);
-  * `σ := pcsSeeds logInvRate root`, `root x [W₀]` the read of `n` then `rootHistory` of `W₀`, the
-    claim, the commitment's values and the two points read off `O` (`oodPointsWithHash` at
-    `fun y ↦ pure (O y)`); `failBound σ N` is `failBound_pcsRefs`;
-  * the completion `pcsCmp` past the read of `n`;
-  * `hacc`: `accepts_of_verifyWithHash` (`Pcs/Sound/VerifierRun.lean`), `pcsSeed_run`, the log's
-    points are `O`'s by `ProgLog`, then the ghost's run (WP-S's bridge from `pcsRunWithHash`);
-  * `bad z ℓ := Fail pcsRefs ℓ ∨ ¬ GoodLog (z.input logInvRate) ℓ`; `hbad`: the root history is
-    doomed (`pcsCert_D_root`), and `StaticG` of the extracted history at the statement is
-    `GoodLog`'s `Static` at the log's points (`partialPoint_of_oodPoints`), `wordAt` being the
-    extracted word. -/
-  sorry
+  have h := romSound_logGen (pcsAnyProgram logInvRate) (pcsAnyCert logInvRate)
+    (pcsSeeds logInvRate (pcsAnyRoot logInvRate O)) (pcsAnyCmp logInvRate)
+    (pcsAnyCmp_fits logInvRate) (rootOkGen_pcs logInvRate O) (rowsFit_pcsAnyProgram logInvRate)
+    pcsTau (pcsAnyCert_bound logInvRate) O A QA hA
+    (fun z ↦ pcsV (PcsStatement.input logInvRate z)) verifierCallBound (fun z ↦ pcsV_queries _)
+    (fun z ℓ _ hp hv ↦ acceptsGen_pcs logInvRate O hp (pcsV_look ℓ _ ▸ hv))
+    (fun z ℓ ↦ Fail pcsRefs ℓ ∨ ¬ GoodLog (PcsStatement.input logInvRate z) ℓ)
+    (fun z ℓ hf hp hv hb ↦ doomedGen_pcs logInvRate O hp (pcsV_look ℓ _ ▸ hv) (hb.resolve_left hf))
+  rwa [show failBound (pcsSeeds logInvRate (pcsAnyRoot logInvRate O)).toHashRefs _ =
+    failBound pcsRefs _ from rfl, failBound_pcsRefs] at h
 
 /-- The logged experiment of an adversary whose output is read through `f`. -/
 theorem logExperiment_map {α β : Type} (f : α → β) (A : OracleComp KeccakCalls α)
