@@ -120,7 +120,34 @@ theorem programmedOn_inl_of_not (O : {x // P x} → R₁) {x : D₁} (hx : ¬ P 
 
 end Steps
 
-variable {P lookup record base} [DecidableEq D₁]
+variable {P lookup record base}
+
+/-- Every outcome of a programmed run is an outcome of the lazy run. -/
+theorem support_run_programmedOn_subset [SampleableType R₁] (O : {x // P x} → R₁)
+    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) :
+    support ((simulateQ (programmedOn P lookup record base O) oa).run s) ⊆
+      support ((simulateQ (lazyOn P lookup record base) oa).run s) := by
+  induction oa using OracleComp.inductionOn generalizing s with
+  | pure a => simp
+  | query_bind q k ih =>
+    intro z hz
+    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      id_map, StateT.run_bind, mem_support_bind_iff] at hz ⊢
+    obtain ⟨w, hw, hz⟩ := hz
+    refine ⟨w, ?_, ih w.1 w.2 hz⟩
+    rcases q with x | t
+    · by_cases hx : P x
+      · rcases hs : lookup s x with _ | u
+        · rw [programmedOn_run_of_none O hx hs, support_pure, Set.mem_singleton_iff] at hw
+          rw [lazyOn_run_of_none hx hs, mem_support_bind_iff]
+          exact ⟨O ⟨x, hx⟩, mem_support_uniformSample _, by rw [hw]; simp⟩
+        · rw [programmedOn_run_of_some O hx hs] at hw
+          rwa [lazyOn_run_of_some hx hs]
+      · rw [programmedOn_inl_of_not O hx] at hw
+        rwa [lazyOn_inl_of_not hx]
+    · exact hw
+
+variable [DecidableEq D₁]
 
 /-- A programmed run reads its table only at the inputs the initial state does not answer: two
 tables that agree there give the same distribution of output and final state. -/
@@ -254,14 +281,6 @@ theorem run_lazyOn_evalDistEq (hk : KeepsAnswers P lookup record base)
       · rw [lazyOn_inl_of_not hx]
         exact hbase fun O ↦ programmedOn_inl_of_not O hx
     · exact hbase fun O ↦ rfl
-
-/-- Every outcome of a programmed run is an outcome of the lazy run. -/
-theorem support_run_programmedOn_subset (hk : KeepsAnswers P lookup record base)
-    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) (O : {x // P x} → R₁) :
-    support ((simulateQ (programmedOn P lookup record base O) oa).run s) ⊆
-      support ((simulateQ (lazyOn P lookup record base) oa).run s) := fun z hz ↦ by
-  rw [support_eq_of_evalDistEq (run_lazyOn_evalDistEq hk oa s)]
-  exact (mem_support_bind_iff _ _ _).mpr ⟨O, mem_support_uniformSample _, hz⟩
 
 /-- An event of the output and final state has the same probability in the lazy run and in the
 run that draws the table first. -/
