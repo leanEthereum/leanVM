@@ -9,8 +9,7 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 
 ## leanPCS
 
-- Not yet proved: `Security.LeanPcsTheorems` (`Security/Theorems.lean`) states leanPCS's extraction, completeness and zero knowledge, and no proof project proves it yet.
-- The extractor and the simulator are Lean functions, not cost-machine programs as leanVM's extractor is: the statements do not bound their cost.
+- The extractor and the simulator are Lean functions, both `noncomputable` definitions, not cost-machine programs as leanVM's extractor is: the statements do not bound their cost.
 - Zero knowledge covers one opening of each commitment, and the commitment's two out-of-domain values and the claim's value are disclosed (`Security/LeanPcsZeroKnowledge.lean`).
 
 ## The rest
