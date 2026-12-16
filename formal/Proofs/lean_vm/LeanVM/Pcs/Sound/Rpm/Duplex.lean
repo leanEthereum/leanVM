@@ -41,7 +41,7 @@ theorem hOnly_openWithHash (root : Digest256) (height width row : Nat)
     (complete : Nat → List K → List K) (ps : List Nat) (bytes : Bytes) :
     HOnly (openWithHash callKeccak256 root height width row complete ps bytes) := by
   unfold openWithHash
-  generalize readLeaves width row complete ps bytes = r
+  generalize readCompletedLeaves width row complete ps bytes = r
   rcases r with _ | ⟨leaves, b⟩
   · trivial
   · refine (hOnly_mapM _ (fun _ ↦ (hOnly_queryH _).bind fun _ ↦ hOnly_pure _) _).bind fun _ ↦

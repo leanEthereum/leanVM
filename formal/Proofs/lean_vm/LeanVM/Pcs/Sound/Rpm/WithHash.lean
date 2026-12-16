@@ -40,8 +40,8 @@ variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakSt
 
 /-- The leaves at the distinct positions, ascending, each `width - row` zeros then its row read
 from the back of the bytes, then completed: the reading of `openWith`. -/
-def readLeaves (width row : Nat) (complete : Nat → List K → List K) (positions : List Nat)
-    (bytes : Bytes) : Option (List (Nat × List K) × Bytes) :=
+def readCompletedLeaves (width row : Nat) (complete : Nat → List K → List K)
+    (positions : List Nat) (bytes : Bytes) : Option (List (Nat × List K) × Bytes) :=
   (positions.eraseDups.mergeSort (· ≤ ·)).foldlM (m := Option)
     (init := (([] : List (Nat × List K)), bytes)) fun (acc, bytes) q ↦
     (takeRowBack row bytes).map fun (words, bytes) ↦
@@ -50,7 +50,7 @@ def readLeaves (width row : Nat) (complete : Nat → List K → List K) (positio
 /-- **An opening with completed leaves**, with the hash `H` (the statement's `openWith`). -/
 def openWithHash (root : Digest256) (height width row : Nat) (complete : Nat → List K → List K)
     (positions : List Nat) (bytes : Bytes) : m (Option (List Opening × Bytes)) :=
-  match readLeaves width row complete positions bytes with
+  match readCompletedLeaves width row complete positions bytes with
   | none => pure none
   | some (leaves, bytes) => do
     let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
@@ -157,7 +157,7 @@ theorem openWith_eq_withHash (root : Digest256) (height width row : Nat)
     (complete : Nat → List K → List K) (ps : List Nat) (bytes : Bytes) :
     openWith F root height width row complete ps bytes =
       openWithHash (keccak256With F) root height width row complete ps bytes := by
-  simp only [openWith, openWithHash, readLeaves, climbLevels_eq_withHash]
+  simp only [openWith, openWithHash, readCompletedLeaves, climbLevels_eq_withHash]
   rfl
 
 theorem run_eq_withHash {A : Type} (P : PcsProgram A) : ∀ s : VerifierProgramState,
@@ -200,7 +200,7 @@ theorem openWithHash_id_complete (root : Digest256) (height width row : Nat) (ps
     (bytes : Bytes) :
     openWithHash H root height width row (fun _ leaf ↦ leaf) ps bytes =
       Compile.openWithHash H root height width row ps bytes := by
-  simp only [openWithHash, readLeaves, Compile.openWithHash]
+  simp only [openWithHash, readCompletedLeaves, Compile.openWithHash]
   rfl
 
 /-- **A stock program, each opening completed by the identity, runs as the engine's
@@ -212,7 +212,8 @@ theorem runWithHash_lift {A : Type} (P : VerifierProgram A) : ∀ s : VerifierPr
   | fail => intro s; rfl
   | read k ih => intro s; simp only [PcsProgram.lift, runWithHash, Compile.runWithHash, ih]; rfl
   | sample k ih => intro s; simp only [PcsProgram.lift, runWithHash, Compile.runWithHash, ih]
-  | grind bits k ih => intro s; simp only [PcsProgram.lift, runWithHash, Compile.runWithHash, ih]; rfl
+  | grind bits k ih =>
+    intro s; simp only [PcsProgram.lift, runWithHash, Compile.runWithHash, ih]; rfl
   | commit height width row k ih =>
     intro s; simp only [PcsProgram.lift, runWithHash, Compile.runWithHash, ih]; rfl
   | query i ps k ih =>
@@ -254,7 +255,7 @@ theorem openWithHash_natural (root : Digest256) (height width row : Nat)
     φ (openWithHash H root height width row complete ps bytes) =
       openWithHash (fun x ↦ φ (H x)) root height width row complete ps bytes := by
   unfold openWithHash
-  generalize readLeaves width row complete ps bytes = r
+  generalize readCompletedLeaves width row complete ps bytes = r
   rcases r with _ | ⟨leaves, b⟩
   · exact hpure _
   · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
