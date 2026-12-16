@@ -82,32 +82,38 @@ section Steps
 
 variable {P lookup record base}
 
+/-- An input of `P` that the state answers gets that answer. -/
 theorem lazyOn_run_of_some [SampleableType R₁] {x : D₁} (hx : P x) {s : σ} {u : R₁}
     (hs : lookup s x = some u) :
     (lazyOn P lookup record base (.inl x)).run s = pure (u, s) := by
   simp [lazyOn, hx, hs]
 
+/-- A fresh input of `P` gets a uniform answer, which the state records. -/
 theorem lazyOn_run_of_none [SampleableType R₁] {x : D₁} (hx : P x) {s : σ}
     (hs : lookup s x = none) :
     (lazyOn P lookup record base (.inl x)).run s =
       (($ᵗ R₁) >>= fun u ↦ pure (u, record s x u)) := by
   simp [lazyOn, hx, hs]
 
+/-- A hash input outside `P` is `base`'s. -/
 theorem lazyOn_inl_of_not [SampleableType R₁] {x : D₁} (hx : ¬ P x) :
     lazyOn P lookup record base (.inl x) = base (.inl x) := by
   simp [lazyOn, hx]
 
+/-- An input of `P` that the state answers gets that answer. -/
 theorem programmedOn_run_of_some (O : {x // P x} → R₁) {x : D₁} (hx : P x) {s : σ} {u : R₁}
     (hs : lookup s x = some u) :
     (programmedOn P lookup record base O (.inl x)).run s = pure (u, s) := by
   simp [programmedOn, hx, hs]
 
+/-- A fresh input of `P` gets the table's answer, which the state records. -/
 theorem programmedOn_run_of_none (O : {x // P x} → R₁) {x : D₁} (hx : P x) {s : σ}
     (hs : lookup s x = none) :
     (programmedOn P lookup record base O (.inl x)).run s =
       pure (O ⟨x, hx⟩, record s x (O ⟨x, hx⟩)) := by
   simp [programmedOn, hx, hs]
 
+/-- A hash input outside `P` is `base`'s. -/
 theorem programmedOn_inl_of_not (O : {x // P x} → R₁) {x : D₁} (hx : ¬ P x) :
     programmedOn P lookup record base O (.inl x) = base (.inl x) := by
   simp [programmedOn, hx]
