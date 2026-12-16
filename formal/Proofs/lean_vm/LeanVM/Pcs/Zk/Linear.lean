@@ -605,9 +605,7 @@ theorem dot_add_right (w : List E) {l a b : List E} (h : ListSum l a b) :
     (Forall₃.zipWith (Forall₃.same (R := fun x a b ↦ a = x ∧ b = x) w fun _ ↦ ⟨rfl, rfl⟩) h
       fun x a b y c d hx hy ↦ by rw [hx.1, hx.2, hy, mul_add])
 
-/-- `ofK` of a sum. -/
-theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b :=
-  E.ext_c (by simp) (by simp) (by simp)
+private theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add ofKHom a b
 
 /-- The mask sum of a sum of lanes. -/
 theorem maskSum_add (level : Level) {L A B : List (List E)} (h : Forall₃ ListSum L A B) :
