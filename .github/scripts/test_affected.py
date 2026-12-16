@@ -94,6 +94,9 @@ class RustTests(unittest.TestCase):
                      "crates/fiat_shamir_prover/Cargo.toml", "crates/keccak256/Cargo.toml",
                      "crates/verifier/src/lib.rs"):
             self.assertEqual(select(path), READERS | {"prover_asm"}, path)
+        # The workspace's manifests and cargo's configuration, which `transcript-kat`'s crates are built with.
+        for path in ("Cargo.toml", "Cargo.lock", ".cargo/config.toml"):
+            self.assertEqual(select(path), READERS | {"prover_asm"}, path)
         self.assertEqual(
             select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm", "lean_sphincs"}
         )
@@ -117,7 +120,7 @@ class WorkflowTests(unittest.TestCase):
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
         self.assertEqual(select(".github/workflows/prover-asm-proofs.yml"), {"prover_asm"})
-        self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
+        self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm", "prover_asm"})
 
     def test_the_selection_selects_everything(self):
         for path in (".github/scripts/affected.py", ".github/scripts/test_affected.py",

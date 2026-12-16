@@ -3,8 +3,9 @@ name: Prover assembly proofs (transcript)
 # The proofs of rustc's machine code for the prover's Fiat-Shamir transcript (`formal/lean_prover_asm`, over
 # `formal/elf` and `formal/lean_sig_asm`), and their checks, in one job: the pinned assembly, the scanners and their
 # tests, the build, the alignment files, the shared functions, the ingestion's faithfulness, the gate mutation tests,
-# the known answers, the axiom footprint and the kernel replay (input `replay`). The replay adds every module of
-# `formal/lean_prover_asm`, and every Kraken module that its imports reach, again through the kernel.
+# the known answers, the pinned assembly run on them, the axiom footprint and the kernel replay (input `replay`). The
+# replay adds every module of `formal/lean_prover_asm`, and every Kraken module that its imports reach, again through
+# the kernel.
 # `lean.yml` calls it (job `lean-prover-asm-formalization`).
 on:
   workflow_call:
@@ -47,20 +48,21 @@ jobs:
       - name: Bound the Lean processes
         if: runner.environment == 'self-hosted'
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
-      # cargo, for the known answers (`scripts/transcript-kat.sh`).
+      # cargo, for the known answers (`scripts/transcript-kat.sh`), and the toolchain's `rust-lld`, which links the
+      # pinned assembly for the empirical check.
       - uses: dtolnay/rust-toolchain@stable
-      # The assembler and `llvm-readelf`, for the alignment files and the ingestion's faithfulness.
-      - name: Install the assembler
+      # The assembler and `llvm-readelf`, for the alignment files, the ingestion's faithfulness and the empirical check,
+      # and the emulator that check runs the AArch64 assembly under, at the version `sig-asm-proofs.yml` pins.
+      - name: Install the assembler and the emulator
         run: |
           "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm
+          python3 -m pip install unicorn==2.1.4
       # The compiler is the one `formal/lean_sig_asm/rustc/rust-toolchain.toml` pins, which `build.sh` reads.
-      - name: Install the pinned compiler
-        run: |
-          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/lean_sig_asm/rustc/rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal \
-            --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
       - name: Check proved assembly reproducibility
-        run: formal/lean_prover_asm/rustc/build.sh --check
+        uses: ./.github/actions/proved-assembly
+        with:
+          rustc-dir: formal/lean_prover_asm/rustc
+          toolchain-file: formal/lean_sig_asm/rustc/rust-toolchain.toml
       - name: Test the scanners
         run: |
           formal/tools/test-statement-scan.sh
@@ -106,15 +108,12 @@ jobs:
       - name: Check the axiom footprint
         working-directory: formal
         run: |
-          set -o pipefail
           modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
           footprint() { local dir=$1 modules=$2; shift 2; (cd "$dir" && lake env bash ../tools/axiom-footprint.sh "$dir" "$modules" "$@"); }
-          {
-            footprint lean_prover_asm "$(modules_in lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm)" \
-              'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*'
-            footprint lean_prover_asm "$(modules_in lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm)" \
-              'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*'
-          } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+          footprint lean_prover_asm "$(modules_in lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm)" \
+            'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*'
+          footprint lean_prover_asm "$(modules_in lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm)" \
+            'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*'
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
         run: python3 -I formal/tools/lakefile-scan.py formal
@@ -135,15 +134,19 @@ jobs:
       - name: Check the known answers and the axioms of the end theorems
         working-directory: formal/lean_prover_asm
         run: ./run/prover-check.sh
+      # The pinned assembly, linked with a driver and run on the known answers: x86-64 on this processor, and both
+      # architectures under the Unicorn emulator. Every state and every challenge is the vectors', and a changed
+      # instruction is not (`--strict`: no run is skipped).
+      - name: Run the pinned assembly on the known answers
+        working-directory: formal/lean_prover_asm
+        run: ./run/empirical-check.sh --strict
       # Every module that the project builds, and those of its Kraken closure, added again through the kernel: a
       # declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom for it.
       # After every build above, so that the replay covers the witnesses and the executables' modules.
       - name: Replay every module through the kernel
         if: inputs.replay
         timeout-minutes: 120
-        run: |
-          set -o pipefail
-          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/lean_prover_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+        run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/lean_prover_asm
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
         uses: actions/cache/save@v4

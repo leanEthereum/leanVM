@@ -435,6 +435,8 @@ lean_prover_asm() {
   lean_prover_asm/run/test-gates-mutation-transcript.sh >&2 || fail "lean_prover_asm: a gate accepts a mutant"
   step "lean_prover_asm: the known answers, and the axioms of the end theorems and the witnesses (prover-check.sh)"
   lean_prover_asm/run/prover-check.sh >&2 || fail "lean_prover_asm: the known answers or an end theorem's axioms"
+  step "lean_prover_asm: the pinned assembly runs to the known answers (empirical-check.sh)"
+  lean_prover_asm/run/empirical-check.sh >&2 || fail "lean_prover_asm: the pinned assembly on the known answers"
   axioms lean_prover_asm "$(modules_in lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm)" \
     'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*'
   axioms lean_prover_asm "$(modules_in lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm)" \

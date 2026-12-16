@@ -85,7 +85,10 @@ RULES = [
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer_rejects\.hex", RUST_READERS | {"sig_asm"}, None),
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer\.hex",
      RUST_READERS | {"sig_asm", "lean_sphincs"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    # The workspace's manifest, which those crates inherit their version, edition, lints and dependencies from, and
+    # cargo's configuration, which `transcript-kat` is built under too.
+    (r"Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS | {"prover_asm"}, None),
+    (r"(crates|guests)/.*", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),
