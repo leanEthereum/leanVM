@@ -6,6 +6,7 @@ public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 import LeanVM.Protocol.Compile.Rom.Encoding
 import LeanVM.Protocol.Whir.Complete.Tables
 import Common.Lanes
+import LeanVM.Protocol.Whir.Sound.Tuple
 
 /-!
 # The commitment binds: the probabilities of the extractor's events
@@ -34,8 +35,6 @@ experiment of `A₁ >>= A₂` (`map_commitExperiment`).
 -/
 
 @[expose] public section
-
-set_option warningAsError false -- TODO(WP-X): remove
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
@@ -429,6 +428,141 @@ theorem prEvent_badFrom_le {α : Type} (bad : Log → Entry → Prop) (k : ℕ) 
 
 end Potential
 
+/-! ## The counts of one fresh answer -/
+
+section Counts
+
+open LeanVM.Protocol.Compile.Rom
+
+/-- `X / 2^256 ≤ L / 2^192` for `X ≤ L·2^64`. -/
+theorem div_two_pow_le {X L : ℕ} (h : X ≤ L * 2 ^ 64) :
+    (X : ℝ≥0∞) / 2 ^ 256 ≤ (L : ℝ≥0∞) / 2 ^ 192 := by
+  calc (X : ℝ≥0∞) / 2 ^ 256 ≤ ((L * 2 ^ 64 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by gcongr
+    _ = (L : ℝ≥0∞) / 2 ^ 192 := by
+        rw [show (2 : ℝ≥0∞) ^ 256 = 2 ^ 192 * 2 ^ 64 by norm_num, Nat.cast_mul, Nat.cast_pow,
+          Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ (by simp) (by simp)]
+
+open Classical in
+/-- **At most `|list|·2^64` answers to a fresh query make a member of `list` fit**, for a list
+of tables of `2^n` entries at a shape with a level `0`. -/
+theorem card_fitStep_le {shape : Shape} {level : Level} (h0 : levelZero shape = some level)
+    {root : Digest256} {values : E × E} {list : Finset (List E)}
+    (hlist : ∀ f ∈ list, f.length = 2 ^ shape.n) {ℓ : Log} {x : Compile.Bytes}
+    (hx : lookH ℓ x = none) :
+    (Finset.univ.filter fun u ↦ FitStep shape root values list ℓ (.inl (x, u))).card ≤
+      list.card * 2 ^ 64 := by
+  have hn := n_lt_of_levelZero h0
+  by_cases hex : ∃ index b, index < 2 ∧ b < shape.n ∧ x = oodInput shape root index b
+  · obtain ⟨index, b, hi, hb, rfl⟩ := hex
+    set p := partialPoint (lookH ℓ) shape root index
+    set v := if index = 0 then values.1 else values.2
+    let T := list.biUnion fun f ↦
+      Finset.univ.filter fun c ↦ ¬ FitsOn f p v ∧ FitsOn f (p.set b (some c)) v
+    have hT : T.card ≤ list.card := by
+      refine (Finset.card_biUnion_le_card_mul _ _ 1 fun f hf ↦ ?_).trans (by rw [mul_one])
+      exact card_transition_le (hlist f hf) (length_partialPoint _ _ _ _)
+        (partialPoint_getElem?_fresh hb hx) v
+    refine le_trans (Finset.card_le_card ?_)
+      ((card_oodCoordinate_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
+    intro u hu
+    rw [Finset.mem_filter] at hu ⊢
+    refine ⟨Finset.mem_univ _, ?_⟩
+    obtain ⟨index', b', hi', hb', hxe, f, hf, hnf, hfit⟩ := hu.2
+    obtain ⟨-, -, rfl, rfl⟩ := oodInput_inj hn hn (by omega) (by omega) (by omega) (by omega) hxe
+    rw [partialPoint_append_fresh hn (by omega) hb hx] at hfit
+    exact Finset.mem_biUnion.mpr ⟨f, hf, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hnf, hfit⟩⟩
+  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_)) zero_le
+    rintro u - ⟨index, b, hi, hb, hxe, -⟩
+    exact hex ⟨index, b, hi, hb, hxe⟩
+
+open Classical in
+/-- **At most `C(L, 2)·2^64` answers to a fresh query make two members of a list collide.** -/
+theorem card_collStep_le (logInvRate : ℕ) (A D : Shape → ℕ) (L : ℕ)
+    (hL : ∀ (n : ℕ) (level : Level) (word : ℕ → List K), levelZero ⟨n, logInvRate⟩ = some level →
+      (list0 level (A ⟨n, logInvRate⟩) (D ⟨n, logInvRate⟩) word).card ≤ L)
+    {ℓ : Log} {x : Compile.Bytes} (hx : lookH ℓ x = none) :
+    (Finset.univ.filter fun u ↦ CollStep logInvRate A D ℓ (.inl (x, u))).card ≤
+      L.choose 2 * 2 ^ 64 := by
+  by_cases hex : ∃ (n : ℕ) (level : Level) (root : Digest256) (index b : ℕ),
+      levelZero ⟨n, logInvRate⟩ = some level ∧ index < 2 ∧ b < n ∧
+      x = oodInput ⟨n, logInvRate⟩ root index b
+  · obtain ⟨n, level, root, index, b, h0, hi, hb, rfl⟩ := hex
+    have hn : n < 256 := n_lt_of_levelZero h0
+    set sh : Shape := ⟨n, logInvRate⟩
+    set Lst := list0 level (A sh) (D sh) (wordAt ℓ level sh root)
+    set p := partialPoint (lookH ℓ) sh root index
+    let bad : Finset (List E) → Finset E := fun s ↦ Finset.univ.filter fun c ↦
+      ∃ f ∈ s, ∃ g ∈ s, f ≠ g ∧ ¬ AgreeOn f g p ∧ AgreeOn f g (p.set b (some c))
+    let T := (Lst.powersetCard 2).biUnion bad
+    have hTs : ∀ s ∈ Lst.powersetCard 2, (bad s).card ≤ 1 := by
+      intro s hs
+      obtain ⟨hsub, hcard⟩ := Finset.mem_powersetCard.mp hs
+      obtain ⟨f₀, g₀, hne, rfl⟩ := Finset.card_eq_two.mp hcard
+      have hf₀ := length_of_mem_list0 h0 (hsub (Finset.mem_insert_self _ _))
+      have hg₀ := length_of_mem_list0 h0 (hsub (Finset.mem_insert_of_mem
+        (Finset.mem_singleton_self _)))
+      refine le_trans (Finset.card_le_card ?_)
+        (card_agree_transition_le hf₀ hg₀ (length_partialPoint _ _ _ _)
+          (partialPoint_getElem?_fresh hb hx))
+      intro c hc
+      rw [Finset.mem_filter] at hc ⊢
+      refine ⟨Finset.mem_univ _, ?_⟩
+      obtain ⟨f, hf, g, hg, hfg, hn', ha⟩ := hc.2
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hf hg
+      rcases hf with rfl | rfl <;> rcases hg with rfl | rfl
+      · exact absurd rfl hfg
+      · exact ⟨hn', ha⟩
+      · exact ⟨fun h ↦ hn' h.symm, ha.symm⟩
+      · exact absurd rfl hfg
+    have hT : T.card ≤ L.choose 2 := by
+      refine (Finset.card_biUnion_le_card_mul _ _ 1 hTs).trans ?_
+      rw [mul_one, Finset.card_powersetCard]
+      exact Nat.choose_le_choose 2 (hL n level _ h0)
+    refine le_trans (Finset.card_le_card ?_)
+      ((card_oodCoordinate_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
+    intro u hu
+    rw [Finset.mem_filter] at hu ⊢
+    refine ⟨Finset.mem_univ _, ?_⟩
+    obtain ⟨n', level', root', index', b', h0', hi', hb', hxe, f, hf, g, hg, hfg, hnag, hag⟩ := hu.2
+    have hn' : n' < 256 := n_lt_of_levelZero h0'
+    obtain ⟨hnn, rfl, rfl, rfl⟩ := oodInput_inj hn hn' (by omega) (by omega) (by omega)
+      (by omega) hxe
+    simp only at hnn
+    subst hnn
+    rw [h0] at h0'
+    cases h0'
+    rw [partialPoint_append_fresh hn (by omega) hb hx] at hag
+    refine Finset.mem_biUnion.mpr ⟨{f, g}, Finset.mem_powersetCard.mpr ⟨?_, Finset.card_pair hfg⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, f, Finset.mem_insert_self _ _, g,
+        Finset.mem_insert_of_mem (Finset.mem_singleton_self _), hfg, hnag, hag⟩⟩
+    intro y hy
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hy
+    rcases hy with rfl | rfl
+    · exact hf
+    · exact hg
+  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_)) zero_le
+    rintro u - ⟨n, level, root, index, b, h0, hi, hb, hxe, -⟩
+    exact hex ⟨n, level, root, index, b, h0, hi, hb, hxe⟩
+
+/-- **The deployed list bound**: at level `0`'s certified threshold and degree, a list has at most
+`L₀` members (`card_tlist_le_jl`, the Johnson count). -/
+theorem card_list0_le {shape : Shape} {level : Level} (h0 : levelZero shape = some level)
+    (word : ℕ → List K) :
+    (list0 level (pcsCodes shape 0).A (pcsCodes shape 0).D word).card ≤ (pcsCodes shape 0).L := by
+  have hv := valid_of_levelZero h0
+  obtain ⟨hlev, hi⟩ := pcsCodes_zero h0
+  have hdom := (levelZero_facts h0).1
+  rw [list0_eq hdom]
+  refine Finset.card_image_le.trans ?_
+  have hn : (pcsCodes shape 0).n = 2 ^ level.logDomain := by rw [n_eq hv hi, hlev]
+  have h := Whir.Sound.card_tlist_le_jl (dom0 level hdom) (wordQ level word) (pcsCodes shape 0).A
+    (pcsCodes shape 0).D (by rw [← hn]; exact gap hv hi)
+  refine h.trans (le_of_eq ?_)
+  show _ = Whir.jl (pcsCodes shape 0).n (pcsCodes shape 0).A (pcsCodes shape 0).D
+  rw [hn]
+
+end Counts
+
 /-! ## The bounds -/
 
 section Bounds
@@ -481,7 +615,20 @@ theorem prEvent_oodColl_le {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
     (hV : ∀ a, IsTotalQueryBound (V a) QV) :
     Pr{let z ← commitExperiment A₁ A₂ V}[OodColl logInvRate A D z.2.2] ≤
       ((Q₁ + Q + QV : ℕ) : ℝ≥0∞) * (L.choose 2 : ℕ) / 2 ^ 192 := by
-  sorry
+  classical
+  have e := prEvent_map (commitExperiment A₁ A₂ V) (fun z ↦ ((z.1.2.1, z.1.2.2), z.2.2))
+    (fun z ↦ OodColl logInvRate A D z.2)
+  rw [map_commitExperiment] at e
+  rw [show Pr{let z ← commitExperiment A₁ A₂ V}[OodColl logInvRate A D z.2.2] =
+    Pr{let z ← Rom.logExperiment (A₁ >>= A₂) V}[OodColl logInvRate A D z.2] from e.symm]
+  unfold Rom.logExperiment
+  refine (prEvent_mono_of_support _ _ (fun z ↦ BadFrom (CollStep logInvRate A D) 0 z.2)
+    fun z _ ⟨j, hj, hb⟩ ↦ ⟨j, hj, Nat.zero_le _, hb⟩).trans ?_
+  refine (prEvent_badFrom_le (CollStep logInvRate A D) 0 ((L.choose 2 : ℕ) / 2 ^ 192)
+    (fun _ _ h ↦ h) (fun ℓ x hx ↦ div_two_pow_le (card_collStep_le logInvRate A D L hL hx))
+    _ (Q₁ + Q + QV) (isTotalQueryBound_opening _ _ (isTotalQueryBound_bind hA₁ hA₂) hV) []
+    fun ⟨j, hj, _⟩ ↦ by simp at hj).trans ?_
+  rw [mul_div_assoc]
 
 /-- **(v) A non-constant fit after the commitment** has probability at most `N·L/2^192`, `N` the
 queries of the opening phase and the verifier and `L` a bound on the lists' sizes at level `0`. -/
@@ -495,7 +642,34 @@ theorem prEvent_nonConstFit_le {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
     Pr{let z ← commitExperiment A₁ A₂ V}[
       NonConstFit A D (shape z.1.1) (commitment z.1.1) z.2.1 z.2.2] ≤
       ((Q + QV : ℕ) : ℝ≥0∞) * L / 2 ^ 192 := by
-  sorry
+  classical
+  unfold commitExperiment
+  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun p _ ↦ ?_
+  rw [prEvent_map]
+  rcases h0 : levelZero (shape p.1) with _ | level
+  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ hz ↦ ?_) zero_le
+    obtain ⟨level, hl, -⟩ := hz
+    rw [h0] at hl
+    cases hl
+  set sh := shape p.1
+  set cm := commitment p.1
+  set k := p.2.length
+  let bad : Log → Entry → Prop := fun ℓ' e ↦ FitStep sh cm.root cm.oodValues
+    (list0 level (A sh) (D sh) (wordAt (ℓ'.take k) level sh cm.root)) ℓ' e
+  refine (prEvent_mono_of_support _ _ (fun z ↦ BadFrom bad k z.2) fun z _ hz ↦ ?_).trans ?_
+  · obtain ⟨level', hl, j, hj, hkj, hst⟩ := hz
+    rw [h0] at hl
+    cases hl
+    refine ⟨j, hj, hkj, ?_⟩
+    show FitStep sh cm.root cm.oodValues
+      (list0 level (A sh) (D sh) (wordAt ((z.2.take j).take k) level sh cm.root)) _ _
+    rwa [List.take_take, min_eq_left hkj]
+  refine (prEvent_badFrom_le bad k ((L : ℝ≥0∞) / 2 ^ 192)
+    (fun _ _ h ↦ h) (fun ℓ x hx ↦ div_two_pow_le ((card_fitStep_le h0
+      (fun f hf ↦ length_of_mem_list0 h0 hf) hx).trans (Nat.mul_le_mul_right _ (hL sh level _ h0))))
+    _ (Q + QV) (isTotalQueryBound_opening _ _ (hA₂ p.1) hV) p.2
+    fun ⟨j, hj, hk, _⟩ ↦ by omega).trans ?_
+  rw [mul_div_assoc]
 
 end Bounds
 

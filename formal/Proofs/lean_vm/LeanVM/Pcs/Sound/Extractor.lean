@@ -28,10 +28,11 @@ From the queries asked before the commitment (`Rpm.Log`):
 2. the word level `0` commits to under the root (`committedWordC`, the Merkle tree inverted top
    down): `2^(d_0 + ν_0)` leaves of `2^(ℓ_0)` words, word `u` of leaf `x` the value at `x` of lane
    `u`;
-3. the list (`list0`): the main cells (`mainCells`) of the tuples of `2^(ℓ_0)` lanes of `laneLen`
-   cells over `E` whose lane polynomials (`lanePoly`: the cells in the coefficient order of
-   `toCoefficientOrder`, in the novel basis) agree with the word on at least `A` leaves
-   (`agreement`), `A` a parameter of the shape;
+3. the list (`list0`): the main cells (`mainCells`, novel-basis coefficients `seedMaskLen` on of
+   each lane, the coefficient order of `toCoefficientOrder`) of the tuples of `2^(ℓ_0)` lane
+   polynomials of degree at most `D` agreeing with the word on at least `A` leaves (`tlist`, the
+   list of the round-by-round invariant), `A` and `D` level `0`'s certified threshold and degree
+   (`pcsCodes`); their main cells are in `K` (`isInK_mainCells`);
 4. the out-of-domain points as far as the log answers them (`partialPoint`): a coordinate is
    known if its Keccak-256 input (`oodInput`) has an evaluation;
 5. the survivors (`survivors`): the members whose multilinear extension, with the known
@@ -57,12 +58,11 @@ length of its prefix at the commitment:
 
 `extract_of_static`: outside these events, if some member of the list of the final word
 satisfies the claim and both out-of-domain claims (`Static`), the extractor returns words of
-which the claim holds.
+which the claim holds; `extract_of_static_deployed` at the certified parameters. Their
+probabilities are `Pcs/Sound/OodBind.lean`'s.
 -/
 
 @[expose] public section
-
-set_option warningAsError false -- TODO(WP-X): remove
 
 namespace LeanPcs
 
@@ -823,6 +823,61 @@ theorem extract_of_static {A D : Shape → ℕ} {shape : Shape} {level : Level}
   · unfold PcsClaim.Holds
     rw [map_ofK_wordsOf (hmem hfs).1 (hmem hfs).2]
     exact hclaim
+
+/-- A shape with a level `0` is valid. -/
+theorem valid_of_levelZero {shape : Shape} {level : Level} (h0 : levelZero shape = some level) :
+    shape.Valid := by
+  unfold levelZero at h0
+  cases hl : ladder shape.n shape.logInvRate with
+  | none => simp [hl] at h0
+  | some levels =>
+    by_contra hv
+    unfold ladder at hl
+    simp only [show ¬ Shape.Valid ⟨shape.n, shape.logInvRate⟩ from hv, ↓reduceIte,
+      reduceCtorEq] at hl
+
+/-- Level `0` of the deployed codes is the shape's level `0`. -/
+theorem pcsCodes_zero {shape : Shape} {level : Level} (h0 : levelZero shape = some level) :
+    (pcsCodes shape 0).level = level ∧ 0 < (pcsLevels shape).length := by
+  unfold levelZero at h0
+  unfold pcsCodes pcsLevels
+  cases hl : ladder shape.n shape.logInvRate with
+  | none => simp [hl] at h0
+  | some levels =>
+    rw [hl] at h0
+    cases levels with
+    | nil => simp at h0
+    | cons l rest =>
+      simp only [Option.bind_some, List.head?_cons, Option.some.injEq] at h0
+      subst h0
+      simp
+
+/-- **Correctness of the deployed extractor given the static condition**: `extract_of_static` at
+level `0`'s certified threshold and degree (`pcsCodes`). -/
+theorem extract_of_static_deployed {shape : Shape} {level : Level}
+    (h0 : levelZero shape = some level) {commitment : Commitment} {claim : PcsClaim shape.n}
+    {commitLog : Rpm.Log} {ℓ : Log} {k : ℕ}
+    (hpre : lookupEvaluation (commitEvals commitLog) = lookH (ℓ.take k))
+    (hsafe : TreeSafe ℓ) (hroot : ¬ RootHit commitment.root k ℓ)
+    (hcoll : ¬ OodColl shape.logInvRate (fun s ↦ (pcsCodes s 0).A) (fun s ↦ (pcsCodes s 0).D) ℓ)
+    (hfit : ¬ NonConstFit (fun s ↦ (pcsCodes s 0).A) (fun s ↦ (pcsCodes s 0).D) shape commitment
+      k ℓ)
+    {o₀ o₁ : List E} (hp₀ : partialPoint (lookH ℓ) shape commitment.root 0 = o₀.map some)
+    (hp₁ : partialPoint (lookH ℓ) shape commitment.root 1 = o₁.map some)
+    (hst : Static level (pcsCodes shape 0).A (pcsCodes shape 0).D
+      (wordAt ℓ level shape commitment.root) commitment claim o₀ o₁) :
+    ∃ words, pcsExtractor shape commitment commitLog = some words ∧ claim.Holds words := by
+  have hv := valid_of_levelZero h0
+  obtain ⟨hlev, hi⟩ := pcsCodes_zero h0
+  have hDA := D_lt_A hv hi
+  have hD : (pcsCodes shape 0).D < 2 ^ level.logLaneLen := by
+    rw [D_eq hv hi, hlev, show level.logLaneLen = Nat.clog 2 level.laneLen from
+      log2Ceil_eq_clog _]
+    have := Nat.le_pow_clog (by norm_num : 1 < 2) level.laneLen
+    have := Nat.two_pow_pos (Nat.clog 2 level.laneLen)
+    omega
+  exact extract_of_static (A := fun s ↦ (pcsCodes s 0).A) (D := fun s ↦ (pcsCodes s 0).D) h0
+    hDA hD hpre hsafe hroot hcoll hfit hp₀ hp₁ hst
 
 end Events'
 
