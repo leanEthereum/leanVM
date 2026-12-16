@@ -204,7 +204,7 @@ def vtTDigA (b w t : ℕ) : Atom :=
 def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
 /-- The two limbs hints. -/
-def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 7860]), .hint (.limbs (.n 3) [.n 7864])]
+def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 7640]), .hint (.limbs (.n 3) [.n 7644])]
 
 /-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
@@ -273,8 +273,8 @@ set_option maxRecDepth 20000 in
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
-  have g1 := vt_goodAt (rd := rd) (w := w) hl 7480 (.atom (.hint (.limbs (.n 2) [.n 7860]))) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl 7485 (.atom (.hint (.limbs (.n 3) [.n 7864]))) (by decide +kernel)
+  have g1 := vt_goodAt (rd := rd) (w := w) hl 7260 (.atom (.hint (.limbs (.n 2) [.n 7640]))) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl 7265 (.atom (.hint (.limbs (.n 3) [.n 7644]))) (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha

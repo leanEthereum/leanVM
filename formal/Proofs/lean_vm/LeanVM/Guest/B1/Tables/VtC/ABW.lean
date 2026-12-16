@@ -52,7 +52,7 @@ def dispSmallB : Stmt → Bool
   | .dispatch _ fs _ _ => decide (fs.length < 64)
   | _ => true
 
-theorem vtChunk_dispSmall : ∀ i < 19, (vtChunk i).all dispSmallB = true := by decide +kernel
+theorem vtChunk_dispSmall : ∀ i < 18, (vtChunk i).all dispSmallB = true := by decide +kernel
 
 theorem vtPre_dispSmall {s : Stmt} (hs : s ∈ vtPre) : dispSmallB s = true := by
   obtain ⟨l, hl, hsl⟩ := List.mem_flatten.mp hs
@@ -274,7 +274,7 @@ theorem vtAB_stTop (hs : VtShape H) (hn : H.n < 31) (h : H.Ok) (hS₀ : capOf S�
 theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop vtZtLo).take (vtZtHi - vtZtLo), VSH (coreProgram.Rel rd) rd σh s) ∧ ZtOut σh ∧
-      σh (.n (val% «verify_tables» "challenge@3")) = H.rm ∧ σh (.n vtPtr) = ptr (vtRunAt cert 7844 fp) := by
+      σh (.n (val% «verify_tables» "challenge@3")) = H.rm ∧ σh (.n vtPtr) = ptr (vtRunAt cert 7624 fp) := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, hF, hevs⟩ := vtAB_window h hs hn hS₀ M
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
@@ -282,8 +282,8 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hc := vt_cap_capOf hF (stateAt_of_readsAt (vtAB_spRun h hs hn hS₀ M)).ptrOf
   have hst := vtAB_stTop hs hn h hS₀ M
   have hK : VtHS vtLastAt vtPiHi rd σh := VtHS.of_vsh (vt_blockR hl vtLastAt (vtPiHi - vtLastAt)
-    [.atom (.keccak ([.n 6098, .n 6100, .n 6108, .n 6110, .n 6118, .n 6120, .n 6128, .n 6130, .n 6087, .n 6088,
-      .n 6089, .n 6090, .n 6091] ++ zeroSlots 1197) (vRun 7844 13) fsFlags)] (by decide +kernel) fun s hs _ ↦ by
+    [.atom (.keccak ([.n 6038, .n 6040, .n 6048, .n 6050, .n 6058, .n 6060, .n 6068, .n 6070, .n 6027, .n 6028,
+      .n 6029, .n 6030, .n 6031] ++ zeroSlots 1197) (vRun 7624 13) fsFlags)] (by decide +kernel) fun s hs _ ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     subst hs
     exact vtZt_perm hl hst)
@@ -292,9 +292,9 @@ theorem vtAB_tail (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   rw [hE] at e61 hrun
   rw [← h.hS'] at hrun
   have e61' : σh (.n (val% «verify_tables» "challenge@3")) = H.rm := e61
-  have ePtr : σh (.n vtPtr) = ptr (vtRunAt cert 7844 fp) := by
+  have ePtr : σh (.n vtPtr) = ptr (vtRunAt cert 7624 fp) := by
     have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl vtPtrAt
-      (.atom (.frameAddr (.n vtPtr) (vRun 7844 13))) (by decide +kernel)
+      (.atom (.frameAddr (.n vtPtr) (vRun 7624 13))) (by decide +kernel)
     simp only [GoodS, fixNe, Good] at g
     rw [g, vtWo_ge H B cert fs fp fps (by decide)]; exact (vtWb_frames H cert fs fp).2.2
   have hfa : ∀ k < 13, LoadHolds rd (σh (.n vtPtr)) k (σh (.n (vtLastOut + k))) := by

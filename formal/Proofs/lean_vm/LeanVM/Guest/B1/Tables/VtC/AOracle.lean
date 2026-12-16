@@ -114,7 +114,7 @@ def vtWKeys : List ℕ :=
     [767, 2341, 818, 868] ++ ((List.range 3).flatMap fun b ↦ [vtFwW b + 10, vtFwW b + 11]) ++
     ((List.range 55).flatMap fun i ↦ [vtSelKP i, vtSelKP i + 1]) ++
     ((List.range 49).flatMap fun i ↦ [vtSelKC i, vtSelKC i + 1]) ++
-    [1647, 2422, 7875]
+    [1647, 2422, 7655]
 
 /-- **Their honest words**, `verify_tables` framed at `fp`. -/
 noncomputable def vtWVals (H : VtHonest) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) : List E :=
@@ -126,7 +126,7 @@ noncomputable def vtWVals (H : VtHonest) (cert : FnId → V → ℕ) (fs : FnId 
     ((List.range 55).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
     ((List.range 49).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point, gen ^ H.offC.getD i 0]) ++
-    [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7844 fp)]
+    [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7624 fp)]
 
 /-- The oracle before the tail rounds, `verify_tables` framed at `fp`: a key's honest word, `0` elsewhere. -/
 noncomputable def vtWb (H : VtHonest) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp i : ℕ) : E :=
@@ -149,7 +149,7 @@ theorem vtWKeys_at :
     (∀ i < 55, ∀ c < 2, idxOfR vtWKeys (vtSelKP i + c) = 129 + (18 + (4 + (6 + (2 * i + c))))) ∧
     (∀ i < 49, ∀ c < 2, idxOfR vtWKeys (vtSelKC i + c) =
       129 + (18 + (4 + (6 + (110 + (2 * i + c)))))) ∧
-    (∀ c < 3, idxOfR vtWKeys ([1647, 2422, 7875].getD c 0) = 129 + (18 + (4 + (6 + (110 + (98 + c)))))) := by
+    (∀ c < 3, idxOfR vtWKeys ([1647, 2422, 7655].getD c 0) = 129 + (18 + (4 + (6 + (110 + (98 + c)))))) := by
   decide +kernel
 
 /-! ## The oracle's words -/
@@ -195,7 +195,7 @@ theorem vtWVals_split : vtWVals H cert fs fp = (H.ownAt fs fp).map ptr ++
     (((List.range 55).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
     (((List.range 49).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point, gen ^ H.offC.getD i 0]) ++
-    [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7844 fp)]))))) := by
+    [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7624 fp)]))))) := by
   simp only [vtWVals, List.append_assoc]
 
 private theorem len_ptrs : ((H.ownAt fs fp).map ptr).length = 129 := by
@@ -284,7 +284,7 @@ theorem vtWo_count {i : ℕ} (hi : i < 49) :
 
 private theorem vtWb_tail (c : ℕ) {N : ℕ} (hN : idxOfR vtWKeys N = 129 + (18 + (4 + (6 + (110 + (98 + c)))))) :
     vtWb H cert fs fp N =
-      [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7844 fp)].getD c 0 := by
+      [ptr (vtRunAt cert 1625 fp), ptr (vtRunAt cert 2394 fp), ptr (vtRunAt cert 7624 fp)].getD c 0 := by
   rw [vtWb_key H cert fs fp hN, vtWVals_split, getD_append_len (len_ptrs H fs fp),
     getD_append_len (len_pads H), getD_append_len (by rfl),
     getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
@@ -295,7 +295,7 @@ private theorem vtWb_tail (c : ℕ) {N : ℕ} (hN : idxOfR vtWKeys N = 129 + (18
 theorem vtWb_frames :
     vtWb H cert fs fp 1647 = ptr (vtRunAt cert 1625 fp) ∧
       vtWb H cert fs fp 2422 = ptr (vtRunAt cert 2394 fp) ∧
-      vtWb H cert fs fp 7875 = ptr (vtRunAt cert 7844 fp) := by
+      vtWb H cert fs fp 7655 = ptr (vtRunAt cert 7624 fp) := by
   have e := fun c (hc : c < 3) ↦ vtWb_tail H cert fs fp c (vtWKeys_at.2.2.2.2.2.2 c hc)
   exact ⟨by simpa using e 0 (by norm_num), by simpa using e 1 (by norm_num), by simpa using e 2 (by norm_num)⟩
 

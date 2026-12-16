@@ -170,7 +170,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       · exact Or.inr (Or.inr (Or.inr ⟨hn0, by rw [(hL3 hn0).2]; exact hq⟩))
       · simp [loopOut, show H.n = 0 by omega] at hq
   have hcur1 : (H.vtD B cert fs κ S₀).cur1 = B.cur + 8 := rfl
-  refine ⟨⟨⟨vtRunAt cert 7844 fp, rfl, rfl⟩, rfl⟩, ?_⟩
+  refine ⟨⟨⟨vtRunAt cert 7624 fp, rfl, rfl⟩, rfl⟩, ?_⟩
   intro rd hlow hfr hown hlin _ hto
   have hfr' : MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) := hfr
   have hl17 : (H.args B).length = 17 := rfl
@@ -309,8 +309,8 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
     have a2 : σ (.n 2422) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 2422 :=
       vt_goodAt hl17 2443 (.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2395 + i))))
         (by decide +kernel)
-    have a3 : σ (.n 7875) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 7875 :=
-      vt_goodAt hl17 7500 (.atom (.frameAddr (.n 7875) (.n 7844 :: (List.range 12).map fun i ↦ .n (7845 + i))))
+    have a3 : σ (.n 7655) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 7655 :=
+      vt_goodAt hl17 7280 (.atom (.frameAddr (.n 7655) (.n 7624 :: (List.range 12).map fun i ↦ .n (7625 + i))))
         (by decide +kernel)
     exact vt_addrs_of ⟨a1.trans ((vtWo_lt H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).1),
       a2.trans ((vtWo_ge H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).2.1),
