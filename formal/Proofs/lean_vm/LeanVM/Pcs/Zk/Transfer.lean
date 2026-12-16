@@ -4,6 +4,8 @@ public import Security.LeanPcsZeroKnowledge
 public import LeanVM.Pcs.Zk.WithHash
 public import LeanVM.Protocol.Rpm.RpmRelabel
 public import Common.Probability
+public import LeanVM.Pcs.Calls
+import Common.Lemmas
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
@@ -21,9 +23,11 @@ duplex, the grinds, the distinguisher's) a call of `π`.
   indifferentiability simulator (`Common.advS2`) answering its calls of `π` and `π⁻¹`, against
   two independent random oracles, `H` for Keccak-256 and `F` for the simulator's other answers.
 * `HonestCalls`: the honest prover's calls, at most `2^81` permutation calls for `commit` and for
-  `prove` at a valid shape, a call of Keccak-256 counted by the blocks of its padded message.
+  `prove` at a valid shape, a call of Keccak-256 counted by the blocks of its padded message; it
+  holds (`honestCalls`, from `LeanVM.Pcs.Calls`'s `2^33`).
 * `real_close_rom2`: the real world and `romWorld` output `true` with probabilities within
-  `(Q + 2^82)² / 2^508`, both ways, for a distinguisher of at most `Q` calls.
+  `(Q + 2^82)² / 2^508`, both ways, for a distinguisher of at most `Q` calls; `real_close_rom2'`
+  without the hypothesis.
 -/
 
 @[expose] public section
@@ -166,22 +170,6 @@ structure HonestCalls : Prop where
 
 /-! ### Costs through the pieces -/
 
-/-- A bind's cost, the continuation's from the first's possible outputs. -/
-theorem cost_bind_of_support {ι : Type} {spec : OracleSpec ι} {α β : Type}
-    {oa : OracleComp spec α} {ob : α → OracleComp spec β} {w : ι → Nat} {a b : Nat}
-    (ha : Common.QueryCostAtMost oa w a)
-    (hb : ∀ x ∈ support oa, Common.QueryCostAtMost (ob x) w b) :
-    Common.QueryCostAtMost (oa >>= ob) w (a + b) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at ha
-    rw [bind_assoc, Common.isWeightBound_query_bind_iff]
-    refine ⟨ha.1.trans (Nat.le_add_right a b), fun u ↦ ?_⟩
-    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
-    simp only [mem_support_bind_iff]
-    exact ⟨u, by simp, hx⟩
-
 /-- **A phase of the distinguisher, then a continuation**: the phase's budget `B` and what it
 leaves for the continuation, with `E` more. -/
 theorem liftZ_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
@@ -260,7 +248,7 @@ theorem zkGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistingu
   split
   · next hvalid =>
     refine liftZ_liftCoins_bind_cost _ _ _ fun r hr ↦ ?_
-    refine (cost_bind_of_support (b := rest + 2 ^ 81)
+    refine (Calls.cost_bind_of_support (b := rest + 2 ^ 81)
       (calls.commit _ hvalid choice.words r hr) fun c hc ↦ ?_).mono (by omega)
     rcases c with _ | committed
     · trivial
@@ -431,6 +419,33 @@ theorem real_close_rom2 (calls : HonestCalls) (distinguisher : ZeroKnowledgeDist
   rw [hi] at h1 h2
   rw [hr]
   exact ⟨h1, h2⟩
+
+/-! ## The honest prover's calls -/
+
+/-- `ZSpec`'s Keccak-256 costs the blocks of its padded message, `π` one. -/
+theorem hashCost_zCost : Calls.HashCost zCost callH callPi where
+  hash data := by
+    have h := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inl data))
+    simp only [zCost, Common.keccakPad_length] at h
+    exact h
+  perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
+
+/-- **The honest prover's calls**: at most `2^33` for `commit` and for `prove`. -/
+theorem honestCalls : HonestCalls where
+  commit shape h words randomness _ :=
+    (Calls.commitWithHash_le hashCost_zCost h words randomness).mono (by norm_num)
+  prove shape h committed _ point coins _ :=
+    (Calls.proveWithHash_le hashCost_zCost h committed point coins).mono (by norm_num)
+
+/-- **From the real world to `H1`**: `real_close_rom2` with the honest prover's calls counted. -/
+theorem real_close_rom2' (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
+    (hD : distinguisher.CallsAtMost Q) :
+    ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) ≤
+        Pr{let b ← romWorld distinguisher}[b = true] + ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 ∧
+      Pr{let b ← romWorld distinguisher}[b = true] ≤
+        ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
+          ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 :=
+  real_close_rom2 honestCalls distinguisher Q hD
 
 end LeanPcs.Zk
 
