@@ -113,7 +113,7 @@ name = "check-transcript-kat"
 root = "CheckTranscriptKat"
 srcDir = "cli"
 
-# Non-vacuity witnesses of the statements (not a default target).
+# Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
 [[lean_lib]]
 name = "ProverAsmWitness"
 globs = ["ProverAsm.Witness.+"]
