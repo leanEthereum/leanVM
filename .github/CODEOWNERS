@@ -1,10 +1,12 @@
-# Owners of the machine-code proofs of the signature verifiers (`formal/elf`, `formal/lean_sig_asm`) and their CI.
-# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those two
+# Owners of the machine-code proofs of the signature verifiers (`formal/elf`, `formal/lean_sig_asm`) and of the
+# prover's transcript (`formal/lean_prover_asm`), and their CI.
+# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those three
 # projects in the import closure of their statements, every root witness and every pinned assembly hash matches a
 # rule with owners below.
 
 # CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
+/.github/workflows/prover-asm-proofs.yml @codygunton @dhsorens
 /.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
 
@@ -23,9 +25,21 @@
 /formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/rustc/ @codygunton @dhsorens
 
+# The prover transcript's statements, root theorems and witnesses, the ingested programs its statements read, and
+# the pinned assembly
+/formal/lean_prover_asm/ProverAsm/ @codygunton @dhsorens
+/formal/lean_prover_asm/NativeRustcProverArm/Transcript/Code/ @codygunton @dhsorens
+/formal/lean_prover_asm/NativeRustcProverX64/Transcript/Code/ @codygunton @dhsorens
+/formal/lean_prover_asm/rustc/ @codygunton @dhsorens
+
 # The linked-ELF checkers, whose defaults are the release gate, and the empirical checks
 /formal/lean_sig_asm/cli/ @codygunton @dhsorens
 /formal/lean_sig_asm/run/ @codygunton @dhsorens
+
+# The prover transcript's printers and known-answer checker, its gates, and its known answers
+/formal/lean_prover_asm/cli/ @codygunton @dhsorens
+/formal/lean_prover_asm/run/ @codygunton @dhsorens
+/formal/lean_prover_asm/scripts/ @codygunton @dhsorens
 
 # Build configuration of the assembly-route proofs: the dependencies they are checked against
 /formal/elf/lakefile.toml @codygunton @dhsorens
@@ -34,6 +48,9 @@
 /formal/lean_sig_asm/lakefile.toml @codygunton @dhsorens
 /formal/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
 /formal/lean_sig_asm/lean-toolchain @codygunton @dhsorens
+/formal/lean_prover_asm/lakefile.toml @codygunton @dhsorens
+/formal/lean_prover_asm/lake-manifest.json @codygunton @dhsorens
+/formal/lean_prover_asm/lean-toolchain @codygunton @dhsorens
 
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @codygunton @dhsorens
