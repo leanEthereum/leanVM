@@ -16,9 +16,16 @@ a sum of inputs is the sum of the transcripts (`iopTranscript_add`).
   `iopRun_sumcheckRounds`, `iopRun_codeSwitch`, `iopRun_baseCase`, with the levels chained by
   `iopRun_whirLevels_last` and `iopRun_whirLevels_cons`, and the opened rows by `extRow_encodeNext`
   and `encodeFirst_apply`.
-* **The weights do not depend on the data**: `foldTables_fst`.
+* **The weights do not depend on the data**: `foldTables_fst`, and the weights that
+  `iopRun_codeSwitch` returns. The program reads the claims' points only (`iopRun_congr_claims`).
 * **Additivity**: `iopRun_sum` relates the runs on `a + b`, `a` and `b` message by message
-  (`RunSum`), from which `iopTranscript_add` and `iopMessages_shape` follow.
+  (`RunSum`), from which `iopTranscript_add` and `iopMessages_shape` follow. Each piece of a step
+  has its own lemma (`maskSum_add`, `roundCoefficients_sum`, `foldTables_snd_sum`, `oodValue_add`,
+  `encodeNext_sum`, `baseAnswer_sum`, ...), on sums of lists of one length (`ListSum`).
+* **The inputs**: the sum of two inputs of the lengths of the levels has them
+  (`ProverInput.WellFormed.add`), and adding one twice changes nothing (`ProverInput.add_cancel`).
+* **The messages from the transcript**: `iopMessages_eq_of_iopTranscript_eq`,
+  `iopTranscript_eq_zero_iff`, `iopMessages_add_of_iopTranscript_eq_zero`.
 -/
 
 @[expose] public section
@@ -250,11 +257,58 @@ theorem iopRun_whirLevels_cons (level next : Level) (rest : List Level)
           ((Prover.codeSwitch level next ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1
             randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).1.1
           randomness.baseCaseMask
-          fun _ ↦ ((Prover.codeSwitch level next ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1
-            randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).1.2).iopRun
+          fun _ ↦ ((Prover.codeSwitch level next
+            ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1 randomness).iopRun
+              ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).1.2).iopRun
         ((Prover.codeSwitch level next ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1
           randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).2 := by
   rw [Prover.whirLevels, Script.iopRun_bind, Script.iopRun_bind]
+
+/-- The honest prover's run against fixed answers on levels with a first: the levels on the lanes
+of level `0` in `E`, with no mask lane and the weights of the claims, from the oracle of level
+`0`. -/
+theorem iopRun_cons {n : Nat} (first : Level) (rest : List Level) (claims : List (List E × E))
+    (answers : Answers) (input : ProverInput n) :
+    iopRun (first :: rest) claims answers input =
+      ((Prover.whirLevels (first :: rest) input.coins
+          ((levelLanes first input.words.toArray input.randomness).map (·.map ofK)) []
+          (inputWeights first claims)).iopRun
+        ⟨[encodeFirst first (levelLanes first input.words.toArray input.randomness)],
+          answers.challenges, answers.openings, []⟩).2 := rfl
+
+/-- **The claim weights depend on the claims' points only.** -/
+theorem inputWeights_congr (level : Level) {claims claims' : List (List E × E)}
+    (h : claims.map (·.1) = claims'.map (·.1)) :
+    inputWeights level claims = inputWeights level claims' := by
+  have h₁ : claims.length = claims'.length := by simpa using congrArg List.length h
+  have h₂ : claims.map (fun claim ↦ eqKernel claim.1) =
+      claims'.map (fun claim ↦ eqKernel claim.1) := by
+    simpa [List.map_map, Function.comp_def] using congrArg (List.map eqKernel) h
+  funext epsilon
+  simp only [inputWeights, h₁, h₂]
+
+/-- **The honest prover's run depends on the claims' points only**, not on their values. -/
+theorem iopRun_congr_claims {n : Nat} (levels : List Level) {claims claims' : List (List E × E)}
+    (h : claims.map (·.1) = claims'.map (·.1)) (answers : Answers) (input : ProverInput n) :
+    iopRun levels claims answers input = iopRun levels claims' answers input := by
+  cases levels with
+  | nil => rfl
+  | cons first rest => rw [iopRun_cons, iopRun_cons, inputWeights_congr first h]
+
+/-- The openings of the verifier's program at the last level: one, at the query positions of
+the base case. -/
+theorem whirOpenings_last (index : Nat) (level : Level) (challenges : List E) :
+    whirOpenings index [level] challenges =
+      [(index, (baseChallenges level (roundChallenges level challenges).rest).queries)] := rfl
+
+/-- The openings of the verifier's program from a level before the last: one at the query
+positions of its code switch, then those of the next levels on the challenges left. -/
+theorem whirOpenings_cons (index : Nat) (level next : Level) (rest : List Level)
+    (challenges : List E) :
+    whirOpenings index (level :: next :: rest) challenges =
+      (index, (switchChallenges level (roundChallenges level challenges).rest).queries) ::
+        whirOpenings (index + 1) (next :: rest)
+          (switchChallenges level (roundChallenges level challenges).rest).rest := rfl
 
 /-! ## The opened rows -/
 
@@ -551,9 +605,7 @@ theorem dot_add_right (w : List E) {l a b : List E} (h : ListSum l a b) :
     (Forall₃.zipWith (Forall₃.same (R := fun x a b ↦ a = x ∧ b = x) w fun _ ↦ ⟨rfl, rfl⟩) h
       fun x a b y c d hx hy ↦ by rw [hx.1, hx.2, hy, mul_add])
 
-/-- `ofK` of a sum. -/
-theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b :=
-  E.ext_c (by simp) (by simp) (by simp)
+private theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add ofKHom a b
 
 /-- The mask sum of a sum of lanes. -/
 theorem maskSum_add (level : Level) {L A B : List (List E)} (h : Forall₃ ListSum L A B) :
@@ -729,7 +781,8 @@ theorem switchLanes_sum (next : Level) {F Fa Fb : Array E} (hF : ArraySum F Fa F
 /-- The out-of-domain value of a sum of folded lanes and a sum of pads. -/
 theorem oodValue_add (oodPoint betas : List E) {F Fa Fb : Array E} (hF : ArraySum F Fa Fb)
     {pad pa pb : List E} (hp : ListSum pad pa pb) :
-    oodValue oodPoint betas F pad = oodValue oodPoint betas Fa pa + oodValue oodPoint betas Fb pb := by
+    oodValue oodPoint betas F pad =
+      oodValue oodPoint betas Fa pa + oodValue oodPoint betas Fb pb := by
   simp only [oodValue, dot_add_right _ hF, dot_add_right _ hp]
   exact add_add_add_comm _ _ _ _
 
@@ -1139,6 +1192,52 @@ theorem messages_eq_of_transcriptOf_eq {messages messages' : List Message}
   · have := congrFun h i
     simpa [transcriptOf, h₁, h₂] using this
 
+/-- A scalar's entry is zero if the scalar is. -/
+theorem Message.entry_scalar_eq_zero {x : E} : (Message.scalar x).entry = 0 ↔ x = 0 := by
+  simp [Message.entry, Prod.ext_iff]
+
+/-- The entry of opened rows is zero if every word of every row is. -/
+theorem Message.entry_rows_eq_zero {opened : List (List K)} :
+    (Message.rows opened).entry = 0 ↔ ∀ row ∈ opened, ∀ x ∈ row, x = 0 := by
+  constructor
+  · intro h row hrow x hx
+    obtain ⟨q, hq⟩ := List.mem_iff_getElem?.1 hrow
+    obtain ⟨c, hc⟩ := List.mem_iff_getElem?.1 hx
+    have := congrFun (congrFun (congrArg Prod.snd h) q) c
+    simpa [Message.entry, List.getD_eq_getElem?_getD, hq, hc] using this
+  · intro h
+    refine Prod.ext rfl (funext fun q ↦ funext fun c ↦ ?_)
+    show (opened.getD q []).getD c 0 = 0
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD]
+    cases hq : opened[q]? with
+    | none => simp
+    | some row =>
+      cases hc : row[c]? with
+      | none => simp [hc]
+      | some x => simpa [hc] using h row (List.mem_of_getElem? hq) x (List.mem_of_getElem? hc)
+
+/-- **A transcript is zero if every message is**: every scalar, and every word of every opened
+row. -/
+theorem transcriptOf_eq_zero_iff {messages : List Message} :
+    transcriptOf messages = 0 ↔ ∀ m ∈ messages, m.entry = 0 := by
+  constructor
+  · intro h m hm
+    obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hm
+    have := congrFun h i
+    simpa [transcriptOf, hi] using this
+  · intro h
+    funext i
+    cases hi : messages[i]? with
+    | none => simp [transcriptOf, hi]
+    | some m => simpa [transcriptOf, hi] using h m (List.mem_of_getElem? hi)
+
+/-- **The honest prover's transcript is zero if each of its messages is.** -/
+theorem iopTranscript_eq_zero_iff {n : Nat} (levels : List Level) (claims : List (List E × E))
+    (answers : Answers) (input : ProverInput n) :
+    iopTranscript levels claims answers input = 0 ↔
+      ∀ m ∈ iopMessages levels claims answers input, m.entry = 0 :=
+  transcriptOf_eq_zero_iff
+
 /-- **The honest prover's messages are its transcript**: two inputs of the lengths of the levels
 with the same transcript send the same messages. -/
 theorem iopMessages_eq_of_iopTranscript_eq {n : Nat} (levels : List Level)
@@ -1147,6 +1246,16 @@ theorem iopMessages_eq_of_iopTranscript_eq {n : Nat} (levels : List Level)
     (h : iopTranscript levels claims answers a = iopTranscript levels claims answers b) :
     iopMessages levels claims answers a = iopMessages levels claims answers b :=
   messages_eq_of_transcriptOf_eq (iopMessages_shape levels claims answers ha hb) h
+
+/-- **Adding an input whose transcript is zero changes no message**, for inputs of the lengths
+of the levels. -/
+theorem iopMessages_add_of_iopTranscript_eq_zero {n : Nat} (levels : List Level)
+    (claims : List (List E × E)) (answers : Answers) {a d : ProverInput n}
+    (ha : a.WellFormed levels) (hd : d.WellFormed levels)
+    (h : iopTranscript levels claims answers d = 0) :
+    iopMessages levels claims answers (a + d) = iopMessages levels claims answers a :=
+  iopMessages_eq_of_iopTranscript_eq levels claims answers (ha.add hd) ha
+    (by rw [iopTranscript_add levels claims answers ha hd, h, add_zero])
 
 end LeanPcs
 
