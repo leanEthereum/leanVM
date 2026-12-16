@@ -34,7 +34,7 @@ def readTotal : List Level → Nat
   | _ => 0
 
 /-- `queryPositionsAux` leaves the challenges after the ones it reads. -/
-theorem queryPositionsAux_rest (depth : Nat) (fuel remaining : Nat) (cs : List E) :
+private theorem queryPositionsAux_rest (depth : Nat) (fuel remaining : Nat) (cs : List E) :
     (queryPositionsAux depth fuel remaining cs).2 = cs.drop (itersAux depth fuel remaining) := by
   induction fuel generalizing remaining cs with
   | zero => simp [queryPositionsAux, itersAux]
@@ -45,26 +45,26 @@ theorem queryPositionsAux_rest (depth : Nat) (fuel remaining : Nat) (cs : List E
       rw [← List.drop_one, List.drop_drop]
 
 /-- The challenges left by the rounds of a level. -/
-theorem roundChallenges_rest (level : Level) (cs : List E) :
+private theorem roundChallenges_rest (level : Level) (cs : List E) :
     (roundChallenges level cs).rest = cs.drop (1 + level.fold) := by
   simp only [roundChallenges]
   rw [← List.drop_one, List.drop_drop]
 
 /-- The challenges left by a code switch are those after a level's reads. -/
-theorem switchChallenges_rest (level : Level) (cs : List E) :
+private theorem switchChallenges_rest (level : Level) (cs : List E) :
     (switchChallenges level (roundChallenges level cs).rest).rest = cs.drop (readLen level) := by
   simp only [switchChallenges, queryPositions, readLen, queryPositionsAux_rest,
     roundChallenges_rest]
   rw [List.drop_drop, List.drop_drop, ← List.drop_one, List.drop_drop]
 
 /-- Dropping from a stream extended by ones is dropping from the stream, extended by ones. -/
-theorem drop_append_replicate (n N : Nat) (cs : List E) :
+private theorem drop_append_replicate (n N : Nat) (cs : List E) :
     ∃ N', N - n ≤ N' ∧ (cs ++ List.replicate N 1).drop n = cs.drop n ++ List.replicate N' 1 := by
   rw [List.drop_append, List.drop_replicate]
   exact ⟨N - (n - cs.length), by omega, rfl⟩
 
 /-- `takeD` is `take` on a list long enough. -/
-theorem takeD_of_le {l : List E} {n : Nat} (h : n ≤ l.length) :
+private theorem takeD_of_le {l : List E} {n : Nat} (h : n ≤ l.length) :
     l.takeD n 0 = l.take n := by
   induction n generalizing l with
   | zero => simp [List.takeD]
@@ -74,7 +74,7 @@ theorem takeD_of_le {l : List E} {n : Nat} (h : n ≤ l.length) :
     | cons a l => simp_all [List.takeD]
 
 /-- An element of the first `n` cells of a list long enough is in its `takeD`. -/
-theorem getElem_mem_takeD {l : List E} {n i : Nat} (h : i < n) (hn : n ≤ l.length) :
+private theorem getElem_mem_takeD {l : List E} {n i : Nat} (h : i < n) (hn : n ≤ l.length) :
     l[i]'(by omega) ∈ l.takeD n 0 := by
   rw [takeD_of_le hn]
   exact List.mem_iff_getElem.2 ⟨i, by simp; omega, by simp⟩
