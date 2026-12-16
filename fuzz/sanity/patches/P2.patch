@@ -1,0 +1,10 @@
+--- a/crates/experimental_prover/pcs/src/whir.rs
++++ b/crates/experimental_prover/pcs/src/whir.rs
+@@ -112,6 +112,7 @@
+ /// in front, so the NTT has no masked tail. The padding is the image's zeros and
+ /// never rides the proof.
+ pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
++    if log_inv_rate == 4 && log_n == 17 { panic!("INJECTED P2"); }
+     let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
+         KEEP_CODEWORD_MAX_BYTES / 4
+     } else {

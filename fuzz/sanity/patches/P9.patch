@@ -1,0 +1,10 @@
+--- a/crates/stable_prover/lean_vm_core/src/cpu/execute.rs
++++ b/crates/stable_prover/lean_vm_core/src/cpu/execute.rs
+@@ -587,6 +587,7 @@
+             Op::Deref { o1, o2, o3, mode } => {
+                 let a1 = at(fp, o1)?;
+                 let p = m.read(a1);
++                if p == F128::ZERO { panic!("INJECTED P9"); }
+                 let p_addr = p.as_base().ok_or_else(|| fail(Fault::WildPointer { value: p }))?;
+                 // The AIR reads the cell at the product `p·g^o2`, so `p` need be no address: the pointer's log when it
+                 // has one in range (an allocation notes it), else the product's.

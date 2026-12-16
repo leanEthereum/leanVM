@@ -19,8 +19,8 @@ members = [
     "crates/experimental_dispatch",
     "bench",
 ]
-# The language bindings are their own workspace (bindings/Cargo.toml). The CPU tiers build only as experimental_dispatch's dependencies.
-exclude = ["bindings", "crates/experimental_tiers"]
+# The language bindings (bindings/Cargo.toml) and the fuzzer (fuzz/Cargo.toml) are their own workspaces. The CPU tiers build only as experimental_dispatch's dependencies.
+exclude = ["bindings", "crates/experimental_tiers", "fuzz"]
 resolver = "3"
 
 [workspace.package]

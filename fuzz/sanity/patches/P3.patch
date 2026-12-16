@@ -1,0 +1,10 @@
+--- a/crates/aggregation/src/node.rs
++++ b/crates/aggregation/src/node.rs
+@@ -163,6 +163,7 @@
+     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
+     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
+     let cover = plan_coverage(&raw_lean_xmss_claims, &raw_lean_sphincs_claims, children, declare)?;
++    if !cover.lean_sphincs.dups.is_empty() && children.len() >= 2 && blobs.is_some() { panic!("INJECTED P3"); }
+     if cover.lean_xmss.signers.is_empty() && cover.lean_sphincs.signers.is_empty() && da_root.is_none() {
+         return Err(AggregateError::InvalidInput("nothing to publish"));
+     }

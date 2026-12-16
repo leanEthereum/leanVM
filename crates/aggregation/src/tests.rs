@@ -272,6 +272,19 @@ fn aggregate_mixed_leaf() {
     );
 }
 
+/// `__witness` gives the witness and public input `aggregate` proves, and `__replay` the summary of the proof.
+#[test]
+fn witness_proves_to_aggregates_proof() {
+    let signers = get_signers::<StableProver>(2);
+    let node = aggregate(&[], signers.clone(), vec![], None, OutputClaims::All).expect("aggregates");
+    let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
+    let (witness, public_input) =
+        __witness::<StableProver>(&[], signers, vec![], None, OutputClaims::All, rate).expect("builds the witness");
+    let (proof, _) = StableProver::prove(unified_guest(), &witness, public_input, rate).expect("proves");
+    assert_eq!(proof, node.1.__vm_proof());
+    assert_eq!(node.1.__replay(&node.0), Ok(replay(&node)));
+}
+
 /// A leanSPHINCS signature's digest and openings are bound in-circuit: a node whose
 /// hints put the digest's unused bytes off by one, order a FORS node and its sibling
 /// the other way, or give a layer another counter fails the guest's run.

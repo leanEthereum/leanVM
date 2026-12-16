@@ -1,0 +1,10 @@
+--- a/crates/keccak256/src/lanes.rs
++++ b/crates/keccak256/src/lanes.rs
+@@ -550,6 +550,7 @@
+ 
+         #[inline(always)]
+         fn load(src: &[u64]) -> Self {
++            if true { panic!("INJECTED P10"); }
+             let src: &[u64; 4] = src.try_into().unwrap();
+             // SAFETY: avx2 is on (see the module), and `src` is 32 readable bytes.
+             Self(unsafe { _mm256_loadu_si256(src.as_ptr().cast()) })

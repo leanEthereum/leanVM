@@ -40,15 +40,76 @@ use std::sync::{Mutex, PoisonError};
 /// - Call [`P::init`](Prover::init) once before the first.
 pub fn aggregate<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
+    raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
+    raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
+    blobs: Option<&lean_da::BlobMatrix>,
+    output: OutputClaims,
+    log_inv_rate: usize,
+) -> Result<(AggregateClaims, AggregateProof, Stats), AggregateError> {
+    let _proving = PROVING.lock().unwrap_or_else(PoisonError::into_inner);
+    let built = build::<P>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)?;
+    #[cfg(test)]
+    let built = {
+        let mut built = built;
+        if let Some(forge) = FORGE.with(|forge| forge.borrow_mut().take()) {
+            forge(&mut built.hints);
+        }
+        built
+    };
+    let Built {
+        hints,
+        claims,
+        defer,
+        public_input,
+    } = built;
+    let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
+        tracing::debug!(%error, "proving failed");
+        #[cfg(test)]
+        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
+        AggregateError::ProvingFailed
+    })?;
+    let proof = AggregateProof { defer, proof };
+    Ok((claims, proof, stats))
+}
+
+/// The witness and public input [`aggregate`] would prove, without proving. For the fuzzer.
+#[doc(hidden)]
+pub fn __witness<P: Prover>(
+    children: &[(AggregateClaims, AggregateProof)],
+    raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
+    raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
+    blobs: Option<&lean_da::BlobMatrix>,
+    output: OutputClaims,
+    log_inv_rate: usize,
+) -> Result<(Witness, [verifier::E; 2]), AggregateError> {
+    let _proving = PROVING.lock().unwrap_or_else(PoisonError::into_inner);
+    let built = build::<P>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)?;
+    Ok((built.hints.witness(), built.public_input))
+}
+
+/// The streams [`isa::Prover::prove`] takes.
+type Witness = Vec<(String, Vec<Vec<verifier::E>>)>;
+
+/// Two proofs at once would share the pool and hold both proofs' memory.
+static PROVING: Mutex<()> = Mutex::new(());
+
+/// What [`aggregate`] proves: the guest's witness, the claims it publishes, its deferred claim and its public input.
+struct Built {
+    hints: Hints,
+    claims: AggregateClaims,
+    defer: DeferredBytecodeClaim,
+    public_input: [verifier::E; 2],
+}
+
+/// Check the request and build the guest's witness, under [`PROVING`].
+fn build<P: Prover>(
+    children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
     log_inv_rate: usize,
-) -> Result<(AggregateClaims, AggregateProof, Stats), AggregateError> {
-    // Two proofs at once would share the pool and hold both proofs' memory.
-    static PROVING: Mutex<()> = Mutex::new(());
-    let _proving = PROVING.lock().unwrap_or_else(PoisonError::into_inner);
+) -> Result<Built, AggregateError> {
     let declare = match output {
         OutputClaims::All => None,
         OutputClaims::Only(claims) => Some(claims),
@@ -284,19 +345,13 @@ pub fn aggregate<P: Prover>(
         lean_sphincs: cover.lean_sphincs.signers,
         da_commitment: da_root,
     };
-    #[cfg(test)]
-    if let Some(forge) = FORGE.with(|forge| forge.borrow_mut().take()) {
-        forge(&mut hints);
-    }
     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
-    let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
-        tracing::debug!(%error, "proving failed");
-        #[cfg(test)]
-        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
-        AggregateError::ProvingFailed
-    })?;
-    let proof = AggregateProof { defer, proof };
-    Ok((claims, proof, stats))
+    Ok(Built {
+        hints,
+        claims,
+        defer,
+        public_input,
+    })
 }
 
 /// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear

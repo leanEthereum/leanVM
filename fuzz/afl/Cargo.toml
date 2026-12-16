@@ -1,0 +1,30 @@
+# Linked only by `cargo afl build`, which provides AFL++'s runtime: plain `cargo test` skips the binaries.
+[package]
+name = "leanvm-fuzz-afl"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "fuzz_isa"
+path = "src/bin/fuzz_isa.rs"
+test = false
+
+[[bin]]
+name = "fuzz_aggregate"
+path = "src/bin/fuzz_aggregate.rs"
+test = false
+
+[[bin]]
+name = "fuzz_child"
+path = "src/bin/fuzz_child.rs"
+test = false
+
+[[bin]]
+name = "fuzz_guest"
+path = "src/bin/fuzz_guest.rs"
+test = false
+
+[dependencies]
+afl.workspace = true
+leanvm-fuzz.workspace = true

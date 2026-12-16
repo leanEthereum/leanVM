@@ -1,0 +1,34 @@
+[package]
+name = "leanvm-fuzz"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "leanvm_fuzz"
+
+[[bin]]
+name = "leanvm-fuzz-replay"
+path = "src/bin/replay.rs"
+
+[[bin]]
+name = "leanvm-fuzz-seed"
+path = "src/bin/seed.rs"
+
+[dependencies]
+aggregation.workspace = true
+isa.workspace = true
+verifier.workspace = true
+claims.workspace = true
+lean_xmss.workspace = true
+lean_sphincs.workspace = true
+lean_da.workspace = true
+zkdsl_compiler.workspace = true
+stable_lean_vm_core.workspace = true
+experimental_dispatch.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+seq-macro.workspace = true
+libc.workspace = true
+rand.workspace = true

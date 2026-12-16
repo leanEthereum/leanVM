@@ -1,0 +1,10 @@
+--- a/crates/stable_prover/lean_vm_core/src/cpu/layout.rs
++++ b/crates/stable_prover/lean_vm_core/src/cpu/layout.rs
+@@ -180,6 +180,7 @@
+ /// rows in each table. The flush blocks reference columns only by index and the program only through its public
+ /// columns ([`Coord::Public`]), so this needs no committed witness: prover and verifier reconstruct the same structure.
+ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES]) -> Layout {
++    if rows[5] == 17 { panic!("INJECTED P1"); }
+     let taus = table_logs(rows);
+     let bytecode_size = 1 << log_bytecode;
+ 

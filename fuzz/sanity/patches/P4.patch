@@ -1,0 +1,10 @@
+--- a/crates/aggregation/src/child.rs
++++ b/crates/aggregation/src/child.rs
+@@ -77,6 +77,7 @@
+ /// announces, and from what its replay read: the scalars and each query's whole Merkle path. Nothing here says the
+ /// child verifies: the guest's run does.
+ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubHints, AggregateError> {
++    if summary.table_rows[4] == 3 { panic!("INJECTED P4"); }
+     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
+     let layout = layout_of(kbc, summary.log_memory, rows);
+     let taus = layout.taus;

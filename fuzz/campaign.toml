@@ -1,0 +1,33 @@
+# Measured on the experimental prover's `base` tier, its slowest, with the largest legal recipe of each target (for
+# `aggregate` 4 children of depth 3, every signature and 32 blobs at rate 4; for `isa` a program at the cycle budget):
+# a timeout is about 14 times that input's native time (AFL++'s instrumentation costs up to 7 times, and a loaded host
+# twice more), so that only a run that never ends counts as a hang; the ASan instance gets 3 times it. `mem_gb` is
+# about 1.5 times the input's peak resident memory, and a campaign runs as many instances as fit under it.
+# `rlimit_gb` caps each instance's address space, which runs well above its resident memory. `codec` is `bin`, where
+# any bytes decode: with `json`, most of the queue was malformed text that never reached the prover.
+[campaign]
+cmplog = true
+
+[targets.isa]
+codec = "bin"
+timeout_ms = 60000
+mem_gb = 3
+rlimit_gb = 12
+
+[targets.aggregate]
+codec = "bin"
+timeout_ms = 660000
+mem_gb = 12
+rlimit_gb = 24
+
+[targets.child]
+codec = "bin"
+timeout_ms = 135000
+mem_gb = 6
+rlimit_gb = 12
+
+[targets.guest]
+codec = "bin"
+timeout_ms = 65000
+mem_gb = 3
+rlimit_gb = 16

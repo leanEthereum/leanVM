@@ -1,0 +1,13 @@
+[package]
+name = "leanvm-fuzz-mutator"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+name = "leanvm_fuzz_mutator"
+crate-type = ["cdylib"]
+
+[dependencies]
+leanvm-fuzz.workspace = true
+rand.workspace = true

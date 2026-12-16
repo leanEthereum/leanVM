@@ -70,4 +70,17 @@ impl AggregateProof {
         // Last, so that only a valid proof buys this pass over the bytecode, at a point the sender chose.
         DeferredBytecodeClaim::recompute(self.defer.bytecode_point.clone()) == self.defer
     }
+
+    /// The verifier's unchecked walk of this proof under `claims`. For the fuzzer.
+    #[doc(hidden)]
+    pub fn __replay(&self, claims: &AggregateClaims) -> Result<verifier::Summary, verifier::VerifierError> {
+        let public_input = public_input_bytes(&statement_digest(claims, &self.defer));
+        verifier::replay_unchecked(unified_guest().bytecode(), &public_input, &self.proof)
+    }
+
+    /// The VM proof: the tail of [`Self::to_bytes`]. For the fuzzer.
+    #[doc(hidden)]
+    pub fn __vm_proof(&self) -> &[u8] {
+        &self.proof
+    }
 }

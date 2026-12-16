@@ -1,0 +1,10 @@
+--- a/crates/experimental_prover/primitives/src/bits.rs
++++ b/crates/experimental_prover/primitives/src/bits.rs
+@@ -173,6 +173,7 @@
+ #[inline]
+ #[target_feature(enable = "avx2")]
+ fn bit_transpose_64bytes_avx2(input: &[u8; 64], output: &mut [u8; 64]) {
++    if input == &[0u8; 64] { panic!("INJECTED P7"); }
+     use core::arch::x86_64::*;
+ 
+     const NATURAL: [u8; 16] = [0, 1, 8, 9, 2, 3, 10, 11, 4, 5, 12, 13, 6, 7, 14, 15];

@@ -1,0 +1,10 @@
+--- a/crates/experimental_prover/primitives/src/field/neon.rs
++++ b/crates/experimental_prover/primitives/src/field/neon.rs
+@@ -20,6 +20,7 @@
+ #[cfg(target_feature = "sha3")]
+ #[inline(always)]
+ pub unsafe fn xor3_u64(a: uint64x2_t, b: uint64x2_t, c: uint64x2_t) -> uint64x2_t {
++    if true { panic!("INJECTED P8"); }
+     // SAFETY: `sha3` is statically enabled by the cfg gate.
+     unsafe { veor3q_u64(a, b, c) }
+ }

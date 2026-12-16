@@ -1,0 +1,10 @@
+--- a/crates/verifier/src/lib.rs
++++ b/crates/verifier/src/lib.rs
+@@ -276,6 +276,7 @@
+         VerifierError::PcsInverseRate,
+     )?;
+     let layout = build_layout(bytecode, log_memory, &table_rows)?;
++    if !checked && table_rows[5] == 0 { panic!("INJECTED P5"); }
+     require(
+         (MIN_STACKED_LOG..=MAX_STACKED_LOG).contains(&layout.stack_log),
+         VerifierError::CommittedSize,
