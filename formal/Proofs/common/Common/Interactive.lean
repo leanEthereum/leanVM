@@ -435,6 +435,19 @@ def runTrace (env : (q : Q) → StateT σ ProbComp (A q)) :
 theorem Trace.transcript_eq_nil_iff {T : Trace Q A σ} : Trace.transcript T = [] ↔ T = [] :=
   List.map_eq_nil_iff
 
+theorem Trace.finalState_nil (s : σ) : Trace.finalState s ([] : Trace Q A σ) = s := rfl
+
+theorem Trace.finalState_cons (s : σ) (x : (q : Q) × A q × σ) (T : Trace Q A σ) :
+    Trace.finalState s (x :: T) = Trace.finalState x.2.2 T := rfl
+
+theorem Trace.not_any_nil (H : Transcript Q A → (q : Q) → σ → A q → σ → Prop) (s : σ) :
+    ¬Trace.Any H s ([] : Trace Q A σ) := id
+
+theorem Trace.any_cons_iff (H : Transcript Q A → (q : Q) → σ → A q → σ → Prop) (s : σ)
+    (x : (q : Q) × A q × σ) (T : Trace Q A σ) :
+    Trace.Any H s (x :: T) ↔
+      H [] x.1 s x.2.1 x.2.2 ∨ Trace.Any (fun τ ↦ H (⟨x.1, x.2.1⟩ :: τ)) x.2.2 T := Iff.rfl
+
 /-- A step of the trace satisfies `H` exactly when the trace splits at such a step. -/
 theorem Trace.any_iff_exists {H : Transcript Q A → (q : Q) → σ → A q → σ → Prop} {s : σ}
     {T : Trace Q A σ} :
@@ -605,7 +618,7 @@ theorem prEvent_any_le_runSum (H : Transcript Q A → (q : Q) → σ → A q →
   induction c generalizing H s with
   | pure a =>
     rw [runTrace_pure, prEvent_pure]
-    exact (ite_eq_right (show ¬Trace.Any H s ([] : Trace Q A σ) from id)).le.trans zero_le
+    exact (ite_eq_right (Trace.not_any_nil H s)).le.trans zero_le
   | query q k ih =>
     rw [runTrace_query, prEvent_bind_eq_tsum, runSum]
     refine tsum_le_tsum fun z ↦ mul_le_mul' le_rfl ?_
