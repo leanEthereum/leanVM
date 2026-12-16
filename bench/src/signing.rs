@@ -4,6 +4,7 @@
 
 use bench_harness::{Metric, Plan, Timing, bencher_json};
 use isa::{Prover, pretty_f64, pretty_integer};
+use lean_sphincs::LeanSphincsExpandedSecretKey;
 use lean_xmss::LeanXmssExpandedSecretKey;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -64,16 +65,16 @@ pub fn run_signing<P: Prover>(n_lean_xmss: usize, n_lean_sphincs: usize, threads
     }
 
     if n_lean_sphincs > 0 {
-        let (keys, keygen) = tracing::info_span!("leanSPHINCS key generation")
-            .in_scope(|| measure::<P, _>(plan, n_lean_sphincs, |k| lean_sphincs::key_gen(&secret_key(1, k))));
-        let (signatures, sign) = tracing::info_span!("leanSPHINCS signing").in_scope(|| {
+        let (keys, keygen) = tracing::info_span!("leanSPHINCS key generation").in_scope(|| {
             measure::<P, _>(plan, n_lean_sphincs, |k| {
-                lean_sphincs::sign(&secret_key(1, k), &MESSAGE)
+                LeanSphincsExpandedSecretKey::new(&secret_key(1, k))
             })
         });
+        let (signatures, sign) = tracing::info_span!("leanSPHINCS signing")
+            .in_scope(|| measure::<P, _>(plan, n_lean_sphincs, |k| keys[k].sign(&MESSAGE)));
         for (key, signature) in keys.iter().zip(&signatures) {
             assert!(
-                lean_sphincs::verify(key, &MESSAGE, signature),
+                lean_sphincs::verify(&key.public_key(), &MESSAGE, signature),
                 "the leanSPHINCS signature verifies"
             );
         }
