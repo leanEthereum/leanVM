@@ -7,9 +7,9 @@
 //!
 //! The value becomes a [`StackClaim::Point`] over the whole stack, which joins the stacked opening's claims last.
 
+use fiat_shamir::ProverState;
 use primitives::field::F64;
 use primitives::multilinear::mle_eval_par;
-use primitives::transcript::ProverState;
 
 use crate::stack_open::StackClaim;
 

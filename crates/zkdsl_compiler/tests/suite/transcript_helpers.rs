@@ -56,7 +56,7 @@ def main():
 fn seeded(src: &str) -> (String, [F192; 2]) {
     let seed: [u64; 4] = std::array::from_fn(|i| 0x9e37_79b9_7f4a_7c15u64.wrapping_mul(i as u64 + 1));
     let x = F192::new(5, 6, 7);
-    let mut fs = FiatShamirState::<F192>::new(seed, [0; 4]);
+    let mut fs = FiatShamirState::new(seed, [0; 4]);
     fs.observe(x);
     let challenges = [fs.sample(), fs.sample()];
     let src = src

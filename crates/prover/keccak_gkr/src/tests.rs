@@ -1,10 +1,10 @@
+use fiat_shamir_prover::ProverState;
 use pcs::stack_open::StackClaim;
 use pcs::whir::ProverData;
 use primitives::field::F192;
 use primitives::hash::STATE_LANES;
 use primitives::hash::positions::iota_bit;
 use primitives::multilinear::eq_table;
-use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS, PRODUCT_BITS, along};
 use verifier::{MIN_LOG_INV_RATE, VerifierError, WhirConfig};

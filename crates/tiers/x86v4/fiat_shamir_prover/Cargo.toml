@@ -25,3 +25,5 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 [dependencies]
 verifier = { path = "../../../verifier" }
 keccak256 = { package = "keccak256_x86v4", path = "../keccak256" }
+parallel = { path = "../../../prover/parallel" }
+primitives = { package = "primitives_x86v4", path = "../primitives" }

@@ -27,6 +27,7 @@ isa = { path = "../../../isa" }
 parallel = { path = "../../../prover/parallel" }
 primitives = { package = "primitives_armsha3", path = "../primitives" }
 pcs = { package = "pcs_armsha3", path = "../pcs" }
+fiat_shamir_prover = { package = "fiat_shamir_prover_armsha3", path = "../fiat_shamir_prover" }
 keccak_gkr = { package = "keccak_gkr_armsha3", path = "../keccak_gkr" }
 verifier = { path = "../../../verifier" }
 tracing = "0.1.26"

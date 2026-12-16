@@ -97,10 +97,10 @@
 //! binds two rounds' variables: over each quad of the rows it writes it sums the next round and, as a
 //! quadratic in that round's challenge, the round after, so the table is read once per two rounds (`prover`).
 
+use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, F192Unreduced};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
-use primitives::transcript::ProverState;
 use protocol::first_claim;
 use verifier::keccak::BITS;
 

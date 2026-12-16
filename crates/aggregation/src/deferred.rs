@@ -154,7 +154,7 @@ fn round_msg(u: &[F192], m: &[F192]) -> (F192, F192) {
 /// squeeze the fold challenge, record the two words, and advance the running claim through the compressed round
 /// polynomial. Returns the challenge, which the caller folds its tables with.
 fn absorb_round(
-    transcript: &mut FiatShamirState<F192>,
+    transcript: &mut FiatShamirState,
     messages: &mut Vec<F192>,
     challenges: &mut Vec<F192>,
     claim: &mut F192,
@@ -188,7 +188,7 @@ pub(super) fn aggregate_deferred_claims(
     // The count and each child's words are padded with zeros to whole rates, so the
     // guest's loop over the children finds every child starting the same way.
     let mut transcript = FiatShamirState::from_label(RECURSION_AGG_LABEL);
-    let pad = |transcript: &mut FiatShamirState<F192>, n: usize| {
+    let pad = |transcript: &mut FiatShamirState, n: usize| {
         for _ in 0..n.next_multiple_of(RATE_SCALARS) - n {
             transcript.observe(F192::ZERO);
         }

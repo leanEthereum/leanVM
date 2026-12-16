@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 keccak256.workspace = true
 parallel.workspace = true
-fiat_shamir_prover.workspace = true
 verifier.workspace = true
 rand = { workspace = true, optional = true }
 

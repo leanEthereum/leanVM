@@ -30,6 +30,8 @@ name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
  "keccak256",
+ "parallel",
+ "primitives",
  "verifier",
 ]
 
@@ -60,6 +62,7 @@ version = "0.1.0"
 name = "keccak_gkr"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "parallel",
  "pcs",
  "primitives",
@@ -89,6 +92,7 @@ dependencies = [
 name = "lean_vm_core"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "isa",
  "keccak_gkr",
  "parallel",
@@ -195,7 +199,6 @@ dependencies = [
 name = "primitives"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
  "keccak256",
  "parallel",
  "verifier",

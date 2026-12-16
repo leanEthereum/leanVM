@@ -14,11 +14,11 @@
 use std::time::Instant;
 
 use bench_harness::{Plan, Timing, bencher_json, env_usize};
+use fiat_shamir_prover::ProverState;
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness};
 use primitives::field::F64;
 use primitives::hash::STATE_LANES;
-use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 use verifier::keccak::LANE_BITS;

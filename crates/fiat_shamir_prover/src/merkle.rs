@@ -1,14 +1,14 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
 //! Digest encoding and the Merkle openings a proof carries, prover side.
 
-use crate::Scalar;
 pub use keccak256::Hash;
+use primitives::field::F192;
 use verifier::Digest;
 
 /// A digest as the two scalars it travels in, its halves ([`Digest::halves`]) in the prover's field.
-pub fn hash_to_scalars<F: Scalar>(hash: &Hash) -> [F; 2] {
+pub fn hash_to_scalars(hash: &Hash) -> [F192; 2] {
     let (low, high) = Digest(*hash).halves();
-    [low, high].map(|half| F::from_limbs([half.c0, half.c1, half.c2]))
+    [low, high].map(|half| F192::new(half.c0, half.c1, half.c2))
 }
 
 /// Hash one leaf given as its words, little-endian on any host.

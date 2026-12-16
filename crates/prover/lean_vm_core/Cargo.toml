@@ -12,6 +12,7 @@ isa.workspace = true
 parallel.workspace = true
 primitives.workspace = true
 pcs.workspace = true
+fiat_shamir_prover.workspace = true
 keccak_gkr.workspace = true
 verifier.workspace = true
 tracing.workspace = true

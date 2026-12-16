@@ -27,11 +27,11 @@ aarch64 aes sha3
 # A copied crate, its sources under crates/, and its dependencies as `alias=crate`, or `crate`.
 crates="
 keccak256 keccak256
-fiat_shamir_prover fiat_shamir_prover verifier keccak256
-primitives prover/primitives keccak256 parallel fiat_shamir_prover verifier
+primitives prover/primitives keccak256 parallel verifier
+fiat_shamir_prover fiat_shamir_prover verifier keccak256 parallel primitives
 pcs prover/pcs parallel primitives fiat_shamir=fiat_shamir_prover tracing verifier
-keccak_gkr prover/keccak_gkr parallel primitives pcs tracing verifier
-lean_vm_core prover/lean_vm_core isa parallel primitives pcs keccak_gkr verifier tracing
+keccak_gkr prover/keccak_gkr parallel primitives pcs fiat_shamir_prover tracing verifier
+lean_vm_core prover/lean_vm_core isa parallel primitives pcs fiat_shamir_prover keccak_gkr verifier tracing
 "
 copied=$(echo "$crates" | cut -d' ' -f1)
 

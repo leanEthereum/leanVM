@@ -128,6 +128,8 @@ name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
  "keccak256",
+ "parallel",
+ "primitives",
  "verifier",
 ]
 
@@ -136,6 +138,8 @@ name = "fiat_shamir_prover_armaes"
 version = "0.1.0"
 dependencies = [
  "keccak256_armaes",
+ "parallel",
+ "primitives_armaes",
  "verifier",
 ]
 
@@ -144,6 +148,8 @@ name = "fiat_shamir_prover_armsha3"
 version = "0.1.0"
 dependencies = [
  "keccak256_armsha3",
+ "parallel",
+ "primitives_armsha3",
  "verifier",
 ]
 
@@ -152,6 +158,8 @@ name = "fiat_shamir_prover_x86avx2"
 version = "0.1.0"
 dependencies = [
  "keccak256_x86avx2",
+ "parallel",
+ "primitives_x86avx2",
  "verifier",
 ]
 
@@ -160,6 +168,8 @@ name = "fiat_shamir_prover_x86v3clmul"
 version = "0.1.0"
 dependencies = [
  "keccak256_x86v3clmul",
+ "parallel",
+ "primitives_x86v3clmul",
  "verifier",
 ]
 
@@ -168,6 +178,8 @@ name = "fiat_shamir_prover_x86v3gfni"
 version = "0.1.0"
 dependencies = [
  "keccak256_x86v3gfni",
+ "parallel",
+ "primitives_x86v3gfni",
  "verifier",
 ]
 
@@ -176,6 +188,8 @@ name = "fiat_shamir_prover_x86v4"
 version = "0.1.0"
 dependencies = [
  "keccak256_x86v4",
+ "parallel",
+ "primitives_x86v4",
  "verifier",
 ]
 
@@ -184,6 +198,8 @@ name = "fiat_shamir_prover_x86v4gfni"
 version = "0.1.0"
 dependencies = [
  "keccak256_x86v4gfni",
+ "parallel",
+ "primitives_x86v4gfni",
  "verifier",
 ]
 
@@ -354,6 +370,7 @@ version = "0.1.0"
 name = "keccak_gkr"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "parallel",
  "pcs",
  "primitives",
@@ -365,6 +382,7 @@ dependencies = [
 name = "keccak_gkr_armaes"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_armaes",
  "parallel",
  "pcs_armaes",
  "primitives_armaes",
@@ -376,6 +394,7 @@ dependencies = [
 name = "keccak_gkr_armsha3"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_armsha3",
  "parallel",
  "pcs_armsha3",
  "primitives_armsha3",
@@ -387,6 +406,7 @@ dependencies = [
 name = "keccak_gkr_x86avx2"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86avx2",
  "parallel",
  "pcs_x86avx2",
  "primitives_x86avx2",
@@ -398,6 +418,7 @@ dependencies = [
 name = "keccak_gkr_x86v3clmul"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v3clmul",
  "parallel",
  "pcs_x86v3clmul",
  "primitives_x86v3clmul",
@@ -409,6 +430,7 @@ dependencies = [
 name = "keccak_gkr_x86v3gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v3gfni",
  "parallel",
  "pcs_x86v3gfni",
  "primitives_x86v3gfni",
@@ -420,6 +442,7 @@ dependencies = [
 name = "keccak_gkr_x86v4"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v4",
  "parallel",
  "pcs_x86v4",
  "primitives_x86v4",
@@ -431,6 +454,7 @@ dependencies = [
 name = "keccak_gkr_x86v4gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v4gfni",
  "parallel",
  "pcs_x86v4gfni",
  "primitives_x86v4gfni",
@@ -509,6 +533,7 @@ dependencies = [
 name = "lean_vm_core"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
  "isa",
  "keccak_gkr",
  "parallel",
@@ -522,6 +547,7 @@ dependencies = [
 name = "lean_vm_core_armaes"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_armaes",
  "isa",
  "keccak_gkr_armaes",
  "parallel",
@@ -535,6 +561,7 @@ dependencies = [
 name = "lean_vm_core_armsha3"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_armsha3",
  "isa",
  "keccak_gkr_armsha3",
  "parallel",
@@ -548,6 +575,7 @@ dependencies = [
 name = "lean_vm_core_x86avx2"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86avx2",
  "isa",
  "keccak_gkr_x86avx2",
  "parallel",
@@ -561,6 +589,7 @@ dependencies = [
 name = "lean_vm_core_x86v3clmul"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v3clmul",
  "isa",
  "keccak_gkr_x86v3clmul",
  "parallel",
@@ -574,6 +603,7 @@ dependencies = [
 name = "lean_vm_core_x86v3gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v3gfni",
  "isa",
  "keccak_gkr_x86v3gfni",
  "parallel",
@@ -587,6 +617,7 @@ dependencies = [
 name = "lean_vm_core_x86v4"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v4",
  "isa",
  "keccak_gkr_x86v4",
  "parallel",
@@ -600,6 +631,7 @@ dependencies = [
 name = "lean_vm_core_x86v4gfni"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover_x86v4gfni",
  "isa",
  "keccak_gkr_x86v4gfni",
  "parallel",
@@ -835,7 +867,6 @@ checksum = "c33a9471896f1c69cecef8d20cbe2f7accd12527ce60845ff44c153bb2a21b49"
 name = "primitives"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
  "keccak256",
  "parallel",
  "verifier",
@@ -845,7 +876,6 @@ dependencies = [
 name = "primitives_armaes"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_armaes",
  "keccak256_armaes",
  "parallel",
  "verifier",
@@ -855,7 +885,6 @@ dependencies = [
 name = "primitives_armsha3"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_armsha3",
  "keccak256_armsha3",
  "parallel",
  "verifier",
@@ -865,7 +894,6 @@ dependencies = [
 name = "primitives_x86avx2"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_x86avx2",
  "keccak256_x86avx2",
  "parallel",
  "verifier",
@@ -875,7 +903,6 @@ dependencies = [
 name = "primitives_x86v3clmul"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_x86v3clmul",
  "keccak256_x86v3clmul",
  "parallel",
  "verifier",
@@ -885,7 +912,6 @@ dependencies = [
 name = "primitives_x86v3gfni"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_x86v3gfni",
  "keccak256_x86v3gfni",
  "parallel",
  "verifier",
@@ -895,7 +921,6 @@ dependencies = [
 name = "primitives_x86v4"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_x86v4",
  "keccak256_x86v4",
  "parallel",
  "verifier",
@@ -905,7 +930,6 @@ dependencies = [
 name = "primitives_x86v4gfni"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover_x86v4gfni",
  "keccak256_x86v4gfni",
  "parallel",
  "verifier",

@@ -9,10 +9,10 @@
 //! From `s` on, everything stays in the power basis of `s` ([`crate::power`]) until the tables
 //! are down to one row, which takes a pass over them per two rounds ([`Round::pass`]).
 
+use fiat_shamir_prover::ProverState;
 use primitives::field::{F192, F192Unreduced};
 use primitives::hash::positions::row_positions;
 use primitives::multilinear::{eq_table, interp, poly_eval};
-use primitives::transcript::ProverState;
 use std::mem::MaybeUninit;
 use verifier::keccak::{BITS, LOCAL_BITS, along, layer_point, linear_transpose};
 

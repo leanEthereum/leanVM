@@ -9,7 +9,6 @@ pub mod multilinear;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
 pub mod simd;
 pub mod stream;
-pub mod transcript;
 
 use core::mem::MaybeUninit;
 

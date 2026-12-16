@@ -9,7 +9,7 @@ Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also give
 
 ## Layout
 
-The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `pcs` names `fiat_shamir_prover` `fiat_shamir`. `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
+The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, hashes), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `pcs` names `fiat_shamir_prover` `fiat_shamir`. `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
 
 `crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256` and `fiat_shamir_prover`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
 

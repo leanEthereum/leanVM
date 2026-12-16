@@ -2191,7 +2191,7 @@ fn level0_rows_are_the_native_leaves() {
             }
             lanes[0]
         };
-        let digest = |leaf: &[u64]| hash_to_scalars::<F192>(&hash_words(leaf.iter().copied()));
+        let digest = |leaf: &[u64]| hash_to_scalars(&hash_words(leaf.iter().copied()));
         let mut leaf = || -> Vec<u64> {
             let words = (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng));
             std::iter::repeat_n(0, z).chain(words).collect()
@@ -2298,13 +2298,13 @@ fn walk_link_ties_consecutive_paths() {
             let mut caps = vec![F192::ZERO; 64];
             for (half, (path, top)) in [a, b].into_iter().zip(&tops).enumerate() {
                 let at = 32 * half + 2 * path.0.1;
-                caps[at..at + 2].copy_from_slice(&hash_to_scalars::<F192>(top));
+                caps[at..at + 2].copy_from_slice(&hash_to_scalars(top));
             }
             hints.push("caps", caps);
             for (_, leaf, siblings) in [a, b] {
-                hints.push("leaves", hash_to_scalars::<F192>(leaf).to_vec());
+                hints.push("leaves", hash_to_scalars(leaf).to_vec());
                 for sibling in siblings {
-                    hints.push("merkle_children", hash_to_scalars::<F192>(sibling).to_vec());
+                    hints.push("merkle_children", hash_to_scalars(sibling).to_vec());
                 }
             }
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])

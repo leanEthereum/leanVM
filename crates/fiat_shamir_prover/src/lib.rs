@@ -18,40 +18,9 @@ mod transcript;
 pub use transcript::ProverState;
 pub use verifier::{RATE_SCALARS, SECURITY_BITS};
 
-use verifier::Digest;
-
 use keccak256::STATE_LANES;
-
-/// A field element of the challenge field `E`, as its three `K` limbs: what the prover's field implements to run on
-/// this transcript.
-pub trait Scalar: Copy {
-    fn to_limbs(self) -> [u64; 3];
-    fn from_limbs(limbs: [u64; 3]) -> Self;
-}
-
-impl Scalar for verifier::E {
-    fn to_limbs(self) -> [u64; 3] {
-        [self.c0, self.c1, self.c2]
-    }
-
-    fn from_limbs([c0, c1, c2]: [u64; 3]) -> Self {
-        Self::new(c0, c1, c2)
-    }
-}
-
-/// Where a long grind searches: the least `i < n` with `f(i)`, if any. The prover runs it on its pool.
-pub trait Search {
-    fn find_first(n: usize, f: &(dyn Fn(usize) -> bool + Sync)) -> Option<usize>;
-}
-
-/// A search on the calling thread.
-pub struct Sequential;
-
-impl Search for Sequential {
-    fn find_first(n: usize, f: &(dyn Fn(usize) -> bool + Sync)) -> Option<usize> {
-        (0..n).find(|&i| f(i))
-    }
-}
+use primitives::field::F192;
+use verifier::Digest;
 
 /// The rate's lanes, four per scalar.
 const RATE_LANES: usize = 4 * RATE_SCALARS;
@@ -65,16 +34,16 @@ const DS_POW_NONCE: u64 = 4;
 /// `&mut FiatShamirState`; all proof DATA travels on separate transport channels (the
 /// callers'), so the state only ever absorbs and squeezes.
 #[derive(Clone)]
-pub struct FiatShamirState<F> {
+pub struct FiatShamirState {
     /// The next permutation's input: the capacity the last one left, and in the rate the `n_pending` scalars absorbed
     /// since, then zeros.
     state: [u64; STATE_LANES],
     n_pending: usize,
     /// The challenge a grind's permutation drew, which the next [`Self::sample`] returns.
-    ground: Option<F>,
+    ground: Option<F192>,
 }
 
-impl<F: Scalar> FiatShamirState<F> {
+impl FiatShamirState {
     /// Seed from two 256-bit digests, as their words: `iv` names everything fixed about the proving
     /// environment (the domain, the circuit, the program), and `public_input` is the
     /// statement. The first permutation takes both, lanes `0..4` and `4..8` from the zero
@@ -98,16 +67,16 @@ impl<F: Scalar> FiatShamirState<F> {
     }
 
     /// Permute, taking the waiting scalars, and return the challenge the output gives, `sum_(i < 4) lane_i y^i`.
-    fn duplex(&mut self) -> F {
+    fn duplex(&mut self) -> F192 {
         keccak256::keccak_f(&mut self.state);
         let s = &self.state;
-        let out = F::from_limbs([s[0] ^ s[3], s[1] ^ s[3], s[2]]);
+        let out = F192::from_limbs([s[0] ^ s[3], s[1] ^ s[3], s[2]]);
         self.state[..RATE_LANES].fill(0);
         self.n_pending = 0;
         out
     }
 
-    fn absorb(&mut self, x: F, tag: u64) {
+    fn absorb(&mut self, x: F192, tag: u64) {
         assert!(self.ground.is_none(), "a grind is followed by a challenge");
         if self.n_pending == RATE_SCALARS {
             self.duplex();
@@ -119,7 +88,7 @@ impl<F: Scalar> FiatShamirState<F> {
     }
 
     /// Absorb one scalar.
-    pub fn observe(&mut self, x: F) {
+    pub fn observe(&mut self, x: F192) {
         self.absorb(x, DS_OBSERVE);
     }
 
@@ -127,12 +96,12 @@ impl<F: Scalar> FiatShamirState<F> {
     /// output gives the challenge. In Fiat-Shamir everything is
     /// public; soundness comes from each challenge being a random-oracle image of
     /// the entire prior transcript.
-    pub fn sample(&mut self) -> F {
+    pub fn sample(&mut self) -> F192 {
         self.ground.take().unwrap_or_else(|| self.duplex())
     }
 
     /// Squeeze `n` challenges, in order.
-    pub fn sample_vec(&mut self, n: usize) -> Vec<F> {
+    pub fn sample_vec(&mut self, n: usize) -> Vec<F192> {
         (0..n).map(|_| self.sample()).collect()
     }
 
@@ -140,8 +109,8 @@ impl<F: Scalar> FiatShamirState<F> {
     /// leaves the low `bits` bits of its output's fourth lane zero; bind it, and keep that challenge for the next
     /// [`Self::sample`]. `bits = 0` is no grind at all. A CONTIGUOUS low-bit window, so a recursive verifier
     /// re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A long search runs on
-    /// `S`.
-    pub fn grind<S: Search>(&mut self, bits: u32) -> Option<u64> {
+    /// the pool.
+    pub fn grind(&mut self, bits: u32) -> Option<u64> {
         assert!(bits < 64, "the grinding window fits a lane");
         if bits == 0 {
             return None;
@@ -149,7 +118,7 @@ impl<F: Scalar> FiatShamirState<F> {
         // Every candidate's input is the state with a zero nonce absorbed, its nonce written into that scalar's
         // first lane.
         let mut base = self.clone();
-        base.absorb(F::from_limbs([0, 0, 0]), DS_POW_NONCE);
+        base.absorb(F192::ZERO, DS_POW_NONCE);
         let (base, lane) = (base.state, 4 * (base.n_pending - 1));
         // The smallest passing nonce of batch `b`, the nonces `b * BATCH..(b + 1) * BATCH`.
         const BATCH: u64 = 64;
@@ -161,11 +130,12 @@ impl<F: Scalar> FiatShamirState<F> {
             // Windows of a quarter of the expected search; the first window holding a hit holds the smallest.
             let window = (1u64 << (bits.min(26) - 2)).div_ceil(BATCH);
             (0..).step_by(window as usize).find_map(|w: u64| {
-                S::find_first(window as usize, &|i| batch(w + i as u64).is_some()).and_then(|i| batch(w + i as u64))
+                parallel::find_first(window as usize, |i| batch(w + i as u64).is_some())
+                    .and_then(|i| batch(w + i as u64))
             })
         };
         let nonce = nonce.expect("a nonce exists");
-        self.absorb(F::from_limbs([nonce, 0, 0]), DS_POW_NONCE);
+        self.absorb(F192::new(nonce, 0, 0), DS_POW_NONCE);
         self.ground = Some(self.duplex());
         Some(nonce)
     }
@@ -174,12 +144,11 @@ impl<F: Scalar> FiatShamirState<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use verifier::E;
 
-    type State = FiatShamirState<E>;
+    type State = FiatShamirState;
 
-    fn f(k: u64) -> E {
-        E::new(k, k ^ 0x1234, k ^ 0x5678)
+    fn f(k: u64) -> F192 {
+        F192::new(k, k ^ 0x1234, k ^ 0x5678)
     }
 
     fn pi(k: u64) -> [u64; 4] {
@@ -222,7 +191,7 @@ mod tests {
                 a.observe(f(k + 1));
                 b.observe(f(k + 1));
             }
-            b.observe(E::ZERO);
+            b.observe(F192::ZERO);
             assert_ne!(a.sample(), b.sample(), "{n} scalars");
         }
     }
@@ -230,7 +199,7 @@ mod tests {
     /// Whether `nonce` passes a `bits` grind from `state`, one permutation at a time.
     fn pow_bits_ok(state: &State, nonce: u64, bits: u32) -> bool {
         let mut probe = state.clone();
-        probe.absorb(E::new(nonce, 0, 0), DS_POW_NONCE);
+        probe.absorb(F192::new(nonce, 0, 0), DS_POW_NONCE);
         keccak256::keccak_f(&mut probe.state);
         probe.state[3] & ((1u64 << bits) - 1) == 0
     }
@@ -241,12 +210,12 @@ mod tests {
         sp.observe(f(7));
         for bits in [2, 8, 10, 13, 17] {
             let mut clone = sp.clone();
-            let good = clone.grind::<Sequential>(bits).unwrap();
+            let good = clone.grind(bits).unwrap();
             let expected = (0..=good).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
             assert_eq!(good, expected, "smallest nonce at {bits} bits");
             // The grind's own permutation draws the next challenge, and the one after is fresh.
             let mut expected_state = sp.clone();
-            expected_state.absorb(E::new(good, 0, 0), DS_POW_NONCE);
+            expected_state.absorb(F192::new(good, 0, 0), DS_POW_NONCE);
             assert_eq!(clone.sample(), expected_state.sample());
             assert_eq!(clone.sample(), expected_state.sample());
         }
@@ -255,8 +224,8 @@ mod tests {
     /// A grind of no bits is nothing: no nonce sent, the next challenge unchanged.
     #[test]
     fn a_zero_bit_grind_is_nothing() {
-        let mut ground = ProverState::<E, Sequential>::from_label(b"t");
-        let mut plain = ProverState::<E, Sequential>::from_label(b"t");
+        let mut ground = ProverState::from_label(b"t");
+        let mut plain = ProverState::from_label(b"t");
         ground.grind(0);
         assert_eq!(ground.sample(), plain.sample());
         assert!(ground.into_proof().is_empty());

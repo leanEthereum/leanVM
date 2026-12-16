@@ -10,12 +10,12 @@
 //! The step sumcheck runs on each step's weighted sum of the block's bits ([`step_sums`]), the
 //! slot sumcheck on the slices at the step point ([`slot_slices`]).
 
+use fiat_shamir_prover::ProverState;
 use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen};
 use primitives::bit_fold::{BLOCK as ROWS, BitFold};
 use primitives::field::{F64, F192, F192Unreduced};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::{eq_table, interp};
-use primitives::transcript::ProverState;
 use verifier::keccak::BITS;
 
 use crate::protocol::Claim;
