@@ -89,7 +89,7 @@ def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims :
   keccak256 (claimListPreimage claimBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
-its three limbs and a zero word, little-endian (the guest program's DA digest,
+its three limbs and 8 zero bytes, little-endian (the guest program's DA digest,
 `lean_ethereum.py`). -/
 def daClaimDigest (claim : DaClaim) : Digest256 :=
   keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
