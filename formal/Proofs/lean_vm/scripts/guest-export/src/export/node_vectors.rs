@@ -9,7 +9,7 @@
 use super::*;
 use lean_sphincs::LeanSphincsPublicKey;
 use lean_xmss::LeanXmssPublicKey;
-use lean_vm_core::BaseProver;
+use dispatch::TieredProver;
 use lean_vm_core::cpu::{from_scalar, to_scalar};
 use primitives::field::F192;
 use rand::rngs::StdRng;
@@ -129,9 +129,9 @@ pub fn file() -> File {
         .flat_map(|((_, fresh), carried)| [fresh.clone(), carried.clone()])
         .collect();
     let points: Vec<Vec<F192>> = claims.iter().map(|claim| claim.bytecode_point.clone()).collect();
-    <BaseProver as isa::Prover>::init();
-    let sums = bytecode_sums::<BaseProver>(&points);
-    let (hints, batched) = aggregate_deferred_claims::<BaseProver>(&public_inputs, &claims, sums);
+    TieredProver::init();
+    let sums = bytecode_sums(&points);
+    let (hints, batched) = aggregate_deferred_claims(&public_inputs, &claims, sums);
     let hint = |name: &str| &hints.iter().find(|(n, _)| *n == name).unwrap().1;
     let msgs = hint("bc_sumcheck_msgs");
     let star = hint("bc_star_hint");

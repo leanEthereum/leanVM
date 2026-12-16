@@ -5,7 +5,6 @@ static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 use clap::{Parser, Subcommand};
 use dispatch::TieredProver as P;
-use isa::Prover;
 
 mod benchmark;
 mod fibonacci;
@@ -23,7 +22,7 @@ fn run(cli: Cli) {
     }
     match cli.command {
         Command::Aggregate { xmss, sphincs, blobs } => {
-            benchmark::run_aggregation::<P>(xmss, sphincs, blobs, cli.log_inv_rate, plan);
+            benchmark::run_aggregation(xmss, sphincs, blobs, cli.log_inv_rate, plan);
         }
         Command::Recursion {
             n,
@@ -32,7 +31,7 @@ fn run(cli: Cli) {
             blobs_per_leaf,
             leaf_log_inv_rate,
         } => {
-            benchmark::run_recursion::<P>(
+            benchmark::run_recursion(
                 n,
                 xmss_per_leaf,
                 sphincs_per_leaf,
@@ -43,8 +42,8 @@ fn run(cli: Cli) {
                 plan,
             );
         }
-        Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
-        Command::Sign { xmss, sphincs, json } => signing::run_signing::<P>(xmss, sphincs, cli.threads, json, plan),
+        Command::Fibonacci { n } => fibonacci::run_fibonacci(n, cli.log_inv_rate, plan),
+        Command::Sign { xmss, sphincs, json } => signing::run_signing(xmss, sphincs, cli.threads, json, plan),
     }
 }
 

@@ -17,6 +17,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispatch"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "lean_vm_core",
+ "verifier",
+]
+
+[[package]]
 name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
@@ -113,6 +122,7 @@ name = "leanvm-guest-export"
 version = "0.0.0"
 dependencies = [
  "claims",
+ "dispatch",
  "fiat_shamir_prover",
  "isa",
  "keccak256",

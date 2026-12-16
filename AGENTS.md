@@ -9,9 +9,9 @@ Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also give
 
 ## Layout
 
-The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`, the `isa::Prover`). `pcs` names `fiat_shamir_prover` `fiat_shamir`. `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
+The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `pcs` names `fiat_shamir_prover` `fiat_shamir`. `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
 
-`crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256` and `fiat_shamir_prover`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
+`crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256` and `fiat_shamir_prover`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
 
 Everything else, leaves first (the shared crates):
 
@@ -20,13 +20,13 @@ Everything else, leaves first (the shared crates):
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `fiat_shamir_prover` | the prover's transcript |
-| `isa` | the instruction set, `Program`, the `Prover` trait |
+| `isa` | the instruction set, `Program`, a proof's `Stats` |
 | `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
-| `aggregation` | recursive aggregation, generic over the prover |
+| `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
@@ -39,7 +39,7 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `isa::Prover` (`dispatch::TieredProver`, or `lean_vm_core::BaseProver` in tests).
+- Shared crates prove only through `dispatch::TieredProver`.
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -108,9 +108,9 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 - The prover skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`.
 - Drop a large buffer where its last use ends.
 - No rayon. One pool per process: never add a second pool. The CPU tiers share the prover's.
-- Shared crates dispatch through `isa::Prover::map_collect`. `lean_da` encodes on one thread.
+- Shared crates dispatch through `TieredProver::map_collect`. `lean_da` encodes on one thread.
 - Nested dispatch panics: a task of the pool never dispatches.
-- The thread count is set before a pool starts, by `isa::Prover::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
+- The thread count is set before a pool starts, by `TieredProver::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
 
 ## Three verifiers, one protocol
 

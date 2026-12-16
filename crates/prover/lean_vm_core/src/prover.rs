@@ -1,4 +1,4 @@
-//! The prover as the [`isa::Prover`] the shared crates (`aggregation`, `lean_vm`) run on.
+//! The prover as the shared crates (`aggregation`, `lean_vm`) run it, through `dispatch::TieredProver`.
 
 use crate::cpu::{self, from_scalar, to_scalar};
 use primitives::cast_slice;
@@ -11,20 +11,26 @@ pub struct BaseProver;
 /// Rows [`BaseProver::combine_rows`] adds into its accumulators between two reads of them.
 const GROUP: usize = 8;
 
-impl isa::Prover for BaseProver {
-    fn init() {
+impl BaseProver {
+    /// Warm up the thread pool, so that no timed work pays for starting it. Idempotent.
+    pub fn init() {
         parallel::init();
     }
 
-    fn set_num_threads(n: usize) {
+    /// Fixes the thread pool's size before it starts; `0` keeps the default. Panics if it is already another.
+    pub fn set_num_threads(n: usize) {
         parallel::set_num_threads(n)
     }
 
-    fn set_low_memory(on: bool) {
+    /// Sets whether proofs trade proving time for lower peak memory.
+    pub fn set_low_memory(on: bool) {
         pcs::whir::set_low_memory(on)
     }
 
-    fn prove(
+    /// Prove an execution of `program` on `public_input` at the code rate `2^-log_inv_rate`, or say why there is none.
+    /// `witness` names the streams of its `hint_witness` calls, each with one entry per call, in the order they are
+    /// popped, and no two with one name.
+    pub fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
@@ -42,11 +48,14 @@ impl isa::Prover for BaseProver {
         cpu::prove(program, &witness, public_input.map(from_scalar), log_inv_rate).map_err(|e| e.to_string())
     }
 
-    fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    /// `f(i)` for every `i < n`, on the thread pool. `f` must not dispatch to the pool itself.
+    pub fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
         parallel::map_collect(n, f)
     }
 
-    fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
+    /// `Σ_r weights[r] · rows[r]`, over the `weights.len()` rows of `K` words that `rows` holds end to end, for the
+    /// deferred claims' batching (`aggregation`). The row count and the row width must be multiples of 8.
+    pub fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         let width = rows.len() / weights.len();
         assert!(
             width.is_multiple_of(8) && weights.len().is_multiple_of(GROUP),
@@ -81,7 +90,9 @@ impl isa::Prover for BaseProver {
             .collect()
     }
 
-    fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
+    /// Each row's dot product with `weights`, over the rows of `weights.len()` `K` words that `rows` holds end to end.
+    /// The row width must be a multiple of 8.
+    pub fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         assert!(weights.len().is_multiple_of(8), "a row is whole groups of eight words");
         let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let packed: Vec<Weights8> = weights.as_chunks::<8>().0.iter().map(Weights8::new).collect();

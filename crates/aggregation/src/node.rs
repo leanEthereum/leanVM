@@ -14,8 +14,9 @@ use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{CLAIM_CELLS, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
+use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use isa::{Prover, Stats};
+use isa::Stats;
 use lean_da::CELLS_PER_ROW;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
@@ -23,8 +24,8 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
-/// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, on the prover `P`, also
-/// returning the prover's statistics (what the CLI's benchmarks report).
+/// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, also returning the prover's
+/// statistics (what the CLI's benchmarks report).
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.
 /// - `raw_lean_xmss`, `raw_lean_sphincs`: `(public_key, message, signature)`, in any order.
@@ -38,8 +39,8 @@ use std::sync::{Mutex, PoisonError};
 ///
 /// # WARNING
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
-/// - Call [`P::init`](Prover::init) once before the first.
-pub fn aggregate<P: Prover>(
+/// - Call [`TieredProver::init`] once before the first.
+pub fn aggregate(
     children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,
@@ -114,7 +115,7 @@ pub fn aggregate<P: Prover>(
         .iter()
         .map(|(_, proof)| proof.defer.bytecode_point.clone())
         .collect();
-    let carried_sums = bytecode_sums::<P>(&carried_points);
+    let carried_sums = bytecode_sums(&carried_points);
     let carried: Vec<DeferredBytecodeClaim> = carried_points
         .into_iter()
         .zip(&carried_sums)
@@ -134,7 +135,7 @@ pub fn aggregate<P: Prover>(
         .map(|((claims, _), defer)| statement_digest(claims, defer))
         .collect();
     // One single-threaded replay per worker: nothing inside dispatches.
-    let summaries = P::map_collect(children.len(), |i| {
+    let summaries = TieredProver::map_collect(children.len(), |i| {
         let pi = public_input_bytes(&public_inputs[i]);
         verifier::replay_unchecked(unified_guest().bytecode(), &pi, &children[i].1.proof)
     });
@@ -188,7 +189,7 @@ pub fn aggregate<P: Prover>(
         (
             "raw_index",
             &cover.lean_xmss.raw,
-            P::map_collect(raw_lean_xmss.len(), |i| {
+            TieredProver::map_collect(raw_lean_xmss.len(), |i| {
                 let (pk, message, sig) = &raw_lean_xmss[i];
                 lean_xmss_hints(pk, sig, message)
             }),
@@ -196,7 +197,7 @@ pub fn aggregate<P: Prover>(
         (
             "sp_raw_index",
             &cover.lean_sphincs.raw,
-            P::map_collect(raw_lean_sphincs.len(), |i| {
+            TieredProver::map_collect(raw_lean_sphincs.len(), |i| {
                 let (pk, message, sig) = &raw_lean_sphincs[i];
                 lean_sphincs_hints(pk, sig, message)
             }),
@@ -214,10 +215,10 @@ pub fn aggregate<P: Prover>(
         .iter()
         .map(|summary| summary.bytecode_point.iter().copied().map(from_scalar).collect())
         .collect();
-    let fresh_sums = bytecode_sums::<P>(&fresh_points);
+    let fresh_sums = bytecode_sums(&fresh_points);
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     // Each child's witness is its own, one child per worker: nothing inside dispatches.
-    let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i]));
+    let verified = TieredProver::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i]));
     drop(summaries);
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
@@ -268,7 +269,7 @@ pub fn aggregate<P: Prover>(
             .into_iter()
             .zip(carried_sums)
             .flat_map(|(fresh, carried)| [fresh, carried]);
-        let (batch_hints, reduced) = aggregate_deferred_claims::<P>(&public_inputs, &claims, sums.collect());
+        let (batch_hints, reduced) = aggregate_deferred_claims(&public_inputs, &claims, sums.collect());
         hints.extend(batch_hints);
         reduced
     };
@@ -300,12 +301,13 @@ pub fn aggregate<P: Prover>(
         forge(&mut hints);
     }
     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
-    let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
-        tracing::debug!(%error, "proving failed");
-        #[cfg(test)]
-        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
-        AggregateError::ProvingFailed
-    })?;
+    let (proof, stats) =
+        TieredProver::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
+            tracing::debug!(%error, "proving failed");
+            #[cfg(test)]
+            REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
+            AggregateError::ProvingFailed
+        })?;
     let proof = AggregateProof { defer, proof };
     Ok((claims, proof, stats))
 }

@@ -3,7 +3,8 @@
 //! leaf indices, so its key generation is not the specification's.
 
 use bench_harness::{Plan, Timing, bencher_json};
-use isa::{Prover, pretty_f64, pretty_integer};
+use dispatch::TieredProver;
+use isa::{pretty_f64, pretty_integer};
 use lean_sphincs::LeanSphincsExpandedSecretKey;
 use lean_xmss::LeanXmssExpandedSecretKey;
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -20,11 +21,11 @@ fn secret_key(scheme: u64, k: usize) -> [u8; 32] {
     StdRng::seed_from_u64(scheme << 32 ^ k as u64).random()
 }
 
-/// `n` tasks of `f` on `P`'s pool in each pass of `plan`, and the pass's time over `n`: one task's time on one thread.
-fn measure<P: Prover, T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sync) -> (Vec<T>, Timing) {
+/// `n` tasks of `f` on the prover's pool in each pass of `plan`, and the pass's time over `n`: one task's time on one thread.
+fn measure<T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sync) -> (Vec<T>, Timing) {
     let (out, pass) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        P::map_collect(n, &f)
+        TieredProver::map_collect(n, &f)
     });
     let mut per_op = Timing::default();
     for &secs in pass.samples() {
@@ -36,20 +37,20 @@ fn measure<P: Prover, T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sy
 /// Generates `n_lean_xmss` leanXMSS keys and signs with each, then the same for `n_lean_sphincs` leanSPHINCS keys, and
 /// verifies every signature. Prints the time of one key generation and one signature, or with `json` the same as
 /// Bencher Metric Format, which CI compares, each benchmark's name ending in `-<threads>thread` unless `threads` is 0.
-pub fn run_signing<P: Prover>(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, json: bool, plan: Plan) {
+pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, json: bool, plan: Plan) {
     assert!(n_lean_xmss > 0 || n_lean_sphincs > 0, "nothing to sign");
     let trace_span = tracing::info_span!("signing", n_lean_xmss, n_lean_sphincs).entered();
     let mut times = Vec::new();
 
     if n_lean_xmss > 0 {
         let (keys, keygen) = tracing::info_span!("leanXMSS key generation").in_scope(|| {
-            measure::<P, _>(plan, n_lean_xmss, |k| {
+            measure(plan, n_lean_xmss, |k| {
                 LeanXmssExpandedSecretKey::pruned(&secret_key(0, k), 0..=LEAN_XMSS_LEAVES - 1)
                     .expect("a range of leaf indices")
             })
         });
         let (signatures, sign) = tracing::info_span!("leanXMSS signing")
-            .in_scope(|| measure::<P, _>(plan, n_lean_xmss, |k| lean_xmss::sign(&keys[k], &MESSAGE, 0)));
+            .in_scope(|| measure(plan, n_lean_xmss, |k| lean_xmss::sign(&keys[k], &MESSAGE, 0)));
         for (key, signature) in keys.iter().zip(&signatures) {
             assert!(
                 lean_xmss::verify(&key.public_key(), &MESSAGE, signature),
@@ -66,12 +67,12 @@ pub fn run_signing<P: Prover>(n_lean_xmss: usize, n_lean_sphincs: usize, threads
 
     if n_lean_sphincs > 0 {
         let (keys, keygen) = tracing::info_span!("leanSPHINCS key generation").in_scope(|| {
-            measure::<P, _>(plan, n_lean_sphincs, |k| {
+            measure(plan, n_lean_sphincs, |k| {
                 LeanSphincsExpandedSecretKey::new(&secret_key(1, k))
             })
         });
         let (signatures, sign) = tracing::info_span!("leanSPHINCS signing")
-            .in_scope(|| measure::<P, _>(plan, n_lean_sphincs, |k| keys[k].sign(&MESSAGE)));
+            .in_scope(|| measure(plan, n_lean_sphincs, |k| keys[k].sign(&MESSAGE)));
         for (key, signature) in keys.iter().zip(&signatures) {
             assert!(
                 lean_sphincs::verify(&key.public_key(), &MESSAGE, signature),

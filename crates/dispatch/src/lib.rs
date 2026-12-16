@@ -1,12 +1,12 @@
 //! The prover, compiled once more per CPU tier (`crates/tiers`), run in the fastest tier this CPU supports.
 
-use isa::{Program, Prover, Stats};
+use isa::{Program, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use verifier::E;
 
-/// The prover, dispatched on the CPU.
+/// The prover, dispatched on the CPU: what the shared crates (`aggregation`, `lean_vm`) prove and dispatch through.
 pub struct TieredProver;
 
 macro_rules! tiers {
@@ -164,21 +164,25 @@ pub fn __with_tier<R>(tier: Tier, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-impl Prover for TieredProver {
-    fn init() {
+impl TieredProver {
+    /// Warm up the thread pool and choose the tier, so that no timed work pays for either. Idempotent.
+    pub fn init() {
         base::BaseProver::init();
         tier();
     }
 
-    fn set_num_threads(n: usize) {
+    /// Fixes the thread pool's size before it starts; `0` keeps the default. Panics if it is already another.
+    pub fn set_num_threads(n: usize) {
         base::BaseProver::set_num_threads(n)
     }
 
-    fn set_low_memory(on: bool) {
+    /// Sets whether proofs trade proving time for lower peak memory.
+    pub fn set_low_memory(on: bool) {
         Tier::set_low_memory(on)
     }
 
-    fn prove(
+    /// [`base::BaseProver::prove`].
+    pub fn prove(
         program: &Program,
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
@@ -187,15 +191,18 @@ impl Prover for TieredProver {
         tier().prove(program, witness, public_input, log_inv_rate)
     }
 
-    fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    /// `f(i)` for every `i < n`, on the thread pool. `f` must not dispatch to the pool itself.
+    pub fn map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
         base::BaseProver::map_collect(n, f)
     }
 
-    fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
+    /// [`base::BaseProver::combine_rows`].
+    pub fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         tier().combine_rows(rows, weights)
     }
 
-    fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
+    /// [`base::BaseProver::dot_rows`].
+    pub fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         tier().dot_rows(rows, weights)
     }
 }

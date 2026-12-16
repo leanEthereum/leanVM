@@ -19,6 +19,8 @@ lean_sphincs.workspace = true
 lean_da.workspace = true
 # The protocol's structure (bus blocks, stacking, the stacked bytecode), from the prover.
 lean_vm_core.workspace = true
+# The prover, in the fastest CPU tier the build holds.
+dispatch.workspace = true
 pcs.workspace = true
 primitives.workspace = true
 rand = { workspace = true, optional = true }

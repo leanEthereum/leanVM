@@ -1,5 +1,4 @@
-//! Recursive aggregation of signature claims and LeanDA blobs: everything here is generic over [`isa::Prover`], which
-//! the prover implements.
+//! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
 //!
 //! One bytecode (`guests/lean_ethereum.py`) serves every node of an aggregation tree.
 //!

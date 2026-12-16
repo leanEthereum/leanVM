@@ -39,6 +39,7 @@ lean_xmss = { path = "../../../../../crates/lean_xmss" }
 lean_sphincs = { path = "../../../../../crates/lean_sphincs" }
 lean_da = { path = "../../../../../crates/lean_da" }
 lean_vm_core = { path = "../../../../../crates/prover/lean_vm_core" }
+dispatch = { path = "../../../../../crates/dispatch" }
 parallel = { path = "../../../../../crates/prover/parallel" }
 pcs = { path = "../../../../../crates/prover/pcs" }
 primitives = { path = "../../../../../crates/prover/primitives" }

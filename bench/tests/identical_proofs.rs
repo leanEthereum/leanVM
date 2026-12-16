@@ -9,7 +9,7 @@
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use dispatch::{__tiers_here, __with_tier, Tier, TieredProver as P};
-use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
+use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
 use verifier::E;
 
 // The verifier's layout tests read the flags this file does not.
@@ -22,15 +22,15 @@ use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 fn proofs() -> ([Vec<u8>; 5], Option<AggregateError>) {
     P::init();
     let aggregate = |children: &[(AggregateClaims, AggregateProof)], xmss, sphincs, blobs, rate| {
-        aggregation::aggregate::<P>(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
+        aggregation::aggregate(children, xmss, sphincs, blobs, OutputClaims::All, rate).map(|(c, p, _)| (c, p))
     };
     let symbols: Vec<u128> = (0..2 * lean_da::BLOB_SYMBOLS as u128)
         .map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15))
         .collect();
     let blobs = lean_da::BlobMatrix::build(symbols.as_chunks().0).unwrap();
     let (xmss, sphincs) = (
-        signers_cache::get_signers::<P>(26),
-        signers_cache::get_lean_sphincs_signers::<P>(23),
+        signers_cache::get_signers(26),
+        signers_cache::get_lean_sphincs_signers(23),
     );
     let left = aggregate(&[], xmss[..3].to_vec(), vec![], Some(&blobs), 1).unwrap();
     let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();

@@ -7,6 +7,7 @@ name = "aggregation"
 version = "0.1.0"
 dependencies = [
  "claims",
+ "dispatch",
  "fiat_shamir_prover",
  "isa",
  "keccak256",
@@ -497,7 +498,6 @@ dependencies = [
  "aggregation",
  "claims",
  "dispatch",
- "isa",
  "lean_da",
  "lean_sphincs",
  "lean_vrf",

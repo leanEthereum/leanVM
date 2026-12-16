@@ -11,10 +11,8 @@ use ::lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use ::lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 pub use aggregation::{AggregateError, AggregateProof, MAX_RECURSIONS, PROTOCOL_VERSION};
 pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims};
-use isa::Prover;
+use dispatch::TieredProver as P;
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
-
-type P = dispatch::TieredProver;
 
 /// Call this function before generating / verifying proofs: it starts the prover's thread pool, with `threads` threads
 /// (0: one per physical core, less one performance core on a host with efficiency cores), picks the prover's CPU tier,
@@ -68,7 +66,7 @@ pub fn aggregate(
     output: OutputClaims,
     log_inv_rate: usize,
 ) -> Result<(AggregateClaims, AggregateProof), AggregateError> {
-    aggregation::aggregate::<P>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)
+    aggregation::aggregate(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, log_inv_rate)
         .map(|(claims, proof, _)| (claims, proof))
 }
 
