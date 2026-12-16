@@ -22,7 +22,7 @@ every log `ℓ`:
   `(∑ u, pot (ℓ ++ [(s, u)])) / |KState| ≤ pot ℓ + (εmax + failStep σ |ℓ|)`,
 
 where `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h` and
-`failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256`.
+`failStep σ k = (4 + extra)(k + 1) / 2^256`, `extra = |σ.offs|`.
 
 The proof (see `LeanVM.Protocol.Compile.Rom.Potential` for the terms):
 
@@ -137,19 +137,19 @@ theorem list_sum_div {β : Type} (L : List β) (f : β → ℝ≥0∞) (c : ℝ�
   simp only [div_eq_mul_inv, List.sum_map_mul_right]
 
 /-- The failure bound of one hash answer. -/
-theorem sum_badH_div_le (σ : Seeds X) (ℓ : Log) (x : Bytes) :
-    (∑ u, ind (BadH σ ℓ x u)) / Fintype.card Digest256 ≤ failStep σ ℓ.length := by
+theorem sum_badH_div_le (R : HashRefs) (ℓ : Log) (x : Bytes) :
+    (∑ u, ind (BadH R ℓ x u)) / Fintype.card Digest256 ≤ failStep R ℓ.length := by
   rw [failStep, card_digest, Nat.cast_pow, Nat.cast_ofNat]
-  exact ENNReal.div_le_div_right (sum_badH_le σ ℓ x) _
+  exact ENNReal.div_le_div_right (sum_badH_le R ℓ x) _
 
 /-- The failure bound of one permutation answer. -/
-theorem sum_badF_div_le' (σ : Seeds X) (ℓ : Log) (s : KeccakState) :
-    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep σ ℓ.length := by
+theorem sum_badF_div_le' (R : HashRefs) (ℓ : Log) (s : KeccakState) :
+    (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState ≤ failStep R ℓ.length := by
   refine (sum_badF_div_le ℓ s).trans ?_
   rw [failStep, div_eq_mul_inv, ENNReal.inv_pow]
   gcongr
   calc 2 * ℓ.length + 2 = 2 * (ℓ.length + 1) := by ring
-    _ ≤ (4 + σ.offs.length) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
+    _ ≤ (4 + R.extra) * (ℓ.length + 1) := Nat.mul_le_mul_right _ (by omega)
 
 /-- A hash entry raises the potential only by failing. -/
 theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Digest256) :
