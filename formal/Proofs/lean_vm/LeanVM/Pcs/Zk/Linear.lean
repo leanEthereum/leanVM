@@ -34,9 +34,25 @@ variable {α β : Type}
 @[simp] theorem iopRun_pure (a : α) (s : RunState) : (pure a : Script α).iopRun s = (a, s) := rfl
 
 /-- **Sequencing**: the second script runs from the state the first leaves. -/
+theorem iopRun_bind' (S : Script α) (f : α → Script β) (s : RunState) :
+    (S.bind f).iopRun s = (f (S.iopRun s).1).iopRun (S.iopRun s).2 := by
+  induction S generalizing s with
+  | ret a => rfl
+  | send x k ih => exact ih _
+  | sample k ih => exact ih _ _
+  | grind k ih => exact ih _
+  | commit w k ih => exact ih _
+  | query k ih => exact ih _ _
+
+/-- **Sequencing** in the monad's notation. -/
 theorem iopRun_bind (S : Script α) (f : α → Script β) (s : RunState) :
-    (S >>= f).iopRun s = (f (S.iopRun s).1).iopRun (S.iopRun s).2 := by
-  sorry
+    (S >>= f).iopRun s = (f (S.iopRun s).1).iopRun (S.iopRun s).2 :=
+  iopRun_bind' S f s
+
+/-- A script whose value is dropped runs as itself. -/
+theorem iopRun_discard (S : Script α) (s : RunState) :
+    (discard S).iopRun s = ((), (S.iopRun s).2) :=
+  iopRun_bind' S _ s
 
 /-- `sendE` adds its scalar to the messages. -/
 theorem iopRun_sendE (x : E) (s : RunState) :
@@ -45,7 +61,9 @@ theorem iopRun_sendE (x : E) (s : RunState) :
 /-- `sendList` adds its scalars to the messages, in order. -/
 theorem iopRun_sendList (xs : List E) (s : RunState) :
     (sendList xs).iopRun s = ((), { s with messages := s.messages ++ xs.map .scalar }) := by
-  sorry
+  induction xs generalizing s with
+  | nil => simp [sendList, iopRun]
+  | cons x xs ih => simp [sendList, iopRun, ih]
 
 /-- `sampleE` receives the next challenge, zero if none is left. -/
 theorem iopRun_sampleE (s : RunState) :
@@ -55,11 +73,30 @@ theorem iopRun_sampleE (s : RunState) :
 theorem iopRun_sampleN (n : Nat) (s : RunState) :
     (sampleN n).iopRun s =
       (s.challenges.takeD n 0, { s with challenges := s.challenges.drop n }) := by
-  sorry
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih =>
+    simp only [sampleN, iopRun_bind, iopRun_sampleE, ih, iopRun_pure]
+    cases hc : s.challenges <;> simp [List.takeD]
 
 /-- A proof of work sends nothing and receives nothing. -/
 theorem iopRun_grindBits (bits : Nat) (s : RunState) : (grindBits bits).iopRun s = ((), s) := by
-  sorry
+  unfold grindBits
+  split <;> rfl
+
+/-- The loop of `sampleQueries`, followed by a program `f` on its positions. -/
+private theorem iopRun_follow_sampleQueriesAux {γ : Type} [Inhabited γ] (depth : Nat) :
+    ∀ (fuel remaining : Nat) (f : List Nat → VerifierProgram γ) (s : RunState),
+      (follow (sampleQueriesAux depth fuel remaining >>= f)).iopRun s =
+        (follow (f (queryPositionsAux depth fuel remaining s.challenges).1)).iopRun
+          { s with challenges := (queryPositionsAux depth fuel remaining s.challenges).2 }
+  | 0, _, _, _ => rfl
+  | fuel + 1, remaining, f, s => by
+    by_cases h : remaining = 0
+    · simp only [sampleQueriesAux, queryPositionsAux, h, ↓reduceIte]
+      rfl
+    · simp only [sampleQueriesAux, queryPositionsAux, h, ↓reduceIte, bind_assoc, pure_bind]
+      exact iopRun_follow_sampleQueriesAux depth fuel _ _ _
 
 /-- `commitS` adds its matrix to the committed ones, and sends nothing. -/
 theorem iopRun_commitS (word : Word) (s : RunState) :
@@ -76,7 +113,8 @@ theorem iopRun_follow_sampleQueries (depth count : Nat) (s : RunState) :
     (follow (sampleQueries depth count)).iopRun s =
       ((queryPositions depth count s.challenges).1,
         { s with challenges := (queryPositions depth count s.challenges).2 }) := by
-  sorry
+  have h := iopRun_follow_sampleQueriesAux depth count count pure s
+  rwa [bind_pure] at h
 
 end LeanVM.Prover.Script
 
@@ -87,6 +125,23 @@ open LeanPcs.Prover
 
 /-! ## The steps of the program against fixed answers -/
 
+/-- The stateful sumcheck of the fold rounds against fixed answers. -/
+private theorem iopRun_sumcheckBy (k : Nat) : ∀ (tables : Array E × Array E) (s : RunState),
+    (sumcheckBy prodRound prodFold (List.replicate k none) tables).iopRun s =
+      ((s.challenges.takeD k 0, foldTables tables (s.challenges.takeD k 0)),
+        { s with
+          challenges := s.challenges.drop k
+          messages := s.messages ++
+            (roundCoefficients tables (s.challenges.takeD k 0)).map .scalar }) := by
+  induction k with
+  | zero => intro tables s; simp [sumcheckBy, foldTables, roundCoefficients, Script.iopRun]
+  | succ k ih =>
+    intro tables s
+    simp only [List.replicate_succ, sumcheckBy, Script.iopRun_bind', Script.iopRun_sendList,
+      Script.iopRun_sampleE, ih, Script.iopRun]
+    cases hc : s.challenges <;>
+      simp [List.takeD, foldTables, roundCoefficients, List.map_append]
+
 /-- **`k` fold rounds against fixed answers**: the rounds send the coefficients
 `roundCoefficients` at the next `k` challenges `α`, and leave the tables folded at them. -/
 theorem iopRun_foldRoundsA (k : Nat) (w p : Array E) (s : RunState) :
@@ -96,7 +151,8 @@ theorem iopRun_foldRoundsA (k : Nat) (w p : Array E) (s : RunState) :
           challenges := s.challenges.drop k
           messages := s.messages ++
             (roundCoefficients (w, p) (s.challenges.takeD k 0)).map .scalar }) := by
-  sorry
+  rw [foldRoundsA, Script.iopRun_bind', iopRun_sumcheckBy]
+  rfl
 
 /-- **Steps 1 to 3 against fixed answers.** The prover sends the mask sum `μ̃` (`maskSum`), then
 the coefficients of the rounds on the weights `ε W_u + sl_U(u, m)` and the lanes (`roundTables`,
@@ -116,7 +172,10 @@ theorem iopRun_sumcheckRounds (level : Level) (lanes : List (List E))
               (roundTables level lanes (weightsOf (roundChallenges level s.challenges).epsilon)
                 (roundChallenges level s.challenges).epsilon)
               (roundChallenges level s.challenges).alphas).map .scalar }) := by
-  sorry
+  simp only [Prover.sumcheckRounds, Script.iopRun_bind, Script.iopRun_sendE,
+    Script.iopRun_sampleE, iopRun_foldRoundsA]
+  rw [List.append_assoc s.messages]
+  rfl
 
 /-- **Step 4 against fixed answers.** The prover commits the oracle of the next level
 (`encodeNext` of `switchLanes`), sends the out-of-domain value (`oodValue`) at the challenges
@@ -141,7 +200,12 @@ theorem iopRun_codeSwitch (level next : Level) (folded : Array E × Array E)
               .rows (RunState.nextRows { s with words := s.words ++
                 [encodeNext next (switchLanes next folded.2 randomness)
                   randomness.baseCaseMask] })] }) := by
-  sorry
+  obtain ⟨weight, foldedLane⟩ := folded
+  simp only [Prover.codeSwitch, Script.iopRun_bind, Script.iopRun_commitS, Script.iopRun_sampleN,
+    Script.iopRun_sendE, Script.iopRun_grindBits, Script.iopRun_follow_sampleQueries,
+    Script.iopRun_sampleE, Script.iopRun_queryS, Script.iopRun_pure, List.drop_drop]
+  rw [List.append_assoc s.messages]
+  rfl
 
 /-- **Step 5 against fixed answers.** The prover sends `μ* = ⟨W', g⟩`, the disclosed lane
 `answer = g + γ* F` (`baseAnswer`) at the challenge `γ*` of the stream (`baseChallenges`), the
@@ -161,7 +225,11 @@ theorem iopRun_baseCase (level : Level) (folded : Array E × Array E) (g : List 
                   (2 ^ level.mainVars)).toArray)
               (baseChallenges level s.challenges).tail).map .scalar ++
             [.rows s.nextRows]) }) := by
-  sorry
+  obtain ⟨weight, foldedLane⟩ := folded
+  simp only [Prover.baseCase, Script.iopRun_bind, Script.iopRun_sendE, Script.iopRun_sampleE,
+    Script.iopRun_sendList, Script.iopRun_grindBits, Script.iopRun_follow_sampleQueries,
+    iopRun_foldRoundsA, Script.iopRun_discard, Script.iopRun_queryS]
+  simp [baseChallenges, baseAnswer, RunState.nextRows, List.append_assoc]
 
 /-- The last level against fixed answers: the rounds, then the base case. -/
 theorem iopRun_whirLevels_last (level : Level) (coins : List SwitchRandomness)
@@ -169,7 +237,7 @@ theorem iopRun_whirLevels_last (level : Level) (coins : List SwitchRandomness)
     (Prover.whirLevels [level] coins lanes g weightsOf).iopRun s =
       (Prover.baseCase level ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1 g).iopRun
         ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2 := by
-  sorry
+  rw [Prover.whirLevels, Script.iopRun_bind]
 
 /-- A level before the last against fixed answers: the rounds, the code switch, then the next
 levels on the lanes and the weights the code switch returns. -/
@@ -185,7 +253,7 @@ theorem iopRun_whirLevels_cons (level next : Level) (rest : List Level)
             randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).1.2).iopRun
         ((Prover.codeSwitch level next ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).1
           randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).2 := by
-  sorry
+  rw [Prover.whirLevels, Script.iopRun_bind, Script.iopRun_bind]
 
 /-! ## The opened rows -/
 
