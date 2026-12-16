@@ -748,6 +748,43 @@ theorem wordsLe_proveWhir {L : Nat} (levels : List Level) (lanes : List (List K)
   · trivial
   · exact wordsLe_whirLevels _ _ _ _ _ h
 
+namespace OWordsLe
+
+variable {L : Nat} {β : Type} {S : Option (Script β)}
+
+theorem afterSend (h : OWordsLe L S) : OWordsLe L (Script.afterSend S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> trivial
+
+theorem afterSample (x : E) (h : OWordsLe L S) : OWordsLe L (Script.afterSample x S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h x
+
+theorem afterGrind (h : OWordsLe L S) : OWordsLe L (Script.afterGrind S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> trivial
+
+theorem afterCommit (h : OWordsLe L S) : OWordsLe L (Script.afterCommit S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h.2
+
+theorem afterQuery (rows : List (List K)) (h : OWordsLe L S) :
+    OWordsLe L (Script.afterQuery rows S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h rows
+
+theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L := by
+  rcases S with _ | S
+  · exact Nat.zero_le _
+  · cases S <;> first | exact Nat.zero_le _ | exact h.1 i
+
+end OWordsLe
+
 section Runs
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
@@ -823,6 +860,60 @@ theorem pcsRunWithHash_cost (height width : Nat) {α : Type} {post : α → Prop
           (blocks_mono (Nat.mul_le_mul_left 8 (Nat.add_le_add_right hwd 3))) hh)
         omega
     · exact cost_pure _ _
+
+/-- **The prover's run within its program's budget**, its script committing leaves of at most `L`
+words. -/
+theorem runFromWithHash_cost (fuel L height width : Nat) {α β : Type} {post : α → Prop} :
+    ∀ (P : PcsProgram α) (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × Nat)) (b : Nat),
+      PCost (proverCosts fuel L height width) post P b → OWordsLe L S →
+      Common.QueryCostAtMost (Prover.runFromWithHash H F fuel P S sp cs) w b := by
+  intro P
+  induction P with
+  | ret a => intro S sp cs b _ _; exact cost_pure _ _
+  | fail => intro S sp cs b _ _; exact cost_pure _ _
+  | read k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (b := b - 1) (absorb_cost hc _ _ _) (fun _ ↦ ?_) (by omega)
+    exact cost_bind (b := 0) (ih _ _ _ _ _ (h2 _) hS.afterSend) (fun _ ↦ cost_pure _ _)
+      (by omega)
+  | sample k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    exact cost_bind (b := b - 1) (squeeze_cost hc _)
+      (fun ⟨x, _⟩ ↦ ih _ _ _ _ _ (h2 _) (hS.afterSample x)) (by omega)
+  | grind bits k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (findNonceM_cost hc _ _ _) (fun r ↦ ?_) (b := b - 2 * fuel) (by omega)
+    split
+    · exact cost_pure _ _
+    · refine cost_bind (b := b - 2 * fuel - 2) (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_)
+        (by omega)
+      exact cost_bind (b := 0) (ih _ _ _ _ h2 hS.afterGrind) (fun _ ↦ cost_pure _ _) (by omega)
+  | commit ht wd row k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨-, -, -, h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (buildTreeWithHash_cost hc ht L _ hS.wordOf) (fun _ ↦ ?_)
+      (b := b - 2 ^ ht * (blocks (8 * L) + 1)) (by omega)
+    refine cost_bind (b := b - 2 ^ ht * (blocks (8 * L) + 1) - 1) (absorb_cost hc _ _ _)
+      (fun _ ↦ ?_) (by omega)
+    refine cost_bind (b := b - 2 ^ ht * (blocks (8 * L) + 1) - 2) (absorb_cost hc _ _ _)
+      (fun _ ↦ ?_) (by omega)
+    exact cost_bind (b := 0) (ih _ _ _ _ h2 hS.afterCommit) (fun _ ↦ cost_pure _ _) (by omega)
+  | query i ps complete k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨-, -, h2⟩ := hP
+    simp only [proverCosts, Nat.sub_zero] at h2
+    unfold Prover.runFromWithHash
+    split
+    · exact cost_pure _ _
+    · exact cost_bind (b := 0) (ih _ _ _ _ _ (h2 _) (hS.afterQuery _)) (fun _ ↦ cost_pure _ _)
+        (by omega)
 
 end Runs
 
