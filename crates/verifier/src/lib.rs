@@ -269,20 +269,20 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     let public_input = Digest(*public_input);
     let mut transcript = Transcript::new(proof, bytecode.fiat_shamir_iv, public_input, checked);
 
-    // 1] memory log-size, table row counts, and log-inv-rate in WHIR
+    // 1] memory cells, table row counts, and log-inv-rate in WHIR
     let announced = transcript.next_scalars(2 + N_TABLES)?;
     require(
         announced.iter().all(|value| value.c1 == 0 && value.c2 == 0),
         VerifierError::AnnouncedHighLimb,
     )?;
-    let log_memory = announced[0].c0;
+    let memory_cells = announced[0].c0;
     let table_rows: Vec<u64> = announced[1..1 + N_TABLES].iter().map(|value| value.c0).collect();
     let log_inverse_rate = announced[1 + N_TABLES].c0;
     require(
         (MIN_LOG_INV_RATE as u64..=MAX_LOG_INV_RATE as u64).contains(&log_inverse_rate),
         VerifierError::PcsInverseRate,
     )?;
-    let layout = build_layout(bytecode, log_memory, &table_rows)?;
+    let layout = build_layout(bytecode, memory_cells, &table_rows)?;
     require(
         (MIN_STACKED_LOG..=MAX_STACKED_LOG).contains(&layout.stack_log),
         VerifierError::CommittedSize,
@@ -329,7 +329,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
     // claim is zero.
     let public_challenge = transcript.sample();
     let (first, second) = public_input.halves();
-    let mut public_point = vec![E::ZERO; layout.placements[MEMORY_0].expect("memory is committed").variables];
+    let mut public_point = vec![E::ZERO; layout.log_memory];
     public_point[0] = public_challenge;
     let public_pairs = [(first.c0, second.c0), (first.c1, second.c1), (first.c2, second.c2)];
     for (column, (low, high)) in [MEMORY_0, MEMORY_1, MEMORY_2].into_iter().zip(public_pairs) {

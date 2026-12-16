@@ -16,8 +16,8 @@ use crate::transcript::ProverState;
 use crate::witness;
 use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
-    N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_COLUMNS,
+    MEMORY_FINAL_COUNTERS, N_COLUMNS, NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
 };
 use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
@@ -33,14 +33,14 @@ pub use isa::{DerefMode, Op, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
-/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) by
+/// Announce the prover's sizes (the memory's cells, every table's row count, the PCS rate) by
 /// writing them onto the scalar stream, which binds them into the state and lets the
 /// verifier reconstruct the layout, every table's height following from its rows. The
 /// public statement (program + input) is not announced here; it seeds the transcript at
 /// construction (the program's Fiat-Shamir IV). The boundary states are derived from the
 /// program, so they need no binding.
-fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
-    ps.add_scalar(F192::new(log_mem as u64, 0, 0));
+fn announce_public(ps: &mut ProverState, memory_cells: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
+    ps.add_scalar(F192::new(memory_cells as u64, 0, 0));
     for n in rows {
         ps.add_scalar(F192::new(n as u64, 0, 0));
     }
@@ -205,7 +205,7 @@ pub fn prove(
     // before its witness is built.
     let layout = layout_of(
         crate::log2_strict_usize(program.prog.len()),
-        crate::log2_strict_usize(exec.mem.len()),
+        verifier::layout::memory_cells(exec.mem_used as u64) as usize,
         exec.trace.row_counts(),
         public_input,
     );
@@ -227,7 +227,7 @@ pub fn prove(
     );
 
     // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
-    announce_public(&mut ps, w.log_mem, w.layout.rows, log_inv_rate);
+    announce_public(&mut ps, w.layout.memory_cells, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)
     });
@@ -246,12 +246,14 @@ pub fn prove(
     let (bus, table_claims) = {
         let l = &w.layout;
         let cols = w.columns();
+        let memory = w.memory();
         let bus = crate::stage!("Prove bus", || {
             leaf::prove_balance(
                 &l.push,
                 &l.pull,
                 &l.count,
                 &cols,
+                &memory,
                 program.stacked_bytecode(),
                 &owners,
                 &spans,
@@ -272,8 +274,9 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The table sumcheck was the virtual columns' last reader.
+    // The table sumcheck was the virtual columns' and the arena's last reader.
     drop(std::mem::take(&mut w.virt));
+    drop(std::mem::take(&mut w.arena));
 
     // The PI binding (§sec:e2e-pi) transmits nothing: its claims are the public
     // input's limb lines at `r_pi`, which the verifier evaluates itself. `r_pi`
@@ -347,7 +350,7 @@ fn finish_claims(
 fn bind_pi_claim(r: F192, l: &Layout) -> [ColumnClaim; 3] {
     let [a, b] = l.pi;
     let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
-    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
+    let mut point = vec![F192::ZERO; l.log_mem];
     point[0] = r;
     [MEMORY_0, MEMORY_1, MEMORY_2].map(|col| {
         let (x, y) = limbs[col - MEMORY_0];
@@ -413,6 +416,30 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
                     low_point: c.point,
                     value: c.value,
                 };
+            }
+            // A table column's claim, on the column zero past its runs: each run weighed by its selector.
+            if let Some(runs) = &l.runs[c.col] {
+                let pieces = (runs.iter())
+                    .map(|&(first, p)| {
+                        let selector = leaf::piece_selector(first as usize, p.variables, &c.point);
+                        (p.index as usize, c.point[..p.variables].to_vec(), selector)
+                    })
+                    .collect();
+                return pcs::StackClaim::Jagged { pieces, value: c.value };
+            }
+            // A memory column's claim, on the column zero past its cells: each piece weighed by its selector.
+            if c.col < MEMORY_COLUMNS {
+                let pieces = (l.memory.iter())
+                    .map(|piece| {
+                        let selector = leaf::piece_selector(piece.first as usize, piece.variables, &c.point);
+                        (
+                            piece.index[c.col] as usize,
+                            c.point[..piece.variables].to_vec(),
+                            selector,
+                        )
+                    })
+                    .collect();
+                return pcs::StackClaim::Jagged { pieces, value: c.value };
             }
             pcs::StackClaim::Point {
                 offset: l.window(c.col).0,
@@ -492,5 +519,32 @@ mod tests {
             .err()
             .expect("the run must fail");
         assert!(matches!(err.fault, Fault::HaltOutsideMain { fp: 1 }), "{err}");
+    }
+
+    /// A memory of `2^13 + 2^11 + 2^10` cells, the least covering a write to cell `2^13 + 2^11`, is committed in three
+    /// pieces, and the bus seeds and finalizes those cells alone: the verifier accepts the run.
+    #[test]
+    fn memory_in_three_pieces_verifies() {
+        let pi = [w(7), w(11)];
+        let far = (1 << 13) + (1 << 11);
+        let (last_pc, other_fp) = (F192::from(g_pow(7)), F192::from(g_pow(1)));
+        let fill = Op::Xor { a: 0, b: 0, c: 0 };
+        let code = vec![
+            set(2, F192::ONE),
+            set(3, last_pc),
+            set(4, other_fp),
+            set(far, w(5)),
+            Op::Jump { oc: 2, od: 3, of: 4 }, // -> (g^7, g)
+            fill,
+            fill,
+            Op::Jump { oc: 1, od: 2, of: 1 }, // -> (g^7, g^0)
+        ];
+        let program = from_bytecode(code, far + 1);
+        let exec = execute(&program, &[], pi).expect("the run halts in the final state");
+        let cells = verifier::layout::memory_cells(exec.mem_used as u64);
+        assert_eq!(cells, (1 << 13) + (1 << 11) + (1 << 10));
+        let (proof, stats) = prove(&program, &[], pi, crate::pcs::TEST_LOG_INV_RATE).unwrap();
+        assert_eq!(stats.memory_used, far as usize + 1);
+        verify(&program, &pi, &proof).expect("the verifier accepts the run");
     }
 }

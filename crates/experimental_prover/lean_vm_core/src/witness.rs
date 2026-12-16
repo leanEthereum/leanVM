@@ -81,3 +81,19 @@ pub(crate) fn split_stack<'a>(
     parallel::chunks_mut(rest, FILL_CHUNK, |_, pad| pad.fill(MaybeUninit::new(F64::ZERO)));
     windows
 }
+
+/// Fill each run's window of the stack, `(its first word in the arena, window)`, from the arena.
+pub(crate) fn copy_runs(arena: &[F64], runs: Vec<(usize, &mut [MaybeUninit<F64>])>) {
+    // In pieces of at most a fill chunk, so the cores share the large runs.
+    let mut pieces: Vec<(usize, &mut [MaybeUninit<F64>])> = (runs.into_iter())
+        .flat_map(|(at, window)| {
+            (window.chunks_mut(FILL_CHUNK).enumerate()).map(move |(i, piece)| (at + i * FILL_CHUNK, piece))
+        })
+        .collect();
+    parallel::for_each_mut(&mut pieces, |_, (at, window)| {
+        let src = &arena[*at..][..window.len()];
+        for (word, &value) in window.iter_mut().zip(src) {
+            *word = MaybeUninit::new(value);
+        }
+    });
+}
