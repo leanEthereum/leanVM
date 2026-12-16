@@ -325,6 +325,40 @@ private theorem dot_foldl_queries (level : Level) (F : List E) (hF : F.length = 
       dot_queryBasis level F hF x, hx x List.mem_cons_self]
     ring
 
+/-- The weights of the queries keep the length of the weight. -/
+private theorem length_foldl_queries (level : Level) :
+    ∀ (queryWeights : List E) (queries : List ℕ) (total : List E),
+      total.length = level.laneLen →
+      ((List.zip queryWeights queries).foldl (fun total (queryWeight, x) ↦
+        let basis := Prover.toWeightOrder level
+          (novelBasis (subspaceAtLeaf level x) level.laneLen)
+        List.zipWith (fun w b ↦ w + queryWeight * ofK b) total basis) total).length =
+        level.laneLen
+  | [], _, total, ht => by simpa using ht
+  | _ :: _, [], total, ht => by simpa using ht
+  | queryWeight :: queryWeights, x :: queries, total, ht => by
+    have hbasis : (Prover.toWeightOrder level
+        (novelBasis (subspaceAtLeaf level x) level.laneLen)).length = level.laneLen :=
+      Prover.length_toWeightOrder level _ (by
+        rw [length_novelBasis]
+        exact min_eq_left (laneLen_le_leaf level x))
+    rw [List.zip_cons_cons, List.foldl_cons]
+    exact length_foldl_queries level queryWeights queries _
+      (by rw [List.length_zipWith, ht, hbasis, min_self])
+
+/-- **The weight of the next message has the length of the message**: `laneLen` cells of `F`,
+then the pad. -/
+theorem length_messageWeight (level : Level) (W : List E) (hW : W.length = level.laneLen)
+    (oodPoint : List E) (hood : oodPoint.length = level.logLaneLen) (betas : List E) (lam : E)
+    (queries : List ℕ) :
+    (Prover.messageWeight level W oodPoint betas lam queries).length =
+      level.laneLen + betas.length := by
+  rw [Prover.messageWeight]
+  dsimp only
+  rw [List.length_append, List.length_map, length_foldl_queries level _ _ _ (by
+    rw [List.length_zipWith, List.length_take, eqKernel_length, hood, hW,
+      min_eq_left level.laneLen_le, min_self])]
+
 /-- **The weight of the next message against the message**: `F`, then the pad, has a zero dot
 product with `messageWeight` if `⟨W', F⟩ = 0`, the out-of-domain value
 `Σ_e eq(oodPoint, e) F[e] + ⟨β, r_ood⟩` is zero, and `P_F` is zero at the queried leaves. -/
