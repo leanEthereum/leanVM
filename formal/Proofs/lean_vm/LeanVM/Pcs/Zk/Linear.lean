@@ -256,6 +256,52 @@ theorem iopRun_whirLevels_cons (level next : Level) (rest : List Level)
           randomness).iopRun ((Prover.sumcheckRounds level lanes weightsOf).iopRun s).2).2 := by
   rw [Prover.whirLevels, Script.iopRun_bind, Script.iopRun_bind]
 
+/-- The honest prover's run against fixed answers on levels with a first: the levels on the lanes
+of level `0` in `E`, with no mask lane and the weights of the claims, from the oracle of level
+`0`. -/
+theorem iopRun_cons {n : Nat} (first : Level) (rest : List Level) (claims : List (List E × E))
+    (answers : Answers) (input : ProverInput n) :
+    iopRun (first :: rest) claims answers input =
+      ((Prover.whirLevels (first :: rest) input.coins
+          ((levelLanes first input.words.toArray input.randomness).map (·.map ofK)) []
+          (inputWeights first claims)).iopRun
+        ⟨[encodeFirst first (levelLanes first input.words.toArray input.randomness)],
+          answers.challenges, answers.openings, []⟩).2 := rfl
+
+/-- **The claim weights depend on the claims' points only.** -/
+theorem inputWeights_congr (level : Level) {claims claims' : List (List E × E)}
+    (h : claims.map (·.1) = claims'.map (·.1)) :
+    inputWeights level claims = inputWeights level claims' := by
+  have h₁ : claims.length = claims'.length := by simpa using congrArg List.length h
+  have h₂ : claims.map (fun claim ↦ eqKernel claim.1) =
+      claims'.map (fun claim ↦ eqKernel claim.1) := by
+    simpa [List.map_map, Function.comp_def] using congrArg (List.map eqKernel) h
+  funext epsilon
+  simp only [inputWeights, h₁, h₂]
+
+/-- **The honest prover's run depends on the claims' points only**, not on their values. -/
+theorem iopRun_congr_claims {n : Nat} (levels : List Level) {claims claims' : List (List E × E)}
+    (h : claims.map (·.1) = claims'.map (·.1)) (answers : Answers) (input : ProverInput n) :
+    iopRun levels claims answers input = iopRun levels claims' answers input := by
+  cases levels with
+  | nil => rfl
+  | cons first rest => rw [iopRun_cons, iopRun_cons, inputWeights_congr first h]
+
+/-- The openings of the verifier's program at the last level: one, at the query positions of
+the base case. -/
+theorem whirOpenings_last (index : Nat) (level : Level) (challenges : List E) :
+    whirOpenings index [level] challenges =
+      [(index, (baseChallenges level (roundChallenges level challenges).rest).queries)] := rfl
+
+/-- The openings of the verifier's program from a level before the last: one at the query
+positions of its code switch, then those of the next levels on the challenges left. -/
+theorem whirOpenings_cons (index : Nat) (level next : Level) (rest : List Level)
+    (challenges : List E) :
+    whirOpenings index (level :: next :: rest) challenges =
+      (index, (switchChallenges level (roundChallenges level challenges).rest).queries) ::
+        whirOpenings (index + 1) (next :: rest)
+          (switchChallenges level (roundChallenges level challenges).rest).rest := rfl
+
 /-! ## The opened rows -/
 
 /-- A codeword at a leaf of the domain is the lane's polynomial there, the novel-basis evaluation
