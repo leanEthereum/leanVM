@@ -87,6 +87,14 @@ public import LeanVM.Pcs.Zk.Steps.MerkleUntilBad
 public import LeanVM.Pcs.Zk.Steps.MerkleWalk
 public import LeanVM.Pcs.Zk.Steps.Padding
 public import LeanVM.Pcs.Zk.Steps.Shift
+public import LeanVM.Pcs.Zk.Steps.TrimBad
+public import LeanVM.Pcs.Zk.Steps.TrimCalls
+public import LeanVM.Pcs.Zk.Steps.TrimDriver
+public import LeanVM.Pcs.Zk.Steps.TrimFlag
+public import LeanVM.Pcs.Zk.Steps.TrimGood
+public import LeanVM.Pcs.Zk.Steps.TrimOpenings
+public import LeanVM.Pcs.Zk.Steps.TrimReplay
+public import LeanVM.Pcs.Zk.Steps.TrimRun
 public import LeanVM.Pcs.Zk.Steps.WordsUntilBad
 public import LeanVM.Pcs.Zk.Transfer
 public import LeanVM.Pcs.Zk.WithHash
