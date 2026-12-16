@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.ABodyA
 public import LeanVM.Guest.B1.Tables.VtC.APSec
 import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # A memory holding `verify_tables`' words
@@ -55,13 +57,13 @@ structure VtMem (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
 `eq_prefix_chain_rev`. -/
 def VtTailArgs (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ) (fps : List ℕ)
     (σ : Val) : Prop :=
-  (∀ k < 3, [σ (.n ([1647, 1650, 1654].getD k 0)), σ (.n ([1649, 1651, 1655].getD k 0)),
+  (∀ k < 3, [σ (.n ([(val% «verify_tables» "bfs0@1~4"), (val% «verify_tables» "bfs0@1"), (val% «verify_tables» "bfs0@2")].getD k 0)), σ (.n ([(val% «verify_tables» "bfs0@1~6"), (val% «verify_tables» "cursor@2"), (val% «verify_tables» "cursor@3")].getD k 0)),
       σ (.n ([1646, 1652, 1656].getD k 0))] =
     ((H.kidsIn0 B fs).otrK cert fp k).args (fps.take (122 + k))) ∧
-  σ (.n 2428) = 1 + gen ^ H.n ∧
-  [σ (.n 2429), σ (.n 2341), σ (.n 2420), σ (.n 2426), σ (.n 2421)] =
+  σ (.n (val% «verify_tables» "s66#1")) = 1 + gen ^ H.n ∧
+  [σ (.n (val% «verify_tables» "s66#2")), σ (.n (val% «verify_tables» "g_zc_n")), σ (.n (val% «verify_tables» "zc_rounds")), σ (.n (val% «verify_tables» "zc_rk")), σ (.n (val% «verify_tables» "zc_cprod"))] =
     ((H.kidsIn0 B fs).loopK fs cert fp).args (fps.take 125) ∧
-  [σ (.n 2436), σ (.n 12), σ (.n 2426), σ (.n 766), σ (.n 2341)] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
+  [σ (.n (val% «verify_tables» "zc_peq")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "zc_rk")), σ (.n (val% «verify_tables» "zeta1")), σ (.n (val% «verify_tables» "g_zc_n"))] = ((H.kidsIn0 B fs).epcK fp).args (fps.take 126)
 
 namespace VtHonest
 
@@ -135,16 +137,16 @@ theorem VtMem.linR (M : VtMem H B cert fs S₀ fp fps rd) {q : ℕ × List E} (h
   M.lin q hq
 
 theorem VtMem.run1625 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 1625 fp)) (cellsList (H.bcR 1).1.state) :=
-  M.fr (vtRunAt cert 1625 fp, cellsList (H.bcR 1).1.state) (by simp [vtLfr])
+    ReadsAt rd (ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp)) (cellsList (H.bcR 1).1.state) :=
+  M.fr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp, cellsList (H.bcR 1).1.state) (by simp [vtLfr])
 
 theorem VtMem.run2394 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 2394 fp)) (cellsList H.Sz) :=
-  M.fr (vtRunAt cert 2394 fp, cellsList H.Sz) (by simp [vtLfr])
+    ReadsAt rd (ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp)) (cellsList H.Sz) :=
+  M.fr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp, cellsList H.Sz) (by simp [vtLfr])
 
 theorem VtMem.run7727 (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (ptr (vtRunAt cert 7624 fp)) (cellsList H.S') :=
-  M.fr (vtRunAt cert 7624 fp, cellsList H.S') (by simp [vtLret])
+    ReadsAt rd (ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@54") fp)) (cellsList H.S') :=
+  M.fr (vtRunAt cert (val% «verify_tables» "nxt[0]@54") fp, cellsList H.S') (by simp [vtLret])
 
 /-- **Tail round `k`'s returned run.** -/
 theorem VtMem.otr (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) :

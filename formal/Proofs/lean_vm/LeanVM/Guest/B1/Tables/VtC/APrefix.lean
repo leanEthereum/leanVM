@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Tables.VtC.Agree
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 public import LeanVM.Guest.Memory.LowDef
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The prefix, on any memory holding its words
@@ -172,7 +174,7 @@ theorem chk_append : ∀ (c : ℕ) (A B : List Stmt), chk c (A ++ B) = (chk c A)
     · exact chk_append _ A B
     · rfl
 
-theorem vtRestL_chk : chk 1650 vtEvRestL = some 7664 := by
+theorem vtRestL_chk : chk 1650 vtEvRestL = some (val% «verify_tables» "s87#0[5]" + 1) := by
   have := vt_chk
   rw [vtEvL_split, chk_append, vtA_chk, Option.bind_some] at this
   exact this

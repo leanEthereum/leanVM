@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.B1.Fwd.FlatIte
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The evaluation list
@@ -30,7 +32,7 @@ open LeanVM.Guest.B1.Fwd
 /-- **`verify_tables`' evaluation list.** -/
 noncomputable def vtEvL : List Stmt := (flatIte vtPre).map fixNe
 
-theorem vt_chk : chk 17 vtEvL = some 7664 := by decide +kernel
+theorem vt_chk : chk 17 vtEvL = some (val% «verify_tables» "s87#0[5]" + 1) := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables
