@@ -74,6 +74,13 @@ theorem weightedSum_mul_left {α : Type} (weights : List E) (items : List α) (f
   rw [← List.sum_map_mul_left]
   exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_left_comm _ _ _)
 
+theorem weightedSum_map_weights {α : Type} (c : E) (weights : List E) (items : List α)
+    (f : α → E) :
+    weightedSum (weights.map (c * ·)) items f = c * weightedSum weights items f := by
+  unfold weightedSum
+  rw [List.zip_map_left, List.map_map, ← List.sum_map_mul_left]
+  exact congrArg List.sum (List.map_congr_left fun pair _ ↦ mul_assoc _ _ _)
+
 theorem weightedSum_sum {α ι : Type} (weights : List E) (items : List α) (s : Finset ι)
     (f : ι → α → E) :
     weightedSum weights items (fun item ↦ ∑ i ∈ s, f i item) =
