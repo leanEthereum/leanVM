@@ -70,6 +70,9 @@ public import LeanVM.Pcs.Zk.Iop
 public import LeanVM.Pcs.Zk.Linear
 public import LeanVM.Pcs.Zk.Mask
 public import LeanVM.Pcs.Zk.Seeds
+public import LeanVM.Pcs.Zk.Shift.Absorb
+public import LeanVM.Pcs.Zk.Shift.Level
+public import LeanVM.Pcs.Zk.Shift.Tables
 public import LeanVM.Pcs.Zk.Transfer
 public import LeanVM.Pcs.Zk.WithHash
 
