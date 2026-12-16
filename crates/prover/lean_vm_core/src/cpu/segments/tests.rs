@@ -191,13 +191,7 @@ fn plain(frame0: usize, iterations: &[Iteration], heap: bool) -> Run {
 /// The run, and the `KECCAK` steps it handed on, in order.
 fn execute((program, witness): &Run, segments: bool) -> (Result<Execution, ExecError>, Vec<Lanes>) {
     let mut steps = Vec::new();
-    let run = execute_as(
-        program,
-        witness,
-        [F192::ZERO; 2],
-        &mut |l: &Lanes| steps.push(*l),
-        segments,
-    );
+    let run = execute_as(program, witness, [F192::ZERO; 2], &mut steps, segments);
     (run, steps)
 }
 
@@ -346,8 +340,8 @@ fn checked_iteration_touching_a_segment_frame_is_serial() {
     }
 }
 
-/// A loop with a `KECCAK` row an iteration hands on the serial run's steps, in order, when its segments merge and when
-/// they fall back to the serial rerun, which hands on only the steps the first run did not.
+/// A loop with a `KECCAK` row an iteration records the serial run's steps, in order, when its segments merge and when
+/// they fall back to the serial rerun.
 #[test]
 fn keccak_steps_are_the_serial_ones() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();

@@ -5,7 +5,7 @@ use primitives::cast_slice;
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8, Weights8, dot_base};
 use verifier::E;
 
-/// The prover, as compiled for the build's own target features.
+/// The prover, as compiled for one set of target features: the build's own, or a CPU tier's (`crates/tiers`).
 pub struct BaseProver;
 
 /// Rows [`BaseProver::combine_rows`] adds into its accumulators between two reads of them.
@@ -82,6 +82,7 @@ impl isa::Prover for BaseProver {
     }
 
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
+        assert!(weights.len().is_multiple_of(8), "a row is whole groups of eight words");
         let weights: Vec<F192> = weights.iter().copied().map(from_scalar).collect();
         let packed: Vec<Weights8> = weights.as_chunks::<8>().0.iter().map(Weights8::new).collect();
         let rows: &[F64] = cast_slice(rows);

@@ -7,8 +7,8 @@ use primitives::field::F64;
 use crate::{BLOB_SYMBOLS, Blob, CODEWORD_SYMBOLS, LOG_BLOB_SYMBOLS, LOG_CODEWORD_SYMBOLS, Symbol};
 
 /// Each blob's codeword, end to end, the blob unchanged in its first half: its novel-basis coefficients, interpolated
-/// on the payload's domain, evaluated on the domain twice its size (the coefficients past the blob's are zero). A symbol's words in memory are its limbs, low first,
-/// so its two limbs are the transforms' two lanes.
+/// on the payload's domain, evaluated on the domain twice its size (the coefficients past the blob's are zero). A
+/// symbol's words in memory are its limbs, low first, so its two limbs are the transforms' two lanes.
 pub(crate) fn encode_rows(blobs: &[Blob]) -> Vec<Symbol> {
     let interpolation = AdditiveNttF64::standard(LOG_BLOB_SYMBOLS);
     let ntt = AdditiveNttF64::standard(LOG_CODEWORD_SYMBOLS);

@@ -78,7 +78,7 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
 pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubHints, AggregateError> {
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
     // The blocks and placements do not depend on the public input.
-    let layout = layout_of(kbc, summary.log_memory, rows, [F192::ZERO; 2]);
+    let layout = layout_of(kbc, summary.log_memory, rows);
     let taus = layout.taus;
     let sides = [layout.push, layout.pull, layout.count];
     // The guest's stream has a fixed capacity, so its constants do not depend on a child's shape. A child that

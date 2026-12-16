@@ -76,6 +76,15 @@ fn inverse_roundtrip_and_variants_agree() {
 
         ntt.inverse_transform(&mut a, 1);
         assert_eq!(a, orig, "inverse roundtrip at log_d={log_d}");
+
+        // Two interleaved lanes, through the serial forward transform and back.
+        let lanes: Vec<F64> = (0..2 * n).map(|_| rng.random()).collect();
+        let (mut serial, mut parallel) = (lanes.clone(), lanes.clone());
+        ntt.forward_transform(&mut serial, 2);
+        forward_scalar_from_layer(&ntt, &mut parallel, 2, 0);
+        assert_eq!(serial, parallel, "forward == scalar, two lanes, at log_d={log_d}");
+        ntt.inverse_transform(&mut serial, 2);
+        assert_eq!(serial, lanes, "two-lane roundtrip at log_d={log_d}");
     }
 }
 

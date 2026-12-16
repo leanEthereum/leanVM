@@ -106,7 +106,7 @@ private theorem vt_run1647 : stmtsEqb [.atom (.frameAddr (.n 1647) (.n 1625 :: (
 private theorem vt_run2422 : stmtsEqb [.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2395 + i)))]
     ((vtPre.drop 2443).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_run7438 : stmtsEqb [.atom (.frameAddr (.n 7655) (.n 7624 :: (List.range 12).map fun i ↦ .n (7625 + i)))]
+private theorem vt_run7655 : stmtsEqb [.atom (.frameAddr (.n 7655) (.n 7624 :: (List.range 12).map fun i ↦ .n (7625 + i)))]
     ((vtPre.drop 7280).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
@@ -127,7 +127,7 @@ theorem vtL_within (hfit : Lift.RunsFit fs cert) (S' S1 S2 : KeccakState) (fp : 
     Within (vtLret cert S' fp ++ vtLfr cert S1 S2 fp) fp (fs fn_idx% «verify_tables») := by
   have h1 := vt_runFit hfit vt_run1647
   have h2 := vt_runFit hfit vt_run2422
-  have h3 := vt_runFit hfit vt_run7438
+  have h3 := vt_runFit hfit vt_run7655
   simp only [List.length_map, List.length_range] at h1 h2 h3
   intro q hq
   simp only [vtLret, vtLfr, vtRunAt, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
@@ -151,7 +151,7 @@ theorem vtL_runs (σ : Val) (S' S1 S2 : KeccakState) (fp : ℕ) : ∀ i, RegionL
   simp only [vtLret, vtLfr, vtRunAt, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
     or_false] at hq
   rcases hq with rfl | rfl | rfl
-  · refine ⟨_, vt_run_mem σ vt_run7438, ?_, ?_⟩ <;>
+  · refine ⟨_, vt_run_mem σ vt_run7655, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega
   · refine ⟨_, vt_run_mem σ vt_run1647, ?_, ?_⟩ <;>
       simp only [cellsList, List.length_cons, List.length_nil, List.length_map, List.length_range] at h1 h2 ⊢ <;> omega

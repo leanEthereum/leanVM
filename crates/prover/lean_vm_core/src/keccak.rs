@@ -71,31 +71,6 @@ impl Reduction {
 #[derive(Default)]
 pub(crate) struct Blocks(pub(crate) Vec<[u64; STATE_LANES]>);
 
-/// Where an execution hands the lanes each `KECCAK` step reads, in step order.
-pub(crate) trait Steps {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]);
-    /// The steps of `runs`, end to end.
-    fn steps(&mut self, runs: &[&[[u64; STATE_LANES]]]) {
-        runs.iter().copied().flatten().for_each(|lanes| self.step(lanes));
-    }
-}
-
-impl<F: FnMut(&[u64; STATE_LANES])> Steps for F {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]) {
-        self(lanes)
-    }
-}
-
-impl Steps for Blocks {
-    fn step(&mut self, lanes: &[u64; STATE_LANES]) {
-        self.0.push(*lanes);
-    }
-
-    fn steps(&mut self, runs: &[&[[u64; STATE_LANES]]]) {
-        runs.iter().for_each(|run| self.0.extend_from_slice(run));
-    }
-}
-
 impl Blocks {
     /// Write the committed states of the `steps` steps held here, padded with
     /// all-zero steps. `q_keccak` is the states' part of the committed block, its first [`SLOTS`]
@@ -170,23 +145,15 @@ mod tests {
         }
     }
 
-    /// The lanes committed behind a run, handed over a step or a run of steps at a time, and the
-    /// witness rebuilt from them, are what a single pass over its steps builds: the same committed column and the same reduction, whether the steps fill whole blocks, leave a
-    /// partial one, or leave blocks of the batch with no step at all.
+    /// The column placed from a run's steps, and the witness rebuilt from it, are what a single pass over its steps
+    /// builds: the same committed column and the same reduction, whether the steps fill whole blocks, leave a partial
+    /// one, or leave blocks of the batch with no step at all.
     #[test]
     fn placed_blocks_match_one_pass() {
         for n in [0, 1, 511, 512, 513, 1500, 4099] {
             let instances = sample_instances(n);
             let (expected, reference) = build_qkeccak(&instances);
-            // One at a time, then in runs that start and end anywhere in a block.
-            let mut blocks = Blocks::default();
-            let (first, rest) = instances.split_at(n.min(7));
-            first.iter().for_each(|state| blocks.step(state));
-            let runs: Vec<_> = rest
-                .chunks(700)
-                .flat_map(|c| [&c[..c.len() / 3], &c[c.len() / 3..]])
-                .collect();
-            blocks.steps(&runs);
+            let blocks = Blocks(instances.clone());
             let mut q_keccak = vec![f(0xdead_beef); expected.len()];
             let states = SLOTS * (1 << n_steps_log(n));
             // SAFETY: the witness writes only words.

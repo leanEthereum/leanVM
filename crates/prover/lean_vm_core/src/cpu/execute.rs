@@ -8,7 +8,6 @@ use std::mem::take;
 use super::hints::{BitsDest, GPow, MAX_CELLS, MAX_INDEX, RHint, bounded_dlog};
 use super::trace::{RowSet, Table};
 use super::*;
-use crate::keccak::Steps;
 use isa::{pretty_f64, pretty_integer};
 use primitives::field::{F64, F192};
 
@@ -782,18 +781,18 @@ pub fn execute(
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
 ) -> Result<Execution, ExecError> {
-    execute_with(program, witness, public_input, &mut |_: &Lanes| {})
+    execute_with(program, witness, public_input, &mut Vec::new())
 }
 
-/// [`execute`], handing `keccak_step` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
+/// [`execute`], appending to `keccak_steps` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
 /// segments ([`super::segments`]); the result is the serial run's either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_steps: &mut Vec<Lanes>,
 ) -> Result<Execution, ExecError> {
-    execute_as(program, witness, public_input, keccak_step, true)
+    execute_as(program, witness, public_input, keccak_steps, true)
 }
 
 /// [`execute_with`], with segments or without: what a test compares.
@@ -801,38 +800,27 @@ pub(super) fn execute_as(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_steps: &mut Vec<Lanes>,
     segments: bool,
 ) -> Result<Execution, ExecError> {
-    let handed = match execute_once(program, witness, public_input, keccak_step, segments)? {
-        Ok(e) => return Ok(e),
-        Err(handed) => handed,
-    };
-    // A segment's check failed: run again serially, handing on only the steps the first run did not.
-    let mut seen = 0;
-    let rerun = execute_once(
-        program,
-        witness,
-        public_input,
-        &mut |lanes: &Lanes| {
-            seen += 1;
-            if seen > handed {
-                keccak_step.step(lanes)
-            }
-        },
-        false,
-    )?;
+    let start = keccak_steps.len();
+    if let Some(e) = execute_once(program, witness, public_input, keccak_steps, segments)? {
+        return Ok(e);
+    }
+    // A segment's check failed: run again serially, from the steps before the first run.
+    keccak_steps.truncate(start);
+    let rerun = execute_once(program, witness, public_input, keccak_steps, false)?;
     Ok(rerun.expect("a serial run has no segment to fail"))
 }
 
-/// One run, or the `KECCAK` steps it handed on before a segment's check failed.
+/// One run, or `None` when a segment's check failed.
 fn execute_once(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],
     public_input: [F192; 2],
-    keccak_step: &mut dyn Steps,
+    keccak_steps: &mut Vec<Lanes>,
     segments: bool,
-) -> Result<Result<Execution, usize>, ExecError> {
+) -> Result<Option<Execution>, ExecError> {
     if program.main_frame >= MAX_CELLS {
         return Err(ExecError::new(program, 0, Fault::OutOfMemory));
     }
@@ -870,11 +858,11 @@ fn execute_once(
         .then(|| vec![0u64; program.prog.len()]);
     // A profile and a print see every step in serial order.
     if segments && run.prof.is_none() && !plan.printing {
-        if !super::segments::run(&plan, &mut m, &mut run, keccak_step)? {
-            return Ok(Err(run.rows.keccak.len()));
+        if !super::segments::run(&plan, &mut m, &mut run, keccak_steps)? {
+            return Ok(None);
         }
     } else {
-        walk(&plan, &mut m, &mut run, keccak_step, Stop::Never)?;
+        walk(&plan, &mut m, &mut run, keccak_steps, Stop::Never)?;
     }
     let Run {
         steps,
@@ -932,7 +920,7 @@ fn execute_once(
     // (the boundary tables read a dense image).
     let mem_used = m.used;
     let cells = mem_used.next_power_of_two();
-    Ok(Ok(Execution {
+    Ok(Some(Execution {
         mem: Memory {
             pages: m.pages,
             len: cells,
@@ -950,7 +938,7 @@ pub(super) fn walk<M: Machine>(
     plan: &Plan<'_>,
     m: &mut M,
     r: &mut Run<'_>,
-    keccak_step: &mut dyn Steps,
+    keccak_steps: &mut Vec<Lanes>,
     stop: Stop,
 ) -> Result<bool, ExecError> {
     let program = plan.program;
@@ -1444,7 +1432,7 @@ pub(super) fn walk<M: Machine>(
                 }
                 let (mut lanes, fill) =
                     isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
-                keccak_step.step(&lanes);
+                keccak_steps.push(lanes);
                 primitives::hash::keccak_f(&mut lanes);
                 // The written cells' counts follow the reads'.
                 let writes = KECCAK_READ_CELLS;

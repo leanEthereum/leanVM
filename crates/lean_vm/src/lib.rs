@@ -55,6 +55,9 @@ pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T>
 ///
 /// Calls run one at a time: a second waits for the first.
 ///
+/// # Panics
+/// As [`setup`] does, when it has not run.
+///
 /// # WARNING
 /// - Children must be valid, checked with [`AggregateProof::verify`]: an invalid one can make proving fail.
 pub fn aggregate(

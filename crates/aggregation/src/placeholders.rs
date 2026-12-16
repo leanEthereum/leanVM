@@ -196,7 +196,7 @@ fn poly_factors(mut p: u64) -> Vec<u64> {
 pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     // Only block and coordinate structure is used here; stand-in sizes let us derive it before the guest's
     // bytecode exists.
-    let layout = layout_of(kbc, 20, [1 << 10; N_TABLES], [F192::ZERO; 2]);
+    let layout = layout_of(kbc, 20, [1 << 10; N_TABLES]);
     let sides = [layout.push, layout.pull, layout.count];
     let mut ph = Placeholders::default();
     constants(&mut ph);
@@ -206,7 +206,7 @@ pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     keccak_placeholders(&mut ph);
     // The bus's least push depth over every execution of this bytecode: the least memory, every table at its floor.
     // The GKR's root-most layer is never its last.
-    let bus_min_mu = leaf::layout(&layout_of(kbc, verifier::MIN_LOG_MEMORY, [0; N_TABLES], [F192::ZERO; 2]).push).mu;
+    let bus_min_mu = leaf::layout(&layout_of(kbc, verifier::MIN_LOG_MEMORY, [0; N_TABLES]).push).mu;
     assert!(bus_min_mu > 2);
     ph.set("BUS_MIN_MU", bus_min_mu);
     field_placeholders(&mut ph);

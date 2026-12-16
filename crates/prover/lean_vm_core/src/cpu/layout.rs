@@ -44,9 +44,6 @@ pub struct Layout {
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
     /// blocks of it the prover actually commits (see [`StackShape`]).
     pub shape: StackShape,
-    /// Public input: the first two memory cells `m[0], m[1]` (each a 128-bit
-    /// word, its top limb zero), bound to the committed memory at verification (§sec:e2e-pi).
-    pub pi: [F192; 2],
     pub taus: [usize; tables::N_TABLES],
     /// Rows per table the program executed, at most `2^taus[t]`: the rest are padding
     /// rows (§sec:e2e-pad).
@@ -117,10 +114,10 @@ impl Layout {
 }
 
 /// Build the public [`Layout`] of a run of a `2^log_bytecode`-instruction program with `2^log_mem` cells of memory,
-/// `rows` rows in each table and the public input `pi`. The flush blocks reference columns only by INDEX and the
+/// `rows` rows in each table. The flush blocks reference columns only by INDEX and the
 /// program only through its public columns ([`Coord::Public`]), so this needs no committed witness: both prover and
 /// verifier reconstruct exactly the same structure.
-pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES], pi: [F192; 2]) -> Layout {
+pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TABLES]) -> Layout {
     let heights = table_log_heights(&rows.map(|rows| rows as u64));
     let taus: [usize; tables::N_TABLES] = std::array::from_fn(|t| heights[t]);
     debug_assert_eq!(
@@ -208,7 +205,6 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         count: count_blocks,
         placements,
         shape,
-        pi,
         taus,
         rows,
     }

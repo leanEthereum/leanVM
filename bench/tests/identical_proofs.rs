@@ -59,8 +59,9 @@ fn other_tiers() -> impl Iterator<Item = Tier> {
 
 #[test]
 fn every_tier_gives_identical_proofs() {
+    let tier_wrapper = option_env!("RUSTC_WRAPPER").is_some_and(|w| w.ends_with("tier-rustc"));
     assert!(
-        std::env::var_os("RUSTC_WRAPPER").is_none() || other_tiers().next().is_some(),
+        !tier_wrapper || other_tiers().next().is_some(),
         "built by the tier wrapper, yet no tier above the build's runs here: build at a lower target-cpu"
     );
     let (base, base_refusal) = __with_tier(Tier::base, proofs);

@@ -1832,7 +1832,7 @@ fn aggregate_two_to_one() {
     // another root, refused where it meets the commitment.
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    let lanes = layout_of(kbc, summary.log_memory, rows, [F192::ZERO; 2]).shape.n_lanes;
+    let lanes = layout_of(kbc, summary.log_memory, rows).shape.n_lanes;
     let positions: Vec<u64> = summary.read.openings[0].iter().map(|path| path.leaf_index).collect();
     let mut forged = left.clone();
     let at = forged.1.proof.len() - 8 * lanes * distinct(&positions).len() - 1;
@@ -2059,7 +2059,7 @@ fn a_forged_nonce_is_refused_at_its_grind() {
     let summary = replay(&child);
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    let mu = layout_of(kbc, summary.log_memory, rows, [F192::ZERO; 2]).shape.mu;
+    let mu = layout_of(kbc, summary.log_memory, rows).shape.mu;
     let (config, columns, _) = whir_levels(mu, summary.log_inv_rate).unwrap();
     let (folds, yr) = (*config.folds.last().unwrap(), *columns.last().unwrap());
     // Back from the stream's end: the closing sumcheck, two scalars a round, the final query nonce, the final

@@ -94,8 +94,8 @@ MU_CAP = MU_CAP_PLACEHOLDER
 # Bus blocks, flattened across the 3 sides (side s covers blocks
 # [SIDE_BLOCK_START[s], SIDE_BLOCK_START[s+1])). The block STRUCTURE is
 # protocol-fixed and baked: each block's coord range [BLOCK_COORD_OFF,
-# +BLOCK_COORD_COUNT), per coord its COORD_TYPE kind (mirroring leaf.rs::Coord),
-# COORD_CONST (the const value, a product's or scaled column's K coefficient, else 0), and the kappa
+# +BLOCK_COORD_COUNT), per coord its COORD_TYPE kind (leaf.rs::Coord's, read on framework
+# blocks only), COORD_CONST (a const's value, a product's or scaled column's K, else 0), and the kappa
 # SOURCE map (BLOCK_KAPPA_SRC/ADJ: 0 = const adj, 1 = log_mem, 2+t = tau_t). The
 # block SHAPES are all reconstructed at runtime from the certified logs: kappa
 # directly, the selector bits by pinned advice-decompositions. BLOCK_TABLE names
@@ -105,7 +105,7 @@ MU_CAP = MU_CAP_PLACEHOLDER
 # off its table's column evaluations.
 COORD_KIND_CONST = 0
 COORD_KIND_COL = 1
-COORD_KIND_GCOL = 2
+COORD_KIND_SCALED = 2
 COORD_KIND_INDEX = 3
 COORD_KIND_PUBLIC = 4
 COORD_KIND_PROD = 5
@@ -2631,7 +2631,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
                         else:
                             coord_val = claim_pool[GEN ** COORD_CLAIM_SLOT[ci]]
                         coord_vals[ci] = coord_val
-                    if COORD_TYPE[ci] == COORD_KIND_GCOL:
+                    if COORD_TYPE[ci] == COORD_KIND_SCALED:
                         if COORD_FRESH[ci] == 1:
                             if COORD_FRESH_POS[ci] % 4 == 0:
                                 if COORD_FRESH_POS[ci] != 0:
@@ -2876,7 +2876,7 @@ def verify_tables(sp, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_
                                 cv += TERM_CONST[tj]
                             if TERM_TYPE[tj] == COORD_KIND_COL:
                                 cv += col_evals[TERM_COL_A[tj]]
-                            if TERM_TYPE[tj] == COORD_KIND_GCOL:
+                            if TERM_TYPE[tj] == COORD_KIND_SCALED:
                                 cv += TERM_CONST[tj] * col_evals[TERM_COL_A[tj]]
                             if TERM_TYPE[tj] == COORD_KIND_PROD:
                                 cv += TERM_CONST[tj] * (col_evals[TERM_COL_A[tj]] * col_evals[TERM_COL_B[tj]])

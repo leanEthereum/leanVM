@@ -193,7 +193,7 @@ pub fn prove(
     }
     let (exec, keccak_blocks) = crate::stage!("Execute program", || {
         let mut keccak_blocks = crate::keccak::Blocks::default();
-        let exec = execute::execute_with(program, witness, public_input, &mut keccak_blocks);
+        let exec = execute::execute_with(program, witness, public_input, &mut keccak_blocks.0);
         (exec, keccak_blocks)
     });
     prove_execution(
@@ -225,7 +225,6 @@ fn prove_execution(
         crate::log2_strict_usize(program.prog.len()),
         crate::log2_strict_usize(exec.mem.len()),
         exec.trace.row_counts(),
-        public_input,
     );
     if layout.shape.mu > pcs::MAX_STACKED_LOG {
         return Err(ProveError::WitnessOutOfRange {
@@ -303,7 +302,7 @@ fn prove_execution(
     // Memory binds every step's input and output words. Their value columns have no
     // placement: the input lanes route to q_keccak through `slot_claims`, the virtual
     // columns' claims are the Keccak reduction's.
-    let slots = finish_claims(l, bus.claims, &table_claims, r_pi);
+    let slots = finish_claims(l, bus.claims, &table_claims, r_pi, public_input);
 
     // Run the Keccak reduction over the witness rebuilt from q_keccak's input
     // states; it ends on a ring-switched claim on the committed `q_keccak`,
@@ -337,6 +336,7 @@ fn finish_claims(
     bus_claims: Vec<ColumnClaim>,
     table_claims: &[constraints::Claims],
     r_pi: F192,
+    public_input: [F192; 2],
 ) -> Vec<pcs::StackClaim> {
     let mut claims = bus_claims;
     claims.reserve(N_COLUMNS - NUM_GLOBAL_COLUMNS);
@@ -353,17 +353,17 @@ fn finish_claims(
             });
         }
     }
-    claims.extend(bind_pi_claim(r_pi, l));
+    claims.extend(bind_pi_claim(r_pi, public_input, l));
     slot_claims(l, claims)
 }
 
 /// The public-input binding (§sec:e2e-pi): each committed `MEM` limb at
-/// `(r, 0,…,0)` must equal the line through that limb of `pi[0]` and `pi[1]`.
+/// `(r, 0,…,0)` must equal the line through that limb of `public_input[0]` and `public_input[1]`.
 /// The public input is the statement, so both sides evaluate the lines
 /// themselves and build byte-identical claims from their layouts; the prover
 /// sends nothing.
-fn bind_pi_claim(r: F192, l: &Layout) -> [ColumnClaim; 3] {
-    let [a, b] = l.pi;
+fn bind_pi_claim(r: F192, public_input: [F192; 2], l: &Layout) -> [ColumnClaim; 3] {
+    let [a, b] = public_input;
     let limbs = [(a.c0, b.c0), (a.c1, b.c1), (a.c2, b.c2)];
     let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
     point[0] = r;
@@ -589,7 +589,7 @@ mod tests {
     /// A run of `program` and the lanes its `KECCAK` steps read.
     fn run(program: &Program, pi: [F192; 2]) -> (Execution, crate::keccak::Blocks) {
         let mut blocks = crate::keccak::Blocks::default();
-        let exec = execute::execute_with(program, &[], pi, &mut blocks).unwrap();
+        let exec = execute::execute_with(program, &[], pi, &mut blocks.0).unwrap();
         (exec, blocks)
     }
 

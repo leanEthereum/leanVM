@@ -32,11 +32,11 @@ pub trait Prover: 'static {
     // fastest form.
 
     /// `Σ_r weights[r] · rows[r]`, over the `weights.len()` rows of `K` words that `rows` holds end to end. The row
-    /// count and the row width are multiples of 8.
+    /// count and the row width must be multiples of 8.
     fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 
     /// Each row's dot product with `weights`, over the rows of `weights.len()` `K` words that `rows` holds end to end.
-    /// The row width is a multiple of 8.
+    /// The row width must be a multiple of 8.
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 }
 
