@@ -42,6 +42,7 @@ private theorem kinds_sumcheckBy (k : Nat) : ∀ (tables : Array E × Array E) (
       kinds_ret, List.append_nil, hw]
     rfl
 
+/-- `k` fold rounds ask the moves `foldKinds k`. -/
 theorem kinds_foldRoundsA (k : Nat) (w p : Array E) (s : RunState) :
     (foldRoundsA k w p).kinds s = foldKinds k := by
   rw [foldRoundsA, kinds_bind', kinds_sumcheckBy]
@@ -50,6 +51,7 @@ theorem kinds_foldRoundsA (k : Nat) (w p : Array E) (s : RunState) :
 /-- The kinds of steps 1 to 3 of a level: the mask sum, `ε`, and the fold rounds. -/
 def roundKinds (level : Level) : List Kind := .send :: .sample :: foldKinds level.fold
 
+/-- Steps 1 to 3 of a level ask the moves `roundKinds`. -/
 theorem kinds_sumcheckRounds (level : Level) (lanes : List (List E))
     (weightsOf : E → List (List E)) (s : RunState) :
     (Prover.sumcheckRounds level lanes weightsOf).kinds s = roundKinds level := by
@@ -64,13 +66,15 @@ def switchKinds (level : Level) : List Kind :=
       (List.replicate (queryChunks level.logDomain level.queries level.queries) .sample ++
         [.sample])))))
 
+/-- A code switch asks the moves `switchKinds`, then its opening. -/
 theorem kinds_codeSwitch (level next : Level) (folded : Array E × Array E)
     (randomness : SwitchRandomness) (s : RunState) :
-    (Prover.codeSwitch level next folded randomness).kinds s = switchKinds level ++ [.query, .rows] := by
+    (Prover.codeSwitch level next folded randomness).kinds s =
+      switchKinds level ++ [.query, .rows] := by
   obtain ⟨weight, foldedLane⟩ := folded
-  simp only [Prover.codeSwitch, kinds_bind, kinds_commitS, kinds_sampleN, kinds_sendE, kinds_grindBits,
-    kinds_follow_sampleQueries, kinds_sampleE, kinds_queryS, kinds_pure, switchKinds,
-    List.append_assoc, List.cons_append, List.nil_append, List.append_nil]
+  simp only [Prover.codeSwitch, kinds_bind, kinds_commitS, kinds_sampleN, kinds_sendE,
+    kinds_grindBits, kinds_follow_sampleQueries, kinds_sampleE, kinds_queryS, kinds_pure,
+    switchKinds, List.append_assoc, List.cons_append, List.nil_append, List.append_nil]
 
 /-- The kinds of the base case before its opening, with `n` cells in the disclosed lane: `μ*`,
 `γ*`, the lane, the proof of work, the query challenges and the last rounds. -/
@@ -79,13 +83,15 @@ def baseKinds (level : Level) (n : Nat) : List Kind :=
     (List.replicate (queryChunks level.logDomain level.queries level.queries) .sample ++
       foldKinds level.mainVars)))
 
+/-- The base case asks the moves `baseKinds`, the disclosed lane as long as the shorter of the
+mask lane and the folded lane, then its opening. -/
 theorem kinds_baseCase (level : Level) (folded : Array E × Array E) (g : List E) (s : RunState) :
     (Prover.baseCase level folded g).kinds s =
       baseKinds level (min g.length folded.2.size) ++ [.query, .rows] := by
   obtain ⟨weight, foldedLane⟩ := folded
-  simp only [Prover.baseCase, kinds_bind, kinds_sendE, kinds_sampleE, kinds_sendList, kinds_grindBits,
-    kinds_follow_sampleQueries, kinds_foldRoundsA, kinds_discard, kinds_queryS, baseKinds,
-    List.length_zipWith, Array.length_toList, List.append_assoc, List.cons_append,
+  simp only [Prover.baseCase, kinds_bind, kinds_sendE, kinds_sampleE, kinds_sendList,
+    kinds_grindBits, kinds_follow_sampleQueries, kinds_foldRoundsA, kinds_discard, kinds_queryS,
+    baseKinds, List.length_zipWith, Array.length_toList, List.append_assoc, List.cons_append,
     List.nil_append]
 
 /-! ## The kinds of the levels -/
@@ -155,20 +161,24 @@ theorem kinds_whirLevels : ∀ (levels : List Level) (coins : List SwitchRandomn
 
 /-! ## The challenges an opening is read from -/
 
+/-- `k` fold rounds sample `k` challenges. -/
 theorem count_sample_foldKinds (k : Nat) : (foldKinds k).count .sample = k := by
   induction k with
   | zero => rfl
   | succ k ih => simp [foldKinds, ih]
 
+/-- Fold rounds ask no opening. -/
 theorem count_query_foldKinds (k : Nat) : (foldKinds k).count .query = 0 := by
   induction k with
   | zero => rfl
   | succ k ih => simp [foldKinds, ih]
 
+/-- A proof of work samples no challenge. -/
 theorem count_sample_grindKinds (bits : Nat) : (grindKinds bits).count .sample = 0 := by
   unfold grindKinds
   split <;> decide
 
+/-- A proof of work asks no opening. -/
 theorem count_query_grindKinds (bits : Nat) : (grindKinds bits).count .query = 0 := by
   unfold grindKinds
   split <;> decide
@@ -182,6 +192,7 @@ theorem count_sample_switch (level : Level) :
     count_sample_grindKinds]
   omega
 
+/-- A level before the last asks no opening before that of its code switch. -/
 theorem query_notMem_switch (level : Level) :
     Kind.query ∉ roundKinds level ++ switchKinds level := by
   refine List.count_eq_zero.mp ?_
@@ -197,6 +208,7 @@ theorem count_sample_base (level : Level) (n : Nat) :
     count_sample_foldKinds, count_sample_grindKinds]
   omega
 
+/-- The last level asks no opening before that of its base case. -/
 theorem query_notMem_base (level : Level) (n : Nat) :
     Kind.query ∉ roundKinds level ++ baseKinds level n := by
   refine List.count_eq_zero.mp ?_
@@ -292,7 +304,8 @@ theorem split_query {A B p q : List Kind} (hA : Kind.query ∉ A)
     | nil => exact absurd (List.cons.inj h).1 (fun e ↦ hA (e ▸ List.mem_cons_self))
     | cons x p =>
       obtain ⟨rfl, ht⟩ := List.cons.inj h
-      rcases ih (fun hm ↦ hA (List.mem_cons_of_mem _ hm)) ht with ⟨rfl, rfl⟩ | ⟨p', rfl, hB⟩
+      rcases ih (fun hm ↦ hA (List.mem_cons_of_mem _ hm)) ht with
+        ⟨rfl, rfl⟩ | ⟨p', rfl, hB⟩
       · exact .inl ⟨rfl, rfl⟩
       · exact .inr ⟨p', rfl, hB⟩
 

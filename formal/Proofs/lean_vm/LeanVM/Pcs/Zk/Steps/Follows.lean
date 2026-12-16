@@ -193,14 +193,14 @@ theorem inputHistory_congr {n : Nat} (first : Level) (rest : List Level)
       openingsOf_inputHistory first rest claims challenges hb]
   · rw [messagesOf_inputHistory, messagesOf_inputHistory, hmessages]
 
+-- The proof reads neither `hvalid` nor `hlevels`.
 set_option linter.unusedVariables false in
 /-- **Inputs that send the same messages follow the same histories.** At a valid shape, take two
 inputs of the levels' lengths, a history with no bad prefix (`BadHistory`), and a stream of
 challenges that extends the history's. If the two inputs send the same messages against the
 answers of that stream (`whirAnswers`), their strategies follow the history to the same results
 and reach the same moves after it: the honest prover asks its moves in an order that the levels
-fix, and asks each opening once it has received the challenges that the opening is read from.
-The proof does not use the shape's validity or that the levels are its ladder. -/
+fix, and asks each opening once it has received the challenges that the opening is read from. -/
 theorem follows_congr {shape : Shape} (hvalid : shape.Valid) {first : Level} {rest : List Level}
     (hlevels : ladder shape.n shape.logInvRate = some (first :: rest))
     (claims : List (List E × E)) {a b : ProverInput shape.n}

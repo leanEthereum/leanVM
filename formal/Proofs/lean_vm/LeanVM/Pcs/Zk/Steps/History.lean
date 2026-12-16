@@ -156,13 +156,16 @@ def messagesOf (history : History) : List Message :=
     | ⟨.rows opened, _⟩ => some (.rows opened)
     | _ => none
 
+/-- The kinds of two histories in a row. -/
 theorem kindsOf_append (τ τ' : History) : kindsOf (τ ++ τ') = kindsOf τ ++ kindsOf τ' :=
   List.map_append
 
+/-- The challenges of two histories in a row. -/
 theorem challengesOf_append (τ τ' : History) :
     challengesOf (τ ++ τ') = challengesOf τ ++ challengesOf τ' :=
   List.filterMap_append
 
+/-- The openings of two histories in a row. -/
 theorem openingsOf_append (τ τ' : History) :
     openingsOf (τ ++ τ') = openingsOf τ ++ openingsOf τ' :=
   List.filterMap_append
@@ -365,8 +368,8 @@ theorem iopHist_bind' (S : Script α) (f : α → Script β) (s : RunState) :
   | grind k ih => exact congrArg (⟨.grind, ()⟩ :: ·) (ih _)
   | commit word k ih => exact congrArg (⟨.commit (), ()⟩ :: ·) (ih _)
   | query k ih =>
-    exact congrArg (fun t ↦ ⟨.query, s.openings.headD (0, [])⟩ :: ⟨.rows s.nextRows, ()⟩ :: t)
-      (ih _ _)
+    exact congrArg
+      (fun t ↦ ⟨.query, s.openings.headD (0, [])⟩ :: ⟨.rows s.nextRows, ()⟩ :: t) (ih _ _)
 
 /-! ## The kinds of the moves of a script -/
 
@@ -397,27 +400,36 @@ theorem openingsOf_iopHist_kinds (S : Script α) (s : RunState) :
   rw [Script.kinds, ← length_openingsOf]
   exact openingsOf_iopHist S s
 
+/-- A script that returns asks no move. -/
 theorem kinds_ret (a : α) (s : RunState) : (Script.ret a).kinds s = [] := rfl
 
+/-- A script that returns asks no move, in the monad's notation. -/
 theorem kinds_pure (a : α) (s : RunState) : (pure a : Script α).kinds s = [] := rfl
 
+/-- A script whose value is dropped asks the moves of the script. -/
 theorem kinds_discard (S : Script α) (s : RunState) : (discard S).kinds s = S.kinds s :=
   (kinds_bind' S _ s).trans (List.append_nil _)
 
+/-- `sendE` sends one scalar. -/
 theorem kinds_sendE (x : E) (s : RunState) : (sendE x).kinds s = [.send] := rfl
 
+/-- `sampleE` samples one challenge. -/
 theorem kinds_sampleE (s : RunState) : sampleE.kinds s = [.sample] := rfl
 
+/-- `commitS` commits one matrix. -/
 theorem kinds_commitS (word : Word) (s : RunState) : (commitS word).kinds s = [.commit] := rfl
 
+/-- `queryS` asks one opening and sends its rows. -/
 theorem kinds_queryS (s : RunState) : queryS.kinds s = [.query, .rows] := rfl
 
+/-- `sendList` sends one scalar for each entry. -/
 theorem kinds_sendList (xs : List E) (s : RunState) :
     (sendList xs).kinds s = List.replicate xs.length .send := by
   induction xs generalizing s with
   | nil => rfl
   | cons x xs ih => exact congrArg (Kind.send :: ·) (ih _)
 
+/-- `sampleN n` samples `n` challenges. -/
 theorem kinds_sampleN (n : Nat) (s : RunState) :
     (sampleN n).kinds s = List.replicate n .sample := by
   induction n generalizing s with
@@ -429,6 +441,7 @@ theorem kinds_sampleN (n : Nat) (s : RunState) :
 /-- The kinds of a proof of work: one grind, none at `0` bits. -/
 def grindKinds (bits : Nat) : List Kind := if bits = 0 then [] else [.grind]
 
+/-- A proof of work is one grind, none at `0` bits. -/
 theorem kinds_grindBits (bits : Nat) (s : RunState) :
     (grindBits bits).kinds s = grindKinds bits := by
   by_cases h : bits = 0 <;> simp only [Script.grindBits, grindKinds, h, ↓reduceIte] <;> rfl
