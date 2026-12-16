@@ -5,7 +5,9 @@ public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.Compile.Rom.Extract
 public import LeanVM.Pcs.Ladder
 public import Common.FieldLaws
+public import LeanVM.Pcs.Params.Deployed
 import LeanVM.Protocol.Whir.Sound.Novel
+import LeanVM.Protocol.Whir.Sound.Candidates
 public import LeanVM.Protocol.Extraction.Merkle
 import LeanVM.Protocol.Extraction.Extract
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
@@ -67,6 +69,8 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile LeanVM.Extraction
+open LeanVM.Protocol.Whir.Sound (tlist mem_tlist agreeT mem_agreeT)
+open scoped Polynomial
 
 /-! ## The commit log's evaluations -/
 
@@ -88,42 +92,41 @@ def levelZero (shape : Shape) : Option Level :=
 
 /-! ## The list of level `0` -/
 
-/-- A tuple of the `2^(ℓ_0)` lanes of a level, each of `laneLen` cells over `E` in the weight
-order `[f_u | r_u | s_u | v_u]`. -/
-abbrev LaneTuple (level : Level) : Type := Fin (2 ^ level.fold) → Fin level.laneLen → E
+/-- **The domain of level `0`**: leaf `x` is the point `K.ofBits x` (`Whir.domain`), for a code of
+at most `2^64` points. -/
+def dom0 (level : Level) (h : level.logDomain ≤ 64) : Fin (2 ^ level.logDomain) ↪ E :=
+  Whir.domain level.mainVars level.logInvRate h
 
-/-- **The lane polynomial at leaf `x`**: the lane's cells, in the coefficient order, as the
-coefficients of a polynomial in the novel basis, at the domain point `K.ofBits x`. -/
-def lanePoly (level : Level) (lane : Fin level.laneLen → E) (x : ℕ) : E :=
-  novelEval (toCoefficientOrder level (List.ofFn lane)) (subspaceAtLeaf level x)
+/-- **The committed word as lanes on the domain**: lane `u` at leaf `x` is word `u` of the leaf,
+the lane's bits read lowest first. -/
+def wordQ (level : Level) (word : ℕ → List K) :
+    (Fin level.fold → Bool) → Fin (2 ^ level.logDomain) → E :=
+  fun u x ↦ ofK ((word x).getD (Whir.bitsToNat u) 0)
 
-/-- Every lane polynomial of the tuple takes at leaf `x` the value the word has there: word `u`
-of leaf `x` for lane `u`. -/
-def AgreesAt (level : Level) (word : ℕ → List K) (U : LaneTuple level) (x : ℕ) : Prop :=
-  ∀ u : Fin (2 ^ level.fold), lanePoly level (U u) x = ofK ((word x).getD u 0)
+/-- The `κ` bits of `j`, lowest first. -/
+def bitsOf (κ j : ℕ) : Fin κ → Bool := fun i ↦ j.testBit i
 
-open Classical in
-/-- The leaves at which the tuple agrees with the word. -/
-noncomputable def agreeSet (level : Level) (word : ℕ → List K) (U : LaneTuple level) : Finset ℕ :=
-  (Finset.range (2 ^ level.logDomain)).filter (AgreesAt level word U)
-
-/-- The number of leaves at which the tuple agrees with the word. -/
-noncomputable def agreement (level : Level) (word : ℕ → List K) (U : LaneTuple level) : ℕ :=
-  (agreeSet level word U).card
-
-/-- **The main cells of a tuple**, as words of the message: word `t` is cell `t / 2^(ℓ_0)` of lane
-`t mod 2^(ℓ_0)` (`Level.messageIndex`), for `t < 2^(d_0 + ℓ_0)`. -/
-def mainCells (level : Level) (U : LaneTuple level) : List E :=
+/-- **The main cells of a tuple of lane polynomials**, as words of the message: word `t` is main
+cell `t / 2^(ℓ_0)` of lane `t mod 2^(ℓ_0)` (`Level.messageIndex`), the novel-basis coefficient of
+index `seedMaskLen + t / 2^(ℓ_0)` of the lane's polynomial (the coefficient order `[r | s | f | v]`
+of `toCoefficientOrder`), for `t < 2^(d_0 + ℓ_0)`. -/
+noncomputable def mainCells (level : Level) (U : (Fin level.fold → Bool) → E[X]) : List E :=
   (List.range (2 ^ (level.mainVars + level.fold))).map fun t ↦
-    (List.ofFn (U ⟨t % 2 ^ level.fold, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)).getD
-      (t / 2 ^ level.fold) 0
+    Whir.Sound.lowMsg level.logLaneLen (U (bitsOf level.fold (t % 2 ^ level.fold)))
+      (bitsOf level.logLaneLen (level.seedMaskLen + t / 2 ^ level.fold))
 
 open Classical in
-/-- **The list of a word**: the main cells of the tuples that agree with it on at least `A`
-leaves. -/
-noncomputable def list0 (level : Level) (A : ℕ) (word : ℕ → List K) : Finset (List E) :=
-  (Finset.univ.filter fun U : LaneTuple level ↦ A ≤ agreement level word U).image
-    (mainCells level)
+/-- **The list of a word** at level `0`, threshold `A` and degree `D`: the main cells of the tuples
+of lane polynomials of degree at most `D` agreeing with it on at least `A` leaves (`tlist`); empty
+for a code of more than `2^64` points. -/
+noncomputable def list0 (level : Level) (A D : ℕ) (word : ℕ → List K) : Finset (List E) :=
+  if h : level.logDomain ≤ 64 then
+    (tlist (dom0 level h) (wordQ level word) A D).image (mainCells level)
+  else ∅
+
+theorem list0_eq {level : Level} (h : level.logDomain ≤ 64) (A D : ℕ) (word : ℕ → List K) :
+    list0 level A D word = (tlist (dom0 level h) (wordQ level word) A D).image (mainCells level) :=
+  by simp [list0, h]
 
 /-! ## The out-of-domain points as far as known -/
 
@@ -163,10 +166,10 @@ def AgreeOn (f g : List E) (p : List (Option E)) : Prop :=
 open Classical in
 /-- **The survivors**: the members of the list that fit each of the commitment's out-of-domain
 values on its point, as far as the answers know it. -/
-noncomputable def survivors (level : Level) (A : ℕ) (word : ℕ → List K)
+noncomputable def survivors (level : Level) (A D : ℕ) (word : ℕ → List K)
     (answers : Bytes → Option Digest256) (shape : Shape) (commitment : Commitment) :
     Finset (List E) :=
-  (list0 level A word).filter fun f ↦
+  (list0 level A D word).filter fun f ↦
     FitsOn f (partialPoint answers shape commitment.root 0) commitment.oodValues.1 ∧
       FitsOn f (partialPoint answers shape commitment.root 1) commitment.oodValues.2
 
@@ -175,18 +178,25 @@ def wordsOf (n : ℕ) (f : List E) : Vector K (2 ^ n) :=
   Vector.ofFn fun t ↦ (f.getD t 0).limb 0
 
 open Classical in
-/-- **leanPCS's extractor**, with the agreement threshold `A shape` of level `0`: the words of the
-one survivor (`survivors`) of the word level `0` commits to under the commitment's root, read off
-the Keccak-256 evaluations of the commit log, if there is exactly one; `none` otherwise. -/
-noncomputable def pcsExtractor (A : Shape → ℕ) : CommitmentExtractor := fun shape commitment log ↦
+/-- **leanPCS's extractor at the threshold `A shape` and degree `D shape` of level `0`**: the words
+of the one survivor (`survivors`) of the word level `0` commits to under the commitment's root,
+read off the Keccak-256 evaluations of the commit log, if there is exactly one; `none`
+otherwise. -/
+noncomputable def pcsExtractorWith (A D : Shape → ℕ) : CommitmentExtractor :=
+  fun shape commitment log ↦
   match levelZero shape with
   | none => none
   | some level =>
     let evals := commitEvals log
     let answers := lookupEvaluation evals
     let word := committedWordC answers (evals.map (·.1)) commitment.root level.logDomain shape.lanes
-    let S := survivors level (A shape) word answers shape commitment
+    let S := survivors level (A shape) (D shape) word answers shape commitment
     if h : S.card = 1 then some (wordsOf shape.n (Finset.card_eq_one.mp h).choose) else none
+
+/-- **leanPCS's extractor**: `pcsExtractorWith` at level `0`'s certified threshold and degree
+(`pcsCodes`). -/
+noncomputable def pcsExtractor : CommitmentExtractor :=
+  pcsExtractorWith (fun shape ↦ (pcsCodes shape 0).A) (fun shape ↦ (pcsCodes shape 0).D)
 
 /-! ## The members are over `K` -/
 
@@ -202,149 +212,87 @@ theorem limb_mul_ofK (e : E) (a : K) (i : Fin 3) : (e * ofK a).limb i = e.limb i
   fin_cases i <;> simp
 
 open Polynomial in
-/-- **`K`-valuedness of a polynomial's novel-basis coefficients**: if the polynomial with the
-coefficients `cs` takes values in `K` at as many points of `K` as it has coefficients, every
-coefficient is in `K`. -/
-theorem isInK_coeffs_of_agree {mu : ℕ} (hmu : mu < 64) {cs : List E}
-    (hc : cs.length ≤ 2 ^ (mu + 1)) (S : Finset K) (hS : cs.length ≤ S.card)
-    (hK : ∀ a ∈ S, IsInK (novelEval cs (subspaceAt mu a))) : ∀ c ∈ cs, IsInK c := by
-  classical
-  have hlimb : ∀ i : Fin 3, i ≠ 0 → ∀ c < cs.length, (cs.getD c 0).limb i = 0 := by
+/-- The polynomial over `K` of limb `i` of a message has the limbs `i` of the message polynomial's
+coefficients. -/
+theorem coeff_limbPoly {κ : ℕ} (g : (Fin κ → Bool) → E) (i : Fin 3) (m : ℕ) :
+    (∑ u, C ((g u).limb i) * Whir.novel (Whir.bitsToNat u)).coeff m =
+      ((Whir.msgPoly κ g).coeff m).limb i := by
+  simp only [Whir.msgPoly, LinearMap.coe_mk, AddHom.coe_mk, finsetSum_coeff, coeff_C_mul,
+    Polynomial.smul_eq_C_mul, Whir.novelE, coeff_map]
+  change _ = limbHom i _
+  rw [map_sum]
+  exact Finset.sum_congr rfl fun u _ ↦ (limb_mul_ofK _ _ _).symm
+
+open Polynomial in
+/-- **The novel-basis coefficients of a polynomial over `K` are in `K`**, for a polynomial of
+degree below `2^κ`. -/
+theorem isInK_lowMsg {κ : ℕ} (hκ : κ ≤ 64) {P₀ : K[X]} (hdeg : P₀.natDegree < 2 ^ κ)
+    (c : Fin κ → Bool) : IsInK (Whir.Sound.lowMsg κ (P₀.map (algebraMap K E)) c) := by
+  set g := Whir.Sound.lowMsg κ (P₀.map (algebraMap K E))
+  have hmsg : Whir.msgPoly κ g = P₀.map (algebraMap K E) := by
+    rw [Whir.Sound.msgPoly_lowMsg hκ, (modByMonic_eq_self_iff (Whir.Sound.vanE_monic κ)).mpr]
+    rw [degree_eq_natDegree (Whir.Sound.vanE_monic κ).ne_zero, Whir.Sound.natDegree_vanE]
+    refine degree_le_natDegree.trans_lt ?_
+    rw [natDegree_map]
+    exact_mod_cast hdeg
+  have hlimb : ∀ i : Fin 3, i ≠ 0 → (g c).limb i = 0 := by
     intro i hi
-    let R : K[X] := ∑ c ∈ Finset.range cs.length, C ((cs.getD c 0).limb i) * Whir.novel c
-    have heval : ∀ a : K, R.eval a = (novelEval cs (subspaceAt mu a)).limb i := by
-      intro a
-      rw [Whir.Sound.novelEval_eq hmu cs hc, Whir.Sound.eval_polyOf]
-      change _ = limbHom i _
-      rw [map_sum]
-      simp only [R, eval_finsetSum, eval_mul, eval_C, Whir.eval_novel]
-      exact Finset.sum_congr rfl fun c _ ↦ (limb_mul_ofK _ _ _).symm
-    have hR : R = 0 := by
-      rcases Nat.eq_zero_or_pos cs.length with h0 | hpos
-      · simp [R, h0]
-      refine eq_zero_of_natDegree_lt_card_of_eval_eq_zero' R S (fun a ha ↦ ?_) ?_
-      · rw [heval]
-        have := hK a ha
-        fin_cases i
-        · exact absurd rfl hi
-        · exact this.1
-        · exact this.2
-      · have : R.natDegree ≤ cs.length - 1 := by
-          refine natDegree_sum_le_of_forall_le _ _ fun c hc' ↦ (natDegree_C_mul_le _ _).trans ?_
-          have hc'' := Finset.mem_range.mp hc'
-          rw [Whir.natDegree_novel (by
-            have : 2 ^ (mu + 1) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
-            omega)]
-          omega
-        omega
-    let ds : List E := cs.map fun e ↦ ofK (e.limb i)
-    have hds : ∀ c, ds.getD c 0 = ofK ((cs.getD c 0).limb i) := by
-      intro c
-      simp only [ds, List.getD_eq_getElem?_getD, List.getElem?_map]
-      cases cs[c]? <;> simp [limb_zero]
-    have hg : Whir.msgPoly (mu + 1) (fun u ↦ ds.getD (Whir.bitsToNat u) 0) = 0 := by
-      rw [Whir.Sound.msgPoly_eq_sum_range]
-      have hsub : Finset.range cs.length ⊆ Finset.range (2 ^ (mu + 1)) :=
-        Finset.range_subset_range.mpr hc
-      rw [← Finset.sum_subset hsub (fun c _ hc' ↦ by
-        rw [hds, List.getD_eq_getElem?_getD, List.getElem?_eq_none (by
-          simpa using hc')]
-        simp [limb_zero])]
-      have hmap : R.map (algebraMap K E) = 0 := by rw [hR, Polynomial.map_zero]
-      rw [← hmap]
-      simp only [R, Polynomial.map_sum, Polynomial.map_mul, Polynomial.map_C]
-      refine Finset.sum_congr rfl fun c _ ↦ ?_
-      rw [hds, Polynomial.smul_eq_C_mul]
+    have hR : (∑ u, C ((g u).limb i) * Whir.novel (Whir.bitsToNat u)) = 0 := by
+      ext m
+      rw [coeff_limbPoly, hmsg, coeff_map, coeff_zero]
+      change (ofK _).limb i = 0
+      rw [limb_ofK]
+      simp [show (i : ℕ) ≠ 0 from fun h ↦ hi (Fin.ext h)]
+    have hm : Whir.msgPoly κ (fun u ↦ ofK ((g u).limb i)) = 0 := by
+      have := congrArg (Polynomial.map (algebraMap K E)) hR
+      simp only [Polynomial.map_sum, Polynomial.map_mul, Polynomial.map_C,
+        Polynomial.map_zero] at this
+      rw [← this]
+      simp only [Whir.msgPoly, LinearMap.coe_mk, AddHom.coe_mk, Polynomial.smul_eq_C_mul]
       rfl
-    have hg0 := Whir.msgPoly_injective (show mu + 1 ≤ 64 by omega)
-      (hg.trans (map_zero _).symm)
-    intro c hc'
-    have hclt : c < 2 ^ (mu + 1) := lt_of_lt_of_le hc' hc
-    have hbits : Whir.bitsToNat ((Whir.bitsEquiv (mu + 1)).symm ⟨c, hclt⟩) = c := by
-      rw [← Whir.bitsEquiv_val, Equiv.apply_symm_apply]
-    have := congrFun hg0 ((Whir.bitsEquiv (mu + 1)).symm ⟨c, hclt⟩)
-    simp only [hbits, Pi.zero_apply, hds] at this
-    exact ofK_injective (this.trans ofK_zero.symm)
-  intro c hcm
-  obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hcm
-  have hget : cs.getD j 0 = cs[j] := by rw [List.getD_eq_getElem]
-  exact ⟨hget ▸ hlimb 1 (by decide) j hj, hget ▸ hlimb 2 (by decide) j hj⟩
+    have h0 := Whir.msgPoly_injective hκ (hm.trans (map_zero _).symm)
+    exact ofK_injective ((congrFun h0 c).trans ofK_zero.symm)
+  exact ⟨hlimb 1 (by decide), hlimb 2 (by decide)⟩
 
 /-- The main cells of a tuple are `2^(d_0 + ℓ_0)` words. -/
-theorem length_mainCells (level : Level) (U : LaneTuple level) :
+theorem length_mainCells (level : Level) (U : (Fin level.fold → Bool) → E[X]) :
     (mainCells level U).length = 2 ^ (level.mainVars + level.fold) := by
   simp [mainCells]
 
-/-- A lane in the coefficient order has the lane's length. -/
-theorem length_toCoefficientOrder {A : Type} (level : Level) {lane : List A}
-    (h : lane.length = level.laneLen) : (toCoefficientOrder level lane).length = level.laneLen := by
-  simp only [toCoefficientOrder, List.length_append, List.length_take, List.length_drop, h]
-  simp only [Level.laneLen, Level.seedMaskAuxLen]
-  omega
-
-/-- A lane in the coefficient order has the lane's cells. -/
-theorem mem_toCoefficientOrder {A : Type} (level : Level) {lane : List A} {e : A} (he : e ∈ lane) :
-    e ∈ toCoefficientOrder level lane := by
-  unfold toCoefficientOrder
-  rw [← List.take_append_drop (2 ^ level.mainVars) lane] at he
-  rcases List.mem_append.mp he with h | h
-  · exact List.mem_append_left _ (List.mem_append_right _ h)
-  · rw [← List.take_append_drop level.seedMaskLen (lane.drop (2 ^ level.mainVars)),
-      List.drop_drop] at h
-    rcases List.mem_append.mp h with h | h
-    · exact List.mem_append_left _ (List.mem_append_left _ h)
-    · exact List.mem_append_right _ h
-
-/-- An entry of a list of words in `K`, the default included, is in `K`. -/
-theorem isInK_getD {l : List E} (h : ∀ e ∈ l, IsInK e) (j : ℕ) : IsInK (l.getD j 0) := by
-  rw [List.getD_eq_getElem?_getD]
-  cases hx : l[j]? with
-  | none => exact ⟨limb_zero 1, limb_zero 2⟩
-  | some c => exact h c (List.mem_of_getElem? hx)
-
-/-- A lane is at least two cells long, so its out-of-domain point has a coordinate. -/
-theorem two_le_laneLen (level : Level) : 2 ≤ level.laneLen := by
-  have := Nat.one_le_two_pow (n := level.mainVars)
-  simp only [Level.laneLen, Level.seedMaskAuxLen, Level.seedMaskLen, Level.seedLen]
-  omega
-
-/-- **The main cells of a tuple agreeing with a word of `K` on at least `laneLen` leaves are in
-`K`**, for a code of at most `2^64` points longer than a lane. -/
-theorem isInK_mainCells {level : Level} (hdom : level.logDomain ≤ 64)
-    (hlane : level.laneLen < 2 ^ level.logDomain) {word : ℕ → List K} {U : LaneTuple level}
-    (hag : level.laneLen ≤ agreement level word U) : ∀ e ∈ mainCells level U, IsInK e := by
+/-- **The main cells of a member of the list are in `K`**: the lane polynomials take values in
+`K` at more leaves than their degree, so they are over `K`, and so are their coefficients. -/
+theorem isInK_mainCells {level : Level} (h : level.logDomain ≤ 64)
+    (hκ : level.logLaneLen ≤ 64) {A D : ℕ} (hDA : D < A) (hD : D < 2 ^ level.logLaneLen)
+    {word : ℕ → List K} {U : (Fin level.fold → Bool) → E[X]}
+    (hU : U ∈ tlist (dom0 level h) (wordQ level word) A D) :
+    ∀ e ∈ mainCells level U, IsInK e := by
   classical
-  have hclog : level.logLaneLen = Nat.clog 2 level.laneLen := log2Ceil_eq_clog _
-  have hpos : 0 < level.logLaneLen := by
-    rw [hclog]; exact Nat.clog_pos (by norm_num) (by have := two_le_laneLen level; omega)
-  have hle : level.laneLen ≤ 2 ^ (level.logLaneLen - 1 + 1) := by
-    rw [Nat.sub_add_cancel hpos, hclog]; exact Nat.le_pow_clog (by norm_num) _
-  have hmu : level.logLaneLen - 1 < 64 := by
-    have : level.logLaneLen ≤ level.logDomain := by
-      rw [hclog]; exact Nat.clog_le_of_le_pow hlane.le
-    omega
-  have hlanes : ∀ u, ∀ e ∈ List.ofFn (U u), IsInK e := by
-    intro u e he
-    have hlen := length_toCoefficientOrder level (lane := List.ofFn (U u)) (by simp)
-    refine isInK_coeffs_of_agree hmu (by rw [hlen]; exact hle) ((agreeSet level word U).image K.ofBits) ?_ ?_ e
-      (mem_toCoefficientOrder level he)
-    · rw [Finset.card_image_of_injOn, hlen]
-      · exact hag
-      · intro x hx y hy hxy
-        have hx' := (Finset.mem_range.mp (Finset.mem_filter.mp hx).1)
-        have hy' := (Finset.mem_range.mp (Finset.mem_filter.mp hy).1)
-        have h64 : 2 ^ level.logDomain ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hdom
-        exact K.ofBits_injOn (show x < 2 ^ 64 by omega) (show y < 2 ^ 64 by omega) hxy
+  obtain ⟨hdeg, hag⟩ := (mem_tlist _ _ _ _ _).mp hU
+  have hK : ∀ r, ∃ P₀ : K[X], U r = P₀.map (algebraMap K E) := by
+    intro r
+    refine Whir.Sound.exists_map_of_isInK (hdeg r)
+      ((agreeT (dom0 level h) U (wordQ level word)).image fun x ↦ K.ofBits x.val) ?_ ?_
+    · rw [Finset.card_image_of_injOn]
+      · omega
+      · intro x _ y _ hxy
+        have h64 : 2 ^ level.logDomain ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) h
+        exact Fin.ext (K.ofBits_injOn (show x.val < 2 ^ 64 by omega)
+          (show y.val < 2 ^ 64 by omega) hxy)
     · intro a ha
       obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp ha
-      have h := (Finset.mem_filter.mp hx).2 u
-      unfold lanePoly subspaceAtLeaf at h
-      rw [h]
-      exact ⟨by simp, by simp⟩
+      have hx' := (mem_agreeT _ _ _ x).mp hx r
+      change (U r).eval (ofK (K.ofBits x.val)) = _ at hx'
+      rw [hx']
+      exact (isInK_iff _).mpr ⟨_, rfl⟩
   intro e he
   simp only [mainCells, List.mem_map, List.mem_range] at he
   obtain ⟨t, -, rfl⟩ := he
-  exact isInK_getD (hlanes _) _
+  obtain ⟨P₀, hP⟩ := hK (bitsOf level.fold (t % 2 ^ level.fold))
+  rw [hP]
+  refine isInK_lowMsg hκ ?_ _
+  have := hdeg (bitsOf level.fold (t % 2 ^ level.fold))
+  rw [hP, Polynomial.natDegree_map] at this
+  omega
 
 /-- The words of a table of `2^n` entries in `K`, read back in `E`, are the table. -/
 theorem map_ofK_wordsOf {n : ℕ} {f : List E} (hf : f.length = 2 ^ n) (hK : ∀ e ∈ f, IsInK e) :
@@ -389,19 +337,19 @@ def RootHit (root : Digest256) (k : ℕ) (ℓ : Log) : Prop :=
 coordinate `b` of point `index` of a root at a valid `n`, and two distinct members of the list of
 the word under that root (at `ℓ`) that did not agree on the point as far as `ℓ` knows it agree on
 it as far as `ℓ` and the entry know it. -/
-def CollStep (logInvRate : ℕ) (A : Shape → ℕ) (ℓ : Log) : Entry → Prop
+def CollStep (logInvRate : ℕ) (A D : Shape → ℕ) (ℓ : Log) : Entry → Prop
   | .inl (x, u) => ∃ (n : ℕ) (level : Level) (root : Digest256) (index b : ℕ),
       levelZero ⟨n, logInvRate⟩ = some level ∧ index < 2 ∧ b < n ∧
       x = oodInput ⟨n, logInvRate⟩ root index b ∧
-      ∃ f ∈ list0 level (A ⟨n, logInvRate⟩) (wordAt ℓ level ⟨n, logInvRate⟩ root),
-      ∃ g ∈ list0 level (A ⟨n, logInvRate⟩) (wordAt ℓ level ⟨n, logInvRate⟩ root), f ≠ g ∧
+      ∃ f ∈ list0 level (A ⟨n, logInvRate⟩) (D ⟨n, logInvRate⟩) (wordAt ℓ level ⟨n, logInvRate⟩ root),
+      ∃ g ∈ list0 level (A ⟨n, logInvRate⟩) (D ⟨n, logInvRate⟩) (wordAt ℓ level ⟨n, logInvRate⟩ root), f ≠ g ∧
         ¬ AgreeOn f g (partialPoint (lookH ℓ) ⟨n, logInvRate⟩ root index) ∧
         AgreeOn f g (partialPoint (lookH (ℓ ++ [.inl (x, u)])) ⟨n, logInvRate⟩ root index)
   | .inr _ => False
 
 /-- **(iv) An out-of-domain collision**: some entry `CollStep`s the entries before it. -/
-def OodColl (logInvRate : ℕ) (A : Shape → ℕ) (ℓ : Log) : Prop :=
-  ∃ (j : ℕ) (hj : j < ℓ.length), CollStep logInvRate A (ℓ.take j) ℓ[j]
+def OodColl (logInvRate : ℕ) (A D : Shape → ℕ) (ℓ : Log) : Prop :=
+  ∃ (j : ℕ) (hj : j < ℓ.length), CollStep logInvRate A D (ℓ.take j) ℓ[j]
 
 /-- A fresh entry appended to `ℓ` makes a member of the list `list` fit a committed value: it
 answers coordinate `b` of point `index` of `root`, and some member of `list` that did not fit the
@@ -418,18 +366,18 @@ def FitStep (shape : Shape) (root : Digest256) (values : E × E) (list : Finset 
 
 /-- **(v) A non-constant fit**: an entry from position `k` on `FitStep`s the entries before it,
 for the commitment and the list of the word under its root at `k`. -/
-def NonConstFit (A : Shape → ℕ) (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : Log) :
+def NonConstFit (A D : Shape → ℕ) (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : Log) :
     Prop :=
   ∃ level, levelZero shape = some level ∧
     ∃ (j : ℕ) (hj : j < ℓ.length), k ≤ j ∧
       FitStep shape commitment.root commitment.oodValues
-        (list0 level (A shape) (wordAt (ℓ.take k) level shape commitment.root)) (ℓ.take j) ℓ[j]
+        (list0 level (A shape) (D shape) (wordAt (ℓ.take k) level shape commitment.root)) (ℓ.take j) ℓ[j]
 
 /-- **The static condition** at a word and the out-of-domain points `o₀`, `o₁`: some member of
 the list satisfies the claim and both out-of-domain claims. -/
-def Static (level : Level) (A : ℕ) (word : ℕ → List K) {n : ℕ} (commitment : Commitment)
+def Static (level : Level) (A D : ℕ) (word : ℕ → List K) {n : ℕ} (commitment : Commitment)
     (claim : PcsClaim n) (o₀ o₁ : List E) : Prop :=
-  ∃ f ∈ list0 level A word, multilinearEval f claim.point.toList = claim.value ∧
+  ∃ f ∈ list0 level A D word, multilinearEval f claim.point.toList = claim.value ∧
     multilinearEval f o₀ = commitment.oodValues.1 ∧ multilinearEval f o₁ = commitment.oodValues.2
 
 end Events
@@ -713,7 +661,7 @@ theorem partialPoint_nil (shape : Shape) (root : Digest256) (index : ℕ) :
 `d_0 + ℓ_0 = n`. -/
 theorem levelZero_facts {shape : Shape} {level : Level} (h0 : levelZero shape = some level) :
     level.logDomain ≤ 64 ∧ level.laneLen < 2 ^ level.logDomain ∧
-      level.mainVars + level.fold = shape.n := by
+      level.mainVars + level.fold = shape.n ∧ level.logLaneLen ≤ 64 := by
   unfold levelZero at h0
   cases hl : ladder shape.n shape.logInvRate with
   | none => simp [hl] at h0
@@ -729,7 +677,11 @@ theorem levelZero_facts {shape : Shape} {level : Level} (h0 : levelZero shape = 
     subst hl'
     have hmem : level ∈ levels.head? := by simpa using h0
     obtain ⟨-, -, -, -, hd, hlane, -⟩ := hf.level_bounds level (List.mem_of_mem_head? hmem)
-    exact ⟨hd, hlane, (hf.first level hmem).2.2.2.2⟩
+    refine ⟨hd, hlane, (hf.first level hmem).2.2.2.2, ?_⟩
+    have : level.logLaneLen ≤ level.logDomain := by
+      rw [show level.logLaneLen = Nat.clog 2 level.laneLen from log2Ceil_eq_clog _]
+      exact Nat.clog_le_of_le_pow hlane.le
+    omega
 
 section Events'
 
@@ -756,28 +708,29 @@ length `k` holds the commit log's evaluations, with no tree prediction, no root 
 both out-of-domain points of the root (`o₀`, `o₁`) and the static condition holds at the word
 under the root, the extractor returns words of which the claim holds. `A` must be at least the
 lane length of level `0`, as the Johnson bound makes it. -/
-theorem extract_of_static {A : Shape → ℕ} {shape : Shape} {level : Level}
-    (h0 : levelZero shape = some level) (hA : level.laneLen ≤ A shape)
+theorem extract_of_static {A D : Shape → ℕ} {shape : Shape} {level : Level}
+    (h0 : levelZero shape = some level) (hDA : D shape < A shape)
+    (hD : D shape < 2 ^ level.logLaneLen)
     {commitment : Commitment} {claim : PcsClaim shape.n} {commitLog : Rpm.Log} {ℓ : Log} {k : ℕ}
     (hpre : lookupEvaluation (commitEvals commitLog) = lookH (ℓ.take k))
     (hsafe : TreeSafe ℓ) (hroot : ¬ RootHit commitment.root k ℓ)
-    (hcoll : ¬ OodColl shape.logInvRate A ℓ) (hfit : ¬ NonConstFit A shape commitment k ℓ)
+    (hcoll : ¬ OodColl shape.logInvRate A D ℓ) (hfit : ¬ NonConstFit A D shape commitment k ℓ)
     {o₀ o₁ : List E} (hp₀ : partialPoint (lookH ℓ) shape commitment.root 0 = o₀.map some)
     (hp₁ : partialPoint (lookH ℓ) shape commitment.root 1 = o₁.map some)
-    (hst : Static level (A shape) (wordAt ℓ level shape commitment.root) commitment claim o₀ o₁) :
-    ∃ words, pcsExtractor A shape commitment commitLog = some words ∧ claim.Holds words := by
+    (hst : Static level (A shape) (D shape) (wordAt ℓ level shape commitment.root) commitment claim o₀ o₁) :
+    ∃ words, pcsExtractorWith A D shape commitment commitLog = some words ∧ claim.Holds words := by
   classical
-  obtain ⟨hdom, hlane, hn⟩ := levelZero_facts h0
+  obtain ⟨hdom, -, hn, hκ⟩ := levelZero_facts h0
   obtain ⟨fs, hfs, hclaim, hv₀, hv₁⟩ := hst
   have hWk : wordAt (ℓ.take k) level shape commitment.root =
       wordAt ℓ level shape commitment.root :=
     wordAt_take_eq hsafe k level shape fun _ _ hx ↦ root_old_of_not_rootHit hroot hx
-  have hmem : ∀ {W : ℕ → List K} {f : List E}, f ∈ list0 level (A shape) W →
+  have hmem : ∀ {W : ℕ → List K} {f : List E}, f ∈ list0 level (A shape) (D shape) W →
       f.length = 2 ^ shape.n ∧ ∀ e ∈ f, IsInK e := by
     intro W f hf
+    rw [list0_eq hdom] at hf
     obtain ⟨U, hU, rfl⟩ := Finset.mem_image.mp hf
-    exact ⟨by rw [length_mainCells, hn],
-      isInK_mainCells hdom hlane (hA.trans (Finset.mem_filter.mp hU).2)⟩
+    exact ⟨by rw [length_mainCells, hn], isInK_mainCells hdom hκ hDA hD hU⟩
   -- (v): the static member fits each value on the point as far as the commitment knows it
   have hfit_k : ∀ index, index < 2 →
       FitsOn fs (partialPoint (lookH (ℓ.take k)) shape commitment.root index)
@@ -805,14 +758,14 @@ theorem extract_of_static {A : Shape → ℕ} {shape : Shape} {level : Level}
     refine ⟨index, b, hidx, hb, rfl, fs, by rw [hWk]; exact hfs, hnt, ?_⟩
     rw [take_succ_eq htl, het] at ht
     exact ht
-  have hsurv : fs ∈ survivors level (A shape) (wordAt ℓ level shape commitment.root)
+  have hsurv : fs ∈ survivors level (A shape) (D shape) (wordAt ℓ level shape commitment.root)
       (lookH (ℓ.take k)) shape commitment := by
     simp only [survivors, Finset.mem_filter]
     refine ⟨hfs, ?_, ?_⟩
     · simpa using hfit_k 0 (by norm_num)
     · simpa using hfit_k 1 (by norm_num)
   -- (iv): no other survivor
-  have huniq : ∀ g ∈ survivors level (A shape) (wordAt ℓ level shape commitment.root)
+  have huniq : ∀ g ∈ survivors level (A shape) (D shape) (wordAt ℓ level shape commitment.root)
       (lookH (ℓ.take k)) shape commitment, g = fs := by
     intro g hg
     simp only [survivors, Finset.mem_filter] at hg
@@ -839,9 +792,9 @@ theorem extract_of_static {A : Shape → ℕ} {shape : Shape} {level : Level}
     rw [het]
     refine ⟨shape.n, level, commitment.root, 0, b, h0, by norm_num, hb, rfl, g, ?_, fs, ?_, hne,
       hnt, ?_⟩
-    · show g ∈ list0 level (A shape) (wordAt (ℓ.take t) level shape commitment.root)
+    · show g ∈ list0 level (A shape) (D shape) (wordAt (ℓ.take t) level shape commitment.root)
       rw [hWt]; exact hgl
-    · show fs ∈ list0 level (A shape) (wordAt (ℓ.take t) level shape commitment.root)
+    · show fs ∈ list0 level (A shape) (D shape) (wordAt (ℓ.take t) level shape commitment.root)
       rw [hWt]; exact hfs
     · rw [take_succ_eq htl, het] at ht
       exact ht
@@ -851,7 +804,7 @@ theorem extract_of_static {A : Shape → ℕ} {shape : Shape} {level : Level}
     rw [LeanVM.Extraction.MerkleProofs.committedWordC_eq (hpre ▸ answersInj_lookH (hsafe.take k))
       (LeanVM.Extraction.ExtractProofs.keysCover_hashesOf _), hpre]
     exact hWk
-  have hS : survivors level (A shape) (committedWordC (lookupEvaluation (commitEvals commitLog))
+  have hS : survivors level (A shape) (D shape) (committedWordC (lookupEvaluation (commitEvals commitLog))
       ((commitEvals commitLog).map (·.1)) commitment.root level.logDomain shape.lanes)
       (lookupEvaluation (commitEvals commitLog)) shape commitment = {fs} := by
     rw [hword, hpre]
@@ -865,7 +818,7 @@ theorem extract_of_static {A : Shape → ℕ} {shape : Shape} {level : Level}
     rw [Finset.singleton_inj] at hspec
     rw [← hspec]
   refine ⟨wordsOf shape.n fs, ?_, ?_⟩
-  · simp only [pcsExtractor, h0]
+  · simp only [pcsExtractorWith, h0]
     exact key _ hS
   · unfold PcsClaim.Holds
     rw [map_ofK_wordsOf (hmem hfs).1 (hmem hfs).2]
