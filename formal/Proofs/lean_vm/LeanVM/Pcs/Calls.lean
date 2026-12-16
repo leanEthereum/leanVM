@@ -586,6 +586,246 @@ theorem whirLevels_cost (hmono : ∀ a b, a ≤ b → c.query a ≤ c.query b) :
 
 end Program
 
+/-! ## The runs -/
+
+/-- **The verifier's costs**: a read or a sample one call, a grind two, a commitment two, an
+opening at `p` positions `p (blocks (8 (width + 3)) + height)`, for commitments of heights at
+most `height` and widths at most `width`. -/
+def verifierCosts (height width : Nat) : Costs where
+  read := 1
+  sample := 1
+  grind := 2
+  commit _ := 2
+  query p := p * (blocks (8 * (width + 3)) + height)
+  height := height
+  width := width
+
+/-- **The prover's costs**, for `fuel` nonces a grind and committed leaves of at most `L` words: a
+read or a sample one call, a grind `2 fuel + 2`, a commitment of `2^h` leaves
+`2^h (blocks (8 L) + 1) + 2`, an opening nothing. -/
+def proverCosts (fuel L height width : Nat) : Costs where
+  read := 1
+  sample := 1
+  grind := 2 * fuel + 2
+  commit h := 2 ^ h * (blocks (8 * L) + 1) + 2
+  query _ := 0
+  height := height
+  width := width
+
+/-- **A script commits leaves of at most `L` words.** -/
+def WordsLe (L : Nat) {β : Type} : Script β → Prop
+  | .ret _ => True
+  | .send _ k => WordsLe L k
+  | .sample k => ∀ x, WordsLe L (k x)
+  | .grind k => WordsLe L k
+  | .commit word k => (∀ i, (word i).length ≤ L) ∧ WordsLe L k
+  | .query k => ∀ rows, WordsLe L (k rows)
+
+/-- `WordsLe` of a script that may be absent. -/
+def OWordsLe (L : Nat) {β : Type} : Option (Script β) → Prop
+  | none => True
+  | some S => WordsLe L S
+
+/-! ## The prover's committed leaves -/
+
+namespace WordsLe
+
+variable {L : Nat} {α β : Type}
+
+theorem bind {S : Script α} {f : α → Script β} (hS : WordsLe L S) (hf : ∀ a, WordsLe L (f a)) :
+    WordsLe L (S >>= f) := by
+  induction S with
+  | ret a => exact hf a
+  | send x k ih => exact ih hS
+  | sample k ih => exact fun x ↦ ih x (hS x)
+  | grind k ih => exact ih hS
+  | commit word k ih => exact ⟨hS.1, ih hS.2⟩
+  | query k ih => exact fun rows ↦ ih rows (hS rows)
+
+theorem sendList : ∀ xs : List E, WordsLe L (Script.sendList xs)
+  | [] => trivial
+  | _ :: xs => sendList xs
+
+theorem sampleN : ∀ n, WordsLe L (Script.sampleN n)
+  | 0 => trivial
+  | n + 1 => bind (fun _ ↦ trivial) fun _ ↦ bind (sampleN n) fun _ ↦ trivial
+
+theorem grindBits (bits : Nat) : WordsLe L (Script.grindBits bits) := by
+  unfold Script.grindBits
+  split <;> trivial
+
+theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe L (Script.follow V)
+  | .ret _ => trivial
+  | .fail => trivial
+  | .read _ => trivial
+  | .sample k => fun x ↦ follow (k x)
+  | .grind _ k => follow k
+  | .commit _ _ _ _ => trivial
+  | .query _ _ _ => trivial
+
+theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
+    ∀ (modes : List (Option E)) (st : σ), WordsLe L (LeanVM.Prover.sumcheckBy round fold modes st)
+  | [], _ => trivial
+  | _ :: modes, _ => bind (sendList _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
+      bind (sumcheckBy round fold modes _) fun _ ↦ trivial
+
+theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (LeanVM.Prover.foldRoundsA k wt p) :=
+  bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
+
+end WordsLe
+
+/-- A later level's leaf: three words for each lane and for the mask lane `g`. -/
+theorem encodeNext_length (level : Level) (lanes : List (List E)) (g : List E) (x : Nat) :
+    (Prover.encodeNext level lanes g x).length ≤ 3 * (lanes.length + 1) := by
+  have key : ∀ codes : List (Array E),
+      (Prover.encodeNext.leavesOf codes x).length = 3 * codes.length := by
+    intro codes
+    induction codes with
+    | nil => rfl
+    | cons a l ih =>
+      simp only [Prover.encodeNext.leavesOf, List.flatMap_cons, List.length_append,
+        List.length_cons, List.length_nil] at ih ⊢
+      omega
+  rw [Prover.encodeNext, key, List.length_map, List.length_append]
+  split <;> simp
+
+theorem levelLanes_length {A : Type} [Zero A] [Add A] (level : Level) (message : Array A)
+    (randomness : Prover.LaneRandomness A) :
+    (Prover.levelLanes level message randomness).length = 2 ^ level.fold := by
+  simp [Prover.levelLanes, Prover.messageLanes]
+
+/-- A level's rounds commit nothing. -/
+theorem wordsLe_sumcheckRounds {L : Nat} (level : Level) (lanes : List (List E))
+    (weightsOf : E → List (List E)) : WordsLe L (Prover.sumcheckRounds level lanes weightsOf) :=
+  WordsLe.bind trivial fun _ ↦ WordsLe.bind (fun _ ↦ trivial) fun _ ↦ WordsLe.foldRoundsA _ _ _
+
+/-- A code switch commits leaves of `3 (2^(ℓ_(i+1)) + 1)` words at most. -/
+theorem wordsLe_codeSwitch {L : Nat} (level next : Level) (folded : Array E × Array E)
+    (randomness : Prover.SwitchRandomness) (hL : 3 * (2 ^ next.fold + 1) ≤ L) :
+    WordsLe L (Prover.codeSwitch level next folded randomness) := by
+  unfold Prover.codeSwitch
+  refine WordsLe.bind ⟨fun x ↦ (encodeNext_length _ _ _ x).trans ?_, trivial⟩ fun _ ↦ ?_
+  · rw [levelLanes_length]; exact hL
+  refine WordsLe.bind (WordsLe.sampleN _) fun _ ↦ WordsLe.bind (WordsLe.sampleN _) fun _ ↦ ?_
+  refine WordsLe.bind trivial fun _ ↦ WordsLe.bind (WordsLe.grindBits _) fun _ ↦ ?_
+  refine WordsLe.bind (WordsLe.follow _) fun _ ↦ WordsLe.bind (fun _ ↦ trivial) fun _ ↦ ?_
+  exact WordsLe.bind (fun _ ↦ trivial) fun _ ↦ trivial
+
+/-- The base case commits nothing. -/
+theorem wordsLe_baseCase {L : Nat} (level : Level) (folded : Array E × Array E) (g : List E) :
+    WordsLe L (Prover.baseCase level folded g) := by
+  unfold Prover.baseCase
+  refine WordsLe.bind trivial fun _ ↦ WordsLe.bind (fun _ ↦ trivial) fun _ ↦ ?_
+  refine WordsLe.bind (WordsLe.sendList _) fun _ ↦ WordsLe.bind (WordsLe.grindBits _) fun _ ↦ ?_
+  refine WordsLe.bind (WordsLe.follow _) fun _ ↦ WordsLe.bind (WordsLe.foldRoundsA _ _ _)
+    fun _ ↦ ?_
+  exact WordsLe.bind (fun _ ↦ trivial) fun _ ↦ trivial
+
+/-- **The prover's levels** commit leaves of at most `L` words, `L` bounding
+`3 (2^(ℓ_i) + 1)` on every level after the first. -/
+theorem wordsLe_whirLevels {L : Nat} : ∀ (levels : List Level) (coins : List Prover.SwitchRandomness)
+    (lanes : List (List E)) (g : List E) (weightsOf : E → List (List E)),
+    (∀ l ∈ levels.tail, 3 * (2 ^ l.fold + 1) ≤ L) →
+    WordsLe L (Prover.whirLevels levels coins lanes g weightsOf)
+  | [], _, _, _, _, _ => by rw [Prover.whirLevels]; trivial
+  | [level], _, lanes, g, weightsOf, _ => by
+    rw [Prover.whirLevels]
+    exact WordsLe.bind (wordsLe_sumcheckRounds _ _ _) fun _ ↦ wordsLe_baseCase _ _ _
+  | _ :: _ :: _, [], _, _, _, _ => by rw [Prover.whirLevels]; trivial
+  | level :: next :: rest, randomness :: coins, lanes, _, weightsOf, h => by
+    rw [Prover.whirLevels]
+    exact WordsLe.bind (wordsLe_sumcheckRounds _ _ _) fun _ ↦
+      WordsLe.bind (wordsLe_codeSwitch _ _ _ _ (h next (by simp))) fun ⟨_, _⟩ ↦
+        wordsLe_whirLevels (next :: rest) coins _ _ _ fun l hl ↦ h l (by
+          simp only [List.tail_cons] at hl ⊢; exact List.mem_cons_of_mem _ hl)
+
+theorem wordsLe_proveWhir {L : Nat} (levels : List Level) (lanes : List (List K))
+    (claims : List (List E × E)) (coins : List Prover.SwitchRandomness)
+    (h : ∀ l ∈ levels.tail, 3 * (2 ^ l.fold + 1) ≤ L) :
+    WordsLe L (Prover.proveWhir levels lanes claims coins) := by
+  unfold Prover.proveWhir
+  split
+  · trivial
+  · exact wordsLe_whirLevels _ _ _ _ _ h
+
+section Runs
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {H : Bytes → OracleComp spec Digest256} {F : KeccakState → OracleComp spec KeccakState}
+  (hc : HashCost w H F)
+include hc
+
+/-- **The verifier's run within its program's budget**, from roots of heights at most `height`
+and rows at most their widths at most `width`. -/
+theorem pcsRunWithHash_cost (height width : Nat) {α : Type} {post : α → Prop} :
+    ∀ (P : PcsProgram α) (s : VerifierProgramState) (b : Nat),
+      PCost (verifierCosts height width) post P b →
+      (∀ r ∈ s.roots, r.2.1 ≤ height ∧ r.2.2.2 ≤ r.2.2.1 ∧ r.2.2.1 ≤ width) →
+      Common.QueryCostAtMost (pcsRunWithHash H F P s) w b := by
+  intro P
+  induction P with
+  | ret a => intro s b _ _; exact cost_pure _ _
+  | fail => intro s b _ _; exact cost_pure _ _
+  | read k ih =>
+    intro s b hP hr
+    obtain ⟨h1, h2⟩ := hP
+    unfold pcsRunWithHash
+    split
+    · exact cost_bind (absorb_cost hc _ _ _) (fun _ ↦ ih _ _ _ (h2 _) hr) (by
+        simp only [verifierCosts] at h1 ⊢; omega)
+    · exact cost_pure _ _
+  | sample k ih =>
+    intro s b hP hr
+    obtain ⟨h1, h2⟩ := hP
+    unfold pcsRunWithHash
+    exact cost_bind (squeeze_cost hc _) (fun ⟨_, _⟩ ↦ ih _ _ _ (h2 _) hr) (by
+      simp only [verifierCosts] at h1 ⊢; omega)
+  | grind bits k ih =>
+    intro s b hP hr
+    obtain ⟨h1, h2⟩ := hP
+    unfold pcsRunWithHash
+    split
+    · refine cost_bind (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_) (b := b - 2) (by
+        simp only [verifierCosts] at h1 ⊢; omega)
+      dsimp only
+      split
+      · exact ih _ _ h2 hr
+      · exact cost_pure _ _
+    · exact cost_pure _ _
+  | commit ht wd row k ih =>
+    intro s b hP hr
+    obtain ⟨h0, h0', h0'', h1, h2⟩ := hP
+    unfold pcsRunWithHash
+    split
+    · refine cost_bind (absorb_cost hc _ _ _) (fun _ ↦ cost_bind (absorb_cost hc _ _ _)
+        (fun _ ↦ ih _ _ h2 ?_) le_rfl) (by simp only [verifierCosts] at h1 ⊢; omega)
+      intro r hrm
+      rcases List.mem_append.1 hrm with hrm | hrm
+      · exact hr r hrm
+      · obtain rfl := List.mem_singleton.1 hrm
+        exact ⟨h0, h0', h0''⟩
+    · exact cost_pure _ _
+  | query i ps complete k ih =>
+    intro s b hP hr
+    obtain ⟨h0, h1, h2⟩ := hP
+    unfold pcsRunWithHash
+    split
+    · next root ht wd row hroot =>
+      obtain ⟨hh, hrw, hwd⟩ := hr _ (List.mem_of_getElem? hroot)
+      dsimp only at hh hrw hwd
+      refine cost_bind (pcsOpenWithHash_cost hc root ht wd row complete ps s.proof hrw h0)
+        (fun r ↦ ?_) (b := b - (verifierCosts height width).query ps.length) ?_
+      · split
+        · exact ih _ _ _ (h2 _) hr
+        · exact cost_pure _ _
+      · simp only [verifierCosts] at h1 ⊢
+        have := Nat.mul_le_mul_left ps.length (Nat.add_le_add
+          (blocks_mono (Nat.mul_le_mul_left 8 (Nat.add_le_add_right hwd 3))) hh)
+        omega
+    · exact cost_pure _ _
+
+end Runs
+
 end LeanPcs.Calls
 
 end
