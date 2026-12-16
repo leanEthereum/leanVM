@@ -1,6 +1,7 @@
 module
 
 public import NativeProver.Transcript.Bytes
+public import NativeRustcProverX64.Transcript.Proof.Common
 public import NativeRustcProverX64.Transcript.Proof.Frame
 public import NativeRustcProverX64.Transcript.Proof.Rodata
 public import NativeRustcProverX64.Transcript.Proof.SampleExec
@@ -266,24 +267,6 @@ theorem get?_zeroed [Labels] {env : Env} {S : SState} {m : MachineData}
   rw [hw j hj]
   by_cases h : P j <;> simp [h, Sym.eval, byteOf]
 
-/-- The `n` bytes from `a` that are all zero. -/
-theorem bytesOf_zero {d : DataMem} {a : BitVec 64} {n : Nat}
-    (h : ∀ i < n, d.get? (a + BitVec.ofNat 64 i) = some 0) :
-    bytesOf d a n = List.replicate n 0 :=
-  ext_getD (by simp [length_bytesOf]) fun i hi => by
-    rw [length_bytesOf] at hi
-    rw [getD_bytesOf _ _ hi, h i hi]
-    simp [List.getD_eq_getElem?_getD, hi]
-
-/-- The state's bytes by field: the tag, the challenge, the rate, the capacity, the count. -/
-theorem bytesOf_state (d : DataMem) (a : BitVec 64) :
-    bytesOf d a 240 = bytesOf d a 8 ++ bytesOf d (a + BitVec.ofNat 64 8) 24 ++
-      (bytesOf d (a + BitVec.ofNat 64 32) 128 ++ bytesOf d (a + BitVec.ofNat 64 160) 72) ++
-      bytesOf d (a + BitVec.ofNat 64 232) 8 := by
-  show bytesOf d a (8 + 24 + (128 + 72) + 8) = _
-  rw [TreeFold.bytesOf_append, TreeFold.bytesOf_append, TreeFold.bytesOf_append,
-    TreeFold.bytesOf_append, add_ofNat_add]
-
 /-! ## Loads -/
 
 /-- **The return address**: the environment's word at RSP's entry value is where `ret` goes from
@@ -316,14 +299,6 @@ theorem load_slot {env : Env} {r off : Nat} {x : BitVec 64}
   simp only [List.length_map, List.length_range] at hi
   rw [add_ofNat_add, h i hi]
   simp
-
-/-- **A word in memory**: the environment's load of a word's bytes is the word. -/
-theorem load_word {env : Env} {r off : Nat} {w : UInt64}
-    (h : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 off) (wordBytes w)) :
-    env.load r off 8 = w.toBitVec := by
-  rw [Env.load_of_bytesAt (length_wordBytes w) h]
-  exact congrArg UInt64.toBitVec
-    ((lane_ofBytes (length_wordBytes w)).symm.trans (littleEndianLane_wordBytes w))
 
 /-- **The tag**: the environment's load of the state's first word, when its bytes are `w`'s. -/
 theorem load_tag [Host] {k : Nat} {m0 : MachineData} (hpre : SamplePre m0) {w : UInt64}

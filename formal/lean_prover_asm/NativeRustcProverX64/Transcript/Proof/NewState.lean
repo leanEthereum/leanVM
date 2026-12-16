@@ -350,7 +350,7 @@ theorem copy_spec (hp : Placed code k)
       hwr hrsp6 hsaved6 hsame6 (fun p h ↦ Or.inr (Or.inr h))
   · have h6 := bytesOf_of_bytesAt hbytes6
     rw [length_bytesOf] at h6
-    rw [h6, bytesOf_state]
+    rw [h6, bytesOf_frameState]
     congr 1
     · congr 1
       · congr 1

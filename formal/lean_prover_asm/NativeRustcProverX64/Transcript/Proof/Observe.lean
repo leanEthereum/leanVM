@@ -42,7 +42,7 @@ theorem load_tag {m0 : MachineData} (hpre : ObservePre m0) {sponge : Sponge}
   have := bytesAt_bytesOf (d := m0.dmem) (a := fsAt m0 + BitVec.ofNat 64 0) (n := 8)
     fun i hi => by rw [add_ofNat_add]; exact hpre.2.2.2.1 _ (by show 0 + i < 240; omega)
   rw [bytesOf_add _ _ (n := 240) (by omega), List.drop_zero] at this
-  exact load_of_wordBytes (w := 0) (take_tag hst hg ▸ this)
+  exact load_word (w := 0) (take_tag hst hg ▸ this)
 
 /-- The entry's environment loads the count of waiting scalars. -/
 theorem load_count {m0 : MachineData} (hpre : ObservePre m0) {c : Nat}
@@ -52,7 +52,7 @@ theorem load_count {m0 : MachineData} (hpre : ObservePre m0) {c : Nat}
     fun i hi => by rw [add_ofNat_add]; exact hpre.2.2.2.1 _ (by show 232 + i < 240; omega)
   rw [bytesOf_add _ _ (n := 240) (by omega), List.take_of_length_le
     (by simp [length_bytesOf])] at this
-  exact load_of_wordBytes (hcnt ▸ this)
+  exact load_word (hcnt ▸ this)
 
 /-- **With room**: from `.LObserve_4` with `c < 4` scalars waiting, the scalar is stored after them
 and the function returns. -/
@@ -445,13 +445,10 @@ theorem observe_confined : ObserveConfined := by
   have hX := Hasher.bytesOf_of_bytesAt hscalar.1
   rw [hlen] at hB
   rw [hxlen] at hX
-  have hrc : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq, Hasher.Update.rcBytes_length]
   refine ⟨unmapped_confine _ _, returns_of_post hspec hcall ?_ fun m' ⟨hQ, hsame, hsaved⟩ => ?_⟩
   · refine ⟨hcall.stackOk, rcAt_of_callHyps hcall, ⟨sponge, hyps.noGround, hB ▸ hbytes⟩,
       hstate.1, hstate.2.1, fun i hi => ?_, hxlen ▸ hscalar.2.1, hyps.apart, hstate.2.2.1,
-      hxlen ▸ hscalar.2.2, hrc ▸ hstate.2.2.2⟩
+      hxlen ▸ hscalar.2.2, roundConstsSize_eq ▸ hstate.2.2.2⟩
     rw [hscalar.1 i (hxlen ▸ hi)]
     rfl
   · exact ⟨⟨_, hQ sponge x (hB ▸ hbytes) hX.symm,

@@ -3,7 +3,7 @@ module
 public import NativeRustcX64.Code.Common.KeccakF.Names
 public import NativeRustcX64.Hasher.UpdateAbsorb
 public import NativeRustcX64.KeccakF.Inv
-public import NativeProver.Transcript.Bytes
+public import NativeRustcProverX64.Transcript.Proof.Common
 public import NativeRustcProverX64.Transcript.Proof.AbsorbNonceExec
 public import ProverAsm.Statement.Transcript.X64
 
@@ -138,10 +138,6 @@ public section
 
 /-! ## Bytes and words -/
 
-/-- A word's bytes are its bit vector's `byteOf`s. -/
-theorem wordBytes_toBitVec (w : UInt64) : wordBytes w = (List.range 8).map (byteOf w.toBitVec) :=
-  wordBytes_ofBitVec w.toBitVec
-
 /-- The first piece of bytes in memory. -/
 private theorem bytesAt_left {d : DataMem} {a : BitVec 64} {xs ys : List UInt8}
     (h : BytesAt d a (xs ++ ys)) : BytesAt d a xs := fun i hi => by
@@ -157,17 +153,11 @@ private theorem bytesAt_right {d : DataMem} {a : BitVec 64} {xs ys : List UInt8}
     simp
 
 /-- Bytes in memory at an offset from two pieces, the first `n` bytes long. -/
-theorem bytesAt_append {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} {o n : Nat}
+theorem bytesAt_append_at {d : DataMem} {a : BitVec 64} {xs ys : List UInt8} {o n : Nat}
     (hx : BytesAt d (a + BitVec.ofNat 64 o) xs) (hn : xs.length = n)
     (hy : BytesAt d (a + BitVec.ofNat 64 (o + n)) ys) :
-    BytesAt d (a + BitVec.ofNat 64 o) (xs ++ ys) := fun i hi => by
-  subst hn
-  by_cases h : i < xs.length
-  · rw [List.getElem_append_left h]
-    exact hx i h
-  · rw [List.getElem_append_right (by omega)]
-    rw [addr_add, show o + i = o + xs.length + (i - xs.length) by omega, ← addr_add]
-    exact hy (i - xs.length) (by rw [List.length_append] at hi; omega)
+    BytesAt d (a + BitVec.ofNat 64 o) (xs ++ ys) :=
+  TreeFold.bytesAt_append hx (by rw [hn, add_ofNat_add]; exact hy)
 
 /-- **Lane `j` of a state in memory** is the word at `8 j`. -/
 theorem wordAt_of_stateBytes {d : DataMem} {a : BitVec 64} {A : KeccakState}

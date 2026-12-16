@@ -2,6 +2,7 @@ module
 
 public import NativeRustcProverX64.Transcript.Proof.NewExec
 public import NativeRustcProverX64.Transcript.Proof.Frame
+public import NativeRustcProverX64.Transcript.Proof.Common
 public import NativeRustcX64.Hasher.Bytes
 public import NativeRustcX64.Hasher.FinalizeInv
 public import Elf.X64.Got
@@ -123,48 +124,33 @@ public section
 
 /-! ## Bytes -/
 
-/-- The bytes from `a` are those up to `n`, then those from `a + n`. -/
-theorem bytesOf_append (d : DataMem) (a : BitVec 64) (n k : Nat) :
-    bytesOf d a (n + k) = bytesOf d a n ++ bytesOf d (a + BitVec.ofNat 64 n) k := by
-  simp only [NativeRustcX64.bytesOf, List.range_add, List.map_append, List.map_map, add_ofNat_add]
-  rfl
-
 /-- The bytes at `a'` in `d'` are those at `a` in `d` when each is. -/
 theorem bytesOf_eq {d d' : DataMem} {a a' : BitVec 64} {n : Nat}
     (h : ∀ i < n, (d'.get? (a' + BitVec.ofNat 64 i)).getD 0 =
       (d.get? (a + BitVec.ofNat 64 i)).getD 0) : bytesOf d' a' n = bytesOf d a n :=
   List.map_congr_left fun i hi ↦ h i (List.mem_range.mp hi)
 
-/-- Zero bytes. -/
-theorem bytesOf_zero {d : DataMem} {a : BitVec 64} {n : Nat}
-    (h : ∀ i < n, (d.get? (a + BitVec.ofNat 64 i)).getD 0 = 0) :
-    bytesOf d a n = List.replicate n 0 :=
-  List.eq_replicate_iff.mpr ⟨length_bytesOf .., fun b hb ↦ by
-    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
-    exact h i (List.mem_range.mp hi)⟩
-
 /-- The frame's lanes: the two digests' copies, then 17 lanes. -/
 theorem bytesOf_lanes (d : DataMem) (a : BitVec 64) :
     bytesOf d (a + BitVec.ofNat 64 112) 200 =
       bytesOf d (a + BitVec.ofNat 64 112) 32 ++ bytesOf d (a + BitVec.ofNat 64 144) 32 ++
         bytesOf d (a + BitVec.ofNat 64 176) 136 := by
-  rw [show (200 : Nat) = 32 + 32 + 136 from rfl, bytesOf_append, bytesOf_append, add_ofNat_add,
-    add_ofNat_add]
+  rw [show (200 : Nat) = 32 + 32 + 136 from rfl, TreeFold.bytesOf_append, TreeFold.bytesOf_append,
+    add_ofNat_add, add_ofNat_add]
 
 /-- The frame's state: the tag of `ground`, its limbs, the rate, the capacity, `n_pending`. -/
-theorem bytesOf_state (d : DataMem) (a : BitVec 64) :
+theorem bytesOf_frameState (d : DataMem) (a : BitVec 64) :
     bytesOf d (a + BitVec.ofNat 64 80) 240 =
       bytesOf d (a + BitVec.ofNat 64 80) 8 ++ bytesOf d (a + BitVec.ofNat 64 88) 24 ++
         (bytesOf d (a + BitVec.ofNat 64 112) 128 ++ bytesOf d (a + BitVec.ofNat 64 240) 72) ++
         bytesOf d (a + BitVec.ofNat 64 312) 8 := by
-  rw [show (240 : Nat) = 8 + 24 + 200 + 8 from rfl, bytesOf_append, bytesOf_append, bytesOf_append,
-    show (200 : Nat) = 128 + 72 from rfl, bytesOf_append]
+  rw [bytesOf_state]
   simp only [add_ofNat_add]
 
 /-- The capacity's bytes are the lanes' past the rate. -/
 theorem drop_lanes (d : DataMem) (a : BitVec 64) :
     (bytesOf d (a + BitVec.ofNat 64 112) 200).drop 128 = bytesOf d (a + BitVec.ofNat 64 240) 72 := by
-  rw [show (200 : Nat) = 128 + 72 from rfl, bytesOf_append, List.drop_left' (length_bytesOf ..),
+  rw [show (200 : Nat) = 128 + 72 from rfl, TreeFold.bytesOf_append, List.drop_left' (length_bytesOf ..),
     add_ofNat_add]
 
 /-- Four regions, the last three read-only, the first apart from each, form a well-formed

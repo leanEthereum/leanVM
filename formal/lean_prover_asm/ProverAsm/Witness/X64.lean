@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Statement.Transcript.X64
+public import ProverAsm.Transcript.X64
 public import Elf.X64.BinaryBridge
 public import XmssAsm.Witness.Mem
 
@@ -16,7 +16,8 @@ statements read of a host (`Placed`, the round constants' address and the GOT sl
 host the programs of each entry point are placed and a concrete entry state meets its hypotheses
 (`NewHyps`, `ObserveHyps`, `SampleHyps`, `AbsorbNonceHyps`), so no statement of
 `ProverAsm.Statement.Transcript.X64` is vacuous there. The state the last three start from is a
-state of the sponge `transcript_new` leaves.
+state of the sponge `transcript_new` leaves. `theorems_apply` applies every field of
+`ProverAsm.Transcript.X64.theorems_hold` to these entry states.
 -/
 
 public section
@@ -92,26 +93,11 @@ private def stateV : List UInt8 :=
 private theorem stateV_stateBytes : StateBytes stateV sponge :=
   ⟨Nat.zero_le _, List.replicate scalarSize 0, List.length_replicate, rfl⟩
 
-private theorem length_wordBytes (w : UInt64) : (wordBytes w).length = 8 := by simp [wordBytes]
+private theorem length_stateV : stateV.length = 240 :=
+  NativeProver.Transcript.length_stateBytes stateV_stateBytes
 
-private theorem length_flatMap_wordBytes (l : List UInt64) :
-    (l.flatMap wordBytes).length = 8 * l.length := by
-  induction l with
-  | nil => rfl
-  | cons _ _ ih => rw [List.flatMap_cons, List.length_append, ih, length_wordBytes, List.length_cons]; omega
-
-private theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
-  rw [digestBytes, length_flatMap_wordBytes, Vector.length_toList]
-
-private theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
-  simp only [E.toBytes, K.toBytes, List.length_append, length_wordBytes]
-
-private theorem length_stateV : stateV.length = 240 := by
-  rw [stateV, List.length_append, List.length_append, lanesBytes, length_flatMap_wordBytes,
-    Vector.length_toList, length_wordBytes]
-  change (wordBytes 0 ++ List.replicate scalarSize 0).length + 8 * 25 + 8 = 240
-  rw [List.length_append, length_wordBytes, List.length_replicate]
-  rfl
+private theorem length_toBytes (x : E) : x.toBytes.length = 24 :=
+  NativeProver.Transcript.length_toBytes x
 
 /-- The entry memory: the stack of `transcript_new` (zero) below `rsp`, the return address at `rsp`,
 the round constants and the two GOT slots at their addresses in `lay`, a state of `sponge`, zero
@@ -136,7 +122,7 @@ private def ss : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := outA }
 /-- Entry state of `transcript_absorb_nonce`. -/
 private def sa : MachineData := { regs := { rsp := rsp, rdi := fs, rsi := nonceV }, dmem := dm }
 
-private theorem rcLen : roundConstsBytes.length = 192 := by decide +kernel
+private theorem rcLen : roundConstsBytes.length = 192 := Transcript.roundConstsSize_eq
 
 private theorem bytes :
     HoldsAt dm rsp.toBitVec (wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
@@ -152,8 +138,8 @@ private theorem bytes :
   have g2 : (Int.toBytes 8 (Labels.label "memcpy").toBitVec.toInt).length = 8 := Int.toBytes_length _ _
   have hretLen : (wordBytes (UInt64.ofBitVec ret.toBitVec)).length = 8 := length_wordBytes _
   have hstateL := length_stateV
-  have hivL := length_digestBytes ivV
-  have hinputL := length_digestBytes inputV
+  have hivL := Transcript.length_digestBytes ivV
+  have hinputL := Transcript.length_digestBytes inputV
   have hscalarL := length_toBytes scalarV
   have houtL : (List.replicate scalarSize (0 : UInt8)).length = 24 := List.length_replicate
   have hz : (List.replicate newStackSize (0 : UInt8)).length = 624 := List.length_replicate
@@ -270,8 +256,8 @@ theorem new_hypotheses_hold_together :
   obtain ⟨-, -, -, -, hivB, hinputB, -, -, g1, g2⟩ := bytes
   refine ⟨_, _, _, _, hNew, hKeccakF, hMemcpy, hMemset, ivV, inputV, sn, ret,
     callHyps sn rfl rfl _ (Nat.le_refl _), stateBuf sn rfl rfl _ (Nat.le_refl _),
-    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [length_digestBytes]; decide),
-    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [length_digestBytes]; decide),
+    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hivB (by rw [Transcript.length_digestBytes]; decide),
+    readOnlyBuf sn rfl rfl _ (Nat.le_refl _) _ _ hinputB (by rw [Transcript.length_digestBytes]; decide),
     by unfold Apart; decide, by unfold Apart; decide, ?_, ?_⟩
   · intro l hl
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
@@ -329,6 +315,29 @@ theorem absorb_nonce_hypotheses_hold_together :
   exact ⟨_, _, hAbsorbNonce, hKeccakF, sponge, nonceV, sa, ret,
     callHyps sa rfl rfl _ (by decide), stateBuf sa rfl rfl _ (by decide), stateAt, rfl, rfl⟩
 
+/-- **Every end theorem applies on the host.** Each field of
+`ProverAsm.Transcript.X64.theorems_hold` applies to the entry state of its entry point's
+`*_hypotheses_hold_together` lemma and gives its conclusion. -/
+theorem theorems_apply : True := by
+  obtain ⟨kNew, kKeccakF1, kMemcpy, kMemset, hNew, hKeccakF1, hMemcpy, hMemset, iv, publicInput,
+    s1, r1, a⟩ := new_hypotheses_hold_together
+  obtain ⟨kObserve, kKeccakF2, hObserve, hKeccakF2, sponge2, x, s2, r2, b⟩ :=
+    observe_hypotheses_hold_together
+  obtain ⟨kSample, kKeccakF3, hSample, hKeccakF3, sponge3, s3, r3, c⟩ :=
+    sample_hypotheses_hold_together
+  obtain ⟨kAbsorbNonce, kKeccakF4, hAbsorbNonce, hKeccakF4, sponge4, nonce, s4, r4, d⟩ :=
+    absorb_nonce_hypotheses_hold_together
+  have t := _root_.ProverAsm.Transcript.X64.theorems_hold
+  have h1 := t.newCorrect hNew hKeccakF1 hMemcpy hMemset iv publicInput s1 r1 a
+  have ⟨_, h2⟩ := t.newConfined hNew hKeccakF1 hMemcpy hMemset iv publicInput s1 r1 a
+  have h3 := t.observeCorrect hObserve hKeccakF2 sponge2 x s2 r2 b
+  have ⟨_, h4⟩ := t.observeConfined hObserve hKeccakF2 sponge2 x s2 r2 b
+  have h5 := t.sampleCorrect hSample hKeccakF3 sponge3 s3 r3 c
+  have ⟨_, h6⟩ := t.sampleConfined hSample hKeccakF3 sponge3 s3 r3 c
+  have h7 := t.absorbNonceCorrect hAbsorbNonce hKeccakF4 sponge4 nonce s4 r4 d
+  have ⟨_, h8⟩ := t.absorbNonceConfined hAbsorbNonce hKeccakF4 sponge4 nonce s4 r4 d
+  trivial
+
 end ProverAsm.Witness.X64
 
 end
@@ -348,3 +357,7 @@ end
 /-- info: 'ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ProverAsm.Witness.X64.absorb_nonce_hypotheses_hold_together
+
+/-- info: 'ProverAsm.Witness.X64.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ProverAsm.Witness.X64.theorems_apply

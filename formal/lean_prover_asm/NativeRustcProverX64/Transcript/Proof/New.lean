@@ -153,16 +153,6 @@ theorem new_spec [Host] {k : Nat} (hp : Placed New.code k)
     · rw [hmem' p]
       exact hfr.kept p hp
 
-private theorem length_digestBytes (d : Digest256) : (digestBytes d).length = 32 := by
-  rw [show digestBytes d = Native.Keccak.wordsBytes d.toList from rfl,
-    Native.Keccak.Proof.length_wordsBytes, Vector.length_toList]
-
-private theorem length_roundConsts : roundConstsSize = 192 := by
-  show rcTable.length = 192
-  rw [rcTable_eq, show rcBytes = Native.Keccak.wordsBytes LeanVM.Parameters.keccakRC from rfl,
-    Native.Keccak.Proof.length_wordsBytes]
-  rfl
-
 /-- `transcript_new` seeds the state, from an entry state with every byte outside its regions
 unmapped. -/
 theorem new_confined : NewConfined := by
@@ -188,7 +178,7 @@ theorem new_confined : NewConfined := by
   rw [length_digestBytes] at hivBytes hinputBytes
   refine returns_of_post hspec hcall ⟨hcall.stackOk, rcAt_of_callHyps hcall, hstate.1, hstate.2.1,
     fun i hi ↦ ?_, hivWrap, fun i hi ↦ ?_, hinputWrap, hstate.2.2.1, hivApart, hinputApart,
-    length_roundConsts ▸ hstate.2.2.2,
+    roundConstsSize_eq ▸ hstate.2.2.2,
     gotAt_confine hyps.gotSlots (by simp)⟩ fun m' ⟨hbytes, hsame, hsaved⟩ ↦
     ⟨⟨_, hbytes iv publicInput hivBytes hinputBytes,
       bytesAt_bytesOf fun i hi ↦ hsaved.2 _ (hstate.1 i hi)⟩, hsame, hsaved⟩
