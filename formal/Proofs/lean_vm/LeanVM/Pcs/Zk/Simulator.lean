@@ -20,11 +20,12 @@ are pending.
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
 (`Rpm.Coins.ofProbComp`), which reading back gives again (`Rpm.Coins.toProbComp_ofProbComp`). So
-the ideal world is hybrid `H2'` on the simulator's words, as a computation (`ideal_eq`).
+the ideal world, read in VCVio, is hybrid `H2'` on the simulator's words, as a computation
+(`ideal_eq`): the ideal world is `idealWith` at the simulator's steps (`idealWorld_eq_with`),
+each step is the game's in the random-oracle run on the simulator's states (`liftState_handle`,
+`liftState_commit`, `liftState_prove`), and with the levels of the tree of level `0` as a state
+the steps are the Merkle-lazy game's (`idealWith_levels`).
 -/
-
--- While the step below is `sorry`.
-set_option warningAsError false
 
 @[expose] public section
 
@@ -73,8 +74,9 @@ noncomputable def SimWorld.run {α : Type} (world : SimWorld) (x : OracleComp LS
   (fun r ↦ (r.1.1, { world with sim := r.1.2, cache := r.2 })) <$>
     ((simulateQ (lazyImpl plainBase) x).run world.sim).run world.cache
 
-/-- **The simulator of leanPCS's zero knowledge.** -/
-noncomputable def zkSimulator : Simulator where
+/-- **The simulator of leanPCS's zero knowledge.** Reducible, so that its state is `SimWorld` to
+`simp`. -/
+@[reducible] noncomputable def zkSimulator : Simulator where
   State := SimWorld
   start := SimWorld.start
   answer world q := Rpm.Coins.ofProbComp (world.run (askL (.permutation q)))
@@ -139,6 +141,25 @@ theorem idealWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
   · simp only [hbind, oodPointsWith_natural φ hpure hbind]
   · exact hpure _
 
+omit [LawfulMonad m] in
+/-- `idealWith` at steps that agree. -/
+theorem idealWith_congr {lift lift' : ∀ {α : Type}, Rpm.Comp α → m α}
+    {perm perm' : KeccakState → m KeccakState} {commit commit' : Shape → m Digest256}
+    {prove prove' : (shape : Shape) → Commitment → PcsClaim shape.n → m (Option Proof)}
+    (hlift : ∀ {α : Type} (c : Rpm.Comp α), lift c = lift' c) (hperm : ∀ x, perm x = perm' x)
+    (hcommit : ∀ shape, commit shape = commit' shape)
+    (hprove : ∀ shape commitment claim, prove shape commitment claim =
+      prove' shape commitment claim)
+    (distinguisher : ZeroKnowledgeDistinguisher) :
+    idealWith lift perm commit prove distinguisher =
+      idealWith lift' perm' commit' prove' distinguisher := by
+  have e1 : @lift = @lift' := by funext α c; exact hlift c
+  have e2 : perm = perm' := funext hperm
+  have e3 : commit = commit' := funext hcommit
+  have e4 : prove = prove' := by funext shape commitment claim; exact hprove shape commitment claim
+  subst e1 e2 e3 e4
+  rfl
+
 end IdealWith
 
 /-! ## The simulator's steps in the random-oracle run -/
@@ -191,12 +212,128 @@ theorem run_eq_onWorld {α : Type} (x : OracleComp LSpec α) (world : SimWorld) 
     world.run x = (onWorld (gameStep x)).run world := by
   simp only [SimWorld.run, onWorld_run, gameStep_run, StateT.run_map, Functor.map_map]
 
+/-- The simulator's words in an opening. -/
+noncomputable def simWords (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (oodPoints : List E × List E) : Vector K (2 ^ shape.n) :=
+  fakeWords shape claim.point oodPoints (claim.value, commitment.oodValues)
+
+/-- The simulator's commitment with the levels as a state: the tree planted, its levels kept. -/
+noncomputable def commitLevels (shape : Shape) : LevelsM Digest256 := do
+  let levels ← gameStep (plantFirst lazyOps shape)
+  set levels
+  pure (firstRoot shape levels)
+
+/-- The simulator's opening with the levels as a state. -/
+noncomputable def proveLevels (shape : Shape) (commitment : Commitment)
+    (claim : PcsClaim shape.n) : LevelsM (Option Proof) := do
+  let levels ← get
+  gameStep (Prod.fst <$> lazyProve lazyOps shape commitment claim levels none
+    (simWords shape commitment claim))
+
+/-- A coin of the game in the random-oracle run. -/
+theorem simulateQ_coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
+    ((simulateQ (lazyImpl plainBase) (askL (.coin n))).run σ).run cache =
+      (fun a ↦ ((a, σ), cache)) <$> ($[0..n] : ProbComp _) := by
+  have h : (unifFwdImpl LeanVM.RpmVcv.HFS n).run cache =
+      (fun x ↦ (x, cache)) <$> ($[0..n] : ProbComp _) := by
+    rw [unifFwdImpl, QueryImpl.liftTarget_apply_run]
+    rfl
+  simp [askL, lazyImpl, plainBase, toRSpec, Common.advImpl2, h]
+
+/-- **The simulator answers a query of the model as the game's run does.** -/
+theorem liftState_handle (q : Rpm.Query) :
+    Rpm.liftState (zkSimulator.handle q) = onWorld (gameStep (askL q)) := by
+  refine StateT.ext fun world ↦ ?_
+  rcases q with n | p
+  · simp only [Rpm.liftState_run, Simulator.handle, onWorld_run, gameStep_run, StateT.run_map,
+      Functor.map_map]
+    simp [StateT.lift, Rpm.Coins.toProbComp, Rpm.coin, Rpm.Free.ask, map_eq_bind_pure_comp]
+    rw [simulateQ_coin_run, bind_map_left]
+    rfl
+  · simp only [Rpm.liftState_run, Simulator.handle, zkSimulator,
+      Rpm.Coins.toProbComp_ofProbComp, run_eq_onWorld]
+
+/-- The simulator runs a computation of the distinguisher as the game's run does. -/
+theorem liftState_interp_handle {α : Type} (c : Rpm.Comp α) :
+    Rpm.liftState (c.interp zkSimulator.handle) = onWorld (gameStep (lazyOps.lift c)) := by
+  rw [Rpm.Free.map_interp _ (fun x ↦ Rpm.liftState x) Rpm.liftState_pure Rpm.liftState_bind]
+  simp only [lazyOps]
+  rw [Rpm.Free.map_interp (m := OracleComp LSpec) askL (fun x ↦ onWorld (gameStep x))
+    (fun a ↦ by rw [gameStep_pure, onWorld_pure])
+    (fun x f ↦ by rw [gameStep_bind, onWorld_bind])]
+  exact congrArg (fun h ↦ c.interp h) (funext liftState_handle)
+
+theorem liftState_permutation (x : KeccakState) :
+    Rpm.liftState (zkSimulator.permutation x) = onWorld (gameStep (lazyOps.perm x)) :=
+  liftState_handle (.permutation (.forward x))
+
+theorem liftState_commit (shape : Shape) :
+    Rpm.liftState (fun world ↦ zkSimulator.commit world shape) =
+      onWorld (commitLevels shape) := by
+  refine StateT.ext fun world ↦ ?_
+  simp only [Rpm.liftState_run, zkSimulator, Rpm.Coins.toProbComp_ofProbComp, run_eq_onWorld,
+    onWorld_run, commitLevels, StateT.run_bind, gameStep_run, StateT.run_map, StateT.run_set,
+    Functor.map_map, bind_pure_comp, map_pure]
+
+theorem liftState_prove (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    Rpm.liftState (fun world ↦ zkSimulator.prove world shape commitment claim) =
+      onWorld (proveLevels shape commitment claim) := by
+  refine StateT.ext fun world ↦ ?_
+  simp only [Rpm.liftState_run, zkSimulator, Rpm.Coins.toProbComp_ofProbComp, run_eq_onWorld,
+    onWorld_run, proveLevels, StateT.run_bind, StateT.run_get, pure_bind]
+  rfl
+
+/-- **The ideal world's steps with the levels as a state are the Merkle-lazy game's.** -/
+theorem idealWith_levels (distinguisher : ZeroKnowledgeDistinguisher)
+    (levels : Array (Array Digest256)) :
+    (idealWith (fun c ↦ gameStep (lazyOps.lift c)) (fun x ↦ gameStep (lazyOps.perm x))
+        commitLevels proveLevels distinguisher).run' levels =
+      Prod.fst <$> simulateQ (lazyImpl plainBase) (lazyGame true fakePick distinguisher) := by
+  simp only [idealWith, lazyGame, lazyWorldWith,
+    ← oodPointsWith_natural (fun x ↦ gameStep x) gameStep_pure gameStep_bind]
+  rw [StateT.run'_eq]
+  simp only [StateT.run_bind, gameStep_run, simulateQ_bind, map_bind, bind_map_left]
+  refine bind_congr fun choice ↦ ?_
+  by_cases hvalid : choice.shape.Valid
+  · simp only [hvalid, ↓reduceIte, commitLevels, proveLevels, StateT.run_bind, gameStep_run,
+      StateT.run_set, StateT.run_get, simulateQ_bind, simulateQ_pure,
+      simulateQ_map, map_bind, bind_map_left, pure_bind, bind_assoc, map_pure, Functor.map_map,
+      id_map', bind_pure]
+    rfl
+  · simp only [hvalid, ↓reduceIte, StateT.run_pure, simulateQ_pure, map_pure]
+
 /-- **The ideal world is hybrid `H2'` on the simulator's words** (`ideal_eq`): the ideal world of
 `zkSimulator` outputs `true` with the probability of `hybrid2' fakePick`. -/
 theorem ideal_eq (distinguisher : ZeroKnowledgeDistinguisher) :
     ENNReal.ofReal (Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true)) =
       Pr{let b ← hybrid2' fakePick distinguisher}[b = true] := by
-  sorry -- TODO(WP9)
+  have h : (idealWorld zkSimulator distinguisher).toProbComp =
+      hybrid2' fakePick distinguisher :=
+    calc (idealWorld zkSimulator distinguisher).toProbComp
+        = Prod.fst <$> (Rpm.liftState (idealWith (fun c ↦ c.interp zkSimulator.handle)
+            zkSimulator.permutation (fun shape state ↦ zkSimulator.commit state shape)
+            (fun shape commitment claim state ↦ zkSimulator.prove state shape commitment claim)
+            distinguisher)).run SimWorld.start := by
+          rw [idealWorld_eq_with, StateT.run'_eq, Rpm.Coins.toProbComp_map]
+          rfl
+      _ = Prod.fst <$> (onWorld (idealWith (fun c ↦ gameStep (lazyOps.lift c))
+            (fun x ↦ gameStep (lazyOps.perm x)) commitLevels proveLevels
+            distinguisher)).run SimWorld.start := by
+          rw [idealWith_natural (fun x ↦ Rpm.liftState x) Rpm.liftState_pure Rpm.liftState_bind,
+            idealWith_natural (fun x ↦ onWorld x) onWorld_pure onWorld_bind]
+          exact congrArg (fun z ↦ Prod.fst <$> z.run SimWorld.start)
+            (idealWith_congr (fun c ↦ liftState_interp_handle c) liftState_permutation
+              liftState_commit liftState_prove distinguisher)
+      _ = hybrid2' fakePick distinguisher := by
+          have hlevels := idealWith_levels distinguisher SimWorld.start.firstLevels
+          have hrun : ∀ x : LevelsM Bool, Prod.fst <$> (onWorld x).run SimWorld.start =
+              ((x.run' SimWorld.start.firstLevels).run' SimWorld.start.sim).run'
+                SimWorld.start.cache := fun x ↦ by
+            simp only [onWorld_run, StateT.run'_eq, StateT.run_map, Functor.map_map]
+          rw [hrun, hlevels, hybrid2', lazyWorld, runRom]
+          simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
+          rfl
+  rw [← h, Rpm.prEvent_toProbComp]
 
 end LeanPcs.Zk
 
