@@ -245,7 +245,7 @@ theorem queryPositionsAux_fst_congr (depth : Nat) : ∀ (fuel remaining : Nat) {
       rw [(List.cons.inj h').1, queryPositionsAux_fst_congr depth fuel _ (List.cons.inj h').2]
 
 /-- The challenges left after the code switch of a level are those after its sample moves. -/
-theorem switchChallenges_rest (level : Level) (cs : List E) :
+theorem switchChallenges_rest_count (level : Level) (cs : List E) :
     (switchChallenges level (roundChallenges level cs).rest).rest =
       cs.drop ((roundKinds level ++ switchKinds level).count .sample) := by
   rw [count_sample_switch]
@@ -343,8 +343,8 @@ theorem getD_whirOpenings_congr : ∀ (levels : List Level) (n index : Nat) (p q
           simp [List.count_append]
         rw [hs] at hcs
         rw [hq _ (List.count_eq_zero.mpr (query_notMem_switch level)), whirOpenings_cons,
-          whirOpenings_cons, List.getD_cons_succ, List.getD_cons_succ, switchChallenges_rest,
-          switchChallenges_rest]
+          whirOpenings_cons, List.getD_cons_succ, List.getD_cons_succ, switchChallenges_rest_count,
+          switchChallenges_rest_count]
         exact getD_whirOpenings_congr (next :: rest) next.laneLen (index + 1) p'' q h'' _ _
           (takeD_drop_congr _ hcs)
 
