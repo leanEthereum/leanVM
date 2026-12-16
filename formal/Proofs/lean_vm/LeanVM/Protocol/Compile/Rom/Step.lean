@@ -28,7 +28,8 @@ The proof (see `LeanVM.Protocol.Compile.Rom.Potential` for the terms):
 
 * a failed log has potential `1`, and the potential never exceeds `1`;
 * a hash entry changes no record and no term: only its failure (`sum_badH_le`) raises the
-  potential;
+  potential, and a programmed entry, which does not fail, leaves it as it is
+  (`pot_append_inl_prog`);
 * a permutation entry fails with probability at most `(2|ℓ| + 2) · 2^-256`
   (`sum_badF_div_le`), and on the other answers the answer is fresh and the potential is the
   capped sum of the terms;
@@ -161,8 +162,21 @@ theorem pot_append_inl_le (D : List Ev → Prop) (ℓ : Log) (x : Bytes) (u : Di
     · have h1 : pot D σ P ℓ = 1 := by simp only [pot, hf, ↓reduceIte]
       rw [h1]; exact pot_le_one D σ P _
     · have hnf : ¬ Fail σ (ℓ ++ [.inl (x, u)]) := by
-        rw [fail_append]; exact fun h ↦ h.elim hf hb
+        rw [fail_append]; exact fun h ↦ h.elim hf fun h' ↦ hb h'.2
       simp only [pot, hnf, hf, ↓reduceIte, termSum_append_inl, le_refl]
+
+/-- **A programmed entry leaves the potential as it is**: it does not fail, and it changes no
+record and no term. -/
+theorem pot_append_inl_prog (D : List Ev → Prop) (ℓ : Log) {x : Bytes} (hx : σ.prog x)
+    (u : Digest256) : pot D σ P (ℓ ++ [.inl (x, u)]) = pot D σ P ℓ := by
+  have hfail : Fail σ (ℓ ++ [.inl (x, u)]) ↔ Fail σ ℓ := by
+    rw [fail_append]
+    exact ⟨fun h ↦ h.elim id fun h' ↦ absurd hx h'.1, Or.inl⟩
+  by_cases hf : Fail σ ℓ
+  · have hf' := hfail.mpr hf
+    simp only [pot, hf, hf', ↓reduceIte]
+  · have hf' : ¬ Fail σ (ℓ ++ [.inl (x, u)]) := fun h ↦ hf (hfail.mp h)
+    simp only [pot, hf, hf', ↓reduceIte, termSum_append_inl]
 
 /-- **The step inequality for the hash.** A fresh hash answer raises the potential only by
 failing. -/

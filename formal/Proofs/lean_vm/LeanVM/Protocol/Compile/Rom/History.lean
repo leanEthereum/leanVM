@@ -25,13 +25,13 @@ work, the commitments with their extracted words, and the rows the openings retu
 
 * `xrun_of_run`: an accepting run in `Option` has an extracted history.
 * `xrun_prefix`: the history extends the history the run starts from.
-* `answer_of_openWithHash`: when the answers are injective (no collision), the leaves an accepted
-  opening rebuilds are the rows the extracted word holds (`answer`), so the extracted history of
-  an accepted run is an interactive run of the program (`LeanVM.Protocol.Compile.Rom.Final`).
 * `xrunC`: the run with a completion of the opened leaves (`Completion`), which the final
-  inequality follows. Its openings answer from the extracted words when the completion gives
-  leaves of the commitments' widths (`Completion.Fits`, `answer_of_openWithHashC`), and the stock
-  completion gives `xrun` (`xrun_eq_xrunC`).
+  inequality follows; the stock completion gives `xrun` (`xrun_eq_xrunC`).
+* `answer_of_openWithHashC`: when the answers are injective off the programmed inputs (no
+  collision), the leaves an accepted opening rebuilds, completed to the commitment's width
+  (`Completion.Fits`), are the rows the extracted word holds (`answer`), so the extracted history
+  of an accepted run is an interactive run of the program
+  (`LeanVM.Protocol.Compile.Rom.Final`).
 
 The verifier of the random-oracle theorem seeds its sponge by the seeding `σ` and runs `P`
 (`verify`); `extractedFrom` is the extracted history of that run from a given history,
@@ -342,20 +342,6 @@ theorem xrun_eq_xrunC (H : Bytes → Option Digest256) (F : KeccakState → Opti
 
 /-! ## Openings read the extracted rows -/
 
-/-- With injective answers, the leaves an accepted opening rebuilds, its rows fitting them, are
-the rows the extracted word holds at the positions. -/
-theorem rows_of_openWithHash {H : Bytes → Option Digest256} (hH : AnswersInj H) {root : Digest256}
-    {ht w row : ℕ} (hrow : row ≤ w) {ps : List ℕ} {bytes : Bytes} {openings : List Opening}
-    {rest : Bytes}
-    (h : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
-    openings.map (·.leaf) = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
-  obtain ⟨⟨leafAt, pathAt, rfl⟩, -, hopen⟩ := openWithHash_some H h
-  rw [List.map_map]
-  refine List.map_congr_left fun q hq ↦ ?_
-  have ho := (hopen ⟨q, leafAt q, pathAt q⟩ (List.mem_map_of_mem hq)).2
-  rw [Nat.sub_add_cancel hrow] at ho
-  exact (extract_eq_of_openOne hH ho).symm
-
 /-- An accepted opening leaves no more bytes than it was given. -/
 theorem length_le_of_openWithHash {H : Bytes → Option Digest256} {root : Digest256}
     {ht w row : ℕ} {ps : List ℕ} {bytes : Bytes} {openings : List Opening} {rest : Bytes}
@@ -385,22 +371,11 @@ structure RootsInv (H : Bytes → Option Digest256) (roots : List (Digest256 × 
   /-- Every root's rows fit its leaves. -/
   fit : ∀ r ∈ roots, r.2.2.2 ≤ r.2.2.1
 
-/-- **Openings answer from the extracted words.** With injective answers, an accepted opening of
-the `i`-th root returns the rows the `i`-th commitment of the extracted history holds. -/
-theorem answer_of_openWithHash {H : Bytes → Option Digest256} (hH : AnswersInj H)
-    {roots : List (Digest256 × ℕ × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
-    {root : Digest256} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row)) {ps : List ℕ}
-    {bytes : Bytes} {openings : List Opening} {rest : Bytes}
-    (ho : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
-    answer h i ps = some (openings.map (·.leaf)) := by
-  rw [answer, hR.commits_eq, List.getElem?_map, hi,
-    rows_of_openWithHash hH (hR.fit _ (List.mem_of_getElem? hi)) ho]
-  rfl
-
-/-- With injective answers, the completed leaves an accepted opening rebuilds, each of the
-commitment's width, are the rows the extracted word holds at the positions. -/
-theorem rows_of_openWithHashC {H : Bytes → Option Digest256} (hH : AnswersInj H) {root : Digest256}
-    {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
+/-- With answers injective off the programmed inputs, the completed leaves an accepted opening
+rebuilds, each of the commitment's width, are the rows the extracted word holds at the
+positions. -/
+theorem rows_of_openWithHashC {R : HashRefs} {H : Bytes → Option Digest256}
+    (hH : AnswersInjOff R.prog H) {root : Digest256} {ht w row : ℕ} {complete : ℕ → List K → List K} {ps : List ℕ}
     (hfit : ∀ q ∈ ps, ∀ words : List K, words.length = row →
       (complete q (List.replicate (w - row) 0 ++ words)).length = w)
     {bytes : Bytes} {openings : List Opening} {rest : Bytes}
@@ -428,10 +403,11 @@ theorem length_le_of_openWithHashC {H : Bytes → Option Digest256} {root : Dige
   obtain ⟨-, ⟨post, rfl⟩, -⟩ := openWithHashC_some H h
   simp
 
-/-- **Openings with completed leaves answer from the extracted words.** With injective answers,
-an accepted opening of the `i`-th root whose completed leaves have the commitment's width returns
-the rows the `i`-th commitment of the extracted history holds. -/
-theorem answer_of_openWithHashC {H : Bytes → Option Digest256} (hH : AnswersInj H)
+/-- **Openings with completed leaves answer from the extracted words.** With answers injective
+off the programmed inputs, an accepted opening of the `i`-th root whose completed leaves have the
+commitment's width returns the rows the `i`-th commitment of the extracted history holds. -/
+theorem answer_of_openWithHashC {R : HashRefs} {H : Bytes → Option Digest256}
+    (hH : AnswersInjOff R.prog H)
     {roots : List (Digest256 × ℕ × ℕ × ℕ)} {h : List Ev} (hR : RootsInv H roots h) {i : ℕ}
     {root : Digest256} {ht w row : ℕ} (hi : roots[i]? = some (root, ht, w, row))
     {complete : ℕ → List K → List K} {ps : List ℕ}
