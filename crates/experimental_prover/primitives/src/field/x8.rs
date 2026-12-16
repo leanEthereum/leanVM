@@ -69,6 +69,8 @@ const EVEN: [i64; 8] = [0, 2, 4, 6, 8, 10, 12, 14];
 const ODD: [i64; 8] = [1, 3, 5, 7, 9, 11, 13, 15];
 const LO: [i64; 8] = [0, 8, 1, 9, 2, 10, 3, 11];
 const HI: [i64; 8] = [4, 12, 5, 13, 6, 14, 7, 15];
+const LOW_HALVES: [i64; 8] = [0, 1, 2, 3, 8, 9, 10, 11];
+const HIGH_HALVES: [i64; 8] = [4, 5, 6, 7, 12, 13, 14, 15];
 
 /// Qword `i` of the result is `c[idx[i]]` where `mask` has bit `i`, else `src[i]`.
 #[inline(always)]
@@ -189,6 +191,38 @@ impl F192x8 {
         let blocks: [[__m512i; 8]; 3] =
             std::array::from_fn(|b| transpose8(std::array::from_fn(|p| unsafe { load_u64x8(q.add(24 * p + 8 * b)) })));
         std::array::from_fn(|j| Self(std::array::from_fn(|k| blocks[(3 * j + k) / 8][(3 * j + k) % 8])))
+    }
+
+    /// Eight runs of sixteen consecutive elements, transposed into `dst`: `dst[e]` lane `l` is `src[16l + e]`.
+    #[inline(always)]
+    pub fn load_blocks(src: &[F192; 128], dst: &mut [Self; 16]) {
+        let q = src.as_ptr().cast::<u64>();
+        // Qwords `8b..8b+8` of every run, transposed across the runs as in `load_runs`, one octet at a time so that
+        // only eight registers are live.
+        for b in 0..6 {
+            // SAFETY: the 128 elements are 384 readable qwords.
+            let words = transpose8(std::array::from_fn(|l| unsafe { load_u64x8(q.add(48 * l + 8 * b)) }));
+            for (i, word) in words.into_iter().enumerate() {
+                let w = 8 * b + i;
+                dst[w / 3].0[w % 3] = word;
+            }
+        }
+    }
+
+    /// Lanes `0..4` of `a` then of `b`, and lanes `4..8` of `a` then of `b`.
+    #[inline(always)]
+    pub fn low_high(a: Self, b: Self) -> (Self, Self) {
+        (
+            Self(std::array::from_fn(|k| select(a.0[k], LOW_HALVES, b.0[k]))),
+            Self(std::array::from_fn(|k| select(a.0[k], HIGH_HALVES, b.0[k]))),
+        )
+    }
+
+    /// The product by `y`: a permutation of the coefficients and one sum, as `y^3 = y + 1`.
+    #[inline(always)]
+    pub fn mul_y(self) -> Self {
+        let [c0, c1, c2] = self.0;
+        Self([c2, xor(c0, c2), c1])
     }
 
     /// The even lanes of `a` then of `b`, and the odd lanes of `a` then of `b`.
@@ -425,5 +459,21 @@ mod tests {
         for (j, run) in runs.iter().enumerate() {
             assert_eq!(run.to_array(), std::array::from_fn(|p| src[8 * p + j]));
         }
+    }
+
+    #[test]
+    fn blocks_transpose_low_high_and_y() {
+        let mut rng = StdRng::seed_from_u64(6);
+        let src: [F192; 128] = std::array::from_fn(|_| rng.random());
+        let mut blocks = [F192x8::splat(F192::ZERO); 16];
+        F192x8::load_blocks(&src, &mut blocks);
+        for (e, lanes) in blocks.iter().enumerate() {
+            assert_eq!(lanes.to_array(), std::array::from_fn(|l| src[16 * l + e]));
+        }
+        let (a, b) = (elements(&mut rng), elements(&mut rng));
+        let (low, high) = F192x8::low_high(F192x8::load(&a), F192x8::load(&b));
+        let half = |h: usize| std::array::from_fn(|i| if i < 4 { a[4 * h + i] } else { b[4 * h + i - 4] });
+        assert_eq!((low.to_array(), high.to_array()), (half(0), half(1)));
+        assert_eq!(F192x8::load(&a).mul_y().to_array(), a.map(|x| x * F192::Y));
     }
 }
