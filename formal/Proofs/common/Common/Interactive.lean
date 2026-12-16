@@ -162,6 +162,50 @@ def play : Answerer Q A → Free Q A α → Transcript Q A × α
     let rest := play (fun τ ↦ h (⟨q, h [] q⟩ :: τ)) (k (h [] q))
     (⟨q, h [] q⟩ :: rest.1, rest.2)
 
+/-- **The answerer gives the answers of the transcript**, each from the transcript before it. -/
+def Answerer.Agrees : Answerer Q A → Transcript Q A → Prop
+  | _, [] => True
+  | h, x :: τ => h [] x.1 = x.2 ∧ Answerer.Agrees (fun τ' ↦ h (x :: τ')) τ
+
+/-- **The play against an answerer**: the computation's transcript and result against `h` are
+`τ` and `a` exactly when `h` gives the answers of `τ` and the computation follows `τ` to `a`. -/
+theorem play_eq_iff {h : Answerer Q A} {c : Free Q A α} {τ : Transcript Q A} {a : α} :
+    c.play h = (τ, a) ↔ Answerer.Agrees h τ ∧ c.Follows τ a := by
+  induction c generalizing h τ with
+  | pure a' =>
+    rw [play, Prod.mk.injEq, follows_pure_iff, eq_comm (a := [])]
+    exact ⟨fun ⟨h₁, h₂⟩ ↦ ⟨h₁ ▸ trivial, h₁, h₂⟩, fun ⟨_, h₁, h₂⟩ ↦ ⟨h₁, h₂⟩⟩
+  | query q k ih =>
+    rw [play, Prod.mk.injEq]
+    cases τ with
+    | nil =>
+      exact ⟨fun h ↦ absurd h.1 (List.cons_ne_nil _ _), fun h ↦ absurd h.2 not_follows_query_nil⟩
+    | cons x τ =>
+      obtain ⟨q', r⟩ := x
+      by_cases hq : q' = q
+      · subst hq
+        by_cases hr : h [] q' = r
+        · subst hr
+          simp only [List.cons.injEq, true_and, Answerer.Agrees, follows_query_cons_self_iff, ← ih,
+            Prod.ext_iff]
+        · refine ⟨fun h' ↦ absurd (eq_of_heq (Sigma.mk.inj (List.head_eq_of_cons_eq h'.1)).2) hr,
+            fun h' ↦ absurd h'.1.1 hr⟩
+      · exact ⟨fun h' ↦ absurd (Sigma.mk.inj (List.head_eq_of_cons_eq h'.1)).1.symm hq,
+          fun h' ↦ absurd h'.2 (not_follows_query_cons_of_ne hq)⟩
+
+open Classical in
+/-- Every transcript is the answers of some answerer. -/
+theorem exists_agrees [∀ q, Nonempty (A q)] (τ : Transcript Q A) :
+    ∃ h : Answerer Q A, Answerer.Agrees h τ := by
+  induction τ with
+  | nil => exact ⟨fun _ _ ↦ Classical.arbitrary _, trivial⟩
+  | cons x τ ih =>
+    obtain ⟨h, hh⟩ := ih
+    refine ⟨fun τ' q ↦ match τ' with
+      | [] => if hq : x.1 = q then hq ▸ x.2 else Classical.arbitrary _
+      | _ :: τ'' => h τ'' q, ?_, hh⟩
+    simp only [dite_true]
+
 /-! ## Traces of a run in an environment -/
 
 /-- **A trace**: the moves, each with its answer and the environment's state after it, oldest
@@ -315,6 +359,15 @@ theorem posterior (μ : ProbComp Ω) (P : Ω → Free Q A α)
   rw [posterior_factor, h]
   ring
 
+/-- The point mass of the run with its trace, the secret forgotten. -/
+theorem prEvent_bind_runTrace_eq (μ : ProbComp Ω) (P : Ω → Free Q A α)
+    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) (T : Trace Q A σ) (a : α) :
+    Pr{let y ← μ >>= fun ρ ↦ (P ρ).runTrace env s}[y = (T, a)] =
+      Pr{let ρ ← μ}[(P ρ).Follows T.transcript a] * T.weight env s := by
+  have h := posterior_factor μ P env s T a fun _ ↦ True
+  simp only [and_true] at h
+  rw [map_bind, h]
+
 /-- **The secret drawn last.** Let `sample τ a` draw from `μ` conditioned on the strategy
 following `τ` to `a`. Drawing the secret first and running the strategy gives the trace, the
 result and the secret the joint law of: running the strategy on a secret that is then forgotten,
@@ -334,7 +387,32 @@ theorem posterior_resample (μ : ProbComp Ω) (P : Ω → Free Q A α)
       let y ← (P ρ').runTrace env s
       let ρ ← sample y.1.transcript y.2
       pure (y, ρ)) := by
-  sorry
+  refine evalDistEq_of_forall_prEvent_eq_output fun x ↦ ?_
+  obtain ⟨⟨T, a⟩, ρ₀⟩ := x
+  have hinj : Function.Injective fun ρ : Ω ↦ (((T, a), ρ) : (Trace Q A σ × α) × Ω) :=
+    fun _ _ h ↦ (Prod.ext_iff.mp h).2
+  have hl : Pr{let z ← (do
+        let ρ ← μ
+        let y ← (P ρ).runTrace env s
+        pure (y, ρ))}[z = ((T, a), ρ₀)] =
+      Pr{let ρ ← μ}[(P ρ).Follows T.transcript a ∧ ρ = ρ₀] * T.weight env s := by
+    rw [← posterior_factor μ P env s T a (· = ρ₀)]
+    simp only [map_bind, bind_pure_comp, Functor.map_map, Prod.mk.injEq]
+  have hr : (do
+        let ρ' ← μ
+        let y ← (P ρ').runTrace env s
+        let ρ ← sample y.1.transcript y.2
+        pure (y, ρ)) =
+      (μ >>= fun ρ ↦ (P ρ).runTrace env s) >>= fun y ↦
+        (fun ρ ↦ (y, ρ)) <$> sample y.1.transcript y.2 := by
+    simp only [bind_assoc, bind_pure_comp]
+  rw [hl, hr, prEvent_bind_eq_mul_of_unique _ _ (T, a), prEvent_bind_runTrace_eq,
+    prEvent_map_injective _ hinj ρ₀, ← hsample]
+  · ring
+  · intro y _ hy
+    simp only [support_map, Set.mem_image] at hy
+    obtain ⟨ρ, _, hρ⟩ := hy
+    exact (Prod.ext_iff.mp hρ).1
 
 /-! ## Adaptive lifting -/
 
@@ -352,16 +430,20 @@ theorem fixedAnswerEquiv_iff_play [∀ q, Nonempty (A q)] (μ : ProbComp Ω) (P 
     (μ' : ProbComp Ω') (P' : Ω' → Free Q A α) :
     FixedAnswerEquiv μ P μ' P' ↔
       ∀ h : Answerer Q A, (fun ρ ↦ (P ρ).play h) <$> μ =ᵈ (fun ρ ↦ (P' ρ).play h) <$> μ' := by
-  sorry
-
-/-- The point mass of the run with its trace, the secret forgotten. -/
-theorem prEvent_bind_runTrace_eq (μ : ProbComp Ω) (P : Ω → Free Q A α)
-    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) (T : Trace Q A σ) (a : α) :
-    Pr{let y ← μ >>= fun ρ ↦ (P ρ).runTrace env s}[y = (T, a)] =
-      Pr{let ρ ← μ}[(P ρ).Follows T.transcript a] * T.weight env s := by
-  have h := posterior_factor μ P env s T a fun _ ↦ True
-  simp only [and_true] at h
-  rw [map_bind, h]
+  classical
+  have hplay : ∀ {Ω : Type} (μ : ProbComp Ω) (P : Ω → Free Q A α) (h : Answerer Q A) τ a,
+      Pr{let y ← (fun ρ ↦ (P ρ).play h) <$> μ}[y = (τ, a)] =
+        if Answerer.Agrees h τ then Pr{let ρ ← μ}[(P ρ).Follows τ a] else 0 := by
+    intro Ω μ P h τ a
+    rw [prEvent_map]
+    split_ifs with hA
+    · exact prEvent_congr _ _ _ fun ρ ↦ by rw [play_eq_iff, and_iff_right hA]
+    · exact prEvent_eq_zero_of_forall_not _ _ fun ρ hρ ↦ hA (play_eq_iff.mp hρ).1
+  refine ⟨fun hE h ↦ evalDistEq_of_forall_prEvent_eq_output fun y ↦ ?_, fun hE τ a ↦ ?_⟩
+  · rw [hplay, hplay, hE]
+  · obtain ⟨h, hh⟩ := exists_agrees τ
+    have := (hE h).prEvent_eq (· = (τ, a))
+    rwa [hplay, hplay, ite_eq_left hh, ite_eq_left hh] at this
 
 /-- **Adaptive lifting, for the traces.** Fixed-answer equivalent strategies give the trace and
 the result the same law in every environment, from every state. -/
