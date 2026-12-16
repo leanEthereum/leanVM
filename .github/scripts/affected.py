@@ -18,10 +18,11 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_vm", "sig_asm", "rust", "bench")
+# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `prover_asm` is
+# `lean-prover-asm-formalization`), every job of `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and
+# `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "prover_asm"})
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "prover_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -36,6 +37,7 @@ PROJECT_GROUP = {
     "Bridge": "sig_asm",
     "Proofs/elf": "sig_asm",
     "Proofs/lean_sig_asm": "sig_asm",
+    "Proofs/lean_prover_asm": "prover_asm",
 }
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
@@ -44,8 +46,9 @@ RUST = frozenset({"rust", "bench"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Spec/Data`
 # from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
 RUST_READERS = RUST | {"statement", "lean_vm"}
-# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
-SCANS = frozenset({"statement", "sig_asm"})
+# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement`, `sig_asm` and `prover_asm` jobs run
+# them.
+SCANS = frozenset({"statement", "sig_asm", "prover_asm"})
 
 # First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
 # `dependents` takes to the groups it adds).
@@ -71,12 +74,21 @@ RULES = [
     (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
     (rf"formal/{PROJECT}/.*", NONE, "project"),
-    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
-    (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves, and
+    # `formal/Bridge/rustc/build-transcript.sh` compiles `keccak256` and `state.rs` into the assembly that
+    # `lean_prover_asm` proves.
+    (r"crates/keccak256/src/.*", RUST_READERS | {"sig_asm", "prover_asm"}, None),
+    (r"crates/(lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `lean_prover_asm`'s `transcript-kat` prints its known answers from these crates, built with their manifests
+    # (`formal/Proofs/lean_prover_asm/scripts/transcript-kat.sh --check`).
+    (r"crates/(fiat_shamir_prover|keccak256|verifier)/.*", RUST_READERS | {"prover_asm"}, None),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    # The workspace's manifest, which those crates inherit their version, edition, lints and dependencies from, and
+    # cargo's configuration, which `transcript-kat` is built under too.
+    (r"Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS | {"prover_asm"}, None),
+    (r"(crates|guests)/.*", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | LEAN, None),

@@ -23,7 +23,7 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    - `Spec/` may import only `Std.Data.HashMap` and `Spec.*`, and `import all` only `Spec.Data.*`.
    - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
    - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
-     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss}Asm.Statement.*`), the
+     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss,Prover}Asm.Statement.*`), the
      ELF host and layout and the signature's layout (`BRIDGE_MODS`, each named) and the ingested assembly
      (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
      ingestion, `Lean` and `Batteries`. Never `Std`, and no `import all`.
@@ -38,7 +38,8 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
 4. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
    `CODEOWNED` (`formal/Bridge/`: its modules, its lakefile and manifest, the pinned assembly, its hashes and
    its sources) and the root witnesses of their statements (each other project's `<Root>.lean` and
-   `<Root>/*.lean` for a root `<Root>/Statement/`) is matched by a rule with at least one owner, each owner
+   `<Root>/*.lean` for a root `<Root>/Statement/`, and `<Root>/<Block>/*.lean` for each directory
+   `<Root>/Statement/<Block>/`) is matched by a rule with at least one owner, each owner
    an `@user` or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects
    need no owner.
 """
@@ -65,7 +66,7 @@ BASES = ("Spec", "Security", "Bridge")
 CODEOWNED = ("Bridge",)
 # The roots `Bridge/` may import beside `Spec`.
 BRIDGE_ROOTS = {"Init", "Mathlib", "Kraken"}
-# The modules of `Bridge/` that it may import, beside its statements (`Bridge.{Sphincs,Xmss}Asm.Statement.*`) and its
+# The modules of `Bridge/` that it may import, beside its statements (`BRIDGE_STATEMENTS`) and its
 # ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout and the `.rodata` labels.
 BRIDGE_MODS = {
     "Bridge.Elf.ReadRegions",
@@ -88,12 +89,20 @@ BRIDGE_MODS = {
     "Bridge.NativeRustcX64.Rodata.Names",
     "Bridge.NativeRustcArm.Rodata.Names",
 }
+# The statements, by prefix.
+BRIDGE_STATEMENTS = (
+    "Bridge.SphincsAsm.Statement.",
+    "Bridge.XmssAsm.Statement.",
+    "Bridge.ProverAsm.Statement.",
+)
 # The ingested assembly, by prefix.
 BRIDGE_CODE = (
     "Bridge.NativeRustcX64.Code.",
     "Bridge.NativeRustcArm.Code.",
     "Bridge.NativeRustcX64.Wrapper.Code.",
     "Bridge.NativeRustcArm.Wrapper.Code.",
+    "Bridge.NativeRustcProverX64.Transcript.Code.",
+    "Bridge.NativeRustcProverArm.Transcript.Code.",
 )
 # The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
 # and from the ingestion.
@@ -245,7 +254,7 @@ def lean_files(top: str):
 def allowed_in_bridge(src: str, module: str) -> bool:
     """Whether the module `src` of `Bridge/` may import `module`. The ingested assembly is the modules of
     `BRIDGE_CODE` and those that import them all (`Bridge.NativeRustcX64.Code`)."""
-    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.")):
+    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.",) + BRIDGE_STATEMENTS):
         return True
     if module in BRIDGE_MODS or module.startswith(BRIDGE_CODE):
         return True
@@ -383,12 +392,22 @@ def statement_roots(formal: str, p: str) -> set[str]:
     return {root for root, path in statement_files(formal, p, p_dir) if in_statement_dir(os.path.relpath(path, p_dir))}
 
 
-def witnesses(formal: str, p_dir: str, root: str) -> list[str]:
-    """The root witness files of a statement root in a project: `<Root>.lean` and `<Root>/*.lean`."""
+def statement_blocks(formal: str, p: str, root: str) -> list[str]:
+    """The blocks `<Block>` of `p`'s statement root: the directories `<Root>/Statement/<Block>/`
+    (`ProverAsm/Statement/Transcript/`)."""
+    stmt_dir = os.path.join(formal, p, root, "Statement")
+    if not os.path.isdir(stmt_dir):
+        return []
+    return [b for b in sorted(os.listdir(stmt_dir)) if os.path.isdir(os.path.join(stmt_dir, b))]
+
+
+def witnesses(formal: str, p_dir: str, root: str, blocks: list[str]) -> list[str]:
+    """The root witness files of a statement root in a project: `<Root>.lean` and `<Root>/*.lean`, and
+    `<Root>/<Block>/*.lean` for each of the statement's blocks (`ProverAsm/Transcript/{X64,Arm}.lean`)."""
     found = [os.path.join(p_dir, f"{root}.lean")]
-    root_dir = os.path.join(p_dir, root)
-    if os.path.isdir(root_dir):
-        found += [os.path.join(root_dir, n) for n in sorted(os.listdir(root_dir)) if n.endswith(".lean")]
+    for d in [os.path.join(p_dir, root)] + [os.path.join(p_dir, root, b) for b in blocks]:
+        if os.path.isdir(d):
+            found += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".lean")]
     return [os.path.abspath(f) for f in found if os.path.isfile(f)]
 
 
@@ -431,17 +450,18 @@ def scan_with_closure(formal: str) -> tuple[list[str], list[str], list[str]]:
         stmt_files = statement_files(formal, p, p_dir)
         if p in CODEOWNED:
             # Guard every file of `p` and the root witnesses of its statements in every other project
-            # (`SphincsAsm/{X64,Arm}.lean`).
+            # (`SphincsAsm/{X64,Arm}.lean`, `ProverAsm/Transcript/{X64,Arm}.lean`).
             for dirpath, dirnames, filenames in os.walk(p_dir):
                 dirnames[:] = sorted(d for d in dirnames if d != ".lake")
                 owned_paths.update(os.path.abspath(os.path.join(dirpath, n)) for n in filenames)
             for root in sorted(statement_roots(formal, p)):
                 for q in names:
                     if q not in BASES:
-                        owned_paths.update(witnesses(formal, os.path.join(formal, q), root))
+                        owned_paths.update(
+                            witnesses(formal, os.path.join(formal, q), root, statement_blocks(formal, p, root)))
         elif p not in BASES:
             for root in sorted({root for root, _ in stmt_files}):
-                guarded_paths.update(witnesses(formal, p_dir, root))
+                guarded_paths.update(witnesses(formal, p_dir, root, statement_blocks(formal, p, root)))
 
         for root, path in stmt_files:
             guarded_paths.add(os.path.abspath(path))
