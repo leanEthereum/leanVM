@@ -2,7 +2,7 @@
 //! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to `LEAN_XMSS_LEAVES`
 //! leaf indices, so its key generation is not the specification's.
 
-use bench_harness::{Plan, Timing};
+use bench_harness::{Plan, Timing, bencher_json};
 use isa::{Prover, pretty_f64, pretty_integer};
 use lean_xmss::LeanXmssExpandedSecretKey;
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -30,16 +30,6 @@ fn measure<P: Prover, T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sy
         per_op.push(secs / n as f64);
     }
     (out, per_op)
-}
-
-/// One signing benchmark's per-operation time in nanoseconds as Bencher Metric Format JSON.
-fn bencher_per_op(name: &str, timing: &Timing) -> String {
-    let ns = |secs: f64| (secs * 1e9).round();
-    let samples = timing.samples();
-    let lo = ns(samples.iter().copied().fold(f64::INFINITY, f64::min));
-    let hi = ns(samples.iter().copied().fold(0.0, f64::max));
-    let value = ns(timing.mean());
-    format!("  \"{name}\": {{\"per-op\": {{\"value\": {value}, \"lower_value\": {lo}, \"upper_value\": {hi}}}}}")
 }
 
 /// Generates `n_lean_xmss` leanXMSS keys and signs with each, then the same for `n_lean_sphincs` leanSPHINCS keys, and
@@ -106,12 +96,12 @@ pub fn run_signing<P: Prover>(n_lean_xmss: usize, n_lean_sphincs: usize, threads
             .iter()
             .flat_map(|(id, _, keygen, sign)| {
                 [
-                    bencher_per_op(&format!("{id}-keygen{threads}"), keygen),
-                    bencher_per_op(&format!("{id}-sign{threads}"), sign),
+                    (format!("{id}-keygen{threads}"), "per-op", keygen),
+                    (format!("{id}-sign{threads}"), "per-op", sign),
                 ]
             })
             .collect();
-        println!("{{\n{}\n}}", report.join(",\n"));
+        println!("{}", bencher_json(&report));
         return;
     }
     let line = |what: &str, t: &Timing, unit: &str| {

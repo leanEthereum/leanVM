@@ -252,19 +252,25 @@ pub fn env_usize(key: &str, default: usize) -> usize {
         .unwrap_or(default)
 }
 
-/// A benchmark's latency in nanoseconds as Bencher Metric Format JSON, what CI's comparisons read
-/// (`.github/workflows/bench.yml`): the mean, with the fastest and slowest pass as its bounds.
+/// Benchmarks as Bencher Metric Format JSON, what CI's comparisons read (`.github/workflows/bench.yml`): each a name,
+/// a measure and its time in nanoseconds, the mean with the fastest and slowest pass as its bounds.
 /// <https://bencher.dev/docs/reference/bencher-metric-format/>.
 #[must_use]
-pub fn bencher_latency(name: &str, timing: &Timing) -> String {
+pub fn bencher_json(report: &[(String, &str, &Timing)]) -> String {
     let ns = |secs: f64| (secs * 1e9).round();
-    let samples = timing.samples();
-    let lo = ns(samples.iter().copied().fold(f64::INFINITY, f64::min));
-    let hi = ns(samples.iter().copied().fold(0.0, f64::max));
-    let value = ns(timing.mean());
-    format!(
-        "{{\n  \"{name}\": {{\"latency\": {{\"value\": {value}, \"lower_value\": {lo}, \"upper_value\": {hi}}}}}\n}}"
-    )
+    let benchmarks: Vec<String> = report
+        .iter()
+        .map(|(name, measure, timing)| {
+            let samples = timing.samples();
+            let lo = ns(samples.iter().copied().fold(f64::INFINITY, f64::min));
+            let hi = ns(samples.iter().copied().fold(0.0, f64::max));
+            let value = ns(timing.mean());
+            format!(
+                "  \"{name}\": {{\"{measure}\": {{\"value\": {value}, \"lower_value\": {lo}, \"upper_value\": {hi}}}}}"
+            )
+        })
+        .collect();
+    format!("{{\n{}\n}}", benchmarks.join(",\n"))
 }
 
 #[cfg(test)]
