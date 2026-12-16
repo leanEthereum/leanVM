@@ -14,27 +14,24 @@ on:
       - Cargo.lock
       - crates/**/Cargo.toml
       - .cargo/config.toml
+      - .gitignore
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/lean_sig_asm/rustc/**
-      - formal/elf/lakefile.toml
-      - formal/elf/lake-manifest.json
-      - formal/elf/lean-toolchain
-      - formal/elf/Elf/**
-      - formal/elf/RustcIngest/**
-      - formal/lean_sig_asm/lakefile.toml
-      - formal/lean_sig_asm/lake-manifest.json
-      - formal/lean_sig_asm/lean-toolchain
-      - formal/lean_sig_asm/SphincsAsm/Statement/**
-      - formal/lean_sig_asm/XmssAsm/Statement/**
-      - formal/lean_sig_asm/Native/**
-      - formal/lean_sig_asm/NativeRustc*/Code/**
-      - formal/lean_sig_asm/NativeRustc*/Rodata/**
-      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
-      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
-      - formal/lean_sig_asm/run/assert-proved-entry.sh
-      - formal/lean_sig_asm/run/capture_live_snapshot.py
-      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Bridge/**
+      - formal/Proofs/elf/lakefile.toml
+      - formal/Proofs/elf/lake-manifest.json
+      - formal/Proofs/elf/lean-toolchain
+      - formal/Proofs/elf/Elf/**
+      - formal/Proofs/elf/RustcIngest/**
+      - formal/Proofs/lean_sig_asm/lakefile.toml
+      - formal/Proofs/lean_sig_asm/lake-manifest.json
+      - formal/Proofs/lean_sig_asm/lean-toolchain
+      - formal/Proofs/lean_sig_asm/Native/**
+      - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
+      - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/Proofs/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
@@ -45,27 +42,24 @@ on:
       - Cargo.lock
       - crates/**/Cargo.toml
       - .cargo/config.toml
+      - .gitignore
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/lean_sig_asm/rustc/**
-      - formal/elf/lakefile.toml
-      - formal/elf/lake-manifest.json
-      - formal/elf/lean-toolchain
-      - formal/elf/Elf/**
-      - formal/elf/RustcIngest/**
-      - formal/lean_sig_asm/lakefile.toml
-      - formal/lean_sig_asm/lake-manifest.json
-      - formal/lean_sig_asm/lean-toolchain
-      - formal/lean_sig_asm/SphincsAsm/Statement/**
-      - formal/lean_sig_asm/XmssAsm/Statement/**
-      - formal/lean_sig_asm/Native/**
-      - formal/lean_sig_asm/NativeRustc*/Code/**
-      - formal/lean_sig_asm/NativeRustc*/Rodata/**
-      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
-      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
-      - formal/lean_sig_asm/run/assert-proved-entry.sh
-      - formal/lean_sig_asm/run/capture_live_snapshot.py
-      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Bridge/**
+      - formal/Proofs/elf/lakefile.toml
+      - formal/Proofs/elf/lake-manifest.json
+      - formal/Proofs/elf/lean-toolchain
+      - formal/Proofs/elf/Elf/**
+      - formal/Proofs/elf/RustcIngest/**
+      - formal/Proofs/lean_sig_asm/lakefile.toml
+      - formal/Proofs/lean_sig_asm/lake-manifest.json
+      - formal/Proofs/lean_sig_asm/lean-toolchain
+      - formal/Proofs/lean_sig_asm/Native/**
+      - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
+      - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/Proofs/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
@@ -87,8 +81,8 @@ permissions:
 # from CHECKERS, built for the runner's architecture: `check-linked-elf-bins` on x86-64
 # (elf-verifier) and `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
 env:
-  CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
-  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
+  CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
+  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
 # replaces another push's run; cancel one by hand to save runners.
@@ -111,7 +105,7 @@ jobs:
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
-          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/fast formal/Proofs/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
@@ -121,29 +115,31 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/elf/.lake
-            formal/lean_sig_asm/.lake
-            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
+            formal/Proofs/elf/.lake
+            formal/Proofs/lean_sig_asm/.lake
+            !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Spec/.lake/build
+            formal/Proofs/fast/.lake/build
+            formal/Bridge/.lake
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: formal/lean_sig_asm
+          lake-package-directory: formal/Proofs/lean_sig_asm
           use-github-cache: false
           build: false
       - name: Build pure Lean linked-ELF verifiers
         run: |
-          (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
-          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
+          (cd formal/Proofs/elf && lake build Bridge.Elf.Binary.Elf64 Bridge.Elf.Binary.DecodeX64 Bridge.Elf.Binary.DecodeArm Bridge.Elf.X64.BinaryBridge Bridge.Elf.Arm.BinaryBridge)
+          (cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
           path: |
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
 
   # A pull request runs the Linux x86-64 platform of each binding; main runs every platform but macOS (each matrix's

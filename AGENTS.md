@@ -39,7 +39,7 @@ Everything else exists once, leaves first:
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - The schemes' specifications: [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss) and [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs), with their unforgeability proofs. `doc/lean_vrf/`: the VRF tree's.
-- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Statement/` holds what is proved, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar. `formal/lean_sig_asm` and `formal/lean_prover_asm` prove rustc's x86-64 and AArch64 machine code, of the signature verifiers and of the prover's Fiat-Shamir state (`crates/fiat_shamir_prover/src/state.rs`), each as its `rustc/build.sh` compiles it and its `TCB.md` qualifies.
+- `formal/`: Lean 4 proofs in the random-permutation model, vendored from [Verified-zkEVM/leanerVM](https://github.com/Verified-zkEVM/leanerVM). `formal/Spec/` holds what an implementation computes, `formal/Security/` what is proved of it, `formal/Bridge/` what is proved of the machine code rustc compiles for the signature verifiers, `formal/Proofs/` the proofs, `formal/LIMITATIONS.md` what is not, `formal/AGENTS.md` the build and the gate (`formal/check-all.sh`), `formal/CONTRIBUTING.md` the quality bar.
 
 Rules:
 
@@ -52,12 +52,12 @@ Rules:
 
 ## What must change together
 
+- **A change to `formal/Spec`, `formal/Security` or `formal/Bridge`**: their line counts in `README.md`'s "formal verification" table, which `python3 formal/tools/loc.py` prints (`--check` compares them).
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
-- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Statement/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **`crates/fiat_shamir_prover/src/state.rs`, `crates/keccak256`, `formal/lean_sig_asm/rustc/mem.rs` or the compiler `formal/lean_sig_asm/rustc/rust-toolchain.toml` pins**, when the assembly `formal/lean_prover_asm/rustc/SHA256SUMS` pins moves: `formal/lean_prover_asm/rustc/build.sh --pin` and the machine-code proofs (skill `formal-prover-asm-repair`), in the same PR. CI's `lean-prover-asm-formalization` fails until then. `state.rs` is also a module of `formal/lean_prover_asm/rustc/transcript.rs`, compiled without `std`, and of its `scripts/transcript-kat`, whose known answers (`scripts/transcript-kat.sh`) follow a change to a step.
-- **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
-- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
+- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
+- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`crates/verifier`'s `layout.rs`, which both provers and `aggregation` read): both provers' tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
@@ -121,7 +121,7 @@ cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
 ## Three verifiers, one protocol
 
 1. **Rust**, `crates/verifier`: what `AggregateProof::verify` and `cpu::verify` run. No dependencies, `unsafe`, `core::arch`, `cfg(target_arch)` or threads.
-2. **Lean**, `formal/Statement/Verifier/` (its constants in `formal/Statement/LeanVmVerifier.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
+2. **Lean**, `formal/Spec/Verifier/` (its constants in `formal/Spec/Verifier/Parameters.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
 3. **Recursive**, `guests/lean_ethereum.py`.
 
 Security and Fiat-Shamir:
@@ -163,10 +163,10 @@ The guest:
 
 ## Writing conventions
 
-- Prose follows [`CONTRIBUTING.md`](CONTRIBUTING.md), "Writing": the specification's symbols and labels (`M1` to `M3`, `D3`), comments (`D1` to `D5`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C7`), punctuation and wrapping (`P1` to `P3`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
+- Prose follows [`CONTRIBUTING.md`](CONTRIBUTING.md), "Writing": the specification's symbols and labels (`M1` to `M3`, `D3`), comments (`D1` to `D4`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C7`), punctuation and wrapping (`P1` to `P3`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
 - Commit only tests useful against future regressions.
-- Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
-- `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/notes/kernel-cost.md`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
+- Never commit what a script can write: gitignore it and generate it before use, as `.gitignore` does for `formal/`. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
+- `formal/`'s Lean build is most of CI's time (on a 4-core runner, every module a push changes and everything that imports it), so build time matters as much as the proofs' quality: we care about both, and a change finds the right balance between them. A proof or a generator that adds kernel or elaboration work has a cost, and so does a speedup that makes proofs obscure, duplicated or fragile: weigh both. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean`'s docstring, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Skills
 
@@ -180,7 +180,6 @@ Procedures for agents, in `.agents/skills/`:
 | write, refactor or golf a Lean proof | `formal-proofs` |
 | repair the Lean proofs after a change | `formal-repair` |
 | repair the assembly-level signature proofs after a change | `formal-sig-asm-repair` |
-| repair the assembly-level proofs of the prover's transcript after a change | `formal-prover-asm-repair` |
 
 ## Env knobs
 

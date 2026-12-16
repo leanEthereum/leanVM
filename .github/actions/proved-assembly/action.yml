@@ -6,19 +6,16 @@ description: >
 inputs:
   rustc-dir:
     description: Path to the directory containing build.sh, rust-toolchain.toml, and SHA256SUMS.
-    default: formal/lean_sig_asm/rustc
-  toolchain-file:
-    description: Path to the rust-toolchain.toml that pins the compiler, if it is not the one in rustc-dir.
-    default: ""
+    default: formal/Bridge/rustc
 runs:
   using: composite
   steps:
     - name: Install the pinned compiler
       shell: bash
       env:
-        TOOLCHAIN_FILE: ${{ inputs.toolchain-file || format('{0}/rust-toolchain.toml', inputs.rustc-dir) }}
+        RUSTC_DIR: ${{ inputs.rustc-dir }}
       run: |
-        toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$TOOLCHAIN_FILE")
+        toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$RUSTC_DIR/rust-toolchain.toml")
         rustup toolchain install "$toolchain" --profile minimal \
           --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
     - name: Verify assembly matches SHA256SUMS (two-tree check)

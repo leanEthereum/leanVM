@@ -33,8 +33,8 @@ Without the flag, a plain `go build` on `amd64` with GNU `ld` gives a binary tha
 Check a linked binary with the Lean checker, which fails on rewritten instructions (`check-linked-elf-arm` on `arm64`):
 
 ```sh
-(cd formal/lean_sig_asm && lake build check-linked-elf-x64)
-formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
+(cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64)
+formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-x64 --wrappers checked ./your-binary
 ```
 
 ## Example

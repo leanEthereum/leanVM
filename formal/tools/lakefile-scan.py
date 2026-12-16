@@ -1,51 +1,73 @@
 #!/usr/bin/env python3
-"""Forbid options that skip the kernel in the projects' lakefiles, any requirement of the statement's, and
-any way the proofs could build against another statement than `Statement/`'s.
+"""Forbid options that skip the kernel in the projects' lakefiles, any requirement of the statement's projects
+but their own, and any way the proofs could build against another statement than `Spec/`'s, `Security/`'s
+and `Bridge/`'s.
 
   python3 -I tools/lakefile-scan.py FORMAL_DIR
 
-Fails, listing each hit, on:
+A project is a directory with a `lakefile.toml`, `FORMAL_DIR/<P>` (`Spec`, `Security`, `Bridge`) or
+`FORMAL_DIR/<G>/<P>` for a folder `G` of `GROUPS` (`Proofs`), named below by its path from `FORMAL_DIR`
+(`Proofs/lean_vm`). A project's modules are its `.lean` files, named from `FORMAL_DIR` in `Spec`, `Security`
+and `Bridge` (`srcDir = ".."`, so `Bridge/Elf/Infix.lean` is `Bridge.Elf.Infix`) and from the project's
+directory elsewhere. Fails, listing each hit, on:
 
 * a Lean lakefile (`lakefile.lean`) anywhere under `FORMAL_DIR` but the root's, outside `.lake`
   directories: Lake reads it before a `lakefile.toml`, and Lean code can spell an option from pieces that
-  no search of its text finds. The projects' lakefiles are TOML, each `FORMAL_DIR/<project>/lakefile.toml`;
-  one deeper is a hit too.
+  no search of its text finds. A `lakefile.toml` anywhere but a project's is a hit too
+  (`FORMAL_DIR/Proofs/lakefile.toml`, one deeper than a project's).
 * in a project's `lakefile.toml`, read as TOML (escapes decoded, dotted keys split), any `debug` option
   (`debug.skipKernelTC` and the others): a key `debug`, a key or a string that contains `debug.` or
   `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`);
   and any key `moreLeanArgs`, `weakLeanArgs`, `moreServerOptions`, `plugins` or `dynlibs`, which pass
   arguments to `lean` or load native code into it, or `packagesDir` (compared without case, `-` or `_`).
-* in `FORMAL_DIR/Statement/lakefile.toml`, any key but `name`, `version`, `defaultTargets`,
-  `leanOptions` and one `lean_lib` (`name = "Statement"`, `srcDir = ".."`, `globs`): no `require` in
-  any spelling TOML accepts, no other library, roots, arguments, plugins or native libraries; `leanOptions`
-  other than `STATEMENT_OPTIONS`, which fix how the statement elaborates, compared with their types
-  (`autoImplicit = 0` fails) and as nested tables (a quoted key `"pp.unicode.fun"` fails); a
-  `defaultTargets` other than `["Statement"]`; a glob that is not `Statement` followed by one or more
-  names and an optional `.+` (`srcDir = ".."` makes a sibling directory's module buildable, and a bare
-  `Statement` builds `FORMAL_DIR/Statement.lean`; no `«»`, no `..`); a file `FORMAL_DIR/Statement.lean`;
-  and in its `lake-manifest.json`, a package.
-* in every other project's `lakefile.toml`, a library root or glob (a library's name, without `roots`) or
-  an executable's root outside the project's own module prefixes (`PREFIXES`), which shadows a module
-  of the statement or of another project; in `common`, `lean_xmss`, `lean_sphincs`, `lean_da`, `lean_vm`,
-  `lean_sig_asm` and `lean_prover_asm` (`PROOF_PROJECTS`), a `statement` requirement other than exactly
-  `{ name = "statement", path = "../Statement" }`, or none; and in every project, a requirement by
-  `path`, `source` or `copy` other than exactly
-  `{ name = N, path = "../P" }`, `P` a sibling project and `N` its package's name, or a `git` requirement
-  under a sibling's name; a requirement by neither `path` nor `git` (Reservoir's), or a `git` one whose
-  `rev` is not a 40-digit commit hash or a release tag (`v4.36.0`, `v4.36.0-rc1`): any other `rev` is a
-  branch, which moves.
+* in the lakefile of a project of `BASE_PACKAGES` (`Spec`, `Security`, `Bridge`, `Proofs/fast`), a
+  requirement, in any spelling TOML accepts, beyond the statement's projects that `REQUIRES` names (none
+  for `Spec`, `spec` for the others) and the git packages that `BASE_PACKAGES` names (`Kraken` and
+  `mathlib` for `Bridge`); and in its `lake-manifest.json`, a package beyond those, but what they bring
+  (`inherited`).
+* in `Spec`'s and `Security`'s lakefiles (`SINGLE`), any key but `name`, `version`, `defaultTargets`,
+  `leanOptions`, `require` and one `lean_lib` (named as the project, `srcDir = ".."`, `globs`): no other
+  library, roots, arguments, plugins or native libraries; `leanOptions` other than `BASE_OPTIONS`, which
+  fix how the statement elaborates, compared with their types (`autoImplicit = 0` fails) and as nested
+  tables (a quoted key `"pp.unicode.fun"` fails); a `defaultTargets` other than the library alone; a glob
+  that is not the library's name followed by one or more names and an optional `.+` (`srcDir = ".."`
+  makes a sibling directory's module buildable, and a bare `Spec` builds `FORMAL_DIR/Spec.lean`; no `«»`,
+  no `..`); and a file `FORMAL_DIR/Spec.lean`, `FORMAL_DIR/Security.lean` or `FORMAL_DIR/Bridge.lean`.
+* in `Bridge`'s lakefile, any key but `name`, `version`, `defaultTargets`, `leanOptions`, `require`,
+  `input_file` and `lean_lib`, and in a library any key but `name`, `srcDir`, `roots`, `globs` and `needs`
+  (no executable, arguments or native libraries); a library without `srcDir = ".."`, or with a root that
+  is not `Bridge` followed by one or more names, or a glob that is not one followed by an optional `.+` or
+  `.*`; a default target that is none of its libraries.
+* in every project, a requirement of `spec`, `security` or `bridge` other than exactly
+  `{ name = "spec", path = "<path to Spec>" }` (`../../Spec` from a proof project, `../Spec` from
+  `Security`) and likewise the others, each required where its project's row of `REQUIRES` names it and
+  nowhere else (`Proofs/lean_sig_asm` requires `spec` and `bridge`, `Proofs/fast` `spec` alone,
+  `Proofs/elf` `bridge` alone).
+* in every project, a library root, glob (a library's name, without `roots`) or executable root that
+  matches a module of another project, as Lake matches them (a root `X` matches `X` and every `X.Y`, a
+  glob `X.+` every `X.Y`, `X.*` both, `X` only `X`): Lake gives a module to the first package with a
+  library that matches it, the root first, so it would build another project's module from this one's
+  sources. And in every proof project, a library named `Spec`, `Security` or `Bridge`, a library root or
+  glob outside the project's own module prefixes (`PREFIXES`), or an executable root under `Spec`,
+  `Security`, `Bridge` or another proof project's prefixes.
+* in every project, a requirement by `path`, `source` or `copy` other than exactly `{ name = N, path = P }`,
+  `P` another project's path from this one's directory (`../common`, `../../Spec`) and `N` its package's
+  name, or a `git` requirement under a project's package name; a requirement by neither `path` nor `git`
+  (Reservoir's), or a `git` one whose `rev` is not a 40-digit commit hash or a release tag (`v4.36.0`,
+  `v4.36.0-rc1`): any other `rev` is a branch, which moves.
 * the lakefile of the checkout of each package in `SCANNED_PACKAGES` that a project requires
-  (`FORMAL_DIR/<project>/.lake/packages/<name>/`), when Lake has fetched it, by the rules of a project's
+  (`<project>/.lake/packages/<name>/`), when Lake has fetched it, by the rules of a project's
   `lakefile.toml` above (a Lean one is a hit): the proofs import its modules, so its options reach the
   kernel's input.
 * in a project's `lake-manifest.json`, which is what Lake materializes path dependencies from (it does not
   check an entry's `dir` against the lakefile's `path`, and it reads the entry's `configFile`): a
-  `packagesDir` other than `.lake/packages`; a package listed twice; a `path` entry that is not a sibling
-  project `../P` under its package's name, with `configFile = "lakefile.toml"`,
-  `manifestFile = "lake-manifest.json"` and no `copy`; a `git` entry under a sibling's name; in the
-  projects of `PROOF_PROJECTS`, no `statement` entry. And a `.lake/package-overrides.json` in a
+  `packagesDir` other than `.lake/packages`; a package listed twice; a `path` entry that is not another
+  project at its path from this one's directory under its package's name, with
+  `configFile = "lakefile.toml"`, `manifestFile = "lake-manifest.json"` and no `copy`; a `git` entry under
+  a project's package name; no `path` entry `spec`, `security` or `bridge` at its path where `REQUIRES`
+  names it, or one where it does not that is not `inherited`. And a `.lake/package-overrides.json` in a
   project, whose entries Lake prefers to the manifest's.
-* a `lean-toolchain` (`FORMAL_DIR` and each project's) that is not an official `leanprover/lean4:vX`
+* a `lean-toolchain` (`FORMAL_DIR`'s and each project's) that is not an official `leanprover/lean4:vX`
   release, or differs from the first one, or a project without one.
 
 The root `FORMAL_DIR/lakefile.lean`, which builds no Lean but runs `check-all.sh`, is searched as text. The
@@ -54,6 +76,7 @@ CI (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
 import glob
 import json
 import os
+import posixpath
 import re
 import sys
 import tomllib
@@ -89,29 +112,74 @@ def walk(value, path: str, hits: list[str]) -> None:
         hits.append(f"`{path}` = {value!r}")
 
 
-STATEMENT_KEYS = {"name", "version", "defaultTargets", "leanOptions", "lean_lib"}
-STATEMENT_LIB_KEYS = {"name", "srcDir", "globs"}
-STATEMENT_OPTIONS = {"warningAsError": True, "autoImplicit": False, "relaxedAutoImplicit": False,
-                     "pp": {"unicode": {"fun": True}}}
-PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm", "lean_prover_asm")
-# Each project's own module prefixes: its libraries' roots and globs stay under them.
-PREFIXES = {
-    "common": ("Common",),
-    "fast_fields": ("FastFields",),
-    "lean_xmss": ("LeanXmss",),
-    "lean_sphincs": ("LeanSphincs", "SignatureKat"),
-    "lean_da": ("PqDas", "LeanDa"),
-    "lean_vm": ("LeanVM", "LeanVMTests"),
-    "elf": ("Elf", "RustcIngest"),
-    "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
-                     "SphincsAsmStatement", "SphincsAsmWitness", "XmssAsm", "XmssAsmStatement", "XmssAsmWitness"),
-    "lean_prover_asm": ("NativeProver", "NativeRustcProverArm", "NativeRustcProverX64", "ProverAsm",
-                        "ProverAsmStatement", "ProverAsmWitness"),
+# The folders whose subdirectories are projects; none is a project itself.
+GROUPS = ("Proofs",)
+# The statement's projects, by package name: what an implementation computes, what is proved of it, and the
+# machine code's statements with what they read.
+BASES = {"Spec": "spec", "Security": "security", "Bridge": "bridge"}
+# The projects that require nothing but the statement's projects that `REQUIRES` names and these git packages:
+# the statement's, and `Proofs/fast`, which the machine-code proofs build on beside `Bridge`.
+BASE_PACKAGES = {"Spec": (), "Security": (), "Bridge": ("Kraken", "mathlib"), "Proofs/fast": ()}
+# The projects of `BASES` that are one library of their own name, whose modules are named from `FORMAL_DIR`.
+SINGLE = ("Spec", "Security")
+SINGLE_KEYS = {"name", "version", "defaultTargets", "leanOptions", "require", "lean_lib"}
+SINGLE_LIB_KEYS = {"name", "srcDir", "globs"}
+BASE_OPTIONS = {"warningAsError": True, "autoImplicit": False, "relaxedAutoImplicit": False,
+                "pp": {"unicode": {"fun": True}}}
+BRIDGE_KEYS = {"name", "version", "defaultTargets", "leanOptions", "require", "input_file", "lean_lib"}
+BRIDGE_LIB_KEYS = {"name", "srcDir", "roots", "globs", "needs"}
+BRIDGE_ROOT = re.compile(r"Bridge(\.\w+)+", re.ASCII)
+BRIDGE_GLOB = re.compile(r"Bridge(\.\w+)+(\.[+*])?", re.ASCII)
+# The statement's projects each project requires; it requires no other of them.
+REQUIRES = {
+    "Spec": (),
+    "Security": ("Spec",),
+    "Bridge": ("Spec",),
+    "Proofs/fast": ("Spec",),
+    "Proofs/common": ("Spec", "Security"),
+    "Proofs/lean_vm": ("Spec", "Security"),
+    "Proofs/lean_sig_asm": ("Spec", "Bridge"),
+    "Proofs/elf": ("Bridge",),
 }
-GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
+# Each proof project's own module prefixes: its libraries' roots and globs stay under them.
+PREFIXES = {
+    "Proofs/fast": ("Fast",),
+    "Proofs/common": ("Common",),
+    "Proofs/lean_vm": ("LeanVM", "LeanVMTests"),
+    "Proofs/elf": ("Elf", "RustcIngest"),
+    "Proofs/lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
+                            "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
+}
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
 CONFIG_FILE, MANIFEST_FILE = "lakefile.toml", "lake-manifest.json"
 TOOLCHAIN = re.compile(r"leanprover/lean4:v\d+\.\d+\.\d+(-rc\d+)?")
+
+
+def is_project(rel: list[str]) -> bool:
+    """Whether the directory at path `rel` from `FORMAL_DIR`, as a list of names, may hold a project."""
+    return (len(rel) == 1 and rel[0] not in GROUPS) or (len(rel) == 2 and rel[0] in GROUPS)
+
+
+def projects(formal: str) -> list[str]:
+    """Each project's path from `FORMAL_DIR`, `<P>` or `<G>/<P>`, with a `lakefile.toml`."""
+    found = glob.glob(os.path.join(formal, "*", CONFIG_FILE))
+    found += [p for g in GROUPS for p in glob.glob(os.path.join(formal, g, "*", CONFIG_FILE))]
+    keys = (os.path.relpath(os.path.dirname(p), formal).replace(os.sep, "/") for p in found)
+    return sorted(k for k in keys if is_project(k.split("/")))
+
+
+def modules(formal: str, project: str) -> set[str]:
+    """The project's modules: its `.lean` files outside `.lake`, named from `FORMAL_DIR` in `BASES`."""
+    top = os.path.join(formal, project)
+    named_from = formal if project in BASES else top
+    found = set()
+    for root, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if d != ".lake"]
+        for name in files:
+            if name.endswith(".lean") and name != "lakefile.lean":
+                rel = os.path.relpath(os.path.join(root, name[:-5]), named_from)
+                found.add(rel.replace(os.sep, "."))
+    return found
 
 
 def typed(value):
@@ -123,32 +191,6 @@ def typed(value):
     return (type(value).__name__, value)
 
 
-def statement_hits(doc: dict) -> list[str]:
-    """What the statement's lakefile has beyond its one library of its own sources."""
-    hits = []
-    if "require" in doc:
-        hits.append("the statement requires a package")
-    hits += [f"the statement's key `{k}`" for k in sorted(set(doc) - STATEMENT_KEYS - {"require"})]
-    libs = doc.get("lean_lib", [])
-    if not isinstance(libs, list) or len(libs) != 1 or not isinstance(libs[0], dict):
-        return hits + ["the statement has one library, `Statement`"]
-    lib = libs[0]
-    hits += [f"the statement's library key `{k}`" for k in sorted(set(lib) - STATEMENT_LIB_KEYS)]
-    if lib.get("name") != "Statement" or lib.get("srcDir") != "..":
-        hits.append("the statement's library is `Statement`, with `srcDir = \"..\"`")
-    globs = lib.get("globs", [])
-    if not isinstance(globs, list):
-        globs = [globs]
-    hits += [f"the statement's glob {g!r} is not a module of `Statement`" for g in globs
-             if not (isinstance(g, str) and GLOB.fullmatch(g))]
-    if doc.get("defaultTargets") != ["Statement"]:
-        hits.append("the statement's `defaultTargets` is `[\"Statement\"]`")
-    options = doc.get("leanOptions", {})
-    if typed(options) != typed(STATEMENT_OPTIONS):
-        hits.append(f"the statement's `leanOptions` are {options!r}, not {STATEMENT_OPTIONS!r}")
-    return hits
-
-
 def as_list(value) -> list:
     return value if isinstance(value, list) else [value]
 
@@ -158,18 +200,133 @@ def bare(name) -> str:
     return name[1:-1] if isinstance(name, str) and name.startswith("«") and name.endswith("»") else name
 
 
+def resolve(project: str, path, packages: dict[str, str]) -> str | None:
+    """The other project that `path`, written from `project`'s directory, names exactly, if any."""
+    if not isinstance(path, str):
+        return None
+    target = posixpath.normpath(posixpath.join(project, path))
+    if target == project or target not in packages or path != posixpath.relpath(target, project):
+        return None
+    return target
+
+
+def base_require_hits(project: str, doc: dict) -> list[str]:
+    """A requirement of a project of `BASE_PACKAGES` beyond its statement projects and its git packages."""
+    wanted = {BASES[b] for b in REQUIRES[project]}
+    allowed = BASE_PACKAGES[project]
+    return [f"`{project}` requires {r!r}, beyond {sorted(wanted)} and the git packages {list(allowed)}"
+            for r in as_list(doc.get("require", []))
+            if not (isinstance(r, dict) and (r.get("name") in wanted or (
+                r.get("name") in allowed and "git" in r and not {"path", "source", "copy"} & set(r))))]
+
+
+def single_hits(project: str, doc: dict) -> list[str]:
+    """What `Spec`'s or `Security`'s lakefile has beyond its one library of its own sources."""
+    hits = [f"`{project}`'s key `{k}`" for k in sorted(set(doc) - SINGLE_KEYS)]
+    libs = doc.get("lean_lib", [])
+    if not isinstance(libs, list) or len(libs) != 1 or not isinstance(libs[0], dict):
+        return hits + [f"`{project}` has one library, `{project}`"]
+    lib = libs[0]
+    hits += [f"`{project}`'s library key `{k}`" for k in sorted(set(lib) - SINGLE_LIB_KEYS)]
+    if lib.get("name") != project or lib.get("srcDir") != "..":
+        hits.append(f"`{project}`'s library is `{project}`, with `srcDir = \"..\"`")
+    glob_re = re.compile(re.escape(project) + r"(\.\w+)+(\.\+)?", re.ASCII)
+    hits += [f"`{project}`'s glob {g!r} is not a module of `{project}`" for g in as_list(lib.get("globs", []))
+             if not (isinstance(g, str) and glob_re.fullmatch(g))]
+    if doc.get("defaultTargets") != [project]:
+        hits.append(f"`{project}`'s `defaultTargets` is `[\"{project}\"]`")
+    options = doc.get("leanOptions", {})
+    if typed(options) != typed(BASE_OPTIONS):
+        hits.append(f"`{project}`'s `leanOptions` are {options!r}, not {BASE_OPTIONS!r}")
+    return hits
+
+
+def bridge_hits(doc: dict) -> list[str]:
+    """What `Bridge`'s lakefile has beyond its libraries of its own modules, `Bridge.*`, and their inputs."""
+    hits = [f"`Bridge`'s key `{k}`" for k in sorted(set(doc) - BRIDGE_KEYS)]
+    names = set()
+    for lib in as_list(doc.get("lean_lib", [])):
+        if not isinstance(lib, dict):
+            hits.append(f"a library {lib!r} is not a table")
+            continue
+        names.add(lib.get("name"))
+        hits += [f"`Bridge`'s library `{lib.get('name')}` has the key `{k}`"
+                 for k in sorted(set(lib) - BRIDGE_LIB_KEYS)]
+        if lib.get("srcDir") != "..":
+            hits.append(f"`Bridge`'s library `{lib.get('name')}` has no `srcDir = \"..\"`")
+        hits += [f"`Bridge`'s library `{lib.get('name')}` has the root {r!r}, not a module of `Bridge`"
+                 for r in as_list(lib.get("roots", lib.get("name")))
+                 if not (isinstance(r, str) and BRIDGE_ROOT.fullmatch(r))]
+        hits += [f"`Bridge`'s library `{lib.get('name')}` has the glob {g!r}, not a module of `Bridge`"
+                 for g in as_list(lib.get("globs", []))
+                 if not (isinstance(g, str) and BRIDGE_GLOB.fullmatch(g))]
+    hits += [f"`Bridge`'s default target {t!r} is none of its libraries"
+             for t in as_list(doc.get("defaultTargets", [])) if t not in names]
+    return hits
+
+
+def statement_require_hits(project: str, doc: dict) -> list[str]:
+    """The project requires the statement's projects exactly where `REQUIRES` says, each at its path."""
+    hits = []
+    wanted = REQUIRES.get(project, ())
+    requires = [r for r in as_list(doc.get("require", [])) if isinstance(r, dict)]
+    for base, name in BASES.items():
+        exact = {"name": name, "path": posixpath.relpath(base, project)}
+        pinned = [r for r in requires if r.get("name") == name]
+        if base not in wanted:
+            hits += [f"it requires `{name}`, which `{project}` does not" for _ in pinned]
+            continue
+        if not pinned:
+            hits.append(f"it does not require `{name}`")
+        hits += [f"it requires `{name}` as {r!r}, not {exact!r}" for r in pinned if r != exact]
+    return hits
+
+
+def matches(pattern: str, kind: str, module: str) -> bool:
+    """Whether a library's root (`kind = "root"`), glob or an executable's root (`"exe"`) names `module`."""
+    if kind == "root":
+        return module == pattern or module.startswith(pattern + ".")
+    if kind == "glob" and pattern.endswith((".+", ".*")):
+        stem = pattern[:-2]
+        return module.startswith(stem + ".") or (pattern.endswith(".*") and module == stem)
+    return module == pattern
+
+
+def shadow_hits(project: str, doc: dict, others: dict[str, set[str]]) -> list[str]:
+    """Each library root or glob and executable root that names a module of another project."""
+    named = []
+    for lib in as_list(doc.get("lean_lib", [])):
+        if isinstance(lib, dict):
+            named += [(lib.get("name"), "root", r) for r in as_list(lib.get("roots", lib.get("name")))]
+            named += [(lib.get("name"), "glob", g) for g in as_list(lib.get("globs", []))]
+    for exe in as_list(doc.get("lean_exe", [])):
+        if isinstance(exe, dict):
+            named.append((exe.get("name"), "exe", exe.get("root", exe.get("name"))))
+    hits = []
+    for target, kind, pattern in named:
+        if not isinstance(pattern, str):
+            continue
+        for q, mods in others.items():
+            hit = next((m for m in sorted(mods) if matches(pattern, kind, m)), None)
+            if q != project and hit is not None:
+                hits.append(f"`{target}`'s {kind} {pattern!r} names `{hit}`, a module of `{q}`")
+    return hits
+
+
 def module_hits(project: str, doc: dict) -> list[str]:
-    """Each library's roots and globs under the project's own prefixes; no executable's root under
-    `Statement` or another project's."""
+    """Each library's roots and globs under the project's own prefixes, none named `Spec`, `Security` or
+    `Bridge`; no executable's root under theirs or another proof project's."""
     own = PREFIXES.get(project)
     if own is None:
         return [f"`{project}` is not a known project: list its module prefixes in `PREFIXES`"]
-    others = {p for q, ps in PREFIXES.items() if q != project for p in ps} | {"Statement"}
+    others = {p for q, ps in PREFIXES.items() if q != project for p in ps} | set(BASES)
     hits = []
     for lib in as_list(doc.get("lean_lib", [])):
         if not isinstance(lib, dict):
             hits.append(f"a library {lib!r} is not a table")
             continue
+        if lib.get("name") in BASES:
+            hits.append(f"it declares a library `{lib['name']}`")
         for m in as_list(lib.get("roots", lib.get("name"))) + as_list(lib.get("globs", [])):
             name = re.sub(r"\.[+*]$", "", m) if isinstance(m, str) else m
             if not (isinstance(name, str) and MODULE.fullmatch(name) and name.split(".")[0] in own):
@@ -191,20 +348,20 @@ def pin_hits(r: dict) -> list[str]:
     return []
 
 
-def require_hits(project: str, doc: dict, siblings: dict[str, str]) -> list[str]:
-    """Every requirement by path is a sibling project under its package's name; none by git takes a
-    sibling's name, and each pins its commit."""
+def require_hits(project: str, doc: dict, packages: dict[str, str]) -> list[str]:
+    """Every requirement by path is another project, at its path from this one's directory, under its
+    package's name; none by git takes a project's package name, and each pins its commit."""
     hits = []
-    names = {n for n in siblings.values() if isinstance(n, str)}
+    names = {n for n in packages.values() if isinstance(n, str)}
     for r in as_list(doc.get("require", [])):
         if not isinstance(r, dict):
             hits.append(f"a requirement {r!r} is not a table")
         elif {"path", "source", "copy"} & set(r):
-            sib = r.get("path", "")[3:] if isinstance(r.get("path"), str) and r["path"].startswith("../") else None
-            if set(r) != {"name", "path"} or sib not in siblings or sib == project or r["name"] != siblings[sib]:
-                hits.append(f"it requires {r!r}, not exactly a sibling `{{ name = N, path = \"../P\" }}`")
+            target = resolve(project, r.get("path"), packages)
+            if set(r) != {"name", "path"} or target is None or r["name"] != packages[target]:
+                hits.append(f"it requires {r!r}, not exactly another project `{{ name = N, path = P }}`")
         elif bare(r.get("name")) in names or str(r.get("name", "")).strip() in names:
-            hits.append(f"it requires {r!r} under a sibling's name, not by path")
+            hits.append(f"it requires {r!r} under a project's name, not by path")
         else:
             hits += pin_hits(r)
     return hits
@@ -236,27 +393,10 @@ def package_hits(formal: str, project: str, doc: dict) -> list[str]:
     return hits
 
 
-def proof_project_hits(project: str, doc: dict) -> list[str]:
-    """A proof project builds against the statement in `../Statement` and declares no library `Statement`."""
-    hits = []
-    requires = as_list(doc.get("require", []))
-    pinned = [r for r in requires if isinstance(r, dict) and r.get("name") == "statement"]
-    exact = {"name": "statement", "path": "../Statement"}
-    if project in PROOF_PROJECTS and not pinned:
-        hits.append("it does not require `statement`")
-    hits += [f"it requires `statement` as {r!r}, not {exact!r}" for r in pinned if r != exact]
-    hits += [f"it requires {r!r} from `../Statement` under another name" for r in requires
-             if isinstance(r, dict) and r.get("name") != "statement"
-             and os.path.normpath(str(r.get("path", ""))) == "../Statement"]
-    libs = as_list(doc.get("lean_lib", []))
-    hits += ["it declares a library `Statement`" for lib in libs
-             if isinstance(lib, dict) and lib.get("name") == "Statement"]
-    return hits
-
-
-def manifest_hits(formal: str, project: str, doc: dict, siblings: dict[str, str]) -> list[str]:
-    """The manifest Lake materializes the project's dependencies from: every path entry a sibling project
-    with its default files, the statement's in each proof project."""
+def manifest_hits(formal: str, project: str, doc: dict, packages: dict[str, str]) -> list[str]:
+    """The manifest Lake materializes the project's dependencies from: every path entry another project
+    with its default files, the statement's projects where `REQUIRES` names them, and in a project of
+    `BASE_PACKAGES` nothing beyond them and its git packages."""
     hits = []
     overrides = os.path.join(formal, project, ".lake", "package-overrides.json")
     if os.path.exists(overrides):
@@ -274,7 +414,8 @@ def manifest_hits(formal: str, project: str, doc: dict, siblings: dict[str, str]
     if manifest.get("packagesDir", ".lake/packages") != ".lake/packages":
         hits.append(f"{path}: `packagesDir` is {manifest['packagesDir']!r}, not \".lake/packages\"")
     by_name = {}
-    names = {n for n in siblings.values() if isinstance(n, str)}
+    names = {n for n in packages.values() if isinstance(n, str)}
+    wanted = REQUIRES.get(project, ())
     for e in manifest.get("packages", []):
         if not isinstance(e, dict):
             hits.append(f"{path}: an entry {e!r} is not an object")
@@ -285,42 +426,47 @@ def manifest_hits(formal: str, project: str, doc: dict, siblings: dict[str, str]
         by_name[name] = e
         if e.get("type") == "path":
             d = e.get("dir")
-            sib = d[3:] if isinstance(d, str) and d.startswith("../") else None
-            if sib not in siblings or sib == project or name != siblings[sib]:
-                hits.append(f"{path}: the entry `{e.get('name')}` at {d!r} is not a sibling project under its name")
+            target = resolve(project, d, packages)
+            if target is None or name != packages[target]:
+                hits.append(f"{path}: the entry `{e.get('name')}` at {d!r} is not another project under its name")
             if e.get("configFile") != CONFIG_FILE or e.get("manifestFile") != MANIFEST_FILE or e.get("copy", False):
                 hits.append(f"{path}: the entry `{e.get('name')}` reads {e.get('configFile')!r} and "
                             f"{e.get('manifestFile')!r}{' copied' if e.get('copy') else ''}, not "
                             f"{CONFIG_FILE!r} and {MANIFEST_FILE!r} in place")
         elif name in names or str(e.get("name", "")).strip() in names:
-            hits.append(f"{path}: the entry `{e.get('name')}` takes a sibling's name, not by path")
-    if project in PROOF_PROJECTS:
-        e = by_name.get("statement")
-        if e is None or e.get("type") != "path" or e.get("dir") != "../Statement":
-            hits.append(f"{path}: no entry `statement` at \"../Statement\"")
+            hits.append(f"{path}: the entry `{e.get('name')}` takes a project's name, not by path")
+        if project in BASE_PACKAGES and name not in {BASES[b] for b in wanted} and not (
+                e.get("type") == "git" and (name in BASE_PACKAGES[project]
+                                            or (BASE_PACKAGES[project] and e.get("inherited") is True))):
+            hits.append(f"{path}: `{project}` lists `{e.get('name')}`, beyond its requirements")
+    for base, name in BASES.items():
+        e, d = by_name.get(name), posixpath.relpath(base, project)
+        if base in wanted and (e is None or e.get("type") != "path" or e.get("dir") != d):
+            hits.append(f"{path}: no entry `{name}` at {d!r}")
+        elif base not in wanted and e is not None and e.get("inherited") is not True:
+            hits.append(f"{path}: an entry `{name}`, which `{project}` does not require")
     return hits
 
 
 def lakefile_hits(formal: str) -> list[str]:
-    """A Lean lakefile anywhere but the root, and a TOML one deeper than a project's."""
+    """A Lean lakefile anywhere but the root, and a TOML one anywhere but a project's."""
     hits = []
     for root, dirs, files in os.walk(formal):
         dirs[:] = sorted(d for d in dirs if d != ".lake")
-        depth = os.path.relpath(root, formal).count(os.sep) + 1 if root != formal else 0
+        rel = os.path.relpath(root, formal).replace(os.sep, "/").split("/") if root != formal else []
         for name in sorted(files):
             path = os.path.join(root, name)
-            if name == "lakefile.lean" and depth > 0:
+            if name == "lakefile.lean" and rel:
                 hits.append(f"{path}: a project's lakefile is TOML, not Lean")
-            elif name == CONFIG_FILE and depth != 1:
-                hits.append(f"{path}: a lakefile outside `FORMAL_DIR/<project>/`")
+            elif name == CONFIG_FILE and not is_project(rel):
+                hits.append(f"{path}: a lakefile outside `FORMAL_DIR/<project>/` and `FORMAL_DIR/<group>/<project>/`")
     return hits
 
 
 def toolchain_hits(formal: str) -> list[str]:
     """Every project's `lean-toolchain` is the root's, an official release."""
     paths = [os.path.join(formal, "lean-toolchain")]
-    projects = sorted(os.path.dirname(p) for p in glob.glob(os.path.join(formal, "*", "lakefile.toml")))
-    paths += [os.path.join(p, "lean-toolchain") for p in projects]
+    paths += [os.path.join(formal, p, "lean-toolchain") for p in projects(formal)]
     hits, first = [], None
     for path in paths:
         if not os.path.isfile(path):
@@ -348,33 +494,35 @@ def scan(formal: str) -> list[str]:
                     hits.append(f"{root}:{k}: {line.strip()}")
     hits += lakefile_hits(formal)
     docs = {}
-    for path in sorted(glob.glob(os.path.join(formal, "*", CONFIG_FILE))):
+    for project in projects(formal):
+        path = os.path.join(formal, project, CONFIG_FILE)
         with open(path, "rb") as f:
             try:
-                docs[os.path.basename(os.path.dirname(path))] = tomllib.load(f)
+                docs[project] = tomllib.load(f)
             except tomllib.TOMLDecodeError as e:
                 hits.append(f"{path}: not TOML: {e}")
-    siblings = {p: d.get("name") for p, d in docs.items()}
+    packages = {p: d.get("name") for p, d in docs.items()}
+    mods = {p: modules(formal, p) for p in docs}
     for project, doc in docs.items():
         path = os.path.join(formal, project, CONFIG_FILE)
         found = []
         walk(doc, "", found)
-        hits += [f"{path}: {h}" for h in found]
-        if project == "Statement":
-            hits += [f"{path}: {h}" for h in statement_hits(doc)]
+        if project in BASE_PACKAGES:
+            found += base_require_hits(project, doc)
+        if project in BASES:
+            found += single_hits(project, doc) if project in SINGLE else bridge_hits(doc)
         else:
-            hits += [f"{path}: {h}" for h in proof_project_hits(project, doc) + module_hits(project, doc)]
-        hits += [f"{path}: {h}" for h in require_hits(project, doc, siblings)]
+            found += module_hits(project, doc)
+        found += shadow_hits(project, doc, mods)
+        found += statement_require_hits(project, doc) + require_hits(project, doc, packages)
+        hits += [f"{path}: {h}" for h in found]
         hits += package_hits(formal, project, doc)
-        hits += manifest_hits(formal, project, doc, siblings)
-    if os.path.exists(os.path.join(formal, "Statement.lean")):
-        hits.append(f"{os.path.join(formal, 'Statement.lean')}: the statement's library builds it as `Statement`")
+        hits += manifest_hits(formal, project, doc, packages)
+    for base in BASES:
+        path = os.path.join(formal, f"{base}.lean")
+        if os.path.exists(path):
+            hits.append(f"{path}: a root or glob `{base}` builds it as the module `{base}`")
     hits += toolchain_hits(formal)
-    manifest = os.path.join(formal, "Statement", "lake-manifest.json")
-    if os.path.exists(manifest):
-        with open(manifest, encoding="utf-8") as f:
-            if json.load(f).get("packages"):
-                hits.append(f"{manifest}: the statement has a package")
     return hits
 
 

@@ -56,6 +56,19 @@ leanVM is designed for security:
 
 **leanVM is not (yet) production ready.**
 
+### formal verification (WIP)
+
+| folder                           |         lines¹ | what                                                                                |
+| -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
+| [`Spec/`](/formal/Spec/)         |          4,383 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
+| [`Security/`](/formal/Security/) |            526 | proves the security of the aggregation²                                             |
+| [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec                           |
+| [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
+
+¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
+
+² assuming [Fiat-Shamir](https://en.wikipedia.org/wiki/Fiat%E2%80%93Shamir_transformation) and recursion heuristics.
+
 ## two provers
 
 In the short term, we provide two Rust implementations of the prover, `stable` (for readability and safety) and `experimental` (includes the latest optimizations). There will eventually be a single prover in this repo.
@@ -64,15 +77,15 @@ In the short term, we provide two Rust implementations of the prover, `stable` (
 
 Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
-| language | package |
-| --- | --- |
-| Python | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI |
-| Node.js | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm |
-| Java | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central |
-| .NET | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet |
-| Go | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go) |
-| Zig | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
-| Nim | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z` |
+| language | package                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python   | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI                                                                                      |
+| Node.js  | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm                                                                 |
+| Java     | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central                         |
+| .NET     | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet                                                                                           |
+| Go       | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go)                                                                                               |
+| Zig      | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
+| Nim      | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z`                                                                                 |
 
 Install commands and supported platforms are in [`bindings/README.md`](bindings/README.md). Rust code uses `lean_vm` directly.
 
@@ -82,7 +95,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-Specification: [lean-xmss](https://github.com/ethereum/lean-xmss).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`58a2b86`](https://github.com/ethereum/lean-xmss/tree/58a2b86475946f5d0bce7545176193f5cce332e5).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -100,7 +113,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`27c690a`](https://github.com/ethereum/lean-sphincs/tree/27c690a43fef4df2077002ab50bbbd0fd5c79f49).
 
 ```bash
 cargo leanvm-bench --prover experimental aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
@@ -192,5 +205,4 @@ Fibonacci (in the exponent, i.e. modulo 2^64 - 1), N = 2,000,000
 ## FV Credits:
 
 - [leanerVM](https://github.com/Verified-zkEVM/leanerVM) by [Nicolas Schleicher](https://github.com/scaraven) and others
-- [leanDA FV](https://ethresear.ch/t/formally-verified-security-for-pq-das-leanda/25746) by [Benedikt Wagner](https://github.com/b-wagn)
 - [VCVio](https://github.com/Verified-zkEVM/VCVio), [ArkLib](https://github.com/Verified-zkEVM/ArkLib), [CompPoly](https://github.com/Verified-zkEVM/CompPoly), (Verified zk(E)VM) [Clean](https://github.com/Verified-zkEVM/clean) (zksecurity)
