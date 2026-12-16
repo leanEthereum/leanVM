@@ -34,7 +34,7 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 variable (shape : Shape)
 
 /-- Level `0` of a shape. -/
-abbrev level₀ : Level := (pcsCodes shape 0).level
+noncomputable abbrev level₀ : Level := (pcsCodes shape 0).level
 
 /-- **The static condition of a history**: it holds a root history, and whenever its root history
 is that of the word `W₀`, a commitment, a claim and the out-of-domain points `o₀`, `o₁`, some
@@ -55,7 +55,7 @@ theorem staticG_append (h l : List Ev) (hs : StaticG shape h) : StaticG shape (h
 /-- A scalar, the history recorded. -/
 noncomputable def readTrack {εmax : ENNReal} (I : List Ev → Prop) :
     Spec readScalar I (fun x h ↦ ∃ h', I h' ∧ h = h' ++ [Ev.read x]) εmax 0 0 :=
-  Spec.readE (fun h₀ x hI ↦ ⟨h₀, hI, rfl⟩) zero_le
+  Spec.readE (fun h₀ _ hI ↦ ⟨h₀, hI, rfl⟩) zero_le
 
 /-- `n` scalars, the history recorded. -/
 noncomputable def readNTrack {εmax : ENNReal} (I : List Ev → Prop) :
@@ -95,7 +95,13 @@ theorem levels_eq (hv : shape.Valid) :
   have h := length_pos hv
   cases hl : pcsLevels shape with
   | nil => simp [hl] at h
-  | cons a l => simp [pcsCodes, hl]
+  | cons a l =>
+    have e : level₀ shape = a := by
+      show (pcsLevels shape).getD 0 junkLevel = a
+      rw [hl]
+      rfl
+    rw [e]
+    rfl
 
 theorem head_logDomain (hv : shape.Valid) :
     ((pcsLevels shape).head?.map (·.logDomain)).getD 0 = (level₀ shape).logDomain := by
