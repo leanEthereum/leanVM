@@ -96,11 +96,6 @@ roots = []
 globs = ["NativeRustcProverX64.Transcript.Code.+"]
 needs = ["@/rustcX64TranscriptInputs", "@/rustcX64TranscriptAligns"]
 
-# The lemmas with no proof, each a field of a structure the root theorems assume: gone when the last one is proved.
-[[lean_lib]]
-name = "ProverAsmTodo"
-globs = ["ProverAsmTodo.+"]
-
 # Printers of the ingested entry points, which `rustc/ingest/faithful.sh` assembles and compares with rustc's.
 [[lean_exe]]
 name = "print-transcript-code-arm"
