@@ -7,6 +7,7 @@ public import NativeRustcArm.Mem.Memcpy
 public import NativeRustcArm.Rodata
 
 public import NativeRustcProverArm.Transcript.Proof.Frame
+public import NativeRustcProverArm.Transcript.Proof.Common
 public import NativeRustcProverArm.Transcript.Proof.Rodata
 public import NativeRustcProverArm.Transcript.Proof.NewInv
 
@@ -33,10 +34,6 @@ open ProverAsm.Statement.Transcript ProverAsm.Statement.Transcript.Arm
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
 public section
-
-/-- A digest is 32 bytes. -/
-private theorem length_digestBytes (d : Digest256) : (digestBytes d).length = digestSize := by
-  simp [digestBytes, List.length_flatMap, length_wordBytes]
 
 variable [Host]
 
@@ -386,10 +383,7 @@ theorem new_spec {k : Nat} (hp : Placed New.code k)
 /-- The entry state of a call meets `transcript_new`'s precondition. -/
 private theorem newPre_of_hyps {iv publicInput : Digest256} {m : MachineData}
     (h : NewHyps iv publicInput m) : NewPre m := by
-  have hrc : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq]
-    decide +kernel
+  have hrc : roundConstsSize = 192 := roundConstsSize_eq
   have hmap {a : BitVec 64} {d : Digest256} (hb : BytesAt m.dmem a (digestBytes d)) :
       Mapped m.dmem a digestSize := fun i hi => by
     rw [hb i (by rw [length_digestBytes]; exact hi)]

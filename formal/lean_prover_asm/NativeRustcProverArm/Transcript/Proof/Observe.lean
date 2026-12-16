@@ -3,6 +3,7 @@ module
 public import NativeRustcArm.Code.Common.KeccakF.Names
 public import NativeRustcArm.KeccakF.Spec
 public import NativeRustcProverArm.Transcript.Proof.Frame
+public import NativeRustcProverArm.Transcript.Proof.Common
 public import NativeRustcProverArm.Transcript.Proof.ObserveInv
 
 /-!
@@ -27,24 +28,6 @@ open NativeRustc NativeRustc.Keccak NativeRustcArm NativeRustcArm.Sym NativeRust
 open LeanVM.Protocol.KeccakHash ProverAsm.Statement.Transcript ProverAsm.Statement.Transcript.Arm
 
 public section
-
-/-- The value Kraken loads from a word's bytes. -/
-private theorem ofBytes_wordBytes (w : UInt64) :
-    BitVec.ofInt 64 (Int.ofBytes (wordBytes w)) = w.toBitVec := by
-  rw [← ofInt_ofBytes_byteOf w.toBitVec, ← wordBytes_ofBitVec]
-
-/-- A byte of a word's bytes. -/
-private theorem getD_wordBytes (w : UInt64) {t : Nat} (ht : t < 8) :
-    (wordBytes w).getD t 0 = byteOf w.toBitVec t := by
-  rw [show wordBytes w = (List.range 8).map (byteOf w.toBitVec) from wordBytes_ofBitVec w.toBitVec]
-  simp [List.getD_eq_getElem?_getD, ht]
-
-/-- The environment's word at `off` in a region based at `a`, when its bytes are `w`'s. -/
-private theorem load_word (env : Env) {r off N : Nat} {a : BitVec 64} {w : UInt64} (hb : env.base r = a)
-    (hN : off + 8 ≤ N) (hmap : Mapped env.mem0 a N)
-    (h : ((bytesOf env.mem0 a N).drop off).take 8 = wordBytes w) :
-    env.load r off 8 = w.toBitVec := by
-  rw [load_eq_bytesOf env hb hN hmap, h, ofBytes_wordBytes]
 
 /-- A byte of two lists. -/
 private theorem getD_append (l l' : List UInt8) (i : Nat) :
@@ -117,8 +100,8 @@ theorem tail_spec (hp : Placed code k) {m0 m : MachineData} (hpre : ObservePre m
   -- The state's bytes.
   have hcnt : (Env.ofMachine m [(spAt m0 - 48#64, 48), (fsAt m0, 240)]).load 1 232 8 =
       BitVec.ofNat 64 c :=
-    load_word _ hbS (N := 240) (by decide) hmapS (w := c.toUInt64) (by
-      rw [Env.ofMachine_mem0, show bytesOf m.dmem (fsAt m0) 240 = H from ht.bytes,
+    load_word hbS (N := 240) (by decide) hmapS (w := c.toUInt64) (by
+      rw [bytesOf_add _ _ (n := 240) (by decide), Env.ofMachine_mem0, show bytesOf m.dmem (fsAt m0) 240 = H from ht.bytes,
         List.take_of_length_le (by rw [List.length_drop, hlenH]), ht.count])
   have hsrc : (scalarOf m0 ++ wordBytes 1).length = 32 := by
     rw [List.length_append, hlenX, length_wordBytes]
@@ -206,7 +189,8 @@ theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : ObservePre m
   have hwf := wf_entry hpre
   have hbS : (entryEnv m0).base 1 = fsAt m0 := Env.base_ofMachine m0 _ _ rfl
   have hldn : (entryEnv m0).load 1 232 8 = BitVec.ofNat 64 (countOf (stateOf m0 m0)) :=
-    load_word _ hbS (N := 240) (by decide) hpre.2.2.2.1 (w := (countOf (stateOf m0 m0)).toUInt64) (by
+    load_word hbS (N := 240) (by decide) hpre.2.2.2.1 (w := (countOf (stateOf m0 m0)).toUInt64) (by
+      rw [bytesOf_add _ _ (n := 240) (by decide)]
       show ((stateOf m0 m0).drop 232).take 8 = _
       rw [List.take_of_length_le (by rw [List.length_drop, stateOf, length_bytesOf]), hcount])
   refine exec_then (hb4 hp) run_b4 hwf hm fun st hm' hpc => ?_
@@ -268,10 +252,7 @@ theorem full_spec (hp : Placed code k)
         hsb]
       exact hfr.kept _ (hpre.1.2.2 i (by show i < 240; omega))
     · have hrc := hpre.2.1.1 i hi
-      have hrcl : rcBytes.length = 192 := by
-        rw [rcBytes, List.length_flatMap]
-        simp only [length_wordBytes]
-        rfl
+      have hrcl : rcBytes.length = 192 := length_rcBytes
       rw [hrcl] at hi
       rw [hfr.same _ (by
         rw [frame_iff g, toNat_add_ofNat' (by have := g.r; omega)]
@@ -409,11 +390,12 @@ theorem bytes_spec (hp : Placed code k)
   obtain ⟨sponge, hSB, hground⟩ := hpre.2.2.1
   obtain ⟨hlen0, htag, hle, hcount⟩ := ready_of_stateBytes (H := stateOf m0 m0) hSB hground
   have hld0 : (entryEnv m0).load 1 0 8 = 0#64 :=
-    load_word _ hbS (N := 240) (by decide) hpre.2.2.2.1 (w := 0) (by
-      rw [List.drop_zero]
+    load_word hbS (N := 240) (by decide) hpre.2.2.2.1 (w := 0) (by
+      rw [bytesOf_add _ _ (n := 240) (by decide), List.drop_zero]
       exact htag)
   have hldn : (entryEnv m0).load 1 232 8 = BitVec.ofNat 64 (countOf (stateOf m0 m0)) :=
-    load_word _ hbS (N := 240) (by decide) hpre.2.2.2.1 (w := (countOf (stateOf m0 m0)).toUInt64) (by
+    load_word hbS (N := 240) (by decide) hpre.2.2.2.1 (w := (countOf (stateOf m0 m0)).toUInt64) (by
+      rw [bytesOf_add _ _ (n := 240) (by decide)]
       show ((stateOf m0 m0).drop 232).take 8 = _
       rw [List.take_of_length_le (by rw [List.length_drop, hlen0]), hcount])
   -- The prologue: the tag of `ground` is `0`.
@@ -481,22 +463,13 @@ theorem observe_spec {k : Nat} (hp : Placed Observe.code k)
 
 end
 
-/-- A buffer that holds bytes is data memory. -/
-private theorem mapped_of_bytesAt {d : DataMem} {a : BitVec 64} {bs : List UInt8}
-    (h : BytesAt d a bs) : Mapped d a bs.length := fun i hi => by
-  rw [h i hi]
-  rfl
-
 /-- The hypotheses of the end statements give `transcript_observe`'s precondition. -/
 private theorem observePre_of_hyps [Host] {sponge : Sponge} {x : E} {m : MachineData}
     (h : ObserveHyps sponge x m) : ObservePre m := by
   obtain ⟨bytes, hSB, hat⟩ := h.holds
   have hlen := NativeProver.Transcript.length_stateBytes hSB
   have hx : x.toBytes.length = 24 := NativeProver.Transcript.length_toBytes x
-  have hrc : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq]
-    decide +kernel
+  have hrc : roundConstsSize = 192 := roundConstsSize_eq
   refine ⟨h.call.stackOk, rcAt_of_callHyps h.call, ⟨sponge, ?_, h.noGround⟩, h.state.1, h.state.2.1,
     hx ▸ mapped_of_bytesAt h.scalar.1, hx ▸ h.scalar.2.1, h.apart, h.state.2.2.1,
     hx ▸ h.scalar.2.2, hrc ▸ h.state.2.2.2⟩

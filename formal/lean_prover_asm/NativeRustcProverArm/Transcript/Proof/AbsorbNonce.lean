@@ -33,6 +33,7 @@ namespace AbsorbNonce
 
 open NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcArm.Sym NativeRustcArm.Hasher
 open NativeRustcArm.Hasher.Update (toNat_sub_ofNat)
+open NativeRustcArm.KeccakF (byteOf_toBitVec)
 
 public section
 
@@ -129,10 +130,7 @@ theorem keccak_then
     · rw [show st.data.regs.SP.toBitVec - BitVec.ofNat 64 192 = stackBelow st.data 192 from rfl,
         hsb]
       exact hfr.kept _ (hpre.1.2.2 i (by show i < 224; omega))
-    · have hrcl : rcBytes.length = 192 := by
-        rw [rcBytes, List.length_flatMap]
-        simp only [length_wordBytes]
-        rfl
+    · have hrcl : rcBytes.length = 192 := length_rcBytes
       rw [hrcl] at hi
       rw [rc_same g hpro hfr hi]
       exact hpre.2.1.1 i (by rw [hrcl]; exact hi)
@@ -513,7 +511,7 @@ theorem finish_spec (hp : Placed code k)
     refine ext_getD (by rw [length_bytesOf, length_wordBytes]) fun i hi => ?_
     rw [length_bytesOf] at hi
     rw [getD_bytesOf _ _ hi, add_ofNat_add, hm'.mem 1 (fsAt m0) 240 rfl (232 + i) (by omega),
-      getD_wordBytes _ hi, ← byteOf_toBitVec _ hi]
+      getD_wordBytes _ hi]
     unfold memByte
     rw [hcount i hi]
     rfl
@@ -523,7 +521,7 @@ theorem finish_spec (hp : Placed code k)
     have hsplit : bytesOf st.data.dmem (fsAt m0) 240 = bytesOf st.data.dmem (fsAt m0) 32 ++
         bytesOf st.data.dmem (fsAt m0 + BitVec.ofNat 64 32) 200 ++
         bytesOf st.data.dmem (fsAt m0 + BitVec.ofNat 64 232) 8 :=
-      (bytesOf_split _ _ (32 + 200) 8).trans (congrArg (· ++ _) (bytesOf_split _ _ 32 200))
+      (bytesOf_append _ _ (32 + 200) 8).trans (congrArg (· ++ _) (bytesOf_append _ _ 32 200))
     rw [hsplit, hG, rate_zeroed hm' (r := 1) rfl hrate hl7, hC, groundBytes_some]
   have hs224 : (stackBelow m0 absorbNonceStackSize).toNat = (spAt m0).toNat - 224 :=
     toNat_sub_ofNat (by show 224 ≤ (spAt m0).toNat; omega)
@@ -605,10 +603,7 @@ private theorem absorb_nonce_runs {kAbsorbNonce kKeccakF : Nat}
   have hbytes : bytesOf m.dmem m.regs.X0.toBitVec 240 = bytes := by
     have := bytesOf_of_bytesAt hat
     rwa [length_stateBytes hb] at this
-  have hrc : roundConstsSize = 192 := by
-    show rcTable.length = 192
-    rw [rcTable_eq]
-    decide +kernel
+  have hrc : roundConstsSize = 192 := roundConstsSize_eq
   refine returns_of_spec (absorb_nonce_spec hAbsorbNonce (keccakF_spec hKeccakF))
     ⟨hyps.call.stackOk, rcAt_of_callHyps hyps.call, ⟨sponge, hbytes ▸ hb, hyps.noGround⟩,
       hyps.state.1, hyps.state.2.1, hyps.state.2.2.1, hrc ▸ hyps.state.2.2.2⟩

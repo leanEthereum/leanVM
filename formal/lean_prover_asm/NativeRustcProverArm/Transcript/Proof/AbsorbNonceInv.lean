@@ -1,8 +1,10 @@
 module
 
 public import NativeRustcArm.Hasher.UpdateGeom
+public import NativeRustcArm.KeccakF.Bytes
 public import NativeProver.Transcript.Bytes
 public import NativeRustcProverArm.Transcript.Proof.Frame
+public import NativeRustcProverArm.Transcript.Proof.Common
 public import NativeRustcProverArm.Transcript.Proof.AbsorbNonceExec
 
 /-!
@@ -16,8 +18,8 @@ From the entry state `m0` (state at `fsAt m0`, SP `spAt m0`) and a state `m1` af
 (`Pro`: X19, X20, X29 and X30 in the frame): what every later state keeps (`Fr`: the state's
 address in X19, the nonce in X20, SP, X21 to X28, memory as `m1`'s but in the state and
 `keccak_f`'s stack (`Chg`), every mapped byte), and the state at `.LAbsorbNonce_4` with `k`
-scalars waiting in the lanes `A` (`Mid`). The addresses as numbers (`Geo`, `geo_of`), the words
-and lanes a load reads (`load_word`, `bytesOf_lane`), the bytes of a zeroed rate (`rate_zeroed`),
+scalars waiting in the lanes `A` (`Mid`). The addresses as numbers (`Geo`, `geo_of`), the lanes
+a load reads (`bytesOf_lane`), the bytes of a zeroed rate (`rate_zeroed`),
 the blocks' places and labels (`hb<k>`, `lbl_*`).
 -/
 
@@ -55,6 +57,7 @@ namespace AbsorbNonce
 
 open NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcArm.Sym NativeRustcArm.Hasher
 open NativeRustcArm.Hasher.Update (toNat_sub_ofNat stackBelow_toNat)
+open NativeRustcArm.KeccakF (byteOf_toBitVec)
 open NativeProver.Transcript
 
 @[expose] public section
@@ -145,14 +148,6 @@ theorem frame_iff [Labels] {m0 : MachineData} (g : Geo m0) (p : BitVec 64) :
   have := g.s
   omega
 
-/-- Byte `i` of the frame, among the stack's bytes. -/
-theorem stack_frame {s : BitVec 64} {i : Nat} :
-    s - BitVec.ofNat 64 224 + BitVec.ofNat 64 (192 + i) = s - 32#64 + BitVec.ofNat 64 i := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
-  have := s.isLt
-  omega
-
 /-- `keccak_f`'s stack, below the frame. -/
 theorem sp_sub_sub (s : BitVec 64) : s - 32#64 - BitVec.ofNat 64 192 = s - 224#64 := by
   rw [BitVec.sub_sub]
@@ -181,28 +176,7 @@ theorem Fr.update {m0 m1 m m' : MachineData} (hf : Fr m0 m1 m)
   same p hp := by rw [hs p hp]; exact hf.same p hp
   kept p hp := hk p (hf.kept p hp)
 
-/-! ## Words and lanes in memory -/
-
-/-- Byte `t` of a word. -/
-theorem byteOf_toBitVec (w : UInt64) {t : Nat} (ht : t < 8) :
-    byteOf w.toBitVec t = (w >>> (8 * t).toUInt64).toUInt8 := by
-  have h := congrArg (·.getD t 0) (wordBytes_ofBitVec w.toBitVec)
-  simpa [wordBytes, List.getD_eq_getElem?_getD, ht] using h.symm
-
-/-- Byte `t` of a word's bytes. -/
-theorem getD_wordBytes (w : UInt64) {t : Nat} (ht : t < 8) :
-    (wordBytes w).getD t 0 = (w >>> (8 * t).toUInt64).toUInt8 := by
-  simp [wordBytes, List.getD_eq_getElem?_getD, ht]
-
-/-- The word a load reads where memory holds a word's bytes. -/
-theorem load_word {env : Env} {r off N : Nat} {a : BitVec 64} (hb : env.base r = a)
-    (hN : off + 8 ≤ N) (hmap : Mapped env.mem0 a N) {w : UInt64}
-    (hw : bytesOf env.mem0 (a + BitVec.ofNat 64 off) 8 = wordBytes w) :
-    env.load r off 8 = w.toBitVec := by
-  have h := lane_ofBytes (length_wordBytes w)
-  rw [littleEndianLane_wordBytes] at h
-  rw [load_eq_bytesOf env hb hN hmap, ← bytesOf_add _ _ hN, hw]
-  exact (congrArg UInt64.toBitVec h).symm
+/-! ## Lanes in memory -/
 
 /-- **A lane in memory**: the 8 bytes at `8 i` of lanes' bytes are lane `i`'s. -/
 theorem bytesOf_lane {d : DataMem} {a : BitVec 64} {A : KeccakState}
@@ -214,17 +188,8 @@ theorem bytesOf_lane {d : DataMem} {a : BitVec 64} {A : KeccakState}
     simp only [List.length_take, List.length_drop, Keccak.length_stateBytes] at hj
     omega
   rw [Native.Keccak.Proof.getD_take, ite_pos' hj8, Native.Keccak.Proof.getD_drop,
-    getD_stateBytes, getD_wordBytes _ hj8, show (8 * i + j) / 8 = i by omega,
+    getD_stateBytes, getD_wordBytes _ hj8, byteOf_toBitVec _ hj8, show (8 * i + j) / 8 = i by omega,
     show (8 * i + j) % 8 = j by omega]
-
-/-- The bytes from `a` are those of a prefix, then the rest. -/
-theorem bytesOf_split (d : DataMem) (a : BitVec 64) (n t : Nat) :
-    bytesOf d a (n + t) = bytesOf d a n ++ bytesOf d (a + BitVec.ofNat 64 n) t := by
-  simp only [NativeRustcArm.bytesOf, List.range_add, List.map_append, List.map_map]
-  congr 1
-  apply List.map_congr_left
-  intro i _
-  simp only [Function.comp_apply, add_ofNat_add]
 
 /-- **A zeroed rate**: where a block's writes into the lanes are zeros over the rate, the lanes
 are the earlier ones with their rate zeroed. -/
