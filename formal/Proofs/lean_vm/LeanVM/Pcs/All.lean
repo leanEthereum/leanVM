@@ -66,6 +66,7 @@ public import LeanVM.Pcs.Weights.Prover
 public import LeanVM.Pcs.Weights.State
 public import LeanVM.Pcs.Zk.Coins
 public import LeanVM.Pcs.Zk.Driver
+public import LeanVM.Pcs.Zk.Hybrids
 public import LeanVM.Pcs.Zk.Iop
 public import LeanVM.Pcs.Zk.Linear
 public import LeanVM.Pcs.Zk.Mask
@@ -73,7 +74,19 @@ public import LeanVM.Pcs.Zk.Seeds
 public import LeanVM.Pcs.Zk.Shift.Absorb
 public import LeanVM.Pcs.Zk.Shift.Level
 public import LeanVM.Pcs.Zk.Shift.Tables
+public import LeanVM.Pcs.Zk.Simulator
+public import LeanVM.Pcs.Zk.Steps.CoinsCommute
+public import LeanVM.Pcs.Zk.Steps.FixedAnswer
+public import LeanVM.Pcs.Zk.Steps.Follows
+public import LeanVM.Pcs.Zk.Steps.History
+public import LeanVM.Pcs.Zk.Steps.HistoryWhir
+public import LeanVM.Pcs.Zk.Steps.Padding
+public import LeanVM.Pcs.Zk.Steps.Shift
+public import LeanVM.Pcs.Zk.Steps.WordsUntilBad
 public import LeanVM.Pcs.Zk.Transfer
 public import LeanVM.Pcs.Zk.WithHash
 
 /-! Every leanPCS proof module, imported together so that two of them cannot declare one name. -/
+
+-- Pending, as they depend on the `sorry`s of `Zk/Steps/Open.lean`: `LeanVM.Pcs.Zk.Steps.Open`,
+-- `LeanVM.Pcs.Zk.Steps.Close`, `LeanVM.Pcs.Zk.Main`.
