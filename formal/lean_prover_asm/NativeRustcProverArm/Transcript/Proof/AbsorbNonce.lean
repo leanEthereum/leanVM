@@ -590,7 +590,8 @@ private theorem absorb_nonce_runs {kAbsorbNonce kKeccakF : Nat}
       hyps.state.1, hyps.state.2.1, hyps.state.2.2.1, hrc ▸ hyps.state.2.2.2⟩
     fun m' ⟨hst, hsame, hsaved⟩ => ⟨⟨_, ?_, bytesAt_bytesOf fun i hi =>
       hsaved.2.2 _ (hyps.state.1 i hi)⟩, hsame, hsaved⟩
-  rw [← hyps.nonce]
+  have hnonce : m.regs.X1 = nonce := hyps.nonce
+  rw [← hnonce]
   exact hst sponge (hbytes ▸ hb) hyps.noGround
 
 end
