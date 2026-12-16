@@ -25,9 +25,10 @@ and proves what the specification needs of them.
   (`laneTable_bitsL`).
 * `weightTable level W`: the table of a weight `W` on the message of `level`, zero on the
   coefficients from `laneLen` on. `preTable level s` is the table of the weight that a state
-  denotes before the rounds of `level`, and `claimTable level n point` the table of the weight
-  `eq(point, ·)` of a claim on the words. `maskTable level` is the mask weight `sl_U`, and
-  `postTable level s` the table on the folded lane `F` of a state after the rounds.
+  denotes before the rounds of `level` (`preTable_eq`), and `claimTable level n point` the table
+  of the weight `eq(point, ·)` of a claim on the words (`claimTable_eq`). `maskTable level` is the
+  mask weight `sl_U`, and `postTable level s` the table on the folded lane `F` of a state after
+  the rounds.
 * `msgAt`, `switchF`, `switchPad`, `switchPol`, `switchDec`: the message `F ++ r_ood` that a tuple
   of the next level stands for, its lane polynomial and its out-of-domain message. Entry `t` of
   the message is coefficient `seedMaskLen + t / 2^ℓ` of lane `t mod 2^ℓ`.
@@ -93,9 +94,15 @@ def weightTable (level : Level) (W : ℕ → E) : List E → (Fin level.logLaneL
     if j < level.laneLen then level.laneWeight W u (level.weightIndex j) else 0
 
 /-- **The table of a state before the rounds of `level`**: the table of the weight that the state
-denotes on the message. -/
+denotes on the message (`preTable_eq`). -/
 def preTable (level : Level) (s : WhirState) : List E → (Fin level.logLaneLen → Bool) → E :=
-  weightTable level (s.denote level)
+  laneTable level.fold fun u j ↦
+    if j < level.laneLen then level.laneWeight (s.denote level) u (level.weightIndex j) else 0
+
+/-- The table of a state is the table of the weight it denotes. -/
+theorem preTable_eq (level : Level) (s : WhirState) :
+    preTable level s = weightTable level (s.denote level) :=
+  rfl
 
 /-- **The table of the mask weight** `sl_U` of ZOOK Definition 6.1 on the lanes of `level`. -/
 def maskTable (level : Level) : List E → (Fin level.logLaneLen → Bool) → E :=
@@ -104,10 +111,21 @@ def maskTable (level : Level) : List E → (Fin level.logLaneLen → Bool) → E
       level.maskCell (sumE (selectorPoint u level.fold)) (level.weightIndex j)
     else 0
 
-/-- **The table of a claim on the `2^n` words** at `point`: word `t` weighs `eq(point, t)`. -/
+/-- **The table of a claim on the `2^n` words** at `point`: word `t` weighs `eq(point, t)`
+(`claimTable_eq`). -/
 def claimTable (level : Level) (n : ℕ) (point : List E) :
     List E → (Fin level.logLaneLen → Bool) → E :=
-  weightTable level fun t ↦ if t < 2 ^ n then (eqKernel point).getD t 0 else 0
+  laneTable level.fold fun u j ↦
+    if j < level.laneLen then
+      level.laneWeight (fun t ↦ if t < 2 ^ n then (eqKernel point).getD t 0 else 0) u
+        (level.weightIndex j)
+    else 0
+
+/-- The table of a claim is the table of the weight `eq(point, ·)` on the words. -/
+theorem claimTable_eq (level : Level) (n : ℕ) (point : List E) :
+    claimTable level n point =
+      weightTable level fun t ↦ if t < 2 ^ n then (eqKernel point).getD t 0 else 0 :=
+  rfl
 
 /-- **The table on the folded lane `F` of a state after the rounds of `level`**. -/
 def postTable (level : Level) (s : WhirState) (c : Fin level.logLaneLen → Bool) : E :=
@@ -150,9 +168,8 @@ private theorem weightedSum_powersFrom {α : Type} (lam : E) (items : List α) (
     simp only [List.length_cons, powersFrom, List.zip_cons_cons, List.map_cons, List.sum_cons, h,
       Fin.sum_univ_succ, Fin.val_zero, pow_zero, mul_one, Fin.val_succ]
     refine congrArg (_ + ·) (Finset.sum_congr rfl fun k _ ↦ ?_)
-    simp only [pow_succ]
-    ring_nf
-    rfl
+    change acc * lam * lam ^ (k : ℕ) * f items[k] = acc * lam ^ ((k : ℕ) + 1) * f items[k]
+    ring
 
 /-- **A sum over the queries with the weights `powers λ`**: `Σ_k λ^k f(item_k)`. -/
 theorem weightedSum_powers {α : Type} (lam : E) (items : List α) (f : α → E) :
@@ -259,9 +276,11 @@ noncomputable def switchDec : ((Fin level.logLaneLen → Bool) → E) × (Fin le
 noncomputable def switchPad : List E :=
   (List.range level.padLen).map fun j ↦ msgAt next U (level.laneLen + j)
 
+/-- `F` has the cells of a lane of `level`. -/
 theorem length_switchF : (switchF level next U).length = level.laneLen := by
   rw [switchF, List.length_map, List.length_range]
 
+/-- The pad has `padLen` cells. -/
 theorem length_switchPad : (switchPad level next U).length = level.padLen := by
   rw [switchPad, List.length_map, List.length_range]
 
@@ -361,8 +380,7 @@ theorem postTable_roundsState (hv : shape.Valid) {i : ℕ} {level : Level}
     postTable level (roundsState level s epsilon alphas claim) c =
       maskTable level alphas c + epsilon * preTable level s alphas c := by
   have hmask := (pcsLevels_facts hv).2.maskOK (List.mem_of_getElem? hl)
-  rw [maskTable, preTable, weightTable, laneTable_eq_sum _ halphas, laneTable_eq_sum _ halphas,
-    postTable]
+  rw [maskTable, preTable, laneTable_eq_sum _ halphas, laneTable_eq_sum _ halphas, postTable]
   by_cases hc : bitsToNat c < level.laneLen
   · simp only [ite_eq_left hc]
     rw [denoteFolded_roundsState_eq_fold hs hmask epsilon halphas claim (level.weightIndex_lt hc),
@@ -434,7 +452,7 @@ theorem tclaimW_preTable_switchState (hv : shape.Valid) {i : ℕ} {level next : 
         (switchState level s oodPoint betas lam queries claim).denote next t *
           (switchF level next U ++ switchPad level next U).getD t 0 := fun t ht ↦ by
     rw [getD_switchF_append_switchPad level next U (Finset.mem_range.mp ht)]
-  rw [preTable, tclaimW_weightTable, hrows, Finset.sum_congr rfl hmsg,
+  rw [preTable_eq, tclaimW_weightTable, hrows, Finset.sum_congr rfl hmsg,
     sum_denote_switchState hs hswitch hood hbetas lam queries claim hF hpad, hoodValue, hqueries,
     switchPol, tclaimW_postTable hlog s hF]
 
@@ -473,6 +491,7 @@ theorem preTable_inputState (hv : shape.Valid) {level : Level}
   have hvars : level.fold + level.mainVars = shape.n := by
     rw [Nat.add_comm]
     exact ((pcsLevels_facts hv).2.first level (by rw [List.head?_eq_getElem?]; exact hl)).2.2.2.2
+  simp only [preTable_eq, claimTable_eq]
   refine weightTable_linear level univ _ _ _ epsilon (fun t ↦ ?_) r c
   rw [denote_inputState claims epsilon hclaims hvars]
   split_ifs
