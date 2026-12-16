@@ -101,10 +101,7 @@ pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 mod lanes;
 pub mod positions;
 
-pub use lanes::{
-    first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, hash_many_padded_uninit, keccak_f_many,
-    lanes,
-};
+pub use lanes::{first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes};
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
 mod single_avx512;
@@ -428,23 +425,6 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     digest_of(&state)
 }
 
-/// [`hash_from_state`] of `zeros(8 * lead_words) ‖ data`, `lead_words < RATE_LANES`.
-fn hash_from_state_padded(data: &[u8], lead_words: usize, state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
-    let mut state = *state;
-    let first = RATE - 8 * lead_words;
-    let mut bytes = [0u8; RATE];
-    let head = data.len().min(first);
-    bytes[8 * lead_words..][..head].copy_from_slice(&data[..head]);
-    if data.len() >= first {
-        absorb(&mut state, &block_of(&bytes));
-        return hash_from_state(&data[first..], &state);
-    }
-    bytes[8 * lead_words + head] ^= PAD_FIRST;
-    bytes[RATE - 1] ^= PAD_LAST;
-    absorb(&mut state, &block_of(&bytes));
-    digest_of(&state)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -555,37 +535,6 @@ mod tests {
                         let mut plain = vec![0u8; n * OUT_LEN];
                         hash_many(&data, len, &mut plain);
                         assert_eq!(plain, got);
-                    }
-                }
-            }
-        }
-    }
-
-    /// The batched hash of inputs after leading zero words or past a cut, whole groups and the remainder, against
-    /// hashing each whole image.
-    #[test]
-    fn batched_padded_hash_matches_one_shot() {
-        for zero_blocks in [0usize, 1] {
-            let state = zero_prefix_state(zero_blocks);
-            for (lead_words, skip) in [(0usize, 0usize), (1, 0), (7, 0), (16, 0), (0, 8), (0, 56)] {
-                let first = RATE - 8 * lead_words;
-                for len in [0usize, 1, 8, first - 1, first, first + 1, first + RATE, 512] {
-                    let stride = skip + len;
-                    for n in [1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
-                        let data = pattern(n * stride);
-                        let mut got = vec![core::mem::MaybeUninit::uninit(); n * OUT_LEN];
-                        hash_many_padded_uninit(&data, stride, skip, lead_words, &state, &mut got);
-                        // SAFETY: the hash writes every byte of its output.
-                        let got = unsafe { got.assume_init_ref() };
-                        for i in 0..n {
-                            let mut whole = vec![0u8; zero_blocks * RATE + 8 * lead_words];
-                            whole.extend_from_slice(&data[i * stride + skip..(i + 1) * stride]);
-                            assert_eq!(
-                                &got[i * OUT_LEN..][..OUT_LEN],
-                                &hash(&whole)[..],
-                                "{zero_blocks} {lead_words} {skip} {len} {n}"
-                            );
-                        }
                     }
                 }
             }

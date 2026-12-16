@@ -6,9 +6,7 @@
 //! Each entry point takes the widest backend the CPU runs. With the `std` feature it asks the OS, so a build for the
 //! architecture's baseline still uses every backend; without it, the build's target features decide.
 
-use crate::{
-    END_BIT, OUT_LEN, PAD_FIRST, RATE, RATE_LANES, RC, STATE_LANES, hash_from_state, hash_from_state_padded, keccak_f,
-};
+use crate::{END_BIT, OUT_LEN, PAD_FIRST, RATE, RATE_LANES, RC, STATE_LANES, hash_from_state, keccak_f};
 use core::mem::MaybeUninit;
 use core::ops::Range;
 
@@ -41,13 +39,13 @@ pub(crate) trait Lane: Copy {
         c_prev.xor(c_next.rotl::<1>())
     }
 
-    /// XOR the `words` little-endian words of every input from byte `at` on into `st[dst..dst + words]`, input `l`
-    /// at `inputs[l * stride..]`.
+    /// XOR the `words` little-endian words of every input from byte `at` on into `st[..words]`, input `l` at
+    /// `inputs[l * len..]`.
     #[inline(always)]
-    fn absorb(st: &mut [Self; STATE_LANES], dst: usize, inputs: &[u8], stride: usize, at: usize, words: usize) {
-        for (w, lane) in st[dst..dst + words].iter_mut().enumerate() {
+    fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+        for (w, lane) in st[..words].iter_mut().enumerate() {
             *lane = lane.xor(gather(|l| {
-                u64::from_le_bytes(*inputs[l * stride + at + 8 * w..].first_chunk().unwrap())
+                u64::from_le_bytes(*inputs[l * len + at + 8 * w..].first_chunk().unwrap())
             }));
         }
     }
@@ -262,38 +260,25 @@ fn round<S: Lane, const ROWS: usize>(a: &[S; STATE_LANES], out: &mut [S; STATE_L
 pub(crate) fn permute<S: Lane>(a: &mut [S; STATE_LANES]) {
     let mut c = parities(a);
     for &rc in &RC {
-        round(a, &mut c, rc);
+        let d = theta(&c);
+        let rows = [
+            pi_row(a, &d, 0),
+            pi_row(a, &d, 1),
+            pi_row(a, &d, 2),
+            pi_row(a, &d, 3),
+            pi_row(a, &d, 4),
+        ];
+        for (y, &row) in rows.iter().enumerate() {
+            chi_row(a, &mut c, y, row, rc);
+        }
     }
 }
 
-/// [`permute`] where only the first row of the result is read, as a digest, a grind's lane or a challenge reads it:
-/// lanes `0..5` come out permuted, the others are left stale. The last round computes that row alone.
+/// The whole [`permute`]: every lane comes out permuted, which covers the first row the callers read.
 #[cfg(not(target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn permute_first_row<S: Lane>(a: &mut [S; STATE_LANES]) {
-    let mut c = parities(a);
-    for &rc in &RC[..RC.len() - 1] {
-        round(a, &mut c, rc);
-    }
-    let row = pi_row(a, &theta(&c), 0);
-    chi_row(a, &mut c, 0, row, RC[RC.len() - 1]);
-}
-
-/// One round of `a` in place, `c` holding its column parities on entry and on exit.
-#[cfg(not(target_arch = "x86_64"))]
-#[inline(always)]
-fn round<S: Lane>(a: &mut [S; STATE_LANES], c: &mut [S; 5], rc: u64) {
-    let d = theta(c);
-    let rows = [
-        pi_row(a, &d, 0),
-        pi_row(a, &d, 1),
-        pi_row(a, &d, 2),
-        pi_row(a, &d, 3),
-        pi_row(a, &d, 4),
-    ];
-    for (y, &row) in rows.iter().enumerate() {
-        chi_row(a, c, y, row, rc);
-    }
+    permute(a);
 }
 
 /// One state: the scalar permutation, and the batched one where no vector backend applies.
@@ -488,119 +473,27 @@ fn hash_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], 
     }
 }
 
-/// [`hash_many_from_state_uninit`] of inputs `stride` bytes apart, each after `lead_words` zero words and without
-/// its first `skip` bytes: input `i` is `zeros(8 * lead_words) ‖ data[i * stride + skip..(i + 1) * stride]`, hashed
-/// where it lies. Byte-identical to hashing each such image.
-pub fn hash_many_padded_uninit(
-    data: &[u8],
-    stride: usize,
-    skip: usize,
-    lead_words: usize,
-    state: &[u64; STATE_LANES],
-    out: &mut [MaybeUninit<u8>],
-) {
-    assert!(lead_words < RATE_LANES, "the leading zeros end inside the first block");
-    assert!(skip <= stride, "an input is the end of its stride");
-    if lead_words == 0 && skip == 0 {
-        return hash_many_from_state_uninit(data, stride, state, out);
-    }
-    let n = out.len() / OUT_LEN;
-    assert_eq!((data.len(), out.len()), (n * stride, n * OUT_LEN));
-    dispatch!(
-        hash_many_padded_with(
-            data: &[u8],
-            stride: usize,
-            skip: usize,
-            lead_words: usize,
-            state: &[u64; STATE_LANES],
-            out: &mut [MaybeUninit<u8>],
-        )
-    )
-}
-
-/// [`hash_many_padded_uninit`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one at a time.
-#[inline(always)]
-fn hash_many_padded_with<S: Lane>(
-    data: &[u8],
-    stride: usize,
-    skip: usize,
-    lead_words: usize,
-    state: &[u64; STATE_LANES],
-    out: &mut [MaybeUninit<u8>],
-) {
-    let (n, len) = (out.len() / OUT_LEN, stride - skip);
-    for (g, digests) in out.chunks_exact_mut(S::WIDTH * OUT_LEN).enumerate() {
-        let inputs = &data[g * S::WIDTH * stride + skip..(g + 1) * S::WIDTH * stride];
-        hash_group_padded::<S>(inputs, stride, len, lead_words, state, digests);
-    }
-    for i in n / S::WIDTH * S::WIDTH..n {
-        let input = &data[i * stride + skip..(i + 1) * stride];
-        out[i * OUT_LEN..][..OUT_LEN].write_copy_of_slice(&hash_from_state_padded(input, lead_words, state));
-    }
-}
-
 /// The digests of [`Lane::WIDTH`] inputs of `len` bytes, input `l` at `inputs[l * len..]`.
 #[inline(always)]
 fn hash_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
     let mut st = splat_all::<S>(state);
-    let blocks = len / RATE;
+    let (blocks, tail) = (len / RATE, len % RATE);
     for b in 0..blocks {
-        S::absorb(&mut st, 0, inputs, len, b * RATE, RATE_LANES);
+        S::absorb(&mut st, inputs, len, b * RATE, RATE_LANES);
         permute(&mut st);
     }
-    finish::<S>(st, 0, inputs, len, blocks * RATE, len % RATE, out);
-}
-
-/// [`hash_group`] of inputs `stride` bytes apart, each after `lead_words < RATE_LANES` zero words. The zeros are never
-/// absorbed: the first block's words start at lane `lead_words`.
-#[inline(always)]
-fn hash_group_padded<S: Lane>(
-    inputs: &[u8],
-    stride: usize,
-    len: usize,
-    lead_words: usize,
-    state: &[u64; STATE_LANES],
-    out: &mut [MaybeUninit<u8>],
-) {
-    let mut st = splat_all::<S>(state);
-    let first = RATE - 8 * lead_words;
-    if len < first {
-        return finish::<S>(st, lead_words, inputs, stride, 0, len, out);
-    }
-    S::absorb(&mut st, lead_words, inputs, stride, 0, RATE_LANES - lead_words);
-    permute(&mut st);
-    let blocks = (len - first) / RATE;
-    for b in 0..blocks {
-        S::absorb(&mut st, 0, inputs, stride, first + b * RATE, RATE_LANES);
-        permute(&mut st);
-    }
-    finish::<S>(st, 0, inputs, stride, first + blocks * RATE, (len - first) % RATE, out);
-}
-
-/// The final block from lane `dst` on, `tail` bytes of every input from byte `at` on: the whole words, the last partial
-/// word, then the padding, the same in every input. Then the digests.
-#[inline(always)]
-fn finish<S: Lane>(
-    mut st: [S; STATE_LANES],
-    dst: usize,
-    inputs: &[u8],
-    stride: usize,
-    at: usize,
-    tail: usize,
-    out: &mut [MaybeUninit<u8>],
-) {
+    // The final block: the tail's whole words, its last partial word, then the padding, the same in every input.
     let (words, part) = (tail / 8, tail % 8);
-    S::absorb(&mut st, dst, inputs, stride, at, words);
-    let last = dst + words;
+    S::absorb(&mut st, inputs, len, blocks * RATE, words);
     if part > 0 {
-        let at = at + 8 * words;
-        st[last] = st[last].xor(gather(|l| {
+        let at = blocks * RATE + 8 * words;
+        st[words] = st[words].xor(gather(|l| {
             let mut bytes = [0u8; 8];
-            bytes[..part].copy_from_slice(&inputs[l * stride + at..][..part]);
+            bytes[..part].copy_from_slice(&inputs[l * len + at..][..part]);
             u64::from_le_bytes(bytes)
         }));
     }
-    st[last] = st[last].xor(S::splat(u64::from(PAD_FIRST) << (8 * part)));
+    st[words] = st[words].xor(S::splat(u64::from(PAD_FIRST) << (8 * part)));
     st[RATE_LANES - 1] = st[RATE_LANES - 1].xor(S::splat(END_BIT));
     permute_first_row(&mut st);
     S::digests(&st, out);
@@ -610,7 +503,7 @@ fn finish<S: Lane>(
 /// `dispatch!` compiles with it, or out of line in tests.
 #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
 mod x86 {
-    use super::{Lane, gather};
+    use super::Lane;
     use crate::{RATE_LANES, STATE_LANES};
     use core::arch::x86_64::*;
 
@@ -663,62 +556,6 @@ mod x86 {
         fn chi(a: Self, b: Self, c: Self) -> Self {
             // SAFETY: avx2 is on (see the module).
             Self(unsafe { _mm256_xor_si256(a.0, _mm256_andnot_si256(b.0, c.0)) })
-        }
-        /// `absorb` on four inputs: each input's words in rows of four, transposed into one register per word, and
-        /// the last `words % 4` words one at a time.
-        #[inline(always)]
-        fn absorb(st: &mut [Self; STATE_LANES], dst: usize, inputs: &[u8], stride: usize, at: usize, words: usize) {
-            assert!(dst + words <= RATE_LANES && at + 8 * words <= stride);
-            let rows: [&[u8]; 4] = core::array::from_fn(|l| &inputs[l * stride + at..][..8 * words]);
-            let st = &mut st[dst..dst + words];
-            for g in 0..words / 4 {
-                let r = [
-                    load4(rows[0], g),
-                    load4(rows[1], g),
-                    load4(rows[2], g),
-                    load4(rows[3], g),
-                ];
-                for (lane, col) in st[4 * g..4 * g + 4].iter_mut().zip(transpose4(r)) {
-                    *lane = lane.xor(Avx2(col));
-                }
-            }
-            for w in words / 4 * 4..words {
-                st[w] = st[w].xor(gather(|l| u64::from_le_bytes(*rows[l][8 * w..].first_chunk().unwrap())));
-            }
-        }
-
-        /// `digests` on four inputs: the four digest lanes transposed into one row per input.
-        #[inline(always)]
-        fn digests(st: &[Self; STATE_LANES], out: &mut [core::mem::MaybeUninit<u8>]) {
-            let rows = transpose4([st[0].0, st[1].0, st[2].0, st[3].0]);
-            for (row, bytes) in rows.into_iter().zip(out.as_chunks_mut::<32>().0) {
-                // SAFETY: avx2 is on (see the module), and `bytes` is 32 writable bytes.
-                unsafe { _mm256_storeu_si256(bytes.as_mut_ptr().cast(), row) }
-            }
-        }
-    }
-
-    /// Words `4 * g..4 * g + 4` of `row`.
-    #[inline(always)]
-    fn load4(row: &[u8], g: usize) -> __m256i {
-        let bytes: &[u8; 32] = row[32 * g..][..32].try_into().unwrap();
-        // SAFETY: avx2 is on (see the module), and `bytes` is 32 readable bytes.
-        unsafe { _mm256_loadu_si256(bytes.as_ptr().cast()) }
-    }
-
-    /// The 4x4 transpose of 64-bit words: word `j` of row `i` becomes word `i` of row `j`.
-    #[inline(always)]
-    fn transpose4(r: [__m256i; 4]) -> [__m256i; 4] {
-        // SAFETY: avx2 is on (see the module).
-        unsafe {
-            let (a0, a1) = (_mm256_unpacklo_epi64(r[0], r[1]), _mm256_unpackhi_epi64(r[0], r[1]));
-            let (a2, a3) = (_mm256_unpacklo_epi64(r[2], r[3]), _mm256_unpackhi_epi64(r[2], r[3]));
-            [
-                _mm256_permute2x128_si256::<0x20>(a0, a2),
-                _mm256_permute2x128_si256::<0x20>(a1, a3),
-                _mm256_permute2x128_si256::<0x31>(a0, a2),
-                _mm256_permute2x128_si256::<0x31>(a1, a3),
-            ]
         }
     }
 
@@ -773,18 +610,18 @@ mod x86 {
         /// `absorb` on eight inputs: each input's words in rows of eight, transposed into one register per
         /// word.
         #[inline(always)]
-        fn absorb(st: &mut [Self; STATE_LANES], dst: usize, inputs: &[u8], stride: usize, at: usize, words: usize) {
-            assert!(dst + words <= RATE_LANES && at + 8 * words <= stride);
+        fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+            assert!(words <= RATE_LANES && at + 8 * words <= len);
             for g in 0..words.div_ceil(8) {
                 let n = (words - 8 * g).min(8);
                 // SAFETY: avx512f is on (see the module).
                 let mut rows = [unsafe { _mm512_setzero_si512() }; 8];
                 for (l, row) in rows.iter_mut().enumerate() {
-                    let bytes = &inputs[l * stride + at + 64 * g..][..8 * n];
+                    let bytes = &inputs[l * len + at + 64 * g..][..8 * n];
                     // SAFETY: avx512f is on (see the module), and the mask reads the row's `n` words and no others.
                     *row = unsafe { _mm512_maskz_loadu_epi64(((1u32 << n) - 1) as __mmask8, bytes.as_ptr().cast()) };
                 }
-                for (lane, col) in st[dst + 8 * g..dst + 8 * g + n].iter_mut().zip(transpose8(rows)) {
+                for (lane, col) in st[8 * g..8 * g + n].iter_mut().zip(transpose8(rows)) {
                     *lane = lane.xor(Avx512(col));
                 }
             }
@@ -913,10 +750,9 @@ mod arm {
         /// `absorb` on two inputs: two words of each per load, `ZIP1` and `ZIP2` turning the two rows into
         /// two lanes.
         #[inline(always)]
-        fn absorb(st: &mut [Self; STATE_LANES], dst: usize, inputs: &[u8], stride: usize, at: usize, words: usize) {
-            assert!(dst + words <= RATE_LANES && at + 8 * words <= stride);
-            let (a, b) = (&inputs[at..][..8 * words], &inputs[stride + at..][..8 * words]);
-            let st = &mut st[dst..dst + words];
+        fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+            assert!(words <= RATE_LANES && at + 8 * words <= len);
+            let (a, b) = (&inputs[at..][..8 * words], &inputs[len + at..][..8 * words]);
             for (p, (x, y)) in a.as_chunks::<16>().0.iter().zip(b.as_chunks::<16>().0).enumerate() {
                 // SAFETY: `x` and `y` are 16 readable bytes each, and NEON is in the aarch64 baseline.
                 unsafe {
@@ -989,23 +825,6 @@ mod tests {
             // SAFETY: the hash writes every byte of its output.
             let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
             assert_eq!(got, want, "{name} hash_many {len}");
-        }
-
-        for (lead_words, skip) in [(1usize, 0usize), (7, 0), (16, 0), (0, 8), (3, 24)] {
-            for stride in [8usize, 64, 136, 160, 408] {
-                if skip > stride {
-                    continue;
-                }
-                let n = 2 * w as usize + 1;
-                let data: Vec<u8> = (0..n * stride).map(|i| (i * 31 + stride) as u8).collect();
-                let mut got = vec![MaybeUninit::uninit(); n * OUT_LEN];
-                let mut want = vec![MaybeUninit::uninit(); n * OUT_LEN];
-                hash_many_padded_with::<S>(&data, stride, skip, lead_words, &template, &mut got);
-                hash_many_padded_with::<u64>(&data, stride, skip, lead_words, &template, &mut want);
-                // SAFETY: the hash writes every byte of its output.
-                let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
-                assert_eq!(got, want, "{name} hash_many_padded {lead_words} {skip} {stride}");
-            }
         }
     }
 
