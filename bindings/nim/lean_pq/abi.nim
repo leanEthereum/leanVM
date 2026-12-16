@@ -3,18 +3,28 @@
 ## The ABI is private to the bindings: it is not a supported C API.
 ## `include/lean_pq_native.h` documents it and must match `bindings/native/include`.
 ##
-## The archive is `native/<target>/liblean_pq_native.a` inside this package. The first build
+## The archive is `native/<version>/<target>/liblean_pq_native.a` inside this package, so a checkout
+## reused across versions downloads and verifies each version's own. The first build
 ## downloads it from this version's GitHub release, which has one for Linux x86_64 and aarch64
 ## (glibc), macOS (universal) and Windows x86_64 (MinGW); `-d:leanPqNativeUrl=URL` names another
-## location of the release's `lean-pq-native-<target>.a` files. Pass `-d:leanPqNativeDir=DIR` to
+## location of the release's `lean-pq-native-<target>.a` files, each beside its
+## `lean-pq-native-<target>.a.sha256`: the download is linked only if its SHA-256 matches that file's
+## digest, and fails closed otherwise. Pass `-d:leanPqNativeDir=DIR` to
 ## link the archive in `DIR` instead, for other targets or builds without network access.
 
 {.push raises: [], gcsafe.}
 
 from std/os import parentDir, `/`, quoteShell, fileExists
+from std/strutils import multiReplace
+
+func powerShellQuote(s: string): string {.used.} =
+  ## `s` as a PowerShell single-quoted string, which expands nothing: each single quote, the ASCII
+  ## one or one of the four that PowerShell also reads as one, is doubled.
+  "'" & s.multiReplace(("'", "''"), ("\u2018", "\u2018\u2018"), ("\u2019", "\u2019\u2019"),
+    ("\u201A", "\u201A\u201A"), ("\u201B", "\u201B\u201B")) & "'"
 
 const
-  leanPqVersion = "0.23.0" # x-release-please-version
+  leanPqVersion = "0.24.0" # x-release-please-version
   leanPqNativeDir {.strdefine.} = ""
   leanPqNativeUrl {.strdefine, used.} =
     "https://github.com/leanEthereum/leanVM/releases/download/bindings-v" & leanPqVersion
@@ -33,23 +43,37 @@ when leanPqNativeDir.len == 0 and bundledTarget.len == 0:
 
 const nativeArchive =
   (when leanPqNativeDir.len > 0: leanPqNativeDir
-   else: packageDir / "native" / bundledTarget) / "liblean_pq_native.a"
+   else: packageDir / "native" / leanPqVersion / bundledTarget) / "liblean_pq_native.a"
 
 when leanPqNativeDir.len == 0 and not fileExists(nativeArchive):
   const
     nativeUrl = leanPqNativeUrl & "/lean-pq-native-" & bundledTarget & ".a"
     partial = nativeArchive & ".part"
+    digestFile = nativeArchive & ".sha256"
     # A complete download is renamed into place, so an interrupted one is never linked.
+    # The digest is checked before the rename, so an archive that does not match is never linked. An
+    # empty digest never matches, even when no SHA-256 tool is found.
     fetch =
       when defined(windows):
         "cmd /c curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " &
-          quoteShell(nativeUrl) & " && move /y " & quoteShell(partial) & " " & quoteShell(nativeArchive)
+          quoteShell(nativeUrl) & " && curl -fsSL --retry 3 -o " & quoteShell(digestFile) & " " &
+          quoteShell(nativeUrl & ".sha256") &
+          " && powershell -NoProfile -Command \"& { if ((Get-FileHash -Algorithm SHA256 -LiteralPath " &
+          powerShellQuote(partial) & ").Hash -ine (-split (Get-Content -LiteralPath " &
+          powerShellQuote(digestFile) & " -TotalCount 1))[0]) { exit 1 } }\" && move /y " &
+          quoteShell(partial) & " " &
+          quoteShell(nativeArchive)
       else:
         "curl -fsSL --retry 3 --create-dirs -o " & quoteShell(partial) & " " & quoteShell(nativeUrl) &
-          " && mv " & quoteShell(partial) & " " & quoteShell(nativeArchive)
+          " && curl -fsSL --retry 3 -o " & quoteShell(digestFile) & " " &
+          quoteShell(nativeUrl & ".sha256") &
+          " && digest=\"$(cut -d' ' -f1 " & quoteShell(digestFile) & ")\" && [ -n \"$digest\" ]" &
+          " && [ \"$digest\" = \"$( (sha256sum " &
+          quoteShell(partial) & " 2>/dev/null || shasum -a 256 " & quoteShell(partial) &
+          ") | cut -d' ' -f1)\" ] && mv " & quoteShell(partial) & " " & quoteShell(nativeArchive)
     fetched = gorgeEx(fetch)
   when fetched.exitCode != 0 or not fileExists(nativeArchive):
-    {.error: "lean_pq could not download " & nativeUrl & ": " & fetched.output &
+    {.error: "lean_pq could not download " & nativeUrl & " or its digest did not match: " & fetched.output &
       "; pass -d:leanPqNativeDir=DIR to link a liblean_pq_native.a you built".}
 
 {.passl: quoteShell(nativeArchive).}
@@ -86,6 +110,12 @@ const
     ## message.
   LpqPanic* = 2'i32
     ## The bridge caught a Rust panic.
+
+proc lpqAbi4() {.importc: "lpq_abi_4", header: lpqHeader.}
+  ## The ABI revision marker: a library of another revision fails to link here.
+lpqAbi4()
+
+let lpqMaxChildren* {.importc: "LPQ_MAX_CHILDREN", header: lpqHeader.}: cint
 
 proc lpqSetup*(threads: csize_t): int32 {.importc: "lpq_setup", header: lpqHeader.}
 proc lpqSetLowMemory*(on: int32) {.importc: "lpq_set_low_memory", header: lpqHeader.}

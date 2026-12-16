@@ -62,9 +62,10 @@ pub(crate) struct Krow {
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
-    /// `fill`, `fill0` and `fill1`: the read limb with no lane, then a placed write's untouched limb and its partial
-    /// limbs' other bytes, zero with no placed write.
-    pub(crate) fill: [u64; 3],
+    /// The read limb with no lane.
+    pub(crate) fill: u64,
+    /// A placed write's `fill_b`, `part_b`, `part_a` and `fill_a` (`isa::place_value`), zero without one.
+    pub(crate) placed: [u64; 4],
 }
 
 /// A row's place in the bus: its pc, how often that pc ran before it, and the access counts it read, in order.

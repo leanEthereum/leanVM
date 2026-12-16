@@ -2,13 +2,16 @@
 ##
 ## - **leanXMSS** is stateful: a key signs at `2^32` leaf indices, and must never sign two
 ##   different messages at the same leaf index.
-## - **leanSPHINCS** is stateless: a key signs at most 340,000 messages, and signing is
+## - **leanSPHINCS** is stateless: a key signs at most 130,687 messages, and signing is
 ##   deterministic. Building a key, and each signature, hashes the first `2^10` one-time keys of
-##   the top tree, about 565 thousand Keccak permutations.
+##   the top tree, about 629 thousand Keccak permutations.
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
-## Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Fallible calls
-## return `Result[T, string]` and never raise; verification returns `bool`.
+## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
+## signature's first four bytes are its leaf index, little-endian. Fallible calls
+## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature or
+## proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
+## raises a `Defect` with its message.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `LeanPqAggregate` are
 ## references to native handles. The garbage collector frees a handle once nothing refers to it;
@@ -24,16 +27,16 @@ import
 export results
 
 const
-  LeanPqMessageLen* = 36
-  LeanPqPublicKeyLen* = 36
+  LeanPqMessageLen* = 40
+  LeanPqPublicKeyLen* = 40
   LeanPqSeedLen* = 32
   XmssSecretKeyLen* = 32
-  XmssSignatureLen* = 1894
+  XmssSignatureLen* = 2264
   SphincsSecretKeyLen* = 32
-  SphincsSignatureLen* = 5646
-  VrfRootLen* = 36
-  VrfProofLen* = 1188
-    ## The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
+  SphincsSignatureLen* = 6772
+  VrfRootLen* = 40
+  VrfProofLen* = 1320
+    ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
   MaxAggregateChildren* = 16
     ## The most child aggregates one `LeanPqAggregate.init` call accepts.
 
@@ -90,9 +93,9 @@ type
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
-  doAssert sizeof(XmssSignedMessage) == 1966
-  doAssert sizeof(SphincsSignedMessage) == 5718
-  doAssert sizeof(LeanPqClaim) == 72
+  doAssert sizeof(XmssSignedMessage) == 2344
+  doAssert sizeof(SphincsSignedMessage) == 6852
+  doAssert sizeof(LeanPqClaim) == 80
 
 # The `var` parameter is the hook signature both `--mm:refc` and `--mm:orc` accept.
 proc `=destroy`(key: var XmssSecretKeyObj) =
@@ -148,6 +151,13 @@ proc check(status: int32): Result[void, string] =
     ok()
   else:
     err(nativeError(status))
+
+proc verified(status: int32): bool =
+  ## `false` for a checked refusal, a `Defect` for a caught panic or an unknown status.
+  case status
+  of LpqOk: true
+  of LpqError: false
+  else: raise newException(Defect, nativeError(status))
 
 proc takeBytes(buffer: LpqBuffer): Result[seq[byte], string] =
   defer: freeBuffer(buffer)
@@ -206,7 +216,7 @@ func nativeHandle(aggregate: LeanPqAggregate): Result[ptr LpqAggregate, string] 
 
 proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
   ## A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
-  ## `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+  ## `266 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
   ## `fromCacheBytes`.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyGenerate(addr handle))
@@ -262,7 +272,7 @@ proc toBytes*(key: XmssSecretKey): Result[array[XmssSecretKeyLen, byte], string]
 
 proc cacheToBytes*(key: XmssSecretKey): Result[seq[byte], string] =
   ## The key's cache, without any secret: its range, then the lowest level of its tree it stores
-  ## (72 MiB for the specification's key).
+  ## (80 MiB for the specification's key).
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeyCacheToBytes(handle, addr buffer))
@@ -301,10 +311,13 @@ proc xmssVerify*(
     publicKey: XmssPublicKey, message: LeanPqMessage, signature: XmssSignature
 ): bool =
   ## Whether `signature` is `publicKey`'s leanXMSS signature of `message`.
+  ## The native verifier reads all three arrays in place: keep them readable and
+  ## unchanged, by every thread, until the call returns, or pass copies the call
+  ## alone owns.
   lpqXmssVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
-    addr signature[0], csize_t(signature.len)) == LpqOk
+    addr signature[0], csize_t(signature.len)).verified()
 
 ##############################################################
 # leanSPHINCS
@@ -371,7 +384,7 @@ proc sphincsVerify*(
   lpqSphincsVerify(
     addr publicKey[0], csize_t(publicKey.len),
     addr message[0], csize_t(message.len),
-    addr signature[0], csize_t(signature.len)) == LpqOk
+    addr signature[0], csize_t(signature.len)).verified()
 
 ##############################################################
 # VRF
@@ -438,7 +451,7 @@ proc close*(key: VrfKey) =
 proc vrfVerify*(root: VrfRoot, slot: uint64, proof: VrfProof): bool =
   ## Whether `proof` opens `slot` under `root`.
   lpqVrfVerify(
-    addr root[0], csize_t(root.len), slot, addr proof[0], csize_t(proof.len)) == LpqOk
+    addr root[0], csize_t(root.len), slot, addr proof[0], csize_t(proof.len)).verified()
 
 ##############################################################
 # Aggregation
@@ -466,6 +479,8 @@ proc leanPqSetup*(threads: int): Result[void, string] =
   if threads < 0:
     return err("threads must not be negative")
   check(lpqSetup(csize_t(threads)))
+
+doAssert lpqMaxChildren == MaxAggregateChildren, "the header's LPQ_MAX_CHILDREN"
 
 proc create(
     children: openArray[LeanPqAggregate],

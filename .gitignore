@@ -5,3 +5,171 @@ __pycache__/
 # Never committed: papers and previews kept beside the repo, LaTeX scratch.
 /*.pdf
 *.tex.tex
+
+# formal/
+# Lake builds and dependencies, in every project
+/formal/**/.lake/
+/formal/**/*.olean
+/formal/**/*.ilean
+
+# The Rust helpers' builds (`Proofs/lean_vm/scripts`, one workspace), and the guest exporter's cached signers
+# (`signers_cache.rs` writes them to `Proofs/lean_vm/target/signers-cache`)
+/formal/Proofs/lean_vm/scripts/target/
+/formal/Proofs/lean_vm/target/
+
+# Editors and agents
+/formal/**/.idea/
+/formal/**/.claude/
+
+# What `Proofs/lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
+/formal/Spec/Data/
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Data/
+/formal/Proofs/lean_vm/LeanVM/Guest/Pack/
+/formal/Proofs/lean_vm/LeanVM/Guest/Checked/
+/formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/
+/formal/Proofs/lean_vm/LeanVM/Guest/Emit/All.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/VsAt.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkKnownAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkLqAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkLqOk[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkOqAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkOqOk[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkOsAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/Air.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/CountTotal.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/FormsDiff.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/FormsT[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/PullSels.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/PullTotal.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/PushFw.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/PushPad.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SelBlocks.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SharedT.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/Vt/SortT.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/APull.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SGrpT.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/SShT.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/Stores.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/Data[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/DataAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperData[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperFind[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/HelperTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Whir/MatPlan.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Chained/
+/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Chained.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Shared/
+/formal/Proofs/lean_vm/LeanVM/Guest/B2C/Shared.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/Deployed*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/Fast.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/MvCount*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/OsCnt[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/OsCntAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioV.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioVChk*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/RatioVData.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/Static.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/VsCount*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/VsOsAll.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/VsOsTab.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Count/Words.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Fast/WhirTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestCallees.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestCalleesOk.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestCnt/
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestCnt.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestLoops/
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestMem/
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestMem.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestWords/
+/formal/Proofs/lean_vm/LeanVM/Guest/Memory/GuestWords.lean
+/formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Manifest.lean
+/formal/Proofs/lean_vm/tests/LeanVMTests/Spec/NodeVectors.lean
+
+# The verifier fixtures, the Rust prover's proofs: written by `Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh`
+# before the differential tests that read them
+/formal/Proofs/lean_vm/tests/fixtures/verifier/
+# What `Proofs/lean_vm/scripts/b1c-vt` writes
+/formal/Proofs/lean_vm/scripts/b1c-vt/**/vt_ir.txt
+# What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
+# `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
+# (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
+/formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Align/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/AlignCtx/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/AllocChk/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/Chk/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/JumpCells/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/PairChk/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/ProgAl/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/WitChk/
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/ProgAlData.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Bridge/IdxData.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/AlignOk/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Gen/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenCert/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenDataC/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenDataLC/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenOk/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenPair/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenSig/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenHL/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenW/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GenWL/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueA/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueC/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueE/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueP/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/GlueG.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Pack/
+/formal/Proofs/lean_vm/LeanVM/Guest/CoreMode/Pows/
+
+
+# bindings/
+/bindings/**/dist/
+/bindings/**/*.egg-info/
+/bindings/**/.pytest_cache/
+/bindings/**/.mypy_cache/
+/bindings/**/.venv/
+/bindings/**/.python-version
+/bindings/**/*.so
+/bindings/**/*.pyd
+/bindings/**/*.dll
+/bindings/**/*.node
+/bindings/node/node_modules/
+/bindings/**/.maturin/
+/bindings/python/LICENSE-APACHE
+/bindings/python/LICENSE-MIT
+/bindings/node/LICENSE
+/bindings/node/npm/*/LICENSE
+/bindings/java/.gradle/
+/bindings/java/build/
+/bindings/dotnet/**/bin/
+/bindings/dotnet/**/obj/
+# Staged static bridge archives (bindings/native/scripts/stage-static.sh): the Go module release
+# bundles them, main never holds them.
+/bindings/go/internal/native/*/liblean_pq_native.a
+
+# bindings/nim/
+# Staged static bridge archives: release packages bundle them, main never holds them.
+/bindings/nim/**/native/
+/bindings/nim/**/nimcache/
+
+# bindings/zig/
+/bindings/zig/**/.native/
+/bindings/zig/**/.zig-cache/
+/bindings/zig/**/zig-out/
