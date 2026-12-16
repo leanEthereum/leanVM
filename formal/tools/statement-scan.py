@@ -28,11 +28,11 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
      `Statement`, and `*.Statement.*`.
 
 3. CODEOWNERS coverage (when `--codeowners PATH` is passed): checks that every file of the projects in
-   `CODEOWNED` (`formal/elf`, `formal/lean_sig_asm`) among the transitive import closure of all
-   discovered statement files, the adjacent root witness files and the pinned assembly hashes
-   (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each owner an `@user`
-   or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of other projects need
-   no owner.
+   `CODEOWNED` (`formal/elf`, `formal/lean_sig_asm`, `formal/lean_prover_asm`) among the transitive
+   import closure of all discovered statement files, the adjacent root witness files and the pinned
+   assembly hashes (`formal/*/rustc/SHA256SUMS`) is matched by a rule with at least one owner, each
+   owner an `@user` or `@org/team` (using last-match-wins GitHub CODEOWNERS semantics). Files of
+   other projects need no owner.
 """
 
 import importlib.util
@@ -48,8 +48,8 @@ _spec.loader.exec_module(_escape_scan)
 strip_comments = _escape_scan.strip_comments
 
 # The projects whose statement closure, root witnesses and pinned assembly hashes CODEOWNERS must cover
-# (`--codeowners`): the machine-code proofs of the signature verifiers.
-CODEOWNED = ("elf", "lean_sig_asm")
+# (`--codeowners`): the machine-code proofs of the signature verifiers and of the prover's transcript.
+CODEOWNED = ("elf", "lean_sig_asm", "lean_prover_asm")
 
 # Proof modules named `Statement`, by path from `FORMAL_DIR`, which the fence does not read: the
 # statements they state are in `FORMAL_DIR/Statement/`.

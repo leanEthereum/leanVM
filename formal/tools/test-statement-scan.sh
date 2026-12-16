@@ -426,4 +426,68 @@ NAME="--codeowners: owner without @" \
   EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.handle" "$TMP/co_repo/formal"
 
+# 9. `lean_prover_asm`: its statements may import the ingested programs, never a proof over them, and
+#    its statement closure needs owners as the other two assembly projects' does.
+make_prover_tree() {
+  local d="$1"
+  make_tree "$d"
+  mkdir -p "$d/lean_prover_asm/ProverAsm/Statement/Transcript" \
+    "$d/lean_prover_asm/NativeRustcProverX64/Transcript/Code" "$d/lean_prover_asm/NativeRustcProverX64/Transcript/Proof"
+  cat > "$d/lean_prover_asm/lakefile.toml" <<'EOF'
+name = "lean_prover_asm"
+[[require]]
+name = "Statement"
+path = "../Statement"
+[[require]]
+name = "elf"
+path = "../elf"
+[[require]]
+name = "lean_sig_asm"
+path = "../lean_sig_asm"
+[[lean_lib]]
+name = "ProverAsm"
+[[lean_lib]]
+name = "NativeRustcProverX64"
+EOF
+  echo "module" > "$d/lean_prover_asm/NativeRustcProverX64/Transcript/Code/New.lean"
+  echo "module" > "$d/lean_prover_asm/NativeRustcProverX64/Transcript/Proof/New.lean"
+}
+prover_stmt_x64() {
+  cat > "$1/lean_prover_asm/ProverAsm/Statement/Transcript/X64.lean"
+}
+
+mkdir -p "$TMP/pa_repo/formal" "$TMP/pa_repo/.github"
+make_prover_tree "$TMP/pa_repo/formal"
+prover_stmt_x64 "$TMP/pa_repo/formal" <<'EOF'
+module
+public import Statement.LeanSphincs
+public import NativeRustcProverX64.Transcript.Code.New
+def Foo : Prop := True
+EOF
+cat > "$TMP/pa_repo/.github/CODEOWNERS" <<'EOF'
+/formal/lean_prover_asm/ProverAsm/ @owner
+/formal/lean_prover_asm/NativeRustcProverX64/Transcript/Code/ @owner
+EOF
+NAME="lean_prover_asm: a statement that imports an ingested program, its closure covered" \
+  expect_accept statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS" "$TMP/pa_repo/formal"
+
+grep -v 'ProverAsm/' "$TMP/pa_repo/.github/CODEOWNERS" > "$TMP/pa_repo/.github/CODEOWNERS.missing"
+NAME="--codeowners: missing lean_prover_asm statement" \
+  EXPECT="statement/guard file \`formal/lean_prover_asm/ProverAsm/Statement/Transcript/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS.missing" "$TMP/pa_repo/formal"
+
+grep -v 'Code/' "$TMP/pa_repo/.github/CODEOWNERS" > "$TMP/pa_repo/.github/CODEOWNERS.missing-code"
+NAME="--codeowners: missing lean_prover_asm ingested program in the closure" \
+  EXPECT="statement/guard file \`formal/lean_prover_asm/NativeRustcProverX64/Transcript/Code/New.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/pa_repo/.github/CODEOWNERS.missing-code" "$TMP/pa_repo/formal"
+
+make_prover_tree "$TMP/pa_proof"
+prover_stmt_x64 "$TMP/pa_proof" <<'EOF'
+module
+public import NativeRustcProverX64.Transcript.Proof.New
+EOF
+NAME="lean_prover_asm: a statement that imports a proof" \
+  EXPECT="X64.lean:2: statement module forbids \`import NativeRustcProverX64.Transcript.Proof.New\`" \
+  expect_reject statement-scan.py "$TMP/pa_proof"
+
 echo "ALL SCANNER TESTS PASSED"
