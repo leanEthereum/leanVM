@@ -101,13 +101,13 @@ jobs:
           RUSTFLAGS: -C target-cpu=generic
           RUSTC_WRAPPER: ${{ github.workspace }}/scripts/tier-rustc
 
-  # The prover's x86 arms that need VPCLMULQDQ: the test job's haswell reaches them only through the tiers its runner
-  # has. Intel's Software Development Emulator (SDE) runs the prover's tests on each chip, whatever CPU the runner has, and
-  # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
-  # extension of the chip that the code uses, SDE emulates it and runs far slower. So the job runs on the self-hosted
-  # runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions.
+  # The prover's x86 arms that need VPCLMULQDQ: the test job's haswell reaches them only through the tiers its
+  # runner has. Intel's Software Development Emulator (SDE) runs the prover's tests on each chip, whatever CPU the
+  # runner has, and stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On
+  # a runner without an extension of the chip that the code uses, SDE emulates it and runs far slower. So the job runs
+  # on the self-hosted runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions.
   test-x86-arms:
-    name: Test (x86 arms, ${{ matrix.lane.name }})
+    name: Test (x86 arms, ${{ matrix.chip.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: lean-ax162
@@ -115,43 +115,43 @@ jobs:
       fail-fast: false
       matrix:
         event: ["${{ github.event_name }}"]
-        lane:
+        chip:
           # AVX2 and VPCLMULQDQ without GFNI.
           - name: alderlake-no-gfni
             rustflags: -C target-cpu=alderlake -C target-feature=-gfni
-            chip: -adl
+            sde: -adl
             pull_request: false
           # AVX2, VPCLMULQDQ and GFNI.
           - name: alderlake
             rustflags: -C target-cpu=alderlake
-            chip: -adl
+            sde: -adl
             pull_request: false
           # AVX-512 with VPCLMULQDQ and GFNI.
           - name: sapphirerapids
             rustflags: -C target-cpu=sapphirerapids
-            chip: -spr
+            sde: -spr
             pull_request: true
-        # A pull request tests the AVX-512 lane; main and the nightly test the two AVX2 lanes too.
+        # A pull request tests the AVX-512 chip; main and the nightly test the two AVX2 chips too.
         exclude:
           - event: pull_request
-            lane:
+            chip:
               pull_request: false
     env:
-      RUSTFLAGS: ${{ matrix.lane.rustflags }}
+      RUSTFLAGS: ${{ matrix.chip.rustflags }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
-          key: lanes-${{ matrix.lane.name }}
+          key: x86-arms-${{ matrix.chip.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sets SDE_PATH.
       - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
       # With an explicit `--target`, RUSTFLAGS and the runner reach only the target's code: build scripts run natively.
       - name: Test
         env:
-          CHIP: ${{ matrix.lane.chip }}
+          CHIP: ${{ matrix.chip.sde }}
         run: |
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 $CHIP --"
           cargo test --release --target x86_64-unknown-linux-gnu \
@@ -209,15 +209,14 @@ jobs:
       matrix:
         include:
           # `CPU[:features]`. x86-64: the baseline. alderlake: AVX2, VPCLMULQDQ and GFNI, no AVX-512. znver3: AVX2 and
-          # VPCLMULQDQ without GFNI. x86-64-v4: AVX-512 without VPCLMULQDQ or
-          # GFNI. znver4: AVX-512 with VPCLMULQDQ, GFNI and VBMI, the production arms.
+          # VPCLMULQDQ without GFNI. x86-64-v4: AVX-512 without VPCLMULQDQ or GFNI. znver4: AVX-512 with VPCLMULQDQ,
+          # GFNI and VBMI, the production arms.
           - name: x86-64 CPUs
             target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
             cpus: x86-64 alderlake znver3 x86-64-v4 znver4
           # generic: without AES (so without PMULL), the NEON fallbacks. neoverse-n1: PMULL without EOR3 (Graviton2),
-          # the NEON kernels without SHA3. neoverse-n2: the NEON
-          # kernels, as bench.yml's arm64 testbed builds them.
+          # the NEON kernels without SHA3. neoverse-n2: the NEON kernels, as bench.yml's arm64 testbed builds them.
           - name: aarch64 CPUs
             target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm

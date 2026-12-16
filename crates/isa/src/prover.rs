@@ -12,8 +12,8 @@ pub trait Prover: 'static {
     /// Fixes the thread pool's size before it starts; `0` keeps the default. Panics if it is already another.
     fn set_num_threads(n: usize);
 
-    /// Sets whether proofs trade proving time for lower peak memory. A prover without the trade ignores it.
-    fn set_low_memory(_on: bool) {}
+    /// Sets whether proofs trade proving time for lower peak memory.
+    fn set_low_memory(on: bool);
 
     /// Prove an execution of `program` on `public_input` at the code rate `2^-log_inv_rate`, or say why there is none.
     /// `witness` names the streams of its `hint_witness` calls, each with one entry per call, in the order they are
@@ -31,12 +31,12 @@ pub trait Prover: 'static {
     // The deferred claims' batching (`aggregation`): its two passes over the stacked bytecode, in the prover's
     // fastest form.
 
-    /// `Σ_r weights[r] · rows[r]`, over the `weights.len()` rows of `K` words that `rows` holds end to end. A prover
-    /// may require the row count and the row width to be multiples of 8.
+    /// `Σ_r weights[r] · rows[r]`, over the `weights.len()` rows of `K` words that `rows` holds end to end. The row
+    /// count and the row width are multiples of 8.
     fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 
     /// Each row's dot product with `weights`, over the rows of `weights.len()` `K` words that `rows` holds end to end.
-    /// A prover may require the row width to be a multiple of 8.
+    /// The row width is a multiple of 8.
     fn dot_rows(rows: &[u64], weights: &[E]) -> Vec<E>;
 }
 
