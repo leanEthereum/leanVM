@@ -19,7 +19,10 @@ side by side.
 * `Sim.length_completionAt`: along a history of `g` that ends at an opening, `p`'s completion
   keeps the width of the leaf.
 * `pcsCmp_length`: leanPCS's completion keeps the width of the leaves the ghost program opens.
-  `pcsCmp_skel`: it reads the skeleton of the history only.
+
+`Ghost` (`LeanVM.Pcs.Sound.Ghost`) relates the same two programs for their runs: it follows the
+rows the proof carries, and the ghost's continuation on completed leaves only. `Sim` follows the
+widths the ghost declares, which the completion must give.
 -/
 
 namespace LeanPcs
@@ -28,81 +31,6 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.EndToEnd.Sound VerifierProgram
 
 @[expose] public section
-
-/-! ## Programs of scalars, challenges and proofs of work -/
-
-/-- A program that reads no commitment and opens none. -/
-def Plain {A : Type} : VerifierProgram A → Prop
-  | .ret _ => True
-  | .fail => True
-  | .read k => ∀ x, Plain (k x)
-  | .sample k => ∀ x, Plain (k x)
-  | .grind _ k => Plain k
-  | .commit _ _ _ _ => False
-  | .query _ _ _ => False
-
-namespace Plain
-
-variable {A B : Type}
-
-theorem bind {p : VerifierProgram A} {f : A → VerifierProgram B} (hp : Plain p)
-    (hf : ∀ a, Plain (f a)) : Plain (p >>= f) := by
-  change Plain (p.bind f)
-  induction p with
-  | ret a => exact hf a
-  | fail => trivial
-  | read k ih => exact fun x ↦ ih x (hp x)
-  | sample k ih => exact fun x ↦ ih x (hp x)
-  | grind b k ih => exact ih hp
-  | commit ht w r k ih => exact False.elim hp
-  | query i ps k ih => exact False.elim hp
-
-theorem readE : Plain readScalar := fun _ ↦ trivial
-
-theorem sampleE : Plain sampleChallenge := fun _ ↦ trivial
-
-theorem readN : ∀ n, Plain (readScalars n)
-  | 0 => trivial
-  | n + 1 => bind readE fun _ ↦ bind (readN n) fun _ ↦ trivial
-
-theorem sampleN : ∀ n, Plain (sampleChallenges n)
-  | 0 => trivial
-  | n + 1 => bind sampleE fun _ ↦ bind (sampleN n) fun _ ↦ trivial
-
-theorem require (q : Prop) [Decidable q] : Plain (VerifierProgram.require q) := by
-  unfold VerifierProgram.require
-  split <;> trivial
-
-theorem grindP (b : ℕ) : Plain (grindProofOfWork b) := by
-  unfold grindProofOfWork
-  split <;> trivial
-
-theorem roundPoly (count : ℕ) (claim : E) (eq : Option E) :
-    Plain (sumcheckRoundPoly count claim eq) := by
-  cases eq with
-  | none => exact bind readE fun _ ↦ bind (readN _) fun _ ↦ trivial
-  | some r => exact bind (readN _) fun _ ↦ trivial
-
-theorem rounds (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
-    Plain (sumcheck claim count eqs)
-  | _, [] => trivial
-  | claim, e :: es =>
-    bind (roundPoly count claim e) fun _ ↦ bind sampleE fun _ ↦
-      bind (rounds count _ es) fun _ ↦ trivial
-
-theorem queriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
-    Plain (sampleQueriesAux depth fuel remaining)
-  | 0, _ => trivial
-  | fuel + 1, remaining => by
-    unfold sampleQueriesAux
-    split
-    · trivial
-    · exact bind sampleE fun _ ↦ bind (queriesAux depth fuel _) fun _ ↦ trivial
-
-theorem queries (depth count : ℕ) : Plain (sampleQueries depth count) :=
-  queriesAux depth count count
-
-end Plain
 
 /-! ## The two programs side by side -/
 
@@ -293,8 +221,8 @@ theorem sim_rounds (level : Level) (stateOf : E → WhirState) :
     Sim (fun ws' rows' (a : List E × WhirState) (x : E × List E × E) ↦ ws' = ws ∧ rows' = rows ∧
         a = (eqKernel x.2.1, roundsState level (stateOf x.1) x.1 x.2.1 x.2.2))
       ws rows (sumcheckRounds level stateOf) (entryI level.fold fun ε ↦ (stateOf ε).claim) :=
-  Sim.bind_lift Plain.readE fun _ ↦ Sim.bind_lift Plain.sampleE fun _ ↦
-    Sim.bind_lift (Plain.rounds _ _ _) fun _ ↦ ⟨rfl, rfl, rfl⟩
+  Sim.bind_lift plain_readScalar fun _ ↦ Sim.bind_lift plain_sampleChallenge fun _ ↦
+    Sim.bind_lift (plain_sumcheck _ _ _) fun _ ↦ ⟨rfl, rfl, rfl⟩
 
 /-- **Step 4**: the verifier's code switch returns `switchState` and the pad weights, the next
 commitment declared with `width` words a leaf. -/
@@ -304,42 +232,19 @@ theorem sim_switch (index : ℕ) (level next : Level) (width : ℕ) (s : WhirSta
     Sim (fun ws' rows' (a b : WhirState × List E) ↦ ws' = ws ++ [width] ∧
         rows' = rows ++ [3 * 2 ^ next.fold] ∧ a = b)
       ws rows (codeSwitch index level next (eqKernel alphas) s)
-      ((readCommitment next.logDomain width (3 * 2 ^ next.fold)).bind fun _ ↦
-        (sampleChallenges level.logLaneLen).bind fun oodPoint ↦
-        (sampleChallenges level.padLen).bind fun betas ↦
-        readScalar.bind fun oodValue ↦
-        (grindProofOfWork Whir.queryGrindingBits).bind fun _ ↦
-        (sampleQueries level.logDomain level.queries).bind fun queries ↦
-        sampleChallenge.bind fun lam ↦
-        (queryOpenings index queries).bind fun leaves ↦
-        VerifierProgram.ret (switchState level s oodPoint betas lam queries
-          (s.claim + lam * oodValue + lam * lam *
-            batchedI index (eqKernel alphas) (powers lam queries.length) leaves), betas)) :=
-  Sim.bind_commit _ _ _ _ _ _ <|
-    Sim.bind_lift (Plain.sampleN _) fun _ ↦ Sim.bind_lift (Plain.sampleN _) fun _ ↦
-      Sim.bind_lift Plain.readE fun _ ↦ Sim.bind_lift (Plain.grindP _) fun _ ↦
-        Sim.bind_lift (Plain.queries _ _) fun _ ↦ Sim.bind_lift Plain.sampleE fun _ ↦
-          Sim.bind_query _ _ _ (by
-            rw [List.getD_append _ _ _ _ hws, List.getD_append _ _ _ _ hrows]
-            exact hi) fun _ ↦ ⟨rfl, rfl, rfl⟩
-
-/-- The code switch of the ghost, then its follower on the state and the pad weights. -/
-theorem switchTail_eq {A : Type} (index : ℕ) (level next : Level) (width : ℕ) (s : WhirState)
-    (alphas : List E) (k : WhirState → List E → VerifierProgram A) :
-    switchTail index level next width s alphas k =
-      ((readCommitment next.logDomain width (3 * 2 ^ next.fold)).bind fun _ ↦
-        (sampleChallenges level.logLaneLen).bind fun oodPoint ↦
-        (sampleChallenges level.padLen).bind fun betas ↦
-        readScalar.bind fun oodValue ↦
-        (grindProofOfWork Whir.queryGrindingBits).bind fun _ ↦
-        (sampleQueries level.logDomain level.queries).bind fun queries ↦
-        sampleChallenge.bind fun lam ↦
-        (queryOpenings index queries).bind fun leaves ↦
-        VerifierProgram.ret (switchState level s oodPoint betas lam queries
-          (s.claim + lam * oodValue + lam * lam *
-            batchedI index (eqKernel alphas) (powers lam queries.length) leaves), betas)).bind
-        fun x ↦ k x.1 x.2 := by
-  simp only [switchTail, bind_eq, VerifierProgram.bind_assoc, ret_bind]
+      (switchTail index level next width s alphas fun s' betas ↦
+        VerifierProgram.ret (s', betas)) := by
+  unfold switchTail
+  simp only [bind_eq, VerifierProgram.bind_assoc, ret_bind]
+  exact Sim.bind_commit _ _ _ _ _ _ <|
+    Sim.bind_lift (plain_sampleChallenges _) fun _ ↦
+      Sim.bind_lift (plain_sampleChallenges _) fun _ ↦
+        Sim.bind_lift plain_readScalar fun _ ↦ Sim.bind_lift (plain_grindProofOfWork _) fun _ ↦
+          Sim.bind_lift (plain_sampleQueries _ _) fun _ ↦
+            Sim.bind_lift plain_sampleChallenge fun _ ↦
+              Sim.bind_query _ _ _ (by
+                rw [List.getD_append _ _ _ _ hws, List.getD_append _ _ _ _ hrows]
+                exact hi) fun _ ↦ ⟨rfl, rfl, rfl⟩
 
 /-- **Step 5**: the verifier's base case, whose completion appends three words to the rows of a
 leaf, and the ghost's, on a commitment with three words more than its rows. -/
@@ -347,11 +252,11 @@ theorem sim_base (index : ℕ) (level : Level) (s : WhirState) (alphas : List E)
     (hi : ws.getD index 0 = rows.getD index 0 + 3) :
     Sim (fun _ _ (_ : Unit) (_ : Unit) ↦ True) ws rows
       (baseCase index level (eqKernel alphas) s) (baseTail index level s alphas) :=
-  Sim.bind_lift Plain.readE fun _ ↦ Sim.bind_lift Plain.sampleE fun _ ↦
-    Sim.bind_lift (Plain.readN _) fun _ ↦ Sim.bind_lift (Plain.grindP _) fun _ ↦
-      Sim.bind_lift (Plain.queries _ _) fun _ ↦
-        Sim.bind_lift (Plain.rounds _ _ _) fun _ ↦
-          Sim.bind_lift (Plain.require _) fun _ ↦
+  Sim.bind_lift plain_readScalar fun _ ↦ Sim.bind_lift plain_sampleChallenge fun _ ↦
+    Sim.bind_lift (plain_readScalars _) fun _ ↦ Sim.bind_lift (plain_grindProofOfWork _) fun _ ↦
+      Sim.bind_lift (plain_sampleQueries _ _) fun _ ↦
+        Sim.bind_lift (plain_sumcheck _ _ _) fun _ ↦
+          Sim.bind_lift (plain_require _) fun _ ↦
             ⟨rfl, fun _ leaf hl ↦ by
               simp only [List.length_append, List.length_drop, List.length_cons, List.length_nil]
               omega,
@@ -375,7 +280,7 @@ theorem sim_whirLevels : ∀ (levels : List Level) (index : ℕ) (stateOf : E �
   | level :: next :: rest, index, stateOf, ws, rows, hws, hrows, hi =>
     Sim.bind (sim_rounds level stateOf) fun _ _ _ x h ↦ by
       obtain ⟨rfl, rfl, rfl⟩ := h
-      rw [switchTail_eq]
+      rw [switchTail_eq_bind]
       refine Sim.bind (sim_switch index level next _ _ x.2.1 (by omega) (by omega)
           (by simpa using hi.le))
         fun _ _ _ y h ↦ ?_
@@ -388,66 +293,7 @@ theorem sim_whirLevels : ∀ (levels : List Level) (index : ℕ) (stateOf : E �
 
 end Levels
 
-/-! ## The claims and the rest of a history -/
-
-/-- A function of events that reads no committed word reads a history as its skeleton. -/
-theorem filterMap_skel {β : Type} (f : Ev → Option β) (hf : ∀ e, f (Rom.skelEv e) = f e)
-    (h : List Ev) : (Rom.skel h).filterMap f = h.filterMap f := by
-  rw [Rom.skel, List.filterMap_map]
-  exact List.filterMap_congr fun e _ ↦ hf e
-
-/-- The claims of a root history are those of its skeleton. -/
-theorem rootClaims_skel (n : ℕ) (h : List Ev) : rootClaims n (Rom.skel h) = rootClaims n h := by
-  have hs : ((Rom.skel h).drop 1).take (3 * n + 3) = Rom.skel ((h.drop 1).take (3 * n + 3)) := by
-    simp only [Rom.skel, List.map_take, List.map_drop]
-  unfold rootClaims
-  rw [hs, filterMap_skel _ fun e ↦ by cases e <;> rfl]
-
-/-- A completion reads no committed word. -/
-theorem PcsProgram.completionAt_skel {A : Type} : ∀ (l : List Ev) (p : PcsProgram A)
-    (rows : List ℕ), p.completionAt rows (Rom.skel l) = p.completionAt rows l
-  | [], _, _ => rfl
-  | e :: es, p, rows => by
-    cases p <;> cases e <;>
-      first
-      | exact PcsProgram.completionAt_skel es _ _
-      | rfl
-
-/-- **leanPCS's completion reads the skeleton of the history only.** -/
-theorem pcsCmp_skel (shape : Shape) (levels : List Level) (h : List Ev) :
-    pcsCmp shape levels (Rom.skel h) = pcsCmp shape levels h := by
-  have hd : (Rom.skel h).drop (rootLen shape.n) = Rom.skel (h.drop (rootLen shape.n)) := by
-    simp only [Rom.skel, List.map_drop]
-  rw [pcsCmp, pcsCmp, rootClaims_skel, hd, PcsProgram.completionAt_skel]
-
-/-- The claims of a history that starts with a root history. -/
-theorem rootClaims_cons_append (n : ℕ) (e : Ev) (point ood₁ ood₂ : List E)
-    (value value₁ value₂ : E) (hpoint : point.length = n) (hood₁ : ood₁.length = n)
-    (hood₂ : ood₂.length = n) (l : List Ev) :
-    rootClaims n (e :: (point ++ ood₁ ++ ood₂ ++ [value, value₁, value₂]).map Ev.read ++ l) =
-      [(point, value), (ood₁, value₁), (ood₂, value₂)] := by
-  have hd : ((e :: (point ++ ood₁ ++ ood₂ ++ [value, value₁, value₂]).map Ev.read ++ l).drop
-      1).take (3 * n + 3) = (point ++ (ood₁ ++ (ood₂ ++ [value, value₁, value₂]))).map Ev.read := by
-    rw [List.cons_append, List.drop_succ_cons, List.drop_zero,
-      List.take_left' (by simp only [List.length_map, List.length_append, List.length_cons,
-        List.length_nil]; omega), List.append_assoc, List.append_assoc]
-  have hf : ∀ (f : Ev → Option E), (∀ x, f (Ev.read x) = some x) → ∀ xs : List E,
-      (xs.map Ev.read).filterMap f = xs := fun f hf xs ↦ by
-    rw [List.filterMap_map, show f ∘ Ev.read = some from funext hf, List.filterMap_some]
-  have h3 : ∀ j, (point ++ (ood₁ ++ (ood₂ ++ [value, value₁, value₂]))).getD (3 * n + j) 0 =
-      [value, value₁, value₂].getD j 0 := fun j ↦ by
-    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, ← List.getElem?_drop,
-      ← List.append_assoc, ← List.append_assoc,
-      List.drop_left' (by simp only [List.length_append]; omega)]
-  have h30 := h3 0
-  rw [Nat.add_zero] at h30
-  unfold rootClaims
-  rw [hd, hf _ fun _ ↦ rfl]
-  dsimp only
-  rw [h30, h3 1, h3 2, List.take_left' hpoint, List.drop_left' hpoint, List.take_left' hood₁,
-    show 2 * n = n + n by omega, ← List.drop_drop, List.drop_left' hpoint,
-    List.drop_left' hood₁, List.take_left' hood₂]
-  rfl
+/-! ## Root histories -/
 
 /-- A root history has `rootLen` events. -/
 theorem length_rootHistory (shape : Shape) (first : Level) (W₀ : Word) (point ood₁ ood₂ : List E)
@@ -468,6 +314,25 @@ theorem commits_rootHistory (shape : Shape) (first : Level) (W₀ : Word) (point
     | nil => rfl
     | cons x l ih => exact ih
   rw [rootHistory, commits, h]
+
+/-- **A root history names its statement**: root histories of points of equal lengths are equal
+only for the same word, points and values. -/
+theorem rootHistory_inj {shape : Shape} {first : Level} {W₀ W₀' : Word}
+    {point ood₁ ood₂ point' ood₁' ood₂' : List E} {value value₁ value₂ value' value₁' value₂' : E}
+    (hpoint : point.length = point'.length) (hood₁ : ood₁.length = ood₁'.length)
+    (hood₂ : ood₂.length = ood₂'.length)
+    (h : rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂ =
+      rootHistory shape first W₀' point' ood₁' ood₂' value' value₁' value₂') :
+    W₀ = W₀' ∧ point = point' ∧ ood₁ = ood₁' ∧ ood₂ = ood₂' ∧ value = value' ∧
+      value₁ = value₁' ∧ value₂ = value₂' := by
+  simp only [rootHistory, List.cons.injEq, Ev.commit.injEq, true_and] at h
+  obtain ⟨hW, hl⟩ := h
+  have hl' := List.map_injective_iff.mpr (fun _ _ h ↦ Ev.read.inj h) hl
+  obtain ⟨h1, h2⟩ := List.append_inj hl' (by simp [hpoint, hood₁, hood₂])
+  obtain ⟨h3, h4⟩ := List.append_inj h1 (by simp [hpoint, hood₁])
+  obtain ⟨h5, h6⟩ := List.append_inj h3 hpoint
+  simp only [List.cons.injEq, and_true] at h2
+  exact ⟨hW, h5, h6, h4, h2.1, h2.2.1, h2.2.2⟩
 
 /-! ## Histories at which the ghost opens -/
 
@@ -553,15 +418,8 @@ theorem pcsCmp_length (shape : Shape) (levels : List Level) (first : Level)
     (pcsCmp shape levels h x leaf).length = c.2.1 := by
   obtain ⟨W₀, point, ood₁, ood₂, value, value₁, value₂, l, k', hpoint, hood₁, hood₂, rfl, ha'⟩ :=
     inv_rootHistory_of_after_query shape levels first hfirst ha
-  have hclaims : rootClaims shape.n
-      (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂ ++ l) =
-      [(point, value), (ood₁, value₁), (ood₂, value₂)] :=
-    rootClaims_cons_append shape.n _ point ood₁ ood₂ value value₁ value₂ hpoint hood₁ hood₂ l
-  have hdrop : (rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂ ++ l).drop
-      (rootLen shape.n) = l :=
-    List.drop_left' (length_rootHistory shape first W₀ point ood₁ ood₂ value value₁ value₂ hpoint
-      hood₁ hood₂)
-  rw [pcsCmp, hclaims, hdrop, ← hl]
+  rw [pcsCmp_rootHistory_append shape levels first W₀ point ood₁ ood₂ value value₁ value₂ hpoint
+    hood₁ hood₂ l, ← hl]
   refine Sim.length_completionAt l (sim_whirLevels levels 0 _ [shape.lanes] [shape.lanes] rfl rfl
     (by have : ¬ levels.length = 1 := by omega
         simp [this])) ha' x leaf ?_

@@ -15,8 +15,7 @@ What the random-oracle engine reads off the structure of the ghost program
   follows each (`Moves`, `LeanVM.Protocol.EndToEnd.Sound.Moves`).
 * `rows_pcsProgramI`: every commitment carries rows that fit its leaves (`Rows`).
 * `after_rootHistory_append`: past the root history of a statement, the ghost program is
-  `verifyWhirI` on the statement's three claims; `inv_rootHistory_of_after_query`: a history at
-  which the ghost opens starts with a root history.
+  `verifyWhirI` on the statement's three claims.
 * `reachable_of_after`: a history a program follows, with well-shaped words and no opening, is a
   run of it. `Spec.D_of_moves`: a run of prover moves keeps the doom of a specification.
 -/
@@ -113,12 +112,6 @@ theorem valid_of_ladder {shape : Shape} {levels : List Level}
     · rfl
   rw [hn] at h
   cases h
-
-/-- The levels a shape's ladder gives are its levels. -/
-theorem levels_of_ladder {shape : Shape} {levels : List Level}
-    (h : ladder shape.n shape.logInvRate = some levels) : levels = pcsLevels shape := by
-  rw [pcsLevels, h]
-  rfl
 
 /-- The ghost program of a valid shape is the ghost on its levels. -/
 theorem pcsProgramI_eq_on {shape : Shape} (hv : shape.Valid) :
