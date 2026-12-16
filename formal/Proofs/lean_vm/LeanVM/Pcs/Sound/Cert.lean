@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Extractor
+public import LeanVM.Pcs.Sound.GhostMoves
 public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
@@ -102,6 +103,10 @@ theorem levels_eq (hv : shape.Valid) :
       rfl
     rw [e]
     rfl
+
+theorem head_levels (hv : shape.Valid) : (pcsLevels shape).head? = some (level₀ shape) := by
+  rw [levels_eq hv]
+  rfl
 
 theorem head_logDomain (hv : shape.Valid) :
     ((pcsLevels shape).head?.map (·.logDomain)).getD 0 = (level₀ shape).logDomain := by
@@ -229,7 +234,12 @@ theorem pcsCert_D_root (hv : shape.Valid) (W₀ : Word) (hW : WellShaped shape.l
     (hood₁ : ood₁.length = shape.n) (hood₂ : ood₂.length = shape.n) :
     (pcsCert shape hv).D
       (rootHistory shape (level₀ shape) W₀ point ood₁ ood₂ value value₁ value₂) := by
-  sorry -- TODO(WP-S): unfold the doom of `Spec.bind` along the statement's reads
+  have hr := reachable_rootHistory shape (pcsLevels shape) (level₀ shape) (head_levels hv) W₀ hW
+    point ood₁ ood₂ value value₁ value₂ hpoint hood₁ hood₂
+  rw [pcsProgramI_eq hv] at hr
+  exact Spec.D_of_moves (pcsSpec0 shape hv) (reach_nil_iff.2 hr)
+    (isMoveEv_rootHistory shape _ W₀ point ood₁ ood₂ value value₁ value₂)
+    ((pcsSpec0 shape hv).start_D [] rfl)
 
 /-! ## What the random-oracle engine asks of the ghost program
 
@@ -239,8 +249,8 @@ root histories and its completion, stated on `pcsProgramI` and `pcsCmp`. -/
 /-- A reachable history of the ghost program ends with a grind of at most `64` bits: its grinds
 have `Whir.queryGrindingBits` bits. -/
 theorem grindBits_le_of_reachable_pcs {h : List Ev} (hr : (pcsProgramI shape).Reachable h) :
-    grindBits h ≤ 64 := by
-  sorry -- TODO(WP-S): every `grind` node of the ghost has `Whir.queryGrindingBits` bits
+    grindBits h ≤ 64 :=
+  (moves_pcsProgramI (by decide) shape).grindBits_le hr
 
 /-- **The certificate's bound, as the engine reads it**: with the grind's discount capped at `64`
 bits. -/
@@ -266,11 +276,21 @@ theorem rooted_rootHistory (hv : shape.Valid) (W₀ : Word) (hW : WellShaped sha
         some ((verifyWhirI (pcsLevels shape)
           [(point, value), (ood₁, value₁), (ood₂, value₂)]).bind fun _ ↦
             VerifierProgram.ret true) := by
-  sorry -- TODO(WP-S): follow `rootReads` and the last read
+  have hr := reachable_rootHistory shape (pcsLevels shape) (level₀ shape) (head_levels hv) W₀ hW
+    point ood₁ ood₂ value value₁ value₂ hpoint hood₁ hood₂
+  have ha := after_rootHistory_append shape (pcsLevels shape) (level₀ shape) (head_levels hv) W₀
+    point ood₁ ood₂ value value₁ value₂ hpoint hood₁ hood₂ []
+  rw [List.append_nil, after_nil] at ha
+  rw [← pcsProgramI_eq hv]
+  refine ⟨hr, ?_, ?_, ha⟩
+  · rw [rootHistory_eq_concat]
+    exact Rom.boundary_append_read _ _
+  · rw [rootHistory_eq_concat]
+    exact Rom.grindBits_append_read _ _
 
 /-- The rows of every commitment of the ghost program fit its leaves. -/
-theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) := by
-  sorry -- TODO(WP-S): `shape.lanes ≤ shape.lanes` and `3 · 2^ℓ ≤ leafWidth`
+theorem rowsFit_pcsProgramI : RowsFit (pcsProgramI shape) :=
+  (rows_pcsProgramI shape).rowsFit
 
 /-- **leanPCS's completion fits the ghost program**: it gives each opened leaf the width its
 commitment declares. -/
