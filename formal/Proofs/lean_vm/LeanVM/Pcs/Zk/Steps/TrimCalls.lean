@@ -10,7 +10,7 @@ public import LeanVM.Pcs.Calls
 `Q + 2^82` times, the distinguisher's `Q` and the honest prover's. The Merkle-lazy environment
 (`driveLazy`) calls it only at a move that is the next step of the verifier's program, within that
 step's cost (`drive_costPost`), so a script's moves cost at most the program's budget
-(`interp_cost`).
+(`interp_piCost`).
 -/
 
 @[expose] public section
@@ -116,7 +116,7 @@ theorem lift_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
         simp only [piCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
 
 /-- Planting a tree of `2^height` leaves costs at most `2^height`. -/
-theorem plantLevels_cost (height : Nat) :
+theorem plantLevels_piCost (height : Nat) :
     Common.QueryCostAtMost (plantLevels lazyOps height) piCost (2 ^ height) := by
   unfold plantLevels
   refine cost_bind (a := 0) ?_ (fun leaves ↦ cost_bind (levelsWithHash_cost hashCost_piCost _ _)
@@ -197,7 +197,7 @@ theorem drive_costPost (q : Move Word) (d : LazyDriver A) (b : Nat)
       have hnote : Common.QueryCostAtMost (lazyOps.note (leafContents h word)) piCost 0 :=
         Common.isWeightBound_query (spec := LSpec) piCost (.inr (.inr _))
       refine ⟨2 ^ h * (blocks (8 * L) + 1) + 2, hle, ((costPost_of_cost hnote).bind fun _ _ ↦
-        (costPost_of_cost (plantLevels_cost h)).bind fun levels _ ↦
+        (costPost_of_cost (plantLevels_piCost h)).bind fun levels _ ↦
         (costPost_of_cost (absorb_cost hashCost_piCost _ _ _)).bind fun sp0 _ ↦
         (costPost_of_cost (absorb_cost hashCost_piCost _ _ _)).bind fun sp1 _ ↦
         costPost_pure fun _ ↦ hk).mono ?_⟩
@@ -227,7 +227,7 @@ theorem drive_costPost (q : Move Word) (d : LazyDriver A) (b : Nat)
     · exact ⟨0, Nat.zero_le _, costPost_pure (budget_stop fuel L height width _ _ _ _)⟩
 
 /-- **A script's moves in the Merkle-lazy environment cost at most the program's budget.** -/
-theorem interp_cost {α : Type} (c : Rpm.Free (Move Word) Move.Answer α) :
+theorem interp_piCost {α : Type} (c : Rpm.Free (Move Word) Move.Answer α) :
     ∀ (d : LazyDriver A) (b : Nat), Budget fuel L height width d b →
       Common.QueryCostAtMost ((c.interp (driveLazy lazyOps fuel fallback)).run d) piCost b := by
   induction c with
@@ -246,7 +246,7 @@ end Driver
 /-! ## The game -/
 
 /-- **The Merkle-lazy opening at a valid shape** calls the permutation at most `2^33` times. -/
-theorem lazyProve_cost {shape : Shape} (hvalid : shape.Valid) (commitment : Commitment)
+theorem lazyProve_piCost {shape : Shape} (hvalid : shape.Valid) (commitment : Commitment)
     (claim : PcsClaim shape.n) (firstLevels : Array (Array Digest256))
     (usedWords : List E × List E → Vector K (2 ^ shape.n)) :
     Common.QueryCostAtMost
@@ -265,7 +265,7 @@ theorem lazyProve_cost {shape : Shape} (hvalid : shape.Valid) (commitment : Comm
   refine ((oodPointsWith_cost hashCost_piCost _ _).bind fun ood ↦
     (claimSeedWith_cost hashCost_piCost _ _ _).bind fun seed ↦
     (lift_liftCoins_cost _).bind fun coins ↦ (hnote _).bind fun _ ↦
-    (interp_cost (2 ^ 25) 51 (maxLogDomain (first :: rest)) 64 _ _ _ _
+    (interp_piCost (2 ^ 25) 51 (maxLogDomain (first :: rest)) 64 _ _ _ _
       fun _ ↦ verifyWhir_proverCost hfit _ _).bind (b := whirCost
         (verifierCosts (maxLogDomain (first :: rest)) 64) (first :: rest)) fun r ↦ ?_).mono
     (by omega)
@@ -278,7 +278,7 @@ theorem lazyProve_cost {shape : Shape} (hvalid : shape.Valid) (commitment : Comm
     exact ⟨le_maxLogDomain List.mem_cons_self, le_rfl, hfit.first⟩
 
 /-- Planting the tree of level `0` costs at most the calls of `commit`. -/
-theorem plantFirst_cost (shape : Shape) :
+theorem plantFirst_piCost (shape : Shape) :
     Common.QueryCostAtMost (plantFirst lazyOps shape) piCost (commitCalls shape) := by
   unfold plantFirst commitCalls
   rcases ladder shape.n shape.logInvRate with _ | _ | ⟨first, rest⟩
@@ -286,7 +286,7 @@ theorem plantFirst_cost (shape : Shape) :
   · exact cost_pure _ _
   · have : 2 ^ first.logDomain ≤ 2 ^ first.logDomain * (blocks (8 * 2 ^ first.fold) + 1) :=
       Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
-    exact (plantLevels_cost _).mono (by dsimp only; omega)
+    exact (plantLevels_piCost _).mono (by dsimp only; omega)
 
 /-- **The Merkle-lazy game's calls of the permutation**: the distinguisher's `Q` and the honest
 prover's, at most `2^82`. -/
@@ -302,10 +302,10 @@ theorem lazyGame_piCost (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
     have h1 := (calls_le hvalid hl).1
     have h2 := (calls_le hvalid hl).2.2
     unfold verifierCalls at h2
-    refine ((plantFirst_cost choice.shape).bind fun firstLevels ↦
+    refine ((plantFirst_piCost choice.shape).bind fun firstLevels ↦
       (oodPointsWith_cost hashCost_piCost _ _).bind fun ood ↦
       lift_bind_cost _ rest (2 ^ 33) _ (hrest _) _ fun pd left hleft ↦ ?_).mono (by omega)
-    exact ((lazyProve_cost hvalid _ _ _ _).bind fun pv ↦
+    exact ((lazyProve_piCost hvalid _ _ _ _).bind fun pv ↦
       (lift_cost _ left (hleft pv.1)).bind fun _ ↦ cost_pure _ 0).mono (by omega)
   · exact cost_pure _ _
 
