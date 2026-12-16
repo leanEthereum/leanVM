@@ -18,9 +18,8 @@ Along a history with no bad prefix, the shift lemma (`shift_proved`) gives coins
 change of the words against the answers of a stream of challenges that extends the history's
 (`exists_shift_history`). Adding `η` to the honest prover's coins keeps their law
 (`pr_translate`): the samplers are uniform on the coins of the levels' lengths
-(`proverCoins_uniformOn`), which the sum with `η` permutes. The lengths that `Coins.lean` names
-`Sized` are those that `Iop.lean` names `WellFormed` (`laneSized_iff`, `proveWellFormed_iff`),
-and the two sums of coins are the same function.
+(`proverCoins_uniformOn`), which the sum with `η` permutes. The samplers' lengths are the levels'
+(`commitWellFormed_iff`, `proveWellFormed_iff`).
 -/
 
 @[expose] public section
@@ -30,63 +29,6 @@ namespace LeanPcs.Zk
 open LeanVM LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## The two names of the coins' lengths -/
-
-/-- The lengths of a level's coins, as the samplers and as the honest prover's inputs name
-them. -/
-theorem laneSized_iff {A : Type} (level : Level) (r : Prover.LaneRandomness A) :
-    r.Sized level ↔ r.WellFormed level :=
-  ⟨fun h ↦ ⟨h.1.1, h.1.2, h.2.1, h.2.2⟩, fun h ↦ ⟨⟨h.1, h.2.1⟩, h.2.2.1, h.2.2.2⟩⟩
-
-/-- The lengths of a code switch's coins, as the samplers and as the honest prover's inputs name
-them. -/
-theorem switchSized_iff (level next : Level) (isLast : Prop) [Decidable isLast] (last : Bool)
-    (h : isLast ↔ last = true) (r : Prover.SwitchRandomness) :
-    r.Sized level next isLast ↔ r.WellFormed level next last := by
-  unfold Prover.SwitchRandomness.Sized Prover.SwitchRandomness.WellFormed
-  rw [laneSized_iff]
-  by_cases hl : isLast
-  · simp [hl, h.mp hl]
-  · have hlast : ¬last = true := fun e ↦ hl (h.mpr e)
-    simp [hl, hlast]
-
-private theorem forall₂_sized_iff : ∀ (levels : List Level) (rs : List Prover.SwitchRandomness)
-    (k total : ℕ), total = k + levels.length →
-    (List.Forall₂ (fun r (x : (Level × Level) × ℕ) ↦ r.Sized x.1.1 x.1.2 (x.2 + 2 = total)) rs
-        ((levels.zip levels.tail).zipIdx k) ↔ CoinsWellFormed levels rs)
-  | [], rs, k, total, _ => by cases rs <;> simp [CoinsWellFormed]
-  | [level], rs, k, total, _ => by cases rs <;> simp [CoinsWellFormed]
-  | level :: next :: rest, [], k, total, _ => by simp [CoinsWellFormed]
-  | level :: next :: rest, r :: rs, k, total, h => by
-    have ih := forall₂_sized_iff (next :: rest) rs (k + 1) total (by
-      simp only [List.length_cons] at h ⊢
-      omega)
-    have hlast : k + 2 = total ↔ rest.isEmpty = true := by
-      rw [List.isEmpty_iff, ← List.length_eq_zero_iff]
-      simp only [List.length_cons] at h
-      omega
-    simp only [List.tail_cons, List.zip_cons_cons, List.zipIdx_cons, List.forall₂_cons,
-      CoinsWellFormed]
-    exact and_congr (switchSized_iff level next _ _ hlast r) ih
-
-/-- **The coins of `prove` have the samplers' lengths exactly when they have the levels'**
-(`CoinsWellFormed`). -/
-theorem proveWellFormed_iff {shape : Shape} {levels : List Level}
-    (hlevels : ladder shape.n shape.logInvRate = some levels)
-    (rs : List Prover.SwitchRandomness) : ProveWellFormed shape rs ↔ CoinsWellFormed levels rs := by
-  unfold ProveWellFormed
-  rw [hlevels]
-  exact forall₂_sized_iff levels rs 0 levels.length (Nat.zero_add _).symm
-
-/-- **The coins of `commit` have the samplers' lengths exactly when they have those of level
-`0`.** -/
-theorem commitWellFormed_iff {shape : Shape} {first : Level} {rest : List Level}
-    (hlevels : ladder shape.n shape.logInvRate = some (first :: rest))
-    (r : Prover.LaneRandomness K) : CommitWellFormed shape r ↔ r.WellFormed first := by
-  unfold CommitWellFormed
-  rw [hlevels]
-  exact laneSized_iff first r
 
 /-! ## The law of the prover's coins -/
 
