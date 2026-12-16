@@ -14,6 +14,8 @@ on:
         value: ${{ jobs.affected.outputs.lean_vm }}
       sig_asm:
         value: ${{ jobs.affected.outputs.sig_asm }}
+      prover_asm:
+        value: ${{ jobs.affected.outputs.prover_asm }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
       bench:
@@ -32,6 +34,7 @@ jobs:
       common: ${{ steps.affected.outputs.common }}
       lean_vm: ${{ steps.affected.outputs.lean_vm }}
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
+      prover_asm: ${{ steps.affected.outputs.prover_asm }}
       rust: ${{ steps.affected.outputs.rust }}
       bench: ${{ steps.affected.outputs.bench }}
     steps:

@@ -24,13 +24,22 @@ class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
         cases = {
             "formal/Spec/LeanIsa.lean": LEAN,
-            "formal/Security/Theorems.lean": LEAN - {"sig_asm"},
+            "formal/Security/Theorems.lean": LEAN - {"sig_asm", "prover_asm"},
             "formal/Proofs/common/Common.lean": {"common", "lean_vm"},
             "formal/Proofs/fast/Fast/Keccak.lean": LEAN - {"statement"},
             "formal/Proofs/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm"},
-            "formal/Proofs/elf/Elf.lean": {"sig_asm"},
-            "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm"} | SCANS,
-            "formal/Bridge/rustc/build.sh": {"sig_asm"},
+            "formal/Proofs/elf/Elf.lean": {"sig_asm", "prover_asm"},
+            "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm", "prover_asm"} | SCANS,
+            "formal/Bridge/rustc/build.sh": {"sig_asm", "prover_asm"},
+            # `Bridge` is one package: the jobs of both machine-code projects build it, with the pinned compiler and
+            # the `memcpy` and `memset` that both assemblies are built with.
+            "formal/Bridge/rustc/rust-toolchain.toml": {"sig_asm", "prover_asm"},
+            "formal/Bridge/rustc/mem.rs": {"sig_asm", "prover_asm"},
+            "formal/Bridge/rustc/build-transcript.sh": {"sig_asm", "prover_asm"},
+            "formal/Bridge/rustc/asm/transcript-x86_64.s": {"sig_asm", "prover_asm"},
+            "formal/Proofs/lean_sig_asm/XmssAsm/X64.lean": {"sig_asm", "prover_asm"},
+            "formal/Proofs/lean_prover_asm/ProverAsm/Transcript/X64.lean": {"prover_asm"},
+            "formal/Proofs/lean_prover_asm/scripts/transcript_kat.txt": {"prover_asm"},
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)
@@ -45,6 +54,9 @@ class LeanTests(unittest.TestCase):
         self.assertEqual(select("formal/Proofs/common/lake-manifest.json"), {"common", "lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/lean_vm/LeanVM/Arithmetization/Statement.lean"), {"lean_vm"} | SCANS)
         self.assertEqual(select("formal/Proofs/lean_vm/lakefile.lean"), {"lean_vm"} | SCANS)
+        self.assertEqual(select("formal/Proofs/lean_prover_asm/lakefile.toml"), SCANS)
+        self.assertEqual(select("formal/Bridge/ProverAsm/Statement/Transcript/X64.lean"), SCANS)
+        self.assertEqual(select(".github/CODEOWNERS"), SCANS)
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Spec/Verifier/Parameters.lean"), LEAN | RUST)
@@ -78,7 +90,17 @@ class RustTests(unittest.TestCase):
     def test_the_rust_selects_its_readers(self):
         for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "guests/lean_ethereum.py"):
             self.assertEqual(select(path), READERS, path)
-        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
+        self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm", "prover_asm"})
+        self.assertEqual(select("crates/lean_xmss/src/lib.rs"), READERS | {"sig_asm"})
+        # What `lean_prover_asm` compiles: the assembly from `keccak256` and `state.rs`, the known answers from
+        # the three crates.
+        for path in ("crates/fiat_shamir_prover/src/state.rs", "crates/fiat_shamir_prover/src/lib.rs",
+                     "crates/fiat_shamir_prover/Cargo.toml", "crates/keccak256/Cargo.toml",
+                     "crates/verifier/src/lib.rs"):
+            self.assertEqual(select(path), READERS | {"prover_asm"}, path)
+        # The workspace's manifests and cargo's configuration, which `transcript-kat`'s crates are built with.
+        for path in ("Cargo.toml", "Cargo.lock", ".cargo/config.toml"):
+            self.assertEqual(select(path), READERS | {"prover_asm"}, path)
         self.assertEqual(select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm"})
         self.assertEqual(
             select("crates/lean_sphincs/tests/lean_sphincs/known_answer_rejects.hex"), READERS | {"sig_asm"}
@@ -97,7 +119,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
-        self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
+        self.assertEqual(select(".github/workflows/prover-asm-proofs.yml"), {"prover_asm"})
+        self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm", "prover_asm"})
 
     def test_the_selection_selects_everything(self):
         for path in (".github/scripts/affected.py", ".github/scripts/test_affected.py",
@@ -182,6 +205,10 @@ class OtherTests(unittest.TestCase):
                      "bindings/go/sphincs.go", "bindings/zig/include/lean_pq_native.h"):
             self.assertEqual(select(path), {"sig_asm"}, path)
         self.assertEqual(select("bindings/python/src/lib.rs"), NONE)
+
+    def test_the_prover_asm_job_reads_no_document(self):
+        for path in ("formal/Proofs/lean_prover_asm/TCB.md", "formal/Proofs/lean_prover_asm/README.md"):
+            self.assertEqual(select(path), NONE, path)
 
     def test_an_empty_diff_selects_nothing(self):
         self.assertEqual(select(), NONE)

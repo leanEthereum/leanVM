@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the five proof
-# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`) as .github/workflows/lean.yml
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the six proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `lean_prover_asm`) as .github/workflows/lean.yml
 # does, one after another, each in its own directory with its own manifest, then lean_vm against this
 # repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
 # them writes them (`regen-guest.sh`), so
-# `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm` and `lean` need rustup, for the
-# pinned assembly (`Bridge/rustc/build.sh --check`). `lake build` at the root runs it.
+# `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm`, `lean_prover_asm` and `lean` need rustup,
+# for the pinned assembly (`Bridge/rustc/build.sh --check`, `Bridge/rustc/build-transcript.sh --check`), and
+# `lean_prover_asm` needs cargo, for its known answers. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [leanvm]
-#   (default: all six; `lean` is the first five, the first three built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [lean_prover_asm] [leanvm]
+#   (default: all seven; `lean` is the first six, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -322,7 +323,7 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
-  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|Elf|RustcIngest|Native)'
+  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|ProverAsm|Elf|RustcIngest|Native)'
 }
 elf() {
   local axioms_in=""
@@ -341,15 +342,17 @@ elf() {
 }
 
 # The assembly the proofs read is rustc's, reproduced from this commit's Rust in two fresh trees and pinned by
-# `Bridge/rustc/SHA256SUMS`, as `.github/actions/proved-assembly` checks it.
+# `Bridge/rustc/SHA256SUMS`, as `.github/actions/proved-assembly` checks it: project $1's, by its script $2
+# (`build.sh` for the signature verifiers, `build-transcript.sh` for the prover's transcript, pinned by
+# `Bridge/rustc/SHA256SUMS-transcript`).
 assembly() {
   local toolchain
-  command -v rustup > /dev/null || fail "lean_sig_asm: the pinned assembly needs rustup (rustc/build.sh)"
+  command -v rustup > /dev/null || fail "$1: the pinned assembly needs rustup (rustc/$2)"
   toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' Bridge/rustc/rust-toolchain.toml)
   rustup toolchain install "$toolchain" --profile minimal \
     --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
-  step "lean_sig_asm: the pinned assembly reproduces (rustc/build.sh --check)"
-  Bridge/rustc/build.sh --check || fail "lean_sig_asm: the assembly is not the pinned one"
+  step "$1: the pinned assembly reproduces (rustc/$2 --check)"
+  "Bridge/rustc/$2" --check || fail "$1: the assembly is not the pinned one"
 }
 
 lean_sig_asm() {
@@ -360,7 +363,7 @@ lean_sig_asm() {
   lakefiles
   bridge
   statement_scan
-  assembly
+  assembly lean_sig_asm build.sh
   cache_get Proofs/lean_sig_asm
   if wants elf; then build Proofs/elf '(Elf|RustcIngest)'; fi
   build Proofs/lean_sig_asm '(SphincsAsm|XmssAsm|Native)'
@@ -415,6 +418,46 @@ lean_sig_asm() {
   axioms Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   fast_check Proofs/lean_sig_asm
   if wants elf; then replay Bridge Proofs/elf Proofs/lean_sig_asm; else replay Bridge Proofs/lean_sig_asm; fi
+}
+
+# The machine-code proofs of the prover's transcript (`lean_prover_asm`, on its statements in `Bridge`), a workspace
+# of its own that requires `elf` and `lean_sig_asm`, whose modules its build writes too, so built and asked for its
+# axioms there, as `.github/workflows/prover-asm-proofs.yml` does. Every module of it and of `Bridge` (which
+# `lean_sig_asm` replays when it runs too), and of their Kraken closure, is replayed through the kernel.
+lean_prover_asm() {
+  local axioms_in=""
+  no_escapes Proofs/elf
+  no_escapes Proofs/fast
+  no_escapes Proofs/lean_sig_asm
+  no_escapes Proofs/lean_prover_asm
+  lakefiles
+  bridge
+  statement_scan
+  assembly lean_prover_asm build-transcript.sh
+  cache_get Proofs/lean_prover_asm
+  build Proofs/lean_prover_asm '(ProverAsm|NativeProver|NativeRustcProver)'
+  step "lean_prover_asm: the printers of the ingested programs and the known answers' checker"
+  (cd Proofs/lean_prover_asm && lake build print-transcript-code-arm print-transcript-code-x64 check-transcript-kat) >&2 ||
+    fail "lean_prover_asm: an executable"
+  step "lakefiles: again, with the packages the build fetched"
+  python3 -I tools/lakefile-scan.py . \
+    || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"
+  step "lean_prover_asm: the alignment files, the shared functions and the assembly's faithfulness"
+  Proofs/lean_prover_asm/ingest/aligns.sh --check || fail "lean_prover_asm: an alignment file is stale (aligns.sh)"
+  Proofs/lean_prover_asm/ingest/shared.sh || fail "lean_prover_asm: a shared function is not lean_sig_asm's (shared.sh)"
+  Proofs/lean_prover_asm/ingest/faithful.sh || fail "lean_prover_asm: an ingested program is not rustc's (faithful.sh)"
+  step "lean_prover_asm: the gates fail on a real change (test-gates-mutation-transcript.sh)"
+  Proofs/lean_prover_asm/run/test-gates-mutation-transcript.sh >&2 || fail "lean_prover_asm: a gate accepts a mutant"
+  step "lean_prover_asm: the known answers, and the axioms of the end theorems and the witnesses (prover-check.sh)"
+  Proofs/lean_prover_asm/run/prover-check.sh >&2 || fail "lean_prover_asm: the known answers or an end theorem's axioms"
+  step "lean_prover_asm: the pinned assembly runs to the known answers (empirical-check.sh)"
+  Proofs/lean_prover_asm/run/empirical-check.sh >&2 || fail "lean_prover_asm: the pinned assembly on the known answers"
+  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm Arm NativeProver NativeRustcProverX64 ProverAsm) $(modules_in . Arm Bridge/NativeRustcProverX64 Bridge/ProverAsm)" \
+    'NativeProver.*' 'NativeRustcProverX64.*' 'ProverAsm.*' 'Bridge.NativeRustcProverX64.*' 'Bridge.ProverAsm.*'
+  axioms Proofs/lean_prover_asm "$(modules_in Proofs/lean_prover_asm X64 NativeProver NativeRustcProverArm ProverAsm) $(modules_in . X64 Bridge/NativeRustcProverArm Bridge/ProverAsm)" \
+    'NativeProver.*' 'NativeRustcProverArm.*' 'ProverAsm.*' 'Bridge.NativeRustcProverArm.*' 'Bridge.ProverAsm.*'
+  fast_check Proofs/lean_prover_asm
+  if wants lean_sig_asm; then replay Proofs/lean_prover_asm; else replay Bridge Proofs/lean_prover_asm; fi
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
@@ -579,16 +622,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_vm elf lean_sig_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm lean_prover_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm lean_prover_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -599,7 +642,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | lean_prover_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done
