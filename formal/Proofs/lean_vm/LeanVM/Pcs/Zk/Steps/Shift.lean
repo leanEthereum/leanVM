@@ -12,7 +12,7 @@ import Mathlib.Tactic.Ring
 The algebraic heart of leanPCS's zero knowledge (ZOOK Lemma 6.2 and Construction 11.1). Against
 the answers of a stream of challenges in which every code switch has a nonzero pad weight, words
 that vanish at the three claimed points can be sent with coins that make every message of the
-honest prover zero (`shift_proved`). As the transcript is additive in the prover's inputs
+honest prover zero (`shift`). As the transcript is additive in the prover's inputs
 (`iopTranscript_add`), adding these coins to the honest prover's hides a change of the words that
 keeps the leakage.
 
@@ -504,11 +504,11 @@ theorem shift_of_chained {n : ℕ} (first next : Level) (rest : List Level)
     hnew]
   exact hzero
 
-/-- **The shift lemma** (ZOOK Lemma 6.2 and Construction 11.1, the form the hybrids use,
-`shift` of `Hybrids.lean`). At a valid shape, against the answers of a stream of challenges in
-which every code switch has a nonzero pad weight, words that vanish at the three claimed points
-are sent with coins of the levels' lengths that make every message zero. -/
-theorem shift_proved {shape : Shape} (hvalid : shape.Valid) {levels : List Level}
+/-- **The shift lemma** (ZOOK Lemma 6.2 and Construction 11.1, the form the hybrids use). At a
+valid shape, against the answers of a stream of challenges in which every code switch has a
+nonzero pad weight, words that vanish at the three claimed points are sent with coins of the
+levels' lengths that make every message zero. -/
+theorem shift {shape : Shape} (hvalid : shape.Valid) {levels : List Level}
     (hlevels : ladder shape.n shape.logInvRate = some levels) (claims : List (List E × E))
     (_hclaims : claims.length = 3) (hpoints : ∀ claim ∈ claims, claim.1.length = shape.n)
     (challenges : List E) (hbeta : NonzeroBetas levels challenges)

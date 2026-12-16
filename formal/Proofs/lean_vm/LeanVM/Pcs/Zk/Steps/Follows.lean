@@ -7,7 +7,7 @@ public import LeanVM.Pcs.Ladder
 # The honest prover's moves along a history
 
 The IOP view of leanPCS's honest prover (`inputStrategy`) asks its moves in an order that the
-levels alone fix, which `fixedAnswer_equiv_proved` uses:
+levels alone fix, which `fixedAnswer_equiv` uses:
 
 * `follows_congr`: two inputs of the levels' lengths that send the same messages against the
   answers of a stream that extends the challenges of a history with no bad prefix follow that

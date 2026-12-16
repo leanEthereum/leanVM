@@ -5,7 +5,7 @@ public import LeanVM.Pcs.Zk.Hybrids
 /-!
 # From `H2` to `H2'`: the prover's coins drawn late
 
-`commit_coins_commute_proved`: the Merkle-lazy world draws the prover's coins where the real world
+`commit_coins_commute`: the Merkle-lazy world draws the prover's coins where the real world
 draws them (`hybrid2`) or together, after the out-of-domain points and the seed (`hybrid2'`), with
 one law. In the random-oracle run a coin reads and writes no state (`coins_stateFree`), and a draw
 that reads and writes no state commutes with any computation that does not read it
@@ -207,7 +207,7 @@ theorem lazyEq_lazyGame (distinguisher : ZeroKnowledgeDistinguisher) :
 /-- **From `H2` to `H2'`** (`commit_coins_commute`): the Merkle-lazy commitment does not read the
 coins of `commit`, and the out-of-domain points and the seed read no coin of the prover, so
 drawing the prover's coins after them changes nothing. -/
-theorem commit_coins_commute_proved (distinguisher : ZeroKnowledgeDistinguisher) :
+theorem commit_coins_commute (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let b ← hybrid2 distinguisher}[b = true] =
       Pr{let b ← hybrid2' realPick distinguisher}[b = true] := by
   refine EvalDistEq.prEvent_eq ?_ _

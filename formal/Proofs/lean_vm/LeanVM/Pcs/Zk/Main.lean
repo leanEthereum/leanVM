@@ -1,12 +1,14 @@
 module
 
 public import LeanVM.Pcs.Zk.Simulator
+public import LeanVM.Pcs.Zk.Steps.CoinsCommute
+public import LeanVM.Pcs.Zk.Steps.Close
 
 /-!
 # leanPCS is zero knowledge
 
 `zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Transfer.lean`,
-`Hybrids.lean` and `Simulator.lean`:
+`Steps/` and `Simulator.lean`:
 
 | step | from | to | error |
 | --- | --- | --- | --- |

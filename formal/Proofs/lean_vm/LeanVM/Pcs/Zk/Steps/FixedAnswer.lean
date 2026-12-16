@@ -12,9 +12,9 @@ import Mathlib.Algebra.CharP.Two
 
 For words of one leakage, the honest prover's strategies cut at the first bad history follow
 every transcript to every result with the same probability, the coins uniform
-(`fixedAnswer_equiv_proved`, the hypothesis of `Common.Interactive.adaptive_equiv_untilBad`).
+(`fixedAnswer_equiv`, the hypothesis of `Common.Interactive.adaptive_equiv_untilBad`).
 
-Along a history with no bad prefix, the shift lemma (`shift_proved`) gives coins `η` that hide the
+Along a history with no bad prefix, the shift lemma (`shift`) gives coins `η` that hide the
 change of the words against the answers of a stream of challenges that extends the history's
 (`exists_shift_history`). Adding `η` to the honest prover's coins keeps their law
 (`pr_translate`): the samplers are uniform on the coins of the levels' lengths
@@ -157,7 +157,7 @@ theorem exists_shift_history {shape : Shape} (hvalid : shape.Valid) {first : Lev
     · simp
     · exact hood.1
     · exact hood.2
-  obtain ⟨rη, cη, hwf, hsilent⟩ := shift_proved hvalid hlevels
+  obtain ⟨rη, cη, hwf, hsilent⟩ := shift hvalid hlevels
     (inputClaims commitment claim oodPoints) rfl hpoints (challengesOf history ++ ext) hbeta
     (words + words')
     (multilinearEval_add_eq_zero commitment claim oodPoints hood words words' hleak)
@@ -182,12 +182,11 @@ theorem exists_shift_history {shape : Shape} (hvalid : shape.Valid) {first : Lev
 
 /-! ## Fixed-answer equivalence -/
 
-/-- **Fixed-answer equivalence** (`fixedAnswer_equiv` of `Hybrids.lean`, the hypothesis of
-`Common.Interactive.adaptive_equiv_untilBad`). At a valid shape, for words of one leakage at the
-claim's point and at out-of-domain points of `n` coordinates, the prover's strategies cut at the
-first bad history follow every transcript to every result with the same probability, the coins
-uniform. -/
-theorem fixedAnswer_equiv_proved {shape : Shape} (hvalid : shape.Valid) {first : Level}
+/-- **Fixed-answer equivalence** (the hypothesis of `Common.Interactive.adaptive_equiv_untilBad`).
+At a valid shape, for words of one leakage at the claim's point and at out-of-domain points of `n`
+coordinates, the prover's strategies cut at the first bad history follow every transcript to every
+result with the same probability, the coins uniform. -/
+theorem fixedAnswer_equiv {shape : Shape} (hvalid : shape.Valid) {first : Level}
     {rest : List Level} (hlevels : ladder shape.n shape.logInvRate = some (first :: rest))
     (commitment : Commitment) (claim : PcsClaim shape.n) (oodPoints : List E × List E)
     (hood : oodPoints.1.length = shape.n ∧ oodPoints.2.length = shape.n)

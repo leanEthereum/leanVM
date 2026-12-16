@@ -8,7 +8,8 @@ public import Common.Interactive
 # The hybrids of leanPCS's zero knowledge
 
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
-and the ideal world, and the statement of each step. `Main.lean` assembles them.
+and the ideal world, with the bad events and errors of the steps between them, which `Steps/`
+proves and `Main.lean` assembles.
 
 * **The Merkle-lazy prover** (`plantLevels`, `driveLazy`, `lazyProve`, `lazyWorldWith`): the
   prover's script asks its moves (`Script.moves`) of an environment that plants each tree with
@@ -23,16 +24,12 @@ and the ideal world, and the statement of each step. `Main.lean` assembles them.
 * **The hybrids**: `hybrid2` (Merkle-lazy, the coins drawn where the real world draws them) and
   `hybrid2'` (the coins of `commit` and of `prove` drawn together in `prove`, after the
   out-of-domain points and the seed, the prover's words chosen by a `Picker`).
-* **The steps**: `merkleLazy_close` (from `merkleLazy_untilBad` and `merkleLazy_bad_le`, with the
-  bad events `M1` and `M2` on the log of `lazyWorldLogged`), `commit_coins_commute`, and
-  `words_close` (from `words_untilBad` and `trimBad_le`), which goes from the distinguisher's
-  words to the simulator's in one step of `Common.Interactive.adaptive_equiv_untilBad`: the
-  prover's moves cut at the first bad history (`BadHistory`) have one law for words of one
-  leakage (`fixedAnswer_equiv`), which the shift lemma (`shift`) gives.
+* **The steps' bad events and errors**: `M1` and `M2` on the log of `lazyWorldLogged` and
+  `lazyError` for the Merkle-lazy step; `BadHistory`, `TrimBad` and `trimError` for the words'
+  step, which goes from the distinguisher's words to the simulator's in one step of
+  `Common.Interactive.adaptive_equiv_untilBad`: the prover's moves (`iopStrategy`) cut at the first
+  bad history have one law for words of one leakage. The steps are proved in `Steps/`.
 -/
-
--- While the steps below are `sorry`.
-set_option warningAsError false
 
 @[expose] public section
 
@@ -539,51 +536,9 @@ holds the uniform mask sum `μ̃` of level `0`; and the simulated permutation no
 answers at the out-of-domain points. -/
 def trimError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 189
 
-/-! ## The steps -/
-
 /-- A bound within `e`, and `e` at most `e'`. -/
 theorem le_add_of_le_add {a b e e' : ℝ≥0∞} (h : a ≤ b + e) (he : e ≤ e') : a ≤ b + e' :=
   h.trans (by gcongr)
-
-/-- **`H1` and `H2` agree until a bad event**: `romWorld` and the Merkle-lazy world output `true`
-with probabilities within that of `M1` or `M2` in the Merkle-lazy world, both ways. -/
-theorem merkleLazy_untilBad (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2 distinguisher}[b = true] +
-          Pr{let r ← lazyWorldLogged distinguisher}[M1 r.2 ∨ M2 r.2] ∧
-      Pr{let b ← hybrid2 distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] +
-          Pr{let r ← lazyWorldLogged distinguisher}[M1 r.2 ∨ M2 r.2] := by
-  sorry -- TODO(WP6)
-
-/-- **The bad events of the Merkle-lazy world are unlikely**, for a distinguisher of at most `Q`
-calls of `π` and `π⁻¹`. -/
-theorem merkleLazy_bad_le (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let r ← lazyWorldLogged distinguisher}[M1 r.2 ∨ M2 r.2] ≤
-      ENNReal.ofReal (lazyError Q) := by
-  sorry -- TODO(WP6)
-
-/-- **From `H1` to `H2`** (`merkleLazy_close`): for a distinguisher of at most `Q` calls of `π`
-and `π⁻¹`, `romWorld` and the Merkle-lazy world output `true` with probabilities within
-`lazyError Q`, both ways. -/
-theorem merkleLazy_close (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2 distinguisher}[b = true] + ENNReal.ofReal (lazyError Q) ∧
-      Pr{let b ← hybrid2 distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q) := by
-  obtain ⟨h1, h2⟩ := merkleLazy_untilBad distinguisher
-  have hbad := merkleLazy_bad_le distinguisher Q hD
-  exact ⟨le_add_of_le_add h1 hbad, le_add_of_le_add h2 hbad⟩
-
-/-- **From `H2` to `H2'`** (`commit_coins_commute`): the Merkle-lazy commitment does not read the
-coins of `commit`, and the out-of-domain points and the seed read no coin of the prover, so
-drawing the prover's coins after them changes nothing. -/
-theorem commit_coins_commute (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let b ← hybrid2 distinguisher}[b = true] =
-      Pr{let b ← hybrid2' realPick distinguisher}[b = true] := by
-  sorry -- TODO(WP8)
 
 /-! ## The words' step -/
 
@@ -596,42 +551,6 @@ def iopStrategy (shape : Shape) (levels : List Level) (first : Level) (commitmen
   let lanes := levelLanes first words.toArray coins.1
   (proveWhir levels lanes claims coins.2).toIop [encodeFirst first lanes]
 
-/-- **The shift lemma** (ZOOK Lemma 6.2 and Construction 11.1, the form the hybrids use). At a
-valid shape, against the answers of a stream of challenges in which every code switch has a
-nonzero pad weight, words that vanish at the three claimed points are sent with coins of the
-levels' lengths that make every message zero. -/
-theorem shift {shape : Shape} (hvalid : shape.Valid) {levels : List Level}
-    (hlevels : ladder shape.n shape.logInvRate = some levels) (claims : List (List E × E))
-    (hclaims : claims.length = 3) (hpoints : ∀ claim ∈ claims, claim.1.length = shape.n)
-    (challenges : List E) (hbeta : NonzeroBetas levels challenges)
-    (delta : Vector K (2 ^ shape.n))
-    (hdelta : ∀ claim ∈ claims, multilinearEval (delta.toList.map ofK) claim.1 = 0) :
-    ∃ (randomness : LaneRandomness K) (coins : List SwitchRandomness),
-      (⟨delta, randomness, coins⟩ : ProverInput shape.n).WellFormed levels ∧
-        iopTranscript levels claims (whirAnswers levels challenges) ⟨delta, randomness, coins⟩ =
-          0 := by
-  sorry -- TODO(WP5)
-
-/-- **Fixed-answer equivalence** (`fixedAnswer_equiv`, the hypothesis of
-`Common.Interactive.adaptive_equiv_untilBad`). At a valid shape, for words of one leakage at the
-claim's point and at out-of-domain points of `n` coordinates, the prover's strategies cut at the
-first bad history follow every transcript to every result with the same probability, the coins
-uniform. -/
-theorem fixedAnswer_equiv {shape : Shape} (hvalid : shape.Valid) {first : Level}
-    {rest : List Level} (hlevels : ladder shape.n shape.logInvRate = some (first :: rest))
-    (commitment : Commitment) (claim : PcsClaim shape.n) (oodPoints : List E × List E)
-    (hood : oodPoints.1.length = shape.n ∧ oodPoints.2.length = shape.n)
-    (words words' : Vector K (2 ^ shape.n))
-    (hleak : leakage shape claim.point oodPoints words =
-      leakage shape claim.point oodPoints words') :
-    Common.Interactive.FixedAnswerEquiv (proverCoins shape).toProbComp
-      (fun coins ↦ (iopStrategy shape (first :: rest) first commitment claim oodPoints words
-        coins).trim (BadHistory (first :: rest)))
-      (proverCoins shape).toProbComp
-      (fun coins ↦ (iopStrategy shape (first :: rest) first commitment claim oodPoints words'
-        coins).trim (BadHistory (first :: rest))) := by
-  sorry -- TODO(WP5)
-
 /-- **The bad event of the words' step** on the view of a run of the Merkle-lazy world: the
 distinguisher's words do not take the commitment's values at the recomputed out-of-domain points,
 or the history of the prover's moves turns bad (`BadHistory`). -/
@@ -639,43 +558,6 @@ def TrimBad : Option TrimView → Prop
   | none => False
   | some view =>
     view.consistent = false ∨ Rpm.Free.EverBad (BadHistory view.levels) view.heard
-
-/-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**
-(`Common.Interactive.adaptive_equiv_untilBad` applied): the two output `true` with probabilities
-within that of `TrimBad` in the run on the distinguisher's words, both ways. After the out-of-domain
-points and the seed, `H2'` draws the prover's coins and runs its strategy (`iopStrategy`) in an
-environment that holds the sponge, the simulator, the two random oracles, the lazy trees and the
-grinds, then the verifier's run and the distinguisher's decision; when the commitment's values
-are the distinguisher's words', the two words have one leakage (`leakage_fakeWords`). -/
-theorem words_untilBad (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let b ← hybrid2' realPick distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2' fakePick distinguisher}[b = true] +
-          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] ∧
-      Pr{let b ← hybrid2' fakePick distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2' realPick distinguisher}[b = true] +
-          Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] := by
-  sorry -- TODO(WP11)
-
-/-- **The bad event of the words' step is unlikely**, for a distinguisher of at most `Q` calls of
-`π` and `π⁻¹`. -/
-theorem trimBad_le (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] ≤
-      ENNReal.ofReal (trimError Q) := by
-  sorry -- TODO(WP11)
-
-/-- **From the distinguisher's words to the simulator's** (`words_close`): for a distinguisher of
-at most `Q` calls of `π` and `π⁻¹`, `H2'` on the distinguisher's words and on the simulator's
-output `true` with probabilities within `trimError Q`, both ways. -/
-theorem words_close (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat)
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← hybrid2' realPick distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2' fakePick distinguisher}[b = true] + ENNReal.ofReal (trimError Q) ∧
-      Pr{let b ← hybrid2' fakePick distinguisher}[b = true] ≤
-        Pr{let b ← hybrid2' realPick distinguisher}[b = true] + ENNReal.ofReal (trimError Q) := by
-  obtain ⟨h1, h2⟩ := words_untilBad distinguisher
-  have hbad := trimBad_le distinguisher Q hD
-  exact ⟨le_add_of_le_add h1 hbad, le_add_of_le_add h2 hbad⟩
 
 end LeanPcs.Zk
 

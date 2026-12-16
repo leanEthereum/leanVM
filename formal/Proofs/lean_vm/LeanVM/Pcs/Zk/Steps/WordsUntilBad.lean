@@ -1,14 +1,15 @@
 module
 
 public import LeanVM.Pcs.Zk.Simulator
+public import LeanVM.Pcs.Zk.Steps.FixedAnswer
 
 /-!
 # The words' step, until a bad history
 
-`words_untilBad_proved`: hybrid `H2'` on the distinguisher's words and on the simulator's output
+`words_untilBad`: hybrid `H2'` on the distinguisher's words and on the simulator's output
 `true` with probabilities within that of `TrimBad` in the run on the distinguisher's words. It is
 `Common.Interactive.adaptive_equiv_untilBad` applied to the prover's strategy `iopStrategy`, with
-`fixedAnswer_equiv` its hypothesis (`WordsEquiv`; `words_untilBad_of` takes it as one).
+`fixedAnswer_equiv` its hypothesis (`WordsEquiv`, which `words_untilBad_of` takes).
 
 * **The random-oracle run as a monad morphism** (`romRun`): the run of a computation of the game
   from a state of the simulator and of the two random oracles. A record of leaves does nothing
@@ -571,9 +572,10 @@ theorem words_untilBad_of (hequiv : WordsEquiv) (distinguisher : ZeroKnowledgeDi
   have h := lazyWorld_untilBad hequiv distinguisher Bool (fun r ↦ pure r.1) (· = true)
   simpa only [hybrid2', bind_pure_comp] using h
 
-/-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**
-(`words_untilBad`). -/
-theorem words_untilBad_proved (distinguisher : ZeroKnowledgeDistinguisher) :
+/-- **`H2'` on the distinguisher's words and on the simulator's agree until a bad event**: the two
+output `true` with probabilities within that of `TrimBad` in the run on the distinguisher's words,
+both ways. -/
+theorem words_untilBad (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let b ← hybrid2' realPick distinguisher}[b = true] ≤
         Pr{let b ← hybrid2' fakePick distinguisher}[b = true] +
           Pr{let r ← lazyWorld true realPick distinguisher}[TrimBad r.2] ∧
