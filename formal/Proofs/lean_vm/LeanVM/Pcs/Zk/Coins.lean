@@ -564,7 +564,7 @@ variable {A : Type}
 
 /-- **A level's randomness has the level's lengths**: `2^(ℓ_i)` seed lists of `ω_i + 1` cells and
 `ℓ_i + 1` mask lists of `p_i` cells. -/
-def WellFormed (level : Level) (r : LaneRandomness A) : Prop :=
+def Sized (level : Level) (r : LaneRandomness A) : Prop :=
   Shaped (2 ^ level.fold) level.seedLen r.seeds ∧ Shaped (level.fold + 1) level.maskLen r.sigma
 
 /-- **The componentwise sum** of two lane randomness, cell by cell. -/
@@ -644,12 +644,12 @@ namespace Prover.LaneRandomness
 
 variable {A : Type} {level : Level}
 
-theorem WellFormed.add [Add A] {r r' : LaneRandomness A} (h : r.WellFormed level)
-    (h' : r'.WellFormed level) : (r.add r').WellFormed level :=
+theorem Sized.add [Add A] {r r' : LaneRandomness A} (h : r.Sized level)
+    (h' : r'.Sized level) : (r.add r').Sized level :=
   ⟨h.1.zipWith_add h'.1, h.2.zipWith_add h'.2⟩
 
 theorem add_right_cancel [Add A] [IsRightCancelAdd A] {r r' η : LaneRandomness A}
-    (h : r.WellFormed level) (h' : r'.WellFormed level) (hη : η.WellFormed level)
+    (h : r.Sized level) (h' : r'.Sized level) (hη : η.Sized level)
     (e : r.add η = r'.add η) : r = r' := by
   obtain ⟨s, t⟩ := r
   obtain ⟨s', t'⟩ := r'
@@ -664,7 +664,7 @@ end Prover.LaneRandomness
 /-- **A level's sampler is uniform** on the well-formed randomness, given a uniform cell. -/
 theorem sampleLaneRandomness_uniformOn {A : Type} (level : Level) {draw : Rpm.Coins A}
     (h : draw.UniformOn Set.univ) :
-    (sampleLaneRandomness level draw).UniformOn {r | r.WellFormed level} := by
+    (sampleLaneRandomness level draw).UniformOn {r | r.Sized level} := by
   have h2 := Rpm.uniformOn_map2 (draws_draws_uniformOn h level.seedLen (2 ^ level.fold))
     (draws_draws_uniformOn h (level.fold + 1) level.maskLen)
     (F := fun cells sigma ↦ (⟨columns (2 ^ level.fold) cells, sigma⟩ : Prover.LaneRandomness A))
@@ -688,7 +688,7 @@ theorem sampleLaneRandomness_uniformOn {A : Type} (level : Level) {draw : Rpm.Co
 randomness does not change the law. -/
 theorem sampleLaneRandomness_add {A : Type} [Add A] [IsRightCancelAdd A] (level : Level)
     {draw : Rpm.Coins A} (h : draw.UniformOn Set.univ) {η : Prover.LaneRandomness A}
-    (hη : η.WellFormed level) :
+    (hη : η.Sized level) :
     ((fun r ↦ r.add η) <$> sampleLaneRandomness level draw).SameLaw
       (sampleLaneRandomness level draw) := by
   have hu := sampleLaneRandomness_uniformOn level h
@@ -703,9 +703,9 @@ namespace Prover.SwitchRandomness
 /-- **A code switch's randomness has the lengths of its levels**: the pad of `level.padLen`
 cells, the next level's randomness, and the mask lane of `next.laneLen` cells if `next` is the
 last level and none otherwise. -/
-def WellFormed (level next : Level) (isLast : Prop) [Decidable isLast] (r : SwitchRandomness) :
+def Sized (level next : Level) (isLast : Prop) [Decidable isLast] (r : SwitchRandomness) :
     Prop :=
-  r.pad.length = level.padLen ∧ r.nextRandomness.WellFormed next ∧
+  r.pad.length = level.padLen ∧ r.nextRandomness.Sized next ∧
     r.baseCaseMask.length = if isLast then next.laneLen else 0
 
 /-- **The componentwise sum** of two code switches' randomness. -/
@@ -719,13 +719,13 @@ def addList (rs rs' : List SwitchRandomness) : List SwitchRandomness :=
 
 variable {level next : Level} {isLast : Prop} [Decidable isLast] {r r' η : SwitchRandomness}
 
-theorem WellFormed.add (h : r.WellFormed level next isLast) (h' : r'.WellFormed level next isLast) :
-    (r.add r').WellFormed level next isLast :=
+theorem Sized.add (h : r.Sized level next isLast) (h' : r'.Sized level next isLast) :
+    (r.add r').Sized level next isLast :=
   ⟨Shaped.zipWith_row h.1 h'.1, h.2.1.add h'.2.1, by
     simp only [SwitchRandomness.add, List.length_zipWith, h.2.2, h'.2.2, min_self]⟩
 
-theorem add_right_cancel (h : r.WellFormed level next isLast) (h' : r'.WellFormed level next isLast)
-    (hη : η.WellFormed level next isLast) (e : r.add η = r'.add η) : r = r' := by
+theorem add_right_cancel (h : r.Sized level next isLast) (h' : r'.Sized level next isLast)
+    (hη : η.Sized level next isLast) (e : r.add η = r'.add η) : r = r' := by
   obtain ⟨p, n, m⟩ := r
   obtain ⟨p', n', m'⟩ := r'
   simp only [SwitchRandomness.add, SwitchRandomness.mk.injEq] at e ⊢
@@ -738,7 +738,7 @@ end Prover.SwitchRandomness
 /-- **`commit`'s randomness is well formed**: the lengths of level `0`; with no level, empty. -/
 def CommitWellFormed (shape : Shape) (r : Prover.LaneRandomness K) : Prop :=
   match ladder shape.n shape.logInvRate with
-  | some (first :: _) => r.WellFormed first
+  | some (first :: _) => r.Sized first
   | _ => r = ⟨[], []⟩
 
 /-- **`prove`'s randomness is well formed**: one well-formed switch for each pair of consecutive
@@ -746,7 +746,7 @@ levels. -/
 def ProveWellFormed (shape : Shape) (rs : List Prover.SwitchRandomness) : Prop :=
   let levels := (ladder shape.n shape.logInvRate).getD []
   List.Forall₂ (fun r (x : (Level × Level) × Nat) ↦
-      r.WellFormed x.1.1 x.1.2 (x.2 + 2 = levels.length)) rs (levels.zip levels.tail).zipIdx
+      r.Sized x.1.1 x.1.2 (x.2 + 2 = levels.length)) rs (levels.zip levels.tail).zipIdx
 
 /-- A draw that is a given list when its condition is false. -/
 theorem cond_draws_uniformOn {A : Type} {draw : Rpm.Coins A} (h : draw.UniformOn Set.univ)
@@ -771,7 +771,7 @@ def switchStep (level next : Level) (isLast : Prop) [Decidable isLast] :
 
 /-- **A code switch's sampler is uniform** on the well-formed randomness. -/
 theorem switchStep_uniformOn (level next : Level) (isLast : Prop) [Decidable isLast] :
-    (switchStep level next isLast).UniformOn {r | r.WellFormed level next isLast} := by
+    (switchStep level next isLast).UniformOn {r | r.Sized level next isLast} := by
   have h := Rpm.uniformOn_map3 (draws_length_uniformOn uniformElement_uniformOn level.padLen)
     (sampleLaneRandomness_uniformOn next uniformElement_uniformOn)
     (cond_draws_uniformOn uniformElement_uniformOn isLast next.laneLen)
@@ -799,7 +799,7 @@ theorem sampleProveRandomness_uniformOn (shape : Shape) :
     (fun x : (Level × Level) × Nat ↦ match x with
       | ((level, next), i) =>
         switchStep level next (i + 2 = ((ladder shape.n shape.logInvRate).getD []).length))
-    (fun x ↦ {r | r.WellFormed x.1.1 x.1.2
+    (fun x ↦ {r | r.Sized x.1.1 x.1.2
       (x.2 + 2 = ((ladder shape.n shape.logInvRate).getD []).length)})
     (((ladder shape.n shape.logInvRate).getD []).zip
       ((ladder shape.n shape.logInvRate).getD []).tail).zipIdx
@@ -880,7 +880,7 @@ theorem ProveWellFormed.add_right_cancel {shape : Shape} {rs rs' η : List Prove
     (e : Prover.SwitchRandomness.addList rs η = Prover.SwitchRandomness.addList rs' η) :
     rs = rs' := by
   unfold ProveWellFormed at h h' hη
-  exact forall₂_zipWith_cancel (R := fun r (x : (Level × Level) × Nat) ↦ r.WellFormed x.1.1 x.1.2
+  exact forall₂_zipWith_cancel (R := fun r (x : (Level × Level) × Nat) ↦ r.Sized x.1.1 x.1.2
       (x.2 + 2 = ((ladder shape.n shape.logInvRate).getD []).length))
     (f := Prover.SwitchRandomness.add)
     (fun _ _ _ _ ha hb hc e ↦ Prover.SwitchRandomness.add_right_cancel ha hb hc e) h h' hη e
