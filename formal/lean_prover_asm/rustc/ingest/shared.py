@@ -17,11 +17,13 @@ SHARED = ["_RNvCsndc0WgnAaH_9keccak2568keccak_f", "memcpy", "memset"]
 
 
 def body(lines, symbol):
-    """The lines of `symbol`, from its label to the end of the function."""
+    """The lines of `symbol`, from the one after its label to the end of the function."""
     start = lines.index(symbol + ":")
     out = []
-    for line in lines[start:]:
+    for line in lines[start + 1 :]:
         if line.startswith(".Lfunc_end"):
+            if not out:
+                raise SystemExit(f"{symbol}: an empty body")
             return out
         if ".cfi_" in line or line.startswith(".Lfunc_begin"):
             continue
