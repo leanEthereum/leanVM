@@ -7,6 +7,7 @@ import Common.Log2Ceil
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # What the verifier's weight functions compute
@@ -27,8 +28,6 @@ as the written-out sum it stands for, with `(eqKernel point).getD j 0` for `eq(p
 * `getD_maskWeight`, `sum_eqKernel_mul_maskWeight`: the mask weight and its multilinearity in the
   lane bits.
 -/
-
-set_option warningAsError false -- TODO(WP-W): remove with the last `sorry`
 
 @[expose] public section
 
@@ -470,7 +469,8 @@ def Level.cellBasis (level : Level) (what : List K) (t : ℕ) : K :=
 theorem Level.cellBasis_main (level : Level) (what : List K) {e : ℕ}
     (he : e < 2 ^ level.mainVars) :
     level.cellBasis what e = basisAt what (level.seedMaskLen + e) := by
-  sorry
+  have := level.two_pow_mainVars_lt_laneLen
+  rw [Level.cellBasis, ite_eq_left (by omega), Level.coefficientIndex, ite_eq_left he]
 
 /-- **The basis element of carried cell `k`** is `φ_k X_k`, with `φ_k = 1` for a seed or mask
 cell, `What_(d_i)` for an aux cell and `0` for a pad cell. -/
@@ -480,13 +480,158 @@ theorem Level.cellBasis_two_pow_add (level : Level) (what : List K) {k : ℕ}
       (if k < level.seedMaskLen then 1
         else if k < level.seedMaskAuxLen then what.getD level.mainVars 0 else 0) *
         basisAt what k := by
-  sorry
+  have hlen : level.laneLen = 2 ^ level.mainVars + level.seedMaskAuxLen := rfl
+  have hle : level.seedMaskLen ≤ level.seedMaskAuxLen := Nat.le_add_right _ _
+  unfold Level.cellBasis Level.coefficientIndex
+  rw [hlen]
+  by_cases h1 : k < level.seedMaskLen
+  · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega), ite_eq_left h1,
+      Nat.add_sub_cancel_left, one_mul]
+  · by_cases h2 : k < level.seedMaskAuxLen
+    · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+        ite_eq_right h1, ite_eq_left h2, basisAt_two_pow_add hk hd]
+    · rw [ite_eq_right (by omega), ite_eq_right h1, ite_eq_right h2, zero_mul]
+
+/-- A left fold that adds a row of `n` entries for each item: entry `h` is the sum over the
+items. -/
+private theorem foldl_zipWith_add {α : Type} (n : ℕ) (g : α → ℕ → E) :
+    ∀ (l : List α) (init : List E), init.length = n →
+      (l.foldl (fun total item ↦
+        List.zipWith (· + ·) total ((List.range n).map (g item))) init).length = n ∧
+      ∀ h < n, (l.foldl (fun total item ↦
+        List.zipWith (· + ·) total ((List.range n).map (g item))) init).getD h 0 =
+          init.getD h 0 + (l.map fun item ↦ g item h).sum
+  | [], init, hinit => ⟨hinit, fun h _ ↦ by simp⟩
+  | item :: l, init, hinit => by
+    have hlen : (List.zipWith (· + ·) init ((List.range n).map (g item))).length = n := by
+      rw [List.length_zipWith, List.length_map, List.length_range, hinit, min_self]
+    obtain ⟨h1, h2⟩ := foldl_zipWith_add n g l _ hlen
+    refine ⟨h1, fun h hh ↦ ?_⟩
+    rw [List.foldl_cons, h2 h hh, getD_zipWith_add _ _ (by omega) (by simpa using hh),
+      getD_map_range _ hh, List.map_cons, List.sum_cons, add_assoc]
+
+/-- The term of one query of `inducedAuxWeight` on aux cell `h`. -/
+private def auxTerm (level : Level) (alphas eqs : List E) (query : E × List K) (h : ℕ) : E :=
+  let weight := query.1
+  let what := query.2
+  let lanes := 2 ^ alphas.length
+  let auxLen := (level.seedMaskAuxLen + level.padLen) / lanes
+  let sameKind := fun k middle ↦
+    (decide (k < level.seedMaskLen) == decide (middle < level.seedMaskLen)) &&
+      (decide (k < level.seedMaskAuxLen) == decide (middle < level.seedMaskAuxLen))
+  let top := what.getD level.mainVars 0
+  let factor := fun k ↦
+    if k < level.seedMaskLen then (1 : K) else if k < level.seedMaskAuxLen then top else 0
+  let laneSum := (List.zip alphas what).foldl
+    (fun product (alpha, value) ↦ product * (1 + alpha * ofK (1 + value))) weight
+  let cellBasis := novelBasis (what.drop alphas.length) auxLen
+  let laneBasis := novelBasis what lanes
+  let middle := h * lanes + lanes / 2
+  let corrections := (List.range lanes).filter fun u ↦ !sameKind (h * lanes + u) middle
+  ofK (cellBasis.getD h 0) * (ofK (factor middle) * laneSum + sumE (corrections.map fun u ↦
+    weight * eqs.getD u 0 * ofK ((factor (h * lanes + u) + factor middle) * laneBasis.getD u 0)))
+
+private theorem inducedAuxWeight_eq_foldl (level : Level) (whats : List (List K))
+    (queryWeights alphas eqs : List E) :
+    inducedAuxWeight level whats queryWeights alphas eqs =
+      (List.zip queryWeights whats).foldl (fun total pair ↦ List.zipWith (· + ·) total
+        ((List.range ((level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length)).map
+          (auxTerm level alphas eqs pair)))
+        (List.replicate ((level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length) 0) := rfl
 
 theorem length_inducedAuxWeight (level : Level) (whats : List (List K))
     (queryWeights alphas eqs : List E) :
     (inducedAuxWeight level whats queryWeights alphas eqs).length =
       (level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length := by
-  sorry
+  rw [inducedAuxWeight_eq_foldl]
+  exact (foldl_zipWith_add _ (auxTerm level alphas eqs) _ _ (List.length_replicate ..)).1
+
+/-- The product over the lane bits of a query is the sum over the lanes:
+`w Π_b (1 + α_b (1 + What_b)) = w Σ_u eq(α, u) X_u`. -/
+private theorem foldl_zip_laneSum : ∀ (alphas : List E) (what : List K) (weight : E),
+    alphas.length ≤ what.length →
+    (List.zip alphas what).foldl
+        (fun product (alpha, value) ↦ product * (1 + alpha * ofK (1 + value))) weight =
+      weight * ∑ u ∈ range (2 ^ alphas.length), (eqKernel alphas).getD u 0 * ofK (basisAt what u)
+  | [], what, weight, _ => by simp [eqKernel, basisAt_eq_prod (what := what) (j := 0) (m := 0)]
+  | _ :: _, [], _, h => by simp at h
+  | alpha :: alphas, value :: what, weight, h => by
+    rw [List.zip_cons_cons, List.foldl_cons,
+      foldl_zip_laneSum alphas what _ (by simpa using h), List.length_cons, pow_succ,
+      mul_comm (2 ^ alphas.length) 2, Finset.sum_range_two_mul, mul_assoc]
+    congr 1
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hu' := Finset.mem_range.mp hu
+    rw [getD_eqKernel_cons_two_mul alpha alphas hu',
+      getD_eqKernel_cons_two_mul_add_one alpha alphas hu', (basisAt_cons value what u).1,
+      (basisAt_cons value what u).2, ofK_mul, ofK_add, ofK_one]
+    ring
+
+/-- The sum of a list filtered from a range is the sum over the range of the kept terms. -/
+private theorem sum_map_filter_range (n : ℕ) (p : ℕ → Bool) (g : ℕ → E) :
+    (((List.range n).filter p).map g).sum = ∑ u ∈ range n, if p u then g u else 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.filter_append, List.map_append, List.sum_append, ih,
+      Finset.sum_range_succ]
+    rcases Bool.eq_false_or_eq_true (p n) with h | h <;> simp [h]
+
+/-- In characteristic two, the factor of the middle cell plus the correction of a cell of another
+kind is the cell's own factor. -/
+private theorem factor_correction (cell weight eq lane own middle : E) (same : Bool)
+    (hsame : same = true → own = middle) :
+    cell * (middle * (weight * (eq * lane))) +
+        cell * (if !same then weight * eq * ((own + middle) * lane) else 0) =
+      weight * (eq * (own * (cell * lane))) := by
+  cases same
+  · simp only [Bool.not_false, ite_true]
+    linear_combination (cell * weight * eq * lane * middle) * Complete.two_eq_zero_E
+  · rw [hsame rfl]
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false, mul_zero, add_zero]
+    ring
+
+/-- **The term of one query of `inducedAuxWeight`** is the sum written out. -/
+private theorem auxTerm_eq (level : Level) (alphas : List E) (weight : E) (what : List K)
+    {h : ℕ} (hh : h < (level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length)
+    (hfit : level.seedMaskAuxLen + level.padLen ≤ 2 ^ level.mainVars)
+    (halphas : alphas.length ≤ level.mainVars) (hwhat : level.mainVars < what.length) :
+    auxTerm level alphas (eqKernel alphas) (weight, what) h =
+      weight * ∑ u ∈ range (2 ^ alphas.length), (eqKernel alphas).getD u 0 *
+        ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ alphas.length + u))) := by
+  have hpos : 0 < 2 ^ alphas.length := by positivity
+  have hrow : (h + 1) * 2 ^ alphas.length ≤ 2 ^ level.mainVars :=
+    le_trans (le_trans (Nat.mul_le_mul_right _ hh) (Nat.div_mul_le_self _ _)) hfit
+  have hpow : 2 ^ level.mainVars = 2 ^ (level.mainVars - alphas.length) * 2 ^ alphas.length := by
+    rw [← pow_add, Nat.sub_add_cancel halphas]
+  have hcell : h < 2 ^ (what.drop alphas.length).length := by
+    rw [List.length_drop]
+    refine lt_of_lt_of_le ?_ (Nat.pow_le_pow_right (by norm_num)
+      (Nat.sub_le_sub_right hwhat.le alphas.length))
+    rw [hpow] at hrow
+    exact Nat.lt_of_succ_le (Nat.le_of_mul_le_mul_right hrow hpos)
+  have hlane : ∀ u ∈ range (2 ^ alphas.length), u < 2 ^ what.length := fun u hu ↦
+    lt_of_lt_of_le (Finset.mem_range.mp hu)
+      (Nat.pow_le_pow_right (by norm_num) (le_trans halphas hwhat.le))
+  have hk : ∀ u ∈ range (2 ^ alphas.length), h * 2 ^ alphas.length + u < 2 ^ level.mainVars :=
+    fun u hu ↦ by
+      have := Finset.mem_range.mp hu
+      rw [Nat.add_mul, one_mul] at hrow
+      omega
+  unfold auxTerm
+  simp only []
+  rw [getD_novelBasis hh hcell, foldl_zip_laneSum alphas what weight (le_trans halphas hwhat.le),
+    Complete.sumE_eq, sum_map_filter_range, mul_add, Finset.mul_sum, Finset.mul_sum, Finset.mul_sum,
+    Finset.mul_sum, ← Finset.sum_add_distrib, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun u hu ↦ ?_
+  have hu' := Finset.mem_range.mp hu
+  rw [getD_novelBasis hu' (hlane u hu), level.cellBasis_two_pow_add what (hk u hu) hwhat,
+    basisAt_mul_two_pow_add h hu' (le_trans halphas hwhat.le)]
+  simp only [ofK_mul, ofK_add]
+  refine factor_correction _ _ _ _ _ _ _ fun hsame ↦ ?_
+  rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq, decide_eq_decide, decide_eq_decide] at hsame
+  simp only [hsame.1, hsame.2]
 
 /-- **`inducedAuxWeight` is the sum written out**: entry `h` at the next level's `α` is
 `Σ_q w_q Σ_u eq(α, u) B_k(x_q)`, with `k = h 2^|α| + u` the carried cell that is aux cell `h` of
@@ -501,13 +646,25 @@ theorem getD_inducedAuxWeight (level : Level) (whats : List (List K))
       weightedSum queryWeights whats fun what ↦ ∑ u ∈ range (2 ^ alphas.length),
         (eqKernel alphas).getD u 0 *
           ofK (level.cellBasis what (2 ^ level.mainVars + (h * 2 ^ alphas.length + u))) := by
-  sorry
+  rw [inducedAuxWeight_eq_foldl,
+    (foldl_zipWith_add _ (auxTerm level alphas (eqKernel alphas)) _ _
+      (List.length_replicate ..)).2 h hh,
+    show (List.replicate ((level.seedMaskAuxLen + level.padLen) / 2 ^ alphas.length) (0 : E)).getD
+      h 0 = 0 by simp, zero_add]
+  unfold weightedSum
+  refine congrArg List.sum (List.map_congr_left fun pair hpair ↦ ?_)
+  obtain ⟨weight, what⟩ := pair
+  exact auxTerm_eq level alphas weight what hh hfit halphas (hwhats what (List.of_mem_zip hpair).2)
 
 /-! ## The mask weight -/
 
 theorem length_maskWeight (maskLen : ℕ) (sum : E) (h : maskLen ≤ 6) :
     (maskWeight maskLen sum).length = 2 * (maskLen / 2) := by
-  sorry
+  have hlen : (generators.take (maskLen / 2)).length = maskLen / 2 := by
+    rw [List.length_take]
+    exact min_eq_left (show maskLen / 2 ≤ 3 by omega)
+  rw [maskWeight, List.length_append, List.length_map, hlen]
+  omega
 
 /-- **The mask weight**: `m` on the first half of the mask cells, `m` times `sum` on the second
 half, with `m = (1, y, y²)` cut to half the mask. -/
@@ -515,14 +672,44 @@ theorem getD_maskWeight (maskLen : ℕ) (sum : E) (j : ℕ) (h : maskLen ≤ 6) 
     (maskWeight maskLen sum).getD j 0 =
       if j < maskLen / 2 then generators.getD j 0
       else if j < 2 * (maskLen / 2) then generators.getD (j - maskLen / 2) 0 * sum else 0 := by
-  sorry
+  have hlen : (generators.take (maskLen / 2)).length = maskLen / 2 := by
+    rw [List.length_take]
+    exact min_eq_left (show maskLen / 2 ≤ 3 by omega)
+  have htake : ∀ i, (generators.take (maskLen / 2)).getD i 0 =
+      if i < maskLen / 2 then generators.getD i 0 else 0 := fun i ↦ by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_take]
+    split <;> simp [List.getD_eq_getElem?_getD]
+  rw [maskWeight]
+  by_cases h1 : j < maskLen / 2
+  · rw [List.getD_append _ _ _ _ (by rw [hlen]; exact h1), htake, ite_eq_left h1, ite_eq_left h1]
+  · rw [List.getD_append_right _ _ _ _ (by rw [hlen]; omega), hlen, getD_map_mul_right, htake,
+      ite_eq_right h1]
+    by_cases h2 : j < 2 * (maskLen / 2)
+    · rw [ite_eq_left (by omega), ite_eq_left h2]
+    · rw [ite_eq_right (by omega), ite_eq_right h2, zero_mul]
 
 /-- The coordinates of a cube point sum to the parity of its index, as do the fold challenges
 against the equality kernel: `Σ_u eq(α, u) Σ_b u_b = Σ_b α_b`. -/
 theorem sum_eqKernel_mul_sumE_boolPoint (alphas : List E) :
     ∑ u ∈ range (2 ^ alphas.length),
       (eqKernel alphas).getD u 0 * sumE (boolPoint alphas.length u) = sumE alphas := by
-  sorry
+  induction alphas with
+  | nil => simp [eqKernel, sumE]
+  | cons alpha alphas ih =>
+    have hsum : sumE (alpha :: alphas) = ∑ u ∈ range (2 ^ alphas.length),
+        (alpha * (eqKernel alphas).getD u 0 +
+          (eqKernel alphas).getD u 0 * sumE (boolPoint alphas.length u)) := by
+      rw [Finset.sum_add_distrib, ← Finset.mul_sum, sum_getD_eqKernel, mul_one, ih,
+        Complete.sumE_eq, Complete.sumE_eq, List.sum_cons]
+    rw [List.length_cons, pow_succ, mul_comm (2 ^ alphas.length) 2, Finset.sum_range_two_mul, hsum]
+    refine Finset.sum_congr rfl fun u hu ↦ ?_
+    have hu' := Finset.mem_range.mp hu
+    rw [getD_eqKernel_cons_two_mul alpha alphas hu',
+      getD_eqKernel_cons_two_mul_add_one alpha alphas hu', Complete.boolPoint_two_mul,
+      Complete.boolPoint_two_mul_add_one, Complete.sumE_eq, Complete.sumE_eq, Complete.sumE_eq,
+      List.sum_cons, List.sum_cons]
+    linear_combination (alpha * (eqKernel alphas).getD u 0 * (boolPoint alphas.length u).sum) *
+      Complete.two_eq_zero_E
 
 /-- **The mask weight is multilinear in the lane bits**: `sl_U(α, m)` is the combination of the
 `sl_U(u, m)` of the lanes `u` with the coefficients `eq(α, u)`. -/
@@ -530,7 +717,15 @@ theorem sum_eqKernel_mul_maskWeight (maskLen : ℕ) (alphas : List E) (j : ℕ) 
     ∑ u ∈ range (2 ^ alphas.length), (eqKernel alphas).getD u 0 *
         (maskWeight maskLen (sumE (selectorPoint u alphas.length))).getD j 0 =
       (maskWeight maskLen (sumE alphas)).getD j 0 := by
-  sorry
+  simp only [getD_maskWeight _ _ _ h, Front.selectorPoint_eq_boolPoint]
+  by_cases h1 : j < maskLen / 2
+  · simp only [h1, ite_true]
+    rw [← Finset.sum_mul, sum_getD_eqKernel, one_mul]
+  · by_cases h2 : j < 2 * (maskLen / 2)
+    · simp only [h1, h2, ite_true, ite_false]
+      rw [← sum_eqKernel_mul_sumE_boolPoint alphas, Finset.mul_sum]
+      exact Finset.sum_congr rfl fun u _ ↦ by ring
+    · simp only [h1, h2, ite_false, mul_zero, Finset.sum_const_zero]
 
 end LeanPcs
 
