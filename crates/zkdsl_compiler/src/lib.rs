@@ -167,7 +167,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
     // Resolve to bytecode + a hint map keyed by global pc.
     let mut prog: Vec<Op> = Vec::new();
     // Source line per pc, so a run-time failure can name a line instead of a pc.
-    let mut src_lines: Vec<u32> = Vec::new();
+    let mut src_lines: Vec<(u32, u32)> = Vec::new();
     let mut hints: HashMap<u32, Vec<RHint>> = HashMap::new();
     for l in &mut lowered {
         let pc0 = entry[&l.name];
@@ -220,7 +220,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
                     .collect();
                 hints.insert(here, rhs);
             }
-            src_lines.push(ins.line);
+            src_lines.push((ins.line, 0));
             prog.push(resolve(&ins.op, &entry, sentinel, pc0, l.frame_size, tables_base));
         }
     }
@@ -236,6 +236,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
             .map(|l| (l.name.clone(), entry[&l.name], l.code.len() as u32))
             .collect(),
         src_lines,
+        src_files: Vec::new(),
     }
 }
 
