@@ -1,0 +1,110 @@
+/-
+  LeanVM.Guest.B1.VerifySub.KidsA
+
+  `verify_sub`'s sixteen callees within their bounds by trees of their predicates (`KidsDepBPR`) on
+  an honest child: `squeeze_point_from`, `opening_message`, `verify_sub_loop0` and `keccak_claims` from
+  their completeness, the others from theirs as hypotheses.
+-/
+
+module
+
+public import LeanVM.Guest.B1.VerifySub.CompleteA
+public import LeanVM.Guest.B1.VerifySub.RhoComplete
+public import LeanVM.Guest.B1.Fs.SqueezePointC
+import LeanVM.Guest.Value.Bits
+
+/-!
+# The callees
+
+`KidOk k b P`: `KidsDepBPR`'s entry for one callee `k`, on every result before it entered within `b`
+words by a tree of `P`, skipped with its tail frame at most `b`. On an honest child (`ChildSegs`):
+
+- 5, `squeeze_point_from__L{m}` from the out-of-domain permutation (`spf_kidOk`);
+- 8, `verify_sub_loop0`, entered when the `KECCAK` table's log height `τ` is not zero (`rho_kidOk`);
+- 9, `keccak_claims` from the run `verify_tables` returned (`kc_kidOk`).
+-/
+
+namespace LeanVM.Guest.B1.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Node LeanVM.Guest.Memory
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- **Callee `k` within `b` words by a tree of `P`**, on every result before it: `KidsDepBPR`'s
+entry. -/
+def KidOk (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (k : KidD) (b : ℕ) (P : Reader → Tree → Prop) :
+    Prop :=
+  ∀ pv, ((k pv).taken = true → CompleteAtDTBR fs cert κ (k pv).f (k pv).Lin (k pv).args (k pv).Out P b) ∧
+    ((k pv).taken = false → fs (tailKey (k pv).f) ≤ b)
+
+theorem ptr_mul_gen (b j : ℕ) : ptr b * gen ^ j = ptr (b + j) := by
+  rw [gen_pow_eq_ofK, ← ofK_mul]
+  unfold Parameters.addressOfIndex
+  rw [← pow_add]
+
+namespace ChildSegs
+
+variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
+
+theorem μs_mem : S.μs ∈ spfDeployed := by
+  have h1 := S.hmu20
+  have h2 := S.hmu30
+  simp only [spfDeployed, List.mem_map, List.mem_range]
+  exact ⟨S.μs - 6, by unfold μs; omega, by unfold μs; omega⟩
+
+/-- **`squeeze_point_from__L{m}`** from the out-of-domain permutation at `a.1`. -/
+theorem spf_kidOk (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
+    (Q : VsKidSlots) :
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 5 noKid) (fs (spfName S.μs)) fun _ _ ↦ True := fun _ ↦
+  ⟨fun _ ↦ squeeze_point_from_completeAt fs cert hfit κ S.μs_mem S.oodSt (challengeOf S.oodSt) a.1 (vb bs 6),
+    fun hf ↦ nomatch hf⟩
+
+/-- **`verify_sub_loop0`**, entered when `τ ≠ 0`: the point's first `τ` coordinates copied to `rho`. -/
+theorem rho_kidOk (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) {Krho : ℕ}
+    (hT : TotalLeOn coreProgram fs fn_idx% «verify_sub_loop0» LoopPre
+      fun a ↦ logG (a.getD 1 0) * Krho + fs fn_idx% «verify_sub_loop0»)
+    (htk : fs (tailKey fn_idx% «verify_sub_loop0») ≤ fs fn_idx% «verify_sub_loop0»)
+    (hτ : S.τ ≤ S.kPt.length) (hτ64 : S.τ < 2 ^ 64 - 1) :
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 8 noKid) (S.τ * Krho + fs fn_idx% «verify_sub_loop0»)
+      fun _ _ ↦ True := fun _ ↦
+  ⟨fun ht ↦
+    have ht' : decide (S.τ ≠ 0) = true := ht
+    rho_completeAt (Nat.pos_of_ne_zero (of_decide_eq_true ht')) hτ64 S.kPt hτ (vb bs 13) (vb bs 8) hT κ,
+    fun hf ↦ by
+      have hf' : decide (S.τ ≠ 0) = false := hf
+      have h0 : S.τ = 0 := of_not_not (of_decide_eq_false hf')
+      show fs (tailKey fn_idx% «verify_sub_loop0») ≤ S.τ * Krho + fs fn_idx% «verify_sub_loop0»
+      rw [h0, Nat.zero_mul, Nat.zero_add]
+      exact htk⟩
+
+/-- **`keccak_claims`** from the run `verify_tables` returned. -/
+theorem kc_kidOk (hfit : Lift.RunsFit fs cert) (κ : ℕ) (bs : List ℕ) (sqE : ℕ) (a : ℕ × ℕ × ℕ)
+    (Q : VsKidSlots) :
+    KidOk fs cert κ ((S.kids bs sqE a Q).getD 9 noKid) (fs fn_idx% «keccak_claims» + 7) fun _ _ ↦ True :=
+  fun pv ↦ ⟨fun _ ↦ keccak_claims_completeAt fs cert hfit κ S.vtSt (by simp [kOuts]) (by simp [kIns])
+    (stAt (vtRes pv) 0) (S.cL bs) (vb bs 14), fun hf ↦ nomatch hf⟩
+
+end ChildSegs
+
+/-- The callees' names: the slots' `ncp`, `nvt`, `nos`, `nterm`. -/
+def vsNamesA (μ : ℕ) (ncp nvt nos nterm : FnId) : List FnId :=
+  [fn_idx% «g_power_of_word», fn_idx% «g_power_of_word», fn_idx% «log2_ceil_in_the_exponent__L0_L34», ncp,
+    fn_idx% «log2_ceil_in_the_exponent__L16_L34», spfName μ, fn_idx% «verify_bus_gkr», nvt,
+    fn_idx% «verify_sub_loop0», fn_idx% «keccak_claims», fn_idx% «verify_keccak», fn_idx% «ring_switch_target»,
+    nos, nterm]
+
+theorem vs_namesA {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c) (bs : List ℕ)
+    (sqE : ℕ) (a : ℕ × ℕ × ℕ) (Q : VsKidSlots) {ncp nvt nos nterm : FnId}
+    (hQ : ∀ pv, (Q.cp pv).f = ncp ∧ (Q.vt pv).f = nvt ∧ (Q.os pv).f = nos ∧ (Q.term pv).f = nterm) :
+    List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (S.kids bs sqE a Q) (vsNamesA S.μs ncp nvt nos nterm) :=
+  .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun pv ↦ (hQ pv).1) <|
+    .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun pv ↦ (hQ pv).2.1) <|
+    .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <| .cons (fun _ ↦ rfl) <|
+    .cons (fun pv ↦ (hQ pv).2.2.1) <| .cons (fun pv ↦ (hQ pv).2.2.2) .nil
+
+end
+end LeanVM.Guest.B1.VerifySub

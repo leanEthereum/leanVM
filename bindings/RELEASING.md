@@ -2,16 +2,30 @@
 
 ## How a release happens
 
-1. Commits have conventional-commit titles (`feat:`, `fix:`, `chore:`, ...). Every commit counts toward the bindings' version but one touching only `.github/`, `bench/`, `doc/` or `formal/`. `!` marks an API break; a `PROTOCOL_VERSION` bump is titled `feat(protocol):`.
+1. Commits have conventional-commit titles (`feat:`, `fix:`, `chore:`, ...). Every commit counts toward the bindings' version but one touching only `.github/`, `bench/`, `doc/` or `formal/`. `!` marks a break of a public API or a stored format, and a `PROTOCOL_VERSION` bump is titled `feat(protocol):`. Before 1.0 both move the minor version (0.19 to 0.20); a `fix:` moves the patch.
 2. On `main`, release-please keeps a release pull request open. It bumps the version in `bindings/Cargo.toml` and in every file `release-please-config.json` lists (in READMEs, inside `x-release-please` blocks), and writes `bindings/CHANGELOG.md`.
-3. Merging it tags `bindings-vX.Y.Z`, and `bindings-release.yml` runs on the tag and publishes every package below.
+3. GitHub holds the release pull request's workflow runs until a maintainer approves them. It merges once `Release CI` (`release-gate.yml`) passes: Rust and Lean on the commit of `main` it is based on, its own Rust and Lean jobs, and the Bindings CI on every platform, which a push to `main` dispatches on its head. Merging it tags `bindings-vX.Y.Z`, and `bindings-release.yml` runs on the tag and publishes every package below.
 
-- Dispatching `bindings-release.yml` from a branch is a dry run at version 0.0.0: everything builds and is checked, nothing is published.
+- A commit pushed to the release branch by hand gets no Bindings CI on every platform: dispatch it with `gh workflow run bindings-ci.yml --ref release-please--branches--main--components--bindings`, then re-run `Release CI`.
+- Dispatching `bindings-release.yml` from a branch is a dry run at its `version` input, 0.0.0 by default: everything builds and is checked, nothing is published.
 - PyPI, npm and NuGet skip versions already published, so a failed run can be re-dispatched on the same tag: `gh workflow run bindings-release.yml --ref bindings-vX.Y.Z`. Maven Central accepts a version only once.
+
+## Prereleases
+
+A prerelease is `X.Y.Z-alpha.N`, `X.Y.Z-beta.N` or `X.Y.Z-rc.N` (on PyPI `X.Y.ZaN`, `X.Y.ZbN`, `X.Y.ZrcN`). It installs only where a user names its version: npm publishes it under the `next` tag, and pip, NuGet and Go's `@latest` skip it. Maven Central has no such distinction, so a Java user pins the version. Its tag can be on any commit, `main`'s or a branch's; release-please ignores a release whose commit is not on `main`.
+
+1. On the commit to release, set the version in `bindings/Cargo.toml`, which the Python packages read, then run `cargo update -w` from `bindings/`; and set `leanPqVersion` in `bindings/nim/lean_pq/abi.nim`, which names the release a Nimble install downloads from. The workflow fails unless both match the tag. Leave `lean_pq.nimble`'s `version` and the READMEs unchanged: Nimble before nim-lang/nimble#1753 rejects a prerelease version, and the Nim consumer check reads the README's install line as `X.Y.Z`.
+2. Run the dry run at that version: `gh workflow run bindings-release.yml --ref BRANCH -f version=X.Y.Z-beta.N`.
+3. The tag runs `bindings-release.yml` as that commit has it, with every publishing credential: compare the commit's `.github/` with `main`'s first.
+4. `gh release create bindings-vX.Y.Z-beta.N --target COMMIT --prerelease --latest=false --notes "..."` creates the release and the tag, which publishes every package.
+
+Keep the tag and the release: Nimble installs from the tag, and Zig, Nim and Go download the release's files.
 
 ## PyPI
 
 `py-lean-pq`, by trusted publishing (`publish` job). One-time: on pypi.org, give the project a trusted publisher with repository `leanEthereum/leanVM`, workflow `bindings-release.yml`, environment `pypi`.
+
+For locally distributed wheels and sdists, copy `LICENSE-APACHE` and `LICENSE-MIT` from the repository root to `bindings/python/` before running maturin, as the release workflow does.
 
 ## npm
 
@@ -24,6 +38,7 @@ To check the packaging locally after `npm run build` in `bindings/node` (CI does
 ```sh
 pack=$(mktemp -d)
 cp lean_pq_node.linux-x64-gnu.node npm/linux-x64-gnu/
+for dir in . npm/linux-x64-gnu; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
 npm pack --ignore-scripts --pack-destination "$pack"
 npm pack --ignore-scripts --pack-destination "$pack" ./npm/linux-x64-gnu
 sh scripts/install-check.sh "$pack/kevaundray-lean-pq-0.0.0-dev.tgz" "$pack/kevaundray-lean-pq-linux-x64-gnu-0.0.0-dev.tgz"

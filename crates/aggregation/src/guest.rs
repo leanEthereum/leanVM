@@ -1,121 +1,69 @@
-//! The guest's bytecode as the Lean back end compiled it, checked against what it was compiled from, and what every
-//! prover and verifier derives from it once.
+//! Compiling the guest to a fixed point on its own size, and what every prover and verifier derives from it once.
 
 use super::placeholders::placeholder_map;
 use fiat_shamir_prover::merkle::hash_to_scalars;
-use isa::Program;
-use keccak256::{hash, hash_pair};
-use primitives::field::F128;
-use std::collections::BTreeMap;
-use std::fmt::Write;
-use std::sync::LazyLock;
+use isa::{CompiledProgram, Program};
+use primitives::field::F192;
+use std::sync::OnceLock;
+use zkdsl_compiler::{compile, parse_with_replacements};
 
-/// The digest of the aggregation guest's core IR (`formal/lean_vm/LeanVM/Guest/Program/`, elaborated and written in a
-/// canonical text, `LeanVM.Core.Text.coreDigest`), in hexadecimal: `lake exe guest-core` writes it, and its `--check`,
-/// which `formal/lean_vm/scripts/regen-guest.sh --check` and CI run, keeps it the tree's.
-pub(super) const GUEST_CORE_DIGEST: &str = include_str!("../../../guests/lean_ethereum.digest");
+/// The aggregation guest's zkDSL source.
+pub(super) const GUEST_SOURCE: &str =
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.py"));
 
-/// The guest compiled by the back end written in Lean (`formal/lean_vm/LeanVM/Compiler`), at the fixed point on
-/// its own size: an `input` line (the [`input_digest`] it was compiled from), an `iv` line (its Fiat-Shamir IV), then
-/// the program in `isa`'s line format, source lines included, which a failure report names.
-/// `formal/lean_vm/scripts/guest-artifact` writes it (`build.rs` runs it), and it is not committed.
-pub(super) const ARTIFACT: &str = include_str!(env!("LEANVM_GUEST_ARTIFACT_PATH"));
-
-/// The aggregation bytecode: the one fixed program every node proves, and whose stacked bytecode every node's
-/// bytecode claims are about.
+/// The aggregation bytecode, compiled to a fixed point on its own size: the one fixed program every node proves, and
+/// whose stacked bytecode every node's bytecode claims are about.
 ///
-/// The recursion placeholders are a function of the inner bytecode's log size, and here the inner bytecode is this
-/// one, so the guest is compiled at the size it has: the artefact's `input` line is the digest of the guest's core IR
-/// and the placeholders at its own size.
-///
-/// # Panics
-///
-/// If the artefact is stale: the guest or its placeholders changed since it was written, or `guests/lean_ethereum.digest`
-/// is not the guest's.
+/// The recursion placeholders are a function of the inner bytecode's log size,
+/// and here the inner bytecode is this one, so the size has to agree with
+/// itself. The guess converges in one or two rounds because the map's only
+/// size-dependent part is a handful of unrolled sumcheck rounds.
 pub fn unified_guest() -> &'static Program {
-    static GUEST: LazyLock<Program> =
-        LazyLock::new(|| load(ARTIFACT).unwrap_or_else(|e| panic!("guests/lean_ethereum.compiled: {e}")));
-    &GUEST
+    static GUEST: OnceLock<Program> = OnceLock::new();
+    GUEST.get_or_init(|| {
+        // A guess at the guest's own size: right, it compiles once; wrong, one more round.
+        let mut guess = 19;
+        for _ in 0..8 {
+            let guest = compile_guest(guess);
+            let actual = guest.prog.len().trailing_zeros() as usize;
+            if actual == guess {
+                return Program::from(guest);
+            }
+            guess = actual;
+        }
+        panic!("the aggregation bytecode's self-referential compile did not converge");
+    })
 }
 
 /// The guest's Fiat-Shamir IV as the two words a statement carries it in.
-pub(super) fn fs_seed() -> [F128; 2] {
+pub(super) fn fiat_shamir_iv_scalars() -> [F192; 2] {
     hash_to_scalars(&unified_guest().bytecode().fiat_shamir_iv())
 }
 
-/// What the guest is compiled from under `replacements` (`placeholder_map` at some size): Keccak-256 of its core IR's
-/// digest ([`GUEST_CORE_DIGEST`]) and its placeholders'.
-pub(super) fn input_digest(replacements: &BTreeMap<String, String>) -> [u8; 32] {
-    hash_pair(&core_digest(), &hash(placeholder_lines(replacements).as_bytes()))
-}
-
-/// [`GUEST_CORE_DIGEST`] as its 32 bytes.
-fn core_digest() -> [u8; 32] {
-    let text = GUEST_CORE_DIGEST.trim();
-    assert_eq!(
-        text.len(),
-        64,
-        "guests/lean_ethereum.digest: not 32 bytes in hexadecimal"
-    );
-    std::array::from_fn(|i| {
-        u8::from_str_radix(&text[2 * i..2 * i + 2], 16).expect("guests/lean_ethereum.digest: not hexadecimal")
-    })
-}
-
-/// The placeholders, a line `NAME = value` each.
-fn placeholder_lines(replacements: &BTreeMap<String, String>) -> String {
-    replacements.iter().map(|(k, v)| format!("{k} = {v}\n")).collect()
-}
-
-pub(super) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut s, b| {
-        write!(s, "{b:02x}").unwrap();
-        s
-    })
-}
-
-/// The program an artefact describes, once its `input` line is the guest's at the program's size and its `iv` line
-/// is its bytecode's.
-pub(super) fn load(text: &str) -> Result<Program, String> {
-    let mut lines = text.splitn(3, '\n');
-    let mut header = |tag: &str| {
-        lines
-            .next()
-            .and_then(|line| line.strip_prefix(tag)?.strip_prefix(' '))
-            .map(str::to_string)
-            .ok_or_else(|| format!("no `{tag}` line"))
-    };
-    let (input, iv) = (header("input")?, header("iv")?);
-    let program = Program::__from_text(lines.next().unwrap_or(""))?;
-    let kbc = program.prog.len().trailing_zeros() as usize;
+pub(super) fn compile_guest(kbc: usize) -> CompiledProgram {
     let replacements = placeholder_map(kbc);
     // `DBG_PLACEHOLDERS=path`: dump the baked guest constants, to read alongside
     // a `DBG_PROF_DUMP` profile (the guest's shape is entirely in these).
     if let Ok(path) = std::env::var("DBG_PLACEHOLDERS") {
-        std::fs::write(&path, placeholder_lines(&replacements)).expect("write DBG_PLACEHOLDERS");
+        let dump: String = replacements.iter().map(|(k, v)| format!("{k} = {v}\n")).collect();
+        std::fs::write(&path, dump).expect("write DBG_PLACEHOLDERS");
     }
-    if input != hex(&input_digest(&replacements)) {
-        return Err(format!(
-            "stale: not compiled from the guest of core digest `guests/lean_ethereum.digest` and the placeholders \
-             at 2^{kbc}; run `formal/lean_vm/scripts/regen-guest.sh`, which writes both"
-        ));
-    }
-    if iv != hex(&program.bytecode().fiat_shamir_iv()) {
-        return Err("its `iv` line is not its bytecode's Fiat-Shamir IV".into());
-    }
+    let guest = compile(
+        &parse_with_replacements(GUEST_SOURCE, &replacements).expect("the repository aggregation guest must parse"),
+    );
     // `DBG_DISASM=path`: dump the guest's disassembly, to read alongside a
     // `DBG_PROF_DUMP` per-pc profile. Function boundaries lead the dump, so the
     // pc a failed guest check reports can be resolved to a source function
     // without re-deriving the layout by hand.
     if let Ok(path) = std::env::var("DBG_DISASM") {
-        let mut ranges: Vec<_> = program.fn_ranges.iter().collect();
+        let mut ranges: Vec<_> = guest.fn_ranges.iter().collect();
         ranges.sort_by_key(|(_, entry, _)| *entry);
         let mut dump = String::new();
         for (name, entry, len) in ranges {
             dump += &format!("# fn {entry:>7}..{:<7} {name}\n", entry + len);
         }
-        dump += &zkdsl::disassemble(&program.prog);
+        dump += &zkdsl_compiler::disassemble(&guest.prog);
         std::fs::write(&path, dump).expect("write DBG_DISASM");
     }
-    Ok(program)
+    guest
 }

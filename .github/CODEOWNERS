@@ -1,0 +1,57 @@
+# Owners of the machine-code proofs of the signature verifiers (`formal/Bridge`, `formal/Proofs/elf`,
+# `formal/Proofs/lean_sig_asm`) and their CI.
+# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of `formal/Bridge`
+# and every root witness of its statements matches a rule with owners below.
+
+# CI
+/.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
+/.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
+/.github/actions/proved-assembly/ @codygunton @dhsorens
+
+# The machine code's statements and everything they read: the ELF host and layout, the assembly ingestion, the
+# ingested assembly, the pinned assembly and its sources
+/formal/Bridge/ @codygunton @dhsorens
+
+# Root witnesses, and the pure Keccak modules of the assembly-route proofs
+/formal/Proofs/lean_sig_asm/SphincsAsm/ @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/XmssAsm/ @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
+
+# The linked-ELF checkers, whose defaults are the release gate, the empirical checks and the ingestion's checks
+/formal/Proofs/lean_sig_asm/cli/ @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/run/ @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/ingest/ @codygunton @dhsorens
+
+# Build configuration of the assembly-route proofs: the dependencies they are checked against
+/formal/Proofs/elf/lakefile.toml @codygunton @dhsorens
+/formal/Proofs/elf/lake-manifest.json @codygunton @dhsorens
+/formal/Proofs/elf/lean-toolchain @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/lakefile.toml @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/lean-toolchain @codygunton @dhsorens
+
+# The wrappers' generator
+/formal/Proofs/elf/RustcIngest/ @codygunton @dhsorens
+
+# The theorems the shared base states and their axiom pins (`sig-asm-proofs.yml`, "Check the axiom footprint")
+/formal/Proofs/elf/Elf/X64/Frame.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Callees.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Rodata.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Spec/Keccak.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Mem/Memcpy.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Mem/Memset.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/KeccakF/Spec.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Hasher/Update.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Hasher/Finalize.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcArm/Hasher/Hash.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Callees.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Rodata.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Spec/Keccak.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Mem/Memset.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/KeccakF/Spec.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Hasher/Update.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Hasher/Finalize.lean @codygunton @dhsorens
+/formal/Proofs/lean_sig_asm/NativeRustcX64/Hasher/Hash.lean @codygunton @dhsorens

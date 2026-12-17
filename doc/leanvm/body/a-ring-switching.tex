@@ -5,9 +5,9 @@ Ring switching was introduced in \cite{DP24}. We present a variant tailored to o
 
 \subsection{Setting}\label{rs:setting}
 
-The two fields are those of \S\ref{sec:vm}: $\K=\F_2[x]/(x^{64}+x^4+x^3+x+1)$ inside $\E=\K[y]/(y^2+xy+1)$. As $\F_2$-vector spaces, $\K$ has basis $x^0,\dots,x^{63}$, and $\E$ has the $128$ products
+The two fields are those of \S\ref{sec:vm}: $\K=\F_2[x]/(x^{64}+x^4+x^3+x+1)$ inside $\E=\K[y]/(y^3+y+1)$. As $\F_2$-vector spaces, $\K$ has basis $x^0,\dots,x^{63}$, and $\E$ has the $192$ products
 \[
-e_w=x^iy^j\in\E,\qquad w=64j+i,\quad 0\le i<64,\quad 0\le j<2.
+e_w=x^iy^j\in\E,\qquad w=64j+i,\quad 0\le i<64,\quad 0\le j<3.
 \]
 
 The witness is $64$ bit-valued multilinears $Q_0,\dots,Q_{63}:\cube{\nkeccak}\to\{0,1\}$. We commit to them packed, one $\K$ element per point:
@@ -53,26 +53,26 @@ Everything now turns on which $\Phi$ we can afford to draw.
 \[
 \sum_{i=0}^{63}x^i\,\Phi(\delta_i)=0.
 \]
-Expand each error in the $\F_2$-basis of $\E$, say $\delta_i=\sum_{w=0}^{127}\delta_{i,w}e_w$ with $\delta_{i,w}\in\F_2$, and exchange the two sums:
+Expand each error in the $\F_2$-basis of $\E$, say $\delta_i=\sum_{w=0}^{191}\delta_{i,w}e_w$ with $\delta_{i,w}\in\F_2$, and exchange the two sums:
 \begin{equation}
 \sum_{i=0}^{63}x^i\,\Phi(\delta_i)
-=\sum_{i=0}^{63}x^i\sum_{w=0}^{127}\delta_{i,w}\,\Phi(e_w)
-=\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w,
+=\sum_{i=0}^{63}x^i\sum_{w=0}^{191}\delta_{i,w}\,\Phi(e_w)
+=\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w,
 \qquad
 \Delta_w:=\sum_{i=0}^{63}\delta_{i,w}x^i\in\K.
 \label{eq:transpose}
 \end{equation}
-The $x^i$ are an $\F_2$-basis of $\K$, so some $\Delta_w\neq0$. The cheating prover succeeds if $\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w=0$. We must thus draw $\Phi$ to make this event unlikely.
+The $x^i$ are an $\F_2$-basis of $\K$, so some $\Delta_w\neq0$. The cheating prover succeeds if $\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w=0$. We must thus draw $\Phi$ to make this event unlikely.
 
 \paragraph{Frobenius sums.} Squaring is additive in characteristic $2$, so
 \[
-\Phi(a)=\sum_{k=0}^{127}c_k\,a^{2^k},\qquad a\in\E,\quad c_k\in\E,
+\Phi(a)=\sum_{k=0}^{191}c_k\,a^{2^k},\qquad a\in\E,\quad c_k\in\E,
 \]
-is $\F_2$-linear for any choice of coefficients. Call $\supp=\{k:c_k\neq0\}\subseteq\{0,\dots,127\}$ the \emph{support} of $\Phi$. Substituting into the check above,
+is $\F_2$-linear for any choice of coefficients. Call $\supp=\{k:c_k\neq0\}\subseteq\{0,\dots,191\}$ the \emph{support} of $\Phi$. Substituting into the check above,
 \begin{equation}
-\sum_{w=0}^{127}\Phi(e_w)\,\Delta_w=\sum_{w=0}^{127}\sum_{k\in\supp}c_k\,e_w^{2^k}\,\Delta_w=\sum_{k\in\supp}c_k\,\pair_k,
+\sum_{w=0}^{191}\Phi(e_w)\,\Delta_w=\sum_{w=0}^{191}\sum_{k\in\supp}c_k\,e_w^{2^k}\,\Delta_w=\sum_{k\in\supp}c_k\,\pair_k,
 \qquad
-\pair_k:=\sum_{w=0}^{127}e_w^{2^k}\,\Delta_w\in\E.
+\pair_k:=\sum_{w=0}^{191}e_w^{2^k}\,\Delta_w\in\E.
 \label{eq:pairing}
 \end{equation}
 The $\pair_k$ depend only on the error, the $c_k$ only on the randomness.
@@ -81,11 +81,11 @@ The $\pair_k$ depend only on the error, the $c_k$ only on the randomness.
 
 First, split $\pair_k$ over $\K$. Write $w=64j+i$, so that $e_w^{2^k}=x^{i2^k}\,\bigl(y^{2^k}\bigr)^{j}$ and
 \[
-\pair_k=\pair_{0,k}+y^{2^k}\,\pair_{1,k},
+\pair_k=\sum_{j=0}^{2}\bigl(y^{2^k}\bigr)^{j}\,\pair_{j,k},
 \qquad
-\pair_{j,k}:=\sum_{i=0}^{63}\Delta_{64j+i}\,x^{i2^k}\in\K,\qquad 0\le j<2.
+\pair_{j,k}:=\sum_{i=0}^{63}\Delta_{64j+i}\,x^{i2^k}\in\K,\qquad 0\le j<3.
 \]
-Squaring is a bijection of $\K$ onto itself, so $y^{2^k}\in\K$ would force $y\in\K$, hence $\E=\K[y]=\K$. By Lemma~\ref{lem:kbasis} applied to $y^{2^k}$, the set $\bigl\{1,y^{2^k}\bigr\}$ is a $\K$-basis of $\E$, and $\pair_k=0$ forces $\pair_{0,k}=\pair_{1,k}=0$.
+Squaring is a bijection of $\K$ onto itself, so $y^{2^k}\in\K$ would force $y\in\K$, hence $\E=\K[y]=\K$. By Lemma~\ref{lem:kbasis} applied to $y^{2^k}$, the set $\bigl\{1,y^{2^k},\bigl(y^{2^k}\bigr)^{2}\bigr\}$ is a $\K$-basis of $\E$, and $\pair_k=0$ forces $\pair_{0,k}=\pair_{1,k}=\pair_{2,k}=0$.
 
 Second, read the $64$ equations $\pair_{j,k}=0$, at fixed $j$, as a single polynomial. Put
 \[

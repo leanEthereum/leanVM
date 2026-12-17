@@ -1,43 +1,55 @@
 #!/bin/sh
 # Prove an assembled module works as a dependency with no Rust toolchain: a fresh module fetches it
-# from PROXY_DIR (a GOPROXY=file:// tree from assemble-module.sh) and runs the README example.
+# from PROXY_DIR (a GOPROXY=file:// tree from assemble-module.sh) and runs the README example. With
+# --replace MODULE_DIR, the fresh module uses the module tree MODULE_DIR instead (bindings/go with
+# its native archive in place, as bindings-ci.yml's Go job has it), and a Rust toolchain may be on
+# PATH. With LEAN_PQ_CONSUMER_OUT set, it also copies the consumer it runs to that path.
 set -eu
 
 if [ "$#" -ne 2 ]; then
     echo "usage: $0 PROXY_DIR VERSION" >&2
+    echo "       $0 --replace MODULE_DIR" >&2
     exit 64
 fi
 
-proxy=$(CDPATH= cd -- "$1" && pwd)
-version=$2
 module=leanvm.org/go
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 readme="$script_dir/../README.md"
 project=$(mktemp -d)
 trap 'rm -rf "$project"' EXIT
 
-# Go on Windows needs a drive-letter file URL, not the shell's POSIX path.
-if command -v cygpath >/dev/null 2>&1; then
-    proxy_url="file:///$(cygpath -m "$proxy")"
+if [ "$1" = --replace ]; then
+    tree=$(CDPATH= cd -- "$2" && pwd)
+    against="$tree"
 else
-    proxy_url="file://$proxy"
+    proxy=$(CDPATH= cd -- "$1" && pwd)
+    version=$2
+    against="$module@v$version"
+    # Go on Windows needs a drive-letter file URL, not the shell's POSIX path.
+    if command -v cygpath >/dev/null 2>&1; then
+        export GOPROXY="file:///$(cygpath -m "$proxy")"
+    else
+        export GOPROXY="file://$proxy"
+    fi
+    if command -v cargo >/dev/null 2>&1 || command -v rustc >/dev/null 2>&1; then
+        echo "a Rust toolchain is on PATH; this check must run without one" >&2
+        exit 1
+    fi
+    # Versions under test are not in the public checksum database yet.
+    export GONOSUMDB=leanvm.org/go
 fi
 
-if command -v cargo >/dev/null 2>&1 || command -v rustc >/dev/null 2>&1; then
-    echo "a Rust toolchain is on PATH; this check must run without one" >&2
-    exit 1
-fi
-
-export GOPROXY="$proxy_url"
-# Versions under test are not in the public checksum database yet.
-export GONOSUMDB=leanvm.org/go
 export CGO_ENABLED=1
 go version
 echo "C compiler: $(go env CC)"
 
 cd "$project"
 go mod init example.com/consumer
-go get "$module@v$version"
+if [ -n "${tree:-}" ]; then
+    go mod edit -require="$module@v0.0.0" -replace="$module=$tree"
+else
+    go get "$module@v$version"
+fi
 
 # The README's example section, up to the next heading, is the program; it exits non-zero on any error.
 sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```go$/,/^```$/p' | sed '1d;$d' > main.go
@@ -50,5 +62,6 @@ if ! go build -ldflags=-v -o "$binary" . 2> build.log; then
     exit 1
 fi
 grep '^host link:' build.log
+if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then cp "$binary" "$LEAN_PQ_CONSUMER_OUT"; fi
 "./$binary"
-echo "consumer built and ran against $module@v$version"
+echo "consumer built and ran against $against"

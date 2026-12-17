@@ -1,6 +1,6 @@
 # lean-pq Zig bindings
 
-Zig bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation, and the consensus VRF tree.
+Zig bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggregation into one proof, and the consensus VRF tree.
 
 ## Install
 
@@ -8,7 +8,7 @@ Needs Zig 0.16+.
 
 <!-- x-release-please-start-version -->
 ```sh
-version=0.19.1
+version=0.24.0
 zig fetch --save=lean_pq "https://github.com/leanEthereum/leanVM/releases/download/bindings-v$version/lean-pq-zig-$version.tar.gz"
 ```
 <!-- x-release-please-end -->
@@ -20,7 +20,9 @@ const lean_pq = b.dependency("lean_pq", .{ .target = target, .optimize = optimiz
 exe.root_module.addImport("lean_pq", lean_pq.module("lean_pq"));
 ```
 
-Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`.
+Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`. Zig links a `-linux-musl` target statically, and the checker rejects the writable GOT of a static executable: set `.linkage = .dynamic` on the executable that imports `lean_pq`.
+
+On Linux `x86_64` and `aarch64`, leanXMSS and leanSPHINCS verification run machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)), and the final link must keep them as they are. On `x86_64`, `lld` keeps them in a release build (`-Doptimize=ReleaseSafe`, `ReleaseFast` or `ReleaseSmall`); a Debug build links with Zig's own linker, whose GOT is not read-only, and the checker rejects it. On `aarch64`, `lld` rewrites their `adrp` and `add` pairs to `nop` and `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them: on Linux `aarch64`, set `exe.use_lld = false` on the executable that imports `lean_pq`, as this package's `build.zig` does for its tests. Check the executable with both `check-linked-elf-x64 --wrappers checked` and `check-linked-elf-xmss-x64 --wrappers checked` (`check-linked-elf-arm` and `check-linked-elf-xmss-arm` on `aarch64`), built in `formal/Proofs/lean_sig_asm` (`lake build check-linked-elf-x64 check-linked-elf-xmss-x64 check-linked-elf-arm check-linked-elf-xmss-arm`).
 
 ## Example
 
@@ -29,30 +31,38 @@ const std = @import("std");
 const lpq = @import("lean_pq");
 
 pub fn main() !void {
-    const message: lpq.Message = [_]u8{0x42} ** 32;
+    const message: lpq.Message = [_]u8{0x42} ** 40;
 
-    var xmss_key = try lpq.XmssSecretKey.fromSeed([_]u8{0x01} ** 32);
+    // A testnet key: fromSeed(seed) is the specification's.
+    var xmss_key = try lpq.XmssSecretKey.fromSeedPruned([_]u8{0x01} ** 32, 0, 1023);
     defer xmss_key.deinit();
     const xmss_signature = try xmss_key.sign(message, 7);
     try lpq.xmssVerify(try xmss_key.publicKey(), message, &xmss_signature);
+    var other_message = message;
+    other_message[0] ^= 1;
+    try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(try xmss_key.publicKey(), other_message, &xmss_signature));
 
     var sphincs_key = try lpq.SphincsSecretKey.fromSeed([_]u8{0x02} ** 32);
     defer sphincs_key.deinit();
     const sphincs_signature = try sphincs_key.sign(message);
     try lpq.sphincsVerify(try sphincs_key.publicKey(), message, &sphincs_signature);
 
-    var vrf_key = try lpq.VrfKey.init([_]u8{0x03} ** 32, 1000, 2000);
+    var vrf_key = try lpq.VrfKey.initPruned([_]u8{0x03} ** 32, 1000, 1999); // a testnet range: VrfKey.init(seed) is the whole tree
     defer vrf_key.deinit();
     const vrf_root = try vrf_key.root();
     try lpq.vrfVerify(vrf_root, 1500, &try vrf_key.proof(1500));
 }
 ```
 
-- leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.toBytes()` and never sign two different messages at the same index.
-- leanSPHINCS keys are stateless and deterministic, and sign at most `2^30` messages.
-- `XmssSecretKey.cacheToBytes(allocator)` returns the key's trees, which are not secret; `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- Public keys and messages are 40 bytes; signatures are 2264 (`XmssSignature`) or 6772 (`SphincsSignature`) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian.
+- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
+- `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are `error.NativeFailure`.
+- leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`generate`, `fromSeed`, `fromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `sign` hashes only what the signature needs.
+- `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
+- `XmssSecretKey.cacheToBytes(allocator)` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, public_key, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 - Each `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` owns a native handle its copies share: call `deinit` on one copy, exactly once, then use none. Returned slices belong to the allocator you pass.
-- A bad signature or VRF proof returns `error.InvalidSignature`; for other errors, `lastError` returns the message.
+- A bad signature or VRF proof returns `error.InvalidSignature`. After `error.InvalidSignature`, `error.NativeFailure` or `error.NativePanic`, call `lastError` once on the same thread to get the native message. Errors detected in Zig, such as `error.TooManyChildren`, do not set a native message.
 
 ## Aggregate
 
@@ -95,13 +105,13 @@ defer received.deinit();
 
 ## VRF
 
-A key is a 32-byte seed and the slots `[start, end)`, with `end <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range fail with `error.NativeFailure`.
+A key is a 32-byte seed. `VrfKey.init(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `VrfKey.initPruned(seed, first, last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 302 for each batch of 1024 secrets in that subtree. A proof is 1320 bytes: the slot's 40-byte secret, then its leaf's 32 40-byte siblings, which reveal no other secret. An empty range and a slot outside the range fail with `error.NativeFailure`.
 
-`cacheToBytes(allocator)` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`cacheToBytes(allocator)` encodes the key's cache, its range and cached layer (about `40 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Build from source
 
-Needs Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)), [Zig](https://ziglang.org/) 0.15.2 to stage the archive, and Zig 0.16+ to build. From the repository root, on Linux x86_64:
+Needs Rust, [Zig](https://ziglang.org/) 0.15.2 to stage the archive, and Zig 0.16+ to build. From the repository root, on Linux x86_64:
 
 ```sh
 rustup target add x86_64-unknown-linux-gnu

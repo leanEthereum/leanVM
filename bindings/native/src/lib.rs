@@ -2,15 +2,11 @@
 //! handles and owned buffers, not a public API.
 #![allow(clippy::missing_safety_doc)] // Safety contract is documented in include/lean_pq_native.h.
 
-#[cfg(unix)]
-#[global_allocator]
-static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
-
 use lean_pq::{sphincs, vrf, xmss, Aggregate, Message, MESSAGE_LEN, PUBLIC_KEY_LEN};
 use std::cell::RefCell;
 use std::ffi::c_int;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::ptr;
+use std::ptr::{self, NonNull};
 
 pub const LPQ_OK: c_int = 0;
 pub const LPQ_ERROR: c_int = 1;
@@ -75,13 +71,23 @@ unsafe fn bytes<'a>(data: *const u8, len: usize, name: &str) -> Result<&'a [u8],
             "{name} must not be null when its length is non-zero"
         ));
     }
+    if len > isize::MAX as usize {
+        return Err(format!("{name} length overflow"));
+    }
+    // SAFETY: `len` is non-zero and at most `isize::MAX`, `data` is non-null, and the C ABI
+    // requires `data` to point to `len` readable bytes for the duration of the call.
     Ok(std::slice::from_raw_parts(data, len))
 }
 
-unsafe fn bytes32(data: *const u8, len: usize, name: &str) -> Result<[u8; 32], String> {
-    bytes(data, len, name)?
-        .try_into()
-        .map_err(|_| format!("{name} must be exactly 32 bytes, got {len}"))
+unsafe fn array<const N: usize>(
+    data: *const u8,
+    len: usize,
+    name: &str,
+) -> Result<[u8; N], String> {
+    if len != N {
+        return Err(format!("{name} must be exactly {N} bytes, got {len}"));
+    }
+    Ok(bytes(data, len, name)?.try_into().expect("the length is N"))
 }
 
 unsafe fn records<'a>(
@@ -109,21 +115,23 @@ unsafe fn handle<'a, T>(handle: *mut T, name: &str) -> Result<&'a T, String> {
         .ok_or_else(|| format!("{name} handle must not be null"))
 }
 
-unsafe fn put_handle<T>(out: *mut *mut T, value: T, name: &str) -> Result<(), String> {
-    let out = out
-        .as_mut()
-        .ok_or_else(|| format!("{name} output pointer must not be null"))?;
-    *out = Box::into_raw(Box::new(value));
-    Ok(())
+/// The slot a constructor returns its handle in: checked first, since building a key can be slow.
+unsafe fn handle_slot<T>(out: *mut *mut T, name: &str) -> Result<NonNull<*mut T>, String> {
+    NonNull::new(out).ok_or_else(|| format!("{name} output pointer must not be null"))
 }
 
+unsafe fn put_handle<T>(out: NonNull<*mut T>, value: T) {
+    out.as_ptr().write(Box::into_raw(Box::new(value)));
+}
+
+/// Writes through the raw pointer, as [`put_handle`] does: the caller's memory may be uninitialized, so no
+/// reference to it is made.
 unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
-    let out = out
-        .as_mut()
-        .ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
+    let out =
+        NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
     let len = value.len();
     let data = Box::into_raw(value.into_boxed_slice()) as *mut u8;
-    *out = LpqBuffer { data, len };
+    out.as_ptr().write(LpqBuffer { data, len });
     Ok(())
 }
 
@@ -140,9 +148,23 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
         .collect()
 }
 
+/// The ABI revision marker, declared in the header: bump its name with every record or signature change.
+#[no_mangle]
+pub extern "C" fn lpq_abi_4() {}
+
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
     ffi(|| lean_pq::setup(threads).map_err(|e| e.to_string()))
+}
+
+#[no_mangle]
+pub extern "C" fn lpq_set_low_memory(on: i32) {
+    lean_pq::set_low_memory(on != 0);
+}
+
+#[no_mangle]
+pub extern "C" fn lpq_warm_memory(bytes: usize) -> c_int {
+    ffi(|| lean_pq::warm_memory(bytes).map_err(|e| e.to_string()))
 }
 
 #[no_mangle]
@@ -161,18 +183,18 @@ pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
     if !data.is_null() && len != 0 {
-        drop(Box::from_raw(ptr::slice_from_raw_parts_mut(data, len)));
+        let mut buffer = Box::from_raw(ptr::slice_from_raw_parts_mut(data, len));
+        // A buffer can hold a secret key's seed: wiped, best effort, as `lean_pq` wipes a key's.
+        lean_xmss::internals::wipe(&mut buffer);
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn lpq_xmss_secret_key_generate(out: *mut *mut XmssSecretKeyHandle) -> c_int {
     ffi(|| {
-        put_handle(
-            out,
-            XmssSecretKeyHandle(xmss::SecretKey::generate()),
-            "secret-key",
-        )
+        let out = handle_slot(out, "secret-key")?;
+        put_handle(out, XmssSecretKeyHandle(xmss::SecretKey::generate()));
+        Ok(())
     })
 }
 
@@ -183,9 +205,28 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_bytes(
     out: *mut *mut XmssSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let key = xmss::SecretKey::from_bytes(bytes(data, len, "secret key")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, XmssSecretKeyHandle(key), "secret-key")
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_xmss_secret_key_from_seed_pruned(
+    seed: *const u8,
+    seed_len: usize,
+    first: u32,
+    last: u32,
+    out: *mut *mut XmssSecretKeyHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
+        let seed = array(seed, seed_len, "seed")?;
+        let key = xmss::SecretKey::pruned(seed, first..=last).map_err(|e| e.to_string())?;
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -208,14 +249,16 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_bytes(
     out: *mut *mut XmssSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let out = handle_slot(out, "secret-key")?;
+        let seed = array(seed, seed_len, "seed")?;
         let public_key =
             xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
                 .map_err(|e| e.to_string())?;
         let key =
             xmss::SecretKey::from_cache_bytes(seed, &public_key, bytes(cache, cache_len, "cache")?)
                 .map_err(|e| e.to_string())?;
-        put_handle(out, XmssSecretKeyHandle(key), "secret-key")
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -239,25 +282,20 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_public_key(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lpq_xmss_secret_key_prepare(
+pub unsafe extern "C" fn lpq_xmss_secret_key_leaf_indices(
     key: *mut XmssSecretKeyHandle,
-    leaf_index: u32,
+    first: *mut u32,
+    last: *mut u32,
 ) -> c_int {
     ffi(|| {
-        handle(key, "secret-key")?.0.prepare(leaf_index);
-        Ok(())
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn lpq_xmss_secret_key_set_bottom_tree_cache_size(
-    key: *mut XmssSecretKeyHandle,
-    size: usize,
-) -> c_int {
-    ffi(|| {
-        handle(key, "secret-key")?
-            .0
-            .set_bottom_tree_cache_size(size);
+        let range = handle(key, "secret-key")?.0.leaf_indices();
+        // Raw writes, not references: the two pointers may be uninitialized or the same.
+        let (Some(first), Some(last)) = (NonNull::new(first), NonNull::new(last)) else {
+            return Err("leaf-index output pointers must not be null".to_owned());
+        };
+        let (start, end) = range.into_inner();
+        first.as_ptr().write(start);
+        last.as_ptr().write(end);
         Ok(())
     })
 }
@@ -272,8 +310,11 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
-        let signature = key.0.sign(&message, leaf_index);
+        let message = array(message, message_len, "message")?;
+        let signature = key
+            .0
+            .sign(&message, leaf_index)
+            .map_err(|e| e.to_string())?;
         put_buffer(out, signature.to_bytes().to_vec())
     })
 }
@@ -293,16 +334,69 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let public_key =
-            xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
-                .map_err(|e| e.to_string())?;
-        let message = bytes32(message, message_len, "message")?;
-        let signature = xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-            .map_err(|e| e.to_string())?;
-        public_key
-            .verify(&message, &signature)
-            .map_err(|e| e.to_string())
+        let result = proved_sphincs::xmss::verify_raw(
+            public_key,
+            public_key_len,
+            message,
+            message_len,
+            signature,
+            signature_len,
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::XmssPublicKey,
+            lean_pq::Encoding::XmssSignature,
+        );
+        verified(result, lengths, encodings, xmss::SIGNATURE_LEN, || {
+            // The lengths were checked, so the signature decodes: its leaf index names the failure.
+            let signature = bytes(signature, signature_len, "signature")
+                .and_then(|bytes| xmss::Signature::from_bytes(bytes).map_err(|e| e.to_string()));
+            match signature {
+                Ok(signature) => lean_pq::Error::XmssVerify {
+                    leaf_index: signature.leaf_index(),
+                }
+                .to_string(),
+                Err(error) => error,
+            }
+        })
     })
+}
+
+/// A `verify_raw` result as the C ABI reports it: the error `invalid()` words for a signature that
+/// does not verify, else the argument's error, worded as [`bytes`] and [`array`] word it.
+fn verified(
+    result: proved_sphincs::RawVerifyResult,
+    (public_key_len, message_len, signature_len): (usize, usize, usize),
+    (public_key, signature): (lean_pq::Encoding, lean_pq::Encoding),
+    signature_expected: usize,
+    invalid: impl FnOnce() -> String,
+) -> Result<(), String> {
+    use proved_sphincs::RawVerifyResult::*;
+    let null = |name: &str| {
+        Err(format!(
+            "{name} must not be null when its length is non-zero"
+        ))
+    };
+    let length = |encoding, expected, actual| {
+        Err(lean_pq::Error::InvalidLength {
+            encoding,
+            expected,
+            actual,
+        }
+        .to_string())
+    };
+    match result {
+        Valid => Ok(()),
+        InvalidSignature => Err(invalid()),
+        PkNull => null("public key"),
+        PkLen => length(public_key, PUBLIC_KEY_LEN, public_key_len),
+        MsgNull => null("message"),
+        MsgLen => Err(format!(
+            "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+        )),
+        SigNull => null("signature"),
+        SigLen => length(signature, signature_expected, signature_len),
+    }
 }
 
 #[no_mangle]
@@ -310,11 +404,9 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_generate(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
-        put_handle(
-            out,
-            SphincsSecretKeyHandle(sphincs::SecretKey::generate()),
-            "secret-key",
-        )
+        let out = handle_slot(out, "secret-key")?;
+        put_handle(out, SphincsSecretKeyHandle(sphincs::SecretKey::generate()));
+        Ok(())
     })
 }
 
@@ -325,12 +417,13 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_from_seed(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let out = handle_slot(out, "secret-key")?;
+        let seed = array(seed, seed_len, "seed")?;
         put_handle(
             out,
             SphincsSecretKeyHandle(sphincs::SecretKey::from_seed(seed)),
-            "secret-key",
-        )
+        );
+        Ok(())
     })
 }
 
@@ -341,9 +434,11 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_from_bytes(
     out: *mut *mut SphincsSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
         let key = sphincs::SecretKey::from_bytes(bytes(data, len, "secret key")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, SphincsSecretKeyHandle(key), "secret-key")
+        put_handle(out, SphincsSecretKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -375,7 +470,7 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = array(message, message_len, "message")?;
         let signature = key.0.sign(&message);
         put_buffer(out, signature.to_bytes().to_vec())
     })
@@ -396,16 +491,22 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let public_key =
-            sphincs::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
-                .map_err(|e| e.to_string())?;
-        let message = bytes32(message, message_len, "message")?;
-        let signature =
-            sphincs::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-                .map_err(|e| e.to_string())?;
-        public_key
-            .verify(&message, &signature)
-            .map_err(|e| e.to_string())
+        let result = proved_sphincs::verify_raw(
+            public_key,
+            public_key_len,
+            message,
+            message_len,
+            signature,
+            signature_len,
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::SphincsPublicKey,
+            lean_pq::Encoding::SphincsSignature,
+        );
+        verified(result, lengths, encodings, sphincs::SIGNATURE_LEN, || {
+            lean_pq::Error::SphincsVerify.to_string()
+        })
     })
 }
 
@@ -430,9 +531,18 @@ unsafe fn inputs<'a>(
         if children.is_null() {
             return Err("children must not be null when the count is non-zero".to_owned());
         }
-        std::slice::from_raw_parts(children, child_count)
-            .iter()
-            .map(|&child| handle(child, "aggregate").map(|child| &child.0))
+        if child_count > lean_pq::MAX_CHILDREN {
+            return Err(lean_pq::Error::TooManyChildren {
+                count: child_count,
+                max: lean_pq::MAX_CHILDREN,
+            }
+            .to_string());
+        }
+        // SAFETY: `children` is non-null, `i < child_count <= MAX_CHILDREN`, and the C ABI
+        // requires `children` to point to `child_count` readable handle pointers. Each is read
+        // unaligned, so `children` needs no alignment.
+        (0..child_count)
+            .map(|i| handle(children.add(i).read_unaligned(), "aggregate").map(|child| &child.0))
             .collect::<Result<Vec<_>, _>>()?
     };
     let xmss = records(
@@ -470,7 +580,7 @@ unsafe fn inputs<'a>(
     Ok((children, xmss, sphincs))
 }
 
-/// Claim lists, from concatenated 64-byte public key | message records.
+/// Claim lists, from concatenated 80-byte public key | message records.
 type Claims = (
     Vec<(xmss::PublicKey, Message)>,
     Vec<(sphincs::PublicKey, Message)>,
@@ -515,6 +625,7 @@ pub unsafe extern "C" fn lpq_aggregate_create(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (children, xmss, sphincs) = inputs(
             children,
             child_count,
@@ -525,7 +636,8 @@ pub unsafe extern "C" fn lpq_aggregate_create(
         )?;
         let aggregate =
             lean_pq::aggregate(&children, &xmss, &sphincs).map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -544,6 +656,7 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (children, xmss, sphincs) = inputs(
             children,
             child_count,
@@ -561,7 +674,8 @@ pub unsafe extern "C" fn lpq_aggregate_create_only(
         let aggregate =
             lean_pq::aggregate_only(&children, &xmss, &sphincs, &xmss_claims, &sphincs_claims)
                 .map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -576,10 +690,12 @@ pub unsafe extern "C" fn lpq_aggregate_from_bytes(
     out: *mut *mut AggregateHandle,
 ) -> c_int {
     ffi(|| {
+        let out = handle_slot(out, "aggregate")?;
         let (xmss, sphincs) = claim_lists(xmss_claims, xmss_count, sphincs_claims, sphincs_count)?;
         let aggregate = Aggregate::from_bytes(bytes(data, len, "aggregate")?, &xmss, &sphincs)
             .map_err(|e| e.to_string())?;
-        put_handle(out, AggregateHandle(aggregate), "aggregate")
+        put_handle(out, AggregateHandle(aggregate));
+        Ok(())
     })
 }
 
@@ -633,17 +749,33 @@ pub unsafe extern "C" fn lpq_aggregate_destroy(aggregate: *mut AggregateHandle) 
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lpq_vrf_key_new(
+pub unsafe extern "C" fn lpq_vrf_key_from_seed(
     seed: *const u8,
     seed_len: usize,
-    start: u32,
-    end: u32,
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
-        let seed = bytes32(seed, seed_len, "seed")?;
-        let key = vrf::Key::new(seed, start..end).map_err(|e| e.to_string())?;
-        put_handle(out, VrfKeyHandle(key), "VRF key")
+        let out = handle_slot(out, "VRF key")?;
+        let seed = array(seed, seed_len, "seed")?;
+        put_handle(out, VrfKeyHandle(vrf::Key::new(seed)));
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
+    seed: *const u8,
+    seed_len: usize,
+    first: u32,
+    last: u32,
+    out: *mut *mut VrfKeyHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "VRF key")?;
+        let seed = array(seed, seed_len, "seed")?;
+        let key = vrf::Key::pruned(seed, first..=last).map_err(|e| e.to_string())?;
+        put_handle(out, VrfKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -658,11 +790,13 @@ pub unsafe extern "C" fn lpq_vrf_key_from_cache_bytes(
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
-        let seed = bytes32(seed, seed_len, "seed")?;
-        let root = bytes32(root, root_len, "root")?;
+        let out = handle_slot(out, "VRF key")?;
+        let seed = array(seed, seed_len, "seed")?;
+        let root = array(root, root_len, "root")?;
         let key = vrf::Key::from_cache_bytes(seed, &root, bytes(cache, cache_len, "cache")?)
             .map_err(|e| e.to_string())?;
-        put_handle(out, VrfKeyHandle(key), "VRF key")
+        put_handle(out, VrfKeyHandle(key));
+        Ok(())
     })
 }
 
@@ -708,16 +842,10 @@ pub unsafe extern "C" fn lpq_vrf_verify(
     proof_len: usize,
 ) -> c_int {
     ffi(|| {
-        let root = bytes32(root, root_len, "root")?;
-        let proof = bytes(proof, proof_len, "proof")?;
-        if proof.len() != vrf::PROOF_LEN {
-            return Err(format!(
-                "proof must be exactly {} bytes, got {proof_len}",
-                vrf::PROOF_LEN
-            ));
-        }
-        let (nodes, _) = proof.as_chunks::<32>();
-        let proof: vrf::Proof = nodes.try_into().expect("proof has 32 nodes");
+        let root = array(root, root_len, "root")?;
+        let proof = array::<{ vrf::PROOF_LEN }>(proof, proof_len, "proof")?;
+        let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+        let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
     })
 }

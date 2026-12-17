@@ -6,7 +6,9 @@ Lake has no job limit, and a parallel build of lean_vm's generated kernel-checke
 a machine holds. Lake still decides what is built, with which options, and writes every trace: it runs `lean` and
 `leanir` from a sysroot whose two binaries are this script (`LEAN_SYSROOT`, `LAKE_OVERRIDE_LEAN`), and the script runs
 the real ones unchanged, with Lake's arguments and environment, once it admits the module. Lake's thread pool
-(`LEAN_NUM_THREADS`) only bounds how many modules wait for admission; the `lean`s get the caller's value back.
+(`LEAN_NUM_THREADS`) is `--jobs` and `LAKE_SPARE` threads: a module holds one while it waits for admission and while its
+`lean` runs, and the spare ones compute the next modules' setups. The `lean`s get the caller's value back. The sysroot's
+`clang` compiles at -O0, not -O3, the C of the modules whose code the executables run only as they start (`COLD_C`).
 
 Admission: at most `--jobs` modules at once (default: the cores), within `--mem` (default: the machine's memory less
 4 GB) counting each running module's estimate (or its current anonymous memory, if larger) and once the largest
@@ -14,13 +16,15 @@ file-backed memory among them: the `.olean`s a `lean` maps are shared. A module 
 Among the waiting modules the longest path to the end of the build goes first, the module's own time included. The
 first that cannot be admitted holds its memory back, so a large module is not starved. The estimates are the peak
 anonymous memory from `DIR/.lake/lake-build.tsv`, which every run updates with each module's wall time, CPU time,
-peak RSS and peak anonymous memory, over `DIR/lake-build.tsv` (the heavy modules, committed, which `--seed`
-rewrites); an unknown module is taken at 2 GB. `DIR/.lake/lake-build-timeline.tsv` holds the last run's modules with
-their start and end (seconds from the run's start), CPU time and peak anonymous memory, for profiling the schedule.
+peak RSS, peak anonymous memory and, where the kernel lets a process count them (`perf_event_open`, Linux), the
+user-space instructions it retired, over `DIR/lake-build.tsv` (the heavy modules, committed, which `--seed`
+rewrites); an unknown module is taken at 2 GB. A module's instructions, unlike its times, do not depend on what else
+the machine runs, so they compare two builds made on a busy machine.
 
 The run is a systemd scope capped at `--cap` (default: the machine's memory less 1 GB, without `OOMPolicy=stop`): a
-module killed by the kernel there, or whose allocation fails (`std::bad_alloc`), is run again, alone; one that crashes, or runs past a multiple of its recorded
-time (`HANG_FACTOR`), is run again (`RETRIES`). After the first module that fails nothing more is admitted
+module killed by the kernel there, or whose allocation fails (`std::bad_alloc`, `INTERNAL PANIC: out of memory`), is run
+again, alone; one that crashes (a signal, or another `INTERNAL PANIC` of Lean's runtime) or runs past a multiple of its
+recorded time (`HANG_FACTOR`), is run again (`RETRIES`). After the first module that fails nothing more is admitted
 and the run fails (with `--keep-going`, every module that does not import a failed one is still built, so one run
 lists every failure, as when adapting the proofs to a spec change); otherwise `lake build --no-build` must find the targets up to date, and a plain `lake build` of
 them, which replays the warnings, ends the run.
@@ -41,11 +45,18 @@ in Lake's traces and the build directory is separate, so a dev `.olean` never sa
 Outside CI, the run turns on Lake's local artifact cache (`LAKE_ARTIFACT_CACHE`, `LAKE_RESTORE_ARTIFACTS`, unless set):
 every module's build products are stored by their trace's hash, in the toolchain's directory or `LAKE_CACHE_DIR`, so
 other clones of the repository and a return to an earlier branch reuse them instead of rebuilding.
+
+With `LAKE_BUILD_PROFILE_DIR`, write a TSV per Lake invocation containing only its successful module builds.
+An instruction count of zero in this table means it was not measured. The timing sidecar records finished attempts,
+including failures and retries, in monotonic nanoseconds. Its backoff index is the watchdog's retry index, and
+alone marks an exclusive rerun. An exit code is negative for a signal. The import sidecar records source-header
+imports, including generated files of local packages. It is not Lake's full facet graph.
 """
 
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import re
@@ -66,14 +77,19 @@ GB = 1 << 30
 MB = 1 << 20
 DEFAULT_NEED = 2 * GB  # an unknown module's anonymous memory
 DEFAULT_WALL = 5.0  # an unknown module's time, for the priorities
-# Lean 4.35 now and then crashes (SIGSEGV) or stalls in a kernel cache's hash table on a module that otherwise builds
-# in seconds: a module past `HANG_FACTOR` times its recorded CPU time plus `HANG_SLACK` CPU seconds (`HANG_UNKNOWN`
-# without a record), doubled at each attempt, is stopped and, like a crashed one, run again, up to `RETRIES` times.
+# Lean 4.35 now and then crashes (SIGSEGV, or an `INTERNAL PANIC` from a corrupted object, such as "too many bound
+# variables", exit code 1) or stalls in a kernel cache's hash table on a module that otherwise builds in seconds: a
+# module past `HANG_FACTOR` times its recorded CPU time plus `HANG_SLACK` CPU seconds (`HANG_UNKNOWN` without a
+# record), doubled at each attempt, is stopped and, like a crashed one, run again, up to `RETRIES` times.
 # CPU time, not wall time, so that a module slowed by a busy machine is left alone.
 HANG_FACTOR, HANG_SLACK, HANG_UNKNOWN, RETRIES = 4.0, 180.0, 1800.0, 2
 TABLE = "lake-build.tsv"
-HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\n"
+HEADER = "# module\twall s\tcpu s\tpeak rss MB\tpeak anon MB\tinstructions G\n"
 ENV = ("LEAN_SYSROOT", "LAKE_OVERRIDE_LEAN", "LEAN_NUM_THREADS")  # what the run changes for Lake
+# Lake's threads beyond `--jobs`. Lake 4.36 writes a module's `setup.json` after two lookups per transitive import in its
+# build store, an `IO.Ref` that each lookup takes and every other thread spins on meanwhile (Lake 4.37 reads a snapshot,
+# lean4#15805): each thread more computing setups starts modules slower, and takes a core from the `lean`s.
+LAKE_SPARE = 8
 IMPORT = re.compile(r"(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.«»']+)")
 
 
@@ -102,6 +118,7 @@ def wrap(tool: str, args: list[str]) -> None:
     with open(setup, encoding="utf-8") as file:
         config = json.load(file)
     name = config["name"] + ("" if tool == "lean" else f":{tool}")
+    setup_bytes = os.path.getsize(setup) if tool == "lean" else 0  # Lake writes the module's import closure in it
     kernel = os.environ.get("LAKE_BUILD_KERNEL")
     if tool == "lean" and kernel and config.get("options", {}).get("debug.skipKernelTC") and \
             config["name"] in Path(kernel).read_text(encoding="utf-8").split():
@@ -113,6 +130,7 @@ def wrap(tool: str, args: list[str]) -> None:
     with socket.socket(socket.AF_UNIX) as conn:
         conn.connect(os.environ["LAKE_BUILD_SOCK"])
         stream = conn.makefile("rw", encoding="utf-8")
+        profile = os.environ.get("LAKE_BUILD_PROFILE_DIR")
 
         def say(line: str) -> None:
             stream.write(line + "\n")
@@ -120,22 +138,42 @@ def wrap(tool: str, args: list[str]) -> None:
 
         alone, attempt = False, 0
         while True:
-            say(f"want {int(alone)} {name} {attempt}")
+            say(f"want {int(alone)} {name} {attempt} {time.monotonic_ns()}")
             if stream.readline().strip() != "go":
                 print(f"lake-build: {name} not started: an earlier module failed", file=sys.stderr)
                 sys.exit(1)
             with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-                start = time.monotonic()
-                child = subprocess.Popen([real, *args], env=env, stdout=out, stderr=err)
+                launch_ns = time.monotonic_ns()
+                counter, counter_error = None, 0
+                counter_op = "perf_event_open"
+                if os.environ.get("LAKE_BUILD_COUNT"):
+                    # stopped before its `exec`, so that the counter sees every instruction
+                    child = subprocess.Popen(["/bin/sh", "-c", 'kill -STOP $$; exec "$0" "$@"', real, *args], env=env,
+                                             stdout=out, stderr=err)
+                    os.waitpid(child.pid, os.WUNTRACED)
+                    counter, counter_error = open_counter(child.pid)
+                    os.kill(child.pid, signal.SIGCONT)
+                else:
+                    child = subprocess.Popen([real, *args], env=env, stdout=out, stderr=err)
                 say(f"pid {child.pid}")
                 _, status, usage = os.wait4(child.pid, 0)
+                finish_ns = time.monotonic_ns()
+                try:
+                    instructions = read_counter(counter)
+                except OSError as error:
+                    instructions, counter_error = 0, error.errno or errno.EIO
+                    counter_op = "read"
                 child.returncode = code = os.waitstatus_to_exitcode(status)
                 # once more, alone; or again, after the watchdog or a crash
                 again_alone = not alone and (code == -signal.SIGKILL or out_of_memory(code, err))
-                again = not again_alone and code in (-signal.SIGTERM, -signal.SIGSEGV) and attempt < RETRIES
+                crashed = code in (-signal.SIGTERM, -signal.SIGSEGV) or internal_panic(code, err)
+                again = not again_alone and crashed and attempt < RETRIES
                 maxrss = usage.ru_maxrss // 1024 if MAC else usage.ru_maxrss  # KB; macOS counts bytes
-                say(f"done {code} {time.monotonic() - start:.3f} {usage.ru_utime + usage.ru_stime:.3f} {maxrss} "
-                    f"{int(again_alone or again)}")
+                say(f"done {code} {(time.monotonic_ns() - launch_ns) / 1e9:.3f} {usage.ru_utime + usage.ru_stime:.3f} "
+                    f"{maxrss} {int(again_alone or again)} {instructions} {setup_bytes} "
+                    f"{launch_ns} {finish_ns} {counter_op} {counter_error}")
+                if profile and stream.readline() != "recorded\n":
+                    sys.exit(f"lake-build: {name}: profile record not acknowledged")
                 if again_alone:
                     alone = True
                     continue
@@ -149,12 +187,57 @@ def wrap(tool: str, args: list[str]) -> None:
             sys.exit(code if code >= 0 else 128 - code)
 
 
+def stderr_has(err, text: bytes) -> bool:
+    err.seek(0)
+    return text in err.read()
+
+
+# A process's user-space instructions, its threads' included: a `perf_event_open` counter (`PERF_TYPE_HARDWARE`,
+# `PERF_COUNT_HW_INSTRUCTIONS`, `inherit`, `exclude_kernel`, `exclude_hv`), read once the process is gone.
+PERF_EVENT_OPEN = None if sys.platform != "linux" else {"x86_64": 298, "aarch64": 241}.get(os.uname().machine)
+
+
+def open_counter(pid: int) -> tuple[int | None, int]:
+    """A counter of the instructions `pid` retires, or its open error."""
+    if PERF_EVENT_OPEN is None:
+        return None, errno.ENOSYS
+    import ctypes
+    import struct
+
+    attr = ctypes.create_string_buffer(struct.pack("IIQQQQQ", 0, 64, 1, 0, 0, 0, 1 << 1 | 1 << 5 | 1 << 6), 64)
+    libc = ctypes.CDLL(None, use_errno=True)
+    fd = libc.syscall(ctypes.c_long(PERF_EVENT_OPEN), attr, ctypes.c_int(pid), ctypes.c_int(-1), ctypes.c_int(-1),
+                      ctypes.c_ulong(0))
+    return (fd, 0) if fd >= 0 else (None, ctypes.get_errno())
+
+
+def read_counter(fd: int | None) -> int:
+    """The count of `open_counter`'s counter, or 0 without one."""
+    if fd is None:
+        return 0
+    try:
+        data = os.read(fd, 8)
+        if len(data) != 8:
+            raise OSError(errno.EIO, "short instruction counter read")
+        return int.from_bytes(data, sys.byteorder)
+    finally:
+        os.close(fd)
+
+
+def log_counter_error(op: str, code: int) -> None:
+    log(f"instruction counter unavailable: {op}: {os.strerror(code)} ({errno.errorcode.get(code, code)})")
+
+
 def out_of_memory(code: int, err) -> bool:
     """Whether a module stopped because an allocation failed (the scope's memory cap, or `ulimit -v`)."""
-    if code != -signal.SIGABRT:
-        return False
-    err.seek(0)
-    return b"std::bad_alloc" in err.read()
+    return (code == -signal.SIGABRT and stderr_has(err, b"std::bad_alloc")) or \
+        (code == 1 and stderr_has(err, b"INTERNAL PANIC: out of memory"))
+
+
+def internal_panic(code: int, err) -> bool:
+    """Whether Lean's runtime gave up (`lean_internal_panic`, exit code 1): a crash, never an elaboration error. A
+    deterministic one fails again on each of its `RETRIES`."""
+    return code == 1 and stderr_has(err, b"INTERNAL PANIC: ")
 
 
 # The estimates and the priorities.
@@ -165,22 +248,23 @@ def read_table(path: Path) -> dict[str, list[float]]:
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
             fields = line.split("\t")
-            if len(fields) == 5 and not line.startswith("#"):
-                table[fields[0]] = [float(x) for x in fields[1:]]
+            if len(fields) in (5, 6) and not line.startswith("#"):
+                table[fields[0]] = [*(float(x) for x in fields[1:]), 0.0][:5]
     return table
 
 
-def write_table(path: Path, table: dict[str, list[float]]) -> None:
-    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\n" for m, (w, c, r, a) in sorted(table.items()))
-    path.write_text(HEADER + "".join(rows), encoding="utf-8")
+def write_table(path: Path, table: dict[str, list[float]], *, notes: str = "", instruction_digits: int = 1) -> None:
+    rows = (f"{m}\t{w:.1f}\t{c:.1f}\t{r:.0f}\t{a:.0f}\t{i:.{instruction_digits}f}\n"
+            for m, (w, c, r, a, i) in sorted(table.items()))
+    path.write_text(notes + HEADER + "".join(rows), encoding="utf-8")
 
 
 def seed_rows(pkg: Path, table: dict[str, list[float]]) -> dict[str, list[float]]:
     """The heavy modules that still exist, rounded so that a rewrite changes few lines: 3 GB of anonymous memory or a
     minute."""
     exist = {".".join(parts[i:]) for parts in source_files(pkg) for i in range(len(parts))}
-    return {m: [round(w, -1), round(c, -1), round(r, -2), round(a, -2)] for m, (w, c, r, a) in table.items()
-            if m in exist and (a >= 3000 or w >= 60)}
+    return {m: [round(w, -1), round(c, -1), round(r, -2), round(a, -2), round(i, -1)]
+            for m, (w, c, r, a, i) in table.items() if m in exist and (a >= 3000 or w >= 60)}
 
 
 def header_imports(path: Path) -> list[str]:
@@ -204,32 +288,46 @@ def header_imports(path: Path) -> list[str]:
     return found
 
 
-def source_files(pkg: Path) -> dict[tuple[str, ...], list[str]]:
+def source_files(pkg: Path, source_imports: dict[str, list[str]] | None = None) -> dict[tuple[str, ...], list[str]]:
     """The imports of each file of the package and of its path dependencies, theirs included, by its path's parts (a
-    dependency's from its parent, so `Statement/X.lean` is `Statement.X`)."""
+    dependency's from its parent, so `Spec/X.lean` is `Spec.X`)."""
     files = {}
     deps, todo = [], [pkg.resolve()]
+    configs = {}
     while todo:
         config = todo.pop() / "lakefile.toml"
-        for r in tomllib.loads(config.read_text(encoding="utf-8")).get("require", []) if config.exists() else []:
+        contents = tomllib.loads(config.read_text(encoding="utf-8")) if config.exists() else {}
+        configs[config.parent] = contents
+        for r in contents.get("require", []):
             dep = (config.parent / r["path"]).resolve() if "path" in r else None
             if dep and dep != pkg.resolve() and dep not in deps:
                 deps.append(dep)
                 todo.append(dep)
     for src, base in [(pkg, pkg), *((d, d.parent) for d in deps)]:
+        if source_imports is not None:
+            cfg = configs[src]
+            default = cfg.get("srcDir", ".")
+            roots = {(src / lib.get("srcDir", default)).resolve()
+                     for lib in [*cfg.get("lean_lib", []), *cfg.get("lean_exe", [])]}
+            source_dirs = sorted(roots, key=lambda d: -len(d.parts))
         for root, dirs, names in os.walk(src):
             dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("target", "node_modules")]
             for name in names:
                 if name.endswith(".lean"):
                     path = Path(root) / name
-                    files[path.relative_to(base).with_suffix("").parts] = header_imports(path)
+                    imports = header_imports(path)
+                    files[path.relative_to(base).with_suffix("").parts] = imports
+                    if source_imports is not None:
+                        source_dir = next((d for d in source_dirs if path.is_relative_to(d)), src)
+                        module = ".".join(path.relative_to(source_dir).with_suffix("").parts)
+                        source_imports[module] = imports
     return files
 
 
-def priorities(pkg: Path, table: dict[str, list[float]]) -> dict[str, float]:
+def priorities(pkg: Path, table: dict[str, list[float]], source_imports: dict[str, list[str]] | None = None) -> dict[str, float]:
     """Each module's longest path to the end of the build, its own time included, over the import graph of the package
     and its path dependencies."""
-    files = source_files(pkg)
+    files = source_files(pkg, source_imports)
     known = {m for imports in files.values() for m in imports} | set(table)
     importers: dict[str, list[str]] = {}
     for parts, imports in files.items():
@@ -348,18 +446,21 @@ def cpu_ticks() -> tuple[int, int]:
 
 
 class Run:
-    def __init__(self, name: str, need: int, ticket: int, alone: bool, limit: float) -> None:
+    def __init__(self, name: str, need: int, ticket: int, alone: bool, limit: float, attempt: int, request_ns: int) -> None:
         self.name, self.need, self.ticket, self.alone, self.limit = name, need, ticket, alone, limit
+        self.attempt, self.request_ns, self.admit_ns = attempt, request_ns, time.monotonic_ns()
         self.pid = self.anon = self.peak = self.file = 0
-        self.start = time.monotonic()
         self.stopped = False
 
 
 class Scheduler:
     def __init__(self, slots: int, budget: int, table: dict[str, list[float]], tail: dict[str, float],
-                 keep_going: bool = False) -> None:
+                 keep_going: bool = False, profile: bool = False) -> None:
         self.slots, self.budget, self.table, self.tail = slots, budget, table, tail
         self.keep_going = keep_going
+        self.measured: dict[str, list[float]] = {}
+        self.timings: list[tuple[int, str, int, int, int, int, int, int, int]] | None = [] if profile else None
+        self.counter_error: tuple[str, int] | None = None
         self.cv = threading.Condition()
         self.waiting: dict[int, tuple[float, int]] = {}  # ticket -> (priority, need)
         self.running: dict[int, Run] = {}
@@ -368,9 +469,9 @@ class Scheduler:
         self.killed: list[str] = []
         self.done = 0
         self.busy = self.cpu = 0.0  # module-seconds, CPU seconds
+        self.instructions = 0  # the modules', where counted
+        self.setup_bytes = 0  # the built modules' `.setup.json`s
         self.peak_committed = self.peak_anon = self.peak_used = 0
-        self.timeline: list[tuple[str, float, float, float, float]] = []  # module, start, end, CPU s, peak anon MB
-        self.origin = time.monotonic()
         self.stop = threading.Event()
 
     def need(self, name: str, alone: bool) -> int:
@@ -403,7 +504,7 @@ class Scheduler:
         base = HANG_FACTOR * self.table[name][1] + HANG_SLACK if name in self.table else HANG_UNKNOWN
         return base * 2 ** attempt
 
-    def admit(self, name: str, alone: bool, attempt: int = 0) -> Run | None:
+    def admit(self, name: str, alone: bool, attempt: int, request_ns: int) -> Run | None:
         with self.cv:
             ticket = self.tickets
             self.tickets += 1
@@ -411,7 +512,8 @@ class Scheduler:
             try:
                 while self.keep_going or not self.failed:
                     if self.choose() == ticket:
-                        run = self.running[ticket] = Run(name, self.waiting[ticket][1], ticket, alone, self.limit(name, attempt))
+                        run = self.running[ticket] = Run(name, self.waiting[ticket][1], ticket, alone,
+                                                         self.limit(name, attempt), attempt, request_ns)
                         return run
                     self.cv.wait(1.0)
                 return None
@@ -426,13 +528,23 @@ class Scheduler:
             if reply is None:
                 return
             code, wall, cpu, maxrss, again = int(reply[1]), float(reply[2]), float(reply[3]), int(reply[4]), reply[5] == "1"
+            instructions = int(reply[6])
+            if self.timings is not None:
+                self.timings.append((run.ticket, run.name, run.attempt, int(run.alone), run.request_ns, run.admit_ns,
+                                     int(reply[8]), int(reply[9]), code))
+            if reply[11] != "0" and self.counter_error is None:
+                self.counter_error = (reply[10] + "(child)", int(reply[11]))
             self.busy += wall
             self.cpu += cpu
+            self.instructions += instructions
             if code == 0:
                 self.done += 1
-                self.table[run.name] = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB]
-                self.timeline.append((run.name, run.start - self.origin, time.monotonic() - self.origin, cpu,
-                                      max(run.peak, run.anon) / MB))
+                self.setup_bytes += int(reply[7])
+                # an uncounted run (macOS, a kernel that refuses) keeps the last count
+                row = [wall, cpu, maxrss / 1024, max(run.peak, run.anon) / MB, instructions / 1e9]
+                self.measured[run.name] = row
+                known = row[4] or self.table.get(run.name, [0.0] * 5)[4]
+                self.table[run.name] = [*row[:4], known]
             elif again:
                 self.killed.append(run.name)  # its wrapper runs it again
             else:
@@ -472,8 +584,7 @@ def serve(scheduler: Scheduler, path: str) -> socketserver.UnixStreamServer:
                 for line in self.rfile:
                     words = line.decode().split()
                     if words[0] == "want":
-                        attempt = int(words[3]) if len(words) > 3 else 0
-                        run, reply = scheduler.admit(words[2], words[1] == "1", attempt), None
+                        run, reply = scheduler.admit(words[2], words[1] == "1", int(words[3]), int(words[4])), None
                         self.wfile.write(b"go\n" if run else b"stop\n")
                         self.wfile.flush()
                         if run is None:
@@ -484,6 +595,9 @@ def serve(scheduler: Scheduler, path: str) -> socketserver.UnixStreamServer:
                         reply = words
                         scheduler.release(run, reply)
                         run = None
+                        if scheduler.timings is not None:
+                            self.wfile.write(b"recorded\n")
+                            self.wfile.flush()
             finally:
                 if run:  # the wrapper is gone without a word
                     scheduler.release(run, None)
@@ -512,8 +626,36 @@ def in_scope(cap: int, budget: int) -> None:
     log("no systemd scope can be made here; the memory budget is the only guard")
 
 
+# The C that the sysroot's `clang` compiles at -O0, not Lake's -O3 (shell patterns over the source's path): that of the
+# modules whose code the executables run only as they start, in their initializers. Those of the packages imported for
+# their proofs and tactics, and the guest's data modules, whose code builds their literals: most of the C of the
+# executables, compiled again on every cold build (Mathlib's cache holds its C, not its objects). Lean shares a
+# specialization across modules, so a little of the executables' work still runs in this C (`String.replace`'s, from
+# Mathlib's linters); the packages they compute with (CompPoly, VCVio, ...) stay at -O3.
+COLD_C = (
+    "*/.lake/packages/mathlib/*", "*/.lake/packages/batteries/*", "*/.lake/packages/aesop/*", "*/.lake/packages/Qq/*",
+    "*/.lake/packages/proofwidgets/*", "*/.lake/packages/plausible/*", "*/.lake/packages/importGraph/*",
+    "*/.lake/packages/LeanSearchClient/*", "*/.lake/packages/Cli/*",
+    "*/Spec/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
+)
+
+
+def cold_clang(real: Path) -> str:
+    """The sysroot's `clang`: `real`, with -O0 for -O3 when it compiles a source `COLD_C` matches (Lake runs
+    `clang -c -o OUT SRC ...`). A shell script, as one runs per C file."""
+    return f"""#!/bin/sh
+if [ "$1" = -c ]; then
+  case "$4" in
+    {"|".join(COLD_C)})
+      for a do shift; [ "$a" = -O3 ] && a=-O0; set -- "$@" "$a"; done ;;
+  esac
+fi
+exec {shlex.quote(str(real))} "$@"
+"""
+
+
 def fake_sysroot(real: Path, into: Path) -> None:
-    """A sysroot like `real` whose `lean` and `leanir` are this script."""
+    """A sysroot like `real` whose `lean` and `leanir` are this script, and whose `clang` is `cold_clang`'s."""
     (into / "bin").mkdir(parents=True)
     for entry in real.iterdir():
         if entry.name != "bin":
@@ -524,6 +666,9 @@ def fake_sysroot(real: Path, into: Path) -> None:
             script = shlex.join([sys.executable, "-I", os.path.abspath(__file__), "--wrap", entry.name])
             target.write_text(f'#!/bin/sh\nexec {script} "$@"\n', encoding="utf-8")
             target.chmod(0o755)
+        elif entry.name == "clang":
+            target.write_text(cold_clang(entry), encoding="utf-8")
+            target.chmod(0o755)
         else:
             target.symlink_to(entry)
 
@@ -532,25 +677,24 @@ def fake_sysroot(real: Path, into: Path) -> None:
 # or the core data, with a template, which a guest change makes stale and elaboration alone does not check: a
 # `stmtsEqb` tie or a `kernel_rfl` one, a use of the `vc` tactic outside comments (whose proof only
 # the kernel checks), or a `decide +kernel` in a module that reads a body or the core program (`fn% «s»`, `core% «s» m`,
-# `coreOf`, …) or imports the core IR. `all`: every module the kernel decides something in (budgets, tables), every
-# `kernel_rfl` tie, and every `kernel_lit` and `win_lit` value, but the modules `guest-core`, `guest-memory` and
-# `guest-tables` write, the generators' exact output, left to the gate.
+# `coreOf`, `certOf`, …) or imports the core IR. `all`: every module the kernel decides something in (budgets, tables),
+# every `kernel_rfl` tie, and every `kernel_lit` and `win_lit` value, but the other certificates `guest-cert`,
+# `guest-core` and `guest-memory` write, the generators' exact output, left to the gate.
 TIE = re.compile(r"stmtsEqb|\bkernel_rfl\b", re.I)
 # `vc` as a token outside comments; a binder named `vc` only keeps the kernel on one more module.
 VC = re.compile(r"(?<![\w.'`«])vc(?![\w.'»])")
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
-CORE_READ = re.compile(r"\bfn% «|\bcore(?:_eq)?% «|\bFn\.«[^»]+»\.core\b|\bData\.core\d|\bcoreOf\b|\bcoreProgram\b"
+CORE_READ = re.compile(r"\bfn% «|\bcore(?:_eq)?% «|\bFn\.«[^»]+»\.core\b|\bData\.core\d|\bcoreOf\b|\bcertOf\b|\bcoreProgram\b"
                        r"|^(?:(?:public|private)\s+)?(?:meta\s+)?import\s+(?:all\s+)?LeanVM\.Guest\.(?:Data|Pack)\.", re.M)
 LIT = re.compile(r"^\s*(?:kernel_lit|win_lit)\b", re.M)
-GEN_HEADERS = ("Generated by `lake exe guest-core`", "Generated by `lake exe guest-memory`",
-               "Generated by `lake exe guest-tables`")
+CERT_HEADERS = ("Generated by `lake exe guest-cert`", "Generated by `lake exe guest-core`", "Generated by `lake exe guest-memory`")
 
 
 def kernel_checked(text: str, which: str) -> bool:
     """Whether the kernel checks a module of text `text` under `--dev-kernel which`."""
     if which == "all" and LIT.search(text):
         return True
-    if any(h in text[:600] for h in GEN_HEADERS):
+    if any(h in text[:600] for h in CERT_HEADERS):
         return False
     if which == "all":
         return "decide +kernel" in text or bool(TIE.search(text))
@@ -599,6 +743,23 @@ def dev_config(pkg: Path) -> Path:
     return target
 
 
+def no_huge_pages() -> None:
+    """No transparent huge pages for this process and every process it starts (`PR_SET_THP_DISABLE`, inherited across
+    `fork` and kept across `exec`), on Linux, unless the host's THP `defrag` mode is `defer` or `never`: under the
+    others, a `lean` faulting a huge page into its `MADV_HUGEPAGE` heap compacts memory in the kernel first,
+    synchronously, which stalls on a fragmented host."""
+    if sys.platform != "linux":
+        return
+    try:
+        modes = Path("/sys/kernel/mm/transparent_hugepage/defrag").read_text(encoding="ascii")
+    except OSError:
+        modes = ""
+    if not re.search(r"\[(defer|never)\]", modes):
+        import ctypes
+
+        ctypes.CDLL(None, use_errno=True).prctl(41, 1, 0, 0, 0)
+
+
 def main() -> None:
     if len(sys.argv) > 2 and sys.argv[1] == "--wrap":
         wrap(sys.argv[2], sys.argv[3:])
@@ -620,6 +781,7 @@ def main() -> None:
     opts = parser.parse_args()
     if opts.dev and opts.seed:
         sys.exit("lake-build: --seed records the real build, not a --dev one")
+    no_huge_pages()
     total = meminfo("MemTotal")
     if limit := cgroup_file("memory.max"):
         text = limit.read_text(encoding="ascii").strip()
@@ -632,12 +794,20 @@ def main() -> None:
         os.environ.setdefault("LAKE_RESTORE_ARTIFACTS", "true")  # `lake env` and the tests read `.lake/build`
     pkg = opts.dir.resolve()
     lake = ["lake", "-f", str(dev_config(pkg))] if opts.dev else ["lake"]
+    profile = os.environ.get("LAKE_BUILD_PROFILE_DIR")
+    counter, counter_error = open_counter(os.getpid())
+    if counter is not None:
+        os.close(counter)
+    elif profile or PERF_EVENT_OPEN is not None:
+        log_counter_error("perf_event_open(self)", counter_error)
     if opts.dev:
         log("--dev: the kernel checks nothing; development only, never a gate")
     # A dev run's modules are lighter: its records stay apart, so they never understate the real build's.
     local, seed = pkg / ".lake" / ("lake-build-dev.tsv" if opts.dev else TABLE), pkg / TABLE
     table = {**read_table(seed), **read_table(local)}
-    scheduler = Scheduler(opts.jobs, budget, table, priorities(pkg, table), opts.keep_going)
+    source_imports: dict[str, list[str]] | None = {} if profile else None
+    tail = priorities(pkg, table, source_imports)
+    scheduler = Scheduler(opts.jobs, budget, table, tail, opts.keep_going, profile=bool(profile))
     real = Path(subprocess.run(["lean", "--print-prefix"], cwd=pkg, capture_output=True, text=True, check=True).stdout.strip())
     work = Path(tempfile.mkdtemp(prefix="lake-build-"))
     try:
@@ -651,14 +821,18 @@ def main() -> None:
             "LAKE_BUILD_BIN": str(Path(os.environ.get("LEAN_SYSROOT") or real) / "bin"),
             "LEAN_SYSROOT": str(work / "sysroot"),
             "LAKE_OVERRIDE_LEAN": "true",
-            "LEAN_NUM_THREADS": str(4 * opts.jobs),  # Lake's pool: the modules waiting for admission, and Lake's own work
+            "LEAN_NUM_THREADS": str(opts.jobs + LAKE_SPARE),
         }
+        if counter is not None:
+            env["LAKE_BUILD_COUNT"] = "1"
         if opts.dev and opts.dev_kernel != "none":
             (work / "kernel").mkdir()
             (work / "kernel" / "modules.txt").write_text("\n".join(kernel_modules(pkg, opts.dev_kernel)) + "\n",
                                                          encoding="utf-8")
             env["LAKE_BUILD_KERNEL"] = str(work / "kernel" / "modules.txt")
         log(f"{pkg.name}: {opts.jobs} at once within {budget / GB:.1f} GB, {len(table)} modules' records")
+        started_ns = time.time_ns()
+        clock_ns = time.monotonic_ns()
         start, ticks = time.monotonic(), cpu_ticks()
         code = subprocess.run([*lake, "build", "-q", *opts.targets], cwd=pkg, env=env, check=False).returncode
         elapsed, (busy1, all1) = time.monotonic() - start, cpu_ticks()
@@ -668,19 +842,39 @@ def main() -> None:
         shutil.rmtree(work, ignore_errors=True)
     local.parent.mkdir(exist_ok=True)
     write_table(local, scheduler.table)
-    (local.parent / "lake-build-timeline.tsv").write_text(
-        "# module\tstart s\tend s\tcpu s\tpeak anon MB\n"
-        + "".join(f"{m}\t{s:.1f}\t{e:.1f}\t{c:.1f}\t{a:.0f}\n" for m, s, e, c, a in scheduler.timeline), encoding="utf-8")
+    if profile:
+        folder = Path(profile)
+        folder.mkdir(parents=True, exist_ok=True)
+        filename = f"{started_ns}-{pkg.name}-{os.getpid()}.tsv"
+        targets = "\t".join(opts.targets)
+        write_table(folder / filename, scheduler.measured,
+                    notes=f"# targets\t{targets}\n# profiled build exit code\t{code}\n", instruction_digits=9)
+        for subdir in ("timing", "imports"):
+            (folder / subdir).mkdir(exist_ok=True)
+        with (folder / "timing" / filename).open("w", encoding="utf-8") as file:
+            file.write(f"# clock_epoch_ns\t{started_ns}\tclock_monotonic_ns\t{clock_ns}\n")
+            file.write("ticket\tmodule\tbackoff\talone\trequest_ns\tadmit_ns\tlaunch_ns\tfinish_ns\texit_code\n")
+            file.writelines("\t".join(map(str, row)) + "\n" for row in sorted(scheduler.timings or ()))
+        with (folder / "imports" / filename).open("w", encoding="utf-8") as file:
+            file.write("module\timport\n")
+            file.writelines(f"{module}\t{imported}\n" for module, imports in sorted((source_imports or {}).items())
+                            for imported in imports)
     if opts.seed:
         write_table(seed, seed_rows(pkg, scheduler.table))
     peak = cgroup_file("memory.peak")
-    log(f"{scheduler.done} modules in {hms(elapsed)}, {scheduler.cpu / 3600:.2f} CPU-h; "
+    log(f"{scheduler.done} modules in {hms(elapsed)}, {scheduler.cpu / 3600:.2f} CPU-h"
+        + (f", {scheduler.instructions / 1e9:,.0f} G instructions" if scheduler.instructions else "")
+        + f", {scheduler.setup_bytes / 1e9:.2f} GB of setup files; "
         f"{scheduler.busy / max(elapsed, 1):.1f} of {opts.jobs} running on average, the machine's CPU "
         f"{100 * (busy1 - ticks[0]) / max(all1 - ticks[1], 1):.0f}% busy; peak memory: {scheduler.peak_committed / GB:.1f} GB "
         f"committed, {scheduler.peak_anon / GB:.1f} GB anonymous in the modules, {scheduler.peak_used / GB:.1f} GB used on the machine"
         + (f", {int(peak.read_text()) / GB:.1f} GB in the scope" if peak else ""))
     if scheduler.killed:
         log(f"killed or stopped, and run again: {', '.join(scheduler.killed)}")
+    if scheduler.counter_error:
+        log_counter_error(*scheduler.counter_error)
+    elif counter is not None and scheduler.done and not scheduler.instructions:
+        log("instruction counter probe succeeded but no instructions were recorded")
     if scheduler.failed or code:
         sys.exit(f"lake-build: failed: {', '.join(scheduler.failed) or f'lake build exited with {code}'}")
     if subprocess.run([*lake, "build", "--no-build", "-q", *opts.targets], cwd=pkg, check=False).returncode:

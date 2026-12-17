@@ -1,7 +1,6 @@
-//! Recursive aggregation of signature claims and LeanDA blobs, on either prover: everything here is generic over
-//! [`isa::Prover`], which each prover tree implements.
+//! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
 //!
-//! One bytecode (`formal/lean_vm/LeanVM/Guest/Program/`) serves every node of an aggregation tree.
+//! One bytecode (`guests/lean_ethereum.py`) serves every node of an aggregation tree.
 //!
 //! A node verifies `n_raw_lean_xmss` leanXMSS signatures, `n_raw_lean_sphincs` leanSPHINCS
 //! signatures and `n_children` sub-proofs **of this same bytecode**, and
@@ -19,16 +18,13 @@
 //!
 //! A duplicate slot sits outside the prefix the digest hashes, so a claim in one is
 //! covered and not published. `aggregate`'s `OutputClaims::Only` rests on that. A slot holds
-//! four cells, the pubkey and its message, so the guest reads each signature's message
-//! out of the slot it verifies.
+//! five cells, a claim's root, P and message, 80 bytes in all, which a signature's check
+//! writes from the key and message it verifies.
 //!
 //! The bytecode is compiled to a fixed point on its own size
 //! ([`unified_guest`]): the recursion placeholders depend on the inner bytecode
 //! size, and here the inner bytecode is this one. Its digest does not need a
-//! fixed point, riding the statement instead of the code. The compiler of record
-//! is the back end written in Lean (`formal/lean_vm/LeanVM/Compiler`), whose
-//! output (`guests/lean_ethereum.compiled`) is not committed: `build.rs` writes
-//! it with `formal/lean_vm/scripts/guest-artifact`.
+//! fixed point, riding the statement instead of the code.
 //!
 //! One fixed polynomial, the stacked bytecode, is too
 //! big to evaluate in-circuit, so each node exports one deferred claim on it
@@ -37,7 +33,7 @@
 //! the root's is discharged natively, by [`AggregateProof::verify`].
 //!
 //! `gen_verify` derives the guest's whole witness for a child from the layout
-//! of the inner program (the stable prover's `cpu::layout`) and the summary the `verifier`
+//! of the inner program (the prover's `cpu::layout`) and the summary the `verifier`
 //! crate reads out of the child's proof.
 
 mod cells;
@@ -67,6 +63,6 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 16;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 11;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};

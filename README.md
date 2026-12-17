@@ -13,29 +13,29 @@
 <table align="center">
   <tr>
     <td><a href="#leanxmss-aggregation">leanXMSS aggregation</a></td>
-    <td align="right"><b>2000/s</b></td>
+    <td align="right"><b>1750/s</b></td>
   </tr>
   <tr>
     <td><a href="#leansphincs-aggregation">leanSPHINCS aggregation</a></td>
-    <td align="right"><b>690/s</b></td>
+    <td align="right"><b>390/s</b></td>
   </tr>
   <tr>
     <td><a href="#data-availability">leanDA commitment</a></td>
-    <td align="right"><b>6,9 MiB/s</b></td>
+    <td align="right"><b>5,5 MiB/s</b></td>
   </tr>
 </table>
 <table align="center">
   <tr>
     <td><a href="#recursion">2-to-1 recursion</a></td>
-    <td align="right"><b>135 ms</b></td>
+    <td align="right"><b>155 ms</b></td>
   </tr>
   <tr>
     <td><a href="#proving-keccak">proving KECCAK</a></td>
-    <td align="right"><b>870K/s</b></td>
+    <td align="right"><b>700K/s</b></td>
   </tr>
   <tr>
     <td><a href="#fibonacci">cheap cycles</a></td>
-    <td align="right"><b>8,2M/s</b></td>
+    <td align="right"><b>7M/s</b></td>
   </tr>
 </table>
 
@@ -43,7 +43,7 @@
 
 leanVM is designed for security:
 
- * 125-bit ROM (62-bit QROM) soundness
+ * 128-bit ROM (64-bit QROM) soundness
  * no proximity gap conjecture
  * end-to-end formal verification
  * a traditional hash function (Keccak-256)
@@ -56,22 +56,32 @@ leanVM is designed for security:
 
 **leanVM is not (yet) production ready.**
 
-## two provers
+### formal verification (WIP)
 
-In the short term, we provide two Rust implementations of the prover, `stable` (for readability and safety) and `experimental` (includes the latest optimizations). There will eventually be a single prover in this repo.
+| folder                           |         lines¹ | what                                                                                |
+| -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
+| [`Spec/`](/formal/Spec/)         |          4,376 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
+| [`Security/`](/formal/Security/) |            526 | proves the security of the aggregation²                                             |
+| [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec                           |
+| [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
+
+¹ without counting comments and blank lines. `Spec/` and `Security/` are dependency-free. `Bridge/` relies on [Kraken](https://github.com/AeneasVerif/kraken).
+
+² assuming [Fiat-Shamir](https://en.wikipedia.org/wiki/Fiat%E2%80%93Shamir_transformation) and recursion heuristics.
 
 ## bindings
 
-Python, Node.js, Java, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
+Python, Node.js, Java, .NET, Go, Zig and Nim bindings for leanXMSS, leanSPHINCS and their aggregation, released together as `bindings-vX.Y.Z` ([releases](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true)):
 
-| language | package |
-| --- | --- |
-| Python | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI |
-| Node.js | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm |
-| Java | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central |
-| Go | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go) |
-| Zig | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
-| Nim | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z` |
+| language | package                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Python   | [`py-lean-pq`](https://pypi.org/project/py-lean-pq/) on PyPI                                                                                      |
+| Node.js  | [`@kevaundray/lean-pq`](https://www.npmjs.com/package/@kevaundray/lean-pq) on npm                                                                 |
+| Java     | [`io.github.crate-crypto:lean-pq`](https://central.sonatype.com/artifact/io.github.crate-crypto/lean-pq) on Maven Central                         |
+| .NET     | [`Ethereum.LeanPq`](bindings/dotnet/README.md) on NuGet                                                                                           |
+| Go       | [`leanvm.org/go`](https://pkg.go.dev/leanvm.org/go)                                                                                               |
+| Zig      | `lean-pq-zig-X.Y.Z.tar.gz` attached to each [`bindings-vX.Y.Z` release](https://github.com/leanEthereum/leanVM/releases?q=bindings&expanded=true) |
+| Nim      | [`bindings/nim`](bindings/nim/README.md) at tag `bindings-vX.Y.Z`                                                                                 |
 
 Install commands and supported platforms are in [`bindings/README.md`](bindings/README.md). Rust code uses `lean_vm` directly.
 
@@ -81,115 +91,114 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-The leanXMSS parameters are specified in [leanXMSS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanXMSS.pdf), with a [security proof in Lean 4](formal/statement.tex). **This is not the definitive parameter set.**
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`58a2b86`](https://github.com/ethereum/lean-xmss/tree/58a2b86475946f5d0bce7545176193f5cce332e5).
 
 ```bash
-cargo leanvm-bench --prover experimental aggregate --xmss 1400 --log-inv-rate 2 --repeat 3
+cargo leanvm-bench aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
 ```
 
 ```
-aggregation, 1,400 leanXMSS signatures
-  cycles (VM steps)           : 1,141,666 = 2^20.123
-    details                   : KECCAK 2^17.994 (22.9%)  XOR 2^17.981 (22.7%)  DEREF 2^17.88 (21.1%)  SET 2^17.366 (14.8%)  MUL 2^17.236 (13.5%)  JUMP 2^15.81 (5.0%)  MEMORY 2^20.845  BYTECODE 2^18.52  TOTAL_COMMITTED 2^25.397
-  proof size                  : 203.6 KiB
-  proving time                : 0.702 s ± 1.6%      peak memory 4.682 GiB
-  per signature               : 1,994.397 signatures/s
-  verifying                   : 5.416 ms
+aggregation, 1,300 leanXMSS signatures
+  cycles (VM steps)           : 1,105,309 = 2^20.076
+    details                   : XOR 2^18.526 (34.1%)  SET 2^18.069 (24.9%)  KECCAK 2^17.373 (15.4%)  DEREF 2^16.896 (11.0%)  MUL 2^16.804 (10.4%)  JUMP 2^15.511 (4.2%)  MEMORY 2^21.14  BYTECODE 2^18.763  TOTAL_COMMITTED 2^25.842
+  proof size                  : 252.2 KiB
+  proving time                : 0.746 s ± 2.2%      peak memory 4.769 GiB
+  per signature               : 1,742.96 signatures/s
+  verifying                   : 7.804 ms
 ```
 
 ### leanSPHINCS aggregation
 
-The leanSPHINCS parameters are specified in [leanSPHINCS.pdf](https://github.com/leanEthereum/leanVM/releases/download/doc-latest/leanSPHINCS.pdf), with a [security proof in Lean 4](formal/statement.tex). **This is not the definitive parameter set.**
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`27c690a`](https://github.com/ethereum/lean-sphincs/tree/27c690a43fef4df2077002ab50bbbd0fd5c79f49).
 
 ```bash
-cargo leanvm-bench --prover experimental aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
+cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
 ```
 
 ```
 aggregation, 500 leanSPHINCS signatures
-  cycles (VM steps)           : 2,753,300 = 2^21.393
-    details                   : XOR 2^19.752 (32.1%)  MUL 2^19.42 (25.5%)  SET 2^19.393 (25.0%)  KECCAK 2^17.976 (9.4%)  DEREF 2^17.233 (5.6%)  JUMP 2^16.058 (2.5%)  MEMORY 2^21.803  BYTECODE 2^18.52  TOTAL_COMMITTED 2^26.205
-  proof size                  : 285.6 KiB
-  proving time                : 0.722 s ± 0.3%      peak memory 5.429 GiB
-  per signature               : 692.09 signatures/s
-  verifying                   : 6.046 ms
+  cycles (VM steps)           : 2,173,213 = 2^21.051
+    details                   : XOR 2^19.411 (32.1%)  KECCAK 2^18.818 (21.3%)  SET 2^18.654 (19.0%)  DEREF 2^18.183 (13.7%)  MUL 2^17.574 (9.0%)  JUMP 2^16.73 (5.0%)  MEMORY 2^22.149  BYTECODE 2^18.763  TOTAL_COMMITTED 2^26.833
+  proof size                  : 362.0 KiB
+  proving time                : 1.238 s ± 1.7%      peak memory 7.389 GiB
+  per signature               : 403.884 signatures/s
+  verifying                   : 8.312 ms
 ```
 
 ### data availability
 
 ```bash
-cargo leanvm-bench --prover experimental aggregate --blobs 32 --log-inv-rate 1 --repeat 3
+cargo leanvm-bench aggregate --blobs 32 --log-inv-rate 1 --repeat 3
 ```
 
 ```
 aggregation, 32 blobs
-  cycles (VM steps)           : 2,571,529 = 2^21.294
-    details                   : XOR 2^20.063 (42.6%)  DEREF 2^19.321 (25.5%)  MUL 2^19.248 (24.2%)  SET 2^16.769 (4.3%)  KECCAK 2^16.088 (2.7%)  JUMP 2^14.096 (0.7%)  MEMORY 2^21.868  BYTECODE 2^18.52  TOTAL_COMMITTED 2^26.291
-  proof size                  : 290.4 KiB
-  proving time                : 0.582 s ± 2.6%      peak memory 4.229 GiB
-  blob throughput             : 54.965 blobs/s, 6.871 MiB/s
-  verifying                   : 6.333 ms
+  cycles (VM steps)           : 2,568,776 = 2^21.293
+    details                   : XOR 2^20.063 (42.6%)  DEREF 2^19.322 (25.5%)  MUL 2^19.248 (24.2%)  SET 2^16.725 (4.2%)  KECCAK 2^16.088 (2.7%)  JUMP 2^14.097 (0.7%)  MEMORY 2^21.867  BYTECODE 2^18.763  TOTAL_COMMITTED 2^26.497
+  proof size                  : 339.5 KiB
+  proving time                : 0.693 s ± 2.6%      peak memory 5.709 GiB
+  blob throughput             : 46.192 blobs/s, 5.774 MiB/s
+  verifying                   : 8.242 ms
 ```
 
 ### recursion
 
 ```bash
-cargo leanvm-bench --prover experimental recursion --n 2 --xmss-per-leaf 1400 --leaf-log-inv-rate 2 --log-inv-rate 1 --repeat 3
+cargo leanvm-bench recursion --n 2 --xmss-per-leaf 1300 --leaf-log-inv-rate 2 --log-inv-rate 1 --repeat 3
 ```
 
 ```
-recursion 2→1, over leaves of 1,400 leanXMSS signatures, leaf rate = 1/4, recursion rate = 1/2
-  cycles (VM steps)           : 405,960 = 2^18.631
-    details                   : MUL 2^16.955 (31.3%)  XOR 2^16.72 (26.6%)  DEREF 2^16.66 (25.5%)  SET 2^15.308 (10.0%)  KECCAK 2^13.743 (3.4%)  JUMP 2^13.675 (3.2%)  MEMORY 2^19.05  BYTECODE 2^18.52  TOTAL_COMMITTED 2^23.405
-  proof size                  : 260.0 KiB
-  proving time                : 0.134 s ± 1.9%      peak memory 0.751 GiB
-  verifying                   : 8.846 ms
+recursion 2→1, over leaves of 1,300 leanXMSS signatures, leaf rate = 1/4, recursion rate = 1/2
+  cycles (VM steps)           : 459,609 = 2^18.81
+    details                   : MUL 2^17.12 (31.0%)  XOR 2^16.939 (27.3%)  DEREF 2^16.883 (26.3%)  SET 2^15.144 (7.9%)  JUMP 2^14.292 (4.4%)  KECCAK 2^13.818 (3.1%)  MEMORY 2^19.227  BYTECODE 2^18.763  TOTAL_COMMITTED 2^23.856
+  proof size                  : 321.4 KiB
+  proving time                : 0.158 s ± 6.4%      peak memory 1.065 GiB
+  verifying                   : 12.327 ms
 ```
 
 ### Proving KECCAK
 
 ```bash
-KECCAK_N_LOG=20 BENCH_REPEAT=3 cargo bench -p experimental_keccak_gkr --bench hash_batch
+KECCAK_N_LOG=20 BENCH_REPEAT=3 cargo bench -p keccak_gkr --bench hash_batch
 ```
 
 ```
 Keccak GKR batch proving, 1,048,576 permutations, a state committed every 12 rounds
-  witness                         :     63.4 ms ± 19.3%    5.3%
-  commit                          :    117.5 ms ± 3.6%    9.7%
-  output claim                    :     12.3 ms ± 4.0%    1.0%
-  layers and openings             :    903.7 ms ± 2.7%   74.9%
-  pcs opening                     :    109.7 ms ± 0.8%    9.1%
+  witness                         :     54.4 ms ± 31.0%    3.6%
+  commit                          :    110.5 ms ± 6.2%    7.4%
+  output claim                    :     13.8 ms ± 5.4%    0.9%
+  layers and opening              :   1216.2 ms ± 7.2%   81.3%
+  pcs opening                     :    101.8 ms ± 8.8%    6.8%
   ------------------------------------------
-  prove TOTAL (witness included)  :   1206.6 ms ± 2.1%
-  verify                          :      2.7 ms
-  throughput                      :        869,028 permutations/s ± 2.1%
-  proof size                      :       281.4 KiB  (1722 scalars, 254.5 KiB of Merkle openings)
+  prove TOTAL (witness included)  :   1496.8 ms ± 5.0%
+  verify                          :      3.4 ms
+  throughput                      :        700,527 permutations/s ± 5.0%
+  proof size                      :       312.5 KiB
 ```
 
 ### Fibonacci
 
 ```bash
-cargo leanvm-bench --prover experimental fibonacci --n 2000000 --log-inv-rate 1 --repeat 3
+cargo leanvm-bench fibonacci --n 2000000 --log-inv-rate 1 --repeat 3
 ```
 
 ```
 Fibonacci (in the exponent, i.e. modulo 2^64 - 1), N = 2,000,000
   cycles (VM steps)           : 2,036,016
-    details                   : MUL 2^20.937 (98.6%)  DEREF 2^13.774 (0.7%)  SET 2^13.288 (0.5%)  JUMP 2^10.968 (0.1%)  XOR 2^10.966 (0.1%)  MEMORY 2^20.956  BYTECODE 2^10.014  TOTAL_COMMITTED 2^25.019
-  proof size                  : 262.5 KiB
-  proving                     : 0.249 s ± 2.6%   8,181,528 cycles/s      peak memory 1.749 GiB
-  verifying                   : 3.215 ms
+    details                   : MUL 2^20.937 (98.6%)  DEREF 2^13.774 (0.7%)  SET 2^13.288 (0.5%)  JUMP 2^10.968 (0.1%)  XOR 2^10.966 (0.1%)  MEMORY 2^20.956  BYTECODE 2^10.014  TOTAL_COMMITTED 2^25.266
+  proof size                  : 310.2 KiB
+  proving                     : 0.288 s ± 3.7%   7,079,845 cycles/s      peak memory 2.293 GiB
+  verifying                   : 4.345 ms
 ```
 
 ## SNARK machinery
 
-- 128-bit binary field (degree-2 tower over the 64-bit field)
-- [WHIR](https://eprint.iacr.org/2024/1586) PCS, aka [Ligerito](https://eprint.iacr.org/2025/1187), using [affine combiners](https://eprint.iacr.org/2026/2863)
+- 192-bit binary field (degree-3 tower over the 64-bit field)
+- [WHIR](https://eprint.iacr.org/2024/1586) PCS, aka [Ligerito](https://eprint.iacr.org/2025/1187)
 - [Hashcaster 2](https://github.com/levs57/hashcaster2) proving Keccak via GKR and RMFE
 - [Binius](https://github.com/IrreducibleOSS/binius)/[Binius64](https://github.com/binius-zk/binius64) ring switching, M3 arithmetisation, and more (see [DP23](https://eprint.iacr.org/2023/1784) and [DP24](https://eprint.iacr.org/2024/504))
 
 ## FV Credits:
 
 - [leanerVM](https://github.com/Verified-zkEVM/leanerVM) by [Nicolas Schleicher](https://github.com/scaraven) and others
-- [leanDA FV](https://ethresear.ch/t/formally-verified-security-for-pq-das-leanda/25746) by [Benedikt Wagner](https://github.com/b-wagn)
 - [VCVio](https://github.com/Verified-zkEVM/VCVio), [ArkLib](https://github.com/Verified-zkEVM/ArkLib), [CompPoly](https://github.com/Verified-zkEVM/CompPoly), (Verified zk(E)VM) [Clean](https://github.com/Verified-zkEVM/clean) (zksecurity)

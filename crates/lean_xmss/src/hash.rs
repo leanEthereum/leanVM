@@ -1,155 +1,116 @@
-//! The tweakable hash `Th(P, A, M) = Truncate_n(H(P | A | M))`, `H` the leanVM hash
-//! ([`keccak256::hash`], Keccak-256), its address and the address types.
+//! The tweakable hash [`th`], `Th(P, A, x) = Truncate_n(H(P | A | x))`, `H` Keccak-256 ([`keccak256::hash`]), `A`
+//! FIPS 205's 22-byte compressed address at layer 0 and tree 0 ([`adrs`]) and `x` the values concatenated, no padding:
+//! value `k` of `x` starts at byte `42 + n k`.
 //!
-//! The public parameter and the address are 16 bytes each, as every value hashed
-//! after them is, so a prover whose cells are 16 bytes never has to cut a value in
-//! two: a chain step and a Merkle node are one permutation. A chain step's address
-//! leaves out the chain index, which follows the value instead (`wots::chain`), so a
-//! key's chains share their step addresses.
-//!
-//! The two layers share one public parameter, so the address separates them: the
-//! top layer sets [`TOP`] in `hi`. A bottom address's `lo` is the leaf index, or a
-//! node's index `leaf_index >> level`, which also separates the bottom trees; a top
-//! address's is the top tree's own.
+//! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | S`, `S` the key's seed: one call per
+//! one-time key (type `WOTS_PRF`) and per surrogate node (type `SURROGATE`); the key derivation's call has type `KEYS`.
+//! Distinct Keccak-256 calls of one key have distinct addresses, and with `P` first, distinct inputs; the first
+//! randomizer's input (`SK.prf | P | FRAME | M | BE32(e)`, 116 bytes) and the message digest's (124 bytes) have lengths
+//! no `Th` input has (62, 82 or 1642 bytes).
 
-use keccak256::Hasher;
+use core::ops::RangeInclusive;
+
+pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, th, th_digests, wipe};
 
 use crate::*;
 
 /// `n`: hash value and Merkle node length, in bytes.
-pub const N: usize = 16;
+pub const N: usize = 20;
 pub type Digest = [u8; N];
 
-pub const PUBLIC_PARAM_LEN: usize = 16;
+pub const PUBLIC_PARAM_LEN: usize = N;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
-pub(crate) const ADDRESS_LEN: usize = 16;
+/// Bytes of `P | A`, where the values start.
+pub const PREFIX_LEN: usize = PUBLIC_PARAM_LEN + ADRS_LEN;
 
-// Hash types (the low five bits of the address's byte 7).
-pub(crate) const TWEAK_PRF: u8 = 0;
-pub const TWEAK_CHAIN: u8 = 1;
-pub const TWEAK_LEAF: u8 = 2;
-pub const TWEAK_NODE: u8 = 3;
-pub(crate) const TWEAK_PARAMETER: u8 = 5;
-pub(crate) const TWEAK_RANDOMIZER: u8 = 7;
-pub const TWEAK_MSG: u8 = 12;
+/// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
+pub const ADRS_SURROGATE: u8 = 8;
+/// The public parameter and `SK.prf`.
+pub use keccak256::ADRS_KEYS;
 
-/// The top layer's flag in `hi`.
-pub const TOP: u32 = 1 << 23;
-
-/// `hi` for `field` on layer `layer` (0 the bottom, 1 the top).
-pub fn layer_hi(layer: usize, field: u32) -> u32 {
-    field | (layer as u32 * TOP)
+/// [`keccak256::adrs`] at layer 0 and tree 0.
+pub fn adrs(typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
+    keccak256::adrs(0, 0, typ, keypair, word2, word3)
 }
 
-/// The address of a hash call: its type, a chain step, and two fields, `hi < 2^24`
-/// and `lo`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Tweak {
-    t: u8,
-    step: u8,
-    hi: u32,
-    lo: u32,
-}
-
-pub fn tweak(t: u8, hi: u32, lo: u32) -> Tweak {
-    debug_assert!(t < 32 && hi < 1 << 24);
-    Tweak { t, step: 0, hi, lo }
-}
-
-impl Tweak {
-    /// The same address at chain step `step < 8`.
-    pub fn step(self, step: usize) -> Self {
-        debug_assert!(step < 8);
-        Self {
-            step: step as u8,
-            ..self
-        }
-    }
-}
-
-/// The 16 bytes that follow `P` in a hash input: `[lo:4 | hi:3 | t + 32 step:1 | zero:8]`,
-/// the fields little endian.
-pub fn address(tw: &Tweak) -> [u8; ADDRESS_LEN] {
-    let mut out = [0u8; ADDRESS_LEN];
-    out[..4].copy_from_slice(&tw.lo.to_le_bytes());
-    out[4..7].copy_from_slice(&tw.hi.to_le_bytes()[..3]);
-    out[7] = tw.t | tw.step << 5;
-    out
-}
-
-/// Permutations the leanVM hash spends on a hash input whose payload is
-/// `payload` bytes: one per 136-byte block, the last holding the padding.
+/// Permutations Keccak-256 spends on `Th` of a `payload`-byte `x`.
 pub const fn blocks(payload: usize) -> usize {
-    keccak256::permutations(PUBLIC_PARAM_LEN + ADDRESS_LEN + payload)
+    keccak256::permutations(PREFIX_LEN + payload)
 }
 
-/// A hasher that has absorbed `P | A`.
-pub fn hasher(pp: &PublicParam, tw: &Tweak) -> Hasher {
-    keccak256::prefixed_hasher(pp, &address(tw))
-}
-
-/// `Th` over a byte payload.
-pub fn th(pp: &PublicParam, tw: &Tweak, payload: &[u8]) -> Digest {
-    keccak256::truncate(hasher(pp, tw).update(payload).finalize())
-}
-
-/// `Th` over a concatenation of digests: a Merkle node or a leaf.
-pub(crate) fn th_digests(pp: &PublicParam, tw: &Tweak, values: &[Digest]) -> Digest {
-    th(pp, tw, values.as_flattened())
-}
-
-/// [`th_digests`] of many inputs at once, through the batched hash: the untruncated outputs, in order.
+/// [`th`] of many inputs at once, through the batched hash, each payload `K` fields of `L` bytes: in order. For inputs
+/// that hold secrets, the inputs and the full digests are wiped, and the digests are collected into a buffer of exactly
+/// their length, which the caller wipes.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<const K: usize>(
+pub(crate) fn th_many<const L: usize, const K: usize>(
     pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<keccak256::Hash> {
-    let len = PUBLIC_PARAM_LEN + ADDRESS_LEN + K * N;
+    inputs: impl ExactSizeIterator<Item = (Adrs, [[u8; L]; K])>,
+) -> Vec<Digest> {
+    let len = PREFIX_LEN + K * L;
     let mut data = Vec::with_capacity(inputs.len() * len);
-    for (tw, payload) in inputs {
+    for (a, values) in inputs {
         data.extend_from_slice(pp);
-        data.extend_from_slice(&address(&tw));
-        data.extend_from_slice(payload.as_flattened());
+        data.extend_from_slice(&a);
+        data.extend_from_slice(values.as_flattened());
     }
-    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
-    keccak256::hash_many(&data, len, out.as_flattened_mut());
+    let mut wide = vec![[0; keccak256::OUT_LEN]; data.len() / len];
+    keccak256::hash_many(&data, len, wide.as_flattened_mut());
+    let out = wide.iter().map(|&digest| keccak256::truncate(digest)).collect();
+    wipe(&mut data);
+    wipe(wide.as_flattened_mut());
     out
 }
 
-/// [`th_many`], truncated.
-#[cfg(feature = "std")]
-pub(crate) fn th_digests_many<const K: usize>(
-    pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<Digest> {
-    th_many(pp, inputs).iter().map(|h| keccak256::truncate(*h)).collect()
+/// The randomizer's secret.
+pub type SkPrf = [u8; 32];
+
+/// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^4 |
+/// BE32(first) | BE32(last) | ADRSc(KEYS) | S)`, read to `n + 32` bytes, the address otherwise zero. The first `n`
+/// bytes sit where `P` sits in [`th`]. Keys of one seed over different ranges share no input of `Th` or of the
+/// secrets' SHAKE256, unless their public parameters collide.
+pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (PublicParam, SkPrf) {
+    let mut prefix = [0; PUBLIC_PARAM_LEN];
+    prefix[..SEED_TAG.len()].copy_from_slice(SEED_TAG);
+    prefix[12..16].copy_from_slice(&leaves.start().to_be_bytes());
+    prefix[16..].copy_from_slice(&leaves.end().to_be_bytes());
+    let mut out = [0; PUBLIC_PARAM_LEN + 32];
+    keccak256::shake256(&[&prefix, &adrs(ADRS_KEYS, 0, 0, 0), seed], &mut out);
+    let (pp, sk_prf) = out.split_first_chunk().unwrap();
+    let values = (*pp, sk_prf.try_into().unwrap());
+    wipe(&mut out);
+    values
+}
+const _: () = assert!(SEED_TAG.len() + 4 == 12 && PUBLIC_PARAM_LEN == 20);
+
+/// One SHAKE256 call on `P | A | S`, read to `out`.
+pub(crate) fn secrets(pp: &PublicParam, seed: &SecretKey, a: &Adrs, out: &mut [Digest]) {
+    keccak256::shake256(&[pp, a, seed], out.as_flattened_mut());
 }
 
-/// Two secrets for one hash: the two halves of the untruncated hash of the seed.
-pub(crate) fn th_pair(pp: &PublicParam, tw: &Tweak, seed: &SchemeSeed) -> [Digest; 2] {
-    let output = hasher(pp, tw).update(seed.as_bytes()).finalize();
-    [output[..N].try_into().unwrap(), output[N..].try_into().unwrap()]
+/// `PRF_msg`: the first randomizer of a signature of `message` at leaf index `e`,
+/// `Trunc_n(Keccak-256(SK.prf | P | FRAME | M | BE32(e)))`. The leaf index makes it unpredictable from a signature of
+/// the same message at another leaf index.
+pub(crate) fn first_randomizer(sk_prf: &SkPrf, pp: &PublicParam, e: LeafIndex, message: &Message) -> Randomizer {
+    keccak256::truncate(keccak256::hash_secret(&[sk_prf, pp, &FRAME, message, &e.to_be_bytes()]))
 }
+const _: () = assert!(32 + PUBLIC_PARAM_LEN + FRAME.len() + MESSAGE_LEN + LEAF_INDEX_SIZE == 116);
 
-/// The seed the scheme derives every secret from, [`scheme_seed`] of a key's seed:
-/// its own type, so that a key's seed cannot stand in for it.
-#[derive(Clone, Copy)]
-pub struct SchemeSeed(pub(crate) [u8; 32]);
+#[cfg(all(test, feature = "std"))]
+mod tests {
+    use super::*;
 
-impl SchemeSeed {
-    pub fn as_bytes(&self) -> &[u8; 32] {
-        &self.0
+    /// `th_many` gives `th` of each input, in a buffer of exactly their length, with no spare capacity to leave a copy
+    /// of what the buffer held before.
+    #[test]
+    fn th_many_is_th() {
+        let pp = [3; PUBLIC_PARAM_LEN];
+        let inputs = (0..70u8).map(|i| (adrs(ADRS_CHAIN, i.into(), 0, 0), [[i; N], [!i; N]]));
+        let digests = th_many(&pp, inputs.clone());
+        assert_eq!(
+            digests,
+            Vec::from_iter(inputs.map(|(a, values)| th_digests(&pp, &a, &values)))
+        );
+        assert_eq!(digests.capacity(), digests.len());
     }
-}
-
-/// The seed the scheme derives from: the hash of `SEED_TAG` then the key's seed,
-/// so no other scheme derives from the same bytes.
-pub fn scheme_seed(seed: &SecretKey) -> SchemeSeed {
-    SchemeSeed(Hasher::new().update(SEED_TAG).update(seed).finalize())
-}
-
-/// The public parameter, derived from the scheme's seed under `P = 0`.
-pub fn public_param(seed: &SchemeSeed) -> PublicParam {
-    th(&[0; PUBLIC_PARAM_LEN], &tweak(TWEAK_PARAMETER, 0, 0), seed.as_bytes())
 }

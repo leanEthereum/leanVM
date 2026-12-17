@@ -4,9 +4,8 @@ members = [
     "crates/allocator",
     "crates/bench_harness",
     "crates/keccak256",
-    "crates/fiat_shamir_prover",
     "crates/isa",
-    "crates/zkdsl",
+    "crates/zkdsl_compiler",
     "crates/lean_xmss",
     "crates/lean_sphincs",
     "crates/lean_vrf",
@@ -14,13 +13,12 @@ members = [
     "crates/claims",
     "crates/aggregation",
     "crates/lean_vm",
-    "crates/stable_prover/*",
-    "crates/experimental_prover/*",
-    "crates/experimental_dispatch",
+    "crates/prover/*",
+    "crates/dispatch",
     "bench",
 ]
-# The language bindings are their own workspace (bindings/Cargo.toml). The CPU tiers build only as experimental_dispatch's dependencies.
-exclude = ["bindings", "crates/experimental_tiers"]
+# The language bindings are their own workspace (bindings/Cargo.toml). The CPU tiers build only as dispatch's dependencies.
+exclude = ["bindings", "crates/tiers"]
 resolver = "3"
 
 [workspace.package]
@@ -41,18 +39,25 @@ allocator = { path = "crates/allocator" }
 bench_harness = { path = "crates/bench_harness" }
 verifier = { path = "crates/verifier" }
 keccak256 = { path = "crates/keccak256" }
-fiat_shamir_prover = { path = "crates/fiat_shamir_prover" }
+fiat_shamir_prover = { path = "crates/prover/fiat_shamir_prover" }
 isa = { path = "crates/isa" }
-zkdsl = { path = "crates/zkdsl" }
+zkdsl_compiler = { path = "crates/zkdsl_compiler" }
 lean_xmss = { path = "crates/lean_xmss" }
 lean_sphincs = { path = "crates/lean_sphincs" }
 lean_vrf = { path = "crates/lean_vrf" }
 lean_da = { path = "crates/lean_da" }
 claims = { path = "crates/claims" }
 aggregation = { path = "crates/aggregation" }
+parallel = { path = "crates/prover/parallel" }
+primitives = { path = "crates/prover/primitives" }
+pcs = { path = "crates/prover/pcs" }
+keccak_gkr = { path = "crates/prover/keccak_gkr" }
+lean_vm_core = { path = "crates/prover/lean_vm_core" }
+dispatch = { path = "crates/dispatch" }
 libc = "0.2"
 rand = "0.9"
 sha3 = "0.11"
+tikv-jemalloc-sys = "0.7"
 tikv-jemallocator = "0.7"
 tracing = "0.1.26"
 tracing-forest = { version = "0.3.0", features = ["ansi", "smallvec"] }

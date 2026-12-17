@@ -1,0 +1,19 @@
+[package]
+name = "zkdsl_compiler"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+isa.workspace = true
+keccak256.workspace = true
+verifier.workspace = true
+
+[dev-dependencies]
+primitives.workspace = true
+fiat_shamir_prover.workspace = true
+lean_vm_core.workspace = true
+parallel.workspace = true
