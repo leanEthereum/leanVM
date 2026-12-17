@@ -1,6 +1,6 @@
 # Eight K products, lane by lane, with AVX-512 and VPCLMULQDQ: c_i = a_i * b_i mod (x^64 + x^4 + x^3 + x + 1).
 
-# In:  zmm0 = a and zmm1 = b, qword i the lane i.
+# In:  zmm0 = a and zmm1 = b, qword i of each register the lane i.
 
 # zmm4 = the spill table in each 128-bit block: spill[n] = (n ^ n>>1 ^ n>>3) * 0x1B, carry-less, n = hi >> 60.
 

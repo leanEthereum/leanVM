@@ -1,5 +1,4 @@
-# The sum of the 128-bit blocks of three accumulators, reduced, with AVX-512: c_k = (s_k's four blocks summed) mod
-# (x^64 + x^4 + x^3 + x + 1).
+# Three sums' four 128-bit blocks added, then reduced mod x^64 + x^4 + x^3 + x + 1, with AVX-512.
 
 # In:  zmm16, zmm17, zmm18 = s0, s1, s2. zmm4 = the spill table in each 128-bit block.
 

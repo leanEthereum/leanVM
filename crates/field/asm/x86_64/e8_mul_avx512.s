@@ -1,6 +1,6 @@
 # Eight E products, lane by lane, with AVX-512 and VPCLMULQDQ: c_i = a_i * b_i mod (y^3 + y + 1).
 
-# In:  zmm0, zmm1, zmm2 = a0, a1, a2 and zmm5, zmm6, zmm7 = b0, b1, b2, qword i of register k the coefficient k of lane i.
+# In:  zmm0, zmm1, zmm2 = a0, a1, a2 and zmm5, zmm6, zmm7 = b0, b1, b2, qword i of each register the lane i.
 
 # zmm4 = the spill table in each 128-bit block: spill[n] = (n ^ n>>1 ^ n>>3) * 0x1B, carry-less, n = hi >> 60.
 
@@ -44,7 +44,7 @@ vpxorq      %zmm10, %zmm8, %zmm8
 vpternlogq  $0x96, %zmm1, %zmm0, %zmm9
 vpternlogq  $0x96, %zmm2, %zmm1, %zmm10
 
-# Each 128-bit d as its lo and hi words, lane i of zmm20 to zmm22 the lo of d_k for lane i, of zmm11 to zmm13 its hi.
+# Split each 128-bit d: zmm20 to zmm22 the lo words, zmm11 to zmm13 the hi words, qword i for lane i.
 vpunpcklqdq %zmm10, %zmm19, %zmm20
 vpunpckhqdq %zmm10, %zmm19, %zmm11
 vpunpcklqdq %zmm8, %zmm17, %zmm21
@@ -52,8 +52,9 @@ vpunpckhqdq %zmm8, %zmm17, %zmm12
 vpunpcklqdq %zmm9, %zmm18, %zmm22
 vpunpckhqdq %zmm9, %zmm18, %zmm13
 
-# Reduce by x^64 = x^4 + x^3 + x + 1: c = lo ^ z ^ z<<3 ^ spill[hi >> 60], with z = hi ^ hi<<1, the three coefficients
-# interleaved: zmm14 to zmm16 the lookups, zmm17 to zmm19 the doubled hi words, then the z words shifted by 3.
+# Reduce by x^64 = x^4 + x^3 + x + 1: c = lo ^ z ^ z<<3 ^ spill[hi >> 60], with z = hi ^ hi<<1.
+
+# The three coefficients interleaved: zmm14 to zmm16 the lookups, zmm17 to zmm19 the doubled hi words, then z<<3.
 vpsrlq      $60, %zmm11, %zmm14
 vpsrlq      $60, %zmm12, %zmm15
 vpsrlq      $60, %zmm13, %zmm16

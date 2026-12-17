@@ -1,14 +1,14 @@
 # Eight lanes' sums of unreduced E coefficients, reduced, with AVX-512 and VPCLMULQDQ.
 
-# In:  zmm8, zmm9, zmm10 = e0, e1, e2 and zmm11, zmm12, zmm13 = o0, o1, o2: block j of e_k the 128-bit coefficient k of
-# lane 2j, of o_k that of lane 2j + 1.
+# In:  zmm8, zmm9, zmm10 = e0, e1, e2, the even lanes: block j of e_k the 128-bit coefficient k of lane 2j.
+
+# zmm11, zmm12, zmm13 = o0, o1, o2, the odd lanes: block j of o_k the 128-bit coefficient k of lane 2j + 1.
 
 # zmm4 = the spill table in each 128-bit block: spill[n] = (n ^ n>>1 ^ n>>3) * 0x1B, carry-less, n = hi >> 60.
 
-# Out: zmm0, zmm1, zmm2 = c0, c1, c2, qword i of register k the coefficient k of lane i, reduced.
+# Out: zmm0, zmm1, zmm2 = c0, c1, c2, qword i of each register the lane i, reduced.
 
-# Each 128-bit coefficient as its lo and hi words, lane i of zmm20 to zmm22 the lo of coefficient k for lane i, of zmm11
-# to zmm13 its hi.
+# Split each 128-bit coefficient: zmm20 to zmm22 the lo words, zmm11 to zmm13 the hi words, qword i for lane i.
 vpunpcklqdq %zmm11, %zmm8, %zmm20
 vpunpckhqdq %zmm11, %zmm8, %zmm11
 vpunpcklqdq %zmm12, %zmm9, %zmm21
@@ -16,8 +16,9 @@ vpunpckhqdq %zmm12, %zmm9, %zmm12
 vpunpcklqdq %zmm13, %zmm10, %zmm22
 vpunpckhqdq %zmm13, %zmm10, %zmm13
 
-# Reduce by x^64 = x^4 + x^3 + x + 1: c = lo ^ z ^ z<<3 ^ spill[hi >> 60], with z = hi ^ hi<<1, the three coefficients
-# interleaved: zmm14 to zmm16 the lookups, zmm17 to zmm19 the doubled hi words, then the z words shifted by 3.
+# Reduce by x^64 = x^4 + x^3 + x + 1: c = lo ^ z ^ z<<3 ^ spill[hi >> 60], with z = hi ^ hi<<1.
+
+# The three coefficients interleaved: zmm14 to zmm16 the lookups, zmm17 to zmm19 the doubled hi words, then z<<3.
 vpsrlq      $60, %zmm11, %zmm14
 vpsrlq      $60, %zmm12, %zmm15
 vpsrlq      $60, %zmm13, %zmm16

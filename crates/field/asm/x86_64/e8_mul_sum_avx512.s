@@ -1,9 +1,8 @@
-# Eight E products, lane by lane, with AVX-512 and VPCLMULQDQ, folded by y^3 = y + 1 but not reduced, and summed over
-# the two lanes of each 128-bit block.
+# Eight E products folded by y^3 = y + 1, unreduced, lanes 2j and 2j + 1 summed in block j, with AVX-512 and VPCLMULQDQ.
 
-# In:  zmm0, zmm1, zmm2 = a0, a1, a2 and zmm5, zmm6, zmm7 = b0, b1, b2, qword i of register k the coefficient k of lane i.
+# In:  zmm0, zmm1, zmm2 = a0, a1, a2 and zmm5, zmm6, zmm7 = b0, b1, b2, qword i of each register the lane i.
 
-# Out: zmm16, zmm17, zmm18 = s0, s1, s2, block j of s_k the 128-bit coefficient k of a * b on lane 2j plus on lane 2j + 1.
+# Out: zmm16, zmm17, zmm18 = s0, s1, s2, block j of s_k the coefficient k of a * b on lanes 2j and 2j + 1, summed.
 
 # Operand sums: zmm8, zmm9, zmm10 = a0 ^ a1, a0 ^ a2, a1 ^ a2, and zmm11, zmm12, zmm13 for b.
 vpxorq      %zmm1, %zmm0, %zmm8
@@ -29,8 +28,9 @@ vpclmulqdq  $0x11, %zmm11, %zmm8, %zmm8
 vpclmulqdq  $0x11, %zmm12, %zmm9, %zmm9
 vpclmulqdq  $0x11, %zmm13, %zmm10, %zmm10
 
-# Fold both lanes at once, each p the sum of its even and odd products: s0 = p0 ^ p1 ^ p2 ^ p12, s1 = p0 ^ p01 ^ p12,
-# s2 = p0 ^ p1 ^ p02. zmm14 = p0, then zmm15 = p0 ^ p1.
+# Fold both lanes at once: s0 = p0 ^ p1 ^ p2 ^ p12, s1 = p0 ^ p01 ^ p12, s2 = p0 ^ p1 ^ p02.
+
+# Each p is its even product plus its odd one: zmm14 = p0, then zmm15 = p0 ^ p1.
 vpxorq      %zmm0, %zmm14, %zmm14
 vpternlogq  $0x96, %zmm14, %zmm1, %zmm15
 vpternlogq  $0x96, %zmm15, %zmm9, %zmm18
