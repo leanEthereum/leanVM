@@ -333,11 +333,13 @@ check("no graph group meets the child region or the ALIGNED blocks",
       all(not overlap(b, PRIVATE, ALIGNED) and not overlap(b, ALIGNED, ALIGNED + 33 * 256) for b in g))
 
 # ---------------------------------------------------------------- the four shifted products of a reserved group
-# per row: |E chi_1(F) chi_2(F+d) chi_3(F+u) chi_4(F+u+d)| <= (3 sqrt q + 4)/q (Weil, zero convention); 256 rows
-per_row = (3 * 2**96 + 4) / q
-lg_row = log2(3 * 2**96 + 4) - 192
-lg_tv = -1 + 0.5 * (4 * 192 + 512 * lg_row)
-check("four-product distance per group below 2^-23000", lg_tv < -23000, f"2^{lg_tv:.0f}")
+# per row: |E chi_1(F) chi_2(F+d) chi_3(F+u) chi_4(F+u+d)| <= 6 q^(-1/4) (section 30 Proposition 10.4), or
+# <= (3 sqrt q + 4)/q (Weil, zero convention); Lemma 3.1 on (E*)^4 with 256 independent rows
+for name, lg_row in [("6 q^(-1/4)", log2(6) - 48), ("(3 sqrt q + 4)/q", log2(3 * 2**96 + 4) - 192)]:
+    lg_tv = -1 + 0.5 * (4 * 192 + 512 * lg_row)
+    check(f"four-product distance per group with {name}", lg_tv < -11243, f"2^{lg_tv:.1f}")
+lg_tv = -1 + 0.5 * (4 * 192 + 512 * (log2(6) - 48))
+check("fifteen groups below 2^-11239", log2(15) + lg_tv < -11239, f"2^{log2(15) + lg_tv:.1f}")
 shift_fail = F(2 + 2 * 15 * 256, q)
 check("distinct-shift test failure (3842/q) below 2^-180", log2(shift_fail.numerator) - 192 < -180,
       f"2^{log2(shift_fail.numerator) - 192:.2f}")
