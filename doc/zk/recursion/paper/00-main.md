@@ -31,6 +31,8 @@
 - *The child's hash and the native permutation are independent objects.* A child is accepted with concrete Keccak and fixed before `π` is drawn. In a deployment both are the same function.
 - *No efficiency.* The simulator is any function on a finite seed. Without a bound on it, `StatisticalPrivacy` is equivalent, up to a factor two in the distance, to statistical witness indistinguishability: one direction is `StatisticalPrivacy.two_children`, and for the other the honest experiment at any one fixed accepted child is a valid simulator. The witness-free sampler of step F makes the simulator explicit. It does not make the statement stronger.
 
+**Target.** The agreed target for now is statistical witness indistinguishability: for any two accepted children `w`, `u` of the same statement and any observer, the two real views are within `2^-129`. It suffices to compare each real view with one reference law, which may depend on the observer. The explicit simulator of step F, and with it the programming of a complete permutation, is optional for this target. The hiding of unopened first-tree nodes is still needed, since the reference law must not depend on the child.
+
 ## 2. Theorem
 
 **Theorem 1 (finite statistical privacy).** For every child statement `s` supported by the construction of [section 40](40-guest.md) there are a wrapper `g`, a rank predicate `rank` on ordered lists of 57 positions, and a simulator `sim` such that, with `choice = Mixed.choice (Mixed.criteria rank)`:
@@ -63,7 +65,7 @@ The proof is a chain of reductions. Steps A and B are kernel-checked. Steps C to
 
 **E. Algebra layer ([20](20-hash-linear.md), [21](21-hash-quadratic.md), [30](30-tables-openings.md)).** In the independent tape experiment, at each eligible list of positions and each tape passing the public tests, the honest algebraic transcript with fresh hints is compared with one public law, uniformly in the child. This supplies `K`, `L`, the equal rejection, the per-list distance and the pass bound of step B. In the Lean hypotheses `K`, `L` and the completion are chosen per child and observer, so only the last comparison with `sim` forces independence of the child. The paper proves the stronger form with one public `L`. The two-moment estimate also needs the coin space to be large, `1/(|R| p) ≤ δ`, since two attempts with equal coins succeed together. The order of replacement is fixed in section 30: unused sectors, then extra reads, then order bits, then call switches, so that no rank bound is applied conditionally on a product that still carries the same randomness.
 
-**F. Assembly.** The simulator of Theorem 1 is: the selector with fresh coins; on the fast route the capped independent retries through `L`; on the low route a direct draw of an eligible low list conditioned on the public tests; then the native sampler of section 10 for digests, pruned openings, nonces and the programmed permutation. The budget of the next section adds the charges.
+**F. Assembly (optional for witness indistinguishability).** The simulator of Theorem 1 is: the selector with fresh coins; on the fast route the capped independent retries through `L`; on the low route a direct draw of an eligible low list conditioned on the public tests; then the native sampler of section 10 for digests, pruned openings, nonces and the programmed permutation. The budget of the next section adds the charges.
 
 ## 4. Budget
 
