@@ -1,15 +1,19 @@
 """Placement checks of section 35 (dereference targets, locals and pointers of the order pairs).
 
-Recomputes from the prototype's placement rules (doc/zk/recursion/prototype/src/plan.rs, plan/joint.rs,
-wide.rs, memory.rs) and the verifier's stacking rules (crates/verifier/src/layout.rs, multilinear.rs):
+Replays the prototype's placement rules (doc/zk/recursion/prototype/src/plan.rs, plan/joint.rs, wide.rs, memory.rs)
+and reads the bus blocks and the column stack from the verifier itself (deref_layout.rs, run against
+crates/verifier; the flush order of DEREF and MUL is parsed from layout.rs). The replay is cross-checked against the
+prototype's own program by deref_dump_check.py. It checks:
   - the 584768 call-order columns of plan::joint and the program order of their DEREF rows (wide.rs Calls::interval,
     Reads::push), the fifteen reserved DEREF groups and the 512 auxiliary pairs (Reads::new);
   - which reserved groups lie in each half of the DEREF table, and that no order row is a reserved row;
-  - the bus position of the DEREF pointer, target and local flushes in the last table sector (bus_layout);
+  - the bus position of the DEREF pointer, target and local flushes and of C, D in the last table sector;
   - the stack position of the DEREF columns (lanes 57 to 59) and their visibility at the queries (Lemma 2.4);
   - the memory blocks of the reserved targets and locals, and the graph groups of every active memory quarter;
-  - the four-shift product charge of the reserved groups and the distinct-shift test.
-Run: python3 -I deref_targets.py
+  - the four-shift product charge of the reserved groups, the result and addition pairs (Lemma 35.8a), the
+    distinct-shift test.
+Run: python3 -I deref_targets.py layout.txt layout.rs
+(layout.txt from deref_layout.rs, layout.rs the verifier source; deref_dump_check.py checks the prototype run.)
 """
 
 from fractions import Fraction as F
@@ -191,90 +195,90 @@ lo = min(rb for _, _, rb, _ in before_after)
 check("order rows lie in [1280, 2^21)", lo == 1280 and last_order < DEREF_ROWS, (lo, last_order))
 per_half = [sum((rb < half) + (ra < half) for _, _, rb, ra in before_after),
             sum((rb >= half) + (ra >= half) for _, _, rb, ra in before_after)]
-print("     order rows per half", per_half, "last order row", last_order)
+check("order rows per half 1047040, 122496", per_half == [1047040, 122496], per_half)
+check("last order row 1173375", last_order == 1173375, last_order)
 straddle = sum(1 for _, _, rb, ra in before_after if rb < half <= ra)
-print("     pairs with before row in half 0 and after row in half 1:", straddle)
+check("no pair has its two rows in different halves", straddle == 0)
 gap = max(ra - rb for _, _, rb, ra in before_after)
-print("     largest distance between the two rows of a pair:", gap)
+check("the two rows of a pair are at most 271 apart", gap == 271, gap)
 # every group's rows hold exactly the group's 256 reserved reads
 check("each reserved group's 256 rows hold only its reads",
       all(rows[b * 256 + j] == ("group", k, j) for k, b in enumerate(blocks) for j in range(256)))
 
-# ---------------------------------------------------------------- bus layout (layout.rs table_bus_blocks, bus.rs bus_layout)
-LOG_MEMORY, LOG_BYTECODE = 27, 24
-heights = {"XOR": 17, "MUL": 20, "SET": 11, "DEREF": 21, "JUMP": 13, "KECCAK": 22}
-flushes = {"XOR": ["state", "code", "a", "b", "c"], "MUL": ["state", "code", "a", "b", "c"],
-           "SET": ["state", "code", "mem"], "DEREF": ["state", "code", "ptr", "target", "local"],
-           "JUMP": ["state", "code", "c", "d", "f"],
-           "KECCAK": ["state", "code"] + [f"read{c}" for c in range(17)] + [f"write{c}" for c in range(13)]}
-names = ["framework state", "framework memory", "framework bytecode"]
-sizes = [0, LOG_MEMORY, LOG_BYTECODE]
-for t in ["XOR", "MUL", "SET", "DEREF", "JUMP", "KECCAK"]:
-    for f in flushes[t]:
-        names.append(f"{t} {f}")
-        sizes.append(heights[t])
+# ---------------------------------------------------------------- bus layout and stack, from the verifier itself
+# argv[1]: output of deref_layout.rs (verifier's stack_offsets, tables(), stacked_placements);
+# argv[2]: crates/verifier/src/layout.rs, for the opcode numbers and the flush order of DEREF and MUL.
+import re
+import sys
+
+src = open(sys.argv[2]).read()
+OP = {m.group(1): int(m.group(2)) for m in re.finditer(r"pub const OP_(\w+): usize = (\d+);", src)}
+check("opcode numbers from layout.rs", [OP[t] for t in ("XOR", "MUL", "SET", "DEREF", "JUMP", "KECCAK")] == list(range(6)))
 
 
-def stack_offsets(sz):
-    order = sorted(range(len(sz)), key=lambda i: (-sz[i], i))
-    off, tot = [0] * len(sz), 0
-    for i in order:
-        off[i] = tot
-        tot += 1 << sz[i]
-    return off, (tot - 1).bit_length()
+def flush_order(fn):
+    body = src[src.index(f"fn {fn}("):]
+    body = body[:body.index("\n}\n")]
+    return re.findall(r"flushes\.(state_step|bytecode|memory_cols|memory)\((prod\(\w+, \w+|\w+)", body)
 
 
-off, depth = stack_offsets(sizes)
+deref_order = flush_order("flushes_deref")
+check("flushes_deref order: state, bytecode, pointer (fp,o1), target (ptr,o2), local (fp,o3)",
+      deref_order == [("state_step", "pc"), ("bytecode", "pc"), ("memory_cols", "prod(fp, o1"),
+                      ("memory", "prod(ptr, o2"), ("memory_cols", "prod(fp, o3")], deref_order)
+arith_order = flush_order("flushes_arith")
+check("flushes_arith order: state, bytecode, A (o_a), B (o_b), C (o_c)",
+      arith_order == [("state_step", "pc"), ("bytecode", "pc"), ("memory_cols", "prod(fp, o_a"),
+                      ("memory_cols", "prod(fp, o_b"), ("memory", "prod(fp, o_c")], arith_order)
+bus, cols = [], {}
+for line in open(sys.argv[1]):
+    t = line.split()
+    if t[0] == "DEPTH":
+        depth = int(t[1])
+    elif t[0] == "BUS":
+        bus.append((int(t[1]), int(t[2]), int(t[4]), int(t[5])))
+    elif t[0] == "STACK":
+        clog, clanes = int(t[1]), int(t[2])
+    elif t[0] == "COL":
+        cols[(int(t[1]), t[2])] = (int(t[4]), int(t[5]))
 check("push tree depth 29", depth == 29)
 sector = lambda o: o // L
-deref_sector = sector(off[names.index("DEREF state")])
-entries = {}
-for nm, o, s in zip(names, off, sizes):
-    if sector(o) == deref_sector:
-        entries[nm] = ((o % L) >> 20, s)
-print("     last table sector", deref_sector, {k: v for k, v in entries.items() if v[1] >= 20})
-check("DEREF pointer flush is entries 4, 5 (Q_0, Q_1)", entries["DEREF ptr"] == (4, 21))
-check("DEREF target flush is entries 6, 7 (T_0, T_1)", entries["DEREF target"] == (6, 21))
-check("DEREF local flush is entries 8, 9 (H_0, H_1)", entries["DEREF local"] == (8, 21))
-check("MUL operand flushes are entries 12, 13 (A, B)", entries["MUL a"] == (12, 20) and entries["MUL b"] == (13, 20))
-check("no KECCAK or memory block in the last table sector",
-      all(not n.startswith(("KECCAK", "framework memory")) for n in entries))
+entry = {(tb, fl): ((o % L) >> 20, sector(o), sz) for tb, fl, sz, o in bus}
+DE = OP["DEREF"]
+deref_sector = entry[(DE, 0)][1]
+check("the DEREF flushes lie in sector 17", deref_sector == 17 and all(entry[(DE, k)][1] == 17 for k in range(5)))
+check("DEREF pointer flush is entries 4, 5 (Q_0, Q_1)", entry[(DE, 2)] == (4, 17, 21))
+check("DEREF target flush is entries 6, 7 (T_0, T_1)", entry[(DE, 3)] == (6, 17, 21))
+check("DEREF local flush is entries 8, 9 (H_0, H_1)", entry[(DE, 4)] == (8, 17, 21))
+MU, XO = OP["MUL"], OP["XOR"]
+check("MUL A, B, C are entries 12, 13, 14", [entry[(MU, k)] for k in (2, 3, 4)] == [(12, 17, 20), (13, 17, 20), (14, 17, 20)])
+d_blocks = sorted((tb, fl) for (tb, fl), (e, sc, sz) in entry.items() if sc == 17 and e == 15)
+check("entry 15 (D) holds exactly the XOR, SET, JUMP flushes and the framework state",
+      {tb for tb, _ in d_blocks} == {-1, XO, OP["SET"], OP["JUMP"]} and (-1, 0) in d_blocks, d_blocks)
+check("no KECCAK or memory block in sector 17",
+      all(not (sc == 17 and tb in (OP["KECCAK"],)) for (tb, fl), (e, sc, sz) in entry.items()) and entry[(-1, 1)][1] == 0)
 check("memory occupies sectors 0..7, KECCAK flushes sectors 9..16",
-      off[1] == 0 and {sector(off[names.index(f'KECCAK {f}')]) for f in flushes['KECCAK']} == set(range(9, 17)))
-
-# ---------------------------------------------------------------- column stack (layout.rs column_kappas, stacked_blocks, stack)
-DEREF_COLUMNS = ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "v3_2",
-                 "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"]
-width = {"XOR": 15, "MUL": 15, "SET": 8, "DEREF": 15, "JUMP": 14}
-cols = [("memory0", 27), ("memory1", 27), ("memory2", 27), ("memory final", 27), ("bytecode final", 24), ("q_keccak", 28)]
-for t in ["XOR", "MUL", "SET", "DEREF", "JUMP"]:
-    for c in range(width[t]):
-        cols.append((f"{t} {DEREF_COLUMNS[c] if t == 'DEREF' else c}", heights[t]))
-# KECCAK: head 18 (0..13 ride spare slots of q_keccak), 25 input lanes (slots), output and input words (virtual),
-# 30 counts and cnt_bc stacked: 4 + 30 + 1 = 35 blocks
-for c in range(14, 18):
-    cols.append((f"KECCAK head{c}", 22))
-for c in range(30):
-    cols.append((f"KECCAK cnt{c}", 22))
-cols.append(("KECCAK cnt_bc", 22))
-coff, clog = stack_offsets([s for _, s in cols])
-check("stack log 30", clog == 30)
-pos = {n: (o, s) for (n, s), o in zip(cols, coff)}
+      entry[(-1, 1)][2] == 27 and {sc for (tb, fl), (e, sc, sz) in entry.items() if tb == OP["KECCAK"]} == set(range(9, 17)))
+check("stack log 30, 61 lanes", (clog, clanes) == (30, 61))
 lane = lambda o: o >> 24
-deref = {c: (lane(pos[f"DEREF {c}"][0]), F(pos[f"DEREF {c}"][0] % L, M)) for c in DEREF_COLUMNS}
+DEREF_COLUMNS = [n for (tb, n) in cols if tb == DE]
+deref = {c: (lane(cols[(DE, c)][1]), F(cols[(DE, c)][1] % L, M)) for c in DEREF_COLUMNS}
 print("     DEREF columns (lane, offset in units of M):", {c: (l, str(o)) for c, (l, o) in deref.items()})
-check("count column i at (200+i)M", all(pos[f"KECCAK cnt{i}"][0] == (200 + i) * M for i in range(30)))
+KE = OP["KECCAK"]
+check("count column i at (200+i)M", all(cols[(KE, f"cnt_{i}")][1] == (200 + i) * M for i in range(30)))
+lane57 = sorted((F(o % L, M), tb, n) for (tb, n), (sz, o) in cols.items() if lane(o) == 57)
+print("     lane 57:", [(str(o), tb, n) for o, tb, n in lane57])
+check("lane 57 holds KECCAK cnt_28, cnt_29, cnt_bc (hash-sector data) and DEREF pc, fp (public)",
+      [n for _, _, n in lane57] == ["cnt_28", "cnt_29", "cnt_bc", "pc", "fp"])
 check("ptr, v3_0, v3_1 in lane 58 at 2.5M, 3M, 3.5M",
       deref["ptr"] == (58, F(5, 2)) and deref["v3_0"] == (58, 3) and deref["v3_1"] == (58, F(7, 2)))
 check("v3_2 in lane 59 at offset 0", deref["v3_2"] == (59, 0))
 check("lane 58 lower half: o1, o2, o3, f_pc (public)",
       [c for c in DEREF_COLUMNS if deref[c][0] == 58 and deref[c][1] < 2] == ["o1", "o2", "o3", "f_pc"])
-check("lane 57 holds DEREF pc, fp only (public)", [c for c in DEREF_COLUMNS if deref[c][0] == 57] == ["pc", "fp"])
 check("lane 59 below 2.5M: v3_2 and the four counts", [c for c in DEREF_COLUMNS if deref[c][0] == 59] ==
       ["v3_2", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"])
-mul_start = min(pos[f"MUL {c}"][0] for c in range(15))
+mul_start = min(o for (tb, n), (sz, o) in cols.items() if tb == MU)
 check("MUL columns start at lane 59 offset 2.5M", mul_start == 59 * L + 5 * M // 2)
-
 
 def visible(c, ell):  # Lemma 2.4: entry at lane offset c is visible at x with floor(log2 x) = ell
     return c < 1 << (ell + 1)
@@ -343,4 +347,11 @@ check("fifteen groups below 2^-11239", log2(15) + lg_tv < -11239, f"2^{log2(15) 
 shift_fail = F(2 + 2 * 15 * 256, q)
 check("distinct-shift test failure (3842/q) below 2^-180", log2(shift_fail.numerator) - 192 < -180,
       f"2^{log2(shift_fail.numerator) - 192:.2f}")
+# Lemma 35.8a: the result pair of the 64 copy rows, per row (sqrt q + 2)/q (Lemma 3.5(1), zero convention), and the
+# addition pair of the 256 XOR rows, per row 6 q^(-1/4) + 2/q (Proposition 10.4's estimate, averaged over the second
+# operand); Lemma 3.1 on (E*)^2: (1/2) q (per row)^n
+lg_c = -1 + 192 + 64 * (log2(2**96 + 2) - 192)
+check("result pair of the 64 copies within 2^-5952", lg_c < -5952, f"2^{lg_c:.1f}")
+lg_d = -1 + 192 + 256 * log2(6 * 2**-48 + 2 * 2**-192)
+check("addition pair of the 256 XOR rows within 2^-11434", lg_d < -11434, f"2^{lg_d:.1f}")
 print("all checks passed")
