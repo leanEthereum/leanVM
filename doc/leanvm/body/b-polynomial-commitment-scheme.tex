@@ -1,260 +1,307 @@
 % !TeX root = ../drafts/b-polynomial-commitment-scheme.tex
-\section{Our PCS: WHIR \slash Ligerito with affine folds}\label{annex:pcs}
+\section{The polynomial commitment scheme: WHIR \slash Ligerito}\label{annex:pcs}
 
-In this section, we give a self-contained description of the WHIR\slash Ligerito polynomial commitment scheme (PCS) \cite{ACFY25,NA25} over binary fields, in the Johnson list-decoding regime. We use the \emph{affine combiner} of \cite{CWYZ26} (the coefficient is a random polynomial $\afa+\afb X$ of degree one, not a random scalar). Its mutual correlated agreement error is of order $1/|\E|$ instead of $\blen/|\E|$ for block length $\blen$ (Theorem~\ref{thm:mca-affine}, \S\ref{sec:affine-intuition}), so $128$-bit security is now possible with a $128$-bit field. We target 125 bits of security for practical reasons (due to grand product in another part of the STARK).
+A self-contained description of the WHIR\slash Ligerito polynomial commitment scheme \cite{ACFY25,NA25} over binary fields, with a round-by-round soundness analysis in the Johnson list-decoding regime. The two schemes coincide when WHIR is instantiated with interleaved codes and Ligerito with the Reed-Solomon codes of Annex~\ref{app:ntt}, which gives the novel polynomial basis and additive NTT used for encoding. One out-of-domain (OOD) sample right after the commitment makes our PCS binding. The two fields are those of \S\ref{sec:vm}: we commit to a $\K$-valued multilinear, and opening claims are in $\E$.
+
+\paragraph{Symbols.}
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\hline
+here & in \cite{ACFY25,NA25,BCHKS25} & meaning\\
+\hline
+$\nv_i$        & $m_i$        & variables of the multilinear at level $i$\\
+$\nlev$        & $r$          & number of levels\\
+$\ell_i$       & $\ell_i$, $\nu$ & fold factor, and the interleaving exponent\\
+$\rate_i$      & $\rho_i$     & code rate\\
+$\rexp_i$      & $R_i$        & rate exponent, $\rate_i=2^{-\rexp_i}$\\
+$\rrate_i$     & $\rho_i$ in \cite{BCHKS25} & reduced rate, $\rrate_i=(2^{\kappa_i}-1)/\blen_i$\\
+$\rad_i$       & $\gamma_i$   & proximity radius\\
+$\slack_i$     & $\eta_i$     & Johnson slack\\
+$\mcapar$      & $\theta$     & MCA parameter (denoted $m$ in \cite{BCHKS25})\\
+$\dmin$        & $\delta$     & relative minimum distance\\
+$\lambda$      & $\lambda$, $\alpha$ & batching challenge, as in \S\ref{sec:stacking}\\
+$\fc_j$        & $s_j$        & sumcheck fold challenge\\
+$\rc{j}$       & $\sigma_j$   & running sumcheck claim after round $j$\\
+$J_i$          & $T_i$        & number of claims, as in \S\ref{sec:e2e-unrolled}\\
+$\nq_i$        & $t_i$        & query count\\
+$\qset_i$      & $J_i$        & the sampled columns\\
+$\blen$        & $n$          & code block length\\
+$\dom$         & $S$          & evaluation domain\\
+$\orc^{(i)}$   & $C^{(i)}$    & oracle, an interleaved word ($C_j$ is a constraint)\\
+$\nrows$       & (none)       & lanes of $\orc^{(0)}$ the prover commits, $\nrows \le 2^{\ell_0}$\\
+$\nstack$      & (none)       & field elements placed in the stack, as in \S\ref{sec:stacking}\\
+$\lst_{\rad}$  & $\lambda_\gamma$ & list of codewords within $\rad$\\
+$W$, $c$       & $w$, $v$     & weight and value of a claim, as in \S\ref{sec:stacking}\\
+$\ffinal$      & $p$          & final plaintext multilinear\\
+$\cood$        & $y$          & out-of-domain answer ($y$ generates $\E$ over $\K$)\\
+$\mcanum$      & $a$          & numerator of the MCA error\\
+$\vansub_i$, $\Wn{i}$ & $W_i$, $\widehat W_i$ & subspace vanishing polynomial, normalized\\
+$\novel_j$     & $X_j$        & novel-basis polynomial ($X_i$ is a sumcheck variable)\\
+$\ntmap_d$     & $q_d$        & linearized map of the NTT ($q$ is the witness stack)\\
+$\bfarr$       & $B$          & butterfly array\\
+$\mpoly$       & $P$          & message polynomial ($P_i$ is a committed column)\\
+$e_c$          & $\beta_c$    & the fixed $\Ftwo$-basis, as in Annex \ref{annex:rs}\\
+\hline
+\end{tabular}
+\end{center}
 
 %=====================================================================
 \subsection{Preliminaries}\label{sec:prelims}
 %=====================================================================
 
-\subsubsection{Codes, interleaving, and list decoding}\label{sec:codes}\label{sec:binary-rs}
+\subsubsection{Codes, interleaving, and list decoding}\label{sec:codes}
 
-The encoder $\Enc_{\kappa,\rexp}$ of Definition~\ref{def:enc} reads a message $g:\cube{\kappa}\to\E$ as the novel-basis polynomial $\mpoly_g$, of coefficient $g(u)$ on $\novel_{\langle u\rangle}$, and evaluates it on an additive domain $\dom$ of size $\blen=2^{\kappa+\rexp}$. The linear code is $\RS[\E,\dom,2^\kappa]$ (Definition~\ref{def:rs-code}) of rate $\rate=2^{-\rexp}$.
+We use the Reed-Solomon code $\RS[\E,\dom,\kdim]$ of Definition~\ref{def:rs-code}, with $|\dom|=\blen$, dimension $\kdim=2^\kappa$, and rate $\rate=\kdim/\blen$. Two distinct codewords agree on at most $\kdim-1$ points, so the list bounds use the \emph{reduced rate} $\rrate:=(\kdim-1)/\blen$. Messages are indexed by $\cube{\kappa}$; the linear encoder $\Enc$ of \S\ref{sec:binary-rs} maps them onto the code and preserves $\K$-valued words.
 
-The verifier's efficiency uses the fact that the column weights are MLE-friendly. For $x\in\dom$, $\Enc_{\kappa,\rexp}(g)[x]=\inner{W_x}{g}$ for every $g$, where the MLE $\mle{W_x}: \E^\kappa \to \E$ can be evaluated in $O(\kappa)$ field operations (Lemma~\ref{lem:colweight}).
-
-A fold round raises degrees by one, so the analysis also uses polynomials of degree at most some $\dgr\ge2^\kappa$.
-
-\begin{definition}[Interleaved words, lists]\label{def:interleaved}
-An \emph{interleaved word} is a matrix $\orc \in \E^{\cube{\ell} \times \dom}$, of $2^\ell$ \emph{lanes}. A \emph{polynomial tuple} $U=(U_u)_{u\in\cube{\ell}}$ has degree at most $\dgr$ if every $U_u$ does; it \emph{agrees} with $\orc$ on $\aset\subseteq\dom$ if $U_u(x)=\orc[u,x]$ for all $u$ and all $x\in\aset$. For an agreement $\agr$, $\lst(\orc;\agr,\dgr)$ is the set of polynomial tuples of degree at most $\dgr$ agreeing with $\orc$ on at least $\agr$ coordinates. A polynomial tuple \emph{decodes} to the message $g_U:\cube{\ell+\kappa}\to\E$, where $g_U(u,\cdot)$ are the coefficients of $U_u$ below $2^\kappa$, its \emph{low part}; tuples of degree below $2^\kappa$ decode to distinct messages.
+\begin{definition}[Interleaved words, lists, folds]\label{def:interleaved}
+An \emph{interleaved word} is a matrix $\orc \in \E^{\cube{\ell} \times \dom}$, of $2^\ell$ \emph{lanes}; it is an \emph{interleaved codeword} if every lane $\orc[u, \cdot]$ is a codeword $(u \in \cube{\ell})$. $\orc$ \emph{agrees} with an interleaved codeword $U$ on $\aset \subseteq \dom$ if $\orc[u,x] = U[u,x]$ for all $u \in \cube{\ell}$ and all $x \in \aset$; it is \emph{$\rad$-close} to $U$ if they agree on some $\aset$ with $|\aset| \ge (1-\rad)\blen$; and $\lst_\rad(\orc)$ is the set of interleaved codewords $\rad$-close to $\orc$. A single word \emph{agrees with the code} on $\aset$ if some codeword equals it there, and $\orc$ \emph{agrees with the interleaved code} on $\aset$ if some interleaved codeword equals its lanes there. An interleaved codeword $U$ \emph{decodes} to the multilinear $g_U : \cube{\ell + \kappa} \to \E$ with $U[u, \cdot] = \Enc(g_U(u, \cdot))$; distinct $U$ decode to distinct $g_U$, hence distinct $\mle{g_U}$. For $\fc \in \E^{j}$, $j \le \ell$, the \emph{fold} $\orc_\fc \in \E^{\cube{\ell - j} \times \dom}$ is $\orc_\fc[u, x] := \sum_{\iota \in \cube{j}} \eq(\fc, \iota)\, \orc[(\iota, u), x]$ (for $j = \ell$, a single word in $\E^{\dom}$).
 \end{definition}
 
-\begin{definition}[Weighted claims on tuples]\label{def:tuple-claim}
-For a weight $W:\cube{\ell}\times\cube{\kappa}\to\E$ and a polynomial tuple $P$, put $\inner{W}{P}:=\inner{W}{g_P}$ (Definition~\ref{def:inner}): a claim weighs only the low part, and coefficients of index $2^\kappa$ and above carry no weight.
-\end{definition}
+\begin{fact}[Folding commutes with decoding]\label{fact:fold-decode}
+If $U$ is an interleaved codeword then so is $U_\fc$, with $\mle{g_{U_\fc}} = \mle{g_U}(\fc, \cdot)$ (linearity of $\Enc$ plus Fact~\ref{fact:eq}).
+\end{fact}
 
-\begin{definition}[Affine fold]\label{def:affine-fold}
-Let $\orc$ have $\ell\ge1$ lane variables, split a lane index as $(\iota,u')$, with $\iota\in\{0,1\}$ the variable folded first, and call $\orc_\iota:=\orc[(\iota,\cdot),\cdot]$ the two \emph{halves}. For $\afa,\afb\in\E$, the \emph{affine fold} is the interleaved word with $\ell-1$ lane variables whose column at $x\in\dom$ is
-\[
-\orc_{\afa,\afb}[u',x]\;:=\;\orc_1[u',x]+(\afa+\afb x)\,\orc_0[u',x].
-\]
-The same formula applies to a polynomial tuple $U$. Denoting $F:=U_{(0,\cdot)}$ and $G:=U_{(1,\cdot)}$ its two halves, the folded polynomial is $U_{\afa,\afb} = G+(\afa+\afb X)F$, of degree at most one more.
-
-Evaluation commutes with the fold, so if a polynomial tuple $U$ agrees with some iterleaved word $\orc$ on $\aset$, then the folded $U_{\afa,\afb}$ also agrees withe the folded $\orc_{\afa,\afb}$ on $\aset$.
-\end{definition}
-
-\begin{theorem}[Johnson bound]\label{thm:johnson-general}
-Let $\mathcal{C} \subseteq \Sigma^\blen$ be a code, over any alphabet $\Sigma$, in which two distinct codewords agree on at most $\dgr$ coordinates, and let $\agr$ be an integer with $\agr^2>\blen\dgr$. Then every word $\mathbf{c} \in \Sigma^\blen$ has at most $\jl(\agr,\dgr):=\bigl\lfloor\blen(\agr-\dgr)/(\agr^2-\blen\dgr)\bigr\rfloor$ codewords agreeing with it on at least $\agr$ coordinates.
+\begin{theorem}[Johnson bound]\label{thm:johnson-interleaved}
+For every interleaved word $\orc$ of $\RS[\E,\dom,2^\kappa]$ (reduced rate $\rrate$) and every $\slack \in (0, 1-\sqrt{\rrate})$: $\ |\lst_{1-\sqrt{\rrate}-\slack}(\orc)| \le \frac{1}{2\slack\sqrt{\rrate}}$. (see \S\ref{app:johnson} for a self-contained proof)
 \end{theorem}
 
-\begin{proof}
-Let $U_1, \dots, U_L$ be distinct codewords, each agreeing with $\mathbf{c}$ on at least $\agr$ coordinates, and fix for each $j$ a set $\aset_j$ of exactly $\agr$ such coordinates. For a coordinate $x$ let $N_x := |\{ j : x \in \aset_j \}|$, so that $\sum_x N_x = L \agr$. Two codewords that both agree with $\mathbf{c}$ at $x$ agree with each other there, so $|\aset_j \cap \aset_{j'}| \le \dgr$ for $j \neq j'$, and counting ordered pairs,
-\[
-\sum_x N_x (N_x - 1) \;=\; \sum_{j \neq j'} |\aset_j \cap \aset_{j'}| \;\le\; L(L-1)\, \dgr .
-\]
-By Cauchy-Schwarz between $(N_x)$ and $(1,\dots, 1)$, $\sum_x N_x^2 \ge \bigl(\sum_x N_x\bigr)^2/\blen = L^2\agr^2/\blen$, so the left side is at least $L^2\agr^2/\blen - L\agr$. Dividing by $L$ and multiplying by $\blen$ gives $L\agr^2-\blen\agr\le(L-1)\,\blen\dgr$, that is $L\,(\agr^2-\blen\dgr)\le\blen(\agr-\dgr)$. As $\agr^2>\blen\dgr$, $L\le\blen(\agr-\dgr)/(\agr^2-\blen\dgr)$.
-\end{proof}
+\subsubsection{PCS and round-by-round soundness}\label{sec:iopcs}
 
-\begin{remark}
-Writing $\agr=(\sqrt{\delta}+\eta)\blen$ with $\delta:=\dgr/\blen$ and $\eta>0$, $\jl(\agr,\dgr)=\bigl\lfloor(\sqrt\delta-\delta+\eta)/(2\eta\sqrt\delta+\eta^2)\bigr\rfloor\le1/(2\eta)$ for $\eta\le2\delta$.
-\end{remark}
+\begin{definition}[$L$-list binding, informal]\label{def:listbinding}
+A \emph{polynomial commitment scheme} (PCS) is \emph{$L$-list binding} if every commitment transcript $\mathsf{cm}$ determines a set $\polyset_{\mathsf{cm}}$ of at most $L$ multilinear polynomials, not necessarily efficiently computable, such that for every unbounded prover and every collection of opened claims: if no member of $\polyset_{\mathsf{cm}}$ satisfies all the claims, the verifier rejects except with small probability. $L = 1$ is standard binding.
+\end{definition}
 
-\begin{corollary}[Johnson bound for interleaved words]\label{thm:johnson-interleaved}
-For every interleaved word $\orc$ over a domain of size $\blen$, every degree bound $\dgr<\blen$ and every agreement $\agr$ with $\agr^2>\blen\dgr$: $\ |\lst(\orc;\agr,\dgr)| \le \jl(\agr,\dgr)$.
-\end{corollary}
+Round-by-round soundness is that of Definition~\ref{def:rbr}.
 
-\begin{proof}
-Polynomial tuples of degree at most $\dgr$ are a code as in Theorem~\ref{thm:johnson-general} over $\Sigma=\E^{2^\ell}$: two distinct ones differ in some lane, and two distinct polynomials of degree at most $\dgr$ agree on at most $\dgr$ points.
-\end{proof}
+%=====================================================================
+\subsection{Reed-Solomon codes over binary fields}\label{sec:binary-rs}
+%=====================================================================
 
+The encoder $\Enc_{\kappa,\rexp}$ of Definition~\ref{def:enc} evaluates $2^\kappa$ novel-basis coefficients on an additive domain of size $\blen=2^{\kappa+\rexp}$. Here $\rexp\ge1$ and $\kappa+\rexp\le64$. The protocol uses two properties, proved in Annex~\ref{app:ntt}:
+\begin{itemize}[itemsep=2pt]
+\item \emph{fast encoding, for the prover:} $\Enc_{\kappa,\rexp}$ is computed by the additive NTT with $\tfrac12 \kappa \blen$ multiplications and fewer than $(\kappa + 1)\, \blen$ additions (Proposition~\ref{prop:ntt});
+\item \emph{MLE-friendly columns, for the verifier:} for every $x \in \dom$, the weight $W_x : \cube{\kappa} \to \K$, defined by $\Enc_{\kappa,\rexp}(g)[x] = \inner{W_x}{g}$ (the relation being valid for arbitrary $g$), admits an MLE efficiently evaluable anywhere in $\E^{\kappa}$ in $O(\kappa)$ field operations (Lemma~\ref{lem:colweight}).
+\end{itemize}
 
 %=====================================================================
 \subsection{The protocol}\label{sec:protocol}
 %=====================================================================
 
-\begin{protocol}[WHIR/Ligerito with affine folds]\label{fig:protocol}
+\begin{protocol}[WHIR/Ligerito]\label{fig:protocol}
 \ \par\smallskip
-\emph{Parameters.} The scheme commits to $f : \cube{\nv} \to \K$ across $\nlev \ge 1$ \emph{levels} $i = 0, \dots, \nlev-1$, with variable counts $\nv = \nv_0 > \nv_1 > \dots > \nv_\nlev \ge 0$, fold factors $\ell_i := \nv_i - \nv_{i+1}$ and $\nv_\nlev$ small (e.g.\ $\nv_\nlev \le 5$). Level $i$ encodes with $\Enc_i := \Enc_{\kappa_i, \rexp_i}$, $\kappa_i := \nv_{i+1}$, of rate $\rate_i = 2^{-\rexp_i}$ over a domain $\dom_i \subseteq \K$ of size $\blen_i = 2^{\kappa_i + \rexp_i}$, and takes $\nq_i$ queries.
+\emph{Parameters.} The scheme commits to $f : \cube{\nv} \to \K$ across $\nlev \ge 1$ \emph{levels} $i = 0, \dots, \nlev-1$ plus a plaintext final level $\nlev$: variable counts $\nv = \nv_0 > \nv_1 > \dots > \nv_\nlev \ge 0$ with fold factors $\ell_i := \nv_i - \nv_{i+1} \ge 1$ and $\nv_\nlev$ small (e.g.\ $\nv_\nlev \le 5$); per level, a rate $\rate_i = 2^{-\rexp_i}$, $\rexp_i \ge 1$, giving the encoder $\Enc_i := \Enc_{\kappa_i, \rexp_i}$ of \S\ref{sec:binary-rs} with $\kappa_i := \nv_{i+1}$, i.e.\ the code $\mathcal{C}_i := \RS[\E, \dom_i, 2^{\kappa_i}]$ over its domain $\dom_i \subseteq \K$ of size $\blen_i = 2^{\kappa_i + \rexp_i}$ (requires $\kappa_i + \rexp_i \le 64$); and a query count $\nq_i$. (The proximity radii $\rad_i \in (0, 1 - \sqrt{\rrate_i})$ appear only in the analysis.)
 
 \smallskip
-\textbf{Commit}$(f : \cube{\nv} \to \K)$: $\mathbf{P}$ sends the oracle $\orc^{(0)}[u, \cdot] := \Enc_0(f(u, \cdot))$, $u \in \cube{\ell_0}$, whose entries are $\K$ elements. Row $u$ evaluates on $\dom_0$ the \emph{lane} $P^{(0,0)}_u:=\mpoly_{f(u,\cdot)}$, the polynomial whose novel-basis coefficients are $f(u,\cdot)$, and the lanes form the polynomial tuple $P^{(0,0)}:=(P^{(0,0)}_u)_{u\in\cube{\ell_0}}$ (Definition~\ref{def:interleaved}), of message $g_{P^{(0,0)}}=f$. $\mathbf{V}$ sends $z_0\leftarrow\E^{\nv}$; $\mathbf{P}$ sends $\cood{0}\in\E$ (honestly $\mle{f}(z_0)$). The \emph{OOD claim} $(\eq(z_0,\cdot),\cood{0})$ joins the claims the opening proves.
+\textbf{Commit}$(f : \cube{\nv} \to \K)$: $\mathbf{P}$ sends the oracle $\orc^{(0)}[u, \cdot] := \Enc_0(f(u, \cdot))$, $u \in \cube{\ell_0}$, whose entries are $\K$ elements. $\mathbf{V}$ sends $z_0 \leftarrow \E^{\nv}$; $\mathbf{P}$ sends $\cood \in \E$ (honestly $\mle{f}(z_0)$), giving the \emph{OOD claim} $(\eq(z_0, \cdot), \cood)$.
 
 \smallskip
-\textbf{Open}$\bigl(\{(W_k, c_k)\}_{k = 1, \dots, J_0}\bigr)$, $1\le J_0\le512$ weighted claims about $f$: $\mathbf{V}$ sends $\lambda_0 \leftarrow \E$. The running claim is $(W^{(0,0)}, \rc{0,0}) := \bigl(\sum_{k} \lambda_0^{k-1} W_k,\; \sum_{k} \lambda_0^{k-1} c_k\bigr)$. For $i = 0, 1, \dots, \nlev - 1$:
+\textbf{Open}$\bigl(\{(W_t, c_t)\}_{t = 1, \dots, J_0}\bigr)$, $J_0 \ge 2$ weighted claims about $f$, the last the OOD claim: $\mathbf{V}$ sends $\lambda \leftarrow \E$; the \emph{batched claim} is $(W, \rc{0}) := \bigl(\sum_{t = 1}^{J_0} \lambda^{t-1} W_t,\; \sum_{t} \lambda^{t-1} c_t\bigr)$. Set $f^{(0)} := f$. For $i = 0, 1, \dots, \nlev - 1$:
 \begin{enumerate}[itemsep=0.5pt,topsep=2pt]
-\item \emph{(fold rounds)} For $j = 1, \dots, \ell_i$, with running claim $(W^{(i,j-1)}, \rc{i,j-1})$, $W^{(i,j-1)}:\cube{\ell_i-j+1}\times\cube{\kappa_i}\to\E$, and lanes
-\[
-\begin{gathered}
-P^{(i,j-1)}=(P^{(i,j-1)}_u)_{u\in\cube{\ell_i-j+1}},\qquad P^{(i,j-1)}_u\in\E[X],\qquad \deg P^{(i,j-1)}_u<2^{\kappa_i}+j-1,\\
-F^{(i,j)}:=(P^{(i,j-1)}_{(0,u')})_{u'\in\cube{\ell_i-j}},\qquad G^{(i,j)}:=(P^{(i,j-1)}_{(1,u')})_{u'\in\cube{\ell_i-j}}:
-\end{gathered}
-\]
-\begin{enumerate}[itemsep=0.5pt,topsep=1pt,label=(\alph*)]
-\item $\mathbf{P}$ sends $v^{(i,j)}_G, v^{(i,j)}_F, \tabx{0}^{(i,j)}, \tabx{1}^{(i,j)} \in \E$, honestly $v^{(i,j)}_G = \inner{W^{(i,j-1)}(0,\cdot)}{G^{(i,j)}}$, $v^{(i,j)}_F=\inner{W^{(i,j-1)}(0,\cdot)+W^{(i,j-1)}(1,\cdot)}{F^{(i,j)}}$ and $\tabx{\iota}^{(i,j)}=\inner{W^{(i,j-1)}(\iota,\cdot)}{XF^{(i,j)}}$, with $XF^{(i,j)}:=(X F^{(i,j)}_{u'})_{u'}$.
-\item $\mathbf{V}$ sends $\afa_{i,j}, \afb_{i,j} \leftarrow \E$.
-\item Both set $W^{(i,j)} := \mle{W^{(i,j-1)}}(\afa_{i,j},\cdot)$ and
-\[
-\rc{i,j} := v^{(i,j)}_G+\afa_{i,j}\bigl(v^{(i,j)}_G+\rc{i,j-1}\bigr)+\afa_{i,j}^2v^{(i,j)}_F+\afb_{i,j}\tabx{0}^{(i,j)}+\afa_{i,j}\afb_{i,j}\bigl(\tabx{0}^{(i,j)}+\tabx{1}^{(i,j)}\bigr);
-\]
-$\mathbf{P}$ sets $P^{(i,j)} := P^{(i,j-1)}_{\afa_{i,j},\afb_{i,j}} = G^{(i,j)}+(\afa_{i,j}+\afb_{i,j}X)F^{(i,j)}$.
-\end{enumerate}
-After the $\ell_i$ rounds, $P^{(i,\ell_i)}$ is one polynomial, and $w^{(i)}\in\E^{\dom_i}$ is the oracle $\orc^{(i)}$ folded by the same challenges (Definition~\ref{def:affine-fold}), honestly $P^{(i,\ell_i)}$ on $\dom_i$, and
-\[
-P^{(i,\ell_i)}=\mpoly_{f^{(i+1)}}+\Wn{\kappa_i}\textstyle\sum_{s<\ell_i}\phigh^{(i)}_s\novel_s,\qquad \sum_{x\in\cube{\kappa_i}}W^{(i,\ell_i)}(x)\,f^{(i+1)}(x)=\rc{i,\ell_i}.
-\]
-The claim ignores the high part $\phigh^{(i)}$; step 2(d) removes it from the queried values.
+\item \emph{(sumcheck~\cite{LFKN92})} For $j = 1, \dots, \ell_i$: $\mathbf{P}$ sends $h_j \in \E[X]$ with $\deg h_j \le 2$, honestly $h_j(X) = \sum_{x} \mle{W}(\fc^{<j}, X, x)\, \mle{f^{(i)}}(\fc^{<j}, X, x)$ where $\fc^{<j} := (\fc_1, \dots, \fc_{j-1})$; $\mathbf{V}$ checks $h_j(0) + h_j(1) \qeq \rc{j-1}$, samples $\fc_j \leftarrow \E$ and sends it to the prover; both set $\rc{j} := h_j(\fc_j)$.\\
+Set $\fc := (\fc_1, \dots, \fc_{\ell_i})$, $c' := \rc{\ell_i}$, and, for $x \in \cube{\nv_{i+1}}$: \ $f^{(i+1)}(x) := \mle{f^{(i)}}(\fc, x)$, \ $W'(x) := \mle{W}(\fc, x)$. The \emph{residual claim} $(W', c')$ is a weighted claim about the folded multilinear $f^{(i+1)} : \cube{\nv_{i+1}} \to \E$.
 \item If $i < \nlev - 1$:
 \begin{enumerate}[itemsep=0.5pt,topsep=1pt,label=(\alph*)]
-\item \emph{(commit)} $\mathbf{P}$ sends the oracle $\orc^{(i+1)}[u, \cdot] := \Enc_{i+1}(f^{(i+1)}(u, \cdot))$, $u \in \cube{\ell_{i+1}}$, row $u$ evaluating the new lane $P^{(i+1,0)}_u:=\mpoly_{f^{(i+1)}(u,\cdot)}$, then sends $\phigh^{(i)}$.
-\item \emph{(ood)} $\mathbf{V}$ sends $z_{i+1} \leftarrow \E^{\nv_{i+1}}$; $\mathbf{P}$ sends $\cood{i+1} \in \E$ (honestly $\mle{f^{(i+1)}}(z_{i+1})$).
-\item \emph{(query)} $\mathbf{V}$ sends $\nq_i$ i.i.d.\ query points $(x_{i,q})_{q<\nq_i} \leftarrow (\dom_i)^{\nq_i}$, and $\lambda_{i+1}\leftarrow\E$.
-\item \emph{(read)} $\mathbf{V}$ reads the columns $\orc^{(i)}[\cdot, x_{i,q}]$, folds each to $w^{(i)}(x_{i,q})$, and removes the high part, $c_{i,q} := w^{(i)}(x_{i,q}) + \Wn{\kappa_i}(x_{i,q})\sum_{s<\ell_i}\phigh^{(i)}_s\,\novel_s(x_{i,q})$ (honestly $\Enc_i(f^{(i+1)})[x_{i,q}]$).
-\item \emph{(next level)} The $J_{i+1}:=\nq_i+2$ claims of level $i+1$ (the residual, OOD and consistency claims), are batched into one running claim about the new lanes:
+\item \emph{(commit)} $\mathbf{P}$ sends the oracle $\orc^{(i+1)}[u, \cdot] := \Enc_{i+1}(f^{(i+1)}(u, \cdot))$, $u \in \cube{\ell_{i+1}}$.
+\item \emph{(ood)} $\mathbf{V}$ sends $z \leftarrow \E^{\nv_{i+1}}$; $\mathbf{P}$ sends $\cood \in \E$ (honestly $\mle{f^{(i+1)}}(z)$).
+\item \emph{(query)} $\mathbf{V}$ sends $\nq_i$ i.i.d.\ columns $\qset_i = (x_q)_{q = 1, \dots, \nq_i} \leftarrow \dom_i$ and $\lambda \leftarrow \E$; it reads $\orc^{(i)}[\cdot, x_q]$ and computes $c_q := \sum_{u} \eq(\fc, u)\, \orc^{(i)}[u, x_q] = \orc^{(i)}_\fc[x_q]$; honestly $c_q = \Enc_i(f^{(i+1)})[x_q]$, by Fact~\ref{fact:fold-decode}.
+\item Claims for level $i+1$ (so $J_{i+1} := \nq_i + 2$): the residual claim $(W', c')$, the OOD claim $(\eq(z, \cdot), \cood)$, and the $\nq_i$ \emph{consistency claims} $(W^{(i)}_{x_q}, c_q)$, where $W^{(i)}_x$ are the column weights of $\Enc_i$ (\S\ref{sec:binary-rs}): the $q$-th asserts $\Enc_i(f^{(i+1)})[x_q] = c_q$. The batched claim of level $i+1$ is
 \[
-\begin{gathered}
-W^{(i+1,0)} := W^{(i,\ell_i)} + \lambda_{i+1}\,\eq(z_{i+1},\cdot) + \lambda_{i+1}^2\textstyle\sum_q \lambda_{i+1}^{q} W_{i,x_{i,q}},\\
-\rc{i+1,0} := \rc{i,\ell_i} + \lambda_{i+1}\,\cood{i+1} + \lambda_{i+1}^2\textstyle\sum_{q}\lambda_{i+1}^{q}c_{i,q},
-\end{gathered}
+W := W' + \lambda\,\eq(z,\cdot) + \lambda^2\textstyle\sum_q \lambda^{q-1} W^{(i)}_{x_q},
+\qquad
+\rc{0} := c' + \lambda\,\cood + \lambda^2\textstyle\sum_q \lambda^{q-1} c_q .
 \]
-where $W_{i,x}$ are the column weights of $\Enc_i$ (\S\ref{sec:codes}).
 \end{enumerate}
-\item If $i = \nlev - 1$: \emph{(final)} $\mathbf{P}$ sends the $2^{\nv_\nlev}+\ell_i$ coefficients of $P^{(i,\ell_i)}$. $\mathbf{V}$ sends $\nq_i$ i.i.d.\ queries $x_{i,q} \leftarrow \dom_i$, computes $w^{(i)}(x_{i,q})$ as in 2(d) and checks $w^{(i)}(x_{i,q})\qeq P^{(i,\ell_i)}(x_{i,q})$. Then $\nv_\nlev$ sumcheck rounds of degree two reduce $\sum_x W^{(i,\ell_i)}(x)\,f^{(\nlev)}(x)\qeq\rc{i,\ell_i}$ to a point $\fc\in\E^{\nv_\nlev}$, and $\mathbf{V}$ checks the last running claim against $\mle{W^{(i,\ell_i)}}(\fc)\cdot\mle{f^{(\nlev)}}(\fc)$.
+\item If $i = \nlev - 1$: \emph{(final)} $\mathbf{P}$ sends the multilinear $\ffinal : \cube{\nv_\nlev} \to \E$; $\mathbf{V}$ sends $\nq_{\nlev-1}$ i.i.d.\ columns $\qset_{\nlev-1} \leftarrow \dom_{\nlev-1}$, computes $c_q$ from $\orc^{(\nlev-1)}$ as in 2(c) and checks $c_q \qeq \Enc_{\nlev-1}(\ffinal)[x_q]$. Then $\nv_\nlev$ sumcheck rounds reduce the residual claim $(W', c')$ about $\ffinal$ to a point $\fc'$, and $\mathbf{V}$ checks the last running claim against $\mle{W'}(\fc')\,\mle{\ffinal}(\fc')$.
 \end{enumerate}
-$\mathbf{V}$ evaluates $\mle{W^{(\nlev-1,\ell_{\nlev-1})}}(\fc)=\mle{W^{(\nlev-1,0)}}(\afa_{\nlev-1,1},\dots,\afa_{\nlev-1,\ell_{\nlev-1}},\fc)$ itself, unrolling step 2(e) level by level into MLE-friendly weights. $\mathbf{V}$ accepts iff every check above passed.
+$\mathbf{V}$ accepts iff every check above passed.
 \end{protocol}
 
-%=====================================================================
-\subsection{Intuition: why an affine fold gives smaller error?}\label{sec:affine-intuition}
-%=====================================================================
+All weights in the protocol are MLE-friendly and multilinear, so every sumcheck summand $\mle{W} \cdot \mle{f^{(i)}}$ has individual degree at most $2$, and $h_j$ is sent as its coefficients of $1$ and $X^2$ (\S\ref{sec:prelim}). At level $0$ that summand pairs an $\E$-valued weight with the $\K$-valued $f$; every later level is $\E$ throughout.
 
-Let $\orc_0,\orc_1:\dom\to\E$ be two words and $F,G$ two codewords, with errors $e_0:=\orc_0-F$ and $e_1:=\orc_1-G$. A point $x$ is \emph{bad} if $e_0(x)\neq0$ or $e_1(x)\neq0$, and a fold challenge \emph{repairs} it if the folded error vanishes at $x$.
-
-\paragraph{Scalar fold.} The folded error of $\orc_1+\afa\,\orc_0$ is $e_1+\afa e_0$, so each bad point has at most one repairing challenge, $\afa=-e_1(x)/e_0(x)$, which the prover chooses through the words. If they agree with $F,G$ on $\agr-1$ common points and with no pair of codewords on $\agr$, the prover gives the other $\blen-\agr+1$ points distinct repairing challenges, and the fold agrees with $G+\afa F$ on $\agr$ points with probability $(\blen-\agr+1)/|\E|$; tolerating the loss of a few coordinates does not help \cite[Prop.~6.1]{CWYZ26}, after \cite[Remark~1.1]{BCIKS20}.
-
-\paragraph{Affine fold.} The folded error of $\orc_1+(\afa+\afb x)\orc_0$ is $e_1+(\afa+\afb x)e_0$, so $(\afa,\afb)$ repairs $x$ exactly when $e_0(x)\neq0$ and $\afa+x\afb=-e_1(x)/e_0(x)$. These challenges form a line in $\E^2$ whose position the prover sets but whose slope $x$ sets, so the lines of two different points cross at exactly one challenge. A random challenge thus repairs one bad point with probability up to $(\blen-\agr+1)/|\E|$, but two with probability at most $\binom{\blen}{2}/|\E|^2$: tolerating the loss of one coordinate (Theorem~\ref{thm:mca-affine}) leaves an error of order $1/|\E|$.
+Completeness is perfect: the honest prover passes every check ($h_j(0) + h_j(1) = \rc{j-1}$ by definition of $h_j$, $c_q = \Enc_i(f^{(i+1)})[x_q]$ by Fact~\ref{fact:fold-decode}, the OOD and residual claims by construction, the final checks as identities).
 
 %=====================================================================
 \subsection{Round-by-round soundness}\label{sec:soundness}
 %=====================================================================
 
-\paragraph{Thresholds.} Each level $i$ has one free parameter, an integer $\agr_i\le\blen_i$, from which the analysis derives a degree bound and an agreement threshold for each round $j$, $0\le j\le\ell_i$:
+Fix a commitment $\mathsf{cm} = \orc^{(0)}$ and input claims $\{(W_t, c_t)\}_t$, and define the relation
 \[
-\dgr^{(i)} := 2^{\kappa_i}-1+\ell_i,
-\qquad
-\agr^{(i,j)} := \agr_i-(\ell_i-j).
+\relopen \;:=\; \Bigl\{ \bigl(\orc^{(0)}, \{(W_t, c_t)\}_t\bigr) \;:\; \exists\, U \in \lst_{\rad_0}(\orc^{(0)}) \text{ with } \inner{W_t}{g_U} = c_t \text{ for all } t \Bigr\}.
 \]
-The honest lanes start at degree $2^{\kappa_i}-1$ and gain one degree per round, so they stay within $\dgr^{(i)}$; the threshold loses one point per round going back from $\agr^{(i,\ell_i)}=\agr_i$. The parameters take the smallest $\agr_i$ that keeps the level's other errors within target, minimizing $\nq_i$. Let $L_i:=\jl(\agr^{(i,0)},\dgr^{(i)})$, the size of the list the level starts on (Corollary~\ref{thm:johnson-interleaved}), with $\blen=\blen_i$ in $\jl$.
+The commitment binds the prover to the list $\polyset_{\mathsf{cm}} := \{\mle{g_U} : U \in \lst_{\rad_0}(\orc^{(0)})\}$, of size at most $L_0 := \tfrac{1}{2\slack_0\sqrt{\rrate_0}}$ for $\rad_0 = 1 - \sqrt{\rrate_0} - \slack_0$, by the Johnson bound (Theorem~\ref{thm:johnson-interleaved}). The OOD answer narrows this list to at most one member $U^\ast$ (Theorem~\ref{thm:rbr}), so the PCS is binding ($L = 1$), and a challenge drawn after $\cood$ faces one candidate: the opening's statement lies outside $\relopen$ as soon as $U^\ast$, if it exists, violates another input claim.
 
 \begin{theorem}[RBR soundness]\label{thm:rbr}
-Suppose that $(\agr^{(i,0)})^2>\blen_i\dgr^{(i)}$ for every level $i$, so that the Johnson counts below are defined (as $\agr^{(i,j)}-1\ge\agr^{(i,0)}$ for $j\ge1$), and let $\epsaff$ be the affine MCA error of Definition~\ref{def:epsaff}. Call the input claims $\{(W_k, c_k)\}_k$ \emph{false} if no $U \in \lst(\orc^{(0)};\agr^{(0,0)},\dgr^{(0)})$ has $\inner{W_k}{g_U} = c_k$ for all $k$. Then Protocol~\ref{fig:protocol} has the following RBR soundness error at each verifier message:
+Suppose that for every level $i$: $\rad_i = 1 - \sqrt{\rrate_i} - \slack_i$ with $\slack_i \in (0, 1-\sqrt{\rrate_i})$, $L_i := \tfrac{1}{2\slack_i\sqrt{\rrate_i}}$, and $\epsilon_i := \mcanumi{i}/|\E|$ is the mutual correlated agreement error of Theorem~\ref{thm:mca-johnson} below for $\mathcal{C}_i$ at radius $\rad_i$. Then Protocol~\ref{fig:protocol} is a binding PCS except with probability $\varepsilon^{\mathrm{ood}}_0$ over $z_0$, and its opening phase $\relopen$ has the following RBR soundness error at each verifier message:
 \[
 \begin{array}{llcl}
-\textnormal{batching } \lambda_0: & \varepsilon^{\mathrm{batch}} &=& \dfrac{(J_0 - 1)\, L_0}{|\E|} , \\[2ex]
-\textnormal{fold } (\afa_{i,j},\afb_{i,j}): & \varepsilon^{\mathrm{fold}}_{i,j} &=& \epsaff(\blen_i,\dgr^{(i)},\agr^{(i,j)}) + \dfrac{2\,\jl(\agr^{(i,j)}-1,\dgr^{(i)})}{|\E|} , \\[2ex]
-\textnormal{OOD point } z_i: & \varepsilon^{\mathrm{ood}}_i &=& \dbinom{L_i}{2} \dfrac{\nv_i}{|\E|} , \\[2ex]
-\textnormal{query message of level } i: & \varepsilon^{\mathrm{query}}_i &=& \Bigl(\dfrac{\agr^{(i,\ell_i)}-1}{\blen_i}\Bigr)^{\nq_i} + \dfrac{(J_{i+1} - 1)\, L_{i+1}}{|\E|} , \\[2ex]
-\textnormal{each of the } \nv_\nlev \textnormal{ tail rounds}: & \varepsilon^{\mathrm{tail}} &=& \dfrac{2}{|\E|} ,
+\textnormal{OOD challenge entering level } i: & \varepsilon^{\mathrm{ood}}_i &=& \dbinom{L_i}{2} \cdot \dfrac{\nv_i}{|\E|} , \\[2ex]
+\textnormal{batching challenge } \lambda \textnormal{ of level } 0: & \varepsilon^{\mathrm{batch}} &=& \dfrac{(J_0 - 1)\, L_0}{|\E|} , \\[2ex]
+\textnormal{fold challenge } \fc_j, \textnormal{ level } i: & \varepsilon^{\mathrm{fold}}_{i,j} &=& \dfrac{2 L_i}{|\E|} + \epsilon_i , \\[2ex]
+\textnormal{query message } (\qset_i,\lambda), \ i<\nlev-1: & \varepsilon^{\mathrm{query}}_i &=& (1 - \rad_i)^{\nq_i} + \dfrac{(J_{i+1} - 1)\, L_{i+1}}{|\E|} , \\[2ex]
+\textnormal{query message } \qset_{\nlev-1}: & \varepsilon^{\mathrm{query}}_{\nlev-1} &=& (1 - \rad_{\nlev-1})^{\nq_{\nlev-1}} , \\[2ex]
+\textnormal{each of the } \nv_\nlev \textnormal{ closing rounds}: & \varepsilon^{\mathrm{tail}} &=& \dfrac{2}{|\E|} .
 \end{array}
 \]
-the second query term being absent at the last level, $i=\nlev-1$. 
+Here $J_0$ is the number of input claims and $J_{i+1} = \nq_i + 2$. The \emph{RBR error}, which governs the Fiat-Shamir compilation (Definition~\ref{def:rbr}), is the maximum of these entries over all rounds.
 \end{theorem}
 
-% \paragraph{Deployed parameters and grinds.} In leanVM, the committed stack has $\nv_0\in\{16,\dots,30\}$ variables and rate exponent $\rexp_0\in\{1,\dots,4\}$. Level $0$ folds $\ell_0=6$ variables and every later level $\ell_i=4$, a level being added while more than $5$ variables remain, so $2\le\nv_\nlev\le5$. The rate exponent grows by $\ell_i$ less $3$ at level $0$ and less $1$ at every later level, so $\rexp_{i+1}=\rexp_i+3$ throughout and each domain is half the one before, $\blen_{i+1}=\blen_i/2$. The PCS fixes its own grinds (\S\ref{sec:grinding}): $15$ bits before every OOD point $z_i$, $13$ bits before level $0$'s batching challenge $\lambda_0$, $7$ bits before each fold round's $(\afa_{i,j},\afb_{i,j})$, and $17$ bits before each level's query message, $\lambda_{i+1}$ included for $i<\nlev-1$; a tail round, of error $2/|\E|$, takes none. The message of $\lambda_0$ also carries the ring-switching challenges (\S\ref{sec:e2e-unrolled}), whose error $2/|\E|$ (\S\ref{rs:map}) each of the $L_0$ candidates can meet, so the parameters hold that message to $(J_0+1)\,L_0/|\E|$. The query counts $\nq_i$ are chosen for each $(\nv_0,\rexp_0)$ to hold every such error to at most $2^{-125}$ after its grind.
+The remainder of this section proves the theorem: \S\ref{sec:tools} states the coding-theoretic tools, \S\ref{pcs:proof} the invariant and the round-by-round argument.
 
 \subsubsection{Proximity tools}\label{sec:tools}
 
-The main tool is the \emph{mutual correlated agreement} (MCA)~\cite{ACFY25} of the affine combiner, with the finite error bound of~\cite[Thm.~4.10]{CWYZ26}.
+The engine is \emph{mutual correlated agreement} (MCA)~\cite{ACFY25}. For a two-lane word $\orc$, recall $\orc_\fc = (1+\fc)\,\orc[0,\cdot] + \fc\,\orc[1,\cdot]$.\footnote{\cite{BCHKS25} state the results for the affine line $\orc[0,\cdot] + \fc\,\orc[1,\cdot]$; in characteristic $2$, $\orc_\fc = \orc[0,\cdot] + \fc(\orc[0,\cdot] + \orc[1,\cdot])$, and this invertible change of pair maps codeword pairs to codeword pairs, so the formulations are equivalent.}
 
-\begin{definition}[Affine MCA error]\label{def:epsaff}
-Let $1\le\dgr<\agr\le\blen$ be integers. A triple $(\imul,\iyz,\ithr)$ of positive integers is \emph{admissible} if, with $\iz:=\min\bigl(\iyz,\lfloor(\imul\agr-\iyz-1)/\dgr\rfloor\bigr)$,
-\begin{enumerate}[itemsep=1pt,label=(\roman*)]
-\item $\iz\ge1$;
-\item the \emph{interpolation inequality} holds:
+\begin{theorem}[MCA in the unique-decoding regime; adapted from {\cite[Cor.~1.4]{BCHKS25}}]\label{thm:mca-udr}
+Let $\RS[\E,\dom,\kdim]$ have block length $\blen = |\dom|$ and relative minimum distance $\dmin := 1 - (\kdim-1)/\blen$. Suppose
 \[
-\sum_{j=0}^{\iz}\max(0,\imul\agr-\iyz-\dgr j)\,(\iyz-j+1)\;>\;\blen\sum_{s=0}^{\min(\imul-1,\iz)}(\imul-s)(\iyz-s+1);
+\dmin \ge 3\sqrt{\frac{2}{\blen}}
+\qquad\text{and}\qquad
+\rad \in \left[\frac{\dmin}{3},\,\frac{\dmin}{2} - \frac{3}{\dmin \blen}\right].
 \]
-\item $\dgr+1<\ithr<\agr$ and $\ithr^2>\blen(\dgr+1)$.
-\end{enumerate}
-Then
+Then, for every two-lane word $\orc$,
 \[
-\epsaff(\blen,\dgr,\agr)\;:=\;\min_{(\imul,\iyz,\ithr)\ \mathrm{admissible}}\ \frac{\iyz^2+\jl(\ithr,\dgr+1)\cdot\max\bigl(|\E|,\binom{\blen}{2}\bigr)+4\dgr^2\iz^2\iyz^3\bigl(\blen/(\agr-\ithr)\bigr)^2}{|\E|^2}.
+\Pr_{\fc \leftarrow \E}\!\left[\; \exists \aset \subseteq \dom,\ |\aset| \ge (1-\rad) \blen :\ \begin{array}{l} \orc_\fc \text{ agrees with the code on } \aset, \text{ and} \\ \orc \text{ does not agree with the interleaved code on } \aset \end{array} \right]
+\;\le\; \frac{\rad \blen + 1}{|\E|}.
 \]
-\end{definition}
-
-% Intuitively, the proof interpolates a nonzero $Q(X,Y,Z)$ vanishing with multiplicity $\imul$ above each point of $\dom$, of degree at most $\iyz$ in $(Y,Z)$ and $\iz$ in $Z$; (ii) says it has more coefficients than constraints, so it exists. The threshold $\ithr$ splits the bad challenges: those explained by a pair $(F,G)$ on at least $\ithr$ points are counted by Johnson (middle term), the others through $Q$ (first and last terms).
-
-\begin{theorem}[Affine MCA; {\cite[Thm.~1.1, Thm.~4.10, Thm.~5.2]{CWYZ26}}]\label{thm:mca-affine}
-Let $\dom\subseteq\K$ have size $\blen$, let $1\le\dgr<\agr\le\blen$, $h\ge1$, and let $\orc_0,\orc_1:\dom\to\E^h$ be words of $h$ lanes. For $\afa,\afb\in\E$ and an $h$-tuple $P$ of polynomials let $\aset_{\afa,\afb}(P):=\{x\in\dom:P(x)=\orc_1(x)+(\afa+\afb x)\orc_0(x)\}$. Then, for uniform $\afa,\afb\leftarrow\E$, except with probability at most $\epsaff(\blen,\dgr,\agr)$: every $h$-tuple $P$ of degree at most $\dgr$ with $|\aset_{\afa,\afb}(P)|\ge\agr$ has $h$-tuples $G$, $F$ with $\deg G\le\dgr$, $\deg F\le\dgr-1$ and $P=G+(\afa+\afb X)F$, such that $G=\orc_1$ and $F=\orc_0$ on all but at most one point of $\aset_{\afa,\afb}(P)$ (agreement loss one).
 \end{theorem}
 
-For $h=1$ this is \cite[Thm.~4.10]{CWYZ26}, the finite form of its Theorem~1.1, at every admissible triple: its intermediate threshold is a function of $\agr$ there, but the proof allows any $\ithr$ of condition (iii), as its Remark~5.3 does. The proof of \cite[Thm.~5.2]{CWYZ26}, (5.7), extends it to $h$ lanes, packed into one word over an extension of $\E$, with the same error.
+We record Theorem~\ref{thm:mca-udr} only for comparison, we don't need it in the List-Decoding Regime, we instead need:
 
-\begin{lemma}[An affine fold round]\label{lem:fold-list}
-Let $\orc$ be an interleaved word with $\ell\ge1$ lane variables over a domain of size $\blen$, with halves $\orc_0,\orc_1$ of $h=2^{\ell-1}$ lanes each. Let $1\le\dgr<\agr\le\blen$ with $(\agr-1)^2>\blen\dgr$, and $L:=\jl(\agr-1,\dgr)$. Let $W:\cube{\ell}\times\cube{\kappa}\to\E$ be a weight, $W_\iota:=W(\iota,\cdot)$, $c\in\E$, and suppose every tuple of $\lst(\orc;\agr-1,\dgr)$, as a pair $(F,G)$ of halves, has $\inner{W_0}{F}+\inner{W_1}{G}\neq c$. Let $v_G,v_F,\tabx{0},\tabx{1}\in\E$ be arbitrary. Except with probability at most $\epsaff(\blen,\dgr,\agr)+2L/|\E|$ over uniform $(\afa,\afb)$, every $P\in\lst(\orc_{\afa,\afb};\agr,\dgr)$ has
+\begin{theorem}[MCA up to the Johnson bound; {\cite[Thm.~4.6]{BCHKS25}}]\label{thm:mca-johnson}
+Let $\RS[\E,\dom,\kdim]$ have block length $\blen = |\dom|$ and reduced rate $\rrate = (\kdim-1)/\blen$ (\cite{BCHKS25} parametrize by the degree bound $\kdim - 1$, not the dimension $\kdim$). Let $\rad \in (0, 1-\sqrt{\rrate})$, and set $\slack := 1 - \sqrt{\rrate} - \rad$ and $\mcapar := \max\{\lceil \tfrac{\sqrt{\rrate}}{\slack} \rceil, 3\}$ (denoted $m$ in~\cite{BCHKS25}). For every two-lane word $\orc$,
 \[
-\inner{\mle{W}(\afa,\cdot)}{P}\;\neq\;v_G+\afa(v_G+c)+\afa^2v_F+\afb\tabx{0}+\afa\afb(\tabx{0}+\tabx{1}).
+\Pr_{\fc \leftarrow \E}\!\left[\; \exists \aset \subseteq \dom,\ |\aset| \ge (1-\rad) \blen :\ \begin{array}{l} \orc_\fc \text{ agrees with the code on } \aset, \text{ and} \\ \orc \text{ does not agree with the interleaved code on } \aset \end{array} \right] \;\le\; \frac{\mcanum}{|\E|},
+\]
+where
+\[
+\mcanum \;=\; \frac{2(\mcapar + \tfrac12)^5 + 3(\mcapar + \tfrac12)\rad\rrate}{3\rrate^{3/2}} \cdot \blen \;+\; \frac{\mcapar + \tfrac12}{\sqrt{\rrate}} .
+\]
+\end{theorem}
+
+We write $\epsilon := \mcanum/|\E|$ for this MCA error at radius $\rad$. MCA is exactly what Lemma~\ref{lem:fold-list} needs: folding should not create \emph{new} nearby codewords.
+
+\begin{lemma}[Folding preserves lists]\label{lem:fold-list}
+Let $\RS[\E,\dom,\kdim]$ have rate $\rate$, let $\rad \in (0, 1-\rate)$, and let $\epsilon$ be an MCA error at radius $\rad$, i.e.\ a bound on the probability of Theorem~\ref{thm:mca-johnson} for every two-lane word. For every interleaved word $\orc \in \E^{\cube{\ell} \times \dom}$, $\ell \ge 1$:
+\[
+\Pr_{\fc \leftarrow \E}\Bigl[\, \lst_\rad(\orc_\fc) \neq \{ U_\fc : U \in \lst_\rad(\orc) \} \,\Bigr] \;\le\; \epsilon .
 \]
 \end{lemma}
 
-This follows the claim binding of \cite[Thm.~5.1]{CWYZ26} without its premix challenge, which a degree fixed for the whole level makes unnecessary; its claim residual is affine in the challenges, ours has degree two in $(\afa,\afb)$.
+The bound does not grow with $\ell$. This is a theorem of Jo~\cite[Thm.~4.4]{Jo26}: for a code linear over a field $\F$, and a fold whose two coefficients are functions of a seed drawn uniformly from a set of at most $|\F|$ elements, the MCA error of every interleaving of the code equals that of the code itself, at every radius. Both hold here, with $\F=\E$: $\RS[\E,\dom,\kdim]$ is $\E$-linear, and the seed is the fold challenge $\fc\in\E$. The theorem holds at every radius, hence in the list-decoding regime of Theorem~\ref{thm:mca-johnson}, and the event it bounds is the MCA event of that theorem, with one agreement set shared by the fold and by every lane. A lane-by-lane union bound would instead pay $2^{\ell-1}\epsilon$.
 
 \begin{proof}
-The list $\lst(\orc;\agr-1,\dgr)$ has at most $L$ members (Corollary~\ref{thm:johnson-interleaved}) and is fixed before the challenges. There are two bad events. $B_1$ is the event of Theorem~\ref{thm:mca-affine} for $\orc_0$ and $\orc_1$, of probability at most $\epsaff(\blen,\dgr,\agr)$. $B_2$ is that some pair $(F,G)$ of the list satisfies the new claim for $P_{F,G}:=G+(\afa+\afb X)F$. For a fixed pair, by the completeness argument, the true value $\inner{\mle{W}(\afa,\cdot)}{P_{F,G}}$ has the same form as the claimed one, with the pair's own values in place of $v_G,v_F,\tabx{0},\tabx{1}$ and $c^\ast:=\inner{W_0}{F}+\inner{W_1}{G}\neq c$ in place of $c$. The difference is a polynomial of degree at most $2$ in $(\afa,\afb)$. Its constant term and its coefficient of $\afa$ both vanish only if $c^\ast=c$, so it is nonzero and vanishes with probability at most $2/|\E|$ (Lemma~\ref{lem:sz}). A union bound over the list gives $\Pr[B_2]\le2L/|\E|$.
-
-Outside both events, let $P\in\lst(\orc_{\afa,\afb};\agr,\dgr)$. By Theorem~\ref{thm:mca-affine}, $P=G+(\afa+\afb X)F$ with $\deg G\le\dgr$, $\deg F\le\dgr-1$, and $G=\orc_1$, $F=\orc_0$ on all but one of its agreement points. So $(F,G)$ is in $\lst(\orc;\agr-1,\dgr)$ and $P=P_{F,G}$, which does not satisfy the new claim as $B_2$ failed.
+$\supseteq$ holds always: $U \in \lst_\rad(\orc)$ agreeing with $\orc$ on $\aset$ gives $U_\fc$ agreeing with $\orc_\fc$ on $\aset$. For $\subseteq$: read $\orc$ as the two-lane word $(\orc[(0,\cdot),\cdot], \orc[(1,\cdot),\cdot])$ over the $2^{\ell-1}$-fold interleaving of the code, whose fold at $\fc$ is $\orc_\fc$, and consider its MCA event with respect to that interleaved code. By \cite[Thm.~4.4]{Jo26}, that event has probability at most the MCA error of a two-lane word of $\RS[\E,\dom,\kdim]$, hence at most $\epsilon$. Suppose it does not occur, and let $V \in \lst_\rad(\orc_\fc)$ with common agreement set $\aset$, $|\aset| \ge (1-\rad)\blen$. Then $\orc_\fc$ agrees on $\aset$ with the interleaved codeword $V$, so (as the event failed) there is an interleaved codeword $W$ whose lanes $W[(\iota,u),\cdot]$ equal $\orc[(\iota,u),\cdot]$ on $\aset$ for every $\iota \in \{0,1\}$ and $u \in \cube{\ell-1}$; $W$ lies in $\lst_\rad(\orc)$. Finally $W_\fc[u,\cdot]$ agrees with $V[u,\cdot]$ on $\aset$, and $|\aset| \ge (1-\rad)\blen > \kdim$ while distinct codewords agree on fewer than $\kdim$ points, so $V = W_\fc$.
 \end{proof}
 
 \begin{lemma}[OOD separation]\label{lem:ood}
-Let $\orc$ be an interleaved word with $|\lst(\orc;\agr,\dgr)| \le L$, decoding to $\nv$-variable messages. For uniform $z \leftarrow \E^{\nv}$, $\Pr[\exists\, U, U' \in \lst(\orc;\agr,\dgr) : g_U\neq g_{U'},\ \mle{g_U}(z) = \mle{g_{U'}}(z)] \le \binom{L}{2}\, \nv / |\E|$.
+Let $\orc$ be an interleaved word with $|\lst_\rad(\orc)| \le L$, decoding to $\nv$-variable multilinears. Then $\Pr_{z \leftarrow \E^{\nv}}[\exists \text{ distinct } U, U' \in \lst_\rad(\orc) : \mle{g_U}(z) = \mle{g_{U'}}(z)] \le \binom{L}{2} \nv / |\E|$.
 \end{lemma}
 
 \begin{proof}
-The list decodes to at most $L$ messages, and distinct messages have distinct multilinear extensions. By Lemma~\ref{lem:sz} two of them agree at $z$ with probability at most $\nv/|\E|$; a union bound over the pairs concludes.
+Distinct interleaved codewords have distinct multilinear extensions; apply Lemma~\ref{lem:sz} to each difference and union bound.
 \end{proof}
 
 \subsubsection{Proof of the main theorem}\label{pcs:proof}
 
+At level $i$, abbreviate $\fc^{\le j} := (\fc_1, \dots, \fc_j)$ and $\fc^{<j} := \fc^{\le j-1}$; thus $\fc^{\le 0}$ is empty and $\orc^{(i)}_{\fc^{\le 0}} = \orc^{(i)}$. For $0 \le j \le \ell_i$, the \emph{round-$j$ claim} is the weighted claim
+\[
+\bigl(\, \mle{W}(\fc^{\le j}, \cdot),\; \rc{j} \,\bigr) \qquad \text{about multilinears } g : \cube{\nv_i - j} \to \E,
+\]
+where $W$, $\rc{0}$, and $\rc{j} = h_j(\fc_j)$ are read off the transcript as in Protocol~\ref{fig:protocol}; an interleaved codeword satisfies a claim if its decoded multilinear does. The round-$0$ claim is the batched claim, and the round-$\ell_i$ claim is the residual claim $(W', c')$.
+
+We now define the invariant required by Definition~\ref{def:rbr}, a condition on the partial transcripts of the opening. In one phrase: \emph{every codeword close to the current fold violates the current claim}. Precisely, the list below gives the condition just after each verifier message; a transcript ending with prover messages inherits the condition of its last verifier message. Every condition also includes one implicit disjunct, the \emph{escape clause}: \emph{``some verifier check has already failed''} (such transcripts are rejected no matter what follows).
+\begin{itemize}[itemsep=1pt]
+\item \emph{Before any message of the opening:} every $U \in \lst_{\rad_0}(\orc^{(0)})$ violates at least one of the $J_0$ input claims.
+\item \emph{After the message carrying the batching challenge $\lambda$ of level $i$, and after each of its fold challenges $\fc_j$:} every $U \in \lst_{\rad_i}(\orc^{(i)}_{\fc^{\le j}})$ violates the round-$j$ claim ($\lambda$ being the case $j = 0$).
+\item \emph{After the OOD challenge $z$ closing level $i$ ($i < \nlev-1$):} the round-$\ell_i$ instance above holds, and the multilinear extensions decoded from $\lst_{\rad_{i+1}}(\orc^{(i+1)})$ are pairwise distinct at $z$.
+\item \emph{After the final query message $\qset_{\nlev-1}$, and after each of the $\nv_\nlev$ rounds that follow (complete transcript):} $\ffinal$ violates the running claim. The terminal one $\mathbf{V}$ checks against $\mle{\ffinal}$ itself, so it rejects.
+\end{itemize}
+Conditions (i), (ii), (iv) of Definition~\ref{def:rbr} hold by inspection: on a false statement, the first item is exactly the failure of $\relopen$; a prover message changes nothing an instance depends on, except possibly failing a check, which only switches the escape clause on; and the last item is precisely ``some check failed'', so such a complete transcript is rejected. The separation clause of the OOD instance is there because the query message consumes it: it pins the new oracle's list to at most one candidate consistent with the prover's answer. It remains to bound the escape probabilities (iii); in the proof below we assume all checks so far pass, since otherwise the escape clause already holds.
+
 \begin{proof}[Proof of Theorem~\ref{thm:rbr}]
-A polynomial tuple $U$ \emph{satisfies} a claim $(W,c)$ if $\inner{W}{U}=c$. Since a claim only weighs the low part, whether $U$ satisfies it depends only on its message $g_U$. For a level $i$ and $0\le j\le\ell_i$, let $\orc^{(i,j)}$ be the level-$i$ oracle $\orc^{(i)}$ folded by the challenges of its first $j$ rounds (Definition~\ref{def:affine-fold}), so $\orc^{(i,0)}=\orc^{(i)}$ and $\orc^{(i,\ell_i)}=w^{(i)}$, and let
-\[
-\lst^{(i,j)}:=\lst\bigl(\orc^{(i,j)};\,\agr^{(i,j)},\,\dgr^{(i)}\bigr)
-\]
-be its list. It has at most $L_i$ members.
+\emph{Binding.} The list $\lst_{\rad_0}(\orc^{(0)})$ is fixed by the commitment, before $z_0$, so by Lemma~\ref{lem:ood} its decoded multilinear extensions are pairwise distinct at $z_0$ except with probability $\varepsilon^{\mathrm{ood}}_0$; then at most one member satisfies the OOD claim.
 
-\medskip\noindent\emph{The invariant.} At each point of the protocol, the invariant is that some check of $\mathbf{V}$ has already failed, or that the condition attached to the last verifier message holds:
+If the statement lies outside $\relopen$, then before any message of the opening every $U \in \lst_{\rad_0}(\orc^{(0)})$ violates at least one input claim, so the invariant holds. We follow the protocol and bound, for each verifier message, the probability that the invariant fails to carry over. Every list below consists of interleaved words of $\mathcal{C}_i$ within radius $\rad_i$, hence has size at most $L_i$ by Theorem~\ref{thm:johnson-interleaved}.
+
+\medskip\noindent\emph{Batching challenge $\lambda$.}
+Assume that every $U \in \lst_{\rad_i}(\orc^{(i)})$ violates at least one of the $J_i$ claims $(W_t, c_t)$, fixed before $\lambda$. Fix such a $U$. Its discrepancy against the batched claim is $\sum_{t} \lambda^{t - 1} d_t$ with $d_t := \inner{W_t}{g_U} - c_t$, a polynomial in $\lambda$ of degree less than $J_i$, nonzero because the $d_t$ are not all zero. By Lemma~\ref{lem:sz} it vanishes with probability at most $(J_i - 1)/|\E|$, so a union bound over the at most $L_i$ list members leaves every $U$ violating the round-$0$ claim except with probability $(J_i - 1) L_i / |\E|$.
+
+\medskip\noindent\emph{Fold challenge $\fc_j$.}
+Assume that every $U \in \lst := \lst_{\rad_i}(\orc^{(i)}_{\fc^{<j}})$ violates the round-$(j{-}1)$ claim. Since all checks so far pass, $h_j(0) + h_j(1) = \rc{j-1}$. For $U \in \lst$, let
+\[
+H_U(X) \;:=\; \sum_{x \in \cube{\nv_i - j}} \mle{W}(\fc^{<j}, X, x)\, \mle{g_U}(X, x)
+\]
+be the honest round polynomial for $U$; it has degree at most $2$, since $\mle{W}$ and $\mle{g_U}$ are multilinear. Summing over $X \in \{0, 1\}$ turns the multilinear evaluations back into values, so
+\[
+H_U(0) + H_U(1) \;=\; \bigl\langle\, \mle{W}(\fc^{<j}, \cdot),\; g_U \,\bigr\rangle \;\neq\; \rc{j-1} \;=\; h_j(0) + h_j(1),
+\]
+the inequality being the assumed violation; hence $h_j \neq H_U$ as polynomials. Two bad events over $\fc_j$:
 \begin{itemize}[itemsep=1pt]
-\item at the start of the opening: no $U\in\lst^{(0,0)}$ satisfies all input claims;
-\item after the batching challenge $\lambda_i$ ($j=0$) and after the fold challenge $(\afa_{i,j},\afb_{i,j})$:
-\[
-(\mathrm{I}_{i,j})\qquad\text{no } U\in\lst^{(i,j)} \text{ satisfies the running claim } (W^{(i,j)},\rc{i,j});
-\]
-\item after the OOD point $z_{i+1}$: $(\mathrm{I}_{i,\ell_i})$ holds, and distinct messages $g$ of $\lst^{(i+1,0)}$ have distinct values $\mle{g}(z_{i+1})$;
-\item after the final query message: $f^{(\nlev)}$ does not satisfy the running claim;
-\item after each tail round: the running sumcheck claim is false.
+\item $B_1$: $h_j(\fc_j) = H_U(\fc_j)$ for some $U \in \lst$. For each $U$, two distinct polynomials of degree at most $2$ agree on at most $2$ points, so $\Pr[B_1] \le 2 L_i / |\E|$.
+\item $B_2$: $\lst_{\rad_i}(\orc^{(i)}_{\fc^{\le j}}) \neq \{ U_{\fc_j} : U \in \lst \}$, i.e.\ folding does not map the old list onto the new one. Lemma~\ref{lem:fold-list}, applied to the $2^{\ell_i - j + 1}$-lane word $\orc^{(i)}_{\fc^{<j}}$, gives $\Pr[B_2] \le \epsilon_i$.
 \end{itemize}
-We check the four properties of Definition~\ref{def:rbr}. Property (i) is the definition of false input claims. For (ii), each condition only involves messages sent up to the last verifier message, so the prover's next message cannot break it. For (iv), at the end either a check has failed, or the last sumcheck claim is false; $\mathbf{V}$ holds $f^{(\nlev)}$ and checks that claim itself, so it rejects. It remains to prove (iii): each verifier message breaks the invariant with at most the probability of the theorem.
-
-\medskip\noindent\emph{Batching challenge $\lambda_i$.} Suppose no $U\in\lst^{(i,0)}$ satisfies all of $J$ claims $(W_k,c_k)$; at level $0$ this is the starting condition, with $J=J_0$. Fix such a $U$ and put $d_k:=\inner{W_k}{U}-c_k$. Then $U$ satisfies the batched claim only if $\sum_k\lambda_i^{k-1}d_k=0$. This is a nonzero polynomial in $\lambda_i$ of degree less than $J$, so by Lemma~\ref{lem:sz} it vanishes with probability at most $(J-1)/|\E|$. A union bound over the at most $L_i$ members gives $(\mathrm{I}_{i,0})$, except with probability $(J-1)L_i/|\E|$.
-
-\medskip\noindent\emph{Fold challenge $(\afa_{i,j},\afb_{i,j})$.} Since $\agr^{(i,j-1)}=\agr^{(i,j)}-1$, the condition $(\mathrm{I}_{i,j-1})$ is the hypothesis of Lemma~\ref{lem:fold-list} with $\orc=\orc^{(i,j-1)}$, $(W,c)=(W^{(i,j-1)},\rc{i,j-1})$, $\blen=\blen_i$, $\dgr=\dgr^{(i)}$ and $\agr=\agr^{(i,j)}$, whatever four values the prover sent. The lemma gives $(\mathrm{I}_{i,j})$, except with probability $\epsaff(\blen_i,\dgr^{(i)},\agr^{(i,j)})+2\jl(\agr^{(i,j)}-1,\dgr^{(i)})/|\E|$.
-
-\medskip\noindent\emph{OOD point $z_{i+1}$.} The list $\lst^{(i+1,0)}$ is fixed by the prover's commitment, which comes before $z_{i+1}$. By Lemma~\ref{lem:ood}, its distinct messages have distinct values at $z_{i+1}$, except with probability $\binom{L_{i+1}}{2}\nv_{i+1}/|\E|$. The condition $(\mathrm{I}_{i,\ell_i})$ does not involve $z_{i+1}$, so it still holds.
-
-\medskip\noindent\emph{Query message of level $i<\nlev-1$.} Before it, the prover has sent $\cood{i+1}$. By separation, at most one message $g^\ast$ of $\lst^{(i+1,0)}$ has $\mle{g^\ast}(z_{i+1})=\cood{i+1}$, and $g^\ast$ and the high part $\phigh^{(i)}$ are fixed before the queries. We first show that, except with probability $\bigl((\agr^{(i,\ell_i)}-1)/\blen_i\bigr)^{\nq_i}$, no $U\in\lst^{(i+1,0)}$ satisfies all $J_{i+1}$ claims of step 2(e).
-
-Take $U\in\lst^{(i+1,0)}$. If $g_U\neq g^\ast$, $U$ does not satisfy the OOD claim. Otherwise it is enough to show that $g^\ast$ does not satisfy some claim. Let
+If neither occurs, every $V \in \lst_{\rad_i}(\orc^{(i)}_{\fc^{\le j}})$ is $V = U_{\fc_j}$ for some $U \in \lst$, with $\mle{g_V} = \mle{g_U}(\fc_j, \cdot)$ by Fact~\ref{fact:fold-decode}, so
 \[
-P^\ast:=\mpoly_{g^\ast}+\Wn{\kappa_i}\sum_{s<\ell_i}\phigh^{(i)}_s\novel_s,
+\bigl\langle\, \mle{W}(\fc^{\le j}, \cdot),\; g_V \,\bigr\rangle
+\;=\; \sum_{x \in \cube{\nv_i - j}} \mle{W}(\fc^{<j}, \fc_j, x)\, \mle{g_U}(\fc_j, x)
+\;=\; H_U(\fc_j) \;\neq\; h_j(\fc_j) \;=\; \rc{j} ,
 \]
-the polynomial of degree at most $\dgr^{(i)}$ with low part $g^\ast$ and high part $\phigh^{(i)}$.
+using $\neg B_1$ for the inequality: every $V$ violates the round-$j$ claim. The total error is $2 L_i/|\E| + \epsilon_i$.
+
+\medskip\noindent\emph{The level interface.}
+After the last fold challenge of level $i < \nlev - 1$, we know: every codeword within $\rad_i$ of the single word $c := \orc^{(i)}_\fc \in \E^{\dom_i}$ violates the residual claim $(W', c')$. The prover now sends the new oracle $\orc^{(i+1)}$.
+
+\medskip\noindent\emph{OOD challenge $z$.}
+After $z$, two properties must hold: the one above, which does not involve $z$; and pairwise distinctness at $z$ of the multilinear extensions decoded from $\lst_{\rad_{i+1}}(\orc^{(i+1)})$, a list already determined by the prover's message. The latter fails with probability at most $\binom{L_{i+1}}{2} \nv_{i+1} / |\E|$ over $z$, by Lemma~\ref{lem:ood}.
+
+\medskip\noindent\emph{Query message $(\qset_i, \lambda)$.}
+Assume both properties of the previous step; the prover has since sent its answer $\cood$. The values $\mle{g_U}(z)$ are pairwise distinct across $\lst_{\rad_{i+1}}(\orc^{(i+1)})$, so at most one member $U^\ast$ can satisfy $\mle{g_{U^\ast}}(z) = \cood$: every other member violates the OOD claim $(\eq(z, \cdot),\, \cood)$, whatever $\qset_i$ is. If no such $U^\ast$ exists, we are done. Otherwise write $g^\ast := g_{U^\ast}$, a multilinear on $\cube{\nv_{i+1}}$, and distinguish two cases.
 \begin{itemize}[itemsep=1pt]
-\item If $P^\ast$ agrees with $w^{(i)}$ on at least $\agr^{(i,\ell_i)}$ points, then $P^\ast$ does not satisfy $(W^{(i,\ell_i)},\rc{i,\ell_i})$ by $(\mathrm{I}_{i,\ell_i})$. As this depends only on the low part, $g^\ast$ does not satisfy the residual claim.
-\item Otherwise $P^\ast$ and $w^{(i)}$ agree on fewer than $\agr^{(i,\ell_i)}$ points, and all $\nq_i$ independent queries land on such points with probability at most $\bigl((\agr^{(i,\ell_i)}-1)/\blen_i\bigr)^{\nq_i}$. If some query has $P^\ast(x_{i,q})\neq w^{(i)}(x_{i,q})$, subtract $\Wn{\kappa_i}(x_{i,q})\sum_{s<\ell_i}\phigh^{(i)}_s\novel_s(x_{i,q})$ from both sides: the left side becomes $\mpoly_{g^\ast}(x_{i,q})=\Enc_i(g^\ast)[x_{i,q}]$ and the right side becomes $c_{i,q}$. So $g^\ast$ does not satisfy the consistency claim $(W_{i,x_{i,q}},c_{i,q})$.
+\item \emph{$\Enc_i(g^\ast)$ agrees with $c$ on at least $(1 - \rad_i) \blen_i$ coordinates.} Then the codeword $\Enc_i(g^\ast)$ lies in $\lst_{\rad_i}(c)$, hence violates the residual claim by assumption: $\inner{W'}{g^\ast} \neq c'$, whatever $\qset_i$ is.
+\item \emph{Otherwise.} A uniform column $x \leftarrow \dom_i$ satisfies $\Enc_i(g^\ast)[x] = c[x]$ with probability less than $1 - \rad_i$, so all $\nq_i$ i.i.d.\ queries do so simultaneously with probability less than $(1 - \rad_i)^{\nq_i}$; and any disagreeing query $x_q$ makes $U^\ast$ violate the consistency claim $(W^{(i)}_{x_q},\, c_q)$, since $c_q = c[x_q]$.
 \end{itemize}
-The claims of step 2(e) are fixed by the queries, and $\lambda_{i+1}$ is uniform and independent of them. The batching argument then gives $(\mathrm{I}_{i+1,0})$, except with a further $(J_{i+1}-1)L_{i+1}/|\E|$.
+Except with probability $(1 - \rad_i)^{\nq_i}$, every member of $\lst_{\rad_{i+1}}(\orc^{(i+1)})$ thus violates at least one of the $J_{i+1}$ claims, which is exactly the assumption of the batching step at level $i + 1$. These claims are fixed by $\qset_i$, and $\lambda$ is independent of it, so batching costs a further $(J_{i+1} - 1)L_{i+1}/|\E|$.
 
-\medskip\noindent\emph{Final query message.} At the last level $i=\nlev-1$, the prover has sent $P^{(i,\ell_i)}$ itself, a polynomial of degree at most $\dgr^{(i)}$ with low part $f^{(\nlev)}$. The two cases above apply to $P^{(i,\ell_i)}$ in place of $P^\ast$. If $P^{(i,\ell_i)}$ agrees with $w^{(i)}$ on at least $\agr^{(i,\ell_i)}$ points, $f^{(\nlev)}$ does not satisfy the running claim $(W^{(i,\ell_i)},\rc{i,\ell_i})$. Otherwise, except with probability $\bigl((\agr^{(i,\ell_i)}-1)/\blen_i\bigr)^{\nq_i}$, some query has $P^{(i,\ell_i)}(x_{i,q})\neq w^{(i)}(x_{i,q})$, and the check of $\mathbf{V}$ fails.
-
-\medskip\noindent\emph{Tail round.} The tail is a sumcheck of degree two (Fact~\ref{fact:sumcheck}): if a round starts from a false claim, the claim after its challenge is false except with probability $2/|\E|$.
+\medskip\noindent\emph{Final level.}
+At level $\nlev - 1$ the fold challenges end as above: every codeword within $\rad_{\nlev-1}$ of $c := \orc^{(\nlev-1)}_\fc$ violates the residual claim. The prover sends $\ffinal$. If $\Enc_{\nlev-1}(\ffinal)$ agrees with $c$ on at least $(1 - \rad_{\nlev-1}) \blen_{\nlev-1}$ coordinates then $\Enc_{\nlev-1}(\ffinal) \in \lst_{\rad_{\nlev-1}}(c)$, so $\ffinal$ violates the residual claim; otherwise, except with probability $(1 - \rad_{\nlev-1})^{\nq_{\nlev-1}}$, some query disagrees and $\mathbf{V}$'s check fails. No union over a list is needed: $\ffinal$ is transmitted, not one of the codewords near an oracle. The $\nv_\nlev$ rounds that follow are a plain sumcheck (Fact~\ref{fact:sumcheck}) on a polynomial that $\mathbf{V}$ holds, so the terminal check against $\mle{\ffinal}$ fails.
 \end{proof}
 
 %=====================================================================
 \subsection{Optimizations}\label{sec:pcs-opt}
 %=====================================================================
 
-The committed $f$ is the stack of \S\ref{sec:stacking}: $\nstack$ elements of $\K$, then zeros up to $2^{\nv}$. Its row index is the stack's most significant $\ell_0$ coordinates, $f(u, x) := q(x, u)$ for $u \in \cube{\ell_0}$ and $x \in \cube{\nv - \ell_0}$, so row $u$ is the block of $2^{\nv - \ell_0}$ consecutive elements of $q$ at offset $\langle u \rangle 2^{\nv - \ell_0}$ (\S\ref{app:ntt}), the padding is whole rows, and only $\nrows=\lceil\nstack/2^{\nv-\ell_0}\rceil$ of the $2^{\ell_0}$ rows hold data. Claims on the stack, the commitment's OOD claim included, are taken in $q$'s variable order and rotated to $f$'s. At commitment:
+The committed $f$ is the stack of \S\ref{sec:stacking}: $\nstack$ field elements in $\K$, then zeros up to $2^{\nv}$. Let the lane index be the stack's most significant $\ell_0$ coordinates: $f(u, x) := q(x, u)$ for $u \in \cube{\ell_0}$ and $x \in \cube{\nv - \ell_0}$, \S\ref{app:ntt}. Lane $u$ is then the block of $2^{\nv - \ell_0}$ consecutive elements of $q$ at offset $\langle u \rangle 2^{\nv - \ell_0}$, the padding is whole lanes, and only $\nrows=\lceil\nstack/2^{\nv-\ell_0}\rceil$ of the $2^{\ell_0}$ lanes hold data. Claims on $q$, the OOD claim included, are rotated to $f$'s variable order. So we get the following optimizations at commitment:
 \begin{itemize}[itemsep=1pt,topsep=2pt]
-\item the encoder runs on the $\nrows$ data rows only, as encoding zeros gives zeros;
-\item a Merkle leaf hashes all $2^{\ell_0}$ values of its column, but in reverse order, padding zeros first: the prover hashes the whole $136$-byte blocks of zeros once, shared by every leaf, and continues each leaf from that sponge state, and the proof stores only the $\nrows$ data values (\S\ref{sec:e2e-merkle-pruning}).
+\item the FFT-encoder only runs on $\nrows$ lanes (and not the full $2^{\ell_0}$), since FFT-ing zeros gives zeros;
+\item a Merkle leaf only contains $\nrows$ elements of $\K$ (proof size optimization, \S\ref{sec:e2e-proof}), we keep the convention of hashing the full $2^{\ell_0}$ values for simplicity, but we hash them in reverse order, starting from the padding zeros;
+\item the prover can thus preprocess the sponge state after hashing the whole $136$-byte blocks of those zeros, and then hash the rest of each leaf starting from this state.
 \end{itemize}
-Both costs are thus proportional to $\nstack$, not to its next power of two. The padding inside the $\nstack$ elements, from instruction counts that are not powers of two, remains; the Jagged PCS \cite{jagged_pcs} would remove it.
+
+Conclusion: at commitment, both the FFT and the Merkle leaf hashing cost are proportional to $\nstack$ (not its next power of two). Unfortunately we still pay for the padding inside the $\nstack$ field elements, because some instruction counts are not powers of two. This could be prevented using the Jagged PCS \cite{jagged_pcs}.
+
+%=====================================================================
+\subsection{The Johnson bound}\label{app:johnson}
+%=====================================================================
+
+We prove Theorem~\ref{thm:johnson-interleaved} in its general form (arbitrary code). It applies with $\Sigma=\E^{2^\ell}$ and $\rrate$ for $\rate$: two distinct interleaved codewords differ in some lane, where they agree on at most $\kdim-1=\rrate\blen$ points.
+
+\begin{theorem}[Johnson bound, agreement form]\label{thm:johnson-general}
+Let $\mathcal{C} \subseteq \Sigma^\blen$ be a code, over any alphabet $\Sigma$, in which two distinct codewords agree on at most $\rate \blen$ coordinates, and let $\slack \in (0, 1 - \sqrt{\rate})$. Then every word $\mathbf{c} \in \Sigma^\blen$ has at most $\tfrac{1}{2\slack\sqrt{\rate}}$ codewords agreeing with it on at least $(\sqrt{\rate} + \slack)\, \blen$ coordinates.
+\end{theorem}
+
+\begin{proof}
+Let $U_1, \dots, U_L$ be distinct codewords, each agreeing with $\mathbf{c}$ on at least $(\sqrt{\rate}+\slack) \blen$ coordinates. For each $j$, fix a set $\aset_j$ of exactly $a := \lceil (\sqrt{\rate}+\slack) \blen \rceil$ coordinates on which $U_j$ agrees with $\mathbf{c}$, and write $\varphi := a/\blen$, so $\sqrt{\rate} + \slack \le \varphi \le 1$. For a coordinate $i$, let $d_i := |\{ j : i \in \aset_j \}|$; then $\sum_i d_i = L a = L \varphi \blen$.
+
+Wherever two codewords both agree with $\mathbf{c}$ they agree with each other, so $|\aset_j \cap \aset_{j'}| \le \rate \blen$ for $j \neq j'$, and counting ordered pairs,
+\[
+\sum_i d_i (d_i - 1) \;=\; \sum_{j \neq j'} |\aset_j \cap \aset_{j'}| \;\le\; L(L-1)\, \rate \blen .
+\]
+Cauchy-Schwarz on the vectors $(d_1, \dots, d_\blen)$ and $(1, \dots, 1)$ gives $\bigl(\sum_i d_i\bigr)^2 \le \blen \sum_i d_i^2$, i.e.\ $\sum_i d_i^2 \ge (L \varphi \blen)^2 / \blen = L^2 \varphi^2 \blen$; the left side above, which equals $\sum_i d_i^2 - \sum_i d_i$, is therefore at least $L^2 \varphi^2 \blen - L \varphi \blen$. Dividing by $L\blen$ and rearranging,
+\[
+L \varphi^2 - \varphi \;\le\; (L-1)\, \rate
+\qquad\Longleftrightarrow\qquad
+L\, (\varphi^2 - \rate) \;\le\; \varphi - \rate .
+\]
+Finally $\varphi^2 - \rate \ge (\sqrt{\rate}+\slack)^2 - \rate = 2\slack\sqrt{\rate} + \slack^2 > 2\slack\sqrt{\rate}$ while $\varphi - \rate \le 1$, so $L \le \tfrac{1}{2\slack\sqrt{\rate}}$.
+\end{proof}

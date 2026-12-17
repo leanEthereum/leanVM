@@ -68,16 +68,19 @@ fn visit(op: &mut LOp, f: &mut dyn FnMut(&mut Off, Role)) {
             b8,
             cap,
             c,
-            out_cells,
-            ..
+            x,
+            flags,
         } => {
-            for x in m {
-                f(x, Role::Use);
+            for o in m {
+                f(o, Role::Use);
             }
             f(tail, Role::Run(4));
             f(b8, Role::Use);
-            f(cap, Role::Run(4));
-            f(c, Role::OutRun(out_cells.cells() as u32));
+            f(cap, Role::Run(isa::CAP_CELLS as u32));
+            for slot in x {
+                f(slot, Role::Run(2));
+            }
+            f(c, Role::OutRun(flags.written() as u32));
         }
     }
 }
@@ -256,9 +259,12 @@ impl Refs {
     }
 }
 
-/// Every function but the ones whose frame layout an `addr()` fixes, then the jump tables' `KVal::At` targets
-/// moved with the instructions dropped.
+/// Every function but the ones whose frame layout an `addr()` fixes, which only store their loop tail's copies, then
+/// the jump tables' `KVal::At` targets moved with the instructions dropped.
 pub(crate) fn optimize(lowered: &mut [Lowered], tables: &mut JumpTables) {
+    for l in lowered.iter_mut().filter(|l| l.fixed) {
+        store_next_frame_copies(l, &vec![false; l.code.len()]);
+    }
     let mut at_targets: HashMap<String, Vec<u32>> = HashMap::new();
     for k in &tables.slots {
         if let KVal::At(n, i) = k {

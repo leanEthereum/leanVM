@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -22,11 +21,18 @@ internal static unsafe partial class Native
         public nuint Length;
     }
 
-#pragma warning disable CA2255 // The resolver must be registered before the first P/Invoke.
-    [ModuleInitializer]
-#pragma warning restore CA2255
-    internal static void RegisterResolver() =>
+    /// <summary>
+    /// Registers the <c>LEAN_PQ_NATIVE_PATH</c> resolver, then fails the first use of this class with a
+    /// library of another ABI revision: the marker must bind through the resolver, like every later call.
+    /// </summary>
+    static Native()
+    {
         NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, Resolve);
+        AbiMarker();
+    }
+
+    [LibraryImport(Library, EntryPoint = "lpq_abi_4")]
+    private static partial void AbiMarker();
 
     /// <summary>
     /// Loads <c>LEAN_PQ_NATIVE_PATH</c> when set; otherwise the runtime probes as usual, finding the
@@ -48,6 +54,12 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_buffer_free")]
     private static partial void BufferFree(byte* data, nuint length);
 
+    [LibraryImport(Library, EntryPoint = "lpq_set_low_memory")]
+    internal static partial void SetLowMemory(int on);
+
+    [LibraryImport(Library, EntryPoint = "lpq_warm_memory")]
+    internal static partial int WarmMemory(nuint bytes);
+
     [LibraryImport(Library, EntryPoint = "lpq_protocol_version")]
     internal static partial uint ProtocolVersion();
 
@@ -59,6 +71,9 @@ internal static unsafe partial class Native
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_from_bytes")]
     internal static partial int XmssFromBytes(byte* data, nuint length, out XmssKeyHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_from_seed_pruned")]
+    internal static partial int XmssFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out XmssKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_to_bytes")]
     internal static partial int XmssToBytes(XmssKeyHandle key, out Buffer output);
@@ -73,11 +88,8 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_public_key")]
     internal static partial int XmssPublicKey(XmssKeyHandle key, out Buffer output);
 
-    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_prepare")]
-    internal static partial int XmssPrepare(XmssKeyHandle key, uint leafIndex);
-
-    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_set_bottom_tree_cache_size")]
-    internal static partial int XmssSetBottomTreeCacheSize(XmssKeyHandle key, nuint size);
+    [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_leaf_indices")]
+    internal static partial int XmssLeafIndices(XmssKeyHandle key, out uint first, out uint last);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_sign")]
     internal static partial int XmssSign(XmssKeyHandle key, byte* message, nuint messageLength, uint leafIndex, out Buffer output);
@@ -141,7 +153,7 @@ internal static unsafe partial class Native
     internal static partial int VrfKeyFromSeed(byte* seed, nuint seedLength, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed_pruned")]
-    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint start, uint end, out VrfKeyHandle output);
+    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_cache_bytes")]
     internal static partial int VrfKeyFromCacheBytes(

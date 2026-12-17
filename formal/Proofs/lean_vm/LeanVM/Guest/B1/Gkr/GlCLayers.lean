@@ -1,0 +1,228 @@
+/-
+  LeanVM.Guest.B1.Gkr.GlCLayers
+
+  `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`, completely: given every layer
+  `j < 4n + r` (`gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`), they hold, with a node
+  predicate at every call that holds at every function but the layers.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Gkr.GlLayerS
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.RelQ
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
+
+/-!
+# The radix-four layers' dispatch, completely
+
+`gkr_layers__L{o}` runs its loop from `1` below `n_four = g^n` (four layers an iteration, each a
+call of `gkr_layer__L{p}_L{o}` at `x_j = x_m^4·g^p`) and dispatches on `rem_g = g^r` to
+`gkr_last_layers__L{r}_L{o}`, which calls the layers `4n .. 4n + r - 1`. Both chains of calls are
+one template (`glcChain`: `x_j` computed `g` times the previous one).
+
+* `GlLay`: layer `j`'s relation, what the caller supplies; `GlLayQ`, with `Q` at every call
+  (`Program.RelQ`).
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1 LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-- `gkr_layers__L{o}`. -/
+def glcLsN : ℕ → FnId
+  | 0 => fn_idx% «gkr_layers__L0»
+  | _ => fn_idx% «gkr_layers__L1»
+
+/-- `gkr_layers__L{o}`'s loop. -/
+def glcLsLN : ℕ → FnId
+  | 0 => fn_idx% «gkr_layers__L0_loop0»
+  | _ => fn_idx% «gkr_layers__L1_loop0»
+
+/-- `gkr_last_layers__L{r}_L{o}`. -/
+def glcLastN : ℕ → ℕ → FnId
+  | 0, 0 => fn_idx% «gkr_last_layers__L0_L0»
+  | 0, _ => fn_idx% «gkr_last_layers__L0_L1»
+  | 1, 0 => fn_idx% «gkr_last_layers__L1_L0»
+  | 1, _ => fn_idx% «gkr_last_layers__L1_L1»
+  | 2, 0 => fn_idx% «gkr_last_layers__L2_L0»
+  | 2, _ => fn_idx% «gkr_last_layers__L2_L1»
+  | _, 0 => fn_idx% «gkr_last_layers__L3_L0»
+  | _, _ => fn_idx% «gkr_last_layers__L3_L1»
+
+/-! ## The chain of layer calls -/
+
+/-- Where call `p`'s `x_j` is: the first's given, the others' computed. -/
+def glcXj (x0 c0 p : ℕ) : ℕ := if p = 0 then x0 else c0 + 2 * p - 1
+
+/-- Call `p`: `x_j` as `g` times the previous one, then `gkr_layer__L{p}_L{o}`. -/
+def glcStep (o : ℕ) (hd : List V) (x0 c0 p : ℕ) : List Stmt :=
+  (if p = 0 then [] else [.atom (.const (.n (c0 + 2 * p - 2)) (word 2 0)),
+      .atom (.mul (.n (c0 + 2 * p - 1)) (.n (glcXj x0 c0 (p - 1))) (.n (c0 + 2 * p - 2)))]) ⧺
+  [.call (glLayerName p o) (hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6]) []]
+
+/-- Calls `0 .. r - 1`. -/
+def glcChain (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List Stmt :=
+  ((List.range r).map (glcStep o hd x0 c0)).flatten
+
+/-- `gkr_layers__L{o}`'s loop's body. -/
+def glcLsLBody (o : ℕ) : List Stmt :=
+  [.atom (.mul (.n (valf% «gkr_layers» «_loop0» "x4~0")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "x_m"))), .atom (.mul (.n (valf% «gkr_layers» «_loop0» "x4")) (.n (valf% «gkr_layers» «_loop0» "x4~0")) (.n (valf% «gkr_layers» «_loop0» "x4~0")))] ⧺
+  glcChain o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 8 9 4 ⧺
+  [.atom (.const (.n (valf% «gkr_layers» «_loop0» "s6#0")) (word 2 0)), .atom (.mul (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#0"))),
+    .atom (.add (.n (valf% «gkr_layers» «_loop0» "s6#2")) (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "bound"))), .atom (.const (.n (valf% «gkr_layers» «_loop0» "s6#3")) (word 2 0)),
+    .atom (.mul (.n (valf% «gkr_layers» «_loop0» "s6#4")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#3"))),
+    .callIf (.n (valf% «gkr_layers» «_loop0» "s6#2")) (glcLsLN o) [.n (valf% «gkr_layers» «_loop0» "s6#4"), .n (valf% «gkr_layers» «_loop0» "bound"), .n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "start_g"), .n (valf% «gkr_layers» «_loop0» "stream")],
+    .ret []]
+
+/-- `gkr_last_layers__L{r}_L{o}`'s body. -/
+def glcLastBody (r o : ℕ) : List Stmt :=
+  glcChain o [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four")] 4 7 r ⧺
+  [.atom (.const (.n (7 + 2 * (r - 1))) (word 0 0)), .ret [.n (7 + 2 * (r - 1))]]
+
+/-- `gkr_layers__L{o}`'s body. -/
+def glcLsBody (o : ℕ) : List Stmt :=
+  [.atom (.const (.n (valf% «gkr_layers» "s0#0")) (word 1 0)), .atom (.add (.n (valf% «gkr_layers» "s0#1")) (.n (valf% «gkr_layers» "s0#0")) (.n (valf% «gkr_layers» "n_four"))),
+    .atom (.const (.n (valf% «gkr_layers» "s0#2")) (word 1 0)),
+    .callIf (.n (valf% «gkr_layers» "s0#1")) (glcLsLN o) [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")],
+    .atom (.mul (.n (valf% «gkr_layers» "m4~0")) (.n (valf% «gkr_layers» "n_four")) (.n (valf% «gkr_layers» "n_four"))), .atom (.mul (.n (valf% «gkr_layers» "m4")) (.n (valf% «gkr_layers» "m4~0")) (.n (valf% «gkr_layers» "m4~0"))),
+    .dispatch (.n (valf% «gkr_layers» "rem_g")) [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o]
+      [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")] [.n (valf% «gkr_layers» "done")],
+    .atom (.const (.n (valf% «gkr_layers» "s3#0")) (word 0 0)), .ret [.n (valf% «gkr_layers» "s3#0")]]
+
+def glcPar7 : List V := (List.range 7).map V.n
+
+noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool := fnIs coreProgram f glcPar7 b
+
+theorem glcFnCheck_sound {f : FnId} {b : List Stmt} (h : glcFnCheck f b = true) :
+    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar7 ∧ fn.body = b := fnIs_sound h
+
+/-- `glcLsN`'s index. -/
+def glcLsIdx : ℕ → ℕ
+  | 0 => idx% «gkr_layers__L0»
+  | _ => idx% «gkr_layers__L1»
+
+/-- `glcLsLN`'s index. -/
+def glcLsLIdx : ℕ → ℕ
+  | 0 => idx% «gkr_layers__L0_loop0»
+  | _ => idx% «gkr_layers__L1_loop0»
+
+/-- `glcLastN`'s index. -/
+def glcLastIdx : ℕ → ℕ → ℕ
+  | 0, 0 => idx% «gkr_last_layers__L0_L0»
+  | 0, _ => idx% «gkr_last_layers__L0_L1»
+  | 1, 0 => idx% «gkr_last_layers__L1_L0»
+  | 1, _ => idx% «gkr_last_layers__L1_L1»
+  | 2, 0 => idx% «gkr_last_layers__L2_L0»
+  | 2, _ => idx% «gkr_last_layers__L2_L1»
+  | _, 0 => idx% «gkr_last_layers__L3_L0»
+  | _, _ => idx% «gkr_last_layers__L3_L1»
+
+/-- `glcFnCheck` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
+noncomputable def glcFnCheckAt (j : ℕ) (f : FnId) (b : List Stmt) : Bool :=
+  match coreProgram[j]? with
+  | some fn => fn.id == f && decide (fn.params = glcPar7) && stmtsEqb fn.body b
+  | none => false
+
+theorem glcFnCheck_of_at {j : ℕ} {f : FnId} {b : List Stmt} (h : glcFnCheckAt j f b = true) :
+    glcFnCheck f b = true := by
+  unfold glcFnCheckAt at h
+  split at h
+  · rename_i fn hj
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    rw [glcFnCheck, fnIs, coreProgram_find?_at hj h.1.1]
+    simp only [h.1.2, h.2, Bool.and_self]
+  · exact absurd h (by simp)
+
+private theorem glc_layers_checkAt : ∀ o < 2, glcFnCheckAt (glcLsIdx o) (glcLsN o) (glcLsBody o) = true ∧
+    glcFnCheckAt (glcLsLIdx o) (glcLsLN o) (glcLsLBody o) = true ∧
+    ∀ r < 4, glcFnCheckAt (glcLastIdx r o) (glcLastN r o) (glcLastBody r o) = true := by decide +kernel
+
+theorem glc_layers_check : ∀ o < 2, glcFnCheck (glcLsN o) (glcLsBody o) = true ∧
+    glcFnCheck (glcLsLN o) (glcLsLBody o) = true ∧
+    ∀ r < 4, glcFnCheck (glcLastN r o) (glcLastBody r o) = true := fun o ho ↦
+  have h := glc_layers_checkAt o ho
+  ⟨glcFnCheck_of_at h.1, glcFnCheck_of_at h.2.1, fun r hr ↦ glcFnCheck_of_at (h.2.2 r hr)⟩
+
+/-! ## Holding -/
+
+section Sem
+
+variable {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
+
+theorem holds_glcChain {o : ℕ} {hd : List V} {x0 : ℕ} {X : E} (hX : σ (.n x0) = X)
+    {c0 : ℕ} :
+    ∀ (r : ℕ) {next : Prop},
+      (∀ p, 1 ≤ p → p < r → σ (.n (c0 + 2 * p - 2)) = gen ∧ σ (.n (c0 + 2 * p - 1)) = X * gen ^ p) →
+      (∀ p < r, C (glLayerName p o) (hd.map σ ++ [X * gen ^ p, σ (.n 5), σ (.n 6)])
+        []) → next → Stmt.HoldsList C rd σ (glcChain o hd x0 c0 r) next kret
+  | 0, _, _, _, hn => hn
+  | r + 1, next, hc, hcall, hn => by
+    have hxj : ∀ p < r + 1, σ (.n (glcXj x0 c0 p)) = X * gen ^ p := by
+      intro p hp
+      unfold glcXj
+      split
+      · rename_i h; subst h; rw [hX, pow_zero, mul_one]
+      · exact (hc p (by omega) hp).2
+    rw [glcChain, List.range_succ, List.map_append, List.flatten_append, holdsList_append]
+    refine holds_glcChain hX r (fun p h1 hp ↦ hc p h1 (by omega)) (fun p hp ↦ hcall p (by omega)) ?_
+    simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil,
+      glcStep]
+    rw [holdsList_append]
+    have hcl : Stmt.HoldsList C rd σ [.call (glLayerName r o) (hd ++ [.n (glcXj x0 c0 r), .n 5, .n 6])
+        []] next kret := by
+      simp only [Stmt.HoldsList, Stmt.Holds, List.map_append, List.map_cons, List.map_nil, hxj r (by omega)]
+      exact ⟨hcall r (by omega), hn⟩
+    split
+    · exact hcl
+    · rename_i h0
+      obtain ⟨h1, h2⟩ := hc r (by omega) (by omega)
+      have hp := hxj (r - 1) (by omega)
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+      refine ⟨by rw [h1, word_gen], ?_, hcl⟩
+      rw [h2, hp, h1, mul_assoc, ← pow_succ, Nat.sub_add_cancel (by omega)]
+
+end Sem
+
+/-- **Layer `j`'s relation**: `gkr_layer__L{j % 4}_L{o}` at `x_m = g^(j/4)`, `x_j = g^j`. -/
+def GlLay (rd : Reader) (o : ℕ) (layers rounds pts start stream : E) (j : ℕ) : Prop :=
+  coreProgram.Rel rd (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start,
+    stream] []
+
+/-- **Layer `j`'s relation, `Q` at every call.** -/
+def GlLayQ (rd : Reader) (Q : FnId → Val → Prop) (o : ℕ) (layers rounds pts start stream : E)
+    (j : ℕ) : Prop :=
+  coreProgram.RelQ rd Q (glLayerName (j % 4) o) [layers, rounds, pts, gen ^ (j / 4), gen ^ j, start,
+    stream] []
+
+/-- **`Q` holds at every function but the radix-four layers**, of every valuation. -/
+def GlcQ (Q : FnId → Val → Prop) : Prop := ∀ g σ, (∀ p < 4, ∀ o < 2, g ≠ glLayerName p o) → Q g σ
+
+/-- The dispatch, its loop and its last layers are no radix-four layer. -/
+theorem glc_not_layer : ∀ o < 2, (∀ p < 4, ∀ o' < 2, glcLsN o ≠ glLayerName p o') ∧
+    (∀ p < 4, ∀ o' < 2, glcLsLN o ≠ glLayerName p o') ∧
+    ∀ r < 4, ∀ p < 4, ∀ o' < 2, glcLastN r o ≠ glLayerName p o' := by
+  decide
+
+theorem glc_pow4 (m : ℕ) : gen ^ m * gen ^ m * (gen ^ m * gen ^ m) = gen ^ (4 * m) := by ring
+
+variable {Q : FnId → Val → Prop}
+
+theorem glc_isInK_one : IsInK (1 : E) := by simpa using gen_pow_isInK 0
+
+end
+end LeanVM.Guest.B1.Tables

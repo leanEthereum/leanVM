@@ -6,9 +6,9 @@
 //! range-check trick, transported to g-powers; the only nondeterminism is the
 //! end-of-run resolution of the two touched cells.
 
-use crate::common::compile;
+use crate::common::{compile, prove_and_verify};
 use lean_vm_core::cpu::{execute, prove, verify};
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use zkdsl_compiler::parse;
 
 use crate::common::mix;
@@ -33,12 +33,10 @@ def main():
     p[GEN] = x
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
-    let want = [F128::from(g_pow(12)), F128::from(g_pow(5))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    let want = [F192::from(g_pow(12)), F192::from(g_pow(5))];
+    prove_and_verify(src, &[], want);
     // 2 DEREFs per range check (4 checks) + 2 publishing stores.
     assert_eq!(mix(src, want)[3], 10, "DEREF count");
-    verify(&program, &want, &proof).expect("range-checked program verifies");
 }
 
 /// A check whose two touched cells (`m[300]` and the complement's `m[99]`) are
@@ -55,10 +53,8 @@ def main():
     p[GEN] = x
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
-    let want = [F128::from(g_pow(300)), F128::from(g_pow(300))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("unwritten touches verify");
+    let want = [F192::from(g_pow(300)), F192::from(g_pow(300))];
+    prove_and_verify(src, &[], want);
 }
 
 /// The complement read sizes the memory: with `x = g^0`, a bound `k` touches `g^{k-1}`,
@@ -72,7 +68,7 @@ fn range_check_complement_sizes_the_memory() {
             "def main():\n    x = GEN ** 0\n    assert log x < {k}\n    p = 1\n    p[1] = x\n    p[GEN] = x\n    return\n"
         );
         let program = compile(&parse(&src).expect("parse"));
-        let want = [F128::from(g_pow(0)); 2];
+        let want = [F192::from(g_pow(0)); 2];
         let (proof, stats) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
         assert_eq!(stats.memory_used.next_power_of_two().ilog2(), log_mem, "bound {k}");
         verify(&program, &want, &proof).unwrap_or_else(|e| panic!("bound {k}: {e:?}"));
@@ -94,12 +90,10 @@ def main():
     p[GEN] = 7
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
-    let want = [F128::from(F64(5)), F128::from(F64(7))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    let want = [F192::from(F64(5)), F192::from(F64(7))];
+    prove_and_verify(src, &[], want);
     // 6 iterations × 2 range-check DEREFs, plus call/publish plumbing.
     assert!(mix(src, want)[3] >= 12, "at least the 12 range-check DEREFs");
-    verify(&program, &want, &proof).expect("loop range checks verify");
 }
 
 /// Bound 0 names the empty set: rejected at compile time.
@@ -116,7 +110,7 @@ fn range_check_empty_bound_rejected() {
 fn range_check_bound_past_the_prover_is_an_error() {
     let src = "def main():\n    x = GEN ** 5\n    assert log x < 268435472\n    return\n";
     let program = compile(&parse(src).expect("parse"));
-    match execute(&program, &[], [F128::ZERO; 2]) {
+    match execute(&program, &[], [F192::ZERO; 2]) {
         Err(err) => assert!(
             matches!(err.fault, lean_vm_core::cpu::Fault::WildPointer { .. }),
             "{err}"
@@ -143,8 +137,8 @@ def main():
     return
 ";
     let program = compile(&parse(src).expect("parse"));
-    let witness = [("n".to_string(), vec![vec![F128::from(g_pow(5000))]])];
-    let want = [F128::from(g_pow(3)); 2];
+    let witness = [("n".to_string(), vec![vec![F192::from(g_pow(5000))]])];
+    let want = [F192::from(g_pow(3)); 2];
     let (proof, stats) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     assert_eq!(stats.memory_used.next_power_of_two().ilog2(), 13);
     verify(&program, &want, &proof).expect("hinted g-power range checks verify");
@@ -188,11 +182,9 @@ def main():
     p[GEN] = n
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
-    let witness = [("n".to_string(), vec![vec![F128::from(g_pow(6))]])];
-    let want = [F128::from(g_pow(5)), F128::from(g_pow(6))];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("runtime-bound range check verifies");
+    let witness = [("n".to_string(), vec![vec![F192::from(g_pow(6))]])];
+    let want = [F192::from(g_pow(5)), F192::from(g_pow(6))];
+    prove_and_verify(src, &witness, want);
 }
 
 /// A bound that folds at parse time but is not a power of `GEN` stays a parse

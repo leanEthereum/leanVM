@@ -1,5 +1,5 @@
 //! A run's reservations in the order of the proof's memory model
-//! (`formal/lean_vm/LeanVM/Guest/Memory/Alloc.lean`): each call instance's frame, then its
+//! (`formal/Proofs/lean_vm/LeanVM/Guest/Memory/Alloc.lean`): each call instance's frame, then its
 //! `HeapBuf`s in the order it allocates them, then its callees' subtrees. The interpreter
 //! reserves in execution order, so a `HeapBuf` some run allocates after a call would land past
 //! that callee's subtree. Here its hint moves to just before the function's first call, which
@@ -268,8 +268,8 @@ fn hint_writes(h: &Hint) -> Vec<Off> {
 /// reads, which both executors require written (an unwritten read fails in the Lean executor, and
 /// in the Rust one is a read of zero that writes it). A `MUL` back-solves at most one operand, so its
 /// three cells are written. A `DEREF` of mode `Cell` writes its frame cell only if its other side is
-/// written, and a slot's destination is not counted for the same reason. A `JUMP`'s cells are not
-/// counted, conservatively.
+/// written, and a slot's destination is not counted for the same reason. A `JUMP`'s cells and a `KECCAK`'s reads
+/// are not counted, conservatively.
 fn touched(op: &LOp) -> Vec<Off> {
     match *op {
         LOp::Set { o, .. } => vec![o],
@@ -280,6 +280,6 @@ fn touched(op: &LOp) -> Vec<Off> {
         LOp::Deref { o1, .. } => vec![o1],
         LOp::Jump { .. } => Vec::new(),
         LOp::Slot { x, .. } => vec![x],
-        LOp::Keccak { .. } => Vec::new(),
+        LOp::Keccak { c, flags, .. } => keccak_written(c, &flags),
     }
 }

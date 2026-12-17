@@ -3,7 +3,7 @@
 use super::placeholders::placeholder_map;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::{CompiledProgram, Program};
-use primitives::field::F128;
+use primitives::field::F192;
 use std::sync::OnceLock;
 use zkdsl_compiler::{compile, parse_with_replacements};
 
@@ -36,7 +36,7 @@ pub fn unified_guest() -> &'static Program {
 }
 
 /// The guest's Fiat-Shamir IV as the two words a statement carries it in.
-pub(super) fn fs_seed() -> [F128; 2] {
+pub(super) fn fiat_shamir_iv_scalars() -> [F192; 2] {
     hash_to_scalars(&unified_guest().bytecode().fiat_shamir_iv())
 }
 

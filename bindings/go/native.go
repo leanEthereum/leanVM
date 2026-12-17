@@ -2,6 +2,22 @@
 
 // Package leanpq provides Go bindings for leanXMSS and leanSPHINCS signatures, their recursive
 // aggregation, and the consensus VRF.
+//
+// On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
+// proved in Lean, and the final link must keep them as they are. cgo does not allow
+// -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go install that links
+// this package:
+//
+//	CGO_LDFLAGS=-Wl,--no-relax go build ./...
+//
+// or pass it to the external linker:
+//
+//	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+//
+// Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
+// hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
+// (check-linked-elf-arm on arm64), built in formal/Proofs/lean_sig_asm:
+// https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 
 // #cgo CFLAGS: -I${SRCDIR}/internal/native/include
@@ -28,33 +44,40 @@ const (
 	nativeErrorFormat = "leanpq: native operation failed with status %d"
 )
 
-// XmssSignature is an encoded leanXMSS signature.
-type XmssSignature [2404]byte
+func init() {
+	// The ABI revision marker: a library of another revision fails to link here.
+	C.lpq_abi_4()
+}
+
+// XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
+// made at, little-endian.
+type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
-type SphincsSignature [7740]byte
+type SphincsSignature [6772]byte
 
-// VrfProof is a VRF proof: the secret of a slot, then its leaf's 31 siblings, bottom-up.
-type VrfProof [1024]byte
+// VrfProof is a VRF proof: the 40-byte secret of a slot, then its leaf's 32 40-byte siblings,
+// bottom-up.
+type VrfProof [1320]byte
 
 // XmssSignedMessage is a leanXMSS signature over Message by PublicKey, as input to aggregation.
 type XmssSignedMessage struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [40]byte
+	Message   [40]byte
 	Signature XmssSignature
 }
 
 // SphincsSignedMessage is a leanSPHINCS signature over Message by PublicKey, as input to aggregation.
 type SphincsSignedMessage struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [40]byte
+	Message   [40]byte
 	Signature SphincsSignature
 }
 
 // Claim states that PublicKey signed Message.
 type Claim struct {
-	PublicKey [32]byte
-	Message   [32]byte
+	PublicKey [40]byte
+	Message   [40]byte
 }
 
 // XmssSecretKey owns a stateful leanXMSS secret key in the native bridge. Never sign two different
@@ -63,8 +86,9 @@ type XmssSecretKey struct {
 	state *owned[*C.lpq_xmss_secret_key]
 }
 
-// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge. Call Close when
-// finished.
+// SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge: it signs at most
+// 130,687 messages. Building a key hashes the first 2^10 one-time keys of the top tree, about 629
+// thousand Keccak permutations, and the key keeps them for signing. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }
@@ -128,12 +152,33 @@ func Setup(threads int) error {
 	return call(func() C.int32_t { return C.lpq_setup(C.size_t(threads)) })
 }
 
+// SetLowMemory, when on, lowers peak memory and slows proving. Off by default.
+func SetLowMemory(on bool) {
+	v := C.int32_t(0)
+	if on {
+		v = 1
+	}
+	C.lpq_set_low_memory(v)
+}
+
+// WarmMemory prepares bytes of memory so that the next aggregation runs faster. The memory stays
+// until 12 seconds after that aggregation ends. Call Setup first to choose the thread count. It
+// does nothing on Windows.
+func WarmMemory(bytes int) error {
+	if bytes < 0 {
+		return errors.New("leanpq: bytes must not be negative")
+	}
+	return call(func() C.int32_t { return C.lpq_warm_memory(C.size_t(bytes)) })
+}
+
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
 func ProtocolVersion() uint32 {
 	return uint32(C.lpq_protocol_version())
 }
 
-// GenerateXmssSecretKey creates a random leanXMSS key.
+// GenerateXmssSecretKey creates a random leanXMSS key. It hashes all 2^32 one-time keys, about
+// 266 * 2^32 Keccak permutations: keep the key's cache (CacheBytes) to load it with
+// XmssSecretKeyFromCacheBytes.
 func GenerateXmssSecretKey() (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t { return C.lpq_xmss_secret_key_generate(&handle) }); err != nil {
@@ -142,12 +187,28 @@ func GenerateXmssSecretKey() (*XmssSecretKey, error) {
 	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
-// XmssSecretKeyFromSeed deterministically creates a leanXMSS key from seed.
+// XmssSecretKeyFromSeed deterministically creates a leanXMSS key from seed, as slowly as
+// GenerateXmssSecretKey.
 func XmssSecretKeyFromSeed(seed [32]byte) (*XmssSecretKey, error) {
 	return XmssSecretKeyFromBytes(seed[:])
 }
 
-// XmssSecretKeyFromBytes restores a leanXMSS key from the bytes returned by Bytes.
+// XmssSecretKeyFromSeedPruned builds a key over the leaf indices first to last only, both included,
+// for testnets and custom setups: its public key is not the specification's, so keep the range with
+// the seed. It fails if first > last.
+func XmssSecretKeyFromSeedPruned(seed [32]byte, first, last uint32) (*XmssSecretKey, error) {
+	var handle *C.lpq_xmss_secret_key
+	if err := call(func() C.int32_t {
+		return C.lpq_xmss_secret_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
+	}); err != nil {
+		return nil, err
+	}
+	return &XmssSecretKey{state: newOwned(handle)}, nil
+}
+
+// XmssSecretKeyFromBytes builds the specification's leanXMSS key from its 32-byte seed, which is all
+// Bytes returns, as slowly as GenerateXmssSecretKey. A pruned key is restored by
+// XmssSecretKeyFromSeedPruned with its range, or from its cache.
 func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
@@ -158,9 +219,9 @@ func XmssSecretKeyFromBytes(bytes []byte) (*XmssSecretKey, error) {
 	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
-// XmssSecretKeyFromCacheBytes loads a leanXMSS key from its seed, its public key and the bytes
+// XmssSecretKeyFromCacheBytes loads a leanXMSS key, pruned or not, from its seed, its public key and the bytes
 // returned by CacheBytes, building no tree. The cache is checked against the public key.
-func XmssSecretKeyFromCacheBytes(seed, publicKey [32]byte, cache []byte) (*XmssSecretKey, error) {
+func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [40]byte, cache []byte) (*XmssSecretKey, error) {
 	var handle *C.lpq_xmss_secret_key
 	if err := call(func() C.int32_t {
 		return C.lpq_xmss_secret_key_from_cache_bytes(
@@ -177,7 +238,7 @@ func XmssSecretKeyFromCacheBytes(seed, publicKey [32]byte, cache []byte) (*XmssS
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *XmssSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -187,9 +248,10 @@ func (key *XmssSecretKey) Bytes() ([]byte, error) {
 	})
 }
 
-// CacheBytes returns the trees the key holds, without any secret.
+// CacheBytes returns the key's cache, without any secret: its range, then the lowest level of its
+// tree it stores (80 MiB for the specification's key).
 func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -199,10 +261,10 @@ func (key *XmssSecretKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 32-byte public key.
-func (key *XmssSecretKey) PublicKey() ([32]byte, error) {
-	var publicKey [32]byte
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+// PublicKey returns the key's 40-byte public key.
+func (key *XmssSecretKey) PublicKey() ([40]byte, error) {
+	var publicKey [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -213,37 +275,24 @@ func (key *XmssSecretKey) PublicKey() ([32]byte, error) {
 	return publicKey, err
 }
 
-// Prepare precomputes key material for signing at leafIndex.
-func (key *XmssSecretKey) Prepare(leafIndex uint32) error {
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+// LeafIndices returns the first and the last leaf index the key signs at: every one unless pruned.
+func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
+	handle, release, err := key.acquire()
 	if err != nil {
-		return err
+		return 0, 0, err
 	}
 	defer release()
-	return call(func() C.int32_t {
-		return C.lpq_xmss_secret_key_prepare(handle, C.uint32_t(leafIndex))
+	var cFirst, cLast C.uint32_t
+	err = call(func() C.int32_t {
+		return C.lpq_xmss_secret_key_leaf_indices(handle, &cFirst, &cLast)
 	})
+	return uint32(cFirst), uint32(cLast), err
 }
 
-// SetBottomTreeCacheSize sets how many recently used bottom trees the key caches, 8 by default.
-func (key *XmssSecretKey) SetBottomTreeCacheSize(size int) error {
-	if size < 0 {
-		return errors.New("leanpq: size must not be negative")
-	}
-	handle, release, err := key.state.acquire("leanXMSS secret key")
-	if err != nil {
-		return err
-	}
-	defer release()
-	return call(func() C.int32_t {
-		return C.lpq_xmss_secret_key_set_bottom_tree_cache_size(handle, C.size_t(size))
-	})
-}
-
-// Sign signs message at leafIndex.
-func (key *XmssSecretKey) Sign(message [32]byte, leafIndex uint32) (XmssSignature, error) {
+// Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.
+func (key *XmssSecretKey) Sign(message [40]byte, leafIndex uint32) (XmssSignature, error) {
 	var signature XmssSignature
-	handle, release, err := key.state.acquire("leanXMSS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -262,8 +311,15 @@ func (key *XmssSecretKey) Close() {
 	C.lpq_xmss_secret_key_destroy(key.state.take())
 }
 
+func (key *XmssSecretKey) acquire() (*C.lpq_xmss_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanXMSS secret key is nil")
+	}
+	return key.state.acquire("leanXMSS secret key")
+}
+
 // XmssVerify returns nil when signature is a valid leanXMSS signature over message by publicKey.
-func XmssVerify(publicKey, message [32]byte, signature XmssSignature) error {
+func XmssVerify(publicKey [40]byte, message [40]byte, signature XmssSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_xmss_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -306,7 +362,7 @@ func SphincsSecretKeyFromBytes(bytes []byte) (*SphincsSecretKey, error) {
 
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *SphincsSecretKey) Bytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -316,10 +372,10 @@ func (key *SphincsSecretKey) Bytes() ([]byte, error) {
 	})
 }
 
-// PublicKey returns the key's 32-byte public key.
-func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
-	var publicKey [32]byte
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+// PublicKey returns the key's 40-byte public key.
+func (key *SphincsSecretKey) PublicKey() ([40]byte, error) {
+	var publicKey [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return publicKey, err
 	}
@@ -331,9 +387,9 @@ func (key *SphincsSecretKey) PublicKey() ([32]byte, error) {
 }
 
 // Sign signs message.
-func (key *SphincsSecretKey) Sign(message [32]byte) (SphincsSignature, error) {
+func (key *SphincsSecretKey) Sign(message [40]byte) (SphincsSignature, error) {
 	var signature SphincsSignature
-	handle, release, err := key.state.acquire("leanSPHINCS secret key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return signature, err
 	}
@@ -352,9 +408,16 @@ func (key *SphincsSecretKey) Close() {
 	C.lpq_sphincs_secret_key_destroy(key.state.take())
 }
 
+func (key *SphincsSecretKey) acquire() (*C.lpq_sphincs_secret_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: leanSPHINCS secret key is nil")
+	}
+	return key.state.acquire("leanSPHINCS secret key")
+}
+
 // SphincsVerify returns nil when signature is a valid leanSPHINCS signature over message by
 // publicKey.
-func SphincsVerify(publicKey, message [32]byte, signature SphincsSignature) error {
+func SphincsVerify(publicKey [40]byte, message [40]byte, signature SphincsSignature) error {
 	return call(func() C.int32_t {
 		return C.lpq_sphincs_verify(
 			arrayPointer(&publicKey), C.size_t(len(publicKey)),
@@ -364,7 +427,7 @@ func SphincsVerify(publicKey, message [32]byte, signature SphincsSignature) erro
 	})
 }
 
-// VrfKeyFromSeed builds the pq specification's key, over the whole tree. It hashes all 2^31
+// VrfKeyFromSeed builds the key over the full tree. It hashes all 2^32
 // slots, which is slow: keep its cache (CacheBytes) to rebuild it with VrfKeyFromCacheBytes.
 func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
@@ -376,13 +439,13 @@ func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	return &VrfKey{state: newOwned(handle)}, nil
 }
 
-// VrfKeyFromSeedPruned builds a key over the slots [start, end) only, for testnets: its root is not
-// the pq specification's, so keep the range with the seed. It hashes every slot of the range, and
-// fails if the range is empty or ends past 2^31.
-func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
+// VrfKeyFromSeedPruned builds a key over the slots first to last only, both included, for testnets:
+// its root is not the full tree's, so keep the range with the seed. It hashes every slot of the
+// range, and fails if the range is empty.
+func VrfKeyFromSeedPruned(seed [32]byte, first, last uint32) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
-		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(start), C.uint32_t(end), &handle)
+		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(first), C.uint32_t(last), &handle)
 	}); err != nil {
 		return nil, err
 	}
@@ -391,7 +454,7 @@ func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
 
 // VrfKeyFromCacheBytes rebuilds a key from its seed, its root and a cache from CacheBytes, without
 // hashing the range. It fails if the cache is malformed or does not lead to root.
-func VrfKeyFromCacheBytes(seed, root [32]byte, cache []byte) (*VrfKey, error) {
+func VrfKeyFromCacheBytes(seed [32]byte, root [40]byte, cache []byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
 		return C.lpq_vrf_key_from_cache_bytes(arrayPointer(&seed), C.size_t(len(seed)), arrayPointer(&root), C.size_t(len(root)), bytesPointer(cache), C.size_t(len(cache)), &handle)
@@ -403,7 +466,7 @@ func VrfKeyFromCacheBytes(seed, root [32]byte, cache []byte) (*VrfKey, error) {
 
 // CacheBytes encodes the key's cache: its range and cached layer, no secret.
 func (key *VrfKey) CacheBytes() ([]byte, error) {
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return nil, err
 	}
@@ -413,10 +476,10 @@ func (key *VrfKey) CacheBytes() ([]byte, error) {
 	})
 }
 
-// Root returns the root, which the validator registers.
-func (key *VrfKey) Root() ([32]byte, error) {
-	var root [32]byte
-	handle, release, err := key.state.acquire("VRF key")
+// Root returns the 40-byte root of the key's tree.
+func (key *VrfKey) Root() ([40]byte, error) {
+	var root [40]byte
+	handle, release, err := key.acquire()
 	if err != nil {
 		return root, err
 	}
@@ -430,7 +493,7 @@ func (key *VrfKey) Root() ([32]byte, error) {
 // Proof returns the proof of slot. It fails outside the range.
 func (key *VrfKey) Proof(slot uint32) (VrfProof, error) {
 	var proof VrfProof
-	handle, release, err := key.state.acquire("VRF key")
+	handle, release, err := key.acquire()
 	if err != nil {
 		return proof, err
 	}
@@ -449,9 +512,15 @@ func (key *VrfKey) Close() {
 	C.lpq_vrf_key_destroy(key.state.take())
 }
 
-// VrfVerify returns nil if proof opens slot under root, as is_valid_vrf_proof in the consensus
-// specifications.
-func VrfVerify(root [32]byte, slot uint64, proof VrfProof) error {
+func (key *VrfKey) acquire() (*C.lpq_vrf_key, func(), error) {
+	if key == nil {
+		return nil, nil, errors.New("leanpq: VRF key is nil")
+	}
+	return key.state.acquire("VRF key")
+}
+
+// VrfVerify returns nil if proof opens slot under root.
+func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 	return call(func() C.int32_t {
 		return C.lpq_vrf_verify(
 			arrayPointer(&root), C.size_t(len(root)),
@@ -596,7 +665,7 @@ func (aggregate *Aggregate) claims(f func(*C.lpq_aggregate, *C.lpq_buffer) C.int
 	return claims, nil
 }
 
-// claimRecords packs claims into the native bridge's 64-byte public key | message records.
+// claimRecords packs claims into the native bridge's 80-byte public key | message records.
 func claimRecords(claims []Claim) []byte {
 	records := make([]byte, 0, len(claims)*claimRecordLen)
 	for index := range claims {
@@ -713,8 +782,8 @@ func takeBuffer(buffer *C.lpq_buffer) ([]byte, error) {
 	return C.GoBytes(unsafe.Pointer(buffer.data), C.int(buffer.len)), nil
 }
 
-func arrayPointer(bytes *[32]byte) *C.uint8_t {
-	return (*C.uint8_t)(unsafe.Pointer(&bytes[0]))
+func arrayPointer[A [32]byte | [40]byte](bytes *A) *C.uint8_t {
+	return (*C.uint8_t)(unsafe.Pointer(bytes))
 }
 
 func bytesPointer(bytes []byte) *C.uint8_t {

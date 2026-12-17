@@ -1,0 +1,115 @@
+module
+
+public import LeanVM.Guest.DecoderTables.GuestTables
+public import LeanVM.Guest.DecoderTables.GuestLanes
+import Mathlib.Tactic.NormNum
+
+/-!
+# The guest's frame cells, packed four to a number
+
+The decoder program holds the guest's frame cells (`guestLocs`, `GuestTables.lean`, every cell
+below `2^16`) as one literal (`guestLocsLit`, `Rule.literalNatArrays`), packed: the functions in
+groups of four (`guestLaneGroups`, `GuestLanes.lean`), group `g`'s row of the table (row `g + 1`)
+the numbers whose lane `k`, bits `16k … 16k + 15`, is function `groups[g][k]`'s cell at the same
+position (`packLanes`), and row `0` each function's slot `4·(g + 1) + k` (`guestSlotsList`). Cell
+`i` of function `j` (`locAt`) is read with two lookups of `j` and one of `i`, and arithmetic on the
+slot alone: the price of a read does not depend on `i`, which may be any number. Packing within a
+function's row instead would divide `i`, whose limbs a reader does not bound.
+-/
+
+namespace LeanVM.Guest.DecoderTables
+
+@[expose] public section
+
+/-- Numbers as the lanes of one, `16` bits each, the first lowest. -/
+def lanesWord : List ℕ → ℕ
+  | [] => 0
+  | a :: l => a + 65536 * lanesWord l
+
+/-- The rows' entries `0 … n - 1` packed: entry `i`'s lanes the rows' entries `i` (`0` past a
+row's end). -/
+def packLanesN : ℕ → List (List ℕ) → List ℕ
+  | 0, _ => []
+  | n + 1, rows => lanesWord (rows.map (·.headD 0)) :: packLanesN n (rows.map List.tail)
+
+/-- The longest row's length. -/
+def maxLength (rows : List (List ℕ)) : ℕ := (rows.map List.length).foldr max 0
+
+/-- The rows packed, as many entries as the longest. -/
+def packLanes (rows : List (List ℕ)) : List ℕ := packLanesN (maxLength rows) rows
+
+/-- **The packed table**: the slots, then each group's rows packed. -/
+noncomputable def guestLanesList : List (List ℕ) :=
+  guestSlotsList :: guestLaneGroups.map fun g ↦ packLanes (g.map fun j ↦ guestLocsList.getD j [])
+
+/-- The packed table, as arrays: the decoder's literal (reducible: the compiler's literal rule
+reads its list). -/
+noncomputable abbrev guestLocsLit : Array (Array ℕ) := (guestLanesList.map List.toArray).toArray
+
+/-- The packed table (the decoder compiles its uses as calls of one function
+holding the literal). -/
+noncomputable def guestLanes : Array (Array ℕ) := guestLocsLit
+
+/-- **Function `j`'s frame cell `i`**: its slot `s` (row `0`), lane `s % 4` of row `s / 4`'s entry
+`i`. -/
+noncomputable def locAt (j i : ℕ) : ℕ :=
+  let t := guestLanes
+  let s := (t.getD 0 #[]).getD j 0
+  ((t.getD (s / 4) #[]).getD i 0 >>> (16 * (s % 4))) % 65536
+
+/-! ## The lanes -/
+
+theorem lanesWord_lt (l : List ℕ) (h : ∀ x ∈ l, x < 65536) : lanesWord l < 65536 ^ l.length := by
+  induction l with
+  | nil => simp [lanesWord]
+  | cons a l ih =>
+    have ha := h a (by simp)
+    have := ih (fun x hx ↦ h x (by simp [hx]))
+    simp only [lanesWord, List.length_cons, Nat.pow_succ]
+    omega
+
+theorem packLanesN_getD (n : ℕ) (rows : List (List ℕ)) (i : ℕ) :
+    (packLanesN n rows).getD i 0 = if i < n then lanesWord (rows.map (·.getD i 0)) else 0 := by
+  induction n generalizing rows i with
+  | zero => simp [packLanesN]
+  | succ n ih =>
+    cases i with
+    | zero =>
+      simp only [packLanesN, List.getD_cons_zero, Nat.zero_lt_succ, ite_true]
+      congr 1
+      apply List.map_congr_left
+      intro r _
+      cases r <;> rfl
+    | succ i =>
+      simp only [packLanesN, List.getD_cons_succ, ih, List.map_map, Nat.succ_lt_succ_iff]
+      split
+      · congr 1
+        apply List.map_congr_left
+        intro r _
+        cases r <;> simp
+      · rfl
+
+theorem getD_lt_of_all {r : List ℕ} {B : ℕ} (hB : 0 < B) (h : ∀ x ∈ r, x < B) (i : ℕ) :
+    r.getD i 0 < B := by
+  rw [List.getD_eq_getElem?_getD]
+  cases hi : r[i]? with
+  | none => exact hB
+  | some x => exact h x (List.mem_of_getElem? hi)
+
+/-- Every packed number of at most four rows below `2^16` is one limb. -/
+theorem packLanes_lt (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, x < 65536)
+    (hl : rows.length ≤ 4) (i : ℕ) : (packLanes rows).getD i 0 < 2 ^ 64 := by
+  rw [packLanes, packLanesN_getD]
+  split
+  · have h1 := lanesWord_lt (rows.map (·.getD i 0)) (fun x hx ↦ by
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.1 hx
+      exact getD_lt_of_all (by norm_num) (h r hr) i)
+    rw [List.length_map] at h1
+    have h2 : 65536 ^ rows.length ≤ 65536 ^ 4 := Nat.pow_le_pow_right (by norm_num) hl
+    have h3 : (65536 : ℕ) ^ 4 = 2 ^ 64 := by norm_num
+    omega
+  · norm_num
+
+end
+
+end LeanVM.Guest.DecoderTables

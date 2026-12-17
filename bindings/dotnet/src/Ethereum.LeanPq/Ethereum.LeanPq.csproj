@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../../../LICENSE-APACHE;../../../../LICENSE-MIT" Pack="true" PackagePath="/" />
   </ItemGroup>
 
   <!--
