@@ -1,0 +1,88 @@
+# Statistical privacy of one leanVM wrapper proof
+
+**Consolidated paper proof, in progress.** This folder gathers the argument of the [research notes](../status.md) into one document with numbered statements. Each section ends with its exports, imports, open gaps and differences from the notes. A statement marked **GAP** is not proved. The theorem below is not established until every gap is closed and the sections have been reviewed independently. The [gap register](#gap-register) is the current list.
+
+| Section | Content |
+| --- | --- |
+| this file | Statement, model, proof skeleton, budget, map to Lean |
+| [10-native](10-native.md) | The outer random permutation: lazy sampling, one and two attempts, hidden tree nodes, programming |
+| [20-hash-linear](20-hash-linear.md) | Placement and the linear image of the hash reduction and word readings |
+| [21-hash-quadratic](21-hash-quadratic.md) | Quadratic messages of the hash reduction |
+| [30-tables-openings](30-tables-openings.md) | Bus, counts, arithmetic, memory, openings, the order of replacement |
+| [40-guest](40-guest.md) | The fixed wrapper program, its shape, completeness and child readout |
+
+## 1. Model
+
+**Field and hash.** `K = GF(2^64)`, `E` its cubic extension. The native permutation acts on `KeccakState`, the 1600-bit states. Inside a guest every hash instruction is the concrete Keccak permutation. Nothing in the proof treats a guest call as random or programs it.
+
+**Statement.** A child statement `s` fixes a legal child program, its public input and the eight announced size words (memory log, six exact row counts, inverse rate log). A child is a byte string `w` that the ordinary verifier accepts for `s` with concrete Keccak and that announces exactly these sizes (`ChildStatement.Accepts`).
+
+**Wrapper.** A wrapper `g` for `s` consists of a public program, an execution function from `(w, r)` to an execution of that program, where `r` ranges over a finite type `R` of private coins, and a private rule `keep fast π proof` (`Wrapper` in `Experiment.lean`). The program, the execution function and the rule are fixed before the child. The execution receives neither the native permutation nor the route.
+
+**Honest prover.** Draw the route bit `fast` from the selector law `choice`, independently of everything else. Draw `cap fast` independent uniform coins, with `cap true = 2^26` and `cap false = 2^480`. For each coin in order compute the ordinary proof of the wrapper's execution at inverse rate 16 with a nonce search limited to `2^25` candidates per grind, verify it with the ordinary verifier at the native permutation `π`, and apply `keep`. Publish the first proof that passes, or the failure symbol.
+
+**Observer.** The statement, the child and any auxiliary data are fixed independently of `π`. The observer receives the published proof or the failure symbol and makes at most `2^32` adaptive forward and inverse queries to `π` in total (`Observer`, `Decision`). Its local computation is unbounded. Queries made before reading the proof are covered by ignoring the proof for those queries. Retry counts, discarded attempts and timing are not part of the view.
+
+**Simulator.** A function from the route bit and a seed in a finite type `S` to a pair of a completed permutation and proof bytes or failure (`Simulator`). It receives neither the child nor the observer.
+
+## 2. Theorem
+
+**Theorem 1 (finite statistical privacy).** For every child statement `s` supported by the construction of [section 40](40-guest.md) there are a wrapper `g`, a rank predicate `rank` on ordered lists of 57 positions, and a simulator `sim` such that, with `choice = Mixed.choice (Mixed.criteria rank)`:
+
+1. for every accepted child `w` and every observer `a` with at most `2^32` queries, the total variation distance between the real view and the simulated view is below `2^-130` (`StatisticalPrivacy g choice sim`);
+2. for every accepted child `w` the probability that the honest prover publishes the failure symbol is below `2^-130` (`RareFailure g choice`);
+3. the wrapper has the fixed public shape of `Wrapper.FixedShape`, and every proof it publishes is accepted by the unmodified verifier for the wrapper program and the child's public input;
+4. from a valid execution trace of the wrapper program one reads out, deterministically, a child accepted for `s`.
+
+**Scope.** This is a statement about finite laws. It gives no polynomial bound on the prover or the simulator. The low route's cap `2^480` is not implementable. The query bound `2^32` concerns the privacy observer only. Soundness of the published proof and of what the child attests keep leanVM's existing assumptions and budgets, in particular the recursion assumption of `formal/LIMITATIONS.md`.
+
+**Corollary.** Two accepted children of the same statement give views within `2^-129` (`StatisticalPrivacy.two_children`).
+
+## 3. Proof skeleton
+
+The proof is a chain of reductions. Steps A and B are kernel-checked. Steps C to F are the content of the other sections.
+
+**A. Selector (Lean, done).** `Mixed.choice_le` and `private_choice` show: whatever the frequency `h` of the public rank test on synthetic lists, the route law satisfies `Pr[fast] ≤ Pr[at least 64 passes among 1024]`. If `h < 1/400000` the fast route is chosen with probability below `2^-512`. So it suffices to prove a fast comparison assuming `h ≥ 1/400000` and a low comparison unconditionally (`wrapper_comparison`, `mixed_reduction`).
+
+**B. Retries at one permutation (Lean, done as reductions).**
+
+- *Fast route* (`fastCore`, `fastCore.bound`). Needs a law `positions` on lists, an eligibility predicate, kernels `K i` and `L i` into `Option Z` and a completion `complete`, with: eligible mass at least `0.972 h`; `reject (K i) = reject (L i)`; `tv (K i) (L i) ≤ (124/125)·2^-137` on eligible lists and `0` otherwise; pass probability at least `124/125` on eligible lists; the native comparison `tv (real capped attempts with failure tag) (capped independent retries through K, completed) ≤ fastNative`; and the final simulation bound `tv (capped retries through L, completed) sim ≤ 2^-134`.
+- *Low route* (`LowComparison`, `LowComparison.bound`). Needs a strict private rule implied by nothing weaker than the implemented rule, a pass probability `p`, an intermediate law, and: the two moment estimates `AttemptMoments` with `δ = LowSelection.delta ≤ 2^-140` at one shared permutation; every strict success is a success of the implemented rule with the same proof; `extraPass ≤ LowSelection.extra`; and `LowCompletion p`, which contains a native replacement within `2^-170`, the per-tape algebra bound `LowQueries.Retention` with `p ≥ (7/2048)^57/4`, and a final simulation within `2^-134`.
+
+**C. Guest ([section 40](40-guest.md)).** Defines `g.program` and `g.execute`, proves the fixed shape, completeness for every accepted child, and the child readout. It also states the trace interface used by D and E: which cells are public constants, which hold child data, which hold fresh hints and with what law.
+
+**D. Native layer ([section 10](10-native.md)).** Everything that involves `π`. It replaces the replies of `π` at the prover's inputs by independent uniform replies, which turns an attempt into the *independent tape experiment*: independent uniform challenges, a geometric nonce index, the honest algebraic messages. It handles the shared permutation across attempts (a union bound on the fast route, the two-moment argument on the low route), the relaxation from the strict rule to the implemented prefix rule, the hiding of unopened first-tree nodes, the observer's queries in both directions, and the simulator's programming of `π`.
+
+**E. Algebra layer ([20](20-hash-linear.md), [21](21-hash-quadratic.md), [30](30-tables-openings.md)).** In the independent tape experiment, at each eligible list of positions and each tape passing the public tests, the honest algebraic transcript with fresh hints is compared with one public law, uniformly in the child. This supplies `K`, `L`, the equal rejection, the per-list distance and the pass bound of step B. The order of replacement is fixed in section 30: unused sectors, then extra reads, then order bits, then call switches, so that no rank bound is applied conditionally on a product that still carries the same randomness.
+
+**F. Assembly.** The simulator of Theorem 1 is: the selector with fresh coins; on the fast route the capped independent retries through `L`; on the low route a direct draw of an eligible low list conditioned on the public tests; then the native sampler of section 10 for digests, pruned openings, nonces and the programmed permutation. The budget of the next section adds the charges.
+
+## 4. Budget
+
+| Charge | Bound | Source |
+| --- | --- | --- |
+| Wrong fast choice when `h < 1/400000` | `2^-512` | Lean, `private_choice` |
+| Fast route, distance | `< 2^-133` | Lean `fastCore.bound`, hypotheses from D and E |
+| Fast route, failure | `< 2^-134` | same |
+| Low route, distance | `< 2^-131` | Lean `LowComparison.bound`, hypotheses from D and E |
+| Low route, failure | `< 2^-135` | same |
+| Total distance plus failure | `< 2^-130` | Lean `wrapper_budget` |
+
+The inner charges (native collisions, guessing, moments, algebra per tape) are tabulated in the sections and must fit the constants `fastNative`, `LowSelection.delta`, `LowSelection.extra`, `(124/125)·2^-137`, `(4/5)·2^-137`, `2^-170` and `2^-134` of the Lean reductions.
+
+## 5. Map to Lean
+
+| Paper step | Lean | State |
+| --- | --- | --- |
+| Experiment, observer, simulator | `Native.lean`, `Experiment.lean` | defined |
+| A | `Mixed.lean`, `Routes.lean`, `MixedView.lean` | proved |
+| B | `Attempts.lean`, `Twice.lean`, `Relax.lean`, `FastSelection.lean`, `LowSelection.lean`, `LowQueries.lean`, `SlowView.lean`, `Comparison.lean` | proved as reductions |
+| C | `Paths.lean`, `PathReplay.lean`, `Twelve.lean`, `Recover.lean` and related | interface theorems only; the program is not defined in Lean |
+| D | `Grind.lean`, `QueryBits.lean`; `Duplex.lean` and `Lazy.lean` in progress | sampling identities only |
+| E | `Fourier.lean`, `Earlier.lean`, `GraphMoment.lean`, `Probes.lean`, `Narrow.lean` and related | abstract estimates; not instantiated on the protocol |
+
+`TranscriptComparisons g rank sim` in `MixedView.lean` is the conjunction of the hypotheses of step B for the concrete `g` and `sim`. It is the open obligation.
+
+## Gap register
+
+To be filled from the sections' own lists as they are written and reviewed.
