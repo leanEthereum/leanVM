@@ -1,10 +1,10 @@
-//! A bytecode disassembler ([`disassemble`]), and the integration tests of the programs the Lean back end compiles
-//! (`tests/compiled/`, written by `lake exe guest-backend export programs` from `formal/lean_vm/tests/LeanVMTests/Programs/`).
+//! A bytecode disassembler ([`disassemble`]), for the programs the Lean back end compiles
+//! (`formal/Proofs/lean_vm/LeanVM/Compiler/`).
 
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use field::{Base, F64, F128, as_base};
+use field::{F64, F192, G, as_base};
 use isa::pretty_integer;
 use isa::{DerefMode, Op};
 
@@ -19,16 +19,16 @@ pub fn disassemble(prog: &[Op]) -> String {
     let mut acc = F64::ONE;
     for j in 0..(prog.len() + 512) {
         gmap.entry(acc).or_insert(j);
-        acc = acc * F64::G;
+        acc = acc * G;
     }
-    // A machine word is 128-bit; K-valued immediates (high limb zero) may be small
+    // A machine word is 192-bit; K-valued immediates (both high limbs zero) may be small
     // g-powers (code addresses, indices), shown as `gʲ`.
-    let kfmt = |k: F128| match as_base(k) {
+    let kfmt = |k: F192| match as_base(k) {
         Some(lo) => match gmap.get(&lo) {
             Some(j) => format!("g^{j}"),
             None => format!("0x{:016x}", lo.0),
         },
-        None => format!("0x{:016x}{:016x}", k.c1, k.c0),
+        None => format!("0x{:016x}{:016x}{:016x}", k.c2, k.c1, k.c0),
     };
 
     let mut out = String::new();
@@ -54,22 +54,18 @@ pub fn disassemble(prog: &[Op]) -> String {
                 b8,
                 cap,
                 out,
-                in_odd,
-                out_odd,
-                out_cells,
-            } => {
-                let layout = |odd: bool| if odd { "odd" } else { "even" };
-                format!(
-                    "KECCAK fp[{out}..+{}] {} = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
-                    out_cells.cells(),
-                    layout(*out_odd),
-                    m[0],
-                    m[1],
-                    m[2],
-                    m[3],
-                    layout(*in_odd)
-                )
-            }
+                x,
+                flags,
+            } => format!(
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{}..+2],fp[{}..+2]) {flags:?}",
+                flags.written(),
+                m[0],
+                m[1],
+                m[2],
+                m[3],
+                x[0],
+                x[1],
+            ),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }

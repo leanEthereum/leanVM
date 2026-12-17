@@ -1280,6 +1280,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "zkdsl"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "verifier",
+]
+
+[[package]]
 name = "zkdsl_compiler"
 version = "0.1.0"
 dependencies = [

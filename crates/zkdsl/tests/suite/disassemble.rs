@@ -2,25 +2,47 @@
 //! so it stays usable for the `DBG_DISASM` workflow (a failed guest `assert`
 //! surfaces as a write-once conflict, and the pc is all you get).
 
-use isa::Program;
+use isa::{DerefMode, KeccakFlags, Op};
+use verifier::E;
 use zkdsl::disassemble;
 
-/// Every Lean-compiled program in `tests/compiled` (`<name>.txt`), one line per instruction, and the six opcodes among them.
+/// A hand-assembled program holding each opcode, one line an instruction.
 #[test]
 fn disassemble_covers_every_opcode() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/compiled");
-    let mut text = String::new();
-    for entry in std::fs::read_dir(dir).expect("tests/compiled") {
-        let path = entry.expect("dir entry").path();
-        if path.extension().is_none_or(|x| x != "txt") {
-            continue;
-        }
-        let program = Program::__from_text(&std::fs::read_to_string(&path).unwrap())
-            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let listing = disassemble(&program.prog);
-        assert_eq!(listing.lines().count(), program.prog.len(), "{}", path.display());
-        text += &listing;
-    }
+    let prog = [
+        Op::Set {
+            o: 1,
+            k: E::new(4, 0, 0),
+        },
+        Op::Set {
+            o: 2,
+            k: E::new(1, 2, 3),
+        },
+        Op::Xor { a: 1, b: 2, c: 3 },
+        Op::Mul { a: 1, b: 2, c: 3 },
+        Op::Deref {
+            o1: 1,
+            o2: 2,
+            o3: 3,
+            mode: DerefMode::Pc,
+        },
+        Op::Jump { oc: 1, od: 2, of: 3 },
+        Op::Keccak {
+            m: [1, 2, 3, 4],
+            tail: 5,
+            b8: 6,
+            cap: 7,
+            out: 8,
+            x: [9, 10],
+            flags: KeccakFlags {
+                two: true,
+                ..KeccakFlags::default()
+            },
+        },
+    ];
+    let text = disassemble(&prog);
+    assert_eq!(text.lines().count(), prog.len());
+    assert!(text.contains("= g^2"), "a small g-power is shown as one: {text}");
     for mnemonic in ["SET", "XOR", "MUL", "DEREF", "JUMP", "KECCAK"] {
         assert!(text.contains(mnemonic), "disassembly is missing {mnemonic}");
     }

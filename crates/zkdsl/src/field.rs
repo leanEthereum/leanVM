@@ -1,19 +1,11 @@
-//! The field the disassembler reads immediates in: the verifier's `K` and `E`, under the names the provers give them.
+//! The field the disassembler reads immediates in: the verifier's `K` and `E`, under the names the prover gives them.
 
-pub use verifier::{E as F128, K as F64};
+pub use verifier::{E as F192, K as F64};
 
-/// The generator `g = x` of `K`, and one.
-pub trait Base: Sized {
-    const ONE: Self;
-    const G: Self;
-}
+/// The generator `g = x` of `K`.
+pub const G: F64 = F64(2);
 
-impl Base for F64 {
-    const ONE: Self = F64(1);
-    const G: Self = F64(2);
-}
-
-/// The base-field element a word is, or `None` when its `y` coefficient is nonzero.
-pub fn as_base(word: F128) -> Option<F64> {
-    (word.c1 == 0).then_some(F64(word.c0))
+/// The base-field element a word is, or `None` when its `y` or `y^2` coefficient is nonzero.
+pub fn as_base(word: F192) -> Option<F64> {
+    (word.c1 == 0 && word.c2 == 0).then_some(F64(word.c0))
 }
