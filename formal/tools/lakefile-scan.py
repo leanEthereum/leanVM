@@ -67,6 +67,14 @@ directory elsewhere. Fails, listing each hit, on:
   a project's package name; no `path` entry `spec`, `security` or `bridge` at its path where `REQUIRES`
   names it, or one where it does not that is not `inherited`. And a `.lake/package-overrides.json` in a
   project, whose entries Lake prefers to the manifest's.
+* for each `git` requirement of a project's `lakefile.toml` (`git = URL` or `git = { url = URL }`), no
+  `git` entry of its name in the manifest, or one with another `url`, `scope` or `subDir`, or a revision
+  that differs from the lakefile's `rev`; and a `rev` inside a `git` table, which Lake does not read.
+  Lake checks out the entry's `rev` from the entry's `subDir`, and only warns when the lakefile's `rev`
+  or `url` differs from the entry's `inputRev` or `url`, so a lakefile can name one commit while Lake
+  builds another. A commit hash must be both the entry's `rev`
+  and its `inputRev`, as `lake update` writes them. A release tag must be its `inputRev` (its `rev` is
+  the commit the tag named when `lake update` ran).
 * a `lean-toolchain` (`FORMAL_DIR`'s and each project's) that is not an official `leanprover/lean4:vX`
   release, or differs from the first one, or a project without one.
 
@@ -445,6 +453,33 @@ def manifest_hits(formal: str, project: str, doc: dict, packages: dict[str, str]
             hits.append(f"{path}: no entry `{name}` at {d!r}")
         elif base not in wanted and e is not None and e.get("inherited") is not True:
             hits.append(f"{path}: an entry `{name}`, which `{project}` does not require")
+    return hits + [f"{path}: {h}" for h in git_entry_hits(doc, by_name)]
+
+
+def git_entry_hits(doc: dict, by_name: dict) -> list[str]:
+    """Each `git` requirement of the lakefile has the manifest entry that Lake checks out, with the
+    lakefile's `url`, `scope`, `subDir` and revision."""
+    hits = []
+    for r in as_list(doc.get("require", [])):
+        if not isinstance(r, dict) or "git" not in r or {"path", "source", "copy"} & set(r):
+            continue
+        name, rev, g = bare(r.get("name")), r.get("rev"), r["git"]
+        # Lake reads `git = { url, subDir }` or `git = URL` with `subDir` beside it, and `rev` beside `git`.
+        url, sub = (g.get("url"), g.get("subDir")) if isinstance(g, dict) else (g, r.get("subDir"))
+        if isinstance(g, dict) and "rev" in g:
+            hits.append(f"`require` {name!r} has a `rev` in its `git` table, which Lake does not read")
+        e = by_name.get(name) if isinstance(name, str) else None
+        if e is None or e.get("type") != "git":
+            hits.append(f"`require` {name!r} (`rev` {rev!r} in {CONFIG_FILE}) has no `git` entry in the manifest")
+            continue
+        for key, want, absent in (("url", url, None), ("scope", r.get("scope", ""), ""), ("subDir", sub, None)):
+            if e.get(key, absent) != want:
+                hits.append(f"`require` {name!r} has `{key}` {want!r} in {CONFIG_FILE}, but the manifest entry "
+                            f"has {e.get(key, absent)!r}")
+        keys = ("rev", "inputRev") if isinstance(rev, str) and COMMIT.fullmatch(rev) else ("inputRev",)
+        if any(e.get(key) != rev for key in keys):
+            hits.append(f"`require` {name!r} has `rev` {rev!r} in {CONFIG_FILE}, but the manifest entry has "
+                        f"`inputRev` {e.get('inputRev')!r} and `rev` {e.get('rev')!r}, which Lake builds")
     return hits
 
 
