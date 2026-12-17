@@ -109,6 +109,12 @@ From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison 
 - Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
 - Bus products that share switches with the hash calls must be functions of the linear readings and retained coordinates (to check against section 30).
 
+From [section 20](20-hash-linear.md), which proves that on a passing tape outside an untested exception of probability below `2^-170` the declared linear readings are exactly uniform on a public coset for every child, in all three query ranges and for the one common placement:
+
+- **A missing private test, with a repair.** The grid test covers only the instance 0 and 4 copy, so nothing tested kills the per-instance scalars at instances 1 to 3. Charged in distance this would cost about `2^-58`. Repair, verifier unchanged: a test G3 of three binary ranks of 2688 on the grid sites, about `3·2^-16` more rejection, or three more coefficient sets from the 118416 spare positions of `R₁`. The paper construction adopts G3. The prototype does not run it.
+- **Completeness of the reading list.** That the declared readings carry every linear dependence of the view on the switches is not proved. Shared with section 21.
+- The `2^-19` grid allowance was derived for other grids and only adapted. The eight bus sectors need confirmation from section 30. There is no kernel bridge for the certificates.
+
 From [section 30](30-tables-openings.md), which found no blocking error and reproduces the per-list algebra charge `2^-138.4`:
 
 - **Unused memory.** The comparison for the unused sectors (charge `2^-140`, the largest of the section) is not written as one self-contained proof.
