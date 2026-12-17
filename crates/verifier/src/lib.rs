@@ -389,11 +389,22 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
 mod tests {
     use super::*;
 
+    /// A shape the reduction does not prove fails before the proof is read: too few steps, a depth that does not
+    /// divide the rounds, a stack above the PCS window, or one whose size overflows.
     #[test]
-    fn verify_keccak_batch_rejects_overflowing_log_steps() {
-        assert_eq!(
-            verify_keccak_batch(&[0; 32], usize::MAX, 12, MIN_LOG_INV_RATE, &[]),
-            Err(VerifierError::CommittedSize)
-        );
+    fn verify_keccak_batch_rejects_a_shape_it_does_not_prove() {
+        for (log_steps, depth) in [
+            (layout::KECCAK_MIN_STEPS_LOG - 1, 12),
+            (layout::KECCAK_MIN_STEPS_LOG, 0),
+            (layout::KECCAK_MIN_STEPS_LOG, 5),
+            (MAX_STACKED_LOG, 12),
+            (usize::MAX, 12),
+        ] {
+            assert_eq!(
+                verify_keccak_batch(&[0; 32], log_steps, depth, MIN_LOG_INV_RATE, &[]),
+                Err(VerifierError::CommittedSize),
+                "{log_steps} steps, depth {depth}"
+            );
+        }
     }
 }
