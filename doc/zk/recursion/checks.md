@@ -255,3 +255,48 @@ All 262144 lists in the [separate public experiment](timing.md) passed on h3, us
 ## Private choice in Lean
 
 On h3, [Selector.lean](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Selector.lean) and [Routes.lean](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Routes.lean) took 4.6 and 3.0 billion instructions in their first builds. The fast choice is sufficiently rare when the synthetic test has small success probability. Given the comparison for the slow path and the fast comparison above the threshold, `private_choice` bounds the distance of the mixture without any premise on the frequency of the rank event. The relation of the actual selection probability to the synthetic draws is a premise. The separate result on mean attempts uses a lower bound on that frequency. `#print axioms` returned `[propext, Classical.choice, Quot.sound]` for `mean_pow_passes`, `selector_bound`, `rare_fast`, `rare_slow`, `all_pass`, `timing_test`, `route_bound`, `private_choice` and `slow_cap`.
+
+## Average over 48 retained proofs
+
+On h5 the [bounded sampler](prototype/README.md#one-program-at-376-pairs) ran on AMD EPYC 9575F physical cores 24 to 31 with `BENCH_TRACING=1` and `THREADS=8`. The release benchmark was `hint-wrapper --wide-mean 376 24`, with the private bound compiled by `doc/zk/recursion/prototype/bounded.py`. Both witnesses had the same public input, shape and program. All 48 retained proofs verified. All choices took the fast path. One attempt failed coefficient test 442. The prover drew fresh hints and the next attempt passed. The mean includes that entire retry.
+
+| Child | Number retained | Attempts | Mean per retained proof | Reusable layout |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 24 | 25 | 59.3 s | 10.6 s |
+| 1 | 24 | 24 | 57.4 s | 10.3 s |
+| Both | 48 | 49 | **58.3 s** | |
+
+The measured span `large_retained` covers the selector, hint generation, outer proving, native verification and private checks. It excludes child creation, compilation and reusable layout. The 49 outer `Prove` spans averaged 47.7 seconds per attempt. The mean length of a retained proof was 240864 bytes. Peak resident memory reported by `/usr/bin/time` was 201339772 KiB, about 192 GiB. These are measurements on a small child with two witnesses, in a large wrapper. The sample says nothing about cost on the fallback path.
+
+Times in seconds in the retained span, in order, using the values printed by tracing.
+
+- Child zero gave 58.1, 56.0, 56.2, 57.4, 56.2, 56.6, 56.5, 56.4, 57.9, 56.6, 56.7, 56.9, 57.0, 58.2, 56.9, 57.1, 57.0, 57.0, 56.8, 57.0, 113, 57.0, 57.2, 57.1.
+- Child one gave 57.1, 57.3, 57.0, 57.0, 57.2, 58.4, 57.3, 57.1, 56.8, 57.0, 57.2, 57.1, 58.6, 58.3, 56.9, 57.1, 58.2, 58.3, 57.2, 57.4, 57.4, 57.5, 56.9, 57.0.
+
+## Fourteenth review and Lean comparison
+
+The fourteenth review checked the public response ranks, shared rows, the low image, the 494 sets, count and product calculations and reconstruction of the hash reduction. It found no blocking error in these parts. It identified a difference at pool merges. The [direct count](single.md#cost-of-exceptional-events) now treats the concatenation used in the prototype, and `python3 -B single.py --narrow` passed on h3. The [sampler description](single.md#sampling-the-retained-algebraic-data) gives the 129 retained top coordinates for this specific certificate.
+
+On h3 the reference modules `Spec.Prover.Prove` and `Spec.LeanVm` and the [experiment and comparison](lean.md) built successfully. `#print axioms` reports `[propext, Classical.choice, Quot.sound]` for `card_nativeStates`, `child_shape_unique`, `Wrapper.published`, `Wrapper.failure_iff`, `Wrapper.real_eq_attempts`, `Wrapper.failure_mass`, `LowCompletion.bound`, `LowComparison.bound`, `FastComparison.bound`, `tv_false`, `failure_choice`, `wrapper_budget` and `wrapper_comparison`. It reports `[propext, Quot.sound]` for `inverse_consistent` and `no_seed_iff` and no axioms for `read_kept`. The first version of `Experiment.lean` required 62.5 billion instructions. Accepting bytes at the execution interface and keeping acceptance in the experiment's witness type reduced this to 3.5 billion. The comparison module required 3.3 billion.
+
+## Bounded selector and common simulator
+
+On h3 the [mixed ranges](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Mixed.lean) and [statement for the selector](../../../formal/Proofs/lean_vm/LeanVM/Privacy/MixedView.lean) built with the [permutation state](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Native.lean) imported from `LeanVM.Protocol.Compile.Rom.Encoding`. The build recorded 6.9, 2.5 and 3.0 billion instructions respectively. `#print axioms` returned `[propext, Quot.sound]` for `Mixed.eligible_iff` and `[propext, Classical.choice, Quot.sound]` for `Mixed.eligible_lower`, `Mixed.choice_le`, `Mixed.Comparison.core`, `mixed_reduction` and `StatisticalPrivacy.two_children`. The latter two statements require the transcript comparisons and statistical privacy respectively. The selector bound holds without a frequency premise.
+
+## Joint build and axiom report
+
+All 37 modules listed here built in the same private h3 directory. The build used the pinned leanVM modules and the repository build scheduler with warnings as errors. This was a targeted Lean check. It did not run the whole repository gate.
+
+- `Attempts`, `Bilinear`, `Binary`, `Certificate`, `Comparison`, `Compression`, `Contraction`, `Coordinates`, `Eligibility`, `Experiment`, `FastSelection`, `Fourier` and `LeftRectangle`.
+- `LowQueries`, `LowSelection`, `MaskCount`, `Mixed`, `MixedView`, `Narrow`, `Native`, `Pencil`, `Polar`, `Probes`, `Quadratic`, `RankBudget`, `Ranks` and `Recover`.
+- `Reduction`, `Relax`, `Responses`, `Retry`, `Routes`, `Selector`, `SlowView`, `Squaring`, `Subsets` and `Twice`.
+
+`#print axioms` ran on each of the 241 public theorems, including `mixed_reduction`, `tv_certificate_376` and `LowQueries.Retention.bound`. It reported `[propext, Classical.choice, Quot.sound]` for each except the following. Names omit `LeanVM.Privacy`.
+
+| Theorems | Axioms |
+| --- | --- |
+| `Coordinates.read_pack`, `Coordinates.read_position`, `Mixed.eligible_iff`, `inverse_consistent`, `onKernel_apply`, `no_seed_iff` | `[propext, Quot.sound]` |
+| `fast_transitions`, `LowQueries.eligible_iff` | `[propext]` |
+| `read_kept` | None |
+
+The first joint builds recorded 26.2 billion instructions for `LowQueries`, 7.3 for `Certificate`, 4.1 for `Coordinates` and 2.8 for `Recover`. The local [polynomial identities](endpoints.md) require the indicated nonzero denominators and roots. The [Fourier estimate](fourier.md) requires the joint realizations and earlier counts. Axiom reports check the proof terms of these implications. They do not check that the premises hold for the prototype.

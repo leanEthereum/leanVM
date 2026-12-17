@@ -1,6 +1,8 @@
 # Current research status
 
-Updated 17 December 2026 at 18:12 UTC.
+Updated 17 December 2026 at 18:45 UTC.
+
+**[Lean reduction](lean.md).** The statement uses the existing executable prover and verifier. The kernel checks the bounded selector, and gives statistical privacy and rare failure under two transcript comparisons. The hypotheses for the actual wrapper remain open. The [fixed program](single.md#sampling-the-retained-algebraic-data) includes the current comparison sampler.
 
 [Two-page guide](output/pdf/leanvm-wrapper.pdf) in the local workspace. The [file driver](prototype/README.md#proof-files) creates ordinary outer proofs. A separate process checked one on h6 given just the statement and outer proof. It rejected [three altered inputs](checks.md#standalone-proof-and-public-checks).
 
@@ -8,7 +10,9 @@ Updated 17 December 2026 at 18:12 UTC.
 
 **Finite result on paper.** The [two ways to sample](routes.md) use the same program here. Always perform the child checks. The [low range](low.md) and [two-trial argument](twice.md) remove the rank frequency assumption from the finite privacy comparison. The target bounds are failure and statistical distance below `2^-130` for a fixed instance independent of the ideal native permutation, at most `2^32` direct classical observer queries, uniform independent coins and private retries. Internal guest hashes are concrete. The fallback cap is `2^480`. The argument does not prove an efficient statistical zero knowledge argument in the usual asymptotic sense or soundness at that huge query budget. The thirteenth reviewer found no blocking error in the new native comparison. The proof is not mechanized end to end.
 
-**Time.** The [first twelve trials](checks.md#shared-guest-on-eight-physical-cores) averaged 56.7 seconds with eight physical cores and reusable setup. All passed on the first attempt. The [bounded driver](prototype/README.md) adds the prefix check and the full retry rule. A longer run is in progress. Long-run mean is open. On the fast path the independent expected number of attempts is at most `1.036624/h`, where `h` is the frequency of the remaining public position tests conditional on cutoff and distinct quotients. The very slow path has negligible contribution to mean attempts if `h≥1/2`.
+**Measured mean.** [48 retained proofs](checks.md#average-over-48-retained-proofs) on eight physical cores averaged **58.3 seconds**, including one retry. All verified. The reusable layout took 10.6 and 10.3 seconds in the two batches. Peak memory was about 192 GiB. These timings use the bounded sampler and both test witnesses. They exclude the child and setup. No sample took the fallback.
+
+**Lean checks.** The [joint build](checks.md#joint-build-and-axiom-report) covers 37 modules, including the [conditional Fourier bound](fourier.md), reconstruction of individual sumcheck rounds and the selector with both cutoffs.
 
 **Still open.** Check how the whole [proof and code](checks.md) fit together and formalize the privacy experiment against the executable Lean prover and verifier. The [finite choice lemma](checks.md#private-choice-in-lean) is in Lean. The public rank frequency matters to the cost, which the prototype measures directly. The benchmark uses a host random device. The statistical theorem requires independent uniform bytes. No implementation equivalence, ideal randomness of the device or production privacy claim follows from the benchmark.
 ## Earlier arguments and checks

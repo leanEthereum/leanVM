@@ -114,7 +114,7 @@ def wrapper(p, timing):
     p.text(262, 308, "stay private.", 10.8, "Regular", WHITE)
     p.text(491, 294, "Same proof format", 10.8, "Bold", "#F7D59F", True)
     p.text(491, 308, "Same verifier", 10.8, "Regular", WHITE, True)
-    p.point(371, 1, "Fix the work in advance.", "For a supported program, input and table sizes, the prover builds a guest that runs the existing child checks in a fixed order. It uses real Keccak. Anyone can rebuild this guest from the public statement.", 430)
+    p.point(371, 1, "Fix the work in advance.", "A dedicated guest runs the existing child checks in a fixed order using real Keccak. It also checks the child’s bytecode claim internally, so the verifier never sees that claim. The program and table sizes are public.", 430)
     p.point(458, 2, "Mix in real work on random data.", "Private hints choose dummy hash inputs, memory values and the order of some operations. These extra rows obey the ordinary rules. They act as masks by adding randomness to the values the proof reveals.", 517)
     p.point(545, 3, "Keep the first proof that passes the extra tests.", "The prover checks that the verifier’s challenges let the masks vary enough values together. On failure it tries again with fresh hints. Each attempt checks the original child. Retries add no layers.", 605)
     p.box(44, 629, 524, 98, FOAM, 8)
@@ -150,7 +150,7 @@ def privacy(p):
     p.box(44, 600, 524, 133, MIST, 8)
     p.text(60, 622, "What remains to establish", 14, "Heavy", INK)
     p.para(60, 642, 492, "The paper targets a difference below 2⁻¹³⁰ in the probability of any observer’s decision, including failure. It allows up to 2³² classical queries to the ideal permutation in either direction. The statement, child and prior information are fixed independently of it. The prover needs uniform private coins and keeps retries and timing hidden.", 11.2, 14, INK, stop=686)
-    p.para(60, 706, 492, "Lean checks parts of the argument. The full proof and its link to the code remain open. The fallback allows up to 2⁴⁸⁰ attempts, so the design has no practical worst-case guarantee.", 10.9, 13.6, MUTE, "Bold", stop=724)
+    p.para(60, 706, 492, "Lean checks the reduction to two comparisons. Proving them for the actual transcript remains open. A fallback allows up to 2⁴⁸⁰ attempts, so the measured average is no worst-case guarantee.", 10.9, 13.6, MUTE, "Bold", stop=724)
     p.c.showPage()
 
 

@@ -48,9 +48,14 @@ for i,p in enumerate(reserved):
     space -= previous.matched.get(i,0)*2896
     assert space > 2656
     free.append(space)
-assert all(sum(free[r::4]) > 24*208+2656 for r in range(4))
+# The implementation concatenates pools without reversing a half.
+assert previous.matched[0] == 10
+assert free[0] == 4840 and free[0]+10*2896 == 33800
+residues = [sum(free[r::4]) for r in range(4)]
+assert residues == [109936, 135600, 167456, 167456]
+assert min(residues) > 24*208+4*2656
 r1 = sum(free)-24*208-197*2320
-assert r1==118416
+assert r1 == 118416 > 16*2656
 assert 7*(B-600)-61*2320-800 == 312232
 assert m-56*8368-64*5968-9600==188416
 assert 61+61+57+197 == 376 == 200+16*11

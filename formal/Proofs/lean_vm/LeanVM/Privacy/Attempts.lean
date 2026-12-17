@@ -81,7 +81,7 @@ theorem oneView_trial [DecidableEq X] (oracle : Law C) (coins : Law R)
   exact h
 
 /-- Test a pair by first drawing its first component, then the second given the first. -/
-private theorem mean_pair (p : Law X) (K : X → Law Y) (f : X × Y → ℝ) :
+theorem mean_joint (p : Law X) (K : X → Law Y) (f : X × Y → ℝ) :
     mean (joint p K) f = mean p fun x ↦ mean (K x) fun y ↦ f (x, y) := by
   simp only [mean, joint, Fintype.sum_prod_type, Finset.mul_sum, mul_assoc]
 
@@ -94,7 +94,7 @@ theorem twoView_trial [DecidableEq X] (oracle : Law C) (coins : Law R)
         match (run q r, run q s) with
         | (some x, some _) => mean (observe q (some x)) f
         | _ => 0 := by
-  simp only [twoView, pairView, mean_pair, mean_trial]
+  simp only [twoView, pairView, mean_joint, mean_trial]
 
 /-- For every bounded test, both success experiments, scaled by the comparison
 pass probability `p` and its square, are within `δ` of the same comparison law. -/
