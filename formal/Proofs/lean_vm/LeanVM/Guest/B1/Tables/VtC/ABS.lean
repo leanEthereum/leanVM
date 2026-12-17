@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.ABDefs
 import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
+import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Tactic.IntervalCases
@@ -103,26 +104,35 @@ theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) 
   have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have P0 := vtP_holds H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   have m0 := M.fs0
-  have p0 : σh (.n 0) = ptr B.fsE := vtAB_param (by norm_num)
-  have p1 : σh (.n 1) = ptr B.cur := vtAB_param (by norm_num)
+  have p0 : σh (.n (val% «verify_tables» "sp@1")) = ptr B.fsE := vtAB_param (by norm_num)
+  have p1 : σh (.n (val% «verify_tables» "cursor@1")) = ptr B.cur := vtAB_param (by norm_num)
   -- the first permutation's outputs are `KECCAK` cells
   have hP : VtHS 0 1651 rd σh := VtHS.of_vsh (by simpa using P0)
-  have ka := hP.atomAt 1220 (.keccak ([.n 827, .n 829, .n 837, .n 839, .n 847, .n 849, .n 1175, .n 1177, .n 1191,
-    .n 1192, .n 1193, .n 1194, .n 1195] ++ zeroSlots 1197) (vRun 1201 13) fsFlags) (by decide +kernel)
-  have hst : ∀ k < 5, (σh (.n (1209 + k))).limb 2 = 0 := fun k hk ↦ by
+  have ka := hP.atomAt 1220 (.keccak ([.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"),
+      .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"),
+      .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"),
+      .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"),
+      .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0"),
+    .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[1]"),
+        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[2]"),
+        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[3]"),
+        .n (val% «verify_tables» "s27.u1.s2.u60.s6.t.s0.u2.s2.t.s0.t.s0.t.s0.t.s0.i0:fs_perm.s5.t.s0#0[4]")] ++ zeroSlots vtZ)
+            (vRun 1201 13) fsFlags) (by decide +kernel)
+  have hst : ∀ k < 5, (σh (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0 := fun k hk ↦ by
     have := (keccakHolds_fs.mp ka.2.2).2.2 ⟨8 + k, by omega⟩
     simp only [vRun, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range (show 8 + k < 13 by omega), Option.map_some, Option.getD_some, Function.comp_apply] at this
     rw [show 1209 + k = 1201 + (8 + k) by omega, this]
     exact cellsOfState_limb2 _ _ _
-  have hcur8 : ∀ i < 8, LoadHolds rd (σh (.n 1)) i ((H.xs5 ++ H.bcW).getD i 0) := fun i hi ↦ by
+  have hcur8 : ∀ i < 8,
+      LoadHolds rd (σh (.n (val% «verify_tables» "cursor@1"))) i ((H.xs5 ++ H.bcW).getD i 0) := fun i hi ↦ by
     have m := (readsAt_append.mp (readsAt_append.mp M.cur).1).1
     rw [p1, List.getD_eq_getElem _ _ (by simp [h.hx5, h.hbcW]; omega)]
     exact m i (by simp [h.hx5, h.hbcW]; omega)
   have S1 := vtB_share0 (rd := rd) (w := vtWo H B cert fs fp fps) hl hcur8 hst
   have hall := forall_slice_join (a := 0) (l1 := 1651) (l2 := vtFreshEnd - 1651) (by simpa using P0) S1
   have hS : VtHS 0 vtFreshEnd rd σh := VtHS.of_vsh (by simpa using hall)
-  have hcur : ReadsAt rd (σh (.n 1)) (H.xs5 ++ H.bcW) := by
+  have hcur : ReadsAt rd (σh (.n (val% «verify_tables» "cursor@1"))) (H.xs5 ++ H.bcW) := by
     rw [p1]; exact (readsAt_append.mp (readsAt_append.mp M.cur).1).1
   obtain ⟨ech, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (stateAt_of_readsAt m0).ptrOf) hcur
   exact ⟨by simpa using hall, hS, ech, hrun⟩
@@ -323,7 +333,7 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
           cellsOfState_limb2 S₀ false 11, cellsOfState_limb2 S₀ false 12]⟩
       hfa := fun k hk ↦ by
         rw [e1595]
-        have l := M.run1625 k (by simp [cellsList]; omega)
+        have l := M.runBc k (by simp [cellsList]; omega)
         have r := hrun k hk
         simp only [vRun, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
           Option.map_some, Option.getD_some] at r
@@ -332,7 +342,7 @@ theorem vtAB_hyp (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
         interval_cases k <;> rfl
       hpt := by rw [hslots]; exact M.bcp
       hpw := sPad
-      hT1 := vtAB_round h M (k := 0) (by norm_num) (by rw [e1595]; exact M.run1625) e1597 e1594
+      hT1 := vtAB_round h M (k := 0) (by norm_num) (by rw [e1595]; exact M.runBc) e1597 e1594
       hT2 := vtAB_round h M (k := 1) (by norm_num) (by rw [t0]; exact M.otr (k := 0) (by norm_num)) t1 t2
       hT3 := vtAB_round h M (k := 2) (by norm_num) (by rw [t0']; exact M.otr (k := 1) (by norm_num)) t1' t2'
       hacc := by
@@ -347,7 +357,8 @@ theorem vtAB_bus (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M
   have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   have hB := (vtB_complete (vtAB_hyp h hs hS₀ M)).1
-  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 := (pos% «verify_tables» "g_zc_n") - 743) sV (by simpa using hB)
+  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 :=
+      (pos% «verify_tables» "g_zc_n") - 743) sV (by simpa using hB)
   simpa using hall
 
 /-- **The tail rounds' arguments** are their honest data. -/

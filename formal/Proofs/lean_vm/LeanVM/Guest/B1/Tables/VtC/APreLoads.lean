@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vtEvA_load`: a load of `vtEvA` is a statement of `vtPreA` (no `ite` branch loads). `vtP_loadsB`: the loads of
 statements `743 ..< 1638` go through `vtBufsBIdx`'s pointers below their lengths (the kernel). `vt_prefix_loads`:
-on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `1650`, every load of
+on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtWb` below `bfs0@1`, every load of
 `vtEvA` reads inside `linP`: statements `0 ..< 743` by `vtS_loads`, the others by `vtP_loadsB`.
 -/
 
@@ -117,7 +117,8 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
     exact mem _ (vt_linP_ownMem (by omega) (by omega)) n hn
   obtain ⟨a03, -, -, a17, -, -, -⟩ := vtAllocVars_at
-  have aσ : ∀ j < 4, vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + j)) = w ((val% «verify_tables» "group_key") + j) := by
+  have aσ : ∀ j < 4, vtσ rd w (H.args B) (.n
+      ((val% «verify_tables» "group_key") + j)) = w ((val% «verify_tables» "group_key") + j) := by
     intro j hj
     interval_cases j
     · exact vt_allocAt hl 8 (k := 24) (by decide +kernel)
@@ -136,7 +137,8 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
   obtain ⟨sV, -⟩ := vtP_secS H B cert fs S₀ fp hκ ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩
     hlow hm hw
   have hτ33 : ∀ t < 6, H.τ t < 33 := fun t ht ↦ Nat.lt_trans (hτ31 t ht) (by norm_num)
-  have hdims : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map (gen ^ ·)) := by
+  have hdims : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "dims_g"))) (gen ^ H.lm :: (vtTauList H.τ).map
+      (gen ^ ·)) := by
     rw [p 6 (by norm_num)]
     exact hm _ (lin (B.dims, H.dimsW) (by simp [VtHonest.linL]))
   have hord : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
@@ -167,7 +169,8 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
       | (obtain ⟨q', h1, h2, h3⟩ := own (j := 3) (n := 24) (by norm_num) (a03 3 (by norm_num)) (ownG 3 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a29], h3⟩)
   -- statements `743 ..< 1700`
-  have e787 : vtσ rd w (H.args B) (.n (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
+  have e787 : vtσ rd w (H.args B) (.n
+      (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
     vt_allocAt hl 743 (k := 165) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
   rotate_left

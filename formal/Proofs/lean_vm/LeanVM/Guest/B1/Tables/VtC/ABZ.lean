@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.Tables.Kids.Loop10R
 import LeanVM.Guest.B1.Tables.Vt.AsmRun
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Tactic.IntervalCases
@@ -171,15 +172,18 @@ theorem VtMem.z1 (M : VtMem H B cert fs S₀ fp fps rd) :
 theorem VtMem.chi (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.chi) H.chiW :=
   M.linR (q := (B.chi, H.chiW)) (by simp [VtHonest.linLAt, VtHonest.linL])
 
-theorem vtAllocVars_Z : vtAllocVars.getD 125 0 = (val% «verify_tables» "zc_rounds") ∧ vtAllocVars.getD 126 0 = (val% «verify_tables» "zc_cprod") ∧
+theorem vtAllocVars_Z : vtAllocVars.getD 125 0 = (val% «verify_tables» "zc_rounds") ∧ vtAllocVars.getD 126 0 =
+    (val% «verify_tables» "zc_cprod") ∧
     vtAllocVars.getD 127 0 = (val% «verify_tables» "zc_rk") ∧ vtAllocVars.getD 128 0 = (val% «verify_tables» "zc_peq") ∧
     vtAllocVars.getD 16 0 = (val% «verify_tables» "zeta1") := by
   decide +kernel
 
 /-- **The table sumcheck's buffers' pointers.** -/
 theorem vtAB_zPtrs :
-    σh (.n (val% «verify_tables» "zc_rounds")) = ptr (H.ownJ fs fp 125) ∧ σh (.n (val% «verify_tables» "zc_cprod")) = ptr (H.ownJ fs fp 126) ∧
-      σh (.n (val% «verify_tables» "zc_rk")) = ptr (H.ownJ fs fp 127) ∧ σh (.n (val% «verify_tables» "zc_peq")) = ptr (H.ownJ fs fp 128) := by
+    σh (.n (val% «verify_tables» "zc_rounds")) = ptr (H.ownJ fs fp 125) ∧ σh (.n
+    (val% «verify_tables» "zc_cprod")) = ptr (H.ownJ fs fp 126) ∧
+      σh (.n (val% «verify_tables» "zc_rk")) = ptr (H.ownJ fs fp 127) ∧ σh (.n
+      (val% «verify_tables» "zc_peq")) = ptr (H.ownJ fs fp 128) := by
   have hl : (H.args B).length = 17 := rfl
   obtain ⟨a5, a6, a7, a8, -⟩ := vtAllocVars_Z
   have e : ∀ (p d j k : ℕ), stmtsEqb [.atom (.hint (.alloc (.n d) k))] ((vtAt p).take 1) = true →
@@ -193,11 +197,13 @@ theorem vtAB_zPtrs :
 
 /-- The statements the batching challenge's permutation reads, and it. -/
 noncomputable def vtXiRest : List Stmt := [
-    .atom (.load (.n 2389) (.n (val% «verify_tables» "bfs0@3")) 8), .atom (.load (.n 2390) (.n (val% «verify_tables» "bfs0@3")) 9),
-    .atom (.load (.n 2391) (.n (val% «verify_tables» "bfs0@3")) 10), .atom (.load (.n 2392) (.n (val% «verify_tables» "bfs0@3")) 11),
+    .atom (.load (.n 2389) (.n (val% «verify_tables» "bfs0@3")) 8),
+        .atom (.load (.n 2390) (.n (val% «verify_tables» "bfs0@3")) 9),
+    .atom (.load (.n 2391) (.n (val% «verify_tables» "bfs0@3")) 10),
+        .atom (.load (.n 2392) (.n (val% «verify_tables» "bfs0@3")) 11),
     .atom (.load (.n 2393) (.n (val% «verify_tables» "bfs0@3")) 12),
-    .atom (.keccak ([.n 1668, .n 1670, .n 1197, .n 1197, .n 1197, .n 1198, .n 1199, .n 1200, .n 2389, .n 2390,
-      .n 2391, .n 2392, .n 2393] ++ zeroSlots 1197) (vRun 2394 13) fsFlags)]
+    .atom (.keccak ([.n 1668, .n 1670, .n vtZ, .n vtZ, .n vtZ, .n 1198, .n 1199, .n 1200, .n 2389, .n 2390,
+      .n 2391, .n 2392, .n 2393] ++ zeroSlots vtZ) (vRun 2394 13) fsFlags)]
 
 theorem vtXiRest_eq : stmtsEqb (((vtAt vtXiLo).take (vtXiHi - vtXiLo)).filter (fun s ↦ !autoB s)) vtXiRest = true := by
   decide +kernel
@@ -228,7 +234,7 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
   have z := vt_zeros (rd := rd) (w := vtWo H B cert fs fp fps) hl
   have pk := vtc_packTop (rd := rd) (wo := vtWo H B cert fs fp fps) hl (x := .n 1662) (b := 1663) (t := dsObserve)
     (pos := 1707) (by simp) (by decide +kernel)
-  have hk : ∀ v ∈ [.n 1668, .n 1670, .n 1197, .n 1197, .n 1197, .n 1198, .n 1199, .n 1200, .n 2389, .n 2390,
+  have hk : ∀ v ∈ [.n 1668, .n 1670, .n vtZ, .n vtZ, .n vtZ, .n 1198, .n 1199, .n 1200, .n 2389, .n 2390,
       .n 2391, .n 2392, .n 2393], (σh v).limb 2 = 0 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
@@ -326,7 +332,7 @@ theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps 
     simp only [Nat.mul_zero, Nat.add_zero]
     rw [e]
     exact M.zR hn
-  · exact M.run2394
+  · exact M.runZc
   · have m := (readsAt_append.mp (readsAt_append.mp M.cur).1).2
     rwa [List.length_append, h.hx5, h.hbcW, ← ptr_add] at m
   · exact M.zK hn
@@ -348,11 +354,11 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (rd := rd)
   obtain ⟨-, -, -, -, a16⟩ := vtAllocVars_Z
   have g := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 2443
-    (.atom (.frameAddr (.n 2422) (vRun 2394 13))) (by decide +kernel)
+    (.atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (vRun 2394 13))) (by decide +kernel)
   simp only [GoodS, fixNe, Good] at g
-  have e2355 : σh (.n 2422) = ptr (vtRunAt cert 2394 fp) := by
+  have e2355 : σh (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) = ptr (vtRunAt cert 2394 fp) := by
     rw [g, vtWo_ge H B cert fs fp fps (by norm_num)]; exact (vtWb_frames H cert fs fp).2.1
-  have e766 : σh (.n 766) = ptr (H.ownJ fs fp 16) := by
+  have e766 : σh (.n (val% «verify_tables» "zeta1")) = ptr (H.ownJ fs fp 16) := by
     rw [s699, vtWo_lt H B cert fs fp fps (by norm_num), ← a16, vtWo_alloc H cert fs fp (by norm_num)]
   have hcap := vtAB_cap1606 (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps) (rd := rd) M
   refine vtZ_complete (rd := rd) (w := vtWo H B cert fs fp fps) hl (m := H.point.length) (n := H.n) (τ := H.τ)
@@ -373,7 +379,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     rw [vtTauList_getD ht]
   · intro k hk
     rw [e2355]
-    have l := M.run2394 k (by rw [cellsList_length]; exact hk)
+    have l := M.runZc k (by rw [cellsList_length]; exact hk)
     have r := hrun k hk
     simp only [vRun, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hk,
       Option.map_some, Option.getD_some] at r

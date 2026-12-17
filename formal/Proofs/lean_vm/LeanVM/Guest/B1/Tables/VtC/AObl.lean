@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Tables.VtWords
 public import LeanVM.Guest.Budget.Weighs
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
+import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 
@@ -55,7 +56,7 @@ noncomputable def ownF (cert : FnId → V → ℕ) (fs : FnId → ℕ) (fp : ℕ
 /-- **The returns**: the final state's run, the cursor past the words, `g^n`, the bytecode's value, the
 public input's challenge, where the column evaluations start. -/
 noncomputable def retsF (cert : FnId → V → ℕ) (fp : ℕ) : List E :=
-  [ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@54") fp), ptr B.cur * gen ^ H.words.length, gen ^ H.n, H.bv, H.rm, ptr B.cur * gen ^ H.cewAt]
+  [ptr (vtRunAt cert vtLastOut fp), ptr B.cur * gen ^ H.words.length, gen ^ H.n, H.bv, H.rm, ptr B.cur * gen ^ H.cewAt]
 
 /-- **The node's valuation**: the oracle's at the frame pointer `fp` and the callees' `fps`, on a
 memory defined below `2^14` holding the caller's buffers (the state run `fs0` points at holding

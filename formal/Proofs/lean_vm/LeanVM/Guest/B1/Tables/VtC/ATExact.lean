@@ -88,7 +88,8 @@ end
 
 /-! ## The honest valuation's facts -/
 
-theorem vtAllocVars_range : ∀ j < 129, vtAllocVars.getD j 0 < 1650 ∨ 1662 ≤ vtAllocVars.getD j 0 := by
+theorem vtAllocVars_range : ∀ j < 129,
+    vtAllocVars.getD j 0 < (val% «verify_tables» "bfs0@1") ∨ (val% «verify_tables» "x@9") ≤ vtAllocVars.getD j 0 := by
   decide
 
 theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
@@ -204,7 +205,8 @@ def vtTDigA (b w t : ℕ) : Atom :=
 def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
 /-- The two limbs hints. -/
-def vtTLimbA : List Atom := [.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]), .hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")])]
+def vtTLimbA : List Atom := [.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]),
+    .hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")])]
 
 /-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
@@ -273,8 +275,10 @@ set_option maxRecDepth 20000 in
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
-  have g1 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") (.atom (.hint (.limbs (.n (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@2") (.atom (.hint (.limbs (.n (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))) (by decide +kernel)
+  have g1 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@1") (.atom (.hint (.limbs (.n
+      (val% «verify_tables» "pi_0")) [.n (val% «verify_tables» "lo[0]@1")]))) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl (pos% «verify_tables» "lo[0]@2") (.atom (.hint (.limbs (.n
+      (val% «verify_tables» "pi_1")) [.n (val% «verify_tables» "lo[0]@2")]))) (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha

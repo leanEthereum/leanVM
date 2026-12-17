@@ -48,11 +48,13 @@ theorem vt_load_rest {a len : ℕ} {rest : List Stmt}
 
 /-- **The loads of `vtZLo ..< vtZHi`** read the run `bfs0@3` names, the records and the running
 products. -/
-theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hn34 : n ≤ 34)
-    {bufs : List (E × ℕ)} (bR : (σv (.n (val% «verify_tables» "zc_rounds")), 105) ∈ bufs) (bC : (σv (.n (val% «verify_tables» "zc_cprod")), 35) ∈ bufs)
+theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n
+    (val% «verify_tables» "g_zc_n")) = gen ^ n) (hn34 : n ≤ 34)
+    {bufs : List (E × ℕ)} (bR : (σv (.n (val% «verify_tables» "zc_rounds")),
+    105) ∈ bufs) (bC : (σv (.n (val% «verify_tables» "zc_cprod")), 35) ∈ bufs)
     (bS : (σv (.n (val% «verify_tables» "bfs0@3")), 13) ∈ bufs) :
     LoadsInBuf σv bufs ((vtPre.drop vtZLo).take (vtZHi - vtZLo)) := by
-  have vL : σv (.n 2432) = σv (.n 2420) * gen ^ (3 * n) := by
+  have vL : σv (.n (val% «verify_tables» "zc_last")) = σv (.n (val% «verify_tables» "zc_rounds")) * gen ^ (3 * n) := by
     rw [zM hl 2458 2432 2420 2431 (by omega) (by omega) (by decide +kernel),
       zM hl 2457 2431 2430 2341 (by omega) (by omega) (by decide +kernel),
       zM hl 2456 2430 2341 2341 (by omega) (by omega) (by decide +kernel), hn]
@@ -73,12 +75,13 @@ theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n (val% «verify
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bR (by norm_num)
   · exact vt_inBuf_direct bC (by norm_num)
-  · exact ⟨(σv (.n 2420), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
-  · exact ⟨(σv (.n 2420), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
-  · exact ⟨(σv (.n 2420), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n (val% «verify_tables» "zc_rounds")), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
 
 /-- **The loads of `vtZtLo ..< vtZtHi`** read `claim_pool`. -/
-theorem vtZt_inBuf {bufs : List (E × ℕ)} {N : ℕ} (b11 : (σv (.n 11), N) ∈ bufs) (hN : nPooled + 3 ≤ N) :
+theorem vtZt_inBuf {bufs : List (E × ℕ)} {N : ℕ} (b11 : (σv (.n (val% «verify_tables» "claim_pool")),
+    N) ∈ bufs) (hN : nPooled + 3 ≤ N) :
     LoadsInBuf σv bufs ((vtPre.drop vtZtLo).take (vtZtHi - vtZtLo)) := by
   intro d p off hm
   have hr := vt_load_rest zTail_rest hm

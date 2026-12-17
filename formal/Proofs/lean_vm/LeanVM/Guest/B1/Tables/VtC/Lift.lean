@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 
@@ -73,7 +74,9 @@ theorem vt_not_loop : coreProgram.loop fn_idx% «verify_tables» = false := by d
 theorem vt_noLoadIte : vtPre.all noLoadIte = true := by decide +kernel
 
 /-- **`verify_tables`' three `frameAddr`s.** -/
-theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "nxt[0]@2")), (.n (val% «verify_tables» "s61.i0:fs_store.s1#0"), .n (val% «verify_tables» "nxt[0]@3")), (.n (val% «verify_tables» "s87.i1:fs_ptr.s1#0"), .n (val% «verify_tables» "nxt[0]@54"))] := by
+theorem vt_addrs : vtPre.filterMap Main.Stmt.addrS = [(.n (val% «verify_tables» "bfs0@1~4"),
+    .n (val% «verify_tables» "nxt[0]@2")), (.n (val% «verify_tables» "s61.i0:fs_store.s1#0"),
+    .n (val% «verify_tables» "nxt[0]@3")), (.n vtPtr, .n vtLastOut)] := by
   decide +kernel
 
 /-! ## The frame runs -/
@@ -83,33 +86,43 @@ def vtRunAt (cert : FnId → V → ℕ) (r fp : ℕ) : ℕ := fp + cert fn_idx% 
 
 /-- **The certificate places `verify_tables`' three runs of thirteen cells apart.** -/
 def VtRunsApart (cert : FnId → V → ℕ) : Prop :=
-  (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")) ∨
-      cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2"))) ∧
-    (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@54")) ∨
-      cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@54")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2"))) ∧
-    (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@54")) ∨
-      cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@54")) + 13 ≤ cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")))
+  (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2")) + 13 ≤ cert fn_idx% «verify_tables» (.n
+  (val% «verify_tables» "nxt[0]@3")) ∨
+      cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")) + 13 ≤ cert fn_idx% «verify_tables» (.n
+      (val% «verify_tables» "nxt[0]@2"))) ∧
+    (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@2")) + 13 ≤ cert fn_idx% «verify_tables»
+    (.n vtLastOut) ∨
+      cert fn_idx% «verify_tables» (.n vtLastOut) + 13 ≤ cert fn_idx% «verify_tables» (.n
+      (val% «verify_tables» "nxt[0]@2"))) ∧
+    (cert fn_idx% «verify_tables» (.n (val% «verify_tables» "nxt[0]@3")) + 13 ≤ cert fn_idx% «verify_tables»
+    (.n vtLastOut) ∨
+      cert fn_idx% «verify_tables» (.n vtLastOut) + 13 ≤ cert fn_idx% «verify_tables» (.n
+      (val% «verify_tables» "nxt[0]@3")))
 
 /-- The returned run: the final state `S'`. -/
-def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert (val% «verify_tables» "nxt[0]@54") fp, cellsList S')]
+def vtLret (cert : FnId → V → ℕ) (S' : KeccakState) (fp : ℕ) : Main.Layout := [(vtRunAt cert vtLastOut fp, cellsList S')]
 
 /-- The two other runs: the first tail round's state `S1`, the table sumcheck's first state `S2`. -/
 def vtLfr (cert : FnId → V → ℕ) (S1 S2 : KeccakState) (fp : ℕ) : Main.Layout :=
-  [(vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp, cellsList S1), (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp, cellsList S2)]
+  [(vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp, cellsList S1),
+  (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp, cellsList S2)]
 
 private theorem vt_mem_pos {s : Stmt} {n : ℕ} (h : stmtsEqb [s] ((vtPre.drop n).take 1) = true) : s ∈ vtPre := by
   have e := stmtsEqb_sound h
   have : s ∈ (vtPre.drop n).take 1 := by rw [← e]; simp
   exact List.mem_of_mem_drop (List.mem_of_mem_take this)
 
-private theorem vt_runBcState : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "bfs0@1~4")) (.n (val% «verify_tables» "nxt[0]@2") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i)))]
+private theorem vt_runBcState : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "bfs0@1~4")) (.n
+    (val% «verify_tables» "nxt[0]@2") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i)))]
     ((vtPre.drop (pos% «verify_tables» "bfs0@1~4")).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_runZcState : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n (val% «verify_tables» "nxt[0]@3") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@3") + i)))]
+private theorem vt_runZcState : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n
+    (val% «verify_tables» "nxt[0]@3") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@3") + i)))]
     ((vtPre.drop (pos% «verify_tables» "s61.i0:fs_store.s1#0")).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
-private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n (val% «verify_tables» "s87.i1:fs_ptr.s1#0")) (.n (val% «verify_tables» "nxt[0]@54") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@54") + i)))]
-    ((vtPre.drop (pos% «verify_tables» "s87.i1:fs_ptr.s1#0")).take 1) = true := by rw [vtPre_drop]; decide +kernel
+private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
+    ((val% «verify_tables» "nxt[1]@54") + i)))]
+    ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
@@ -162,8 +175,9 @@ theorem vtL_runs (σ : Val) (S' S1 S2 : KeccakState) (fp : ℕ) : ∀ i, RegionL
 
 /-- **The `frameAddr`s point at their runs** when the three pointers do. -/
 theorem vt_addrs_of {σ : Val} {fp : ℕ}
-    (h : σ (.n (val% «verify_tables» "bfs0@1~4")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) ∧ σ (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp) ∧
-      σ (.n (val% «verify_tables» "s87.i1:fs_ptr.s1#0")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@54") fp)) :
+    (h : σ (.n (val% «verify_tables» "bfs0@1~4")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@2") fp) ∧ σ (.n
+    (val% «verify_tables» "s61.i0:fs_store.s1#0")) = ptr (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp) ∧
+      σ (.n vtPtr) = ptr (vtRunAt cert vtLastOut fp)) :
     ∀ q ∈ vtPre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert fn_idx% «verify_tables» q.2)) := by
   rw [vt_addrs]
   simp only [List.mem_cons, List.not_mem_nil, or_false]
@@ -259,7 +273,8 @@ noncomputable def otrK (cert : FnId → V → ℕ) (fp k : ℕ) : KidDem :=
 noncomputable def loopK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) : KidDem :=
   ⟨fn_idx% «verify_tables_loop0», decide (0 < D.n),
     fun _ ↦ [1, gen ^ D.n, ptr (D.rb fp), ptr (D.bk fp), ptr (D.bp fp)],
-    fun ps ↦ l10Lin fs cert D.S0 D.cl0 D.xs D.n (D.rb fp) D.bcur (D.bk fp) (D.bp fp) 0 (vtRunAt cert (val% «verify_tables» "nxt[0]@3") fp)
+    fun ps ↦ l10Lin fs cert D.S0 D.cl0 D.xs D.n (D.rb fp) D.bcur (D.bk fp) (D.bp fp) 0 (vtRunAt cert
+    (val% «verify_tables» "nxt[0]@3") fp)
       (ps.getLastD 0),
     fun ps rets L Ld ↦ (rets = [] ∧
       L = loopOut fs cert fn_idx% «verify_tables_loop0» 52 (fun k ↦ (zcRec D.S0 D.cl0 D.xs k).1) D.n 0
