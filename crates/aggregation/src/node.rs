@@ -33,6 +33,8 @@ use std::sync::{Mutex, PoisonError};
 /// - `output`: which covered claims the proof attests.
 /// - `log_inv_rate`: the code rate's log, in [`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`];
 ///   higher gives smaller proof size but slower proving time.
+/// - The node weighs at most `200000`: `8200` a child, `800` a blob, `16` a raw leanXMSS claim, `100` a raw
+///   leanSPHINCS claim, `1` a child's claim.
 ///
 /// Calls run one at a time: a second waits for the first. Of several signatures on one claim, the first in the given
 /// order is the one used, valid or not.
@@ -103,6 +105,18 @@ pub fn aggregate(
     }
     let raw_lean_xmss_claims = sorted_claims(&mut raw_lean_xmss);
     let raw_lean_sphincs_claims = sorted_claims(&mut raw_lean_sphincs);
+    // `formal/`'s `nodeWeight` and `nodeBudget`.
+    let child_claims: usize = (children.iter())
+        .map(|(claims, _)| claims.lean_xmss.len() + claims.lean_sphincs.len())
+        .sum();
+    let weight = 8200 * children.len()
+        + 800 * blobs.map_or(0, lean_da::BlobMatrix::n_blobs)
+        + 16 * raw_lean_xmss.len()
+        + 100 * raw_lean_sphincs.len()
+        + child_claims;
+    if weight > 200_000 {
+        return Err(AggregateError::InvalidInput("the node exceeds the size budget"));
+    }
     let cover = plan_coverage(&raw_lean_xmss_claims, &raw_lean_sphincs_claims, children, declare)?;
     if cover.lean_xmss.signers.is_empty() && cover.lean_sphincs.signers.is_empty() && da_root.is_none() {
         return Err(AggregateError::InvalidInput("nothing to publish"));

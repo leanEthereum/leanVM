@@ -654,7 +654,7 @@ fn native_abi_rejects_malformed_pointers_and_lengths() {
 
         // Children: a count above `MAX_CHILDREN` fails before any handle is read.
         let max = lean_pq::MAX_CHILDREN;
-        assert_eq!(max, 16, "LPQ_MAX_CHILDREN in the header");
+        assert_eq!(max, 32, "LPQ_MAX_CHILDREN in the header");
         let nulls = [ptr::null_mut::<AggregateHandle>(); lean_pq::MAX_CHILDREN + 1];
         for count in [max + 1, usize::MAX] {
             let code =

@@ -373,7 +373,7 @@ theorem mainGoalL5TBR (SB : FnId → ℕ)
       (fun rd => L5From (hEx w) (hEs w) (Pxs rd) (Pss rd) w.children.length 0)
       (l5B fs SB Bxs Bss w) := by
   intro hnc
-  have hnc16 := hl.children_le_sixteen
+  have hnc32 := hl.children_le
   have h := l5_completeAtTBR fs cert SB hSD (Bxs := Bxs) (Bss := Bss)
     (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 7) (D := hP fs fp iv s w 3)
     (Pi := hP fs fp iv s w 4) (Cr := hP fs fp iv s w 6) (nk := w.children.length)

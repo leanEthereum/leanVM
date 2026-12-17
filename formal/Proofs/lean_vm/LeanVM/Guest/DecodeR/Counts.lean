@@ -14,7 +14,7 @@ import LeanVM.Guest.Value.Bits
 On a valid execution, the counts the decoder's readers take off `main`'s words are those
 `main`'s checks bound (`counts_valid`): the claims of both schemes and the slots of both regions
 below the memory's size, the raw signatures of each scheme too (each count the exponent of an
-address of the memory, `assert_gpow`), at most `16` children. Read off a dictionary holding the
+address of the memory, `assert_gpow`), at most `32` children. Read off a dictionary holding the
 lane table, they are `main`'s (`gLogR_mw`).
 -/
 
@@ -37,7 +37,7 @@ theorem load_gpow_lt {κ : ℕ} (hκ : κ ≤ 30) (L : MemoryImage κ) {x w : E}
 variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- **The counts on a valid execution**: the claims of both schemes and both regions' slots
-below the memory's size, each scheme's raw signatures too, at most `16` children. -/
+below the memory's size, each scheme's raw signatures too, at most `32` children. -/
 theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 0)) + gLog (End.mainValWith t.memory.read (.n 3)) <
         2 ^ t.logMemorySize ∧
@@ -45,7 +45,7 @@ theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestPro
         gLog (End.mainValWith t.memory.read (.n 23)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
-      gLog (End.mainValWith t.memory.read (.n 6)) ≤ 16 := by
+      gLog (End.mainValWith t.memory.read (.n 6)) ≤ 32 := by
   have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hT := total_lt hκ (L := t.memory) rfl MF

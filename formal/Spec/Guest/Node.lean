@@ -159,6 +159,13 @@ def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List Chil
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
 
+/-- A node's weight on the size budget (`nodeBudget`). -/
+def nodeWeight (children blobRows xmss sphincs childClaims : Nat) : Nat :=
+  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + childClaims
+
+/-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/
+def nodeBudget : Nat := 200000
+
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 
 end LeanVM.Node
