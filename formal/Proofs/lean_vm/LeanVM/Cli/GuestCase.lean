@@ -98,11 +98,11 @@ def childR : R Child := do
   expect "proof"
   return ⟨statement, fresh, ← bytesR⟩
 
-/-- A leanXMSS signature's bytes, as the signature lays them out: the leaf index (little-endian), the
+/-- A leanXMSS signature's bytes, as the signature lays them out: the leaf index (big-endian), the
 randomizer, the chain values and the path. -/
 def xmssSigR : R (List UInt8) := do
   let index ← nat
-  return (HashSig.bigEndian 4 index).reverse ++ (← bytesR) ++ (← many bytesR).flatten ++
+  return HashSig.bigEndian 4 index ++ (← bytesR) ++ (← many bytesR).flatten ++
     (← many bytesR).flatten
 
 /-- A leanSPHINCS signature's bytes, as the signature lays them out: the randomizer, each FORS tree's

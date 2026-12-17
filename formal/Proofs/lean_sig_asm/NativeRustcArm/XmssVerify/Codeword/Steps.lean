@@ -24,13 +24,13 @@ def digitSum (d : List UInt8) : Nat := ((digitsPre d 80).map UInt8.toNat).sum
 
 /-- **After the codeword**, from the machine `m₀` at `b5`: the frame; the bytes outside the
 `WriteArea` those of `m₀`; the 80 digits at `2776`; X10 the digits `2776`, X12 `20`, X20 `3056`,
-X21 `472`, X25 `136`, X27 `2856`, X28 `0`, X23 `6144`. -/
+X21 `472`, X25 `136`, X26 `2856`, X27 `0`, X23 `6144`. -/
 def AfterCodeword (r : Run) (m₀ m : MachineData) : Prop :=
   r.Frame m ∧ SameOutside m₀.dmem m.dmem (WriteArea r) ∧
     BytesAt m.dmem (r.off copyAt) (digitsPre r.digest 80) ∧
     Run.RegIs m .X10 (r.off copyAt) ∧ Run.RegIs m .X12 20 ∧ Run.RegIs m .X19 (r.off 3056) ∧
-    Run.RegIs m .X24 136 ∧ Run.RegIs m .X27 (r.off 2856) ∧
-    Run.RegIs m .X26 0 ∧ Run.RegIs m .X23 (r.off 6144)
+    Run.RegIs m .X24 136 ∧ Run.RegIs m .X26 (r.off 2856) ∧
+    Run.RegIs m .X28 0 ∧ Run.RegIs m .X23 (r.off 6144)
 
 end
 
@@ -43,7 +43,7 @@ theorem b5_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) 
     (h : AtSum r m) :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ st.pc = r.pc b6Offset ∧ AtDigits r m 0 st.data) ⟨m, r.pc b5Offset⟩ := by
-  obtain ⟨hF, hD, h19, h24, h27, h23⟩ := h
+  obtain ⟨hF, hD, h19, h24, h26, h23⟩ := h
   have hok := ok5_true
   rw [ok5] at hok
   rcases hx : exec b5 (frameS [(.X19, .ptr 0 digestAt)]) with _ | ⟨S, x⟩
@@ -52,12 +52,12 @@ theorem b5_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) 
   rw [hx] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true,
     List.isEmpty_iff, keptRegs, and_assoc] at hok
-  obtain ⟨rfl, hmem, hsp, hs8, hs19, hs29, hs23, hs27, hs24⟩ := hok
+  obtain ⟨rfl, hmem, hsp, hs8, hs19, hs29, hs23, hs26, hs24⟩ := hok
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0)
     (known := [(.X29, .ptr 0 6512), (.X19, .ptr 0 digestAt), (.X24, .ptr 0 digitsAt),
-      (.X27, .ptr 0 2856), (.X23, .ptr 0 6144)]) (labels := []) (bounds := []) (aliases := [])
-    ⟨hF.2.1, known_ptr h19, known_ptr h24, known_ptr h27, known_ptr h23, trivial⟩ trivial trivial
+      (.X26, .ptr 0 2856), (.X23, .ptr 0 6144)]) (labels := []) (bounds := []) (aliases := [])
+    ⟨hF.2.1, known_ptr h19, known_ptr h24, known_ptr h26, known_ptr h23, trivial⟩ trivial trivial
     trivial
   refine blk r hp b5_in_code (List.cons_ne_nil _ _) hx hwf hm fun st hm' hpc ↦ .done _ ⟨?_, ?_⟩
   · rw [← b5_next]
@@ -65,7 +65,7 @@ theorem b5_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) 
   have hd : st.data.dmem = m.dmem := hm'.dmem_eq hwf hmem
   refine ⟨Run.Frame.of_match r hpre hF hm' hwf hsp hs29 (by simp [Run.frameWrites, hmem]),
     fun _ _ ↦ by rw [hd], by rw [hd]; exact hD, fun i hi ↦ absurd hi (by simp [digitsPre]), ?_,
-    regIs_ptr hm' hs19, regIs_ptr hm' hs23, regIs_ptr hm' hs27, regIs_ptr hm' hs24⟩
+    regIs_ptr hm' hs19, regIs_ptr hm' hs23, regIs_ptr hm' hs26, regIs_ptr hm' hs24⟩
   exact regIs_lit hm' hs8
 
 omit [NativeRustcArm.Host] in
@@ -82,12 +82,12 @@ theorem b78_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       (digitSum r.digest ≠ 160 ∧ r.Done false st) ∨ (digitSum r.digest = 160 ∧
         st.pc = r.pc b10Offset ∧ AfterCodeword r m₀ st.data)) ⟨m, r.pc b7Offset⟩ := by
-  obtain ⟨hF, hso, hD, hX, h8, h19, h24, h27, h23⟩ := h
+  obtain ⟨hF, hso, hD, hX, h8, h19, h24, h26, h23⟩ := h
   obtain ⟨S, t, hx, hperm, hsp, hs29, harea, hfw⟩ := ok7_spec
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0) (known := keptRegs) (labels := [])
     (bounds := []) (aliases := [])
-    ⟨hF.2.1, known_ptr h24, known_ptr h27, known_ptr h23, trivial⟩ trivial trivial trivial
+    ⟨hF.2.1, known_ptr h24, known_ptr h26, known_ptr h23, trivial⟩ trivial trivial trivial
   have hX80 : BytesAt (r.env m).mem0 ((r.env m).base 0 + BitVec.ofNat 64 digitsAt)
       (digitsPre r.digest 80) := hX
   have hsum : (t.eval (r.env m)).toNat = digitSum r.digest :=
@@ -123,7 +123,7 @@ theorem b78_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
       exact absurd hok Bool.false_ne_true
     rw [hx8] at hok
     simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, and_assoc] at hok
-    obtain ⟨rfl, hsp8, hs29', hs10, hs12, hs19', hs24', hs27', hs26, hs23', harea8, hcopy,
+    obtain ⟨rfl, hsp8, hs29', hs10, hs12, hs19', hs24', hs26', hs28, hs23', harea8, hcopy,
       hfw8⟩ := hok
     refine blk r hp b8_in_code (List.cons_ne_nil _ _) hx8 hwf hm' fun st2 hm2 hpc2 ↦
       .done _ (.inr ⟨hs, ?_, ?_⟩)
@@ -133,7 +133,7 @@ theorem b78_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre)
     refine ⟨Run.Frame.of_match r hpre hF hm2 hwf hsp8 hs29' hfw8,
       fun p hp' ↦ (sameOutside_area hpre hm2 hwf harea8 p hp').trans (hso p hp'), ?_,
       regIs_ptr hm2 hs10, regIs_lit hm2 hs12, regIs_ptr hm2 hs19', regIs_lit hm2 hs24',
-      regIs_ptr hm2 hs27', regIs_lit hm2 hs26, regIs_ptr hm2 hs23'⟩
+      regIs_ptr hm2 hs26', regIs_lit hm2 hs28, regIs_ptr hm2 hs23'⟩
     intro i hi
     rw [length_digitsPre] at hi
     rw [r.off_add, show r.off (copyAt + i) = r.base + BitVec.ofNat 64 (copyAt + i) from rfl,

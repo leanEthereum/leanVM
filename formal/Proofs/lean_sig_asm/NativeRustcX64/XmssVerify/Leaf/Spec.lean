@@ -6,8 +6,8 @@ public import NativeRustcX64.XmssVerify.Leaf.Stages
 # Region 5, the leaf (x86-64)
 
 From the chain ends at `2736` (`b45`), the stages `b45` to `b50` reach `b51` with the leaf
-`wotsLeafHash pp e ends` at `192` (`leaf_spec`): the hasher at `2736` absorbs `P` from `172`, the
-address from `432` and the ends' copy from `1136`.
+`wotsLeafHash pp e ends` at `200` (`leaf_spec`): the hasher at `2736` absorbs `P` from `180`, the
+address from `440` and the ends' copy from `1136`.
 -/
 
 namespace NativeRustcX64.XmssVerifyProof

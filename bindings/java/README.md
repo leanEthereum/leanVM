@@ -8,7 +8,7 @@ Maven Central, `io.github.crate-crypto:lean-pq`, JDK 25. Gradle (Kotlin DSL):
 
 <!-- x-release-please-start-version -->
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.24.0")
+implementation("io.github.crate-crypto:lean-pq:0.25.0")
 ```
 <!-- x-release-please-end -->
 
@@ -19,7 +19,7 @@ Maven:
 <dependency>
   <groupId>io.github.crate-crypto</groupId>
   <artifactId>lean-pq</artifactId>
-  <version>0.24.0</version>
+  <version>0.25.0</version>
 </dependency>
 ```
 <!-- x-release-please-end -->
@@ -45,7 +45,7 @@ try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(seed32, 0, 1023);
 }
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. A leaf index is an unsigned 32-bit value in a `long`; any other value throws `IllegalArgumentException`.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `AutoCloseable`: use try-with-resources.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.

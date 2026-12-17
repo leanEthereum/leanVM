@@ -28,7 +28,7 @@ def pathS : Sym := .bin .add .W64 (.ptr 0 512) (.var 1)
 /-- The registers the loop head knows. -/
 def headKnown : List (XReg × Sym) :=
   [(.X19, .ptr 0 2856), (.X28, .ptr 0 472), (.X21, .ptr 0 6168), (.X22, .var 0),
-    (.X23, .ptr 0 6144), (.X24, pathS), (.X25, .lit 2), (.X27, .ptr 0 2776), (.X29, .ptr 0 6512)]
+    (.X23, .ptr 0 6144), (.X24, pathS), (.X25, .lit 2), (.X26, .ptr 0 2776), (.X29, .ptr 0 6512)]
 
 /-- The loop head's state: `headKnown`, the level below `32`, `20 z` below `621`. -/
 def headS : SState :=

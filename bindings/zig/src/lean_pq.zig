@@ -6,7 +6,7 @@
 //! messages. Building a key hashes the first `2^10` one-time keys of the top tree, about 629
 //! thousand Keccak permutations, and the key keeps them for signing.
 //! Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-//! signature's first four bytes are its leaf index, little-endian. Secret keys, VRF
+//! signature's first four bytes are its leaf index, big-endian. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.
 const std = @import("std");

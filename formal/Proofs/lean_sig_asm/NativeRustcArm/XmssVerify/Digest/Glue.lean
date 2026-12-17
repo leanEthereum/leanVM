@@ -10,8 +10,8 @@ state of the frame (`Frame`), its writes in the frame below the saved registers 
 and its callee-saved registers but X19 kept (`keepsBut`), it reaches a state of the frame with
 them kept (`SavedBut`, `Run.piece`). The block sets X19, which is callee-saved, to the digest's
 address. In that state: bytes it did not write (`kept`), bytes it stored from loads
-(`copies`, `copy`), bytes of a register a load set in the piece before (`carry`). The call that
-ends the block: `Run.callStep`.
+(`copies`, `copy`) and from registers (`write_reg`), the bytes of a register a load set in the
+piece before (`carry`, in `Blocks`). The call that ends the block: `Run.callStep`.
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Digest
@@ -65,20 +65,6 @@ theorem copy [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env
     rfl
   · cases hc
 
-/-- **A register a load set**: its low `n` bytes are those the load read. -/
-theorem carry [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {x : XReg}
-    {r o n : Nat} (h : S.reg x = some (.load r o n)) {bs : List UInt8}
-    (hb : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
-    (List.range n).map (byteOf (m.regs.getXReg x).toBitVec) = bs := by
-  rw [hm.regs x _ h]
-  subst hl
-  apply List.ext_getElem (by simp)
-  intro t h1 h2
-  rw [List.getElem_map, List.getElem_range]
-  show byteOf (env.load r o bs.length) t = _
-  rw [byteOf_load h2 hn, ← addr_add, hb t h2]
-  rfl
-
 /-- Two slices side by side. -/
 theorem slice_append (l : List UInt8) {a b c d e : Nat} (hd : a + b = d) (he : b + c = e) :
     slice l a b ++ slice l d c = slice l a e := by
@@ -119,6 +105,15 @@ theorem write_val {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SStat
     (hw : covers S.mem 0 o n v = true) :
     BytesAt m'.dmem (r.off o) ((List.range n).map (byteOf (v.eval (penv r m rs)))) :=
   bytesAt_write_val hm (penv_regions0 m rs) ho hw
+
+/-- **A register's bytes written** by a piece in the frame: the bytes it held before the piece. -/
+theorem write_reg {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
+    (hm : Match (penv r m rs) S m') {o n : Nat} (ho : o + n ≤ frameSize) {x : XReg}
+    (hw : covers S.mem 0 o n (.reg x) = true) {bs : List UInt8}
+    (hx : (List.range n).map (byteOf (m.regs.getXReg x).toBitVec) = bs) :
+    BytesAt m'.dmem (r.off o) bs := by
+  have := write_val hm ho hw
+  rwa [show (Sym.reg x).eval (penv r m rs) = (m.regs.getXReg x).toBitVec from rfl, hx] at this
 
 /-- **Frame bytes copied** by a piece from region `r'`. -/
 theorem copy0 {m m' : MachineData} {rs : List (BitVec 64 × Nat)} {S : SState}
@@ -162,7 +157,7 @@ theorem Inputs.of_piece (hpre : r.Pre) {m m' : MachineData} {rs : List (BitVec 6
     (hfw : Run.frameWrites S = true) (hn : Run.noWriteIn S 472 2304 = true) (h : r.Inputs m) :
     r.Inputs m' := by
   have := frameSize_eq
-  refine ⟨kept hpre hm hwf hfw (length_pkB r) (by omega) h.1
+  refine ⟨kept hpre hm hwf hfw (length_keyMem r) (by omega) h.1
       (noWriteIn_mono hn (by omega) (by omega)),
     kept hpre hm hwf hfw (length_sigMem' r) (by omega) h.2
       (noWriteIn_mono hn (by omega) (by omega))⟩
@@ -182,16 +177,16 @@ theorem wf_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 6
   rfl
 
 /-- **A piece's state** for a state of the frame: the region-1 pointers `k`, the labels at its
-base, X27 `2856`. -/
+base, X26 `2856`. -/
 theorem match_piece (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) {a : BitVec 64} {n : Nat}
     {k : List (XReg × Sym)} {labels : List (Label × Nat)}
     (hk : AllOf (fun p ↦ (m.regs.getXReg p.1).toBitVec = p.2.eval (penv r m [(a, n)])) k)
     (hlabels : AllOf (fun p ↦ (penv r m [(a, n)]).base p.2 = (Labels.label p.1).toBitVec) labels)
-    (h27 : Run.RegIs m .X27 (r.off 2856)) :
+    (h26 : Run.RegIs m .X26 (r.off 2856)) :
     Match (penv r m [(a, n)]) (pieceS n k labels) m := by
   refine Sym.match_ofMachine
     ⟨rfl, fun _ ↦ r.base_aligned hpre, rfl, fun h ↦ absurd h Bool.false_ne_true, trivial⟩
-    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 2856) h27, regIs_ptr0 (o := 6512) hF.2.1, trivial⟩) hlabels trivial trivial
+    ?_ (allOf_append hk ⟨regIs_ptr0 (o := 2856) h26, regIs_ptr0 (o := 6512) hF.2.1, trivial⟩) hlabels trivial trivial
   show m.regs.SP.toBitVec = r.base + BitVec.ofInt 64 0
   simp only [BitVec.ofInt_ofNat, BitVec.add_zero]
   exact hF.1

@@ -6,7 +6,7 @@ public import NativeRustcX64.XmssVerify.Chains.StepMid
 # A chain's step on x86-64, its head: the payload, the address, `P`, the address and the value
 absorbed
 
-`b14` copies the chain's value to `1104`, builds the step's address `adrs 0 e i j` at `274` and
+`b14` copies the chain's value to `1104`, builds the step's address `adrs 0 e i j` at `282` and
 `memset`s the hasher at `1136` (`seg_b14`); `b15` to `b23` write `P` into its buffer (`1336`), count
 `buf_len` to 20, spill the next position at `56` and copy the address after `P` (`seg_b15`);
 `b24`, `b20`, `b28`, `b30` to `b32` count `buf_len` to 42 and copy the value after `P | A`
@@ -106,10 +106,10 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {i j : Nat} (hj : j ≤ 2)
     {A V : List UInt8} (hA : A.length = 22) (hV : V.length = 20) {R : MachineState → Prop}
     {m : MachineData} (hK : Keep r x E i m) (hbx : Run.RegIs m .rbx (BitVec.ofNat 64 j))
-    (h15 : Run.RegIs m .r15 (r.off 172)) (h13 : Run.RegIs m .r13 (r.off 1336))
+    (h15 : Run.RegIs m .r15 (r.off 180)) (h13 : Run.RegIs m .r13 (r.off 1336))
     (h12 : Run.RegIs m .r12 (Labels.label "memcpy").toBitVec)
     (hZ : BytesAt m.dmem (r.off 1136) (List.replicate 344 0))
-    (hadr : BytesAt m.dmem (r.off 274) A) (hval : BytesAt m.dmem (r.off 1104) V)
+    (hadr : BytesAt m.dmem (r.off 282) A) (hval : BytesAt m.dmem (r.off 1104) V)
     (cont : StepCont r x E i j (r.pp ++ A ++ V) R) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b15Offset⟩ := by
   have h1472 : BytesAt m.dmem (r.off 1472) ((List.range 8).map (byteOf (BitVec.ofNat 64 0))) := by
@@ -118,7 +118,7 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     rwa [Run.off_add, List.drop_replicate, List.take_replicate] at this
   have hwf := r.frame_wf hpre hK.1.2.2.2 (fun _ ↦ 0) (r.pc b24Offset).toBitVec
   have hm := match_withLit (match_frameS hpre hK.1 (ret := (r.pc b24Offset).toBitVec)
-    (k := [(.r15, .ptr 0 172), (.r13, .ptr 0 1336), (.r12, .label "memcpy")])
+    (k := [(.r15, .ptr 0 180), (.r13, .ptr 0 1336), (.r12, .label "memcpy")])
     ⟨known_ptr h15, known_ptr h13, h12, trivial⟩) rfl h1472
   refine blk r hp b15_in_code (List.cons_ne_nil _ _) run_b15 hwf (fun _ h ↦ nomatch h) hm
     fun st hm1 hpc ↦ ?_
@@ -138,7 +138,7 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have kept := fun {o : Nat} {bs : List UInt8} (ho : o + bs.length ≤ 6648)
       (h : BytesAt m.dmem (r.off o) bs) (hn : Run.noWriteIn _ o bs.length = true) ↦
     r.bytesAt_kept hpre hm5 hwf ho h hn
-  have hpp := frame_copiesLoads hm5 (o := 1336) (o' := 172) (n := 20) (by decide)
+  have hpp := frame_copiesLoads hm5 (o := 1336) (o' := 180) (n := 20) (by decide)
     (by decide +kernel) (length_pp r) (pp_at hK.2.1.1)
   have h20 := bytesAt_write_val hm5 (r := 0) (b := r.base) (sz := frameRegion) rfl (o := 1472)
     (n := 8) (v := .lit 20) (by decide) (by decide +kernel)
@@ -155,7 +155,7 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have hadr' := kept (by omega) hadr (by rw [hA]; decide +kernel)
   have hval' := kept (by omega) hval (by rw [hV]; decide +kernel)
   have h0 : Run.RegIs st5.data .rdi (r.off 1356) := regIs_ptr hm5 rfl
-  have h1 : Run.RegIs st5.data .rsi (r.off 274) := regIs_ptr hm5 rfl
+  have h1 : Run.RegIs st5.data .rsi (r.off 282) := regIs_ptr hm5 rfl
   have h2 := toNat_of_lit hm5 (y := .rdx) (c := 22) rfl (by decide)
   refine call_then hpc5 hc.memcpy (r.memcpy_pre hpre hK5.1 h0 h1 h2 (by decide) (by decide)
     (by decide)) fun st6 hpc6 hrsp6 hpost ↦ ?_
@@ -180,12 +180,12 @@ theorem seg_b15 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
         (by rw [length_pp]))
       (kept2 (by omega) (by omega) hval') cont)
 
-/-- **`b14`**: the value `v` copied to `1104`, step `j`'s address `adrs 0 e i j` at `274`,
+/-- **`b14`**: the value `v` copied to `1104`, step `j`'s address `adrs 0 e i j` at `282`,
 `memset` of the hasher; then `b15`. -/
 theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 80) (hE : E.length ≤ 1600) {i j : Nat} (hj : j ≤ 2)
     {v : List UInt8} (hv : v.length = 20) {R : MachineState → Prop} {m : MachineData}
-    (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 232) v)
+    (hK : Keep r x E i m) (hR : Regs r m j) (hval : BytesAt m.dmem (r.off 240) v)
     (cont : StepCont r x E i j (r.pp ++ adrs 0 r.e i.toUInt32 j.toUInt32 ++ v) R) :
     Eventually (step1 Host.exe) R ⟨m, r.pc b14Offset⟩ := by
   obtain ⟨hbx, hbp, h12, h13, h15⟩ := hR
@@ -196,17 +196,17 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     fun st hm1 hpc ↦ ?_
   have hK1 := KeepC.of_block hpre hx hE hK hm1 hwf (by decide +kernel) rfl
   -- the payload: the value
-  have hpl := frame_copiesLoads hm1 (o := 1104) (o' := 232) (n := 20) (by decide)
+  have hpl := frame_copiesLoads hm1 (o := 1104) (o' := 240) (n := 20) (by decide)
     (by decide +kernel) hv hval
   -- the address
-  have p1 := frame_write_val hm1 (o := 274) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
-  have p2 := frame_write_val hm1 (o := 275) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
-  have p3 := frame_write_val hm1 (o := 283) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
-  have p4 := frame_copiesLoads hm1 (o := 284) (o' := 12) (n := 4) (by decide) (by decide +kernel)
+  have p1 := frame_write_val hm1 (o := 282) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
+  have p2 := frame_write_val hm1 (o := 283) (n := 8) (v := .lit 0) (by decide) (by decide +kernel)
+  have p3 := frame_write_val hm1 (o := 291) (n := 1) (v := .lit 0) (by decide) (by decide +kernel)
+  have p4 := frame_copiesLoads hm1 (o := 292) (o' := 12) (n := 4) (by decide) (by decide +kernel)
     (length_be32 r.e) hK.2.1.2.1
-  have p5 := frame_copiesLoads hm1 (o := 288) (o' := 264) (n := 4) (by decide) (by decide +kernel)
+  have p5 := frame_copiesLoads hm1 (o := 296) (o' := 152) (n := 4) (by decide) (by decide +kernel)
     (length_be32 _) hK.2.2.2
-  have p6 := frame_write_val hm1 (o := 292) (n := 4)
+  have p6 := frame_write_val hm1 (o := 300) (n := 4)
     (v := .un .trunc .W32 (.un .bswap .W32 (.un .trunc .W32 (.reg .rbx)))) (by decide)
     (by decide +kernel)
   have e0 : (Sym.lit 0).eval (r.env m (fun _ ↦ 0) (r.pc b15Offset).toBitVec) =
@@ -223,7 +223,7 @@ theorem seg_b14 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       (UnOp.apply .trunc .W32 (m.regs.get64 .rbx))))) = _
     rw [show m.regs.get64 .rbx = BitVec.ofNat 64 j from hbx, bytes_bswap32 (by omega), ht]
   rw [e6] at p6
-  have hadr : BytesAt st.data.dmem (r.off 274) (adrs 0 r.e i.toUInt32 j.toUInt32) := by
+  have hadr : BytesAt st.data.dmem (r.off 282) (adrs 0 r.e i.toUInt32 j.toUInt32) := by
     rw [adrs_chain]
     exact BytesAt.cat p1 (BytesAt.cat p2 (BytesAt.cat p3 (BytesAt.cat p4 (BytesAt.cat p5 p6
       rfl) rfl) rfl) rfl) rfl

@@ -19,12 +19,11 @@ open NativeRustc NativeRustc.Xmss NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVer
 @[expose] public section
 
 /-- **After the copy loop** (`b2`): the chain values at `2736`, RAX the signature's `1544`, RDX
-its `1624`, R9 and R8 the leaf index, the registers `Regs`. -/
+its `1624`, the registers `Regs`. -/
 def LS2 (r : Run) (m : MachineData) : Prop :=
   r.Frame m ∧ Keep r m.dmem ∧ BytesAt m.dmem (r.off 2736) (slice r.sigB 24 1600) ∧
     Run.RegIs m .rax (r.sigPtr + BitVec.ofNat 64 1544) ∧
-    Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 1624) ∧ Run.RegIs m .r9 r.eReg ∧ Run.RegIs m .r8 r.eReg ∧
-    Regs r m
+    Run.RegIs m .rdx (r.sigPtr + BitVec.ofNat 64 1624) ∧ Regs r m
 
 end
 
@@ -43,19 +42,24 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
     {m : MachineData} (h : LS r j m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = r.pc b2Offset ∧ LS2 r st.data) ∨
       (j + 1 < 20 ∧ st.pc = r.pc b1Offset ∧ LS r (j + 1) st.data)) ⟨m, r.pc b1Offset⟩ := by
-  obtain ⟨hF, h160, hdst, hcx, hdx, h9, h8, h13, h12, hbx, h15⟩ := h
+  obtain ⟨hF, ⟨h160, h12e, h16⟩, hdst, hcx, hdx, h13, h12, hbx, h15⟩ := h
   have hk : b1.IsInfixAt Host.prog (r.k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hm := match_turn r hpre hF hdx hcx
   have hwf := wfTurn r hpre hF hj
   refine exec_then hk run_b1 hwf (fun _ h ↦ nomatch h) hm fun st hm' hpc ↦ ?_
-  have hreg := keepsRegs_regs (rs := [.rsp, .r13, .r12, .rbx, .r9, .r8, .r15]) hm hm' (by decide)
+  have hreg := keepsRegs_regs (rs := [.rsp, .r13, .r12, .rbx, .r15]) hm hm' (by decide)
   obtain ⟨hF', hout⟩ := frame_of_hull r hpre hF (ri := 1) (d := 2736 + 80 * j) (lo := 0)
     (hi := 80) rfl le_rfl (Nat.zero_le _) (by omega) hm' hwf (by decide)
     (by rw [rspOf, hreg .rsp (by simp)]; exact hF.1)
   rw [Nat.add_zero, Nat.sub_zero] at hout
   have hl : ∀ {o n : Nat}, o + n ≤ 2264 → (slice r.sigB o n).length = n :=
     fun h ↦ length_slice (by rw [r.hsig]; exact h)
-  have h160' := fact_keep r hpre h160 hout (by rw [r.hpk]; omega) (by rw [r.hpk]; omega) (by omega)
+  have hK : Keep r st.data.dmem :=
+    ⟨fact_keep r hpre h160 hout (by rw [length_keyMem]; omega) (by rw [length_keyMem]; omega) (by omega),
+      fact_keep r hpre h12e hout (by simp [be32, length_u32Bytes]; omega)
+        (by simp [be32, length_u32Bytes]) (by omega),
+      fact_keep r hpre h16 hout (by rw [length_wordBytes]; omega) (by rw [length_wordBytes]; omega)
+        (by omega)⟩
   have hnew : BytesAt st.data.dmem (r.off (2736 + 80 * j)) (slice r.sigB (24 + 80 * j) 80) := by
     have := bytesAt_copiesLoads hm' (r := 1) (o := 0) (r' := 0) (o' := 0) (n := 80) rfl (by decide) (by decide)
       (hl (by omega)) (bytesAt_add_zero (bytesAt_slice (r.sig_at hpre hF.2.2.1) (24 + 80 * j) 80
@@ -88,14 +92,12 @@ theorem copy_turn (hp : Placed code r.k) (hpre : r.Pre) {j : Nat} (hj : j < 20)
     bv_lin
   have hrdx : Run.RegIs st.data .rdx (r.sigPtr + BitVec.ofNat 64 (24 + 80 * (j + 1))) :=
     (hm'.regs .rdx _ rfl).trans hvd
-  have hr9 : Run.RegIs st.data .r9 r.eReg := (hreg .r9 (by simp)).trans h9
-  have hr8 : Run.RegIs st.data .r8 r.eReg := (hreg .r8 (by simp)).trans h8
   obtain ⟨hne, heq⟩ := loop_exit hpc hv (by omega) (by decide)
   by_cases hj1 : j + 1 < 20
-  · refine .done _ (Or.inr ⟨hj1, ?_, hF', h160', hdst', (hm'.regs .rcx _ rfl).trans hv, hrdx, hr9, hr8, hregs⟩)
+  · refine .done _ (Or.inr ⟨hj1, ?_, hF', hK, hdst', (hm'.regs .rcx _ rfl).trans hv, hrdx, hregs⟩)
     rw [hne (by omega), labelAt r hp b1_in_code rfl]
   · obtain rfl : j = 19 := by omega
-    exact .done _ (Or.inl ⟨pc_next r (heq rfl) rfl, hF', h160', hdst', hrax, hrdx, hr9, hr8, hregs⟩)
+    exact .done _ (Or.inl ⟨pc_next r (heq rfl) rfl, hF', hK, hdst', hrax, hrdx, hregs⟩)
 
 /-- **The copy loop** (`b1`): from `LS r 0`, the 20 turns, `LS2` at `b2`. -/
 theorem copy_loop (hp : Placed code r.k) (hpre : r.Pre) {m : MachineData} (h : LS r 0 m) :

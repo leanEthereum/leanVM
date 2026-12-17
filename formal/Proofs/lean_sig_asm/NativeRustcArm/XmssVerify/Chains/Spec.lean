@@ -40,38 +40,38 @@ theorem chains_loop (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre 
     {x : List UInt8} (hx : x.length = 80) :
     ∀ (n i : Nat) {m : MachineData}, i + n = 80 → 0 < n →
       Keep r x ((List.range i).map (chainEnd r x)).flatten m →
-      Run.RegIs m .X26 (BitVec.ofNat 64 i) → Run.RegIs m .X10 (r.off 2776) →
+      Run.RegIs m .X28 (BitVec.ofNat 64 i) → Run.RegIs m .X10 (r.off 2776) →
       Run.RegIs m .X12 (BitVec.ofNat 64 20) →
       Eventually (step1 NativeRustcArm.Host.exe)
         (fun st ↦ st.pc = r.pc b39Offset ∧
           r.AtLeaf (chainEnds r.pp r.e x r.sig.chainValues) st.data) ⟨m, r.pc b10Offset⟩
   | 0, _, _, _, hn, _, _, _, _ => absurd hn (by decide)
-  | n + 1, i, m, hin, _, hK, h26, h10, h12 => by
+  | n + 1, i, m, hin, _, hK, h28, h10, h12 => by
     have hi : i < 80 := by omega
     have hEl := length_ends r x (i := i) (by omega)
-    refine seg_b10 hp hc hpre hx hi hEl hK h26 h10 h12 fun m1 k1 g26 gcell ↦ ?_
-    refine seg_b9 hp hpre hx hi hEl (length_chainEnd r x hi) k1 g26 gcell
-      fun m2 k2 f26 f10 f12 ↦ ?_
+    refine seg_b10 hp hc hpre hx hi hEl hK h28 h10 h12 fun m1 k1 g28 gcell ↦ ?_
+    refine seg_b9 hp hpre hx hi hEl (length_chainEnd r x hi) k1 g28 gcell
+      fun m2 k2 f28 f10 f12 ↦ ?_
     rw [← ends_succ] at k2
     by_cases h : i + 1 = 80
     · simp only [h, ↓reduceIte]
       rw [h] at k2
-      refine .done _ ⟨rfl, k2.frame, k2.inputs, ?_, ?_, k2.x23, k2.x27, k2.w8, k2.be⟩
+      refine .done _ ⟨rfl, k2.frame, k2.inputs, ?_, ?_, k2.x23, k2.x26, k2.w8, k2.be⟩
       · rw [chainEnds_eq]
         exact k2.ends
       · rw [chainEnds_eq]
         exact length_ends r x (le_refl _)
     · simp only [h, ↓reduceIte]
-      exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) k2 f26 f10 f12
+      exact chains_loop hp hc hpre hx n (i + 1) (by omega) (by omega) k2 f28 f10 f12
 
 end Chains
 
 variable [NativeRustcArm.Host] in
 /-- **Region 4, the chains**: from `AtChains x` at `b10` to `AtLeaf` of the chain ends at `b39`. -/
 theorem chains_spec : ChainsSpec := by
-  intro x r hp hc hpre m ⟨hx, hF, hI, hX, h26, h10, h12, h19, h23, h24, h27, w8, w448, hbe⟩
+  intro x r hp hc hpre m ⟨hx, hF, hI, hX, h28, h10, h12, h19, h23, h24, h26, w8, w448, hbe⟩
   exact chains_loop hp hc hpre hx 80 0 rfl (by decide)
-    ⟨hF, hI, w8, w448, hbe, hX, fun _ h ↦ absurd h (by simp), h19, h23, h24, h27⟩ h26 h10 h12
+    ⟨hF, hI, w8, w448, hbe, hX, fun _ h ↦ absurd h (by simp), h19, h23, h24, h26⟩ h28 h10 h12
 
 end
 

@@ -8,8 +8,7 @@ public import NativeRustcX64.XmssVerify.Fold.State
 A byte at a place (`HoldsByte`), the node's bytes at places (`Holds`); a block moving them
 (`moves_sound`, `movesFrom_sound`); the bytes of a frame range as places (`holds_memLocs`). What
 `b53` writes: the children (`child_bytes`: the current node assembled from its places, `nodeW`,
-or the path's node), the node address's words (`be32_bswap`, `eval_levelWord`,
-`eval_indexWord`) after the bit test (`eval_bitC`).
+or the path's node), the node address's words (`eval_levelWord`, `eval_indexWord`) after the bit test (`eval_bitC`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Fold
@@ -163,50 +162,6 @@ end
 
 /-! ## Words -/
 
-/-- `bswapl` then `movl`: the 4 low bytes reversed. -/
-theorem bswap_bytes (y : BitVec 64) :
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 0).setWidth 8 = (y >>> 24).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 8).setWidth 8 = (y >>> 16).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 16).setWidth 8 = (y >>> 8).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 24).setWidth 8 = (y >>> 0).setWidth 8 := by
-  simp only [UnOp.apply, bswapW, ext, Sym.low, bswap32, BitVec.take, BitVec.drop]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-  · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    interval_cases i <;>
-      simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb',
-        BitVec.getLsbD_ushiftRight] <;> simp [Width.bits]
-
-theorem byte_bswap32 (x : BitVec 64) (t : Nat) (ht : t < 4) :
-    (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)).toNat / 2 ^ (8 * t) % 256 =
-      x.toNat / 2 ^ (8 * (3 - t)) % 256 := by
-  obtain ⟨h0, h1, h2, h3⟩ := bswap_bytes x
-  have key : ((UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)) >>> (8 * t)).setWidth 8 =
-      (x >>> (8 * (3 - t))).setWidth 8 := by
-    interval_cases t
-    · exact h0
-    · exact h1
-    · exact h2
-    · exact h3
-  have := congrArg BitVec.toNat key
-  simpa [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] using this
-
-/-- **A word byte-swapped** (`bswapl`, then `movl`): the big-endian bytes of its low 32 bits. -/
-theorem be32_bswap (x : BitVec 64) :
-    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x))) =
-      Xmss.be32 (UInt32.ofNat x.toNat) := by
-  simp only [Xmss.be32, u32Bytes, leBytes, List.range_succ, List.range_zero, List.map,
-    List.nil_append, List.map_append, List.reverse_append, List.reverse_cons, List.reverse_nil]
-  have hb : ∀ t, t < 4 → byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)) t =
-      UInt8.ofNat ((UInt32.ofNat x.toNat).toNat / 256 ^ (3 - t)) := by
-    intro t ht
-    apply UInt8.toNat_inj.mp
-    simp only [byteOf, UInt8.toNat_ofNat', UInt32.toNat_ofNat']
-    rw [show (2 : Nat) ^ 8 = 256 from rfl, byte_bswap32 x t ht]
-    interval_cases t <;> simp <;> omega
-  rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
-  simp
-
 theorem shiftCount_small (w : Width) {z : Nat} (hz : z < 32) :
     shiftCount w (BitVec.ofNat 64 z) = z := by
   have : (Sym.low .W8 (BitVec.ofNat 64 z)).toNat = z := by
@@ -248,13 +203,13 @@ theorem eval_r12 (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z)) :
   simp [ext, Sym.low, Width.bits]
   omega
 
-theorem eval_e (h : r.WordAt m 640 (r.eWord)) :
-    (Sym.load 0 640 8).eval (r.env m vars ret) = r.eReg :=
+theorem eval_e (h : r.WordAt m 152 (r.eWord)) :
+    (Sym.load 0 152 8).eval (r.env m vars ret) = r.eReg :=
   load_word h
 
 /-- **The bit test**: bit `z` of the leaf index is `0`. -/
 theorem eval_bitC (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 640 (r.eWord)) :
+    (hC : r.WordAt m 152 (r.eWord)) :
     bitC.eval (r.env m vars ret) = decide (r.e.toNat >>> z &&& 1 = 0) := by
   have he := eval_e (vars := vars) (ret := ret) hC
   have h12 := eval_r12 (r := r) (vars := vars) (ret := ret) hz h
@@ -290,7 +245,7 @@ theorem levelWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
 
 /-- **The address's index word**: `be32 (e >> (z + 1))`. -/
 theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
-    (hC : r.WordAt m 640 (r.eWord)) :
+    (hC : r.WordAt m 152 (r.eWord)) :
     (List.range 4).map (byteOf (indexWord.eval (r.env m vars ret))) =
       Xmss.be32 (r.e.toNat >>> (z + 1)).toUInt32 := by
   have he := eval_e (vars := vars) (ret := ret) hC
@@ -307,9 +262,9 @@ theorem indexWord_bytes (hz : z < 32) (h : Run.RegIs m .r12 (BitVec.ofNat 64 z))
   rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt (by omega)]
 
 omit [Labels] in
-/-- The stores of the node's bytes at `432` `b53` reads back. -/
+/-- The stores of the node's bytes at `440` `b53` reads back. -/
 theorem findWrite_nodeW : ∀ k < 20,
-    findWrite 0 (432 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
+    findWrite 0 (440 + k) nodeW = some (.un .trunc .W8 (srcSym (nodeLocs.getD k (.inl 0))), 0) := by
   decide +kernel
 
 /-- A byte the writes give: of the newest write covering it. -/
@@ -332,18 +287,18 @@ theorem part_cur {cur : List UInt8} (hl : cur.length = 20) (hH : Holds r m nodeL
     (List.range n).map (byteOf ((partSym true o n).eval (r.env m vars ret))) =
       (cur.drop o).take n := by
   have hb : (r.env m vars ret).base 0 = r.base := rfl
-  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (432 + o + i)) =
+  have hbs : (List.range n).map (fun i ↦ memByteD (r.env m vars ret) nodeW 0 r.base (440 + o + i)) =
       (cur.drop o).take n := by
     apply List.ext_getElem (by simp; omega)
     intro i h1 h2
     simp only [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
     simp only [List.length_map, List.length_range] at h1
-    rw [show 432 + o + i = 432 + (o + i) by omega, memByteD_of_findWrite hb
+    rw [show 440 + o + i = 440 + (o + i) by omega, memByteD_of_findWrite hb
       (findWrite_nodeW _ (show o + i < 20 by omega))]
     show byteOf (UnOp.apply .trunc .W8 _) 0 = _
     rw [byteOf_trunc8, byteOf_srcSym (hH (o + i) (Nat.zero_le _) (by omega)),
       List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
-  show (List.range n).map (byteOf ((assemble nodeW 0 (432 + o) n).eval _)) = _
+  show (List.range n).map (byteOf ((assemble nodeW 0 (440 + o) n).eval _)) = _
   rw [eval_assemble hb, hbs]
   have := map_byteOf_natOfBytes ((cur.drop o).take n) (by simp; omega)
   rwa [show ((cur.drop o).take n).length = n by simp; omega] at this

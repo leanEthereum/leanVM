@@ -13,10 +13,10 @@ test "leanXMSS signs and verifies" {
 
     try lpq.xmssVerify(public_key, message, &signature);
     try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, other_message, &signature));
-    // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
-    try std.testing.expectEqualSlices(u8, &.{ 7, 0, 0, 0 }, signature[0..4]);
+    // The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 7 }, signature[0..4]);
     var moved = signature;
-    moved[0] = 8;
+    moved[3] = 8;
     try std.testing.expectError(error.InvalidSignature, lpq.xmssVerify(public_key, message, &moved));
 
     try std.testing.expectEqual(lpq.XmssLeafIndices{ .first = 4, .last = 9 }, try key.leafIndices());
@@ -149,10 +149,10 @@ test "aggregates a four-byte leaf index" {
         .signature = signature,
     }}, &.{});
     aggregate.deinit();
-    // The leaf index is the signature's first four bytes, little-endian: one more is refused.
-    try std.testing.expectEqualSlices(u8, &std.mem.toBytes(std.mem.nativeToLittle(u32, leaf)), signature[0..4]);
+    // The leaf index is the signature's first four bytes, big-endian: one more is refused.
+    try std.testing.expectEqualSlices(u8, &std.mem.toBytes(std.mem.nativeToBig(u32, leaf)), signature[0..4]);
     var moved = signature;
-    moved[0] += 1;
+    moved[3] += 1;
     try std.testing.expectError(error.NativeFailure, lpq.Aggregate.create(&.{}, &.{.{
         .public_key = public_key,
         .message = message,

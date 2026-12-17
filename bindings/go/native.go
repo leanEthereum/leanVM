@@ -50,7 +50,7 @@ func init() {
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
-// made at, little-endian.
+// made at, big-endian.
 type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
