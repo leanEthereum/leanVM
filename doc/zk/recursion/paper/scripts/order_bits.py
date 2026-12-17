@@ -5,7 +5,8 @@ Recomputes, with exact rational arithmetic (logs only for printing):
   - the energy induction product (Theorem 32.10) for both pair estimates (8/sqrt k, 17/sqrt k)
     and both larger-interval constants ((n+5)/k derived in section 32, (2n+5)/k of tree-energy.md),
   - the placement fits of the ten blocks,
-  - the product-only groups (Lemma 32.6) at n = d + 768,
+  - the product-only groups (Lemma 32.7) at n = d + 768, against the stated figures
+    2^-192.99999 (8/sqrt k) and 2^-192.9999 (17/sqrt k),
   - the first-block span test (Lemma 32.12) and its failure probability,
   - the pointer collision bound and the eight-sum comparison of the dereference sector (32.14, 32.15),
   - the pair tests (Definition 32.2) over all designated cells.
@@ -44,12 +45,19 @@ for c in (8, 17):
     check(f"[c={c}] base block, d=4224, n=5056: E E0 - 1 < 2^-383", e0 < F(1, 2**383), f"2^{lg(e0):.3f}")
 
 # ---------------------------------------------------------------- product-only groups (Lemma 32.6)
-for d in (576, 3648 + 384, 3648 + 576):
-    n = d + 768
-    for c in (8, 17):
-        tv2 = F(1, 4) * 2**d * pair_excess(n, c)  # TV^2 bound
+# Lemma 32.7 at n = d + 768: TV <= (1/2) (2^d ((q-1)^2 - 1) rho^n)^(1/2). Since 2^d rho^(d+768) = (1 + c/sqrt k)^d rho^768
+# increases with d, the largest d = 4224 is the worst case. Stated figures: below 2^-192.99999 with 8/sqrt(k) (different
+# words, the current placement), below 2^-192.9999 with 17/sqrt(k) (equal words).
+STATED = {8: -192.99999, 17: -192.9999}
+for c in (8, 17):
+    check(f"[c={c}] the bound increases with d (2 rho > 1)", 2 * (1 + F(c, SQK)) / 2 > 1)
+    for d in (576, 3648 + 384, 3648 + 576):
+        n = d + 768
+        tv2 = F(1, 4) * 2**d * ((q - 1) ** 2 - 1) * ((1 + F(c, SQK)) / 2) ** n  # TV^2 bound
         e = lg(tv2) / 2
-        check(f"[c={c}] product-only group d={d}, n={n}: TV < 2^-192.99", e < -192.99, f"2^{e:.6f}")
+        check(f"[c={c}] product-only group d={d}, n={n}: TV < 2^{STATED[c]}", e < STATED[c], f"2^{e:.7f}")
+        if c == 17 and d >= 4032:
+            check(f"[c=17] d={d}: not below 2^-192.99999", e > -192.99999, f"2^{e:.7f}")
 check("4800 = 57*64 + 2*192 + 768", 4800 == 57 * 64 + 2 * 192 + 768)
 check("4992 = 57*64 + 3*192 + 768", 4992 == 57 * 64 + 3 * 192 + 768)
 check("1344 = 3*192 + 768", 1344 == 3 * 192 + 768)

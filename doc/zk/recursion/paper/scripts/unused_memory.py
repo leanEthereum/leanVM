@@ -6,7 +6,13 @@ in base-two logarithms with explicit margins. Part B draws random challenges in
 the real fields K = GF(2^64), E = K[Y]/(Y^3+Y+1) and checks the algebraic
 conditions of section 31 that are public tests (a pass at one point shows the
 polynomial is nonzero). Part B also recomputes the lane-sumcheck coefficients by
-brute force over the 64 lanes, independently of the closed forms of the text.
+brute force over the 64 lanes, independently of the closed forms of the text,
+and compares them with the closed forms behind the tests M7, M8 and M10.
+Part C checks the degree bound of every cleared test polynomial of Definition
+31.26 along a random line. Part D adds the failure probabilities of T_mem
+(Proposition 31.29) and compares the total with section 30's allowance.
+A nonzero value at one point proves a polynomial nonzero; only with the degree
+bound does it give a failure probability (Lemma 3.4 of section 30).
 """
 
 from itertools import product, combinations
@@ -195,18 +201,35 @@ print(f"info: a global zero event over all passive leaves and first-fold entries
 
 # ---------------------------------------------------------------- Part B
 POLY = (1 << 64) | 0b11011
+M64 = (1 << 64) - 1
 
 
 def kmul(a, b):
+    """Product in K: carry-less multiplication with 4-bit windows, then reduction by x^64 = x^4+x^3+x+1."""
+    t = [0] * 16
+    t[1] = a
+    for i in range(2, 16):
+        t[i] = t[i >> 1] << 1 if i % 2 == 0 else t[i - 1] ^ a
     r = 0
-    while b:
-        if b & 1:
-            r ^= a
-        b >>= 1
-        a <<= 1
-        if a >> 64:
-            a ^= POLY
-    return r
+    for shift in range(60, -1, -4):
+        r = (r << 4) ^ t[(b >> shift) & 15]
+    hi = r >> 64
+    r = (r & M64) ^ hi ^ (hi << 1) ^ (hi << 3) ^ (hi << 4)
+    hi = r >> 64
+    return (r & M64) ^ hi ^ (hi << 1) ^ (hi << 3) ^ (hi << 4)
+
+
+def kinv(a):
+    """Inverse in K by the extended Euclidean algorithm in GF(2)[x]."""
+    assert a
+    u, v, g1, g2 = a, POLY, 1, 0
+    while u != 1:
+        j = u.bit_length() - v.bit_length()
+        if j < 0:
+            u, v, g1, g2, j = v, u, g2, g1, -j
+        u ^= v << j
+        g1 ^= g2 << j
+    return g1
 
 
 def emul(x, y):
@@ -238,13 +261,20 @@ def epow(x, n):
     return r
 
 
-def einv(x):
-    assert x != ZERO
-    return epow(x, (1 << 192) - 2)
-
-
 def conj(x):
     return (x[0], x[2], x[1] ^ x[2])
+
+
+def einv(x):
+    """x^-1 = x^(1) x^(2) / N(x), the norm N(x) = x x^(1) x^(2) lying in K."""
+    assert x != ZERO
+    x1 = conj(x)
+    x2 = conj(x1)
+    y = emul(x1, x2)
+    n = emul(x, y)
+    assert n[1] == 0 and n[2] == 0
+    m = kinv(n[0])
+    return (kmul(y[0], m), kmul(y[1], m), kmul(y[2], m))
 
 
 def conjn(x, n):
@@ -362,6 +392,123 @@ def coefficients(W, t, j, zero_bit):
             continue
         co.append(emul(Wj[l >> j], eqw(t[:j], l & ((1 << j) - 1))))
     return co
+
+
+def kE(x):
+    return (x, 0, 0)
+
+
+def det(rows):
+    """Determinant over E (characteristic two, so no signs), by elimination."""
+    m = [list(r) for r in rows]
+    n = len(m)
+    d = ONE
+    for c in range(n):
+        piv = next((i for i in range(c, n) if m[i][c] != ZERO), None)
+        if piv is None:
+            return ZERO
+        m[c], m[piv] = m[piv], m[c]
+        d = emul(d, m[c][c])
+        inv = einv(m[c][c])
+        for i in range(c + 1, n):
+            if m[i][c] != ZERO:
+                f = emul(m[i][c], inv)
+                m[i] = [eadd(x, emul(f, y)) for x, y in zip(m[i], m[c])]
+    return d
+
+
+def eprod(xs):
+    r = ONE
+    for x in xs:
+        r = emul(r, x)
+    return r
+
+
+def adjugate3(a):
+    """adj with a . adj = det(a) I (characteristic two: cofactors without signs)."""
+    def minor(i, j):
+        rr = [r for k, r in enumerate(a) if k != i]
+        cc = [[x for l, x in enumerate(r) if l != j] for r in rr]
+        return eadd(emul(cc[0][0], cc[1][1]), emul(cc[0][1], cc[1][0]))
+    return [[minor(j, i) for j in range(3)] for i in range(3)]
+
+
+def matvec(m, v):
+    return [eadd(eadd(emul(m[i][0], v[0]), emul(m[i][1], v[1])), emul(m[i][2], v[2])) for i in range(3)]
+
+
+M6_COLUMNS = {}  # f -> the six sectors (of 1..7) of a 6x6 minor of M6 found nonzero in part B
+
+
+def cleared(ch):
+    """Every memory test of Definition 31.26 as the cleared polynomial whose nonvanishing it is.
+
+    ch: alpha[3], t[6], zeta2, rzeta[3] (zeta[24..27]), zp[6] (z[24..30]), rho, chi2, r[3] (r[0..3]),
+    r24[4] (r[24..28]). Conjugates enter through conj, which is K-linear in the base coordinates.
+    """
+    al, t, Z2 = ch["alpha"], ch["t"], [conjn(ch["zeta2"], k) for k in range(3)]
+    Am = [[conjn(al[l], tau) for tau in range(3)] for l in range(3)]
+    detA = det(Am)
+    adj = adjugate3(Am)
+    b = [eqw(t[3:6], h) for h in (2, 3, 4)]
+    ehat = [matvec(adj, [conjn(x, rh) for x in b]) for rh in range(3)]
+    dhat = matvec(adj, [ZERO, ZERO, b[2]])
+    c = [eqw(t[:3], v) for v in range(8)]
+    crho = [[conjn(c[v + 1], rh) for v in range(7)] for rh in range(3)]
+    out = {"detA": detA, "ehat": ehat, "dhat": dhat}
+    out["M1 (i)"] = detA
+    out["M1 (ii)"] = det([[conjn(b[h], tau) for tau in range(3)] for h in range(3)])
+    out["M3"] = emul(eadd(Z2[0], Z2[1]), eprod(ehat[0]))
+    for v1, v2 in combinations(range(7), 2):
+        rows = []
+        for rh in range(3):
+            rows.append([emul(emul(crho[rh][v], ehat[rh][tau]), eadd(ONE, Z2[tau])) for v in (v1, v2) for tau in range(3)])
+            rows.append([emul(emul(crho[rh][v], ehat[rh][tau]), Z2[tau]) for v in (v1, v2) for tau in range(3)])
+        out[f"M4 {v1 + 1},{v2 + 1}"] = det(rows)
+    for tri in combinations(range(7), 3):
+        out[f"M5 {tri}"] = det([[crho[rh][v] for rh in range(3)] for v in tri])
+    for name, rf in (("zeta", ch["rzeta"]), ("z", ch["zp"][:3])):
+        sw = [[eqw(t[:j] + list(rf[j:3]), v) for v in range(1, 8)] for j in range(3)]
+        full6 = sw + crho
+        out[f"M6 {name} rows"] = full6
+        if name in M6_COLUMNS:
+            cols = M6_COLUMNS[name]
+            out[f"M6 {name}"] = det([[r[v - 1] for v in cols] for r in full6])
+    # M7: the two factors of the five-scalar determinant, cleared (r = r_zeta, y = r_z).
+    r, y = ch["rzeta"], ch["zp"][:3]
+    one = lambda x: eadd(ONE, x)
+    N1 = eadd(eprod([one(r[0]), r[0], eadd(y[0], t[0]), one(eadd(y[0], t[0]))]),
+              eprod([one(y[0]), y[0], eadd(r[0], t[0]), one(eadd(r[0], t[0]))]))
+    N2 = eadd(eprod([one(r[1]), r[1], eadd(y[1], t[1]), one(eadd(y[1], t[1])), eadd(r[2], t[2]),
+                     eadd(eadd(y[2], t[2]), emul(one(y[2]), t[2]))]),
+              eprod([one(y[1]), y[1], eadd(r[1], t[1]), one(eadd(r[1], t[1])), eadd(y[2], t[2]),
+                     eadd(eadd(r[2], t[2]), emul(one(r[2]), t[2]))]))
+    out["M7 N1"], out["M7 N2"] = N1, N2
+    out["M7"] = emul(N1, N2)
+    # M8: closed forms of the four numbers' limb functionals, common factors removed.
+    t3 = t[3]
+    def kappas(u):
+        w41 = eadd(emul(one(t3), u[0]), emul(t3, u[1]))
+        w42 = eadd(emul(one(t3), u[2]), emul(t3, u[3]))
+        return {"Q3": [u[0], u[1], u[2]], "P3": [u[0], ZERO, u[2]],
+                "Q4": [emul(one(t3), w41), emul(t3, w41), emul(one(t3), w42)],
+                "P4": [ZERO, ZERO, emul(one(t3), w42)]}
+    rho = ch["rho"]
+    kz = kappas([eqw(ch["zp"][3:6], h) for h in (2, 3, 4, 5)])
+    kp = kappas([ONE, rho, emul(rho, rho), ZERO])
+    out["kappa"] = (kz, kp)
+    rows8 = [kz[n] + kp[n] for n in ("Q3", "P3", "Q4", "P4")] + [b + [ZERO] * 3, [ZERO] * 3 + b]
+    out["M8"] = det(rows8)
+    # M10: endpoint scalars. Row tau of the cleared projection matrix is multiplied by (1 + zeta_2^(tau)).
+    colE = [emul(one(Z2[tau]), ehat[0][tau]) for tau in range(3)]
+    colSE = [emul(Z2[tau], ehat[0][tau]) for tau in range(3)]
+    Ah = det([[colE[tau], colSE[tau], emul(one(Z2[tau]), dhat[tau])] for tau in range(3)])
+    Bh = det([[colE[tau], colSE[tau], emul(Z2[tau], dhat[tau])] for tau in range(3)])
+    out["Ahat"], out["Bhat"] = Ah, Bh
+    out["M10 chi"] = eadd(emul(Ah, ch["chi2"]), emul(Bh, one(ch["chi2"])))
+    out["M10 A w4 + B w0"] = eadd(emul(Ah, eqw(ch["r"], 4)), emul(Bh, eqw(ch["r"], 0)))
+    out["M10 L0"] = eprod([eadd(one(t[u]), ch["r24"][u]) for u in range(4)])
+    return out
 
 
 def run_algebra(seed):
@@ -484,8 +631,206 @@ def run_algebra(seed):
     rows += [b + [ZERO] * 3, [ZERO] * 3 + b]
     check(f"[{seed}] limb test: four numbers independent modulo b on Y_z, Y_pi", rank(rows) == 6)
 
+    # ---- Definition 31.26: the cleared polynomials, compared with the brute force above, and witnesses.
+    ch = {"alpha": alpha, "t": t, "zeta2": zeta[2], "rzeta": rzeta, "zp": z[24:30], "rho": rho,
+          "chi2": rnd(), "r": [rnd() for _ in range(3)], "r24": [rnd() for _ in range(4)]}
+    for name, r in (("zeta", rzeta), ("z", rz)):
+        sw = [[eqw(t[:j] + r[j:3], v) for v in range(1, 8)] for j in range(3)]
+        for drop in range(1, 8):
+            cols = [v for v in range(1, 8) if v != drop]
+            if det([[row[v - 1] for v in cols] for row in sw + crho]) != ZERO:
+                M6_COLUMNS.setdefault(name, cols)
+                break
+        check(f"[{seed}] M6 {name}: the 6x6 minor on sectors {M6_COLUMNS[name]} is nonzero",
+              det([[row[v - 1] for v in M6_COLUMNS[name]] for row in sw + crho]) != ZERO)
+    cl = cleared(ch)
+    detA = cl["detA"]
+    check(f"[{seed}] ehat = det(A) e for the three components",
+          all(cl["ehat"][rh][tau] == emul(detA, e[rh][tau]) for rh in range(3) for tau in range(3)))
+    nonzero = ["M1 (i)", "M1 (ii)", "M3", "M7", "M8", "M10 chi", "M10 A w4 + B w0", "M10 L0"]
+    nonzero += [k for k in cl if k.startswith("M4 ") or k.startswith("M5 ")] + ["M6 zeta", "M6 z"]
+    check(f"[{seed}] every cleared polynomial of Definition 31.26 is nonzero here ({len(nonzero)})",
+          all(cl[k] != ZERO for k in nonzero))
+    # M7: closed forms of the five scalars' switch coordinates (Lemma 31.11 proof) against the brute force.
+    t0, t1, t2 = t[:3]
+    frac = lambda num, den: emul(num, einv(den))
+    one = lambda x: eadd(ONE, x)
+    for f, (r0, r1, r2) in (("zeta", rzeta), ("z", rz)):
+        D1 = eadd(one(t0), r0)
+        D2 = emul(D1, eadd(one(t1), r1))
+        exp_ = {"P0": [frac(emul(one(r0), t0), eadd(t0, r0)), frac(emul(one(r0), r0), eadd(t0, r0)), ZERO, ZERO],
+                "P1": [ZERO, emul(D1, frac(emul(one(r1), t1), eadd(t1, r1))), emul(D1, frac(emul(one(r1), r1), eadd(t1, r1))), ZERO],
+                "P2": [ZERO, ZERO, emul(D2, frac(emul(one(r2), t2), eadd(t2, r2))), emul(D2, frac(emul(one(r2), r2), eadd(t2, r2)))],
+                "Q1": [ZERO, D1, ZERO, ZERO], "Q2": [ZERO, ZERO, D2, ZERO]}
+        check(f"[{seed}] M7 closed forms of the switch coordinates for {f}",
+              all(beta[(f, n)] == exp_[n] for n, _, _ in five))
+    bb = lambda v, y: frac(emul(one(v), v), emul(eadd(v, y), one(eadd(v, y))))
+    aa = lambda v, y: frac(emul(one(v), y), eadd(v, y))
+    m5 = []
+    for (r0, r1, r2) in (rzeta, rz):
+        m5.append([bb(r0, t0), aa(r1, t1), ZERO, ONE, ZERO])
+        m5.append([ZERO, bb(r1, t1), aa(r2, t2), ZERO, ONE])
+    check(f"[{seed}] M7: the normalized 4x5 matrix kills the brute-force kernel vector",
+          all(eadd(eadd(eadd(emul(row[0], g[0]), emul(row[1], g[1])), eadd(emul(row[2], g[2]), emul(row[3], g[3]))),
+                   emul(row[4], g[4])) == ZERO for row in m5))
+    gsum = eadd(g[2], g[4])
+    D2pi = emul(one(t0), one(t1))
+    check(f"[{seed}] M7: the kernel's pi part on sectors 2, 3 is (g_P2 + g_Q2) D2 (1+t0) t1, (g_P2 + g_Q2) D2 t0 t1",
+          pv[1] == eprod([gsum, D2pi, one(t0), t1]) and pv[2] == eprod([gsum, D2pi, t0, t1]) and gsum != ZERO)
+    den = eprod([eadd(rzeta[0], t0), one(eadd(rzeta[0], t0)), eadd(rz[0], t0), one(eadd(rz[0], t0)),
+                 eadd(rzeta[1], t1), one(eadd(rzeta[1], t1)), eadd(rz[1], t1), one(eadd(rz[1], t1)),
+                 eadd(rzeta[2], t2), eadd(rz[2], t2)])
+    check(f"[{seed}] M7: det of the 4x5 matrix with g_P2 + g_Q2 adjoined is N1 N2 / Den",
+          emul(det(m5 + [[ZERO, ZERO, ONE, ZERO, ONE]]), den) == cl["M7"])
+    den1 = eprod([eadd(rzeta[0], t0), one(eadd(rzeta[0], t0)), eadd(rz[0], t0), one(eadd(rz[0], t0))])
+    proto1 = eadd(bb(rzeta[0], t0), bb(rz[0], t0))
+    a1, a2 = aa(rzeta[2], t2), aa(rz[2], t2)
+    proto2 = det([[bb(rzeta[1], t1), bb(rz[1], t1), ZERO], [ONE, ONE, ONE], [a1, a2, ONE]])
+    check(f"[{seed}] M7: N1, N2 are the prototype's two determinants (filter.rs::passive) cleared",
+          emul(proto1, den1) == cl["M7 N1"] and emul(proto2, emul(den, einv(den1))) == cl["M7 N2"])
+    # M8: closed forms of the four numbers' limb functionals against the brute force.
+    kz, kp = cl["kappa"]
+    # and the prototype's limb test (endpoint.rs::limb_test): det6 = b_0^2 (1+t_3)^4 xdet ydet.
+    od = frac(t[3], one(t[3]))
+    dd = frac(b[2], b[0])
+    uz = [eqw(z[27:30], h) for h in (2, 3, 4, 5)]
+    up = [ONE, rho, emul(rho, rho), ZERO]
+    det2 = lambda m: eadd(emul(m[0][0], m[1][1]), emul(m[0][1], m[1][0]))
+    xdet = det2([[eadd(emul(od, u[0]), u[1]), emul(od, u[0])] for u in (uz, up)])
+    ydet = det2([[eadd(u[2], emul(od, u[3])), emul(dd, eadd(u[0], emul(od, u[1])))] for u in (uz, up)])
+    check(f"[{seed}] M8 is the prototype's limb test: det = b_0^2 (1+t_3)^4 xdet ydet",
+          cl["M8"] == eprod([b[0], b[0], epow(one(t[3]), 4), xdet, ydet]) and xdet != ZERO and ydet != ZERO)
+    D3z = eprod([eadd(one(t[i]), rz[i]) for i in range(3)])
+    D3p = emul(eprod([one(t[i]) for i in range(3)]), epow(rho, 12))
+    check(f"[{seed}] M8 closed forms: kappa_z = D3 kz, kappa_pi = D3 rho^12 kp",
+          all(kap[("z", n)] == [emul(D3z, x) for x in kz[n]] and kap[("pi", n)] == [emul(D3p, x) for x in kp[n]]
+              for n, _, _ in four))
+    # M10: the cleared endpoint scalars against the uncleared A, B of endpoint.rs::projection.
+    cols3 = [[A[l][tau] for l in range(3)] for tau in range(3)]
+    d0 = solve(cols3, [ZERO, ZERO, b[2]])
+    e0 = e[0]
+    Au = det([[e0[tau], emul(S[tau], e0[tau]), d0[tau]] for tau in range(3)])
+    Bu = det([[e0[tau], emul(S[tau], e0[tau]), emul(S[tau], d0[tau])] for tau in range(3)])
+    scale = emul(epow(detA, 3), eprod([one(conjn(zeta[2], tau)) for tau in range(3)]))
+    check(f"[{seed}] M10: Ahat = A det(A)^3 prod(1 + zeta_2^(tau)), same for B",
+          cl["Ahat"] == emul(Au, scale) and cl["Bhat"] == emul(Bu, scale))
+    return ch
+
+
+# ---------------------------------------------------------------- Part C
+# Degree bounds of Definition 31.26, checked along a random line x = a + lam b (lam in K, so every conjugate
+# is affine in lam): the values at deg+1 nodes must determine the values at all other nodes.
+DEGREES = {"M1 (i)": 3, "M1 (ii)": 9, "M3": 16, "M6 zeta": 18, "M6 z": 18, "M7": 11, "M8": 22,
+           "M10 chi": 19, "M10 A w4 + B w0": 21, "M10 L0": 4}
+for v1, v2 in combinations(range(7), 2):
+    DEGREES[f"M4 {v1 + 1},{v2 + 1}"] = 54
+for tri in combinations(range(7), 3):
+    DEGREES[f"M5 {tri}"] = 9
+
+
+def line(ch0, ch1, lam):
+    def go(a, b):
+        if isinstance(a, list):
+            return [go(x, y) for x, y in zip(a, b)]
+        return eadd(a, (kmul(lam, b[0]), kmul(lam, b[1]), kmul(lam, b[2])))
+    return {k: go(ch0[k], ch1[k]) for k in ch0}
+
+
+def degree_checks(ch0, ch1):
+    n = max(DEGREES.values()) + 6
+    nodes = []
+    while len(nodes) < n:
+        x = random.getrandbits(64)
+        if x and x not in nodes:
+            nodes.append(x)
+    vals = [cleared(line(ch0, ch1, lam)) for lam in nodes]
+    bad = []
+    for name, d in DEGREES.items():
+        ys = [v[name] for v in vals]
+        if all(y == ZERO for y in ys):
+            bad.append(name + " (zero on the line)")
+            continue
+        base = nodes[: d + 1]
+        for xs, ystar in zip(nodes[d + 1:], ys[d + 1:]):
+            acc = ZERO
+            for i, xi in enumerate(base):
+                num, den = 1, 1
+                for j, xj in enumerate(base):
+                    if j != i:
+                        num = kmul(num, xs ^ xj)
+                        den = kmul(den, xi ^ xj)
+                w = kmul(num, kinv(den))
+                acc = eadd(acc, (kmul(w, ys[i][0]), kmul(w, ys[i][1]), kmul(w, ys[i][2])))
+            if acc != ystar:
+                bad.append(name)
+                break
+    check(f"degrees along a random line: all {len(DEGREES)} cleared polynomials have the stated degree bound",
+          not bad, ", ".join(bad))
+
+
+# ---------------------------------------------------------------- Part D
+# Failure probability of T_mem (Proposition 31.29): sum of degree/k over the cleared polynomials (Lemma 3.4 of
+# section 30), the two stages of Lemma 31.28 per run, and the exact items.
+def failure_table():
+    from fractions import Fraction as Fr
+    k, q = 2**64, 2**192
+    def lgf(x):
+        return log2(x.numerator) - log2(x.denominator)
+    rows = [
+        ("M1 (i) det A", 1, 3), ("M1 (ii) det b", 1, 9), ("M3", 1, 16), ("M4 (21 pairs)", 21, 54),
+        ("M5 (35 triples)", 35, 9), ("M6 (zeta, z)", 2, 18), ("M7", 1, 11), ("M8", 1, 22),
+        ("M9 truncation minor, three bits", 1, 12 * 7), ("M9 minor, four bits", 1, 6 * 7),
+        ("M10 tail selectors, 1023 runs", 1023, 511 + 5 + 12), ("M10 chi scalar", 1, 19),
+        ("M10 runs, stage 0: L_0", 1, 4), ("M10 runs, stage 0: A w_4 + B w_0", 1, 21),
+        ("M10 runs, stage 0: minor M", 1, 16 * 7), ("M10 runs, stages g and f", 1023, 2 + 2),
+    ]
+    total = Fr(0)
+    for name, count, deg in rows:
+        p = Fr(count * deg, k)
+        total += p
+        print(f"    {name:<40} {count:5d} x degree {deg:4d}   2^{lgf(p):8.3f}")
+    exact = Fr(1, k * k) + Fr(1, q * q) + Fr(28, q)  # rho in K; alpha in E u_zeta; r_i in {0,1}, i in [10,24)
+    total += exact
+    print(f"    {'exact items (M1 (iii), M2, r_i)':<40}                     2^{lgf(exact):8.3f}")
+    check("Pr[T_mem fails] < 2^-44.94", lgf(total) < -44.94, f"2^{lgf(total):.3f}")
+    nz = Fr(2 * 9 + 15 + 2 * 30 + 12 + 2 * 28 + 6, q)
+    check("section 31's T_nz conditions < 2^8/q", nz < Fr(2**8, q), f"2^{lgf(nz):.2f}")
+    generic = Fr(2**47, k)
+    group = generic + total
+    check("T_nz, T_mem, T_ar together < 2^-16.99, inside the allowance 2^-12", lgf(group) < -16.99 and group < Fr(1, 2**12),
+          f"2^{lgf(group):.4f}")
+    allow = Fr(1, 2**12) + Fr(1, 2**22) + 2 * Fr(1, 2**30) + Fr(2**30, k)
+    check("section 30's allowances (2^-12, T_orb, T_ptr, T_cnt, joint ranks) < 2^-11.998", lgf(allow) < -11.998,
+          f"2^{lgf(allow):.5f}")
+    old = allow + Fr(1, 2**22)
+    check("with the former separate T_ring item the sum was not below 2^-11.999", lgf(old) > -11.999, f"2^{lgf(old):.5f}")
+    ring_old = Fr(12 * 1024 * (1 + 2**28), k)
+    print(f"info: the former T_ring charge 12*1024*(1+2^28)/k = 2^{lgf(ring_old):.2f}; the two stages cost "
+          f"2^{lgf(Fr(4 * 1023, k)):.2f}")
+
+
+def kmul_reference(a, b):
+    r = 0
+    while b:
+        if b & 1:
+            r ^= a
+        b >>= 1
+        a <<= 1
+        if a >> 64:
+            a ^= POLY
+    return r
+
 
 if __name__ == "__main__":
-    for seed in (1, 2):
-        run_algebra(seed)
+    random.seed(0)
+    xs = [random.getrandbits(64) for _ in range(200)]
+    check("fast K arithmetic agrees with the bitwise reference",
+          all(kmul(x, y) == kmul_reference(x, y) for x, y in zip(xs, xs[1:])) and all(kmul(x, kinv(x)) == 1 for x in xs if x))
+    ys = [rnd() for _ in range(20)]
+    check("E inverse through the norm", all(emul(y, einv(y)) == ONE for y in ys))
+    chs = [run_algebra(seed) for seed in (1, 2)]
+    random.seed(3)
+    direction = {key: ([rnd() for _ in v] if isinstance(v, list) else rnd()) for key, v in chs[0].items()}
+    degree_checks(chs[0], direction)
+    failure_table()
     print(f"all {len(out)} checks pass")
