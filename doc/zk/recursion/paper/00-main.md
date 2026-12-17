@@ -15,6 +15,7 @@
 | [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | Endpoint ranks (proved) and the graph moment (reduced) for the common placement |
 | [35-deref-targets](35-deref-targets.md) | The masking of the dereference targets of the order pairs |
 | [36-graph-moment](36-graph-moment.md) | The three lemmas behind the graph moment (H-prod) |
+| [37-arithmetic](37-arithmetic.md) | Partly written: the arithmetic propositions of section 30. Only Proposition 10.4 is proved |
 | [40-guest](40-guest.md) | The fixed wrapper program, its shape, completeness and child readout |
 | [50-interfaces](50-interfaces.md) | What each section assumes from the others, checked against what they prove; the assembled algebra statement |
 
@@ -101,6 +102,8 @@ The inner charges (native collisions, guessing, moments, algebra per tape) are t
 `ReferenceComparisons g rank ref` in `Indistinguishable.lean` is the conjunction of the hypotheses of step B for the concrete `g` and a reference law `ref`. It is the open obligation for the agreed target. `TranscriptComparisons g rank sim` in `MixedView.lean` is its special case with a simulator.
 
 ## Gap register
+
+**State at the end of the session of 17 December 2026.** The [list of remaining work](../TODO.md) is the short form of this register. The open items that block Theorem 1 on paper are the arithmetic propositions of section 30 (10.2, 10.3, 10.5, 10.6), with a placement defect in the prototype found by [section 37](37-arithmetic.md), and the reviews still owed. The entries below are in the order they were found and some record earlier states.
 
 Not yet filled. An empty register means the sections have not reported, not that there are no gaps.
 
