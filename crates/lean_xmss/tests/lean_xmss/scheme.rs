@@ -14,7 +14,7 @@ fn pruned(seed: &SecretKey, leaf_indices: std::ops::RangeInclusive<LeafIndex>) -
 /// and span one or three of them, and at both ends of the tree. The leaf index rides the signature, so
 /// the verifier hashes at it: moved to a neighbour, or the message changed, the signature does not verify.
 /// Nor does it with one bit flipped in the randomizer, the first or the last chain value, the first or the last path
-/// node, or in the public key: the root's first or last byte, or the public parameter.
+/// node, or in the public key: the public parameter, or the root's first or last byte.
 #[test]
 fn pruned_key_signs_and_verifies_in_its_range() {
     let message = test_message();
@@ -38,7 +38,7 @@ fn pruned_key_signs_and_verifies_in_its_range() {
             assert_eq!(sign(&sk, &message, leaf_index), signature, "signing is deterministic");
             let mut bytes = signature.to_bytes();
             assert_eq!(LeanXmssSignature::from_bytes(&bytes), signature);
-            bytes[..4].copy_from_slice(&(leaf_index ^ 1).to_le_bytes());
+            bytes[..4].copy_from_slice(&(leaf_index ^ 1).to_be_bytes());
             assert!(!verify(&pk, &message, &LeanXmssSignature::from_bytes(&bytes)));
             let mut other_message = message;
             other_message[0] ^= 1;
@@ -51,7 +51,7 @@ fn pruned_key_signs_and_verifies_in_its_range() {
                 let flipped = LeanXmssSignature::from_bytes(&bytes);
                 assert!(!verify(&pk, &message, &flipped), "signature byte {at}");
             }
-            for at in [0, N - 1, N] {
+            for at in [0, N, PUB_KEY_SIZE - 1] {
                 let mut bytes = pk.to_bytes();
                 bytes[at] ^= 1;
                 let flipped = LeanXmssPublicKey::from_bytes(&bytes);
@@ -85,7 +85,7 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
         key_values(&seed, &(0..=LeafIndex::MAX)).0,
     ];
     assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
-    assert_ne!(pk.to_bytes()[..N], other_pk.to_bytes()[..N]);
+    assert_ne!(pk.to_bytes()[N..], other_pk.to_bytes()[N..]);
     let signature = sign(&sk, &message, 3);
     assert!(verify(&pk, &message, &signature));
     assert!(!verify(&other_pk, &message, &signature));
@@ -96,15 +96,27 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
 fn pruned_public_keys_are_pinned() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "a8a8164029a65b6b2a277dcb41826914e4153709e077f0fb6b50d82478e52eb65557077379d41c8b",
-        "e67bfa1be001ebb8a853531842c2d0623f11c080759263eb242695d39f49223722d55669ecb8d0ee",
-        "aa8c1740a128259bd31393dcbf6d160700cc29d356f6061df4b27a7e77175d22869e082d720fac32",
-        "d922b715dfdab85b5cfc05de667411a3c557a71ed596bb428b64c308bc2646d43d3799927530d739",
+        "e077f0fb6b50d82478e52eb65557077379d41c8ba8a8164029a65b6b2a277dcb41826914e4153709",
+        "759263eb242695d39f49223722d55669ecb8d0eee67bfa1be001ebb8a853531842c2d0623f11c080",
+        "56f6061df4b27a7e77175d22869e082d720fac32aa8c1740a128259bd31393dcbf6d160700cc29d3",
+        "d596bb428b64c308bc2646d43d3799927530d739d922b715dfdab85b5cfc05de667411a3c557a71e",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
         let pk = pruned(&[k as u8; SECRET_KEY_LEN], leaf_indices.clone()).public_key();
         assert_eq!(hex(pk.to_bytes()), public_key, "{leaf_indices:?}");
+    }
+}
+
+/// Public keys are ordered as their bytes, which order the claims of an aggregate: by `P`, then by the root.
+#[test]
+fn public_keys_are_ordered_as_their_bytes() {
+    let key = |p: u8, root: u8| LeanXmssPublicKey::from_bytes(&std::array::from_fn(|i| if i < N { p } else { root }));
+    let keys = [key(1, 2), key(2, 1), key(1, 1), key(2, 2)];
+    for a in &keys {
+        for b in &keys {
+            assert_eq!(a.cmp(b), a.to_bytes().cmp(&b.to_bytes()));
+        }
     }
 }
 
@@ -199,7 +211,7 @@ fn hash_layout() {
 
     let (r, root): (Randomizer, Digest) = ([0x11; N], [0x22; N]);
     let message: Message = std::array::from_fn(|i| i as u8);
-    let context = b"leanXMSS:h32w4T160";
+    let context = b"leanXMSS:160-v1\0\0\0";
     let input = [&r[..], &pp, &root, &[0x00, 0x12], context, &message, &e.to_be_bytes()].concat();
     assert_eq!(input.len(), 124);
     let digest = keccak256::hash(&input);
@@ -215,7 +227,7 @@ fn hash_layout() {
     let sk = pruned(&seed, 0..=3);
     let (pk, leaf_index) = (sk.public_key().to_bytes(), 2u32);
     let bytes = sign(&sk, &test_message(), leaf_index).to_bytes();
-    let (root, pp) = (&pk[..N], &pk[N..]);
+    let (pp, root) = (&pk[..N], &pk[N..]);
     let prefix = |typ: u8, keypair: u32, word2: u32, word3: u32| {
         [
             pp,
@@ -227,7 +239,7 @@ fn hash_layout() {
         ]
         .concat()
     };
-    assert_eq!(bytes[..4], leaf_index.to_le_bytes());
+    assert_eq!(bytes[..4], leaf_index.to_be_bytes());
     let shake = |parts: &[&[u8]], len: usize| {
         let mut out = vec![0; len];
         keccak256::shake256(parts, &mut out);

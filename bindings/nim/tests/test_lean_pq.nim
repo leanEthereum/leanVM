@@ -135,11 +135,11 @@ suite "lean_pq":
       signature: XmssSignature
       leafIndex: uint32
     readKnownAnswer("lean_xmss", publicKey, signature)
-    littleEndian32(addr leafIndex, addr signature[0])
+    bigEndian32(addr leafIndex, addr signature[0])
 
     let knownMessage = knownAnswerMessage()
     var moved = signature
-    moved[0] = moved[0] + 1
+    moved[3] = moved[3] + 1
     check:
       leafIndex == xmssKnownLeafIndex
       xmssVerify(publicKey, knownMessage, signature)
@@ -222,9 +222,9 @@ suite "lean_pq":
       key = XmssSecretKey.fromSeedPruned(filled(6), leaf, leaf).expect("key")
       publicKey = key.publicKey().expect("public key")
       signature = key.sign(message, leaf).expect("signature")
-    # The leaf index is the signature's first four bytes, little-endian: one more is refused.
+    # The leaf index is the signature's first four bytes, big-endian: one more is refused.
     var moved = signature
-    moved[0] = moved[0] + 1
+    moved[3] = moved[3] + 1
     check:
       LeanPqAggregate.init(xmss = [XmssSignedMessage(
         publicKey: publicKey, message: message, signature: signature)]).isOk()

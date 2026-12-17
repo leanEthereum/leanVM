@@ -8,7 +8,7 @@
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-## signature's first four bytes are its leaf index, little-endian. Fallible calls
+## signature's first four bytes are its leaf index, big-endian. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature or
 ## proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
 ## raises a `Defect` with its message.

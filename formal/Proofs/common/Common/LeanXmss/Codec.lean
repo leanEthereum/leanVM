@@ -22,8 +22,8 @@ example : signatureByteCount = 2264 := by decide
 /-- The fields' bytes are 40 bytes. -/
 public theorem PublicKeyFields.length_toBytes (fields : PublicKeyFields) :
     fields.toBytes.length = 40 := by
-  rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes_digest fields.root,
-    length_littleEndianBytes 20 fields.parameter]
+  rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes 20 fields.parameter,
+    length_littleEndianBytes_digest fields.root]
 
 /-- A public key's bytes are its fields' bytes. -/
 public theorem PublicKeyFields.toPublicKey_bytes (fields : PublicKeyFields) :
@@ -33,7 +33,7 @@ public theorem PublicKeyFields.toPublicKey_bytes (fields : PublicKeyFields) :
 /-- Reading the fields of the fields' public key gives them back. -/
 public theorem PublicKeyFields.toPublicKey_fields (fields : PublicKeyFields) :
     fields.toPublicKey.fields = fields := by
-  have h := ofLittleEndianBytes_halves fields.root fields.parameter
+  have h := ofLittleEndianBytes_halves fields.parameter fields.root
   simp only [PublicKey.fields, fields.toPublicKey_bytes, PublicKeyFields.toBytes, h.1, h.2]
 
 /-- Writing a public key's fields gives its bytes. -/
@@ -53,7 +53,7 @@ public theorem PublicKey.fields_toPublicKey (publicKey : PublicKey) :
 /-- The fields' bytes are `signatureByteCount` bytes. -/
 public theorem SignatureFields.length_toBytes (fields : SignatureFields) :
     fields.toBytes.length = signatureByteCount := by
-  simp only [SignatureFields.toBytes, List.length_append, littleEndianBytes, List.length_ofFn,
+  simp only [SignatureFields.toBytes, List.length_append, List.length_reverse, littleEndianBytes, List.length_ofFn,
     digestsPayload_length, signatureByteCount, valueBytes]
   omega
 
@@ -79,13 +79,14 @@ public theorem SignatureFields.toSignature_fields (fields : SignatureFields) :
   dsimp only at hb
   simp only [Signature.fields, hb]
   obtain ⟨leafIndex, randomizer, chainValues, path⟩ := fields
-  have hi := length_littleEndianBytes 4 (BitVec.ofNat (8 * 4) leafIndex.val)
+  have hi : (littleEndianBytes 4 (BitVec.ofNat (8 * 4) leafIndex.val)).reverse.length = 4 := by
+    rw [List.length_reverse, length_littleEndianBytes]
   have hr := length_littleEndianBytes_digest randomizer
   have hc := digestsPayload_length chainValues
   simp only [SignatureFields.toBytes, List.append_assoc]
   rw [← List.drop_drop (j := 20) (i := 20 * chainCount)]
   simp only [List.take_left' hi, List.drop_left' hi, List.take_left' hr, List.drop_left' hr,
-    List.take_left' hc, List.drop_left' hc, ofLittleEndianBytes_littleEndianBytes,
+    List.take_left' hc, List.drop_left' hc, List.reverse_reverse, ofLittleEndianBytes_littleEndianBytes,
     ofLittleEndianBytes_littleEndianBytes_digest, digestsOfPayload_digestsPayload, leafIndex_toNat]
 
 /-- Writing a signature's fields gives its bytes. -/
@@ -96,7 +97,8 @@ public theorem Signature.fields_toBytes (signature : Signature) :
   generalize signature.bytes.toList = list at hlen ⊢
   simp only [signatureByteCount, valueBytes] at hlen
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq,
-    littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega),
+    littleEndianBytes_ofLittleEndianBytes (by rw [List.length_reverse, List.length_take]; omega),
+    List.reverse_reverse,
     littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take, List.length_drop]; omega),
     digestsPayload_digestsOfPayload (by simp only [List.length_take, List.length_drop]; omega),
     digestsPayload_digestsOfPayload (by rw [List.length_drop, List.length_drop]; omega)]

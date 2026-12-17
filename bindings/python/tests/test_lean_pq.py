@@ -16,9 +16,9 @@ def test_xmss_signs_and_verifies():
     assert lpq.xmss_verify(key.public_key, MESSAGE, signature) is None
     with pytest.raises(lpq.LeanPqError):
         lpq.xmss_verify(key.public_key, OTHER_MESSAGE, signature)
-    # The signature's first four bytes are its leaf index, little-endian: another one does not verify.
-    assert int.from_bytes(signature[:4], "little") == 7
-    moved = (8).to_bytes(4, "little") + signature[4:]
+    # The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+    assert int.from_bytes(signature[:4], "big") == 7
+    moved = (8).to_bytes(4, "big") + signature[4:]
     with pytest.raises(lpq.LeanPqError, match="at leaf index 8 does not verify"):
         lpq.xmss_verify(key.public_key, MESSAGE, moved)
 

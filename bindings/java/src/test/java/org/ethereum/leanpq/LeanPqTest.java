@@ -23,10 +23,10 @@ class LeanPqTest {
             assertEquals(2264, xmssSignature.length);
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
-            // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
-            assertArrayEquals(new byte[] {7, 0, 0, 0}, Arrays.copyOfRange(xmssSignature, 0, 4));
+            // The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+            assertArrayEquals(new byte[] {0, 0, 0, 7}, Arrays.copyOfRange(xmssSignature, 0, 4));
             byte[] moved = xmssSignature.clone();
-            moved[0] = 8;
+            moved[3] = 8;
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, moved));
             assertEquals(4, xmss.firstLeafIndex());
             assertEquals(9, xmss.lastLeafIndex());
@@ -166,10 +166,10 @@ class LeanPqTest {
                 List.of(), List.of(new SignedMessage(key, signed, signature)), List.of())) {
                 assertEquals(List.of(new SignatureClaim(key, signed)), aggregate.xmssClaims());
             }
-            // The leaf index is the signature's first four bytes, little-endian: one more is refused.
+            // The leaf index is the signature's first four bytes, big-endian: one more is refused.
             byte[] moved = signature.clone();
-            moved[0]++;
-            assertArrayEquals(new byte[] {0x19, 0x7E, (byte) 0xC3, (byte) 0xA5}, Arrays.copyOfRange(signature, 0, 4));
+            moved[3]++;
+            assertArrayEquals(new byte[] {(byte) 0xA5, (byte) 0xC3, 0x7E, 0x19}, Arrays.copyOfRange(signature, 0, 4));
             assertEquals("leanXMSS input 0 (leaf index 2781052442) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
                 List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
         }

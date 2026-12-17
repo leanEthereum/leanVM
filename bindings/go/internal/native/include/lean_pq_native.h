@@ -9,7 +9,7 @@
  * zeroes them first, best effort: a secret key's bytes are its seed.
  *
  * Public keys and messages are 40 bytes. Secret keys in both schemes are their 32-byte seed.
- * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, little-endian) first.
+ * leanXMSS signatures are 2264 bytes, their leaf index (4 bytes, big-endian) first.
  * leanSPHINCS signatures are 6772 bytes.
  *
  * A VRF key is a 32-byte seed and slots [first, last], both included. VRF roots are 40 bytes and

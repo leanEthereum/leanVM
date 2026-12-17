@@ -9,9 +9,8 @@ use keccak256::{OUT_LEN, RATE};
 
 use crate::*;
 
-/// The signed context: the scheme's name, the tree's height, `w` and `T`. It does not name `n` or `v`: the hash
-/// inputs' lengths depend on `n`, and `v = 8 n / 2` for `w = 4`.
-pub const CONTEXT: [u8; 18] = *b"leanXMSS:h32w4T160";
+/// The signed context: `leanXMSS:160-v1`, then 3 zero bytes, as long as leanSPHINCS's.
+pub const CONTEXT: [u8; 18] = *b"leanXMSS:160-v1\0\0\0";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 /// Bytes of the message digest's input `R | P | root | FRAME | M | BE32(e)`: one block.
@@ -267,7 +266,7 @@ pub(crate) mod tests {
     #[test]
     fn sign_takes_the_least_trial() {
         let (sk_prf, pp, root, e) = least_trial_key();
-        let message = least_trial_message(1180);
+        let message = least_trial_message(1716);
         let base = first_randomizer(&sk_prf, &pp, e, &message);
         let trial = |c: u64| codeword(&message_digest(&randomizer_plus(&base, c), &pp, &root, e, &message));
         let (least, x) = least_trial(&digest_input(&[0; RANDOMIZER_LEN], &pp, &root, e, &message), &base).unwrap();

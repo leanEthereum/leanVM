@@ -81,10 +81,10 @@ def xSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     valueOnto 0 (xwR T d L fo (277 + 2 * z)) (xwR T d L fo (277 + (2 * z + 1))) 0
       (xSibsOnto T d L fo n (z + 1) tl)
 
-/-- **The signature's bytes**: the leaf index, the randomizer, the chains' values, the siblings
-(`xSigOf`). -/
+/-- **The signature's bytes**: the leaf index (big-endian), the randomizer, the chains' values, the
+siblings (`xSigOf`). -/
 def xmssBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List UInt8 :=
-  Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 15).limb 0))
+  Ram.Decoder.beOnto 4 (kToNat ((xwR T d L fo 15).limb 0))
     (Ram.Decoder.bytesOnto 16 (cellNat (xwR T d L fo 13))
       (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 14).limb 0))
         (xChainsOnto T d L fo (xDigestR T d L fo) 80 0 (xSibsOnto T d L fo 32 0 []))))
@@ -106,21 +106,21 @@ theorem length_xSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Op
 
 theorem length_xmssBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     (xmssBytesR T d L fo).length = LeanXmss.signatureByteCount := by
-  rw [xmssBytesR, Ram.Decoder.length_bytesOnto, Ram.Decoder.length_bytesOnto,
+  rw [xmssBytesR, Ram.Decoder.length_beOnto, Ram.Decoder.length_bytesOnto,
     Ram.Decoder.length_bytesOnto, length_xChainsOnto, length_xSibsOnto]
   decide
 
-/-- The key's bytes `root ‖ P`: the hint words `h 6`, `h 7` (`8` bytes each), `h 5`, then `h 0` to
-`h 4` (`4` each) (`xHintOf`, `pkOfHint`). -/
+/-- The key's bytes `P ‖ root`: the hint words `h 0` to `h 4` (`4` bytes each), then `h 6`, `h 7`
+(`8` each), `h 5` (`xHintOf`, `pkOfHint`). -/
 def xKeyBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List UInt8 :=
-  Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 6).limb 0))
-    (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 7).limb 0))
-      (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 5).limb 0))
-        (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 0).limb 0))
-          (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 1).limb 0))
-            (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 2).limb 0))
-              (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 3).limb 0))
-                (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 4).limb 0)) [])))))))
+  Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 0).limb 0))
+    (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 1).limb 0))
+      (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 2).limb 0))
+        (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 3).limb 0))
+          (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 4).limb 0))
+            (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 6).limb 0))
+              (Ram.Decoder.bytesOnto 8 (kToNat ((xwR T d L fo 7).limb 0))
+                (Ram.Decoder.bytesOnto 4 (kToNat ((xwR T d L fo 5).limb 0)) [])))))))
 
 /-- The message's bytes: the hint words `h 8` to `h 12`, `8` bytes each (`msgOfHint`). -/
 def xMsgBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List UInt8 :=
@@ -192,7 +192,7 @@ theorem xSibsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option
 
 theorem xKeyBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ρ : XName → E)
     (hh : ∀ i < 13, xwR T d L fo i = ρ (.h i)) :
-    xKeyBytesR T d L fo = (xHintOf ρ).rootBytes ++ (xHintOf ρ).pBytes := by
+    xKeyBytesR T d L fo = (xHintOf ρ).pBytes ++ (xHintOf ρ).rootBytes := by
   simp only [xKeyBytesR, Hint.rootBytes, Hint.pBytes, xHintOf, Ram.Decoder.bytesOnto_eq_leBytes,
     hh 0 (by omega), hh 1 (by omega), hh 2 (by omega), hh 3 (by omega), hh 4 (by omega),
     hh 5 (by omega), hh 6 (by omega), hh 7 (by omega), List.append_nil, List.append_assoc]
@@ -266,8 +266,8 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
       sigBytes (xIndexOf ρ).val (Value.Keccak.cellBytes (ρ (.rnd 0)) ++ leBytes (xRn ρ) 4)
         (fun i ↦ xChainVal ρ i (xDigit (xgDigest ρ) i)) (xSibl ρ) := by
     unfold xmssBytesR sigBytes sigTail
-    rw [Ram.Decoder.bytesOnto_eq_leBytes 16, Ram.Decoder.bytesOnto_eq_leBytes 4,
-      Ram.Decoder.bytesOnto_eq_leBytes 4, xChainsOnto_eq, hidx, h15,
+    rw [Ram.Decoder.beOnto_eq, Ram.Decoder.bytesOnto_eq_leBytes 16, Ram.Decoder.bytesOnto_eq_leBytes 4,
+      xChainsOnto_eq, hidx, h15,
       xSibsOnto_eq, h13, h14, xRn, ← cellBytes_eq_leBytes, ← List.range_eq_range', ← List.range_eq_range',
       List.flatMap_congr fun i hi ↦ hcv i (List.mem_range.mp hi),
       List.flatMap_congr (g := xSibl ρ) fun z hz ↦ hsb z (List.mem_range.mp hz)]
@@ -277,7 +277,7 @@ theorem xmssCheckR_eq (L : MemoryImage κ) (d : Dict) (args : List E) :
   refine Prod.ext (Prod.ext ?_ ?_) ?_
   · show LeanXmss.PublicKey.mk _ = pkOfHint _
     unfold pkOfHint
-    rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_rootBytes, length_pBytes])]
+    rw [xKeyBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_pBytes, length_rootBytes])]
   · show HashSig.Message.mk _ = msgOfHint _
     unfold msgOfHint
     rw [xMsgBytesR_eq _ _ _ _ _ hh, vec40Of_self _ (by simp [length_msgBytes])]

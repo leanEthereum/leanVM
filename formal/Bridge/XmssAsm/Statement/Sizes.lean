@@ -13,7 +13,7 @@ buffers, and `checkedErrorCode`, the pointer and length checks of `xmss_verify_c
 
 namespace XmssAsm.Statement
 
-/-- Canonical byte length of a leanXMSS public key (the root, then the public parameter). -/
+/-- Canonical byte length of a leanXMSS public key (the public parameter, then the root). -/
 abbrev pkSize : Nat := 40
 
 /-- Canonical byte length of a leanXMSS message. -/

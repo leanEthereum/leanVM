@@ -17,7 +17,8 @@ a slice of a `memcpy`'s copy
 the function (`blk`), its exits' pcs (`pc_cond`, `pc_true`, `pc_false`, `pc_at`), its labels
 (`labelAt`), the registers after it (`regIs_reg`, `regIs_ptr`, `regIs_lit`, `regIs_label`,
 `toNat_of_lit`) and after a call (`RegIs.of_saved`), and the registers a fresh state knows
-(`known_ptr`, `known_lit`).
+(`known_ptr`, `known_lit`). A word byte-swapped by `bswapl` then stored by `movl`: its bytes
+reversed (`bswap_reverse`), `be32` of its low 32 bits (`be32_bswap`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof
@@ -419,7 +420,7 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
 theorem length_sigMem (r : Run) : (sigMem r.sig).length = 2264 :=
   SigMemBytes.length_sigMem r.sigB r.hsig
 
-/-- `P`, the public key's last 20 bytes. -/
+/-- `P`, the public key's first 20 bytes. -/
 theorem length_pp (r : Run) : r.pp.length = 20 := by
   simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
 
@@ -432,17 +433,88 @@ theorem length_adrs (typ : UInt8) (keypair word2 word3 : UInt32) :
     (adrs typ keypair word2 word3).length = 22 := by
   simp [adrs, be32, length_u32Bytes]
 
+/-- The key's root, 20 bytes. -/
+theorem length_root (r : Run) : r.pk.merkleRoot.length = 20 := by
+  simp [Run.pk, PublicKey.fromBytes, r.hpk]
+
+/-- The key in rustc's layout: 40 bytes. -/
+theorem length_keyMem (r : Run) : r.keyMem.length = 40 := by
+  simp [Run.keyMem, length_root, length_pp]
+
+/-- `bswapl` then `movl`: the 4 low bytes reversed. -/
+theorem bswap_bytes (y : BitVec 64) :
+    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 0).setWidth 8 = (y >>> 24).setWidth 8 ∧
+    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 8).setWidth 8 = (y >>> 16).setWidth 8 ∧
+    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 16).setWidth 8 = (y >>> 8).setWidth 8 ∧
+    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 24).setWidth 8 = (y >>> 0).setWidth 8 := by
+  simp only [UnOp.apply, bswapW, ext, Sym.low, bswap32, BitVec.take, BitVec.drop]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+  · apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    interval_cases i <;>
+      simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb',
+        BitVec.getLsbD_ushiftRight] <;> simp [Width.bits]
+
+theorem byte_bswap32 (x : BitVec 64) (t : Nat) (ht : t < 4) :
+    (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)).toNat / 2 ^ (8 * t) % 256 =
+      x.toNat / 2 ^ (8 * (3 - t)) % 256 := by
+  obtain ⟨h0, h1, h2, h3⟩ := bswap_bytes x
+  have key : ((UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)) >>> (8 * t)).setWidth 8 =
+      (x >>> (8 * (3 - t))).setWidth 8 := by
+    interval_cases t
+    · exact h0
+    · exact h1
+    · exact h2
+    · exact h3
+  have := congrArg BitVec.toNat key
+  simpa [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] using this
+
+/-- **A word byte-swapped** (`bswapl`, then `movl`): the big-endian bytes of its low 32 bits. -/
+theorem be32_bswap (x : BitVec 64) :
+    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x))) =
+      Xmss.be32 (UInt32.ofNat x.toNat) := by
+  simp only [Xmss.be32, u32Bytes, leBytes, List.range_succ, List.range_zero, List.map,
+    List.nil_append, List.map_append, List.reverse_append, List.reverse_cons, List.reverse_nil]
+  have hb : ∀ t, t < 4 → byteOf (UnOp.apply .trunc .W32 (UnOp.apply .bswap .W32 x)) t =
+      UInt8.ofNat ((UInt32.ofNat x.toNat).toNat / 256 ^ (3 - t)) := by
+    intro t ht
+    apply UInt8.toNat_inj.mp
+    simp only [byteOf, UInt8.toNat_ofNat', UInt32.toNat_ofNat']
+    rw [show (2 : Nat) ^ 8 = 256 from rfl, byte_bswap32 x t ht]
+    interval_cases t <;> simp <;> omega
+  rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
+  simp
+
+/-- **`bswapl` then `movl`** stores a register's 4 low bytes reversed. -/
+theorem bswap_reverse (y : BitVec 64) :
+    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (bswapW .W32 y))) =
+      ((List.range 4).map (byteOf y)).reverse := by
+  apply List.ext_getElem (by simp)
+  intro t ht _
+  simp only [List.length_map, List.length_range] at ht
+  simp only [List.getElem_map, List.getElem_range, List.getElem_reverse, List.length_map,
+    List.length_range]
+  apply UInt8.toNat_inj.mp
+  simp only [byteOf, UInt8.toNat_ofNat']
+  rw [show (2 : Nat) ^ 8 = 256 from rfl, show 4 - 1 - t = 3 - t by omega]
+  exact byte_bswap32 y t ht
+
+/-- `be32(e)` is the signature's first four bytes. -/
+theorem be32_e (r : Run) : be32 r.e = r.sigB.take 4 := by
+  rw [be32, Run.e, Run.sig, Signature.fromBytes,
+    u32Bytes_u32Of (by simp [r.hsig]), List.reverse_reverse]
+
 variable {r : Run}
 
-/-- The key's root, its bytes `0 .. 20`, at `152`. -/
-theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 152) r.pk.merkleRoot := by
-  have := BytesAt.slice h.1 0 20
-  rwa [Run.off_add, List.drop_zero] at this
+/-- The key's root, the first 20 bytes of `Run.keyMem`, at `160`. -/
+theorem root_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 160) r.pk.merkleRoot :=
+  BytesAt.left h.1
 
-/-- The public parameter `P`, the key's bytes `20 .. 40`, at `172`. -/
-theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 172) r.pp := by
+/-- The public parameter `P`, the last 20 bytes of `Run.keyMem`, at `180`. -/
+theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 180) r.pp := by
   have := BytesAt.slice h.1 20 20
-  rwa [Run.off_add, List.take_of_length_le (by simp [r.hpk])] at this
+  rwa [Run.off_add, Run.keyMem, List.drop_left' (length_root r),
+    List.take_of_length_le (by rw [length_pp])] at this
 
 /-- The hasher's 344 bytes, read, are a hasher that has absorbed `x`. -/
 theorem HasherAt.holds {m : MachineData} {a : Nat} {x : List UInt8} (h : HasherAt r m a x) :
