@@ -25,25 +25,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.
 
 namespace LeanvmExecute
 
-/-- A word as `limb 2:limb 1:limb 0` in hex. -/
-def hexWord (v : E) : String :=
-  let hex (i : Fin 3) := String.ofList (Nat.toDigits 16 (v.limb i).lane.toNat)
-  s!"{hex 2}:{hex 1}:{hex 0}"
-
-def describe : Fault → String
-  | .conflict c had new => s!"write-once conflict at cell {c}: had {hexWord had}, new {hexWord new}"
-  | .unwrittenRead c => s!"read of unwritten cell {c}"
-  | .wildPointer _ => "wild pointer"
-  | .notInK what _ => s!"{what} is not in K"
-  | .notAGPower what _ => s!"{what} is not a g-power in range"
-  | .backSolveThroughZero => "back-solve through zero"
-  | .witness p => p
-  | .outOfMemory => "out of memory"
-  | .haltOutsideMain fp => s!"halt outside main (fp {fp})"
-  | .stepLimit => "step limit"
-  | .badInstruction => "instruction does not decode"
-  | .keccakInput => "KECCAK: a cell holds bits its form pins otherwise"
-
 /-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
 def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
   let some words := wordsOfBytes bytes | throw (IO.userError "bad bytecode")
@@ -76,7 +57,7 @@ def runCase (last : IO.Ref (Option (ByteArray × Decoded))) (dir : String) : IO 
   let start ← IO.monoMsNow
   match executeWith ops prog input adv with
   | .error (pc, f) =>
-    IO.println s!"{dir}: FAIL at pc {pc}: {describe f}"
+    IO.println s!"{dir}: FAIL at pc {pc}: {describeFault f}"
     return false
   | .ok t =>
     let stop ← IO.monoMsNow

@@ -7,17 +7,20 @@
 //! module the node's `Hints` before they are installed. `LEANVM_GUEST_DIFF=<dir> guest-export --guest-diff` writes
 //! `<dir>/<case>.txt` ([`run`]).
 //!
+//! The leaf and node also carry a replacement stream entry and the Rust executor's rejection pc.
+//! `guest-run` checks the Lean executor against that rejection.
+//!
 //! The tokens: a field element is its three limbs in hex, a `K` word one hex token, a byte string one hex token, a
 //! list its length then its items; a section starts with its name, which the reader checks.
 
 use super::*;
 use crate::aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
-use lean_da::BLOB_SYMBOLS;
 use dispatch::TieredProver;
-use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
-use primitives::field::F192;
+use lean_da::BLOB_SYMBOLS;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
+use lean_vm_core::cpu::{Fault, execute, from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
+use primitives::field::F192;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use std::fmt::Write as _;
@@ -34,6 +37,58 @@ fn capture_next() {
             INSTALLED.with(|i| *i.borrow_mut() = hints.0.clone());
         }));
     });
+}
+
+/// Run a corrupt entry on the captured streams, restoring the honest entry before exporting the execution.
+fn export_rejection(out: &mut Out, case: &str, streams: &mut Streams, public_input: [F192; 2]) {
+    let (stream, kind) = match case {
+        "leaf" => ("wots_chain", "entry_length"),
+        "node" => ("bc_star_hint", "constraint"),
+        _ => {
+            out.tag("rejections 0");
+            return;
+        }
+    };
+    let entries = stream_mut(streams, stream);
+    let index = 0;
+    let entry = &mut entries[index];
+    let len = entry.len();
+    let mut replacement = entry.clone();
+    if case == "leaf" {
+        replacement.pop().expect("one or more WOTS chain words");
+    } else {
+        replacement[0] += F192::ONE;
+    }
+    std::mem::swap(entry, &mut replacement);
+    let result = execute(unified_guest(), streams, public_input);
+    std::mem::swap(&mut stream_mut(streams, stream)[index], &mut replacement);
+    let Err(error) = result else {
+        panic!("{case}/{stream}: Rust accepted the corrupt stream entry");
+    };
+    let matches = match (case, &error.fault) {
+        ("leaf", Fault::Witness(message)) => {
+            let actual = replacement.len();
+            *message == format!("witness `{stream}` entry {index} holds {actual} values, the destination {len}")
+        }
+        ("node", Fault::Conflict { hint: None, .. }) => {
+            let assertion = "assert bc_running == bytecode_star * bc_wsum[n_children_g]";
+            let line = GUEST_SOURCE
+                .lines()
+                .position(|line| {
+                    let code = line.split_once('#').map_or(line, |(code, _)| code);
+                    code.split_whitespace().eq(assertion.split_whitespace())
+                })
+                .expect("the bytecode batching assertion")
+                + 1;
+            error.site == format!("aggregate_claims (line {line})")
+        }
+        _ => false,
+    };
+    assert!(matches, "{case}/{stream}: expected {kind}, got {error}");
+    eprintln!("{case}/{stream}: Rust rejected ({kind}): {error}");
+    out.tag("rejections 1");
+    out.tag(&format!("reject {stream} {index} {kind} {}", error.pc));
+    out.es(&replacement);
 }
 
 struct Out(String);
@@ -168,7 +223,7 @@ fn export(
     )
     .expect("node aggregates");
     assert!(node.verify(&claims), "node verifies");
-    let streams = INSTALLED.with(|i| i.take());
+    let mut streams = INSTALLED.with(|i| i.take());
     let rejected = if forge {
         forgeries(&claims, &node, &streams)
     } else {
@@ -182,14 +237,15 @@ fn export(
     );
     let stream = |name: &str| streams.iter().find(|(n, _)| n == name).map(|(_, e)| e.as_slice());
 
-    let mut out = Out(format!("leanvm-guest-diff 5\ncase {name}"));
+    let mut out = Out(format!("leanvm-guest-diff 6\ncase {name}"));
     out.tag("iv");
     let iv = fiat_shamir_iv_scalars();
     out.bytes(&cell_bytes(iv));
     out.tag("log_memory");
     out.n(u64::from_le_bytes(node.proof[..8].try_into().unwrap()) as usize);
     out.tag("public_input");
-    out.es(&statement_digest(&claims, &node.defer));
+    let public_input = statement_digest(&claims, &node.defer);
+    out.es(&public_input);
     out.tag("statement");
     out.statement(&claims, &node.defer);
 
@@ -267,6 +323,7 @@ fn export(
             out.es(entry);
         }
     }
+    export_rejection(&mut out, name, &mut streams, public_input);
     out.tag("end\n");
 
     let dir = std::env::var_os("LEANVM_GUEST_DIFF").expect("LEANVM_GUEST_DIFF names the output directory");
@@ -274,7 +331,6 @@ fn export(
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
-        let public_input = statement_digest(&claims, &node.defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
     }
     (claims, node)
@@ -614,7 +670,7 @@ fn refusals(
 /// execution.
 fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F192>>)], public_input: [F192; 2]) {
     let program = unified_guest();
-    let exec = lean_vm_core::cpu::execute(program, streams, public_input).expect("the node executes");
+    let exec = execute(program, streams, public_input).expect("the node executes");
     std::fs::create_dir_all(dir).unwrap();
     let table: Vec<u8> = program.stacked_bytecode().iter().flat_map(|w| w.to_le_bytes()).collect();
     std::fs::write(dir.join("bytecode.bin"), table).unwrap();

@@ -1,7 +1,7 @@
 /-
   LeanVM.Cli.GuestCase
 
-  The reader of the guest's test cases (`scripts/guest-export`'s `guest_diff`, format `leanvm-guest-diff 5`),
+  The reader of the guest's test cases (`guest-export --guest-diff`, format `leanvm-guest-diff`),
   shared by `guest-diff` and `guest-run`. No proof imports it.
 -/
 
@@ -151,6 +151,30 @@ def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
   | "none" => return none
   | t => throw s!"`{t}` is no DA witness"
 
+/-- The executor checks that these corrupt entries must fail. -/
+inductive RejectionKind where
+  | entryLength
+  | constraint
+
+/-- A replacement for one installed entry and the expected fault at the Rust executor's pc. -/
+structure Rejection where
+  stream : String
+  index : Nat
+  kind : RejectionKind
+  pc : Nat
+  replacement : List E
+
+/-- Read a replacement entry and where the Rust executor rejected it. -/
+def rejectionR : R Rejection := do
+  expect "reject"
+  let stream ← tok
+  let index ← nat
+  let kind ← match ← tok with
+    | "entry_length" => pure RejectionKind.entryLength
+    | "constraint" => pure RejectionKind.constraint
+    | t => throw s!"`{t}` is no rejection kind"
+  return ⟨stream, index, kind, ← nat, ← many eR⟩
+
 /-- A case. -/
 structure Case where
   name : String
@@ -160,6 +184,7 @@ structure Case where
   statement : NodeStatement
   witness : NodeWitness
   streams : Streams
+  rejections : List Rejection
 
 /-- The list's elements in pairs, an odd last one dropped. -/
 def pairs : List E → List (E × E)
@@ -167,7 +192,9 @@ def pairs : List E → List (E × E)
   | _ => []
 
 def caseR : R Case := do
-  expect "leanvm-guest-diff"; expect "5"
+  expect "leanvm-guest-diff"
+  let version ← tok
+  unless version == "5" || version == "6" do throw s!"unknown case version `{version}`"
   expect "case"; let name ← tok
   expect "iv"; let iv ← digestR
   expect "log_memory"; let logMemory ← nat
@@ -187,8 +214,13 @@ def caseR : R Case := do
     expect "stream"
     let n ← tok
     return (n, ← many (many eR))
+  let rejections ← if version == "6" then do
+    expect "rejections"
+    many rejectionR
+  else pure []
   expect "end"
-  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams⟩
+  unless (← get) == (← read).size do throw "unexpected tokens after `end`"
+  return ⟨name, iv, logMemory, publicInput, statement, ⟨children, xmss, sphincs, da, hints⟩, streams, rejections⟩
 
 def readCase (path : System.FilePath) : IO Case := do
   let text ← IO.FS.readFile path

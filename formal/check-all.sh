@@ -528,7 +528,7 @@ vectors() {
     marked fixtures Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh Proofs/lean_vm/tests/fixtures/verifier
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
-  bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted, and the aggregation API makes the Rust's proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
+  bg "leanvm: guest streams, executions and rejections agree with Rust, the Lean guest proof verifies and the aggregation API makes the Rust proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
@@ -541,9 +541,12 @@ guest_diff() {
   await regen-lean
   (cd Proofs/lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
     LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
+  grep -Eq '^reject wots_chain 0 entry_length [0-9]+ ' "$gd/diff/leaf.txt" ||
+    fail "guest-diff: no short WOTS entry rejection in leaf"
+  grep -Eq '^reject bc_star_hint 0 constraint [0-9]+ ' "$gd/diff/node.txt" ||
+    fail "guest-diff: no bytecode batching rejection in node"
   await exes
   # each case's witness check, each case's run and the leaf's proof are independent processes
-  [ -e "$gd/diff/leaf.txt" ] || fail "guest-diff: no leaf case to prove"
   for f in "$gd"/diff/*.txt; do
     name=$(basename "$f" .txt)
     in_lean_vm .lake/build/bin/guest-diff "$f" > "$gd/guest-diff.$name.out" 2>&1 &
