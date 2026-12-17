@@ -9,9 +9,9 @@ Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also give
 
 ## Layout
 
-The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, hashes), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
+The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, hashes), `fiat_shamir_prover` (the transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
 
-`crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256` and `fiat_shamir_prover`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
+`crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
 
 Everything else, leaves first (the shared crates):
 
@@ -19,7 +19,6 @@ Everything else, leaves first (the shared crates):
 | ----- | ---- |
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
-| `fiat_shamir_prover` | the prover's transcript |
 | `isa` | the instruction set, `Program`, a proof's `Stats` |
 | `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
@@ -39,7 +38,7 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `dispatch::TieredProver`.
+- Shared crates prove only through `dispatch::TieredProver`; the compiler's tests prove with `lean_vm_core::cpu::prove`.
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -55,8 +54,8 @@ Rules:
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
-- **A prover crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/tiers/generate.sh`, then run it.
-- **A new `cfg(target_feature)` gate in the prover, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
+- **A prover crate's manifest, a new one, or `keccak256`'s manifest**: `crates/tiers/generate.sh`, then run it.
+- **A new `cfg(target_feature)` gate in the prover or `keccak256`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
 - **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies. `bindings-ci.yml` runs on a pull request only when it changes the bindings, what they link, a crate's manifest or `Cargo.lock`. A change to the sources of `crates/` alone reaches them in its nightly run, and `nightly-status.yml` keeps main red until a nightly or a manual run of it on main passes.
 
 ## Building and testing

@@ -24,7 +24,7 @@
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
 
-use crate::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 use primitives::field::F64;
 
 use ::pcs::ood::ood_sample;

@@ -10,7 +10,7 @@
 //! product (3 PMULL per coordinate).
 
 use crate::gkr;
-use crate::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 use primitives::cast_slice;
 use primitives::field::{F64, F192, F192Unreduced, g_pow};
 use primitives::multilinear::{eq_eval, interp, mle_eval_par};

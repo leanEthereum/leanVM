@@ -784,8 +784,9 @@ pub fn execute(
     execute_with(program, witness, public_input, &mut Vec::new())
 }
 
-/// [`execute`], appending to `keccak_steps` the lanes each `KECCAK` row reads, in row order. A loop that pops a witness stream once per iteration may run as parallel
-/// segments ([`super::segments`]); the result is the serial run's either way.
+/// [`execute`], appending to `keccak_steps` the lanes each `KECCAK` row reads, in row order. A loop that pops a
+/// witness stream once per iteration may run as parallel segments ([`super::segments`]); the result is the serial
+/// run's either way.
 pub(crate) fn execute_with(
     program: &Program,
     witness: &[(String, Vec<Vec<F192>>)],

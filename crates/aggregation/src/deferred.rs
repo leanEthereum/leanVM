@@ -78,7 +78,7 @@ fn bytecode_rows() -> Range<usize> {
         let per_slot = rows.len() >> BUS_BITS;
         assert!(
             per_slot.is_multiple_of(8),
-            "a slot is whole groups of rows, as `Prover::combine_rows` requires"
+            "a slot is whole groups of rows, as `TieredProver::combine_rows` requires"
         );
         let live = |s: &usize| rows[s * per_slot..(s + 1) * per_slot].iter().flatten().any(|&v| v != 0);
         let slots = || 0..1 << BUS_BITS;

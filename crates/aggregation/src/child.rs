@@ -77,7 +77,6 @@ fn group_runs(groups: impl Iterator<Item = usize>) -> Vec<F192> {
 /// child verifies: the guest's run does.
 pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubHints, AggregateError> {
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    // The blocks and placements do not depend on the public input.
     let layout = layout_of(kbc, summary.log_memory, rows);
     let taus = layout.taus;
     let sides = [layout.push, layout.pull, layout.count];

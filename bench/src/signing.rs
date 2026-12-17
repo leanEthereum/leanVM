@@ -21,7 +21,8 @@ fn secret_key(scheme: u64, k: usize) -> [u8; 32] {
     StdRng::seed_from_u64(scheme << 32 ^ k as u64).random()
 }
 
-/// `n` tasks of `f` on the prover's pool in each pass of `plan`, and the pass's time over `n`: one task's time on one thread.
+/// `n` tasks of `f` on the prover's pool in each pass of `plan`, and the pass's time over `n`: one task's time on one
+/// thread.
 fn measure<T: Send>(plan: Plan, n: usize, f: impl Fn(usize) -> T + Sync) -> (Vec<T>, Timing) {
     let (out, pass) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);

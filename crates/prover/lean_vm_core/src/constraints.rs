@@ -38,7 +38,7 @@
 //! are no rounds in which no table has joined.
 
 use crate::leaf::BusForm;
-use crate::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F64x8, F192, F192x8, Prod8};
 use primitives::multilinear::{eq_table, interp, mle_eval, poly_eval, shrink_eq_high};
 use std::mem::MaybeUninit;

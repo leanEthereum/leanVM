@@ -18,7 +18,7 @@
 
 use super::vertical::covered;
 use super::{N_BUS_TREES, QuaternaryLayerState, SplitEq, VERTICAL_ROWS, batch, coarsen};
-use crate::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 use parallel::SendPtr;
 use primitives::field::F192;
 use primitives::field::x8::{F192x8, Sum8};

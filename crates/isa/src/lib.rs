@@ -1,7 +1,8 @@
 //! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and the prover, which executes and proves
 //! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
 //! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
-//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its [`Stats`].
+//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
+//! [`Stats`].
 //! [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
 //! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 

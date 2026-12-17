@@ -15,7 +15,7 @@
 //! and whose capacity four more cells give (`verifier::layout::keccak_cell_lanes`). The committed input is the state the row permutes,
 //! and the output is the permutation's.
 
-use crate::transcript::ProverState;
+use fiat_shamir_prover::ProverState;
 use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
 use primitives::field::F64;
 use primitives::hash::STATE_LANES;

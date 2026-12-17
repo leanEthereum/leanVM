@@ -8,7 +8,6 @@
 //! committed directly by a dense multilinear PCS. Challenges and transcript
 //! scalars live in `E = GF(2^192)`.
 //!
-//! - [`transcript`]: the shared Fiat-Shamir transcript (re-exported from `fiat_shamir_prover`).
 //! - [`pcs`]: `K`-committed witness, `E`-opened, via the stacked WHIR (§sec:stacking, §annex:pcs).
 //! - [`gkr`]: the grand product via GKR (§sec:gkr), balancing the bus.
 //! - [`leaf`]: the shared bus: grand-product balance, decomposed to per-column claims (§sec:gp through §sec:leafstack, §sec:omc).
@@ -26,7 +25,6 @@ pub mod leaf;
 pub mod pcs;
 mod prover;
 pub mod tables;
-pub mod transcript;
 mod witness;
 
 pub use prover::BaseProver;

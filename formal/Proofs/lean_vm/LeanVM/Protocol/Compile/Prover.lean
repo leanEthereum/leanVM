@@ -21,7 +21,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 
 The prover is transcribed from leanVM:
 
-* the Fiat-Shamir sponge is the one `run` checks (`crates/fiat_shamir_prover/src/lib.rs`, `observe`,
+* the Fiat-Shamir sponge is the one `run` checks (`crates/prover/fiat_shamir_prover/src/lib.rs`, `observe`,
   `sample`): a scalar sent is absorbed with tag `1`, a challenge squeezed by a permutation;
 * the proof of work is `grind`: the smallest `u64` nonce `n`, as the scalar with limbs
   `(n, 0, 0)`, which absorbed as a nonce makes the low `bits` bits of the permutation's fourth lane
@@ -29,11 +29,11 @@ The prover is transcribed from leanVM:
 * a commitment is the Merkle tree of `merkle_tree` (`crates/pcs/src/merkle.rs`): the
   `2^height` rows of the word hashed as the little-endian bytes of their `K` words,
   each parent the hash of the 64 bytes of its children, left first
-  (`crates/fiat_shamir_prover/src/merkle.rs`);
+  (`crates/prover/fiat_shamir_prover/src/merkle.rs`);
   its root is sent as its 32 bytes and absorbed as its two halves (`digestHalves`);
 * an opening is the tree's pruned opening at the positions (`openingBytes`, `prunedBytes`): the
   rows the proof carries of the leaves at the distinct positions, then the siblings no path gives
-  (`open`, `crates/fiat_shamir_prover/src/merkle.rs`), its tokens last first after the rest of the
+  (`open`, `crates/prover/fiat_shamir_prover/src/merkle.rs`), its tokens last first after the rest of the
   proof, the verifier reading openings from the back.
 
 An interactive prover is a `Strategy`: the scalar it sends and the word it commits, each a

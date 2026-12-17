@@ -13,7 +13,7 @@ autoexamples = false
 target-features = "+avx2,+pclmulqdq"
 
 [lib]
-path = "../../../fiat_shamir_prover/src/lib.rs"
+path = "../../../prover/fiat_shamir_prover/src/lib.rs"
 test = false
 doctest = false
 bench = false
