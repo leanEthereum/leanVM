@@ -12,7 +12,7 @@
 | [31-unused-memory](31-unused-memory.md) | In progress: the unused-memory comparison and the leaf guessing estimate |
 | [32-order-bits](32-order-bits.md) | The ten-block comparison for the order bits |
 | [33-realization](33-realization.md) | The joint realization of the quadratic responses (H-real) |
-| [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | In progress: endpoint ranks and the graph moment for the common placement |
+| [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | Endpoint ranks (proved) and the graph moment (reduced) for the common placement |
 | [40-guest](40-guest.md) | The fixed wrapper program, its shape, completeness and child readout |
 | [50-interfaces](50-interfaces.md) | What each section assumes from the others, checked against what they prove; the assembled algebra statement |
 
@@ -108,9 +108,9 @@ Statement-level items from the first review:
 From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison to an averaged bound `2^-181` under three hypotheses that are all open for the single placement:
 
 - **H-real.** Now proved in [section 33](33-realization.md) for the common placement in all three query ranges, with no new test: a right-supported switch vector has zero polar against every left vector except in the top coordinates, and surjectivity is section 20's Corollary 5.3 with each layer reading enlarged by the responses. It rests on section 20's Theorem 5.1 with test G3 and on the completeness of the reading list. Not yet reviewed. It also found that section 21 has the left half at the wrong value of pack bit 17, which affects the labels of the endpoint blocks in H-end.
-- **H-end.** The endpoint rank table of `EndpointBounds.lean` was derived for earlier placements and has not been redone for the single placement, nor have its kernel corrections.
-- **H-prod.** `GraphEstimate` in `GraphMoment.lean` is a hypothesis. Its paper argument is for older placements.
-- **The binding charge is on trust.** The probability `rare ≈ 2^-139.0` of the untested events behind H-end and H-prod comes from `budget.py`, computed for older placements. It is almost all of the per-list algebra charge `2^-138.4`. The charges the sections prove themselves are `2^-170`, `2^-181` and `2^-159`. Owed by section 34.
+- **H-end.** Now proved in [section 34](34-endpoint-product-ranks.md) for the common placement with the table of `EndpointBounds.lean` unchanged: the endpoint forms on the left are block-diagonal rectangles, the kernel correction costs at most 576 bits once per block, and the top right block holds on every passing tape. The other blocks hold outside an untested event of probability `2^-139.57`. Not yet reviewed.
+- **H-prod.** Reduced in section 34, not closed. Proved: the cover by product masks, the factorization over packs, the sign means and the edge field test (where an overcharge of the notes, `2^-103` in distance, is replaced by `2^-151.4`). Open: the extremal miss probabilities of colorings (a shifting lemma), the label pricing with the `hits` table, and the link between `graphRows` and `shared.py`.
+- **The binding charge.** The probability `rare ≈ 2^-139.0` of the untested events behind H-end and H-prod is almost all of the per-list algebra charge `2^-138.4`. Section 34 re-derives it for the common placement as `2^-139.52`, which fits, for H-end and the proved parts of H-prod. It stays conditional on the three open items of H-prod.
 - With test G3 the rejection on eligible lists is about `0.00792`, still below `0.008` but not recomputed by `single.py`.
 - The twelve certificate rank facts rest on a Rust run with no kernel check.
 - Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
@@ -130,7 +130,7 @@ From [section 10](10-native.md), which found no counterexample in the native arg
 - **Imports owed by the guest and algebra layers.** Independent uniform unused words at offsets 0 and 1, out-of-domain values affine of rank six, the first sixteen entries of the folded word uniform, and a comparison law `L` that samples the whole folded word `G` jointly with the rest.
 - The count of 1023 main-path calls through the ten window draws rests on a prototype assertion.
 - The reused-window and relaxation proofs are intricate and have not yet been attacked by a fresh reviewer.
-- Lean: the trie coupling, a prover that records its queries, and the strict rule as a Lean function are not written. The comparison of the lazy sampler with independent replies (`tv_lazy_indep_nil`, `lazy_le_indep_nil`) assumes every query is new on every reply branch, which neither the prover's querier nor an observer satisfies: a stopped or memoized querier with a bound on the stopping probability is needed before those theorems apply. `Wrapper.KeepQ` has no content until a query budget is attached.
+- Lean: the trie coupling, a prover that records its queries, and the strict rule as a Lean function are not written. The comparison of the lazy sampler with independent replies (`tv_lazy_indep_nil`, `lazy_le_indep_nil`) assumes every query is new on every reply branch, which neither the prover's querier nor an observer satisfies: a stopped or memoized querier with a bound on the stopping probability is needed before those theorems apply. `Wrapper.KeepQ` has no content until a query budget is attached. `Stopped.lean` now supplies the memoized querier, the comparison without the freshness hypothesis, the reference experiment as a list of independent states, and the one-attempt bound under budget hypotheses for the prover, verifier and keep rule. The concrete budgets are not proved.
 
 From [section 20](20-hash-linear.md), which proves that on a passing tape outside an untested exception of probability below `2^-170` the declared linear readings are exactly uniform on a public coset for every child, in all three query ranges and for the one common placement:
 
