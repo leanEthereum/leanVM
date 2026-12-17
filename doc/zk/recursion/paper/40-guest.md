@@ -22,7 +22,7 @@ The machine semantics is `executeWith` in `formal/Spec/LeanIsa.lean`. Memory is 
 4. `boolean(b)`: `MUL b b b`, forcing `b ∈ {0,1}`.
 5. `in_k(a,b)`: `JUMP ZERO a b`, an untaken jump forcing `m[a], m[b] ∈ K`.
 6. `bits(a, n)`: a hint writes `n` cells `b_i`, then `boolean(b_i)` for each and `equal(a, Σ b_i e_i)` where `e_i` is the monomial `x^(i mod 64)` in limb `⌊i/64⌋`. This forces the unique binary expansion and, for `n ≤ 64`, `m[a] ∈ K` of degree below `n`.
-7. `limbs(a)`: a hint writes three cells. No constraint is emitted. Every use of a limb is pinned separately, see Lemma 4.13.
+7. `limbs(a)`: a hint writes three cells. No constraint is emitted. Every use of a limb is pinned separately, see Theorem 4.19, step 1 (limb pins).
 8. `perm(s_0, …, s_12)`: one `KECCAK` with flag `state`, even layout, value slots at `ZERO` (so cells 2 and 3 are read as the two zero slot cells), message cells `s_0..s_8`, capacity cells `s_9..s_12`, fresh output run of 13 cells. Runs that are not already consecutive are copied by `MUL s ONE c`.
 9. `advice(name, n)`: a witness hint writes the next entry of stream `name` into `n` fresh cells.
 
@@ -89,6 +89,7 @@ The wrapper of `Experiment.lean` is `Wrapper s R` with `program = wrapperProgram
 | Route choice | independent of the coins of attempts | `fast_route` reads the same stream before the attempts | same law |
 | Caps | `2^26` fast, `2^480` slow | `counter[0] = 2^26`, 15 words of 32 bits | same |
 | Simulator | required by the theorem | not implemented | absent |
+| Keep rule | Definition 4.24 with test G3 | all items except G3 (`profiles/joint.rs`) | G3 missing |
 
 Timings. The runs at 48.1 s and 48.9 s and the twelve runs averaging 56.7 s predate the prefix check of 4.24 and the slow route. The record of 48 retained proofs at 58.3 s (`checks.md`, "Average over 48 retained proofs") runs the bounded sampler with the prefix check and both caps, but every route choice was fast, the low route has never produced an accepted proof, the child is the stack-16 test child, and the prover is the experimental Rust prover. It measures the fast route of this construction for that one statement, under the implementation caveats in the table. It does not measure the slow route, a larger supported child, or the Lean prover.
 
@@ -166,7 +167,7 @@ The algebra and native layers may assume the following of `execute(w, r)` for su
 
 | # | Property | Established |
 | --- | --- | --- |
-| T1 | The bytecode, its IV, the public input cells, `pc`, `fp`, flags, opcode per row, operand offsets and all address columns except `DEREF.ptr` are functions of `s` | Lemmas 4.10, 4.12.1 |
+| T1 | The bytecode, its IV, the public input cells, `pc`, `fp`, flags, opcode per row, operand offsets and all address columns except `DEREF.ptr` are functions of `s`. On every `KECCAK` row the head columns `part_b`, `part_a` and the columns `fill`, `fill_b`, `fill_a` are 0, and the flags `in_odd`, `out_odd`, `val` and the placed-write flag are 0; only `state` and `two` vary, per pack. So every head slot `σ ≥ 50` of `q_keccak` (`pc, fp, F, part_b, part_a`, the offsets) is public on all calls, private ones included | Lemmas 4.10, 4.12.1; the zero columns: see the paragraph after this table |
 | T2 | Memory log 27, stack log 30, 61 lanes, rate 16, rows `[131072, 1048576, 2048, 2097152, 8192, 4194304]` | Proposition 4.11, Theorem 4.13 |
 | T3 | Each `KECCAK` row is `Fresh`, `Switch(k)`, `Private` or `Empty` as in `Plan::joint`; output mode per pack fixed; `R₀` holds no private row; the real calls occupy rows `1077248..1077248+n_5` of `R₁` in order of use, the rest of the private interval repeats a fixed zero call | Definition 4.6, `plan/joint.rs` |
 | T4 | `Fresh` inputs: independent uniform lanes (two per cell, one in cell 8), zero limb 2 | Definition 4.7 |
@@ -175,9 +176,11 @@ The algebra and native layers may assume the following of `execute(w, r)` for su
 | T7 | Uniform cells: the list of Definition 4.7 item 2, including all of `[3L, 8L)` and `[L, L+2^20)`, `[2L, 2L+2^20)`; the 96 jump operands in `K` | Definition 4.7 |
 | T8 | Child-dependent values only at the cells and rows of Lemma 4.12.4, as functions of `W(w)` | Lemma 4.12.4 |
 | T9 | Coins are independent of `w`; coin-dependent values only as in Lemma 4.12.5 | Lemma 4.12.5 |
-| T10 | Every cell below `3L` not listed holds a public constant (mostly 0); unread hinted cells of `limbs` lie in the child region | Definition 4.7 item 3 |
+| T10 | Every cell below `3L` not listed holds a public constant (mostly 0); the cells below `3L` of no kind (about 8.1 million) are never accessed by any instruction, so their push and pull leaves are equal and public; unread hinted cells of `limbs` lie in the child region | Definition 4.7 item 3; section 50, Section 4(d) |
 | T11 | All guest hashes are concrete `KECCAK` instructions, none programmed; the native permutation enters only the outer proof and the keep rule | Definitions 4.3, 4.8 |
 | T12 | The honest execution is valid for every `r` | Theorem 4.17 |
+
+*The zero columns of T1.* `wide.rs::operand` builds every dummy `KECCAK` with `KeccakFlags { state, two: !state, ..Default::default() }`, and the child's `perm` (gadget 8) uses `state` with even layout, so `in_odd`, `out_odd`, `val` and `place` are false on every row. The executor sets `part_b, part_a, fill_b, fill_a` to 0 unless the row is a placed write (`execute.rs`, `place_value` only under `fl.place`; `layout.rs` witness). `fill` is the limb of a message cell that holds no lane (`isa::keccak_input`: limb 1 of cell 8 in even layout), which is 0 on every row: a fresh cell 8 is `Uniform(1)`, a pair input has 25 lanes with cell 8 holding lane 16 alone, and the child's cell 8 is a sponge cell holding one lane or a `K` word (section 50, Section 2, imports of section 30, item (iv)).
 
 The labels and reconstructions of `Privacy/{Twelve,Coordinates,Recover,LayerScript,LayerTrace,LayerView,PackTrace,PositionTrace,Live,Emits}.lean` concern the outer prover's Keccak reduction on this trace and belong to the algebra layer.
 
@@ -199,7 +202,7 @@ These are algebra-layer items. They are listed here because the route question i
 
 **Definition 4.23 (route choice).** `fast_route` draws up to 1024 synthetic lists. For each it reads up to 256 eight-byte words, keeps the low 28 bits `u`, accepts `u` if `u ≥ 2^17` and `⌊u/16⌋` is new, and stops at 57 accepted values. A shortfall chooses the slow route. A list passes if it is `eligible` (below) and its 4096-column base rank equals `57·64 = 3648` (`weights::early_test`). The 64th pass chooses the fast route; otherwise slow. With uniform bytes the accepted list has the law of 57 uniform 28-bit positions conditioned on `C`: all at least `2^17` with distinct quotients by 16.
 
-**Definition 4.24 (`keep fast π p`, as implemented).** For a candidate outer proof `p`:
+**Definition 4.24 (`keep fast π p`).** For a candidate outer proof `p`, the paper construction's rule is the following. The prototype implements every item except test G3 in item 5.
 
 1. Native verdict: `verify_execution(wrapperProgram(s), x, p)` with the concrete permutation. Rejection discards. (In the experiment the verdict is `leanVmVerifier π`; the prototype aborts on any error other than `GrindingNonce`.)
 2. Tape replay (`tape::read`) from the verified scalars, flag `ordinary`:
@@ -211,12 +214,23 @@ These are algebra-layer items. They are listed here because the route question i
    6. each of the six nonces is `E(c0, 0, 0)` with `c0 < 2^25`.
 3. Queries. Slow route: `eligible_low`: 57 positions in `[2^17, 2^20)` with distinct quotients by 16, at most 14 below `2^18`, between 25 and 40 below `2^19`. Fast route: `eligible`: all at least `2^17`, distinct quotients, at most 14 below `2^18`, at most 40 below `2^19`, at most 32 in `[2^19, 2^20)`; and base rank 3648.
 4. Each layer's segment challenge passes `full`.
-5. `profiles::joint::check`: short ranks, the count test (`early_count` on the slow route, `counts` otherwise), the two secondary ranks, the projected base test on positions at least `2^20`, the 494 coefficient sets (in kernel mode when some position is below `2^20`) and the grid test (a subset first, then all positions).
+5. `profiles::joint::check`: short ranks, the count test (`early_count` on the slow route, `counts` otherwise), the two secondary ranks, the projected base test on positions at least `2^20`, the 494 coefficient sets (in kernel mode when some position is below `2^20`), the grid test (a subset first, then all positions), and test G3 of section 20 (for each instance `i ∈ {1,2,3}`, binary rank 2688 of the fourteen label weights `eq(a^l, P)`, `l = 0,…,13`, on the grid sites of instance `i`). G3 is required by section 20's Theorem 5.1 (its Step 5; without it the cost would be about `2^-58`). **The prototype does not run G3** (`profiles/joint.rs`, `grid_part` tests only instances 0 and 4); with it the rejection is `0.0079224 < 0.008` (section 50, Section 4(e)), and `LowQueries.other` must count its three sets.
 6. `filter::large`: high profiles, passive memory, endpoints and the arithmetic tests (orbits, pointer, unused, locals, additions, products and jumps, forty sets).
 
 Retry: fresh coins each attempt; at most `2^26` attempts on the fast route and `2^480` on the slow route; on exhaustion publish failure.
 
 **Required by the notes.** Items 2.1 and 2.6 are the check of `light.md` ("Check" and "Finite implementation"). Item 3 is `mixed.md` and `low.md`. Items 2.2 to 2.5, 4, 5 and 6 are the nonvanishing, rank and weight tests of `single.md`, `certificate.md`, `low.md` and the earlier pages they cite. The correspondence of each implemented test with its statement in the algebra sections is an import (I4 below); this section does not re-derive the rank tests. Differences found: (a) the abort on non-nonce verifier errors (harmless under Theorem 4.17 and an honest prover, but the experiment discards); (b) the experiment's `Prover.prove … nonceLimit` versus the bounded Rust search returning a sentinel that the keep rule rejects through item 2.6 (equivalent if `Prover.prove` returns the smallest nonce below `2^25` or fails); (c) `tape::read` contains consistency `assert`s that cannot fail on a verified proof; (d) every test reads only `p`, the route and the permutation, as `Wrapper.keep` requires.
+
+**Tests of the prototype that no section claimed.** Section 50 (Section 2) found four tests of the implemented rule that no algebra section claimed. With sections 32 to 34 the state is:
+
+| test | where | claimed by | needed by the paper construction |
+| --- | --- | --- | --- |
+| item 2.4, `position_check`: the 128 position weights `w[0..64] ∪ w[320..384]` of each Keccak layer independent over `GF(2)` (`tape.rs`) | inside `ordinary` | section 34, Lemma 7.2 and 6.2 (H-prod's edge field test) | yes |
+| the window and step tests of `short_ranks`: the `2^7` old-point products on each of the 12 windows of seven pack coordinates, the 144 products of nine slots and four ratios, the 128 products of sixteen slots and three ratios (`profiles/joint.rs`) | item 5 | section 34, 6.2 (Lemma 5.5 for one label, Proposition 7.3) | yes |
+| item 4, `full(segment)`: each layer's segment challenge lies in neither `GF(2^64)` nor `GF(2^96)` (`profiles.rs`) | item 4 | none | **open item**: no written proof uses it (section 34 treats the old segment coordinate by specialization and charges its exceptions in distance). Keeping it costs a rejection of at most `12·(2^64 + 2^96)/q` per attempt, negligible, which `LowQueries.other` must count or which must be shown to be counted |
+| `secondary`: rank 384 of the label-0 and bus profiles at 400 even rows, for each parity (`profiles.rs`) | item 5 | presumably section 30, Proposition 8.7 step 2 (the parity-separated `E²` span tests of the second selected columns), not stated there | **open item**: likely needed; the match of its rows with the second columns' block 0 of `L₁` and its failure probability are not written (section 30, open item 7) |
+
+Removing a test that no proof needs does not change the distance bounds, since every test reads only the tape and the list; it only lowers the rejection. Until the two open items are settled the rule keeps all four.
 
 ## 4.9 Runs on h3
 
@@ -234,14 +248,15 @@ In `/data/zkr-0c8e-guest` on h3, from the sources of this branch, release build 
 - **E4** Lemma 4.12 and the trace interface T1 to T12.
 - **E5** Theorem 4.17 (completeness) and Theorem 4.13 (`FixedShape`), conditional on GAP 1, GAP 2.
 - **E6** Theorem 4.19 and Definition 4.20 (`Wrapper.Extracts`), conditional on GAP 1, GAP 3.
-- **E7** Definitions 4.23 and 4.24, the route choice and keep rule; Proposition 4.21, one program for both routes.
+- **E7** Definitions 4.23 and 4.24, the route choice and keep rule including test G3 (not run by the prototype); Proposition 4.21, one program for both routes; the table of tests after Definition 4.24 saying which section claims each test.
+- **E8** T1 with the zero columns and flags, and T10 with the never-accessed cells (section 50, Sections 2 and 4(d)).
 
 ## Imports
 
 - **I1** Semantics of leanISA (`formal/Spec/LeanIsa.lean`) and `ValidExecution`; `LeanVM.KnowledgeSoundness` for composition.
 - **I2** The Lean path and replay theorems listed in 4.5.
 - **I3** Rust and Lean verifier agreement, currently only `formal/check-all.sh vectors`.
-- **I4** From the algebra layer: that the tests of Definition 4.24 items 2.2 to 6 are the tests the comparison needs, and List 4.22.
+- **I4** From the algebra layer: that the tests of Definition 4.24 items 2.2 to 6 are the tests the comparison needs, and List 4.22. The comparison needs G3, now in item 5; the tests that no algebra section claims are listed after Definition 4.24.
 - **I5** From the native layer: the use of item 2.1 and the nonce limit (`light.md`, `attempts.md`).
 
 ## Open gaps
@@ -253,12 +268,15 @@ In `/data/zkr-0c8e-guest` on h3, from the sources of this branch, release build 
 5. **List 4.22 item 1, the low-route `selection` bound for 376 lists.** Likely true and routine, a script change; it must be redone because the third list changed.
 6. **GAP 6, prover equivalence.** The timings and retained proofs use the experimental prover; the experiment uses `Prover.prove`. Stable and experimental give identical bytes by test, and no proof relates them to the Lean prover. Out of scope for the paper proof, relevant to any implementation claim.
 7. **List 4.22 items 2 to 4.** Needs a careful check by the algebra sections; doubtful only in that no script currently covers it.
+8. **G3 not implemented (routine).** The prototype's `profiles::joint::check` must add the three G3 ranks, and the measured timings do not include them.
+9. **Two keep-rule tests without an owner (routine).** `full(segment)` (item 4) and `secondary` (item 5): see the table after Definition 4.24. Either a section states what it needs them for, or they are dropped; either way their rejection must be counted in `LowQueries.other`.
+10. **Stack offsets of the lanes (routine).** The run of 4.9 computed `build_layout`; the offsets that section 30 uses (count column `i` at `(200+i)M`, lanes 58 to 60) are taken from `wide.py` there and should be exported from this run.
 
 ## Differences from the notes
 
 - `routes.md`, "Fixed program": a hinted branch with two 7481344-slot paths and per-route placements. Superseded: one program, no branch (Proposition 4.21).
 - `schedule.md`: "check the low 17 bits of `z₃`" and "nonce limit": the guest checks the low 17 bits of lane 3 and accepts any nonce; the limit `2^25` is only in the outer prover and the keep rule.
 - `schedule.md` speaks of a child of "the fixed shape" without stating which shapes fit. Proposition 4.5 shows the fit fails at child stack log 24 and above (rate 16), and at about 20 under the file driver's 260000-cell cap.
-- The notes describe the hint law as uniform words, switches and order bits. In addition the prototype leaves about 8.1 million active cells unwritten, so they are public zeros (T10); no note says whether the algebra needs them uniform.
+- The notes describe the hint law as uniform words, switches and order bits. In addition the prototype leaves about 8.1 million active cells unwritten, so they are public zeros (T10); no note says whether the algebra needs them uniform. Section 50 (Section 4(d)) checked that no step does: they are never accessed, and sections 20 and 21 never use memory.
 - `status.md` describes the 48-proof timing as the measured mean. It covers the fast route only, a stack-16 child and the Rust prover (Table 4.9).
 - `checks.md` records both 563392 and 585280 order bits; the former is the placement before `mixed.md`, the latter is current.

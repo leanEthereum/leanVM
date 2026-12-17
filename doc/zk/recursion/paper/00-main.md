@@ -156,4 +156,10 @@ From [section 40](40-guest.md), which found no soundness hole in the child check
 
 The route question is settled: one program and one hint law for both routes. The route bit selects only the cap and the query test of the keep rule. The branch of `routes.md` is superseded.
 
+After the editing pass on sections 20, 21, 30 and 40 (the replacement order, the left and right labels, the grid test G3 in the keep rule, the statuses of H-real, H-end and H-prod, the exports of section 31), these smaller items remain:
+
+- Two keep-rule tests of the prototype are claimed by no section: `full(segment)`, and `secondary`, which is probably the span tests of section 30's Proposition 8.7 but is not stated to be.
+- Section 31 does not recompute the failure probabilities of the memory tests `M1` to `M10`. Section 30 still uses the notes' allowance for them.
+- `hash_linear_bounds.py` does not include the thirty new untested conditions of section 20 (`Pr[U]` is `2^-178.13` with them).
+
 2. Superseded text: `routes.md` and `low.md` describe a route bit entering the guest and one placement per route. `single.md` and the Lean `Wrapper.execute` have one program and one hint law for both routes. Sections 20 and 40 must confirm that the low-route counts use the common placement.
