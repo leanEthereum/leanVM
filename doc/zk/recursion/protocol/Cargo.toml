@@ -1,0 +1,23 @@
+[package]
+name = "response-check"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "response-check"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+parallel = { package = "stable_parallel", path = "../../../../crates/stable_prover/parallel" }
+primitives = { package = "stable_primitives", path = "../../../../crates/stable_prover/primitives" }
+pcs = { package = "stable_pcs", path = "../../../../crates/stable_prover/pcs" }
+verifier = { path = "../../../../crates/verifier" }
+tracing = "0.1"
+
+# Match the workspace lint on the included stable prover modules.
+[lints.clippy]
+needless_range_loop = "allow"

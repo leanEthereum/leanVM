@@ -1,0 +1,61 @@
+# Allowing missing bits in the count measurements
+
+**Partial result.** The count comparison on its own admits a replacement for the full-rank hypothesis. A wider test may miss up to 208 binary dimensions. On the [eligible indices](early.md) it passes with probability above 0.078 by a counting argument. The [placement](narrow.md) has room for this version. The **word** comparison on call data still needs a separate argument. Missing linear observations of secret words cannot be treated by the argument here.
+
+## A probability bound
+
+Use all 32768 order pairs in one block, with base columns `(φ_(2i)(x_j))_j` for `0≤i<32768`. Require binary rank at least `3648−208`. The extra fixed multipliers on a pair are nonzero and can be stripped before this test.
+
+Use the exact same [matching](bases.md) of the 520192 quotients by 512. In each matched pair the 128 high products of bits 9 through 15 already give arbitrary coefficients on the two groups separately. There are now 256 low products per coefficient, for bits 1 through 8. Interpolation in `W₁` gives a basis on all 512 quotients by two from the matched pair. This proves a partition into 260096 bases for the wider matrix.
+
+Given the earlier draws, the next quotient by two is uniform among `N−8j` possibilities, where `N=127·2^20`. In addition to the `j` sampled positions the distinctness condition removes seven positions per draw. Those extra seven can contribute to the quotient rank. For this reason the conditional gain estimate for sampling **without replacement on the finer quotients** requires care.
+
+One safe way is to begin with 57 independent draws of the fine quotient, allowing repeats, and condition on distinct quotients by sixteen only at the end. On each basis the gains over the past sum to at least the missing dimension from 32768, by the [basis calculation](bases.md). With the independent draws the expected loss from 3648 is at most
+
+`3648−32768(1−(1−260096/N)^57)`.
+
+The collision probability for the coarser quotients is at most `binom(57,2)·8/N`. Divide the expected loss by one minus this bound, then apply Markov to loss at least 209. The [rational check](room.py) gives success above 0.078. The low rank question for words involves different columns and the same queries. This probability must not be multiplied by the chance of passing another test on those indices.
+
+## Affine images and the products
+
+Use [the order of comparison](combined.md#order-of-replacement) with the changes here. For the first column in each of the eight sectors retain the 57 symbols of the column in `L₁` **before** lane selectors. Include the terminal and the two residue sums there. Treat their actual affine image, using independent coordinates on it. In the initial block require the last three entries uniform even at fixed base observations. Their joint image then has codimension at most 208. This remains true when taking the sums over more blocks.
+
+Here is the extension of [the energy argument](tree-energy.md#a-rule-for-adding-one-height) to these images. At a stage write `D` for the affine image dimension on the old blocks, `D+d` for the new dimension. Remove deterministic translates. Each character on the old image has `2^d` extensions, using the inclusion of images by zero new bits. The sum of these increments over the stages is at most 208. Let `X` denote the expected old energy **minus one**. Let `1+e` bound the product of the expected untwisted product energies of the fresh blocks. Let `b` bound the sum over **nonzero** characters on the eight new entries of the corresponding bounds for fixed old character and affine extension, summed over fresh product characters. These bounds are uniform in all lower phases. Then
+
+`X_new ≤ 2^d ((1+e+b)X + e+b)`.
+
+To see this, for a nonzero new test use the old energy bound on the sum over old characters with its added phase. The fresh bound holds for every fixed extension. For a zero new test and a nontrivial old character use the fresh untwisted energy bound by Parseval. For the trivial old character all lower phases and old product characters are trivial. The fresh part is just an affine sign times product characters. At trivial product characters its sum of squares over extensions is exactly one, since no nonzero character on the enlarged affine image kills every bit. This cancels the subtraction of one in `X_new`. At nontrivial product characters the paired estimate in each fresh block bounds their total expected squared cost by `e` per extension, using the bound uniform in a fixed affine sign. This proves the recurrence. As in [the estimate for distinct values](tree-energy.md#using-distinct-values-throughout), use the same public orbit tests and the nonnegative upper bounds before imposing other good-event indicators. The affine maps depend on the tape and positions, independently of the cells sampled in those estimates.
+
+The initial 32768 pairs have energy excess below `2^-1000` since the rank is at most 4224. At every other stage there are at most four fresh blocks with at least 1024 pairs per block, so `e≤(1+2^-639)^4−1<2^-636`. We next obtain `b<2^-572`. Unrolling the recurrence for seven stages costs the factor `2^208` only once in each summand. The total excess is below `2^-360`. This leaves the earlier `2^-170` allowance per sector unchanged.
+
+## A placement paying for 208 extra bits
+
+Use the first columns and `B=65536` calls per block from [the combined placement](combined.md#which-count-information-to-keep). The initial block of `L₁` is block 1. Keep every pair there. Use the following fresh blocks for the smaller sizes.
+
+| Size | Blocks | Pairs per interval | Intervals per child in each block |
+| ---: | --- | ---: | ---: |
+| 4 | 0 | 1 | 992 |
+| 16 | 2 | 2 | 496 |
+| 64 | 3 | 8 | 124 |
+| 256 | 4 | 32 | 31 |
+| 1024 | 5 and 10 | 56 | 9 |
+
+Use the first intervals of each block and the same two or six fresh multipliers per interval as before. Include the 768 reserve pairs starting 2048 rows from the end of each block. The bounds in [the small sizes](tree-energy.md#sizes-4-to-1024) give cost below `2^-972` per active child before counting the at most `q²` coefficients. Sum on the four children and include the reserve factors. This gives `b<2^-572`.
+
+At size 4096 use all sixteen intervals of block 6. At size 16384 use all four intervals in each of blocks 7, 8, 11 and 12. In each interval take the first 512 pairs in each of the first two quarters. There is no separate reserve. For `r_c` active sides on child `c` let `r=Σ r_c`. In each block use one interval from a child of minimum `r_c` to sum product characters by its untwisted energy. The [large-size estimate](tree-energy.md#sizes-4096-and-16384) for the other intervals has exponent `4r−min r_c` for size 4096 and `4(r−min r_c)` for size 16384 on the factor `q/(q−1)²`. Both are at least `4(r−floor(r/4))`. The sum for `1≤r≤8`, including the factors `(1+2^-127)^32`, is below `2^-572`. In the 4096 case the omitted interval costs at most `1+2^-639` from its combined pair sets, covered by the two factors allotted to it.
+
+Use full output on all packs intersecting these prescribed rows. All are separate from the private interval and the shared region of block 9. There are twelve blocks instead of ten. The two additional products in the later comparisons at `s≥B` are further independent masks. At size `B` the four children in blocks 0 through 3 and the four in blocks 4 through 7 are still available as before. The uniform child products supporting each needed parent at higher sizes are retained. The additional masks can be fixed in the calculation on any selected parents and drawn with the other products.
+
+## The rest of the columns
+
+Apply the lane selector to the first column. Quotient the visible symbols of the lane by the resulting image. The contribution of any other groups to those symbols need be kept only in this quotient, since their remaining contribution is absorbed by the independent uniform image. On the coordinates where the selector is nonzero the quotient has dimension at most 208. For the remaining coordinates use [the early-query rule](early.md#counts) for column 8. This column keeps its original 4992 pairs on the first rows of block 0 with the full symbol allowance. All other contributions on coordinates with a zero first selector are public.
+
+The second columns and other product-only columns in `L₁` now use `1344+208=1552` pairs per designated block, on full packs. The block list is unchanged. Use the first 1552 aligned pairs in block 0 and any 1552 on the full packs elsewhere. Take the same first pairs for the remaining product-only columns, except column 8. The [product-only estimate](paired-reads.md#linear-side-information) allows `3·192+208` affine bits. For each second column require block 0 to give its terminal coordinate independently of its residues and quotient coordinates. Thus terminal translates from the other quarters still disappear. The other three quarters use `1152+208=1360` pairs per designated group with at most `2·192+208` bits retained. Enlarge the common complete region in block 9 from 144 to 170 packs, from the same starting point in each quarter. Leave the next two packs out of the pool for placing coefficient sets. On the left reserve their seven unprotected slots and on both right quarters reserve all sixteen. They need no additional pairs or full outputs. The 172 excluded packs are now stable under flipping bit 1, as required for [the split on that bit](bands.md). For the three extra groups of column 17 take the same protected slots in the first 680 packs of their blocks.
+
+Here are the terminal and residue tests in the initial first-column block and second-column block 0. For a first column start with its full base readings. For a second column start with its residual readings, of dimension at most 208, in the quotient by the first column. The quotient can be formed using the first column's **base** map alone. Hence both starting maps are independent of `χ,ζ`. Test the two residues separately at `ζ` using row bit 2 as a fresh ratio. At fixed row bit 1 each half on bit 2 has room for 128 independent binary vectors in the kernel of the starting map. For the first column use `32768/4−3648` and for the second `1552/4−208`. With both residues included do the same for `χ`, using bit 2 again on that independent point. There are at least `1552/2−208−384≥128` dimensions even for the second column. On each half nonzero combinations of the 128 vectors give nonzero polynomials on the remaining odds of degree at most sixteen, after removing common factors. At `χ` the sum on an aligned pair removes row bit zero. At `ζ` the residue fixes bit one. The rows used in a half thus give distinct monomials. Independence within each half costs at most `2·2^128·16/(q−1)`. The remaining `2^64−1` nontrivial characters at most must satisfy 128 conditions on the fresh multiplier, costing at most `2^-64 q/(q−1)`. These estimates use marginal failure bounds, so reuse of odds in other tests is allowed. Over the columns the sum is below `2^-50` in the nonzero odds experiment.
+
+The simulator samples the actual affine images by fair bits. After sampling the projected contributions it adds the uniform first image for each lane, with a linear lift of the quotient and the public terms. Full rank on the output symbols is unnecessary for this. The products are replaced as before. This works because all variable count contributions are from these order bits, with the underlying calls kept as side information. It does not justify leaving a component of a private input unmasked.
+
+## Size
+
+[The integer calculation](room.py) uses [the narrower layout](narrow.md). It gives 222912 full output positions in `L₁` and 882224 order bits. The increase uses 1752906 active cells, leaving 470952. Enlarging the three complete regions and setting aside two extra packs for placement leave 92508 free left and 392432 free right positions. The [budget](budget.py) with `--narrow` keeps an allowance of `2^-30` for the rank tests on the counts. The argument here fits that allowance. The other cell and placement tests have the same scope as in [the earlier layout](early.md). No sampler for this variant has been run.

@@ -1,0 +1,8 @@
+/prototype/target/
+/prototype/Cargo.lock
+/protocol/target/
+/protocol/Cargo.lock
+__pycache__/
+/output/pdf/
+/tmp/pdfs/
+/.build/

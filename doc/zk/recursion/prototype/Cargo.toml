@@ -1,0 +1,24 @@
+[package]
+name = "hint-wrapper"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+bounded = ["dep:fiat_shamir_prover"]
+
+[[bin]]
+name = "hint-wrapper"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+bench_harness = { path = "../../../../crates/bench_harness" }
+tracing = "0.1"
+isa = { path = "../../../../crates/isa" }
+verifier = { path = "../../../../crates/verifier" }
+fiat_shamir_prover = { path = "../../../../crates/fiat_shamir_prover", optional = true }
+experimental_dispatch = { path = "../../../../crates/experimental_dispatch", default-features = false }
+experimental_lean_vm_core = { path = "../../../../crates/experimental_prover/lean_vm_core" }
