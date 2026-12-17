@@ -149,16 +149,16 @@ abbrev ChainIndex := Fin chainCount
 /-- The `v` digits a codeword assigns to the chains: how far each chain is opened. -/
 abbrev Encoding := ChainIndex → WinternitzDigit
 
-/-- The public key's fields, the root then `P`. -/
+/-- The public key's fields: the root and `P`. -/
 structure PublicKeyFields where
   /-- The Merkle root over the key's one-time public keys. -/
   root : Digest
   parameter : PublicParameter
 deriving DecidableEq
 
-/-- The fields' 40 bytes: the root, then the parameter. -/
+/-- The fields' 40 bytes: the parameter, then the root. -/
 def PublicKeyFields.toBytes (fields : PublicKeyFields) : List UInt8 :=
-  littleEndianBytes 20 fields.root ++ littleEndianBytes 20 fields.parameter
+  littleEndianBytes 20 fields.parameter ++ littleEndianBytes 20 fields.root
 
 /-- The public key whose bytes are the fields'. -/
 def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
@@ -166,8 +166,8 @@ def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
 
 /-- The public key's fields, read where `PublicKeyFields.toBytes` writes them. -/
 def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
-  ⟨ofLittleEndianBytes 20 (publicKey.bytes.toList.take 20),
-    ofLittleEndianBytes 20 (publicKey.bytes.toList.drop 20)⟩
+  ⟨ofLittleEndianBytes 20 (publicKey.bytes.toList.drop 20),
+    ofLittleEndianBytes 20 (publicKey.bytes.toList.take 20)⟩
 
 /-- A signature's fields: the leaf index, the randomizer, the chain values, then the path. -/
 structure SignatureFields where
@@ -181,11 +181,10 @@ structure SignatureFields where
   authenticationPath : Fin logLifetime → Digest
 deriving DecidableEq
 
-/-- The fields' bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`:
-leanVM's wire form, the leaf index then the signature of the leanXMSS specification
-(`ethereum/lean-xmss`). -/
+/-- The fields' bytes, `BE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`, as
+the leanXMSS specification (`ethereum/lean-xmss`) lays them out. -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
-  littleEndianBytes 4 (.ofNat _ fields.leafIndex.val) ++ littleEndianBytes 20 fields.randomizer ++
+  (littleEndianBytes 4 (.ofNat _ fields.leafIndex.val)).reverse ++ littleEndianBytes 20 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath
 
 /-- The signature whose bytes are the fields' (`signatureByteCount` of them). -/
@@ -195,7 +194,7 @@ def SignatureFields.toSignature (fields : SignatureFields) : Signature :=
 /-- The signature's fields, read where `SignatureFields.toBytes` writes them. -/
 def Signature.fields (signature : Signature) : SignatureFields :=
   let bytes := signature.bytes.toList.drop 4
-  ⟨⟨(ofLittleEndianBytes 4 (signature.bytes.toList.take 4)).toNat, BitVec.isLt _⟩,
+  ⟨⟨(ofLittleEndianBytes 4 (signature.bytes.toList.take 4).reverse).toNat, BitVec.isLt _⟩,
     ofLittleEndianBytes 20 (bytes.take 20),
     digestsOfPayload chainCount ((bytes.drop 20).take (20 * chainCount)),
     digestsOfPayload logLifetime (bytes.drop (20 + 20 * chainCount))⟩

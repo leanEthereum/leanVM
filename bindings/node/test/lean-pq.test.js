@@ -14,10 +14,10 @@ test('signs and verifies with both schemes', async () => {
   assert.equal(xmssSignature.length, 2264)
   lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
   assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, xmssSignature), /leanXMSS/)
-  // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
-  assert.equal(xmssSignature.readUInt32LE(0), 7)
+  // The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+  assert.equal(xmssSignature.readUInt32BE(0), 7)
   const moved = Buffer.from(xmssSignature)
-  moved.writeUInt32LE(8, 0)
+  moved.writeUInt32BE(8, 0)
   assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, message, moved), /at leaf index 8 does not verify/)
 
   // The key signs at its range only, and an empty range is refused.
@@ -122,10 +122,10 @@ test('aggregates a four-byte leaf index', async () => {
   const message = Buffer.alloc(40, 0x11)
   const key = await lpq.XmssSecretKey.fromSeedPruned(seed(5), leaf, leaf)
   const signature = await key.sign(message, leaf)
-  assert.equal(signature.readUInt32LE(0), leaf)
+  assert.equal(signature.readUInt32BE(0), leaf)
   await lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature }] })
   const moved = Buffer.from(signature)
-  moved.writeUInt32LE(leaf + 1, 0)
+  moved.writeUInt32BE(leaf + 1, 0)
   await assert.rejects(lpq.aggregate({ xmss: [{ publicKey: key.publicKey, message, signature: moved }] }), /does not verify/)
 })
 

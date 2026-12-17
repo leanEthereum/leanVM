@@ -152,7 +152,7 @@ fn a_signature_moved_to_another_leaf_index_is_rejected() {
     let pk_bytes = KEY.public_key().to_bytes();
     for other in [0, 1, LEAF - 1, LEAF + 1, LEAF.swap_bytes(), u32::MAX] {
         let mut sig = VALID_SIG.to_bytes();
-        sig[..4].copy_from_slice(&other.to_le_bytes());
+        sig[..4].copy_from_slice(&other.to_be_bytes());
         assert_eq!(
             proved_sphincs::xmss::verify_bytes(&pk_bytes, &MESSAGE, &sig),
             reference_verify(&pk_bytes, &MESSAGE, &sig)
@@ -268,7 +268,7 @@ proptest! {
         let key = SecretKey::pruned(seed, leaf..=leaf).unwrap();
         let sig = key.sign(&msg, leaf).unwrap().to_bytes();
         let pk = key.public_key().to_bytes();
-        prop_assert_eq!(&sig[..4], &leaf.to_le_bytes()[..]);
+        prop_assert_eq!(&sig[..4], &leaf.to_be_bytes()[..]);
         prop_assert!(proved_sphincs::xmss::verify_bytes(&pk, &msg, &sig));
         prop_assert!(reference_verify(&pk, &msg, &sig));
     }

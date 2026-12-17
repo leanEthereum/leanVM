@@ -85,9 +85,9 @@ theorem seg_b36 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
     exact BytesAt.cat v1 v2 (by simp; omega)
   refine pc_at ?_ (cont _ hK' (Pos.of_block hpre hm' hwf rfl rfl (by decide +kernel) hP) hval)
   rw [pc_cond hpc, labelAt r hp b12_in_code rfl]
-  have h28 : (r.env m).regs .X28 = BitVec.ofNat 64 (pos + 1) := hP.x28
+  have h27 : (r.env m).regs .X27 = BitVec.ofNat 64 (pos + 1) := hP.x27
   sym_simp
-  rw [h28]
+  rw [h27]
   obtain rfl | rfl | rfl : pos = 0 ∨ pos = 1 ∨ pos = 2 := by omega
   all_goals rfl
 

@@ -32,7 +32,7 @@ byte[] sphincsSignature = sphincs.Sign(message40);
 bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message40, sphincsSignature);
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `IDisposable`: use `using`. A call on a disposed one throws `ObjectDisposedException`.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`Generate`, `FromSeed`, `FromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.

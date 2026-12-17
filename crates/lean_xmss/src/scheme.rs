@@ -6,25 +6,39 @@ use core::ops::RangeInclusive;
 
 use crate::*;
 
-/// A leanXMSS public key: a Merkle root and a public parameter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+/// A leanXMSS public key: a public parameter and a Merkle root, ordered as its bytes.
+// The fields keep this order, not the bytes', so that the compiled verifier the machine-code proofs are about
+// (`formal/Bridge/rustc`) lays the key out as they state it: hence `Ord` by hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LeanXmssPublicKey {
     pub(crate) merkle_root: Digest,
     pub(crate) public_param: PublicParam,
 }
 
+impl Ord for LeanXmssPublicKey {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        (self.public_param, self.merkle_root).cmp(&(other.public_param, other.merkle_root))
+    }
+}
+
+impl PartialOrd for LeanXmssPublicKey {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl LeanXmssPublicKey {
     pub fn to_bytes(&self) -> [u8; PUB_KEY_SIZE] {
         let mut out = [0u8; PUB_KEY_SIZE];
-        out[..N].copy_from_slice(&self.merkle_root);
-        out[N..].copy_from_slice(&self.public_param);
+        out[..N].copy_from_slice(&self.public_param);
+        out[N..].copy_from_slice(&self.merkle_root);
         out
     }
 
     pub fn from_bytes(bytes: &[u8; PUB_KEY_SIZE]) -> Self {
         Self {
-            merkle_root: bytes[..N].try_into().unwrap(),
-            public_param: bytes[N..].try_into().unwrap(),
+            public_param: bytes[..N].try_into().unwrap(),
+            merkle_root: bytes[N..].try_into().unwrap(),
         }
     }
 }
@@ -50,13 +64,13 @@ impl LeanXmssSignature {
         self.leaf_index
     }
 
-    /// The [`SIG_SIZE`] bytes of the signature: its 4-byte little-endian leaf index, then the specification's
-    /// signature (the randomizer, the chain values, then the path).
+    /// The [`SIG_SIZE`] bytes of the signature: its 4-byte big-endian leaf index, the randomizer, the chain values,
+    /// then the path.
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
         let parts: [&[u8]; 4] = [
-            &self.leaf_index.to_le_bytes(),
+            &self.leaf_index.to_be_bytes(),
             &self.randomizer,
             self.chain_values.as_flattened(),
             self.path.as_flattened(),
@@ -69,12 +83,11 @@ impl LeanXmssSignature {
         out
     }
 
-    /// The signature whose bytes are `bytes`: its 4-byte little-endian leaf index, then the specification's signature
-    /// ([`Self::to_bytes`]).
+    /// The signature whose bytes are `bytes` ([`Self::to_bytes`]).
     pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
         let mut rest = &bytes[..];
         let signature = Self {
-            leaf_index: LeafIndex::from_le_bytes(take(&mut rest)),
+            leaf_index: LeafIndex::from_be_bytes(take(&mut rest)),
             randomizer: take(&mut rest),
             chain_values: core::array::from_fn(|_| take(&mut rest)),
             path: core::array::from_fn(|_| take(&mut rest)),
@@ -348,7 +361,7 @@ mod tests {
 
     /// `verify` rejects every case of `known_answer_rejects.hex`, each line a name, then a public key, a message and
     /// a signature in hex. A case is the known answer with one byte changed: in each part of the signature, the leaf
-    /// index included, in the public key's root and public parameter, and in the message. The two `digit_sum` cases
+    /// index included, in the public key's public parameter and root, and in the message. The two `digit_sum` cases
     /// are the known answer's key and path with every chain opened at the digit of a digest whose digits sum to one
     /// less or one more than the target, so the target-sum check alone rejects them.
     ///
@@ -440,8 +453,8 @@ mod tests {
         ] {
             case(name, &pkb, &message, &flip(&sigb, at));
         }
-        case("root", &flip(&pkb, 0), &message, &sigb);
-        case("public_param", &flip(&pkb, N), &message, &sigb);
+        case("public_param", &flip(&pkb, 0), &message, &sigb);
+        case("root", &flip(&pkb, N), &message, &sigb);
         case("message", &pkb, &flip(&message, 0), &sigb);
         for target in [TARGET_SUM - 1, TARGET_SUM + 1] {
             let (randomizer, x) = randomizer_of_sum(&pp, &pk.merkle_root, e, &message, target);

@@ -16,7 +16,8 @@ public import NativeRustcArm.XmssVerify.Parse.Exec
 - the frame before the invariant holds (`frame_mapped0`, `area_of_inRange`), the frame and an
   input buffer as an environment's regions (`wf_frame_ext`), slices of the raw signature
   (`sig_sub`, `apart_sig`);
-- the bytes: the key's loads (`load_pk`), the leaf index's (`load_e`, `bytes_u32`), the parsed
+- the bytes: the key's loads (`load_pk`) and its layout (`keyMem_eq`), the leaf index's
+  (`be32_e`, `ofBytes_take4`, `be32_rev_load`), the parsed
   signature in rustc's layout as slices of the raw bytes (`sigMem_eq`).
 -/
 
@@ -271,22 +272,11 @@ theorem ofBytes_take4 {bs : List UInt8} (h : bs.length = 4) :
   rw [ofBytes_natCast, BitVec.ofInt_natCast, natOfBytes_eq_leNat, u32Of,
     List.take_of_length_le (by omega), UInt32.toNat_ofNat', Nat.mod_eq_of_lt (by simpa using hlt)]
 
-/-- The low 4 bytes of a `u32`'s number are its little-endian bytes. -/
-theorem bytes_u32 (x : UInt32) :
-    (List.range 4).map (byteOf (BitVec.ofNat 64 x.toNat)) = u32Bytes x := by
-  apply List.ext_getElem (by simp [u32Bytes, leBytes])
-  intro t h1 h2
-  simp only [List.length_map, List.length_range] at h1
-  simp only [List.getElem_map, List.getElem_range, u32Bytes, leBytes]
-  have hx := x.toNat_lt
-  simp only [byteOf, BitVec.toNat_ofNat]
-  rw [Nat.mod_eq_of_lt (by omega), Nat.pow_mul]
-
-theorem toBitVec_toUInt64 (x : UInt32) : x.toUInt64.toBitVec = BitVec.ofNat 64 x.toNat := by
-  apply BitVec.eq_of_toNat_eq
-  have := x.toNat_lt
-  simp only [UInt64.toNat_toBitVec, UInt32.toNat_toUInt64, BitVec.toNat_ofNat]
-  omega
+/-- **`REV` of `BE32(e)` read little-endian** stores `e`'s bytes. -/
+theorem be32_rev_load (e : UInt32) :
+    be32 (UInt32.ofNat (BitVec.ofNat 64 (u32Of (be32 e)).toNat).toNat) = u32Bytes e := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (u32Of (be32 e)).toNat_lt; omega),
+    UInt32.ofNat_toNat, be32, u32Bytes_u32Of (length_be32 e), be32, List.reverse_reverse]
 
 theorem slice_add (b : List UInt8) (o x y : Nat) :
     slice b o (x + y) = slice b o x ++ slice b (o + x) y := by
@@ -306,7 +296,7 @@ theorem flatten_slices (b : List UInt8) (off n : Nat) :
 `24` (the chain values), the leaf index and the randomizer (bytes `4` to `24`). -/
 theorem sigMem_eq (sb : List UInt8) :
     sigMem (Signature.fromBytes sb) = slice sb 1624 640 ++ (slice sb 24 1600 ++
-      (u32Bytes (u32Of (sb.take 4)) ++ slice sb 4 20)) := by
+      (u32Bytes (u32Of (sb.take 4).reverse) ++ slice sb 4 20)) := by
   rw [sigMem]
   have h1 := flatten_slices sb 1624 20 32
   have h2 := flatten_slices sb 24 20 80
@@ -319,15 +309,16 @@ variable (r : Run)
 theorem length_sl {a n : Nat} (h : a + n ≤ 2264) : (slice r.sigB a n).length = n :=
   length_slice (by rw [r.hsig]; exact h)
 
-theorem e_eq : r.e = u32Of (r.sigB.take 4) := rfl
+theorem e_eq : r.e = u32Of (r.sigB.take 4).reverse := rfl
 
-/-- **The leaf index** as a 4-byte load of the raw signature's first bytes. -/
-theorem load_e {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.sigB) :
-    env.load ri 0 4 = r.e.toUInt64.toBitVec := by
-  have h4 := bytesAt_slice h 0 4 (by rw [r.hsig]; omega)
-  rw [List.drop_zero] at h4
-  have hl : (r.sigB.take 4).length = 4 := by simp [r.hsig]
-  rw [Env.load_of_bytesAt hl h4, ofBytes_take4 hl, toBitVec_toUInt64, e_eq]
+/-- **The leaf index big-endian** is the raw signature's first four bytes. -/
+theorem be32_e : be32 r.e = r.sigB.take 4 := by
+  rw [be32, e_eq, u32Bytes_u32Of (by simp [r.hsig]), List.reverse_reverse]
+
+/-- The key in rustc's layout as slices of its raw bytes: the root, then `P` in two parts. -/
+theorem keyMem_eq : r.keyMem = slice r.pkB 20 20 ++ (slice r.pkB 0 16 ++ slice r.pkB 16 4) := by
+  simp only [Run.keyMem, Run.pk, Run.pp, PublicKey.fromBytes, slice, List.drop_zero]
+  rw [← List.take_add, List.take_of_length_le (l := r.pkB.drop 20) (by simp [r.hpk])]
 
 /-- The key's `n` bytes at `o` as a load. -/
 theorem load_pk {env : Env} {ri : Nat} (h : BytesAt env.mem0 (env.base ri) r.pkB) {o n : Nat}

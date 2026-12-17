@@ -173,12 +173,12 @@ if wants compare; then
       arm)
         target=aarch64-unknown-linux-musl rustc_s="$pkg/../../Bridge/rustc/asm/signatures-aarch64.s"
         rc=$(sed -n 's/^\tadd x5, x5, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
-        frame=$(sed -n 's/^\tadd x8, x8, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
+        frame=$(sed -n 's/^\tadd x9, x9, :lo12:\(\.Lanon\.[0-9a-f.]*\)$/\1/p' "$ing" | head -n 1)
         reg=($'\torr x21, xzr, x2' $'\torr x21, xzr, x3')
         imm=($'\tadd x0, sp, #512' $'\tadd x0, sp, #520')
         cond=($'\tb.ne .LXmssVerify_1' $'\tb.eq .LXmssVerify_1')
         call=($'\tbl _RNvCsndc0WgnAaH_9keccak2564hash' $'\tbl _RNvCsndc0WgnAaH_9keccak2568keccak_f')
-        addend=($'\tadd x8, x8, :lo12:'"$frame" $'\tadd x8, x8, :lo12:'"$frame+8")
+        addend=($'\tadd x9, x9, :lo12:'"$frame" $'\tadd x9, x9, :lo12:'"$frame+8")
         tables=("$rc" "$frame")
         sig_len=($'\tsubs xzr, x5, #2264' $'\tsubs xzr, x5, #2265')
         ;;

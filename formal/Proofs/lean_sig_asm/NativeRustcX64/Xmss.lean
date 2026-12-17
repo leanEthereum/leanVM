@@ -44,7 +44,7 @@ open NativeRustc NativeRustc.Keccak NativeRustcX64.XmssVerifyProof Native.Keccak
 
 /-! ## Statement vocabulary and byte sizes -/
 
-/-- Byte length of a leanXMSS public key (the root, then `P`). -/
+/-- Byte length of a leanXMSS public key (`P`, then the root). -/
 abbrev pkSize : Nat := 40
 
 /-- Byte length of a leanXMSS message. -/

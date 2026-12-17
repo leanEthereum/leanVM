@@ -41,7 +41,7 @@ theorem turn_spec (hp : Placed code r.k) (hpre : r.Pre) {i : Nat} (hi : i < 80)
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ CopyDone r st ∨ (i + 1 < 80 ∧ st.pc = r.pc b1Offset ∧ Copy r (i + 1) st.data))
       ⟨m, r.pc b1Offset⟩ := by
-  obtain ⟨hF, hpk, hch, h9, h10, h11, h19, h20, h21, h22, h23, h25, h27, h15⟩ := h
+  obtain ⟨hF, hpk, hbe, hch, h9, h10, h11, h19, h20, h21, h22, h23, h26, h15⟩ := h
   obtain ⟨hfm, hfw⟩ := r.frame_mapped hpre hF (a := 4456 + 20 * i) (n := 20) (by omega)
   obtain ⟨hsm, hsw⟩ := sig_sub r hpre hF (s := 24 + 20 * i) (k := 20) (by omega) (by decide)
   have hA : Apart (r.off (4456 + 20 * i)) 20 (r.sigPtr + BitVec.ofNat 64 (24 + 20 * i)) 20 :=
@@ -100,10 +100,11 @@ theorem turn_spec (hp : Placed code r.k) (hpre : r.Pre) {i : Nat} (hi : i < 80)
     rw [Env.ofMachine_regs, h10, ← BitVec.ofNat_add]
     congr 1
   have hC : Copy r (i + 1) st.data :=
-    ⟨hF', keep r hpre hpk hout (by rw [r.hpk]; left; omega) (by rw [r.hpk]; omega) (by omega), hch',
-      h9', h10', regIs_keep hm' rfl h11, regIs_keep hm' rfl h19, regIs_keep hm' rfl h20,
-      regIs_keep hm' rfl h21, regIs_keep hm' rfl h22, regIs_keep hm' rfl h23,
-      regIs_keep hm' rfl h25, regIs_keep hm' rfl h27, regIs_keep hm' rfl h15⟩
+    ⟨hF', keep r hpre hpk hout (by rw [length_keyMem]; left; omega) (by rw [length_keyMem]; omega)
+      (by omega), keep r hpre hbe hout (by rw [length_be32]; left; omega) (by rw [length_be32]; omega)
+      (by omega), hch', h9', h10', regIs_keep hm' rfl h11, regIs_keep hm' rfl h19,
+      regIs_keep hm' rfl h20, regIs_keep hm' rfl h21, regIs_keep hm' rfl h22,
+      regIs_keep hm' rfl h23, regIs_keep hm' rfl h26, regIs_keep hm' rfl h15⟩
   have hcond := pc_cond hpc
   sym_simp at hcond
   rw [Env.ofMachine_regs, h10, ← BitVec.ofNat_add] at hcond

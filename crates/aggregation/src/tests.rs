@@ -227,7 +227,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (11, "4a773ab2eb614bae6919521209687c20ce80485e47c70c7d7f0166c9465fed4c"),
+        (12, "ec90bde69d69ebe16e3fc5672b9a1d87afbd2f14fcbbab413ce7b0844c01af80"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -812,7 +812,7 @@ impl CraftedKey {
         path[0] = leaf_at(folded ^ 1);
         let fold = |level: usize, j: usize, children: &[Digest; 2]| node(&Self::PP, level, j as u32, children);
         let root = keccak256::path_fold(leaf, folded as usize, &path, fold);
-        let pk = LeanXmssPublicKey::from_bytes([root, Self::PP].as_flattened().try_into().unwrap());
+        let pk = LeanXmssPublicKey::from_bytes([Self::PP, root].as_flattened().try_into().unwrap());
         Self {
             e,
             folded,
@@ -877,7 +877,7 @@ impl CraftedKey {
         use lean_xmss::internals::*;
         let values: [Digest; V] = std::array::from_fn(|i| chain(&Self::PP, e, i, 0, x[i] as usize, self.starts[i]));
         let parts = [
-            &e.to_le_bytes()[..],
+            &e.to_be_bytes()[..],
             &randomizer[..],
             values.as_flattened(),
             path.as_flattened(),

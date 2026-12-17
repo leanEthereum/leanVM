@@ -65,7 +65,7 @@ unsafe fn xmss_key_and_signature(seed: u8, leaf: u32, message: &[u8; 40]) -> (Ve
         OK
     );
     let sig = take(buf);
-    assert_eq!(sig[..4], leaf.to_le_bytes());
+    assert_eq!(sig[..4], leaf.to_be_bytes());
     lpq_xmss_secret_key_destroy(key);
     (pk, sig)
 }
@@ -133,7 +133,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(xmss_sig.len(), lean_pq::xmss::SIGNATURE_LEN);
             // The signature verifies at its leaf index only, which its first bytes hold.
             let mut moved = xmss_sig.clone();
-            moved[..4].copy_from_slice(&6u32.to_le_bytes());
+            moved[..4].copy_from_slice(&6u32.to_be_bytes());
             for (signed, signature, expected) in [
                 (&message, &xmss_sig, OK),
                 (&other, &xmss_sig, ERROR),
@@ -465,7 +465,7 @@ fn native_abi_aggregates_a_leaf_index_of_four_bytes() {
             let mut refused = ptr::null_mut();
             let mut off_by_one = record;
             let at = public_key.len() + message.len();
-            off_by_one[at..at + 4].copy_from_slice(&(LEAF + 1).to_le_bytes());
+            off_by_one[at..at + 4].copy_from_slice(&(LEAF + 1).to_be_bytes());
             assert_eq!(
                 lpq_aggregate_create(
                     ptr::null(),

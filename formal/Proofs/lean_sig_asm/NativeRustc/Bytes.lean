@@ -136,6 +136,16 @@ theorem u32Of_u32Bytes (x : UInt32) : u32Of (u32Bytes x) = x := by
     Nat.mod_eq_of_lt (by have := x.toNat_lt; simpa using this)]
   exact UInt32.ofNat_toNat
 
+/-- `u32::from_le_bytes` then `u32::to_le_bytes`: the four bytes back. -/
+theorem u32Bytes_u32Of {bs : List UInt8} (h : bs.length = 4) : u32Bytes (u32Of bs) = bs := by
+  match bs, h with
+  | [a, b, c, d], _ =>
+    have := a.toNat_lt; have := b.toNat_lt; have := c.toNat_lt; have := d.toNat_lt
+    simp only [u32Bytes, u32Of, leBytes, leNat, List.take, List.foldr, UInt32.toNat_ofNat',
+      List.range_succ, List.range_zero, List.map, List.nil_append, List.cons_append, List.cons.injEq]
+    refine ⟨?_, ?_, ?_, ?_, trivial⟩ <;> apply UInt8.toNat.inj <;> simp only [UInt8.toNat_ofNat'] <;>
+      omega
+
 /-- An `or` of a small value and a multiple of `2^n` is their sum. -/
 theorem lor_eq_add {a b n : Nat} (ha : a < 2 ^ n) (hb : 2 ^ n ∣ b) : a ||| b = a + b := by
   obtain ⟨q, rfl⟩ := hb

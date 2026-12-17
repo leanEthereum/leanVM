@@ -69,9 +69,9 @@ its message (`40`). -/
 def claimBytes (root P : List UInt8) (message : HashSig.Message) : List UInt8 :=
   root ++ P ++ message.bytes.toList
 
-/-- A leanXMSS claim's bytes, its key `root ‖ P`. -/
+/-- A leanXMSS claim's bytes, its key `P ‖ root`. -/
 def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.take 20) (claim.1.bytes.toList.drop 20) claim.2
+  claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
 /-- A leanSPHINCS claim's bytes, its key `P ‖ root`. -/
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
