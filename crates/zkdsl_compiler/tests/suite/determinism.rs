@@ -44,11 +44,13 @@ const GOLDEN: &[(&str, &str)] = &[
     ("loop_scopes", "56362921d21a83ec688d05428c1f3bf853926e6d3dd680781ffd20be2df6480e"),
     ("match", "4026b196b867f7a084f7312f1dde1779cfcf1e92406491e82ec4dc9496f010a9"),
     ("match_arms", "1b75ea7001db3f0f9d94fba27f565e5bef46676d82cca731da4637704957f1b1"),
+    ("match_builtin", "52621b7e166266e5135a75bcdce3b2739ec76ab38385e0ddf611b825252e4b5d"),
     ("nested", "454e950ceed32797e93ef15d548dc91a7e3058b5346ed5a78ea8da9562464801"),
     ("runtime_loop", "efcbaea035850310b47c887071e475c366ad6dce3c016d0b62a8fb04f840b715"),
     ("scoping", "aa4497940fbd08fac861fe706dce4c47ed3f96fbabb9fa5a959be8c7438720f0"),
     ("unroll", "2bbd6372777b4b4ffb7b24e85e8c62cf829f3e20d970e2f69279e377bdef419c"),
     ("wots_walk", "686dc86e13969186db1d7f65e6b9bac27dc685841b6ff55062abd0aacd331f31"),
+    ("zero_power", "b9ae57ac63b78e65269cb1472e3f741fdc29eacf465e6ee2ee6ee8a0077a802c"),
 ];
 
 fn digest(p: &Program) -> String {

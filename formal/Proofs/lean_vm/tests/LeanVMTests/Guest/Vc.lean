@@ -1748,8 +1748,8 @@ example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kern
 #guard guest.constArrays.length = Manifest.constArrayCount
 #guard guest.funcs.any (·.name == "main")
 
-/- The compiler's seventeen test programs. -/
-#guard Programs.all.length = 17
+/- The compiler's nineteen test programs. -/
+#guard Programs.all.length = 19
 
 end LeanVMTests.Guest.Data
 
