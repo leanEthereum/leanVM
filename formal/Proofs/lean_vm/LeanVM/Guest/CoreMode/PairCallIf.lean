@@ -25,7 +25,7 @@ atoms writing nothing.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Bridge
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

@@ -36,8 +36,10 @@ over at most its instructions (`AlLayout`), since the functions lie one after an
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.End (mainEntry)
+open LeanVM.Guest.Bridge hiding consecutive
 open LeanVM.Prover.Exec
 
 @[expose] public section

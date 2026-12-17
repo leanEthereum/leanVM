@@ -31,7 +31,7 @@ read by index, `loop_of_idx`), the witness atoms' (`witChk_eq_K`) and the comput
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

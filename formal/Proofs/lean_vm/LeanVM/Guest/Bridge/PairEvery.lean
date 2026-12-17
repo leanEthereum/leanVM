@@ -7,8 +7,8 @@
 module
 
 public import LeanVM.Guest.Exact.Every
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Retemp
+public import LeanVM.Core.Memory.Alloc
 
 /-!
 # Exactness on the re-chosen tree
@@ -18,7 +18,7 @@ public import LeanVM.Guest.Memory.Alloc
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 

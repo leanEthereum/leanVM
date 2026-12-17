@@ -47,7 +47,7 @@ B1's `gLog` searches the `2^34` powers. Here:
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Extraction.Fast
 
 @[expose] public section

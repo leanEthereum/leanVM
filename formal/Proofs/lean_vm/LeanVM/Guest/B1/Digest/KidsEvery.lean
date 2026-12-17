@@ -19,7 +19,7 @@ predicates say `Every Q` satisfy it.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (Kid KidsDTBR LowDef)
 open LeanVM.Guest.B1.Main (MemL memL_append)
 

@@ -9,16 +9,16 @@ module
 
 public import LeanVM.Guest.CoreRef
 import LeanVM.Guest.B2C.Cells
-import LeanVM.Guest.Memory.WeightRatio
+import LeanVM.Core.Memory.WeightRatio
 public import LeanVM.Guest.B2C.ArmBound
 import LeanVM.Guest.Memory.GuestIdx
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.CoreIds
 import Mathlib.Tactic.NormNum
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 
 /-!
 # Counts within a ratio of the words, by index
@@ -32,7 +32,7 @@ from the compiled data by index. Both are decided over `J`, by index. `kr_weight
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 
 @[expose] public section
 

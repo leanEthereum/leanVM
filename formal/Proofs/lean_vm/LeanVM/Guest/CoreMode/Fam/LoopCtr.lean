@@ -18,7 +18,7 @@ import Std.Tactic.BVDecide.Normalize.BitVec
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf fn_of_idx kidHdr)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.KBlock
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
@@ -35,8 +35,8 @@ They are in `K` (`spInK`) and the 32-bit ones, with `R`'s last four bytes `rnd[1
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

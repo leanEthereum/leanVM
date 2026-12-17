@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Protocol.Verifier.EqKernel
 public import Spec.Verifier.Multilinear
 import Mathlib.Data.List.GetD
@@ -31,7 +31,7 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

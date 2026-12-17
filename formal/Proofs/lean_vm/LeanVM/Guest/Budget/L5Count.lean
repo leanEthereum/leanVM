@@ -35,9 +35,9 @@ the sum of their `l5B`. `l5B_le`: `l5B` is at most a constant `l5C op` and `ccS 
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
+open LeanVM.Core LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash

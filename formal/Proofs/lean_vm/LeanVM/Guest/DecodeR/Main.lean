@@ -32,7 +32,7 @@ The specification reads the memory through the reader of the dictionary's memory
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier LeanVM.Guest.Located
 open LeanVM.Node LeanVM.Protocol
 
@@ -63,7 +63,7 @@ theorem mwList_eq (d : Dict) (L : MemoryImage κ) (ks : List ℕ) :
 /-! ## The memory's cells -/
 
 theorem limb0_mul_gen_pow (p : E) (n : ℕ) : (p * gen ^ n).limb 0 = p.limb 0 * addressOfIndex n := by
-  rw [mul_gen_pow_eq, LeanVM.Guest.Value.ofLimbs_limb0]
+  rw [mul_gen_pow_eq, LeanVM.Core.Value.ofLimbs_limb0]
 
 theorem cellAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) :
     cellAt (rdR d L) p k = wordR d L (p.limb 0 * addressOfIndex k) := rfl

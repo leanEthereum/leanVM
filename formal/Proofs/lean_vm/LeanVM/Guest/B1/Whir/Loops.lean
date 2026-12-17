@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -31,8 +31,8 @@ square-and-multiply steps compute `x^e`, `e` the digits' value.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -1,10 +1,10 @@
-import LeanVM.Guest.Pow
-import LeanVM.Guest.Memory
+import LeanVM.Core.Pow
+import LeanVM.Core.Memory
 import LeanVM.Guest.Memory.StaticRun
 import LeanVM.Guest.CoreMode.HeapCWinF
 
-/-! **Definitions about any program import no program's data.** The powers of `g` (`Pow`, over the
-digit tables `Data.GTab`), the honest memory (`Memory`), the static checkers' walk by ranges
+/-! **Definitions about any program import no program's data.** The powers of `g` (`Core.Pow`, over the
+digit tables `Core.Data.GTab`), the honest memory (`Core.Memory`), the static checkers' walk by ranges
 (`Memory.StaticRun`) and the heap check in windows (`CoreMode.HeapCWin`, `HeapCWinF`)
 hold for every program, so that an edit of the guest rebuilds none of them nor the generated checks
 that import only them and one function's data. Their guest-specific parts are apart: the powers
@@ -18,10 +18,9 @@ open Lean Elab Command in
   let env ← getEnv
   let forbidden := [`Spec.Data, `Spec.Guest.Node, `Security.GuestSoundness, `LeanVM.Guest.Pack,
     `LeanVM.Guest.Glob, `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
-  let allowed := [`LeanVM.Guest.Data.GTab]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
-  for root in [`LeanVM.Guest.Pow, `LeanVM.Guest.Memory, `LeanVM.Guest.Memory.StaticRun,
+  for root in [`LeanVM.Core.Pow, `LeanVM.Core.Memory, `LeanVM.Guest.Memory.StaticRun,
       `LeanVM.Guest.CoreMode.HeapCWinF] do
     let mut seen : NameSet := {}
     let mut todo := #[root]
@@ -33,7 +32,7 @@ open Lean Elab Command in
       if let some d := data[m]? then
         for i in d.imports do
           if i.isExported || i.isMeta then todo := todo.push i.module
-    let reached := seen.toList.filter fun m ↦ !allowed.contains m &&
+    let reached := seen.toList.filter fun m ↦
       (forbidden.any (·.isPrefixOf m) || (`LeanVM.Guest.Data).isPrefixOf m)
     unless reached.isEmpty do
       throwError m!"`{root}` shows the guest's data {reached}: keep it out (see \

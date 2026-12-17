@@ -26,7 +26,7 @@ frame sizes from `idxSizes` (`fsNAt`, which the frame cells' check reads too, `B
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Guest.Check (getF)
 open LeanVM.Guest.Exec (Trie)
 

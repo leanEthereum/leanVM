@@ -12,7 +12,7 @@ module
 
 import LeanVM.Guest.B1.Da.PaddingAt
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Da.Offsets
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
@@ -22,7 +22,7 @@ import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Da.LevelsTab
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.B1.Da.PaddingComplete
 import LeanVM.Guest.Budget.Kids
 
@@ -47,7 +47,7 @@ nothing and calls only its own members (kernel evaluation).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -86,7 +86,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.B1 (CompleteAtDT)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
@@ -107,7 +107,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDT CompleteAtDTB Returns disj_nil

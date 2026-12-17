@@ -27,7 +27,7 @@ cells (`hO`), and where a jump through a cell lands (`htgt`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec (Hint St Ctx Fine Moves StepOk HintOk refMem maxCells runOp Mem gpow_inj
   Mem.get_of_written OpModed)
 open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj Reads opOfOff RefOk HintIn)

@@ -1,8 +1,8 @@
 import LeanVM.Guest.Data.Source
 import LeanVM.Generated
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Interp
-import LeanVM.Guest.Renumber
+import LeanVM.Core.Interp
+import LeanVM.Core.Renumber
 import LeanVM.Guest.PackHash
 
 /-!
@@ -25,7 +25,7 @@ function's value names and its top-level statements by the first value each name
 (`scripts/val-names`). Run it from `lean_vm`.
 -/
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 namespace GuestCore
 
@@ -326,11 +326,11 @@ def fnFileName (n i : Nat) : String := if i + 1 = n then "Core" else s!"Core{i +
 /-- File `i` of the `n` files of the function of stable name `key`. -/
 def File.text (key : String) (n i : Nat) (f : File) : String :=
   header s!"Pack.{key}.{fnFileName n i}" s!"The core IR of `{key}`." ++
-  "public import LeanVM.Guest.Renumber\nmeta import LeanVM.Guest.DataLit\n" ++
+  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n" ++
   String.join (f.imports.map fun k => s!"public import LeanVM.Guest.Pack.{key}.{fnFileName n k}\n") ++ s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 set_option maxRecDepth 20000
 
@@ -394,7 +394,7 @@ def indexFile (keys : List String) (mods : List String) : String :=
   String.join imports ++ "
 namespace LeanVM.Guest.Data
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 set_option maxRecDepth 20000
 
@@ -520,12 +520,12 @@ def ownSize : Nat := 300000
 /-- A pack's file: its functions, in the order of their stable names, each in its namespace. -/
 def packText (i : Nat) (fs : List (String × String)) : String :=
   header s!"Pack.P{i}.Core" s!"The core IR of the functions of pack {i}." ++
-  "public import LeanVM.Guest.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
+  "public import LeanVM.Core.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
   "set_option maxRecDepth 20000\n" ++
   String.join (fs.map fun (key, body) => s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -548,7 +548,7 @@ def toIds (ids : Std.HashMap String Nat) (t : String) : String := Id.run do
   return out
 
 /-- The files, by path below `LeanVM/Guest`: the own packs', the packs', then the glue's. -/
-def files (PN : List Expand.NFn) (P : Core.Program) : List (String × String) :=
+def files (PN : List Expand.NFn) (P : LeanVM.Core.Program) : List (String × String) :=
   let st := stableNames PN
   let keys := (List.range P.length).map fun j => st.getD j ""
   let names := PN.toArray.map (·.name)

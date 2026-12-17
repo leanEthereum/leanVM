@@ -26,6 +26,8 @@ reading the trie (`Guest/Checked/Link*`).
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
+
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF)
 

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.VerifySub.Template
 public import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.VerifySub.Mid
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
@@ -36,7 +36,7 @@ From the run (`315`) of the state the announced words left, the root's two halve
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

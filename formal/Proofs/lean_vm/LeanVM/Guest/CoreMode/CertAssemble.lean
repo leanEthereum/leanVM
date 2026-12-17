@@ -28,7 +28,7 @@ guest's table; `SigsIn`, each callee signature its environment holds a certifica
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 
@@ -161,7 +161,7 @@ termination fact. `mainOk_guest`: `main`'s certificate starts as the prologue le
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.EndExec
 
 @[expose] public section
 

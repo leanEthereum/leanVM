@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Memory.SelArm
+  LeanVM.Core.Memory.SelArm
 
   A body at an arm of a selector: every `match` and `dispatch` on it taking that arm, walked as the
   body on every path that does not get stuck.
@@ -7,9 +7,9 @@
 
 module
 
-import LeanVM.Guest.Memory.Tree
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Memory.Eval
+import LeanVM.Core.Memory.Tree
+public import LeanVM.Core.Renumber
+public import LeanVM.Core.Memory.Eval
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -24,9 +24,9 @@ check of a body may so be split at a selector (`selSplit`): a check of each arm'
 split so.
 -/
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -328,4 +328,4 @@ theorem selSplit_mono {body : List Stmt} {c1 c2 : List Stmt → Bool} (hc : ∀ 
 
 end
 
-end LeanVM.Guest.Memory
+end LeanVM.Core.Memory

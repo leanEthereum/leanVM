@@ -7,10 +7,10 @@
 module
 
 public import LeanVM.Guest.Bridge.StepRule
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Bridge.AlignJump
 import LeanVM.Guest.Bridge.AlignTrack
-import LeanVM.Guest.Logic
+import LeanVM.Core.Logic
 import LeanVM.Semantics.Lemmas
 import Mathlib.Tactic.Set
 import Mathlib.Tactic.ClearExcept
@@ -38,7 +38,7 @@ at `off` (`X` the function's context):
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

@@ -24,6 +24,8 @@ is proved of the values: the kernel checks each against the term it was computed
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
+
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section
@@ -49,7 +51,7 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Bridge
+open LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (Trie)
 
 public section

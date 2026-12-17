@@ -36,7 +36,7 @@ function but `__jump_tables`, which `adviceOf_zero` decides.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -58,7 +58,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Bridge
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Bridge
 open LeanVM.Prover.Exec (Hint)
 
 public section

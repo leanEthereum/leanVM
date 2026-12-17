@@ -11,7 +11,7 @@ import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.B2C.ArmBound
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 import LeanVM.Guest.CheckSound
 import Mathlib.Algebra.Group.Nat.Defs
 
@@ -26,7 +26,7 @@ its function's weight `ω op f`; `cnt_le_weight_arm`: at `ω := ωArm C`, the mo
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

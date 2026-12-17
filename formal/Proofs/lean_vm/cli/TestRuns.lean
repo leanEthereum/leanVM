@@ -7,7 +7,7 @@ import LeanVMTests.Prover.Whir
 import LeanVM.Prover.Fast.Guest
 
 -- The statement's definitions and the runs' code that calls them, compiled with the copies.
-fast_copy_modules Spec Security LeanVMTests LeanVM.Guest.Word
+fast_copy_modules Spec Security LeanVMTests LeanVM.Core.Word
   LeanVM.Protocol.Extraction.Fast.DiscreteLog LeanVM.Cli LeanVM.Arithmetization.Tables
   LeanVM.Protocol.LeanIsa.Opcode
 

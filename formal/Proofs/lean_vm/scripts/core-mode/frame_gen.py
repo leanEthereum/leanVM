@@ -286,7 +286,7 @@ def pair_mod(g, n):
 
 
 def ns(n, body):
-    return ('\nnamespace LeanVM.Guest.Fn.«%s»\nopen LeanVM.Guest LeanVM.Guest.Exec\n@[expose] public section\n%s'
+    return ('\nnamespace LeanVM.Guest.Fn.«%s»\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec\n@[expose] public section\n%s'
             'end\nend LeanVM.Guest.Fn.«%s»\n' % (n, body, n))
 
 
@@ -368,7 +368,7 @@ def frame_tab(files):
     ents = ',\n  '.join('some Fn.«%s».frameFun' % idx[j] if j in idx else 'none' for j in range(n))
     return (header('LeanVM.Guest.CoreMode.Gen.FrameTab', 'Each compiled function\'s frame walk\'s function, by its index.') +
             'public import LeanVM.Guest.CoreMode.Frame\n' + ''.join('import %s\n' % m for m in mods) +
-            '\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest\n\n'
+            '\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Core LeanVM.Guest\n\n'
             '/-- **Each compiled function\'s frame walk\'s function**, by its index: the one its core route checks, '
             '`none` off the route. -/\npublic noncomputable def frameTab : List (Option FFun) :=\n  [%s]\n\n'
             'end LeanVM.Guest.CoreMode\n' % ents)
@@ -433,7 +433,7 @@ def main(argv):
             files[os.path.join(OUT, p, 'Frame%d.lean' % k)] = (
                 header(mod, 'The kernel\'s checks of compiled functions\' frame walks.') +
                 imports(p, packs, gens, {gen_pack.get(D['fns'][n]['ns'], p) for n in g}, not alone) +
-                '\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
+                '\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Core LeanVM.Guest.Exec\n\n'
                 '@[expose] public section\n\n' + (POWS if alone else '') + ''.join(body) + 'end\n\nend LeanVM.Guest\n')
         for k, n in enumerate(long_):
             cuts = cutsFor(D, n)
@@ -505,7 +505,7 @@ def main(argv):
             header('LeanVM.Guest.CoreMode.GlueP.«%s»' % p, 'The powers of `g` the code of each function of the pack names, '
                    'code pointers among them.') +
             'public import LeanVM.Guest.Checked.PowTree\npublic import LeanVM.Guest.CoreMode.FrameKEq\n\n'
-            'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
+            'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Core LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
     if not only and '--fns' not in argv:
         files[os.path.join(FD.ROOT, 'CoreMode', 'Gen', 'FrameTab.lean')] = frame_tab(files)

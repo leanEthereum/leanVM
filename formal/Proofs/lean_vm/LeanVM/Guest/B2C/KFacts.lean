@@ -33,7 +33,7 @@ cell, no temporary's being there and the runs' candidates agreeing (`run_kfact`)
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

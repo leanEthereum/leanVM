@@ -17,6 +17,8 @@ and every cell is below `2^16` (`rowsChk_spec`).
 
 namespace LeanVM.Guest.DecoderTables
 
+open LeanVM.Core
+
 
 @[expose] public section
 

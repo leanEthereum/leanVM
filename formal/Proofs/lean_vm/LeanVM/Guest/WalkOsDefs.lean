@@ -34,7 +34,7 @@ cell is `qv`'s; the body before the cut is atoms, calls, dispatches and matches 
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.B1
 open LeanVM.Guest.B1.Whir
 
 @[expose] public section

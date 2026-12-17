@@ -24,7 +24,7 @@ before it at its offset (`buf_noFrame`); at a frame hint, every buffer hint befo
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 public section
 

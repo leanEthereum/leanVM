@@ -15,7 +15,7 @@ public import LeanVM.Core.Lemmas
 `Program.Rel` relates a callee's argument and return words when *some* valuation of its values
 satisfies its body. The located relation `Program.RelL rd vf A` asks instead for the valuation
 `vf f fp` of a frame `fp` with `A f fp args rets`. That is what the walk of the guest's run gives
-(`Compiler.World.vf`: each value is the word of its place), so whatever a proof reads off
+(`Check.frameVal`: each value is the word of its certificate cell), so whatever a proof reads off
 a callee's valuation is a function of the memory and of the callee's frame.
 
 * `relL_le_rel`: the located relation implies the relation;
@@ -33,7 +33,7 @@ variable {rd : Reader} {σ : Val}
 
 /-- The located call relation of depth `n`: calls nested at most `n` deep, each callee `f` on the
 words `args`, `rets` at a frame `fp` with `A f fp args rets` under the valuation `vf f fp`. -/
-def Program.locN (P : Program) (rd : Reader) (vf : String → K → Val) (A : String → K → List E → List E → Prop) :
+def Program.locN (P : Program) (rd : Reader) (vf : FnId → K → Val) (A : FnId → K → List E → List E → Prop) :
     Nat → CallRel
   | 0 => fun _ _ _ => False
   | n + 1 => fun f args rets => ∃ fn fp, P.find? f = some fn ∧ A f fp args rets ∧
@@ -41,10 +41,10 @@ def Program.locN (P : Program) (rd : Reader) (vf : String → K → Val) (A : St
       Stmt.HoldsList (P.locN rd vf A n) rd (vf f fp) fn.body False (fun rs => rs = rets)
 
 /-- **The located call relation**: every finite depth. -/
-def Program.RelL (P : Program) (rd : Reader) (vf : String → K → Val) (A : String → K → List E → List E → Prop) : CallRel :=
+def Program.RelL (P : Program) (rd : Reader) (vf : FnId → K → Val) (A : FnId → K → List E → List E → Prop) : CallRel :=
   fun f args rets => ∃ n, P.locN rd vf A n f args rets
 
-variable {vf : String → K → Val} {A : String → K → List E → List E → Prop}
+variable {vf : FnId → K → Val} {A : FnId → K → List E → List E → Prop}
 
 theorem locN_succ (P : Program) : ∀ n, CallRel.Le (P.locN rd vf A n) (P.locN rd vf A (n + 1))
   | 0 => fun _ _ _ h => h.elim
@@ -73,7 +73,7 @@ theorem relL_le_rel (P : Program) : CallRel.Le (P.RelL rd vf A) (P.Rel rd) :=
 
 /-- A family of continuations, monotone in the call relation and reached at a finite depth of
 the located relation. -/
-structure FinitaryL (P : Program) (rd : Reader) (vf : String → K → Val) (A : String → K → List E → List E → Prop)
+structure FinitaryL (P : Program) (rd : Reader) (vf : FnId → K → Val) (A : FnId → K → List E → List E → Prop)
     (F : CallRel → Prop) : Prop where
   mono : ∀ C C', CallRel.Le C C' → F C → F C'
   finite : F (P.RelL rd vf A) → ∃ n, F (P.locN rd vf A n)
@@ -94,20 +94,20 @@ theorem holds_finiteL (P : Program) :
   | .call f args rets, F, _, hF, h => by
       obtain ⟨n1, h1⟩ := h.1
       obtain ⟨n2, h2⟩ := hF.finite h.2
-      exact ⟨max n1 n2, locN_mono P (le_max_left _ _) _ _ _ h1,
-        hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+      exact ⟨max n1 n2, locN_mono P (Nat.le_max_left _ _) _ _ _ h1,
+        hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
   | .callIf c f args, F, _, hF, h => by
       obtain ⟨n2, h2⟩ := hF.finite h.2.2
       by_cases hc : σ c ≠ 0
       · obtain ⟨n1, h1⟩ := h.2.1 hc
-        exact ⟨max n1 n2, h.1, fun _ => locN_mono P (le_max_left _ _) _ _ _ h1,
-          hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+        exact ⟨max n1 n2, h.1, fun _ => locN_mono P (Nat.le_max_left _ _) _ _ _ h1,
+          hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
       · exact ⟨n2, h.1, fun hc' => absurd hc' hc, h2⟩
   | .dispatch x fs args rets, F, _, hF, h => by
       obtain ⟨j, hj, hx, n1, h1⟩ := h.1
       obtain ⟨n2, h2⟩ := hF.finite h.2
-      exact ⟨max n1 n2, ⟨j, hj, hx, locN_mono P (le_max_left _ _) _ _ _ h1⟩,
-        hF.mono _ _ (locN_mono P (le_max_right _ _)) h2⟩
+      exact ⟨max n1 n2, ⟨j, hj, hx, locN_mono P (Nat.le_max_left _ _) _ _ _ h1⟩,
+        hF.mono _ _ (locN_mono P (Nat.le_max_right _ _)) h2⟩
   | .ret _, _, _, _, h => ⟨0, h⟩
 
 theorem holdsList_finiteL (P : Program) :
@@ -133,7 +133,7 @@ end
 
 /-- **`Program.RelL` is a fixed point**: a call holds exactly when the callee's body does at some
 frame `fp` with `A f fp args rets`, under that frame's valuation, its own calls located. -/
-theorem relL_iff (P : Program) (f : String) (args rets : List E) :
+theorem relL_iff (P : Program) (f : FnId) (args rets : List E) :
     P.RelL rd vf A f args rets ↔ ∃ fn fp, P.find? f = some fn ∧ A f fp args rets ∧
       fn.params.map (vf f fp) = args ∧
       Stmt.HoldsList (P.RelL rd vf A) rd (vf f fp) fn.body False (fun rs => rs = rets) := by

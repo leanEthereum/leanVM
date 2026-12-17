@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Guest.Memory.GuestMem
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 
@@ -19,7 +19,7 @@ No callee of any function is `main` (`mainFree_all`).
 
 namespace LeanVM.Guest
 
-open Core Memory
+open LeanVM.Core Core Memory
 
 @[expose] public section
 

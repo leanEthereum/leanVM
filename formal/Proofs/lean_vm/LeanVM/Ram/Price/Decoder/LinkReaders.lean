@@ -151,7 +151,7 @@ obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl +
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 

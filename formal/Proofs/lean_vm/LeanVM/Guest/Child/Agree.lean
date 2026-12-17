@@ -43,7 +43,7 @@ step of the typed run on what it read. So the steps agree (`steps_agree_of_run`,
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Guest.Completeness LeanVM.Guest.B1.VerifySub
 

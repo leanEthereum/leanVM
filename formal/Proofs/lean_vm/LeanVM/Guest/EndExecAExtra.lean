@@ -18,7 +18,7 @@ the reference holds each value only hints read at its cell (`Ref.Ok.extra`), so 
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Memory LeanVM.Prover.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Prover.Exec
 
 public section
 

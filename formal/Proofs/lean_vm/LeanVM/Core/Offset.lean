@@ -13,7 +13,7 @@ back, the statement's instructions (`.xor (a i) (a j) (a l)`, …) once `Data.a`
 unfolded.
 -/
 
-namespace LeanVM.Guest
+namespace LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -69,9 +69,9 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :
-    OffsetInstruction.padding.toLeanIsaInstruction = .setConstant (Data.a 0) (Data.k 0 0 0) :=
+    OffsetInstruction.padding.toLeanIsaInstruction = .setConstant (LeanVM.Guest.Data.a 0) (LeanVM.Guest.Data.k 0 0 0) :=
   rfl
 
 end
 
-end LeanVM.Guest
+end LeanVM.Core

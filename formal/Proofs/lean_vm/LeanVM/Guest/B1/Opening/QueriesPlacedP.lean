@@ -10,13 +10,13 @@ module
 import LeanVM.Guest.B1.Opening.QueriesPlaced5
 public import LeanVM.Guest.B1.Opening.Level0Placed
 public import LeanVM.Guest.B1.Main.RelAtInP
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 public import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.B1.Opening.QueriesPlaced2
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -38,7 +38,7 @@ and the next iteration's region is this one's and those runs.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -11,7 +11,7 @@ public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 
 /-!
 # The `LIG_*` tables and a size's configuration
@@ -36,6 +36,8 @@ and their facts against the Spec are decided (`Whir/Facts.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Core
 
 @[expose] public section
 

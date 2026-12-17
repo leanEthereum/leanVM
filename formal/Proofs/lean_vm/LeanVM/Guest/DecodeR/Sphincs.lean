@@ -24,7 +24,7 @@ rest (`valueOnto`, a value's `20`), the signature built at its proved length
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Guest.Fast LeanVM.Guest.Sites LeanVM.Ram LeanVM.Guest.B1.Sig LeanVM.Guest.Located
 open LeanVM.Protocol.Verifier
 

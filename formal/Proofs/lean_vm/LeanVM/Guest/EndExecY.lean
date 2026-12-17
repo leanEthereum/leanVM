@@ -32,6 +32,7 @@ executor's stream `S` is the honest pushes on `S`, in order, wherever there is o
 
 namespace LeanVM.Guest.EndExec
 
+open LeanVM.Core hiding Hint
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
@@ -353,7 +354,7 @@ nothing, so the new state's entries done are the old ones and those atoms'. The 
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 public section
@@ -384,8 +385,8 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
-open LeanVM.Guest.Core hiding Hint
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.End (mainEntry)
 open LeanVM.Prover.Exec

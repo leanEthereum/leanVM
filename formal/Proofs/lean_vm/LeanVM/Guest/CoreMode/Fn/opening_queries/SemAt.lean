@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 import LeanVM.Guest.CoreMode.Fam.MonoChain
@@ -32,9 +32,9 @@ import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.EndExec
-open LeanVM.Guest.Value
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen eOfNat)
 
 public section

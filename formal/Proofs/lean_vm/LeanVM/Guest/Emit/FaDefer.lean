@@ -27,7 +27,7 @@ the word of `p`, `fp·g^r0`, which only that later instruction gives.
 
 namespace LeanVM.Guest.EmitFacts
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.Emit
 
 @[expose] public section

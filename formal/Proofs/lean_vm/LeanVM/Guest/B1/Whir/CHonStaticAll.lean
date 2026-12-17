@@ -11,6 +11,8 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem honStatic_0_0 : HonStatic (osCfgR 0 0) := by decide +kernel

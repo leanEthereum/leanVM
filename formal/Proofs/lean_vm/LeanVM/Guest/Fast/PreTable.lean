@@ -20,7 +20,7 @@ evaluates (`Fast/Firewall.lean` checks it).
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Check
 
 @[expose] public section
 

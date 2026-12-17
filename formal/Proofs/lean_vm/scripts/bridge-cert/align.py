@@ -399,7 +399,7 @@ def imports(ms):
 
 
 def ns(k, body):
-    return f'namespace LeanVM.Guest.Fn.«{k}»\n\nopen LeanVM.Guest\n\n{body}\nend LeanVM.Guest.Fn.«{k}»\n'
+    return f'namespace LeanVM.Guest.Fn.«{k}»\n\nopen LeanVM.Core LeanVM.Guest\n\n{body}\nend LeanVM.Guest.Fn.«{k}»\n'
 
 
 def ctx_line(f):

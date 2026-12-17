@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCG1
 public import LeanVM.Guest.B1.KeccakGkr.LayerCC
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.B1.KeccakGkr.EqFrame
 import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
@@ -21,7 +21,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerProof
 import LeanVM.Guest.B1.KeccakGkr.LayerSecA
 import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Protocol.Keccak.Rmfe
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.B1.KeccakGkr.LocalRounds
 import Mathlib.Data.List.GetD
@@ -52,7 +52,7 @@ relations.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -248,7 +248,7 @@ end LeanVM.Guest.B1.VerifySub
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd
 

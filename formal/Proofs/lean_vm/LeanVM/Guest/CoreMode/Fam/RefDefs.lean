@@ -16,7 +16,7 @@ public import LeanVM.Guest.Memory.DeadGuest
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Prover.Exec (Advice)

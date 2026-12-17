@@ -26,6 +26,7 @@ checks' `frameOk` and `frameWinS` from them). It differs only in how it is evalu
 
 namespace LeanVM.Guest.CoreMode.FK
 
+open LeanVM.Core hiding Hint
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.CoreMode
 open LeanVM.Guest.Check (getF setF)
 open LeanVM.Prover.Exec (Hint)

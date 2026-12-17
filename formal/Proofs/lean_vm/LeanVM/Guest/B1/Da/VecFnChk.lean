@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Da.VecFn
 
 namespace LeanVM.Guest.B1.Da
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem vec_ok : vecOk = true := by decide +kernel

@@ -23,7 +23,7 @@ on a memory defined below `2^κ` holding `linP` and an oracle agreeing with `vtW
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (MemL RegionL)

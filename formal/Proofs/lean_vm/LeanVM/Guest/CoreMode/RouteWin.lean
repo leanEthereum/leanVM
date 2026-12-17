@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Route
 public import LeanVM.Guest.CoreMode.LoopWin
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A long body's core data checks in windows
@@ -21,7 +21,7 @@ for `main_loop2` each takes past the memory a module may take. Each is additive 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section

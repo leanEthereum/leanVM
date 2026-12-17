@@ -28,7 +28,7 @@ side, a `match` its table's largest arm and its larger arm's own (`costMaxArms`)
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -278,7 +278,7 @@ noncomputable def ωArm (C : Opcode → ℕ) (op : Opcode) (f : FnId) : ℕ :=
   pathMax f op + if f = fn_idx% «main_loop2» then C op else 0
 
 -- `costMaxA` for the kernel: matchers unfolded, `List.find?` and `listElementOrDefault` by the recursors
-kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp ListK.findK_eq
+kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Core.elemR_csimp ListK.findK_eq
 
 -- a kernel evaluation over the body of the function with counted arms (`Data.armFn`)
 theorem costMaxA_arm :

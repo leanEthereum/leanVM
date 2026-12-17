@@ -28,7 +28,7 @@ block's). So each slot is the first candidate at its cell (`tableC_node`). A pha
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (JTHolds)
 
 @[expose] public section

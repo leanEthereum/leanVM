@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.LoopBC
 import LeanVM.Guest.CoreMode.PairLoopC
 import LeanVM.Guest.CoreMode.LoopPtr
 public import LeanVM.Guest.Mode.InvCert
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.LoopSigP
 import LeanVM.Guest.CoreMode.CoreJump
 import LeanVM.Guest.CoreMode.PairCallIf
@@ -46,7 +46,7 @@ call, or a call into the function's own entry), is the loop's tail call (`tail_n
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (AlignCtx Zip ZOk fwdJ flowAtom isaFlowHint stmtsOf stmtsSub zok_stmts Pairs
   walk_ret_cons walk_callIf_cons)
 open LeanVM.Guest.Check (getF)

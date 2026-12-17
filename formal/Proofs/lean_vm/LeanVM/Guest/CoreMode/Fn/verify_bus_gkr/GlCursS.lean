@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L1
 import LeanVM.Guest.Data.ValNames.gkr_layer__L1_L1
 import LeanVM.Guest.Data.ValNames.gkr_layer__L2_L1
 import LeanVM.Guest.Data.ValNames.gkr_layer__L3_L1
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.Ring
 
 /-!
@@ -34,7 +34,7 @@ relation (`ResGkrS.gl_cursR`), the body returning nothing (`gl_rets`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier

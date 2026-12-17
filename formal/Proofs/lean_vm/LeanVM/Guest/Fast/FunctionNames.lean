@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # The functions the decoder reads frames of, numbered
@@ -22,7 +22,7 @@ keyed by index too (`NFrames`), but through `canonIndex`: `j` on the indices, `m
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
 

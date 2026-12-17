@@ -21,9 +21,9 @@ signature and the three layers' signatures, `n`-byte values cut back by `chunks`
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics Sphincs Sphincs.OverPermutation
 open HashSig (HashInput valueBytes)
-open LeanVM.Guest.Value.Keccak (cellBytes)
+open LeanVM.Core.Value.Keccak (cellBytes)
 
 @[expose] public section
 

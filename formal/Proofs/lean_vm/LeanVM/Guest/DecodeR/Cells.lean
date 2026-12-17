@@ -35,7 +35,7 @@ checks'): the sites' cells read what the table does.
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
+open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 
@@ -59,7 +59,7 @@ end LeanVM.Guest.Sites
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Guest.Sites
+open LeanVM.Core LeanVM.Guest.Sites
 
 @[expose] public section
 

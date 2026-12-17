@@ -43,8 +43,8 @@ kinds; in each the top frame's cursor moves by the words the hints at its offset
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
-open LeanVM.Guest.Core hiding Hint
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.Check (getF)
 open LeanVM.Prover.Exec

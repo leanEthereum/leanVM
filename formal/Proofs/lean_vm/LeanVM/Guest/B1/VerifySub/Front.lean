@@ -9,11 +9,11 @@ module
 
 import LeanVM.Guest.B1.Common.MemSize
 public import LeanVM.Guest.B1.VerifySub.Template
-import LeanVM.Guest.Value.KeccakSponge
-import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Core.Value.KeccakSponge
+import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Guest.Value.KeccakConst
 import LeanVM.Semantics.KeccakCells
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 public import LeanVM.Guest.B1.Tables.Perms
 public import LeanVM.Protocol.KeccakHash
 import Mathlib.Data.List.GetD
@@ -36,7 +36,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -21,6 +21,8 @@ each owner's number at least the bound, the next bound one more.
 
 namespace LeanVM.Guest.Ref
 
+open LeanVM.Core
+
 @[expose] public section
 
 open LeanVM.Guest.B1.Sig in

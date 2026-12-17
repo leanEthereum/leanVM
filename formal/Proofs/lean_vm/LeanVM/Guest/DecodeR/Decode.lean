@@ -32,7 +32,7 @@ logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose two tables are empt
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located
 open LeanVM.Guest.Fast LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
 
 attribute [local instance] lexOrd

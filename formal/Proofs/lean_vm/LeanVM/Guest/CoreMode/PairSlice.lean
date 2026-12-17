@@ -27,8 +27,8 @@ their end is the whole pass (`pairOk_of_chainS`, by `Bridge.slice_rest` and `pai
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Bridge
-open LeanVM.Guest.Core (Stmt)
+open LeanVM.Core LeanVM.Guest.Bridge
+open LeanVM.Core (Stmt)
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section

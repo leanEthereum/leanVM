@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Memory.LoopPath
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Core.Memory.StaticSound
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Algebra.Order.Group.Nat
@@ -24,7 +24,7 @@ starts from are.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -187,7 +187,7 @@ or `g^1` (`entL_sound`), and each tail call steps the counter once in a subtree 
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

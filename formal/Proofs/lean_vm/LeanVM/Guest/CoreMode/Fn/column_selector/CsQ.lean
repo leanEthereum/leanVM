@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Terminal.TermFacts
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.check_opening_terminal
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
 import LeanVM.Guest.CoreMode.Gen.TermCallers
@@ -41,7 +41,7 @@ is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen columnKappas stackOffsets)

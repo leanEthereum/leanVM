@@ -12,7 +12,7 @@ import all LeanVM.Guest.Data.Functions
 
 namespace LeanVM.Guest.JumpTable
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

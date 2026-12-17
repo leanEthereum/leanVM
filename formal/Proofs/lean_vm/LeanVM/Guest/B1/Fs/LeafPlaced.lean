@@ -10,11 +10,11 @@ module
 public import LeanVM.Guest.Budget.LiftB
 import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.Memory.GuestWf
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Core.Memory.Retemp
 import Spec.Schemes.LeanDa
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
@@ -33,7 +33,7 @@ leaf returning its one frame run; `completeAtDTB_of_runLeafOk`: that leaf at eve
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -138,7 +138,7 @@ theorem relAtInT_of_runLeafAt {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     subst hn
     rw [hf, Option.some.injEq] at hf'
     subst hf'
-    rw [walk_straightBody σ hs, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    rw [walk_straightBody σ hs, LeanVM.Core.Memory.Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
     obtain ⟨haddr, hld⟩ := hσ σ hp hr fun a ha => hes (.atom a) (List.mem_map_of_mem ha)
     obtain ⟨t, ht, -⟩ := relAtInWT_of_walk (R := RegionL Lin) (D := RegionL Lout) (Dk := fun _ => False)
@@ -338,7 +338,7 @@ theorem completeAtDTB_of_bufLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     subst g
     rw [hf, Option.some.injEq] at hf'
     subst fn'
-    rw [walk_straightBody σ hs, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    rw [walk_straightBody σ hs, LeanVM.Core.Memory.Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
     have has : ∀ a ∈ as, a.Holds rd σ := fun a ha =>
       hes (.atom a) (List.mem_map_of_mem (List.mem_cons_of_mem _ ha))

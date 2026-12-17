@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.Bytes
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
@@ -27,8 +27,8 @@ top limb.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

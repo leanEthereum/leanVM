@@ -19,7 +19,7 @@ public import LeanVM.Guest.Fast.Whir
 public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.Fast.DiscreteLog
 import LeanVM.Guest.B1.Main.Decode
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.Bytecode
 
 /-!
@@ -58,9 +58,9 @@ witness `decWitN`, so its length is a sum of:
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
+open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
 open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
@@ -380,7 +380,7 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   rawS : nRawS σ ≤ M
   slots : lxSlots σ + lsSlots σ ≤ M
 
-open LeanVM.Guest.Value in
+open LeanVM.Core.Value LeanVM.Guest.Value in
 /-- The counts of `main`'s facts on a memory of `2^κ` words: each below `2^κ`. -/
 theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by

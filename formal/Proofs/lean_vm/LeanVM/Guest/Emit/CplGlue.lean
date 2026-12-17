@@ -23,7 +23,7 @@ the theorem's hypothesis.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest LeanVM.Guest.B2C
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B2C
 
 @[expose] public section
 

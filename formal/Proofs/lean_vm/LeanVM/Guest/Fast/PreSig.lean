@@ -17,7 +17,7 @@ three, the environment as the pairs the trie keeps (`envChecks`: each key of `en
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

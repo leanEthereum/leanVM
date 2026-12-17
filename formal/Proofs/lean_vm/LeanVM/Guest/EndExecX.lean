@@ -44,7 +44,7 @@ pc `0`, the hints' cells within the reference (`HintsUsed`), and `Y` initially a
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
 open LeanVM.Guest.Bridge (FnAl ProgAl JumpCells entOf alOf)
 open LeanVM.Guest.End (mainEntry)
 open LeanVM.Prover.Exec

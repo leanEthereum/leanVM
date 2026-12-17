@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 
 /-!
 # A tree's weight bound
@@ -19,7 +19,7 @@ public import LeanVM.Guest.Memory.Size
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

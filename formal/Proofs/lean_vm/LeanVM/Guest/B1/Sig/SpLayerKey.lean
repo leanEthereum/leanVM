@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SharedSpl
 public import LeanVM.Guest.B1.Sig.KeyStream
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -27,8 +27,8 @@ the truncated hash of the input (`sl_key`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

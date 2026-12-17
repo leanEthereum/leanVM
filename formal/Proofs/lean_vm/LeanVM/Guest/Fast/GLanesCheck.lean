@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Guest.Fast.GLanes
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 import LeanVM.Parameters.MulN
 import LeanVM.Parameters.Field
 
@@ -16,7 +16,7 @@ This module imports the table and `Guest/Word.lean` alone (`Fast/Firewall.lean`)
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

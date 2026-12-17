@@ -29,7 +29,7 @@ and its heap certificate's residuals of the families the honest frames make true
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

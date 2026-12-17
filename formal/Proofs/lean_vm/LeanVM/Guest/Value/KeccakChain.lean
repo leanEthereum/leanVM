@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Vc
-public import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Value.KeccakDuplex
+public import LeanVM.Core.Vc
+public import LeanVM.Core.Value.KeccakSponge
+public import LeanVM.Core.Value.KeccakDuplex
 
 /-!
 # `KECCAK` atoms as sponge steps
@@ -28,10 +28,10 @@ placed value (`KeccakWrites.placed`). A chain of them feeds `chain_absorb` (`Kec
 block at a time.
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -105,4 +105,4 @@ theorem KeccakWrites.placed (h : KeccakWrites flags O outs) {c : Fin 8} (hp : fl
 
 end
 
-end LeanVM.Guest.Core
+end LeanVM.Core

@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.KeccakGkr.FlatGBE
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -33,8 +33,8 @@ iteration `k`'s frame at `fp`, the run sits at `fp + cert f r`, holding `St (k +
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

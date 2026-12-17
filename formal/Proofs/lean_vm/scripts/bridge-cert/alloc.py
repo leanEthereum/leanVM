@@ -630,7 +630,7 @@ import all Spec.Data.AdviceHints
 
 namespace LeanVM.Guest.Bridge.AllocChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -660,7 +660,7 @@ end LeanVM.Guest.Bridge.AllocChk
         + ''.join(f'public import LeanVM.Guest.Bridge.AllocChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.AllocChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

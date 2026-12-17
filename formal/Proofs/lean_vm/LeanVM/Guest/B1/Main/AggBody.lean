@@ -14,11 +14,11 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.Value.KeccakConst
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.KernelRfl
 import Mathlib.Tactic.FinCases
 
@@ -46,7 +46,7 @@ import Mathlib.Tactic.FinCases
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

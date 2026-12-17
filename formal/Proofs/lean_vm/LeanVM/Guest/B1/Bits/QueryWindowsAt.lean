@@ -15,10 +15,10 @@ import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.ValNames.decode_query_windows__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Spec.Verifier.Layout
 import LeanVM.Guest.Source
 
@@ -45,7 +45,7 @@ the memory, its windows the executor's of the word (`QwEnv.Ok`'s hint case).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier hiding Layout
 

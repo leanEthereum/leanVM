@@ -12,7 +12,7 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Main.MainCChk
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main`'s honest valuation
@@ -28,7 +28,7 @@ holds and the words `main` passes to its callees are the honest ones (`MVals`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 

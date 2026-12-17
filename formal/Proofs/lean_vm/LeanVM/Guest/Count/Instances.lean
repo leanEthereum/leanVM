@@ -17,7 +17,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The budget's static hypotheses
@@ -30,7 +30,7 @@ once (`iterK_totalLeOn`), each function found by `wIdx` (a loop helper by `idx%`
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 
 @[expose] public section
 
@@ -99,7 +99,7 @@ theorem cell_le : TotalLeOn coreProgram B2C.fs fn_idx% «da_verify_blob_loop0» 
       unfold B1.Main.iterK; simp only [wSK, hf]; omega
     intro rd t args rets hnm ha hv hbo
     have := fs_total_le_of_loop hf hnm hv hbo (a := 0) (e := 128)
-      (by rw [ha, ← LeanVM.Guest.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
+      (by rw [ha, ← LeanVM.Core.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
       (fun _ h => (List.not_mem_nil h).elim)
     unfold B1.Da.cellB
     rw [hk]

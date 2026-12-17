@@ -19,6 +19,8 @@ public import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.Count
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem vbgWordsMax_eq : B1.Tables.vbgMax B2C.fs vbgWords = vbgMaxV := by

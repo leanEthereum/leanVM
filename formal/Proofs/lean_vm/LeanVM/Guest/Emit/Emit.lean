@@ -156,7 +156,7 @@ since its statement offsets are the pairing's positions. That is not done.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

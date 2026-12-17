@@ -52,7 +52,7 @@ function's static lists (`staticsK`).
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

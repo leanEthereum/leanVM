@@ -18,7 +18,7 @@ A trie of cells built by `setF`, `locTrieFrom` or `insTrie` reads exactly what w
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

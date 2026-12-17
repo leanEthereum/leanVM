@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 
 /-!
 # The path of a flat block
@@ -26,7 +26,7 @@ is stuck (`walk_flatC`). On a path that falls through:
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
 
 public section
 

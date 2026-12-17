@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Offset
+public import LeanVM.Core.Offset
 public import LeanVM.Parameters.Field
 
 /-!
@@ -12,7 +12,7 @@ first limb, `0` and `1`.
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

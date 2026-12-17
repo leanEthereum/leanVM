@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B2C.Types
 public import Spec.Prover.Execute
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # The hint bridge: definitions
@@ -24,7 +24,7 @@ The **prefix class**: the body's flow hints are all among its leading atoms (`at
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

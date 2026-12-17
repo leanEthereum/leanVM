@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.CoreMode.WalkS
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A loop helper's body with calls
@@ -21,7 +21,7 @@ and conditional calls of other functions before the tail, its path (`walk_loopB`
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf stmtsSub walk_ret_cons walk_callIf_cons walk_call_cons walk_atom_cons)
 
 @[expose] public section

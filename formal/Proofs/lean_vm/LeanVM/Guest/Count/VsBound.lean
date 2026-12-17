@@ -16,7 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

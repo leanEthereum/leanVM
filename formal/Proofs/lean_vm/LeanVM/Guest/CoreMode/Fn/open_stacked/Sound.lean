@@ -26,7 +26,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 
 public section
 

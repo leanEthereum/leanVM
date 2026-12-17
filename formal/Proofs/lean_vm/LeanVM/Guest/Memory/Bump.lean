@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Core.Memory.Tree
 public import LeanVM.Prover.ExecuteHint
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
@@ -23,7 +23,8 @@ import Mathlib.Algebra.GroupWithZero.Units.Lemmas
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
+open LeanVM.Core hiding Hint
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section
 

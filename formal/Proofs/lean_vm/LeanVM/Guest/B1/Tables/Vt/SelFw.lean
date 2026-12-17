@@ -8,13 +8,13 @@ module
 
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Tables.Vt.SelMath
 public import LeanVM.Guest.B1.Tables.Vt.SharedT
 public import LeanVM.Guest.B1.Tables.Vt.Sort
 import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.B1.Selectors.BlockSelector
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Tables.Vt.Pads
 import Mathlib.Tactic.NormNum
 
@@ -28,7 +28,7 @@ The push side's framework blocks `0 .. 2` (state, memory, bytecode) take their s
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

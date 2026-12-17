@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Lemmas
 
 /-!
 # A body's end
@@ -20,7 +20,7 @@ completeness, sharing and frame checks read them; this module imports none of th
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -18,7 +18,7 @@ them as one decided test (`staticFast`), and `staticOk_of_fast` reads it.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Check
 
 @[expose] public section
 

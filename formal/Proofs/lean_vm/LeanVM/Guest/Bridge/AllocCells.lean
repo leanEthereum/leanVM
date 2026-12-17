@@ -23,7 +23,7 @@ cell, a stack run, a destination cell, a stack destination's run) is below the f
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

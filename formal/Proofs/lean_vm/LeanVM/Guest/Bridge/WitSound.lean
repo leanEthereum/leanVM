@@ -22,7 +22,7 @@ the spine, or in every arm of one of its branches, is on the path).
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 
 public section
 

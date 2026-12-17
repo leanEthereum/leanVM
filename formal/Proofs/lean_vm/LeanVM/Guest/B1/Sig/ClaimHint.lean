@@ -10,9 +10,9 @@ module
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.ThRow
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Algebra.CharP.Two
@@ -33,7 +33,7 @@ cells `R ‖ P ‖ root` and the message at their bytes (`digestCells_bytes`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -275,7 +275,7 @@ theorem digestCells_bytes (ho : h.Ok) (d0 d4 : E) {rn f T : ℕ} (hrn : rn < 2 ^
 
 /-! ## The range row -/
 
-open LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest.Ref
 
 variable {X : Type}
 

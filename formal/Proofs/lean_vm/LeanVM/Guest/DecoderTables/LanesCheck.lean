@@ -12,6 +12,8 @@ Every frame cell of the table `guestLocsList` is below `2^16` (`guestLocsList_lt
 
 namespace LeanVM.Guest.DecoderTables
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem toArray_getD' {α : Type} (l : List α) (j : ℕ) (d : α) :

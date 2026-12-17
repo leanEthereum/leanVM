@@ -45,7 +45,7 @@ frames and `b` groups) and the tail (`ch_weight_le`, on a tree of `Digest.chHone
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 

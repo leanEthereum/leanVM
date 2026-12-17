@@ -19,6 +19,8 @@ enter: the proofs that use them read `CplOk` alone.
 
 namespace LeanVM.Guest.B2C
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- **Every compiled function is complete.** -/

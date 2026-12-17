@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.Eq.EqTree
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # `verify_keccak` as a template
@@ -43,7 +43,7 @@ The parameters are the values `0 .. 10`: the pointer `fs0`, the cursor, `tau_g`,
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -19,9 +19,9 @@ public import LeanVM.Guest.B1.Sig.PlacedZeroK.L0
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.L1
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpLayer
 public import LeanVM.Guest.B1.Sig.PlacedZeroK.SpPins
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Memory
+import LeanVM.Core.Memory
 
 /-!
 # The signature functions' placed writes
@@ -40,8 +40,8 @@ next node checks: its fact asks that of its returned values, which `main_loop3` 
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak (SlotTail)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Core.Value.Keccak (SlotTail)
 
 @[expose] public section
 

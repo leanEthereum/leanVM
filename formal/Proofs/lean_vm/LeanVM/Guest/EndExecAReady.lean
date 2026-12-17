@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.EndExecACur
 import LeanVM.Guest.Bridge.AllocIdx
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Bridge.AllocChk.All
 import LeanVM.Guest.EndExecYAl
 import LeanVM.Guest.EndExecJumpCells
@@ -19,7 +19,7 @@ import LeanVM.Guest.Bridge.JumpCells.All
 import LeanVM.Guest.Bridge.JumpCells
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Bridge.JumpCellsSound
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.Bridge.TrackHonest
 import LeanVM.Prover.ExecuteSound
@@ -60,8 +60,9 @@ jump, `FrameHolds.site`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
-open LeanVM.Guest.Core hiding Hint
+open LeanVM.Core hiding Hint
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.Check (getF)
 open LeanVM.Prover.Exec

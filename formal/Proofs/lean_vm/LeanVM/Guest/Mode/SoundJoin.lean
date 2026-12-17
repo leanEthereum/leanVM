@@ -12,7 +12,7 @@ gives from a fact about the reference (`SubF`: a run inside known runs).
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 
 @[expose] public section

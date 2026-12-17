@@ -21,7 +21,7 @@ advice's entry off the trie by index `alignAdvice`, which the kernel checks once
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

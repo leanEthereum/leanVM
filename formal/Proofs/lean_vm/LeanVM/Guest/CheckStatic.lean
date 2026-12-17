@@ -22,7 +22,7 @@ decided on its own (`staticFast`) without running the windows' code; `CheckStati
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

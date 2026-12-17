@@ -22,7 +22,7 @@ import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 import LeanVM.Guest.B1.Main.Loop4
@@ -38,8 +38,8 @@ for the children's proofs' loop (`MainGoalsL6`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd

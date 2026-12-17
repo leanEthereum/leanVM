@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Merkle.Meaning
 import LeanVM.Guest.Ref.Keccak
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import Mathlib.Tactic.Ring
 
 /-!
@@ -27,7 +27,7 @@ ties the deployed specializations to it.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

@@ -24,7 +24,7 @@ the cells claimed (`bitT`, `setT`).
 
 namespace LeanVM.Guest.B2C.ShareW
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Guest.Check
 
 @[expose] public section

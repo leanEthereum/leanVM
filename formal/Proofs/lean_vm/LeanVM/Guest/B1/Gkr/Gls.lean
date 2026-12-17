@@ -11,10 +11,10 @@ public import LeanVM.Guest.B1.Gkr.GlLayerS
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -34,7 +34,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

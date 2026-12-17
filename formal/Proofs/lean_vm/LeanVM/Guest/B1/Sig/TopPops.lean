@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.PopsKit
 public import LeanVM.Guest.Ref.Link
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Data.List.GetD
@@ -27,8 +27,8 @@ own (`topOkV`), the block pops, at each `match`, the items of the arm it takes (
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 

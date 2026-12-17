@@ -96,7 +96,7 @@ def pack_file(prog, pack, fns, cores):
     mods += sorted(set(cores[k] for k in fns))
     hdr = (''.join('import %s\n' % m for m in mods) +
            '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'
-           'open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n')
+           'open LeanVM.Core LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n')
     return hdr + ''.join('-- %s\n%s' % (k, theorem(prog, k, i)) for i, k in enumerate(fns))
 
 

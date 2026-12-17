@@ -90,7 +90,7 @@ def gen():
 
 namespace LeanVM.Guest.Bridge.WitChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -112,7 +112,7 @@ end LeanVM.Guest.Bridge.WitChk
         + ''.join(f'public import LeanVM.Guest.Bridge.WitChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.WitChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

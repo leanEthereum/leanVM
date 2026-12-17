@@ -21,7 +21,7 @@ import Mathlib.Tactic.SplitIfs
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -57,11 +57,11 @@ def MuteIn (P : Core.Program) (S : FnId → Bool) : Prop :=
   ∀ g, S g = true → ∀ fn, P.find? g = some fn → Stmt.muteList S fn.body = true
 
 /-- An event popping nothing, setting up a frame of `S` if any. -/
-def Ev.Mute (rd : Reader) (σ : Val) (S : FnId → Bool) (e : Ev) : Prop :=
+def _root_.LeanVM.Core.Memory.Ev.Mute (rd : Reader) (σ : Val) (S : FnId → Bool) (e : Ev) : Prop :=
   e.pops rd σ = [] ∧ ∀ c, e.call? = some c → S c.f = true
 
 /-- Every event of an outcome satisfies `p`. -/
-def Out.Every (p : Ev → Prop) : Out → Prop
+def _root_.LeanVM.Core.Memory.Out.Every (p : Ev → Prop) : Out → Prop
   | .fall es => ∀ e ∈ es, p e
   | .ret es _ => ∀ e ∈ es, p e
   | .stuck => True
@@ -70,13 +70,13 @@ section Walk
 
 variable {rd : Reader} {σ : Val} {S : FnId → Bool}
 
-theorem Out.every_pre {p : Ev → Prop} {es : List Ev} (h : ∀ e ∈ es, p e) :
+theorem _root_.LeanVM.Core.Memory.Out.every_pre {p : Ev → Prop} {es : List Ev} (h : ∀ e ∈ es, p e) :
     ∀ {o : Out}, o.Every p → (o.pre es).Every p
   | .fall _, ho => List.forall_mem_append.mpr ⟨h, ho⟩
   | .ret _ _, ho => List.forall_mem_append.mpr ⟨h, ho⟩
   | .stuck, _ => trivial
 
-theorem Out.every_seq {p : Ev → Prop} {k : Out} (hk : k.Every p) : ∀ {o : Out}, o.Every p → (o.seq k).Every p
+theorem _root_.LeanVM.Core.Memory.Out.every_seq {p : Ev → Prop} {k : Out} (hk : k.Every p) : ∀ {o : Out}, o.Every p → (o.seq k).Every p
   | .fall _, ho => Out.every_pre ho hk
   | .ret _ _, ho => ho
   | .stuck, _ => trivial
@@ -203,7 +203,7 @@ theorem calls_mem_of_mute {σ : Val} {es : List Ev} (h : ∀ e ∈ es, Ev.Mute r
 
 mutual
 /-- **A valid tree of a function of a mute set pops nothing.** -/
-theorem Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
+theorem _root_.LeanVM.Core.Memory.Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
     S t.name = true → t.pops P rd = []
   | .node f σ bufs kids, _, _, ⟨fn, hf, _, es, vs, hw, _, _, hk⟩, hn => by
       have hm : ∀ e ∈ es, Ev.Mute rd σ S e := by
@@ -211,11 +211,11 @@ theorem Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tree) {args rets : List E}, 
         rwa [hw] at this
       rw [Tree.pops_node hf hw, splice_mute es _ (fun e he => (hm e he).1)
         (by rw [length_popsKids, kidsValid_len hk])]
-      exact List.flatten_eq_nil_iff.mpr (Tree.popsKids_mute hS kids σ (calls es) hk (calls_mem_of_mute hm))
+      exact List.flatten_eq_nil_iff.mpr (LeanVM.Core.Memory.Tree.popsKids_mute hS kids σ (calls es) hk (calls_mem_of_mute hm))
   | .phantom .., _, _, h, _ => h.elim
 
-/-- `Tree.pops_mute` for the callees. -/
-theorem Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks : List Tree) (σ : Val) (cs : List Call),
+/-- `LeanVM.Core.Memory.Tree.pops_mute` for the callees. -/
+theorem _root_.LeanVM.Core.Memory.Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks : List Tree) (σ : Val) (cs : List Call),
     Tree.KidsValid P rd σ cs ks → (∀ c ∈ cs, S c.f = true) → ∀ p ∈ Tree.popsKids P rd ks, p = []
   | [], _, _, _, _ => fun _ h => (List.not_mem_nil h).elim
   | k :: ks, σ, c :: cs, ⟨hn, hc, hks⟩, hS' => by
@@ -224,11 +224,11 @@ theorem Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks : List Tree) (σ : Val) (
       rcases hp with rfl | hp
       · by_cases ht : c.taken = true
         · rw [ite_eq_left ht] at hc
-          exact Tree.pops_mute hS k hc (hn ▸ hS' c List.mem_cons_self)
+          exact LeanVM.Core.Memory.Tree.pops_mute hS k hc (hn ▸ hS' c List.mem_cons_self)
         · rw [ite_eq_right ht] at hc
           obtain ⟨⟨f, σ', rfl⟩, -⟩ := hc
           rw [Tree.pops]
-      · exact Tree.popsKids_mute hS ks σ cs hks (fun c' h => hS' c' (List.mem_cons_of_mem _ h)) p hp
+      · exact LeanVM.Core.Memory.Tree.popsKids_mute hS ks σ cs hks (fun c' h => hS' c' (List.mem_cons_of_mem _ h)) p hp
   | _ :: _, _, [], h, _ => h.elim
 end
 
@@ -238,7 +238,7 @@ theorem popsKids_flatten_mute (hS : MuteIn P S) {σ : Val} {cs : List Call} {ks 
   List.flatten_eq_nil_iff.mpr (Tree.popsKids_mute hS ks σ cs hk hc)
 
 /-- **A valid node whose body is a block popping `p`, its first callees' entries `ks` spliced in, then a block popping nothing itself**, pops `p`, then its remaining callees' entries. -/
-theorem Tree.pops_of_prefix {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem _root_.LeanVM.Core.Memory.Tree.pops_of_prefix {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {ks ks' : List (List Pop)} {p : List Pop}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : SplicePops rd σ xs ks p) (hy : Stmt.muteList (fun _ => true) ys = true)
@@ -274,7 +274,7 @@ theorem calls_nil_of_mute {rd : Reader} {σ : Val} {es : List Ev} (h : ∀ e ∈
     | some c => exact absurd ((h e he).2 c hc) (by simp)
 
 /-- **A valid node whose body is a block popping `p` and setting up no frame, then a block popping nothing and calling only functions of a mute set**, pops `p`. -/
-theorem Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem _root_.LeanVM.Core.Memory.Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {p : List Pop} (hS : MuteIn P S)
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : FallPops rd σ xs p) (hy : Stmt.muteList S ys = true) :
@@ -302,7 +302,7 @@ theorem Tree.pops_of_prefix_mute {f : FnId} {σ : Val} {bufs : List ℕ} {kids :
     popsKids_flatten_mute hS hkv (calls_mem_of_mute hm), List.append_nil]
 
 /-- **A valid node whose body is a block popping `p` and setting up no frame, then a block popping and calling nothing**, pops `p`. -/
-theorem Tree.pops_of_prefix_leaf {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+theorem _root_.LeanVM.Core.Memory.Tree.pops_of_prefix_leaf {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
     {args rets : List E} {xs ys : List Stmt} {p : List Pop}
     (hv : (Tree.node f σ bufs kids).Valid P rd args rets) (hf : P.find? f = some fn) (hb : fn.body = xs ++ ys)
     (hx : FallPops rd σ xs p) (hy : Stmt.muteList (fun _ => false) ys = true) :

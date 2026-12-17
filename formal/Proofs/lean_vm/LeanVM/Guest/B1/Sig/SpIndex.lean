@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SharedSpo
 public import LeanVM.Guest.B1.Sig.Codeword
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Tower
 import LeanVM.Parameters.Field
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.IntervalCases
@@ -34,8 +34,8 @@ windows (`spIndexN`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

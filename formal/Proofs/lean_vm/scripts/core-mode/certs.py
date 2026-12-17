@@ -115,7 +115,7 @@ def render():
         t.append('meta import LeanVM.Guest.KernelLit\n\nset_option Elab.async false\n\n'
                  '/-! Each function\'s certificate (`modeCert`: its `envC`, `funC` and code), its callees\' signatures\n'
                  '(`modeSigs`), and the certificate with its facts (`ce`): `core_cert%`, `CoreMode/CertLit.lean`. -/\n\n'
-                 'namespace LeanVM.Guest.Fn\n\nopen LeanVM.Guest LeanVM.Guest.EndExec\n\n@[expose] public section\n\n')
+                 'namespace LeanVM.Guest.Fn\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec\n\n@[expose] public section\n\n')
         for k in ks:
             t.append('core_cert%% «%s» «%s» %d %s[%s]\n' % (
                 k, p, pos[k], '' if k in nores else 'nz ', ', '.join('«%s»' % m for m in sigs[k])))
@@ -128,7 +128,7 @@ def render():
     t = [header(mod, 'The core route\'s certificates and its core data.')]
     t.append(imports({'LeanVM.Guest.CoreMode.GenCert.«%s»' % p for p in pk}))
     t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
-             'open LeanVM.Guest LeanVM.Guest.Mode\n\n@[expose] public section\n\n')
+             'open LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode\n\n@[expose] public section\n\n')
     t.append('/-- The core route\'s certificates with their facts, by pack. -/\n'
              'noncomputable def corePacks : List (List (%s)) :=\n  %s\n\n' % (CE, wrap(['CorePack.«%s».ces' % p for p in pk])))
     t.append('/-- **The core route\'s certificates.** -/\nnoncomputable def coreCerts : List Mode.Cert := corePacks.flatten.map (·.K)\n\n')
@@ -138,7 +138,7 @@ def render():
     mod = 'LeanVM.Guest.CoreMode.Gen.Certs.Nodup'
     t = [header(mod, 'The core route\'s certificates: no entry twice.')]
     t.append(imports({'LeanVM.Guest.CoreMode.Gen.Certs.List'}))
-    t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest LeanVM.Guest.Mode\n\n'
+    t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode\n\n'
              'public section\n\n')
     t.append('/-- No entry twice. -/\ntheorem coreCerts_nodup : nodupB (coreCerts.map (·.F.entry)) 0 = true := by decide +kernel\n\n')
     t.append('end\n\nend LeanVM.Guest.CoreMode\n')
@@ -174,7 +174,7 @@ def render():
             for k in packs[p]:
                 one = ['sig_in%% «%s»' % m for m in sigs[k]]
                 sp.append('sigsIn_of_list %s.modeSigs fa%%%s' % (fq(k), wrap(one, 6, 118)))
-            t.append('\nnamespace LeanVM.Guest.CorePack.«%s»\n\nopen LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.EndExec\n\n'
+            t.append('\nnamespace LeanVM.Guest.CorePack.«%s»\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.EndExec\n\n'
                      'public section\n\ntheorem certs_sigs : ∀ e ∈ ces, SigsIn CoreMode.coreCerts e.K := fa%%[\n  %s]\n\n'
                      'end\n\nend LeanVM.Guest.CorePack.«%s»\n' % (p, ',\n  '.join(sp), p))
         files[os.path.join(OUT, 'Certs', 'Sig%d.lean' % c)] = ''.join(t)
@@ -182,7 +182,7 @@ def render():
     t = [header(mod, 'What the core route\'s data gives of the end theorem\'s assembly (`EndExec.CoreFacts`).')]
     t.append(imports({'LeanVM.Guest.CoreMode.Gen.Certs.Sig%d' % c for c in range(len(chunks))} |
                      {'LeanVM.Guest.CoreMode.Gen.Certs.Nodup', 'LeanVM.Guest.CoreMode.NzsOk'}))
-    t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.EndExec\n\n'
+    t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.EndExec\n\n'
              'public section\n\n')
     t.append('theorem coreCerts_sigs : ∀ K ∈ coreCerts, SigsIn coreCerts K :=\n  CertE.fa (ls := corePacks) fa%%%s\n\n' % (
         wrap(['CorePack.«%s».certs_sigs' % p for p in pk], 6)))

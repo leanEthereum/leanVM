@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Da.LoopsComplete
 public import LeanVM.Guest.B1.Da.WeightsAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Da.CellPops
 import LeanVM.Guest.B1.Da.AtTB
@@ -24,13 +24,13 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Main.NodeHonestAt
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Da.BlobChk
 import LeanVM.Guest.B1.Da.Help
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -55,7 +55,7 @@ Blob `i`'s region at `g^bb` (`regionCells syms z i`); the weights at `g^bw` (`wt
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
@@ -225,7 +225,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd

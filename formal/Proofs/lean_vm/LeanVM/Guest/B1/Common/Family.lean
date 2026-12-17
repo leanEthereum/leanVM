@@ -27,7 +27,7 @@ each by its index (`coreProgram_find?_at`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

@@ -11,9 +11,9 @@ public import LeanVM.Guest.B1.Main.AggFs
 public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.KernelRfl
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -42,7 +42,7 @@ the computed one (`l25_iff`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

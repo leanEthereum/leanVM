@@ -12,7 +12,7 @@ public import LeanVM.Guest.Mode.InvCert
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

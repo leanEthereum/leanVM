@@ -43,9 +43,9 @@ cursor `32` words on (`gll_next`, from its atoms).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier

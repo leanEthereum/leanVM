@@ -18,7 +18,7 @@ This module imports none of the guest's data (`ViewFirewall.lean`).
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

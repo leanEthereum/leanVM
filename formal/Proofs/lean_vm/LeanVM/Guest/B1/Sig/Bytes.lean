@@ -11,8 +11,8 @@ public import Common.LeanXmss.Fields
 public import Spec.Schemes.LeanSphincs
 public import Common.MessageValue
 public import LeanVM.Guest.KeccakBytes
-public import LeanVM.Guest.Value.KeccakLayout
-public import LeanVM.Guest.Value.Tower
+public import LeanVM.Core.Value.KeccakLayout
+public import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases
@@ -29,8 +29,8 @@ Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

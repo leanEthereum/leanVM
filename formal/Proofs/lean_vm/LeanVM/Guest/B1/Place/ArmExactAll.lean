@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Place.OsPlace
 import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Whir.WinEx
 public import LeanVM.Guest.B2C.Table
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Place.ArmExactDef
 public import LeanVM.Guest.B1.Whir.Flat
 import Mathlib.Tactic.IntervalCases
@@ -37,7 +37,7 @@ hints on its path exact, as `flatNodeT_every` asks.
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

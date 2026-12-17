@@ -5,7 +5,7 @@ import LeanVM.Guest.Emit.ShareK
 import LeanVM.Guest.CheckView
 import LeanVM.Guest.CheckWinC
 import LeanVM.Guest.B2C.Defs
-import LeanVM.Guest.Pow
+import LeanVM.Guest.PowTree
 import LeanVM.Guest.Bridge.Idx
 import LeanVM.Guest.Frames
 import LeanVM.Guest.Memory.Family
@@ -35,7 +35,7 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
-  let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
+  let forbidden := [`LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Core.Logic,
     `LeanVM.Guest.Bytecode, `Common, `Spec.LeanVm, `Security.LeanVmSoundness, `Spec.Guest.Node,
     `Security.GuestSoundness, `Spec.Prover, `Spec.Schemes.LeanXmss, `Spec.Schemes.LeanSphincs, `Spec.Schemes.LeanDa,
     `Security.CostMachine, `Security.Theorems, `Security.Corollaries]

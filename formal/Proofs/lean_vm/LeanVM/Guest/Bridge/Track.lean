@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.Pops
 import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Memory.Placed
 
 /-!
 # The tree track
@@ -25,7 +25,7 @@ What it gives at the top frame: `pops_next`, a witness hint at the position is t
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

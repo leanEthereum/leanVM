@@ -1,12 +1,12 @@
 import LeanVM.Guest.Data.Source
 import LeanVM.Generated
 import LeanVM.Cli.Functions
-import LeanVM.Guest.Code
+import LeanVM.Core.Code
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Renumber
+import LeanVM.Core.Renumber
 import LeanVM.Guest.Check
-import LeanVM.Guest.Memory.Fresh
-import LeanVM.Guest.Interp
+import LeanVM.Core.Memory.Fresh
+import LeanVM.Core.Interp
 import LeanVM.Guest.WalkTags
 import LeanVM.Guest.PackHash
 
@@ -42,7 +42,7 @@ certificate too large for one module has its cells in modules of their own
 (`Checked/Link*`), and the packs of the callers whose signatures it changes.
 -/
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 namespace GuestCert
 
@@ -51,6 +51,9 @@ instance : Inhabited Exec.Atom := ⟨.nz 0⟩
 instance : Inhabited CompiledFunction := ⟨⟨"", 0, 0, []⟩⟩
 
 def dataDir : System.FilePath := "LeanVM/Guest/Data"
+
+/-- The generated data every program shares (`Core/Pow.lean`'s digit tables). -/
+def coreDataDir : System.FilePath := "LeanVM/Core/Data"
 
 /-- The compiled functions' names, by index (`FnId`): for messages, documentation and the name patterns of
 the generator's choices; the core IR names its callees by index. -/
@@ -514,7 +517,7 @@ def go (p : Pos) (facts : Array Exec.Atom) (pred : Exec.Atom → WM (Option (Lis
   let _ ← bind r
   return (p, facts)
 
-def vi (v : Core.V) : ℕ := v.idx
+def vi (v : LeanVM.Core.V) : ℕ := v.idx
 
 def limbsOfE (x : E) : ℕ × ℕ × ℕ := limbsOf x
 
@@ -579,7 +582,7 @@ def copyDest (cx : ℕ) (taken self : ℕ → Bool) : List GItem → Option ℕ
   | _ => none
 
 /-- Infer the cells of one atom's values. -/
-def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array Exec.Atom) := do
+def atom (a : LeanVM.Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array Exec.Atom) := do
   match a with
   | .copy d x =>
     -- the destination left open, placed by its source unless an atom places it
@@ -675,7 +678,7 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
   | .keccak ins outs flags =>
     go p facts fun ft => match ft with
       | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) =>
-        if fl == flags && ins.length == 17 && outs.length == Core.keccakOutCount flags then
+        if fl == flags && ins.length == 17 && outs.length == LeanVM.Core.keccakOutCount flags then
           unify ((ins.map vi).zip (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1) ++
             (outs.map vi).zip (keccakOuts out outs.length))
         else return none
@@ -724,7 +727,7 @@ def meet (ends : List Pos) : WM (Option ℕ) := do
     | none => throw s!"no join for {ends}"
 
 /-- Bind the cells stored into `fp[q]` from offset `o`. -/
-def bindStores (facts : Array Exec.Atom) (q o : ℕ) (args : List Core.V) : WM Unit := do
+def bindStores (facts : Array Exec.Atom) (q o : ℕ) (args : List LeanVM.Core.V) : WM Unit := do
   for (a, i) in args.zipIdx do
     for ft in facts do
       match ft with
@@ -739,7 +742,7 @@ def mapErr {α : Type} (x : WM α) (f : String → String) : WM α := fun ctx st
 
 mutual
 /-- Walk a block; where it ends (`none` after a return). -/
-partial def block (ss : List Core.Stmt) (p : Pos) (facts : Array Exec.Atom) (top : Bool := false) :
+partial def block (ss : List LeanVM.Core.Stmt) (p : Pos) (facts : Array Exec.Atom) (top : Bool := false) :
     WM (Option Pos) := do
   let mut p := p
   let mut facts := facts
@@ -762,7 +765,7 @@ partial def block (ss : List Core.Stmt) (p : Pos) (facts : Array Exec.Atom) (top
     match s with
     | .atom a =>
       let st ← get
-      let known := (Core.Atom.vals a).map fun v => (v.idx, st.loc.get? v.idx, st.pend.get? v.idx)
+      let known := (LeanVM.Core.Atom.vals a).map fun v => (v.idx, st.loc.get? v.idx, st.pend.get? v.idx)
       let (p', f') ← mapErr (atom a p facts) fun e =>
         s!"{e}, the atom `{Interp.showAtom a}` (statement {idx}; cells {known})"
       if p' != p then loads := none
@@ -850,7 +853,7 @@ partial def block (ss : List Core.Stmt) (p : Pos) (facts : Array Exec.Atom) (top
 end
 
 /-- The cells of a function's values, by number, `0` for a value on no path. -/
-def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : Core.Fn) (main : Bool) :
+def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : LeanVM.Core.Fn) (main : Bool) :
     Except String (List ℕ × ℕ × Array (ℕ × Pos × ℕ × Option (ℕ × ℕ × ℕ)) × Array Exec.Atom ×
       Array (ℕ × ℕ) × Array (ℕ × List ℕ)) := do
   let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
@@ -998,7 +1001,7 @@ def factsOf (T : Tables) (f : CompiledFunction) (main : Bool) : GFacts := Id.run
   return ⟨T.pows, env, main, arms⟩
 
 /-- The callees of a core function, by index. -/
-partial def calleesOf : List Core.Stmt → List FnId
+partial def calleesOf : List LeanVM.Core.Stmt → List FnId
   | [] => []
   | s :: ss => (match s with
     | .call f _ _ => [f]
@@ -1010,7 +1013,7 @@ partial def calleesOf : List Core.Stmt → List FnId
 
 /-- The memory bounds a function's top-level calls need of their arguments, `(statement, value,
 offset, n)`: obligations its proof takes from the statements before the call. -/
-def knownOf (body : List Core.Stmt) (memOf : FnId → List (ℕ × ℕ × ℕ)) :
+def knownOf (body : List LeanVM.Core.Stmt) (memOf : FnId → List (ℕ × ℕ × ℕ)) :
     List (ℕ × ℕ × ℕ × ℕ) :=
   body.zipIdx.flatMap fun
     | (.call g args _, i) => (memOf g).filterMap fun (o, c, n) =>
@@ -1047,7 +1050,7 @@ def oqLoop1 (name : String) : Bool :=
     | _ => false
 
 /-- The loops a function's body calls at its top level (`callIf`). -/
-def loopsOf (body : List Core.Stmt) : List String :=
+def loopsOf (body : List LeanVM.Core.Stmt) : List String :=
   body.filterMap fun
     | .callIf _ g _ => if (fnName g).startsWith "__loop" then some (fnName g) else none
     | _ => none
@@ -1060,7 +1063,7 @@ loop (arguments 3 and 4) and `opening_first` (arguments 3 and 6); `level_queries
 `lqTag`), `n_last` its constant `g^(n_queries - 1)`, which it hands `opening_queries`; the window table
 `tabs` of `open_stacked` (argument 7, `tagTabs`) and of `level_positions` (argument 3), whose decodes and
 grinds read it. -/
-def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := Id.run do
+def semTab (P : List LeanVM.Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := Id.run do
   let mut m : Std.HashMap String (List (ℕ × List ℕ)) := {}
   m := m.insert "verify_sub" [(0, [6])]
   m := m.insert "__loop5_main" [(0, [7])]
@@ -1086,16 +1089,16 @@ def semTab (P : List Core.Fn) : Std.HashMap String (List (ℕ × List ℕ)) := I
 
 /-- The semantic tuples a function learns from a top-level call, `(statement after it, value)`:
 the table `exponent_tables` returns. -/
-def semsOf (body : List Core.Stmt) : List (ℕ × ℕ) :=
+def semsOf (body : List LeanVM.Core.Stmt) : List (ℕ × ℕ) :=
   body.zipIdx.filterMap fun
     | (.call g [] [q], i) => if fnName g == "exponent_tables" then some (i + 1, q.idx) else none
     | _ => none
 
 /-- The statement after the first top-level atom naming value `v` first, its definition (`0` for a
 parameter). -/
-def defAfter (body : List Core.Stmt) (v : ℕ) : ℕ :=
+def defAfter (body : List LeanVM.Core.Stmt) (v : ℕ) : ℕ :=
   (body.findIdx? fun
-    | .atom a => (Check.atomVals a).head? == some (Core.V.n v)
+    | .atom a => (Check.atomVals a).head? == some (LeanVM.Core.V.n v)
     | _ => false).map (· + 1) |>.getD 0
 
 /-- The obligations a function's top-level calls and dispatches carry: the callee's walk tuples
@@ -1107,7 +1110,7 @@ dispatch, arm `e`'s tuples on the arguments' values and the selector's, conditio
 after the earliest definition of a value in each argument's cell (`cell`, write-once), the cut no
 later than just after the last call before the dispatch (so the window before ends at that call's
 return, which the completeness walk joins). -/
-def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body : List Core.Stmt)
+def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body : List LeanVM.Core.Stmt)
     (cell : ℕ → ℕ := id) : Except String (List (ℕ × ℕ × List (ℕ × List ℕ))) := do
   -- the top-level constants of one limb: an argument that is one takes a conditional tag
   -- (`Check.impTag`), since the compiler sets it in the call's own setup
@@ -1172,7 +1175,7 @@ def callObligations (semMap : Std.HashMap String (List (ℕ × List ℕ))) (body
   return out.toList
 
 /-- A statement and the statements of its nested blocks (an inlined walk's `match`es sit in a branch). -/
-partial def flatStmt : Core.Stmt → List Core.Stmt
+partial def flatStmt : LeanVM.Core.Stmt → List LeanVM.Core.Stmt
   | s@(.ite _ z n) => s :: (z.flatMap flatStmt ++ n.flatMap flatStmt)
   | s@(.match_ _ arms) => s :: arms.flatMap (·.flatMap flatStmt)
   | s => [s]
@@ -1183,20 +1186,20 @@ pointer `w`, `(statement of its first such match, statement after `w`'s definiti
 (`Cut.knownIf`). A pointer only a nested statement defines, `w = L[w0·g^c]` (`opening_queries`'
 odd first query, under its branch on `odd_g`), is not defined where the cut is: its windows are
 bounds read twice through `w0`, `(w0, memTwice c i, arms)`. -/
-def winObligations (body : List Core.Stmt) :
+def winObligations (body : List LeanVM.Core.Stmt) :
     List (ℕ × ℕ × List (ℕ × ℕ × ℕ)) := Id.run do
   let flat := body.flatMap flatStmt
   let loads : Std.HashMap ℕ (ℕ × ℕ) := flat.foldl (fun m s => match s with
     | .atom (.load d w off) => if m.contains d.idx then m else m.insert d.idx (w.idx, off)
     | _ => m) {}
-  let defines (v : ℕ) : Core.Stmt → Bool
-    | .atom a => (Check.atomVals a).head? == some (Core.V.n v)
+  let defines (v : ℕ) : LeanVM.Core.Stmt → Bool
+    | .atom a => (Check.atomVals a).head? == some (LeanVM.Core.V.n v)
     | _ => false
   let nestedDef (v : ℕ) : Bool := !body.any (defines v) && flat.any (defines v)
   let mut out : Array (ℕ × ℕ × List (ℕ × ℕ × ℕ)) := #[]
   for (s, i) in body.zipIdx do
     for t in flatStmt s do
-      let sel : Option (Core.V × ℕ) := match t with
+      let sel : Option (LeanVM.Core.V × ℕ) := match t with
         | .match_ v arms => some (v, arms.length)
         | _ => none
       if let some (v, n) := sel then
@@ -1380,11 +1383,11 @@ def cutAtMark (segMap : Std.HashMap ℕ GSeg) (entry : ℕ)
 selectors and bounded call arguments, the arguments and guard of a call to a function with walk
 obligations (`walk`: `Check.neAt`, a conditional tag's constant), and the constants' cells and
 limbs. -/
-partial def laterNeeds (walk : FnId → Bool) (cellOf : Core.V → ℕ) :
-    List Core.Stmt → List ℕ × List (ℕ × ℕ × ℕ × ℕ)
+partial def laterNeeds (walk : FnId → Bool) (cellOf : LeanVM.Core.V → ℕ) :
+    List LeanVM.Core.Stmt → List ℕ × List (ℕ × ℕ × ℕ × ℕ)
   | [] => ([], [])
   | s :: ss =>
-    let preCells (g : FnId) (args : List Core.V) : List ℕ :=
+    let preCells (g : FnId) (args : List LeanVM.Core.V) : List ℕ :=
       (bounds (fnName g)).1.filterMap fun (o, _) => (args[o - 2]?).map cellOf
     let (a, b) := laterNeeds walk cellOf ss
     let (a', b') : List ℕ × List (ℕ × ℕ × ℕ × ℕ) := match s with
@@ -1405,7 +1408,7 @@ partial def laterNeeds (walk : FnId → Bool) (cellOf : Core.V → ℕ) :
 statement, memory bounds, bounds on memory read, semantic tuples it starts knowing)`, at the last
 statement a window can start at between the two, and, in a function longer than `maxWin` and a half (`coarse`:
 three times `maxWin`), wherever the next window would grow past it. -/
-def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) (locs : List ℕ)
+def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : LeanVM.Core.Fn) (locs : List ℕ)
     (marks : Array (ℕ × Pos × ℕ × Option (ℕ × ℕ × ℕ))) (spine : Array Exec.Atom)
     (uses : Array (ℕ × ℕ)) (segMap : Std.HashMap ℕ GSeg)
     (pre : List (ℕ × ℕ)) (walk : FnId → Bool)
@@ -1413,7 +1416,7 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
     (entered : Array (ℕ × List ℕ)) :
     Except String (List CutG) := do
   let locA := locs.toArray
-  let cellOf (v : Core.V) : ℕ := locA.getD v.idx 0
+  let cellOf (v : LeanVM.Core.V) : ℕ := locA.getD v.idx 0
   -- the first `SET` of each top-level constant's cell and limbs: a window ends after it
   let setAt := f.code.zipIdx.foldl (fun (m : Std.HashMap (ℕ × ℕ × ℕ × ℕ) ℕ) (ins, i) =>
     match ins with
@@ -1530,7 +1533,7 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
     -- the selectors bounded by booleanity before the cut, handed on as bounds
     let held := (selsHeld f.name).filterMap fun v =>
       (cf.body.findIdx? fun
-        | .atom a => (Check.atomVals a).head? == some (Core.V.n v)
+        | .atom a => (Check.atomVals a).head? == some (LeanVM.Core.V.n v)
         | _ => false).bind fun d => if d < idx then some (cellOf (.n v), 2) else none
     -- the bounds earlier top-level calls return (`bounds`' after), handed on as bounds
     let posts := (cf.body.take idx).flatMap fun
@@ -1556,7 +1559,7 @@ def offTop : OffsetInstruction → ℕ
   | .set o _ _ _ => o
   | .deref o1 _ o3 _ => max o1 o3
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl =>
-    max ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).foldl max 0) (out + Core.keccakOutCount fl - 1)
+    max ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).foldl max 0) (out + LeanVM.Core.keccakOutCount fl - 1)
 
 structure CertOut where
   name : String
@@ -1592,7 +1595,7 @@ def locChunk : ℕ := 2000
 `cell`: the memory bounds its calls need (`knownOf`), the exponent table after `exponent_tables`
 (`semsOf`), the walk tuples of its calls (`callObligations`), and in a walk function the windows
 it dispatches on (`winObligations`). -/
-def forcedOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (cf : Core.Fn) (cell : ℕ → ℕ) :
+def forcedOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (cf : LeanVM.Core.Fn) (cell : ℕ → ℕ) :
     Except String (List (ℕ × ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))) := do
   let none3 : List (ℕ × ℕ × ℕ) := []
   let noneS : List (ℕ × List ℕ) := []
@@ -1607,14 +1610,14 @@ def forcedOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (cf : Core.F
       (i, lo, none3, ws.map (fun (w, o, n) => (cell w, o, n)), noneS) else [])
 
 /-- The functions whose windows take obligations (`forcedOf`), by index. -/
-def oblFnsOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (P : List Core.Fn) : List ℕ :=
+def oblFnsOf (semMap : Std.HashMap String (List (ℕ × List ℕ))) (P : List LeanVM.Core.Fn) : List ℕ :=
   P.zipIdx.filterMap fun (cf, i) => match forcedOf semMap cf id with
     | .ok (_ :: _) => some (i + 1)
     | _ => none
 
 /-- The certificate of function `j`, its windows `coarse` or not (`planCuts`). -/
 def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
-    (semMap : Std.HashMap String (List (ℕ × List ℕ))) (j : ℕ) (cf : Core.Fn) : Except String (String × List ℕ × ℕ × List ℕ × Array GSeg ×
+    (semMap : Std.HashMap String (List (ℕ × List ℕ))) (j : ℕ) (cf : LeanVM.Core.Fn) : Except String (String × List ℕ × ℕ × List ℕ × Array GSeg ×
       (Array ℕ × Array ℕ × Array ℕ × Array (List (ℕ × ℕ × ℕ)) ×
         Array (List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))) × List (ℕ × List (ℕ × Sym) × ℕ) ×
       List (ℕ × ℕ × List ℕ)) := do
@@ -1746,7 +1749,7 @@ end GuestCert
 namespace GuestCert
 
 /-- Every atom of a block, in order, in every branch. -/
-partial def allAtoms : List Core.Stmt → List Core.Atom
+partial def allAtoms : List LeanVM.Core.Stmt → List LeanVM.Core.Atom
   | [] => []
   | s :: ss => (match s with
     | .atom a => [a]
@@ -1755,7 +1758,7 @@ partial def allAtoms : List Core.Stmt → List Core.Atom
     | _ => []) ++ allAtoms ss
 
 /-- A short signature of an atom: kind, cells of its values, immediate or offset. -/
-def atomSig (cell : Core.V → ℕ) : Core.Atom → String × List ℕ × String
+def atomSig (cell : LeanVM.Core.V → ℕ) : LeanVM.Core.Atom → String × List ℕ × String
   | .const d x => ("const", [cell d], toString (limbsOf x))
   | .add d a b => ("add", [cell d, cell a, cell b], "")
   | .mul d a b => ("mul", [cell d, cell a, cell b], "")
@@ -1767,12 +1770,12 @@ def atomSig (cell : Core.V → ℕ) : Core.Atom → String × List ℕ × String
   | .assertInK a b => ("inK", [cell a, cell b], "")
   | .keccak ins outs fl => ("keccak", (ins ++ outs).map cell, s!"{repr fl}")
   | .frameAddr p run => ("addr", (p :: run).map cell, "")
-  | .hint h => ("hint", (Core.Hint.vals h).map cell, "")
+  | .hint h => ("hint", (LeanVM.Core.Hint.vals h).map cell, "")
   | .touch t p => ("touch", [cell t, cell p], "")
 
 /-- The first occurrence of each value: its statement's signature. -/
-partial def firsts (cell : Core.V → ℕ) (m : Std.HashMap ℕ (String × List ℕ × String × Core.Stmt))
-    (ss : List Core.Stmt) : Std.HashMap ℕ (String × List ℕ × String × Core.Stmt) :=
+partial def firsts (cell : LeanVM.Core.V → ℕ) (m : Std.HashMap ℕ (String × List ℕ × String × LeanVM.Core.Stmt))
+    (ss : List LeanVM.Core.Stmt) : Std.HashMap ℕ (String × List ℕ × String × LeanVM.Core.Stmt) :=
   ss.foldl (fun m s =>
     let sig : String × List ℕ × String := match s with
       | .atom a => atomSig cell a
@@ -1785,7 +1788,7 @@ partial def firsts (cell : Core.V → ℕ) (m : Std.HashMap ℕ (String × List 
     let own := match s with
       | .ite c _ _ => [c]
       | .match_ x _ => [x]
-      | s => Core.Stmt.vals s
+      | s => LeanVM.Core.Stmt.vals s
     let m := own.foldl (fun m v => if m.contains v.idx then m else m.insert v.idx (sig.1, sig.2.1, sig.2.2, s)) m
     match s with
     | .ite _ z n => firsts cell (firsts cell m z) n
@@ -1840,10 +1843,10 @@ structure Ctx where
 
 /-- A loop helper's tail call's arguments (`B2C.tailArgs`): the `callIf` to itself before the closing
 `ret []`, no `ret` before it. -/
-def tailArgsOf (cf : Core.Fn) : List ℕ :=
+def tailArgsOf (cf : LeanVM.Core.Fn) : List ℕ :=
   match cf.body.reverse with
   | .ret [] :: .callIf _ g args :: rpre =>
-    if g == cf.id && Core.Stmt.noRetList rpre.reverse then args.map (·.idx) else []
+    if g == cf.id && LeanVM.Core.Stmt.noRetList rpre.reverse then args.map (·.idx) else []
   | _ => []
 
 /-- A value's cell in the frame, or the next frame's cell of the tail call's `k`-th argument
@@ -1854,17 +1857,17 @@ def cellOk (c : Ctx) (v : ℕ) : Bool :=
 
 /-- An atom the walk files (`B2C.fileB`): its cells in the frame, or a constant, sum, product, copy or
 `assert ==` of `cellOk` values. -/
-def filed (c : Ctx) (a : Core.Atom) : Bool :=
-  let inF (v : Core.V) : Bool := 2 ≤ c.cell v.idx && c.cell v.idx < c.fsz
-  (Core.Atom.vals a).all inF || (match a with
-    | .const .. | .add .. | .mul .. | .copy .. | .assertEq .. => (Core.Atom.vals a).all (cellOk c ·.idx)
+def filed (c : Ctx) (a : LeanVM.Core.Atom) : Bool :=
+  let inF (v : LeanVM.Core.V) : Bool := 2 ≤ c.cell v.idx && c.cell v.idx < c.fsz
+  (LeanVM.Core.Atom.vals a).all inF || (match a with
+    | .const .. | .add .. | .mul .. | .copy .. | .assertEq .. => (LeanVM.Core.Atom.vals a).all (cellOk c ·.idx)
     -- a load through a frame address no instruction writes, folded into one through the frame pointer's cell
     | .load d _ _ => inF d
     | .frameAddr _ run => run.all inF
     | _ => false)
 
 structure St where
-  book : Std.HashMap ℕ (List Core.Atom) := {}
+  book : Std.HashMap ℕ (List LeanVM.Core.Atom) := {}
   inK : Std.HashSet ℕ := {}
   know : Std.HashMap ℕ (ℕ × ℕ × ℕ) := {}
   occ : Std.HashSet ℕ := {}
@@ -1932,7 +1935,7 @@ def addKey (st : St) (k : String) (d : ℕ) (ins : List ℕ) (c : ℕ) : St :=
   let st := { st with vkeys := st.vkeys.insert d ((k, ins) :: (st.vkeys.getD d [])) }
   { st with keys := st.keys.insert k ((c, d, ins) :: st.keys.getD k []) }
 
-def factOf (cell : ℕ → ℕ) (st : St) : Core.Atom → St
+def factOf (cell : ℕ → ℕ) (st : St) : LeanVM.Core.Atom → St
   | .const d x =>
     let l := limbsOf x
     let st := { st with vconst := st.vconst.insert d.idx l }
@@ -1965,8 +1968,8 @@ def factOf (cell : ℕ → ℕ) (st : St) : Core.Atom → St
   | .frameAddr p _ => { st with inK := st.inK.insert (cell p.idx) }
   | _ => st
 
-def fileAtom (cell : ℕ → ℕ) (st : St) (a : Core.Atom) : St :=
-  let cs := ((Core.Atom.vals a).map (cell ·.idx)).eraseDups
+def fileAtom (cell : ℕ → ℕ) (st : St) (a : LeanVM.Core.Atom) : St :=
+  let cs := ((LeanVM.Core.Atom.vals a).map (cell ·.idx)).eraseDups
   { st with book := cs.foldl (fun b c => b.insert c (a :: b.getD c [])) st.book }
 
 def nameV (cell : ℕ → ℕ) (st : St) (v : ℕ) : St :=
@@ -1996,26 +1999,26 @@ def discharge (cell : ℕ → ℕ) (st : St) : St :=
     | n + 1 => let p' := p.filter fun (v, c) => !ok v c p; if p'.length == p.length then p' else go n p'
   { st with pend := go 1000 st.pend }
 
-def mayRet : Core.Stmt → Bool
+def mayRet : LeanVM.Core.Stmt → Bool
   | .ret _ => true
-  | .ite _ z n => Core.Stmt.noRetList z = false || Core.Stmt.noRetList n = false
-  | .match_ _ arms => arms.any (Core.Stmt.noRetList · = false)
+  | .ite _ z n => LeanVM.Core.Stmt.noRetList z = false || LeanVM.Core.Stmt.noRetList n = false
+  | .match_ _ arms => arms.any (LeanVM.Core.Stmt.noRetList · = false)
   | _ => false
 
 /-- The statements up to and including the first that may return. -/
-def run : List Core.Stmt → List Core.Stmt
+def run : List LeanVM.Core.Stmt → List LeanVM.Core.Stmt
   | [] => []
   | s :: ss => if mayRet s then [s] else s :: run ss
 
-def stmtNames : Core.Stmt → List Core.V
-  | .atom a => Core.Atom.vals a
+def stmtNames : LeanVM.Core.Stmt → List LeanVM.Core.V
+  | .atom a => LeanVM.Core.Atom.vals a
   | .call _ args rets | .dispatch _ _ args rets => args ++ rets
   | .callIf c _ args => c :: args
   | .ret vs => vs
   | .ite c _ _ => [c]
   | .match_ x _ => [x]
 
-def lookahead (c : Ctx) (st : St) (ss : List Core.Stmt) : St × List (ℕ × ℕ) :=
+def lookahead (c : Ctx) (st : St) (ss : List LeanVM.Core.Stmt) : St × List (ℕ × ℕ) :=
   let cell := c.cell
   let r := run ss
   let st := r.foldl (fun st s => match s with
@@ -2037,7 +2040,7 @@ def contentK (c : Ctx) (st : St) (o : ℕ) : Option (ℕ × ℕ × ℕ) :=
 def isOne (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (1, 0, 0)
 def isZero (c : Ctx) (st : St) (o : ℕ) : Bool := contentK c st o == some (0, 0, 0)
 
-def bookAt (st : St) (o : ℕ) : List Core.Atom := st.book.getD o []
+def bookAt (st : St) (o : ℕ) : List LeanVM.Core.Atom := st.book.getD o []
 
 /-- Cell `o` past the frame is a self cell of the next frame: it holds `fp·g^fsz`. -/
 def nextSelfE (c : Ctx) (st : St) (o : ℕ) : Bool :=
@@ -2281,7 +2284,7 @@ partial def toJoin (J : ℕ) (e : Pos × St) (n : ℕ := 6) : M (Pos × St) := d
   | _ => return (p, st)
 
 mutual
-partial def block (ss : List Core.Stmt) (p : Pos) (st : St) (top : Bool := false)
+partial def block (ss : List LeanVM.Core.Stmt) (p : Pos) (st : St) (top : Bool := false)
     (chainSel : Option ℕ := none) : M (Option (Pos × St)) := do
   let c ← read
   let (st0, pend) := lookahead c st ss
@@ -2353,7 +2356,7 @@ partial def block (ss : List Core.Stmt) (p : Pos) (st : St) (top : Bool := false
         entered := none
         -- a top-level `match` before another may be chained into it: its arms end in the next
         -- one's table jump
-        let nextSel : Option Core.V := if top then (match rest with
+        let nextSel : Option LeanVM.Core.V := if top then (match rest with
           | .match_ yv _ :: _ => some yv
           | _ => none) else none
         -- a separately counted match's arms each count from zero, and the path after it from the jump
@@ -2465,7 +2468,7 @@ partial def block (ss : List Core.Stmt) (p : Pos) (st : St) (top : Bool := false
 
 /-- `toEnd` for a `match`: the target cell registered from the table read before the items are
 passed. -/
-partial def toEndPeek (p : Pos) (st : St) (xv : Core.V) : M (Pos × St × Option GExit) := do
+partial def toEndPeek (p : Pos) (st : St) (xv : LeanVM.Core.V) : M (Pos × St × Option GExit) := do
   let c ← read
   let s0 ← getSeg p.1
   let mut st := st
@@ -2546,7 +2549,7 @@ structure PlumbD where
 /-- The completeness data of function `j`: the fixed cells, call sites, table jumps, temporaries
 and runs, as a `B2C.Plumb` literal; fails if the completeness walk does. -/
 def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ))
-    (expTable : Std.HashMap ℕ ℕ) (armedFns : List String) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
+    (expTable : Std.HashMap ℕ ℕ) (armedFns : List String) (j : ℕ) (cf : LeanVM.Core.Fn) (locs : List ℕ) (segs : Array GSeg)
     (fsz : ℕ) : Except String (String × List (ℕ × Cpl.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
       Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ) × PlumbD) := do
   let f := fns[j]!
@@ -2619,7 +2622,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
   let runs := (atoms.flatMap fun
     | .frameAddr _ run => run
     | _ => []).eraseDups
-  let vc (v : Core.V) : String := s!"({v.idx}, {cell v.idx})"
+  let vc (v : LeanVM.Core.V) : String := s!"({v.idx}, {cell v.idx})"
   let tcells : Std.HashSet ℕ := (tmps ++ runs).foldl (fun h v => h.insert (cell v.idx)) {}
   for (_, _, ts, _, _) in chains do
     for t in ts do
@@ -2635,17 +2638,17 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     for s in [0:body.size] do
       match chains.find? (·.1 == s), body[s]! with
       | some ch, .match_ x arms =>
-        if x != Core.V.n ch.2.1 || arms.length != ch.2.2.1.length then
+        if x != LeanVM.Core.V.n ch.2.1 || arms.length != ch.2.2.1.length then
           throw s!"{f.name}: chain at {s} not its match"
         if FA.contains (cell x.idx) then throw s!"{f.name}: selector {x.idx} at a chain target"
         for (a, t) in arms.zip ch.2.2.1 do
-          for v in LeanVM.Guest.Memory.Stmt.usesList a do
+          for v in LeanVM.Core.Memory.Stmt.usesList a do
             let c := cell v.idx
             if FA.contains c && (!ch.2.2.1.contains c || c == t) then
               throw s!"{f.name}: value {v.idx} of an arm of statement {s} at chain target {c}"
       | some _, _ => throw s!"{f.name}: chain at {s} not a match"
       | none, st =>
-        for v in LeanVM.Guest.Memory.Stmt.uses st do
+        for v in LeanVM.Core.Memory.Stmt.uses st do
           if FA.contains (cell v.idx) then
             throw s!"{f.name}: value {v.idx} of statement {s} at chain target {cell v.idx}"
   let pmax := out.best
@@ -2690,7 +2693,7 @@ module
 def preamble : String := "
 namespace LeanVM.Guest.Data
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 set_option maxRecDepth 100000
 
@@ -2765,12 +2768,27 @@ def framesFile (fsz : List ℕ) (jtSlots : ℕ) : String :=
   "/-- The jump table's slots, one `SET` of `__jump_tables` each (`B2C.jtSets`). -/\n" ++
   s!"abbrev jtSlots : ℕ := {jtSlots}\n" ++ tail
 
-/-- The digit tables of powers of `g`, the same for every program: `Pow.lean` imports them without the
-guest's data. -/
+/-- The digit tables of powers of `g`, the same for every program: `Core/Pow.lean` imports them without the
+guest's data (`LeanVM/Core/Data/GTab.lean`, beside the program-generic tree). -/
 def gtabFile : String :=
-  header "GTab" "The digit tables of powers of `g`, the same for every program." ++
-  "public import LeanVM.Guest.ExecCore\n" ++ preamble ++
-  s!"/-- `g^(d·16^w)` at row `w`, column `d`, as bits. -/
+  s!"/-
+  LeanVM.Core.Data.GTab
+
+  Generated by `lake exe guest-cert` (Proofs/lean_vm/cli/GuestCert.lean); do not edit.
+  The digit tables of powers of `g`, the same for every program.
+-/
+
+module
+
+public import Mathlib.Data.Nat.Notation
+
+namespace LeanVM.Core.Data
+
+set_option maxRecDepth 100000
+
+@[expose] public section
+
+/-- `g^(d·16^w)` at row `w`, column `d`, as bits. -/
 def gtab : List (List ℕ) := {gtabText}
 
 /-- `g^d` for `d < 1024`, its bits at bits `64 d`. -/
@@ -2778,7 +2796,10 @@ def gtabLo : ℕ := {gtabPackedText g}
 
 /-- `g^(1024·d)` for `d < 1024`, its bits at bits `64 d`. -/
 def gtabHi : ℕ := {gtabPackedText (g ^ 1024)}
-" ++ tail
+
+end
+end LeanVM.Core.Data
+"
 
 /-- The tables: the powers of `g` the guest names and the jump table. -/
 def powsFile (T : Tables) : String :=
@@ -2786,7 +2807,7 @@ def powsFile (T : Tables) : String :=
   let (top, subs) := powTop ps powCut 0
   let jt := trieLit ((T.jt.toList.mergeSort (·.1 ≤ ·.1)).map fun (s, e) => (s, toString e))
   header "Pows" "The powers of `g` the guest's constants name, and its jump table." ++
-  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Guest.Data.GTab\nmeta import LeanVM.Guest.DataLit\n" ++
+  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Core.Data.GTab\nmeta import LeanVM.Guest.DataLit\n" ++
   preamble ++
   String.join (subs.zipIdx.map fun (sub, i) =>
     s!"/-- Subtree {i} of `powTree`. -/\nnoncomputable def powT{i} : PowTree := data% {nodeLines (powTreeText sub)}\n\n") ++
@@ -2883,7 +2904,7 @@ def natLits (s : String) : String :=
       return if num.isEmpty then out else out ++ s!"(nat_lit {num})")
 
 def fnPreamble (key : String) : String :=
-  s!"\nnamespace {fnNs key}\n\nopen LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++ "@[expose] public section\n\n"
+  s!"\nnamespace {fnNs key}\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++ "@[expose] public section\n\n"
 
 def fnTail (key : String) : String := s!"\nend\nend {fnNs key}\n"
 
@@ -2906,12 +2927,12 @@ more than `groupVals` values of the window: `(lo, hi, ranges)`, arms `lo ≤ k <
 ranges of the window's cells they name (offsets in the window), each value the group names in a
 range or below the window (`ins`), the arms of a group naming at most `gv` values on average
 (`armGroup`). `[]` for any other window. -/
-def splitOf (maxG : ℕ) (cf : Core.Fn) (start stop lo : ℕ) (ins : List ℕ) (gv : ℕ := groupVals) :
+def splitOf (maxG : ℕ) (cf : LeanVM.Core.Fn) (start stop lo : ℕ) (ins : List ℕ) (gv : ℕ := groupVals) :
     List (ℕ × ℕ × List (ℕ × ℕ)) :=
-  let isAtom : Core.Stmt → Bool := fun | .atom _ => true | _ => false
+  let isAtom : LeanVM.Core.Stmt → Bool := fun | .atom _ => true | _ => false
   match (cf.body.drop start).take (stop - start) with
   | [.match_ _ (a0 :: as)] =>
-    let own (a : List Core.Stmt) : List ℕ := ((Check.stmtsVals a).map (·.idx)).filter (lo ≤ ·)
+    let own (a : List LeanVM.Core.Stmt) : List ℕ := ((Check.stmtsVals a).map (·.idx)).filter (lo ≤ ·)
     let vals := (as.map fun a => (own a).length).foldl (· + ·) 0
     let armGroup := armGroup maxG gv vals as.length
     if as.length ≤ bigArms || vals ≤ groupVals || !(a0 :: as).all (·.all isAtom) then []
@@ -3062,7 +3083,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.flatMap fun j => I[j]!.cellMods.map fun m => s!"public import {m}\n") ++ "\n" ++
       String.join (js.map fun j =>
         let k := I[j]!.key
-        s!"namespace {fnNs k}\n\nopen LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++
+        s!"namespace {fnNs k}\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++
           "@[expose] public section\n\n" ++ natLits (I[j]!.code ++ I[j]!.cert ++ I[j]!.b2c) ++ s!"\nend\nend {fnNs k}\n\n")
     [(packPath dir "Bundle", bundle)]
   -- the signatures, by hash
@@ -3084,12 +3105,12 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
         s!"public import {m}\n") ++ "\n" ++ dataOptions ++
       String.join (js.map fun j =>
         let k := I[j]!.key
-        s!"namespace {fnNs k}\n\n@[expose] public section\n\n" ++
+        s!"namespace {fnNs k}\n\nopen LeanVM.Core\n\n@[expose] public section\n\n" ++
         s!"/-- `{fns[j]!.name}`: index, entry, arguments, return words, entry environment, bounds, memory and\n" ++
         s!"semantic relations it assumes. -/\nnoncomputable def sig : Check.Sig :=\n  data% {sigText j}\nend\nend {fnNs k}\n\n"))
   let powFiles := (chunksOf powsPerFile (List.range nPow)).map fun (is, c) =>
     (powName (c / powsPerFile), checkedHeader (powName (c / powsPerFile)) "The kernel's checks of subtrees of the powers of `g`." ++
-      "public import LeanVM.Guest.Pow\npublic import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff ++
+      "public import LeanVM.Guest.PowTree\npublic import LeanVM.Guest.Data.Pows\n\n" ++ asyncOff ++
       "namespace LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
       String.join (is.map fun i =>
         s!"theorem powT{i}_ok : Data.powT{i}.OkW := Exec.PowTree.okW_of_okMB (by decide +kernel)\n\n") ++
@@ -3104,7 +3125,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "meta import LeanVM.Guest.KernelLit\nimport all LeanVM.Guest.Data.Functions\n" ++
       String.join ((js.map fun j => [bundleMod j, sigMod j, I[j]!.coreMod]).flatten.eraseDups.map
         fun m => s!"public import {m}\n") ++
-      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Core LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map fun j =>
         let k := I[j]!.key
         let C := s!"(Fn.«{k}».cert.withPows Data.powTree)"
@@ -3122,9 +3143,9 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "end\nend LeanVM.Guest.Checked\n")
   -- the powers of `g` alone, so that what reads them imports none of the functions' checks
   let powTree := ("PowTree", checkedHeader "PowTree" "Every power of `g` the guest names is one." ++
-    "public import LeanVM.Guest.Pow\npublic import LeanVM.Guest.Data.Pows\n" ++
+    "public import LeanVM.Guest.PowTree\npublic import LeanVM.Guest.Data.Pows\n" ++
     String.join (powFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
-    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Core LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
     "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   -- each function's `Plain`, in modules of `staticBlock` functions (`Checked/Static*`); the windows' static checks
@@ -3140,13 +3161,13 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       "public import LeanVM.Guest.CheckWinC\nmeta import LeanVM.Guest.KernelLit\n" ++
       String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
       String.join ((js.flatMap fun j => [I[j]!.coreMod, bundleMod j]).eraseDups.map fun n => s!"import {n}\n") ++
-      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+      "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Core LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
       String.join (js.map plainText) ++
       "end\nend LeanVM.Guest.Checked\n")
   let staticIndex := ("Static",
     checkedHeader "Static" "Every compiled function's windows' obligations, and the powers of `g`." ++
     String.join ((staticFiles ++ [powTree]).map fun (n, _) => s!"public import LeanVM.Guest.Checked.{n}\n") ++
-    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
+    "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check\n\n@[expose] public section\n\n" ++
     "/-- The functions whose windows take obligations (`Cut.known`, `Cut.knownIf`, `Cut.sems`): `main`,\n" ++
     "`verify_sub`, the windowed Merkle walk's (`opening_queries`, its loops, `walk_path`, `level_queries`,\n" ++
     "`open_stacked`) and the GKR layers' (`verify_bus_gkr`, its layer loop). -/\n" ++
@@ -3177,7 +3198,7 @@ def partText (p : List ℕ) : String := listText (p.map toString)
 
 /-- The most a path through `ss` passes of the separately counted arms `acs`, at opcode `k`
 (`B2C.costMaxW`). -/
-partial def armMaxW (acs : Array (ℕ × List (List ℕ))) (k : ℕ) : List Core.Stmt → ℕ
+partial def armMaxW (acs : Array (ℕ × List (List ℕ))) (k : ℕ) : List LeanVM.Core.Stmt → ℕ
   | [] => 0
   | .ite _ z n :: ss => max (armMaxW acs k z) (armMaxW acs k n) + armMaxW acs k ss
   | .match_ x arms :: ss =>
@@ -3199,7 +3220,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
   let rowText (r : Array (ℕ × List (List ℕ))) (j : ℕ) : String :=
     listText (r.toList.zipIdx.map fun ((x, _), k) => s!"({x}, cplArms{j}_{k})")
   header "Data.CplArms" "The per-arm instruction counts of the `match`es whose arms the completeness walk counts\n  separately." ++
-    "public import LeanVM.Guest.Code\nmeta import LeanVM.Guest.DataLit\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
+    "public import LeanVM.Core.Code\nmeta import LeanVM.Guest.DataLit\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
     "arms counted separately, arm `k` at most `costs[k]` instructions of each opcode (in `Opcode`'s\n" ++
     "order) from its segment to the join, the callees' apart. Every other `match` counts its arms by\n" ++
     "their maximum. Read by the verified emitter's completeness check (`Emit.CplK`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
@@ -3215,7 +3236,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
 /-- `Data/CplArms.lean`: by compiled function, its separately counted `match`es, the counts of
 each arm; the one function with such `match`es (`armFn`, `0` if none) and the most a path through
 its body passes of their arms, per opcode (`armMax`, `B2C.costMaxA_arm`). -/
-def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) : Except String String := do
+def armsFile (P : List LeanVM.Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) : Except String String := do
   let armed := (rows.zipIdx.filter (!·.1.isEmpty)).map (·.2)
   if armed.length > 1 then throw s!"more than one function counts arms separately: {armed}"
   let armFn := armed.headD 0
@@ -3250,7 +3271,7 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
         "public import LeanVM.Guest.B2C.ChainDefs\n" ++
         (if g == 0 then "public import LeanVM.Guest.KernelLit\n\n" else s!"public import LeanVM.Guest.B2C.Chained.K_{key j}_0\n\n") ++
         asyncOff ++
-        "namespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++
+        "namespace LeanVM.Guest.B2C.Chained\n\nopen LeanVM.Core\n\n@[expose] public section\n\n" ++
         (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" ++
           s!"/-- `{name}`: its chains' targets. -/\nkernel_lit chainF{j} : ℕ := chainF {j}\n\n" else "") ++
         String.join (ws.map fun w =>
@@ -3267,7 +3288,7 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
   let index := header "B2C.Chained" "Every compiled function passes the chained `match`es' check." ++
     "public import LeanVM.Guest.B2C.ChainDefs\npublic import Mathlib.Tactic.IntervalCases\n" ++
     String.join (files.toList.map fun (p, _) => s!"public import LeanVM.Guest.B2C.Chained.{(p.fileStem.getD "")}\n") ++
-    "\nnamespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++ oks ++
+    "\nnamespace LeanVM.Guest.B2C.Chained\n\nopen LeanVM.Core\n\n@[expose] public section\n\n" ++ oks ++
     s!"/-- The functions with chains are `{jsText}`, read off `Data.plumbs` in one pass (indexing it by `plumbOf`
 for each function is quadratic in the kernel). -/
 theorem chained_plumbs : Data.plumbs.zipIdx.all (fun p ↦ p.1.chains.isEmpty || {jsText}.contains p.2) = true := by
@@ -3301,7 +3322,7 @@ end CplK
 
 set_option maxHeartbeats 400000 in
 /-- The files. -/
-def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
+def files (P : LeanVM.Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
     (kOnly : Bool := false) : Except String (List (System.FilePath × String)) := do
   let fns := LeanVM.Cli.guestFunctions.toArray
   let T := tables LeanVM.Cli.guestFunctions
@@ -3317,7 +3338,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   let mut splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))) := {}
   let mut chainedFns : Array (ℕ × String × ℕ) := #[]
   -- each function's certificate and data, which depend on no other function's, in a task of its own
-  let job (cf : Core.Fn) (i : ℕ) : Except String _ := do
+  let job (cf : LeanVM.Core.Fn) (i : ℕ) : Except String _ := do
     -- the smaller windows, or the larger ones where the smaller fail, and for `main` and
     -- `verify_sub`, whose windows `Sound`'s obligations name
     let attempt (coarse : Bool) := do
@@ -3429,15 +3450,16 @@ noncomputable def certs : List Check.Cert :=
   let nPow := (powTop (T.pows.toArray.qsort (·.1 < ·.1)) powCut 0).2.length
   let checked := checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits
     (!kOnly)
-  let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
+  let kFiles := (([("Pows", powsFile T),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
-      [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked
+      [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++
+    [(coreDataDir / "GTab.lean", gtabFile)] ++ fnFiles.toList ++ checked
   if kOnly then return kFiles
   let armsText ← CplK.armsFile P armRows.toList
-  return ((([("Pows", powsFile T), ("GTab", gtabFile),
+  return ((([("Pows", powsFile T),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>
-    (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++
+    (dataDir / (n ++ ".lean"), t)) ++ [(coreDataDir / "GTab.lean", gtabFile)] ++ fnFiles.toList ++ checked ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key))
 
 /-! ## Packs by groups
@@ -3584,7 +3606,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
   let P ← match Expand.expandProgram Data.guest with
-    | .ok P => pure (P.map Core.Fn.renumber)
+    | .ok P => pure (P.map LeanVM.Core.Fn.renumber)
     | .error e => do IO.eprintln s!"expansion failed: {e}"; return 1
   -- `--windows [j]`: the soundness certificates only, each failing function (or function `j`'s
   -- windows, `(instructions, first statement)`), nothing written

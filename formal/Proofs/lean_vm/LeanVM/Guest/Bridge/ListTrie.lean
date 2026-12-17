@@ -23,6 +23,8 @@ entry `n` of `L` for `n < 2^d - 1`; `getF_buildT_none`: nothing past; `getF_buil
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
+
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF getF_eq)
 

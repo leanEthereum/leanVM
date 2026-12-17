@@ -11,7 +11,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.column_selector__L
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 import LeanVM.Guest.CoreMode.Fam.FamDefs
@@ -31,7 +31,7 @@ multiple of `2^(4 - w)` (`B1.Tables.cs_dvd`), `w` its width (`csW_sub`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)

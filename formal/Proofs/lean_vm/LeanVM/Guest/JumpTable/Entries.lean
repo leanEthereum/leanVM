@@ -23,7 +23,7 @@ the trie's target there (`Mode.slotOk`, `Mode.JumpTables`).
 
 namespace LeanVM.Guest.JumpTable
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

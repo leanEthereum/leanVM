@@ -11,8 +11,8 @@ public import LeanVM.Guest.Emit.EmitKH
 public import LeanVM.Guest.Emit.EmitK2
 public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Fresh
+public import LeanVM.Core.Memory.Alloc
 public import LeanVM.Guest.Emit.Cells
 import Mathlib.Util.CompileInductive
 
@@ -37,8 +37,8 @@ and gives `emitOkK2C` (`emitOkK2C_of_L`): the cells' trie is not built in the ch
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core.Memory
 
 @[expose] public section
 

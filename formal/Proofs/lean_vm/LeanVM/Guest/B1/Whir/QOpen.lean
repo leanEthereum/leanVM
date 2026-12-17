@@ -12,7 +12,7 @@ import LeanVM.Guest.B1.Opening.Level
 import LeanVM.Guest.B1.Opening.Marks
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.OpenDecode
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.NormNum
 
@@ -39,8 +39,8 @@ its position (`osOpenedAt`).
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

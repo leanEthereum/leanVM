@@ -23,7 +23,7 @@ checks that range over functions; a loop helper is named by `fn_idx%` (`Guest/Co
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
 
 @[expose] public section
 

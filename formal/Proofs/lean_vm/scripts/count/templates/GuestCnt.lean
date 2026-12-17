@@ -17,7 +17,7 @@ public import LeanVM.Guest.Frames
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics Core Memory
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics Core Memory
 
 @[expose] public section
 

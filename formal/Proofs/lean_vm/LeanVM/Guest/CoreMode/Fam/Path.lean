@@ -6,12 +6,12 @@
 
 module
 
-public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.CoreMode.Fam.PathDefs
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.Fam.Down
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
 
 /-!
 # Paths down branches
@@ -27,7 +27,7 @@ path.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -301,7 +301,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 public section
 

@@ -127,6 +127,7 @@ meta import LeanVM.Guest.DataLit
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section
@@ -159,6 +160,7 @@ public import LeanVM.Guest.Data.Plumb
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section
@@ -225,7 +227,7 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.Bridge.ProgAl
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -241,7 +243,7 @@ end LeanVM.Guest.Bridge.ProgAl
 
 namespace LeanVM.Guest.Bridge.ProgAl
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -262,7 +264,7 @@ end LeanVM.Guest.Bridge.ProgAl
         + ''.join(f'public import LeanVM.Guest.Bridge.ProgAl.{mod}\n' for mod in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.ProgAl
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

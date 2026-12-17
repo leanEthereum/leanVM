@@ -11,7 +11,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.shared_selector_tables
 import LeanVM.Guest.B1.Tables.Kids.Families
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -29,7 +29,7 @@ full nibbles (`loop9_relIn`) and its partial nibble `sel_partial_nibble__L{r}` a
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

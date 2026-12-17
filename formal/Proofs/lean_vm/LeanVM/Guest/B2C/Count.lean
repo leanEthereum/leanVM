@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Logic
+public import LeanVM.Core.Logic
 public import LeanVM.Guest.ExecCore
 import LeanVM.Semantics.Lemmas
 public import Mathlib.Algebra.Group.Pi.Basic
@@ -25,7 +25,7 @@ run from the initial to the final registers counts the trace that halts there
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ import LeanVM.Guest.B1.Tables.VtC.APreLoads
 import LeanVM.Guest.B1.Tables.FlatLift
 import LeanVM.Guest.B1.Tables.FlatLiftT
 import LeanVM.Guest.B1.Fwd.FlatIte
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
@@ -34,7 +34,7 @@ tail rounds return (`AHTail`), and the body holds on such a memory (`vt_bodyHon`
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr loopOut)

@@ -24,7 +24,7 @@ the route's generated certificates evaluate.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Semantics (DerefMode)
 
 @[expose] public section

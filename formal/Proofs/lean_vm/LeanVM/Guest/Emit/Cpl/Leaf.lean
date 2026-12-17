@@ -12,7 +12,7 @@ import LeanVM.Guest.Emit.Cpl.Call
 import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.Emit.Cpl.Atom
 import LeanVM.Parameters.Field
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # Statements without blocks
@@ -24,8 +24,8 @@ companion: `concl_leaf` turns its run, its names and its sites into `Concl`. `le
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Guest.B2C LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

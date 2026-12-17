@@ -13,13 +13,13 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Data.ValNames.verify_tables_loop0
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Tables.Perms
 public import LeanVM.Guest.CoreData
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Algebra.CharP.Two
@@ -47,7 +47,7 @@ in the guest's Horner form (`round4_eval`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -67,7 +67,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

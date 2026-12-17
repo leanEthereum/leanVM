@@ -29,7 +29,7 @@ each under a tag (`Ram.tagKey`):
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Ram LeanVM.Extraction.Fast
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Ram LeanVM.Extraction.Fast
 
 @[expose] public section
 

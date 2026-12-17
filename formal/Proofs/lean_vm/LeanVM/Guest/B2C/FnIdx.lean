@@ -15,7 +15,7 @@ import LeanVM.Guest.CheckSound
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 
 @[expose] public section
 

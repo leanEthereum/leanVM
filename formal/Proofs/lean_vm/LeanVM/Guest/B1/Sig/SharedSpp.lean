@@ -32,7 +32,7 @@ add up to the node's word (`wordN_add_wordN`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest
 
 @[expose] public section
 

@@ -21,8 +21,8 @@ and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimL
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

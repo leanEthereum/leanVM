@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import Common.KBits
 import Mathlib.Util.CompileInductive
 
@@ -51,7 +51,7 @@ Everything is structural recursion over lists and tries keyed by `ℕ`, evaluate
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

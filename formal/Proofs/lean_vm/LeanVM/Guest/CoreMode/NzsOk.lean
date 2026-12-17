@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Assemble
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec
 
 public section
 

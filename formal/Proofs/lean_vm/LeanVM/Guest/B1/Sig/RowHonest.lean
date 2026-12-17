@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Sig.ThRow
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ProverGuest
 public import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Verifier.Load
@@ -26,7 +26,7 @@ holds when its words do (`keccak_sat`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
 
@@ -51,8 +51,8 @@ theorem range_honest {x y t1 t2 k : Tm X} {a n : ℕ} (ha : a ≤ n)
     (hk : k.eval ρ = ofK (addressOfIndex n)) : Cmd.Sat rd ρ (.range x y t1 t2 k) := by
   refine ⟨?_, ?_, ?_⟩
   · rw [hx, ht1]; exact loadHolds_memWord h1
-  · rw [hk, hx, hy, ← LeanVM.Guest.Value.gen_pow_eq_ofK, ← LeanVM.Guest.Value.gen_pow_eq_ofK,
-    ← LeanVM.Guest.Value.gen_pow_eq_ofK, ← pow_add, Nat.add_sub_cancel' ha]
+  · rw [hk, hx, hy, ← LeanVM.Core.Value.gen_pow_eq_ofK, ← LeanVM.Core.Value.gen_pow_eq_ofK,
+    ← LeanVM.Core.Value.gen_pow_eq_ofK, ← pow_add, Nat.add_sub_cancel' ha]
   · rw [hy, ht2]; exact loadHolds_memWord h2
 
 /-- **A load of table entry `v`**: a table at `p` holding `d` at offset `v`, read at `p · g^v`. -/

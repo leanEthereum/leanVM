@@ -29,7 +29,7 @@ names (`f.c<k>`) do not collide with its.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 

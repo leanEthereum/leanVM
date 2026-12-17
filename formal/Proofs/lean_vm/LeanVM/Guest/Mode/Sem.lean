@@ -24,7 +24,7 @@ whatever word names it.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec (St Mem maxCells gpow_inj Mem.le_trans Mem.get_of_written)
 
 @[expose] public section

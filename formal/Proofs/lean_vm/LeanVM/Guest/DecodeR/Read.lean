@@ -24,7 +24,7 @@ these, applied in full, a list of them by recursion.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Located LeanVM.Guest.Fast
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Located LeanVM.Guest.Fast
 open LeanVM.Ram
 
 @[expose] public section

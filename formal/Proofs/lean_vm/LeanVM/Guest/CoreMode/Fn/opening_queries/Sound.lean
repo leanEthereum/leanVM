@@ -30,7 +30,7 @@ import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 

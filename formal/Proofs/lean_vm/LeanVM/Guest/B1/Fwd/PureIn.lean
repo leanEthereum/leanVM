@@ -7,11 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Common.Find
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

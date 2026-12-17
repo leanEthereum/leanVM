@@ -11,7 +11,7 @@ public import LeanVM.Guest.Emit.EmitK
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

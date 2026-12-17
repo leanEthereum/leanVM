@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.sp_layer
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 @[expose] public section
 

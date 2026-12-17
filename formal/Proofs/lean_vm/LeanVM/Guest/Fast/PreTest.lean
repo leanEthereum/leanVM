@@ -23,7 +23,7 @@ compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 @[expose] public section

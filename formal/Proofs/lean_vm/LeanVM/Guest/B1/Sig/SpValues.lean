@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SharedSph
 public import LeanVM.Guest.B1.Sig.SphincsRef
 import LeanVM.Guest.B1.Sig.Addr
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -28,9 +28,9 @@ four bytes big-endian, carries a number into the address (`adrNum_eq`), and is a
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

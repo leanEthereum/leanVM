@@ -28,8 +28,9 @@ run's the reference's own words at the buffer (`Ref.Ok.hintWords`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
-open LeanVM.Guest.Core hiding Hint
+open LeanVM.Core hiding Hint
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Prover.Exec
 

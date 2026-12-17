@@ -91,7 +91,7 @@ end LeanVM.Node
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
@@ -132,7 +132,7 @@ end LeanVM.Guest.End
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Check LeanVM.Node
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 

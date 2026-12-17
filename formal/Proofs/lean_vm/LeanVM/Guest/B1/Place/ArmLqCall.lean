@@ -11,7 +11,7 @@ import LeanVM.Guest.B1.Place.ArmSlow
 import LeanVM.Guest.B1.Whir.QRecs
 import LeanVM.Guest.B1.Whir.Sound
 import LeanVM.Guest.B1.Common.MemSize
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Place.ArmShape
 public import LeanVM.Guest.B1.Place.ArmMuteDef
 import LeanVM.Guest.Memory.GuestWf
@@ -34,7 +34,7 @@ tables argument is the arm's.
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)
 

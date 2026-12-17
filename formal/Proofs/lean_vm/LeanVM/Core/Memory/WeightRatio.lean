@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Core.Memory.SizeTotal
+public import LeanVM.Core.Memory.Size
+import Mathlib.Tactic.Linarith
 
 /-!
 # Weights within a ratio of the words
@@ -24,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
-variable {P : Core.Program} {fs ω : String → ℕ} {S : String → Prop} {rd : Reader} {p q : ℕ}
+variable {P : Core.Program} {fs ω : FnId → ℕ} {S : FnId → Prop} {rd : Reader} {p q : ℕ}
 
 mutual
 /-- **A valid tree's weight within the ratio of its words.** -/

@@ -32,7 +32,7 @@ write-once, it holds forever after.
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 
@@ -44,12 +44,12 @@ variable {κ : ℕ} (L : MemoryImage κ) (fp : K)
 `K` (`Atom.jump`), any other instruction `Holds`. -/
 def InsHolds (pc : ℕ) : OffsetInstruction → Prop
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds L fp
-  | .xor a b c => Guest.Holds L pc fp (.xor a b c)
-  | .mul a b c => Guest.Holds L pc fp (.mul a b c)
-  | .set o k0 k1 k2 => Guest.Holds L pc fp (.set o k0 k1 k2)
-  | .deref o1 o2 o3 m => Guest.Holds L pc fp (.deref o1 o2 o3 m)
+  | .xor a b c => Core.Holds L pc fp (.xor a b c)
+  | .mul a b c => Core.Holds L pc fp (.mul a b c)
+  | .set o k0 k1 k2 => Core.Holds L pc fp (.set o k0 k1 k2)
+  | .deref o1 o2 o3 m => Core.Holds L pc fp (.deref o1 o2 o3 m)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
-    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags)
+    Core.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags)
 
 /-- What offset `w` of a function at `entry` with code `code` checks when the run passes it. -/
 def OffHolds (entry : ℕ) (code : List OffsetInstruction) (w : ℕ) : Prop :=
@@ -65,7 +65,7 @@ section Lemmas
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
 theorem insHolds_of_nonJump {pc : ℕ} {ins : OffsetInstruction} (hj : ins.isJump = false)
-    (h : Guest.Holds L pc fp ins) : InsHolds L fp pc ins := by
+    (h : Core.Holds L pc fp ins) : InsHolds L fp pc ins := by
   cases ins with
   | jump => simp [OffsetInstruction.isJump] at hj
   | _ => exact h
@@ -154,8 +154,8 @@ theorem regs_next {od of t : ℕ} (hd : CellIs L fp od (.gp (entry + t))) (hf : 
 
 /-- **A call's return registers**: `DEREF fp[q]·g^0 ← pc` at pc `pc` and `DEREF fp[q]·g^1 ← fp`
 store `(g^(pc + 2), fp)` in the callee's frame, which returns there. -/
-theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0 h0 .pc))
-    (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) :
+theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Core.Holds L pc fp (.deref q 0 h0 .pc))
+    (hfp : Core.Holds L pc' fp (.deref q 1 h1 .fp)) :
     ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
       retRegs L (p.limb 0) = some ⟨addressOfIndex (pc + 2), fp⟩ := by
   obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hpc

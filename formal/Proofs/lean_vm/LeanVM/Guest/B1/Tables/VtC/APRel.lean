@@ -32,7 +32,7 @@ loading from `linP`, on a memory holding `linP` and an oracle agreeing with `vtW
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -103,9 +103,9 @@ theorem vsh_disp {C C' : CallRel} {rd : Reader} {σ : Val} {x : V} {fs : List Fn
   obtain ⟨j, hj, e, hc⟩ := h
   obtain rfl : m = j := by
     rw [hx, gen_pow_eq_ofK] at e
-    have := congrArg LeanVM.Guest.Memory.logG e
-    rwa [LeanVM.Guest.Memory.logG_spec (e := m) (by omega),
-      LeanVM.Guest.Memory.logG_spec (e := j) (by omega)] at this
+    have := congrArg LeanVM.Core.Memory.logG e
+    rwa [LeanVM.Core.Memory.logG_spec (e := m) (by omega),
+      LeanVM.Core.Memory.logG_spec (e := j) (by omega)] at this
   exact ⟨m, hm, by rw [hx, gen_pow_eq_ofK], hup hc⟩
 
 /-! ## Sizes -/
@@ -187,7 +187,7 @@ structure VtInP (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
 theorem vt_p {i : ℕ} (hi : i < 17) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
 theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := by
-  have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
+  have : V.n v ∈ (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
     rw [vt_allocs]; exact List.mem_map.mpr ⟨v, hv, rfl⟩
   obtain ⟨x, hx, e⟩ := List.mem_map.mp this
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
@@ -199,20 +199,20 @@ theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := b
     | hint hk =>
       cases hk with
       | alloc d n =>
-        simp only [LeanVM.Guest.Memory.Stmt.allocSz, Option.some.injEq] at hsx
+        simp only [LeanVM.Core.Memory.Stmt.allocSz, Option.some.injEq] at hsx
         subst hsx
         simp only at e
         subst e
         exact hg
       | allocDyn d n =>
-        simp only [LeanVM.Guest.Memory.Stmt.allocSz, Option.some.injEq] at hsx
+        simp only [LeanVM.Core.Memory.Stmt.allocSz, Option.some.injEq] at hsx
         subst hsx
         simp only at e
         subst e
         exact hg
-      | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
-    | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
-  | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
+      | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
+    | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
+  | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
 
 theorem vt_allocJ {j : ℕ} (hj : j < 129) : σv (.n (vtAllocVars.getD j 0)) = w (vtAllocVars.getD j 0) :=
   vt_alloc_varR (by rw [List.getD_eq_getElem _ _ (by rw [vtAllocVars_length]; exact hj)]; exact List.getElem_mem _)

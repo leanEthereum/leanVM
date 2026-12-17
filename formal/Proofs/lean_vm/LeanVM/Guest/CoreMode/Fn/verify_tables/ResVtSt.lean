@@ -20,7 +20,7 @@ import LeanVM.Guest.CoreMode.Fam.RefDefs
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1
 open LeanVM.Guest.B2C (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)

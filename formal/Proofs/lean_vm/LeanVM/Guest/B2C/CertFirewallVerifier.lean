@@ -6,7 +6,7 @@ import LeanVM.Guest.Emit.Win
 import LeanVM.Guest.CheckView
 import LeanVM.Guest.CheckWinC
 import LeanVM.Guest.B2C.Defs
-import LeanVM.Guest.Pow
+import LeanVM.Guest.PowTree
 import LeanVM.Guest.Bridge.Idx
 import LeanVM.Guest.Frames
 import LeanVM.Guest.Memory.Family
@@ -26,7 +26,7 @@ fails to build if their imports reach the verifier or `Value.Tower`. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
-  let forbidden := [`Spec.Verifier, `LeanVM.Guest.Value.Tower]
+  let forbidden := [`Spec.Verifier, `LeanVM.Core.Value.Tower]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the \

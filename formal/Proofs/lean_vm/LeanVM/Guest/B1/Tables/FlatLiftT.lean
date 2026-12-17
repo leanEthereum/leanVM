@@ -14,7 +14,7 @@ public import LeanVM.Guest.Memory.PlacedIn
 import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 
 /-!
 # A flat function's callees, placed
@@ -24,7 +24,7 @@ import LeanVM.Guest.Memory.Retemp
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)

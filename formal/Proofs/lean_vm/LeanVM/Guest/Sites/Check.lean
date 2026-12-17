@@ -35,7 +35,7 @@ the window of the last one, and searches the function's windows only when a row 
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

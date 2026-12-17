@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CheckSound
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 public import LeanVM.Guest.Local.Step
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
@@ -23,7 +23,7 @@ stores into its callee's frame (`words_eq`).
 
 namespace LeanVM.Guest.Local
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 public section
 

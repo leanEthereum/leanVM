@@ -31,7 +31,7 @@ What is assumed beyond the tracks' premises: `HintsAl` (each function's alignmen
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Mode (HintIn adviceHints_incr ctx_hints)
 open LeanVM.Guest.Bridge (FnAl ProgAl entOf alOf compiles destOk)
 open LeanVM.Guest.End (mainEntry)

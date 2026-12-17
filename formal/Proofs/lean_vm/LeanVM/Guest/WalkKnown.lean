@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.WalkKnownDefs
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.NormNum
@@ -40,8 +40,8 @@ The instances are in `WalkOqAll.lean` and `WalkLqAll.lean`.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.B1 LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
+open LeanVM.Guest.B1 LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

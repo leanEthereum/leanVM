@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Gkr.GlLayP
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 
@@ -37,8 +37,8 @@ the run `tN` of the step's last state, which it returns as its layout.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr ptr_add loopOut cellsList_length)
@@ -164,7 +164,7 @@ theorem gla_calls {p o : ℕ} (hp : p < 4) (ho : o < 2) (σ : Val) :
   rfl
 
 theorem gla_flat {p o : ℕ} (hp : p < 4) (ho : o < 2) :
-    (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all LeanVM.Guest.Core.Stmt.flat = true := by
+    (glLA1 p o ++ [glCallS p o] ++ glLA2 p o).all LeanVM.Core.Stmt.flat = true := by
   refine List.all_eq_true.mpr fun s hs ↦ ?_
   simp only [List.mem_append, List.mem_singleton] at hs
   rcases hs with (hs | rfl) | hs

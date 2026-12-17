@@ -19,6 +19,8 @@ Its opening's loop, its two plain rounds and its layers' two loops each have no 
 
 namespace LeanVM.Guest.Memory
 
+open LeanVM.Core LeanVM.Core.Memory
+
 @[expose] public section
 
 theorem vk_loop0_exactFree : ExactFreeG (fn_idx% «verify_keccak_loop0») :=

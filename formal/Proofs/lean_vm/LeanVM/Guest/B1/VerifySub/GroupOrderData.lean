@@ -13,7 +13,7 @@ public import LeanVM.Guest.ExpTables
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Core LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 
 @[expose] public section
 

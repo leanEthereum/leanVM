@@ -22,7 +22,7 @@ public import LeanVM.Guest.B1.Main.Loops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_pad
 import LeanVM.Guest.Data.ValNames.da_verify
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
@@ -36,7 +36,7 @@ import LeanVM.Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idxC baseC vw)
 
 @[expose] public section

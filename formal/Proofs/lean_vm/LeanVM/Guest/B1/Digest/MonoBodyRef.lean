@@ -24,7 +24,7 @@ groups' loop from `1` on `mid`, and the last claims (`child_claim_list_mono_last
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

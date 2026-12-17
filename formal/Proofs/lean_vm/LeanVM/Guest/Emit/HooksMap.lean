@@ -20,6 +20,8 @@ two companions decided in one walk (`Hooks.prod`) each read back their own (`Hoo
 
 namespace LeanVM.Guest.Emit
 
+open LeanVM.Core
+
 @[expose] public section
 
 variable {C₁ C₂ : Type}

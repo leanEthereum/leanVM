@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Exact.Free
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -26,7 +26,7 @@ sites, each exact on every path that holds, as a `bits` hint whose words are its
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Value
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (eOfNat kToNat gen)
 
 @[expose] public section

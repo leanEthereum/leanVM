@@ -22,6 +22,8 @@ certificate name. `fsAt j` reads it by compiled index, which is the core functio
 
 namespace LeanVM.Guest
 
+open LeanVM.Core
+
 
 @[expose] public section
 

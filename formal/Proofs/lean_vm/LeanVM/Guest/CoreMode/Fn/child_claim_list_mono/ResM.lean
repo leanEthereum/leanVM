@@ -24,7 +24,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Common.Find
 
 /-!
@@ -48,9 +48,9 @@ records and steps the counter; called by `child_claim_list_digest` past its empt
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
 open LeanVM.Guest.B1.Digest (mlNames monoRecAt RecOk claimCells)
 open LeanVM.Guest.Res (pathAtoms pathEnd onlyPath Taken)
 open LeanVM.Protocol.Verifier (gen)
@@ -203,10 +203,10 @@ theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIns
   by_contra hall
   simp only [ne_eq, not_or, not_not] at hall
   obtain ⟨h1, h2, h3⟩ := hall
-  have ha0 : a = 0 := (LeanVM.Guest.Value.gen_pow_eq_one_iff (by omega)).mp (h13.symm.trans h1)
-  have hb0 : b = 0 := (LeanVM.Guest.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.bigGroups] at hb; omega)).mp
+  have ha0 : a = 0 := (LeanVM.Core.Value.gen_pow_eq_one_iff (by omega)).mp (h13.symm.trans h1)
+  have hb0 : b = 0 := (LeanVM.Core.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.bigGroups] at hb; omega)).mp
     (h14.symm.trans h2)
-  have hc0 : c' = 0 := (LeanVM.Guest.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.claimGroup] at hc'; omega)).mp
+  have hc0 : c' = 0 := (LeanVM.Core.Value.gen_pow_eq_one_iff (by simp only [B1.Digest.claimGroup] at hc'; omega)).mp
     (h15.symm.trans h3)
   apply hne
   rw [hn, ha0, hb0, hc0]

@@ -27,6 +27,7 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
+/formal/Proofs/lean_vm/LeanVM/Core/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean

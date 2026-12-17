@@ -16,7 +16,7 @@ certificate's data (`Fn.«k».envC`, `funC`, in its frame walk's module) are wri
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

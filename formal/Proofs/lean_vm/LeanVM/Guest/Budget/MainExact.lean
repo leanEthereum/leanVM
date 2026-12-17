@@ -16,6 +16,8 @@ public import LeanVM.Guest.Budget.ClosedPE
 
 namespace LeanVM.Guest.Budget
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- **`main`'s families still open, every node exact**: `MainExactHyp`, with no hypothesis. -/

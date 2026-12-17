@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Core.Memory.Retemp
 public import LeanVM.Guest.Pops
 
 /-!
@@ -17,7 +17,7 @@ public import LeanVM.Guest.Pops
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 

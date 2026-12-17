@@ -9,7 +9,7 @@ import LeanVM.Guest.DecoderTables.GuestTables
 import LeanVM.Guest.Glob
 import LeanVM.Guest.Sites.Inventory
 
-open LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
 
 #eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"
 open Lean Meta in

@@ -39,7 +39,7 @@ leaf index (`sig.bytes` from `0`, 4 bytes), the randomizer, the chain values and
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Fields
+open LeanVM.Core LeanVM.Semantics HashSig HashSig.OverPermutation LeanXmss LeanXmss.Fields
 open LeanVM.Protocol.KeccakHash
 
 @[expose] public section

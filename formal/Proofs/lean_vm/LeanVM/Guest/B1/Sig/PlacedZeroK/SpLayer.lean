@@ -7,11 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Sig.PlacedZeroDefs
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

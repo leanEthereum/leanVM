@@ -22,7 +22,7 @@ by the `Checked` and `ProgAl` link equations, as `fnAlOk_of` does for the alignm
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

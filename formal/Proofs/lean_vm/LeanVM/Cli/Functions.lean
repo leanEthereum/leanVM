@@ -26,7 +26,7 @@ rejects.
 
 namespace LeanVM.Cli
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- The offset `i` of each address `g^i`, `i < 2^16`, by the address's word. -/
 def offsetOfAddress : Std.HashMap UInt64 Nat :=

@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsGlueCells
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -26,8 +26,8 @@ it is below `2^48` (`spg_lt48`): the key's last cell `edges[0] + y (edges[1] + x
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

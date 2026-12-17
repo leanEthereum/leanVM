@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.KeccakGkr.VkHead
 public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.KeccakGkr.PackLoop
@@ -33,7 +33,7 @@ On a valuation satisfying the equations of the body (`GoodS`, the honest valuati
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

@@ -257,7 +257,7 @@ def texts(P, k, header, guest, sig_imports, site):
     ws = snapshots(P.prog, k)
     # completeness and sharing ride the windows (`WinEqCS`); `main` is never windowed (`emitOkK2CLS`'s `false 0` below)
     assert k != 'main', 'win.py: main is windowed'
-    ns = 'namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k
+    ns = 'namespace LeanVM.Guest.Fn.«%s»\n\nopen LeanVM.Core\n\n@[expose] public section\n\n' % k
     end = 'end\nend LeanVM.Guest.Fn.«%s»\n' % k
     out = {}
     # the data: the sites by window, the states, the windows' outputs and table obligations

@@ -25,7 +25,7 @@ only by `child_claim_list_digest` (`monoCallers`, the callers' check `callersG`)
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (cellJ fsN)
 open LeanVM.Guest.B1.Digest (mlNames)
 

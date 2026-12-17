@@ -14,7 +14,7 @@ public import LeanVM.Guest.WalkWindows
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

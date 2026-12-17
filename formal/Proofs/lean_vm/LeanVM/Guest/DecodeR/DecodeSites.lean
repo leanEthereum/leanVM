@@ -5,7 +5,7 @@ public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.DecodeR.Bytes
 public import LeanVM.Protocol.OpenDecodeFast
@@ -21,7 +21,7 @@ public import LeanVM.Protocol.OpenDecodeFast
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Guest.B1
 
@@ -111,7 +111,7 @@ walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are 
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Located LeanVM.Node LeanVM.Protocol.Compile
 

@@ -7,10 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPlacedP
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.StmtsAppend
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Opening.QueriesPlaced5
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `opening_first` and `opening_queries`, placed with their pops
@@ -25,7 +25,7 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

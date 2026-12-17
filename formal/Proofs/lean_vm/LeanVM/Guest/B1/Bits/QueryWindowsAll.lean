@@ -20,6 +20,8 @@ public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- Every deployed specialization. -/

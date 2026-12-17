@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 
 /-!
 # Frame runs before a call or a read
@@ -22,7 +22,7 @@ each frame run cell at a call or a read on the path is on the path (`facDom_ret`
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (evsC)
 
 @[expose] public section

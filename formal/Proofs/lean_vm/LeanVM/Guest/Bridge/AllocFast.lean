@@ -38,7 +38,7 @@ out `curBody`'s count of the body's allocation atoms, which follows from `allocS
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

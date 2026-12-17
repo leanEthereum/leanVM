@@ -18,6 +18,8 @@ import Mathlib.Tactic.Positivity
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
+
 open LeanVM.Guest.Exec (Trie natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 

@@ -31,7 +31,7 @@ What it gives the heap facts (`CoreMode/Assemble.lean`, `CoreAt`), the frame's e
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF)
 

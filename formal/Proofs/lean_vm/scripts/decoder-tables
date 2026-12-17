@@ -136,7 +136,7 @@ proves them equal to `(glob.sig j).entry`, `(glob.sig j).nargs`, `(glob.sig j).n
 
 namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

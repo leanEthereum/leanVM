@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Main.MainGoalsF
 import LeanVM.Guest.Budget.BoundedR
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main`'s claim lists, with their pops
@@ -24,7 +24,7 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtDTB Returns)
 open LeanVM.Guest.B1.Digest (claimPop cl_valid_pops claimCells claimGroup bigsOf groupsOf)

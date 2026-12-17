@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # Layouts
@@ -25,7 +25,7 @@ its loads of them hold on every memory holding them.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

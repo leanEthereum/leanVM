@@ -21,7 +21,7 @@ public import LeanVM.Guest.CoreMode.GlueG
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

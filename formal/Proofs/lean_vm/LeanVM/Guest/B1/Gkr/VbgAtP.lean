@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -48,7 +48,7 @@ records their demands, `vbgRw`); it returns the leaves' buffer (`vbgLb`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1 (CompleteAtDTB retEvs)
 open LeanVM.Guest.B1.VerifySub (cellsList_length)

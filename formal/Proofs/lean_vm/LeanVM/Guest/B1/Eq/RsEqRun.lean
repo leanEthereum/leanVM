@@ -9,17 +9,17 @@ module
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.rs_eq_run
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.ToMathlib.List
 meta import LeanVM.KernelRfl
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Eq.RsRows
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.B1.Eq.MeaningP
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Bits.GPowerP
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
@@ -55,7 +55,7 @@ relation itself (`rel_iff`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

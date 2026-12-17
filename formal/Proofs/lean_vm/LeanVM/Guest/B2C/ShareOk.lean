@@ -24,7 +24,7 @@ temporaries, runs, call sites and table targets apart (`apart`, `Apart`); its li
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Main.MainHonestE
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.B1.VerifySub (vsTsAny vkBound)
 
@@ -42,7 +42,7 @@ end LeanVM.Guest.Budget
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 
 @[expose] public section
@@ -56,7 +56,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode)
 open LeanVM.Guest.B1.Main (xPlan sPlan MainPops pvH)

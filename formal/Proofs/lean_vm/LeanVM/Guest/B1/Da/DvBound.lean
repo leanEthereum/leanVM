@@ -22,6 +22,8 @@ total. `dvB`: `da_verify`'s frame, its buffers and `dvKB`.
 
 namespace LeanVM.Guest.B1.Da
 
+open LeanVM.Core
+
 open LeanVM.Guest.B1.Main (iterK)
 
 @[expose] public section

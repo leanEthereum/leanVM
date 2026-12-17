@@ -12,9 +12,9 @@ public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.ClaimHint
 public import LeanVM.Guest.B1.Sig.Addr
 public import Common.LeanSphincs.OverPermutation
-import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -36,8 +36,8 @@ step's constant at bytes `5` and `9` (`spl_addr_chain`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

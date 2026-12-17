@@ -23,7 +23,7 @@ it had (`cutF`), so the windows' runs are the pass's (`frameRunH_cut`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint)
 
 @[expose] public section
@@ -210,7 +210,7 @@ gives each window's `frameWin` (`chainFS_wins`), what `frameAcc_of_wins` takes.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Guest.Bridge (PCut slice sliceOk restL slice_rest lenTR lenTR_eq)
 
 @[expose] public section

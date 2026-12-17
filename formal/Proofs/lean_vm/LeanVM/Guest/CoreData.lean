@@ -32,7 +32,7 @@ noncomputable: it is a term for the kernel and the proofs, never compiled.
 
 namespace LeanVM.Guest
 
-open Core
+open LeanVM.Core Core
 
 @[expose] public section
 

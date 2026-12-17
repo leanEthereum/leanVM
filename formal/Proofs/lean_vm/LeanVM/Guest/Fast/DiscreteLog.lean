@@ -10,7 +10,7 @@ module
 public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Guest.B1.VerifySub.Proof
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 
 /-!
@@ -36,8 +36,8 @@ Plugged into the readers written over a logarithm:
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value LeanVM.Guest.B1 LeanVM.Guest.Located
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 
 @[expose] public section
 

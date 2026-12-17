@@ -10,11 +10,11 @@ module
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.ValNames.decode_query_windows__L
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Common.Atoms
-public import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Tower
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Positivity
@@ -32,7 +32,7 @@ import Mathlib.Tactic.Linarith
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -244,7 +244,7 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -20,8 +20,8 @@ public import LeanVM.Guest.OffsetWord
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
-open LeanVM.Guest.Check LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Guest.Check LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

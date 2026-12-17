@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Sig.SphincsRef
 
 namespace LeanVM.Guest.B1.Sig
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- The index windows' arms. -/

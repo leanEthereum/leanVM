@@ -305,7 +305,7 @@ class Packs:
                 '    (by rw [core%d, plumbEq%d]; exact Fn.«%s».emit_cplLS) %s\n\n' % (j, j, k, self.cells(k)[1]))
 
     def fn_text(self, k):
-        return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
+        return ('namespace LeanVM.Guest.Fn.«%s»\n\nopen LeanVM.Core\n\n@[expose] public section\n\n' % k + self.data_text(k) +
                 '/-- `%s`: its callees\' self cells, by name. -/\n' % k +
                 'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
                 self.share_text(k) + self.cpl_tail(k) + self.ok_text(k) + 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
@@ -410,7 +410,7 @@ class Packs:
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
-                    'open LeanVM.Guest.Check LeanVM.Guest.Checked LeanVM.Guest.Emit\n\n@[expose] public section\n\n' +
+                    'open LeanVM.Core LeanVM.Guest.Check LeanVM.Guest.Checked LeanVM.Guest.Emit\n\n@[expose] public section\n\n' +
                     body + 'end\nend LeanVM.Guest.Emit.Glue\n')
             out[os.path.join(GUEST, 'Emit', 'Glue', 'Fn%d.lean' % b)] = text
         out[os.path.join(GUEST, 'Emit', 'All.lean')] = self.all_text(on, onset, glue_mods)
@@ -462,7 +462,7 @@ class Packs:
                        'every compiled function, from the verified emitter\'s checks.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
-                '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
+                '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Core LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'
                 '/-- Function `j` passes the emitter\'s checks at some context and choices. -/\n'
                 'abbrev EmitAtSome (j : ℕ) : Prop := ∃ X A, EmitAt j X A\n\n' + eb +

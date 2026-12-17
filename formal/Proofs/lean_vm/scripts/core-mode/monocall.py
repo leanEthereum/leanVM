@@ -24,7 +24,7 @@ def render():
     t = [header(mod, 'The gap walk\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
     t.append('public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR\n\n'
-             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
+             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Res LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'monoCallers_0'
     for a, m in ranges[1:]: app = '(%s.append monoCallers_%d)' % (app, a)

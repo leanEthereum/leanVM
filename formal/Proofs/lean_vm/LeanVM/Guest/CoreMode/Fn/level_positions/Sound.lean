@@ -17,7 +17,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec
 
 public section
 

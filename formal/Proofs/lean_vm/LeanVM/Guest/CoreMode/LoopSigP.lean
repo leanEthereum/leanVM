@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.LoopSig
 import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.LoopLink
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # A loop helper's signature with pointer runs
@@ -29,7 +29,7 @@ consistent with a memory agreeing with it (`rdW_img`) and reads its written cell
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 open LeanVM.Prover.Exec (St Mem maxCells gpow_inj Mem.get_of_written Agree refMem refRd_img)
 open LeanVM.Guest.Mode (IdxVal RW HW PW PtrW MonoVal BaseVal LTF TermAt Names)
 

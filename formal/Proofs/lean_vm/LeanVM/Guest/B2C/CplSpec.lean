@@ -11,7 +11,7 @@ public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.Count
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 
 /-!
 # What the completeness check reads and gives
@@ -27,7 +27,7 @@ pointer cells. `KidsRun` is the callees' runs.
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

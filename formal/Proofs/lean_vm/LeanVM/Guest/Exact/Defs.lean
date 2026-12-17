@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Pops
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 public import Spec.Prover.Execute
 import Common.FieldLaws
 
@@ -30,9 +30,9 @@ every atom satisfying `p` is followed, in its block, by an atom `b`
 with `q a b`. `walk_partnered`: then every such atom on a path has its partner on the path.
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Prover.Exec (wordNat bitWord)
 
 @[expose] public section
@@ -122,29 +122,29 @@ def pinsInverse : Atom → Atom → Bool
   | _, _ => false
 
 end
-end LeanVM.Guest.Core
+end LeanVM.Core
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-- An event is exact: an atom's. -/
-def Ev.Exact (rd : Reader) (σ : Val) : Ev → Prop
+def _root_.LeanVM.Core.Memory.Ev.Exact (rd : Reader) (σ : Val) : Ev → Prop
   | .atom a => a.Exact rd σ
   | _ => True
 
 mutual
 /-- **An exact call tree**: every hint on every instance's path is exact. -/
-def Tree.Exact (P : Core.Program) (rd : Reader) : Tree → Prop
-  | t@(.node _ σ _ kids) => (∀ e ∈ t.events P, e.Exact rd σ) ∧ Tree.ExactKids P rd kids
+def _root_.LeanVM.Core.Memory.Tree.Exact (P : Core.Program) (rd : Reader) : Tree → Prop
+  | t@(.node _ σ _ kids) => (∀ e ∈ t.events P, e.Exact rd σ) ∧ LeanVM.Core.Memory.Tree.ExactKids P rd kids
   | .phantom .. => True
 
-/-- `Tree.Exact` of each callee. -/
-def Tree.ExactKids (P : Core.Program) (rd : Reader) : List Tree → Prop
+/-- `LeanVM.Core.Memory.Tree.Exact` of each callee. -/
+def _root_.LeanVM.Core.Memory.Tree.ExactKids (P : Core.Program) (rd : Reader) : List Tree → Prop
   | [] => True
-  | k :: ks => k.Exact P rd ∧ Tree.ExactKids P rd ks
+  | k :: ks => k.Exact P rd ∧ LeanVM.Core.Memory.Tree.ExactKids P rd ks
 end
 
 end
@@ -152,7 +152,7 @@ end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

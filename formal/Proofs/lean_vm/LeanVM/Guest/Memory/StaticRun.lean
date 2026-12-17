@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticVec
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Memory.StaticVec
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Cutting a checker's walk
@@ -29,7 +29,7 @@ Python (`checker.run_range`) for the literals.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -216,16 +216,16 @@ end Run
 instance search does not reach unaided. -/
 instance : DecidableEq (Env × BEnv) := inferInstance
 
-theorem Acc.add_assoc (a b c : Acc) : (a.add b).add c = a.add (b.add c) := by
+theorem _root_.LeanVM.Core.Memory.Acc.add_assoc (a b c : Acc) : (a.add b).add c = a.add (b.add c) := by
   simp [Acc.add, Aff.add, Nat.add_assoc]
 
-theorem Vec.add_assoc : ∀ a b c : Vec, (a.add b).add c = a.add (b.add c)
+theorem _root_.LeanVM.Core.Memory.Vec.add_assoc : ∀ a b c : Vec, (a.add b).add c = a.add (b.add c)
   | [], _, _ => rfl
   | _ :: _, [], _ => rfl
   | _ :: _, _ :: _, [] => rfl
-  | x :: a, y :: b, z :: c => by simp [Vec.add, Nat.add_assoc, Vec.add_assoc a b c]
+  | x :: a, y :: b, z :: c => by simp [Vec.add, Nat.add_assoc, LeanVM.Core.Memory.Vec.add_assoc a b c]
 
-theorem AccV.add_assoc (a b c : AccV) : (a.add b).add c = a.add (b.add c) := by
+theorem _root_.LeanVM.Core.Memory.AccV.add_assoc (a b c : AccV) : (a.add b).add c = a.add (b.add c) := by
   simp [AccV.add, AffV.add, Vec.add_assoc]
 
 section Scalar
@@ -326,30 +326,30 @@ theorem loopShape_of {fn : Fn} {endc : Option ℕ} (ht : (loopTail fn endc).isSo
   simp [loopShape, h, hn]
 
 /-- What a scalar certificate's check walks: the body, a loop helper's without its tail. -/
-def Cert.walk : Cert → Fn → List Stmt
+def _root_.LeanVM.Core.Memory.Cert.walk : Cert → Fn → List Stmt
   | .loop .., fn => loopBody fn
   | _, fn => fn.body
 
 /-- A scalar certificate's constants. -/
-def Cert.ks : Cert → List (V × ℕ)
+def _root_.LeanVM.Core.Memory.Cert.ks : Cert → List (V × ℕ)
   | .none => []
   | .stat _ _ ks => ks
   | .loop _ _ _ ks => ks
 
 /-- A scalar certificate's check of its walk's result `r` at the frame weight `w`. -/
-def Cert.final (w : ℕ) (r : Acc) : Cert → Bool
+def _root_.LeanVM.Core.Memory.Cert.final (w : ℕ) (r : Acc) : Cert → Bool
   | .none => true
   | .stat pre b _ => Aff.leB ⟨w + r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre)
   | .loop _ pre b _ => Aff.leB ⟨w + r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre) &&
       b.cs.all (·.1 ≠ 0) && pre.all (·.1 ≠ 0)
 
 /-- A loop helper's tail. -/
-def Cert.tail (fn : Fn) : Cert → Bool
+def _root_.LeanVM.Core.Memory.Cert.tail (fn : Fn) : Cert → Bool
   | .loop endc .. => (loopTail fn endc).isSome
   | _ => true
 
 /-- A scalar certificate's step: a loop helper's guarded (`guardRet`). -/
-noncomputable def Cert.guard {σ A : Type} (step : Stmt → σ → Option (A × Option σ)) : Cert → Stmt → σ → Option (A × Option σ)
+noncomputable def _root_.LeanVM.Core.Memory.Cert.guard {σ A : Type} (step : Stmt → σ → Option (A × Option σ)) : Cert → Stmt → σ → Option (A × Option σ)
   | .loop .. => guardRet step
   | _ => step
 
@@ -374,30 +374,30 @@ theorem chkFn_of_run {look : FnId → Cert} {wl : FnId → Option ℕ} {α : Boo
       rw [loopShape_of ht hn]; simp only; rw [hb]; exact hc
 
 /-- What a vector certificate's check walks. -/
-def CertV.walk : CertV → Fn → List Stmt
+def _root_.LeanVM.Core.Memory.CertV.walk : CertV → Fn → List Stmt
   | .loop .., fn => loopBody fn
   | _, fn => fn.body
 
 /-- A vector certificate's constants. -/
-def CertV.ks : CertV → List (V × ℕ)
+def _root_.LeanVM.Core.Memory.CertV.ks : CertV → List (V × ℕ)
   | .none => []
   | .stat _ _ ks => ks
   | .loop _ _ _ ks => ks
 
 /-- A vector certificate's check of its walk's result `r` at the frame weights `w`. -/
-def CertV.final (w : Vec) (r : AccV) : CertV → Bool
+def _root_.LeanVM.Core.Memory.CertV.final (w : Vec) (r : AccV) : CertV → Bool
   | .none => true
   | .stat pre b _ => AffV.leB ⟨w.add r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre)
   | .loop _ pre b _ => AffV.leB ⟨w.add r.1.c, r.1.cs⟩ b && r.2.all (· ∈ pre) &&
       b.cs.all (·.1 ≠ 0) && pre.all (·.1 ≠ 0)
 
 /-- A vector certificate's loop helper's tail. -/
-def CertV.tail (fn : Fn) : CertV → Bool
+def _root_.LeanVM.Core.Memory.CertV.tail (fn : Fn) : CertV → Bool
   | .loop endc .. => (loopTail fn endc).isSome
   | _ => true
 
 /-- A vector certificate's step: a loop helper's guarded (`guardRet`). -/
-noncomputable def CertV.guard {σ A : Type} (step : Stmt → σ → Option (A × Option σ)) : CertV → Stmt → σ → Option (A × Option σ)
+noncomputable def _root_.LeanVM.Core.Memory.CertV.guard {σ A : Type} (step : Stmt → σ → Option (A × Option σ)) : CertV → Stmt → σ → Option (A × Option σ)
   | .loop .. => guardRet step
   | _ => step
 

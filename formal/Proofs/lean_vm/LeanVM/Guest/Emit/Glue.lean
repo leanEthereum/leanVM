@@ -25,7 +25,7 @@ each function's `RunSound` from it under `EmitSound`; `Sound.lean` reads it with
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.Exec
 
 @[expose] public section
 

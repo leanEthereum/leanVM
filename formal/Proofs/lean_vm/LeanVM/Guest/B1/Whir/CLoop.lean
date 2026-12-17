@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Guest.B1.Whir.Loops
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.Flat
 import Mathlib.Algebra.CharP.Two
 
@@ -22,7 +22,7 @@ next arguments `x·g :: N :: rest`, holds of `1 :: g^n :: rest` (its entry behin
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

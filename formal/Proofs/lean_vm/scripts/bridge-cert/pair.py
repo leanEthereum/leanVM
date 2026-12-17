@@ -169,7 +169,7 @@ import all Spec.Data.AdviceHints
 
 namespace LeanVM.Guest.Bridge.PairChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -191,7 +191,7 @@ end LeanVM.Guest.Bridge.PairChk
         + ''.join(f'public import LeanVM.Guest.Bridge.PairChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.PairChk
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

@@ -24,7 +24,7 @@ import Mathlib.Data.Nat.Basic
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

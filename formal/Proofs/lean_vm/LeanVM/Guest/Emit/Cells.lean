@@ -23,7 +23,7 @@ chunks bound the size of the numbers a read shifts, and the cells of one chunk r
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

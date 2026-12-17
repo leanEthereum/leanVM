@@ -61,7 +61,7 @@ powers below `maxCells` by `EndExecYPtr` (`ptr_pow`, and `WitPtrRes` for those n
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (alignA alignA_of)
 open LeanVM.Prover.Exec
 
@@ -130,7 +130,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Prover.Exec
 
@@ -181,7 +181,7 @@ From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Securit
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Completeness
 open LeanVM.Guest.Bridge (alignA)

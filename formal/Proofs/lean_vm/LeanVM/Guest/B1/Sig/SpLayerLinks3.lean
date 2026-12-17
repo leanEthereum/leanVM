@@ -13,7 +13,7 @@ public import LeanVM.Guest.Pack.sp_layer.Core
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 public section
 

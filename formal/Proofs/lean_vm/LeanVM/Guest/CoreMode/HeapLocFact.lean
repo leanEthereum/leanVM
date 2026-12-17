@@ -25,7 +25,7 @@ from the `E` rows before it and the `A` rows live at its site: `eq_ok`, `rows_ok
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.CoreMode
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq_eq)
 

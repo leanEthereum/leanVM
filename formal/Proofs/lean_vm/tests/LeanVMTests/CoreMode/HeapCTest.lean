@@ -13,7 +13,7 @@ The parts, in order:
 
 namespace LeanVM.Guest.CoreMode.Test
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 /-!
 ## A callee's mode signature against its heap signature, rejected

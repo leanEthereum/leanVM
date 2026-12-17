@@ -16,7 +16,7 @@ runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Guest.End
 open LeanVM.Ram.Decoder
 open LeanVM.Ram.Lang (encodeValue)
 

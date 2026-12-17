@@ -9,18 +9,18 @@ module
 public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
-import LeanVM.Guest.Pow
+import LeanVM.Guest.PowTree
 import LeanVM.Parameters.MulN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.exponent_tables
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.Bridge.AlignRun
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
@@ -46,7 +46,7 @@ first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided 
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

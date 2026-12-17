@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Fs.SqueezePoint
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Tower
 
 /-!
 # `opening_message`
@@ -37,7 +37,7 @@ condition as its meaning (`omState`), by induction on `rem`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

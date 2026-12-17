@@ -8,7 +8,7 @@ module
 
 import LeanVM.Guest.EndComplete
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory
+public import LeanVM.Core.Memory
 
 /-!
 # The tree track on the honest tree
@@ -18,7 +18,7 @@ The honest memory's tree, its temporaries re-chosen, pops the same (`pops_retemp
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode KFactsAll CntRetemp)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)

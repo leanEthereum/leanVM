@@ -25,6 +25,8 @@ recursors and the instances of `+` and `*` on `ℕ` unfolded, the results beta-r
 
 namespace LeanVM.Guest.Bridge
 
+open LeanVM.Core
+
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

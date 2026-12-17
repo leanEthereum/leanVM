@@ -41,7 +41,7 @@ the block's statements' relation off its atoms'.
 
 namespace LeanVM.Guest.EmitFacts
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local
 
 @[expose] public section
@@ -58,24 +58,24 @@ section Effects
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc : ℕ}
 
-theorem wd_xor {a b c : ℕ} (h : Guest.Holds L pc fp (.xor a b c)) : wd L fp c = wd L fp a + wd L fp b := by
+theorem wd_xor {a b c : ℕ} (h : Core.Holds L pc fp (.xor a b c)) : wd L fp c = wd L fp a + wd L fp b := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := h
   rw [wd_of hA, wd_of hB, wd_of hC]
 
-theorem wd_mul {a b c : ℕ} (h : Guest.Holds L pc fp (.mul a b c)) : wd L fp c = wd L fp a * wd L fp b := by
+theorem wd_mul {a b c : ℕ} (h : Core.Holds L pc fp (.mul a b c)) : wd L fp c = wd L fp a * wd L fp b := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := h
   rw [wd_of hA, wd_of hB, wd_of hC]
 
-theorem wd_set {o k0 k1 k2 : ℕ} (h : Guest.Holds L pc fp (.set o k0 k1 k2)) :
+theorem wd_set {o k0 k1 k2 : ℕ} (h : Core.Holds L pc fp (.set o k0 k1 k2)) :
     wd L fp o = OffsetInstruction.immediateWord k0 k1 k2 :=
   wd_of h
 
 /-- A `SET` of a word's limbs. -/
 theorem wd_set_limbs {o : ℕ} {x : E}
-    (h : Guest.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1) (limbNat x 2))) : wd L fp o = x := by
+    (h : Core.Holds L pc fp (.set o (limbNat x 0) (limbNat x 1) (limbNat x 2))) : wd L fp o = x := by
   rw [wd_set h, ← eq_imm_of_limbs rfl rfl rfl]
 
-theorem load_deref {p off d : ℕ} (h : Guest.Holds L pc fp (.deref p off d .cell)) :
+theorem load_deref {p off d : ℕ} (h : Core.Holds L pc fp (.deref p off d .cell)) :
     Core.LoadHolds L.read (wd L fp p) off (wd L fp d) := by
   obtain ⟨vp, v3, hp, hpK, h3, hs⟩ := h
   rw [wd_of hp, wd_of h3]
@@ -303,7 +303,7 @@ where
   /-- A frame address: `fp[z] = fp[x]·fp[y]` with `fp[x] = fp·g^e1`, `fp[y] = g^e2`, the run at
   `fp·g^(e1+e2)`. -/
   addr_of {x y e1 e2 pc : ℕ} {p : Core.V} {run : List Core.V} (hx : CellIs L fp x (.fpg e1))
-      (hy : CellIs L fp y (.gp e2)) (hh : Guest.Holds L pc fp (.mul x y (cell p)))
+      (hy : CellIs L fp y (.gp e2)) (hh : Core.Holds L pc fp (.mul x y (cell p)))
       (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
       (Core.Atom.frameAddr p run).Holds L.read (valOf L fp cell) := by
     have hp : wd L fp (cell p) = ofK (fp * addressOfIndex (e1 + e2)) := by

@@ -28,6 +28,7 @@ import LeanVM.Guest.TrieExact
 
 namespace LeanVM.Guest.EmitFacts
 
+open LeanVM.Core hiding cellsOf
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.Emit
 

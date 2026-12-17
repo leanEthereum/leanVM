@@ -31,7 +31,7 @@ public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.VerifySub.Body
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 import LeanVM.Guest.B2C.CplSpec
@@ -63,9 +63,9 @@ The callers come from `Res.glCallers_all`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
 open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 

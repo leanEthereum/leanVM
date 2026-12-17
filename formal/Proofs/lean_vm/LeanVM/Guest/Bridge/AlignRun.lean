@@ -18,7 +18,7 @@ import Mathlib.Tactic.Conv
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 public section

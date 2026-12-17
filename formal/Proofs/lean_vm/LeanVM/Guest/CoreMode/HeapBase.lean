@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Core.Pow
+public import LeanVM.Guest.PowTree
 public import LeanVM.Core.Memory.Eval
 
 /-!

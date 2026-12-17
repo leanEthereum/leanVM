@@ -31,7 +31,7 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 
 theorem queryR_fst_lt (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E)
     (row : List K) (sibC : List ℕ) : (queryR d L pd fo query row sibC).1 < 2 ^ 64 :=
-  Guest.Value.kToNat_lt _
+  Core.Value.kToNat_lt _
 
 theorem queryR_path (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E)
     (row : List K) (sibC : List ℕ) : (queryR d L pd fo query row sibC).2.2.length = pd := by
@@ -355,7 +355,7 @@ theorem openingsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {cd depth P :
     have ih := openingsR_le h cap hdep hcd ws hws qs n (j + 1) (by omega)
     have p1 := cellPow_le (c := j) (k := 32) (by omega) (by omega)
     have w1 := h.word (qs.limb 0 * addressOfIndex j)
-    have hp := Guest.Value.kToNat_lt ((wordR d L (qs.limb 0 * addressOfIndex j)).limb 0)
+    have hp := Core.Value.kToNat_lt ((wordR d L (qs.limb 0 * addressOfIndex j)).limb 0)
     have e1 := osOpenedAt_le ws (fun w hw ↦ (hws w hw).1) hp
     have e2 := openingR_le h cap hdep hcd (osOpenedAt_spec ws hws hp)
     rw [Auto.LeanVM.Guest.DecodeR.openingsR.c0.price_eq]

@@ -14,8 +14,8 @@ import LeanVM.Guest.B1.Digest.ClaimChainPlaced
 import LeanVM.Guest.B1.Digest.ChainKids
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Da.AtBase
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -30,8 +30,8 @@ the loops (`MonoHon.loop0`, `loop1`) and the last claims (`MonoHon.lastM`) are t
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

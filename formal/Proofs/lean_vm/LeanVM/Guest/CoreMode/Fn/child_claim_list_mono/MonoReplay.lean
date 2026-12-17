@@ -19,7 +19,7 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.CoreMode.Fam.LoopTree
 import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.child_claim_list_mono
 
@@ -37,8 +37,8 @@ the conditions' atoms, `pathAtoms_evs`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj e_add_eq_zero_iff)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
 
@@ -187,7 +187,7 @@ theorem taken_ne {σ : Val} {p : List (V × Bool)} {x : V} (h : Taken σ p) (hx 
   (h _ hx).mpr rfl
 
 theorem pow_add_one_ne {a : ℕ} (ha : a < 2 ^ 32) : gen ^ a + 1 = 0 ↔ a = 0 := by
-  rw [e_add_eq_zero_iff, LeanVM.Guest.Value.gen_pow_eq_one_iff (by omega)]
+  rw [e_add_eq_zero_iff, LeanVM.Core.Value.gen_pow_eq_one_iff (by omega)]
 
 theorem one_add_pow {a : ℕ} (ha : a < 2 ^ 32) : 1 + gen ^ a = 0 ↔ a = 0 := by
   rw [add_comm]; exact pow_add_one_ne ha

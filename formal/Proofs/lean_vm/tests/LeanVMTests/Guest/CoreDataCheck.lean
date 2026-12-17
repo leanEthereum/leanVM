@@ -1,7 +1,7 @@
 import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Code
-import LeanVM.Guest.Renumber
+import LeanVM.Core.Code
+import LeanVM.Core.Renumber
 import LeanVM.Cli.Functions
 
 /-!
@@ -18,7 +18,7 @@ it; `Guest/CoreData.lean` checks access to it.
 
 namespace LeanVMTests.Guest.CoreData
 
-open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open Lean LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 /-- Reading a term back, its constants unfolded to their definitions. -/
 abbrev R := ReaderT Environment (Except String)
@@ -51,7 +51,7 @@ partial def list {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
   | (``List.nil, #[_]) => return []
   | (``List.cons, #[_, h, t]) => return (← f h) :: (← list f t)
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← list f a) ++ (← list f b)
-  | (``Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
+  | (``LeanVM.Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
   | _ => bad "a list" e
 
 def app (e : Expr) : R (Name × Array Expr) := do
@@ -187,22 +187,22 @@ expansion run once). -/
 
 mutual
 /-- The atoms of a statement, every branch and arm. -/
-def atomsOf : Core.Stmt → List Core.Atom
+def atomsOf : LeanVM.Core.Stmt → List LeanVM.Core.Atom
   | .atom a => [a]
   | .ite _ z n => atomsList z ++ atomsList n
   | .match_ _ arms => atomsArms arms
   | _ => []
-def atomsList : List Core.Stmt → List Core.Atom
+def atomsList : List LeanVM.Core.Stmt → List LeanVM.Core.Atom
   | [] => []
   | s :: ss => atomsOf s ++ atomsList ss
-def atomsArms : List (List Core.Stmt) → List Core.Atom
+def atomsArms : List (List LeanVM.Core.Stmt) → List LeanVM.Core.Atom
   | [] => []
   | a :: as => atomsList a ++ atomsArms as
 end
 
 /-- The `KECCAK` atoms of a core function, as the values they name in operand order (none if the
 atom is malformed) with the flags. -/
-def keccakAtoms (f : Core.Fn) : List (List Core.V × LeanVM.Semantics.KeccakFlags) :=
+def keccakAtoms (f : LeanVM.Core.Fn) : List (List LeanVM.Core.V × LeanVM.Semantics.KeccakFlags) :=
   (atomsList f.body).filterMap fun
     | .keccak ins outs fl =>
         some (if ins.length == 17 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
@@ -217,11 +217,11 @@ def keccakInstrs (c : CompiledFunction) : List ((Nat → List Nat) × LeanVM.Sem
     | _ => none
 
 /-- Whether a core function's `KECCAK` atoms are a compiled function's instructions. -/
-def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
+def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let as := keccakAtoms f
   let is := keccakInstrs c
   if as.length != is.length then return false
-  let mut off : Std.HashMap Core.V Nat := {}
+  let mut off : Std.HashMap LeanVM.Core.V Nat := {}
   for ((vs, ka), (cs, ki)) in as.zip is do
     if ka != ki || vs.isEmpty then return false
     let cs := cs (vs.length - 17)

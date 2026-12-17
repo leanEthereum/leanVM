@@ -22,7 +22,7 @@ exponent table at `g_squares` (argument `4`) is then the window table at `tabs`.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 

@@ -26,7 +26,7 @@ deferring program (`deferring_len`), and the same pushes (`honestPushes_len`, `p
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Guest
 
 public section
 

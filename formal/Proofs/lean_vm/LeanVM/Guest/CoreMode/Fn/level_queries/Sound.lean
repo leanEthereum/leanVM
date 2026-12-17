@@ -15,7 +15,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec
 open LeanVM.Guest.B1 (merkleCapName)
 open LeanVM.Guest.B1.Whir
 

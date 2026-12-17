@@ -28,7 +28,7 @@ public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.B1 (qFold)
 
 @[expose] public section

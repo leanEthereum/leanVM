@@ -15,14 +15,14 @@ import LeanVM.Guest.B1.Digest.Lists
 import LeanVM.Guest.B1.Common.MutePops
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.claim_list_digest
 import LeanVM.Guest.Data.ValNames.claim_list_chain
 import LeanVM.Guest.Data.ValNames.claim_list_tail
 import LeanVM.Guest.Data.ValNames.list_split
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 
@@ -40,7 +40,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Budget (NodeHonest)
 open LeanVM.Guest.B1 (flEvs)

@@ -17,7 +17,7 @@ import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import LeanVM.Guest.B1.Common.Vc
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.Ring
 import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 
@@ -40,7 +40,7 @@ round `j`'s state, the cursor `ptr bcur · g^(3j)` and round `j`'s claim (`zcRec
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr loopParams loopOut loopBody ptr_add loopRuns_completeAtLR)

@@ -12,7 +12,7 @@ import LeanVM.Guest.KernelVal
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

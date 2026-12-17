@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Bridge.AllocFast
 public import LeanVM.Guest.Bridge.PairDefs
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.Static
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 
 /-!
@@ -39,7 +39,7 @@ frame hint's call site once (`frSites`) instead of at every call statement; over
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

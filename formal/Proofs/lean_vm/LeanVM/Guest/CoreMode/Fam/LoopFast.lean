@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import LeanVM.Guest.ExecCore
 
 /-!
 # The loop facts, evaluated fast
@@ -20,7 +21,7 @@ prefix, so the kernel reverses a body twice per evaluation, and `endOfFn` evalua
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

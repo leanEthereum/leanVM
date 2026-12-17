@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.Frame
 import LeanVM.Guest.B2C.CplPath
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B2C.RunsFit
 import LeanVM.Guest.SoundFacts
@@ -29,7 +29,7 @@ given that the completeness check keeps a path's call sites apart (`SitesApart`)
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

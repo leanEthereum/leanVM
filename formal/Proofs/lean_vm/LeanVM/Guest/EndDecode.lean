@@ -47,7 +47,7 @@ end LeanVM.Node
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node LeanVM.Guest.B1
 
 @[expose] public section
 

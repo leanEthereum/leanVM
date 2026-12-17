@@ -34,7 +34,7 @@ check fail.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 
@@ -64,7 +64,7 @@ end LeanVM.Guest.B1.Digest
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

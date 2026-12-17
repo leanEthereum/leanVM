@@ -23,7 +23,7 @@ public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.VerifySub.Interface
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Semantics.Lemmas
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main` and `aggregate_claims`: meanings
@@ -61,7 +61,7 @@ run of `main`'s body whose public input cells hold the digest `D` gives `stateme
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 

@@ -46,7 +46,7 @@ The body ends in a `ret` (`retOk`), so its claim under any continuation is under
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.EmitFacts
 
 public section

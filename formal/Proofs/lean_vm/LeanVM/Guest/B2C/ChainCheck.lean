@@ -9,12 +9,12 @@ module
 
 public import LeanVM.Guest.B2C.CLoc
 public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Guest.B2C.KernelList
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Check LeanVM.Guest.Exec
 
 @[expose] public section

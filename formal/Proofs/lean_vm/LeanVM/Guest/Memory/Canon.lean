@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Memory.Retemp
+public import LeanVM.Core.Value.KeccakLayout
 
 /-!
 # Dead outputs
@@ -23,8 +23,8 @@ its placement, and stays valid on the same reader (`valid_canon`), because no at
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
-open LeanVM.Guest.Value.Keccak (SlotTail)
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Core.Value.Keccak (SlotTail)
 
 @[expose] public section
 
@@ -130,14 +130,14 @@ def canonVal (f : FnId) (σ : Val) : Val := fun v ↦ if v ∈ D f then canonE (
 
 mutual
 /-- **The canonical tree**: every instance's dead values canonical. -/
-def Tree.canon : Tree → Tree
-  | .node f σ bufs kids => .node f (canonVal D f σ) bufs (Tree.canonKids kids)
+def _root_.LeanVM.Core.Memory.Tree.canon : Tree → Tree
+  | .node f σ bufs kids => .node f (canonVal D f σ) bufs (LeanVM.Core.Memory.Tree.canonKids kids)
   | .phantom f σ => .phantom f σ
 
 /-- The canonical callees. -/
-def Tree.canonKids : List Tree → List Tree
+def _root_.LeanVM.Core.Memory.Tree.canonKids : List Tree → List Tree
   | [] => []
-  | k :: ks => k.canon :: Tree.canonKids ks
+  | k :: ks => k.canon :: LeanVM.Core.Memory.Tree.canonKids ks
 end
 
 variable {D}
@@ -172,18 +172,18 @@ def EvDead (D : List V) : Ev → Prop
   | .skip _ args => ∀ v ∈ D, v ∉ args
 
 /-- A path names no dead value but so. -/
-def Out.Dead (D : List V) : Out → Prop
+def _root_.LeanVM.Core.Memory.Out.Dead (D : List V) : Out → Prop
   | .fall es => ∀ e ∈ es, EvDead D e
   | .ret es vs => (∀ e ∈ es, EvDead D e) ∧ ∀ v ∈ D, v ∉ vs
   | .stuck => True
 
-theorem Out.dead_pre {D : List V} {es : List Ev} (h : ∀ e ∈ es, EvDead D e) :
+theorem _root_.LeanVM.Core.Memory.Out.dead_pre {D : List V} {es : List Ev} (h : ∀ e ∈ es, EvDead D e) :
     ∀ {o : Out}, o.Dead D → (o.pre es).Dead D
   | .fall _, h' => fun e he ↦ (List.mem_append.mp he).elim (h e) (h' e)
   | .ret _ _, ⟨h1, h2⟩ => ⟨fun e he ↦ (List.mem_append.mp he).elim (h e) (h1 e), h2⟩
   | .stuck, _ => trivial
 
-theorem Out.dead_seq {D : List V} {k : Out} (hk : k.Dead D) : ∀ {o : Out}, o.Dead D → (o.seq k).Dead D
+theorem _root_.LeanVM.Core.Memory.Out.dead_seq {D : List V} {k : Out} (hk : k.Dead D) : ∀ {o : Out}, o.Dead D → (o.seq k).Dead D
   | .fall _, h => Out.dead_pre h hk
   | .ret _ _, h => h
   | .stuck, _ => trivial

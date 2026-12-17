@@ -9,11 +9,11 @@ module
 
 import LeanVM.Guest.Memory.GuestMem
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 
 namespace LeanVM.Guest
 
-open Core Memory
+open LeanVM.Core Core Memory
 
 @[expose] public section
 

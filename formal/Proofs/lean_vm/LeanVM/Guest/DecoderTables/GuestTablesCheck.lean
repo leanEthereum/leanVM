@@ -20,7 +20,7 @@ so that no list of cells is evaluated.
 
 namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 open Lean Elab Tactic Meta in
 /-- Closes `a = b` by `Eq.refl a`, the definitional unfolding left to the kernel: the elaborator's

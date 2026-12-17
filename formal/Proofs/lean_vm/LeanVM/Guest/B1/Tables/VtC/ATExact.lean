@@ -34,7 +34,7 @@ kernel). `vtT_root_exact`: a valid `verify_tables` node at the honest valuation 
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol.Verifier (gen kToNat)
 open LeanVM.Guest.B1.Main (MemL)
@@ -42,7 +42,7 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 
 @[expose] public section
 
-attribute [local instance high] LeanVM.Guest.Core.instDecidableEqAtom
+attribute [local instance high] LeanVM.Core.instDecidableEqAtom
 
 /-! ## The own buffers' words -/
 
@@ -98,7 +98,7 @@ theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group
 
 /-- The allocations hold the oracle's words. -/
 theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
-    ∀ x ∈ vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
+    ∀ x ∈ vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
   intro x hx
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
   have hg := vt_goodS (rd := rd) (w := w) hl hs
@@ -108,18 +108,18 @@ theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.
     | hint hk =>
       cases hk with
       | alloc d n =>
-        simp only [LeanVM.Guest.Memory.Stmt.allocSz, Option.some.injEq] at hsx
+        simp only [LeanVM.Core.Memory.Stmt.allocSz, Option.some.injEq] at hsx
         subst hsx; exact hg
       | allocDyn d n =>
-        simp only [LeanVM.Guest.Memory.Stmt.allocSz, Option.some.injEq] at hsx
+        simp only [LeanVM.Core.Memory.Stmt.allocSz, Option.some.injEq] at hsx
         subst hsx; exact hg
-      | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
-    | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
-  | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
+      | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
+    | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
+  | _ => simp [LeanVM.Core.Memory.Stmt.allocSz] at hsx
 
 theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : ℕ}
     (hv : v ∈ vtAllocVars) : vtσ rd w args (.n v) = w v := by
-  have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
+  have : V.n v ∈ (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
     rw [vt_allocs]; exact List.mem_map.mpr ⟨v, hv, rfl⟩
   obtain ⟨x, hx, e⟩ := List.mem_map.mp this
   have := vt_alloc_valsT (rd := rd) (w := w) hl x hx

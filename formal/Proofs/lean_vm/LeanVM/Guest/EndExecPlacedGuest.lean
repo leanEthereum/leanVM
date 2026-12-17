@@ -42,11 +42,11 @@ the reference tree's canonical dead values, `Ref.Ok.dead`, the slot), and the fr
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (FnAl ProgAl entOf alOf alignA fnAl ctxOf extraOf)
 open LeanVM.Guest.B2C (idxOf entryOf fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.B1.Sig.PlacedZero (badList)
-open LeanVM.Guest.Value.Keccak (SlotTail)
+open LeanVM.Core.Value.Keccak (SlotTail)
 open LeanVM.Prover.Exec
 
 @[expose] public section

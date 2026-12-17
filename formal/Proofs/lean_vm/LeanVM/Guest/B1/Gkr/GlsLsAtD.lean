@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B1.Gkr.GlsLoopAtD
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Memory.Straight
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.gkr_layers__L
@@ -30,8 +30,8 @@ It loads nothing and keeps no run; its results and demands are its layers' (`GOu
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

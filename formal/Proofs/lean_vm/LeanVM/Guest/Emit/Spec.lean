@@ -47,7 +47,7 @@ Completeness and sharing are proved from the combined check `emitOkK2CLS` (`Emit
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 open LeanVM.Guest.Exec
 
 @[expose] public section

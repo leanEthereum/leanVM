@@ -26,7 +26,7 @@ import Clean.Circuit.Expression
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (alignA alignA_of ctxOf adviceOf fnAl)
 open LeanVM.Prover.Exec
 

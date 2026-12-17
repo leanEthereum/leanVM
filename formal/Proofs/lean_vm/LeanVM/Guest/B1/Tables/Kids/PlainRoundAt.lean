@@ -29,7 +29,7 @@ run lies at `fp + cert (.n 31)` (`PlainRoundOutAt`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
@@ -66,7 +66,7 @@ theorem completeAtFBT_of_runLeaf {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
     subst hn
     rw [hf, Option.some.injEq] at hf'
     subst hf'
-    rw [walk_straightBody σ hs, LeanVM.Guest.Memory.Out.ret.injEq] at hwk
+    rw [walk_straightBody σ hs, LeanVM.Core.Memory.Out.ret.injEq] at hwk
     obtain ⟨rfl, rfl⟩ := hwk
     obtain ⟨haddr, hld⟩ := hσ σ hp hr fun a ha => hes (.atom a) (List.mem_map_of_mem ha)
     obtain ⟨t, ht, -⟩ := relAtInWT_of_walk (R := RegionL (Lin fp)) (D := RegionL Lout) (Dk := fun _ => False)

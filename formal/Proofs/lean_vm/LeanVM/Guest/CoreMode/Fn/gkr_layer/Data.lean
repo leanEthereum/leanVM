@@ -13,11 +13,11 @@ import LeanVM.Guest.Data.Source
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.gkr_layer
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

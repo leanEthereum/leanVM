@@ -1397,7 +1397,7 @@ def main(check=False):
         chain = 'List.forall_mem_nil _'
         for q in reversed(oks):
             chain = 'List.forall_mem_cons.2 ⟨%s, %s⟩' % (q, chain)
-        ns = f'namespace LeanVM.Guest.ModePack.«{p}»\n\nopen LeanVM.Guest\n\npublic section\n\n'
+        ns = f'namespace LeanVM.Guest.ModePack.«{p}»\n\nopen LeanVM.Core LeanVM.Guest\n\npublic section\n\n'
         checks_ = ''.join(hons) + ''.join(decls)
         # a pack with its core data apart: its independent checks in windows past `SPLIT_W`, beside its `Core`'s
         cut = split_pack(decls_of(checks_), route_leaf) if os.path.join(GEN, p, 'Defs.lean') in files else None

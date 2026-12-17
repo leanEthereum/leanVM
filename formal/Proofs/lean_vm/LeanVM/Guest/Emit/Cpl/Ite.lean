@@ -11,7 +11,7 @@ public import LeanVM.Guest.Emit.Cpl.Step
 import LeanVM.Guest.Emit.Cpl.Call
 import LeanVM.Guest.Emit.Cpl.Atom
 import LeanVM.Parameters.Field
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # Branches
@@ -24,8 +24,8 @@ block ends with `SET ed (pc tJ)`, `JUMP one ed fp` to the join when the nonzero 
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Guest.B2C LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

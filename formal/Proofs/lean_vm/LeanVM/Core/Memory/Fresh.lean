@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Core.Memory.Eval
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Range-check temporaries
@@ -69,7 +70,7 @@ def atomUses : Atom → List V
   | .assertNe x inv p => [x, inv, p]
   | .rangeCheck x y _ _ k => [x, y, k]
   | .assertInK a b => [a, b]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => hintUses h
   | .touch _ p => [p]
@@ -130,7 +131,7 @@ def _root_.LeanVM.Core.Fn.Fresh (fn : Fn) : Prop :=
 def _root_.LeanVM.Core.Program.Fresh (P : Core.Program) : Prop := ∀ fn ∈ P, fn.Fresh
 
 /-- The temporaries of a function of the program. -/
-def _root_.LeanVM.Core.Program.temps (P : Core.Program) (f : String) : List V :=
+def _root_.LeanVM.Core.Program.temps (P : Core.Program) (f : FnId) : List V :=
   match P.find? f with
   | some fn => Stmt.tmpsList fn.body
   | none => []
@@ -204,8 +205,8 @@ theorem tmpsList_append : ∀ (ss ss' : List Stmt),
 theorem idxMask_append : ∀ (l l' : List V), idxMask (l ++ l') = idxMask l ||| idxMask l'
   | [], l' => by rw [List.nil_append, idxMask, Nat.zero_or]
   | v :: vs, l' => by
-      rw [List.cons_append, idxMask, idxMask, idxMask_append vs l', Nat.lor_assoc,
-        Nat.lor_comm (idxMask l'), ← Nat.lor_assoc]
+      rw [List.cons_append, idxMask, idxMask, idxMask_append vs l', Nat.or_assoc,
+        Nat.or_comm (idxMask l'), ← Nat.or_assoc]
 
 /-- A range of statements whose temporaries have the indices `ts`, its uses avoiding `all`. -/
 def RangeFresh (ss : List Stmt) (ts all : List ℕ) : Prop :=
@@ -247,7 +248,7 @@ section Walk
 variable {σ σ' : Val}
 
 theorem pick_congr {x : V} {args rets : List V} (hx : σ' x = σ x) :
-    ∀ (fs : List String) (j : ℕ), pick σ' x args rets j fs = pick σ x args rets j fs
+    ∀ (fs : List FnId) (j : ℕ), pick σ' x args rets j fs = pick σ x args rets j fs
   | [], _ => rfl
   | f :: fs, j => by
       unfold pick
@@ -323,7 +324,7 @@ theorem Out.within_seq {us ts ts' : List V} {k : Out} (hk : k.Within us ts') :
 
 theorem pick_within {x : V} {args rets : List V} {us : List V}
     (ha : ∀ v ∈ args ++ rets, v ∈ us) :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).Within us []
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).Within us []
   | [], _ => trivial
   | f :: fs, j => by
       unfold pick
@@ -349,8 +350,9 @@ theorem walk1_within : ∀ (s : Stmt), (walk1 σ s).Within (Stmt.uses s) (Stmt.t
             (List.sublist_append_left _ _) (walk_within z)
         · exact Out.within_mono (fun v hv => by simp [Stmt.uses, hv])
             (List.sublist_append_right _ _) (walk_within n)
-  | .match_ x arms => Out.within_mono (fun v hv => by simp [Stmt.uses, hv]) (by rw [Stmt.tmps])
-      (walkArms_within x arms 0)
+  | .match_ x arms =>
+    Out.within_mono (fun v hv => by simp [Stmt.uses, hv])
+      (by rw [Stmt.tmps]; exact List.Sublist.refl _) (walkArms_within x arms 0)
   | .call f args rets => ⟨fun e he v hv => by
       rw [List.mem_singleton] at he; subst he; simpa [Stmt.uses, Ev.uses] using hv, by simp [Ev.tmps]⟩
   | .callIf c f args => by

@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Discharge
+public import LeanVM.Core.Memory.Discharge
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 
@@ -28,7 +28,7 @@ and range checks by validity, its `frameAddr` runs by their certificate cells in
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -102,7 +102,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1 (LowDef)
 

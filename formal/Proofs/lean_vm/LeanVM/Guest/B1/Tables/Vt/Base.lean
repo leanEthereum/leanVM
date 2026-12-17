@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
 meta import Lean.Elab.Term
 public import LeanVM.Guest.Data.NameStrings
@@ -33,7 +33,7 @@ the honest valuation (`vtF_of_vsh`, `vtP_honest`).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 meta section
 

@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Whir.TableKeys
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.RateFree
 import VCVio.EvalDist.ProbabilityNotation
 
@@ -30,7 +30,7 @@ own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmKids`).
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section

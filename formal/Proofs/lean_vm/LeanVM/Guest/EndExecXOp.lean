@@ -11,7 +11,7 @@ public import LeanVM.Prover.ExecuteComplete
 import LeanVM.Prover.ExecuteCompleteKeccak
 import LeanVM.Prover.ExecuteLinked
 import LeanVM.Prover.ExecuteKeccak
-import LeanVM.Guest.Logic
+import LeanVM.Core.Logic
 import LeanVM.Semantics.Lemmas
 import Mathlib.Tactic.NormNum
 
@@ -25,7 +25,7 @@ reads, so it keeps the cells used within the image (`put_used`, `link_used`: wha
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
 open LeanVM.Prover.Exec
 
 @[expose] public section

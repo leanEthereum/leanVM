@@ -32,7 +32,7 @@ state, and with them unfolded a long body's walk recurses past the kernel's stac
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

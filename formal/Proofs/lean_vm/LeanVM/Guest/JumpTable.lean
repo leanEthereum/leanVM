@@ -9,7 +9,7 @@ module
 
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Logic
+public import LeanVM.Core.Logic
 public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
 import LeanVM.Guest.Mode.JumpTables
@@ -36,7 +36,7 @@ converse for completeness.
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 @[expose] public section
 
@@ -151,7 +151,7 @@ end LeanVM.Guest.End
 
 namespace LeanVM.Guest.JumpTable
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

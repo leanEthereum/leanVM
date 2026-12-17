@@ -33,8 +33,9 @@ past its buffers and its earlier callees (`Memory.kid_pos`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
-open LeanVM.Guest.Core hiding Hint
+open LeanVM.Core hiding Hint
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Core hiding Hint
 open LeanVM.Guest.Bridge hiding St
 open LeanVM.Guest.Check (getF)
 open LeanVM.Prover.Exec

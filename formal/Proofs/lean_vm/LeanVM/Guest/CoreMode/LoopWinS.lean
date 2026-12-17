@@ -22,6 +22,8 @@ the flattened chunks (`cw_of_slice`), so a window's statement, and the chain of 
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 open LeanVM.Guest.Bridge (PCut restL)
 
 @[expose] public section

@@ -30,7 +30,7 @@ import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Opening.QueriesAllW
 import LeanVM.Guest.B1.Place.LqProof
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 
@@ -47,8 +47,8 @@ import Std.Tactic.BVDecide.Normalize.Bool
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core.Value
 open LeanVM.Guest.CoreMode (oqC)
 open LeanVM.Protocol.Verifier (gen eOfNat)
 

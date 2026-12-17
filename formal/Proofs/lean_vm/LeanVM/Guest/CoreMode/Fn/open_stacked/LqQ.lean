@@ -47,7 +47,7 @@ records the level's positions decoded (`B1.Arm.arm_lq_recs`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.CoreMode.Own.open_stacked (arms)
 open LeanVM.Protocol.Verifier (gen)
 

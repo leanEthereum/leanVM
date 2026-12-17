@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 
 /-!
 # A function's core IR, as a template
@@ -24,7 +24,7 @@ every `P` that finds them (`Finds`); `Whir/DataSpec.lean` states them for the gu
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

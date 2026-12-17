@@ -9,9 +9,9 @@ module
 
 public import LeanVM.Guest.Exec
 public import LeanVM.Guest.Check
-public import LeanVM.Guest.CoreLoc
+public import LeanVM.Core.Loc
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Positivity
@@ -28,7 +28,7 @@ atom under the valuation (`atomOk_sound`).
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 
@@ -258,11 +258,11 @@ theorem mapM_read_keccakOuts {out n : ℕ} {ws : List E}
   rw [key _ _ h, keccakOuts, List.map_map]
   rfl
 
-/-- **A `KECCAK`'s relation** on the words of its cells, from the instruction's (`Guest.Holds`): its
+/-- **A `KECCAK`'s relation** on the words of its cells, from the instruction's (`Core.Holds`): its
 seventeen read cells' (`keccakIns` of its offsets) and its output run's (`keccakOuts`, as long as
 its flags say). -/
 theorem keccak_holds {pc m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : LeanVM.Semantics.KeccakFlags}
-    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) :
+    (h : Core.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) :
     Core.KeccakHolds f ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp))
       ((keccakOuts out (Core.keccakOutCount f)).map (wd L fp)) := by
   obtain ⟨cells, hr, input, hin, hw⟩ := h

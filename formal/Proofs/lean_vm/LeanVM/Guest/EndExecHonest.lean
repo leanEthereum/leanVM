@@ -25,7 +25,7 @@ admits under the deployed IV has acceptable children (`Child.acceptableChildren`
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Completeness
 open LeanVM.Prover.Exec

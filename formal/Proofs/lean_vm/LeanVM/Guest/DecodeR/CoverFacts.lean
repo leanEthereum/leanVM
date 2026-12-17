@@ -8,7 +8,7 @@ import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.B1.Main.Decode
 import LeanVM.Guest.B1.Bits.Tables
 import LeanVM.Guest.Located.ReplayUnfolds
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The coverage table holds small powers of `g`
@@ -22,7 +22,7 @@ with `k` below the memory's size (`cover_gpow_valid`): each slot has its writer 
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Main LeanVM.Guest.B1.Digest LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram
 open LeanVM.Protocol.Verifier
 

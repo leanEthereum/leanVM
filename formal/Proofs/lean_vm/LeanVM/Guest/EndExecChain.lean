@@ -7,7 +7,7 @@
 module
 
 import LeanVM.Guest.B2C.ArmsFresh
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 import LeanVM.Guest.B2C.Chain
@@ -24,7 +24,7 @@ import Clean.Circuit.Basic
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Bridge
 open LeanVM.Guest.B2C
 
 public section

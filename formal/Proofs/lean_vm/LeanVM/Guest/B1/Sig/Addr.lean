@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.WotsRef
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 public import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
@@ -33,8 +33,8 @@ guest's `adrs_words(0, v)`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -239,7 +239,7 @@ theorem adrsW_add {i j : ℕ} (hj : j < 256) : adrsW 0 j + adrsW i 0 = adrsW i j
   rw [adrsW_small hj (i := 0), adrsW_small hj (i := i), adrsW_small (i := i) (j := 0) (by norm_num)]
   ring
 
-open LeanVM.Guest.Ref LeanVM.Guest.Core in
+open LeanVM.Guest.Ref LeanVM.Core in
 /-- **A chain step's address cell** `ja[j]` plus the chain's word: the key pair's cell plus
 `adrsW i j`, for `i`, `j` below `256` (the step's and the chain's constants have disjoint bits). -/
 theorem chainStepAddr_eval {X : Type} {ρ : X → E} {kp : Tm X} {i j : ℕ} (hi : i < 256) (hj : j < 256) :

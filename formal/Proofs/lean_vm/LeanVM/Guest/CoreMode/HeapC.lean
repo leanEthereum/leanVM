@@ -10,10 +10,10 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.SelArm
+public import LeanVM.Core.Memory.SelArm
 import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Static
+public import LeanVM.Core.Memory.Fresh
 import Mathlib.Algebra.Order.Group.Nat
 
 /-!
@@ -67,7 +67,7 @@ Written for the kernel as `heapOk`: tries keyed by `ℕ`, states and cells hande
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq)
 open LeanVM.Guest.Check (getF setF)
 

@@ -24,7 +24,7 @@ replayed frame map (`framesR_replay`), so what `vsPiR` reads of child `c` is wha
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.Located LeanVM.Node LeanVM.Protocol.Compile LeanVM.Extraction
 open LeanVM.Extraction.Fast

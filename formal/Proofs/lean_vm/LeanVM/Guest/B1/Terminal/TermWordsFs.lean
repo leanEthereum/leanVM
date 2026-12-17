@@ -34,9 +34,9 @@ The hypotheses of `check_opening_terminal_completeAtBWE`, `rst_completeAtB` and 
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

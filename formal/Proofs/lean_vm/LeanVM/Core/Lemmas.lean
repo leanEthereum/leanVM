@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Core
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Lemmas about the core semantics
@@ -257,7 +259,7 @@ end
 
 /-- `Program.Rel` is a fixed point: a call holds exactly when the callee's body does, its own
 calls under `Program.Rel`. -/
-theorem rel_iff (P : Program) (f : String) (args rets : List E) :
+theorem rel_iff (P : Program) (f : FnId) (args rets : List E) :
     P.Rel rd f args rets ↔ ∃ fn, P.find? f = some fn ∧ fn.Sem (P.Rel rd) rd args rets := by
   constructor
   · rintro ⟨n, hn⟩
@@ -323,91 +325,20 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
       simp only [addressOfIndex, pow_zero, mul_one]
       exact (read_some_iff hκ64 L _ _).mpr ⟨⟨K - 1 - e, hc⟩, rfl, rfl⟩
 
-/-! ## `KECCAK`
+/-! ## `KECCAK` and `RANGE` -/
 
-A `KECCAK` atom writes one, two or all thirteen output cells (`Op::Keccak`'s `out_cells`, the
-`KeccakOutputCells` of `outs.length`):
+/-- A concatenation has no `ret` exactly when neither part has one. -/
+theorem noRetList_append : ∀ (A B : List Stmt),
+    Stmt.noRetList (A ++ B) = (Stmt.noRetList A && Stmt.noRetList B)
+  | [], _ => by simp [Stmt.noRetList]
+  | a :: A, B => by simp only [List.cons_append, Stmt.noRetList, noRetList_append A B, Bool.and_assoc]
 
-* `keccak_holds_full`, `keccak_holds_of`: the atom holds exactly when the read cells and some
-  thirteen cells `O` are in `KeccakCellsRelation … .all` (`O` is then Keccak-f's output cells) and
-  the written values are `O`'s first cells;
-* `keccak_holds_13`: with thirteen written cells, the atom's relation is `KeccakCellsRelation … .all`
-  of the read and written cells;
-* `keccak_holds_two`: with two written cells, the written values the output state's first cells.
--/
-
-section Keccak
-
-/-- One, two and thirteen are the written cells' counts. -/
-theorem exists_cellCount {n : Nat} (h : n = 1 ∨ n = 2 ∨ n = 13) :
-    ∃ oc : KeccakOutputCells, n = oc.cellCount := by
-  rcases h with rfl | rfl | rfl
-  exacts [⟨.one, rfl⟩, ⟨.two, rfl⟩, ⟨.all, rfl⟩]
-
-/-- The written cells' count names the `out_cells`. -/
-theorem cellCount_injective {oc oc' : KeccakOutputCells} (h : oc.cellCount = oc'.cellCount) :
-    oc = oc' := by
-  cases oc <;> cases oc' <;> first | rfl | simp [KeccakOutputCells.cellCount] at h
-
-/-- **A `KECCAK` atom gives the full output**: Keccak-f's thirteen output cells `O`, in
-`KeccakCellsRelation` with the read cells, whose first cells the written values are. -/
-theorem keccak_holds_full {ins outs : List V} {i o : Bool}
-    (h : (Atom.keccak ins outs i o).Holds rd σ) :
-    ins.length = 13 ∧ (∃ oc : KeccakOutputCells, outs.length = oc.cellCount) ∧
-      ∃ O : Fin 13 → E, KeccakCellsRelation (cells13 (ins.map σ)) i O o .all ∧
-        ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] = O c := by
-  obtain ⟨hi, oc, ho, hk⟩ := h
-  refine ⟨hi, ⟨oc, ho⟩, _, fun _ _ ↦ rfl, fun c hlt ↦ ?_⟩
-  have := hk c (by omega)
-  rwa [cells13, List.getD_eq_getElem _ _ (by simpa using hlt), List.getElem_map] at this
-
-/-- **A `KECCAK` atom holds** of read cells in `KeccakCellsRelation` with some thirteen cells `O`
-whose first cells the written values are, one, two or thirteen of them. -/
-theorem keccak_holds_of {ins outs : List V} {i o : Bool} {O : Fin 13 → E}
-    {oc : KeccakOutputCells} (hi : ins.length = 13) (ho : outs.length = oc.cellCount)
-    (hk : KeccakCellsRelation (cells13 (ins.map σ)) i O o .all)
-    (hw : ∀ (c : Fin 13) (hc : c.val < outs.length), σ outs[c.val] = O c) :
-    (Atom.keccak ins outs i o).Holds rd σ := by
-  refine ⟨hi, oc, ho, fun c hlt ↦ ?_⟩
-  rw [cells13, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map,
-    hw c (by omega), hk c (by simp [KeccakOutputCells.cellCount])]
-
-/-- **Thirteen written cells**: the atom's relation is `KeccakCellsRelation … .all` of the read
-and written cells. -/
-theorem keccak_holds_13 {ins outs : List V} {i o : Bool} (ho : outs.length = 13) :
-    (Atom.keccak ins outs i o).Holds rd σ ↔
-      ins.length = 13 ∧ outs.length = 13 ∧
-        KeccakCellsRelation (cells13 (ins.map σ)) i (cells13 (outs.map σ)) o .all := by
-  constructor
-  · intro h
-    obtain ⟨hi, -, O, hk, hw⟩ := keccak_holds_full h
-    have e : cells13 (outs.map σ) = O := by
-      funext c
-      rw [cells13, List.getD_eq_getElem _ _ (by simp [ho]), List.getElem_map]
-      exact hw c (by omega)
-    exact ⟨hi, ho, e ▸ hk⟩
-  · rintro ⟨hi, -, hk⟩
-    exact ⟨hi, .all, ho, hk⟩
-
-/-- **Two written cells**: the written values are the output state's first two cells. -/
-theorem keccak_holds_two {ins : List V} {v w : V} {i o : Bool} :
-    (Atom.keccak ins [v, w] i o).Holds rd σ ↔
-      ins.length = 13 ∧
-        σ v = cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o 0 ∧
-        σ w = cellsOfState (keccakF1600 (stateOfCells (cells13 (ins.map σ)) i)) o 1 := by
-  constructor
-  · intro h
-    obtain ⟨hi, -, O, hk, hw⟩ := keccak_holds_full h
-    exact ⟨hi, (hw 0 (by simp)).trans (hk 0 (by decide)),
-      (hw 1 (by simp)).trans (hk 1 (by decide))⟩
-  · rintro ⟨hi, hv, hw⟩
-    refine ⟨hi, .two, rfl, fun c hlt ↦ ?_⟩
-    have hlt' : c.val < 2 := by simpa [KeccakOutputCells.cellCount] using hlt
-    match c, hlt' with
-    | ⟨0, _⟩, _ => simpa [cells13] using hv
-    | ⟨1, _⟩, _ => simpa [cells13] using hw
-
-end Keccak
+/-- Blocks with no `ret`, concatenated, have no `ret`. -/
+theorem noRetList_flatten_range (n : ℕ) (f : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (f i) = true) :
+    Stmt.noRetList ((List.range n).map f).flatten = true := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ, List.map_append, List.flatten_append, Core.noRetList_append, ih]; simp [h]
 
 end
 end LeanVM.Core

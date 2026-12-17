@@ -21,7 +21,7 @@ relations by tag, and `Cert.withPows` a certificate's powers of `g`, without the
 
 namespace LeanVM.Guest
 
-open LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Check
 
 @[expose] public section
 
@@ -41,7 +41,7 @@ end LeanVM.Guest
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ pc repeats (never: they increase, a linear check); the frame cells' bound is
 
 namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
 open LeanVM.Parameters
 
 public section

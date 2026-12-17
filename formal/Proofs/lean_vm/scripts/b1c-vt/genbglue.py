@@ -147,7 +147,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 
 @[expose] public section

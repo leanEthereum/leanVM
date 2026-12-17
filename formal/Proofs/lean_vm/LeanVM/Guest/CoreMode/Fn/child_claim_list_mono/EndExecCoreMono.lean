@@ -35,12 +35,12 @@ each read of the family (`cmSub`) is a cell of the run `entries · g^(CLAIM_CELL
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC claimStride)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride cmLoops)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride mlShape)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec

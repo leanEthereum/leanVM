@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Fwd.Eval
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section

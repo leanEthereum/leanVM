@@ -12,7 +12,7 @@ module
 public import LeanVM.Core.Memory.Alloc
 public import LeanVM.Core.Memory.Tree
 public import LeanVM.Core.Memory.Placed
-public import LeanVM.Core.Code
+import LeanVM.Parameters.Generator
 
 /-!
 # The honest memory
@@ -21,14 +21,14 @@ B2's completeness direction runs the compiled guest on a memory built from an ho
 evaluation of its core IR (`Tree.Valid`, `Memory/Eval.lean`): a call tree with one valuation per
 call instance, which a derivation of `Program.Rel` is for a well-formed program
 (`Program.Rel.tree`, `Memory/Tree.lean`). This file builds that memory and states what the
-completeness proof consumes.
+checker's completeness consumes.
 
 **Inputs.** The evaluation `T` from `main`, valid on some reader `rd`; the frame sizes `fs`
-(the placement's); the header of each callee, `H I i` (`fp[0]`, `fp[1]`: the return pc and
+(the certificate's); the header of each callee, `H I i` (`fp[0]`, `fp[1]`: the return pc and
 the caller's frame, or the caller's own header for a tail call); and the cells of each frame,
-`C I` (offset, word): the placed cell of each value with its word (`valueCells`), and
+`C I` (offset, word): the certificate's cell of each value with its word, and
 whatever plumbing the compiled code writes (callee frame pointers, jump targets, a loop's next
-frame, `main`'s jump table).
+frame, `main`'s jump table, `tableCells`).
 
 **The memory** (`honest`): the bump allocator places `T` from word `0` (`Tree.insts`, `main`'s
 frame at `fp = g^0 = 1`, its header the public input), and the image holds every frame's header
@@ -62,7 +62,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 section Valid
 
-variable {P : Core.Program} {rd : Reader} {fs : String → ℕ} {lp : String → Bool}
+variable {P : Core.Program} {rd : Reader} {fs : FnId → ℕ} {lp : FnId → Bool}
   {H : Inst → ℕ → E × E}
 
 /-- An instance that runs is a valid tree; the others are phantoms. -/
@@ -117,7 +117,7 @@ theorem Tree.Valid.eqns_consistent {P : Core.Program} {κ : ℕ} (hκ : κ < 64)
 
 section Honest
 
-variable (P : Core.Program) (fs : String → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
+variable (P : Core.Program) (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
   (hdr : E × E) (T : Tree)
 
 /-- The placed call instances, `main` at word `0`. -/
@@ -147,7 +147,7 @@ structure Honest (rd : Reader) (args rets : List E) : Prop where
 and the tree placed from `main`'s frame at word `0` (`Tree.Placed`, the certificate `cert` placing
 the `frameAddr`s), so that every `HeapBuf` pointer is its instance's base and every `frameAddr`
 the address of its run (`HonestAt.nodeAt`). -/
-structure HonestAt (cert : String → V → ℕ) (rd : Reader) (args rets : List E) : Prop
+structure HonestAt (cert : FnId → V → ℕ) (rd : Reader) (args rets : List E) : Prop
     extends Honest P fs H C hdr T rd args rets where
   /-- The `HeapBuf`s are those of the paths. -/
   bufsOk : T.BufsOk P
@@ -178,12 +178,12 @@ theorem honest_within {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) (h0 : 0 <
   have := honest_owns hI (i := I.fp + I.t.fsz fs - 1) (Or.inl ⟨by omega, by omega⟩)
   omega
 
-theorem fsz_of_node {t : Tree} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem fsz_of_node {t : Tree} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : t = .node f σ bufs kids) : t.fsz fs = fs t.name := by
   subst ht; rfl
 
 /-- A running instance's frame is in the allocation. -/
-theorem honest_within_node {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val}
+theorem honest_within_node {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val}
     {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) (h0 : 0 < I.t.fsz fs) :
     I.fp + fs I.t.name ≤ T.total fs := by
   rw [← fsz_of_node (fs := fs) ht]; exact honest_within hI h0
@@ -290,8 +290,8 @@ theorem frameWrites_not_buf (hok : CellsOk fs C (honestInsts P fs H hdr T))
 
 /-- **A placed instance**: its `HeapBuf` pointers are its `bufBases`, its `frameAddr`s the
 addresses of their runs in its frame. -/
-theorem HonestAt.nodeAt {cert : String → V → ℕ} (h : HonestAt P fs H C hdr T cert rd args rets)
-    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+theorem HonestAt.nodeAt {cert : FnId → V → ℕ} (h : HonestAt P fs H C hdr T cert rd args rets)
+    {I : Inst} (hI : I ∈ honestInsts P fs H hdr T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     (allocDsts (I.t.events P)).map σ = I.bufBases.map (fun b => ofK (addressOfIndex b)) ∧
       ∀ q ∈ addrs (I.t.events P), σ q.1 = ofK (addressOfIndex (I.fp + cert f q.2)) :=

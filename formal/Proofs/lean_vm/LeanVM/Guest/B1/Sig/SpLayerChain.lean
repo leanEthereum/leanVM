@@ -22,8 +22,8 @@ and leanSPHINCS's `chain` from the digit reaches it (`sl_chain_end`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest LeanVM.Guest.Core
-open LeanVM.Guest.Ref LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core LeanVM.Guest
+open LeanVM.Guest.Ref LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

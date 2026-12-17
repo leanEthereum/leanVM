@@ -22,7 +22,7 @@ recursor (`pairAtomK`, `pairChk_of_K`).
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section

@@ -21,7 +21,7 @@ instructions emitted between two states, additive along growing states (`spanC_t
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 
 @[expose] public section

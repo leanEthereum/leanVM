@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Core.Memory.Tree
 public import LeanVM.Guest.Exact.Every
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Lemmas
 
 /-!
 # Relations whose valuations satisfy a predicate
@@ -27,25 +27,25 @@ every call of `f` it derives, so its trees satisfy `Q` at every node.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-! ## Definitions -/
 
 /-- A function's relation, `q` asked of its valuation. -/
-def _root_.LeanVM.Guest.Core.Fn.SemQ (C : CallRel) (rd : Reader) (q : Val → Prop) (f : Fn)
+def _root_.LeanVM.Core.Fn.SemQ (C : CallRel) (rd : Reader) (q : Val → Prop) (f : Fn)
     (args rets : List E) : Prop :=
   ∃ σ : Val, f.params.map σ = args ∧ Stmt.HoldsList C rd σ f.body False (fun rs => rs = rets) ∧ q σ
 
 /-- The call relation of depth `n`, `Q f σ` asked of every call of `f` at the valuation `σ`. -/
-def _root_.LeanVM.Guest.Core.Program.relNQ (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop) :
+def _root_.LeanVM.Core.Program.relNQ (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop) :
     ℕ → CallRel
   | 0 => fun _ _ _ => False
   | n + 1 => fun f args rets => ∃ fn, P.find? f = some fn ∧ fn.SemQ (P.relNQ rd Q n) rd (Q f) args rets
 
 /-- **A program's call relation with `Q` at every call**: every finite depth. -/
-def _root_.LeanVM.Guest.Core.Program.RelQ (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop) :
+def _root_.LeanVM.Core.Program.RelQ (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop) :
     CallRel :=
   fun f args rets => ∃ n, P.relNQ rd Q n f args rets
 
@@ -220,7 +220,7 @@ theorem relNQ_tree (hP : P.Wf) : ∀ (n : ℕ) (f : FnId) (args rets : List E),
 
 /-- **A derivation of `Program.RelQ` is a valid tree satisfying `Q` at every node**, of a
 well-formed program: `Program.Rel.tree` with `Tree.Every Q`. -/
-theorem _root_.LeanVM.Guest.Core.Program.RelQ.tree (hP : P.Wf) {f : FnId} {args rets : List E}
+theorem _root_.LeanVM.Core.Program.RelQ.tree (hP : P.Wf) {f : FnId} {args rets : List E}
     (h : P.RelQ rd Q f args rets) :
     ∃ t : Tree, t.name = f ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧ t.Every Q :=
   let ⟨n, hn⟩ := h

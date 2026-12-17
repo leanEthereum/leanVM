@@ -11,6 +11,8 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem candB_0_0 : candB 0 0 = true := by decide +kernel

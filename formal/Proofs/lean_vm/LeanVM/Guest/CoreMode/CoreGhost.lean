@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.ListK
 import LeanVM.Guest.Bridge.JumpCellsSound
@@ -25,7 +25,7 @@ cells) are to be shown at the new valuation.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf stmtsSub stmtsArms Zip zok_stmts mem_stmtsOf sub_stmtsOf)
 
 public section

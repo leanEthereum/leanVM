@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesPath
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -37,7 +37,7 @@ On a memory image, of a walk `oqWalkT` holding in a frame `σ`, the run's addres
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

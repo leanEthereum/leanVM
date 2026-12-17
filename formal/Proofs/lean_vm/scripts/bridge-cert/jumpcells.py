@@ -64,7 +64,7 @@ def gen():
 
 namespace LeanVM.Guest.Bridge.JumpCells
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 
@@ -85,7 +85,7 @@ end LeanVM.Guest.Bridge.JumpCells
         + ''.join(f'public import LeanVM.Guest.Bridge.JumpCells.{m}\n' for m in sorted(links)) + f'''
 namespace LeanVM.Guest.Bridge.JumpCells
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 public section
 

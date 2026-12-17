@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
 import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Budget.Kids
 import LeanVM.Guest.B1.Terminal.KidsDepBT
 
@@ -32,7 +32,7 @@ the same returning words only (`Returns R`), the buffers its own layout.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

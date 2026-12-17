@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Digest.ChildAnyHash
 public import LeanVM.Guest.B1.Digest.MonoWalk
 public import LeanVM.Guest.B1.Digest.ChildDigestRef
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.B1.Common.Find
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.RefSeed
@@ -30,8 +30,8 @@ walk's. Its calls are the program's relations (`ccd_linked`). On a memory image 
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 meta section

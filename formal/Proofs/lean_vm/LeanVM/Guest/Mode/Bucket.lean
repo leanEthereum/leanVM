@@ -13,7 +13,7 @@ time of one bucket. The walk's joins and cuts compare lists of hundreds of facts
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

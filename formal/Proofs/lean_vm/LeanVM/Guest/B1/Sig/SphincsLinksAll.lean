@@ -14,7 +14,7 @@ import LeanVM.Guest.B1.Sig.SphincsLinks3
 import LeanVM.Guest.B1.Sig.SphincsLinks4
 import LeanVM.Guest.B1.Sig.SphincsLinks5
 public import LeanVM.Guest.B1.Sig.SphincsLinks
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -33,7 +33,7 @@ relates `sp_layer`'s words as `spLayerR` does, they satisfy `sphincsRef` itself 
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 public section
 

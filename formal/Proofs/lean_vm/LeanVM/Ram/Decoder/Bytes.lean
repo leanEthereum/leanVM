@@ -17,7 +17,7 @@ or padded to its length. The equation `sphincsOfBytes_eq` is the compiler's rewr
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

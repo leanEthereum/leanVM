@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Opening.QueriesLoops
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -93,7 +93,7 @@ end LeanVM.Guest.B1.Whir
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 

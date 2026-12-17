@@ -25,7 +25,7 @@ body (`allB`) gives the call sites' check (`allB_sites`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 open LeanVM.Guest.Bridge (blockAll armsAll)
 

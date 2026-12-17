@@ -22,7 +22,7 @@ bounds at most `256` (`laneBound`). The compiled test is bounded below.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
+open LeanVM.Core LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 

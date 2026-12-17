@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
+public import LeanVM.Core.Memory.Regions
 public import LeanVM.Guest.Memory.Uniform
 
 /-!
@@ -26,7 +26,7 @@ from an iteration on, its frames at any `fp` and the rest at any `c` past them, 
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -71,7 +71,7 @@ theorem RelAtInT.relAtIn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : Fn
   let ⟨t, ht, _⟩ := h
   ⟨t, ht⟩
 
-theorem RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
+theorem _root_.LeanVM.Core.Memory.RelAtIn.relAtInT {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) :
     RelAtInT P fs cert rd R D fp n f args rets fun _ => True :=
   let ⟨t, ht⟩ := h
@@ -364,7 +364,7 @@ end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

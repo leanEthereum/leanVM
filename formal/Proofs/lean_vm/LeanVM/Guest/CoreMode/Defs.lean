@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 public import LeanVM.Guest.Check
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 import Mathlib.Util.CompileInductive
 
 /-!
@@ -26,7 +26,7 @@ import Mathlib.Util.CompileInductive
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 @[expose] public section
 

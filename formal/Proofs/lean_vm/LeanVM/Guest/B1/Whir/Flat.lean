@@ -7,10 +7,10 @@
 
 module
 
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.Template
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Lemmas
 import Mathlib.Data.List.GetD
 
 /-!
@@ -29,8 +29,8 @@ the returns (`holdsList_flat_ret`). `AllOk σ ss` is that conjunction over a blo
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

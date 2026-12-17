@@ -24,7 +24,7 @@ honest memory's frame cells hold).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode
 open LeanVM.Prover.Exec
 
 @[expose] public section

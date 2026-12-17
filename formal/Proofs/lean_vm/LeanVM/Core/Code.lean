@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
-public import Statement.LeanIsa
-public import LeanVM.Guest.Compiled
+import LeanVM.Semantics.Lemmas
+import Common.FieldLaws
+import Mathlib.Tactic.FinCases
+public import Spec.LeanIsa
+public import LeanVM.Core.Compiled
 
 /-!
 # Offset-form bytecode
@@ -18,26 +20,24 @@ The compiler's `Op` (`crates/isa/src/lib.rs`) names a frame cell by its offset `
 whose bytecode slot is `g^o` (`crates/lean_vm_core/src/cpu/layout.rs`), and holds a `SET`
 immediate as three `u64` limbs. `OffsetInstruction` is that form, and
 `OffsetInstruction.toLeanIsaInstruction` its meaning in
-`Statement.LeanIsa`: the kernel never evaluates a power of `g`, which costs one multiplication per
+`Spec.LeanIsa`: the kernel never evaluates a power of `g`, which costs one multiplication per
 unit of the exponent, because every offset stays a `ℕ` until `toLeanIsaInstruction` wraps it in
 `gpow`.
 
 A compiled function (`CompiledFn`) is its name, entry pc, length and code, the code in chunks of
 `chunkSize` instructions so that no literal is too large to elaborate. `assemble` lays a list of
 functions out as a `Program`, padding with `SET fp[0] = 0` as the compiler does
-(`crates/zkdsl_compiler/src/lib.rs` at leanVM `6363526c0`). When the functions are laid out one after another from pc
+(`crates/zkdsl_compiler/src/lib.rs`). When the functions are laid out one after another from pc
 `0` (`consecutive`, decided once per program), `assemble_fetch` gives the instruction at every pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
-A `KECCAK`'s thirteen read cells are at the offsets `keccakIns` (`m0..m3`, the runs from `tail` and
-`cap`, `b8`) and its one, two or thirteen written cells at `keccakOuts` (`out + k`, `k` below the
-instruction's `outCells.cellCount`); `keccakInOffset_gpow` and
-`keccakOutOffset_gpow` turn the instruction's addresses into these offsets.
+A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
+`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `keccakOuts` (`out + k`,
+`k` below `keccakOutCount`); `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
+addresses into these offsets.
 -/
 
 namespace LeanVM.Core
-
-open LeanVM.Guest
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -45,30 +45,30 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Instructions -/
 
-/-- The frame offset of read cell `c < 13` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _`:
-`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`) (`keccakInputCellOffset` in offset
-form, `keccakInOffset_gpow`). -/
-def keccakInOff (m0 m1 m2 m3 tail b8 cap c : ℕ) : ℕ :=
+/-- The frame offset of read cell `c < 17` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _ x0 x1`:
+`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`), then `x0 + k` and `x1 + k`
+(`k < 2`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
+def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
   if c = 0 then m0 else if c = 1 then m1 else if c = 2 then m2 else if c = 3 then m3
-  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else cap + (c - 9)
+  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else if c < 13 then cap + (c - 9)
+  else if c < 15 then x0 + (c - 13) else x1 + (c - 15)
 
-/-- The frame offsets of the thirteen cells a `KECCAK` reads, in order. -/
-def keccakIns (m0 m1 m2 m3 tail b8 cap : ℕ) : List ℕ :=
-  (List.range 13).map (keccakInOff m0 m1 m2 m3 tail b8 cap)
+/-- The frame offsets of the seventeen cells a `KECCAK` reads, in order. -/
+def keccakIns (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : List ℕ :=
+  (List.range 17).map (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1)
 
-/-- The frame offsets of the `n` cells a `KECCAK` writes, `out + k` (`k < n`, `n` its
-`outCells.cellCount`). -/
+/-- The frame offsets of the `n` cells of a `KECCAK`'s output run, `out + k` (`k < n`). -/
 def keccakOuts (out n : ℕ) : List ℕ := (List.range n).map (out + ·)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
-def _root_.LeanVM.Guest.OffsetInstruction.isJump : OffsetInstruction → Bool
+def OffsetInstruction.isJump : OffsetInstruction → Bool
   | .jump .. => true
   | _ => false
 
 /-! ## Compiled functions -/
 
 /-- The code as one list. -/
-def _root_.LeanVM.Guest.CompiledFunction.code (f : CompiledFunction) : List OffsetInstruction := f.chunks.flatten
+def CompiledFunction.code (f : CompiledFunction) : List OffsetInstruction := f.chunks.flatten
 
 /-- The chunks hold `n` instructions, `C` in each but the last. -/
 def chunked (C : ℕ) : List (List OffsetInstruction) → ℕ → Bool
@@ -77,7 +77,7 @@ def chunked (C : ℕ) : List (List OffsetInstruction) → ℕ → Bool
       if n ≤ C then cs.isEmpty && c.length == n else c.length == C && chunked C cs (n - C)
 
 /-- The chunks hold exactly the function's `len` instructions. -/
-def _root_.LeanVM.Guest.CompiledFunction.WellChunked (f : CompiledFunction) : Prop := chunked chunkSize f.chunks
+def CompiledFunction.WellChunked (f : CompiledFunction) : Prop := chunked chunkSize f.chunks
     f.instructionCount = true
 
 /-! ## Assembly -/
@@ -87,43 +87,33 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
   | s, [], e => s == e
   | s, f :: fs, e => f.entryPc == s && consecutive (s + f.instructionCount) fs e
 
-/-- `assemble` with its instructions computed once, into an array: the same program
-(`assembleArray_eq`), for compiled code that reads every slot (`bytecodeWords` reads each sixteen
-times), where `assemble` would look each slot up again. -/
-def assembleArray (fns : List CompiledFunction) (logSize : ℕ) (h : logSize ≤ maxLogBytecode) :
-    LeanIsaProgram :=
-  let code : Array LeanIsaInstruction := Array.ofFn fun i : Fin (2 ^ logSize) ↦ (instructionAtPc fns
-      i).toLeanIsaInstruction
-  ⟨logSize, h, fun i ↦ code[i.val]'(by simp [code])⟩
-
-theorem assembleArray_eq (fns : List CompiledFunction) (logSize : ℕ) (h : logSize ≤
-    maxLogBytecode) :
-    assembleArray fns logSize h = assemble fns logSize h := by
-  simp [assembleArray, assemble]
-
 /-! ## Lemmas -/
 
-/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction `toLeanIsaInstruction` gives is at
-the frame offset `keccakInOff … c`. -/
-theorem keccakInOffset_gpow (m0 m1 m2 m3 tail b8 cap : ℕ) (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex
-        m3] (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) c =
-      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap c.val) := by
-  fin_cases c <;> simp [keccakInputCellOffset, keccakInOff, addressOfIndex, ← pow_add, ← pow_succ',
-      Nat.add_comm]
+/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction
+`toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
+theorem keccakInputCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
+    keccakInputCellOffset
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
+        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
+        (pair (addressOfIndex x0) (addressOfIndex x1)) c =
+      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val) := by
+  fin_cases c <;> simp [keccakInputCellOffset, quad, pair, keccakInOff, addressOfIndex, ← pow_succ',
+    ← pow_add, Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +
     k) := by
   simp [addressOfIndex, ← pow_add, Nat.add_comm]
 
-theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap : ℕ) :
-    keccakIns m0 m1 m2 m3 tail b8 cap =
-      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3] := by
+theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) :
+    keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 =
+      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3,
+        x0, x0 + 1, x1, x1 + 1] := by
   simp [keccakIns, keccakInOff, List.range_succ]
 
-theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap : ℕ) {c : ℕ} (hc : c < 13) :
-    (keccakIns m0 m1 m2 m3 tail b8 cap).getD c 0 = keccakInOff m0 m1 m2 m3 tail b8 cap c := by
+theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) {c : ℕ} (hc : c < 17) :
+    (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).getD c 0 =
+      keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
   simp [keccakIns, hc]
 
 theorem keccakOuts_getD (out n : ℕ) {k : ℕ} (hk : k < n) : (keccakOuts out n).getD k 0 = out + k := by
@@ -146,10 +136,6 @@ theorem nth_eq_getElem? {α : Type} {l : List α} {n : ℕ} (d : α) (h : n < l.
     cases n with
     | zero => rfl
     | succ n => exact ih (Nat.lt_of_succ_lt_succ h)
-
-theorem nth_eq {α : Type} {l : List α} {n : ℕ} {d : α} (h : n < l.length) : listElementOrDefault l n
-    d = l[n] :=
-  Option.some.inj ((nth_eq_getElem? d h).symm.trans (List.getElem?_eq_getElem h))
 
 /-- Well-chunked code has the stated length, and `chunkAt` reads it. -/
 theorem chunked_spec {C : ℕ} (hC : 0 < C) {cs : List (List OffsetInstruction)} {n : ℕ}
@@ -183,12 +169,12 @@ theorem chunked_spec {C : ℕ} (hC : 0 < C) {cs : List (List OffsetInstruction)}
         exact hget (i - C) (by omega)
 
 /-- The code of a well-chunked function has `len` instructions. -/
-theorem _root_.LeanVM.Guest.CompiledFunction.length_code {f : CompiledFunction} (h : f.WellChunked) : f.code.length =
+theorem CompiledFunction.length_code {f : CompiledFunction} (h : f.WellChunked) : f.code.length =
     f.instructionCount :=
   (chunked_spec (by decide) h).1
 
 /-- In a well-chunked function, `instructionAt` reads the code. -/
-theorem _root_.LeanVM.Guest.CompiledFunction.getElem?_code {f : CompiledFunction} (h : f.WellChunked) {i : ℕ} (hi : i <
+theorem CompiledFunction.getElem?_code {f : CompiledFunction} (h : f.WellChunked) {i : ℕ} (hi : i <
     f.instructionCount) :
     f.code[i]? = some (f.instructionAt i) :=
   (chunked_spec (by decide) h).2 i hi

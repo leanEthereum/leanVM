@@ -41,7 +41,7 @@ long function checks them in modules of their own.
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

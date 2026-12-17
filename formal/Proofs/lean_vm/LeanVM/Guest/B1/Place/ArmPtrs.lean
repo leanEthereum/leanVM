@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Place.OsPlaceR
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 
@@ -35,7 +35,7 @@ runs at `fp + cert f r`, and the callees' returned runs, which their placement g
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir

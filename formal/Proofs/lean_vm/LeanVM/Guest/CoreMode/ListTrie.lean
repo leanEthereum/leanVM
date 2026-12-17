@@ -29,6 +29,8 @@ kernel's forms of the heap checks (`trieFrom_eq_bfsTrie`).
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 open LeanVM.Guest.Exec (Trie natSeq natSeq_eq)
 open LeanVM.Guest.Check (setF)
 

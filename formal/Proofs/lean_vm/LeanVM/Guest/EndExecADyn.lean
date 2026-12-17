@@ -18,7 +18,7 @@ import LeanVM.Guest.CoreMode.Gen.CarryOk
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.Bridge.Pair
 import LeanVM.Guest.B2C.CellsHold
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Generator
 import Common.FieldBridge
 import Clean.Circuit.Basic
@@ -46,7 +46,7 @@ import LeanVM.Guest.CoreMode.Fam.ResF
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (veq kvNz pinIn kIn upAt pinNz nzOf nzDepth siteNz nzStmt retNz upChk carryNzG
   carriedNz nzUp carryNz_all tabAt tabNz armNzB topSelsC selTabAt selTabB ownChk ownNz)
 

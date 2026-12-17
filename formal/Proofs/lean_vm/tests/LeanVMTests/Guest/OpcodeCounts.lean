@@ -13,7 +13,7 @@ reports (`Manifest.opcodeCounts`), compiled
 
 namespace LeanVMTests.Guest.OpcodeCounts
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 /-- The opcode index of an instruction: `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`. -/
 def opIdx : OffsetInstruction → Nat

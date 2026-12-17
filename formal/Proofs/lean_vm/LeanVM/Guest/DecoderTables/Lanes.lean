@@ -19,6 +19,8 @@ function's row instead would divide `i`, whose limbs a reader does not bound.
 
 namespace LeanVM.Guest.DecoderTables
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- Numbers as the lanes of one, `16` bits each, the first lowest. -/

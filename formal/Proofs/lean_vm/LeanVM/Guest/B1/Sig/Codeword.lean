@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.B1.Sig.XmssVerify
 public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Tower
+public import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Tactic.IntervalCases
@@ -33,7 +33,7 @@ bytes).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -171,9 +171,9 @@ theorem sum_eOfNat192 (v : Nat → Nat) {n : Nat} (hv : ∀ g < n, v g < 256) :
 
 /-- A cell holding a number: its sixteen bytes. -/
 theorem cellBytes_eOfNat192_map (N : Nat) :
-    LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 N) =
+    LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 N) =
       (List.range 16).map fun k => UInt8.ofNat (N / 256 ^ k) := by
-  simp only [LeanVM.Guest.Value.Keccak.cellBytes, K.toBytes, wordBytes_eq_map, eOfNat192,
+  simp only [LeanVM.Core.Value.Keccak.cellBytes, K.toBytes, wordBytes_eq_map, eOfNat192,
     ofLimbs_limb0, ofLimbs_limb1]
   rw [show (16 : Nat) = 8 + 8 from rfl, List.range_add, List.map_append, List.map_map]
   congr 1
@@ -191,9 +191,9 @@ theorem slotValue_eOfNat192 (N M : Nat) :
       (List.range 20).map fun k =>
         UInt8.ofNat (if k < 16 then N / 256 ^ k else M / 256 ^ (k - 16)) := by
   have h : slotValue (eOfNat192 N) (eOfNat192 M) =
-      (LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 N) ++
-        LeanVM.Guest.Value.Keccak.cellBytes (eOfNat192 M)).take 20 := by
-    simp [slotValue, placedBytes, keccakValueBytes, LeanVM.Guest.Value.Keccak.cellBytes]
+      (LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 N) ++
+        LeanVM.Core.Value.Keccak.cellBytes (eOfNat192 M)).take 20 := by
+    simp [slotValue, placedBytes, keccakValueBytes, LeanVM.Core.Value.Keccak.cellBytes]
   rw [h, cellBytes_eOfNat192_map, cellBytes_eOfNat192_map]
   apply List.ext_getElem (by simp)
   intro k h1 h2

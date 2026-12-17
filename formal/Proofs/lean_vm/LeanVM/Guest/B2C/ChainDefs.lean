@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B2C.Defs
 public import LeanVM.Guest.B2C.CLoc
 public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Guest.B2C.ChainCheck
 public import LeanVM.Guest.ListK
 meta import LeanVM.Guest.KernelCopy
@@ -23,7 +23,7 @@ statement found and its statements walked by the recursors, a window's cells rea
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check LeanVM.Guest.Exec
 
 @[expose] public section
@@ -121,7 +121,7 @@ theorem chainStmtsR_eq (chs : List Chain) (loc : CLoc) (F : ℕ) :
 theorem chainWinK_eq (j i F : ℕ) : chainWinK j i F = chainWinF j i F := by
   simp only [chainWinK, chainWinF, ListK.allK_eq, chainStmtsR_eq]
 
-kernel_copy chainWinK within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp lengthK_eq testBitK_eq
+kernel_copy chainWinK within LeanVM.Guest.B2C replace LeanVM.Core.elemR_csimp lengthK_eq testBitK_eq
 
 /-- A window passes from its kernel form, at the targets' bits `F` computed once per function. -/
 theorem chainWin_of {j i F : ℕ} (hF : chainF j = F) (h : chainWinK.kc j i F = true) : chainWin j i = true := by

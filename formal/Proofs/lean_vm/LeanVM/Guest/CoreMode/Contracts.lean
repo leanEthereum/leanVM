@@ -16,6 +16,8 @@ environment holds are a list (`mem_entries`).
 
 namespace LeanVM.Guest.Exec.Trie
 
+open LeanVM.Core
+
 @[expose] public section
 
 variable {α : Type}
@@ -58,7 +60,7 @@ end LeanVM.Guest.Exec.Trie
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 variable {κ : ℕ}

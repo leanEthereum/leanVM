@@ -19,7 +19,7 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.KernelRfl
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `aggregate_claims`
@@ -48,7 +48,7 @@ sumcheck's point and the hint. For `m` children whose words the memory holds (`C
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 

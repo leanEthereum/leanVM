@@ -20,7 +20,7 @@ from `postOk` and the signature's shape (`heapOk_of_postOk`), one pass where the
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Exec (Trie PowTree)
 
 @[expose] public section
@@ -89,7 +89,7 @@ checks decide the `K` forms (`heapOk_of_K`, `postOk_of_K`), which build the prec
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Exec (Trie PowTree)
 
 @[expose] public noncomputable section

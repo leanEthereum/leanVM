@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `level_positions`' records
@@ -26,8 +26,8 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.B1.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.B1.Whir LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 

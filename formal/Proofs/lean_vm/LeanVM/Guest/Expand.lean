@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.Source
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Word
+public import LeanVM.Core
+public import LeanVM.Core.Word
 public import Spec.Verifier.Layout
 import Fast.FieldCopy
 
@@ -83,8 +83,9 @@ afterwards, where the run pins that cell and the copy stays (`runConsts`).
 
 namespace LeanVM.Guest.Expand
 
+open LeanVM.Core hiding Program
 open LeanVM.Parameters LeanVM.Guest.Source
-open LeanVM.Guest.Core (V Seg Atom Hint Dest)
+open LeanVM.Core (V Seg Atom Hint Dest)
 
 @[expose] public section
 

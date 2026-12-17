@@ -8,10 +8,10 @@ module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 public import LeanVM.Guest.Bridge.AlignSpec
-import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Core.Memory.StaticSound
 import LeanVM.Guest.Bridge.Track
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Memory.Static
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Memory.Static
 
 /-!
 # The jump cells' checks
@@ -21,7 +21,7 @@ public import LeanVM.Guest.Memory.Static
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 
 public section
 

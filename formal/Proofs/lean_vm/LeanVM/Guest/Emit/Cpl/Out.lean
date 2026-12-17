@@ -22,7 +22,7 @@ the union. `adv_walkL`: a block's walk (`EmitK.lean`) advances its state.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

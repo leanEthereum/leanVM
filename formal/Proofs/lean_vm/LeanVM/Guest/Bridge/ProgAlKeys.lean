@@ -16,7 +16,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Exec (Trie trieAll trieAll_get)
 open LeanVM.Guest.Check (getF)
 

@@ -18,7 +18,7 @@ key reads after a store is the stored value at its key, or what it read before.
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 public section
 

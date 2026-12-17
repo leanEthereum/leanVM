@@ -14,7 +14,7 @@ one pass (`ownsFrom`, `ownsFrom_array`).
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 @[expose] public section
 

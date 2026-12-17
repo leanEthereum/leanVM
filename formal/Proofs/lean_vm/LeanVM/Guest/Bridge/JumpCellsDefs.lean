@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Guest.B2C.KernelList
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Alloc
 import Mathlib.Util.CompileInductive
 
 /-!
@@ -26,7 +26,7 @@ import Mathlib.Util.CompileInductive
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B2C
 
 @[expose] public section
 

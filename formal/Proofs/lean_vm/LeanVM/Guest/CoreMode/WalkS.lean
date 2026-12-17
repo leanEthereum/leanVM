@@ -8,13 +8,13 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 import LeanVM.Guest.Bridge.Track
 import LeanVM.Guest.CoreMode.Post
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 public section
 

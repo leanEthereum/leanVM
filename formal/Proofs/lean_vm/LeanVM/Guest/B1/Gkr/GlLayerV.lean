@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Sumcheck.Gkr
 public import LeanVM.Guest.B1.Fs.Steps
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.ValRef
 import LeanVM.KernelRfl
 
@@ -34,7 +34,7 @@ to the last state, the cursor, the three trees' values at `(y0, y1)` and the pos
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

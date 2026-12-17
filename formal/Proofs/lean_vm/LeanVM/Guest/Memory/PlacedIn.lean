@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
+public import LeanVM.Core.Memory.Regions
 
 /-!
 # Placed somewhere, loading from a region
@@ -19,12 +19,12 @@ carry it.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-- **A tree placed somewhere, loading from `R` or its data**, valid on some reader. -/
-def Tree.PlacedIn (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (R : ℕ → Prop) (t : Tree) :
+def _root_.LeanVM.Core.Memory.Tree.PlacedIn (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (R : ℕ → Prop) (t : Tree) :
     Prop :=
   ∃ (p : ℕ × ℕ) (rd : Reader) (args rets : List E), t.Valid P rd args rets ∧ t.BufsOk P ∧
     t.Placed P fs cert p ∧ t.LoadsIn P fs cert R p
@@ -49,7 +49,7 @@ theorem loadsRKids_mono {R R' : ℕ → Prop} (hR : ∀ i, R i → R' i) :
 end
 
 /-- **A relation loading from `R` loads from a larger region.** -/
-theorem _root_.LeanVM.Guest.Core.Program.RelIn.mono {rd : Reader} {R R' : ℕ → Prop} {f : FnId}
+theorem _root_.LeanVM.Core.Program.RelIn.mono {rd : Reader} {R R' : ℕ → Prop} {f : FnId}
     {args rets : List E} (h : P.RelIn rd R f args rets) (hR : ∀ i, R i → R' i) : P.RelIn rd R' f args rets :=
   let ⟨t, hn, hv, hb, hl⟩ := h
   ⟨t, hn, hv, hb, loadsR_mono hR t hl⟩

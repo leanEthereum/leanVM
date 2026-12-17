@@ -24,7 +24,7 @@ bound it carries so (`paramExpB`) (`Fam/ResExpC.lean`: every honest instance of 
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

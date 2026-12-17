@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Guest.Offset
+public import LeanVM.Core.Offset
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Semantics.Lemmas
 
@@ -14,7 +14,7 @@ nonzero.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 
 @[expose] public section

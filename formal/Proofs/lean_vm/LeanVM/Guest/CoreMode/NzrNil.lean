@@ -21,6 +21,8 @@ absence first (`trieNil`), the pass only when there are some, one walk of the co
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- One past a trie's largest key, `f` naming the keys (`0` for an empty trie): by the recursor. -/

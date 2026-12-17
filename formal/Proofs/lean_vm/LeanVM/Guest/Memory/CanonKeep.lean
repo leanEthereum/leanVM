@@ -19,7 +19,7 @@ path, which are no `KECCAK`, are unchanged. The reader never changes.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -278,14 +278,14 @@ end Keep
 variable (D) in
 mutual
 /-- **Every instance's dead values are canonical words**, hence slots (`slotTail_canonE`). -/
-def Tree.DeadCanon : Tree → Prop
-  | .node f σ _ kids => (∀ v ∈ D f, ∃ w, σ v = canonE w) ∧ Tree.DeadCanonKids kids
+def _root_.LeanVM.Core.Memory.Tree.DeadCanon : Tree → Prop
+  | .node f σ _ kids => (∀ v ∈ D f, ∃ w, σ v = canonE w) ∧ LeanVM.Core.Memory.Tree.DeadCanonKids kids
   | .phantom .. => True
 
-/-- `Tree.DeadCanon` of the callees. -/
-def Tree.DeadCanonKids : List Tree → Prop
+/-- `LeanVM.Core.Memory.Tree.DeadCanon` of the callees. -/
+def _root_.LeanVM.Core.Memory.Tree.DeadCanonKids : List Tree → Prop
   | [] => True
-  | k :: ks => k.DeadCanon ∧ Tree.DeadCanonKids ks
+  | k :: ks => k.DeadCanon ∧ LeanVM.Core.Memory.Tree.DeadCanonKids ks
 end
 
 mutual

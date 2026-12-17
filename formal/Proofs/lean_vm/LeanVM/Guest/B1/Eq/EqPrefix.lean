@@ -14,10 +14,10 @@ import LeanVM.Guest.Data.ValNames.eq_prefix_chain
 import LeanVM.Guest.Data.ValNames.eq_prefix_run__L
 import LeanVM.Guest.B1.Common.Vc
 meta import LeanVM.KernelRfl
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 
 /-!
@@ -31,7 +31,7 @@ returns `0`. `eq_prefix_chain` range-checks `count_g = g^n` below `g^41` and dis
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

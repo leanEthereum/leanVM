@@ -10,6 +10,8 @@ public import LeanVM.Guest.Fast.WhirCalls
 
 namespace LeanVM.Guest.Fast
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem callsOK_22 : CallsOK 22 := CallsOKN.ok (by unfold CallsOKN; decide +kernel)

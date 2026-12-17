@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Memory.StaticRun
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 
 /-!
 # Linking a callee's parameters to its caller's frame
@@ -33,7 +33,7 @@ is the caller, or the callee itself, a loop); `callersG`, `callersM` the same ag
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section

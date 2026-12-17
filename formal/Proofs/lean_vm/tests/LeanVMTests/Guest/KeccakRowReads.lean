@@ -11,6 +11,7 @@ value slot is named.
 
 namespace LeanVMTests.Guest.KeccakRowReads
 
+open LeanVM.Core hiding Program
 open LeanVM.Guest LeanVM.Guest.Source
 
 /-- A keyword argument, as the parser writes `key=value`. -/

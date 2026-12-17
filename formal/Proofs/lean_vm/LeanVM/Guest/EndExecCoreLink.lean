@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Fam.ResA
 public import LeanVM.Guest.CoreMode.CoreGhost
 public import LeanVM.Guest.CoreMode.Gen.AnyLink
 import LeanVM.Guest.CoreMode.CoreFacts
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
@@ -26,7 +26,7 @@ frame's header names its caller's frame, whose linked cells hold the slots' word
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun slotW slotW_lt slotW_params')
 
 public section

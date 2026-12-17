@@ -1,7 +1,7 @@
 module
 
 import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Memory.Walk
+public import LeanVM.Core.Memory.Walk
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Functions
@@ -22,7 +22,7 @@ the words `EnvOk` asks for, the state `Inv` starts `main` from.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Core.Memory
 
 @[expose] public section
 

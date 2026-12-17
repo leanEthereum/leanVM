@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.AHon
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 public import LeanVM.Guest.B1.Tables.VtC.SAll
@@ -28,7 +28,7 @@ coordinates above `τ_t`. `vt_runTables`, `vt_runPads`: they give `RunTables`, `
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -149,7 +149,7 @@ round records naming the sponge states by `tr`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
 
@@ -245,7 +245,7 @@ def vtAllocVars : List ℕ :=
 theorem vtAllocVars_length : vtAllocVars.length = 129 := by decide +kernel
 
 /-- **The allocations, by the kernel.** -/
-theorem vt_allocs : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
+theorem vt_allocs : (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.1) =
     vtAllocVars.map V.n := by decide +kernel
 
 /-- The cursor the table sumcheck's rounds start at: past the bytecode's value. -/

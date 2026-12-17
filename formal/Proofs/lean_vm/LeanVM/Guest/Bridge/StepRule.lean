@@ -10,7 +10,7 @@ import LeanVM.Guest.Bridge.AlignJump
 public import LeanVM.Guest.Bridge.RefTrace
 public import LeanVM.Guest.Bridge.AlignSpec
 import LeanVM.Guest.Bridge.AlignTrack
-import LeanVM.Guest.Logic
+import LeanVM.Core.Logic
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Field
 
@@ -28,7 +28,7 @@ import LeanVM.Parameters.Field
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

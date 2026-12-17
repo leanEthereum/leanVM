@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.Decide
 public import LeanVM.Guest.B2C.KernelList
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 
 /-!
 # Statement shapes
@@ -20,7 +20,7 @@ modules prove the guest's core IR equal to the templates by kernel evaluation.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Guest LeanVM.Parameters
 
 @[expose] public section
 

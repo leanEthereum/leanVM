@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Memory.Straight
 public import LeanVM.Guest.B1.Whir.HelperT
 
 /-!
@@ -26,7 +26,7 @@ nothing at entry and leaves every query's fold written (`oqSem`).
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (merkleCapName)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Guest.CoreMode.Own.opening_queries (oqSem)

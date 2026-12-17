@@ -17,6 +17,8 @@ a definition is copied once, so that the modules holding copies can be imported 
 
 namespace LeanVM.Guest.Check
 
+open LeanVM.Core
+
 @[expose] public section
 
 kernel_copy setF within LeanVM.Guest.Check.setF

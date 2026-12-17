@@ -27,7 +27,7 @@ relation is `MonoLastM k` (`child_claim_list_mono_last{k}_iff`; `ml_iff` by its 
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 

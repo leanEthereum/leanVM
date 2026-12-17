@@ -12,7 +12,7 @@ import all LeanVM.Guest.Data.Functions
 import all Spec.Data.Bytecode
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 import LeanVM.Guest.FunctionTable
 public import Security.GuestSoundness
 
@@ -35,7 +35,7 @@ evaluating that one instruction, never the program.
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -96,7 +96,7 @@ theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) 
 
 theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by decide
 
-theorem CompiledFunction.wellChunked_of_mem {f : CompiledFunction} (hf : f ∈ Data.functions) :
+theorem _root_.LeanVM.Core.CompiledFunction.wellChunked_of_mem {f : CompiledFunction} (hf : f ∈ Data.functions) :
     f.WellChunked :=
   List.all_eq_true.mp functions_wellChunked f hf
 

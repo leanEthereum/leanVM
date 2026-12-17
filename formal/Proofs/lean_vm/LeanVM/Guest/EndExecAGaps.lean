@@ -21,6 +21,8 @@ import LeanVM.Guest.EndExecAFrame
 
 namespace LeanVM.Guest.EndExec
 
+open LeanVM.Core
+
 open LeanVM.Guest.Bridge (alignA)
 
 public section

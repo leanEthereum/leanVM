@@ -39,8 +39,8 @@ passed it when first named on its path) and every atom's temporaries and run are
 
 namespace LeanVM.Guest.Emit.ShareK
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 
 @[expose] public section
 

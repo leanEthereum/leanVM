@@ -13,7 +13,7 @@ public import LeanVM.Guest.EndExecCoreFn
 
 namespace LeanVM.Guest.CoreMode.Own.level_residual
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.EndExec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.EndExec
 
 public section
 

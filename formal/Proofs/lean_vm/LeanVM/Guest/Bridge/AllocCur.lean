@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Bridge.AllocDefs
 import LeanVM.Guest.Bridge.AlignSound
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 import Mathlib.Tactic.Set
 
 /-!
@@ -32,7 +32,7 @@ callee frame is reserved and not entered. From `curChk`:
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

@@ -1,5 +1,5 @@
 /-
-  LeanVM.Guest.Compiled
+  LeanVM.Core.Compiled
 
   The guest's code as the compiler lays it out: compiled functions, in chunks, assembled into a
   program. A notion of the proofs, not of the statement, which reads the guest's code as one list
@@ -9,10 +9,10 @@
 module
 
 public import Spec.LeanIsa
-public import LeanVM.Guest.Offset
+public import LeanVM.Core.Offset
 public import Mathlib.Data.Nat.Notation
 
-namespace LeanVM.Guest
+namespace LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -87,4 +87,4 @@ theorem listElementOrDefault_eq {α : Type} : ∀ (l : List α) (n : ℕ) (d : �
 
 end
 
-end LeanVM.Guest
+end LeanVM.Core

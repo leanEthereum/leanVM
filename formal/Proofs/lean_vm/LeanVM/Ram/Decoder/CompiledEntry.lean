@@ -25,7 +25,7 @@ the decoding's encoding (**`decoderFlatD_encode`**).
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
 open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
 @[expose] public section

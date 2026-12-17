@@ -3,7 +3,7 @@ module
 public import LeanVM.Guest.CoreMode.FrameK
 public import LeanVM.Guest.CoreMode.FrameSlice
 public import LeanVM.Guest.CoreMode.PairDefs
-public import LeanVM.Guest.Pow
+public import LeanVM.Guest.PowTree
 import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
@@ -20,6 +20,7 @@ decides; `oracleChk_of_offsT` gives the oracle's check from the pairing's oracle
 
 namespace LeanVM.Guest.CoreMode.FK
 
+open LeanVM.Core hiding Atom Hint
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.CoreMode
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 open LeanVM.Prover.Exec (Hint)

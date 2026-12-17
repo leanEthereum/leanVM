@@ -7,8 +7,8 @@
 module
 
 public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # Paths through a body
@@ -20,7 +20,7 @@ last call is its closing one.
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 
 @[expose] public section
 

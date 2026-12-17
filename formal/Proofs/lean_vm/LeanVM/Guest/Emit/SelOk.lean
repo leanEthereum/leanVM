@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Emit.Emit
 public import LeanVM.Guest.CheckSound
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 public import LeanVM.Guest.Local.Step
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
@@ -40,7 +40,7 @@ bound known at the last instruction before it (`selChain`).
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

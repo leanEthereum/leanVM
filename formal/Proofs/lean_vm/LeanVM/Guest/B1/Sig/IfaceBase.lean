@@ -10,8 +10,8 @@ module
 public import Spec.Guest.Prover
 public import Common.LeanSphincs.OverPermutation
 public import Common.MessageValue
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Word
+public import LeanVM.Core
+public import LeanVM.Core.Word
 
 /-!
 # The readers and leanSPHINCS's output
@@ -24,7 +24,7 @@ message (`ClaimCellsAt`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

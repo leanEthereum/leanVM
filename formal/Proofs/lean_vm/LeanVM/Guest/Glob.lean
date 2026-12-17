@@ -26,7 +26,7 @@ the check of function `j`'s window `i`.
 
 namespace LeanVM.Guest
 
-open LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Guest.Check
 
 @[expose] public section
 

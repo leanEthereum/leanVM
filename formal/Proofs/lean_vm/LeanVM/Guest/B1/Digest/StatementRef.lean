@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Digest.Interface
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 
@@ -31,8 +31,8 @@ the three cells are the words' 48 bytes (`pairCells_eq`, `cellsBytes_pair`). `sd
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref LeanVM.Core.Value
+open LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
 
 @[expose] public section
 
@@ -70,9 +70,9 @@ private theorem deferStmtCells_eq : deferStmtCells = 24 := rfl
 /-- **`pack_pair(cells, at, s, t)`**'s three cells, `s = defer[2p]`, `t = defer[2p + 1]`:
 `s + Y_SQ·s₂`, `pack64x2(s₂, t₀) = s₂ + Y_TOWER·t₀` and `(t + t₀)·Y_INV`. -/
 def pairMsg (p : ℕ) : List (Tm SdName) :=
-  [.add (.v (.cell (2 * p))) (.mul (.const (LeanVM.Guest.word 0 0 1)) (.v (.top p))),
-    .add (.v (.top p)) (.mul (.const (LeanVM.Guest.word 0 1)) (.v (.lo p))),
-    .mul (.add (.v (.cell (2 * p + 1))) (.v (.lo p))) (.const (LeanVM.Guest.word 1 0 1))]
+  [.add (.v (.cell (2 * p))) (.mul (.const (LeanVM.Core.word 0 0 1)) (.v (.top p))),
+    .add (.v (.top p)) (.mul (.const (LeanVM.Core.word 0 1)) (.v (.lo p))),
+    .mul (.add (.v (.cell (2 * p + 1))) (.v (.lo p))) (.const (LeanVM.Core.word 1 0 1))]
 
 /-- The hashed cells: the eight header parameters, then the pairs' cells. -/
 def sdMsg : List (Tm SdName) :=
@@ -88,22 +88,22 @@ def sdRef : Func SdName where
 
 /-! ## `pack_pair` -/
 
-private theorem word_ySq : LeanVM.Guest.word 0 0 1 = y * y := by rw [y_mul_y]; rfl
+private theorem word_ySq : LeanVM.Core.word 0 0 1 = y * y := by rw [y_mul_y]; rfl
 
 /-- **`pack_pair`'s cells at the honest hints** are the words' 48 bytes in three cells:
 `(s₀, s₁)`, `(s₂, t₀)`, `(t₁, t₂)`. -/
 theorem pairCells_eq (s t : E) :
-    s + LeanVM.Guest.word 0 0 1 * ofK (s.limb 2) = E.ofLimbs (s.limb 0) (s.limb 1) 0 ∧
-      ofK (s.limb 2) + LeanVM.Guest.word 0 1 * ofK (t.limb 0) = E.ofLimbs (s.limb 2) (t.limb 0) 0 ∧
-      (t + ofK (t.limb 0)) * LeanVM.Guest.word 1 0 1 = E.ofLimbs (t.limb 1) (t.limb 2) 0 := by
+    s + LeanVM.Core.word 0 0 1 * ofK (s.limb 2) = E.ofLimbs (s.limb 0) (s.limb 1) 0 ∧
+      ofK (s.limb 2) + LeanVM.Core.word 0 1 * ofK (t.limb 0) = E.ofLimbs (s.limb 2) (t.limb 0) 0 ∧
+      (t + ofK (t.limb 0)) * LeanVM.Core.word 1 0 1 = E.ofLimbs (t.limb 1) (t.limb 2) 0 := by
   refine ⟨by rw [word_ySq, top_pin_eq], by rw [word_y, ofK_add_y_mul_ofK], ?_⟩
   rw [word_y_inv, add_ofK_mul_y_inv, k_add_self, zero_add]
 
 /-- **`pack_pair` binds its hints**: hints in `K` whose first and last cells have zero top limbs
 (`KECCAK` cells) are `s`'s top limb and `t`'s low limb. -/
 theorem pair_pins {s t top lo : E} (htop : IsInK top) (hlo : IsInK lo)
-    (h1 : (s + LeanVM.Guest.word 0 0 1 * top).limb 2 = 0)
-    (h3 : ((t + lo) * LeanVM.Guest.word 1 0 1).limb 2 = 0) :
+    (h1 : (s + LeanVM.Core.word 0 0 1 * top).limb 2 = 0)
+    (h3 : ((t + lo) * LeanVM.Core.word 1 0 1).limb 2 = 0) :
     top = ofK (s.limb 2) ∧ lo = ofK (t.limb 0) := by
   refine ⟨(top_pin_iff s top).mp ⟨htop, by rwa [← word_ySq]⟩, ?_⟩
   obtain ⟨l, rfl⟩ := (isInK_iff lo).mp hlo
@@ -120,9 +120,9 @@ theorem cellsBytes_pair (s t : E) :
 
 /-- The pairs' cells, on words. -/
 def pairVals (ρ : SdName → E) (p : ℕ) : List E :=
-  [ρ (.cell (2 * p)) + LeanVM.Guest.word 0 0 1 * ρ (.top p),
-    ρ (.top p) + LeanVM.Guest.word 0 1 * ρ (.lo p),
-    (ρ (.cell (2 * p + 1)) + ρ (.lo p)) * LeanVM.Guest.word 1 0 1]
+  [ρ (.cell (2 * p)) + LeanVM.Core.word 0 0 1 * ρ (.top p),
+    ρ (.top p) + LeanVM.Core.word 0 1 * ρ (.lo p),
+    (ρ (.cell (2 * p + 1)) + ρ (.lo p)) * LeanVM.Core.word 1 0 1]
 
 /-- The hashed cells, on the names. -/
 private theorem sdMsg_eval (ρ : SdName → E) : sdMsg.map (Tm.eval ρ) =

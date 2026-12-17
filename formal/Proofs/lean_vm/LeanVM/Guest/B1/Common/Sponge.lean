@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.KeccakDuplex
+public import LeanVM.Core.Value.KeccakDuplex
 public import LeanVM.Guest.B1.Common.Typed
-public import LeanVM.Guest.Vc
+public import LeanVM.Core.Vc
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 
@@ -60,7 +60,7 @@ mirrors.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

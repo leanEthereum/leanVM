@@ -21,7 +21,7 @@ import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Guest.B2C.CellsHold
 import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B2C.B2
-import LeanVM.Guest.Memory.Discharge
+import LeanVM.Core.Memory.Discharge
 import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.B2C.Table
 import LeanVM.Guest.Checked.PowTree
@@ -38,7 +38,7 @@ import Std.Tactic.BVDecide.Normalize.Bool
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
 open LeanVM.Guest.Check (getF getF_eq)
 
 @[expose] public section
@@ -290,7 +290,7 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Node
 
 public section
 

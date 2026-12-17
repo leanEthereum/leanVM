@@ -10,6 +10,8 @@ public import LeanVM.Guest.CoreMode.CoreRes
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- A key's entry, in a list whose keys are distinct. -/

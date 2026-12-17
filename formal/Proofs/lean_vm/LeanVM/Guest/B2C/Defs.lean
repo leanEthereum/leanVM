@@ -9,13 +9,13 @@
 module
 
 public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
 public import LeanVM.Guest.B2C.Tail
-public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Core.Memory.Alloc
 public import Mathlib.Data.Nat.Find
 public import Mathlib.Algebra.Group.Pi.Basic
 
@@ -39,7 +39,7 @@ through its function's code runs (`pathMax`), plus the jump table's `SET`s.
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

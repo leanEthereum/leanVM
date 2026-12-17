@@ -20,7 +20,7 @@ so the windows' chains (`LWins`, `BWins`, `SWins`) read them as before.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

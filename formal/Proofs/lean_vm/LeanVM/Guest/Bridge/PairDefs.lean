@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.HintsCheck
-public import LeanVM.Guest.Memory.Static
+public import LeanVM.Core.Memory.Static
 
 /-!
 # The computed hints' cells
@@ -20,7 +20,7 @@ A computed hint (`compHint`: neither a witness nor an allocation) reads and writ
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

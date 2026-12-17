@@ -9,7 +9,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 public import LeanVM.Guest.B1.Whir.HelperTables
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«open_stacked__L»
@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«open_stacked__L10»
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

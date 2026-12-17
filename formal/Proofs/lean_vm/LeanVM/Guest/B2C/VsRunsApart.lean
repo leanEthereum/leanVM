@@ -18,7 +18,7 @@ its own, so the placed proofs never import the certificates.
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

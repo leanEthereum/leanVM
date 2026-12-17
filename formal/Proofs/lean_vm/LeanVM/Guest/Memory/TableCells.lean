@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
@@ -15,7 +15,7 @@ import Mathlib.Data.List.Nodup
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

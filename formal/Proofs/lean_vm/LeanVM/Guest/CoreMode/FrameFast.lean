@@ -29,6 +29,8 @@ already hold are theirs (`HeapLocFast.lean`).
 
 namespace LeanVM.Guest.CoreMode.FK
 
+open LeanVM.Core
+
 @[expose] public section
 
 kernel_copy frameOkK frameWinK pairGoK codeOkK callsBK callsBLK ownOk retVOk bodyCoreK shapeRestK nzrOkK faRetK faTailK

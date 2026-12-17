@@ -21,7 +21,7 @@ public import LeanVM.Guest.CoreMode.PairDefs
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Bridge LeanVM.Guest.Core
+open LeanVM.Guest.Bridge LeanVM.Core
 open LeanVM.Guest.Exec (Trie)
 
 @[expose] public section

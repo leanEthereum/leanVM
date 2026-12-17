@@ -16,7 +16,7 @@ import LeanVM.Guest.Start
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
+open LeanVM.Core LeanVM.Guest.Completeness
 
 open LeanVM.Node LeanVM.Parameters
 open LeanVM.Guest.End (bytecode bytecode_length)

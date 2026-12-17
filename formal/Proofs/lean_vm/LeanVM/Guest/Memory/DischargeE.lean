@@ -9,7 +9,7 @@ module
 
 import LeanVM.Guest.Memory.DischargeX
 public import LeanVM.Guest.Memory.HintsIn
-public import LeanVM.Guest.Memory.Discharge
+public import LeanVM.Core.Memory.Discharge
 public import LeanVM.Guest.Memory.HonestX
 import LeanVM.Semantics.Lemmas
 
@@ -29,7 +29,7 @@ at its cell (`extra_read`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (H :
 
 /-- An instance's words at its function's hint-only cells: for each `(i, c)` of `ex f`, the value
 of index `i` at frame cell `c`. -/
-def Inst.extraW (I : Inst) : List Write :=
+def _root_.LeanVM.Core.Memory.Inst.extraW (I : Inst) : List Write :=
   match I.t with
   | .node f σ _ _ => (ex f).map fun p => (addressOfIndex (I.fp + p.2), σ ⟨[], 0, p.1⟩)
   | .phantom .. => []

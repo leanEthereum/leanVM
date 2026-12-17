@@ -20,7 +20,7 @@ words `xMap.rho σ` hold: the link (`xmss_fwd`) makes the words satisfy `xmssRef
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 public section
 

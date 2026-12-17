@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Fs.PlainRound
 import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
@@ -34,7 +34,7 @@ table sumcheck runs `n < 34` rounds. `VtQAll`, `VtQ` at every honest instance, i
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

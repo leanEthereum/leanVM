@@ -10,7 +10,7 @@
 module
 
 import LeanVM.Guest.B1.Terminal.KidsDepBT
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Budget.FlatShape
 public import LeanVM.Guest.B1.Terminal.KidsDep
 public import LeanVM.Guest.Budget.Bounded
@@ -30,7 +30,7 @@ The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `Kid
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

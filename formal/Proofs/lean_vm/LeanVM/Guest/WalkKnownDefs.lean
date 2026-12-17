@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Glob
-public import LeanVM.Guest.Pow
+public import LeanVM.Guest.PowTree
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -33,7 +33,7 @@ on:
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.B1
 
 @[expose] public section
 

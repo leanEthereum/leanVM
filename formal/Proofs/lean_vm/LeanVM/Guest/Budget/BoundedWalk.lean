@@ -12,7 +12,7 @@ public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Ref.Link
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 
 /-!
 # Bounded placed completeness along a path
@@ -28,7 +28,7 @@ cells of its buffers when its frame is at `fp`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

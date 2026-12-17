@@ -19,7 +19,7 @@ import LeanVM.Guest.CoreMode.Fam.ResT
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopTree
 import LeanVM.Guest.CoreMode.Fam.ResA
-import LeanVM.Guest.CoreLemmas
+import LeanVM.Core.Lemmas
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.B1.Common.Find
@@ -37,10 +37,10 @@ the last claims bound by their range check, so `o < L`, the exponent of the call
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Ref
 open LeanVM.Prover.Exec
-open LeanVM.Guest.Value (gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride)

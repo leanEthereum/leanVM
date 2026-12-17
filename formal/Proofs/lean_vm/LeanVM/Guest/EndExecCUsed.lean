@@ -28,6 +28,7 @@ ones before it reach.
 
 namespace LeanVM.Guest.EndExec
 
+open LeanVM.Core hiding Hint
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 @[expose] public section

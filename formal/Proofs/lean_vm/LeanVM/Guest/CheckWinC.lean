@@ -19,7 +19,7 @@ nothing from obligations.
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 
@@ -40,6 +40,8 @@ end
 end LeanVM.Guest.Check
 
 namespace LeanVM.Guest.Checked
+
+open LeanVM.Core
 
 @[expose] public section
 

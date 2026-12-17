@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Memory
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Regions
+public import LeanVM.Core.Memory
+public import LeanVM.Core.Memory.Fresh
 public import LeanVM.Guest.Memory.HintsCheck
 
 /-!
@@ -25,12 +25,12 @@ placed instances, and does not see the temporaries' values (`heapHintAddrs_congr
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 /-- The words an event's hint writes to the heap. -/
-def Ev.hintAddrs (σ : Val) : Ev → List K
+def _root_.LeanVM.Core.Memory.Ev.hintAddrs (σ : Val) : Ev → List K
   | .atom (.hint h) => match (hintDest? h).bind destHeap? with
     | some (p, off, len) => (List.range len).map fun k => (σ p).limb 0 * addressOfIndex (off + k)
     | none => []
@@ -44,22 +44,22 @@ variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 mutual
 /-- **Heap hints in a region**: every heap word a hint of an instance of `t` placed from `p` writes
 is in its subtree's data or `R`; a callee's region is its caller's subtree's data and `R`. -/
-def Tree.HintsIn : (ℕ → Prop) → ℕ × ℕ → Tree → Prop
+def _root_.LeanVM.Core.Memory.Tree.HintsIn : (ℕ → Prop) → ℕ × ℕ → Tree → Prop
   | R, p, t@(.node f σ bufs kids) =>
       (∀ A ∈ heapHintAddrs σ (t.events P), ∃ i, A = addressOfIndex i ∧ (t.Data P fs cert p i ∨ R i)) ∧
-        Tree.HintsInKids (fun i => t.Data P fs cert p i ∨ R i)
+        LeanVM.Core.Memory.Tree.HintsInKids (fun i => t.Data P fs cert p i ∨ R i)
           (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids
   | _, _, .phantom .. => True
 
-/-- `Tree.HintsIn` of the callees `ks` at `ps`. -/
-def Tree.HintsInKids : (ℕ → Prop) → List (ℕ × ℕ) → List Tree → Prop
+/-- `LeanVM.Core.Memory.Tree.HintsIn` of the callees `ks` at `ps`. -/
+def _root_.LeanVM.Core.Memory.Tree.HintsInKids : (ℕ → Prop) → List (ℕ × ℕ) → List Tree → Prop
   | _, _, [] => True
   | _, [], _ :: _ => True
-  | R, p :: ps, k :: ks => k.HintsIn R p ∧ Tree.HintsInKids R ps ks
+  | R, p :: ps, k :: ks => k.HintsIn R p ∧ LeanVM.Core.Memory.Tree.HintsInKids R ps ks
 end
 
 /-- The heap words an instance's hints write, none for a phantom. -/
-noncomputable def Inst.hintAddrs (I : Inst) : List K :=
+noncomputable def _root_.LeanVM.Core.Memory.Inst.hintAddrs (I : Inst) : List K :=
   match I.t with
   | .node _ σ _ _ => heapHintAddrs σ (I.t.events P)
   | .phantom .. => []
@@ -150,7 +150,7 @@ theorem mem_hintUses {h : Hint} {p : V} {off len : ℕ}
     simp [hintUses, hd _ hp]
 
 /-- **An event's heap hint words do not see what its uses do not**: a hint's pointer is a use. -/
-theorem Ev.hintAddrs_congr {σ σ' : Val} (e : Ev) (h : ∀ v ∈ e.uses, σ' v = σ v) :
+theorem _root_.LeanVM.Core.Memory.Ev.hintAddrs_congr {σ σ' : Val} (e : Ev) (h : ∀ v ∈ e.uses, σ' v = σ v) :
     e.hintAddrs σ' = e.hintAddrs σ := by
   unfold Ev.hintAddrs
   split

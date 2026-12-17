@@ -19,7 +19,7 @@ recursion; a window reads them by the recursors instead (`sliceK_eq`, `sliceOkK_
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest.Bridge
+open LeanVM.Core LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public section

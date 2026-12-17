@@ -9,7 +9,7 @@ module
 
 import LeanVM.Guest.B2C.Static
 public import LeanVM.Guest.CheckStaticSound
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD
 public import LeanVM.Guest.Data.NameStrings
@@ -27,7 +27,7 @@ honest memory, and any memory covering its writes (`Covers`), reads each named v
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section

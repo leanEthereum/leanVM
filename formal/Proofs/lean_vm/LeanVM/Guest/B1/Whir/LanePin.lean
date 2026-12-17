@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -31,8 +31,8 @@ So `n = ⌈placed / L⌉`, the statement's `committedLanes` (`osLanes_pin`).
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 

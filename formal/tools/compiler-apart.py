@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Keep the program-generic trees apart from the guest: no module of `lean_vm/LeanVM/Core/` (the core IR,
-its semantics and its memory model) or of `lean_vm/LeanVM/Compiler/` (the verified
-compiler) imports, directly or through other modules, a module of the guest.
+"""Keep the program-generic trees apart from the guest: no module of `Proofs/lean_vm/LeanVM/Core/` (the core IR,
+its semantics and its memory model) or of `Proofs/lean_vm/LeanVM/Compiler/` (the verified compiler) imports,
+directly or through other modules, a module of the guest.
 
   python3 -I tools/compiler-apart.py
 
-Both are stated and proved for any program, never over one. Fails, printing an import chain from the
-tree to each forbidden module it reaches, if a tree's import cone (from `tools/deps.py`'s graph of
-the six projects) holds any of `FORBIDDEN`: a module of `LeanVM.Guest` (the guest's proofs, its
-compiled instance `LeanVM.Guest.Compiled`, its generated data `LeanVM.Guest.Data`, `Pack`,
-`Deployed`, the end theorems' layers `B1`, `Budget`, `Count`, `End`), the statement's data
-(`Statement.Data`) and guest (`Statement.LeanVmGuest`), or the cost layer (`LeanVM.Cost`). The CI
-(`.github/workflows/lean.yml`) runs it.
+Both are stated and proved for any program, never over one. Fails, printing an import chain from the tree to each
+forbidden module it reaches, if a tree's import cone (from `tools/deps.py`'s graph of the projects) holds any of
+`FORBIDDEN`: a module of `LeanVM.Guest` (the guest's proofs, its generated data `LeanVM.Guest.Data`, `Pack`, the end
+theorems' layers `B1`, `Budget`, `Count`, `End`), the statement's data (`Spec.Data`) and guest (`Spec.Guest`), or
+the cost layers (`LeanVM.Cost`, `LeanVM.Ram`).
 """
 import os
 import re
@@ -21,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import deps  # noqa: E402
 
 TREES = ["LeanVM.Core", "LeanVM.Compiler"]
-FORBIDDEN = re.compile(r"^(LeanVM\.Guest|LeanVM\.Cost|Statement\.Data|Statement\.LeanVmGuest)(\.|$|[A-Z])")
+FORBIDDEN = re.compile(r"^(LeanVM\.Guest|LeanVM\.Cost|LeanVM\.Ram|Spec\.Data|Spec\.Guest)(\.|$)")
 
 
 def main():

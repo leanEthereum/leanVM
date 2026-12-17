@@ -14,25 +14,25 @@ import LeanVM.Guest.Exec
 import LeanVM.Guest.Check
 import LeanVM.Guest.Hints
 import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.Logic
+import LeanVM.Core.Logic
 import LeanVM.Guest.Packed.NatLit
 import LeanVM.Guest.Packed.Lanes
 import LeanVM.Guest.B1.Merkle.CapLinks
-import LeanVM.Guest.VcTactic
-import LeanVM.Guest.Renumber
+import LeanVM.Core.VcTactic
+import LeanVM.Core.Renumber
 import LeanVM.Guest.Emit.Check
-import LeanVM.Guest.Value.Pigeonhole
+import LeanVM.Core.Value.Pigeonhole
 import LeanVM.Guest.Value.Keccak
-import LeanVM.Guest.Core
+import LeanVM.Core
 import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
+import LeanVM.Core.Code
 import LeanVM.Guest.Data.Source
 import LeanVMTests.Guest.Manifest
 import LeanVMTests.Guest.Programs
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Interp
+import LeanVM.Core.Interp
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.ReduceModChar
@@ -180,7 +180,7 @@ change moves none. And the offset form of `KECCAK`'s cells, and its flags' valid
 
 namespace LeanVMTests.Guest.Bytecode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 example : Data.functions.length = fn_count% := by decide +kernel
 
@@ -470,7 +470,7 @@ statements, rest on Lean's three standard axioms only.
 
 section
 
-open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
+open LeanVM LeanVM.Core LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 
 /-- info: 'LeanVM.Guest.End.expTablesSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -531,7 +531,7 @@ end
 
 namespace LeanVMTests.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 def F0 : Facts := {}
 
@@ -643,7 +643,7 @@ end LeanVMTests.Guest.Exec
 
 section
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
 
@@ -696,7 +696,7 @@ on a memory holding the cells an honest run writes, `main` reaches the final reg
 
 namespace LeanVMTests.Guest.Logic
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 def mainFn : CompiledFunction :=
   ⟨"main", 0, 7, [[.set 3 1 0 0, .set 4 0x80 0 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
@@ -928,7 +928,7 @@ last padding byte changed or its outputs swapped.
 
 namespace LeanVMTests.Guest.RefLink
 
-open LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
 
 /-- `verify_merkle_cap__L2`, the function the mutants are checked against. -/
 noncomputable abbrev f := Fn.«verify_merkle_cap__L2».core
@@ -973,7 +973,7 @@ example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
 
 namespace Mini
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 /-- The names of a function `(a, b)`: a hinted `x` with `log x < 2`, `m` the argument it selects,
 `o` and `o2` the two cells of a `KECCAK` of `m` and `a`, `o` asserted to be `b`. -/
@@ -1164,7 +1164,7 @@ end Mini
 
 namespace Sponge
 
-open LeanVM.Parameters LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Core
 
 /-- The names: the argument, nine message cells, the state's cells, the two outputs. -/
 inductive SN where
@@ -1232,7 +1232,7 @@ thirteen cells, the second reads them.
 
 namespace LeanVMTests.Guest.Vc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- Calls the functions `1`, `2` (a `callIf`) and `3`, `4` (a `dispatch`'s arms). -/
 noncomputable def body : List Stmt := [
@@ -1383,7 +1383,7 @@ resolved through the powers of `g` (`PowTree`) and checked at the join.
 
 section
 
-open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Core LeanVM.Semantics
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Emit LeanVM.Semantics
 
 noncomputable def toyFn : Fn := ⟨0, [], [.atom (.const ⟨[], 0, 1⟩ 0), .ret [⟨[], 0, 1⟩]]⟩
 noncomputable def toyA : Choices := ⟨[2, 3], [{}, { pre := [.const 4 1 0 0], cells := [4] }], 5, 0⟩
@@ -1409,7 +1409,7 @@ end
 /-!
 ## Bits, logs and orders
 
-Compiled checks (`#guard`) of `LeanVM.Guest.Value.Bits` and `Pigeonhole`: bit reconstructions
+Compiled checks (`#guard`) of `LeanVM.Core.Value.Bits` and `Pigeonhole`: bit reconstructions
 over the coordinate basis and in the exponent, `verify_log2_ceil`'s bounds on the honest log and
 on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 -/
@@ -1417,7 +1417,7 @@ on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### Bits -/
 
@@ -1455,19 +1455,19 @@ example : [1, 2, 0, 3] = (List.range 4).mergeSort (stackLe sizes) :=
 
 /-! ### Axioms -/
 
-/-- info: 'LeanVM.Guest.Value.bits_of_reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.bits_of_reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms bits_of_reconstruct
 
-/-- info: 'LeanVM.Guest.Value.g_power_of_word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.g_power_of_word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms g_power_of_word_spec
 
-/-- info: 'LeanVM.Guest.Value.verify_log2_ceil_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.verify_log2_ceil_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms verify_log2_ceil_sound
 
-/-- info: 'LeanVM.Guest.Value.cover_of_writeOnce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.cover_of_writeOnce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms cover_of_writeOnce
 
@@ -1495,7 +1495,7 @@ end LeanVMTests.Guest.Value
 namespace LeanVMTests.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
+open LeanVM.Core.Value.KeccakEval LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### The evaluator -/
 
@@ -1607,16 +1607,16 @@ def pending : List (E × ℕ) :=
 
 /-! ### Templates -/
 
-open LeanVM.Guest.Core in
+open LeanVM.Core in
 -- `keccak([a0, a1], [b0, b1], out)`: one fresh block, the 64 bytes, the padding's `0x01`, zeros,
 -- `b8` the constant `0x80 << 56`, the zero capacity and the zero slots.
 example {a0 a1 b0 b1 o0 o1 : E}
-    (hK : KeccakHolds { two := true } [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
-      LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
+    (hK : KeccakHolds { two := true } [a0, a1, b0, b1, LeanVM.Core.word 1 0, 0, 0, 0,
+      LeanVM.Core.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
     (o0, o1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) :=
   LeanVM.Guest.Ref.hash2_pair ⟨rfl, rfl, hK⟩
 
-open LeanVM.Guest.Core in
+open LeanVM.Core in
 -- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
 example {S : KeccakState} {x : E} {outs : List E}
     (hK : KeccakHolds { state := true } [E.ofLimbs (x.limb 0) (x.limb 1) 0,
@@ -1635,21 +1635,21 @@ example {S : KeccakState} {x : E} {outs : List E}
 
 /-! ### Axioms -/
 
-/-- info: 'LeanVM.Guest.Value.Keccak.chain_absorb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.chain_absorb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms chain_absorb
 
-/-- info: 'LeanVM.Guest.Value.Keccak.final_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.final_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms final_chain
 
-/-- info: 'LeanVM.Guest.Value.Keccak.padCells_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.padCells_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms padCells_bytes
 
-/-- info: 'LeanVM.Guest.Core.KeccakHolds.out_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.KeccakHolds.out_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Core.KeccakHolds.out_duplex
+#print axioms LeanVM.Core.KeccakHolds.out_duplex
 
 /-- info: 'LeanVM.Guest.Ref.sponge_digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1672,14 +1672,14 @@ end LeanVMTests.Guest.Value.Keccak
 /-!
 ## The tower and integers
 
-Compiled checks (`#guard`) of `LeanVM.Guest.Value.Tower` on concrete words, each split or pin
+Compiled checks (`#guard`) of `LeanVM.Core.Value.Tower` on concrete words, each split or pin
 with a mutation the guest's constraint rejects: a wrong hinted limb, an overlapping split.
 -/
 
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### The tower -/
 
@@ -1733,7 +1733,7 @@ That `guestProgram` is the bytecode the Rust proves, every instruction, is
 
 namespace LeanVMTests.Guest.Data
 
-open LeanVM.Guest LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Data
 
 #guard logSize = Manifest.logSize
 #guard codeLen = Manifest.codeLen
@@ -1757,7 +1757,7 @@ end LeanVMTests.Guest.Data
 
 namespace LeanVMTests.Guest.Expand
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Source LeanVM.Guest.Interp
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Source LeanVM.Core.Interp
 open LeanVMTests.Guest.Programs
 
 /-- `g^i ↦ i` below `2^14`, the interpreter's discrete logarithm. -/
@@ -2072,10 +2072,10 @@ def outCells (S : KeccakState) : List E := [cellsOfState S false 0, cellsOfState
 open LeanVM.Semantics in
 /-- The duplex step's output: the message `5, 6, 7, 8` over the first block's output. -/
 def capOut : List E :=
-  outCells (duplexCells (lits [5, 6, 7, 8]) (absorbCells (lits [1, 2, 3, 4]) LeanVM.Guest.Value.Keccak.zeroState))
+  outCells (duplexCells (lits [5, 6, 7, 8]) (absorbCells (lits [1, 2, 3, 4]) LeanVM.Core.Value.Keccak.zeroState))
 
 #guard isOk (runMain keccakCap capOut)
-#guard !isOk (runMain keccakCap (outCells (duplexCells (lits [5, 6, 7, 8]) LeanVM.Guest.Value.Keccak.zeroState)))
+#guard !isOk (runMain keccakCap (outCells (duplexCells (lits [5, 6, 7, 8]) LeanVM.Core.Value.Keccak.zeroState)))
 
 /-- `g_power_of_word(v)`: `unroll`, bit hints, booleanity by a second write, and the product of
 `1 + b·(1 + g^(2^j))`. -/

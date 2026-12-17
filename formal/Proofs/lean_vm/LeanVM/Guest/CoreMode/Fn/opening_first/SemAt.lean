@@ -10,7 +10,7 @@ import LeanVM.Guest.CoreMode.Fn.opening_first.Sem
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemAt
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 import LeanVM.Guest.Bridge.JumpCellsSound
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
@@ -29,7 +29,7 @@ them (`faTail`) and it is no loop.
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.EndExec
 open LeanVM.Guest.CoreMode.Own.opening_queries
 open LeanVM.Protocol.Verifier (gen)

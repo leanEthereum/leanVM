@@ -22,7 +22,7 @@ import LeanVM.Guest.Bytecode
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Guest LeanVM.Guest.Memory LeanVM.Guest.Bridge
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Bridge
 
 public section
 

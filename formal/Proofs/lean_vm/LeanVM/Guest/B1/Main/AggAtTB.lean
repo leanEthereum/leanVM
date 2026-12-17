@@ -10,14 +10,14 @@ module
 public import LeanVM.Guest.B1.Main.AggL0
 public import LeanVM.Guest.B1.Main.AggLoops
 public import LeanVM.Guest.Budget.BoundedWalk
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.B1.Main.BatchPops
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Common.RunsInj
-import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.Exact.Kids
@@ -25,8 +25,8 @@ import LeanVM.Guest.Exact.Pins
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.LowDef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 
 /-!
@@ -54,7 +54,7 @@ its computed hints pass `pinsAll` (`agg_pinned`). `aggregate_claims_loop0`'s tre
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (BytecodeClaim)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)

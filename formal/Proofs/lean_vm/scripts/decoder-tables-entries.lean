@@ -5,6 +5,6 @@
 -/
 import LeanVM.Guest.Glob
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 #eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"

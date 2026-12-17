@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Memory.Canon
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Core.Memory.Retemp
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.CoreRef
@@ -29,8 +29,8 @@ A dead value is no temporary (`dead_retemp`), so a re-choice of temporaries keep
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
-open LeanVM.Guest.Value.Keccak (SlotTail)
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Core.Value.Keccak (SlotTail)
 
 @[expose] public section
 
@@ -281,7 +281,7 @@ end Sound
 
 /-! The kernel decides `deadB` on its copy (`kernel_copy`), `&&` and the matchers as recursors; `hintUses`, which
 `MemCheck`'s copy reaches too, kept. -/
-kernel_copy deadB within LeanVM.Guest.Memory keep hintUses destUses
+kernel_copy deadB within LeanVM.Guest.Memory LeanVM.Core.Memory keep hintUses destUses
 
 /-! ## A dead value is no temporary -/
 

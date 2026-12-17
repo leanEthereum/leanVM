@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.Consts
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 
 @[expose] public section
 
@@ -64,9 +64,9 @@ end LeanVM.Guest.Count
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
+open LeanVM.Core LeanVM.Guest.Completeness
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node
 open LeanVM.Guest.End (Budget)
 

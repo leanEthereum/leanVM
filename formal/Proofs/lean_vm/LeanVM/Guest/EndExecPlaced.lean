@@ -24,7 +24,7 @@ value (`PlacedZeroRef`, from the honest memory). `placedZAll_of`: then the walk'
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Prover.Exec
 
 @[expose] public section

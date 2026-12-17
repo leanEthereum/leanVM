@@ -20,6 +20,7 @@ for its frame predicate `guestQ` (`frameSpec_guest`).
 
 namespace LeanVM.Guest.Mode
 
+open LeanVM.Core hiding Hint
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 

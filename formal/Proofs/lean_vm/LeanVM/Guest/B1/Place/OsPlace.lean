@@ -26,7 +26,7 @@ trees satisfying their predicates (`OsPlaceR.lean` proves it). `Stmt.quietS`: th
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -34,7 +34,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- A quiet atom statement. -/
-def _root_.LeanVM.Guest.Core.Stmt.quietS : Stmt → Bool
+def _root_.LeanVM.Core.Stmt.quietS : Stmt → Bool
   | .atom a => a.quiet
   | _ => false
 

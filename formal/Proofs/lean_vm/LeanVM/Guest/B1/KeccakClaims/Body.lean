@@ -8,14 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.B1.KeccakClaims.Weights
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Pack.P13.Core
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 
 /-!
 # `keccak_claims`' condition
@@ -33,7 +33,7 @@ with the computed one (`kernel_rfl`, `keccak_claims_cond`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

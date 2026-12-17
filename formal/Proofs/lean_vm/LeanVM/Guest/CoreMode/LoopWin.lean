@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreLoopC
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.CoreMode.CoreFacts
 
 /-!
@@ -24,7 +24,7 @@ statements apart (`tailL`). `loopFields_of_wins` gives the fields.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf)
 
 @[expose] public section

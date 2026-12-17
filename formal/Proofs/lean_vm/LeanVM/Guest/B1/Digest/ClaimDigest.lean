@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Digest.ClaimChainHash
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Common.Find
 
 /-!
@@ -24,8 +24,8 @@ list's `HashR` (`claim_list_digest_sound`, by `claim_list_chain_fwd` and `ClaimC
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

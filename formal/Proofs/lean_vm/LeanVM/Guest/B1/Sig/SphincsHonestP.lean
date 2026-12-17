@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Sig.SphincsHonestFors
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.B1.Sig.SphincsHonestHyper
 public import LeanVM.Guest.B1.Sig.IfaceBase
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
@@ -31,8 +31,8 @@ words at the pointer are the claim's cells (`spStores_holds`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

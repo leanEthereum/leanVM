@@ -42,7 +42,7 @@ the run then where the post-state's chain says (`arms_chain`).
 
 namespace LeanVM.Guest.EmitFacts
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.Emit
 
 @[expose] public section
@@ -505,7 +505,7 @@ theorem arm_atC (E : Env) (first jn one fpc en2 xn nf : ℕ) (r : List ℕ) (sc0
 
 /-- A table read by a selector `g^e`: the slot `base + e`'s word. -/
 theorem slot_read {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc xc base en e a : ℕ}
-    (h : Guest.Holds L pc fp (.deref xc base en .cell)) (hx : CellIs L fp xc (.gp e))
+    (h : Core.Holds L pc fp (.deref xc base en .cell)) (hx : CellIs L fp xc (.gp e))
     (hs : L.read (addressOfIndex (base + e)) = some (ofK (addressOfIndex a))) : CellIs L fp en (.gp a) := by
   obtain ⟨pv, v3, hp, -, h3, hv⟩ := h
   unfold CellIs at hx ⊢

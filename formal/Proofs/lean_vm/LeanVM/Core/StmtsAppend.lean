@@ -1,12 +1,12 @@
 /-
-  LeanVM.Guest.StmtsAppend
+  LeanVM.Core.StmtsAppend
 
   `a ⧺ b`: `a ++ b` on statement lists, elaborated with its type given.
 -/
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # Appending statement lists
@@ -18,9 +18,9 @@ known. `a ⧺ b` is the same term, `@HAppend.hAppend (List Stmt) (List Stmt) (Li
 with the type given, so each operand is elaborated once against `List Stmt`.
 -/
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
 
 /-- `a ++ b` on statement lists, with the type given to the elaborator: the same term. -/
 scoped infixl:65 " ⧺ " => @HAppend.hAppend (List Stmt) (List Stmt) (List Stmt) _
 
-end LeanVM.Guest.Core
+end LeanVM.Core

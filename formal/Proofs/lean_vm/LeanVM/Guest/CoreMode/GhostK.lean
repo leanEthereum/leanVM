@@ -22,7 +22,7 @@ and by the pointer it reads (`ixLd`), so a step reads one bucket (`defOfI_eq`, `
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

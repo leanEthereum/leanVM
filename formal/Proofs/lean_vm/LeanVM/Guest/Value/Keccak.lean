@@ -25,7 +25,7 @@ the evaluator).
   layout; `stateOfCells_xor`, `keccak_block`: a state's cells plus a block's nine permute to
   `absorbBlock S (blockBytes odd blk)`.
 
-**Atoms** (`KeccakChain`, namespace `LeanVM.Guest.Core`)
+**Atoms** (`KeccakChain`, namespace `LeanVM.Core`)
 * `KeccakHolds.out_plain`, `KeccakHolds.out_block`,
   `KeccakHolds.out_duplex`: a `KECCAK` atom as Keccak-f[1600] of its state cells,
   as a block's absorption and as the duplex step;
@@ -49,7 +49,7 @@ the evaluator).
 
 **Equal outputs, equal inputs** (`KeccakInj`)
 * `cellsOfState_injective`: a state's thirteen cells determine it;
-  `keccakHolds_state_input_eq` (namespace `LeanVM.Guest.Core`): two `state` `KECCAK`s writing
+  `keccakHolds_state_input_eq` (namespace `LeanVM.Core`): two `state` `KECCAK`s writing
   the same cells in the same layout read the same input (`keccakF1600_injective`,
   `Protocol/Keccak/Inj.lean`).
 

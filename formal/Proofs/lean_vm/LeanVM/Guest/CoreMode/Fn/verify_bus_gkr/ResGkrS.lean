@@ -20,18 +20,18 @@ import LeanVM.Guest.Data.ValNames.gkr_layers__L
 import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
 import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 import LeanVM.Guest.Data.ValNames.gkr_layer__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Sig.Decide
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Gkr.Gls
 import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
@@ -53,9 +53,9 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
 open LeanVM.Guest.B2C (idxOf fsN cellJ siteOf)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -655,7 +655,7 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
   have e169 : σ (.n (val% «verify_bus_gkr» "start_g")) = gen ^ (2 - d % 2) := by
     rw [show (4 : ℕ) = 2 ^ 2 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)] at c168
     rw [c168, e167] at m168
-    apply mul_right_cancel₀ (pow_ne_zero (d % 2) LeanVM.Guest.Value.gen_ne_zero)
+    apply mul_right_cancel₀ (pow_ne_zero (d % 2) LeanVM.Core.Value.gen_ne_zero)
     rw [← m168, ← pow_add, Nat.sub_add_cancel (by omega)]
   -- the root slot
   have m170 := a (pos% «verify_bus_gkr» "s26#0") (.mul (.n (val% «verify_bus_gkr» "nxt~0")) (.n (val% «verify_bus_gkr» "start_g")) (.n (val% «verify_bus_gkr» "start_g"))) (by decide +kernel)

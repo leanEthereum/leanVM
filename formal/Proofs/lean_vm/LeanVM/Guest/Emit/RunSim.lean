@@ -45,7 +45,7 @@ read them), constant along a top-level statement.
 
 namespace LeanVM.Guest.EmitFacts
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.Emit
 
 @[expose] public section
@@ -105,14 +105,14 @@ def ImmIs (X : Emit.Ctx) (w : E) : Imm → Prop
 /-- **What an emitted instruction says of the memory once the run passed it at pc `pc`**, on its
 cells (a `JUMP`'s: that its three words are in `K`). -/
 def ESem (E : Env) (pc : ℕ) : EInstr → Prop
-  | .xor a b c => Guest.Holds E.L pc E.fp (.xor a b c)
-  | .mul a b c => Guest.Holds E.L pc E.fp (.mul a b c)
+  | .xor a b c => Core.Holds E.L pc E.fp (.xor a b c)
+  | .mul a b c => Core.Holds E.L pc E.fp (.mul a b c)
   | .set o k => ∃ w, E.L.read (E.fp * addressOfIndex o) = some w ∧ ImmIs E.X w k
-  | .deref o1 o2 o3 m => Guest.Holds E.L pc E.fp (.deref o1 o2 o3 m)
-  | .slot x first d => Guest.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
+  | .deref o1 o2 o3 m => Core.Holds E.L pc E.fp (.deref o1 o2 o3 m)
+  | .slot x first d => Core.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds E.L E.fp
   | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
-    Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)
+    Core.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)
   | .fail _ => False
 
 /-! ## The scope -/

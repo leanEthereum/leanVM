@@ -22,7 +22,7 @@ here) runs at a frame `g^a` of the memory, `a < 2^κ` (`Check.InMem`), entered o
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 
 @[expose] public section
 

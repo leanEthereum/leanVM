@@ -80,7 +80,7 @@ def render():
     ranges = resgen.down_ranges()
     mod = 'LeanVM.Guest.CoreMode.Gen.AnyLink'
     t = [header(mod, 'The callees reading `child_claim_list_any`\'s entries table.')]
-    t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core\n\n'
+    t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Core LeanVM.Guest\n\n'
              '@[expose] public section\n\n/-- **The callees reading `child_claim_list_any`\'s entries table.** -/\n'
              'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(fn_idx%% «%s», %d, %d)' % F for F in fams),
@@ -90,7 +90,7 @@ def render():
     t = [header(mod, '`anyLink`\'s checks.')]
     t.append(''.join('public import %s\n' % m for m in resgen.down_mods()))
     t.append('public import LeanVM.Guest.CoreMode.Fam.ResA\n\n'
-             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Guest LeanVM.Guest.Res LeanVM.Guest.Memory\n\n'
+             'namespace LeanVM.Guest.EndExec\n\nopen LeanVM.Core LeanVM.Guest LeanVM.Guest.Res LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
              'public section\n\n')
     app = 'anyCallers_0'
     for a, m in ranges[1:]: app = '(%s.append anyCallers_%d)' % (app, a)

@@ -12,11 +12,11 @@ public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.ring_switch_target_loop0
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.StmtsAppend
+public import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Memory.GuestWf
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 public import LeanVM.Guest.Memory.Uniform
@@ -38,9 +38,9 @@ soundness lemma `holds_psRowAt`, the Horner steps by `hz_steps`). `l13_relIn`: t
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Fwd LeanVM.Core.Memory
 
 @[expose] public section
 

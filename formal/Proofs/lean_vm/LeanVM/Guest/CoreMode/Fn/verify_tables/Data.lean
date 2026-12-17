@@ -8,7 +8,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

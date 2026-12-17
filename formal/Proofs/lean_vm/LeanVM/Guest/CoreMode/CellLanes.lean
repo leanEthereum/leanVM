@@ -21,7 +21,7 @@ gives `honB j` with the body's shape (`honB_of_honLS`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 open LeanVM.Guest.Packed (lane lanesEq lanesEq_getD)
 
 /-- A value's cell read from the lanes `L`. -/

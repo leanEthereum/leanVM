@@ -23,7 +23,7 @@ elaborates and checks a function's link equations against its `FnChk` once.
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 public section
 

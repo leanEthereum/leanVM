@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Core.Memory.Regions
-public import LeanVM.Core.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # Straight-line bodies
@@ -63,6 +63,11 @@ theorem walk_straight (σ : Val) (vs : List V) : ∀ pre : List Stmt, pre.all St
     rw [List.cons_append, walk, walk_straight σ vs pre h.2, walk1_straight σ s h.1, Out.seq,
       Out.pre, List.flatMap_cons]
 
+/-- An atom of a block is an event of it. -/
+theorem atom_mem_slEvs {σ : Val} {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) :
+    Ev.atom a ∈ ss.flatMap (slEvs σ) :=
+  List.mem_flatMap.mpr ⟨_, h, by rw [slEvs]; exact List.mem_singleton_self _⟩
+
 /-- A `HeapBuf` hint: its pointer, and its size or the value whose exponent it is. -/
 def Stmt.allocSz : Stmt → Option (V × (ℕ ⊕ V))
   | .atom (.hint (.alloc d n)) => some (d, .inl n)
@@ -75,13 +80,13 @@ def Stmt.addrS : Stmt → Option (V × V)
   | _ => none
 
 /-- A frame a statement sets up: its condition, callee, arguments, returns. -/
-def Stmt.callS : Stmt → Option (Option V × String × List V × List V)
+def Stmt.callS : Stmt → Option (Option V × FnId × List V × List V)
   | .call f args rets => some (none, f, args, rets)
   | .callIf c f args => some (some c, f, args, [])
   | _ => none
 
 /-- The frame of `Stmt.callS` under `σ`. -/
-noncomputable def mkCall (σ : Val) : Option V × String × List V × List V → Call
+noncomputable def mkCall (σ : Val) : Option V × FnId × List V × List V → Call
   | (none, f, args, rets) => ⟨f, args, rets, true⟩
   | (some c, f, args, rets) => ⟨f, args, rets, decide (σ c ≠ 0)⟩
 
@@ -164,7 +169,11 @@ theorem allocDsts_atoms {as : List Atom} (h : as.all (fun a => !atomAllocB a) = 
     simp only [allocDsts, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.allocDst?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllocB a) = true) :
@@ -176,7 +185,11 @@ theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllo
     simp only [allocs, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.alloc?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem addrs_atoms (as : List Atom) : addrs (as.map Ev.atom) = as.filterMap atomAddr? := by
@@ -245,7 +258,7 @@ theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Stmt.straig
 
 /-! ## A fused dispatch between straight runs -/
 
-theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List String) (j i : ℕ),
+theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (j i : ℕ),
     i < fs.length → j + fs.length ≤ 2 ^ 64 - 1 → σ x = ofK (addressOfIndex (j + i)) →
     pick σ x args rets j fs = .fall [.call fs[i]! args rets]
   | [], _, _, hi, _, _ => absurd hi (by simp)
@@ -268,7 +281,7 @@ theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List String)
 /-- **A body: a straight run, a fused dispatch, a straight run, a return**, walks the runs and
 the callee the selector picks. -/
 theorem walk_dispatch (σ : Val) (pre post : List Stmt) (hpre : pre.all Stmt.straight = true)
-    (hpost : post.all Stmt.straight = true) (x : V) (fs : List String) (args rets vs : List V)
+    (hpost : post.all Stmt.straight = true) (x : V) (fs : List FnId) (args rets vs : List V)
     {i : ℕ} (hi : i < fs.length) (hfl : fs.length ≤ 2 ^ 64 - 1) (hx : σ x = ofK
         (addressOfIndex i)) :
     walk σ (pre ++ .dispatch x fs args rets :: (post ⧺ [.ret vs])) =

@@ -24,7 +24,7 @@ module
 %s
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest
 open LeanVM.Guest.B1.Main (dlK clC clS ccC ccS dvC dvS dvP l5A0 l5A1 l5A2 l6A0 agA0 agA1)
 
 @[expose] public section
@@ -119,7 +119,7 @@ module
 @IMPORTS@
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
 
 @[expose] public section
 
@@ -184,7 +184,7 @@ module
 %s
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data
 
 @[expose] public section
 %s

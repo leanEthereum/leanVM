@@ -25,7 +25,7 @@ arity, the return's continuation and the cells' bound.
 
 namespace LeanVM.Guest.EmitFacts
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
   LeanVM.Guest.Local LeanVM.Guest.Emit
 
 public section

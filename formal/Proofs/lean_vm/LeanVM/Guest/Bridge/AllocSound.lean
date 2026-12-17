@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Bridge.AllocDefs
 import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 import Mathlib.Data.List.Basic
 
 /-!
@@ -22,7 +22,7 @@ sizes (`allocs_of_shape`). `pairsA_get`: the `k`-th buffer hint compiles the `k`
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
