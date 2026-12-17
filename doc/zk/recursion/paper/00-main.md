@@ -98,4 +98,13 @@ Not yet filled. An empty register means the sections have not reported, not that
 Statement-level items from the first review:
 
 1. `wrapperProgram` and `Wrapper.Extracts` have no Lean definition (Theorem 1, items 3 and 4).
+From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison to an averaged bound `2^-181` under three hypotheses that are all open for the single placement:
+
+- **H-real.** One switch vector in the kernel of the whole linear disclosure must realize every target table of sixteen responses in all twelve labels at once, with only top outputs against every left column. No proof exists for the current placement. Depends on section 20.
+- **H-end.** The endpoint rank table of `EndpointBounds.lean` was derived for earlier placements and has not been redone for the single placement, nor have its kernel corrections.
+- **H-prod.** `GraphEstimate` in `GraphMoment.lean` is a hypothesis. Its paper argument is for older placements.
+- The twelve certificate rank facts rest on a Rust run with no kernel check.
+- Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
+- Bus products that share switches with the hash calls must be functions of the linear readings and retained coordinates (to check against section 30).
+
 2. `routes.md` and `low.md` describe a route bit entering the guest and one placement per route. `single.md` and the Lean `Wrapper.execute` have one program and one hint law for both routes. Sections 20 and 40 must confirm that the low-route counts use the common placement.
