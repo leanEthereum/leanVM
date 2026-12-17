@@ -136,4 +136,38 @@ theorem lane_mul_comm (a b : K) : (a * b).lane.toBitVec = (b * a).lane.toBitVec 
 theorem xor_xor_cancel_left {w : Nat} (a b : BitVec w) : a ^^^ (a ^^^ b) = b := by
   rw [← BitVec.xor_assoc, BitVec.xor_self, BitVec.zero_xor]
 
+/-- Kraken's carry-less product of two `K` elements' bits is the contract's `clmulK`. -/
+theorem clmul_bits (a b : K) : BitVec.clmul (bits a) (bits b) = clmulK a b := by
+  have hp := wide_clmul 64 a.lane 0 b.lane 0 0
+  rw [wide_zero, ← clmul_eq_clmulWide_wide] at hp
+  exact hp.symm
+
+/-- The bits of `reduceK v`. -/
+theorem bits_reduceK (v : BitVec 128) : bits (reduceK v) = reduceBV (high v) (low v) := by
+  simp only [bits, reduceK, toBitVec_reduce, high, low]
+
+/-- Two `K` elements with the same bits are equal. -/
+theorem eq_of_bits {a b : K} (h : bits a = bits b) : a = b := by
+  cases a; cases b; congr; exact UInt64.toBitVec_inj.1 h
+
+/-- `K`'s product is the carry-less product reduced. -/
+theorem reduceK_clmulK (a b : K) : reduceK (clmulK a b) = a * b :=
+  eq_of_bits (by rw [bits_reduceK, ← clmul_bits]; exact (lane_mul a b).symm)
+
+/-- The bits of a sum. -/
+theorem bits_add (a b : K) : bits (a + b) = bits a ^^^ bits b := by
+  simp only [bits, lane_add, UInt64.toBitVec_xor]
+
+/-- The reduction is additive. -/
+theorem reduceK_xor (v w : BitVec 128) : reduceK (v ^^^ w) = reduceK v + reduceK w :=
+  eq_of_bits (by rw [bits_add, bits_reduceK, bits_reduceK, bits_reduceK, high_xor, low_xor, reduceBV_xor])
+
+/-- Coefficient `k` of `x * y`, before the reductions of `K`, reduces to coefficient `k` of `x * y`. -/
+theorem reduceK_unreducedE (k : Fin 3) (x y : E) : reduceK (unreducedE k x y) = (x * y).limb k := by
+  match k with
+  | 0 | 1 | 2 =>
+    simp only [unreducedE, E.limb, reduceK_xor, reduceK_clmulK, mul_c0, mul_c1, mul_c2, ite_true, ite_false,
+      Fin.reduceEq]
+    all_goals exact eq_of_bits (by simp only [bits_add]; ac_rfl)
+
 end FieldAsm

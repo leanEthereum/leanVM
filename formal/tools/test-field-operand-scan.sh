@@ -6,21 +6,26 @@
 # or the fragment macro, no options, braces, `asm !`, a renamed `asm`, a raw string, a decoy write list), or
 # hides a binding behind a Lean form the scan would misread (a column-0 continuation, a nested comment, a notation,
 # a decoy program, a helper hypothesis, a postcondition without `Keeps writes`) or a Rust one (a built-in macro, a
-# changed or shadowed `spill`). The last case is a routine edit, which passes.
+# changed or shadowed `spill`). The `zmm` cases break `x8.rs`'s binding: a clobber dropped, a register read at another
+# width, the spill table bound elsewhere or rebuilt. The next cases change a helper, a contract's binder, a clobber of
+# a sum, the import of the spill table's intrinsic, or put a spill table in the other file. Each failing case names the
+# hit it expects. The last case is a routine edit, which passes.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
-  crates/field/src/lib.rs)
+  crates/field/src/lib.rs crates/field/src/x8.rs)
 
-# `case_ NAME EXPECTED [FILE SED]...`: a copy with each `SED` applied to its `FILE`, in order, exits with `EXPECTED`.
+# `case_ NAME HIT [FILE SED]...`: a copy with each `SED` applied to its `FILE` (a new file starts as one empty line), in order, passes if `HIT` is empty, and
+# otherwise fails with `HIT` in its report, so that each case fails for its own reason.
 case_() {
-  local name=$1 expected=$2 actual=0
+  local name=$1 hit=$2 actual=0
   shift 2
   for f in "${files[@]}"; do mkdir -p "$work/$name/$(dirname "$f")" && cp "$repo/$f" "$work/$name/$f"; done
   while [ $# -gt 0 ]; do
+    [ -e "$work/$name/$1" ] || { mkdir -p "$(dirname "$work/$name/$1")" && echo > "$work/$name/$1"; }
     cp "$work/$name/$1" "$work/$name.before"
     sed -i "$2" "$work/$name/$1"
     if cmp -s "$work/$name.before" "$work/$name/$1"; then
@@ -30,68 +35,96 @@ case_() {
     shift 2
   done
   python3 -I "$here/field-operand-scan.py" "$work/$name" > "$work/$name.out" 2>&1 || actual=$?
-  if [ "$actual" != "$expected" ]; then
-    cat "$work/$name.out"
-    printf '%s: expected exit %s, got %s\n' "$name" "$expected" "$actual" >&2
-    exit 1
-  fi
+  if [ -z "$hit" ] && [ "$actual" = 0 ]; then return; fi
+  if [ -n "$hit" ] && [ "$actual" = 1 ] && grep -qF -- "$hit" "$work/$name.out"; then return; fi
+  cat "$work/$name.out"
+  printf '%s: expected %s, got exit %s\n' "$name" "${hit:-a pass}" "$actual" >&2
+  exit 1
 }
 
-case_ clean 0
-case_ dropped_clobber 1 "${files[0]}" 's/ out("xmm14") _,//'
-case_ read_not_taken 1 "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") spill(), in("xmm9") spill(),/'
-case_ narrow_writes 1 "${files[2]}" 's/\.mm7, \.mm8\]/.mm7]/'
-case_ no_contract 1 "${files[2]}" '/eMulKAvx : EMulK/d'
-case_ spill 1 "${files[2]}" 's/0xc3d8eef5/0xc3d8eef4/'
-case_ commented_clobber 1 "${files[0]}" 's| out("xmm14") _,| // out("xmm14") _,\n|'
-case_ cfg_clobber 1 "${files[0]}" 's| out("xmm14") _,| #[cfg(any())] out("xmm14") _,|'
-case_ extra_instruction 1 "${files[0]}" 's|include_str!("../asm/x86_64/k_mul_avx.s"),|&\n "vpxor %xmm9, %xmm9, %xmm9",|'
-case_ no_options 1 "${files[0]}" '0,/options(att_syntax, pure, nomem, nostack, preserves_flags),/s///'
-case_ braces 1 "${files[0]}" '0,/asm!(/s//asm! {/'
-case_ other_form 1 "${files[2]}" 's/low (xmm s .mm1) = bits b →/& xmm s RegMm.mm6 = 0 →/'
-case_ macro_instruction 1 "${files[0]}" \
+case_ clean ''
+case_ dropped_clobber '`e_mul` binds as written' "${files[0]}" 's/ out("xmm14") _,//'
+case_ read_not_taken '`k_mul` binds as read xmm0, xmm1, xmm4, xmm9' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") spill(), in("xmm9") spill(),/'
+case_ narrow_writes '`e_square` binds as written' "${files[2]}" 's/\.mm7, \.mm8\]/.mm7]/'
+case_ no_contract '`e_mul_k` inlines `e_mul_k_avx.s`, which `Theorems` gives no contract' "${files[2]}" '/eMulKAvx : EMulK/d'
+case_ spill '`SPILL` is 0xc3d8eef5' "${files[2]}" 's/0xc3d8eef5/0xc3d8eef4/'
+case_ commented_clobber '`e_mul` binds as written' "${files[0]}" 's| out("xmm14") _,| // out("xmm14") _,\n|'
+case_ cfg_clobber 'a `cfg` that is not a `#[cfg(...)]` on a `macro_rules!`' "${files[0]}" 's| out("xmm14") _,| #[cfg(any())] out("xmm14") _,|'
+case_ extra_instruction 'a string literal outside' "${files[0]}" 's|include_str!("../asm/x86_64/k_mul_avx.s"),|&\n "vpxor %xmm9, %xmm9, %xmm9",|'
+case_ no_options '`k_mul`'\''s `asm!` does not end with' "${files[0]}" '0,/options(att_syntax, pure, nomem, nostack, preserves_flags),/s///'
+case_ braces '`asm` named other than by' "${files[0]}" '0,/asm!(/s//asm! {/'
+case_ other_form '`KMul` names a register outside the form' "${files[2]}" 's/low (xmm s .mm1) = bits b →/& xmm s RegMm.mm6 = 0 →/'
+case_ macro_instruction 'macro `e_mul_fragment` does not expand to exactly one fragment' "${files[0]}" \
   '0,/include_str!("..\/asm\/x86_64\/e_mul_avx.s")/s//concat!(&, "vpxor %xmm9, %xmm9, %xmm9")/'
-case_ two_contracts 1 "${files[2]}" \
+case_ two_contracts '`Theorems` gives `k_mul_avx.s` two contracts' "${files[2]}" \
   's/^  kMulAvx : KMul Code.X64.kMulAvx kMulWrites$/&\n  kMulAvx2 : KMul Code.X64.kMulAvx kMulWrites/'
-case_ nested_comment 1 "${files[0]}" 's| out("xmm3") _,| /* /* */ out("xmm3") _, // */\n|'
-case_ spaced_asm 1 "${files[0]}" '0,/asm!(/s//asm !(/'
-case_ renamed_asm 1 "${files[0]}" 's/^use core::arch::asm;$/&\nuse core::arch::asm as run;/'
-case_ raw_string 1 "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") pick(spill(), r#"x"#),/'
-case_ spill_value 1 "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") single(0),/'
-case_ appended_writes 1 "${files[2]}" 's/\.mm3, \.mm5\]$/.mm3] ++ [.mm5]/'
-case_ decoy_namespace 1 "${files[2]}" 's/^end FieldAsm.Statement.X64$/namespace Unused\nend Unused\n&/'
-case_ abbrev_contract 1 "${files[2]}" 's/^def KMul (code/abbrev KMul (code/'
+case_ nested_comment 'a block comment, which nests in Rust' "${files[0]}" 's| out("xmm3") _,| /* /* */ out("xmm3") _, // */\n|'
+case_ spaced_asm '`asm` named other than by' "${files[0]}" '0,/asm!(/s//asm !(/'
+case_ renamed_asm '`asm` named other than by' "${files[0]}" 's/^use core::arch::asm;$/&\nuse core::arch::asm as run;/'
+case_ raw_string 'a raw string' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") pick(spill(), r#"x"#),/'
+case_ spill_value '`k_mul` binds as bound to spill() none' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") single(0),/'
+case_ appended_writes '`kMulWrites` is not one literal' "${files[2]}" 's/\.mm3, \.mm5\]$/.mm3] ++ [.mm5]/'
+case_ decoy_namespace 'not exactly one namespace' "${files[2]}" 's/^end FieldAsm.Statement.X64$/namespace Unused\nend Unused\n&/'
+case_ abbrev_contract 'a line outside the form the scan reads: `abbrev KMul' "${files[2]}" 's/^def KMul (code/abbrev KMul (code/'
 rs=${files[0]} code=${files[1]} st=${files[2]}
 k_writes='s/^abbrev kMulWrites : List RegMm := \[.mm0, .mm1, .mm2, .mm3, .mm5\]$/'
 k_no_xmm5='0,/out("xmm3") _, out("xmm5") _,$/s//out("xmm3") _,/'
-case_ continuation 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]\n|>.concat .mm5/"
-case_ nested_lean_comment 1 "$rs" "$k_no_xmm5" "$st" \
+case_ continuation 'a line outside the form the scan reads: `|>.concat .mm5`' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]\n|>.concat .mm5/"
+case_ nested_lean_comment 'a line outside the form the scan reads: `abbrev kMulWrites : List (RegMm)' "$rs" "$k_no_xmm5" "$st" \
   "${k_writes}abbrev kMulWrites : List (RegMm) := [.mm0, .mm1, .mm2, .mm3, .mm5]\n\/- \/- -\/\nabbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]\n-\//"
-case_ notation 1 "$rs" "$k_no_xmm5" "$st" \
+case_ notation '`notation`, which can rebind a name' "$rs" "$k_no_xmm5" "$st" \
   "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]\nlocal notation \"kMulWrites\" => [RegMm.mm0, RegMm.mm1, RegMm.mm2, RegMm.mm3, RegMm.mm5]/"
-case_ decoy_program 1 \
+case_ decoy_program '`k_mul` binds as written' \
   "$rs" '0,/out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _,$/s//out("xmm5") _,/' \
   "$rs" '0,/out("xmm3") _, out("xmm5") _,$/s//out("xmm3") _, out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _,/' \
   "$code" 's/^end$/\/- \/- -\/\ndef eSquareAvx : Program := field_x64 "k_mul_avx"\ndef kMulAvx : Program := field_x64 "e_square_avx"\n-\/\n&/'
-case_ helper_hypothesis 1 "$rs" '0,/in("xmm4") spill(),/s///' \
+case_ helper_hypothesis 'a line outside the form the scan reads: `abbrev SpillIn' "$rs" '0,/in("xmm4") spill(),/s///' \
   "$st" 's/^def KMul (code/abbrev SpillIn (s : MachineData) : Prop := xmm s .mm4 = spill\n\n&/' \
   "$st" 's/bits b → xmm s .mm4 = spill →/bits b → SpillIn s →/'
-case_ postcondition 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+x8=${files[4]}
+case_ zmm_dropped_clobber '`e8_mul` binds as written' "$x8" 's/ out("zmm22") _,//'
+case_ zmm_width '`e8_mul` binds as read' "$st" 's/zmm s .mm7 = plane (E.c2 ∘ y)/xmm s .mm7 = pair (y 0).c2 (y 0).c2/'
+case_ zmm_spill_register '`e8_mul` binds as bound to spill() zmm3' "$x8" 's/in("zmm4") spill8(),/in("zmm3") spill8(),/'
+case_ zmm_spill_table '`fn spill8` not exactly once' "$x8" 's/_mm512_broadcast_i32x4(spill())/_mm512_set1_epi64(0)/'
+case_ zmm_spill_width '`e8_mul` binds as bound to spill() xmm4' "$x8" 's/in("zmm4") spill8(),/in("xmm4") spill(),/'
+case_ postcondition '`KMul`'\''s postcondition does not end with `Keeps writes s s'\''`' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" "s/bits (a \* b) ∧ Keeps writes s s'/bits (a * b) ∧ Keeps (writes.concat .mm5) s s'/"
-case_ builtin_macro 1 "$rs" 's|include_str!("../asm/x86_64/k_mul_avx.s"),|concat!(),|' \
+case_ builtin_macro 'macro `concat` is not named `*_fragment`' "$rs" 's|include_str!("../asm/x86_64/k_mul_avx.s"),|concat!(),|' \
   "$rs" '$a macro_rules! concat {\n    () => {\n        include_str!("../asm/x86_64/k_mul_avx.s")\n    };\n}'
-case_ spill_body 1 "$rs" 's/(SPILL >> 64)/(SPILL >> 60)/'
-case_ spill_shadow 1 "$rs" 's/^pub fn k_mul(a: K, b: K) -> K {$/&\n    let spill = || single(0);/'
-case_ inline_notation 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+case_ spill_body '`fn spill` not exactly once' "$rs" 's/(SPILL >> 64)/(SPILL >> 60)/'
+case_ spill_shadow '`spill` named other than by its definition' "$rs" 's/^pub fn k_mul(a: K, b: K) -> K {$/&\n    let spill = || single(0);/'
+case_ inline_notation '`notation`, which can rebind a name' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" 's/^def low (v : BitVec 128) : BitVec 64 := v.setWidth 64$/& local notation "kMulWrites" => [RegMm.mm0, RegMm.mm5]/'
-case_ let_keeps 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+case_ let_keeps '`let`, which can rebind a name' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" 's/^  ∀ \[Host\] (a b : K) (s : MachineData),$/&\n    let Keeps := fun (_ : List RegMm) (_ _ : MachineData) => True;/'
-case_ or_post 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+case_ or_post '`KMul` is not `∀ [Host]' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" "s/fun s' ↦ low (xmm s' .mm0) = bits (a \* b)/fun s' ↦ True ∨ low (xmm s' .mm0) = bits (a * b)/"
-case_ vacuous_hypothesis 1 "$st" 's/bits b → xmm s .mm4 = spill →/& (∀ r, xmm s r = 0) →/'
-case_ keeps_body 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+case_ vacuous_hypothesis '`KMul` is not `∀ [Host]' "$st" 's/bits b → xmm s .mm4 = spill →/& (∀ r, xmm s r = 0) →/'
+case_ keeps_body 'helper `Keeps` is not exactly' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" 's/∀ r ∉ writes,/∀ r ∉ writes ++ [.mm5],/'
-case_ runs_body 1 "$st" 's/code.wp Q (fun _ _ => False) s/code.wp Q (fun _ _ => True) s/'
-case_ code_continuation 1 "$code" 's/^def eMulAvx : Program := field_x64 "e_mul_avx"$/&\n  |> id/'
-case_ outer_macro 1 "${files[3]}" '0,/^mod x86_64;$/s//macro_rules! e_mul_fragment { () => { "" }; }\n&/'
-case_ doc_glob 0 "$rs" '1s|.*|//! The products by the fragments `asm/x86_64/*.s`.|'
+case_ runs_body 'helper `Runs` is not exactly' "$st" 's/code.wp Q (fun _ _ => False) s/code.wp Q (fun _ _ => True) s/'
+case_ code_continuation 'a line outside the form the scan reads: `|> id`' "$code" 's/^def eMulAvx : Program := field_x64 "e_mul_avx"$/&\n  |> id/'
+case_ outer_macro 'crates/field/src/lib.rs: `macro_rules!`' "${files[3]}" '0,/^mod x86_64;$/s//macro_rules! e_mul_fragment { () => { "" }; }\n&/'
+case_ helper_clmulK 'helper `clmulK` is not exactly' "$st" 's/0 0).1.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).2/0 0).2.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).1/'
+case_ helper_evens 'helper `evens` is not exactly' "$st" 's/f 6 ++ f 4 ++ f 2 ++ f 0/f 4 ++ f 6 ++ f 2 ++ f 0/'
+case_ helper_reduce8 'helper `reduce8` is not exactly' "$st" 's/i.val % 2 = 0 then e else o/i.val % 2 = 1 then e else o/'
+case_ helper_spill8 'helper `spill8` is not exactly' "$st" 's/^def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill$/def spill8 : BitVec 512 := spill ++ spill ++ spill ++ 0/'
+case_ helper_plane 'helper `plane` is not exactly' "$st" 's/bits (f 7) ++ bits (f 6)/bits (f 6) ++ bits (f 7)/'
+case_ binder_width '`Sum8Reduce` is not `∀ [Host]' "$st" 's/(v0 v1 v2 : BitVec 512)/(v0 v1 v2 : BitVec 256)/'
+case_ binder_lanes '`Mixed8Add` is not `∀ [Host]' "$st" 's/(k : Fin 8 → K)/(k : Fin 4 → K)/'
+case_ xmm_out_dropped '`sum8_reduce` binds as written' "$x8" 's/ out("zmm8") _,$//'
+case_ intrinsic_glob '`_mm512_broadcast_i32x4` not imported by name' "$x8" 's/^use core::arch::x86_64::{__m128i, __m512i, _mm512_broadcast_i32x4};$/use core::arch::x86_64::*;/'
+case_ intrinsic_crate '`_mm512_broadcast_i32x4` not imported by name' \
+  "$x8" 's/^use core::arch::x86_64::{__m128i, __m512i, _mm512_broadcast_i32x4};$/use core::arch::x86_64::{__m128i, __m512i};/' \
+  "$x8" 's/^use crate::x86_64::{high, low};$/use crate::x86_64::{_mm512_broadcast_i32x4, high, low};/'
+case_ intrinsic_alias 'a `use` outside' "$rs" 's/^use core::arch::asm;$/&\nuse crate::portable as _mm;/'
+case_ spill_in_x8 'a `SPILL`, which only `x86_64.rs` holds' "$x8" 's/^use crate::E;$/&\nconst SPILL: u128 = 0;/'
+case_ spill8_in_x86 'a `spill8`, which only `x8.rs` holds' "$rs" 's/^use core::arch::asm;$/&\nfn spill8() {}/'
+case_ intrinsic_rename 'a `use` outside' "$x8" 's/_mm512_broadcast_i32x4};$/_mm512_zextsi128_si512 as _mm512_broadcast_i32x4};/'
+case_ subfolder_macro 'crates/field/src/util/mod.rs: `macro_rules!`' \
+  crates/field/src/util/mod.rs '1s/^$/macro_rules! include_str { ($p:expr) => { "" }; }/' \
+  "${files[3]}" '0,/^mod x86_64;$/s//#[macro_use]\nmod util;\n&/'
+case_ extern_crate '`extern crate`' "${files[3]}" '0,/^mod x86_64;$/s//extern crate core as std2;\n&/'
+case_ result_width '`sum8_reduce` binds as result' "$x8" 's/out("xmm1") c2,/out("zmm1") c2,/'
+case_ result_dropped '`e8_mul_sum` binds as result' "$x8" 's/out("zmm16") s0,/out("zmm16") _,/'
+case_ doc_glob '' "$rs" '1s|.*|//! The products by the fragments `asm/x86_64/*.s`.|'

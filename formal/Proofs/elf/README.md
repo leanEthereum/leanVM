@@ -4,7 +4,7 @@ The Lean package, over Kraken, on which the proofs of rustc's machine code (`../
 
 ## Kraken
 
-`lakefile.toml` pins Kraken at [`tcoratger/kraken`](https://github.com/tcoratger/kraken/tree/leanvm-field-asm) commit `79410d1d1d62119c87abff9d7c295c7acc7c0f17`: upstream `AeneasVerif/kraken` at `bf9a5e3` (the merge of upstream pull request 266) plus six commits:
+`lakefile.toml` pins Kraken at [`tcoratger/kraken`](https://github.com/tcoratger/kraken/tree/leanvm-field-asm) commit `0f5c27e512bfdc76b6fa61b4b5a6deb7958c7815`: upstream `AeneasVerif/kraken` at `bf9a5e3` (the merge of upstream pull request 266) plus eight commits:
 
 - `b339d5b` feat(x64): parse indexed addresses without a base register
 - `e9538bf` feat(x64): model register-base bt and bts instructions
@@ -12,9 +12,11 @@ The Lean package, over Kraken, on which the proofs of rustc's machine code (`../
 - `6930e39` feat(x64): resolve GOT slots and parse indirect branch targets
 - `311a938` feat(x64): model vpclmulqdq, vpxor and vpextrq
 - `79410d1` feat(x64): model vpternlogq, vpshufd, vpsllq, vpsrlq, vpunpck{l,h}qdq and vpshufb
+- `69357aa` feat(x64): model vpxorq and vpaddq
+- `0f5c27e` feat(x64): model vshufi64x2
 
 The upstream draft pull request [AeneasVerif/kraken#274](https://github.com/AeneasVerif/kraken/pull/274) carries the first four, rebased on a later upstream commit.
 
-The last two model the instructions of the field's fragments (`../field_asm`).
+The last four model the instructions of the field's fragments (`../field_asm`).
 
 The proofs trust Kraken's `step1`, its instruction models and its parsers: a theorem about a function is a theorem about Kraken's model of its assembly. To review an update of the pin, read the commits it adds over upstream: `git log --oneline bf9a5e3..<rev>` in `formal/Proofs/elf/.lake/packages/Kraken`.

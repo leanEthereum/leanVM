@@ -2,6 +2,8 @@
 //!
 //! On x86-64 with AVX and PCLMULQDQ, each product is an assembly fragment of `asm/x86_64`.
 //!
+//! With AVX-512F, AVX-512BW and VPCLMULQDQ, so are eight products at once (`x8`).
+//!
 //! `formal/Proofs/field_asm` proves each fragment computes the product of `formal/Spec/Field.lean`.
 //!
 //! Elsewhere, the same products run on plain integers.
@@ -29,6 +31,14 @@ mod x86_64;
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx", target_feature = "pclmulqdq"))]
 use x86_64 as arch;
+
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx512f",
+    target_feature = "avx512bw",
+    target_feature = "vpclmulqdq"
+))]
+pub mod x8;
 
 #[cfg(not(all(target_arch = "x86_64", target_feature = "avx", target_feature = "pclmulqdq")))]
 use portable as arch;

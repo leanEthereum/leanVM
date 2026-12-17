@@ -34,6 +34,7 @@ class LeanTests(unittest.TestCase):
             "formal/Proofs/field_asm/FieldAsm/X64.lean": {"sig_asm"},
             "crates/field/asm/x86_64/e_mul_avx.s": RUST_READERS | {"sig_asm"},
             "crates/field/src/x86_64.rs": RUST_READERS | {"sig_asm"},
+            "crates/field/src/x8.rs": RUST_READERS | {"sig_asm"},
             "crates/field/src/lib.rs": RUST_READERS,
         }
         for path, groups in cases.items():

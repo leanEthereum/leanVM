@@ -39,24 +39,24 @@ private theorem getLsbD_foldl_lanes {w c : Nat} (f : Nat → BitVec c) (i : Nat)
         simp [h1, h2, BitVec.getLsbD_of_ge (f n) (i - c * n) (by omega)]
 
 /-- Bit `i` of a vector built lane by lane: bit `i % c` of lane `i / c`. -/
-private theorem getLsbD_ofLanes {w c : Nat} (f : Nat → BitVec c) (i : Nat) (hc : 0 < c) (hw : w % c = 0) :
+theorem getLsbD_ofLanes {w c : Nat} (f : Nat → BitVec c) (i : Nat) (hc : 0 < c) (hw : w % c = 0) :
     (BitVec.ofLanes w c f).getLsbD i = (decide (i < w) && (f (i / c)).getLsbD (i % c)) := by
   rw [BitVec.ofLanes, getLsbD_foldl_lanes f i hc, Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hw)]
   by_cases h : i < w <;> simp [h]
 
 /-- Bit `j` of lane `k`. -/
-private theorem getLsbD_lane {w : Nat} (c k : Nat) (v : BitVec w) (j : Nat) :
+theorem getLsbD_lane {w : Nat} (c k : Nat) (v : BitVec w) (j : Nat) :
     (v.lane c k).getLsbD j = (decide (j < c) && v.getLsbD (c * k + j)) := by
   simp [BitVec.lane, BitVec.getLsbD_extractLsb', Nat.add_comm]
 
 /-- Bit `i` of a vector built lane by lane, as `getElem`. -/
-private theorem getElem_ofLanes {w c : Nat} (f : Nat → BitVec c) (i : Nat) (hi : i < w) (hc : 0 < c)
+theorem getElem_ofLanes {w c : Nat} (f : Nat → BitVec c) (i : Nat) (hi : i < w) (hc : 0 < c)
     (hw : w % c = 0) : (BitVec.ofLanes w c f)[i] = (f (i / c))[i % c]'(Nat.mod_lt _ hc) := by
   rw [← BitVec.getLsbD_eq_getElem, getLsbD_ofLanes f i hc hw]
   simp [hi, BitVec.getLsbD_eq_getElem (Nat.mod_lt _ hc)]
 
 /-- Bit `j` of lane `k`, as `getElem`. -/
-private theorem getElem_lane {w : Nat} (c k : Nat) (v : BitVec w) (j : Nat) (hj : j < c) :
+theorem getElem_lane {w : Nat} (c k : Nat) (v : BitVec w) (j : Nat) (hj : j < c) :
     (v.lane c k)[j] = v.getLsbD (c * k + j) := by
   rw [← BitVec.getLsbD_eq_getElem, getLsbD_lane]
   simp [hj]
@@ -75,7 +75,7 @@ private theorem getLsbD_q2 (h l : BitVec 64) (i : Nat) :
     · simp [hi, BitVec.getLsbD_of_ge h (i - 64) (by omega)]
 
 /-- Bit `i` of `q2 h l`, as `getElem`. -/
-private theorem getElem_q2 (h l : BitVec 64) (i : Nat) (hi : i < 128) :
+theorem getElem_q2 (h l : BitVec 64) (i : Nat) (hi : i < 128) :
     (q2 h l)[i] = if hl : i < 64 then l[i] else h[i - 64] := by
   rw [← BitVec.getLsbD_eq_getElem, getLsbD_q2]
   split
@@ -176,7 +176,7 @@ theorem mapLanes_q2 (f : BitVec 64 → BitVec 64) (h l : BitVec 64) :
     simp [h', h1, h2, hh]
 
 /-- `VPTERNLOGQ $0x96` is the three-way XOR. -/
-theorem ternaryLogic_xor3 (a b c : BitVec 128) :
+theorem ternaryLogic_xor3 {w : Nat} (a b c : BitVec w) :
     BitVec.ternaryLogic a b c 150#8 = a ^^^ b ^^^ c := by
   ext i hi
   simp [BitVec.ternaryLogic, List.range_succ]
@@ -267,5 +267,31 @@ theorem shuffle_spill (m n : BitVec 64) :
     have := h.isLt
     omega
   exact shuffleBytes_lookup spill _ _ (top m) (top n) spill_lane_zero
+
+/-- A vector built lane by lane reads only its lanes. -/
+theorem ofLanes_congr {w c : Nat} (hc : 0 < c) (hw : w % c = 0) {f g : Nat → BitVec c}
+    (h : ∀ i < w / c, f i = g i) : BitVec.ofLanes w c f = BitVec.ofLanes w c g := by
+  ext i hi
+  rw [getElem_ofLanes _ _ hi hc hw, getElem_ofLanes _ _ hi hc hw,
+    h _ ((Nat.div_lt_iff_lt_mul hc).2 (by rw [Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hw)]; exact hi))]
+
+/-- Two quadwords built lane by lane. -/
+theorem ofLanes_q2 (g : Nat → BitVec 64) : BitVec.ofLanes 128 64 g = q2 (g 1) (g 0) := by
+  ext i hi
+  rw [getElem_ofLanes _ _ hi (by decide) rfl, getElem_q2 _ _ _ hi]
+  by_cases h : i < 64
+  · simp [h, Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h]
+  · simp [h, show i / 64 = 1 by omega, show i % 64 = i - 64 by omega]
+
+/-- Two quadwords added lane by lane. -/
+theorem addLanes_q2 (h l h' l' : BitVec 64) :
+    (BitVec.ofLanes 128 64 fun i ↦ (q2 h l).lane 64 i + (q2 h' l').lane 64 i) = q2 (h + h') (l + l') := by
+  have hl (h l : BitVec 64) : (q2 h l).lane 64 0 = l := BitVec.extractLsb'_append_eq_right
+  have hh (h l : BitVec 64) : (q2 h l).lane 64 1 = h := high_q2 h l
+  rw [ofLanes_q2, hl, hl, hh, hh]
+
+/-- A quadword doubled is shifted left by one. -/
+theorem add_self_eq_shiftLeft (x : BitVec 64) : x + x = x <<< 1 := by
+  bv_omega
 
 end FieldAsm.X64

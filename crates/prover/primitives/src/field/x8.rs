@@ -10,9 +10,8 @@ use core::arch::x86_64::*;
 use core::mem::MaybeUninit;
 use core::ops::{Add, AddAssign, BitXor, BitXorAssign, Mul};
 
-use super::gf2_64::{F64, reduce};
+use super::gf2_64::F64;
 use super::gf2_64x3::F192;
-use super::gf2_64x3::x86_64::{fold, reduce_halves512};
 use crate::simd::transpose8;
 
 /// Eight elements; register `k` is coefficient `k` of lanes `0..8`.
@@ -242,31 +241,10 @@ impl F192x8 {
         Self(std::array::from_fn(|k| select(a.0[k], HI, b.0[k]))).write(&mut halves[1]);
     }
 
-    /// The even-lane and odd-lane unreduced products, y-folded.
-    #[inline(always)]
-    fn products(self, b: Self) -> ([__m512i; 3], [__m512i; 3]) {
-        let [a0, a1, a2] = self.0;
-        let [b0, b1, b2] = b.0;
-        let xa = [a0, a1, a2, xor(a0, a1), xor(a0, a2), xor(a1, a2)];
-        let xb = [b0, b1, b2, xor(b0, b1), xor(b0, b2), xor(b1, b2)];
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-        let (even, odd) = unsafe {
-            (
-                std::array::from_fn::<_, 6, _>(|i| _mm512_clmulepi64_epi128::<0x00>(xa[i], xb[i])),
-                std::array::from_fn::<_, 6, _>(|i| _mm512_clmulepi64_epi128::<0x11>(xa[i], xb[i])),
-            )
-        };
-        let [p0, p1, p2, p01, p02, p12] = even;
-        let even = fold(p0, p1, p2, p01, p02, p12, xor);
-        let [p0, p1, p2, p01, p02, p12] = odd;
-        (even, fold(p0, p1, p2, p01, p02, p12, xor))
-    }
-
     /// The lane-wise products, summed over the lanes and left unreduced.
     #[inline(always)]
     pub fn mul_sum(self, b: Self) -> Sum8 {
-        let (even, odd) = self.products(b);
-        Sum8(std::array::from_fn(|k| xor(even[k], odd[k])))
+        Sum8(::field::x8::e8_mul_sum(self.0, b.0))
     }
 }
 
@@ -289,9 +267,7 @@ impl Mul for F192x8 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        let (even, odd) = self.products(rhs);
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq, and `f192x8` requires avx512bw with them.
-        Self(std::array::from_fn(|k| unsafe { reduce_halves512(even[k], odd[k]) }))
+        Self(::field::x8::e8_mul(self.0, rhs.0))
     }
 }
 
@@ -302,16 +278,8 @@ impl Sum8 {
     /// The lane sum, reduced.
     #[inline]
     pub fn reduce(self) -> F192 {
-        let [c0, c1, c2] = self.0.map(|s| {
-            // SAFETY: the module's cfg enables avx512f.
-            let words: [u64; 8] = unsafe { std::mem::transmute(s) };
-            let (lo, hi) = (
-                words[0] ^ words[2] ^ words[4] ^ words[6],
-                words[1] ^ words[3] ^ words[5] ^ words[7],
-            );
-            reduce(u128::from(hi) << 64 | u128::from(lo))
-        });
-        F192::new(c0, c1, c2)
+        let e = ::field::x8::sum8_reduce(self.0);
+        F192::new(e.c0, e.c1, e.c2)
     }
 }
 
@@ -358,13 +326,7 @@ impl Mul for F64x8 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-        Self(unsafe {
-            reduce_halves512(
-                _mm512_clmulepi64_epi128::<0x00>(self.0, rhs.0),
-                _mm512_clmulepi64_epi128::<0x11>(self.0, rhs.0),
-            )
-        })
+        Self(::field::x8::k8_mul(self.0, rhs.0))
     }
 }
 
@@ -384,21 +346,12 @@ impl Mixed8 {
     /// Add `c[i] · k[i]` to lane `i`.
     #[inline(always)]
     pub fn add(&mut self, c: F192x8, k: F64x8) {
-        for i in 0..3 {
-            // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-            unsafe {
-                self.even[i] = xor(self.even[i], _mm512_clmulepi64_epi128::<0x00>(c.0[i], k.0));
-                self.odd[i] = xor(self.odd[i], _mm512_clmulepi64_epi128::<0x11>(c.0[i], k.0));
-            }
-        }
+        ::field::x8::mixed8_add(&mut self.even, &mut self.odd, c.0, k.0);
     }
 
     #[inline(always)]
     pub fn reduce(self) -> F192x8 {
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq, and `f192x8` requires avx512bw with them.
-        F192x8(std::array::from_fn(|i| unsafe {
-            reduce_halves512(self.even[i], self.odd[i])
-        }))
+        F192x8(::field::x8::mixed8_reduce(self.even, self.odd))
     }
 }
 

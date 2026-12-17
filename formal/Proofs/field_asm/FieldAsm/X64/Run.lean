@@ -5,9 +5,11 @@ public import FieldAsm.X64.Lanes
 /-!
 # Running a straight-line fragment
 
-`field_step` runs one VEX instruction of a fragment: its result becomes the next state's register.
+`field_step` runs one instruction of a fragment: its result becomes the next state's register.
 
-After the last one, `Keeps.set` discharges the frame register by register.
+After the last one, `field_keeps` discharges the frame register by register.
+
+`field_eval` then evaluates the registers on the inputs, and `field_limb` closes a limb of an `E` product.
 -/
 
 @[expose] public section
@@ -45,6 +47,27 @@ theorem get_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) :
       BitVec.take, show i < 512 by omega, hi]
   · simp [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base, h]
 
+/-- Reading a zmm register after a write of one. -/
+theorem get_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVec 512) :
+    (s.setAvxReg (.zmm r) v).zmms.get (.zmm r') = if r = r' then v else s.zmms.get (.zmm r') := by
+  simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
+  split <;> simp [BitVec.take]
+
+/-- Reading an xmm register after a write of a zmm one: its low block. -/
+theorem get_xmm_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVec 512) :
+    (s.setAvxReg (.zmm r) v).zmms.get (.xmm r') = if r = r' then v.lane 128 0 else s.zmms.get (.xmm r') := by
+  simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
+  split <;> simp [BitVec.take, BitVec.lane]
+
+/-- An xmm register is the low block of its zmm register. -/
+theorem xmm_eq_lane (s : MachineData) (r : RegMm) : s.zmms.get (.xmm r) = (s.zmms.get (.zmm r)).lane 128 0 := by
+  simp [RegZmms.get, AvxReg.base, BitVec.take, BitVec.lane]
+
+/-- A write of a zmm register leaves the others. -/
+private theorem get512_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVec 512) (h : r ≠ r') :
+    (s.setAvxReg (.zmm r) v).zmms.get512 r' = s.zmms.get512 r' := by
+  simp [MachineData.setAvxReg, RegZmms.set, RegZmms.get512_set512, h]
+
 /-- A VEX write of an xmm register leaves the other full registers. -/
 private theorem get512_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) (h : r ≠ r') :
     (s.setAvxReg (.xmm r) v).zmms.get512 r' = s.zmms.get512 r' := by
@@ -65,6 +88,13 @@ theorem set {writes : List RegMm} {s s' : MachineData} {r : RegMm} {v : BitVec 1
   refine ⟨h1, h2, h3, h4, fun r' hr' => ?_⟩
   rw [FieldAsm.X64.get512_setAvxReg _ _ _ _ (by rintro rfl; exact hr' hr), h5 r' hr']
 
+/-- A write of a listed zmm register keeps the frame. -/
+theorem setZmm {writes : List RegMm} {s s' : MachineData} {r : RegMm} {v : BitVec 512}
+    (h : Keeps writes s s') (hr : r ∈ writes) : Keeps writes s (s'.setAvxReg (.zmm r) v) := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨h1, h2, h3, h4, fun r' hr' => ?_⟩
+  rw [FieldAsm.X64.get512_setAvxReg_zmm _ _ _ _ (by rintro rfl; exact hr' hr), h5 r' hr']
+
 end FieldAsm.Statement.X64.Keeps
 
 namespace FieldAsm.X64
@@ -83,12 +113,35 @@ scoped macro "field_step" : tactic => `(tactic| (
   refine wp_step ?s (fun r next jmp post hn => ?h) ?p
   case h =>
     simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interp,
-      MachineData.setAvx, Effects.All, ConstExpr.interp, get_setAvxReg, Int64.toBitVec_ofNat, BitVec.take] at hn ⊢
+      MachineData.setAvx, Effects.All, ConstExpr.interp, get_setAvxReg, get_setAvxReg_zmm, get_xmm_setAvxReg_zmm,
+      Int64.toBitVec_ofNat, BitVec.take, reduceCtorEq, eq_self, ite_true, ite_false] at hn ⊢
     exact hn))
 
 /-- Discharges the frame of a run of listed register writes. -/
 scoped macro "field_keeps" : tactic => `(tactic| (
-  repeat (refine Keeps.set ?_ (by simp))
+  repeat (first | with_reducible refine Keeps.set ?_ (by simp) | with_reducible refine Keeps.setZmm ?_ (by simp))
   exact Keeps.refl _ _))
+
+/-- Cancels the terms two sums of `K` products' lanes share. -/
+scoped macro "field_cancel" : tactic => `(tactic| (
+  ac_nf
+  all_goals simp only [xor_xor_cancel_left, BitVec.xor_self, BitVec.xor_zero]))
+
+/-- Closes a limb: both sides become sums of `K` products' lanes, which cancel in pairs. -/
+scoped syntax "field_limb" (ppSpace ident)? : tactic
+
+scoped macro_rules
+  | `(tactic| field_limb $c:ident) => `(tactic| (simp only [$c:ident]; field_limb))
+  | `(tactic| field_limb) => `(tactic| (
+    simp only [clmul_xor_left, clmul_xor_right, high_xor, low_xor, reduceBV_xor, ← lane_mul, ofK, lane_add,
+      UInt64.toBitVec_xor, lane_mul_zero, BitVec.xor_zero, BitVec.zero_xor, lane_mul_comm]
+    try field_cancel))
+
+/-- Evaluates the registers a run of `field_step` left, from the inputs `hs`. -/
+scoped macro "field_eval" " [" hs:ident,* "]" : tactic => `(tactic| (
+  simp only [xmm, get_setAvxReg, reduceCtorEq, ite_false, ite_true, BitVec.reduceExtractLsb', shuffleDwords_swap,
+    q2_xor, clmulLanes_lo, clmulLanes_hi, clmulLanes_hl, ternaryLogic_xor3, unpackQwords_lo, unpackQwords_hi,
+    mapLanes_q2, shuffle_spill, BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceLT, low_q2,
+    $[$hs:ident],*]))
 
 end FieldAsm.X64

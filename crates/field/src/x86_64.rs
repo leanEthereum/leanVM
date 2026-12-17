@@ -52,21 +52,21 @@ fn single(a: u64) -> __m128i {
 
 /// The low quadword.
 #[inline(always)]
-fn low(v: __m128i) -> u64 {
+pub(crate) fn low(v: __m128i) -> u64 {
     // SAFETY: this module builds only with AVX, which implies SSE2 and SSE4.1.
     unsafe { _mm_cvtsi128_si64(v) as u64 }
 }
 
 /// The high quadword.
 #[inline(always)]
-fn high(v: __m128i) -> u64 {
+pub(crate) fn high(v: __m128i) -> u64 {
     // SAFETY: this module builds only with AVX, which implies SSE2 and SSE4.1.
     unsafe { _mm_extract_epi64::<1>(v) as u64 }
 }
 
 /// The spill table, the fragments' `xmm4`.
 #[inline(always)]
-fn spill() -> __m128i {
+pub(crate) fn spill() -> __m128i {
     pair(SPILL as u64, (SPILL >> 64) as u64)
 }
 
