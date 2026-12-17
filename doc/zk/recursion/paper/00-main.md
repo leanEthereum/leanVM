@@ -96,7 +96,7 @@ The inner charges (native collisions, guessing, moments, algebra per tape) are t
 | D | `Grind.lean`, `QueryBits.lean` (`Duplex.lean` and `Lazy.lean` are being written) | sampling identities only |
 | E | `Fourier.lean`, `Earlier.lean`, `GraphMoment.lean`, `Probes.lean`, `Narrow.lean` and related | abstract estimates; not instantiated on the protocol |
 
-`TranscriptComparisons g rank sim` in `MixedView.lean` is the conjunction of the hypotheses of step B for the concrete `g` and `sim`. It is the open obligation.
+`ReferenceComparisons g rank ref` in `Indistinguishable.lean` is the conjunction of the hypotheses of step B for the concrete `g` and a reference law `ref`. It is the open obligation for the agreed target. `TranscriptComparisons g rank sim` in `MixedView.lean` is its special case with a simulator.
 
 ## Gap register
 
@@ -104,7 +104,7 @@ Not yet filled. An empty register means the sections have not reported, not that
 
 Statement-level items from the first review:
 
-1. `wrapperProgram` and `Wrapper.Extracts` have no Lean definition (Theorem 1, items 3 and 4).
+1. The statement-level definitions now exist in Lean. `Indistinguishable.lean` defines `WitnessIndistinguishable` and proves `reference_reduction`: comparisons with a reference law that may depend on the route and observer, the fast one only when the test frequency is at least `1/400000`, give witness indistinguishability and rare failure. `Extracts.lean` defines `Wrapper.Extracts` and `Wrapper.Uniform` and proves that `Extracts` with the knowledge soundness of the unmodified verifier gives an accepted child except with the soundness bound. `Extracts` holds trivially for a program with no valid execution, so completeness is still needed, and the wrapper program itself has no Lean definition (Theorem 1, items 3 and 4).
 From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison to an averaged bound `2^-181` under three hypotheses that are all open for the single placement:
 
 - **H-real.** Now proved in [section 33](33-realization.md) for the common placement in all three query ranges, with no new test: a right-supported switch vector has zero polar against every left vector except in the top coordinates, and surjectivity is section 20's Corollary 5.3 with each layer reading enlarged by the responses. It rests on section 20's Theorem 5.1 with test G3 and on the completeness of the reading list. Not yet reviewed. It also found that section 21 has the left half at the wrong value of pack bit 17, which affects the labels of the endpoint blocks in H-end.
