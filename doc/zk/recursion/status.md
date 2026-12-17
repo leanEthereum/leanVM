@@ -1,6 +1,8 @@
 # Current research status
 
-Updated 17 December 2026 at 19:19 UTC. [Handoff and next proof steps](HANDOFF.md).
+Updated 18 December 2026 at 03:00 UTC. [Handoff](HANDOFF.md). [Remaining work](TODO.md). [Consolidated paper proof](paper/00-main.md).
+
+**Where the work stands.** The target is statistical witness indistinguishability of one wrapper proof, on the branch `zk-for-free-ALMOST-practical`. The paper argument is consolidated in [paper/](paper/00-main.md), one section per layer, each attacked by fresh reviewers and corrected. It is not complete: the arithmetic propositions of the tables section are open, with a placement defect found in the prototype, and several repairs and edits have not been re-reviewed. In Lean the end statement, the binding of the wrapper to its child, a lazy-sampling library for the native permutation and the first stages of the native layer are kernel-checked. The comparisons for a concrete wrapper are open. Everything below this paragraph is the state before the consolidation and is kept as a record of the sketches.
 
 **[Lean reduction](lean.md).** The statement uses the existing executable prover and verifier. The kernel checks the bounded selector, and gives statistical privacy and rare failure under two transcript comparisons. The hypotheses for the actual wrapper remain open. The [fixed program](single.md#sampling-the-retained-algebraic-data) includes the current comparison sampler.
 

@@ -1,5 +1,7 @@
 # What the Lean result means
 
+**Current target.** The agreed target is witness indistinguishability: `WitnessIndistinguishable` and `reference_reduction` in [`Indistinguishable.lean`](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Indistinguishable.lean), with the comparisons taken against a reference law that may depend on the observer. `Extracts.lean` binds a wrapper to its child. The simulator form described below is its special case. See [the remaining work](TODO.md).
+
 **Reduction to two comparisons.** The [outer experiment](../../../formal/Proofs/lean_vm/LeanVM/Privacy/Experiment.lean) uses `LeanVM.Prover.prove` and `LeanVM.leanVmVerifier`. The theorem [`mixed_reduction`](../../../formal/Proofs/lean_vm/LeanVM/Privacy/MixedView.lean) has explicit hypotheses. It gives statistical distance below `2^-130` and probability of failure below `2^-130` if the hypotheses hold. It does not yet prove them for the wrapper in [the file driver](prototype/README.md#proof-files).
 
 ## What is fixed
