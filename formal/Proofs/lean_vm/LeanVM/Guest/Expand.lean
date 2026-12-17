@@ -3,7 +3,7 @@
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
   the compiler lowers, by the compiler's own rules (`crates/zkdsl_compiler/src/lower.rs` and
-  `lower/*.rs`, leanVM main `1dc254984e`).
+  `lower/*.rs`, leanVM main `40f877dc`).
 -/
 
 module
@@ -180,7 +180,9 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
-  /-- The frame's next cell (`FnLower::next`). -/
+  /-- A count of the frame cells claimed: the call area, then each `fresh` and `freshRun`, summed.
+  It is not the compiler's next cell (`FnLower::next`), which starts a loop helper one cell
+  further and reuses a `match`'s cells across its arms. -/
   cells : Nat := 0
   out : Array NStmt
   /-- A hint emitted since the last instruction. -/
@@ -231,7 +233,7 @@ def fail {α : Type} (msg : String) : M α := do
 /-- The context. -/
 def ctx : M Ctx := return (← get).ctx
 
-/-- Claim `n` cells of the frame (`alloc_stack`), which fits `u32`. -/
+/-- Count `n` more frame cells claimed (`alloc_stack`), refusing a count that reaches `2^32`. -/
 def claim (n : Nat) : M Unit := do
   let st ← get
   if u32Bound ≤ st.cells + n then fail "the frame outgrows 2^32 cells"
@@ -1158,9 +1160,7 @@ def powExpr : Nat → Expr → Expr → M V
     if k = 0 then
       -- The base still runs: a call in it may assert or pop a witness.
       discard <| expr n b
-      let o ← fresh
-      emitAtom (.const o 1)
-      return o
+      return ← constCell 1
     let base ← expr n b
     let hi := Nat.log2 k
     let mut acc := base
@@ -1415,7 +1415,7 @@ def tryInline : Nat → String → List Expr → Option (List V) → M (Option (
     if (← get).inlineCalls.contains callee then
       fail s!"recursive @inline expansion is not supported: {callee}"
     let mut binds := #[]
-    for (i, (p, a)) in (List.range def_.params.length).zip (def_.params.zip args) do
+    for ((p, a), i) in (def_.params.zip args).zipIdx do
       if p.kind == .const then continue
       -- A declared run is checked as a real call checks it (`lowerCall`).
       if let .runtime (.stackBuf k) := p.kind then
@@ -2223,7 +2223,7 @@ def callArea (f : Func) : Nat :=
   2 + (f.params.map (·.shape.cells)).sum + (f.returnShapes.map Shape.cells).sum
 
 /-- The state lowering `f` starts in, the parameters `own` unbound: the captures of a loop helper
-that are its body's own names. The frame's cells start past the call area. -/
+that are its body's own names. The count of frame cells claimed starts at the call area. -/
 def initState (p : Program) (f : Func) (queue : Array Func) (own : List String := []) : St :=
   { ctx := { defs := p.funcs, arrays := p.constArrays, fnName := f.name, isMain := f.name == "main",
              returnShapes := f.returnShapes, params := (paramBindings f).1.reverse },
@@ -2267,15 +2267,19 @@ def lowerFnOwn (p : Program) (f : Func) (queue : Array Func) : Nat → List Stri
       if new.isEmpty then return st
       lowerFnOwn p f queue passes (own ++ new)
 
+/-- `f`'s signature, checked before its body is lowered: no parameter named as a top-level
+constant array, and a call area addressed in `u32` (`Abi::fit`). -/
+def checkSignature (p : Program) (f : Func) : Except String Unit := do
+  if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
+    throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+  if u32Bound - 1 ≤ callArea f then
+    throw s!"in {f.name}: a call's arguments and returns outgrow 2^32 frame cells"
+
 /-- The core function of `f` and the queue after it: `queue` is every function queued before (it
 decides which specializations are new). -/
 def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) :
     Except String (NFn × Array Func) := do
-  if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
-    throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
-  -- The call area, addressed in `u32` (`Abi::fit`).
-  if u32Bound - 1 ≤ callArea f then
-    throw s!"in {f.name}: a call's arguments and returns outgrow 2^32 frame cells"
+  checkSignature p f
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
   return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue)
 
@@ -2303,8 +2307,7 @@ def expandBinds (p : Program) : Nat → Nat → Array Func → Array (String × 
       | some f =>
           if f.hasConstParams || f.inline then expandBinds p budget (i + 1) queue out
           else do
-            if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
-              throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+            checkSignature p f
             let st ← lowerFnOwn p f queue (f.params.length + 1) []
             let params := (paramBindings f).1.reverse.flatMap fun (n, b) => match b.val with
               | .scalar v => [(n, v)]
