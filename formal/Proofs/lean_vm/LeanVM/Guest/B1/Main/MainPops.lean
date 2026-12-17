@@ -91,7 +91,7 @@ def mainKidPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) :
   [pe, px, ps, p0, p1, p2, p3] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++ (if m.nc = 0 then [] else [pa]) ++
     [pst]
 
-theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVals rd σ m) :
+theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m) :
     (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 8).map V.n)),
       some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none] ++
       (if m.nd = 1 then [none] else []) ++ [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
@@ -118,7 +118,7 @@ theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVa
     e2, b6]
 
 /-- **`main`'s path splices its callees' entries into its own**, at a valuation with `main`'s honest values. -/
-theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVals rd σ m)
+theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m)
     (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) :
     spliceS rd σ ((mPath σ).filterMap Stmt.popS) (mainKidPops m pe px ps p0 p1 p2 p3 pd p5 p6 pa pst) =
       mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 p6 pa pst := by

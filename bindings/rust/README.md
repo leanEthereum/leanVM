@@ -65,7 +65,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- `aggregate` verifies raw signatures before proving and takes at most `MAX_CHILDREN` (16) children. The result proves the union of their claims.
+- `aggregate` verifies raw signatures before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims.
 - `aggregate_only` takes the claims the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims passed, in any order, and fails otherwise.

@@ -29,8 +29,8 @@
  */
 void lpq_abi_4(void);
 
-/* The most children an aggregation takes. */
-#define LPQ_MAX_CHILDREN 16
+/* The most children an aggregation takes. The size budget admits fewer. */
+#define LPQ_MAX_CHILDREN 32
 
 typedef struct { uint8_t *data; size_t len; } lpq_buffer;
 typedef struct lpq_xmss_secret_key lpq_xmss_secret_key;

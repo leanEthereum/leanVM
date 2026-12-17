@@ -23,7 +23,7 @@ use lean_vm::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, MAX
 
 use crate::{sphincs, xmss, Error, Message};
 
-/// The most children one aggregation recurses over.
+/// The most children one aggregation recurses over. The size budget admits fewer.
 pub const MAX_CHILDREN: usize = MAX_RECURSIONS;
 
 /// Exponent of the proof's Reed-Solomon code rate, `rho = 2^-2 = 1/4`: a larger one gives a smaller
@@ -223,7 +223,7 @@ fn claim(owner: &AtomicU32) -> Result<(), Error> {
 ///
 /// # Errors
 ///
-/// - Fails when more than 16 children are given.
+/// - Fails when more than 32 children are given, or when the node is past the size budget.
 /// - Fails when a raw signature does not verify, naming its list and index.
 /// - Fails when the prover rejects the input, for example when it is empty.
 /// - Fails in a process forked while or after its parent started the pool.
@@ -298,7 +298,7 @@ fn prove(
         .iter()
         .map(|(public_key, message, signature)| (public_key.0, *message, signature.0.clone()))
         .collect();
-    // `start` fixes the thread count, so a request the prover refuses without proving fails first.
+    // `start` fixes the thread count, so a request the prover refuses for its claims fails first.
     let claims = published(
         xmss.iter().map(|(key, message, _)| (*key, *message)),
         children.iter().map(|(claims, _)| &claims.lean_xmss[..]),

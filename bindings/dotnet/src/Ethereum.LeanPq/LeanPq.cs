@@ -24,8 +24,8 @@ public static unsafe class LeanPq
     /// <summary>The length of a VRF proof, in bytes.</summary>
     public const int VrfProofLength = 1320;
 
-    /// <summary>The most children one aggregation takes.</summary>
-    public const int MaxChildren = 16;
+    /// <summary>The most children one aggregation takes. The size budget admits fewer.</summary>
+    public const int MaxChildren = 32;
 
     /// <summary>
     /// Starts the prover with <paramref name="threads"/> threads (0: one per physical core), before the first
@@ -112,7 +112,8 @@ public static unsafe class LeanPq
 
     /// <summary>
     /// Proves the union of the children's claims and the raw signatures' claims. Raw signatures are
-    /// verified first; at most 16 children are accepted, and the input must not be empty.
+    /// verified first; at most 32 children are accepted, within the size budget, and the input must
+    /// not be empty.
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 2264 bytes.</param>
@@ -142,7 +143,7 @@ public static unsafe class LeanPq
         ArgumentNullException.ThrowIfNull(children);
         byte[] xmssRecords = SignedRecords(xmss, XmssSignatureLength, "leanXMSS");
         byte[] sphincsRecords = SignedRecords(sphincs, SphincsSignatureLength, "leanSPHINCS");
-        // The native side rejects more than 16 children; checking first bounds the stackalloc.
+        // The native side rejects more than 32 children; checking first bounds the stackalloc.
         int childCount = children.Count;
         if (childCount > MaxChildren)
         {

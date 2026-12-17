@@ -37,8 +37,8 @@ const
   VrfRootLen* = 40
   VrfProofLen* = 1320
     ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
-  MaxAggregateChildren* = 16
-    ## The most child aggregates one `LeanPqAggregate.init` call accepts.
+  MaxAggregateChildren* = 32
+    ## The most child aggregates one `LeanPqAggregate.init` call accepts. The size budget admits fewer.
 
 type
   LeanPqMessage* = array[LeanPqMessageLen, byte]

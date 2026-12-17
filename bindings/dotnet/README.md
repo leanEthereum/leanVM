@@ -74,7 +74,7 @@ using Aggregate received = Aggregate.FromBytes(root.ToBytes(), root.GetXmssClaim
 IReadOnlyList<SignatureClaim> xmssClaims = received.GetXmssClaims();
 ```
 
-- `LeanPq.Aggregate(children, xmss, sphincs)` verifies raw signatures before proving and takes at most 16 children, which stay owned by the caller. The result proves the union of their claims.
+- `LeanPq.Aggregate(children, xmss, sphincs)` verifies raw signatures before proving and takes at most 32 children within the size budget ([Proving](https://github.com/leanEthereum/leanVM/tree/main/bindings#proving)), which stay owned by the caller. The result proves the union of their claims.
 - `LeanPq.AggregateOnly(children, xmss, sphincs, xmssClaims, sphincsClaims)` proves exactly the given claims, in any order; each must be one the inputs cover.
 - `ToBytes()` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
 - `Aggregate.FromBytes(bytes, xmssClaims, sphincsClaims)` accepts exactly those claims, in any order (a repeat counts once), and throws `LeanPqException` otherwise. `GetXmssClaims()` and `GetSphincsClaims()` are sorted.

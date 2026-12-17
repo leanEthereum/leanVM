@@ -123,7 +123,7 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   ls : m.nls < M
   sd : m.nsd < M
   rs : m.nrs < M
-  nc : m.nc ≤ 16
+  nc : m.nc ≤ 32
   nd : m.nd ≤ 1
   total : m.total < M
   pick : m.pick ≤ m.nc

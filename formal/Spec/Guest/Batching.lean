@@ -59,7 +59,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 /-- The most children a node has. -/
-def maxRecursions : Nat := 16
+def maxRecursions : Nat := 32
 
 /-- The number of zeros that pad `wordCount` words to a whole rate. -/
 def ratePadding (wordCount : Nat) : Nat := (rateScalars - wordCount % rateScalars) % rateScalars

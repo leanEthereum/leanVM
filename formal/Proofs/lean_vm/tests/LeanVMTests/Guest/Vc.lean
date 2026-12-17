@@ -669,6 +669,15 @@ example (iv : Digest256) (v : E) (hints : BatchingHints) :
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
+/-- That witness is within the deployed limits. -/
+example (v : E) (hints : BatchingHints) :
+    DeployedLimits (emptyStatement v) ⟨[], [], [], none, hints⟩ :=
+  ⟨by simp [nodeWeight, nodeBudget]⟩
+
+/-- The budget admits sixteen children of `1300` claims each and refuses twenty-five children. -/
+example : nodeWeight 16 0 0 0 (16 * 1300) ≤ nodeBudget ∧ ¬ nodeWeight 25 0 0 0 0 ≤ nodeBudget := by
+  decide
+
 end
 
 /-!
