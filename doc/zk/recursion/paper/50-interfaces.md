@@ -155,7 +155,7 @@ No item falls in no category. The claim depends on the [C] and [S] statements of
 | section 30, `H_0 → H_3` | `2^-140 + 2^-150 + 8·2^-170 + 108·2^-192 = 2^-139.999` | 30, Proposition 14.1 (GAPs 1, 3) |
 | section 20, `Pr[U]` | `< 2^-170` (computed `2^-178.1`, plus `66/q` from Section 3) | 20, X2 |
 | section 21, quadratic | `2^-181` | 21, Theorem Q (H-real, H-end, H-prod) |
-| section 21, `N` and readout minors | `942/q + 12·376·24/q < 2^-174` | 21, X4 |
+| section 21, `N` and readout minors | `944/q + 12·376·24/q < 2^-174` | 21, X4 |
 | certificate and scalar exceptions | `(2^32 + 2^25)/q = 2^-159.99` | `LowQueries.algebra` |
 | `loss 169` (superseded call-switch term) | `2^-169` | `LowQueries.algebra`, conservative |
 | `rare` (pack-rank Markov and small-group, lists) | `2^-139.016` | `budget.py`; derived by no section (21, GAP 7) |

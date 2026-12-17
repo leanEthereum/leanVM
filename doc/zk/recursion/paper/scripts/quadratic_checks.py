@@ -92,6 +92,6 @@ assert deg < 2**23
 print("minor degree total", deg, "< 2^23")
 # Nondegenerate tapes: 12 labels times (19 rounds, two values each, plus r_1),
 # plus three first-label roots, each at most two values.
-assert 942 * 2**182 < 2**192
+assert 944 * 2**182 < 2**192
 assert 12 * 376 * 24 * 2**174 < 2**192
 print("exclusions below 2^-182, sharp readout minors below 2^-174")

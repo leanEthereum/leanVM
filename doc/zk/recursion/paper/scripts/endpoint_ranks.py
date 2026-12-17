@@ -7,7 +7,7 @@
    right endpoint bound 192(58s - 35). Its endpoint table equals `endpointBounds`
    of EndpointBounds.lean entry by entry.
 2. The probability that the bilinear row test of one five-cycle vanishes on two
-   independent uniform arrays (used in Lemma 6.4).
+   independent uniform arrays (used in Lemma 5.6).
 3. The untested exceptions of H-end and H-prod in the common placement, against
    the `rare` term of budget.py --cut.
 
