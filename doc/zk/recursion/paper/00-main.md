@@ -9,7 +9,7 @@
 | [20-hash-linear](20-hash-linear.md) | Placement and the linear image of the hash reduction and word readings |
 | [21-hash-quadratic](21-hash-quadratic.md) | Quadratic messages of the hash reduction |
 | [30-tables-openings](30-tables-openings.md) | Bus, counts, arithmetic, memory, openings, the order of replacement |
-| [31-unused-memory](31-unused-memory.md) | In progress: the unused-memory comparison and the leaf guessing estimate |
+| [31-unused-memory](31-unused-memory.md) | The unused-memory comparison and the leaf guessing bound |
 | [32-order-bits](32-order-bits.md) | The ten-block comparison for the order bits |
 | [33-realization](33-realization.md) | The joint realization of the quadratic responses (H-real) |
 | [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | Endpoint ranks (proved) and the graph moment (reduced) for the common placement |
@@ -119,7 +119,7 @@ From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison 
 From [section 50](50-interfaces.md), which walked the whole transcript and found the reading list complete (every dependence on the switch bits is a declared linear reading, a retained quadratic coordinate, or removed in the first three replacement steps), confirmed against the code that each call depends on at most one switch and mixes in no child data, that the bus sectors have the assumed form, and that the 8.1 million zero cells are never accessed. Interfaces that do not match:
 
 - **Test G3 is in no keep rule and no constant.** Section 40's keep rule and the Lean `LowQueries.other` do not include it. With it the rejection is `0.0079224 < 0.008`.
-- **A zero event has no budget on the low route.** The leaf guessing bound of section 30 holds outside the event of a zero passive leaf or zero folded entry. Section 10 uses it without that condition and does not charge the event. An estimate of its probability, `2^-164.5`, exceeds the `2^-170` that `LowCompletion` allows for the native step. Owed by section 31, then either a proof without the exclusion or a larger Lean constant.
+- **A zero event had no budget on the low route (settled by section 31).** The leaf guessing bound of section 30 holds outside the event of a zero passive leaf or zero folded entry. Section 10 uses it without that condition and does not charge the event. An estimate of its probability, `2^-164.5`, exceeds the `2^-170` that `LowCompletion` allows for the native step. Owed by section 31, then either a proof without the exclusion or a larger Lean constant.
 - **An untested condition is missing from section 20.** `a_h ≠ z_h` is needed for all eighteen pack coordinates and both claims, not only the top three. Cost `36/q`.
 - Section 30 must export that the first sixteen entries of the folded word are uniform and include the folded word in the transcript handed to section 10. Its low eligibility rule omits the lower tail count. Four keep-rule tests of the prototype are claimed by no section.
 - The assembled per-list algebra charge is `2^-138.425` against `(4/5)·2^-137`, of which `2^-139.016` is the inherited term owed by section 34. Without it the total is `2^-139.998`.
@@ -140,8 +140,8 @@ From [section 20](20-hash-linear.md), which proves that on a passing tape outsid
 
 From [section 30](30-tables-openings.md), which found no blocking error and reproduces the per-list algebra charge `2^-138.4`:
 
-- **Unused memory.** The comparison for the unused sectors (charge `2^-140`, the largest of the section) is not written as one self-contained proof.
-- **Leaf guessing.** The estimate `2^74 q^-3` behind the `2^-240` bound for unopened first-tree leaves is not re-derived. The reduction to it is.
+- **Unused memory.** Now proved in [section 31](31-unused-memory.md) for every eligible list of the three rules, with distance below `2^-163.4` against the `2^-140` charged. Not yet reviewed. Two run-level rank tests rest on prototype certificates that were not rerun.
+- **Leaf guessing.** Now proved in section 31 at `2^-268.9` per unopened position, including positions below `2^19` and index zero. The zero event is handled block by block: blocks containing a zero only cost runs, and the single event charged is a zero in block 0, below `2^-185.6`, independent of the tape. The native replacement step totals below `2^-182.7`, inside the `2^-170` of `LowCompletion`. It also proves that the first sixteen entries of the folded word are exactly uniform.
 - **Order bits.** Now proved in [section 32](32-order-bits.md) with no change to the placement: the energy factorizes over the ten blocks, a recursion over the seven heights gives distance below `2^-190` per passing tape against the `2^-170` charged, and three multiplier cells suffice where the notes used six. Not yet reviewed. It leaves one new gap: nothing yet shows that the `DEREF` target products, the swapped local words and the pointer products are masked by randomness independent of the order bits. Per pair the target product times the hash product is fixed, so an unmasked target product would reveal the hash products.
 - Placement facts and rank witnesses that rest on scripts, and the exact data handed to section 20 at the fourth replacement step.
 
