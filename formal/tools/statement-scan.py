@@ -111,6 +111,7 @@ BRIDGE_INGEST = {
     "Bridge.RustcIngest.X64",
     "Bridge.RustcIngest.Arm",
     "Bridge.FieldAsm.Ingest",
+    "Bridge.FieldAsm.IngestArm",
 }
 BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 

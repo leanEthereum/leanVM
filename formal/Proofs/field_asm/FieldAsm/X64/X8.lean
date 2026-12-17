@@ -15,7 +15,7 @@ Block `j` of each result is the scalar product's computation on lanes `2j` and `
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- Evaluates block `j` of the registers a run of `field_step` left, from the inputs `hs`, up to the reductions. -/
 scoped macro "field_block" " [" hs:ident,* "]" : tactic => `(tactic| (

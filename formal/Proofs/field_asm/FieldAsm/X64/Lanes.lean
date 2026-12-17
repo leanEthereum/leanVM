@@ -1,11 +1,12 @@
 module
 
-public import FieldAsm.Common.Clmul
+public import FieldAsm.Common.Quad
+public import Bridge.FieldAsm.Statement.X64
 
 /-!
 # Lanes of vector registers
 
-A 128-bit register as two quadwords, `q2 hi lo`, and Kraken's lane-wise operations on it.
+Kraken's lane-wise x86-64 operations on a 128-bit register `q2 hi lo`.
 
 The fragments' reduction, a lookup in the spill table and three shifts, is `reduceBV`.
 -/
@@ -14,7 +15,7 @@ The fragments' reduction, a lookup in the spill table and three shifts, is `redu
 
 namespace FieldAsm.X64
 
-open FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 private theorem getLsbD_foldl_lanes {w c : Nat} (f : Nat → BitVec c) (i : Nat) (hc : 0 < c) :
     ∀ n, ((List.range n).foldl (fun acc k => acc ||| ((f k).setWidth w <<< (c * k))) 0#w).getLsbD i =
@@ -61,33 +62,6 @@ theorem getElem_lane {w : Nat} (c k : Nat) (v : BitVec w) (j : Nat) (hj : j < c)
   rw [← BitVec.getLsbD_eq_getElem, getLsbD_lane]
   simp [hj]
 
-/-- An xmm value from its quadwords: `hi` above `lo`. -/
-def q2 (hi lo : BitVec 64) : BitVec 128 := hi ++ lo
-
-/-- Bit `i` of `q2 h l`: of `l` below `64`, of `h` up to `128`. -/
-private theorem getLsbD_q2 (h l : BitVec 64) (i : Nat) :
-    (q2 h l).getLsbD i = if i < 64 then l.getLsbD i else (decide (i < 128) && h.getLsbD (i - 64)) := by
-  simp only [q2, BitVec.getLsbD_append]
-  split
-  · rfl
-  · by_cases hi : i < 128
-    · simp [hi]
-    · simp [hi, BitVec.getLsbD_of_ge h (i - 64) (by omega)]
-
-/-- Bit `i` of `q2 h l`, as `getElem`. -/
-theorem getElem_q2 (h l : BitVec 64) (i : Nat) (hi : i < 128) :
-    (q2 h l)[i] = if hl : i < 64 then l[i] else h[i - 64] := by
-  rw [← BitVec.getLsbD_eq_getElem, getLsbD_q2]
-  split
-  · simp [BitVec.getLsbD_eq_getElem, *]
-  · simp [hi, ← BitVec.getLsbD_eq_getElem]
-
-/-- XOR acts quadword by quadword. -/
-theorem q2_xor (a b c d : BitVec 64) : q2 a b ^^^ q2 c d = q2 (a ^^^ c) (b ^^^ d) := by
-  apply BitVec.eq_of_getLsbD_eq; intro i hi
-  simp only [BitVec.getLsbD_xor, getLsbD_q2]
-  split <;> simp [hi]
-
 /-- `VPSHUFD $0x4e` swaps the quadwords. -/
 theorem shuffleDwords_swap (h l : BitVec 64) : (q2 h l).shuffleDwords 0x4e#8 = q2 l h := by
   apply BitVec.eq_of_getLsbD_eq; intro i hi
@@ -97,20 +71,6 @@ theorem shuffleDwords_swap (h l : BitVec 64) : (q2 h l).shuffleDwords 0x4e#8 = q
   by_cases h1 : i < 32 <;> by_cases h2 : i < 64 <;> by_cases h3 : i < 96 <;>
     simp (disch := omega) [h1, h2, h3, hi, getElem_q2]
   all_goals first | omega | (split <;> first | rfl | omega | (congr 1; omega))
-
-/-- The low quadword of `q2 h l` is `l`. -/
-theorem low_q2 (h l : BitVec 64) : low (q2 h l) = l := BitVec.setWidth_append_eq_right
-
-/-- The high quadword of `q2 h l` is `h`. -/
-theorem high_q2 (h l : BitVec 64) : high (q2 h l) = h := BitVec.extractLsb'_append_eq_left
-
-/-- A 128-bit word is its two quadwords. -/
-theorem q2_high_low (v : BitVec 128) : q2 (high v) (low v) = v := by
-  ext i hi
-  rw [getElem_q2]
-  split
-  · simp [low, *]
-  · simp [high, show 64 + (i - 64) = i by omega, BitVec.getLsbD_eq_getElem hi]
 
 /-- `VPCLMULQDQ`: bits `0` and `4` of the immediate pick each operand's quadword. -/
 private theorem clmulLanes_q2 (ah al bh bl : BitVec 64) (imm : BitVec 8) :
@@ -293,5 +253,13 @@ theorem addLanes_q2 (h l h' l' : BitVec 64) :
 /-- A quadword doubled is shifted left by one. -/
 theorem add_self_eq_shiftLeft (x : BitVec 64) : x + x = x <<< 1 := by
   bv_omega
+
+/-- Coefficient `k` of `x * y`, before the reductions of `K`, reduces to coefficient `k` of `x * y`. -/
+theorem reduceK_unreducedE (k : Fin 3) (x y : E) : reduceK (unreducedE k x y) = (x * y).limb k := by
+  match k with
+  | 0 | 1 | 2 =>
+    simp only [unreducedE, E.limb, reduceK_xor, reduceK_clmulK, mul_c0, mul_c1, mul_c2, ite_true, ite_false,
+      Fin.reduceEq]
+    all_goals exact eq_of_bits (by simp only [bits_add]; ac_rfl)
 
 end FieldAsm.X64

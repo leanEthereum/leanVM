@@ -17,6 +17,7 @@
 /formal/Proofs/lean_sig_asm/XmssAsm/ @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
 /formal/Proofs/field_asm/FieldAsm/X64.lean @codygunton @dhsorens
+/formal/Proofs/field_asm/FieldAsm/Arm.lean @codygunton @dhsorens
 
 # The linked-ELF checkers, whose defaults are the release gate, the empirical checks and the ingestion's checks
 /formal/Proofs/lean_sig_asm/cli/ @codygunton @dhsorens

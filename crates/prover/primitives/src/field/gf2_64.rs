@@ -3,14 +3,11 @@
 //!
 //! A product is one carry-less 64x64 multiplication followed by a reduction.
 //!
-//! On AArch64 with AES, the product and the square stay in the vector register: they fold the high word by two more carry-less multiplications by `0x1B`.
-//!
-//! Elsewhere they are crate `field`'s: its proved assembly on x86-64 with AVX and PCLMULQDQ, its portable product otherwise.
+//! The product, the square and the inverse are crate `field`'s: its proved assembly on x86-64 with AVX and PCLMULQDQ and on AArch64 with AES, its portable product otherwise.
 
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
-#[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
 use ::field::K as FieldK;
 
 #[cfg(feature = "test-util")]
@@ -66,14 +63,7 @@ impl F64 {
     /// `self * self`.
     #[inline]
     pub fn square(self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            self * self
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self(FieldK(self.0).square().0)
-        }
+        Self(FieldK(self.0).square().0)
     }
 
     /// `self^e` by square-and-multiply, low bit first: `O(log e)` products.
@@ -93,90 +83,10 @@ impl F64 {
         result
     }
 
-    /// Multiplicative inverse `x^(2^64 - 2)`, mapping zero to zero: crate `field`'s, except on AArch64 with AES.
-    ///
-    /// There the Itoh-Tsujii chain 1, 2, 3, 6, 12, 24, 48, 60, 63 runs on the PMULL product, its runs of 6, 12 and 24
-    /// squarings one nibble-table map each.
+    /// Multiplicative inverse `x^(2^64 - 2)`, mapping zero to zero: crate `field`'s.
     pub fn inv(self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            // Square `v` a total of `n` times.
-            let sq = |mut v: Self, n: u32| {
-                for _ in 0..n {
-                    v = v.square();
-                }
-                v
-            };
-            let [sq6, sq12, sq24] = &FROBENIUS;
-            // Each step reads t_k = x^(2^k - 1).
-            let t1 = self;
-            let t2 = sq(t1, 1) * t1;
-            let t3 = sq(t2, 1) * t1;
-            let t6 = sq(t3, 3) * t3;
-            let t12 = frobenius(t6, sq6) * t6;
-            let t24 = frobenius(t12, sq12) * t12;
-            let t48 = frobenius(t24, sq24) * t24;
-            let t60 = frobenius(t48, sq12) * t12;
-            let t63 = sq(t60, 3) * t3;
-            // (x^(2^63 - 1))^2 = x^(2^64 - 2).
-            sq(t63, 1)
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self(FieldK(self.0).inv().0)
-        }
+        Self(FieldK(self.0).inv().0)
     }
-}
-
-/// `v^(2^k)` for `k` = 6, 12, 24: squaring is GF(2)-linear, so its `k`-fold power is too, and
-/// `FROBENIUS[_][p][n]` is the image of nibble value `n` at nibble `p`.
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-static FROBENIUS: [[[u64; 16]; 16]; 3] = [frobenius_table(6), frobenius_table(12), frobenius_table(24)];
-
-/// The nibble tables of `v^(2^k)`.
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-const fn frobenius_table(k: u32) -> [[u64; 16]; 16] {
-    let mut basis = [0u64; 64];
-    let mut i = 0;
-    while i < 64 {
-        let mut v = 1u64 << i;
-        let mut s = 0;
-        while s < k {
-            v = reduce(software::clmul(v, v));
-            s += 1;
-        }
-        basis[i] = v;
-        i += 1;
-    }
-    let mut table = [[0u64; 16]; 16];
-    let mut p = 0;
-    while p < 16 {
-        let mut n = 1;
-        while n < 16 {
-            let mut b = 0;
-            while b < 4 {
-                if (n >> b) & 1 != 0 {
-                    table[p][n] ^= basis[4 * p + b];
-                }
-                b += 1;
-            }
-            n += 1;
-        }
-        p += 1;
-    }
-    table
-}
-
-/// The linear map `table` holds, applied to `v`: one lookup per nibble.
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-#[inline]
-fn frobenius(v: F64, table: &[[u64; 16]; 16]) -> F64 {
-    let flat: &[u64] = core::hint::black_box(table.as_flattened());
-    let mut acc = [0u64; 2];
-    for p in 0..16 {
-        acc[p & 1] ^= flat[16 * p + ((v.0 >> (4 * p)) as usize & 15)];
-    }
-    F64(acc[0] ^ acc[1])
 }
 
 #[allow(clippy::suspicious_arithmetic_impl)]
@@ -200,15 +110,7 @@ impl Mul for F64 {
     type Output = Self;
     #[inline]
     fn mul(self, rhs: Self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            // SAFETY: aes target feature is enabled at compile time.
-            unsafe { aarch64::mul_shift_tail(self, rhs) }
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self((FieldK(self.0) * FieldK(rhs.0)).0)
-        }
+        Self((FieldK(self.0) * FieldK(rhs.0)).0)
     }
 }
 
@@ -282,7 +184,7 @@ pub use ::field::reduce;
 
 #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
 pub mod aarch64 {
-    use super::{F64, R64};
+    use super::R64;
     use crate::field::neon::xor3_u64;
     use core::arch::aarch64::*;
     use core::mem::transmute;
@@ -389,28 +291,6 @@ pub mod aarch64 {
             vzip1q_u64(e0, e1)
         }
     }
-
-    /// The default `Mul` kernel on aarch64. 3-PMULL multiply: product, then two
-    /// PMULL-by-0x1B folds, the second taking the first's ≤4-bit overflow
-    /// exactly (`ov·0x1B` fits in 8 bits). The shift-XOR tail this replaced was
-    /// chosen on the premise that the vector pipes were PMULL-saturated and the
-    /// scalar ports free; PMULL retires at about the rate `eor` does here, so
-    /// the extra product costs less than the lane extraction it removes.
-    ///
-    /// # Safety
-    /// Requires the `aes` target feature; see [`pmull`].
-    #[inline]
-    #[target_feature(enable = "aes")]
-    pub unsafe fn mul_shift_tail(a: F64, b: F64) -> F64 {
-        // SAFETY: function carries the aes target feature.
-        unsafe {
-            let r = vdupq_n_u64(R64);
-            let p = pmull(a.0, b.0);
-            let t = pmull_hi(p, r);
-            let u = pmull_hi(t, r);
-            F64(vgetq_lane_u64::<0>(veorq_u64(veorq_u64(p, t), u)))
-        }
-    }
 }
 
 /// The x86-64 carry-less product.
@@ -492,10 +372,10 @@ mod tests {
         }
     }
 
-    /// Every NEON mul variant agrees with the software reference.
+    /// The NEON pair reduction agrees with the software reference.
     #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
     #[test]
-    fn neon_variants_match_software() {
+    fn neon_pair_reduction_matches_software() {
         use core::arch::aarch64::vgetq_lane_u64;
 
         let mut rng = StdRng::seed_from_u64(5);
@@ -505,7 +385,6 @@ mod tests {
         for (a, b) in random.chain(corners) {
             // SAFETY: aes target feature is enabled at compile time.
             unsafe {
-                assert_eq!(aarch64::mul_shift_tail(F64(a), F64(b)).0, reference_mul(a, b));
                 // The pair reduction takes two wide products and returns both reduced, in lane order:
                 //
                 //     [a * b, b * b]  ->  lane 0 = a * b,  lane 1 = b * b

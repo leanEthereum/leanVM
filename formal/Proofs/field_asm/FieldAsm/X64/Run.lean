@@ -16,7 +16,7 @@ After the last one, `field_keeps` discharges the frame register by register.
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- One directive that falls through to `s'`, from which the rest of the fragment runs. -/
 theorem wp_step [Host] {d : Directive} {p : Program} {Q : MachineData → Prop}
@@ -99,14 +99,7 @@ end FieldAsm.Statement.X64.Keeps
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
-
-/-- The statement's quadwords are `q2`'s. -/
-theorem pair_eq_q2 (lo hi : K) : pair lo hi = q2 (bits hi) (bits lo) := rfl
-
-/-- A register whose low quadword is known. -/
-theorem exists_eq_q2 {v : BitVec 128} {l : BitVec 64} (h : low v = l) : ∃ u, v = q2 u l :=
-  ⟨high v, by rw [← h, q2_high_low]⟩
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- Runs the next instruction: its result is the next state's register. -/
 scoped macro "field_step" : tactic => `(tactic| (

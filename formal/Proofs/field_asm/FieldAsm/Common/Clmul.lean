@@ -1,6 +1,7 @@
 module
 
-public import Bridge.FieldAsm.Statement.X64
+public import Bridge.FieldAsm.Statement.Common
+public import Kraken.Data.BitVec
 public import Fast.Field
 
 /-!
@@ -15,7 +16,7 @@ Kraken's `BitVec.clmul` is `fast`'s `clmulWide`, so it inherits its algebra.
 
 namespace FieldAsm
 
-open LeanVM.Parameters LeanVM.Fast.Field FieldAsm.Statement.X64
+open LeanVM.Parameters LeanVM.Fast.Field FieldAsm.Statement
 
 /-- `clmulWide` as the fold `BitVec.clmul` runs. -/
 private theorem clmulWide_eq_foldl (n : Nat) (a : BitVec 64) (b acc : BitVec 128) :
@@ -39,7 +40,7 @@ private theorem wide_zero_left (b : UInt64) : wide 0 b = b.toBitVec.zeroExtend 1
   · simp [h, BitVec.getLsbD_of_ge b.toBitVec i (by omega)]
 
 /-- Kraken's carry-less product is `fast`'s. -/
-private theorem clmul_eq_clmulWide (a b : BitVec 64) :
+theorem clmul_eq_clmulWide (a b : BitVec 64) :
     BitVec.clmul a b = clmulWide 64 a (b.zeroExtend 128) 0 := by
   rw [clmulWide_eq_foldl]; rfl
 
@@ -54,7 +55,7 @@ theorem clmul_xor_right (a b b' : BitVec 64) :
   simp only [clmul_eq_clmulWide, BitVec.setWidth_xor, clmulWide_xor_right]
 
 /-- The carry-less product commutes. -/
-private theorem clmul_comm (a b : BitVec 64) : BitVec.clmul a b = BitVec.clmul b a := by
+theorem clmul_comm (a b : BitVec 64) : BitVec.clmul a b = BitVec.clmul b a := by
   have h := clmulWide_comm (UInt64.ofBitVec a) (UInt64.ofBitVec b) 64
     (BitVec.eq_of_getLsbD_eq fun i _ => by simp)
   rw [← clmul_eq_clmulWide_wide, ← clmul_eq_clmulWide_wide] at h
@@ -161,13 +162,5 @@ theorem bits_add (a b : K) : bits (a + b) = bits a ^^^ bits b := by
 /-- The reduction is additive. -/
 theorem reduceK_xor (v w : BitVec 128) : reduceK (v ^^^ w) = reduceK v + reduceK w :=
   eq_of_bits (by rw [bits_add, bits_reduceK, bits_reduceK, bits_reduceK, high_xor, low_xor, reduceBV_xor])
-
-/-- Coefficient `k` of `x * y`, before the reductions of `K`, reduces to coefficient `k` of `x * y`. -/
-theorem reduceK_unreducedE (k : Fin 3) (x y : E) : reduceK (unreducedE k x y) = (x * y).limb k := by
-  match k with
-  | 0 | 1 | 2 =>
-    simp only [unreducedE, E.limb, reduceK_xor, reduceK_clmulK, mul_c0, mul_c1, mul_c2, ite_true, ite_false,
-      Fin.reduceEq]
-    all_goals exact eq_of_bits (by simp only [bits_add]; ac_rfl)
 
 end FieldAsm

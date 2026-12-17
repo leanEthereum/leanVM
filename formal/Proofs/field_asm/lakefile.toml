@@ -24,9 +24,9 @@ path = "../fast"
 [[require]]
 name = "Kraken"
 git = "https://github.com/tcoratger/kraken"
-rev = "0f5c27e512bfdc76b6fa61b4b5a6deb7958c7815"
+rev = "a5cb7ca027da45f0a5f1869836c48023c71483e2"
 
 [[lean_lib]]
 name = "FieldAsm"
-roots = ["FieldAsm.X64"]
-globs = ["FieldAsm.X64", "FieldAsm.Common.+"]
+roots = ["FieldAsm.X64", "FieldAsm.Arm"]
+globs = ["FieldAsm.X64", "FieldAsm.Arm", "FieldAsm.Common.+"]

@@ -203,6 +203,7 @@ jobs:
             footprint Proofs/lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
             footprint Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
             footprint Proofs/field_asm FieldAsm.X64 FieldAsm.X64.theorems_hold
+            footprint Proofs/field_asm FieldAsm.Arm FieldAsm.Arm.theorems_hold
           } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles

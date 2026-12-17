@@ -6,6 +6,8 @@
 //!
 //! `formal/Proofs/field_asm` proves each fragment computes the product of `formal/Spec/Field.lean`.
 //!
+//! On AArch64 with AES, each product is an assembly fragment of `asm/aarch64`.
+//!
 //! Elsewhere, the same products run on plain integers.
 
 #![no_std]
@@ -15,9 +17,10 @@ use core::ops::{Add, AddAssign, Mul, MulAssign};
 
 #[cfg_attr(
     all(
-        target_arch = "x86_64",
-        target_feature = "avx",
-        target_feature = "pclmulqdq",
+        any(
+            all(target_arch = "x86_64", target_feature = "avx", target_feature = "pclmulqdq"),
+            all(target_arch = "aarch64", target_feature = "aes"),
+        ),
         not(test)
     ),
     expect(dead_code, reason = "the assembly replaces its products; the tests compare them")
@@ -40,7 +43,16 @@ use x86_64 as arch;
 ))]
 pub mod x8;
 
-#[cfg(not(all(target_arch = "x86_64", target_feature = "avx", target_feature = "pclmulqdq")))]
+#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+mod aarch64;
+
+#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+use aarch64 as arch;
+
+#[cfg(not(any(
+    all(target_arch = "x86_64", target_feature = "avx", target_feature = "pclmulqdq"),
+    all(target_arch = "aarch64", target_feature = "aes"),
+)))]
 use portable as arch;
 
 /// `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, bit `i` the coefficient of `x^i`.

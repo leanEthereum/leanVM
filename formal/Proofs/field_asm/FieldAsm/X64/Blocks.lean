@@ -14,7 +14,7 @@ So block `j` of a result is the instruction on block `j` of the operands: a 128-
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- The low lane of block `j`. -/
 abbrev laneLo (j : Fin 4) : Fin 8 := ⟨2 * j, by omega⟩

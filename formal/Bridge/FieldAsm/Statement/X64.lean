@@ -1,6 +1,6 @@
 module
 
-public import Spec.Field
+public import Bridge.FieldAsm.Statement.Common
 public import Bridge.FieldAsm.Code.X64
 public import Kraken.X64.WP.Basic
 
@@ -30,15 +30,6 @@ def xmm (s : MachineData) (r : RegMm) : BitVec 128 := s.zmms.get (.xmm r)
 /-- The 512 bits of vector register `r`. -/
 def zmm (s : MachineData) (r : RegMm) : BitVec 512 := s.zmms.get (.zmm r)
 
-/-- The low quadword of a 128-bit value. -/
-def low (v : BitVec 128) : BitVec 64 := v.setWidth 64
-
-/-- The bits of a `K` element. -/
-def bits (a : K) : BitVec 64 := a.lane.toBitVec
-
-/-- The quadwords `[lo, hi]`, `lo` in the low half. -/
-def pair (lo hi : K) : BitVec 128 := bits hi ++ bits lo
-
 /-- Byte `n` is `(n ^^^ n >>> 1 ^^^ n >>> 3) * (x^4 + x^3 + x + 1)`, carry-less.
 
 It reduces what `hi * (x^4 + x^3 + x + 1)` carries past `x^63`, for `n` the top nibble of `hi`. -/
@@ -53,13 +44,6 @@ def mul8 {α : Type} [Mul α] (x y : Fin 8 → α) (i : Fin 8) : α := x i * y i
 
 /-- The spill table in each 128-bit block. -/
 def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill
-
-/-- The carry-less product of two `K` elements, their product before its reduction, its high word in bits 64 to 127. -/
-def clmulK (a b : K) : BitVec 128 :=
-  (K.clmul 64 a.lane 0 b.lane 0 0).1.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).2.toBitVec
-
-/-- `K.reduce` of a 128-bit value, its high word in bits 64 to 127. -/
-def reduceK (v : BitVec 128) : K := ⟨K.reduce (.ofBitVec (v.extractLsb' 64 64)) (.ofBitVec (v.setWidth 64))⟩
 
 /-- Coefficient `k` of `x * y` with `y^3 = y + 1` folded but before the reductions of `K`. -/
 def unreducedE (k : Fin 3) (x y : E) : BitVec 128 :=

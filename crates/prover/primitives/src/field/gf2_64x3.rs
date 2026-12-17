@@ -35,7 +35,6 @@ use super::gf2_64::mul_wide;
     all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3")
 )))]
 use super::gf2_64::reduce;
-#[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
 use ::field::{E as FieldE, K as FieldK};
 
 /// An element `c0 + c1*y + c2*y^2`; bit `i` of each coefficient is its coefficient of `x^i`.
@@ -116,14 +115,7 @@ impl F192 {
     /// The scalar has no `y` component, so the three coefficients multiply independently in `K`.
     #[inline]
     pub fn mul_base(self, k: F64) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::mul_base(self, k)
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self::from_e(self.to_e() * FieldK(k.0))
-        }
+        Self::from_e(self.to_e() * FieldK(k.0))
     }
 
     /// Mixed product by a base-field scalar without the reduction, for XOR accumulation.
@@ -150,62 +142,24 @@ impl F192 {
     /// `self * self`.
     #[inline]
     pub fn square(self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::square(self)
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self::from_e(self.to_e().square())
-        }
+        Self::from_e(self.to_e().square())
     }
 
     /// As crate `field`'s element, whose products these route to.
-    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
     #[inline(always)]
     const fn to_e(self) -> FieldE {
         FieldE::new(self.c0, self.c1, self.c2)
     }
 
     /// From crate `field`'s element.
-    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
     #[inline(always)]
     const fn from_e(e: FieldE) -> Self {
         Self::new(e.c0, e.c1, e.c2)
     }
 
-    /// The Frobenius `self^(2^64)`. Free: `K` is fixed elementwise, and
-    /// `y^(2^64) = y²` (with `y⁴ = y² + y` from `y³ = y + 1`), so
-    /// `c0 + c1·y + c2·y² ↦ c0 + c2·y + (c1 + c2)·y²` is a coefficient shuffle
-    /// and one XOR.
-    #[inline]
-    pub const fn frobenius(self) -> Self {
-        Self {
-            c0: self.c0,
-            c1: self.c2,
-            c2: self.c1 ^ self.c2,
-        }
-    }
-
-    /// Multiplicative inverse: `self^(2^192 − 2)`. `ZERO.inv() == ZERO`.
-    ///
-    /// Via the norm to the base field. With `φ` the Frobenius and
-    /// `m = φ(self)·φ²(self)`, the product `self·m` is the norm `N(self) ∈ K`,
-    /// so `self⁻¹ = m·N(self)⁻¹` needs two extension multiplies, one base-field
-    /// inverse and one base-field scaling. The Fermat ladder it replaces spent
-    /// 190 squarings and 190 multiplies, an order of magnitude more.
+    /// Multiplicative inverse: `self^(2^192 − 2)`, through the norm to `K`; `ZERO.inv() == ZERO`: crate `field`'s.
     pub fn inv(self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            let m = self.frobenius() * self.frobenius().frobenius();
-            let norm = self * m;
-            debug_assert!(norm.as_base().is_some(), "the norm of an F192 element must lie in K");
-            m.mul_base(F64(norm.c0).inv())
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self::from_e(self.to_e().inv())
-        }
+        Self::from_e(self.to_e().inv())
     }
 }
 
@@ -249,14 +203,7 @@ impl Mul for F192 {
     type Output = Self;
     #[inline]
     fn mul(self, rhs: Self) -> Self {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::mul(self, rhs)
-        }
-        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-        {
-            Self::from_e(self.to_e() * rhs.to_e())
-        }
+        Self::from_e(self.to_e() * rhs.to_e())
     }
 }
 
@@ -643,12 +590,6 @@ pub mod aarch64 {
         ]
     }
 
-    /// The product, reduced.
-    #[inline(always)]
-    pub fn mul(a: F192, b: F192) -> F192 {
-        reduce3(schoolbook(a, b))
-    }
-
     /// Three 128-bit coefficients as an unreduced element.
     #[inline(always)]
     fn unreduced(d: [uint64x2_t; 3]) -> F192Unreduced {
@@ -673,24 +614,10 @@ pub mod aarch64 {
         [lo(a01, kk), hi(a01, kk), lo(a22, kk)]
     }
 
-    /// The mixed product by a base-field scalar, reduced.
-    #[inline(always)]
-    pub fn mul_base(a: F192, k: F64) -> F192 {
-        reduce3(mul_base_lanes(a, k))
-    }
-
     /// The mixed product by a base-field scalar, without the reduction.
     #[inline(always)]
     pub fn mul_base_unreduced(a: F192, k: F64) -> F192Unreduced {
         unreduced(mul_base_lanes(a, k))
-    }
-
-    /// The square: three base squares, then the y-fold `y^4 = y^2 + y`.
-    #[inline(always)]
-    pub fn square(a: F192) -> F192 {
-        let (a01, a22) = split(a);
-        let (s0, s1, s2) = (lo(a01, a01), hi(a01, a01), lo(a22, a22));
-        reduce3([s0, s2, xor(s1, s2)])
     }
 
     /// Reduce an unreduced element.
@@ -1308,25 +1235,6 @@ mod tests {
             let k: [F64; 16] = rng.random();
             let want = (0..16).map(|i| w[i].mul_base(k[i])).sum();
             assert_eq!(dot_base(&packed, &k).reduce(), want);
-        }
-    }
-
-    /// `frobenius` is the shuffle form of `self^(2^64)`, which `inv` relies on.
-    #[test]
-    fn frobenius_is_the_64th_squaring() {
-        let mut rng = StdRng::seed_from_u64(7);
-        for _ in 0..200 {
-            let a: F192 = rng.random();
-            let mut want = a;
-            for _ in 0..64 {
-                want = want.square();
-            }
-            assert_eq!(a.frobenius(), want);
-            // Three applications return the element (Gal(F192/K) has order 3),
-            // and the norm a·φ(a)·φ²(a) lands in K.
-            assert_eq!(a.frobenius().frobenius().frobenius(), a);
-            let n = a * a.frobenius() * a.frobenius().frobenius();
-            assert_eq!((n.c1, n.c2), (0, 0));
         }
     }
 

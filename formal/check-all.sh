@@ -417,7 +417,7 @@ lean_sig_asm() {
   if wants elf; then replay Bridge Proofs/elf Proofs/lean_sig_asm; else replay Bridge Proofs/lean_sig_asm; fi
 }
 
-# The x86-64 field fragments that `crates/field` inlines (`Bridge/FieldAsm`), proved in their own workspace.
+# The x86-64 and AArch64 field fragments that `crates/field` inlines (`Bridge/FieldAsm`), proved in their own workspace.
 field_asm() {
   local axioms_in=""
   no_escapes Proofs/fast
@@ -431,6 +431,7 @@ field_asm() {
   fi
   build Proofs/field_asm 'FieldAsm'
   axioms Proofs/field_asm FieldAsm.X64 FieldAsm.X64.theorems_hold
+  axioms Proofs/field_asm FieldAsm.Arm FieldAsm.Arm.theorems_hold
   if wants elf || wants lean_sig_asm; then replay Proofs/field_asm; else replay Bridge Proofs/field_asm; fi
 }
 

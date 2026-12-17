@@ -12,7 +12,7 @@ public import FieldAsm.X64.EMul
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- `e_square_avx.s` computes the `E` square. -/
 theorem e_square_avx : ESquare Code.X64.eSquareAvx eNarrowWrites := by

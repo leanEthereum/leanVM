@@ -9,14 +9,16 @@
 # changed or shadowed `spill`). The `zmm` cases break `x8.rs`'s binding: a clobber dropped, a register read at another
 # width, the spill table bound elsewhere or rebuilt. The next cases change a helper, a contract's binder, a clobber of
 # a sum, the import of the spill table's intrinsic, or put a spill table in the other file. Each failing case names the
-# hit it expects. The last case is a routine edit, which passes.
+# hit it expects. The `arm` cases break `aarch64.rs`'s binding and the AArch64 contract, the `common` cases the helpers
+# both share. The last case is a routine edit, which passes.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
-  crates/field/src/lib.rs crates/field/src/x8.rs)
+  crates/field/src/lib.rs crates/field/src/x8.rs crates/field/src/aarch64.rs formal/Bridge/FieldAsm/Code/Arm.lean
+  formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean)
 
 # `case_ NAME HIT [FILE SED]...`: a copy with each `SED` applied to its `FILE` (a new file starts as one empty line), in order, passes if `HIT` is empty, and
 # otherwise fails with `HIT` in its report, so that each case fails for its own reason.
@@ -94,7 +96,7 @@ case_ builtin_macro 'macro `concat` is not named `*_fragment`' "$rs" 's|include_
 case_ spill_body '`fn spill` not exactly once' "$rs" 's/(SPILL >> 64)/(SPILL >> 60)/'
 case_ spill_shadow '`spill` named other than by its definition' "$rs" 's/^pub fn k_mul(a: K, b: K) -> K {$/&\n    let spill = || single(0);/'
 case_ inline_notation '`notation`, which can rebind a name' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
-  "$st" 's/^def low (v : BitVec 128) : BitVec 64 := v.setWidth 64$/& local notation "kMulWrites" => [RegMm.mm0, RegMm.mm5]/'
+  "$st" 's/^def xmm (s : MachineData) (r : RegMm) : BitVec 128 := s.zmms.get (.xmm r)$/& local notation "kMulWrites" => [RegMm.mm0, RegMm.mm5]/'
 case_ let_keeps '`let`, which can rebind a name' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" 's/^  ∀ \[Host\] (a b : K) (s : MachineData),$/&\n    let Keeps := fun (_ : List RegMm) (_ _ : MachineData) => True;/'
 case_ or_post '`KMul` is not `∀ [Host]' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
@@ -105,7 +107,7 @@ case_ keeps_body 'helper `Keeps` is not exactly' "$rs" "$k_no_xmm5" "$st" "${k_w
 case_ runs_body 'helper `Runs` is not exactly' "$st" 's/code.wp Q (fun _ _ => False) s/code.wp Q (fun _ _ => True) s/'
 case_ code_continuation 'a line outside the form the scan reads: `|> id`' "$code" 's/^def eMulAvx : Program := field_x64 "e_mul_avx"$/&\n  |> id/'
 case_ outer_macro 'crates/field/src/lib.rs: `macro_rules!`' "${files[3]}" '0,/^mod x86_64;$/s//macro_rules! e_mul_fragment { () => { "" }; }\n&/'
-case_ helper_clmulK 'helper `clmulK` is not exactly' "$st" 's/0 0).1.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).2/0 0).2.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).1/'
+case_ helper_clmulK 'helper `clmulK` is not exactly' "${files[8]}" 's/0 0).1.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).2/0 0).2.toBitVec ++ (K.clmul 64 a.lane 0 b.lane 0 0).1/'
 case_ helper_evens 'helper `evens` is not exactly' "$st" 's/f 6 ++ f 4 ++ f 2 ++ f 0/f 4 ++ f 6 ++ f 2 ++ f 0/'
 case_ helper_reduce8 'helper `reduce8` is not exactly' "$st" 's/i.val % 2 = 0 then e else o/i.val % 2 = 1 then e else o/'
 case_ helper_spill8 'helper `spill8` is not exactly' "$st" 's/^def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill$/def spill8 : BitVec 512 := spill ++ spill ++ spill ++ 0/'
@@ -127,4 +129,19 @@ case_ subfolder_macro 'crates/field/src/util/mod.rs: `macro_rules!`' \
 case_ extern_crate '`extern crate`' "${files[3]}" '0,/^mod x86_64;$/s//extern crate core as std2;\n&/'
 case_ result_width '`sum8_reduce` binds as result' "$x8" 's/out("xmm1") c2,/out("zmm1") c2,/'
 case_ result_dropped '`e8_mul_sum` binds as result' "$x8" 's/out("zmm16") s0,/out("zmm16") _,/'
+arm=${files[5]} arm_st=${files[7]} common=${files[8]}
+case_ arm_dropped_clobber '`e_mul` binds as written' "$arm" 's/ out("v28") _,//'
+case_ arm_narrow_writes '`k_mul` binds as written' "$arm_st" 's/\.V3, \.V4, \.V5\]$/.V3, .V4]/'
+case_ arm_extra_read '`k_mul` binds as read v0, v1, v2, v9' "$arm" '0,/in("v2") modulus(),/s//in("v2") modulus(), in("v9") splat(0),/'
+case_ arm_modulus_value '`k_mul` binds as bound to modulus() none' "$arm" '0,/in("v2") modulus(),/s//in("v2") splat(0x1B),/'
+case_ arm_modulus_body '`fn modulus` not exactly once' "$arm" 's/splat(0x1B)/splat(0x1C)/'
+case_ arm_pair_body '`fn pair` not exactly once' "$arm" 's/vcreate_u64(lo), vcreate_u64(hi)/vcreate_u64(hi), vcreate_u64(lo)/'
+case_ arm_helper_modulus 'helper `modulus` is not exactly' "$arm_st" 's/0x1B#64 ++ 0x1B#64/0x1B#64 ++ 0x1C#64/'
+case_ arm_no_contract '`k_mul` inlines `k_mul_neon.s`, which `Theorems` gives no contract' "$arm_st" '/kMulNeon : KMul/d'
+case_ arm_macro_instruction 'macro `k_mul_fragment` does not expand to exactly one fragment of `asm/aarch64`' "$arm" \
+  '0,/include_str!("..\/asm\/aarch64\/k_mul_neon.s")/s//concat!(\&, "eor v0.16b, v0.16b, v0.16b")/'
+case_ arm_result '`e_mul` binds as result' "$arm" 's/inout("v1") splat(a.c2) => c2,/inout("v1") splat(a.c2) => _,/'
+case_ arm_options '`k_mul`'\''s `asm!` does not end with' "$arm" '0,/options(pure, nomem, nostack, preserves_flags),/s///'
+case_ common_pair 'helper `pair` is not exactly' "$common" 's/bits hi ++ bits lo/bits lo ++ bits hi/'
+case_ common_extra 'a line outside the form the scan reads: `abbrev' "$common" 's/^end FieldAsm.Statement$/abbrev extra : Nat := 0\n&/'
 case_ doc_glob '' "$rs" '1s|.*|//! The products by the fragments `asm/x86_64/*.s`.|'

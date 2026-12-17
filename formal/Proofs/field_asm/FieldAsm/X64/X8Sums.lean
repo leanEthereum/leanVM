@@ -19,7 +19,7 @@ The last two theorems say what a sum and its reduction compute together.
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 -- Opaque `clmulK` keeps `field_cancel`'s `ac_nf` from unfolding the carry-less products, which recurses too deep.
 attribute [local irreducible] clmulK in

@@ -12,7 +12,7 @@ public import FieldAsm.X64.Run
 
 namespace FieldAsm.X64
 
-open LeanVM.Parameters FieldAsm.Statement.X64
+open LeanVM.Parameters FieldAsm.Statement FieldAsm.Statement.X64
 
 /-- Proves an `E` fragment's limbs once its inputs `hs` are known: runs it and closes each limb. -/
 scoped macro "field_e_close" code:ident hs:ident* : tactic => `(tactic| (
