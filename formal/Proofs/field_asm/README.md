@@ -24,7 +24,7 @@ The contract holds wherever the fragment sits in a program (`Program.wp`), so it
 - Kraken's semantics of the instructions the fragments use, checked against the processor by Kraken's differential tests.
 - The ingestion: Kraken's parser reads the same `.s` file that `asm!` inlines (`Bridge/FieldAsm/Ingest.lean`).
 - rustc's binding of each `asm!` operand to the register it names (`crates/field/src/x86_64.rs`), which `formal/tools/field-operand-scan.py` compares with the contracts.
-- The contracts themselves (`Bridge/FieldAsm/Statement/X64.lean`), the trusted statement, which `.github/CODEOWNERS` gives its owners to review: the scan checks the binding, not what the contracts mean.
+- The contracts themselves (`Bridge/FieldAsm/Statement/X64.lean`), the trusted statement, which `.github/CODEOWNERS` gives its owners to review; the scan pins their shape and helpers.
 - The state Kraken does not model, which the fragments' instructions do not write: the mask registers, MXCSR and the x87 state.
 
 ## What is not proved

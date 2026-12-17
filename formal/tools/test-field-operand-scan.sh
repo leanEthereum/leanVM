@@ -12,7 +12,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean)
+files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
+  crates/field/src/lib.rs)
 
 # `case_ NAME EXPECTED [FILE SED]...`: a copy with each `SED` applied to its `FILE`, in order, exits with `EXPECTED`.
 case_() {
@@ -85,4 +86,12 @@ case_ inline_notation 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites :
   "$st" 's/^def low (v : BitVec 128) : BitVec 64 := v.setWidth 64$/& local notation "kMulWrites" => [RegMm.mm0, RegMm.mm5]/'
 case_ let_keeps 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" 's/^  ∀ \[Host\] (a b : K) (s : MachineData),$/&\n    let Keeps := fun (_ : List RegMm) (_ _ : MachineData) => True;/'
+case_ or_post 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+  "$st" "s/fun s' ↦ low (xmm s' .mm0) = bits (a \* b)/fun s' ↦ True ∨ low (xmm s' .mm0) = bits (a * b)/"
+case_ vacuous_hypothesis 1 "$st" 's/bits b → xmm s .mm4 = spill →/& (∀ r, xmm s r = 0) →/'
+case_ keeps_body 1 "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
+  "$st" 's/∀ r ∉ writes,/∀ r ∉ writes ++ [.mm5],/'
+case_ runs_body 1 "$st" 's/code.wp Q (fun _ _ => False) s/code.wp Q (fun _ _ => True) s/'
+case_ code_continuation 1 "$code" 's/^def eMulAvx : Program := field_x64 "e_mul_avx"$/&\n  |> id/'
+case_ outer_macro 1 "${files[3]}" '0,/^mod x86_64;$/s//macro_rules! e_mul_fragment { () => { "" }; }\n&/'
 case_ doc_glob 0 "$rs" '1s|.*|//! The products by the fragments `asm/x86_64/*.s`.|'
