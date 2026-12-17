@@ -6,7 +6,7 @@ Go bindings for the leanXMSS and leanSPHINCS post-quantum signatures, their aggr
 
 <!-- x-release-please-start-version -->
 ```sh
-go get leanvm.org/go@v0.24.0
+go get leanvm.org/go@v0.25.0
 ```
 <!-- x-release-please-end -->
 
