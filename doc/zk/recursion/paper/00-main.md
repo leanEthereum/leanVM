@@ -107,4 +107,11 @@ From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison 
 - Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
 - Bus products that share switches with the hash calls must be functions of the linear readings and retained coordinates (to check against section 30).
 
+From [section 30](30-tables-openings.md), which found no blocking error and reproduces the per-list algebra charge `2^-138.4`:
+
+- **Unused memory.** The comparison for the unused sectors (charge `2^-140`, the largest of the section) is not written as one self-contained proof.
+- **Leaf guessing.** The estimate `2^74 q^-3` behind the `2^-240` bound for unopened first-tree leaves is not re-derived. The reduction to it is.
+- **Order bits.** The ten-block energy comparison needs a clean induction and a re-derived table of savings.
+- Placement facts and rank witnesses that rest on scripts, and the exact data handed to section 20 at the fourth replacement step.
+
 2. `routes.md` and `low.md` describe a route bit entering the guest and one placement per route. `single.md` and the Lean `Wrapper.execute` have one program and one hint law for both routes. Sections 20 and 40 must confirm that the low-route counts use the common placement.
