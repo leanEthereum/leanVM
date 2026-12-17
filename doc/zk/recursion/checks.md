@@ -300,3 +300,19 @@ All 37 modules listed here built in the same private h3 directory. The build use
 | `read_kept` | None |
 
 The first joint builds recorded 26.2 billion instructions for `LowQueries`, 7.3 for `Certificate`, 4.1 for `Coordinates` and 2.8 for `Recover`. The local [polynomial identities](endpoints.md) require the indicated nonzero denominators and roots. The [Fourier estimate](fourier.md) requires the joint realizations and earlier counts. Axiom reports check the proof terms of these implications. They do not check that the premises hold for the prototype.
+
+## Handoff check
+
+On 17 December the 64 source modules in `formal/Proofs/lean_vm/LeanVM/Privacy` built together on h3, using the pinned sources, normal kernel checking and warnings as errors. This was a targeted Lake build in the isolated project with the repository scheduler. The complete repository gate and a Rust to Lean equivalence check were not run.
+
+I ran `#print axioms` on all 376 public theorems and matched the count to the source declarations. The result for 338, including `Coordinates.twelve`, `Coordinates.read_emits`, `Paths.accepts_of_replay`, `tv_certificate_tests`, `Grind.disintegrate`, `QueryBits.disintegrate` and `mixed_reduction`, was `[propext, Classical.choice, Quot.sound]`. These are all exceptions, with the namespace `LeanVM.Privacy` omitted.
+
+| Axioms | Theorems |
+| --- | --- |
+| None | `Coordinates.Emits.unique`, `Coordinates.Emits.bind`, `Coordinates.emits_sendList`, `Coordinates.emits_sample`, `endpointBounds_length`, `read_kept` |
+| `[propext]` | `Coordinates.unpack_flat`, `Coordinates.Emits.post`, `fast_transitions`, `LowQueries.eligible_iff`, `Paths.StartsWithReads.bind`, `Paths.startsWithReads_readScalars`, `Paths.route_perm`, `Paths.atIndex_index`, `QueryBits.first_level`, `QueryBits.challenges_eq` |
+| `[propext, Quot.sound]` | `Coordinates.pack_headers`, `Coordinates.pack_count`, `Coordinates.read_pack`, `Coordinates.read_position`, `Coordinates.emits_positions`, `endpointLimit_ge`, `graphRow_exists`, `Grind.failed`, `Grind.findNonceM_eq`, `Coordinates.posWires_append`, `Coordinates.Tape.first_three`, `Coordinates.along_lt`, `Mixed.eligible_iff`, `inverse_consistent`, `Paths.route_map`, `Paths.restore_indices`, `Coordinates.first_denominators`, `Coordinates.roots_none`, `QueryBits.sample_eq`, `QueryBits.bind_eq`, `onKernel_apply`, `no_seed_iff` |
+
+The fifteenth review was shortened for handoff. It checked the selector, nonce bounds, shared-permutation argument, major guest checks and Lean comparison interfaces. It found a stale order of calls in [the schedule](schedule.md) and I corrected that order against [the current builder](prototype/src/wide.rs). The entire visible first quarter must use dummy calls. The review did not complete an audit of the algebraic replacements, finite rank certificates, hidden-tree coupling or emitted instruction semantics.
+
+In `LowCompletion`, the `2^-170` tree allowance is separate from the `2^-137` algebraic allowance. On records excluded for a zero in the passive fold, keep a private tag with the actual completion on the real side of the comparison. Pay for replacing this exceptional distribution in the algebraic allowance. Applying the conditional leaf estimate to those records or paying for zero exclusions from the tree allowance would leave a gap. Formalizing this allocation is still required.

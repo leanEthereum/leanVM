@@ -31,6 +31,13 @@ def iid (coins : Law R) (n : ℕ) : Law (Fin n → R) where
     rw [← Fintype.prod_sum (fun (_ : Fin n) (r : R) ↦ coins.mass r)]
     simp only [coins.total, Finset.prod_const_one]
 
+/-- All strings of independent uniform draws have equal mass. -/
+theorem iid_uniform (R : Type*) [Fintype R] [Nonempty R] (n : ℕ) :
+    iid (uniform R) n = uniform (Fin n → R) := by
+  refine Law.ext_mass fun xs ↦ ?_
+  simp only [iid, uniform, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
+    Fintype.card_fun, Nat.cast_pow, inv_pow]
+
 /-- Draw the first coins separately from the remaining independent draws. -/
 theorem mean_iid_succ (coins : Law R) (n : ℕ) (f : (Fin (n + 1) → R) → ℝ) :
     mean (iid coins (n + 1)) f = mean coins fun r ↦

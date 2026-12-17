@@ -1,5 +1,7 @@
 # Research on one wrapper
 
+[Continue the work](HANDOFF.md) with the current proof obligations and build instructions.
+
 [Read the illustrated guide](output/pdf/leanvm-wrapper.pdf) in the local workspace. To build it with ReportLab and the Lato fonts, run `python3 -I -B doc/zk/recursion/guide.py --timing 'Research prototype'` on a build host. The [measurements](checks.md) give the sample, machine and command.
 
 See [what changes in the guest and prover](integration.md) and [current research status](status.md) for what works, the current gaps and the next directions. The [current finite comparison](routes.md) uses a [single schedule](single.md), [mixed query positions](mixed.md), [certified public lists](certificate.md) and [bounded selection](light.md). See [the prototype](prototype/README.md) and [timings](checks.md#average-over-48-retained-proofs) and [Lean statement](lean.md). The rest of this page concerns the smaller, conditional construction.

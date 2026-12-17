@@ -268,13 +268,6 @@ private theorem restricted :
     Rat.cast_pow] at hb
   linarith only [h, hc, hb]
 
-/-- All strings of independent uniform draws have equal mass. -/
-private theorem uniform_iid (R : Type*) [Fintype R] [Nonempty R] (n : ℕ) :
-    iid (uniform R) n = uniform (Fin n → R) := by
-  refine Law.ext_mass fun xs ↦ ?_
-  simp only [iid, uniform, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
-    Fintype.card_fun, Nat.cast_pow, inv_pow]
-
 /-- Count only the points in an injective image under a uniform law. -/
 private theorem restrict [Nonempty R] [Nonempty S] (e : R → S) (he : Function.Injective e)
     (f : S → ℝ) (hf : ∀ x, 0 ≤ f x) :
@@ -301,7 +294,7 @@ theorem eligible_lower :
       (7 / 2048 : ℝ) ^ 57 := by
     simp only [Positions, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, ← div_pow]
     norm_num [Position, Band]
-  rw [hr, ← uniform_iid, ← uniform_iid] at h
+  rw [hr, ← iid_uniform, ← iid_uniform] at h
   exact (mul_le_mul_of_nonneg_left restricted (by positivity : 0 ≤ (7 / 2048 : ℝ) ^ 57)).trans h
 
 open LowSelection (loss)

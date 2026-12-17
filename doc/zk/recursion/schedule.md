@@ -1,6 +1,6 @@
 # What one run checks
 
-The theorem is for a fixed straight-line specialization of the child verification computation that fits the [layout](placement.md). It is a condition on the public program and its resource use. This page describes how to construct the computation and where the specialization differs from invoking the aggregation guest unchanged.
+The theorem is for a fixed straight-line specialization of the child verification computation that fits the [single layout](single.md) or the [smaller layout](placement.md). It is a condition on the public program and its resource use. This page describes how to construct the computation and where the specialization differs from invoking the aggregation guest unchanged.
 
 ## Public data and witness
 
@@ -13,7 +13,7 @@ Use the equations of `verify_sub` in `guests/lean_ethereum.py`. Expand loops at 
 3. Check the same WHIR folds, openings, consistency with the final polynomial and terminal weight. Use the same lane reversal, domain reductions, rotations of the terminal point, and query bit windows. Verify the full paths as described below. All hashes use concrete `KECCAK` instructions. To express partial absorption by a full permutation, combine the current state with the next public-length rate block by word XOR where required. Apply the prescribed Keccak-256 padding to Merkle messages. Use the unpadded overwrite convention for the duplex.
 4. Where `verify_sub` exports the bytecode point and value, evaluate the public child's stacked bytecode multilinear there and check equality in the run. This is the check of `verify_execution` in `crates/verifier/src/lib.rs`. The point stays private. End at the normal halt after the dummy work.
 
-All the arithmetic has a direct implementation with `XOR`, `MUL` and `SET` on fixed addresses. An equality is a second write to the same cell or an XOR checked against zero. Use `x+b(x+y)` for selection by a bit `b`. The address in a multiplication slot must always be public, even when the selected **value** is private. Use only full even permutation rows, as in the placement. Fix the instruction order and the row of each permutation before reading advice. Place the real calls first in their order of use, then the independent uniform dummy calls. A real call includes a hash on a public message. It need not be hidden for the proof to apply.
+All the arithmetic has a direct implementation with `XOR`, `MUL` and `SET` on fixed addresses. An equality is a second write to the same cell or an XOR checked against zero. Use `x+b(x+y)` for selection by a bit `b`. The address in a multiplication slot must always be public, even when the selected **value** is private. Use only full even permutation rows, as in the placement. Fix the instruction order and the row of each permutation before reading advice. In the [376-pair program](single.md#calls-and-counts), fill the whole visible quarter `R₀` with dummies. Put the real calls in order of use at the start of the reserved 4096-call interval in `R₁`, with dummy calls before and after as in [the builder](prototype/src/wide.rs). Putting the real calls first in the whole table applies only to the [smaller placement](placement.md). A real call includes a hash on a public message. It need not be hidden for the proof to apply.
 
 ## Fixed paths, including duplicate openings
 

@@ -1,6 +1,6 @@
 # Current research status
 
-Updated 17 December 2026 at 18:45 UTC.
+Updated 17 December 2026 at 19:19 UTC. [Handoff and next proof steps](HANDOFF.md).
 
 **[Lean reduction](lean.md).** The statement uses the existing executable prover and verifier. The kernel checks the bounded selector, and gives statistical privacy and rare failure under two transcript comparisons. The hypotheses for the actual wrapper remain open. The [fixed program](single.md#sampling-the-retained-algebraic-data) includes the current comparison sampler.
 
@@ -12,9 +12,11 @@ Updated 17 December 2026 at 18:45 UTC.
 
 **Measured mean.** [48 retained proofs](checks.md#average-over-48-retained-proofs) on eight physical cores averaged **58.3 seconds**, including one retry. All verified. The reusable layout took 10.6 and 10.3 seconds in the two batches. Peak memory was about 192 GiB. These timings use the bounded sampler and both test witnesses. They exclude the child and setup. No sample took the fallback.
 
-**Lean checks.** The [joint build](checks.md#joint-build-and-axiom-report) covers 37 modules, including the [conditional Fourier bound](fourier.md), reconstruction of individual sumcheck rounds and the selector with both cutoffs.
+**Lean checks.** The [joint build](checks.md#handoff-check) covers 64 modules, including the [conditional Fourier bound](fourier.md), the [nonce and query identities](attempts.md) and the selector with both cutoffs.
 
-**Still open.** Check how the whole [proof and code](checks.md) fit together and formalize the privacy experiment against the executable Lean prover and verifier. The [finite choice lemma](checks.md#private-choice-in-lean) is in Lean. The public rank frequency matters to the cost, which the prototype measures directly. The benchmark uses a host random device. The statistical theorem requires independent uniform bytes. No implementation equivalence, ideal randomness of the device or production privacy claim follows from the benchmark.
+**Exact readout.** The [twelve-layer reconstruction](recover.md) covers all twelve internal labels of the hash reduction in one wrapper. It gives equality of the scalar sequence and final claim on a fixed passing tape. The [child path theorem](paths.md) gives an accepted proof from a typed run and checked full paths, including duplicates. The [retry model](attempts.md) uses a single permutation across all attempts.
+
+**Still open.** Construct the single simulator, identify the specific wrapper, and prove both transcript comparisons for it. The [formal experiment](lean.md) is defined against the executable Lean prover and verifier. The [finite choice lemma](checks.md#private-choice-in-lean) is in Lean. The public rank frequency matters to the cost, which the prototype measures directly. The benchmark uses a host random device. The statistical theorem requires independent uniform bytes. No implementation equivalence, ideal randomness of the device or production privacy claim follows from the benchmark.
 ## Earlier arguments and checks
 
 The tenth reviewer checked the [two solves](narrow.md), [wider layout](thirds.md), [count variant](room.md), [counterexample](incidence.md), [fixed projections](fixed.md) and [two conjugates](tensor.md). I corrected a two-pack imbalance in the count variant and reran the checks. The eighth reviewer found no further blocking issue in the [early cutoff](early.md), [finite sampling](probes.md) or their combination with the earlier steps. The new argument replaces [a calculation with algebraic sets](responses.md) by linear equations on the actual field. The [pack calculation](groups.md) with [shared rows](shared.md) removes large distance tests. [Fresh calls](fresh.md) remove one public list search and tests of expectations over call data. [The three-round cut](cut.md) uses [two copies](bands.md) and the experiment of [one wrapper](coverage.md). The [smaller prototype](README.md) has a separate condition on the visible hash data. Neither calculation treats concrete calls inside the guest as an ideal oracle.
