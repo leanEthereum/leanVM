@@ -329,16 +329,31 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     // Per coordinate: its kind, its constant, its value on its table's padding row (zero for a framework
     // coordinate) and its terms.
     let (mut block_coords, mut coordinates, mut terms) = (Vec::new(), Vec::new(), Vec::new());
+    let mut paddings: Vec<Vec<u64>> = Vec::new();
+    let tables = tables();
     for (blk, &(source, _)) in sides.iter().flatten().zip(&bks) {
         block_coords.push(coordinates.len()..coordinates.len() + blk.coords.len());
-        for (i, c) in blk.coords.iter().enumerate() {
+        // The table's padding row, in its local columns.
+        let table = source.checked_sub(2).map(|t| {
+            let row: Vec<F64> = (tables[t].padding.iter())
+                .map(|v| {
+                    assert!(v.c1 == 0 && v.c2 == 0, "a padding entry is in K");
+                    F64(v.c0)
+                })
+                .collect();
+            (GLOBAL_COLUMN_BASES[t], row)
+        });
+        let mut padding = Vec::new();
+        for c in &blk.coords {
             let start = terms.len();
-            if let Some(t) = source.checked_sub(2) {
-                push_coord_terms(c, GLOBAL_COLUMN_BASES[t], &mut terms);
+            if let Some((base, _)) = &table {
+                push_coord_terms(c, *base, &mut terms);
             }
-            let padding = blk.padding.get(i).map_or(0, |v| v.0);
-            coordinates.push((coord_kind(c), coord_scale(c), padding, start..terms.len()));
+            let value = table.as_ref().map_or(0, |(base, row)| c.value(&|i| row[i - base]).0);
+            padding.push(value);
+            coordinates.push((coord_kind(c), coord_scale(c), value, start..terms.len()));
         }
+        paddings.push(padding);
     }
     ph.set("SIDE_BLOCK_START", &sblk);
     ph.set("N_BLOCKS", sblk[3]);
@@ -353,8 +368,9 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     );
     // The guest also reuses push's padding term for pull, which needs the same padding
     // tuples (a padding row's counts are zero, so a count's `g·` changes nothing).
-    assert!(
-        sides[0].iter().zip(&sides[1]).all(|(a, b)| a.padding == b.padding),
+    assert_eq!(
+        paddings[sblk[0]..sblk[1]],
+        paddings[sblk[1]..sblk[2]],
         "push/pull padding tuples must match"
     );
     let bgroups = block_groups(&bks, &sblk);

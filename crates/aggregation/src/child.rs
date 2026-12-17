@@ -199,7 +199,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
             };
             hints.push(("merkle_leaf_rows", row));
             for sibling in &opening.siblings[..path_depth] {
-                hints.push(("merkle_children", hash_to_scalars::<F192>(sibling).to_vec()));
+                hints.push(("merkle_children", hash_to_scalars(sibling).to_vec()));
             }
             let mut node = hash_words(leaf);
             let mut index = (1 << depth) + opening.leaf_index as usize;

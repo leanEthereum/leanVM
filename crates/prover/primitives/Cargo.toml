@@ -1,0 +1,22 @@
+[package]
+name = "primitives"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+keccak256.workspace = true
+parallel.workspace = true
+verifier.workspace = true
+rand = { workspace = true, optional = true }
+
+[features]
+# The uniform draws of `F64` and `F192` (`rand`'s `StandardUniform`), for the tests of this and other crates.
+# Off by default, so `rand` stays out of the build.
+test-util = ["dep:rand"]
+
+[dev-dependencies]
+primitives = { path = ".", features = ["test-util"] }

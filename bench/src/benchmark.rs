@@ -4,7 +4,7 @@
 
 use aggregation::{AggregateClaims, AggregateProof, OutputClaims, aggregate, signers_cache};
 use bench_harness::{Plan, Timing};
-use isa::{Prover, Stats, pretty_f64, pretty_integer};
+use isa::{Stats, pretty_f64, pretty_integer};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -25,19 +25,19 @@ type RawLeanSphincs = (
 );
 
 /// Cached signers `[from, to)`, as the aggregation API takes them.
-fn signers<P: Prover>(from: usize, to: usize) -> Vec<RawLeanXmss> {
+fn signers(from: usize, to: usize) -> Vec<RawLeanXmss> {
     if to == 0 {
         return Vec::new();
     }
-    signers_cache::get_signers::<P>(to)[from..to].to_vec()
+    signers_cache::get_signers(to)[from..to].to_vec()
 }
 
 /// Each leanSPHINCS signer comes with the message it signed, as the leanXMSS ones do.
-fn lean_sphincs_signers<P: Prover>(from: usize, to: usize) -> Vec<RawLeanSphincs> {
+fn lean_sphincs_signers(from: usize, to: usize) -> Vec<RawLeanSphincs> {
     if to == 0 {
         return Vec::new();
     }
-    signers_cache::get_lean_sphincs_signers::<P>(to)[from..to].to_vec()
+    signers_cache::get_lean_sphincs_signers(to)[from..to].to_vec()
 }
 
 /// Report the shape and cost of one aggregation node.
@@ -83,26 +83,20 @@ fn describe(n_lean_xmss: usize, n_lean_sphincs: usize) -> String {
 /// Proving runs one discarded warmup pass followed by `plan.repeat` measured
 /// passes; see [`bench_harness`] for why the first pass is not
 /// representative and why the cooldown matters.
-pub fn run_aggregation<P: Prover>(
-    n_lean_xmss: usize,
-    n_lean_sphincs: usize,
-    n_blobs: usize,
-    log_inv_rate: usize,
-    plan: Plan,
-) {
+pub fn run_aggregation(n_lean_xmss: usize, n_lean_sphincs: usize, n_blobs: usize, log_inv_rate: usize, plan: Plan) {
     assert!(
         n_lean_xmss > 0 || n_lean_sphincs > 0 || n_blobs > 0,
         "a leaf needs signatures or blobs"
     );
     let trace_span = tracing::info_span!("aggregation", n_lean_xmss, n_lean_sphincs, n_blobs, log_inv_rate).entered();
-    let raw_lean_xmss = signers::<P>(0, n_lean_xmss);
-    let raw_lean_sphincs = lean_sphincs_signers::<P>(0, n_lean_sphincs);
+    let raw_lean_xmss = signers(0, n_lean_xmss);
+    let raw_lean_sphincs = lean_sphincs_signers(0, n_lean_sphincs);
     let blobs = blobs(n_blobs, 0);
     // Only the final measured pass of each stage is traced: the tree describes the
     // proof the reported timings are about, instead of repeating itself per pass.
     let ((claims, sig, stats), prove_time) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        aggregate::<P>(
+        aggregate(
             &[],
             raw_lean_xmss.clone(),
             raw_lean_sphincs.clone(),
@@ -154,7 +148,7 @@ pub fn run_aggregation<P: Prover>(
 /// Prove `n` leaves with signatures and distinct blob payloads at `leaf_log_inv_rate`, then
 /// aggregate them in one recursion step at `log_inv_rate` and verify the result. The leaves come
 /// from a cache on disk, proved once in a process of their own; only the recursion step is measured.
-pub fn run_recursion<P: Prover>(
+pub fn run_recursion(
     n: usize,
     per_leaf: usize,
     lean_sphincs_per_leaf: usize,
@@ -179,7 +173,7 @@ pub fn run_recursion<P: Prover>(
         log_inv_rate: leaf_log_inv_rate,
     };
     if std::env::var_os(PROVE_LEAVES).is_some() {
-        return shape.prove_missing::<P>(n);
+        return shape.prove_missing(n);
     }
     let children = shape.leaves(n);
 
@@ -188,7 +182,7 @@ pub fn run_recursion<P: Prover>(
     }
     let ((claims, sig, stats), prove_time) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        aggregate::<P>(&children, vec![], vec![], None, OutputClaims::All, log_inv_rate).expect("node aggregates")
+        aggregate(&children, vec![], vec![], None, OutputClaims::All, log_inv_rate).expect("node aggregates")
     });
     let (_, verify_time) = Plan::new(plan.repeat, 0).measure_quiet(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
@@ -282,13 +276,13 @@ impl LeafShape {
     }
 
     /// Prove those of the first `n` leaves that the cache lacks, each written to its file.
-    fn prove_missing<P: Prover>(&self, n: usize) {
+    fn prove_missing(&self, n: usize) {
         let missing: Vec<usize> = (0..n).filter(|&k| self.cached(k).is_none()).collect();
-        let lean_xmss = signers::<P>(0, n * self.per_leaf);
-        let lean_sphincs = lean_sphincs_signers::<P>(0, n * self.lean_sphincs_per_leaf);
+        let lean_xmss = signers(0, n * self.per_leaf);
+        let lean_sphincs = lean_sphincs_signers(0, n * self.lean_sphincs_per_leaf);
         for (done, &k) in missing.iter().enumerate() {
             println!("  proving leaf {}/{}", done + 1, missing.len());
-            let (claims, proof, _) = aggregate::<P>(
+            let (claims, proof, _) = aggregate(
                 &[],
                 lean_xmss[k * self.per_leaf..][..self.per_leaf].to_vec(),
                 lean_sphincs[k * self.lean_sphincs_per_leaf..][..self.lean_sphincs_per_leaf].to_vec(),

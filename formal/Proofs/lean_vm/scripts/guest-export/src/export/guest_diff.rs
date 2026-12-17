@@ -13,8 +13,7 @@
 use super::*;
 use crate::aggregation::signers_cache::{get_lean_sphincs_signers, get_signers};
 use lean_da::BLOB_SYMBOLS;
-use isa::Prover;
-use lean_vm_core::StableProver;
+use dispatch::TieredProver;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use primitives::field::F192;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
@@ -159,7 +158,7 @@ fn export(
     let direct =
         (!blobs.is_empty()).then(|| lean_da::BlobMatrix::build(blobs).expect("1 to DA_MAX_ROWS blobs"));
     capture_next();
-    let (claims, node, _) = aggregate::<StableProver>(
+    let (claims, node, _) = aggregate(
         &children,
         raw_xmss.clone(),
         raw_sphincs.clone(),
@@ -298,7 +297,7 @@ fn forged(
 ) -> (&'static str, AggregateClaims, AggregateProof) {
     let public_input = statement_digest(&claims, &defer);
     let scalars = public_input.map(|x| to_scalar(&x));
-    let (proof, _) = StableProver::prove(unified_guest(), &Hints(streams).witness(), scalars, LOG_INV_RATE)
+    let (proof, _) = TieredProver::prove(unified_guest(), &Hints(streams).witness(), scalars, LOG_INV_RATE)
         .expect("the forged leaf proves");
     let pi = public_input_bytes(&public_input);
     let verifies = verifier::verify_execution(unified_guest().bytecode(), &pi, &proof).is_ok();
@@ -443,7 +442,7 @@ fn call<'a>(
 /// A call `aggregate` refuses before proving, and its case (`api_case`).
 fn refused(name: &str, call: &Call, expected: AggregateError) {
     let output = call.only.map_or(OutputClaims::All, OutputClaims::Only);
-    let result = aggregate::<StableProver>(
+    let result = aggregate(
         call.children,
         call.raw_xmss.to_vec(),
         call.raw_sphincs.to_vec(),
@@ -663,8 +662,8 @@ fn repeats_a_position((claims, proof): &(AggregateClaims, AggregateProof)) -> bo
 /// the proofs `verify` must reject (`forgeries`).
 fn cases() {
     let wide = CLAIM_GROUP + 3;
-    let xmss = get_signers::<StableProver>(wide + 2);
-    let sphincs = get_lean_sphincs_signers::<StableProver>(3);
+    let xmss = get_signers(wide + 2);
+    let sphincs = get_lean_sphincs_signers(3);
     let blobs = [blob(1), blob(3)].concat();
     let left = export("left", vec![], xmss[..2].to_vec(), sphincs[..2].to_vec(), &blobs, None, true);
     let right = export("right", vec![], xmss[1..wide + 1].to_vec(), sphincs[1..].to_vec(), &[], None, false);
@@ -684,10 +683,10 @@ fn cases() {
 /// A node over the first leaf of up to 16 leanXMSS signatures whose proof samples a position twice: its hints hold a
 /// same-position tie (`pathTie`).
 fn repeat() {
-    let xmss = get_signers::<StableProver>(16);
+    let xmss = get_signers(16);
     let leaf = (1..=xmss.len())
         .map(|n| {
-            aggregate::<StableProver>(&[], xmss[..n].to_vec(), vec![], None, OutputClaims::All, LOG_INV_RATE)
+            aggregate(&[], xmss[..n].to_vec(), vec![], None, OutputClaims::All, LOG_INV_RATE)
                 .expect("the leaf aggregates")
         })
         .map(|(claims, proof, _)| (claims, proof))
@@ -698,12 +697,12 @@ fn repeat() {
 
 /// The smallest case: a leaf of one leanXMSS signature.
 fn leaf() {
-    export("leaf", vec![], get_signers::<StableProver>(1), vec![], &[], None, false);
+    export("leaf", vec![], get_signers(1), vec![], &[], None, false);
 }
 
 /// Every case: the leaf and the repeat apart, at once, each on its own thread (the `FORGE` hook is the thread's).
 pub fn run() {
-    StableProver::init();
+    TieredProver::init();
     std::thread::scope(|s| {
         s.spawn(leaf);
         s.spawn(repeat);

@@ -12,7 +12,7 @@
 
 ## Security and simplicity before speed
 
-Security comes before performance. The verifiers, the guest, the signature schemes and the stable prover stay simple enough to check. Aggressive optimizations, that are not (yet) backed by Formal Verification, belong only in the experimental prover. **A change that removes code, cleans up or simplifies is particularly welcome.**
+Security comes before performance. The verifiers, the guest and the signature schemes stay simple enough to check. **A change that removes code, cleans up or simplifies is particularly welcome.**
 
 ## The pull request
 
@@ -111,7 +111,7 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 | memory word                        | one element of `E`, the content of one memory cell                                                                                                                                                       |                       |
 | child proof                        | a proof that an aggregation step takes as input                                                                                                                                                          | sub-proof             |
 | guest                              | `guests/lean_ethereum.py`, the zkDSL program whose execution leanVM proves, and which verifies the claims and the child proofs                                                                           |                       |
-| stable prover, experimental prover | the two prover trees, `crates/stable_prover/` and `crates/experimental_prover/`                                                                                                                          |                       |
+| prover                             | the crates of `crates/prover/`, compiled once more per CPU tier in `crates/tiers/`                                                                                                                       |                       |
 | grind                              | the proof of work bound to a verifier message, in bits                                                                                                                                                   |                       |
 | Keccak-256                         | Ethereum's Keccak-256, not SHA3-256                                                                                                                                                                      | Keccak256, SHA-3      |
 | GKR, NTT, PCS, WHIR, zkDSL         | known abbreviations, written without expansion                                                                                                                                                           |                       |

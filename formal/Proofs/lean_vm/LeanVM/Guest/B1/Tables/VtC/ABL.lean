@@ -165,7 +165,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
           RegionL (H.outsL B cert fs fps) i) := by
   have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
-  have p : ∀ i < 17, σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
+  have p : ∀ i < (val% «verify_tables» "kb[0]"), σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
   have hx5 := h.hx5
   have hbcW := h.hbcW
   have hwl := hs.hwl
@@ -210,13 +210,14 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     obtain ⟨i, hi, hr⟩ := inBuf_regionL (L := LX) (hb d p off (e ▸ hs))
     exact ⟨i, hi, reg i hr⟩
   -- statements `0 ..< 743`
-  have P1 : ∀ s ∈ (vtPre.drop 0).take 743, P s := by
+  have P1 : ∀ s ∈ (vtPre.drop 0).take (pos% «verify_tables» "block_index_mle"), P s := by
     intro s hm d p off e
     subst e
     rw [List.drop_zero] at hm
     have hmA : Stmt.atom (.load d p off) ∈ vtPreA :=
-      List.mem_of_mem_take (l := vtPre.take 1700)
-        (show _ ∈ (vtPre.take 1700).take 743 by rwa [List.take_take, show min 743 1700 = 743 from rfl])
+      List.mem_of_mem_take (l := vtPre.take (pos% «verify_tables» "bfs0@1"))
+        (show _ ∈ (vtPre.take (pos% «verify_tables» "bfs0@1")).take 743 by rwa [List.take_take,
+        show min 743 1700 = 743 from rfl])
     have hA : Stmt.atom (.load d p off) ∈ vtEvA := by
       unfold vtEvA
       exact List.mem_map_of_mem (f := fixNe) (mem_flatIte_of (fun _ _ _ h ↦ by cases h) hmA)
@@ -270,13 +271,15 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     exact List.mem_map_of_mem (mO _ (vt_ownF_mem (by omega)))
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n 1658) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 31)) := t0
-  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 31),
+  have e1606 : σh (.n (val% «verify_tables» "bfs0@3")) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n
+      (val% «verify_tables» "s12.u0.s1.u0.s3#0"))) := t0
+  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n (val% «verify_tables» "s12.u0.s1.u0.s3#0")),
       cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) ∈ H.outsL B cert fs fps :=
     List.mem_append_left _ (List.mem_map.mpr ⟨2, List.mem_range.mpr (by norm_num), rfl⟩)
   have LZ := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtZ_inBuf (rd := rd) (w := vtWo H B cert fs fp fps) hl (n := H.n) z77 (by omega)
-      (bufs := [(σh (.n 2420), 105), (σh (.n 2421), 35), (σh (.n 1658), 13)]) (by simp) (by simp) (by simp))
+      (bufs := [(σh (.n (val% «verify_tables» "zc_rounds")), 105), (σh (.n (val% «verify_tables» "zc_cprod")), 35),
+      (σh (.n (val% «verify_tables» "bfs0@3")), 13)]) (by simp) (by simp) (by simp))
   rotate_left
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
@@ -293,26 +296,27 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]
-  have hW : BufWin σh bufs (.n 9) 16 :=
+  have hW : BufWin σh bufs (.n (val% «verify_tables» "fp_w")) 16 :=
     win (B.fpw, H.weights) (mL _ (by simp [VtHonest.linL])) _ 0 16
       (by rw [p 9 (by norm_num), pow_zero, mul_one]; rfl) (by simp only; omega)
-  have hcur : BufWin σh bufs (.n 2434) vtNEv :=
+  have hcur : BufWin σh bufs (.n (val% «verify_tables» "cursor@5")) vtNEv :=
     win (B.cur, H.curW) (mL _ (by simp [VtHonest.linL])) _ (15 + 3 * H.n) vtNEv
       (by rw [z67, show (val% «verify_tables» "cursor@4") = 1659 from rfl, e1659]; dsimp only; ring)
       (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW, h.hxR,
             vtAB_sentW_length h hs.hr]; omega)
-  have hcp : BufWin σh bufs (.n 2421) (H.n + 1) :=
+  have hcp : BufWin σh bufs (.n (val% «verify_tables» "zc_cprod")) (H.n + 1) :=
     ⟨_, ownBuf 1 (by norm_num), 0, by rw [e54, pow_zero, mul_one], by simp; omega⟩
-  have hpe : BufWin σh bufs (.n 2436) (H.n + 1) :=
+  have hpe : BufWin σh bufs (.n (val% «verify_tables» "zc_peq")) (H.n + 1) :=
     ⟨_, ownBuf 3 (by norm_num), 0, by rw [e69, pow_zero, mul_one], by simp; omega⟩
-  have hsp : BufWin σh bufs (.n 2433) 13 := by
+  have hsp : BufWin σh bufs (.n (val% «verify_tables» "sp@2")) 13 := by
     rcases Nat.eq_zero_or_pos H.n with h0 | h0
     · refine win (vtRunAt cert 2394 fp, cellsList H.Sz) (mF _ (by simp [LF, vtLfr])) _ 0 13 ?_
         (by rw [cellsList_length])
       rw [z66, h0, pow_zero, mul_one]
       simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]
     · obtain ⟨m, hm⟩ : ∃ m, H.n = m + 1 := ⟨H.n - 1, by omega⟩
-      refine win (fps.getD 125 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n 52),
+      refine win (fps.getD 125 0 + m * fs fn_idx% «verify_tables_loop0» + cert fn_idx% «verify_tables_loop0» (.n
+          (val% «verify_tables» "s12.u0.s1.u3.s3#1")),
           cellsList (zcRec H.Sz H.target H.xsR (0 + m + 1)).1)
         (mU _ (List.mem_append_right _ (List.mem_map.mpr ⟨m, List.mem_range.mpr (by omega), rfl⟩))) _ 0 13 ?_
         (by rw [cellsList_length])
@@ -323,7 +327,8 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   -- statements `vtZtLo ..< vtZtHi`
   have LT := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtZt_inBuf (rd := rd) (w := vtWo H B cert fs fp fps) (args := H.args B)
-      (bufs := [(σh (.n 11), H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx5]; decide))
+      (bufs := [(σh (.n (val% «verify_tables» "claim_pool")),
+      H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx5]; decide))
   rotate_left
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq

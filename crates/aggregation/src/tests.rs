@@ -14,13 +14,12 @@ use super::statement::{
     lean_sphincs_claim_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, list_split, statement_digest,
 };
 use super::*;
+use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
 use isa::Program;
-use isa::Prover;
 use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
 use lean_sphincs::LeanSphincsSignature;
-use lean_vm_core::StableProver;
 use lean_vm_core::cpu::{Fault, execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
@@ -40,7 +39,7 @@ const SMALL_LEAF_SIZE: usize = 6;
 /// An aggregate's claims and proof.
 type Node = (AggregateClaims, AggregateProof);
 
-/// [`aggregate`](super::aggregate) on the stable prover at the test rate, without the statistics.
+/// [`aggregate`](super::aggregate) on the prover at the test rate, without the statistics.
 fn aggregate(
     children: &[Node],
     raw_lean_xmss: Vec<LeanXmssSigner>,
@@ -48,9 +47,9 @@ fn aggregate(
     blobs: Option<&lean_da::BlobMatrix>,
     output: OutputClaims,
 ) -> Result<Node, AggregateError> {
-    StableProver::init();
+    TieredProver::init();
     let rate = lean_vm_core::pcs::TEST_LOG_INV_RATE;
-    super::aggregate::<StableProver>(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, rate)
+    super::aggregate(children, raw_lean_xmss, raw_lean_sphincs, blobs, output, rate)
         .map(|(claims, proof, _)| (claims, proof))
 }
 
@@ -228,7 +227,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (10, "0d52d4e5a369e358049a55ce05db4663a96de0eb56cbe1a85ed89a2a9cd0d6a9"),
+        (11, "4a773ab2eb614bae6919521209687c20ce80485e47c70c7d7f0166c9465fed4c"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -303,7 +302,7 @@ fn guest_digest_block(rnd: &[F192], input: &[F192; 8]) -> Vec<u8> {
 #[test]
 fn lean_xmss_witness_is_the_native_verification() {
     use lean_xmss::internals::*;
-    let (pk, message, sig) = get_signers::<StableProver>(1).remove(0);
+    let (pk, message, sig) = get_signers(1).remove(0);
     let hints = lean_xmss_hints(&pk, &sig, &message).unwrap();
     let stream = |name: &str| stream_entries(&hints, name);
     let (h, rnd, his) = (&stream("lx_claim")[0], &stream("lx_rand")[0], &stream("lx_index")[0]);
@@ -327,7 +326,7 @@ fn lean_xmss_witness_is_the_native_verification() {
 #[test]
 fn lean_sphincs_witness_is_the_native_verification() {
     use lean_sphincs::internals::*;
-    let (pk, message, sig) = get_lean_sphincs_signers::<StableProver>(1).remove(0);
+    let (pk, message, sig) = get_lean_sphincs_signers(1).remove(0);
     let hints = lean_sphincs_hints(&pk, &sig, &message).unwrap();
     let stream = |name: &str| stream_entries(&hints, name);
     let (h, rnd) = (&stream("sp_claim")[0], &stream("sp_rand")[0]);
@@ -348,12 +347,12 @@ fn lean_sphincs_witness_is_the_native_verification() {
 fn aggregate_mixed_leaf() {
     let secret_key = [77; lean_sphincs::SECRET_KEY_LEN];
     let public_key = lean_sphincs::key_gen(&secret_key);
-    let mut sphincs = get_lean_sphincs_signers::<StableProver>(3);
+    let mut sphincs = get_lean_sphincs_signers(3);
     for tag in [3u8, 9] {
         let signed: lean_sphincs::Message = std::array::from_fn(|i| tag.wrapping_mul(i as u8 + 1));
         sphincs.push((public_key, signed, lean_sphincs::sign(&secret_key, &signed)));
     }
-    let leaf = prove(&[], &get_signers::<StableProver>(3), &sphincs);
+    let leaf = prove(&[], &get_signers(3), &sphincs);
     assert_eq!((leaf.0.lean_xmss.len(), leaf.0.lean_sphincs.len()), (3, 5));
     assert_eq!(leaf.0.lean_xmss[0].1, message());
     assert_eq!(leaf.0.da_commitment, None);
@@ -409,7 +408,7 @@ fn stream_byte(i: usize, b: usize) -> usize {
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     use super::hints::{SP_LAST, SP_ROOTS_LAST};
-    let signers = get_lean_sphincs_signers::<StableProver>(1);
+    let signers = get_lean_sphincs_signers(1);
     let tail = F192::new(1 << 32, 0, 0);
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F192::new(1 << 9, 0, 0)),
@@ -520,7 +519,7 @@ fn forged_lean_sphincs_hints_are_rejected() {
 fn lean_xmss_hints_agree_with_verify() {
     let mut rng = StdRng::seed_from_u64(29);
     let head = 4 + lean_xmss::internals::RANDOMIZER_LEN;
-    for (pk, message, signature) in get_signers::<StableProver>(17) {
+    for (pk, message, signature) in get_signers(17) {
         assert!(lean_xmss_hints(&pk, &signature, &message).is_ok());
         let bytes = signature.to_bytes();
         for flip in 0..80 {
@@ -543,7 +542,7 @@ fn lean_xmss_hints_agree_with_verify() {
 fn forged_lean_xmss_hints_are_rejected() {
     use super::hints::LX_LAST;
     use lean_xmss::internals::*;
-    let signers = get_signers::<StableProver>(1);
+    let signers = get_signers(1);
     let (pk, message, sig) = &signers[0];
     let (p, e) = (pk_public_param(pk), sig.leaf_index());
     let x = codeword(&message_digest(sig_randomizer(sig), p, pk_root(pk), e, message)).unwrap();
@@ -631,7 +630,7 @@ fn forged_lean_xmss_hints_are_rejected() {
 /// fails at the digest, and as the claim of another key fails the guest's run.
 #[test]
 fn forged_lean_xmss_claims_are_rejected() {
-    let signers = get_signers::<StableProver>(2);
+    let signers = get_signers(2);
     let (pk, message, other_pk) = (signers[0].0, signers[0].1, signers[1].0);
     assert_ne!(pk, other_pk);
     let mut other_message = message;
@@ -673,10 +672,7 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 /// list's hash. A value with its top limb set (bit 128) fails the same check, `R`'s first 16 bytes included.
 #[test]
 fn forged_claim_cells_are_rejected() {
-    let (lean_xmss, lean_sphincs) = (
-        get_signers::<StableProver>(1),
-        get_lean_sphincs_signers::<StableProver>(1),
-    );
+    let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let schemes = [
         ("lx", "verify_lean_xmss", (lean_xmss, vec![])),
         ("sp", "verify_lean_sphincs", (vec![], lean_sphincs)),
@@ -763,10 +759,7 @@ fn declared_claims_are_the_checked_bytes() {
         "signer[GEN ** 3] = ",
         "signer[GEN ** 4] = ",
     ];
-    let (lean_xmss, lean_sphincs) = (
-        get_signers::<StableProver>(1),
-        get_lean_sphincs_signers::<StableProver>(1),
-    );
+    let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let schemes = [
         (
             lean_xmss_claim_cells(&(lean_xmss[0].0, lean_xmss[0].1)),
@@ -1334,10 +1327,7 @@ fn forged_lean_sphincs_claims_are_rejected() {
 /// 256 fails at the check, before the byte table's read or the dispatch on it.
 #[test]
 fn hinted_bytes_are_range_checked() {
-    let (lean_xmss, lean_sphincs) = (
-        get_signers::<StableProver>(1),
-        get_lean_sphincs_signers::<StableProver>(1),
-    );
+    let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let cases = [
         ("lx_digits", 0, 3, "main", "assert log(groups[g]) < DIGIT_GROUPS"),
         ("sp_ctr", 0, 0, "sp_layer", "assert log(e) < BYTE_VALUES"),
@@ -1406,7 +1396,7 @@ fn a_codewords_last_bytes_are_bound() {
 #[test]
 fn a_fors_root_is_its_trees() {
     use lean_sphincs::internals::*;
-    let signers = get_lean_sphincs_signers::<StableProver>(1);
+    let signers = get_lean_sphincs_signers(1);
     let (pk, message, sig) = &signers[0];
     let seed = pk_seed(pk);
     let (idx, leaves) = digest_fields(&message_digest(sig_randomizer(sig), seed, pk_root(pk), message));
@@ -1510,7 +1500,7 @@ fn aggregate_unkept_top_leaves() {
 fn forged_da_hints_are_rejected() {
     let child = aggregate(
         &[],
-        get_signers::<StableProver>(SMALL_LEAF_SIZE),
+        get_signers(SMALL_LEAF_SIZE),
         vec![],
         matrix(&da_rows(1, 7)).as_ref(),
         OutputClaims::All,
@@ -1549,7 +1539,7 @@ fn forged_da_hints_are_rejected() {
 /// one before it somewhere else, a first path tied to any, and a cap leaf a path reaches left unflagged.
 #[test]
 fn forged_opening_hints_are_rejected() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
     let top = F192::new(0, 0, 1);
     let forgeries: [Forgery; 7] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("merkle_leaf_rows", 0)[0] += F192::ONE),
@@ -1577,7 +1567,7 @@ fn forged_opening_hints_are_rejected() {
 /// checks.
 #[test]
 fn an_unflagged_cap_node_unflags_its_children() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
     let unflag = ["flags[GEN ** (2 * node)] = 0", "flags[GEN ** (2 * node + 1)] = 0"];
     for (side, check) in unflag.into_iter().enumerate() {
         let forgery = Box::new(move |hints: &mut Hints| {
@@ -1621,7 +1611,7 @@ fn an_unflagged_cap_node_unflags_its_children() {
 /// there.
 #[test]
 fn a_tie_past_the_walk_is_refused_at_once() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
     let ties = 3 + opened_levels(&child)[0].1;
     let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", 0)[1] = count(ties));
     let refused = refusal(
@@ -1637,7 +1627,7 @@ fn a_tie_past_the_walk_is_refused_at_once() {
 /// tie where the position changes.
 #[test]
 fn a_repeated_position_is_opened_again() {
-    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    let signers = get_signers(SMALL_LEAF_SIZE);
     let repeats = |(positions, _): &(Vec<u64>, usize)| distinct(positions).len() < positions.len();
     // The first child sampling a position twice, with its opening.
     let (child, levels) = (0..SMALL_LEAF_SIZE)
@@ -1688,7 +1678,7 @@ fn a_repeated_position_is_opened_again() {
 /// and the first pair's second taking the odd first's query.
 #[test]
 fn no_query_is_opened_twice() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
     let levels = opened_levels(&child);
     assert_eq!(levels[0].0.len() % 2, 1, "level 0 has an odd first query");
     let (mut start, mut siblings) = (0, 0);
@@ -1782,7 +1772,7 @@ fn guest_column_selectors_match_native_eq() {
 /// A node child whose deferred value is altered is refused like a leaf's.
 #[test]
 fn a_node_child_with_a_forged_deferred_value_is_refused() {
-    let signers = get_signers::<StableProver>(3 * SMALL_LEAF_SIZE);
+    let signers = get_signers(3 * SMALL_LEAF_SIZE);
     let leaf = |i: usize| prove(&[], &signers[i * SMALL_LEAF_SIZE..(i + 1) * SMALL_LEAF_SIZE], &[]);
     let (a, b, c) = (leaf(0), leaf(1), leaf(2));
     let mut node = prove(&[a, b], &[], &[]);
@@ -1802,7 +1792,7 @@ fn a_node_child_with_a_forged_deferred_value_is_refused() {
 #[test]
 fn aggregate_two_to_one() {
     let big = 2 * CLAIM_GROUP + 3;
-    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE + big);
+    let signers = get_signers(SMALL_LEAF_SIZE + big);
     let left = prove(&[], &signers[..SMALL_LEAF_SIZE], &[]);
     let right = prove(&[], &signers[SMALL_LEAF_SIZE - 3..], &[]);
     let cover = super::coverage::plan_coverage(&[], &[], &[left.clone(), right.clone()], None).unwrap();
@@ -1921,7 +1911,7 @@ fn invalid_da_selections_are_rejected_before_building_the_proof() {
 /// publishes their matrix's, whatever its children hold.
 #[test]
 fn a_node_passes_on_one_childs_da_root() {
-    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    let signers = get_signers(SMALL_LEAF_SIZE);
     let mut children = vec![prove(&[], &signers, &[])];
     for (n_rows, seed) in [(1, 509), (2, 510)] {
         let rows = da_rows(n_rows, seed);
@@ -2064,7 +2054,7 @@ fn a_grind_checks_its_nonce() {
 /// nonce and the level before's.
 #[test]
 fn a_forged_nonce_is_refused_at_its_grind() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
     let summary = replay(&child);
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
@@ -2201,7 +2191,7 @@ fn level0_rows_are_the_native_leaves() {
             }
             lanes[0]
         };
-        let digest = |leaf: &[u64]| hash_to_scalars::<F192>(&hash_words(leaf.iter().copied()));
+        let digest = |leaf: &[u64]| hash_to_scalars(&hash_words(leaf.iter().copied()));
         let mut leaf = || -> Vec<u64> {
             let words = (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng));
             std::iter::repeat_n(0, z).chain(words).collect()
@@ -2308,13 +2298,13 @@ fn walk_link_ties_consecutive_paths() {
             let mut caps = vec![F192::ZERO; 64];
             for (half, (path, top)) in [a, b].into_iter().zip(&tops).enumerate() {
                 let at = 32 * half + 2 * path.0.1;
-                caps[at..at + 2].copy_from_slice(&hash_to_scalars::<F192>(top));
+                caps[at..at + 2].copy_from_slice(&hash_to_scalars(top));
             }
             hints.push("caps", caps);
             for (_, leaf, siblings) in [a, b] {
-                hints.push("leaves", hash_to_scalars::<F192>(leaf).to_vec());
+                hints.push("leaves", hash_to_scalars(leaf).to_vec());
                 for sibling in siblings {
-                    hints.push("merkle_children", hash_to_scalars::<F192>(sibling).to_vec());
+                    hints.push("merkle_children", hash_to_scalars(sibling).to_vec());
                 }
             }
             execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
@@ -2630,10 +2620,10 @@ fn a_final_query_off_the_lane_is_refused() {
 /// A node takes a child proved at any rate: the guest dispatches each opening level on the child's rate.
 #[test]
 fn a_child_at_every_rate_aggregates() {
-    StableProver::init();
-    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    TieredProver::init();
+    let signers = get_signers(SMALL_LEAF_SIZE);
     for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
-        let leaf = super::aggregate::<StableProver>(&[], signers.clone(), vec![], None, OutputClaims::All, rate);
+        let leaf = super::aggregate(&[], signers.clone(), vec![], None, OutputClaims::All, rate);
         let (claims, proof, _) = leaf.expect("a leaf");
         prove(&[(claims, proof)], &[], &[]);
     }
@@ -2714,8 +2704,8 @@ fn da_root(rows: &[Codeword]) -> Hash {
 /// claim on one message, the second all but one claim.
 #[test]
 fn a_node_may_publish_less_than_it_covers() {
-    let at_a = get_signers::<StableProver>(3);
-    let at_b = get_signers_for::<StableProver>(2, MESSAGE_B);
+    let at_a = get_signers(3);
+    let at_b = get_signers_for(2, MESSAGE_B);
     let wide = prove(&[], &[at_a.clone(), at_b].concat(), &[]);
     assert_eq!(wide.0.lean_xmss.len(), 5);
 
@@ -2773,13 +2763,13 @@ fn a_node_may_publish_less_than_it_covers() {
 /// A raw signature whose claim goes undeclared covers a duplicate slot.
 #[test]
 fn raw_signatures_may_go_undeclared() {
-    let b = get_signers_for::<StableProver>(1, MESSAGE_B);
+    let b = get_signers_for(1, MESSAGE_B);
     let claim_b = vec![(b[0].0, message_for(MESSAGE_B))];
     let declare = AggregateClaims {
         lean_xmss: claim_b.clone(),
         ..AggregateClaims::default()
     };
-    let raw = [get_signers::<StableProver>(1), b].concat();
+    let raw = [get_signers(1), b].concat();
     let node = aggregate(&[], raw, vec![], None, OutputClaims::Only(&declare)).expect("the narrowing leaf aggregates");
     assert!(node.1.verify(&node.0), "it verifies");
     assert_eq!(node.0.lean_xmss, claim_b);
@@ -2790,7 +2780,7 @@ fn raw_signatures_may_go_undeclared() {
 /// request would then fail to verify.
 #[test]
 fn an_unsorted_request_is_refused() {
-    let signers = get_signers::<StableProver>(2);
+    let signers = get_signers(2);
     let mut claims: Vec<LeanXmssClaim> = signers.iter().map(|(pk, message, _)| (*pk, *message)).collect();
     claims.sort();
     let (low, high) = (claims[0], claims[1]);
@@ -2813,8 +2803,8 @@ fn an_unsorted_request_is_refused() {
 /// children is refused before proving.
 #[test]
 fn aggregate_repeated_and_single_scheme_children() {
-    let lean_xmss = get_signers::<StableProver>(4);
-    let lean_sphincs = get_lean_sphincs_signers::<StableProver>(3);
+    let lean_xmss = get_signers(4);
+    let lean_sphincs = get_lean_sphincs_signers(3);
     let one_xmss = prove(&[], &lean_xmss[..1], &[]);
     let one_sphincs = prove(&[], &[], &lean_sphincs[..1]);
     assert_eq!((one_xmss.0.lean_xmss.len(), one_xmss.0.lean_sphincs.len()), (1, 0));
@@ -2840,11 +2830,7 @@ fn aggregate_repeated_and_single_scheme_children() {
 /// A proof's bytes truncated, extended, with a bit flipped or replaced by random bytes never verify, nor panic.
 #[test]
 fn malformed_proof_bytes_never_verify() {
-    let leaf = prove(
-        &[],
-        &get_signers::<StableProver>(2),
-        &get_lean_sphincs_signers::<StableProver>(1),
-    );
+    let leaf = prove(&[], &get_signers(2), &get_lean_sphincs_signers(1));
     let bytes = leaf.1.to_bytes();
     let n = bytes.len();
     let refused = |b: &[u8], what: String| {
@@ -2880,8 +2866,8 @@ fn malformed_proof_bytes_never_verify() {
 /// slot for the claim both leaves cover.
 #[test]
 fn aggregate_two_messages() {
-    let at_a = get_signers::<StableProver>(4);
-    let at_b = get_signers_for::<StableProver>(2, MESSAGE_B);
+    let at_a = get_signers(4);
+    let at_b = get_signers_for(2, MESSAGE_B);
     assert_eq!(at_a[0].0, at_b[0].0, "the cache reuses pubkeys across messages");
     assert_ne!(at_a[0].2.leaf_index(), at_b[0].2.leaf_index());
     let left = prove(&[], &at_a[..3], &[]);
@@ -3082,8 +3068,8 @@ fn a_child_claims_top_limbs_are_checked() {
 /// its children. The root's proof goes over the wire.
 #[test]
 fn aggregate_three_levels() {
-    let xmss = get_signers::<StableProver>(17);
-    let sphincs = get_lean_sphincs_signers::<StableProver>(5);
+    let xmss = get_signers(17);
+    let sphincs = get_lean_sphincs_signers(5);
     let left = prove(
         &[prove(&[], &xmss[..6], &sphincs[..2]), prove(&[], &xmss[5..11], &[])],
         &[],
@@ -3094,11 +3080,7 @@ fn aggregate_three_levels() {
         &[],
         &[],
     );
-    let root = prove(
-        &[left, right],
-        &get_signers_for::<StableProver>(2, MESSAGE_B),
-        &sphincs[4..],
-    );
+    let root = prove(&[left, right], &get_signers_for(2, MESSAGE_B), &sphincs[4..]);
     assert_eq!(root.0.lean_xmss.len(), 17 + 2);
     assert_eq!(root.0.lean_sphincs.len(), 5, "the repeats merged");
     let received = AggregateProof::from_bytes(&root.1.to_bytes()).expect("round trip");
@@ -3116,8 +3098,8 @@ fn bytecode_values_are_the_bytecode_evaluation() {
         limbs.map(|(c0, c1)| F192::new(c0, c1, 0)).collect(),
         DeferredBytecodeClaim::leaf().bytecode_point,
     ];
-    StableProver::init();
-    for (sums, point) in bytecode_sums::<StableProver>(&points).iter().zip(&points) {
+    TieredProver::init();
+    for (sums, point) in bytecode_sums(&points).iter().zip(&points) {
         let scalars: Vec<_> = point.iter().map(to_scalar).collect();
         let value = from_scalar(unified_guest().bytecode().evaluate(&scalars).unwrap());
         assert_eq!(bytecode_value(sums, point), value);
@@ -3133,7 +3115,7 @@ fn a_forged_deferred_value_is_rejected() {
     let sink = captured.clone();
     let capture = move |hints: &mut Hints| *sink.borrow_mut() = Some(Hints(hints.0.clone()));
     FORGE.with(|forge| *forge.borrow_mut() = Some(Box::new(capture)));
-    let (claims, honest) = prove(&[], &get_signers::<StableProver>(2), &[]);
+    let (claims, honest) = prove(&[], &get_signers(2), &[]);
     let mut hints = captured.take().expect("the leaf's hints");
     let defer = DeferredBytecodeClaim {
         bytecode_value: honest.defer.bytecode_value + F192::ONE,
@@ -3145,7 +3127,7 @@ fn a_forged_deferred_value_is_rejected() {
         public_input.map(|x| to_scalar(&x)),
         lean_vm_core::pcs::TEST_LOG_INV_RATE,
     );
-    let (proof, _) = StableProver::prove(unified_guest(), &hints.witness(), scalars, rate).expect("any leaf value");
+    let (proof, _) = TieredProver::prove(unified_guest(), &hints.witness(), scalars, rate).expect("any leaf value");
     let pi = public_input_bytes(&public_input);
     assert!(verifier::verify_execution(unified_guest().bytecode(), &pi, &proof).is_ok());
     let forged = AggregateProof { defer, proof };
@@ -3179,14 +3161,14 @@ fn malformed_raw_signatures_are_errors() {
     let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
     // A valid codeword with a flipped chain-value byte, right after the leaf index and the randomizer.
-    let (pk, message, signature) = get_signers::<StableProver>(1).remove(0);
+    let (pk, message, signature) = get_signers(1).remove(0);
     let mut bytes = signature.to_bytes();
     bytes[4 + lean_xmss::internals::RANDOMIZER_LEN] ^= 1;
     let signature = LeanXmssSignature::from_bytes(&bytes);
     assert!(!lean_xmss::verify(&pk, &message, &signature));
     let flipped = vec![(pk, message, signature)];
 
-    let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");
+    let (public_key, signed, signature) = get_lean_sphincs_signers(1).pop().expect("one signer");
     let sphincs_flipped = |at: usize| {
         let mut bytes = signature.to_bytes();
         bytes[at] ^= 1;

@@ -60,7 +60,7 @@ cargo clippyall > "$log/clippy.log" 2>&1; echo "clippy exit $?"
 | any Rust | `cargo fmt --all --check`, `cargo clippyall`, `cargo docall`, `cargo machete --with-metadata` |
 | a crate's behaviour | `cargo test --release -p <package>`, then `cargo testall` before review |
 | proving, aggregation or the guest | `cargo test --release -p aggregation aggregate_two_to_one` |
-| the experimental tree, a CPU tier, an x86-only `cfg` arm | the checks in `AGENTS.md`, "Building and testing" |
+| the prover, a CPU tier, an x86-only `cfg` arm | the checks in `AGENTS.md`, "Building and testing" |
 | `bindings/` | the commands in `bindings/README.md`, run from `bindings/` |
 | `doc/leanvm` | `(cd doc/leanvm && latexmk -pdf main.tex)`, and `make-drafts.sh` after a section is added, renamed or renumbered |
 | a few Lean modules | `lake build <Module>`, or `python3 -I ../../lake-build.py . <Module>` from the proof project (`../lake-build.py` from `Spec/`, `Security/` or `Bridge/`) for a heavy one |
@@ -75,7 +75,7 @@ Record each command, its exit status and the commit it ran on. A gate you did no
 - Take the version bump and the title from `CONTRIBUTING.md`, "Versions" and "The pull request". Do not edit the bindings' version.
 - `protocol_version_pins_the_guest` fails when the guest's bytecode changed, which is a break.
 - A `known_answer` failure in `lean_xmss` or `lean_sphincs` shows that pinned bytes changed, not that old signatures stop verifying: to check that, sign on the base commit and verify on the branch.
-- No test pins the proof's bytes across commits (`identical_proofs` compares the two trees on one commit): judge a change to the proof format from the diff.
+- No test pins the proof's bytes across commits (`identical_proofs` compares the CPU tiers on one commit): judge a change to the proof format from the diff.
 
 ## 6. Stale references
 
