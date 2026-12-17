@@ -4,11 +4,8 @@ use super::MAX_RECURSIONS;
 use super::child::{MU_CAP, QUERY_WINDOW_BITS, STREAM_CAP, block_groups, col_groups, merkle_cap_depth, whir_levels};
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::RECURSION_AGG_LABEL;
-use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
-use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, LX_CLAIM_HINT, SP_CLAIM_HINT, STATEMENT_HEADER, frame_cells,
-    lean_sphincs_claim_constants, lean_xmss_claim_constants, lean_xmss_frame_cell,
-};
+use super::hints::{DIGIT_GROUP, GRID0, LX_LAST, LX_WINDOW, SP_LAST, SP_ROOTS_LAST, SP_WOTS_BLOCKS, WOTS_BLOCKS};
+use super::statement::{BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, STATEMENT_HEADER, frame_parts};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -294,11 +291,9 @@ fn constants(ph: &mut Placeholders) {
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
-        ("CLAIM_INPUT", &CLAIM_INPUT),
-        ("LX_CLAIM_HINT", &LX_CLAIM_HINT),
-        ("SP_CLAIM_HINT", &SP_CLAIM_HINT),
-        ("HI32_X16", &(y_tower * F192::from(g_pow(16))).inv()),
-        ("WOTS_STREAM", &WOTS_STREAM),
+        ("CLAIM_HINT", &CLAIM_HINT),
+        ("GRID0", &GRID0),
+        ("LX_LAST", &LX_LAST),
         ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
@@ -310,11 +305,11 @@ fn constants(ph: &mut Placeholders) {
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
         ("SP_V", &sp::V),
         ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
-        ("SP_WOTS_STREAM", &SP_WOTS_STREAM),
+        ("SP_LAST", &SP_LAST),
         ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
-        ("SP_ROOTS", &SP_ROOTS),
+        ("SP_ROOTS_LAST", &SP_ROOTS_LAST),
     ];
     for &(name, value) in constants {
         ph.set(name, value);
@@ -334,16 +329,31 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     // Per coordinate: its kind, its constant, its value on its table's padding row (zero for a framework
     // coordinate) and its terms.
     let (mut block_coords, mut coordinates, mut terms) = (Vec::new(), Vec::new(), Vec::new());
+    let mut paddings: Vec<Vec<u64>> = Vec::new();
+    let tables = tables();
     for (blk, &(source, _)) in sides.iter().flatten().zip(&bks) {
         block_coords.push(coordinates.len()..coordinates.len() + blk.coords.len());
-        for (i, c) in blk.coords.iter().enumerate() {
+        // The table's padding row, in its local columns.
+        let table = source.checked_sub(2).map(|t| {
+            let row: Vec<F64> = (tables[t].padding.iter())
+                .map(|v| {
+                    assert!(v.c1 == 0 && v.c2 == 0, "a padding entry is in K");
+                    F64(v.c0)
+                })
+                .collect();
+            (GLOBAL_COLUMN_BASES[t], row)
+        });
+        let mut padding = Vec::new();
+        for c in &blk.coords {
             let start = terms.len();
-            if let Some(t) = source.checked_sub(2) {
-                push_coord_terms(c, GLOBAL_COLUMN_BASES[t], &mut terms);
+            if let Some((base, _)) = &table {
+                push_coord_terms(c, *base, &mut terms);
             }
-            let padding = blk.padding.get(i).map_or(0, |v| v.0);
-            coordinates.push((coord_kind(c), coord_scale(c), padding, start..terms.len()));
+            let value = table.as_ref().map_or(0, |(base, row)| c.value(&|i| row[i - base]).0);
+            padding.push(value);
+            coordinates.push((coord_kind(c), coord_scale(c), value, start..terms.len()));
         }
+        paddings.push(padding);
     }
     ph.set("SIDE_BLOCK_START", &sblk);
     ph.set("N_BLOCKS", sblk[3]);
@@ -358,8 +368,9 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     );
     // The guest also reuses push's padding term for pull, which needs the same padding
     // tuples (a padding row's counts are zero, so a count's `g·` changes nothing).
-    assert!(
-        sides[0].iter().zip(&sides[1]).all(|(a, b)| a.padding == b.padding),
+    assert_eq!(
+        paddings[sblk[0]..sblk[1]],
+        paddings[sblk[1]..sblk[2]],
         "push/pull padding tuples must match"
     );
     let bgroups = block_groups(&bks, &sblk);
@@ -960,24 +971,16 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
-    // leaf's type as lane 3 holds it, its byte 3.
-    ph.set("LX_FRAME", lean_xmss_frame_cell());
-    // The constant bytes of a claim's cells 4, 5 and 7: FRAME's first and last bytes, the zero leaf index and padding.
-    let constants = lean_xmss_claim_constants();
-    ph.set("LX_D3_FRAME", constants[4]);
-    ph.set("LX_M0_FRAME", constants[5]);
-    ph.set("LX_PAD7", constants[7]);
-    ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
-    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
-
-    // leanSPHINCS: FRAME's cells, and each type as lane 3 holds it, its byte 3.
-    let [frame_0, frame_1] = frame_cells(&sp::FRAME);
-    ph.set("SP_FRAME_0", frame_0);
-    ph.set("SP_FRAME_1", frame_1);
-    let constants = lean_sphincs_claim_constants();
-    ph.set("SP_D3_FRAME", constants[4]);
-    ph.set("SP_PAD7", constants[7]);
+    // Both schemes' FRAME as the message digest's input holds it (`frame_parts`).
+    for (name, frame) in [("LX", &lx::FRAME), ("SP", &sp::FRAME)] {
+        let (first, rest) = frame_parts(frame);
+        ph.set(&format!("{name}_FRAME0"), first);
+        ph.set(&format!("{name}_FRAME"), rest);
+    }
+    // Each address type where a hash's cell 1 holds it, byte 13: its high limb's bit 40.
+    let type_cell = |t: u8| F192::new(0, u64::from(t) << 40, 0);
+    ph.set("LX_LEAF_TYPE", type_cell(lx::ADRS_WOTS_PK));
+    ph.set("LX_NODE_TYPE", type_cell(lx::ADRS_TREE));
     for (name, t) in [
         ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
         ("SP_TREE_TYPE", sp::ADRS_TREE),
@@ -985,6 +988,6 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
         ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, u64::from(t) << 24);
+        ph.set(name, type_cell(t));
     }
 }

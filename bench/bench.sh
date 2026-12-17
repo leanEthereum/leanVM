@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
 # Runs leanXMSS aggregation and 16-to-1 recursion at 4 and 8 threads, and prints a table of
 # proving time and peak RSS per benchmark and thread count.
-# Usage: [BENCH_THREADS="4 8"] bench/bench.sh stable|experimental [log file]   (default: .build/bench-<timestamp>.log)
+# Usage: [BENCH_THREADS="4 8"] bench/bench.sh [log file]   (default: .build/bench-<timestamp>.log)
 set -uo pipefail
-
-PROVER=${1:-}
-case $PROVER in stable | experimental) ;; *) echo "usage: bench/bench.sh stable|experimental [log file]" >&2; exit 2 ;; esac
 
 cd "$(dirname "$0")/.."
 mkdir -p .build
-LOG="${2:-$PWD/.build/bench-$(date +%Y%m%d-%H%M%S).log}"
+LOG="${1:-$PWD/.build/bench-$(date +%Y%m%d-%H%M%S).log}"
 RESULTS=$(mktemp)
 OUT=$(mktemp)
 trap 'rm -f "$RESULTS" "$OUT"' EXIT
@@ -27,8 +24,8 @@ measure() {
 
 run() {
   local label=$1 threads=$2; shift 2
-  echo "=== leanvm-bench --prover $PROVER $* --threads $threads --cooldown 5 ===" | tee -a "$LOG"
-  "${CARGO_TARGET_DIR:-target}/release/leanvm-bench" --prover "$PROVER" "$@" --threads "$threads" --cooldown 5 2>&1 | tee "$OUT" | tee -a "$LOG"
+  echo "=== leanvm-bench $* --threads $threads --cooldown 5 ===" | tee -a "$LOG"
+  "${CARGO_TARGET_DIR:-target}/release/leanvm-bench" "$@" --threads "$threads" --cooldown 5 2>&1 | tee "$OUT" | tee -a "$LOG"
   printf '%s\t%s\t%s\n' "$label" "$threads" "$(measure)" >>"$RESULTS"
   echo | tee -a "$LOG"
 }

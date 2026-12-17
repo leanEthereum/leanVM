@@ -2,7 +2,8 @@
 //! recurrence `buff[i·g²] = buff[i·g] · buff[i]`).
 
 use bench_harness::Plan;
-use isa::{Prover, pretty_f64, pretty_integer};
+use dispatch::TieredProver;
+use isa::{pretty_f64, pretty_integer};
 use verifier::{E, K};
 use zkdsl_compiler::{compile, parse};
 
@@ -10,17 +11,17 @@ use zkdsl_compiler::{compile, parse};
 /// `mul_range` recurrence), binding `g^{F(n)}` as the public input. Prints the
 /// benchmark report. Proving runs one discarded warmup pass followed by
 /// `plan.repeat` measured passes (see [`bench_harness`]).
-pub fn run_fibonacci<P: Prover>(n: usize, log_inv_rate: usize, plan: Plan) {
+pub fn run_fibonacci(n: usize, log_inv_rate: usize, plan: Plan) {
     let trace_span = tracing::info_span!("Fibonacci", n, log_inv_rate).entered();
 
     let (src, pi) = fibonacci_program(n);
     let program = isa::Program::from(compile(&parse(&src).unwrap()));
-    let public_input = stable_lean_vm_core::cpu::public_input_bytes(&pi.map(Into::into));
+    let public_input = lean_vm_core::cpu::public_input_bytes(&pi.map(Into::into));
 
     // Only the final measured pass of each stage is traced (see `run_aggregation`).
     let ((proof, stats), prove_time) = plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
-        P::prove(&program, &[], pi, log_inv_rate).expect("the Fibonacci program proves")
+        TieredProver::prove(&program, &[], pi, log_inv_rate).expect("the Fibonacci program proves")
     });
     let (_, verify_time) = Plan::new(plan.repeat, 0).measure_quiet(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
@@ -108,9 +109,9 @@ fn fibonacci_program(fib_n: usize) -> (String, [E; 2]) {
 mod tests {
     #[test]
     fn fibonacci() {
-        super::run_fibonacci::<stable_lean_vm_core::StableProver>(
+        super::run_fibonacci(
             200_000,
-            stable_lean_vm_core::pcs::TEST_LOG_INV_RATE,
+            lean_vm_core::pcs::TEST_LOG_INV_RATE,
             bench_harness::Plan::default(),
         );
     }

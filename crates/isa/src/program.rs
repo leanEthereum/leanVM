@@ -1,4 +1,4 @@
-//! A compiled program with its stacked bytecode, shared by both provers.
+//! A compiled program with its stacked bytecode, as the prover proves it.
 
 use crate::{CompiledProgram, KeccakOp, Op};
 use std::ops::Deref;
@@ -128,27 +128,18 @@ mod tests {
         }
     }
 
-    /// A placed write that is no flag, a placed write without the two-cell write or with the odd output layout, and
-    /// the value slots on an odd row encode no word.
+    /// A placed write at an odd byte or from byte 16 is no flag bit, and flags the verifier rejects, here two write
+    /// modes, encode no word.
     #[test]
     fn invalid_keccak_flags_have_no_word() {
         use crate::KeccakFlags;
-        let val = KeccakFlags {
-            val: true,
+        let placed = |o| KeccakFlags {
+            place: Some(o),
             ..KeccakFlags::default()
         };
-        assert_eq!(val.word(), Some(0x10));
-        assert_eq!(KeccakFlags { in_odd: true, ..val }.word(), None);
-        let two = KeccakFlags { out_two: true, ..val };
-        assert!(KeccakFlags { place: Some(14), ..two }.word().is_some());
-        assert_eq!(KeccakFlags { place: Some(16), ..two }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(3), ..two }.word(), None);
-        assert_eq!(KeccakFlags { place: Some(0), ..val }.word(), None);
-        let odd_out = KeccakFlags {
-            out_odd: true,
-            place: Some(0),
-            ..two
-        };
-        assert_eq!(odd_out.word(), None);
+        assert!(placed(14).word().is_some());
+        assert_eq!(placed(16).word(), None);
+        assert_eq!(placed(3).word(), None);
+        assert_eq!(KeccakFlags { two: true, ..placed(0) }.word(), None);
     }
 }

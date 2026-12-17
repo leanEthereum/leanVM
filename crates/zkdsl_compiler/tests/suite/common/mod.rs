@@ -3,7 +3,7 @@
 use primitives::field::F192;
 use zkdsl_compiler::parse;
 
-/// `ast` compiled into the `isa::Program` the provers take.
+/// `ast` compiled into the `isa::Program` the prover takes.
 pub fn compile(ast: &zkdsl_compiler::Ast) -> isa::Program {
     zkdsl_compiler::compile(ast).into()
 }

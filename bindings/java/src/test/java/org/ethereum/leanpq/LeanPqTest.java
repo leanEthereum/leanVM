@@ -20,9 +20,14 @@ class LeanPqTest {
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), 4, 9);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(2))) {
             byte[] xmssSignature = xmss.sign(message, 7);
-            assertEquals(1894, xmssSignature.length);
+            assertEquals(2264, xmssSignature.length);
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
+            // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
+            assertArrayEquals(new byte[] {7, 0, 0, 0}, Arrays.copyOfRange(xmssSignature, 0, 4));
+            byte[] moved = xmssSignature.clone();
+            moved[0] = 8;
+            assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, moved));
             assertEquals(4, xmss.firstLeafIndex());
             assertEquals(9, xmss.lastLeafIndex());
             // The checked error, by its message: a caught panic is a LeanPqException too.
@@ -35,7 +40,7 @@ class LeanPqTest {
             assertThrows(IllegalArgumentException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 0, 1L << 32));
 
             byte[] sphincsSignature = sphincs.sign(message);
-            assertEquals(5646, sphincsSignature.length);
+            assertEquals(6772, sphincsSignature.length);
             assertTrue(LeanPq.sphincsVerify(sphincs.publicKey(), message, sphincsSignature));
             assertFalse(LeanPq.sphincsVerify(sphincs.publicKey(), other, sphincsSignature));
         }
@@ -107,11 +112,11 @@ class LeanPqTest {
 
     @Test
     void vrfMatchesThePinnedVector() {
-        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        byte[] root = HexFormat.of().parseHex("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             assertArrayEquals(root, key.root());
             byte[] proof = key.proof(150);
-            assertEquals(1188, proof.length);
+            assertEquals(1320, proof.length);
             assertTrue(LeanPq.vrfVerify(root, 150, proof));
             assertFalse(LeanPq.vrfVerify(root, 151, proof));
             assertFalse(LeanPq.vrfVerify(root, 150, Arrays.copyOf(proof, proof.length - 1)));
@@ -123,7 +128,7 @@ class LeanPqTest {
 
     @Test
     void vrfKeyLoadsFromItsCache() {
-        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        byte[] root = HexFormat.of().parseHex("7ceb04e3aeec914e9a1b97242e35cd77040a0585a85e44e87aaf217fe81494d340caab218024afca");
         try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             byte[] cache = key.cacheToBytes();
             try (VrfKey loaded = VrfKey.fromCacheBytes(bytes(9), root, cache)) {
@@ -132,7 +137,7 @@ class LeanPqTest {
             }
             byte[] truncated = Arrays.copyOf(cache, cache.length - 1);
             assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), root, truncated));
-            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[36], cache));
+            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[40], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(new byte[31], root, cache));
         }
@@ -147,6 +152,27 @@ class LeanPqTest {
         assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 100, 99));
         assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, 1L << 32));
         assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(new byte[31], 100, 199));
+    }
+
+    @Test
+    void aggregatesAFourByteLeafIndex() {
+        // The known answer's leaf index: it needs four bytes and has bit 31 set.
+        long leaf = 0xA5C37E19L;
+        byte[] signed = message(0x44);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), leaf, leaf)) {
+            byte[] key = xmss.publicKey();
+            byte[] signature = xmss.sign(signed, leaf);
+            try (Aggregate aggregate = LeanPq.aggregate(
+                List.of(), List.of(new SignedMessage(key, signed, signature)), List.of())) {
+                assertEquals(List.of(new SignatureClaim(key, signed)), aggregate.xmssClaims());
+            }
+            // The leaf index is the signature's first four bytes, little-endian: one more is refused.
+            byte[] moved = signature.clone();
+            moved[0]++;
+            assertArrayEquals(new byte[] {0x19, 0x7E, (byte) 0xC3, (byte) 0xA5}, Arrays.copyOfRange(signature, 0, 4));
+            assertEquals("leanXMSS input 0 (leaf index 2781052442) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
+                List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
+        }
     }
 
     @Test
@@ -242,7 +268,7 @@ class LeanPqTest {
     }
 
     private static byte[] message(int value) {
-        return filled(36, value);
+        return filled(40, value);
     }
 
     private static byte[] filled(int length, int value) {

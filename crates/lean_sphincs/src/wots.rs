@@ -1,13 +1,10 @@
-//! The one-time signature: `v` hash chains of `w - 1` steps, and the
-//! target-sum code that replaces the Winternitz checksum (WOTS+C), hashed as
-//! FIPS 205's WOTS+ is (§5).
+//! The one-time signature: `v` hash chains of `w - 1` steps, and the target-sum code that replaces the Winternitz
+//! checksum (WOTS+C), hashed as FIPS 205's WOTS+ is (§5).
 //!
-//! A codeword is `v` chunks summing to `T`. Two distinct words of equal sum
-//! cannot be ordered componentwise, so revealing chain position `x_i` on every
-//! chain gives a forger nothing: any other codeword needs a position below one
-//! of the revealed ones, a preimage of a chain step. The price is that most
-//! messages do not encode into the code at all, hence the counter the signer
-//! searches for and the signature carries.
+//! A codeword is `v` digits summing to `T`. Two distinct words of equal sum cannot be ordered componentwise, so
+//! revealing chain position `x_i` on every chain gives a forger nothing: any other codeword needs a position below one
+//! of the revealed ones, a preimage of a chain step. The price is that most messages do not encode into the code at
+//! all, hence the counter the signer searches for and the signature carries.
 
 use crate::*;
 
@@ -39,12 +36,11 @@ impl OtsKey {
     }
 }
 
-/// The starts of the `v` chains of a one-time key: SHAKE256 of `P | ADRSc(layer, tree, WOTS_PRF, leaf) | SK.seed`,
-/// read to `v n` bytes.
-fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
-    let mut out = [[0; N]; V];
-    secrets(&sk.pk_seed, &sk.sk_seed, &key.adrs(ADRS_WOTS_PRF, 0, 0), &mut out);
-    out
+/// The starts of the `v` chains of a one-time key, into `out`: SHAKE256 of `P | ADRSc(layer, tree, WOTS_PRF, leaf) |
+/// SK.seed`, read to `v n` bytes. Into the caller's buffer, which the caller wipes: an array returned by value can
+/// leave a second copy on the stack.
+fn wots_secrets(sk: &ExpandedKey, key: &OtsKey, out: &mut [Digest; V]) {
+    secrets(&sk.pk_seed, &sk.sk_seed, &key.adrs(ADRS_WOTS_PRF, 0, 0), out);
 }
 
 /// One step of chain `i`, from position `j` to `j + 1`: `Th(P, ADRSc(layer, tree, CHAIN, leaf, i, j), value)`.
@@ -65,7 +61,7 @@ pub fn wots_pk(pk_seed: &PkSeed, key: &OtsKey, ends: &[Digest; V]) -> Digest {
 
 /// Bytes of the encoding's input `P | ADRSc(layer, tree, ENCODING, leaf) | M | counter`.
 pub const ENCODING_INPUT_LEN: usize = PREFIX_LEN + N + COUNTER_LEN;
-const _: () = assert!(ENCODING_INPUT_LEN == 62);
+const _: () = assert!(ENCODING_INPUT_LEN == 66);
 
 /// The encoding's input, the counter big endian.
 pub fn encoding_input(pk_seed: &PkSeed, key: &OtsKey, message: &Digest, counter: u32) -> [u8; ENCODING_INPUT_LEN] {
@@ -95,10 +91,9 @@ pub fn codeword(encoding: &keccak256::Hash) -> Option<[u8; V]> {
     (x.iter().map(|&d| usize::from(d)).sum::<usize>() == TARGET_SUM).then_some(x)
 }
 
-/// `Wots.sign`: the LEAST admissible counter, and the chain value each chunk
-/// opens. Deterministic in its inputs, which is what keeps one key to one
-/// codeword per message: a resumed or randomized search would leak two
-/// incomparable codewords.
+/// `Wots.sign`: the LEAST admissible counter, and the chain value each digit opens. Deterministic in its inputs, which
+/// is what keeps one key to one codeword per message: a resumed or randomized search would leak two incomparable
+/// codewords.
 #[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
     let pk_seed = &sk.pk_seed;
@@ -139,25 +134,38 @@ pub(crate) fn chain_ends(pk_seed: &PkSeed, key: &OtsKey, x: &[u8; V], values: &[
 #[cfg(feature = "std")]
 pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::ops::Range<u32>) -> Vec<Digest> {
     let keys: Vec<OtsKey> = leaves.map(|leaf| OtsKey { leaf, ..*key }).collect();
-    let mut values: Vec<Digest> = keys.iter().flat_map(|key| wots_secrets(sk, key)).collect();
+    let mut values: Vec<Digest> = Vec::with_capacity(keys.len() * V);
+    let mut starts = [[0; N]; V];
+    for key in &keys {
+        wots_secrets(sk, key, &mut starts);
+        values.extend_from_slice(&starts);
+    }
+    wipe(starts.as_flattened_mut());
     for j in 0..CHAIN_LEN - 1 {
         let steps = values.iter().enumerate().map(|(k, value)| {
             let key = &keys[k / V];
             (key.adrs(ADRS_CHAIN, (k % V) as u32, j as u32), value.as_slice())
         });
-        values = th_many(&sk.pk_seed, N, steps);
+        let next = th_many(&sk.pk_seed, N, steps);
+        wipe(values.as_flattened_mut());
+        values = next;
     }
     let ends = keys.iter().zip(values.as_flattened().chunks(V * N));
-    th_many(
+    let leaves = th_many(
         &sk.pk_seed,
         V * N,
         ends.map(|(key, ends)| (key.adrs(ADRS_WOTS_PK, 0, 0), ends)),
-    )
+    );
+    wipe(values.as_flattened_mut());
+    leaves
 }
 
 /// The value of each chain at its digit's position, for any digits: publish only a codeword's opening.
 #[cfg(feature = "std")]
 pub fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
-    let secrets = wots_secrets(sk, key);
-    core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]))
+    let mut secrets = [[0; N]; V];
+    wots_secrets(sk, key, &mut secrets);
+    let opened = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, x[i] as usize, secrets[i]));
+    wipe(secrets.as_flattened_mut());
+    opened
 }

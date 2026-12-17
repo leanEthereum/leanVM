@@ -12,7 +12,7 @@
 
 ## Security and simplicity before speed
 
-Security comes before performance. The verifiers, the guest, the signature schemes and the stable prover stay simple enough to check. Aggressive optimizations, that are not (yet) backed by Formal Verification, belong only in the experimental prover. **A change that removes code, cleans up or simplifies is particularly welcome.**
+Security comes before performance. The verifiers, the guest and the signature schemes stay simple enough to check. **A change that removes code, cleans up or simplifies is particularly welcome.**
 
 ## The pull request
 
@@ -89,7 +89,7 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 - **F1.** After the imports, give each Lean file a module docstring (`/-! ... -/`): a title, then what the file states or proves.
 - **F2.** Give a non-trivial definition or theorem a docstring (`/-- ... -/`) that states its meaning and every hypothesis that changes it, in prose. A theorem's docstring is its statement in English. When the code reads naturally and is simple to understand, it needs no docstring (D1), except an end statement.
 - **F3.** Put a transcription note or a proof step in an ordinary comment next to its line, not in the docstring.
-- **F4.** In `formal/Statement/`, a comment cites no Rust (`formal/AGENTS.md`, "Statement"). Elsewhere, cite by name. [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) and [`formal/AGENTS.md`](formal/AGENTS.md) hold the rest for `formal/`.
+- **F4.** In `formal/Spec/` and `formal/Security/`, a comment cites no Rust (`formal/AGENTS.md`, "Statement"). Elsewhere, cite by name. [`formal/CONTRIBUTING.md`](formal/CONTRIBUTING.md) and [`formal/AGENTS.md`](formal/AGENTS.md) hold the rest for `formal/`.
 
 ### Mathematics and the specification
 
@@ -111,7 +111,7 @@ These rules cover all prose: documents, `AGENTS.md` and the skills, Rust and Lea
 | memory word                        | one element of `E`, the content of one memory cell                                                                                                                                                       |                       |
 | child proof                        | a proof that an aggregation step takes as input                                                                                                                                                          | sub-proof             |
 | guest                              | `guests/lean_ethereum.py`, the zkDSL program whose execution leanVM proves, and which verifies the claims and the child proofs                                                                           |                       |
-| stable prover, experimental prover | the two prover trees, `crates/stable_prover/` and `crates/experimental_prover/`                                                                                                                          |                       |
+| prover                             | the crates of `crates/prover/`, compiled once more per CPU tier in `crates/tiers/`                                                                                                                       |                       |
 | grind                              | the proof of work bound to a verifier message, in bits                                                                                                                                                   |                       |
 | Keccak-256                         | Ethereum's Keccak-256, not SHA3-256                                                                                                                                                                      | Keccak256, SHA-3      |
 | GKR, NTT, PCS, WHIR, zkDSL         | known abbreviations, written without expansion                                                                                                                                                           |                       |

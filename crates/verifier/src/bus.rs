@@ -253,7 +253,7 @@ pub fn n_xi_powers(tables: &[Table]) -> usize {
     xi_form_base(tables) + N_TREES
 }
 
-/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the provers
+/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the prover
 /// and the guest: `table_sumcheck` walks the same ranges with a cursor.
 pub fn xi_offsets(tables: &[Table]) -> Vec<usize> {
     let mut start = 0;

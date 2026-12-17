@@ -5,29 +5,29 @@
 //! alone. [`VrfKey::pruned`] builds it over a range of slots only, for testnets: each subtree with no
 //! slot of the range is a surrogate, so the root depends on the range too and is not the full tree's.
 //!
-//! Every value is a [`VrfValue`] of 36 bytes, and `SHAKE256_36` is the first 36 bytes of SHAKE256
+//! Every value is a [`VrfValue`] of 40 bytes, and `SHAKE256_40` is the first 40 bytes of SHAKE256
 //! (`i`, `b` and `j` as 8 little-endian bytes, `h` as 1 byte):
 //!
 //! ```text
-//!     secret batch b   SHAKE256("VRF_SECRET" | seed | b) read to 1024 * 36 bytes, for each batch
+//!     secret batch b   SHAKE256("VRF_SECRET" | seed | b) read to 1024 * 40 bytes, for each batch
 //!                      b holding a slot of the range
-//!     secret i         the 36 bytes at 36 (i mod 1024) of secret batch floor(i / 1024)
-//!     leaf i           SHAKE256_36("VRF_LEAF" | secret i | i)
-//!     node             SHAKE256_36(left | right)
-//!     surrogate        SHAKE256_36("VRF_SURROGATE" | seed | j | h), for a subtree at height h,
+//!     secret i         the 40 bytes at 40 (i mod 1024) of secret batch floor(i / 1024)
+//!     leaf i           SHAKE256_40("VRF_LEAF" | secret i | i)
+//!     node             SHAKE256_40(left | right)
+//!     surrogate        SHAKE256_40("VRF_SURROGATE" | seed | j | h), for a subtree at height h,
 //!                      index j, with no slot of the range; nobody can open it
 //! ```
 //!
 //! A secret batch covers one aligned subtree of height 10, so batches are independent. The inputs of
-//! a secret batch, a leaf, a surrogate and a node are 50, 52, 54 and 72 bytes long: no two kinds share
-//! an input length, which separates their domains.
+//! a secret batch, a surrogate, a leaf and a node are 50, 54, 56 and 80 bytes long: no two kinds
+//! share an input length, which separates their domains.
 //!
 //! A proof of slot `i` reveals secret `i`; its branch holds only leaves and nodes, which reveal no
 //! other secret.
 //!
 //! A [`VrfKey`] caches one layer of about `sqrt(R)` nodes for a range of `R` slots, and keeps the
 //! levels above it: building it hashes the range once. A proof then costs about `2 sqrt(R)`
-//! permutations, rebuilding the slot's cached subtree, plus at most 272 for each secret batch of
+//! permutations, rebuilding the slot's cached subtree, plus at most 302 for each secret batch of
 //! that subtree.
 
 use std::ops::{Range, RangeInclusive};
@@ -38,7 +38,7 @@ use keccak256::RATE;
 pub const VRF_TREE_DEPTH: usize = 32;
 
 /// Byte length of a [`VrfValue`].
-pub const VRF_VALUE_LEN: usize = 36;
+pub const VRF_VALUE_LEN: usize = 40;
 
 /// A secret, a leaf, a node or a surrogate of the tree.
 pub type VrfValue = [u8; VRF_VALUE_LEN];
@@ -56,7 +56,7 @@ const SURROGATE_INPUT_LEN: usize = VRF_SURROGATE_DOMAIN.len() + 32 + 8 + 1;
 
 // The module doc's input lengths: pairwise distinct, and each fits in one SHAKE256 block.
 const _: () =
-    assert!(SECRET_INPUT_LEN == 50 && LEAF_INPUT_LEN == 52 && NODE_INPUT_LEN == 72 && SURROGATE_INPUT_LEN == 54);
+    assert!(SECRET_INPUT_LEN == 50 && SURROGATE_INPUT_LEN == 54 && LEAF_INPUT_LEN == 56 && NODE_INPUT_LEN == 80);
 const _: () = assert!(SURROGATE_INPUT_LEN < RATE && NODE_INPUT_LEN < RATE);
 
 /// Height of the subtree one secret batch covers: `2^SECRET_BATCH_LOG` secrets.
@@ -188,7 +188,7 @@ impl VrfKey {
             let pairs = (key.slots.start >> z..=(key.slots.end - 1) >> z)
                 .map(|j| concat::<NODE_INPUT_LEN>(&[&key.node(z - 1, 2 * j), &key.node(z - 1, 2 * j + 1)]))
                 .collect::<Vec<_>>();
-            key.upper.push(shake36_each(&pairs));
+            key.upper.push(shake40_each(&pairs));
         }
         key
     }
@@ -216,10 +216,10 @@ fn subtrees(
         .zip(&secrets)
         .map(|(i, secret)| concat::<LEAF_INPUT_LEN>(&[VRF_LEAF_DOMAIN, secret, &i.to_le_bytes()]))
         .collect();
-    let mut levels = vec![shake36_each(&leaves)];
+    let mut levels = vec![shake40_each(&leaves)];
     for z in 0..=height {
         if z > 0 {
-            levels.push(shake36_each(
+            levels.push(shake40_each(
                 levels[z - 1].as_flattened().as_chunks::<NODE_INPUT_LEN>().0,
             ));
         }
@@ -239,7 +239,7 @@ fn outside(range: &Range<u64>, level: usize, index: u64) -> bool {
 }
 
 fn surrogate(seed: &[u8; 32], level: usize, index: u64) -> VrfValue {
-    shake36(&[VRF_SURROGATE_DOMAIN, seed, &index.to_le_bytes(), &[level as u8]])
+    shake40(&[VRF_SURROGATE_DOMAIN, seed, &index.to_le_bytes(), &[level as u8]])
 }
 
 /// The secrets of `slots`, which is not empty: each secret batch holding one, squeezed in lockstep,
@@ -268,15 +268,15 @@ fn secrets(seed: &[u8; 32], slots: Range<u64>) -> Vec<VrfValue> {
         .collect()
 }
 
-/// `SHAKE256_36` of each input, batched.
-fn shake36_each<const N: usize>(inputs: &[[u8; N]]) -> Vec<VrfValue> {
+/// `SHAKE256_40` of each input, batched.
+fn shake40_each<const N: usize>(inputs: &[[u8; N]]) -> Vec<VrfValue> {
     let mut out = vec![[0; VRF_VALUE_LEN]; inputs.len()];
     keccak256::shake256_many(inputs.as_flattened(), N, out.as_flattened_mut(), VRF_VALUE_LEN);
     out
 }
 
-/// `SHAKE256_36` of `parts` concatenated.
-fn shake36(parts: &[&[u8]]) -> VrfValue {
+/// `SHAKE256_40` of `parts` concatenated.
+fn shake40(parts: &[&[u8]]) -> VrfValue {
     let mut out = [0; VRF_VALUE_LEN];
     keccak256::shake256(parts, &mut out);
     out
@@ -309,8 +309,8 @@ fn layer(slots: &Range<u64>) -> (usize, u64, u64) {
 /// Whether `proof` reveals the secret of `slot` under `root`: the leaf commits to all of `slot`, and
 /// its 32 low bits choose the path.
 pub fn verify_vrf_proof(root: &VrfValue, slot: u64, proof: &VrfProof) -> bool {
-    let leaf = shake36(&[VRF_LEAF_DOMAIN, &proof[0], &slot.to_le_bytes()]);
+    let leaf = shake40(&[VRF_LEAF_DOMAIN, &proof[0], &slot.to_le_bytes()]);
     keccak256::path_fold(leaf, slot as usize, &proof[1..], |_, _, [left, right]| {
-        shake36(&[left, right])
+        shake40(&[left, right])
     }) == *root
 }
