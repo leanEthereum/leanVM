@@ -1,0 +1,43 @@
+module
+
+public import Security.LeanVmCompleteness
+public import Security.GuestCompleteness
+
+/-!
+# The theorems
+
+Every end statement of the repository, one field of `Theorems` each, defined in the file named
+beside it. `Proofs/lean_vm/LeanVM.lean` proves `Theorems` for its compiled programs
+(`LeanVM.theorems_hold`) with Lean's three axioms.
+-/
+
+@[expose] public section
+
+namespace Security
+
+/-- **The end theorems**, for the extractor program and the guest decoder program, two cost-machine
+programs (`CostMachine.lean`) of the same type, so every use names them. -/
+structure Theorems
+    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
+  /-- leanVM is knowledge sound for the extractor the program computes (`LeanVmSoundness.lean`). -/
+  leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
+      (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
+  /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove`, on a statement, execution and
+  rate an adversary querying `π` and `π⁻¹` chooses (`LeanVmCompleteness.lean`). -/
+  leanVmCompleteness : LeanVM.Completeness
+
+  /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
+  statement whose digest is the public input, and a witness holding it (`GuestSoundness.lean`). -/
+  guestKnowledgeSoundness : LeanVM.Node.GuestKnowledgeSoundness guestWitnessDecoder
+  /-- A statement's digest binds the IV and the statement, up to a Keccak-256 collision
+  (`GuestSoundness.lean`). -/
+  statementDigestBinds : LeanVM.Node.StatementDigestBinds
+  /-- The executor runs the guest program to a valid execution on every node within the deployed
+  limits (`GuestCompleteness.lean`). -/
+  guestExecutionComplete : LeanVM.Guest.Completeness.GuestExecutionComplete
+  /-- The batching of `NodeRelation`, over the model's `π`, is sound (`GuestSoundness.lean`). -/
+  batchingSound : LeanVM.Guest.Batch.BatchingSound
+
+end Security
+
+end

@@ -3,12 +3,12 @@
 use super::cells::count;
 use super::guest::unified_guest;
 use super::hints::SubHints;
+use dispatch::TieredProver;
 use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS};
-use isa::Prover;
 use lean_vm_core::cpu::{from_scalar, to_scalar};
 use primitives::field::F192;
 use verifier::layout::BUS_BITS;
-// `eq` tables on the calling thread: the batch runs under either prover, some of it in its pool's tasks.
+// `eq` tables on the calling thread: some of the batch runs in the prover's pool's tasks.
 use primitives::multilinear::{eq_table_serial as eq_table, interp};
 use std::ops::Range;
 
@@ -78,7 +78,7 @@ fn bytecode_rows() -> Range<usize> {
         let per_slot = rows.len() >> BUS_BITS;
         assert!(
             per_slot.is_multiple_of(8),
-            "a slot is whole groups of rows, as `Prover::combine_rows` may require"
+            "a slot is whole groups of rows, as `TieredProver::combine_rows` requires"
         );
         let live = |s: &usize| rows[s * per_slot..(s + 1) * per_slot].iter().flatten().any(|&v| v != 0);
         let slots = || 0..1 << BUS_BITS;
@@ -97,7 +97,7 @@ const BLOCK: usize = 1 << BLOCK_VARS;
 /// out: `G(low) = Σ_r eq(point[BLOCK_VARS..], r) · row_r[low]`, over rows `r` of `BLOCK` entries. The weight
 /// `eq(point, ·)` is a product of a factor on the low variables and one on the rest, so the batch's low rounds run
 /// on these, and a point's value is read off its own ([`bytecode_value`]).
-pub(super) fn bytecode_sums<P: Prover>(points: &[Vec<F192>]) -> Vec<Vec<F192>> {
+pub(super) fn bytecode_sums(points: &[Vec<F192>]) -> Vec<Vec<F192>> {
     let _span = tracing::info_span!("Bytecode sums").entered();
     let (table, live) = (unified_guest().stacked_bytecode(), bytecode_rows());
     points
@@ -111,7 +111,7 @@ pub(super) fn bytecode_sums<P: Prover>(points: &[Vec<F192>]) -> Vec<Vec<F192>> {
                 .iter()
                 .map(to_scalar)
                 .collect();
-            let sums = P::combine_rows(&table[live.start * BLOCK..live.end * BLOCK], &eq);
+            let sums = TieredProver::combine_rows(&table[live.start * BLOCK..live.end * BLOCK], &eq);
             sums.into_iter().map(from_scalar).collect()
         })
         .collect()
@@ -154,7 +154,7 @@ fn round_msg(u: &[F192], m: &[F192]) -> (F192, F192) {
 /// squeeze the fold challenge, record the two words, and advance the running claim through the compressed round
 /// polynomial. Returns the challenge, which the caller folds its tables with.
 fn absorb_round(
-    transcript: &mut FiatShamirState<F192>,
+    transcript: &mut FiatShamirState,
     messages: &mut Vec<F192>,
     challenges: &mut Vec<F192>,
     claim: &mut F192,
@@ -178,7 +178,7 @@ fn absorb_round(
 /// `claims` holds them child by child in that order, and `sums` their [`bytecode_sums`]. A child's fresh claim is
 /// batched with its carried one at every child count, one included. Returns the guest hints and the single claim they
 /// reduce to.
-pub(super) fn aggregate_deferred_claims<P: Prover>(
+pub(super) fn aggregate_deferred_claims(
     public_inputs: &[[F192; 2]],
     claims: &[DeferredBytecodeClaim],
     mut sums: Vec<Vec<F192>>,
@@ -188,7 +188,7 @@ pub(super) fn aggregate_deferred_claims<P: Prover>(
     // The count and each child's words are padded with zeros to whole rates, so the
     // guest's loop over the children finds every child starting the same way.
     let mut transcript = FiatShamirState::from_label(RECURSION_AGG_LABEL);
-    let pad = |transcript: &mut FiatShamirState<F192>, n: usize| {
+    let pad = |transcript: &mut FiatShamirState, n: usize| {
         for _ in 0..n.next_multiple_of(RATE_SCALARS) - n {
             transcript.observe(F192::ZERO);
         }
@@ -246,7 +246,7 @@ pub(super) fn aggregate_deferred_claims<P: Prover>(
     let (table, live) = (unified_guest().stacked_bytecode(), bytecode_rows());
     let mut rows = vec![F192::ZERO; table.len() / BLOCK];
     let low_eq: Vec<_> = eq_table(&challenges).iter().map(to_scalar).collect();
-    let dots = P::dot_rows(&table[live.start * BLOCK..live.end * BLOCK], &low_eq);
+    let dots = TieredProver::dot_rows(&table[live.start * BLOCK..live.end * BLOCK], &low_eq);
     for (row, dot) in rows[live].iter_mut().zip(dots) {
         *row = from_scalar(dot);
     }

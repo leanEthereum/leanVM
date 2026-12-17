@@ -79,13 +79,35 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      contents: write
     steps:
       - uses: actions/github-script@v7
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
         with:
           script: |
             await github.rest.actions.createWorkflowDispatch({
               owner: context.repo.owner,
               repo: context.repo.repo,
               workflow_id: 'bindings-release.yml',
-              ref: '${{ needs.release-please.outputs.tag_name }}',
+              ref: process.env.TAG_NAME,
             });
+      # The release names the specification commits README.md states at its tag.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - name: Name the specifications in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          xmss=$(grep -oE 'ethereum/lean-xmss/tree/[0-9a-f]{40}' README.md | head -1 | cut -d/ -f4 || true)
+          sphincs=$(grep -oE 'ethereum/lean-sphincs/tree/[0-9a-f]{40}' README.md | head -1 | cut -d/ -f4 || true)
+          if [ -z "$xmss" ] || [ -z "$sphincs" ]; then
+            echo "README.md names no lean-xmss or lean-sphincs commit" >&2
+            exit 1
+          fi
+          body=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body)
+          case "$body" in *"Specifications:"*) exit 0 ;; esac
+          line="Specifications: [lean-xmss \`${xmss:0:7}\`](https://github.com/ethereum/lean-xmss/tree/$xmss), [lean-sphincs \`${sphincs:0:7}\`](https://github.com/ethereum/lean-sphincs/tree/$sphincs)."
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes "$body"$'\n\n'"$line"

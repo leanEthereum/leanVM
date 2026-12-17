@@ -1,5 +1,6 @@
 //! A compiler from a Python-like zkDSL (see `zkDSL.md`) to the ISA ([`isa::Op`]).
-//! Produces a [`CompiledProgram`]: bytecode plus the prover's allocation hints, which `isa::Program::from` prepares for either prover.
+//! Produces a [`CompiledProgram`]: bytecode plus the prover's allocation hints, which `isa::Program::from` prepares
+//! for the prover.
 //!
 //! ## Calling convention
 //!
@@ -62,7 +63,10 @@ fn lower_all(ast: &Ast) -> (Vec<Lowered>, JumpTables) {
         .iter()
         .find(|f| f.name == "main")
         .expect("program needs a `main`");
-    assert!(!main.has_const_params(), "main cannot take Const parameters");
+    assert!(
+        main.params.is_empty(),
+        "`main` takes no parameters: it has no caller, so nothing writes them"
+    );
     assert!(!main.inline, "main cannot be `@inline`");
     queue.push(main.clone());
     for f in &ast.funcs {

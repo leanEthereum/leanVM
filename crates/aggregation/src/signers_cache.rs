@@ -15,7 +15,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use isa::{Prover, pretty_f64, pretty_integer};
+use dispatch::TieredProver;
+use isa::{pretty_f64, pretty_integer};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::*;
 use rand::rngs::StdRng;
@@ -67,13 +68,13 @@ fn signer_key(k: usize) -> LeanXmssExpandedSecretKey {
 }
 
 /// The first `n` cached signers of [`message`], generated if not cached.
-pub fn get_signers<P: Prover>(n: usize) -> Vec<LeanXmssSigner> {
-    get_signers_for::<P>(n, 0)
+pub fn get_signers(n: usize) -> Vec<LeanXmssSigner> {
+    get_signers_for(n, 0)
 }
 
 /// The first `n` cached signers of cache `message_id`, each with a key of its own, which signs the cache's message at
 /// leaf index [`leaf_index_of`]: one cache file per message id, the keys the same across them.
-pub(crate) fn get_signers_for<P: Prover>(n: usize, message_id: u32) -> Vec<LeanXmssSigner> {
+pub(crate) fn get_signers_for(n: usize, message_id: u32) -> Vec<LeanXmssSigner> {
     static POOLS: Mutex<BTreeMap<u32, Vec<LeanXmssSigner>>> = Mutex::new(BTreeMap::new());
     assert!(
         message_id < MESSAGE_IDS,
@@ -95,7 +96,7 @@ pub(crate) fn get_signers_for<P: Prover>(n: usize, message_id: u32) -> Vec<LeanX
         },
         |(pk, _, sig)| [&pk.to_bytes()[..], &sig.to_bytes()].concat(),
         |range| {
-            progress::<P, _>("leanXMSS signatures", range, |index| {
+            progress("leanXMSS signatures", range, |index| {
                 let sk = signer_key(index);
                 (
                     sk.public_key(),
@@ -117,16 +118,13 @@ fn lean_sphincs_message(index: usize) -> lean_sphincs::Message {
 
 fn lean_sphincs_signer(index: usize) -> LeanSphincsSigner {
     let secret_key: lean_sphincs::SecretKey = StdRng::seed_from_u64(0x5F1A_C500 ^ index as u64).random();
+    let key = lean_sphincs::LeanSphincsExpandedSecretKey::new(&secret_key);
     let message = lean_sphincs_message(index);
-    (
-        lean_sphincs::key_gen(&secret_key),
-        message,
-        lean_sphincs::sign(&secret_key, &message),
-    )
+    (key.public_key(), message, key.sign(&message))
 }
 
 /// The first `n` cached leanSPHINCS signers, generated if not cached.
-pub fn get_lean_sphincs_signers<P: Prover>(n: usize) -> Vec<LeanSphincsSigner> {
+pub fn get_lean_sphincs_signers(n: usize) -> Vec<LeanSphincsSigner> {
     static POOL: Mutex<Vec<LeanSphincsSigner>> = Mutex::new(Vec::new());
     cached(
         &mut POOL.lock().unwrap(),
@@ -145,14 +143,14 @@ pub fn get_lean_sphincs_signers<P: Prover>(n: usize) -> Vec<LeanSphincsSigner> {
             lean_sphincs::verify(&pk, &message, &sig).then_some((pk, message, sig))
         },
         |(pk, _, sig)| [&pk.to_bytes()[..], &sig.to_bytes()].concat(),
-        |range| progress::<P, _>("leanSPHINCS signatures", range, lean_sphincs_signer),
+        |range| progress("leanSPHINCS signatures", range, lean_sphincs_signer),
     )
 }
 
-/// `f` over `range` on `P`'s pool, with a progress line naming `what`.
-fn progress<P: Prover, T: Send>(what: &str, range: Range<usize>, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+/// `f` over `range` on the prover's pool, with a progress line naming `what`.
+fn progress<T: Send>(what: &str, range: Range<usize>, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let (total, started, done) = (range.len(), Instant::now(), AtomicUsize::new(0));
-    let generated = P::map_collect(total, |k| {
+    let generated = TieredProver::map_collect(total, |k| {
         let generated = f(range.start + k);
         let done = done.fetch_add(1, Ordering::Relaxed) + 1;
         print!(

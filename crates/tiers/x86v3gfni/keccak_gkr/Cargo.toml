@@ -1,0 +1,31 @@
+# Written by ../../generate.sh.
+[package]
+name = "keccak_gkr_x86v3gfni"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autobins = false
+autotests = false
+autobenches = false
+autoexamples = false
+
+[package.metadata.tier]
+target-features = "+avx2,+bmi1,+bmi2,+fma,+lzcnt,+movbe,+f16c,+popcnt,+pclmulqdq,+vpclmulqdq,+gfni"
+
+[lib]
+path = "../../../prover/keccak_gkr/src/lib.rs"
+test = false
+doctest = false
+bench = false
+doc = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
+
+[dependencies]
+parallel = { path = "../../../prover/parallel" }
+primitives = { package = "primitives_x86v3gfni", path = "../primitives" }
+pcs = { package = "pcs_x86v3gfni", path = "../pcs" }
+fiat_shamir_prover = { package = "fiat_shamir_prover_x86v3gfni", path = "../fiat_shamir_prover" }
+tracing = "0.1.26"
+verifier = { path = "../../../verifier" }

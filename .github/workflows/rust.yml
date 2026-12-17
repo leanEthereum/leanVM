@@ -17,10 +17,9 @@ on:
 permissions:
   contents: read
 
-# A new push cancels a pull request's run, never main's: a pull request's SDE lanes skip the end-to-end suites on a
-# host that would emulate them, and main's runs are where those suites always run, so each must finish. Each push to
-# main has a group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save
-# runners. A cold run has its own group, so that a push to main does not cancel it.
+# A new push cancels a pull request's run, never main's, so that every push to main is tested. Each push to main has a
+# group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save runners. A cold
+# run has its own group, so that a push to main does not cancel it.
 concurrency:
   group: rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -30,7 +29,7 @@ env:
   RUST_BACKTRACE: 1
   # Pin the ISA, overriding `target-cpu=native` from .cargo/config.toml, so a cached build runs on any runner.
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
-  # runner has, the `test-x86-lanes` job runs the stable prover's under emulation, and the `isa` job compiles the others.
+  # runner has, the `test-x86-arms` job runs them under emulation, and the `isa` job compiles the others.
   RUSTFLAGS: -C target-cpu=haswell
   # A cold run restores and saves no cargo build (`Swatinem/rust-cache`); the crates are still downloaded. Only `main`
   # saves one (`save-if`): a pull request's cache serves only that pull request, and evicts main's.
@@ -59,17 +58,18 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: The CPU tiers are generate.sh's
         run: |
-          sh crates/experimental_tiers/generate.sh
-          git status --porcelain crates/experimental_tiers crates/experimental_dispatch
-          test -z "$(git status --porcelain crates/experimental_tiers crates/experimental_dispatch)"
+          sh crates/tiers/generate.sh
+          git status --porcelain crates/tiers crates/dispatch
+          test -z "$(git status --porcelain crates/tiers crates/dispatch)"
       # The flags live in .cargo/config.toml's aliases
       - name: Test
         run: cargo testall
       # On any runner: the tiers' GFNI code is compiled whatever CPU runs the tests.
       - name: Check the CPU tiers are built in
         run: cargo build --release -p leanvm-bench && sh scripts/check-tiers target/release/leanvm-bench
-      - name: Test (the API on the experimental prover)
-        run: cargo test --release -p lean_vm --features experimental_prover --test api
+      # The workspace turns the CPU tiers on (`leanvm-bench`): the API alone builds without them, as a user's does.
+      - name: Test (the API without the CPU tiers)
+        run: cargo test --release -p lean_vm --test api
       # Built for the x86-64 baseline, as a default build is: the batched Keccak picks AVX2 or AVX-512 at run time.
       - name: Test (Keccak on the x86-64 baseline)
         run: cargo test --release -p keccak256 --features std
@@ -99,85 +99,66 @@ jobs:
         run: |
           cargo test --release -p leanvm-bench --test identical_proofs
           cargo build --release -p leanvm-bench
-          LEANVM_TIER=armsha3 target/release/leanvm-bench --prover experimental aggregate --xmss 1
+          LEANVM_TIER=armsha3 target/release/leanvm-bench aggregate --xmss 1
         env:
           RUSTFLAGS: -C target-cpu=generic
           RUSTC_WRAPPER: ${{ github.workspace }}/scripts/tier-rustc
 
-  # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
-  # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
-  # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
-  # extension of the chip that the code uses (`sde-host.py`), SDE emulates it and runs far slower. So the job runs on
-  # the self-hosted runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions. A pull
-  # request from a fork stays on GitHub's, where the CPU varies: there it skips the two end-to-end suites if one is
-  # missing.
-  test-x86-lanes:
-    name: Test (stable lanes, ${{ matrix.lane.name }})
+  # The prover's x86 arms that need VPCLMULQDQ: the test job's haswell reaches them only through the tiers its
+  # runner has. Intel's Software Development Emulator (SDE) runs the prover's tests on each chip, whatever CPU the
+  # runner has, and stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On
+  # a runner without an extension of the chip that the code uses, SDE emulates it and runs far slower. So the job runs
+  # on the self-hosted runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions.
+  test-x86-arms:
+    name: Test (x86 arms, ${{ matrix.chip.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
+    runs-on: lean-ax162
     strategy:
       fail-fast: false
       matrix:
         event: ["${{ github.event_name }}"]
-        lane:
-          # AVX2 and VPCLMULQDQ without GFNI: the nibble-table byte maps.
+        chip:
+          # AVX2 and VPCLMULQDQ without GFNI.
           - name: alderlake-no-gfni
             rustflags: -C target-cpu=alderlake -C target-feature=-gfni
-            chip: -adl
+            sde: -adl
             pull_request: false
           # AVX2, VPCLMULQDQ and GFNI.
           - name: alderlake
             rustflags: -C target-cpu=alderlake
-            chip: -adl
+            sde: -adl
             pull_request: false
           # AVX-512 with VPCLMULQDQ and GFNI.
           - name: sapphirerapids
             rustflags: -C target-cpu=sapphirerapids
-            chip: -spr
+            sde: -spr
             pull_request: true
-        # A pull request tests the AVX-512 lane; main and the nightly test the two AVX2 lanes too.
+        # A pull request tests the AVX-512 chip; main and the nightly test the two AVX2 chips too.
         exclude:
           - event: pull_request
-            lane:
+            chip:
               pull_request: false
     env:
-      RUSTFLAGS: ${{ matrix.lane.rustflags }}
+      RUSTFLAGS: ${{ matrix.chip.rustflags }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
-          key: lanes-${{ matrix.lane.name }}
+          key: x86-arms-${{ matrix.chip.name }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Sets SDE_PATH.
       - uses: petarpetrovt/setup-sde@6d2773bc0ef3005fd52e0ae0bb91782321793aec # v6.0
-      - name: The runner's CPU and the chip's extensions it has
-        id: host
-        run: python3 -I .github/scripts/sde-host.py >> "$GITHUB_OUTPUT"
       # With an explicit `--target`, RUSTFLAGS and the runner reach only the target's code: build scripts run natively.
       - name: Test
         env:
-          MISSING: ${{ steps.host.outputs.missing }}
-          CHIP: ${{ matrix.lane.chip }}
+          CHIP: ${{ matrix.chip.sde }}
         run: |
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 $CHIP --"
-          args=(--release --target x86_64-unknown-linux-gnu
-                -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core)
-          skip=()
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -n "$MISSING" ]; then
-            # The suites' tests by their exact names: without `--exact`, `--skip tests::` would also skip other crates'.
-            list=$(cargo test "${args[@]}" -- --list --format terse 2>&1) || { echo "$list"; exit 1; }
-            mapfile -t names < <(awk '
-              !/: test$/ && /Running/ { suite = /\/stable_keccak_gkr-/ ? "tests::" : /\/verifiers-/ ? "portable_verifier::" : "" }
-              suite != "" && index($0, suite) == 1 && sub(/: test$/, "")' <<< "$list")
-            if [ ${#names[@]} = 0 ]; then echo "::error::No test of the end-to-end suites to skip"; exit 1; fi
-            for name in "${names[@]}"; do skip+=(--skip "$name"); done
-            skip=(--exact "${skip[@]}")
-            echo "::notice::The runner lacks $MISSING, which SDE emulates: this pull request skips the ${#names[@]} end-to-end tests of stable_lean_vm_core's portable_verifier and stable_keccak_gkr's tests module. A push to main runs them."
-          fi
-          cargo test "${args[@]}" -- "${skip[@]}"
+          cargo test --release --target x86_64-unknown-linux-gnu \
+            -p primitives -p pcs -p keccak_gkr -p lean_vm_core
 
   clippy:
     name: Clippy
@@ -196,8 +177,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Clippy
         run: cargo clippyall
-      - name: Clippy (the API on the experimental prover)
-        run: cargo clippy --release -p lean_vm --all-targets --features experimental_prover -- -D warnings
+      - name: Clippy (the API without the CPU tiers)
+        run: cargo clippy --release -p lean_vm --all-targets -- -D warnings
       # The schemes' verifiers in a program without std or an allocator, on a target without std.
       - name: Link the verifiers without std
         working-directory: ${{ runner.temp }}
@@ -216,6 +197,8 @@ jobs:
           extern "C" fn _start() { core::hint::black_box((lean_xmss::verify as fn(_, _, _) -> bool, lean_sphincs::verify as fn(_, _, _) -> bool)); }
           EOF
           cargo build --target riscv32im-unknown-none-elf
+      - name: Test the verifiers without std
+        run: cargo test --release -p lean_xmss -p lean_sphincs --no-default-features --lib
 
   # Clippy type-checks every arm the ISA selects, so it also does `cargo check`'s work, for each CPU in turn on one
   # runner, each in its own target directory. Nothing runs: GitHub's x86-64 runners do not reliably have AVX-512.
@@ -231,15 +214,14 @@ jobs:
       matrix:
         include:
           # `CPU[:features]`. x86-64: the baseline. alderlake: AVX2, VPCLMULQDQ and GFNI, no AVX-512. znver3: AVX2 and
-          # VPCLMULQDQ without GFNI, the stable lanes' nibble-table byte maps. x86-64-v4: AVX-512 without VPCLMULQDQ or
-          # GFNI. znver4: AVX-512 with VPCLMULQDQ, GFNI and VBMI, the production arms.
+          # VPCLMULQDQ without GFNI. x86-64-v4: AVX-512 without VPCLMULQDQ or GFNI. znver4: AVX-512 with VPCLMULQDQ,
+          # GFNI and VBMI, the production arms.
           - name: x86-64 CPUs
             target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
             cpus: x86-64 alderlake znver3 x86-64-v4 znver4
-          # generic: without AES (so without PMULL), experimental's NEON fallbacks and stable's portable lanes.
-          # neoverse-n1: PMULL without EOR3 (Graviton2), stable's NEON lanes without SHA3. neoverse-n2: the NEON
-          # kernels, as bench.yml's arm64 testbed builds them.
+          # generic: without AES (so without PMULL), the NEON fallbacks. neoverse-n1: PMULL without EOR3 (Graviton2),
+          # the NEON kernels without SHA3. neoverse-n2: the NEON kernels, as bench.yml's arm64 testbed builds them.
           - name: aarch64 CPUs
             target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
@@ -321,7 +303,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/lean_vm/scripts/`
+  # Not selected by `changes`: machete reads every Cargo manifest, `bindings/` and `formal/Proofs/lean_vm/scripts/`
   # included, which select no Rust job.
   machete:
     name: Unused dependencies
@@ -335,23 +317,3 @@ jobs:
       # `--with-metadata` resolves each package through `cargo metadata`, so dev-dependencies are read too.
       - name: Check for unused dependencies
         run: cargo machete --with-metadata
-
-  # A failed nightly run opens an issue, or comments on the open one.
-  nightly-failure:
-    needs: [ changes, test, test-arm64, test-x86-lanes, clippy, isa, isa-macos, doc, fmt, machete ]
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Report the failure
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly cold CI failed: $GITHUB_WORKFLOW"
-          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\"))[0].number // empty")
-          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
-          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi

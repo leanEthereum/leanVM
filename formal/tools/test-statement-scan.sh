@@ -10,34 +10,71 @@ trap 'rm -rf "$TMP"' EXIT
 
 make_tree() {
   local d="$1"
-  mkdir -p "$d/Statement" "$d/elf/Elf/X64/Sym" "$d/lean_sig_asm/SphincsAsm/Statement" "$d/lean_sig_asm/Native"
-  cat > "$d/Statement/lakefile.toml" <<'EOF'
-name = "Statement"
+  mkdir -p "$d/Spec" "$d/Security" "$d/Bridge/SphincsAsm/Statement" "$d/Bridge/Elf" "$d/Proofs/elf/Elf/X64/Sym" \
+    "$d/Proofs/lean_sig_asm/SphincsAsm" "$d/Proofs/lean_sig_asm/Native"
+  cat > "$d/Spec/lakefile.toml" <<'EOF'
+name = "spec"
 [[lean_lib]]
-name = "Statement"
+name = "Spec"
+srcDir = ".."
+globs = ["Spec.LeanSphincs"]
 EOF
-  cat > "$d/elf/lakefile.toml" <<'EOF'
+  cat > "$d/Security/lakefile.toml" <<'EOF'
+name = "security"
+[[require]]
+name = "spec"
+path = "../Spec"
+[[lean_lib]]
+name = "Security"
+srcDir = ".."
+globs = ["Security.LeanSphincs"]
+EOF
+  cat > "$d/Bridge/lakefile.toml" <<'EOF'
+name = "bridge"
+[[require]]
+name = "spec"
+path = "../Spec"
+[[lean_lib]]
+name = "SphincsAsmStatement"
+srcDir = ".."
+roots = []
+globs = ["Bridge.SphincsAsm.Statement.+"]
+EOF
+  cat > "$d/Proofs/elf/lakefile.toml" <<'EOF'
 name = "elf"
+[[require]]
+name = "bridge"
+path = "../../Bridge"
 [[lean_lib]]
 name = "Elf"
+roots = []
+globs = ["Elf.X64.Sym.+"]
 EOF
-  cat > "$d/lean_sig_asm/lakefile.toml" <<'EOF'
+  cat > "$d/Proofs/lean_sig_asm/lakefile.toml" <<'EOF'
 name = "lean_sig_asm"
 [[require]]
-name = "Statement"
-path = "../Statement"
+name = "spec"
+path = "../../Spec"
+[[require]]
+name = "bridge"
+path = "../../Bridge"
 [[require]]
 name = "elf"
 path = "../elf"
 [[lean_lib]]
 name = "SphincsAsm"
+roots = ["SphincsAsm.X64"]
 [[lean_lib]]
 name = "Native"
-[[lean_lib]]
-name = "NativeRustcX64"
+roots = []
+globs = ["Native.Bytes", "Native.Statement"]
 EOF
-  echo "module" > "$d/elf/Elf/X64/Sym/Run.lean"
-  echo "module" > "$d/Statement/LeanSphincs.lean"
+  echo "module" > "$d/Proofs/elf/Elf/X64/Sym/Run.lean"
+  printf 'module\npublic import Std.Data.HashMap\n' > "$d/Spec/LeanSphincs.lean"
+  printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/LeanSphincs.lean"
+  for m in LeanVmSoundness CostMachine GuestSoundness; do
+    printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/$m.lean"
+  done
 }
 
 # Runs `$1` (a scanner) with the remaining arguments; fails unless it exits 1 without a crash and
@@ -66,17 +103,190 @@ expect_accept() {
 }
 
 stmt_x64() {
-  cat > "$1/lean_sig_asm/SphincsAsm/Statement/X64.lean"
+  cat > "$1/Bridge/SphincsAsm/Statement/X64.lean"
 }
 
 # 0. Control: clean statement passes
 make_tree "$TMP/clean"
 stmt_x64 "$TMP/clean" <<'EOF'
 module
-public import Statement.LeanSphincs
+public import Spec.LeanSphincs
 def Foo : Prop := True
 EOF
 NAME="clean statement" expect_accept statement-scan.py "$TMP/clean"
+
+# 0b. The base fence: `Spec` imports `Std.Data.HashMap` and `Spec.*`, `import all` only `Spec.Data.*`;
+#     `Security` imports those and `Security.*`, with no `import all`.
+make_tree "$TMP/spec_data"
+printf 'module\nimport all Spec.Data.Guest\npublic import Spec.Keccak\n' > "$TMP/spec_data/Spec/LeanVm.lean"
+printf 'module\npublic import Security.LeanSphincs\npublic import Spec.LeanVm\n' > "$TMP/spec_data/Security/Theorems.lean"
+NAME="Spec's data by import all, Security on Spec and Security" expect_accept statement-scan.py "$TMP/spec_data"
+
+make_tree "$TMP/spec_mathlib"
+printf 'module\npublic import Mathlib.Data.Nat\n' > "$TMP/spec_mathlib/Spec/LeanVm.lean"
+NAME="Spec imports Mathlib" EXPECT="Spec/LeanVm.lean:2: statement module forbids \`import Mathlib.Data.Nat\`" \
+  expect_reject statement-scan.py "$TMP/spec_mathlib"
+
+make_tree "$TMP/spec_security"
+printf 'module\npublic import Security.LeanSphincs\n' > "$TMP/spec_security/Spec/LeanVm.lean"
+NAME="Spec imports Security" EXPECT="Spec/LeanVm.lean:2: statement module forbids \`import Security.LeanSphincs\`" \
+  expect_reject statement-scan.py "$TMP/spec_security"
+
+make_tree "$TMP/spec_all"
+printf 'module\nimport all Spec.Keccak\n' > "$TMP/spec_all/Spec/LeanVm.lean"
+NAME="Spec imports all of a non-data module" EXPECT="Spec/LeanVm.lean:2: statement module forbids \`import all Spec.Keccak\`" \
+  expect_reject statement-scan.py "$TMP/spec_all"
+
+make_tree "$TMP/security_all"
+printf 'module\nimport all Spec.Data.Guest\n' > "$TMP/security_all/Security/Theorems.lean"
+NAME="Security imports all" EXPECT="Security/Theorems.lean:2: statement module forbids \`import all Spec.Data.Guest\`" \
+  expect_reject statement-scan.py "$TMP/security_all"
+
+make_tree "$TMP/security_proof"
+printf 'module\npublic import Common.Defs\n' > "$TMP/security_proof/Security/Theorems.lean"
+NAME="Security imports a proof" EXPECT="Security/Theorems.lean:2: statement module forbids \`import Common.Defs\`" \
+  expect_reject statement-scan.py "$TMP/security_proof"
+
+make_tree "$TMP/security_axiom"
+printf 'module\npublic import Spec.LeanSphincs\naxiom bad : False\n' > "$TMP/security_axiom/Security/Theorems.lean"
+NAME="Security axiom" EXPECT="Security/Theorems.lean:3: statement module forbids \`axiom\` in body" \
+  expect_reject statement-scan.py "$TMP/security_axiom"
+
+# The soundness statements import no honest prover, transitively.
+make_tree "$TMP/sound_prover"
+mkdir -p "$TMP/sound_prover/Spec/Prover"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover/Spec/Prover/Prove.lean"
+printf 'module\npublic import Spec.Prover.Prove\n' > "$TMP/sound_prover/Security/LeanVmSoundness.lean"
+NAME="soundness imports the honest prover" \
+  EXPECT="Security/LeanVmSoundness.lean:2: soundness statement \`Security.LeanVmSoundness\` imports \`Spec.Prover.Prove\`" \
+  expect_reject statement-scan.py "$TMP/sound_prover"
+
+make_tree "$TMP/sound_prover_via"
+mkdir -p "$TMP/sound_prover_via/Spec/Prover"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_prover_via/Spec/Prover/Run.lean"
+printf 'module\npublic import Spec.Prover.Run\n' > "$TMP/sound_prover_via/Spec/Guest.lean"
+printf 'module\npublic import Spec.Guest\n' > "$TMP/sound_prover_via/Security/GuestSoundness.lean"
+NAME="soundness imports the honest prover transitively" \
+  EXPECT="soundness statement \`Security.GuestSoundness\` imports \`Spec.Prover.Run\` (via Security.GuestSoundness -> Spec.Guest)" \
+  expect_reject statement-scan.py "$TMP/sound_prover_via"
+
+make_tree "$TMP/sound_missing"
+rm "$TMP/sound_missing/Security/CostMachine.lean"
+NAME="a soundness statement has no file" EXPECT="soundness statement \`Security.CostMachine\` has no file" \
+  expect_reject statement-scan.py "$TMP/sound_missing"
+
+# The machine code's statements import `Spec`, not `Security`.
+make_tree "$TMP/asm_security"
+stmt_x64 "$TMP/asm_security" <<'EOF'
+module
+public import Security.LeanSphincs
+EOF
+NAME="assembly statement imports Security" \
+  EXPECT="X64.lean:2: statement module forbids \`import Security.LeanSphincs\`" \
+  expect_reject statement-scan.py "$TMP/asm_security"
+
+# `Bridge` imports Mathlib, Kraken, `Spec`, and of its own modules its statements, those the scanner names and the
+# ingested assembly, with no `import all`; outside a `Statement/` directory it may state theorems, never an axiom.
+make_tree "$TMP/bridge_ok"
+printf 'module\npublic import Mathlib.Data.Nat\npublic import Kraken.Basic\npublic import Spec.LeanSphincs\ntheorem t : True := trivial\n' \
+  > "$TMP/bridge_ok/Bridge/Elf/ReadRegions.lean"
+stmt_x64 "$TMP/bridge_ok" <<'EOF'
+module
+public import Bridge.Elf.ReadRegions
+public import Bridge.NativeRustcX64.Code.Sphincs
+EOF
+NAME="Bridge on Mathlib, Kraken, Spec and itself" expect_accept statement-scan.py "$TMP/bridge_ok"
+
+# `Lean`, `Batteries` and the assembly ingestion are imported only from the ingested assembly and from the
+# ingestion, `Std` from nowhere.
+make_tree "$TMP/bridge_ingest"
+mkdir -p "$TMP/bridge_ingest/Bridge/RustcIngest" "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code"
+printf 'module\npublic import Lean.Elab.Command\npublic import Batteries.Data.List\npublic import Kraken.Basic\n' \
+  > "$TMP/bridge_ingest/Bridge/RustcIngest/Core.lean"
+printf 'module\npublic import Bridge.RustcIngest.Core\n' > "$TMP/bridge_ingest/Bridge/RustcIngest/X64.lean"
+printf 'module\npublic meta import Bridge.RustcIngest.X64\npublic import Lean\n' \
+  > "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code/Sphincs.lean"
+printf 'module\npublic import Bridge.NativeRustcX64.Code.Sphincs\npublic meta import Bridge.RustcIngest.X64\n' \
+  > "$TMP/bridge_ingest/Bridge/NativeRustcX64/Code.lean"
+NAME="the ingestion on Lean and Batteries, the ingested assembly on the ingestion" \
+  expect_accept statement-scan.py "$TMP/bridge_ingest"
+
+make_tree "$TMP/bridge_lean"
+printf 'module\npublic import Lean.Elab\n' > "$TMP/bridge_lean/Bridge/Elf/ReadRegions.lean"
+NAME="Bridge imports Lean outside the ingestion" EXPECT="ReadRegions.lean:2: statement module forbids \`import Lean.Elab\`" \
+  expect_reject statement-scan.py "$TMP/bridge_lean"
+
+make_tree "$TMP/stmt_batteries"
+stmt_x64 "$TMP/stmt_batteries" <<'EOF'
+module
+public import Batteries.Data.List
+EOF
+NAME="assembly statement imports Batteries" EXPECT="X64.lean:2: statement module forbids \`import Batteries.Data.List\`" \
+  expect_reject statement-scan.py "$TMP/stmt_batteries"
+
+make_tree "$TMP/bridge_std"
+mkdir -p "$TMP/bridge_std/Bridge/RustcIngest"
+printf 'module\npublic import Std.Data.HashMap\n' > "$TMP/bridge_std/Bridge/RustcIngest/Core.lean"
+NAME="Bridge imports Std" EXPECT="Core.lean:2: statement module forbids \`import Std.Data.HashMap\`" \
+  expect_reject statement-scan.py "$TMP/bridge_std"
+
+make_tree "$TMP/stmt_ingest"
+mkdir -p "$TMP/stmt_ingest/Bridge/RustcIngest"
+echo "module" > "$TMP/stmt_ingest/Bridge/RustcIngest/Core.lean"
+stmt_x64 "$TMP/stmt_ingest" <<'EOF'
+module
+public import Bridge.RustcIngest.Core
+EOF
+NAME="assembly statement imports the ingestion" EXPECT="X64.lean:2: statement module forbids \`import Bridge.RustcIngest.Core\`" \
+  expect_reject statement-scan.py "$TMP/stmt_ingest"
+
+# A module of `Bridge` that the scanner does not name is imported by none of `Bridge`.
+make_tree "$TMP/bridge_new"
+echo "module" > "$TMP/bridge_new/Bridge/Elf/New.lean"
+stmt_x64 "$TMP/bridge_new" <<'EOF'
+module
+public import Bridge.Elf.New
+EOF
+NAME="assembly statement imports a new module of Bridge" EXPECT="X64.lean:2: statement module forbids \`import Bridge.Elf.New\`" \
+  expect_reject statement-scan.py "$TMP/bridge_new"
+make_tree "$TMP/bridge_new_code"
+mkdir -p "$TMP/bridge_new_code/Bridge/NativeRustcX64/Code"
+echo "module" > "$TMP/bridge_new_code/Bridge/Elf/New.lean"
+printf 'module\npublic import Bridge.Elf.New\n' > "$TMP/bridge_new_code/Bridge/NativeRustcX64/Code/Sphincs.lean"
+NAME="the ingested assembly imports a new module of Bridge" EXPECT="Sphincs.lean:2: statement module forbids \`import Bridge.Elf.New\`" \
+  expect_reject statement-scan.py "$TMP/bridge_new_code"
+
+make_tree "$TMP/bridge_security"
+printf 'module\npublic import Security.LeanSphincs\n' > "$TMP/bridge_security/Bridge/Elf/ReadRegions.lean"
+NAME="Bridge imports Security" EXPECT="ReadRegions.lean:2: statement module forbids \`import Security.LeanSphincs\`" \
+  expect_reject statement-scan.py "$TMP/bridge_security"
+
+make_tree "$TMP/bridge_all"
+printf 'module\nimport all Spec.LeanSphincs\n' > "$TMP/bridge_all/Bridge/Elf/ReadRegions.lean"
+NAME="Bridge imports all" EXPECT="ReadRegions.lean:2: statement module forbids \`import all Spec.LeanSphincs\`" \
+  expect_reject statement-scan.py "$TMP/bridge_all"
+
+make_tree "$TMP/bridge_axiom"
+printf 'module\naxiom bad : False\n' > "$TMP/bridge_axiom/Bridge/Elf/ReadRegions.lean"
+NAME="Bridge axiom" EXPECT="ReadRegions.lean:2: statement module forbids \`axiom\` in body" \
+  expect_reject statement-scan.py "$TMP/bridge_axiom"
+
+# A module is a file of one project, and a project imports only the modules of those it requires.
+make_tree "$TMP/twice"
+echo "module" > "$TMP/twice/Bridge/Elf/ReadRegions.lean"
+mkdir -p "$TMP/twice/Proofs/elf/Bridge/Elf"
+echo "module" > "$TMP/twice/Proofs/elf/Bridge/Elf/ReadRegions.lean"
+NAME="a module in two projects" EXPECT="module \`Bridge.Elf.ReadRegions\` is also a file of" \
+  expect_reject statement-scan.py "$TMP/twice"
+
+make_tree "$TMP/layering"
+echo "module" > "$TMP/layering/Bridge/Elf/ReadRegions.lean"
+mkdir -p "$TMP/layering/Proofs/common/Common"
+printf 'name = "common"\n[[lean_lib]]\nname = "Common"\n' > "$TMP/layering/Proofs/common/lakefile.toml"
+printf 'module\nimport Bridge.Elf.ReadRegions\n' > "$TMP/layering/Proofs/common/Common/A.lean"
+NAME="a module of a project not required" \
+  EXPECT="A.lean:2: imports \`Bridge.Elf.ReadRegions\` from \`Bridge\`, which \`Proofs/common\` does not require" \
+  expect_reject statement-scan.py "$TMP/layering"
 
 # 1. Direct proof import rejected
 make_tree "$TMP/direct"
@@ -100,7 +310,7 @@ NAME="prelude before forbidden import" EXPECT="X64.lean:4: statement module forb
 
 # 3. >4096-byte comment splitting `import` rejected
 make_tree "$TMP/longhdr"
-python3 - "$TMP/longhdr/lean_sig_asm/SphincsAsm/Statement/X64.lean" <<'PY'
+python3 - "$TMP/longhdr/Bridge/SphincsAsm/Statement/X64.lean" <<'PY'
 import sys
 pad = "/- " + ("a" * 4090) + " -/\n"
 with open(sys.argv[1], "w") as f:
@@ -111,7 +321,7 @@ NAME="4096-byte split header" EXPECT="X64.lean:3: statement module forbids \`imp
 
 # 4. A statement import of a module that is not a statement module: `Native/Statement.lean`
 make_tree "$TMP/trans"
-cat > "$TMP/trans/lean_sig_asm/Native/Statement.lean" <<'EOF'
+cat > "$TMP/trans/Proofs/lean_sig_asm/Native/Statement.lean" <<'EOF'
 module
 public import Elf.X64.Sym.Run
 EOF
@@ -148,7 +358,7 @@ NAME="inline theorem" EXPECT="X64.lean:2: statement module forbids \`theorem\` i
 make_tree "$TMP/charlit_axiom"
 stmt_x64 "$TMP/charlit_axiom" <<'EOF'
 module
-public import Statement.LeanSphincs
+public import Spec.LeanSphincs
 def cq := ('"', "/- ")
 axiom bad : False
 -- -/
@@ -159,7 +369,7 @@ NAME="char literal before axiom" EXPECT="X64.lean:4: statement module forbids \`
 make_tree "$TMP/charlit_theorem"
 stmt_x64 "$TMP/charlit_theorem" <<'EOF'
 module
-public import Statement.LeanSphincs
+public import Spec.LeanSphincs
 def cq := ('"', "/- ")
 theorem t : True := trivial
 -- -/
@@ -178,7 +388,7 @@ NAME="raw string before theorem" EXPECT="X64.lean:3: statement module forbids \`
   expect_reject statement-scan.py "$TMP/raw_string"
 
 make_tree "$TMP/root_statement_lean"
-cat > "$TMP/root_statement_lean/lean_sig_asm/SphincsAsm/Statement.lean" <<'EOF'
+cat > "$TMP/root_statement_lean/Proofs/lean_sig_asm/SphincsAsm/Statement.lean" <<'EOF'
 module
 public import Elf.X64.Sym.Run
 axiom bad : False
@@ -189,8 +399,8 @@ NAME="<Root>/Statement.lean body" EXPECT="SphincsAsm/Statement.lean:3: statement
   expect_reject statement-scan.py "$TMP/root_statement_lean"
 
 make_tree "$TMP/nested_statement"
-mkdir -p "$TMP/nested_statement/lean_sig_asm/SphincsAsm/X64/Statement"
-cat > "$TMP/nested_statement/lean_sig_asm/SphincsAsm/X64/Statement/Main.lean" <<'EOF'
+mkdir -p "$TMP/nested_statement/Proofs/lean_sig_asm/SphincsAsm/X64/Statement"
+cat > "$TMP/nested_statement/Proofs/lean_sig_asm/SphincsAsm/X64/Statement/Main.lean" <<'EOF'
 module
 public import Elf.X64.Sym.Run
 axiom bad : False
@@ -203,30 +413,39 @@ NAME="nested Statement/ directory body" \
   expect_reject statement-scan.py "$TMP/nested_statement"
 
 make_tree "$TMP/via_allowed"
-cat > "$TMP/via_allowed/lean_sig_asm/Native/Bytes.lean" <<'EOF'
+mkdir -p "$TMP/via_allowed/Bridge/Native/Sphincs"
+cat > "$TMP/via_allowed/Bridge/Native/Sphincs/Layout.lean" <<'EOF'
 module
 public import Elf.X64.Sym.Run
 EOF
 stmt_x64 "$TMP/via_allowed" <<'EOF'
 module
+public import Bridge.Native.Sphincs.Layout
+EOF
+NAME="forbidden import through Bridge.Native.Sphincs.Layout" \
+  EXPECT="Layout.lean:2: statement module forbids \`import Elf.X64.Sym.Run\`" \
+  expect_reject statement-scan.py "$TMP/via_allowed"
+make_tree "$TMP/proof_module"
+printf 'module\n' > "$TMP/proof_module/Proofs/lean_sig_asm/Native/Bytes.lean"
+stmt_x64 "$TMP/proof_module" <<'EOF'
+module
 public import Native.Bytes
 EOF
-NAME="forbidden import through allowed Native.Bytes" \
-  EXPECT="Native/Bytes.lean:2: statement module forbids \`import Elf.X64.Sym.Run\` (transitively via Native.Bytes)" \
-  expect_reject statement-scan.py "$TMP/via_allowed"
+NAME="a proof project's module from a statement" EXPECT="X64.lean:2: statement module forbids \`import Native.Bytes\`" \
+  expect_reject statement-scan.py "$TMP/proof_module"
 
 make_tree "$TMP/quoted"
-mkdir -p "$TMP/quoted/lean_sig_asm/NativeRustcX64/Code"
-cat > "$TMP/quoted/lean_sig_asm/NativeRustcX64/Code/Evil.lean" <<'EOF'
+mkdir -p "$TMP/quoted/Bridge/NativeRustcX64/Code"
+cat > "$TMP/quoted/Bridge/NativeRustcX64/Code/Evil.lean" <<'EOF'
 module
 public import Elf.X64.Sym.Run
 EOF
 stmt_x64 "$TMP/quoted" <<'EOF'
 module
-public import NativeRustcX64.Code.«Evil»
+public import Bridge.NativeRustcX64.Code.«Evil»
 EOF
 NAME="module name in «»" \
-  EXPECT="X64.lean:2: statement module forbids \`import NativeRustcX64.Code.«Evil»\`, a name written with «»" \
+  EXPECT="X64.lean:2: statement module forbids \`import Bridge.NativeRustcX64.Code.«Evil»\`, a name written with «»" \
   expect_reject statement-scan.py "$TMP/quoted"
 
 # 7. escape-scan.py tests (in a temporary git repo)
@@ -366,64 +585,78 @@ EOF
 NAME="benign notation, identifier and string" expect_accept escape-scan.py "$TMP/esc/benign.lean"
 
 # `ALLOWED` matches the path from the repository root, not its end.
-mkdir -p "$TMP/esc/formal/elf/Elf/X64/Sym" "$TMP/esc/vendor/formal/elf/Elf/X64/Sym"
-printf 'def f := Parser.runParserCategory\n' | tee "$TMP/esc/formal/elf/Elf/X64/Sym/Tactic.lean" \
-  > "$TMP/esc/vendor/formal/elf/Elf/X64/Sym/Tactic.lean"
-NAME="allowed use at its exact path" expect_accept escape-scan.py "$TMP/esc/formal/elf/Elf/X64/Sym/Tactic.lean"
+mkdir -p "$TMP/esc/formal/Proofs/elf/Elf/X64/Sym" "$TMP/esc/vendor/formal/Proofs/elf/Elf/X64/Sym"
+printf 'def f := Parser.runParserCategory\n' | tee "$TMP/esc/formal/Proofs/elf/Elf/X64/Sym/Tactic.lean" \
+  > "$TMP/esc/vendor/formal/Proofs/elf/Elf/X64/Sym/Tactic.lean"
+NAME="allowed use at its exact path" expect_accept escape-scan.py "$TMP/esc/formal/Proofs/elf/Elf/X64/Sym/Tactic.lean"
 NAME="allowed use at another path with the same end" EXPECT="Tactic.lean:1: def f := Parser.runParserCategory" \
-  expect_reject escape-scan.py "$TMP/esc/vendor/formal/elf/Elf/X64/Sym/Tactic.lean"
+  expect_reject escape-scan.py "$TMP/esc/vendor/formal/Proofs/elf/Elf/X64/Sym/Tactic.lean"
 
-# 8. CODEOWNERS coverage tests (positive, missing transitive dep, ownerless last-match override,
-#    owner that is not an `@` handle)
+# 8. CODEOWNERS coverage tests (positive, a missing `Bridge` file, Lean or not, a missing root witness,
+#    ownerless last-match override, owner that is not an `@` handle)
 mkdir -p "$TMP/co_repo/formal" "$TMP/co_repo/.github"
 make_tree "$TMP/co_repo/formal"
-mkdir -p "$TMP/co_repo/formal/lean_sig_asm/Native/Sphincs"
-cat > "$TMP/co_repo/formal/lean_sig_asm/Native/Sphincs/Layout.lean" <<'EOF'
+mkdir -p "$TMP/co_repo/formal/Bridge/Native/Sphincs" "$TMP/co_repo/formal/Bridge/rustc"
+cat > "$TMP/co_repo/formal/Bridge/Native/Sphincs/Layout.lean" <<'EOF'
 module
 def pkSize : Nat := 32
 EOF
-echo "module" > "$TMP/co_repo/formal/elf/Elf/ReadRegions.lean"
+echo "module" > "$TMP/co_repo/formal/Bridge/Elf/ReadRegions.lean"
+echo "0000  signatures-x86_64.s" > "$TMP/co_repo/formal/Bridge/rustc/SHA256SUMS"
 stmt_x64 "$TMP/co_repo/formal" <<'EOF'
 module
-public import Statement.LeanSphincs
-public import Native.Sphincs.Layout
-public import Elf.ReadRegions
+public import Spec.LeanSphincs
+public import Bridge.Native.Sphincs.Layout
+public import Bridge.Elf.ReadRegions
 def Foo : Prop := True
 EOF
-cat > "$TMP/co_repo/formal/lean_sig_asm/SphincsAsm/X64.lean" <<'EOF'
+cat > "$TMP/co_repo/formal/Proofs/lean_sig_asm/SphincsAsm/X64.lean" <<'EOF'
 module
-public import SphincsAsm.Statement.X64
+public import Bridge.SphincsAsm.Statement.X64
 EOF
-# Only the files of `formal/elf` and `formal/lean_sig_asm` need owners: the statement's
-# `Statement.LeanSphincs`, in the closure, and the CODEOWNERS file itself have none here.
+# Only the files of `formal/Bridge` and the root witnesses of its statements need owners: the statement's
+# `Spec.LeanSphincs`, the proofs' `Elf.X64.Sym.Run` and the CODEOWNERS file itself have none here.
 cat > "$TMP/co_repo/.github/CODEOWNERS" <<'EOF'
-/formal/lean_sig_asm/SphincsAsm/ @owner
-/formal/lean_sig_asm/Native/Sphincs/Layout.lean @owner
-/formal/elf/Elf/ReadRegions.lean @owner
+/formal/Bridge/lakefile.toml @owner
+/formal/Bridge/SphincsAsm/ @owner
+/formal/Bridge/Native/Sphincs/Layout.lean @owner
+/formal/Bridge/Elf/ReadRegions.lean @owner
+/formal/Bridge/rustc/ @owner
+/formal/Proofs/lean_sig_asm/SphincsAsm/ @owner
 EOF
-NAME="--codeowners: the assembly projects' closure covered, nothing else owned" \
+NAME="--codeowners: Bridge and the root witnesses covered, nothing else owned" \
   expect_accept statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/formal"
 
 grep -v 'Layout.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing"
-NAME="--codeowners: missing transitive Layout.lean" \
-  EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has no CODEOWNERS rule with owners" \
+NAME="--codeowners: missing Bridge's Layout.lean" \
+  EXPECT="statement/guard file \`formal/Bridge/Native/Sphincs/Layout.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing" "$TMP/co_repo/formal"
 
 grep -v 'ReadRegions.lean' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing-elf"
-NAME="--codeowners: missing formal/elf file in the closure" \
-  EXPECT="statement/guard file \`formal/elf/Elf/ReadRegions.lean\` has no CODEOWNERS rule with owners" \
+NAME="--codeowners: missing Bridge's ELF file" \
+  EXPECT="statement/guard file \`formal/Bridge/Elf/ReadRegions.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-elf" "$TMP/co_repo/formal"
 
+grep -v 'rustc' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing-sums"
+NAME="--codeowners: missing the pinned assembly hashes" \
+  EXPECT="statement/guard file \`formal/Bridge/rustc/SHA256SUMS\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-sums" "$TMP/co_repo/formal"
+
+grep -v 'Proofs' "$TMP/co_repo/.github/CODEOWNERS" > "$TMP/co_repo/.github/CODEOWNERS.missing-witness"
+NAME="--codeowners: missing a root witness" \
+  EXPECT="statement/guard file \`formal/Proofs/lean_sig_asm/SphincsAsm/X64.lean\` has no CODEOWNERS rule with owners" \
+  expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-witness" "$TMP/co_repo/formal"
+
 cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.cleared"
-echo "/formal/lean_sig_asm/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"
+echo "/formal/Bridge/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"
 NAME="--codeowners: ownerless last-match-wins override" \
-  EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has no CODEOWNERS rule with owners" \
+  EXPECT="statement/guard file \`formal/Bridge/Native/Sphincs/Layout.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.cleared" "$TMP/co_repo/formal"
 
 cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.handle"
-echo "/formal/lean_sig_asm/Native/Sphincs/Layout.lean owner" >> "$TMP/co_repo/.github/CODEOWNERS.handle"
+echo "/formal/Bridge/Native/Sphincs/Layout.lean owner" >> "$TMP/co_repo/.github/CODEOWNERS.handle"
 NAME="--codeowners: owner without @" \
-  EXPECT="statement/guard file \`formal/lean_sig_asm/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
+  EXPECT="statement/guard file \`formal/Bridge/Native/Sphincs/Layout.lean\` has owners that are not \`@\` handles: owner" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.handle" "$TMP/co_repo/formal"
 
 echo "ALL SCANNER TESTS PASSED"

@@ -1,6 +1,6 @@
 //! A self-contained verifier for leanVM execution proofs: single threaded, std only, plain integer arithmetic.
 //!
-//! Kept close enough to the Lean transcription (`formal/Statement/Verifier/`, a file per file of this crate, its constants in `formal/Statement/LeanVmVerifier.lean`) to read side by side: the same functions, in the same order, with the same constants.
+//! Kept close enough to the Lean transcription (`formal/Spec/Verifier/`, a file per file of this crate, its constants in `formal/Spec/Verifier/Parameters.lean`) to read side by side: the same functions, in the same order, with the same constants.
 //!
 //! What the transcription has no counterpart for sits in modules of its own: the prepared [`Bytecode`] and what the statement of an aggregate adds, [`da`].
 //!
@@ -34,7 +34,7 @@ pub use whir::{
     RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, whir_queries,
 };
 
-// What the provers and the aggregation's guest constants and witness read of the protocol.
+// What the prover and the aggregation's guest constants and witness read of the protocol.
 pub use bus::{N_TREES as N_BUS_TREES, n_xi_powers, xi_form_base, xi_offsets};
 pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};

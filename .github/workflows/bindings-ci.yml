@@ -14,26 +14,24 @@ on:
       - Cargo.lock
       - crates/**/Cargo.toml
       - .cargo/config.toml
+      - .gitignore
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/lean_sig_asm/rustc/**
-      - formal/elf/lakefile.toml
-      - formal/elf/lake-manifest.json
-      - formal/elf/lean-toolchain
-      - formal/elf/Elf/**
-      - formal/elf/RustcIngest/**
-      - formal/lean_sig_asm/lakefile.toml
-      - formal/lean_sig_asm/lake-manifest.json
-      - formal/lean_sig_asm/lean-toolchain
-      - formal/lean_sig_asm/SphincsAsm/Statement/**
-      - formal/lean_sig_asm/Native/**
-      - formal/lean_sig_asm/NativeRustc*/Code/**
-      - formal/lean_sig_asm/NativeRustc*/Rodata/**
-      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
-      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
-      - formal/lean_sig_asm/run/assert-proved-entry.sh
-      - formal/lean_sig_asm/run/capture_live_snapshot.py
-      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Bridge/**
+      - formal/Proofs/elf/lakefile.toml
+      - formal/Proofs/elf/lake-manifest.json
+      - formal/Proofs/elf/lean-toolchain
+      - formal/Proofs/elf/Elf/**
+      - formal/Proofs/elf/RustcIngest/**
+      - formal/Proofs/lean_sig_asm/lakefile.toml
+      - formal/Proofs/lean_sig_asm/lake-manifest.json
+      - formal/Proofs/lean_sig_asm/lean-toolchain
+      - formal/Proofs/lean_sig_asm/Native/**
+      - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
+      - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/Proofs/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
@@ -44,26 +42,24 @@ on:
       - Cargo.lock
       - crates/**/Cargo.toml
       - .cargo/config.toml
+      - .gitignore
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/lean_sig_asm/rustc/**
-      - formal/elf/lakefile.toml
-      - formal/elf/lake-manifest.json
-      - formal/elf/lean-toolchain
-      - formal/elf/Elf/**
-      - formal/elf/RustcIngest/**
-      - formal/lean_sig_asm/lakefile.toml
-      - formal/lean_sig_asm/lake-manifest.json
-      - formal/lean_sig_asm/lean-toolchain
-      - formal/lean_sig_asm/SphincsAsm/Statement/**
-      - formal/lean_sig_asm/Native/**
-      - formal/lean_sig_asm/NativeRustc*/Code/**
-      - formal/lean_sig_asm/NativeRustc*/Rodata/**
-      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
-      - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
-      - formal/lean_sig_asm/run/assert-proved-entry.sh
-      - formal/lean_sig_asm/run/capture_live_snapshot.py
-      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Bridge/**
+      - formal/Proofs/elf/lakefile.toml
+      - formal/Proofs/elf/lake-manifest.json
+      - formal/Proofs/elf/lean-toolchain
+      - formal/Proofs/elf/Elf/**
+      - formal/Proofs/elf/RustcIngest/**
+      - formal/Proofs/lean_sig_asm/lakefile.toml
+      - formal/Proofs/lean_sig_asm/lake-manifest.json
+      - formal/Proofs/lean_sig_asm/lean-toolchain
+      - formal/Proofs/lean_sig_asm/Native/**
+      - formal/Proofs/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/Proofs/lean_sig_asm/ingest/**
+      - formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/Proofs/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/Proofs/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
@@ -75,17 +71,18 @@ on:
 permissions:
   contents: read
 
-# Each Linux job that links a library or a program holding the proved leanSPHINCS code checks it
-# with the linked-ELF checker of its architecture (strict: no relaxed form is accepted), in the
-# wrapper mode of the binary: the native library holds both wrappers, the Python and Node.js
-# extensions only `sphincs_verify_bool`, and the Go, Nim and Zig programs only
-# `sphincs_verify_checked`. A job that runs the binary also runs it under assert-proved-entry.sh,
-# which fails unless the run enters the proved code. Both read the checkers from CHECKERS, built
-# for the runner's architecture: `check-linked-elf-bins` on x86-64 (elf-verifier) and
-# `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
+# Each Linux job that links a library or a program holding the proved leanSPHINCS and leanXMSS code
+# checks it with the two linked-ELF checkers of its architecture (`check-linked-elf-*` and
+# `check-linked-elf-xmss-*`; strict: no relaxed form is accepted), in the wrapper mode of the
+# binary: the native library holds both wrappers of each scheme, the Python and Node.js extensions
+# only `sphincs_verify_bool` and `xmss_verify_bool`, and the Go, Nim and Zig programs only
+# `sphincs_verify_checked` and `xmss_verify_checked`. A job that runs the binary also runs it under
+# assert-proved-entry.sh, which fails unless the run enters the proved code. Both read the checkers
+# from CHECKERS, built for the runner's architecture: `check-linked-elf-bins` on x86-64
+# (elf-verifier) and `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
 env:
-  CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
-  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
+  CHECKERS: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/.lake/build/bin
+  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/Proofs/lean_sig_asm/run/assert-proved-entry.sh
 
 # A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
 # replaces another push's run; cancel one by hand to save runners.
@@ -108,7 +105,7 @@ jobs:
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
-          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/fast formal/Proofs/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
@@ -118,27 +115,31 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/elf/.lake
-            formal/lean_sig_asm/.lake
-            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
+            formal/Proofs/elf/.lake
+            formal/Proofs/lean_sig_asm/.lake
+            !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Spec/.lake/build
+            formal/Proofs/fast/.lake/build
+            formal/Bridge/.lake
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: formal/lean_sig_asm
+          lake-package-directory: formal/Proofs/lean_sig_asm
           use-github-cache: false
           build: false
       - name: Build pure Lean linked-ELF verifiers
         run: |
-          (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
-          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+          (cd formal/Proofs/elf && lake build Bridge.Elf.Binary.Elf64 Bridge.Elf.Binary.DecodeX64 Bridge.Elf.Binary.DecodeArm Bridge.Elf.X64.BinaryBridge Bridge.Elf.Arm.BinaryBridge)
+          (cd formal/Proofs/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
           path: |
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
-            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-x64
+            formal/Proofs/lean_sig_asm/.lake/build/bin/check-linked-elf-xmss-arm
           if-no-files-found: error
 
   # A pull request runs the Linux x86-64 platform of each binding; main runs every platform but macOS (each matrix's
@@ -202,6 +203,7 @@ jobs:
           cargo build --release -p lean-pq-native
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" target/release/liblean_pq_native.so
         working-directory: bindings
 
       # Signs and verifies through the library's C ABI, which calls sphincs_verify_checked.
@@ -213,15 +215,22 @@ jobs:
           class Buffer(ctypes.Structure):
               _fields_ = [("data", ctypes.POINTER(ctypes.c_uint8)), ("len", ctypes.c_size_t)]
           key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
-          message = bytes([0x42]) * 36
+          message = bytes([0x42]) * 40
           assert lib.lpq_sphincs_secret_key_from_seed(bytes(32), 32, ctypes.byref(key)) == 0
           assert lib.lpq_sphincs_secret_key_public_key(key, ctypes.byref(public_key)) == 0
-          assert lib.lpq_sphincs_secret_key_sign(key, message, 36, ctypes.byref(signature)) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 36, signature.data, signature.len) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(36), 36, signature.data, signature.len) == 1
+          assert lib.lpq_sphincs_secret_key_sign(key, message, 40, ctypes.byref(signature)) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 40, signature.data, signature.len) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(40), 40, signature.data, signature.len) == 1
+          key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
+          assert lib.lpq_xmss_secret_key_from_seed_pruned(bytes(32), 32, 0, 1, ctypes.byref(key)) == 0
+          assert lib.lpq_xmss_secret_key_public_key(key, ctypes.byref(public_key)) == 0
+          assert lib.lpq_xmss_secret_key_sign(key, message, 40, 0, ctypes.byref(signature)) == 0
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, message, 40, signature.data, signature.len) == 0
+          assert lib.lpq_xmss_verify(public_key.data, public_key.len, bytes(40), 40, signature.data, signature.len) == 1
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -281,7 +290,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy, llvm-tools
+          components: llvm-tools
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -309,7 +318,9 @@ jobs:
           so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
-          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))'
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers bool "$so"
+          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(40); l.sphincs_verify(k.public_key, m, k.sign(m))'
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.XmssSecretKey.from_seed_pruned(bytes(32), 0, 7); m = bytes(40); l.xmss_verify(k.public_key, m, k.sign(m, 0))'
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -363,6 +374,7 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" bindings/target/release/liblean_pq_native.so
 
   # The release's Windows build: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships,
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
@@ -441,6 +453,7 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-xmss-x64" bindings/target/release/liblean_pq_native.so
 
   # The tests against the host (MSVC) build, then a fresh consumer loading the release's Windows
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
@@ -519,12 +532,20 @@ jobs:
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
+          "$CHECKERS/check-linked-elf-xmss-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
           "$ASSERT_PROVED_ENTRY" --wrappers bool lean_pq_node.linux-x64-gnu.node -- node -e '
             const lpq = require("./index.js")
             ;(async () => {
               const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-              const message = Buffer.alloc(36)
+              const message = Buffer.alloc(40)
               lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
+            })().catch((error) => { console.error(error); process.exit(1) })'
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers bool lean_pq_node.linux-x64-gnu.node -- node -e '
+            const lpq = require("./index.js")
+            ;(async () => {
+              const key = await lpq.xmssSecretKeyFromSeedPruned(Buffer.alloc(32), 0, 7)
+              const message = Buffer.alloc(40)
+              lpq.xmssVerify(key.publicKey, message, await key.sign(message, 0))
             })().catch((error) => { console.error(error); process.exit(1) })'
         working-directory: bindings/node
 
@@ -697,37 +718,32 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      # Checks and runs the ReleaseSafe test binary, the mode consumer-smoke.sh builds in. On x86_64
-      # the Debug one links with Zig's own linker, whose GOT has no PT_GNU_RELRO, so the checker
-      # rejects it.
-      - name: Check the ReleaseSafe test binary holds and enters the proved code
+      - name: Package and consume the Zig release tarball
+        run: |
+          sh bindings/zig/scripts/package.sh 0.0.0 native "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+          LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+
+      # Checks and runs the consumer and the ReleaseSafe test binary, the mode consumer-smoke.sh
+      # builds in. On x86_64 the Debug one links with Zig's own linker, whose GOT has no
+      # PT_GNU_RELRO, so the checker rejects it.
+      - name: Check the ReleaseSafe test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
           cache="$RUNNER_TEMP/zig-release-test"
           zig build test -Doptimize=ReleaseSafe --cache-dir "$cache" -Dnative-dir="$GITHUB_WORKSPACE/native/$BUNDLE_DIR"
           find "$cache/o" -type f -name test -perm -u+x > "$RUNNER_TEMP/zig-tests"
           test "$(wc -l < "$RUNNER_TEMP/zig-tests")" -eq 1
-          test_binary=$(cat "$RUNNER_TEMP/zig-tests")
           chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$test_binary"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
+          for binary in "$(cat "$RUNNER_TEMP/zig-tests")" "$RUNNER_TEMP/zig-consumer"; do
+            "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$binary"
+            "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$binary"
+            "$ASSERT_PROVED_ENTRY" --wrappers checked "$binary" -- "$binary"
+            "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$binary" -- "$binary"
+          done
         env:
           BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
           CHECKER: ${{ matrix.platform.checker }}
         working-directory: bindings/zig
-
-      - name: Package and consume the Zig release tarball
-        run: |
-          sh bindings/zig/scripts/package.sh 0.0.0 native "$RUNNER_TEMP/lean-pq-zig.tar.gz"
-          LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
-
-      - name: Check the consumer holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-        env:
-          CHECKER: ${{ matrix.platform.checker }}
 
   nim:
     name: Nim / ${{ matrix.platform.name }}
@@ -757,14 +773,22 @@ jobs:
           - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     env:
-      NIM_VERSION: "2.2.12"
+      NIM_VERSION: "2.4.4"
     steps:
       - uses: actions/checkout@v4
+
+      # lean_pq/abi.nim links native/<version>/<target>/liblean_pq_native.a.
+      - name: Read the package's version
+        id: version
+        run: |
+          version=$(sed -n 's/^  leanPqVersion = "\([^"]*\)".*/\1/p' bindings/nim/lean_pq/abi.nim)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/download-artifact@v4
         with:
           name: native-${{ matrix.platform.bundle_dir }}
-          path: bindings/nim/native
+          path: bindings/nim/native/${{ steps.version.outputs.version }}
 
       # llvm-tools strips the release archive.
       - uses: dtolnay/rust-toolchain@stable
@@ -777,7 +801,7 @@ jobs:
         if: runner.os == 'Linux' && runner.arch == 'ARM64'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/nim.tar.xz" "https://nim-lang.org/download/nim-$NIM_VERSION-linux_arm64.tar.xz"
-          echo "3dc04191af72a8310cf1c8ffb6f772cc3716fc5f264bc7c453ab4aecb4085221  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
+          echo "b951de829180147c75f53cc253b0e10129a538d986de26d11096412612df879b  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/nim.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/nim-$NIM_VERSION/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
@@ -789,9 +813,10 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Builds and runs the tests under --mm:refc and --mm:orc, with the warning and hint checks in
-      # tests/config.nims.
+      # tests/config.nims. The URL fails, so the build links the staged archive or fails, and never
+      # downloads a release's.
       - name: Test Nim bindings
-        run: nimble test -y
+        run: nimble test -y -d:leanPqNativeUrl=file:///nonexistent/staged-archive-missing
         working-directory: bindings/nim
 
       - if: runner.os == 'Linux'
@@ -804,32 +829,29 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
-      - name: Check the test binary holds and enters the proved code
-        if: runner.os == 'Linux'
-        run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked nimcache/test_lean_pq
-          "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
-        env:
-          CHECKER: ${{ matrix.platform.checker }}
-        working-directory: bindings/nim
-
       - name: Package and consume the Nimble package
         run: |
-          sh bindings/nim/scripts/stage-release.sh bindings/nim/native "$RUNNER_TEMP/nim-package"
+          sh bindings/nim/scripts/stage-release.sh "bindings/nim/native/$VERSION" "$RUNNER_TEMP/nim-package"
           # The consumer must build without Rust. Drop every PATH directory holding cargo, rustc or
           # rustup: ~/.cargo/bin, and on macOS Homebrew's rustup.
           no_rust_path=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r dir; do
             [ -x "$dir/cargo" ] || [ -x "$dir/rustc" ] || [ -x "$dir/rustup" ] || printf '%s\n' "$dir"
           done | paste -sd: -)
           PATH=$no_rust_path LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer" sh bindings/nim/scripts/consumer-smoke.sh "$RUNNER_TEMP/nim-package" 0.0.0
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
 
-      - name: Check the consumer holds and enters the proved code
+      # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
+      - name: Check the test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
-          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          for binary in bindings/nim/nimcache/test_lean_pq "$RUNNER_TEMP/nim-consumer"; do
+            "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$binary"
+            "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$binary"
+            "$ASSERT_PROVED_ENTRY" --wrappers checked "$binary" -- "$binary"
+            "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$binary" -- "$binary"
+          done
         env:
           CHECKER: ${{ matrix.platform.checker }}
 
@@ -917,6 +939,12 @@ jobs:
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
 
+      # The README example, built against this tree and linked with -Wl,--no-relax as the README tells users to.
+      # `bindings-release.yml` builds it again against the assembled module, with no Rust toolchain.
+      - name: Build and run the README example
+        if: runner.os == 'Linux'
+        run: CGO_LDFLAGS=-Wl,--no-relax LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/go-consumer" sh bindings/go/scripts/consumer-smoke.sh --replace bindings/go
+
       - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
@@ -927,33 +955,19 @@ jobs:
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      - name: Check the test binary holds and enters the proved code
+      - name: Check the test binary and the consumer hold and enter the proved code
         if: runner.os == 'Linux'
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$TEST_BINARY"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$TEST_BINARY"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Xmss
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
-
-  nightly-failure:
-    needs: [ elf-verifier, elf-verifier-aarch64, rust, test, java, java-windows, dotnet, dotnet-windows, node, native,
-             zig, nim, go ]
-    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: Report the failure
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly CI failed: $GITHUB_WORKFLOW"
-          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-            --jq "map(select(.title == \"$title\"))[0].number // empty")
-          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
-          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi

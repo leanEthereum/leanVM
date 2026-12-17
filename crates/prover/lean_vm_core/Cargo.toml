@@ -1,0 +1,23 @@
+[package]
+name = "lean_vm_core"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+isa.workspace = true
+parallel.workspace = true
+primitives.workspace = true
+pcs.workspace = true
+fiat_shamir_prover.workspace = true
+keccak_gkr.workspace = true
+verifier.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+primitives = { workspace = true, features = ["test-util"] }
+rand.workspace = true
+zkdsl_compiler.workspace = true

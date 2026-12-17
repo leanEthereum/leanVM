@@ -61,7 +61,7 @@ license = "MIT"
 srcDir = "src"
 bin = @["consumer"]
 
-requires "nim >= 2.2.12"
+requires "nim >= 2.4.4"
 requires "$requirement"
 EOF
 
@@ -71,7 +71,7 @@ test -s src/consumer.nim
 
 nimble --nimbleDir:"$project/nimbledir" -y build -d:release --mm:refc --threads:on -d:leanPqNativeUrl="$native_url"
 # The archive the first build downloaded into the installed package.
-ls -l "$project"/nimbledir/pkgs2/lean_pq-*/native/*/liblean_pq_native.a
+ls -l "$project"/nimbledir/pkgs2/lean_pq-*/native/*/*/liblean_pq_native.a
 if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then
     if [ -f consumer.exe ]; then cp consumer.exe "$LEAN_PQ_CONSUMER_OUT"; else cp consumer "$LEAN_PQ_CONSUMER_OUT"; fi
 fi

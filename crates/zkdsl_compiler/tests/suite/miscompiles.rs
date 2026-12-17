@@ -4,7 +4,8 @@
 use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F192, g_pow};
-use zkdsl_compiler::parse;
+use std::collections::BTreeMap;
+use zkdsl_compiler::{parse, parse_with_replacements};
 
 #[test]
 fn ambiguous_programs_are_rejected_when_parsed() {
@@ -183,6 +184,14 @@ fn programs_compile_as_written() {
 #[should_panic(expected = "`return` in `main` is allowed only as its last statement")]
 fn nested_return_in_main_is_rejected() {
     let src = "def main():\n    x = 1\n    if x == 1:\n        return\n    assert x == 2\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
+/// Nothing wrote a parameter of `main`, which has no caller, so the prover chose `x` and the assertion held.
+#[test]
+#[should_panic(expected = "`main` takes no parameters")]
+fn parameter_of_main_is_rejected() {
+    let src = "def main(x):\n    assert x == 5\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
 }
 
@@ -390,4 +399,25 @@ fn string_syntax_python_reads_otherwise_is_rejected() {
         "{main}    print(\"x # it's\", x)  # a \"quote\", a 'quote', a \\ and \"\"\"\n    return\n"
     ))
     .unwrap();
+}
+
+/// An empty element of a constant array was skipped, so `A = [1, , 3]` held two elements and `assert A[1] == 3` ran.
+/// Python reads the list as a syntax error. An empty placeholder value before the last element was dropped the same
+/// way.
+#[test]
+fn empty_constant_array_element_is_rejected() {
+    let main = "\n\ndef main():\n    return\n";
+    for list in ["[1, , 3]", "[, 1]", "[1, 3,,]", "[,]"] {
+        let err = parse(&format!("A = {list}{main}")).expect_err(list);
+        assert!(err.contains("empty element"), "{err}, for {list}");
+    }
+    let empty = BTreeMap::from([("Z1_PLACEHOLDER".to_string(), String::new())]);
+    let filled = parse_with_replacements(&format!("Z = [1, Z1_PLACEHOLDER, 3]{main}"), &empty);
+    let err = filled.expect_err("accepted an empty placeholder element");
+    assert!(err.contains("empty element"), "{err}");
+    // An empty list and one trailing comma are as Python reads them.
+    for (list, len) in [("[]", 0), ("[ ]", 0), ("[1, 3,]", 2)] {
+        let ast = parse(&format!("A = {list}{main}")).unwrap();
+        assert_eq!(ast.const_arrays[0].1.len(), len, "{list}");
+    }
 }
