@@ -10,7 +10,7 @@
 | [21-hash-quadratic](21-hash-quadratic.md) | Quadratic messages of the hash reduction |
 | [30-tables-openings](30-tables-openings.md) | Bus, counts, arithmetic, memory, openings, the order of replacement |
 | [31-unused-memory](31-unused-memory.md) | In progress: the unused-memory comparison and the leaf guessing estimate |
-| [32-order-bits](32-order-bits.md) | In progress: the ten-block comparison for the order bits |
+| [32-order-bits](32-order-bits.md) | The ten-block comparison for the order bits |
 | [33-realization](33-realization.md) | The joint realization of the quadratic responses (H-real) |
 | [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | In progress: endpoint ranks and the graph moment for the common placement |
 | [40-guest](40-guest.md) | The fixed wrapper program, its shape, completeness and child readout |
@@ -142,7 +142,7 @@ From [section 30](30-tables-openings.md), which found no blocking error and repr
 
 - **Unused memory.** The comparison for the unused sectors (charge `2^-140`, the largest of the section) is not written as one self-contained proof.
 - **Leaf guessing.** The estimate `2^74 q^-3` behind the `2^-240` bound for unopened first-tree leaves is not re-derived. The reduction to it is.
-- **Order bits.** The ten-block energy comparison needs a clean induction and a re-derived table of savings.
+- **Order bits.** Now proved in [section 32](32-order-bits.md) with no change to the placement: the energy factorizes over the ten blocks, a recursion over the seven heights gives distance below `2^-190` per passing tape against the `2^-170` charged, and three multiplier cells suffice where the notes used six. Not yet reviewed. It leaves one new gap: nothing yet shows that the `DEREF` target products, the swapped local words and the pointer products are masked by randomness independent of the order bits. Per pair the target product times the hash product is fixed, so an unmasked target product would reveal the hash products.
 - Placement facts and rank witnesses that rest on scripts, and the exact data handed to section 20 at the fourth replacement step.
 
 From [section 40](40-guest.md), which found no soundness hole in the child check and no excluded child among supported statements:
