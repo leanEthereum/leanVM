@@ -254,6 +254,44 @@ bridge_manifest bridge_clean "$(entry spec ../Spec), $KRAKEN_GIT, ${KRAKEN_GIT//
 sed -i.bak 's/"name": "batteries", "manifestFile": "lake-manifest.json", "inputRev": "6930e39c710ac5e5307612e985f97520858023ab", "inherited": false/"name": "batteries", "manifestFile": "lake-manifest.json", "inputRev": "6930e39c710ac5e5307612e985f97520858023ab", "inherited": true/' \
   "$work/bridge_clean/Bridge/lake-manifest.json"
 expect_status 0 bridge_clean
+# A git requirement is fetched over https, and a package has one source and one `rev` in every project.
+bridge bridge_local_git "$SPEC_PIN
+[[require]]
+name = \"Kraken\"
+git = \"/tmp/kraken\"
+rev = \"6930e39c710ac5e5307612e985f97520858023ab\""
+expect_status 1 bridge_local_git
+grep -F "has \`git\` '/tmp/kraken', not an https:// URL" "$work/bridge_local_git.out"
+for url in file:///tmp/kraken http://example.com/kraken; do
+  name=git_${url%%:*}
+  bridge "$name" "$SPEC_PIN
+[[require]]
+name = \"Kraken\"
+git = \"$url\"
+rev = \"6930e39c710ac5e5307612e985f97520858023ab\""
+  expect_status 1 "$name"
+  grep -F "not an https:// URL" "$work/$name.out"
+done
+toml two_hosts ''
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev = "%s"\n' \
+  6930e39c710ac5e5307612e985f97520858023ab >> "$work/two_hosts/Bridge/lakefile.toml"
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.org/kraken"\nrev = "%s"\n' \
+  6930e39c710ac5e5307612e985f97520858023ab >> "$work/two_hosts/Proofs/elf/lakefile.toml"
+expect_status 1 two_hosts
+grep -F "it pins \`Kraken\` at ('https://example.org/kraken'" "$work/two_hosts.out"
+toml same_pin ''
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev = "%s"\n' \
+  6930e39c710ac5e5307612e985f97520858023ab >> "$work/same_pin/Bridge/lakefile.toml"
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken.git"\nrev = "%s"\n' \
+  6930e39c710ac5e5307612e985f97520858023ab >> "$work/same_pin/Proofs/elf/lakefile.toml"
+expect_status 0 same_pin
+toml two_pins ''
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev = "%s"\n' \
+  6930e39c710ac5e5307612e985f97520858023ab >> "$work/two_pins/Bridge/lakefile.toml"
+printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken.git"\nrev = "%s"\n' \
+  79410d1d1d62119c87abff9d7c295c7acc7c0f17 >> "$work/two_pins/Proofs/elf/lakefile.toml"
+expect_status 1 two_pins
+grep -F "it pins \`Kraken\` at ('https://example.com/kraken', '79410d1d1d62119c87abff9d7c295c7acc7c0f17')" "$work/two_pins.out"
 bridge bridge_none '# no requirement'
 expect_status 1 bridge_none
 grep -F "it does not require \`spec\`" "$work/bridge_none.out"

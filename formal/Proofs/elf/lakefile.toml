@@ -16,8 +16,8 @@ path = "../../Bridge"
 
 [[require]]
 name = "Kraken"
-git = "https://github.com/kevaundray/kraken"
-rev = "6930e39c710ac5e5307612e985f97520858023ab"
+git = "https://github.com/tcoratger/kraken"
+rev = "79410d1d1d62119c87abff9d7c295c7acc7c0f17"
 
 [[lean_lib]]
 name = "RustcIngest"

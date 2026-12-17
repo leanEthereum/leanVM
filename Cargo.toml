@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/field",
     "crates/verifier",
     "crates/allocator",
     "crates/bench_harness",
@@ -37,6 +38,7 @@ too_many_arguments = "allow"
 [workspace.dependencies]
 allocator = { path = "crates/allocator" }
 bench_harness = { path = "crates/bench_harness" }
+field = { path = "crates/field" }
 verifier = { path = "crates/verifier" }
 keccak256 = { path = "crates/keccak256" }
 fiat_shamir_prover = { path = "crates/prover/fiat_shamir_prover" }

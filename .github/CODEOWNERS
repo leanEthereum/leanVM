@@ -1,5 +1,5 @@
-# Owners of the machine-code proofs of the signature verifiers (`formal/Bridge`, `formal/Proofs/elf`,
-# `formal/Proofs/lean_sig_asm`) and their CI.
+# Owners of the machine-code proofs of the signature verifiers and the field (`formal/Bridge`, `formal/Proofs/elf`,
+# `formal/Proofs/lean_sig_asm`, `formal/Proofs/field_asm`) and their CI.
 # `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of `formal/Bridge`
 # and every root witness of its statements matches a rule with owners below.
 
@@ -16,6 +16,7 @@
 /formal/Proofs/lean_sig_asm/SphincsAsm/ @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/XmssAsm/ @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/Native/Keccak/ @codygunton @dhsorens
+/formal/Proofs/field_asm/FieldAsm/X64.lean @codygunton @dhsorens
 
 # The linked-ELF checkers, whose defaults are the release gate, the empirical checks and the ingestion's checks
 /formal/Proofs/lean_sig_asm/cli/ @codygunton @dhsorens
@@ -29,6 +30,9 @@
 /formal/Proofs/lean_sig_asm/lakefile.toml @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
 /formal/Proofs/lean_sig_asm/lean-toolchain @codygunton @dhsorens
+/formal/Proofs/field_asm/lakefile.toml @codygunton @dhsorens
+/formal/Proofs/field_asm/lake-manifest.json @codygunton @dhsorens
+/formal/Proofs/field_asm/lean-toolchain @codygunton @dhsorens
 
 # The wrappers' generator
 /formal/Proofs/elf/RustcIngest/ @codygunton @dhsorens

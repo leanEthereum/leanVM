@@ -30,8 +30,13 @@ use super::gf2_64::F64;
     all(target_arch = "x86_64", target_feature = "pclmulqdq")
 )))]
 use super::gf2_64::mul_wide;
+#[cfg(not(any(
+    all(target_arch = "aarch64", target_feature = "aes"),
+    all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3")
+)))]
+use super::gf2_64::reduce;
 #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-use super::gf2_64::{reduce, square_wide};
+use ::field::{E as FieldE, K as FieldK};
 
 /// An element `c0 + c1*y + c2*y^2`; bit `i` of each coefficient is its coefficient of `x^i`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -117,7 +122,7 @@ impl F192 {
         }
         #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
         {
-            self.mul_base_unreduced(k).reduce()
+            Self::from_e(self.to_e() * FieldK(k.0))
         }
     }
 
@@ -142,14 +147,7 @@ impl F192 {
         }
     }
 
-    /// Squaring, with 3 base-field squarings instead of 6 products.
-    ///
-    /// Cross terms vanish in characteristic 2:
-    ///
-    /// ```text
-    ///     (c0 + c1*y + c2*y^2)^2 = c0^2 + c1^2*y^2 + c2^2*y^4
-    ///                            = c0^2 + c2^2*y + (c1^2 + c2^2)*y^2     (y^4 = y^2 + y)
-    /// ```
+    /// `self * self`.
     #[inline]
     pub fn square(self) -> Self {
         #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
@@ -158,16 +156,22 @@ impl F192 {
         }
         #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
         {
-            // Square each coefficient as a 128-bit polynomial.
-            let [s0, s1, s2] = self.to_limbs().map(square_wide);
-            // Fold y^4 back onto y^2 and y, then reduce each coefficient once. The spreads come out of integer
-            // registers, so the reduction stays in them.
-            Self {
-                c0: reduce(s0),
-                c1: reduce(s2),
-                c2: reduce(s1 ^ s2),
-            }
+            Self::from_e(self.to_e().square())
         }
+    }
+
+    /// As crate `field`'s element, whose products these route to.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    #[inline(always)]
+    const fn to_e(self) -> FieldE {
+        FieldE::new(self.c0, self.c1, self.c2)
+    }
+
+    /// From crate `field`'s element.
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    #[inline(always)]
+    const fn from_e(e: FieldE) -> Self {
+        Self::new(e.c0, e.c1, e.c2)
     }
 
     /// The Frobenius `self^(2^64)`. Free: `K` is fixed elementwise, and
@@ -191,10 +195,17 @@ impl F192 {
     /// inverse and one base-field scaling. The Fermat ladder it replaces spent
     /// 190 squarings and 190 multiplies, an order of magnitude more.
     pub fn inv(self) -> Self {
-        let m = self.frobenius() * self.frobenius().frobenius();
-        let norm = self * m;
-        debug_assert!(norm.as_base().is_some(), "the norm of an F192 element must lie in K");
-        m.mul_base(F64(norm.c0).inv())
+        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+        {
+            let m = self.frobenius() * self.frobenius().frobenius();
+            let norm = self * m;
+            debug_assert!(norm.as_base().is_some(), "the norm of an F192 element must lie in K");
+            m.mul_base(F64(norm.c0).inv())
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+        {
+            Self::from_e(self.to_e().inv())
+        }
     }
 }
 
@@ -244,7 +255,7 @@ impl Mul for F192 {
         }
         #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
         {
-            self.mul_unreduced(rhs).reduce()
+            Self::from_e(self.to_e() * rhs.to_e())
         }
     }
 }
@@ -1165,10 +1176,6 @@ pub mod software {
         let e3 = clmul(a1 ^ a2, b1 ^ b2) ^ p1 ^ p2;
         F192Unreduced::from_wide([p0 ^ e3, e1 ^ e3 ^ p2, e2 ^ p2])
     }
-
-    pub fn mul(a: F192, b: F192) -> F192 {
-        mul_unreduced(a, b).reduce()
-    }
 }
 
 // Tests: every backend against the software reference, independent Python vectors, field axioms,
@@ -1233,7 +1240,7 @@ mod tests {
             let (a, b) = (F192::from_limbs(a), F192::from_limbs(b));
             assert_eq!(a * b, F192::from_limbs(c));
             assert_eq!(a.square(), F192::from_limbs(s));
-            assert_eq!(software::mul(a, b), F192::from_limbs(c));
+            assert_eq!(software::mul_unreduced(a, b).reduce(), F192::from_limbs(c));
         }
         assert_eq!(F192::Y * F192::Y * F192::Y, F192::Y + F192::ONE);
     }
@@ -1241,14 +1248,14 @@ mod tests {
     #[test]
     fn products_match_software() {
         for (a, b) in operand_pairs(2) {
-            let want = software::mul(a, b);
+            let want = software::mul_unreduced(a, b).reduce();
             // Dispatched product, its unreduced form, and squaring.
             assert_eq!(a * b, want);
             assert_eq!(a.mul_unreduced(b).reduce(), want);
-            assert_eq!(a.square(), software::mul(a, a));
+            assert_eq!(a.square(), software::mul_unreduced(a, a).reduce());
             // A mixed product is a full product by an element with no y part.
             let k = F64(b.c1);
-            let want = software::mul(a, F192::from(k));
+            let want = software::mul_unreduced(a, F192::from(k)).reduce();
             assert_eq!(a.mul_base(k), want);
             assert_eq!(a.mul_base_unreduced(k).reduce(), want);
         }
@@ -1261,7 +1268,7 @@ mod tests {
         for batch in pairs.as_chunks::<4>().0 {
             let a = batch.map(|(a, _)| a);
             let b = batch.map(|(_, b)| b);
-            let want: [F192; 4] = std::array::from_fn(|i| software::mul(a[i], b[i]));
+            let want: [F192; 4] = std::array::from_fn(|i| software::mul_unreduced(a[i], b[i]).reduce());
             assert_eq!(mul4(a, b), want);
             assert_eq!(mul_unreduced4(a, b).map(F192Unreduced::reduce), want);
             assert_eq!(mul2([a[0], a[1]], [b[0], b[1]]), [want[0], want[1]]);

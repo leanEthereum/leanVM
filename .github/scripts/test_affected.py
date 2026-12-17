@@ -8,7 +8,7 @@ import unittest
 import unittest.mock
 
 import affected
-from affected import ALL, LEAN, NONE, RUST, SCANS
+from affected import ALL, LEAN, NONE, RUST, RUST_READERS, SCANS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEPENDENTS = affected.dependents(ROOT)
@@ -31,6 +31,10 @@ class LeanTests(unittest.TestCase):
             "formal/Proofs/elf/Elf.lean": {"sig_asm"},
             "formal/Bridge/SphincsAsm/Statement/X64.lean": {"sig_asm"} | SCANS,
             "formal/Bridge/rustc/build.sh": {"sig_asm"},
+            "formal/Proofs/field_asm/FieldAsm/X64.lean": {"sig_asm"},
+            "crates/field/asm/x86_64/e_mul_avx.s": RUST_READERS | {"sig_asm"},
+            "crates/field/src/x86_64.rs": RUST_READERS | {"sig_asm"},
+            "crates/field/src/lib.rs": RUST_READERS,
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)

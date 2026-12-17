@@ -11,6 +11,7 @@ workspace = true
 keccak256.workspace = true
 parallel.workspace = true
 verifier.workspace = true
+field.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]

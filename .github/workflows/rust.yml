@@ -158,7 +158,7 @@ jobs:
         run: |
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 $CHIP --"
           cargo test --release --target x86_64-unknown-linux-gnu \
-            -p primitives -p pcs -p keccak_gkr -p lean_vm_core
+            -p field -p primitives -p pcs -p keccak_gkr -p lean_vm_core
 
   clippy:
     name: Clippy
