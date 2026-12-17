@@ -1,6 +1,6 @@
 {
-  "commit": "2af6d8f49",
-  "proof_kib": { "aggregation": 205, "recursion": 279 },
+  "commit": "f8e8dad18",
+  "proof_kib": { "aggregation": 251, "recursion": 358 },
   "machines": [
     {
       "name": "ASUS NUC 14 Pro",
@@ -10,8 +10,8 @@
       "memory": "32 GB DDR5-5600, 2 × 16 GB Crucial",
       "simd": "AVX2",
       "results": {
-        "aggregation": { "4": { "time": 1.173, "ram": 2.77 }, "8": { "time": 0.787, "ram": 2.82 } },
-        "recursion": { "4": { "time": 1.915, "ram": 4.04 }, "8": { "time": 1.320, "ram": 4.06 } }
+        "aggregation": { "4": { "time": 2.467, "ram": 5.06 }, "8": { "time": 1.588, "ram": 5.15 } },
+        "recursion": { "4": { "time": 2.798, "ram": 7.04 }, "8": { "time": 1.878, "ram": 7.07 } }
       }
     },
     {
@@ -22,8 +22,8 @@
       "memory": "48 GB LPDDR5X, unified",
       "simd": "NEON",
       "results": {
-        "aggregation": { "4": { "time": 1.075, "ram": 2.62 }, "8": { "time": 0.575, "ram": 2.66 } },
-        "recursion": { "4": { "time": 1.642, "ram": 3.69 }, "8": { "time": 0.900, "ram": 3.73 } }
+        "aggregation": { "4": { "time": 2.148, "ram": 4.70 }, "8": { "time": 1.121, "ram": 4.82 } },
+        "recursion": { "4": { "time": 2.356, "ram": 6.58 }, "8": { "time": 1.281, "ram": 6.61 } }
       }
     },
     {
@@ -34,8 +34,8 @@
       "memory": "64 GB DDR5-5200, 2 × 32 GB Samsung",
       "simd": "AVX-512",
       "results": {
-        "aggregation": { "4": { "time": 0.740, "ram": 2.78 }, "8": { "time": 0.499, "ram": 2.82 } },
-        "recursion": { "4": { "time": 1.279, "ram": 4.03 }, "8": { "time": 0.920, "ram": 4.06 } }
+        "aggregation": { "4": { "time": 1.508, "ram": 5.07 }, "8": { "time": 1.007, "ram": 5.14 } },
+        "recursion": { "4": { "time": 1.838, "ram": 7.04 }, "8": { "time": 1.335, "ram": 7.07 } }
       }
     },
     {
@@ -46,8 +46,8 @@
       "memory": "64 GB DDR5-5600, 2 × 32 GB Crucial",
       "simd": "AVX2",
       "results": {
-        "aggregation": { "4": { "time": 0.801, "ram": 2.78 }, "8": { "time": 0.479, "ram": 2.82 } },
-        "recursion": { "4": { "time": 1.334, "ram": 4.03 }, "8": { "time": 0.843, "ram": 4.06 } }
+        "aggregation": { "4": { "time": 1.585, "ram": 5.08 }, "8": { "time": 0.944, "ram": 5.13 } },
+        "recursion": { "4": { "time": 1.869, "ram": 7.05 }, "8": { "time": 1.186, "ram": 7.08 } }
       }
     }
   ]

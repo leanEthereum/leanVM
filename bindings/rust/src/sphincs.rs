@@ -1,37 +1,40 @@
 //! leanSPHINCS: a stateless hash-based signature.
 //!
-//! Normative source: the leanSPHINCS specification, `doc/lean_sphincs/`, which follows the
-//! layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
+//! Normative source: the leanSPHINCS specification, <https://github.com/ethereum/lean-sphincs>,
+//! which follows the layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
 //!
 //! ```text
-//!     hash         Keccak-256, truncated to n = 16 bytes
-//!     few-time     FORS: 24 trees of height 10 sign the message
-//!     one-time     WOTS+C: w = 2, v = 64 chains, digit sum T = 128
-//!     hypertree    three layers of WOTS+C trees, heights 8, 8 and 10 from the bottom,
+//!     hash         Keccak-256, truncated to n = 20 bytes
+//!     few-time     FORS: 17 trees of height 10 sign the message
+//!     one-time     WOTS+C: w = 16, v = 40 chains, digit sum T = 375
+//!     hypertree    three layers of WOTS+C trees, heights 5, 5 and 20 from the bottom,
 //!                  sign the FORS key up to the public key
-//!     lifetime     at most 2^30 messages per key
-//!     verify       515 Keccak permutations
+//!     kept         the first 2^10 leaves of the top tree, surrogates above them
+//!     limit        at most 130,687 messages per key
+//!     verify       920 Keccak permutations
 //! ```
 //!
 //! The message digest picks the FORS instance and its leaves, so no state is kept between
 //! signatures.
 //!
 //! - The secret key is one 32-byte seed, all of the key.
-//! - Key generation builds the top tree to get the public key.
-//! - Signing builds the FORS instance and the three trees on the way up.
+//! - Key generation builds the kept part of the top tree, its first `2^10` one-time keys, about
+//!   629 thousand Keccak permutations, to get the public key.
+//! - A key keeps that part. Signing searches a randomizer whose index lands in it, then builds
+//!   the FORS instance and the two lower trees.
 
 use std::fmt;
 
 use lean_sphincs::{
-    key_gen, sign as sphincs_sign, LeanSphincsPublicKey, LeanSphincsSignature,
+    LeanSphincsExpandedSecretKey, LeanSphincsPublicKey, LeanSphincsSignature,
     SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
-    SIG_SIZE,
+    SIGNATURE_LIMIT as UPSTREAM_SIGNATURE_LIMIT, SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
 
 /// Byte length of a seed, which derives `PK.seed`, `SK.prf` and every secret.
-pub const SEED_LEN: usize = 32;
+pub const SEED_LEN: usize = UPSTREAM_SECRET_KEY_LEN;
 
 /// Byte length of an encoded secret key, which is its seed.
 pub const SECRET_KEY_LEN: usize = SEED_LEN;
@@ -39,21 +42,22 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 /// Byte length of an encoded signature.
 ///
 /// ```text
-///     randomizer        16
-///     FORS openings   4224 = 24 trees * (secret 16 + 10 path nodes * 16)
-///     bottom layer    1156 = counter 4 + 64 chain values * 16 + 8 path nodes * 16
-///     middle layer    1156   same layout
-///     top layer       1188 = counter 4 + 64 chain values * 16 + 10 path nodes * 16
-///     total           7740
+///     randomizer        20
+///     FORS openings   3740 = 17 trees * (secret 20 + 10 path nodes * 20)
+///     bottom layer     904 = counter 4 + 40 chain values * 20 + 5 path nodes * 20
+///     middle layer     904   same layout
+///     top layer       1204 = counter 4 + 40 chain values * 20 + 20 path nodes * 20
+///     total           6772
 /// ```
-pub const SIGNATURE_LEN: usize = 7740;
+pub const SIGNATURE_LEN: usize = SIG_SIZE;
+
+/// The most messages a key may sign.
+pub const SIGNATURE_LIMIT: u64 = UPSTREAM_SIGNATURE_LIMIT;
 
 /// The seed a key is derived from.
 pub type Seed = [u8; SEED_LEN];
 
-// The sizes and types above are `lean_sphincs`'s.
-const _: () = assert!(SEED_LEN == UPSTREAM_SECRET_KEY_LEN);
-const _: () = assert!(SIGNATURE_LEN == SIG_SIZE);
+// The public key's size and the seed's type are `lean_sphincs`'s.
 const _: () = assert!(PUBLIC_KEY_LEN == PUB_KEY_SIZE);
 const _: fn(UpstreamSecretKey) -> Seed = |seed| seed;
 
@@ -67,11 +71,11 @@ pub struct PublicKey(pub(crate) LeanSphincsPublicKey);
 impl PublicKey {
     /// Decodes a public key.
     ///
-    /// Every 32-byte string is a well-formed key.
+    /// Every 40-byte string is a well-formed key.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 32 bytes long.
+    /// Fails when the input is not 40 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsPublicKey,
@@ -90,8 +94,8 @@ impl PublicKey {
     /// Checks a signature of a message under this key.
     ///
     /// On Linux `x86_64` and `aarch64` this runs the proved verifier, whose wrapper uses
-    /// `wrapperStackSize` bytes of stack below its entry (22320 on `x86_64`, 22208 on `aarch64`;
-    /// `formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
+    /// `wrapperStackSize` bytes of stack below its entry (20048 on `x86_64`, 19904 on `aarch64`;
+    /// `formal/Bridge/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a small custom stack
     /// also leaves headroom for its own frames and for the conversion frames of this method, which
     /// sit outside that budget.
     ///
@@ -111,12 +115,10 @@ impl PublicKey {
 
 /// A leanSPHINCS secret key.
 ///
-/// Its memory is not zeroized on drop.
+/// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
-    /// The seed, all of the key.
-    seed: Seed,
-    /// The public key, kept because rebuilding it builds the whole top tree.
-    public_key: LeanSphincsPublicKey,
+    /// The seed, all of the key, with the kept part of the top tree, which every signature reads.
+    key: LeanSphincsExpandedSecretKey,
 }
 
 impl SecretKey {
@@ -132,11 +134,12 @@ impl SecretKey {
 
     /// Derives a key from its seed, deterministically.
     ///
-    /// The seed is the whole secret.
+    /// The seed is the whole secret. This builds the kept part of the top tree, its first `2^10`
+    /// one-time keys, about 629 thousand Keccak permutations, on one thread.
     #[must_use]
     pub fn from_seed(seed: Seed) -> Self {
-        let public_key = key_gen(&seed);
-        Self { seed, public_key }
+        let key = LeanSphincsExpandedSecretKey::new(&seed);
+        Self { key }
     }
 
     /// Decodes a key from its 32-byte seed.
@@ -158,26 +161,29 @@ impl SecretKey {
     /// The bytes are secret key material.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SECRET_KEY_LEN] {
-        self.seed
+        *self.key.secret_key()
     }
 
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
-        PublicKey(self.public_key)
+        PublicKey(self.key.public_key())
     }
 
     /// Signs a message.
     ///
-    /// Signing is deterministic: the randomizer derives from the seed and the message.
+    /// Signing is deterministic: the randomizer derives from the seed and the message. A key
+    /// signs at most [`SIGNATURE_LIMIT`] messages. It reads the kept part of the top tree, which
+    /// the key holds.
     ///
     /// # Panics
     ///
-    /// Panics when every encoding counter of a layer misses a codeword, which happens with
-    /// probability below `2^-378193`.
+    /// Panics when none of `2^32` randomizers gives an index in the kept part of the top tree, or
+    /// none of `2^32` encoding counters of a layer gives a codeword, each with probability below
+    /// `2^-1000`.
     #[must_use]
     pub fn sign(&self, message: &Message) -> Signature {
-        Signature(sphincs_sign(&self.seed, message))
+        Signature(self.key.sign(message))
     }
 }
 
@@ -197,11 +203,11 @@ pub struct Signature(pub(crate) LeanSphincsSignature);
 impl Signature {
     /// Decodes a signature.
     ///
-    /// Every 7740-byte string decodes, and re-encodes to the same bytes.
+    /// Every 6772-byte string decodes, and re-encodes to the same bytes.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 7740 bytes long.
+    /// Fails when the input is not 6772 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsSignature,
@@ -220,7 +226,7 @@ impl Signature {
 
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 7740 bytes would drown a log line.
+        // 6772 bytes would drown a log line.
         f.debug_struct("Signature").finish_non_exhaustive()
     }
 }

@@ -1,0 +1,308 @@
+/-
+  LeanVM.Guest.B1.Main.AggLoops
+
+  `aggregate_claims`' loops and `batch_sumcheck__L23`, complete at the honest words.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Main.AggAbsorb
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import LeanVM.Guest.B1.Sumcheck.Batch
+import LeanVM.Guest.B1.Common.Vc
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.KernelRfl
+import Mathlib.Tactic.IntervalCases
+
+/-!
+# `aggregate_claims`' callees, completely
+
+A permutation's outputs are the words of the cells it reads, so each holds at the honest words:
+the rows hold pointers to the thirteen cells of their sponges' states.
+
+* `l26_iff`, `l27_iff`: an iteration of `aggregate_claims_loop1` (the records of `bc_chain`) and
+  of `aggregate_claims_loop2` (the weights) is its condition, as `vc` computes it.
+* `l26_complete`: `aggregate_claims_loop1`, on records `[P c, A c]` that follow the loop's
+  recurrence.
+* `l27_complete`: `aggregate_claims_loop2`, on weights `W c` that follow the loop's recurrence
+  (`eqProd`, the equality factors `x + (1 + r)` multiplied in order).
+* `bs_complete`: `batch_sumcheck__L23` from a pointer to a state, on rounds whose words the memory
+  holds and whose challenges (`bsRun`'s) it holds at the point, returning a run of its last state
+  and `bsRun`'s claim.
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+/-! ## The conditions -/
+
+/-- **An iteration of `aggregate_claims_loop1` at depth `d + 1`**, as `vc` computes it: record `x`
+of `bc_chain` (the power `pw`, the running claim `acc`), the next record, the loop's next call. -/
+def L26V (rd : Reader) (d : ℕ) (x N ch lf lc lsq lam : E) : Prop :=
+  ∃ pw, LoadHolds rd (ch * (x * x)) 0 pw ∧ ∃ pf, LoadHolds rd (lf * x) 0 pf ∧
+  ∃ pc, LoadHolds rd (lc * x) 0 pc ∧ LoadHolds rd (ch * (x * x)) 2 (pw * lsq) ∧
+  ∃ acc, LoadHolds rd (ch * (x * x)) 1 acc ∧ ∃ fv, LoadHolds rd pf 23 fv ∧
+  ∃ cv, LoadHolds rd pc 23 cv ∧ LoadHolds rd (ch * (x * x)) 3 (acc + pw * (fv + lam * cv)) ∧
+  IsInK (x * gen + N) ∧
+  (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «aggregate_claims_loop1» [x * gen, N, ch, lf, lc, lsq, lam] []) ∧
+  True
+
+theorem l26_iff (rd : Reader) (d : ℕ) (x N ch lf lc lsq lam : E) :
+    coreProgram.relN rd (d + 1) fn_idx% «aggregate_claims_loop1» [x, N, ch, lf, lc, lsq, lam] [] ↔
+      L26V rd d x N ch lf lc lsq lam := by
+  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «aggregate_claims_loop1»)
+    (f := fn% «aggregate_claims_loop1») (by kernel_rfl) (by kernel_rfl))]
+  vc [B1.word_gen, word_zero, word_one]
+  kernel_rfl
+
+/-- From coordinate `k`, `n` coordinates of the point plus one (`pt1`) and of the claims' points
+(`pf`, `pc`) read, the equality factors multiplied into `ef` and `ec`, then `K`. -/
+def L27C (rd : Reader) (pt1 pf pc : E) (K : E → E → Prop) : ℕ → ℕ → E → E → Prop
+  | _, 0, ef, ec => K ef ec
+  | k, n + 1, ef, ec => ∃ a, LoadHolds rd pt1 k a ∧ ∃ b, LoadHolds rd pf k b ∧
+      ∃ c, LoadHolds rd pc k c ∧ L27C rd pt1 pf pc K (k + 1) n (ef * (b + a)) (ec * (c + a))
+
+/-- The weight at `x` of `bc_wsum` and the next one, then the loop's next call. -/
+def L27Tail (rd : Reader) (d : ℕ) (x N lf lc pt1 ch w lam : E) (ef ec : E) : Prop :=
+  ∃ s, LoadHolds rd (w * x) 0 s ∧ ∃ pw, LoadHolds rd (ch * (x * x)) 0 pw ∧
+    LoadHolds rd (w * x) 1 (s + pw * (ef + lam * ec)) ∧ IsInK (x * gen + N) ∧
+    (x * gen + N ≠ 0 →
+      coreProgram.relN rd d fn_idx% «aggregate_claims_loop2» [x * gen, N, lf, lc, pt1, ch, w, lam] []) ∧ True
+
+/-- **An iteration of `aggregate_claims_loop2` at depth `d + 1`**, as `vc` computes it. -/
+def L27V (rd : Reader) (d : ℕ) (x N lf lc pt1 ch w lam : E) : Prop :=
+  ∃ pf, LoadHolds rd (lf * x) 0 pf ∧ ∃ pc, LoadHolds rd (lc * x) 0 pc ∧
+  ∃ a, LoadHolds rd pt1 0 a ∧ ∃ b, LoadHolds rd pf 0 b ∧ ∃ c, LoadHolds rd pc 0 c ∧
+    L27C rd pt1 pf pc (L27Tail rd d x N lf lc pt1 ch w lam) 1 22 (b + a) (c + a)
+
+theorem l27_iff (rd : Reader) (d : ℕ) (x N lf lc pt1 ch w lam : E) :
+    coreProgram.relN rd (d + 1) fn_idx% «aggregate_claims_loop2» [x, N, lf, lc, pt1, ch, w, lam] [] ↔
+      L27V rd d x N lf lc pt1 ch w lam := by
+  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_nth (j := idx% «aggregate_claims_loop2»)
+    (f := fn% «aggregate_claims_loop2») (by kernel_rfl) (by kernel_rfl))]
+  vc [B1.word_gen, word_zero, word_one]
+  kernel_rfl
+
+/-! ## The honest words -/
+
+/-- The factors `u_j + v_j` for `j` in `range' k n` multiplied into `e`, in order. -/
+def eqFold (u v : List E) (k n : ℕ) (e : E) : E :=
+  (List.range' k n).foldl (fun e j => e * (u.getD j 0 + v.getD j 0)) e
+
+/-- The equality factors `u_j + v_j` of `u`'s coordinates multiplied in order, from the first. -/
+def eqProd (u v : List E) : E := eqFold u v 1 (u.length - 1) (u.getD 0 0 + v.getD 0 0)
+
+variable {rd : Reader}
+
+theorem readsAt_load {p : E} {ws : List E} (h : ReadsAt rd p ws) {k : ℕ} (hk : k < ws.length) :
+    LoadHolds rd p k (ws.getD k 0) := by
+  rw [List.getD_eq_getElem _ _ hk]; exact h k hk
+
+theorem gen_last_add (m : ℕ) (hm : 0 < m) : gen ^ (m - 1) * gen + gen ^ m = 0 := by
+  rw [← pow_succ, Nat.sub_add_cancel hm, e_add_self]
+
+theorem isInK_step (c m : ℕ) : IsInK (gen ^ c * gen + gen ^ m) := by
+  rw [← pow_succ]; exact isInK_add (gen_pow_isInK _) (gen_pow_isInK _)
+
+private theorem congr2 {I : ℕ → ℕ → Prop} {a b a' b' : ℕ} (h : I a b) (ha : a = a') (hb : b = b') :
+    I a' b' := ha ▸ hb ▸ h
+
+/-- A loop from `1` below `g^m`: its iterations `c < m` at depth `m - c`, each from the next. -/
+theorem loop_complete {m : ℕ} (hm0 : 0 < m) {I : ℕ → ℕ → Prop}
+    (hstep : ∀ c < m, (c + 1 < m → I (m - (c + 1)) (c + 1)) → I (m - c) c) : I m 0 := by
+  have key : ∀ t < m, I (t + 1) (m - 1 - t) := by
+    intro t
+    induction t with
+    | zero =>
+      intro _
+      exact congr2 (hstep (m - 1) (by omega) fun h => absurd h (by omega)) (by omega) (by omega)
+    | succ t ih =>
+      intro ht
+      exact congr2 (hstep (m - 1 - (t + 1)) (by omega) fun _ =>
+        congr2 (ih (by omega)) (by omega) (by omega)) (by omega) (by omega)
+  exact congr2 (key (m - 1) (by omega)) (by omega) (by omega)
+
+/-! ## `aggregate_claims_loop0` -/
+
+/-- Every word of a run of the state's cells is its cell. -/
+theorem cells_of_reads {q : E} {S : KeccakState} (hq : ReadsAt rd q (cellsList S)) :
+    ∀ j < 13, ∀ w : E, rd (q.limb 0 * addressOfIndex j) = some w → w = (cellsList S).getD j 0 :=
+  fun j hj w hw ↦ by
+    have := (hq j (by simpa [cellsList] using hj)).2
+    rw [hw] at this
+    rw [Option.some.inj this, List.getD_eq_getElem _ _ (by simpa [cellsList] using hj)]
+
+/-- **A permutation from a pointer to the state's cells**: the five words loaded through it are its
+`capOf`, `KECCAK` cells. -/
+theorem permFrom_of_reads {q : E} {S : KeccakState} {rate : List E} {k : KeccakState → Prop}
+    (hq : ReadsAt rd q (cellsList S)) (hz : ∀ w ∈ rate, w.limb 2 = 0)
+    (hk : k (keccakF1600 (stateOfCells (cells13 (rate ++ capOf S)) false))) : PermFrom rd q rate none k := by
+  refine ⟨_, hq 8 (by simp [cellsList]), _, hq 9 (by simp [cellsList]), _, hq 10 (by simp [cellsList]),
+    _, hq 11 (by simp [cellsList]), _, hq 12 (by simp [cellsList]), (topsZero_iff _ _).mpr ⟨fun w hw ↦ ?_, hk⟩⟩
+  rcases List.mem_append.mp hw with hw | hw
+  · exact hz w hw
+  · simp only [cellsList, List.getElem_cons_succ, List.getElem_cons_zero, List.mem_cons,
+      List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl | rfl | rfl | rfl <;> exact cellsOfState_limb2 _ _ _
+
+/-- **Packed blocks read and permuted, completely**: on the words at the sources and their honest
+top limbs, `K` of the chain of the blocks' permutations. -/
+theorem l25Blocks_complete {cpi cf cc x : E} {K : KeccakState → Prop} :
+    ∀ {n k : ℕ} {S : KeccakState}, 4 * (k + n) ≤ 50 →
+      (∀ w, 4 * k ≤ w → w < 4 * (k + n) →
+        ∃ v, LoadHolds rd (l25Src cpi cf cc x w).1 (l25Src cpi cf cc x w).2 v) →
+      K (blkChain dsObserve ((List.range' k n).map (l25Blk rd cpi cf cc x)) S) →
+      L25Blocks rd (l25Src cpi cf cc x) K k n S
+  | 0, _, _, _, _, hK => hK
+  | n + 1, k, S, hn, hs, hK => by
+    obtain ⟨a, ha⟩ := hs (4 * k) (by omega) (by omega)
+    obtain ⟨b, hb⟩ := hs (4 * k + 1) (by omega) (by omega)
+    obtain ⟨c, hc⟩ := hs (4 * k + 2) (by omega) (by omega)
+    obtain ⟨e, he⟩ := hs (4 * k + 3) (by omega) (by omega)
+    refine ⟨a, ha, _, ofK_isInK _, ofK_isInK _, b, hb, _, ofK_isInK _, ofK_isInK _, c, hc, _, ofK_isInK _,
+      ofK_isInK _, e, he, _, ofK_isInK _, ofK_isInK _, perm_packed4_complete (l25Blocks_complete (by omega)
+      (fun w h1 h2 ↦ hs w (by omega) (by omega)) ?_)⟩
+    rw [← l25Blk_eq (by omega) ha hb hc he]
+    simpa only [List.range'_succ, List.map_cons, blkChain, List.foldl_cons] using hK
+
+/-- **The first block and the packed ones, completely**: on the words at the sources, the public
+input's two with zero top limbs. -/
+theorem l25Head_complete {cpi cf cc x : E} {K : KeccakState → Prop} {S : KeccakState}
+    (hs : ∀ w, w < 48 → ∃ v, LoadHolds rd (l25Src cpi cf cc x w).1 (l25Src cpi cf cc x w).2 v)
+    (hpi : ∀ w < 2, ∀ v, LoadHolds rd (cpi * (x * x)) w v → v.limb 2 = 0)
+    (hK : K (blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc x)) S)) :
+    L25Head rd cpi cf x (L25Blocks rd (l25Src cpi cf cc x) K 1 11) S := by
+  obtain ⟨a, ha⟩ := hs 0 (by omega)
+  obtain ⟨b, hb⟩ := hs 1 (by omega)
+  obtain ⟨c, hc⟩ := hs 2 (by omega)
+  obtain ⟨e, he⟩ := hs 3 (by omega)
+  have h0 := l25Blk_eq (k := 0) (by omega) ha hb hc he
+  refine ⟨a, ha, b, hb, c, hc, _, ofK_isInK _, ofK_isInK _, e, he, _, ofK_isInK _, ofK_isInK _,
+    perm_head_complete (hpi 0 (by omega) a ha) (hpi 1 (by omega) b hb)
+      (l25Blocks_complete (by omega) (fun w _ h2 ↦ hs w (by omega)) ?_)⟩
+  rw [← h0]
+  simpa only [List.range'_succ, List.map_cons, blkChain, List.foldl_cons] using hK
+
+/-! ## `aggregate_claims_loop1` -/
+
+/-- **`aggregate_claims_loop1`, completely**: on the pointer tables `lf`, `lc` at the claims
+`pf c`, `pc c` whose values (word `23`) are `fv c`, `cv c`, and records `[P c, A c]` of
+`bc_chain` at `ch` that follow the loop: `P (c + 1) = P c · lsq`, `A (c + 1) = A c + P c (fv c + λ cv c)`. -/
+theorem l26_complete {m : ℕ} (hm0 : 0 < m) {ch lf lc lsq lam : E}
+    {pf pc fv cv P A : ℕ → E}
+    (hlf : ∀ c < m, LoadHolds rd (lf * gen ^ c) 0 (pf c))
+    (hlc : ∀ c < m, LoadHolds rd (lc * gen ^ c) 0 (pc c))
+    (hfv : ∀ c < m, LoadHolds rd (pf c) 23 (fv c)) (hcv : ∀ c < m, LoadHolds rd (pc c) 23 (cv c))
+    (hrec : ∀ c ≤ m, ReadsAt rd (ch * gen ^ (2 * c)) [P c, A c])
+    (hP : ∀ c < m, P (c + 1) = P c * lsq) (hA : ∀ c < m, A (c + 1) = A c + P c * (fv c + lam * cv c)) :
+    coreProgram.Rel rd fn_idx% «aggregate_claims_loop1» [1, gen ^ m, ch, lf, lc, lsq, lam] [] := by
+  suffices h : coreProgram.relN rd m fn_idx% «aggregate_claims_loop1»
+      [gen ^ 0, gen ^ m, ch, lf, lc, lsq, lam] [] from ⟨_, by rwa [pow_zero] at h⟩
+  refine loop_complete (I := fun d c => coreProgram.relN rd d fn_idx% «aggregate_claims_loop1»
+    [gen ^ c, gen ^ m, ch, lf, lc, lsq, lam] []) hm0 fun c hc hnext => ?_
+  beta_reduce at hnext ⊢
+  rw [show m - c = (m - (c + 1)) + 1 by omega, l26_iff]
+  have hx : ch * (gen ^ c * gen ^ c) = ch * gen ^ (2 * c) := by rw [← pow_add, two_mul]
+  have R : ∀ k < 2, LoadHolds rd (ch * (gen ^ c * gen ^ c)) k ([P c, A c].getD k 0) := fun k hk => by
+    rw [hx]; exact readsAt_load (hrec c (by omega)) (by simpa using hk)
+  have R' : ∀ k < 2, LoadHolds rd (ch * (gen ^ c * gen ^ c)) (2 + k) ([P (c + 1), A (c + 1)].getD k 0) := by
+    intro k hk
+    rw [hx, ← loadHolds_mul_gen_pow, mul_assoc, ← pow_add, show 2 * c + 2 = 2 * (c + 1) by ring]
+    exact readsAt_load (hrec (c + 1) (by omega)) (by simpa using hk)
+  have r2 := R' 0 (by omega)
+  have r3 := R' 1 (by omega)
+  simp only [List.getD_cons_zero, List.getD_cons_succ, hP c hc, hA c hc] at r2 r3
+  refine ⟨_, R 0 (by omega), _, hlf c hc, _, hlc c hc, r2, _, R 1 (by omega), _, hfv c hc, _, hcv c hc, r3,
+    isInK_step c m, fun hne => ?_, trivial⟩
+  rw [← pow_succ]
+  refine hnext (Nat.lt_of_le_of_ne (by omega) fun he => hne ?_)
+  rw [show c = m - 1 by omega]; exact gen_last_add m hm0
+
+/-! ## `aggregate_claims_loop2` -/
+
+/-- The coordinates from `k` read, completely: `K` of the factors multiplied in. -/
+theorem l27C_complete {pt1 pf pc : E} {r1 fp cp : List E} {K : E → E → Prop} :
+    ∀ {n k : ℕ} {ef ec : E},
+      (∀ j < n, LoadHolds rd pt1 (k + j) (r1.getD (k + j) 0) ∧
+        LoadHolds rd pf (k + j) (fp.getD (k + j) 0) ∧ LoadHolds rd pc (k + j) (cp.getD (k + j) 0)) →
+      K (eqFold fp r1 k n ef) (eqFold cp r1 k n ec) → L27C rd pt1 pf pc K k n ef ec
+  | 0, _, _, _, _, hK => hK
+  | n + 1, k, ef, ec, hl, hK => by
+    obtain ⟨h1, h2, h3⟩ := hl 0 (by omega)
+    simp only [Nat.add_zero] at h1 h2 h3
+    refine ⟨_, h1, _, h2, _, h3, l27C_complete (r1 := r1) (fp := fp) (cp := cp) (fun j hj => ?_) hK⟩
+    have := hl (j + 1) (by omega)
+    rwa [show k + (j + 1) = k + 1 + j by omega] at this
+
+/-- **`aggregate_claims_loop2`, completely**: on the pointer tables `lf`, `lc` at the claims
+`pf c`, `pc c` whose points (`23` words) are `fp c`, `cp c`, the point plus one `r1` at `pt1`, the
+records' powers `P c` of `bc_chain` at `ch`, and weights `W c` at `w` that follow the loop:
+`W (c + 1) = W c + P c (eqProd (fp c) r1 + λ eqProd (cp c) r1)`. -/
+theorem l27_complete {m : ℕ} (hm0 : 0 < m) {lf lc pt1 ch w lam : E}
+    {pf pc P W : ℕ → E} {fp cp : ℕ → List E} {r1 : List E} (hr1 : ReadsAt rd pt1 r1) (hr1l : r1.length = 23)
+    (hlf : ∀ c < m, LoadHolds rd (lf * gen ^ c) 0 (pf c))
+    (hlc : ∀ c < m, LoadHolds rd (lc * gen ^ c) 0 (pc c))
+    (hfp : ∀ c < m, (fp c).length = 23 ∧ ReadsAt rd (pf c) (fp c))
+    (hcp : ∀ c < m, (cp c).length = 23 ∧ ReadsAt rd (pc c) (cp c))
+    (hrec : ∀ c < m, LoadHolds rd (ch * gen ^ (2 * c)) 0 (P c))
+    (hw : ∀ c ≤ m, LoadHolds rd (w * gen ^ c) 0 (W c))
+    (hW : ∀ c < m, W (c + 1) = W c + P c * (eqProd (fp c) r1 + lam * eqProd (cp c) r1)) :
+    coreProgram.Rel rd fn_idx% «aggregate_claims_loop2» [1, gen ^ m, lf, lc, pt1, ch, w, lam] [] := by
+  suffices h : coreProgram.relN rd m fn_idx% «aggregate_claims_loop2»
+      [gen ^ 0, gen ^ m, lf, lc, pt1, ch, w, lam] [] from ⟨_, by rwa [pow_zero] at h⟩
+  refine loop_complete (I := fun d c => coreProgram.relN rd d fn_idx% «aggregate_claims_loop2»
+    [gen ^ c, gen ^ m, lf, lc, pt1, ch, w, lam] []) hm0 fun c hc hnext => ?_
+  beta_reduce at hnext ⊢
+  rw [show m - c = (m - (c + 1)) + 1 by omega, l27_iff]
+  obtain ⟨hfl, hfr⟩ := hfp c hc
+  obtain ⟨hcl, hcr⟩ := hcp c hc
+  have L : ∀ j < 23, LoadHolds rd pt1 j (r1.getD j 0) ∧ LoadHolds rd (pf c) j ((fp c).getD j 0) ∧
+      LoadHolds rd (pc c) j ((cp c).getD j 0) := fun j hj =>
+    ⟨readsAt_load hr1 (by omega), readsAt_load hfr (by omega), readsAt_load hcr (by omega)⟩
+  have hw1 : LoadHolds rd (w * gen ^ c) 1 (W (c + 1)) :=
+    (loadHolds_mul_gen_pow rd w c 1 (W (c + 1))).mpr
+      ((loadHolds_mul_gen_pow rd w (c + 1) 0 (W (c + 1))).mp (hw (c + 1) (by omega)))
+  have hx : ch * (gen ^ c * gen ^ c) = ch * gen ^ (2 * c) := by rw [← pow_add, two_mul]
+  have e1 : eqProd (fp c) r1 = eqFold (fp c) r1 1 22 ((fp c).getD 0 0 + r1.getD 0 0) := by rw [eqProd, hfl]
+  have e2 : eqProd (cp c) r1 = eqFold (cp c) r1 1 22 ((cp c).getD 0 0 + r1.getD 0 0) := by rw [eqProd, hcl]
+  rw [hW c hc, e1, e2] at hw1
+  have hK : L27Tail rd (m - (c + 1)) (gen ^ c) (gen ^ m) lf lc pt1 ch w lam
+      (eqFold (fp c) r1 1 22 ((fp c).getD 0 0 + r1.getD 0 0))
+      (eqFold (cp c) r1 1 22 ((cp c).getD 0 0 + r1.getD 0 0)) := by
+    refine ⟨_, hw c (by omega), _, by rw [hx]; exact hrec c hc, hw1, isInK_step c m, fun hne => ?_, trivial⟩
+    rw [← pow_succ]
+    refine hnext (Nat.lt_of_le_of_ne (by omega) fun he => hne ?_)
+    rw [show c = m - 1 by omega]; exact gen_last_add m hm0
+  exact ⟨_, hlf c hc, _, hlc c hc, _, (L 0 (by omega)).1, _, (L 0 (by omega)).2.1, _, (L 0 (by omega)).2.2,
+    l27C_complete (r1 := r1) (fp := fp c) (cp := cp c) (fun j hj => L (1 + j) (by omega)) hK⟩
+
+/-! ## `batch_sumcheck__L23` -/
+
+/-- **`batch_sumcheck__L23`, completely**: from a pointer to the cells `8..12` of `S`, on the `23`
+rounds' words at `msgs`, `bsRun`'s challenges at `point` and a run of its last state at `p'`,
+returning `p'` and `bsRun`'s claim. -/
+theorem bs_complete {rounds : List (E × E)} (hl : rounds.length = 23)
+    {p msgs point claim p' : E} {S : KeccakState} (hp : PtrAt rd p S)
+    (hm : ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]))
+    (hpt : ReadsAt rd point (bsRun rounds claim ⟨S, []⟩).1.1)
+    (hp' : StateAt rd p' (bsRun rounds claim ⟨S, []⟩).2.state) :
+    coreProgram.Rel rd fn_idx% «batch_sumcheck__L23» [p, msgs, claim, point]
+      [p', (bsRun rounds claim ⟨S, []⟩).1.2] := by
+  obtain ⟨g, rest, rfl⟩ : ∃ g rest, rounds = g :: rest :=
+    match rounds, hl with
+    | g :: rest, _ => ⟨g, rest, rfl⟩
+  have e := (sim_ofWords S).bsRun_cons g rest claim
+  exact (batch_sumcheck_holds rd _ _).mpr ⟨_, hl, hm, capOf S, hp.capAt, by rw [Fs.ofWords] at e ⊢; rw [e]; exact hpt,
+    p', by rw [Fs.ofWords] at e ⊢; rw [e]; exact hp', by rw [Fs.ofWords] at e ⊢; rw [e]⟩
+
+end
+end LeanVM.Guest.B1.Main

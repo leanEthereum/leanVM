@@ -12,17 +12,17 @@
 //!
 //! or omits it to run with the empty public input (two zeros).
 //!
-//! `formal/lean_vm/scripts/export-rust.sh` includes this file for [`public_input`] and [`witness`].
+//! `formal/Proofs/lean_vm/scripts/export-rust.sh` includes this file for [`public_input`] and [`witness`].
 
 use std::fs;
 
 use isa::Program;
 use lean_vm_core::cpu::{from_scalar, prove, verify};
-use primitives::field::F128;
+use primitives::field::F192;
 use zkdsl_compiler::{compile, parse, parse_const};
 
 /// The `# public_input: <elt>, <elt>` annotation, if any.
-pub(crate) fn public_input(src: &str) -> Option<[F128; 2]> {
+pub(crate) fn public_input(src: &str) -> Option<[F192; 2]> {
     for line in src.lines() {
         if let Some(rest) = line.trim().strip_prefix("# public_input:") {
             let parts: Vec<&str> = rest.split(',').collect();
@@ -41,8 +41,8 @@ pub(crate) fn public_input(src: &str) -> Option<[F128; 2]> {
 /// The `# witness <name>: <elt>, …` annotations: one line per *entry*
 /// (repeated lines with the same name are the stream's successive entries,
 /// popped by successive `hint_witness` calls).
-pub(crate) fn witness(src: &str) -> Vec<(String, Vec<Vec<F128>>)> {
-    let mut streams: Vec<(String, Vec<Vec<F128>>)> = Vec::new();
+pub(crate) fn witness(src: &str) -> Vec<(String, Vec<Vec<F192>>)> {
+    let mut streams: Vec<(String, Vec<Vec<F192>>)> = Vec::new();
     for rest in src.lines().filter_map(|l| l.trim().strip_prefix("# witness ")) {
         let (name, vals) = rest.split_once(':').expect("`# witness` needs `name: values`");
         let entry = vals
@@ -72,7 +72,7 @@ fn all_py_programs() {
     for path in paths {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: read: {e}"));
-        let want = public_input(&src).unwrap_or([F128::ZERO; 2]);
+        let want = public_input(&src).unwrap_or([F192::ZERO; 2]);
         let ast = parse(&src).unwrap_or_else(|e| panic!("{name}: parse: {e}"));
         let program = Program::from(compile(&ast));
         let (proof, _) = prove(&program, &witness(&src), want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
@@ -91,7 +91,7 @@ fn guide_example(section: &str) -> &str {
 fn global_constants_in_the_language_guide_execute() {
     let source = guide_example("## Global constants and placeholders\n");
     let program = Program::from(compile(&parse(source).unwrap()));
-    lean_vm_core::cpu::execute(&program, &[], [F128::ZERO; 2]).unwrap();
+    lean_vm_core::cpu::execute(&program, &[], [F192::ZERO; 2]).unwrap();
 }
 
 #[test]

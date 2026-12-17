@@ -1,0 +1,138 @@
+/-
+  LeanVM.Guest.B1.Whir.Sound
+
+  `open_stacked` is sound at every size and rate.
+-/
+
+module
+
+public import LeanVM.Guest.B1.Whir.FactsSound
+import LeanVM.Guest.B1.Opening.QueriesAllW
+public import LeanVM.Guest.B1.Whir.InterfaceAt
+import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.Whir.IsZero
+import LeanVM.Guest.B1.Whir.SlowSound
+import LeanVM.Guest.B1.Whir.FactsAll
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.Vanish
+import LeanVM.Guest.B1.Bits.QueryWindowsAll
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.Fs.SqueezePoint
+import LeanVM.Guest.B1.Fs.PlainRound
+import LeanVM.Guest.B1.Whir.LanePin
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.RateFree
+import LeanVM.Guest.B1.Place.OsBos
+
+/-!
+# `open_stacked`, soundly
+
+`open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW`: for every stack log `20 ≤ μ ≤ 30` and rate
+`1 ≤ r ≤ 4`, a call of `open_stacked__L{μ - 20}` on the rate's selector establishes `OpenOutW`
+(at the witness's words and openings): the words it reads and the openings run the Spec's
+`whirOpen μ r target` (the stacked WHIR opening up to its terminal check, `verifyWhir_split`), and
+it returns the terminal's claim, point, glued weight and residual. From the size's core IR
+(`osData_all`), its body at the rate's levels (`osBody_rate`), its checked facts at the rate
+(`candB_all`), its semantic facts (`vanish_allR`, `hsScale_final`), B1-a's
+callees, the helpers' tables and `open_generic`.
+-/
+
+namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- Every `final_folds` specialization folds at least one column. -/
+theorem ffTable_mu1 : ∀ e ∈ ffTable, 1 ≤ e.2.1 := by decide
+
+theorem openName_eq {μ : ℕ} (_h : μ - minOpenLog < ligNSizes) :
+    openName μ = openStackedName (μ - minOpenLog) := rfl
+
+theorem osCfgR_levels_getD {m ri l : ℕ} (h : l < osNLevels m) :
+    (osCfgR m ri).levels.getD l default = osLvR m ri l := by
+  simp [osCfgR, osLevelsR, List.getD_eq_getElem?_getD, h]
+
+/-- The deployed callees' meanings under a call relation below `coreProgram.Rel`, on the reader of
+a memory image of `2^κ` words. -/
+theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd = L.read) {C : CallRel}
+    (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} : Callees rd C σ := by
+  refine ⟨gcOk_of fun b hb σ o w tabs ht h ↦
+      (gcInline_sound hκ (by have : winTabBits = 11 := rfl; omega) L hrd hb ht h).1,
+    fun p hp a r hc ↦ (opening_message_holds p hp rd a r).mp (hle _ _ _ hc),
+    fun n hn a r hc ↦ (squeeze_point_from_holds n hn rd a r).mp (hle _ _ _ hc),
+    fun p hp a r ha hc ↦ by
+      have := decode_query_windows_all_holds p hp hκ L rd hrd a r (by rw [← hrd]; exact ha) hc
+      rwa [← hrd] at this,
+    fun p hp a r hc ↦ (verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc),
+    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
+      obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
+      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
+        hfind hpar hhold h7 hrec hst,
+    fun e he a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 (ffTable_mu1 e he)
+      (hle _ _ _ hc),
+    fun a r hc ↦ (plain_round_holds rd a r).mp (hle _ _ _ hc),
+    fun p hp a r hc ↦ (fold_final_msg_holds p hp rd a r).mp (hle _ _ _ hc),
+    fun a r hc ↦ (is_zero_iff rd a r).mp (hle _ _ _ hc),
+    fun e he a r hc Q h8 ho ↦ lrsTable_sound rd he (hle _ _ _ hc) h8 ho⟩
+
+/-- Size `m`'s semantic facts at rate `ri`: the rate changes none of the columns they read. -/
+theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
+    (hC : CandOk m ri μ r cfg) : SemOk (osCfgR m ri) := by
+  obtain ⟨-, -, -, -, hn2, hyr, -⟩ := hC
+  have hlen := osCfgR_levels_length m ri
+  refine ⟨fun l hl ↦ ?_, fun i _ ↦ ?_⟩
+  · rw [osCfgR_levels_getD (by omega)]; exact vanish_allR hm (by omega)
+  · have hy : (osCfgR m ri).yrLevel < osNLevels m := by
+      have := (osCfgR m ri).levels.length; omega
+    rw [osCfgR_levels_getD hy]
+    exact hsScale_final hm i
+
+/-- **`open_stacked` is sound with its witness named**, at every size and rate. -/
+theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
+  intro κ hκ hwb L rd hrd C V hU hle μ r placed h1 h2 h3 h4 hpl root fs0 S target root0
+    root1 cur tabs sq rets fn σ hfs hroot hwt hst hexp hfind hp hh
+  set m := μ - minOpenLog with hmdef
+  set ri := r - 1 with hridef
+  have hm : m < ligNSizes := by simp only [m, minOpenLog, ligNSizes]; omega
+  have hri : ri < 4 := by omega
+  have hμ : μ = m + minOpenLog := by simp only [m, minOpenLog] at h1 ⊢; omega
+  have hr : r = ri + 1 := by omega
+  obtain ⟨cfg, hdc, hC⟩ := candB_sound (candB_all m ri hm hri)
+  rw [← hμ, ← hr] at hdc hC
+  have hd : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
+    have := osData_all m hm
+    unfold OsData at this
+    rwa [osBody_rate m ri] at this
+  obtain ⟨fn', hf', hps, hbody⟩ := hd
+  rw [openName_eq hm, hf'] at hfind
+  cases hfind
+  have hp' := hp
+  rw [hps] at hp'
+  have hgt : σ (.n osGTotal) = gen ^ placed := by
+    have := congrArg (·.getD 5 0) hp'
+    simpa [osParams] using this
+  have hsq : σ (.n osGSq) = sq := by
+    have := congrArg (·.getD 8 0) hp'
+    simpa [osParams] using this
+  have h0 : σ (.n osRate) = ofK (addressOfIndex ri) := by
+    have := congrArg (·.getD 0 0) hp'
+    simpa [osParams, rateSel] using this
+  have hcal := callees_of hκ hwb L hrd hle (σ := σ)
+  have hsem := semOk_of hm hC
+  have hFS := finStatic_of hcal hsem hle hC (lsIn_all m hm ri hri)
+  have hrate : ∀ i < (osCfgR m ri).levels.length,
+      LvRate σ (osCfgR m ri) i ((osCfgR m ri).levels.getD i default) := fun i _ ↦
+    ⟨ri, hri, h0, osCfgR_lvAt_length m ri i, osCfgR_lvAt_getD i hri⟩
+  obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv, hw0, hll⟩ := hC
+  have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
+  exact open_generic hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
+    (osLanes_pin hκ (le_trans (by decide) hwb) L hrd hle hll h2 hpl hgt (by rw [hsq, ← hrd]; exact hexp))
+    hps hbody hfs hroot hwt hst hp hh
+
+end
+end LeanVM.Guest.B1.Whir

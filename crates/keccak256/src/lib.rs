@@ -1,11 +1,16 @@
 //! Ethereum's Keccak-256 (FIPS 202's 256-bit sponge with Keccak's original padding): what the signature schemes
-//! hash with, what the zkDSL compiler lays its sponge out by, and both provers' Keccak. Depends on no prover
-//! tree.
+//! hash with, what the zkDSL compiler lays its sponge out by, and the prover's Keccak. Depends on no prover
+//! crate.
 //!
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes and `keccak_gkr`
-//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
-//! - [`hash`] / [`Hasher`], Keccak-256 over bytes, and [`hash_many`], its batched form over equal-length inputs.
+//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the prover's proof-of-work search over it.
+//! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
+//!   [`pad`], a message as its blocks hold it.
+//! - [`shake256`], FIPS 202's SHAKE256, with which the signature schemes derive their secrets, [`shake256_many`], its
+//!   batched form over one-block inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
+//! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
+//!   [`frame`], FIPS 205's pure framing of a context.
 //!
 //! The batched forms permute [`lanes()`] states at once in vector registers (AVX-512, AVX2 or NEON, the only
 //! architecture-specific code here) and are byte-identical to the one-input forms.
@@ -87,15 +92,16 @@ pub const PI: [usize; STATE_LANES] = {
     p
 };
 
+/// SHAKE256's domain bits `1111` and the padding's first bit, as the byte XORed right after the message.
+const SHAKE_PAD_FIRST: u8 = 0x1F;
+
 /// The padding's last bit as it sits in lane 16, the rate's last lane.
 pub const END_BIT: u64 = (PAD_LAST as u64) << 56;
 
 mod lanes;
 pub mod positions;
 
-pub use lanes::{
-    digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes,
-};
+pub use lanes::{first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes};
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
 mod single_avx512;
@@ -124,13 +130,14 @@ fn block_of(bytes: &[u8; RATE]) -> [u64; RATE_LANES] {
     core::array::from_fn(|i| u64::from_le_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
 }
 
-/// The final block: the last `tail.len() < RATE` message bytes, then the padding, as rate lanes.
+/// The final block: the last `tail.len() < RATE` message bytes, then the padding starting with `first`, as rate
+/// lanes.
 #[inline]
-fn final_block(tail: &[u8]) -> [u64; RATE_LANES] {
+fn final_block(tail: &[u8], first: u8) -> [u64; RATE_LANES] {
     assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
     let mut bytes = [0u8; RATE];
     bytes[..tail.len()].copy_from_slice(tail);
-    bytes[tail.len()] ^= PAD_FIRST;
+    bytes[tail.len()] ^= first;
     bytes[RATE - 1] ^= PAD_LAST;
     block_of(&bytes)
 }
@@ -179,8 +186,115 @@ impl Hasher {
 
     pub fn finalize(&self) -> [u8; OUT_LEN] {
         let mut state = self.state;
-        absorb(&mut state, &final_block(&self.buf[..self.buf_len]));
+        absorb(&mut state, &final_block(&self.buf[..self.buf_len], PAD_FIRST));
         digest_of(&state)
+    }
+}
+
+/// Overwrites `items` with their defaults before the memory is dropped: a seed, a PRF key, or what is derived from
+/// them. `black_box` takes the slice as read afterwards, so that the optimizer keeps the fill: the current compiler
+/// does (checked in the assembly), but neither `black_box` nor the fence guarantees it. Best effort, too: copies
+/// elsewhere on the stack are not reached. `T: Copy`, as nothing is dropped.
+pub fn wipe<T: Copy + Default>(items: &mut [T]) {
+    items.fill(T::default());
+    core::hint::black_box(&mut *items);
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+}
+
+/// SHAKE256 (FIPS 202) of `parts` concatenated, read to `out.len()` bytes: the sponge over Keccak-f\[1600\] at rate
+/// [`RATE`], the byte XORed right after the message `0x1F` in place of Keccak-256's [`PAD_FIRST`]. For secret input:
+/// the sponge's buffer and state are wiped after use. Only an input shorter than [`RATE`] bytes is absorbed without an
+/// unwiped copy: [`Hasher::update`] copies each full block of a longer one and does not wipe the copy.
+pub fn shake256(parts: &[&[u8]], out: &mut [u8]) {
+    let mut state = absorb_secret(parts, SHAKE_PAD_FIRST);
+    let mut blocks = out.chunks_mut(RATE).peekable();
+    while let Some(block) = blocks.next() {
+        squeeze(&state, block);
+        if blocks.peek().is_some() {
+            keccak_f(&mut state);
+        }
+    }
+    wipe(&mut state);
+}
+
+/// [`hash`] of `parts` concatenated, for secret input: the sponge's buffer and state are wiped after use. Only an input
+/// shorter than [`RATE`] bytes is absorbed without an unwiped copy: [`Hasher::update`] copies each full block of a
+/// longer one and does not wipe the copy.
+// `#[inline]` here and `#[inline(always)]` below keep the secret-input functions out of the crate's symbols, which the
+// labels of the pinned verifier assembly hash (`formal/Bridge/rustc/build.sh --check`).
+#[inline]
+pub fn hash_secret(parts: &[&[u8]]) -> Hash {
+    let mut state = absorb_secret(parts, PAD_FIRST);
+    let digest = digest_of(&state);
+    wipe(&mut state);
+    digest
+}
+
+/// The state after absorbing `parts` concatenated and the padding starting with `first`. The sponge's buffer is
+/// XORed into the state in place, with no padded copy, and wiped.
+#[inline(always)]
+fn absorb_secret(parts: &[&[u8]], first: u8) -> [u64; STATE_LANES] {
+    let mut hasher = Hasher::new();
+    for part in parts {
+        hasher.update(part);
+    }
+    let mut state = hasher.state;
+    xor_final_block(&mut state, &hasher.buf[..hasher.buf_len], first);
+    wipe(&mut hasher.state);
+    wipe(&mut hasher.buf);
+    keccak_f(&mut state);
+    state
+}
+
+/// XORs the final block into `state`'s rate: the last `tail.len() < RATE` message bytes, then the padding starting
+/// with `first`. Byte by byte, as [`final_block`]'s padded copy would hold a secret `tail`.
+#[inline(always)]
+fn xor_final_block(state: &mut [u64; STATE_LANES], tail: &[u8], first: u8) {
+    assert!(tail.len() < RATE, "a final block holds fewer than RATE message bytes");
+    for (k, byte) in (0..RATE).zip(tail.iter().chain([&first])) {
+        state[k / 8] ^= u64::from(*byte) << (8 * (k % 8));
+    }
+    state[RATE_LANES - 1] ^= END_BIT;
+}
+
+/// States [`shake256_many`] permutes at once: a multiple of every backend's lanes, few enough to stay in cache.
+const SHAKE_GROUP: usize = 64;
+
+/// [`shake256`] of each `len`-byte input of `data`, `len < RATE`, read to `out_len` bytes each into `out`, in order:
+/// `SHAKE_GROUP` states at a time, squeezed in lockstep through [`keccak_f_many`]. For secret input: the states are
+/// wiped after use. Writes nothing if `out_len` is 0.
+///
+/// # Panics
+///
+/// If `len` is `RATE` or more, or `data` and `out` do not hold the same number of inputs.
+pub fn shake256_many(data: &[u8], len: usize, out: &mut [u8], out_len: usize) {
+    if out_len == 0 {
+        return;
+    }
+    let n = out.len() / out_len;
+    assert_eq!((data.len(), out.len()), (n * len, n * out_len));
+    let mut states = [[0; STATE_LANES]; SHAKE_GROUP];
+    for (g, out) in out.chunks_mut(SHAKE_GROUP * out_len).enumerate() {
+        let states = &mut states[..out.len() / out_len];
+        for (i, state) in states.iter_mut().enumerate() {
+            *state = [0; STATE_LANES];
+            xor_final_block(state, &data[(g * SHAKE_GROUP + i) * len..][..len], SHAKE_PAD_FIRST);
+        }
+        for at in (0..out_len).step_by(RATE) {
+            keccak_f_many(states);
+            for (state, out) in states.iter().zip(out.chunks_mut(out_len)) {
+                squeeze(state, &mut out[at..out_len.min(at + RATE)]);
+            }
+        }
+    }
+    wipe(states.as_flattened_mut());
+}
+
+/// The first `block.len() <= RATE` bytes of `state`'s rate, into `block`.
+fn squeeze(state: &[u64; STATE_LANES], block: &mut [u8]) {
+    let lanes = state.iter().flat_map(|lane| lane.to_le_bytes());
+    for (byte, from) in block.iter_mut().zip(lanes) {
+        *byte = from;
     }
 }
 
@@ -190,13 +304,54 @@ impl Default for Hasher {
     }
 }
 
-/// The tweakable hash of leanXMSS and leanSPHINCS is `Truncate_N(H(prefix | address | payload))`,
-/// the prefix being the public parameter or `PK.seed` and the address each scheme's own: a hasher that
-/// has absorbed `prefix | address`.
-pub fn prefixed_hasher<const N: usize>(prefix: &[u8; N], address: &[u8]) -> Hasher {
-    let mut hasher = Hasher::new();
-    hasher.update(prefix).update(address);
-    hasher
+/// Bytes of FIPS 205's compressed address `ADRSc`, the tweak of [`th`].
+pub const ADRS_LEN: usize = 22;
+/// A compressed address.
+pub type Adrs = [u8; ADRS_LEN];
+
+// Address types both schemes use, FIPS 205's numbering.
+pub const ADRS_CHAIN: u8 = 0;
+pub const ADRS_WOTS_PK: u8 = 1;
+pub const ADRS_TREE: u8 = 2;
+/// A chain's secret start.
+pub const ADRS_WOTS_PRF: u8 = 5;
+/// The key derivation's, past FIPS 205's types and each scheme's own.
+pub const ADRS_KEYS: u8 = 9;
+
+/// `ADRSc = layer (1) | tree (8) | type (1) | keypair (4) | word2 (4) | word3 (4)`, big endian.
+pub fn adrs(layer: usize, tree: u64, typ: u8, keypair: u32, word2: u32, word3: u32) -> Adrs {
+    let mut out = [0; ADRS_LEN];
+    out[0] = layer as u8;
+    out[1..9].copy_from_slice(&tree.to_be_bytes());
+    out[9] = typ;
+    out[10..14].copy_from_slice(&keypair.to_be_bytes());
+    out[14..18].copy_from_slice(&word2.to_be_bytes());
+    out[18..22].copy_from_slice(&word3.to_be_bytes());
+    out
+}
+
+/// The tweakable hash of leanXMSS and leanSPHINCS, `Th(P, A, x) = Truncate_N(Keccak-256(P | A | x))`: `P` the key's
+/// `N`-byte public parameter (`PK.seed`), `A` a compressed address and `x` the values concatenated, no padding.
+pub fn th<const N: usize>(p: &[u8; N], a: &Adrs, x: &[u8]) -> [u8; N] {
+    truncate(Hasher::new().update(p).update(a).update(x).finalize())
+}
+
+/// [`th`] over `K` values, concatenated.
+pub fn th_digests<const N: usize, const K: usize>(p: &[u8; N], a: &Adrs, values: &[[u8; N]; K]) -> [u8; N] {
+    th(p, a, values.as_flattened())
+}
+
+/// FIPS 205's pure framing of `context`, `0 | len(context) | context`, in `F = len(context) + 2` bytes.
+pub const fn frame<const F: usize>(context: &[u8]) -> [u8; F] {
+    assert!(F == context.len() + 2 && context.len() < 256);
+    let mut out = [0; F];
+    out[1] = context.len() as u8;
+    let mut k = 0;
+    while k < context.len() {
+        out[2 + k] = context[k];
+        k += 1;
+    }
+    out
 }
 
 /// `Truncate_N`: an `N`-byte hash value from a Keccak-256 output.
@@ -204,13 +359,12 @@ pub fn truncate<const N: usize>(output: [u8; OUT_LEN]) -> [u8; N] {
     output[..N].try_into().unwrap()
 }
 
-/// The root that `leaf`, at index `e`, and its authentication `path` reach, showing `visit` the two
-/// children of every node on the way up, `node(z, j, children)` hashing node `j` at height `z`.
+/// The root that `leaf`, at index `e`, and its authentication `path` reach, `node(z, j, children)` hashing node `j`
+/// at height `z`.
 pub fn path_fold<const N: usize>(
     leaf: [u8; N],
     e: usize,
     path: &[[u8; N]],
-    mut visit: impl FnMut(&[[u8; N]; 2]),
     node: impl Fn(usize, usize, &[[u8; N]; 2]) -> [u8; N],
 ) -> [u8; N] {
     path.iter().enumerate().fold(leaf, |current, (z, &sibling)| {
@@ -220,7 +374,6 @@ pub fn path_fold<const N: usize>(
         } else {
             [sibling, current]
         };
-        visit(&children);
         // Two shifts: `z + 1` can be the width of `e`.
         node(z + 1, (e >> z) >> 1, &children)
     })
@@ -230,6 +383,13 @@ pub fn path_fold<const N: usize>(
 /// rate [`RATE`] and Keccak's original padding.
 pub fn hash(data: &[u8]) -> [u8; OUT_LEN] {
     hash_from_state(data, &[0; STATE_LANES])
+}
+
+/// `message` padded as [`hash`] pads it: its bytes, then the padding to the end of the last block.
+pub fn pad(message: &[u8]) -> impl Iterator<Item = u8> {
+    let (blocks, tail) = message.as_chunks::<RATE>();
+    let last = final_block(tail, PAD_FIRST).into_iter().flat_map(u64::to_le_bytes);
+    blocks.as_flattened().iter().copied().chain(last)
 }
 
 /// A binary Merkle tree's node: the [`hash`] of its two children's digests, left then right.
@@ -261,25 +421,8 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     for block in blocks {
         absorb(&mut state, &block_of(block));
     }
-    absorb(&mut state, &final_block(tail));
+    absorb(&mut state, &final_block(tail, PAD_FIRST));
     digest_of(&state)
-}
-
-/// The state [`hash`] of `data` permutes last: every whole block absorbed and the padded final
-/// block XORed in, not yet permuted, so `keccak_f` of it then [`digest_of`] is `hash(data)`.
-///
-/// Inputs that differ only in a few words of their final block share it: build it once with
-/// those words zero, then [`digest_halves_from`] XORs each input's words in.
-pub fn final_state(data: &[u8]) -> [u64; STATE_LANES] {
-    let mut state = [0; STATE_LANES];
-    let (blocks, tail) = data.as_chunks::<RATE>();
-    for block in blocks {
-        absorb(&mut state, &block_of(block));
-    }
-    for (s, b) in state.iter_mut().zip(&final_block(tail)) {
-        *s ^= b;
-    }
-    state
 }
 
 #[cfg(test)]
@@ -287,12 +430,23 @@ mod tests {
     use super::*;
     use lanes::MAX_WIDTH;
 
+    /// `wipe` leaves zeros in the buffer it is given, whatever the buffer's type.
+    #[test]
+    fn wipe_zeroes() {
+        let mut bytes = pattern(300);
+        wipe(&mut bytes);
+        assert!(bytes.iter().all(|&b| b == 0));
+        let mut lanes = [[u64::MAX; STATE_LANES]; 3];
+        wipe(&mut lanes);
+        assert!(lanes.as_flattened().iter().all(|&l| l == 0));
+    }
+
     fn pattern(n: usize) -> Vec<u8> {
         (0..n).map(|i| ((i * 7 + 3) & 0xff) as u8).collect()
     }
 
     /// Ethereum's `keccak256`, as an independent implementation computes it, across both sides of every block
-    /// boundary up to five blocks, one-shot and streamed in pieces of several sizes.
+    /// boundary up to five blocks, one-shot, streamed in pieces of several sizes, and as `hash_secret` of parts.
     #[test]
     fn matches_ethereum_keccak256() {
         use sha3::Digest;
@@ -300,12 +454,59 @@ mod tests {
             let data = pattern(n);
             let want = sha3::Keccak256::digest(&data);
             assert_eq!(&hash(&data)[..], &want[..], "{n} bytes");
+            let (a, b) = data.split_at(n / 3);
+            assert_eq!(&hash_secret(&[a, &[], b])[..], &want[..], "{n} bytes in parts, secret");
+            let padded: Vec<u8> = pad(&data).collect();
+            let (blocks, rest) = padded.as_chunks::<RATE>();
+            let mut state = [0; STATE_LANES];
+            blocks.iter().for_each(|block| absorb(&mut state, &block_of(block)));
+            assert!(rest.is_empty() && digest_of(&state)[..] == want[..], "{n} bytes padded");
             for split in [1, 37, 136, 137] {
                 let mut h = Hasher::new();
                 data.chunks(split).for_each(|chunk| {
                     h.update(chunk);
                 });
                 assert_eq!(&h.finalize()[..], &want[..], "{n} bytes in {split}-byte updates");
+            }
+        }
+    }
+
+    /// SHAKE256 as an independent implementation computes it, across both sides of every input block boundary up to
+    /// three blocks, read to lengths around the output's block boundaries, from one part and from several.
+    #[test]
+    fn matches_shake256() {
+        use sha3::digest::ExtendableOutput;
+        for n in (0..420).chain([1023, 1024, 1025]) {
+            let data = pattern(n);
+            for len in [0, 1, 18, 50, 135, 136, 137, 272, 1296, 18432] {
+                let mut want = vec![0; len];
+                sha3::Shake256::digest_xof(&data, &mut want);
+                let mut got = vec![0; len];
+                shake256(&[&data], &mut got);
+                assert_eq!(got, want, "{n} bytes to {len}");
+                let (a, b) = data.split_at(n / 3);
+                shake256(&[a, &[], b], &mut got);
+                assert_eq!(got, want, "{n} bytes in parts to {len}");
+            }
+        }
+    }
+
+    /// The batched SHAKE256, whole groups and the remainder, to lengths around the output's block boundaries, against
+    /// the one-input form.
+    #[test]
+    fn batched_shake_matches_one_shot() {
+        for len in [0, 50, 135] {
+            for out_len in [1, 36, 136, 137, 300] {
+                for n in [0, 1, SHAKE_GROUP + 1, 2 * SHAKE_GROUP] {
+                    let data = pattern(n * len);
+                    let mut got = vec![0; n * out_len];
+                    shake256_many(&data, len, &mut got, out_len);
+                    for (i, got) in got.chunks(out_len).enumerate() {
+                        let mut want = vec![0; out_len];
+                        shake256(&[&data[i * len..][..len]], &mut want);
+                        assert_eq!(got, want, "{len} {out_len} {n}");
+                    }
+                }
             }
         }
     }
@@ -340,26 +541,6 @@ mod tests {
         }
     }
 
-    /// A value XORed into a final state's zeroed lanes gives the digest of the input holding it, batched and in the
-    /// remainder.
-    #[test]
-    fn digest_halves_from_a_final_state_match_hashing() {
-        for (len, at) in [(80, 64), (64, 48), (160, 144)] {
-            let mut input = pattern(len);
-            input[at..at + 16].fill(0);
-            let template = final_state(&input);
-            let values: Vec<u128> = (1..2 * MAX_WIDTH as u128 + 2)
-                .map(|i| i * 0x9E37_79B9_7F4A_7C15_F39C_C060)
-                .collect();
-            let mut got = vec![0; values.len()];
-            digest_halves_from(&template, at % RATE / 8, &values, &mut got);
-            for (value, got) in values.iter().zip(got) {
-                input[at..at + 16].copy_from_slice(&value.to_le_bytes());
-                assert_eq!(got.to_le_bytes()[..], hash(&input)[..16], "len {len}");
-            }
-        }
-    }
-
     /// The batched permutation, whole groups and the remainder, against the scalar one.
     #[test]
     fn keccak_f_many_matches_keccak_f() {
@@ -374,8 +555,9 @@ mod tests {
         }
     }
 
-    /// The nonce search against permuting each candidate, at every nonce lane a grind uses: a first hit at every
-    /// offset of a batch, ranges ending inside one, and a range up to `u64::MAX`, not of whole batches, with no hit.
+    /// The nonce search against permuting each candidate, at every nonce lane a grind uses and the lane its proof of
+    /// work reads: a first hit at every offset of a batch, ranges ending inside one, and a range up to `u64::MAX`, not
+    /// of whole batches, with no hit.
     #[test]
     fn first_nonce_matches_keccak_f() {
         let template: [u64; STATE_LANES] = core::array::from_fn(|i| (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -383,16 +565,16 @@ mod tests {
         for at in [0, 4, 8, 12] {
             let pass = |nonce: u64, mask: u64| {
                 let mut state = template;
-                state[at] = nonce;
+                state[at] ^= nonce;
                 keccak_f(&mut state);
-                state[2] & mask == 0
+                state[3] & mask == 0
             };
             let mut offsets = [false; MAX_WIDTH];
             for start in 0..256 {
                 for end in start..start + 3 * lanes {
                     let want = (start..end).find(|&nonce| pass(nonce, 0xf));
                     assert_eq!(
-                        first_nonce(&template, at, start..end, 2, 0xf),
+                        first_nonce(&template, at, start..end, 3, 0xf),
                         want,
                         "{at} {start}..{end}"
                     );
@@ -404,7 +586,7 @@ mod tests {
             assert!(offsets.iter().all(|&hit| hit), "a first hit at every offset of a batch");
             let top = u64::MAX - 3 * lanes - 1..u64::MAX;
             assert_eq!(top.clone().find(|&nonce| pass(nonce, 0xffff)), None);
-            assert_eq!(first_nonce(&template, at, top, 2, 0xffff), None);
+            assert_eq!(first_nonce(&template, at, top, 3, 0xffff), None);
         }
     }
 
@@ -413,13 +595,7 @@ mod tests {
     fn path_fold_ends_at_node_zero() {
         let path = [0usize.to_le_bytes(); usize::BITS as usize];
         // A node holds its own index.
-        let top = path_fold(
-            usize::MAX.to_le_bytes(),
-            usize::MAX,
-            &path,
-            |_| {},
-            |_, j, _| j.to_le_bytes(),
-        );
+        let top = path_fold(usize::MAX.to_le_bytes(), usize::MAX, &path, |_, j, _| j.to_le_bytes());
         assert_eq!(usize::from_le_bytes(top), 0);
     }
 }

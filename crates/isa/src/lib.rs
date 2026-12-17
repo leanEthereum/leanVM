@@ -1,24 +1,33 @@
-//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and both provers, which execute and prove
+//! The leanVM instruction set, shared by the zkDSL compiler, which emits it, and the prover, which executes and proves
 //! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
-//! compiler hands it over ([`CompiledProgram`]) and as the provers prove it ([`Program`]). Machine words are the
-//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the
-//! counts the compiler, provers and benchmarks print.
+//! compiler hands it over ([`CompiledProgram`]) and as the prover proves it ([`Program`]). Machine words are the
+//! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. A proof returns its
+//! [`Stats`].
+//! [`pretty_integer`] and [`pretty_f64`] format the counts the compiler, prover and benchmarks print.
+//! [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on memory words, which the executor runs.
 
 mod export_hints;
+mod keccak;
 mod pretty;
 mod program;
-mod prover;
+mod stats;
 
+pub use keccak::{
+    KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
+};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
-pub use prover::{Prover, Stats};
+pub use stats::Stats;
 use std::collections::HashMap;
 use verifier::{E, K};
 
-/// Cells a sponge state occupies.
-pub const STATE_CELLS: usize = 13;
-/// The rate cells of a state, the nine a block of a message laid out in cells covers.
-pub const RATE_CELLS: usize = 9;
+/// Message cells a `KECCAK` reads: a block's nine, the rate lanes 0..17 in a layout.
+pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
+/// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
+pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
+/// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
+/// `state` writes them at `out`.
+pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.
 pub type Off = u32;
@@ -79,9 +88,9 @@ pub enum Op {
     },
     Set {
         o: u32,
-        /// The immediate stored into `mem[fp·o]`. A full 128-bit machine word
+        /// The immediate stored into `mem[fp·o]`. A full 192-bit machine word
         /// (`E`); K-valued constants (addresses, small ints) ride the
-        /// low lane with `c1 = 0`.
+        /// low lane with `c1 = c2 = 0`.
         k: E,
     },
     Deref {
@@ -95,52 +104,78 @@ pub enum Op {
         od: u32,
         of: u32,
     },
-    /// `KECCAK`: the Keccak-f\[1600\] permutation of a 25-lane state held in thirteen cells,
-    /// read in the layout `in_odd` names and written to consecutive cells from `out` in the layout
-    /// `out_odd` names (`verifier::layout::keccak_cell_lanes`): the first `out_cells` of the thirteen output
-    /// cells, the others left untouched. The cells read are four
-    /// independently addressed cells `m`, four consecutive cells from `tail`, the cell `b8`, and
-    /// four consecutive cells from `cap` (the capacity lanes 17..25).
+    /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, from their
+    /// byte 0, or from byte 8 under `in_odd` (`verifier::layout::keccak_cell_lanes`): four independently addressed
+    /// cells `m`, four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells
+    /// from `cap` give. Under `val` (an even row) input bytes 42..62 and 62..82 are the values of the slots `x[0]` and
+    /// `x[1]`, each two cells holding a 20-byte value at their bytes 0..20 and zero at 20..32, and the message cells
+    /// hold zero there; without, both slots hold zero.
     ///
-    /// A program absorbs a 136-byte block by XORing its nine message cells into the previous
-    /// output: block `k` of a message laid out in cells starts at cell `17k / 2`, halfway
-    /// through it when `k` is odd, and the odd layout pairs the lanes as such a block's cells
-    /// do. Each prover proves the relation by its Keccak reduction.
+    /// The output, in one mode: under `state` the state's thirteen cells from `out`, its rate from byte 0 or, under
+    /// `out_odd`, byte 8; under `two` its first two cells, 32 bytes; under `place = o` its first 20 bytes at byte `o`
+    /// of the cells from `out`, two, or three when `o = 14`; the executor keeps the cells' other bytes, which the proof
+    /// does not pin. The prover proves the relation by its Keccak reduction.
     Keccak {
         m: [u32; 4],
         tail: u32,
         b8: u32,
         cap: u32,
         out: u32,
-        in_odd: bool,
-        out_odd: bool,
-        out_cells: OutCells,
+        x: [u32; 2],
+        flags: KeccakFlags,
     },
 }
 
-/// How many of a `KECCAK`'s thirteen output cells it writes, from `out` on: the first, the first two (a
-/// 256-bit digest), or all thirteen (a state a later block reads). Two bytecode flags carry the choice, so the
-/// program fixes it, never the prover.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OutCells {
-    One,
-    Two,
-    All,
+/// A `KECCAK`'s flags, the bits of one bytecode word (`verifier::layout::KECCAK_FLAG_*`).
+///
+/// The `Default` value sets no flag, so it names no write mode and [`Self::word`] rejects it: it is a base for struct
+/// update syntax (`KeccakFlags { state: true, ..KeccakFlags::default() }`), not a `KECCAK`'s flags.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct KeccakFlags {
+    /// The message's rate starts at byte 8 of its cells.
+    pub in_odd: bool,
+    /// The written state's rate starts at byte 8 of its cells.
+    pub out_odd: bool,
+    /// Input bytes 42..82 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
+    pub val: bool,
+    /// The whole output state is written, thirteen cells.
+    pub state: bool,
+    /// The output's first two cells are written, 32 bytes.
+    pub two: bool,
+    /// A placed write at byte offset `o`, even and below 16: the cells written, two or three
+    /// (`verifier::layout::placed_cells`), hold the output's 20 bytes there.
+    pub place: Option<u8>,
 }
 
-impl OutCells {
-    /// The cells written.
-    pub const fn cells(self) -> usize {
-        match self {
-            Self::One => 1,
-            Self::Two => 2,
-            Self::All => STATE_CELLS,
-        }
+impl KeccakFlags {
+    /// The bytecode word, or `None` if `place` names no flag or the flags combine as no word may
+    /// ([`verifier::keccak_flags_are_valid`]).
+    pub fn word(&self) -> Option<u64> {
+        use verifier::layout::*;
+        let place = match self.place {
+            None => 0,
+            Some(o) if o % 2 == 0 && o < 16 => 1 << (KECCAK_FLAG_PLACE + o as usize / 2),
+            Some(_) => return None,
+        };
+        let bits = [
+            (self.in_odd, KECCAK_FLAG_IN_ODD),
+            (self.out_odd, KECCAK_FLAG_OUT_ODD),
+            (self.val, KECCAK_FLAG_VAL),
+            (self.state, KECCAK_FLAG_STATE),
+            (self.two, KECCAK_FLAG_TWO),
+        ];
+        let word = bits.iter().fold(place, |w, &(f, k)| w | u64::from(f) << k);
+        verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
-    /// The bytecode flags: whether output cell 1 is written, and whether cells `2..13` are.
-    pub const fn flags(self) -> (bool, bool) {
-        (!matches!(self, Self::One), matches!(self, Self::All))
+    /// The cells written from `out`: the state's 13, its first 2, or a placed write's two or three. Flags with no
+    /// write mode, which no valid word has, give 13.
+    pub fn written(&self) -> usize {
+        match self.place {
+            Some(o) => verifier::layout::placed_cells(o.into()),
+            None if self.two => 2,
+            None => STATE_CELLS,
+        }
     }
 }
 

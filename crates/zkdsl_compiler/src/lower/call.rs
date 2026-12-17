@@ -467,6 +467,7 @@ impl FnLower<'_> {
         for (_, c) in &substs {
             match c {
                 Expr::Lit(n) => write!(name, "_L{n}"),
+                Expr::WideLit(w) => write!(name, "_L{}", crate::field::decimal(*w)),
                 Expr::GPow(k) => write!(name, "_G{k}"),
                 _ => unreachable!(),
             }
@@ -493,10 +494,8 @@ impl FnLower<'_> {
     /// copied into a fresh consecutive run in the caller; an inlined call binds
     /// as [`Self::try_inline`] decides.
     pub(super) fn call(&mut self, callee: &str, args: &[Expr], n_ret: usize) -> Vec<Binding> {
-        if callee == "keccak" || callee == "keccak_cells" {
-            self.fail(format!(
-                "{callee} is a statement: it writes the state or the digest into its `out` run"
-            ))
+        if matches!(callee, "keccak" | "keccak_cells") {
+            self.fail(format!("{callee} is a statement: it returns nothing"))
         };
         self.check_returns(callee, n_ret);
         if let Some(binds) = self.try_inline(callee, args, None) {
@@ -530,7 +529,7 @@ impl FnLower<'_> {
     /// Evaluate `callee(args)` into `dsts`, inlining the callee when it is
     /// `@inline` ([`Self::try_inline`]), else a real call.
     pub(super) fn call_into(&mut self, callee: &str, args: &[Expr], dsts: &[Off]) {
-        if callee == "keccak" || callee == "keccak_cells" {
+        if matches!(callee, "keccak" | "keccak_cells") {
             self.fail(format!("{callee} is a statement, not a value-returning call"))
         };
         self.check_returns(callee, dsts.len());
@@ -585,13 +584,14 @@ impl FnLower<'_> {
     }
 
     /// The value a `Const` parameter takes, as the literal that substitutes for
-    /// it: a `GEN ** k` argument stays a g-power, everything else must fold to a
+    /// it: a `GEN ** k` argument stays a g-power, a wide literal stays itself, everything else must fold to a
     /// compile-time integer (a bound name, a const-array element `DEPTH[lvl]`,
     /// `len(...)`, index arithmetic over other `Const` params). `None` when it
     /// does not fold.
     fn const_arg(&self, a: &Expr) -> Option<Expr> {
         Some(match a {
             Expr::Lit(n) => Expr::Lit(*n),
+            Expr::WideLit(w) => Expr::WideLit(*w),
             Expr::Gen => Expr::GPow(1),
             Expr::GPow(k) => Expr::GPow(*k),
             other => Expr::Lit(self.try_const_int(other)?),

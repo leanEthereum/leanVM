@@ -14,4 +14,15 @@ fn main() {
     {
         println!("cargo:rustc-cdylib-link-arg=-Wl,--no-relax");
     }
+    // On x86-64 glibc Linux, `-z separate-code` and `-e 0` give the addon entry address 0 on a
+    // read-only page, the shape the linked-ELF checkers take for a library that only a dynamic
+    // loader runs: napi's cross `ld` otherwise sets the entry to the start of `.text`. The musl
+    // addon links with Zig, which rejects `-z separate-code`; its addon passes the checkers as is.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
+        && env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64")
+        && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu")
+    {
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-z,separate-code");
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-e,0");
+    }
 }

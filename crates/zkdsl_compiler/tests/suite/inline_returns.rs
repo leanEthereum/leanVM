@@ -1,6 +1,6 @@
 use crate::common::compile;
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use zkdsl_compiler::parse;
 
 const STEP: &str = r#"
@@ -48,7 +48,7 @@ fn inlined_returns_cost_nothing_over_the_body() {
             "x = cur[GEN ** 0]\n        acc = acc * x\n        cur = cur * GEN",
         )
         .replace("WORD", "x");
-    let public = [F128::from(F64(0x1234_5678)), F128::ZERO];
+    let public = [F192::from(F64(0x1234_5678)), F192::ZERO];
     let call = compile(&parse(&call).unwrap());
     let in_place = compile(&parse(&in_place).unwrap());
     let (a, b) = (
@@ -114,8 +114,8 @@ def run(s: StackBuf(1), t: StackBuf(1), k: Const):
 #[test]
 fn inlined_calls_compute_what_real_calls_do() {
     let n = |v: u64| F64(v);
-    let w = |v: &[F64]| v.iter().map(|&x| F128::from(x)).collect::<Vec<_>>();
-    let pi = |a: F64, b: F64| [F128::from(a), F128::from(b)];
+    let w = |v: &[F64]| v.iter().map(|&x| F192::from(x)).collect::<Vec<_>>();
+    let pi = |a: F64, b: F64| [F192::from(a), F192::from(b)];
     let g = |k: u128| F64::G.pow(k);
     let (a, b) = (n(3), n(5));
     let cases = [
@@ -214,7 +214,7 @@ fn constant_arguments_and_destinations_cost_nothing() {
     };
     let call = compile(&parse(&src("y = w * scale(2, 3)\n    s[0] = prod(w, w)")).unwrap());
     let in_place = compile(&parse(&src("y = w * 6\n    s[0] = w * w")).unwrap());
-    let public = [F128::from(F64(0x1234_5678)), F128::ZERO];
+    let public = [F192::from(F64(0x1234_5678)), F192::ZERO];
     let (a, b) = (
         execute(&call, &[], public).unwrap(),
         execute(&in_place, &[], public).unwrap(),

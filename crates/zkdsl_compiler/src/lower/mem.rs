@@ -118,9 +118,9 @@ impl FnLower<'_> {
             // syntax. Any other g-power names its cell (`(GEN ** 2) ** 3` is cell 6).
             let why = match (known.diverging_readings(), small_gpow(c)) {
                 (Some((n, _)), _) => format!(
-                    "reads as the integer {n} but as the field constant {:#x}:{:#x}, so it would \
+                    "reads as the integer {n} but as the field constant {}, so it would \
                      name two different cells. Write `buf[GEN ** k]` for cell k",
-                    c.c1, c.c0
+                    hex(c)
                 ),
                 (None, Some(k)) if plain_int => format!(
                     "is a plain integer naming cell {k}, while the slice `buf[n:n + 1]` reads the \
@@ -128,9 +128,9 @@ impl FnLower<'_> {
                 ),
                 (None, Some(k)) => return self.heap_base(arr, k, span),
                 (None, None) => format!(
-                    "folds to the field constant {:#x}:{:#x}, which is not a g-power up to g^{FOLD_MAX}, \
+                    "folds to the field constant {}, which is not a g-power up to g^{FOLD_MAX}, \
                      so it names no heap cell (did an integer index leak in from a StackBuf conversion?)",
-                    c.c1, c.c0
+                    hex(c)
                 ),
             };
             self.fail(format!("heap index {why}"));
@@ -317,7 +317,7 @@ impl FnLower<'_> {
                     return o;
                 }
                 let has = |s: &Self, e: u128| {
-                    let v: F128 = F64::G.pow(e).into();
+                    let v: F192 = F64::G.pow(e).into();
                     s.scope.const_cells.contains_key(&v)
                 };
                 // Start from the base itself or the nearest materialized step below
@@ -358,6 +358,16 @@ impl FnLower<'_> {
             .checked_add(n)
             .unwrap_or_else(|| self.fail("the frame outgrows 2^32 cells"));
         base
+    }
+
+    /// Cells `from..len` of `run`, which must hold `len` cells (else fail with `what`), as consecutive frame cells:
+    /// a stack run's in place, a heap run's copied through the stack.
+    pub(super) fn exact_run(&mut self, run: CellRun, len: u32, from: u32, what: &str) -> Off {
+        match run {
+            CellRun::Stack { base, len: l } if l == len => base + from,
+            CellRun::Heap { ptr, lo, len: l } if l == len => self.heap_to_stack(ptr, lo + from, len - from),
+            _ => self.fail(what),
+        }
     }
 
     /// A fresh stack run holding the heap run of `len` cells at `ptr`'s g-power offset `lo`.

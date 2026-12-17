@@ -4,13 +4,13 @@
   python3 -I tools/public-closure.py [--formal DIR] --forbid PREFIX... (--firewalls FILE... | --bases MODULE...)
 
 The bases are the modules given, or those each firewall file imports
-(`lean_vm/LeanVM/Guest/B2C/CertFirewall.lean` and the others). A firewall is no `module` file, so
+(`Proofs/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean` and the others). A firewall is no `module` file, so
 it sees its bases' private imports too, and allows the fields' bridge (`Common.FieldBridgeK`), which
 imports CompPoly privately. What a base reaches publicly, every module importing it loads and is
 rebuilt by: this reads the bases' public closure by Lake's rule (`tools/deps.py`): a `module`
 file's `public import`s, everything below a `public meta import`, and a file outside the module
-system's every import, transitively, through the six projects and the packages in
-`lean_vm/.lake/packages`. Headers are read by `tools/import-scan.py`'s reader. A module of the
+system's every import, transitively, through the eight projects and the packages in
+`Proofs/lean_vm/.lake/packages`. Headers are read by `tools/import-scan.py`'s reader. A module of the
 toolchain (`Init`, `Lean`, `Std`, `Lake`) ends a path. It fails, printing a path from a base, on a
 module of the closure that starts with a `--forbid` prefix (an entry ending in `.` is a prefix, any
 other is one module), on any other module with no file (run it after `regen-guest.sh`), and when
@@ -21,7 +21,7 @@ import importlib.util
 import os
 import sys
 
-PROJECTS = ["Statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"]
+PROJECTS = ["Spec", "Security", "Proofs/fast", "Proofs/common", "Proofs/lean_vm"]
 TOOLCHAIN = {"Init", "Lean", "Std", "Lake"}
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("import_scan", os.path.join(HERE, "import-scan.py"))
@@ -30,13 +30,13 @@ _spec.loader.exec_module(import_scan)
 
 
 def roots(formal):
-    """The directories a module's name is a path under: the projects' (`Statement.X` is
-    `Statement/X.lean` under `formal`), their tests' and executables', and each package's."""
-    pkgs = os.path.join(formal, "lean_vm", ".lake", "packages")
+    """The directories a module's name is a path under: the projects' (`Spec.X` is
+    `Spec/X.lean` under `formal`, and likewise `Security.X`), their tests' and executables', and each package's."""
+    pkgs = os.path.join(formal, "Proofs", "lean_vm", ".lake", "packages")
     if not os.path.isdir(pkgs):
         sys.exit(f"public-closure: no {pkgs}: fetch lean_vm's packages first")
-    out = [formal] + [os.path.join(formal, p) for p in PROJECTS[1:]]
-    out += [os.path.join(formal, "lean_vm", d) for d in ("tests", "cli")]
+    out = [formal] + [os.path.join(formal, p) for p in PROJECTS[2:]]
+    out += [os.path.join(formal, "Proofs", "lean_vm", d) for d in ("tests", "cli")]
     return out + [os.path.join(pkgs, p) for p in sorted(os.listdir(pkgs))]
 
 

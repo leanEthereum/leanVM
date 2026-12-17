@@ -1,11 +1,11 @@
-//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/Statement/LeanVmVerifier.lean`),
+//! Pins both verifiers' `WHIR_QUERIES`, the Rust one's and the Lean one's (`formal/Spec/Verifier/Parameters.lean`),
 //! against the search, and the Lean verifier's constants against the Rust one's.
 
 use crate::search::{self, WhirLevelConfig};
 use crate::{read_formal, shapes};
 use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
 
-const LEAN_VERIFIER: &str = "Statement/LeanVmVerifier.lean";
+const LEAN_VERIFIER: &str = "Spec/Verifier/Parameters.lean";
 
 /// A table's entries, per rate, per stack size in the window, each a list `[q,…]`.
 fn entries(queries: impl Fn(usize, usize) -> Vec<usize>) -> Vec<Vec<String>> {
@@ -65,7 +65,7 @@ fn whir_query_table_matches_the_search() {
 }
 
 /// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES` in `crates/verifier/src/whir.rs`,
-/// the last line over `queryTable` in `formal/Statement/LeanVmVerifier.lean`.
+/// the last line over `queryTable` in `formal/Spec/Verifier/Parameters.lean`.
 /// `cargo test --release -p verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]
 #[ignore = "manual table regeneration"]
@@ -78,9 +78,9 @@ fn print_whir_query_table() {
     println!("{}", lean_literal(&rows));
 }
 
-/// The Lean verifier's stack window, grinds and claim cap are the Rust one's, which the provers and the search read. A
-/// verifier asking for fewer bits than the prover grinds still accepts every honest proof, so only this catches a
-/// drift below the target.
+/// The Lean verifier's stack window, security target, query grind and claim cap are the Rust one's, which the prover
+/// and the search read. A verifier asking for fewer bits than the prover grinds still accepts every honest proof, so
+/// only this catches a drift below the target.
 #[test]
 fn lean_constants_match_rust() {
     let source = read_formal(LEAN_VERIFIER);
@@ -89,9 +89,6 @@ fn lean_constants_match_rust() {
         ("maxLogStack", MAX_STACKED_LOG),
         ("securityBits", verifier::SECURITY_BITS as usize),
         ("queryGrindingBits", verifier::QUERY_GRINDING_BITS as usize),
-        ("foldGrindingBits", verifier::FOLD_GRINDING_BITS as usize),
-        ("batchGrindingBits", verifier::BATCH_GRINDING_BITS as usize),
-        ("oodGrindingBits", verifier::OOD_GRINDING_BITS as usize),
         ("maxStackedClaims", verifier::MAX_STACKED_CLAIMS),
     ] {
         assert!(

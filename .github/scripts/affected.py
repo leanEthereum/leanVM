@@ -8,8 +8,8 @@
 selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
 recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
 selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
-(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run
-replaced in the queue (`concurrency`) may have held a change that the next push's diff does not show.
+(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by
+hand may have held a change that the next push's diff does not show.
 """
 
 import os
@@ -19,26 +19,29 @@ import sys
 import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
-# `rust.yml`, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
+# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm"})
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
-# The group of each Lean project, a directory of `formal/` with a `lakefile.toml`.
+# The group of each Lean project, a directory of `formal/` or of `formal/Proofs/` with a `lakefile.toml`, by its
+# path under `formal/`.
 PROJECT_GROUP = {
-    "Statement": "statement",
-    "common": "common",
-    "lean_xmss": "lean_xmss",
-    "lean_sphincs": "lean_sphincs",
-    "lean_da": "lean_da",
-    "lean_vm": "lean_vm",
-    "elf": "sig_asm",
-    "lean_sig_asm": "sig_asm",
+    "Spec": "statement",
+    "Security": "statement",
+    "Proofs/fast": "common",
+    "Proofs/common": "common",
+    "Proofs/lean_vm": "lean_vm",
+    "Bridge": "sig_asm",
+    "Proofs/elf": "sig_asm",
+    "Proofs/lean_sig_asm": "sig_asm",
 }
+# A project's path under `formal/`, in the rules below.
+PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
 
 RUST = frozenset({"rust", "bench"})
-# The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Statement/Data`
+# The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Spec/Data`
 # from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
 RUST_READERS = RUST | {"statement", "lean_vm"}
 # `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
@@ -49,32 +52,36 @@ SCANS = frozenset({"statement", "sig_asm"})
 RULES = [
     (r"\.github/scripts/(test_)?affected\.py|\.github/workflows/changes\.yml", ALL, None),
     (r"\.github/CODEOWNERS", SCANS, None),
+    # Run by hand (`AGENTS.md`, "Benchmarking"). No workflow reaches it, so, as for every such file, every group.
+    (r"\.github/scripts/ci_report\.py", ALL, None),
     # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
     # Read by `crates/verifier`'s test `whir_table`.
-    (r"formal/(?P<project>Statement)/LeanVmVerifier\.lean", RUST, "project"),
-    (r"formal/(?P<project>lean_vm)/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable\.lean", RUST, "project"),
-    # `sig_asm` checks the stack budget's copy in it (`formal/lean_sig_asm/run/check-stack-budget.py`).
-    (r"formal/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
+    (r"formal/(?P<project>Spec)/Verifier/Parameters\.lean", RUST, "project"),
+    # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
+    (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),
-    (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain|\.gitignore)",
+    (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),
     # `guest-export`, which the `statement` job runs.
-    (r"formal/(?P<project>lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
+    (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
     # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
-    (r"formal/(?P<project>[^/]+)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
-    (r"formal/(?P<project>[^/]+)/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
-    (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
-    # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
+    (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
+    (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
+    (rf"formal/{PROJECT}/.*", NONE, "project"),
+    # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
+    # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
+    (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
     (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
-    # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
-    (r"\.gitignore", RUST | {"lean_vm"}, None),
+    # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
+    (r"\.gitignore", RUST | LEAN, None),
     # `sig_asm` builds `lean-pq-native` and the Go bindings, runs them on the proved code and checks the stack budget's
-    # copies (`formal/lean_sig_asm/run/empirical-check.sh`).
+    # copies (`formal/Proofs/lean_sig_asm/run/empirical-check.sh`).
     (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|proved_sphincs|rust|go)/.*"
      r"|(nim|zig)/include/.*)",
      {"sig_asm"}, None),
@@ -94,11 +101,14 @@ def lean_groups(formal):
     """Maps each Lean project to the groups of the projects that require it (`[[require]] path`), directly or not,
     itself included, or to `None` if one of them has no group."""
     requires = {}
-    for name in os.listdir(formal):
+    proofs = os.path.join(formal, "Proofs")
+    names = [n for n in os.listdir(formal) if n != "Proofs"]
+    names += [f"Proofs/{n}" for n in (os.listdir(proofs) if os.path.isdir(proofs) else ())]
+    for name in names:
         lakefile = os.path.join(formal, name, "lakefile.toml")
         if os.path.isfile(lakefile):
             with open(lakefile, "rb") as f:
-                requires[name] = {os.path.basename(os.path.normpath(r["path"]))
+                requires[name] = {os.path.normpath(os.path.join(name, r["path"]))
                                   for r in tomllib.load(f).get("require", []) if "path" in r}
 
     def closure(project):

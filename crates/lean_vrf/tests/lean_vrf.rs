@@ -1,4 +1,5 @@
-use std::ops::Range;
+use std::cell::RefCell;
+use std::ops::{Range, RangeInclusive};
 
 use lean_vrf::*;
 
@@ -10,43 +11,48 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-const HIGH: u32 = (1 << 31) - 3000;
+const HIGH: u32 = u32::MAX - 2999;
 
-/// Ranges that do and do not start at zero or end at a power of two, low and high in the tree, and one
-/// that ends at `2^31`.
-const RANGES: [Range<u32>; 8] = [
-    0..1,
-    0..1024,
-    5..6,
-    3..1000,
-    700..1701,
-    1023..1025,
-    HIGH..HIGH + 2000,
-    (1 << 31) - 5..1 << 31,
+/// Ranges that do and do not start at zero or end before a power of two, low and high in the tree,
+/// one across `2^31` and one that ends at the last slot.
+const RANGES: [RangeInclusive<u32>; 9] = [
+    0..=0,
+    0..=1023,
+    5..=5,
+    3..=999,
+    700..=1700,
+    1023..=1024,
+    (1 << 31) - 3..=(1 << 31) + 2,
+    HIGH..=HIGH + 1999,
+    u32::MAX - 4..=u32::MAX,
 ];
-const ROOTS: [&str; 8] = [
-    "a642d9ee60c7f8f63e57df2c93caf0a7644e611311e534f800254039c0a324c2",
-    "74f00d092cb667bd3ebc3ca8d1c32f902bdef39eb0bbaff2bc07e119142aedc1",
-    "d2b0026ddf95eebe4a37660ccd1f7d089b573dbe4e348b6addf08bde1bc886f6",
-    "6fd3d4c73573774044def0e5399b7c4340d43175a600f578a3042d17448100c0",
-    "e870a61f65ce148b9c46ed0694fee8c5c042a27b0e3d7234bfcca3ec5198142f",
-    "232652ab99dc9a5ab82bb1d8d36c0840d033c84b198f3725e01023e7dda1aee6",
-    "de9cb110436d10e78d34af89ab3e3bec5133e62f9104ab35746ff926d5254be9",
-    "40b1326b90b44a5d63b0117a81025f1bdcc6cade43ad1af3adba58867b6f2ab7",
+/// The ranges' roots, which `vrf_ranges` also checks against [`Spec`].
+const ROOTS: [&str; 9] = [
+    "b21394cc8ae2c395cfbb6a4e95b0797eff67b7f9bf9cfb400690aae48cbd52c1584aae4ae3b0e691",
+    "c1ca81441b463b03d6f9ab54e692637c18279265b9bc3ce03f40a63e4c63d347c1db9b425108149f",
+    "ac5340712811b71e34e47adf17e4a65706451bccfd2a52efd5a6d91933b773b68ae3e9dbdc39cf54",
+    "609a86e82fa32c4359b418c3d510a9c514e56efe3c0ec4b4c633985d838e5851f6f71f9f26202b38",
+    "a15bca7202a459294a7bd73941849ff98b6535bcd60c9432a396ecb760ce13babea6b0c0f38a1eef",
+    "2ee5c79df70d71f385d5d79a3736420c02d2dcb26b8f2724806d3837ddc4df028726d0db25c03f4b",
+    "6405e59729dec5164b0e05beff7045899cf075a9b11331203621f67cb19f77964edea0bd16dc9d75",
+    "b7b1e30a1687181181e8439646d1c5abcfd85d1e9cb0e34c7eff9238d1bc859bcc8c4abcc8b4c60f",
+    "295413220c0280a4d38e9e5ce22a6ca0ab81bb3c3d4aea5350194657fdadd68b3ee5a7c405698b1a",
 ];
 
-/// A range of many 512-slot cached nodes, partial at both ends: its root, and proofs at its ends
-/// and either side of the boundaries between a partial and a whole node and between two whole ones.
+/// A range of many 512-slot cached nodes and secret batches, partial at both ends: its root, and proofs
+/// at its ends and either side of the boundaries between a partial and a whole node and between two
+/// whole ones.
 #[test]
 fn vrf_many_cached_nodes() {
-    let slots = 12_345..162_345;
+    let slots = 12_345..=162_344;
     let key = VrfKey::pruned(seed(), slots.clone()).unwrap();
     let root = key.root();
+    assert_eq!(root, Spec::new(seed(), slots.clone()).node(VRF_TREE_DEPTH, 0));
     assert_eq!(
         hex(&root),
-        "b2a20b8e5d0a0b5ef079f5d0a73e64a46ce8c8970d8de1c06bfcd80dd6e73b55"
+        "9903f6b6ccc6a0bde4c068f56648f1c5e390f3593248315f64c3e06a6204db800382b1d0a950d3d6"
     );
-    for slot in [slots.start, 12_799, 12_800, 51_199, 51_200, slots.end - 1] {
+    for slot in [*slots.start(), 12_799, 12_800, 51_199, 51_200, *slots.end()] {
         assert!(
             verify_vrf_proof(&root, slot.into(), &key.proof(slot).unwrap()),
             "slot {slot}"
@@ -54,33 +60,82 @@ fn vrf_many_cached_nodes() {
     }
 }
 
-/// Every slot of each range opens under the root, and no slot outside it has a proof.
+/// The tree as the module doc defines it, one hash at a time, keeping the last secret batch.
+struct Spec {
+    seed: [u8; 32],
+    slots: Range<u64>,
+    batch: RefCell<(u64, Vec<u8>)>,
+}
+
+impl Spec {
+    fn new(seed: [u8; 32], slots: RangeInclusive<u32>) -> Self {
+        let slots = u64::from(*slots.start())..u64::from(*slots.end()) + 1;
+        Self {
+            seed,
+            slots,
+            batch: RefCell::new((u64::MAX, Vec::new())),
+        }
+    }
+
+    fn shake40(parts: &[&[u8]]) -> VrfValue {
+        let mut out = [0; 40];
+        keccak256::shake256(parts, &mut out);
+        out
+    }
+
+    fn secret(&self, slot: u64) -> VrfValue {
+        let mut batch = self.batch.borrow_mut();
+        if batch.0 != slot / 1024 {
+            let mut bytes = vec![0; 1024 * 40];
+            keccak256::shake256(&[b"VRF_SECRET", &self.seed, &(slot / 1024).to_le_bytes()], &mut bytes);
+            *batch = (slot / 1024, bytes);
+        }
+        batch.1[40 * (slot % 1024) as usize..][..40].try_into().unwrap()
+    }
+
+    fn node(&self, height: usize, index: u64) -> VrfValue {
+        let below = index << height..(index + 1) << height;
+        if below.end <= self.slots.start || below.start >= self.slots.end {
+            return Self::shake40(&[b"VRF_SURROGATE", &self.seed, &index.to_le_bytes(), &[height as u8]]);
+        }
+        if height == 0 {
+            return Self::shake40(&[b"VRF_LEAF", &self.secret(index), &index.to_le_bytes()]);
+        }
+        Self::shake40(&[&self.node(height - 1, 2 * index), &self.node(height - 1, 2 * index + 1)])
+    }
+}
+
+/// Every slot of each range opens under the root, which is the module doc's, and no slot outside it
+/// has a proof.
 #[test]
 fn vrf_ranges() {
     for (slots, expected) in RANGES.into_iter().zip(ROOTS) {
         let key = VrfKey::pruned(seed(), slots.clone()).unwrap();
         let root = key.root();
+        let spec = Spec::new(seed(), slots.clone());
+        assert_eq!(root, spec.node(VRF_TREE_DEPTH, 0), "{slots:?}");
         assert_eq!(hex(&root), expected, "{slots:?}");
         for slot in slots.clone() {
-            assert!(
-                verify_vrf_proof(&root, slot.into(), &key.proof(slot).unwrap()),
-                "{slots:?}, slot {slot}"
-            );
+            let proof = key.proof(slot).unwrap();
+            assert_eq!(proof[0], spec.secret(slot.into()), "{slots:?}, slot {slot}");
+            assert!(verify_vrf_proof(&root, slot.into(), &proof), "{slots:?}, slot {slot}");
         }
-        assert!(key.proof(slots.start.wrapping_sub(1)).is_none() && key.proof(slots.end).is_none());
+        let (before, after) = (slots.start().wrapping_sub(1), slots.end().wrapping_add(1));
+        assert!(key.proof(before).is_none() && key.proof(after).is_none());
     }
 }
 
 #[test]
 fn vrf_bounds() {
-    assert!(VrfKey::pruned(seed(), 0..(1 << 31) + 1).is_none());
-    assert!(VrfKey::pruned(seed(), 5..5).is_none());
-    let key = VrfKey::pruned(seed(), 0..16).unwrap();
+    #[allow(clippy::reversed_empty_ranges)]
+    let empty = 5..=4;
+    assert!(VrfKey::pruned(seed(), empty).is_none());
+    let key = VrfKey::pruned(seed(), 0..=15).unwrap();
     let proof = key.proof(9).unwrap();
     assert!(verify_vrf_proof(&key.root(), 9, &proof));
     assert!(!verify_vrf_proof(&key.root(), 10, &proof));
-    // The leaf commits to the whole slot, not only to the 31 bits that choose its path.
-    assert!(!verify_vrf_proof(&key.root(), 9 + (1 << 31), &proof));
+    // The leaf commits to the whole slot, not only to the 32 bits that choose its path.
+    assert!(!verify_vrf_proof(&key.root(), 9 + (1 << 32), &proof));
 }
 
 /// A key rebuilt from its cache has the same root, cache and proofs; a malformed cache, a wrong
@@ -90,51 +145,43 @@ fn vrf_cache_bytes() {
     for (slots, expected) in RANGES.into_iter().zip(ROOTS) {
         let built = VrfKey::pruned(seed(), slots.clone()).unwrap();
         let (cache, root) = (built.cache_to_bytes(), built.root());
-        let secret = built.proof(slots.start).unwrap()[0];
+        let secret = built.proof(*slots.start()).unwrap()[0];
         assert!(
-            !cache.windows(32).any(|window| window == secret),
+            !cache.windows(40).any(|window| window == secret),
             "{slots:?}: the cache holds a secret"
         );
 
         let key = VrfKey::from_cache_bytes(seed(), &root, &cache).unwrap();
         assert_eq!(hex(&key.root()), expected, "{slots:?}");
         assert_eq!(key.cache_to_bytes(), cache);
-        assert_eq!(key.proof(slots.start), built.proof(slots.start));
+        assert_eq!(key.proof(*slots.start()), built.proof(*slots.start()));
 
-        assert!(VrfKey::from_cache_bytes(seed(), &[0; 32], &cache).is_none());
+        assert!(VrfKey::from_cache_bytes(seed(), &[0; 40], &cache).is_none());
         assert!(VrfKey::from_cache_bytes([0; 32], &root, &cache).is_none());
         assert!(VrfKey::from_cache_bytes(seed(), &root, &cache[..cache.len() - 1]).is_none());
-        assert!(VrfKey::from_cache_bytes(seed(), &root, &[&cache[..], &[0; 32]].concat()).is_none());
+        assert!(VrfKey::from_cache_bytes(seed(), &root, &[&cache[..], &[0; 40]].concat()).is_none());
         // Ranges with as many cached nodes, which the root alone does not tell apart.
-        for (start, end) in [
-            (slots.start.wrapping_sub(1), slots.end),
-            (slots.start + 1, slots.end),
-            (slots.start, slots.end - 1),
-            (slots.start, slots.end + 1),
+        let (first, last) = (*slots.start(), *slots.end());
+        for (first, last) in [
+            (first.wrapping_sub(1), last),
+            (first.wrapping_add(1), last),
+            (first, last.wrapping_sub(1)),
+            (first, last.wrapping_add(1)),
         ] {
-            let wrong_range = [&start.to_le_bytes(), &end.to_le_bytes(), &cache[8..]].concat();
+            let wrong_range = [&first.to_le_bytes(), &last.to_le_bytes(), &cache[8..]].concat();
             assert!(
                 VrfKey::from_cache_bytes(seed(), &root, &wrong_range).is_none(),
-                "{slots:?} loaded as {start}..{end}"
+                "{slots:?} loaded as {first}..={last}"
             );
         }
     }
 }
 
-/// `VrfKey::new`'s root is the specification's `compute_vrf_root(seed)`, written here as it defines it. Slow: it
-/// hashes every slot of the tree, twice.
+/// `VrfKey::new`'s root is the full tree's, as [`Spec`] computes it. Slow: it hashes every slot of the
+/// tree, twice.
 #[test]
 #[ignore]
-fn vrf_new_is_compute_vrf_root() {
-    fn node(seed: &[u8; 32], height: usize, index: u64) -> keccak256::Hash {
-        if height == 0 {
-            let secret = keccak256::hash(&[&b"VRF_SECRET"[..], seed, &index.to_le_bytes()].concat());
-            return keccak256::hash(&[&b"VRF_LEAF"[..], &secret, &index.to_le_bytes()].concat());
-        }
-        keccak256::hash_pair(
-            &node(seed, height - 1, 2 * index),
-            &node(seed, height - 1, 2 * index + 1),
-        )
-    }
-    assert_eq!(VrfKey::new(seed()).root(), node(&seed(), VRF_TREE_DEPTH, 0));
+fn vrf_new_is_the_full_tree() {
+    let spec = Spec::new(seed(), 0..=u32::MAX);
+    assert_eq!(VrfKey::new(seed()).root(), spec.node(VRF_TREE_DEPTH, 0));
 }

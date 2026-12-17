@@ -51,13 +51,12 @@ so $\padw{n}$ costs $\kappa$ steps, unrolled from the low bit.
 Split on the top bit $x_{\kappa-1}$. If $n_{\kappa-1}=0$, every $x$ with $x_{\kappa-1}=1$ counts; if $n_{\kappa-1}=1$, none with $x_{\kappa-1}=0$ does. The others count when their low bits do.
 \end{proof}
 
-
-\begin{lemma}[Every element outside $\K$ generates $\E$]\label{lem:kbasis}
-For $a\in\E\setminus\K$, the set $\{1,a\}$ is a $\K$-basis of $\E$.
+\begin{lemma}[Every element outside $\K$ is a cubic generator]\label{lem:kbasis}
+For $a\in\E\setminus\K$, the set $\{1,a,a^{2}\}$ is a $\K$-basis of $\E$.
 \end{lemma}
 
 \begin{proof}
-A $\K$-relation $c_0+c_1a=0$ with $c_1\neq0$ would put $a=-c_0/c_1$ in $\K$, so $c_1=0$ and then $c_0=0$: the two are $\K$-independent, and two independent elements of a space of $\K$-dimension $[\E:\K]=2$ are a basis.
+Degrees multiply in the tower $\K\subseteq\K(a)\subseteq\E$, so $[\E:\K(a)]\,[\K(a):\K]=[\E:\K]=3$. That degree is prime and $[\K(a):\K]>1$ because $a\notin\K$, hence $[\K(a):\K]=3$ and $\K(a)=\E$. The minimal polynomial of $a$ over $\K$ then has degree $3$, so $1,a,a^{2}$ are $\K$-independent, and three independent elements of a space of $\K$-dimension $3$ are a basis.
 \end{proof}
 
 \begin{lemma}[Schwartz-Zippel]\label{lem:sz}
@@ -121,8 +120,6 @@ A public-coin protocol is \emph{round-by-round (RBR) sound with errors} $(\varep
 \end{definition}
 
 Interactive soundness error is then at most $\sum_i \varepsilon_i$. After Fiat-Shamir, it is $\max_i \varepsilon_i$ per random-oracle query~\cite{CCHLRR19,BCS16}.
-
-\paragraph{Grinding.}\label{sec:grinding} Before a verifier message, the prover may have to find a proof of work of $b$ bits (\S\ref{sec:e2e-fiat-shamir}), which divides the message's round-by-round error (Definition~\ref{def:rbr}) by $2^b$. Every message is held to $2^{-125}$: one of error $N/|\E|$ grinds $\max(0,\lceil\log_2N\rceil-3)$ bits, hence none for $N\le8$, as for every sumcheck round. The PCS fixes its own grinds.
 
 \begin{definition}[Inner-product commitment scheme]\label{def:ipcs}
 A \emph{weighted claim} about a multilinear $g:\cube{M}\to\K$ is a pair $(W,c)$ asserting $\inner{W}{g}=c$, with $c\in\E$ and the weight $W:\cube{M}\to\E$ \emph{MLE-friendly}: the verifier can evaluate $\mle{W}$ anywhere in $\mathrm{poly}(M)$ operations. An \emph{inner-product commitment scheme} commits to $g$ and later proves any such claim,

@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -22,11 +21,18 @@ internal static unsafe partial class Native
         public nuint Length;
     }
 
-#pragma warning disable CA2255 // The resolver must be registered before the first P/Invoke.
-    [ModuleInitializer]
-#pragma warning restore CA2255
-    internal static void RegisterResolver() =>
+    /// <summary>
+    /// Registers the <c>LEAN_PQ_NATIVE_PATH</c> resolver, then fails the first use of this class with a
+    /// library of another ABI revision: the marker must bind through the resolver, like every later call.
+    /// </summary>
+    static Native()
+    {
         NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, Resolve);
+        AbiMarker();
+    }
+
+    [LibraryImport(Library, EntryPoint = "lpq_abi_4")]
+    private static partial void AbiMarker();
 
     /// <summary>
     /// Loads <c>LEAN_PQ_NATIVE_PATH</c> when set; otherwise the runtime probes as usual, finding the
@@ -147,7 +153,7 @@ internal static unsafe partial class Native
     internal static partial int VrfKeyFromSeed(byte* seed, nuint seedLength, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed_pruned")]
-    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint start, uint end, out VrfKeyHandle output);
+    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_cache_bytes")]
     internal static partial int VrfKeyFromCacheBytes(

@@ -71,13 +71,23 @@ unsafe fn bytes<'a>(data: *const u8, len: usize, name: &str) -> Result<&'a [u8],
             "{name} must not be null when its length is non-zero"
         ));
     }
+    if len > isize::MAX as usize {
+        return Err(format!("{name} length overflow"));
+    }
+    // SAFETY: `len` is non-zero and at most `isize::MAX`, `data` is non-null, and the C ABI
+    // requires `data` to point to `len` readable bytes for the duration of the call.
     Ok(std::slice::from_raw_parts(data, len))
 }
 
-unsafe fn bytes32(data: *const u8, len: usize, name: &str) -> Result<[u8; 32], String> {
-    bytes(data, len, name)?
-        .try_into()
-        .map_err(|_| format!("{name} must be exactly 32 bytes, got {len}"))
+unsafe fn array<const N: usize>(
+    data: *const u8,
+    len: usize,
+    name: &str,
+) -> Result<[u8; N], String> {
+    if len != N {
+        return Err(format!("{name} must be exactly {N} bytes, got {len}"));
+    }
+    Ok(bytes(data, len, name)?.try_into().expect("the length is N"))
 }
 
 unsafe fn records<'a>(
@@ -138,6 +148,10 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
         .collect()
 }
 
+/// The ABI revision marker, declared in the header: bump its name with every record or signature change.
+#[no_mangle]
+pub extern "C" fn lpq_abi_4() {}
+
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
     ffi(|| lean_pq::setup(threads).map_err(|e| e.to_string()))
@@ -169,7 +183,9 @@ pub unsafe extern "C" fn lpq_last_error(out: *mut LpqBuffer) -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn lpq_buffer_free(data: *mut u8, len: usize) {
     if !data.is_null() && len != 0 {
-        drop(Box::from_raw(ptr::slice_from_raw_parts_mut(data, len)));
+        let mut buffer = Box::from_raw(ptr::slice_from_raw_parts_mut(data, len));
+        // A buffer can hold a secret key's seed: wiped, best effort, as `lean_pq` wipes a key's.
+        lean_xmss::internals::wipe(&mut buffer);
     }
 }
 
@@ -207,7 +223,7 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_seed_pruned(
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "secret-key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let seed = array(seed, seed_len, "seed")?;
         let key = xmss::SecretKey::pruned(seed, first..=last).map_err(|e| e.to_string())?;
         put_handle(out, XmssSecretKeyHandle(key));
         Ok(())
@@ -234,7 +250,7 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_bytes(
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "secret-key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let seed = array(seed, seed_len, "seed")?;
         let public_key =
             xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
                 .map_err(|e| e.to_string())?;
@@ -294,7 +310,7 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = array(message, message_len, "message")?;
         let signature = key
             .0
             .sign(&message, leaf_index)
@@ -318,16 +334,69 @@ pub unsafe extern "C" fn lpq_xmss_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        let public_key =
-            xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
-                .map_err(|e| e.to_string())?;
-        let message = bytes32(message, message_len, "message")?;
-        let signature = xmss::Signature::from_bytes(bytes(signature, signature_len, "signature")?)
-            .map_err(|e| e.to_string())?;
-        public_key
-            .verify(&message, &signature)
-            .map_err(|e| e.to_string())
+        let result = proved_sphincs::xmss::verify_raw(
+            public_key,
+            public_key_len,
+            message,
+            message_len,
+            signature,
+            signature_len,
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::XmssPublicKey,
+            lean_pq::Encoding::XmssSignature,
+        );
+        verified(result, lengths, encodings, xmss::SIGNATURE_LEN, || {
+            // The lengths were checked, so the signature decodes: its leaf index names the failure.
+            let signature = bytes(signature, signature_len, "signature")
+                .and_then(|bytes| xmss::Signature::from_bytes(bytes).map_err(|e| e.to_string()));
+            match signature {
+                Ok(signature) => lean_pq::Error::XmssVerify {
+                    leaf_index: signature.leaf_index(),
+                }
+                .to_string(),
+                Err(error) => error,
+            }
+        })
     })
+}
+
+/// A `verify_raw` result as the C ABI reports it: the error `invalid()` words for a signature that
+/// does not verify, else the argument's error, worded as [`bytes`] and [`array`] word it.
+fn verified(
+    result: proved_sphincs::RawVerifyResult,
+    (public_key_len, message_len, signature_len): (usize, usize, usize),
+    (public_key, signature): (lean_pq::Encoding, lean_pq::Encoding),
+    signature_expected: usize,
+    invalid: impl FnOnce() -> String,
+) -> Result<(), String> {
+    use proved_sphincs::RawVerifyResult::*;
+    let null = |name: &str| {
+        Err(format!(
+            "{name} must not be null when its length is non-zero"
+        ))
+    };
+    let length = |encoding, expected, actual| {
+        Err(lean_pq::Error::InvalidLength {
+            encoding,
+            expected,
+            actual,
+        }
+        .to_string())
+    };
+    match result {
+        Valid => Ok(()),
+        InvalidSignature => Err(invalid()),
+        PkNull => null("public key"),
+        PkLen => length(public_key, PUBLIC_KEY_LEN, public_key_len),
+        MsgNull => null("message"),
+        MsgLen => Err(format!(
+            "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
+        )),
+        SigNull => null("signature"),
+        SigLen => length(signature, signature_expected, signature_len),
+    }
 }
 
 #[no_mangle]
@@ -349,7 +418,7 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_from_seed(
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "secret-key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let seed = array(seed, seed_len, "seed")?;
         put_handle(
             out,
             SphincsSecretKeyHandle(sphincs::SecretKey::from_seed(seed)),
@@ -401,7 +470,7 @@ pub unsafe extern "C" fn lpq_sphincs_secret_key_sign(
 ) -> c_int {
     ffi(|| {
         let key = handle(key, "secret-key")?;
-        let message = bytes32(message, message_len, "message")?;
+        let message = array(message, message_len, "message")?;
         let signature = key.0.sign(&message);
         put_buffer(out, signature.to_bytes().to_vec())
     })
@@ -422,43 +491,22 @@ pub unsafe extern "C" fn lpq_sphincs_verify(
     signature_len: usize,
 ) -> c_int {
     ffi(|| {
-        match proved_sphincs::verify_raw(
+        let result = proved_sphincs::verify_raw(
             public_key,
             public_key_len,
             message,
             message_len,
             signature,
             signature_len,
-        ) {
-            proved_sphincs::RawVerifyResult::Valid => Ok(()),
-            proved_sphincs::RawVerifyResult::InvalidSignature => {
-                Err(lean_pq::Error::SphincsVerify.to_string())
-            }
-            proved_sphincs::RawVerifyResult::PkNull => {
-                Err("public key must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::PkLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsPublicKey,
-                expected: PUBLIC_KEY_LEN,
-                actual: public_key_len,
-            }
-            .to_string()),
-            proved_sphincs::RawVerifyResult::MsgNull => {
-                Err("message must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::MsgLen => Err(format!(
-                "message must be exactly {MESSAGE_LEN} bytes, got {message_len}"
-            )),
-            proved_sphincs::RawVerifyResult::SigNull => {
-                Err("signature must not be null when its length is non-zero".to_owned())
-            }
-            proved_sphincs::RawVerifyResult::SigLen => Err(lean_pq::Error::InvalidLength {
-                encoding: lean_pq::Encoding::SphincsSignature,
-                expected: sphincs::SIGNATURE_LEN,
-                actual: signature_len,
-            }
-            .to_string()),
-        }
+        );
+        let lengths = (public_key_len, message_len, signature_len);
+        let encodings = (
+            lean_pq::Encoding::SphincsPublicKey,
+            lean_pq::Encoding::SphincsSignature,
+        );
+        verified(result, lengths, encodings, sphincs::SIGNATURE_LEN, || {
+            lean_pq::Error::SphincsVerify.to_string()
+        })
     })
 }
 
@@ -483,9 +531,18 @@ unsafe fn inputs<'a>(
         if children.is_null() {
             return Err("children must not be null when the count is non-zero".to_owned());
         }
-        std::slice::from_raw_parts(children, child_count)
-            .iter()
-            .map(|&child| handle(child, "aggregate").map(|child| &child.0))
+        if child_count > lean_pq::MAX_CHILDREN {
+            return Err(lean_pq::Error::TooManyChildren {
+                count: child_count,
+                max: lean_pq::MAX_CHILDREN,
+            }
+            .to_string());
+        }
+        // SAFETY: `children` is non-null, `i < child_count <= MAX_CHILDREN`, and the C ABI
+        // requires `children` to point to `child_count` readable handle pointers. Each is read
+        // unaligned, so `children` needs no alignment.
+        (0..child_count)
+            .map(|i| handle(children.add(i).read_unaligned(), "aggregate").map(|child| &child.0))
             .collect::<Result<Vec<_>, _>>()?
     };
     let xmss = records(
@@ -523,7 +580,7 @@ unsafe fn inputs<'a>(
     Ok((children, xmss, sphincs))
 }
 
-/// Claim lists, from concatenated 64-byte public key | message records.
+/// Claim lists, from concatenated 80-byte public key | message records.
 type Claims = (
     Vec<(xmss::PublicKey, Message)>,
     Vec<(sphincs::PublicKey, Message)>,
@@ -699,7 +756,7 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed(
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "VRF key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
+        let seed = array(seed, seed_len, "seed")?;
         put_handle(out, VrfKeyHandle(vrf::Key::new(seed)));
         Ok(())
     })
@@ -709,14 +766,14 @@ pub unsafe extern "C" fn lpq_vrf_key_from_seed(
 pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
     seed: *const u8,
     seed_len: usize,
-    start: u32,
-    end: u32,
+    first: u32,
+    last: u32,
     out: *mut *mut VrfKeyHandle,
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "VRF key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
-        let key = vrf::Key::pruned(seed, start..end).map_err(|e| e.to_string())?;
+        let seed = array(seed, seed_len, "seed")?;
+        let key = vrf::Key::pruned(seed, first..=last).map_err(|e| e.to_string())?;
         put_handle(out, VrfKeyHandle(key));
         Ok(())
     })
@@ -734,8 +791,8 @@ pub unsafe extern "C" fn lpq_vrf_key_from_cache_bytes(
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "VRF key")?;
-        let seed = bytes32(seed, seed_len, "seed")?;
-        let root = bytes32(root, root_len, "root")?;
+        let seed = array(seed, seed_len, "seed")?;
+        let root = array(root, root_len, "root")?;
         let key = vrf::Key::from_cache_bytes(seed, &root, bytes(cache, cache_len, "cache")?)
             .map_err(|e| e.to_string())?;
         put_handle(out, VrfKeyHandle(key));
@@ -785,16 +842,10 @@ pub unsafe extern "C" fn lpq_vrf_verify(
     proof_len: usize,
 ) -> c_int {
     ffi(|| {
-        let root = bytes32(root, root_len, "root")?;
-        let proof = bytes(proof, proof_len, "proof")?;
-        if proof.len() != vrf::PROOF_LEN {
-            return Err(format!(
-                "proof must be exactly {} bytes, got {proof_len}",
-                vrf::PROOF_LEN
-            ));
-        }
-        let (nodes, _) = proof.as_chunks::<32>();
-        let proof: vrf::Proof = nodes.try_into().expect("proof has 32 nodes");
+        let root = array(root, root_len, "root")?;
+        let proof = array::<{ vrf::PROOF_LEN }>(proof, proof_len, "proof")?;
+        let (values, _) = proof.as_chunks::<{ vrf::VALUE_LEN }>();
+        let proof: vrf::Proof = values.try_into().expect("a proof is 32 values");
         vrf::verify(&root, slot, &proof).map_err(|e| e.to_string())
     })
 }

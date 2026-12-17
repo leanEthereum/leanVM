@@ -1,18 +1,18 @@
-//! Benchmark CLI for signature and blob proofs, recursion, and the Fibonacci demo.
+//! Benchmark CLI for signature and blob proofs, recursion, signing, and the Fibonacci demo.
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 use clap::{Parser, Subcommand};
-use experimental_dispatch::ExperimentalProver;
-use stable_lean_vm_core::StableProver;
+use dispatch::TieredProver as P;
 
 mod benchmark;
 mod fibonacci;
 mod report;
+mod signing;
 
-/// Run the CLI's command on prover `P`.
-fn run<P: isa::Prover>(cli: Cli) {
+/// Run the CLI's command.
+fn run(cli: Cli) {
     P::set_num_threads(cli.threads);
     P::set_low_memory(cli.low_memory);
     P::init();
@@ -22,7 +22,7 @@ fn run<P: isa::Prover>(cli: Cli) {
     }
     match cli.command {
         Command::Aggregate { xmss, sphincs, blobs } => {
-            benchmark::run_aggregation::<P>(xmss, sphincs, blobs, cli.log_inv_rate, plan);
+            benchmark::run_aggregation(xmss, sphincs, blobs, cli.log_inv_rate, plan);
         }
         Command::Recursion {
             n,
@@ -31,7 +31,7 @@ fn run<P: isa::Prover>(cli: Cli) {
             blobs_per_leaf,
             leaf_log_inv_rate,
         } => {
-            benchmark::run_recursion::<P>(
+            benchmark::run_recursion(
                 n,
                 xmss_per_leaf,
                 sphincs_per_leaf,
@@ -42,17 +42,9 @@ fn run<P: isa::Prover>(cli: Cli) {
                 plan,
             );
         }
-        Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
+        Command::Fibonacci { n } => fibonacci::run_fibonacci(n, cli.log_inv_rate, plan),
+        Command::Sign { xmss, sphincs, json } => signing::run_signing(xmss, sphincs, cli.threads, json, plan),
     }
-}
-
-/// Which of the two provers runs.
-#[derive(Clone, Copy, clap::ValueEnum)]
-enum Prover {
-    /// The stable prover.
-    Stable,
-    /// The experimental prover.
-    Experimental,
 }
 
 #[derive(Parser)]
@@ -84,17 +76,13 @@ struct Cli {
     #[arg(long, global = true, default_value_t = 0)]
     threads: usize,
 
-    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`), experimental prover only.
+    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`).
     #[arg(long, global = true)]
     low_memory: bool,
 
     /// Idle seconds before each measured pass.
     #[arg(long, global = true, default_value_t = 2)]
     cooldown: u64,
-
-    /// The prover to run, before the subcommand.
-    #[arg(long, value_enum)]
-    prover: Prover,
 
     #[command(subcommand)]
     command: Command,
@@ -150,15 +138,22 @@ enum Command {
         #[arg(long, default_value = "2000000")]
         n: usize,
     },
+    /// Generate keys and sign with each on the prover's thread pool, then verify. At least one count must be nonzero.
+    Sign {
+        /// leanXMSS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        xmss: usize,
+        /// leanSPHINCS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        sphincs: usize,
+        /// Print, in place of the report, the times as Bencher Metric Format, which CI compares.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn main() {
     let cli = Cli::parse();
-    match cli.prover {
-        Prover::Stable => run::<StableProver>(cli),
-        Prover::Experimental => {
-            eprintln!("experimental prover tier: {:?}", experimental_dispatch::tier());
-            run::<ExperimentalProver>(cli)
-        }
-    }
+    eprintln!("prover tier: {:?}", dispatch::tier());
+    run(cli)
 }

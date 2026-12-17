@@ -17,14 +17,14 @@ pub(super) struct Known {
     /// The compile-time INTEGER, wanted by a size, an index, a bound, an exponent.
     pub(super) int: Option<u128>,
     /// The FIELD element a value position sees, where `+` is XOR.
-    pub(super) field: Option<F128>,
+    pub(super) field: Option<F192>,
     /// The ADDRESS the compiler tracks: a base cell times `g^exp`.
     pub(super) addr: Option<GAddr>,
 }
 
 impl Known {
     /// The integer and field readings when both exist and disagree.
-    pub(super) fn diverging_readings(self) -> Option<(u128, F128)> {
+    pub(super) fn diverging_readings(self) -> Option<(u128, F192)> {
         let (n, f) = (self.int?, self.field?);
         (f != crate::field::word(n)).then_some((n, f))
     }
@@ -47,8 +47,8 @@ fn gmul(a: GAddr, b: GAddr) -> Option<GAddr> {
 }
 
 /// `b^k` by square-and-multiply, in logarithmically many field operations.
-pub(super) fn field_pow(b: F128, mut k: u32) -> F128 {
-    let (mut acc, mut sq) = (F128::ONE, b);
+pub(super) fn field_pow(b: F192, mut k: u32) -> F192 {
+    let (mut acc, mut sq) = (F192::ONE, b);
     while k > 0 {
         if k & 1 == 1 {
             acc *= sq;
@@ -107,6 +107,10 @@ impl FnLower<'_> {
                     run: None,
                 }),
                 ..int(*n)
+            },
+            Expr::WideLit(w) => Known {
+                field: Some(*w),
+                ..Known::default()
             },
             Expr::Gen => gpow(1),
             Expr::GPow(k) => gpow(*k),
@@ -192,10 +196,10 @@ impl FnLower<'_> {
                 }
             }
             // A constant-array element, as a field value or as the integer those
-            // bits spell.
+            // bits spell, which a word with a nonzero `c2` has not.
             Expr::Index(..) => match self.const_array_elem(e) {
                 Some(v) => Known {
-                    int: Some(crate::field::int(v)),
+                    int: crate::field::int(v),
                     field: Some(v),
                     addr: None,
                 },
@@ -233,7 +237,7 @@ impl FnLower<'_> {
     /// `e` as a compile-time FIELD constant, where `+` is XOR. `None` for a
     /// runtime value or for arithmetic the field has no meaning for (`-`, `//`,
     /// `%`).
-    pub(super) fn try_field_const(&self, e: &Expr) -> Option<F128> {
+    pub(super) fn try_field_const(&self, e: &Expr) -> Option<F192> {
         self.eval(e).field
     }
 
@@ -262,8 +266,8 @@ impl FnLower<'_> {
     }
 
     /// If `e` is `NAME[i]` for a top-level constant array `NAME` with a
-    /// compile-time index `i`, its element (a raw `u128`).
-    fn const_array_elem(&self, e: &Expr) -> Option<F128> {
+    /// compile-time index `i`, its element.
+    fn const_array_elem(&self, e: &Expr) -> Option<F192> {
         if let Expr::Index(arr, idx) = e
             && let Expr::Var(v) = arr.as_ref()
             && let Some(a) = self.const_arrays.get(v.as_str())
@@ -295,20 +299,20 @@ impl FnLower<'_> {
     /// preserve. So `x + 0` lowers to just `x`: no cell, no XOR. Kills the
     /// `acc = 0; acc = acc + t` accumulator seed and similar.
     pub(super) fn add_identity<'e>(&self, a: &'e Expr, b: &'e Expr) -> Option<&'e Expr> {
-        if self.try_field_const(a) == Some(F128::ZERO) {
+        if self.try_field_const(a) == Some(F192::ZERO) {
             return Some(b);
         }
-        (self.try_field_const(b) == Some(F128::ZERO)).then_some(a)
+        (self.try_field_const(b) == Some(F192::ZERO)).then_some(a)
     }
 
     /// The surviving operand of `a * b` when the other is a compile-time one, a
     /// no-op multiply. Kills the `acc = GEN ** 0` (= 1) accumulator seed's first
     /// `1 * f` in every product loop.
     pub(super) fn mul_identity<'e>(&self, a: &'e Expr, b: &'e Expr) -> Option<&'e Expr> {
-        if self.try_field_const(a) == Some(F128::ONE) {
+        if self.try_field_const(a) == Some(F192::ONE) {
             return Some(b);
         }
-        (self.try_field_const(b) == Some(F128::ONE)).then_some(a)
+        (self.try_field_const(b) == Some(F192::ONE)).then_some(a)
     }
 
     /// The field value of `e` when it is a trivial compile-time constant (a
@@ -350,9 +354,9 @@ impl FnLower<'_> {
                 if let Some((n, f)) = self.eval(leaf).diverging_readings() {
                     self.fail(format!(
                         "const(...) reads its operators as integer arithmetic, but it cannot reinterpret \
-                         `{leaf:?}`, which is the integer {n} and the value {:#x}:{:#x}: two different \
+                         `{leaf:?}`, which is the integer {n} and the value {}: two different \
                          numbers. Bind it in one regime and name that one",
-                        f.c1, f.c0
+                        hex(f)
                     ))
                 }
             }
@@ -385,7 +389,7 @@ impl FnLower<'_> {
 }
 
 /// The `k <= FOLD_MAX` with `g^k == c`, if there is one.
-pub(super) fn small_gpow(c: F128) -> Option<u128> {
+pub(super) fn small_gpow(c: F192) -> Option<u128> {
     let c = as_base(c)?;
     std::iter::successors(Some(F64::ONE), |&p| Some(p * F64::G))
         .take(FOLD_MAX as usize + 1)

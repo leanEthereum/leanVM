@@ -1,10 +1,11 @@
 //! Programs that compiled to something other than what they say, or crashed the
 //! compiler. Each is now rejected with a diagnostic, or compiled as written.
 
-use crate::common::compile;
+use crate::common::{compile, compile_error};
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128, g_pow};
-use zkdsl_compiler::parse;
+use primitives::field::{F64, F192, g_pow};
+use std::collections::BTreeMap;
+use zkdsl_compiler::{parse, parse_with_replacements};
 
 #[test]
 fn ambiguous_programs_are_rejected_when_parsed() {
@@ -84,7 +85,7 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         ),
         // Collected one word per integer, and the failed allocation aborted the process.
         (
-            "def main():\n    out = StackBuf(13)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
+            "def main():\n    out = StackBuf(2)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
             "at most 1048576 words",
         ),
         (
@@ -101,29 +102,25 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "def main():\n    b = StackBuf(1)\n    hint_windows_exponent(b, GEN, 0, 1, 2, 4294967295)\n    return\n",
             "its StackBuf destination has 1",
         ),
-        // `cap=` absorbs with no padding, and ignored `pad_tail=1`.
+        // `state=` absorbs with no padding, and ignored `len=`.
         (
-            "def main():\n    s = StackBuf(13)\n    keccak([0, 0], [0, 0], s)\n    t = StackBuf(4)\n    o = StackBuf(13)\n    keccak([0, 0], [0, 0], o, tail=t, cap=s, pad_tail=1)\n    return\n",
-            "takes no len= or pad_tail=",
+            "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(13)\n    keccak([0, 0], [0, 0], o, tail=t, state=s, len=64)\n    return\n",
+            "takes no len=",
         ),
     ] {
-        let ast = parse(src).unwrap();
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted:\n{src}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(src);
         assert!(msg.contains(want), "`{msg}` does not say `{want}`, for:\n{src}");
     }
 }
 
 #[test]
 fn programs_compile_as_written() {
-    let runs = |src: &str, witness: &[(&str, F128)]| {
+    let runs = |src: &str, witness: &[(&str, F192)]| {
         let witness: Vec<_> = witness
             .iter()
             .map(|&(name, v)| (name.to_string(), vec![vec![v]]))
             .collect();
-        execute(&compile(&parse(src).unwrap()), &witness, [F128::ZERO; 2])
+        execute(&compile(&parse(src).unwrap()), &witness, [F192::ZERO; 2])
             .unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     };
     // Integers past `u32` were compared as field elements, `2^33 XOR 2^33 = 0`.
@@ -134,7 +131,7 @@ fn programs_compile_as_written() {
     // The stream name was substituted too, so the run read stream `8`.
     runs(
         "SEED = 8\n\ndef main():\n    s = StackBuf(1)\n    hint_witness(s, \"SEED\")\n    assert s[0] == 8\n    return\n",
-        &[("SEED", F128::from(F64(8)))],
+        &[("SEED", F192::from(F64(8)))],
     );
     // Identical builtin arms were taken for a fused dispatch to a function named after the builtin.
     runs(
@@ -190,6 +187,14 @@ fn nested_return_in_main_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// Nothing wrote a parameter of `main`, which has no caller, so the prover chose `x` and the assertion held.
+#[test]
+#[should_panic(expected = "`main` takes no parameters")]
+fn parameter_of_main_is_rejected() {
+    let src = "def main(x):\n    assert x == 5\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
 /// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
 /// makes.
 #[test]
@@ -200,11 +205,7 @@ fn valued_return_in_main_is_rejected() {
         "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
         "def main():\n    return 0\n".to_string(),
     ] {
-        let ast = parse(&src).expect("parse");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("compiled: {src:?}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
     }
     compile(
@@ -219,7 +220,7 @@ fn valued_return_in_main_is_rejected() {
 /// fails does not. Arms of a `match` share their frame cells, and a branch's join cell has one writer per path.
 #[test]
 fn copy_removal_keeps_every_path() {
-    let run = |src: &str| execute(&compile(&parse(src).unwrap()), &[], [F128::ZERO; 2]);
+    let run = |src: &str| execute(&compile(&parse(src).unwrap()), &[], [F192::ZERO; 2]);
     let honest = [
         // `x[0]` is 1 on one path only, so `x[0] * w` is no copy of `w`.
         "def f(c, y, w, v):\n    x = StackBuf(1)\n    if c == 0:\n        x[0] = 1\n    else:\n        x[0] = y\n    z = x[0] * w\n    assert z == v\n    return 0\n\ndef main():\n    r = f(GEN, GEN ** 3, GEN ** 5, GEN ** 8)\n    return\n",
@@ -245,8 +246,8 @@ fn zero_power_evaluates_its_base() {
     let run = |x: u64| {
         execute(
             &compile(&parse(src).unwrap()),
-            &[("x".into(), vec![vec![F128::from(F64(x))]])],
-            [F128::ZERO; 2],
+            &[("x".into(), vec![vec![F192::from(F64(x))]])],
+            [F192::ZERO; 2],
         )
     };
     run(1).unwrap();
@@ -265,7 +266,7 @@ fn fused_match_evaluates_its_selector_first() {
     ] {
         let src =
             format!("{head}    r = match(log(sel(saved)), {arms})\n    assert r == saved[1] * GEN ** 11\n    return\n");
-        execute(&compile(&parse(&src).unwrap()), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
+        execute(&compile(&parse(&src).unwrap()), &[], [F192::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     }
 }
 
@@ -398,4 +399,25 @@ fn string_syntax_python_reads_otherwise_is_rejected() {
         "{main}    print(\"x # it's\", x)  # a \"quote\", a 'quote', a \\ and \"\"\"\n    return\n"
     ))
     .unwrap();
+}
+
+/// An empty element of a constant array was skipped, so `A = [1, , 3]` held two elements and `assert A[1] == 3` ran.
+/// Python reads the list as a syntax error. An empty placeholder value before the last element was dropped the same
+/// way.
+#[test]
+fn empty_constant_array_element_is_rejected() {
+    let main = "\n\ndef main():\n    return\n";
+    for list in ["[1, , 3]", "[, 1]", "[1, 3,,]", "[,]"] {
+        let err = parse(&format!("A = {list}{main}")).expect_err(list);
+        assert!(err.contains("empty element"), "{err}, for {list}");
+    }
+    let empty = BTreeMap::from([("Z1_PLACEHOLDER".to_string(), String::new())]);
+    let filled = parse_with_replacements(&format!("Z = [1, Z1_PLACEHOLDER, 3]{main}"), &empty);
+    let err = filled.expect_err("accepted an empty placeholder element");
+    assert!(err.contains("empty element"), "{err}");
+    // An empty list and one trailing comma are as Python reads them.
+    for (list, len) in [("[]", 0), ("[ ]", 0), ("[1, 3,]", 2)] {
+        let ast = parse(&format!("A = {list}{main}")).unwrap();
+        assert_eq!(ast.const_arrays[0].1.len(), len, "{list}");
+    }
 }

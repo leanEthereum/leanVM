@@ -2,7 +2,7 @@
 
 use crate::field::{E, K};
 use crate::hash::{Digest, keccak_hash};
-use crate::layout::{BUS_BITS, MAX_LOG_BYTECODE, OP_DEREF, OP_KECCAK, TAG};
+use crate::layout::*;
 use crate::multilinear::eq_kernel;
 use crate::{VerifierError, require};
 use std::collections::BTreeMap;
@@ -106,11 +106,12 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         let slot = |s: usize| stacked_bytecode[s * n + pc];
         let zero_from = |first: usize| (first..1 << BUS_BITS).all(|s| slot(s) == 0);
         (0..3).all(|s| slot(s) == 0)
-            && match (0..=OP_KECCAK).find(|&op| slot(3) == 1 << op) {
+            && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
                 Some(OP_KECCAK) => {
-                    slot(12) <= 1 && slot(13) <= 1 && matches!((slot(14), slot(15)), (0, 0) | (1, 0) | (1, 1))
+                    keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
                 }
+                Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -121,9 +122,27 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
+/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
+
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; exactly one write mode,
+/// the state, its first two cells or a placed write; the odd output layout only for the state; the value slots read
+/// on an even row.
+pub fn keccak_flags_are_valid(word: u64) -> bool {
+    let flag = |k: usize| word >> k & 1 == 1;
+    let modes = (word >> KECCAK_FLAG_PLACE).count_ones()
+        + u32::from(flag(KECCAK_FLAG_STATE))
+        + u32::from(flag(KECCAK_FLAG_TWO));
+    word >> KECCAK_FLAGS == 0
+        && modes == 1
+        && !(flag(KECCAK_FLAG_OUT_ODD) && !flag(KECCAK_FLAG_STATE))
+        && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::xorshift;
     use crate::layout::OP_XOR;
     use crate::multilinear::multilinear_eval;
 
@@ -131,19 +150,13 @@ mod tests {
     fn evaluate_matches_the_fold() {
         // Programs of XORs with random operands: distinct words, a repeated one (the opcode), zero slots, at the
         // largest size zero blocks (slots 7 to 15), and points on both sides of the block split.
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            state
-        };
+        let mut next = xorshift(0x9E37_79B9_7F4A_7C15);
         for variables in [BUS_BITS, BUS_BITS + 3, BLOCK_LOG, BLOCK_LOG + 2] {
             let n = 1 << (variables - BUS_BITS);
             let mut stacked_bytecode = vec![0u64; 1 << variables];
             stacked_bytecode[3 * n..4 * n].fill(1 << OP_XOR);
             stacked_bytecode[4 * n..7 * n].fill_with(&mut next);
-            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next())).collect();
+            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next(), next())).collect();
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));

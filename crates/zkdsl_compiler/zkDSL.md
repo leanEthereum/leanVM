@@ -1,10 +1,10 @@
 # zkDSL Language Reference (leanVM)
 
-The zkDSL is a Python-syntax language that compiles to the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^128), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the underlying VM and proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
+The zkDSL is a Python-syntax language that compiles to the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^192), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the underlying VM and proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
 
-Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak` and `keccak_cells`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
+Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak`, `keccak_cells` and `keccak_row`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
 
-Entry points: `zkdsl_compiler::parse` / `parse_with_replacements` → `zkdsl_compiler::compile`, a `CompiledProgram` (crate `isa`) → `isa::Program::from` → `cpu::prove` / `verify` in either prover tree.
+Entry points: `zkdsl_compiler::parse` / `parse_with_replacements` → `zkdsl_compiler::compile`, a `CompiledProgram` (crate `isa`) → `isa::Program::from` → `cpu::prove` / `verify` in `crates/prover/lean_vm_core`.
 
 ## Dev experience
 
@@ -14,17 +14,17 @@ The repo ships a root [`pyrightconfig.json`](../../pyrightconfig.json) with `"ex
 
 The fields are
 
-`K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^2 + x*y + 1) = GF(2^128)`, a word `c0 + c1*y` with `c0, c1 ∈ K`.
+`K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^3 + y + 1) = GF(2^192)`, a word `c0 + c1*y + c2*y^2` with `c0, c1, c2 ∈ K`.
 
 Machine **words** (the contents of a memory cell, an immediate, a hashed value) are elements of `E`. **Addresses**, the program counter, the frame pointer, the `JUMP` condition, read counters, operands, opcodes, and domain separators live in the 64-bit subfield `K = GF(2^64)`. There are no runtime integers.
 
-- `+` is field addition = bitwise **XOR** (128-bit on words, so `x + x == 0`),
+- `+` is field addition = bitwise **XOR** (192-bit on words, so `x + x == 0`),
 - `*` is multiplication in `E`; for g-powers and addresses it stays within `K`,
 - `/` is runtime field division, `a / b = a · b⁻¹`. It costs one `MUL`: the compiler leaves the quotient cell unset and emits the checked relation `quotient · b == a`, which witness generation back-solves. A zero divisor under a nonzero dividend is unprovable; `0 / 0` leaves the quotient unconstrained (any value satisfies the relation), so never divide where both operands can be zero. This is distinct from `//`, compile-time integer floor division in sizes and indices,
-- an integer literal `n < 2^128` is the full machine word whose two 64-bit limbs its bits spell: `c0` its low 64 bits, `c1` its high 64 bits. So every word has a literal. Thus `5` is `1 + x^2`, not the integer five, and the literal `18446744073709551616` is the tower element `y`. Written `2 ** 64` in a value position it is not: `**` there is a field power, so it is `x^64` reduced. `const(2 ** 64)` is the literal,
+- an integer literal `n < 2^192` is the full machine word whose three 64-bit limbs its bits spell: `c0` its bits 0 to 63, `c1` its bits 64 to 127, `c2` its bits 128 to 191. So every word has a literal. Thus `5` is `1 + x^2`, not the integer five, the literal `18446744073709551616` (`2^64`) is the tower element `y`, and `340282366920938463463374607431768211456` (`2^128`) is `y^2`. Integer arithmetic stays below `2^128`, so a literal of `2^128` or more is a value only, with no integer reading: an index, a bound or a `const(...)` rejects it, and a global constant over one is a field expression. Written `2 ** 64` in a value position it is not: `**` there is a field power, so it is `x^64` reduced. `const(2 ** 64)` is the literal,
 - `GEN` is the fixed generator `g = x` of the 64-bit subfield `K^×` (multiplicative order `2^64 − 1`),
 - `GEN ** e` is the compile-time constant `g^e ∈ K` (`**` takes base `GEN` and a compile-time integer exponent: a literal, a constant, an `unroll` variable, `len(...)`, or index arithmetic of those). So `buf[GEN ** i]` names heap cell `i` directly inside an `unroll` loop, with no running-pointer cursor.
-- constant arithmetic means different things in the two positions, and this is a silent trap: `a + b` on two constants is **integer** addition in an index, a bound or a keyword (`buf[GEN ** (i + 1)]`, `unroll(0, n + 1)`, `len=16 * (q + 1)`), and **XOR** in a value, where `1 + 1` is `0`. So a literal built in a value position must not add overlapping integers: `tweak = base + (level + 1) * SHIFT` drops the whole term on odd levels. Products are safe (an integer times a power of two below `2^64` is that shift, as long as no bit leaves its limb; times `y` it is a shift only of a `K`-valued word, since `y^2 = x*y + 1`); to add, name the regime with `const(...)`: `tweak = base + const((level + 1) * SHIFT)`.
+- constant arithmetic means different things in the two positions, and this is a silent trap: `a + b` on two constants is **integer** addition in an index, a bound or a keyword (`buf[GEN ** (i + 1)]`, `unroll(0, n + 1)`, `len=16 * (q + 1)`), and **XOR** in a value, where `1 + 1` is `0`. So a literal built in a value position must not add overlapping integers: `tweak = base + (level + 1) * SHIFT` drops the whole term on odd levels. Products are safe (an integer times a power of two below `2^64` is that shift, as long as no bit leaves its limb; times `y` it is a shift only of a word with `c2 = 0`, since `y^3 = y + 1`); to add, name the regime with `const(...)`: `tweak = base + const((level + 1) * SHIFT)`.
 - a **global constant** and a **`Const` parameter** are integer-arithmetic throughout, which is deliberate (it is what makes a derived size right) but means the same text means different things in the two places: `STEP = 3 + 1` is the integer `4` everywhere it appears, while the identical `x = 3 + 1` written inside a function is the field element `2`. Neither is wrong; they are two regimes, and a name crossing between them is where the trap bites.
 - a **compile-time `if`** must say which regime it means when the two disagree. The fold decides on the integer reading while the runtime test of the same condition compares field values, so `if 3 + 1 == 4` is true one way and false the other. Such a condition is **rejected**; write `if const(3 + 1 == 4):` to decide it with integer arithmetic, or spell the operands so the two readings agree (a product or a shift rather than a sum of overlapping integers). A condition whose readings already agree needs no wrapper.
 - `base ** e` with a **non-`GEN`** base and a compile-time exponent `e` below `2^32` is square-and-multiply: integer arithmetic in an index/bound position (`2 ** c`), or field arithmetic in a value position (`x ** k`, e.g. a loop counter `g^i` raised to a stride to reach cell `i·stride`). The base may be runtime.
@@ -39,7 +39,7 @@ A program is a **single** `.py` file:
 from snark_lib import *   # for Python tooling; skipped by the compiler
 
 
-def main():               # required entry point
+def main():               # required entry point, with no parameters
     ...
     return                # bare: main has no caller, so a value here is a compile error
 
@@ -54,7 +54,7 @@ Ordinary functions may return scalars, `HeapBuf` pointers, and `StackBuf` values
 
 ## Public input
 
-Memory cells `m[0]` and `m[1]` hold the two public-input words, each an F128 machine word. A program *publishes* results by asserting them against those cells through the write-once heap store (the pointer `g^0` addresses absolute memory):
+Memory cells `m[0]` and `m[1]` hold the two public-input words, each a machine word. A program *publishes* results by asserting them against those cells through the write-once heap store (the pointer `g^0` addresses absolute memory):
 
 ```python
 p = GEN ** 0
@@ -87,7 +87,7 @@ def main():
     return
 ```
 
-Each constant is **evaluated as a compile-time integer expression** (or a field-valued one such as `GEN ** 2`) and substituted as a single literal everywhere its name appears below, so unlike a `Const` parameter it needs no call site and works in every literal position. Integer arithmetic is the point: it is what makes a derived size come out right, as in `N_TWEAK_WORDS = 2 + CHAIN_STEPS * V + LOG_LIFETIME`. Constants must precede the `def`s and are resolved *before* variables, so a constant name is **reserved**: do not reuse it as a function, parameter or local name. A constant may not take the name of a builtin or of the language's own words (`GEN`, `log`, `range`, `unroll`, `mul_range`, `print`), which it would replace everywhere they appear. A constant whose integer arithmetic overflows a `u128`, goes negative or divides by zero is an error, not a field value. Text inside a string literal (a stream name, a print label) is never substituted. (Syntactically, `N = 8` is just a Python module global.)
+Each constant is **evaluated as a compile-time integer expression** (or a field-valued one such as `GEN ** 2`) and substituted as a single literal everywhere its name appears below, so unlike a `Const` parameter it needs no call site and works in every literal position. Integer arithmetic is the point: it is what makes a derived size come out right, as in `N_TWEAK_WORDS = 2 + CHAIN_STEPS * V + LOG_LIFETIME`. Constants must precede the `def`s and are resolved *before* variables, so a constant name is **reserved**: do not reuse it as a function, parameter or local name. A constant may not take the name of a builtin or of the language's own words (`GEN`, `log`, `range`, `unroll`, `mul_range`, `print`), which it would replace everywhere they appear. A constant whose integer arithmetic overflows a `u128`, goes negative or divides by zero is an error, not a field value. A constant that is a literal of `2^128` or more, or a field expression over one, is substituted as its literal. Text inside a string literal (a stream name, a print label) is never substituted. (Syntactically, `N = 8` is just a Python module global.)
 
 **Placeholders** let a host fill values at compile time without editing the source. Any identifier may be mapped to replacement text before parsing (`parse_with_replacements`, taking a `BTreeMap<String, String>`); the replacement is identifier-bounded (`FOO` does not touch `FOOBAR`). The idiom is a placeholder feeding a constant:
 
@@ -103,7 +103,7 @@ so one source template compiles at many sizes. An unfilled placeholder (no repla
 
 ### Constant arrays
 
-A global constant may be a **list literal**, `NAME = [a, b, c]`, of compile-time values (integers or field values, each a `<const-expr>`). Unlike a scalar constant it is **not** textually substituted; it is carried to lowering and consumed at compile time:
+A global constant may be a **list literal**, `NAME = [a, b, c]`, of compile-time values (integers or field values, each a `<const-expr>`). As in Python, it may end with one trailing comma, but an empty element (`[a, , c]`) is a compile error. Unlike a scalar constant it is **not** textually substituted; it is carried to lowering and consumed at compile time:
 
 ```python
 QUERIES = [290, 177, 145]          # or QUERIES = QUERIES_PLACEHOLDER, filled "[290, 177, 145]"
@@ -200,11 +200,11 @@ Two families of binding are folded and carried **virtually**, costing no instruc
 
 - **g-powers and shifted pointers**: a cursor like `s = s * GEN` or a pointer view `p = buf * GEN ** k`. The offset folds into the `DEREF` address of each access; only a scalar use materializes it.
 - **field constants**: a value built from literals / `GEN ** k` by field `+` and `*`, e.g. a running weight `w = w * CHAIN_LENGTH` in an unrolled loop. The arithmetic that advances it is compile-time (zero instructions); each use is one `SET` of the folded constant.
-A store into a stack cell is NOT virtual: `sa[k] = other` always emits. If the cell already holds a value the store is the write-once equality *assertion* below, which is what makes `s[k] = <checked value>` pin a hint and a pre-written `keccak` output verify a digest; if it does not, the store is what gives the cell its value. The compiler tracks nothing to tell those apart, the machine's write-once memory being what distinguishes them.
+A store into a stack cell is NOT virtual: `sa[k] = other` emits a write of the cell. If the cell already holds a value the store is the write-once equality *assertion* below, which is what makes `s[k] = <checked value>` pin a hint and a pre-written `keccak` output verify a digest; if it does not, the store is what gives the cell its value. The compiler tracks nothing to tell those apart, the machine's write-once memory being what distinguishes them. A store that is a plain copy into a cell nothing else in the frame writes is the exception: when `other` is a temporary of the frame, outside every run and hint, the copy pass (`src/opt.rs`) computes `other` into the cell itself and drops the copy, so the store emits nothing and the cell is still written once.
 
 ## Debugging
 
-`print(expr)` / `print("label", expr)` displays a value at witness generation (prover side only, with no constraints and nothing entering the transcript). The label defaults to the argument's source text; output goes to stderr as `[print] label = ...`, showing the decimal reading for small integers, `g^k` when the value is a small g-power (both when they overlap: `8 (g^3)`), or `c1:c0` hex otherwise, the high limb first. Each print costs one anchor instruction, so the witness differs from a print-free build: strip prints before benchmarking.
+`print(expr)` / `print("label", expr)` displays a value at witness generation (prover side only, with no constraints and nothing entering the transcript). The label defaults to the argument's source text; output goes to stderr as `[print] label = ...`, showing the decimal reading for small integers, `g^k` when the value is a small g-power (both when they overlap: `8 (g^3)`), or `c2:c1:c0` hex otherwise, the high limb first. Each print costs one anchor instruction, so the witness differs from a print-free build: strip prints before benchmarking.
 
 ## Memory
 
@@ -226,7 +226,7 @@ An **integer** index is rejected, other than `1`: a literal, a name bound to one
 
 **Compile-time indices are bounds-checked.** When the whole index is a compile-time exponent and the pointer resolves to a declared `HeapBuf` (directly, or through shifted aliases like `row = buf * GEN ** k`), the compiler rejects `index >= size`, and the same for the spans of `hint_witness` and `keccak` slices. **Runtime** indices are not checked (their value is unknown at compile time): there the buffer remains a region convention, and a stray access surfaces at proving time as a write-once conflict or wild deref.
 
-**Where a buffer is reserved.** The executor reserves memory with a bump pointer, and the proof's memory model (`formal/lean_vm/LeanVM/Guest/Memory/Alloc.lean`) places each call's frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. So a `HeapBuf` that some run allocates after a call has its allocation hint moved to just before the function's first call (before the statement holding it, or the chain of `match`es, when the call is in a branch); no instruction changes, since the pointer is a fresh cell only the hint writes. One that no run allocates after a call stays where it is, such as one in a branch arm before the call, or in another arm of the call's branch. A buffer that moves must be allocated on every run that reaches it (not in an `if` or `match` arm, nor past a `return`), and its size must be a literal, a constant `GEN ** k`, or a cell written on every path to the call (an argument, a value a hint writes to the frame, or the result of an instruction there or in every arm of a branch there; a cell a `DEREF` only linked does not count): compute a size before the first call, or move the buffer and the code after it into a function of its own. Nor may a buffer that moves pass one that stays and that some run allocates before it, such as one before the call in its arm, or in another arm of the call's branch: the moved one would come first, so allocate the other before that statement too. Any other buffer is a compile error naming it.
+**Where a buffer is reserved.** The executor reserves memory with a bump pointer, and the proof's memory model (`formal/Proofs/lean_vm/LeanVM/Guest/Memory/Alloc.lean`) places each call's frame, then its `HeapBuf`s in the order it allocates them, then its callees' subtrees. So a `HeapBuf` that some run allocates after a call has its allocation hint moved to just before the function's first call (before the statement holding it, or the chain of `match`es, when the call is in a branch); no instruction changes, since the pointer is a fresh cell only the hint writes. One that no run allocates after a call stays where it is, such as one in a branch arm before the call, or in another arm of the call's branch. A buffer that moves must be allocated on every run that reaches it (not in an `if` or `match` arm, nor past a `return`), and its size must be a literal, a constant `GEN ** k`, or a cell written on every path to the call (an argument, a value a hint writes to the frame, or the result of an instruction there or in every arm of a branch there; a cell a `DEREF` only linked does not count): compute a size before the first call, or move the buffer and the code after it into a function of its own. Nor may a buffer that moves pass one that stays and that some run allocates before it, such as one before the call in its arm, or in another arm of the call's branch: the moved one would come first, so allocate the other before that statement too. Any other buffer is a compile error naming it.
 
 ### `StackBuf(n)`: frame-cell runs, indexed by compile-time integers
 
@@ -249,7 +249,7 @@ A runtime index through such a pointer is unchecked, as on the heap, but it fail
 
 ### Slices: `buf[lo:hi]`
 
-`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, thirteen for a state, and one, two or thirteen for `out`); `hint_witness` accepts any supported literal length. Two forms:
+`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, thirteen for a state, and two or thirteen for `out`, two or three for a `keccak_row` placed write); `hint_witness` accepts any supported literal length. Two forms:
 
 - **compile-time bounds** (integers, as for stack indexes): frame cells `base+lo .. base+hi` of a `StackBuf`, or heap cells `ptr·g^lo .. ptr·g^hi` of a `HeapBuf`, so `hb[2:4]` is the pair `g^2, g^3`;
 - **runtime start, heap only**: `buf[i:i + k]` with a runtime g-power index `i` (e.g. a loop counter) and literal length `k` names the cells `buf·i`, `buf·i·g`, and so on; one `MUL` folds `i` into the pointer. The `hi` bound cannot be evaluated, only shape-checked: it must be syntactically `lo + k` (`buf[b * GEN ** 2 : b * GEN ** 2 + 2]` is fine). A `StackBuf` slice cannot have a runtime start: frame offsets are baked into the bytecode operands.
@@ -332,7 +332,7 @@ The one dispatch construct. It matches the **log** of a g-power scrutinee agains
 
 Arms produce VALUES: every arm writes its results into the same cells, which is sound under write-once because exactly one arm runs. A target may be a name, bound after the join, or a **`StackBuf` element**, which the arms write into directly and which costs one instruction less than a name plus a store. The ABI returns into cells the CALLER picks, the same reason `sb[i] = f(x)` never needed a temporary, so reach for the element form wherever a returned value's home is a buffer slot. A target index must be a compile-time integer inside the buffer, both errors naming the line; a `HeapBuf` element is not a target, its cells not being frame cells. Multiple targets take a multi-return call as the arm body.
 
-A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`walk_group` in the recursion guest, whose arms hash straight into the caller's `walks`). The price is code size, a copy of every arm at each `match`.
+A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`lx_group` in the guest, whose arms' `wots_chain` hashes write straight into the caller's `grid` and `vals`). The price is code size, a copy of every arm at each `match`.
 
 **Lowering** reads the arm's entry from a *jump table* in memory and jumps there: `DEREF` slot `x` of the match's table, then `JUMP`, so a dispatch costs 3 cycles (with the `SET` of the join), independent of the arm count, and the arms sit anywhere, unaligned and of any length. Every `match` has its table, one cell per arm, in `main`'s frame, which sits at a fixed address (`fp = g^0`): slot `j` of a table at offset `t` is the cell `g^(t+j)`, which is `x·g^t` for `x = g^j`, one `DEREF` with `t` as its immediate. The program begins, before `main` and in its frame, by writing every slot, one `SET` each, so a program pays once for each arm in its bytecode, however often its matches run.
 
@@ -360,7 +360,7 @@ A plain `if` still folds on its own when both sides are compile-time integers an
 ### `const(...)` in a value position
 
 ```python
-tweak = TW_NODE + const((level + 1) * P_MUL) + tau   # (level+1)*P_MUL as integers
+word = base + const((level + 1) * 2 ** 8) + tau   # (level+1)*2**8 as integers
 ```
 
 The same wrapper, the same meaning: read this with **integer** arithmetic and emit the literal. It is needed because `+` in a value position is XOR, so `level + 1` with `level = 3` is 2 rather than 4, and silently: the value is well-formed, just not the one the arithmetic reads like. `-`, `//` and `%` have no field meaning at all, so `const(...)` is the only way to write them in a value position.
@@ -369,7 +369,7 @@ The inner expression must be a compile-time integer (a literal, a global constan
 
 In a position that is ALREADY integer arithmetic (a size, a count, an exponent, a bound, a stack index, a global constant) the wrapper is transparent: it asks for the only reading there is, so it changes nothing and is allowed rather than redundant. Where it earns its keep is a value, a condition, and anywhere `-`, `//` or `%` has to appear.
 
-The wrapper reinterprets the **operators**, not the leaves, and that is the whole of its meaning. Two consequences. A leaf whose own two readings disagree is rejected rather than silently read one way, so `n = 2 + 3` (the cell holds `2 XOR 3` = 1, the name's integer reading is 5) may not appear inside one: bind it in one regime and name that one. And the arithmetic runs on a leaf's **bit pattern**, so an element of a field-valued constant array is read as the integer those bits spell, which is not what field arithmetic on it would give: `const(TABLE[i] * 2)` doubles the bit pattern where `TABLE[i] * 2` is a field product.
+The wrapper reinterprets the **operators**, not the leaves, and that is the whole of its meaning. Two consequences. A leaf whose own two readings disagree is rejected rather than silently read one way, so `n = 2 + 3` (the cell holds `2 XOR 3` = 1, the name's integer reading is 5) may not appear inside one: bind it in one regime and name that one. And the arithmetic runs on a leaf's **bit pattern**, so an element of a field-valued constant array is read as the integer those bits spell (one with a nonzero `c2` has none, and is rejected), which is not what field arithmetic on it would give: `const(TABLE[i] * 2)` doubles the bit pattern where `TABLE[i] * 2` is a field product.
 
 ## Assertions
 
@@ -383,7 +383,7 @@ A proof-enforced inequality, in **3 instructions and no branch**: `XOR` for `x =
 
 ### Range checks: `assert log x < log Y` and `assert log x < k`
 
-The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30`. The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack. Three memory columns fit at `2^28` cells, but not at `2^29`; the other committed columns can limit a run sooner. `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
+The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30`. The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack. Four memory columns fill the stack at `2^28` cells, so the other committed columns limit a run sooner. `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
 
 ```python
 assert log(x) < log(GEN ** 8)
@@ -420,19 +420,17 @@ def pack64x2(a, b):
     return a + 18446744073709551616 * b
 ```
 
-The inline helper takes three cycles, one `JUMP`, one `MUL` and one `XOR`, and returns the 128-bit packing `a.c0 + b.c0*y`, the word `(a.c0, b.c0)`. Assignment-target lowering writes its return directly into the destination, including an already-written cell whose second write is an equality assertion. A caller needing only membership uses `assert_in_k` directly and pays no packing arithmetic.
+The inline helper takes three cycles, one `JUMP`, one `MUL` and one `XOR`, and returns the packing `a.c0 + b.c0*y`, the word `(a.c0, b.c0, 0)`. Assignment-target lowering writes its return directly into the destination, including an already-written cell whose second write is an equality assertion. A caller needing only membership uses `assert_in_k` directly and pays no packing arithmetic.
 
-The recursion transcript's challenge is the sponge's first two 64-bit lanes as one extension field element, `c0 + c1*y`. A two-cell digest `state = [s0, s1]` holds those lanes as the word `s0`, so the challenge is `state[0]` itself, at no cost.
+The recursion transcript's challenge is the permutation output's first two cells read as words, `cell0 + y^2*cell1`: the extension field element `lane0 + lane1*y + lane2*y^2 + lane3*y^3`, with `y^3 = y + 1`. A guest reads it with one `MUL` and one `XOR`, and splits `cell1` only for a grind, whose proof of work is lane 3.
 
-`hint_f128_limbs(dest, value)` writes the first `len(dest)` (1 or 2) limbs of `value`, each as a `K`-valued word, into a `StackBuf`. It is untrusted advice: a caller binds the limbs with `assert_in_k` and by rebuilding `value` from them, which the uniqueness of `c0 + c1*y` makes binding.
+`hint_limbs(dest, value)` writes the first `len(dest)` (1 to 3) limbs of `value`, each as a `K`-valued word, into a `StackBuf`. It is untrusted advice: a caller binds the limbs with `assert_in_k` and by rebuilding `value` from them, which the uniqueness of `c0 + c1*y + c2*y^2` makes binding.
 
 ## KECCAK
 
 ```python
-h = StackBuf(13)
-keccak(a, b, h)                       # the hash of the 64 bytes (a, b); h[0:2] is the digest
 d = StackBuf(2)
-keccak(a, b, d)                       # just the digest, written in place
+keccak(a, b, d)                       # the hash of the 64 bytes (a, b): the digest, written in place
 keccak(t[0:2], t[x:x + 2], t[4:6])    # slices of one large StackBuf
 keccak(h[0:2], hb[0:2], hb[2:4])      # HeapBuf slices, input and output
 keccak([tweak, pp], [word, 0], out, len=48)  # a 48-byte message, the padding in b's second cell
@@ -441,39 +439,40 @@ keccak_cells(run, out)                # the hash of the whole run, however many 
 keccak_cells(run, out, len=292)       # run = StackBuf(19): the hash of its first 292 bytes
 keccak_cells([w[3 * k] for k in unroll(0, 20)], out)  # scattered words, read where they lie
 
-# A 304-byte hash in two calls: a block pair of seventeen cells, the state carried.
+# A 304-byte hash in two calls: a block pair of seventeen cells, then the rest from its state.
 st = StackBuf(13)
 keccak_cells(pair, st, final=0)       # pair = StackBuf(17), two blocks, no padding
 keccak_cells([18, 19], out, state=st)
 
-# A duplex step in overwrite mode (Fiat-Shamir): lanes 0..16 are the eight message cells
-# as given, lanes 16..25 (the transcript's capacity) the last five cells of the previous
-# output `st`.
-keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], cap=st)
+# A duplex step (Fiat-Shamir): the eight message cells are lanes 0..16, lanes 16..25 are st's.
+nxt = StackBuf(13)
+keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], state=st)
 ```
 
-The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. The compiler XORs a block's nine cells into the previous output and emits one `KECCAK`, which reads the state in the cell layout of the block's parity and writes it in the next block's, so every XOR is of whole cells. The compiler also places the padding `0x01 ‖ 0^* ‖ 0x80`.
+The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A cell a `KECCAK` reads or writes is two lanes, in its limbs `c0` and `c1`, and its `c2` must be zero. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. Each block is one `KECCAK`, which reads the block's nine cells in the cell layout of its parity and four capacity cells. A state is thirteen cells (`isa::STATE_CELLS`): its rate, lanes 0..17, in a cell layout, then its capacity, lanes 17..25, two lanes a cell. A block after the first continues the state of the block before it: the earlier `KECCAK` writes its whole state in the later one's layout, and the later one reads each message cell XORed into the state cell it lines up with (one `XOR` a cell, none for a literal zero cell) and the state's capacity cells. The compiler places the padding `0x01 ‖ 0^* ‖ 0x80`.
 
-Both builtins are **statements**: they write into `out` the first cells of the 13-cell sponge state it holds: the whole state for a 13-cell `out`, the digest (its first two cells) for a 2-cell one, its first cell for a 1-cell one. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
+Both builtins are **statements**: they write into `out` the digest, a 2-cell run. `keccak(..., state=)` and `keccak_cells(..., final=0)` write the 13-cell state, its rate in the even layout, so its first two cells are the digest. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
 
-`keccak(a, b, out, tail=, len=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `cap=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells overwriting lanes 0..16, and lanes 16..25 the five cells a previous output ends with (`cap` that 13-cell output or those five cells). Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
+`keccak(a, b, out, tail=, len=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). `state=` is the Fiat-Shamir sponge's overwrite step instead: no padding, the eight message cells are lanes 0..16 (zeros where missing), and lanes 16..25 are the state's, its cells 8 to 12, read in place from a 13-cell stack run or through one `DEREF` a cell from a heap run or a pointer to one. Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
 
-`keccak_cells(cells, out, state=, len=, final=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash from a previous 13-cell output whose message so far is a whole number of block pairs, 272 bytes or 17 cells each, so that the cells start a block at a cell boundary: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding: the start of a hash continued later, or a bare permutation.
+`keccak_cells(cells, out, state=, len=, final=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash at a block boundary from its 13-cell state (a run, or a pointer to one), its rate in the even layout: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding, and writes the state into a 13-cell `out`: the start of a hash continued later, or a bare permutation.
 
-The padding's first byte goes where the message ends and its last byte at the end of the last block: into a constant cell it folds, into a cell the program wrote it costs one `XOR`. A cell wholly past `len` must be a literal `0`, or the compiler rejects it; the bytes past `len` in the cell where the message ends must be zero, which the circuit does not enforce. The exception is `keccak`'s `pad_tail=1`: with `tail` a `StackBuf` slice and `len` ending one of its cells, the compiler sets the slice's cells from `len` on to the padding, so the message is read in place rather than copied, and the program leaves those cells unwritten, as `keccak([pp, a0], [at, kids[0]], out, tail=kids[1:5], len=80, pad_tail=1)` does with `kids = StackBuf(5)` and only `kids[0:2]` written. The compiler refuses `pad_tail=1` on any other tail, any other `len`, or an `a` or `b` reading a cell it sets.
+`keccak_row(cells, out, cap=, x0=, x1=, <flags>)` is one `KECCAK` with every operand and flag of `isa::KeccakFlags` named, and no padding added: `cells` the nine message cells as a list (a literal `0` the shared zero cell, the 5th to 8th read as a run), `out` the stack run the flags write (`KeccakFlags::written`: 13 cells under `state`, in the layout `out_odd` names, 2 under `two`, a placed write's 2 or 3), `cap=` the four capacity cells, a run (the shared zero run by default), `x0=` and `x1=` the two value slots, each a run of two cells or a list of two words gathered as `tail` is (`[0, 0]` the shared zero run, `[1, 0]` the padding run; the shared zero run by default), named only under `val`, since without it both slots must read zero. The flags are compile-time keywords: `odd`, `out_odd`, `val`, `state`, `two` (0 or 1) and `place=o` (an even byte offset below 16), exactly one of `state`, `two` and `place`. The compiler rejects a flag combination the verifier rejects (`verifier::keccak_flags_are_valid`). `val` (an even row) reads input bytes 42..62 from `x0` and 62..82 from `x1`, each slot holding a 20-byte value at its bytes 0..20 and zero at 20..32, and the message cells hold zero there: message cells 3 and 4, wholly value bytes, must each be a literal `0` or a frame cell the function stored a literal `0` into (`z[k] = 0`), else the compiler rejects the row. The check is flow-insensitive: a store before the row counts in whichever branch it sits, so it does not show that the run wrote the cell. A run whose row reads a nonzero cell there fails in the executor, and one that reads an unwritten cell fails to prove (`ProveError::UnconstrainedReads`). `place=o` writes the output's first 20 bytes at bytes `o` to `o + 19` of `out`'s two cells (three when `o` is 14) and asserts nothing of their other bytes, which keep what the cells hold (the VM specification in `doc/leanvm`). In a cell nothing wrote before, those bytes are zero when the program runs but the prover's in a proof, and no instruction reads them, so the prover's check that nothing reads an unwritten cell (`Execution::unconstrained_reads`) does not see them. The program must pin them: never read such a cell, read it only as a `val` slot of a value placed at byte 0 (the row pins the slot's bytes 20 to 32 to zero), or write the cells whole with a value the program computes. If that whole write is a hint, the kept bytes are only as pinned as the hinted value, which falls under the rule for hints ("Hints", below).
 
-Each `KECCAK` reads four independently addressed cells (`m`), a 4-cell run (`tail`), one cell (`b8`) and a 4-cell run (`cap`, the capacity), and writes the first 1, 2 or 13 cells of the output, as `out` holds them. A first block's cells are the state, with a zero capacity; a later block's are XORed into the previous output, one `XOR` a cell and none for a known zero. The zero `cap`, a zero `tail` and a 64-byte message's `tail` `[pad, 0, 0, 0]` come from one five-cell run `[pad, 0, 0, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
+The padding's first byte goes where the message ends and its last byte at the end of the last block: into a constant cell it folds, into a cell the program wrote it costs one `XOR`. A cell wholly past `len` must be a literal `0`, or the compiler rejects it; the bytes past `len` in the cell where the message ends must be zero, which the circuit does not enforce.
+
+Each `KECCAK` reads four independently addressed cells (`m0` to `m3`), a 4-cell run (`tail`), one cell (`b8`), a 4-cell run (`cap`) and two 2-cell runs (the value slots, the shared zero run outside `keccak_row`), and writes the cells its output asks for. A zero `tail`, a padded `[pad, 0, 0, 0]`, a fresh hash's zero `cap` and a slot `[0, 0]` or `[pad, 0]` come from one five-cell run `[pad, 0, 0, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
 
 Operands:
 
-- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m` and `b8` independently, and a later block XORs every word wherever it is, so words that live in different places never have to be gathered into a consecutive run;
+- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m0` to `m3` and `b8` independently, so words that live in different places never have to be gathered into a consecutive run;
 - **stack operands** are read in place, at zero copies; a self-hash `keccak(h, h, out)` names one 2-cell pair as both inputs;
-- `tail` is one opcode offset and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
-- **heap slices** are bridged through the stack: +1 `DEREF` per heap cell, a heap `state` and a 13-cell heap `out` included, which is what lets a loop frame carry a hash's state to the next through a heap chain.
+- a block's cells 4 to 7 are one opcode offset, `tail`, and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
+- **heap slices** are bridged through the stack: +1 `DEREF` per heap cell, a heap `state` and a heap `out` included, which is what lets a loop frame carry a hash's state to the next through a heap chain.
 
 If `out` was already written, the statement *asserts* the result equals it, write-once turning the hash into a verification, which is exactly what a signature verifier wants.
 
-The permutation is proven by a GKR over the Keccak rounds (each prover tree's `keccak_gkr`); one instruction is one permutation.
+The permutation is proven by a GKR over the Keccak rounds (the prover's `keccak_gkr`); one instruction is one permutation.
 
 ## Hints: `hint_witness(dest, "name")`
 
@@ -506,11 +505,11 @@ The prover takes the streams beside the program, as its `witness` argument of `(
 
 Five builtins have the prover compute the values at witness generation instead of popping a stream entry. Like `hint_witness`, the results are completely unconstrained: the program must re-verify them in-circuit.
 
-- `hint_decompose_bits(bits, value, nbits)`: writes the low `nbits` bits of `value` into the buffer `bits`, one field element (`0`/`1`) per bit.
+- `hint_decompose_bits(bits, value, nbits)`: writes the low `nbits` bits of `value` (at most 192, `c0` first) into the buffer `bits`, one field element (`0`/`1`) per bit.
 - `hint_decompose_bits_exponent(bits, x, nbits)`: writes the `nbits` bits of the exponent `n` where `x = GEN ** n` into `bits` (a bounded dlog at witness generation). `nbits` is at most 40, which bounds that search.
 - `hint_decompose_digits_exponent(dest, x, nbits, ndigits, digit_bits, start)`: writes `GEN ** d_j` for the `ndigits` base-`2^digit_bits` digits `d_j` of `n >> start` into `dest`, where `x = GEN ** n` and `n < 2^nbits`, `nbits` at most 40; `start` is an integer or a runtime g-power.
-- `hint_windows_exponent(dest, value, start, width, count[, at])`: writes `count` windows of `width` bits of `value`, from bit `start` on, into `dest` from cell `at` (default `0`), each as `GEN ** n` for `n` the integer its bits spell. Each window wants a range check before it is used.
-- `g = hint_log2_ceil(bits, nbits, floor)`: returns `GEN ** log2_ceil(v)` for the value `v` held bitwise in the `nbits`-bit buffer `bits`, floored at `floor`.
+- `hint_windows_exponent(dest, value, start, width, count[, at])`: writes `count` windows of `width` bits of `value`, from bit `start` on, into `dest` from cell `at` (default `0`), each as `GEN ** n` for `n` the integer its bits spell. The windows lie inside the word's 192 bits, each of 1 to 16. Each window wants a range check before it is used.
+- `g = hint_log2_ceil(bits, nbits, floor)`: returns `GEN ** log2_ceil(v)` for the value `v` held bitwise in the `nbits`-bit buffer `bits`, floored at `floor`, `nbits` at most 128.
 
 `bits` is a `HeapBuf` or a `StackBuf` (of at least `nbits` cells). Prefer the `StackBuf`: a frame cell is addressed directly, so `bits[i]` at a compile-time index is free where a heap read is a `DEREF`, and the booleanity pin `bits[i] = b * b` is then one `MUL` rather than a `MUL` and a `DEREF`. Use `addr` below where the run must also be indexed at runtime or reached from elsewhere.
 
@@ -532,7 +531,8 @@ Five builtins have the prover compute the values at witness generation instead o
 | function call | ≈ `n_args + n_returns + 4` (0 when the callee is `@inline`) |
 | `mul_range` iteration | body + ≈ 1 `MUL` + 1 `XOR` + call overhead |
 | `unroll` iteration | body only (compile-time replication) |
-| `keccak(a, b, out, ...)` | 1; plus six `SET`s once per frame for the padding run (a fresh block), one `XOR` per nonzero message cell of a later block, one for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start |
+| `keccak(a, b, out, ...)` | 1 a block; plus five `SET`s once per frame for the padding run, one `XOR` a nonzero message cell of a block after the first (and a copy for a zero cell 4 to 7 beside a nonzero one), one `XOR` for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start |
+| `keccak_row(cells, out, ...)` | 1, plus `keccak`'s operand costs (a copy per cell of a run that is not consecutive, +1 `DEREF` per heap cell) |
 | `hint_witness(dest, "name")` | 0 (+1 `MUL` for a runtime slice start) |
 
 Every cost above is the FIRST occurrence. Two identical pure operations in one function share one cell and the second is free, so `hb[i]` twice, or `row[i]` where `row = hb * GEN ** 2`, costs one pointer `MUL` between them. The sharing stops at a branch: a cell whose instruction sits inside an `if` is not reused after the join, because the other path leaves it unwritten and therefore prover-chosen.

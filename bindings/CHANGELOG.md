@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.24.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.23.0...bindings-v0.24.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** leanXMSS signatures are 2264 bytes and hold their leaf index; `lpq_xmss_verify` loses its `leaf_index` argument.
+
+### Features
+
+* **formal:** prove rustc's one-tree leanXMSS verifier at 144 bits on x86-64 and AArch64 ([#990](https://github.com/leanEthereum/leanVM/issues/990)) ([b860d7b](https://github.com/leanEthereum/leanVM/commit/b860d7bd6a56368b38743b9d2ec97869b73655db))
+* **protocol:** 192-bit field, plain WHIR, 128-bit security ([#1160](https://github.com/leanEthereum/leanVM/issues/1160)) ([c2ca69c](https://github.com/leanEthereum/leanVM/commit/c2ca69cbaea2166008c0d869fe8e6061153d3adb))
+* **protocol:** leanXMSS and leanSPHINCS at 160 bits ([#1182](https://github.com/leanEthereum/leanVM/issues/1182)) ([f8e8dad](https://github.com/leanEthereum/leanVM/commit/f8e8dad18eee9f80a6f8db914330e2791a1de0e0))
+* **protocol:** the segment executor checks a loop's prediction before it dispatches, and a signature pops every chain's start in one entry ([#1128](https://github.com/leanEthereum/leanVM/issues/1128)) ([44a303f](https://github.com/leanEthereum/leanVM/commit/44a303ff23b86e6db5d5f55f0d9f358747e4bb2c))
+
+
+### Bug Fixes
+
+* **bindings:** bound FFI slice lengths and child count ([#1185](https://github.com/leanEthereum/leanVM/issues/1185)) ([38239ba](https://github.com/leanEthereum/leanVM/commit/38239baadd9b871b5f04c7afa9b9532f5b809f04))
+* **experimental:** fall back to serial when a loop chunk reads a pending argument of the next chunk ([bc52cb9](https://github.com/leanEthereum/leanVM/commit/bc52cb9742ab423a57ce3322114b0e38b413270f))
+* **formal:** the linked-ELF checkers reject a GOT slot inside PT_DYNAMIC ([#1122](https://github.com/leanEthereum/leanVM/issues/1122)) ([14f595e](https://github.com/leanEthereum/leanVM/commit/14f595eed72e942b271642134d14b288f0ba16d4))
+* **zkdsl_compiler:** reject a parameter of main ([#1017](https://github.com/leanEthereum/leanVM/issues/1017)) ([ee8618e](https://github.com/leanEthereum/leanVM/commit/ee8618e28873bf00a783eeeb1c41b690ddda5469))
+
+
+### Performance Improvements
+
+* the provers' portable carry-less product is the verifier's ([#1091](https://github.com/leanEthereum/leanVM/issues/1091)) ([bdd6045](https://github.com/leanEthereum/leanVM/commit/bdd60457562067ed45e69f26b4444ae54c007b94))
+
+## [0.23.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.22.0...bindings-v0.23.0) (2026-12-11)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** 144-bit leanXMSS and leanSPHINCS, 36-byte messages, KECCAK value slots ([#1076](https://github.com/leanEthereum/leanVM/issues/1076))
+
+### Features
+
+* **bench:** measure leanXMSS and leanSPHINCS key generation and signing ([#1107](https://github.com/leanEthereum/leanVM/issues/1107)) ([e45d0e4](https://github.com/leanEthereum/leanVM/commit/e45d0e4edb9bf7a6d7f319b1d760f3ab27331b32))
+* **bindings:** release memory after each aggregation, add warm_memory ([#1069](https://github.com/leanEthereum/leanVM/issues/1069)) ([1224eea](https://github.com/leanEthereum/leanVM/commit/1224eea387755ef5903fac5a47a16f6259813715))
+* **formal,bindings:** prove the leanSPHINCS verifier's x86-64 and AArch64 machine code and link it into the Linux bindings ([#946](https://github.com/leanEthereum/leanVM/issues/946)) ([f41369f](https://github.com/leanEthereum/leanVM/commit/f41369fe80181107bb76306d76f0ed43abc364c1))
+* **formal:** the schemes' API on bytes ([#1037](https://github.com/leanEthereum/leanVM/issues/1037)) ([471cdc5](https://github.com/leanEthereum/leanVM/commit/471cdc5c34bc4b9e51cec6bb7d8bec143f910af8))
+* **formal:** the statement on Lean core alone ([#1048](https://github.com/leanEthereum/leanVM/issues/1048)) ([abddb87](https://github.com/leanEthereum/leanVM/commit/abddb8746fca281c0e8b1a010bd9d46ca62e1908))
+* **protocol:** 144-bit leanXMSS and leanSPHINCS, 36-byte messages, KECCAK value slots ([#1076](https://github.com/leanEthereum/leanVM/issues/1076)) ([ae8153d](https://github.com/leanEthereum/leanVM/commit/ae8153db6b1d4e1baa47e4921bbf64352d99e7f0))
+* **python:** publish Windows ARM64 wheels ([#1067](https://github.com/leanEthereum/leanVM/issues/1067)) ([4469cd4](https://github.com/leanEthereum/leanVM/commit/4469cd4f8c263577bcb69977da9f9a2756101ab3))
+
+
+### Bug Fixes
+
+* **bindings:** link the x86-64 Linux extensions with entry 0 on a read-only page ([#1081](https://github.com/leanEthereum/leanVM/issues/1081)) ([c71d034](https://github.com/leanEthereum/leanVM/commit/c71d034564a8ca8ce1108663ac7c17e0debb9cf5))
+* **bindings:** release memory 12 seconds after the last aggregation ([c2212e5](https://github.com/leanEthereum/leanVM/commit/c2212e53beb1cfdc6c42cf9e6e67ff2a7132ec49))
+* **bindings:** write native output pointers without making references ([#1039](https://github.com/leanEthereum/leanVM/issues/1039)) ([90b6036](https://github.com/leanEthereum/leanVM/commit/90b60368c9099a9ed9cf7e02893d3b5b6a087097))
+
+
+### Performance Improvements
+
+* **experimental:** the NEON skip_row interleaves no lanes and adds its terms with xor3_u64 ([#1025](https://github.com/leanEthereum/leanVM/issues/1025)) ([f182361](https://github.com/leanEthereum/leanVM/commit/f18236100a90cc7f1ddfb4cd31185893b75c7fcb))
+
 ## [0.22.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.21.0...bindings-v0.22.0) (2026-12-06)
 
 

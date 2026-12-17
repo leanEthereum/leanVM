@@ -26,6 +26,7 @@ Sort the errors by the first declaration that broke, not by file:
 - **A name or position moved**: the proof cited a position. Switch it to the stable name, which survives the next move.
 - **A pinned value in the tests changed**: re-derive it from the Rust or the specification, never from the Lean under test.
 - **An upstream lemma changed**: fix the uses. If many relied on its old form, prove the old form once as a local lemma.
+- **`fast-check.sh` fails**: an executable or a test module runs a statement definition compiled slow. Import the copy module the message names, or copy the new definition where the chain or the executable's root copies its module (`formal/AGENTS.md`, "Compiled code"); a fast form's proof that broke is repaired in `formal/Proofs/fast`.
 
 One root cause, one fix. If the same edit is needed in many files, the missing piece is a lemma or a generator rule.
 

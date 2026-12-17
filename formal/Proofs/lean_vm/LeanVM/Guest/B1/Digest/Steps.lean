@@ -1,0 +1,314 @@
+/-
+  LeanVM.Guest.B1.Digest.Steps
+
+  Memory runs, `mul_range` loops read forward, and flat blocks' atoms and calls.
+-/
+
+module
+
+import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Digest.Lists
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+
+/-!
+# Steps: memory, loops, flat blocks
+
+* `memAt rd p k`, `memRun rd p n`: the word at `p · g^k`, the `n` words from `p`; a run that
+  `ReadsAt` describes is the memory's (`readsAt_memRun`).
+* `splitLoop`, `holds_loopBody`: a `mul_range` helper's body, atoms then the conditional call;
+  `loop_sound`: a guarded loop read forward, through `Program.Rel` only.
+-/
+
+namespace LeanVM.Guest.B1.Digest
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+open scoped VDec
+
+@[expose] public section
+
+/-! ## Memory runs -/
+
+/-- The word at `p · g^k`, or `0`. -/
+noncomputable def memAt (rd : Reader) (p : E) (k : ℕ) : E :=
+  (rd (p.limb 0 * Parameters.addressOfIndex k)).getD 0
+
+/-- The `n` words from `p`. -/
+noncomputable def memRun (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (memAt rd p)
+
+theorem memAt_of_load {rd : Reader} {p : E} {k : ℕ} {v : E} (h : LoadHolds rd p k v) :
+    memAt rd p k = v := by
+  unfold memAt; rw [h.2]; rfl
+
+theorem readsAt_memRun {rd : Reader} {p : E} {xs : List E} (h : ReadsAt rd p xs) :
+    xs = memRun rd p xs.length :=
+  List.ext_getElem (by simp [memRun]) fun k h1 _ => by simp [memRun, memAt_of_load (h k h1)]
+
+@[simp] theorem length_memRun (rd : Reader) (p : E) (n : ℕ) : (memRun rd p n).length = n := by
+  simp [memRun]
+
+/-! ## Loop bodies -/
+
+/-- A `mul_range` helper's body: atoms, the conditional call, `ret []`. -/
+def splitLoop : List Stmt → Option (List Atom × V × FnId × List V)
+  | [.callIf c f args, .ret []] => some ([], c, f, args)
+  | .atom a :: rest => (splitLoop rest).map fun p => (a :: p.1, p.2)
+  | _ => none
+
+theorem splitLoop_eq : ∀ {body : List Stmt} {as : List Atom} {c : V} {f : FnId} {args : List V},
+    splitLoop body = some (as, c, f, args) →
+      body = as.map Stmt.atom ++ [Stmt.callIf c f args, Stmt.ret []]
+  | [], _, _, _, _, h => by simp [splitLoop] at h
+  | [.callIf c' f' a', .ret []], as, c, f, args, h => by
+    simp only [splitLoop, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h
+    rfl
+  | .atom a :: rest, as, c, f, args, h => by
+    simp only [splitLoop, Option.map_eq_some_iff, Prod.exists] at h
+    obtain ⟨as', c', f', a', h1, h2⟩ := h
+    simp only [Prod.mk.injEq] at h2
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h2
+    rw [splitLoop_eq h1]
+    rfl
+  | [.callIf _ _ _], _, _, _, _, h | .callIf _ _ _ :: .ret (_ :: _) :: _, _, _, _, _, h
+  | .callIf _ _ _ :: .ret [] :: _ :: _, _, _, _, _, h
+  | .callIf _ _ _ :: .atom _ :: _, _, _, _, _, h | .callIf _ _ _ :: .ite .. :: _, _, _, _, _, h
+  | .callIf _ _ _ :: .match_ .. :: _, _, _, _, _, h | .callIf _ _ _ :: .call .. :: _, _, _, _, _, h
+  | .callIf _ _ _ :: .callIf .. :: _, _, _, _, _, h
+  | .callIf _ _ _ :: .dispatch .. :: _, _, _, _, _, h
+  | .ret _ :: _, _, _, _, _, h | .ite .. :: _, _, _, _, _, h | .match_ .. :: _, _, _, _, _, h
+  | .call .. :: _, _, _, _, _, h | .dispatch .. :: _, _, _, _, _, h => by
+    simp [splitLoop] at h
+
+theorem holds_loopBody {C : CallRel} {rd : Reader} {σ : Val} (as : List Atom) (c : V) (f : FnId)
+    (args : List V) :
+    Stmt.HoldsList C rd σ (as.map Stmt.atom ++ [Stmt.callIf c f args, Stmt.ret []]) False
+        (fun rs => rs = []) ↔
+      (∀ a ∈ as, a.Holds rd σ) ∧ IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) := by
+  induction as with
+  | nil => simp [Stmt.HoldsList, Stmt.Holds]
+  | cons a as ih =>
+    simp only [List.map_cons, List.cons_append, Stmt.HoldsList, Stmt.Holds, List.forall_mem_cons,
+      ih, and_assoc]
+
+theorem one_add_gen_pow_ne_zero {m : ℕ} (h0 : 0 < m) (hm : m < ordG) : 1 + gen ^ m ≠ 0 := by
+  intro h
+  have h1 : gen ^ m = gen ^ 0 := by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h).symm
+  have := gen_pow_inj hm (by norm_num) h1
+  omega
+
+/-- **A guarded loop, forward** (`for x in mul_range(1, N)`, `N = g^m`): if every run of the
+helper at `x` gives the body `B x` and, while `x·g ≠ N`, a run at `x·g`, then the guard and its
+call give `B` at every `g^j`, `j < m`. -/
+theorem loop_sound {rd : Reader} {f : FnId} {ps : List E} {N : E} {m : ℕ} {B : E → Prop}
+    (hm : m < ordG) (hN : N = gen ^ m)
+    (hstep : ∀ x, coreProgram.Rel rd f (x :: ps) [] →
+      B x ∧ (x * gen + N ≠ 0 → coreProgram.Rel rd f (x * gen :: ps) []))
+    (h : 1 + N ≠ 0 → coreProgram.Rel rd f (1 :: ps) []) : ∀ j < m, B (gen ^ j) := by
+  have key : ∀ t k, k + t = m → coreProgram.Rel rd f (gen ^ k :: ps) [] →
+      ∀ j, k ≤ j → j < m → B (gen ^ j) := by
+    intro t
+    induction t with
+    | zero => intro k hk _ j h1 h2; omega
+    | succ t ih =>
+      intro k hk hrun j h1 h2
+      obtain ⟨hB, hnext⟩ := hstep _ hrun
+      rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
+      · exact hB
+      · have hne : gen ^ k * gen + N ≠ 0 := by
+          intro he
+          rw [gen_pow_add_eq_zero_iff, hN] at he
+          have := gen_pow_inj hm (by unfold ordG at hm; omega) he
+          omega
+        have := hnext hne
+        rw [gen_pow_mul_gen] at this
+        exact ih (k + 1) (by omega) this j hlt h2
+  intro j hj
+  have h1 := h (by rw [hN]; exact one_add_gen_pow_ne_zero (by omega) hm)
+  rw [← pow_zero gen] at h1
+  exact key m 0 (by omega) h1 j (Nat.zero_le j) hj
+
+/-! ## Products, by evaluation -/
+
+/-- The operands of the first `MUL` into `x`. -/
+def mulOf (atoms : List Atom) (x : V) : Option (V × V) :=
+  atoms.findSome? fun a => match a with
+    | .mul d p q => if d = x then some (p, q) else none
+    | _ => none
+
+theorem mulOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p q : V}
+    (h : mulOf atoms x = some (p, q)) (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ p * σ q := by
+  obtain ⟨a, ha, hs⟩ := List.exists_of_findSome?_eq_some h
+  have := hat a ha
+  cases a <;> simp only [reduceCtorEq] at hs
+  split at hs
+  · rename_i hd
+    obtain ⟨rfl, rfl⟩ := Option.some.inj hs
+    subst hd
+    exact this
+  · exact absurd hs (by simp)
+
+/-- The factors of `x` through the `MUL`s of the list, at most `fuel` deep. -/
+def monoOf (atoms : List Atom) : ℕ → V → List V
+  | 0, v => [v]
+  | fuel + 1, v => match mulOf atoms v with
+    | some (p, q) => monoOf atoms fuel p ++ monoOf atoms fuel q
+    | none => [v]
+
+theorem mono_sound {rd : Reader} {σ : Val} {atoms : List Atom} (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    ∀ (fuel : ℕ) (v : V), σ v = ((monoOf atoms fuel v).map σ).prod
+  | 0, v => by simp [monoOf]
+  | fuel + 1, v => by
+    unfold monoOf
+    split
+    · rename_i p q h
+      rw [mulOf_sound h hat, List.map_append, List.prod_append, ← mono_sound hat fuel p,
+        ← mono_sound hat fuel q]
+    · simp
+
+/-- `x`'s factors are `base` and `e` times `y`. -/
+def monoIs (atoms : List Atom) (x base y : V) (e : ℕ) : Bool :=
+  (monoOf atoms 40 x).isPerm (base :: List.replicate e y)
+
+theorem monoIs_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x base y : V} {e : ℕ}
+    (h : monoIs atoms x base y e = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) :
+    σ x = σ base * σ y ^ e := by
+  rw [mono_sound hat 40 x, (List.isPerm_iff.mp h).map σ |>.prod_eq]
+  simp
+
+/-- `x = p · g`, through a `MUL` by the constant `g`. -/
+def genMulOk (atoms : List Atom) (x p : V) : Bool :=
+  match mulOf atoms x with
+  | some (a, b) => decide (a = p) && atoms.any (isConstAt b 2 0)
+  | none => false
+
+theorem genMul_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x p : V}
+    (h : genMulOk atoms x p = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) : σ x = σ p * gen := by
+  unfold genMulOk at h
+  split at h
+  · rename_i a b hab
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨rfl, hc⟩ := h
+    rw [mulOf_sound hab hat, const_sound hc hat, word_gen]
+  · exact absurd h (by simp)
+
+/-! ## Loop helpers -/
+
+/-- **The shape of a `mul_range` helper `f`** (`__loopN_g`): parameters `.n 0` (the counter `x`),
+`.n 1` (the end `N`), …; its body atoms, then `callIf (x·g + N) f [x·g, the other parameters]`. -/
+def loopShape (fn : Fn) (f : FnId) : Bool :=
+  decide (2 ≤ fn.params.length) && decide (fn.params = (List.range fn.params.length).map V.n) &&
+  match splitLoop fn.body with
+  | some (atoms, c, g, args) =>
+    g == f && decide (args.length = fn.params.length) && decide (args.tail = fn.params.tail) &&
+      genMulOk atoms (args.headD default) (V.n 0) &&
+      (match addOf atoms c with
+       | some (p, q) => genMulOk atoms p (V.n 0) && decide (q = V.n 1)
+       | none => false)
+  | none => false
+
+/-- The atoms of a loop helper's body. -/
+def loopAtoms (fn : Fn) : List Atom := ((splitLoop fn.body).map (·.1)).getD []
+
+/-- The arguments of a loop helper whose parameters are `0, 1, …`, at least two: the counter at `0`,
+the rest its later parameters, the bound at `1`. -/
+theorem loop_params {fn : Fn} {σ : Val} {x : E} {ps : List E} (h2 : 2 ≤ fn.params.length)
+    (hpar : fn.params = (List.range fn.params.length).map V.n) (hp : fn.params.map σ = x :: ps) :
+    σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ ps.headD 0 = σ (V.n 1) := by
+  obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
+  have hps : fn.params.tail.map σ = ps := by
+    have := congrArg List.tail hp
+    rwa [← List.map_tail] at this
+  refine ⟨?_, hps, ?_⟩
+  · have := congrArg List.head? hp
+    rw [hpar, hk, List.range_succ_eq_map] at this
+    simpa using this
+  · rw [← hps, hpar, hk, List.range_succ_eq_map, List.range_succ_eq_map]
+    simp
+
+/-- The arguments of a loop helper's self-call: the counter times `g`, then the same parameters. -/
+theorem loop_args {rd : Reader} {σ : Val} {atoms : List Atom} {args : List V} {fn : Fn} {x : E}
+    {ps : List E} (hlen : args.length = fn.params.length) (h2 : 2 ≤ fn.params.length)
+    (hg : genMulOk atoms (args.headD default) (V.n 0) = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
+    (htail : args.tail = fn.params.tail) (hx0 : σ (V.n 0) = x) (hps : fn.params.tail.map σ = ps) :
+    args.map σ = x * gen :: ps := by
+  obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
+    cases args with
+    | nil => simp at hlen; omega
+    | cons a0 rest => exact ⟨a0, rest, rfl⟩
+  simp only [List.headD_cons] at hg
+  simp only [List.tail_cons] at htail
+  rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+
+/-! ## Flat blocks: atoms and calls -/
+
+/-- A statement without control flow of its own: an atom or a call. -/
+def Stmt.flat : Stmt → Bool
+  | .atom _ | .call .. | .callIf .. | .dispatch .. => true
+  | _ => false
+
+theorem holds_flat_iff {C : CallRel} {rd : Reader} {σ : Val} {s : Stmt} (h : Stmt.flat s = true)
+    (next : Prop) (kret : List E → Prop) :
+    Stmt.Holds C rd σ s next kret ↔ Stmt.Holds C rd σ s True kret ∧ next := by
+  cases s <;> simp_all [Stmt.flat, Stmt.Holds, and_assoc]
+
+/-- **A flat block holds**: each statement does, then the continuation. -/
+theorem holdsList_flat {C : CallRel} {rd : Reader} {σ : Val} :
+    ∀ (ss : List Stmt), ss.all Stmt.flat = true → ∀ (next : Prop) (kret : List E → Prop),
+      Stmt.HoldsList C rd σ ss next kret → (∀ s ∈ ss, Stmt.Holds C rd σ s True kret) ∧ next
+  | [], _, _, _, h => ⟨by simp, h⟩
+  | s :: ss, hf, next, kret, h => by
+    simp only [List.all_cons, Bool.and_eq_true] at hf
+    simp only [Stmt.HoldsList] at h
+    rw [holds_flat_iff hf.1] at h
+    obtain ⟨h0, hrest⟩ := h
+    obtain ⟨h1, h2⟩ := holdsList_flat (C := C) (rd := rd) (σ := σ) ss hf.2 next kret hrest
+    exact ⟨fun t ht => by
+      rcases List.mem_cons.mp ht with rfl | ht
+      · exact h0
+      · exact h1 t ht, h2⟩
+
+/-- The atoms of a block. -/
+def atomsIn (ss : List Stmt) : List Atom := ss.filterMap fun s => match s with
+  | .atom a => some a
+  | _ => none
+
+theorem atoms_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {kret : List E → Prop}
+    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) : ∀ a ∈ atomsIn ss, a.Holds rd σ := by
+  intro a ha
+  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp ha
+  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
+  subst hsa
+  exact (h _ hs).1
+
+theorem call_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {kret : List E → Prop}
+    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {f : FnId} {args rets : List V}
+    (hm : ss.any (stmtEqb · (.call f args rets)) = true) : C f (args.map σ) (rets.map σ) := by
+  obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
+  rw [stmtEqb_sound he] at hs
+  exact (h _ hs).1
+
+theorem callIf_of_flat {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stmt} {kret : List E → Prop}
+    (h : ∀ s ∈ ss, Stmt.Holds C rd σ s True kret) {c : V} {f : FnId} {args : List V}
+    (hm : ss.any (stmtEqb · (.callIf c f args)) = true) :
+    IsInK (σ c) ∧ (σ c ≠ 0 → C f (args.map σ) []) := by
+  obtain ⟨s, hs, he⟩ := List.any_eq_true.mp hm
+  rw [stmtEqb_sound he] at hs
+  exact ⟨(h _ hs).1, (h _ hs).2.1⟩
+
+/-- An atom of a block is one of its statements. -/
+theorem atom_mem_of_atomsIn {ss : List Stmt} {a : Atom} (h : a ∈ atomsIn ss) : Stmt.atom a ∈ ss := by
+  obtain ⟨s, hs, hsa⟩ := List.mem_filterMap.mp h
+  cases s <;> simp only [reduceCtorEq, Option.some.injEq] at hsa
+  subst hsa
+  exact hs
+
+/-- An atom statement of a block is among its atoms. -/
+theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈ atomsIn ss :=
+  List.mem_filterMap.mpr ⟨_, h, rfl⟩
+
+end
+end LeanVM.Guest.B1.Digest
