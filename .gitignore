@@ -5,6 +5,8 @@ __pycache__/
 # Never committed: papers and previews kept beside the repo, LaTeX scratch.
 /*.pdf
 *.tex.tex
+# The guest the Lean back end compiles, which crates/aggregation/build.rs writes.
+/guests/lean_ethereum.compiled
 
 # formal/
 # Lake builds and dependencies, in every project

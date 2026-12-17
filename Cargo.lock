@@ -20,6 +20,7 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
+ "zkdsl",
  "zkdsl_compiler",
 ]
 
