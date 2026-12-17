@@ -9,7 +9,12 @@
 | [20-hash-linear](20-hash-linear.md) | Placement and the linear image of the hash reduction and word readings |
 | [21-hash-quadratic](21-hash-quadratic.md) | Quadratic messages of the hash reduction |
 | [30-tables-openings](30-tables-openings.md) | Bus, counts, arithmetic, memory, openings, the order of replacement |
+| [31-unused-memory](31-unused-memory.md) | In progress: the unused-memory comparison and the leaf guessing estimate |
+| [32-order-bits](32-order-bits.md) | In progress: the ten-block comparison for the order bits |
+| [33-realization](33-realization.md) | The joint realization of the quadratic responses (H-real) |
+| [34-endpoint-product-ranks](34-endpoint-product-ranks.md) | In progress: endpoint ranks and the graph moment for the common placement |
 | [40-guest](40-guest.md) | The fixed wrapper program, its shape, completeness and child readout |
+| [50-interfaces](50-interfaces.md) | What each section assumes from the others, checked against what they prove; the assembled algebra statement |
 
 ## 1. Model
 
@@ -110,6 +115,14 @@ From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison 
 - The twelve certificate rank facts rest on a Rust run with no kernel check.
 - Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
 - Bus products that share switches with the hash calls must be functions of the linear readings and retained coordinates (to check against section 30).
+
+From [section 50](50-interfaces.md), which walked the whole transcript and found the reading list complete (every dependence on the switch bits is a declared linear reading, a retained quadratic coordinate, or removed in the first three replacement steps), confirmed against the code that each call depends on at most one switch and mixes in no child data, that the bus sectors have the assumed form, and that the 8.1 million zero cells are never accessed. Interfaces that do not match:
+
+- **Test G3 is in no keep rule and no constant.** Section 40's keep rule and the Lean `LowQueries.other` do not include it. With it the rejection is `0.0079224 < 0.008`.
+- **A zero event has no budget on the low route.** The leaf guessing bound of section 30 holds outside the event of a zero passive leaf or zero folded entry. Section 10 uses it without that condition and does not charge the event. An estimate of its probability, `2^-164.5`, exceeds the `2^-170` that `LowCompletion` allows for the native step. Owed by section 31, then either a proof without the exclusion or a larger Lean constant.
+- **An untested condition is missing from section 20.** `a_h ≠ z_h` is needed for all eighteen pack coordinates and both claims, not only the top three. Cost `36/q`.
+- Section 30 must export that the first sixteen entries of the folded word are uniform and include the folded word in the transcript handed to section 10. Its low eligibility rule omits the lower tail count. Four keep-rule tests of the prototype are claimed by no section.
+- The assembled per-list algebra charge is `2^-138.425` against `(4/5)·2^-137`, of which `2^-139.016` is the inherited term owed by section 34. Without it the total is `2^-139.998`.
 
 From [section 10](10-native.md), which found no counterexample in the native argument, ends at a reference law that depends on the observer but not on the child, and recomputes every native charge within the Lean constants (fast native error `2^-142.4` against `fastNative = 2^-135`, two-attempt moment `2^-145.6` against `2^-140`, extra passes `2^-615.9` against `2^-613`, first-tree replacement `2^-180` against `2^-170`):
 
