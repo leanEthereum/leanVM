@@ -769,7 +769,7 @@ real() {
   done
 }
 all=()
-for f in "$here"/../*/lakefile.toml "$here"/../Proofs/*/lakefile.toml; do all+=("${f#"$here"/../}"); all[-1]=${all[-1]%/lakefile.toml}; done
+for f in "$here"/../*/lakefile.toml "$here"/../Proofs/*/lakefile.toml; do p=${f#"$here"/../}; all+=("${p%/lakefile.toml}"); done
 real real_all "${all[@]}"
 expect_status 0 real_all
 # Another commit of Kraken's repository in `elf`'s lakefile, its manifest untouched: Lake builds the
