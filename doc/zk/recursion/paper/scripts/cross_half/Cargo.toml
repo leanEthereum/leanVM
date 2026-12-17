@@ -1,0 +1,22 @@
+[package]
+name = "cross-half"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "cross-half"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+parallel = { package = "stable_parallel", path = "../../../../../../crates/stable_prover/parallel" }
+primitives = { package = "stable_primitives", path = "../../../../../../crates/stable_prover/primitives" }
+pcs = { package = "stable_pcs", path = "../../../../../../crates/stable_prover/pcs" }
+verifier = { path = "../../../../../../crates/verifier" }
+tracing = "0.1"
+
+[lints.clippy]
+needless_range_loop = "allow"

@@ -102,7 +102,7 @@ Statement-level items from the first review:
 1. `wrapperProgram` and `Wrapper.Extracts` have no Lean definition (Theorem 1, items 3 and 4).
 From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison to an averaged bound `2^-181` under three hypotheses that are all open for the single placement:
 
-- **H-real.** One switch vector in the kernel of the whole linear disclosure must realize every target table of sixteen responses in all twelve labels at once, with only top outputs against every left column. No proof exists for the current placement. Depends on section 20.
+- **H-real.** Now proved in [section 33](33-realization.md) for the common placement in all three query ranges, with no new test: a right-supported switch vector has zero polar against every left vector except in the top coordinates, and surjectivity is section 20's Corollary 5.3 with each layer reading enlarged by the responses. It rests on section 20's Theorem 5.1 with test G3 and on the completeness of the reading list. Not yet reviewed. It also found that section 21 has the left half at the wrong value of pack bit 17, which affects the labels of the endpoint blocks in H-end.
 - **H-end.** The endpoint rank table of `EndpointBounds.lean` was derived for earlier placements and has not been redone for the single placement, nor have its kernel corrections.
 - **H-prod.** `GraphEstimate` in `GraphMoment.lean` is a hypothesis. Its paper argument is for older placements.
 - The twelve certificate rank facts rest on a Rust run with no kernel check.
