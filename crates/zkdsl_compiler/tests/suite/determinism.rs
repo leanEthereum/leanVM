@@ -46,6 +46,7 @@ const GOLDEN: &[(&str, &str)] = &[
     ("match_arms", "1b75ea7001db3f0f9d94fba27f565e5bef46676d82cca731da4637704957f1b1"),
     ("match_builtin", "52621b7e166266e5135a75bcdce3b2739ec76ab38385e0ddf611b825252e4b5d"),
     ("nested", "454e950ceed32797e93ef15d548dc91a7e3058b5346ed5a78ea8da9562464801"),
+    ("range_wide", "45c33bc00cd6fae8b26bbbfbdf75db4b75df2ecfbac67a47ba723e90b9b77f0a"),
     ("runtime_loop", "efcbaea035850310b47c887071e475c366ad6dce3c016d0b62a8fb04f840b715"),
     ("scoping", "aa4497940fbd08fac861fe706dce4c47ed3f96fbabb9fa5a959be8c7438720f0"),
     ("unroll", "2bbd6372777b4b4ffb7b24e85e8c62cf829f3e20d970e2f69279e377bdef419c"),

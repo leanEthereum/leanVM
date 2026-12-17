@@ -397,6 +397,23 @@ def prog_nested : TestProgram where
   publicInput := [(26, 0, 0), (9, 0, 0)]
   streams := []
 
+/-- `range_wide.py`. -/
+def prog_range_wide : TestProgram where
+  name := "range_wide"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 11 (.letHintWitness "x" "x"),
+        .mk 12 (.assertLt (.var "x") (.const 65537)),
+        .mk 13 (.let_ "p" (.gpow 0)),
+        .mk 14 (.store (.var "p") (.lit 1) (.var "x")),
+        .mk 15 (.store (.var "p") .gen (.var "x")),
+        .mk 16 (.ret [])] }],
+    []⟩
+  publicInput := [(72058698282434910, 0, 0), (72058698282434910, 0, 0)]
+  streams := [("x", [[(72058698282434910, 0, 0)]])]
+
 /-- `runtime_loop.py`. -/
 def prog_runtime_loop : TestProgram where
   name := "runtime_loop"
@@ -552,6 +569,6 @@ def prog_zero_power : TestProgram where
   streams := [("x", [[(1, 0, 0)], [(5, 0, 0)]])]
 
 /-- Every test program. -/
-def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_loop_scopes, prog_match, prog_match_arms, prog_match_builtin, prog_nested, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk, prog_zero_power]
+def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_loop_scopes, prog_match, prog_match_arms, prog_match_builtin, prog_nested, prog_range_wide, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk, prog_zero_power]
 
 end LeanVMTests.Guest.Programs
