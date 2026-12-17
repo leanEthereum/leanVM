@@ -109,6 +109,14 @@ From [section 21](21-hash-quadratic.md), which reduces the quadratic comparison 
 - Each call must depend on at most one switch and no switched input may mix in child data (to check against section 40).
 - Bus products that share switches with the hash calls must be functions of the linear readings and retained coordinates (to check against section 30).
 
+From [section 10](10-native.md), which found no counterexample in the native argument, ends at a reference law that depends on the observer but not on the child, and recomputes every native charge within the Lean constants (fast native error `2^-142.4` against `fastNative = 2^-135`, two-attempt moment `2^-145.6` against `2^-140`, extra passes `2^-615.9` against `2^-613`, first-tree replacement `2^-180` against `2^-170`):
+
+- **Leaf guessing is imported.** The hiding of the first tree rests entirely on the `2^-240` guessing bound for an unopened leaf, owed by section 31. `2^-231` would suffice.
+- **Imports owed by the guest and algebra layers.** Independent uniform unused words at offsets 0 and 1, out-of-domain values affine of rank six, the first sixteen entries of the folded word uniform, and a comparison law `L` that samples the whole folded word `G` jointly with the rest.
+- The count of 1023 main-path calls through the ten window draws rests on a prototype assertion.
+- The reused-window and relaxation proofs are intricate and have not yet been attacked by a fresh reviewer.
+- Lean: the trie coupling, a prover that records its queries, and the strict rule as a Lean function are not written.
+
 From [section 20](20-hash-linear.md), which proves that on a passing tape outside an untested exception of probability below `2^-170` the declared linear readings are exactly uniform on a public coset for every child, in all three query ranges and for the one common placement:
 
 - **A missing private test, with a repair.** The grid test covers only the instance 0 and 4 copy, so nothing tested kills the per-instance scalars at instances 1 to 3. Charged in distance this would cost about `2^-58`. Repair, verifier unchanged: a test G3 of three binary ranks of 2688 on the grid sites, about `3·2^-16` more rejection, or three more coefficient sets from the 118416 spare positions of `R₁`. The paper construction adopts G3. The prototype does not run it.
