@@ -7,8 +7,8 @@ use core::ops::RangeInclusive;
 use crate::*;
 
 /// A leanXMSS public key: a public parameter and a Merkle root, ordered as its bytes.
-// The fields keep this order, not the bytes', so that the compiled verifier the machine-code proofs are about
-// (`formal/Bridge/rustc`) lays the key out as they state it: hence `Ord` by hand.
+// The fields keep this order, not the bytes', so that the pinned verifier's layout stays the one the machine-code
+// proofs (`formal/Proofs/lean_sig_asm`) model: hence `Ord` by hand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LeanXmssPublicKey {
     pub(crate) merkle_root: Digest,
