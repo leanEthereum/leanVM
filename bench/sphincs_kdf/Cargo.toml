@@ -1,0 +1,24 @@
+[package]
+name = "sphincs_kdf"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# A workspace of its own, like `bindings/`: the Metal dependencies stay out of the main one.
+[workspace]
+
+[dependencies]
+keccak256 = { path = "../../crates/keccak256" }
+lean_sphincs = { path = "../../crates/lean_sphincs" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+metal = "0.33"
+objc = "0.2.7"
+
+[lints.rust]
+# `objc`'s `msg_send!` tests a `cfg` this crate does not declare.
+unexpected_cfgs = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
