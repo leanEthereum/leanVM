@@ -50,12 +50,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **A walk but its run's address**: a block of atoms and `match`es. -/
 def oqWalkR (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) : List Stmt :=
-  [.atom (.load (.n A) link (lo + 1)), .atom (.load (.n (oqWp s A)) query qWins)] ⧺
+  [.atom (.load (.n A) link (lo + 1)), .atom (.load (.n (oqWp s A)) query qWins),
+    .atom (.load (.n (oqWp s A + 1)) query qFold)] ⧺
     (if ld then [.atom (.load prev link lo)] else []) ⧺
     ((List.range (oqNpw s + 1)).map fun i ↦ Stmt.atom (.load (.n (oqW s A + i)) (.n (oqWp s A)) i)) ⧺
+    [.atom (.copy (.n (oqFc s A)) (.n (oqWp s A + 1)))] ⧺
     ((List.range s.pd).map fun l ↦ Stmt.atom (.hint (.witness "merkle_children"
       (.stack [.n (oqSib A l), .n (oqSib A l + 1)])))) ⧺
-    [.atom (.const (.n (oqBd s (oqAt A ld))) (word (2 ^ (s.pd + 1)) 0)),
+    [.atom (.const (.n (oqBd s (oqAt A ld))) (word (2 ^ (s.pd + 2)) 0)),
       .atom (.rangeCheck tie (.n (oqBd s (oqAt A ld) + 1)) (.n (oqBd s (oqAt A ld) + 2))
         (.n (oqBd s (oqAt A ld) + 3)) (.n (oqBd s (oqAt A ld))))] ⧺
     (if pad then oqPadT (oqBd s (oqAt A ld) + 4) else []) ⧺
@@ -63,7 +65,7 @@ def oqWalkR (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0
     ((List.range (oqNpw s)).map fun i ↦
       Stmt.match_ (.n (oqW s A + i)) ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i))) ⧺
     [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)),
-      .match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
+      .match_ tie ((List.range (s.pd + 3)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
 
 theorem oqWalkT_eq (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) :
@@ -163,14 +165,15 @@ theorem At.nodeH (hat : W.At σ pad A At d0 pr prevV) {l : ℕ} (hl : l ≤ W.s.
 /-! ## The run's address -/
 
 /-- **The run's address holds**, the memory holding the run. -/
-theorem At.addr_holds (hat : W.At σ pad A At d0 pr prevV) (hrun : RunAt rd W.ra W.s.pd W.cd W.w) :
+theorem At.addr_holds (hat : W.At σ pad A At d0 pr prevV)
+    (hrun : RunAt rd W.ra W.s.pd W.cd W.w W.f) :
     (Atom.frameAddr (.n A) (oqRun W.s A d0)).Holds rd σ := by
-  have h0 : LoadHolds rd W.ra 0 (runV W.s.pd W.cd W.w 0) :=
-    hrun 0 (by show 0 < 4 * W.s.pd + W.s.pd / 6 + 3; omega)
+  have h0 : LoadHolds rd W.ra 0 (runV W.s.pd W.cd W.w W.f 0) :=
+    hrun 0 (by show 0 < 4 * W.s.pd + W.s.pd / 6 + 4; omega)
   refine ⟨by rw [hat.ra]; exact h0.1, fun k hk v hv ↦ ?_⟩
   rw [oqRun_length] at hk
   rw [hat.ra] at hv
-  have hk' : k < 4 * W.s.pd + W.s.pd / 6 + 3 := hk
+  have hk' : k < 4 * W.s.pd + W.s.pd / 6 + 4 := hk
   have e := (hrun k hk').2
   rw [hv, Option.some.injEq] at e
   rw [e, oqRun_getElem]
@@ -257,18 +260,19 @@ def TieOk (rd : Reader) (W : WV) : Prop :=
     LoadHolds rd W.prev (oqRunWin W.s (oqNpw W.s)) (gen ^ (W.pw.1 / 2 ^ W.s.pd)) ∧
     LoadHolds rd (gen ^ (W.pw.1 / 2 ^ W.s.pd)) 0 W.u1 ∧
     LoadHolds rd (gen ^ (W.P - 1 - W.pw.1 / 2 ^ W.s.pd)) 0 W.u2) ∨
-  ∃ t < W.s.pd, W.tie = 2 + t ∧ RunAt rd W.prev W.s.pd W.cd W.pw ∧
-    TiedAt W.s.pd t W.pw W.w ∧ SplitTabs rd W.tabs ∧ W.pw.1 < 2 ^ (W.s.pd + W.cd)
+  (∃ t < W.s.pd, W.tie = 2 + t ∧ (∃ f0, RunAt rd W.prev W.s.pd W.cd W.pw f0) ∧
+    TiedAt W.s.pd t W.pw W.w ∧ SplitTabs rd W.tabs ∧ W.pw.1 < 2 ^ (W.s.pd + W.cd)) ∨
+  (W.tie = W.s.pd + 2 ∧ W.pw = W.w ∧ RunAt rd W.prev W.s.pd W.cd W.w W.f)
 
-/-- **Where a walk loads**: its link's two cells, the record's windows' pointer, the windows, its
+/-- **Where a walk loads**: its link's two cells, the record's windows' pointer and fold, the windows, its
 own run's index window; a cap leaf's flag and cells (tie class below `2`); the previous run
 (class `1` up) and the split tables (class `2` up). -/
 def WalkQ (Q : E → ℕ → Prop) (W : WV) (link query : E) (lo : ℕ) : Prop :=
-  Q link lo ∧ Q link (lo + 1) ∧ Q query qWins ∧ (∀ i ≤ oqNpw W.s, Q W.bp i) ∧
+  Q link lo ∧ Q link (lo + 1) ∧ Q query qWins ∧ Q query qFold ∧ (∀ i ≤ oqNpw W.s, Q W.bp i) ∧
     Q W.ra (oqRunWin W.s (oqNpw W.s)) ∧
     (W.tie < 2 → Q (W.flags * W.idx) 0 ∧ Q (W.cap * W.idx * W.idx) 0 ∧
       Q (W.cap * W.idx * W.idx) 1) ∧
-    (1 ≤ W.tie → ∀ off < 4 * W.s.pd + oqNpw W.s + 3, Q W.prev off) ∧
+    (1 ≤ W.tie → ∀ off < 4 * W.s.pd + oqNpw W.s + 4, Q W.prev off) ∧
     (2 ≤ W.tie → ∀ n < 64, ∀ b < 6, Q (W.tabs * gen ^ n) (splitTab + 64 * b) ∧
       Q (W.tabs * gen ^ n) (splitTab + splitTabLen + 64 * b))
 
@@ -333,30 +337,49 @@ theorem At.capBlock (hat : W.At σ pad A At d0 pr prevV) {cap flags : V} (hcap :
 
 /-- The loads of a tie at level `t` for one half of the digests. -/
 theorem At.tieHalf (hat : W.At σ pad A At d0 pr prevV) {t : ℕ} (ht : t < W.s.pd)
-    (hrun : RunAt rd W.prev W.s.pd W.cd W.pw) (htied : TiedAt W.s.pd t W.pw W.w)
-    (hQ : ∀ off < 4 * W.s.pd + oqNpw W.s + 3, Q W.prev off) {half : ℕ} (hh : half < 2) :
+    {f0 : E} (hrun : RunAt rd W.prev W.s.pd W.cd W.pw f0) (htied : TiedAt W.s.pd t W.pw W.w)
+    (hQ : ∀ off < 4 * W.s.pd + oqNpw W.s + 4, Q W.prev off) {half : ℕ} (hh : half < 2) :
     ∀ s ∈ oqTieHalfT W.s A prevV d0 t half,
       ∃ a, s = .atom a ∧ AtomOkQ rd σ Q a ∧ a.pops rd σ = [] := by
   obtain ⟨-, -, -, hs', hs, hab⟩ := htied
   have hprev := hat.prevv
-  have hrun' : ∀ off < 4 * W.s.pd + oqNpw W.s + 3,
-      LoadHolds rd W.prev off (runV W.s.pd W.cd W.pw off) := hrun
+  have hrun' : ∀ off < 4 * W.s.pd + oqNpw W.s + 4,
+      LoadHolds rd W.prev off (runV W.s.pd W.cd W.pw f0 off) := hrun
   intro s hmem
   rcases List.mem_append.mp hmem with h | h
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl
     · refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hprev]; exact hQ _ (by omega)), rfl⟩
-      rw [hprev, hat.sibH ht hh, hs', ← runV_node (pd := W.s.pd) (cd := W.cd) (by omega) hh]
+      rw [hprev, hat.sibH ht hh, hs', ← runV_node (pd := W.s.pd) (cd := W.cd) (f := f0) (by omega) hh]
       exact hrun' _ (by omega)
     · refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hprev]; exact hQ _ (by omega)), rfl⟩
-      rw [hprev, hat.nodeH (by omega) hh, ← hs, ← runV_sib (pd := W.s.pd) (cd := W.cd) ht hh]
+      rw [hprev, hat.nodeH (by omega) hh, ← hs, ← runV_sib (pd := W.s.pd) (cd := W.cd) (f := f0) ht hh]
       exact hrun' _ (by omega)
   · obtain ⟨d, hd, rfl⟩ := List.mem_map.mp h
     have hd := List.mem_range.mp hd
     refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hprev]; exact hQ _ (by omega)), rfl⟩
     rw [hprev, hat.sibH (by omega) hh, hab _ (by omega) (by omega),
-      ← runV_sib (pd := W.s.pd) (cd := W.cd) (by omega) hh]
+      ← runV_sib (pd := W.s.pd) (cd := W.cd) (f := f0) (by omega) hh]
     exact hrun' _ (by omega)
+
+/-- The loads of the previous path's position for one half of the digests. -/
+theorem At.sameHalf (hat : W.At σ pad A At d0 pr prevV) (hrun : RunAt rd W.prev W.s.pd W.cd W.w W.f)
+    (hQ : ∀ off < 4 * W.s.pd + oqNpw W.s + 4, Q W.prev off) {half : ℕ} (hh : half < 2) :
+    ∀ s ∈ oqSameHalfT W.s A prevV d0 half,
+      ∃ a, s = .atom a ∧ AtomOkQ rd σ Q a ∧ a.pops rd σ = [] := by
+  have hprev := hat.prevv
+  intro s hmem
+  rcases List.mem_cons.mp hmem with rfl | h
+  · refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hprev]; exact hQ _ (by omega)), rfl⟩
+    have h := runV_node (pd := W.s.pd) (cd := W.cd) (w := W.w) (f := W.f) (l := 0) (Nat.zero_le _) hh
+    rw [Nat.mul_zero, Nat.zero_add] at h
+    rw [hprev, hat.nodeH (Nat.zero_le _) hh, ← h]
+    exact hrun half (by omega)
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp h
+    have hl := List.mem_range.mp hl
+    refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hprev]; exact hQ _ (by omega)), rfl⟩
+    rw [hprev, hat.sibH hl hh, ← runV_sib (pd := W.s.pd) (cd := W.cd) (f := W.f) hl hh]
+    exact hrun _ (by omega)
 
 /-- **The tie's arm**, the one its class names. -/
 theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw W.s) {tabs cap flags : V}
@@ -365,7 +388,7 @@ theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw
     (hT : TieOk rd W) {link query : E} {lo : ℕ} (hQ : WalkQ Q W link query lo) :
     ∀ s ∈ oqTieT W.s A At pad prevV tabs cap flags d0 W.tie,
       ∃ a, s = .atom a ∧ AtomOkQ rd σ Q a ∧ a.pops rd σ = [] := by
-  obtain ⟨-, -, -, -, qself, qcap, qprev, qtabs⟩ := hQ
+  obtain ⟨-, -, -, -, -, qself, qcap, qprev, qtabs⟩ := hQ
   have hret : ∃ a, Stmt.atom (.load (.n (oqTi W.s At pad + 6)) (.n A) (oqRunWin W.s (oqNpw W.s))) =
       .atom a ∧ AtomOkQ rd σ Q a ∧ a.pops rd σ = [] := by
     refine ⟨_, rfl, atomOkQ_load ?_ (by rw [hat.ra]; exact qself), rfl⟩
@@ -374,7 +397,7 @@ theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw
   have hprev := hat.prevv
   have hidx := hat.idx hq
   rcases hT with ⟨h0, hp0, hpin⟩ | ⟨h1, hlt, hpin, hpl, hu1, hu2⟩ |
-    ⟨t, ht, h2, hrun, htied, hsplit, hpq⟩
+    ⟨t, ht, h2, ⟨f0, hrun⟩, htied, hsplit, hpq⟩ | ⟨h3, hpw, hrun⟩
   · -- the first path
     rw [h0, oqTieT_zero]
     intro s hs
@@ -419,11 +442,11 @@ theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw
       · exact hat.capBlock hcap hflags hq hpin (hat.capK (Or.inr rfl)) (qcap (by omega)) s hs
     · rw [List.mem_singleton.mp hs]; exact hret
   · -- parting at level `t`
-    rw [h2, show 2 + t = t + 2 by omega, oqTieT_succ]
+    rw [h2, show 2 + t = t + 2 by omega, oqTieT_succ (by omega)]
     have hQp := qprev (by omega)
     obtain ⟨hwin, hsp, hw64, hpw64⟩ := tied_wins (cd := W.cd) hpd ht hq hpq htied.1 htied.2.1 htied.2.2.1
-    have hrun' : ∀ off < 4 * W.s.pd + oqNpw W.s + 3,
-        LoadHolds rd W.prev off (runV W.s.pd W.cd W.pw off) := hrun
+    have hrun' : ∀ off < 4 * W.s.pd + oqNpw W.s + 4,
+        LoadHolds rd W.prev off (runV W.s.pd W.cd W.pw f0 off) := hrun
     have c0 : σ (.n (oqTi W.s At pad + 17 + 4 * t)) = gen ^ W.pwin (t / 6) :=
       hat.tieT (c := 0) ht (by omega)
     have c1 : σ (.n (oqTi W.s At pad + 17 + 4 * t + 1)) = W.tabs * gen ^ W.pwin (t / 6) :=
@@ -444,13 +467,13 @@ theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw
             refine ⟨_, rfl, atomOkQ_load ?_ (by
               rw [hprev]; exact hQp _ (by simp only [oqRunWin]; omega)), rfl⟩
             rw [hprev, hat.win (by omega), WV.win, hwin _ (by omega) (by unfold oqNpw at hd; omega),
-              ← runV_win (pd := W.s.pd) (w := W.pw)]
+              ← runV_win (pd := W.s.pd) (w := W.pw) (f := f0) (by unfold oqNpw at hd; omega)]
             exact hrun' _ (by simp only [oqRunWin]; omega)
           · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
             rcases hs with rfl | rfl | rfl | rfl | rfl
             · refine ⟨_, rfl, atomOkQ_load ?_ (by
                 rw [hprev]; exact hQp _ (by simp only [oqRunWin]; omega)), rfl⟩
-              rw [hprev, c0, WV.pwin, ← runV_win (pd := W.s.pd) (w := W.pw)]
+              rw [hprev, c0, WV.pwin, ← runV_win (pd := W.s.pd) (w := W.pw) (f := f0) (by omega)]
               exact hrun' _ (by simp only [oqRunWin]; omega)
             · exact ⟨_, rfl, atomOkQ_of_quiet (by show σ _ = σ _ * σ _; rw [c1, htabs, c0]) rfl,
                 rfl⟩
@@ -467,42 +490,69 @@ theorem At.tieArm (hat : W.At σ pad A At d0 pr prevV) (hpd : W.s.pd = 6 * oqNpw
         · exact hat.tieHalf ht hrun htied hQp (half := 0) (by omega) s hs
       · exact hat.tieHalf ht hrun htied hQp (half := 1) (by omega) s hs
     · rw [List.mem_singleton.mp hs]; exact hret
+  · -- the previous path's position
+    rw [h3, oqTieT_same]
+    have hQp := qprev (by omega)
+    have hrun' : ∀ off < 4 * W.s.pd + oqNpw W.s + 4,
+        LoadHolds rd W.prev off (runV W.s.pd W.cd W.w W.f off) := hrun
+    intro s hs
+    rcases List.mem_append.mp hs with hs | hs
+    · rcases List.mem_append.mp hs with hs | hs
+      · rcases List.mem_append.mp hs with hs | hs
+        · -- the windows and the fold
+          obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hs
+          have hj := List.mem_range.mp hj
+          refine ⟨_, rfl, atomOkQ_load ?_ (by
+            rw [hprev]; exact hQp _ (by simp only [oqRunWin]; omega)), rfl⟩
+          rw [hprev]
+          rcases Nat.lt_or_ge j (oqNpw W.s + 1) with hj' | hj'
+          · rw [hat.win (by omega), WV.win, ← runV_win (pd := W.s.pd) (w := W.w) (f := W.f)
+              (by unfold oqNpw at hj'; omega)]
+            exact hrun' _ (by simp only [oqRunWin]; omega)
+          · rw [show oqW W.s A + j = oqFc W.s A by simp only [oqFc, oqIdx]; omega, hat.fc,
+              ← runV_fold (pd := W.s.pd) (cd := W.cd) (w := W.w) (f := W.f),
+              show oqRunWin W.s j = 4 * W.s.pd + W.s.pd / 6 + 3 by simp only [oqRunWin]; omega]
+            exact hrun' _ (by unfold oqNpw; omega)
+        · exact hat.sameHalf hrun hQp (half := 0) (by omega) s hs
+      · exact hat.sameHalf hrun hQp (half := 1) (by omega) s hs
+    · rw [List.mem_singleton.mp hs]; exact hret
 
 /-! ## The walk -/
 
 /-- **A walk's block holds at the honest values**: its link's cells hold the previous run's
-pointer and its own, the record its windows' pointer, the pointer the position's windows; the
+pointer and its own, the record its windows' pointer and the query's fold, the pointer the position's windows; the
 tie's class is in range, its range check's words read; the memory holds what the class needs
 (`TieOk`) and the run's index window; the loads read where `Q` says (`WalkQ`). -/
 theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
     (hpd : W.s.pd = 6 * oqNpw W.s) (hsl : W.w.2.2.length = W.s.pd)
     (hq : W.w.1 < 2 ^ (W.s.pd + W.cd)) {query link tie tabs cap flags : V} {lo : ℕ}
     (hlra : LoadHolds rd (σ link) (lo + 1) W.ra) (hbp : LoadHolds rd (σ query) qWins W.bp)
-    (hlprev : LoadHolds rd (σ link) lo W.prev)
+    (hfold : LoadHolds rd (σ query) qFold W.f) (hlprev : LoadHolds rd (σ link) lo W.prev)
     (hwins : ∀ i ≤ oqNpw W.s, LoadHolds rd W.bp i (gen ^ W.win i))
-    (htie : σ tie = gen ^ W.tie) (htl : W.tie < W.s.pd + 2) (hp64 : W.s.pd + 2 < 64)
+    (htie : σ tie = gen ^ W.tie) (htl : W.tie < W.s.pd + 3) (hp64 : W.s.pd + 3 < 64)
     (ht1 : LoadHolds rd (gen ^ W.tie) 0 W.t1)
-    (ht2 : LoadHolds rd (gen ^ (W.s.pd + 1 - W.tie)) 0 W.t2)
+    (ht2 : LoadHolds rd (gen ^ (W.s.pd + 2 - W.tie)) 0 W.t2)
     (htabs : σ tabs = W.tabs) (hcap : σ cap = W.cap) (hflags : σ flags = W.flags)
     (hself : LoadHolds rd W.ra (oqRunWin W.s (oqNpw W.s)) W.idx) (hT : TieOk rd W)
     (hQ : WalkQ Q W (σ link) (σ query) lo) :
     BlockOkQ rd σ Q (oqWalkR W.s query link prevV tie tabs cap flags ld lo d0 pr A pad) := by
   have hQ' := hQ
-  obtain ⟨q0, q1, q2, q3, -, -, -, -⟩ := hQ'
+  obtain ⟨q0, q1, q2, qf, q3, -, -, -, -⟩ := hQ'
   have mbp : σ (.n (oqWp W.s A)) = W.bp := hat.bp
-  have b0 : σ (.n (oqBd W.s (oqAt A ld))) = word (2 ^ (W.s.pd + 1)) 0 :=
+  have b0 : σ (.n (oqBd W.s (oqAt A ld))) = word (2 ^ (W.s.pd + 2)) 0 :=
     hat.bdv (k := 0) (by omega)
-  have b1 : σ (.n (oqBd W.s (oqAt A ld) + 1)) = gen ^ (W.s.pd + 1 - W.tie) :=
+  have b1 : σ (.n (oqBd W.s (oqAt A ld) + 1)) = gen ^ (W.s.pd + 2 - W.tie) :=
     hat.bdv (k := 1) (by omega)
   have b2 : σ (.n (oqBd W.s (oqAt A ld) + 2)) = W.t1 := hat.bdv (k := 2) (by omega)
   have b3 : σ (.n (oqBd W.s (oqAt A ld) + 3)) = W.t2 := hat.bdv (k := 3) (by omega)
   unfold oqWalkR
   refine blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr
-    ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨?_, ?_⟩,
-    ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
-  · -- the run's address stored, the windows' pointer
+    ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨blockOkQ_append.mpr
+    ⟨blockOkQ_append.mpr ⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  · -- the run's address stored, the windows' pointer, the fold
     exact blockOkQ_cons.mpr ⟨atomOkQ_load (by rw [hat.ra]; exact hlra) q1,
-      blockOkQ_cons.mpr ⟨atomOkQ_load (by rw [mbp]; exact hbp) q2, blockOkQ_nil⟩⟩
+      blockOkQ_cons.mpr ⟨atomOkQ_load (by rw [mbp]; exact hbp) q2,
+        blockOkQ_cons.mpr ⟨atomOkQ_load (by rw [hat.fv]; exact hfold) qf, blockOkQ_nil⟩⟩⟩
   · -- the previous run's pointer, when loaded
     cases ld
     · exact blockOkQ_nil
@@ -512,6 +562,9 @@ theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
     have hi := List.mem_range.mp hi
     exact atomOkQ_load (by rw [mbp, hat.win (by omega)]; exact hwins i (by omega))
       (by rw [mbp]; exact q3 i (by omega))
+  · -- the fold copied into the run
+    exact blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (by show σ _ = σ _; rw [hat.fc, hat.fv]) rfl,
+      blockOkQ_nil⟩
   · -- the siblings' hints
     exact blockOkQ_map.mpr fun l _ ↦ atomOkQ_of_quiet trivial rfl
   · -- the tie's range

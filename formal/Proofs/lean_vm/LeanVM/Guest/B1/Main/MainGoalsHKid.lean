@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Main.MainGoalsHKid
 
-  A child of `main`'s honest run as `main_loop4` reads it (`hKid`): its counts, its base, its lists'
+  A child of `main`'s honest run as `main_loop4` and `main_loop5` read it (`hKid`): its counts, its base, its lists'
   digests, its DA digest, its deferred cells; and its statement's digest.
 -/
 
@@ -84,9 +84,7 @@ end LeanVM.Guest.B1.Main
 `KidH`: a child's honest data (its counts, its base `written[c]`, its two claim lists' digests, its
 DA digest, its deferred claim's cells), and what it determines: the statement's digest `pi`.
 `KidOkC`: what child `c` needs of the caller's words `Lin` (the running counts, the statement's
-digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells) and of its callees
-not lifted here (the two `child_claim_list_digest` calls and `verify_sub`, as `CompleteAtD`
-hypotheses). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop4`'s body, a straight
+digest in `child_pi_table`, the DA digest in `da_digests`, the deferred cells). `l5Pre_straight`, `l5Body_split`, `l5_loop`: `main_loop4`'s body, a straight
 iteration and its tail call.
 -/
 
@@ -125,14 +123,11 @@ def pi (k : KidH) (s0 s1 : E) : E × E :=
 
 end KidH
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-
-/-- **What child `c` needs**: its counts' bounds, the caller's words (the
-running counts at `g^W`, the DA digest at `g^(D + 2c)`, the statement's digest at `g^(Pi + 2c)`,
-the deferred cells at `g^(Cr + 24c)`) and their addresses in `Lin`, and its callees
-`child_claim_list_digest` (twice) and `verify_sub` complete reading `Lin`. -/
-structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (lxt cover lxs lst spc lss s0 s1 gsq cfresh : E)
-    (c : ℕ) (k : KidH) : Prop where
+/-- **What child `c` needs of the caller's words**: its counts' bounds, the running counts at
+`g^W`, the DA digest at `g^(D + 2c)`, the statement's digest at `g^(Pi + 2c)` (which `main_loop4`
+stores and `main_loop5` reads back), the deferred cells at `g^(Cr + 24c)`, and their addresses in
+`Lin`. -/
+structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (s0 s1 : E) (c : ℕ) (k : KidH) : Prop where
   ex_lt : k.ex < 2 ^ 23
   es_lt : k.es < 2 ^ 23
   defer_len : k.defer.length = 24
@@ -146,12 +141,6 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (lxt cover lxs lst spc lss s0 
     ReadsAt rd (gen ^ (Cr + 24 * c)) k.defer
   reg : RegionL Lin (W + c) ∧ RegionL Lin (W + c + 1) ∧ RegionL Lin (D + 2 * c) ∧
     RegionL Lin (D + 2 * c + 1) ∧ RegionL Lin (Pi + 2 * c) ∧ RegionL Lin (Pi + 2 * c + 1)
-  hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
-    (Returns [k.cx.1, k.cx.2])
-  hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» Lin
-    [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2])
-  hV : CompleteAtD fs cert 20 fn_idx% «verify_sub» Lin
-    [(k.pi s0 s1).1, (k.pi s0 s1).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns [])
   /-- The statement header's cells are `KECCAK` cells (digest halves). -/
   tops : ∀ x ∈ [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2], x.limb 2 = 0
 

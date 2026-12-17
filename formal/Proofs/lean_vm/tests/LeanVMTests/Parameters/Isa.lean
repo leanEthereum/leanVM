@@ -137,7 +137,7 @@ def z : E := E.ofLimbs (K.ofBits 0x8000000000000001) (K.ofBits 0x1B) (K.ofBits 0
 #guard x + z = E.ofLimbs (K.ofBits 0xDEADBEEFCAFEBABE + K.ofBits 0x8000000000000001)
   (K.ofBits 0xFFFFFFFFFFFFFFFF + K.ofBits 0x1B) (K.ofBits 0x0123456789ABCDEF + K.ofBits 0x8000000000000000)
 #guard y * y * y = y + 1
--- The vectors of `crates/experimental_prover/primitives/src/field/gf2_64x3.rs`'s tests (`VECTORS[0]`):
+-- The vectors of `crates/prover/primitives/src/field/gf2_64x3.rs`'s tests (`VECTORS[0]`):
 -- `a·b` and `a·a`.
 #guard E.ofLimbs (K.ofBits 0x950e87d7f5606615) (K.ofBits 0x2c61275c9e6b6cf8) (K.ofBits 0x1f00bca0042db923) *
     E.ofLimbs (K.ofBits 0x6dbca290a9eab706) (K.ofBits 0x4c10a4fe30cffdda) (K.ofBits 0xf26fff4cc4fd394d) =

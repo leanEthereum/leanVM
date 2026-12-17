@@ -76,7 +76,7 @@ impl Hints {
         &mut self.stream_mut(name)[i]
     }
 
-    /// The streams as [`isa::Prover::prove`] takes them.
+    /// The streams as [`dispatch::TieredProver::prove`] takes them.
     pub(super) fn witness(self) -> Vec<(String, Vec<Vec<verifier::E>>)> {
         let scalars = |entry: Vec<F192>| entry.iter().map(to_scalar).collect();
         let streams = self.0.into_iter();

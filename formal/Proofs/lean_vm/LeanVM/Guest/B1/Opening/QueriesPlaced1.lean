@@ -27,9 +27,10 @@ import Mathlib.Tactic.IntervalCases
   mark, fold), its link's two cells (the previous run's pointer, its own), its run, what its tie
   reads (`CapPinned`, the previous path's run, the split tables);
 * `posWV`: its honest walk, the range checks' words read off the memory; `slotV`: its slot's
-  values;
-* `oqSlot_block`: the slot's statements hold; `PosOk.walk`: the walk's run's address and block
-  hold, loading from the region and the frame's own run;
+  values but the mark's;
+* `oqSlot_block`, `oqSlotG_block`, `oqSlotZ_block`: the slot's statements hold, its mark a value,
+  that value times `g`, or `0`; `PosOk.walk`: the walk's run's address and block hold, loading
+  from the region and the frame's own run;
 * `oqGuard_block`: a loop's guard at its honest values.
 -/
 
@@ -76,27 +77,30 @@ theorem loadHolds_rdw {κ : ℕ} {rd : Reader} (hl : LowDef κ rd) {a : ℕ} (ha
 /-! ## An opened position -/
 
 /-- **What the memory holds of an opened position**, the path `w` after the path `pw`, tied by the
-class `tie`, and where (the region `R`): its record at `queries` (`slot`), its windows at `bp`,
-its link's cells (`link[lo]` the previous run's pointer `prev`, `link[lo + 1]` its own `ra`), its
-run at `ra`; the first path's cap leaf and flag, or the previous path's run; the split tables. -/
+class `tie`, and where (the region `R`): its record at `queries` (`slot`), marked `mk`, its windows
+at `bp`, its link's cells (`link[lo]` the previous run's pointer `prev`, `link[lo + 1]` its own
+`ra`), its run at `ra`; the first path's cap leaf and flag, or the previous path's run; the split
+tables. -/
 structure PosOk (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd n : ℕ) (queries tabs cap flags link : E)
-    (lo : ℕ) (alphas : List E) (slot tie : ℕ) (w pw : QW) (ra prev bp : E) : Prop where
+    (lo : ℕ) (alphas : List E) (slot tie : ℕ) (mk : E) (w pw : QW) (ra prev bp : E) :
+    Prop where
   slot_lt : slot < n
   q_lt : w.1 < 2 ^ (s.pd + cd)
   sibs_len : w.2.2.length = s.pd
   pos : LoadHolds rd queries slot (eOfNat w.1)
   wptr : LoadHolds rd queries (qWins + slot) bp
   wins : ∀ i ≤ oqNpw s, LoadHolds rd bp i (gen ^ qwVal (s.pd + cd) cd w.1 i)
-  mark : LoadHolds rd queries (qMark + slot) 1
+  mark : LoadHolds rd queries (qMark + slot) mk
   fold : LoadHolds rd queries (qFold + slot) (qwFold s.base alphas w)
   lprev : LoadHolds rd link lo prev
   lra : LoadHolds rd link (lo + 1) ra
-  run : RunAt rd ra s.pd cd w
+  run : RunAt rd ra s.pd cd w (qwFold s.base alphas w)
   tied : (tie = 0 ∧ prev = 0 ∧ CapPinned rd s.pd cap flags w) ∨
     (tie = 1 ∧ pw.1 / 2 ^ s.pd < w.1 / 2 ^ s.pd ∧ CapPinned rd s.pd cap flags w ∧
-      RunAt rd prev s.pd cd pw ∧ pw.1 < 2 ^ (s.pd + cd)) ∨
-    ∃ t < s.pd, tie = 2 + t ∧ RunAt rd prev s.pd cd pw ∧ TiedAt s.pd t pw w ∧
-      pw.1 < 2 ^ (s.pd + cd)
+      RunAt rd prev s.pd cd pw (qwFold s.base alphas pw) ∧ pw.1 < 2 ^ (s.pd + cd)) ∨
+    (∃ t < s.pd, tie = 2 + t ∧ RunAt rd prev s.pd cd pw (qwFold s.base alphas pw) ∧
+      TiedAt s.pd t pw w ∧ pw.1 < 2 ^ (s.pd + cd)) ∨
+    (tie = s.pd + 2 ∧ pw = w ∧ RunAt rd prev s.pd cd w (qwFold s.base alphas w))
   split : SplitTabs rd tabs
   rq : ∀ off, off = slot ∨ off = qWins + slot ∨ off = qMark + slot ∨ off = qFold + slot →
     InR R queries off
@@ -104,41 +108,42 @@ structure PosOk (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd n : ℕ) (queries 
   rl : InR R link lo ∧ InR R link (lo + 1)
   rc : tie < 2 → InR R flags (w.1 / 2 ^ s.pd) ∧ InR R cap (2 * (w.1 / 2 ^ s.pd)) ∧
     InR R cap (2 * (w.1 / 2 ^ s.pd) + 1)
-  rp : 1 ≤ tie → ∀ off < 4 * s.pd + oqNpw s + 3, InR R prev off
+  rp : 1 ≤ tie → ∀ off < 4 * s.pd + oqNpw s + 4, InR R prev off
   rt : ∀ e < 2 * splitTabLen, InR R tabs (splitTab + e)
 
-/-- **A position's honest walk**, the range checks' words read off the memory. -/
-noncomputable def posWV (rd : Reader) (s : Oq) (cd : ℕ) (tabs cap flags : E) (tie : ℕ) (w pw : QW)
-    (ra prev bp : E) : WV :=
-  ⟨s, cd, w, pw, tie, ra, bp, prev, tabs, cap, flags, rdw rd tie, rdw rd (s.pd + 1 - tie),
-    rdw rd (pw.1 / 2 ^ s.pd), rdw rd (w.1 / 2 ^ s.pd - 1 - pw.1 / 2 ^ s.pd)⟩
+/-- **A position's honest walk**, its fold the row's, the range checks' words read off the
+memory. -/
+noncomputable def posWV (rd : Reader) (s : Oq) (cd : ℕ) (alphas : List E) (tabs cap flags : E)
+    (tie : ℕ) (w pw : QW) (ra prev bp : E) : WV :=
+  ⟨s, cd, w, pw, tie, qwFold s.base alphas w, ra, bp, prev, tabs, cap, flags, rdw rd tie,
+    rdw rd (s.pd + 2 - tie), rdw rd (pw.1 / 2 ^ s.pd), rdw rd (w.1 / 2 ^ s.pd - 1 - pw.1 / 2 ^ s.pd)⟩
 
-/-- **A slot's values**: `g^slot`, `g^tie`, the range check's `g^(n - 1 - slot)` and the two words
-it reads, the record's pointer, the mark `1`. -/
+/-- **A slot's values but its mark's**: `g^slot`, `g^tie`, the range check's `g^(n - 1 - slot)`
+and the two words it reads, the record's pointer. -/
 noncomputable def slotV (rd : Reader) (queries : E) (n slot tie : ℕ) : List E :=
   [gen ^ slot, gen ^ tie, gen ^ (n - 1 - slot), rdw rd slot, rdw rd (n - 1 - slot),
-    queries * gen ^ slot, word 1 0]
+    queries * gen ^ slot]
+
+theorem slotV_length (rd : Reader) (queries : E) (n slot tie : ℕ) :
+    (slotV rd queries n slot tie).length = 6 := rfl
 
 variable {rd : Reader} {σ : Val} {Q : E → ℕ → Prop}
 
-/-- **A slot's statements hold at its values**, the query's mark `1` in the memory. -/
-theorem oqSlot_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ) {slot tie : ℕ}
-    (hslot : slot < n) {queries : E} (hmark : LoadHolds rd queries (qMark + slot) 1)
-    (hQ : Q (queries * gen ^ slot) qMark) {queriesV nLastV : V} (hqv : σ queriesV = queries)
+/-- **A slot's statements but its mark's hold at its values.** -/
+theorem oqSlotA_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ) {slot tie : ℕ}
+    (hslot : slot < n) {queries : E} {queriesV nLastV : V} (hqv : σ queriesV = queries)
     (hnl : σ nLastV = gen ^ (n - 1)) {k : ℕ}
-    (hk : ∀ c < 7, σ (.n (k + c)) = (slotV rd queries n slot tie).getD c 0) :
-    BlockOkQ rd σ Q (oqSlotT queriesV nLastV k) := by
+    (hk : ∀ c < 6, σ (.n (k + c)) = (slotV rd queries n slot tie).getD c 0) :
+    BlockOkQ rd σ Q (oqSlotA queriesV nLastV k) := by
   have k0 : σ (.n k) = gen ^ slot := hk 0 (by omega)
   have k2 : σ (.n (k + 2)) = gen ^ (n - 1 - slot) := hk 2 (by omega)
   have k3 : σ (.n (k + 3)) = rdw rd slot := hk 3 (by omega)
   have k4 : σ (.n (k + 4)) = rdw rd (n - 1 - slot) := hk 4 (by omega)
   have k5 : σ (.n (k + 5)) = queries * gen ^ slot := hk 5 (by omega)
-  have k6 : σ (.n (k + 6)) = word 1 0 := hk 6 (by omega)
-  unfold oqSlotT
+  unfold oqSlotA
   refine blockOkQ_cons.mpr ⟨atomOkQ_of_quiet trivial rfl, blockOkQ_cons.mpr
     ⟨atomOkQ_of_quiet ⟨?_, ?_, ?_⟩ rfl, blockOkQ_cons.mpr ⟨atomOkQ_of_quiet ?_ rfl,
-      blockOkQ_cons.mpr ⟨atomOkQ_of_quiet k6 rfl, blockOkQ_cons.mpr
-        ⟨atomOkQ_load ?_ (by rw [k5]; exact hQ), blockOkQ_nil⟩⟩⟩⟩⟩
+      blockOkQ_nil⟩⟩⟩
   · rw [k0, k3]; exact loadHolds_rdw hl (by omega)
   · rw [hnl, k0, k2, ← pow_add]
     congr 1
@@ -146,12 +151,65 @@ theorem oqSlot_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ
   · rw [k2, k4]; exact loadHolds_rdw hl (by omega)
   · show σ _ = σ _ * σ _
     rw [k5, hqv, k0]
-  · rw [k5, k6, word_one, loadHolds_mul_gen_pow, Nat.add_comm]
+
+/-- **A slot's statements hold at its values**, its mark `σ markV` the record's. -/
+theorem oqSlot_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ) {slot tie : ℕ}
+    (hslot : slot < n) {queries mk : E} (hmark : LoadHolds rd queries (qMark + slot) mk)
+    (hQ : Q (queries * gen ^ slot) qMark) {queriesV nLastV markV : V} (hqv : σ queriesV = queries)
+    (hnl : σ nLastV = gen ^ (n - 1)) (hmv : σ markV = mk) {k : ℕ}
+    (hk : ∀ c < 6, σ (.n (k + c)) = (slotV rd queries n slot tie).getD c 0) :
+    BlockOkQ rd σ Q (oqSlotT queriesV nLastV markV k) := by
+  have k5 : σ (.n (k + 5)) = queries * gen ^ slot := hk 5 (by omega)
+  refine blockOkQ_append.mpr ⟨oqSlotA_block hl hn hslot hqv hnl hk, blockOkQ_cons.mpr
+    ⟨atomOkQ_load ?_ (by rw [k5]; exact hQ), blockOkQ_nil⟩⟩
+  rw [k5, hmv, loadHolds_mul_gen_pow, Nat.add_comm]
+  exact hmark
+
+/-- **A slot marked `σ markV · g` holds at its values**, `g` at `k + 6`, the mark at `k + 7`. -/
+theorem oqSlotG_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ) {slot tie : ℕ}
+    (hslot : slot < n) {queries mk : E} (hmark : LoadHolds rd queries (qMark + slot) (mk * gen))
+    (hQ : Q (queries * gen ^ slot) qMark) {queriesV nLastV markV : V} (hqv : σ queriesV = queries)
+    (hnl : σ nLastV = gen ^ (n - 1)) (hmv : σ markV = mk) {k : ℕ}
+    (hk : ∀ c < 6, σ (.n (k + c)) = (slotV rd queries n slot tie).getD c 0)
+    (h6 : σ (.n (k + 6)) = word 2 0) (h7 : σ (.n (k + 7)) = mk * gen) :
+    BlockOkQ rd σ Q (oqSlotGT queriesV nLastV markV k) := by
+  have k5 : σ (.n (k + 5)) = queries * gen ^ slot := hk 5 (by omega)
+  refine blockOkQ_append.mpr ⟨oqSlotA_block hl hn hslot hqv hnl hk, blockOkQ_cons.mpr
+    ⟨atomOkQ_of_quiet h6 rfl, blockOkQ_cons.mpr ⟨atomOkQ_of_quiet ?_ rfl, blockOkQ_cons.mpr
+      ⟨atomOkQ_load ?_ (by rw [k5]; exact hQ), blockOkQ_nil⟩⟩⟩⟩
+  · show σ _ = σ _ * σ _
+    rw [h7, hmv, h6, word_gen]
+  · rw [k5, h7, loadHolds_mul_gen_pow, Nat.add_comm]
     exact hmark
 
-/-- A slot pops `g^slot` and `g^tie`, one `merkle_slots` entry. -/
-theorem oqSlot_pops (queriesV nLastV : V) (k : ℕ) :
-    blockPops rd σ (oqSlotT queriesV nLastV k) = [("merkle_slots", [σ (.n k), σ (.n (k + 1))])] :=
+/-- **A slot marked `0` holds at its values**, `0` at `k + 6`. -/
+theorem oqSlotZ_block {κ : ℕ} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 2 ^ κ) {slot tie : ℕ}
+    (hslot : slot < n) {queries : E} (hmark : LoadHolds rd queries (qMark + slot) 0)
+    (hQ : Q (queries * gen ^ slot) qMark) {queriesV nLastV : V} (hqv : σ queriesV = queries)
+    (hnl : σ nLastV = gen ^ (n - 1)) {k : ℕ}
+    (hk : ∀ c < 6, σ (.n (k + c)) = (slotV rd queries n slot tie).getD c 0)
+    (h6 : σ (.n (k + 6)) = word 0 0) :
+    BlockOkQ rd σ Q (oqSlotZT queriesV nLastV k) := by
+  have k5 : σ (.n (k + 5)) = queries * gen ^ slot := hk 5 (by omega)
+  refine blockOkQ_append.mpr ⟨oqSlotA_block hl hn hslot hqv hnl hk, blockOkQ_cons.mpr
+    ⟨atomOkQ_of_quiet h6 rfl, blockOkQ_cons.mpr
+      ⟨atomOkQ_load ?_ (by rw [k5]; exact hQ), blockOkQ_nil⟩⟩⟩
+  rw [k5, h6, word_zero, loadHolds_mul_gen_pow, Nat.add_comm]
+  exact hmark
+
+/-- A slot pops `g^slot` and `g^tie`, one `merkle_slots` entry, whatever its mark. -/
+theorem oqSlot_pops (queriesV nLastV markV : V) (k : ℕ) :
+    blockPops rd σ (oqSlotT queriesV nLastV markV k) =
+      [("merkle_slots", [σ (.n k), σ (.n (k + 1))])] :=
+  rfl
+
+theorem oqSlotG_pops (queriesV nLastV markV : V) (k : ℕ) :
+    blockPops rd σ (oqSlotGT queriesV nLastV markV k) =
+      [("merkle_slots", [σ (.n k), σ (.n (k + 1))])] :=
+  rfl
+
+theorem oqSlotZ_pops (queriesV nLastV : V) (k : ℕ) :
+    blockPops rd σ (oqSlotZT queriesV nLastV k) = [("merkle_slots", [σ (.n k), σ (.n (k + 1))])] :=
   rfl
 
 /-! ## The walk -/
@@ -159,11 +217,11 @@ theorem oqSlot_pops (queriesV nLastV : V) (k : ℕ) :
 section Walk
 
 variable {R : ℕ → Prop} {s : Oq} {cd n : ℕ} {queries tabs cap flags link : E} {lo : ℕ}
-  {alphas : List E} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
+  {alphas : List E} {slot tie : ℕ} {mk : E} {w pw : QW} {ra prev bp : E}
 
-theorem PosOk.tie_lt (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
-    ra prev bp) : tie < s.pd + 2 := by
-  rcases H.tied with ⟨h, -⟩ | ⟨h, -⟩ | ⟨t, ht, h, -⟩ <;> omega
+theorem PosOk.tie_lt (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie mk w pw
+    ra prev bp) : tie < s.pd + 3 := by
+  rcases H.tied with ⟨h, -⟩ | ⟨h, -⟩ | ⟨t, ht, h, -⟩ | ⟨h, -⟩ <;> omega
 
 /-- The cap leaf of a position below `2^(pd + cd)`, `cd ≤ 8`, is below `2^8`. -/
 theorem capLeaf_lt {pd cd q : ℕ} (hcd : cd ≤ 8) (hq : q < 2 ^ (pd + cd)) : q / 2 ^ pd < 2 ^ 8 := by
@@ -172,49 +230,54 @@ theorem capLeaf_lt {pd cd q : ℕ} (hcd : cd ≤ 8) (hq : q < 2 ^ (pd + cd)) : q
   exact lt_of_lt_of_le this (Nat.pow_le_pow_right (by norm_num) hcd)
 
 /-- A run's cap leaf's index window. -/
-theorem RunAt.idx {p : E} {pd cd : ℕ} {w : QW} (h : RunAt rd p pd cd w) (hq : w.1 < 2 ^ (pd + cd)) :
-    LoadHolds rd p (4 * pd + 2 + pd / 6) (gen ^ (w.1 / 2 ^ pd)) := by
+theorem RunAt.idx {p f : E} {pd cd : ℕ} {w : QW} (h : RunAt rd p pd cd w f)
+    (hq : w.1 < 2 ^ (pd + cd)) : LoadHolds rd p (4 * pd + 2 + pd / 6) (gen ^ (w.1 / 2 ^ pd)) := by
   have := h (4 * pd + 2 + pd / 6) (by omega)
-  rw [runV_win, ← qwNp_add pd cd, qwVal_cap (by omega) hq, Nat.add_sub_cancel] at this
+  rw [runV_win le_rfl, ← qwNp_add pd cd, qwVal_cap (by omega) hq, Nat.add_sub_cancel] at this
   rwa [qwNp_add] at this
 
 /-- **The tie's class has what it needs.** -/
-theorem PosOk.tieOk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
+theorem PosOk.tieOk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie mk w pw
     ra prev bp) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) (hcd : cd ≤ 8) :
-    WV.TieOk rd (posWV rd s cd tabs cap flags tie w pw ra prev bp) := by
+    WV.TieOk rd (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp) := by
   have h8 : (2 : ℕ) ^ 8 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
   have hP := capLeaf_lt hcd H.q_lt
-  rcases H.tied with ⟨h0, hp, hc⟩ | ⟨h1, hlt, hc, hrun, hpq⟩ | ⟨t, ht, h2, hrun, htd, hpq⟩
+  rcases H.tied with ⟨h0, hp, hc⟩ | ⟨h1, hlt, hc, hrun, hpq⟩ | ⟨t, ht, h2, hrun, htd, hpq⟩ |
+    ⟨h3, hpw, hrun⟩
   · exact Or.inl ⟨h0, hp, hc⟩
   · exact Or.inr (Or.inl ⟨h1, hlt, hc, hrun.idx hpq,
       loadHolds_rdw hl (lt_of_lt_of_le (capLeaf_lt hcd hpq) h8),
       loadHolds_rdw hl (lt_of_le_of_lt ((Nat.sub_le _ _).trans (Nat.sub_le _ _))
         (lt_of_lt_of_le hP h8))⟩)
-  · exact Or.inr (Or.inr ⟨t, ht, h2, hrun, htd, H.split, hpq⟩)
+  · exact Or.inr (Or.inr (Or.inl ⟨t, ht, h2, ⟨_, hrun⟩, htd, H.split, hpq⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨h3, hpw, hrun⟩))
 
 /-- **Where the walk loads**: in the region and the frame's own run. -/
-theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
-    ra prev bp) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off) :
-    WV.WalkQ (InR fun i ↦ R i ∨ Own i) (posWV rd s cd tabs cap flags tie w pw ra prev bp) link
+theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie mk w pw
+    ra prev bp) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own ra off) :
+    WV.WalkQ (InR fun i ↦ R i ∨ Own i) (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp)
+      link
       (queries * gen ^ slot) lo := by
   have inl : ∀ {p : E} {off : ℕ}, InR R p off → InR (fun i ↦ R i ∨ Own i) p off :=
     fun h ↦ h.mono fun _ ↦ Or.inl
-  refine ⟨inl H.rl.1, inl H.rl.2, inl (inR_mul_gen ?_), fun i hi ↦ inl (H.rw i hi),
-    (hown _ (by show 4 * s.pd + 2 + oqNpw s < 4 * s.pd + oqNpw s + 3; omega)).mono
+  refine ⟨inl H.rl.1, inl H.rl.2, inl (inR_mul_gen ?_), inl (inR_mul_gen ?_),
+    fun i hi ↦ inl (H.rw i hi),
+    (hown _ (by show 4 * s.pd + 2 + oqNpw s < 4 * s.pd + oqNpw s + 4; omega)).mono
       fun _ ↦ Or.inr, fun ht ↦ ?_,
     fun ht off ho ↦ inl (H.rp ht off ho), fun _ m hm b hb ↦ ⟨inl (inR_mul_gen ?_),
       inl (inR_mul_gen ?_)⟩⟩
   · rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inl rfl))
+  · rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inr rfl)))
   · obtain ⟨rf, rc0, rc1⟩ := H.rc ht
     refine ⟨inl (inR_mul_gen ?_), inl (inR_mul_gen (inR_mul_gen ?_)),
       inl (inR_mul_gen (inR_mul_gen ?_))⟩
     · exact rf
-    · rw [show (posWV rd s cd tabs cap flags tie w pw ra prev bp).P +
-        ((posWV rd s cd tabs cap flags tie w pw ra prev bp).P + 0) = 2 * (w.1 / 2 ^ s.pd) by
+    · rw [show (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp).P +
+        ((posWV rd s cd alphas tabs cap flags tie w pw ra prev bp).P + 0) = 2 * (w.1 / 2 ^ s.pd) by
         simp only [WV.P, posWV]; omega]
       exact rc0
-    · rw [show (posWV rd s cd tabs cap flags tie w pw ra prev bp).P +
-        ((posWV rd s cd tabs cap flags tie w pw ra prev bp).P + 1) = 2 * (w.1 / 2 ^ s.pd) + 1 by
+    · rw [show (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp).P +
+        ((posWV rd s cd alphas tabs cap flags tie w pw ra prev bp).P + 1) = 2 * (w.1 / 2 ^ s.pd) + 1 by
         simp only [WV.P, posWV]; omega]
       exact rc1
   · rw [show m + (splitTab + 64 * b) = splitTab + (64 * b + m) by omega]
@@ -224,11 +287,12 @@ theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo alphas
 
 /-- **A position's walk holds**: its run's address and its block, loading from the region and the
 frame's own run. -/
-theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
+theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie mk w pw
     ra prev bp) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) (hcd : cd ≤ 8) (hpd : s.pd = 6 * oqNpw s)
-    (hpd24 : s.pd ≤ 24) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off)
+    (hpd24 : s.pd ≤ 24) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own ra off)
     {pad ld : Bool} {A d0 pr : ℕ} {prevV : V}
-    (hat : (posWV rd s cd tabs cap flags tie w pw ra prev bp).At σ pad A (oqAt A ld) d0 pr prevV)
+    (hat : (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp).At σ pad A (oqAt A ld) d0 pr
+      prevV)
     {queryV linkV tieV tabsV capV flagsV : V} (hqv : σ queryV = queries * gen ^ slot)
     (hlv : σ linkV = link) (htv : σ tieV = gen ^ tie) (htabs : σ tabsV = tabs)
     (hcap : σ capV = cap) (hflags : σ flagsV = flags) :
@@ -237,12 +301,13 @@ theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas 
         (oqWalkR s queryV linkV prevV tieV tabsV capV flagsV ld lo d0 pr A pad) := by
   have h8 : (2 : ℕ) ^ 8 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
   have htl := H.tie_lt
-  refine ⟨hat.addr_holds H.run, hat.walk_block hpd H.sibs_len H.q_lt ?_ ?_ ?_ H.wins htv htl
-    (by show s.pd + 2 < 64; omega) (loadHolds_rdw hl (by show tie < 2 ^ κ; omega))
-    (loadHolds_rdw hl (by show s.pd + 1 - tie < 2 ^ κ; omega)) htabs hcap hflags ?_
+  refine ⟨hat.addr_holds H.run, hat.walk_block hpd H.sibs_len H.q_lt ?_ ?_ ?_ ?_ H.wins htv htl
+    (by show s.pd + 3 < 64; omega) (loadHolds_rdw hl (by show tie < 2 ^ κ; omega))
+    (loadHolds_rdw hl (by show s.pd + 2 - tie < 2 ^ κ; omega)) htabs hcap hflags ?_
     (H.tieOk hl hκ hcd) ?_⟩
   · rw [hlv]; exact H.lra
   · rw [hqv, loadHolds_mul_gen_pow, Nat.add_comm]; exact H.wptr
+  · rw [hqv, loadHolds_mul_gen_pow, Nat.add_comm]; exact H.fold
   · rw [hlv]; exact H.lprev
   · have := H.run.idx H.q_lt
     rwa [show 4 * s.pd + 2 + s.pd / 6 = oqRunWin s (oqNpw s) from rfl] at this

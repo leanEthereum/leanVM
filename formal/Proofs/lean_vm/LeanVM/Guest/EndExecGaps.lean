@@ -39,8 +39,8 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   /-- Every function the run enters meets its frame interface (`FnSpec`: the core route's, its
   checks kernel-checked), its certificate tied to the others (`CoreMode.coreFacts`, `assemble`). -/
   certs : ModeCerts Ks Km E0
-  /-- The children's loop, `main_loop2` and `main_loop3` complete by trees exact on the memory
-  (the exactness track: `Budget.mainExactHyp_of_l5`, the children's loop's E form). -/
+  /-- The children's loops, `main_loop2` and `main_loop3` complete by trees exact on the memory
+  (the exactness track: `Budget.mainExactHyp_of_vs`). -/
   mainExact : Budget.MainExactHyp
   /-- Every node within the budget has a reference run (`RefRunExists`, proved by `refRunExists`). -/
   refRun : RefRunExists

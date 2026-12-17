@@ -7,15 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Place.Lq
-public import LeanVM.Guest.B1.Place.LrpAt
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Place.HelperAtPE
 
 /-!
 # `level_queries` with its pops, stated
 
-* `lqCapE`: the cap's, the flags' and the distinct positions' count's entries, the honest words;
-* `lqPopsE`: `level_queries`' entries: `lqCapE`, the opened positions' (`oqPops`), the repeats' (`lrpPops`);
+* `lqCapE`: the cap's and the flags' entries, the honest words;
+* `lqPopsE`: `level_queries`' entries: `lqCapE`, then its paths' (`oqPops`);
 * `LqAtOP`: `level_queries` at an entry of `lqTable`, placed at an optional words bound (`CompleteAtOP`), popping `lqPopsE`, level 0's rows leading with the `z` zeros `zeros` names;
 * `LqAtOPE`: `LqAtOP` by a tree every node of which satisfies a node predicate;
 * `CompleteAtOP.toDTBR`: within a bound, by a tree popping the entries.
@@ -31,19 +30,13 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-/-- **The cap's, the flags' and the count's entries**: the honest words, and `D` distinct
-positions as `opening_queries` loops over them (`g^(D / 2)`, `g^(D % 2)` at level 0). -/
-noncomputable def lqCapE (capW flW : List E) (base D : ℕ) : List Pop :=
-  [("merkle_caps", capW), ("merkle_cap_active", flW),
-    ("merkle_distinct",
-      if base = 1 then [gen ^ lqIters base D, gen ^ lqOdd base D] else [gen ^ lqIters base D])]
+/-- **The cap's and the flags' entries**: the honest words. -/
+def lqCapE (capW flW : List E) : List Pop := [("merkle_caps", capW), ("merkle_cap_active", flW)]
 
-/-- **`level_queries`' entries** at `q` queries, `D` of them opening a position. -/
-noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (D : ℕ) (slot tie qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ) : List Pop :=
-  lqCapE capW flW s.base D ++
-    oqPops s z slot tie (oqQW qs rows sibs) (lqOdd s.base D) (lqIters s.base D) ++
-    lrpPops (q - D) other opener
+/-- **`level_queries`' entries** at `q` queries. -/
+noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) : List Pop :=
+  lqCapE capW flW ++ oqPops s z slot tie (oqQW qs rows sibs) (lqOdd q s.base) (lqIters q s.base)
 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops**: its third
 argument the normalized polynomial's pointer at the final level (`fin = 1`), else `0`. -/
@@ -51,13 +44,13 @@ def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
-    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
-    (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
+    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
+    (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
-    LqCaps s cd D capW flW r0 r1 qs rows sibs →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
+    LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
@@ -66,20 +59,20 @@ def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
         ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
-      (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
+      (fun _ => lqPopsE s q z capW flW slot tie qs rows sibs)
 
 /-- **`LqAtOP` by a tree every node of which satisfies `Qn`.** -/
 def LqAtOPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) (Qn : FnId → Val → Prop) : Prop :=
   let s := lqOqS base folds leaf d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
-    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
-    (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
+    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
+    (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
-    LqCaps s cd D capW flW r0 r1 qs rows sibs →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
+    LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
@@ -88,15 +81,15 @@ def LqAtOPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
         ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
-      (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn
+      (fun _ => lqPopsE s q z capW flW slot tie qs rows sibs) Qn
 
 theorem LqAtOPE.toOP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu fin : ℕ} {Bd : Option ℕ} {Qn : FnId → Val → Prop}
     (h : LqAtOPE fs cert κ name q base folds leaf d cd mu fin Bd Qn) :
     LqAtOP fs cert κ name q base folds leaf d cd mu fin Bd :=
-  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
-    z zeros h1 h2 h3 h4 h5 h6 ↦
-  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
+  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
+    zeros h1 h2 h3 h4 h5 h6 ↦
+  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
     zeros h1 h2 h3 h4 h5 h6).toOP
 
 /-- **Within a bound, by a tree popping the entries, every node satisfying `Q`.** -/

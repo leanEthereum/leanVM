@@ -6,7 +6,7 @@
 # - .cargo/config.toml, a copy of bindings/.cargo/config.toml: the portable x86_64 baseline with
 #   AVX2 and PCLMULQDQ, without which a wheel built from the sdist has neither and proves slowly.
 #   At the sdist's root, it applies to the build that pip runs there.
-# - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
+# - crates/tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
 # - formal/Bridge/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s,asm/xmss-wrapper-*.s}:
 #   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS and
@@ -37,7 +37,7 @@ mkdir -p "$work/$name/guests"
 cp "$repo_dir/guests/lean_ethereum.py" "$work/$name/guests/"
 mkdir -p "$work/$name/.cargo"
 cp "$repo_dir/bindings/.cargo/config.toml" "$work/$name/.cargo/"
-for file in $(cd "$repo_dir" && find crates/experimental_tiers -name Cargo.toml); do
+for file in $(cd "$repo_dir" && find crates/tiers -name Cargo.toml); do
     cp "$repo_dir/$file" "$work/$name/$file"
 done
 channel=$(sed -n 's/^channel = //p' "$repo_dir/bindings/python/rust-toolchain.toml")

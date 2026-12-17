@@ -25,8 +25,8 @@ theorem mDefAtoms_ok : mDefAtoms.all (fun a => (atomsIn mFlatE).any (atomEqb a))
 theorem mStores_eq : mStores = mStoresL := by decide +kernel
 
 theorem mLeafC_ok : (List.range 23).all (fun k =>
-    (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) (word 0 0)))) = true :=
-  all_any_of_allMatch' (kx := ((val% «main» "s60.t.s1.u0.s0#0") + ·)) (ky := atomKey) (d := 12) (by decide +kernel)
+    (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) (word 0 0)))) = true :=
+  all_any_of_allMatch' (kx := ((val% «main» "s61.t.s1.u0.s0#0") + ·)) (ky := atomKey) (d := 12) (by decide +kernel)
 
 /-- Membership in `mStoresL`, a load compared field by field (`atomEqb`), not by `DecidableEq Atom`. -/
 def mStoreB : Atom → Bool
@@ -73,7 +73,7 @@ theorem mStoresIn :
     (atomsIn mDaZ).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s47.e.s0#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s47.e.s1#0")) (.n (val% «main» "own_da")) 1] ∧
     (atomsIn mLeaf).filter (fun a => decide (a ∈ mStoresL)) =
-      (List.range 23).map (fun k => .load (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++
+      (List.range 23).map (fun k => .load (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++
         [.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23] ∧
     (atomsIn mAgg).filter (fun a => decide (a ∈ mStoresL)) = [] := by
   rw [mStoreB_eq, mStoreB_eqK]

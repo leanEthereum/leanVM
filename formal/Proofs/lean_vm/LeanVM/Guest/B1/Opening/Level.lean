@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.B1.Opening.Level
 
-  A level's opened positions against its checked cap: the positions increase strictly, two
-  neighbours agree where their paths meet, and every opening passes `openOneWithHash` against the
-  level's root.
+  A level's paths against its checked cap: the positions do not decrease, two neighbours at two
+  positions agree where their paths meet, two at one position are one path with one fold, and
+  every opening passes `openOneWithHash` against the level's root.
 -/
 
 module
@@ -17,23 +17,24 @@ import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
 
 /-!
-# A level's opened positions
+# A level's paths
 
-`opening_queries`' meaning (`MeaningOpeningQueries`) ties each opened path to the one before it;
+`opening_queries`' meaning (`MeaningOpeningQueries`) ties each path to the one before it;
 `verify_merkle_cap`'s (`MeaningVerifyMerkleCap`) hashes the cap's flagged nodes up to the root.
 Together, of the openings `ws.map (toOpening rd cap cd (pd + cd))` (a path's siblings below the
 cap, then the cap's, read off its cells):
 
 * `lt_of_tied`: a path's position is above the one's before it;
-* `capPinned_all`: every path lands on its cap leaf, a path parting below the cap on the leaf of
-  the one before it (`TiedAt.node_eq`: from the parting level up the two have the same nodes);
+* `capPinned_all`: every path lands on its cap leaf, a path parting below the cap or at the same
+  position on the leaf of the one before it (`TiedAt.node_eq`: from the parting level up the two
+  have the same nodes);
 * `cap_anc`: up the cap from a flagged leaf, the cells of its ancestors are the climb's nodes,
   the root's the last;
 * `pairAgrees_tied`: two neighbours agree (`PairAgrees`, `pairAgrees_of_tie`), parting below the
   cap by the tie, in the cap by its cells;
-* **`level_opened`**: the positions increase strictly, the neighbours agree, every opening passes
-  `openOneWithHash` against the root, and each opened slot's record holds the position, the mark
-  `1` and the row's fold.
+* **`level_opened`**: the positions do not decrease, two neighbours at two positions agree and two
+  at one are one path with one fold, every opening passes `openOneWithHash` against the root, and
+  each slot's record holds the position, the path's mark and the row's fold.
 -/
 
 namespace LeanVM.Guest.B1
@@ -124,21 +125,32 @@ theorem capPinned_of_tiedAt {pd t : ℕ} {capL flagsL : E} {w w' : QW}
   rw [← hq, hn]
   exact hc
 
+/-- A path at the position of a path on its cap leaf lands on that leaf. -/
+theorem capPinned_of_sameAt {pd : ℕ} {capL flagsL : E} {w w' : QW}
+    (hc : CapPinned rd pd capL flagsL w) (h : SameAt w w') : CapPinned rd pd capL flagsL w' := by
+  obtain ⟨h1, h2, h3⟩ := h
+  unfold CapPinned qwNode at hc ⊢
+  rw [h1, h2, h3]
+  exact hc
+
 /-- **Every path lands on its cap leaf**: the first, and each later one by its tie. -/
-theorem capPinned_all {pd : ℕ} {capL flagsL : E} {ws : List QW}
+theorem capPinned_all {pd : ℕ} {capL flagsL : E} {ws : List QW} {P : QW → QW → Prop}
     (h0 : 0 < ws.length → CapPinned rd pd capL flagsL (ws.getD 0 default))
     (hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = pd)
     (htie : ∀ k, k + 1 < ws.length →
-      PathTied rd pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default)) :
+      PathTied rd pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default) ∨
+        SameAt (ws.getD k default) (ws.getD (k + 1) default) ∧
+          P (ws.getD k default) (ws.getD (k + 1) default)) :
     ∀ k < ws.length, CapPinned rd pd capL flagsL (ws.getD k default) := by
   intro k
   induction k with
   | zero => exact h0
   | succ k ih =>
     intro hk
-    rcases htie k hk with ⟨-, hc⟩ | ⟨t, ht, h⟩
+    rcases htie k hk with (⟨-, hc⟩ | ⟨t, ht, h⟩) | ⟨h, -⟩
     · exact hc
     · exact capPinned_of_tiedAt (ih (by omega)) h ht (hlen k (by omega)) (hlen (k + 1) hk)
+    · exact capPinned_of_sameAt (ih (by omega)) h
 
 /-! ## Up the cap -/
 
@@ -441,13 +453,13 @@ theorem isChain_of_getElem {α : Type} {R : α → α → Prop} : ∀ l : List �
   | a :: b :: l, h => .cons_cons (h 0 (by simp))
       (isChain_of_getElem (b :: l) fun k hk ↦ h (k + 1) (by simpa using hk))
 
-/-- **A level's opened positions**: under `opening_queries`' meaning with the paths `ws` and the
-cap's check to the root, at a cap depth `2 ≤ cd`, the openings
-`ws.map (toOpening rd cap cd (pd + cd))` have strictly increasing positions, neighbours that
-agree, each of path length `pd + cd` at a position below `2^(pd + cd)` and passing
-`openOneWithHash` against the root; for some slots, opened path `k`'s slot is a query's, whose
-record holds the opening's position, the mark `1` and the fold of its row at any challenges whose
-eq table `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
+/-- **A level's paths**: under `opening_queries`' meaning with the paths `ws` and the cap's check to
+the root, at a cap depth `2 ≤ cd`, for some slots: each path's opening
+`toOpening rd cap cd (pd + cd)` has path length `pd + cd`, a position below `2^(pd + cd)` and passes
+`openOneWithHash` against the root; two neighbours are at increasing positions, where their
+openings agree, or at one position with one leaf digest, one fold and one path; path `k`'s slot is
+a query's, whose record holds its position, the mark `oqMark odd k` and the fold of its row at any
+challenges whose eq table `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
 theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
@@ -457,15 +469,21 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     (hcap : MeaningVerifyMerkleCap cd rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) (hcd : 2 ≤ cd) :
     ∃ slots : List ℕ, slots.length = ws.length ∧
-      ((ws.map (toOpening rd cap cd (sh.pd + cd))).map (·.leafIndex)).IsChain (· < ·) ∧
-      (ws.map (toOpening rd cap cd (sh.pd + cd))).IsChain (PairAgrees keccak256 (sh.pd + cd)) ∧
-      (∀ o ∈ ws.map (toOpening rd cap cd (sh.pd + cd)), o.path.length = sh.pd + cd ∧
-        o.leafIndex < 2 ^ (sh.pd + cd) ∧
+      (∀ w ∈ ws, (toOpening rd cap cd (sh.pd + cd) w).path.length = sh.pd + cd ∧
+        w.1 < 2 ^ (sh.pd + cd) ∧
         Id.run (Compile.openOneWithHash (m := Id) keccak256 root (sh.pd + cd)
-          (rowLen sh.base sh.folds) o.leafIndex o) = true) ∧
+          (rowLen sh.base sh.folds) w.1 (toOpening rd cap cd (sh.pd + cd) w)) = true) ∧
+      (∀ k, k + 1 < ws.length →
+        (ws.getD k default).1 < (ws.getD (k + 1) default).1 ∧
+          PairAgrees keccak256 (sh.pd + cd) (toOpening rd cap cd (sh.pd + cd) (ws.getD k default))
+            (toOpening rd cap cd (sh.pd + cd) (ws.getD (k + 1) default)) ∨
+        SameAt (ws.getD k default) (ws.getD (k + 1) default) ∧
+          ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+            qwFold sh.base alphas (ws.getD (k + 1) default) =
+              qwFold sh.base alphas (ws.getD k default)) ∧
       (∀ k < ws.length, slots.getD k 0 < n ∧
         LoadHolds rd queries (slots.getD k 0) (eOfNat (ws.getD k default).1) ∧
-        LoadHolds rd queries (qMark + slots.getD k 0) 1 ∧
+        LoadHolds rd queries (qMark + slots.getD k 0) (oqMark odd k) ∧
         ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
           LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base alphas (ws.getD k default))) ∧
       (sh.base = 1 → ∀ w ∈ ws, ∃ z < l0Zeros, zeros = gen ^ z ∧
@@ -474,36 +492,22 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
   subst hcapL hflagsL
   have hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = sh.pd := fun k hk ↦
     (hopen k hk).2.2.2.2.2.2.1
-  have hpin := capPinned_all h0 hlen htie
-  have hg : ∀ k (hk : k < ws.length), ws.getD k default = ws[k] := fun k hk ↦
-    List.getD_eq_getElem _ _ hk
-  refine ⟨slots, hsl, ?_, ?_, ?_, fun k hk ↦ ?_, fun hb ↦ ?_⟩
-  · refine isChain_of_getElem _ fun k hk ↦ ?_
-    simp only [List.length_map] at hk
-    simp only [List.getElem_map]
-    have h := lt_of_tied (htie k hk)
-    rw [hg k (by omega), hg (k + 1) hk] at h
-    exact h
-  · refine isChain_of_getElem _ fun k hk ↦ ?_
-    simp only [List.length_map] at hk
-    simp only [List.getElem_map]
-    have h := pairAgrees_tied hcd hcap (hlen k (by omega)) (hlen (k + 1) hk)
-      (hopen k (by omega)).2.1 (hopen (k + 1) hk).2.1 (hpin k (by omega)) (hpin (k + 1) hk)
-      (htie k hk)
-    rw [hg k (by omega), hg (k + 1) hk] at h
-    exact h
-  · intro o ho
-    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp ho
-    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+  have hpin := capPinned_all (P := fun a b ↦ ∀ alphas : List E, alphas.length = sh.folds →
+      EqwAt rd eqw alphas → qwFold sh.base alphas b = qwFold sh.base alphas a) h0 hlen htie
+  refine ⟨slots, hsl, fun w hw ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_, fun hb w hw ↦ ?_⟩
+  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
     have hk' := hopen k hk
     have hp := hpin k hk
     rw [List.getD_eq_getElem _ _ hk] at hk' hp
     exact ⟨toOpening_path_length hk'.2.2.2.2.2.2.1, hk'.2.1,
       openOne_toOpening hcd hcap hroot hk'.2.2.2.2.2.1 hk'.2.2.2.2.2.2.1 hk'.2.1 hp⟩
+  · rcases htie k hk with ht | hs
+    · exact Or.inl ⟨lt_of_tied ht, pairAgrees_tied hcd hcap (hlen k (by omega)) (hlen (k + 1) hk)
+        (hopen k (by omega)).2.1 (hopen (k + 1) hk).2.1 (hpin k (by omega)) (hpin (k + 1) hk) ht⟩
+    · exact Or.inr hs
   · obtain ⟨a, -, b, c, d, -⟩ := hopen k hk
     exact ⟨a, b, c, d⟩
-  · intro w hw
-    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
+  · obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
     have ht := (hopen k hk).2.2.2.2.2.2.2 hb
     rwa [List.getD_eq_getElem _ _ hk] at ht
 

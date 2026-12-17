@@ -55,6 +55,14 @@ fn public_api_end_to_end() {
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
     }
+    // An expanded key builds the kept part of the top tree once, and signs as `sign` does.
+    let expanded = lean_sphincs::LeanSphincsExpandedSecretKey::new(&[1; lean_sphincs::SECRET_KEY_LEN]);
+    let (pub_key, message, signature) = &lean_sphincs_input[1];
+    assert_eq!(expanded.secret_key(), &[1; lean_sphincs::SECRET_KEY_LEN]);
+    assert_eq!(
+        (expanded.public_key(), expanded.sign(message)),
+        (*pub_key, signature.clone())
+    );
     assert_eq!((lean_sphincs::PUB_KEY_SIZE, lean_sphincs::SIG_SIZE), (40, 6772));
     let (pk, message, signature): &(
         lean_sphincs::LeanSphincsPublicKey,

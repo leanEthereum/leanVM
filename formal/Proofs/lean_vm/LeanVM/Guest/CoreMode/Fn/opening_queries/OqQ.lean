@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
 import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.B1.Whir.LqMarks
+import LeanVM.Guest.B1.Whir.LqFrame
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
@@ -174,11 +174,12 @@ theorem loop1A_calls (s : Oq) (rows : List FnId) :
       ∃ x args rets, t = .dispatch x rows args rets := by
     intro t ht
     simp only [oqLoop1A, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with ((((((rfl | rfl) | ht) | ht) | rfl) | ht) | ht) | ht
+    rcases ht with ((((((rfl | rfl | rfl) | ht) | ht) | rfl) | ht) | ht) | ht
     · exact .inl ⟨_, rfl⟩
     · exact .inl ⟨_, rfl⟩
-    · exact .inl (oqSlotT_atoms _ _ _ t ht)
-    · exact .inl (oqSlotT_atoms _ _ _ t ht)
+    · exact .inl ⟨_, rfl⟩
+    · exact .inl (oqSlotT_atoms _ _ _ _ t ht)
+    · exact .inl (oqSlotGT_atoms _ _ _ _ t ht)
     · exact .inr (.inr ⟨_, _, _, rfl⟩)
     · exact (hflat (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _) t ht).imp id .inl
     · exact (hflat (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _) t ht).imp id .inl
@@ -234,14 +235,8 @@ theorem oqQ_step (hr : r.Ok) :
     have hpd' := lq_oq_shape e he p hp (hcf.symm.trans hname')
     -- the last query's word, a constant of the body
     have hlast : σI (.n (CoreMode.Own.level_queries.lqH e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2.2.1).2.2.2.1) =
-        gen ^ (e.2.1 - 1) := by
-      have hA := hbI
-      rw [hbody, Whir.lqBody, Whir.holdsList_flat_ret _ (Whir.lqBodyR_flat _ _ _ _ _ _ _ _)] at hA
-      have h := hA.1 _ (by
-        rw [CoreMode.Own.level_queries.lqBodyR_split]
-        exact List.mem_append_left _ (CoreMode.Own.level_queries.lqLast_mem _ _ _ _))
-      rw [Whir.stmtOk_atom, Whir.holds_const] at h
-      rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
+        gen ^ (e.2.1 - 1) :=
+      (Whir.lq_consts (lt_of_le_of_lt hq11 (by decide)) (by rw [← hbody]; exact hbI)).2.2
     -- the callee's parameters
     obtain rfl : fn = fm := Option.some.inj (hfn.symm.trans hfm)
     rw [hpm, hargs] at hpar
@@ -320,14 +315,14 @@ theorem oqQ_step (hr : r.Ok) :
             · exact h
             · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
           obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hq
-          obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
+          obtain ⟨_, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
             hb1 hf6 hpd hpd24 hcd8 hn1
             (by omega) hU l0All hff hpf hbf (Res.KidRel.rel hfirst) hnl hrecs hT
           rw [p2, p0, h19', h22', e_add_eq_zero_iff.mp hass', word_one, one_pow, mul_one, ← pow_one gen] at hv
           have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n 14)) 1 0 v).mp hv
           rw [Nat.zero_add] at hl1
           obtain rfl := loadHolds_unique hv' hl1
-          exact .inr ⟨_, hopen.2.1, hrun⟩
+          exact .inr ⟨_, _, hopen.2.1, hrun⟩
     · -- the loop's tail call: the iteration's last path stored its run where the next one reads
       subst h
       obtain rfl : fnI = fn := Option.some.inj (hfI.symm.trans hfl)
@@ -354,7 +349,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨_, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
+        obtain ⟨_, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
           hs hb0 hpd hpd24 hcd8 hn1
           (by omega) (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
@@ -363,7 +358,7 @@ theorem oqQ_step (hr : r.Ok) :
         have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n oqLinks) * σI (.n oqX)) 1 0 v).mp hv
         rw [Nat.zero_add] at hl1
         obtain rfl := loadHolds_unique hv' hl1
-        exact .inr ⟨_, hopen.2.1, hrun⟩
+        exact .inr ⟨_, _, hopen.2.1, hrun⟩
       · rw [hb1] at htail
         obtain ⟨htail, -⟩ := htail
         have hbl : fnI.body = oqLoop1A p.2.2.2.oq level0RowsFns ++
@@ -387,7 +382,7 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨-, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
+        obtain ⟨-, _, hopen, _, pr, _, _, hl1, _, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
           hb1 hf6 hpd hpd24
           hcd8 hn1 (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX))
           (k := 0) (by rw [pow_zero, mul_one])
@@ -396,7 +391,7 @@ theorem oqQ_step (hr : r.Ok) :
           σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX) * gen ^ 2 by ring] at hv
         have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) 2 0 v).mp hv
         obtain rfl := loadHolds_unique hv' hl1
-        exact .inr ⟨_, hopen.2.1, hrun⟩
+        exact .inr ⟨_, _, hopen.2.1, hrun⟩
   · -- `opening_first`, from `opening_queries` at level 0
     subst hf3
     have htail' := htail

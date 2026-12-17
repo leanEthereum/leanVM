@@ -87,8 +87,8 @@ type XmssSecretKey struct {
 }
 
 // SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge: it signs at most
-// 130,687 messages. Building a key, and each signature, hashes the first 2^10 one-time keys of the
-// top tree, about 629 thousand Keccak permutations. Call Close when finished.
+// 130,687 messages. Building a key hashes the first 2^10 one-time keys of the top tree, about 629
+// thousand Keccak permutations, and the key keeps them for signing. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }

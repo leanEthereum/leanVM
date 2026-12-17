@@ -145,7 +145,7 @@ def tensor (z : Fin 13 → E) (u : Fin (2 ^ 13)) : E :=
 /-! ## The NTT's twiddles (`vhat` in `aggregation`'s `placeholders.rs`) -/
 
 /-- Row `i` of the subspace evaluations before scaling: `s_i` at the basis elements `x^j`,
-`j ≥ i` (`AdditiveNttF64::twiddle`, the stable prover's `pcs/src/ntt.rs`). -/
+`j ≥ i` (`AdditiveNttF64::twiddle`, the prover's `pcs/src/ntt/twiddles.rs`). -/
 def subspaceRow : ℕ → List K
   | 0 => (List.range logM).map fun j ↦ K.ofBits (2 ^ j)
   | i + 1 =>

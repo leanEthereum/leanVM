@@ -77,9 +77,9 @@ instructions per frame, `B2C.ωArm`):
 * `claim_list_digest`: affine in its claims' count on a tree of its honest shape (`clHonest n`);
 * `da_verify`: affine in its rows and its padded rows `2^L` on a tree of its honest shape
   (`Da.dvNH r L`);
-* the claim lists, `da_verify` and `main_loop4`, the children's loop, in `main`: bounds `Kx`, `Ks`,
-  `Kd`, `K5` on every valid tree of their predicates (`Final` gives the first three from the
-  above, `L5Count` the last per child, at the child's announced shape).
+* the claim lists, `da_verify` and the children's loops `main_loop4` and `main_loop5`, in `main`:
+  bounds `Kx`, `Ks`, `Kd`, `K5`, `K6` on every valid tree of their predicates (`Final` gives the
+  first three from the above, `L5Count` the last two per child, at the child's announced shape).
 `main_weight_count`: on `main`'s node with `main`'s calls, honest values and callee predicates,
 the weight is at most `mainCount`.
 -/
@@ -127,14 +127,14 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
 variable {ω fs : FnId → ℕ}
 
 /-- **`main`'s weight bound** at the counts `m`, the claim lists' weights `Kx`, `Ks`,
-`da_verify`'s `Kd` and the children's loop's `K5`. -/
-def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) : ℕ :=
+`da_verify`'s `Kd` and the children's loops' `K5`, `K6`. -/
+def mainCount (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 K6 : ℕ) : ℕ :=
   ω fn_idx% «main» + (H.kExp + Kx + Ks + m.nxd * H.kL1 +
     m.nsd * H.kL2 + m.nrx * H.kL3 + m.nrs * H.kL4 + (if m.nd = 1 then Kd else 0) +
-    (if m.nc = 0 then 0 else K5 + (H.aggC + H.aggD * m.nc)) + H.kSd)
+    (if m.nc = 0 then 0 else K5 + K6 + (H.aggC + H.aggD * m.nc)) + H.kSd)
 
 /-- A call's bound, by its callee. -/
-def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) (c : Call) : ℕ :=
+def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 K6 : ℕ) (c : Call) : ℕ :=
   if c.f = fn_idx% «exponent_tables» then H.kExp
   else if c.f = fn_idx% «claim_list_digest» then (if c.args = [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")] then Kx else Ks)
   else if c.f = (fn_idx% main_loop0) then m.nxd * H.kL1
@@ -143,6 +143,7 @@ def mainCallW (H : MainCounts ω fs) (m : MainIn) (Kx Ks Kd K5 : ℕ) (c : Call)
   else if c.f = (fn_idx% main_loop3) then m.nrs * H.kL4
   else if c.f = fn_idx% «da_verify» then Kd
   else if c.f = (fn_idx% main_loop4) then (if m.nc = 0 then 0 else K5)
+  else if c.f = (fn_idx% main_loop5) then (if m.nc = 0 then 0 else K6)
   else if c.f = fn_idx% «aggregate_claims» then H.aggC + H.aggD * m.nc
   else if c.f = fn_idx% «statement_digest» then H.kSd
   else 0
@@ -156,8 +157,8 @@ theorem callsW_le_sum (W : Call → ℕ) : ∀ cs : List Call, callsW W cs ≤ (
     split <;> omega
 
 /-- `main`'s calls' bounds sum to `mainCount` past its frame. -/
-theorem mainCalls_sum (H : MainCounts ω fs) (σ : Val) (m : MainIn) (Kx Ks Kd K5 : ℕ) :
-    ω fn_idx% «main» + ((mCalls σ m).map (mainCallW H m Kx Ks Kd K5)).sum ≤ mainCount H m Kx Ks Kd K5 := by
+theorem mainCalls_sum (H : MainCounts ω fs) (σ : Val) (m : MainIn) (Kx Ks Kd K5 K6 : ℕ) :
+    ω fn_idx% «main» + ((mCalls σ m).map (mainCallW H m Kx Ks Kd K5 K6)).sum ≤ mainCount H m Kx Ks Kd K5 K6 := by
   unfold mCalls mainCount
   by_cases hd : m.nd = 1 <;> by_cases hc : m.nc = 0 <;>
     simp [hd, hc, mainCallW] <;> omega
@@ -188,9 +189,9 @@ theorem loop_case {f : FnId} {K : ℕ} (hL : LoopW ω f K) {args : List V} {t : 
 set_option maxRecDepth 10000 in
 /-- **`main`'s weight at `ω`** on its tree: its frame's and `mainCount`'s callees' bounds, the
 claim lists within `Kx`, `Ks`, `da_verify` within `Kd` (a direct blob held) and the children's
-loop within `K5` on their predicates' trees. -/
+loops within `K5`, `K6` on their predicates' trees. -/
 theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tree} {p : MainPreds}
-    {b : MainBs} (Kx Ks Kd K5 : ℕ)
+    {b : MainBs} (Kx Ks Kd K5 K6 : ℕ)
     (hclx : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Px t → t.weight ω ≤ Kx)
     (hcls : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «claim_list_digest» →
@@ -199,17 +200,19 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.Pd t → t.weight ω ≤ Kd)
     (h5 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop4) →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T5 t → t.weight ω ≤ K5)
+    (h6 : ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = (fn_idx% main_loop5) →
+      t.Valid coreProgram rd args rets → t.BufsOk coreProgram → p.T6 t → t.weight ω ≤ K6)
     (hv : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] [])
     (hb : (Memory.Tree.node fn_idx% «main» σ bufs ks).BufsOk coreProgram)
     (hc : calls (mEvs σ) = mCalls σ m) (hMV : MVals rd σ m) (hB : MainBounds (2 ^ 23) m)
     (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTs m (p.withTotal fs b)) ks) :
-    (Memory.Tree.node fn_idx% «main» σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kd K5 := by
+    (Memory.Tree.node fn_idx% «main» σ bufs ks).weight ω ≤ mainCount H m Kx Ks Kd K5 K6 := by
   have hl : (mCalls σ m).length ≤ ((fun _ => True) :: mTs m (p.withTotal fs b)).length := by
     unfold mCalls mTs
     by_cases hd : m.nd = 1 <;> by_cases hc0 : m.nc = 0 <;> simp [hd, hc0]
-  have h := main_weight_le ω (mainCallW H m Kx Ks Kd K5) _ hv hb hc hl hT ?_
+  have h := main_weight_le ω (mainCallW H m Kx Ks Kd K5 K6) _ hv hb hc hl hT ?_
   · exact le_trans h (le_trans (Nat.add_le_add_left (callsW_le_sum _ _) _)
-      (mainCalls_sum H σ m Kx Ks Kd K5))
+      (mainCalls_sum H σ m Kx Ks Kd K5 K6))
   intro c T hmem ht t rets hn hv' hb' hT'
   have hx := orc_cnt hMV
   unfold mCalls mTs at hmem
@@ -218,7 +221,7 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
       List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq,
       MainPreds.withTotal] at hmem <;>
     rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
     simp only [mainCallW, ↓reduceIte, Nat.reduceEqDiff, hc0] at hn ⊢ <;>
     first
     | exact H.exp rd t _ rets hn hv' hb'
@@ -227,7 +230,9 @@ theorem main_weight_count (H : MainCounts ω fs) {bufs : List ℕ} {ks : List Tr
     | exact hcls rd t _ rets hn hv' hb' hT'.1
     | exact hdv hd rd t _ rets hn hv' hb' hT'.1
     | exact h5 rd t _ rets hn hv' hb' hT'.1
+    | exact h6 rd t _ rets hn hv' hb' hT'.1
     | exact absurd hc0 (ne_zero_of_guard (by simpa [hMV.g434] using ht))
+    | exact absurd hc0 (ne_zero_of_guard (by simpa [hMV.g106] using ht))
     | exact loop_case (n := m.nxd) H.l1 hn hv' hb' (by simpa using hMV.g62)
         (by simpa [MainIn.cnt] using hx 1 (by norm_num))
         (ne_zero_of_guard (by simpa [hMV.g61] using ht)) (by have := hB.xd; omega) (by simp)

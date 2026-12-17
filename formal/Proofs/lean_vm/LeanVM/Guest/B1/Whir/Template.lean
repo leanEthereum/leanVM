@@ -579,8 +579,8 @@ def osQueriesName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
 
 /-- The level's queries: `λ` (`0` at the final level), the level's alphas `fold_challenges·g^foldsOff`,
 the final polynomial normalized (`0` at a non-final level), the queries' cells, `zeros`, the window
-table, the dispatch on the rate into `level_queries` (the cap checked up to its root, the opened
-positions, the repeats, the final level's checks, `λ^n`), the root into `level_roots`. -/
+table, the dispatch on the rate into `level_queries` (the cap checked up to its root, every query
+opened, the final level's checks, `λ^n`), the root into `level_roots`. -/
 def osQueries (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let fin := lvl = c.yrLevel
   let li : List Stmt × ℕ × OsSt :=

@@ -20,7 +20,7 @@ waiting), the words `xs` and the openings `os`, the stack's root committed with 
 **The hypothesis on the run**, without which the statement is false, as `AcceptableChild` states
 it for the whole proof: `StepsAgree μ r lanes target S xs os root`, at every query step of the run
 (`Limits.queryStepsOf`), two openings giving one node of the tree a digest give it the same
-(`Limits.OpeningsAgree`). The guest opens each distinct position once and ties its path to the one
+(`Limits.OpeningsAgree`). The guest opens every query in position order and ties its path to the one
 before it, so openings meeting at a node must agree there; the Spec checks each opening alone
 against the root.
 -/

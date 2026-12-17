@@ -155,46 +155,36 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F192> {
     order
 }
 
-/// The stacked WHIR opening's Merkle witness, per level, as the guest walks it (`opening_queries`): the distinct query
-/// positions in increasing order, each with the first query sampling it, its path's tie to the one before, its row
-/// (at level 0 past its `zeros`) and its siblings below the cap. Then each other query with the one that
-/// opened its position, the cap's nodes (zero where no query reaches) and which of them the queries reach. The guest
-/// leaves unconstrained what no path needs, harmlessly: node 0 and the children of a node it does not hash, and the
-/// flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which nothing reads.
+/// The stacked WHIR opening's Merkle witness, per level, as the guest walks it (`opening_queries`): every query, in the
+/// order of its position and then of its index, with its path's tie to the one before, its row (at level 0 past its
+/// `zeros`) and its siblings below the cap. Then the cap's nodes (zero where no query reaches) and which of them the
+/// queries reach. The guest leaves unconstrained what no path needs, harmlessly: node 0 and the children of a node it
+/// does not hash, and the flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which nothing
+/// reads.
 fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Vec<verifier::MerklePath>]) -> SubHints {
     let mut hints = Vec::new();
     let levels = queries.iter().zip(depth);
     for (level, ((&queries, &depth), paths)) in levels.zip(openings).enumerate() {
         let cap_depth = merkle_cap_depth(queries, depth);
         let path_depth = depth - cap_depth;
-        // The queries by position, in runs of one position: a run's first query opens it, the others repeat it.
+        // The queries by position, a stable sort keeping a position's queries in index order.
         let mut by_position: Vec<usize> = (0..paths.len()).collect();
         by_position.sort_by_key(|&query| paths[query].leaf_index);
-        let runs: Vec<&[usize]> = by_position
-            .chunk_by(|&a, &b| paths[a].leaf_index == paths[b].leaf_index)
-            .collect();
-        // Level 0 walks two positions an iteration, after the odd one.
-        hints.push((
-            "merkle_distinct",
-            match level {
-                0 => vec![count(runs.len() / 2), count(runs.len() % 2)],
-                _ => vec![count(runs.len())],
-            },
-        ));
         let mut nodes = vec![[0u8; 32]; 2 << cap_depth];
         let mut active = vec![F192::ZERO; 2 << cap_depth];
-        let mut before = None;
-        for run in runs {
-            let opening = &paths[run[0]];
-            // The highest bit this position and the one before differ in: a walked level, or one in the cap.
-            let parting = before.map(|before: u64| (opening.leaf_index ^ before).ilog2() as usize);
-            before = Some(opening.leaf_index);
-            let tie = match parting {
+        let mut before: Option<u64> = None;
+        for query in by_position {
+            let opening = &paths[query];
+            // The highest bit this position and the one before differ in: a walked level or one in the cap, or none at
+            // the same position.
+            let tie = match before.map(|before| (opening.leaf_index ^ before).checked_ilog2()) {
                 None => 0,
-                Some(level) if level < path_depth => 2 + level,
-                Some(_) => 1,
+                Some(None) => path_depth + 2,
+                Some(Some(level)) if (level as usize) < path_depth => 2 + level as usize,
+                Some(Some(_)) => 1,
             };
-            hints.push(("merkle_slots", vec![count(run[0]), count(tie)]));
+            before = Some(opening.leaf_index);
+            hints.push(("merkle_slots", vec![count(query), count(tie)]));
             let leaf: Vec<u64> = opening.leaf.iter().map(|word| word.0).collect();
             // Level 0's rows are K lanes, a cell each; deeper ones the leaf's cells, two words each, three for every
             // two E lanes.
@@ -209,10 +199,7 @@ fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Ve
             };
             hints.push(("merkle_leaf_rows", row));
             for sibling in &opening.siblings[..path_depth] {
-                hints.push(("merkle_children", hash_to_scalars::<F192>(sibling).to_vec()));
-            }
-            for &repeat in &run[1..] {
-                hints.push(("merkle_repeats", vec![count(repeat), count(run[0])]));
+                hints.push(("merkle_children", hash_to_scalars(sibling).to_vec()));
             }
             let mut node = hash_words(leaf);
             let mut index = (1 << depth) + opening.leaf_index as usize;

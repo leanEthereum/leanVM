@@ -62,8 +62,8 @@ structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w :
       (fun (c, slot) ↦
         ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
-  kids : SameStreams (if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd)
-    (childSeg bytecode iv s w)
+  kids : SameStreams ((if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd) ++
+    (if (hm fs 0 iv s w).nc = 0 then [] else q.p6 rd)) (childSeg bytecode iv s w)
   agg : w.children ≠ [] → SameStreams (q.pa rd) (Hints.batchPushes w.batchingHints)
 
 end

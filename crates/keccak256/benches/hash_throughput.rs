@@ -1,4 +1,4 @@
-//! Batched Keccak-256 throughput across the stable prover's thread pool, to 32-byte digests: 64-byte inputs (a
+//! Batched Keccak-256 throughput across the prover's thread pool, to 32-byte digests: 64-byte inputs (a
 //! Merkle node's two children) and 512-byte ones (a PCS leaf of 64 words, four permutations). The passes follow
 //! [`bench_harness::Plan::from_env`] (`BENCH_REPEAT`, `BENCH_COOLDOWN`).
 //!

@@ -61,7 +61,7 @@ license = "MIT"
 srcDir = "src"
 bin = @["consumer"]
 
-requires "nim >= 2.2.12"
+requires "nim >= 2.4.4"
 requires "$requirement"
 EOF
 

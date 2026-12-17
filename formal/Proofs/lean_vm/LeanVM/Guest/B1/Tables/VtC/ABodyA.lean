@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AObl
 import LeanVM.Guest.B1.Tables.VtC.BGlue
 import LeanVM.Guest.B1.Tables.VtC.BGlueGen
 import LeanVM.Guest.B1.Fs.PlainRoundP
+import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 
@@ -40,24 +41,38 @@ local notation "σv" => vtσ rd w args
 
 /-- **Statements `1651 ..< vtFreshEnd`**: the share's three words read at the cursor, the second
 permutation and its challenge, the first permutation's state cells `KECCAK` cells. -/
-theorem vtB_share0 (hl : args.length = 17) {C : ℕ → E} (hcur : ∀ i < 8, LoadHolds rd (σv (.n 1)) i (C i))
-    (hst : ∀ k < 5, (σv (.n (1209 + k))).limb 2 = 0) :
-    ∀ s ∈ (vtPre.drop 1651).take (vtFreshEnd - 1651), VSH (coreProgram.Rel rd) rd σv s := by
-  have f6 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 5) (b := 1595) (pos := 1653)
+theorem vtB_share0 (hl : args.length = 17) {C : ℕ → E} (hcur : ∀ i < 8,
+    LoadHolds rd (σv (.n (val% «verify_tables» "cursor@1"))) i (C i))
+    (hst : ∀ k < 5, (σv (.n ((val% «verify_tables» "nxt[8]@1") + k))).limb 2 = 0) :
+    ∀ s ∈ (vtPre.drop (pos% «verify_tables» "selector_sums[2]")).take (vtFreshEnd - 1651),
+    VSH (coreProgram.Rel rd) rd σv s := by
+  have f6 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n
+      (val% «verify_tables» "cursor@1")) (off := 5) (b := 1595) (pos := 1653)
     (by decide +kernel) (by decide +kernel) (hcur 5 (by norm_num))
-  have f7 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 6) (b := 1605) (pos := 1664)
+  have f7 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n
+      (val% «verify_tables» "cursor@1")) (off := 6) (b := 1605) (pos := 1664)
     (by decide +kernel) (by decide +kernel) (hcur 6 (by norm_num))
-  have f8 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 7) (b := 1615) (pos := 1675)
+  have f8 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n
+      (val% «verify_tables» "cursor@1")) (off := 7) (b := 1615) (pos := 1675)
     (by decide +kernel) (by decide +kernel) (hcur 7 (by norm_num))
   have hpk : ∀ b ∈ [1214, 1595, 1605, 1615], (σv (.n (b + 6))).limb 2 = 0 ∧ (σv (.n (b + 8))).limb 2 = 0 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro b (rfl | rfl | rfl | rfl)
-    · exact vtc_packTop hl (x := .n 1214) (b := 1215) (t := dsObserve) (pos := 1222) (by simp) (by decide +kernel)
-    · exact vtc_packTop hl (x := .n 1595) (b := 1596) (t := dsObserve) (pos := 1654) (by simp) (by decide +kernel)
-    · exact vtc_packTop hl (x := .n 1605) (b := 1606) (t := dsObserve) (pos := 1665) (by simp) (by decide +kernel)
-    · exact vtc_packTop hl (x := .n 1615) (b := 1616) (t := dsObserve) (pos := 1676) (by simp) (by decide +kernel)
-  have hk : ∀ v ∈ [.n 1220, .n 1222, .n 1601, .n 1603, .n 1611, .n 1613, .n 1621, .n 1623, .n 1209, .n 1210,
-      .n 1211, .n 1212, .n 1213], (σv v).limb 2 = 0 := by
+    · exact vtc_packTop hl (x := .n
+    (val% «verify_tables» "x@5")) (b := 1215) (t := dsObserve) (pos := 1222) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n
+    (val% «verify_tables» "x@6")) (b := 1596) (t := dsObserve) (pos := 1654) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n
+    (val% «verify_tables» "x@7")) (b := 1606) (t := dsObserve) (pos := 1665) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n
+    (val% «verify_tables» "x@8")) (b := 1616) (t := dsObserve) (pos := 1676) (by simp) (by decide +kernel)
+  have hk : ∀ v ∈ [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
+      .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"),
+      .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"),
+      .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"),
+      .n (val% «verify_tables» "nxt[8]@1"), .n (val% «verify_tables» "nxt[9]@1"),
+      .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"),
+          .n (val% «verify_tables» "nxt[12]@1")], (σv v).limb 2 = 0 := by
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
     · exact (hpk 1214 (by simp)).1
@@ -73,13 +88,17 @@ theorem vtB_share0 (hl : args.length = 17) {C : ℕ → E} (hcur : ∀ i < 8, Lo
     · exact hst 2 (by norm_num)
     · exact hst 3 (by norm_num)
     · exact hst 4 (by norm_num)
-  have hz : σv (.n 1197) = 0 ∧ σv (.n (1197 + 1)) = 0 :=
+  have hz : σv (.n vtZ) = 0 ∧ σv (.n (vtZ + 1)) = 0 :=
     ⟨(vt_constAt hl 1216 (by decide +kernel)).trans word_zero, (vt_constAt hl 1217 (by decide +kernel)).trans word_zero⟩
   refine forall_slice_join (a := 1651) (l1 := 34) (l2 := 5)
     (vtB_glue_1651 hl hcur (f6.1 _ (by simp [fsNextT, fsPackT])) (f7.1 _ (by simp [fsNextT, fsPackT]))
       (f8.1 _ (by simp [fsNextT, fsPackT])))
-    (vt_blockR hl 1685 5 [.atom (.keccak ([.n 1220, .n 1222, .n 1601, .n 1603, .n 1611, .n 1613, .n 1621, .n 1623,
-      .n 1209, .n 1210, .n 1211, .n 1212, .n 1213] ++ zeroSlots 1197) (vRun 1625 13) fsFlags)] (by decide +kernel)
+    (vt_blockR hl 1685 5 [.atom (.keccak ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"),
+    .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"),
+    .n (val% «verify_tables» "rate[5]@2"), .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"),
+      .n (val% «verify_tables» "nxt[8]@1"), .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"),
+          .n (val% «verify_tables» "nxt[11]@1"),
+          .n (val% «verify_tables» "nxt[12]@1")] ++ zeroSlots vtZ) (vRun 1625 13) fsFlags)] (by decide +kernel)
       fun s hs _ ↦ ?_)
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
   subst hs

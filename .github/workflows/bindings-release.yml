@@ -800,7 +800,7 @@ jobs:
           path: nim-package
       - uses: jiro4989/setup-nim-action@ffdfa74c59695df1548c2048caf44dc1c60220a3 # v2.5.2
         with:
-          nim-version: 2.2.12
+          nim-version: 2.4.4
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Remove the preinstalled Rust toolchain
         run: sh .github/scripts/remove-rust-toolchain.sh

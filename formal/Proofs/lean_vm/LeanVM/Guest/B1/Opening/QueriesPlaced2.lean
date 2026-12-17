@@ -26,7 +26,7 @@ walk's run's address, then the walk's block and the guard (`oqLoop0A_eq`).
 `oqIter0F`: the iteration's honest values: its arguments, its link, its slot's (`slotV`), its
 row's (`QD.val`), its walk's (`WV.val`), its guard's (`oqGuardV`).
 
-**`oqIter0_run`**: at these values, on an opened position the memory holds (`PosOk`), the body
+**`oqIter0_run`**: at these values, on a path the memory holds (`PosOk`), the body
 runs (`Run`) along `oqLoop0Ev`, popping the position's slot, row and siblings, its loads in the
 region and the frame's own run; its events have no call and no `HeapBuf`, and one run.
 -/
@@ -63,7 +63,7 @@ theorem oqOut_succ (s : Oq) (kL k : ℕ) : oqOut s kL k 1 = oqOut s kL k 0 + 1 :
 hash, the lanes and their dot product with the eq table, stored in the record. -/
 def oqLoop0B (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
-    oqSlotT (.n oqQueries) (.n oqNLast) 11 ⧺
+    oqSlotT (.n oqQueries) (.n oqNLast) (.n oqX) 11 ⧺
     oqRowT oqB0 s.ncells ⧺ oqPadT (oqK1 s oqB0) ⧺
     oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
     oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
@@ -77,7 +77,7 @@ theorem oqLoop0Fa_addr (s : Oq) :
     (Ev.atom (oqLoop0Fa s)).addr? = some (.n (oqA0 s), .n (oqDig s oqB0 true)) := rfl
 
 theorem oqLoop0Fa_run (s : Oq) :
-    (Ev.atom (oqLoop0Fa s)).run? = some (.n (oqDig s oqB0 true), 4 * s.pd + oqNpw s + 3) := by
+    (Ev.atom (oqLoop0Fa s)).run? = some (.n (oqDig s oqB0 true), 4 * s.pd + oqNpw s + 4) := by
   simp only [oqLoop0Fa, oqRun, List.cons_append, List.nil_append, Ev.run?, List.length_cons,
     List.length_map, List.length_range]
 
@@ -99,12 +99,12 @@ noncomputable def oqLoop0Ev (s : Oq) (σ : Val) : List Ev :=
 
 /-! ## The honest values -/
 
-/-- **A deeper iteration's honest values**: its arguments, its link `links·x`, its slot's values,
-its row's, its walk's, its guard's. -/
+/-- **A deeper iteration's honest values**: its arguments, its link `links·x`, its slot's values
+(its mark `x`), its row's, its walk's, its guard's. -/
 noncomputable def oqIter0F (s : Oq) (args sv : List E) (D : QD) (W : WV) (i : ℕ) : E :=
   if i < 10 then args.getD i 0
   else if i = 10 then args.getD oqLinks 0 * args.getD oqX 0
-  else if i < 18 then sv.getD (i - 11) 0
+  else if i < 17 then sv.getD (i - 11) 0
   else if i < oqA0 s then D.val i
   else if i < oqEnd s (oqA0 s) false then W.val false (i - oqA0 s)
   else (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD (i - oqEnd s (oqA0 s) false) 0
@@ -123,63 +123,63 @@ theorem oqB0_le_A0 (s : Oq) : oqB0 ≤ oqA0 s := by
 theorem oqIter0F_facts {s : Oq} {args sv : List E} {alphas : List E} {w : QW} {W : WV}
     (hW : W.s = s) (hσ : ∀ v : V, σ v = oqIter0F s args sv (oqQD s alphas w) W v.idx) :
     (∀ i < 10, σ (.n i) = args.getD i 0) ∧ σ (.n 10) = args.getD oqLinks 0 * args.getD oqX 0 ∧
-      (∀ c < 7, σ (.n (11 + c)) = sv.getD c 0) ∧ (oqQD s alphas w).Hv σ ∧
+      (∀ c < 6, σ (.n (11 + c)) = sv.getD c 0) ∧ (oqQD s alphas w).Hv σ ∧
       (∀ o < W.len false, σ (.n (oqA0 s + o)) = W.val false o) ∧
       ∀ o < 5, σ (.n (oqEnd s (oqA0 s) false + o)) =
         (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD o 0 := by
   have hA := oqB0_le_A0 s
   have hE : oqEnd s (oqA0 s) false = oqA0 s + W.len false := by rw [← hW]; exact W.oqEnd_eq _ _
-  have hB : oqB0 = 18 := rfl
+  have hB : oqB0 = 17 := rfl
   replace hσ : ∀ i, σ (.n i) = oqIter0F s args sv (oqQD s alphas w) W i := fun i ↦ hσ (.n i)
   refine ⟨fun i hi ↦ ?_, ?_, fun c hc ↦ ?_, fun i h1 h2 ↦ ?_, fun o ho ↦ ?_, fun o ho ↦ ?_⟩
   · rw [hσ, oqIter0F, ite_pos' (show i < 10 from hi)]
   · rw [hσ, oqIter0F, ite_neg' (by simp), ite_pos' (by rfl)]
   · rw [hσ, oqIter0F, ite_neg' (show ¬ 11 + c < 10 by omega), ite_neg' (show ¬ 11 + c = 10 by omega),
-      ite_pos' (show 11 + c < 18 by omega), Nat.add_sub_cancel_left]
-  · have h1' : 18 ≤ i := h1
+      ite_pos' (show 11 + c < 17 by omega), Nat.add_sub_cancel_left]
+  · have h1' : 17 ≤ i := h1
     have h2' : i < oqA0 s := h2
     rw [hσ, oqIter0F, ite_neg' (show ¬ i < 10 by omega), ite_neg' (show ¬ i = 10 by omega),
-      ite_neg' (show ¬ i < 18 by omega), ite_pos' h2']
+      ite_neg' (show ¬ i < 17 by omega), ite_pos' h2']
   · rw [hσ, oqIter0F, ite_neg' (show ¬ oqA0 s + o < 10 by omega),
-      ite_neg' (show ¬ oqA0 s + o = 10 by omega), ite_neg' (show ¬ oqA0 s + o < 18 by omega),
+      ite_neg' (show ¬ oqA0 s + o = 10 by omega), ite_neg' (show ¬ oqA0 s + o < 17 by omega),
       ite_neg' (show ¬ oqA0 s + o < oqA0 s by omega), ite_pos' (by rw [hE]; omega),
       Nat.add_sub_cancel_left]
   · rw [hσ, oqIter0F, ite_neg' (show ¬ oqEnd s (oqA0 s) false + o < 10 by omega),
       ite_neg' (show ¬ oqEnd s (oqA0 s) false + o = 10 by omega),
-      ite_neg' (show ¬ oqEnd s (oqA0 s) false + o < 18 by omega),
+      ite_neg' (show ¬ oqEnd s (oqA0 s) false + o < 17 by omega),
       ite_neg' (show ¬ oqEnd s (oqA0 s) false + o < oqA0 s by omega),
       ite_neg' (show ¬ oqEnd s (oqA0 s) false + o < oqEnd s (oqA0 s) false by omega),
       Nat.add_sub_cancel_left]
 
 /-! ## The iteration -/
 
-/-- **A deeper iteration runs at its honest values**, on an opened position the memory holds: along
+/-- **A deeper iteration runs at its honest values**, on a path the memory holds: along
 `oqLoop0Ev`, popping the position's slot, row and siblings, loading from the region and the
 frame's own run. Its events have no call and no `HeapBuf`, and the walk's run. -/
 theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 6 * oqNpw s)
     (hpd24 : s.pd ≤ 24) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ)
     (hcd : cd ≤ 8) {R : ℕ → Prop} {x N links queries zeros eqw tabs cap flags : E}
     {alphas : List E} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags (links * x) 0 alphas slot tie w pw ra prev bp)
+    (H : PosOk rd R s cd n queries tabs cap flags (links * x) 0 alphas slot tie x w pw ra prev bp)
     (hal : alphas.length = s.folds) (hrow : w.2.1.length = rowLen s.base s.folds)
     (hE : EqwAt rd eqw alphas) (hEr : ∀ l < 2 ^ s.folds, InR R eqw l)
-    (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off)
+    (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own ra off)
     (hσ : ∀ v : V, σ v = oqIter0F s
       [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags]
       (slotV rd queries n slot tie) (oqQD s alphas w)
-      (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx) :
+      (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp) v.idx) :
     oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqLoop0A s) (oqLoop0Ev s σ) []
         (("merkle_slots", [gen ^ slot, gen ^ tie]) :: oqRowE s w.2.1 :: oqSibsE s.pd w.2.2) ∧
       calls (oqLoop0Ev s σ) = [] ∧ allocs σ (oqLoop0Ev s σ) = [] ∧
       allocDsts (oqLoop0Ev s σ) = [] ∧
       addrs (oqLoop0Ev s σ) = [(.n (oqA0 s), .n (oqDig s oqB0 true))] ∧
-      runs (oqLoop0Ev s σ) = [(.n (oqDig s oqB0 true), 4 * s.pd + oqNpw s + 3)] ∧
+      runs (oqLoop0Ev s σ) = [(.n (oqDig s oqB0 true), 4 * s.pd + oqNpw s + 4)] ∧
       σ (.n (oqA0 s)) = ra ∧
       σ (.n (oqEnd s (oqA0 s) false + 2)) = x * gen + N ∧
       σ (.n (oqEnd s (oqA0 s) false + 4)) = x * gen := by
   set D := oqQD s alphas w with hD
-  set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hWdef
+  set W := posWV rd s cd alphas tabs cap flags tie w pw ra prev bp with hWdef
   obtain ⟨hpar, h10, hsl, hv, hwv, hgv⟩ := oqIter0F_facts (s := s) (W := W) rfl hσ
   have p : ∀ i < 10, σ (.n i) =
       [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags].getD i 0 := hpar
@@ -234,7 +234,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
         blockOkQ_nil⟩
     · exact oqSlot_block hl hn H.slot_lt H.mark
         (inl (inR_mul_gen (by rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inl rfl))))))
-        p3 p4 hsl
+        p3 p4 p0 hsl
     · exact blockOkQ_of_quiet rfl fun a ha ↦ by
         simp only [oqRowT, List.mem_singleton, Stmt.atom.injEq] at ha
         subst ha; trivial

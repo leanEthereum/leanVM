@@ -13,7 +13,7 @@ license       = "MIT or Apache License 2.0"
 installFiles  = @["lean_pq.nim"]
 installDirs   = @["lean_pq", "include"]
 
-requires "nim >= 2.2.12"
+requires "nim >= 2.4.4"
 requires "results"
 
 taskRequires "test", "unittest2"

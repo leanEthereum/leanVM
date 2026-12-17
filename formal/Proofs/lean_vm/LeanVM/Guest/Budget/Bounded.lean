@@ -45,13 +45,6 @@ def CompleteAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f :
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAtDTB.toDT {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}
-    (h : CompleteAtDTB fs cert k f Lin args Out T B) : CompleteAtDT fs cert k f Lin args Out T :=
-  fun fp =>
-    let ⟨n, Lown, rets, Lout, _, ho, hw, hd, hr⟩ := h fp
-    ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩
-
 /-- **A loop entered fresh, within `B` words.** -/
 theorem CompleteAtL.toDTB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
     {Out : List E → Layout → Prop} {T : Tree → Prop} {B : ℕ}

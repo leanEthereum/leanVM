@@ -112,7 +112,8 @@ theorem q_le_sq {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.le
 
 /-- **Query `k`'s mark** in the queries' cells. -/
 theorem own_mark {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {k : ℕ} (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
-    (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 = markOf (Ls.getD l default).phase k := by
+    (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
+      markOf (Ls.getD l default).phase (lqOdd ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries (lvBase l)) k := by
   have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
   have hQ := lt_of_lt_of_le hk (hR.q_le_sq hl)
   obtain ⟨-, htop⟩ := chain_disj hS.pos
@@ -146,20 +147,15 @@ theorem own_fold {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   exact (hdOf μ r lanes Ls).qry_fold hS hl hQ
 
 /-- **OsHonestA's `marks`.** -/
-theorem fld_marks {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
-    (∀ j < ndW Ls l, (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
-        (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + opSlot (Ls.getD l default).phase j) 0 = 1) ∧
-    ∀ q < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries - ndW Ls l, (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
-        (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + (opRep (Ls.getD l default).phase q).1) 0 = gen ^ (q + 1) := by
-  have hn := hR.nd_reps hl
-  refine ⟨fun j hj ↦ ?_, fun q hq ↦ ?_⟩
-  · rw [hR.own_mark hl (hR.fld_op hl hj).2.1.1]
-    exact markOf_slot hj
-  · rw [hR.own_mark hl (hR.fld_reps hl hq).1]
-    exact markOf_rep (by omega)
+theorem fld_marks {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
+    (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
+        (qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + opSlot (Ls.getD l default).phase j) 0 =
+      oqMark (lqOdd ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base) j := by
+  rw [hR.own_mark hl (hR.fld_op hl hj).2.1.1, markOf_slot (by rwa [hR.phase_length hl]),
+    (hR.cdpd hl).2.2.2]
 
-/-- A query at an opened position has its opening. -/
-theorem phase_at {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ndW Ls l) {k : ℕ}
+/-- A query at a path's position has its opening. -/
+theorem phase_at {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) {k : ℕ}
     (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) (hqk : ((Ls.getD l default).qs μ).getD k 0 = opPos (Ls.getD l default).phase j) :
     ((Ls.getD l default).phase.map (·.leaf)).getD k [] = opRow (Ls.getD l default).phase j := by
   obtain ⟨o, ho, -, -, e1, e2, -⟩ := hR.opAt hl hj
@@ -173,15 +169,16 @@ theorem phase_at {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   rw [getD_map_lt _ _ _ hkp, heq, e2]
 
 /-- **OsHonestA's `folds`.** -/
-theorem fld_folds {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ndW Ls l) {k : ℕ}
-    (hk : k < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) (hqk : ((Ls.getD l default).qs μ).getD k 0 = opPos (Ls.getD l default).phase j) :
-    (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD (qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) 0 =
+theorem fld_folds {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
+    (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
+        (qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + opSlot (Ls.getD l default).phase j) 0 =
       foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).base (opRow (Ls.getD l default).phase j))
         (Ls.getD l default).alphas := by
-  rw [hR.own_fold hl hk, hR.phase_at hl hj hk hqk, (hR.cdpd hl).2.2.2]
+  obtain ⟨hs, hq⟩ := (hR.fld_op hl hj).2.1
+  rw [hR.own_fold hl hs, hR.phase_at hl hj hs hq, (hR.cdpd hl).2.2.2]
 
 /-- **OsHonestA's `finals`.** -/
-theorem fld_finals {j : ℕ} (hj : j < ndW Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
+theorem fld_finals {j : ℕ} (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).queries) :
     foldRow (lanesOf (oqSA (osCfgR (μ - minOpenLog) (r - 1)) (osCfgR (μ - minOpenLog) (r - 1)).yrLevel).base (opRow (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).alphas =
       ffVal ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).logCols (hdOf μ r lanes Ls).hsFC
         (eOfNat (opPos (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).phase j)) := by
