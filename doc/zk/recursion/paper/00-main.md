@@ -116,4 +116,15 @@ From [section 30](30-tables-openings.md), which found no blocking error and repr
 - **Order bits.** The ten-block energy comparison needs a clean induction and a re-derived table of savings.
 - Placement facts and rank witnesses that rest on scripts, and the exact data handed to section 20 at the fourth replacement step.
 
-2. `routes.md` and `low.md` describe a route bit entering the guest and one placement per route. `single.md` and the Lean `Wrapper.execute` have one program and one hint law for both routes. Sections 20 and 40 must confirm that the low-route counts use the common placement.
+From [section 40](40-guest.md), which found no soundness hole in the child check and no excluded child among supported statements:
+
+- **Only small children are supported.** The child check fits the 4096 reserved hash calls and the free addition rows only up to child stack log 23 at inverse rate 16, with a small child bytecode. A child of stack log 24 or more, a child with a large program, and a proof of the wrapper itself do not fit. The wrapper is already at the largest stack the verifier accepts, so enlarging the private interval means redoing the placement and every algebra count. Theorem 1 is about supported statements only.
+- **Readout premise.** `Paths.accepts_of_replay` needs `Replays`: the emitted equations imply the checks of the Lean verifier. This needs a Lean definition of `wrapperProgram` and is unproved. The prototype derives its equations from the Rust verifier.
+- The faithfulness of the symbolic lowering and the Lean `execute` are not mechanized.
+- About 8.1 million active cells are public zeros in the prototype. No note says whether the algebra needs them uniform (to check against sections 20 and 30).
+- Low-route numbers still computed for another placement: `low.py`'s folded-rank exceptions use 179 lists where the common placement has 376 pairs, and the fast-route figures of `routes.md` come from the older cutoff `2^21`.
+- The low route has never produced an accepted proof in the prototype. The measured mean covers the fast route on a stack-16 test child.
+
+The route question is settled: one program and one hint law for both routes. The route bit selects only the cap and the query test of the keep rule. The branch of `routes.md` is superseded.
+
+2. Superseded text: `routes.md` and `low.md` describe a route bit entering the guest and one placement per route. `single.md` and the Lean `Wrapper.execute` have one program and one hint law for both routes. Sections 20 and 40 must confirm that the low-route counts use the common placement.
