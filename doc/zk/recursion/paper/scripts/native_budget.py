@@ -1,6 +1,7 @@
 """Exact rational checks for paper/10-native.md (the native layer).
 
-Run with `python3 -I native_budget.py`. Every assertion is on exact fractions.
+Run with `python3 -I native_budget.py`. Every assertion is on exact fractions; the
+`2^-268.9` of section 31 enters through the rational upper bound `134/125 * 2^-269`.
 The constants named `fastNative`, `delta`, `extra` are recomputed from the
 definitions in formal/Proofs/lean_vm/LeanVM/Privacy/{FastSelection,LowSelection}.lean.
 """
@@ -76,64 +77,122 @@ assert delta <= loss(140)                                       # LowSelection.d
 assert extra <= loss(613)                                       # LowSelection.extra_le
 assert loss(469) <= r / 4                                       # low_pass
 
+# ---------------------------------------------------------------- Import I-P: the chain behind p >= r/4
+# 57 positions uniform on [2^17, 2^20): a of them below 2^18 (prob 1/7 each), b in [2^18, 2^19) (2/7),
+# c = 57 - a - b at or above 2^19 (4/7). Quotients by 16 fall in 2^13, 2^14, 2^15 classes of the three
+# ranges, so given (a, b, c) the quotients are distinct with probability a product of falling factorials.
+from math import comb
+
+
+def falling(n, k):
+    out = 1
+    for i in range(k):
+        out *= n - i
+    return out
+
+
+counts_only = F(0)
+eligible = F(0)
+for na in range(0, 15):
+    for nb in range(0, 58 - na):
+        if not 25 <= na + nb <= 40:
+            continue
+        nc = 57 - na - nb
+        mass = comb(57, na) * comb(57 - na, nb) * F(1, 7)**na * F(2, 7)**nb * F(4, 7)**nc
+        distinct = (F(falling(2**13, na), 2**(13 * na)) * F(falling(2**14, nb), 2**(14 * nb))
+                    * F(falling(2**15, nc), 2**(15 * nc)))
+        counts_only += mass
+        eligible += mass * distinct
+show("I-P: count conditions only", counts_only)
+show("I-P: eligible fraction e (LowQueries.eligible)", eligible)
+print(f"  e without quotients {float(counts_only):.6f}, with quotients {float(eligible):.6f}")
+assert eligible >= F(44, 100)                                   # LowQueries.eligible_lower
+needed = 1 / (4 * eligible)                                     # other tests must pass at least this often
+other_pass = 1 - F(8, 1000)                                     # LowQueries.other_le
+print(f"  other tests must pass with prob >= {float(needed):.6f}; they pass with >= {float(other_pass):.6f}")
+assert other_pass >= needed
+assert r * eligible * other_pass >= r / 4                       # p >= r/4 from the exact chain
+assert r * F(44, 100) * F(4, 5) >= r / 4                        # the chain of LowQueries.Retention.bound
+
 # ---------------------------------------------------------------- this section's own bounds
-# Lemma N.2.3: density of a forward record of n distinct inputs, (1 - n/N)^(-n) <= 1 + 2n^2/N.
+# Lemma N.2.2: density of a forward record of n distinct inputs, (1 - n/N)^(-n) <= 1 + 2n^2/N.
 N = F(2**1600)
 eta = lambda k: 2 * F(k)**2 / N
-# Prop N.4 (fast route), with M = T*M1 prover inputs.
+q = F(2**192)
+# Import I-G, from section 31 (Proposition 31.23, Corollary 31.24): guessing bound 2^-268.9 per unopened
+# position outside Omega_0, and Pr[Omega_0] <= 84/q. 2^0.1 < 134/125, so epsG below is at least 2^-268.9.
+epsG = F(134, 125) * loss(269)
+assert lg(epsG) >= -268.9
+omega0 = 84 / q
+# Prop N.5.1 (fast route), with M = T*M1 prover inputs.
 M = T * M1
 fast_terms = {
-    "density + full collision (N.2.3)": eta(M + Q) + F(M)**2 / N,
+    "density + full collision (N.2.4)": eta(M + Q) + F(M)**2 / N,
     "Cap: last-512 collisions or zero": F(M)**2 * loss(513) + M * loss(512),
     "Dig: tree digests (first 256 bits)": F(M)**2 * loss(257),
     "Sep: IV against tag start and leaves": loss(256) + 2**28 * T * loss(256),
-    "LeafEq: equal leaf at position 0": F(T)**2 * loss(1344) + 2**56 * loss(1344),
-    "grind exhaustion": T * 6 * loss(360),
-    "hide retained leaves (I-G)": Q * 2**28 * loss(240),
+    "Leaf0, equal images at two positions": F(T)**2 * loss(1344) + 2**56 * loss(1344),
+    "grind exhaustion Ex (once)": T * 6 * loss(360),
+    "hide retained leaves (I-G) and Omega_0": Q * 2**28 * epsG + omega0,
     "hide hidden digests and roots": Q * (2**29 * T) * loss(256),
     "hide discarded leaves": Q * T * 2**28 * loss(1344),
-    "hidden caps and inverse hits": Q * F(M) * loss(512) + Q * F(M) * loss(1599),
+    "en route and inverse hits (N.4.2)": Q * F(M) * loss(512) + Q * F(M) * loss(1344),
 }
 fast_total = sum(fast_terms.values())
 for k, v in fast_terms.items():
     show("  fast: " + k, v)
-show("fast total (Prop N.4)", fast_total)
+show("fast total (Prop N.5.1)", fast_total)
 assert fast_total <= fastNative
 
-# Prop N.5.1 one-attempt error, relative to p: eta + 4 * (one-trial strict failure under forcing).
+# Prop N.6.1 one-attempt error, relative to p: eta + 4 * (one-trial strict failure under forcing).
 n1 = F(2**33)
 coll1 = n1**2 * (loss(512) + loss(239)) + 10 * n1 * loss(239) / a**6 + (1 + 2**28) * loss(256) + n1**2 * loss(1344)
 marks1 = (n1 * a**6)**55
 tail1 = 6 * F(4, 5)**1024
 one = 2 * eta(2**33 + Q) + 4 * (coll1 + marks1 + tail1)
-show("one-attempt moment error (N.5.1)", one)
+show("one-attempt moment error (N.6.1)", one)
 assert one <= delta
-# Prop N.5.2 two-attempt error: the notes' delta covers it; check that our hidden term is inside.
-hideB = Q * 2**29 * loss(256) + Q * 2**28 * loss(1344) + Q * 2**35 * loss(512)
+# Prop N.6.3 two-attempt error, as two one-sided chains relative to p^2 (r^2/p^2 <= 16).
+X = afterNonce + twoReturns + oneReturn + shared
+hideB = Q * 2**29 * loss(256) + Q * 2**28 * loss(1344) + Q * 2**35 * (loss(512) + loss(1344))
 assert hideB <= hidden
-assert 2 * eta(2**35) <= 16 * completion or True     # density enters relative, see N.5.2
-two = 2 * eta(2**35) + 16 * (collision + marks + tail + hideB) + (afterNonce + twoReturns + oneReturn + shared) / p * F(2)
-show("two-attempt moment error (N.5.2)", two)
+cross = n**2 * 2**17 / a**6 * loss(1600)                        # forced outputs of B equal to outputs of A
+upper = 2 * eta(2**35) + X / p + 16 * (collision + hideB)        # eta Pr[Z] + b + d
+lower = X / p + 16 * (cross + collision + marks + tail + hideB)  # Pr[Z and not Inj] + c + d
+two = max(upper, lower)
+show("  two-attempt upper chain (N.6.3)", upper)
+show("  two-attempt lower chain (N.6.3)", lower)
+show("two-attempt moment error delta_2 (N.6.3)", two)
 assert two <= delta
+show("  margin delta - delta_2", delta - two)
 
-# Prop N.6 extra passes of the prefix rule, with the density factor (1 + eta).
+# Coin space (Import I-U (c)): 27 jointly uniform words force |R| >= 2^1728; equal coins cost 1/(|R| p).
+assert loss(1728) / p <= loss(1259)
+
+# Prop N.6.5 extra passes of the prefix rule, with the density factor (1 + eta).
 light = (1 + eta(2**33)) * (initial + paired + single + r * (coll1 + marks1 + tail1))
-show("extra pass (N.6)", light)
+show("extra pass (N.6.5)", light)
 assert light <= extra
 
-# Prop N.7 tree replacement, conditional on a passing tape (LowCompletion first term).
+# Prop N.4.4 tree replacement, conditional on a passing tape (LowCompletion first term).
 repl = {
     "Cap": n1**2 * loss(513) + n1 * loss(512),
     "Dig": n1**2 * loss(257),
     "Sep": (1 + 2**28) * loss(256),
-    "LeafEq": 2**56 * loss(1344),
-    "retained leaves (I-G)": Q * 2**28 * loss(240),
+    "equal images at two positions": 2**56 * loss(1344),
+    "Omega_0 (I-G), once": omega0,
+    "retained leaves (I-G)": Q * 2**28 * epsG,
     "hidden digests": Q * 2**29 * loss(256),
-    "hidden caps and inverse hits": Q * n1 * loss(512) + Q * n1 * loss(1599),
+    "en route and inverse hits (N.4.2)": Q * n1 * loss(512) + Q * n1 * loss(1344),
 }
 repl_total = sum(repl.values())
-show("tree replacement (N.7)", repl_total)
+for k, v in repl.items():
+    show("  repl: " + k, v)
+show("tree replacement eps_rep (N.4.4)", repl_total)
 assert repl_total <= loss(170)
+guess_total = omega0 + Q * 2**28 * epsG
+show("  guessing step, Omega_0 included", guess_total)
+assert lg(guess_total) < -182.7                                 # section 31, Corollary 31.24
 
 # Final selection numbers of light.py.
 selection = 2**480 * extra + 18 * delta + loss(1024)
