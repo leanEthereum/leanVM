@@ -69,76 +69,90 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
   BytesAt dmem addr bytes ∧ NoWrap addr bytes.length ∧
     Apart addr bytes.length (stackBottom initState stackSize) stackSize
 
-/-- The verdict `leanvm_verify` must return: `0` when its entry checks fail, else `1` exactly
-when `verifyWith` accepts the proof's bytes for the bytecode and the public input. -/
-noncomputable def verdict (a : NativeVm.Entry.Areas) (bytes : List UInt8) (bytecode : List UInt64)
-    (pub : Vector UInt64 4) : UInt64 :=
-  open Classical in
-  if NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
-      NativeVm.Entry.AreasOk a bytes.length then
-    (if Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) then 1 else 0)
-  else 0
+open Classical in
+/-- **Functional correctness, write framing and AAPCS64 ABI preservation of AArch64
+`leanvm_verify`**, on any host placing its functions (`AllPlaced`).
 
-/-- The caller's memory and ABI obligations. X30 points outside the verifier's placed code,
-so reaching it means returning to the caller, not stopping inside the verifier. -/
-structure Pre [Host] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
-    (a : NativeVm.Entry.Areas) (initState : MachineData) : Prop where
-  entry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
-    (NativeVm.Model.prepare bytecode) pub
-  bytecodeLen : bytecode.length < 2 ^ 64
-  stackOk : StackOk initState stackSize
-  retOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
-    ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j)
-  tables : ∀ l ∈ NativeRustcVmArm.tableLabels,
-    ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState
-  callerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
-      (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
-    Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
-      ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2
+The premises are the caller's contract for the context at X0, with the program area holding
+`NativeVm.Model.prepare bytecode` (`_hEntry`); the ABI stack below SP; X30 outside the verifier's
+placed code, so reaching it means returning to the caller, not stopping inside the verifier; the
+read-only tables at their labels; the caller's regions apart from the stack and the tables. The
+verifier then returns to X30 with X0 `0` when its entry checks fail (`CountsOk`, `AreasOk`), else
+`1` exactly when `verifyWith` accepts the proof's bytes for the bytecode and the public input. No
+byte changes outside the working area's `workWords` words and the stack frame, and the
+callee-saved registers and mapped memory are kept. -/
+def VerifyCorrect : Prop :=
+  ∀ [Host]
+    (_hPlaced : AllPlaced)
+    (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
+    (a : NativeVm.Entry.Areas)
+    (initState : MachineData)
+    (_hEntry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
+      (NativeVm.Model.prepare bytecode) pub)
+    (_hBytecodeLen : bytecode.length < 2 ^ 64)
+    (_hStackOk : StackOk initState stackSize)
+    (_hRetOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
+      ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j))
+    (_hTables : ∀ l ∈ NativeRustcVmArm.tableLabels,
+      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+    (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
+        (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+      Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
+        ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2),
+    Eventually (step1 Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf initState ∧
+        finalState.data.regs.X0 =
+          (if NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
+              NativeVm.Entry.AreasOk a bytes.length then
+            (if Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) then 1 else 0)
+          else 0) ∧
+        SameOutside initState.dmem finalState.data.dmem (fun p ↦
+          InRange a.work.toBitVec (8 * workWords) p ∨
+            InRange (stackBottom initState stackSize) stackSize p) ∧
+        Saved initState finalState.data)
+      ⟨initState, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩
 
-/-- The caller's regions, the stack frame, and the read-only tables. -/
-abbrev allowedRegions [Labels] (bytes : List UInt8) (bytecode : List UInt64)
-    (a : NativeVm.Entry.Areas) (initState : MachineData) : List (BitVec 64 × Nat) :=
-  callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
-    (stackBottom initState stackSize, stackSize) :: tableRegions
-
-/-- The verifier returns to X30 with its verdict in X0, preserving the callee-saved registers
-and changing memory only in the working area and stack frame. -/
-def Returns [Host] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
-    (a : NativeVm.Entry.Areas) (initState : MachineData) : Prop :=
-  Eventually (step1 Host.exe)
-    (fun finalState ↦
-      finalState.pc = retOf initState ∧
-      finalState.data.regs.X0 = verdict a bytes bytecode pub ∧
-      SameOutside initState.dmem finalState.data.dmem (fun p ↦
-        InRange a.work.toBitVec (8 * workWords) p ∨
-          InRange (stackBottom initState stackSize) stackSize p) ∧
-      Saved initState finalState.data)
-    ⟨initState, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩
-
-/-- The conclusion of `VerifyCorrect` on the host `Host`, without its placement hypothesis. -/
-def VerifyCorrectOn [Host] : Prop :=
-  ∀ (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
-    (a : NativeVm.Entry.Areas) (initState : MachineData),
-    Pre bytes bytecode pub a initState →
-    Returns bytes bytecode pub a initState
-
-/-- The conclusion of `VerifyConfined` on the host `Host`, without its placement hypothesis. -/
-def VerifyConfinedOn [Host] : Prop :=
-  ∀ (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
-    (a : NativeVm.Entry.Areas) (initState : MachineData),
-    Pre bytes bytecode pub a initState →
-    let allowed := allowedRegions bytes bytecode a initState
-    let confinedState := { initState with dmem := restrictMemory initState.dmem allowed }
-    (∀ addr, ¬ ReadRegions allowed addr → confinedState.dmem.get? addr = none) ∧
-    Returns bytes bytecode pub a confinedState
-
-/-- Functional correctness, write framing and AAPCS64 ABI preservation of AArch64
-`leanvm_verify`, on any host placing its functions. -/
-def VerifyCorrect : Prop := ∀ [Host], AllPlaced → VerifyCorrectOn
-
-/-- `VerifyCorrect` with every byte outside the caller's regions, the stack and the tables unmapped. -/
-def VerifyConfined : Prop := ∀ [Host], AllPlaced → VerifyConfinedOn
+open Classical in
+/-- **`VerifyCorrect` with every byte outside the caller's regions, the stack and the tables
+unmapped**: the same premises, and from the entry state restricted to those regions the same
+return. -/
+def VerifyConfined : Prop :=
+  ∀ [Host]
+    (_hPlaced : AllPlaced)
+    (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
+    (a : NativeVm.Entry.Areas)
+    (initState : MachineData)
+    (_hEntry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
+      (NativeVm.Model.prepare bytecode) pub)
+    (_hBytecodeLen : bytecode.length < 2 ^ 64)
+    (_hStackOk : StackOk initState stackSize)
+    (_hRetOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
+      ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j))
+    (_hTables : ∀ l ∈ NativeRustcVmArm.tableLabels,
+      ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState)
+    (_hCallerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
+        (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+      Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
+        ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2),
+    let allowedRegions :=
+      callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
+        (stackBottom initState stackSize, stackSize) :: tableRegions
+    let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
+    (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
+    Eventually (step1 Host.exe)
+      (fun finalState ↦
+        finalState.pc = retOf confinedState ∧
+        finalState.data.regs.X0 =
+          (if NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
+              NativeVm.Entry.AreasOk a bytes.length then
+            (if Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) then 1 else 0)
+          else 0) ∧
+        SameOutside confinedState.dmem finalState.data.dmem (fun p ↦
+          InRange a.work.toBitVec (8 * workWords) p ∨
+            InRange (stackBottom confinedState stackSize) stackSize p) ∧
+        Saved confinedState finalState.data)
+      ⟨confinedState, label NativeRustcVmArm.Vm.LeanvmVerify.entryLabel⟩
 
 /-- **The end theorems of the AArch64 leanVM machine-code verifier.** -/
 structure Theorems : Prop where

@@ -24,6 +24,40 @@ open NativeRustc NativeRustcArm VmAsm.Statement VmAsm.Statement.Arm NativeRustcV
 
 public section
 
+section Gathered
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+
+/-! ## The statement's premises and verdict, gathered
+
+`Pre` gathers the premises `VerifyCorrect` and `VerifyConfined` take one by one, `allowedRegions`
+the regions `VerifyConfined` keeps. -/
+
+/-- The caller's memory and ABI obligations. X30 points outside the verifier's placed code,
+so reaching it means returning to the caller, not stopping inside the verifier. -/
+structure Pre [Host] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
+    (a : NativeVm.Entry.Areas) (initState : MachineData) : Prop where
+  entry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
+    (NativeVm.Model.prepare bytecode) pub
+  bytecodeLen : bytecode.length < 2 ^ 64
+  stackOk : StackOk initState stackSize
+  retOutside : ∀ F ∈ vmFunctions, ∀ k, Placed F.2 k →
+    ∀ j < F.2.length, retOf initState ≠ Host.addrOf (k + j)
+  tables : ∀ l ∈ NativeRustcVmArm.tableLabels,
+    ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState
+  callerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
+      (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+    Apart r.1 r.2 (stackBottom initState stackSize) stackSize ∧
+      ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2
+
+/-- The caller's regions, the stack frame, and the read-only tables. -/
+abbrev allowedRegions [Labels] (bytes : List UInt8) (bytecode : List UInt64)
+    (a : NativeVm.Entry.Areas) (initState : MachineData) : List (BitVec 64 × Nat) :=
+  callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
+    (stackBottom initState stackSize, stackSize) :: tableRegions
+
+end Gathered
+
 /-- `leanvm_verify`'s contract on every host that places the verifier's functions. -/
 @[expose] def LeanvmVerifySpec : Prop :=
   ∀ [Host], AllPlaced → ∀ a bytes words pub,
@@ -55,7 +89,8 @@ private theorem entryRegions_map (ctx : UInt64) (a : NativeVm.Entry.Areas) (L n 
 /-- The placed entry returns the specification's verdict and preserves the caller's state outside
 its stack and working area. -/
 theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
-  intro host hA bytes bytecode pub a s hpre
+  intro host hA bytes bytecode pub a s h₁ h₂ h₃ h₄ h₅ h₆
+  have hpre : Pre bytes bytecode pub a s := ⟨h₁, h₂, h₃, h₄, h₅, h₆⟩
   let n := NativeRustcVmArm.leanvmVerifyStack
   have hn : n ≤ stackSize := leanvmVerifyStack_le
   have hN := hpre.stackOk.2.1
@@ -100,7 +135,7 @@ theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
   refine Eventually.mono (hlv hA a bytes (NativeVm.Model.prepare bytecode) pub s hpre')
     fun f ⟨hpc, hv, hsame, hsaved⟩ ↦ ⟨hpc, ?_, ?_, hsaved⟩
   · rw [hv, NativeVm.Equiv.verify_eq bytecode pub bytes hpre.bytecodeLen]
-    unfold verdict NativeRustcVm.Top.Checks
+    unfold NativeRustcVm.Top.Checks
     split <;> simp_all only [true_and, ↓reduceIte]
   · intro p hp
     apply hsame p
@@ -131,9 +166,10 @@ private theorem pre_restrict [Host] {bytes : List UInt8} {bytecode : List UInt64
 
 /-- Correctness applies also after restricting memory to the contract regions. -/
 theorem verify_confined_of (hc : VerifyCorrect) : VerifyConfined := by
-  intro host hA bytes bytecode pub a s hpre
+  intro host hA bytes bytecode pub a s h₁ h₂ h₃ h₄ h₅ h₆
+  have hp := pre_restrict (⟨h₁, h₂, h₃, h₄, h₅, h₆⟩ : Pre bytes bytecode pub a s)
   exact ⟨fun addr hOut ↦ restrictMemory_outside s.dmem hOut,
-    hc hA bytes bytecode pub a _ (pre_restrict hpre)⟩
+    hc hA bytes bytecode pub a _ hp.entry hp.bytecodeLen hp.stackOk hp.retOutside hp.tables hp.callerApart⟩
 
 private theorem frame_byte {d d' sub : Mem 64} {regions : List (BitVec 64 × Nat)}
     (hf : MemFrame (restrictMemory d regions) d sub d') (p : BitVec 64) :
@@ -144,8 +180,8 @@ private theorem frame_byte {d d' sub : Mem 64} {regions : List (BitVec 64 × Nat
 
 /-- An execution in restricted memory extends to the original memory with the same verdict. -/
 theorem confined_implies_correct (h : VerifyConfined) : VerifyCorrect := by
-  intro host hA bytes bytecode pub a s hpre
-  have ⟨_, hev⟩ := h hA bytes bytecode pub a s hpre
+  intro host hA bytes bytecode pub a s h₁ h₂ h₃ h₄ h₅ h₆
+  have ⟨_, hev⟩ := h hA bytes bytecode pub a s h₁ h₂ h₃ h₄ h₅ h₆
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st ⟨d₁', hf, hpc, hx, hsame, ⟨hregs, hsp, _⟩⟩
   refine ⟨hpc, hx, ?_, hregs, hsp, ?_⟩

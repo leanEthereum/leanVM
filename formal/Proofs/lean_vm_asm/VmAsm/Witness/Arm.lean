@@ -166,7 +166,13 @@ private theorem caller_apart {r : Range}
 public theorem hypotheses_hold_together :
     AllPlaced ∧ ∃ (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
       (a : NativeVm.Entry.Areas) (s : MachineData),
-      Pre bytes bytecode pub a s ∧
+      (NativeVm.Entry.EntryPre s.dmem (ctxOf s) a bytes (NativeVm.Model.prepare bytecode) pub ∧
+        bytecode.length < 2 ^ 64 ∧
+        StackOk s stackSize ∧
+        (∀ F ∈ vmFunctions, ∀ k, Placed F.2 k → ∀ j < F.2.length, retOf s ≠ Host.addrOf (k + j)) ∧
+        (∀ l ∈ NativeRustcVmArm.tableLabels, ReadOnlyBuf s.dmem (label l).toBitVec (tableBytes l) s) ∧
+        (∀ r ∈ callerRegions (ctxOf s) a bytes.length (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+          Apart r.1 r.2 (stackBottom s stackSize) stackSize ∧ ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2)) ∧
       NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
       NativeVm.Entry.AreasOk a bytes.length :=
   ⟨allPlaced, Caller.proofBytes, Caller.bytecode, Caller.pubWords, Caller.areas, state,

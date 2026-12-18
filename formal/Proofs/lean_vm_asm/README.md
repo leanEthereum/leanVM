@@ -12,7 +12,7 @@ The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proo
 | --- | --- |
 | `Sizes.lean` | `ctxWords`, `workWords`, `leanvmStackSizeX64` |
 | `FunctionsX64.lean`, `FunctionsArm.lean` | `vmFunctions`, `AllPlaced` |
-| `X64.lean`, `Arm.lean` | `Pre`, `verdict`, `Returns`, `VerifyCorrect`, `VerifyConfined`, `Theorems` |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `Theorems` |
 | `BinaryX64.lean`, `BinaryArm.lean` | the linked-ELF specification and `LinkedElfVerifyConfined` |
 
 ## Theorems

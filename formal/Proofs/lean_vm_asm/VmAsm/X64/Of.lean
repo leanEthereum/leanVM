@@ -26,6 +26,58 @@ open NativeRustc NativeRustcX64 VmAsm.Statement VmAsm.Statement.X64 NativeRustcV
 
 public section
 
+section Gathered
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+
+/-! ## The statement's premises and verdict, gathered
+
+`Pre` gathers the premises `VerifyCorrect` and `VerifyConfined` take one by one, `verdict` the value
+they require in the return register, `allowedRegions` the regions `VerifyConfined` keeps. -/
+
+/-- The verdict `leanvm_verify` must return: `0` when its entry checks fail, else `1` exactly
+when `verifyWith` accepts the proof's bytes for the bytecode and the public input. -/
+noncomputable def verdict (a : NativeVm.Entry.Areas) (bytes : List UInt8) (bytecode : List UInt64)
+    (pub : Vector UInt64 4) : BitVec 64 :=
+  open Classical in
+  if NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
+      NativeVm.Entry.AreasOk a bytes.length then
+    (if Id.run (verifyWith (m := Id) keccakF1600 (bytecode.map K.ofLane) pub bytes) then 1 else 0)
+  else 0
+
+/-- The premises of `leanvm_verify`'s theorems on a host and an entry state: the caller's
+contract (`EntryPre`) for the context at RDI with the program area holding
+`NativeVm.Model.prepare bytecode`; the ABI stack and the return address; the read-only tables at
+their labels; the caller's regions apart from the stack and the tables; the `memcpy` and
+`memset` GOT slots. -/
+structure Pre [Labels] (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
+    (a : NativeVm.Entry.Areas) (initState : MachineData) (retAddr : Int64) : Prop where
+  entry : NativeVm.Entry.EntryPre initState.dmem (ctxOf initState) a bytes
+    (NativeVm.Model.prepare bytecode) pub
+  bytecodeLen : bytecode.length < 2 ^ 64
+  stackOk : StackOk initState leanvmStackSizeX64
+  retAddrAt : BytesAt initState.dmem (rspOf initState)
+    (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec))
+  tables : ∀ l ∈ NativeRustcVmX64.tableLabels,
+    ReadOnlyBuf initState.dmem (label l).toBitVec (tableBytes l) initState
+  callerApart : ∀ r ∈ callerRegions (ctxOf initState) a bytes.length
+      (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+    Apart r.1 r.2 (stackBottom initState leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
+      ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2
+  gotSlots : GotAt initState leanvmStackSizeX64
+    (callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
+      tableRegions) ["memcpy", "memset"]
+
+/-- The regions `leanvm_verify` may read: the caller's, the stack frame and the return address,
+the tables, the two GOT slots. -/
+abbrev allowedRegions [Labels] (bytes : List UInt8) (bytecode : List UInt64)
+    (a : NativeVm.Entry.Areas) (initState : MachineData) : List (BitVec 64 × Nat) :=
+  callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
+    (stackBottom initState leanvmStackSizeX64, leanvmStackSizeX64 + retAddrSize) ::
+      (tableRegions ++ [(gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)])
+
+end Gathered
+
 /-- `leanvm_verify`'s contract on every host placing the program's functions. -/
 def LeanvmVerifySpec : Prop :=
   ∀ [Host], AllPlaced → ∀ a bytes words pub,
@@ -157,7 +209,8 @@ theorem noZmmsDf_at (i : Nat) (h : i < vmFunctions.length) :
   (List.all_eq_true.mp vmFunctions_noZmmsDf) _ (List.getElem_mem h)
 
 theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
-  intro host hA bytes bytecode pub a s r hpre
+  intro host hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  have hpre : Pre bytes bytecode pub a s r := ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩
   have hA' : @AllPlaced (stripZmmsDfHost host) := fun i h ↦
     (hA i h).elim fun k hk ↦ ⟨k, hk.toStripZmmsDf (noZmmsDf_at i h)⟩
   have hL : @instLabelsOfHost (stripZmmsDfHost host) = @instLabelsOfHost host :=
@@ -206,10 +259,11 @@ theorem pre_restrict [Labels] {bytes : List UInt8} {bytecode : List UInt64}
     rcases hl with rfl | rfl <;> simp [allowedRegions]
 
 theorem verify_confined_of (hc : VerifyCorrect) : VerifyConfined := by
-  intro host hA bytes bytecode pub a s r hpre
+  intro host hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  have hp := pre_restrict (⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇⟩ : Pre bytes bytecode pub a s r)
   dsimp only
   exact ⟨fun addr hOut ↦ restrictMemory_outside s.dmem hOut,
-    hc hA bytes bytecode pub a _ r (pre_restrict hpre)⟩
+    hc hA bytes bytecode pub a _ r hp.entry hp.bytecodeLen hp.stackOk hp.retAddrAt hp.tables hp.callerApart hp.gotSlots⟩
 
 private theorem frame_sameOutside {initDmem d₁' d₂ : Mem 64} {regs : List (BitVec 64 × Nat)}
     {P : BitVec 64 → Prop}
@@ -244,8 +298,8 @@ private theorem frame_memKept {initDmem d₁' d₂ : Mem 64} {regs : List (BitVe
       rfl
 
 theorem confined_implies_correct (h : VerifyConfined) : VerifyCorrect := by
-  intro host hA bytes bytecode pub a s r hpre
-  have ⟨_, hev⟩ := h hA bytes bytecode pub a s r hpre
+  intro host hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  have ⟨_, hev⟩ := h hA bytes bytecode pub a s r h₁ h₂ h₃ h₄ h₅ h₆ h₇
   refine Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st ⟨d₁', hframe, hpc, hrsp, hrax, hsame, ⟨hsavedRegs, _⟩, hzmms, hdf⟩
   exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,

@@ -7,8 +7,8 @@ import SphincsAsm.Witness.Mem
 /-!
 # Non-vacuity witness for the x86-64 linked-ELF statement
 
-One `Host` from the linked verifier layout places every function, and one entry state meets `Pre`
-with the count and address checks enabled. This does not exhibit an accepting proof.
+One `Host` from the linked verifier layout places every function, and one entry state meets every
+premise of `VerifyCorrect` with the count and address checks enabled. This does not exhibit an accepting proof.
 -/
 
 namespace VmAsm.Witness.X64
@@ -236,7 +236,22 @@ private theorem got_caller {r : Span} (hr : r ∈ callerRegions ctx areas 0 word
     · exact (hp (by rw [wordsLen]; decide)).elim
     · exact (hp (by decide)).elim
 
-private theorem pre : Pre [] [] pub areas state ret := by
+private theorem pre :
+    (NativeVm.Entry.EntryPre state.dmem (ctxOf state) areas ([] : List UInt8)
+        (NativeVm.Model.prepare ([] : List UInt64)) pub ∧
+     ([] : List UInt64).length < 2 ^ 64 ∧
+     StackOk state leanvmStackSizeX64 ∧
+     BytesAt state.dmem (rspOf state)
+       (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec ret.toBitVec)) ∧
+     (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf state.dmem (label l).toBitVec (tableBytes l) state) ∧
+     (∀ r ∈ callerRegions (ctxOf state) areas ([] : List UInt8).length
+         (NativeVm.Model.prepare ([] : List UInt64)).length, 0 < r.2 →
+       Apart r.1 r.2 (stackBottom state leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
+         ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2) ∧
+     GotAt state leanvmStackSizeX64
+       (callerRegions (ctxOf state) areas ([] : List UInt8).length
+         (NativeVm.Model.prepare ([] : List UInt64)).length ++ tableRegions)
+       ["memcpy", "memset"]) := by
   have pair := separated
   rw [spans_eq] at pair
   have ⟨left, right, cross⟩ := List.pairwise_append.mp pair
@@ -279,7 +294,19 @@ own size and address checks. The empty proof is not asserted to verify. -/
 public theorem hypotheses_hold_together :
     AllPlaced ∧ ∃ (bytes : List UInt8) (bytecode : List UInt64) (pub : Vector UInt64 4)
       (a : NativeVm.Entry.Areas) (s : MachineData) (retAddr : Int64),
-      Pre bytes bytecode pub a s retAddr ∧
+      (NativeVm.Entry.EntryPre s.dmem (ctxOf s) a bytes (NativeVm.Model.prepare bytecode) pub ∧
+       bytecode.length < 2 ^ 64 ∧
+       StackOk s leanvmStackSizeX64 ∧
+       BytesAt s.dmem (rspOf s)
+         (LeanVM.Protocol.KeccakHash.wordBytes (UInt64.ofBitVec retAddr.toBitVec)) ∧
+       (∀ l ∈ NativeRustcVmX64.tableLabels, ReadOnlyBuf s.dmem (label l).toBitVec (tableBytes l) s) ∧
+       (∀ r ∈ callerRegions (ctxOf s) a bytes.length
+           (NativeVm.Model.prepare bytecode).length, 0 < r.2 →
+         Apart r.1 r.2 (stackBottom s leanvmStackSizeX64) (leanvmStackSizeX64 + retAddrSize) ∧
+           ∀ t ∈ tableRegions, Apart r.1 r.2 t.1 t.2) ∧
+       GotAt s leanvmStackSizeX64
+         (callerRegions (ctxOf s) a bytes.length (NativeVm.Model.prepare bytecode).length ++ tableRegions)
+         ["memcpy", "memset"]) ∧
       NativeVm.Entry.CountsOk a bytes.length (NativeVm.Model.prepare bytecode).length ∧
       NativeVm.Entry.AreasOk a bytes.length :=
   ⟨placement.1, [], [], pub, areas, state, ret, pre,
