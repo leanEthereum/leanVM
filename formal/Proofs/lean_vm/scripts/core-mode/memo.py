@@ -67,7 +67,8 @@ _DIRS = set()
 def _volatile(p):
     """The memo's own files: no computation's input."""
     d = os.environ.get('CORE_MEMO')
-    return any(p.startswith(os.path.abspath(x) + os.sep) for x in _DIRS | ({d} if d else set()))
+    return any(p == os.path.abspath(x) or p.startswith(os.path.abspath(x) + os.sep)
+               for x in _DIRS | ({d} if d else set()))
 
 
 def _install():
