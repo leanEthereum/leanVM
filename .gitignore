@@ -27,7 +27,14 @@ __pycache__/
 /formal/Spec/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces/
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Deployed/Data.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/All.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/B[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/R[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/K/
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
 /formal/Proofs/lean_vm/LeanVM/Core/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/

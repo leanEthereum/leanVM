@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.Compiled.Cpl.Static
 public import LeanVM.Guest.Compiled.Piece.Layout
 public import LeanVM.Guest.Deployed.Data
-public import LeanVM.Cost.Decoder.GuestPlaces
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 
 /-!
 # The guest's placed functions
@@ -26,7 +26,7 @@ jump tables the entries before it leave, as the pieces place it (`placedLocsAt`'
 `Complete.noSelfCallB`, `Complete.tmpsApartB`, `Complete.alL`); the counts: `Complete.pmaxP` is
 the table's `pmax` and `Complete.armsP` its `arms`, keyed (counting arms apart) for the table's
 `armFn`, the arms' selectors distinct; and the places: the decoder's table of place codes
-(`Cost.Decoder.guestPlacesList`, `PlaceCode`) is the code of each value's place (`placesOk`).
+(`DecoderTables.guestPlacesList`, `PlaceCode`) is the code of each value's place (`placesOk`).
 `cplOkAt i` runs the placement; `CplOkAll` says the test passes for every entry, which the kernel
 decides for runs of entries (`Eval/`).
 -/
@@ -54,8 +54,8 @@ def armsOf (i : ℕ) : List (ℕ × List (List ℕ)) := listElementOrDefault Dep
 /-- Whether function `i + 1`'s arms are counted separately: it is `Deployed.Data.armFn`. -/
 def keyedOf (i : ℕ) : Bool := i + 1 == Deployed.Data.armFn
 
-/-- Function `i + 1`'s place codes (`Cost.Decoder.guestPlacesList`). -/
-def placesRow (i : ℕ) : List ℕ := Cost.Decoder.guestPlacesList.getD (i + 1) []
+/-- Function `i + 1`'s place codes (`DecoderTables.guestPlacesList`). -/
+def placesRow (i : ℕ) : List ℕ := DecoderTables.guestPlacesList.getD (i + 1) []
 
 /-- **The code of a place** in the decoder's table (`placeWith`): `0` for no place, the cell `n`
 as `n`, the cell `n` shifted by `g^e` as `n + 2^20 * (e + 1)`; none for cell `0` or a cell past

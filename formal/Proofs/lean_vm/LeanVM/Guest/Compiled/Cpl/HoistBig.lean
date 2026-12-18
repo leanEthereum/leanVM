@@ -86,7 +86,7 @@ theorem entryOk_of_sparse {j N S : ℕ} {pf : PFn} {hs : List (ℕ × List LHint
 
 /-- Every function's constant parameters are those `constTable p` gives. -/
 def constsAll (p : List TracedFn) : Bool :=
-  p.all fun tf => decide ((constTable p).at tf.core.name = tf.consts)
+  p.all fun tf => decide ((constTable p).at tf.core.id = tf.consts)
 
 theorem withConstTable_of {p : List TracedFn} (h : constsAll p = true) : withConstTable p = p := by
   unfold withConstTable
@@ -120,7 +120,7 @@ theorem foldIn_all {F : Consts → Fn → Consts} {ps : Program} {n : ℕ} {acc 
 
 /-- `constTable`'s first pass: the calls outside each function. -/
 def outsideF (L : Loops) (acc : Consts) (f : Fn) : Consts :=
-  collectBlock L (some f.name) [] acc f.body
+  collectBlock L (some f.id) [] acc f.body
 
 /-- `refineConsts`'s pass over the calls, each function's entries in `T` known at its entry. -/
 def seenF (L : Loops) (T acc : Consts) (f : Fn) : Consts :=
@@ -128,9 +128,9 @@ def seenF (L : Loops) (T acc : Consts) (f : Fn) : Consts :=
 
 /-- `refineConsts`'s restriction of `T` to what the calls `seen` met agree on. -/
 def keepF (T seen acc : Consts) (f : Fn) : Consts :=
-  match T[f.name]? with
+  match T[f.id]? with
   | none => acc
-  | some xs => acc.insert f.name (xs.filter (seen.at f.name).contains)
+  | some xs => acc.insert f.id (xs.filter (seen.at f.id).contains)
 
 theorem refineConsts_of {L : Loops} {ps : Program} {T S T' : Consts} (hs : ps.foldl (seenF L T) {} = S)
     (hk : ps.foldl (keepF T S) {} = T') : refineConsts L ps T = T' := by
@@ -147,7 +147,7 @@ theorem constTable_of {p : List TracedFn} {L : Loops} {O T₁ T₂ T₃ T₄ : C
   exact ite_eq_left hok
 
 theorem constsAll_of {p : List TracedFn} {T : Consts} (hT : constTable p = T)
-    (h : p.all (fun tf => decide (T.at tf.core.name = tf.consts)) = true) : constsAll p = true := by
+    (h : p.all (fun tf => decide (T.at tf.core.id = tf.consts)) = true) : constsAll p = true := by
   unfold constsAll
   rw [hT]
   exact h
