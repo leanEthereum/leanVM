@@ -379,15 +379,34 @@ noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n
 
 /-! ## The error terms -/
 
+/-- **A fold challenge of level `0` in `K`**: six challenges, each with probability `2^-128`. -/
+def foldInKError : Rat := 6 / 2 ^ 128
+
+/-- **The error left to the bad histories** of the Merkle-lazy step: a fold challenge of level `0`
+in `K`; the challenges that are not good, the leaves whose lane the out-of-domain point
+vanishes on, a proof of work that finds no nonce, and the freshness of the oracles' answers, for
+a leaf of a planted tree to stop being hidden. -/
+def leafBadError (Q : Nat) : Rat :=
+  foldInKError + ((Q : Rat) + 2 ^ 38) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
+
+/-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
+at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
+def m1Error (Q : Nat) : Rat := leafBadError Q + ((Q : Rat) + 2 ^ 82) / 2 ^ 1000
+
+/-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
+their first `17` words with probability `2^-1088`. -/
+def m2Error : Rat := 1 / 2 ^ 200
+
 /-- **The error of the Merkle-lazy step**: `H` asked at the bytes of a planted leaf that is not
 opened, two equal leaves, and the challenges for which a leaf is not hidden. -/
-def lazyError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 189
+def lazyError (Q : Nat) : Rat := m1Error Q + m2Error
 
 /-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
 the first of which holds the first round message, uniform given the commitment; then, every
 challenge fresh, the challenges for which the opening does not hide the data, a fold challenge of
 level `0` in `K` among them. -/
-def wordsError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 191
+def wordsError (Q : Nat) : Rat :=
+  foldInKError + ((Q : Rat) + 2 ^ 37) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
 
 /-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
 point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with

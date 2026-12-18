@@ -17,7 +17,7 @@ reaches (`Reachable`).
 `headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
 attempt included, with probability at most the product of the two attempts' bounds
 (`attempt_refused_le_sharp`, the second from the state the first leaves, of size at most
-`Q + 2^32`: `lazyCommit_cost`), at most `(Q + 2^41) / 2^200` for a distinguisher of at most `Q`
+`Q + 2^32`: `lazyCommit_callCost`), at most `(Q + 2^41) / 2^200` for a distinguisher of at most `Q`
 calls. `refuse_close` follows.
 -/
 
@@ -101,7 +101,7 @@ theorem plantLevels_callCost (height : Nat) :
 
 /-- **The commitment of one masks costs at most `2^32` entries** on an admitted layout: the hashes
 of a planted tree of at most `2^30` leaves and the calls of the out-of-domain point, twice. -/
-theorem lazyCommit_cost {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
@@ -509,7 +509,7 @@ theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
         · simp [runS, Refused]
       · intro w hw hp
         obtain ⟨⟨x, s'⟩, c'⟩ := w
-        have hsz := sized_of_mem_support_runS _ (lazyCommit_cost hv _ a) hreach.sized _ hw
+        have hsz := sized_of_mem_support_runS _ (lazyCommit_callCost hv _ a) hreach.sized _ hw
         have hx : x = none := hp
         subst hx
         have hs := attempt_refused_le_sharp hsz hv (pick choice.n choice.data) b

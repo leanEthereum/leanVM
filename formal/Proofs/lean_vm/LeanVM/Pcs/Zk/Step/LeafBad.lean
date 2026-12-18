@@ -31,40 +31,19 @@ open scoped ENNReal
 
 /-! ## The error terms -/
 
-/-- The freshness term is within a quarter of the room of `leafBadError`, beside the calls. -/
-theorem freshError_le_quarter (Q : Nat) : freshError Q ≤ ((Q : ℝ) + 2 ^ 80) / 2 ^ 191 := by
-  unfold freshError
-  have h : (20 : ℝ) / 2 ^ 128 = 20 * 2 ^ 63 / 2 ^ 191 := by norm_num
-  rw [h, ← add_div]
-  refine div_le_div_of_nonneg_right ?_ (by positivity)
-  linarith [show (2 : ℝ) ^ 40 + 20 * 2 ^ 63 ≤ 2 ^ 80 by norm_num]
-
-/-- The term of the proofs of work is within a quarter of the room of `leafBadError`. -/
-theorem grindError_le_quarter : grindError ≤ 2 ^ 80 / 2 ^ 191 := by
-  unfold grindError
-  norm_num
-
-/-- The term of the good challenges is within a quarter of the room of `leafBadError`. -/
-theorem goodError_le_quarter : goodError ≤ 2 ^ 80 / 2 ^ 191 := by
-  unfold goodError
-  norm_num
-
-/-- The leaves' term is within a quarter of the room of `leafBadError`. -/
-theorem leafError_le_quarter : leafError ≤ 2 ^ 80 / 2 ^ 191 := by
-  unfold leafError
-  norm_num
-
+set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
     goodError + leafError + freshError Q + grindError ≤ ((leafBadError Q : ℚ) : ℝ) := by
-  have e : ((leafBadError Q : ℚ) : ℝ) =
-      ((Q : ℝ) + 2 ^ 80) / 2 ^ 191 + 2 ^ 80 / 2 ^ 191 + 2 ^ 80 / 2 ^ 191 + 2 ^ 80 / 2 ^ 191 := by
-    simp only [leafBadError]
+  have e : ((leafBadError Q : ℚ) : ℝ) = 6 / 2 ^ 128 + ((Q : ℝ) + 2 ^ 38) / 2 ^ 191 +
+      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
+    simp only [leafBadError, foldInKError]
     push_cast
     ring
   rw [e]
-  linarith [freshError_le_quarter Q, grindError_le_quarter, goodError_le_quarter,
-    leafError_le_quarter]
+  unfold goodError leafError freshError grindError
+  linarith [show (51 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 + 1 / 2 ^ 200 +
+    2 ^ 36 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 38 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
 
 /-! ## The bound -/
 

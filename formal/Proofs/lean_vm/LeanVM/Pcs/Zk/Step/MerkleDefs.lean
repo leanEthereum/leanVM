@@ -65,14 +65,6 @@ def M1 (log : List LazyEvent) : Prop :=
 /-- **Bad event `M2`**: two leaves among those of all the planted trees have the same bytes. -/
 def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
 
-/-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
-at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
-def m1Error (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 190
-
-/-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
-their first `17` words with probability `2^-1088`. -/
-def m2Error : Rat := 1 / 2 ^ 200
-
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 def MerkleUntilBad : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
@@ -93,26 +85,6 @@ def M2Le : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
     Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ENNReal.ofReal m2Error
 
-/-- The errors of `M1` and `M2` are within the error of the Merkle-lazy step. -/
-theorem m1Error_add_m2Error_le (Q : Nat) : m1Error Q + m2Error ≤ lazyError Q := by
-  have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  have h1 : m2Error ≤ m1Error Q := by
-    unfold m1Error m2Error
-    rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul]
-    have e200 : (2 : Rat) ^ 200 = 2 ^ 190 * 2 ^ 10 := by rw [← pow_add]
-    have h82 : (1 : Rat) ≤ 2 ^ 82 := one_le_pow₀ (by norm_num)
-    have h8 : (1 : Rat) ≤ 2 ^ 10 := one_le_pow₀ (by norm_num)
-    rw [e200]
-    calc (2 : Rat) ^ 190 ≤ 2 ^ 190 * 2 ^ 10 := le_mul_of_one_le_right (by positivity) h8
-      _ ≤ ((Q : Rat) + 2 ^ 82) * (2 ^ 190 * 2 ^ 10) :=
-          le_mul_of_one_le_left (by positivity) (by linarith)
-  calc m1Error Q + m2Error ≤ m1Error Q + m1Error Q := by linarith
-    _ = lazyError Q := by
-        unfold m1Error lazyError
-        rw [show (2 : Rat) ^ 190 = 2 ^ 189 * 2 from pow_succ 2 189]
-        field_simp
-        ring
-
 /-- **The Merkle-lazy step from its parts.** -/
 theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
     RomCloseLazy := by
@@ -121,8 +93,10 @@ theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
       ENNReal.ofReal (lazyError Q) := by
     refine (prEvent_or_le _ _ _).trans ?_
     refine (add_le_add (hm1 distinguisher Q hD) (hm2 distinguisher)).trans ?_
-    rw [← ENNReal.ofReal_add (by unfold m1Error; positivity) (by unfold m2Error; positivity)]
-    exact ENNReal.ofReal_le_ofReal (by exact_mod_cast m1Error_add_m2Error_le Q)
+    rw [← ENNReal.ofReal_add
+      (by unfold m1Error leafBadError foldInKError; push_cast; positivity)
+      (by unfold m2Error; positivity)]
+    exact ENNReal.ofReal_le_ofReal (by unfold lazyError; push_cast; exact le_rfl)
   obtain ⟨h1, h2⟩ := huntil distinguisher
   exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
 
