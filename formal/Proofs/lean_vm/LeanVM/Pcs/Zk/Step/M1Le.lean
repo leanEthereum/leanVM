@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Step.M1Hits
 public import LeanVM.Pcs.Zk.Step.M1Leaf
+public import LeanVM.Pcs.Zk.Step.M1Plain
 
 /-!
 # The bad event `M1` is rare
@@ -9,15 +10,15 @@ public import LeanVM.Pcs.Zk.Step.M1Leaf
 `prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
 `m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most
 `ε Q` (`LeafBadLe ε`) and the world makes at most `N Q` queries of `H` (`HashedLe N`).
-`m1_le_proved`: `M1Le`, at `m1Error`, from the two hypotheses at `leafBadError` and any `N` within
-`hashedRoom`.
+`m1_le_proved`: `M1Le`, at `m1Error`, from the bound on the bad histories over `plainBase`
+(`LeafBadPlainLe`) at `leafBadError` and `HashedLe N` for any `N` within `hashedRoom`.
 
 The logged world is the strategy's run over `quietBase`, the masks its secret
 (`prEvent_m1_le_quiet`). There `M1` is a guess that hits a hidden leaf or a bad history
 (`m1On_hits`), and each kind of guess hits with probability at most `leafProb` a guess: those made
-before the masks are drawn (`leaf_le`), those of the steps (`Common.Interactive.secret_unpredictable`
-with `leaf_reaches_le`) and those of the end (`Common.Interactive.secret_unpredictable_end` with
-`leaf_follows_le`).
+before the masks are drawn (`leaf_le`), those of the steps
+(`Common.Interactive.secret_unpredictable` with `leaf_reaches_le`) and those of the end
+(`Common.Interactive.secret_unpredictable_end` with `leaf_follows_le`).
 -/
 
 @[expose] public section
@@ -342,14 +343,15 @@ theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
   rw [e]
   exact add_le_add le_rfl h
 
-/-- **`M1` is rare** (`M1Le`), if the history of the strategy's run over `quietBase` turns bad
-with probability at most `leafBadError Q` and the logged world makes at most `N Q` queries of `H`,
-within `hashedRoom Q`. -/
+/-- **`M1` is rare** (`M1Le`), if the history of the strategy's run over `plainBase` turns bad
+(`LeafBad`) with probability at most `leafBadError Q` and the logged world makes at most `N Q`
+queries of `H`, within `hashedRoom Q`. -/
 theorem m1_le_proved {N : Nat → Nat}
-    (hbad : LeafBadLe fun Q ↦ ENNReal.ofReal (leafBadError Q)) (hN : HashedLe N)
+    (hbad : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q)) (hN : HashedLe N)
     (hroom : ∀ Q, N Q ≤ hashedRoom Q) : M1Le :=
   fun distinguisher Q hD ↦
-    (prEvent_m1_le hbad hN distinguisher Q hD).trans (m1Bound_le_m1Error Q (N Q) (hroom Q))
+    (prEvent_m1_le (leafBadLe_of_plain hbad) hN distinguisher Q hD).trans
+      (m1Bound_le_m1Error Q (N Q) (hroom Q))
 
 end LeanPcs.Zk
 

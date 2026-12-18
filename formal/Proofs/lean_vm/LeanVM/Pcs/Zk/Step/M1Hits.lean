@@ -70,7 +70,8 @@ open scoped ENNReal
 theorem hashedOf_append (a b : List LazyEvent) : hashedOf (a ++ b) = hashedOf a ++ hashedOf b :=
   List.filterMap_append
 
-theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} : g ∈ hashedOf w ↔ LazyEvent.hashed g ∈ w := by
+theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} :
+    g ∈ hashedOf w ↔ LazyEvent.hashed g ∈ w := by
   induction w with
   | nil => simp [hashedOf]
   | cons e t ih =>
