@@ -68,9 +68,56 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
     Coupled [] (Prover.Zk.proveH lazyOps.hash lazyOps.perm cm p proverFuel)
       (lazyProve lazyOps (realPick n data) r lc p (multilinearEval (data.toList.map ofK) p.toList))
       (fun c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 (some cm) (some lc))
-      fun proof res c _ ↦ proof = res.1 ∧ True := by
+      fun proof res c s ↦ proof = res.1 ∧ CacheRel [] c s := by
   -- TODO(ZK, WP-M1)
   sorry
+
+/-- **The real game beside the Merkle-lazy game**: from related caches, the same bit; or the log
+turns bad. -/
+theorem Coupled.game (distinguisher : ZeroKnowledgeDistinguisher) :
+    Coupled [] (realWorldWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher)
+      (lazyWorldWith lazyOps false realPick distinguisher) (CacheRel [])
+      fun b r _ _ ↦ b = r := by
+  unfold realWorldWith lazyWorldWith
+  refine Coupled.bind' (Coupled.ofZ (isZ_lift distinguisher) []) fun choice choice' ↦ ?_
+  refine Coupled.of_pre (P := choice = choice') (fun c s h ↦ h.1) ?_
+  rintro rfl
+  by_cases hv : ZkValid choice.n choice.logInvRate
+  · simp only [hv, ↓reduceIte, Bool.false_eq_true]
+    refine Coupled.bind' (Coupled.coins _ _ _) fun masks masks' ↦ ?_
+    refine Coupled.of_pre (P := masks = masks') (fun c s h ↦ h.1) ?_
+    rintro rfl
+    refine Coupled.bind' (mid := fun a b c s ↦ CacheRel [] c s ∧ CommitRel choice.data c s.2 a b)
+      ((Coupled.zkCommit choice.data masks).mono (fun c s h ↦ h.2.2.2) fun _ _ _ _ h ↦ h)
+      fun made made' ↦ ?_
+    rcases made with _ | cm <;> rcases made' with _ | lc
+    · exact Coupled.pure_pure fun c s h ↦ rfl
+    · exact Coupled.of_pre (P := False) (fun c s h ↦ h.2) fun h ↦ h.elim
+    · exact Coupled.of_pre (P := False) (fun c s h ↦ h.2) fun h ↦ h.elim
+    · have hmono : ∀ (c c' : RomCache) (l l' : List LazyEvent), c ≤ c' → l <+: l' →
+          CommitRel choice.data c l (some cm) (some lc) →
+            CommitRel choice.data c' l' (some cm) (some lc) :=
+        fun _ _ _ _ hc hl h ↦ h.mono hc hl
+      refine Coupled.of_pre (P := cm.commitment = lc.commitment) (fun c s h ↦ h.2.2.1) fun hcm ↦ ?_
+      dsimp only
+      rw [hcm]
+      refine Coupled.bind' (mid := fun pd pd' c s ↦ pd = pd' ∧ CacheRel [] c s ∧
+          CommitRel choice.data c s.2 (some cm) (some lc))
+        (((Coupled.ofZ (isZ_lift _) []).frame (isZ_lift _)
+          (I := fun c l ↦ CommitRel choice.data c l (some cm) (some lc)) hmono).mono
+            (fun c s h ↦ h) fun _ _ _ _ h ↦ ⟨h.1.1, h.1.2, h.2⟩) fun pd pd' ↦ ?_
+      refine Coupled.of_pre (P := pd = pd') (fun c s h ↦ h.1) ?_
+      rintro rfl
+      obtain ⟨p, decide⟩ := pd
+      refine Coupled.bind' (mid := fun proof res c s ↦ proof = res.1 ∧ CacheRel [] c s)
+        ((Coupled.zkProve hv choice.data cm lc p).mono (fun c s h ↦ h.2) fun _ _ _ _ h ↦ h)
+        fun proof res ↦ ?_
+      refine Coupled.of_pre (P := proof = res.1) (fun c s h ↦ h.1) ?_
+      rintro rfl
+      obtain ⟨proof, view⟩ := res
+      exact (Coupled.ofZ (isZ_lift _) []).mono (fun c s h ↦ h.2) fun a b _ _ h ↦ h.1
+  · simp only [hv, ↓reduceIte]
+    exact Coupled.pure_pure fun _ _ _ ↦ rfl
 
 end LeanPcs.Zk
 
