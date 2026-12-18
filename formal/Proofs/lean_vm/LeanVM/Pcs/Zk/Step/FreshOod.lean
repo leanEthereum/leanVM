@@ -17,7 +17,7 @@ the root and the coordinate's index in one Keccak-padded block absorbed from the
   calls of `π` at them leave every input an edge whose answer has its coordinate outside `K`
   (`Settled`), except with probability `2^-128 + 2^-512` for each input.
 * `runS_settled`: from such a state, the calls are answered again by the same states.
-* `prEvent_ood_inK_le`: so the point computed twice has, the second time, a coordinate in `K`
+* `prEvent_ood_twice_le`: so the point computed twice has, the second time, a coordinate in `K`
   with at most that probability.
 -/
 
@@ -394,26 +394,26 @@ theorem runS_settled {ι : Type} (u : ι → KeccakState) :
       rcases List.mem_cons.mp hz with rfl | hz
       exacts [hk, hys z hz]
 
-/-- **The point computed twice from new inputs has, the second time, a coordinate in `K`** with
-probability at most `coordError` for each coordinate. -/
-theorem prEvent_ood_inK_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) (bs : List ι)
-    (s : RomSim) (c : RomCache) (hnd : (bs.map fun b ↦ SState.toRpm (u b)).Nodup)
+/-- **The point computed twice from new inputs, then a continuation.** An event that the
+continuation never meets when no coordinate of the second point is in `K` has probability at most
+`coordError` for each coordinate. -/
+theorem prEvent_ood_twice_le {ι α : Type} (u : ι → KeccakState) (cap : Common.KCap)
+    (bs : List ι) (s : RomSim) (c : RomCache)
+    (hnd : (bs.map fun b ↦ SState.toRpm (u b)).Nodup)
     (hcap : ∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap)
-    (hready : Ready s c (bs.map fun b ↦ SState.toRpm (u b))) :
-    Pr{let w ← runS ((bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) >>= fun _ ↦
-        bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[∃ y ∈ w.1.1, inK y = true] ≤
+    (hready : Ready s c (bs.map fun b ↦ SState.toRpm (u b)))
+    (K : List E → List E → OracleComp LSpec α) (q : α → Prop)
+    (hK : ∀ (p1 p2 : List E) (s' : RomSim) (c' : RomCache), (∀ y ∈ p2, inK y = false) →
+      Pr{let w ← runS (K p1 p2) s' c'}[q w.1.1] = 0) :
+    Pr{let w ← runS ((bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) >>= fun p1 ↦
+        (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) >>= fun p2 ↦ K p1 p2) s c}[q w.1.1] ≤
       bs.length * coordError := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_of_forall_eq_zero _ _
     (fun w ↦ ¬ Settled w.1.2 (bs.map fun b ↦ SState.toRpm (u b))) _ fun w hw ↦ ?_).trans ?_
   · obtain ⟨ys, hrun, hys⟩ := runS_settled u bs w.1.2 w.2 (not_not.mp hw)
-    rw [hrun]
-    refine prEvent_eq_zero_of_forall_mem_support _ _ fun a ha ↦ ?_
-    simp only [support_pure, Set.mem_singleton_iff] at ha
-    subst ha
-    rintro ⟨y, hy, hk⟩
-    rw [hys y hy] at hk
-    cases hk
+    rw [runS_bind, hrun, pure_bind]
+    exact hK _ _ _ _ hys
   · have := prEvent_not_settled_le u cap bs [] s c hnd hcap hready
       fun _ h ↦ absurd h List.not_mem_nil
     simpa only [List.nil_append] using this

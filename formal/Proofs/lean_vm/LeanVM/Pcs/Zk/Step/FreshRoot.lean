@@ -232,11 +232,12 @@ theorem runS_mapM_liftCoins {α ι : Type} (coins : Rpm.Coins α) (s : RomSim) (
 the simulator untouched. -/
 theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
     runS (plantLevels lazyOps height) s c =
-      ((List.range (2 ^ height)).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
-        (fun t ↦ ((t.1.toArray, s), t.2)) <$> levelsRun height leaves.toArray c := by
+      (fun t ↦ ((t.1.toArray, s), t.2)) <$>
+        (((List.range (2 ^ height)).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
+          levelsRun height leaves.toArray c) := by
   rw [plantLevels, Array.mapM_eq_mapM_toList, Array.toList_range, runS_bind, runS_map,
     runS_mapM_liftCoins]
-  simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH, bind_pure_comp]
+  simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH, bind_pure_comp, map_bind]
 
 /-- As many draws as asked. -/
 theorem length_of_mem_support_mapM {α ι : Type} (μ : ProbComp α) :
