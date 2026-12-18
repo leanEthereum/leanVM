@@ -23,7 +23,7 @@ abbrev laneLo (j : Fin 4) : Fin 8 := ⟨2 * j, by omega⟩
 abbrev laneHi (j : Fin 4) : Fin 8 := ⟨2 * j + 1, by omega⟩
 
 /-- Lane `i` of block `j` is lane `128 / c * j + i` of the whole. -/
-theorem lane_lane {c : Nat} (hc : c ∣ 128) (v : BitVec 512) (j i : Nat) (hi : i < 128 / c) :
+theorem lane_lane {w c : Nat} (hc : c ∣ 128) (v : BitVec w) (j i : Nat) (hi : i < 128 / c) :
     (v.lane 128 j).lane c i = v.lane c (128 / c * j + i) := by
   have hc0 : 0 < c := Nat.pos_of_dvd_of_pos hc (by decide)
   have hm : c * (128 / c * j + i) = 128 * j + c * i := by
@@ -37,60 +37,65 @@ theorem lane_lane {c : Nat} (hc : c ∣ 128) (v : BitVec 512) (j i : Nat) (hi : 
   simp [show c * i + k < 128 by omega, Nat.add_assoc]
 
 /-- Block `j` of a vector built lane by lane, for lanes that tile a block. -/
-theorem lane_ofLanes {c : Nat} (hc : c ∣ 128) (f : Nat → BitVec c) (j : Nat) (hj : j < 4) :
-    (BitVec.ofLanes 512 c f).lane 128 j = BitVec.ofLanes 128 c fun i ↦ f (128 / c * j + i) := by
+theorem lane_ofLanes {w c : Nat} (hc : c ∣ 128) (f : Nat → BitVec c) (j : Nat) (hj : j < w / 128)
+    (hw : w % 128 = 0 := by decide) :
+    (BitVec.ofLanes w c f).lane 128 j = BitVec.ofLanes 128 c fun i ↦ f (128 / c * j + i) := by
   have hc0 : 0 < c := Nat.pos_of_dvd_of_pos hc (by decide)
-  have h512 : 512 % c = 0 := Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hc (by decide))
+  have h512 : w % c = 0 := Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hc (Nat.dvd_of_mod_eq_zero hw))
   have h128 : 128 % c = 0 := Nat.mod_eq_zero_of_dvd hc
   have hm : 128 * j = c * (128 / c * j) := by rw [← Nat.mul_assoc, Nat.mul_div_cancel' hc]
   ext i hi
   rw [getElem_lane _ _ _ _ hi, getLsbD_ofLanes f _ hc0 h512, getElem_ofLanes _ _ hi hc0 h128, hm,
     Nat.mul_add_div hc0, Nat.mul_add_mod]
-  simp [show c * (128 / c * j) + i < 512 by omega, BitVec.getLsbD_eq_getElem (Nat.mod_lt _ hc0)]
+  simp [show c * (128 / c * j) + i < w by omega, BitVec.getLsbD_eq_getElem (Nat.mod_lt _ hc0)]
 
 /-- XOR acts block by block. -/
-theorem block_xor (a b : BitVec 512) (j : Nat) : (a ^^^ b).lane 128 j = a.lane 128 j ^^^ b.lane 128 j :=
+theorem block_xor {w : Nat} (a b : BitVec w) (j : Nat) : (a ^^^ b).lane 128 j = a.lane 128 j ^^^ b.lane 128 j :=
   BitVec.extractLsb'_xor
 
 /-- `VPCLMULQDQ` acts block by block. -/
-theorem block_clmulLanes (a b : BitVec 512) (imm : BitVec 8) (j : Nat) (hj : j < 4) :
+theorem block_clmulLanes {w : Nat} (a b : BitVec w) (imm : BitVec 8) (j : Nat) (hj : j < w / 128)
+    (hw : w % 128 = 0 := by decide) :
     (BitVec.clmulLanes a b imm).lane 128 j = BitVec.clmulLanes (a.lane 128 j) (b.lane 128 j) imm := by
   simp only [BitVec.clmulLanes]
-  rw [lane_ofLanes (by decide) _ _ hj]
+  rw [lane_ofLanes (by decide) _ _ hj hw]
   refine ofLanes_congr (by decide) rfl fun i hi ↦ ?_
   obtain rfl : i = 0 := by omega
   simp [BitVec.lane]
 
 /-- `VPUNPCKLQDQ` and `VPUNPCKHQDQ` act block by block. -/
-theorem block_unpackQwords (a b : BitVec 512) (hi : Bool) (j : Nat) (hj : j < 4) :
+theorem block_unpackQwords {w : Nat} (a b : BitVec w) (hi : Bool) (j : Nat) (hj : j < w / 128)
+    (hw : w % 128 = 0 := by decide) :
     (BitVec.unpackQwords a b hi).lane 128 j = BitVec.unpackQwords (a.lane 128 j) (b.lane 128 j) hi := by
   simp only [BitVec.unpackQwords]
-  rw [lane_ofLanes (by decide) _ _ hj]
+  rw [lane_ofLanes (by decide) _ _ hj hw]
   refine ofLanes_congr (by decide) rfl fun i hi' ↦ ?_
   have h2 : (128 / 64 * j + i) % 2 = i % 2 := by omega
   cases hi <;> rcases (by omega : i = 0 ∨ i = 1) with rfl | rfl <;>
     simp [h2, lane_lane (show 64 ∣ 128 by decide)]
 
 /-- A map of each quadword acts block by block. -/
-theorem block_mapLanes (f : BitVec 64 → BitVec 64) (a : BitVec 512) (j : Nat) (hj : j < 4) :
+theorem block_mapLanes {w : Nat} (f : BitVec 64 → BitVec 64) (a : BitVec w) (j : Nat) (hj : j < w / 128)
+    (hw : w % 128 = 0 := by decide) :
     (a.mapLanes 64 f).lane 128 j = (a.lane 128 j).mapLanes 64 f := by
   simp only [BitVec.mapLanes]
-  rw [lane_ofLanes (by decide) _ _ hj]
+  rw [lane_ofLanes (by decide) _ _ hj hw]
   exact ofLanes_congr (by decide) rfl fun i hi ↦ by rw [lane_lane (by decide) _ _ _ hi]
 
 /-- `VPADDQ` acts block by block. -/
-theorem block_addLanes (a b : BitVec 512) (j : Nat) (hj : j < 4) :
-    (BitVec.ofLanes 512 64 fun i ↦ a.lane 64 i + b.lane 64 i).lane 128 j =
+theorem block_addLanes {w : Nat} (a b : BitVec w) (j : Nat) (hj : j < w / 128) (hw : w % 128 = 0 := by decide) :
+    (BitVec.ofLanes w 64 fun i ↦ a.lane 64 i + b.lane 64 i).lane 128 j =
       BitVec.ofLanes 128 64 fun i ↦ (a.lane 128 j).lane 64 i + (b.lane 128 j).lane 64 i := by
-  rw [lane_ofLanes (by decide) _ _ hj]
+  rw [lane_ofLanes (by decide) _ _ hj hw]
   exact ofLanes_congr (by decide) rfl fun i hi ↦ by
     rw [lane_lane (by decide) _ _ _ hi, lane_lane (by decide) _ _ _ hi]
 
 /-- `VPSHUFB` acts block by block. -/
-theorem block_shuffleBytes (a m : BitVec 512) (j : Nat) (hj : j < 4) :
+theorem block_shuffleBytes {w : Nat} (a m : BitVec w) (j : Nat) (hj : j < w / 128)
+    (hw : w % 128 = 0 := by decide) :
     (a.shuffleBytes m).lane 128 j = (a.lane 128 j).shuffleBytes (m.lane 128 j) := by
   simp only [BitVec.shuffleBytes]
-  rw [lane_ofLanes (by decide) _ _ hj]
+  rw [lane_ofLanes (by decide) _ _ hj hw]
   refine ofLanes_congr (by decide) rfl fun i hi ↦ ?_
   have hq : (128 / 8 * j + i) / 16 = j := by omega
   simp only [hq, lane_lane (show 8 ∣ 128 by decide) _ _ _ hi, show i / 16 = 0 by omega]
@@ -174,7 +179,7 @@ theorem blockSum_def (v : BitVec 512) :
     blockSum v = v.lane 128 3 ^^^ v.lane 128 2 ^^^ v.lane 128 1 ^^^ v.lane 128 0 := rfl
 
 /-- A block is its two quadwords. -/
-theorem block_eq_q2 (v : BitVec 512) (j : Nat) :
+theorem block_eq_q2 {w : Nat} (v : BitVec w) (j : Nat) :
     v.lane 128 j = q2 (v.lane 64 (2 * j + 1)) (v.lane 64 (2 * j)) := by
   rw [show 2 * j + 1 = 128 / 64 * j + 1 by omega, show 2 * j = 128 / 64 * j + 0 by omega,
     ← lane_lane (by decide) v j 1 (by decide), ← lane_lane (by decide) v j 0 (by decide)]

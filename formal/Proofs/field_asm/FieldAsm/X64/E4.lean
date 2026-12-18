@@ -25,7 +25,7 @@ theorem block_blocks4 (f : Fin 4 → BitVec 128) (j : Fin 4) : (blocks4 f).lane 
     first | exact BitVec.extractLsb'_append_eq_right | simp
 
 /-- The low quadword of block `j`. -/
-theorem low_block (v : BitVec 512) (j : Nat) : low (v.lane 128 j) = v.extractLsb' (128 * j) 64 := by
+theorem low_block {w : Nat} (v : BitVec w) (j : Nat) : low (v.lane 128 j) = v.extractLsb' (128 * j) 64 := by
   ext i hi
   simp [low, BitVec.lane, show i < 128 by omega]
 

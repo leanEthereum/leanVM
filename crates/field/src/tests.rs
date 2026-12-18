@@ -163,3 +163,15 @@ fn zero_and_the_generator() {
 fn dot_base_rejects_unequal_lengths() {
     x8::dot_base(&[[0; 24]; 2], &[[0; 8]; 1]);
 }
+
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "pclmulqdq",
+    target_feature = "vpclmulqdq"
+))]
+#[test]
+#[should_panic(expected = "assertion `left == right` failed")]
+fn dot_base_ymm_rejects_unequal_lengths() {
+    x4::dot_base(&[[0; 24]; 2], &[[0; 8]; 1]);
+}

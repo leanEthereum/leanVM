@@ -17,7 +17,7 @@ Everything else, leaves first (the shared crates):
 
 | crate | role |
 | ----- | ---- |
-| `field` | the prover's fields `K` and `E`: on x86-64 with AVX and PCLMULQDQ and on AArch64 with AES, products, reductions and the `K` inverse by assembly that `formal/Proofs/field_asm` proves, eight at once with AVX-512F, AVX-512BW and VPCLMULQDQ |
+| `field` | the prover's fields `K` and `E`: on x86-64 with AVX and PCLMULQDQ and on AArch64 with AES, products, reductions and the `K` inverse by assembly that `formal/Proofs/field_asm` proves, eight at once with AVX-512F, AVX-512BW and VPCLMULQDQ, four with AVX2 and VPCLMULQDQ |
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, a proof's `Stats` |
@@ -52,7 +52,7 @@ Rules:
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
-- **A fragment of `crates/field/asm`, or the operands, clobbers, spill table or inverse tables of `crates/field/src/x86_64.rs`'s, `x8.rs`'s or `aarch64.rs`'s `asm!`**: `formal/Bridge/FieldAsm/Statement/X64.lean`'s or `Arm.lean`'s contract and its proof in `formal/Proofs/field_asm`. CI's `lean-sig-asm-formalization` fails until then: the proof checks the fragments, `formal/tools/field-operand-scan.py` the `asm!` against the contract.
+- **A fragment of `crates/field/asm`, or the operands, clobbers, spill table or inverse tables of `crates/field/src/x86_64.rs`'s, `x8.rs`'s, `x4.rs`'s or `aarch64.rs`'s `asm!`**: `formal/Bridge/FieldAsm/Statement/X64.lean`'s or `Arm.lean`'s contract and its proof in `formal/Proofs/field_asm`. CI's `lean-sig-asm-formalization` fails until then: the proof checks the fragments, `formal/tools/field-operand-scan.py` the `asm!` against the contract.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.

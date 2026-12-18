@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Check that each `asm!` of `crates/field/src/x86_64.rs`, `x8.rs` and `aarch64.rs` binds the registers its fragment's
-Lean contract names.
+"""Check that each `asm!` of `crates/field/src/x86_64.rs`, `x8.rs`, `x4.rs` and `aarch64.rs` binds the registers its
+fragment's Lean contract names.
 
   python3 -I tools/field-operand-scan.py REPO_DIR
 
 The scan reads the files in a narrow form and fails on anything outside it, rather than parse Rust or Lean.
 
-In `x86_64.rs` and `x8.rs`, line comments stripped: no block comment, string escape, raw string, character literal or `mod`;
-every string literal holds only letters, digits, `_`, `.` and `/`; `asm` is named only by `use core::arch::asm;`
-and by `asm!(...)` calls; no `include!`, `global_asm!` or `naked_asm!`; every `cfg` is a `#[cfg(...)]` on a
-`macro_rules!` named `*_fragment`, written with braces before the first `asm!`, that expands to exactly one
+In `x86_64.rs`, `x8.rs` and `x4.rs`, line comments stripped: no block comment, string escape, raw string, character
+literal or `mod`; every string literal holds only letters, digits, `_`, `.` and `/`; `asm` is named only by
+`use core::arch::asm;` and by `asm!(...)` calls; no `include!`, `global_asm!` or `naked_asm!`; every `cfg` is a
+`#[cfg(...)]` on a `macro_rules!` named `*_fragment`, written with braces before the first `asm!`, that expands to exactly one
 `include_str!` of a fragment; every `use` is `USES`, with no glob and no `as`, and the intrinsic the spill table is
 built with is one of them, so no item of the crate stands in for it. In `x86_64.rs`, `pair` and `spill` are `PAIR` and `SPILL_FN`, `SPILL` is read only by
 `spill`, and `spill` is named only by its definition and `spill()` operands. In `x8.rs`, no `SPILL`; `spill` is named
-only by `USE_SPILL` and by `spill8`, which is `SPILL8_FN` and named only by its definition and `spill8()` operands.
+only by `USE_SPILL` and by `spill8`, which is `SPILL8_FN` and named only by its definition and `spill8()` operands;
+`x4.rs` alike with `spill4` and `SPILL4_FN` (`WIDE`).
 `aarch64.rs` follows the same form with `USES_ARM`, `vdupq_n_u64` for the intrinsic, `v` registers, `OPTIONS_ARM` and
 fragments of `asm/aarch64`; it holds no spill table, and `pair`, `single`, `splat` and `modulus` are `PAIR_ARM`,
 `SINGLE`, `SPLAT` and `MODULUS_FN`, `modulus`
@@ -34,11 +35,12 @@ function's head, from `fn` to the `asm!`, the expression each register takes and
 
 In the Lean files, comments stripped (they nest): every column-0 line matches `statement_lines` or `code_lines`,
 so no notation, helper or continuation hides a name; no name is declared twice; every write list is one literal
-`[.mmN, ...]`; every name `Theorems` cites is found; a contract names registers only as `xmm s .mmN` or `zmm s .mmN`
-in its hypotheses and `xmm s' .mmN` or `zmm s' .mmN` in its postcondition, which ends with `Keeps writes s s'`; no word of `LEAN_WORDS`
+`[.mmN, ...]`; every name `Theorems` cites is found; a contract names registers only as `xmm s .mmN`, `ymm s .mmN` or
+`zmm s .mmN` in its hypotheses and alike with `s'` in its postcondition, which ends with `Keeps writes s s'`; no word of `LEAN_WORDS`
 (a notation, a `let`, an option) rebinds a name; the helpers are exactly `HELPERS`; a contract is
 `∀ [Host] (..) (s : MachineData), hypotheses → Runs code s fun s' ↦ .. ∧ Keeps writes s s'`, its binders of type
-`E`, `K`, `Fin 4 → E`, `Fin 8 → E`, `Fin 4 → K`, `Fin 8 → K`, `BitVec 128`, `BitVec 512` or `Fin 4 → BitVec 128`, with
+`E`, `K`, `Fin 4 → E`, `Fin 8 → E`, `Fin 4 → K`, `Fin 8 → K`, `BitVec 128`, `BitVec 256`, `BitVec 512` or
+`Fin 4 → BitVec 128`, with
 none of
 `CONTRACT_WORDS`; every line of `Code/X64.lean` matches `CODE_LINES`. `Statement/Arm.lean` and `Code/Arm.lean` follow
 the same form with `ARM_HELPERS`, `vreg s .VN` and `List VReg`, and `Statement/Common.lean` holds only
@@ -60,6 +62,9 @@ For each `asm!` and each fragment it inlines, `Bridge/FieldAsm/Code/X64.lean` na
   `POWERS.as_ptr()` that the contract does not read the tables from, or the reverse;
 * a fragment with no contract or two, or a contract whose fragment no `asm!` inlines;
 * a spill table `SPILL` that differs from the contract's `spill`.
+
+It compares registers, not which Rust expression takes which one: two values swapped between registers the contract
+names pass it, and the batched kernels' property tests in `primitives` catch them.
 """
 
 import itertools
@@ -69,6 +74,7 @@ import sys
 
 RUST = "crates/field/src/x86_64.rs"
 RUST8 = "crates/field/src/x8.rs"
+RUST4 = "crates/field/src/x4.rs"
 RUST_ARM = "crates/field/src/aarch64.rs"
 CODE = "formal/Bridge/FieldAsm/Code/X64.lean"
 STATEMENT = "formal/Bridge/FieldAsm/Statement/X64.lean"
@@ -81,11 +87,13 @@ FRAGMENT = re.compile(r'include_str!\("\.\./asm/x86_64/(\w+)\.s"\)')
 PAIR = r"fn pair\(lo: u64, hi: u64\) -> __m128i \{\s*unsafe \{ _mm_set_epi64x\(hi as i64, lo as i64\) \}\s*\}"
 SPILL_FN = r"fn spill\(\) -> __m128i \{\s*pair\(SPILL as u64, \(SPILL >> 64\) as u64\)\s*\}"
 SPILL8_FN = r"fn spill8\(\) -> __m512i \{\s*unsafe \{ _mm512_broadcast_i32x4\(spill\(\)\) \}\s*\}"
+SPILL4_FN = r"fn spill4\(\) -> __m256i \{\s*unsafe \{ _mm256_broadcastsi128_si256\(spill\(\)\) \}\s*\}"
 USE_SPILL = "use crate::x86_64::spill;"
+# The vector files, `x8.rs` and `x4.rs`: each one's spill table function, its form and the intrinsic it builds it with.
+WIDE = {"x8": ("spill8", SPILL8_FN, "_mm512_broadcast_i32x4"), "x4": ("spill4", SPILL4_FN, "_mm256_broadcastsi128_si256")}
 # The form of every `use`, and the intrinsic each file must import by name from `core::arch::x86_64`.
 USES = r"use (core::arch::asm|core::arch::x86_64::\{\w+(, \w+)*\}|crate(::\w+)*(::\{\w+(, \w+)*\})?);"
-INTRINSIC = {False: "_mm_set_epi64x", True: "_mm512_broadcast_i32x4"}
-OPERAND = re.compile(r'(in|inout|out)\("([xz]mm)(\d+)"\)\s+(\S.*)', re.S)
+OPERAND = re.compile(r'(in|inout|out)\("([xyz]mm)(\d+)"\)\s+(\S.*)', re.S)
 # A fragment that reads the inverse's tables: its options, its general registers and what they bind.
 OPTIONS_TABLE = "options(att_syntax, pure, readonly, nostack)"
 GPR = re.compile(r'(in|out)\("(r[a-z0-9]+)"\)\s+(\S.*)', re.S)
@@ -94,15 +102,14 @@ TABLE = "POWERS.as_ptr()"
 # function from `fn` to the `asm!`, its types and its length check by paths no item of the crate can shadow, the
 # expression each general register takes, and the contract, which the scan holds verbatim, whitespace collapsed.
 MEMORY_GPR = re.compile(r'inout\("(r[a-z0-9]+)"\)\s+(\S.*?)\s+=>\s+_', re.S)
-MEMORY = {
-    "dot_base_avx512": (
-        r"fn dot_base\(w: &\[\[::core::primitive::u64; 24\]\], k: &\[\[::core::primitive::u64; 8\]\]\) -> Unreduced \{"
-        r"\s*::core::assert_eq!\(w\.len\(\), k\.len\(\)\);"
-        r"\s*let \(c0, c1, c2\): \(__m128i, __m128i, __m128i\);\s*unsafe \{\s*",
-        {"rdi": "w.as_ptr()", "rsi": "k.as_ptr()", "rdx": "w.len()"},
-        "DotBase",
-    ),
-}
+DOT_BASE = (
+    r"fn dot_base\(w: &\[\[::core::primitive::u64; 24\]\], k: &\[\[::core::primitive::u64; 8\]\]\) -> Unreduced \{"
+    r"\s*::core::assert_eq!\(w\.len\(\), k\.len\(\)\);"
+    r"\s*let \(c0, c1, c2\): \(__m128i, __m128i, __m128i\);\s*unsafe \{\s*",
+    {"rdi": "w.as_ptr()", "rsi": "k.as_ptr()", "rdx": "w.len()"},
+    "DotBase",
+)
+MEMORY = {"dot_base_avx512": DOT_BASE, "dot_base_avx2": DOT_BASE}
 PINNED = {
     "DotBase": "def DotBase (code : Program) (gprs : List Reg64) (writes : List RegMm) : Prop := ∀ [Host] (n : Nat)"
     " (w : Nat → Fin 8 → E) (k : Nat → Fin 8 → K) (s : MachineData), (s.regs.get64 .rdx).toNat = n → (∀ b < n,"
@@ -115,7 +122,7 @@ PINNED = {
 LIB = "crates/field/src/lib.rs"
 POWERS_DECL = r"^static POWERS: \[\[u64; 256\]; 3\] = "
 # The value an operand binds to a spill table, and the width it binds it at.
-SPILLS = {"spill()": "xmm", "spill8()": "zmm"}
+SPILLS = {"spill()": "xmm", "spill4()": "ymm", "spill8()": "zmm"}
 # The same for AArch64, whose fragments read the modulus `0x1B` in both doublewords instead of a spill table.
 OPTIONS_ARM = "options(pure, nomem, nostack, preserves_flags)"
 FRAGMENT_ARM = re.compile(r'include_str!\("\.\./asm/aarch64/(\w+)\.s"\)')
@@ -176,9 +183,9 @@ def arguments(body: str) -> list[str]:
     return [i for i in items + [cur.strip()] if i]
 
 
-def rust_form(raw: str, text: str, wide: bool, arm: bool = False) -> list[str]:
-    """The breaks of the narrow form: `raw` the file, `text` without its line comments, `wide` for `x8.rs`, `arm` for
-    `aarch64.rs`."""
+def rust_form(raw: str, text: str, wide: str | None, arm: bool = False) -> list[str]:
+    """The breaks of the narrow form: `raw` the file, `text` without its line comments, `wide` the key of `WIDE` for
+    `x8.rs` and `x4.rs`, `arm` for `aarch64.rs`."""
     hits = []
     if "/*" in text:
         hits.append("a block comment, which nests in Rust")
@@ -211,8 +218,8 @@ def rust_form(raw: str, text: str, wide: bool, arm: bool = False) -> list[str]:
         hits += [f"a `use` outside `{USES_ARM}`: `{u}`" for u in uses if not re.fullmatch(USES_ARM, u)]
         if not any(re.fullmatch(r"use core::arch::aarch64::\{.*\bvdupq_n_u64\b.*\};", u) for u in uses):
             hits.append("`vdupq_n_u64` not imported by name from `core::arch::aarch64`")
-        if re.search(r"\b(SPILL|spill|spill8)\b", text):
-            hits.append("a spill table, which only `x86_64.rs` and `x8.rs` hold")
+        if re.search(r"\b(SPILL|spill|spill4|spill8)\b", text):
+            hits.append("a spill table, which only `x86_64.rs`, `x8.rs` and `x4.rs` hold")
         for name, body in (("pair", PAIR_ARM), ("single", SINGLE), ("splat", SPLAT), ("modulus", MODULUS_FN)):
             if len(re.findall(rf"\bfn {name}\b", text)) != 1 or not re.search(body, text):
                 hits.append(f"`fn {name}` not exactly once, as `{body}`")
@@ -223,17 +230,22 @@ def rust_form(raw: str, text: str, wide: bool, arm: bool = False) -> list[str]:
     hits += [f"a `use` outside `{USES}`: `{u}`" for u in uses if not re.fullmatch(USES, u)]
     if wide and re.search(r"\bPOWERS\b", text):
         hits.append("a `POWERS`, which only `x86_64.rs` and `aarch64.rs` read")
-    if not any(re.fullmatch(r"use core::arch::x86_64::\{.*\b" + INTRINSIC[wide] + r"\b.*\};", u) for u in uses):
-        hits.append(f"`{INTRINSIC[wide]}` not imported by name from `core::arch::x86_64`")
+    intrinsic = WIDE[wide][2] if wide else "_mm_set_epi64x"
+    if not any(re.fullmatch(r"use core::arch::x86_64::\{.*\b" + intrinsic + r"\b.*\};", u) for u in uses):
+        hits.append(f"`{intrinsic}` not imported by name from `core::arch::x86_64`")
     if wide:
+        name, body, _ = WIDE[wide]
         if re.search(r"\bSPILL\b", text):
             hits.append("a `SPILL`, which only `x86_64.rs` holds")
-        if len(re.findall(r"\bfn spill8\b", text)) != 1 or not re.search(SPILL8_FN, text):
-            hits.append(f"`fn spill8` not exactly once, as `{SPILL8_FN}`")
+        for other in WIDE:
+            if other != wide and re.search(rf"\b{WIDE[other][0]}\b", text):
+                hits.append(f"a `{WIDE[other][0]}`, which only `{other}.rs` holds")
+        if len(re.findall(rf"\bfn {name}\b", text)) != 1 or not re.search(body, text):
+            hits.append(f"`fn {name}` not exactly once, as `{body}`")
         if len(re.findall(r"^" + re.escape(USE_SPILL) + "$", text, re.M)) != 1 or len(re.findall(r"\bspill\b", text)) != 2:
-            hits.append(f"`spill` named other than by `{USE_SPILL}` and `spill8`")
-        if len(re.findall(r"\bspill8\b", text)) != len(re.findall(r"\bspill8\(\),", text)) + 1:
-            hits.append("`spill8` named other than by its definition and `spill8()` operands")
+            hits.append(f"`spill` named other than by `{USE_SPILL}` and `{name}`")
+        if len(re.findall(rf"\b{name}\b", text)) != len(re.findall(rf"\b{name}\(\),", text)) + 1:
+            hits.append(f"`{name}` named other than by its definition and `{name}()` operands")
         return hits
     if len(re.findall(r"\bSPILL\s*:", text)) != 1 or len(re.findall(r"\bSPILL\b", text)) != 3:
         hits.append("not exactly one `SPILL`, read only by `spill`")
@@ -242,8 +254,9 @@ def rust_form(raw: str, text: str, wide: bool, arm: bool = False) -> list[str]:
             hits.append(f"`fn {name}` not exactly once, as `{body}`")
     if len(re.findall(r"\bspill\b", text)) != len(re.findall(r"\bspill\(\),", text)) + 1:
         hits.append("`spill` named other than by its definition and `spill()` operands")
-    if re.search(r"\bspill8\b", text):
-        hits.append("a `spill8`, which only `x8.rs` holds")
+    for name, _, _ in WIDE.values():
+        if re.search(rf"\b{name}\b", text):
+            hits.append(f"a `{name}`, which only a vector file holds")
     return hits + powers_form(uses, text)
 
 
@@ -263,7 +276,7 @@ Block = tuple[str, set[tuple[str, ...]], set[Reg], set[int], set[Reg], set[Reg],
 
 
 def rust_bindings(
-    raw: str, wide: bool = False, arm: bool = False
+    raw: str, wide: str | None = None, arm: bool = False
 ) -> tuple[list[Block], list[str], str | None]:
     """Each `asm!`'s function, fragments, read, written, spill and result registers, written general registers and
     those bound to the tables; the form's breaks; the spill table. With `arm`, the modulus stands for the spill
@@ -389,6 +402,7 @@ COMMON_HELPERS = {
 }
 HELPERS = {
     "xmm": "def xmm (s : MachineData) (r : RegMm) : BitVec 128 := s.zmms.get (.xmm r)",
+    "ymm": "def ymm (s : MachineData) (r : RegMm) : BitVec 256 := s.zmms.get (.ymm r)",
     "zmm": "def zmm (s : MachineData) (r : RegMm) : BitVec 512 := s.zmms.get (.zmm r)",
     "plane": "def plane (f : Fin 8 → K) : BitVec 512 := bits (f 7) ++ bits (f 6) ++ bits (f 5) ++ bits (f 4)"
     " ++ bits (f 3) ++ bits (f 2) ++ bits (f 1) ++ bits (f 0)",
@@ -416,6 +430,13 @@ HELPERS = {
     "mul4": "def mul4 {α : Type} [Mul α] (x y : Fin 4 → α) (i : Fin 4) : α := x i * y i",
     "zip4": "def zip4 {α β γ : Type} (f : α → β → γ) (x : Fin 4 → α) (y : Fin 4 → β) (i : Fin 4) : γ := f (x i) (y i)",
     "pair01": "def pair01 (e : E) : BitVec 128 := pair e.c0 e.c1",
+    "evens4": "def evens4 (f : Fin 4 → BitVec 128) : BitVec 256 := f 2 ++ f 0",
+    "odds4": "def odds4 (f : Fin 4 → BitVec 128) : BitVec 256 := f 3 ++ f 1",
+    "blockSum2": "def blockSum2 (v : BitVec 256) : BitVec 128 := v.extractLsb' 128 128 ^^^ v.extractLsb' 0 128",
+    "reduce4": "def reduce4 (e o : BitVec 256) (i : Fin 4) : K := reduceK ((if i.val % 2 = 0 then e else o).extractLsb'"
+    " (128 * (i.val / 2)) 128)",
+    "lows2": "def lows2 (v : BitVec 256) : BitVec 128 := v.extractLsb' 128 64 ++ v.extractLsb' 0 64",
+    "spill4": "def spill4 : BitVec 256 := spill ++ spill",
     "relabel": "def relabel (ρ : Label → Label) : Directive → Directive | .label l => .label (ρ l)"
     " | .instr (.regular a w (.jcc cc l)) => .instr (.regular a w (.jcc cc (ρ l))) | d => d",
     "RunsHere": "def RunsHere [Host] (code : Program) (s : MachineData) (Q : MachineData → Prop) : Prop :="
@@ -542,9 +563,10 @@ LEAN_ARCH = {
     False: {
         "code": CODE, "namespace": "FieldAsm.Statement.X64", "code_ns": "X64", "ingest": "field_x64",
         "regs": "RegMm", "helpers": HELPERS, "item": r"\.mm(\d+)", "name": r"\bmm\d+",
-        "read": r"\b([xz]mm) s \.mm(\d+)", "result": r"\b([xz]mm) s' \.mm(\d+)",
-        "spills": ((r"\bxmm s \.mm(\d+) = spill\b", "xmm"), (r"\bzmm s \.mm(\d+) = spill8\b", "zmm")),
-        "forms": "`xmm s .mmN` or `zmm s .mmN`", "list": "[.mmN, ...]",
+        "read": r"\b([xyz]mm) s \.mm(\d+)", "result": r"\b([xyz]mm) s' \.mm(\d+)",
+        "spills": ((r"\bxmm s \.mm(\d+) = spill\b", "xmm"), (r"\bymm s \.mm(\d+) = spill4\b", "ymm"),
+                   (r"\bzmm s \.mm(\d+) = spill8\b", "zmm")),
+        "forms": "`xmm s .mmN`, `ymm s .mmN` or `zmm s .mmN`", "list": "[.mmN, ...]",
         "gprs": "Reg64", "gpr": r"\.(r[a-z0-9]+)", "table": r"\bPowers s\.dmem \(s\.regs\.get64 \.(r[a-z0-9]+)\)",
     },
     True: {
@@ -557,7 +579,7 @@ LEAN_ARCH = {
     },
 }
 # The width a Lean register read stands for in the Rust.
-WIDTH = {"xmm": "xmm", "zmm": "zmm", "vreg": "v"}
+WIDTH = {"xmm": "xmm", "ymm": "ymm", "zmm": "zmm", "vreg": "v"}
 
 
 def lean_contracts(code: str, statement: str, arm: bool = False) -> tuple[Contracts, list[str], str | None]:
@@ -600,7 +622,7 @@ def lean_contracts(code: str, statement: str, arm: bool = False) -> tuple[Contra
             hits.append(f"`{name}` runs with `RunsHere` but is not pinned")
         head, _, hyps = body.partition(",")
         lead = re.fullmatch(
-            r"\s*∀ \[Host\] (\(\w+( \w+)* : ((Fin [48] → )?[EK]|(Fin 4 → )?BitVec (128|512))\) )*\(s : MachineData\)", head
+            r"\s*∀ \[Host\] (\(\w+( \w+)* : ((Fin [48] → )?[EK]|(Fin 4 → )?BitVec (128|256|512))\) )*\(s : MachineData\)", head
         )
         fun = re.fullmatch(r"\s*s fun s' ↦(.*)", post, re.S)
         if not lead or not fun or re.search(CONTRACT_WORDS, hyps + (fun.group(1) if fun else post)):
@@ -693,7 +715,7 @@ def other_sources(repo: str) -> list[str]:
     hits = []
     src = os.path.join(repo, os.path.dirname(RUST))
     for rel in sorted(os.path.relpath(os.path.join(d, n), repo) for d, _, ns in os.walk(src) for n in ns):
-        if rel in (RUST, RUST8, RUST_ARM) or not rel.endswith(".rs"):
+        if rel in (RUST, RUST8, RUST4, RUST_ARM) or not rel.endswith(".rs"):
             continue
         text = re.sub(r'"[^"]*"', '""', strip_line_comments(read(repo, rel)))
         words = r"\b(?:macro_rules|asm|global_asm|naked_asm|include)!|#\[path\b|\bmacro_use\b|\bextern crate\b|/\*"
@@ -742,12 +764,14 @@ def bindings(
 
 def scan(repo: str) -> list[str]:
     blocks, rust_form_hits, rust_spill = rust_bindings(read(repo, RUST))
-    blocks8, rust8_form_hits, _ = rust_bindings(read(repo, RUST8), wide=True)
+    blocks8, rust8_form_hits, _ = rust_bindings(read(repo, RUST8), wide="x8")
+    blocks4, rust4_form_hits, _ = rust_bindings(read(repo, RUST4), wide="x4")
     blocks_arm, arm_form_hits, _ = rust_bindings(read(repo, RUST_ARM), arm=True)
     contracts, lean_form_hits, lean_spill = lean_contracts(read(repo, CODE), read(repo, STATEMENT))
     contracts_arm, arm_lean_hits, _ = lean_contracts(read(repo, CODE_ARM), read(repo, STATEMENT_ARM), arm=True)
     hits = other_sources(repo) + [f"{RUST}: {hit}" for hit in rust_form_hits]
     hits += [f"{RUST8}: {hit}" for hit in rust8_form_hits]
+    hits += [f"{RUST4}: {hit}" for hit in rust4_form_hits]
     hits += [f"{RUST_ARM}: {hit}" for hit in arm_form_hits]
     hits += [hit if hit.startswith(CODE) else f"{STATEMENT}: {hit}" for hit in lean_form_hits]
     hits += [hit if hit.startswith(CODE_ARM) else f"{STATEMENT_ARM}: {hit}" for hit in arm_lean_hits]
@@ -757,7 +781,10 @@ def scan(repo: str) -> list[str]:
     for rel, found in ((RUST, blocks), (RUST_ARM, blocks_arm)):
         if not found:
             hits.append(f"{rel}: no `asm!` found")
-    hits += bindings([(RUST, b) for b in blocks] + [(RUST8, b) for b in blocks8], contracts, STATEMENT, "spill()", "mm")
+    hits += bindings(
+        [(RUST, b) for b in blocks] + [(RUST8, b) for b in blocks8] + [(RUST4, b) for b in blocks4],
+        contracts, STATEMENT, "spill()", "mm",
+    )
     hits += bindings([(RUST_ARM, b) for b in blocks_arm], contracts_arm, STATEMENT_ARM, "modulus()", "v")
     lib = re.sub(r'"[^"]*"', '""', strip_line_comments(read(repo, LIB)))
     if len(re.findall(POWERS_DECL, lib, re.M)) != 1 or len(re.findall(r"\bPOWERS\s*:", lib)) != 1:

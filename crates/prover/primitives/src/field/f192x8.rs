@@ -372,11 +372,7 @@ mod avx2 {
         /// The eight mixed products `self_i * k_i`, unreduced.
         #[inline(always)]
         pub fn mul_base_unreduced(self, k: F64x8) -> Prod8 {
-            Prod8(std::array::from_fn(|h| {
-                let mut p = Mixed4::ZERO;
-                p.add(self.0[h], k.0[h]);
-                p
-            }))
+            Prod8(std::array::from_fn(|h| self.0[h].mul_base_unreduced(k.0[h])))
         }
 
         /// `([a0, a2, a4, a6, b0, b2, b4, b6], [a1, a3, a5, a7, b1, b3, b5, b7])`.

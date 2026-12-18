@@ -1,14 +1,15 @@
-//! Four lanes of products in YMM registers, for a machine with VPCLMULQDQ but no AVX-512: the
-//! 256-bit counterpart of the AVX-512 `x8`'s `F64x8`, `F192x8` and `Mixed8` for the leaf builder,
-//! and the halves of the eight-lane `f192x8` types.
+//! Four lanes of products in YMM registers, for a machine with VPCLMULQDQ but no AVX-512.
+//!
+//! The leaf builder's 256-bit `F64x4`, `F192x4` and `Mixed4`, and the halves of the eight-lane `f192x8` types.
+//!
+//! Their products are crate `field`'s proved fragments (`field::x4`).
 
 use core::arch::x86_64::*;
 use core::mem::MaybeUninit;
 use core::ops::{Add, BitXor, BitXorAssign, Mul};
 
 use super::gf2_64::F64;
-use super::gf2_64x3::x86_64::{fold, reduce_halves256 as reduce_halves};
-use super::gf2_64x3::{F192, F192Unreduced};
+use super::gf2_64x3::F192;
 
 /// Four `K` elements in one register.
 #[derive(Clone, Copy, Debug)]
@@ -37,32 +38,11 @@ fn xor(a: __m256i, b: __m256i) -> __m256i {
     unsafe { _mm256_xor_si256(a, b) }
 }
 
-/// The products of the even lanes (`I = 0x00`) or the odd ones (`I = 0x11`) of two registers.
-#[inline(always)]
-fn clmul<const I: i32>(a: __m256i, b: __m256i) -> __m256i {
-    // SAFETY: the module's cfg enables vpclmulqdq.
-    unsafe { _mm256_clmulepi64_epi128::<I>(a, b) }
-}
-
-/// The y-folded Karatsuba product, its three coefficient products taken by `product`.
-#[inline(always)]
-fn karatsuba(a: [__m256i; 3], b: [__m256i; 3], product: impl Fn(__m256i, __m256i) -> __m256i) -> [__m256i; 3] {
-    let sum = |i: usize, j: usize| product(xor(a[i], a[j]), xor(b[i], b[j]));
-    let (m0, m1, m2) = (product(a[0], b[0]), product(a[1], b[1]), product(a[2], b[2]));
-    fold(m0, m1, m2, sum(0, 1), sum(0, 2), sum(1, 2), xor)
-}
-
 /// The sum of the lanes of a coefficient pair, reduced once.
 #[inline(always)]
 fn reduce_lanes(c: [__m256i; 3]) -> F192 {
-    // SAFETY: the module's cfg enables avx2, and a vector and two qwords hold the same bits.
-    let coeffs = c.map(|v| unsafe {
-        std::mem::transmute::<__m128i, [u64; 2]>(_mm_xor_si128(
-            _mm256_castsi256_si128(v),
-            _mm256_extracti128_si256::<1>(v),
-        ))
-    });
-    F192Unreduced::from_coeffs(coeffs).reduce()
+    let e = ::field::x4::sum4_reduce(c);
+    F192::new(e.c0, e.c1, e.c2)
 }
 
 impl F64x4 {
@@ -101,13 +81,7 @@ impl Mul for F64x4 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        // SAFETY: the module's cfg enables avx2 and vpclmulqdq.
-        Self(unsafe {
-            reduce_halves(
-                _mm256_clmulepi64_epi128::<0x00>(self.0, rhs.0),
-                _mm256_clmulepi64_epi128::<0x11>(self.0, rhs.0),
-            )
-        })
+        Self(::field::x4::k4_mul(self.0, rhs.0))
     }
 }
 
@@ -161,19 +135,21 @@ impl F192x4 {
     /// The four lane-wise products, unreduced.
     #[inline(always)]
     pub fn mul_unreduced(self, rhs: Self) -> Mixed4 {
-        Mixed4 {
-            even: karatsuba(self.0, rhs.0, clmul::<0x00>),
-            odd: karatsuba(self.0, rhs.0, clmul::<0x11>),
-        }
+        let (even, odd) = ::field::x4::e4_mul_split(self.0, rhs.0);
+        Mixed4 { even, odd }
     }
 
-    /// The lane-wise products, summed over the lanes and left unreduced. Karatsuba's products are summed
-    /// before their one fold.
+    /// The lane-wise products by `k`, unreduced.
+    #[inline(always)]
+    pub fn mul_base_unreduced(self, k: F64x4) -> Mixed4 {
+        let (even, odd) = ::field::x4::mixed4_mul(self.0, k.0);
+        Mixed4 { even, odd }
+    }
+
+    /// The lane-wise products, summed over the lanes and left unreduced.
     #[inline(always)]
     pub fn mul_sum(self, rhs: Self) -> Sum4 {
-        Sum4(karatsuba(self.0, rhs.0, |x, y| {
-            xor(clmul::<0x00>(x, y), clmul::<0x11>(x, y))
-        }))
+        Sum4(::field::x4::e4_mul_sum(self.0, rhs.0))
     }
 }
 
@@ -181,7 +157,7 @@ impl Mul for F192x4 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        self.mul_unreduced(rhs).reduce()
+        Self(::field::x4::e4_mul(self.0, rhs.0))
     }
 }
 
@@ -240,13 +216,7 @@ impl Mixed4 {
     /// Add `c[i] · k[i]` to lane `i`.
     #[inline(always)]
     pub fn add(&mut self, c: F192x4, k: F64x4) {
-        for i in 0..3 {
-            // SAFETY: the module's cfg enables avx2 and vpclmulqdq.
-            unsafe {
-                self.even[i] = xor(self.even[i], _mm256_clmulepi64_epi128::<0x00>(c.0[i], k.0));
-                self.odd[i] = xor(self.odd[i], _mm256_clmulepi64_epi128::<0x11>(c.0[i], k.0));
-            }
-        }
+        ::field::x4::mixed4_add(&mut self.even, &mut self.odd, c.0, k.0);
     }
 
     /// The sum of the four lanes, reduced once.
@@ -257,10 +227,7 @@ impl Mixed4 {
 
     #[inline(always)]
     pub fn reduce(self) -> F192x4 {
-        // SAFETY: the module's cfg enables avx2.
-        F192x4(std::array::from_fn(|i| unsafe {
-            reduce_halves(self.even[i], self.odd[i])
-        }))
+        F192x4(::field::x4::mixed4_reduce(self.even, self.odd))
     }
 }
 
@@ -307,6 +274,11 @@ mod tests {
                 std::array::from_fn(|i| c.mul_base(k[i]) + d.mul_base(k[i] * l[i]) + a[i].mul_base(l[i]));
             prop_assert_eq!(acc.reduce().to_array(), want);
             prop_assert_eq!(acc.sum(), want.into_iter().sum::<F192>());
+            // A fresh product, then one more added before the reduction.
+            let mut fresh = F192x4::load(&a).mul_base_unreduced(vl);
+            prop_assert_eq!(fresh.reduce().to_array(), std::array::from_fn(|i| a[i].mul_base(l[i])));
+            fresh.add(F192x4::splat(c), vk);
+            prop_assert_eq!(fresh.reduce().to_array(), std::array::from_fn(|i| a[i].mul_base(l[i]) + c.mul_base(k[i])));
         }
 
         #[test]

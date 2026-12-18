@@ -55,6 +55,42 @@ def eInvAvx512 : Program := eInvFrobAvx ++ eMulAvx512 ++ eInvNormAvx ++ eMulAvx5
 /-- The `E` inverse: the fragments in turn. -/
 def eInvAvx : Program := eInvFrobAvx ++ eMulAvx ++ eInvNormAvx ++ eMulAvx ++ kInvAvx ++ eInvMulAvx ++ eMulKAvx
 
+/-- Two `E` products before the reductions of `K`, with AVX2. -/
+def e2MulUnreducedAvx2 : Program := field_x64 "e2_mul_unreduced_avx2"
+
+/-- The reductions of `K` of two unreduced `E` values, with AVX2. -/
+def e2ReduceAvx2 : Program := field_x64 "e2_reduce_avx2"
+
+/-- Two `E` products, with AVX2: the fragments in turn. -/
+def e2MulAvx2 : Program := e2MulUnreducedAvx2 ++ e2ReduceAvx2
+
+/-- The mixed inner product, with AVX2. -/
+def dotBaseAvx2 : Program := field_x64 "dot_base_avx2"
+
+/-- Four `K` products, with AVX2. -/
+def k4MulAvx2 : Program := field_x64 "k4_mul_avx2"
+
+/-- Four `E` products before the reductions of `K`, the even lanes' then the odd lanes', with AVX2. -/
+def e4MulSplitAvx2 : Program := field_x64 "e4_mul_split_avx2"
+
+/-- Four lanes' unreduced sums, reduced, with AVX2. -/
+def mixed4ReduceAvx2 : Program := field_x64 "mixed4_reduce_avx2"
+
+/-- Four `E` products, with AVX2: the fragments in turn. -/
+def e4LaneMulAvx2 : Program := e4MulSplitAvx2 ++ mixed4ReduceAvx2
+
+/-- Four `E` products, unreduced and summed over pairs of lanes, with AVX2. -/
+def e4MulSumAvx2 : Program := field_x64 "e4_mul_sum_avx2"
+
+/-- The block sums of three accumulators, reduced, with AVX2. -/
+def sum4ReduceAvx2 : Program := field_x64 "sum4_reduce_avx2"
+
+/-- Four products of an `E` element by a `K` element, unreduced and accumulated, with AVX2. -/
+def mixed4AddAvx2 : Program := field_x64 "mixed4_add_avx2"
+
+/-- Four products of an `E` element by a `K` element, unreduced, with AVX2. -/
+def mixed4MulAvx2 : Program := field_x64 "mixed4_mul_avx2"
+
 /-- Eight `E` products, with AVX-512. -/
 def e8MulAvx512 : Program := field_x64 "e8_mul_avx512"
 

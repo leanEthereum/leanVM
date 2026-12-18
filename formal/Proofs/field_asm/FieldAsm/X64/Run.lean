@@ -80,6 +80,32 @@ theorem get_xmm_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVec 512) 
   simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
   split <;> simp [BitVec.take, BitVec.lane]
 
+/-- Reading a ymm register after a VEX write of one. -/
+theorem get_setAvxReg_ymm (s : MachineData) (r r' : RegMm) (v : BitVec 256) :
+    (s.setAvxReg (.ymm r) v).zmms.get (.ymm r') = if r = r' then v else s.zmms.get (.ymm r') := by
+  simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
+  split
+  · ext i hi
+    simp only [AvxWidth.bits] at hi
+    simp [BitVec.take, show i < 512 by omega, BitVec.getLsbD_eq_getElem hi]
+  · rfl
+
+/-- Reading an xmm register after a VEX write of a ymm one: its low block. -/
+theorem get_xmm_setAvxReg_ymm (s : MachineData) (r r' : RegMm) (v : BitVec 256) :
+    (s.setAvxReg (.ymm r) v).zmms.get (.xmm r') = if r = r' then v.lane 128 0 else s.zmms.get (.xmm r') := by
+  simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
+  split
+  · ext i hi
+    simp only [AvxWidth.bits] at hi
+    simp [BitVec.take, BitVec.lane, show i < 512 by omega]
+  · rfl
+
+/-- Reading a zmm register after a VEX write of a ymm one: the value, zero-extended. -/
+theorem get_zmm_setAvxReg_ymm (s : MachineData) (r r' : RegMm) (v : BitVec 256) :
+    (s.setAvxReg (.ymm r) v).zmms.get (.zmm r') = if r = r' then v.zeroExtend 512 else s.zmms.get (.zmm r') := by
+  simp only [MachineData.setAvxReg, RegZmms.get, RegZmms.set, RegZmms.get512_set512, AvxReg.base]
+  split <;> simp [BitVec.take]
+
 /-- An xmm register is the low block of its zmm register. -/
 theorem xmm_eq_lane (s : MachineData) (r : RegMm) : s.zmms.get (.xmm r) = (s.zmms.get (.zmm r)).lane 128 0 := by
   simp [RegZmms.get, AvxReg.base, BitVec.take, BitVec.lane]
@@ -96,6 +122,11 @@ theorem regs_setAvxReg (s : MachineData) {w : AvxWidth} (r : AvxReg w) (v : w.ty
 /-- A write of a vector register leaves the memory. -/
 theorem dmem_setAvxReg (s : MachineData) {w : AvxWidth} (r : AvxReg w) (v : w.type) :
     (s.setAvxReg r v).dmem = s.dmem := rfl
+
+/-- A VEX write of a ymm register leaves the other full registers. -/
+theorem get512_setAvxReg_ymm (s : MachineData) (r r' : RegMm) (v : BitVec 256) (h : r ≠ r') :
+    (s.setAvxReg (.ymm r) v).zmms.get512 r' = s.zmms.get512 r' := by
+  simp [MachineData.setAvxReg, RegZmms.set, RegZmms.get512_set512, h]
 
 /-- A VEX write of an xmm register leaves the other full registers. -/
 theorem get512_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) (h : r ≠ r') :
@@ -124,6 +155,13 @@ theorem setZmm {writes : List RegMm} {s s' : MachineData} {r : RegMm} {v : BitVe
   refine ⟨h1, h2, h3, h4, fun r' hr' => ?_⟩
   rw [FieldAsm.X64.get512_setAvxReg_zmm _ _ _ _ (by rintro rfl; exact hr' hr), h5 r' hr']
 
+/-- A VEX write of a listed ymm register keeps the frame. -/
+theorem setYmm {writes : List RegMm} {s s' : MachineData} {r : RegMm} {v : BitVec 256}
+    (h : Keeps writes s s') (hr : r ∈ writes) : Keeps writes s (s'.setAvxReg (.ymm r) v) := by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  refine ⟨h1, h2, h3, h4, fun r' hr' => ?_⟩
+  rw [FieldAsm.X64.get512_setAvxReg_ymm _ _ _ _ (by rintro rfl; exact hr' hr), h5 r' hr']
+
 /-- Two runs in turn keep the frame of a list that holds both lists. -/
 theorem trans {w w' ws : List RegMm} {s s' s'' : MachineData} (h : Keeps w s s') (h' : Keeps w' s' s'')
     (hw : w ⊆ ws) (hw' : w' ⊆ ws) : Keeps ws s s'' :=
@@ -142,12 +180,14 @@ scoped macro "field_step" : tactic => `(tactic| (
   case h =>
     simp only [Directive.interp, Instr.interp, AvxOperation.interp, AvxRegOrMem.interp,
       MachineData.setAvx, Effects.All, ConstExpr.interp, get_setAvxReg, get_setAvxReg_zmm, get_xmm_setAvxReg_zmm,
+      get_setAvxReg_ymm, get_xmm_setAvxReg_ymm, get_zmm_setAvxReg_ymm,
       Int64.toBitVec_ofNat, BitVec.take, reduceCtorEq, eq_self, ite_true, ite_false] at hn ⊢
     exact hn))
 
 /-- Discharges the frame of a run of listed register writes. -/
 scoped macro "field_keeps" : tactic => `(tactic| (
-  repeat (first | with_reducible refine Keeps.set ?_ (by simp) | with_reducible refine Keeps.setZmm ?_ (by simp))
+  repeat (first | with_reducible refine Keeps.set ?_ (by simp) | with_reducible refine Keeps.setZmm ?_ (by simp) |
+    with_reducible refine Keeps.setYmm ?_ (by simp))
   exact Keeps.refl _ _))
 
 /-- Cancels the terms two sums of `K` products' lanes share. -/

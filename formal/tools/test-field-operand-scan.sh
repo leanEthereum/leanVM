@@ -7,11 +7,12 @@
 # hides a binding behind a Lean form the scan would misread (a column-0 continuation, a nested comment, a notation,
 # a decoy program, a helper hypothesis, a postcondition without `Keeps writes`) or a Rust one (a built-in macro, a
 # changed or shadowed `spill`). The `zmm` cases break `x8.rs`'s binding: a clobber dropped, a register read at another
-# width, the spill table bound elsewhere or rebuilt. The next cases change a helper, a contract's binder, a clobber of
-# a sum, the import of the spill table's intrinsic, or put a spill table in the other file. Each failing case names the
-# hit it expects. The `arm` cases break `aarch64.rs`'s binding and the AArch64 contract, the `common` cases the helpers
-# both share, the `table` cases the binding of the `K` inverse's tables and general registers, the `join` cases an
-# `asm!` of several fragments against a joined program. The last case is a routine edit, which passes.
+# width, the spill table bound elsewhere or rebuilt, and the `ymm` cases `x4.rs`'s alike. The next cases change a
+# helper, a contract's binder, a clobber of a sum, the import of the spill table's intrinsic, or put a spill table in
+# the other file. Each failing case names the hit it expects. The `arm` cases break `aarch64.rs`'s binding and the
+# AArch64 contract, the `common` cases the helpers both share, the `table` cases the binding of the `K` inverse's
+# tables and general registers, the `join` cases an `asm!` of several fragments against a joined program. The last
+# case is a routine edit, which passes.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -19,7 +20,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
   crates/field/src/lib.rs crates/field/src/x8.rs crates/field/src/aarch64.rs formal/Bridge/FieldAsm/Code/Arm.lean
-  formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean crates/field/Cargo.toml)
+  formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean crates/field/Cargo.toml
+  crates/field/src/x4.rs)
 
 # `case_ NAME HIT [FILE SED]...`: a copy with each `SED` applied to its `FILE` (a new file starts as one empty line), in order, passes if `HIT` is empty, and
 # otherwise fails with `HIT` in its report, so that each case fails for its own reason.
@@ -101,6 +103,13 @@ case_ zmm_width '`e8_mul` binds as read' "$st" 's/zmm s .mm7 = plane (E.c2 ∘ y
 case_ zmm_spill_register '`e8_mul` binds as bound to spill() zmm3' "$x8" 's/in("zmm4") spill8(),/in("zmm3") spill8(),/'
 case_ zmm_spill_table '`fn spill8` not exactly once' "$x8" 's/_mm512_broadcast_i32x4(spill())/_mm512_set1_epi64(0)/'
 case_ zmm_spill_width '`e8_mul` binds as bound to spill() xmm4' "$x8" 's/in("zmm4") spill8(),/in("xmm4") spill(),/'
+x4=${files[10]}
+case_ ymm_dropped_clobber '`e2_mul` binds as written' "$x4" 's/out("ymm8") _, out("ymm9") _,/out("ymm8") _,/'
+case_ ymm_width '`e2_mul_unreduced` binds as read' "$x4" '0,/inout("ymm0") a\[0\] => _,/s//inout("xmm0") a[0] => _,/'
+case_ ymm_spill_width '`e2_mul`'\''s `asm!` binds `spill4()` to a zmm register' "$x4" 's/in("ymm4") spill4(),/in("zmm4") spill4(),/'
+case_ ymm_spill_table '`fn spill4` not exactly once' "$x4" 's/_mm256_broadcastsi128_si256(spill())/_mm256_set1_epi64x(0)/'
+case_ spill4_in_x8 'a `spill4`, which only `x4.rs` holds' "$x8" 's/^use crate::{E, Unreduced};$/&\nfn spill4() {}/'
+case_ ymm_dot_length '`dot_base` reads slices for `dot_base_avx2.s` other than as its pinned head' "$x4" 's/inout("rdx") w.len() => _,/inout("rdx") k.len() => _,/'
 case_ postcondition '`KMul`'\''s postcondition does not end with `Keeps writes s s'\''`' "$rs" "$k_no_xmm5" "$st" "${k_writes}abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3]/" \
   "$st" "s/bits (a \* b) ∧ Keeps writes s s'/bits (a * b) ∧ Keeps (writes.concat .mm5) s s'/"
 case_ builtin_macro 'macro `concat` is not named `*_fragment`' "$rs" 's|include_str!("../asm/x86_64/k_mul_avx.s"),|concat!(),|' \
@@ -124,7 +133,7 @@ case_ helper_evens 'helper `evens` is not exactly' "$st" 's/f 6 ++ f 4 ++ f 2 ++
 case_ helper_reduce8 'helper `reduce8` is not exactly' "$st" 's/i.val % 2 = 0 then e else o/i.val % 2 = 1 then e else o/'
 case_ helper_spill8 'helper `spill8` is not exactly' "$st" 's/^def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill$/def spill8 : BitVec 512 := spill ++ spill ++ spill ++ 0/'
 case_ helper_plane 'helper `plane` is not exactly' "$st" 's/bits (f 7) ++ bits (f 6)/bits (f 6) ++ bits (f 7)/'
-case_ binder_width '`Sum8Reduce` is not `∀ [Host]' "$st" 's/(v0 v1 v2 : BitVec 512)/(v0 v1 v2 : BitVec 256)/'
+case_ binder_width '`Sum8Reduce` is not `∀ [Host]' "$st" 's/(v0 v1 v2 : BitVec 512)/(v0 v1 v2 : BitVec 64)/'
 case_ binder_lanes '`Mixed8Add` is not `∀ [Host]' "$st" 's/(k : Fin 8 → K)/(k : Fin 2 → K)/'
 case_ xmm_out_dropped '`sum8_reduce` binds as written' "$x8" 's/ out("zmm8") _,$//'
 case_ intrinsic_glob '`_mm512_broadcast_i32x4` not imported by name' "$x8" 's/^use core::arch::x86_64::{__m128i, __m512i, _mm512_broadcast_i32x4};$/use core::arch::x86_64::*;/'
@@ -133,7 +142,7 @@ case_ intrinsic_crate '`_mm512_broadcast_i32x4` not imported by name' \
   "$x8" 's/^use crate::x86_64::{high, low};$/use crate::x86_64::{_mm512_broadcast_i32x4, high, low};/'
 case_ intrinsic_alias 'a `use` outside' "$rs" 's/^use core::arch::asm;$/&\nuse crate::portable as _mm;/'
 case_ spill_in_x8 'a `SPILL`, which only `x86_64.rs` holds' "$x8" 's/^use crate::{E, Unreduced};$/&\nconst SPILL: u128 = 0;/'
-case_ spill8_in_x86 'a `spill8`, which only `x8.rs` holds' "$rs" 's/^use core::arch::asm;$/&\nfn spill8() {}/'
+case_ spill8_in_x86 'a `spill8`, which only a vector file holds' "$rs" 's/^use core::arch::asm;$/&\nfn spill8() {}/'
 case_ intrinsic_rename 'a `use` outside' "$x8" 's/_mm512_broadcast_i32x4};$/_mm512_zextsi128_si512 as _mm512_broadcast_i32x4};/'
 case_ subfolder_macro 'crates/field/src/util/mod.rs: `macro_rules!`' \
   crates/field/src/util/mod.rs '1s/^$/macro_rules! include_str { ($p:expr) => { "" }; }/' \

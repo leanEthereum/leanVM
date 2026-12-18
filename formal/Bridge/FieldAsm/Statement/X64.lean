@@ -29,6 +29,9 @@ open LeanVM.Parameters
 /-- The low 128 bits of vector register `r`. -/
 def xmm (s : MachineData) (r : RegMm) : BitVec 128 := s.zmms.get (.xmm r)
 
+/-- The 256 bits of vector register `r`. -/
+def ymm (s : MachineData) (r : RegMm) : BitVec 256 := s.zmms.get (.ymm r)
+
 /-- The 512 bits of vector register `r`. -/
 def zmm (s : MachineData) (r : RegMm) : BitVec 512 := s.zmms.get (.zmm r)
 
@@ -262,6 +265,129 @@ def E4Mul (code : Program) (writes : List RegMm) : Prop :=
     Runs code s fun s' ↦
       zmm s' .mm0 = blocks4 (pair01 ∘ mul4 x y) ∧ lows (zmm s' .mm1) = quad (E.c2 ∘ mul4 x y) ∧ Keeps writes s s'
 
+/-- The low quadword of each 128-bit block of a 256-bit value. -/
+def lows2 (v : BitVec 256) : BitVec 128 := v.extractLsb' 128 64 ++ v.extractLsb' 0 64
+
+/-- The spill table in each 128-bit block of a 256-bit value. -/
+def spill4 : BitVec 256 := spill ++ spill
+
+/-- Two `E` products before the reductions of `K`, one per block: block `j`'s low quadword of `ymm0` to `ymm2` holds
+`x_j`'s coefficients, of `ymm5` to `ymm7` `y_j`'s; the coefficients `0`, `1`, `2` end in `ymm9`, `ymm8`, `ymm10`. -/
+def E2MulUnreduced (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x0 x1 y0 y1 : E) (s : MachineData),
+    lows2 (ymm s .mm0) = pair x0.c0 x1.c0 → lows2 (ymm s .mm1) = pair x0.c1 x1.c1 →
+    lows2 (ymm s .mm2) = pair x0.c2 x1.c2 → lows2 (ymm s .mm5) = pair y0.c0 y1.c0 →
+    lows2 (ymm s .mm6) = pair y0.c1 y1.c1 → lows2 (ymm s .mm7) = pair y0.c2 y1.c2 →
+    Runs code s fun s' ↦
+      ymm s' .mm9 = unreducedE 0 x1 y1 ++ unreducedE 0 x0 y0 ∧ ymm s' .mm8 = unreducedE 1 x1 y1 ++ unreducedE 1 x0 y0 ∧
+        ymm s' .mm10 = unreducedE 2 x1 y1 ++ unreducedE 2 x0 y0 ∧ Keeps writes s s'
+
+/-- Two `E` products, one per block: inputs as in `E2MulUnreduced`, and the spill table in each block of `ymm4`; block
+`j` of `ymm0` holds `[c0, c1]` of `x_j * y_j`, the low quadword of block `j` of `ymm1` its `c2`. -/
+def E2Mul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x0 x1 y0 y1 : E) (s : MachineData),
+    lows2 (ymm s .mm0) = pair x0.c0 x1.c0 → lows2 (ymm s .mm1) = pair x0.c1 x1.c1 →
+    lows2 (ymm s .mm2) = pair x0.c2 x1.c2 → lows2 (ymm s .mm5) = pair y0.c0 y1.c0 →
+    lows2 (ymm s .mm6) = pair y0.c1 y1.c1 → lows2 (ymm s .mm7) = pair y0.c2 y1.c2 → ymm s .mm4 = spill4 →
+    Runs code s fun s' ↦
+      ymm s' .mm0 = pair01 (x1 * y1) ++ pair01 (x0 * y0) ∧ lows2 (ymm s' .mm1) = pair (x0 * y0).c2 (x1 * y1).c2 ∧
+        Keeps writes s s'
+
+/-- The even lanes' 128-bit values of four, lane `2j` in block `j`. -/
+def evens4 (f : Fin 4 → BitVec 128) : BitVec 256 := f 2 ++ f 0
+
+/-- The odd lanes' 128-bit values of four, lane `2j + 1` in block `j`. -/
+def odds4 (f : Fin 4 → BitVec 128) : BitVec 256 := f 3 ++ f 1
+
+/-- The sum of the two 128-bit blocks. -/
+def blockSum2 (v : BitVec 256) : BitVec 128 := v.extractLsb' 128 128 ^^^ v.extractLsb' 0 128
+
+/-- Lane `i` of four reduced from its 128-bit value: block `i / 2` of `e` for an even lane, of `o` for an odd one. -/
+def reduce4 (e o : BitVec 256) (i : Fin 4) : K :=
+  reduceK ((if i.val % 2 = 0 then e else o).extractLsb' (128 * (i.val / 2)) 128)
+
+/-- Four `K` products, lane by lane: `ymm0` holds `a`, `ymm1` holds `b`. -/
+def K4Mul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (a b : Fin 4 → K) (s : MachineData),
+    ymm s .mm0 = quad a → ymm s .mm1 = quad b → ymm s .mm4 = spill4 →
+    Runs code s fun s' ↦ ymm s' .mm0 = quad (mul4 a b) ∧ Keeps writes s s'
+
+/-- Four `E` products before the reductions of `K`, lane by lane: `ymm0` to `ymm2` the coefficients of `x`, `ymm5` to
+`ymm7` those of `y`; the even lanes' coefficients in `ymm8` to `ymm10`, the odd lanes' in `ymm11` to `ymm13`. -/
+def E4LaneMulSplit (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 4 → E) (s : MachineData),
+    ymm s .mm0 = quad (E.c0 ∘ x) → ymm s .mm1 = quad (E.c1 ∘ x) → ymm s .mm2 = quad (E.c2 ∘ x) →
+    ymm s .mm5 = quad (E.c0 ∘ y) → ymm s .mm6 = quad (E.c1 ∘ y) → ymm s .mm7 = quad (E.c2 ∘ y) →
+    Runs code s fun s' ↦
+      ymm s' .mm8 = evens4 (zip4 (unreducedE 0) x y) ∧ ymm s' .mm9 = evens4 (zip4 (unreducedE 1) x y) ∧
+        ymm s' .mm10 = evens4 (zip4 (unreducedE 2) x y) ∧ ymm s' .mm11 = odds4 (zip4 (unreducedE 0) x y) ∧
+        ymm s' .mm12 = odds4 (zip4 (unreducedE 1) x y) ∧ ymm s' .mm13 = odds4 (zip4 (unreducedE 2) x y) ∧
+        Keeps writes s s'
+
+/-- Four `E` products, lane by lane: inputs as in `E4LaneMulSplit`, and the spill table in each block of `ymm4`. -/
+def E4LaneMul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 4 → E) (s : MachineData),
+    ymm s .mm0 = quad (E.c0 ∘ x) → ymm s .mm1 = quad (E.c1 ∘ x) → ymm s .mm2 = quad (E.c2 ∘ x) →
+    ymm s .mm5 = quad (E.c0 ∘ y) → ymm s .mm6 = quad (E.c1 ∘ y) → ymm s .mm7 = quad (E.c2 ∘ y) →
+    ymm s .mm4 = spill4 →
+    Runs code s fun s' ↦
+      ymm s' .mm0 = quad (E.c0 ∘ mul4 x y) ∧ ymm s' .mm1 = quad (E.c1 ∘ mul4 x y) ∧
+        ymm s' .mm2 = quad (E.c2 ∘ mul4 x y) ∧ Keeps writes s s'
+
+/-- Four unreduced `E` products, summed over each block's two lanes: inputs as in `E4LaneMulSplit`. -/
+def E4LaneMulSum (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 4 → E) (s : MachineData),
+    ymm s .mm0 = quad (E.c0 ∘ x) → ymm s .mm1 = quad (E.c1 ∘ x) → ymm s .mm2 = quad (E.c2 ∘ x) →
+    ymm s .mm5 = quad (E.c0 ∘ y) → ymm s .mm6 = quad (E.c1 ∘ y) → ymm s .mm7 = quad (E.c2 ∘ y) →
+    Runs code s fun s' ↦
+      ymm s' .mm8 = evens4 (zip4 (unreducedE 0) x y) ^^^ odds4 (zip4 (unreducedE 0) x y) ∧
+        ymm s' .mm9 = evens4 (zip4 (unreducedE 1) x y) ^^^ odds4 (zip4 (unreducedE 1) x y) ∧
+        ymm s' .mm10 = evens4 (zip4 (unreducedE 2) x y) ^^^ odds4 (zip4 (unreducedE 2) x y) ∧ Keeps writes s s'
+
+/-- The block sums of `ymm8` to `ymm10`, reduced: `xmm0 = [c0, c1]`, `low xmm1 = c2`. -/
+def Sum4Reduce (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (v0 v1 v2 : BitVec 256) (s : MachineData),
+    ymm s .mm8 = v0 → ymm s .mm9 = v1 → ymm s .mm10 = v2 → ymm s .mm4 = spill4 →
+    Runs code s fun s' ↦
+      xmm s' .mm0 = pair (reduceK (blockSum2 v0)) (reduceK (blockSum2 v1)) ∧
+        low (xmm s' .mm1) = bits (reduceK (blockSum2 v2)) ∧ Keeps writes s s'
+
+/-- Four unreduced products `c * k`, added to the even lanes' sums `e` and the odd lanes' `o`: `ymm0` to `ymm2` the
+coefficients of `c`, `ymm3` holds `k`, `e` in `ymm8` to `ymm10`, `o` in `ymm11` to `ymm13`. -/
+def Mixed4Add (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (c : Fin 4 → E) (k : Fin 4 → K) (e0 e1 e2 o0 o1 o2 : BitVec 256) (s : MachineData),
+    ymm s .mm0 = quad (E.c0 ∘ c) → ymm s .mm1 = quad (E.c1 ∘ c) → ymm s .mm2 = quad (E.c2 ∘ c) →
+    ymm s .mm3 = quad k → ymm s .mm8 = e0 → ymm s .mm9 = e1 → ymm s .mm10 = e2 → ymm s .mm11 = o0 →
+    ymm s .mm12 = o1 → ymm s .mm13 = o2 →
+    Runs code s fun s' ↦
+      ymm s' .mm8 = e0 ^^^ evens4 (zip4 clmulK (E.c0 ∘ c) k) ∧
+        ymm s' .mm9 = e1 ^^^ evens4 (zip4 clmulK (E.c1 ∘ c) k) ∧
+        ymm s' .mm10 = e2 ^^^ evens4 (zip4 clmulK (E.c2 ∘ c) k) ∧
+        ymm s' .mm11 = o0 ^^^ odds4 (zip4 clmulK (E.c0 ∘ c) k) ∧
+        ymm s' .mm12 = o1 ^^^ odds4 (zip4 clmulK (E.c1 ∘ c) k) ∧
+        ymm s' .mm13 = o2 ^^^ odds4 (zip4 clmulK (E.c2 ∘ c) k) ∧ Keeps writes s s'
+
+/-- Four unreduced products `c * k`: the even lanes' coefficients in `ymm8` to `ymm10`, the odd lanes' in `ymm0` to
+`ymm2`. -/
+def Mixed4Mul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (c : Fin 4 → E) (k : Fin 4 → K) (s : MachineData),
+    ymm s .mm0 = quad (E.c0 ∘ c) → ymm s .mm1 = quad (E.c1 ∘ c) → ymm s .mm2 = quad (E.c2 ∘ c) →
+    ymm s .mm3 = quad k →
+    Runs code s fun s' ↦
+      ymm s' .mm8 = evens4 (zip4 clmulK (E.c0 ∘ c) k) ∧ ymm s' .mm9 = evens4 (zip4 clmulK (E.c1 ∘ c) k) ∧
+        ymm s' .mm10 = evens4 (zip4 clmulK (E.c2 ∘ c) k) ∧ ymm s' .mm0 = odds4 (zip4 clmulK (E.c0 ∘ c) k) ∧
+        ymm s' .mm1 = odds4 (zip4 clmulK (E.c1 ∘ c) k) ∧ ymm s' .mm2 = odds4 (zip4 clmulK (E.c2 ∘ c) k) ∧
+        Keeps writes s s'
+
+/-- The even lanes' sums in `ymm8` to `ymm10` and the odd lanes' in `ymm11` to `ymm13`, reduced lane by lane. -/
+def Mixed4Reduce (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (e0 e1 e2 o0 o1 o2 : BitVec 256) (s : MachineData),
+    ymm s .mm8 = e0 → ymm s .mm9 = e1 → ymm s .mm10 = e2 → ymm s .mm11 = o0 → ymm s .mm12 = o1 → ymm s .mm13 = o2 →
+    ymm s .mm4 = spill4 →
+    Runs code s fun s' ↦
+      ymm s' .mm0 = quad (reduce4 e0 o0) ∧ ymm s' .mm1 = quad (reduce4 e1 o1) ∧ ymm s' .mm2 = quad (reduce4 e2 o2) ∧
+        Keeps writes s s'
+
 /-- `d` with its label, or its conditional jump's target, renamed by `ρ`. -/
 def relabel (ρ : Label → Label) : Directive → Directive
   | .label l => .label (ρ l)
@@ -379,6 +505,38 @@ abbrev e4MulUnreducedWrites : List RegMm := [.mm8, .mm9, .mm10, .mm11, .mm12, .m
 abbrev e4MulWrites : List RegMm := [.mm0, .mm1, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16, .mm17,
   .mm18, .mm19, .mm20]
 
+/-- The registers the two unreduced `E` products write. -/
+abbrev e2MulUnreducedWrites : List RegMm := [.mm0, .mm1, .mm2, .mm5, .mm6, .mm8, .mm9, .mm10, .mm11]
+
+/-- The registers the two `E` products write. -/
+abbrev e2MulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11]
+
+/-- The registers the four-lane `K` products write. -/
+abbrev k4MulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6]
+
+/-- The registers the four-lane unreduced `E` products write. -/
+abbrev e4LaneMulSplitWrites : List RegMm := [.mm0, .mm1, .mm3, .mm5, .mm6, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13,
+  .mm14, .mm15]
+
+/-- The registers the four-lane `E` products write. -/
+abbrev e4LaneMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13,
+  .mm14, .mm15]
+
+/-- The registers the four-lane summed products write. -/
+abbrev e4LaneMulSumWrites : List RegMm := [.mm0, .mm1, .mm3, .mm5, .mm6, .mm8, .mm9, .mm10, .mm11, .mm12]
+
+/-- The registers the two-block sums' reduction writes. -/
+abbrev sum4ReduceWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, .mm8]
+
+/-- The registers the four-lane mixed products' accumulation writes. -/
+abbrev mixed4AddWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14]
+
+/-- The registers the four-lane unreduced mixed products write. -/
+abbrev mixed4MulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10]
+
+/-- The registers the four-lane reduction writes. -/
+abbrev mixed4ReduceWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14]
+
 /-- The general registers the mixed inner product writes. -/
 abbrev dotBaseGprs : List Reg64 := [.rdi, .rsi, .rdx]
 
@@ -409,5 +567,16 @@ structure Theorems : Prop where
   dotBaseAvx512 : DotBase Code.X64.dotBaseAvx512 dotBaseGprs dotBaseWrites
   e4MulUnreducedAvx512 : E4MulUnreduced Code.X64.e4MulUnreducedAvx512 e4MulUnreducedWrites
   e4MulAvx512 : E4Mul Code.X64.e4MulAvx512 e4MulWrites
+  e2MulUnreducedAvx2 : E2MulUnreduced Code.X64.e2MulUnreducedAvx2 e2MulUnreducedWrites
+  e2MulAvx2 : E2Mul Code.X64.e2MulAvx2 e2MulWrites
+  dotBaseAvx2 : DotBase Code.X64.dotBaseAvx2 dotBaseGprs dotBaseWrites
+  k4MulAvx2 : K4Mul Code.X64.k4MulAvx2 k4MulWrites
+  e4LaneMulSplitAvx2 : E4LaneMulSplit Code.X64.e4MulSplitAvx2 e4LaneMulSplitWrites
+  e4LaneMulAvx2 : E4LaneMul Code.X64.e4LaneMulAvx2 e4LaneMulWrites
+  e4LaneMulSumAvx2 : E4LaneMulSum Code.X64.e4MulSumAvx2 e4LaneMulSumWrites
+  sum4ReduceAvx2 : Sum4Reduce Code.X64.sum4ReduceAvx2 sum4ReduceWrites
+  mixed4AddAvx2 : Mixed4Add Code.X64.mixed4AddAvx2 mixed4AddWrites
+  mixed4MulAvx2 : Mixed4Mul Code.X64.mixed4MulAvx2 mixed4MulWrites
+  mixed4ReduceAvx2 : Mixed4Reduce Code.X64.mixed4ReduceAvx2 mixed4ReduceWrites
 
 end FieldAsm.Statement.X64

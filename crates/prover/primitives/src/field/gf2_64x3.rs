@@ -219,8 +219,7 @@ impl Distribution<F192> for StandardUniform {
 #[inline(always)]
 pub fn mul2(a: [F192; 2], b: [F192; 2]) -> [F192; 2] {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    // SAFETY: both features are enabled at compile time.
-    return unsafe { x86_64::mul_vec2(a, b) };
+    return x86_64::mul_vec2(a, b);
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
     [a[0] * b[0], a[1] * b[1]]
 }
@@ -249,12 +248,11 @@ pub fn mul_unreduced4(a: [F192; 4], b: [F192; 4]) -> [F192Unreduced; 4] {
         target_feature = "avx2",
         not(target_feature = "avx512f")
     ))]
-    // SAFETY: both features are enabled at compile time.
-    return unsafe {
+    {
         let lo = x86_64::mul_unreduced_vec2([a[0], a[1]], [b[0], b[1]]);
         let hi = x86_64::mul_unreduced_vec2([a[2], a[3]], [b[2], b[3]]);
         [lo[0], lo[1], hi[0], hi[1]]
-    };
+    }
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
     std::array::from_fn(|i| a[i].mul_unreduced(b[i]))
 }
@@ -319,8 +317,9 @@ pub fn dot_base(w: &[Weights8], k: &[F64]) -> F192Unreduced {
         target_feature = "avx2",
         not(target_feature = "avx512f")
     ))]
-    // SAFETY: both features are enabled at compile time; the lengths match.
-    return unsafe { x86_64::dot_base_ymm(w, k) };
+    return F192Unreduced {
+        coeffs: ::field::x4::dot_base(crate::cast_slice(w), crate::cast_slice(k)),
+    };
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
     w.iter()
         .zip(k.as_chunks::<8>().0)
@@ -349,18 +348,6 @@ impl F192Unreduced {
     #[inline]
     pub(crate) const fn coeffs(self) -> [[u64; 2]; 3] {
         self.coeffs
-    }
-
-    /// Build from three 128-bit coefficients given as `[low, high]` words.
-    #[cfg(all(
-        target_arch = "x86_64",
-        target_feature = "vpclmulqdq",
-        target_feature = "avx2",
-        not(target_feature = "avx512f")
-    ))]
-    #[inline]
-    pub(crate) const fn from_coeffs(coeffs: [[u64; 2]; 3]) -> Self {
-        Self { coeffs }
     }
 
     /// Reduce each coefficient modulo the base polynomial.
@@ -409,8 +396,6 @@ pub mod x86_64 {
     use super::{F192, F192Unreduced};
     #[cfg(target_feature = "vpclmulqdq")]
     use crate::Plain;
-    #[cfg(all(target_feature = "vpclmulqdq", not(target_feature = "avx512f")))]
-    use crate::field::gf2_64::F64;
     use core::arch::x86_64::*;
 
     /// The bits of a vector as plain words of the same size.
@@ -420,23 +405,6 @@ pub mod x86_64 {
         const { assert!(size_of::<V>() == size_of::<W>()) };
         // SAFETY: both types are plain and of one size, so every bit pattern is valid in each.
         unsafe { core::mem::transmute_copy(&v) }
-    }
-
-    /// Karatsuba recombination and y-fold in one step, for any register width.
-    ///
-    /// Composing the two linear maps leaves a short XOR network:
-    ///
-    /// ```text
-    ///     d0 = p0 ^ p1 ^ p2 ^ p12
-    ///     d1 = p0 ^ p01 ^ p12
-    ///     d2 = p0 ^ p1 ^ p02
-    /// ```
-    #[cfg(target_feature = "vpclmulqdq")]
-    #[inline(always)]
-    pub(crate) fn fold<V: Copy>(p0: V, p1: V, p2: V, p01: V, p02: V, p12: V, xor: impl Fn(V, V) -> V) -> [V; 3] {
-        // Shared by d0 and d1.
-        let q = xor(p0, p12);
-        [xor(xor(q, p1), p2), xor(q, p01), xor(xor(p0, p1), p02)]
     }
 
     /// `g(spill)` per top nibble `n` of a high word, in each 128-bit lane: `spill = n ^ n>>1 ^ n>>3` are the bits that
@@ -537,56 +505,29 @@ pub mod x86_64 {
         reduce_lanes512(_mm512_unpacklo_epi64(even, odd), _mm512_unpackhi_epi64(even, odd))
     }
 
-    /// The y-folded Karatsuba products of two pairs, one pair per 128-bit lane.
+    /// One coefficient of two elements, in the low qword of each 128-bit block, which the fragments read.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
-    fn karatsuba_vec2(a: [F192; 2], b: [F192; 2]) -> [__m256i; 3] {
-        // One coefficient of both elements, in the low qword of each lane.
-        let pack = |c: [u64; 2]| _mm256_set_epi64x(0, c[1] as i64, 0, c[0] as i64);
-        let (a0, a1, a2) = (pack(a.map(|e| e.c0)), pack(a.map(|e| e.c1)), pack(a.map(|e| e.c2)));
-        let (b0, b1, b2) = (pack(b.map(|e| e.c0)), pack(b.map(|e| e.c1)), pack(b.map(|e| e.c2)));
-        // One instruction per base product covers both lanes.
-        let mul = |x, y| _mm256_clmulepi64_epi128::<0x00>(x, y);
-        let xor = |x, y| _mm256_xor_si256(x, y);
-        fold(
-            mul(a0, b0),
-            mul(a1, b1),
-            mul(a2, b2),
-            mul(xor(a0, a1), xor(b0, b1)),
-            mul(xor(a0, a2), xor(b0, b2)),
-            mul(xor(a1, a2), xor(b1, b2)),
-            xor,
-        )
+    #[inline(always)]
+    fn planes2(e: [F192; 2]) -> [__m256i; 3] {
+        // SAFETY: this module builds only with AVX2.
+        let pack = |c: [u64; 2]| unsafe { _mm256_set_epi64x(0, c[1] as i64, 0, c[0] as i64) };
+        [pack(e.map(|e| e.c0)), pack(e.map(|e| e.c1)), pack(e.map(|e| e.c2))]
     }
 
-    /// Two independent products in the two 128-bit lanes of a YMM register.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx2 are enabled.
+    /// Two independent products, one per 128-bit block: `field::x4::e2_mul`.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
+    #[inline(always)]
     pub fn mul_vec2(a: [F192; 2], b: [F192; 2]) -> [F192; 2] {
-        let [d0, d1, d2] = karatsuba_vec2(a, b);
-        // Lane i of c01 is [c0_i, c1_i]; the low qword of lane i of c2 is c2_i.
-        let c01 = reduce_halves256(d0, d1);
-        let c2 = reduce_lanes256(d2, _mm256_unpackhi_epi64(d2, d2));
+        let [c01, c2] = ::field::x4::e2_mul(planes2(a), planes2(b));
         let (w01, w2) = (bits::<__m256i, [u64; 4]>(c01), bits::<__m256i, [u64; 4]>(c2));
         std::array::from_fn(|i| F192::new(w01[2 * i], w01[2 * i + 1], w2[2 * i]))
     }
 
-    /// Two independent unreduced products, packed as for the reduced version.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx2 are enabled.
+    /// Two independent unreduced products: `field::x4::e2_mul_unreduced`.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx2"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
+    #[inline(always)]
     pub fn mul_unreduced_vec2(a: [F192; 2], b: [F192; 2]) -> [F192Unreduced; 2] {
-        let d = karatsuba_vec2(a, b).map(bits::<__m256i, [[u64; 2]; 2]>);
+        let d = ::field::x4::e2_mul_unreduced(planes2(a), planes2(b)).map(bits::<__m256i, [[u64; 2]; 2]>);
         std::array::from_fn(|i| F192Unreduced {
             coeffs: [d[0][i], d[1][i], d[2][i]],
         })
@@ -621,60 +562,6 @@ pub mod x86_64 {
         std::array::from_fn(|i| F192Unreduced {
             coeffs: [d[0][i], d[1][i], d[2][i]],
         })
-    }
-
-    /// The six products of `mul_by_pairs` on two lanes, for a machine with VPCLMULQDQ but no AVX-512.
-    #[cfg(all(
-        target_feature = "vpclmulqdq",
-        target_feature = "avx2",
-        not(target_feature = "avx512f")
-    ))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
-    fn mul_by_pairs_ymm(lo: __m256i, hi: __m256i, c2: __m256i, k: __m256i) -> [__m256i; 6] {
-        [
-            _mm256_clmulepi64_epi128::<0x00>(lo, k),
-            _mm256_clmulepi64_epi128::<0x01>(lo, k),
-            _mm256_clmulepi64_epi128::<0x10>(hi, k),
-            _mm256_clmulepi64_epi128::<0x11>(hi, k),
-            _mm256_clmulepi64_epi128::<0x00>(c2, k),
-            _mm256_clmulepi64_epi128::<0x11>(c2, k),
-        ]
-    }
-
-    /// [`super::dot_base`] in two YMM halves.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx2 are enabled.
-    #[cfg(all(
-        target_feature = "vpclmulqdq",
-        target_feature = "avx2",
-        not(target_feature = "avx512f")
-    ))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx2")]
-    pub fn dot_base_ymm(w: &[super::Weights8], k: &[F64]) -> F192Unreduced {
-        let xor = |x, y| _mm256_xor_si256(x, y);
-        let mut acc = [_mm256_setzero_si256(); 3];
-        for (w, k) in w.iter().zip(k.as_chunks::<8>().0) {
-            for half in 0..2 {
-                let kv = bits::<[F64; 4], __m256i>(k.as_chunks::<4>().0[half]);
-                let [lo, hi, c2] = [&w.lo, &w.hi, &w.c2].map(|c| bits::<[u64; 4], __m256i>(c.as_chunks::<4>().0[half]));
-                let [e0, e1, o0, o1, e2, o2] = mul_by_pairs_ymm(lo, hi, c2, kv);
-                acc = [
-                    xor(acc[0], xor(e0, o0)),
-                    xor(acc[1], xor(e1, o1)),
-                    xor(acc[2], xor(e2, o2)),
-                ];
-            }
-        }
-        // Fold the two 128-bit lanes of each sum into one.
-        let lanes = acc.map(|a| {
-            let q = _mm_xor_si128(_mm256_castsi256_si128(a), _mm256_extracti128_si256::<1>(a));
-            bits::<__m128i, [u64; 2]>(q)
-        });
-        F192Unreduced { coeffs: lanes }
     }
 }
 

@@ -4,6 +4,8 @@
 //!
 //! With AVX-512F, AVX-512BW and VPCLMULQDQ, so are eight products at once and the mixed inner product (`x8`).
 //!
+//! With AVX2 and VPCLMULQDQ, so are four products at once, two `E` products and the mixed inner product (`x4`).
+//!
 //! `formal/Proofs/field_asm` proves each fragment computes what `formal/Spec/Field.lean` defines.
 //!
 //! On AArch64 with AES, each product, reduction and inverse is an assembly fragment of `asm/aarch64`.
@@ -41,6 +43,14 @@ use x86_64 as arch;
     target_feature = "vpclmulqdq"
 ))]
 pub mod x8;
+
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "avx2",
+    target_feature = "pclmulqdq",
+    target_feature = "vpclmulqdq"
+))]
+pub mod x4;
 
 #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
 mod aarch64;

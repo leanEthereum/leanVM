@@ -76,6 +76,46 @@ path = "rustc/asm/xmss-wrapper-x86_64.s"
 
 # The field fragments `crates/field` inlines.
 [[input_file]]
+name = "fieldK4MulAvx2"
+path = "../../crates/field/asm/x86_64/k4_mul_avx2.s"
+
+[[input_file]]
+name = "fieldE4MulSplitAvx2"
+path = "../../crates/field/asm/x86_64/e4_mul_split_avx2.s"
+
+[[input_file]]
+name = "fieldE4MulSumAvx2"
+path = "../../crates/field/asm/x86_64/e4_mul_sum_avx2.s"
+
+[[input_file]]
+name = "fieldSum4ReduceAvx2"
+path = "../../crates/field/asm/x86_64/sum4_reduce_avx2.s"
+
+[[input_file]]
+name = "fieldMixed4AddAvx2"
+path = "../../crates/field/asm/x86_64/mixed4_add_avx2.s"
+
+[[input_file]]
+name = "fieldMixed4MulAvx2"
+path = "../../crates/field/asm/x86_64/mixed4_mul_avx2.s"
+
+[[input_file]]
+name = "fieldMixed4ReduceAvx2"
+path = "../../crates/field/asm/x86_64/mixed4_reduce_avx2.s"
+
+[[input_file]]
+name = "fieldDotBaseAvx2"
+path = "../../crates/field/asm/x86_64/dot_base_avx2.s"
+
+[[input_file]]
+name = "fieldE2MulUnreducedAvx2"
+path = "../../crates/field/asm/x86_64/e2_mul_unreduced_avx2.s"
+
+[[input_file]]
+name = "fieldE2ReduceAvx2"
+path = "../../crates/field/asm/x86_64/e2_reduce_avx2.s"
+
+[[input_file]]
 name = "fieldDotBaseAvx512"
 path = "../../crates/field/asm/x86_64/dot_base_avx512.s"
 
@@ -305,11 +345,13 @@ srcDir = ".."
 roots = []
 globs = ["Bridge.FieldAsm.Code.+"]
 needs = [
-  "@/fieldDotBaseAvx512", "@/fieldE4MulUnreducedAvx512", "@/fieldE4ReduceAvx512", "@/fieldE8MulAvx512",
-  "@/fieldE8MulSumAvx512", "@/fieldE8MulUnreducedAvx512", "@/fieldEInvFrobAvx", "@/fieldEInvMulAvx",
-  "@/fieldEInvNormAvx", "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx", "@/fieldEMulKUnreducedAvx",
-  "@/fieldEMulUnreducedAvx", "@/fieldEReduceAvx", "@/fieldESquareAvx", "@/fieldK8MulAvx512", "@/fieldKInvAvx",
-  "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8MulAvx512", "@/fieldMixed8ReduceAvx512",
+  "@/fieldDotBaseAvx2", "@/fieldE2MulUnreducedAvx2", "@/fieldE2ReduceAvx2", "@/fieldK4MulAvx2", "@/fieldE4MulSplitAvx2",
+  "@/fieldE4MulSumAvx2", "@/fieldSum4ReduceAvx2", "@/fieldMixed4AddAvx2", "@/fieldMixed4MulAvx2",
+  "@/fieldMixed4ReduceAvx2", "@/fieldDotBaseAvx512", "@/fieldE4MulUnreducedAvx512", "@/fieldE4ReduceAvx512",
+  "@/fieldE8MulAvx512", "@/fieldE8MulSumAvx512", "@/fieldE8MulUnreducedAvx512", "@/fieldEInvFrobAvx",
+  "@/fieldEInvMulAvx", "@/fieldEInvNormAvx", "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx",
+  "@/fieldEMulKUnreducedAvx", "@/fieldEMulUnreducedAvx", "@/fieldEReduceAvx", "@/fieldESquareAvx", "@/fieldK8MulAvx512",
+  "@/fieldKInvAvx", "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8MulAvx512", "@/fieldMixed8ReduceAvx512",
   "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon", "@/fieldEInvModulusNeon", "@/fieldEInvMulNeon",
   "@/fieldEInvNormNeon", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3", "@/fieldEMulKUnreducedNeon", "@/fieldEMulNeon",
   "@/fieldEMulNeonSha3", "@/fieldEMulUnreducedNeon", "@/fieldEMulUnreducedNeonSha3", "@/fieldEReduceNeon",

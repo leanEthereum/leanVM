@@ -76,7 +76,7 @@ RULES = [
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
     # `formal/Bridge/FieldAsm` ingests the field's fragments, which `field_asm` proves, and
     # `field-operand-scan.py` checks their `asm!` against its contracts.
-    (r"crates/field/(asm/.*|src/x86_64\.rs|src/x8\.rs)", RUST_READERS | {"sig_asm"}, None),
+    (r"crates/field/(asm/.*|src/x86_64\.rs|src/x8\.rs|src/x4\.rs|src/aarch64\.rs)", RUST_READERS | {"sig_asm"}, None),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),

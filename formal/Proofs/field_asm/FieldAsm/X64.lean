@@ -8,6 +8,8 @@ public import FieldAsm.X64.X8
 public import FieldAsm.X64.X8Sums
 public import FieldAsm.X64.DotBase
 public import FieldAsm.X64.E4
+public import FieldAsm.X64.X4
+public import FieldAsm.X64.X4Lanes
 
 /-!
 # Root theorem witness for the x86-64 field fragments
@@ -43,6 +45,17 @@ theorem theorems_hold : FieldAsm.Statement.X64.Theorems where
   dotBaseAvx512 := dot_base_avx512
   e4MulUnreducedAvx512 := e4_mul_unreduced_avx512
   e4MulAvx512 := e4_mul_avx512
+  e2MulUnreducedAvx2 := e2_mul_unreduced_avx2
+  e2MulAvx2 := e2_mul_avx2
+  dotBaseAvx2 := dot_base_avx2
+  k4MulAvx2 := k4_mul_avx2
+  e4LaneMulSplitAvx2 := e4_lane_mul_split_avx2
+  e4LaneMulAvx2 := e4_lane_mul_avx2
+  e4LaneMulSumAvx2 := e4_lane_mul_sum_avx2
+  sum4ReduceAvx2 := sum4_reduce_avx2
+  mixed4AddAvx2 := mixed4_add_avx2
+  mixed4MulAvx2 := mixed4_mul_avx2
+  mixed4ReduceAvx2 := mixed4_reduce_avx2
 
 /-- info: 'FieldAsm.X64.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
