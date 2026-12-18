@@ -16,7 +16,7 @@ const _: () = assert!(cfg!(target_endian = "little"));
 
 pub use merkle::MerkleTree;
 pub use stack_open::{Committed, RingSwitchOpen, StackClaim, commit, open};
-pub use whir::{Dense, dot_par, fold_rounds, sample_queries};
+pub use whir::{Dense, FoldRounds, dot_par, sample_queries};
 pub use whir_induce::induce_prefix;
 
 /// `len` values written by the pool `N` at a time, `chunk(k)` giving values `N k..N k + N`, those past `len` dropped.

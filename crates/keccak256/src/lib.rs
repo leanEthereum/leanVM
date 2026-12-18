@@ -6,8 +6,8 @@
 //!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
-//! - [`shake256`], FIPS 202's SHAKE256, with which the signature schemes derive their secrets, [`shake256_many`], its
-//!   batched form over one-block inputs, and [`hash_secret`], Keccak-256 of a secret.
+//! - [`shake256`], FIPS 202's SHAKE256, for the signature schemes' secrets, [`shake256_many`], its batched form over
+//!   one-block inputs, [`shake256_hash_many`], the one over public inputs, and [`hash_secret`], Keccak-256 of a secret.
 //! - [`positions`], the permutation one bit position at a time, as `keccak_gkr` proves it.
 //! - [`th`], the tweakable hash of leanXMSS and leanSPHINCS, keyed by FIPS 205's compressed address [`adrs`], and
 //!   [`frame`], FIPS 205's pure framing of a context.
@@ -425,6 +425,9 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
     digest_of(&state)
 }
 
+// Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
+pub use lanes::shake256_hash_many;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -501,6 +504,26 @@ mod tests {
                     let data = pattern(n * len);
                     let mut got = vec![0; n * out_len];
                     shake256_many(&data, len, &mut got, out_len);
+                    for (i, got) in got.chunks(out_len).enumerate() {
+                        let mut want = vec![0; out_len];
+                        shake256(&[&data[i * len..][..len]], &mut want);
+                        assert_eq!(got, want, "{len} {out_len} {n}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The batched SHAKE256 of public inputs, whole groups and the remainder, at lengths on each side of a block
+    /// boundary and each output length, against the one-input form.
+    #[test]
+    fn batched_shake_hash_matches_one_shot() {
+        for len in [0usize, 8, 80, 135, 136, 137, 384, 408, 512] {
+            for out_len in [8, 16, 24, 32, 40] {
+                for n in [0, 1, MAX_WIDTH, 2 * MAX_WIDTH + 1] {
+                    let data = pattern(n * len);
+                    let mut got = vec![0; n * out_len];
+                    shake256_hash_many(&data, len, &mut got, out_len);
                     for (i, got) in got.chunks(out_len).enumerate() {
                         let mut want = vec![0; out_len];
                         shake256(&[&data[i * len..][..len]], &mut want);

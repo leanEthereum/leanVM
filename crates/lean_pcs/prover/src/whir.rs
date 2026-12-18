@@ -4,15 +4,15 @@
 use std::iter::repeat_n;
 use std::ops::Add;
 
-use lean_pcs_verifier::{EXT_DEG, Level, mask_weight, ood_points};
+use lean_pcs_verifier::{DIGEST_BYTES, Digest, EXT_DEG, Level, mask_weight, ood_points};
 use pcs::ntt::{self, AdditiveNttF64};
-use pcs::{Dense, MerkleTree, collect_chunks, dot_par, fold_rounds, induce_prefix, sample_queries};
+use pcs::{Dense, FoldRounds, MerkleTree, collect_chunks, dot_par, induce_prefix, sample_queries};
 use primitives::field::{Acc8, F64, F64x8, F192, F192x8, dot, powers};
-use primitives::hash::{OUT_LEN, hash_many};
+use primitives::hash::shake256_hash_many;
 use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
 use rand::{CryptoRng, Rng};
-use verifier::{E, K, QUERY_GRINDING_BITS};
+use verifier::{E, K};
 
 use crate::Committed;
 
@@ -57,11 +57,16 @@ fn lane_mask_weight(level: &Level, u: usize) -> Vec<E> {
     mask_weight(level.mask_len, E::from(K(u64::from(u.count_ones() % 2))))
 }
 
+/// SHAKE256-320 of each `len`-byte input of `data` into `out`, the hash of the oracles' Merkle trees.
+fn hash_many(data: &[u8], len: usize, out: &mut [u8]) {
+    shake256_hash_many(data, len, out, DIGEST_BYTES);
+}
+
 /// The oracle of a level, one Merkle leaf of `leaf_words` words of `K` at each domain point.
 pub(crate) struct Oracle {
     codeword: Vec<F64>,
     leaf_words: usize,
-    pub(crate) tree: MerkleTree,
+    pub(crate) tree: MerkleTree<DIGEST_BYTES>,
     /// The mask lane `g` of the base case, empty before the last level.
     base_case_mask: Vec<F192>,
 }
@@ -80,7 +85,7 @@ impl Oracle {
             (level.lane_len(), None),
             (1 << log_lane_len, None),
         ];
-        let mut leaves = parallel::filled(1 << log_domain, [0u8; OUT_LEN]);
+        let mut leaves = parallel::filled(1 << log_domain, [0u8; DIGEST_BYTES]);
         let codeword = tracing::info_span!("NTT", log_domain, leaf_words).in_scope(|| {
             // The transform starts from cyclic copies of the coefficients.
             let period = leaf_words << log_lane_len;
@@ -107,7 +112,7 @@ impl Oracle {
             );
             data
         });
-        let tree = tracing::info_span!("Merkle").in_scope(|| MerkleTree::from_leaves(leaves));
+        let tree = tracing::info_span!("Merkle").in_scope(|| MerkleTree::from_leaves_with(leaves, hash_many));
         Self {
             codeword,
             leaf_words,
@@ -297,6 +302,28 @@ struct Folded {
     weight: Vec<F192>,
 }
 
+/// A proof of work of `bits` bits before the next challenge. Zero bits is nothing.
+fn grind(ps: &mut ProverState, bits: u32) {
+    if bits > 0 {
+        tracing::info_span!("Grind").in_scope(|| ps.grind(bits));
+    }
+}
+
+/// The fold rounds of `level`, of index `index`: the polynomial of each round, a grind, then its challenge. Returns the
+/// challenges.
+fn fold_rounds(ps: &mut ProverState, lanes: &mut Dense, index: usize, level: &Level) -> Vec<F192> {
+    let round = |round| {
+        let _span = tracing::info_span!("Fold round", level = index, round).entered();
+        let [zero, infinity] = lanes.message();
+        ps.add_round_poly(&[zero, F192::ZERO, infinity], false);
+        grind(ps, level.grinding_bits);
+        let alpha = ps.sample();
+        lanes.fold(alpha);
+        alpha
+    };
+    (0..level.fold).map(round).collect()
+}
+
 /// Step 3 at the mask weights `sl_U(u, m)` and the batching challenge `epsilon` of steps 1 and 2: `ell_i` sumcheck
 /// rounds, lowest lane bit first, on the weight `epsilon W_u` of lane `u` plus `sl_U(u, m)` on its mask cells. `index`
 /// is the index of `level`.
@@ -308,7 +335,7 @@ fn sumcheck_rounds(
     epsilon: F192,
     state: WhirState,
 ) -> Folded {
-    let (fold, lane_count) = (level.fold, 1 << level.fold);
+    let fold = level.fold;
     let (lane, weight) = match state.lanes {
         Lanes::Initial {
             words,
@@ -321,15 +348,17 @@ fn sumcheck_rounds(
             let lane_eqs = points.each_ref().map(|point| eq_table(&point[..fold]));
             // Claim `h` weighs `epsilon^h` in `mu`, so `epsilon^(h + 1)` in `mu~ + epsilon mu`.
             let scales = powers(epsilon, 4);
-            let (mut weights, mut values) = (Vec::new(), Vec::new());
-            for u in 0..lane_count {
-                weights.extend((0..3).map(|h| scales[h + 1] * lane_eqs[h][u]));
-                weights.extend((0..level.mask_len).map(|c| mask_weights[c * lane_count + u]));
-                values.extend(lane_evals.each_ref().map(|lane_evals| lane_evals[u]));
-                let masks = level.seed_len()..level.seed_mask_len();
-                values.extend(masks.map(|c| F192::from(seed_mask[c * lane_count + u])));
-            }
-            let (weight, _, alphas) = product_sumcheck(ps, weights, values, 3 + level.mask_len, F192::ONE);
+            let masks = (level.seed_len() << fold)..(level.seed_mask_len() << fold);
+            let claim_weights = (0..3).flat_map(|h| lane_eqs[h].iter().map(move |&eq| (h, eq)));
+            let weights = claim_weights
+                .map(|(h, eq)| scales[h + 1] * eq)
+                .chain(mask_weights)
+                .collect();
+            let mask_cells = seed_mask[masks].iter().map(|&cell| F192::from(cell));
+            let values = lane_evals.iter().flatten().copied().chain(mask_cells).collect();
+            let mut rows = Dense { f: values, w: weights };
+            let alphas = fold_rounds(ps, &mut rows, index, level);
+            let weight = rows.w;
             let main_points = points.each_ref().map(|point| &point[fold..]);
             let folded_weight = folded_initial_weights(main_points, [weight[0], weight[1], weight[2]])
                 .into_iter()
@@ -348,7 +377,7 @@ fn sumcheck_rounds(
             drop(weight);
             weights.splice(main..main, repeat_n(F192::ZERO, seeds).chain(mask_weights));
             let mut dense = Dense { f: lanes, w: weights };
-            fold_rounds(ps, &mut dense, index, fold);
+            fold_rounds(ps, &mut dense, index, level);
             (dense.f, dense.w)
         }
     };
@@ -379,7 +408,9 @@ fn code_switch(
         _ => Vec::new(),
     };
     let next_oracle = Oracle::encode_next(next, &lanes, base_case_mask);
-    ps.add_root(&next_oracle.tree.root());
+    // The root travels as two scalars: its first three words, then its last two and a zero word.
+    let [w0, w1, w2, w3, w4] = Digest(next_oracle.tree.root()).words();
+    ps.add_scalars(&[F192::new(w0, w1, w2), F192::new(w3, w4, 0)]);
     let ood_point = ps.sample_vec(level.log_lane_len());
     let betas = ps.sample_vec(level.pad_len);
     assert!(betas.iter().any(|beta| !beta.is_zero()), "a nonzero pad weight");
@@ -389,7 +420,7 @@ fn code_switch(
     let ood_value =
         dot_par(&eq_ood[..main], &lanes[..main]) + dot(&eq_ood[main..][..cells.len()], cells) + dot(&betas, pad);
     ps.add_scalar(ood_value);
-    tracing::info_span!("Grind").in_scope(|| ps.grind(QUERY_GRINDING_BITS));
+    grind(ps, level.grinding_bits);
     let queries = sample_queries(ps, 1 << level.log_domain(), level.queries);
     let lam = ps.sample();
     ps.add_merkle_opening(folded.oracle.open(&queries));
@@ -413,13 +444,14 @@ fn base_case(ps: &mut ProverState, level: &Level, folded: Folded) {
     } = folded;
     let mu_star = dot(&weight, &oracle.base_case_mask);
     ps.add_scalar(mu_star);
+    grind(ps, level.grinding_bits);
     let gamma_star = ps.sample();
     let answer: Vec<F192> = (oracle.base_case_mask.iter())
         .zip(folded_lane)
         .map(|(&mask_cell, cell)| mask_cell + gamma_star * cell)
         .collect();
     ps.add_scalars(&answer);
-    tracing::info_span!("Grind").in_scope(|| ps.grind(QUERY_GRINDING_BITS));
+    grind(ps, level.grinding_bits);
     let queries = sample_queries(ps, 1 << level.log_domain(), level.queries);
     let main = 1 << level.main_vars;
     product_sumcheck(ps, weight[..main].to_vec(), answer[..main].to_vec(), 1, F192::ONE);
@@ -475,7 +507,7 @@ pub(crate) fn prove_whir(
 
 #[cfg(test)]
 mod tests {
-    use lean_pcs_verifier::{LOG_INV_RATE, PcsClaim, claim_iv, ladder, to_coefficient_order, verify_at_rate};
+    use lean_pcs_verifier::{LOG_INV_RATE, PcsClaim, claim_seed, ladder, to_coefficient_order, verify_at_rate};
     use rand::{SeedableRng, rngs::StdRng};
     use verifier::{Subspace, VerifierError, novel_eval};
 
@@ -503,7 +535,8 @@ mod tests {
                 point,
                 value: E::from(value),
             };
-            let mut ps = ProverState::new(claim_iv(&claim).words(), [0; 4]);
+            let [iv, public_input] = claim_seed(&claim).map(|half| half.words());
+            let mut ps = ProverState::new(iv, public_input);
             let Committed {
                 words,
                 seed_mask,

@@ -10,13 +10,23 @@ use std::iter::repeat_n;
 use std::rc::Rc;
 
 use verifier::{
-    Digest, E, INITIAL_FOLDING_FACTOR, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,
+    E, INITIAL_FOLDING_FACTOR, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, RESIDUAL_MAX_LOG,
     RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, Subspace,
-    Transcript, VerifierError, dot, eq_eval, eq_kernel, ext_row, multilinear_eval, powers, require, sample_queries,
-    sumcheck,
+    Transcript, VerifierError, dot, eq_eval, eq_kernel, ext_row, multilinear_eval, poly_eval, powers, require,
+    sample_queries, sumcheck,
 };
 
 use crate::EXT_DEG;
+use crate::hash::{Digest, next_root, open};
+
+/// Round-by-round target (bits): the error of every verifier message is at most `2^-SECURITY_BITS`, a ground
+/// message's after its grind.
+pub const SECURITY_BITS: u32 = 160;
+
+/// The default bits of the proof of work before each fold challenge, `gamma_star` and the queries of each level: the
+/// grind pays that part of the target, which lowers the query counts, and the fold rounds of the larger shapes need
+/// it. A shape that they do not bring to the target grinds more (`WHIR_EXTRA_GRINDING`).
+pub const GRINDING_BITS: u32 = 18;
 
 /// The least number of variables `n`.
 pub const MIN_VARIABLES: usize = 16;
@@ -47,10 +57,20 @@ impl Shape {
 /// Query counts by rate exponent and number of variables, one for each level, pinned by `whir_table`.
 #[rustfmt::skip]
 const WHIR_QUERIES: [[&[usize]; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
-    [&[244,62,46], &[244,62,46], &[244,62,46], &[233,59,39], &[228,58,36,34], &[226,57,34,30], &[225,56,33,27], &[224,56,33,25], &[224,56,33,24,23], &[224,56,32,23,21], &[224,56,32,23,20], &[225,56,32,23,19], &[225,56,32,23,18,17], &[225,56,32,23,18,16], &[226,56,32,23,18,16], &[226,56,32,23,18,15], &[227,56,32,23,18,15,14]],
-    [&[114,48,37], &[114,48,37], &[114,48,37], &[113,46,33], &[112,46,31,29], &[112,45,30,26], &[112,45,29,24], &[112,45,29,23], &[112,45,28,22,20], &[112,45,28,21,19], &[112,45,28,21,18], &[112,45,28,21,17], &[112,45,28,21,17,16], &[113,45,28,21,17,15], &[113,45,28,21,17,15], &[113,45,28,21,17,14], &[113,45,29,21,17,14,13]],
-    [&[75,39,31], &[75,39,31], &[75,39,31], &[75,38,28], &[75,38,27,25], &[75,38,26,23], &[75,38,26,21], &[75,38,25,20], &[75,38,25,20,19], &[75,38,25,19,17], &[75,38,25,19,17], &[75,38,25,19,16], &[75,38,25,19,16,15], &[75,38,25,19,16,14], &[75,38,25,19,16,14], &[75,38,25,19,16,14], &[75,38,25,19,16,13,13]],
-    [&[56,33,27], &[56,33,27], &[56,33,27], &[56,33,25], &[56,33,24,23], &[56,32,23,21], &[56,32,23,20], &[56,32,23,19], &[56,32,23,18,17], &[56,32,23,18,16], &[56,32,23,18,16], &[56,32,23,18,15], &[56,32,23,18,15,14], &[57,32,23,18,15,14], &[57,33,23,18,15,13], &[57,33,23,18,15,13], &[57,33,23,18,15,13,12]],
+    [&[328,82,63], &[328,82,63], &[328,82,63], &[308,77,53], &[300,75,48,47], &[297,74,45,40], &[296,73,43,36], &[297,73,43,33], &[298,73,42,31,30], &[300,73,42,31,28], &[303,73,42,30,26], &[305,74,42,30,25], &[309,74,42,30,24,23], &[313,74,43,30,24,22], &[311,74,42,30,24,21], &[302,72,41,29,23,21], &[300,72,41,29,23,21,20]],
+    [&[148,62,50], &[148,62,50], &[148,62,50], &[147,60,44], &[146,59,40,39], &[146,59,39,35], &[146,59,38,32], &[147,59,37,30], &[147,59,37,28,27], &[148,59,37,28,25], &[149,59,37,28,24], &[150,59,37,28,23], &[151,60,37,28,23,22], &[150,59,37,27,22,21], &[147,58,36,27,22,21], &[143,57,36,26,21,20], &[141,56,35,26,21,20,20]],
+    [&[98,51,41], &[98,51,41], &[98,51,41], &[97,50,37], &[97,49,35,34], &[97,49,34,31], &[97,49,33,28], &[98,49,33,27], &[98,49,33,26,25], &[99,49,33,26,24], &[99,49,33,26,22], &[100,50,33,26,22], &[98,49,33,25,21,21], &[96,48,32,24,21,20], &[94,47,32,24,21,20], &[92,46,31,23,20,21], &[92,46,31,23,20,21,21]],
+    [&[73,43,36], &[73,43,36], &[73,43,36], &[73,42,33], &[73,42,31,30], &[73,42,31,28], &[73,42,30,26], &[74,42,30,25], &[74,42,30,24,23], &[74,43,30,24,22], &[74,42,30,24,21], &[72,41,29,23,21], &[72,41,29,23,21,20], &[70,40,29,22,20,20], &[69,40,28,22,20,21], &[68,39,28,22,20,21], &[67,38,27,21,20,21,22]],
+];
+
+/// The bits that a shape grinds beyond [`GRINDING_BITS`], by rate exponent and number of variables, pinned by
+/// `whir_table`, whose parameter search gives them.
+#[rustfmt::skip]
+const WHIR_EXTRA_GRINDING: [[u32; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5, 7],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 8, 9],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 6, 8, 10, 12],
 ];
 
 /// One level of the opening, with `2^fold` lanes. A lane holds four kinds of cells.
@@ -88,6 +108,8 @@ pub struct Level {
     pub aux_len: usize,
     /// The number of pad cells, zero at the last level.
     pub pad_len: usize,
+    /// The bits of the proof of work before each of its fold challenges, its queries and `gamma_star`.
+    pub grinding_bits: u32,
 }
 
 impl Level {
@@ -140,14 +162,16 @@ fn ladder_shape(n: usize, log_inv_rate: usize) -> Vec<(usize, usize)> {
 }
 
 /// The levels from `index`, with `main_vars_before` variables before its folds and `aux_len` aux cells per lane, until
-/// either list ends. The mask has `2 * 3` cells of `K` at level 0 and 2 cells of `E` after (ZOOK Definition 6.1). The
-/// pad fills the next row of the next level's lanes with at least one cell (ZOOK equation (13)).
+/// either list ends, each with proofs of work of `grinding_bits`. The mask has `2 * 3` cells of `K` at level 0 and 2
+/// cells of `E` after (ZOOK Definition 6.1). The pad fills the next row of the next level's lanes with at least one
+/// cell (ZOOK equation (13)).
 fn levels_from(
     index: usize,
     main_vars_before: usize,
     aux_len: usize,
     shape: &[(usize, usize)],
     queries: &[usize],
+    grinding_bits: u32,
 ) -> Vec<Level> {
     let ([(fold, log_inv_rate), rest @ ..], [queries, more_queries @ ..]) = (shape, queries) else {
         return Vec::new();
@@ -169,6 +193,7 @@ fn levels_from(
         mask_len,
         aux_len,
         pad_len,
+        grinding_bits,
     };
     let mut levels = vec![level];
     levels.extend(levels_from(
@@ -177,15 +202,16 @@ fn levels_from(
         next_aux_len,
         rest,
         more_queries,
+        grinding_bits,
     ));
     levels
 }
 
 /// The levels of `2^n` words at the rate exponent `log_inv_rate` with `queries[i]` queries at level `i`, until either
-/// ends.
+/// ends, and proofs of work of `grinding_bits`.
 #[doc(hidden)]
-pub fn ladder_with_queries(n: usize, log_inv_rate: usize, queries: &[usize]) -> Vec<Level> {
-    levels_from(0, n, 0, &ladder_shape(n, log_inv_rate), queries)
+pub fn ladder_with_queries(n: usize, log_inv_rate: usize, queries: &[usize], grinding_bits: u32) -> Vec<Level> {
+    levels_from(0, n, 0, &ladder_shape(n, log_inv_rate), queries, grinding_bits)
 }
 
 /// The levels of `2^n` words at the rate exponent `log_inv_rate`, or `None` for an unsupported shape or a query table
@@ -195,8 +221,12 @@ pub fn ladder(n: usize, log_inv_rate: usize) -> Option<Vec<Level>> {
         return None;
     }
     let shape = ladder_shape(n, log_inv_rate);
-    let queries = WHIR_QUERIES[log_inv_rate - MIN_LOG_INV_RATE][n - MIN_VARIABLES];
-    (shape.len() == queries.len()).then(|| levels_from(0, n, 0, &shape, queries))
+    let (rate, size) = (log_inv_rate - MIN_LOG_INV_RATE, n - MIN_VARIABLES);
+    let (queries, grinding_bits) = (
+        WHIR_QUERIES[rate][size],
+        GRINDING_BITS + WHIR_EXTRA_GRINDING[rate][size],
+    );
+    (shape.len() == queries.len()).then(|| levels_from(0, n, 0, &shape, queries, grinding_bits))
 }
 
 /// A lane of `lane_len` cells in the coefficient order from the lane in the weight order.
@@ -423,9 +453,28 @@ fn initial_state(epsilon: E, claims: [(Vec<E>, E); 3]) -> WhirState {
     }
 }
 
+/// `rounds` sumcheck rounds of degree 2 on `claim`, each challenge after a grind of `grinding_bits`: the challenges and
+/// the claim at them.
+fn ground_sumcheck(
+    transcript: &mut Transcript,
+    mut claim: E,
+    rounds: usize,
+    grinding_bits: u32,
+) -> Result<(Vec<E>, E), VerifierError> {
+    let mut point = Vec::with_capacity(rounds);
+    for _ in 0..rounds {
+        let message = transcript.sumcheck_round_poly(3, claim, None)?;
+        transcript.grind_check(grinding_bits)?;
+        let challenge = transcript.sample();
+        point.push(challenge);
+        claim = poly_eval(&message, challenge);
+    }
+    Ok((point, claim))
+}
+
 /// Step 3 at the mask sum `mu~` and the batching challenge `epsilon` of steps 1 and 2: `ell_i` sumcheck rounds on
-/// `mu~ + epsilon mu`, lowest lane bit first. The weight becomes `epsilon` times the weight folded at `alphas`, and
-/// `sl_U(alphas, m)` on the mask cells (ZOOK equation (12)).
+/// `mu~ + epsilon mu`, lowest lane bit first, each `alpha` after a grind. The weight becomes `epsilon` times the weight
+/// folded at `alphas`, and `sl_U(alphas, m)` on the mask cells (ZOOK equation (12)).
 fn sumcheck_rounds(
     transcript: &mut Transcript,
     level: &Level,
@@ -433,7 +482,12 @@ fn sumcheck_rounds(
     epsilon: E,
     mut state: WhirState,
 ) -> Result<Folded, VerifierError> {
-    let (alphas, claim) = sumcheck(transcript, mask_sum + epsilon * state.claim, 3, &vec![None; level.fold])?;
+    let (alphas, claim) = ground_sumcheck(
+        transcript,
+        mask_sum + epsilon * state.claim,
+        level.fold,
+        level.grinding_bits,
+    )?;
     let eqs = eq_kernel(&alphas);
     let aux_weight = (state.aux_weight_at)(&alphas, &eqs);
     for glued in &mut state.glued {
@@ -463,18 +517,18 @@ fn code_switch(
     root: Digest,
     folded: Folded,
 ) -> Result<(WhirState, Digest), VerifierError> {
-    let next_root = transcript.next_digest()?;
+    let next_root = next_root(transcript)?;
     let ood_point = transcript.samples(level.log_lane_len());
     let betas = transcript.samples(level.pad_len);
     let ood_value = transcript.next_scalar()?;
-    transcript.grind_check(QUERY_GRINDING_BITS)?;
+    transcript.grind_check(level.grinding_bits)?;
     let queries = sample_queries(transcript, level.log_domain(), level.queries);
     let lam = transcript.sample();
     let query_weights = Rc::new(powers(lam, queries.len()));
     let subspace_at_leaf = subspace_at_leaf(level);
     let whats: Rc<Vec<Vec<K>>> = Rc::new(queries.iter().map(|&x| subspace_at_leaf(x)).collect());
     let leaf_words = if index == 0 { 1 } else { EXT_DEG } << level.fold;
-    let leaves = transcript.merkle(root, level.log_domain(), &queries, leaf_words, leaf_words)?;
+    let leaves = open(transcript, root, level.log_domain(), &queries, leaf_words, |_, _| ())?;
     let lanes_of = |leaf: &[K]| -> Vec<E> {
         if index == 0 {
             leaf.iter().map(|&word| E::from(word)).collect()
@@ -527,14 +581,15 @@ fn code_switch(
 }
 
 /// Step 5, the base case at the folded lane `F`, its weight `W'`, the claim `mu' = <W', F>` and a mask lane `g`. It
-/// reads `mu* = <W', g>` from the prover, samples `gamma*`, and checks `<W', answer> = mu* + gamma* mu'` for
-/// `answer = g + gamma* F`, and the Merkle path of each opened leaf `x` with `P_g(x) = P_answer(x) + gamma* P_F(x)` at
-/// its end.
+/// reads `mu* = <W', g>` from the prover, samples `gamma*` after a grind, and checks
+/// `<W', answer> = mu* + gamma* mu'` for `answer = g + gamma* F`, and the Merkle path of each opened leaf `x` with
+/// `P_g(x) = P_answer(x) + gamma* P_F(x)` at its end.
 fn base_case(transcript: &mut Transcript, level: &Level, root: Digest, folded: Folded) -> Result<(), VerifierError> {
     let mu_star = transcript.next_scalar()?;
+    transcript.grind_check(level.grinding_bits)?;
     let gamma_star = transcript.sample();
     let answer = transcript.next_scalars(level.lane_len())?;
-    transcript.grind_check(QUERY_GRINDING_BITS)?;
+    transcript.grind_check(level.grinding_bits)?;
     let queries = sample_queries(transcript, level.log_domain(), level.queries);
     let main = 1 << level.main_vars;
     // The known contribution of the seed, mask and aux cells to `<W', answer>` goes into the target. The sumcheck
@@ -553,7 +608,7 @@ fn base_case(transcript: &mut Transcript, level: &Level, root: Digest, folded: F
     let (coefficients, subspace_at_leaf) = (to_coefficient_order(level, &answer), subspace_at_leaf(level));
     let row_words = EXT_DEG << level.fold;
     // The proof does not hold `P_g(x)`, so the verifier adds it to the end of each opened leaf.
-    transcript.merkle_with(root, level.log_domain(), &queries, row_words, row_words, |x, row| {
+    open(transcript, root, level.log_domain(), &queries, row_words, |x, row| {
         let g_at_leaf = novel_eval(&coefficients, &subspace_at_leaf(x)) + gamma_star * dot(&folded.eqs, &ext_row(row));
         row.extend([g_at_leaf.c0, g_at_leaf.c1, g_at_leaf.c2].map(K));
     })?;
@@ -789,6 +844,7 @@ mod tests {
                 mask_len: 2,
                 aux_len: 1,
                 pad_len: 0,
+                grinding_bits: 0,
             };
             let aux_len = (level.seed_mask_aux_len() >> fold) + 1;
             level.pad_len = (aux_len << fold) - level.seed_mask_aux_len();

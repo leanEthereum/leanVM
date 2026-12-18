@@ -6,7 +6,7 @@
 
 //! The WHIR parameter search of leanPCS: `verifier`'s search (the round-by-round soundness analysis of the PCS annex,
 //! Theorem `thm:rbr`) on the levels of the opening of ZOOK Construction 11.1, whose query counts `WHIR_QUERIES`
-//! records.
+//! records, and whose grinds `WHIR_EXTRA_GRINDING`.
 //!
 //! Level `i` commits to an interleaved Reed-Solomon code of block length `n_i` whose lanes have `D_i` cells (main, aux,
 //! mask and seed cells), folds `ell_i` variables and has `omega_i` queries. `mu_i` is the number of coordinates of the
@@ -20,26 +20,32 @@
 //!   and no pad, and its error `C(L_0, 2) (mu_0 / q)^2` is below this entry;
 //! - level `i`'s batching `epsilon` of its mask sum and claims: `3 L_0 / q` at level 0, over the evaluation and the
 //!   two OOD claims, and `L_i / q` after it (ZOOK Theorem 6.3);
-//! - each fold round's `alpha` at level `i`: `(2 L_i + a_i) / q`;
+//! - each fold round's `alpha` at level `i`: `(2 L_i + a_i) / q`, after the shape's `grinding_bits`;
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message:
-//!   `(1 - gamma_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after [`QUERY_GRINDING_BITS`]; at the final level, whose rows
-//!   are checked against the disclosed answer, `(1 - gamma_i)^omega_i`;
+//!   `(1 - gamma_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after `grinding_bits`; at the final level, whose rows are
+//!   checked against the disclosed answer, `(1 - gamma_i)^omega_i`;
 //! - the final level's `gamma_star`, which combines the folded lane with the mask lane: `(L_i + a_i) / q` (ZOOK Lemma
-//!   7.4), below a fold round's;
+//!   7.4), below a fold round's, after `grinding_bits`;
 //! - each tail sumcheck round: `2 / q`.
 //!
-//! Round-by-round soundness means every entry individually clears [`verifier::SECURITY_BITS`]: the Fiat-Shamir error
-//! per random-oracle query is the maximum of the entries, not their sum. The search compares the negative `log2` of
-//! the entries in floating point. The queries set the seed cells, so the lane lengths: the counts are a fixed point,
-//! reached from one query per level.
+//! Round-by-round soundness means every entry individually clears [`lean_pcs_verifier::SECURITY_BITS`], a ground
+//! message with its grind: the Fiat-Shamir error per random-oracle query is the maximum of the entries, not their
+//! sum. The search compares the negative `log2` of the entries in floating point. The queries set the seed cells, so
+//! the lane lengths: the search raises the counts until no level needs more, from those of the Johnson radius at the
+//! level's rate exponent, `ceil(2 ground_bits / nu_i)`, which no slack goes below.
+//!
+//! A shape grinds [`GRINDING_BITS`] where this search reaches the target with them. Elsewhere it takes the first
+//! `grinding_bits` above them at which the search does, then each bit fewer at which the search reaches the target from
+//! the counts found: a longer lane lowers the error of its fold rounds.
 
-use lean_pcs_verifier::{Level, MAX_VARIABLES, ladder_with_queries};
-use verifier::QUERY_GRINDING_BITS;
+use lean_pcs_verifier::{GRINDING_BITS, Level, MAX_VARIABLES, ladder_with_queries};
 
-const SECURITY_BITS: f64 = verifier::SECURITY_BITS as f64;
+const SECURITY_BITS: f64 = lean_pcs_verifier::SECURITY_BITS as f64;
 
-/// What a query message must clear on its own, the grind paying the rest.
-const QUERY_BITS: f64 = SECURITY_BITS - QUERY_GRINDING_BITS as f64;
+/// What a message of `level` ground by its `grinding_bits` must clear on its own, the grind paying the rest.
+fn ground_bits(level: &Level) -> f64 {
+    SECURITY_BITS - level.grinding_bits as f64
+}
 
 /// `log2 |E|`.
 const LOG_Q: f64 = 192.0;
@@ -132,13 +138,13 @@ impl Code {
 
 /// One level of the ladder and the parameters its analysis found.
 pub(crate) struct WhirLevelConfig {
-    /// The level's folds, rate and lanes, the lanes for `level.queries` queries.
-    level: Level,
+    /// The level's folds, rate, lanes and grinds, the lanes for `level.queries` queries.
+    pub(crate) level: Level,
     code: Code,
     /// Variables of the committed message, the log of its length rounded up.
     mu: usize,
-    /// Query count `t`, the least that clears the query message.
-    pub(crate) queries: usize,
+    /// Query count `t`, the larger of `level.queries` and the least that clears the query message.
+    queries: usize,
 }
 
 /// The slack `eta = sqrt(rho) / m`, rounded up if necessary to keep `theta <= m`.
@@ -156,22 +162,41 @@ fn eta_for_theta(level: &Level, m: usize) -> Code {
     code
 }
 
+/// The least slack above `sqrt(rho) / 3` whose list clears the OOD point and the batching `epsilon`, or `None` if
+/// `sqrt(rho) / 3` clears them. There `theta` stays 3, and as the slack grows the list shrinks and the queries grow.
+fn slack_for_list(level: &Level, mu: usize, batch_numerator: f64) -> Option<Code> {
+    let mut code = eta_for_theta(level, 3);
+    let clears_list = |code: &Code| {
+        clears(code.ood_bits(mu), SECURITY_BITS) && clears(code.list_bits(batch_numerator), SECURITY_BITS)
+    };
+    if clears_list(&code) {
+        return None;
+    }
+    // `L = 1 / (2 eta sqrt(rho))` is at most `budget / batch_numerator` and `sqrt(2 budget / (mu + 1))`.
+    let budget = (LOG_Q - SECURITY_BITS).exp2();
+    let list = (budget / batch_numerator).min((2.0 * budget / (mu + 1) as f64).sqrt());
+    code.eta = 1.0 / (2.0 * list * code.rho().sqrt());
+    // The margin of `clears`.
+    while !clears_list(&code) {
+        code.eta *= 1.0 + 1e-10;
+    }
+    Some(code)
+}
+
 /// The slack with the fewest queries before the next level's batching joins the query message, ties to the smallest
-/// `theta`, among those whose level-local entries (the fold rounds, the OOD point and the batching `epsilon`) clear the
-/// target.
+/// `theta`, among those whose level-local entries (the fold rounds, the OOD point and the batching `epsilon`) clear
+/// their targets: `sqrt(rho) / m` for each `m >= 3`, and [`slack_for_list`].
 fn search_level(level: &Level, mu: usize, level0: bool) -> Option<(Code, usize)> {
     let mut best: Option<(Code, usize)> = None;
     let batch_numerator = if level0 { LEVEL0_BATCH_NUMERATOR } else { 1.0 };
-    for m in 3..=MAX_THETA {
-        let code = eta_for_theta(level, m);
-        if code.gamma() <= 0.0 {
+    let grid = (3..=MAX_THETA).map(|m| eta_for_theta(level, m));
+    // `a` and `L` grow with `theta`: once the fold rounds fail, every larger parameter does.
+    let grid = grid.take_while(|code| code.gamma() <= 0.0 || clears(code.fold_bits(), ground_bits(level)));
+    for code in grid.chain(slack_for_list(level, mu, batch_numerator)) {
+        if code.gamma() <= 0.0 || !clears(code.fold_bits(), ground_bits(level)) {
             continue;
         }
-        // `a` and `L` grow with `theta`: once the fold rounds fail, every larger parameter does.
-        if !clears(code.fold_bits(), SECURITY_BITS) {
-            break;
-        }
-        let queries = (QUERY_BITS / -(1.0 - code.gamma()).log2()).ceil() as usize;
+        let queries = (ground_bits(level) / -(1.0 - code.gamma()).log2()).ceil() as usize;
         let local = clears(code.ood_bits(mu), SECURITY_BITS) && clears(code.list_bits(batch_numerator), SECURITY_BITS);
         if local && queries as f64 <= code.block_len() && best.is_none_or(|(_, q)| queries < q) {
             best = Some((code, queries));
@@ -180,8 +205,8 @@ fn search_level(level: &Level, mu: usize, level0: bool) -> Option<(Code, usize)>
     best
 }
 
-/// The configurations of the levels of `ladder` over `2^log_n` words, the counts raised for the next level's batching.
-/// `None` when the search of a level fails or a count passes its block length.
+/// The configurations of the levels of `ladder` over `2^log_n` words, the counts at least those of `ladder` and raised
+/// for the next level's batching. `None` when the search of a level fails or a count passes its block length.
 fn derive(log_n: usize, ladder: &[Level]) -> Option<Vec<WhirLevelConfig>> {
     let mut levels = ladder
         .iter()
@@ -195,7 +220,7 @@ fn derive(log_n: usize, ladder: &[Level]) -> Option<Vec<WhirLevelConfig>> {
                 level,
                 code,
                 mu,
-                queries,
+                queries: queries.max(level.queries),
             })
         })
         .collect::<Option<Vec<_>>>()?;
@@ -203,7 +228,7 @@ fn derive(log_n: usize, ladder: &[Level]) -> Option<Vec<WhirLevelConfig>> {
     for i in 0..levels.len() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
         let lv = &mut levels[i];
-        while !clears(lv.code.query_bits(lv.queries, next_list), QUERY_BITS) {
+        while !clears(lv.code.query_bits(lv.queries, next_list), ground_bits(&lv.level)) {
             lv.queries += 1;
             if lv.queries as f64 > lv.code.block_len() {
                 return None;
@@ -213,20 +238,45 @@ fn derive(log_n: usize, ladder: &[Level]) -> Option<Vec<WhirLevelConfig>> {
     Some(levels)
 }
 
-/// The production levels of a shape in the window: iterates from one query per level until the counts reproduce
-/// themselves.
-pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> {
-    let mut queries = vec![1; MAX_VARIABLES];
+/// The levels of a shape at proofs of work of `grinding_bits`: raises the counts from `queries` until no level needs
+/// more. `None` when the analysis does not reach the target at one of these counts.
+fn levels_from(
+    log_n: usize,
+    log_inv_rate: usize,
+    grinding_bits: u32,
+    mut queries: Vec<usize>,
+) -> Option<Vec<WhirLevelConfig>> {
     loop {
-        let ladder = ladder_with_queries(log_n, log_inv_rate, &queries);
-        let levels = derive(log_n, &ladder)
-            .unwrap_or_else(|| panic!("rate {log_inv_rate}, log_n {log_n}: no config clears {SECURITY_BITS} bits"));
+        let levels = derive(
+            log_n,
+            &ladder_with_queries(log_n, log_inv_rate, &queries, grinding_bits),
+        )?;
         if levels.iter().all(|lv| lv.queries == lv.level.queries) {
-            return levels;
+            return Some(levels);
         }
-        assert!(levels.iter().all(|lv| lv.queries >= lv.level.queries));
         queries = levels.iter().map(|lv| lv.queries).collect();
     }
+}
+
+/// The production levels of a shape in the window. From the counts of the Johnson radius, the first proofs of work
+/// from [`GRINDING_BITS`] up that reach the target, then each bit fewer that reaches it from the counts found.
+pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> {
+    let johnson = |grinding_bits| {
+        let shape = ladder_with_queries(log_n, log_inv_rate, &[0; MAX_VARIABLES], grinding_bits);
+        let count = |level: &Level| (2.0 * ground_bits(level) / level.log_inv_rate as f64).ceil() as usize;
+        shape.iter().map(count).collect()
+    };
+    let mut levels = (GRINDING_BITS..u64::BITS)
+        .find_map(|grinding_bits| levels_from(log_n, log_inv_rate, grinding_bits, johnson(grinding_bits)))
+        .unwrap_or_else(|| panic!("rate {log_inv_rate}, log_n {log_n}: no grind clears {SECURITY_BITS} bits"));
+    while levels[0].level.grinding_bits > GRINDING_BITS {
+        let counts = levels.iter().map(|lv| lv.level.queries).collect();
+        let Some(fewer) = levels_from(log_n, log_inv_rate, levels[0].level.grinding_bits - 1, counts) else {
+            break;
+        };
+        levels = fewer;
+    }
+    levels
 }
 
 /// Prints each level's query count and its fold, OOD, batching and query bounds in bits, from `WHIR_NUM_VARS` (default
@@ -249,15 +299,16 @@ fn print_whir_query_counts() {
         let batching = lv.code.list_bits(if i == 0 { LEVEL0_BATCH_NUMERATOR } else { 1.0 });
         let entry = format!("ood {:.2}, batching {batching:.2}", lv.code.ood_bits(lv.mu));
         println!(
-            "L{i}: rate=1/{}, queries={}, theta={}, eta={:.6e}, list={:.1}, fold {:.4}, {entry}, query_bits {:.4} + {}",
+            "L{i}: rate=1/{}, queries={}, theta={}, eta={:.6e}, list={:.1}, fold {:.4} + {}, {entry}, query_bits {:.4} + {}",
             1usize << lv.level.log_inv_rate,
             lv.queries,
             lv.code.theta(),
             lv.code.eta,
             lv.code.list(),
             lv.code.fold_bits(),
+            lv.level.grinding_bits,
             lv.code.query_bits(lv.queries, next_list),
-            QUERY_GRINDING_BITS,
+            lv.level.grinding_bits,
         );
     }
 }

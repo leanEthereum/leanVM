@@ -8,11 +8,12 @@ public import Spec.Verifier.Whir
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the two values `f` takes at two points that the
 commitment fixes. The protocol is honest-verifier zero knowledge for one honest opening, given
-these values. It is ZOOK [CFW26] (ePrint 2026/391) Construction 11.1 on leanVM's transcript,
-Merkle tree and novel basis, in the form of leanVM's WHIR verifier (`Verifier/Whir.lean`): a
-running claim, its weight on the main cells held as glued claims (`GluedClaim`) that are evaluated
-once at the terminal point, and the other weights carried through the levels (`WhirState` before
-the rounds of a level, `Folded` after them).
+these values. It is ZOOK [CFW26] (ePrint 2026/391) Construction 11.1 on leanVM's transcript and
+novel basis, with a Merkle tree of SHAKE256-320 (`shake256_320With`), for `securityBits` bits of
+security, in the form of leanVM's WHIR verifier (`Verifier/Whir.lean`): a running claim, its weight
+on the main cells held as glued claims (`GluedClaim`) that are evaluated once at the terminal point,
+and the other weights carried through the levels (`WhirState` before the rounds of a level,
+`Folded` after them).
 
 ## Notation
 
@@ -59,15 +60,16 @@ and the verifier samples the batching challenge `ε` and the fold challenges `α
   claim's bytes (`claimSeedWith`).
 * **Steps 1 and 2**, before each level: `μ̃` and `ε`. At level `0` the powers of `ε` batch the
   three initial claims (`initialState`).
-* **Step 3** (`sumcheckRounds`): the sumcheck rounds that give `α`.
+* **Step 3** (`sumcheckRounds`): the sumcheck rounds that give `α`, each after a grind.
 * **Step 4** (`codeSwitch`), before the last level: the next root, `oodPoint` and `β`, the OOD
   value, the grind, the queries, `λ` and the opened leaves.
-* **Step 5** (`baseCase`), at the last level: `μ*`, `γ*`, `answer`, the grind, the queries, a
-  sumcheck on the main cells and the opened leaves, each completed with `P_g(x)`.
+* **Step 5** (`baseCase`), at the last level: `μ*`, a grind, `γ*`, `answer`, the grind, the
+  queries, a sumcheck on the main cells and the opened leaves, each completed with `P_g(x)`.
 
-The verifier is a program of the stock language (`VerifierProgram`) whose openings complete each
-leaf before they hash it (`PcsProgram`, `openWith`, `run`). It accepts only if every check passes
-and it reads every byte of the proof.
+The verifier is a program of the stock language (`VerifierProgram`) whose roots and openings are
+those of the tree of SHAKE256-320 and whose openings complete each leaf before they hash it
+(`PcsProgram`, `openWith`, `run`). It accepts only if every check passes and it reads every byte of
+the proof.
 -/
 
 @[expose] public section
@@ -84,6 +86,17 @@ def minVariables : Nat := 16
 
 /-- The largest number of variables `n`. -/
 def maxVariables : Nat := 32
+
+/-- The security target in bits. The round-by-round error of each verifier message is at most
+`2^-securityBits`, that of a ground message after its grind, and a collision of the hash
+(`shake256_320With`) costs `2^securityBits` hashes. -/
+def securityBits : Nat := 160
+
+/-- The default bits of the proof of work before each fold challenge `α`, before `γ*` and before
+the queries of each level: the grind pays that part of the target, which lowers the query counts,
+and the fold rounds of the larger shapes need it. A shape that they do not bring to the target
+grinds more (`extraGrindingTable`). -/
+def grindingBits : Nat := 18
 
 /-- `ℓ_0`, the number of variables that level `0` folds: leanVM's `Whir.initialFold`, capped so
 that, for a valid shape, a lane keeps at least `2^12` main cells. -/
@@ -114,26 +127,34 @@ instance {shape : Shape} : Decidable shape.Valid :=
 `2^n` words, one count `ω_i` for each level. They are tabulated, not derived. They come from a
 parameter search for ZOOK Construction 11.1 with the round-by-round analysis of leanVM's `thm:rbr`
 adapted to these levels, for an error of at most `2^-securityBits` for each verifier message, with
-a query grind of `Whir.queryGrindingBits` bits. -/
+the grinds of the shape (`grindingBits`, `extraGrindingTable`). -/
 def queryTable : List (List (List Nat)) := [
-  [[244, 62, 46], [244, 62, 46], [244, 62, 46], [233, 59, 39], [228, 58, 36, 34], [226, 57, 34, 30],
-   [225, 56, 33, 27], [224, 56, 33, 25], [224, 56, 33, 24, 23], [224, 56, 32, 23, 21],
-   [224, 56, 32, 23, 20], [225, 56, 32, 23, 19], [225, 56, 32, 23, 18, 17],
-   [225, 56, 32, 23, 18, 16], [226, 56, 32, 23, 18, 16], [226, 56, 32, 23, 18, 15],
-   [227, 56, 32, 23, 18, 15, 14]],
-  [[114, 48, 37], [114, 48, 37], [114, 48, 37], [113, 46, 33], [112, 46, 31, 29], [112, 45, 30, 26],
-   [112, 45, 29, 24], [112, 45, 29, 23], [112, 45, 28, 22, 20], [112, 45, 28, 21, 19],
-   [112, 45, 28, 21, 18], [112, 45, 28, 21, 17], [112, 45, 28, 21, 17, 16],
-   [113, 45, 28, 21, 17, 15], [113, 45, 28, 21, 17, 15], [113, 45, 28, 21, 17, 14],
-   [113, 45, 29, 21, 17, 14, 13]],
-  [[75, 39, 31], [75, 39, 31], [75, 39, 31], [75, 38, 28], [75, 38, 27, 25], [75, 38, 26, 23],
-   [75, 38, 26, 21], [75, 38, 25, 20], [75, 38, 25, 20, 19], [75, 38, 25, 19, 17],
-   [75, 38, 25, 19, 17], [75, 38, 25, 19, 16], [75, 38, 25, 19, 16, 15], [75, 38, 25, 19, 16, 14],
-   [75, 38, 25, 19, 16, 14], [75, 38, 25, 19, 16, 14], [75, 38, 25, 19, 16, 13, 13]],
-  [[56, 33, 27], [56, 33, 27], [56, 33, 27], [56, 33, 25], [56, 33, 24, 23], [56, 32, 23, 21],
-   [56, 32, 23, 20], [56, 32, 23, 19], [56, 32, 23, 18, 17], [56, 32, 23, 18, 16],
-   [56, 32, 23, 18, 16], [56, 32, 23, 18, 15], [56, 32, 23, 18, 15, 14], [57, 32, 23, 18, 15, 14],
-   [57, 33, 23, 18, 15, 13], [57, 33, 23, 18, 15, 13], [57, 33, 23, 18, 15, 13, 12]]]
+  [[328, 82, 63], [328, 82, 63], [328, 82, 63], [308, 77, 53], [300, 75, 48, 47], [297, 74, 45, 40],
+   [296, 73, 43, 36], [297, 73, 43, 33], [298, 73, 42, 31, 30], [300, 73, 42, 31, 28],
+   [303, 73, 42, 30, 26], [305, 74, 42, 30, 25], [309, 74, 42, 30, 24, 23],
+   [313, 74, 43, 30, 24, 22], [311, 74, 42, 30, 24, 21], [302, 72, 41, 29, 23, 21],
+   [300, 72, 41, 29, 23, 21, 20]],
+  [[148, 62, 50], [148, 62, 50], [148, 62, 50], [147, 60, 44], [146, 59, 40, 39], [146, 59, 39, 35],
+   [146, 59, 38, 32], [147, 59, 37, 30], [147, 59, 37, 28, 27], [148, 59, 37, 28, 25],
+   [149, 59, 37, 28, 24], [150, 59, 37, 28, 23], [151, 60, 37, 28, 23, 22],
+   [150, 59, 37, 27, 22, 21], [147, 58, 36, 27, 22, 21], [143, 57, 36, 26, 21, 20],
+   [141, 56, 35, 26, 21, 20, 20]],
+  [[98, 51, 41], [98, 51, 41], [98, 51, 41], [97, 50, 37], [97, 49, 35, 34], [97, 49, 34, 31],
+   [97, 49, 33, 28], [98, 49, 33, 27], [98, 49, 33, 26, 25], [99, 49, 33, 26, 24],
+   [99, 49, 33, 26, 22], [100, 50, 33, 26, 22], [98, 49, 33, 25, 21, 21], [96, 48, 32, 24, 21, 20],
+   [94, 47, 32, 24, 21, 20], [92, 46, 31, 23, 20, 21], [92, 46, 31, 23, 20, 21, 21]],
+  [[73, 43, 36], [73, 43, 36], [73, 43, 36], [73, 42, 33], [73, 42, 31, 30], [73, 42, 31, 28],
+   [73, 42, 30, 26], [74, 42, 30, 25], [74, 42, 30, 24, 23], [74, 43, 30, 24, 22],
+   [74, 42, 30, 24, 21], [72, 41, 29, 23, 21], [72, 41, 29, 23, 21, 20], [70, 40, 29, 22, 20, 20],
+   [69, 40, 28, 22, 20, 21], [68, 39, 28, 22, 20, 21], [67, 38, 27, 21, 20, 21, 22]]]
+
+/-- The bits that a shape grinds beyond `grindingBits`, indexed as `queryTable`. They are
+tabulated, not derived, by the same parameter search. -/
+def extraGrindingTable : List (List Nat) := [
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5, 7],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 8, 9],
+  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 6, 8, 10, 12]]
 
 /-- One level of the opening, stage `i + 1` of ZOOK Construction 11.1, with `2^(ℓ_i)` lanes. -/
 structure Level where
@@ -151,6 +172,8 @@ structure Level where
   auxLen : Nat
   /-- The number of cells of the pad `r_ood` of the next message, zero at the last level. -/
   padLen : Nat
+  /-- The bits of the proof of work before each of its fold challenges, its queries and `γ*`. -/
+  grindingBits : Nat
   deriving DecidableEq, Repr
 
 namespace Level
@@ -188,14 +211,16 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
 
 /-- Level `i = index` and the levels after it, from the pairs `(ℓ_i, ν_i), ...` (`ladderShape`) and
 the query counts `ω_i, ω_(i+1), ...`, with `mainVarsBefore` the number of variables before the
-folds of level `i` (`n` at level `0`) and `a_i = auxLen`. It stops when either list ends.
+folds of level `i` (`n` at level `0`), `a_i = auxLen` and proofs of work of `grindingBits` bits.
+It stops when either list ends.
 
 * The mask has `p_0 = 2 · 3` cells of `K` at level `0`, two triples that the generators `1, y, y²`
   of `E` over `K` weigh (`maskWeight`), and `p_i = 2` cells of `E` after (ZOOK Definition 6.1).
 * Before the last level, `padLen` is the smallest positive count for which
   `seedMaskAuxLen + padLen` is a multiple of `2^(ℓ_(i+1))`, the multiple `a_(i+1) 2^(ℓ_(i+1))` of
   ZOOK eq. (10). -/
-def levelsFrom (index mainVarsBefore auxLen : Nat) : List (Nat × Nat) → List Nat → List Level
+def levelsFrom (index mainVarsBefore auxLen grindingBits : Nat) :
+    List (Nat × Nat) → List Nat → List Level
   | (fold, logInvRate) :: rest, queries :: moreQueries =>
     let maskLen := if index = 0 then 2 * 3 else 2
     let seedMaskAuxLen := queries + 1 + maskLen + auxLen
@@ -204,13 +229,13 @@ def levelsFrom (index mainVarsBefore auxLen : Nat) : List (Nat × Nat) → List 
         let nextAuxLen := (seedMaskAuxLen + 2 ^ nextFold) / 2 ^ nextFold
         (nextAuxLen, nextAuxLen * 2 ^ nextFold - seedMaskAuxLen)
       | [] => (0, 0)
-    ⟨fold, logInvRate, queries, mainVarsBefore - fold, maskLen, auxLen, padLen⟩ ::
-      levelsFrom (index + 1) (mainVarsBefore - fold) nextAuxLen rest moreQueries
+    ⟨fold, logInvRate, queries, mainVarsBefore - fold, maskLen, auxLen, padLen, grindingBits⟩ ::
+      levelsFrom (index + 1) (mainVarsBefore - fold) nextAuxLen grindingBits rest moreQueries
   | _, _ => []
 
 /-- **The levels of `2^n` words** at the rate exponent `logInvRate`, with the tabulated query
-counts. `none` outside the valid shapes, and `none` if the table does not have one count for each
-level, so that no level is silently dropped.
+counts and grinds. `none` outside the valid shapes, and `none` if the tables do not have one count
+for each level and the grind of the shape, so that no level or grind is silently dropped.
 
 On each valid shape the result has at least three levels, `logDomain ≤ 64` and
 `laneLen < 2^logDomain` at each level, and at each level `i` before the last
@@ -220,7 +245,12 @@ def ladder (n logInvRate : Nat) : Option (List Level) :=
   if Shape.Valid ⟨n, logInvRate⟩ then
     let shape := ladderShape n logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (n - minVariables) []
-    if shape.length = queries.length then some (levelsFrom 0 n 0 shape queries) else none
+    match (extraGrindingTable.getD (logInvRate - 1) [])[n - minVariables]? with
+    | some extra =>
+      if shape.length = queries.length then
+        some (levelsFrom 0 n 0 (grindingBits + extra) shape queries)
+      else none
+    | none => none
   else none
 
 /-! ## The lane layout -/
@@ -348,15 +378,71 @@ def inducedAuxWeight (level : Level) (whats : List (List K)) (queryWeights alpha
       ofK (auxBasis.getD h 0) * sumOverLanes))
     (List.replicate nextAuxLen 0)
 
+/-! ## The hash
+
+leanPCS hashes with SHAKE256 (FIPS 202) read to 320 bits: the leaves and the nodes of its Merkle
+trees, the out-of-domain points and the seed of the transcript. A collision among the 320-bit
+digests costs `2^securityBits` hashes, which the sponge's capacity of 512 bits does not lower. -/
+
+/-- A SHAKE256-320 digest: its `40` bytes as five little-endian 64-bit words, the first five lanes
+of the last state. -/
+abbrev Digest320 := Vector UInt64 5
+
+/-- The digest of `40` bytes, five little-endian words. -/
+def digestOfBytes (bytes : Bytes) : Digest320 := Vector.ofFn fun i ↦ littleEndianLane bytes i
+
+/-- The `40` bytes of a digest. -/
+def digestBytes (digest : Digest320) : Bytes := digest.toList.flatMap wordBytes
+
+/-- **A root as the two scalars it travels in**: its first three words, then its last two and a
+zero word. -/
+def rootScalars (root : Digest320) : E × E :=
+  (E.ofLimbs (K.ofLane root[0]) (K.ofLane root[1]) (K.ofLane root[2]),
+    E.ofLimbs (K.ofLane root[3]) (K.ofLane root[4]) 0)
+
+section Hash
+
+variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
+
+/-- The last block of SHAKE256: the remaining `0` to `135` bytes, `0x1F` after them, zeros, and
+`padLast` XORed into the last byte of the block. -/
+def shakePadBlock (remainingBytes : Bytes) : Bytes :=
+  ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
+      remainingBytes.length (· ^^^ 0x1F)).modify (rate - 1) (· ^^^ padLast)
+
+/-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks of `136` bytes, then the
+padded last block (`shakePadBlock`), which holds the remaining `0` to `135` bytes. -/
+def shakeAbsorbWith : (wholeBlockCount : Nat) → KeccakState → Bytes → M KeccakState
+  | 0, state, data => absorbBlockWith π state (shakePadBlock data)
+  | wholeBlockCount + 1, state, data => do
+    let state ← absorbBlockWith π state (data.take rate)
+    shakeAbsorbWith wholeBlockCount state (data.drop rate)
+
+/-- **SHAKE256-320** over `π`: SHAKE256 (FIPS 202) of `data`, read to 320 bits, the first five
+lanes of the state after the last block. -/
+def shake256_320With (data : Bytes) : M Digest320 := do
+  let state ← shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
+  pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3,
+    Keccak.lane state 4]
+
+/-- A leaf of the Merkle tree: the hash of its words, little-endian. -/
+def hashLeafWith (leaf : List K) : M Digest320 := shake256_320With π (leaf.flatMap K.toBytes)
+
+/-- A node of the Merkle tree: the hash of its two children, left then right. -/
+def hashPairWith (left right : Digest320) : M Digest320 :=
+  shake256_320With π (digestBytes left ++ digestBytes right)
+
+end Hash
+
 /-! ## The opening with completed leaves
 
-The stock language `VerifierProgram` opens leaves of `width` words, each `width - row` zeros then a
-row of `row` words of the proof. `PcsProgram` is `VerifierProgram` whose `query` takes a function
-`complete x leaf`, which the verifier applies to the leaf `x` before it hashes it. At the last level
-it appends the three words of `P_g(x)`. A stock program is a `PcsProgram` whose completions are the
-identity (`PcsProgram.lift`). -/
+`PcsProgram` is the stock language `VerifierProgram` with its own roots and openings, those of
+the tree of SHAKE256-320: a leaf is a row of `row` words of the proof, and `query` takes a function
+`complete x leaf`, which the verifier applies to the leaf `x` before it hashes it. At the last
+level it appends the three words of `P_g(x)`. A stock program that reads no root and opens nothing
+is a `PcsProgram` (`PcsProgram.lift`). -/
 
-/-- The verifier language of leanPCS: `VerifierProgram`, with a completion on each opening. -/
+/-- The verifier language of leanPCS: `VerifierProgram`, with roots and openings of its own. -/
 inductive PcsProgram (A : Type) : Type where
   | ret (a : A)
   | fail
@@ -367,9 +453,9 @@ inductive PcsProgram (A : Type) : Type where
   /-- Check a proof of work of `bits` bits, the nonce read, absorbed and permuted. The programs
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
   | grind (bits : Nat) (k : PcsProgram A)
-  /-- Read a Merkle root, absorbed as its two halves (`digestHalves`), the committed matrix being
-  `2^height` leaves, each `width - row` zeros then its row of `row` words, then completed. -/
-  | commit (height width row : Nat) (k : PcsProgram A)
+  /-- Read a Merkle root as its two scalars (`rootScalars`), absorbed, the committed matrix being
+  `2^height` leaves, each its row of `row` words, then completed. -/
+  | commit (height row : Nat) (k : PcsProgram A)
   /-- Open the `i`-th commitment at `positions`, each leaf completed by `complete` (`openWith`);
   continue with the completed leaves. -/
   | query (i : Nat) (positions : List Nat) (complete : Nat → List K → List K)
@@ -385,7 +471,7 @@ def bind : PcsProgram A → (A → PcsProgram B) → PcsProgram B
   | read k, continuation => read fun x ↦ (k x).bind continuation
   | sample k, continuation => sample fun x ↦ (k x).bind continuation
   | grind bits k, continuation => grind bits (k.bind continuation)
-  | commit height width row k, continuation => commit height width row (k.bind continuation)
+  | commit height row k, continuation => commit height row (k.bind continuation)
   | query i ps complete k, continuation =>
     query i ps complete fun leaves ↦ (k leaves).bind continuation
 
@@ -393,17 +479,21 @@ instance : Monad PcsProgram where
   pure := ret
   bind := bind
 
-/-- A stock program, each opening completed by the identity. -/
+/-- A stock program that reads scalars, samples and grinds. A stock root or opening, which is of
+the tree of Keccak-256, is no move of leanPCS: the program fails there. -/
 def lift : VerifierProgram A → PcsProgram A
   | .ret a => ret a
   | .fail => fail
   | .read k => read fun x ↦ lift (k x)
   | .sample k => sample fun x ↦ lift (k x)
   | .grind bits k => grind bits (lift k)
-  | .commit height width row k => commit height width row (lift k)
-  | .query i ps k => query i ps (fun _ leaf ↦ leaf) fun leaves ↦ lift (k leaves)
+  | .commit _ _ _ _ => fail
+  | .query _ _ _ => fail
 
 instance : MonadLift VerifierProgram PcsProgram := ⟨lift⟩
+
+/-- Read a commitment to `2^height` leaves of `row` words. -/
+def readCommitment (height row : Nat) : PcsProgram Unit := commit height row (ret ())
 
 /-- The `query` move that returns the completed leaves. -/
 def queryOpenings (i : Nat) (positions : List Nat) (complete : Nat → List K → List K) :
@@ -412,46 +502,97 @@ def queryOpenings (i : Nat) (positions : List Nat) (complete : Nat → List K �
 
 end PcsProgram
 
+/-- The state of a run: the sponge, the bytes not yet read, and the roots read so far, each with
+the height of its tree and the width of its rows. -/
+structure PcsState where
+  sponge : Sponge
+  /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
+  proof : Bytes
+  roots : List (Digest320 × Nat × Nat)
+
+/-- A digest from the back: the last `40` bytes. -/
+def takeDigestBack (bytes : Bytes) : Option (Digest320 × Bytes) :=
+  (takeBytesBack 40 bytes).map fun (digest, rest) ↦ (digestOfBytes digest, rest)
+
+/-- A root from the front, as its two scalars (`rootScalars`): the root, the scalars and the bytes
+left, if the last word of the second scalar is zero. -/
+def takeRoot (bytes : Bytes) : Option (Digest320 × E × E × Bytes) := do
+  let (low, bytes) ← takeScalar bytes
+  let (high, bytes) ← takeScalar bytes
+  guard (high.c2 = 0)
+  pure (#v[low.c0.lane, low.c1.lane, low.c2.lane, high.c0.lane, high.c1.lane], low, high, bytes)
+
+/-- Node `i` beside its sibling: the index of the parent, the left node and the right one. -/
+def beside (i : Nat) (node sibling : Digest320) : Nat × Digest320 × Digest320 :=
+  if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
+
+/-- One level of the nodes of an opening, ascending, each beside its sibling: the next node where
+it is the sibling, else a digest read from the back. -/
+def pairUp : List (Nat × Digest320) → Bytes → Option (List (Nat × Digest320 × Digest320) × Bytes)
+  | [], bytes => some ([], bytes)
+  | [(i, node)], bytes =>
+    (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
+  | (i, node) :: (j, next) :: rest, bytes =>
+    if i % 2 = 0 ∧ j = i + 1 then
+      (pairUp rest bytes).map fun (pairs, bytes) ↦ ((i / 2, node, next) :: pairs, bytes)
+    else do
+      let (sibling, bytes) ← takeDigestBack bytes
+      let (pairs, bytes) ← pairUp ((j, next) :: rest) bytes
+      pure (beside i node sibling :: pairs, bytes)
+termination_by nodes => nodes.length
+
 section Run
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **Open a commitment** at `positions` from the back of the proof's bytes, as the stock
-`Compile.openWith`, with `complete x` applied to each leaf `x` before it is hashed. It reads the
-distinct positions in ascending order and the paths as the stock `openWith` does. It rejects on a
-missing byte or a root mismatch, and otherwise gives the openings in query order and the bytes left
-before those read. -/
-def openWith (root : Digest256) (height width row : Nat) (complete : Nat → List K → List K)
-    (positions : List Nat) (bytes : Bytes) : M (Option (List Opening × Bytes)) := do
+/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling that no node
+gives: the nodes reached and the bytes left before those read. -/
+def climbLevels : Nat → List (Nat × Digest320) → Bytes →
+    M (Option (List (Nat × Digest320) × Bytes))
+  | 0, nodes, bytes => pure (some (nodes, bytes))
+  | height + 1, nodes, bytes => match pairUp nodes bytes with
+    | none => pure none
+    | some (pairs, bytes) => do
+      let parents ← pairs.mapM fun (i, left, right) ↦ do pure (i, ← hashPairWith π left right)
+      climbLevels height parents bytes
+
+/-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time, as
+the stock `Compile.openWith` in the tree of SHAKE256-320, with `complete x` applied to each leaf
+`x` before it is hashed: the leaves at the distinct positions, ascending, each a row of `row`
+words read, then completed; then, a level at a time from the leaves up, each node beside its
+sibling, a digest read where no other node gives it. It rejects on a missing byte or unless every
+node reached at the top is `root`, and otherwise gives the completed leaves in query order and the
+bytes left before those read. -/
+def openWith (root : Digest320) (height row : Nat) (complete : Nat → List K → List K)
+    (positions : List Nat) (bytes : Bytes) : M (Option (List (List K) × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
     (takeRowBack row bytes).map fun (words, bytes) ↦
-      (acc ++ [(q, complete q (List.replicate (width - row) 0 ++ words))], bytes)
+      (acc ++ [(q, complete q words)], bytes)
   match leaves? with
   | none => pure none
   | some (leaves, bytes) => do
-    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← merkleLeafDigestWith π leaf)
+    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← hashLeafWith π leaf)
     match ← climbLevels π height nodes bytes with
     | none => pure none
-    | some (levels, top, bytes) =>
+    | some (top, bytes) =>
       if top.all (·.2 = root) then
-        pure (some (positions.map (fun q ↦
-          ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
-            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
+        pure (some (positions.map (fun q ↦ ((leaves.find? (·.1 = q)).map (·.2)).getD []), bytes))
       else pure none
 
-/-- **The compiled reading of a program**, as the stock `Compile.run`, with each opening's leaves
-completed (`openWith`): run it on the state, every challenge squeezed out of the sponge and every
-opening authenticated; `none` on rejection, the bytes running out included. -/
-def run {A : Type} : PcsProgram A → VerifierProgramState → M (Option (A × VerifierProgramState))
+/-- **The compiled reading of a program**, as the stock `Compile.run`, in the tree of SHAKE256-320
+and with the leaves of each opening completed (`openWith`): run it on the state, every challenge
+squeezed out of the sponge and every opening authenticated; `none` on rejection, the bytes running
+out included. A commitment reads the two scalars of its root, absorbs them, and rejects unless the
+last word of the second is zero (`takeRoot`). -/
+def run {A : Type} : PcsProgram A → PcsState → M (Option (A × PcsState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
   | .read k, s => match takeScalar s.proof, s.sponge.ground with
     | some (x, rest), none => do
       let sponge ← absorb π s.sponge x dsObserve
-      let read := { s.read with scalars := s.read.scalars ++ [x] }
-      run (k x) { s with sponge := sponge, proof := rest, read := read }
+      run (k x) { s with sponge := sponge, proof := rest }
     | _, _ => pure none
   | .sample k, s => do
     let (c, sponge) ← squeeze π s.sponge
@@ -459,25 +600,20 @@ def run {A : Type} : PcsProgram A → VerifierProgramState → M (Option (A × V
   | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
     | some (n, rest), none => do
       let (pow, sponge) ← absorbNonce π s.sponge n
-      let read := { s.read with scalars := s.read.scalars ++ [n] }
-      if powOk bits pow then run k { s with sponge := sponge, proof := rest, read := read }
+      if powOk bits pow then run k { s with sponge := sponge, proof := rest }
       else pure none
     | _, _ => pure none
-  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
-    | some (root, rest), none => do
-      let (x0, x1) := digestHalves root
-      let sponge ← absorb π s.sponge x0 dsObserve
-      let sponge ← absorb π sponge x1 dsObserve
-      let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
-      let roots := s.roots ++ [(root, height, width, row)]
-      run k { s with sponge := sponge, proof := rest, roots := roots, read := read }
+  | .commit height row k, s => match takeRoot s.proof, s.sponge.ground with
+    | some (root, low, high, rest), none => do
+      let sponge ← absorb π s.sponge low dsObserve
+      let sponge ← absorb π sponge high dsObserve
+      let roots := s.roots ++ [(root, height, row)]
+      run k { s with sponge := sponge, proof := rest, roots := roots }
     | _, _ => pure none
   | .query i ps complete k, s => match s.roots[i]? with
-    | some (root, height, width, row) => do
-      match ← openWith π root height width row complete ps s.proof with
-      | some (openings, rest) =>
-        let read := { s.read with openings := s.read.openings ++ [openings] }
-        run (k (openings.map (·.leaf))) { s with proof := rest, read := read }
+    | some (root, height, row) => do
+      match ← openWith π root height row complete ps s.proof with
+      | some (leaves, rest) => run (k leaves) { s with proof := rest }
       | none => pure none
     | none => pure none
 
@@ -495,14 +631,26 @@ def initialState (epsilon : E) (claims : List (List E × E)) : WhirState :=
     glued := List.zipWith (fun scalar (point, _) ↦ ⟨scalar, 0, eqEval point⟩) scalars claims
     auxWeightAt := fun _ _ ↦ [] }
 
+/-- `rounds` sumcheck rounds of degree `2` from `claim`, as the stock `sumcheck` in plain mode,
+the challenge of each round after a grind of `bits` bits: the challenges in order, and the final
+claim. -/
+def groundSumcheck (bits : Nat) : Nat → E → VerifierProgram (List E × E)
+  | 0, claim => return ([], claim)
+  | rounds + 1, claim => do
+    let message ← sumcheckRoundPoly 3 claim none
+    VerifierProgram.grindProofOfWork bits
+    let challenge ← VerifierProgram.sampleChallenge
+    let (point, final) ← groundSumcheck bits rounds (polyEval message challenge)
+    return (challenge :: point, final)
+
 /-- **Step 3** of ZOOK Construction 11.1, at a level with `state`, the mask sum `μ̃` and the
 batching challenge `ε` of steps 1 and 2. The verifier runs `ℓ_i` sumcheck rounds on `μ̃ + ε μ`,
-lowest lane bit first. The new weight is ZOOK eq. (12): `ε` times the weight folded at `α`, and
-`sl_U(α, m)` on the mask cells. -/
+lowest lane bit first, each `α` after a grind (`groundSumcheck`). The new weight is ZOOK eq. (12):
+`ε` times the weight folded at `α`, and `sl_U(α, m)` on the mask cells. -/
 def sumcheckRounds (level : Level) (maskSum epsilon : E) (state : WhirState) :
     PcsProgram Folded := do
-  let (alphas, claim) ← sumcheck (maskSum + epsilon * state.claim) 3
-    (List.replicate level.fold none)
+  let (alphas, claim) ← groundSumcheck level.grindingBits level.fold
+    (maskSum + epsilon * state.claim)
   let eqs := eqKernel alphas
   return {
     claim := claim
@@ -524,16 +672,16 @@ at `α`, the dot product of its lanes with `eqKernel α`. The weight gains these
 It returns the state and `β`. -/
 def codeSwitch (index : Nat) (level next : Level) (folded : Folded) :
     PcsProgram (WhirState × List E) := do
-  VerifierProgram.readCommitment next.logDomain (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
+  PcsProgram.readCommitment next.logDomain (3 * 2 ^ next.fold)
   let oodPoint ← VerifierProgram.sampleChallenges level.logLaneLen
   let betas ← VerifierProgram.sampleChallenges level.padLen
   let oodValue ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
+  VerifierProgram.grindProofOfWork level.grindingBits
   let queries ← sampleQueries level.logDomain level.queries
   let lam ← VerifierProgram.sampleChallenge
   let queryWeights := powers lam queries.length
   let whats := queries.map (subspaceAtLeaf level)
-  let leaves ← VerifierProgram.queryOpenings index queries
+  let leaves ← PcsProgram.queryOpenings index queries fun _ leaf ↦ leaf
   -- The lanes of an opened leaf: one word of `K` a lane at level `0`, three words a lane after.
   let lanesOf : List K → List E := fun leaf ↦ if index = 0 then leaf.map ofK else extRow leaf
   let batched := sumE (List.zipWith (fun leaf queryWeight ↦
@@ -554,17 +702,18 @@ def codeSwitch (index : Nat) (level next : Level) (folded : Folded) :
       ((inducedAuxWeight level whats queryWeights alphas eqs).map (lam * lam * ·)) }, betas)
 
 /-- **Step 5** of ZOOK Construction 11.1, the base case at the last level. The prover sends
-`μ* = ⟨W', g⟩`, receives `γ*` and discloses `answer = g + γ* F` in the weight order. The verifier
-checks `⟨W', answer⟩ = μ* + γ* μ'` by a sumcheck on the main cells of `answer`. The part
+`μ* = ⟨W', g⟩`, grinds, receives `γ*` and discloses `answer = g + γ* F` in the weight order. The
+verifier checks `⟨W', answer⟩ = μ* + γ* μ'` by a sumcheck on the main cells of `answer`. The part
 `⟨carriedWeight, answer[2^(d_i)..]⟩` of the seed, mask and aux cells goes into the start of the
 sumcheck (`E` has characteristic 2). Each glued claim reads the terminal point from its
 `foldStart` on. The verifier completes the opened leaf `x` with `P_g(x) = P_answer(x) + γ* P_F(x)`,
 where `P_F(x)` is the leaf folded at `α`, the dot product of its lanes with `eqKernel α`. -/
 def baseCase (index : Nat) (level : Level) (folded : Folded) : PcsProgram Unit := do
   let muStar ← VerifierProgram.readScalar
+  VerifierProgram.grindProofOfWork level.grindingBits
   let gammaStar ← VerifierProgram.sampleChallenge
   let answer ← VerifierProgram.readScalars level.laneLen
-  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
+  VerifierProgram.grindProofOfWork level.grindingBits
   let queries ← sampleQueries level.logDomain level.queries
   let main := 2 ^ level.mainVars
   let (tail, claim) ← sumcheck
@@ -618,7 +767,7 @@ def version : Nat := 1
 with a probability that the knowledge-soundness bound counts, the two values select at most one
 polynomial near the committed oracle. -/
 structure Commitment where
-  root : Digest256
+  root : Digest320
   oodValues : E × E
 
 /-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
@@ -655,9 +804,9 @@ def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
     Option ((shape : Shape) × Commitment × PcsClaim shape.n) := do
   let _ :: n :: rest := bytes | none
   let shape : Shape := ⟨n.toNat, logInvRate⟩
-  let (root, rest) ← takeDigest rest
+  let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨root, (element 0, element 1)⟩
+  let commitment : Commitment := ⟨digestOfBytes root, (element 0, element 1)⟩
   let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 2), element (shape.n + 2)⟩
   guard (shape.Valid ∧ claimBytes shape commitment claim = bytes)
   pure ⟨shape, commitment, claim⟩
@@ -669,28 +818,23 @@ section Verify
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- **The out-of-domain points** of a root, over `π`. Coordinate `b` of point `index ∈ {0, 1}` is
-the element of the last 24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the
+the element of the last 24 bytes of the SHAKE256-320 hash of `leanPCS-ood`, the version, `n`, the
 root, `index` and `b`. -/
-def oodPointsWith (shape : Shape) (root : Digest256) : M (List E × List E) := do
+def oodPointsWith (shape : Shape) (root : Digest320) : M (List E × List E) := do
   let coordinate := fun index b : Nat ↦ do
-    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
+    let digest ← shake256_320With π ("leanPCS-ood".toUTF8.toList ++
       [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [index.toUInt8, b.toUInt8])
-    pure (elementOfBytes ((digestBytes digest).drop (32 - 24)))
+    pure (elementOfBytes ((digestBytes digest).drop (40 - 24)))
   let point := fun index ↦ (List.range shape.n).mapM (coordinate index)
   pure (← point 0, ← point 1)
 
-/-- **The IV of an opening**, over `π`: the Keccak-256 hash of the claim's bytes, in the place of
-the stock `fiatShamirIvWith`. -/
-def claimIvWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
-    M Digest256 :=
-  keccak256With π (claimBytes shape commitment claim)
-
 /-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
-seed input from the IV (`claimIvWith`) and the zero public input. -/
+seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
+IV and its fifth the first word of the public input, the others zero. -/
 def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
     M KeccakState := do
-  let iv ← claimIvWith π shape commitment claim
-  π (seedInput iv (Vector.replicate 4 0))
+  let digest ← shake256_320With π (claimBytes shape commitment claim)
+  π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
 /-- **The three claims of an opening**, each a point and the value of `f` there: the claim, then
 the two values of the commitment at its out-of-domain points (`oodPointsWith`). -/
@@ -710,8 +854,8 @@ def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape
     let oodPoints ← oodPointsWith π shape commitment.root
     let seed ← claimSeedWith π shape commitment claim
     let program := verifyWhir levels (initialClaims commitment claim oodPoints)
-    let roots := [(commitment.root, first.logDomain, shape.lanes, shape.lanes)]
-    match ← run π program ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
+    let roots := [(commitment.root, first.logDomain, shape.lanes)]
+    match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
     | some (_, s) => pure s.proof.isEmpty
     | none => pure false
   | _ => pure false

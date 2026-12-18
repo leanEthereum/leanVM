@@ -1,9 +1,10 @@
 use lean_pcs_verifier::{
-    Commitment, EXT_BYTES, LOG_INV_RATE, PcsClaim, VERSION, ladder, ood_points, verify, verify_at_rate,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, PcsClaim, VERSION, ladder, ood_points,
+    verify, verify_at_rate, verify_levels,
 };
 use primitives::field::{F64, F192};
 use rand::{SeedableRng, rngs::StdRng};
-use verifier::{Digest, E, VerifierError};
+use verifier::{E, VerifierError};
 
 use crate::whir::Uniform;
 use crate::{Committed, commit, commit_at_rate, open};
@@ -56,14 +57,35 @@ fn a_changed_proof_is_rejected() {
         changed[position] ^= 1;
         assert!(!verify(&claim, &changed), "byte {position}");
     }
-    // Each level sends its mask sum, two scalars a fold and a nonce, each switch a root and an out-of-domain value, and
-    // the base case `mu_star`, the answer and two scalars a main variable.
-    let scalars: usize =
-        levels.iter().map(|level| 3 + 2 * level.fold).sum::<usize>() + last.lane_len() + 2 * last.main_vars;
-    let at = EXT_BYTES * scalars + 32 * (levels.len() - 1);
+    // Each level sends its mask sum, two scalars and a nonce a fold, and a nonce for its queries, each switch a root
+    // of two scalars and an out-of-domain value, and the base case `mu_star`, a nonce, the answer and two scalars a
+    // main variable.
+    let scalars: usize = levels.iter().map(|level| 2 + 3 * level.fold).sum::<usize>()
+        + 3 * (levels.len() - 1)
+        + 2
+        + last.lane_len()
+        + 2 * last.main_vars;
+    let at = EXT_BYTES * scalars;
     assert_eq!(
         verify_at_rate(&claim, LOG_INV_RATE, &[&proof[..at], &[0], &proof[at..]].concat()),
         Err(VerifierError::ProofNotConsumed)
+    );
+}
+
+/// Levels that grind other bits than their shape's open and verify with those bits, and not with the shape's.
+#[test]
+fn an_opening_grinds_the_bits_of_its_levels() {
+    let mut rng = StdRng::seed_from_u64(11);
+    let mut committed = commit(words(16, &mut rng), &mut rng);
+    for level in &mut committed.levels {
+        level.grinding_bits = 3;
+    }
+    let levels = committed.levels.clone();
+    let (claim, proof) = open(committed, &point(16, &mut rng), &mut rng);
+    assert_eq!(verify_levels(&claim, &levels, &proof), Ok(()));
+    assert_eq!(
+        verify_at_rate(&claim, LOG_INV_RATE, &proof),
+        Err(VerifierError::GrindingNonce)
     );
 }
 
@@ -101,7 +123,7 @@ fn value_limb(b: usize) -> u64 {
 fn claim() -> PcsClaim {
     PcsClaim {
         commitment: Commitment {
-            root: Digest([7; 32]),
+            root: Digest([7; DIGEST_BYTES]),
             ood: [E::ONE, E::new(2, 3, 0)],
         },
         point: (0..16).map(|i| E::new(i, 0, i)).collect(),
@@ -119,7 +141,7 @@ fn the_claim_bytes_follow_the_layout() {
         .into_iter()
         .chain((0..16).map(|i| [i, 0, i]))
         .chain([[value_limb(0), value_limb(1), value_limb(2)]]);
-    let mut expected = [&[VERSION, 16][..], &[7; 32]].concat();
+    let mut expected = [&[VERSION, 16][..], &[7; DIGEST_BYTES]].concat();
     expected.extend(
         limbs
             .flat_map(|[c_0, c_1, c_2]| [c_2, c_1, c_0].map(u64::to_be_bytes))
@@ -132,21 +154,22 @@ fn the_claim_bytes_follow_the_layout() {
 #[test]
 fn a_malformed_claim_does_not_decode() {
     let bytes = claim().encode();
-    let with = |n: u8| {
-        let mut bytes = [&[VERSION, n][..], &bytes[2..34 + 2 * EXT_BYTES]].concat();
-        bytes.resize(34 + EXT_BYTES * (usize::from(n) + 3), 0);
+    let head = 2 + DIGEST_BYTES;
+    let with = |n: usize| {
+        let mut bytes = [&[VERSION, n as u8][..], &bytes[2..head + 2 * EXT_BYTES]].concat();
+        bytes.resize(head + EXT_BYTES * (n + 3), 0);
         bytes
     };
     let mut version = bytes.clone();
     version[0] = VERSION + 1;
-    assert!(PcsClaim::decode(&with(32)).is_some());
+    assert!(PcsClaim::decode(&with(MAX_VARIABLES)).is_some());
     for (name, bad) in [
         ("a wrong version", version),
         ("one byte more", [&bytes[..], &[0]].concat()),
         ("one byte less", bytes[..bytes.len() - 1].to_vec()),
         ("a missing value", bytes[..bytes.len() - EXT_BYTES].to_vec()),
         ("n below the range", with(15)),
-        ("n above the range", with(33)),
+        ("n above the range", with(MAX_VARIABLES + 1)),
         ("one byte", vec![VERSION]),
     ] {
         assert_eq!(PcsClaim::decode(&bad), None, "{name}");
@@ -163,23 +186,23 @@ fn the_bytes_are_pinned() {
             .map(|b| format!("{b:02x}"))
             .collect()
     };
-    let samples: Vec<u8> = (ood_points(16, &Digest([0; 32])).iter().flatten())
+    let samples: Vec<u8> = (ood_points(16, &Digest([0; DIGEST_BYTES])).iter().flatten())
         .flat_map(|x| x.to_bytes())
         .collect();
     assert_eq!(
         hex(&samples),
-        "2a9a337d01216645873e09829b259cafd8382ede570144e9acdc6b3e41ccfd56"
+        "49560de0b5501eb7ef2e655a7b8c931e6d0dc59c75c4424755f2cf6a8eff4da8"
     );
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "6c756e600cc88310f6eb5d73ca3f690878103573ff2df637bbcfd571712c087c",
-            "4be8d01a3f4bb2d2ece826270adaaaaa77f1f0f8d9c489d86451fb5b6a45453e",
+            "c860b4657b8c8e7a756a18f19f21c37efe66ea25a18c72a119a5fc1e02a994e2",
+            "12dfcaf13abaca3e2149f84183547ec2d01579f55fec694a5ed47acb89670632",
         ),
         (
             (19, 3),
-            "6413bb508d1a06d5fd36f5c68f6b823da355b0b75ed807b09986201dc159bb41",
-            "3e8cb1c3dc0abb8d235ce5166759e0ed8a40f568076de932f1ba303337583c2f",
+            "b590058f92104eb9861e5965e62610aa05c7b5bf0a4ef033dcaeca500fc1a253",
+            "1c51038b8e8c2f98214ee8d4e0735251185adaad42ec47df55ed470ba8a8919e",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);

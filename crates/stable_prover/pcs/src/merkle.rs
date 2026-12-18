@@ -1,5 +1,6 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
-//! Binary Merkle tree with Keccak-256: the committer's half. What a proof carries lives in [`fiat_shamir::merkle`].
+//! Binary Merkle tree, with Keccak-256 unless another hash is given: the committer's half. What a proof carries lives
+//! in [`fiat_shamir::merkle`].
 
 use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
@@ -43,28 +44,36 @@ impl LeafHasher {
     }
 }
 
-/// A Merkle tree with every level kept, the leaf digests first and the root last.
-pub struct MerkleTree {
-    levels: Vec<Vec<Hash>>,
+/// A Merkle tree with every level kept, the leaf digests first and the root last. Its nodes are `N` bytes.
+pub struct MerkleTree<const N: usize = OUT_LEN> {
+    levels: Vec<Vec<[u8; N]>>,
 }
 
 impl MerkleTree {
-    /// The tree over its leaf digests.
+    /// The tree of Keccak-256 over its leaf digests.
     pub fn from_leaves(leaves: Vec<Hash>) -> Self {
+        Self::from_leaves_with(leaves, hash_many)
+    }
+}
+
+impl<const N: usize> MerkleTree<N> {
+    /// The tree over its leaf digests, a node the hash of its two children: `hash_many(data, len, out)` writes to `out`
+    /// the `N`-byte hash of each `len`-byte input of `data`.
+    pub fn from_leaves_with(leaves: Vec<[u8; N]>, hash_many: impl Fn(&[u8], usize, &mut [u8]) + Sync) -> Self {
         assert!(leaves.len().is_power_of_two());
         let mut levels = vec![leaves];
         while let Some(children) = levels.last().filter(|level| level.len() > 1) {
-            let mut parents = vec![[0u8; OUT_LEN]; children.len() / 2];
+            let mut parents = vec![[0u8; N]; children.len() / 2];
             parallel::chunks_mut(&mut parents, CHUNK, |i, out| {
                 let children = &children[2 * i * CHUNK..][..2 * out.len()];
-                hash_many(children.as_flattened(), 2 * OUT_LEN, out.as_flattened_mut());
+                hash_many(children.as_flattened(), 2 * N, out.as_flattened_mut());
             });
             levels.push(parents);
         }
         Self { levels }
     }
 
-    pub fn root(&self) -> Hash {
+    pub fn root(&self) -> [u8; N] {
         self.levels[self.levels.len() - 1][0]
     }
 

@@ -8,7 +8,7 @@ public import Spec.Prover.Whir
 # The honest prover of leanPCS
 
 This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
-a permutation `π` in any monad, Keccak-256 the sponge over `π`. It uses the notation of
+a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. It uses the notation of
 `Spec/Schemes/LeanPcsVerifier.lean`.
 
 * **The coins.** The prover's randomness is an input: `commit` takes the seeds and the mask
@@ -20,7 +20,7 @@ a permutation `π` in any monad, Keccak-256 the sponge over `π`. It uses the no
   from `σ` (ZOOK Definition 6.1).
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
   steps. The prover holds each weight as a whole table in the weight order. Its only search is the
-  proof-of-work nonce search, bounded by `fuel`.
+  proof-of-work nonce search of each grind, bounded by `fuel`.
 -/
 
 @[expose] public section
@@ -182,11 +182,22 @@ def maskSum (level : Level) (lanes : List (List E)) : E :=
   let mask := fun lane : List E ↦ (lane.drop maskStart).take level.maskLen
   sumE (lanes.zipIdx.map fun (lane, u) ↦ dot (laneMaskWeight level u) (mask lane))
 
+/-- `k` rounds of the sumcheck on the product of the weight `w` and the lanes `p`, as the stock
+`foldRoundsA`, with a grind of `bits` bits before the challenge of each round; the tables left. -/
+def groundFoldRounds (bits : Nat) : Nat → Array E → Array E → Script (Array E × Array E)
+  | 0, w, p => return (w, p)
+  | k + 1, w, p => do
+    Script.sendList (wire none (prodRound (w, p)))
+    Script.grindBits bits
+    let alpha ← Script.sampleE
+    let (w, p) := prodFold (w, p) alpha
+    groundFoldRounds bits k w p
+
 /-- **Step 3 of ZOOK Construction 11.1** at a level, at the batching challenge `ε` of steps 1
 and 2, on the lanes of `state` with the claim weights `W_u` on lane `u`: `ℓ_i` sumcheck rounds on
 `Σ_u ⟨ε W_u + sl_U(u, m), lane_u⟩`, with `sl_U(u, m)` zero outside the mask cells, lowest lane bit
-first, each round as leanVM's prover sends it (`foldRoundsA`). It returns the folded lane `F` and
-the folded weight `W'`. -/
+first, each round as leanVM's prover sends it, then a grind (`groundFoldRounds`). It returns the
+folded lane `F` and the folded weight `W'`. -/
 def sumcheckRounds (level : Level) (epsilon : E) (state : WhirState) : Script Folded := do
   let maskStart := 2 ^ level.mainVars + level.seedLen
   let weights := state.weights.zipIdx.map fun (weight, u) ↦
@@ -194,8 +205,9 @@ def sumcheckRounds (level : Level) (epsilon : E) (state : WhirState) : Script Fo
       List.replicate level.auxLen 0
     List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
       paddedMaskWeight
-  -- `foldRoundsA` returns the folded weight first.
-  let (weight, lane) ← foldRoundsA level.fold (interleave weights) (interleave state.lanes)
+  -- `groundFoldRounds` returns the folded weight first.
+  let (weight, lane) ← groundFoldRounds level.grindingBits level.fold (interleave weights)
+    (interleave state.lanes)
   return { lane, weight, baseCaseMask := state.baseCaseMask }
 
 /-- **Step 4 of ZOOK Construction 11.1**, the code switch from `level` to `next` at the folded lane
@@ -213,7 +225,7 @@ def codeSwitch (level next : Level) (folded : Folded) (randomness : SwitchRandom
   let oodPoint ← Script.sampleN level.logLaneLen
   let betas ← Script.sampleN level.padLen
   Script.sendE (dot (eqKernel oodPoint) foldedLane.toList + dot betas randomness.pad)
-  Script.grindBits Whir.queryGrindingBits
+  Script.grindBits level.grindingBits
   let queries ← Script.follow (sampleQueries level.logDomain level.queries)
   let lam ← Script.sampleE
   let _ ← Script.queryS
@@ -221,7 +233,7 @@ def codeSwitch (level next : Level) (folded : Folded) (randomness : SwitchRandom
   return { lanes, weights, baseCaseMask := randomness.baseCaseMask }
 
 /-- **Step 5 of ZOOK Construction 11.1**, the base case at the last level, at the folded lane `F`,
-its weight `W'` and the mask lane `g`. The prover sends `μ* = ⟨W', g⟩`, receives `γ*`, sends
+its weight `W'` and the mask lane `g`. The prover sends `μ* = ⟨W', g⟩`, grinds, receives `γ*`, sends
 `answer = g + γ* F`, grinds, receives the queries, runs the sumcheck of `⟨W', answer⟩` on the
 `2^(d_i)` main cells, and opens the queried leaves. -/
 def baseCase (level : Level) (folded : Folded) : Script Unit := do
@@ -229,10 +241,11 @@ def baseCase (level : Level) (folded : Folded) : Script Unit := do
   let main := 2 ^ level.mainVars
   let muStar := dot weight.toList g
   Script.sendE muStar
+  Script.grindBits level.grindingBits
   let gammaStar ← Script.sampleE
   let answer := List.zipWith (fun maskCell cell ↦ maskCell + gammaStar * cell) g foldedLane.toList
   Script.sendList answer
-  Script.grindBits Whir.queryGrindingBits
+  Script.grindBits level.grindingBits
   let _ ← Script.follow (sampleQueries level.logDomain level.queries)
   let _ ← foldRoundsA level.mainVars (weight.extract 0 main) (answer.take main).toArray
   discard Script.queryS
@@ -267,14 +280,59 @@ def proveWhir (levels : List Level) (lanes : List (List K)) (claims : List (List
   whirLevels levels epsilon
     { lanes, weights := initialWeights first epsilon claims, baseCaseMask := [] } coins
 
+/-! ## The Merkle tree -/
+
+/-- A committed matrix with its Merkle tree of SHAKE256-320: the height, the rows, and the levels
+of the tree, the `2^height` leaf digests first and the root, alone, last. -/
+structure Tree where
+  height : Nat
+  word : Word
+  levels : Array (Array Digest320)
+
+/-- The root of a tree. -/
+def Tree.root (t : Tree) : Digest320 := (t.levels.getD t.height #[]).getD 0 default
+
+/-- The bytes of the pruned opening of a tree at `positions` (`openWith`), which the verifier reads
+from the back: its tokens, the last read first. In the order they are read, the tokens are the
+first `row` words of the leaf at each distinct position, ascending; then, a level at a time from
+the leaves up, the sibling of each node the paths climb through that no other path gives. -/
+def Tree.openingBytes (t : Tree) (row : Nat) (positions : List Nat) : Bytes :=
+  let distinct := positions.eraseDups.mergeSort (· ≤ ·)
+  let rows := distinct.map fun q ↦ ((t.word (q % 2 ^ t.height)).take row).flatMap K.toBytes
+  let siblings := (List.range t.height).foldl (fun (acc : List Bytes × List Nat) l ↦
+      let nodes := acc.2
+      (acc.1 ++ (nodes.filter fun i ↦ sibling i ∉ nodes).map fun i ↦
+          digestBytes ((t.levels.getD l #[]).getD (sibling i) default),
+        (nodes.map (· / 2)).eraseDups))
+    ([], distinct)
+  (rows ++ siblings.1).reverse.flatten
+
 /-! ## The run -/
 
 section Run
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
+/-- The levels of a tree from a level of `2^k` nodes up to the root: parent `j` hashes nodes `2j`
+and `2j + 1` (`hashPairWith`). -/
+def levelsM : Nat → Array Digest320 → M (List (Array Digest320))
+  | 0, level => pure [level]
+  | k + 1, level => do
+    let parents ← (Array.range (2 ^ k)).mapM fun j ↦
+      hashPairWith π (level.getD (2 * j) default) (level.getD (2 * j + 1) default)
+    let rest ← levelsM k parents
+    pure (level :: rest)
+
+/-- The Merkle tree of the `2^height` rows of a matrix, each leaf the hash of its row
+(`hashLeafWith`). -/
+def buildTreeM (height : Nat) (word : Word) : M Tree := do
+  let leaves ← (Array.range (2 ^ height)).mapM fun x ↦ hashLeafWith π (word x)
+  let levels ← levelsM π height leaves
+  pure ⟨height, word, levels.toArray⟩
+
 /-- **The prover's program `S` against the verifier's program `P`**, as the stock
 `LeanVM.Prover.runFrom`, for the language with completed leaves (`PcsProgram`): the same moves. A
+`commit` builds the tree of SHAKE256-320 and sends its root as its two scalars (`rootScalars`). A
 `query` gives the prover's program the whole leaves of the tree. The proof carries the first `row`
 words of each distinct queried leaf and the sibling digests that the other paths do not give, and
 the verifier completes each row before it hashes it (`openWith`). It is none if a grind finds no
@@ -297,19 +355,19 @@ def runFrom (fuel : Nat) {A B : Type} :
       let (_, sponge) ← absorbNonce π sp n
       let rest ← runFrom fuel k (Script.afterGrind S) sponge cs
       pure (rest.map (n.toBytes ++ ·))
-  | .commit ht _ row k, S, sp, cs => do
+  | .commit ht row k, S, sp, cs => do
     let tree ← buildTreeM π ht (Script.wordOf S)
-    let sp0 ← absorb π sp (digestHalves tree.root).1 dsObserve
-    let sp1 ← absorb π sp0 (digestHalves tree.root).2 dsObserve
+    let (low, high) := rootScalars tree.root
+    let sp0 ← absorb π sp low dsObserve
+    let sp1 ← absorb π sp0 high dsObserve
     let rest ← runFrom fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
-    pure (rest.map (digestBytes tree.root ++ ·))
+    pure (rest.map (low.toBytes ++ high.toBytes ++ ·))
   | .query i ps _ k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
     | some (tree, row) => do
       let rows := ps.map fun x ↦ tree.word (x % 2 ^ tree.height)
       let rest ← runFrom fuel (k rows) (Script.afterQuery rows S) sp cs
-      let rowTree := { tree with word := fun x ↦ (tree.word x).take row }
-      pure (rest.map (· ++ rowTree.openingBytes row ps))
+      pure (rest.map (· ++ tree.openingBytes row ps))
 
 /-! ## `commit` and `prove` -/
 
@@ -358,8 +416,8 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
   let trees := [(committed.tree, shape.lanes)]
   let some proof ← LeanPcs.Prover.runFrom π fuel verifier (some prover) ⟨seed, [], none⟩ trees
     | pure none
-  let roots := [(committed.commitment.root, first.logDomain, shape.lanes, shape.lanes)]
-  let some (betas, _) ← LeanPcs.run π verifier ⟨⟨seed, [], none⟩, proof, roots, {}⟩ | pure none
+  let roots := [(committed.commitment.root, first.logDomain, shape.lanes)]
+  let some (betas, _) ← LeanPcs.run π verifier ⟨⟨seed, [], none⟩, proof, roots⟩ | pure none
   pure (if betas.all (·.any (· ≠ 0)) then some proof else none)
 
 end Run

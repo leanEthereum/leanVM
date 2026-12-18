@@ -1,11 +1,13 @@
-//! Verifier of leanPCS, a polynomial commitment scheme with honest-verifier zero knowledge.
+//! Verifier of leanPCS, a polynomial commitment scheme with honest-verifier zero knowledge and [`SECURITY_BITS`] bits
+//! of security: the round-by-round error of each verifier message, and the collision resistance of its hash,
+//! SHAKE256-320 ([`shake256_320`]).
 //!
 //! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
 //! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
 //!
 //! ```text
 //! claim      = VERSION (1 byte) || n (1 byte) || commitment || point (n elements of E) || value (1 element of E)
-//! commitment = root (32 bytes) || ood (2 elements of E)
+//! commitment = root (40 bytes) || ood (2 elements of E)
 //! ```
 //!
 //! An element `c_0 + c_1 y + c_2 y^2` of `E` is the big-endian integer `c_0 + c_1 2^64 + c_2 2^128` in 24 bytes, the
@@ -21,13 +23,15 @@
 
 #![forbid(unsafe_code)]
 
+mod hash;
 mod whir;
 
-pub use whir::{Level, MAX_VARIABLES, MIN_VARIABLES, ladder};
+pub use hash::{DIGEST_BYTES, Digest, shake256_320};
+pub use whir::{GRINDING_BITS, Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
 #[doc(hidden)]
 pub use whir::{ladder_with_queries, mask_weight, to_coefficient_order};
 
-use verifier::{Digest, E, K, Read, Transcript, VerifierError, keccak_hash};
+use verifier::{E, K, Transcript, VerifierError};
 use whir::verify_whir;
 
 /// The degree of `E` over `K`, in words per element.
@@ -97,7 +101,7 @@ impl PcsClaim {
     /// Decodes a claim, or returns `None` for another version, an unsupported `n` or a wrong length.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let (&[version, n], rest) = bytes.split_first_chunk::<2>()?;
-        let (&root, rest) = rest.split_first_chunk::<32>()?;
+        let (&root, rest) = rest.split_first_chunk::<DIGEST_BYTES>()?;
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
@@ -120,20 +124,23 @@ impl PcsClaim {
 }
 
 /// The two out-of-domain points for `n` and `root`. Coordinate `b` of point `index` is the last [`EXT_BYTES`] bytes of
-/// `keccak256("leanPCS-ood" || VERSION || n || root || index || b)`.
+/// the SHAKE256-320 hash of `"leanPCS-ood" || VERSION || n || root || index || b`.
 #[doc(hidden)]
 pub fn ood_points(n: u8, root: &Digest) -> [Vec<E>; 2] {
     let coordinate = |index: u8, b: u8| {
-        let digest = keccak_hash(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[index, b]].concat());
-        element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
+        let digest = shake256_320(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[index, b]].concat());
+        element_of_bytes(digest.0.last_chunk().expect("a digest of 40 bytes"))
     };
     [0, 1].map(|index| (0..n).map(|b| coordinate(index, b)).collect())
 }
 
-/// The IV of the opening transcript, the Keccak-256 hash of the encoded claim.
+/// The seed of the opening transcript, its IV then its public input: the five words of the SHAKE256-320 hash of the
+/// encoded claim, then three zero words, which the first permutation of the sponge takes in its first eight lanes.
 #[doc(hidden)]
-pub fn claim_iv(claim: &PcsClaim) -> Digest {
-    keccak_hash(&claim.encode())
+pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
+    let mut seed = [[0u8; 32]; 2];
+    seed.as_flattened_mut()[..DIGEST_BYTES].copy_from_slice(&shake256_320(&claim.encode()).0);
+    seed.map(verifier::Digest)
 }
 
 /// The evaluation claim followed by the commitment's two out-of-domain claims.
@@ -147,23 +154,34 @@ fn initial_claims(claim: &PcsClaim, ood_points: [Vec<E>; 2]) -> [(Vec<E>, E); 3]
     ]
 }
 
-/// Verifies the opening at the rate exponent `log_inv_rate` and returns the proof data read.
+/// Verifies the opening on `levels`.
 ///
 /// # Errors
 ///
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
-pub fn verify_at_rate(claim: &PcsClaim, log_inv_rate: usize, proof: &[u8]) -> Result<Read, VerifierError> {
-    let levels = ladder(claim.n(), log_inv_rate).ok_or(VerifierError::WhirShape)?;
+pub fn verify_levels(claim: &PcsClaim, levels: &[Level], proof: &[u8]) -> Result<(), VerifierError> {
     let ood_points = ood_points(claim.n() as u8, &claim.commitment.root);
-    let mut transcript = Transcript::new(proof, claim_iv(claim), Digest([0; 32]), true);
+    let [iv, public_input] = claim_seed(claim);
+    let mut transcript = Transcript::new(proof, iv, public_input, true);
     verify_whir(
         &mut transcript,
-        &levels,
+        levels,
         claim.commitment.root,
         initial_claims(claim, ood_points),
     )?;
-    transcript.finish()
+    transcript.finish().map(drop)
+}
+
+/// Verifies the opening at the rate exponent `log_inv_rate`.
+///
+/// # Errors
+///
+/// Returns the error of the first check that fails.
+#[doc(hidden)]
+pub fn verify_at_rate(claim: &PcsClaim, log_inv_rate: usize, proof: &[u8]) -> Result<(), VerifierError> {
+    let levels = ladder(claim.n(), log_inv_rate).ok_or(VerifierError::WhirShape)?;
+    verify_levels(claim, &levels, proof)
 }
 
 /// Verifies the opening of `claim` at the rate of [`VERSION`].

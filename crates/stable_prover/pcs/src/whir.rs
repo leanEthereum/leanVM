@@ -162,7 +162,7 @@ pub trait FoldRounds {
 }
 
 /// Level `level`'s `k` fold rounds: each round's polynomial, then its challenge.
-pub fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, k: usize) {
+fn fold_rounds(ps: &mut ProverState, lanes: &mut impl FoldRounds, level: usize, k: usize) {
     for round in 0..k {
         let _span = tracing::info_span!("Fold round", level, round).entered();
         let [zero, infinity] = lanes.message();
