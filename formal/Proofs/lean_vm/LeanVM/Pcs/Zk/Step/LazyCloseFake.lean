@@ -5,8 +5,9 @@ public import LeanVM.Pcs.Zk.Step.FixedAnswer
 /-!
 # The tables' step
 
-`lazy_close_fake : LazyCloseFake`: the Merkle-lazy worlds on the honest table and on the
-simulator's output `true` with probabilities within `wordsError Q`.
+`lazy_close_fake_of`: the Merkle-lazy worlds on the honest table and on the simulator's output
+`true` with probabilities within `wordsError Q` (`LazyCloseFake`), from the bound on the bad
+histories (`EverBadLe`), which `Step/EverBad.lean` proves.
 
 Each world is the distinguisher's choice, then the masks, the game's strategy in the environment
 and the end (`lazyWorld_eq_strategyWorld`). The strategies of the two tables, cut at the first bad
@@ -123,16 +124,6 @@ theorem lazy_close_fake_of (hbad : EverBadLe) : LazyCloseFake := by
   unfold strategyRun
   exact ⟨prEvent_bind_le_add_of_tail strategyTail_real_le hb,
     prEvent_bind_le_add_of_tail strategyTail_fake_le hb⟩
-
-set_option warningAsError false in
-/-- The Merkle-lazy worlds on the honest table and on the simulator's are close
-(`LazyCloseFake`). -/
-theorem lazy_close_fake : LazyCloseFake := by
-  -- TODO(ZK, WP-F): `EverBadLe`, the history of the strategy's run in the environment turns bad
-  -- (`GBad`) with probability at most `wordsError Q`. The clauses of `GBad` on the out-of-domain
-  -- points and on the claimed value do not happen in the environment; the last is on the
-  -- challenges, each fresh, through `good`.
-  exact lazy_close_fake_of sorry
 
 end LeanPcs.Zk
 
