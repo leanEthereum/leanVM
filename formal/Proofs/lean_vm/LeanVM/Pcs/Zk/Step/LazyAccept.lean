@@ -20,14 +20,18 @@ the end of the run): the out-of-domain point of the opening is then not the comm
 leaves of the committed table have the same bytes (`plantedLeaves` has a duplicate): the planted
 tree gives them two digests, and `H`, programmed at both, holds one.
 
-* `lazyOpen_accepted`: the opening, from a state of the oracles that holds the nodes of the
-  planted tree and answers the out-of-domain point and the seed.
+* `lazyOpen_accepted`: the driver's run and the verifier's, from a state of the oracles that holds
+  the nodes of the planted tree and answers the out-of-domain point and the seed.
+* `lazyProve_accepted`: the same of `lazyProve`, whose history is that of the driver's last state.
+  `lazyEnd_none`: the end of an opening of `Step/Strategy.lean` is none only for a failed grind
+  or a fold challenge of level `0` in `K`.
 * `attempt_end`, `gameStrategy_end`: the game's strategy in the environment of
   `Step/Strategy.lean`, then its end: the distinguisher decides on a proof that is none, on a
   point that hides the data, only for one of the causes of `OpenCause`.
-* `refusal_causes`: for the distinguisher that counts the refusals
+* `refusal_causes`, `prEvent_refusal_le`: for the distinguisher that counts the refusals
   (`Complete.refusalDistinguisher`), the bit is false only if every commitment was refused or
-  for one of those causes.
+  for one of those causes, so the world says `false` at most as often as the strategy's run ends
+  with a cause (`refusalCauses`).
 -/
 
 @[expose] public section
@@ -172,6 +176,130 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
         simp [hst]
       exact key _ hrun'
 
+/-- **A tree planted and the out-of-domain point of its root, in the run**: the cache holds the
+tree's nodes, and the simulator answers the first point. -/
+theorem mem_support_runR_plantStep {n r : ℕ} {σ : RomSim} {c : RomCache}
+    {y : ((Array (Array Digest320) × List E × List E) × RomSim) × RomCache}
+    (hy : y ∈ support (runR (plantStep n r) σ c)) :
+    NodesIn y.2 (zkHeight n r) y.1.1.1 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+      oodPointWith (M := Id) π ⟨n + 2, r⟩ (plantedRoot n r y.1.1.1) = y.1.1.2.1 := by
+  rw [plantStep, runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₁, hy₁, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₂, hy₂, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₃, hy₃, hy⟩ := hy
+  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
+  subst hy
+  have hN := mem_support_runR_plantLevels (zkHeight n r) hy₁
+  obtain ⟨-, hc₂, hf₂⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
+    y₁.1.2 y₁.2 y₂ hy₂
+  obtain ⟨he₃, hc₃, -⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
+    y₂.1.2 y₂.2 y₃ hy₃
+  exact ⟨fun l hl j hj ↦ hc₃ (hc₂ (hN l hl j hj)), fun π hπ ↦ hf₂ π (hπ.mono he₃)⟩
+
+/-- **The start of an opening, in the run**: the oracles keep what they held, and the simulator
+answers the out-of-domain point and the seed. -/
+theorem mem_support_runR_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+    {σ : RomSim} {c : RomCache} {y : ((List E × KeccakState) × RomSim) × RomCache}
+    (hy : y ∈ support (runR (openStep n r commitment p value) σ c)) :
+    c ≤ y.2 ∧ EdgesLe σ y.1.2 ∧
+      (∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+        oodPointWith (M := Id) π ⟨n + 2, r⟩ commitment.root = y.1.1.1) ∧
+      ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+        claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨Zk.point p, value⟩ = y.1.1.2 := by
+  rw [openStep, runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₁, hy₁, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₂, hy₂, hy⟩ := hy
+  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
+  subst hy
+  obtain ⟨he₁, hc₁, hf₁⟩ := (isHP_oodPoint ⟨n + 2, r⟩ commitment.root).frozen_perm σ c y₁ hy₁
+  obtain ⟨he₂, hc₂, hf₂⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment
+    ⟨Zk.point p, value⟩).frozen_perm y₁.1.2 y₁.2 y₂ hy₂
+  exact ⟨hc₁.trans hc₂, he₁.trans he₂, fun π hπ ↦ hf₁ π (hπ.mono he₂), hf₂⟩
+
+/-- **The Merkle-lazy opening of the honest table** (`lazyProve`), at a point that hides the data,
+on an admitted layout, from a state of the oracles whose cache holds the nodes of the planted
+tree and that answers the out-of-domain point `first` of the commitment's root, the committed
+value the table's at `first`, no two leaves of the table having the same bytes. In every outcome
+the history is that of a last state of the driver in which a grind found no nonce, the opening
+none; or which holds a proof, the opening that proof unless one of the six fold challenges of
+level `0`, the challenges `1` to `6` of the history, is in `K`. -/
+theorem lazyProve_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2 ^ n))
+    (committed : LazyCommitted n) (p : Vector E n) (first : List E) (σ : RomSim) (c : RomCache)
+    (hh : Zk.hides p = true)
+    (hroot : committed.commitment.root = plantedRoot n r committed.levels)
+    (hvalue : committed.commitment.oodValue = evalWords (Zk.table data committed.masks) first)
+    (hfirst : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
+      oodPointWith (M := Id) π ⟨n + 2, r⟩ committed.commitment.root = first)
+    (hnodes : NodesIn c (zkHeight n r) committed.levels)
+    (hnd : (plantedLeaves n r data committed.masks).Nodup) :
+    ∀ z ∈ support (runR (lazyProve lazyOps (realPick n data) r committed p
+        (evalWords data p.toList)) σ c),
+      ∃ driver : LazyDriver (List E), z.1.1.2 = driver.heard ∧
+        ((driver.failed = true ∧ z.1.1.1 = none) ∨
+          ∃ proof, driver.proof = some proof ∧ z.1.1.1 =
+            if (((challengesOf driver.heard).drop 1).take Whir.initialFold).all
+              fun x ↦ !inK x then some proof else none) := by
+  intro z hz
+  obtain ⟨lv, rest, hl, -⟩ := ladder_zkValid hvalid
+  have hzl : zkLevels n r = lv :: rest := by simp only [zkLevels, hl, Option.getD_some]
+  have e : lazyProve lazyOps (realPick n data) r committed p (evalWords data p.toList) =
+      openStep n r committed.commitment p (evalWords data p.toList) >>= fun w ↦
+        ((tableMoves (zkLevels n r) (n + 2) r (Zk.point p).toList w.1
+          (Zk.table data committed.masks)).interp
+            (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+              (openDriver n r committed.levels committed.commitment p (evalWords data p.toList)
+                w.1 w.2) >>= fun d ↦
+          match d.2.proof with
+          | none => pure (none, d.2.heard)
+          | some proof =>
+            verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ committed.commitment
+              ⟨Zk.point p, evalWords data p.toList⟩ proof >>= fun folds ↦
+              match folds with
+              | none => pure (none, d.2.heard)
+              | some folds =>
+                pure (if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof
+                  else none, d.2.heard) := by
+    unfold lazyProve
+    simp only [hh, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hl, bind_assoc, pure_bind,
+      openStep, openDriver, tableMoves, zkHeight, hzl, realPick]
+    refine bind_congr fun oodPoint ↦ bind_congr fun seed ↦ bind_congr fun d ↦ ?_
+    cases d.2.proof with
+    | none => rfl
+    | some proof => exact bind_congr fun folds ↦ by cases folds <;> rfl
+  rw [e, runR_bind, mem_support_bind_iff] at hz
+  obtain ⟨y, hy, hz⟩ := hz
+  rw [runR_bind, mem_support_bind_iff] at hz
+  obtain ⟨y₃, hy₃, hz⟩ := hz
+  obtain ⟨hc₁, hle, hood, hseed⟩ := mem_support_runR_openStep hy
+  obtain ⟨-, π, -, hπ⟩ := exists_ext y.1.2 y.2
+  have hsame : first = y.1.1.1 := (hfirst π (hπ.mono hle)).symm.trans (hood π hπ)
+  have hacc := lazyOpen_accepted hvalid data committed.masks committed.levels
+    committed.commitment p y.1.1.1 y.1.1.2 y.1.2 y.2 hroot (by rw [← hsame]; exact hvalue) hood
+    hseed (fun l hl' j hj ↦ hc₁ (hnodes l hl' j hj)) hnd y₃ hy₃
+  refine ⟨y₃.1.1.2, ?_⟩
+  cases hpr : y₃.1.1.2.proof with
+  | none =>
+    simp only [hpr, runR_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    refine ⟨rfl, Or.inl ⟨?_, rfl⟩⟩
+    by_contra hnf
+    simp [LazyDriver.proof, hnf] at hpr
+  | some proof =>
+    simp only [hpr] at hz
+    rw [runR_bind, mem_support_bind_iff] at hz
+    obtain ⟨w, hw, hz⟩ := hz
+    rcases hacc with hfail | ⟨proof', hproof', hacc⟩
+    · simp [LazyDriver.proof, hfail] at hpr
+    · obtain rfl : proof' = proof := Option.some.inj (hproof'.symm.trans hpr)
+      obtain ⟨folds, hfolds, htake⟩ := hacc w hw
+      rw [hfolds] at hz
+      simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hz
+      subst hz
+      exact ⟨rfl, Or.inr ⟨proof', rfl, by rw [htake]⟩⟩
+
 /-- **The end of an opening the verifier accepts**: if a grind found no nonce, or the verifier's
 run on the driver's proof returns fold challenges, those of level `0` the challenges `1` to `6`
 of the history, then the opening is none only if a grind found no nonce or one of those six
@@ -204,49 +332,6 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
       exact Or.inr ⟨x, by rw [← htake]; exact hx, by simpa using hxK⟩
 
 /-! ## The game's strategy in the environment -/
-
-/-- **A tree planted and the out-of-domain point of its root, in the run**: the cache holds the
-tree's nodes, and the simulator answers the first point. -/
-theorem mem_support_runR_plantStep {n r : ℕ} {σ : RomSim} {c : RomCache}
-    {y : ((Array (Array Digest320) × List E × List E) × RomSim) × RomCache}
-    (hy : y ∈ support (runR (plantStep n r) σ c)) :
-    NodesIn y.2 (zkHeight n r) y.1.1.1 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-      oodPointWith (M := Id) π ⟨n + 2, r⟩ (plantedRoot n r y.1.1.1) = y.1.1.2.1 := by
-  rw [plantStep, runR_bind, mem_support_bind_iff] at hy
-  obtain ⟨y₁, hy₁, hy⟩ := hy
-  rw [runR_bind, mem_support_bind_iff] at hy
-  obtain ⟨y₂, hy₂, hy⟩ := hy
-  rw [runR_bind, mem_support_bind_iff] at hy
-  obtain ⟨y₃, hy₃, hy⟩ := hy
-  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-  subst hy
-  have hN := mem_support_runR_plantLevels (zkHeight n r) hy₁
-  obtain ⟨-, hc₂, hf₂⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
-    y₁.1.2 y₁.2 y₂ hy₂
-  obtain ⟨he₃, hc₃, -⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
-    y₂.1.2 y₂.2 y₃ hy₃
-  exact ⟨fun l hl j hj ↦ hc₃ (hc₂ (hN l hl j hj)), fun π hπ ↦ hf₂ π (hπ.mono he₃)⟩
-
-/-- **The start of an opening, in the run**: the cache keeps what it held, and the simulator
-answers the out-of-domain point and the seed. -/
-theorem mem_support_runR_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
-    {σ : RomSim} {c : RomCache} {y : ((List E × KeccakState) × RomSim) × RomCache}
-    (hy : y ∈ support (runR (openStep n r commitment p value) σ c)) :
-    c ≤ y.2 ∧
-      (∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-        oodPointWith (M := Id) π ⟨n + 2, r⟩ commitment.root = y.1.1.1) ∧
-      ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-        claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨Zk.point p, value⟩ = y.1.1.2 := by
-  rw [openStep, runR_bind, mem_support_bind_iff] at hy
-  obtain ⟨y₁, hy₁, hy⟩ := hy
-  rw [runR_bind, mem_support_bind_iff] at hy
-  obtain ⟨y₂, hy₂, hy⟩ := hy
-  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-  subst hy
-  obtain ⟨-, hc₁, hf₁⟩ := (isHP_oodPoint ⟨n + 2, r⟩ commitment.root).frozen_perm σ c y₁ hy₁
-  obtain ⟨he₂, hc₂, hf₂⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment
-    ⟨Zk.point p, value⟩).frozen_perm y₁.1.2 y₁.2 y₂ hy₂
-  exact ⟨hc₁.trans hc₂, fun π hπ ↦ hf₁ π (hπ.mono he₂), hf₂⟩
 
 /-- **Why an opening of the honest table gives no proof**, from the last state of its driver and
 of the simulator: a grind found no nonce; one of the six fold challenges of level `0`, the
@@ -301,7 +386,7 @@ theorem attempt_end (choice : ZeroKnowledgeChoice) (hvalid : ZkValid choice.n ch
     rw [runR_bind, mem_support_bind_iff] at hz
     obtain ⟨y₂, hy₂, hz⟩ := hz
     obtain ⟨y₃, hy₃, rfl⟩ := mem_support_runR_map hz
-    obtain ⟨hc₂, hood, hseed⟩ := mem_support_runR_openStep hy₂
+    obtain ⟨hc₂, -, hood, hseed⟩ := mem_support_runR_openStep hy₂
     have hs₂ := runR_edges_suffix _ y.1.2 y.2 y₂ hy₂
     have hs₃ := runR_edges_suffix _ y₂.1.2 y₂.2 y₃ hy₃
     refine ⟨y.1.1.1, y.1.1.2, rfl, hΦy, fun w hw ↦ ?_⟩
