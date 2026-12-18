@@ -257,10 +257,10 @@ the invariant of the simulator is lost. -/
 noncomputable def plantErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 32) / 2 ^ 315 + invErr N plantCost
 
 /-- **The error of `announce`** from states of size `N`, for a distinguisher that chooses its
-point in at most `Q₂` calls: an inverse answer is an input of the out-of-domain point; and the
-invariant of the simulator is lost. -/
+point in at most `Q₂` calls: an inverse answer is an input of the out-of-domain point, `32` of
+them among `2^1600` states, a call; and the invariant of the simulator is lost. -/
 noncomputable def announceErr (N Q₂ : Nat) : ℝ :=
-  (Q₂ : ℝ) * 32 / 2 ^ 1600 + invErr N (Q₂ + openCost)
+  (Q₂ : ℝ) * 32 / 2 ^ 600 + invErr N (Q₂ + openCost)
 
 /-- **An edge holds the first round message**: the edges at the opening's first challenge, at
 most `N + Q₂ + 2^34` from states of size `N`, over `2^192`. -/

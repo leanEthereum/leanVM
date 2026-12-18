@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.LazyCloseFake
-public import LeanVM.Pcs.Zk.Step.IdealOpening
+public import LeanVM.Pcs.Zk.Step.RunIdeal
 
 /-!
 # The history turns bad rarely
@@ -11,7 +11,8 @@ choice of a distinguisher of at most `Q` calls, the history turns bad with proba
 `wordsError Q`; and `lazy_close_fake`, the tables' step, from it.
 
 A history that turns bad has a mismatch or an opening that no good challenges complete
-(`everBad_gBad`). The run is compared with the ideal opening (`run_le_ideal`): but for a
+(`everBad_gBad`). The run is compared with the ideal opening (`run_le_ideal`, `RunIdeal.lean`,
+from the steps of `RunIdealSteps.lean`): but for a
 freshness term (`freshError`) and a failed proof of work (`grindError`), an opening all of whose
 completions are in a set `B` is as likely as the challenges of the ideal opening being in `B`.
 The ideal opening has challenges that are not good with probability at most `goodError`
@@ -32,21 +33,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## Events of the run -/
-
-/-- **Whether the strategy's run has an event**, after the distinguisher's choice and the state
-it leaves: on an admitted layout the masks are drawn and the strategy on the table that `pick`
-gives runs in the environment; the event is of the choice, the history of the run and the game's
-own last state. Never on another layout. -/
-noncomputable def runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
-    (event : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n → Prop)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
-  if ZkValid c.1.n c.1.logInvRate then
-    masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ event c.1 y.1.transcript
-          (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
-        (gameStrategy (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
-          (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
-  else pure False
 
 /-- Whether the history turns bad is an event of the run. -/
 theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
@@ -84,83 +70,6 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     exact prEvent_mono_of_support _ _ _ fun y hy hev ↦
       h _ masks _ _ (follows_of_mem_support_runTrace _ _ _ y hy) hev
   · exact le_rfl
-
-/-! ## The error terms -/
-
-/-- **The freshness term**, for a distinguisher of at most `Q` calls. Its first part pays two
-events, each of probability at most the calls of the permutation before the opening's first
-round message over `2^192`: the batching challenge is zero, the answer of a call that the
-distinguisher may have made; and the first duplex input that holds a prover message was asked
-before, its first scalar being uniform given the committed value. Its second part pays the
-coincidences of fresh answers: the root of a planted tree, of 320 bits, in an input asked before
-(the calls so far over `2^320`, for each attempt, at most `2^-128` together where the first part
-is below one); an answer of 576 capacity bits, or an inverse answer, that meets an earlier
-input. -/
-noncomputable def freshError (Q : Nat) : ℝ := ((Q : ℝ) + 2 ^ 40) / 2 ^ 191 + 16 / 2 ^ 128
-
-/-- **A proof of work of the opening finds no nonce**: each of the `proverFuel = 2^25` nonces of
-a search gives a fresh answer, which passes a proof of work of at most 17 bits with probability
-at least `2^-17`; a search fails with probability at most `(1 - 2^-17)^(2^25) ≤ 2^-369`, and an
-opening makes fewer than `2^6` searches. -/
-noncomputable def grindError : ℝ := 1 / 2 ^ 200
-
-/-! ## The run and the ideal opening -/
-
-set_option warningAsError false in
-/-- **The run against the ideal opening.** Let `B` be a set of challenges, for each layout, that
-the ideal opening meets with probability at most `δ`, whatever the rule that chooses the point,
-which hides the data, and the batching challenge from the out-of-domain point, and whatever the
-law of the opened positions, of which there are at most `2^9 - 3`. Then in the Merkle-lazy run on
-the honest table, after the choice of a distinguisher of at most `Q` calls, the history has a
-mismatch, or an opening all of whose completions are in `B`, or a proof of work of the opening
-finds no nonce, with probability at most `δ` plus the freshness term and the term of the proofs
-of work. -/
-theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
-    (hB : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
-      ∀ choose : List E → Vector E n × E, (∀ z, Zk.hides (choose z).1 = true) →
-      ∀ queries : ProbComp (List Nat),
-        (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
-        Pr{let b ← idealOpening (B n logInvRate) choose queries}[b] ≤ δ) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
-        runHas realPick fun choice τ g ↦
-          Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
-            g.driver.failed = true}[b] ≤
-      δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  -- TODO(ZK, WP-F): the freshness of the opening's challenges. The run is the environment's
-  -- steps in order (`Rpm.Free.runTrace_query`): `plant` for each attempt, `announce`, then the
-  -- script's moves. The steps of the proof, each a lemma of its own; S1, S2, S3, S4a and S5 do
-  -- not depend on one another.
-  -- S1 (`plant`, with `Fresh.lean`, `FreshOod.lean`, `FreshRoot.lean`, as
-  --   `attempt_refused_le_exact` for the event of a coordinate in `K`): from states of size `N`
-  --   the two points of the answer are equal, of `n + 2` coordinates (`simStep_hit`), and any
-  --   event of the point is at most as likely as at a uniform point, plus the root's term
-  --   (`plantRun_root_le`) and `(n + 2) (N + 1) / 2^320`; after it the point's inputs are edges.
-  -- S2 (`announce`): the point is computed again alike unless an inverse answer of the
-  --   distinguisher, uniform (`simStep_inverse_new`), is one of its `n + 2` inputs; the value is
-  --   the data's by definition; the size grows by the calls (`sized_of_mem_support_runS`).
-  -- S3 (the batching challenge): no answer of `F` drawn before the opening's first challenge
-  --   has a zero challenge, but with probability the calls so far over `2^192`.
-  -- S4a (algebra, no oracle): for a history of `plant`s and an `announce` answered by
-  --   `(p, v, z)`, `z` accepted, and `ε ≠ 0`, given that the strategy reaches the first
-  --   challenge the first round message's constant coefficient takes each value with
-  --   probability `2^-192` (`exists_masks_firstMessage`, `firstMessage_add`,
-  --   `masksLaw_modify_evalDistEq`).
-  -- S4 (from S4a, by `Common.Interactive.secret_unpredictable`, the guesses the edges of the
-  --   state at the step of the first challenge): no edge holds the first round message in its
-  --   first lanes, but with probability the edges so far over `2^192`.
-  -- S5 (the opening, with `simStep_fresh`, `proveWhir_weakFollows`): from a state where no edge
-  --   holds the first round message, every duplex input of the opening is new, but for an
-  --   answer whose 576 capacity bits meet an earlier input; so the six fold challenges are
-  --   uniform (also after a passed proof of work: `challengeOf` is uniform given lane `3`), the
-  --   positions of level `0` have a law of their own, a search of `proverFuel` nonces fails
-  --   with probability at most `(1 - 2^-17)^(2^25)`, and a run that does not fail is within its
-  --   own challenges of level `0` (one query of commitment `0`, `ladder_zkValid`).
-  -- S6 (the assembly): `choose` takes, for each out-of-domain point, the point and the batching
-  --   challenge that make `B` likeliest; S1 gives `idealPoint`, S5 the six challenges and
-  --   `queries`, and S2, S3, S4 and the terms of S1 and S5 are within `freshError Q`.
-  sorry
 
 /-! ## Two bounds of their own -/
 
@@ -213,13 +122,13 @@ theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 /-- The terms of the bound are within `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have h : (70 / 2 ^ 128 + 51 / 2 ^ 192 + 2 ^ 40 / 2 ^ 191 + 16 / 2 ^ 128 + 1 / 2 ^ 200 : ℝ) ≤
+  have h : (70 / 2 ^ 128 + 51 / 2 ^ 192 + 2 ^ 40 / 2 ^ 191 + 20 / 2 ^ 128 + 1 / 2 ^ 200 : ℝ) ≤
       2 ^ 82 / 2 ^ 191 := by norm_num
   have e : ((wordsError Q : ℚ) : ℝ) = (Q : ℝ) / 2 ^ 191 + 2 ^ 82 / 2 ^ 191 := by
     simp only [wordsError]
     push_cast
     ring
-  have e' : freshError Q = (Q : ℝ) / 2 ^ 191 + 2 ^ 40 / 2 ^ 191 + 16 / 2 ^ 128 := by
+  have e' : freshError Q = (Q : ℝ) / 2 ^ 191 + 2 ^ 40 / 2 ^ 191 + 20 / 2 ^ 128 := by
     simp only [freshError]
     ring
   rw [e, e', goodError, grindError]

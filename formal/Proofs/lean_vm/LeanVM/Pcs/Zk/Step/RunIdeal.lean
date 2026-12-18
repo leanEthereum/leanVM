@@ -369,6 +369,495 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
 
 end Attempt
 
+/-! ## The attempts in turn -/
+
+/-- **The bad runs of the strategy** from the state `st`: the history is bad (`EvTail`) or a
+proof of work finds no nonce, and no edge holds the first round message that the masks give at
+the opening's first challenge. -/
+def RunBad {choice : ZeroKnowledgeChoice} (B : Vector E choice.n → List E → Level0Coins → Prop)
+    (masks : List (Vector K (2 ^ (choice.n + 2)))) (st : GState choice.n)
+    (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer (GState choice.n) × Unit) : Prop :=
+  (EvTail choice.data B y.1.transcript ∨
+      (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) ∧
+    ¬Rpm.Free.Trace.Any (Hit choice.data masks) st y.1
+
+/-- An edge that holds the first round message of the next masks, after a refused answer to
+`plant` with one point of `n + 2` coordinates, holds that of the masks. -/
+theorem hit_cons_refused {n : Nat} {data : Vector K (2 ^ n)} (m : Vector K (2 ^ (n + 2)))
+    (rest : List (Vector K (2 ^ (n + 2)))) (z : List E) (hz : z.length = n + 2)
+    (hacc : ¬(z.all fun x ↦ !inK x) = true) (τ : GHistory n) (q : GMove n) (s : GState n)
+    (r : q.Answer) (s' : GState n) (h : Hit data rest τ q s r s') :
+    Hit data (m :: rest) (⟨.plant, (z, z)⟩ :: τ) q s r s' := by
+  obtain ⟨ε, hε, e, he, hq, hmm, h0, hfc⟩ := h
+  refine ⟨ε, hε, e, he, hq, fun hm ↦ hmm (mismatch_of_cons_refused ?_ hacc hm), h0, ?_⟩
+  · rintro (h | h)
+    · exact h rfl
+    · exact h hz
+  · exact (firstCoeff_cons_plant data m rest (z, z) τ ε).trans ((ite_eq_right hacc).trans hfc)
+
+/-- **The errors of the attempts' `plant`s**, `k` attempts from states of size `N`: that of the
+first, and those of the next ones as often as a uniform point is refused. -/
+noncomputable def pErr (n : Nat) : Nat → Nat → ℝ≥0∞
+  | 0, _ => 0
+  | k + 1, N => ENNReal.ofReal (plantErr N) +
+      Pr{let u ← $ᵗ (Fin (n + 2) → E)}[¬((List.ofFn u).all fun x ↦ !inK x) = true] *
+        pErr n k (N + plantCost)
+
+/-- The out-of-domain point of the ideal commitment with one attempt more, then an event. -/
+theorem idealPoint_succ_bind (m k : Nat) (g : (Fin m → E) → ProbComp Prop) :
+    idealPoint m (k + 1) >>= g =
+      ($ᵗ (Fin m → E)) >>= fun w ↦
+        if ((List.ofFn w).all fun x ↦ !inK x) = true then g w else idealPoint m k >>= g := by
+  rw [idealPoint, bind_assoc]
+  refine bind_congr fun w ↦ ?_
+  split_ifs
+  · rw [pure_bind]
+  · rfl
+
+section Strategy
+
+variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
+  (B : Vector E choice.n → List E → Level0Coins → Prop) (G : List E → ProbComp Prop)
+  {Nmax Q₂ : Nat}
+  (hcalls : ∀ commitment,
+    Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
+  (hmax : ∀ (z : List E) (p : Vector E choice.n) (ε : E), Zk.hides p = true →
+    Pr{let b ← idealCoins choice.logInvRate B p z ε}[b] ≤ Pr{let b ← G z}[b])
+
+/-- The strategy with no masks left has no bad run. -/
+theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false) :
+    Pr{let b ← RunBad B [] st <$>
+        (gameStrategy (realPick choice.n choice.data) choice.logInvRate []).runTrace
+          (gameEnv plainBase choice) st}[b] = 0 := by
+  rw [gameStrategy, Rpm.Free.runTrace_pure, map_pure]
+  refine prEvent_pure_of_not ?_
+  rintro ⟨hev | hev, -⟩
+  · exact hev
+  · have hev' : st.1.driver.failed = true := hev
+    rw [hfail] at hev'
+    exact absurd hev' (by simp)
+
+include hvalid hcalls hmax in
+/-- **One attempt more.** If the bad runs of the strategy on the next masks have probability at
+most `R`, from the states that `plant` leaves, and `R` is at most the event `Tl u` with the
+attempt's error and `η'`, then the bad runs on the masks have probability at most that of `G` at
+an accepted uniform point and `Tl` at a refused one, with the attempt's error, `η'` as often as a
+uniform point is refused, and the error of `plant`. -/
+theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
+    (rest : List (Vector K (2 ^ (choice.n + 2)))) {N : Nat} (st : GState choice.n)
+    (hN : N + plantCost ≤ Nmax) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
+    (hfail : st.1.driver.failed = false) (Tl : (Fin (choice.n + 2) → E) → ProbComp Prop)
+    (R η' : ℝ≥0∞)
+    (ih : ∀ st' : GState choice.n, Sized3 (N + plantCost) st'.2.1 st'.2.2 →
+      SimInv st'.2.1 st'.2.2 → st'.1.driver.failed = false →
+      Pr{let b ← RunBad B rest st' <$>
+          (gameStrategy (realPick choice.n choice.data) choice.logInvRate rest).runTrace
+            (gameEnv plainBase choice) st'}[b] ≤ R)
+    (hTl : ∀ u, R ≤ Pr{let b ← Tl u}[b] + attErr Nmax Q₂ + η') :
+    Pr{let b ← RunBad B (m :: rest) st <$>
+        (gameStrategy (realPick choice.n choice.data) choice.logInvRate (m :: rest)).runTrace
+          (gameEnv plainBase choice) st}[b] ≤
+      Pr{let b ← ($ᵗ (Fin (choice.n + 2) → E)) >>= fun u ↦
+          if ((List.ofFn u).all fun x ↦ !inK x) = true then G (List.ofFn u) else Tl u}[b] +
+        attErr Nmax Q₂ +
+        Pr{let u ← $ᵗ (Fin (choice.n + 2) → E)}[¬((List.ofFn u).all fun x ↦ !inK x) = true] *
+          η' + ENNReal.ofReal (plantErr N) := by
+  rw [gameStrategy, map_runTrace_query]
+  refine plant_step hvalid st hs hinv _ _ (fun u ↦ ((List.ofFn u).all fun x ↦ !inK x) = true) _
+    η' ?_
+  rintro ⟨⟨z1, z2⟩, st'⟩ hw u ⟨h1, h2, hg, hpt, hs', hinv'⟩
+  dsimp only at h1 h2 hg hpt hs' hinv'
+  subst h1 h2
+  have hfail' : st'.1.driver.failed = false := by
+    have hd : st'.1.driver = st.1.driver := by rw [hg]
+    rw [hd]
+    exact hfail
+  constructor
+  · intro hP
+    simp only [hP, ↓reduceIte]
+    refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
+      (attempt_le hvalid B G hcalls hmax m rest (List.ofFn u) hP st' (hs'.mono hN) hinv' hpt
+        hfail')
+    obtain ⟨hev, hnh⟩ := hy
+    have hev' : EvTail choice.data B (⟨.plant, (List.ofFn u, List.ofFn u)⟩ :: y.1.transcript) ∨
+        (Rpm.Free.Trace.finalState st' y.1).1.driver.failed = true := hev
+    rw [evTail_cons_plant, ite_eq_left hP] at hev'
+    refine ⟨?_, fun h ↦ hnh (.inr h)⟩
+    rcases hev' with ((h | h) | h) | h
+    · exact absurd rfl h
+    · exact absurd List.length_ofFn h
+    · exact .inl h
+    · exact .inr h
+  · intro hP
+    simp only [hP]
+    refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
+      ((ih st' hs' hinv' hfail').trans (hTl u))
+    obtain ⟨hev, hnh⟩ := hy
+    have hev' : EvTail choice.data B (⟨.plant, (List.ofFn u, List.ofFn u)⟩ :: y.1.transcript) ∨
+        (Rpm.Free.Trace.finalState st' y.1).1.driver.failed = true := hev
+    rw [evTail_cons_plant, ite_eq_right hP] at hev'
+    refine ⟨?_, fun h ↦ hnh (.inr (trace_any_mono y.1
+      (hit_cons_refused m rest (List.ofFn u) List.length_ofFn hP) st' h))⟩
+    rcases hev' with ((h | h) | h) | h
+    · exact absurd rfl h
+    · exact absurd List.length_ofFn h
+    · exact .inl h
+    · exact .inr h
+
+include hvalid hcalls hmax in
+/-- **The strategy against the ideal commitment.** From states of size `N` with the invariant of
+the simulator, the bad runs of the strategy on masks (`RunBad`) have probability at most that of
+`G` at the out-of-domain point of the ideal commitment with as many attempts, plus the error of
+an attempt and those of the attempts' `plant`s. -/
+theorem strategy_le :
+    ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (N : Nat) (st : GState choice.n),
+      N + masks.length * plantCost ≤ Nmax → Sized3 N st.2.1 st.2.2 → SimInv st.2.1 st.2.2 →
+      st.1.driver.failed = false →
+      Pr{let b ← RunBad B masks st <$>
+          (gameStrategy (realPick choice.n choice.data) choice.logInvRate masks).runTrace
+            (gameEnv plainBase choice) st}[b] ≤
+        Pr{let b ← idealPoint (choice.n + 2) (masks.length - 1) >>= fun w ↦ G (List.ofFn w)}[b] +
+          attErr Nmax Q₂ + pErr choice.n masks.length N
+  | [], N, st, _, _, _, hfail => (strategy_nil B st hfail).le.trans zero_le
+  | [m], N, st, hN, hs, hinv, hfail => by
+    have hN' : N + plantCost ≤ Nmax := by simpa using hN
+    refine (strategy_cons_le hvalid B G hcalls hmax m [] st hN' hs hinv hfail
+      (fun u ↦ G (List.ofFn u)) 0 0 (fun st' _ _ hfail' ↦ (strategy_nil B st' hfail').le)
+      fun u ↦ zero_le).trans (le_of_eq ?_)
+    rw [show ([m].length - 1) = 0 from rfl, idealPoint]
+    simp only [ite_self]
+    show _ = _ + _ + (_ + _ * 0)
+    ring
+  | m :: m' :: rest, N, st, hN, hs, hinv, hfail => by
+    have hN1 : N + plantCost ≤ Nmax := by
+      simp only [List.length_cons, Nat.add_mul, one_mul] at hN
+      omega
+    have hN2 : N + plantCost + (m' :: rest).length * plantCost ≤ Nmax := by
+      simp only [List.length_cons, Nat.add_mul, one_mul] at hN ⊢
+      omega
+    refine (strategy_cons_le hvalid B G hcalls hmax m (m' :: rest) st hN1 hs hinv hfail
+      (fun _ ↦ idealPoint (choice.n + 2) rest.length >>= fun w ↦ G (List.ofFn w)) _
+      (pErr choice.n (m' :: rest).length (N + plantCost))
+      (fun st' hs' hinv' hfail' ↦
+        strategy_le (m' :: rest) (N + plantCost) st' hN2 hs' hinv' hfail')
+      fun u ↦ le_rfl).trans (le_of_eq ?_)
+    rw [show (m :: m' :: rest).length - 1 = rest.length + 1 from rfl, idealPoint_succ_bind]
+    show _ = _ + _ + (_ + _ * _)
+    ring
+
+end Strategy
+
+/-! ## The masks drawn -/
+
+/-- A pointwise split of an event computed after a draw into two survives the draw. -/
+theorem prEvent_bind_le_add2 {α : Type} (mx : ProbComp α) (f g k : α → ProbComp Prop)
+    (h : ∀ a, Pr{let b ← f a}[b] ≤ Pr{let b ← g a}[b] + Pr{let b ← k a}[b]) :
+    Pr{let b ← mx >>= f}[b] ≤ Pr{let b ← mx >>= g}[b] + Pr{let b ← mx >>= k}[b] := by
+  have h' := prEvent_bind_le_add_of_forall_le mx f g k (fun b ↦ b) (fun b ↦ b) (fun b ↦ b)
+    (by simpa only [id_map'] using h)
+  simpa only [id_map'] using h'
+
+/-- **The run after the distinguisher's choice against the ideal commitment.** On an admitted
+layout, from states of size `Q₁` with the invariant of the simulator, for a distinguisher that
+chooses its point in at most `Q₂` calls, the run of the strategy of the honest table has a
+mismatch, an opening all of whose completions are in `B`, or a failed proof of work, with
+probability at most that of `G` at the out-of-domain point of the ideal commitment, plus the
+errors of an attempt, of the attempts' `plant`s, and of an edge that holds the first round
+message. -/
+theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
+    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkValid c.1.n c.1.logInvRate)
+    (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}
+    (hcalls : ∀ commitment,
+      Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost Q₂)
+    (hmax : ∀ (z : List E) (p : Vector E c.1.n) (ε : E), Zk.hides p = true →
+      Pr{let b ← idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) p z ε}[b] ≤
+        Pr{let b ← G z}[b])
+    (hs : Sized3 Q₁ c.2.1 c.2.2) (hinv : SimInv c.2.1 c.2.2) :
+    Pr{let b ← runHas realPick (fun choice τ g ↦
+        Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
+          g.driver.failed = true) c}[b] ≤
+      Pr{let b ← idealPoint (c.1.n + 2) (zkAttempts - 1) >>= fun w ↦ G (List.ofFn w)}[b] +
+        attErr (Q₁ + zkAttempts * plantCost) Q₂ + pErr c.1.n zkAttempts Q₁ +
+        ENNReal.ofReal (hitErr Q₁ Q₂) := by
+  rw [runHas, ite_eq_left hvalid]
+  have key : ∀ l : List (Vector K (2 ^ (c.1.n + 2))),
+      Pr{let b ← (fun y ↦ Mismatch c.1.data y.1.transcript ∨
+          Opened (B c.1.n c.1.logInvRate) y.1.transcript ∨
+            (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1.driver.failed = true) <$>
+        (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate l).runTrace
+          (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] ≤
+      Pr{let b ← (fun y ↦ Rpm.Free.Trace.Any (Hit c.1.data l) (GameState.start c.1.n, c.2) y.1) <$>
+        (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate l).runTrace
+          (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] +
+      Pr{let b ← RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) <$>
+        (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate l).runTrace
+          (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] := by
+    intro l
+    refine (prEvent_mono_of_support _ _
+      (fun y ↦ Rpm.Free.Trace.Any (Hit c.1.data l) (GameState.start c.1.n, c.2) y.1 ∨
+        RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) y)
+      fun y hy hev ↦ ?_).trans (prEvent_or_le _ _ _)
+    by_cases hh : Rpm.Free.Trace.Any (Hit c.1.data l) (GameState.start c.1.n, c.2) y.1
+    · exact .inl hh
+    · refine .inr ⟨?_, hh⟩
+      have hf := follows_of_mem_support_runTrace _ _ _ y hy
+      rcases hev with h | h | h
+      · exact .inl (evTail_of_follows _ _ l _ _ hf (.inl h))
+      · exact .inl (evTail_of_follows _ _ l _ _ hf (.inr h))
+      · exact .inr h
+  refine (prEvent_bind_le_add2 _ _ _ _ key).trans ?_
+  have h1 := hit_le hvalid c.2.1 c.2.2 hs hcalls
+  have h2 :
+      Pr{let b ← masksLaw (c.1.n + 2) >>= fun l ↦
+            RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) <$>
+              (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate l).runTrace
+                (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)}[b] ≤
+        Pr{let b ← idealPoint (c.1.n + 2) (zkAttempts - 1) >>= fun w ↦ G (List.ofFn w)}[b] +
+          attErr (Q₁ + zkAttempts * plantCost) Q₂ + pErr c.1.n zkAttempts Q₁ := by
+    refine prEvent_bind_le _ _ fun l hl ↦ ?_
+    have hlen := length_of_mem_support_masksLaw hl
+    have h := strategy_le hvalid (B c.1.n c.1.logInvRate) G hcalls hmax l Q₁
+      (GameState.start c.1.n, c.2) (by rw [hlen]) hs hinv rfl
+    rw [hlen] at h
+    exact h
+  refine (add_le_add h1 h2).trans (le_of_eq ?_)
+  ring
+
+/-! ## The terms -/
+
+theorem invErr_nonneg (N M : Nat) : 0 ≤ invErr N M := by unfold invErr; positivity
+
+theorem plantErr_nonneg (N : Nat) : 0 ≤ plantErr N :=
+  add_nonneg (by positivity) (invErr_nonneg _ _)
+
+theorem announceErr_nonneg (N Q₂ : Nat) : 0 ≤ announceErr N Q₂ :=
+  add_nonneg (by positivity) (invErr_nonneg _ _)
+
+theorem hitErr_nonneg (N Q₂ : Nat) : 0 ≤ hitErr N Q₂ := by unfold hitErr; positivity
+
+theorem openErr_nonneg (N : Nat) : 0 ≤ openErr N := by unfold openErr; positivity
+
+/-- **A uniform point is refused**, a coordinate in `K`, with probability at most `32 / 2^128`
+on an admitted layout. -/
+theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
+    Pr{let u ← $ᵗ (Fin (n + 2) → E)}[¬((List.ofFn u).all fun x ↦ !inK x) = true] ≤
+      ENNReal.ofReal (32 / 2 ^ 128) := by
+  refine (prEvent_mono _ _ _ fun u hu ↦ ?_).trans
+    ((prEvent_uniform_exists_inK_le (n + 2)).trans (ENNReal.ofReal_le_ofReal ?_))
+  · by_contra hne
+    refine hu (List.all_eq_true.mpr fun x hx ↦ ?_)
+    obtain ⟨i, rfl⟩ := (List.mem_ofFn' _ _).mp hx
+    have hf : inK (u i) = false := Bool.eq_false_iff.mpr fun h ↦ hne ⟨i, h⟩
+    rw [hf]
+    rfl
+  · obtain ⟨⟨-, hmax, -, -⟩, -⟩ := hvalid
+    dsimp only at hmax
+    unfold LeanPcs.maxVariables at hmax
+    have h32 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast hmax
+    exact div_le_div_of_nonneg_right h32 (by positivity)
+
+set_option exponentiation.threshold 600 in
+/-- The terms of the steps are within the freshness term, as an inequality of real numbers. -/
+theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q₂) (hq : q₁ + q₂ ≤ q)
+    (hs : q + 2 ^ 40 ≤ 2 ^ 191) :
+    (q₁ + q₂ + 2 ^ 34) / 2 ^ 192 +
+      (q₂ * 32 / 2 ^ 600 + ((q₂ + 2 ^ 10) / 2 ^ 192 +
+        (q₂ + 2 ^ 10) * (2 * (q₁ + 2 * 2 ^ 32) + 2 * (q₂ + 2 ^ 10) + 3) / 2 ^ 512)) +
+      (1 / 2 ^ 192 + 1 * (2 * (q₁ + 2 * 2 ^ 32 + q₂ + 2 ^ 10) + 2 * 1 + 3) / 2 ^ 512) +
+      (q₁ + 2 * 2 ^ 32 + q₂ + 2 ^ 10 + 1 + 2 ^ 40) / 2 ^ 400 +
+      ((q₁ + 2 ^ 32) / 2 ^ 315 + (2 ^ 32 / 2 ^ 192 +
+        2 ^ 32 * (2 * q₁ + 2 * 2 ^ 32 + 3) / 2 ^ 512)) +
+      32 / 2 ^ 128 * ((q₁ + 2 ^ 32 + 2 ^ 32) / 2 ^ 315 + (2 ^ 32 / 2 ^ 192 +
+        2 ^ 32 * (2 * (q₁ + 2 ^ 32) + 2 * 2 ^ 32 + 3) / 2 ^ 512)) +
+      (q / 2 ^ 192 + q * (2 * q + 3) / 2 ^ 512) ≤
+    (q + 2 ^ 40) / 2 ^ 191 + 20 / 2 ^ 128 + q₂ / 2 ^ 192 := by
+  have hq0 : 0 ≤ q := le_trans (add_nonneg h₁ h₂) hq
+  have hA : q₂ * 32 / 2 ^ 600 ≤ 2 ^ 191 * 32 / 2 ^ 600 :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right (by linarith) (by norm_num))
+      (by positivity)
+  have hB : (q₂ + 2 ^ 10) * (2 * (q₁ + 2 * 2 ^ 32) + 2 * (q₂ + 2 ^ 10) + 3) / 2 ^ 512 ≤
+      2 ^ 191 * 2 ^ 192 / 2 ^ 512 :=
+    div_le_div_of_nonneg_right (mul_le_mul (by linarith) (by linarith) (by positivity)
+      (by positivity)) (by positivity)
+  have hD : q * (2 * q + 3) / 2 ^ 512 ≤ 2 ^ 191 * 2 ^ 192 / 2 ^ 512 :=
+    div_le_div_of_nonneg_right (mul_le_mul (by linarith) (by linarith) (by positivity)
+      (by positivity)) (by positivity)
+  linarith
+
+set_option exponentiation.threshold 600 in
+/-- **The terms of the steps are within the freshness term**, for a distinguisher of at most `Q`
+calls, `Q₁` of them in its choice and `Q₂` for its point, where the first part of the freshness
+term is below one. -/
+theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q + 2 ^ 40 ≤ 2 ^ 191) :
+    hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+        invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+        openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+      (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) +
+      ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) ≤
+    freshError Q + (Q₂ : ℝ) / 2 ^ 192 := by
+  have hq : (Q₁ : ℝ) + Q₂ ≤ Q := by exact_mod_cast hQ
+  have hs : (Q : ℝ) + 2 ^ 40 ≤ 2 ^ 191 := by exact_mod_cast hsmall
+  have h := fresh_terms_real Q Q₁ Q₂ (Nat.cast_nonneg _) (Nat.cast_nonneg _) hq hs
+  simp only [hitErr, announceErr, invErr, openErr, plantErr, freshError, zkAttempts, plantCost,
+    openCost]
+  push_cast
+  linarith
+
+set_option exponentiation.threshold 600 in
+/-- **The part of the freshness term that the distinguisher's choice pays**, `tail`, and the rest,
+which is not negative and holds the terms of the steps, where the first part of the freshness
+term is below one. -/
+theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 40 ≤ 2 ^ 191) :
+    ∃ tail : ℝ, 0 ≤ tail ∧ 0 ≤ freshError Q - tail ∧
+      (∀ Q₁ Q₂ : Nat, Q₁ + Q₂ ≤ Q →
+        hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+            invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+            openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+          (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) ≤
+        freshError Q - tail + (Q₂ : ℝ) / 2 ^ 192) ∧
+      ENNReal.ofReal tail =
+        ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) := by
+  refine ⟨(Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512, by positivity, ?_,
+    fun Q₁ Q₂ hQ ↦ ?_, rfl⟩
+  · have h := fresh_terms_le (Q := Q) (Q₁ := 0) (Q₂ := 0) (Nat.zero_le _) hsmall
+    have h1 := hitErr_nonneg 0 0
+    have h2 := announceErr_nonneg (0 + zkAttempts * plantCost) 0
+    have h3 := invErr_nonneg (0 + zkAttempts * plantCost + 0 + openCost) 1
+    have h4 := openErr_nonneg (0 + zkAttempts * plantCost + 0 + openCost + 1)
+    have h5 := plantErr_nonneg 0
+    have h6 : 0 ≤ (32 : ℝ) / 2 ^ 128 * plantErr (0 + plantCost) :=
+      mul_nonneg (by positivity) (plantErr_nonneg _)
+    have h7 : ((0 : ℕ) : ℝ) / 2 ^ 192 = 0 := by simp
+    linarith
+  · have h := fresh_terms_le hQ hsmall
+    linarith
+
+/-! ## The run and the ideal opening -/
+
+/-- **The run against the ideal opening.** Let `B` be a set of challenges, for each layout, that
+the ideal opening meets with probability at most `δ`, whatever the rule that chooses the point,
+which hides the data, and the batching challenge from the out-of-domain point, and whatever the
+law of the opened positions, of which there are at most `2^9 - 3`. Then in the Merkle-lazy run on
+the honest table, after the choice of a distinguisher of at most `Q` calls, the history has a
+mismatch, or an opening all of whose completions are in `B`, or a proof of work of the opening
+finds no nonce, with probability at most `δ` plus the freshness term and the term of the proofs
+of work. -/
+theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q)
+    (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
+    (hB : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
+      ∀ choose : List E → Vector E n × E, (∀ z, Zk.hides (choose z).1 = true) →
+      ∀ queries : ProbComp (List Nat),
+        (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
+        Pr{let b ← idealOpening (B n logInvRate) choose queries}[b] ≤ δ) :
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+        runHas realPick fun choice τ g ↦
+          Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
+            g.driver.failed = true}[b] ≤
+      δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
+  by_cases hsmall : Q + 2 ^ 40 ≤ 2 ^ 191
+  swap
+  · -- the freshness term is at least one
+    have h1 : (1 : ℝ) ≤ freshError Q := by
+      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 40 := by exact_mod_cast (not_le.mp hsmall).le
+      unfold freshError
+      have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
+      have h20 : (0 : ℝ) ≤ 20 / 2 ^ 128 := by positivity
+      linarith
+    calc _ ≤ (1 : ℝ≥0∞) := prEvent_le_one _
+      _ = ENNReal.ofReal 1 := ENNReal.ofReal_one.symm
+      _ ≤ ENNReal.ofReal (freshError Q) := ENNReal.ofReal_le_ofReal h1
+      _ ≤ δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
+        le_add_right le_add_self
+  · obtain ⟨tail, htail0, hβ0, hterms, htail⟩ := fresh_tail hsmall
+    refine (choice_step hD _ (δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail))
+      fun c Q₁ Q₂ hQ hs hinv hcalls ↦ ?_).trans (le_of_eq ?_)
+    · by_cases hvalid : ZkValid c.1.n c.1.logInvRate
+      swap
+      · rw [runHas, ite_eq_right hvalid]
+        exact (prEvent_pure_of_not id).le.trans zero_le
+      · -- the best point and batching challenge for each out-of-domain point
+        obtain ⟨G, hmax, hJ⟩ : ∃ G : List E → ProbComp Prop,
+            (∀ (z : List E) (p : Vector E c.1.n) (ε : E), Zk.hides p = true →
+              Pr{let b ← idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) p z ε}[b] ≤
+                Pr{let b ← G z}[b]) ∧
+            Pr{let b ← idealPoint (c.1.n + 2) (zkAttempts - 1) >>= fun w ↦ G (List.ofFn w)}[b] ≤
+              δ := by
+          by_cases hex : ∃ p₀ : Vector E c.1.n, Zk.hides p₀ = true
+          · have : Finite (Vector E c.1.n) :=
+              Finite.of_injective (fun v : Vector E c.1.n ↦ fun i : Fin c.1.n ↦ v[i])
+                fun a b h ↦ Vector.ext fun i hi ↦ congrFun h ⟨i, hi⟩
+            have hch : ∀ z : List E, ∃ pe : Vector E c.1.n × E, Zk.hides pe.1 = true ∧
+                ∀ (p : Vector E c.1.n) (ε : E), Zk.hides p = true →
+                  prEvent (idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) p z ε) ≤
+                    prEvent (idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) pe.1 z pe.2) := by
+              intro z
+              obtain ⟨p₀, hp₀⟩ := hex
+              have : Nonempty {pe : Vector E c.1.n × E // Zk.hides pe.1 = true} :=
+                ⟨⟨(p₀, 0), hp₀⟩⟩
+              obtain ⟨pe, hpe⟩ := Finite.exists_max
+                fun pe : {pe : Vector E c.1.n × E // Zk.hides pe.1 = true} ↦
+                  prEvent (idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) pe.1.1 z pe.1.2)
+              exact ⟨pe.1, pe.2, fun p ε hp ↦ hpe ⟨(p, ε), hp⟩⟩
+            choose ch hch1 hch2 using hch
+            refine ⟨fun z ↦ idealCoins c.1.logInvRate (B c.1.n c.1.logInvRate) (ch z).1 z
+              (ch z).2, fun z p ε hp ↦ hch2 z p ε hp, ?_⟩
+            have h := hB c.1.n c.1.logInvRate hvalid ch hch1 (zkQueries c.1.n c.1.logInvRate)
+              (zkQueries_length hvalid)
+            rw [idealOpening_eq] at h
+            exact h
+          · exact ⟨fun _ ↦ pure False, fun z p ε hp ↦ absurd ⟨p, hp⟩ hex,
+              (prEvent_bind_le _ _ fun w _ ↦ (prEvent_pure_of_not id).le).trans zero_le⟩
+        refine (runHas_le B c hvalid G hcalls hmax hs hinv).trans ?_
+        -- the terms
+        have ha := announceErr_nonneg (Q₁ + zkAttempts * plantCost) Q₂
+        have hb := invErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1
+        have hc := openErr_nonneg (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)
+        have hd := plantErr_nonneg Q₁
+        have he := plantErr_nonneg (Q₁ + plantCost)
+        have hh := hitErr_nonneg Q₁ Q₂
+        have e1 : attErr (Q₁ + zkAttempts * plantCost) Q₂ =
+            ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+              invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+              openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+            ENNReal.ofReal grindError := by
+          rw [attErr, ENNReal.ofReal_add (add_nonneg ha hb) hc, ENNReal.ofReal_add ha hb]
+          ring
+        have e2 : pErr c.1.n zkAttempts Q₁ ≤
+            ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) := by
+          show ENNReal.ofReal (plantErr Q₁) + _ * (ENNReal.ofReal (plantErr (Q₁ + plantCost)) +
+            _ * 0) ≤ _
+          rw [mul_zero, add_zero, ENNReal.ofReal_add hd (mul_nonneg (by positivity) he),
+            ENNReal.ofReal_mul (by positivity)]
+          exact add_le_add le_rfl (mul_le_mul' (prEvent_refused_le hvalid) le_rfl)
+        have hterms := hterms Q₁ Q₂ hQ
+        calc _ ≤ δ + (ENNReal.ofReal (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+                invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+                openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+              ENNReal.ofReal grindError) +
+              ENNReal.ofReal (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost)) +
+              ENNReal.ofReal (hitErr Q₁ Q₂) := by
+              rw [e1]
+              exact add_le_add (add_le_add (add_le_add hJ le_rfl) e2) le_rfl
+          _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (hitErr Q₁ Q₂ +
+                (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
+                  invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
+                  openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
+                (plantErr Q₁ + 32 / 2 ^ 128 * plantErr (Q₁ + plantCost))) := by
+              rw [ENNReal.ofReal_add (add_nonneg hh (add_nonneg (add_nonneg ha hb) hc))
+                  (add_nonneg hd (mul_nonneg (by positivity) he)),
+                ENNReal.ofReal_add hh (add_nonneg (add_nonneg ha hb) hc)]
+              ring
+          _ ≤ δ + ENNReal.ofReal grindError +
+                ENNReal.ofReal (freshError Q - tail + (Q₂ : ℝ) / 2 ^ 192) :=
+              add_le_add le_rfl (ENNReal.ofReal_le_ofReal (by linarith))
+          _ = δ + ENNReal.ofReal grindError + ENNReal.ofReal (freshError Q - tail) +
+                ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192) := by
+              rw [ENNReal.ofReal_add hβ0 (by positivity)]
+              ring
+    · rw [← htail, add_assoc, ← ENNReal.ofReal_add hβ0 htail0, sub_add_cancel]
+      ring
+
 end LeanPcs.Zk
 
 end
