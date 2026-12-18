@@ -147,34 +147,34 @@ guest_fn foldFinalMsg (logLen : Nat) (msg point : Word) : Word := do
   return cursor[0]
 
 /-- One PLAIN sumcheck round, from the sponge of round record `rd` into the next record's. The prover sends the round polynomial's coefficients bar the one the split h(0) + h(1) == claim fixes, so the verifier derives that one and reads h at the challenge by Horner. Nothing is reapplied: no eq factor, no separate term for the tables still waiting, and the eq point is not read here at all. Returns the cursor, the next claim and the challenge. -/
-inline_fn sumcheckRound4 (rd : Word) (msgCursor : Shifted) (claim tabs : Word) : Shifted × Word × Word := do
-  let sp ← fsLoad rd ROUND_FS 1
+inline_fn sumcheckRound4 (rd : Word) (msgCursor : Shifted) (claim : Word) : Shifted × Word × Word := do
+  let sp ← val rd[GEN ^ ROUND_FS]
   let rate ← B.stackBuf 8
   let (c0, msgCursor) ← fsNext rate 0 msgCursor
   let (c2, msgCursor) ← fsNext rate 1 msgCursor
   let (c3, msgCursor) ← fsNext rate 2 msgCursor
-  -- The split identity fixes c1 = claim + c2 + c3, so it is neither sent nor bound, and h(y) = c0 + y (claim + (1 + y) (c2 + (1 + y) c3)). Then the round's grind.
-  let (sp, y, msgCursor) ← fsGrindSqueeze sp rate 3 msgCursor (Shifted.of tabs) ROUND3_GRIND_BITS
+  -- The split identity fixes c1 = claim + c2 + c3, so it is neither sent nor bound, and h(y) = c0 + y (claim + (1 + y) (c2 + (1 + y) c3)).
+  let (sp, y) ← squeeze sp rate 3
   fsStore ⟨rd, ROUND_SLOTS⟩ ROUND_FS 1 sp
   let y1 ← val (1 + y)
   let nclaim ← val (c0 + y * (claim + y1 * (c2 + y1 * c3)))
   return (msgCursor, nclaim, y)
 
-/-- The rounds of a claim-batching sumcheck: two hinted values per round (g(1) and g(inf)) and the degree-two round's nonce, if any, the split fixing the third against the running claim, and the challenges collected into `point`. Takes the sponge's capacity fs0..fs4, the round messages at `msgs` and the claim; returns the capacity after the last round and the final claim. -/
-guest_fn batchSumcheck (nRounds : Nat) (fs0 fs1 fs2 fs3 fs4 msgs running point tabs : Word) : Word × Word × Word × Word × Word × Word := do
+/-- The rounds of a claim-batching sumcheck: two hinted values per round (g(1) and g(inf)), the split fixing the third against the running claim, and the challenges collected into `point`. Takes the sponge `sp`, the round messages at `msgs` and the claim; returns the sponge after the last round and the final claim. -/
+guest_fn batchSumcheck (nRounds : Nat) (sp msgs running point : Word) : Word × Word := do
   let mut running := running
-  let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let mut sp : Sponge := .ptr sp
   for rd in [0:nRounds] do
     let rate ← B.stackBuf 8
     let (msgG1, c) ← fsNext rate 0 ⟨msgs, BC_ROUND_WORDS * rd⟩
-    let (msgGinf, c) ← fsNext rate 1 c
-    let (spNext, rv, _) ← fsGrindSqueeze sp rate 2 c (Shifted.of tabs) ROUND2_GRIND_BITS
-    sp := spNext
+    let (msgGinf, _) ← fsNext rate 1 c
+    let (spNext, rv) ← squeeze sp rate 2
+    sp := .state spNext
     point[GEN ^ rd] := rv
     let gZero ← val (running + msgG1)
     let cOne ← val (gZero + msgG1 + msgGinf)
     running ← val ((msgGinf * rv + cOne) * rv + gZero)  -- fold the degree-2 round at rv
-  return (sp[8], sp[9], sp[10], sp[11], sp[12], running)
+  return (← sp.ptrVal, running)
 
 end
 end LeanVM.Guest.Program

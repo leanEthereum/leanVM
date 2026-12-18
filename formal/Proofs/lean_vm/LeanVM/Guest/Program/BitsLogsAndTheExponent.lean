@@ -20,7 +20,7 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 /-- A read-only lookup table over the exponent domain, indexed at runtime g-powers (so it must be heap, not stack): g_squares[g^j] = g^(2^j) turns integer sums of powers of two into field products. It spans SIZE_BITS because `log2_ceil_in_the_exponent` bounds its result there and indexes it at g^L. Past them, the opening selector's nibble shares: g^(u 2^(4j)) at SIZE_BITS + 16j + u. Takes nothing; returns the table's pointer. -/
 guest_fn exponentTables : Word := do
-  let gSquares ← B.heapBuf (WIN_TAB_AT + WIN_TAB_LEN)
+  let gSquares ← B.heapBuf (WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)
   for j in [0:SIZE_BITS] do
     gSquares[GEN ^ j] := GEN ^ (2 ^ j)
   -- Then the rank keys g^(kappa RANK_STRIDE) of the placement orders.
@@ -33,9 +33,19 @@ guest_fn exponentTables : Word := do
   for j in [0:SEL_TAB_NIBBLES] do
     for u in [0:16] do
       gSquares[GEN ^ (SIZE_BITS + 16 * j + u)] := GEN ^ (u * 2 ^ (4 * j))
-  -- Last, a bit window's pattern by its g-power, for `query_window`.
+  -- Then a bit window's pattern by its g-power, for `query_window`.
   for n in [0:WIN_TAB_LEN] do
     gSquares[GEN ^ (WIN_TAB_AT + n)] := n
+  -- Last, a path window's shift past a bit, by the bit's value, for `walk_link`.
+  for b in [0:QW] do
+    for n in [0:2 ^ QW] do
+      let at_ := WIN_TAB_AT + SPLIT_TAB + 2 ^ QW * b + n
+      if (n / 2 ^ b) % 2 = 0 then
+        gSquares[GEN ^ at_] := GEN ^ (n / 2 ^ (b + 1))
+        gSquares[GEN ^ (at_ + SPLIT_TAB_LEN)] := GEN ^ (2 ^ QW)
+      else
+        gSquares[GEN ^ at_] := 0
+        gSquares[GEN ^ (at_ + SPLIT_TAB_LEN)] := GEN ^ (n / 2 ^ (b + 1))
   return gSquares
 
 /-- g^value for a concrete integer `value` < 2^LOG_WORD_BITS: advice-decompose its bits, tie them back to the word, and assemble Π g^(bit_j·2^j). Returns g^value. -/
@@ -107,14 +117,13 @@ inline_fn queryWindowSplit (word : Word) (wins : List V) (tabs : Word) (parts : 
   parts[1] := tabs[hi]
 
 set_option maxHeartbeats 4000000 in
-/-- The squeezed word's bits are advice HERE, in windows: a window of w bits is hinted as g^n, n the integer they spell, range checked below 2^w and read back as n's bit pattern. Each depth-bit group is a query position (little-endian), whose windows are its path bits QW at a time from the bottom, then the cap child bit, then the cap parent index: `opening_query` dispatches on them, and query j's run of windows is at win_ptrs_out[g^j]. The bits above the last position are windows too, and the windows' patterns, shifted to their places, must rebuild the word. A position whose bits cross a 64-bit limb splits there, the polynomial basis shifting a run as a whole only inside one limb.
+/-- The squeezed word's bits are advice HERE, in windows: a window of w bits is hinted as g^n, n the integer they spell, range checked below 2^w and read back as n's bit pattern. Each depth-bit group is a query position (little-endian), whose windows are its path bits QW at a time from the bottom, then the cap leaf's index: `walk_path` dispatches on the path's. Query j's run of windows is at queries[g^(Q_WINS + j)]. The bits above the last position are windows too, and the windows' patterns, shifted to their places, must rebuild the word. A position whose bits cross a 64-bit limb splits there, the polynomial basis shifting a run as a whole only inside one limb.
 
-Takes the squeezed word, the heap runs it writes (`positionsOut[g^j]` query j's position, `winPtrsOut[g^j]` its windows' pointer) and `tabs`, the window table (`exponent_tables` at WIN_TAB_AT); returns nothing. -/
-guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord positionsOut winPtrsOut tabs : Word) : Unit := do
+Takes the squeezed word, the queries' record it writes (`queries[g^j]` query j's position, `queries[g^(Q_WINS + j)]` its windows' pointer) and `tabs`, the window table (`exponent_tables` at WIN_TAB_AT); returns nothing. -/
+guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord queries tabs : Word) : Unit := do
   let perWord := FIELD_BITS / depth
   let path := depth - capDepth
-  let nPw := (path + QW - 1) / QW
-  let nWin := nPw + 2
+  let nWin := path / QW + 1
   let wins ← B.stackBuf QUERY_WINDOWS_CAP
   let winsPtr ← B.addr wins
   let mut reconstructed : FW := 0
@@ -126,12 +135,8 @@ guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord positionsOut wi
     let mut pLo : FW := 0
     let mut pHi : FW := 0
     for i in [0:nWin] do
-      -- window i: QW path bits, the last path window's remainder, the cap child bit, the cap index
-      let (off, width) :=
-        if i + 2 = nWin then (path, 1)
-        else if i + 1 = nWin then (path + 1, capDepth - 1)
-        else if i + 3 = nWin then (QW * i, path - QW * i)
-        else (QW * i, QW)
+      -- window i: QW path bits, then the cap leaf's index
+      let (off, width) := if i + 1 = nWin then (path, capDepth) else (QW * i, QW)
       if off + width ≤ cut then
         pLo ← fold (pLo + queryWindow squeezedWord wins tabs (at0 + i) (base + off) width * arrWord COORD_BASIS off)
       else if off < cut then
@@ -142,12 +147,13 @@ guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord positionsOut wi
       else
         pHi ← fold (pHi + queryWindow squeezedWord wins tabs (at0 + i) (base + off) width * arrWord COORD_BASIS (off - cut))
     if cut < depth then
-      positionsOut[GEN ^ j] := pLo + arrWord COORD_BASIS cut * pHi
+      queries[GEN ^ j] := pLo + arrWord COORD_BASIS cut * pHi
       reconstructed ← fold (reconstructed + (arrWord COORD_BASIS base * pLo + arrWord COORD_BASIS (base + cut) * pHi))
     else
-      positionsOut[GEN ^ j] := pLo
+      queries[GEN ^ j] := pLo
       reconstructed ← fold (reconstructed + arrWord COORD_BASIS base * pLo)
-    winPtrsOut[GEN ^ j] := winsPtr * GEN ^ at0
+    -- the run of windows from at0 on, its `addr` made a value (at0 = 0 too)
+    queries[GEN ^ (Q_WINS + j)] := (← B.shifted winsPtr at0)
   -- The bits above the last position, seven at a time: fewer than `depth` bits, so at most four windows at the depths in use (12 to 28).
   let rest ← B.stackBuf 4
   for i in [0:(FIELD_BITS - perWord * depth + 6) / 7] do
@@ -156,25 +162,22 @@ guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord positionsOut wi
     reconstructed ← fold (reconstructed + queryWindow squeezedWord rest tabs i start width * arrWord COORD_BASIS start)
   assert reconstructed == squeezedWord
 
-/-- The permutation that absorbs a grinding nonce must leave its third lane, the first of `word`, its second cell, with the low nbits zero (transcript::grind_check, 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits only, which IS the claim, and the word less it must be Y times a K element, which pins the rebuilt lane as its first. The windows are WIN_TAB_BITS wide but the top one, each range checked and read as its bit pattern, then joined by Horner in x, which is GEN: no shift leaves the limb. The honest prover searches the u64 nonces while verification permits the full field: each candidate still costs one permutation and passes with probability 2^-nbits. `tabs` is the window table; returns nothing. -/
-inline_fn grindCheck (word : Word) (tabs : Shifted) (nbits : Nat) : Unit := do
+/-- The permutation that absorbs a grinding nonce must leave its fourth lane, `lane`, which `challengeLanes` proves in K, with the low nbits zero (transcript::grind_check, 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits only, which IS the claim. The windows are WIN_TAB_BITS wide but the top one, each range checked and read as its bit pattern, then joined by Horner in x, which is GEN: no shift leaves the limb. The honest prover searches the u64 nonces while verification permits the full field: each candidate still costs one permutation and passes with probability 2^-nbits. `tabs` is the window table; returns nothing. -/
+inline_fn grindCheck (lane : Word) (tabs : Shifted) (nbits : Nat) : Unit := do
   let nWin := (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) / WIN_TAB_BITS
   let top := BASE_FIELD_BITS - nbits - WIN_TAB_BITS * (nWin - 1)
-  let wins ← B.stackBuf ((BASE_FIELD_BITS + WIN_TAB_BITS - 1) / WIN_TAB_BITS)  -- the most windows, at nbits = 0
-  -- Advice: the windows, pinned by their range checks and the K check of what the lane leaves.
-  B.hintWindowsExp wins[0:nWin - 1] word nbits WIN_TAB_BITS (nWin - 1) 0
-  B.hintWindowsExp wins[0:nWin] word (nbits + WIN_TAB_BITS * (nWin - 1)) top 1 (nWin - 1)
+  let wins ← B.stackBuf (BASE_FIELD_BITS / WIN_TAB_BITS + 1)
+  -- Advice: the windows, pinned by their range checks and the lane they rebuild.
+  B.hintWindowsExp wins[0:nWin - 1] lane nbits WIN_TAB_BITS (nWin - 1) 0
+  B.hintWindowsExp wins[0:nWin] lane (nbits + WIN_TAB_BITS * (nWin - 1)) top 1 (nWin - 1)
   let w := wins[nWin - 1]
   assertWindow w top
-  let mut lane ← val tabs[w]
+  let mut rebuilt ← val tabs[w]
   for i in [1:nWin] do
     let w := wins[nWin - 1 - i]
     assertWindow w WIN_TAB_BITS
-    lane ← val (lane * GEN ^ WIN_TAB_BITS + tabs[w])
-  -- The lane's bits sit at nbits and above: the lane times g^nbits, a pointer held without a value, made where it is read.
-  let shifted : Shifted := ⟨lane, nbits⟩
-  let high ← val ((word + shifted) * Y_INV)
-  assert_in_k high (← val shifted)
+    rebuilt ← val (rebuilt * GEN ^ WIN_TAB_BITS + tabs[w])
+  assert rebuilt * GEN ^ nbits == lane
 
 end
 end LeanVM.Guest.Program

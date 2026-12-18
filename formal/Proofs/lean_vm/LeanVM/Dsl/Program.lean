@@ -22,7 +22,9 @@ them as the compiler's queue does: the listed functions, then, walking the queue
 function's callees in the order its body names them, each the first time it is named.
 
 A callee no listed function elaborates, a listed function nothing reaches, and two different
-functions of one name are errors: the list names exactly what the program runs.
+functions of one name are errors: the list names exactly what the program runs. Function `i` of the
+order (from `0`) has the index `i + 1` (`FnId`, as the compiled program numbers it, `main` the first): every
+call, named while elaborating by its callee's name's code (`fnCode`), is renumbered so (`Stmt.renumber`).
 -/
 
 namespace LeanVM.Dsl.Program
@@ -33,7 +35,7 @@ open LeanVM.Core LeanVM.Compiler LeanVM.Dsl
 
 /-- The functions statements call, in order: a branch's zero block before its other one, a
 `match`'s arms in order. -/
-partial def callees : List Core.Stmt → List String
+partial def callees : List Core.Stmt → List FnId
   | [] => []
   | s :: ss => (match s with
       | .call f _ _ => [f]
@@ -43,44 +45,57 @@ partial def callees : List Core.Stmt → List String
       | .match_ _ arms => arms.flatMap callees
       | _ => []) ++ callees ss
 
+/-- A statement with each callee `f` renamed `r f`. -/
+partial def Stmt.renumber (r : FnId → FnId) : Core.Stmt → Core.Stmt
+  | .ite c z nz => .ite c (z.map (Stmt.renumber r)) (nz.map (Stmt.renumber r))
+  | .match_ x arms => .match_ x (arms.map (·.map (Stmt.renumber r)))
+  | .call f args rets => .call (r f) args rets
+  | .callIf c f args => .callIf c (r f) args
+  | .dispatch x fs args rets => .dispatch x (fs.map r) args rets
+  | s => s
+
 /-- The program `prog` lists, elaborated: every function the compiler lowers, in its order, each
 with its trace and its source lines. With `from_ := some f`, the program is the functions `f`
 reaches, the others listed with it left out: a `main` over a library's functions. -/
 def assemble (prog : List (String × List GFn)) (from_ : Option String := none) :
     Except String (List Elab) := do
-  let mut byName : Std.HashMap String Elab := {}
+  -- each function by its name's code, `Fn.id` while elaborating (`GFn.core`)
+  let mut byCode : Std.HashMap FnId Elab := {}
   for (_, fs) in prog do
     for f in fs do
       for e in f.elab do
-        let n := e.1.core.name
-        match byName[n]? with
+        let n := e.1.core.id
+        match byCode[n]? with
         | some old =>
-            unless old.1.core == e.1.core do throw s!"two different functions are named `{n}`"
-        | none => byName := byName.insert n e
-  let roots : List String := match from_ with
-    | some f => [f]
-    | none => prog.filterMap fun (p : String × List GFn) => p.2.head?.map GFn.name
-  let mut order : Array String := #[]
-  let mut seen : Std.HashSet String := {}
+            unless old.1.core == e.1.core do throw s!"two different functions are named `{e.1.name}`"
+        | none => byCode := byCode.insert n e
+  let roots : List FnId := match from_ with
+    | some f => [fnCode f]
+    | none => prog.filterMap fun (p : String × List GFn) => p.2.head?.map (fnCode ·.name)
+  let mut order : Array FnId := #[]
+  let mut seen : Std.HashSet FnId := {}
   for r in roots do
-    if seen.contains r then throw s!"`{r}` is listed twice"
+    if seen.contains r then throw s!"`{codeName r}` is listed twice"
     order := order.push r
     seen := seen.insert r
   let mut i := 0
   while h : i < order.size do
     let f := order[i]
-    let some e := byName[f]? | throw s!"no listed function elaborates `{f}`"
+    let some e := byCode[f]? | throw s!"no listed function elaborates `{codeName f}`"
     for c in callees e.1.core.body do
       unless seen.contains c do
-        unless byName.contains c do
-          throw s!"`{f}` calls `{c}`, which no listed function elaborates"
+        unless byCode.contains c do
+          throw s!"`{codeName f}` calls `{codeName c}`, which no listed function elaborates"
         order := order.push c
         seen := seen.insert c
     i := i + 1
   if from_.isNone then
-    for (n, _) in byName.toList do
-      unless seen.contains n do throw s!"`{n}` is listed or elaborated, and nothing reaches it"
-  return order.toList.filterMap (byName[·]?)
+    for (n, e) in byCode.toList do
+      unless seen.contains n do throw s!"`{e.1.name}` is listed or elaborated, and nothing reaches it"
+  let ids : Std.HashMap FnId FnId := order.zipIdx.foldl (fun m (c, j) => m.insert c (j + 1)) {}
+  let r := fun c => ids.getD c 0
+  return order.toList.filterMap fun c => (byCode[c]?).map fun (t, l) =>
+    ({ t with core := { t.core with id := r c, body := t.core.body.map (Stmt.renumber r) } }, l)
 
 /-- The program `prog` lists, as the back end's input. -/
 def traced (prog : List (String × List GFn)) : Except String (List TracedFn) :=

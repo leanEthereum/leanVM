@@ -225,10 +225,11 @@ theorem GFn.sem_of_spec {f : GFn} {Q : List Ret → Val → Prop}
   simp only [Stmt.HoldsList, Stmt.Holds] at hret
   exact hret.symm.trans ha
 
-/-- **A program's relation at a guest function's name** is the function's. -/
-theorem GFn.rel_of_sem {P : Program} {f : GFn} (hf : P.find? f.name = some f.core)
+/-- **A program's relation at a guest function's name** (its code, `fnCode`, which calls name it by while
+elaborating) is the function's. -/
+theorem GFn.rel_of_sem {P : Program} {f : GFn} (hf : P.find? (fnCode f.name) = some f.core)
     {R : List E → List E → Prop} (h : ∀ C args rets, f.core.Sem C rd args rets → R args rets)
-    {args rets : List E} (hr : P.Rel rd f.name args rets) : R args rets := by
+    {args rets : List E} (hr : P.Rel rd (fnCode f.name) args rets) : R args rets := by
   obtain ⟨n, hn⟩ := hr
   cases n with
   | zero => exact hn.elim
@@ -265,13 +266,13 @@ theorem spec_store {σ' τ : Ty} (p : Var σ') (off : Nat) (v : Var τ) :
 theorem spec_loadInto {ρ σ' : Ty} (d : Var ρ) (p : Var σ') (off : Nat) :
     Spec C rd (B.loadInto d p off) (fun _ σ => LoadHolds rd (σ p.v) off (σ d.v)) := spec_atom _
 
-theorem spec_emitCall (f : String) (args rets : List V) :
+theorem spec_emitCall (f : FnId) (args rets : List V) :
     Spec C rd (B.emit (.call f args rets)) (fun _ σ => C f (args.map σ) (rets.map σ)) := fun st =>
   ⟨[.call f args rets], by change (st.out.push _).toList = _; simp,
     fun σ next kret h => by simpa [Stmt.HoldsList, Stmt.Holds] using h⟩
 
 theorem spec_callInto (f : String) (args dsts : List V) :
-    Spec C rd (B.callInto f args dsts) (fun _ σ => C f (args.map σ) (dsts.map σ)) :=
+    Spec C rd (B.callInto f args dsts) (fun _ σ => C (fnCode f) (args.map σ) (dsts.map σ)) :=
   spec_emitCall _ _ _
 
 theorem out_mapM_fresh (k : Compiler.Kind) : ∀ (l : List Nat) (st : St),
@@ -282,12 +283,12 @@ theorem out_mapM_fresh (k : Compiler.Kind) : ∀ (l : List Nat) (st : St),
     exact (out_mapM_fresh k l ((B.fresh k).run st).2).trans rfl
 
 theorem spec_call (f : String) (args : List V) (nrets : Nat) :
-    Spec C rd (B.call f args nrets) (fun rs σ => C f (args.map σ) (rs.map fun r => σ r.v)) :=
+    Spec C rd (B.call f args nrets) (fun rs σ => C (fnCode f) (args.map σ) (rs.map fun r => σ r.v)) :=
   Spec.mono (Spec.bind (Spec.silent (out_mapM_fresh .cell _)) fun rets =>
-      Spec.bind (spec_emitCall f args rets) fun _ => Spec.pure _)
+      Spec.bind (spec_emitCall (fnCode f) args rets) fun _ => Spec.pure _)
     (by rintro _ σ ⟨rets, -, _, h, rfl⟩; simpa [List.map_map, Function.comp_def] using h)
 
-theorem spec_emitDispatch (x : V) (fs : List String) (args rets : List V) :
+theorem spec_emitDispatch (x : V) (fs : List FnId) (args rets : List V) :
     Spec C rd (B.emit (.dispatch x fs args rets)) (fun _ σ => ∃ (j : Nat) (h : j < fs.length),
       σ x = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ) (rets.map σ)) := fun st =>
   ⟨[.dispatch x fs args rets], by change (st.out.push _).toList = _; simp,
@@ -296,10 +297,13 @@ theorem spec_emitDispatch (x : V) (fs : List String) (args rets : List V) :
 /-- A fused `match` of calls: some arm `j` below the arm count, at `x = g^j`, holds. -/
 theorem spec_dispatch {τ : Ty} (x : Var τ) (fs : List String) (args : List V) (nrets : Nat) :
     Spec C rd (B.dispatch x fs args nrets) (fun rs σ => ∃ (j : Nat) (h : j < fs.length),
-      σ x.v = ofK (addressOfIndex j) ∧ C fs[j] (args.map σ) (rs.map fun r => σ r.v)) :=
+      σ x.v = ofK (addressOfIndex j) ∧ C (fnCode fs[j]) (args.map σ) (rs.map fun r => σ r.v)) :=
   Spec.mono (Spec.bind (spec_freshRun _ _) fun rets =>
-      Spec.bind (spec_emitDispatch x.v fs args rets) fun _ => Spec.pure _)
-    (by rintro _ σ ⟨rets, -, _, h, rfl⟩; simpa [List.map_map, Function.comp_def] using h)
+      Spec.bind (spec_emitDispatch x.v (fs.map fnCode) args rets) fun _ => Spec.pure _)
+    (by
+      rintro _ σ ⟨rets, -, _, ⟨j, hj, hx, hc⟩, rfl⟩
+      refine ⟨j, by simpa using hj, hx, ?_⟩
+      simpa [List.map_map, Function.comp_def] using hc)
 
 /-! ## Blocks and branches -/
 
@@ -468,12 +472,9 @@ theorem spec_frameAddr (p : V) (run : List V) :
   ⟨[.atom (.frameAddr p run)], by change (st.out.push _).toList = _; simp,
     fun σ next kret h => by simpa [Stmt.HoldsList, Stmt.Holds] using h⟩
 
-/-- `addr(run)`: the pointer is in `K` and the frame run is at it. -/
-theorem spec_addr (run : List V) :
-    Spec C rd (B.addr run) (fun r σ => Atom.Holds rd σ (.frameAddr r.v run)) :=
-  Spec.mono (Spec.bind (spec_fresh _) fun _ => Spec.bind (spec_frameAddr _ _) fun _ =>
-      Spec.bind (Spec.silent fun _ => rfl) fun _ => Spec.pure _)
-    (by rintro _ σ ⟨p, -, _, h, _, -, rfl⟩; exact h)
+/-- `addr(run)` names its run and emits nothing: a use of the pointer is what makes it a value (`B.matAddr`). -/
+theorem spec_addr (run : List V) : Spec C rd (B.addr run) (fun _ _ => True) :=
+  Spec.silent fun _ => rfl
 
 theorem spec_heapBufDyn {τ : Ty} (size : Var τ) :
     Spec C rd (B.heapBufDyn size) (fun _ _ => True) :=

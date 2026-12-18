@@ -46,12 +46,17 @@ inductive Ex where
   | sh (p : Word) (k : Nat)
   /-- A value an action computes when the expression is lowered there. -/
   | act (m : B Word)
-  /-- The word at `p·g^off`, `p` computed when the expression is lowered there. -/
-  | ld (p : B Word) (off : Nat)
+  /-- The word at `p·g^off`, the pointer `p` and the offset `off` computed when the expression is lowered
+  there (`a`); `p` may be an `addr` pointer (`B.deref`). -/
+  | ld (a : B (Word × Nat))
   | add (a b : Ex)
   | mul (a b : Ex)
   /-- `a ^ k` by square-and-multiply. -/
   | pow (a : Ex) (k : Nat)
+
+/-- An integer literal below `2^192` as the word the source reads it as: its three base-`2^64` digits are the word's
+limbs, low first (`litField` below `2^128`, the expansion's `wide` literal above). -/
+def natWord (n : Nat) : E := word (n % u64Bound) (n / u64Bound % u64Bound) (n / u128Bound % u64Bound)
 
 namespace FW
 
@@ -98,9 +103,9 @@ def const? : Ex → Option E
   | .pow a k => a.const?.map (fieldPow · k)
   | _ => none
 
-/-- A compile-time integer as the guest reads it in field arithmetic: its word, and when it is a power of two below `2^64` (the word `2^k` is `g^k`) also the `g`-power that shifts a pointer. -/
+/-- A compile-time integer as the guest reads it in field arithmetic: its word (`natWord`), and when it is a power of two below `2^64` (the word `2^k` is `g^k`) also the `g`-power that shifts a pointer. -/
 def nat (n : Nat) : Ex :=
-  if n != 0 && n < 2 ^ 64 && n &&& (n - 1) == 0 then .g (Nat.log2 n) else .c (litField n)
+  if n != 0 && n < 2 ^ 64 && n &&& (n - 1) == 0 then .g (Nat.log2 n) else .c (natWord n)
 
 /-- The exponent of a product of `.g`s. -/
 def gexp? : Ex → Option Nat
@@ -139,7 +144,9 @@ def lower (e : Ex) : B Word :=
     | .g k => B.const (gpowE k)
     | .sh p k => B.shifted p k
     | .act m => m
-    | .ld p off => do B.load (← p) off
+    | .ld a => do
+        let (p, off) ← a
+        B.loadVia p off
     | .add a b =>
         if a.const? == some 0 then b.lower
         else if b.const? == some 0 then a.lower
@@ -162,7 +169,9 @@ def into {ρ : Ty} (d : Var ρ) (e : Ex) : B Unit :=
   | some k => B.constInto d k
   | none =>
     match e with
-    | .ld p off => do B.loadInto d (← p) off
+    | .ld a => do
+        let (p, off) ← a
+        B.loadIntoVia d p off
     | .add a b =>
         if a.const? == some 0 then b.into d
         else if b.const? == some 0 then a.into d
@@ -225,7 +234,7 @@ theorem const?_eval {e : Ex} {k : E} (h : e.const? = some k) (σ : Val) : e.eval
   | v _ => simp [const?] at h
   | sh _ _ => simp [const?] at h
   | act _ => simp [const?] at h
-  | ld _ _ => simp [const?] at h
+  | ld _ => simp [const?] at h
 
 theorem spec_use {C : CallRel} {rd : Reader} {τ : Ty} (x : Var τ) :
     Spec C rd (B.use x) (fun r _ => r = x) := by
@@ -268,7 +277,7 @@ theorem spec_lower {C : CallRel} {rd : Reader} (e : Ex) (hp : e.Pure = true) :
   | g _ => simp [Pure] at hp
   | sh _ _ => simp [Pure] at hp
   | act _ => simp [Pure] at hp
-  | ld _ _ => simp [Pure] at hp
+  | ld _ => simp [Pure] at hp
   | pow _ _ _ => simp [Pure] at hp
   | add a b iha ihb =>
       simp only [Pure, Bool.and_eq_true] at hp
@@ -326,7 +335,7 @@ theorem spec_into {C : CallRel} {rd : Reader} {ρ : Ty} (d : Var ρ) (e : Ex) (h
   | g _ => simp [Pure] at hp
   | sh _ _ => simp [Pure] at hp
   | act _ => simp [Pure] at hp
-  | ld _ _ => simp [Pure] at hp
+  | ld _ => simp [Pure] at hp
   | pow _ _ _ => simp [Pure] at hp
   | add a b iha ihb =>
       simp only [Pure, Bool.and_eq_true] at hp

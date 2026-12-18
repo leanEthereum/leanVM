@@ -54,6 +54,19 @@ open LeanVM.Protocol.Verifier (gen)
 the trace held `n` events). -/
 abbrev Elab := TracedFn × Array (Nat × SrcLine)
 
+/-- A callee's name as an index: the number its UTF-8 bytes spell in base `256` after a leading `1`, which is
+injective. A function calls by it until `Program.assemble` numbers the program's functions (`FnId`, one past the
+position), so elaborating a function needs nothing of the others. -/
+def fnCode (f : String) : FnId := f.toUTF8.foldl (fun n b => n * 256 + b.toNat) 1
+
+/-- The bytes of `c`'s base-`256` digits below its leading one, before `acc`. -/
+def codeBytes (c : Nat) (acc : List UInt8) : List UInt8 :=
+  if c < 256 then acc else codeBytes (c / 256) ((c % 256).toUInt8 :: acc)
+decreasing_by omega
+
+/-- The name `fnCode` spells (an error's message names a callee by it). -/
+def codeName (c : FnId) : String := (String.fromUTF8? ⟨(codeBytes c []).toArray⟩).getD s!"#{c}"
+
 /-- A materialized shifted pointer: the value `out` holds `base·g^exp`, made as
 `src · g^dist` (`src` the base itself or an earlier materialization of it). -/
 structure Mat where
@@ -83,6 +96,13 @@ structure St where
   keccakPad : Option (List V) := none
   /-- The constants set in this scope by `const` and `gconst` (the zkDSL lowering's `consts`). -/
   consts : List E := []
+  /-- The constants whose pooled cell a `keccak_row` tail run took (the zkDSL lowering's `runConsts`, its copy
+  pass's Retarget): the first copy of a constant into a tail run moves the constant into the run's cell, which a
+  run then pins, so a later copy of it stays a copy. Never reverted. -/
+  runConsts : List E := []
+  /-- The frame cells a store of a literal zero wrote (the zkDSL lowering's `zeroCells`): write-once, each holds
+  zero once written. Never reverted. -/
+  zeroCells : List V := []
   /-- The shifted pointers materialized in this scope, by base (the zkDSL lowering's `mats`). -/
   mats : List (V × List Mat) := []
   /-- The run each `addr` pointer names. -/
@@ -288,7 +308,7 @@ def pow {τ : Ty} (x : Var τ) (k : Nat) : B Word := do
 
 /-! ## Memory -/
 
-/-- The word at `p·g^off` (`DEREF`, a heap read). -/
+/-- The word at `p·g^off` (`DEREF`, a heap read), `p` no `addr` pointer. -/
 def load {τ : Ty} (p : Var τ) (off : Nat) : B Word := do
   let o ← fresh .pooled
   atom (.load o p.v off)
@@ -299,6 +319,30 @@ def store {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := atom (.
 
 /-- `d = [p·g^off]` for a cell `d` (the zkDSL's lowering of a heap read): the `DEREF` of `store`. -/
 def loadInto {ρ σ : Ty} (d : Var ρ) (p : Var σ) (off : Nat) : B Unit := atom (.load d.v p.v off)
+
+/-- The run an `addr` pointer names, if `p` is one. -/
+def addrRun? (p : V) : B (Option (List V)) :=
+  return ((← get).addrRuns.find? (·.1 == p)).map (·.2)
+
+/-- The word `off` through `p` is `d` (`DEREF`, the zkDSL's `load_via`): through an `addr` pointer, the run's
+cell `off` itself, copied, which the compiler reads through its frame pointer at the run's offset, else a
+load. -/
+def deref (d p : V) (off : Nat) : B Unit := do
+  match ← addrRun? p with
+  | some cells => atom (.copy d (cells.getD off default))
+  | none => atom (.load d p off)
+
+/-- `load` through any pointer (`deref`). -/
+def loadVia {τ : Ty} (p : Var τ) (off : Nat) : B Word := do
+  let o ← fresh .pooled
+  deref o p.v off
+  return ⟨o⟩
+
+/-- `store` through any pointer (`deref`). -/
+def storeVia {σ τ : Ty} (p : Var σ) (off : Nat) (v : Var τ) : B Unit := deref v.v p.v off
+
+/-- `loadInto` through any pointer (`deref`). -/
+def loadIntoVia {ρ σ : Ty} (d : Var ρ) (p : Var σ) (off : Nat) : B Unit := deref d.v p.v off
 
 /-- A fresh heap buffer of `size` words (`HeapBuf(size)`). -/
 def heapBuf (size : Nat) : B Word := do
@@ -340,13 +384,13 @@ def rangeCheck {τ : Ty} (x : Var τ) (n : Nat) : B (Var (.gpow n)) := do
 def dispatch {τ : Ty} (x : Var τ) (fs : List String) (args : List V) (nrets : Nat) :
     B (List Word) := do
   let rets ← freshRun nrets
-  emit (.dispatch x.v fs args rets)
+  emit (.dispatch x.v (fs.map fnCode) args rets)
   return rets.map Var.mk
 
 /-- A call of `f` on `args`, `nrets` fresh return values. -/
 def call (f : String) (args : List V) (nrets : Nat) : B (List Word) := do
   let rets ← (List.range nrets).mapM fun _ => fresh
-  emit (.call f args rets)
+  emit (.call (fnCode f) args rets)
   return rets.map Var.mk
 
 /-- Write the returned values into the return area as the zkDSL's lowering writes each into its
@@ -376,12 +420,12 @@ end B
 /-! ## Functions -/
 
 /-- The three marking passes an expanded function goes through. -/
-def finish (core : Core.Fn) (trace : Array Event) (lines : Array (Nat × SrcLine)) (rets : Nat)
-    (loop : Bool × Option Nat) : Elab :=
+def finish (name : String) (core : Core.Fn) (trace : Array Event) (lines : Array (Nat × SrcLine))
+    (rets : Nat) (loop : Bool × Option Nat) : Elab :=
   let (named, l1) := markUnnamedLines core trace lines
   let (pooled, l2) := markPooledLines core named l1
   let (joined, l3) := markJoinedLines core pooled l2
-  (⟨core, joined, rets, loop, []⟩, l3)
+  (⟨core, joined, rets, loop, [], name⟩, l3)
 
 /-- The shape of a parameter or a returned value: one cell, or a `StackBuf(n)` run of `n`. -/
 inductive Shape where
@@ -416,14 +460,15 @@ def GFn.run (f : GFn) : (List Ret × List V) × St :=
   (do let rs ← f.body (params f.arity); let area ← B.retArea rs; return (rs, area)).run
     { name := f.name, faithful := f.faithful }
 
-/-- A function's core function: what its body and its return area emit, then its `ret`. -/
+/-- A function's core function: what its body and its return area emit, then its `ret`; its index and its
+callees' are their names' codes (`fnCode`) until `Program.assemble` numbers them. -/
 def GFn.core (f : GFn) : Core.Fn :=
-  ⟨f.name, params f.arity, f.run.2.out.toList ++ [.ret f.run.1.2]⟩
+  ⟨fnCode f.name, params f.arity, f.run.2.out.toList ++ [.ret f.run.1.2]⟩
 
 /-- A function elaborated, then the loop helpers it made. -/
 def GFn.elab (f : GFn) : List Elab :=
   let st := f.run.2
-  finish f.core (st.trace.push .emit) st.lines f.rets (false, none) :: st.helpers.toList
+  finish f.name f.core (st.trace.push .emit) st.lines f.rets (false, none) :: st.helpers.toList
 
 /-! ## Loops -/
 
@@ -434,8 +479,8 @@ its own body made. -/
 def helper (name : String) (arity : Nat) (body : List V → B Unit) (hi : Option Nat) : B Unit := do
   let ps := params arity
   let ((), st) := (do body ps; ret []).run { name, faithful := (← get).faithful }
-  let core : Core.Fn := ⟨name, ps, st.out.toList⟩
-  modify fun s => { s with helpers := (s.helpers.push (finish core st.trace st.lines 0 (true, hi))) ++ st.helpers }
+  let core : Core.Fn := ⟨fnCode name, ps, st.out.toList⟩
+  modify fun s => { s with helpers := (s.helpers.push (finish name core st.trace st.lines 0 (true, hi))) ++ st.helpers }
 
 /-- The next loop helper's name, as the compiler names it: `__loop{k}_{f}`, the `k`-th loop lowered
 in the function `f` (an inlined function's loops are its caller's; a helper's own loops are the
@@ -458,9 +503,9 @@ def loopConst (lo hi : Nat) (caps : List V) (body : Var (.gpow hi) → List V �
     let nx ← mul x gc
     let ex ← gconst hi
     let c ← add nx ex
-    emit (.callIf c.v name (nx.v :: ps.tail))) (some hi)
+    emit (.callIf c.v (fnCode name) (nx.v :: ps.tail))) (some hi)
   let x0 ← gconst lo
-  emit (.call name (x0.v :: caps) [])
+  emit (.call (fnCode name) (x0.v :: caps) [])
 
 /-- `for x in mul_range(g^lo, hi)` at a runtime bound, as the zkDSL lowers it:
 the exit is a parameter, the first call is conditional on `g^lo ≠ hi`, and `hi` (an expression,
@@ -477,13 +522,13 @@ def loopRt {τ : Ty} (lo : Nat) (hi : B (Var τ)) (caps : List V) (body : Word �
     let c ← add nx bnd
     let g2 ← gconst 1
     let nx2 ← mul x g2
-    emit (.callIf c.v name (nx2.v :: bnd.v :: ps.drop 2))) none
+    emit (.callIf c.v (fnCode name) (nx2.v :: bnd.v :: ps.drop 2))) none
   let x0 ← gconst lo
   let h0 ← hi
   let c ← add x0 h0
   let x1 ← gconst lo
   let h1 ← hi
-  emit (.callIf c.v name (x1.v :: h1.v :: caps))
+  emit (.callIf c.v (fnCode name) (x1.v :: h1.v :: caps))
 
 /-- The value `x · g` the step of a faithful loop passes on: as the zkDSL's lowering makes the
 shifted counter, a product with `g`, the second one in a scope reusing the first's base. -/
@@ -516,11 +561,11 @@ def loopConstF (lo hi : Nat) (ncaps : Nat) (caps : B (List V))
     let ex ← const (gpowE hi)
     let c ← add nx ex
     let nx2 ← stepOf x
-    emit (.callIf c.v name (nx2.v :: ps.tail))) (some hi)
+    emit (.callIf c.v (fnCode name) (nx2.v :: ps.tail))) (some hi)
   if lo ≠ hi then
     let x0 ← const (gpowE lo)
     let cs ← caps
-    emit (.call name (x0.v :: cs) [])
+    emit (.call (fnCode name) (x0.v :: cs) [])
 
 /-- `for x in mul_range(g^lo, hi)` at a runtime bound as the zkDSL lowers it (`.runtime`): `loopRt` with the stepped counter made by `stepOf` and the captures an action lowered
 after the entry test, at the call. -/
@@ -534,14 +579,14 @@ def loopRtF {τ : Ty} (lo : Nat) (hi : B (Var τ)) (ncaps : Nat) (caps : B (List
     let nx ← stepOf x
     let c ← add nx bnd
     let nx2 ← stepOf x
-    emit (.callIf c.v name (nx2.v :: bnd.v :: ps.drop 2))) none
+    emit (.callIf c.v (fnCode name) (nx2.v :: bnd.v :: ps.drop 2))) none
   let x0 ← const (gpowE lo)
   let h0 ← hi
   let c ← add x0 h0
   let x1 ← const (gpowE lo)
   let h1 ← hi
   let cs ← caps
-  emit (.callIf c.v name (x1.v :: h1.v :: cs))
+  emit (.callIf c.v (fnCode name) (x1.v :: h1.v :: cs))
 
 end B
 

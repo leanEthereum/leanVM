@@ -124,15 +124,29 @@ def Ex.split : Ex → Nat × Option Ex
   | .mul r (.g k) => (k, some r)
   | i => (0, some i)
 
-/-- The address `base·g^exp` indexed by `i`: the pointer (an action when `i` has a runtime part, which multiplies `base`) and the offset. -/
-def heapAt (base : Word) (exp : Nat) (i : Ex) : B Word × Nat :=
+/-- The address `base·g^exp` indexed by `i`, as the zkDSL's `heap_addr` makes it: the pointer and the offset.
+A constant index folds into the offset, the pointer being `base`, or an `addr` pointer's value this scope made
+at `exp` (`B.matAddr`), with the offset the index's alone; an index with a runtime part multiplies the pointer
+by it, an `addr` pointer's being the `addr` of its whole run. -/
+def heapAt (base : Word) (exp : Nat) (i : Ex) : B (Word × Nat) :=
   match i.split with
-  | (k, none) => (pure base, exp + k)
-  | (k, some r) => (do B.mul base (← r.lower), exp + k)
+  | (k, none) => do
+      if (← B.addrRun? base.v).isSome then
+        if let some m := (← B.matsOf base.v).find? (·.exp == exp) then return (⟨m.out⟩, k)
+      return (base, exp + k)
+  | (k, some r) => do
+      let i ← r.lower
+      let b ← match ← B.addrRun? base.v with
+        | some cells => do
+            let q ← B.fresh
+            B.frameAddr q cells
+            pure (⟨q⟩ : Word)
+        | none => pure base
+      return (← B.mul b i, exp + k)
 
 /-- What a heap index applies to: a word, or a shifted pointer. -/
 class HeapPtr (α : Type) where
-  addr : α → Ex → B Word × Nat
+  addr : α → Ex → B (Word × Nat)
 
 instance {τ : Ty} : HeapPtr (Var τ) := ⟨fun p i => heapAt ⟨p.v⟩ 0 i⟩
 instance : HeapPtr Shifted := ⟨fun p i => heapAt p.base p.exp i⟩
@@ -148,7 +162,7 @@ instance : HeapIdx Shifted := ⟨fun p => .sh p.base p.exp⟩
 
 /-- The heap word at `p` indexed by `i`, read where the expression is lowered. -/
 instance {α ι : Type} [HeapPtr α] [HeapIdx ι] : GetElem α ι Ex (fun _ _ => True) :=
-  ⟨fun p i _ => let a := HeapPtr.addr p (HeapIdx.ex i); .ld a.1 a.2⟩
+  ⟨fun p i _ => .ld (HeapPtr.addr p (HeapIdx.ex i))⟩
 
 /-- A destination `x[i] := e` writes. -/
 class Store (α ι : Type) where
@@ -156,14 +170,13 @@ class Store (α ι : Type) where
 
 instance : Store (List V) Nat := ⟨fun r i e => e.into (⟨r.getD i default⟩ : Word)⟩
 instance {α ι : Type} [HeapPtr α] [HeapIdx ι] : Store α ι := ⟨fun p i e => do
-  let a := HeapPtr.addr p (HeapIdx.ex i)
-  let q ← a.1
-  B.store q a.2 (← e.lower)⟩
+  let (q, off) ← HeapPtr.addr p (HeapIdx.ex i)
+  B.storeVia q off (← e.lower)⟩
 
 
 instance {n : Nat} : CoeOut (HeapBuf n) Ex := ⟨fun b => .w b.p⟩
-instance : NatCast FW := ⟨fun n => .c (litField n)⟩
-instance {n : Nat} : OfNat FW n := ⟨.c (litField n)⟩
+instance : NatCast FW := ⟨fun n => .c (natWord n)⟩
+instance {n : Nat} : OfNat FW n := ⟨.c (natWord n)⟩
 instance : Coe Word FW := ⟨FW.w⟩
 
 /-- `x[i] := e`: a frame cell or a heap word written (`Store`). -/
@@ -202,14 +215,14 @@ def callShapedWith (f : String) (as : B (List V)) (shapes : List Shape) : B (Lis
     | .scalar => do return [← B.fresh]
     | .buf n => B.freshRun n
   let vs ← as
-  B.emit (.call f vs rets.flatten)
+  B.emit (.call (fnCode f) vs rets.flatten)
   return rets
 
 /-- A call of `f` returning `n` values: their cells allocated first, then the arguments `as` computes, then the call. -/
 def callWith (f : String) (as : B (List V)) (n : Nat) : B (List Word) := do
   let rets ← (List.range n).mapM fun _ => B.fresh
   let vs ← as
-  B.emit (.call f vs rets)
+  B.emit (.call (fnCode f) vs rets)
   return rets.map Var.mk
 
 /-- A call of `f` returning nothing, on the expressions `as`. -/
@@ -307,8 +320,33 @@ instance {τ : Ty} : ToMsg (Var τ) := ⟨fun x => pure (.cell x.v)⟩
 instance : ToMsg FW := ⟨FW.msg⟩
 instance : ToMsg Ex := ⟨fun e => do return .cell (← e.lower).v⟩
 instance : ToMsg Msg := ⟨pure⟩
-instance : ToMsg Nat := ⟨fun n => pure (if n = 0 then .zero else .const (litField n))⟩
-instance : ToMsg E := ⟨fun e => pure (.const e)⟩
+/-- A number: `0` the padding run's zero, any other one its value, set where the list is lowered. -/
+instance : ToMsg Nat := ⟨fun n => if n = 0 then pure .zero else do return .cell (← B.const (natWord n)).v⟩
+instance : ToMsg E := ⟨fun e => if e == 0 then pure .zero else do return .cell (← B.const e).v⟩
+
+/-- A word of a `keccak_row` list or value slot (`RowWord`): a constant is read as one (`0` the zero cell), any
+other word lowered where the list is. -/
+class ToRow (α : Type) where
+  row : α → RowWord
+
+instance {τ : Ty} : ToRow (Var τ) := ⟨fun x => .act (pure x.v)⟩
+instance : ToRow Nat := ⟨fun n => if n = 0 then .zero else .const (natWord n)⟩
+instance : ToRow E := ⟨fun e => if e == 0 then .zero else .const e⟩
+instance : ToRow FW := ⟨fun
+  | .c e => if e == 0 then .zero else .const e
+  | .w x => .act (pure x.v)⟩
+instance : ToRow Ex := ⟨fun e => match e.const? with
+  | some c => if c == 0 then .zero else .const c
+  | none => .act do return (← e.lower).v⟩
+
+/-- A Keccak state (`state=`): a thirteen-cell frame run, a heap run, or a pointer to one (the heap run of
+thirteen words from it). -/
+class ToState (α : Type) where
+  cells : α → Cells
+
+instance : ToState (List V) := ⟨.frame⟩
+instance : ToState HeapRun := ⟨fun r => .heap r.ptr r.lo r.len⟩
+instance {τ : Ty} : ToState (Var τ) := ⟨fun p => .heap p.v 0 stateCells⟩
 
 /-! ## Hints and checks -/
 
@@ -544,15 +582,16 @@ macro_rules (kind := vmDispatchInto)
           (← args [$as,*]) $t
         pure $t))
 
-/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(pad_tail := b)`, `(cap := c)`, `(state := s)`, `(final := b)`. -/
+/-- An option of a Keccak statement: `(tail := t)`, `(len := n)`, `(state := s)`, `(final := b)`; of a
+`keccak_row`, `(cap := c)`, `(x0 := s)`, `(x1 := s)`, `(place := o)` and the flags `(odd := 1)`,
+`(out_odd := 1)`, `(val := 1)`, `(state := 1)`, `(two := 1)`. -/
 syntax keccakOpt := "(" ident " := " term ")"
-/-- `keccak a b out …`: one `KECCAK` of at most 128 bytes (`B.keccak`). -/
+/-- `keccak a b out …`: one `KECCAK` of at most 128 bytes, or the duplex step with `state` (`B.keccak`). -/
 syntax (name := keccakStmt) "keccak " term:max ppSpace term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
-/-- `keccak_duplex a b out (cap := c) …`: the duplex step in overwrite mode (`B.keccakDuplex`). -/
-syntax (name := keccakDuplexStmt) "keccak_duplex " term:max ppSpace term:max ppSpace term:max
-  (ppSpace keccakOpt)* : doElem
 /-- `keccak_cells cells out …`: a message of any compile-time length (`B.keccakCells`). -/
 syntax (name := keccakCellsStmt) "keccak_cells " term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
+/-- `keccak_row cells out …`: one `KECCAK`, every operand and flag named (`B.keccakRow`). -/
+syntax (name := keccakRowStmt) "keccak_row " term:max ppSpace term:max (ppSpace keccakOpt)* : doElem
 
 /-- A message word of `[x, y]`: a number as a number, a name as its type says, anything else an `Ex`. -/
 meta def msgOf (e : Term) : MacroM Term :=
@@ -575,25 +614,53 @@ meta def optsOf (os : Array (TSyntax ``keccakOpt)) : MacroM (Array Term) :=
       let a : TSyntax ``Lean.Parser.Term.namedArgument ← match n.getId with
         | `tail => `(Lean.Parser.Term.namedArgument| (tail := some $(← operandOf v)))
         | `len => `(Lean.Parser.Term.namedArgument| (len := some $v))
-        | `pad_tail => `(Lean.Parser.Term.namedArgument| (padTail := $v))
-        | `cap => `(Lean.Parser.Term.namedArgument| (cap := ($v : Cells)))
-        | `state => `(Lean.Parser.Term.namedArgument| (state := some ($v : Cells)))
+        | `state => `(Lean.Parser.Term.namedArgument| (state := some (ToState.cells $v)))
         | `final => `(Lean.Parser.Term.namedArgument| (final := $v))
-        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `pad_tail`, `cap`, `state` or `final`"
+        | _ => Macro.throwErrorAt n "a Keccak option is `tail`, `len`, `state` or `final`"
       pure ⟨a.raw⟩
     | _ => Macro.throwUnsupported
+
+/-- A `keccak_row` word or value slot written as a list: each word as `ToRow` reads it. -/
+meta def rowOf (s : Term) : MacroM Term :=
+  match s with
+  | `([$xs,*]) => do
+    let ws ← xs.getElems.mapM fun e =>
+      if e.raw.isNatLit?.isSome then `(ToRow.row ($e : Nat))
+      else if e.raw.isIdent then `(ToRow.row $e)
+      else `(ToRow.row ($e : Ex))
+    `(RowCells.words [$ws,*])
+  | _ => `(RowCells.cells ($s : Cells))
 
 macro_rules (kind := keccakStmt)
   | `(doElem| keccak $a $b $out $os:keccakOpt*) => do
     `(doElem| B.keccak $(← operandOf a) $(← operandOf b) ($out : Cells) $(← optsOf os)*)
 
-macro_rules (kind := keccakDuplexStmt)
-  | `(doElem| keccak_duplex $a $b $out $os:keccakOpt*) => do
-    `(doElem| B.keccakDuplex $(← operandOf a) $(← operandOf b) ($out : Cells) $(← optsOf os)*)
-
 macro_rules (kind := keccakCellsStmt)
   | `(doElem| keccak_cells $c $out $os:keccakOpt*) => do
     `(doElem| B.keccakCells $(← operandOf c) ($out : Cells) $(← optsOf os)*)
+
+macro_rules (kind := keccakRowStmt)
+  | `(doElem| keccak_row $c $out $os:keccakOpt*) => do
+    let mut args : Array Term := #[]
+    let mut bits : Array (Ident × Term) := #[]
+    for o in os do
+      match o with
+      | `(keccakOpt| ($n:ident := $v)) =>
+        match n.getId with
+        | `cap => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (cap := some ($v : Cells)))).raw⟩
+        | `x0 => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (x0 := some $(← rowOf v)))).raw⟩
+        | `x1 => args := args.push ⟨(← `(Lean.Parser.Term.namedArgument| (x1 := some $(← rowOf v)))).raw⟩
+        | `place => bits := bits.push (mkIdent `place, ← `(some (Fin.ofNat 8 ($v / 2))))
+        | `odd => bits := bits.push (mkIdent `odd, ← `($v == 1))
+        | `out_odd => bits := bits.push (mkIdent `outOdd, ← `($v == 1))
+        | `val => bits := bits.push (mkIdent `val, ← `($v == 1))
+        | `state => bits := bits.push (mkIdent `state, ← `($v == 1))
+        | `two => bits := bits.push (mkIdent `two, ← `($v == 1))
+        | _ => Macro.throwErrorAt n "a keccak_row option is `cap`, `x0`, `x1`, `place`, or a flag"
+      | _ => Macro.throwUnsupported
+    let flags ← bits.foldlM (fun (acc : Term) (f, v) => `({ $acc with $f:ident := $v }))
+      (← `(({} : LeanVM.Semantics.KeccakFlagBits)))
+    `(doElem| B.keccakRow $(← rowOf c) ($out : List V) $flags $args*)
 
 /-- What a caller gets of a return type: an `Ex` or a `Ret` returned is a `Word` to it. -/
 meta partial def retOut : Term → MacroM Term

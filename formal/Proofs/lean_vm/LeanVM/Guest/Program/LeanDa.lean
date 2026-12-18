@@ -57,7 +57,7 @@ guest_fn daFactors (top depth base : Nat) (zs : Word) : Word := do
 
 /-- The product tree below `root` over bits top, top - 1, ..., in heap order: node n's children 2n and 2n + 1 are n times its factor at the two values of the bit j it splits, factors[n] + shifts[j] and that plus z_j. Returns a pointer to its leaves. -/
 guest_fn daExpand (top depth : Nat) (root factors zs shifts : Word) : Ex := do
-  let nodes ← B.stackBuf 256  -- the deepest tree's, the one inside a cell
+  let nodes ← B.stackBuf (2 * DA_CELL)  -- the deepest tree's, the one inside a cell
   nodes[1] := root
   for d in [0:depth] do
     let z ← val zs[GEN ^ (top - d)]
@@ -65,7 +65,7 @@ guest_fn daExpand (top depth : Nat) (root factors zs shifts : Word) : Ex := do
     for y in [0:2 ^ d] do
       nodes[2 ^ (d + 1) + 2 * y] := nodes[2 ^ d + y] * (factors[GEN ^ (2 ^ d + y)] + shift)
       nodes[2 ^ (d + 1) + 2 * y + 1] := nodes[2 ^ (d + 1) + 2 * y] + nodes[2 ^ d + y] * z
-  let leaves ← B.addr nodes
+  let leaves ← B.shifted (← B.addr nodes) 0
   return leaves * GEN ^ (2 ^ depth)
 
 /-- L(x) = prod_(j < LOG_BLOB_SYMBOLS) (1 + z_j Vhat_j(x)), z_j = z^(2^j), as a binary tree over x's bits from the top down: factor j depends only on the bits from j up, so a node is its parent times one factor. The tree over the cell index runs once; each column expands the tree inside a cell from its leaf, its factors shifted by the cell index's part of each Vhat_j (da_column_offsets). Returns the powers z_j, the leaves of the tree over the cell index, the factors of the tree inside a cell and the column offsets, each a pointer. -/
@@ -92,7 +92,7 @@ guest_fn daWeights (topLeaves cellFactors zs offsets : Word) : Word := do
     weights[GEN ^ h] := (← daExpand.call (LOG_CELL_SYMBOLS - 1) LOG_CELL_SYMBOLS topLeaves[GEN ^ h] cellFactors zs (offsets * GEN ^ (LOG_CELL_SYMBOLS * h)))
   return weights
 
-/-- A symbol is a word of E, so the hash and the inner product read the hinted cell as is. Returns the cell's digest, two cells, and its inner product with the weights at `lvals`. -/
+/-- A symbol is a word of E whose top limb is zero, 16 bytes, so the hash and the inner product read the hinted cell as is: the hash pins its top limb. Returns the cell's digest, two cells, and its inner product with the weights at `lvals`. -/
 guest_fn daVerifyCell (lvals : Word) : Word × Word × Ex := do
   let sym ← B.stackBuf DA_CELL
   hint_witness sym "da_symbols"
@@ -135,10 +135,10 @@ guest_fn daPad (roots nBlobG gapG : Word) : Unit := do
     pad[GEN ^ 1] := DA_PAD_BLOB_1
 
 /-- Returns the commitment H(tree root, n), two cells, and the membership challenge, one. The matrix always has DA_MAX_ROWS rows: a padding row's root is a constant, which the gap loop writes without hashing anything. The blob count and the challenge are advice: the count is range checked by `da_padding` and hashed into the commitment, the challenge bound by the external verifier, which derives it from the root. -/
-guest_fn daVerify (byteBits : Word) : Word × Word × Word := do
+guest_fn daVerify (tabs : Word) : Word × Word × Word := do
   let nBlobG ← hint_witness "da_n_blobs"
   let gapG ← daPadding.call nBlobG
-  -- The challenge, hashed below as its two lanes and two zero ones.
+  -- The challenge, hashed below as its three lanes and a zero one.
   let z ← hint_witness "da_challenge"
   let (zs, topLeaves, cellFactors, offsets) ← daVector.call z
   let weights ← daWeights.call topLeaves cellFactors zs offsets
@@ -152,7 +152,8 @@ guest_fn daVerify (byteBits : Word) : Word × Word × Word := do
   daPad.call roots nBlobG gapG
   let (r0, r1) ← daLevels.call DA_MAX_ROWS DA_LOG_MAX_ROWS roots
   let commitment ← B.stackBuf 2
-  keccak [r0, r1] [byteBits[nBlobG], 0] commitment
+  -- The count n's bits, the window table's entry: n <= DA_MAX_ROWS (`da_padding`).
+  keccak [r0, r1] [tabs[nBlobG], 0] commitment
   return (commitment[0], commitment[1], z)
 
 end

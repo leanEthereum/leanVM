@@ -16,10 +16,13 @@ public import LeanVM.Dsl.Hints
 
 A pointer is a runtime value; what the zkDSL keeps symbolic, a pointer shifted by a constant
 power of `g`, is a Lean pair here, made a value only where one is needed, as the zkDSL's lowering
-makes it (`B.shifted`): the base itself (a `use`), the `addr` of the run from a cell on (a
-`shift`), or a product with the constant from the nearest pointer of the same base already made in
-this scope. A heap access folds its constant offset into the instruction up to `foldMax`, else
-materializes the pointer (`B.ptrAt`).
+makes it (`B.shifted`): the base itself (a `use`), or a product with the constant from the nearest
+pointer of the same base already made in this scope. A heap access folds its constant offset into the
+instruction up to `foldMax`, else materializes the pointer (`B.ptrAt`).
+
+An `addr` pointer names its frame run and no value (`B.addr`, `Kind.unnamed`): a `DEREF` through it at a
+constant offset is the run's cell (`B.deref`), and it is made a value, shifted or not, as the `addr` of the run
+from that cell on, once per scope (`B.matAddr`).
 
 A `HeapBuf n` carries its size in its type: a slice or an element at a compile-time offset takes a
 proof that it lies inside, the whole span of a slice at once, as the zkDSL's lowering checks it
@@ -45,15 +48,15 @@ structure HeapBuf (n : Nat) where
 def stackSlice (run : List V) (lo len : Nat) (_h : lo + len ≤ run.length := by decide) : Dest :=
   .stack ((run.drop lo).take len)
 
-/-- Element `i` of a constant array, as a field word. -/
-def arrWord (a : List (Nat × Nat)) (i : Nat) : E :=
-  let c := a.getD i (0, 0)
-  word c.1 c.2
+/-- Element `i` of a constant array, as a field word: its three limbs. -/
+def arrWord (a : List (Nat × Nat × Nat)) (i : Nat) : E :=
+  let c := a.getD i (0, 0, 0)
+  word c.1 c.2.1 c.2.2
 
-/-- Element `i` of a constant array, as an integer. -/
-def arrInt (a : List (Nat × Nat)) (i : Nat) : Nat :=
-  let c := a.getD i (0, 0)
-  c.1 + c.2 * 2 ^ 64
+/-- Element `i` of a constant array, as an integer (one whose top limb is zero). -/
+def arrInt (a : List (Nat × Nat × Nat)) (i : Nat) : Nat :=
+  let c := a.getD i (0, 0, 0)
+  c.1 + c.2.1 * 2 ^ 64
 
 namespace B
 
@@ -61,22 +64,30 @@ namespace B
 def frameAddr (p : V) (run : List V) : B Unit := modify fun st =>
   { st with out := st.out.push (.atom (.frameAddr p run)), trace := st.trace.push .emit }
 
-/-- `addr(run)`: a pointer to a frame run. -/
+/-- `addr(run)`: a pointer to a frame run, which names it and no value until it is made one (`matAddr`). -/
 def addr (run : List V) : B Word := do
-  let p ← fresh .addr
-  frameAddr p run
+  let p ← fresh .unnamed
   modify fun st => { st with addrRuns := (p, run) :: st.addrRuns }
   return ⟨p⟩
 
+/-- The materializations of `p` in this scope. -/
+def matsOf (p : V) : B (List Mat) := return (((← get).mats.find? (·.1 == p)).map (·.2)).getD []
+
+/-- The `addr` pointer `p` of the run `cells`, shifted by `k`, as a value: the `addr` of the run from cell `k`
+on, made once per scope (the compiler's own cell, `Scope::mat_cells`). -/
+def matAddr (p : V) (cells : List V) (k : Nat) : B Word := do
+  let mats ← matsOf p
+  if let some m := mats.find? (·.exp == k) then return ⟨m.out⟩
+  let o ← fresh
+  frameAddr o (cells.drop k)
+  modify fun st => { st with mats := (p, mats ++ [⟨k, o, o, 0⟩]) :: st.mats.filter (·.1 != p) }
+  return ⟨o⟩
+
 /-- The pointer `p · g^k` as a value. -/
 def shifted {τ : Ty} (p : Var τ) (k : Nat) : B Word := do
+  if let some cells ← addrRun? p.v then return ← matAddr p.v cells k
   if k = 0 then return (← use p).word
   let st ← get
-  if let some (_, cells) := st.addrRuns.find? (·.1 == p.v) then
-    if st.faithful then event (.shift p.v k)
-    let o ← fresh .pooled
-    frameAddr o (cells.drop k)
-    return ⟨o⟩
   let mats := ((st.mats.find? (·.1 == p.v)).map (·.2)).getD []
   if let some m := mats.find? (·.exp == k) then
     let c ← const (gpowE m.dist)

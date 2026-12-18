@@ -32,8 +32,8 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
 @[expose] public section
 
-/-- A source literal as the field word the guest reads it as (`litField`). -/
-abbrev lit (n : Nat) : E := litField n
+/-- A source literal as the field word the guest reads it as (`natWord`). -/
+abbrev lit (n : Nat) : E := natWord n
 
 end
 end LeanVM.Guest.Program
