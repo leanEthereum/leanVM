@@ -13,8 +13,7 @@ public import LeanVM.Pcs.Zk.Step.RefuseClose
 `zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Stop/Real.lean`,
 `Step/` and `Simulator.lean` (`zeroKnowledge_tight_of_steps`), at the bound the steps give. Every
 world after the real one runs the opening that stops at the first fold challenge of level `0` in
-`K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and the simulator is that
-opening's:
+`K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |

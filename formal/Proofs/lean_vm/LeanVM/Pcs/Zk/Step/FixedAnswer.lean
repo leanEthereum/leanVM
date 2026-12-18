@@ -192,8 +192,9 @@ theorem same_iopMoves {n : Nat} {α : Type} {c₁ c₂ : Rpm.Free (Move Word) Mo
 
 /-! ## The bad histories -/
 
-/-- **A bad history of the stopped game**: `GBad`, the script's moves read up to the first fold
-challenge of level `0` in `K` (`Within`). -/
+/-- **A bad history of the game**: a mismatch, or an opening that no good challenges complete
+(`good`), the script's moves of the history read up to the first fold challenge of level `0` in
+`K` (`Within`). -/
 def GBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (history : GHistory n) :
     Prop :=
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧

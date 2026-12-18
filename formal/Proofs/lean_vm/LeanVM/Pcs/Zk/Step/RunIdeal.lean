@@ -8,13 +8,13 @@ public import LeanVM.Pcs.Zk.Step.RunIdealPlant
 # The run against the ideal opening
 
 `run_le_ideal`: in the Merkle-lazy run on the honest table, after the choice of a distinguisher
-of at most `Q` calls, the history has a mismatch, or an opening all of whose completions are in a
-set `B`, or a proof of work of the opening finds no nonce, with probability at most that of the
-challenges of the ideal opening being in `B`, plus the freshness term and the term of the proofs
-of work. It is assembled here from the steps of `RunIdealSteps.lean`:
+of at most `Q` calls, the history has a mismatch, or the challenges of its opening are in a set
+`B`, or a proof of work of the opening finds no nonce, with probability at most that of a view of
+the challenges of the ideal opening (`StopView`) being in `B`, plus the freshness term and the
+term of the proofs of work. It is assembled here from the steps of `RunIdealSteps.lean`:
 
-* `evTail_of_follows`: on a history that the strategy follows, a mismatch or such an opening is
-  an event of the answers in order (`EvTail`).
+* `evTail_of_follows`: on a history that the strategy follows, a mismatch or an opening whose
+  challenges are in `B` is an event of the answers in order (`EvTail`).
 * `attempt_le`: after an accepted answer to `plant`, with no edge that holds the first round
   message (`Hit`), the opening is bad with probability at most that of the ideal challenges at
   the best point and batching challenge, from `announce_step`, `sample_step`, `opening_step`.
@@ -156,7 +156,7 @@ theorem announce_mem_attempt {z : List E × List E} {o o' : E} {x : Vector E n �
       exact nomatch (Sigma.mk.inj hy).1
 
 /-- **A mismatch or an opening whose challenges are in `B`, after an accepted answer to
-`plant`**, on a history that the stopped attempt's moves follow, is a bad opening (`EvAtt`). -/
+`plant`**, on a history that the attempt's moves follow, is a bad opening (`EvAtt`). -/
 theorem evAtt_of_follows (pick : Pick n) (logInvRate : Nat) (m : Vector K (2 ^ (n + 2)))
     (z : List E × List E) (hz : ¬(z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) (τ : GHistory n) (a : Unit)
     (hf : (attemptMoves pick logInvRate m z.1).Follows τ a)
@@ -188,7 +188,7 @@ theorem evAtt_of_follows (pick : Pick n) (logInvRate : Nat) (m : Vector K (2 ^ (
     · obtain rfl := announce_mem_attempt hmem
       exact .inr (.inr hB)
 
-/-- **A mismatch or an opening whose challenges are in `B`**, on a history that the stopped
+/-- **A mismatch or an opening whose challenges are in `B`**, on a history that the
 strategy follows, is a bad history of the strategy (`EvTail`). -/
 theorem evTail_of_follows (pick : Pick n) (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
@@ -271,7 +271,7 @@ variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInv
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
 
 include hvalid hcalls hmax in
-/-- **One stopped attempt against the ideal challenges**, as `attempt_le`, where `G z` bounds
+/-- **One attempt against the ideal challenges**, where `G z` bounds
 the views of the ideal challenges at `z` that are in `B`. -/
 theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) (z : List E)
@@ -426,7 +426,7 @@ variable {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInv
     Pr{let b ← idealCoins choice.logInvRate
         (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] ≤ Pr{let b ← G z}[b])
 
-/-- The stopped strategy with no masks left has no bad run. -/
+/-- The strategy with no masks left has no bad run. -/
 theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false) :
     Pr{let b ← RunBad B [] st <$>
         (gameStrategy (realPick choice.n choice.data) choice.logInvRate []).runTrace
@@ -440,7 +440,7 @@ theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false)
     exact absurd hev' (by simp)
 
 include hvalid hcalls hmax in
-/-- **One stopped attempt more**, as `strategy_cons_le`. -/
+/-- **One attempt more.** -/
 theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) {N : Nat} (st : GState choice.n)
     (hN : N + plantCost ≤ Nmax) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
@@ -503,7 +503,7 @@ theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
     · exact .inr h
 
 include hvalid hcalls hmax in
-/-- **The stopped strategy against the ideal commitment**, as `strategy_le`. -/
+/-- **The strategy against the ideal commitment.** -/
 theorem strategy_le :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (N : Nat) (st : GState choice.n),
       N + masks.length * plantCost ≤ Nmax → Sized3 N st.2.1 st.2.2 → SimInv st.2.1 st.2.2 →
@@ -552,8 +552,7 @@ theorem prEvent_bind_le_add2 {α : Type} (mx : ProbComp α) (f g k : α → Prob
     (by simpa only [id_map'] using h)
   simpa only [id_map'] using h'
 
-/-- **The stopped run after the distinguisher's choice against the ideal commitment**, as
-`runHas_le`: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
+/-- **The run after the distinguisher's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
 bounds the views of the ideal challenges that are in `B`. -/
 theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
     (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkValid c.1.n c.1.logInvRate)
@@ -723,9 +722,9 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 36 ≤ 2 ^ 191) :
 /-! ## The run and the ideal opening -/
 
 set_option exponentiation.threshold 600 in
-/-- **The stopped run against the ideal opening**, as `run_le_ideal`. Let `B` be a set of
+/-- **The run against the ideal opening.** Let `B` be a set of
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with
-probability at most `δ`. Then in the Merkle-lazy run of the stopped strategy on the honest
+probability at most `δ`. Then in the Merkle-lazy run of the strategy on the honest
 table, after the choice of a distinguisher of at most `Q` calls, the history has a mismatch, or
 the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
 probability at most `δ` plus the freshness term and the term of the proofs of work. -/

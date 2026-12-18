@@ -6,7 +6,7 @@ public import LeanVM.Pcs.Zk.Step.IdealOpening
 # The events of the ideal opening
 
 What the bound of the run against the ideal opening is made of, for the opening that stops at the
-first fold challenge of level `0` in `K`. A stopped history has the challenges of the opening up
+first fold challenge of level `0` in `K`. A history that stops has the challenges of the opening up
 to that challenge, and no position (`StopView`): the challenges the ideal opening draws, read
 through the stop.
 
@@ -39,7 +39,7 @@ open scoped ENNReal
 
 /-! ## The set -/
 
-/-- **The challenges `c` of a stopped history whose fresh challenges are `coins`**: `coins`
+/-- **The challenges `c` of a history that stops, whose fresh challenges are `coins`**: `coins`
 itself if none of its fold challenges is in `K`; otherwise the batching challenge and the fold
 challenges of `coins` up to the first in `K`, any after it, and no position. -/
 def StopView (coins c : Level0Coins) : Prop :=
@@ -446,7 +446,7 @@ theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n lo
   unfold goodError
   norm_num
 
-/-- **The challenges of a stopped history that leave a leaf not hidden**: those that no good
+/-- **The challenges of a history that stops, that leave a leaf not hidden**: those that no good
 challenges complete, and those of `LeafLane`. -/
 def LeafOpen (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
   ¬goodStop n logInvRate p z c ∨ LeafLane n logInvRate z c.queries

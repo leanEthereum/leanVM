@@ -47,9 +47,8 @@ open OracleComp OracleSpec
 
 /-! ## The opening -/
 
-/-- **The verifier accepts the stopped Merkle-lazy opening of the honest table, where no fold
-challenge of level `0` is in `K`**: the statement of `lazyOpen_accepted` for the stopped script
-and program. In every outcome of the run of the stopped moves in `driveLazy`: a grind found no
+/-- **The verifier accepts the Merkle-lazy opening of the honest table, where no fold challenge of
+level `0` is in `K`**. In every outcome of the run of the prover's moves in `driveLazy`: a grind found no
 nonce; or one of the challenges `1` to `6` of the history is in `K`; or the driver wrote a proof
 on which every outcome of the verifier's run returns fold challenges, those of level `0` the
 challenges `1` to `6` of the history. -/

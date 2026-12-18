@@ -853,8 +853,8 @@ theorem stopInK_grindProofOfWork_bind {B : Type} (s n bits : Nat)
     rw [this]
     rfl
 
-/-- **The stopped fold rounds are worth at most an event after their challenges, drawn
-uniformly**, as `walkBound_foldRounds_le`, at the end value of an event: if what follows them is
+/-- **The fold rounds, ended at the first challenge in `K`, are worth at most an event after their
+challenges, drawn uniformly**, as `walkBound_foldRounds_le`, at the end value of an event: if what follows them is
 worth at most the event at each value of the challenges with none in `K`, and the event holds at
 each value of the challenges with one in `K` where more challenges after the first such one make
 the end event hold. -/
@@ -933,7 +933,7 @@ theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Pr
           simpa only [List.append_assoc, List.cons_append, List.nil_append, List.take_succ_cons]
             using hE
 
-/-- **The bound of the stopped levels**, as `walkBound_whirLevels_le`: the event is at most as
+/-- **The bound of the levels, ended at the first fold challenge in `K`**, as `walkBound_whirLevels_le`: the event is at most as
 likely as that more challenges make it hold after the fold challenges of the first level, drawn
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
 with no position after the first that is. -/
@@ -992,7 +992,7 @@ theorem verifyWhir_eq_sample (levels : List Level) (n : Nat) (point : List E) (v
         (fun x ↦ eqEval point x + e * eqEval oodPoint x) 0 levels
         ⟨value + e * oodValue, [], []⟩ := rfl
 
-/-- The state of the stopped opening's run after the batching challenge. -/
+/-- The state of the opening's run after the batching challenge. -/
 theorem sampledDriver_openDriver (n logInvRate : Nat) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
     (ε : E) :
@@ -1034,8 +1034,7 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
   simp only [StopView, h]
   exact ⟨hε, hα, hq⟩
 
-/-- **The ideal driver's challenges of level `0`, with the stopped opening**, as
-`idealDriver_coins_le_proved`: the challenges of the stopped history are a view (`StopView`) of
+/-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
 theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) (levels : Array (Array Digest320))
@@ -1059,7 +1058,7 @@ theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
   have hheight : zkHeight choice.n choice.logInvRate =
       levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩ := by
     simp only [zkHeight, hzl, List.head?_cons, Option.map_some, Option.getD_some]
-  -- the stopped script follows the stopped program
+  -- the script follows the program until it ends
   have hwf : WeakFollows
       (stopScript 1 Whir.initialFold
         (proveWhir (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
@@ -1091,7 +1090,7 @@ theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
   simp only [Script.moves] at hrest
   injection hrest with _ hrest
   subst hrest
-  -- the run is within the bound of the stopped levels
+  -- the run is within the bound of the levels
   have key := idealRun_le_walkBound (coinsEvent (B p z)) (endValue (coinsEvent (B p z)))
     (one_le_endValue _) _ (stopScript 0 Whir.initialFold (k0 ε)) _ state [] _ [] []
     [⟨.sample, ε⟩] false (pure none) (hwf' ε) (.inl rfl)

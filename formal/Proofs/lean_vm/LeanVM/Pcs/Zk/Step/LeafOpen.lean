@@ -86,7 +86,7 @@ theorem announce_mem_of_plant {n : Nat} (pick : Pick n) (logInvRate : Nat) :
           exact ⟨o, r, List.mem_cons_of_mem _ h⟩
 
 /-- **An accepted out-of-domain point with no good challenges for some leaf alone** gives a
-mismatch or an opening whose challenges are in `LeafOpen`, in a history that the stopped
+mismatch or an opening whose challenges are in `LeafOpen`, in a history that the
 strategy follows and in which each `announce` is answered by a point. -/
 theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
@@ -147,8 +147,8 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
   · have h := (List.mem_filter.mp hq).2
     rwa [decide_eq_true_eq] at h
 
-/-- **A history of the stopped game that turns bad for a leaf** (`LeafBad`) has a mismatch
-or an opening whose challenges are in `LeafOpen`, if the stopped strategy follows it, each
+/-- **A history of the game that turns bad for a leaf** (`LeafBad`) has a mismatch
+or an opening whose challenges are in `LeafOpen`, if the strategy follows it, each
 `announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/
 theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}

@@ -16,7 +16,9 @@ commitment it made: the masks and the levels of the planted tree of level `0`.
   root of a planted tree with the value of the masks' table at the out-of-domain point. If every
   masks is refused it gives the commitment that stands for none.
 * `prove` is the Merkle-lazy opening (`lazyProve`) of a table with the claimed value at the point
-  and the committed value at the out-of-domain point.
+  and the committed value at the out-of-domain point. It stops at the first fold challenge of
+  level `0` in `K`, where it returns no proof: the prover's script and the verifier's program end
+  there (`stopScript`, `stopInK`).
 
 Each step is a computation of VCVio's coins, read as one of the statement's coins
 (`Rpm.Coins.ofProbComp`). The ideal world is the Merkle-lazy world on the simulator's table that
@@ -78,7 +80,8 @@ noncomputable def simCommit (n logInvRate : Nat) : OracleComp LSpec (LazyCommitt
   pure (made.getD (LazyCommitted.none n))
 
 /-- **The simulator's opening** from the commitment it made: the Merkle-lazy opening on the
-simulator's table; none without a commitment to data of `2^n` words. -/
+simulator's table, which stops at the first fold challenge of level `0` in `K` and returns no
+proof there; none without a commitment to data of `2^n` words. -/
 noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n logInvRate : Nat)
     (p : Vector E n) (value : E) : OracleComp LSpec (Option Proof) :=
   match made with
@@ -88,8 +91,9 @@ noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n log
     else pure none
   | none => pure none
 
-/-- **The simulator of leanPCS's zero knowledge.** Reducible, so that its state is `SimWorld` to
-`simp`. -/
+/-- **The simulator of leanPCS's zero knowledge.** Its opening stops at the first fold challenge
+of level `0` in `K` and returns no proof there (`simProve`). Reducible, so that its state is
+`SimWorld` to `simp`. -/
 @[reducible] noncomputable def zkSimulator : Simulator where
   State := SimWorld
   start := SimWorld.start

@@ -31,8 +31,7 @@ theorem sampledDriver_heard (n logInvRate : Nat) (levels : Array (Array Digest32
     (sampledDriver (openDriver n logInvRate levels commitment p v z seed) ε state).heard =
       [⟨.sample, ε⟩] := rfl
 
-/-- **The stopped opening from a fresh start**, as `opening_step_proved`: the challenges of
-level `0` of the stopped history are a view (`StopView`) of the ideal ones. -/
+/-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal ones. -/
 theorem opening_step_proved {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)

@@ -14,7 +14,7 @@ calls, the history turns bad for a leaf (`LeafBad`) with probability at most `le
 The distinguisher is replaced by one whose point always hides the data, which turns the history
 bad at least as often (`turnsLeafBadPlain_le_hiding`). Its histories answer each `announce` by a
 point and open the matrix `0` at leaves only (`hiding_run_ok`), so one that turns bad has a
-mismatch or an opening all of whose completions leave a leaf not hidden (`everBad_leafBad`). The
+mismatch or an opening whose challenges leave a leaf not hidden (`everBad_leafBad`). The
 run is compared with the ideal opening (`run_le_ideal`), which leaves a leaf not hidden with
 probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
 -/
@@ -49,7 +49,7 @@ theorem leafTerms_le (Q : Nat) :
 
 /-! ## The bound -/
 
-/-- **The history of the stopped run of a hiding choice that turns bad for a leaf** has a
+/-- **The history of the run of a hiding choice that turns bad for a leaf** has a
 mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
 theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
@@ -70,7 +70,7 @@ theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCa
   · simp only [hvalid, ↓reduceIte]
     exact le_rfl
 
-/-- **A leaf of a planted tree stops being hidden rarely, in the stopped game**
+/-- **A leaf of a planted tree stops being hidden rarely, in the game**
 (`LeafBadPlainLe` at `leafBadError`). -/
 theorem leafBad_le_proved :
     LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by

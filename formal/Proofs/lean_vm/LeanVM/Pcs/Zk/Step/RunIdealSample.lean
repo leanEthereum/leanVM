@@ -35,8 +35,7 @@ open Announce
 
 /-! ## The step as one call of `π` -/
 
-/-- **The script's first `sample` at the start of a stopped opening is one call of `π`**, as
-`Sample.sample_run`. -/
+/-- **The script's first `sample` at the start of an opening is one call of `π`.** -/
 theorem sample_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n)
     {levels : Array (Array Digest320)} {commitment : Commitment} {p : Vector E choice.n} {v : E}
     {z : List E} {seed : KeccakState}
@@ -156,7 +155,7 @@ open Announce Sample
 
 /-! ## The batching challenge -/
 
-/-- **The batching challenge of a stopped opening**, as `sample_step_proved`. -/
+/-- **The batching challenge of an opening.** -/
 theorem sample_step_proved {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed : KeccakState)

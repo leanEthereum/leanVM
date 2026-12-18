@@ -83,8 +83,9 @@ def OpenedAt (history : History) (x : Nat) : Prop :=
 
 /-! ## The bad histories -/
 
-/-- **A history of the stopped game along which some leaf that is not opened is not hidden**:
-`LeafBad`, the script's moves read up to the first fold challenge of level `0` in `K`. -/
+/-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
+history (`GBad`), an accepted out-of-domain point with no good challenges for some leaf, or an
+`announce` with no good challenges completing the history for some leaf that is not opened. -/
 def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n) : Prop :=
   GBad logInvRate data τ ∨
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧

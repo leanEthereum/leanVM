@@ -1398,8 +1398,8 @@ theorem driverLeIdeal : DriverLeIdeal :=
 
 /-! ## The opening -/
 
-/-- **The stopped opening's run against the ideal driver's**, as `opening_le_idealDriver`: the
-stopped program keeps its moves and its budget. -/
+/-- **The opening's run against the ideal driver's**: the program, ended at the first fold
+challenge of level `0` in `K`, keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)

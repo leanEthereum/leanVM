@@ -130,7 +130,7 @@ def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (his
     (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
       B p z' (coinsOf (iopPart history))
 
-/-- **A history of the stopped game that turns bad** has a mismatch, or an opening whose
+/-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
 theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
     (h : Rpm.Free.EverBad (GBad logInvRate data) τ) :

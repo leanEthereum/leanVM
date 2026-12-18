@@ -7,7 +7,7 @@ public import LeanVM.Pcs.Zk.Alg.Layout
 /-!
 # The real game beside the Merkle-lazy game
 
-`Coupled.game`: the real world with the stopped opening (`realWorldStopWith`) and the Merkle-lazy world on the honest table
+`Coupled.game`: the real world (`realWorldStopWith`) and the Merkle-lazy world on the honest table
 (`lazyWorldWith`) give the same bit, from related caches, until the log turns bad.
 
 The commitment (`Coupled.zkCommit`) plants a tree beside each tree built, one for each attempt,
