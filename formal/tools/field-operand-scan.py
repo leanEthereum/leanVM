@@ -27,7 +27,10 @@ contract. A fragment that reads the `K` inverse's tables instead ends with `OPTI
 to one general register and writes others by `out(..) _`; `POWERS` is imported from the crate's root and named only
 by those operands, and `lib.rs` declares it once, an immutable `static` of three rows of 256 words. Its contract
 reads the tables only as `Powers s.dmem` of that register, and its frame is `KeepsGprs gprs writes`, `Theorems`
-citing a literal list of general registers for `gprs`.
+citing a literal list of general registers for `gprs`. A kernel that reads memory through slices (`MEMORY`) also ends
+with `OPTIONS_TABLE`, and binds each slice's address or length to a general register by `inout(..) expr => _`; its
+function's head, from `fn` to the `asm!`, the expression each register takes and its contract are held verbatim
+(`PINNED`), read once by a person against each other, and only such a contract runs with `RunsHere`.
 
 In the Lean files, comments stripped (they nest): every column-0 line matches `statement_lines` or `code_lines`,
 so no notation, helper or continuation hides a name; no name is declared twice; every write list is one literal
@@ -35,11 +38,13 @@ so no notation, helper or continuation hides a name; no name is declared twice; 
 in its hypotheses and `xmm s' .mmN` or `zmm s' .mmN` in its postcondition, which ends with `Keeps writes s s'`; no word of `LEAN_WORDS`
 (a notation, a `let`, an option) rebinds a name; the helpers are exactly `HELPERS`; a contract is
 `∀ [Host] (..) (s : MachineData), hypotheses → Runs code s fun s' ↦ .. ∧ Keeps writes s s'`, its binders of type
-`E`, `K`, `Fin 8 → E`, `Fin 8 → K` or `BitVec 512`, with none of
+`E`, `K`, `Fin 4 → E`, `Fin 8 → E`, `Fin 4 → K`, `Fin 8 → K`, `BitVec 128`, `BitVec 512` or `Fin 4 → BitVec 128`, with
+none of
 `CONTRACT_WORDS`; every line of `Code/X64.lean` matches `CODE_LINES`. `Statement/Arm.lean` and `Code/Arm.lean` follow
 the same form with `ARM_HELPERS`, `vreg s .VN` and `List VReg`, and `Statement/Common.lean` holds only
 `COMMON_HELPERS`. The other sources of `crates/field/src`, subfolders included, hold no macro, `asm`, `include!`,
-`#[path]`, `macro_use` or `extern crate`, which would reach the three files.
+`#[path]`, `macro_use` or `extern crate`, which would reach the three files, and its manifest names no dependency
+`core`.
 
 For each `asm!` and each fragment it inlines, `Bridge/FieldAsm/Code/X64.lean` names the fragment's program and
 `Theorems` its contract and write list. Fails, listing each hit, on a break of the form above and on:
@@ -85,6 +90,27 @@ OPERAND = re.compile(r'(in|inout|out)\("([xz]mm)(\d+)"\)\s+(\S.*)', re.S)
 OPTIONS_TABLE = "options(att_syntax, pure, readonly, nostack)"
 GPR = re.compile(r'(in|out)\("(r[a-z0-9]+)"\)\s+(\S.*)', re.S)
 TABLE = "POWERS.as_ptr()"
+# The kernels that read memory through slices, each read once by a person against its contract: the head of the
+# function from `fn` to the `asm!`, its types and its length check by paths no item of the crate can shadow, the
+# expression each general register takes, and the contract, which the scan holds verbatim, whitespace collapsed.
+MEMORY_GPR = re.compile(r'inout\("(r[a-z0-9]+)"\)\s+(\S.*?)\s+=>\s+_', re.S)
+MEMORY = {
+    "dot_base_avx512": (
+        r"fn dot_base\(w: &\[\[::core::primitive::u64; 24\]\], k: &\[\[::core::primitive::u64; 8\]\]\) -> Unreduced \{"
+        r"\s*::core::assert_eq!\(w\.len\(\), k\.len\(\)\);"
+        r"\s*let \(c0, c1, c2\): \(__m128i, __m128i, __m128i\);\s*unsafe \{\s*",
+        {"rdi": "w.as_ptr()", "rsi": "k.as_ptr()", "rdx": "w.len()"},
+        "DotBase",
+    ),
+}
+PINNED = {
+    "DotBase": "def DotBase (code : Program) (gprs : List Reg64) (writes : List RegMm) : Prop := ∀ [Host] (n : Nat)"
+    " (w : Nat → Fin 8 → E) (k : Nat → Fin 8 → K) (s : MachineData), (s.regs.get64 .rdx).toNat = n → (∀ b < n,"
+    " ∀ r : Fin 3, Holds s.dmem (s.regs.get64 .rdi + BitVec.ofNat 64 (192 * b + 64 * r.val)) (weightRow (w b) r)) →"
+    " (∀ b < n, Holds s.dmem (s.regs.get64 .rsi + BitVec.ofNat 64 (64 * b)) (plane (k b))) → RunsHere code s fun s' ↦"
+    " xmm s' .mm0 = dotBase E.c0 w k n ∧ xmm s' .mm1 = dotBase E.c1 w k n ∧ xmm s' .mm2 = dotBase E.c2 w k n ∧"
+    " KeepsGprs gprs writes s s'",
+}
 # The tables' one declaration, in `lib.rs`: rows of 256 words, laid out one after the other.
 LIB = "crates/field/src/lib.rs"
 POWERS_DECL = r"^static POWERS: \[\[u64; 256\]; 3\] = "
@@ -233,7 +259,7 @@ def powers_form(uses: list[str], text: str) -> list[str]:
 
 
 Reg = tuple[str, int]
-Block = tuple[str, set[tuple[str, ...]], set[Reg], set[int], set[Reg], set[Reg], set[str], set[str]]
+Block = tuple[str, set[tuple[str, ...]], set[Reg], set[int], set[Reg], set[Reg], set[str], set[str], dict[str, str], str]
 
 
 def rust_bindings(
@@ -266,8 +292,9 @@ def rust_bindings(
             hits.append(f"macro `{m.group(1)}` does not expand to exactly one fragment of `{folder}`")
     blocks = []
     for m in re.finditer(r"\basm!\(", text):
-        fns = re.findall(r"\bfn\s+(\w+)", text[: m.start()])
-        fn = fns[-1] if fns else "?"
+        fns = list(re.finditer(r"\bfn\s+(\w+)", text[: m.start()]))
+        fn = fns[-1].group(1) if fns else "?"
+        head = text[fns[-1].start() : m.start()] if fns else ""
         args = arguments(text[m.end() : balanced(text, m.end() - 1) - 1])
         count = next((i for i, x in enumerate(args) if re.match(r"(in|out|inout|options)\(", x)), len(args))
         templates, operands = args[:count] or [""], args[count:]
@@ -293,15 +320,21 @@ def rust_bindings(
             whens = [macros[n][c] for n, c in zip(names, choice) if n is not None]
             if all(on.setdefault(f, v) == v for f, v in whens):
                 frags.add(tuple(choice))
-        reads_table = operands[-1:] == [table_options] and not wide
+        reads_table = operands[-1:] == [table_options] and (not wide or any(MEMORY_GPR.fullmatch(o) for o in operands))
         if operands[-1:] == [options] or reads_table:
             operands = operands[:-1]
         else:
             hits.append(f"`{fn}`'s `asm!` does not end with `{options}`")
         reads, writes, spills, results, gprs, tables = set(), set(), set(), set(), set(), set()
+        memory: dict[str, str] = {}
         for op in operands:
             o = operand_re.fullmatch(op)
             g = gpr_re.fullmatch(op)
+            mem = None if arm else MEMORY_GPR.fullmatch(op)
+            if mem:
+                memory[mem.group(1)] = mem.group(2)
+                gprs.add(mem.group(1))
+                continue
             if g and g.group(1) == "in" and g.group(3) == TABLE:
                 tables.add(g.group(2))
                 continue
@@ -322,12 +355,12 @@ def rust_bindings(
                 spills.add((width, r))
                 if spill_values[value.partition("=>")[0].strip()] != width:
                     hits.append(f"`{fn}`'s `asm!` binds `{value}` to a {width} register")
-        if reads_table != bool(tables):
-            hits.append(f"`{fn}`'s `asm!` binds `{TABLE}` but not with `{table_options}`, or the reverse")
+        if reads_table != bool(tables or memory):
+            hits.append(f"`{fn}`'s `asm!` reads memory, by `{TABLE}` or slices, but not with `{table_options}`, or the reverse")
         # x86's `KeepsGprs` frees the flags, so a written general register drops `preserves_flags`.
         if gprs and not arm and not reads_table:
             hits.append(f"`{fn}`'s `asm!` writes a general register but not with `{table_options}`")
-        blocks.append((fn, frags, reads, writes, spills, results, gprs, tables))
+        blocks.append((fn, frags, reads, writes, spills, results, gprs, tables, memory, head))
     spill = re.search(r"const SPILL: u128 = (0x[0-9a-f_]+);", text)
     return blocks, hits, spill and spill.group(1).replace("_", "")
 
@@ -376,6 +409,27 @@ HELPERS = {
     " ∀ r ∉ writes, s'.zmms.get512 r = s.zmms.get512 r",
     "Runs": "def Runs [Host] (code : Program) (s : MachineData) (Q : MachineData → Prop) : Prop :="
     " code.wp Q (fun _ _ => False) s",
+    "lows": "def lows (v : BitVec 512) : BitVec 256 := v.extractLsb' 384 64 ++ v.extractLsb' 256 64"
+    " ++ v.extractLsb' 128 64 ++ v.extractLsb' 0 64",
+    "quad": "def quad (f : Fin 4 → K) : BitVec 256 := bits (f 3) ++ bits (f 2) ++ bits (f 1) ++ bits (f 0)",
+    "blocks4": "def blocks4 (f : Fin 4 → BitVec 128) : BitVec 512 := f 3 ++ f 2 ++ f 1 ++ f 0",
+    "mul4": "def mul4 {α : Type} [Mul α] (x y : Fin 4 → α) (i : Fin 4) : α := x i * y i",
+    "zip4": "def zip4 {α β γ : Type} (f : α → β → γ) (x : Fin 4 → α) (y : Fin 4 → β) (i : Fin 4) : γ := f (x i) (y i)",
+    "pair01": "def pair01 (e : E) : BitVec 128 := pair e.c0 e.c1",
+    "relabel": "def relabel (ρ : Label → Label) : Directive → Directive | .label l => .label (ρ l)"
+    " | .instr (.regular a w (.jcc cc l)) => .instr (.regular a w (.jcc cc (ρ l))) | d => d",
+    "RunsHere": "def RunsHere [Host] (code : Program) (s : MachineData) (Q : MachineData → Prop) : Prop :="
+    " ∀ (ρ : Label → Label) k, (code.map (relabel ρ)).IsInfixAt Host.prog k →"
+    " (∀ i l, code[i]? = some (.label l) → label (ρ l) = Host.addrOf (k + i)) →"
+    " Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + code.length) ∧ Q st.data) ⟨s, Host.addrOf k⟩",
+    "Holds": "def Holds (m : Mem 64) (a : BitVec 64) (v : BitVec 512) : Prop := Mem.loadInt m a 64 = some (v.toNat : Int)",
+    "weightRow": "def weightRow (w : Fin 8 → E) : Fin 3 → BitVec 512 | 0 => evens fun i => pair (w i).c0 (w i).c1"
+    " | 1 => odds fun i => pair (w i).c0 (w i).c1 | 2 => plane fun i => (w i).c2",
+    "blockDot": "def blockDot (f : E → K) (w : Fin 8 → E) (k : Fin 8 → K) : BitVec 128 := clmulK (f (w 0)) (k 0)"
+    " ^^^ clmulK (f (w 1)) (k 1) ^^^ clmulK (f (w 2)) (k 2) ^^^ clmulK (f (w 3)) (k 3) ^^^ clmulK (f (w 4)) (k 4)"
+    " ^^^ clmulK (f (w 5)) (k 5) ^^^ clmulK (f (w 6)) (k 6) ^^^ clmulK (f (w 7)) (k 7)",
+    "dotBase": "def dotBase (f : E → K) (w : Nat → Fin 8 → E) (k : Nat → Fin 8 → K) : Nat → BitVec 128 | 0 => 0"
+    " | n + 1 => dotBase f w k n ^^^ blockDot f (w n) (k n)",
 }
 ARM_HELPERS = {
     "vreg": "def vreg (s : MachineData) (r : VReg) : BitVec 128 := s.vregs.get r",
@@ -529,12 +583,24 @@ def lean_contracts(code: str, statement: str, arm: bool = False) -> tuple[Contra
     contracts_in: dict[str, tuple[set[Reg], set[Reg], set[Reg], bool, set[str]]] = {}
     contract_re = (
         r"^def (\w+) \(code : Program\)( \(gprs : List " + a["gprs"] + r"\))? \(writes : List " + a["regs"]
-        + r"\) : Prop :=(.*?)Runs code(.*?)(?=\n\S|\Z)"
+        + r"\) : Prop :=(.*?)Runs(?:Here)? code(.*?)(?=\n\S|\Z)"
     )
     for name, has_gprs, body, post in re.findall(contract_re, statement, re.S | re.M):
+        whole = re.search(r"^(def " + name + r" .*?)(?=\n\S|\Z)", statement, re.S | re.M)
+        pinned = name in PINNED and whole is not None and " ".join(whole.group(1).split()) == PINNED[name]
+        if name in PINNED and not pinned:
+            hits.append(f"`{name}` is not exactly `{PINNED[name]}`")
+        if pinned or name in PINNED:
+            if name in contracts_in:
+                hits.append(f"`{name}` is defined twice")
+            outs = {(WIDTH[w], int(r)) for w, r in re.findall(a["result"], post)}
+            contracts_in[name] = (set(), set(), outs, True, set())
+            continue
+        if "RunsHere" in body + post or re.search(r"\bRunsHere code\b", whole.group(1) if whole else ""):
+            hits.append(f"`{name}` runs with `RunsHere` but is not pinned")
         head, _, hyps = body.partition(",")
         lead = re.fullmatch(
-            r"\s*∀ \[Host\] (\(\w+( \w+)* : ((Fin 8 → )?[EK]|BitVec (128|512))\) )*\(s : MachineData\)", head
+            r"\s*∀ \[Host\] (\(\w+( \w+)* : ((Fin [48] → )?[EK]|(Fin 4 → )?BitVec (128|512))\) )*\(s : MachineData\)", head
         )
         fun = re.fullmatch(r"\s*s fun s' ↦(.*)", post, re.S)
         if not lead or not fun or re.search(CONTRACT_WORDS, hyps + (fun.group(1) if fun else post)):
@@ -633,6 +699,9 @@ def other_sources(repo: str) -> list[str]:
         words = r"\b(?:macro_rules|asm|global_asm|naked_asm|include)!|#\[path\b|\bmacro_use\b|\bextern crate\b|/\*"
         for word in sorted(set(re.findall(words, text))):
             hits.append(f"{rel}: `{word}`, which the `asm!` files would see or which hides code")
+    manifest = "crates/field/Cargo.toml"
+    if re.search(r"^\s*core\s*[=.]|package\s*=\s*\"core\"", read(repo, manifest), re.M):
+        hits.append(f"{manifest}: a dependency named `core`, which `::core` paths would reach")
     return hits
 
 
@@ -642,13 +711,21 @@ def bindings(
     """Each `asm!` of `blocks`, by file, against the contracts of `statement`: `constant` the value bound to a spill
     table or the modulus, `prefix` the register names."""
     hits, used = [], set()
-    for rel, (fn, frags, reads, writes, spills, results, gprs, tables) in blocks:
+    for rel, (fn, frags, reads, writes, spills, results, gprs, tables, memory, head) in blocks:
         for frag in sorted(frags):
             used.add(frag)
             if frag not in contracts:
                 hits.append(f"{rel}: `{fn}` inlines {shown(frag)}, which `Theorems` gives no contract")
                 continue
             contract, ins, spill_ins, outs, posts, gpr_outs, table_ins = contracts[frag]
+            spec = MEMORY.get(frag[0]) if len(frag) == 1 else None
+            if (memory or contract in PINNED or spec) and (
+                spec is None or contract != spec[2] or memory != spec[1] or not re.fullmatch(spec[0], head)
+            ):
+                hits.append(
+                    f"{rel}: `{fn}` reads slices for {shown(frag)} other than as its pinned head, arguments and "
+                    f"contract, or with no such pin"
+                )
             checks = (("written", writes, outs), ("read", reads, ins), (f"bound to {constant}", spills, spill_ins),
                       ("result", results, posts), ("written general registers", gprs, gpr_outs),
                       (f"bound to {TABLE}", tables, table_ins))

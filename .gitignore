@@ -1,5 +1,6 @@
 .build
 target
+proptest-regressions
 __pycache__/
 .vscode
 # Never committed: papers and previews kept beside the repo, LaTeX scratch.

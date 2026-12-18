@@ -321,7 +321,8 @@ pub mod software {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use crate::field::arb::{f64, word};
+    use proptest::prelude::*;
 
     /// Independent Python reference vectors: (a, b, a * b).
     const VECTORS: [(u64, u64, u64); 3] = [
@@ -329,9 +330,6 @@ mod tests {
         (0xa7715ae18f12a3b5, 0x05743059f43fa4f5, 0xeb64cd9cd9cda6df),
         (0xbd3efb4705e79ddd, 0x3aff618604de4ae0, 0xc3d7a95fa9cb59bb),
     ];
-
-    /// Operands that exercise the reduction's spill: the top bits set, all bits set, and the identities.
-    const CORNERS: [u64; 6] = [0, 1, u64::MAX, 1 << 63, 0xF000_0000_0000_0000, R64];
 
     /// Reference product: schoolbook multiply, then bit-by-bit long division by the modulus.
     fn reference_mul(a: u64, b: u64) -> u64 {
@@ -356,80 +354,8 @@ mod tests {
     }
 
     #[test]
-    fn mul_and_square_match_the_reference() {
-        let mut rng = StdRng::seed_from_u64(1);
-        // Random operands, then every pair of corners.
-        let random = (0..10_000).map(|_| rng.random());
-        let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
-        for (a, b) in random.chain(corners) {
-            let want = reference_mul(a, b);
-            // The dispatched product and the portable composition agree with the reference.
-            assert_eq!((F64(a) * F64(b)).0, want);
-            assert_eq!(reduce(software::clmul(a, b)), want);
-            // The widening product is the carry-less product on every backend.
-            assert_eq!(mul_wide(a, b), software::clmul(a, b));
-            assert_eq!(F64(a).square(), F64(reference_mul(a, a)));
-        }
-    }
-
-    /// The NEON pair reduction agrees with the software reference.
-    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-    #[test]
-    fn neon_pair_reduction_matches_software() {
-        use core::arch::aarch64::vgetq_lane_u64;
-
-        let mut rng = StdRng::seed_from_u64(5);
-        // Random pairs, then every pair of corners.
-        let random = (0..10_000).map(|_| rng.random());
-        let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
-        for (a, b) in random.chain(corners) {
-            // SAFETY: aes target feature is enabled at compile time.
-            unsafe {
-                // The pair reduction takes two wide products and returns both reduced, in lane order:
-                //
-                //     [a * b, b * b]  ->  lane 0 = a * b,  lane 1 = b * b
-                let (p0, p1) = (aarch64::pmull(a, b), aarch64::pmull(b, b));
-                let pair = aarch64::reduce_pair_pmull4(p0, p1);
-                assert_eq!(vgetq_lane_u64::<0>(pair), reference_mul(a, b));
-                assert_eq!(vgetq_lane_u64::<1>(pair), reference_mul(b, b));
-            }
-        }
-    }
-
-    #[test]
-    fn inverses() {
-        let mut rng = StdRng::seed_from_u64(2);
-        // Random elements, then the nonzero corners.
-        let elements = (0..200).map(|_| rng.random()).chain(CORNERS.into_iter().skip(1));
-        for a in elements.map(F64) {
-            assert_eq!(a * a.inv(), F64::ONE);
-        }
-        // Zero has no inverse and maps to zero by convention.
-        assert_eq!(F64::ZERO.inv(), F64::ZERO);
-    }
-
-    #[test]
-    fn pow_matches_repeated_products() {
-        let mut rng = StdRng::seed_from_u64(3);
-        let a: F64 = rng.random();
-        // Small exponents against a running product: 0 gives one, 1 gives `a`.
-        let mut want = F64::ONE;
-        for e in 0..70u128 {
-            assert_eq!(a.pow(e), want, "a^{e}");
-            want *= a;
-        }
-        // Exponents past 64 bits: `a^(2^64) = a` in GF(2^64), and the order `2^64 - 1` wraps.
-        let order: u128 = (1 << 64) - 1;
-        assert_eq!(a.pow(1 << 64), a);
-        assert_eq!(a.pow(order + 5), a.pow(5));
-        assert_eq!(a.pow(u128::MAX), a.pow(u128::MAX % order));
-        // Zero to a positive power stays zero.
-        assert_eq!(F64::ZERO.pow(order), F64::ZERO);
-    }
-
-    /// x is primitive: x^((2^64−1)/q) ≠ 1 for every prime q | 2^64 − 1.
-    #[test]
     fn x_is_primitive() {
+        // x^((2^64 - 1) / q) != 1 for every prime q dividing 2^64 - 1.
         let n: u128 = (1 << 64) - 1;
         for q in [3u128, 5, 17, 257, 641, 65537, 6700417] {
             assert_ne!(F64::G.pow(n / q), F64::ONE, "x^((2^64-1)/{q}) == 1");
@@ -438,15 +364,73 @@ mod tests {
         assert_eq!(F64::G.pow(n), F64::ONE);
     }
 
-    /// The shift by `g` is the product by `g`, and the shift back undoes it, on both sides of the fold.
-    #[test]
-    fn mul_by_g_is_the_product_and_div_by_g_inverts_it() {
-        let mut rng = StdRng::seed_from_u64(4);
-        let corners = [0, 1, u64::MAX, 1 << 63, (1 << 63) | 1, R64].map(F64);
-        for a in (0..200).map(|_| rng.random()).chain(corners) {
-            assert_eq!(a.mul_by_g(), a * F64::G, "{a:?}");
-            assert_eq!(a.mul_by_g().div_by_g(), a, "{a:?}");
-            assert_eq!(a.div_by_g().mul_by_g(), a, "{a:?}");
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(8192))]
+
+        #[test]
+        fn product_square_and_wide_product_match_long_division(a in word(), b in word()) {
+            let want = reference_mul(a, b);
+            // The dispatched product and the portable composition agree with the reference.
+            prop_assert_eq!((F64(a) * F64(b)).0, want);
+            prop_assert_eq!(reduce(software::clmul(a, b)), want);
+            // The widening product is the carry-less product on every backend.
+            prop_assert_eq!(mul_wide(a, b), software::clmul(a, b));
+            prop_assert_eq!(F64(a).square(), F64(reference_mul(a, a)));
+        }
+
+        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+        #[test]
+        fn neon_pair_reduction_matches_long_division(a in word(), b in word()) {
+            use core::arch::aarch64::vgetq_lane_u64;
+
+            // The pair reduction takes two wide products and returns both reduced, in lane order:
+            //
+            //     [a * b, b * b]  ->  lane 0 = a * b,  lane 1 = b * b
+            // SAFETY: aes target feature is enabled at compile time.
+            let lanes = unsafe {
+                let pair = aarch64::reduce_pair_pmull4(aarch64::pmull(a, b), aarch64::pmull(b, b));
+                [vgetq_lane_u64::<0>(pair), vgetq_lane_u64::<1>(pair)]
+            };
+            prop_assert_eq!(lanes, [reference_mul(a, b), reference_mul(b, b)]);
+        }
+
+        #[test]
+        fn inverse_is_the_multiplicative_inverse(a in f64()) {
+            // A nonzero element times its inverse is one; zero maps to zero by convention.
+            let want = if a.is_zero() { F64::ZERO } else { F64::ONE };
+            prop_assert_eq!(a * a.inv(), want);
+            prop_assert_eq!(a.inv().inv(), a);
+        }
+
+        #[test]
+        fn mul_by_g_is_the_product_and_div_by_g_inverts_it(a in f64()) {
+            // The shift by g is the product by g, and the shift back undoes it, on both sides of the fold.
+            prop_assert_eq!(a.mul_by_g(), a * F64::G);
+            prop_assert_eq!(a.mul_by_g().div_by_g(), a);
+            prop_assert_eq!(a.div_by_g().mul_by_g(), a);
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+
+        #[test]
+        fn pow_matches_repeated_products(a in f64(), e in any::<u128>()) {
+            // Small exponents against a running product: 0 gives one, 1 gives a.
+            let mut want = F64::ONE;
+            for small in 0..70u128 {
+                prop_assert_eq!(a.pow(small), want, "a^{}", small);
+                want *= a;
+            }
+            // Exponents past 64 bits: a^(2^64) = a in GF(2^64), and the order 2^64 - 1 wraps for a nonzero a.
+            let order: u128 = (1 << 64) - 1;
+            prop_assert_eq!(a.pow(1 << 64), a);
+            if !a.is_zero() {
+                prop_assert_eq!(a.pow(e), a.pow(e % order));
+            }
+            // Exponents add: a^(e + 5) = a^e * a^5.
+            let e = e >> 1;
+            prop_assert_eq!(a.pow(e + 5), a.pow(e) * a.pow(5));
         }
     }
 }

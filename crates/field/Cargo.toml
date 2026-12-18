@@ -9,3 +9,6 @@ description = "The fields K and E of leanVM: on x86-64 with AVX and PCLMULQDQ an
 workspace = true
 
 [dependencies]
+
+[dev-dependencies]
+proptest.workspace = true

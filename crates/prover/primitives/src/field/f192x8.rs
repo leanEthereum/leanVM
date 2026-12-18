@@ -845,64 +845,93 @@ mod avx512 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use crate::field::arb::{f64x8, f192, f192_uniform, f192x8};
+    use proptest::array::uniform8;
+    use proptest::prelude::*;
 
-    #[test]
-    fn kernels_match_the_scalar_forms() {
-        let mut rng = StdRng::seed_from_u64(0xF192_0008);
-        for _ in 0..200 {
-            let x0: [F192; 8] = rng.random();
-            let x1: [F192; 8] = rng.random();
-            let y0: [F192; 8] = rng.random();
-            let y1: [F192; 8] = rng.random();
-            let k0: [F64; 8] = rng.random();
-            let k1: [F64; 8] = rng.random();
-            let r = rng.random();
+    /// The reduced dot product of eight lanes.
+    fn dot(x: &[F192; 8], y: &[F192; 8]) -> F192 {
+        (0..8).map(|j| x[j] * y[j]).sum()
+    }
 
-            assert_eq!(
-                fold_pairs8_ext(&x0, &x1, r),
-                core::array::from_fn(|j| crate::multilinear::interp(x0[j], x1[j], r))
-            );
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2048))]
 
-            let dot = |x: &[F192; 8], y: &[F192; 8]| (0..8).map(|j| x[j] * y[j]).sum();
+        #[test]
+        fn folds_and_message_sums_match_scalar(
+            x0 in f192x8(),
+            x1 in f192x8(),
+            y0 in f192x8(),
+            y1 in f192x8(),
+            r in f192(),
+        ) {
+            // The fold x0 + r * (x0 + x1), lane by lane.
+            prop_assert_eq!(fold_pairs8_ext(&x0, &x1, r), std::array::from_fn(|j| x0[j] + r * (x0[j] + x1[j])));
+            // The two sums of a sumcheck message: at 0, and of the sums of both halves.
             let (u0, u2) = msg_terms8_ext(&x0, &x1, &y0, &y1);
-            assert_eq!(u0.reduce(), dot(&x0, &y0));
-            let xs: [F192; 8] = core::array::from_fn(|j| x0[j] + x1[j]);
-            let ys: [F192; 8] = core::array::from_fn(|j| y0[j] + y1[j]);
-            assert_eq!(u2.reduce(), dot(&xs, &ys));
-            assert_eq!(msg_lone8_ext(&x0, &y0).reduce(), dot(&x0, &y0));
-
-            let mut per: Prod8 = mul_base_splat8(r, &k0);
-            per ^= mul_base_splat8(x0[0], &k1);
-            assert_eq!(
-                per.reduce_lanes().to_array(),
-                core::array::from_fn(|j| r.mul_base(k0[j]) + x0[0].mul_base(k1[j]))
-            );
+            let xs: [F192; 8] = std::array::from_fn(|j| x0[j] + x1[j]);
+            let ys: [F192; 8] = std::array::from_fn(|j| y0[j] + y1[j]);
+            prop_assert_eq!(u0.reduce(), dot(&x0, &y0));
+            prop_assert_eq!(u2.reduce(), dot(&xs, &ys));
+            prop_assert_eq!(msg_lone8_ext(&x0, &y0).reduce(), dot(&x0, &y0));
+            // Accumulation across calls sums before the one reduction, from an embedded unreduced product.
+            let mut acc = Acc8::from(r.mul_unreduced(y1[0]));
+            acc ^= msg_lone8_ext(&x0, &y0);
+            acc ^= msg_lone8_ext(&x1, &y1);
+            prop_assert_eq!(acc.reduce(), r * y1[0] + dot(&x0, &y0) + dot(&x1, &y1));
+            let mut zero = Acc8::ZERO;
+            zero ^= msg_lone8_ext(&x1, &y0);
+            prop_assert_eq!(zero.reduce(), dot(&x1, &y0));
+            // The lane-wise sum in place.
             let mut sum = x0;
             xor_into8(&mut sum, &x1);
-            assert_eq!(sum, core::array::from_fn(|j| x0[j] + x1[j]));
+            prop_assert_eq!(sum, xs);
+        }
 
-            let (xa, xb, xc) = (
-                F192x8::from_array(&x0),
-                F192x8::from_array(&x1),
-                F192x8::from_array(&y0),
-            );
-            assert_eq!(xa.to_array(), x0);
-            assert_eq!(F192x8::splat(r).to_array(), [r; 8]);
-            assert_eq!((xa + xb).to_array(), core::array::from_fn(|j| x0[j] + x1[j]));
-            assert_eq!((xa * xb).to_array(), core::array::from_fn(|j| x0[j] * x1[j]));
+        #[test]
+        fn lane_products_match_scalar(
+            x0 in f192x8(),
+            x1 in f192x8(),
+            y0 in f192x8(),
+            r in f192(),
+            k0 in f64x8(),
+            k1 in f64x8(),
+        ) {
+            let (xa, xb, xc) = (F192x8::from_array(&x0), F192x8::from_array(&x1), F192x8::from_array(&y0));
+            // Lane-wise sum, product and broadcast.
+            prop_assert_eq!(F192x8::splat(r).to_array(), [r; 8]);
+            prop_assert_eq!((xa + xb).to_array(), std::array::from_fn(|j| x0[j] + x1[j]));
+            prop_assert_eq!((xa * xb).to_array(), std::array::from_fn(|j| x0[j] * x1[j]));
+            // Unreduced products XOR lane by lane, then reduce per lane or across the lanes.
             let sum = (xa.mul_unreduced(xb) ^ xc.mul_unreduced(xa)).reduce_lanes();
-            assert_eq!(sum.to_array(), core::array::from_fn(|j| x0[j] * x1[j] + y0[j] * x0[j]));
-            assert_eq!(xa.mul_unreduced(xb).reduce(), dot(&x0, &x1));
+            prop_assert_eq!(sum.to_array(), std::array::from_fn(|j| x0[j] * x1[j] + y0[j] * x0[j]));
+            prop_assert_eq!(xa.mul_unreduced(xb).reduce(), dot(&x0, &x1));
+            // K lanes: the sum and the embedding.
+            let (ka, kb) = (F64x8::from_array(&k0), F64x8::from_array(&k1));
+            prop_assert_eq!(F192x8::from(ka + kb).to_array(), std::array::from_fn(|j| F192::from(k0[j] + k1[j])));
+            prop_assert_eq!(F192x8::from(ka).to_array(), k0.map(F192::from));
+            // Mixed products by lanes and by a broadcast, summed before the per-lane reduction.
+            prop_assert_eq!(
+                xa.mul_base_unreduced(ka).reduce_lanes().to_array(),
+                std::array::from_fn(|j| x0[j].mul_base(k0[j]))
+            );
+            let mut per = Prod8::ZERO;
+            per ^= mul_base_splat8(r, &k0);
+            per ^= mul_base_splat8(x0[0], &k1);
+            let want: [F192; 8] = std::array::from_fn(|j| r.mul_base(k0[j]) + x0[0].mul_base(k1[j]));
+            prop_assert_eq!(per.reduce_lanes().to_array(), want);
+            prop_assert_eq!(per.reduce(), want.into_iter().sum::<F192>());
+        }
+
+        #[test]
+        fn lane_selections_place_every_lane(a in uniform8(f192_uniform()), b in uniform8(f192_uniform())) {
+            let (xa, xb) = (F192x8::from_array(&a), F192x8::from_array(&b));
+            prop_assert_eq!(xa.to_array(), a);
+            // Even lanes of a then of b, and the odd ones.
             let (even, odd) = F192x8::even_odd(xa, xb);
-            assert_eq!(
-                even.to_array(),
-                core::array::from_fn(|j| if j < 4 { x0[2 * j] } else { x1[2 * (j - 4)] })
-            );
-            assert_eq!(
-                odd.to_array(),
-                core::array::from_fn(|j| if j < 4 { x0[2 * j + 1] } else { x1[2 * (j - 4) + 1] })
-            );
+            let pick = |parity: usize| std::array::from_fn(|j| if j < 4 { a[2 * j + parity] } else { b[2 * (j - 4) + parity] });
+            prop_assert_eq!(even.to_array(), pick(0));
+            prop_assert_eq!(odd.to_array(), pick(1));
             #[cfg(all(
                 target_arch = "x86_64",
                 target_feature = "vpclmulqdq",
@@ -910,38 +939,35 @@ mod tests {
                 not(target_feature = "avx512f")
             ))]
             {
+                // The interleaved store undoes the split: a then b.
                 let mut stored = [core::mem::MaybeUninit::uninit(); 16];
                 F192x8::store_interleaved(even, odd, &mut stored);
                 // SAFETY: `store_interleaved` writes all sixteen.
                 let stored = unsafe { stored.assume_init_ref() };
-                assert_eq!(
-                    stored,
-                    core::array::from_fn::<_, 16, _>(|i| if i < 8 { x0[i] } else { x1[i - 8] })
-                );
+                prop_assert_eq!(stored, &std::array::from_fn::<_, 16, _>(|i| if i < 8 { a[i] } else { b[i - 8] }));
+                // The two four-lane halves.
                 let [lo, hi] = xa.halves();
-                assert_eq!([lo.to_array(), hi.to_array()].concat(), x0);
-                let runs: [F192; 64] = rng.random();
-                for (j, run) in F192x8::load_runs(&runs).iter().enumerate() {
-                    assert_eq!(run.to_array(), core::array::from_fn(|p| runs[8 * p + j]));
-                }
+                prop_assert_eq!([lo.to_array(), hi.to_array()].concat(), a.to_vec());
             }
+        }
+    }
 
-            let (ka, kb) = (F64x8::from_array(&k0), F64x8::from_array(&k1));
-            assert_eq!(
-                F192x8::from(ka + kb).to_array(),
-                core::array::from_fn(|j| F192::from(k0[j] + k1[j]))
-            );
-            assert_eq!(F192x8::from(ka).to_array(), k0.map(F192::from));
-            assert_eq!(
-                xa.mul_base_unreduced(ka).reduce_lanes().to_array(),
-                core::array::from_fn(|j| x0[j].mul_base(k0[j]))
-            );
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "vpclmulqdq",
+        target_feature = "avx2",
+        not(target_feature = "avx512f")
+    ))]
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
 
-            // Accumulation across calls sums before the one reduction.
-            let mut acc = Acc8::from(x0[0].mul_unreduced(y1[0]));
-            acc ^= msg_lone8_ext(&x0, &y0);
-            acc ^= msg_lone8_ext(&x1, &y1);
-            assert_eq!(acc.reduce(), x0[0] * y1[0] + dot(&x0, &y0) + dot(&x1, &y1));
+        #[test]
+        fn run_loads_transpose(src in proptest::collection::vec(f192_uniform(), 64)) {
+            // Eight runs of eight: register j, lane p holds element 8p + j.
+            let runs: &[F192; 64] = src.as_slice().try_into().unwrap();
+            for (j, run) in F192x8::load_runs(runs).iter().enumerate() {
+                prop_assert_eq!(run.to_array(), std::array::from_fn(|p| runs[8 * p + j]));
+            }
         }
     }
 }

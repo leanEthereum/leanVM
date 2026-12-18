@@ -2,7 +2,7 @@
 //!
 //! On x86-64 with AVX and PCLMULQDQ, each product, reduction and inverse is an assembly fragment of `asm/x86_64`.
 //!
-//! With AVX-512F, AVX-512BW and VPCLMULQDQ, so are eight products at once (`x8`).
+//! With AVX-512F, AVX-512BW and VPCLMULQDQ, so are eight products at once and the mixed inner product (`x8`).
 //!
 //! `formal/Proofs/field_asm` proves each fragment computes what `formal/Spec/Field.lean` defines.
 //!

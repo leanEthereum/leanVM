@@ -20,4 +20,5 @@ rand = { workspace = true, optional = true }
 test-util = ["dep:rand"]
 
 [dev-dependencies]
+proptest.workspace = true
 primitives = { path = ".", features = ["test-util"] }

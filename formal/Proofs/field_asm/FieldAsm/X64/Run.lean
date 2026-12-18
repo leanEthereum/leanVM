@@ -31,6 +31,27 @@ theorem wp_nil [Host] {Q : MachineData → Prop} {E : Int64 → MachineData → 
     (h : Q s) : Program.wp [] Q E s :=
   fun _ _ => Eventually.done _ (Or.inl ⟨by simp, h⟩)
 
+/-- One directive whose next state depends on a value it leaves undefined, as `test` leaves `af`. -/
+theorem wp_undef [Host] {d : Directive} {p : Program} {Q : MachineData → Prop}
+    {E : Int64 → MachineData → Prop} {s : MachineData} {α : Type} (s' : α → MachineData)
+    (h : ∀ r next jmp post, (∀ a, (next (s' a)).All post) → (d.interp s r next jmp).All post)
+    (hp : ∀ a, Program.wp p Q E (s' a)) : Program.wp (d :: p) Q E s := by
+  refine Program.wp_cons fun k hk => Host.eventually_of_interp (p := []) hk (h _ _ _ _ fun a => ?_)
+  exact Or.inl ⟨rfl, hp a⟩
+
+/-- A conditional jump: taken, it leaves the fragment at its label's address; otherwise the rest runs. -/
+theorem wp_jcc [Host] {cc : CondCode} {l : Label} {p : Program} {Q : MachineData → Prop}
+    {E : Int64 → MachineData → Prop} {s : MachineData}
+    (h : if cc.interp s.status then E (label l) s else Program.wp p Q E s) :
+    Program.wp (.instr (.regular .W64 .W64 (.jcc cc l)) :: p) Q E s := by
+  refine Program.wp_cons fun k hk => Host.eventually_of_interp (p := []) hk ?_
+  simp only [Directive.interp, Instr.interp, Operation.interp, Effects.All]
+  split
+  · simp only [‹cc.interp s.status = true›] at h
+    exact Or.inr h
+  · simp only [‹¬cc.interp s.status = true›] at h
+    exact Or.inl ⟨rfl, h⟩
+
 /-- Writing a full register leaves the others. -/
 private theorem _root_.RegZmms.get512_set512 (z : RegZmms) (r r' : RegMm) (v : BitVec 512) :
     (z.set512 r v).get512 r' = if r = r' then v else z.get512 r' := by
@@ -68,6 +89,14 @@ private theorem get512_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVe
     (s.setAvxReg (.zmm r) v).zmms.get512 r' = s.zmms.get512 r' := by
   simp [MachineData.setAvxReg, RegZmms.set, RegZmms.get512_set512, h]
 
+/-- A write of a vector register leaves the general registers. -/
+theorem regs_setAvxReg (s : MachineData) {w : AvxWidth} (r : AvxReg w) (v : w.type) :
+    (s.setAvxReg r v).regs = s.regs := rfl
+
+/-- A write of a vector register leaves the memory. -/
+theorem dmem_setAvxReg (s : MachineData) {w : AvxWidth} (r : AvxReg w) (v : w.type) :
+    (s.setAvxReg r v).dmem = s.dmem := rfl
+
 /-- A VEX write of an xmm register leaves the other full registers. -/
 theorem get512_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) (h : r ≠ r') :
     (s.setAvxReg (.xmm r) v).zmms.get512 r' = s.zmms.get512 r' := by
@@ -94,6 +123,12 @@ theorem setZmm {writes : List RegMm} {s s' : MachineData} {r : RegMm} {v : BitVe
   obtain ⟨h1, h2, h3, h4, h5⟩ := h
   refine ⟨h1, h2, h3, h4, fun r' hr' => ?_⟩
   rw [FieldAsm.X64.get512_setAvxReg_zmm _ _ _ _ (by rintro rfl; exact hr' hr), h5 r' hr']
+
+/-- Two runs in turn keep the frame of a list that holds both lists. -/
+theorem trans {w w' ws : List RegMm} {s s' s'' : MachineData} (h : Keeps w s s') (h' : Keeps w' s' s'')
+    (hw : w ⊆ ws) (hw' : w' ⊆ ws) : Keeps ws s s'' :=
+  ⟨by rw [h'.1, h.1], by rw [h'.2.1, h.2.1], by rw [h'.2.2.1, h.2.2.1], by rw [h'.2.2.2.1, h.2.2.2.1],
+    fun r hr => by rw [h'.2.2.2.2 r fun h => hr (hw' h), h.2.2.2.2 r fun h => hr (hw h)]⟩
 
 end FieldAsm.Statement.X64.Keeps
 

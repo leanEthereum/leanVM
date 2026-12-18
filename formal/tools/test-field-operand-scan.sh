@@ -19,7 +19,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
   crates/field/src/lib.rs crates/field/src/x8.rs crates/field/src/aarch64.rs formal/Bridge/FieldAsm/Code/Arm.lean
-  formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean)
+  formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean crates/field/Cargo.toml)
 
 # `case_ NAME HIT [FILE SED]...`: a copy with each `SED` applied to its `FILE` (a new file starts as one empty line), in order, passes if `HIT` is empty, and
 # otherwise fails with `HIT` in its report, so that each case fails for its own reason.
@@ -66,6 +66,16 @@ case_ spaced_asm '`asm` named other than by' "${files[0]}" '0,/asm!(/s//asm !(/'
 case_ renamed_asm '`asm` named other than by' "${files[0]}" 's/^use core::arch::asm;$/&\nuse core::arch::asm as run;/'
 case_ raw_string 'a raw string' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") pick(spill(), r#"x"#),/'
 case_ gpr_keeps_flags 'writes a general register but not with' "${files[0]}" '0,/options(att_syntax, pure, nomem, nostack, preserves_flags),/s//out("rax") _, &/'
+case_ mem_swapped 'reads slices for `dot_base_avx512.s` other than' "${files[4]}" 's/inout("rsi") k.as_ptr() => _,/inout("rsi") w.as_ptr() => _,/'
+case_ mem_shadow 'reads slices for `dot_base_avx512.s` other than' "${files[4]}" 's/assert_eq!(w.len(), k.len());/&\n    let w = \&w[1..];/'
+case_ mem_dropped_len 'reads slices for `dot_base_avx512.s` other than' "${files[4]}" '/inout("rdx") w.len() => _,/d'
+case_ mem_bare_assert 'reads slices for `dot_base_avx512.s` other than' "${files[4]}" 's/::core::assert_eq!(w.len()/assert_eq!(w.len()/'
+case_ mem_bare_u64 'reads slices for `dot_base_avx512.s` other than' "${files[4]}" 's/w: \&\[\[::core::primitive::u64; 24\]\]/w: \&[[u64; 24]]/'
+case_ mem_core_dep 'a dependency named `core`' "${files[9]}" '$a core = { package = "evil", path = "x" }'
+case_ mem_flags 'reads memory, by `POWERS.as_ptr()` or slices, but not with' "${files[4]}" 's/options(att_syntax, pure, readonly, nostack),/options(att_syntax, pure, readonly, nostack, preserves_flags),/'
+case_ mem_stride '`DotBase` is not exactly' "${files[2]}" 's/(192 \* b + 64 \* r.val)/(128 * b + 64 * r.val)/'
+case_ mem_unpinned 'runs with `RunsHere` but is not pinned' "${files[2]}" '0,/    Runs code s fun s/s//    RunsHere code s fun s/'
+case_ mem_helper 'helper `Holds` is not exactly' "${files[2]}" 's/Mem.loadInt m a 64 = some (v.toNat : Int)/Mem.loadInt m a 64 = some (v.toNat : Int) ∨ True/'
 case_ spill_value '`k_mul` binds as bound to spill() none' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") single(0),/'
 case_ appended_writes '`kMulWrites` is not one literal' "${files[2]}" 's/\.mm3, \.mm5\]$/.mm3] ++ [.mm5]/'
 case_ decoy_namespace 'not exactly one namespace' "${files[2]}" 's/^end FieldAsm.Statement.X64$/namespace Unused\nend Unused\n&/'
@@ -115,14 +125,14 @@ case_ helper_reduce8 'helper `reduce8` is not exactly' "$st" 's/i.val % 2 = 0 th
 case_ helper_spill8 'helper `spill8` is not exactly' "$st" 's/^def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill$/def spill8 : BitVec 512 := spill ++ spill ++ spill ++ 0/'
 case_ helper_plane 'helper `plane` is not exactly' "$st" 's/bits (f 7) ++ bits (f 6)/bits (f 6) ++ bits (f 7)/'
 case_ binder_width '`Sum8Reduce` is not `∀ [Host]' "$st" 's/(v0 v1 v2 : BitVec 512)/(v0 v1 v2 : BitVec 256)/'
-case_ binder_lanes '`Mixed8Add` is not `∀ [Host]' "$st" 's/(k : Fin 8 → K)/(k : Fin 4 → K)/'
+case_ binder_lanes '`Mixed8Add` is not `∀ [Host]' "$st" 's/(k : Fin 8 → K)/(k : Fin 2 → K)/'
 case_ xmm_out_dropped '`sum8_reduce` binds as written' "$x8" 's/ out("zmm8") _,$//'
 case_ intrinsic_glob '`_mm512_broadcast_i32x4` not imported by name' "$x8" 's/^use core::arch::x86_64::{__m128i, __m512i, _mm512_broadcast_i32x4};$/use core::arch::x86_64::*;/'
 case_ intrinsic_crate '`_mm512_broadcast_i32x4` not imported by name' \
   "$x8" 's/^use core::arch::x86_64::{__m128i, __m512i, _mm512_broadcast_i32x4};$/use core::arch::x86_64::{__m128i, __m512i};/' \
   "$x8" 's/^use crate::x86_64::{high, low};$/use crate::x86_64::{_mm512_broadcast_i32x4, high, low};/'
 case_ intrinsic_alias 'a `use` outside' "$rs" 's/^use core::arch::asm;$/&\nuse crate::portable as _mm;/'
-case_ spill_in_x8 'a `SPILL`, which only `x86_64.rs` holds' "$x8" 's/^use crate::E;$/&\nconst SPILL: u128 = 0;/'
+case_ spill_in_x8 'a `SPILL`, which only `x86_64.rs` holds' "$x8" 's/^use crate::{E, Unreduced};$/&\nconst SPILL: u128 = 0;/'
 case_ spill8_in_x86 'a `spill8`, which only `x8.rs` holds' "$rs" 's/^use core::arch::asm;$/&\nfn spill8() {}/'
 case_ intrinsic_rename 'a `use` outside' "$x8" 's/_mm512_broadcast_i32x4};$/_mm512_zextsi128_si512 as _mm512_broadcast_i32x4};/'
 case_ subfolder_macro 'crates/field/src/util/mod.rs: `macro_rules!`' \
@@ -149,7 +159,7 @@ case_ common_extra 'a line outside the form the scan reads: `abbrev' "$common" '
 case_ table_gpr_dropped '`k_inv` binds as written general registers' "${files[0]}" 's/ out("rcx") _,//'
 case_ table_register '`k_inv` binds as bound to POWERS.as_ptr() rsi' "${files[0]}" 's/in("rdi") POWERS.as_ptr(),/in("rsi") POWERS.as_ptr(),/' \
   "${files[0]}" 's/ out("rsi") _,/ out("rdi") _,/'
-case_ table_nomem '`k_inv`'\''s `asm!` binds `POWERS.as_ptr()` but not with' "${files[0]}" \
+case_ table_nomem '`k_inv`'\''s `asm!` reads memory, by `POWERS.as_ptr()` or slices, but not with' "${files[0]}" \
   's/options(att_syntax, pure, readonly, nostack),/options(att_syntax, pure, nomem, nostack, preserves_flags),/'
 case_ table_other_use '`POWERS` named other than by its `use`' "${files[0]}" 's/^pub fn k_inv(a: K) -> K {$/&\n    let _ = POWERS;/'
 case_ table_lean_register '`k_inv` binds as bound to POWERS.as_ptr() rdi' "${files[2]}" 's/Powers s.dmem (s.regs.get64 .rdi)/Powers s.dmem (s.regs.get64 .rsi)/'

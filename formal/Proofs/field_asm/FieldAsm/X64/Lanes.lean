@@ -98,6 +98,12 @@ theorem clmulLanes_hl (ah al bh bl : BitVec 64) :
       q2 (high (BitVec.clmul ah bl)) (low (BitVec.clmul ah bl)) := by
   simp [clmulLanes_q2, q2_high_low]
 
+/-- `VPCLMULQDQ $0x10`: the first operand's low quadword times the second's high one. -/
+theorem clmulLanes_lh (ah al bh bl : BitVec 64) :
+    BitVec.clmulLanes (q2 ah al) (q2 bh bl) 16#8 =
+      q2 (high (BitVec.clmul al bh)) (low (BitVec.clmul al bh)) := by
+  simp [clmulLanes_q2, q2_high_low]
+
 /-- `VPUNPCKLQDQ`: the low quadwords, the first operand's below. -/
 theorem unpackQwords_lo (ah al bh bl : BitVec 64) :
     BitVec.unpackQwords (q2 ah al) (q2 bh bl) false = q2 bl al := by

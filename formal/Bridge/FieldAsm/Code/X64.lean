@@ -73,6 +73,18 @@ def mixed8AddAvx512 : Program := field_x64 "mixed8_add_avx512"
 /-- Eight lanes' unreduced sums, reduced, with AVX-512. -/
 def mixed8ReduceAvx512 : Program := field_x64 "mixed8_reduce_avx512"
 
+/-- Four `E` products before the reductions of `K`, one per 128-bit block, with AVX-512. -/
+def e4MulUnreducedAvx512 : Program := field_x64 "e4_mul_unreduced_avx512"
+
+/-- The reductions of four `E` values' coefficients, one value per 128-bit block, with AVX-512. -/
+def e4ReduceAvx512 : Program := field_x64 "e4_reduce_avx512"
+
+/-- Four `E` products, one per 128-bit block, with AVX-512. -/
+def e4MulAvx512 : Program := e4MulUnreducedAvx512 ++ e4ReduceAvx512
+
+/-- The sum of `E` weights by `K` scalars over blocks of eight, unreduced, a loop reading memory, with AVX-512. -/
+def dotBaseAvx512 : Program := field_x64 "dot_base_avx512"
+
 end
 
 end FieldAsm.Code.X64

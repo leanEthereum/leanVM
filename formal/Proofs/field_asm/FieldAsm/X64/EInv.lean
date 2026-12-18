@@ -40,10 +40,6 @@ theorem wp_runs [Host] {p q : Program} {P Q : MachineData â†’ Prop} {E : Int64 â
 theorem get_setReg (s : MachineData) (r : Reg64) (v : BitVec 64) (a : AvxReg .W128) :
     (s.setReg (.low r .W64) v).zmms.get a = s.zmms.get a := rfl
 
-/-- A write of a vector register leaves the general ones. -/
-theorem regs_setAvxReg (s : MachineData) (r : AvxReg .W128) (v : BitVec 128) : (s.setAvxReg r v).regs = s.regs :=
-  rfl
-
 /-- A quadword zero-extended to 128 bits. -/
 theorem zeroExtend_q2 (v : BitVec 64) : v.zeroExtend 128 = q2 0 v := by
   show v.setWidth 128 = _

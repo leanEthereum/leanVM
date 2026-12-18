@@ -229,8 +229,7 @@ pub fn mul2(a: [F192; 2], b: [F192; 2]) -> [F192; 2] {
 #[inline(always)]
 pub fn mul4(a: [F192; 4], b: [F192; 4]) -> [F192; 4] {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    // SAFETY: both features are enabled at compile time, and `f192x8` fails the build without avx512bw.
-    return unsafe { x86_64::mul_vec4(a, b) };
+    return x86_64::mul_vec4(a, b);
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
     {
         let lo = mul2([a[0], a[1]], [b[0], b[1]]);
@@ -243,8 +242,7 @@ pub fn mul4(a: [F192; 4], b: [F192; 4]) -> [F192; 4] {
 #[inline(always)]
 pub fn mul_unreduced4(a: [F192; 4], b: [F192; 4]) -> [F192Unreduced; 4] {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    // SAFETY: both features are enabled at compile time.
-    return unsafe { x86_64::mul_unreduced_vec4(a, b) };
+    return x86_64::mul_unreduced_vec4(a, b);
     #[cfg(all(
         target_arch = "x86_64",
         target_feature = "vpclmulqdq",
@@ -312,8 +310,9 @@ impl Weights8 {
 pub fn dot_base(w: &[Weights8], k: &[F64]) -> F192Unreduced {
     assert_eq!(k.len(), 8 * w.len());
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    // SAFETY: both features are enabled at compile time; the lengths match.
-    return unsafe { x86_64::dot_base(w, k) };
+    return F192Unreduced {
+        coeffs: ::field::x8::dot_base(crate::cast_slice(w), crate::cast_slice(k)),
+    };
     #[cfg(all(
         target_arch = "x86_64",
         target_feature = "vpclmulqdq",
@@ -405,7 +404,7 @@ pub mod x86_64 {
     use super::{F192, F192Unreduced};
     #[cfg(target_feature = "vpclmulqdq")]
     use crate::Plain;
-    #[cfg(target_feature = "vpclmulqdq")]
+    #[cfg(all(target_feature = "vpclmulqdq", not(target_feature = "avx512f")))]
     use crate::field::gf2_64::F64;
     use core::arch::x86_64::*;
 
@@ -595,60 +594,37 @@ pub mod x86_64 {
         })
     }
 
-    /// The y-folded Karatsuba products of four pairs, one pair per 128-bit lane.
+    /// One coefficient of four elements, in both qwords of each 128-bit block: the fragments read the low one.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx512f")]
-    fn karatsuba_vec4(a: [F192; 4], b: [F192; 4]) -> [__m512i; 3] {
-        // One coefficient of all four elements, in the low qword of each lane.
-        let pack = |c: [u64; 4]| _mm512_set_epi64(0, c[3] as i64, 0, c[2] as i64, 0, c[1] as i64, 0, c[0] as i64);
-        let (a0, a1, a2) = (pack(a.map(|e| e.c0)), pack(a.map(|e| e.c1)), pack(a.map(|e| e.c2)));
-        let (b0, b1, b2) = (pack(b.map(|e| e.c0)), pack(b.map(|e| e.c1)), pack(b.map(|e| e.c2)));
-        // One instruction per base product covers all four lanes.
-        let mul = |x, y| _mm512_clmulepi64_epi128::<0x00>(x, y);
-        let xor = |x, y| _mm512_xor_si512(x, y);
-        fold(
-            mul(a0, b0),
-            mul(a1, b1),
-            mul(a2, b2),
-            mul(xor(a0, a1), xor(b0, b1)),
-            mul(xor(a0, a2), xor(b0, b2)),
-            mul(xor(a1, a2), xor(b1, b2)),
-            xor,
-        )
+    #[inline(always)]
+    fn planes4(e: [F192; 4]) -> [__m512i; 3] {
+        // SAFETY: this module builds only with AVX-512F.
+        let pack = |c: [u64; 4]| unsafe {
+            let v = _mm512_set_epi64(0, c[3] as i64, 0, c[2] as i64, 0, c[1] as i64, 0, c[0] as i64);
+            _mm512_unpacklo_epi64(v, v)
+        };
+        [pack(e.map(|e| e.c0)), pack(e.map(|e| e.c1)), pack(e.map(|e| e.c2))]
     }
 
-    /// Four independent products in the four 128-bit lanes of a ZMM register.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq, avx512f and avx512bw are enabled.
+    /// Four independent products, one per 128-bit block: `field::x8::e4_mul`.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx512f", enable = "avx512bw")]
+    #[inline(always)]
     pub fn mul_vec4(a: [F192; 4], b: [F192; 4]) -> [F192; 4] {
-        let [d0, d1, d2] = karatsuba_vec4(a, b);
-        // Lane i of c01 is [c0_i, c1_i]; the low qword of lane i of c2 is c2_i.
-        let c01 = reduce_halves512(d0, d1);
-        let c2 = reduce_lanes512(d2, _mm512_unpackhi_epi64(d2, d2));
+        let [c01, c2] = ::field::x8::e4_mul(planes4(a), planes4(b));
         let (w01, w2) = (bits::<__m512i, [u64; 8]>(c01), bits::<__m512i, [u64; 8]>(c2));
         std::array::from_fn(|i| F192::new(w01[2 * i], w01[2 * i + 1], w2[2 * i]))
     }
 
-    /// Four independent unreduced products, packed as for the reduced version.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx512f are enabled.
+    /// Four independent unreduced products: `field::x8::e4_mul_unreduced`.
     #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx512f")]
+    #[inline(always)]
     pub fn mul_unreduced_vec4(a: [F192; 4], b: [F192; 4]) -> [F192Unreduced; 4] {
-        let d = karatsuba_vec4(a, b).map(bits::<__m512i, [[u64; 2]; 4]>);
+        let d = ::field::x8::e4_mul_unreduced(planes4(a), planes4(b)).map(bits::<__m512i, [[u64; 2]; 4]>);
         std::array::from_fn(|i| F192Unreduced {
             coeffs: [d[0][i], d[1][i], d[2][i]],
         })
     }
+
     /// The six products of a shared pair of operand registers against eight packed scalars.
     ///
     /// `a` lane `j` meets `k_2j` through `lo` and `k_2j+1` through `hi`.
@@ -670,40 +646,6 @@ pub mod x86_64 {
             _mm512_clmulepi64_epi128::<0x00>(c2, k),
             _mm512_clmulepi64_epi128::<0x11>(c2, k),
         ]
-    }
-
-    /// The mixed inner product over packed weights.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx512f are enabled.
-    #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx512f")]
-    pub fn dot_base(w: &[super::Weights8], k: &[F64]) -> F192Unreduced {
-        let xor = |x, y| _mm512_xor_si512(x, y);
-        let mut acc = [_mm512_setzero_si512(); 3];
-        for (b, w) in w.iter().enumerate() {
-            let kv = crate::simd::load(&k[8 * b..], 0);
-            let (lo, hi, c2) = (
-                crate::simd::load(&w.lo, 0),
-                crate::simd::load(&w.hi, 0),
-                crate::simd::load(&w.c2, 0),
-            );
-            let [e0, e1, o0, o1, e2, o2] = mul_by_pairs(lo, hi, c2, kv);
-            acc = [
-                xor(acc[0], xor(e0, o0)),
-                xor(acc[1], xor(e1, o1)),
-                xor(acc[2], xor(e2, o2)),
-            ];
-        }
-        // Fold the four 128-bit lanes of each sum into one.
-        let lanes = acc.map(|a| {
-            let half = _mm256_xor_si256(_mm512_castsi512_si256(a), _mm512_extracti64x4_epi64::<1>(a));
-            let q = _mm_xor_si128(_mm256_castsi256_si128(half), _mm256_extracti128_si256::<1>(half));
-            bits::<__m128i, [u64; 2]>(q)
-        });
-        F192Unreduced { coeffs: lanes }
     }
 
     /// The six products of `mul_by_pairs` on two lanes, for a machine with VPCLMULQDQ but no AVX-512.
@@ -767,9 +709,11 @@ pub mod x86_64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::arb::{f64, f64x8, f192, f192x4, f192x8};
     use crate::field::gf2_64::R64;
     use crate::field::gf2_64::software::clmul;
-    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use proptest::collection::vec;
+    use proptest::prelude::*;
 
     /// The reference product, independent of crate `field`: Karatsuba's six base products, then the y-fold
     /// (y^3 = y + 1, y^4 = y^2 + y).
@@ -815,23 +759,6 @@ mod tests {
         ),
     ];
 
-    /// Elements whose products drive every reduction spill: all-ones, top bits only, identities.
-    const CORNERS: [F192; 5] = [
-        F192::ZERO,
-        F192::ONE,
-        F192::Y,
-        F192::new(u64::MAX, u64::MAX, u64::MAX),
-        F192::new(1 << 63, 1 << 63, 1 << 63),
-    ];
-
-    /// Random pairs followed by every pair of corners.
-    fn operand_pairs(seed: u64) -> Vec<(F192, F192)> {
-        let mut rng = StdRng::seed_from_u64(seed);
-        let random = (0..10_000).map(|_| rng.random());
-        let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
-        random.chain(corners).collect()
-    }
-
     #[test]
     fn python_vectors_and_modulus() {
         for (a, b, c, s) in VECTORS {
@@ -843,87 +770,81 @@ mod tests {
         assert_eq!(F192::Y * F192::Y * F192::Y, F192::Y + F192::ONE);
     }
 
-    #[test]
-    fn products_match_software() {
-        for (a, b) in operand_pairs(2) {
-            let want = reference_mul_unreduced(a, b).reduce();
-            // Dispatched product, its unreduced form, and squaring.
-            assert_eq!(a * b, want);
-            assert_eq!(a.mul_unreduced(b).reduce(), want);
-            assert_eq!(a.square(), reference_mul_unreduced(a, a).reduce());
+    /// Eight weights and their eight scalars, the operands of one block of the mixed inner product.
+    type Block = ([F192; 8], [F64; 8]);
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(4096))]
+
+        #[test]
+        fn products_match_the_independent_reference(a in f192(), b in f192(), k in f64()) {
+            // The unreduced product is the y-folded Karatsuba product, word for word.
+            let want = reference_mul_unreduced(a, b);
+            prop_assert_eq!(a.mul_unreduced(b), want);
+            prop_assert_eq!(a * b, want.reduce());
+            prop_assert_eq!(a.square(), reference_mul_unreduced(a, a).reduce());
             // A mixed product is a full product by an element with no y part.
-            let k = F64(b.c1);
-            let want = reference_mul_unreduced(a, F192::from(k)).reduce();
-            assert_eq!(a.mul_base(k), want);
-            assert_eq!(a.mul_base_unreduced(k).reduce(), want);
+            let want = reference_mul_unreduced(a, F192::from(k));
+            prop_assert_eq!(a.mul_base_unreduced(k), want);
+            prop_assert_eq!(a.mul_base(k), want.reduce());
         }
-    }
 
-    #[test]
-    fn batched_products_match_software() {
-        // Four consecutive pairs per batch.
-        let pairs = operand_pairs(6);
-        for batch in pairs.as_chunks::<4>().0 {
-            let a = batch.map(|(a, _)| a);
-            let b = batch.map(|(_, b)| b);
-            let want: [F192; 4] = std::array::from_fn(|i| reference_mul_unreduced(a[i], b[i]).reduce());
-            assert_eq!(mul4(a, b), want);
-            assert_eq!(mul_unreduced4(a, b).map(F192Unreduced::reduce), want);
-            assert_eq!(mul2([a[0], a[1]], [b[0], b[1]]), [want[0], want[1]]);
+        #[test]
+        fn batched_products_match_scalar(a in f192x4(), b in f192x4()) {
+            // Every lane of the batched kernels is the scalar product of that lane, unreduced word for word.
+            let want: [F192; 4] = std::array::from_fn(|i| a[i] * b[i]);
+            prop_assert_eq!(mul4(a, b), want);
+            prop_assert_eq!(mul_unreduced4(a, b), std::array::from_fn(|i| a[i].mul_unreduced(b[i])));
+            prop_assert_eq!(mul2([a[0], a[1]], [b[0], b[1]]), [want[0], want[1]]);
+            prop_assert_eq!(mul2([a[2], a[3]], [b[2], b[3]]), [want[2], want[3]]);
         }
-    }
 
-    #[test]
-    fn square_and_inv() {
-        let mut rng = StdRng::seed_from_u64(4);
-        for _ in 0..1000 {
-            let a: F192 = rng.random();
-            assert_eq!(a.square(), a * a);
-            if !a.is_zero() {
-                assert_eq!(a * a.inv(), F192::ONE);
-            }
-            // K-valued elements are the cases `inv`'s norm path is most likely to get wrong, and the
-            // interpreter's MUL back-solve inverts K-valued words exclusively.
-            let k = F192::from(rng.random::<F64>());
-            if !k.is_zero() {
-                assert_eq!(k * k.inv(), F192::ONE);
-                assert_eq!(k.inv(), F192::from(F64(k.c0).inv()));
-            }
+        #[test]
+        fn square_and_inverse(a in f192(), k in f64()) {
+            prop_assert_eq!(a.square(), a * a);
+            // A nonzero element times its inverse is one; zero maps to zero by convention.
+            let one = if a.is_zero() { F192::ZERO } else { F192::ONE };
+            prop_assert_eq!(a * a.inv(), one);
+            // The interpreter's MUL back-solve inverts only K-valued elements.
+            // Their inverse stays in K and is K's inverse.
+            prop_assert_eq!(F192::from(k).inv(), F192::from(k.inv()));
         }
-        assert_eq!(F192::ZERO.inv(), F192::ZERO);
-    }
 
-    #[test]
-    fn batched_mixed_products_match_scalar() {
-        let mut rng = StdRng::seed_from_u64(9);
-        for _ in 0..200 {
-            let w: [F192; 16] = rng.random();
-            let packed = [
-                Weights8::new(w[..8].try_into().unwrap()),
-                Weights8::new(w[8..].try_into().unwrap()),
-            ];
-            assert!((0..16).all(|i| packed[i / 8].get(i % 8) == w[i]));
-            let k: [F64; 16] = rng.random();
-            let want = (0..16).map(|i| w[i].mul_base(k[i])).sum();
-            assert_eq!(dot_base(&packed, &k).reduce(), want);
-        }
-    }
-
-    #[test]
-    fn unreduced_accumulation_matches_reduced_sum() {
-        let mut rng = StdRng::seed_from_u64(5);
-        for _ in 0..100 {
+        #[test]
+        fn unreduced_accumulation_matches_reduced_sum(
+            start in f192(),
+            terms in vec((f192(), f192(), f64()), 0..=16),
+        ) {
             // Start from an embedded element: its unreduced form reduces to itself.
-            let start = rng.random();
             let mut acc = F192Unreduced::from(start);
             let mut want = start;
-            // Sixteen full products and sixteen mixed products, summed both ways.
-            for _ in 0..16 {
-                let (a, b, k): (F192, F192, F64) = rng.random();
+            // Up to sixteen full products and sixteen mixed products, summed both ways.
+            for (a, b, k) in terms {
                 acc ^= a.mul_unreduced(b) ^ a.mul_base_unreduced(k);
                 want += a * b + a.mul_base(k);
             }
-            assert_eq!(acc.reduce(), want);
+            prop_assert_eq!(acc.reduce(), want);
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+
+        #[test]
+        fn dot_base_matches_the_scalar_mixed_sum(blocks in vec((f192x8(), f64x8()), 0..=20)) {
+            // Up to twenty blocks of eight terms: the empty slice, one block, and odd and even counts.
+            let packed: Vec<Weights8> = blocks.iter().map(|(w, _)| Weights8::new(w)).collect();
+            let k: Vec<F64> = blocks.iter().flat_map(|(_, k)| *k).collect();
+            // Packing is lossless: every weight reads back from its slot.
+            for ((w, _), p) in blocks.iter().zip(&packed) {
+                prop_assert_eq!(std::array::from_fn::<_, 8, _>(|i| p.get(i)), *w);
+            }
+            // The kernel's unreduced sum is the XOR of the scalar mixed products, word for word.
+            let want = blocks
+                .iter()
+                .flat_map(|(w, k): &Block| (0..8).map(|i| w[i].mul_base_unreduced(k[i])))
+                .fold(F192Unreduced::ZERO, |sum, p| sum ^ p);
+            prop_assert_eq!(dot_base(&packed, &k), want);
         }
     }
 

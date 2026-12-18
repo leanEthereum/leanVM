@@ -15,6 +15,8 @@ Nothing changes outside the registers it lists, and the flags in a contract that
 
 So one proof covers every site where `asm!` inlines it.
 
+A fragment with labels states `RunsHere`, over every copy with its labels named apart.
+
 The end theorem is `FieldAsm.X64.theorems_hold : Theorems`, in `Proofs/field_asm/FieldAsm/X64.lean`.
 -/
 
@@ -198,6 +200,92 @@ def EReduce (code : Program) (writes : List RegMm) : Prop :=
     Runs code s fun s' ↦
       xmm s' .mm0 = pair (reduceK v0) (reduceK v1) ∧ low (xmm s' .mm1) = bits (reduceK v2) ∧ Keeps writes s s'
 
+/-- The low quadword of each 128-bit block, block `j`'s in quadword `j`. -/
+def lows (v : BitVec 512) : BitVec 256 :=
+  v.extractLsb' 384 64 ++ v.extractLsb' 256 64 ++ v.extractLsb' 128 64 ++ v.extractLsb' 0 64
+
+/-- Four `K` elements as the quadwords of a 256-bit value, `f 0` in the low one. -/
+def quad (f : Fin 4 → K) : BitVec 256 := bits (f 3) ++ bits (f 2) ++ bits (f 1) ++ bits (f 0)
+
+/-- Four 128-bit values as the blocks of a 512-bit one, `f 0` in the low one. -/
+def blocks4 (f : Fin 4 → BitVec 128) : BitVec 512 := f 3 ++ f 2 ++ f 1 ++ f 0
+
+/-- The lane-by-lane products of four elements by four. -/
+def mul4 {α : Type} [Mul α] (x y : Fin 4 → α) (i : Fin 4) : α := x i * y i
+
+/-- `f` lane by lane on four elements and four. -/
+def zip4 {α β γ : Type} (f : α → β → γ) (x : Fin 4 → α) (y : Fin 4 → β) (i : Fin 4) : γ := f (x i) (y i)
+
+/-- The coefficients `c0` and `c1` of an `E` element, `c0` in the low quadword. -/
+def pair01 (e : E) : BitVec 128 := pair e.c0 e.c1
+
+/-- Four `E` products before the reductions of `K`, one per block: block `j`'s low quadword of `zmm0` to `zmm2` holds
+`x_j`'s coefficients, of `zmm5` to `zmm7` `y_j`'s. -/
+def E4MulUnreduced (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 4 → E) (s : MachineData),
+    lows (zmm s .mm0) = quad (E.c0 ∘ x) → lows (zmm s .mm1) = quad (E.c1 ∘ x) → lows (zmm s .mm2) = quad (E.c2 ∘ x) →
+    lows (zmm s .mm5) = quad (E.c0 ∘ y) → lows (zmm s .mm6) = quad (E.c1 ∘ y) → lows (zmm s .mm7) = quad (E.c2 ∘ y) →
+    Runs code s fun s' ↦
+      zmm s' .mm8 = blocks4 (zip4 (unreducedE 0) x y) ∧ zmm s' .mm9 = blocks4 (zip4 (unreducedE 1) x y) ∧
+        zmm s' .mm10 = blocks4 (zip4 (unreducedE 2) x y) ∧ Keeps writes s s'
+
+/-- Four `E` products, one per block: inputs as in `E4MulUnreduced`, and the spill table in each block of `zmm4`. -/
+def E4Mul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 4 → E) (s : MachineData),
+    lows (zmm s .mm0) = quad (E.c0 ∘ x) → lows (zmm s .mm1) = quad (E.c1 ∘ x) → lows (zmm s .mm2) = quad (E.c2 ∘ x) →
+    lows (zmm s .mm5) = quad (E.c0 ∘ y) → lows (zmm s .mm6) = quad (E.c1 ∘ y) → lows (zmm s .mm7) = quad (E.c2 ∘ y) →
+    zmm s .mm4 = spill8 →
+    Runs code s fun s' ↦
+      zmm s' .mm0 = blocks4 (pair01 ∘ mul4 x y) ∧ lows (zmm s' .mm1) = quad (E.c2 ∘ mul4 x y) ∧ Keeps writes s s'
+
+/-- `d` with its label, or its conditional jump's target, renamed by `ρ`. -/
+def relabel (ρ : Label → Label) : Directive → Directive
+  | .label l => .label (ρ l)
+  | .instr (.regular a w (.jcc cc l)) => .instr (.regular a w (.jcc cc (ρ l)))
+  | d => d
+
+/-- `Runs`, for a fragment with labels: wherever a copy of `code` sits, its labels renamed and resolving inside it.
+
+It holds at every copy whose labels the host names apart, as the assembler resolves each copy's numeric labels inside it. -/
+def RunsHere [Host] (code : Program) (s : MachineData) (Q : MachineData → Prop) : Prop :=
+  ∀ (ρ : Label → Label) k, (code.map (relabel ρ)).IsInfixAt Host.prog k →
+    (∀ i l, code[i]? = some (.label l) → label (ρ l) = Host.addrOf (k + i)) →
+    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + code.length) ∧ Q st.data) ⟨s, Host.addrOf k⟩
+
+/-- The 64 bytes of `m` at `a` hold `v`, little-endian. -/
+def Holds (m : Mem 64) (a : BitVec 64) (v : BitVec 512) : Prop := Mem.loadInt m a 64 = some (v.toNat : Int)
+
+/-- Row `r` of eight `E` weights as the mixed inner product reads them.
+
+Block `j` holds `[w_2j.c0, w_2j.c1]` in row 0, `[w_2j+1.c0, w_2j+1.c1]` in row 1, `[w_2j.c2, w_2j+1.c2]` in row 2. -/
+def weightRow (w : Fin 8 → E) : Fin 3 → BitVec 512
+  | 0 => evens fun i => pair (w i).c0 (w i).c1
+  | 1 => odds fun i => pair (w i).c0 (w i).c1
+  | 2 => plane fun i => (w i).c2
+
+/-- Coefficient `f` of `sum_i w_i * k_i` over eight terms, before the reductions of `K`. -/
+def blockDot (f : E → K) (w : Fin 8 → E) (k : Fin 8 → K) : BitVec 128 :=
+  clmulK (f (w 0)) (k 0) ^^^ clmulK (f (w 1)) (k 1) ^^^ clmulK (f (w 2)) (k 2) ^^^ clmulK (f (w 3)) (k 3) ^^^
+    clmulK (f (w 4)) (k 4) ^^^ clmulK (f (w 5)) (k 5) ^^^ clmulK (f (w 6)) (k 6) ^^^ clmulK (f (w 7)) (k 7)
+
+/-- Coefficient `f` of the mixed inner product over the first `n` blocks of eight, before the reductions of `K`. -/
+def dotBase (f : E → K) (w : Nat → Fin 8 → E) (k : Nat → Fin 8 → K) : Nat → BitVec 128
+  | 0 => 0
+  | n + 1 => dotBase f w k n ^^^ blockDot f (w n) (k n)
+
+/-- The mixed inner product over `n` blocks: `rdx = n`, `rdi` their weights' rows, `rsi` their scalars.
+
+A block's rows take 192 bytes, its scalars 64. -/
+def DotBase (code : Program) (gprs : List Reg64) (writes : List RegMm) : Prop :=
+  ∀ [Host] (n : Nat) (w : Nat → Fin 8 → E) (k : Nat → Fin 8 → K) (s : MachineData),
+    (s.regs.get64 .rdx).toNat = n →
+    (∀ b < n, ∀ r : Fin 3,
+      Holds s.dmem (s.regs.get64 .rdi + BitVec.ofNat 64 (192 * b + 64 * r.val)) (weightRow (w b) r)) →
+    (∀ b < n, Holds s.dmem (s.regs.get64 .rsi + BitVec.ofNat 64 (64 * b)) (plane (k b))) →
+    RunsHere code s fun s' ↦
+      xmm s' .mm0 = dotBase E.c0 w k n ∧ xmm s' .mm1 = dotBase E.c1 w k n ∧ xmm s' .mm2 = dotBase E.c2 w k n ∧
+        KeepsGprs gprs writes s s'
+
 /-- The registers the `E` products write. -/
 abbrev eMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12,
   .mm13, .mm14]
@@ -252,6 +340,20 @@ abbrev mixed8AddWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm
 abbrev mixed8ReduceWrites : List RegMm := [.mm0, .mm1, .mm2, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16, .mm17, .mm18,
   .mm19, .mm20, .mm21, .mm22]
 
+/-- The registers the four unreduced `E` products write. -/
+abbrev e4MulUnreducedWrites : List RegMm := [.mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16, .mm17,
+  .mm18, .mm19]
+
+/-- The registers the four `E` products write. -/
+abbrev e4MulWrites : List RegMm := [.mm0, .mm1, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16, .mm17,
+  .mm18, .mm19, .mm20]
+
+/-- The general registers the mixed inner product writes. -/
+abbrev dotBaseGprs : List Reg64 := [.rdi, .rsi, .rdx]
+
+/-- The registers the mixed inner product writes. -/
+abbrev dotBaseWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm4, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12]
+
 /-- Every x86-64 field fragment meets its contract. -/
 structure Theorems : Prop where
   eMulAvx512 : EMul Code.X64.eMulAvx512 eMulWrites
@@ -271,5 +373,8 @@ structure Theorems : Prop where
   sum8ReduceAvx512 : Sum8Reduce Code.X64.sum8ReduceAvx512 sum8ReduceWrites
   mixed8AddAvx512 : Mixed8Add Code.X64.mixed8AddAvx512 mixed8AddWrites
   mixed8ReduceAvx512 : Mixed8Reduce Code.X64.mixed8ReduceAvx512 mixed8ReduceWrites
+  dotBaseAvx512 : DotBase Code.X64.dotBaseAvx512 dotBaseGprs dotBaseWrites
+  e4MulUnreducedAvx512 : E4MulUnreduced Code.X64.e4MulUnreducedAvx512 e4MulUnreducedWrites
+  e4MulAvx512 : E4Mul Code.X64.e4MulAvx512 e4MulWrites
 
 end FieldAsm.Statement.X64
