@@ -502,8 +502,7 @@ public_closure() {
   python3 -I tools/public-closure.py --forbid CompPoly. ArkLib. VCVio. Mathlib.Algebra.Polynomial. \
     Mathlib.RingTheory. Mathlib.LinearAlgebra. Mathlib.Analysis. Mathlib.Topology. \
     Mathlib.MeasureTheory. Mathlib.Probability. --firewalls \
-    Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
-    Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
+    Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
     LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
 }

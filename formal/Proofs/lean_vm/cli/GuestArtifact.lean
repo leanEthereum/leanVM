@@ -8,6 +8,11 @@ import LeanVM.Cli.FastBytecode
 import LeanVM.Cli.Names
 import Spec.Keccak
 import Spec.Verifier.Lib
+import Fast.FieldCopy
+import Fast.Copy
+
+-- The statement's definitions and the instructions' conversion, compiled with the copies.
+fast_copy_modules Spec Security LeanVM.Cli LeanVM.Core.Offset
 
 /-!
 # `guest-artifact`: the guest the Rust prover loads

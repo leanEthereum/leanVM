@@ -9,6 +9,7 @@ module
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
 public import Spec.Keccak
+import Fast.Keccak
 
 /-!
 # The canonical text of the core IR
