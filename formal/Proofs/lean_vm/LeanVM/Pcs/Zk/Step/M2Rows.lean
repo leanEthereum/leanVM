@@ -190,10 +190,10 @@ theorem collide_modify (R : ℕ) (δ : Vector K (2 ^ (e + 5))) (i π i' π' j : 
   cases masks[i]? <;> cases masks[i']? <;> simp
 
 /-- **Two leaves are equal rarely**: at two positions of one table, or of two tables, with
-probability at most one over the number of the words of the `64` lanes. -/
+probability at most one over the number of ways to give a word to each of the `64` lanes. -/
 theorem collide_pair_le (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e + 1 + R ≤ 64)
-    (δ : Vector K (2 ^ (e + 5))) {i π i' π' : ℕ} (hπ : π < 2 ^ (e + 1 + R)) (hπ' : π' < 2 ^ (e + 1 + R))
-    (hne : (i, π) ≠ (i', π')) :
+    (δ : Vector K (2 ^ (e + 5))) {i π i' π' : ℕ} (hπ : π < 2 ^ (e + 1 + R))
+    (hπ' : π' < 2 ^ (e + 1 + R)) (hne : (i, π) ≠ (i', π')) :
     Pr{let masks ← masksLaw (e + 5 + 2)}[Collide R δ i π i' π' masks] ≤
       ((Fintype.card ((Fin 6 → Bool) → K) : ℝ≥0∞))⁻¹ := by
   have hbij : ∀ (x₀ : Fin e → Bool) (c : (Fin 6 → Bool) → K),

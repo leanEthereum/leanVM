@@ -259,58 +259,61 @@ def permQ (x : KeccakState) : QuietComp KeccakState := ⟨lazyOps.perm x, quiet_
 
 /-- An absorption plants nothing. -/
 theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (absorb lazyOps.perm sp x t) :=
-  QuietComp.quiet _
-    (absorb_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x t)
+  QuietComp.quiet _ (absorb_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x t)
 
 /-- A squeeze plants nothing. -/
 theorem quiet_squeeze (sp : Sponge) : Quiet (squeeze lazyOps.perm sp) :=
-  QuietComp.quiet _ (squeeze_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp)
+  QuietComp.quiet _ (squeeze_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp)
 
 /-- The absorption of a nonce plants nothing. -/
 theorem quiet_absorbNonce (sp : Sponge) (x : E) : Quiet (absorbNonce lazyOps.perm sp x) :=
-  QuietComp.quiet _ (absorbNonce_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x)
+  QuietComp.quiet _ (absorbNonce_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x)
 
 /-- A proof-of-work search plants nothing. -/
 theorem quiet_findNonceM (bits : Nat) (sp : Sponge) (fuel : Nat) :
     Quiet (findNonceM lazyOps.perm bits sp fuel) :=
-  QuietComp.quiet _
-    (findNonceM_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ bits sp fuel)
+  QuietComp.quiet _ (findNonceM_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ bits sp fuel)
 
 /-- An array of computations that plant nothing plants nothing. -/
 theorem quiet_arrayMapM {γ δ : Type} (f : γ → OracleComp LSpec δ) (hf : ∀ a, Quiet (f a))
     (arr : Array γ) : Quiet (arr.mapM f) :=
-  QuietComp.quiet _ (arrayMapM_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl)
-    (fun a ↦ (⟨f a, hf a⟩ : QuietComp δ)) arr)
+  QuietComp.quiet _ (arrayMapM_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (fun a ↦ (⟨f a, hf a⟩ : QuietComp δ)) arr)
 
 /-- The levels of a tree plant nothing. -/
 theorem quiet_levelsH (k : Nat) (level : Array Digest320) :
     Quiet (levelsH lazyOps.hash k level) :=
-  QuietComp.quiet _ (levelsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ k level)
+  QuietComp.quiet _ (levelsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ k level)
 
 /-- The building of a tree plants nothing. -/
 theorem quiet_buildTreeH (height : Nat) (word : Word) :
     Quiet (buildTreeH lazyOps.hash height word) :=
-  QuietComp.quiet _
-    (buildTreeH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ height word)
+  QuietComp.quiet _ (buildTreeH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ height word)
 
 /-- The out-of-domain point plants nothing. -/
 theorem quiet_oodPointWith (shape : Shape) (root : Digest320) :
     Quiet (oodPointWith lazyOps.perm shape root) :=
-  QuietComp.quiet _
-    (oodPointWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape root)
+  QuietComp.quiet _ (oodPointWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape root)
 
 /-- The claim's seed plants nothing. -/
 theorem quiet_claimSeedWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) : Quiet (claimSeedWith lazyOps.perm shape commitment claim) :=
-  QuietComp.quiet _ (claimSeedWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ
-    shape commitment claim)
+  QuietComp.quiet _ (claimSeedWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape commitment claim)
 
 /-- The verifier's folds plant nothing. -/
 theorem quiet_verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) :
     Quiet (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
-  QuietComp.quiet _ (verifyFoldsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ permQ
-    shape commitment claim proof)
+  QuietComp.quiet _ (verifyFoldsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ permQ shape commitment claim proof)
 
 /-- A list of computations that plant nothing, run for their effects, plants nothing. -/
 theorem quiet_forM {γ : Type} (f : γ → OracleComp LSpec PUnit) (hf : ∀ a, Quiet (f a)) :
