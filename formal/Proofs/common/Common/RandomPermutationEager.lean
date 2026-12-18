@@ -23,8 +23,8 @@ So two games that agree against every fixed permutation agree against the lazily
 The proof is an induction on the game. At a fresh forward query `π x`, the permutations that
 extend `E` split by their value `y` at `x` into the permutations that extend `(x, y) :: E`, one
 part for each `y` outside the range of `E`, and these parts have one size: composing with the
-transposition of `y` and `y'` maps one into another (`card_filter_apply_le`). So the average over
-`edgeExtensions E` is the average over `y` of the averages over the parts
+transposition of `y` and `y'` maps one into another (`card_edgeExtensions_filter_apply_le`). So
+the average over `edgeExtensions E` is the average over `y` of the averages over the parts
 (`sum_div_card_eq_sum_fiber`), and the lazy run draws `y` uniformly outside the range of `E`
 (`prEvent_uniformAvoiding_bind`). A fresh inverse query is the same on the other side.
 -/
@@ -60,9 +60,9 @@ theorem sum_div_card_eq_sum_fiber {T U : Type} [DecidableEq U] (A : Finset T) (F
     refine Finset.sum_congr rfl fun y hy ↦ ?_
     rw [hc y hy, ENNReal.div_eq_inv_mul, mul_assoc]
 
-/-- **An average after a common first draw.** If after each outcome `u` of a first draw an event has
-the average over `A` of the probabilities of the events of `R a u`, then after the draw it has the
-average over `A` of their probabilities after the draw. -/
+/-- **An average after a common first draw.** If, after each outcome `u` of a first draw, an event
+of `L u` has the average over `a` in `A` of the probabilities of an event of `R a u`, then the
+event after the draw has the average over `A` of the probabilities after the draw. -/
 theorem prEvent_bind_eq_sum_div {T γ β β' : Type} [Fintype γ] (mx : ProbComp γ) (A : Finset T)
     (N : ℝ≥0∞) (L : γ → ProbComp β) (R : T → γ → ProbComp β') (p : β → Prop) (q : β' → Prop)
     (h : ∀ u, Pr{let z ← L u}[p z] = (∑ a ∈ A, Pr{let z ← R a u}[q z]) / N) :
@@ -80,6 +80,7 @@ variable {S : Type} [DecidableEq S] [Fintype S]
 def edgeExtensions (E : PermutationEdges S) : Finset (Equiv.Perm S) :=
   Finset.univ.filter fun σ ↦ ∀ e ∈ E, σ e.1 = e.2
 
+/-- A permutation extends `E` when it sends the first point of each edge to the second. -/
 theorem mem_edgeExtensions {E : PermutationEdges S} {σ : Equiv.Perm S} :
     σ ∈ edgeExtensions E ↔ ∀ e ∈ E, σ e.1 = e.2 := by
   simp [edgeExtensions]
@@ -120,9 +121,8 @@ theorem symm_apply_notMem_of_mem_edgeExtensions {E : PermutationEdges S} {σ : E
   rw [← mem_edgeExtensions.mp hσ e he, hx, Equiv.apply_symm_apply]
 
 /-- Among the permutations that extend `E`, those that send `x` to a point `y` outside the range of
-`E` are at most as many as those that send `x` to another such point `y'`: composing with the
-transposition of `y` and `y'` maps the first into the second. -/
-theorem card_filter_apply_le {E : PermutationEdges S} (x : S) {y y' : S}
+`E` are at most as many as those that send `x` to another such point `y'`. -/
+theorem card_edgeExtensions_filter_apply_le {E : PermutationEdges S} (x : S) {y y' : S}
     (hy : y ∉ E.map Prod.snd) (hy' : y' ∉ E.map Prod.snd) :
     ((edgeExtensions E).filter fun σ ↦ σ x = y).card ≤
       ((edgeExtensions E).filter fun σ ↦ σ x = y').card := by
@@ -136,9 +136,9 @@ theorem card_filter_apply_le {E : PermutationEdges S} (x : S) {y y' : S}
   · rw [Equiv.Perm.mul_apply, hσ.2, Equiv.swap_apply_left]
 
 /-- Among the permutations that extend `E`, those whose inverse sends `y` to a point `x` outside
-the domain of `E` are at most as many as those whose inverse sends `y` to another such point `x'`:
-composing with the transposition of `x` and `x'` maps the first into the second. -/
-theorem card_filter_symm_apply_le {E : PermutationEdges S} (y : S) {x x' : S}
+the domain of `E` are at most as many as those whose inverse sends `y` to another such point `x'`.
+-/
+theorem card_edgeExtensions_filter_symm_apply_le {E : PermutationEdges S} (y : S) {x x' : S}
     (hx : x ∉ E.map Prod.fst) (hx' : x' ∉ E.map Prod.fst) :
     ((edgeExtensions E).filter fun σ ↦ σ.symm y = x).card ≤
       ((edgeExtensions E).filter fun σ ↦ σ.symm y = x').card := by
@@ -159,8 +159,21 @@ theorem edgeExtensions_cons_nonempty {E : PermutationEdges S} (hE : (edgeExtensi
     (edgeExtensions ((x, y) :: E)).Nonempty := by
   obtain ⟨σ, hσ⟩ := hE
   rw [edgeExtensions_cons, ← Finset.card_pos]
-  refine lt_of_lt_of_le ?_ (card_filter_apply_le x (apply_notMem_of_mem_edgeExtensions hσ hx) hy)
+  refine lt_of_lt_of_le ?_
+    (card_edgeExtensions_filter_apply_le x (apply_notMem_of_mem_edgeExtensions hσ hx) hy)
   exact Finset.card_pos.mpr ⟨σ, Finset.mem_filter.mpr ⟨hσ, rfl⟩⟩
+
+/-- A list of edges with no point twice among the first components and none twice among the second
+has an extension. -/
+theorem edgeExtensions_nonempty_of_nodup {E : PermutationEdges S}
+    (hfst : (E.map Prod.fst).Nodup) (hsnd : (E.map Prod.snd).Nodup) :
+    (edgeExtensions E).Nonempty := by
+  induction E with
+  | nil => exact edgeExtensions_nil (S := S) ▸ Finset.univ_nonempty
+  | cons e E ih =>
+    obtain ⟨x, y⟩ := e
+    rw [List.map_cons, List.nodup_cons] at hfst hsnd
+    exact edgeExtensions_cons_nonempty (ih hfst.2 hsnd.2) hfst.1 hsnd.1
 
 variable [SampleableType S]
 
@@ -271,7 +284,7 @@ theorem prEvent_run_lazyPermutationWithCoins_eq_avg {α : Type}
             (Finset.univ.filter fun y ↦ y ∉ E.map Prod.snd) (fun σ ↦ σ x)
             (fun σ hσ ↦ Finset.mem_filter.mpr
               ⟨Finset.mem_univ _, apply_notMem_of_mem_edgeExtensions hσ hx⟩)
-            fun y hy y' hy' ↦ card_filter_apply_le x (Finset.mem_filter.mp hy).2
+            fun y hy y' hy' ↦ card_edgeExtensions_filter_apply_le x (Finset.mem_filter.mp hy).2
               (Finset.mem_filter.mp hy').2]
         refine Finset.sum_congr rfl fun y hy ↦ ?_
         rw [ih y _ (edgeExtensions_cons_nonempty hE hx (Finset.mem_filter.mp hy).2),
@@ -299,7 +312,7 @@ theorem prEvent_run_lazyPermutationWithCoins_eq_avg {α : Type}
             (Finset.univ.filter fun x ↦ x ∉ E.map Prod.fst) (fun σ ↦ σ.symm y)
             (fun σ hσ ↦ Finset.mem_filter.mpr
               ⟨Finset.mem_univ _, symm_apply_notMem_of_mem_edgeExtensions hσ hy⟩)
-            fun x hx x' hx' ↦ card_filter_symm_apply_le y (Finset.mem_filter.mp hx).2
+            fun x hx x' hx' ↦ card_edgeExtensions_filter_symm_apply_le y (Finset.mem_filter.mp hx).2
               (Finset.mem_filter.mp hx').2]
         refine Finset.sum_congr rfl fun x hx ↦ ?_
         rw [ih x _ (edgeExtensions_cons_nonempty hE (Finset.mem_filter.mp hx).2 hy),
