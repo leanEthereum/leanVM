@@ -121,6 +121,20 @@ variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakC
 theorem simulateQ_queryH (x : Bytes) : simulateQ impl (callKeccak256 x) = implH impl x := by
   simp [callKeccak256, implH]
 
+/-- leanVM's kit has no suffix: its call to the hash is Keccak-256's. -/
+@[simp] theorem callHash_keccak : HashKit.keccak.callHash = callKeccak256 :=
+  funext fun x ↦ by
+    unfold HashKit.callHash callKeccak256
+    rw [HashKit.keccak_tag, List.append_nil]
+
+omit [Monad r] [LawfulMonad r] in
+/-- leanVM's kit has no suffix: the hash an implementation answers on its messages is the hash it
+answers. -/
+@[simp] theorem implHash_keccak : HashKit.keccak.implHash impl = implH impl :=
+  funext fun x ↦ by
+    unfold HashKit.implHash implH
+    rw [HashKit.keccak_tag, List.append_nil]
+
 theorem simulateQ_queryF (s : KeccakState) : simulateQ impl (callKeccakF1600 s) = implF impl s :=
   simulateQ_callPermutation impl s
 
