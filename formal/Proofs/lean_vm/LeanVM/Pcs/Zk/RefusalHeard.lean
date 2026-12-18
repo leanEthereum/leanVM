@@ -122,6 +122,65 @@ theorem driveLazy_heard (fuel : Nat) (fallback : History → Nat × List Nat) (q
       subst hy
       rfl
 
+/-! ## A move of the game in the environment -/
+
+/-- A move of the game in the environment is a move of the game in the run. -/
+theorem gameEnv_support {choice : ZeroKnowledgeChoice} (q : GMove choice.n)
+    (g : GameState choice.n) (s : RomSim × RomCache)
+    {z : q.Answer × GameState choice.n × (RomSim × RomCache)}
+    (hz : z ∈ support ((gameEnv plainBase choice q).run (g, s))) :
+    (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR ((gameMove choice q).run g) s.1 s.2) := by
+  unfold gameEnv at hz
+  rw [inRomS_run, support_map] at hz
+  obtain ⟨r, hr, rfl⟩ := hz
+  exact mem_support_inRom_run hr
+
+/-- A planted tree leaves the driver as it is. -/
+theorem gameEnv_plant_driver {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
+    (s : RomSim × RomCache) {z : (GMove.plant (n := choice.n)).Answer × GameState choice.n ×
+      (RomSim × RomCache)}
+    (hz : z ∈ support ((gameEnv plainBase choice .plant).run (g, s))) :
+    z.2.1.driver = g.driver := by
+  have h := gameEnv_support _ g s hz
+  rw [gameMove_plant_run, runR_bind, mem_support_bind_iff] at h
+  obtain ⟨y, -, h⟩ := h
+  rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+  exact congrArg (fun t ↦ t.1.1.2.driver) h
+
+/-- An announced commitment leaves the driver with an empty history if it had one. -/
+theorem gameEnv_announce_heard {choice : ZeroKnowledgeChoice} (o : E) (g : GameState choice.n)
+    (s : RomSim × RomCache) (hg : g.driver.heard = [])
+    {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
+    (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
+    z.2.1.driver.heard = [] := by
+  have h := gameEnv_support _ g s hz
+  rw [gameMove_announce_run, runR_bind, mem_support_bind_iff] at h
+  obtain ⟨pd, -, h⟩ := h
+  split_ifs at h
+  · rw [runR_bind, mem_support_bind_iff] at h
+    obtain ⟨w, -, h⟩ := h
+    rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+    exact congrArg (fun t ↦ t.1.1.2.driver.heard) h
+  · rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+    exact (congrArg (fun t ↦ t.1.1.2.driver.heard) h).trans hg
+
+/-- A move of the script appends itself to the driver's history. -/
+theorem gameEnv_iop_heard {choice : ZeroKnowledgeChoice} (m : Move Word)
+    (g : GameState choice.n) (s : RomSim × RomCache)
+    {z : (GMove.iop (n := choice.n) m).Answer × GameState choice.n × (RomSim × RomCache)}
+    (hz : z ∈ support ((gameEnv plainBase choice (.iop m)).run (g, s))) :
+    z.2.1.driver.heard = g.driver.heard ++ [⟨m, z.1⟩] := by
+  have h := gameEnv_support _ g s hz
+  have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR
+      ((fun y : m.Answer × LazyDriver (List E) ↦ (y.1, ({ g with driver := y.2 } :
+        GameState choice.n))) <$> (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) m).run g.driver)
+        s.1 s.2) := h
+  obtain ⟨y, hy, hyz⟩ := mem_support_runR_map h'
+  have := driveLazy_heard proverFuel (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
+  have e2 := congrArg (fun t ↦ t.1.1.2.driver.heard) hyz
+  have e1 := congrArg (fun t ↦ t.1.1.1) hyz
+  exact e2.trans (this.trans (by rw [e1.symm.trans rfl]))
+
 end LeanPcs.Zk
 
 end
