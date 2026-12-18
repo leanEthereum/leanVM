@@ -12,7 +12,7 @@ public import LeanVM.Core.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Program.InnerProofVerification
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Program.StackedWhirOpening
 public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions

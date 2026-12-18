@@ -11,7 +11,8 @@ public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.InnerProofVerification
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 

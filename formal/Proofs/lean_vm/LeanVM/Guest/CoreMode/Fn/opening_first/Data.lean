@@ -17,7 +17,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L12
 import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L18
 import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L24
-public import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.StackedWhirOpening
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 

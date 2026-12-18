@@ -24,7 +24,8 @@ import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L24_L24_loop0
 import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L12_loop0
 import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L18_loop0
 import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L24_loop0
-public import LeanVM.Guest.Data.Source
+public import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.StackedWhirOpening
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 

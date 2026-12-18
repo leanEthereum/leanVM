@@ -17,8 +17,8 @@ A transcription of `crates/zkdsl_compiler/src/ast.rs` at leanVM `029b584a0d`: wh
 `zkdsl_compiler::parse_with_replacements` returns. Placeholders and scalar global constants are
 already substituted textually, `match` arms are already expanded per integer, and `x OP= e` is
 already `x = x OP (e)`; constant arrays stay named (`Program.constArrays`). A keyword argument
-`key=value` is the call `__kw_key(value)`, as the parser writes it. The guest's AST is generated data
-(`LeanVM.Guest.Data.Source`), not trusted: a parser bug can only make a later proof fail.
+`key=value` is the call `__kw_key(value)`, as the parser writes it. The tests' programs are written
+in it (`LeanVMTests/Guest/Programs.lean`); not trusted: a parser bug can only make a later proof fail.
 
 The passes below are those of `ast.rs`, `parser/subst.rs` and `parser/consts.rs`, used by the
 expansion (`LeanVM.Guest.Expand`): `Stmt.substList` (`subst_stmts`), `Expr.constInt`

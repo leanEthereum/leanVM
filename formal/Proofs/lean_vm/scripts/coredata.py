@@ -14,7 +14,7 @@ The core IR names a function by its index (`FnId`): core function `j` (from `0`)
 import re
 from pathlib import Path
 
-# the guest's data, `guest-export`'s and `guest-core`'s
+# the guest's data, `guest-core`'s
 GUEST_DATA = Path(__file__).resolve().parent.parent / 'LeanVM' / 'Guest' / 'Data'
 
 
@@ -24,6 +24,45 @@ def const(name):
     if m is None:
         raise SystemExit(f'the guest has no constant {name}')
     return int(m.group(1))
+
+
+# the guest's source, `guest_fn`s in the DSL
+GUEST_PROGRAM = Path(__file__).resolve().parent.parent / 'LeanVM' / 'Guest' / 'Program'
+_SIG = re.compile(r'^guest_fn\s+(\w+)(?:\s+named\s+"([^"]+)")?((?:\s*\((?:[^()]|\([^()]*\))*\))*)\s*:', re.M)
+_PARAMS = {}
+
+
+def snake(s):
+    """The core name of a Lean name (`Dsl.snakeName`): `verifyMerkleCap` is `verify_merkle_cap`."""
+    return ''.join('_' + c.lower() if c.isupper() else c for c in s)
+
+
+def params(f):
+    """Guest function `f`'s one-cell parameters by snake-case name, each its cell: the position of its value among the
+    core function's parameters (`f.paramCells`, which `guest_fn` writes and `param%` reads), up to the first cell that
+    is not a numeral."""
+    if not _PARAMS:
+        for src in sorted(GUEST_PROGRAM.glob('*.lean')):
+            for name, named, bs in _SIG.findall(src.read_text(encoding='utf-8')):
+                cells, cell = {}, 0
+                for b in re.findall(r'\(((?:[^()]|\([^()]*\))*)\)', bs):
+                    xs, _, ty = b.partition(':')
+                    ty = ty.strip()
+                    for x in xs.split():
+                        if ty == 'Nat':
+                            continue
+                        m = re.fullmatch(r'StackBuf\s+(\S+)', ty)
+                        if cell is None:
+                            break
+                        if m:
+                            cell = cell + int(m.group(1)) if m.group(1).isdigit() else None
+                        else:
+                            cells[snake(x)] = cell
+                            cell += 1
+                _PARAMS[named or snake(name)] = cells
+    if f not in _PARAMS:
+        raise SystemExit(f'the guest has no function {f}')
+    return _PARAMS[f]
 
 
 def keys(data):

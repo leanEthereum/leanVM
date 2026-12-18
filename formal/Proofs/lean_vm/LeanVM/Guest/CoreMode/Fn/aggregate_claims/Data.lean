@@ -10,7 +10,7 @@ module
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Program.AggregationNode
 public import LeanVM.Core
 
 namespace LeanVM.Guest.CoreMode.Own.aggregate_claims

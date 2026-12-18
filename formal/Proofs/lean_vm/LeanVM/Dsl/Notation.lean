@@ -18,7 +18,7 @@ public meta import Lean.Elab.Command
 
 Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Placement`, `Dsl/Fold`), so a function written with it emits what the builder calls it abbreviates would, in the same order, and the builder's `Spec` lemmas apply to it. How to read and write a guest with it: `crates/zkdsl/zkDSL.md`. What each form is:
 
-* **Functions.** `guest_fn f (d : Nat) (x y : Word) (r : StackBuf 4) : Word × Ex := do … return (a, e)` is `def f (d : Nat) : GFn` named `instName "f_snake" [.L d]` (`"f_snake"` without compile-time parameters; `named "x"` overrides the derived name, which is the Lean name in snake case), its arity the parameters' cells (a `Word`, `Shifted` or `HeapBuf n` parameter one, a `StackBuf n` one `n`), its returns the cells of the return type: a `Word` returned is copied into its cell (`Ret.v`), an `Ex` is written into it (`Ex.ret`), a `Ret` is as it is. It also defines `f.Out`, what a caller gets (`Word`s), and `f.call d x y r : B f.Out` (`callWith`: the return cells, then the arguments lowered left to right, then the call). `inline_fn g (…) : α := do …` is `def g (…) : B α := B.inline "g_snake" do …`.
+* **Functions.** `guest_fn f (d : Nat) (x y : Word) (r : StackBuf 4) : Word × Ex := do … return (a, e)` is `def f (d : Nat) : GFn` named `instName "f_snake" [.L d]` (`"f_snake"` without compile-time parameters; `named "x"` overrides the derived name, which is the Lean name in snake case), its arity the parameters' cells (a `Word`, `Shifted` or `HeapBuf n` parameter one, a `StackBuf n` one `n`; `f.paramCells` the one-cell parameters' cells by snake-case name), its returns the cells of the return type: a `Word` returned is copied into its cell (`Ret.v`), an `Ex` is written into it (`Ex.ret`), a `Ret` is as it is. It also defines `f.Out`, what a caller gets (`Word`s), and `f.call d x y r : B f.Out` (`callWith`: the return cells, then the arguments lowered left to right, then the call). `inline_fn g (…) : α := do …` is `def g (…) : B α := B.inline "g_snake" do …`.
 * **Runtime loops.** `for i in mul_range lo hi carrying a, b do body`: `lo` is `1`, `GEN` or `GEN ^ k` (`g^0`, `g^1`, `g^k`); a bound written `GEN ^ k` is compile time (`B.loopConstF`), any other bound a runtime word (`B.loopRtF`, the bound read through `LoopBound`); the captures `a, b` (words, `HeapBuf`s, frame runs, `Shifted` pointers) are the helper's parameters, their cells made at the call in order (a `Shifted` pointer materialized there, `B.shifted`), rebound in the body under their own names (`CarryAt`; a `Shifted` one as a word).
 * **Runtime branches.** `vm_if a == b then … else …` is `B.ite (a + b)` (`B.ite a` at `b = 0`), `then` the zero block; without `else`, `B.ite0`. `vm_if a != b then t else e` is the same branch with the blocks swapped, without `else` an empty zero block. `a` must be a runtime value (`rt_ex%`: a `Nat`, `Prop`, `Bool` or field constant is an error), and a runtime word has no decidable equality, so a Lean `if` on one does not typecheck. `vm_return x` is a runtime `return` (`B.ret`).
 * **`match`.** `vm_match log x into t = [_, c] with | 0 => … | 1 => …` (or `for j < n => body`) is `B.matchPlaced x [none, some c]` with arm `j` the `j`-th block: the targets (`_` a fresh cell, `c` an existing cell written again, so asserted) bound as the run `t`, which the arms write. The placement (chaining from a `match` just before, the Keccak constants set before arms that hash) is `Dsl/Placement`'s.
@@ -690,6 +690,9 @@ macro_rules (kind := guestFn)
     let mut callBs : Array (TSyntax ``Lean.Parser.Term.bracketedBinder) := #[]
     let mut callArgs : Array Term := #[]
     let mut off : Term ← `(0)
+    -- the one-cell parameters' cells while every offset is a numeral (`paramCells`)
+    let mut cell : Option Nat := some 0
+    let mut cells : Array Term := #[]
     for b in bs do
       let (xs, ty) ← binderParts b
       for x in xs do
@@ -702,17 +705,24 @@ macro_rules (kind := guestFn)
             callBs := callBs.push (← `(bracketedBinder| ($x : List V)))
             callArgs := callArgs.push (← `(Arg.run $x))
             off ← `($off + $n)
+            cell := match cell, n.raw.isNatLit? with
+              | some c, some k => some (c + k)
+              | _, _ => none
           | _ =>
             lets := lets.push (← `(doElem| let $x : $ty := Param.ofCell (List.getD $ps $off default)))
             callBs := callBs.push (← `(bracketedBinder| ($x : Ex)))
             callArgs := callArgs.push (← `(Arg.ex $x))
             off ← `($off + 1)
+            if let some c := cell then
+              cells := cells.push (← `(($(quote (snakeName x.getId.eraseMacroScopes.getString!)), $(quote c))))
+              cell := some (c + 1)
     let natBs ← nats.mapM fun x => `(bracketedBinder| ($x : Nat))
     let nameE ← if nats.isEmpty then `($(quote base)) else do
       let cs ← nats.mapM fun x => `(CArg.L $x)
       `(instName $(quote base) [$cs,*])
     let callId := mkIdentFrom f (f.getId ++ `call)
     let outId := mkIdentFrom f (f.getId ++ `Out)
+    let cellsId := mkIdentFrom f (f.getId ++ `paramCells)
     let out ← retOut ret
     let r : Ident := mkIdent `r
     let rs : Ident := mkIdent `rs
@@ -730,7 +740,10 @@ macro_rules (kind := guestFn)
       def $callId $natBs* $callBs* : B $outId := do
         let $rs ← callWith ($f $nats*).name (argsOf [$callArgs,*]) ($f $nats*).rets
         return FromCells.ofCells $rs)
-    return mkNullNode #[fnDef, outDef, callDef]
+    let cellsDef ← `(/-- The one-cell parameters' cells, by snake-case name, up to the first whose cell is not a numeral
+      (`param%`, `Guest/CoreMode/Fam/ParamRef.lean`). -/
+      def $cellsId : List (String × Nat) := [$cells,*])
+    return mkNullNode #[fnDef, outDef, callDef, cellsDef]
 
 macro_rules (kind := inlineFn)
   | `($[$doc?:docComment]? inline_fn $f:ident $[named $nm?:str]? $bs:bracketedBinder* : $ret := $body) => do

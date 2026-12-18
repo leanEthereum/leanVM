@@ -27,7 +27,7 @@ import LeanVM.Guest.Batch.Def
 import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.Functions
 import LeanVM.Core.Code
-import LeanVM.Guest.Data.Source
+import LeanVM.Guest.Data.Consts
 import LeanVMTests.Guest.Manifest
 import LeanVMTests.Guest.Programs
 import LeanVM.Guest.Expand
@@ -1648,11 +1648,11 @@ end LeanVMTests.Guest.Value
 ## The guest's generated data against the Rust's manifest
 
 `scripts/guest-export` writes the compiled guest (its code `Spec/Data/Bytecode*.lean`, its
-function table `LeanVM/Guest/Data/Functions.lean`), its source
-AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
-of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code
-length, the function count, the source's functions and constant arrays, the source's placeholders'
-log size; the instructions of each opcode by a compiled run (`OpcodeCounts.lean`).
+function table `LeanVM/Guest/Data/Functions.lean`), the compiler's test programs (`Programs.lean`)
+and what the Rust reports of the deployed guest (`Manifest.lean`); `guest-core` the guest's constants
+(`Data/Consts.lean`). Recomputed here from the Lean data: the log size, the code length, the function
+count, the placeholders' log size; the instructions of each opcode by a compiled run
+(`OpcodeCounts.lean`).
 That `guestProgram` is the bytecode the Rust proves, every instruction, is
 `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fiatShamirIv`).
 -/
@@ -1666,11 +1666,8 @@ open LeanVM.Core LeanVM.Guest LeanVM.Guest.Data
 example : functions.length = Manifest.functionCount := by decide +kernel
 example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kernel
 
-/- The source's placeholders are those of the bytecode's size. -/
+/- The guest's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize
-
-/- The guest's source has `main`. -/
-#guard guest.funcs.any (·.name == "main")
 
 /- The compiler's twenty test programs. -/
 #guard Programs.all.length = 20
@@ -1833,10 +1830,37 @@ def #3(%#0):
 
 /-! ### Guest functions
 
-`@inline` helpers run through a `main` of their own, on the guest's definitions. -/
+`@inline` helpers run through a `main` of their own, on source definitions of the guest's helpers
+(as the zkDSL guest wrote them). -/
 
-/-- A guest function. -/
-def guestFn (n : String) : Func := (Data.guest.funcs.find? (·.name == n)).getD default
+/-- `pack64x2(a, b)`: `assert_in_k`, then `a + 2^64·b`. -/
+def fnPack64x2 : Func :=
+  ⟨"pack64x2", [⟨"a", .runtime .scalar⟩, ⟨"b", .runtime .scalar⟩], [.scalar],
+    [.mk 563 (.call "assert_in_k" [.var "a", .var "b"]),
+      .mk 564 (.ret [.add (.var "a") (.mul (.lit 18446744073709551616) (.var "b"))])],
+    true⟩
+
+/-- `g_power_of_word(value)`: six hinted bits, each boolean by a second write, the word they weigh
+to, and `∏ (1 + bit·(1 + g^(2^j)))`. -/
+def fnGPowerOfWord : Func :=
+  ⟨"g_power_of_word", [⟨"value", .runtime .scalar⟩], [.scalar],
+    [.mk 782 (.let_ "bits" (.stackBuf 6)),
+      .mk 783 (.call "hint_decompose_bits" [.var "bits", .var "value", .lit 6]),
+      .mk 784 (.let_ "word" (.lit 0)),
+      .mk 785 (.let_ "g_value" (.gpow 0)),
+      .mk 786 (.unroll "j" (.lit 0) (.lit 6) [
+        .mk 787 (.let_ "bit" (.index (.var "bits") (.var "j"))),
+        .mk 788 (.store (.var "bits") (.var "j") (.mul (.var "bit") (.var "bit"))),
+        .mk 789 (.let_ "word" (.add (.var "word") (.mul (.var "bit") (.pow (.lit 2) (.var "j"))))),
+        .mk 790 (.let_ "g_value" (.mul (.var "g_value")
+          (.add (.lit 1) (.mul (.var "bit") (.add (.lit 1) (.genPow (.pow (.lit 2) (.var "j"))))))))]),
+      .mk 791 (.assertEq (.var "word") (.var "value")),
+      .mk 792 (.ret [.var "g_value"])],
+    false⟩
+
+/-- A guest function, by name. -/
+def guestFn (n : String) : Func :=
+  ([fnPack64x2, fnGPowerOfWord].find? (·.name == n)).getD default
 
 /-- A statement. -/
 def st (k : StmtKind) : Source.Stmt := .mk 0 k
@@ -1847,8 +1871,7 @@ def publish (a b : Expr) : List Source.Stmt :=
 
 /-- A `main` beside these guest functions. -/
 def withGuest (fs : List String) (body : List Source.Stmt) : Source.Program :=
-  ⟨{ name := "main", params := [], returnShapes := [], body, inline := false } :: fs.map guestFn,
-    Data.guest.constArrays⟩
+  ⟨{ name := "main", params := [], returnShapes := [], body, inline := false } :: fs.map guestFn, []⟩
 
 /-- `r = pack64x2(a, b)`, published. -/
 def packMain (a b : Expr) : Source.Program :=

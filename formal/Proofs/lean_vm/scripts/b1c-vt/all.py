@@ -64,6 +64,7 @@ def main(check):
         shutil.copytree(ROOT / TABLES, mirror / TABLES)
         (mirror / 'LeanVM/Guest/Data').symlink_to(ROOT / 'LeanVM/Guest/Data')
         (mirror / 'LeanVM/Guest/Pack').symlink_to(ROOT / 'LeanVM/Guest/Pack')
+        (mirror / 'LeanVM/Guest/Program').symlink_to(ROOT / 'LeanVM/Guest/Program')
         shutil.copy(HERE.parent / 'coredata.py', mirror / 'scripts' / 'coredata.py')
         def run(args, out=None):
             r = subprocess.run([sys.executable, '-I', *args], cwd=gen, capture_output=True, text=True)
