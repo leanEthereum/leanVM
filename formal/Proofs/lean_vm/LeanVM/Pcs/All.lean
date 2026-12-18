@@ -34,6 +34,7 @@ public import LeanVM.Pcs.RpmCalls
 public import LeanVM.Pcs.Sound.AnyProgram
 public import LeanVM.Pcs.Sound.Bound
 public import LeanVM.Pcs.Sound.Break
+public import LeanVM.Pcs.Sound.Calls
 public import LeanVM.Pcs.Sound.Cert
 public import LeanVM.Pcs.Sound.Engine
 public import LeanVM.Pcs.Sound.EngineBound
