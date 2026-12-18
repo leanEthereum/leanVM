@@ -15,17 +15,15 @@ import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
-public import LeanVM.Guest.B2C.Cells
 import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
 import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.ResA
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopTree
-import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Fs.PlainRoundP
 import Clean.Circuit.Explicit
@@ -48,14 +46,13 @@ own (`vt_zc_front`); a tail call keeps the header and the rest of the parameters
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section
 
 /-- **The rounds loop's cursor in `verify_tables`' stream.** -/
-def VtLQ (r : Ref) (J : Inst) : Prop :=
+def VtLQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables_loop0» σ bufs kids →
     ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "xk")) = gen ^ j ∧
@@ -118,10 +115,9 @@ theorem l10_next {x N rounds rkb cprod cur : E} {rets : List E} {j : ℕ}
 
 /-! ## `verify_tables`' calls -/
 
-theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
-    V.n (val% «verify_tables» "stream") ∈ (coreOf (fn_idx% «verify_tables»)).params ∧
-    cellJ (fn_idx% «verify_tables») (.n (val% «verify_tables» "stream")) = 2 + val% «verify_tables» "stream" ∧
-    2 + val% «verify_tables» "stream" < fsN (fn_idx% «verify_tables») := by
+theorem vt_facts : (fn% «verify_tables»).loop = false ∧
+    val% «verify_tables» "stream" < (fn% «verify_tables»).params.length ∧
+    (fn% «verify_tables»).params[val% «verify_tables» "stream"]? = some (.n (val% «verify_tables» "stream")) := by
   decide +kernel
 
 /-- **The table sumcheck's rounds loop's setup**: its counter starts at `1`, and the first round record holds the
@@ -143,19 +139,13 @@ theorem vt_l10_sites : Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tab
     (args == l10ArgsV && rets == [])) (fn% «verify_tables»).body = true := by
   decide +kernel
 
-theorem vt_l10_site {c : Call} (ha : c.args = l10ArgsV) (hr : c.rets = []) :
-    ∃ s, siteOf (fn_idx% «verify_tables») c = some s := by
-  unfold siteOf
-  rw [ha, hr]
-  exact Option.isSome_iff_exists.mp (by decide +kernel)
-
 /-! ## Down the honest tree -/
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **The rounds loop's cursor passes down from `verify_tables`, and from one round to the next.** -/
 theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VtLQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (VtLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -190,33 +180,20 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
   · -- `verify_tables`' call
     obtain rfl : fI = fn_idx% «verify_tables» := hnI.symm.trans hL
     obtain rfl : fnI = fn% «verify_tables» := Option.some.inj (hfI.symm.trans vt_find)
-    obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx vt_idx
-    have hcore : coreOf (fn_idx% «verify_tables») = fn% «verify_tables» := by
-      rw [hci']; exact Option.some.inj (hfi.symm.trans vt_find)
-    have hw' : walk σI (coreOf (fn_idx% «verify_tables»)).body = .ret es vs := by rw [hcore]; exact hw
-    obtain ⟨hloop, hp20, h20, h22⟩ := vt_facts
+    obtain ⟨hloop, hlen, hpS⟩ := vt_facts
     -- the site
     have hs := Res.calls_sites vt_l10_sites hw c hc
     rw [hcf] at hs
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
-    obtain ⟨s, hsite⟩ := vt_l10_site hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt vt_idx hw' i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloop]; simp), hsite] at hH
+    have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloop]; simp)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
-    -- the stream at `verify_tables`' frame
-    have hfb := inst_fb hr hI (by rw [hIt]) vt_idx
-    have hF0 := inst_frame hr hI hIt vt_idx hw'
-    obtain ⟨hlt22, hm22⟩ := ref_read hr (by rw [h20]; omega)
-      (hF0.val (.n (val% «verify_tables» "stream")) (List.mem_append_left _ (List.mem_append_left _ hp20))
-        (by rw [h20]; omega) (by rw [h20]; omega))
-    rw [h20] at hlt22 hm22
+    -- the stream at `verify_tables`' frame, its parameter
+    obtain ⟨hlt22, hm22⟩ := param_mem hr hI hIt hfI hlen
+    rw [(List.getElem?_eq_some_iff.mp hpS).2] at hm22
     -- `verify_tables`' cursor and its rounds' setup
-    obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hfI hb
     obtain ⟨e2638, hrec0⟩ := vt_zc_front hVt
     obtain ⟨p, n, e5, e2545, hn, hroom⟩ := hQ r hr I hI σI bufsI kidsI hIt
@@ -233,7 +210,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     obtain rfl : fI = fn_idx% «verify_tables_loop0» := hnI.symm.trans hS
     obtain rfl : fnI = fn% «verify_tables_loop0» := Option.some.inj (hfI.symm.trans find_l10)
     obtain ⟨c0, p0', prest, hps, hca, hi0, hH⟩ :=
-      loop_tail_hdr hfI hll (by rw [hbc]; decide) hIt hw hh hci hcf
+      loop_tail_hdr hr hfI hll (by rw [hbc]; decide) hI hIt hw hh hci hcf
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hca] at hpar
@@ -241,7 +218,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     -- the round's cursor
     obtain ⟨a, jI, n, q, hhdI, ha22, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI σI bufsI kidsI hIt
-    obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
+    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     have hrel := Tree.Valid.rel _ hv
     unfold Tree.Valid at hv
     obtain ⟨fn', hf'', hp', -⟩ := hv
@@ -261,7 +238,7 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
 
 /-- **The rounds loop's cursor at every honest instance**, given `verify_tables`' (`VtQAll`). -/
 theorem vtLQ_all_of (hQ : VtQAll) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtLQ r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VtLQ r J := by
   refine insts_all hr (vtLQ_step_of hQ hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

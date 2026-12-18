@@ -16,14 +16,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Mem
 @[expose] public section
 
 /-- **`verify_tables`' precondition** at an instance, on the table reader. -/
-def VtPQ (r : Ref) (J : Inst) : Prop :=
+def VtPQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables» σ bufs kids →
     ∃ pi logMem weights point values, Tables.TablesPre pi logMem weights point values r.img.read
       ((List.range 17).map fun k ↦ σ (.n k))
 
 /-- **`VtPQ` at every honest instance**, of every reference that holds. -/
 def VtPQAll : Prop :=
-  ∀ r : Ref, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtPQ r J
+  ∀ r : PRef, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VtPQ r J
 
 end
 

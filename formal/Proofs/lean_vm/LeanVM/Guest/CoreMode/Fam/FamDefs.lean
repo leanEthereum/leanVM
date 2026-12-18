@@ -25,7 +25,6 @@ namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (PowTree)
-open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 

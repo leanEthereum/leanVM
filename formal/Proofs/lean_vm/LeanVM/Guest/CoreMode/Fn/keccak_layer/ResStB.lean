@@ -13,7 +13,6 @@ import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop0
 import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Sig.Decide
-import LeanVM.Guest.B2C.CplSpec
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -25,10 +24,8 @@ cursor's product.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.VerifySub
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec

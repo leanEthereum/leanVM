@@ -6,25 +6,25 @@
 
 module
 
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B2C.Cells
 import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.ResA
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopTree
-import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Clean.Circuit.Basic
@@ -52,7 +52,6 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -69,15 +68,12 @@ def stArgs (o : ℕ) (rem : Bool) : List V :=
   if rem then [.n (o + 1028), .n (valf% «keccak_layer» "rem_g"), .n (o + 1017), .n (o + 1021), .n (o + 1025)]
   else [.n (o + 1016), .n (valf% «keccak_layer» "step_g"), .n (o + 1010), .n (o + 1008), .n (o + 1009)]
 
-/-- The layer's index. -/
-def layIdx (first : ℕ) : ℕ := if first = 1 then fn_idx% «keccak_layer__L1» else fn_idx% «keccak_layer__L0»
-
 /-- The layer's calls of its loops: at their arguments, returning nothing. -/
 def laySiteP (first : ℕ) (g : FnId) (args rets : List V) : Bool :=
   [false, true].all fun rem ↦ g != stLoop first rem || (args == stArgs (layOff first) rem && rets == [])
 
 /-- **A loop's cursor in the layer's stream.** -/
-def LoopQ (r : Ref) (J : Inst) : Prop :=
+def LoopQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, ∀ rem, f = stLoop first rem →
     ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j < n ∧ n < 32 ∧
@@ -152,28 +148,20 @@ theorem room_step {S q n j : ℕ} (h : j < n) (h' : q + S * (n - j) ≤ 8192) : 
   rw [e, Nat.mul_succ] at h'
   omega
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-! ## The layer's calls -/
 
-theorem layIdx_eq {first : ℕ} (hf : first < 2) : idxOf (layerName first) = some (layIdx first) := by
-  interval_cases first <;> decide +kernel
-
-theorem layIdx_facts {first : ℕ} (hf : first < 2) :
-    cellJ (layIdx first) (.n (valf% «keccak_layer» "stream")) = 12 ∧ 12 < fsN (layIdx first) ∧ (coreOf (layIdx first)).loop = false := by
-  interval_cases first <;> decide +kernel
+/-- **The layer is no loop helper.** -/
+theorem lay_loop {first : ℕ} (hf : first < 2) {fn : Fn} (h : coreProgram.find? (layerName first) = some fn) :
+    fn.loop = false := by
+  interval_cases first
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer265); decide +kernel
+  · obtain rfl := Option.some.inj (h.symm.trans B1.VerifySub.find_layer264); decide +kernel
 
 /-- **The layer calls its loops only at their sites.** -/
-theorem lay_sites {first : ℕ} (hf : first < 2) : Res.sitesB (laySiteP first) (coreOf (layIdx first)).body = true := by
+theorem lay_sites {first : ℕ} (hf : first < 2) : Res.sitesB (laySiteP first) (layerT first) = true := by
   interval_cases first <;> decide +kernel
-
-/-- Each loop's site in the layer's plumbing. -/
-theorem lay_site {first : ℕ} (hf : first < 2) (rem : Bool) {c : Call} (ha : c.args = stArgs (layOff first) rem)
-    (hr : c.rets = []) : ∃ s, siteOf (layIdx first) c = some s := by
-  unfold siteOf
-  rw [ha, hr]
-  refine Option.isSome_iff_exists.mp ?_
-  interval_cases first <;> cases rem <;> decide +kernel
 
 theorem packSetupT_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (packSetupT (layOff first) first) = true := by
   interval_cases first <;> decide +kernel
@@ -201,7 +189,7 @@ theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kre
 
 /-- **A loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (LoopQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt first hf rem hfL
   have hct : c.taken = true := by
@@ -218,7 +206,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
   rw [hfL] at hfn
   obtain rfl : fn = fl := Option.some.inj (hfn.symm.trans hfl)
   rw [hpl] at hpar
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   -- the counter below the bound, at the callee
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
@@ -239,31 +227,19 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
   rcases hcal with hL | ⟨hS, hl⟩
   · -- the layer's call
     obtain rfl : fI = layerName first := hnI.symm.trans hL
-    have hjL := layIdx_eq hf
-    obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx hjL
-    obtain rfl : fnI = coreOf (layIdx first) := by rw [hci']; exact Option.some.inj (hfI.symm.trans hfi)
     obtain ⟨fL, hfL', hbL, hpL⟩ := layer_fn hf
-    obtain rfl : coreOf (layIdx first) = fL := Option.some.inj (hfI.symm.trans hfL')
-    obtain ⟨h12, h12', hloopL⟩ := layIdx_facts hf
+    obtain rfl : fnI = fL := Option.some.inj (hfI.symm.trans hfL')
+    have hloopL := lay_loop hf hfI
     -- the site
-    have hs := List.all_eq_true.mp (Res.calls_sites (lay_sites hf) hw c hc) rem (by cases rem <;> simp)
+    have hs := List.all_eq_true.mp (Res.calls_sites (by rw [hbL]; exact lay_sites hf) hw c hc) rem
+      (by cases rem <;> simp)
     rw [hcf, hfL] at hs
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
-    obtain ⟨s, hsite⟩ := lay_site hf rem hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt hjL hw i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloopL]; simp), hsite] at hH
-    -- the stream at the layer's frame
-    have hfb := inst_fb hr hI (by rw [hIt]) hjL
-    have hF0 := inst_frame hr hI hIt hjL hw
-    have hp10 : V.n 10 ∈ (coreOf (layIdx first)).params := by rw [hpL]; simp
-    obtain ⟨hlt12, hm12⟩ := ref_read hr (by rw [h12]; omega)
-      (hF0.val (.n 10) (List.mem_append_left _ (List.mem_append_left _ hp10)) (by rw [h12]; omega)
-        (by rw [h12]; omega))
-    rw [h12] at hlt12 hm12
+    have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloopL]; simp)
+    -- the stream at the layer's frame, its parameter `10`
+    obtain ⟨hlt12, hm12⟩ := param_mem hr hI hIt hfI (k := 10) (by rw [hpL]; simp)
+    simp only [hpL, List.getElem_map, List.getElem_range] at hm12
     -- the layer's cursor and its setup
     obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := hLay r hr I hI _ σI bufsI kidsI hIt first hf rfl
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
@@ -298,7 +274,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     obtain rfl : fI = f := (hnI.symm.trans hS).trans hfL.symm
     obtain rfl : fnI = fn := Option.some.inj (hfI.symm.trans (by rw [hfL]; exact hfn))
     obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ :=
-      loop_tail_hdr hfI hl (by rw [hbc]; exact List.not_mem_nil) hIt hw hh hci hcf
+      loop_tail_hdr hr hfI hl (by rw [hbc]; exact List.not_mem_nil) hI hIt hw hh hci hcf
     -- the parameters: the counter stepped, the rest kept
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
@@ -326,7 +302,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
 
 /-- **A loop's cursor at every honest instance.** -/
 theorem loopQ_all (hr : r.Ok) (hLay : LayQAll) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LoopQ r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LoopQ r J := by
   refine insts_all hr (loopQ_step hr hLay) fun J hm ↦ ?_
   intro f σ bufs kids hJt first hf rem hfL
   have hn := hm _ _ _ _ hJt

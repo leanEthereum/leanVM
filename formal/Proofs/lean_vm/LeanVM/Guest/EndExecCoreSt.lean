@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Core.Value.Bits
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import Clean.Circuit.Explicit
@@ -89,7 +90,7 @@ theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreM
 
 /-- **A stream-cursor loop's linked cells** at its frame: the caller's cell `D` its first ghost word, the caller's
 frame its second. -/
-theorem stGlF {r : Ref} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
+theorem stGlF {r : PRef} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
     (hgh : Cf.H.sig.ghosts = 2) (hD : D ≠ 0) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
     (haD : a + D < maxCells) :
     GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++

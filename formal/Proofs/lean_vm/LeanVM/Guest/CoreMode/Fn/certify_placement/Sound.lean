@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Data
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Fam
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.certify_placement
@@ -47,9 +48,7 @@ ranks into as many groups, onto (`cp_onto`), which the core route's `cpPerm` fam
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (alignA)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Tables
 open LeanVM.Core.Value (gen_pow_ne_zero)
 open LeanVM.Protocol.Verifier (gen)
@@ -167,10 +166,10 @@ theorem cp_onto {rd : K → Option E} {σ : Core.Val}
 /-- **Rank `1`'s key is nonzero** at every honest instance: the word at its group's cell (`cp_keys`). -/
 theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_placement» "key@2")) := by
   intro r hr I hI σ bufs kids hIt
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
-  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
+  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
     (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
@@ -196,7 +195,7 @@ public section
 
 /-- **`certify_placement`'s cell `[group_base]·g^k`, `k < 9`, is one of `[group_base]·[v]` over its ranks' groups** (`cpPerm`): the
 ranks' groups are onto (`cp_onto`). -/
-theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cpPerm_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.cpPerm fn x = true) : x.Holds σ := by
   match x, h with
@@ -209,12 +208,12 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn0, hfn, hps, hbody⟩ := B1.Tables.cpFound
     obtain rfl : fn = fn0 := Option.some.inj (hf.symm.trans hfn)
-    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
+    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
     rw [hbody, holdsList_append, holdsList_noRet _ B1.Tables.cpPre_noRet] at hb
     have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
       (carryQ_all hr I hI _ σ bufs kids ht fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
         (by rw [hps]; rfl)).1
-    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco

@@ -99,7 +99,6 @@ def render():
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
     t.append('/-- **`anyLink`\'s checks.** -/\n'
              'theorem anyLink_ok : LinkOk anyLink where\n'
-             '  idx := by decide +kernel\n'
              '  origin := by decide +kernel\n'
              '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by decide +kernel)\n'
              '  callers := rangeOk_all anyCallers_all\n'

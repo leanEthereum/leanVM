@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.CoreResG
+public import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.CoreMode.LoopBC
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.B2C.Cells
@@ -469,46 +470,12 @@ noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
-/-- The numbers `l` as the bits of a number (`testBit_keyBits`). -/
-def keyBits : List ℕ → ℕ
-  | [] => 0
-  | f :: l => keyBits l ||| 1 <<< f
-
-theorem testBit_keyBits (l : List ℕ) (f : ℕ) : (keyBits l).testBit f = l.contains f := by
-  induction l with
-  | nil => simp [keyBits]
-  | cons g l ih =>
-    rw [keyBits, Nat.testBit_or, ih, Nat.shiftLeft_eq, Nat.one_mul, Nat.testBit_two_pow, List.contains_cons,
-      Bool.or_comm]
-    cases h : f == g
-    · simp only [beq_eq_false_iff_ne, ne_eq] at h
-      simp [Ne.symm h]
-    · simp only [beq_iff_eq] at h
-      simp [h]
-
-theorem lookup_isSome_eq {β : Type} (l : List (ℕ × β)) (f : ℕ) : (l.lookup f).isSome = (l.map (·.1)).contains f := by
-  induction l with
-  | nil => rfl
-  | cons p l ih =>
-    rw [List.map_cons, List.contains_cons, List.lookup_cons]
-    cases f == p.1 <;> simp [ih]
-
-/-- The functions with a semantic contract, as bits (`FnReg.sems`). -/
-kernel_lit semsBits : ℕ := keyBits (FnReg.sems.map (·.1))
-
-/-- The functions whose semantic obligations are proved by hand, as bits (`FnReg.semFns`). -/
-kernel_lit semFnsBits : ℕ := keyBits (FnReg.semFns.map (·.1))
-
 /-- `semB` reading the registries' keys from their bits: a function off the hand-proved list without a search of the
 lists (`semBK_eq`). -/
 noncomputable def semBK (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
   Bool.rec ((!Cf.X.main || !semsBits.testBit Cf.fn.id) && (Cf.xpre.isEmpty && Cf.xpost.isEmpty &&
       !semsBits.testBit Cf.fn.id && en.all fun p ↦ !semsBits.testBit p.1))
     (semB en Cf) (semFnsBits.testBit Cf.fn.id)
-
-theorem semOf_isNone (f : FnId) : (FnReg.semOf f).isNone = !semsBits.testBit f := by
-  rw [← semsBits_eq, testBit_keyBits, ← lookup_isSome_eq, FnReg.semOf]
-  cases FnReg.sems.lookup f <;> rfl
 
 theorem semBK_eq (en : List (FnId × ℕ)) (Cf : CFun) : semBK en Cf = semB en Cf := by
   unfold semBK

@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.B1.Opening.WalkPath
 
@@ -35,7 +35,7 @@ def oqPaths (sh : OqShape) : ℕ := if sh.base = 1 then 2 else 1
 /-- **The level at an instance of an opening function**, a row `(specialization, loop, first, shape)` of
 `openingQueriesLoops`: the level's records and tables at its parameters; at a loop iteration, the word at the link
 cell its first path reads the run before from, `links·x^paths`; at `opening_first`, the links start with `0`. -/
-def OqQ (r : Ref) (J : Inst) : Prop :=
+def OqQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ p ∈ openingQueriesLoops,
     (f = p.1 → ∃ n cd,
       OqRecs r.img.read p.2.2.2.pd (σ (.n oqMQueries)) (σ (.n oqMNLast)) (σ (.n oqMTabs)) n cd) ∧

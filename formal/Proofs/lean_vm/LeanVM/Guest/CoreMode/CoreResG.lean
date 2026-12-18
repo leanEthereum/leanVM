@@ -158,8 +158,42 @@ noncomputable def resFamG (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) (
   ((resFam fn xc r || resQ fn r || rcPts fn r || rcTab fn r || ownFam fn r) && r.vals.all (Nat.blt · GB)) ||
     mlSub fn r || stSub fn r || cmSub fn r || gwFam fn gw r || vgSub fn r
 
+/-- **Every residual of a heap certificate `H` of function `fn` of a family**, its cells `xc` powers of `g`. -/
+noncomputable def resOkF (fn : Fn) (H : HCert) (xc : List ℕ) : Bool := H.res.all (resFamG fn xc H.sig.gw)
+
 /-- **Every residual of the function's heap certificate of a family.** -/
-noncomputable def resOk (Cf : CFun) : Bool := Cf.H.res.all (resFamG Cf.fn Cf.xc Cf.H.sig.gw)
+noncomputable def resOk (Cf : CFun) : Bool := resOkF Cf.fn Cf.H Cf.xc
+
+/-- **The caller's cells of a function's ghost words**: a frame loop's (`cmK`: the entries, `limit`), a stream-cursor
+loop's (`stK`: the stream), a ghost family specialization's (`mlK`: the entries table), none else. Ghost `j` of an
+instance is the word at cell `ghostDs f [j]` of the frame its header names: at a call from another function its
+caller's parameter `d - 2`, at a loop's tail call its own ghost `j`. -/
+noncomputable def ghostDs (f : FnId) : List ℕ :=
+  match FnReg.cmLoops.lookup f with
+  | some p => p.2.2.2.2
+  | none => match stLoops.lookup f with
+    | some p => [p.1]
+    | none => match FnReg.mlLoops.lookup f with
+      | some _ => [2]
+      | none => []
+
+theorem ghostDs_cm {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : cmK fn = some p) : ghostDs fn.id = p.2.2.2.2 := by
+  simp only [cmK] at h
+  simp [ghostDs, h]
+
+theorem ghostDs_st {fn : Fn} {p : ℕ × ℕ × ℕ} (hc : cmK fn = none) (h : stK fn = some p) : ghostDs fn.id = [p.1] := by
+  simp only [cmK, stK] at hc h
+  simp [ghostDs, hc, h]
+
+theorem ghostDs_ml {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hc : cmK fn = none) (hs : stK fn = none)
+    (h : mlK fn = some p) : ghostDs fn.id = [2] := by
+  simp only [cmK, stK, mlK] at hc hs h
+  simp [ghostDs, hc, hs, h]
+
+theorem ghostDs_none {fn : Fn} (hc : cmK fn = none) (hs : stK fn = none) (hm : mlK fn = none) :
+    ghostDs fn.id = [] := by
+  simp only [cmK, stK, mlK] at hc hs hm
+  simp [ghostDs, hc, hs, hm]
 
 /-- **The ghost family's links** (`ml`): its caller's cells as its function's data says (`mlK`: the entries table
 its one ghost slot, the bound its parameter `limit`); it names no ghost value. -/
@@ -176,16 +210,19 @@ noncomputable def alGl (Cf : CFun) : Bool :=
 
 /-- **Own parameter words as the ghost slots** (`HSig.gw`): ghost `j` the word at the `j`-th cell, one per ghost, over
 values below `GB`, and the function naming no ghost value (`ngB`). -/
-noncomputable def gwSlots (Cf : CFun) : Bool :=
-  Nat.beq Cf.H.sig.ghosts Cf.H.sig.gw.length && decide (Cf.H.sig.gw.map (·.2) = List.range Cf.H.sig.gw.length) &&
-    (Cf.H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB Cf.fn
+noncomputable def gwSlotsF (fn : Fn) (H : HCert) : Bool :=
+  Nat.beq H.sig.ghosts H.sig.gw.length && decide (H.sig.gw.map (·.2) = List.range H.sig.gw.length) &&
+    (H.sig.gw.all fun x ↦ x.1.bases.all fun b ↦ Nat.blt b.1 GB) && ngB fn
 
-/-- **An instance's ghost words, its own parameter words** (`gwSlots`): ghost `j` the reference's word at the `j`-th
+/-- `gwSlotsF` of a function's certificate. -/
+noncomputable def gwSlots (Cf : CFun) : Bool := gwSlotsF Cf.fn Cf.H
+
+/-- **An instance's ghost words, its own parameter words** (`gwSlotsF`): ghost `j` the reference's word at the `j`-th
 cell's address at `σ` (`setG`), `GwR`. -/
-theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : gwSlots Cf = true) :
-    GwR img Cf.H.sig (setG σ (Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
+theorem gwR_setGF {κ : ℕ} {img : MemoryImage κ} {fn : Fn} {H : HCert} {σ : Val} (h : gwSlotsF fn H = true) :
+    GwR img H.sig (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) := by
   intro c j hc
-  simp only [gwSlots, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
+  simp only [gwSlotsF, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq, List.all_eq_true, Nat.blt_eq] at h
   obtain ⟨⟨⟨hgh, hix⟩, hlt⟩, -⟩ := h
   obtain ⟨i, hi, hci⟩ := List.getElem_of_mem hc
   have hij : j = i := by
@@ -194,19 +231,24 @@ theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : g
     rw [List.getElem?_range hi] at h1
     exact Option.some.inj h1
   subst hij
-  have haddr : c.addrW (vw (setG σ (Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0))) =
+  have haddr : c.addrW (vw (setG σ (H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0))) =
       c.addrW (vw σ) := by
     unfold CCell.addrW
     rw [valW_congr fun b hb ↦ ?_]
     exact setG_eq (show (V.n b.1).idx < GB from hlt (c, j) hc b hb)
   rw [haddr]
-  have hO := ownG_setG (G := Cf.H.sig) (σ := σ)
-    (gw := Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) (by rw [List.length_map, hgh])
-  have hj : j < Cf.H.sig.ghosts := by rw [hgh]; exact hi
+  have hO := ownG_setG (G := H.sig) (σ := σ)
+    (gw := H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0) (by rw [List.length_map, hgh])
+  have hj : j < H.sig.ghosts := by rw [hgh]; exact hi
   have h2 := congrArg (·[j]?) hO
   simp only [ownG, List.getElem?_map, List.getElem?_range hj, Option.map_some, List.getElem?_eq_getElem hi,
     hci] at h2
   exact Option.some.inj h2
+
+/-- **An instance's ghost words, its own parameter words** (`gwSlots`), as `gwR_setGF`. -/
+theorem gwR_setG {κ : ℕ} {img : MemoryImage κ} {Cf : CFun} {σ : Val} (h : gwSlots Cf = true) :
+    GwR img Cf.H.sig (setG σ (Cf.H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)) :=
+  gwR_setGF h
 
 /-- **`glOk` of a function no ghost family names** (`cmK`, `stK`, `mlK` none): no linked cell, or `anyLink`'s, with
 no ghost; or its own parameter words as its ghost slots (`gwSlots`); or a loop callee of `anyLink` (`alGl`). -/

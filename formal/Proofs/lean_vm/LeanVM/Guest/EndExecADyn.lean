@@ -7,8 +7,7 @@
 
 module
 
-import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.EndExecAReady
+public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.Memory.Scope
 import LeanVM.Guest.Checked.PowTree
 import LeanVM.Guest.B1.Placement.Common
@@ -16,14 +15,14 @@ import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.CoreMode.Gen.CarryOk
 import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Semantics.Lemmas
 import LeanVM.Guest.Bridge.Pair
-import LeanVM.Guest.B2C.CellsHold
 import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.Generator
 import Common.FieldBridge
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
-import LeanVM.Guest.CoreMode.Fam.ResF
 
 /-!
 # Dynamic sizes are powers of `g`
@@ -594,23 +593,24 @@ end
 
 section
 
-variable {r : Ref}
+variable {r : PRef}
 
 theorem ref_rd (hr : r.Ok) : ∀ a w, r.img.read a = some w → a ≠ 0 := fun a w h ↦ by
-  obtain ⟨i, -, rfl⟩ := read_pow h (logMemorySize_le_28 (e := r.exec) hr.size)
+  obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by have := hr.log28; omega) r.img).mp h
+  rw [hi]
   exact gpow_ne_zero i
 
 /-- **The reference memory is as the nonzero facts' check asks**: of at most `2^28` words, so a range
 check bounds an exponent (`B1.Tables.tb_rc_sound'`). -/
 theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
   refine ⟨ref_rd hr, fun {x y t1 t2 m} hm h1 h2 h3 ↦ ?_⟩
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨e, he, hx⟩ := B1.Tables.tb_rc_sound' (by omega) r.img (K := m + 1) (k := ofK (addressOfIndex m))
     (by omega) (by omega) (by rw [Nat.add_sub_cancel]) h1 h2 h3
   exact ⟨e, by omega, by rw [hx, Value.gen_pow_eq_ofK]⟩
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
-theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
   have hname : fn.id = f := Program.id_of_find? hf
@@ -648,7 +648,7 @@ theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- **The carried parameters pass down a call.** -/
 theorem carryNzQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) CarryNzQ := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) CarryNzQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by
@@ -704,13 +704,19 @@ theorem carryNzQ_step (hr : r.Ok) :
 
 set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
-theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
+theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
   subst hn
   have : ∀ c ∈ carriedNz, c.1 ≠ fn_idx% «main» := by decide
   exact absurd hcf (this c hc)
+
+/-- **Every dynamic `HeapBuf`'s size is a power of `g`**, at each honest instance of every honest run. -/
+@[expose] def DynPow : Prop :=
+  ∀ r : PRef, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids,
+    I.t = .node f σ bufs kids → ∀ d s,
+    Ev.atom (.hint (.allocDyn d s)) ∈ I.t.events coreProgram → I.t.val s = ofK (addressOfIndex (logG (I.t.val s)))
 
 end
 

@@ -37,8 +37,8 @@ public section
 /-- **`verify_tables`' reads past its table sumcheck** (`vtStC`) at an honest instance, given its cursor (`VtQAll`):
 the last record's cursor `σ cursor@5` is `15 + 3n` words past the frame's cursor (`vt_cur5`), which `VtQ` puts `p`
 words into the stream with room for the reads. -/
-theorem vtStC_inst_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtStC_inst_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.vtStC fn x = true) : x.Holds σ := by
   match x, h with
@@ -49,8 +49,8 @@ theorem vtStC_inst_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
     subst hf'
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans vt_find)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := hQ r hr I hI σ bufs kids ht
-    obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
     have hcur : σ (.n (val% «verify_tables» "cursor@5")) =
         σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 15 + 3 * n) := by
@@ -93,14 +93,14 @@ theorem l10_atoms_fn :
 
 /-- **`verify_tables`' rounds loop's cursor** in the stream, given `verify_tables`' (`VtQAll`): `VtLQ` and the
 iteration's record and load. -/
-theorem st_vt_of (hQ : VtQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_vt_of (hQ : VtQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_tables_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧
       q + 3 ≤ 8192 := by
   obtain ⟨a, jj, n, q, hhd, ha22, -, -, hjn, -, hld, hroom⟩ := vtLQ_all_of hQ hr I hI σ bufs kids ht
-  obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := hr.instValid hI ht
+  obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn' = fn% «verify_tables_loop0» := Option.some.inj (hf'.symm.trans find_l10)
   obtain ⟨t6, t7, t8, tl⟩ := l10_atoms_fn
   have m6 : σ (.n (val% «verify_tables_loop0» "rd~0")) = σ (.n (val% «verify_tables_loop0» "xk")) * σ (.n (val% «verify_tables_loop0» "xk")) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp t6))
@@ -143,10 +143,10 @@ theorem expFacts_ok_of (hP : VtPQAll) : ∀ c ∈ expFacts, ExpOk c := by
   · exact ⟨pt.length, hlen, hgmu⟩
   · exact ⟨lm, show lm < 33 by omega, hds 0 (by simp)⟩
   · -- `dims_g`'s other words: the tables' log-heights, below `31`, by its body (`vt_pads`)
-    obtain ⟨args, rets, hJv⟩ := hr.instValid hJ hJt
-    obtain ⟨-, hbJ⟩ := Res.holds_of_valid Res.fs_pos hJv vt_find
+    obtain ⟨args, rets, hJv⟩ := inst_valid' hr hJ hJt
+    obtain ⟨-, hbJ⟩ := Res.holds_of_valid hr.fs_pos hJv vt_find
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hbJ
-    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨τ, -, -, h1, h2, -⟩ := B1.Tables.vt_pads (by omega) r.img rfl σ hVt k (by simpa using hk)
     exact ⟨τ, h1, h2⟩
 

@@ -64,9 +64,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Mode LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (Wit expFacts dimFacts
   claimPairs busPairs tabPairs TermFront)
 open LeanVM.Protocol.Verifier (gen Layout BusResult ColumnClaim)
@@ -75,7 +73,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- **What `verify_sub` hands `check_opening_terminal`, at its instances.** -/
-def TermQ (r : Ref) (J : Inst) : Prop :=
+def TermQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «check_opening_terminal» → ∀ fn,
     coreProgram.find? f = some fn → TermFront r.img.read (fn.params.map σ)
 
@@ -218,21 +216,11 @@ theorem dimH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : 
 
 end
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-! ## At the honest frames -/
 
-section
 
-variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
-end
-
-section
-
-variable {A : FnId → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
-end
 
 end
 

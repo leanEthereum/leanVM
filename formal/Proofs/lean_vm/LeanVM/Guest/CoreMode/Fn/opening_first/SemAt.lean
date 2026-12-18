@@ -14,7 +14,6 @@ import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Opening.QueriesSound
 import LeanVM.Guest.B1.Opening.QueriesFns
 import Clean.Circuit.Explicit
@@ -43,7 +42,7 @@ theorem first_notLoopB : ∀ p ∈ openingQueriesLoops, p.2.2.2.base = 1 →
 
 /-- **`opening_first`'s obligations at an honest instance**, for core data of the deployed function with the
 registry's contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
-theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
+theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId × FnId × FnId × OqShape}
     (hp : p ∈ openingQueriesLoops) (hb1 : p.2.2.2.base = 1) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (hIt : I.t = .node p.2.2.1 σ bufs kids) {Cf : CFun} (hfind : coreProgram.find? p.2.2.1 = some Cf.fn)
     (hsm : Cf.sm p.2.2.1 = some (oqFirstSem p.2.2.2.pd)) (hsmR : ∀ f ∈ level0RowFns, Cf.sm f = some l0RowSem)
@@ -55,7 +54,7 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
     (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
   obtain ⟨n, hn1, hn11, hnl, hinj⟩ := (hM _ σ bufs kids hIt p hp).2.2 rfl hb1
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨-, -, -, -, hpd24⟩ := oqSide_all p hp
   obtain ⟨-, -, -, -, hvb⟩ := oq_rows p hp
   obtain ⟨hnlb, hnrow⟩ := first_notLoopB p hp hb1

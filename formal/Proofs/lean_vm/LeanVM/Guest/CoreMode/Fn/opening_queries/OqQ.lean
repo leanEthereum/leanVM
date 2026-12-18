@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
 import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
 import LeanVM.Guest.CoreMode.Fam.MonoChain
@@ -20,7 +21,6 @@ public import LeanVM.Guest.B1.Opening.QueriesFlatC
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.EndExecW
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Place.LqProof
 import LeanVM.Guest.B1.Opening.QueriesMainW
 import LeanVM.Guest.B1.Opening.QueriesMain
@@ -190,16 +190,16 @@ theorem loop1A_calls (s : Oq) (rows : List FnId) :
   · rcases key _ h with ⟨a, h'⟩ | ⟨x, arms, h'⟩ | ⟨x', a, r, h'⟩ <;> cases h'
     rfl
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **The level passes down**: from `level_queries` to `opening_queries`, from it to its loop and to `opening_first`,
 and from one iteration to the next. -/
 theorem oqQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (OqQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt p hp
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
+  have hκ : r.κ ≤ 32 := le_trans (hr.log28) (by norm_num)
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
   obtain ⟨hcal1, hcal2, hcal3⟩ := oq_callers p hp
@@ -207,8 +207,8 @@ theorem oqQ_step (hr : r.Ok) :
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨hs, hb01, hpd, -, hpd24⟩ := oqSide_all p hp
   -- the caller's body, in the program's relation, and a frame map naming its frame
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨hpI, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨hpI, hbK⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   have hbI : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σI fnI.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fnI.body id (fun _ h ↦ h) hbK
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfI hpI hbI
@@ -428,7 +428,7 @@ theorem oqQ_step (hr : r.Ok) :
 
 /-- **The level at every honest instance of an opening function.** -/
 theorem oqQ_all (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OqQ r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, OqQ r J := by
   refine insts_all hr (oqQ_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2, h3⟩ := oq_ne_main p hp

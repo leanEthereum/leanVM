@@ -66,9 +66,9 @@ theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openin
 /-- **Its family**: its windows read through the run before, which is `0`, the links starting with `0`. -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
-  have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  have hκ : r.κ ≤ 32 := le_trans (hr.log28) (by norm_num)
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   obtain ⟨fn', hfn', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hc
