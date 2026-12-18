@@ -1,677 +1,390 @@
 module
 
 public import LeanVM.Pcs.Sound.Extractor
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanVM.Protocol.ToVCVio.Rom.CostPotential
 import LeanVM.Protocol.Compile.Rom.Encoding
-import LeanVM.Protocol.Whir.Complete.Tables
-import Common.Lanes
-import LeanVM.Protocol.Whir.Sound.Tuple
+import ToCslib.Probability.UniformOn
 
 /-!
 # The commitment binds: the probabilities of the extractor's events
 
-The events of `extract_of_static` (`Pcs/Sound/ExtractStatic.lean`) are rare in the random-oracle
-experiment split at the commitment (`commitExperiment`): the adversary's commit phase `A₁`, its
-opening phase `A₂`, then the verifier `V`, against the two lazily sampled random oracles over one
-ordered log (`LeanVM.Protocol.Rom.loggedRO`); the outcome holds the commit phase's output, the
-length `k` of the log when it ends and the final log. Read without `k`, it is the logged
-experiment of `A₁ >>= A₂` (`map_commitExperiment`).
+The events of `extractOn_of_static` (`Pcs/Sound/ExtractStatic.lean`) are rare in the random-oracle
+experiment split at the commitment (`commitRun`): a commit phase `A₁`, then a second phase `B` (the
+opening phase and the verifier) from the log the commit phase left, against the lazily sampled
+hash oracle and permutation over one ordered log (`Rom.loggedRO`); the outcome holds the two
+outputs, the length `k` of the log at the commitment and the final log.
 
-* `prEvent_badFrom_le`: an event "some fresh entry from position `k` on is bad for the entries
-  before it" has probability at most `N·δ` over `N` queries, if every fresh hash query has at most
-  a `δ` fraction of bad answers and no permutation answer is bad: the engine's potential on logs
-  (`prEvent_run_loggedRO_le_of_freshStepBound`) with the event's indicator.
+* `prEvent_ood_le`: **(iv) and (v), paid by the Keccak-256 queries alone.** A coordinate answer
+  is uniform in `E` (the last 24 bytes of the first 256 bits of a uniform answer,
+  `card_coordinateOf_preimage_le`), and at most `C(L, 2)` of its values make two candidates agree
+  that did not, at most `L` make a candidate fit that did not (`card_colliding_le`,
+  `card_fitting_le`), `L` a bound on the candidates of a word (`listMax0`). So
+  `Pr[OodColl ∨ NonConstFit] ≤ δ · E[K]`, with `δ = (C(L, 2) + L)/2^192` (`oodCost`) and `K` the
+  number of Keccak-256 entries of the final log (`keccakEntries`): no other query pays. It is
+  the potential bound paid by a cost (`Rom.lintegral_run_loggedRO_add_le_of_costStep`) on each
+  phase, the second phase's bound the first's leaf condition.
+* `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
+  cost of a query in the round-by-round analysis (`pcsEps`).
+* `lintegral_keccakEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
+  so the events have probability at most `2^-160` for each query.
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
-  with probability `2^-256`, so `RootHit` has probability at most `N/2^256` over the `N` queries
-  after it.
-* `prEvent_oodColl_le` (iv): a coordinate answer is uniform in `E` (the last 24 bytes of a uniform
-  digest, `card_oodCoordinate_preimage_le`), and the multilinear difference of two members,
-  restricted to the coordinates still unknown, is affine in it: if it is not identically zero, at
-  most one value makes it so (`card_zeroing_le`). So `OodColl` has probability at most
-  `N·C(L, 2)/2^192`, `L` a bound on the lists' sizes.
-* `prEvent_nonConstFit_le` (v): likewise one member and the committed value, `N·L/2^192` over the
-  `N` queries after the commitment.
+  with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
+  of the second phase.
 -/
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of the states must never be unfolded by unification. -/
 attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest
-  LeanVM.Protocol.Compile.instFintypeKState
+  LeanVM.Protocol.Compile.instFintypeKState instFintypeVector
 
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier
-open OracleComp OracleSpec
+open LeanVM.Protocol.Verifier LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
+open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
+
+variable (rd : WordReading)
 
 /-! ## The experiment split at the commitment -/
 
 /-- **The logged experiment split at the commitment**: the commit phase `A₁` against the logged
-random oracles (`Rom.loggedRO`) from the empty log, then the opening phase `A₂` on its output and
-the verifier `V` on the opening, from the log the commit phase left. The outcome is the commit
-phase's output, the opening and the verdict, the length of the log at the commitment, and the
-final log. -/
-noncomputable def commitExperiment {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
-    (A₂ : γ → OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool) :
-    ProbComp ((γ × α × Bool) × ℕ × Compile.Rom.Log) :=
+oracles (`Rom.loggedRO`) from the empty log, then the second phase `B` on its output, from the log
+the commit phase left. The outcome is the two outputs, the length of the log at the commitment,
+and the final log. -/
+noncomputable def commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) : ProbComp ((γ × β) × ℕ × Rom.Log 5) :=
   (simulateQ Rom.loggedRO A₁).run [] >>= fun p ↦
-    (fun r : (α × Bool) × Compile.Rom.Log ↦ ((p.1, r.1.1, r.1.2), p.2.length, r.2)) <$>
-      (simulateQ Rom.loggedRO (A₂ p.1 >>= fun a ↦ (a, ·) <$> V a)).run p.2
-
-/-- **Read without the split, it is the logged experiment** of the two phases together. -/
-theorem map_commitExperiment {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
-    (A₂ : γ → OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool) :
-    (fun z ↦ ((z.1.2.1, z.1.2.2), z.2.2)) <$> commitExperiment A₁ A₂ V =
-      Rom.logExperiment (A₁ >>= A₂) V := by
-  unfold commitExperiment Rom.logExperiment
-  rw [bind_assoc, simulateQ_bind, StateT.run_bind, map_bind]
-  refine bind_congr fun p ↦ ?_
-  rw [Functor.map_map]
-  exact id_map _
-
-/-! ## The coordinates -/
-
-/-- **24 bytes are determined by their element** (`elementOfBytes`). -/
-theorem eq_of_elementOfBytes {B B' : Compile.Bytes} (hB : B.length = 24) (hB' : B'.length = 24)
-    (h : elementOfBytes B = elementOfBytes B') : B = B' := by
-  have hlane : ∀ i < 3, littleEndianLane B.reverse i = littleEndianLane B'.reverse i := by
-    intro i hi
-    have := congrArg (fun e : E ↦ (e.limb ⟨i, hi⟩).lane) h
-    interval_cases i <;> simpa [elementOfBytes] using this
-  have hrev : B.reverse = B'.reverse := by
-    refine List.ext_getElem (by simp [hB, hB']) fun p h1 h2 ↦ ?_
-    have hp : p < 24 := by simpa [hB] using h1
-    have := congrArg (fun w ↦ (wordBytes w).getD (p % 8) 0) (hlane (p / 8) (by omega))
-    simp only [RpmVcv.wordBytes_leLane_getD _ _ _ (Nat.mod_lt _ (by norm_num)),
-      show 8 * (p / 8) + p % 8 = p by omega] at this
-    rwa [List.getD_eq_getElem _ _ h1, List.getD_eq_getElem _ _ h2] at this
-  exact List.reverse_inj.mp hrev
-
-/-- A digest's lanes: its first word, then the words of its bytes after the first eight. -/
-theorem toList_digest (d : Digest256) :
-    d.toList = Extraction.bytesWord (digestBytes d) ::
-      Extraction.bytesLanes 3 ((digestBytes d).drop 8) := by
-  have h := Extraction.MerkleProofs.bytesDigest_digestBytes_append d []
-  rw [List.append_nil] at h
-  conv_lhs => rw [← h]
-  rw [Extraction.MerkleProofs.toList_bytesDigest]
-  rfl
-
-/-- **A digest is determined by its coordinate and its first word.** -/
-theorem eq_of_oodCoordinate {d d' : Digest256} (h0 : d[0] = d'[0])
-    (h : oodCoordinate d = oodCoordinate d') : d = d' := by
-  have hlen : ∀ d : Digest256, ((digestBytes d).drop (32 - 24)).length = 24 := fun d ↦ by
-    simp [Extraction.MerkleProofs.length_digestBytes]
-  have hdrop := eq_of_elementOfBytes (hlen d) (hlen d') h
-  have hw : ∀ d : Digest256, Extraction.bytesWord (digestBytes d) = d[0] := by
-    intro d
-    have := congrArg (fun l : List UInt64 ↦ l[0]?) (toList_digest d)
-    simp only [List.getElem?_cons_zero, Vector.getElem?_toList] at this
-    simpa using this.symm
-  apply Vector.toList_inj.mp
-  rw [toList_digest d, toList_digest d', hw, hw, h0]
-  exact congrArg _ (congrArg _ hdrop)
-
-open Classical in
-/-- **A coordinate is uniform**: at most `|T|·2^64` digests give a coordinate in `T`, as the
-coordinate is the last 24 bytes of the digest. -/
-theorem card_oodCoordinate_preimage_le (T : Finset E) :
-    (Finset.univ.filter fun d : Digest256 ↦ oodCoordinate d ∈ T).card ≤ T.card * 2 ^ 64 := by
-  calc (Finset.univ.filter fun d : Digest256 ↦ oodCoordinate d ∈ T).card
-      ≤ (T ×ˢ (Finset.univ : Finset UInt64)).card := by
-        refine Finset.card_le_card_of_injOn (fun d ↦ (oodCoordinate d, d[0]))
-          (fun d hd ↦ Finset.mem_product.mpr ⟨(Finset.mem_filter.mp hd).2, Finset.mem_univ _⟩) ?_
-        · intro d _ d' _ h
-          exact eq_of_oodCoordinate (Prod.mk.inj h).2 (Prod.mk.inj h).1
-    _ = T.card * 2 ^ 64 := by
-        rw [Finset.card_product, Finset.card_univ, Compile.Rom.card_uint64]
-
-/-! ## One coordinate -/
-
-/-- **The equality kernel is affine in each coordinate.** -/
-theorem eqEval_set : ∀ (l r : List E) (b : ℕ) (c : E),
-    eqEval l (r.set b c) - eqEval l (r.set b 0) = c * (eqEval l (r.set b 1) - eqEval l (r.set b 0))
-  | [], r, b, c => by simp
-  | _ :: _, [], b, c => by simp
-  | x :: l, z :: r, 0, c => by
-    simp only [List.set_cons_zero, Whir.Complete.eqEval_cons]
-    ring
-  | x :: l, z :: r, b + 1, c => by
-    simp only [List.set_cons_succ, Whir.Complete.eqEval_cons]
-    linear_combination (1 + x + z) * eqEval_set l r b c
-
-/-- **A multilinear extension is affine in each coordinate.** -/
-theorem multilinearEval_set {m : ℕ} {f : List E} (hf : f.length = 2 ^ m) {z : List E}
-    (hz : z.length = m) (b : ℕ) (c : E) :
-    multilinearEval f (z.set b c) - multilinearEval f (z.set b 0) =
-      c * (multilinearEval f (z.set b 1) - multilinearEval f (z.set b 0)) := by
-  have hl : ∀ c, (z.set b c).length = m := fun c ↦ by rw [List.length_set, hz]
-  rw [Whir.Complete.multilinearEval_eq_sum m f _ hf (hl c),
-    Whir.Complete.multilinearEval_eq_sum m f _ hf (hl 0),
-    Whir.Complete.multilinearEval_eq_sum m f _ hf (hl 1), ← Finset.sum_sub_distrib,
-    ← Finset.sum_sub_distrib, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  linear_combination f.getD i 0 * eqEval_set (EndToEnd.boolPoint m i) z b c
-
-/-- `F` is affine in coordinate `b` on the points of `n` coordinates. -/
-def AffineIn (n b : ℕ) (F : List E → E) : Prop :=
-  ∀ z : List E, z.length = n → ∀ c,
-    F (z.set b c) - F (z.set b 0) = c * (F (z.set b 1) - F (z.set b 0))
-
-/-- A coordinate `b` unknown in a partial point is below its length. -/
-theorem lt_length_of_unknown {p : List (Option E)} {b : ℕ} (hb : p[b]? = some none) :
-    b < p.length := by
-  by_contra hn
-  rw [List.getElem?_eq_none (by omega)] at hb
-  exact absurd hb (by simp)
-
-/-- A completion of a partial point, its unknown coordinate `b` set, completes the point with
-`b` known. -/
-theorem completes_set {p : List (Option E)} {z : List E} (hz : Completes p z) {b : ℕ}
-    (hb : p[b]? = some none) (c : E) : Completes (p.set b (some c)) (z.set b c) := by
-  refine ⟨by simp [hz.1], fun b' a h ↦ ?_⟩
-  have hbl := lt_length_of_unknown hb
-  rw [List.getElem?_set] at h ⊢
-  by_cases hbb : b = b'
-  · subst hbb
-    simp only [↓reduceIte, hbl, hz.1] at h ⊢
-    simpa using h
-  · simp only [hbb, ↓reduceIte] at h ⊢
-    exact hz.2 b' a h
-
-open Classical in
-/-- **One coordinate zeroes a nonzero affine restriction at most once**: for `F` affine in an
-unknown coordinate `b` of a partial point `p`, at most one value `c` of the coordinate makes `F`
-vanish on `p` completed by `c` when it did not vanish on `p`. -/
-theorem card_zeroing_le {n b : ℕ} {F : List E → E} (hF : AffineIn n b F)
-    {p : List (Option E)} (hp : p.length = n) (hb : p[b]? = some none) :
-    (Finset.univ.filter fun c : E ↦ ¬ (∀ z, Completes p z → F z = 0) ∧
-      ∀ z, Completes (p.set b (some c)) z → F z = 0).card ≤ 1 := by
-  rw [Finset.card_le_one]
-  intro c₁ hc₁ c₂ hc₂
-  simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hc₁ hc₂
-  by_contra hne
-  apply hc₁.1
-  intro z hz
-  have hzl : z.length = n := hz.1.trans hp
-  have h1 := hc₁.2 _ (completes_set hz hb c₁)
-  have h2 := hc₂.2 _ (completes_set hz hb c₂)
-  have e1 := hF z hzl c₁
-  have e2 := hF z hzl c₂
-  have hD : F (z.set b 1) - F (z.set b 0) = 0 := by
-    have : (c₁ - c₂) * (F (z.set b 1) - F (z.set b 0)) = 0 := by
-      linear_combination e2 - e1 + h1 - h2
-    rcases mul_eq_zero.mp this with h | h
-    · exact absurd (sub_eq_zero.mp h) hne
-    · exact h
-  have h0 : F (z.set b 0) = 0 := by linear_combination h1 - e1 - c₁ * hD
-  have hbl : b < z.length := by rw [hzl, ← hp]; exact lt_length_of_unknown hb
-  have ez := hF z hzl z[b]
-  rw [List.set_getElem_self] at ez
-  linear_combination ez + h0 + z[b] * hD
-
-/-- `f` fitting `v` is a vanishing affine function. -/
-theorem affineIn_fit {n : ℕ} {f : List E} (hf : f.length = 2 ^ n) (b : ℕ) (v : E) :
-    AffineIn n b fun z ↦ multilinearEval f z - v := by
-  intro z hz c
-  linear_combination multilinearEval_set hf hz b c
-
-/-- Two tables agreeing is a vanishing affine function. -/
-theorem affineIn_agree {n : ℕ} {f g : List E} (hf : f.length = 2 ^ n) (hg : g.length = 2 ^ n)
-    (b : ℕ) : AffineIn n b fun z ↦ multilinearEval f z - multilinearEval g z := by
-  intro z hz c
-  linear_combination multilinearEval_set hf hz b c - multilinearEval_set hg hz b c
-
-open Classical in
-/-- **One coordinate makes a table fit a value at most once**: for a table `f` of `2^n` entries,
-a value `v` and a partial point `p` of `n` coordinates whose coordinate `b` is unknown, at most
-one value `c` of the coordinate makes `f` fit `v` on `p` completed by `c` when it did not fit on
-`p`. -/
-theorem card_transition_le {n : ℕ} {f : List E} (hf : f.length = 2 ^ n) {p : List (Option E)}
-    (hp : p.length = n) {b : ℕ} (hb : p[b]? = some none) (v : E) :
-    (Finset.univ.filter fun c : E ↦
-      ¬ FitsOn f p v ∧ FitsOn f (p.set b (some c)) v).card ≤ 1 := by
-  refine le_trans (Finset.card_le_card ?_) (card_zeroing_le (affineIn_fit hf b v) hp hb)
-  intro c hc
-  rw [Finset.mem_filter] at hc ⊢
-  refine ⟨Finset.mem_univ _, ?_⟩
-  unfold FitsOn at hc
-  exact ⟨fun h ↦ hc.2.1 fun z hz ↦ sub_eq_zero.mp (h z hz),
-    fun z hz ↦ sub_eq_zero.mpr (hc.2.2 z hz)⟩
-
-open Classical in
-/-- **One coordinate makes two tables agree at most once** (`card_transition_le` for the
-difference). -/
-theorem card_agree_transition_le {n : ℕ} {f g : List E} (hf : f.length = 2 ^ n)
-    (hg : g.length = 2 ^ n) {p : List (Option E)} (hp : p.length = n) {b : ℕ}
-    (hb : p[b]? = some none) :
-    (Finset.univ.filter fun c : E ↦
-      ¬ AgreeOn f g p ∧ AgreeOn f g (p.set b (some c))).card ≤ 1 := by
-  refine le_trans (Finset.card_le_card ?_) (card_zeroing_le (affineIn_agree hf hg b) hp hb)
-  intro c hc
-  rw [Finset.mem_filter] at hc ⊢
-  refine ⟨Finset.mem_univ _, ?_⟩
-  unfold AgreeOn at hc
-  exact ⟨fun h ↦ hc.2.1 fun z hz ↦ sub_eq_zero.mp (h z hz),
-    fun z hz ↦ sub_eq_zero.mpr (hc.2.2 z hz)⟩
-
-/-- Agreement is symmetric. -/
-theorem AgreeOn.symm {f g : List E} {p : List (Option E)} (h : AgreeOn f g p) : AgreeOn g f p :=
-  fun z hz ↦ (h z hz).symm
-
-/-! ## The inputs of the coordinates -/
-
-/-- A natural number below `256` is its byte. -/
-theorem eq_of_toUInt8_eq {a b : ℕ} (ha : a < 256) (hb : b < 256) (h : a.toUInt8 = b.toUInt8) :
-    a = b := by
-  have := congrArg UInt8.toNat h
-  simp only [Nat.toUInt8_eq, UInt8.toNat_ofNat'] at this
-  omega
-
-/-- **An out-of-domain input names its `n`, root, point and coordinate**, all below `256`. -/
-theorem oodInput_inj {s s' : Shape} {root root' : Digest256} {index index' b b' : ℕ}
-    (hn : s.n < 256) (hn' : s'.n < 256) (hi : index < 256) (hi' : index' < 256) (hb : b < 256)
-    (hb' : b' < 256) (h : oodInput s root index b = oodInput s' root' index' b') :
-    s.n = s'.n ∧ root = root' ∧ index = index' ∧ b = b' := by
-  unfold oodInput at h
-  obtain ⟨h1, h2⟩ := List.append_inj h (by
-    simp [Extraction.MerkleProofs.length_digestBytes])
-  obtain ⟨h3, h4⟩ := List.append_inj h1 (by simp)
-  have hr : root = root' := by
-    have := congrArg (fun x ↦ Extraction.bytesDigest (x ++ [])) h4
-    simpa only [Extraction.MerkleProofs.bytesDigest_digestBytes_append] using this
-  simp only [List.cons.injEq, and_true] at h2
-  simp only [List.append_cancel_left_eq, List.cons.injEq, true_and, and_true] at h3
-  exact ⟨eq_of_toUInt8_eq hn hn' h3, hr, eq_of_toUInt8_eq hi hi' h2.1,
-    eq_of_toUInt8_eq hb hb' h2.2⟩
-
-section Fresh
-
-open LeanVM.Protocol.Compile.Rom
-
-/-- **A fresh coordinate answer sets that coordinate of the partial point.** -/
-theorem partialPoint_append_fresh {ℓ : Log} {shape : Shape} {root : Digest256} {index b : ℕ}
-    {u : Digest256} (hn : shape.n < 256) (hi : index < 256) (hb : b < shape.n)
-    (hfresh : lookH ℓ (oodInput shape root index b) = none) :
-    partialPoint (lookH (ℓ ++ [.inl (oodInput shape root index b, u)])) shape root index =
-      (partialPoint (lookH ℓ) shape root index).set b (some (oodCoordinate u)) := by
-  refine List.ext_getElem (by simp [partialPoint]) fun b' h1 h2 ↦ ?_
-  have hb' : b' < shape.n := by simpa [partialPoint] using h1
-  rw [List.getElem_set]
-  simp only [partialPoint, List.getElem_map, List.getElem_range, lookH_append_inl]
-  by_cases hbb : b = b'
-  · subst hbb
-    simp [hfresh]
-  · have hne : oodInput shape root index b ≠ oodInput shape root index b' := fun h ↦
-      hbb (oodInput_inj hn hn hi hi (by omega) (by omega) h).2.2.2
-    simp [hbb, hne]
-
-/-- An unanswered coordinate is unknown in the partial point. -/
-theorem partialPoint_getElem?_fresh {H : Compile.Bytes → Option Digest256} {shape : Shape}
-    {root : Digest256} {index b : ℕ} (hb : b < shape.n)
-    (hfresh : H (oodInput shape root index b) = none) :
-    (partialPoint H shape root index)[b]? = some none := by
-  simp [partialPoint, hb, hfresh]
-
-/-- A partial point has `n` coordinates. -/
-theorem length_partialPoint (H : Compile.Bytes → Option Digest256) (shape : Shape) (root : Digest256)
-    (index : ℕ) : (partialPoint H shape root index).length = shape.n := by
-  simp [partialPoint]
-
-/-- A shape with a level `0` has at most `32` variables. -/
-theorem n_lt_of_levelZero {shape : Shape} {level : Level} (h0 : levelZero shape = some level) :
-    shape.n < 256 := by
-  unfold levelZero at h0
-  cases hl : ladder shape.n shape.logInvRate with
-  | none => simp [hl] at h0
-  | some levels =>
-    have hv : shape.Valid := by
-      by_contra hv
-      unfold ladder at hl
-      simp only [show ¬ Shape.Valid ⟨shape.n, shape.logInvRate⟩ from hv, ↓reduceIte,
-        reduceCtorEq] at hl
-    have := hv.2.1
-    simp only [maxVariables] at this
-    omega
-
-/-- The members of a list at level `0` have `2^n` entries. -/
-theorem length_of_mem_list0 {shape : Shape} {level : Level} (h0 : levelZero shape = some level)
-    {A D : ℕ} {word : ℕ → List K} {f : List E} (hf : f ∈ list0 level A D word) :
-    f.length = 2 ^ shape.n := by
-  rw [list0_eq (levelZero_facts h0).1] at hf
-  obtain ⟨U, -, rfl⟩ := Finset.mem_image.mp hf
-  rw [length_mainCells, (levelZero_facts h0).2.2.1]
-
-end Fresh
-
-/-! ## The potential of an event of fresh entries -/
-
-section Potential
-
-open LeanVM.Protocol.Compile.Rom
-
-/-- **Some fresh entry from position `k` on is bad** for the entries before it. -/
-def BadFrom (bad : Log → Entry → Prop) (k : ℕ) (ℓ : Log) : Prop :=
-  ∃ (j : ℕ) (hj : j < ℓ.length), k ≤ j ∧ bad (ℓ.take j) ℓ[j]
-
-theorem badFrom_append_left {bad : Log → Entry → Prop} {k : ℕ} {ℓ : Log}
-    (h : BadFrom bad k ℓ) (e : Entry) : BadFrom bad k (ℓ ++ [e]) := by
-  obtain ⟨j, hj, hk, hb⟩ := h
-  refine ⟨j, by simp; omega, hk, ?_⟩
-  rwa [List.take_append_of_le_length hj.le, List.getElem_append_left hj]
-
-theorem badFrom_of_append {bad : Log → Entry → Prop} {k : ℕ} {ℓ : Log} {e : Entry}
-    (h : BadFrom bad k (ℓ ++ [e])) : BadFrom bad k ℓ ∨ bad ℓ e := by
-  obtain ⟨j, hj, hk, hb⟩ := h
-  rcases Nat.lt_or_ge j ℓ.length with hjl | hjl
-  · left
-    refine ⟨j, hjl, hk, ?_⟩
-    rwa [List.take_append_of_le_length hjl.le, List.getElem_append_left hjl] at hb
-  · right
-    have hje : j = ℓ.length := by simp at hj; omega
-    subst hje
-    simpa using hb
-
-open Classical in
-/-- **The bound of an event of fresh entries**: if no permutation answer is bad and at most a
-`δ` fraction of the answers to each fresh hash query are, the event that some entry from position
-`k` on is bad has probability at most `Q·δ` over a run of at most `Q` queries from a log without
-it. -/
-theorem prEvent_badFrom_le {α : Type} (bad : Log → Entry → Prop) (k : ℕ) (δ : ℝ≥0∞)
-    (hF : ∀ ℓ p, ¬ bad ℓ (.inr p))
-    (hH : ∀ ℓ x, lookH ℓ x = none →
-      ((Finset.univ.filter fun u : Digest256 ↦ bad ℓ (.inl (x, u))).card : ℝ≥0∞) / 2 ^ 256 ≤ δ)
-    (oa : OracleComp KeccakCalls α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q) (ℓ₀ : Log)
-    (h₀ : ¬ BadFrom bad k ℓ₀) :
-    Pr{let z ← (simulateQ Rom.loggedRO oa).run ℓ₀}[BadFrom bad k z.2] ≤ Q * δ := by
-  let Φ : Log → ℝ≥0∞ := fun ℓ ↦ if BadFrom bad k ℓ then 1 else 0
-  have hΦ : Rom.LogFreshStepBound Φ δ := by
-    rw [Rom.logFreshStepBound_iff]
-    refine ⟨fun ℓ x hx ↦ ?_, fun ℓ s _ ↦ ?_⟩
-    · by_cases hb : BadFrom bad k ℓ
-      · have h1 : ∀ u, Φ (ℓ ++ [.inl (x, u)]) = 1 := fun u ↦ ite_eq_left (badFrom_append_left hb _)
-        rw [Finset.sum_congr rfl fun u _ ↦ h1 u, Finset.sum_const, Finset.card_univ,
-          nsmul_eq_mul, mul_one, show Φ ℓ = 1 from ite_eq_left hb]
-        exact ENNReal.div_le_of_le_mul (le_mul_of_one_le_left zero_le le_self_add)
-      · have hle : ∀ u, Φ (ℓ ++ [.inl (x, u)]) ≤ if bad ℓ (.inl (x, u)) then 1 else 0 := by
-          intro u
-          by_cases hb' : BadFrom bad k (ℓ ++ [.inl (x, u)])
-          · rcases badFrom_of_append hb' with h | h
-            · exact absurd h hb
-            · rw [ite_eq_left h]; exact (ite_eq_left hb').le
-          · exact (ite_eq_right hb').le.trans zero_le
-        refine (ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ hle u) _).trans ?_
-        rw [Finset.sum_boole, card_vec 4 _]
-        have := hH ℓ x ((Rom.lookL_eq_none_iff ℓ x).mpr hx)
-        rw [show ((2 ^ (64 * 4) : ℕ) : ℝ≥0∞) = 2 ^ 256 by norm_num]
-        exact this.trans le_add_self
-    · have h1 : ∀ u, Φ (ℓ ++ [.inr (s, u)]) = Φ ℓ := fun u ↦ by
-        by_cases hb : BadFrom bad k ℓ
-        · rw [show Φ ℓ = 1 from ite_eq_left hb]
-          exact ite_eq_left (badFrom_append_left hb _)
-        · have : ¬ BadFrom bad k (ℓ ++ [.inr (s, u)]) := fun h ↦
-            (badFrom_of_append h).elim hb (hF ℓ (s, u))
-          rw [show Φ ℓ = 0 from ite_eq_right hb]
-          exact ite_eq_right this
-      rw [Finset.sum_congr rfl fun u _ ↦ h1 u, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-      refine ENNReal.div_le_of_le_mul ?_
-      rw [mul_comm]
-      gcongr
-      exact le_self_add
-  have h := Rom.prEvent_run_loggedRO_le_of_freshStepBound hΦ oa Q hQ ℓ₀
-    (fun _ ℓ ↦ BadFrom bad k ℓ) fun z _ hz ↦ (ite_eq_left hz).ge
-  rw [show Φ ℓ₀ = 0 from ite_eq_right h₀, zero_add] at h
-  exact h
-
-end Potential
+    (fun r : β × Rom.Log 5 ↦ ((p.1, r.1), p.2.length, r.2)) <$>
+      (simulateQ Rom.loggedRO (B p.1)).run p.2
 
 /-! ## The counts of one fresh answer -/
 
-section Counts
+/-- **The Keccak-256 entries of a log**: its hash entries whose input ends with Keccak-256's
+suffix byte. -/
+def keccakEntries (ℓ : Rom.Log 5) : ℕ :=
+  Rom.countL (fun x : Bytes ↦ x.getLast? = some keccakTag) ℓ
 
-open LeanVM.Protocol.Compile.Rom
+/-- **The cost of a Keccak-256 query** for the out-of-domain events, at a bound `L` on the
+candidates of a word: `(C(L, 2) + L)/2^192`. -/
+noncomputable def oodCost (L : ℕ) : ℝ≥0∞ := ((L.choose 2 + L : ℕ) : ℝ≥0∞) / 2 ^ 192
 
-/-- `X / 2^256 ≤ L / 2^192` for `X ≤ L·2^64`. -/
-theorem div_two_pow_le {X L : ℕ} (h : X ≤ L * 2 ^ 64) :
-    (X : ℝ≥0∞) / 2 ^ 256 ≤ (L : ℝ≥0∞) / 2 ^ 192 := by
-  calc (X : ℝ≥0∞) / 2 ^ 256 ≤ ((L * 2 ^ 64 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by gcongr
-    _ = (L : ℝ≥0∞) / 2 ^ 192 := by
-        rw [show (2 : ℝ≥0∞) ^ 256 = 2 ^ 192 * 2 ^ 64 by norm_num, Nat.cast_mul, Nat.cast_pow,
-          Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ (by simp) (by simp)]
+theorem oodCost_ne_top (L : ℕ) : oodCost L ≠ ⊤ :=
+  ENNReal.div_ne_top (ENNReal.natCast_ne_top _) (by simp)
 
-open Classical in
-/-- **At most `|list|·2^64` answers to a fresh query make a member of `list` fit**, for a list
-of tables of `2^n` entries at a shape with a level `0`. -/
-theorem card_fitStep_le {shape : Shape} {level : Level} (h0 : levelZero shape = some level)
-    {root : Digest256} {values : E × E} {list : Finset (List E)}
-    (hlist : ∀ f ∈ list, f.length = 2 ^ shape.n) {ℓ : Log} {x : Compile.Bytes}
-    (hx : lookH ℓ x = none) :
-    (Finset.univ.filter fun u ↦ FitStep shape root values list ℓ (.inl (x, u))).card ≤
-      list.card * 2 ^ 64 := by
-  have hn := n_lt_of_levelZero h0
-  by_cases hex : ∃ index b, index < 2 ∧ b < shape.n ∧ x = oodInput shape root index b
-  · obtain ⟨index, b, hi, hb, rfl⟩ := hex
-    set p := partialPoint (lookH ℓ) shape root index
-    set v := if index = 0 then values.1 else values.2
-    let T := list.biUnion fun f ↦
-      Finset.univ.filter fun c ↦ ¬ FitsOn f p v ∧ FitsOn f (p.set b (some c)) v
-    have hT : T.card ≤ list.card := by
-      refine (Finset.card_biUnion_le_card_mul _ _ 1 fun f hf ↦ ?_).trans (by rw [mul_one])
-      exact card_transition_le (hlist f hf) (length_partialPoint _ _ _ _)
-        (partialPoint_getElem?_fresh hb hx) v
-    refine le_trans (Finset.card_le_card ?_)
-      ((card_oodCoordinate_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
-    intro u hu
-    rw [Finset.mem_filter] at hu ⊢
-    refine ⟨Finset.mem_univ _, ?_⟩
-    obtain ⟨index', b', hi', hb', hxe, f, hf, hnf, hfit⟩ := hu.2
-    obtain ⟨-, -, rfl, rfl⟩ := oodInput_inj hn hn (by omega) (by omega) (by omega) (by omega) hxe
-    rw [partialPoint_append_fresh hn (by omega) hb hx] at hfit
-    exact Finset.mem_biUnion.mpr ⟨f, hf, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hnf, hfit⟩⟩
-  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_)) zero_le
-    rintro u - ⟨index, b, hi, hb, hxe, -⟩
-    exact hex ⟨index, b, hi, hb, hxe⟩
+/-- **At the deployed list bound, a Keccak-256 query costs at most `2^-160`.** -/
+theorem oodCost_le : oodCost (2 ^ 11) ≤ 2⁻¹ ^ 160 := by
+  rw [oodCost, ENNReal.div_le_iff (by simp) (by simp), ← ENNReal.inv_pow, ← ENNReal.div_eq_inv_mul,
+    ENNReal.le_div_iff_mul_le (by simp) (by simp)]
+  have h : (2 ^ 11).choose 2 + 2 ^ 11 ≤ 2 ^ 32 := by decide +kernel
+  calc (((2 ^ 11).choose 2 + 2 ^ 11 : ℕ) : ℝ≥0∞) * 2 ^ 160 ≤ ((2 ^ 32 : ℕ) : ℝ≥0∞) * 2 ^ 160 := by
+        gcongr
+    _ = 2 ^ 192 := by
+        rw [Nat.cast_pow, Nat.cast_ofNat, ← pow_add]
+
+/-- `X / 2^320 ≤ M / 2^192` for `X ≤ M·2^128`, `2^320` the number of answers. -/
+private theorem div_card_le {X M : ℕ} (h : X ≤ M * 2 ^ 128) :
+    (X : ℝ≥0∞) / Fintype.card Digest320 ≤ (M : ℝ≥0∞) / 2 ^ 192 := by
+  rw [Compile.Rom.card_vec 5 _]
+  calc (X : ℝ≥0∞) / ((2 ^ (64 * 5) : ℕ) : ℝ≥0∞) ≤ ((M * 2 ^ 128 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+        rw [Nat.cast_pow, Nat.cast_ofNat]
+        gcongr
+    _ = (M : ℝ≥0∞) / 2 ^ 192 := by
+        rw [show (2 : ℝ≥0∞) ^ 320 = 2 ^ 192 * 2 ^ 128 by rw [← pow_add], Nat.cast_mul,
+          Nat.cast_pow, Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ (by simp) (by simp)]
 
 open Classical in
-/-- **At most `C(L, 2)·2^64` answers to a fresh query make two members of a list collide.** -/
-theorem card_collStep_le (logInvRate : ℕ) (A D : Shape → ℕ) (L : ℕ)
-    (hL : ∀ (n : ℕ) (level : Level) (word : ℕ → List K), levelZero ⟨n, logInvRate⟩ = some level →
-      (list0 level (A ⟨n, logInvRate⟩) (D ⟨n, logInvRate⟩) word).card ≤ L)
-    {ℓ : Log} {x : Compile.Bytes} (hx : lookH ℓ x = none) :
-    (Finset.univ.filter fun u ↦ CollStep logInvRate A D ℓ (.inl (x, u))).card ≤
-      L.choose 2 * 2 ^ 64 := by
-  by_cases hex : ∃ (n : ℕ) (level : Level) (root : Digest256) (index b : ℕ),
-      levelZero ⟨n, logInvRate⟩ = some level ∧ index < 2 ∧ b < n ∧
-      x = oodInput ⟨n, logInvRate⟩ root index b
-  · obtain ⟨n, level, root, index, b, h0, hi, hb, rfl⟩ := hex
-    have hn : n < 256 := n_lt_of_levelZero h0
-    set sh : Shape := ⟨n, logInvRate⟩
-    set Lst := list0 level (A sh) (D sh) (wordAt ℓ level sh root)
-    set p := partialPoint (lookH ℓ) sh root index
-    let bad : Finset (List E) → Finset E := fun s ↦ Finset.univ.filter fun c ↦
-      ∃ f ∈ s, ∃ g ∈ s, f ≠ g ∧ ¬ AgreeOn f g p ∧ AgreeOn f g (p.set b (some c))
-    let T := (Lst.powersetCard 2).biUnion bad
-    have hTs : ∀ s ∈ Lst.powersetCard 2, (bad s).card ≤ 1 := by
-      intro s hs
-      obtain ⟨hsub, hcard⟩ := Finset.mem_powersetCard.mp hs
-      obtain ⟨f₀, g₀, hne, rfl⟩ := Finset.card_eq_two.mp hcard
-      have hf₀ := length_of_mem_list0 h0 (hsub (Finset.mem_insert_self _ _))
-      have hg₀ := length_of_mem_list0 h0 (hsub (Finset.mem_insert_of_mem
-        (Finset.mem_singleton_self _)))
-      refine le_trans (Finset.card_le_card ?_)
-        (card_agree_transition_le hf₀ hg₀ (length_partialPoint _ _ _ _)
-          (partialPoint_getElem?_fresh hb hx))
-      intro c hc
-      rw [Finset.mem_filter] at hc ⊢
-      refine ⟨Finset.mem_univ _, ?_⟩
-      obtain ⟨f, hf, g, hg, hfg, hn', ha⟩ := hc.2
-      simp only [Finset.mem_insert, Finset.mem_singleton] at hf hg
-      rcases hf with rfl | rfl <;> rcases hg with rfl | rfl
-      · exact absurd rfl hfg
-      · exact ⟨hn', ha⟩
-      · exact ⟨fun h ↦ hn' h.symm, ha.symm⟩
-      · exact absurd rfl hfg
-    have hT : T.card ≤ L.choose 2 := by
-      refine (Finset.card_biUnion_le_card_mul _ _ 1 hTs).trans ?_
-      rw [mul_one, Finset.card_powersetCard]
-      exact Nat.choose_le_choose 2 (hL n level _ h0)
-    refine le_trans (Finset.card_le_card ?_)
-      ((card_oodCoordinate_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
-    intro u hu
+/-- **At most `C(L, 2)·2^128` answers to a fresh query make two candidates collide**, `L` a bound
+on the candidates of a word at the rate. -/
+theorem card_collStep_le {logInvRate L : ℕ}
+    (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) {ℓ : Rom.Log 5}
+    {x : Bytes} (hx : Rom.lookL ℓ x = none) :
+    (Finset.univ.filter fun u : Digest320 ↦ CollStep rd logInvRate ℓ (.inl (x, u))).card ≤
+      L.choose 2 * 2 ^ 128 := by
+  by_cases hex : ∃ (n : ℕ) (root : Digest320) (b : ℕ), Shape.Valid ⟨n, logInvRate⟩ ∧ b < n ∧
+      x = oodInput n root b ++ [keccakTag]
+  · obtain ⟨n, root, b, hv, hb, rfl⟩ := hex
+    have hn : n < 256 := hv.n_lt
+    obtain ⟨hfin, hcard⟩ := candidates_facts hv (rd (Rom.lookL ℓ) ⟨n, logInvRate⟩ root)
+    let T : Finset E := Finset.univ.filter fun c ↦
+      ∃ q ∈ candsAt rd ℓ ⟨n, logInvRate⟩ root, ∃ q' ∈ candsAt rd ℓ ⟨n, logInvRate⟩ root,
+        ¬ AgreeOn q q' (pointAt ℓ n root) ∧ AgreeOn q q' ((pointAt ℓ n root).set b (some c))
+    have hT : T.card ≤ L.choose 2 :=
+      (card_colliding_le hfin (pointAt_getElem?_fresh hb hx)).trans
+        (Nat.choose_le_choose 2 (hcard.trans (hL n hv)))
+    refine le_trans (Finset.card_le_card fun u hu ↦ ?_)
+      ((card_coordinateOf_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
     rw [Finset.mem_filter] at hu ⊢
     refine ⟨Finset.mem_univ _, ?_⟩
-    obtain ⟨n', level', root', index', b', h0', hi', hb', hxe, f, hf, g, hg, hfg, hnag, hag⟩ := hu.2
-    have hn' : n' < 256 := n_lt_of_levelZero h0'
-    obtain ⟨hnn, rfl, rfl, rfl⟩ := oodInput_inj hn hn' (by omega) (by omega) (by omega)
-      (by omega) hxe
-    simp only at hnn
-    subst hnn
-    rw [h0] at h0'
-    cases h0'
-    rw [partialPoint_append_fresh hn (by omega) hb hx] at hag
-    refine Finset.mem_biUnion.mpr ⟨{f, g}, Finset.mem_powersetCard.mpr ⟨?_, Finset.card_pair hfg⟩,
-      Finset.mem_filter.mpr ⟨Finset.mem_univ _, f, Finset.mem_insert_self _ _, g,
-        Finset.mem_insert_of_mem (Finset.mem_singleton_self _), hfg, hnag, hag⟩⟩
-    intro y hy
-    simp only [Finset.mem_insert, Finset.mem_singleton] at hy
-    rcases hy with rfl | rfl
-    · exact hf
-    · exact hg
-  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_)) zero_le
-    rintro u - ⟨n, level, root, index, b, h0, hi, hb, hxe, -⟩
-    exact hex ⟨n, level, root, index, b, h0, hi, hb, hxe⟩
+    obtain ⟨n', root', b', hv', hb', hxe, q, hq, q', hq', hnag, hag⟩ := hu.2
+    have hn' : n' < 256 := hv'.n_lt
+    obtain ⟨rfl, rfl, rfl⟩ := oodInput_inj hn hn' (by omega) (by omega)
+      (List.append_cancel_right hxe)
+    rw [pointAt_append_fresh hn hb hx] at hag
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, q, hq, q', hq', hnag, hag⟩
+  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_))
+      (Nat.zero_le _)
+    rintro u - ⟨n, root, b, hv, hb, hxe, -⟩
+    exact hex ⟨n, root, b, hv, hb, hxe⟩
 
-/-- **The deployed list bound**: at level `0`'s certified threshold and degree, a list has at most
-`L₀` members (`card_tlist_le_jl`, the Johnson count). -/
-theorem card_list0_le {shape : Shape} {level : Level} (h0 : levelZero shape = some level)
-    (word : ℕ → List K) :
-    (list0 level (pcsCodes shape 0).A (pcsCodes shape 0).D word).card ≤ (pcsCodes shape 0).L := by
-  have hv := valid_of_levelZero h0
-  obtain ⟨hlev, hi⟩ := pcsCodes_zero h0
-  have hdom := (levelZero_facts h0).1
-  rw [list0_eq hdom]
-  refine Finset.card_image_le.trans ?_
-  have hn : (pcsCodes shape 0).n = 2 ^ level.logDomain := by rw [n_eq hv hi, hlev]
-  have h := Whir.Sound.card_tlist_le_jl (dom0 level hdom) (wordQ level word) (pcsCodes shape 0).A
-    (pcsCodes shape 0).D (by rw [← hn]; exact gap hv hi)
-  refine h.trans (le_of_eq ?_)
-  show _ = Whir.jl (pcsCodes shape 0).n (pcsCodes shape 0).A (pcsCodes shape 0).D
-  rw [hn]
+open Classical in
+/-- **At most `|S|·2^128` answers to a fresh query make a stack of `S` fit**, for a finite set `S`
+of stacks at a valid shape. -/
+theorem card_fitStep_le {shape : Shape} (hv : shape.Valid) (commitment : Commitment)
+    {S : Set (Column shape.n)} (hS : S.Finite) {ℓ : Rom.Log 5} {x : Bytes}
+    (hx : Rom.lookL ℓ x = none) :
+    (Finset.univ.filter fun u : Digest320 ↦ FitStep shape commitment S ℓ (.inl (x, u))).card ≤
+      S.ncard * 2 ^ 128 := by
+  by_cases hex : ∃ b, b < shape.n ∧ x = oodInput shape.n commitment.root b ++ [keccakTag]
+  · obtain ⟨b, hb, rfl⟩ := hex
+    have hn := hv.n_lt
+    let T : Finset E := Finset.univ.filter fun c ↦
+      ∃ q ∈ S, ¬ FitsOn q (pointAt ℓ shape.n commitment.root) commitment.oodValue ∧
+        FitsOn q ((pointAt ℓ shape.n commitment.root).set b (some c)) commitment.oodValue
+    have hT : T.card ≤ S.ncard := card_fitting_le hS (pointAt_getElem?_fresh hb hx) _
+    refine le_trans (Finset.card_le_card fun u hu ↦ ?_)
+      ((card_coordinateOf_preimage_le T).trans (Nat.mul_le_mul_right _ hT))
+    rw [Finset.mem_filter] at hu ⊢
+    refine ⟨Finset.mem_univ _, ?_⟩
+    obtain ⟨b', hb', hxe, q, hq, hnf, hfit⟩ := hu.2
+    obtain ⟨-, -, rfl⟩ := oodInput_inj hn hn (by omega) (by omega) (List.append_cancel_right hxe)
+    rw [pointAt_append_fresh hn hb hx] at hfit
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, q, hq, hnf, hfit⟩
+  · refine le_of_eq_of_le (Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr ?_))
+      (Nat.zero_le _)
+    rintro u - ⟨b, hb, hxe, -⟩
+    exact hex ⟨b, hb, hxe⟩
 
-end Counts
+/-! ## The entries of the out-of-domain events -/
+
+/-- **A fresh entry appended to `ℓ` makes an out-of-domain event**, for a commitment output at a
+log of length `k`: a collision (`CollStep`), or, from the commitment on and at a valid shape, a
+fit of a candidate of the committed word (`FitStep`). -/
+def OodStep (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : Rom.Log 5) (e : Rom.Entry 5) :
+    Prop :=
+  CollStep rd shape.logInvRate ℓ e ∨ (shape.Valid ∧ k ≤ ℓ.length ∧
+    FitStep shape commitment (candsAt rd (ℓ.take k) shape commitment.root) ℓ e)
+
+/-- The out-of-domain events are the event that some entry of the log is an `OodStep`. -/
+theorem badAt_oodStep {shape : Shape} {commitment : Commitment} {k : ℕ} {ℓ : Rom.Log 5} :
+    Rom.BadAt (OodStep rd shape commitment k) ℓ ↔
+      OodColl rd shape.logInvRate ℓ ∨ NonConstFit rd shape commitment k ℓ := by
+  constructor
+  · rintro ⟨j, hj, hc | ⟨hv, hkj, hf⟩⟩
+    · exact Or.inl ⟨j, hj, hc⟩
+    · rw [List.length_take, min_eq_left hj.le] at hkj
+      rw [List.take_take, min_eq_left hkj] at hf
+      exact Or.inr ⟨hv, j, hj, hkj, hf⟩
+  · rintro (⟨j, hj, hc⟩ | ⟨hv, j, hj, hkj, hf⟩)
+    · exact ⟨j, hj, Or.inl hc⟩
+    · refine ⟨j, hj, Or.inr ⟨hv, ?_, ?_⟩⟩
+      · rw [List.length_take, min_eq_left hj.le]
+        exact hkj
+      · rw [List.take_take, min_eq_left hkj]
+        exact hf
+
+/-- At the commitment no fit has occurred: the out-of-domain events of the log are its
+collisions. -/
+theorem oodColl_of_badAt_oodStep {shape : Shape} {commitment : Commitment} {ℓ : Rom.Log 5}
+    (h : Rom.BadAt (OodStep rd shape commitment ℓ.length) ℓ) : OodColl rd shape.logInvRate ℓ := by
+  rcases (badAt_oodStep rd).mp h with h | ⟨-, j, hj, hkj, -⟩
+  · exact h
+  · omega
+
+open Classical in
+/-- **The out-of-domain events are paid by the Keccak-256 entries**: the indicator that some entry
+of the log is an `OodStep` rises, at a fresh query, by at most `oodCost L` for a Keccak-256 query
+and not at all for another. -/
+theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) {L : ℕ}
+    (hL : ∀ n, Shape.Valid ⟨n, shape.logInvRate⟩ → listMax0 ⟨n, shape.logInvRate⟩ ≤ L) :
+    Rom.LogCostStep
+      (fun ℓ : Rom.Log 5 ↦ if Rom.BadAt (OodStep rd shape commitment k) ℓ then 1 else 0)
+      (fun ℓ ↦ oodCost L * keccakEntries ℓ) := by
+  refine Rom.logCostStep_badAt _ _ _ (fun ℓ e h ↦ ?_) (fun ℓ x u h ↦ ?_) fun ℓ x hx _ ↦ ?_
+  · rcases h with h | ⟨-, -, h⟩ <;> exact h
+  · rcases h with ⟨n, root, b, -, -, rfl, -⟩ | ⟨-, -, b, -, rfl, -⟩ <;> simp
+  · refine (div_card_le (M := L.choose 2 + L) ?_).trans (le_of_eq rfl)
+    refine (Finset.card_le_card (t := (Finset.univ.filter fun u : Digest320 ↦
+        CollStep rd shape.logInvRate ℓ (.inl (x, u))) ∪ Finset.univ.filter fun u : Digest320 ↦
+        shape.Valid ∧ FitStep shape commitment (candsAt rd (ℓ.take k) shape commitment.root) ℓ
+          (.inl (x, u))) fun u hu ↦ ?_).trans ((Finset.card_union_le _ _).trans ?_)
+    · rw [Finset.mem_filter] at hu
+      rw [Finset.mem_union, Finset.mem_filter, Finset.mem_filter]
+      rcases hu.2 with h | ⟨hv, -, h⟩
+      · exact Or.inl ⟨Finset.mem_univ _, h⟩
+      · exact Or.inr ⟨Finset.mem_univ _, hv, h⟩
+    · rw [add_mul]
+      refine Nat.add_le_add (card_collStep_le rd hL hx) ?_
+      by_cases hv : shape.Valid
+      · obtain ⟨hfin, hcard⟩ :=
+          candidates_facts hv (rd (Rom.lookL (ℓ.take k)) shape commitment.root)
+        simp only [hv, true_and]
+        exact (card_fitStep_le hv commitment hfin hx).trans
+          (Nat.mul_le_mul_right _ (hcard.trans (hL shape.n hv)))
+      · simp [hv]
 
 /-! ## The bounds -/
 
-section Bounds
-
-open LeanVM.Protocol.Compile.Rom
-
-/-- The opening phase and the verifier together are bounded. -/
-theorem isTotalQueryBound_opening {α : Type} (A₂ : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool) {Q QV : ℕ} (hA₂ : IsTotalQueryBound A₂ Q)
-    (hV : ∀ a, IsTotalQueryBound (V a) QV) :
-    IsTotalQueryBound (A₂ >>= fun a ↦ (a, ·) <$> V a) (Q + QV) :=
-  isTotalQueryBound_bind hA₂ fun a ↦ (isQueryBound_map_iff (V a) _ QV _ _).mpr (hV a)
-
-/-- **(iii) The root is hit after the commitment** with probability at most `N/2^256`, `N` the
-queries of the opening phase and the verifier. -/
-theorem prEvent_rootHit_le {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
-    (A₂ : γ → OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
-    (root : γ → Digest256) (Q QV : ℕ) (hA₂ : ∀ c, IsTotalQueryBound (A₂ c) Q)
-    (hV : ∀ a, IsTotalQueryBound (V a) QV) :
-    Pr{let z ← commitExperiment A₁ A₂ V}[RootHit (root z.1.1) z.2.1 z.2.2] ≤
-      ((Q + QV : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+/-- **(iv) and (v), paid by the Keccak-256 queries.** In the experiment split at the commitment,
+an out-of-domain collision or a non-constant fit after the commitment has probability at most
+`oodCost L` times the expected number of Keccak-256 entries of the final log, `L` a bound on the
+candidates of a word at the rate. -/
+theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment)
+    {L : ℕ} (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) :
+    Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
+      NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
+      oodCost L * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] := by
   classical
-  unfold commitExperiment
+  let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
+  let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
+  let c : Rom.Log 5 → ℝ≥0∞ := fun ℓ ↦ oodCost L * keccakEntries ℓ
+  have hc : ∀ ℓ, c ℓ ≠ ⊤ := fun ℓ ↦
+    ENNReal.mul_ne_top (oodCost_ne_top L) (ENNReal.natCast_ne_top _)
+  let Φ : γ → ℕ → Rom.Log 5 → ℝ≥0∞ := fun a k ℓ ↦
+    if Rom.BadAt (OodStep rd ⟨n a, logInvRate⟩ (commitment a) k) ℓ then 1 else 0
+  let ev : (γ × β) × ℕ × Rom.Log 5 → Prop := fun z ↦ OodColl rd logInvRate z.2.2 ∨
+    NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2
+  have hev : ∀ z, Set.indicator {z | ev z} (1 : (γ × β) × ℕ × Rom.Log 5 → ℝ≥0∞) z =
+      Φ z.1.1 z.2.1 z.2.2 := fun z ↦ by
+    rw [Set.indicator_apply]
+    exact if_congr (badAt_oodStep rd (shape := ⟨n z.1.1, logInvRate⟩)).symm rfl rfl
+  -- the second phase, from the log `p.2` of the commitment
+  have hsecond : ∀ p : γ × Rom.Log 5,
+      ∫⁻ r, Φ p.1 p.2.length r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] + c p.2 ≤
+        (if OodColl rd logInvRate p.2 then 1 else 0) +
+          ∫⁻ r, c r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] := by
+    intro p
+    refine (Rom.lintegral_run_loggedRO_add_le_of_costStep hc
+      (logCostStep_oodStep rd ⟨n p.1, logInvRate⟩ (commitment p.1) p.2.length hL) (B p.1) p.2
+      (fun r ↦ Φ p.1 p.2.length r.2) (fun r ↦ c r.2) fun _ _ ↦ le_rfl).trans ?_
+    gcongr
+    by_cases h : Rom.BadAt (OodStep rd ⟨n p.1, logInvRate⟩ (commitment p.1) p.2.length) p.2
+    · rw [ite_eq_left h, ite_eq_left (oodColl_of_badAt_oodStep rd h)]
+    · rw [ite_eq_right h]
+      exact zero_le
+  -- the commit phase, from the empty log
+  have hfirst := Rom.lintegral_run_loggedRO_add_le_of_costStep hc
+    (Rom.logCostStep_badAt (CollStep rd logInvRate) _ (oodCost L) (fun _ _ h ↦ h)
+      (fun ℓ x u h ↦ by obtain ⟨_, _, _, -, -, rfl, -⟩ := h; simp)
+      fun ℓ x hx _ ↦ (div_card_le (card_collStep_le rd hL hx)).trans
+        (ENNReal.div_le_div_right (by exact_mod_cast Nat.le_add_right _ _) _))
+    A₁ []
+    (fun p ↦ ∫⁻ r, Φ p.1 p.2.length r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
+    (fun p ↦ ∫⁻ r, c r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
+    fun p _ ↦ hsecond p
+  rw [ite_eq_right Rom.not_badAt_nil, zero_add] at hfirst
+  have hzero : c [] = 0 := by simp [c, keccakEntries]
+  rw [hzero, add_zero] at hfirst
+  -- the two sides, phase by phase
+  rw [prEvent_eq_evalDist_of_discrete _ ev, ← lintegral_indicator_one MeasurableSet.of_discrete,
+    ← lintegral_const_mul' _ _ (oodCost_ne_top L)]
+  unfold commitRun
+  rw [lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete,
+    lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete]
+  simp only [lintegral_evalDist_map_of_discrete, hev]
+  exact hfirst
+
+/-- The candidates of a word at a valid shape are at most `2^11`. -/
+theorem listMax0_le {shape : Shape} (hv : shape.Valid) : listMax0 shape ≤ 2 ^ 11 := by
+  obtain ⟨_, _, F⟩ := level0Facts hv
+  exact F.hL11
+
+/-- **(iv) and (v), at the deployed list bound**: an out-of-domain collision or a non-constant fit
+after the commitment has probability at most `2^-160` times the expected number of Keccak-256
+entries of the final log. -/
+theorem prEvent_ood_pcsEps_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment) :
+    Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
+      NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
+      pcsEps * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] :=
+  (prEvent_ood_le rd A₁ B logInvRate n commitment fun _ hv ↦ listMax0_le hv).trans
+    (mul_le_mul_left (oodCost_le.trans_eq (by rw [pcsEps, securityBits])) _)
+
+/-- **The Keccak-256 entries are at most the queries**: the expected number of Keccak-256 entries
+of the final log is at most the number of queries of the two phases. -/
+theorem lintegral_keccakEntries_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (Q₁ Q : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁)
+    (hB : ∀ a, IsTotalQueryBound (B a) Q) :
+    ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] ≤ ((Q₁ + Q : ℕ) : ℝ≥0∞) := by
+  let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
+  let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
+  have hstep : ∀ c : ℝ≥0∞,
+      Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ (keccakEntries ℓ : ℝ≥0∞) + c) 1 := by
+    intro c
+    rw [Rom.logFreshStepBound_iff]
+    refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s _ ↦ ?_⟩
+    · simp only [keccakEntries, Rom.countL_append_inl, Rom.sum_const_div_card]
+      rw [add_right_comm]
+      gcongr ?_ + _
+      split <;> simp
+    · simp only [keccakEntries, Rom.countL_append_inr, Rom.sum_const_div_card]
+      exact le_self_add
+  have hsecond : ∀ p : γ × Rom.Log 5,
+      ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] ≤
+        (keccakEntries p.2 : ℝ≥0∞) + Q := fun p ↦ by
+    have h := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep 0) (B p.1)
+      Q (hB p.1) p.2 (fun r ↦ (keccakEntries r.2 : ℝ≥0∞)) fun _ _ ↦ le_self_add
+    rwa [add_zero, mul_one] at h
+  have hfirst := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep Q) A₁ Q₁
+    hA₁ [] (fun p ↦ ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
+    fun p _ ↦ hsecond p
+  unfold commitRun
+  rw [lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete]
+  simp only [lintegral_evalDist_map_of_discrete]
+  refine hfirst.trans (le_of_eq ?_)
+  simp [keccakEntries, add_comm]
+
+/-- **(iv) and (v), paid by every query**: an out-of-domain collision or a non-constant fit after
+the commitment has probability at most `2^-160` for each query of the two phases. -/
+theorem prEvent_ood_queries_le {γ β : Type} (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment)
+    (Q₁ Q : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁) (hB : ∀ a, IsTotalQueryBound (B a) Q) :
+    Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
+      NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
+      ((Q₁ + Q : ℕ) : ℝ≥0∞) * pcsEps := by
+  let _ : MeasurableSpace ((γ × β) × ℕ × Rom.Log 5) := ⊤
+  rw [mul_comm]
+  exact (prEvent_ood_pcsEps_le rd A₁ B logInvRate n commitment).trans
+    (mul_le_mul_right (lintegral_keccakEntries_le A₁ B Q₁ Q hA₁ hB) _)
+
+/-- **(iii) The root is hit after the commitment** with probability at most `Q/2^320`, `Q` the
+queries of the second phase. -/
+theorem prEvent_rootHit_le {γ β : Type} (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (root : γ → Digest320) (Q : ℕ)
+    (hB : ∀ a, IsTotalQueryBound (B a) Q) :
+    Pr{let z ← commitRun A₁ B}[RootHit (root z.1.1) z.2.1 z.2.2] ≤ (Q : ℝ≥0∞) / 2 ^ 320 := by
+  classical
+  unfold commitRun
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun p _ ↦ ?_
   rw [prEvent_map]
-  have h := prEvent_badFrom_le (fun _ e ↦ ∃ x, e = .inl (x, root p.1)) p.2.length (1 / 2 ^ 256)
-    (fun _ _ ⟨_, h⟩ ↦ by cases h) (fun ℓ x _ ↦ by
-      have hc : (Finset.univ.filter fun u : Digest256 ↦
-          ∃ x', (Sum.inl (x, u) : Entry) = .inl (x', root p.1)).card ≤ 1 := by
-        refine Finset.card_le_one.mpr fun a ha b hb ↦ ?_
-        rw [Finset.mem_filter] at ha hb
-        obtain ⟨_, ha⟩ := ha.2
-        obtain ⟨_, hb⟩ := hb.2
-        rw [(Prod.mk.inj (Sum.inl.inj ha)).2, (Prod.mk.inj (Sum.inl.inj hb)).2]
-      gcongr
-      exact_mod_cast hc)
-    _ (Q + QV) (isTotalQueryBound_opening _ _ (hA₂ p.1) hV) p.2
-    (fun ⟨j, hj, hk, _⟩ ↦ by omega)
-  rw [ENNReal.div_eq_inv_mul, mul_comm, ← one_div]
+  obtain ⟨bad, hbad⟩ : ∃ bad : Rom.Log 5 → Rom.Entry 5 → Prop, ∀ ℓ e,
+      bad ℓ e ↔ p.2.length ≤ ℓ.length ∧ ∃ x, e = .inl (x, root p.1) := ⟨_, fun _ _ ↦ Iff.rfl⟩
+  have hstep : Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ if Rom.BadAt bad ℓ then (1 : ℝ≥0∞) else 0)
+      (1 / 2 ^ 320) := by
+    refine Rom.logFreshStepBound_badAt bad _ (fun ℓ e h ↦ ?_) fun ℓ x _ ↦ ?_
+    · obtain ⟨-, _, h⟩ := (hbad ℓ _).mp h
+      cases h
+    rw [Compile.Rom.card_vec 5 _, Nat.cast_pow, Nat.cast_ofNat]
+    gcongr
+    refine Nat.cast_le_one.mpr (Finset.card_le_one.mpr fun a ha b hb ↦ ?_)
+    obtain ⟨-, _, ha⟩ := (hbad ℓ _).mp (Finset.mem_filter.mp ha).2
+    obtain ⟨-, _, hb⟩ := (hbad ℓ _).mp (Finset.mem_filter.mp hb).2
+    rw [(Prod.mk.inj (Sum.inl.inj ha)).2, (Prod.mk.inj (Sum.inl.inj hb)).2]
+  have h := Rom.prEvent_run_loggedRO_le_of_freshStepBound hstep (B p.1) Q (hB p.1) p.2
+    (fun _ ℓ ↦ RootHit (root p.1) p.2.length ℓ) fun z _ ⟨j, hj, hkj, hx⟩ ↦
+      (ite_eq_left (show Rom.BadAt bad z.2 from
+        ⟨j, hj, (hbad _ _).mpr ⟨by rw [List.length_take, min_eq_left hj.le]; exact hkj, hx⟩⟩)).ge
+  have hnot : ¬ Rom.BadAt bad p.2 := fun ⟨j, hj, hb⟩ ↦ by
+    have hkj := ((hbad _ _).mp hb).1
+    rw [List.length_take, min_eq_left hj.le] at hkj
+    omega
+  rw [ite_eq_right hnot, zero_add, mul_one_div] at h
   exact h
-
-/-- **(iv) An out-of-domain collision** has probability at most `N·C(L, 2)/2^192`, `N` the
-queries of the whole experiment and `L` a bound on the lists' sizes at level `0`. -/
-theorem prEvent_oodColl_le {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
-    (A₂ : γ → OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
-    (logInvRate : ℕ) (A D : Shape → ℕ) (L : ℕ)
-    (hL : ∀ (n : ℕ) (level : Level) (word : ℕ → List K), levelZero ⟨n, logInvRate⟩ = some level →
-      (list0 level (A ⟨n, logInvRate⟩) (D ⟨n, logInvRate⟩) word).card ≤ L)
-    (Q₁ Q QV : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁) (hA₂ : ∀ c, IsTotalQueryBound (A₂ c) Q)
-    (hV : ∀ a, IsTotalQueryBound (V a) QV) :
-    Pr{let z ← commitExperiment A₁ A₂ V}[OodColl logInvRate A D z.2.2] ≤
-      ((Q₁ + Q + QV : ℕ) : ℝ≥0∞) * (L.choose 2 : ℕ) / 2 ^ 192 := by
-  classical
-  have e := prEvent_map (commitExperiment A₁ A₂ V) (fun z ↦ ((z.1.2.1, z.1.2.2), z.2.2))
-    (fun z ↦ OodColl logInvRate A D z.2)
-  rw [map_commitExperiment] at e
-  rw [show Pr{let z ← commitExperiment A₁ A₂ V}[OodColl logInvRate A D z.2.2] =
-    Pr{let z ← Rom.logExperiment (A₁ >>= A₂) V}[OodColl logInvRate A D z.2] from e.symm]
-  unfold Rom.logExperiment
-  refine (prEvent_mono_of_support _ _ (fun z ↦ BadFrom (CollStep logInvRate A D) 0 z.2)
-    fun z _ ⟨j, hj, hb⟩ ↦ ⟨j, hj, Nat.zero_le _, hb⟩).trans ?_
-  refine (prEvent_badFrom_le (CollStep logInvRate A D) 0 ((L.choose 2 : ℕ) / 2 ^ 192)
-    (fun _ _ h ↦ h) (fun ℓ x hx ↦ div_two_pow_le (card_collStep_le logInvRate A D L hL hx))
-    _ (Q₁ + Q + QV) (isTotalQueryBound_opening _ _ (isTotalQueryBound_bind hA₁ hA₂) hV) []
-    fun ⟨j, hj, _⟩ ↦ by simp at hj).trans ?_
-  rw [mul_div_assoc]
-
-/-- **(v) A non-constant fit after the commitment** has probability at most `N·L/2^192`, `N` the
-queries of the opening phase and the verifier and `L` a bound on the lists' sizes at level `0`. -/
-theorem prEvent_nonConstFit_le {γ α : Type} (A₁ : OracleComp KeccakCalls γ)
-    (A₂ : γ → OracleComp KeccakCalls α) (V : α → OracleComp KeccakCalls Bool)
-    (A D : Shape → ℕ) (L : ℕ)
-    (hL : ∀ (shape : Shape) (level : Level) (word : ℕ → List K), levelZero shape = some level →
-      (list0 level (A shape) (D shape) word).card ≤ L)
-    (shape : γ → Shape) (commitment : γ → Commitment) (Q QV : ℕ)
-    (hA₂ : ∀ c, IsTotalQueryBound (A₂ c) Q) (hV : ∀ a, IsTotalQueryBound (V a) QV) :
-    Pr{let z ← commitExperiment A₁ A₂ V}[
-      NonConstFit A D (shape z.1.1) (commitment z.1.1) z.2.1 z.2.2] ≤
-      ((Q + QV : ℕ) : ℝ≥0∞) * L / 2 ^ 192 := by
-  classical
-  unfold commitExperiment
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun p _ ↦ ?_
-  rw [prEvent_map]
-  rcases h0 : levelZero (shape p.1) with _ | level
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ hz ↦ ?_) zero_le
-    obtain ⟨level, hl, -⟩ := hz
-    rw [h0] at hl
-    cases hl
-  set sh := shape p.1
-  set cm := commitment p.1
-  set k := p.2.length
-  let bad : Log → Entry → Prop := fun ℓ' e ↦ FitStep sh cm.root cm.oodValues
-    (list0 level (A sh) (D sh) (wordAt (ℓ'.take k) level sh cm.root)) ℓ' e
-  refine (prEvent_mono_of_support _ _ (fun z ↦ BadFrom bad k z.2) fun z _ hz ↦ ?_).trans ?_
-  · obtain ⟨level', hl, j, hj, hkj, hst⟩ := hz
-    rw [h0] at hl
-    cases hl
-    refine ⟨j, hj, hkj, ?_⟩
-    show FitStep sh cm.root cm.oodValues
-      (list0 level (A sh) (D sh) (wordAt ((z.2.take j).take k) level sh cm.root)) _ _
-    rwa [List.take_take, min_eq_left hkj]
-  refine (prEvent_badFrom_le bad k ((L : ℝ≥0∞) / 2 ^ 192)
-    (fun _ _ h ↦ h) (fun ℓ x hx ↦ div_two_pow_le ((card_fitStep_le h0
-      (fun f hf ↦ length_of_mem_list0 h0 hf) hx).trans (Nat.mul_le_mul_right _ (hL sh level _ h0))))
-    _ (Q + QV) (isTotalQueryBound_opening _ _ (hA₂ p.1) hV) p.2
-    fun ⟨j, hj, hk, _⟩ ↦ by omega).trans ?_
-  rw [mul_div_assoc]
-
-end Bounds
 
 end LeanPcs
 

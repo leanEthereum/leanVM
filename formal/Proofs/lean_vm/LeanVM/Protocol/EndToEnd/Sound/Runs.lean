@@ -113,7 +113,7 @@ theorem xrun_after {α : Type} :
 
 /-- **An accepted proof's extracted history is an accepting history of the program**, whose
 commitments hold well-shaped words. -/
-theorem after_extractedHistory {σ : Seed} {P : VerifierProgram Bool} {π : Proof}
+theorem after_extractedHistory {σ : Seed 4} {P : VerifierProgram Bool} {π : Proof}
     (hv : Rom.verify H F σ P π = some true) :
     P.after (extractedHistory H F σ P π) = some (.ret true) ∧
       ∀ ht w W, Ev.commit ht w W ∈ extractedHistory H F σ P π → WellShaped w W := by

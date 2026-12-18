@@ -59,7 +59,7 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- **The batching's seeding**: the label's hash, then the permutation of it beside a zero public
 input (`FiatShamirState::from_label`). -/
-def batchSeedOf : Seed where
+def batchSeedOf : Seed 4 where
   hs := [fun _ ↦ batchingLabel]
   fin ds := seedInput (ds.getD 0 default) (Vector.replicate 4 0)
 
@@ -516,7 +516,7 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
     Pr{let z ← romExperiment A (verifierFam batchSeeds (boundedBatchingProgram M bytecode))}[
       z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
       ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) * batchε M +
-        failBound batchSeeds (QA + batchingQueryBound bytecode M) :=
+        failBound batchSeeds.refsOf (QA + batchingQueryBound bytecode M) :=
   romSound_of_imp (boundedBatchingProgram M bytecode) (batchCert hb hM) batchSeeds
     (fun _ ↦ rootOk_batch M bytecode) (noCommitA_boundedBatching M bytecode).rowsFit (batchε M)
     (batchCert_bound hb hM) A QA hA
@@ -528,7 +528,7 @@ theorem batch_rom (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) (hM : M 
 
 /-- The failure term of the batching's one seeding: `N(N + 1)/2^255`. -/
 theorem failBound_batchSeeds (N : ℕ) :
-    failBound batchSeeds N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 :=
+    failBound batchSeeds.refsOf N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 :=
   failBound_of_offs_nil rfl N
 
 end

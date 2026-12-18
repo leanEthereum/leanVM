@@ -43,10 +43,10 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- **A permutation entry at or past `k` answers a hit**: `Hit ℓ' t u` at its input `t` and
 answer `u`, `ℓ'` the log before it. -/
-def HitPastG (Hit : Log → KeccakState → KeccakState → Prop) (k : ℕ) (ℓ : Log) : Prop :=
+def HitPastG (Hit : Log 4 → KeccakState → KeccakState → Prop) (k : ℕ) (ℓ : Log 4) : Prop :=
   ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : KeccakState), ℓ[j] = .inr (t, u) ∧ Hit (ℓ.take j) t u
 
-theorem hitPastG_append {Hit : Log → KeccakState → KeccakState → Prop} {k : ℕ} {ℓ : Log}
+theorem hitPastG_append {Hit : Log 4 → KeccakState → KeccakState → Prop} {k : ℕ} {ℓ : Log 4}
     {e : Entry} (h : HitPastG Hit k (ℓ ++ [e])) :
     HitPastG Hit k ℓ ∨ ∃ t u, e = .inr (t, u) ∧ Hit ℓ t u := by
   obtain ⟨j, hkj, hj, t, u, hej, hhit⟩ := h
@@ -61,10 +61,10 @@ theorem hitPastG_append {Hit : Log → KeccakState → KeccakState → Prop} {k 
     · rwa [List.getElem_append_right (le_refl _), List.getElem_singleton] at hej
     · rwa [List.take_left] at hhit
 
-theorem not_hitPastG_self (Hit : Log → KeccakState → KeccakState → Prop) (ℓ : Log) :
+theorem not_hitPastG_self (Hit : Log 4 → KeccakState → KeccakState → Prop) (ℓ : Log 4) :
     ¬ HitPastG Hit ℓ.length ℓ := fun ⟨_, hkj, hj, _⟩ ↦ by omega
 
-theorem mem_fIns_append {ℓ : Log} {t : KeccakState} (h : t ∈ fIns ℓ) (e : Entry) :
+theorem mem_fIns_append {ℓ : Log 4} {t : KeccakState} (h : t ∈ fIns ℓ) (e : Entry 4) :
     t ∈ fIns (ℓ ++ [e]) := by
   rcases e with p | ⟨s, u⟩
   · rwa [fIns_append_inl]
@@ -73,9 +73,9 @@ theorem mem_fIns_append {ℓ : Log} {t : KeccakState} (h : t ∈ fIns ℓ) (e : 
 
 /-- A value the log determines and that persists one entry at a time persists on every longer
 log. -/
-theorem some_append_of_persist {β : Type} {ℓ₀ : Log} {T : Log → Option β}
-    (hT : ∀ ℓ e b, ℓ₀ <+: ℓ → T ℓ = some b → T (ℓ ++ [e]) = some b) {ℓ : Log} (hℓ : ℓ₀ <+: ℓ)
-    {b : β} (h : T ℓ = some b) (ℓ' : Log) : T (ℓ ++ ℓ') = some b := by
+theorem some_append_of_persist {β : Type} {ℓ₀ : Log 4} {T : Log 4 → Option β}
+    (hT : ∀ ℓ e b, ℓ₀ <+: ℓ → T ℓ = some b → T (ℓ ++ [e]) = some b) {ℓ : Log 4} (hℓ : ℓ₀ <+: ℓ)
+    {b : β} (h : T ℓ = some b) (ℓ' : Log 4) : T (ℓ ++ ℓ') = some b := by
   induction ℓ' using List.reverseRecOn with
   | nil => rwa [List.append_nil]
   | append_singleton ℓ' e ih =>
@@ -85,12 +85,12 @@ theorem some_append_of_persist {β : Type} {ℓ₀ : Log} {T : Log → Option β
 /-! ## One hit among targets -/
 
 /-- **Target `i` is answered in the log `ℓ`**: it is defined, and its input is a logged input. -/
-def TargetAnswered {ι : Type} (T : Log → ι → Option KeccakState) (ℓ : Log) (i : ι) : Prop :=
+def TargetAnswered {ι : Type} (T : Log 4 → ι → Option KeccakState) (ℓ : Log 4) (i : ι) : Prop :=
   ∃ t, T ℓ i = some t ∧ t ∈ fIns ℓ
 
-theorem targetAnswered_append {ι : Type} {ℓ₀ : Log} {T : Log → ι → Option KeccakState}
-    (hT : ∀ ℓ e i t, ℓ₀ <+: ℓ → T ℓ i = some t → T (ℓ ++ [e]) i = some t) {ℓ : Log}
-    (hℓ : ℓ₀ <+: ℓ) {i : ι} (h : TargetAnswered T ℓ i) (e : Entry) :
+theorem targetAnswered_append {ι : Type} {ℓ₀ : Log 4} {T : Log 4 → ι → Option KeccakState}
+    (hT : ∀ ℓ e i t, ℓ₀ <+: ℓ → T ℓ i = some t → T (ℓ ++ [e]) i = some t) {ℓ : Log 4}
+    (hℓ : ℓ₀ <+: ℓ) {i : ι} (h : TargetAnswered T ℓ i) (e : Entry 4) :
     TargetAnswered T (ℓ ++ [e]) i := by
   obtain ⟨t, ht, hin⟩ := h
   exact ⟨t, hT ℓ e i t hℓ ht, mem_fIns_append hin e⟩
@@ -102,9 +102,9 @@ the verifier's log does not extend the adversary's, or that a permutation entry 
 adversary's log answers a hit, is at most the bound `B` on the total weight. -/
 theorem prEvent_logged2_targetsOn_le {α ι : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
-    (J : α × Log → Finset ι) (T : α × Log → Log → ι → Option KeccakState)
+    (J : α × Log 4 → Finset ι) (T : α × Log 4 → Log 4 → ι → Option KeccakState)
     (hT : ∀ p ℓ e i t, p.2 <+: ℓ → T p ℓ i = some t → T p (ℓ ++ [e]) i = some t)
-    (Hit : α × Log → Log → KeccakState → KeccakState → Prop) (ε : α × Log → ι → ℝ≥0∞)
+    (Hit : α × Log 4 → Log 4 → KeccakState → KeccakState → Prop) (ε : α × Log 4 → ι → ℝ≥0∞)
     (hHit : ∀ p ℓ s, p.2 <+: ℓ → s ∉ fIns ℓ →
       (∑ u, ind (Hit p ℓ s u)) / Fintype.card KeccakState ≤
         ∑ i ∈ (J p).filter (T p ℓ · = some s), ε p i)
@@ -114,7 +114,7 @@ theorem prEvent_logged2_targetsOn_le {α ι : Type} (A : OracleComp KeccakCalls 
   unfold logged2
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun p _ ↦ ?_
   rw [prEvent_map]
-  let Φ : Log → ℝ≥0∞ := fun ℓ ↦ if p.2 <+: ℓ then
+  let Φ : Log 4 → ℝ≥0∞ := fun ℓ ↦ if p.2 <+: ℓ then
     ind (HitPastG (Hit p) p.2.length ℓ) + ∑ i ∈ J p, ε p i * ind (¬ TargetAnswered (T p) ℓ i)
     else ⊤
   have hpend : ∀ ℓ e i, p.2 <+: ℓ → ε p i * ind (¬ TargetAnswered (T p) (ℓ ++ [e]) i) ≤
@@ -205,7 +205,7 @@ structure GrindTarget where
 
 /-- **The answer `u` at `s` hits a target of `T` after the log `ℓ`**: some target at `s` whose
 proof of work `u` passes, with a bad challenge. -/
-def GrindTargetHit {ι : Type} (T : Log → ι → Option GrindTarget) (ℓ : Log)
+def GrindTargetHit {ι : Type} (T : Log 4 → ι → Option GrindTarget) (ℓ : Log 4)
     (s u : KeccakState) : Prop :=
   ∃ i g, T ℓ i = some g ∧ g.input = s ∧ powOk g.bits (Keccak.lane u 3) = true ∧
     challengeOf u ∈ g.bad
@@ -244,10 +244,10 @@ targets' total weight**: as `prEvent_logged2_targetsOn_le`, for targets that are
 bad challenges, a target's weight at least `2^-min(bits, 64) · |bad| · 2^-192`. -/
 theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
-    (J : α × Log → Finset ι) (T : α × Log → Log → ι → Option GrindTarget)
+    (J : α × Log 4 → Finset ι) (T : α × Log 4 → Log 4 → ι → Option GrindTarget)
     (hT : ∀ p ℓ e i g, p.2 <+: ℓ → T p ℓ i = some g → T p (ℓ ++ [e]) i = some g)
     (hJ : ∀ p ℓ i g, p.2 <+: ℓ → T p ℓ i = some g → i ∈ J p)
-    (ε : α × Log → ι → ℝ≥0∞)
+    (ε : α × Log 4 → ι → ℝ≥0∞)
     (hε : ∀ p ℓ i g, p.2 <+: ℓ → T p ℓ i = some g →
       2⁻¹ ^ min g.bits 64 * g.bad.card * 2⁻¹ ^ 192 ≤ ε p i)
     (B : ℝ≥0∞) (hB : ∀ p, ∑ i ∈ J p, ε p i ≤ B) :
@@ -298,17 +298,17 @@ theorem prEvent_logged2_grindTargetsOn_le {α ι : Type} (A : OracleComp KeccakC
 
 /-- **Target `i` of the chain is hit past `k`**: a permutation entry at or past `k` answers it,
 with `Hit` of the log before it and the answer. -/
-def ChainHit (G : Log → ℕ → Option KeccakState) (Hit : Log → ℕ → KeccakState → Prop) (k : ℕ)
-    (ℓ : Log) (i : ℕ) : Prop :=
+def ChainHit (G : Log 4 → ℕ → Option KeccakState) (Hit : Log 4 → ℕ → KeccakState → Prop) (k : ℕ)
+    (ℓ : Log 4) (i : ℕ) : Prop :=
   HitPastG (fun ℓ' t u ↦ G ℓ' i = some t ∧ Hit ℓ' i u) k ℓ
 
 section Chain
 
-variable {ℓ₀ : Log} {G : Log → ℕ → Option KeccakState}
+variable {ℓ₀ : Log 4} {G : Log 4 → ℕ → Option KeccakState}
 
 /-- In a chain, a defined target's predecessors are all answered. -/
 theorem answered_of_lt
-    (hseq : ∀ ℓ i t, ℓ₀ <+: ℓ → G ℓ (i + 1) = some t → TargetAnswered G ℓ i) {ℓ : Log}
+    (hseq : ∀ ℓ i t, ℓ₀ <+: ℓ → G ℓ (i + 1) = some t → TargetAnswered G ℓ i) {ℓ : Log 4}
     (hℓ : ℓ₀ <+: ℓ) : ∀ {i' : ℕ} {t : KeccakState}, G ℓ i' = some t → ∀ i < i',
       TargetAnswered G ℓ i
   | 0, _, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -320,7 +320,7 @@ theorem answered_of_lt
 
 /-- In a chain, at most one target has a given unanswered input. -/
 theorem eq_of_chain_input
-    (hseq : ∀ ℓ i t, ℓ₀ <+: ℓ → G ℓ (i + 1) = some t → TargetAnswered G ℓ i) {ℓ : Log}
+    (hseq : ∀ ℓ i t, ℓ₀ <+: ℓ → G ℓ (i + 1) = some t → TargetAnswered G ℓ i) {ℓ : Log 4}
     (hℓ : ℓ₀ <+: ℓ) {s : KeccakState} (hs : s ∉ fIns ℓ) {i i' : ℕ} (h : G ℓ i = some s)
     (h' : G ℓ i' = some s) : i = i' := by
   have key : ∀ {a b : ℕ}, G ℓ a = some s → G ℓ b = some s → ¬ a < b := fun ha hb hab ↦ by
@@ -336,7 +336,7 @@ theorem eq_of_chain_input
 /-- A target hit past `ℓ₀` is answered. -/
 theorem answered_of_chainHit
     (hG : ∀ ℓ e i t, ℓ₀ <+: ℓ → G ℓ i = some t → G (ℓ ++ [e]) i = some t)
-    {Hit : Log → ℕ → KeccakState → Prop} {ℓ : Log} (hℓ : ℓ₀ <+: ℓ) {i : ℕ}
+    {Hit : Log 4 → ℕ → KeccakState → Prop} {ℓ : Log 4} (hℓ : ℓ₀ <+: ℓ) {i : ℕ}
     (h : ChainHit G Hit ℓ₀.length ℓ i) : TargetAnswered G ℓ i := by
   obtain ⟨j, hkj, hj, t, u, hej, hg, -⟩ := h
   have hpj : ℓ₀ <+: ℓ.take j := by
@@ -360,10 +360,10 @@ probability at most `c p i`, the probability that `S p` holds and every target i
 permutation entry past the adversary's log is at most the bound `B` on the product. -/
 theorem prEvent_logged2_chain_le {α : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
-    (S : α × Log → Prop) (m : α × Log → ℕ) (G : α × Log → Log → ℕ → Option KeccakState)
+    (S : α × Log 4 → Prop) (m : α × Log 4 → ℕ) (G : α × Log 4 → Log 4 → ℕ → Option KeccakState)
     (hG : ∀ p ℓ e i t, p.2 <+: ℓ → G p ℓ i = some t → G p (ℓ ++ [e]) i = some t)
     (hseq : ∀ p ℓ i t, p.2 <+: ℓ → G p ℓ (i + 1) = some t → TargetAnswered (G p) ℓ i)
-    (Hit : α × Log → Log → ℕ → KeccakState → Prop) (c : α × Log → ℕ → ℝ≥0∞)
+    (Hit : α × Log 4 → Log 4 → ℕ → KeccakState → Prop) (c : α × Log 4 → ℕ → ℝ≥0∞)
     (hHit : ∀ p ℓ i, p.2 <+: ℓ → i < m p →
       (∑ u, ind (Hit p ℓ i u)) / Fintype.card KeccakState ≤ c p i)
     (B : ℝ≥0∞) (hB : ∀ p, S p → ∏ i ∈ Finset.range (m p), c p i ≤ B) :
@@ -377,9 +377,9 @@ theorem prEvent_logged2_chain_le {α : Type} (A : OracleComp KeccakCalls α)
   swap
   · simp [hS]
   set k := p.2.length
-  let φ : ℕ → Log → ℝ≥0∞ := fun i ℓ ↦
+  let φ : ℕ → Log 4 → ℝ≥0∞ := fun i ℓ ↦
     ind (ChainHit (G p) (Hit p) k ℓ i) + c p i * ind (¬ TargetAnswered (G p) ℓ i)
-  let Φ : Log → ℝ≥0∞ := fun ℓ ↦ if p.2 <+: ℓ then ∏ i ∈ Finset.range (m p), φ i ℓ else ⊤
+  let Φ : Log 4 → ℝ≥0∞ := fun ℓ ↦ if p.2 <+: ℓ then ∏ i ∈ Finset.range (m p), φ i ℓ else ⊤
   -- A target whose input the new entry does not answer gains nothing.
   have hφ : ∀ ℓ e i, p.2 <+: ℓ → (¬ ∃ t u, e = .inr (t, u) ∧ G p ℓ i = some t) →
       φ i (ℓ ++ [e]) ≤ φ i ℓ := fun ℓ e i hℓ hne ↦ by
@@ -469,10 +469,10 @@ theorem prEvent_logged2_chain_le {α : Type} (A : OracleComp KeccakCalls α)
 in all where `S p` holds. -/
 theorem prEvent_logged2_grindChain_le {α : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
-    (S : α × Log → Prop) (m : α × Log → ℕ) (G : α × Log → Log → ℕ → Option KeccakState)
+    (S : α × Log 4 → Prop) (m : α × Log 4 → ℕ) (G : α × Log 4 → Log 4 → ℕ → Option KeccakState)
     (hG : ∀ p ℓ e i t, p.2 <+: ℓ → G p ℓ i = some t → G p (ℓ ++ [e]) i = some t)
     (hseq : ∀ p ℓ i t, p.2 <+: ℓ → G p ℓ (i + 1) = some t → TargetAnswered (G p) ℓ i)
-    (b : α × Log → ℕ → ℕ) (N : ℕ)
+    (b : α × Log 4 → ℕ → ℕ) (N : ℕ)
     (hN : ∀ p, S p → N ≤ ∑ i ∈ Finset.range (m p), min (b p i) 64) :
     Pr{let w ← logged2 A V}[S w.1 ∧ ∀ i < m w.1, ChainHit (G w.1)
       (fun _ i u ↦ powOk (b w.1 i) (Keccak.lane u 3) = true) w.1.2.length w.2.2 i] ≤
