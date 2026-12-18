@@ -16,6 +16,7 @@ use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
+use std::fmt::Write;
 use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
     GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
@@ -52,8 +53,28 @@ macro_rules! integer_literal {
 integer_literal!(u32, u64, u128, usize);
 
 impl Literal for F192 {
+    /// The decimal integer `c0 | c1 << 64 | c2 << 128` the word's limbs spell, by long division in chunks of 19 digits.
     fn literal(&self) -> String {
-        zkdsl_compiler::word_literal(to_scalar(self))
+        const CHUNK: u128 = 10_000_000_000_000_000_000;
+        let w = to_scalar(self);
+        let (mut limbs, mut chunks) = ([w.c2, w.c1, w.c0], Vec::new());
+        loop {
+            let mut rem = 0u128;
+            for limb in &mut limbs {
+                let v = rem << 64 | u128::from(*limb);
+                *limb = (v / CHUNK) as u64;
+                rem = v % CHUNK;
+            }
+            chunks.push(rem);
+            if limbs == [0; 3] {
+                break;
+            }
+        }
+        let mut out = chunks.pop().expect("one chunk").to_string();
+        for chunk in chunks.iter().rev() {
+            write!(out, "{chunk:019}").unwrap();
+        }
+        out
     }
 }
 

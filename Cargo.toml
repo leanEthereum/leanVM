@@ -5,6 +5,7 @@ members = [
     "crates/bench_harness",
     "crates/keccak256",
     "crates/isa",
+    "crates/zkdsl",
     "crates/zkdsl_compiler",
     "crates/lean_xmss",
     "crates/lean_sphincs",
@@ -41,6 +42,7 @@ verifier = { path = "crates/verifier" }
 keccak256 = { path = "crates/keccak256" }
 fiat_shamir_prover = { path = "crates/prover/fiat_shamir_prover" }
 isa = { path = "crates/isa" }
+zkdsl = { path = "crates/zkdsl" }
 zkdsl_compiler = { path = "crates/zkdsl_compiler" }
 lean_xmss = { path = "crates/lean_xmss" }
 lean_sphincs = { path = "crates/lean_sphincs" }

@@ -1,5 +1,5 @@
 //! A line format for a [`CompiledProgram`]: its bytecode before the padding, its hints, `main`'s frame, its function
-//! ranges and its source lines. It is what `formal/lean_vm`'s `lake exe guest-backend export` and `lake exe
+//! ranges and its source lines. It is what `formal/Proofs/lean_vm`'s `lake exe guest-backend export` and `lake exe
 //! guest-artifact` write of a program compiled in Lean, so a test can compare the two compilers' output as text and
 //! run what the Lean one produced.
 //!
@@ -8,11 +8,11 @@
 //! main_frame <cells>
 //! F <name> <entry> <len>                      one line a function
 //! X <a> <b> <c>                               one line an instruction, in pc order:
-//! M <a> <b> <c>                               XOR, MUL, SET (two limbs), DEREF (mode 0 cell, 1 pc, 2 fp),
-//! S <o> <c0> <c1>                             JUMP, KECCAK (the output's cell count last)
-//! D <o1> <o2> <o3> <mode>
-//! J <oc> <od> <of>
-//! K <m0> <m1> <m2> <m3> <tail> <b8> <cap> <out> <in_odd> <out_odd> <cells>
+//! M <a> <b> <c>                               XOR, MUL, SET (three limbs, c0 first), DEREF (mode 0 cell, 1 pc,
+//! S <o> <c0> <c1> <c2>                        2 fp), JUMP, KECCAK (its flag word last, bit k the flag
+//! D <o1> <o2> <o3> <mode>                     `verifier::layout::KECCAK_FLAG_*` = k, a word
+//! J <oc> <od> <of>                            `verifier::keccak_flags_are_valid` accepts)
+//! K <m0> <m1> <m2> <m3> <tail> <b8> <cap> <out> <x0> <x1> <flags>
 //! H <pc> <kind> <fields>                      one line a hint, in pc order
 //! P <k> <file>                                source file `k` (`src_files`), numbered from 1, before the `L` lines
 //! L <pc> <line> [<k>]                         the source line from `pc` on, in file `k` when given (`src_lines`): at pc
@@ -22,8 +22,26 @@
 use std::collections::HashMap;
 use std::fmt::Write;
 
-use crate::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, Program, RHint};
+use crate::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, Program, RHint};
+use verifier::layout::{
+    KECCAK_FLAG_IN_ODD, KECCAK_FLAG_OUT_ODD, KECCAK_FLAG_PLACE, KECCAK_FLAG_STATE, KECCAK_FLAG_TWO, KECCAK_FLAG_VAL,
+};
 use verifier::{E, K};
+
+/// The flags a `KECCAK`'s flag word sets, or `None` for a word no flags encode ([`KeccakFlags::word`]).
+fn keccak_flags(word: u64) -> Option<KeccakFlags> {
+    let bit = |k: usize| word >> k & 1 == 1;
+    let places = word >> KECCAK_FLAG_PLACE & 0xff;
+    let flags = KeccakFlags {
+        in_odd: bit(KECCAK_FLAG_IN_ODD),
+        out_odd: bit(KECCAK_FLAG_OUT_ODD),
+        val: bit(KECCAK_FLAG_VAL),
+        state: bit(KECCAK_FLAG_STATE),
+        two: bit(KECCAK_FLAG_TWO),
+        place: (places != 0).then(|| 2 * places.trailing_zeros() as u8),
+    };
+    (flags.word() == Some(word)).then_some(flags)
+}
 
 fn bits_dest(dest: BitsDest) -> String {
     match dest {
@@ -108,10 +126,6 @@ impl<'a> Fields<'a> {
             .map_err(|_| format!("`{word}` in `{}` is no number", self.line))
     }
 
-    fn flag(&mut self) -> Result<bool, String> {
-        Ok(self.num::<u8>()? != 0)
-    }
-
     fn bits_dest(&mut self) -> Result<BitsDest, String> {
         match self.word()? {
             "stack" => Ok(BitsDest::Stack(self.num()?)),
@@ -134,7 +148,7 @@ impl<'a> Fields<'a> {
             },
             "S" => Op::Set {
                 o: self.num()?,
-                k: E::new(self.num()?, self.num()?),
+                k: E::new(self.num()?, self.num()?, self.num()?),
             },
             "D" => Op::Deref {
                 o1: self.num()?,
@@ -158,13 +172,10 @@ impl<'a> Fields<'a> {
                 b8: self.num()?,
                 cap: self.num()?,
                 out: self.num()?,
-                in_odd: self.flag()?,
-                out_odd: self.flag()?,
-                out_cells: match self.num::<u8>()? {
-                    1 => OutCells::One,
-                    2 => OutCells::Two,
-                    13 => OutCells::All,
-                    cells => return Err(format!("`{}` writes {cells} cells", self.line)),
+                x: [self.num()?, self.num()?],
+                flags: {
+                    let word = self.num()?;
+                    keccak_flags(word).ok_or_else(|| format!("`{}`: {word} is no KECCAK flag word", self.line))?
                 },
             },
             _ => return Err(format!("`{}` is no line of a program", self.line)),
@@ -286,7 +297,7 @@ impl CompiledProgram {
             match *op {
                 Op::Xor { a, b, c } => writeln!(out, "X {a} {b} {c}"),
                 Op::Mul { a, b, c } => writeln!(out, "M {a} {b} {c}"),
-                Op::Set { o, k } => writeln!(out, "S {o} {} {}", k.c0, k.c1),
+                Op::Set { o, k } => writeln!(out, "S {o} {} {} {}", k.c0, k.c1, k.c2),
                 Op::Deref { o1, o2, o3, mode } => writeln!(out, "D {o1} {o2} {o3} {}", mode as u8),
                 Op::Jump { oc, od, of } => writeln!(out, "J {oc} {od} {of}"),
                 Op::Keccak {
@@ -295,9 +306,8 @@ impl CompiledProgram {
                     b8,
                     cap,
                     out: dst,
-                    in_odd,
-                    out_odd,
-                    out_cells,
+                    x,
+                    flags,
                 } => writeln!(
                     out,
                     "K {} {} {} {} {tail} {b8} {cap} {dst} {} {} {}",
@@ -305,9 +315,9 @@ impl CompiledProgram {
                     m[1],
                     m[2],
                     m[3],
-                    u8::from(in_odd),
-                    u8::from(out_odd),
-                    out_cells.cells()
+                    x[0],
+                    x[1],
+                    flags.word().expect("a KECCAK's flags encode a word")
                 ),
             }
             .unwrap();
@@ -335,7 +345,8 @@ impl CompiledProgram {
 }
 
 impl Program {
-    /// The program a text in the line format of this module describes, with its stacked bytecode.
+    /// The program a text in the line format of this module describes, with its stacked bytecode, or why it is none:
+    /// a malformed line, or a program the verifier refuses ([`Program::new`]).
     #[doc(hidden)]
     pub fn __from_text(text: &str) -> Result<Self, String> {
         let (mut size, mut main_frame) = (None, None);
@@ -385,15 +396,16 @@ impl Program {
             }
             src_lines.resize(end, at);
         }
-        prog.resize(size, Op::Set { o: 0, k: E::new(0, 0) });
-        Ok(Self::from(CompiledProgram {
+        prog.resize(size, Op::Set { o: 0, k: E::ZERO });
+        Self::new(CompiledProgram {
             prog,
             hints,
             main_frame,
             fn_ranges,
             src_lines,
             src_files,
-        }))
+        })
+        .map_err(|e| format!("the verifier refuses the program: {e:?}"))
     }
 }
 
@@ -404,8 +416,9 @@ mod tests {
     /// Every instruction, every hint kind, the source files and the source lines survive the format.
     #[test]
     fn text_round_trips() {
-        let text = "size 16\nmain_frame 9\nF main 0 6\n\
-                    X 1 2 3\nM 1 2 3\nS 4 5 6\nD 1 2 3 2\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 1 0 13\n\
+        let text = "size 16\nmain_frame 9\nF main 0 7\n\
+                    X 1 2 3\nM 1 2 3\nS 4 5 6 7\nD 1 2 3 2\nJ 1 2 3\nK 1 2 3 4 5 6 7 8 9 10 11\n\
+                    K 1 2 3 4 5 6 7 8 9 10 4100\n\
                     H 0 frame 7\nH 0 frames 1 2 3 4 5\nH 1 alloc 1 2\nH 1 allocdyn 1 2\nH 1 allocarm 1 2 3 4 5 6\n\
                     H 1 celladdr 1 2\n\
                     H 2 wstack s 1 2\n\
@@ -415,8 +428,25 @@ mod tests {
         let program = Program::__from_text(text).unwrap();
         assert_eq!(program.__to_text(), text);
         assert_eq!(program.prog.len(), 16);
-        assert_eq!(program.src_lines, [(0, 0), (0, 0), (7, 1), (7, 1), (7, 1), (9, 0)]);
+        assert_eq!(
+            program.src_lines,
+            [(0, 0), (0, 0), (7, 1), (7, 1), (7, 1), (9, 0), (9, 0)]
+        );
         assert_eq!(program.site_at(2), "main (a/b.lean:7)");
         assert_eq!(program.site_at(5), "main (line 9)");
+        let Op::Keccak { flags, .. } = program.prog[6] else {
+            unreachable!()
+        };
+        assert_eq!(flags.place, Some(14));
+        assert!(flags.val);
+    }
+
+    /// A flag word the verifier refuses, here two write modes or a bit past the flags, is no `K` line.
+    #[test]
+    fn an_invalid_flag_word_is_refused() {
+        for word in [8 | 16, 8 | 1 << 13] {
+            let text = format!("size 2\nmain_frame 1\nK 0 0 0 0 0 0 0 0 0 0 {word}\n");
+            assert!(Program::__from_text(&text).is_err(), "{word}");
+        }
     }
 }

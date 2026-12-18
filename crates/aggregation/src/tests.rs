@@ -2,7 +2,7 @@ use super::cells::{cell_bytes, count, symbol};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
+use super::guest::{ARTIFACT, hex, load, placeholder_lines, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
@@ -16,7 +16,7 @@ use super::statement::{
 use super::*;
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
-use isa::Program;
+use isa::{CompiledProgram, Program};
 use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
 use lean_sphincs::LeanSphincsSignature;
@@ -196,9 +196,82 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(decode(&bytes[..71], 2), None, "shorter than the claim");
 }
 
+/// The aggregation guest's zkDSL source, which `zkdsl_compiler` compiles.
+const GUEST_SOURCE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.py"));
+
+/// The guest as `zkdsl_compiler` compiles it at the bytecode size `2^kbc`.
+fn compile_guest(kbc: usize) -> CompiledProgram {
+    compile(&parse_with_replacements(GUEST_SOURCE, &placeholder_map(kbc)).expect("the guest parses"))
+}
+
+/// The guest as `zkdsl_compiler` compiles it at the fixed point on its own size.
+fn rust_compiled_guest() -> CompiledProgram {
+    let mut kbc = 19;
+    for _ in 0..8 {
+        let guest = compile_guest(kbc);
+        let actual = guest.prog.len().trailing_zeros() as usize;
+        if actual == kbc {
+            return guest;
+        }
+        kbc = actual;
+    }
+    panic!("the guest's compile did not converge on its own size");
+}
+
+/// The guest `zkdsl_compiler` writes survives `isa`'s line format: the same text again, and the same stacked
+/// bytecode, Fiat-Shamir IV, hints, frame, functions and source lines.
+#[test]
+fn the_compiled_guest_round_trips_through_text() {
+    let compiled = rust_compiled_guest();
+    let text = compiled.__to_text();
+    let (loaded, direct) = (Program::__from_text(&text).unwrap(), Program::new(compiled).unwrap());
+    assert_eq!(loaded.__to_text(), text);
+    assert_eq!(loaded.stacked_bytecode(), direct.stacked_bytecode());
+    assert_eq!(loaded.bytecode().fiat_shamir_iv(), direct.bytecode().fiat_shamir_iv());
+    let hints = |program: &Program| {
+        let mut hints: Vec<_> = program.hints.iter().collect();
+        hints.sort_unstable_by_key(|(pc, _)| **pc);
+        format!("{hints:?}")
+    };
+    assert_eq!(hints(&loaded), hints(&direct));
+    assert_eq!(
+        (loaded.main_frame, &loaded.fn_ranges, &loaded.src_lines),
+        (direct.main_frame, &direct.fn_ranges, &direct.src_lines)
+    );
+}
+
+/// Writes an interim artefact for [`unified_guest`] until the Lean back end writes it: the guest as `zkdsl_compiler`
+/// compiles it, at `$LEANVM_GUEST_ARTIFACT`, with `guests/lean_ethereum.digest` the Keccak-256 of its source.
+/// `aggregation` builds only with both files present, so a first run starts from empty ones.
+#[test]
+#[ignore]
+fn write_interim_guest_artifact() {
+    let path = std::env::var("LEANVM_GUEST_ARTIFACT").expect("LEANVM_GUEST_ARTIFACT names the artefact to write");
+    let core = hash(GUEST_SOURCE.as_bytes());
+    let guest = rust_compiled_guest();
+    let kbc = guest.prog.len().trailing_zeros() as usize;
+    let input = hash_pair(&core, &hash(placeholder_lines(&placeholder_map(kbc)).as_bytes()));
+    let text = guest.__to_text();
+    let iv = Program::new(guest).unwrap().bytecode().fiat_shamir_iv();
+    let digest = concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.digest");
+    std::fs::write(digest, hex(&core) + "\n").expect("write the digest");
+    std::fs::write(&path, format!("input {}\niv {}\n{text}", hex(&input), hex(&iv))).expect("write the artefact");
+}
+
+/// An artefact compiled from other placeholders than its own size's, or whose IV is not its bytecode's, is refused.
+#[test]
+fn a_stale_or_altered_artefact_is_refused() {
+    let (input, rest) = ARTIFACT.split_once('\n').unwrap();
+    let stale = format!("input {}\n{rest}", "0".repeat(64));
+    assert!(load(&stale).unwrap_err().starts_with("stale"));
+    let (iv, rest) = rest.split_once('\n').unwrap();
+    let altered = format!("{input}\n{iv}\n{}", rest.replacen("\nX ", "\nM ", 1));
+    assert!(load(&altered).unwrap_err().contains("`iv`"));
+}
+
 /// The guest compiles to one program, always.
 ///
-/// `unified_guest` finds a fixed point by compiling repeatedly and comparing
+/// `rust_compiled_guest` finds a fixed point by compiling repeatedly and comparing
 /// the result's log size, so a compiler that read a hash seed would not just
 /// produce two incompatible transcripts, it could fail to converge at all.
 /// The small programs in `zkdsl_compiler`'s `determinism` suite pin the

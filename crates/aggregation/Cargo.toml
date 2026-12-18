@@ -12,7 +12,7 @@ isa.workspace = true
 verifier.workspace = true
 keccak256.workspace = true
 fiat_shamir_prover.workspace = true
-zkdsl_compiler.workspace = true
+zkdsl.workspace = true
 claims.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
@@ -32,3 +32,5 @@ signers-cache = ["dep:rand"]
 
 [dev-dependencies]
 rand.workspace = true
+# The guest as the Rust compiler writes it, which the tests compare the loaded program with.
+zkdsl_compiler.workspace = true
