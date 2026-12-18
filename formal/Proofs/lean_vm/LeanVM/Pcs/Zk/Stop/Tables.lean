@@ -1,0 +1,444 @@
+module
+
+public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanVM.Pcs.Zk.Step.EverBad
+public import LeanVM.Pcs.Zk.Step.LeafOpen
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
+
+/-!
+# The tables' step and the leaves, with the stopped opening
+
+The statements of the tables' step (`LazyCloseFake`) and of the leaves' event (`M1`) for the
+strategy whose opening stops at the first fold challenge of level `0` in `K`. A history that ends
+at such a challenge is not bad: the two tables' strategies have sent the same messages and both
+end there.
+
+* **The challenges a stopped history is within** (`WithinStop`): `Within`, read up to the first
+  fold challenge in `K`. `Completes c coins`: `coins` are the challenges `c` of a history
+  (`coinsOf`) with its fold challenges from the first in `K` replaced by any; `goodStop`: some
+  good challenges complete `c`. `StopView coins c`: `c` are challenges of a stopped history whose
+  fresh challenges are `coins`.
+* **The stopped strategy** (`tableMovesStop`, `gameStrategyStop`), its bad histories
+  (`GBadStop`) and its environment (`openDriverStop`, `gameMoveStop`, `gameEnvStop`).
+* **The statements.** `tableMovesStop_add_invisible` (an invisible table does not change the
+  stopped moves), `gameStrategyStop_fixedAnswerEquiv` (Lemma E), `run_le_idealStop` (the run
+  against the ideal opening), `exists_good_completion` and `idealOpening_not_goodStop_le` (the
+  bound of the ideal event, with no term for a fold challenge in `K`), and the leaves' forms
+  `LeafBadStop`, `LeafOpenStop`, `idealOpening_leafOpenStop_le`.
+-/
+
+@[expose] public section
+
+namespace LeanPcs.Zk
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover (Script stackWordFast)
+open LeanPcs.Prover
+open OracleComp OracleSpec LeanPcs.ZkAlg
+open scoped ENNReal
+
+/-! ## The challenges a stopped history is within -/
+
+/-- **A history is within the challenges `coins` up to its first fold challenge of level `0` in
+`K`**: its first challenge is `ε`; each of its next six is the fold challenge of `coins`, if it
+and those before it are outside `K`; and each opening of the committed matrix `0` it asks is at
+positions of `coins.queries`. -/
+def WithinStop (coins : Level0Coins) (history : History) : Prop :=
+  (∀ c, (challengesOf history)[0]? = some c → c = coins.epsilon) ∧
+  (∀ j c, j < Whir.initialFold → (challengesOf history)[j + 1]? = some c →
+    (∀ i ≤ j, ∀ c', (challengesOf history)[i + 1]? = some c' → inK c' = false) →
+    coins.alphas[j]? = some c) ∧
+  ∀ ps : List Nat, (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ history →
+    ∀ x ∈ ps, x ∈ coins.queries
+
+/-- A history within challenges is within them up to its first fold challenge in `K`. -/
+theorem Within.withinStop {coins : Level0Coins} {h : History} (hw : Within coins h) :
+    WithinStop coins h :=
+  ⟨hw.1, fun j c hj hc _ ↦ hw.2.1 j c hj hc, hw.2.2⟩
+
+/-- A history with no fold challenge of level `0` in `K` is within the challenges it is within
+up to the first one. -/
+theorem WithinStop.within {coins : Level0Coins} {h : History} (hw : WithinStop coins h)
+    (hK : ∀ j c, j < Whir.initialFold → (challengesOf h)[j + 1]? = some c → inK c = false) :
+    Within coins h :=
+  ⟨hw.1, fun j c hj hc ↦ hw.2.1 j c hj hc fun i hi c' hc' ↦ hK i c' (by omega) hc', hw.2.2⟩
+
+/-- **Challenges that a history is within up to its first fold challenge in `K`, its prefixes
+are within.** -/
+theorem WithinStop.of_prefix {coins : Level0Coins} {h' h : History} (hp : h' <+: h)
+    (hw : WithinStop coins h) : WithinStop coins h' := by
+  obtain ⟨t, rfl⟩ := hp
+  have hc : challengesOf (h' ++ t) = challengesOf h' ++ challengesOf t := by
+    rw [challengesOf, challengesOf, challengesOf, List.filterMap_append]
+  have hget : ∀ (j : Nat) (c : E), (challengesOf h')[j]? = some c →
+      (challengesOf (h' ++ t))[j]? = some c := fun j c hj ↦ by
+    rw [hc, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hj).1]
+    exact hj
+  have hback : ∀ (i j : Nat) (c c' : E), i ≤ j → (challengesOf h')[j]? = some c →
+      (challengesOf (h' ++ t))[i]? = some c' → (challengesOf h')[i]? = some c' :=
+    fun i j c c' hij hj hi ↦ by
+      have hlt : i < (challengesOf h').length :=
+        lt_of_le_of_lt hij (List.getElem?_eq_some_iff.mp hj).1
+      rwa [hc, List.getElem?_append_left hlt] at hi
+  exact ⟨fun c hj ↦ hw.1 c (hget 0 c hj),
+    fun j c hlt hj hK ↦ hw.2.1 j c hlt (hget (j + 1) c hj) fun i hi c' hc' ↦
+      hK i hi c' (hback (i + 1) (j + 1) c c' (by omega) hj hc'),
+    fun ps hmem ↦ hw.2.2 ps (List.mem_append_left _ hmem)⟩
+
+/-- **The challenges `coins` complete the challenges `c` of a history after its first fold
+challenge in `K`**: the same batching challenge and positions, and each fold challenge of `c`
+that is outside `K`, with those before it. -/
+def Completes (c coins : Level0Coins) : Prop :=
+  coins.epsilon = c.epsilon ∧ coins.queries = c.queries ∧
+    ∀ (j : Nat) (x : E), c.alphas[j]? = some x →
+      (∀ i ≤ j, ∀ x' : E, c.alphas[i]? = some x' → inK x' = false) → coins.alphas[j]? = some x
+
+/-- Challenges complete themselves. -/
+theorem Completes.refl (c : Level0Coins) : Completes c c := ⟨rfl, rfl, fun _ _ h _ ↦ h⟩
+
+/-- **A history is within the challenges that complete its own**, up to its first fold challenge
+in `K`. -/
+theorem withinStop_of_completes {history : History} {coins : Level0Coins}
+    (h : Completes (coinsOf history) coins) : WithinStop coins history := by
+  obtain ⟨hε, hq, hα⟩ := h
+  have hw := within_coinsOf history
+  have key : ∀ j c, j < Whir.initialFold →
+      ((challengesOf history)[j + 1]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
+    fun j c hj ↦ by
+      show _ ↔ (((challengesOf history).drop 1).take Whir.initialFold)[j]? = some c
+      rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
+  refine ⟨fun c hc ↦ (hw.1 c hc).trans hε.symm, fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
+  · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦
+      hK i hi x' ((key i x' (by omega)).mpr hx')
+  · rw [hq]
+    exact hw.2.2 ps hmem x hx
+
+/-- **Some good challenges complete the challenges `c` of a history.** -/
+def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ good n logInvRate p z coins
+
+/-- Good challenges are good as challenges of a history. -/
+theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (h : good n logInvRate p z c) : goodStop n logInvRate p z c :=
+  ⟨c, Completes.refl c, h⟩
+
+/-- **The challenges `c` of a stopped history whose fresh challenges are `coins`**: `coins`
+itself if none of its fold challenges is in `K`; otherwise the batching challenge and the fold
+challenges of `coins` up to the first in `K`, any after it, and no position. -/
+def StopView (coins c : Level0Coins) : Prop :=
+  match coins.alphas.findIdx? (fun x ↦ inK x) with
+  | none => c = coins
+  | some j => c.epsilon = coins.epsilon ∧ c.alphas.take (j + 1) = coins.alphas.take (j + 1) ∧
+      c.queries = []
+
+/-! ## The stopped strategy -/
+
+/-- **The prover's moves on a table, stopped**: `tableMoves` of the script that returns at the
+first fold challenge of level `0` in `K`. -/
+def tableMovesStop (levels : List LeanPcs.Level) (m logInvRate : Nat) (point oodPoint : List E)
+    (table : Vector K (2 ^ m)) : Rpm.Free (Move Word) Move.Answer Unit :=
+  (stopScript 1 Whir.initialFold
+    (LeanPcs.Prover.proveWhir levels m table.toArray point oodPoint)).moves id
+    [stackWordFast m logInvRate table.toArray]
+
+/-- `openingMoves`, stopped. -/
+def openingMovesStop {n : Nat} (pick : Pick n) (logInvRate : Nat)
+    (masks : Vector K (2 ^ (n + 2))) :
+    Option (Vector E n × E × List E) → Rpm.Free (GMove n) GMove.Answer Unit
+  | none => .pure ()
+  | some (p, value, oodPoint) =>
+    iopMoves (tableMovesStop (zkLevels n logInvRate) (n + 2) logInvRate (Zk.point p).toList
+      oodPoint (pick.opened masks oodPoint p value))
+
+/-- `attemptMoves`, stopped. -/
+def attemptMovesStop {n : Nat} (pick : Pick n) (logInvRate : Nat)
+    (masks : Vector K (2 ^ (n + 2))) (oodPoint : List E) :
+    Rpm.Free (GMove n) GMove.Answer Unit :=
+  .query (.announce (evalWords (pick.committed masks) oodPoint))
+    (openingMovesStop pick logInvRate masks)
+
+/-- **The Merkle-lazy game as a strategy, its opening stopped** (`gameStrategy`). -/
+def gameStrategyStop {n : Nat} (pick : Pick n) (logInvRate : Nat) :
+    List (Vector K (2 ^ (n + 2))) → Rpm.Free (GMove n) GMove.Answer Unit
+  | [] => .pure ()
+  | masks :: rest => .query .plant fun z ↦
+    if z.2.all fun x ↦ !inK x then attemptMovesStop pick logInvRate masks z.1
+    else gameStrategyStop pick logInvRate rest
+
+/-- **A bad history of the stopped game**: `GBad`, the script's moves read up to the first fold
+challenge of level `0` in `K` (`WithinStop`). -/
+def GBadStop {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (history : GHistory n) :
+    Prop :=
+  (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+    (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) ∨
+  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+      (v ≠ evalWords data p.toList ∨
+        (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+          (z.2.all fun x ↦ !inK x) = true ∧ z.1 ≠ z') ∨
+        ¬∃ coins, good n logInvRate p z' coins ∧ WithinStop coins (iopPart history))
+
+/-- A bad history of the stopped game is a bad history of the game. -/
+theorem GBadStop.gBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {history : GHistory n}
+    (h : GBadStop logInvRate data history) : GBad logInvRate data history := by
+  rcases h with h | ⟨o, p, v, z', hmem, h | h | h⟩
+  · exact .inl h
+  · exact .inr ⟨o, p, v, z', hmem, .inl h⟩
+  · exact .inr ⟨o, p, v, z', hmem, .inr (.inl h)⟩
+  · exact .inr ⟨o, p, v, z', hmem, .inr (.inr fun ⟨coins, hg, hw⟩ ↦
+      h ⟨coins, hg, hw.withinStop⟩)⟩
+
+set_option warningAsError false in
+/-- **Adding an invisible table keeps the stopped moves** along every history within the
+challenges up to its first fold challenge of level `0` in `K`. -/
+theorem tableMovesStop_add_invisible {m logInvRate : Nat} (first : LeanPcs.Level)
+    (rest : List LeanPcs.Level) (hfold : first.whir.fold = Whir.initialFold)
+    (point oodPoint : List E) (coins : Level0Coins) (table delta : Vector K (2 ^ m))
+    (hinv : Invisible m logInvRate point oodPoint coins delta) (history : History)
+    (hwithin : WithinStop coins history) :
+    Same (tableMovesStop (first :: rest) m logInvRate point oodPoint table)
+      (tableMovesStop (first :: rest) m logInvRate point oodPoint (addWords table delta))
+      history := by
+  sorry -- TODO(ZK, part 2, WP-T)
+
+set_option warningAsError false in
+/-- **Lemma E, with the stopped opening.** On an admitted layout, the stopped strategies of the
+honest table and of the simulator's, each cut at the first bad history (`GBadStop`), are
+fixed-answer equivalent, the masks drawn by `masksLaw`. -/
+theorem gameStrategyStop_fixedAnswerEquiv {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+    (data : Vector K (2 ^ n)) :
+    Common.Interactive.FixedAnswerEquiv (masksLaw (n + 2))
+      (fun masks ↦
+        (gameStrategyStop (realPick n data) logInvRate masks).trim (GBadStop logInvRate data))
+      (masksLaw (n + 2))
+      (fun masks ↦
+        (gameStrategyStop (fakePick n) logInvRate masks).trim (GBadStop logInvRate data)) := by
+  sorry -- TODO(ZK, part 2, WP-T)
+
+/-! ## The stopped environment -/
+
+/-- `openDriver` with the verifier's program stopped. -/
+def openDriverStop (n logInvRate : Nat) (levels : Array (Array Digest320))
+    (commitment : Commitment) (p : Vector E n) (value : E) (oodPoint : List E)
+    (seed : KeccakState) : LazyDriver (List E) :=
+  ⟨stopInK 1 Whir.initialFold
+      (verifyWhir (zkLevels n logInvRate) (n + 2) (Zk.point p).toList value oodPoint
+        commitment.oodValue),
+    ⟨seed, [], none⟩,
+    [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
+    [], [], [], false, false, false⟩
+
+/-- `gameMove` with the opening's driver from `openDriverStop`. -/
+def gameMoveStop (choice : ZeroKnowledgeChoice) :
+    (q : GMove choice.n) → StateT (GameState choice.n) (OracleComp LSpec) q.Answer
+  | .plant => gameMove choice .plant
+  | .announce oodValue => fun g ↦ do
+    let commitment : Commitment :=
+      ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+    let pd ← lazyOps.lift (choice.choosePoint commitment)
+    let value := evalWords choice.data pd.1.toList
+    if Zk.hides pd.1 then do
+      let w ← openStep choice.n choice.logInvRate commitment pd.1 value
+      pure (some (pd.1, value, w.1),
+        { g with
+          commitment := commitment, decide := some pd.2, claim := some (pd.1, value)
+          driver :=
+            openDriverStop choice.n choice.logInvRate g.levels commitment pd.1 value w.1 w.2 })
+    else
+      pure (none, { g with commitment := commitment, decide := some pd.2, claim := none })
+  | .iop move => gameMove choice (.iop move)
+
+/-- `gameEnv` on `gameMoveStop`. -/
+noncomputable def gameEnvStop {κ : Type} (base : RomBase (StateT κ ProbComp))
+    (choice : ZeroKnowledgeChoice) (q : GMove choice.n) :
+    StateT (GameState choice.n × (RomSim × κ)) ProbComp q.Answer :=
+  inRomS base (gameMoveStop choice q)
+
+/-- `runHas` for the stopped strategy in the stopped environment. -/
+noncomputable def runHasStop (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (event : (choice : ZeroKnowledgeChoice) → GHistory choice.n → GameState choice.n → Prop)
+    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
+  if ZkValid c.1.n c.1.logInvRate then
+    masksLaw (c.1.n + 2) >>= fun masks ↦
+      (fun y ↦ event c.1 y.1.transcript
+          (Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
+        (gameStrategyStop (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
+          (gameEnvStop plainBase c.1) (GameState.start c.1.n, c.2)
+  else pure False
+
+/-! ## The run against the ideal opening -/
+
+/-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a
+point `p` and an out-of-domain point `z'`, and the challenges of level `0` of the script's moves
+of the history (`coinsOf`) are in `B p z'`. -/
+def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (history : GHistory n) :
+    Prop :=
+  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+      B p z' (coinsOf (iopPart history))
+
+/-- An opening all of whose completions are in `B` has its own challenges in `B`. -/
+theorem Opened.openedIn {n : Nat} {B : Vector E n → List E → Level0Coins → Prop}
+    {history : GHistory n} (h : Opened B history) : OpenedIn B history := by
+  obtain ⟨o, p, v, z', hmem, h⟩ := h
+  exact ⟨o, p, v, z', hmem, h _ (within_coinsOf _)⟩
+
+set_option warningAsError false in
+/-- **The bound of the stopped levels**, as `walkBound_whirLevels_le`: the event is at most as
+likely as that more challenges make it hold after the fold challenges of the first level, drawn
+uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
+with no position after the first that is. -/
+theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)
+    (basis : List E → E) (level : Whir.Level) (bits : Nat) (rest : List Level)
+    (hrest : rest ≠ []) (s : WhirState) (hs : s.alphas = []) (h0 : Nat) (cs : List E) :
+    walkBound (endValue Ev) (fun _ _ cs qs ↦ endValue Ev cs qs)
+        (stopInK 0 level.fold (LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s))
+        [h0] cs [] ≤
+      Pr{let b ← ($ᵗ (Fin level.fold → E)) >>= fun a ↦
+          sampleRun (sampleQueries (logN - level.fold + level.logInvRate) level.queries) >>=
+            fun r ↦ pure (match (List.ofFn a).findIdx? (fun x ↦ inK x) with
+              | none => ∃ cs', Ev (cs ++ List.ofFn a ++ cs') ((r.getD []).map (· % 2 ^ h0))
+              | some j => ∃ cs', Ev (cs ++ (List.ofFn a).take (j + 1) ++ cs') [])}[b] := by
+  sorry -- TODO(ZK, part 2, WP-I)
+
+set_option warningAsError false in
+/-- **The ideal driver's challenges of level `0`, with the stopped opening**, as
+`idealDriver_coins_le_proved`: the challenges of the stopped history are a view (`StopView`) of
+six uniform fold challenges and positions of the law `zkQueries`. -/
+theorem idealDriver_coins_leStop {choice : ZeroKnowledgeChoice}
+    (hvalid : ZkValid choice.n choice.logInvRate) (levels : Array (Array Digest320))
+    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
+    (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
+    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
+    (hrest : tableMovesStop (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+      choice.logInvRate (Zk.point p).toList z table = .query .sample rest)
+    (hz : z.length = choice.n + 2) (B : Vector E choice.n → List E → Level0Coins → Prop) :
+    Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
+        (sampledDriver (openDriverStop choice.n choice.logInvRate levels commitment p v z seed) ε
+          state)}[B p z (coinsOf w.2.heard)] ≤
+      Pr{let b ← idealCoins choice.logInvRate
+          (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
+  sorry -- TODO(ZK, part 2, WP-I)
+
+set_option warningAsError false in
+/-- **The stopped run against the ideal opening**, as `run_le_ideal`. Let `B` be a set of
+challenges that a view (`StopView`) of the challenges of the ideal opening meets with
+probability at most `δ`. Then in the Merkle-lazy run of the stopped strategy on the honest
+table, after the choice of a distinguisher of at most `Q` calls, the history has a mismatch, or
+the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
+probability at most `δ` plus the freshness term and the term of the proofs of work. -/
+theorem run_le_idealStop {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q)
+    (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
+    (hB : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
+      ∀ choose : List E → Vector E n × E, (∀ z, Zk.hides (choose z).1 = true) →
+      ∀ queries : ProbComp (List Nat),
+        (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
+        Pr{let b ← idealOpening (fun p z coins ↦ ∃ c, StopView coins c ∧ B n logInvRate p z c)
+            choose queries}[b] ≤ δ) :
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+        runHasStop realPick fun choice τ g ↦
+          Mismatch choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
+            g.driver.failed = true}[b] ≤
+      δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
+  sorry -- TODO(ZK, part 2, WP-I)
+
+/-! ## The ideal event -/
+
+set_option warningAsError false in
+/-- **Challenges whose first `j` fold challenges are outside `K` are completed to good ones**, if
+they are not `Bad`: at a point that hides the data and an out-of-domain point of `n + 2`
+coordinates, none in `K`, for at most `2^lowBits - 2` positions, some good challenges have the
+batching challenge, the positions and the first `j` fold challenges. -/
+theorem exists_good_completion {n logInvRate : Nat} (p : Vector E n) (z : List E)
+    (c : Level0Coins) (j : Nat) (hp : Zk.hides p = true) (hz : z.length = n + 2)
+    (hzK : ∀ x ∈ z, inK x = false) (hα : c.alphas.length = 6)
+    (hpre : ∀ x ∈ c.alphas.take j, inK x = false) (hQ : c.queries.length + 2 ≤ 2 ^ lowBits)
+    (hbad : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) c.alphas z c.queries) :
+    ∃ coins : Level0Coins, good n logInvRate p z coins ∧ coins.epsilon = c.epsilon ∧
+      coins.queries = c.queries ∧ coins.alphas.take j = c.alphas.take j := by
+  sorry -- TODO(ZK, part 2, WP-A)
+
+/-- **The lane of no position**: for each of the two attempts, the out-of-domain point a zero of
+the lane that vanishes on no point, `9 / 2^192`. A history that stops opens no position. -/
+noncomputable def noLaneError : ℝ := 18 / 2 ^ 192
+
+set_option warningAsError false in
+/-- **No good challenges complete a view of the challenges of the ideal opening** with
+probability at most `goodError`, without its term for a fold challenge in `K` (`foldError`), and
+the lane of no position. -/
+theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+    (choose : List E → Vector E n × E) (hchoose : ∀ z, Zk.hides (choose z).1 = true)
+    (queries : ProbComp (List Nat))
+    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n logInvRate p z c) choose
+        queries}[b] ≤
+      ENNReal.ofReal (goodError - foldError + noLaneError) := by
+  sorry -- TODO(ZK, part 2, WP-A)
+
+/-- **A history of the stopped game that turns bad** has a mismatch, or an opening whose
+challenges no good ones complete. -/
+theorem everBad_gBadStop {n logInvRate : Nat} {data : Vector K (2 ^ n)} {τ : GHistory n}
+    (h : Rpm.Free.EverBad (GBadStop logInvRate data) τ) :
+    Mismatch data τ ∨ OpenedIn (fun p z' c ↦ ¬goodStop n logInvRate p z' c) τ := by
+  obtain ⟨τ', hp, hbad⟩ := h
+  rcases hbad with h | ⟨o, p, v, z', hmem, h | h | h⟩
+  · exact .inl (Mismatch.of_prefix hp (.inl h))
+  · exact .inl (Mismatch.of_prefix hp (.inr ⟨o, p, v, z', hmem, .inl h⟩))
+  · exact .inl (Mismatch.of_prefix hp (.inr ⟨o, p, v, z', hmem, .inr h⟩))
+  · refine .inr ⟨o, p, v, z', hp.subset hmem, fun ⟨coins, hc, hg⟩ ↦ h ⟨coins, hg, ?_⟩⟩
+    exact (withinStop_of_completes hc).of_prefix (iopPart_prefix hp)
+
+/-! ## The leaves -/
+
+/-- **A history of the stopped game along which some leaf that is not opened is not hidden**:
+`LeafBad`, the script's moves read up to the first fold challenge of level `0` in `K`. -/
+def LeafBadStop {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n) : Prop :=
+  GBadStop logInvRate data τ ∨
+  (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
+    (z.2.all fun x ↦ !inK x) = true ∧ ∃ leaf < 2 ^ (n - 4 + logInvRate),
+      ¬∃ (p : Vector E n) (coins : Level0Coins),
+        good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) ∨
+  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
+      ∃ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf ∧
+        ¬∃ coins : Level0Coins,
+          good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
+            WithinStop coins (iopPart τ) ∧
+              ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
+
+/-- **The challenges of a stopped history that leave a leaf not hidden**: those that no good
+challenges complete, and those of `LeafLane`. -/
+def LeafOpenStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
+  ¬goodStop n logInvRate p z c ∨ LeafLane n logInvRate z c.queries
+
+set_option warningAsError false in
+/-- **A view of the challenges of the ideal opening leaves a leaf not hidden** with probability
+at most the bound of `idealOpening_not_goodStop_le` and `leafError`. -/
+theorem idealOpening_leafOpenStop_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+    (choose : List E → Vector E n × E) (hchoose : ∀ z, Zk.hides (choose z).1 = true)
+    (queries : ProbComp (List Nat))
+    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ LeafOpenStop n logInvRate p z c) choose
+        queries}[b] ≤
+      ENNReal.ofReal (goodError - foldError + noLaneError + leafError) := by
+  sorry -- TODO(ZK, part 2, WP-L)
+
+set_option warningAsError false in
+/-- **A history of the stopped game that turns bad for a leaf** (`LeafBadStop`) has a mismatch
+or an opening whose challenges are in `LeafOpenStop`, if the stopped strategy follows it, each
+`announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/
+theorem everBad_leafBadStop {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
+    {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
+    (hf : (gameStrategyStop pick logInvRate masks).Follows τ ()) (hann : Announced τ)
+    (hrows : RowsBelow (n - 4 + logInvRate) τ)
+    (h : Rpm.Free.EverBad (LeafBadStop logInvRate data) τ) :
+    Mismatch data τ ∨ OpenedIn (LeafOpenStop n logInvRate) τ := by
+  sorry -- TODO(ZK, part 2, WP-L)
+
+end LeanPcs.Zk
+
+end
