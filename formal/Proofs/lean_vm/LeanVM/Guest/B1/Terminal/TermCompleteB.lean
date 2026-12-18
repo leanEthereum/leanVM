@@ -106,7 +106,7 @@ direction of `MeaningTerminal`, its hypotheses above), with the size at most
     + (fs fn_idx% «selector_tables» + 512) + N_COMMITTED_COLS·Bcs + (fs fn_idx% «ring_switch_weight» + termRswChain + Brs)`
 
 (`completeAt_flatDepRBPR`, the callees within `termBs`, `termKids_completeB`). The pure callees'
-words are fs-generic hypotheses, in the forms the words certificates give at `B2C.fs`:
+words are fs-generic hypotheses, in the forms the words certificates give at `Deployed.fs`:
 
 * `hEqc`: `eq_prefix_chain` within `Beqc` (`TotalLe`, constant), three calls;
 * `hL15`: `check_opening_terminal_loop0`'s run within `K15` per unit of its end's exponent and its

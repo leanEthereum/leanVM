@@ -71,7 +71,7 @@ theorem vsTab_ok (op : Opcode) : vsTabOk op = true := by
 /-- A table's entry is a `WeightLe` bound. -/
 theorem weightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
     (h : (kvOkB op j f && kvSBJ op j == n) = true) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => n := by
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) f fun _ => n := by
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨hok, hv⟩ := h
   have hw := kvSB_weightLe hok
@@ -83,7 +83,7 @@ theorem weightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
 /-- A table's entry is a `LoopWeightLe` bound. -/
 theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
     (h : (kvOkK op j f && kvSKJ op j == n) = true) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f n := by
+    LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) f n := by
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨hok, hv⟩ := h
   have hw := kvSK_loop hok
@@ -103,7 +103,7 @@ theorem vsTab_parts (op : Opcode) :
     (∀ i < 4, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
       kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0) = true) ∧
     (∀ i < 6, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
-      (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (omT op).getD i 0) := by
+      (Deployed.pmaxOf (omJ.getD i 0 + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0 = (omT op).getD i 0) := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨h2, h3⟩, hm⟩, h4a⟩, h4b⟩, h5⟩, h6⟩ := h
@@ -116,37 +116,37 @@ theorem vsTab_parts (op : Opcode) :
 
 /-- **`verify_sub`'s static callees.** -/
 theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (vsStNames.getD i 0)
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) (vsStNames.getD i 0)
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).1 i hi)
 
 /-- **`child_claim_list_last__L{k}`**, at `k`. -/
 theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.cclNames.getD k 0)
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) (B1.Digest.cclNames.getD k 0)
       fun _ => (kcCclT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.1 k hk)
 
 /-- **`child_claim_list_mono_last__L{k}`**, at `k`. -/
 theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.mlNames.getD k 0)
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) (B1.Digest.mlNames.getD k 0)
       fun _ => (kcCcmT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.2.1 k hk)
 
 /-- **`list_split`.** -/
 theorem ls_weightLe (op : Opcode) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
+    WeightLe coreProgram (Deployed.ωArm Deployed.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
   weightLe_tab (vsTab_parts op).2.2.2.1
 
 /-- **The claim lists' loops, per iteration** (`ccLpNames`: `child_claim_list_any`'s and
 `child_claim_list_mono`'s). -/
 theorem ccLp_loop (op : Opcode) {i : ℕ} (hi : i < 4) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (ccLpNames.getD i 0) ((kcCcLpT op).getD i 0) :=
+    LoopWeightLe (Deployed.ωArm Deployed.xmssArmC op) (ccLpNames.getD i 0) ((kcCcLpT op).getD i 0) :=
   loopWeightLe_tab ((vsTab_parts op).2.2.2.2.1 i hi)
 
 /-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop4`,
 `child_claim_list_any`, `child_claim_list_mono`, `main_loop5`. -/
 theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 6) :
-    B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
+    Deployed.ωArm Deployed.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
 
@@ -161,9 +161,9 @@ theorem le_vsSqMax (op : Opcode) {j : ℕ} (hj : j < 11) : (kcVsStT op).getD (6 
 weighs at most its frame's weight and `vsWs op (μ - 20) (vsBsAt vsWordsOs Bvk μ r)`. -/
 theorem vs_weight_le (op : Opcode) {μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30) {Bvk : ℕ} {rd : Reader} {t : Tree}
     {args rets : List E}
-    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs B2C.fs vsWordsOs Bvk μ r) t)
+    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs Deployed.fs vsWordsOs Bvk μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ B2C.ωArm B2C.xmssArmC op fn_idx% «verify_sub» +
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ Deployed.ωArm Deployed.xmssArmC op fn_idx% «verify_sub» +
       (vsWs op (μ - 20) (B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)).sum := by
   refine FlatShape.weight_le _ _ h hv hb
     (by simp [B1.VerifySub.vsTs, B1.namedP, B1.VerifySub.vsNames, B1.VerifySub.vsBsAt,
@@ -229,12 +229,12 @@ theorem vsBsAt_getD10 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk �
 `Count.vsWordsOs`), `verify_bus_gkr`'s, `verify_sub_loop0`'s and `verify_keccak`'s bounds within their ratio words
 (`vsBs0`): at most `vsCountT op` at the arm `μ - 20`. -/
 theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
-    (h5 : B1.Tables.vbgMax B2C.fs vsWords.vbg ≤ vsBs0.getD 6 0)
-    (h6 : 32 * vsWords.Krho + B2C.fs fn_idx% «verify_sub_loop0» ≤ vsBs0.getD 8 0) (h7 : Bvk ≤ vsBs0.getD 10 0)
+    (h5 : B1.Tables.vbgMax Deployed.fs vsWords.vbg ≤ vsBs0.getD 6 0)
+    (h6 : 32 * vsWords.Krho + Deployed.fs fn_idx% «verify_sub_loop0» ≤ vsBs0.getD 8 0) (h7 : Bvk ≤ vsBs0.getD 10 0)
     {rd : Reader} {t : Tree} {args rets : List E}
-    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs B2C.fs vsWordsOs Bvk μ r) t)
+    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs Deployed.fs vsWordsOs Bvk μ r) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ (vsCountT op).getD (μ - 20) 0 := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ (vsCountT op).getD (μ - 20) 0 := by
   have h1 := vs_weight_le op hμ1 hμ2 h hv hb
   have h2 := vsWs_mono op (μ - 20) (Bs := B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)
     (Bs' := vsBs0) (by rw [vsBsAt_getD6]; exact h5) (by rw [vsBsAt_getD8]; exact h6)

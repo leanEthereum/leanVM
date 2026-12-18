@@ -17,11 +17,12 @@ public import LeanVM.Guest.B1.VerifySub.H.VtSlot
 public import LeanVM.Guest.B1.VerifySub.H.VkSlot
 public import LeanVM.Guest.B1.KeccakGkr.VkCWE
 public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.B2C.RunsFit
-public import LeanVM.Guest.B2C.RunsInj
-public import LeanVM.Guest.B2C.RunsConsec
-public import LeanVM.Guest.B2C.VsRunsApart
-public import LeanVM.Guest.B2C.VtRunsApart
+public import LeanVM.Guest.Deployed
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Common.RunsInj
+public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.VerifySub.CompleteA
+public import LeanVM.Guest.B1.Tables.VtC.Lift
 import LeanVM.Guest.Count.Fast
 import LeanVM.Guest.B1.VerifySub.H.Vt
 import LeanVM.Guest.B1.VerifySub.Sizes
@@ -35,6 +36,10 @@ words are the bus point's first `19` coordinates, the slot point and `verify_tab
 `verify_sub_completeHon` on the segments whose bus challenges end at `busEnd` (`ChildSegs.canon`), its callees'
 names, bounds and predicates to `vsTsAny` within `vsBoundAt` (`vs_tsAny_of`, `vs_bound_le`), its entries the child's
 hints (`vs_childPops_hon`).
+
+The cells are any `cert` whose frame runs the instance reads as placed (`DeployedRuns`): they fit their frames at
+`Deployed.fs`, are consecutive and hold one value a cell, and `verify_sub`'s and `verify_tables`' lie apart. The
+back end's placement is one (its world's `cellB`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -44,6 +49,18 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
+
+/-- **The facts of the values' cells `cert` the deployed instance reads**: every frame run fits its frame at
+`Deployed.fs` (`Lift.RunsFit`), its cells are consecutive (`RunsConsec`) and hold one value each (`RunsInj`), and
+`verify_sub`'s and `verify_tables`' runs lie apart (`VsRunsApart`, `Tables.VtRunsApart`). -/
+structure DeployedRuns (cert : FnId → V → ℕ) : Prop where
+  fit : Lift.RunsFit Deployed.fs cert
+  consec : RunsConsec cert
+  inj : RunsInj cert
+  vsApart : VsRunsApart cert
+  vtApart : Tables.VtRunsApart cert
+
+variable {cert : FnId → V → ℕ}
 
 /-! ## The honest child's words -/
 
@@ -120,28 +137,28 @@ theorem vsArgs_iv (iv : Digest256) (c : Child) (sqE outE : ℕ) :
     ((vsArgs iv c sqE outE).getD 2 0, (vsArgs iv c sqE outE).getD 3 0) = digestHalves iv := by
   simp only [vsArgs, List.getD_cons_zero, List.getD_cons_succ, Prod.mk.eta]
 
-theorem squeeze_fs_le : ∀ f ∈ squeezeNames, B2C.fs f ≤ Count.wSB f := by
+theorem squeeze_fs_le : ∀ f ∈ squeezeNames, Deployed.fs f ≤ Count.wSB f := by
   rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
 
 /-- **`squeeze_point_from`'s arm within the dispatch's bound** at the deployed frames. -/
 theorem spf_le {μ : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) :
-    B2C.fs (spfName μ) ≤ armMax Count.vsWordsOs.Kst squeezeNames := by
+    Deployed.fs (spfName μ) ≤ armMax Count.vsWordsOs.Kst squeezeNames := by
   rw [spfName_getD h1 h2]
   have hm : squeezeNames.getD (μ - 20) 0 ∈ squeezeNames := by
     rw [List.getD_eq_getElem _ _ (by simp [squeezeNames]; omega)]; exact List.getElem_mem _
   exact (squeeze_fs_le _ hm).trans (le_armMax _ hm)
 
-theorem kc_le : B2C.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
+theorem kc_le : Deployed.fs fn_idx% «keccak_claims» + 7 ≤ Count.vsWordsOs.Kst fn_idx% «keccak_claims» := by
   rw [show Count.vsWordsOs.Kst = Count.wSB from rfl]
   rw [← Count.fsFast_eq, ← Count.wSBFast_eq]; decide +kernel
 
 /-- **The slots' and `verify_keccak`'s bounds** at the deployed instance, `open_stacked`'s at the stack log `μ`. -/
 noncomputable def vsSlotB (μ : ℕ) : ℕ → ℕ
-  | 3 => B2C.fs fn_idx% «certify_placement» + Tables.cpSizes.sum
-  | 7 => Tables.vtMax B2C.fs Count.vsWordsOs.vt
+  | 3 => Deployed.fs fn_idx% «certify_placement» + Tables.cpSizes.sum
+  | 7 => Tables.vtMax Deployed.fs Count.vsWordsOs.vt
   | 10 => vkBound
-  | 12 => osBosAt B2C.fs Count.vsWordsOs.Bnd μ
-  | _ => termBound B2C.fs Count.vsWordsOs.Beqc Count.vsWordsOs.K15 Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
+  | 12 => osBosAt Deployed.fs Count.vsWordsOs.Bnd μ
+  | _ => termBound Deployed.fs Count.vsWordsOs.Beqc Count.vsWordsOs.K15 Count.vsWordsOs.Bcs Count.vsWordsOs.Brs
 
 /-- **The slots' and `verify_keccak`'s predicates** at the deployed instance: `certify_placement` pops its group
 order, `verify_tables` within its weights popping its entries, `open_stacked` popping the child's Merkle hints
@@ -153,33 +170,33 @@ noncomputable def vsSlotP {bytecode : List K} {iv : Digest256} {c : Child} (S : 
       (vtWB Count.vsWordsOs.toVsWords op) t) ∧ Tables.VtPops S.H rd t) ∧ ExE rd t
   | 10 => ExE
   | 12 => fun rd t ↦ (vsPos bytecode iv c S.layout.stackLanes rd t ∧
-      OsWithin B2C.fs Count.vsWordsOs.Bnd (S.μs - Whir.minOpenLog) t) ∧ ExE rd t
+      OsWithin Deployed.fs Count.vsWordsOs.Bnd (S.μs - Whir.minOpenLog) t) ∧ ExE rd t
   | _ => fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (Count.vsWordsOs.ωv op)
       (termWB Count.vsWordsOs.toVsWords op) t) ∧ ExE rd t
 
 /-- **The slots and `verify_keccak` on an honest child at the deployed instance**, within `vsSlotB` by trees of
 `vsSlotP`. -/
-theorem vs_slotsKidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256} {c : Child}
-    (T : ChildSegs bytecode iv c) (hS : SegSteps T)
+theorem vs_slotsKidOk (hR : DeployedRuns cert) {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
+    {iv : Digest256} {c : Child} (T : ChildSegs bytecode iv c) (hS : SegSteps T)
     (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof = true) (sqE : ℕ) :
-    ∀ fp, ∀ j ∈ vsSlotKids, KidOk LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
-      ((vsKidsAt T LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE
-        (T.honQAt LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE) fp).getD j noKid) (vsSlotB T.μs j) (vsSlotP T j) := by
-  have hvk := verify_keccak_completeAtBE_fs (κ := 16) LeanVM.Guest.B2C.runsFit
-    LeanVM.Guest.B2C.runsInj LeanVM.Guest.B2C.fs_tailKey_le
+    ∀ fp, ∀ j ∈ vsSlotKids, KidOk LeanVM.Guest.Deployed.fs cert 16
+      ((vsKidsAt T LeanVM.Guest.Deployed.fs cert sqE
+        (T.honQAt LeanVM.Guest.Deployed.fs cert sqE) fp).getD j noKid) (vsSlotB T.μs j) (vsSlotP T j) := by
+  have hvk := verify_keccak_completeAtBE_fs (κ := 16) hR.fit
+    hR.inj LeanVM.Guest.Deployed.fs_tailKey_le
   intro fp j hj
   simp only [vsSlotKids, List.mem_cons, List.not_mem_nil, or_false] at hj
   rcases hj with rfl | rfl | rfl | rfl | rfl
-  · exact T.cp_kidOkP hbl (by norm_num) (vsBases LeanVM.Guest.B2C.fs fp) sqE (vsRunsAt LeanVM.Guest.B2C.cert fp)
-  · exact T.vt_kidOk hbl (by norm_num) LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.vtRunsApart
-      Count.vsWordsOs.vt Count.vsWordsOs.vtW (vsBases LeanVM.Guest.B2C.fs fp) sqE
-      (vsRunsAt LeanVM.Guest.B2C.cert fp)
+  · exact T.cp_kidOkP hbl (by norm_num) (vsBases LeanVM.Guest.Deployed.fs fp) sqE (vsRunsAt cert fp)
+  · exact T.vt_kidOk hbl (by norm_num) hR.fit hR.vtApart
+      Count.vsWordsOs.vt Count.vsWordsOs.vtW (vsBases LeanVM.Guest.Deployed.fs fp) sqE
+      (vsRunsAt cert fp)
   · exact T.vk_kidOk hbl hvk _ sqE _ _
-  · exact ChildSegs.os_kidOk hbl T hS hvd (by norm_num) LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec
-      LeanVM.Guest.B2C.runsInj Count.vsWordsOs (vsBases LeanVM.Guest.B2C.fs fp) sqE
-      (vsRunsAt LeanVM.Guest.B2C.cert fp)
-  · exact T.term_kidOk hbl (by norm_num) Count.vsWordsOs (vsBases LeanVM.Guest.B2C.fs fp) sqE
-      (vsRunsAt LeanVM.Guest.B2C.cert fp)
+  · exact ChildSegs.os_kidOk hbl T hS hvd (by norm_num) hR.fit hR.consec
+      hR.inj Count.vsWordsOs (vsBases LeanVM.Guest.Deployed.fs fp) sqE
+      (vsRunsAt cert fp)
+  · exact T.term_kidOk hbl (by norm_num) Count.vsWordsOs (vsBases LeanVM.Guest.Deployed.fs fp) sqE
+      (vsRunsAt cert fp)
 
 /-- Every slot's and `verify_keccak`'s tree is exact. -/
 theorem vs_slotsPE {bytecode : List K} {iv : Digest256} {c : Child} (T : ChildSegs bytecode iv c) :
@@ -194,15 +211,16 @@ theorem vs_slotsPE {bytecode : List K} {iv : Digest256} {c : Child} (T : ChildSe
   · exact h.2
 
 /-- `verify_sub_completeFs` on segments whose bus challenges end at `busEnd`. -/
-theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+theorem verify_sub_completeFsC (hR : DeployedRuns cert) {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
+    {iv : Digest256}
     {c : Child} (T : ChildSegs bytecode iv c) (hS3 : T.s3.state = T.busEnd) (hS : SegSteps T)
     (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof = true)
     (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
       (Returns [])
-      (fun rd t ↦ (vsTsAny LeanVM.Guest.B2C.fs LeanVM.Guest.Count.vsWordsOs vkBound T.μs T.rate t ∧
+      (fun rd t ↦ (vsTsAny LeanVM.Guest.Deployed.fs LeanVM.Guest.Count.vsWordsOs vkBound T.μs T.rate t ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound T.μs T.rate) := by
@@ -222,15 +240,15 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
     rw [T.fresh_eq hbl]
     simp only [List.length_append, List.length_take, List.length_singleton, hsl, hz]
     omega
-  have hk := vs_slotsKidOk hbl T hS hvd sqE
+  have hk := vs_slotsKidOk hR hbl T hS hvd sqE
   have hPE := vs_slotsPE T
   have h1 : 20 ≤ T.μs := T.hmu20
   have h2 : T.μs ≤ 30 := T.hmu30
   have hτ32 : T.τ ≤ 32 := by omega
-  refine (verify_sub_completeHon hbl (S := T) hS3 LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.vsRunsApart
-    LeanVM.Guest.B2C.runsInj (κ := 16) (by norm_num) sqE (T.ownW_le hbl hst) hwl hcew Lin hexp
+  refine (verify_sub_completeHon hbl (S := T) hS3 hR.fit hR.vsApart
+    hR.inj (κ := 16) (by norm_num) sqE (T.ownW_le hbl hst) hwl hcew Lin hexp
     (vsArgs iv c sqE outE) rfl (vsArgs_pi iv c sqE outE) (vsArgs_iv iv c sqE outE) rfl hout' Count.vsWordsOs.vbg
-    Count.vsWordsOs.hg Count.vsWordsOs.hl14 Count.vsWordsOs.hrho (LeanVM.Guest.B2C.fs_tailKey_le _)
+    Count.vsWordsOs.hg Count.vsWordsOs.hl14 Count.vsWordsOs.hrho (LeanVM.Guest.Deployed.fs_tailKey_le _)
     (T.kPt_length hbl).ge
     (lt_of_le_of_lt hτ.2 (by norm_num)) (vsSlotB T.μs) (vsSlotP T) hk hPE
     (fun fp outs ho ↦ vs_hkr T hbl hexp fp outs ho)
@@ -251,19 +269,20 @@ theorem verify_sub_completeFsC {bytecode : List K} (hbl : bytecode.length = 2 ^ 
 
 /-- **`verify_sub` is complete on an honest child at the deployed instance** within `vsBoundAt` at its stack log and
 rate, by a node popping `childHints` and exact at every node, on segments whose query steps are the child's. -/
-theorem verify_sub_completeFs {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest256}
+theorem verify_sub_completeFs (hR : DeployedRuns cert) {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)
+    {iv : Digest256}
     {c : Child} (S : ChildSegs bytecode iv c) (hS : SegSteps S)
     (hvd : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof = true)
     (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.toWords c.freshClaim) ∈ Lin) :
-    CompleteAtDTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
+    CompleteAtDTBR LeanVM.Guest.Deployed.fs cert 16 fn_idx% «verify_sub» Lin (vsArgs iv c sqE outE)
       (Returns [])
-      (fun rd t ↦ (vsTsAny LeanVM.Guest.B2C.fs LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate t ∧
+      (fun rd t ↦ (vsTsAny LeanVM.Guest.Deployed.fs LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate t ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c)) ∧
         t.Every (ExactAt coreProgram rd))
       (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound S.μs S.rate) := by
-  have h := verify_sub_completeFsC hbl S.canon S.canon_hs3 (S.canon_segSteps hS) hvd sqE outE Lin hst hexp hout
+  have h := verify_sub_completeFsC hR hbl S.canon S.canon_hs3 (S.canon_segSteps hS) hvd sqE outE Lin hst hexp hout
   rw [S.canon_μs, S.canon_rate] at h
   exact h
 

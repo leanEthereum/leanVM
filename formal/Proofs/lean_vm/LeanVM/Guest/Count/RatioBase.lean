@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreRef
-import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.Deployed
 import LeanVM.Core.Memory.WeightRatio
-public import LeanVM.Guest.B2C.ArmBound
+public import LeanVM.Guest.Deployed.ArmBound
 import LeanVM.Guest.Memory.GuestIdx
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.StmtWalk
@@ -25,14 +25,15 @@ public import LeanVM.Core.Memory.Size
 
 `krIn J` is the set of the core functions of indices `J`. `krClosedAt J C i` checks that the calls
 of function `i` are the functions of indices `C i`, all in `J`; `krRatioAt A i` that function `i`
-has at most `A op / 1000` of `op`'s instructions (`B2C.pathMax`) per frame word (`B2C.fs`), read
+has at most `A op / 1000` of `op`'s instructions (`Deployed.pathMax`) per frame word (`Deployed.fs`), read
 from the compiled data by index. Both are decided over `J`, by index. `kr_weight`: then every valid tree of a function of `J` counts at most `A op / 1000` of
 `op`'s instructions per word it allocates.
 -/
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Deployed
+open LeanVM.Compiler.Complete (opIx)
 
 @[expose] public section
 
@@ -90,12 +91,12 @@ theorem krClosedAt_eq (J : List ℕ) (C : ℕ → List ℕ) (i : ℕ) : krClosed
       (C i).all fun k => decide (k ∈ J) && Nat.blt k coreProgram.length) := by
   rw [krClosedAt, blockCalleesK_eq, elemR_getD, List.getD_eq_getElem?_getD]
 
-/-- Function `i` within the ratios `A op / 1000`: `plumbOf (i + 1)`'s path maxima against `fsN (i + 1)`
+/-- Function `i` within the ratios `A op / 1000`: `pmaxOf (i + 1)`, the path maxima, against `fsN (i + 1)`
 (`krRatioAt_spec`), both read from the compiled data by the recursors (`elemR`), for the kernel. -/
 noncomputable def krRatioAt (A : Opcode → ℕ) (i : ℕ) : Bool :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all fun op =>
-    Nat.ble (1000 * (elemR Data.plumbs (i + 1) {}).pmax.getD (opIdx op) 0)
-      (A op * (bif Nat.beq (i + 1) 1 then mainFrame else max 2 (elemR Data.frameSizes (i + 1) 0)))
+    Nat.ble (1000 * (elemR Deployed.Data.pmax (i + 1) []).getD (opIx op) 0)
+      (A op * (bif Nat.beq (i + 1) 1 then mainFrame else max 2 (elemR Deployed.Data.frameSizes (i + 1) 0)))
 
 /-! ### The closure check, for the kernel -/
 
@@ -139,7 +140,7 @@ theorem krClosedAtK_eq : @krClosedAtK = @krClosedAt := by
   simp only [krClosedAtK, krClosedAt, hm, B2C.natsBeq_eq, ownCalleesK_eq, blockCalleesK]
 
 theorem krRatioAt_spec {A : Opcode → ℕ} {i : ℕ} (h : krRatioAt A i = true) (op : Opcode) :
-    1000 * (plumbOf (i + 1)).pmax.getD (opIdx op) 0 ≤ A op * fsN (i + 1) := by
+    1000 * (pmaxOf (i + 1)).getD (opIx op) 0 ≤ A op * fsN (i + 1) := by
   unfold krRatioAt at h
   rw [elemR_eq, elemR_getD] at h
   exact Nat.le_of_ble_eq_true (List.all_eq_true.mp h op (by cases op <;> simp))

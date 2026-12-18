@@ -34,7 +34,7 @@ def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
   ∀ hc : c < w.children.length,
     (childShape bytecode w.children[c]).1 - B1.Whir.minOpenLog < B1.Whir.openArms ∧
       (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
-        vsTsAny B2C.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
+        vsTsAny Deployed.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
 
 end
@@ -75,13 +75,13 @@ noncomputable def mainPopsD (iv : Digest256) (s : NodeStatement) (w : NodeWitnes
     (fun _ => B1.Main.l6PopsH (pvH bytecode iv w) w) s w
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loops
-complete by trees of their predicates whose every node is exact on the memory. -/
-def MainExactHyp : Prop :=
+complete by trees of their predicates whose every node is exact on the memory, the values at the cells `cert`. -/
+def MainExactHyp (cert : FnId → V → ℕ) : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
-    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 iv s w Count.wSK
-      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
+    B1.Main.MainGoalsRE Deployed.fs cert 0 iv s w Count.wSK
+      (B1.Main.mainPredsHP Deployed.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
         (deployedVsT w) iv s w (mainPopsD iv s w))
-      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
+      (B1.Main.mainBsH Deployed.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end
 end LeanVM.Guest.Budget

@@ -74,7 +74,7 @@ theorem ml_ne {k : ℕ} (hk : k < 17) :
 /-- **`child_claim_list_any`'s instructions** on a tree of honest shape (`anyHonest n`). -/
 theorem any_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
     {args rets : List E} (h : B1.Digest.anyHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ anyW op n := by
+    (hb : t.BufsOk coreProgram) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ anyW op n := by
   have hL0 := ccLp_loop op (i := 0) (by norm_num)
   have hL1 := ccLp_loop op (i := 1) (by norm_num)
   simp only [ccLpNames, List.getD_cons_zero, List.getD_cons_succ] at hL0 hL1
@@ -86,7 +86,7 @@ theorem any_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tr
     if c.f = fn_idx% «child_claim_list_any_loop0» then bigsOf n * kcCcLp op 0
     else if c.f = fn_idx% «child_claim_list_any_loop1» then groupsOf n * kcCcLp op 1
     else (kcCclT op).getD (lastIdx n) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨hB, hG, -, -, hS0, hS1⟩ := hQ
@@ -115,7 +115,7 @@ theorem any_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tr
 /-- **`child_claim_list_mono`'s instructions** on a tree of honest shape (`monoHonest n`). -/
 theorem mono_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
     {args rets : List E} (h : B1.Digest.monoHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ monoW op n := by
+    (hb : t.BufsOk coreProgram) : t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ monoW op n := by
   have hL0 := ccLp_loop op (i := 2) (by norm_num)
   have hL1 := ccLp_loop op (i := 3) (by norm_num)
   simp only [ccLpNames, List.getD_cons_zero, List.getD_cons_succ] at hL0 hL1
@@ -127,7 +127,7 @@ theorem mono_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : T
     if c.f = fn_idx% «child_claim_list_mono_loop0» then bigsOf n * kcCcLp op 2
     else if c.f = fn_idx% «child_claim_list_mono_loop1» then groupsOf n * kcCcLp op 3
     else (kcCcmT op).getD (lastIdx n) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨hB, hG, -, -, hS0, hS1⟩ := hQ
@@ -163,10 +163,10 @@ the walk `mono`, any hint). -/
 theorem ccl_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono : Bool} {h : E} {rd : Reader}
     {t : Tree} {args rets : List E} (hT : B1.Digest.ccHonestH n mono h t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op n mono := by
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ ccW op n mono := by
   let W : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else
     if mono then monoW op n else anyW op n
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) hT hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (Deployed.ωArm Deployed.xmssArmC op) (fun _ => W) hT hv hb
     (by
       intro σ _ c T hmem _ t' rets' hn' hv' hb' hT'
       by_cases h0 : n = 0

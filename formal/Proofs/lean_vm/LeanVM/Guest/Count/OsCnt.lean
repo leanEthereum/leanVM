@@ -240,8 +240,8 @@ theorem lq_xmss : (coreProgram[wIdx fn_idx% main_loop2]?).map Fn.id = some (fn_i
 theorem kid_weight_le {op : Opcode} {m : ℕ} {f : FnId} (h : kidOkB op (f, osAsgs m f) = true)
     {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram)
-    (ht : t.total B2C.fs ≤ wSBos f) (ha : B1.osArgsOk m f args) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ kidW op (f, osAsgs m f) := by
+    (ht : t.total Deployed.fs ≤ wSBos f) (ha : B1.osArgsOk m f args) :
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ kidW op (f, osAsgs m f) := by
   simp only [kidOkB, Bool.and_eq_true] at h
   obtain ⟨hnm, hk⟩ := h
   have hidx := wNameB_spec hnm
@@ -265,10 +265,10 @@ theorem kid_weight_le {op : Opcode} {m : ℕ} {f : FnId} (h : kidOkB op (f, osAs
 /-- **The arm `m`'s instructions of `op`**: a node of the arm whose callees are within `wSBos`, on
 the arguments the arm passes them, weighs at most `osCnt op m`. -/
 theorem os_weight_le (op : Opcode) {m : ℕ} (hok : (osKids m).flatten.all (kidOkB op) = true)
-    {rd : Reader} {t : Tree} {args rets : List E} (h : B1.OsWithin B2C.fs wSBos m t)
+    {rd : Reader} {t : Tree} {args rets : List E} (h : B1.OsWithin Deployed.fs wSBos m t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ osCnt op m := by
-  have h1 := Budget.FlatShape.weight_le (B2C.ωArm B2C.xmssArmC op)
+    t.weight (Deployed.ωArm Deployed.xmssArmC op) ≤ osCnt op m := by
+  have h1 := Budget.FlatShape.weight_le (Deployed.ωArm Deployed.xmssArmC op)
     ((osKids m).map (osCallW op)) h hv hb (by simp [osKids]) ?_
   · rw [osCnt, osCntL, ωArmFast_eq]; exact h1
   intro i hT hW rd' t' args' rets' hv' hb' hTi

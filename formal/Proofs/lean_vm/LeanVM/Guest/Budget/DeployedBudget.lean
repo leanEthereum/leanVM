@@ -5,16 +5,16 @@
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`'s claim lists and
   `da_verify`), the children's
   loops' static counts (`l5C`, `ccS`, `l6V`, `Budget/L5Count`), the jump table's `SET`s and
-  `main_loop2`'s arms (`B2C.xmssArmC`).
+  `main_loop2`'s arms (`Deployed.xmssArmC`).
 -/
 
 module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Budget.Final
-public import LeanVM.Guest.B2C.CntWeight
+public import LeanVM.Guest.Deployed.CntWeight
 public import LeanVM.Guest.Budget.MvCount
-public import LeanVM.Guest.B2C.ArmBound
+public import LeanVM.Guest.Deployed.ArmBound
 public import LeanVM.Guest.Budget.L5Count
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Gu
 /-- **The weights of `main`'s callees at `op`'s instructions**: the static ones' certificates,
 the claim lists and `da_verify` by their trees' shapes (`Budget.clW_le`, `Budget.dvW_le`). -/
 noncomputable def mainCounts (op : Opcode) :
-    Budget.MainCounts (B2C.ωArm B2C.xmssArmC op) B2C.fs where
+    Budget.MainCounts (Deployed.ωArm Deployed.xmssArmC op) Deployed.fs where
   kExp := kcExp op
   exp := kcExp_weightLe op
   kSd := kcSd op
@@ -75,8 +75,8 @@ open LeanVM.Guest.End (Budget)
 /-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and `main_loop5`'s iteration's
 instructions `l6V op μ r` for a child of announced stack log `μ` and rate `r`. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=
-  mainBudget B2C.fs Count.wSB Count.wSK Bvf (B2C.ωArm B2C.xmssArmC) Count.mainCounts l5C ccS l6V
-    B2C.jtSets
+  mainBudget Deployed.fs Count.wSB Count.wSK Bvf (Deployed.ωArm Deployed.xmssArmC) Count.mainCounts l5C ccS l6V
+    Deployed.jtSets
 
 end
 end LeanVM.Guest.Budget
