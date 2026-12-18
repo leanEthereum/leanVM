@@ -12,7 +12,7 @@ public import LeanVM.Pcs.Complete.Moves
 
 | step | statement | what it says |
 | --- | --- | --- |
-| S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles |
+| S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
 | S5b | `opening_le_idealDriver` | the driver's run against the ideal driver's |
 | S5c | `idealDriver_coins_le` | the ideal driver's challenges of level `0` are the ideal ones |
 
@@ -160,7 +160,107 @@ def DriverLeIdeal : Prop :=
 
 /-! ## The steps -/
 
-set_option warningAsError false in
+/-- A property of every value a computation can return holds of the value of its run. -/
+theorem mem_support_of_runS {α : Type} (X : OracleComp LSpec α) :
+    ∀ (s : RomSim) (c : RomCache), ∀ w ∈ support (runS X s c), w.1.1 ∈ support X := by
+  induction X using OracleComp.inductionOn with
+  | pure a =>
+    intro s c w hw
+    rw [runS_pure] at hw
+    simp only [support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    simp
+  | query_bind t k ih =>
+    intro s c w hw
+    rw [runS_bind] at hw
+    simp only [mem_support_bind_iff] at hw
+    obtain ⟨v, -, hw⟩ := hw
+    rw [mem_support_bind_iff]
+    exact ⟨v.1.1, by simp, ih v.1.1 _ _ w hw⟩
+
+/-- A property of the values of a continuation holds after a bind. -/
+theorem forall_support_bind {α β : Type} {X : OracleComp LSpec α} {f : α → OracleComp LSpec β}
+    {P : β → Prop} (h : ∀ a, ∀ r ∈ support (f a), P r) : ∀ r ∈ support (X >>= f), P r := by
+  intro r hr
+  rw [mem_support_bind_iff] at hr
+  obtain ⟨a, -, hr⟩ := hr
+  exact h a r hr
+
+/-- A property of a value holds of what `pure` returns. -/
+theorem forall_support_pure {β : Type} {b : β} {P : β → Prop} (h : P b) :
+    ∀ r ∈ support (pure b : OracleComp LSpec β), P r := by
+  intro r hr
+  rw [support_pure, Set.mem_singleton_iff] at hr
+  exact hr ▸ h
+
+/-- **Every move joins the history with its answer.** -/
+theorem driveLazy_heard {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
+    (q : Move Word) (d : LazyDriver A) :
+    ∀ r ∈ support ((driveLazy lazyOps fuel fallback q).run d),
+      r.2.heard = d.heard ++ [⟨q, r.1⟩] := by
+  cases q with
+  | send x =>
+    simp only [driveLazy, StateT.run]
+    split
+    · exact forall_support_bind fun _ ↦ forall_support_pure rfl
+    · exact forall_support_pure rfl
+  | sample =>
+    simp only [driveLazy, StateT.run]
+    split
+    · exact forall_support_bind fun _ ↦ forall_support_pure rfl
+    · exact forall_support_pure rfl
+  | grind =>
+    simp only [driveLazy, StateT.run]
+    split
+    · refine forall_support_bind fun o ↦ ?_
+      cases o with
+      | none => exact forall_support_pure rfl
+      | some n => exact forall_support_bind fun _ ↦ forall_support_pure rfl
+    · exact forall_support_pure rfl
+  | commit word =>
+    simp only [driveLazy, StateT.run]
+    split
+    · exact forall_support_bind fun _ ↦ forall_support_bind fun _ ↦
+        forall_support_bind fun _ ↦ forall_support_pure rfl
+    · exact forall_support_pure rfl
+  | query =>
+    simp only [driveLazy, StateT.run]
+    split
+    · split
+      · exact forall_support_pure rfl
+      · exact forall_support_pure rfl
+    · exact forall_support_pure rfl
+  | rows opened =>
+    simp only [driveLazy, StateT.run]
+    split
+    · split
+      · exact forall_support_pure rfl
+      · split
+        · exact forall_support_bind fun _ ↦ forall_support_pure rfl
+        · exact forall_support_pure rfl
+    · exact forall_support_pure rfl
+
+/-- An event computed after a draw, at most another one for each possible value of the draw, is
+so after the draw. -/
+theorem prEvent_bind_mono_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp Prop)
+    (g : α → ProbComp β) (q : β → Prop)
+    (h : ∀ a ∈ support mx, Pr{let b ← f a}[b] ≤ Pr{let y ← g a}[q y]) :
+    Pr{let b ← mx >>= f}[b] ≤ Pr{let y ← mx >>= g}[q y] := by
+  have h' := prEvent_bind_mono_of_forall_le_of_support mx f g (fun b ↦ b) q
+    (by simpa only [id_map'] using h)
+  simpa only [id_map'] using h'
+
+/-- **The script's move of the environment is the driver's move in the oracles**, the game's own
+state keeping all but the driver's. -/
+theorem gameEnv_iop_run (choice : ZeroKnowledgeChoice) (q : Move Word) (st : GState choice.n) :
+    (gameEnv plainBase choice (.iop q)).run st =
+      (fun w ↦ (w.1.1.1, ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))) <$>
+        runS ((driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 := by
+  rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
+  show _ <$> runS ((fun y ↦ (y.1, { st.1 with driver := y.2 })) <$>
+    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 = _
+  rw [runS_map, Functor.map_map]
+
 /-- **The run of a script in the environment is the driver's run in the oracles**: an event of
 the history of the driver, which is its history at the start and then the script's moves, and
 of whether a proof of work failed. -/
@@ -172,15 +272,29 @@ theorem opening_run_le {choice : ZeroKnowledgeChoice}
         (iopMoves c).runTrace (gameEnv plainBase choice) st}[b] ≤
       Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run st.1.driver)
           st.2.1 st.2.2}[Ev w.1.1.2.heard w.1.1.2.failed] := by
-  -- TODO(ZK, WP-F2, step S5a): by induction on the script, the state generalized: `iopMoves`,
-  -- `Rpm.Free.runTrace_query`, `Rpm.Free.interp_query`, the move of the environment as the run
-  -- of `driveLazy` (`gameEnv_run` of `RunIdealHit.lean`, the definition of `gameMove` at
-  -- `.iop`, `runS_bind`, `runS_map`), and `prEvent_bind_mono_of_forall_le_of_support`. Every
-  -- move joins the history with its answer: for each `w` in the support of
-  -- `runS ((driveLazy … q).run d) s c`, `w.1.1.2.heard = d.heard ++ [⟨q, w.1.1.1⟩]`, by cases on
-  -- the move and the branches of `driveLazy` (each ends in `LazyDriver.hear`), and
-  -- `iopPart (⟨.iop q, r⟩ :: τ) = ⟨q, r⟩ :: iopPart τ`.
-  sorry
+  induction c generalizing st with
+  | pure a =>
+    refine le_of_eq ?_
+    rw [iopMoves, Rpm.Free.runTrace_pure, map_pure, Rpm.Free.interp_pure, StateT.run_pure, runS_pure]
+    show Pr{let b ← (pure (Ev (st.1.driver.heard ++ []) st.1.driver.failed) : ProbComp Prop)}[b] = _
+    rw [List.append_nil]
+    simp
+  | query q k ih =>
+    rw [iopMoves, Rpm.Free.runTrace_query, map_bind, gameEnv_iop_run, bind_map_left,
+      Rpm.Free.interp_query, StateT.run_bind, runS_bind]
+    simp only [Functor.map_map]
+    refine prEvent_bind_mono_support _ _ _ _ fun w hw ↦ ?_
+    have hheard := driveLazy_heard proverFuel (fun _ ↦ (0, [])) q st.1.driver w.1.1
+      (mem_support_of_runS _ _ _ w hw)
+    refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
+      (ih w.1.1.1 ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))
+    have hy' : Ev (st.1.driver.heard ++ ⟨q, w.1.1.1⟩ :: iopPart y.1.transcript)
+        (Rpm.Free.Trace.finalState
+          (({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)) : GState choice.n) y.1).1.driver.failed :=
+      hy
+    show Ev (w.1.1.2.heard ++ iopPart y.1.transcript) _
+    rw [hheard, List.append_assoc]
+    exact hy'
 
 set_option warningAsError false in
 /-- **The opening's run against the ideal driver's.** After the batching challenge `ε`, from
