@@ -5,6 +5,7 @@ fragment's Lean contract names.
   python3 -I tools/field-operand-scan.py REPO_DIR
 
 The scan reads the files in a narrow form and fails on anything outside it, rather than parse Rust or Lean.
+It reads each through `escape-scan.py`'s `read_lean`, with no newline translation, and fails on its hits.
 
 In `x86_64.rs`, `x8.rs` and `x4.rs`, line comments stripped: no block comment, string escape, raw string, character
 literal or `mod`; every string literal holds only letters, digits, `_`, `.` and `/`; `asm` is named only by
@@ -69,10 +70,17 @@ It compares registers, not which Rust expression takes which one: two values swa
 names pass it, and the batched kernels' property tests in `primitives` catch them.
 """
 
+import importlib.util
 import itertools
 import os
 import re
 import sys
+
+_spec = importlib.util.spec_from_file_location(
+    "escape_scan", os.path.join(os.path.dirname(os.path.abspath(__file__)), "escape-scan.py"))
+_escape_scan = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_escape_scan)
+read_lean = _escape_scan.read_lean
 
 RUST = "crates/field/src/x86_64.rs"
 RUST8 = "crates/field/src/x8.rs"
@@ -150,9 +158,15 @@ OPTIONS_TABLE_ARM = "options(pure, readonly, nostack, preserves_flags)"
 GPR_ARM = re.compile(r'(in|out)\("(x\d+)"\)\s+(\S.*)', re.S)
 
 
+# `read_lean`'s hits on the files read: a character the compilers and the scan can read differently.
+READ_HITS: set[str] = set()
+
+
 def read(repo: str, rel: str) -> str:
-    with open(os.path.join(repo, rel), encoding="utf-8") as f:
-        return f.read()
+    """The text of `rel`, read by `escape-scan.py`'s `read_lean` with no newline translation, its hits kept."""
+    text, hits = read_lean(os.path.join(repo, rel), "rustc" if rel.endswith(".rs") else "Lean")
+    READ_HITS.update(h.replace(os.path.join(repo, ""), "", 1) for h in hits)
+    return text
 
 
 def strip_line_comments(text: str) -> str:
@@ -810,7 +824,7 @@ def scan(repo: str) -> list[str]:
         hits.append(f"{INGEST_WORDS}: `field_words` does not read exactly `INGEST_WORDS_PATH`")
     if rust_spill is None or rust_spill != lean_spill:
         hits.append(f"{RUST}: `SPILL` is {rust_spill}, `{STATEMENT}`'s `spill` {lean_spill}")
-    return hits
+    return hits + sorted(READ_HITS)
 
 
 def main() -> int:

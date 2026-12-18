@@ -284,6 +284,8 @@ printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev 
   6930e39c710ac5e5307612e985f97520858023ab >> "$work/same_pin/Bridge/lakefile.toml"
 printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken.git"\nrev = "%s"\n' \
   6930e39c710ac5e5307612e985f97520858023ab >> "$work/same_pin/Proofs/elf/lakefile.toml"
+bridge_manifest same_pin "$(entry spec ../Spec), $KRAKEN_GIT"
+elf_manifest same_pin "$(entry bridge ../../Bridge), ${KRAKEN_GIT//kraken\"/kraken.git\"}"
 expect_status 0 same_pin
 toml two_pins ''
 printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev = "%s"\n' \
@@ -291,7 +293,7 @@ printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken"\nrev 
 printf '\n[[require]]\nname = "Kraken"\ngit = "https://example.com/kraken.git"\nrev = "%s"\n' \
   79410d1d1d62119c87abff9d7c295c7acc7c0f17 >> "$work/two_pins/Proofs/elf/lakefile.toml"
 expect_status 1 two_pins
-grep -F "it pins \`Kraken\` at ('https://example.com/kraken', '79410d1d1d62119c87abff9d7c295c7acc7c0f17')" "$work/two_pins.out"
+grep -F "it pins \`Kraken\` at ('https://example.com/kraken', None, '79410d1d1d62119c87abff9d7c295c7acc7c0f17')" "$work/two_pins.out"
 bridge bridge_none '# no requirement'
 expect_status 1 bridge_none
 grep -F "it does not require \`spec\`" "$work/bridge_none.out"

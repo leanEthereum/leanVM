@@ -165,6 +165,7 @@ case_ arm_result '`e_mul` binds as result' "$arm" 's/inout("v1") splat(a.c2) => 
 case_ arm_options '`k_mul`'\''s `asm!` does not end with' "$arm" '0,/options(pure, nomem, nostack, preserves_flags),/s///'
 case_ common_pair 'helper `pair` is not exactly' "$common" 's/bits hi ++ bits lo/bits lo ++ bits hi/'
 case_ common_extra 'a line outside the form the scan reads: `abbrev' "$common" 's/^end FieldAsm.Statement$/abbrev extra : Nat := 0\n&/'
+case_ common_cr 'which Lean and the scans can read differently' "$common" 's/^end FieldAsm.Statement$/&\r/'
 case_ table_gpr_dropped '`k_inv` binds as written general registers' "${files[0]}" 's/ out("rcx") _,//'
 case_ table_register '`k_inv` binds as bound to &raw const POWERS rsi' "${files[0]}" 's/in("rdi") \&raw const POWERS,/in("rsi") \&raw const POWERS,/' \
   "${files[0]}" 's/ out("rsi") _,/ out("rdi") _,/'

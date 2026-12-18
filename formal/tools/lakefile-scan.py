@@ -353,7 +353,8 @@ def pin_hits(r: dict) -> list[str]:
     rev = r.get("rev")
     if "git" not in r:
         return [f"it requires {r!r} by neither a `path` nor a `git` repository"]
-    if not (isinstance(r["git"], str) and r["git"].startswith("https://")):
+    url = r["git"].get("url") if isinstance(r["git"], dict) else r["git"]
+    if not (isinstance(url, str) and url.startswith("https://")):
         return [f"`require` {r.get('name')!r} has `git` {r['git']!r}, not an https:// URL"]
     if not (isinstance(rev, str) and (COMMIT.fullmatch(rev) or RELEASE.fullmatch(rev))):
         return [f"`require` {r.get('name')!r} has `rev` {rev!r}, neither a 40-digit commit hash nor a release tag"]
@@ -529,7 +530,8 @@ def same_pin_hits(formal: str, docs: dict[str, dict]) -> list[str]:
     for project, doc in sorted(docs.items()):
         for r in as_list(doc.get("require", [])):
             if isinstance(r, dict) and "git" in r:
-                pin = (str(r.get("git")).removesuffix(".git"), r.get("rev"))
+                git = r["git"] if isinstance(r["git"], dict) else {"url": r["git"]}
+                pin = (str(git.get("url")).removesuffix(".git"), git.get("subDir"), r.get("rev"))
                 seen = first.setdefault(r.get("name"), (project, pin))
                 if seen[1] != pin:
                     path = os.path.join(formal, project, CONFIG_FILE)
