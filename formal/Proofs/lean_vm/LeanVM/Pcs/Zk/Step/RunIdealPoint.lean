@@ -213,10 +213,10 @@ theorem acceptedPoint_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q :
           ∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove choice.n) × q.Answer) ∈ τ ∧
             (z.2.all fun x ↦ !inK x) = true ∧ A choice.n choice.logInvRate z.1}[b] ≤
       δ + ENNReal.ofReal (freshError Q) := by
-  by_cases hsmall : Q + 2 ^ 36 ≤ 2 ^ 191
+  by_cases hsmall : Q + 2 ^ 34 ≤ 2 ^ 191
   swap
   · have h1 : (1 : ℝ) ≤ freshError Q := by
-      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 36 := by exact_mod_cast (not_le.mp hsmall).le
+      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 34 := by exact_mod_cast (not_le.mp hsmall).le
       unfold freshError
       have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
       have h20 : (0 : ℝ) ≤ ((Q : ℝ) + 2 ^ 36) / 2 ^ 309 := by positivity

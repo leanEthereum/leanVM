@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Transfer
+public import LeanVM.Pcs.Zk.Stop.Defs
 public import LeanVM.Pcs.Zk.Moves
 public import Common.Interactive
 
@@ -252,12 +253,13 @@ def challengesOf (history : History) : List E :=
     | ⟨.sample, challenge⟩ => some challenge
     | _ => none
 
-/-- **The Merkle-lazy opening in the layout**, as `Prover.Zk.proveH` with the tree of level `0`
+/-- **The Merkle-lazy opening in the layout**, as `zkProveStopH` with the tree of level `0`
 planted: none if the point does not hide the data. Otherwise the out-of-domain point and the
 seed of the claim of `value` at the point of the table; then the prover's program on the table
-that `pick` opens asks its moves of `driveLazy`, from the verifier's program; then the verifier
-runs on the proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the
-proof, the history of the prover's moves. -/
+that `pick` opens asks its moves of `driveLazy`, from the verifier's program, both ended at the
+first fold challenge of level `0` in `K` (`stopScript`, `stopInK`); then the verifier runs on the
+proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the proof, the
+history of the prover's moves. -/
 def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyCommitted n)
     (p : Vector E n) (value : E) : M (Option Proof × History) := do
   if !LeanPcs.Zk.hides p then return (none, [])
@@ -274,9 +276,11 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [], false, false, false⟩
+    ⟨stopInK 1 Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
+      false, false, false⟩
   let (_, driver) ←
-    ((prover.moves id [stackWordFast shape.n shape.logInvRate table.toArray]).interp
+    (((stopScript 1 Whir.initialFold prover).moves id
+        [stackWordFast shape.n shape.logInvRate table.toArray]).interp
       (driveLazy ops proverFuel fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
   let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
@@ -379,15 +383,12 @@ noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n
 
 /-! ## The error terms -/
 
-/-- **A fold challenge of level `0` in `K`**: six challenges, each with probability `2^-128`. -/
-def foldInKError : Rat := 6 / 2 ^ 128
-
-/-- **The error left to the bad histories** of the Merkle-lazy step: a fold challenge of level `0`
-in `K`; the challenges that are not good, the leaves whose lane the out-of-domain point
-vanishes on, a proof of work that finds no nonce, and the freshness of the oracles' answers, for
-a leaf of a planted tree to stop being hidden. -/
+/-- **The error left to the bad histories** of the Merkle-lazy step: the challenges that are not
+good, the leaves whose lane the out-of-domain point vanishes on, a proof of work that finds no
+nonce, and the freshness of the oracles' answers, for a leaf of a planted tree to stop being
+hidden. -/
 def leafBadError (Q : Nat) : Rat :=
-  foldInKError + ((Q : Rat) + 2 ^ 38) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
+  ((Q : Rat) + 2 ^ 36) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
 
 /-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
 at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
@@ -403,10 +404,9 @@ def lazyError (Q : Nat) : Rat := m1Error Q + m2Error
 
 /-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
 the first of which holds the first round message, uniform given the commitment; then, every
-challenge fresh, the challenges for which the opening does not hide the data, a fold challenge of
-level `0` in `K` among them. -/
+challenge fresh, the challenges for which the opening does not hide the data. -/
 def wordsError (Q : Nat) : Rat :=
-  foldInKError + ((Q : Rat) + 2 ^ 37) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
+  ((Q : Rat) + 2 ^ 35) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
 
 /-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
 point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with

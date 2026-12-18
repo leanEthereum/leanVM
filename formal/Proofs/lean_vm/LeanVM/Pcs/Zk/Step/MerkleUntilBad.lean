@@ -87,8 +87,8 @@ end Erase
 Merkle-lazy game. -/
 theorem embedZ_zkGame (distinguisher : ZeroKnowledgeDistinguisher) :
     embedZ (zkGame distinguisher) =
-      realWorldWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
-  rw [zkGame, realWorldWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash,
+      realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher := by
+  rw [zkGame, realWorldStopWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash,
     lazyOps_perm]
   have hL : (fun {α : Type} (c : Rpm.Comp α) ↦ embedZ (liftZ c)) =
       fun {α : Type} (c : Rpm.Comp α) ↦ lazyOps.lift c := by
@@ -108,7 +108,7 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
 theorem merkleLazy_untilBad : MerkleUntilBad := by
   intro distinguisher
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
-  set R := realWorldWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher with hR
+  set R := realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher with hR
   set L := lazyWorldWith lazyOps false realPick distinguisher with hL
   have hrom : romWorld distinguisher = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
     rw [romWorld_eq, embedZ_zkGame]

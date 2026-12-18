@@ -156,6 +156,11 @@ public import LeanVM.Pcs.Zk.Step.RunIdealQueries
 public import LeanVM.Pcs.Zk.Step.RunIdealSample
 public import LeanVM.Pcs.Zk.Step.RunIdealSteps
 public import LeanVM.Pcs.Zk.Step.Strategy
+public import LeanVM.Pcs.Zk.Stop.Defs
+public import LeanVM.Pcs.Zk.Stop.IdealEvent
+public import LeanVM.Pcs.Zk.Stop.LazyWalk
+public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanVM.Pcs.Zk.Stop.Real
 public import LeanVM.Pcs.Zk.Transfer
 public import LeanVM.Pcs.Zk.WithHash
 

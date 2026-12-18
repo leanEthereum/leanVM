@@ -58,12 +58,12 @@ terms over `2^192`: the batching challenge is zero, the challenge of a fresh ans
 that the distinguisher may have made; an input of the permutation asked before holds the first
 round message's constant coefficient, uniform given the committed value; each at most the calls
 of the permutation before the opening's first round message over `2^192`, with the constants of
-the prover's own calls. Its second part pays the coincidences of fresh answers, each linear in the
+the prover's own calls (at most `2^34.4 / 2^192` in all). Its second part pays the coincidences of fresh answers, each linear in the
 calls: the root of a planted tree, of 320 bits, in an input asked before (over `2^315`); two
 answers of one capacity of 512 bits (the square of the calls over `2^512`, at most the calls over
 `2^319`); and the terms over `2^380` and `2^600`. -/
 noncomputable def freshError (Q : Nat) : ℝ :=
-  ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
+  ((Q : ℝ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
 
 /-- **A proof of work of the opening finds no nonce**: each of the `proverFuel = 2^25` nonces of
 a search gives a fresh answer, which passes a proof of work of at most 17 bits with probability
@@ -163,31 +163,6 @@ def sampledDriver (d : LazyDriver (List E)) (ε : E) (state : KeccakState) : Laz
   | _ => d
 
 /-! ## The challenges a history is within -/
-
-/-- **The challenges of level `0` of a history**: its first challenge, its next six, and the
-positions of its openings of the committed matrix `0`. -/
-def coinsOf (history : History) : Level0Coins where
-  epsilon := (challengesOf history).headD 0
-  alphas := ((challengesOf history).drop 1).take Whir.initialFold
-  queries := history.flatMap fun
-    | ⟨.query, opening⟩ =>
-      if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
-    | _ => []
-
-/-- **A history is within its own challenges.** -/
-theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
-  refine ⟨fun c hc ↦ ?_, fun j c hj hc ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · show c = (challengesOf history).headD 0
-    cases hl : challengesOf history with
-    | nil => rw [hl] at hc; exact absurd hc (by simp)
-    | cons a t =>
-      rw [hl] at hc
-      simpa using hc.symm
-  · show (((challengesOf history).drop 1).take Whir.initialFold)[j]? = some c
-    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
-    exact hc
-  · show x ∈ history.flatMap _
-    exact List.mem_flatMap.mpr ⟨_, hmem, by simpa using hx⟩
 
 /-- **A program of the verifier that only samples, run on uniform challenges**; none if it does
 anything else. -/

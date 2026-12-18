@@ -17,7 +17,7 @@ The Merkle-lazy game's strategies on the honest table and on the simulator's
   out-of-domain points, or a point that has not `n + 2` coordinates; or if an answer to `announce`
   claims a value that is not the data's at the point, gives an out-of-domain point that differs
   from that of an accepted `plant`, or is such that no good challenges (`good`) complete the
-  script's moves of the history (`Within`). The first four cannot happen in the environment; the
+  script's moves of the history, up to its first fold challenge in `K` (`Within`). The first four cannot happen in the environment; the
   last is a condition on the challenges.
 * **The correspondence of the secrets** (`gameStrategy_same`). Along a history that is not bad the
   honest strategy on the masks `l` and the simulator's on `l.modify i g` are followed alike, `i`
@@ -192,12 +192,11 @@ theorem same_iopMoves {n : Nat} {α : Type} {c₁ c₂ : Rpm.Free (Move Word) Mo
 
 /-! ## The bad histories -/
 
-/-- **A bad history of the game** on `data` at a rate exponent. An answer to `plant` gives two
-different out-of-domain points, or a point that has not `n + 2` coordinates. Or an answer to
-`announce` claims a value that is not the data's at the point; or gives an out-of-domain point
-that is not the first of an accepted answer to `plant`; or no good challenges complete the
-script's moves of the history. -/
-def GBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (history : GHistory n) : Prop :=
+/-- **A bad history of the game**: a mismatch, or an opening that no good challenges complete
+(`good`), the script's moves of the history read up to the first fold challenge of level `0` in
+`K` (`Within`). -/
+def GBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (history : GHistory n) :
+    Prop :=
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
     (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) ∨
   ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),

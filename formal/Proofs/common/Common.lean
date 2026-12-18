@@ -11,6 +11,7 @@ public import Common.Codec
 public import Common.MessageValue
 public import Common.KnownAnswers
 public import Common.RandomPermutation
+public import Common.RandomPermutationEager
 public import Common.Probability
 public import Common.Interactive
 public import Common.FieldModulus

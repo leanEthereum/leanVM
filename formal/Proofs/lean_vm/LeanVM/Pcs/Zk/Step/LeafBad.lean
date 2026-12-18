@@ -14,7 +14,7 @@ calls, the history turns bad for a leaf (`LeafBad`) with probability at most `le
 The distinguisher is replaced by one whose point always hides the data, which turns the history
 bad at least as often (`turnsLeafBadPlain_le_hiding`). Its histories answer each `announce` by a
 point and open the matrix `0` at leaves only (`hiding_run_ok`), so one that turns bad has a
-mismatch or an opening all of whose completions leave a leaf not hidden (`everBad_leafBad`). The
+mismatch or an opening whose challenges leave a leaf not hidden (`everBad_leafBad`). The
 run is compared with the ideal opening (`run_le_ideal`), which leaves a leaf not hidden with
 probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
 -/
@@ -34,25 +34,27 @@ open scoped ENNReal
 set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
-    goodError + leafError + freshError Q + grindError ≤ ((leafBadError Q : ℚ) : ℝ) := by
-  have e : ((leafBadError Q : ℚ) : ℝ) = 6 / 2 ^ 128 + ((Q : ℝ) + 2 ^ 38) / 2 ^ 191 +
+    goodError + leafError + freshError Q + grindError ≤
+      ((leafBadError Q : ℚ) : ℝ) := by
+  have e : ((leafBadError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 +
       ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [leafBadError, foldInKError]
+    simp only [leafBadError]
     push_cast
     ring
   rw [e]
   unfold goodError leafError freshError grindError
-  linarith [show (51 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 + 1 / 2 ^ 200 +
-    2 ^ 36 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 38 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
+  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
+    1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 36 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by
+    norm_num]
 
 /-! ## The bound -/
 
-/-- **The history of the run of a hiding choice that turns bad for a leaf** has a mismatch or an
-opening all of whose completions leave a leaf not hidden, from each state. -/
+/-- **The history of the run of a hiding choice that turns bad for a leaf** has a
+mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
 theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
       Pr{let b ← runHas realPick (fun choice τ g ↦
-        Mismatch choice.data τ ∨ Opened (LeafOpen choice.n choice.logInvRate) τ ∨
+        Mismatch choice.data τ ∨ OpenedIn (LeafOpen choice.n choice.logInvRate) τ ∨
           g.driver.failed = true) (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding]
   unfold runHas
@@ -61,24 +63,28 @@ theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCa
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     refine prEvent_mono_of_support _ _ _ fun y hy h ↦ ?_
     obtain ⟨hann, hrows⟩ := hiding_run_ok c.1 hvalid _ c.2 y hy
-    rcases everBad_leafBad (follows_of_mem_support_runTrace _ _ _ y hy) hann hrows h with h | h
+    rcases everBad_leafBad (follows_of_mem_support_runTrace _ _ _ y hy) hann hrows h with
+      h | h
     · exact .inl h
     · exact .inr (.inl h)
   · simp only [hvalid, ↓reduceIte]
     exact le_rfl
 
-/-- **A leaf of a planted tree stops being hidden rarely** (`LeafBadPlainLe` at
-`leafBadError`). -/
-theorem leafBad_le_proved : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by
+/-- **A leaf of a planted tree stops being hidden rarely, in the game**
+(`LeafBadPlainLe` at `leafBadError`). -/
+theorem leafBad_le_proved :
+    LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by
   intro distinguisher Q hD
-  have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD) LeafOpen
+  have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD)
+    (fun n logInvRate ↦ LeafOpen n logInvRate)
     (ENNReal.ofReal (goodError + leafError))
     fun n logInvRate hvalid choose hchoose queries hqueries ↦
       idealOpening_leafOpen_le hvalid choose hchoose queries hqueries
   rw [choiceRun_hiding, bind_assoc] at hideal
   simp only [pure_bind] at hideal
   refine ((prEvent_bind_mono _ _ _ fun c ↦
-    (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans hideal).trans ?_
+    (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans
+      hideal).trans ?_
   have h0 : (0 : ℝ) ≤ goodError + leafError := by unfold goodError leafError; positivity
   have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
   have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity

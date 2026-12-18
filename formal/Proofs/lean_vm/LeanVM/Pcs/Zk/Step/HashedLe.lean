@@ -586,9 +586,9 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkVali
     refine cost_bind (a := 1 + 7 * Calls.levelCost lazyCosts)
       (b := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
-        (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
-        (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
+    · refine (Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+        (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ _ _ hn
+        (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab
         exact Nat.add_le_add_right (Nat.mul_le_mul_right _
           (Nat.pow_le_pow_right (by norm_num) hab)) 2

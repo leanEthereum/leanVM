@@ -10,13 +10,13 @@ public import LeanVM.Pcs.Zk.Step.RunIdeal
 choice of a distinguisher of at most `Q` calls, the history turns bad with probability at most
 `wordsError Q`; and `lazy_close_fake`, the tables' step, from it.
 
-A history that turns bad has a mismatch or an opening that no good challenges complete
+A history that turns bad has a mismatch or an opening whose challenges no good challenges complete
 (`everBad_gBad`). The run is compared with the ideal opening (`run_le_ideal`, `RunIdeal.lean`,
-from the steps of `RunIdealSteps.lean`): but for a
-freshness term (`freshError`) and a failed proof of work (`grindError`), an opening all of whose
-completions are in a set `B` is as likely as the challenges of the ideal opening being in `B`.
-The ideal opening has challenges that are not good with probability at most `goodError`
-(`idealOpening_not_good_le`).
+from the steps of `RunIdealSteps.lean`): but for a freshness term (`freshError`) and a failed
+proof of work (`grindError`), an opening whose challenges are in a set `B` is as likely as a view
+of the challenges of the ideal opening (`StopView`) being in `B`. A view of the ideal challenges
+is completed by good ones with probability at least `1 - goodError`
+(`idealOpening_not_goodStop_le`).
 
 Two bounds are stated on their own, in the Merkle-lazy run on the honest table: a fold challenge
 of level `0` of the opening is in `K` (`foldInK_le`), and a proof of work of the opening finds no
@@ -76,9 +76,7 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
 /-- **A fold challenge of level `0` in `K`, or a failed proof of work.** In the Merkle-lazy run
 on the honest table, after the choice of a distinguisher of at most `Q` calls, an opening has a
 fold challenge of level `0` in `K`, or a proof of work of the opening finds no nonce, with
-probability at most `foldError`, the freshness term and the term of the proofs of work. A
-stopped opening answers a challenge with one, in `K`: the failed proofs of work are counted
-once. -/
+probability at most `foldError`, the freshness term and the term of the proofs of work. -/
 theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
     Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
@@ -86,7 +84,7 @@ theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   refine (prEvent_runHas_mono realPick (fun choice masks τ g hf h ↦ ?_) _).trans
     (run_le_ideal hD (fun _ _ _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) _
-      fun n logInvRate _ choose _ queries _ ↦ idealOpening_foldInK_le choose queries)
+      fun n logInvRate _ choose _ queries _ ↦ idealOpening_view_foldInK_le choose queries)
   rcases h with hfold | h
   · obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows _ _ masks τ () hf hfold.ne_nil
     exact .inr (.inl (opened_of_foldInK hmem hfold))
@@ -115,7 +113,7 @@ theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       (by rw [zero_add]))
   · exact .inr (.inr h)
   · rw [idealOpening]
-    exact (prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ h).le
+    exact (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, _, h⟩ ↦ h).le
 
 /-! ## The bound -/
 
@@ -123,24 +121,24 @@ set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have e : ((wordsError Q : ℚ) : ℝ) = 6 / 2 ^ 128 + ((Q : ℝ) + 2 ^ 37) / 2 ^ 191 +
+  have e : ((wordsError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 35) / 2 ^ 191 +
       ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [wordsError, foldInKError]
+    simp only [wordsError]
     push_cast
     ring
   rw [e]
   unfold goodError freshError grindError
-  linarith [show (51 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 36 / 2 ^ 191 +
-    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 37 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
+  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 +
+    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 35 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
 theorem everBad_le : EverBadLe := by
   intro distinguisher Q hD
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun n logInvRate p z' coins ↦ ¬good n logInvRate p z' coins)
+    ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop n logInvRate p z' c)
       (ENNReal.ofReal goodError) fun n logInvRate hvalid choose hchoose queries hqueries ↦
-        idealOpening_not_good_le hvalid choose hchoose queries hqueries).trans ?_)
+        idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries).trans ?_)
   · rcases everBad_gBad h with h | h
     · exact .inl h
     · exact .inr (.inl h)

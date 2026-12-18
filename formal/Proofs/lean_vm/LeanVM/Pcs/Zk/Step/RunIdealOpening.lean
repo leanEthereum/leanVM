@@ -5,6 +5,7 @@ public import LeanVM.Pcs.Zk.Step.HashedLe
 public import LeanVM.Pcs.Complete.Moves
 public import LeanVM.Pcs.Complete.Levels
 public import LeanVM.Pcs.Zk.Step.MerkleWalk
+public import LeanVM.Pcs.Zk.Stop.Program
 
 /-!
 # The opening from a fresh start

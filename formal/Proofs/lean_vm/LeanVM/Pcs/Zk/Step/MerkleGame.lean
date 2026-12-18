@@ -1,12 +1,13 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.MerkleFollows
+public import LeanVM.Pcs.Zk.Stop.Program
 public import LeanVM.Pcs.Zk.Alg.Layout
 
 /-!
 # The real game beside the Merkle-lazy game
 
-`Coupled.game`: the real world (`realWorldWith`) and the Merkle-lazy world on the honest table
+`Coupled.game`: the real world (`realWorldStopWith`) and the Merkle-lazy world on the honest table
 (`lazyWorldWith`) give the same bit, from related caches, until the log turns bad.
 
 The commitment (`Coupled.zkCommit`) plants a tree beside each tree built, one for each attempt,
@@ -172,12 +173,13 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
             · simp only [hall]
               exact (Coupled.zkCommit data rest).mono (fun c s h ↦ h.1) fun _ _ _ _ h ↦ h
 
-/-- **The openings side by side**, from related caches and the commitments related: the same proof
+/-- **The openings side by side**: from related caches and the commitments related, the same proof
 and the caches related. -/
 theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
     (cm : Committed ⟨n + 2, r⟩) (lc : LazyCommitted n) (p : Vector E n) :
-    Coupled [] (Prover.Zk.proveH lazyOps.hash lazyOps.perm cm p proverFuel)
-      (lazyProve lazyOps (realPick n data) r lc p (multilinearEval (data.toList.map ofK) p.toList))
+    Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p proverFuel)
+      (lazyProve lazyOps (realPick n data) r lc p
+        (multilinearEval (data.toList.map ofK) p.toList))
       (fun c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 (some cm) (some lc))
       fun proof res c s ↦ proof = res.1 ∧ CacheRel [] c s := by
   refine Coupled.of_pre (P := cm.words = Zk.table data lc.masks ∧
@@ -188,12 +190,12 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
   rintro ⟨hw, hcomm, first, rest, hl, htree⟩
   refine Coupled.mono (pre := fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 cm.tree) ?_
     (fun c s h ↦ ⟨h.1, by obtain ⟨-, -, f, r, -, -, hT⟩ := h.2; exact hT⟩) fun _ _ _ _ h ↦ h
-  unfold Prover.Zk.proveH lazyProve
+  unfold zkProveStopH lazyProve
   by_cases hh : (!Zk.hides p) = true
   · simp only [hh, ↓reduceIte]
     exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h.1⟩
   · simp only [hh, Bool.false_eq_true, ↓reduceIte]
-    unfold Prover.proveH
+    unfold proveStopH
     dsimp only
     simp only [hl, bind_assoc]
     have h5 : 5 ≤ n := by
@@ -210,16 +212,19 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
       ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (Zk.table data lc.masks).toArray,
         lc.levels⟩) TreesOK.mono fun oodPoint hood ↦ ?_
     refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
-    have hF := proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.1 hl (Zk.table data lc.masks)
-      (Zk.point p).toList oodPoint (by simp) (length_oodPointWith hood)
-      (multilinearEval (data.toList.map ofK) p.toList) lc.commitment.oodValue
+    have hF := weakFollows_stopScript _ _ 1 Whir.initialFold _
+      (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.1 hl (Zk.table data lc.masks)
+        (Zk.point p).toList oodPoint (by simp) (length_oodPointWith hood)
+        (multilinearEval (data.toList.map ofK) p.toList) lc.commitment.oodValue)
     have hwalk := Coupled.walk proverFuel (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
-      (proveWhir (first :: rest) (n + 2) (Zk.table data lc.masks).toArray (Zk.point p).toList
-        oodPoint)
+      (stopScript 1 Whir.initialFold
+        (proveWhir (first :: rest) (n + 2) (Zk.table data lc.masks).toArray (Zk.point p).toList
+          oodPoint))
       (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (Zk.table data lc.masks).toArray,
         lc.levels⟩, (⟨n + 2, r⟩ : Shape).lanes)
-      (verifyWhir (first :: rest) (n + 2) (Zk.point p).toList
-        (multilinearEval (data.toList.map ofK) p.toList) oodPoint lc.commitment.oodValue)
+      (stopInK 1 Whir.initialFold
+        (verifyWhir (first :: rest) (n + 2) (Zk.point p).toList
+          (multilinearEval (data.toList.map ofK) p.toList) oodPoint lc.commitment.oodValue))
       ⟨seed, [], none⟩ [] [] [] [] (by simpa using hF)
     refine Coupled.bind' (mid := fun rb res c s ↦ CacheRel [] c s ∧ res.2.proof = rb)
       (hwalk.mono (fun c s h ↦ h) fun r res c s h ↦ ⟨h.1, by simpa using h.2⟩) fun rb res ↦ ?_
@@ -238,10 +243,10 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
 /-- **The real game beside the Merkle-lazy game**: from related caches, the same bit; or the log
 turns bad. -/
 theorem Coupled.game (distinguisher : ZeroKnowledgeDistinguisher) :
-    Coupled [] (realWorldWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher)
+    Coupled [] (realWorldStopWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher)
       (lazyWorldWith lazyOps false realPick distinguisher) (CacheRel [])
       fun b r _ _ ↦ b = r := by
-  unfold realWorldWith lazyWorldWith
+  unfold realWorldStopWith lazyWorldWith
   refine Coupled.bind' (Coupled.ofZ (isZ_lift distinguisher) []) fun choice choice' ↦ ?_
   refine Coupled.of_pre (P := choice = choice') (fun c s h ↦ h.1) ?_
   rintro rfl
