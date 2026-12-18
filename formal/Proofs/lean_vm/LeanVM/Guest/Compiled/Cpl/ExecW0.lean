@@ -19,21 +19,22 @@ public import LeanVM.Guest.CoreMode.Fam.Nodes
 public import LeanVM.Compiler.Complete.RetempSteps
 public import LeanVM.Compiler.Complete.CoreHonest
 public import LeanVM.Compiler.Sound.Pool
+import LeanVM.Guest.Bridge.WitSound
 
 /-!
 # The executor's hypotheses at the guest's world
 
 * `refHdr`: the reference run's callee headers, a loop helper's closing call its caller's header,
-  another call its caller's frame as second word (`Ref.Ok.kidHdr`); re-choosing the temporaries
+  another call its caller's frame as second word (`PRef.Ok.kidHdr`); re-choosing the temporaries
   keeps them (`refHdr_keeps`), so `honestAt_of_core` holds at them.
 * `refOf hdr T ν`, `ref_of_run`: a core run with the executor's run hypotheses at `W0` has a
-  reference run (`EndExec.Ref.Ok`): its temporaries re-chosen at some `ν`, `W0`'s frame sizes and
+  reference run (`EndExec.PRef.Ok`): its temporaries re-chosen at some `ν`, `W0`'s frame sizes and
   cells, the reference headers, its honest memory.
 * `ref_steps`: a property of every honest instance's path events holds at every step of the
   reference run (`EndExec.allAt_honest`, `steps_of_allAt`).
 * `ref_dyn` (`EndExec.dynPow_guest`) and `ref_heap`: the reference run's dynamic `HeapBuf` sizes are
   powers of `g`, and its heap hint runs are within the memory: each hint pointer a power `g^b`
-  (pinned by its function's spine, `ptrOk_path`, or an unpinned witness pointer,
+  (pinned by its function's spine and branches, `Bridge.ptrOk_sound`, or an unpinned witness pointer,
   `EndExec.witPtr_unpinned`), each written word a word of the run's data or header (`hints_insts`),
   the runs within `2^20` words (`heapRuns_core`).
 * `execHyps_W0`: every choice of the temporaries has the same steps up to the temporaries' values
@@ -47,7 +48,7 @@ namespace LeanVM.Guest.Compiled.Cpl
 open LeanVM.Compiler LeanVM.Compiler.Complete LeanVM.Parameters LeanVM.Semantics LeanVM.Core
   LeanVM.Core.Memory
 open LeanVM.Guest.Memory (atomHeapDest? hintDest? destHeap? hints_insts heapHintAddrs ExactAt)
-open LeanVM.Guest.EndExec (Ref)
+open LeanVM.Guest.EndExec (PRef)
 open LeanVM.Node
 open LeanVM.Guest.End (bytecode work hdrOf)
 
@@ -65,7 +66,7 @@ another call gets its caller's frame as second word. -/
 noncomputable def refHdr (P : Core.Program) (I : Memory.Inst) (i : ℕ) : E × E :=
   if ClosingT P I.t i then I.hdr else (0, ofK (addressOfIndex I.fp))
 
-theorem events_retempT {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
+theorem events_retempT {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E}
     (hF : P.Fresh) (pos : ℕ × ℕ) : ∀ t : Tree, (t.retemp P fs ν pos).events P = t.events P
   | .node .. => by rw [retemp_node]; exact events_retemp hF
   | .phantom .. => by rw [retemp_phantom]
@@ -85,7 +86,7 @@ theorem refHdr_keeps {κ₀ : ℕ} {W : World κ₀} (hF : W.core.Fresh) : HdrKe
 /-! ## The reference run -/
 
 /-- **The reference run of a core run at `W0`**, its temporaries re-chosen at `ν`. -/
-noncomputable def refOf (hdr : E × E) (T : Tree) (ν : ℕ → String → Val → V → E) : Ref :=
+noncomputable def refOf (hdr : E × E) (T : Tree) (ν : ℕ → FnId → Val → V → E) : PRef :=
   ⟨W0.fsB, refHdr coreProgram, W0.cellsB, W0.cellB, hdr,
     T.retemp coreProgram W0.fsB ν (0, T.block W0.fsB coreProgram.loop),
     logMem ((T.retemp coreProgram W0.fsB ν (0, T.block W0.fsB coreProgram.loop)).total W0.fsB),
@@ -107,7 +108,7 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
       show logMem ((T.retemp coreProgram W0.fsB ν _).total W0.fsB) ≤ 28
       rw [total_retemp]; exact hR.log28
     name := by
-      show (T.retemp coreProgram W0.fsB ν _).name = "main"
+      show (T.retemp coreProgram W0.fsB ν _).name = fn_idx% «main»
       rw [name_retemp]; exact hR.main
     honest := ⟨rd, by convert hH using 1⟩
     covers := by convert hH.toHonest.covers using 1
@@ -151,7 +152,7 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
 /-! ## From the instances to the steps -/
 
 /-- **A property of every honest instance's path events holds at every step** of the run. -/
-theorem ref_steps {r : Ref} (hr : r.Ok) {R : Val → Ev → Prop}
+theorem ref_steps {r : PRef} (hr : r.Ok) {R : Val → Ev → Prop}
     (hR : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
       ∀ fn, coreProgram.find? f = some fn → ∀ es vs, walk σ fn.body = .ret es vs → ∀ e ∈ es, R σ e) :
     ∀ s ∈ r.T.steps coreProgram [], R s.σ s.ev := by
@@ -171,9 +172,9 @@ theorem ref_steps {r : Ref} (hr : r.Ok) {R : Val → Ev → Prop}
   exact steps_of_allAt (fun c f σ bufs kids fn h hf e he => h f σ bufs kids rfl fn hf e he) () r.T [] hA
 
 /-- A path event of an honest instance holds on the reference memory. -/
-theorem ref_holds {r : Ref} (hr : r.Ok) {I : Memory.Inst}
+theorem ref_holds {r : PRef} (hr : r.Ok) {I : Memory.Inst}
     (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) :
     ∀ e ∈ es, e.Holds r.img.read σ := by
   rcases insts_good r.T _ r.hdr hr.valid I hI with ⟨_, _, hv⟩ | ⟨_, _, hph⟩
@@ -194,7 +195,7 @@ theorem gpow_mod {w : E} {e : ℕ} (h : w = ofK (addressOfIndex e)) :
   rw [h, ← orderOf_g, pow_mod_orderOf]
 
 /-- **The reference run's dynamic `HeapBuf` sizes are powers of `g`.** -/
-theorem ref_dyn {r : Ref} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
+theorem ref_dyn {r : PRef} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
   have key := ref_steps hr (R := fun σ e => ∀ d sz, e = .atom (.hint (.allocDyn d sz)) →
     ∃ e' < 2 ^ 64 - 1, σ sz = ofK (g ^ e')) (by
       intro I hI f σ bufs kids ht fn hf es vs hw e he d sz hed
@@ -222,50 +223,23 @@ theorem atomHeapDest_of_heapDest {h : Core.Hint} {p : V} {off n : ℕ}
   unfold LeanVM.Core.Memory.Hint.heapDest at hd
   split at hd <;> simp_all [atomHeapDest?, hintDest?, destHeap?]
 
-/-- **A pinned heap pointer on a path**: allocated on it or loaded through by it, and loaded
-through at offset `0` or written through from offset `0` by a heap hint on it. -/
-theorem ptrOk_path {σ : Val} {body : List Stmt} {p : V} (hp : Res.ptrOk (Res.spine body) p = true)
-    {es : List Ev} {vs : List V} (hw : walk σ body = .ret es vs) :
-    (p ∈ allocDsts es ∨ ∃ d off, Ev.atom (.load d p off) ∈ es) ∧
-      ((∃ d, Ev.atom (.load d p 0) ∈ es) ∨ ∃ a len, Ev.atom a ∈ es ∧ atomHeapDest? a = some (p, 0, len + 1)) := by
-  simp only [Res.ptrOk, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true, beq_iff_eq] at hp
-  obtain ⟨h1, h2⟩ := hp
-  refine ⟨?_, ?_⟩
-  · rcases h1 with ⟨a, ha, hal⟩ | ⟨a, ha, hl⟩
-    · exact Or.inl (Res.allocDsts_of_mem (Res.spine_on_path body hw a ha) hal)
-    · cases a with
-      | load d q off =>
-        simp only [Res.loadPtr, Option.some.injEq] at hl
-        subst hl
-        exact Or.inr ⟨d, off, Res.spine_on_path body hw _ ha⟩
-      | _ => simp [Res.loadPtr] at hl
-  · rcases h2 with ⟨a, ha, hl⟩ | ⟨a, ha, hh⟩
-    · cases a with
-      | load d q off =>
-        cases off with
-        | zero =>
-          simp only [Res.loadPtr0, Option.some.injEq] at hl
-          subst hl
-          exact Or.inl ⟨d, Res.spine_on_path body hw _ ha⟩
-        | succ _ => simp [Res.loadPtr0] at hl
-      | _ => simp [Res.loadPtr0] at hl
-    · unfold Res.heapPtr0 at hh
-      split at hh
-      · rename_i q len hq
-        cases hh
-        exact Or.inr ⟨a, len, Res.spine_on_path body hw a ha, hq⟩
-      · cases hh
+/-- A pointer the spine alone pins, the spine and its branches pin too. -/
+theorem ptrOk_arms {sp : List Atom} {ag : List (List (List Atom))} {p : V} (h : Bridge.ptrOk sp [] p = true) :
+    Bridge.ptrOk sp ag p = true := by
+  simp only [Bridge.ptrOk, Bridge.pins, List.any_nil, Bool.or_false, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+  obtain ⟨h1, h2⟩ := h
+  exact ⟨h1.imp_right Or.inl, h2.imp_left Or.inl⟩
 
 section Heap
 
-variable {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} {ν : ℕ → String → Val → V → E}
+variable {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} {ν : ℕ → FnId → Val → V → E}
 
 /-- **Each word a heap hint of the reference run writes is a word of the core run's data or
 header**, below its words. -/
 theorem ref_word (hR : RunHyps W0 hdr T M)
     (hhint : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop))
     {I : Memory.Inst} (hI : I ∈ honestInsts coreProgram W0.fsB (refHdr coreProgram) hdr (refOf hdr T ν).T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) {p : V} {off len : ℕ} (hd : atomHeapDest? a = some (p, off, len))
     {k : ℕ} (hk : k < len) :
     ∃ i < T.total W0.fsB, (σ p).limb 0 * addressOfIndex (off + k) = addressOfIndex i := by
@@ -339,8 +313,8 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
   -- the pointer: a power `g^b`, `b` below `2^30`
   have hholds := ref_holds hr hI ht hf hw
   obtain ⟨b, hb30, hlimb, hK⟩ : ∃ b, b < 2 ^ 30 ∧ (σ p).limb 0 = addressOfIndex b ∧ IsInK (σ p) := by
-    by_cases hpk : Res.ptrOk (Res.spine fn.body) p = true
-    · obtain ⟨hin, hmem⟩ := ptrOk_path hpk hw
+    by_cases hpk : Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = true
+    · obtain ⟨hin, hmem⟩ := Bridge.ptrOk_sound hpk hw
       have hK : IsInK (σ p) := by
         rcases hin with hal | ⟨d, o, hl⟩
         · have hp' := hr.honest
@@ -363,7 +337,11 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
       · obtain ⟨i, hi, hie⟩ := hword (hev ▸ ha') had (Nat.succ_pos _)
         rw [Nat.add_zero, show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at hie
         exact ⟨i, by omega, hie, hK⟩
-    · have hw' : isWitnessA (.hint h) = true := by simpa [hpk] using hpin
+    · have hpk0 : Bridge.ptrOk (Bridge.spine fn.body) [] p = false := by
+        cases h0 : Bridge.ptrOk (Bridge.spine fn.body) [] p
+        · rfl
+        · exact absurd (ptrOk_arms h0) hpk
+      have hw' : isWitnessA (.hint h) = true := by simpa [hpk0] using hpin
       cases h with
       | witness S dst =>
         cases dst with
@@ -371,9 +349,10 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
           simp only [atomHeapDest?, hintDest?, destHeap?, Option.bind_some, Option.some.injEq,
             Prod.mk.injEq] at hd
           obtain ⟨rfl, rfl, rfl⟩ := hd
-          obtain ⟨rfl, -, hK⟩ := EndExec.witPtr_unpinned hr hI ht hf hae (by simpa using hpk)
-          obtain ⟨i, hi, hie⟩ := hword hae
-            (show atomHeapDest? (.hint (.witness S (.heap q 0 l))) = some (q, 0, l) from rfl) hlen
+          obtain ⟨hK, S', len', hae'⟩ := EndExec.witPtr_unpinned hr hI ht hf hae (by simpa using hpk)
+          obtain ⟨i, hi, hie⟩ := hword hae'
+            (show atomHeapDest? (.hint (.witness S' (.heap q 0 (len' + 1)))) = some (q, 0, len' + 1) from rfl)
+            (Nat.succ_pos len')
           rw [Nat.zero_add, show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at hie
           exact ⟨i, by omega, hie, hK⟩
         | stack _ => simp [atomHeapDest?, hintDest?, destHeap?] at hd
@@ -391,7 +370,7 @@ end Heap
 /-! ## The executor's hypotheses -/
 
 /-- **Every reference run of the guest is moded** (the heap certificates and the families). -/
-def ModedGuest : Prop := ∀ r : Ref, r.Ok → r.T.Moded coreProgram
+def ModedGuest : Prop := ∀ r : PRef, r.Ok → r.T.Moded coreProgram
 
 /-- **The executor's hypotheses at `W0`** for a core run with its run hypotheses, exact, popping the
 honest pushes, its heap hints in its data, within a budget of committed size at most `2^30`. -/

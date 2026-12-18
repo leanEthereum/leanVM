@@ -42,8 +42,8 @@ theorem nzVal_lce {name : FnId} {fl : ℕ} {f : Fn} (hfind : coreProgram.find? n
   rw [hps] at hpar
   simp only [List.map_cons, List.map_nil] at hpar
   subst hpar
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have h23 : 23 ≤ r.κ := twentyThree_le_logMem _
+  have hκ : r.κ ≤ 28 := hr.log28
+  have h23 : 23 ≤ r.κ := hr.log23
   obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht r.img.read rfl rets).mp hrel
   intro h0
   rw [h0, zero_mul] at he

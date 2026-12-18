@@ -38,25 +38,18 @@ def with_feats(feats, f):
 
 
 def solver_res():
-    """The solver's read witnesses and facts from the residual families (`callcres.extend`'s), set; their undoing."""
+    """The solver's read witnesses, facts and runs from the residual families (`callcres.hooked`), set; their
+    undoing."""
     import callcres
-    EM = callc._em()
-    base, EM.Solver.pt = callcres.cs_reads(EM)
-    basef, EM.Solver.fact = callcres.sel_facts(EM)
-    _, EM.Solver.fact = callcres.expq_facts(EM)
-    _, EM.Solver.fact = callcres.fn_facts(EM)
-
-    def undo():
-        EM.Solver.pt, EM.Solver.fact = base, basef
-    return undo
+    cm = callcres.hooked()
+    cm.__enter__()
+    return lambda: cm.__exit__(None, None, None)
 
 
 def feat_sets(k):
-    """The feature sets `callcres.extend` tries, in its order."""
+    """The feature sets `callcres.extend` tries, in its order (`callcres.feature_sets`)."""
     import callcres
-    F = callcres.FEATURES
-    return ((F, {'ptr', 'pfr'}, F | {'armblock'}, F | {'dup'}, F | {'dup', 'nohs'}, F | {'retP', 'retM', 'callIfR'}) +
-            callcres.VT_FEATS.get(k, ()))
+    return callcres.feature_sets(k, {'ptr', 'pfr'})
 
 
 def infer_fn(k, S, hcsig=None, drop=(), extra=()):
@@ -76,12 +69,20 @@ def infer_fn(k, S, hcsig=None, drop=(), extra=()):
 
 
 def infer_loop(k, S, hcsig=None, drop=(), extra=()):
-    """A loop helper's certificate by `loopcc.infer_one`, then with reads at any index of a run (`idx`, `rules`)."""
+    """A loop helper's certificate by `loopcc.infer_one`, then with reads at any index of a run (`idx`, `rules`), then
+    under the feature sets of a body with calls (`feat_sets`, the families' facts set by the caller's
+    `solver_res`); the first failure is the one reported."""
     import loopcc
     try:
         return with_feats({'ptr', 'pfr'}, lambda: loopcc.infer_one(k, S, hcsig, drop, extra))
-    except No:
-        return with_feats({'ptr', 'pfr', 'idx', 'rules'}, lambda: loopcc.infer_one(k, S, hcsig, drop, extra))
+    except No as e:
+        err = e
+    for feats in ({'ptr', 'pfr', 'idx', 'rules'},) + tuple(feat_sets(k)):
+        try:
+            return with_feats(feats, lambda: loopcc.infer_one(k, S, hcsig, drop, extra))
+        except No:
+            pass
+    raise err
 
 
 def own_of(k, S, extra=()):

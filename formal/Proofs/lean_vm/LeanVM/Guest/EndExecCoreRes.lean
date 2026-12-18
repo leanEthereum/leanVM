@@ -938,7 +938,7 @@ theorem pathRc_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
 
 /-- **A residual of a family holds** at an honest instance's valuation, in a frame `fp` holding its
 parameters whose entry runs' exponent cells are powers of `g` (`ExpW`). -/
-theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem resFam_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {xc : List ℕ} {fp : ℕ} (hx : CoreMode.ExpW r.img xc fp)
     (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k))) :
@@ -946,15 +946,15 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
   | .lt (.val x) (.num n), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLt_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hx hpar h
+    exact resLt_sound (hr.log28) r.img hw hh hx hpar h
   | .lt (.val x) (.mono c), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLtM_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resLtM_sound (hr.log28) r.img hw hh h
   | .lt (.mono c) (.num n), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resSelM_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resSelM_sound (hr.log28) r.img hw hh h
   | .lt (.num j) (.mono c), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
@@ -965,10 +965,10 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · exact resFam_inst hr hI ht hf hx hpar r' h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-      exact negFam_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
+      exact negFam_sound (hr.log28) r.img hw hh hcs h
     · obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
       obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-      exact pathRc_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh hcs h
+      exact pathRc_sound (hr.log28) r.img hw hh hcs h
   | .subR q r', h => by
     simp only [resFam, Bool.or_eq_true] at h
     rcases h with h | h
@@ -977,7 +977,7 @@ theorem resFam_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
   | .lt (.val x) (.val p), h => by
     obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-    exact resLtV_sound (logMemorySize_le_28 (e := r.exec) hr.size) r.img hw hh h
+    exact resLtV_sound (hr.log28) r.img hw hh h
   | .lt (.num _) (.num _), h | .lt (.num _) (.val _), h | .lt (.mono _) (.val _), h
   | .lt (.mono _) (.mono _), h | .nz _, h | .sub _ _, h | .subP _ _, h => by simp [resFam] at h
 
@@ -1004,7 +1004,7 @@ theorem loadHolds_det {rd : Reader} {p : E} {k : ℕ} {a b : E} (ha : LoadHolds 
 
 section
 open LeanVM.Protocol.Verifier (gen)
-variable {r : Ref} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
+variable {r : PRef} {I : Inst} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn}
 
 /-- **A value of an exponent fact** (`expQ1`) is `g^e` below its bound, at an instance with the facts. -/
 theorem expQ1_sound (hE : ExpQ r I) (ht : I.t = .node f σ bufs kids) (hf : coreProgram.find? f = some fn)
@@ -1192,7 +1192,7 @@ end
 
 /-- **A split's residuals hold** at an honest instance of a function with that split (`SplitW`, `splitRes_sound` on
 its path). -/
-theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem splitRes_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {sp : CoreMode.SplitC} (hs : SplitW fn sp) {x : CRes}
     (h : CoreMode.splitRes sp [] x = true) : x.Holds σ := by
@@ -1204,13 +1204,13 @@ theorem splitRes_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts c
 /-! ## A range-checked index -/
 
 /-- **A cell at a range-checked index is one of the points it can be** (`rcPts`): the index `g^e`, `e < N`. -/
-theorem rcPts_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem rcPts_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.rcPts fn x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   have key : ∀ {B J o : ℕ} {cs : List CoreMode.CCell}, CoreMode.rcPtsAt fn B J o cs = true →
       ∃ c' ∈ cs, σ (V.n B) * σ (V.n J) * ofK (addressOfIndex o) = CoreMode.CCell.valW (vw σ) c' := by
     intro B J o cs hp
@@ -1343,7 +1343,7 @@ theorem tabEv_rep {σ : Val} {ev : ℕ → Option ℕ}
     exact rep_of hu
 
 /-- **A table read at a row** at an honest path: its index `g^t`, then `x` the row's entry `g^(k_t)`. -/
-theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabOf_at {r : PRef} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
     {x T J N t : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
     ∀ k, CoreMode.tabK fn T t = some k → σ (V.n x) = Protocol.Verifier.gen ^ k := by
   unfold CoreMode.tabOf at h
@@ -1364,7 +1364,7 @@ theorem tabOf_at {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms f
   rw [B1.loadHolds_unique hld hst, hcw, powOf1_sound hpw, Value.gen_pow_eq_ofK]
 
 /-- **A table read's row** at an honest path: its index `g^t`, `t < N`. -/
-theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabOf_row {r : PRef} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
     {x T J N : ℕ} (h : CoreMode.tabOf fn x = some (T, J, N)) : ∃ t < N, σ (V.n J) = Protocol.Verifier.gen ^ t := by
   unfold CoreMode.tabOf at h
   obtain ⟨p, -, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1372,11 +1372,11 @@ theorem tabOf_row {r : Ref} (hr : r.Ok) {fn : Fn} {σ : Val} (hall : ∀ a ∈ R
   obtain ⟨N', hN, he⟩ := Option.map_eq_some_iff.mp h
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   exact rcBound_sound (by omega) r.img hall hN
 
 /-- **The exponents at a table's row** (`tabRowEv`) are the words' at an honest path whose index is `g^t`. -/
-theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
+theorem tabRowEv_sound {r : PRef} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ)
     {J t : ℕ} (hJ : σ (V.n J) = Protocol.Verifier.gen ^ t) :
     ∀ v e, CoreMode.tabRowEv fn J t v = some e → σ (V.n v) = Protocol.Verifier.gen ^ e := by
   intro v e h
@@ -1397,7 +1397,7 @@ theorem tabRowEv_sound {r : Ref} {fn : Fn} {σ : Val} (hall : ∀ a ∈ Res.topA
     · cases h
 
 /-- **A range-checked table read's order holds** at an honest instance (`rcTab`): at the row its index names. -/
-theorem rcTab_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem rcTab_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.rcTab fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ rcTab_inst hr hI ht hf r' h

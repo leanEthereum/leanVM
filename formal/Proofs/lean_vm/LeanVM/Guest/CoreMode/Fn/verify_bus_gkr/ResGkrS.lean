@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
 public import LeanVM.Guest.B1.Gkr.Vbg
@@ -56,7 +57,6 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
 open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
-open LeanVM.Guest.B2C (idxOf fsN cellJ siteOf)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -126,17 +126,6 @@ def vbgTabB : List Stmt :=
       .atom (.const (.n (val% «verify_bus_gkr» "s21#0" + 3 + 3 * i)) (word (2 ^ (i / 2 % 4)) 0)),
       .atom (.load (.n (val% «verify_bus_gkr» "s21#0" + 3 + 3 * i)) (.n (val% «verify_bus_gkr» "four_rem")) (i + 1))]
 
-/-- `gkr_layer__L{p}_L{o}`'s index. -/
-def glIdx : ℕ → ℕ → ℕ
-  | 0, 0 => fn_idx% «gkr_layer__L0_L0»
-  | 1, 0 => fn_idx% «gkr_layer__L1_L0»
-  | 2, 0 => fn_idx% «gkr_layer__L2_L0»
-  | 3, 0 => fn_idx% «gkr_layer__L3_L0»
-  | 0, _ => fn_idx% «gkr_layer__L0_L1»
-  | 1, _ => fn_idx% «gkr_layer__L1_L1»
-  | 2, _ => fn_idx% «gkr_layer__L2_L1»
-  | _, _ => fn_idx% «gkr_layer__L3_L1»
-
 end
 
 public section
@@ -168,11 +157,6 @@ theorem gl_fnIs_loops (p : ℕ) (hp : p < 4) (o : ℕ) (ho : o < 2) :
   | 3, 1, _, _ => exact B1.Tables.glLoop_find31
 
 theorem glLoopParams_eq : glLoopParams = [.n (valf% «gkr_layer» «_loop0» "y"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow")] := rfl
-
-/-- **The layer's index, its stream's cell and its loop's site.** -/
-theorem gl_idx : ∀ p < 4, ∀ o < 2, idxOf (glName p o) = some (glIdx p o) ∧ cellJ (glIdx p o) (.n (valf% «gkr_layer» "stream")) = 8 ∧
-    8 < fsN (glIdx p o) ∧ (siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩).isSome = true := by
-  decide +kernel
 
 /-- **The layer calls its loop only at its site**, its counter the constant `1`. -/
 theorem gl_loop_sites : ∀ p < 4, ∀ o < 2,

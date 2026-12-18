@@ -8,11 +8,13 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResM
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 public import LeanVM.Guest.B1.Digest.MonoLoop
 public import LeanVM.Guest.B1.Digest.MonoLast
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.ResT
@@ -79,8 +81,8 @@ theorem walk_reads {rd : Reader} (hm : MemOk rd) {k O : ℕ} {cov0 ent0 mark reg
 /-- **A frame loop's reads at an honest instance**, its body linked to `mlpRef` by `m`: claim `jj`'s entry
 `[cmEnt] · Π_{i ≤ jj} [cmGap + cmStride·i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the
 caller's table, `o < L`, the exponent of the caller's `limit`. -/
-theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem cm_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hfl : f ∈ monoLoops) {m : Map MlName} {G nb : ℕ} {cG cE : E} (hcG : cG = gen ^ G)
     (hG : 0 < G) (hGb : G ≤ 256)
@@ -95,7 +97,7 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   refine ⟨aP, L, hh2, ha5, hm5, hL, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   have hb' := holdsList_mono (C' := coreProgram.Rel r.img.read) (fun _ _ _ h => Res.KidRel.rel h) fn.body id
     (fun _ h => h) hb
   have hC : Cmd.CallsOk (coreProgram.Rel r.img.read) r.img.read (mlpRef G nb cG cE f fun rd => coreProgram.Rel rd f).body := by
@@ -135,8 +137,8 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   exact he
 
 /-- **The frame loops' reads at an honest instance**: `cm_read` at each loop's link, `G` its claims a frame. -/
-theorem cm_reads {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem cm_reads {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {G : ℕ} (hG : (f, G) = (fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG) ∨
       (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) :
@@ -215,8 +217,8 @@ theorem ml_link : ∀ k, 1 ≤ k → k < 17 → ∃ (m : Map CmName) (fn : Fn),
 /-- **The last claims' reads at an honest instance**: claim `jj`'s entry
 `[mlEnt] · Π_{i ≤ jj} [mlGap + mlStride·i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the
 caller's table, `o < L`, `limit_g = g^L`. -/
-theorem ml_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
+theorem ml_read {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 17)
     (ht : I.t = .node (mlNames.getD k 0) σ bufs kids) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
@@ -237,7 +239,7 @@ theorem ml_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   refine ⟨aP, L, hh2, ha5, hm5, hlim, hL, ?_⟩
   have hm := ref_memOk hr
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hf
   obtain ⟨hp, hown, hsat, -⟩ := Map.check_fwd_at hlink hpos hb
   set ρ := m.rho σ
   rw [hpar] at hp

@@ -11,7 +11,6 @@ public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.B1.Digest.Chain
 public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Memory.StaticRun
-public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Core.Memory.SizeTotal
 
 /-!
@@ -21,11 +20,11 @@ A callee reads `[pE]·[x]^4`, `x` range-checked against its parameter `pL`, and 
 that this lie inside its caller's table: the run of four cells from `[[1]·g^2]·g^(4j)`, `j` below the
 exponent of `[[1]·g^5]`, header cell `1` naming the caller's frame. A `Link` names the
 callees (`fams`: function, the indices of `pE` and `pL` among its parameters) and their caller `o`,
-whose cell `2` holds its entries parameter `uE` and cell `5` its bound `uL = w · c`, `c = g`; the
-callees get `uE` and `w`. A loop callee passes them on along its tail calls.
+whose parameters `0` and `3` (its frame's cells `2` and `5`) are its entries `uE` and its bound `uL = w · c`,
+`c = g`; the callees get `uE` and `w`. A loop callee passes them on along its tail calls.
 
-The checks: `originB` (the caller: its cells, the bound's atoms on every path, its call sites of the
-callees passing `uE` and `w`, each a site of its plumbing); `calleeB` (each callee: `pE` and `pL` no
+The checks: `originB` (the caller: its parameters, the bound's atoms on every path, its call sites of the
+callees passing `uE` and `w`); `calleeB` (each callee: `pE` and `pL` no
 loop counter, a loop not calling itself before its tail); `callersB` (a function calling a callee
 is the caller, or the callee itself, a loop); `callersG`, `callersM` the same against `(callee, caller)` and
 `(callee, callers)` pairs.
@@ -34,7 +33,6 @@ is the caller, or the callee itself, a loop); `callersG`, `callersM` the same ag
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 
@@ -42,7 +40,7 @@ open LeanVM.Guest.B2C (cellJ fsN)
 structure Link where
   /-- The callees: function, the indices of the entries and bound parameters. -/
   fams : List (FnId × ℕ × ℕ)
-  /-- The caller's compiled index. -/
+  /-- The caller. -/
   o : FnId
   /-- The caller's entries and bound parameters, the bound's quotient by `c`, and `c = g`. -/
   uE : V
@@ -50,23 +48,21 @@ structure Link where
   w : V
   c : V
 
-/-- The arguments and returns of a call site of compiled function `o`'s plumbing. -/
-noncomputable def siteB (o : ℕ) (args rets : List V) : Bool :=
-  ((B2C.plumbOf o).sites.find? fun s => s.args == args.map (·.idx) && s.rets == rets.map (·.idx)).isSome
-
 /-- `d = a · b`. -/
 def isMulAt (d a b : V) : Atom → Bool
   | .mul d' a' b' => decide (d' = d) && decide (a' = a) && decide (b' = b)
   | _ => false
 
-/-- **The caller's check.** -/
+/-- **The caller's check**: a function other than a loop helper whose parameters `0` and `3` (its frame's cells `2`,
+`5`) are the entries and the bound, the bound `w·c` with `c = g`, passing the entries and `w` at every call of a
+callee. -/
 noncomputable def originB (L : Link) : Bool :=
-  !(coreOf L.o).loop && decide (L.uE ∈ (coreOf L.o).params) &&
-  decide (L.uL ∈ (coreOf L.o).params) && cellJ L.o L.uE == 2 && cellJ L.o L.uL == 5 &&
-  Nat.blt 5 (fsN L.o) && scanAt (isMulAt L.uL L.w L.c) (coreOf L.o).body &&
-  scanAt (B1.Digest.isConstAt L.c 2 0) (coreOf L.o).body &&
-  sitesB (fun f args rets => L.fams.all fun F => F.1 != f ||
-    (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w && siteB L.o args rets)) (coreOf L.o).body
+  match coreProgram.find? L.o with
+  | some fn => !fn.loop && fn.params[0]? == some L.uE && fn.params[3]? == some L.uL &&
+      scanAt (isMulAt L.uL L.w L.c) fn.body && scanAt (B1.Digest.isConstAt L.c 2 0) fn.body &&
+      sitesB (fun f args _ => L.fams.all fun F => F.1 != f ||
+        (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w)) fn.body
+  | none => false
 
 /-- **A callee's check.** -/
 noncomputable def calleeB (F : FnId × ℕ × ℕ) : Bool :=

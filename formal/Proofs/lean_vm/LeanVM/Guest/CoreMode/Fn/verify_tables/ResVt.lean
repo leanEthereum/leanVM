@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.B1.Tables.Vt.ZcRun
@@ -48,7 +48,7 @@ def VtQ (J : Inst) : Prop :=
 
 /-- **`VtQ` at every honest instance**, of every reference that holds. -/
 def VtQAll : Prop :=
-  ∀ r : Ref, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtQ J
+  ∀ r : PRef, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VtQ J
 
 end
 

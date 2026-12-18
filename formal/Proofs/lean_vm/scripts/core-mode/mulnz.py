@@ -150,19 +150,19 @@ def ranges(xs):
     return [tuple(r) for r in out]
 
 
-def nz_of(name):
-    """`EndExec.nzOf`: the registry's nonzero values of the function (`FnReg.nzs`) and an `mlNames` specialization's
-    region (`.n 1`)."""
+def nz_of(key):
+    """`EndExec.nzOf`: the registry's nonzero values of the function of stable name `key` (`FnReg.nzs`) and an
+    `mlNames` specialization's region (`.n 1`)."""
     import glob
     import fnrules
     import re
     out = []
     for p in sorted(glob.glob(os.path.join(fnrules.OWNDIR, '*', 'Data.lean'))):
         if re.search(r'^def nzs\b', open(p, encoding='utf-8').read(), re.M):
-            out += [v for f, v in fnrules.lean_def(os.path.basename(os.path.dirname(p)), 'Data', 'nzs') if f == name]
+            out += [v for f, v in fnrules.lean_def(os.path.basename(os.path.dirname(p)), 'Data', 'nzs') if f == key]
     ml = os.path.join(fnrules.GUEST, 'B1', 'Digest', 'MonoDefs.lean')
-    m = re.search(r'^def mlNames : List String :=\s*\[([^\]]*)\]', open(ml, encoding='utf-8').read(), re.M)
-    if name in re.findall(r'"([^"]+)"', m.group(1)):
+    m = re.search(r'^def mlNames : List FnId :=\s*\[([^\]]*)\]', open(ml, encoding='utf-8').read(), re.M)
+    if key in re.findall(r'fn_idx% «([^»]+)»', m.group(1)):
         out.append(1)
     return out
 
@@ -170,10 +170,10 @@ def nz_of(name):
 def runs(key):
     """The runs of the function of stable name `key`: `[(length, N ranges, K ranges)]`, the last run the rest (none
     listed); `[]` for a body of at most `HEAVY` atoms."""
-    params, body, name = BD.core_fn(BD.core_texts()[key])
+    params, body, _ = BD.core_fn(BD.core_texts()[key])
     if atoms(body) <= HEAVY:
         return []
-    N, K = set(params), set(nz_of(name))
+    N, K = set(params), set(nz_of(key))
     out, i = [], 0
     while True:
         j, n = i, 0

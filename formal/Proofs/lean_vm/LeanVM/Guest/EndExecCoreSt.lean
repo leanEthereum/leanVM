@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Core.Value.Bits
+public import LeanVM.Guest.CoreMode.Fam.PRef
 import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
 import Clean.Circuit.Explicit
@@ -47,8 +48,8 @@ theorem setG_ghost0' (σ : Val) (u w : E) : setG σ [u, w] (V.n CoreMode.GB) = u
 /-- **A read past a stream cursor holds** at the valuation whose first ghost is the stream `M`, the cursor
 `σ v = M·g^q` with room for `S` words. -/
 theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv : v < CoreMode.GB) {σ : Val}
-    {M w : E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 8192) :
-    ∀ x, stSub fn x = true → x.Holds (setG σ [M, w]) := by
+    {M : E} {ws : List E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 8192) :
+    ∀ x, stSub fn x = true → x.Holds (setG σ (M :: ws)) := by
   intro x hx
   match x, hx with
   | .sub c qr, hx =>
@@ -57,8 +58,8 @@ theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv :
     show CoreMode.RunSet _ _ _ _ _ _
     refine ⟨0, 8192, q + c.off, rep_const (by unfold capE; omega), rep_const (by unfold capE; omega),
       Nat.zero_le _, by omega, ?_⟩
-    have hwg : vw (setG σ [M, w]) CoreMode.GB = M := setG_ghost0' σ M w
-    have hwv : vw (setG σ [M, w]) v = σ (.n v) := setG_eq (show (V.n v).idx < CoreMode.GB from hv)
+    have hwg : vw (setG σ (M :: ws)) CoreMode.GB = M := by simp [vw, CoreMode.setG, V.n]
+    have hwv : vw (setG σ (M :: ws)) v = σ (.n v) := setG_eq (show (V.n v).idx < CoreMode.GB from hv)
     unfold CoreMode.CCell.addrW CoreMode.CCell.valW
     rw [hcb]
     simp only [prodW, pow_one, mul_one, hwg, hwv, hcur, gen_pow_eq_ofK, one_mul]
@@ -89,7 +90,7 @@ theorem cmK_stK {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreM
 
 /-- **A stream-cursor loop's linked cells** at its frame: the caller's cell `D` its first ghost word, the caller's
 frame its second. -/
-theorem stGlF {r : Ref} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
+theorem stGlF {r : PRef} {Cf : CFun} {fp a D : ℕ} {σ : Val} (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length [D])
     (hgh : Cf.H.sig.ghosts = 2) (hD : D ≠ 0) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
     (haD : a + D < maxCells) :
     GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) ++

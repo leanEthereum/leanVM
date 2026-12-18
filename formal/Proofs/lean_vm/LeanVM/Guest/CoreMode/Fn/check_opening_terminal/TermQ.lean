@@ -82,11 +82,11 @@ theorem termFront_of_vs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : 
     hHL, F.hh31, F.hm30, rfl, rfl, by rw [hbusL]; have := F.hdep34; omega, F.hkb, F.h120, F.h704, F.hP, F.hKB,
     le_trans (le_max_right _ _) hst, VerifySub.gTabs_of_exp hexp, F.hctx, _, F.hst30, F.h336⟩
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **`TermFront` passes down a call.** -/
 theorem termQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (TermQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (TermQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt hf fn hfn
   have hct : c.taken = true := by
@@ -123,11 +123,11 @@ theorem termQ_step (hr : r.Ok) :
   rw [hcf, hf] at hs
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   -- its front
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin, -⟩ := hQ
@@ -140,7 +140,7 @@ theorem termQ_step (hr : r.Ok) :
   exact termFront_of_vs (by omega) r.img rfl List.length_replicate hexp F
 
 /-- **`TermFront` at every honest instance of the terminal.** -/
-theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TermQ r J := by
+theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, TermQ r J := by
   refine insts_all hr (termQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt hf
   have hn := hm _ _ _ _ hJt

@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.CoreMode.Gen.FnData
 import LeanVM.Guest.Data.Consts
-import LeanVM.Guest.B2C.Cells
 
 /-!
 # The dimension facts' family
@@ -24,7 +23,6 @@ namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 

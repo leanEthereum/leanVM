@@ -1,12 +1,13 @@
 /-
   LeanVM.Guest.CoreMode.Fam.SemReg
 
-  The registry's semantic contracts, looked up (`FnReg.semOf`).
+  The registry's semantic contracts, looked up (`FnReg.semOf`), and its keys as bits (`semsBits`).
 -/
 
 module
 
 public import LeanVM.Guest.CoreMode.CoreRes
+public meta import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.CoreMode
 
@@ -34,6 +35,40 @@ theorem sems_nodup : (FnReg.sems.map (·.1)).Nodup := by decide +kernel
 /-- **A registry entry's contract** is its function's (`FnReg.semOf`). -/
 theorem semOf_of_mem {k : FnId} {S : SemC} (h : (k, S) ∈ FnReg.sems) : FnReg.semOf k = some S :=
   lookup_of_mem sems_nodup h
+
+/-- The numbers `l` as the bits of a number (`testBit_keyBits`). -/
+def keyBits : List ℕ → ℕ
+  | [] => 0
+  | f :: l => keyBits l ||| 1 <<< f
+
+theorem testBit_keyBits (l : List ℕ) (f : ℕ) : (keyBits l).testBit f = l.contains f := by
+  induction l with
+  | nil => simp [keyBits]
+  | cons g l ih =>
+    rw [keyBits, Nat.testBit_or, ih, Nat.shiftLeft_eq, Nat.one_mul, Nat.testBit_two_pow, List.contains_cons,
+      Bool.or_comm]
+    cases h : f == g
+    · simp only [beq_eq_false_iff_ne, ne_eq] at h
+      simp [Ne.symm h]
+    · simp only [beq_iff_eq] at h
+      simp [h]
+
+theorem lookup_isSome_eq {β : Type} (l : List (ℕ × β)) (f : ℕ) : (l.lookup f).isSome = (l.map (·.1)).contains f := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    rw [List.map_cons, List.contains_cons, List.lookup_cons]
+    cases f == p.1 <;> simp [ih]
+
+/-- The functions with a semantic contract, as bits (`FnReg.sems`). -/
+kernel_lit semsBits : ℕ := keyBits (FnReg.sems.map (·.1))
+
+/-- The functions whose semantic obligations are proved by hand, as bits (`FnReg.semFns`). -/
+kernel_lit semFnsBits : ℕ := keyBits (FnReg.semFns.map (·.1))
+
+theorem semOf_isNone (f : FnId) : (FnReg.semOf f).isNone = !semsBits.testBit f := by
+  rw [← semsBits_eq, testBit_keyBits, ← lookup_isSome_eq, FnReg.semOf]
+  cases FnReg.sems.lookup f <;> rfl
 
 end
 

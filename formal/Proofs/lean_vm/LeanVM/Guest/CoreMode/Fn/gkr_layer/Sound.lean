@@ -7,6 +7,7 @@
 module
 
 import LeanVM.Guest.EndExecCoreSt
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrL
 public import LeanVM.Guest.CoreMode.Fn.gkr_layer.Data
@@ -36,7 +37,7 @@ public section
 /-- **`gkr_layer`'s family holds** at an honest instance (`glQC`): `GlQ` puts its slot's cursor `q` words into its
 stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `layer_cur`), the tail past
 `8p + 32m` words on (`gl_cursS`). -/
-theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem glQC_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.glQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ glQC_inst hr hI ht hf r' h
@@ -64,7 +65,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-    obtain ⟨-, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hf
+    obtain ⟨-, hbK⟩ := Res.holds_of_valid hr.fs_pos hv hf
     obtain ⟨fnV, hfV, -, es, vs, hw, -, hh, -⟩ := hv
     obtain rfl : fn = fnV := Option.some.inj (hf.symm.trans hfV)
     obtain ⟨e21, -, e77⟩ := gl_cursS hp ho hm hf hpar' hb' hw hh
@@ -118,7 +119,7 @@ open LeanVM.Prover.Exec
 public section
 
 /-- **A gkr layer's loop's cursor** in the stream: `GlLQ` and the iteration's load. -/
-theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_gl {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {p o : ℕ} (hp : p < 4) (ho : o < 2) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «gkr_layer» "stream") < maxCells ∧

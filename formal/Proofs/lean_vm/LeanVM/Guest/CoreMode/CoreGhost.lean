@@ -31,7 +31,7 @@ open LeanVM.Guest.Bridge (stmtsOf stmtsSub stmtsArms Zip zok_stmts mem_stmtsOf s
 public section
 
 /-- **A valuation with ghost words**: the values `V.n (GB + j)`, `j` below their count, hold `gw[j]`. -/
-def setG (σ : Val) (gw : List E) : Val := fun v ↦
+@[expose] def setG (σ : Val) (gw : List E) : Val := fun v ↦
   if v.path = [] ∧ v.tag = 0 ∧ GB ≤ v.idx then (gw[v.idx - GB]?).getD (σ v) else σ v
 
 theorem setG_eq {σ : Val} {gw : List E} {v : V} (h : v.idx < GB) : setG σ gw v = σ v := by

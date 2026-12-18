@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.CoreRes
+public import LeanVM.Guest.CoreMode.CoreResG
 
 /-!
 # A function's own facts and families, the soundness they owe
@@ -25,7 +26,8 @@ fact of `J`'s function holding at `J` on the reference memory.
 * `StLoopOk c`: a stream-cursor loop (`CoreMode.stLoops`): at every honest instance its header names its caller's frame
   `a`, whose cell `D` holds the proof stream `M`, its cursor `v` is `M·g^q` with room for an iteration's `S` words;
 * `MlLoopOk c`, `CmLoopOk c`: a ghost family specialization (`CoreMode.mlK`), a frame loop over its caller's table
-  (`CoreMode.cmK`): at every honest instance, ghost words at which its reads hold, and its caller's cells linked;
+  (`CoreMode.cmK`): at every honest instance its header names its caller's frame `a`, at whose cells (`2`; the entry's
+  cells) as its ghost words its reads hold;
 * `NzOk c`: a listed parameter is nonzero at every honest instance (`NzVal`, `CoreMode.coreNzs`);
 * `OwnOk c`: a ghost-free family's residuals hold at every honest instance of its function (`CoreMode.ownFam`);
 * `SemFnOk c`: the semantic contracts' obligations of a function (`CoreMode.SemF`) hold at every honest instance of it,
@@ -52,31 +54,31 @@ def DimH (rd : Reader) (kb gb : E) (ps : List (ℕ × ℕ)) : Prop :=
   ∃ m < 2 ^ 33, gb = gen ^ m ∧ ∀ p ∈ ps, ∃ e, LoadHolds rd kb p.1 (gen ^ e) ∧ e + p.2 ≤ m
 
 /-- **The exponent facts at an instance.** -/
-def ExpQ (r : Ref) (J : Inst) : Prop :=
+def ExpQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ c ∈ Res.expFacts,
     c.1 = f → ∀ v, fn.params[c.2.1]? = some v → ExpH r.img.read c.2.2.1 c.2.2.2 (σ v)
 
 /-- **The dimension facts at an instance.** -/
-def DimQ (r : Ref) (J : Inst) : Prop :=
+def DimQ (r : PRef) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ c ∈ Res.dimFacts,
     c.1 = f → ∀ vk vb, fn.params[c.2.1]? = some vk → fn.params[c.2.2.1]? = some vb →
       DimH r.img.read (σ vk) (σ vb) c.2.2.2
 
 /-- **An exponent fact holds** at every honest instance of its function. -/
 def ExpOk (c : FnId × ℕ × Option ℕ × ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ v, fn.params[c.2.1]? = some v →
       ExpH r.img.read c.2.2.1 c.2.2.2 (σ v)
 
 /-- **A dimension fact holds** at every honest instance of its function. -/
 def DimOk (c : FnId × ℕ × ℕ × List (ℕ × ℕ)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ vk vb, fn.params[c.2.1]? = some vk →
       fn.params[c.2.2.1]? = some vb → DimH r.img.read (σ vk) (σ vb) c.2.2.2
 
 /-- **A listed value is `g^e`, `e` below its bound**, at every honest instance of its function. -/
 def ExpValOk (c : FnId × ℕ × ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∃ e < c.2.2, σ (.n c.2.1) = gen ^ e
 
 /-- **The listed values' facts at an instance** (`CoreMode.expVal`). -/
@@ -87,41 +89,33 @@ def ExpVQ (J : Inst) : Prop :=
 cursor `v < GB` is the stream at the caller's cell `D` times `g^q`, room for `S` words past it. -/
 def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
   c.2.1 ≠ 0 ∧ c.2.2.1 < CoreMode.GB ∧
-    ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn →
         ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
         σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 8192
 
-/-- **A ghost family specialization's reads and links** (`CoreMode.mlK`) at every honest instance whose header cell `1`
-holds its caller's frame: ghost words at which its reads (`CoreMode.mlSub`) hold, and its caller's cells linked as its
-entry says (`CoreMode.mlGl`) holding there. -/
+/-- **A ghost family specialization's reads** (`CoreMode.mlK`) at every honest instance: its header names its caller's
+frame `a`, at whose cell `2` as its ghost word its reads (`CoreMode.mlSub`) hold. -/
 def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
-      r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
-        (∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = c.2.2.2.2.2.2 → Cf.H.sig.ghosts = 1 →
-          CoreMode.GlF r.img Cf.gl I.fp
-            (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 2 < maxCells ∧
+        ∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ [refMem r.img (a + 2)])
 
-/-- **A frame loop's reads and links** (`CoreMode.cmK`) at every honest instance whose header cell `1` holds its
-caller's frame: ghost words at which its reads (`CoreMode.cmSub`) hold, and its caller's cells linked as its entry
-says (`CoreMode.cmGl`) holding there. -/
+/-- **A frame loop's reads** (`CoreMode.cmK`) at every honest instance: its header names its caller's frame `a`, at
+whose cells (the entry's) as its ghost words its reads (`CoreMode.cmSub`) hold. -/
 def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
-      r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
-        (∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
-        ∀ Cf : CoreMode.CFun, Cf.fn = fn → Cf.gl = CoreMode.loopGl Cf.fn.params.length c.2.2.2.2.2 →
-          Cf.H.sig.ghosts = 3 → CoreMode.GlF r.img Cf.gl I.fp
-            (Cf.fn.params.map (CoreMode.setG σ gw) ++ CoreMode.ownG Cf.H.sig (CoreMode.setG σ gw))
+      ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ (∀ d ∈ c.2.2.2.2.2, a + d < maxCells) ∧
+        ∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ (c.2.2.2.2.2.map fun d ↦ refMem r.img (a + d)))
 
 /-- **A listed parameter is nonzero** at every honest instance of its function. -/
 def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2
 
 /-- **A function's own family holds** at every honest instance of it. -/
 def OwnOk (c : FnId × (Fn → CoreMode.CRes → Bool)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ x, c.2 fn x = true → x.Holds σ
 
 /-- **A function's semantic contracts' obligations hold** (`CoreMode.SemF`) at every honest instance of it, for core
@@ -131,7 +125,7 @@ contract may name them but in a loop, the runs its proofs take as written at ent
 signature's: at a valuation agreeing below `GB` with the instance's, its ghost words, as many as the registry
 lists, the body values it lists (`CoreMode.vgK`), in a frame holding what the route reads of it. -/
 def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ Cf : CoreMode.CFun, coreProgram.find? c.1 = some Cf.fn →
       Cf.sm = CoreMode.FnReg.semOf → (∀ q ∈ Cf.xpre, c.2.1 q = true) → (∀ q ∈ Cf.xpost, c.2.2 q = true) →
         (Cf.fn.loop || !CoreMode.faTail Cf || CoreMode.faNeed Cf) = true →
@@ -144,7 +138,7 @@ def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) :
 /-- **A function's own family over its own parameter words as ghosts holds** at a valuation agreeing below `GB` with
 an honest instance's, its ghost slots those words (`GwR`). -/
 def GwFamOk (c : FnId × (Fn → List (CoreMode.CCell × ℕ) → CoreMode.CRes → Bool)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ σ' : Val,
       (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) → CoreMode.ngB fn = true → ∀ G : CoreMode.HSig,
         CoreMode.GwR r.img G σ' → ∀ x, c.2 fn G.gw x = true → x.Holds σ'

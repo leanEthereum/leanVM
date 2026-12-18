@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
 import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStP
-import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
 import LeanVM.Guest.CoreMode.Fn.verify_keccak.Sound
 import LeanVM.Guest.CoreMode.Gen.TermCallers
@@ -40,7 +39,7 @@ public section
 
 /-- **`verify_keccak` calls a layer only at its steps' sites.** -/
 theorem vk_layer_sites : Res.sitesB (fun g args _ ↦ (g != fn_idx% «keccak_layer__L0» && g != fn_idx% «keccak_layer__L1») ||
-    (List.range 12).any fun s ↦ args == (vkLayerArgs.getD s ([], 0)).1) (coreOf fn_idx% «verify_keccak»).body = true := by
+    (List.range 12).any fun s ↦ args == (vkLayerArgs.getD s ([], 0)).1) Fn.«verify_keccak».core.body = true := by
   decide +kernel
 
 /-- Each step's arguments: its cursor, the pack rounds' words, its stream. -/
@@ -49,11 +48,11 @@ theorem vkLayerArgs_facts : (List.range 12).all (fun s ↦
     (a[3]? == some (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1)) && (a[5]? == some (.n 27)) && (a[6]? == some (.n 41)) &&
       (a[10]? == some (.n (val% «verify_keccak» "stream")))) = true := by decide +kernel
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **A layer's cursor passes down from `verify_keccak`.** -/
 theorem layQ_step (hr : r.Ok) (hQ : VkQAll) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) LayQ := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) LayQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt first hfirst hfL
   have hct : c.taken = true := by
@@ -87,13 +86,10 @@ theorem layQ_step (hr : r.Ok) (hQ : VkQAll) :
     · exfalso
       have hff : fI = f := hnI.symm.trans h
       rw [hff, hfL] at hfI
-      obtain ⟨_, _, _, _, hfi2, hci2, _⟩ := B2C.fn_of_idx (layIdx_eq hfirst)
-      have e : fnI = coreOf (layIdx first) := by rw [hci2]; exact Option.some.inj (hfI.symm.trans hfi2)
-      rw [e, (layIdx_facts hfirst).2.2] at hl
+      rw [lay_loop hfirst hfI] at hl
       exact absurd hl (by decide)
   subst hvk
-  obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := B2C.fn_of_idx vk_idx
-  obtain rfl : fnI = coreOf fn_idx% «verify_keccak» := by rw [hci']; exact Option.some.inj (hfI.symm.trans hfi)
+  obtain rfl : fnI = Fn.«verify_keccak».core := Option.some.inj (hfI.symm.trans vk_find)
   -- its site: step `s`
   have hs := Res.calls_sites vk_layer_sites hw c hc
   rw [hcf] at hs
