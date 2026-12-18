@@ -18,7 +18,8 @@ reads walk the arrays built so far, quadratic in the function's length. `shapeOf
 shape at the end of lists (`Rev`, `shapeOfK_toShape`), and `hoistFnK` reads the instructions'
 paths from a trie (`NMap.ofList`): when no `HeapBuf` reservation is late (`lateSitesK`, which is
 `lateSites`), the pass leaves the code as `emitFn` gives it (`hoistFn_of_lateFree`); otherwise
-`hoistFnK` is `hoistFn`. `hoistFnK_eq`: they agree on every function.
+`hoistFnK` is `hoistFn`. `hoistFnK_eq`: they agree on every function. The cells written before the
+hoisting point are read by `writtenInK`, which keeps its loop's writes in chunks (`writtenInG_eq_K`).
 -/
 
 namespace LeanVM.Compiler
@@ -282,6 +283,75 @@ theorem writtenIn_eq (s : CodeShape) (code : Array LInstr) : ∀ fuel lo hi leve
         Std.Legacy.Range.size, Nat.add_sub_cancel, Nat.div_one]
       rfl
 
+/-- `writtenInG`'s loop: the writes at the level read in chunks, latest first (`outR`). -/
+def writtenLoop (R : ShapeR) (codeAt : Nat → LInstr) (sub : Nat → Nat → List Cell) (hi level : Nat) :
+    List Nat → List (List Cell) → ArmWrites → Nat → List (List Cell) × ArmWrites
+  | [], outR, arms, _ => (outR, arms)
+  | _ :: rest, outR, arms, k =>
+      if hi ≤ k then (outR, arms)
+      else match (R.path k)[level]? with
+        | none =>
+            let ins := codeAt k
+            writtenLoop R codeAt sub hi level rest ((ins.hints.flatMap hintWrites ++ touched ins.op) :: outR) arms (k + 1)
+        | some x =>
+            let e := runEndG R.path level x k hi
+            writtenLoop R codeAt sub hi level rest outR (arms.add x.1 x.2 (sub k e)) e
+
+/-- **`writtenInG`, linear in the kernel**: its loop's writes kept in chunks, latest first, flattened once;
+`writtenInG`'s `out ++ …` copies them at every instruction. -/
+def writtenInK (R : ShapeR) (codeAt : Nat → LInstr) : Nat → Nat → Nat → Nat → List Cell
+  | 0, _, _, _ => []
+  | fuel + 1, lo, hi, level =>
+      let r := writtenLoop R codeAt (fun k e => writtenInK R codeAt fuel k e (level + 1)) hi level
+        (List.range' lo (hi - lo)) [] [] lo
+      r.2.foldl (fun acc (b, as) => acc ++ ArmWrites.every (R.arm b) as) r.1.reverse.flatten
+
+/-- `writtenInG`'s loop body. -/
+def writtenBody (R : ShapeR) (codeAt : Nat → LInstr) (sub : Nat → Nat → List Cell) (hi level : Nat) (_ : Nat)
+    (s : List Cell × ArmWrites × Nat) : Id (ForInStep (List Cell × ArmWrites × Nat)) :=
+  if hi ≤ s.2.2 then pure (.done (s.1, s.2.1, s.2.2))
+  else match (R.path s.2.2)[level]? with
+    | none => pure (.yield (s.1 ++ List.flatMap hintWrites (codeAt s.2.2).hints ++ touched (codeAt s.2.2).op,
+        s.2.1, s.2.2 + 1))
+    | some x => pure (.yield (s.1, s.2.1.add x.1 x.2 (sub s.2.2 (runEndG R.path level x s.2.2 hi)),
+        runEndG R.path level x s.2.2 hi))
+
+theorem writtenLoop_eq (R : ShapeR) (codeAt : Nat → LInstr) (sub : Nat → Nat → List Cell) (hi level : Nat) :
+    ∀ (l : List Nat) (outR : List (List Cell)) (arms : ArmWrites) (k : Nat),
+      (forIn (m := Id) l (outR.reverse.flatten, arms, k) (writtenBody R codeAt sub hi level)).1 =
+          (writtenLoop R codeAt sub hi level l outR arms k).1.reverse.flatten ∧
+        (forIn (m := Id) l (outR.reverse.flatten, arms, k) (writtenBody R codeAt sub hi level)).2.1 =
+          (writtenLoop R codeAt sub hi level l outR arms k).2
+  | [], _, _, _ => ⟨rfl, rfl⟩
+  | _ :: rest, outR, arms, k => by
+    by_cases h : hi ≤ k
+    · simp only [List.forIn_cons, writtenBody, writtenLoop, h, ite_true]
+      exact ⟨rfl, rfl⟩
+    · cases hp : (R.path k)[level]? with
+      | none =>
+        have ih := writtenLoop_eq R codeAt sub hi level rest
+          ((List.flatMap hintWrites (codeAt k).hints ++ touched (codeAt k).op) :: outR) arms (k + 1)
+        simp only [List.reverse_cons, List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil] at ih
+        simpa [List.forIn_cons, writtenBody, writtenLoop, h, hp, List.append_assoc] using ih
+      | some x =>
+        have ih := writtenLoop_eq R codeAt sub hi level rest outR
+          (arms.add x.1 x.2 (sub k (runEndG R.path level x k hi))) (runEndG R.path level x k hi)
+        simpa [List.forIn_cons, writtenBody, writtenLoop, h, hp] using ih
+
+theorem writtenInG_eq_K (R : ShapeR) (codeAt : Nat → LInstr) : ∀ fuel lo hi level,
+    writtenInG R codeAt fuel lo hi level = writtenInK R codeAt fuel lo hi level
+  | 0, _, _, _ => by rw [writtenInG, writtenInK]
+  | fuel + 1, lo, hi, level => by
+      rw [writtenInG, writtenInK]
+      simp only [writtenInG_eq_K R codeAt fuel]
+      have h := writtenLoop_eq R codeAt (fun k e => writtenInK R codeAt fuel k e (level + 1)) hi level
+        (List.range' lo (hi - lo)) [] [] lo
+      simp only [List.reverse_nil, List.flatten_nil] at h
+      show List.foldl _ (forIn (m := Id) (List.range' lo (hi - lo)) ([], [], lo)
+          (writtenBody R codeAt (fun k e => writtenInK R codeAt fuel k e (level + 1)) hi level)).1
+        (forIn (m := Id) (List.range' lo (hi - lo)) ([], [], lo)
+          (writtenBody R codeAt (fun k e => writtenInK R codeAt fuel k e (level + 1)) hi level)).2.1 = _
+      rw [h.1, h.2]
 /-- `constantExponent`, the shape read by `R`, the code by `codeAt`. -/
 def constantExponentG (R : ShapeR) (codeAt : Nat → LInstr) (cell i : Nat) : Option Nat :=
   let set := (List.range i).findSome? fun k =>
@@ -337,7 +407,7 @@ def moveLateG (R : ShapeR) (codeAt : Nat → LInstr) (hsAt : Nat → List LHint)
         so it is allocated before the statement holding that call, which would put it ahead of the \
         HeapBuf in cell {y.ptr}: allocate it before that statement, or move the code from it on into \
         a function of its own"
-  let written := writtenInG R codeAt (R.depth + 1) 0 at_.1 0 ++
+  let written := writtenInK R codeAt (R.depth + 1) 0 at_.1 0 ++
     cellRun 2 argCells ++ ((hsAt at_.1).take at_.2).flatMap hintWrites
   let mut moved : List LHint := []
   for x in late do
@@ -358,7 +428,7 @@ theorem moveLate_eq (s : CodeShape) (argCells : Nat) (code : Array LInstr) (hs :
     moveLate s argCells code hs =
       moveLateG s.reader (fun k => code.getD k default) (fun i => hs.getD i []) argCells hs := by
   unfold moveLate moveLateG
-  simp only [lateSites_eq, runsOnTo_eq, writtenIn_eq, sizedBy_eq, moveHints_eq, hintAt,
+  simp only [lateSites_eq, runsOnTo_eq, writtenIn_eq, writtenInG_eq_K, sizedBy_eq, moveHints_eq, hintAt,
     ← Array.any_toList]
   rfl
 

@@ -1,0 +1,200 @@
+/-
+  LeanVM.Guest.ExecHeapCheckDefs
+
+  The kernel forms of the checks over every atom of the guest's core IR (`ExecHeapCheck`,
+  `ExecExtCheck`): the atoms walked by the recursor, a function's pinned pointers read from maps
+  built once, the functions taken by ranges.
+-/
+
+module
+
+public import LeanVM.Guest.Bridge.PairDefs
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.HintsCheck
+public import LeanVM.Compiler.Moded
+
+/-!
+# The checks over every atom, for the kernel
+
+`atomsOfL` builds a body's atoms with `++` through structural recursion, which the kernel evaluates
+in time and memory growing with the atom's offset. `Bridge.blockAll` walks the atoms by the recursor
+(`blockAll_atoms`).
+
+`heapRunB sp a`: an atom with a heap destination `(p, off, len)` has `0 < len`, `off + len ≤ 2^20`,
+the words it writes (`heapRunLe`) at most `len`, and its pointer pinned by the spine `sp`
+(`Bridge.ptrOk` with no branches) or is a witness entry. `heapRunsFn`: its kernel form for a
+function, the spine's pointers in two maps built once (`pinSet`) instead of `ptrOk`'s scans of the
+spine at each atom (`heapRunsFn_sound`).
+
+`all_range`: a list's check by ranges, one theorem each.
+-/
+
+namespace LeanVM.Guest
+
+open LeanVM.Core LeanVM.Compiler LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-! ## The atoms by the recursor -/
+
+mutual
+private theorem blockAll1_atoms (p : Atom → Bool) : ∀ s : Stmt, Bridge.blockAll p [s] = (atomsOfS s).all p
+  | .atom a => by
+    show (p a && true) = [a].all p
+    simp
+  | .ite _ z n => by
+    show ((Bridge.blockAll p z && Bridge.blockAll p n) && true) = (atomsOfL z ++ atomsOfL n).all p
+    rw [List.all_append, blockAll_atoms p z, blockAll_atoms p n, Bool.and_true]
+  | .match_ _ arms => by
+    show (Bridge.armsAll p arms && true) = (atomsOfA arms).all p
+    rw [armsAll_atoms p arms, Bool.and_true]
+  | .call .. | .callIf .. | .dispatch .. | .ret _ => rfl
+
+/-- **The recursor's walk is the atoms' check.** -/
+theorem blockAll_atoms (p : Atom → Bool) : ∀ ss : List Stmt, Bridge.blockAll p ss = (atomsOfL ss).all p
+  | [] => rfl
+  | s :: ss => by
+    rw [Bridge.blockAll_cons, blockAll1_atoms p s, blockAll_atoms p ss]
+    show _ = (atomsOfS s ++ atomsOfL ss).all p
+    rw [List.all_append]
+
+theorem armsAll_atoms (p : Atom → Bool) : ∀ as : List (List Stmt), Bridge.armsAll p as = (atomsOfA as).all p
+  | [] => rfl
+  | b :: as => by
+    show (Bridge.blockAll p b && Bridge.armsAll p as) = (atomsOfL b ++ atomsOfA as).all p
+    rw [List.all_append, blockAll_atoms p b, armsAll_atoms p as]
+end
+
+/-! ## By ranges -/
+
+/-- **A list's check by ranges**: the `n` elements from `a`, then the rest. -/
+theorem all_range {α : Type} {P : α → Bool} {l : List α} {a n : ℕ}
+    (h₁ : ((l.drop a).take n).all P = true) (h₂ : (l.drop (a + n)).all P = true) : (l.drop a).all P = true := by
+  rw [← List.take_append_drop n (l.drop a), List.all_append, h₁, List.drop_drop, h₂]
+  rfl
+
+/-! ## The heap runs -/
+
+/-- A witness hint. -/
+def isWitnessA : Atom → Bool
+  | .hint (.witness ..) => true
+  | _ => false
+
+/-- The words a hint writes on the heap are at most `len`. -/
+def heapRunLe : Atom → ℕ → Bool
+  | .hint h, len =>
+    match LeanVM.Core.Memory.Hint.heapDest h with
+    | some (_, _, n) => Nat.ble n len
+    | none => true
+  | _, _ => true
+
+/-- **A heap hint's run**: at least one word, within `2^20` words of its pointer, no more words
+than its destination holds, its pointer pinned by the spine `sp` or the hint a witness entry. -/
+noncomputable def heapRunB (sp : List Atom) (a : Atom) : Bool :=
+  match atomHeapDest? a with
+  | some (p, off, len) =>
+    Nat.blt 0 len && Nat.ble (off + len) (2 ^ 20) && heapRunLe a len && (Bridge.ptrOk sp [] p || isWitnessA a)
+  | none => true
+
+/-- The pointer an atom pins in `K`: its allocation's, or a load's. -/
+def pinK (a : Atom) : Option V :=
+  match Bridge.allocOf a with
+  | some p => some p
+  | none => Bridge.loadPtr a
+
+/-- The pointer an atom pins a word of: a load's at offset `0`, or a heap hint's writing from offset `0`. -/
+def pin0 (a : Atom) : Option V :=
+  match Bridge.loadPtr0 a with
+  | some p => some p
+  | none => Bridge.heapPtr0 a
+
+/-- The pointers the atoms `sp` pin by `f`, in a map. -/
+def pinSet (f : Atom → Option V) (sp : List Atom) : VMap Unit :=
+  sp.foldl (fun m a ↦ match f a with
+    | some p => m.insert p ()
+    | none => m) {}
+
+/-- `k m`, `m`'s trie evaluated first. -/
+def kSeq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : β := m.t.seq fun t ↦ k ⟨t⟩
+
+theorem kSeq_eq {β : Type} (m : VMap Unit) (k : VMap Unit → β) : kSeq m k = k m := by
+  rw [kSeq, Trie.seq_eq]
+
+theorem pinSet_mem {f : Atom → Option V} {p : V} : ∀ (sp : List Atom) (m : VMap Unit),
+    (sp.foldl (fun m a ↦ match f a with
+      | some p => m.insert p ()
+      | none => m) m).contains p = true → m.contains p = true ∨ ∃ a ∈ sp, f a = some p
+  | [], _, h => .inl h
+  | a :: sp, m, h => by
+    rcases pinSet_mem sp _ h with h | ⟨b, hb, hfb⟩
+    · cases hf : f a with
+      | none => simp only [hf] at h; exact .inl h
+      | some q =>
+        simp only [hf, KMap.contains, KMap.get?_insert] at h
+        by_cases e : p = q
+        · exact .inr ⟨a, List.mem_cons_self .., e ▸ hf⟩
+        · simp only [e, ite_false] at h
+          exact .inl h
+    · exact .inr ⟨b, List.mem_cons_of_mem _ hb, hfb⟩
+
+theorem pinSet_contains {f : Atom → Option V} {sp : List Atom} {p : V} (h : (pinSet f sp).contains p = true) :
+    ∃ a ∈ sp, f a = some p := by
+  rcases pinSet_mem sp {} h with h | h
+  · simp [KMap.contains] at h
+  · exact h
+
+/-- **The spine pins the pointers of both maps.** -/
+theorem ptrOk_of_pins {sp : List Atom} {p : V} (hk : (pinSet pinK sp).contains p = true)
+    (h0 : (pinSet pin0 sp).contains p = true) : Bridge.ptrOk sp [] p = true := by
+  obtain ⟨a, ha, hfa⟩ := pinSet_contains hk
+  obtain ⟨b, hb, hfb⟩ := pinSet_contains h0
+  simp only [Bridge.ptrOk, Bridge.pins, List.any_nil, Bool.or_false, Bool.and_eq_true, Bool.or_eq_true,
+    List.any_eq_true, beq_iff_eq]
+  refine ⟨?_, ?_⟩
+  · cases hA : Bridge.allocOf a with
+    | some q =>
+      simp only [pinK, hA, Option.some.injEq] at hfa
+      exact .inl ⟨a, ha, hfa ▸ hA⟩
+    | none =>
+      simp only [pinK, hA] at hfa
+      exact .inr ⟨a, ha, hfa⟩
+  · cases hL : Bridge.loadPtr0 b with
+    | some q =>
+      simp only [pin0, hL, Option.some.injEq] at hfb
+      exact .inl ⟨b, hb, hfb ▸ hL⟩
+    | none =>
+      simp only [pin0, hL] at hfb
+      exact .inr ⟨b, hb, hfb⟩
+
+/-- `heapRunB` with the spine's pinned pointers in the maps `pk` (`pinK`) and `p0` (`pin0`). -/
+def heapRunS (pk p0 : VMap Unit) (a : Atom) : Bool :=
+  match atomHeapDest? a with
+  | some (p, off, len) =>
+    Nat.blt 0 len && Nat.ble (off + len) (2 ^ 20) && heapRunLe a len &&
+      (pk.contains p && p0.contains p || isWitnessA a)
+  | none => true
+
+theorem heapRunB_of_S {sp : List Atom} {a : Atom}
+    (h : heapRunS (pinSet pinK sp) (pinSet pin0 sp) a = true) : heapRunB sp a = true := by
+  unfold heapRunS at h
+  unfold heapRunB
+  cases hd : atomHeapDest? a with
+  | none => rfl
+  | some x =>
+    obtain ⟨p, off, len⟩ := x
+    simp only [hd, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+    exact ⟨h.1, h.2.imp_left fun hp ↦ ptrOk_of_pins hp.1 hp.2⟩
+
+/-- **A function's heap runs, for the kernel**: its spine evaluated once (`Exec.listSeq`), its pinned
+pointers in two maps built once, its atoms walked by the recursor. -/
+noncomputable def heapRunsFn (fn : Fn) : Bool :=
+  Exec.listSeq (Bridge.spine fn.body) fun sp ↦
+    kSeq (pinSet pinK sp) fun pk ↦ kSeq (pinSet pin0 sp) fun p0 ↦ Bridge.blockAll (heapRunS pk p0) fn.body
+
+theorem heapRunsFn_sound {fn : Fn} (h : heapRunsFn fn = true) :
+    (atomsOfL fn.body).all (heapRunB (Bridge.spine fn.body)) = true := by
+  rw [heapRunsFn, Exec.listSeq_eq, kSeq_eq, kSeq_eq, blockAll_atoms] at h
+  exact List.all_eq_true.mpr fun a ha ↦ heapRunB_of_S (List.all_eq_true.mp h a ha)
+
+end
+end LeanVM.Guest

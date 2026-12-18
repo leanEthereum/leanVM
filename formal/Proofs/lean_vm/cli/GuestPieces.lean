@@ -47,14 +47,15 @@ namespace GuestPieces
 def maxDecl : Nat := 2000
 
 /-- A module of pieces has at most this many instructions. -/
-def maxModule : Nat := 16000
+def maxModule : Nat := 12000
 
 /-- A module of the constant parameters' check covers functions of at most this many instructions. -/
 def maxConsts : Nat := 60000
 
 /-- The functions whose one piece is past the memory a module may take: not written as one piece
 but in parts (`Piece/C{j}*.lean`). -/
-def bigNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
+def bigNames : List String :=
+  ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main", "__loop0_opening_queries__L1_L6_L32_L24"]
 
 /-- The functions of `bigNames` whose piece is written in parts; the others are `BigPieces`. -/
 def cutNames : List String := bigNames

@@ -41,6 +41,9 @@ counts off the temporaries (`Deployed/KRetemp.lean`), a path's atoms (`Deployed/
 `main`'s jump table (`Deployed/TableCells.lean`) are the modules below.
 -/
 
+-- One kernel check at a time: `tailN_le_all`'s ranges would otherwise run at once.
+set_option Elab.async false
+
 namespace LeanVM.Guest.Deployed
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
@@ -254,10 +257,35 @@ theorem two_le_fsN (j : ℕ) : 2 ≤ fsN j := by
   · exact le_max_left _ _
   · exact two_le_mainFrame
 
-/-- **Every function's skipped call reserves at most its frame**, by the kernel. -/
+/-- A check over the indices `[a, a + n + m)`, by `[a, a + n)` and `[a + n, a + n + m)`. -/
+theorem all_range'_add {p : ℕ → Bool} {a n m : ℕ} (h₁ : (List.range' a n).all p = true)
+    (h₂ : (List.range' (a + n) m).all p = true) : (List.range' a (n + m)).all p = true := by
+  rw [← List.range'_append_1, List.all_append, h₁, h₂]
+  rfl
+
+/-- `tailN j ≤ fsN j` over the indices `[a, a + n)`: each declaration reads at most `100` functions, whose
+lookups (`coreOf`, `fsAt`) walk the lists from their heads. -/
+noncomputable def tailNLe (a n : ℕ) : Bool := (List.range' a n).all fun j => decide (tailN j ≤ fsN j)
+
+theorem tailN_le_1 : tailNLe 1 100 = true := by decide +kernel
+theorem tailN_le_101 : tailNLe 101 100 = true := by decide +kernel
+theorem tailN_le_201 : tailNLe 201 100 = true := by decide +kernel
+theorem tailN_le_301 : tailNLe 301 100 = true := by decide +kernel
+theorem tailN_le_401 : tailNLe 401 100 = true := by decide +kernel
+theorem tailN_le_501 : tailNLe 501 100 = true := by decide +kernel
+theorem tailN_le_601 : tailNLe 601 100 = true := by decide +kernel
+theorem tailN_le_701 : tailNLe 701 100 = true := by decide +kernel
+theorem tailN_le_801 : tailNLe 801 100 = true := by decide +kernel
+theorem tailN_le_901 : tailNLe 901 (coreProgram.length - 900) = true := by decide +kernel
+
+/-- **Every function's skipped call reserves at most its frame**, by the kernel, `100` functions a declaration. -/
 theorem tailN_le_all :
     (List.range' 1 coreProgram.length).all (fun j => decide (tailN j ≤ fsN j)) = true := by
-  decide +kernel
+  have h := all_range'_add tailN_le_1 <| all_range'_add tailN_le_101 <| all_range'_add tailN_le_201 <|
+    all_range'_add tailN_le_301 <| all_range'_add tailN_le_401 <| all_range'_add tailN_le_501 <|
+    all_range'_add tailN_le_601 <| all_range'_add tailN_le_701 <| all_range'_add tailN_le_801 tailN_le_901
+  rwa [show 100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (100 + (coreProgram.length - 900))))))))) =
+    coreProgram.length by rw [coreProgram_length]] at h
 
 theorem tailN_le {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : tailN j ≤ fsN j := by
   have := coreProgram_length_succ
