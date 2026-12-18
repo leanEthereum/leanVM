@@ -109,8 +109,19 @@ fn k_matches_reference() {
         if a != 0 {
             assert_eq!(K(a) * K(a).inv(), K::ONE);
         }
+        assert_eq!(portable::k_inv(K(a)), K(a).inv());
     }
     assert_eq!(K::ZERO.inv(), K::ZERO);
+}
+
+#[test]
+fn powers_are_the_squaring_runs() {
+    for (table, run) in POWERS.iter().zip(RUNS) {
+        for (i, &word) in table.iter().enumerate() {
+            let v = K(((i % 16) as u64) << (4 * (i / 16)));
+            assert_eq!(K(word), (0..run).fold(v, |v, _| v * v));
+        }
+    }
 }
 
 #[test]
@@ -137,13 +148,15 @@ fn e_matches_reference() {
             if v != E::ZERO {
                 assert_eq!(v * v.inv(), E::ONE);
             }
+            assert_eq!(portable::e_inv(v), v.inv());
         }
-        assert_eq!(x.frobenius(), (0..64).fold(x, |v, _| v.square()));
-        for n in 0..20 {
-            assert_eq!(x.pow(n), (0..n).fold(E::ONE, |v, _| v * x));
-        }
-        // `K`'s units have order dividing `2^64 - 1`.
-        assert_eq!(E::from(K(w[1] | 1)).pow(u64::MAX), E::ONE);
+        assert_eq!(portable::frobenius(x), (0..64).fold(x, |v, _| v.square()));
+        assert_eq!(E::reduce(x.mul_unreduced(y)), x * y);
+        assert_eq!(x.mul_unreduced(y), portable::e_mul_unreduced(x, y));
+        assert_eq!(E::reduce(x.mul_k_unreduced(K(w[3]))), x * K(w[3]));
+        assert_eq!(x.mul_k_unreduced(K(w[3])), portable::e_mul_k_unreduced(x, K(w[3])));
+        let u = [[w[0], w[1]], [w[2], w[3]], [w[4], w[5]]];
+        assert_eq!(E::reduce(u), portable::e_reduce(u));
     }
     // Every top nibble of every limb's high half, through the products by `K` too.
     let mut s = 0x9E37_79B9_7F4A_7C15u64;
@@ -160,33 +173,17 @@ fn e_matches_reference() {
         assert_eq!(x * y, reference_e_mul(x, y));
         assert_eq!(x * k, reference_e_mul(x, E::from(k)));
     }
-    assert_eq!(E::GEN.pow(u64::MAX), E::ONE);
     let y = E::new(0, 1, 0);
     assert_eq!(y * y * y, y + E::ONE);
     assert_eq!(E::ZERO.inv(), E::ZERO);
 }
 
 #[test]
-fn encodings_sums_and_products() {
+fn sums() {
     let (x, y) = (
         E::new(0x0102_0304_0506_0708, 0x1112_1314_1516_1718, 0x2122_2324_2526_2728),
         E::new(3, 5, 6),
     );
-    assert_eq!(K(0x0102_0304_0506_0708).to_bytes(), [8, 7, 6, 5, 4, 3, 2, 1]);
-    let bytes = [
-        0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x18, 0x17, 0x16, 0x15, 0x14, 0x13, 0x12, 0x11, 0x28, 0x27,
-        0x26, 0x25, 0x24, 0x23, 0x22, 0x21,
-    ];
-    assert_eq!(x.to_bytes(), bytes);
     assert_eq!(K(0b1100) + K(0b1010), K(0b0110));
     assert_eq!(x + y, E::new(x.c0 ^ 3, x.c1 ^ 5, x.c2 ^ 6));
-    let mut z = x;
-    z += y;
-    assert_eq!(z, x + y);
-    assert_eq!([x, y, E::ONE].into_iter().sum::<E>(), x + y + E::ONE);
-    assert_eq!([x, y, E::ONE].iter().sum::<E>(), x + y + E::ONE);
-    assert_eq!([x, y, E::GEN].iter().product::<E>(), x * y * E::GEN);
-    assert_eq!(core::iter::empty::<E>().sum::<E>(), E::ZERO);
-    assert_eq!([].iter().product::<E>(), E::ONE);
-    assert_eq!(E::GEN, E::from(K(2)));
 }

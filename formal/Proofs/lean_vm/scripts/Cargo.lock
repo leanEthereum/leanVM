@@ -36,6 +36,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "field"
+version = "0.1.0"
+
+[[package]]
 name = "getrandom"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -199,6 +203,7 @@ dependencies = [
 name = "primitives"
 version = "0.1.0"
 dependencies = [
+ "field",
  "keccak256",
  "parallel",
  "verifier",

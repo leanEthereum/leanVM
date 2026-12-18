@@ -84,6 +84,18 @@ name = "fieldE8MulSumAvx512"
 path = "../../crates/field/asm/x86_64/e8_mul_sum_avx512.s"
 
 [[input_file]]
+name = "fieldEInvFrobAvx"
+path = "../../crates/field/asm/x86_64/e_inv_frob_avx.s"
+
+[[input_file]]
+name = "fieldEInvMulAvx"
+path = "../../crates/field/asm/x86_64/e_inv_mul_avx.s"
+
+[[input_file]]
+name = "fieldEInvNormAvx"
+path = "../../crates/field/asm/x86_64/e_inv_norm_avx.s"
+
+[[input_file]]
 name = "fieldEMulAvx"
 path = "../../crates/field/asm/x86_64/e_mul_avx.s"
 
@@ -96,12 +108,28 @@ name = "fieldEMulKAvx"
 path = "../../crates/field/asm/x86_64/e_mul_k_avx.s"
 
 [[input_file]]
+name = "fieldEMulKUnreducedAvx"
+path = "../../crates/field/asm/x86_64/e_mul_k_unreduced_avx.s"
+
+[[input_file]]
+name = "fieldEMulUnreducedAvx"
+path = "../../crates/field/asm/x86_64/e_mul_unreduced_avx.s"
+
+[[input_file]]
+name = "fieldEReduceAvx"
+path = "../../crates/field/asm/x86_64/e_reduce_avx.s"
+
+[[input_file]]
 name = "fieldESquareAvx"
 path = "../../crates/field/asm/x86_64/e_square_avx.s"
 
 [[input_file]]
 name = "fieldK8MulAvx512"
 path = "../../crates/field/asm/x86_64/k8_mul_avx512.s"
+
+[[input_file]]
+name = "fieldKInvAvx"
+path = "../../crates/field/asm/x86_64/k_inv_avx.s"
 
 [[input_file]]
 name = "fieldKMulAvx"
@@ -120,12 +148,32 @@ name = "fieldSum8ReduceAvx512"
 path = "../../crates/field/asm/x86_64/sum8_reduce_avx512.s"
 
 [[input_file]]
+name = "fieldEInvFrobNeon"
+path = "../../crates/field/asm/aarch64/e_inv_frob_neon.s"
+
+[[input_file]]
+name = "fieldEInvModulusNeon"
+path = "../../crates/field/asm/aarch64/e_inv_modulus_neon.s"
+
+[[input_file]]
+name = "fieldEInvMulNeon"
+path = "../../crates/field/asm/aarch64/e_inv_mul_neon.s"
+
+[[input_file]]
+name = "fieldEInvNormNeon"
+path = "../../crates/field/asm/aarch64/e_inv_norm_neon.s"
+
+[[input_file]]
 name = "fieldEMulKNeon"
 path = "../../crates/field/asm/aarch64/e_mul_k_neon.s"
 
 [[input_file]]
 name = "fieldEMulKNeonSha3"
 path = "../../crates/field/asm/aarch64/e_mul_k_neon_sha3.s"
+
+[[input_file]]
+name = "fieldEMulKUnreducedNeon"
+path = "../../crates/field/asm/aarch64/e_mul_k_unreduced_neon.s"
 
 [[input_file]]
 name = "fieldEMulNeon"
@@ -136,12 +184,36 @@ name = "fieldEMulNeonSha3"
 path = "../../crates/field/asm/aarch64/e_mul_neon_sha3.s"
 
 [[input_file]]
+name = "fieldEMulUnreducedNeon"
+path = "../../crates/field/asm/aarch64/e_mul_unreduced_neon.s"
+
+[[input_file]]
+name = "fieldEMulUnreducedNeonSha3"
+path = "../../crates/field/asm/aarch64/e_mul_unreduced_neon_sha3.s"
+
+[[input_file]]
+name = "fieldEReduceNeon"
+path = "../../crates/field/asm/aarch64/e_reduce_neon.s"
+
+[[input_file]]
+name = "fieldEReduceNeonSha3"
+path = "../../crates/field/asm/aarch64/e_reduce_neon_sha3.s"
+
+[[input_file]]
 name = "fieldESquareNeon"
 path = "../../crates/field/asm/aarch64/e_square_neon.s"
 
 [[input_file]]
 name = "fieldESquareNeonSha3"
 path = "../../crates/field/asm/aarch64/e_square_neon_sha3.s"
+
+[[input_file]]
+name = "fieldKInvNeon"
+path = "../../crates/field/asm/aarch64/k_inv_neon.s"
+
+[[input_file]]
+name = "fieldKInvNeonSha3"
+path = "../../crates/field/asm/aarch64/k_inv_neon_sha3.s"
 
 [[input_file]]
 name = "fieldKMulNeon"
@@ -213,10 +285,14 @@ srcDir = ".."
 roots = []
 globs = ["Bridge.FieldAsm.Code.+"]
 needs = [
-  "@/fieldE8MulAvx512", "@/fieldE8MulSumAvx512", "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx",
-  "@/fieldESquareAvx", "@/fieldK8MulAvx512", "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8ReduceAvx512",
-  "@/fieldSum8ReduceAvx512", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3", "@/fieldEMulNeon", "@/fieldEMulNeonSha3",
-  "@/fieldESquareNeon", "@/fieldESquareNeonSha3", "@/fieldKMulNeon", "@/fieldKMulNeonSha3"
+  "@/fieldE8MulAvx512", "@/fieldE8MulSumAvx512", "@/fieldEInvFrobAvx", "@/fieldEInvMulAvx", "@/fieldEInvNormAvx",
+  "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx", "@/fieldEMulKUnreducedAvx", "@/fieldEMulUnreducedAvx",
+  "@/fieldEReduceAvx", "@/fieldESquareAvx", "@/fieldK8MulAvx512", "@/fieldKInvAvx", "@/fieldKMulAvx",
+  "@/fieldMixed8AddAvx512", "@/fieldMixed8ReduceAvx512", "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon",
+  "@/fieldEInvModulusNeon", "@/fieldEInvMulNeon", "@/fieldEInvNormNeon", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3",
+  "@/fieldEMulKUnreducedNeon", "@/fieldEMulNeon", "@/fieldEMulNeonSha3", "@/fieldEMulUnreducedNeon",
+  "@/fieldEMulUnreducedNeonSha3", "@/fieldEReduceNeon", "@/fieldEReduceNeonSha3", "@/fieldESquareNeon",
+  "@/fieldESquareNeonSha3", "@/fieldKInvNeon", "@/fieldKInvNeonSha3", "@/fieldKMulNeon", "@/fieldKMulNeonSha3"
 ]
 
 [[lean_lib]]

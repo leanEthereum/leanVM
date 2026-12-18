@@ -62,4 +62,8 @@ theorem pair_eq_q2 (lo hi : K) : pair lo hi = q2 (bits hi) (bits lo) := rfl
 theorem exists_eq_q2 {v : BitVec 128} {l : BitVec 64} (h : low v = l) : ∃ u, v = q2 u l :=
   ⟨high v, by rw [← h, q2_high_low]⟩
 
+/-- The low quadword, as each architecture's `take 64` reads it. -/
+theorem extractLsb'_eq_low (v : BitVec 128) : v.extractLsb' 0 64 = low v :=
+  (BitVec.setWidth_eq_extractLsb' (by decide)).symm
+
 end FieldAsm

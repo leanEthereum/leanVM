@@ -1,6 +1,6 @@
 //! The products on plain integers: the arm of targets without the assembly, and the tests' reference for it.
 
-use crate::{E, K};
+use crate::{E, K, POWERS, Unreduced};
 
 /// The low half of a 64x64 carry-less product, by integer multiplication.
 ///
@@ -66,6 +66,40 @@ pub const fn k_square(a: K) -> K {
     K(reduce(spread(a.0)))
 }
 
+/// `v^(2^RUNS[j])`: one word of table `j` per nibble of `v`.
+fn power(v: K, j: usize) -> K {
+    K((0..16).fold(0, |acc, p| acc ^ POWERS[j][16 * p + ((v.0 >> (4 * p)) & 15) as usize]))
+}
+
+/// `a^(2^64 - 2)` by the chain `u1, u2, u3, u6, u7, u14, u15, u30, u31, u62, u63` of `u_n = a^(2^n - 1)`, as the fragments.
+pub fn k_inv(a: K) -> K {
+    let (sq, mul) = (k_square, k_mul);
+    let u1 = a;
+    let u2 = mul(sq(u1), u1);
+    let u3 = mul(sq(u2), u1);
+    let u6 = mul(sq(sq(sq(u3))), u3);
+    let u7 = mul(sq(u6), u1);
+    let u14 = mul(power(u7, 0), u7);
+    let u15 = mul(sq(u14), u1);
+    let u30 = mul(power(u15, 1), u15);
+    let u31 = mul(sq(u30), u1);
+    let u62 = mul(power(u31, 2), u31);
+    let u63 = mul(sq(u62), u1);
+    sq(u63)
+}
+
+/// `a^(2^64)`: `K` is fixed, and `y` maps to `y^2`.
+pub(crate) const fn frobenius(a: E) -> E {
+    E::new(a.c0, a.c2, a.c1 ^ a.c2)
+}
+
+/// `a^(2^192 - 2)` as the fragments: `m = s * frob(s)` for `s = frob(a)`, then `m` times the inverse of `(a * m).c0`.
+pub fn e_inv(a: E) -> E {
+    let s = frobenius(a);
+    let m = e_mul(s, frobenius(s));
+    e_mul_k(m, k_inv(K(e_mul(a, m).c0)))
+}
+
 /// `a * b` in `E`: six Karatsuba products folded by `y^3 = y + 1`.
 #[inline]
 pub const fn e_mul(a: E, b: E) -> E {
@@ -74,6 +108,42 @@ pub const fn e_mul(a: E, b: E) -> E {
     let e2 = clmul(a.c0 ^ a.c2, b.c0 ^ b.c2) ^ p0 ^ p2 ^ p1;
     let e3 = clmul(a.c1 ^ a.c2, b.c1 ^ b.c2) ^ p1 ^ p2;
     E::new(reduce(p0 ^ e3), reduce(e1 ^ e3 ^ p2), reduce(e2 ^ p2))
+}
+
+/// `a * b` in `E` before the reductions of `K`.
+#[inline]
+pub const fn e_mul_unreduced(a: E, b: E) -> Unreduced {
+    let (p0, p1, p2) = (clmul(a.c0, b.c0), clmul(a.c1, b.c1), clmul(a.c2, b.c2));
+    let e1 = clmul(a.c0 ^ a.c1, b.c0 ^ b.c1) ^ p0 ^ p1;
+    let e2 = clmul(a.c0 ^ a.c2, b.c0 ^ b.c2) ^ p0 ^ p2 ^ p1;
+    let e3 = clmul(a.c1 ^ a.c2, b.c1 ^ b.c2) ^ p1 ^ p2;
+    [words(p0 ^ e3), words(e1 ^ e3 ^ p2), words(e2 ^ p2)]
+}
+
+/// `a * k` in `E` before the reductions of `K`.
+#[inline]
+pub const fn e_mul_k_unreduced(a: E, k: K) -> Unreduced {
+    [
+        words(clmul(a.c0, k.0)),
+        words(clmul(a.c1, k.0)),
+        words(clmul(a.c2, k.0)),
+    ]
+}
+
+/// Each coefficient of `u` reduced.
+#[inline]
+pub const fn e_reduce(u: Unreduced) -> E {
+    E::new(reduce(wide(u[0])), reduce(wide(u[1])), reduce(wide(u[2])))
+}
+
+/// The 128-bit value of `[low, high]` words.
+const fn wide([lo, hi]: [u64; 2]) -> u128 {
+    (hi as u128) << 64 | lo as u128
+}
+
+/// A 128-bit value's `[low, high]` words.
+const fn words(v: u128) -> [u64; 2] {
+    [v as u64, (v >> 64) as u64]
 }
 
 /// `a * a` in `E`, folded by `y^4 = y^2 + y`.

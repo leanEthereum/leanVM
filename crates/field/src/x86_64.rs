@@ -2,7 +2,9 @@
 //!
 //! `formal/Proofs/field_asm` proves each fragment writes only the vector registers its `asm!` names.
 //!
-//! It writes no memory, general register or flag either.
+//! The products write no memory, general register or flag either.
+//!
+//! The inverses alone read memory, `POWERS`, and write the general registers their `asm!` names and the flags.
 //!
 //! Its instructions write no mask register, MXCSR or x87 state, which Kraken does not model.
 //!
@@ -11,7 +13,7 @@
 use core::arch::asm;
 use core::arch::x86_64::{__m128i, _mm_cvtsi64_si128, _mm_cvtsi128_si64, _mm_extract_epi64, _mm_set_epi64x};
 
-use crate::{E, K};
+use crate::{E, K, POWERS, Unreduced};
 
 /// Byte `n` is `(n ^ n >> 1 ^ n >> 3) * 0x1B`, carry-less.
 ///
@@ -64,6 +66,12 @@ pub(crate) fn high(v: __m128i) -> u64 {
     unsafe { _mm_extract_epi64::<1>(v) as u64 }
 }
 
+/// A 128-bit value's `[low, high]` words.
+#[inline(always)]
+fn words(v: __m128i) -> [u64; 2] {
+    [low(v), high(v)]
+}
+
 /// The spill table, the fragments' `xmm4`.
 #[inline(always)]
 pub(crate) fn spill() -> __m128i {
@@ -92,6 +100,53 @@ pub fn k_mul(a: K, b: K) -> K {
 #[inline(always)]
 pub fn k_square(a: K) -> K {
     k_mul(a, a)
+}
+
+/// `a^(2^64 - 2)` in `K`, zero to zero: `k_inv_avx.s`, which reads `POWERS`.
+#[inline(always)]
+pub fn k_inv(a: K) -> K {
+    let c: __m128i;
+    // SAFETY: the fragment writes only the registers listed, and reads only `POWERS`, which `rdi` points to.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/k_inv_avx.s"),
+            inout("xmm0") single(a.0) => c,
+            in("xmm4") spill(),
+            in("rdi") POWERS.as_ptr(),
+            out("xmm1") _, out("xmm2") _, out("xmm3") _, out("xmm5") _, out("xmm6") _, out("xmm7") _,
+            out("rax") _, out("rcx") _, out("rdx") _, out("rsi") _,
+            options(att_syntax, pure, readonly, nostack),
+        );
+    }
+    K(low(c))
+}
+
+/// `a^(2^192 - 2)` in `E`, zero to zero: `m = s * frob(s)` for `s = frob(a)`, then `m` times the inverse of
+/// `(a * m).c0`, the fragments in turn, which read `POWERS`.
+#[inline(always)]
+pub fn e_inv(a: E) -> E {
+    let (c01, c2): (__m128i, __m128i);
+    // SAFETY: the fragments write only the registers listed, and read only `POWERS`, which `rdi` points to.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/e_inv_frob_avx.s"),
+            e_mul_fragment!(),
+            include_str!("../asm/x86_64/e_inv_norm_avx.s"),
+            e_mul_fragment!(),
+            include_str!("../asm/x86_64/k_inv_avx.s"),
+            include_str!("../asm/x86_64/e_inv_mul_avx.s"),
+            include_str!("../asm/x86_64/e_mul_k_avx.s"),
+            inout("xmm0") pair(a.c0, a.c1) => c01,
+            inout("xmm1") single(a.c2) => c2,
+            in("xmm4") spill(),
+            in("rdi") POWERS.as_ptr(),
+            out("xmm2") _, out("xmm3") _, out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _,
+            out("xmm9") _, out("xmm10") _, out("xmm11") _, out("xmm12") _, out("xmm13") _, out("xmm14") _,
+            out("xmm15") _, out("r8") _, out("r9") _, out("rax") _, out("rcx") _, out("rdx") _, out("rsi") _,
+            options(att_syntax, pure, readonly, nostack),
+        );
+    }
+    E::new(low(c01), high(c01), low(c2))
 }
 
 /// `a * b` in `E`: `e_mul_avx512.s` or `e_mul_avx.s`.
@@ -144,6 +199,64 @@ pub fn e_mul_k(a: E, k: K) -> E {
             inout("xmm0") pair(a.c0, a.c1) => c01,
             inout("xmm1") single(a.c2) => c2,
             inout("xmm2") single(k.0) => _,
+            in("xmm4") spill(),
+            out("xmm3") _, out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _,
+            options(att_syntax, pure, nomem, nostack, preserves_flags),
+        );
+    }
+    E::new(low(c01), high(c01), low(c2))
+}
+
+/// `a * b` in `E` before the reductions of `K`: `e_mul_unreduced_avx.s`.
+#[inline(always)]
+pub fn e_mul_unreduced(a: E, b: E) -> Unreduced {
+    let (d0, d1, d2): (__m128i, __m128i, __m128i);
+    // SAFETY: the fragment writes only the registers listed, and no memory, stack or flag.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/e_mul_unreduced_avx.s"),
+            inout("xmm0") pair(a.c0, a.c1) => d0,
+            inout("xmm1") pair(a.c2, a.c2) => d1,
+            in("xmm2") pair(b.c0, b.c1),
+            in("xmm3") pair(b.c2, b.c2),
+            out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _, out("xmm9") d2,
+            out("xmm10") _, out("xmm11") _, out("xmm12") _, out("xmm13") _, out("xmm14") _,
+            options(att_syntax, pure, nomem, nostack, preserves_flags),
+        );
+    }
+    [words(d0), words(d1), words(d2)]
+}
+
+/// `a * k` in `E` before the reductions of `K`: `e_mul_k_unreduced_avx.s`.
+#[inline(always)]
+pub fn e_mul_k_unreduced(a: E, k: K) -> Unreduced {
+    let (d0, d1, d2): (__m128i, __m128i, __m128i);
+    // SAFETY: the fragment writes only the registers listed, and no memory, stack or flag.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/e_mul_k_unreduced_avx.s"),
+            in("xmm0") pair(a.c0, a.c1),
+            in("xmm1") single(a.c2),
+            in("xmm2") single(k.0),
+            out("xmm5") d0, out("xmm6") d1, out("xmm7") d2,
+            options(att_syntax, pure, nomem, nostack, preserves_flags),
+        );
+    }
+    [words(d0), words(d1), words(d2)]
+}
+
+/// Each coefficient of `u` reduced: `e_reduce_avx.s`.
+#[inline(always)]
+pub fn e_reduce(u: Unreduced) -> E {
+    let [d0, d1, d2] = u;
+    let (c01, c2): (__m128i, __m128i);
+    // SAFETY: the fragment writes only the registers listed, and no memory, stack or flag.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/e_reduce_avx.s"),
+            inout("xmm0") pair(d0[0], d0[1]) => c01,
+            inout("xmm1") pair(d1[0], d1[1]) => c2,
+            in("xmm2") pair(d2[0], d2[1]),
             in("xmm4") spill(),
             out("xmm3") _, out("xmm5") _, out("xmm6") _, out("xmm7") _, out("xmm8") _,
             options(att_syntax, pure, nomem, nostack, preserves_flags),

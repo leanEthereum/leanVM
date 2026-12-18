@@ -9,7 +9,7 @@ public import Kraken.X64.WP.Basic
 
 Each statement is a fragment contract: from its inputs, the fragment ends holding the product.
 
-Nothing changes outside the registers it lists.
+Nothing changes outside the registers it lists, and the flags in a contract that writes general registers.
 
 `Program.wp` quantifies over every place the fragment sits in the host program.
 
@@ -44,13 +44,6 @@ def mul8 {α : Type} [Mul α] (x y : Fin 8 → α) (i : Fin 8) : α := x i * y i
 
 /-- The spill table in each 128-bit block. -/
 def spill8 : BitVec 512 := spill ++ spill ++ spill ++ spill
-
-/-- Coefficient `k` of `x * y` with `y^3 = y + 1` folded but before the reductions of `K`. -/
-def unreducedE (k : Fin 3) (x y : E) : BitVec 128 :=
-  match k with
-  | 0 => clmulK x.c0 y.c0 ^^^ clmulK x.c1 y.c2 ^^^ clmulK x.c2 y.c1
-  | 1 => clmulK x.c0 y.c1 ^^^ clmulK x.c1 y.c0 ^^^ clmulK x.c1 y.c2 ^^^ clmulK x.c2 y.c1 ^^^ clmulK x.c2 y.c2
-  | 2 => clmulK x.c0 y.c2 ^^^ clmulK x.c1 y.c1 ^^^ clmulK x.c2 y.c0 ^^^ clmulK x.c2 y.c2
 
 /-- `f` lane by lane on eight elements and eight. -/
 def zip8 {α β γ : Type} (f : α → β → γ) (x : Fin 8 → α) (y : Fin 8 → β) (i : Fin 8) : γ := f (x i) (y i)
@@ -163,6 +156,48 @@ def Mixed8Reduce (code : Program) (writes : List RegMm) : Prop :=
       zmm s' .mm0 = plane (reduce8 e0 o0) ∧ zmm s' .mm1 = plane (reduce8 e1 o1) ∧ zmm s' .mm2 = plane (reduce8 e2 o2) ∧
         Keeps writes s s'
 
+/-- `s'` equals `s` but for the general registers in `gprs`, the flags and the vector registers in `writes`. -/
+def KeepsGprs (gprs : List Reg64) (writes : List RegMm) (s s' : MachineData) : Prop :=
+  (∀ r ∉ gprs, s'.regs.get64 r = s.regs.get64 r) ∧ s'.df = s.df ∧ s'.dmem = s.dmem ∧
+    ∀ r ∉ writes, s'.zmms.get512 r = s.zmms.get512 r
+
+/-- The `K` inverse: `xmm0 = [a, _]`, `rdi` the tables. -/
+def KInv (code : Program) (gprs : List Reg64) (writes : List RegMm) : Prop :=
+  ∀ [Host] (a : K) (s : MachineData),
+    low (xmm s .mm0) = bits a → xmm s .mm4 = spill → Powers s.dmem (s.regs.get64 .rdi) →
+    Runs code s fun s' ↦ low (xmm s' .mm0) = bits a⁻¹ ∧ KeepsGprs gprs writes s s'
+
+/-- The `E` inverse: `xmm0 = [x0, x1]`, `low xmm1 = x2`, `rdi` the tables. -/
+def EInv (code : Program) (gprs : List Reg64) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x : E) (s : MachineData),
+    xmm s .mm0 = pair x.c0 x.c1 → low (xmm s .mm1) = bits x.c2 → xmm s .mm4 = spill →
+      Powers s.dmem (s.regs.get64 .rdi) →
+    Runs code s fun s' ↦
+      xmm s' .mm0 = pair x⁻¹.c0 x⁻¹.c1 ∧ low (xmm s' .mm1) = bits x⁻¹.c2 ∧ KeepsGprs gprs writes s s'
+
+/-- The `E` product before the reductions of `K`: inputs as in `EMul`, but no spill table. -/
+def EMulUnreduced (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : E) (s : MachineData),
+    xmm s .mm0 = pair x.c0 x.c1 → xmm s .mm1 = pair x.c2 x.c2 →
+    xmm s .mm2 = pair y.c0 y.c1 → xmm s .mm3 = pair y.c2 y.c2 →
+    Runs code s fun s' ↦
+      xmm s' .mm0 = unreducedE 0 x y ∧ xmm s' .mm1 = unreducedE 1 x y ∧ xmm s' .mm9 = unreducedE 2 x y ∧
+        Keeps writes s s'
+
+/-- `x : E` times `k : K` before the reductions of `K`: `xmm0 = [x0, x1]`, `low xmm1 = x2`, `low xmm2 = k`. -/
+def EMulKUnreduced (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x : E) (k : K) (s : MachineData),
+    xmm s .mm0 = pair x.c0 x.c1 → low (xmm s .mm1) = bits x.c2 → low (xmm s .mm2) = bits k →
+    Runs code s fun s' ↦
+      xmm s' .mm5 = clmulK x.c0 k ∧ xmm s' .mm6 = clmulK x.c1 k ∧ xmm s' .mm7 = clmulK x.c2 k ∧ Keeps writes s s'
+
+/-- The reductions of `K` of three 128-bit values in `xmm0` to `xmm2`: `xmm0 = [c0, c1]`, `low xmm1 = c2`. -/
+def EReduce (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (v0 v1 v2 : BitVec 128) (s : MachineData),
+    xmm s .mm0 = v0 → xmm s .mm1 = v1 → xmm s .mm2 = v2 → xmm s .mm4 = spill →
+    Runs code s fun s' ↦
+      xmm s' .mm0 = pair (reduceK v0) (reduceK v1) ∧ low (xmm s' .mm1) = bits (reduceK v2) ∧ Keeps writes s s'
+
 /-- The registers the `E` products write. -/
 abbrev eMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12,
   .mm13, .mm14]
@@ -172,6 +207,29 @@ abbrev eNarrowWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, 
 
 /-- The registers the `K` product writes. -/
 abbrev kMulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5]
+
+/-- The registers the unreduced `E` product writes. -/
+abbrev eMulUnreducedWrites : List RegMm := [.mm0, .mm1, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13,
+  .mm14]
+
+/-- The registers the unreduced product by `K` writes. -/
+abbrev eMulKUnreducedWrites : List RegMm := [.mm5, .mm6, .mm7]
+
+/-- The registers the reductions write. -/
+abbrev eReduceWrites : List RegMm := [.mm0, .mm1, .mm3, .mm5, .mm6, .mm7, .mm8]
+
+/-- The general registers the `E` inverse writes. -/
+abbrev eInvGprs : List Reg64 := [.rax, .rcx, .rdx, .rsi, .r8, .r9]
+
+/-- The vector registers the `E` inverse writes. -/
+abbrev eInvWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13,
+  .mm14, .mm15]
+
+/-- The general registers the `K` inverse writes. -/
+abbrev kInvGprs : List Reg64 := [.rax, .rcx, .rdx, .rsi]
+
+/-- The vector registers the `K` inverse writes. -/
+abbrev kInvWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7]
 
 /-- The registers the eight-lane `E` product writes. -/
 abbrev e8MulWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16,
@@ -201,6 +259,12 @@ structure Theorems : Prop where
   eSquareAvx : ESquare Code.X64.eSquareAvx eNarrowWrites
   eMulKAvx : EMulK Code.X64.eMulKAvx eNarrowWrites
   kMulAvx : KMul Code.X64.kMulAvx kMulWrites
+  eMulUnreducedAvx : EMulUnreduced Code.X64.eMulUnreducedAvx eMulUnreducedWrites
+  eMulKUnreducedAvx : EMulKUnreduced Code.X64.eMulKUnreducedAvx eMulKUnreducedWrites
+  eReduceAvx : EReduce Code.X64.eReduceAvx eReduceWrites
+  kInvAvx : KInv Code.X64.kInvAvx kInvGprs kInvWrites
+  eInvAvx512 : EInv Code.X64.eInvAvx512 eInvGprs eInvWrites
+  eInvAvx : EInv Code.X64.eInvAvx eInvGprs eInvWrites
   e8MulAvx512 : E8Mul Code.X64.e8MulAvx512 e8MulWrites
   k8MulAvx512 : K8Mul Code.X64.k8MulAvx512 k8MulWrites
   e8MulSumAvx512 : E8MulSum Code.X64.e8MulSumAvx512 e8MulSumWrites

@@ -1,19 +1,18 @@
 //! The fields of leanVM: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)` and `E = K[y]/(y^3 + y + 1)`.
 //!
-//! On x86-64 with AVX and PCLMULQDQ, each product is an assembly fragment of `asm/x86_64`.
+//! On x86-64 with AVX and PCLMULQDQ, each product, reduction and inverse is an assembly fragment of `asm/x86_64`.
 //!
 //! With AVX-512F, AVX-512BW and VPCLMULQDQ, so are eight products at once (`x8`).
 //!
-//! `formal/Proofs/field_asm` proves each fragment computes the product of `formal/Spec/Field.lean`.
+//! `formal/Proofs/field_asm` proves each fragment computes what `formal/Spec/Field.lean` defines.
 //!
-//! On AArch64 with AES, each product is an assembly fragment of `asm/aarch64`.
+//! On AArch64 with AES, each product, reduction and inverse is an assembly fragment of `asm/aarch64`.
 //!
-//! Elsewhere, the same products run on plain integers.
+//! Elsewhere, the same operations run on plain integers.
 
 #![no_std]
 
-use core::iter::{Product, Sum};
-use core::ops::{Add, AddAssign, Mul, MulAssign};
+use core::ops::{Add, Mul};
 
 #[cfg_attr(
     all(
@@ -66,90 +65,42 @@ impl K {
     /// The multiplicative identity.
     pub const ONE: Self = Self(1);
 
-    /// Its transport image: one 64-bit little-endian word.
-    pub fn to_bytes(self) -> [u8; 8] {
-        self.0.to_le_bytes()
-    }
-
     /// `self * self`.
     #[inline]
     pub fn square(self) -> Self {
         arch::k_square(self)
     }
 
-    /// `self^(2^64 - 2)` by Itoh-Tsujii, each `t_k = self^(2^k - 1)`; zero maps to zero.
+    /// `self^(2^64 - 2)`, zero to zero: the addition chain of `formal/Spec/Field.lean`'s `K.inv`.
     ///
-    /// The chain 1, 2, 3, 6, 12, 24, 48, 60, 63 spends 63 squarings and 8 products.
-    ///
-    /// The runs of 6, 12 and 24 squarings are one nibble-table map each.
+    /// Its table loads depend on `self`, so it is not constant time: public values only.
+    #[inline]
     pub fn inv(self) -> Self {
-        let sq = |mut v: Self, n: u32| {
-            for _ in 0..n {
-                v = v.square();
-            }
-            v
-        };
-        let [sq6, sq12, sq24] = &SQUARINGS;
-        let t1 = self;
-        let t2 = sq(t1, 1) * t1;
-        let t3 = sq(t2, 1) * t1;
-        let t6 = sq(t3, 3) * t3;
-        let t12 = linear(t6, sq6) * t6;
-        let t24 = linear(t12, sq12) * t12;
-        let t48 = linear(t24, sq24) * t24;
-        let t60 = linear(t48, sq12) * t12;
-        let t63 = sq(t60, 3) * t3;
-        sq(t63, 1)
+        arch::k_inv(self)
     }
 }
 
-/// `v^(2^k)` for `k` = 6, 12, 24, a GF(2)-linear map: entry `[p][n]` is the image of nibble value `n` at nibble `p`.
-static SQUARINGS: [[[u64; 16]; 16]; 3] = [squarings(6), squarings(12), squarings(24)];
+/// The squaring runs the inverse takes from `POWERS`.
+const RUNS: [u32; 3] = [7, 15, 31];
+
+/// Table `j` is `v -> v^(2^RUNS[j])`, a GF(2)-linear map: word `16 p + n` is the image of `n << 4p`.
+static POWERS: [[u64; 256]; 3] = [powers(RUNS[0]), powers(RUNS[1]), powers(RUNS[2])];
 
 /// The table of `v -> v^(2^k)`.
-const fn squarings(k: u32) -> [[u64; 16]; 16] {
-    let mut basis = [0u64; 64];
+const fn powers(k: u32) -> [u64; 256] {
+    let mut table = [0; 256];
     let mut i = 0;
-    while i < 64 {
-        let mut v = 1u64 << i;
+    while i < 256 {
+        let mut v = K(((i % 16) as u64) << (4 * (i / 16)));
         let mut s = 0;
         while s < k {
-            v = reduce(clmul(v, v));
+            v = portable::k_square(v);
             s += 1;
         }
-        basis[i] = v;
+        table[i] = v.0;
         i += 1;
     }
-    let mut table = [[0u64; 16]; 16];
-    let mut p = 0;
-    while p < 16 {
-        let mut n = 1;
-        while n < 16 {
-            let mut b = 0;
-            while b < 4 {
-                if (n >> b) & 1 != 0 {
-                    table[p][n] ^= basis[4 * p + b];
-                }
-                b += 1;
-            }
-            n += 1;
-        }
-        p += 1;
-    }
     table
-}
-
-/// The linear map `table` holds, applied to `v`: one lookup per nibble.
-///
-/// The hidden length keeps bounds checks that stop the lookups becoming AVX-512 gathers, which lose to scalar loads.
-#[inline]
-fn linear(v: K, table: &[[u64; 16]; 16]) -> K {
-    let flat: &[u64] = core::hint::black_box(table.as_flattened());
-    let mut acc = [0u64; 2];
-    for p in 0..16 {
-        acc[p & 1] ^= flat[16 * p + ((v.0 >> (4 * p)) & 15) as usize];
-    }
-    K(acc[0] ^ acc[1])
 }
 
 impl Add for K {
@@ -171,6 +122,9 @@ impl Mul for K {
     }
 }
 
+/// An `E` value before the reductions of `K`: coefficient `k` is a 128-bit carry-less sum, its `[low, high]` words.
+pub type Unreduced = [[u64; 2]; 3];
+
 /// `K[y]/(y^3 + y + 1)`: `c0 + c1 y + c2 y^2`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct E {
@@ -191,21 +145,9 @@ impl E {
     /// The multiplicative identity.
     pub const ONE: Self = Self::new(1, 0, 0);
 
-    /// The generator `g = x` of `K^*`, of order `2^64 - 1` (§sec:vm).
-    pub const GEN: Self = Self::new(2, 0, 0);
-
     /// `c0 + c1 y + c2 y^2`.
     pub const fn new(c0: u64, c1: u64, c2: u64) -> Self {
         Self { c0, c1, c2 }
-    }
-
-    /// Its transport image: its three words, `c0` first.
-    pub fn to_bytes(self) -> [u8; 24] {
-        let mut bytes = [0; 24];
-        for (chunk, limb) in bytes.as_chunks_mut::<8>().0.iter_mut().zip([self.c0, self.c1, self.c2]) {
-            *chunk = limb.to_le_bytes();
-        }
-        bytes
     }
 
     /// `self * self`.
@@ -214,32 +156,30 @@ impl E {
         arch::e_square(self)
     }
 
-    /// `self^(2^64)`: `K` is fixed, and `y` maps to `y^2`.
-    const fn frobenius(self) -> Self {
-        Self::new(self.c0, self.c2, self.c1 ^ self.c2)
+    /// `self * rhs` folded by `y^3 = y + 1`, before the reductions of `K`.
+    #[inline]
+    pub fn mul_unreduced(self, rhs: Self) -> Unreduced {
+        arch::e_mul_unreduced(self, rhs)
     }
 
-    /// `self^exponent`, by square and multiply.
-    pub fn pow(self, exponent: u64) -> Self {
-        let (mut base, mut out, mut n) = (self, Self::ONE, exponent);
-        while n != 0 {
-            if n & 1 == 1 {
-                out *= base;
-            }
-            base = base.square();
-            n >>= 1;
-        }
-        out
+    /// `self * k` before the reductions of `K`.
+    #[inline]
+    pub fn mul_k_unreduced(self, k: K) -> Unreduced {
+        arch::e_mul_k_unreduced(self, k)
     }
 
-    /// `self^(2^192 - 2)` through the norm to `K`; zero maps to zero.
+    /// `u` reduced by `x^64 = x^4 + x^3 + x + 1` in each coefficient.
+    #[inline]
+    pub fn reduce(u: Unreduced) -> Self {
+        arch::e_reduce(u)
+    }
+
+    /// `self^(2^192 - 2)`, zero to zero: `formal/Spec/Field.lean`'s `E.inv`, through the norm to `K`.
     ///
-    /// With `m` the product of the two other conjugates, `self * m` lies in `K`.
+    /// Its table loads depend on `self`, so it is not constant time: public values only.
+    #[inline]
     pub fn inv(self) -> Self {
-        let conjugate = self.frobenius();
-        let m = conjugate * conjugate.frobenius();
-        let norm = self * m;
-        m * K(norm.c0).inv()
+        arch::e_inv(self)
     }
 }
 
@@ -259,13 +199,6 @@ impl Add for E {
     }
 }
 
-impl AddAssign for E {
-    #[inline]
-    fn add_assign(&mut self, rhs: Self) {
-        *self = *self + rhs;
-    }
-}
-
 impl Mul for E {
     type Output = Self;
 
@@ -281,31 +214,6 @@ impl Mul<K> for E {
     #[inline]
     fn mul(self, rhs: K) -> Self {
         arch::e_mul_k(self, rhs)
-    }
-}
-
-impl MulAssign for E {
-    #[inline]
-    fn mul_assign(&mut self, rhs: Self) {
-        *self = *self * rhs;
-    }
-}
-
-impl Sum for E {
-    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(Self::ZERO, Add::add)
-    }
-}
-
-impl<'a> Sum<&'a E> for E {
-    fn sum<I: Iterator<Item = &'a E>>(iter: I) -> Self {
-        iter.copied().sum()
-    }
-}
-
-impl<'a> Product<&'a E> for E {
-    fn product<I: Iterator<Item = &'a E>>(iter: I) -> Self {
-        iter.fold(Self::ONE, |acc, &x| acc * x)
     }
 }
 

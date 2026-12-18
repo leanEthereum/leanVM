@@ -28,6 +28,33 @@ def eMulKAvx : Program := field_x64 "e_mul_k_avx"
 /-- The `K` product. -/
 def kMulAvx : Program := field_x64 "k_mul_avx"
 
+/-- The `K` inverse. -/
+def kInvAvx : Program := field_x64 "k_inv_avx"
+
+/-- The `E` product before the reductions of `K`. -/
+def eMulUnreducedAvx : Program := field_x64 "e_mul_unreduced_avx"
+
+/-- The product of an `E` element by a `K` element before the reductions of `K`. -/
+def eMulKUnreducedAvx : Program := field_x64 "e_mul_k_unreduced_avx"
+
+/-- The reductions of `K` of an unreduced `E` element. -/
+def eReduceAvx : Program := field_x64 "e_reduce_avx"
+
+/-- The `E` inverse's operands of `s * frob(s)`, for `s = frob(x)`. -/
+def eInvFrobAvx : Program := field_x64 "e_inv_frob_avx"
+
+/-- The `E` inverse's operands of the norm. -/
+def eInvNormAvx : Program := field_x64 "e_inv_norm_avx"
+
+/-- The `E` inverse's operands of the last product. -/
+def eInvMulAvx : Program := field_x64 "e_inv_mul_avx"
+
+/-- The `E` inverse, with AVX-512VL: the fragments in turn. -/
+def eInvAvx512 : Program := eInvFrobAvx ++ eMulAvx512 ++ eInvNormAvx ++ eMulAvx512 ++ kInvAvx ++ eInvMulAvx ++ eMulKAvx
+
+/-- The `E` inverse: the fragments in turn. -/
+def eInvAvx : Program := eInvFrobAvx ++ eMulAvx ++ eInvNormAvx ++ eMulAvx ++ kInvAvx ++ eInvMulAvx ++ eMulKAvx
+
 /-- Eight `E` products, with AVX-512. -/
 def e8MulAvx512 : Program := field_x64 "e8_mul_avx512"
 

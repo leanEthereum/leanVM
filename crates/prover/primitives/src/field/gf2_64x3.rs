@@ -9,8 +9,7 @@
 //!     reduce      x^64 = x^4 + x^3 + x + 1     ->  3 coefficients of y^0..y^2,  64 bits each
 //! ```
 //!
-//! x86 spends 6 products on Karatsuba.
-//! aarch64 spends 9 on the schoolbook, since there a product costs no more than an XOR.
+//! A single product is crate `field`'s, by a proved assembly fragment; this file holds the batched kernels.
 //!
 //! Both folds are GF(2)-linear, so they commute with XOR.
 //! A sum of products therefore accumulates after the y-fold and reduces once.
@@ -25,16 +24,6 @@ use rand::{
 };
 
 use super::gf2_64::F64;
-#[cfg(not(any(
-    all(target_arch = "aarch64", target_feature = "aes"),
-    all(target_arch = "x86_64", target_feature = "pclmulqdq")
-)))]
-use super::gf2_64::mul_wide;
-#[cfg(not(any(
-    all(target_arch = "aarch64", target_feature = "aes"),
-    all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3")
-)))]
-use super::gf2_64::reduce;
 use ::field::{E as FieldE, K as FieldK};
 
 /// An element `c0 + c1*y + c2*y^2`; bit `i` of each coefficient is its coefficient of `x^i`.
@@ -92,21 +81,8 @@ impl F192 {
     /// Product without the base-field reduction, for XOR accumulation.
     #[inline]
     pub fn mul_unreduced(self, rhs: Self) -> F192Unreduced {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::mul_unreduced(self, rhs)
-        }
-        #[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq"))]
-        {
-            // SAFETY: pclmulqdq is enabled at compile time.
-            unsafe { x86_64::mul_unreduced(self, rhs) }
-        }
-        #[cfg(not(any(
-            all(target_arch = "aarch64", target_feature = "aes"),
-            all(target_arch = "x86_64", target_feature = "pclmulqdq")
-        )))]
-        {
-            software::mul_unreduced(self, rhs)
+        F192Unreduced {
+            coeffs: self.to_e().mul_unreduced(rhs.to_e()),
         }
     }
 
@@ -121,21 +97,8 @@ impl F192 {
     /// Mixed product by a base-field scalar without the reduction, for XOR accumulation.
     #[inline]
     pub fn mul_base_unreduced(self, k: F64) -> F192Unreduced {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::mul_base_unreduced(self, k)
-        }
-        #[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq"))]
-        {
-            // SAFETY: pclmulqdq is enabled at compile time.
-            unsafe { x86_64::mul_base_unreduced(self, k) }
-        }
-        #[cfg(not(any(
-            all(target_arch = "aarch64", target_feature = "aes"),
-            all(target_arch = "x86_64", target_feature = "pclmulqdq")
-        )))]
-        {
-            F192Unreduced::from_wide(self.to_limbs().map(|c| mul_wide(c, k.0)))
+        F192Unreduced {
+            coeffs: self.to_e().mul_k_unreduced(FieldK(k.0)),
         }
     }
 
@@ -396,36 +359,10 @@ impl F192Unreduced {
         Self { coeffs }
     }
 
-    /// Build from three 128-bit coefficients.
-    #[inline]
-    fn from_wide(coeffs: [u128; 3]) -> Self {
-        Self {
-            coeffs: coeffs.map(|c| [c as u64, (c >> 64) as u64]),
-        }
-    }
-
     /// Reduce each coefficient modulo the base polynomial.
     #[inline]
     pub fn reduce(self) -> F192 {
-        #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-        {
-            aarch64::reduce(self)
-        }
-        #[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3"))]
-        {
-            // SAFETY: ssse3 is enabled at compile time.
-            unsafe { x86_64::reduce(self) }
-        }
-        #[cfg(not(any(
-            all(target_arch = "aarch64", target_feature = "aes"),
-            all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "ssse3")
-        )))]
-        {
-            let [c0, c1, c2] = self
-                .coeffs
-                .map(|[lo, hi]| reduce(u128::from(hi) << 64 | u128::from(lo)));
-            F192 { c0, c1, c2 }
-        }
+        F192::from_e(FieldE::reduce(self.coeffs))
     }
 }
 
@@ -457,199 +394,23 @@ impl BitXorAssign for F192Unreduced {
     }
 }
 
-/// aarch64 kernels.
-///
-/// On Apple cores a carry-less multiply issues as fast as an XOR.
-/// So these kernels trade shuffles for products, and reduce with two more products.
-///
-/// Moving a word between the integer and SIMD register files is slower than a product.
-/// So every operand stays in SIMD registers from load to store.
-///
-/// An element sits in two registers:
-///
-/// ```text
-///     register     lo qword     hi qword
-///     c01          c0           c1
-///     c22          c2           c2
-/// ```
-///
-/// A product then reads any coefficient pair with the low-lane or high-lane multiply.
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-pub mod aarch64 {
-    use super::{F192, F192Unreduced};
-    use crate::field::gf2_64::{F64, R64};
-    use crate::field::neon::xor3_u64;
-    use core::arch::aarch64::*;
-    use core::mem::transmute;
-
-    /// Carry-less product of the low qwords.
-    #[inline(always)]
-    fn lo(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
-        // SAFETY: the module's cfg enables aes, and both sides of the reinterpret are 128 bits.
-        unsafe { transmute::<u128, uint64x2_t>(vmull_p64(vgetq_lane_u64::<0>(a), vgetq_lane_u64::<0>(b))) }
-    }
-
-    /// Carry-less product of the high qwords.
-    #[inline(always)]
-    fn hi(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
-        // SAFETY: the module's cfg enables aes, and both sides of the reinterpret are 128 bits.
-        unsafe { transmute::<u128, uint64x2_t>(vmull_high_p64(vreinterpretq_p64_u64(a), vreinterpretq_p64_u64(b))) }
-    }
-
-    /// Two-way XOR.
-    #[inline(always)]
-    fn xor(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
-        // SAFETY: NEON is part of the aarch64 baseline.
-        unsafe { veorq_u64(a, b) }
-    }
-
-    /// Three-way XOR.
-    #[inline(always)]
-    fn xor3(a: uint64x2_t, b: uint64x2_t, c: uint64x2_t) -> uint64x2_t {
-        // SAFETY: the helper issues `EOR3` only where the cfg enables it.
-        unsafe { xor3_u64(a, b, c) }
-    }
-
-    /// An element as its two registers.
-    #[inline(always)]
-    fn split(e: F192) -> (uint64x2_t, uint64x2_t) {
-        // SAFETY: NEON is part of the aarch64 baseline.
-        unsafe { (vcombine_u64(vcreate_u64(e.c0), vcreate_u64(e.c1)), vdupq_n_u64(e.c2)) }
-    }
-
-    /// The element whose coefficients are the low qwords of `c0`, `c1`, `c2`.
-    #[inline(always)]
-    fn join(c0: uint64x2_t, c1: uint64x2_t, c2: uint64x2_t) -> F192 {
-        // SAFETY: NEON is part of the aarch64 baseline.
-        unsafe {
-            // One zip puts c0 and c1 side by side, so a store of the element is two stores.
-            let c01 = vzip1q_u64(c0, c1);
-            F192::new(
-                vgetq_lane_u64::<0>(c01),
-                vgetq_lane_u64::<1>(c01),
-                vgetq_lane_u64::<0>(c2),
-            )
-        }
-    }
-
-    /// Reduce one 128-bit coefficient into its low qword.
-    ///
-    /// Write the coefficient as `lo + hi * x^64`, with `x^64 = 0x1B`:
-    ///
-    /// ```text
-    ///     hi * 0x1B     = [a, s]      s has at most 4 bits
-    ///     s  * 0x1B     = [b, 0]      at most 8 bits, so the fold ends here
-    ///     result        = lo ^ a ^ b
-    /// ```
-    ///
-    /// Two high-lane products and one three-way XOR.
-    #[inline(always)]
-    fn reduce_lane(d: uint64x2_t, r: uint64x2_t) -> uint64x2_t {
-        let t = hi(d, r);
-        xor3(d, t, hi(t, r))
-    }
-
-    /// Reduce the three coefficients of an unreduced element.
-    #[inline(always)]
-    fn reduce3([d0, d1, d2]: [uint64x2_t; 3]) -> F192 {
-        // SAFETY: NEON is part of the aarch64 baseline.
-        let r = unsafe { vdupq_n_u64(R64) };
-        join(reduce_lane(d0, r), reduce_lane(d1, r), reduce_lane(d2, r))
-    }
-
-    /// The y-folded schoolbook product: nine base products, each read straight from the operand registers.
-    ///
-    /// Karatsuba saves three products but needs shuffles to build its operand sums.
-    /// Here a product costs an XOR, so the nine products are cheaper.
-    ///
-    /// The one shuffle swaps the halves of the first operand.
-    /// A loop with a shared first factor hoists it.
-    ///
-    /// ```text
-    ///     y^0:  a0 b0 + a1 b2 + a2 b1                         (y^3 = y + 1)
-    ///     y^1:  a0 b1 + a1 b0 + a1 b2 + a2 b1 + a2 b2         (y^4 = y^2 + y)
-    ///     y^2:  a0 b2 + a1 b1 + a2 b0 + a2 b2
-    /// ```
-    #[inline(always)]
-    fn schoolbook(a: F192, b: F192) -> [uint64x2_t; 3] {
-        let ((a01, a22), (b01, b22)) = (split(a), split(b));
-        // SAFETY: NEON is part of the aarch64 baseline.
-        let a10 = unsafe { vextq_u64::<1>(a01, a01) };
-        // a_i b_j for every pair, named by (i, j).
-        let (m00, m11) = (lo(a01, b01), hi(a01, b01));
-        let (m10, m01) = (lo(a10, b01), hi(a10, b01));
-        let (m02, m12) = (lo(a01, b22), hi(a01, b22));
-        let (m20, m21) = (lo(a22, b01), hi(a22, b01));
-        let m22 = lo(a22, b22);
-        // Both y^3 terms land on y^0 and y^1.
-        let y3 = xor(m12, m21);
-        [
-            xor(m00, y3),
-            xor3(m01, m10, xor(y3, m22)),
-            xor3(m02, m11, xor(m20, m22)),
-        ]
-    }
-
-    /// Three 128-bit coefficients as an unreduced element.
-    #[inline(always)]
-    fn unreduced(d: [uint64x2_t; 3]) -> F192Unreduced {
-        // SAFETY: a 128-bit register and a `[u64; 2]` hold the same bits.
-        F192Unreduced {
-            coeffs: d.map(|d| unsafe { transmute::<uint64x2_t, [u64; 2]>(d) }),
-        }
-    }
-
-    /// The product without the base-field reduction.
-    #[inline(always)]
-    pub fn mul_unreduced(a: F192, b: F192) -> F192Unreduced {
-        unreduced(schoolbook(a, b))
-    }
-
-    /// The mixed product by a base-field scalar, without the reduction: three base products.
-    #[inline(always)]
-    fn mul_base_lanes(a: F192, k: F64) -> [uint64x2_t; 3] {
-        let (a01, a22) = split(a);
-        // SAFETY: NEON is part of the aarch64 baseline.
-        let kk = unsafe { vdupq_n_u64(k.0) };
-        [lo(a01, kk), hi(a01, kk), lo(a22, kk)]
-    }
-
-    /// The mixed product by a base-field scalar, without the reduction.
-    #[inline(always)]
-    pub fn mul_base_unreduced(a: F192, k: F64) -> F192Unreduced {
-        unreduced(mul_base_lanes(a, k))
-    }
-
-    /// Reduce an unreduced element.
-    #[inline(always)]
-    pub fn reduce(u: F192Unreduced) -> F192 {
-        // SAFETY: a `[u64; 2]` and a 128-bit register hold the same bits.
-        reduce3(u.coeffs.map(|c| unsafe { transmute::<[u64; 2], uint64x2_t>(c) }))
-    }
-}
-
 /// x86-64 kernels.
 ///
 /// The carry-less multiplier is the scarce execution unit, so every kernel spends it only on products.
 /// Reductions run as shifts and XORs.
-/// A single product packs two operand coefficients per register and picks one with the CLMUL immediate:
-///
-/// ```text
-///     register     lo qword     hi qword       imm 0x00    imm 0x11
-///     r01          c0           c1             p0          p1
-///     s            c0 ^ c2      c1 ^ c2        p02         p12
-///     t            c2           c0 ^ c1        p2          p01
-/// ```
-///
-/// The batched kernels instead place one product per 128-bit lane and reduce every lane at once.
-#[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq"))]
+/// The batched kernels place one product per 128-bit lane and reduce every lane at once.
+#[cfg(all(target_arch = "x86_64", target_feature = "pclmulqdq", target_feature = "avx2"))]
 pub mod x86_64 {
+    #[cfg(target_feature = "vpclmulqdq")]
     use super::{F192, F192Unreduced};
+    #[cfg(target_feature = "vpclmulqdq")]
     use crate::Plain;
+    #[cfg(target_feature = "vpclmulqdq")]
     use crate::field::gf2_64::F64;
     use core::arch::x86_64::*;
 
     /// The bits of a vector as plain words of the same size.
+    #[cfg(target_feature = "vpclmulqdq")]
     #[inline(always)]
     fn bits<V: Plain, W: Plain>(v: V) -> W {
         const { assert!(size_of::<V>() == size_of::<W>()) };
@@ -658,29 +419,10 @@ pub mod x86_64 {
     }
 
     /// Two 64-bit words as one register, `lo` in the low qword.
+    #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
     #[inline(always)]
     pub(crate) fn pair(lo: u64, hi: u64) -> __m128i {
         bits::<[u64; 2], __m128i>([lo, hi])
-    }
-
-    /// The y-folded Karatsuba product of one pair.
-    #[inline]
-    #[target_feature(enable = "pclmulqdq")]
-    fn karatsuba(a: F192, b: F192) -> [__m128i; 3] {
-        // Operand registers, as in the module table.
-        let (a01, b01) = (pair(a.c0, a.c1), pair(b.c0, b.c1));
-        let (at, bt) = (pair(a.c2, a.c0 ^ a.c1), pair(b.c2, b.c0 ^ b.c1));
-        // XOR the broadcast c2 into both qwords of r01.
-        let a_s = _mm_xor_si128(a01, _mm_unpacklo_epi64(at, at));
-        let b_s = _mm_xor_si128(b01, _mm_unpacklo_epi64(bt, bt));
-        // The six base products, two per register pair.
-        let p0 = _mm_clmulepi64_si128::<0x00>(a01, b01);
-        let p1 = _mm_clmulepi64_si128::<0x11>(a01, b01);
-        let p02 = _mm_clmulepi64_si128::<0x00>(a_s, b_s);
-        let p12 = _mm_clmulepi64_si128::<0x11>(a_s, b_s);
-        let p2 = _mm_clmulepi64_si128::<0x00>(at, bt);
-        let p01 = _mm_clmulepi64_si128::<0x11>(at, bt);
-        fold(p0, p1, p2, p01, p02, p12, |x, y| _mm_xor_si128(x, y))
     }
 
     /// Karatsuba recombination and y-fold in one step, for any register width.
@@ -692,47 +434,12 @@ pub mod x86_64 {
     ///     d1 = p0 ^ p01 ^ p12
     ///     d2 = p0 ^ p1 ^ p02
     /// ```
+    #[cfg(target_feature = "vpclmulqdq")]
     #[inline(always)]
     pub(crate) fn fold<V: Copy>(p0: V, p1: V, p2: V, p01: V, p02: V, p12: V, xor: impl Fn(V, V) -> V) -> [V; 3] {
         // Shared by d0 and d1.
         let q = xor(p0, p12);
         [xor(xor(q, p1), p2), xor(q, p01), xor(xor(p0, p1), p02)]
-    }
-
-    /// One unreduced product.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where pclmulqdq is enabled.
-    #[inline]
-    #[target_feature(enable = "pclmulqdq")]
-    pub fn mul_unreduced(a: F192, b: F192) -> F192Unreduced {
-        F192Unreduced {
-            coeffs: karatsuba(a, b).map(bits::<__m128i, [u64; 2]>),
-        }
-    }
-
-    /// One unreduced mixed product: three base products from two operand registers.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where pclmulqdq is enabled.
-    #[inline]
-    #[target_feature(enable = "pclmulqdq")]
-    pub fn mul_base_unreduced(a: F192, k: F64) -> F192Unreduced {
-        // [c0, c1] and [c2, 0] against [k, 0].
-        let a01 = pair(a.c0, a.c1);
-        let a2 = _mm_cvtsi64_si128(a.c2 as i64);
-        let k = _mm_cvtsi64_si128(k.0 as i64);
-        // Immediate 0x01 multiplies the high qword of the first operand by the low qword of the second.
-        let products = [
-            _mm_clmulepi64_si128::<0x00>(a01, k),
-            _mm_clmulepi64_si128::<0x01>(a01, k),
-            _mm_clmulepi64_si128::<0x00>(a2, k),
-        ];
-        F192Unreduced {
-            coeffs: products.map(bits::<__m128i, [u64; 2]>),
-        }
     }
 
     /// `g(spill)` per top nibble `n` of a high word, in each 128-bit lane (see `G_SPILL`'s 512-bit
@@ -749,40 +456,6 @@ pub mod x86_64 {
         }
         t
     };
-
-    /// `lo ^ g(hi) ^ g(spill)` on two qwords, as `reduce_lanes256` does on four.
-    #[cfg(target_feature = "ssse3")]
-    #[inline]
-    #[target_feature(enable = "ssse3")]
-    fn reduce_lanes128(lo: __m128i, hi: __m128i) -> __m128i {
-        // SAFETY: a 16-byte read of a 32-byte static.
-        let table = unsafe { _mm_loadu_si128(G_SPILL_256.as_ptr().cast()) };
-        let g_spill = _mm_shuffle_epi8(table, _mm_srli_epi64::<60>(hi));
-        let z = _mm_xor_si128(hi, _mm_slli_epi64::<1>(hi));
-        _mm_xor_si128(_mm_xor_si128(lo, z), _mm_xor_si128(g_spill, _mm_slli_epi64::<3>(z)))
-    }
-
-    /// The three coefficients of an unreduced element, reduced in two registers: the shifts and the lookup of
-    /// `reduce_lanes256` on two qwords. [`crate::field::gf2_64::reduce`] would move six words to integer
-    /// registers and three back.
-    ///
-    /// # Safety
-    ///
-    /// Requires the `ssse3` target feature.
-    #[cfg(target_feature = "ssse3")]
-    #[inline]
-    #[target_feature(enable = "ssse3")]
-    pub fn reduce(u: F192Unreduced) -> F192 {
-        let [d0, d1, d2] = u.coeffs.map(bits::<[u64; 2], __m128i>);
-        let c01 = reduce_lanes128(_mm_unpacklo_epi64(d0, d1), _mm_unpackhi_epi64(d0, d1));
-        let c2 = reduce_lanes128(d2, _mm_unpackhi_epi64(d2, d2));
-        let [c0, c1] = bits::<__m128i, [u64; 2]>(c01);
-        F192 {
-            c0,
-            c1,
-            c2: _mm_cvtsi128_si64(c2) as u64,
-        }
-    }
 
     /// Lane-wise base reduction: qword `i` of the result is the reduction of `hi[i] * x^64 + lo[i]`.
     ///
@@ -1088,23 +761,6 @@ pub mod x86_64 {
     }
 }
 
-/// Portable fallback, and the reference every accelerated path is tested against.
-pub mod software {
-    use super::{F192, F192Unreduced};
-    use crate::field::gf2_64::software::clmul;
-
-    /// Karatsuba: six base products into the five coefficients of y^0..y^4, then the y-fold (y^3 = y + 1,
-    /// y^4 = y^2 + y).
-    pub fn mul_unreduced(a: F192, b: F192) -> F192Unreduced {
-        let ([a0, a1, a2], [b0, b1, b2]) = (a.to_limbs(), b.to_limbs());
-        let (p0, p1, p2) = (clmul(a0, b0), clmul(a1, b1), clmul(a2, b2));
-        let e1 = clmul(a0 ^ a1, b0 ^ b1) ^ p0 ^ p1;
-        let e2 = clmul(a0 ^ a2, b0 ^ b2) ^ p0 ^ p1 ^ p2;
-        let e3 = clmul(a1 ^ a2, b1 ^ b2) ^ p1 ^ p2;
-        F192Unreduced::from_wide([p0 ^ e3, e1 ^ e3 ^ p2, e2 ^ p2])
-    }
-}
-
 // Tests: every backend against the software reference, independent Python vectors, field axioms,
 // and computational irreducibility proofs for both moduli.
 
@@ -1112,7 +768,22 @@ pub mod software {
 mod tests {
     use super::*;
     use crate::field::gf2_64::R64;
+    use crate::field::gf2_64::software::clmul;
     use rand::{Rng, SeedableRng, rngs::StdRng};
+
+    /// The reference product, independent of crate `field`: Karatsuba's six base products, then the y-fold
+    /// (y^3 = y + 1, y^4 = y^2 + y).
+    fn reference_mul_unreduced(a: F192, b: F192) -> F192Unreduced {
+        let ([a0, a1, a2], [b0, b1, b2]) = (a.to_limbs(), b.to_limbs());
+        let (p0, p1, p2) = (clmul(a0, b0), clmul(a1, b1), clmul(a2, b2));
+        let e1 = clmul(a0 ^ a1, b0 ^ b1) ^ p0 ^ p1;
+        let e2 = clmul(a0 ^ a2, b0 ^ b2) ^ p0 ^ p1 ^ p2;
+        let e3 = clmul(a1 ^ a2, b1 ^ b2) ^ p1 ^ p2;
+        let words = |c: u128| [c as u64, (c >> 64) as u64];
+        F192Unreduced {
+            coeffs: [words(p0 ^ e3), words(e1 ^ e3 ^ p2), words(e2 ^ p2)],
+        }
+    }
 
     /// Vectors generated by an independent Python implementation
     /// (scratchpad/fieldref.py): (a, b, a·b, a·a).
@@ -1167,7 +838,7 @@ mod tests {
             let (a, b) = (F192::from_limbs(a), F192::from_limbs(b));
             assert_eq!(a * b, F192::from_limbs(c));
             assert_eq!(a.square(), F192::from_limbs(s));
-            assert_eq!(software::mul_unreduced(a, b).reduce(), F192::from_limbs(c));
+            assert_eq!(reference_mul_unreduced(a, b).reduce(), F192::from_limbs(c));
         }
         assert_eq!(F192::Y * F192::Y * F192::Y, F192::Y + F192::ONE);
     }
@@ -1175,14 +846,14 @@ mod tests {
     #[test]
     fn products_match_software() {
         for (a, b) in operand_pairs(2) {
-            let want = software::mul_unreduced(a, b).reduce();
+            let want = reference_mul_unreduced(a, b).reduce();
             // Dispatched product, its unreduced form, and squaring.
             assert_eq!(a * b, want);
             assert_eq!(a.mul_unreduced(b).reduce(), want);
-            assert_eq!(a.square(), software::mul_unreduced(a, a).reduce());
+            assert_eq!(a.square(), reference_mul_unreduced(a, a).reduce());
             // A mixed product is a full product by an element with no y part.
             let k = F64(b.c1);
-            let want = software::mul_unreduced(a, F192::from(k)).reduce();
+            let want = reference_mul_unreduced(a, F192::from(k)).reduce();
             assert_eq!(a.mul_base(k), want);
             assert_eq!(a.mul_base_unreduced(k).reduce(), want);
         }
@@ -1195,7 +866,7 @@ mod tests {
         for batch in pairs.as_chunks::<4>().0 {
             let a = batch.map(|(a, _)| a);
             let b = batch.map(|(_, b)| b);
-            let want: [F192; 4] = std::array::from_fn(|i| software::mul_unreduced(a[i], b[i]).reduce());
+            let want: [F192; 4] = std::array::from_fn(|i| reference_mul_unreduced(a[i], b[i]).reduce());
             assert_eq!(mul4(a, b), want);
             assert_eq!(mul_unreduced4(a, b).map(F192Unreduced::reduce), want);
             assert_eq!(mul2([a[0], a[1]], [b[0], b[1]]), [want[0], want[1]]);

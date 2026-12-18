@@ -69,7 +69,7 @@ private theorem get512_setAvxReg_zmm (s : MachineData) (r r' : RegMm) (v : BitVe
   simp [MachineData.setAvxReg, RegZmms.set, RegZmms.get512_set512, h]
 
 /-- A VEX write of an xmm register leaves the other full registers. -/
-private theorem get512_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) (h : r ≠ r') :
+theorem get512_setAvxReg (s : MachineData) (r r' : RegMm) (v : BitVec 128) (h : r ≠ r') :
     (s.setAvxReg (.xmm r) v).zmms.get512 r' = s.zmms.get512 r' := by
   simp [MachineData.setAvxReg, RegZmms.set, RegZmms.get512_set512, h]
 

@@ -62,7 +62,73 @@ theorem of_frame {writes : List VReg} {s : MachineData} {z : VRegs} (h : Frame w
     Keeps writes s { regs := s.regs, vregs := z, status := s.status, dmem := s.dmem } :=
   ⟨rfl, rfl, rfl, h⟩
 
+
+/-- The general registers are unchanged. -/
+theorem regs {writes : List VReg} {s s' : MachineData} (h : Keeps writes s s') : s'.regs = s.regs := h.1
+
+/-- The flags are unchanged. -/
+theorem status {writes : List VReg} {s s' : MachineData} (h : Keeps writes s s') : s'.status = s.status := h.2.1
+
+/-- Memory is unchanged. -/
+theorem dmem {writes : List VReg} {s s' : MachineData} (h : Keeps writes s s') : s'.dmem = s.dmem := h.2.2.1
+
+/-- A vector register outside the list is unchanged. -/
+theorem get {writes : List VReg} {s s' : MachineData} (h : Keeps writes s s') (r : VReg) (hr : r ∉ writes) :
+    s'.vregs.get r = s.vregs.get r := h.2.2.2 r hr
+
 end FieldAsm.Statement.Arm.Keeps
+
+namespace FieldAsm.Statement.Arm.KeepsGprs
+
+open NativeRustcArm
+
+/-- The frame from its parts. -/
+theorem intro {g : List XReg} {w : List VReg} {s s' : MachineData}
+    (hg : ∀ r ∉ g, s'.regs.getXReg r = s.regs.getXReg r) (hsp : s'.regs.SP = s.regs.SP)
+    (hst : s'.status = s.status) (hd : s'.dmem = s.dmem) (hv : ∀ r ∉ w, s'.vregs.get r = s.vregs.get r) :
+    KeepsGprs g w s s' :=
+  ⟨hg, hsp, hst, hd, hv⟩
+
+/-- A general register outside the list is unchanged. -/
+theorem gpr {g : List XReg} {w : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s') (r : XReg)
+    (hr : r ∉ g) : s'.regs.getXReg r = s.regs.getXReg r := h.1 r hr
+
+/-- The stack pointer is unchanged. -/
+theorem sp {g : List XReg} {w : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s') :
+    s'.regs.SP = s.regs.SP := h.2.1
+
+/-- The flags are unchanged. -/
+theorem status {g : List XReg} {w : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s') :
+    s'.status = s.status := h.2.2.1
+
+/-- Memory is unchanged. -/
+theorem dmem {g : List XReg} {w : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s') :
+    s'.dmem = s.dmem := h.2.2.2.1
+
+/-- A vector register outside the list is unchanged. -/
+theorem get {g : List XReg} {w : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s') (r : VReg)
+    (hr : r ∉ w) : s'.vregs.get r = s.vregs.get r := h.2.2.2.2 r hr
+
+/-- Nothing has changed yet. -/
+theorem refl (g : List XReg) (w : List VReg) (s : MachineData) : KeepsGprs g w s s :=
+  intro (fun _ _ => rfl) rfl rfl rfl fun _ _ => rfl
+
+/-- `Keeps`' frame is within `KeepsGprs`'. -/
+theorem of_keeps {w : List VReg} {s s' : MachineData} (g : List XReg) (h : Keeps w s s') : KeepsGprs g w s s' :=
+  intro (fun _ _ => by rw [h.regs]) (by rw [h.regs]) h.status h.dmem h.get
+
+/-- A frame within a larger one. -/
+theorem mono {g g' : List XReg} {w w' : List VReg} {s s' : MachineData} (h : KeepsGprs g w s s')
+    (hg : ∀ r ∈ g, r ∈ g') (hw : ∀ r ∈ w, r ∈ w') : KeepsGprs g' w' s s' :=
+  intro (fun r hr => h.gpr r fun h => hr (hg r h)) h.sp h.status h.dmem fun r hr => h.get r fun h => hr (hw r h)
+
+/-- Two runs in one frame. -/
+theorem trans {g : List XReg} {w : List VReg} {s s' s'' : MachineData} (h : KeepsGprs g w s s')
+    (h' : KeepsGprs g w s' s'') : KeepsGprs g w s s'' :=
+  intro (fun r hr => by rw [h'.gpr r hr, h.gpr r hr]) (by rw [h'.sp, h.sp]) (by rw [h'.status, h.status])
+    (by rw [h'.dmem, h.dmem]) fun r hr => by rw [h'.get r hr, h.get r hr]
+
+end FieldAsm.Statement.Arm.KeepsGprs
 
 namespace FieldAsm.Arm
 
@@ -111,7 +177,7 @@ theorem clmul_modulus (a : BitVec 64) :
     show (0x1B#64) >>> 5 = 0 by decide, clmulWide_zero_left, ← shifts_q2]
   simp [clmulWide]
 
-/-- The reduction of `d = hi x^64 + lo`: `hi * 0x1B = [t, c]`, `c * 0x1B = [u, 0]`, and the low quadword `lo ^ t ^ u`. -/
+/-- The reduction of `d = hi x^64 + lo`: `hi * 0x1B = [t, c]`, `c * 0x1B = [u, 0]`, the low quadword `lo ^ t ^ u`. -/
 theorem fold_eq_reduceBV (d : BitVec 128) :
     low (d ^^^ BitVec.clmul (d.lane 64 1) 0x1B#64 ^^^
       BitVec.clmul ((BitVec.clmul (d.lane 64 1) 0x1B#64).lane 64 1) 0x1B#64) = reduceBV (high d) (low d) := by

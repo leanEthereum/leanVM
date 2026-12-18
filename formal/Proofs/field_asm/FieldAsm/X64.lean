@@ -1,6 +1,9 @@
 module
 
 public import FieldAsm.X64.Narrow
+public import FieldAsm.X64.Unreduced
+public import FieldAsm.X64.Inv
+public import FieldAsm.X64.EInv
 public import FieldAsm.X64.X8
 public import FieldAsm.X64.X8Sums
 
@@ -21,6 +24,12 @@ theorem theorems_hold : FieldAsm.Statement.X64.Theorems where
   eSquareAvx := e_square_avx
   eMulKAvx := e_mul_k_avx
   kMulAvx := k_mul_avx
+  eMulUnreducedAvx := e_mul_unreduced_avx
+  eMulKUnreducedAvx := e_mul_k_unreduced_avx
+  eReduceAvx := e_reduce_avx
+  kInvAvx := k_inv_avx
+  eInvAvx512 := e_inv_avx512
+  eInvAvx := e_inv_avx
   e8MulAvx512 := e8_mul_avx512
   k8MulAvx512 := k8_mul_avx512
   e8MulSumAvx512 := e8_mul_sum_avx512

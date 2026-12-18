@@ -10,7 +10,8 @@
 # width, the spill table bound elsewhere or rebuilt. The next cases change a helper, a contract's binder, a clobber of
 # a sum, the import of the spill table's intrinsic, or put a spill table in the other file. Each failing case names the
 # hit it expects. The `arm` cases break `aarch64.rs`'s binding and the AArch64 contract, the `common` cases the helpers
-# both share. The last case is a routine edit, which passes.
+# both share, the `table` cases the binding of the `K` inverse's tables and general registers, the `join` cases an
+# `asm!` of several fragments against a joined program. The last case is a routine edit, which passes.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -64,6 +65,7 @@ case_ nested_comment 'a block comment, which nests in Rust' "${files[0]}" 's| ou
 case_ spaced_asm '`asm` named other than by' "${files[0]}" '0,/asm!(/s//asm !(/'
 case_ renamed_asm '`asm` named other than by' "${files[0]}" 's/^use core::arch::asm;$/&\nuse core::arch::asm as run;/'
 case_ raw_string 'a raw string' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") pick(spill(), r#"x"#),/'
+case_ gpr_keeps_flags 'writes a general register but not with' "${files[0]}" '0,/options(att_syntax, pure, nomem, nostack, preserves_flags),/s//out("rax") _, &/'
 case_ spill_value '`k_mul` binds as bound to spill() none' "${files[0]}" '0,/in("xmm4") spill(),/s//in("xmm4") single(0),/'
 case_ appended_writes '`kMulWrites` is not one literal' "${files[2]}" 's/\.mm3, \.mm5\]$/.mm3] ++ [.mm5]/'
 case_ decoy_namespace 'not exactly one namespace' "${files[2]}" 's/^end FieldAsm.Statement.X64$/namespace Unused\nend Unused\n&/'
@@ -144,4 +146,23 @@ case_ arm_result '`e_mul` binds as result' "$arm" 's/inout("v1") splat(a.c2) => 
 case_ arm_options '`k_mul`'\''s `asm!` does not end with' "$arm" '0,/options(pure, nomem, nostack, preserves_flags),/s///'
 case_ common_pair 'helper `pair` is not exactly' "$common" 's/bits hi ++ bits lo/bits lo ++ bits hi/'
 case_ common_extra 'a line outside the form the scan reads: `abbrev' "$common" 's/^end FieldAsm.Statement$/abbrev extra : Nat := 0\n&/'
+case_ table_gpr_dropped '`k_inv` binds as written general registers' "${files[0]}" 's/ out("rcx") _,//'
+case_ table_register '`k_inv` binds as bound to POWERS.as_ptr() rsi' "${files[0]}" 's/in("rdi") POWERS.as_ptr(),/in("rsi") POWERS.as_ptr(),/' \
+  "${files[0]}" 's/ out("rsi") _,/ out("rdi") _,/'
+case_ table_nomem '`k_inv`'\''s `asm!` binds `POWERS.as_ptr()` but not with' "${files[0]}" \
+  's/options(att_syntax, pure, readonly, nostack),/options(att_syntax, pure, nomem, nostack, preserves_flags),/'
+case_ table_other_use '`POWERS` named other than by its `use`' "${files[0]}" 's/^pub fn k_inv(a: K) -> K {$/&\n    let _ = POWERS;/'
+case_ table_lean_register '`k_inv` binds as bound to POWERS.as_ptr() rdi' "${files[2]}" 's/Powers s.dmem (s.regs.get64 .rdi)/Powers s.dmem (s.regs.get64 .rsi)/'
+case_ table_lean_memory '`KInv` reads memory or a general register other than' "${files[2]}" 's/xmm s .mm4 = spill → Powers/s.dmem = s.dmem → &/'
+case_ table_frame '`Theorems` gives `KInv` a list of general registers it does not take' "${files[2]}" 's/KInv Code.X64.kInvAvx kInvGprs kInvWrites/KInv Code.X64.kInvAvx kInvWrites/'
+case_ table_decl 'not exactly one `POWERS`' "${files[3]}" 's/^static POWERS:/static mut POWERS:/'
+case_ table_helper 'helper `Powers` is not exactly' "$common" 's/8 \* (256 \* j.val + i)/8 * (255 * j.val + i)/'
+case_ arm_table_gpr_dropped '`k_inv` binds as written general registers' "$arm" 's/ out("x13") _,//'
+case_ join_dropped '`e_inv` inlines `e_inv_frob_avx.s` then `e_mul_avx.s` then `e_mul_avx.s`' "${files[0]}" '/include_str!("..\/asm\/x86_64\/e_inv_norm_avx.s"),/d'
+case_ join_order '`e_inv` inlines `e_inv_frob_avx.s` then `e_mul_avx.s` then `e_inv_norm_avx.s`' "${files[1]}" \
+  's/^def eInvAvx : Program := eInvFrobAvx ++ eMulAvx ++ eInvNormAvx/def eInvAvx : Program := eInvNormAvx ++ eMulAvx ++ eInvFrobAvx/'
+case_ join_unknown 'joins a name that is no `field_x64` program' "${files[1]}" 's/++ eInvMulAvx ++ eMulKAvx$/++ eInvAvx512 ++ eMulKAvx/'
+case_ join_gpr '`e_inv` binds as written general registers' "${files[0]}" 's/ out("r9") _,//'
+case_ join_mixed_cfg '`e_inv_norm_neon.s` then `e_mul_neon_sha3.s`' "$arm" \
+  '/e_inv_frob_neon.s/{n;s/e_mul_fragment!(),/include_str!("..\/asm\/aarch64\/e_mul_neon.s"),/}'
 case_ doc_glob '' "$rs" '1s|.*|//! The products by the fragments `asm/x86_64/*.s`.|'
