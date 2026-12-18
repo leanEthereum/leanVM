@@ -9,10 +9,10 @@ public import LeanVM.Pcs.Zk.Shapes
 The commitment stage reads as the distinguisher's choice and the two masks (`lazyPre`, at most
 `Q` calls of the permutation) followed by the attempts (`lazyPost`). Every attempt refused needs
 the first one refused (`lazyCommit_cons`), and the first attempt starts from a state of the
-oracles that a computation of at most `Q` calls reaches (`Reachable`).
+oracles that a computation of cost at most `Q` reaches (`Reachable`).
 
-`attempt_refused_le` is the freshness count of one attempt, the only part not proved here: the
-planted tree's root is a fresh answer of `H`, the out-of-domain point is `F` at a fresh input, a
+`attempt_refused_le` (`RefuseBound.lean`) is the freshness count of one attempt: the planted
+tree's root is a fresh answer of `H`, the out-of-domain point is asked at new inputs, a
 coordinate in `K` with probability `2^-128`. `headRefused_le` derives the bound of the whole
 commitment stage from it.
 -/

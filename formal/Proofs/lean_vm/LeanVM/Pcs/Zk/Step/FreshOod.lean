@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Step.Fresh
 public import LeanVM.Pcs.Zk.Calls
+public import LeanVM.Protocol.Compile.Rom.Encoding
 
 /-!
 # The out-of-domain point of a root, in the random-oracle model
@@ -12,7 +13,7 @@ the root and the coordinate's index in one Keccak-padded block absorbed from the
 (`oodState_cap`) and determines the root and the index (`oodState_inj`).
 
 * `prEvent_oodCoord_inK`: the coordinate read from a uniform state lies in `K` with probability
-  at most `2^-128`.
+  at most `2^-128`; `prEvent_challengeOf_inK`: so does the challenge of a uniform state.
 * `prEvent_not_settled_le`: from a state at which the inputs of a list are new (`Ready`), the
   calls of `π` at them leave every input an edge whose answer has its coordinate outside `K`
   (`Settled`), except with probability `2^-128 + 2^-512` for each input.
@@ -243,6 +244,41 @@ theorem midBytes_of_inK {y : Common.SState} (h : inK (oodCoord (SState.ofRpm y))
 theorem prEvent_oodCoord_inK :
     Pr{let y ← $ᵗ Common.SState}[inK (oodCoord (SState.ofRpm y)) = true] ≤ 1 / 2 ^ 128 :=
   (prEvent_mono _ _ _ fun _ h ↦ midBytes_of_inK h).trans (prEvent_midBytes_eq _).le
+
+/-- At most `2^64` elements of `E` lie in `K`. -/
+theorem card_filter_inK_le :
+    (Finset.univ.filter fun c : E ↦ inK c = true).card ≤ 2 ^ 64 := by
+  rw [← Rom.card_K, ← Finset.card_univ]
+  refine Finset.card_le_card_of_injOn (fun c ↦ c.c0) (fun _ _ ↦ Finset.mem_univ _) ?_
+  intro c hc c' hc' h
+  have h1 : c.c1 = 0 ∧ c.c2 = 0 := of_decide_eq_true (Finset.mem_filter.mp hc).2
+  have h2 : c'.c1 = 0 ∧ c'.c2 = 0 := of_decide_eq_true (Finset.mem_filter.mp hc').2
+  exact E.ext_c h (h1.1.trans h2.1.symm) (h1.2.trans h2.2.symm)
+
+/-- **The challenge of a uniform state lies in `K` with probability at most `2^-128`.** -/
+theorem prEvent_challengeOf_inK :
+    Pr{let y ← $ᵗ Common.SState}[inK (challengeOf (SState.ofRpm y)) = true] ≤ 1 / 2 ^ 128 := by
+  rw [SampleableType.prEvent_uniformSample]
+  have hcard : (Finset.univ.filter fun y : Common.SState ↦
+      inK (challengeOf (SState.ofRpm y)) = true).card =
+        (Finset.univ.filter fun v : KeccakState ↦ inK (challengeOf v) = true).card := by
+    rw [← Fintype.card_subtype, ← Fintype.card_subtype]
+    exact Fintype.card_congr (shakeStateEquiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
+  have hsum : ∀ {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePred p],
+      (∑ u : γ, Rom.ind (p u)) = ((Finset.univ.filter p).card : ℝ≥0∞) := by
+    intro γ _ p _
+    rw [Finset.card_filter, Nat.cast_sum]
+    exact Finset.sum_congr rfl fun u _ ↦ by unfold Rom.ind; split_ifs <;> simp
+  have h := Rom.sum_challengeOf_div fun c ↦ Rom.ind (inK c = true)
+  rw [hsum, hsum, Rom.card_kstate, E.card] at h
+  rw [hcard, Common.card_sState, h]
+  refine (ENNReal.div_le_div_right (Nat.cast_le.mpr card_filter_inK_le) _).trans (le_of_eq ?_)
+  rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat,
+    show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add]]
+  have h0 : (2 : ℝ≥0∞) ^ 64 ≠ 0 := pow_ne_zero _ (by norm_num)
+  have ht : (2 : ℝ≥0∞) ^ 64 ≠ ⊤ := ENNReal.pow_ne_top (by norm_num)
+  rw [ENNReal.div_eq_inv_mul, ENNReal.mul_inv (Or.inl h0) (Or.inl ht), mul_right_comm,
+    ENNReal.inv_mul_cancel h0 ht, one_mul, one_div]
 
 /-- **The capacity of a uniform state takes a value with probability at most `2^-512`.** -/
 theorem prEvent_cap_eq (k : Common.KCap) :
