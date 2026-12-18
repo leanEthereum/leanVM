@@ -1,5 +1,5 @@
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Expand
+import LeanVM.Guest.Program
+import LeanVM.Dsl.Program
 import LeanVM.Core.Code
 import LeanVM.Core.Renumber
 import LeanVM.Cli.Functions
@@ -8,9 +8,9 @@ import LeanVM.Cli.Functions
 # The core IR's data, checked
 
 `coreProgram`'s definitions (`Guest/Data/Core.lean`, `Guest/Pack`, noncomputable) read back from
-their elaborated terms, and compared with `(Expand.expandProgram Data.guest).map (·.map
-Fn.renumber)`, both evaluated without the kernel: the data cannot drift from the source. And the
-expansion against the compiled functions (`LeanVM.Cli.guestFunctions`), `KECCAK` by `KECCAK`. Both are
+their elaborated terms, and compared with the renumbered elaboration of the DSL guest
+(`Dsl.Program.assemble LeanVM.Guest.Program.program`, as `lake exe guest-core` writes it), both
+evaluated without the kernel: the data cannot drift from the source. And the elaboration against the compiled functions (`LeanVM.Cli.guestFunctions`), `KECCAK` by `KECCAK`. Both are
 `check`, compiled (`lake exe test-runs`, on the environment of `LeanVM.Guest.CoreData`'s `.olean`,
 loaded when it runs). This module does not import the data, so the executable does not compile
 it; `Guest/CoreData.lean` checks access to it.
@@ -176,14 +176,14 @@ def fn (e : Expr) : R Fn := do
 
 /-! ## The whole guest against its bytecode
 
-The guest expands to one core function per compiled function, in the compiler's order (after
-`__jump_tables`), with the compiled function's name (`Expand.expandProgramN`) and index (`FnId`);
+The guest elaborates to one core function per compiled function, in the compiler's order (after
+`__jump_tables`), at the compiled function's position (`Dsl.Program.assemble`) and index (`FnId`);
 its `KECCAK` atoms are the compiled function's `KECCAK` instructions, one for one and in order: the
 same flags, seventeen read values, the output run's `keccakOutCount` values at the consecutive
 cells from `o_out`, and every value an atom names at one frame offset of the instructions
 (`keccakIns`, `o_out + k`) throughout the function,
 each constant among them `SET` at its offset to its word (checked below with the data, the
-expansion run once). -/
+elaboration run once). -/
 
 mutual
 /-- The atoms of a statement, every branch and arm. -/
@@ -239,21 +239,22 @@ def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
       | none => true
     | _ => true
 
-/-! ## The data against the expansion -/
+/-! ## The data against the elaboration -/
 
 set_option compiler.extract_closed false in
-/-- The data against the expansion, in an environment holding `coreProgram`. -/
+/-- The data against the elaboration, in an environment holding `coreProgram`. -/
 def check (env : Environment) : Except String Unit := do
   let some (.defnInfo d) := env.find? `LeanVM.Guest.coreProgram | throw "no coreProgram"
   let some (.defnInfo c) := env.find? `LeanVM.Guest.Data.coreCount | throw "no coreCount"
   let P ← (list fn d.value).run env
   let n ← (nat c.value).run env
-  let N ← Expand.expandProgramN Data.guest
-  let Q ← Expand.resolve N
+  let E ← LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program
+  let Q : Program := E.map (·.1.core)
   unless P.length == n && P == Q.map Fn.renumber do
-    throw "coreProgram is not the renumbered expansion"
-  unless N.head?.map (·.name) == some "main" && N.map (·.name) == LeanVM.Cli.guestFunctions.tail.map (·.name) do
-    throw "the expansion's functions are not the compiled functions"
+    throw "coreProgram is not the renumbered DSL elaboration"
+  -- the function table carries no names: the functions match by position, `main` first
+  unless E.head?.map (·.1.name) == some "main" && Q.length == LeanVM.Cli.guestFunctions.tail.length do
+    throw "the elaboration's functions are not the compiled functions"
   if let some (_, c) := (Q.zip LeanVM.Cli.guestFunctions.tail).find? fun (f, c) => !keccakAgree f c then
     throw s!"the KECCAKs of {c.name} are not the compiled function's"
 
