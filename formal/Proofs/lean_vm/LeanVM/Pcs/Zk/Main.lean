@@ -50,7 +50,7 @@ part is the freshness of the oracles' answers, linear in the calls, and the bad 
 opening; the second is the transfer's, for building Keccak-256, SHAKE256-320 and Keccak-f[1600]
 from one permutation. -/
 def zeroKnowledgeBoundTight (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 37) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
+  ((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
 set_option exponentiation.threshold 1100 in
 /-- **The errors of the steps sum to at most the bound the steps give.** -/
@@ -59,8 +59,8 @@ theorem errorsTight_le (Q : Nat) :
       zeroKnowledgeBoundTight Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   unfold lazyError m1Error leafBadError m2Error wordsError refuseError zeroKnowledgeBoundTight
-  linarith [show (2 ^ 38 + 2 ^ 37) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
-    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ (2 ^ 37 : Rat) / 2 ^ 189 by norm_num,
+  linarith [show (2 ^ 36 + 2 ^ 35) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
+    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ (2 ^ 35 : Rat) / 2 ^ 189 by norm_num,
     show (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤ (Q : Rat) / 2 ^ 189 by
       have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
         norm_num
@@ -72,7 +72,7 @@ theorem errorsTight_le (Q : Nat) :
 theorem zeroKnowledgeBoundTight_le (Q : Nat) :
     zeroKnowledgeBoundTight Q ≤ zeroKnowledgeBound Q := by
   unfold zeroKnowledgeBoundTight zeroKnowledgeBound
-  have h : (2 : Rat) ^ 37 ≤ 2 ^ 65 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+  have h : (2 : Rat) ^ 35 ≤ 2 ^ 65 := pow_le_pow_right₀ (by norm_num) (by norm_num)
   gcongr
 
 /-! ## The chain -/

@@ -36,7 +36,7 @@ set_option exponentiation.threshold 400 in
 theorem leafTerms_le (Q : Nat) :
     goodError + leafError + freshError Q + grindError ≤
       ((leafBadError Q : ℚ) : ℝ) := by
-  have e : ((leafBadError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 38) / 2 ^ 191 +
+  have e : ((leafBadError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 +
       ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
     simp only [leafBadError]
     push_cast
@@ -44,7 +44,7 @@ theorem leafTerms_le (Q : Nat) :
   rw [e]
   unfold goodError leafError freshError grindError
   linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
-    1 / 2 ^ 200 + 2 ^ 36 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 38 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by
+    1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 36 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by
     norm_num]
 
 /-! ## The bound -/

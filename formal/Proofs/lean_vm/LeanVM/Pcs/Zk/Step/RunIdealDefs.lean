@@ -58,12 +58,12 @@ terms over `2^192`: the batching challenge is zero, the challenge of a fresh ans
 that the distinguisher may have made; an input of the permutation asked before holds the first
 round message's constant coefficient, uniform given the committed value; each at most the calls
 of the permutation before the opening's first round message over `2^192`, with the constants of
-the prover's own calls. Its second part pays the coincidences of fresh answers, each linear in the
+the prover's own calls (at most `2^34.4 / 2^192` in all). Its second part pays the coincidences of fresh answers, each linear in the
 calls: the root of a planted tree, of 320 bits, in an input asked before (over `2^315`); two
 answers of one capacity of 512 bits (the square of the calls over `2^512`, at most the calls over
 `2^319`); and the terms over `2^380` and `2^600`. -/
 noncomputable def freshError (Q : Nat) : ℝ :=
-  ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
+  ((Q : ℝ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
 
 /-- **A proof of work of the opening finds no nonce**: each of the `proverFuel = 2^25` nonces of
 a search gives a fresh answer, which passes a proof of work of at most 17 bits with probability

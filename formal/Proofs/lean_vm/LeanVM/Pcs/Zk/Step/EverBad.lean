@@ -121,15 +121,15 @@ set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have e : ((wordsError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 37) / 2 ^ 191 +
+  have e : ((wordsError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 35) / 2 ^ 191 +
       ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
     simp only [wordsError]
     push_cast
     ring
   rw [e]
   unfold goodError freshError grindError
-  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 36 / 2 ^ 191 +
-    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 37 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
+  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 +
+    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 35 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
 theorem everBad_le : EverBadLe := by
