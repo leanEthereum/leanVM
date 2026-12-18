@@ -165,12 +165,22 @@ theorem stLoops_ok_of (hQ : VtQAll) : ∀ c ∈ stLoops, StLoopOk c := by
   subst hc
   exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht _ _ ↦ st_vt_of hQ hr hI ht⟩
 
-/-- **Its divisors, nonzero**, given its precondition (`VtPQAll`): its ranks' keys, the tables' `kb[2 + t]`. -/
+/-- **Its word `g_bus_mu = g^|point|` is nonzero**, given its precondition (`expFacts_ok_of`). -/
+theorem nzVal_vtGmu (hP : VtPQAll) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "g_bus_mu")) := by
+  intro r hr J hJ σ bufs kids hJt
+  obtain ⟨e, -, he⟩ := expFacts_ok_of hP (fn_idx% «verify_tables», param% verify_tables "g_bus_mu", none, 33)
+    (by simp [expFacts]) hr J hJ σ bufs kids hJt _ vt_find _ (by rw [vt_params]; rfl)
+  rw [he]
+  exact Value.gen_pow_ne_zero e
+
+/-- **Its divisors, nonzero**, given its precondition (`VtPQAll`): its ranks' keys, the tables' `kb[2 + t]`,
+`g_bus_mu`. -/
 theorem nzs_ok_of (hP : VtPQAll) : ∀ c ∈ nzs, NzOk c := by
   simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
   exact ⟨nzVal_vtKey_of hP (.inl ⟨1, by decide, by decide⟩), nzVal_vtKey_of hP (.inr ⟨1, by decide, by decide⟩),
     nzVal_vtKb (t := 0) (by decide), nzVal_vtKb (t := 1) (by decide), nzVal_vtKb (t := 2) (by decide),
-    nzVal_vtKb (t := 3) (by decide), nzVal_vtKb (t := 4) (by decide), nzVal_vtKb (t := 5) (by decide)⟩
+    nzVal_vtKb (t := 3) (by decide), nzVal_vtKb (t := 4) (by decide), nzVal_vtKb (t := 5) (by decide),
+    nzVal_vtGmu hP⟩
 
 /-- **Its families**, given its cursor and precondition (`VtQAll`, `VtPQAll`). -/
 theorem fams_ok_of (hQ : VtQAll) (hP : VtPQAll) : ∀ c ∈ fams, OwnOk c := by

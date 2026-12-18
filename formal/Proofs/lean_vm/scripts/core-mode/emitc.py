@@ -1448,7 +1448,15 @@ class Solver:
     def read(self, pas, st, c, d, key):
         if key in self.H.reads:
             w = self.H.reads[key]
-            return w if C.ptOkD(self.X, st, c, w) else None
+            # (`st` has the read's frame run cells pushed, its environment the read's)
+            return w if C.readOk(self.X, st, st, c, d, w) else None
+        if key in self.fa_reads:
+            # a load through an own frame run's address (`fa_reads`), in each arm it is in: `fa`, its frame run cell
+            far = [q for q in self.H.far if q[0] == d and C.cshift(C.mono(st.env, q[1]), q[2]) == c]
+            if far:
+                self.far_hit.update(far)
+                self.H.reads[key] = ('fa',)
+                return ('fa',)
         want = self.envrec.get(d)
         w = None
         if want is not None and d not in st.env:
@@ -2243,7 +2251,7 @@ def lwit(w):
         return f'.skip {lnums(w[1])}'
     if k == 'mrg':
         return f'.mrg {w[1]} {lnums(w[2])}'
-    if k in ('pts', 'empty'):
+    if k in ('pts', 'empty', 'fa'):
         return f'.{k}'
     if k == 'perm':
         return f'.perm {w[1]} {lnums(w[2])}'

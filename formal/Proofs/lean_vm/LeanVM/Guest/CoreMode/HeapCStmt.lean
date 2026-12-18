@@ -337,6 +337,7 @@ theorem hvDef_ok {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V} (hd : rd 
   | .drv _ _ _ _ _ => hs
   | .pfp _ _ => hs
   | .rdp _ => hs
+  | .fa => hs
 
 /-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
 theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
@@ -546,7 +547,7 @@ theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
         cases hr
       | some wt =>
         simp only [hw] at h
-        cases hp : ptOkD X (pushL (farCells st.env X.far d) st) (m.shift off) wt with
+        cases hp : readOk X st (m.shift off) d wt with
         | false => rw [hp] at h; cases h
         | true =>
           simp only [hp, Bool.cond_true, CSt.seq_eq, Option.some.injEq] at h
@@ -555,10 +556,7 @@ theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
             (loadPush_ok (gwDef_ok (by rw [hX.sig]; exact hX.gw) (hvDef_ok hs hrd' wt) hrd') (fun _ ↦ Or.inl) hW hrd')⟩
           obtain ⟨-, rfl⟩ := hx
           rw [hcell]
-          -- its frame run cells pushed, for its check only
-          have hsF : StOk rd (fun x ↦ W x ∨ FaR σ H.far (.load d p off) x) σ (pushL (farCells st.env X.far d) st) :=
-            pushL_ok hs (fun _ ↦ Or.inl) fun c hc ↦ Or.inr (farCells_ok hX hs.env c hc)
-          exact ptOkD_ok hX (fun c hc ↦ Or.inl (hpre c hc)) hsF hp
+          exact readOk_ok hX hpre hs hp
   by_cases hd : ∃ d x y, a = .add d x y
   · obtain ⟨d, x, y, rfl⟩ := hd
     refine ⟨fun x hx ↦ by simp [Reads] at hx, ?_⟩

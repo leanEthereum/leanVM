@@ -57,9 +57,12 @@ def faHas (seen : List (ℕ × List V)) (N : Compiler.VMap Unit) (kp k : ℕ) : 
     | some v => N.contains v
     | none => false
 
-/-- The frame run cells at a read into `d` are of runs seen, their values named. -/
+/-- The values numbered by the reads that name frame run cells, as a map (one evaluation for every read of a body). -/
+def farKeys (far : List (ℕ × ℕ × ℕ)) : Compiler.VMap Unit := Compiler.nameAll {} (far.map fun q ↦ V.n q.1)
+
+/-- The frame run cells at a read into `d` are of runs seen, their values named: none unless `farKeys` has it. -/
 def farSeenK (far : List (ℕ × ℕ × ℕ)) (seen : List (ℕ × List V)) (N : Compiler.VMap Unit) (d : V) : Bool :=
-  far.all fun q ↦ !(Nat.beq q.1 d.idx) || faHas seen N q.2.1 q.2.2
+  !((farKeys far).contains (V.n d.idx)) || far.all fun q ↦ !(Nat.beq q.1 d.idx) || faHas seen N q.2.1 q.2.2
 
 /-- The frame run cells at a call on `args` are of runs seen, their values named. -/
 def facSeenK (fac : List (List ℕ × ℕ × ℕ)) (seen : List (ℕ × List V)) (N : Compiler.VMap Unit) (args : List V) :
@@ -98,8 +101,9 @@ def faOrdA (fac : List (List ℕ × ℕ × ℕ)) (far : List (ℕ × ℕ × ℕ)
   | a :: as => faOrdL fac far seen N a && faOrdA fac far seen N as
 end
 
-/-- **A certificate's frame run cells in order** on the body (`faOrd_ret`). -/
-def faOrdB (H : HCert) (fn : Fn) : Bool := faOrdL H.fac H.far [] (Compiler.nameAll {} fn.params) fn.body
+/-- **A certificate's frame run cells in order** on the body (`faOrd_ret`); no walk when it names none. -/
+def faOrdB (H : HCert) (fn : Fn) : Bool :=
+  (H.fac.isEmpty && H.far.isEmpty) || faOrdL H.fac H.far [] (Compiler.nameAll {} fn.params) fn.body
 
 /-- What the statements before see: the frame runs `seen` ran among `P`, the values `N` named by them. -/
 def FaInv (params : List V) (P : List Ev) (seen : List (ℕ × List V)) (N : Compiler.VMap Unit) : Prop :=
@@ -141,7 +145,11 @@ theorem goodFa_of {P : List Ev} {seen : List (ℕ × List V)} {N : Compiler.VMap
 theorem goodFa_load {P : List Ev} {seen : List (ℕ × List V)} {N : Compiler.VMap Unit} (hI : FaInv params P seen N)
     {d p : V} {off : ℕ} (h : farSeenK far seen N d = true) : GoodFa fac far params P (.atom (.load d p off)) :=
   goodFa_of hI fun kp k hk ↦ by
-    have := List.all_eq_true.mp h _ (show (d.idx, kp, k) ∈ far from hk)
+    have hk' : (d.idx, kp, k) ∈ far := hk
+    have hc : (farKeys far).contains (V.n d.idx) = true :=
+      (Compiler.contains_nameAll _ _ _).mpr (Or.inl (List.mem_map.mpr ⟨_, hk', rfl⟩))
+    simp only [farSeenK, hc, Bool.not_true, Bool.false_or] at h
+    have := List.all_eq_true.mp h _ hk'
     simpa using this
 
 theorem goodFa_call {P : List Ev} {seen : List (ℕ × List V)} {N : Compiler.VMap Unit} (hI : FaInv params P seen N)
@@ -279,6 +287,12 @@ before it. -/
 theorem faOrd_ret {H : HCert} {fn : Fn} (h : faOrdB H fn = true) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) {pre rest : List Ev} {e : Ev} (he : es = pre ++ e :: rest) :
     GoodFa H.fac H.far fn.params pre e := by
+  rcases Bool.or_eq_true _ _ ▸ h with h | h
+  · simp only [Bool.and_eq_true, List.isEmpty_iff] at h
+    refine goodFa_none fun kp k hk ↦ ?_
+    rw [h.1, h.2] at hk
+    unfold EvFaK at hk
+    split at hk <;> simp at hk
   have h2 := faOrdL_path (σ := σ) (params := fn.params) fn.body h (P := [])
     ⟨fun q hq ↦ (by cases hq), fun v hv ↦ by
       rcases (Compiler.contains_nameAll fn.params {} v).mp hv with hv | hv

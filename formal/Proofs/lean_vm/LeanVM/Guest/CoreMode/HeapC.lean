@@ -1238,6 +1238,12 @@ monomials. -/
 noncomputable def farCells (env : Trie CCell) (far : List (ℕ × ℕ × ℕ)) (d : V) : List CCell :=
   (far.filter fun q ↦ Nat.beq q.1 d.idx).map fun q ↦ ((getF env q.2.1).getD (baseC q.2.1)).shift q.2.2
 
+/-- **A read's witness checked**: `fa`, the cell among the read's frame run cells (`farCells`); else `ptOkD`, those cells
+pushed for its check only. -/
+noncomputable def readOk (X : CX) (st : CSt) (c : CCell) (d : V) : Wit → Bool
+  | .fa => (farCells st.env X.far d).any (·.beq c)
+  | w => ptOkD X (pushL (farCells st.env X.far d) st) c w
+
 /-- **The cells of the frame run whose address is the value numbered `k`**, among the frame run cells at a `load` of
 `V.n k` (`HCert.far`, its entries `(k, k, i)`). -/
 def pfaKs (far : List (ℕ × ℕ × ℕ)) (k : ℕ) : List ℕ :=
@@ -1252,13 +1258,13 @@ noncomputable def pfaPush (far : List (ℕ × ℕ × ℕ)) (c : CCell) (d : V) (
     | i :: is => st.pushP (c, i :: is)
   | none => st
 
-/-- **An atom**: `heapOk`'s, a read's witness any of `ptOk`'s (its frame run cells pushed, `farCells`, for its check
-only), a read through a load event of its cell taking the word stored (`hvDef`), a frame run's address at its cell
-(`pfaPush`), a `mul` dividing out a listed quotient (`divOf`). -/
+/-- **An atom**: `heapOk`'s, a read's witness any of `ptOk`'s or one of its frame run cells (`readOk`), a read through
+a load event of its cell taking the word stored (`hvDef`), a frame run's address at its cell (`pfaPush`), a `mul`
+dividing out a listed quotient (`divOf`). -/
 noncomputable def atomC0 (X : CX) (st : CSt) : Atom → Option CSt
   | .load d p off => match monoOf st.env p with
     | some m => (m.shift off).seq fun c ↦ match readWitT X.R d p off with
-      | some w => bif ptOkD X (pushL (farCells st.env X.far d) st) c w then
+      | some w => bif readOk X st c d w then
           (hvDef X st c d w).seq fun st1 ↦ some (pfaPush X.far c d (loadPush (gwDef X.sig st1 c d) c d)) else none
       | none => some (pfaPush X.far c d (loadPush (gwDef X.sig st c d) c d))
     | none => none

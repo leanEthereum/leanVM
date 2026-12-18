@@ -46,6 +46,9 @@ OK_COST, OK_FNS = 200000, 40
 CHUNK = 100
 # the atoms of a heavy function's back-solved products' runs (`mulnz.py`) one `FamR<j>` module checks at most
 FAMR_ATOMS = 12000
+# a run of one `match` of more atoms is decided by groups of its arms of at most `ARM_ATOMS` atoms each
+# (`Res.mnRunB_of_arms`): the kernel's memory over one evaluation grows with the atoms it passes
+ARM_SPLIT, ARM_ATOMS = 6000, 3000
 
 DATA_HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.CoreMode.WitOf
@@ -150,13 +153,15 @@ def mz_parts(k, n, rs):
     the other checks one evaluation each, `Fn.«k».mulOk` by the chain of runs, `famOk` by `EndExec.famB_of`."""
     import mulnz
     from compiled import BD
-    body = BD.core_fn(BD.core_texts()[k])[1]
+    params, body = BD.core_fn(BD.core_texts()[k])[:2]
     f = f'Fn.«{k}»'
 
     def vs(r):
         return 'Res.vsOf [%s]' % ', '.join('(%d, %d)' % p for p in r)
     data = ''.join(f'def mzN{i + 1} : List LeanVM.Core.V := {vs(N)}\ndef mzK{i + 1} : List LeanVM.Core.V := {vs(K)}\n'
                    for i, (_, N, K) in enumerate(rs))
+    # the values each run states named, as sets (`Res.vsOf`)
+    named = [set(params)] + [{x for lo, hi in N for x in range(lo, hi)} for _, N, _ in rs]
     data += ('def mz : List (ℕ × List LeanVM.Core.V × List LeanVM.Core.V) := [' +
              ', '.join(f'({m}, mzN{i + 1}, mzK{i + 1})' for i, (m, _, _) in enumerate(rs)) + ']\n')
     offs = [0]
@@ -164,23 +169,49 @@ def mz_parts(k, n, rs):
         offs.append(offs[-1] + m)
     st = [(f'{f}.core.params', f'(EndExec.nzOf {n})')] + \
         [(f'{f}.mzN{i}', f'{f}.mzK{i}') for i in range(1, len(rs) + 1)]
-    groups, cur, c = [], [], 0
+    groups, cur, c, arm_runs = [], [], 0, ''
+
+    def put(th, x):
+        nonlocal cur, c
+        if cur and c + x > FAMR_ATOMS:
+            groups.append(cur)
+            cur, c = [], 0
+        cur.append(th)
+        c += x
     for i, o in enumerate(offs):
         last = i == len(rs)
         seg = f'({f}.core.body.drop {o})' if last else f'(({f}.core.body.drop {o}).take {rs[i][0]})'
         nxt = ('[]', '[]') if last else st[i + 1]
-        x = mulnz.atoms(body[o:] if last else body[o:o + rs[i][0]])
-        if cur and c + x > FAMR_ATOMS:
-            groups.append(cur)
-            cur, c = [], 0
-        cur.append(f'theorem {f}.mzRun{i} : Res.mnRunB {st[i][0]} {st[i][1]} {seg} {nxt[0]} {nxt[1]} = true := '
-                   'by decide +kernel\n')
-        c += x
+        ss = body[o:] if last else body[o:o + rs[i][0]]
+        x = mulnz.atoms(ss)
+        run = f'Res.mnRunB {st[i][0]} {st[i][1]} {seg} {nxt[0]} {nxt[1]} = true'
+        if not (len(ss) == 1 and ss[0][0] == 'match' and len(ss[0][2]) > 1 and x > ARM_SPLIT):
+            put(f'theorem {f}.mzRun{i} : {run} := by decide +kernel\n', x)
+            continue
+        # one `match`, by groups of its arms: the values it names past those stated before it (`mzD<i>`)
+        data += f'def mzD{i} : List LeanVM.Core.V := {vs([] if last else mulnz.ranges(named[i + 1] - named[i]))}\n'
+        arms, a, pf = ss[0][2], 0, f'(Res.armsOf ({seg}.headD (.ret [])))'
+        chain = f'(Res.mnArmsB_end {DK})'
+        parts = []
+        while a < len(arms):
+            b, y = 1, mulnz.atoms(arms[a])
+            while a + b < len(arms) and y + mulnz.atoms(arms[a + b]) <= ARM_ATOMS:
+                y += mulnz.atoms(arms[a + b])
+                b += 1
+            nm = f'{f}.mzArm{i}_{len(parts)}'
+            put(f'theorem {nm} : Res.mnArmsB {st[i][0]} {st[i][1]} (({pf}.drop {a}).take {b}) {f}.mzD{i} = true := '
+                'by decide +kernel\n', y)
+            parts.append((nm, a, b))
+            a += b
+        for nm, a, b in reversed(parts):
+            chain = f'(Res.mnArmsB_chunk (a := {a}) (b := {b}) {nm}\n    {chain})'
+        arm_runs += (f'theorem {f}.mzRun{i} : {run} :=\n  Res.mnRunB_of_arms {DK} {DK}\n    {chain}\n'
+                     f'    {DK} {DK}\n')
     groups.append(cur)
     chain = f'(Res.mnChainB_nil {f}.mzRun{len(rs)})'
     for i in reversed(range(len(rs))):
         chain = f'(Res.mnChainB_cons {f}.mzRun{i}\n    {chain})'
-    fam = (f'theorem {f}.famRes : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true := by decide +kernel\n'
+    fam = (arm_runs + f'theorem {f}.famRes : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true := by decide +kernel\n'
            f'theorem {f}.famXc : EndExec.xcB {n} {f}.core.params.length (xcOf {n}) = true := by decide +kernel\n'
            f'theorem {f}.famPar : paramsN {f}.core.params 0 = true := by decide +kernel\n'
            f'theorem {f}.famKind : EndExec.kindB (hcertOf {n}) (xpreOf {n}) {n} {f}.core = true := by decide +kernel\n'

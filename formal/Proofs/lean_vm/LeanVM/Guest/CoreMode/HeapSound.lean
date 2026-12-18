@@ -450,6 +450,7 @@ theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, getF X.pre k = some c → c
           | drv => simp [witOk] at hl
           | pfp => simp [witOk] at hl
           | rdp => simp [witOk] at hl
+          | fa => simp [witOk] at hl
   | hint hn =>
     unfold atomH at h
     cases hh : hintHeap hn with

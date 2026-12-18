@@ -34,13 +34,16 @@ open LeanVM.Core LeanVM.Core.Memory
 
 /-! ## The check -/
 
-/-- The values `vs` added. -/
-def nameAll (N : VMap Unit) (vs : List V) : VMap Unit := vs.foldl (fun N v => N.insert v ()) N
+/-- The values `vs` added, each not there already (a lookup is cheaper than an insertion for the kernel, and most
+values a statement names, its operands, are). -/
+def nameAll (N : VMap Unit) (vs : List V) : VMap Unit :=
+  vs.foldl (fun N v => bif N.contains v then N else N.insert v ()) N
 
-/-- The values the blocks of a branch all name: those the first names that every other's names hold. -/
-def snCommon (N : VMap Unit) : List (List V) → List V
+/-- The values the blocks of a branch all name, those of `N` left out: the first's others name too. -/
+def snCommon (N : VMap Unit) (as : List (List V)) : List V :=
+  match as.map (·.filter fun v => !N.contains v) with
   | [] => []
-  | a :: rest => a.filter fun v => (rest.map (nameAll N ·)).all (·.contains v)
+  | a :: rest => a.filter fun v => rest.all (·.contains v)
 
 /-- A `load` not designated a read stores a value of `N`. -/
 def storeOk (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Atom → Bool
@@ -107,10 +110,16 @@ theorem contains_nameAll : ∀ (vs : List V) (N : VMap Unit) (v : V),
     (nameAll N vs).contains v = true ↔ v ∈ vs ∨ N.contains v = true
   | [], N, v => by simp [nameAll]
   | x :: xs, N, v => by
-    have := contains_nameAll xs (N.insert x ()) v
+    have := contains_nameAll xs (bif N.contains x then N else N.insert x ()) v
     simp only [nameAll, List.foldl_cons] at this ⊢
-    rw [this, contains_insert, List.mem_cons]
-    tauto
+    rw [this, List.mem_cons]
+    cases hx : N.contains x with
+    | false => rw [Bool.cond_false, contains_insert]; tauto
+    | true =>
+      rw [Bool.cond_true]
+      by_cases e : v = x
+      · subst e; simp [hx]
+      · simp [e]
 
 theorem namedBy_append {params : List V} {pre : List Ev} {v : V} (h : NamedBy params pre v)
     (more : List Ev) : NamedBy params (pre ++ more) v :=
@@ -205,16 +214,29 @@ theorem NInv.nameAllN {N : VMap Unit} {pre : List Ev} (h : NInv N params pre) {v
   · exact hvs v hv
   · exact h v hv
 
+/-- A value named, then others: as if inserted first. -/
+theorem NInv.cons_insert {N : VMap Unit} {pre : List Ev} {c : V} {xs : List V}
+    (h : NInv (LeanVM.Compiler.nameAll (N.insert c ()) xs) params pre) :
+    NInv (LeanVM.Compiler.nameAll N (c :: xs)) params pre := by
+  intro v hv
+  apply h v
+  rw [contains_nameAll] at hv ⊢
+  rw [contains_insert]
+  simp only [List.mem_cons] at hv
+  tauto
+
 theorem snCommon_sub {N : VMap Unit} {v : V} : ∀ {as : List (List V)}, v ∈ snCommon N as → ∀ {j : ℕ}
     {a : List V}, as[j]? = some a → (nameAll N a).contains v = true
   | [], hv, _, _, _ => by simp [snCommon] at hv
   | a0 :: rest, hv, 0, a, h => by
     obtain rfl := Option.some.inj h
-    simp only [snCommon, List.mem_filter] at hv
-    exact (contains_nameAll _ N v).mpr (Or.inl hv.1)
+    simp only [snCommon, List.map_cons, List.mem_filter] at hv
+    exact (contains_nameAll _ N v).mpr (Or.inl hv.1.1)
   | a0 :: rest, hv, j + 1, a, h => by
-    simp only [snCommon, List.mem_filter, List.all_eq_true, List.mem_map] at hv
-    exact hv.2 _ ⟨a, List.mem_of_getElem? h, rfl⟩
+    simp only [snCommon, List.map_cons, List.mem_filter, List.all_eq_true, List.mem_map] at hv
+    have := hv.2 _ ⟨a, List.mem_of_getElem? h, rfl⟩
+    simp only [List.contains_iff_mem, List.mem_filter] at this
+    exact (contains_nameAll _ N v).mpr (Or.inl this.1)
 
 theorem snA_get {N : VMap Unit} : ∀ {arms : List (List Stmt)} {j : ℕ} {arm : List Stmt}, arms[j]? = some arm →
     (snA isRead N arms).2[j]? = some (snL isRead N arm).2
@@ -258,12 +280,12 @@ theorem walk1_sn : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, (snS isRea
         obtain ⟨hg, hf⟩ := walk_sn z hs.1 hNc h1
         refine ⟨hg, fun es' hw => ?_⟩
         have hN' := hf es' hw
-        exact NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 0) rfl)
+        exact NInv.cons_insert (NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 0) rfl))
       · rw [ite_eq_right h0] at h1 ⊢
         obtain ⟨hg, hf⟩ := walk_sn n hs.2 hNc h1
         refine ⟨hg, fun es' hw => ?_⟩
         have hN' := hf es' hw
-        exact NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 1) rfl)
+        exact NInv.cons_insert (NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 1) rfl))
     refine ⟨goodEvs_append (goodEvs_single fun _ _ _ h _ => by cases h) hb.1, fun es' h => ?_⟩
     rw [walk1] at h
     cases hw : (if σ c = 0 then walk σ z else walk σ n) with
@@ -303,14 +325,12 @@ theorem walk1_sn : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, (snS isRea
     refine ⟨hg, fun es' h => ?_⟩
     simp only [walk1, Out.fall.injEq] at h
     subst h
-    have h1 := hN.insert (c := c) (es := [.inK c]) ⟨.inK c, List.mem_singleton_self _, List.mem_singleton_self _⟩
-    have h2 := h1.nameAll (vs := args) (es := [if σ c = 0 then .skip f args else .call f args []])
-      fun v hv => ⟨_, List.mem_singleton_self _, by split_ifs <;> simpa [Ev.names, Ev.uses] using hv⟩
-    have hp : pre ++ [Ev.inK c, if σ c = 0 then Ev.skip f args else Ev.call f args []] =
-        pre ++ [.inK c] ++ [if σ c = 0 then Ev.skip f args else Ev.call f args []] := by simp
     simp only [snS]
-    rw [hp]
-    simpa [nameAll] using h2
+    refine hN.nameAll fun v hv => ?_
+    rcases List.mem_cons.mp hv with rfl | hv
+    · exact ⟨.inK v, by simp, List.mem_singleton_self _⟩
+    · exact ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
+        by split_ifs <;> simpa [Ev.names, Ev.uses] using hv⟩
   | .dispatch x fs args rets, N, pre, es, _, hN, he => by
     rw [walk1] at he
     obtain ⟨f, hf⟩ := pick_evs fs 0 he
