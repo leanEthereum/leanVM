@@ -215,6 +215,54 @@ theorem ext_of_support {α : Type} {X : OracleComp RandomPermutationOracles α} 
     exact ⟨h1.trans h3, by omega⟩
 
 
+/-! ## A run is the run at a function that agrees with its final edges -/
+
+/-- The oracles answered by a function `g` for the forward calls, in `Id`; a coin is `0` and an
+inverse call its argument, which a forward-only computation never asks. -/
+def idImpl (g : KeccakState → KeccakState) : QueryImpl RandomPermutationOracles Id
+  | .inl n => (pure 0 : Id (Fin (n + 1)))
+  | .inr (.forward x) => (pure (g x) : Id KeccakState)
+  | .inr (.inverse y) => (pure y : Id KeccakState)
+
+/-- The function of the edges `E`: their forward answers, the default state elsewhere. -/
+def gOf (E : PermutationEdges KeccakState) : KeccakState → KeccakState :=
+  fun x ↦ (forwardLookup E x).getD default
+
+theorem gOf_agrees (E : PermutationEdges KeccakState) :
+    ∀ x y, forwardLookup E x = some y → gOf E x = y := fun x y h ↦ by simp [gOf, h]
+
+/-- **A forward-only run is the run in `Id` at any function that agrees with its final edges.** -/
+theorem fwdOnly_eval {α : Type} {X : OracleComp RandomPermutationOracles α} (hX : FwdOnly X)
+    (g : KeccakState → KeccakState) :
+    ∀ (E : PermutationEdges KeccakState) (r : α × PermutationEdges KeccakState),
+      r ∈ support ((simulateQ lazyRandomPermutationOracles X).run E) →
+      (∀ x y, forwardLookup r.2 x = some y → g x = y) → simulateQ (idImpl g) X = r.1 := by
+  induction X using OracleComp.inductionOn with
+  | pure a =>
+    intro E r hr _
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
+    subst hr
+    rfl
+  | query_bind t k ih =>
+    intro E r hr hg
+    rw [fwdOnly_query_bind] at hX
+    rcases t with n | q
+    · exact hX.elim
+    · rcases q with x | y
+      · simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+          OracleQuery.cont_query, id_map, StateT.run_bind, support_bind, Set.mem_iUnion] at hr
+        obtain ⟨s, hs, hr⟩ := hr
+        obtain ⟨-, hlook⟩ := forward_step x E s hs
+        have h2 := fwdOnly_ext (hX s.1) s.2 r hr
+        have hgx : g x = s.1 := hg x s.1 (h2 x s.1 hlook)
+        have hk := ih s.1 (hX s.1) s.2 r hr hg
+        simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+          OracleQuery.cont_query, id_map]
+        change simulateQ (idImpl g) (k (g x)) = r.1
+        rw [hgx]
+        exact hk
+      · exact hX.elim
+
 /-! ## The computations over the two calls are forward-only -/
 
 theorem fwdOnly_pure {α : Type} (a : α) : FwdOnly (pure a : OracleComp RandomPermutationOracles α) :=
