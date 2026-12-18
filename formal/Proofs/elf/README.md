@@ -4,7 +4,7 @@ The Lean package, over Kraken, on which the proofs of rustc's machine code (`../
 
 ## Kraken
 
-`lakefile.toml` pins Kraken at [`tcoratger/kraken`](https://github.com/tcoratger/kraken/tree/leanvm-field-asm) commit `a5cb7ca027da45f0a5f1869836c48023c71483e2`: upstream `AeneasVerif/kraken` at `bf9a5e3` (the merge of upstream pull request 266) plus eleven commits:
+`lakefile.toml` pins Kraken at [`tcoratger/kraken`](https://github.com/tcoratger/kraken/tree/leanvm-field-asm) commit `8d0778eb31222755d64b364b7eb561fb47ec3f53`: upstream `AeneasVerif/kraken` at `bf9a5e3` (the merge of upstream pull request 266) plus twelve commits:
 
 - `b339d5b` feat(x64): parse indexed addresses without a base register
 - `e9538bf` feat(x64): model register-base bt and bts instructions
@@ -17,6 +17,7 @@ The Lean package, over Kraken, on which the proofs of rustc's machine code (`../
 - `7579fb8` feat(aarch64): model the SIMD registers and the moves between them and general registers
 - `736dda4` feat(aarch64): model pmull and pmull2
 - `a5cb7ca` feat(aarch64): model eor, eor3, ext, zip1, zip2, ushr, shl and tbl on vectors
+- `8d0778e` feat(x64): model vpermt2q, vpermq and vperm2i128
 
 The upstream draft pull request [AeneasVerif/kraken#274](https://github.com/AeneasVerif/kraken/pull/274) carries the first four, rebased on a later upstream commit.
 

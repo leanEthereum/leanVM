@@ -8,6 +8,8 @@ public import FieldAsm.X64.Blocks
 
 `e8_mul_sum_avx512.s` and `mixed8_add_avx512.s` add products to accumulators before the reductions of `K`.
 
+`mixed8_mul_avx512.s` and `e8_mul_unreduced_avx512.s` compute the same products, lane by lane, without accumulating.
+
 `sum8_reduce_avx512.s` adds an accumulator's four blocks and reduces, and `mixed8_reduce_avx512.s` reduces each lane.
 
 Each proof goes block by block: an accumulator's block is a 128-bit value, as two quadwords.
@@ -57,6 +59,21 @@ theorem mixed8_add_avx512 : Mixed8Add Code.X64.mixed8AddAvx512 mixed8AddWrites :
     field_eval []
     simp only [q2_high_low, clmul_bits]
 
+/-- `mixed8_mul_avx512.s` computes eight `E` by `K` products, unreduced. -/
+theorem mixed8_mul_avx512 : Mixed8Mul Code.X64.mixed8MulAvx512 mixed8MulWrites := by
+  intro _ c k s h0 h1 h2 h3
+  simp only [zmm] at h0 h1 h2 h3
+  simp only [Runs, Code.X64.mixed8MulAvx512]
+  repeat field_step
+  refine wp_nil ⟨?_, ?_, ?_, ?_, ?_, ?_, by field_keeps⟩
+  all_goals
+    apply eq_of_blocks
+    intro j
+    simp only [zmm, get_setAvxReg_zmm, reduceCtorEq, ite_true, ite_false, BitVec.reduceExtractLsb', AvxWidth.bits,
+      block_clmulLanes, j.isLt, block_plane, block_evens, block_odds, zip8, Function.comp_apply, h0, h1, h2, h3]
+    field_eval []
+    simp only [q2_high_low, clmul_bits]
+
 /-- `mixed8_reduce_avx512.s` reduces each lane of the accumulators. -/
 theorem mixed8_reduce_avx512 : Mixed8Reduce Code.X64.mixed8ReduceAvx512 mixed8ReduceWrites := by
   intro _ e0 e1 e2 o0 o1 o2 s h8 h9 h10 h11 h12 h13 h4
@@ -76,6 +93,26 @@ theorem mixed8_reduce_avx512 : Mixed8Reduce Code.X64.mixed8ReduceAvx512 mixed8Re
     simp only [add_self_eq_shiftLeft, q2_xor, mapLanes_q2]
     rw [spill_fold_eq_reduceBV, spill_fold_eq_reduceBV]
     simp only [bits_reduceK, high_q2, low_q2]
+
+-- Opaque `clmulK` keeps `field_cancel`'s `ac_nf` from unfolding the carry-less products, which recurses too deep.
+attribute [local irreducible] clmulK in
+/-- `e8_mul_unreduced_avx512.s` computes eight `E` products before the reductions, the even and odd lanes apart. -/
+theorem e8_mul_unreduced_avx512 : E8MulUnreduced Code.X64.e8MulUnreducedAvx512 e8MulUnreducedWrites := by
+  intro _ x y s h0 h1 h2 h5 h6 h7
+  simp only [zmm] at h0 h1 h2 h5 h6 h7
+  simp only [Runs, Code.X64.e8MulUnreducedAvx512]
+  repeat field_step
+  refine wp_nil ⟨?_, ?_, ?_, ?_, ?_, ?_, by field_keeps⟩
+  all_goals
+    apply eq_of_blocks
+    intro j
+    simp only [zmm, get_setAvxReg_zmm, reduceCtorEq, ite_true, ite_false, BitVec.reduceExtractLsb', AvxWidth.bits,
+      block_xor, block_clmulLanes, ternaryLogic_xor3, j.isLt, block_plane, block_evens, block_odds, zip8,
+      Function.comp_apply, h0, h1, h2, h5, h6, h7]
+    field_eval []
+  all_goals
+    simp only [← q2_xor, q2_high_low, clmul_xor_left, clmul_xor_right, clmul_bits, unreducedE]
+    field_cancel
 
 /-- `sum8_reduce_avx512.s` adds the blocks of a sum and reduces it to one `E`. -/
 theorem sum8_reduce_avx512 : Sum8Reduce Code.X64.sum8ReduceAvx512 sum8ReduceWrites := by

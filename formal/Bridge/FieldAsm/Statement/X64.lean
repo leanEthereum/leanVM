@@ -129,6 +129,18 @@ def E8MulSum (code : Program) (writes : List RegMm) : Prop :=
         zmm s' .mm17 = evens (zip8 (unreducedE 1) x y) ^^^ odds (zip8 (unreducedE 1) x y) ∧
         zmm s' .mm18 = evens (zip8 (unreducedE 2) x y) ^^^ odds (zip8 (unreducedE 2) x y) ∧ Keeps writes s s'
 
+/-- Eight `E` products before the reductions of `K`, lane by lane, inputs as in `E8Mul` but no spill table: the even
+lanes' coefficients in `zmm8`, `zmm20`, `zmm21`, the odd lanes' in `zmm9`, `zmm23`, `zmm24`. -/
+def E8MulUnreduced (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (x y : Fin 8 → E) (s : MachineData),
+    zmm s .mm0 = plane (E.c0 ∘ x) → zmm s .mm1 = plane (E.c1 ∘ x) → zmm s .mm2 = plane (E.c2 ∘ x) →
+    zmm s .mm5 = plane (E.c0 ∘ y) → zmm s .mm6 = plane (E.c1 ∘ y) → zmm s .mm7 = plane (E.c2 ∘ y) →
+    Runs code s fun s' ↦
+      zmm s' .mm8 = evens (zip8 (unreducedE 0) x y) ∧ zmm s' .mm20 = evens (zip8 (unreducedE 1) x y) ∧
+        zmm s' .mm21 = evens (zip8 (unreducedE 2) x y) ∧ zmm s' .mm9 = odds (zip8 (unreducedE 0) x y) ∧
+        zmm s' .mm23 = odds (zip8 (unreducedE 1) x y) ∧ zmm s' .mm24 = odds (zip8 (unreducedE 2) x y) ∧
+        Keeps writes s s'
+
 /-- The block sums of `zmm16` to `zmm18`, reduced: `xmm0 = [c0, c1]`, `low xmm1 = c2`. -/
 def Sum8Reduce (code : Program) (writes : List RegMm) : Prop :=
   ∀ [Host] (v0 v1 v2 : BitVec 512) (s : MachineData),
@@ -147,6 +159,18 @@ def Mixed8Add (code : Program) (writes : List RegMm) : Prop :=
       zmm s' .mm8 = e0 ^^^ evens (zip8 clmulK (E.c0 ∘ c) k) ∧ zmm s' .mm9 = e1 ^^^ evens (zip8 clmulK (E.c1 ∘ c) k) ∧
         zmm s' .mm10 = e2 ^^^ evens (zip8 clmulK (E.c2 ∘ c) k) ∧ zmm s' .mm11 = o0 ^^^ odds (zip8 clmulK (E.c0 ∘ c) k) ∧
         zmm s' .mm12 = o1 ^^^ odds (zip8 clmulK (E.c1 ∘ c) k) ∧ zmm s' .mm13 = o2 ^^^ odds (zip8 clmulK (E.c2 ∘ c) k) ∧
+        Keeps writes s s'
+
+/-- Eight unreduced products `c * k`: the even lanes' coefficients in `zmm8` to `zmm10`, the odd lanes' in `zmm11` to
+`zmm13`. -/
+def Mixed8Mul (code : Program) (writes : List RegMm) : Prop :=
+  ∀ [Host] (c : Fin 8 → E) (k : Fin 8 → K) (s : MachineData),
+    zmm s .mm0 = plane (E.c0 ∘ c) → zmm s .mm1 = plane (E.c1 ∘ c) → zmm s .mm2 = plane (E.c2 ∘ c) →
+    zmm s .mm3 = plane k →
+    Runs code s fun s' ↦
+      zmm s' .mm8 = evens (zip8 clmulK (E.c0 ∘ c) k) ∧ zmm s' .mm9 = evens (zip8 clmulK (E.c1 ∘ c) k) ∧
+        zmm s' .mm10 = evens (zip8 clmulK (E.c2 ∘ c) k) ∧ zmm s' .mm11 = odds (zip8 clmulK (E.c0 ∘ c) k) ∧
+        zmm s' .mm12 = odds (zip8 clmulK (E.c1 ∘ c) k) ∧ zmm s' .mm13 = odds (zip8 clmulK (E.c2 ∘ c) k) ∧
         Keeps writes s s'
 
 /-- The even lanes' sums in `zmm8` to `zmm10` and the odd lanes' in `zmm11` to `zmm13`, reduced lane by lane. -/
@@ -333,7 +357,14 @@ abbrev e8MulSumWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm1
 /-- The registers the reduction of the block sums writes. -/
 abbrev sum8ReduceWrites : List RegMm := [.mm0, .mm1, .mm2, .mm3, .mm5, .mm6, .mm7, .mm8, .mm16, .mm17, .mm18]
 
-/-- The registers the eight-lane mixed products write. -/
+/-- The registers the unreduced eight-lane `E` products write. -/
+abbrev e8MulUnreducedWrites : List RegMm := [.mm8, .mm9, .mm10, .mm14, .mm15, .mm16, .mm17, .mm18, .mm19, .mm20,
+  .mm21, .mm22, .mm23, .mm24, .mm25]
+
+/-- The registers the unreduced mixed products write. -/
+abbrev mixed8MulWrites : List RegMm := [.mm8, .mm9, .mm10, .mm11, .mm12, .mm13]
+
+/-- The registers the mixed products' accumulation writes. -/
 abbrev mixed8AddWrites : List RegMm := [.mm0, .mm1, .mm2, .mm8, .mm9, .mm10, .mm11, .mm12, .mm13, .mm14, .mm15, .mm16]
 
 /-- The registers the lane-by-lane reduction writes. -/
@@ -372,6 +403,8 @@ structure Theorems : Prop where
   e8MulSumAvx512 : E8MulSum Code.X64.e8MulSumAvx512 e8MulSumWrites
   sum8ReduceAvx512 : Sum8Reduce Code.X64.sum8ReduceAvx512 sum8ReduceWrites
   mixed8AddAvx512 : Mixed8Add Code.X64.mixed8AddAvx512 mixed8AddWrites
+  mixed8MulAvx512 : Mixed8Mul Code.X64.mixed8MulAvx512 mixed8MulWrites
+  e8MulUnreducedAvx512 : E8MulUnreduced Code.X64.e8MulUnreducedAvx512 e8MulUnreducedWrites
   mixed8ReduceAvx512 : Mixed8Reduce Code.X64.mixed8ReduceAvx512 mixed8ReduceWrites
   dotBaseAvx512 : DotBase Code.X64.dotBaseAvx512 dotBaseGprs dotBaseWrites
   e4MulUnreducedAvx512 : E4MulUnreduced Code.X64.e4MulUnreducedAvx512 e4MulUnreducedWrites

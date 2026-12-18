@@ -18,7 +18,7 @@ path = "../Spec"
 [[require]]
 name = "Kraken"
 git = "https://github.com/tcoratger/kraken"
-rev = "a5cb7ca027da45f0a5f1869836c48023c71483e2"
+rev = "8d0778eb31222755d64b364b7eb561fb47ec3f53"
 
 # What the end theorems on rustc's machine code state: the statements
 # (`SphincsAsm/Statement/`, `XmssAsm/Statement/`), the ELF host and layout they read (`Elf/`), the ingested assembly (`NativeRustc*/Code`,
@@ -92,6 +92,10 @@ name = "fieldE8MulAvx512"
 path = "../../crates/field/asm/x86_64/e8_mul_avx512.s"
 
 [[input_file]]
+name = "fieldE8MulUnreducedAvx512"
+path = "../../crates/field/asm/x86_64/e8_mul_unreduced_avx512.s"
+
+[[input_file]]
 name = "fieldE8MulSumAvx512"
 path = "../../crates/field/asm/x86_64/e8_mul_sum_avx512.s"
 
@@ -150,6 +154,10 @@ path = "../../crates/field/asm/x86_64/k_mul_avx.s"
 [[input_file]]
 name = "fieldMixed8AddAvx512"
 path = "../../crates/field/asm/x86_64/mixed8_add_avx512.s"
+
+[[input_file]]
+name = "fieldMixed8MulAvx512"
+path = "../../crates/field/asm/x86_64/mixed8_mul_avx512.s"
 
 [[input_file]]
 name = "fieldMixed8ReduceAvx512"
@@ -298,14 +306,15 @@ roots = []
 globs = ["Bridge.FieldAsm.Code.+"]
 needs = [
   "@/fieldDotBaseAvx512", "@/fieldE4MulUnreducedAvx512", "@/fieldE4ReduceAvx512", "@/fieldE8MulAvx512",
-  "@/fieldE8MulSumAvx512", "@/fieldEInvFrobAvx", "@/fieldEInvMulAvx", "@/fieldEInvNormAvx", "@/fieldEMulAvx",
-  "@/fieldEMulAvx512", "@/fieldEMulKAvx", "@/fieldEMulKUnreducedAvx", "@/fieldEMulUnreducedAvx", "@/fieldEReduceAvx",
-  "@/fieldESquareAvx", "@/fieldK8MulAvx512", "@/fieldKInvAvx", "@/fieldKMulAvx", "@/fieldMixed8AddAvx512",
-  "@/fieldMixed8ReduceAvx512", "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon", "@/fieldEInvModulusNeon",
-  "@/fieldEInvMulNeon", "@/fieldEInvNormNeon", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3", "@/fieldEMulKUnreducedNeon",
-  "@/fieldEMulNeon", "@/fieldEMulNeonSha3", "@/fieldEMulUnreducedNeon", "@/fieldEMulUnreducedNeonSha3",
-  "@/fieldEReduceNeon", "@/fieldEReduceNeonSha3", "@/fieldESquareNeon", "@/fieldESquareNeonSha3", "@/fieldKInvNeon",
-  "@/fieldKInvNeonSha3", "@/fieldKMulNeon", "@/fieldKMulNeonSha3"
+  "@/fieldE8MulSumAvx512", "@/fieldE8MulUnreducedAvx512", "@/fieldEInvFrobAvx", "@/fieldEInvMulAvx",
+  "@/fieldEInvNormAvx", "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx", "@/fieldEMulKUnreducedAvx",
+  "@/fieldEMulUnreducedAvx", "@/fieldEReduceAvx", "@/fieldESquareAvx", "@/fieldK8MulAvx512", "@/fieldKInvAvx",
+  "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8MulAvx512", "@/fieldMixed8ReduceAvx512",
+  "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon", "@/fieldEInvModulusNeon", "@/fieldEInvMulNeon",
+  "@/fieldEInvNormNeon", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3", "@/fieldEMulKUnreducedNeon", "@/fieldEMulNeon",
+  "@/fieldEMulNeonSha3", "@/fieldEMulUnreducedNeon", "@/fieldEMulUnreducedNeonSha3", "@/fieldEReduceNeon",
+  "@/fieldEReduceNeonSha3", "@/fieldESquareNeon", "@/fieldESquareNeonSha3", "@/fieldKInvNeon", "@/fieldKInvNeonSha3",
+  "@/fieldKMulNeon", "@/fieldKMulNeonSha3"
 ]
 
 [[lean_lib]]

@@ -352,7 +352,12 @@ impl F192Unreduced {
     }
 
     /// Build from three 128-bit coefficients given as `[low, high]` words.
-    #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2"))]
+    #[cfg(all(
+        target_arch = "x86_64",
+        target_feature = "vpclmulqdq",
+        target_feature = "avx2",
+        not(target_feature = "avx512f")
+    ))]
     #[inline]
     pub(crate) const fn from_coeffs(coeffs: [[u64; 2]; 3]) -> Self {
         Self { coeffs }
@@ -417,13 +422,6 @@ pub mod x86_64 {
         unsafe { core::mem::transmute_copy(&v) }
     }
 
-    /// Two 64-bit words as one register, `lo` in the low qword.
-    #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline(always)]
-    pub(crate) fn pair(lo: u64, hi: u64) -> __m128i {
-        bits::<[u64; 2], __m128i>([lo, hi])
-    }
-
     /// Karatsuba recombination and y-fold in one step, for any register width.
     ///
     /// Composing the two linear maps leaves a short XOR network:
@@ -441,8 +439,8 @@ pub mod x86_64 {
         [xor(xor(q, p1), p2), xor(q, p01), xor(xor(p0, p1), p02)]
     }
 
-    /// `g(spill)` per top nibble `n` of a high word, in each 128-bit lane (see `G_SPILL`'s 512-bit
-    /// form): `spill = n ^ n>>1 ^ n>>3` are the bits that `g(hi)` pushes past x^63.
+    /// `g(spill)` per top nibble `n` of a high word, in each 128-bit lane: `spill = n ^ n>>1 ^ n>>3` are the bits that
+    /// `g(hi)` pushes past x^63.
     #[cfg(target_feature = "ssse3")]
     static G_SPILL_256: [u8; 32] = {
         let mut t = [0u8; 32];
@@ -623,29 +621,6 @@ pub mod x86_64 {
         std::array::from_fn(|i| F192Unreduced {
             coeffs: [d[0][i], d[1][i], d[2][i]],
         })
-    }
-
-    /// The six products of a shared pair of operand registers against eight packed scalars.
-    ///
-    /// `a` lane `j` meets `k_2j` through `lo` and `k_2j+1` through `hi`.
-    /// Returns the products of `(a_lo, a_hi)` by `k_2j`, then by `k_2j+1`.
-    ///
-    /// # Safety
-    ///
-    /// Callable only where vpclmulqdq and avx512f are enabled.
-    #[cfg(all(target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    #[inline]
-    #[target_feature(enable = "vpclmulqdq", enable = "avx512f")]
-    pub(crate) fn mul_by_pairs(lo: __m512i, hi: __m512i, c2: __m512i, k: __m512i) -> [__m512i; 6] {
-        // Immediate bit 0 picks the qword of the first operand, bit 4 that of the second.
-        [
-            _mm512_clmulepi64_epi128::<0x00>(lo, k),
-            _mm512_clmulepi64_epi128::<0x01>(lo, k),
-            _mm512_clmulepi64_epi128::<0x10>(hi, k),
-            _mm512_clmulepi64_epi128::<0x11>(hi, k),
-            _mm512_clmulepi64_epi128::<0x00>(c2, k),
-            _mm512_clmulepi64_epi128::<0x11>(c2, k),
-        ]
     }
 
     /// The six products of `mul_by_pairs` on two lanes, for a machine with VPCLMULQDQ but no AVX-512.

@@ -64,11 +64,17 @@ def k8MulAvx512 : Program := field_x64 "k8_mul_avx512"
 /-- Eight `E` products, unreduced and summed over pairs of lanes, with AVX-512. -/
 def e8MulSumAvx512 : Program := field_x64 "e8_mul_sum_avx512"
 
+/-- Eight `E` products before the reductions of `K`, the even lanes' then the odd lanes', with AVX-512. -/
+def e8MulUnreducedAvx512 : Program := field_x64 "e8_mul_unreduced_avx512"
+
 /-- The block sums of three accumulators, reduced, with AVX-512. -/
 def sum8ReduceAvx512 : Program := field_x64 "sum8_reduce_avx512"
 
 /-- Eight products of an `E` element by a `K` element, unreduced and accumulated, with AVX-512. -/
 def mixed8AddAvx512 : Program := field_x64 "mixed8_add_avx512"
+
+/-- Eight products of an `E` element by a `K` element, unreduced, with AVX-512. -/
+def mixed8MulAvx512 : Program := field_x64 "mixed8_mul_avx512"
 
 /-- Eight lanes' unreduced sums, reduced, with AVX-512. -/
 def mixed8ReduceAvx512 : Program := field_x64 "mixed8_reduce_avx512"

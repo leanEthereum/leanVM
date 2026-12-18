@@ -858,6 +858,21 @@ private theorem avxOperation_interp_frame [Labels] [AddressSize] {d₀ d₂₀ :
     refine avxRegOrMem_frame src2 p false hf (fun b _ _ hf1 h1 => ?_) h
     refine avxRegOrMem_frame src1 p false hf1 (fun a _ _ hf2 h2 => ?_) h1
     exact setAvx_frame dst _ p false hf2 hnext h2
+  | vpermt2q dst idx src2 =>
+    dsimp only [AvxOperation.interp] at h ⊢
+    refine avxRegOrMem_frame src2 p false hf (fun b _ _ hf1 h1 => ?_) h
+    refine avxRegOrMem_frame idx p false hf1 (fun i _ _ hf2 h2 => ?_) h1
+    refine avxRegOrMem_frame dst p false hf2 (fun a _ _ hf3 h3 => ?_) h2
+    exact setAvx_frame dst _ p false hf3 hnext h3
+  | vpermq dst src imm =>
+    dsimp only [AvxOperation.interp] at h ⊢
+    refine avxRegOrMem_frame src p false hf (fun a _ _ hf1 h1 => ?_) h
+    exact setAvx_frame dst _ p false hf1 hnext h1
+  | vperm2i128 dst src1 src2 imm =>
+    dsimp only [AvxOperation.interp] at h ⊢
+    refine avxRegOrMem_frame src2 p false hf (fun b _ _ hf1 h1 => ?_) h
+    refine avxRegOrMem_frame src1 p false hf1 (fun a _ _ hf2 h2 => ?_) h1
+    exact setAvx_frame dst _ p false hf2 hnext h2
   | vpextrq dst src imm =>
     dsimp only [AvxOperation.interp] at h ⊢
     exact set_frame dst _ p hf hnext h

@@ -11,8 +11,12 @@ use core::mem::MaybeUninit;
 use core::ops::{Add, AddAssign, BitXor, BitXorAssign, Mul};
 
 use super::gf2_64::F64;
-use super::gf2_64x3::F192;
+use super::gf2_64x3::{F192, F192Unreduced};
 use crate::simd::transpose8;
+
+// The fragments of crate `field` this module inlines are built only with avx512bw.
+#[cfg(not(target_feature = "avx512bw"))]
+compile_error!("the eight-lane kernels need avx512bw, which every CPU with avx512f and vpclmulqdq has");
 
 /// Eight elements; register `k` is coefficient `k` of lanes `0..8`.
 #[derive(Clone, Copy, Debug)]
@@ -28,7 +32,19 @@ pub struct Sum8([__m512i; 3]);
 
 /// Eight `K` elements in one register.
 #[derive(Clone, Copy, Debug)]
+#[repr(transparent)]
 pub struct F64x8(__m512i);
+
+// SAFETY: `repr(transparent)` over a vector, which has no invalid bit pattern.
+unsafe impl crate::Plain for F64x8 {}
+
+/// Unreduced products of eight elements, lane by lane: block `j` of `even[k]` is the 128-bit coefficient `k` of lane
+/// `2j`, and of `odd[k]` of lane `2j + 1`.
+#[derive(Clone, Copy, Debug)]
+pub struct Acc8 {
+    even: [__m512i; 3],
+    odd: [__m512i; 3],
+}
 
 /// Per-lane unreduced sums of mixed products `c · k`, `c ∈ E` and `k ∈ K`.
 #[derive(Clone, Copy, Debug)]
@@ -241,6 +257,20 @@ impl F192x8 {
         Self(std::array::from_fn(|k| select(a.0[k], HI, b.0[k]))).write(&mut halves[1]);
     }
 
+    /// The lane-wise products, unreduced.
+    #[inline(always)]
+    pub fn mul_unreduced(self, b: Self) -> Acc8 {
+        let (even, odd) = ::field::x8::e8_mul_unreduced(self.0, b.0);
+        Acc8 { even, odd }
+    }
+
+    /// The lane-wise products by `k`, unreduced.
+    #[inline(always)]
+    pub fn mul_base_unreduced(self, k: F64x8) -> Acc8 {
+        let (even, odd) = ::field::x8::mixed8_mul(self.0, k.0);
+        Acc8 { even, odd }
+    }
+
     /// The lane-wise products, summed over the lanes and left unreduced.
     #[inline(always)]
     pub fn mul_sum(self, b: Self) -> Sum8 {
@@ -260,6 +290,15 @@ impl AddAssign for F192x8 {
     #[inline(always)]
     fn add_assign(&mut self, rhs: Self) {
         *self = *self + rhs;
+    }
+}
+
+/// The embedding of the base field.
+impl From<F64x8> for F192x8 {
+    #[inline(always)]
+    fn from(k: F64x8) -> Self {
+        let zero = crate::simd::from_words([0; 8]);
+        Self([k.0, zero, zero])
     }
 }
 
@@ -299,6 +338,12 @@ impl BitXorAssign for Sum8 {
 }
 
 impl F64x8 {
+    /// Eight consecutive elements, under `f192x8`'s name.
+    #[inline(always)]
+    pub fn from_array(k: &[F64; 8]) -> Self {
+        Self::load(k)
+    }
+
     #[inline(always)]
     pub fn new(k: [F64; 8]) -> Self {
         Self::load(&k)
@@ -319,6 +364,67 @@ impl F64x8 {
     pub fn to_array(self) -> [F64; 8] {
         // SAFETY: both are 64 bytes.
         unsafe { std::mem::transmute(self.0) }
+    }
+}
+
+impl Add for F64x8 {
+    type Output = Self;
+    #[inline(always)]
+    fn add(self, rhs: Self) -> Self {
+        Self(xor(self.0, rhs.0))
+    }
+}
+
+impl Acc8 {
+    /// No product.
+    pub const ZERO: Self = Self {
+        even: [crate::simd::from_words([0; 8]); 3],
+        odd: [crate::simd::from_words([0; 8]); 3],
+    };
+
+    /// The sum of the eight lanes, reduced.
+    #[inline]
+    pub fn reduce(self) -> F192 {
+        let e = ::field::x8::sum8_reduce(std::array::from_fn(|k| xor(self.even[k], self.odd[k])));
+        F192::new(e.c0, e.c1, e.c2)
+    }
+
+    /// Every lane reduced on its own.
+    #[inline(always)]
+    pub fn reduce_lanes(self) -> F192x8 {
+        F192x8(::field::x8::mixed8_reduce(self.even, self.odd))
+    }
+}
+
+impl From<F192Unreduced> for Acc8 {
+    /// One scalar product, in lane 0.
+    #[inline]
+    fn from(u: F192Unreduced) -> Self {
+        let lane = |[lo, hi]: [u64; 2]| crate::simd::from_words([lo, hi, 0, 0, 0, 0, 0, 0]);
+        let [c0, c1, c2] = u.coeffs();
+        Self {
+            even: [lane(c0), lane(c1), lane(c2)],
+            odd: Self::ZERO.odd,
+        }
+    }
+}
+
+impl BitXorAssign for Acc8 {
+    #[inline(always)]
+    fn bitxor_assign(&mut self, rhs: Self) {
+        for k in 0..3 {
+            self.even[k] = xor(self.even[k], rhs.even[k]);
+            self.odd[k] = xor(self.odd[k], rhs.odd[k]);
+        }
+    }
+}
+
+impl BitXor for Acc8 {
+    type Output = Self;
+    #[inline(always)]
+    fn bitxor(mut self, rhs: Self) -> Self {
+        self ^= rhs;
+        self
     }
 }
 

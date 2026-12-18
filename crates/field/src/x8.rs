@@ -86,6 +86,50 @@ pub fn e8_mul_sum(a: [__m512i; 3], b: [__m512i; 3]) -> [__m512i; 3] {
     [s0, s1, s2]
 }
 
+/// `a * b` lane by lane before the reductions of `K`: the even lanes' coefficients, then the odd lanes'.
+///
+/// Block `j` of each is the 128-bit coefficient of lane `2j` or `2j + 1`: `e8_mul_unreduced_avx512.s`.
+#[inline(always)]
+pub fn e8_mul_unreduced(a: [__m512i; 3], b: [__m512i; 3]) -> ([__m512i; 3], [__m512i; 3]) {
+    let (e0, e1, e2, o0, o1, o2): (__m512i, __m512i, __m512i, __m512i, __m512i, __m512i);
+    // SAFETY: the fragment writes only the registers listed, and no memory, stack or flag.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/e8_mul_unreduced_avx512.s"),
+            in("zmm0") a[0],
+            in("zmm1") a[1],
+            in("zmm2") a[2],
+            in("zmm5") b[0],
+            in("zmm6") b[1],
+            in("zmm7") b[2],
+            out("zmm8") e0, out("zmm9") o0, out("zmm10") _, out("zmm14") _, out("zmm15") _, out("zmm16") _,
+            out("zmm17") _, out("zmm18") _, out("zmm19") _, out("zmm20") e1, out("zmm21") e2, out("zmm22") _,
+            out("zmm23") o1, out("zmm24") o2, out("zmm25") _,
+            options(att_syntax, pure, nomem, nostack, preserves_flags),
+        );
+    }
+    ([e0, e1, e2], [o0, o1, o2])
+}
+
+/// `c * k` lane by lane, unreduced, the even lanes' coefficients then the odd lanes': `mixed8_mul_avx512.s`.
+#[inline(always)]
+pub fn mixed8_mul(c: [__m512i; 3], k: __m512i) -> ([__m512i; 3], [__m512i; 3]) {
+    let (e0, e1, e2, o0, o1, o2): (__m512i, __m512i, __m512i, __m512i, __m512i, __m512i);
+    // SAFETY: the fragment writes only the registers listed, and no memory, stack or flag.
+    unsafe {
+        asm!(
+            include_str!("../asm/x86_64/mixed8_mul_avx512.s"),
+            in("zmm0") c[0],
+            in("zmm1") c[1],
+            in("zmm2") c[2],
+            in("zmm3") k,
+            out("zmm8") e0, out("zmm9") e1, out("zmm10") e2, out("zmm11") o0, out("zmm12") o1, out("zmm13") o2,
+            options(att_syntax, pure, nomem, nostack, preserves_flags),
+        );
+    }
+    ([e0, e1, e2], [o0, o1, o2])
+}
+
 /// The sum of each accumulator's 128-bit blocks, reduced: `sum8_reduce_avx512.s`.
 #[inline]
 pub fn sum8_reduce(s: [__m512i; 3]) -> E {

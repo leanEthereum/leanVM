@@ -37,6 +37,8 @@ theorem theorems_hold : FieldAsm.Statement.X64.Theorems where
   e8MulSumAvx512 := e8_mul_sum_avx512
   sum8ReduceAvx512 := sum8_reduce_avx512
   mixed8AddAvx512 := mixed8_add_avx512
+  mixed8MulAvx512 := mixed8_mul_avx512
+  e8MulUnreducedAvx512 := e8_mul_unreduced_avx512
   mixed8ReduceAvx512 := mixed8_reduce_avx512
   dotBaseAvx512 := dot_base_avx512
   e4MulUnreducedAvx512 := e4_mul_unreduced_avx512
