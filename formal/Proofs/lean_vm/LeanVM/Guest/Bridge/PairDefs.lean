@@ -16,6 +16,9 @@ A computed hint (`compHint`: neither a witness nor an allocation) reads and writ
 
 - each frame value at its certificate cell, in `[2, n)`, no hint-only cell, its number below `2^30`, where the alignment's cell map is the certificate's (`cellOk`);
 - each buffer read from offset `0`, of length in `(0, 2^30)`, its pointer at its certificate cell or a hint-only cell, allocated and written whole by a hint among the body's spine (`spine`: its top-level atoms before the first return or branch or `match` that may return, on every path that returns).
+
+`ptrOk sp ag p`: the spine `sp` and the arms `ag` of its branches pin the heap pointer `p` (`WitDefs.lean`'s witness
+check and `ExecHeapCheck.lean`'s heap runs read it).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -90,6 +93,33 @@ def allocOf : Atom → Option V
   | .hint (.alloc d _) => some d
   | .hint (.allocDyn d _) => some d
   | _ => none
+
+/-- A load's pointer. -/
+def loadPtr : Atom → Option V
+  | .load _ p _ => some p
+  | _ => none
+
+/-- A load's pointer, at offset `0`. -/
+def loadPtr0 : Atom → Option V
+  | .load _ p 0 => some p
+  | _ => none
+
+/-- A heap hint's pointer, writing from offset `0` at least one word. -/
+def heapPtr0 (a : Atom) : Option V :=
+  match atomHeapDest? a with
+  | some (p, 0, _ + 1) => some p
+  | _ => none
+
+/-- An atom passing `t` on the spine `sp`, or in every arm of one of the branches `ag`. -/
+def pins (sp : List Atom) (ag : List (List (List Atom))) (t : Atom → Bool) : Bool :=
+  sp.any t || ag.any fun g ↦ g.all fun arm ↦ arm.any t
+
+/-- **The spine pins a heap pointer**: in `K` by its allocation or a load through it, a word of
+the memory by a load through it at offset `0` or a heap hint writing from offset `0`; a load on the
+spine `sp` or in every arm of one of its branches `ag` (`pins`). -/
+def ptrOk (sp : List Atom) (ag : List (List (List Atom))) (p : V) : Bool :=
+  (sp.any (fun a ↦ allocOf a == some p) || pins sp ag (fun a ↦ loadPtr a == some p)) &&
+    (pins sp ag (fun a ↦ loadPtr0 a == some p) || sp.any (fun a ↦ heapPtr0 a == some p))
 
 /-- A frame value at its certificate cell (of the cell map `loc`), in `[2, n)`, no hint-only cell (of
 `extra`), its number below `2^30`. -/

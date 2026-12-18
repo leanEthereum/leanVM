@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.MulNz
 public import LeanVM.Core.Renumber
-public import LeanVM.Guest.CoreMode.Fam.Spine
+public import LeanVM.Guest.Bridge.Track
 
 /-!
 # The back-solved products' check by runs
@@ -102,7 +102,7 @@ theorem mnChain_sound {ss : List Stmt} : ∀ (rest : List (ℕ × List V × List
     have hsplit : ss.drop o = (ss.drop o).take n ++ ss.drop (o + n) := by
       rw [← List.drop_drop]
       exact (List.take_append_drop n _).symm
-    rw [hsplit, walk_append] at he
+    rw [hsplit, Bridge.walk_append] at he
     cases hA : walk σ ((ss.drop o).take n) with
     | fall es1 =>
       rw [hA] at he

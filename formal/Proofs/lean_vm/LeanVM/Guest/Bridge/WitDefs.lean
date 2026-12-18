@@ -21,7 +21,7 @@ witness hint atom of the body at any depth: each value of a stack destination, a
 heap one, at its cell in `[2, n)` and no hint-only cell (`cellOkX`), a heap pointer possibly at a
 hint-only cell instead.
 
-`ptrOk sp ag p`: the spine `sp` and the arms `ag` of its branches (`armSpines`) pin the heap pointer
+`ptrOk sp ag p` (`PairDefs.lean`): the spine `sp` and the arms `ag` of its branches (`armSpines`) pin the heap pointer
 `p`. In `K` by its allocation or a load through it; a word of the memory by a load through it at
 offset `0`, or a heap hint writing through it from offset `0`. A load is on the spine or in every arm
 of one of its branches (`pins`). A heap witness pointer they do not pin is left to the caller.
@@ -35,33 +35,6 @@ namespace LeanVM.Guest.Bridge
 open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
-
-/-- A load's pointer. -/
-def loadPtr : Atom → Option V
-  | .load _ p _ => some p
-  | _ => none
-
-/-- A load's pointer, at offset `0`. -/
-def loadPtr0 : Atom → Option V
-  | .load _ p 0 => some p
-  | _ => none
-
-/-- A heap hint's pointer, writing from offset `0` at least one word. -/
-def heapPtr0 (a : Atom) : Option V :=
-  match atomHeapDest? a with
-  | some (p, 0, _ + 1) => some p
-  | _ => none
-
-/-- An atom passing `t` on the spine `sp`, or in every arm of one of the branches `ag`. -/
-def pins (sp : List Atom) (ag : List (List (List Atom))) (t : Atom → Bool) : Bool :=
-  sp.any t || ag.any fun g ↦ g.all fun arm ↦ arm.any t
-
-/-- **The spine pins a heap pointer**: in `K` by its allocation or a load through it, a word of
-the memory by a load through it at offset `0` or a heap hint writing from offset `0`; a load on the
-spine `sp` or in every arm of one of its branches `ag` (`pins`). -/
-def ptrOk (sp : List Atom) (ag : List (List (List Atom))) (p : V) : Bool :=
-  (sp.any (fun a ↦ allocOf a == some p) || pins sp ag (fun a ↦ loadPtr a == some p)) &&
-    (pins sp ag (fun a ↦ loadPtr0 a == some p) || sp.any (fun a ↦ heapPtr0 a == some p))
 
 /-- A frame value at its cell of the context's map, in `[2, n)`, no hint-only cell, its number below
 `2^30`. -/
