@@ -563,7 +563,7 @@ makes the compiled toy verifier accept with probability at most
 theorem toy_accept_le (A : OracleComp KeccakCalls (Unit × Proof)) (QA : ℕ)
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-      (QA + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (QA + 3) := by
+      (QA + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds.refsOf (QA + 3) := by
   have h := romSound toyProg toyCert toySeeds (fun _ ↦ toy_rootOk) toy_rowsFit _ toy_eps A QA hA 3
     toy_queryBound
   simp only [toy_doomed, and_true, card_E, Nat.cast_pow, Nat.cast_ofNat] at h
@@ -574,7 +574,7 @@ def toyAdv : OracleComp KeccakCalls (Unit × Proof) := pure ((), [0])
 
 /-- The theorem at the concrete adversary. -/
 example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.2 = true] ≤
-    (0 + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3) :=
+    (0 + 3 : ℕ) * (2 ^ 192 : ℝ≥0∞)⁻¹ + failBound toySeeds.refsOf (0 + 3) :=
   toy_accept_le _ 0 trivial
 
 /-! ### Negative checks -/
@@ -585,7 +585,8 @@ example : powOk 70 0 = true := by decide
 
 /-- Extraction from no answers gives the zero row of the width. -/
 example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
-  have : ¬ ∃ o : Opening, openOneWithHash (m := Option) (lookH []) r ht w p o = some true := by
+  have : ¬ ∃ o : Merkle.Opening 4,
+      Merkle.openOne (m := Option) (lookH []) r ht w p o = some true := by
     rintro ⟨o, ho⟩
     obtain ⟨-, -, ld, hld, -⟩ := (openOne_eq_some_true_iff _ _ _ _ _ _).mp ho
     simp at hld

@@ -71,7 +71,7 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
     Sound.leanVmSeeds (fun x ↦ Sound.rootOk_stmtHistory x) Sound.rowsFit_anyProgram εmsg
     (Sound.anyCert_bound Whir.Params.openingIface) A Q hA leanVmQueryBound
     Sound.isTotalQueryBound_leanVmFam
-    (fun z ℓ ↦ Fail Sound.leanVmSeeds ℓ ∨
+    (fun z ℓ ↦ Fail Sound.leanVmSeeds.refsOf ℓ ∨
       Rom.verify (lookH ℓ) (lookF ℓ)
         (leanVmSeed (bytecodeWords z.1.1) (publicInputDigest z.1.2))
         (leanVmVerifierProgram (bytecodeWords z.1.1) (publicInputDigest z.1.2)) z.2 ≠ some true ∨
@@ -103,7 +103,7 @@ theorem knowledgeSoundnessRomAS (D : ExactDecoder) {A : Adversary} {Q : ℕ}
     by_contra hne
     simp only [not_or] at hne
     obtain ⟨⟨hn1, hn2, hn2'⟩, hn3, hn3'⟩ := hne
-    have hf : ¬ Fail Sound.leanVmSeeds w.2.2 := fun h ↦ hn1 ⟨hacc, Or.inl h⟩
+    have hf : ¬ Fail Sound.leanVmSeeds.refsOf w.2.2 := fun h ↦ hn1 ⟨hacc, Or.inl h⟩
     have hv : Rom.verify (lookH w.2.2) (lookF w.2.2)
         (leanVmSeed (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
         (leanVmVerifierProgram (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
