@@ -12,7 +12,7 @@ an announced commitment leave it empty, and a move of the script appends itself 
 So the six fold challenges of level `0` that `OpenCause` reads from the driver are those that
 `FoldInK` reads from the game's history.
 
-* `driveLazy_heard`: a move of the Merkle-lazy driver appends itself to the history.
+* `driveLazy_heard_append`: a move of the Merkle-lazy driver appends itself to the history.
 * `gameEnv_heard_*`: the same for a move of the game, in the environment.
 * `heard_runTrace`: the history of the driver at the end of a run of the strategy.
 -/
@@ -28,7 +28,7 @@ open OracleComp OracleSpec
 /-! ## A move of the driver -/
 
 /-- **A move of the Merkle-lazy driver appends itself to the history**, with its answer. -/
-theorem driveLazy_heard (fuel : Nat) (fallback : History → Nat × List Nat) (q : Move Word)
+theorem driveLazy_heard_append (fuel : Nat) (fallback : History → Nat × List Nat) (q : Move Word)
     (d : LazyDriver (List E)) (σ : RomSim) (c : RomCache)
     {y : ((q.Answer × LazyDriver (List E)) × RomSim) × RomCache}
     (hy : y ∈ support (runR ((driveLazy lazyOps fuel fallback q).run d) σ c)) :
@@ -176,7 +176,7 @@ theorem gameEnv_iop_heard {choice : ZeroKnowledgeChoice} (m : Move Word)
         GameState choice.n))) <$> (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) m).run g.driver)
         s.1 s.2) := h
   obtain ⟨y, hy, hyz⟩ := mem_support_runR_map h'
-  have := driveLazy_heard proverFuel (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
+  have := driveLazy_heard_append proverFuel (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
   have e2 := congrArg (fun t ↦ t.1.1.2.driver.heard) hyz
   have e1 := congrArg (fun t ↦ t.1.1.1) hyz
   exact e2.trans (this.trans (by rw [e1.symm.trans rfl]))
