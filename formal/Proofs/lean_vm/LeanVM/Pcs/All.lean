@@ -1,6 +1,5 @@
 module
 
-public import LeanVM.Pcs.Calls
 public import LeanVM.Pcs.Complete.Cost
 public import LeanVM.Pcs.Complete.CostCalls
 public import LeanVM.Pcs.Complete.CostProgram
@@ -62,10 +61,6 @@ public import LeanVM.Pcs.Sound.VerifierDuplex
 public import LeanVM.Pcs.Sound.VerifierPack
 public import LeanVM.Pcs.Sound.VerifierReal
 public import LeanVM.Pcs.Sound.VerifierRun
-public import LeanVM.Pcs.Weights.Basis
-public import LeanVM.Pcs.Weights.Denote
-public import LeanVM.Pcs.Weights.Prover
-public import LeanVM.Pcs.Weights.State
 public import LeanVM.Pcs.WithHash
 public import LeanVM.Pcs.Zk.Alg.Bad
 public import LeanVM.Pcs.Zk.Alg.BadConds
@@ -152,6 +147,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealDefs
 public import LeanVM.Pcs.Zk.Step.RunIdealHit
 public import LeanVM.Pcs.Zk.Step.RunIdealInv
 public import LeanVM.Pcs.Zk.Step.RunIdealOpening
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningStep
 public import LeanVM.Pcs.Zk.Step.RunIdealPlant
 public import LeanVM.Pcs.Zk.Step.RunIdealPoint
 public import LeanVM.Pcs.Zk.Step.RunIdealQueries
