@@ -390,8 +390,11 @@ level `0` in `K` among them. -/
 def wordsError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 191
 
 /-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
-point, a fresh hash of its root, with a coordinate in `K`. -/
-def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 190
+point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with
+probability at most `32 / 2^128` plus the freshness of its root and of the point's inputs, and
+the second, from any state the first leaves, with at most as much: the probability of both is
+the product. -/
+def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 41) / 2 ^ 200
 
 /-! ## The steps -/
 
