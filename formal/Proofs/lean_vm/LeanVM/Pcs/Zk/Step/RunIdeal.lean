@@ -1,6 +1,7 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.RunIdealSteps
+public import LeanVM.Pcs.Zk.Step.RunIdealSample
+public import LeanVM.Pcs.Zk.Step.RunIdealOpening
 
 /-!
 # The run against the ideal opening
@@ -349,7 +350,7 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
                 (evalWords choice.data p.toList) z' seed) ε state := by
             rw [hg2, hdrv]
           refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
-            ((opening_step hvalid st2 _ _ p _ z' seed state ε _ R hR hz.1 hd2 hs2 hfresh
+            ((opening_step_proved hvalid st2 _ _ p _ z' seed state ε _ R hR hz.1 hd2 hs2 hfresh
               B).trans (add_le_add (add_le_add (hmax z' p ε hhide) le_rfl) le_rfl))
           obtain ⟨hev, -⟩ := hy
           have hev' : (evalWords choice.data p.toList ≠ evalWords choice.data p.toList ∨
@@ -360,10 +361,10 @@ theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
           · exact absurd rfl h
           · exact .inl h
           · exact .inr h
-      · refine (add_le_add (sample_step st' _ _ p _ z' seed hdrv hseed hs' hinv') le_rfl).trans
+      · refine (add_le_add (sample_step_proved st' _ _ p _ z' seed hdrv hseed hs' hinv') le_rfl).trans
           (le_of_eq ?_)
         ring
-  · refine (add_le_add (announce_step hvalid st z _ hs hinv hz hcalls) le_rfl).trans (le_of_eq ?_)
+  · refine (add_le_add (announce_step_proved hvalid st z _ hs hinv hz hcalls) le_rfl).trans (le_of_eq ?_)
     rw [attErr]
     ring
 
@@ -606,7 +607,7 @@ theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coi
       · exact .inl (evTail_of_follows _ _ l _ _ hf (.inr h))
       · exact .inr h
   refine (prEvent_bind_le_add2 _ _ _ _ key).trans ?_
-  have h1 := hit_le hvalid c.2.1 c.2.2 hs hcalls
+  have h1 := hit_le_proved hvalid c.2.1 c.2.2 hs hcalls
   have h2 :
       Pr{let b ← masksLaw (c.1.n + 2) >>= fun l ↦
             RunBad (B c.1.n c.1.logInvRate) l (GameState.start c.1.n, c.2) <$>
@@ -664,7 +665,7 @@ theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q
       (q₂ * 32 / 2 ^ 600 + ((q₂ + 2 ^ 10) / 2 ^ 192 +
         (q₂ + 2 ^ 10) * (2 * (q₁ + 2 * 2 ^ 32) + 2 * (q₂ + 2 ^ 10) + 3) / 2 ^ 512)) +
       (1 / 2 ^ 192 + 1 * (2 * (q₁ + 2 * 2 ^ 32 + q₂ + 2 ^ 10) + 2 * 1 + 3) / 2 ^ 512) +
-      (q₁ + 2 * 2 ^ 32 + q₂ + 2 ^ 10 + 1 + 2 ^ 40) / 2 ^ 400 +
+      (q₁ + 2 * 2 ^ 32 + q₂ + 2 ^ 10 + 1 + 2 ^ 40) / 2 ^ 380 +
       ((q₁ + 2 ^ 32) / 2 ^ 315 + (2 ^ 32 / 2 ^ 192 +
         2 ^ 32 * (2 * q₁ + 2 * 2 ^ 32 + 3) / 2 ^ 512)) +
       32 / 2 ^ 128 * ((q₁ + 2 ^ 32 + 2 ^ 32) / 2 ^ 315 + (2 ^ 32 / 2 ^ 192 +
