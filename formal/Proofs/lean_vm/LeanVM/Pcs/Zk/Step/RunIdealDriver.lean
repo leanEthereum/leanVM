@@ -153,7 +153,8 @@ theorem herr_call {M r : Nat} (hr : 1 ≤ r) : herr (M + 1) (r - 1) + callErr M 
 edges and `M + 1` rooted states, and `F` at most `M` answers. -/
 def Sz (M : Nat) (s : RomSim) (c : RomCache) : Prop :=
   s.edges.length ≤ M ∧
-    (∃ L : List Common.SState, L.length ≤ M ∧ ∀ x : Common.SState, c (.inr x) ≠ none → x ∈ L) ∧
+    (∃ L : List Common.KState320, L.length ≤ M ∧
+      ∀ x : Common.KState320, c (.inr x) ≠ none → x ∈ L) ∧
       s.chains.length ≤ M + 1
 
 /-- States of a size are of any larger size. -/
@@ -170,7 +171,7 @@ theorem sz_of_sized3 {N : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) : 
   exact List.mem_filterMap.mpr ⟨.inr x, hk _ hx, rfl⟩
 
 /-- The answers of `F` of two caches are the same. -/
-def SameF (c c' : RomCache) : Prop := ∀ x : Common.SState, c' (.inr x) = c (.inr x)
+def SameF (c c' : RomCache) : Prop := ∀ x : Common.KState320, c' (.inr x) = c (.inr x)
 
 /-- A cache of the same answers of `F` keeps the size of the states. -/
 theorem Sz.sameF {M : Nat} {s : RomSim} {c c' : RomCache} (h : Sz M s c) (hc : SameF c c') :
@@ -178,7 +179,7 @@ theorem Sz.sameF {M : Nat} {s : RomSim} {c c' : RomCache} (h : Sz M s c) (hc : S
   ⟨h.1, h.2.1.imp fun _ hL ↦ ⟨hL.1, fun x hx ↦ hL.2 x (by rwa [← hc x])⟩, h.2.2⟩
 
 /-- A cache of the same answers of `F` keeps an input new and answered by `F`. -/
-theorem FreshF.sameF {s : RomSim} {c c' : RomCache} {x : Common.SState} (h : FreshF s c x)
+theorem FreshF.sameF {s : RomSim} {c c' : RomCache} {x : Common.KState320} (h : FreshF s c x)
     (hc : SameF c c') : FreshF s c' x :=
   ⟨h.1, h.2.1, by rw [hc x]; exact h.2.2⟩
 
@@ -292,23 +293,23 @@ theorem height_of_mem_support_buildTreeH (height : Nat) (word : Word) :
 
 /-- **The capacity of a state is that of an input, of an edge, of an answer of `F` among those
 of a list, or of a rooted state.** -/
-def CapHit (s : RomSim) (L : List Common.SState) (x₀ y : Common.SState) : Prop :=
+def CapHit (s : RomSim) (L : List Common.KState320) (x₀ y : Common.KState320) : Prop :=
   y.2 = x₀.2 ∨ (∃ x ∈ s.edges.map Prod.fst, y.2 = x.2) ∨ (∃ x ∈ L, y.2 = x.2) ∨
     ∃ r ∈ s.chains, y.2 = r.1.2
 
 /-- **A uniform state has such a capacity with probability at most `callErr M`.** -/
-theorem prEvent_capHit_le {M : Nat} {s : RomSim} {L : List Common.SState}
+theorem prEvent_capHit_le {M : Nat} {s : RomSim} {L : List Common.KState320}
     (he : s.edges.length ≤ M) (hL : L.length ≤ M) (hch : s.chains.length ≤ M + 1)
-    (x₀ : Common.SState) :
-    Pr{let y ← $ᵗ Common.SState}[CapHit s L x₀ y] ≤ callErr M := by
-  have h1 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.SState)
-    (s.edges.map Prod.fst) (fun (x : Common.SState) (y : Common.SState) ↦ y.2 = x.2)
+    (x₀ : Common.KState320) :
+    Pr{let y ← $ᵗ Common.KState320}[CapHit s L x₀ y] ≤ callErr M := by
+  have h1 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.KState320)
+    (s.edges.map Prod.fst) (fun (x : Common.KState320) (y : Common.KState320) ↦ y.2 = x.2)
     (ε := 1 / 2 ^ 512) fun x _ ↦ prEvent_cap_eq x.2
-  have h2 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.SState) L
-    (fun (x : Common.SState) (y : Common.SState) ↦ y.2 = x.2) (ε := 1 / 2 ^ 512)
+  have h2 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.KState320) L
+    (fun (x : Common.KState320) (y : Common.KState320) ↦ y.2 = x.2) (ε := 1 / 2 ^ 512)
     fun x _ ↦ prEvent_cap_eq x.2
-  have h3 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.SState) s.chains
-    (fun (r : Common.SState × List Common.SBlock) (y : Common.SState) ↦ y.2 = r.1.2)
+  have h3 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.KState320) s.chains
+    (fun (r : Common.KState320 × List Common.KBlock320) (y : Common.KState320) ↦ y.2 = r.1.2)
     (ε := 1 / 2 ^ 512) fun r _ ↦ prEvent_cap_eq r.1.2
   refine (prEvent_or_le _ _ _).trans ((add_le_add (prEvent_cap_eq x₀.2)
     ((prEvent_or_le _ _ _).trans (add_le_add h1
@@ -329,11 +330,11 @@ theorem prEvent_capHit_le {M : Nat} {s : RomSim} {L : List Common.SState}
 `x₀`, answered by `y`: states of size `M + 1`; every input with the last nine lanes of `y` is new
 and answered by `F`; the other new inputs of the capacity of `x₀` are still so; and the simulator
 answers `x₀` by `y` and the inputs it answered alike. -/
-structure CallPost (M : Nat) (s : RomSim) (c : RomCache) (x₀ y : Common.SState) (s' : RomSim)
+structure CallPost (M : Nat) (s : RomSim) (c : RomCache) (x₀ y : Common.KState320) (s' : RomSim)
     (c' : RomCache) : Prop where
   sz : Sz (M + 1) s' c'
-  freshAll : FreshAll s' c' (SState.ofRpm y)
-  kept : ∀ x : Common.SState, x ≠ x₀ → x.2 = x₀.2 → FreshF s c x → FreshF s' c' x
+  freshAll : FreshAll s' c' (state320Equiv.symm y)
+  kept : ∀ x : Common.KState320, x ≠ x₀ → x.2 = x₀.2 → FreshF s c x → FreshF s' c' x
   held : Common.forwardLookup s'.edges x₀ = some y
   ext : ∀ x' y', Common.forwardLookup s.edges x' = some y' →
     Common.forwardLookup s'.edges x' = some y'
@@ -341,12 +342,12 @@ structure CallPost (M : Nat) (s : RomSim) (c : RomCache) (x₀ y : Common.SState
 /-- **A call of `π` at a new input that `F` answers**, from states of size `M`: the answer is a
 uniform state, and but for a set of answers of probability at most `callErr M` the states after
 the call are as `CallPost` says. -/
-theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState} (hs : Sz M s c)
+theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.KState320} (hs : Sz M s c)
     (hx : FreshF s c x₀) :
-    ∃ (next : Common.SState → RomSim × RomCache) (bad : Common.SState → Prop),
+    ∃ (next : Common.KState320 → RomSim × RomCache) (bad : Common.KState320 → Prop),
       simStep (.forward x₀) s c =ᵈ
-        (fun y ↦ ((y, (next y).1), (next y).2)) <$> ($ᵗ Common.SState) ∧
-      Pr{let y ← $ᵗ Common.SState}[bad y] ≤ callErr M ∧
+        (fun y ↦ ((y, (next y).1), (next y).2)) <$> ($ᵗ Common.KState320) ∧
+      Pr{let y ← $ᵗ Common.KState320}[bad y] ≤ callErr M ∧
       ∀ y, ¬bad y → CallPost M s c x₀ y (next y).1 (next y).2 := by
   obtain ⟨he, ⟨L, hL, hk⟩, hch⟩ := hs
   obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx.freshAt
@@ -358,7 +359,7 @@ theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState} 
   have hyL : ∀ x ∈ L, y.2 ≠ x.2 := fun x hx h ↦ hy (Or.inr (Or.inr (Or.inl ⟨x, hx, h⟩)))
   have hyC : ∀ r ∈ s.chains, y.2 ≠ r.1.2 :=
     fun r hr h ↦ hy (Or.inr (Or.inr (Or.inr ⟨r, hr, h⟩)))
-  have hcache' : ∀ x : Common.SState, x ≠ x₀ → (next y).2 (.inr x) = c (.inr x) :=
+  have hcache' : ∀ x : Common.KState320, x ≠ x₀ → (next y).2 (.inr x) = c (.inr x) :=
     fun x hne ↦ hcache _ (by rw [hx.2.1]; exact fun h ↦ hne (Sum.inr.inj h))
   refine ⟨⟨?_, ⟨x₀ :: L, ?_, ?_⟩, ?_⟩, ?_, ?_, ?_, ?_⟩
   · rw [hedges, List.length_cons]
@@ -376,8 +377,9 @@ theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState} 
       omega
   · intro x hlanes
     have hxy : x.2 = y.2 ∧ x.1.2[95] = y.1.2[95] := by
-      have h := shake_toRpm_keep (SState.ofRpm x) (SState.ofRpm y) (Sample.keep_of_lanes hlanes)
-      rwa [shake_toRpm_ofRpm, shake_toRpm_ofRpm] at h
+      have h := state320_keep (state320Equiv.symm x) (state320Equiv.symm y)
+        (Sample.keep_of_lanes hlanes)
+      rwa [state320Equiv.apply_symm_apply, state320Equiv.apply_symm_apply] at h
     have hne : x ≠ x₀ := fun e ↦ hy0 (by rw [← hxy.1, e])
     have hnone : Common.forwardLookup s.edges x = none :=
       Common.fwdLookup_eq_none_iff.mpr fun hmem ↦ hyE x hmem hxy.1.symm
@@ -412,18 +414,18 @@ theorem fresh_call {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState} 
 /-- **A duplexing is the simulator's step at the duplex input.** -/
 theorem runS_duplex (sp : Sponge) (s : RomSim) (c : RomCache) :
     runS (duplex lazyOps.perm sp) s c =
-      (fun w ↦ (((⟨SState.ofRpm w.1.1, [], sp.ground⟩ : Sponge), w.1.2), w.2)) <$>
-        simStep (.forward (SState.toRpm (duplexInput sp))) s c := by
+      (fun w ↦ (((⟨state320Equiv.symm w.1.1, [], sp.ground⟩ : Sponge), w.1.2), w.2)) <$>
+        simStep (.forward (state320Equiv (duplexInput sp))) s c := by
   show runS (lazyOps.perm (duplexInput sp) >>= fun state ↦
     pure (⟨state, [], sp.ground⟩ : Sponge)) s c = _
   rw [runS_bind, runS_perm, bind_map_left]
   simp only [runS_pure, bind_pure_comp]
 
 /-- **A duplexing at an input that the simulator answered** changes nothing. -/
-theorem runS_duplex_hit (sp : Sponge) {s : RomSim} (c : RomCache) {y : Common.SState}
-    (h : Common.forwardLookup s.edges (SState.toRpm (duplexInput sp)) = some y) :
+theorem runS_duplex_hit (sp : Sponge) {s : RomSim} (c : RomCache) {y : Common.KState320}
+    (h : Common.forwardLookup s.edges (state320Equiv (duplexInput sp)) = some y) :
     runS (duplex lazyOps.perm sp) s c =
-      pure (((⟨SState.ofRpm y, [], sp.ground⟩ : Sponge), s), c) := by
+      pure (((⟨state320Equiv.symm y, [], sp.ground⟩ : Sponge), s), c) := by
   rw [runS_duplex, simStep_hit c h, map_pure]
 
 /-- **A duplexing at a new input against an average.** From states of size `M` at which the
@@ -432,52 +434,54 @@ answer `u` and the states that the call leaves (`CallPost`), has probability at 
 then the duplexing and what follows have probability at most the average of `a` over the states,
 `η`, and `callErr M`. -/
 theorem duplex_le {M : Nat} {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c)
-    (hx : FreshF s c (SState.toRpm (duplexInput sp)))
+    (hx : FreshF s c (state320Equiv (duplexInput sp)))
     (F : Sponge → RomSim → RomCache → ProbComp Prop) (a : KeccakState → ℝ≥0∞) (η : ℝ≥0∞)
     (h : ∀ (u : KeccakState) (s' : RomSim) (c' : RomCache),
-      CallPost M s c (SState.toRpm (duplexInput sp)) (SState.toRpm u) s' c' →
+      CallPost M s c (state320Equiv (duplexInput sp)) (state320Equiv u) s' c' →
         Pr{let b ← F ⟨u, [], sp.ground⟩ s' c'}[b] ≤ a u + η) :
     Pr{let b ← runS (duplex lazyOps.perm sp) s c >>= fun w ↦ F w.1.1 w.1.2 w.2}[b] ≤
       (∑ u, a u) / Fintype.card KeccakState + η + callErr M := by
   obtain ⟨next, bad, hdist, hbad, hpost⟩ := fresh_call hs hx
   rw [runS_duplex, bind_map_left, prEvent_bind_of_evalDistEq hdist, bind_map_left]
-  refine (prEvent_uniform_bind_le _ (fun y ↦ a (SState.ofRpm y)) bad (η := η)
+  refine (prEvent_uniform_bind_le _ (fun y ↦ a (state320Equiv.symm y)) bad (η := η)
     fun y hy ↦ ?_).trans (add_le_add (add_le_add (le_of_eq ?_) le_rfl) hbad)
-  · exact h (SState.ofRpm y) _ _ (by rw [shake_toRpm_ofRpm]; exact hpost y hy)
-  · have hcard : Fintype.card Common.SState = Fintype.card KeccakState := by
-      rw [Common.card_sState, Rom.card_kstate]
-    have hsum : ∑ y : Common.SState, a (SState.ofRpm y) = ∑ u : KeccakState, a u :=
-      Fintype.sum_equiv shakeStateEquiv.symm (fun y ↦ a (SState.ofRpm y)) a fun y ↦ rfl
+  · exact h (state320Equiv.symm y) _ _ (by rw [state320Equiv.apply_symm_apply]; exact hpost y hy)
+  · have hcard : Fintype.card Common.KState320 = Fintype.card KeccakState := by
+      rw [Common.card_kState320, Rom.card_kstate]
+    have hsum : ∑ y : Common.KState320, a (state320Equiv.symm y) = ∑ u : KeccakState, a u :=
+      Fintype.sum_equiv state320Equiv.symm (fun y ↦ a (state320Equiv.symm y)) a fun y ↦ rfl
     rw [hcard, hsum]
 
 /-! ## The sponge's next inputs -/
 
 /-- What a call of `π` leaves, the answer in lanes: every input with its last nine lanes is new
 and answered by `F`. -/
-theorem CallPost.freshAll' {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState}
+theorem CallPost.freshAll' {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.KState320}
     {u : KeccakState} {s' : RomSim} {c' : RomCache}
-    (h : CallPost M s c x₀ (SState.toRpm u) s' c') : FreshAll s' c' u := by
+    (h : CallPost M s c x₀ (state320Equiv u) s' c') : FreshAll s' c' u := by
   have h' := h.freshAll
-  rwa [shake_ofRpm_toRpm] at h'
+  rwa [state320Equiv.symm_apply_apply] at h'
 
 /-- The scalar in the first three lanes of an input is that of its first slot. -/
-theorem headOf_eq_slotE (x : Common.SState) : headOf x = Rom.slotE (SState.ofRpm x) 0 := rfl
+theorem headOf_eq_slotE (x : Common.KState320) :
+    headOf x = Rom.slotE (state320Equiv.symm x) 0 := rfl
 
 /-- The duplex input of a sponge holds the first waiting scalar in its first three lanes. -/
 theorem headOf_duplexInput (st : KeccakState) (g : E) (t : Nat) (rest : List (E × Nat))
-    (gr : Option E) : headOf (SState.toRpm (duplexInput ⟨st, (g, t) :: rest, gr⟩)) = g := by
-  rw [headOf_eq_slotE, shake_ofRpm_toRpm, Rom.duplexInput_eq]
+    (gr : Option E) : headOf (state320Equiv (duplexInput ⟨st, (g, t) :: rest, gr⟩)) = g := by
+  rw [headOf_eq_slotE, state320Equiv.symm_apply_apply, Rom.duplexInput_eq]
   show Rom.slotE (Rom.duplexOf (Rom.capOf st) ((g, t) :: rest)) 0 = g
   exact Rom.slotE_duplexOf (Rom.capOf st) ((g, t) :: rest) (i := 0) (Nat.succ_pos _)
     (by norm_num)
 
 /-- **The duplex input of a sponge whose next inputs are new is new and answered by `F`.** -/
 theorem SpFresh.freshF_duplexInput {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s c sp) :
-    FreshF s c (SState.toRpm (duplexInput sp)) := by
+    FreshF s c (state320Equiv (duplexInput sp)) := by
   have hl : ∀ i, 16 ≤ i → i < 25 →
-      Keccak.lane (SState.ofRpm (SState.toRpm (duplexInput sp))) i = Keccak.lane sp.state i := by
+      Keccak.lane (state320Equiv.symm (state320Equiv (duplexInput sp))) i =
+        Keccak.lane sp.state i := by
     intro i hi hi'
-    rw [shake_ofRpm_toRpm, lane_eq_getElem _ _ hi', lane_eq_getElem _ _ hi']
+    rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ hi', lane_eq_getElem _ _ hi']
     exact Sample.duplexInput_keep sp ⟨i, hi'⟩ hi
   obtain ⟨st, pending, gr⟩ := sp
   cases pending with
@@ -582,11 +586,11 @@ theorem stepLe_bind_piFree {α β : Type} {M r : Nat} {X : OracleComp LSpec β}
 /-- **A duplexing at a new input, then a computation, against a uniform challenge**: from the
 answer `u` of the call, the computation against the ideal one at the challenge of `u`. -/
 theorem stepLe_duplex {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : Sponge}
-    (hs : Sz M s c) (hx : FreshF s c (SState.toRpm (duplexInput sp))) (hr : 1 ≤ r)
+    (hs : Sz M s c) (hx : FreshF s c (state320Equiv (duplexInput sp))) (hr : 1 ≤ r)
     {f : Sponge → OracleComp LSpec (α × LazyDriver (List E))}
     {Y : E → ProbComp (α × LazyDriver (List E))}
     (h : ∀ (u : KeccakState) (s' : RomSim) (c' : RomCache),
-      CallPost M s c (SState.toRpm (duplexInput sp)) (SState.toRpm u) s' c' →
+      CallPost M s c (state320Equiv (duplexInput sp)) (state320Equiv u) s' c' →
         StepLe (M + 1) (r - 1) (f ⟨u, [], sp.ground⟩) (Y (challengeOf u)) s' c') :
     StepLe M r (duplex lazyOps.perm sp >>= f) (($ᵗ E) >>= Y) s c := by
   intro F G hFG
@@ -601,11 +605,11 @@ theorem stepLe_duplex {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : 
 /-- **A duplexing at a new input, then a computation, against a computation of the ideal
 driver** that does not depend on the answer. -/
 theorem stepLe_duplex_const {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : Sponge}
-    (hs : Sz M s c) (hx : FreshF s c (SState.toRpm (duplexInput sp))) (hr : 1 ≤ r)
+    (hs : Sz M s c) (hx : FreshF s c (state320Equiv (duplexInput sp))) (hr : 1 ≤ r)
     {f : Sponge → OracleComp LSpec (α × LazyDriver (List E))}
     {Y : ProbComp (α × LazyDriver (List E))}
     (h : ∀ (u : KeccakState) (s' : RomSim) (c' : RomCache),
-      CallPost M s c (SState.toRpm (duplexInput sp)) (SState.toRpm u) s' c' →
+      CallPost M s c (state320Equiv (duplexInput sp)) (state320Equiv u) s' c' →
         StepLe (M + 1) (r - 1) (f ⟨u, [], sp.ground⟩) Y s' c') :
     StepLe M r (duplex lazyOps.perm sp >>= f) Y s c := by
   intro F G hFG
@@ -925,8 +929,8 @@ end Moves
 /-- The input of `π` for the nonce `n`, absorbed after the waiting scalars `pend` from the
 state `base`. -/
 def nonceIn (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n : Nat) :
-    Common.SState :=
-  SState.toRpm (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
+    Common.KState320 :=
+  state320Equiv (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
 
 /-- A scalar absorbed after fewer than `rateScalars` waiting ones is in its slot of the duplex
 input. -/
@@ -942,7 +946,7 @@ theorem nonceIn_inj {base : KeccakState} {pend : List (E × Nat)} {g : Option E}
     (hpend : pend.length < rateScalars) {n n' : Nat} (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
     (h : nonceIn base pend g n = nonceIn base pend g n') : n = n' := by
   unfold nonceIn at h
-  have h1 := shakeStateEquiv.injective h
+  have h1 := state320Equiv.injective h
   rw [Rom.duplexInput_eq, Rom.duplexInput_eq] at h1
   have h2 := congrArg (fun t ↦ Rom.slotE t pend.length) h1
   have e : ∀ m, Rom.slotE (Rom.duplexOf (Rom.capOf base)
@@ -954,7 +958,7 @@ theorem nonceIn_inj {base : KeccakState} {pend : List (E × Nat)} {g : Option E}
 theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n n' : Nat) :
     (nonceIn base pend g n).2 = (nonceIn base pend g n').2 := by
   unfold nonceIn
-  refine (shake_toRpm_keep
+  refine (state320_keep
     (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
     (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n', dsPowNonce)], g⟩) fun i hi ↦ ?_).1
   rw [Sample.duplexInput_keep _ i hi, Sample.duplexInput_keep _ i hi]
@@ -965,7 +969,7 @@ duplex input by `base`, and the queue starts again. -/
 def Silent (s : RomSim) (sp : Sponge) (base : KeccakState) (pend : List (E × Nat)) : Prop :=
   (sp.pending.length ≠ rateScalars ∧ base = sp.state ∧ pend = sp.pending) ∨
     (sp.pending.length = rateScalars ∧
-      Common.forwardLookup s.edges (SState.toRpm (duplexInput sp)) = some (SState.toRpm base) ∧
+      Common.forwardLookup s.edges (state320Equiv (duplexInput sp)) = some (state320Equiv base) ∧
         pend = [])
 
 /-- A simulator that answers the same inputs alike, and maybe more, absorbs as silently. -/
@@ -990,7 +994,7 @@ theorem runS_absorb_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
         pure { sponge with pending := sponge.pending ++ [(x, tag)] } := by
       unfold absorb
       exact ite_eq_left hlen
-    rw [e, runS_bind, runS_duplex_hit sp c hy, pure_bind, runS_pure, shake_ofRpm_toRpm]
+    rw [e, runS_bind, runS_duplex_hit sp c hy, pure_bind, runS_pure, state320Equiv.symm_apply_apply]
 
 /-- **A nonce absorbed with no new call for its scalar** is a duplexing at its input. -/
 theorem runS_absorbNonce_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
@@ -1009,12 +1013,12 @@ on the answer, with the challenge of the answer left for the next squeeze. -/
 theorem runS_absorbNonce_hit {s : RomSim} {sp : Sponge} {base : KeccakState}
     {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (c : RomCache) {u : KeccakState}
     (hy : Common.forwardLookup s.edges
-      (SState.toRpm (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
-        some (SState.toRpm u)) :
+      (state320Equiv (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
+        some (state320Equiv u)) :
     runS (absorbNonce lazyOps.perm sp x) s c =
       pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
   rw [runS_absorbNonce_silent h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
-    shake_ofRpm_toRpm]
+    state320Equiv.symm_apply_apply]
 
 /-- **A nonce absorbed by a sponge whose queue is full**: the queue is permuted, and the nonce is
 absorbed again from the states that the call leaves. -/
@@ -1040,8 +1044,9 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
   refine bind_congr_of_forall_mem_support _ fun w hw ↦ ?_
   rw [runS_duplex, support_map] at hw
   obtain ⟨v, hv, rfl⟩ := hw
-  have hq : Silent v.1.2 sp (SState.ofRpm v.1.1) [] :=
-    Or.inr ⟨hfull, by rw [shake_toRpm_ofRpm]; exact (simStep_forward_support hv).2, rfl⟩
+  have hq : Silent v.1.2 sp (state320Equiv.symm v.1.1) [] :=
+    Or.inr ⟨hfull,
+      by rw [state320Equiv.apply_symm_apply]; exact (simStep_forward_support hv).2, rfl⟩
   exact (runS_absorbNonce_silent hq x v.2).symm
 
 /-- A step of the nonce search. -/
@@ -1133,7 +1138,7 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
       (∀ m, n ≤ m → m < n + count → FreshF s c (nonceIn base pend sp.ground m)) →
       (∀ (m : Nat) (u : KeccakState) (s' : RomSim) (c' : RomCache), n ≤ m → m < n + count →
         Sz T s' c' → Silent s' sp base pend →
-        Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (SState.toRpm u) →
+        Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (state320Equiv u) →
         FreshAll s' c' u →
         Pr{let b ← Kr (some (LeanVM.Prover.nonceOf m)) s' c'}[b] ≤
           Pr{let b ← Gi (challengeOf u)}[b] + ε) →
@@ -1149,7 +1154,7 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
     exact (prEvent_le_one _).trans le_add_self
   | succ count ih =>
     intro n M s c hn hM hs hq hfr hpass
-    have hx : FreshF s c (SState.toRpm (duplexInput
+    have hx : FreshF s c (state320Equiv (duplexInput
         ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
       hfr n le_rfl (by omega)
     rw [searchM_succ, runS_bind, runS_absorbNonce_silent hq, runS_bind]
