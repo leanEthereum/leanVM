@@ -20,6 +20,8 @@ public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Complete.ZkExperiment
 public import LeanVM.Pcs.Complete.ZkInner
 public import LeanVM.Pcs.Complete.ZkRefusal
+public import LeanVM.Pcs.Complete.ZkRefusalEmbed
+public import LeanVM.Pcs.Complete.ZkRefusalLazy
 public import LeanVM.Pcs.Complete.ZkTheorem
 public import LeanVM.Pcs.Complete.ZkUnfold
 public import LeanVM.Pcs.Kit
