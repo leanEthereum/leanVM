@@ -66,25 +66,11 @@ theorem errorsTight_le (Q : Nat) :
           ≤ (Q : Rat) * (1 / 2 ^ 189) := mul_le_mul_of_nonneg_left this hQ
         _ = (Q : Rat) / 2 ^ 189 := by ring]
 
-set_option exponentiation.threshold 400 in
 /-- **The bound the steps give is within the statement's.** -/
 theorem zeroKnowledgeBoundTight_le (Q : Nat) :
     zeroKnowledgeBoundTight Q ≤ zeroKnowledgeBound Q := by
-  have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   unfold zeroKnowledgeBoundTight zeroKnowledgeBound
-  have h : ((Q : Rat) + 2 ^ 65) / 2 ^ 189 ≤ ((Q : Rat) + 2 ^ 52) / 2 ^ 128 := by
-    rw [div_le_div_iff₀ (by positivity) (by positivity)]
-    have e1 : (2 : Rat) ^ 189 = 2 ^ 128 * 2 ^ 61 := by rw [← pow_add]
-    have e2 : (2 : Rat) ^ 65 = 2 ^ 52 * 2 ^ 13 := by rw [← pow_add]
-    have h61 : (2 : Rat) ^ 13 ≤ 2 ^ 61 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    have h1 : (1 : Rat) ≤ 2 ^ 61 := one_le_pow₀ (by norm_num)
-    rw [e1, e2]
-    calc ((Q : Rat) + 2 ^ 52 * 2 ^ 13) * 2 ^ 128
-        ≤ ((Q : Rat) * 2 ^ 61 + 2 ^ 52 * 2 ^ 61) * 2 ^ 128 := by
-          gcongr
-          exact le_mul_of_one_le_right hQ h1
-      _ = ((Q : Rat) + 2 ^ 52) * (2 ^ 128 * 2 ^ 61) := by ring
-  exact add_le_add h le_rfl
+  exact le_rfl
 
 /-! ## The chain -/
 

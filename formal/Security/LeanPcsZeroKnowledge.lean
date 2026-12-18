@@ -106,12 +106,12 @@ def idealWorld (simulator : Simulator) (distinguisher : ZeroKnowledgeDistinguish
 
 /-! ## Zero knowledge -/
 
-/-- **The zero-knowledge bound** for `Q` calls of `π` and `π⁻¹`: `2^-128` for each call of the
-distinguisher and each of the at most `2^52` calls of the honest prover, and `(Q + 2^82)² · 2^-508`
-for building Keccak-256, SHAKE256-320 and Keccak-f[1600] from one permutation:
-`(Q + 2^52) / 2^128 + (Q + 2^82)² / 2^508`. -/
+/-- **The zero-knowledge bound** for `Q` calls of `π` and `π⁻¹`: `2^-189` for each call of the
+distinguisher, `2^-124` whatever it calls, and `(Q + 2^82)² · 2^-508` for building Keccak-256,
+SHAKE256-320 and Keccak-f[1600] from one permutation:
+`(Q + 2^65) / 2^189 + (Q + 2^82)² / 2^508`. -/
 def zeroKnowledgeBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 52) / 2 ^ 128 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
+  ((Q : Rat) + 2 ^ 65) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
 /-- **Zero knowledge in the random-permutation model**, for the simulator `simulator`: for a
 distinguisher of at most `Q` calls of `π` and `π⁻¹` on every path (`CallsAtMost`, its coins free),
