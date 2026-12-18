@@ -19,7 +19,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.B1.Sig.Codeword
 import Mathlib.Tactic.NormNum
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `verify_lean_xmss`, completely
@@ -37,8 +37,8 @@ arm's (`TopPops.topPopsV`), which the link's map reads as the honest names' word
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value
 open LeanVM.Node LeanVM.Guest.Prover
 
 @[expose] public section

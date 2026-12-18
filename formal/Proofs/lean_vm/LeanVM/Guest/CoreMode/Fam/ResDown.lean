@@ -24,7 +24,7 @@ walk every site's and atom's (`allB_sites`): `downH_carryG`, `downH_carryNz`, `d
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine blockAll pins ptrOk allocOf loadPtr loadPtr0 heapPtr0)
 open LeanVM.Guest.Exec (natSeq_eq)
 

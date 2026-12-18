@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 import LeanVM.Guest.B2C.KernelList
 
 /-!
@@ -21,7 +21,7 @@ of the guest), so that the kernel-checked certificates do not import that statem
 
 namespace LeanVM.Guest
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -27,8 +27,8 @@ A claim list's hash carries its sponge state between frames through heap records
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.FlatG
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Tables.FlatAt
@@ -30,7 +30,7 @@ public import LeanVM.Guest.B1.Tables.FlatAt
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

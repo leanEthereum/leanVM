@@ -142,40 +142,53 @@ fn program(
         main_frame,
         fn_ranges: Vec::new(),
         src_lines: Vec::new(),
+        src_files: Vec::new(),
     })
 }
 
-/// The compiler suite runs in the build's own tier alone; this runs its programs, with their annotated inputs
-/// (`# public_input:`, `# witness name:`) and with a wrong public input, in every tier, at every rate.
+/// The compiler's test programs, as the Lean back end compiled them (`crates/zkdsl/tests/compiled/<name>.txt`), with
+/// the inputs they declare (`<name>.inputs`: `public A B`, then `witness NAME W…` per stream entry, each word the decimal
+/// integer of its three limbs) and with a wrong public input, in every tier, at every rate.
 #[test]
 fn compiler_programs_prove_identically() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/zkdsl_compiler/tests/programs");
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/zkdsl/tests/compiled");
     let mut paths: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
-    paths.retain(|path| path.extension().is_some_and(|ext| ext == "py"));
+    paths.retain(|path| path.extension().is_some_and(|ext| ext == "inputs"));
     paths.sort();
     assert!(!paths.is_empty());
-    let constants = |values: &str| -> Vec<E> {
-        values
-            .split(',')
-            .map(|v| zkdsl_compiler::parse_const(v).unwrap())
-            .collect()
+    let word = |v: &str| -> E {
+        let mut limbs = [0u64; 3];
+        for digit in v.bytes() {
+            let mut carry = u128::from(digit - b'0');
+            for limb in &mut limbs {
+                let next = u128::from(*limb) * 10 + carry;
+                (*limb, carry) = (next as u64, next >> 64);
+            }
+        }
+        E::new(limbs[0], limbs[1], limbs[2])
     };
     for path in paths {
-        let src = std::fs::read_to_string(&path).unwrap();
-        let program = Program::from(zkdsl_compiler::compile(&zkdsl_compiler::parse(&src).unwrap()));
-        let annotation = |tag: &'static str| src.lines().filter_map(move |line| line.trim().strip_prefix(tag));
-        let public_input = annotation("# public_input:")
-            .next()
-            .map_or([E::ZERO; 2], |v| constants(v).try_into().unwrap());
+        let inputs = std::fs::read_to_string(&path).unwrap();
+        let program = Program::__from_text(&std::fs::read_to_string(path.with_extension("txt")).unwrap()).unwrap();
+        let mut public_input = [E::ZERO; 2];
         // Each line is the next entry of its stream.
         let mut witness: Vec<(String, Vec<Vec<E>>)> = Vec::new();
-        for (name, values) in annotation("# witness ").map(|rest| rest.split_once(':').unwrap()) {
-            match witness.iter_mut().find(|(stream, _)| stream == name.trim()) {
-                Some((_, entries)) => entries.push(constants(values)),
-                None => witness.push((name.trim().to_string(), vec![constants(values)])),
+        for line in inputs.lines() {
+            let mut parts = line.split_whitespace();
+            match parts.next() {
+                Some("public") => public_input = parts.map(word).collect::<Vec<_>>().try_into().unwrap(),
+                Some("witness") => {
+                    let name = parts.next().unwrap().to_string();
+                    let entry = parts.map(word).collect();
+                    match witness.iter_mut().find(|(stream, _)| *stream == name) {
+                        Some((_, entries)) => entries.push(entry),
+                        None => witness.push((name, vec![entry])),
+                    }
+                }
+                _ => panic!("bad inputs line `{line}`"),
             }
         }
         let wrong = [public_input[0] + E::ONE, public_input[1]];

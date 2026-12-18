@@ -26,7 +26,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -42,7 +42,7 @@ def vsE (hs : List ℕ) (lm d n sl : ℕ) (v : ℕ) : ℕ :=
 
 /-- **`verify_sub`'s exponents** (`vsPows`, `vsLes`): each listed value `g^(E v)` within its bounds, the orders, the
 cursors. The memory's log less one, `s17#2`, is `g_log_mem = g^lm` (`dims_g[0]`) over the constant `g`. -/
-theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vs_exps {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
     (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
@@ -245,7 +245,7 @@ theorem vsRoom_sub {σ : Val} {E : ℕ → ℕ}
     mul_assoc]
 
 /-- **`verify_sub`'s exponent family holds** at an honest instance (`vsExp`). -/
-theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vsExp_inst {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.vsExp fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vsExp_inst hr hI ht hf r' h
@@ -342,7 +342,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.verify_sub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

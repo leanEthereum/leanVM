@@ -22,7 +22,7 @@ own buffers. `vtPreB_callS`: the five last calls (the kernel), none a dispatch.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)
@@ -342,7 +342,7 @@ theorem vt_one_add_gen_pow_ne_zero {n : ℕ} (hn : n < 31) : (1 + gen ^ n ≠ (0
   · intro h0 h
     rw [add_eq_zero_iff_eq_neg, CharTwo.neg_eq] at h
     have e : gen ^ n = gen ^ 0 := by rw [pow_zero]; exact h.symm
-    have := LeanVM.Guest.Value.gen_pow_inj (by omega) (by omega) e
+    have := LeanVM.Core.Value.gen_pow_inj (by omega) (by omega) e
     omega
 
 end

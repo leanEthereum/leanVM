@@ -23,7 +23,7 @@ heap cell written (`HeapRd`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec (Mem maxCells gpow_inj Mem.le_trans Mem.get_of_written Fine refMem refRd_img runOp
   Agree)
 open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj Reads ZNz opOfOff)
@@ -122,7 +122,7 @@ theorem rd_get (hκ : κ ≤ 28) {s : Prover.Exec.St} (hs : Fine (refMem img) s)
 
 /-- A pointer the reference dereferences is nonzero. -/
 theorem deref_ptr_nz {fp : K} {o1 o2 o3 pc : ℕ} {mode : DerefMode}
-    (hh : Guest.Holds img pc fp (.deref o1 o2 o3 mode)) :
+    (hh : Core.Holds img pc fp (.deref o1 o2 o3 mode)) :
     ∃ v, img.read (fp * addressOfIndex o1) = some v ∧ v ≠ 0 := by
   obtain ⟨p, v3, hp, -, -, hr⟩ := hh
   refine ⟨p, hp, fun h0 ↦ ?_⟩
@@ -174,7 +174,7 @@ theorem FVal.setCp {fp : ℕ} {B : FSt} (hB : FVal img fp B) {t c : ℕ}
 
 /-- A `DEREF` of mode `cell` through a next frame's pointer: the own cell it names holds `[c]`. -/
 theorem fval_nextF {fp pc : ℕ} {A B : FSt} {a o c : ℕ} (hv : FVal img fp A) (hB : FVal img fp B)
-    (hh : Guest.Holds img pc (g ^ fp) (.deref a o c .cell)) : FVal img fp (nextF A B a o c) := by
+    (hh : Core.Holds img pc (g ^ fp) (.deref a o c .cell)) : FVal img fp (nextF A B a o c) := by
   unfold nextF
   rcases he : A.st.env.get a with _ | (_ | _ | e)
   · exact hB
@@ -230,7 +230,7 @@ theorem isOne_eq' {o : Option Exec.Sym} (h : Exec.isOne o = true) : o = some (.g
   rcases o with _ | (_ | (_ | _) | _) <;> simp_all [Exec.isOne]
 
 theorem fval_one {fp : ℕ} {A : FSt} (hv : FVal img fp A) {a b c pc : ℕ}
-    (hh : Guest.Holds img pc (g ^ fp) (.xor a b c)) : FVal img fp { A.addW c with one := oneOf A a b c } := by
+    (hh : Core.Holds img pc (g ^ fp) (.xor a b c)) : FVal img fp { A.addW c with one := oneOf A a b c } := by
   refine ⟨hv.st, hv.nz, hv.hs, hv.cp, fun c' x hx ↦ ?_⟩
   obtain ⟨vA, vB, hA, hB, hC⟩ := hh
   replace hA : Rd img fp a = some vA := hA
@@ -273,7 +273,7 @@ theorem has_keccakMask {m0 m1 m2 m3 tail b8 cap x0 x1 j : ℕ} (hj : j ∈ kecca
 /-- **The value facts after a non-`JUMP`** the frame rule accepts, the instruction holding of the
 reference. -/
 theorem stepF_val {O : ℕ} {S : Exec.Trie Unit} {i pc fp : ℕ} {A A' : FSt} {ins : OffsetInstruction}
-    (hv : FVal img fp A) (hh : Guest.Holds img pc (g ^ fp) ins) (h : stepF O S i A ins = some A') :
+    (hv : FVal img fp A) (hh : Core.Holds img pc (g ^ fp) ins) (h : stepF O S i A ins = some A') :
     FVal img fp A' := by
   cases ins with
   | xor a b c =>
@@ -357,7 +357,7 @@ theorem fval_addCopies {fp : ℕ} : ∀ {A : FSt} {fs : List Exec.Atom}, FVal im
 
 /-- **`Exec`'s step** keeps the value facts, the instruction holding of the reference. -/
 theorem execF_val (hκ : κ ≤ 32) {F : Exec.Facts} (hp : F.pows.Ok) {fp pc : ℕ} {A : FSt}
-    {ins : OffsetInstruction} (hv : FVal img fp A) (hh : Guest.Holds img pc (g ^ fp) ins) :
+    {ins : OffsetInstruction} (hv : FVal img fp A) (hh : Core.Holds img pc (g ^ fp) ins) :
     FVal img fp (execF F pc A ins) := by
   unfold execF
   obtain ⟨hfs, he, hm⟩ := Exec.nonJump_holds hκ hp hv.st hh
@@ -489,7 +489,7 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
 /-- **What a non-`JUMP` the frame rule accepts reads is written**, a back-solve's divisor nonzero. -/
 theorem stepF_reads (hκ : κ ≤ 28) {O : ℕ} {S : Exec.Trie Unit} {i pc : ℕ} {s : Prover.Exec.St} {A A' : FSt}
     {ins : OffsetInstruction} (hs : Fine (refMem img) s) (hA : FHolds img s A)
-    (hh : Guest.Holds img pc (g ^ s.fp) ins)
+    (hh : Core.Holds img pc (g ^ s.fp) ins)
     (hsm : ∀ a b c, ins = .mul a b c → a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
     (h : stepF O S i A ins = some A') : Reads s (opOfOff ins) := by
   have hW : ∀ o, A.hasW o = true → s.mem.written (s.fp + o) = true := fun o ho ↦ hA.2.w o ho

@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Ref.Link
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 
 /-!
 # Loads through a map
@@ -19,7 +19,7 @@ public import LeanVM.Guest.Memory.Straight
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Ref
 
 @[expose] public section
 

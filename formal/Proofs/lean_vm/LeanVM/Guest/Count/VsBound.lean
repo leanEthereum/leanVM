@@ -16,7 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
@@ -36,10 +36,10 @@ kernel_lit fsCp : ℕ := fsFast fn_idx% «certify_placement»
 kernel_lit fsL16 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L16_L34»
 kernel_lit fsLp : ℕ := fsFast fn_idx% «verify_sub_loop0»
 
-theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
-    B2C.fs fn_idx% «assert_small_g_power» = fsAsg ∧ B2C.fs fn_idx% «ring_switch_target» = fsRst ∧
-    B2C.fs fn_idx% «certify_placement» = fsCp ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 ∧
-    B2C.fs fn_idx% «verify_sub_loop0» = fsLp := by
+theorem vs_frames : Deployed.fs fn_idx% «verify_sub» = fsVs ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
+    Deployed.fs fn_idx% «assert_small_g_power» = fsAsg ∧ Deployed.fs fn_idx% «ring_switch_target» = fsRst ∧
+    Deployed.fs fn_idx% «certify_placement» = fsCp ∧ Deployed.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 ∧
+    Deployed.fs fn_idx% «verify_sub_loop0» = fsLp := by
   rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, ← fsLp_eq, fsFast_eq]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 

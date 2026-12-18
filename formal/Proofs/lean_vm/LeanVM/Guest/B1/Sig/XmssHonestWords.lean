@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Sig.XmssHonestData
 public import LeanVM.Guest.B1.Sig.XmssRef
 public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.KeyStream
-public import LeanVM.Guest.Value.KeccakSponge
-import LeanVM.Guest.Value.Tower
+public import LeanVM.Core.Value.KeccakSponge
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import Mathlib.Tactic.IntervalCases
@@ -33,8 +33,8 @@ witnesses from memory (`rc`, `rcw`) and the range rows' outputs (`spare`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Prover
-  LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Prover
+  LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
   LeanVM.Protocol.Verifier
 open HashSig LeanXmss
 

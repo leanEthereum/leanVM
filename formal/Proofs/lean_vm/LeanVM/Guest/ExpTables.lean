@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import Spec.Field
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.Consts
 Defined here, apart from B1's proofs, so that the check context, and with it the kernel-checked
 certificates of the compiled functions (`B2C`), do not import them.
 
-`exponent_tables()` (`lean_ethereum.py`) fills one read-only
+`exponent_tables()` (`Guest/Program`) fills one read-only
 `HeapBuf(WIN_TAB_AT + SPLIT_TAB + 2 * SPLIT_TAB_LEN)`, `236 + 2048 + 768` words, indexed by
 g-powers, in six sections:
 
@@ -35,23 +35,23 @@ g-powers, in six sections:
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 /-- `SIZE_BITS`: the squares' section's length. -/
 abbrev sizeBits : ℕ := guest_const% SIZE_BITS
 
-/-- `SEL_TAB_NIBBLES = (SIZE_BITS + 3) // 4` (`lean_ethereum.py`). -/
+/-- `SEL_TAB_NIBBLES = (SIZE_BITS + 3) // 4` (`Guest/Program`). -/
 abbrev selTabNibbles : ℕ := 9
 
-/-- `RANK_KEYS_AT = SIZE_BITS + 16 SEL_TAB_NIBBLES` (`lean_ethereum.py`). -/
+/-- `RANK_KEYS_AT = SIZE_BITS + 16 SEL_TAB_NIBBLES` (`Guest/Program`). -/
 abbrev rankKeysAt : ℕ := guest_const% RANK_KEYS_AT
 
-/-- `RANK_STRIDE = N_BLOCKS + N_COMMITTED_COLS` (`lean_ethereum.py`). -/
+/-- `RANK_STRIDE = N_BLOCKS + N_COMMITTED_COLS` (`Guest/Program`). -/
 abbrev rankStride : ℕ := guest_const% RANK_STRIDE
 
-/-- `SIDE_TAB_AT = RANK_KEYS_AT + SIZE_BITS` (`lean_ethereum.py`). -/
+/-- `SIDE_TAB_AT = RANK_KEYS_AT + SIZE_BITS` (`Guest/Program`). -/
 abbrev sideTabAt : ℕ := guest_const% SIDE_TAB_AT
 
 /-- `SIDE_GROUP_START` (deployed, `B1.sideGroupStart_eq` checks it against the source): side `s`'s first bus
@@ -64,7 +64,7 @@ abbrev nGkrSides : ℕ := guest_const% N_GKR_SIDES
 /-- `N_BLOCK_GROUPS`. -/
 abbrev nBlockGroups : ℕ := guest_const% N_BLOCK_GROUPS
 
-/-- **The exponent table at `q`** (`exponent_tables`, `lean_ethereum.py`): the squares
+/-- **The exponent table at `q`** (`exponent_tables`, `Guest/Program`): the squares
 `q[g^j] = g^(2^j)`, `j < 34`; the nibble shares `q[g^(34 + 16j + u)] = g^(u·16^j)`, `j < 9`,
 `u < 16`; the rank keys `q[g^(178 + k)] = g^(k·rankStride)`, `k < 34`; and each bus block group's side,
 `q[g^(212 + gi)] = E(s)` for the groups `gi` of side `s`. -/

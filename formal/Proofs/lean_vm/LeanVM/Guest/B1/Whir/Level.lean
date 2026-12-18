@@ -22,7 +22,7 @@ public import LeanVM.Guest.B1.Fs.PlainRoundP
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Guest.B1.Whir.QOpen
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -47,8 +47,8 @@ leads with the zeros `zeros` names; at the final level `final_folds` is called; 
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
 @[expose] public section

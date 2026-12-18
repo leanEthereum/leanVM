@@ -15,11 +15,11 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.decode_query_windows__L
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# The template of `decode_query_windows` (`guests/lean_ethereum.py`)
+# The template of `decode_query_windows` (`LeanVM/Guest/Program/`)
 
 `decode_query_windows(word, queries, tabs, d, cd)` hints the squeezed word's bits in windows: each
 of the `192 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the path bits six
@@ -42,7 +42,7 @@ specializations against it by kernel evaluation.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

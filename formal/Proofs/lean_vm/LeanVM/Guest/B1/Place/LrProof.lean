@@ -10,17 +10,17 @@ module
 public import LeanVM.Guest.B1.Place.Lr
 public import LeanVM.Guest.B1.Place.LrLoops
 import LeanVM.Guest.B1.Place.LpProof
-import LeanVM.Guest.Memory.Retemp
-public import LeanVM.Guest.Memory.Restrict
+import LeanVM.Core.Memory.Retemp
+public import LeanVM.Core.Memory.Restrict
 public import LeanVM.Guest.B1.Whir.DataSpec
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 public import LeanVM.Guest.B1.Whir.SlowT
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Spec.Schemes.LeanDa
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
@@ -51,7 +51,7 @@ pure in themselves (`lrLoop1_pure`, `lrLoop2_pure`) at every row, by structure.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -110,7 +110,7 @@ end LeanVM.Guest.B1.Whir
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)

@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Renumber
+import LeanVM.Core.Lemmas
+public import LeanVM.Core.Renumber
 public import Mathlib.Logic.Function.Basic
 
 /-!
@@ -22,7 +22,7 @@ block of the guest names first form a range `lo ..< hi`, and every value it name
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 @[expose] public section
 

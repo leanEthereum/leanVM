@@ -21,6 +21,8 @@ table exactly when its numbers are (`mem_name_key`).
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem osPositionsName_eq (lv : OsLv) :

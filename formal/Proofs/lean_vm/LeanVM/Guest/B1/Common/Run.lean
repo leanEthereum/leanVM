@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
@@ -33,7 +33,7 @@ import LeanVM.KernelRfl
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

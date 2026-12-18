@@ -23,6 +23,8 @@ their fast forms, each copy `X.kc` with `X.kc_eq : @X.kc = @X`, for `kernel_rfl 
 
 namespace LeanVM.Guest.B1.Whir
 
+open LeanVM.Core
+
 kernel_copy verbatim osBody ffBody ffLoopBody lpBody lpLoopBody lqBody lrBody lrLoop1Body
   lrLoop2Body lrsBody lrsLoop1Body lrsLoop2Body lsumBody rqsBody
   within LeanVM.Guest.B1

@@ -13,7 +13,7 @@ public import Security.GuestSoundness
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
 public import LeanVM.Guest.JumpTable
-public import LeanVM.Guest.Memory
+public import LeanVM.Core.Memory
 import LeanVM.Facts.CommittedSize
 import Mathlib.Tactic.NormNum
 
@@ -29,7 +29,7 @@ blob row, child and child's claim, and a function of each child's announced stac
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section

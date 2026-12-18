@@ -20,7 +20,7 @@ import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.Ring
 
 /-!
@@ -39,8 +39,8 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
   disj_append within_append)

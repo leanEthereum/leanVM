@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Pow
+public import LeanVM.Core
+public import LeanVM.Guest.PowTree
 
 /-!
 # The heap hint check
@@ -24,7 +24,7 @@ recursors, which the kernel reduces faster than structural recursion.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 

@@ -7,16 +7,16 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 
 /-!
 # Reference functions
 
-The zkDSL (`crates/zkdsl_compiler/zkDSL.md`) has two stages. Its compile-time stage (`Const`
+The zkDSL (`crates/zkdsl/zkDSL.md`) has two stages. Its compile-time stage (`Const`
 parameters, `unroll`, `if const`, a folded `if`, integer arithmetic, the rebinding of names) is
 evaluated by the compiler; its runtime stage is what is left: reads and stores of memory words,
 write-once frame cells, the Keccak builtins and branches on a word.
@@ -58,7 +58,7 @@ function with its meaning.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -97,7 +97,7 @@ def KeccakWords (ins outs : List E) (flags : KeccakFlags) : Prop :=
 /-- The message words of `keccak(l, r, out)` on two-cell runs, the 64 bytes then their padding:
 the `0x01`, zeros, and the last rate byte's `0x80`. -/
 def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
-  [l0, l1, r0, r1, LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 9223372036854775808 0]
+  [l0, l1, r0, r1, LeanVM.Core.word 1 0, 0, 0, 0, LeanVM.Core.word 9223372036854775808 0]
 
 /-- The seventeen words `keccak(l, r, out)` on two-cell runs reads: its message words, the zero
 capacity, then the zero slots. -/

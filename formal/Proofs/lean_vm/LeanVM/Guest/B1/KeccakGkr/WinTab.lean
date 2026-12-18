@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.ExpTables
-public import LeanVM.Guest.Value.Bits
+public import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.B1.Common.Basic
 
@@ -21,8 +21,8 @@ public import LeanVM.Guest.B1.Common.Basic
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

@@ -11,9 +11,9 @@ module
 public import LeanVM.Guest.B1.Sig.KeyStream
 public import LeanVM.Guest.B1.Sig.SpToNat
 public import Spec.Guest.Prover
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Facts.Lanes
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -32,8 +32,8 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Core.Value LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

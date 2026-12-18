@@ -22,7 +22,7 @@ public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Decode
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Protocol.Verifier.DeferredShape
 
 /-!
@@ -55,7 +55,7 @@ children's claims (`aggregate_claims`' contract). `exponent_tables` is B1-a's
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 
@@ -265,7 +265,7 @@ end LeanVM.Guest.B1.Main
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 

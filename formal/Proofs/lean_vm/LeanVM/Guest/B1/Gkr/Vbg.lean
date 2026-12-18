@@ -9,19 +9,19 @@ module
 
 public import LeanVM.Guest.B1.Gkr.Gls
 public import LeanVM.Guest.B1.Gkr.InterfaceP
-public import LeanVM.Guest.Memory.Image
+public import LeanVM.Core.Memory.Image
 public import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.KernelRfl
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -45,7 +45,7 @@ radix-four layers, the final slot, the point's copy to `zeta` and the values' bu
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

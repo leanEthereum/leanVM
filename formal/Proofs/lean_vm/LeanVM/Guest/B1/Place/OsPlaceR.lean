@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.Memory.SelArm
-public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Memory.SelArm
+public import LeanVM.Core.Memory.Straight
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Memory.GuestWf
 import Mathlib.Data.List.GetD
 
@@ -36,7 +36,7 @@ caller's words, its frame runs, the buffers or the callees' data, its callees `K
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

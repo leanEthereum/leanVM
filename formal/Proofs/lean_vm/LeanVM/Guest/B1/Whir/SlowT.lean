@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # The slow residual's templates
@@ -25,7 +25,7 @@ by `residual_query_slow`. `scripts/whir-data` checks every specialization agains
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

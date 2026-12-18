@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Tables.VtC.InBuf
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Data.List.GetD
@@ -35,7 +35,7 @@ window by `vtF_loadsInBuf`, the public input's binding by `vtZt_inBuf`.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd

@@ -22,7 +22,7 @@ each. A one-value hash (`th_value`) reads its second slot off the padding run `P
 (`place = c`).
 
 `thValue` and `thNode` are the guest's `th_value` and `th_node`, `wotsChain` is
-`wots_chain(c0, tc, kp, grid, vals, starts, i, d, steps)` of `guests/lean_ethereum.py`, either
+`wots_chain(c0, tc, kp, grid, vals, starts, i, d, steps)` of `LeanVM/Guest/Program/`, either
 scheme's chain `i` from its digit `d` to its end, as commands on named words
 (`LeanVM.Guest.Ref.Lang`), over any names: the cell `c0` (`EP0`), the T cell `tc`, the key pair's
 cell `kp`, the slot cells `slot u` (the hinted start, `starts[2 i..2 i + 2]`, at `u = 0, 1`, then
@@ -34,7 +34,7 @@ last writing the end (`chainEnd`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
 

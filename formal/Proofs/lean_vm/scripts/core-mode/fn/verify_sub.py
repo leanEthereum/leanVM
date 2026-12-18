@@ -106,27 +106,23 @@ def exp_bound(k, x):
 
 arg_bound_mono = exp_bound
 
-_SIGS = {}
-
 
 def res_filter(k, r):
     """The residuals the solver states at it are of a family (the pool's facts the solver may use there)."""
     if k != 'verify_sub':
         return True
     import callcres
-    if not _SIGS:
-        import route
-        _SIGS.update(route.sigs())
-    return callcres.res_ok(k, [r], _SIGS)
+    return callcres.res_ok(k, [r])
 
 
 # ---- its counts (`scripts/count`)
 
 # counted by its tree's shape in the `V` family; its frame weight in `VsCountData`: module, order
 COUNT_SHAPE = {'verify_sub': 'V'}
-# its point-copy loop within a ratio of its words bound, `vsBsWith`'s slot `32 · Krho + fs`, `Krho = 15` its words
-# per iteration (`Count/RatioV`): order, Lean name
-RATIO_WORDS = {'verify_sub_loop0': lambda C, n: 32 * 15 + C.fs(n)}
+# its point-copy loop within a ratio of its words bound, `vsBsWith`'s slot `32 · Krho + fs`, `Krho` its words per
+# iteration, its frame (it calls nothing; `Count/VsWords`' `Krho`, from its certificate) (`Count/RatioV`): order, Lean
+# name
+RATIO_WORDS = {'verify_sub_loop0': lambda C, n: 32 * C.fs(n) + C.fs(n)}
 RATIOV = {'verify_sub_loop0': (5, 'Vlp')}
 COUNT_OM = {'verify_sub': ('VsCountData', 0)}
 
@@ -149,7 +145,7 @@ def vs_st(g):
 
 def vs_counts(C, k):
     """Its instructions at each opening arm, at the opcode index `k`, from the `V` counts: its point-copy loop within
-    its ratio of `32 · 15` words and its frame (the `KECCAK` table's log-height, at most `28`, bounds its iterations)."""
+    its ratio of `32 · Krho` words and its frame (the `KECCAK` table's log-height, at most `28`, bounds its iterations)."""
     import vscount
     n, osN = vscount.L('verify_sub'), C.g.os_names()
     lp = vscount.L('verify_sub_loop0')

@@ -23,6 +23,8 @@ public import LeanVM.Guest.FormsK
 
 namespace LeanVM.Guest.B1
 
+open LeanVM.Core
+
 -- `qFold`, `qMark` and `qWins` kept: the Whir and Bits copies copy them, and a module may import
 -- those with this one (`KernelCopy.lean`: one copy module copies a shared definition)
 kernel_copy verbatim l0RowT l0RowsT oqMainT oqLoop0T oqLoop1T oqFirstT within LeanVM.Guest.B1

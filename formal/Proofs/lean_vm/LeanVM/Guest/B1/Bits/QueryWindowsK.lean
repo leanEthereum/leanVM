@@ -22,6 +22,8 @@ templates, for `kernel_rfl … on_copies`.
 
 namespace LeanVM.Guest.B1
 
+open LeanVM.Core
+
 kernel_copy verbatim qwBody within LeanVM.Guest.B1
   replace ListK.appendK_eq ListK.rangeK_eq B2C.mapR_eq_map FormsK.ite_eq FormsK.gpow_eq
     FormsK.addressOfIndex_eq

@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Whir.TailRun
 public import LeanVM.Guest.B1.Place.OsKids
 public import LeanVM.Guest.B1.Place.OsBos
 public import LeanVM.Guest.B1.Tables.FlatAt
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 import Mathlib.Data.List.GetD
@@ -38,7 +38,7 @@ the body.
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section

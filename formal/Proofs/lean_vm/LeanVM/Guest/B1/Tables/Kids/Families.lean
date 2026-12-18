@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Selectors.InterfaceP
 import Mathlib.Tactic.IntervalCases
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 
 /-!
 # Leaf callees, loading from a region
@@ -32,7 +32,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
 
 @[expose] public section
 

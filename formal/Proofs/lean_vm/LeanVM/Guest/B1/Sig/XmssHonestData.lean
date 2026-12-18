@@ -24,7 +24,7 @@ hints are those values' cells (`xmssHints_eq`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Prover LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Prover LeanVM.Protocol.KeccakHash
 open HashSig LeanXmss
 
 @[expose] public section

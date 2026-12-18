@@ -58,15 +58,25 @@ RULES = [
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
-    # Read by `crates/verifier`'s test `whir_table`.
-    (r"formal/(?P<project>Spec)/Verifier/Parameters\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),
+    # What the compiled guest the Rust loads is compiled from (`crates/aggregation/build.rs`'s `INPUTS`): the Lean
+    # guest, its language, the Lean back end, `cli/GuestArtifact.lean` and what they import, and `guest-artifact`. The
+    # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
+    # `whir_table` too.
+    (r"formal/(?P<project>Proofs/lean_vm)/(cli/GuestArtifact\.lean|scripts/guest-artifact"
+     r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
+     r"|LeanVM/Cli/(FastBytecode|Names)\.lean|LeanVM/Guest/Fast/GPow\.lean)",
+     RUST_READERS, "project"),
+    (r"formal/(?P<project>Proofs/lean_vm)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)",
+     RUST_READERS | SCANS, "project"),
+    (r"formal/(?P<project>Spec)/((Field|Keccak|LeanIsa)\.lean|Verifier/.*)", RUST_READERS, "project"),
+    (r"formal/(?P<project>Proofs/fast)/Fast/.*", RUST_READERS, "project"),
     (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),
-    # `guest-export`, which the `statement` job runs.
-    (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
+    # `guest-export`, which the `statement` job runs, and whose `--placeholders` the compiled guest is compiled from.
+    (r"formal/(?P<project>Proofs/lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", RUST_READERS, "project"),
     # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
     (rf"formal/{PROJECT}/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
     (rf"formal/{PROJECT}/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
@@ -86,7 +96,7 @@ RULES = [
      r"|(nim|zig)/include/.*)",
      {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
-     r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
+     r"|release-please-config\.json", NONE, None),
 ]
 RULES = [(re.compile(pattern), frozenset(groups), name) for pattern, groups, name in RULES]
 

@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
-public import LeanVM.Guest.Memory.Alloc
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Memory.Eval
+public import LeanVM.Core.Memory.Alloc
+public import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Tactic.SplitIfs
 
 /-!
@@ -43,8 +43,8 @@ instance of a valid tree other than its root is a taken call's callee of another
 
 namespace LeanVM.Guest.B1.Sig.PlacedZero
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Value.Keccak (SlotTail ValReads keccakInput_val keccakInput_noVal)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
+open LeanVM.Core.Value.Keccak (SlotTail ValReads keccakInput_val keccakInput_noVal)
 
 @[expose] public section
 

@@ -29,7 +29,7 @@ see the temporaries' values (`Tree.retemp`).
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Node
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
 

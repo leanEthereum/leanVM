@@ -8,19 +8,19 @@ module
 
 public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.B1.KeccakClaims.Weights
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Pack.P13.Core
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 
 /-!
 # `keccak_claims`' condition
 
-`keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) squeezes `keccakWordBits`
+`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) squeezes `keccakWordBits`
 challenges, each a permutation over the zero rate (`squeeze(sp, no_rate, 0)`, the first from the
 five words loaded through `fs0`), each `challenge_from_state` of its output, stores them in its `HeapBuf` `r_w` and reads them back; per word
 place `p` it writes the weight `kcWt` at `weights[p]` and reads the word at `words[p]`; it returns
@@ -33,7 +33,7 @@ with the computed one (`kernel_rfl`, `keccak_claims_cond`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

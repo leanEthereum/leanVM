@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakClaims.InterfaceP
 public import LeanVM.Guest.B1.KeccakClaims.Body
 import LeanVM.Guest.B1.Common.Run
-import LeanVM.Guest.Value.KeccakDuplex
+import LeanVM.Core.Value.KeccakDuplex
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
@@ -26,7 +26,7 @@ keccakWordBits` (`kcSq_sound`), read back (`kcLd_sound`); its weights and sums a
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

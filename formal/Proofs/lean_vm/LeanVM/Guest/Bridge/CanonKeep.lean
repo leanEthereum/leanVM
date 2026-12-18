@@ -6,11 +6,10 @@
 
 module
 
-import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.Canon
-public import LeanVM.Guest.Bridge.PairEvery
-public import LeanVM.Guest.Bridge.RetempPops
-public import LeanVM.Guest.B2C.KRetemp
+public import LeanVM.Core.Memory.Canon
+public import LeanVM.Guest.Exact.Every
+public import LeanVM.Guest.Deployed
+import LeanVM.Compiler.Complete.ExecExt
 
 /-!
 # What the canonical tree keeps
@@ -18,13 +17,13 @@ public import LeanVM.Guest.B2C.KRetemp
 `Memory.Tree.canon D` takes the dead values of every instance canonical (`Memory/Canon.lean`). Only a `KECCAK` names a
 dead value, and a `KECCAK` is no hint, pops nothing and is no control statement, so a hint's exactness
 (`every_exact_canon`), a path's entries (`pops_canon`) and a path's count (`cnt_canon`) read only values the canonical
-valuation keeps. The congruence lemmas of `Retemp.lean`, `PairEvery.lean` and `KRetemp.lean` take a full `EvAgree`;
+valuation keeps. The congruence lemmas of `Retemp.lean` and `Deployed/KRetemp.lean` take a full `EvAgree`;
 `EvAgreeNoK` is the form of it that leaves the `KECCAK` events out.
 -/
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Deployed
 
 public section
 
@@ -42,7 +41,7 @@ theorem Ev.Exact.congrK {rd : Reader} {σ σ' : Val} {e : Ev}
     e.Exact rd σ' := by
   rcases e with a | _ | _ | _
   · cases a with
-    | hint h => exact Hint.Exact.congr (h := h) (hu fun _ _ _ he ↦ by cases he) hx
+    | hint h => exact Compiler.Complete.Hint.Exact.congr (h := h) (hu fun _ _ _ he ↦ by cases he) hx
     | _ => trivial
   all_goals trivial
 
@@ -50,7 +49,7 @@ variable {P : Core.Program} {D : FnId → List V}
 
 /-- A node's events are the canonical node's, whether or not its function is found. -/
 theorem events_canon_all (hD : ProgDeadOk P D) {f : FnId} {σ : Val} {bufs bufs' : List ℕ} {ks ks' : List Tree} :
-    (Tree.node f (canonVal D f σ) bufs ks).events P = (Tree.node f σ bufs' ks').events P := by
+    (Memory.Tree.node f (canonVal D f σ) bufs ks).events P = (Memory.Tree.node f σ bufs' ks').events P := by
   cases hf : P.find? f with
   | some fn => exact events_canon hD hf
   | none => simp [Tree.events, Tree.name, hf]

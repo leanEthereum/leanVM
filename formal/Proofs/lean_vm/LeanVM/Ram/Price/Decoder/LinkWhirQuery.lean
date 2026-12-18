@@ -24,14 +24,14 @@ open LeanVM.CostMachine (Op limbs)
 @[expose] public section
 
 /-- **A site's run of `n` cells from `k`**: the range, a cell each. -/
-theorem siteRun_le {a : Array ℕ} (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
+theorem siteRun_le {a : Array ℕ} (ha : SmallS a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
     Auto.LeanVM.Guest.DecodeR.siteRun.c0.price a k n ≤ n * 1200 + 1000 := by
   have h1 := Sharp.rangeLoop_le (n := n) (by omega) []
   have h2 := map_le (fun j ↦ siteAt a (k + j))
     (fun j ↦ Auto.LeanVM.Guest.DecodeR.siteRun.c0.lam0.price a k j + capture 2) (c := 300)
     (List.range n) fun j hj ↦ by
       have := List.mem_range.1 hj
-      have := siteAt_le ha (k := k + j) (by omega)
+      have := siteAt_le_s ha (k := k + j) (by omega)
       rw [Auto.LeanVM.Guest.DecodeR.siteRun.c0.lam0.price_eq]
       bound_ops
       link_norm

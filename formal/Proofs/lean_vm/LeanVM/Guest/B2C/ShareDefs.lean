@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.Types
-public import LeanVM.Guest.Renumber
+public import LeanVM.Core.Renumber
 public import LeanVM.Guest.Check
 
 /-!
@@ -22,7 +22,7 @@ Their facts are in `ShareFacts`, so that an edit of a proof rebuilds none of the
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Guest.Check
 
 @[expose] public section

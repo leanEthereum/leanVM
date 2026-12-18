@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `verify_lean_sphincs`, from its source
 
-`sphincsRef` is `verify_lean_sphincs(signer, tabs)` of `guests/lean_ethereum.py`, inline in its
+`sphincsRef` is `verify_lean_sphincs(signer, tabs)` of `LeanVM/Guest/Program/`, inline in its
 loop, with its `@inline` helpers expanded (`th_value`, `th_node`, `stream_hash`, `claim_cells`,
 `range_row`, `sp_md_bits`, `sp_fors_low`, `sp_fors_high`, `sp_low_path`, `sp_top_window`), as
 commands on named words (`LeanVM.Guest.Ref.Lang`).
@@ -43,7 +43,7 @@ trusted: the link (`B1/Sig/SphincsLinks*.lean`) ties the loop's statements to th
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
 

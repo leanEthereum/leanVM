@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Da.Expand
 
 namespace LeanVM.Guest.B1.Da
 
+open LeanVM.Core
+
 @[expose] public section
 
 theorem expCell_ok : expOk fn% «da_expand__L6_L7» 6 7 325 = true := by decide +kernel

@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.KeccakClaims.Complete
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Protocol.Verifier.EqKernel
-import LeanVM.Guest.Value.KeccakDuplex
+import LeanVM.Core.Value.KeccakDuplex
 
 /-!
 # `keccak_claims`, placed
@@ -28,7 +28,7 @@ challenges and `completeAtDTB_of_bufLeaf` places it with `r_w` past its frame.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

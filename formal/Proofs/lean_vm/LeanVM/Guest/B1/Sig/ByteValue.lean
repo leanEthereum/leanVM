@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Sig.Codeword
 public import LeanVM.Guest.Ref.Lang
-public import LeanVM.Guest.Word
-import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Word
+import LeanVM.Core.Lemmas
 import LeanVM.Parameters.Field
 import LeanVM.Parameters.Generator
 
@@ -27,7 +27,7 @@ the word `v` there (`byteBits_read`): the byte the hash reads is the one the exp
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 @[expose] public section
 

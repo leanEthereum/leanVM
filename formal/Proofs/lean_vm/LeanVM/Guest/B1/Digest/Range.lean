@@ -8,10 +8,10 @@
 module
 
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 public import LeanVM.Guest.B1.Digest.Interface
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
 
@@ -27,7 +27,7 @@ offset `0` is a power of `g` below `2^32` (`load_gpow`), so a range check
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

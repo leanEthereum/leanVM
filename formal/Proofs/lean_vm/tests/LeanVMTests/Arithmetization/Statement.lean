@@ -4,7 +4,7 @@ import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Arithmetization.Completeness.KeccakRow
 import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Arithmetization.Soundness.KeccakRow
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Parameters.MulN
 import LeanVM.GetElemDecide
 
@@ -665,7 +665,7 @@ theorem bcT_sendsOver (d : ProverData K) : sendsOver bcT d = (List.ofFn bcRowLit
     rfl
   have hl (i : Fin (2 ^ walkProg.logSize)) : bytecodeRowOf walkProg i (bcCntFin i) = bcRowLit i := by
     rw [bcRowLit, bytecodeRowOf, addressOfIndex,
-      LeanVM.Guest.Value.g_pow_eq_ofBits (lt_trans i.isLt (by decide))]
+      LeanVM.Core.Value.g_pow_eq_ofBits (lt_trans i.isLt (by decide))]
   simp only [sendsOver, bcT, ownTable, bcRows, List.ofFn_eq_map, List.flatMap_map, h, hl]
 
 /-- Before a kernel decision: every table's sends in the closed form of its `*_sends_gen` (the
@@ -688,7 +688,7 @@ macro "sends_closed" : tactic =>
       LeanVMTests.Arithmetization.Statement.setRow1, LeanVMTests.Arithmetization.Statement.derefRow,
       LeanVMTests.Arithmetization.Statement.jumpRow3, LeanVMTests.Arithmetization.Statement.jumpRow5,
       LeanVMTests.Arithmetization.Statement.jumpRow7, LeanVMTests.Arithmetization.Statement.jumpRow9,
-      LeanVMTests.Arithmetization.Statement.kRow, addressOfIndex, LeanVM.Guest.Value.g_pow_eq_ofBits]
+      LeanVMTests.Arithmetization.Statement.kRow, addressOfIndex, LeanVM.Core.Value.g_pow_eq_ofBits]
     simp only [LeanVM.Parameters.K.mul_eq_ofBits_mulN]))
 
 /-- Before a kernel decision of a pair's balance: the messages compared as lists, whose
@@ -826,12 +826,12 @@ def finLit (L : Vector K 36) (cnt : ℕ → K) (i : Fin touched) : Array K :=
 theorem seedMsg_castAdd (L : Vector K 36) (i : Fin touched) :
     seedMsg L (Fin.castAdd untouched i) = seedLit L i := by
   rw [seedMsg, seedLit, Fin.val_castAdd, addressOfIndex,
-    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+    LeanVM.Core.Value.g_pow_eq_ofBits (by omega)]
 
 theorem finMsg_castAdd (L : Vector K 36) (cnt : ℕ → K) (i : Fin touched) :
     finMsg L cnt (Fin.castAdd untouched i) = finLit L cnt i := by
   rw [finMsg, finLit, Fin.val_castAdd, addressOfIndex,
-    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+    LeanVM.Core.Value.g_pow_eq_ofBits (by omega)]
 
 /-- The finalizes, split the same way: past the touched cells, with counts `1`, they are the
 seeds. -/

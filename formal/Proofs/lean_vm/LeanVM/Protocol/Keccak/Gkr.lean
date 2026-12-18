@@ -7,7 +7,7 @@ import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Protocol.Whir.Complete.Tables
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # `verifyKeccak` as a specification
@@ -179,10 +179,10 @@ theorem claims_of_zeroOn (col : ℕ → K) (inst : List E) (output : List E × E
   refine ⟨?_, ?_⟩
   · have := hz 1 (by norm_num)
     rw [startDelta, ite_eq_right (by norm_num)] at this
-    exact Guest.Value.e_add_eq_zero_iff.1 this
+    exact Core.Value.e_add_eq_zero_iff.1 this
   · have := hz 0 (by norm_num)
     rw [startDelta, ite_eq_left rfl] at this
-    exact Guest.Value.e_add_eq_zero_iff.1 this
+    exact Core.Value.e_add_eq_zero_iff.1 this
 
 /-- **After `committed`**: a true share and a true first claim leave the mismatch table's
 extension zero at the segment challenge. -/

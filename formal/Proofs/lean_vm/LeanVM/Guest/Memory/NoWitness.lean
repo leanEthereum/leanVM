@@ -19,7 +19,7 @@ public import LeanVM.Guest.Memory.Family
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

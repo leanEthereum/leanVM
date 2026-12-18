@@ -5,6 +5,8 @@ __pycache__/
 # Never committed: papers and previews kept beside the repo, LaTeX scratch.
 /*.pdf
 *.tex.tex
+# The guest the Lean back end compiles, which crates/aggregation/build.rs writes.
+/guests/lean_ethereum.compiled
 
 # formal/
 # Lake builds and dependencies, in every project
@@ -23,9 +25,22 @@ __pycache__/
 
 # What `Proofs/lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /formal/Spec/Data/
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces/
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestRuns.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Deployed/Data.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/All.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/B[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/R[0-9]*.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/K/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Compiled.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Piece/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Trace/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Traced.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Obl/Eval/
+/formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Obl/GuestXTab.lean
+/formal/Proofs/lean_vm/tests/LeanVMTests/Compiler/Pieces.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
@@ -105,7 +120,6 @@ __pycache__/
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean

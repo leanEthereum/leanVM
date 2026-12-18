@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.DecodeR.Bytes
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 
 /-!
@@ -31,7 +31,7 @@ rate off its selector `σ 114`). `vsBytesOf` is the proof's bytes, `DecodeR.deco
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

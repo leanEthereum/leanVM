@@ -7,12 +7,15 @@
 
 module
 
-public import LeanVM.Guest.WalkOsDefs
+public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Bits.QueryWindowsT
+public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
 import LeanVM.Guest.B1.Whir.HelperAll
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `level_positions`' records
@@ -26,12 +29,19 @@ import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.B1.Whir LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest.B1.Whir LeanVM.Core.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
 variable {rd : Reader}
+
+/-- The decode's numbers the records `0 .. n` at depth `d` and cap depth `cd` need of `sq`
+squeezes. -/
+def lpCovers (sq n d cd : ℕ) : Bool :=
+  Nat.ble (n + 1) (sq * (192 / d)) && Nat.ble 1 (192 / d) &&
+    digitsVal (osPowDigits (192 / d)) 1 == 192 / d && Nat.blt 0 sq && Nat.blt sq ordG &&
+    queryWindowsShapes.contains (dqwName d cd, d, cd)
 
 /-- **The records hold pointers to path windows**: those of every query `S·192/d` decodes
 cover, the record of query `e` at `queries·g^e`. -/

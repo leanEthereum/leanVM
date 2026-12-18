@@ -6,15 +6,15 @@
 
 module
 
-public import LeanVM.Guest.Renumber
-public import LeanVM.Guest.Word
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.Renumber
+public import LeanVM.Core.Word
+public import LeanVM.Guest.PowTree
+public import LeanVM.Core.StmtsAppend
 
 /-!
 # `grind_check`'s body
 
-`grind_check(lane, tabs, nbits)` (`guests/lean_ethereum.py`, G below), `@inline`, hints the
+`grind_check(lane, tabs, nbits)` (`LeanVM/Guest/Program/`, G below), `@inline`, hints the
 proof-of-work lane `lane` (a word of `K`, `challenge_lanes`' second value) from bit `nbits` on as
 `n_win` windows in the exponent, `W = n_win - 1` of `WIN_TAB_BITS = 11` bits and a top one of
 `gcTop b` bits, range checks each (`assert_window`, a range check against `g^(2^w - 1)`,
@@ -35,7 +35,7 @@ to `.n (o + k - 2)`, its own values from `o` on (`gcInlineT b o w tabs`).
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -9,7 +9,7 @@ module
 
 import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.Size
 
 /-!
 # A node's callees by position
@@ -22,7 +22,7 @@ its frame's weight and a bound `Ws[i]` per callee, from its predicate.
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

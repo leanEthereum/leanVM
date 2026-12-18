@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Core.Memory.Placed
 
 /-!
 # `verify_tables`' callees
@@ -25,7 +25,7 @@ the kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pu
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

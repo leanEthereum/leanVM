@@ -15,7 +15,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `keccak_claims`' weights
 
-`keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) squeezes `keccakWordBits`
+`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) squeezes `keccakWordBits`
 challenges `rs`; the equality table of the low five (`eqtree_frame`, `kcLow`) and the top two's
 quarter weights (`kcQuarter`) give word index `e`'s weight. Place `p` of `words` and `weights`
 holds word index `kcIdx p`: the output words from `0`, the input words from `keccakInputBase`.

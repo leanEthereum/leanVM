@@ -9,13 +9,13 @@ module
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LayerCF
 public import LeanVM.Guest.B1.KeccakGkr.LayerCB
 public import LeanVM.Guest.B1.KeccakGkr.LayerCA
 public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
 public import LeanVM.Guest.Exact.Atoms
-public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.B1.KeccakGkr.LayerCG1
 import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.B1.KeccakGkr.LayerBody265
@@ -36,8 +36,8 @@ ones (`layerSites`) are pinned by their next atoms (`layer_pinnedSites`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

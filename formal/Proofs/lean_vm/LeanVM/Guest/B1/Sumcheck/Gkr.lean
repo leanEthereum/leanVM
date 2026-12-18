@@ -12,10 +12,10 @@ public import LeanVM.Guest.B1.Fs.Steps
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 import LeanVM.Guest.ValRef
 import LeanVM.KernelRfl
 import Mathlib.Tactic.Ring
@@ -24,7 +24,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The layer loop
 
-`gkr_layer__L{p}_L{o}`'s loop (`guests/lean_ethereum.py`, `gkr_layer`'s `for y in mul_range(1,
+`gkr_layer__L{p}_L{o}`'s loop (`LeanVM/Guest/Program/`, `gkr_layer`'s `for y in mul_range(1,
 x_m)`), at `(y, x_m, head, qrow, nqrow)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
 pointer to the sponge's state, the cursor, the claim), runs eight rounds (`gkr_round`, inlined:
 four words at the cursor absorbed, the permutation and its challenge, the first from the five words
@@ -42,7 +42,7 @@ kernel compares with `GlIterV` (`kernel_rfl`, `glLoop_sem`);
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

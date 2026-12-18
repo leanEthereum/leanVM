@@ -8,14 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 public import LeanVM.Guest.Pack.P3.Core
 public import LeanVM.Guest.Pack.P14.Core
 public import LeanVM.Guest.Pack.P2.Core
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.StmtsAppend
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.IntervalCases
@@ -41,7 +41,7 @@ statement (`vk_allOk`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier (gen)
 

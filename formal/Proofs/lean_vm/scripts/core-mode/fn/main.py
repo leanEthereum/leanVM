@@ -114,7 +114,7 @@ def count_parts(g, OPS):
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
              tables=[vscount.opdefl(OPS, 'omT', 'The frame weights of `omNames`.', lambda k: [C.om[k][n] for n in vsJ])],
              check=['  (List.range %d).all (fun i => decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) &&\n'
-                    '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
+                    '    (Deployed.pmaxOf (omJ.getD i 0 + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
                    'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Da.VerifyDefs\n'),
@@ -123,26 +123,15 @@ def count_parts(g, OPS):
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
              tables=[vscount.opdefl(OPS, 'mvOmT', 'The frame weights of `mvOmNames`.', lambda k: [C.om[k][n] for n in mvJ])],
              check=['  (List.range %d).all (fun i => decide ((coreProgram[mvOmJ.getD i 0]?).map Fn.id = some (mvOmNames.getD i 0)) &&\n'
-                    '    (B2C.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (mvOmT op).getD i 0)' % len(mvJ)])]
+                    '    (Deployed.pmaxOf (mvOmJ.getD i 0 + 1)).getD (LeanVM.Compiler.Complete.opIx op) 0 == (mvOmT op).getD i 0)' % len(mvJ)])]
 
 
 # ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`B2C.tailN` of `stable`: its header, parameters and self cell and its self frame pointer cells (its bundle's
-    `env`), within its frame."""
-    import glob, os, re
-    n = W.L(stable)
-    np_ = len(W.g.fns[W.g.by[n]]['params'])
-    for b in sorted(glob.glob(os.path.join(W.g.lv, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean'))):
-        t = re.sub(r'^(  \w+ := )data% ', r'\1', open(b, encoding='utf-8').read(), flags=re.M)  # `GuestCert.dataList`
-        parts = re.sub(r'\(nat_lit (\w+)\)', r'\1', t).split('\nnamespace LeanVM.Guest.Fn.')
-        for blk in parts[1:]:
-            if blk.split('\n', 1)[0].strip().strip('«»') == stable:
-                env = re.search(r'env := \[(.*?)\], fpOne', blk).group(1)
-                offs = [int(x) for x in re.findall(r'\((\d+), \(', env)]
-                return min(W.fs(n), max([np_ + 3] + [o + 1 for o in offs]))
-    raise SystemExit('main.py: no bundle of %s' % stable)
+    """`Deployed.tailN` of `stable`: the words the back end's skipped call reserves, its header, parameters and
+    self cell."""
+    return 2 + len(W.g.fns[W.g.by[W.L(stable)]]['params']) + 1
 
 
 def deployed_value(W, name):
@@ -228,22 +217,22 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     (Budget.deployedBudget Bvf).instrs op = deployedInstrs op := by
   simp only [Budget.deployedBudget, Budget.mainBudget, Budget.mainInstrs]
-  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcL3, kcL4, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, B2C.jtSets] <;> congr 1
+  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcL3, kcL4, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, Deployed.jtSets] <;> congr 1
 '''
 
     def out():
         print('deployed: words', words, 'l5A1', W.v('l5A1'))
         for lop, _, _ in W.OPS: print('  ', lop, instrs[lop])
-    tail = lambda d, f: ('theorem %s_eq : %s B2C.fs = %d := by\n  unfold %s\n'
-                         '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
+    tail = lambda d, f: ('theorem %s_eq : %s Deployed.fs = %d := by\n  unfold %s\n'
+                         '  rw [Deployed.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
                          % (d, d, W.v(d), d, g.by[W.L(f)] + 1, fnrules.fn_ids([W.L(f)])[1:-1]))
     return [
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loops\' and `aggregate_claims`\' words.',
                    'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
              items=[tail('l5A0', 'main_loop4'), tail('l6A0', 'main_loop5')]),
-        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 B2C.fs wSB', W.v('l5A1'))]),
-        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 B2C.fs', W.v('l5A2'))]),
+        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 Deployed.fs wSB', W.v('l5A1'))]),
+        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 Deployed.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
                    'public import LeanVM.Guest.Budget.DeployedBudget\npublic import LeanVM.Guest.Count.DeployedB\n'

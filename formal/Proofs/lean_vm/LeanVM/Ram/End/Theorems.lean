@@ -4,11 +4,10 @@ public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Guest.Batch.Vcv
 public import Security.Theorems
-public import LeanVM.Guest.EndExecGaps
 import LeanVM.Ram.End.DecoderObligations
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Guest.Binding
-import LeanVM.Guest.EndExecFinal
+import LeanVM.Guest.ExecBackendGuest
 import LeanVM.Guest.Batch.End
 import LeanVM.Protocol.ExperimentRpm
 

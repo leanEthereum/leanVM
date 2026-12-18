@@ -19,7 +19,7 @@ into a later offset `j` holds at `j` (`covF_forward`).
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec (Hint)
 
 @[expose] public section

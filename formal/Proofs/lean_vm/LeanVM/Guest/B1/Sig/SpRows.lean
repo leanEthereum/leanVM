@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.SpToNat
 public import Common.LeanSphincs.OverPermutation
-import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -27,7 +27,7 @@ encoding's digits are the nibbles of the encoding row's output value (`sp_digits
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak LeanVM.Guest Sphincs Sphincs.OverPermutation
 open HashSig (HashInput valueBytes ofBigEndian bigEndian address)
 
 @[expose] public section

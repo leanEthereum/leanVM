@@ -17,7 +17,7 @@ leanSPHINCS signature is its bytes, cut or padded to its length. The equation `s
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Guest
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

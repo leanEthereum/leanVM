@@ -14,7 +14,7 @@ public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import LeanVM.Guest.B1.Tables.FlatAtT
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.Memory.GuestWf
 import Mathlib.Data.List.GetD
 
@@ -27,7 +27,7 @@ of `exT`, is of `exT`, by `exactAt_of_walk` and `everyKids_of_kidsT`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

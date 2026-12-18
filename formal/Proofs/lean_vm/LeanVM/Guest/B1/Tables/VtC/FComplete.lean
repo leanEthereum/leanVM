@@ -10,7 +10,7 @@ module
 import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.VtC.FData
@@ -18,7 +18,7 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 public import LeanVM.Guest.B1.Eq.MeaningP
 import LeanVM.Guest.B1.Tables.VtC.BMain
 import LeanVM.Guest.B1.Tables.VtC.BGlue
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -43,7 +43,7 @@ the table sumcheck's sponge pointer's cells `8 .. 12` (`vtF_cap`); a table's wei
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 
@@ -341,7 +341,7 @@ end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel termsPure)
 

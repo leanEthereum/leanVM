@@ -20,7 +20,7 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
+ "zkdsl",
 ]
 
 [[package]]
@@ -565,7 +565,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -699,7 +698,6 @@ dependencies = [
  "rand",
  "tracing",
  "verifier",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -1280,14 +1278,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "zkdsl_compiler"
+name = "zkdsl"
 version = "0.1.0"
 dependencies = [
  "fiat_shamir_prover",
  "isa",
  "keccak256",
  "lean_vm_core",
- "parallel",
  "primitives",
  "verifier",
 ]

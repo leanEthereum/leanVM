@@ -26,7 +26,7 @@ make the check fail. `cell_owners`: the hinted values own the names of the symbo
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 

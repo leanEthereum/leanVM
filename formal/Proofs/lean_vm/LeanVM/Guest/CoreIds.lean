@@ -18,7 +18,7 @@ indices are distinct (`coreProgram_ids_nodup`) and `coreProgram.find?` finds eac
 
 namespace LeanVM.Guest
 
-open Core
+open LeanVM.Core Core
 
 @[expose] public section
 

@@ -11,11 +11,11 @@ public import LeanVM.Guest.B1.Main.MainAt
 public import LeanVM.Guest.B1.Main.SpliceS
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Pops
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.Bits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -27,7 +27,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
 @[expose] public section

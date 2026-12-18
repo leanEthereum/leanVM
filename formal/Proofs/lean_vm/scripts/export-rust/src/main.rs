@@ -2,30 +2,32 @@
 //! leanVM's Rust prover, each proof written to the files the verifiers read (`scripts/export-rust.sh`, which
 //! documents them and runs it).
 
-// The chain program and the suite's header readers, from the tests that define them.
+// The chain program and the test programs' inputs reader, from the tests that define them.
 #[allow(dead_code)]
 #[path = "../../../../../../crates/prover/lean_vm_core/tests/verifiers/fixture.rs"]
 mod fixture;
 #[allow(dead_code, unused_imports)]
-#[path = "../../../../../../crates/zkdsl_compiler/tests/suite/py_source.rs"]
-mod py_source;
+#[path = "../../../../../../crates/zkdsl/tests/suite/inputs.rs"]
+mod inputs;
 use fixture::chain;
 use isa::Program;
 use lean_vm_core::cpu::{execute, prove, public_input_bytes, to_scalar, verify};
 use primitives::field::F192;
 use std::path::Path;
-use zkdsl_compiler::{compile, parse};
 
 /// A program, its witness streams and its public input.
 type Case = (Program, Vec<(String, Vec<Vec<F192>>)>, [F192; 2]);
 
-// A program of crates/zkdsl_compiler/tests/programs with its `# public_input:` and `# witness`
-// annotations; `None` for a program without a declared public input.
-fn suite_program(path: &Path) -> Option<Case> {
-    let source = std::fs::read_to_string(path).expect("read suite program");
-    let public_input = py_source::public_input(&source)?;
-    let program = Program::from(compile(&parse(&source).expect("parse suite program")));
-    Some((program, py_source::witness(&source), public_input))
+// A test program as the Lean back end compiled it, with its inputs (`crates/zkdsl/tests/compiled/<name>.txt` and
+// `<name>.inputs`, `lake exe guest-backend export programs`).
+fn suite_program(checkout: &Path, name: &str) -> Case {
+    let directory = checkout.join("crates/zkdsl/tests/compiled");
+    let read = |ext: &str| {
+        std::fs::read_to_string(directory.join(format!("{name}.{ext}"))).expect("read the compiled test program")
+    };
+    let program = Program::__from_text(&read("txt")).expect("load the compiled test program");
+    let (public_input, witness) = inputs::parse_inputs(&read("inputs"));
+    (program, witness, public_input)
 }
 
 // The chain program at `steps` loop steps, with no witness.
@@ -34,22 +36,19 @@ fn chain_case(steps: usize) -> Case {
     (program, Vec::new(), public_input)
 }
 
-// The corpus: every suite program with a declared public input, and the chain at three sizes, each
-// at the four rates.
+// The corpus: every test program with its inputs, and the chain at three sizes, each at the four rates.
 fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
     let mut programs: Vec<(String, Box<dyn Fn() -> Case>)> = Vec::new();
-    let directory = checkout.join("crates/zkdsl_compiler/tests/programs");
-    let mut paths: Vec<_> = std::fs::read_dir(&directory)
-        .expect("suite programs")
+    let mut names: Vec<String> = std::fs::read_dir(checkout.join("crates/zkdsl/tests/compiled"))
+        .expect("compiled test programs")
         .map(|entry| entry.expect("directory entry").path())
-        .filter(|path| path.extension().is_some_and(|x| x == "py"))
+        .filter(|path| path.extension().is_some_and(|x| x == "inputs"))
+        .map(|path| path.file_stem().unwrap().to_string_lossy().into_owned())
         .collect();
-    paths.sort();
-    for path in paths {
-        if suite_program(&path).is_some() {
-            let name = path.file_stem().unwrap().to_string_lossy().replace('_', "-");
-            programs.push((name, Box::new(move || suite_program(&path).unwrap())));
-        }
+    names.sort();
+    for name in names {
+        let checkout = checkout.to_path_buf();
+        programs.push((name.replace('_', "-"), Box::new(move || suite_program(&checkout, &name))));
     }
     for steps in [16usize, 1000, 5000] {
         programs.push((format!("chain{steps}"), Box::new(move || chain_case(steps))));
@@ -65,12 +64,9 @@ fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
 
 // The fixed cases: three per rate, the chain at three loop counts and suite programs that hash
 // (`hash_*`, `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate
-// (`heapbuf_dyn`) and unroll (`unroll`).
+// (`heapbuf_dyn`) and loop to a runtime bound (`runtime_loop`).
 fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
-    let suite = |name: &str| {
-        suite_program(&checkout.join(format!("crates/zkdsl_compiler/tests/programs/{name}.py")))
-            .expect("a suite program with a declared public input")
-    };
+    let suite = |name: &str| suite_program(checkout, name);
     vec![
         ("chain4-rate1".to_string(), chain_case(4), 1usize),
         ("wots-walk-rate1".to_string(), suite("wots_walk"), 1),
@@ -83,7 +79,7 @@ fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
         ("chain1000-rate3".to_string(), chain_case(1000), 3),
         ("fibonacci-rate4".to_string(), suite("fibonacci"), 4),
         ("hint-rate4".to_string(), suite("hint"), 4),
-        ("unroll-rate4".to_string(), suite("unroll"), 4),
+        ("runtime-loop-rate4".to_string(), suite("runtime_loop"), 4),
     ]
 }
 

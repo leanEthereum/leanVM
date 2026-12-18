@@ -16,7 +16,7 @@ trie of depth `Exec.envDepth` keeps.
 
 namespace LeanVM.Guest.CoreMode.Bits
 
-open LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest.Exec
 
 @[expose] public section
 

@@ -6,7 +6,7 @@ import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.B1.Main.Decode
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # The counts the readers read, on a valid execution
@@ -20,7 +20,7 @@ lane table, they are `main`'s (`gLogR_mw`).
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Main LeanVM.Guest.Check LeanVM.Guest.Located LeanVM.Ram LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier
 

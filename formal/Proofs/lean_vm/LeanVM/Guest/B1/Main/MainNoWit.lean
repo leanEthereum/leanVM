@@ -19,7 +19,7 @@ public import LeanVM.Guest.Memory.NoWitness
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

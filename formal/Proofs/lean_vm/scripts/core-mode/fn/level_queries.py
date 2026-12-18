@@ -26,10 +26,10 @@ CONTRACTS = {k: _contract(n, folds, depth - cap, 2 ** mu, final)
 # ---- its counts (`scripts/count`): its words, bounded per specialization
 
 def _words(fs, L, f):
-    """A bound of `B1.lqNB B2C.fs` at the specialization of compiler name `f` (`Place/LqWords.lean`): its placed
+    """A bound of `B1.lqNB Deployed.fs` at the specialization of compiler name `f` (`Place/LqWords.lean`): its placed
     words at every count of zero lanes, the eq table's `2^(folds + 1) - 2`, `opening_queries` on `q / (1 + base)`
     iterations after `q % 2` paths alone at level 0; a loop's last call's tail frame counted as its frame
-    (`B2C.tailFs f <= B2C.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler name."""
+    (`Deployed.tailFs f <= Deployed.fs f`). `fs`: the frame sizes by compiler name; `L`: a stable name's compiler name."""
     import re
     q, base, folds, leaf, d, cd, mu, fin = map(int, re.findall(r'_L(\d+)', f[len('level_queries_'):]))
     N = q // (1 + base)

@@ -29,7 +29,7 @@ Everything here is structural recursion over `ℕ`, lists and tries, for the ker
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Op Hint BitsDest maxCells)
 
 @[expose] public section

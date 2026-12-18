@@ -79,7 +79,7 @@ const received = await lpq.Aggregate.fromBytes(proof, { xmss: root.xmssClaims, s
 
 ## Build and test
 
-Needs Node.js 20.17 or newer (22.13 or newer on Node 22) and Rust. From `bindings/node`:
+Needs Node.js 20.17 or newer (22.13 or newer on Node 22) and Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)). From `bindings/node`:
 
 ```sh
 npm ci

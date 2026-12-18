@@ -21,7 +21,7 @@ public import LeanVM.Guest.B1.Sig.IfaceBase
 /-!
 # The signature verifiers' interface
 
-`verify_lean_xmss(signer)` and `verify_lean_sphincs(signer)` (`lean_ethereum.py`) are
+`verify_lean_xmss(signer)` and `verify_lean_sphincs(signer)` (`Guest/Program`) are
 inline in `main`'s raw-signature loops (`main_loop2`, `main_loop3`): each is a segment of its
 loop's statements. Each writes a claim into the five cells at `signer` and checks one signature of
 it.
@@ -35,7 +35,7 @@ check's valuation, so a decoder names them.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

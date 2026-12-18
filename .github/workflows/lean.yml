@@ -45,6 +45,16 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
+  # The compiled guest (guest-artifact.yml), for the jobs that build `aggregation` without compiling it themselves:
+  # `statement`'s guest-export and `lean-sig-asm-formalization`'s bindings. `lean-vm-formalization` compiles it in its
+  # regeneration (`check-all.sh`, `regen-guest.sh`'s `export`).
+  guest-artifact:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.statement != 'false' || needs.changes.outputs.sig_asm != 'false') }}
+    uses: ./.github/workflows/guest-artifact.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+
   # The scans that read every project, on every run whatever the selection: no lakefile skips the kernel or loads
   # native code (`lakefile-scan.py`), the statements' import fences and owners (`statement-scan.py`), and no proof
   # escape in any project (`escape-scan.py`). A project's own job repeats its part.
@@ -70,19 +80,23 @@ jobs:
   # It and the other light jobs run on GitHub's runners, so that none waits for one of the self-hosted runner's few
   # slots behind `lean-vm-formalization`.
   statement:
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.statement != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
         with:
           workspaces: formal/Proofs/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The guest's bytecode (`Spec/Data`) is not committed: `guest-export` writes it from this
-      # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
+      # The guest's bytecode (`Spec/Data`) is not committed: `guest-export` writes it from the compiled guest
+      # (downloaded above), as `regen-guest.sh`'s first step does, before the checks below read it.
       - name: Write the guest's bytecode (guest-export)
         working-directory: formal/Proofs/lean_vm
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
@@ -322,7 +336,7 @@ jobs:
   # `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`):
   # their build and every check of it, in their own workflow. The job id names the required check.
   lean-sig-asm-formalization:
-    needs: changes
+    needs: [changes, guest-artifact]
     # Skipped inside the called workflow (`run`), not here: a skipped caller would report the check under another
     # name than `lean-sig-asm-formalization / proofs`.
     if: ${{ !cancelled() }}

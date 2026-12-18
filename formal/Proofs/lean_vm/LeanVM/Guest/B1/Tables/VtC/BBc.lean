@@ -12,7 +12,7 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
 public import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Fs.PlainRound
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Protocol.EndToEnd.Complete.BusShare
@@ -34,7 +34,7 @@ accepted one.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Complete (multilinearEval_eq_dot)
 

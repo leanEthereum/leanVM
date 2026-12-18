@@ -26,7 +26,7 @@ words (`cellRef_sat`).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Ref
 open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
 
 /-- A checked map's forward direction, as `Map.pieces_fwd_at` in one piece. -/
@@ -72,7 +72,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

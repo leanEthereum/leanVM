@@ -9,13 +9,13 @@ module
 public import LeanVM.Guest.B1.Digest.ClaimChainHash
 public import LeanVM.Guest.B1.Digest.ClaimSpecs
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `claim_list_digest(entries, n_g)`, linked
 
-`cdRef` is `claim_list_digest` of `guests/lean_ethereum.py`: at `n_g = 1` one `KECCAK` of the empty
+`cdRef` is `claim_list_digest` of `LeanVM/Guest/Program/`: at `n_g = 1` one `KECCAK` of the empty
 message; else `list_split` and `claim_list_chain`, the digest the chain's; then `assert_gpow(n_g)`.
 Its calls are linked to `list_split`'s and `claim_list_chain`'s relations (`cd_linked`), so its
 core relation is `ClaimDigestM` (`claim_list_digest_iff`), and on a memory image the digest is the
@@ -24,8 +24,8 @@ list's `HashR` (`claim_list_digest_sound`, by `claim_list_chain_fwd` and `ClaimC
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
+open LeanVM.Core.Value
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

@@ -13,7 +13,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `claim_list_chain(entries, n_g, bigs, groups, rest)`, from its source
 
-`chRef` is `claim_list_chain` of `guests/lean_ethereum.py` read line by line
+`chRef` is `claim_list_chain` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint), its first record
 written zero (`zero_state`, `zeroLoads`); `mid = chain · bigs^KECCAK_STATE`, `last = mid ·
 groups^KECCAK_STATE`, and the claims after the big frames and after the groups are at `entries ·
@@ -25,7 +25,7 @@ rest = n_g`. `chRef_sem` is its meaning `ClaimChainM`.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section

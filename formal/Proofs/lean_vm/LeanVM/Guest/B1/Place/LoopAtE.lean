@@ -11,12 +11,12 @@ public import LeanVM.Guest.B1.Place.HelperAtP
 public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Da.LoopsComplete
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -34,7 +34,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append spliceS)
 open LeanVM.Guest.B1.Da (SlOk slEvs_holds)

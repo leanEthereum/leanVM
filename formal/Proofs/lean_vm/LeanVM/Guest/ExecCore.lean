@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Code
+public import LeanVM.Core.Code
 import Mathlib.Tactic.SplitIfs
 
 /-!
@@ -63,7 +63,7 @@ guest program and the program logic), so that the kernel-checked certificates, w
 
 namespace LeanVM.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ deriving instance Repr for LeanVM.Semantics.DerefMode
 
 instance : Repr LeanVM.Semantics.KeccakFlags := ⟨fun f _ ↦ .text (keccakFlagsTerm f)⟩
 
-deriving instance Repr for LeanVM.Guest.OffsetInstruction
+deriving instance Repr for LeanVM.Core.OffsetInstruction
 
 /-! ## Evaluation order
 

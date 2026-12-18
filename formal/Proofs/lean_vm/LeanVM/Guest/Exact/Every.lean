@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Exact.Defs
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 
 /-!
 # Every node
@@ -24,20 +24,20 @@ hypothesis on the instance.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
 mutual
 /-- **Every node of the tree satisfies `Q`**, at its function and valuation; a phantom nothing. -/
-def Tree.Every (Q : FnId → Val → Prop) : Tree → Prop
-  | .node f σ _ kids => Q f σ ∧ Tree.EveryKids Q kids
+def _root_.LeanVM.Core.Memory.Tree.Every (Q : FnId → Val → Prop) : Tree → Prop
+  | .node f σ _ kids => Q f σ ∧ LeanVM.Core.Memory.Tree.EveryKids Q kids
   | .phantom .. => True
 
-/-- `Tree.Every` of each callee. -/
-def Tree.EveryKids (Q : FnId → Val → Prop) : List Tree → Prop
+/-- `LeanVM.Core.Memory.Tree.Every` of each callee. -/
+def _root_.LeanVM.Core.Memory.Tree.EveryKids (Q : FnId → Val → Prop) : List Tree → Prop
   | [] => True
-  | k :: ks => k.Every Q ∧ Tree.EveryKids Q ks
+  | k :: ks => k.Every Q ∧ LeanVM.Core.Memory.Tree.EveryKids Q ks
 end
 
 /-- A node's events are exact: the node predicate of `Tree.Exact`. -/
@@ -46,59 +46,59 @@ def ExactAt (P : Core.Program) (rd : Reader) (f : FnId) (σ : Val) : Prop :=
 
 variable {Q Q' : FnId → Val → Prop}
 
-theorem Tree.every_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+theorem _root_.LeanVM.Core.Memory.Tree.every_node {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).Every Q ↔ Q f σ ∧ Tree.EveryKids Q kids := by
   rw [Tree.Every]
 
-theorem Tree.every_phantom {f : FnId} {σ : Val} : (Tree.phantom f σ).Every Q := by
+theorem _root_.LeanVM.Core.Memory.Tree.every_phantom {f : FnId} {σ : Val} : (Tree.phantom f σ).Every Q := by
   rw [Tree.Every]; trivial
 
 mutual
-theorem Tree.Every.mono (hQ : ∀ f σ, Q f σ → Q' f σ) : ∀ {t : Tree}, t.Every Q → t.Every Q'
+theorem _root_.LeanVM.Core.Memory.Tree.Every.mono (hQ : ∀ f σ, Q f σ → Q' f σ) : ∀ {t : Tree}, t.Every Q → t.Every Q'
   | .node .., h => by
       rw [Tree.every_node] at h ⊢
-      exact ⟨hQ _ _ h.1, Tree.EveryKids.mono hQ h.2⟩
+      exact ⟨hQ _ _ h.1, LeanVM.Core.Memory.Tree.EveryKids.mono hQ h.2⟩
   | .phantom .., _ => Tree.every_phantom
 
-theorem Tree.EveryKids.mono (hQ : ∀ f σ, Q f σ → Q' f σ) : ∀ {ks : List Tree}, Tree.EveryKids Q ks →
+theorem _root_.LeanVM.Core.Memory.Tree.EveryKids.mono (hQ : ∀ f σ, Q f σ → Q' f σ) : ∀ {ks : List Tree}, Tree.EveryKids Q ks →
     Tree.EveryKids Q' ks
   | [], _ => by rw [Tree.EveryKids]; trivial
   | _ :: _, h => by
       rw [Tree.EveryKids] at h ⊢
-      exact ⟨Tree.Every.mono hQ h.1, Tree.EveryKids.mono hQ h.2⟩
+      exact ⟨LeanVM.Core.Memory.Tree.Every.mono hQ h.1, LeanVM.Core.Memory.Tree.EveryKids.mono hQ h.2⟩
 end
 
 mutual
-theorem Tree.Every.and : ∀ {t : Tree}, t.Every Q → t.Every Q' → t.Every fun f σ => Q f σ ∧ Q' f σ
+theorem _root_.LeanVM.Core.Memory.Tree.Every.and : ∀ {t : Tree}, t.Every Q → t.Every Q' → t.Every fun f σ => Q f σ ∧ Q' f σ
   | .node .., h, h' => by
       rw [Tree.every_node] at h h' ⊢
-      exact ⟨⟨h.1, h'.1⟩, Tree.EveryKids.and h.2 h'.2⟩
+      exact ⟨⟨h.1, h'.1⟩, LeanVM.Core.Memory.Tree.EveryKids.and h.2 h'.2⟩
   | .phantom .., _, _ => Tree.every_phantom
 
-theorem Tree.EveryKids.and : ∀ {ks : List Tree}, Tree.EveryKids Q ks → Tree.EveryKids Q' ks →
+theorem _root_.LeanVM.Core.Memory.Tree.EveryKids.and : ∀ {ks : List Tree}, Tree.EveryKids Q ks → Tree.EveryKids Q' ks →
     Tree.EveryKids (fun f σ => Q f σ ∧ Q' f σ) ks
   | [], _, _ => by rw [Tree.EveryKids]; trivial
   | _ :: _, h, h' => by
       rw [Tree.EveryKids] at h h' ⊢
-      exact ⟨Tree.Every.and h.1 h'.1, Tree.EveryKids.and h.2 h'.2⟩
+      exact ⟨LeanVM.Core.Memory.Tree.Every.and h.1 h'.1, LeanVM.Core.Memory.Tree.EveryKids.and h.2 h'.2⟩
 end
 
 mutual
 /-- Every tree satisfies the trivial predicate. -/
-theorem Tree.every_true : ∀ (t : Tree), t.Every fun _ _ => True
-  | .node .. => Tree.every_node.mpr ⟨trivial, Tree.everyKids_true _⟩
+theorem _root_.LeanVM.Core.Memory.Tree.every_true : ∀ (t : Tree), t.Every fun _ _ => True
+  | .node .. => Tree.every_node.mpr ⟨trivial, LeanVM.Core.Memory.Tree.everyKids_true _⟩
   | .phantom .. => Tree.every_phantom
 
-theorem Tree.everyKids_true : ∀ (ks : List Tree), Tree.EveryKids (fun _ _ => True) ks
+theorem _root_.LeanVM.Core.Memory.Tree.everyKids_true : ∀ (ks : List Tree), Tree.EveryKids (fun _ _ => True) ks
   | [] => by rw [Tree.EveryKids]; trivial
-  | k :: ks => by rw [Tree.EveryKids]; exact ⟨Tree.every_true k, Tree.everyKids_true ks⟩
+  | k :: ks => by rw [Tree.EveryKids]; exact ⟨LeanVM.Core.Memory.Tree.every_true k, LeanVM.Core.Memory.Tree.everyKids_true ks⟩
 end
 
 /-! ## Free on a call-closed set -/
 
 /-- **A call-closed set on whose paths `Q` holds**: each function of `S` calls only functions of `S`, and every path
 of it holding on `rd` satisfies `Q`. -/
-def _root_.LeanVM.Guest.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop)
+def _root_.LeanVM.Core.Program.EveryIn (P : Core.Program) (rd : Reader) (Q : FnId → Val → Prop)
     (S : FnId → Prop) : Prop :=
   ∀ f, S f → ∀ fn, P.find? f = some fn → (∀ g ∈ Stmt.blockCallees fn.body, S g) ∧
     ∀ σ es vs, walk σ fn.body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q f σ

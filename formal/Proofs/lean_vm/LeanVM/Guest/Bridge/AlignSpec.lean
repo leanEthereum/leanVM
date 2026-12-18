@@ -26,7 +26,7 @@ Each successor is at its side past atoms that are no flow hints (`Lands flowAtom
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Check (getF)
 
 @[expose] public section

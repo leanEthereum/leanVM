@@ -13,8 +13,8 @@ public import LeanVM.Guest.B1.Main.MainLocChk
 import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Da.VerifyDefs
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.FieldBits
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Tactic.Ring
 
@@ -32,7 +32,7 @@ claim's, which its `KECCAK` computes, or zeros) and the leaf's deferred claim.
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Da (pairHashVOk pairHashV_sound)

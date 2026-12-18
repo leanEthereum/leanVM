@@ -14,7 +14,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkCU
 import LeanVM.Guest.B1.KeccakGkr.VkCR
 import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
-import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.Memory.Straight
 import LeanVM.Guest.B1.KeccakGkr.VkCE
 import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 import LeanVM.Guest.B1.Exact.VkExact
@@ -32,8 +32,8 @@ slices' last permutation (with its callees' returned layouts) and the cursor pas
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

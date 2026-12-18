@@ -18,9 +18,9 @@ public import LeanVM.Guest.B1.Tables.Vt.Base
 import LeanVM.Guest.B1.Tables.Vt.Fresh
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Fs.PlainRoundP
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
@@ -37,7 +37,7 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -141,7 +141,7 @@ state after the rounds, the cursor and the final claim; the challenges are in `c
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

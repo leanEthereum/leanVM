@@ -20,7 +20,7 @@ import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 
@@ -716,6 +716,7 @@ theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
   | drv => simp [ptOk] at h
   | pfp => simp [ptOk] at h
   | rdp => simp [ptOk] at h
+  | fa => simp [ptOk] at h
 
 /-- **A run's witness**: the run written. -/
 theorem rnOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
@@ -766,6 +767,7 @@ theorem rnOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk 
   | drv => simp [rnOk] at h
   | pfp => simp [rnOk] at h
   | rdp => simp [rnOk] at h
+  | fa => simp [rnOk] at h
 
 /-- The cells past a word, each witnessed: written. -/
 theorem ptsW_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
@@ -1480,6 +1482,22 @@ theorem farCells_ok (hX : XOk sigOf H rd f σ X) {env : Trie CCell} (he : EnvOk 
   refine ⟨q.2.1, q.2.2, by rw [← hk, ← hX.far]; exact hq, ?_⟩
   have hm : monoOf env (V.n q.2.1) = some ((getF env q.2.1).getD (baseC q.2.1)) := by simp [monoOf, vnum]
   exact (cellAt_shift σ (monoOf_ok he hm) q.2.2).symm
+
+/-- **A read's witness checked** (`readOk`): its cell written, or one of its frame run cells. -/
+theorem readOk_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
+    (hs : StOk rd W σ st) {c : CCell} {d p : V} {off : ℕ} {w : Wit} (h : readOk X st c d w = true) :
+    W (c.addr σ) ∨ FaR σ H.far (.load d p off) (c.addr σ) := by
+  have hsF : StOk rd (fun x ↦ W x ∨ FaR σ H.far (.load d p off) x) σ (pushL (farCells st.env X.far d) st) :=
+    pushL_ok hs (fun _ ↦ Or.inl) fun c hc ↦ Or.inr (farCells_ok hX hs.env c hc)
+  cases w with
+  | fa =>
+    simp only [readOk, List.any_eq_true] at h
+    obtain ⟨c', hc', he⟩ := h
+    rw [← CCell.beq_eq he]
+    exact Or.inr (farCells_ok hX hs.env c' hc')
+  | _ =>
+    simp only [readOk] at h
+    exact ptOkD_ok hX (fun c hc ↦ Or.inl (hpre c hc)) hsF h
 
 /-- **A callee's preconditions at a call**, witnessed: the cells its ghost words read written, and, those in
 memory, its preconditions written, at its arguments and ghost words, in `W` or among the call's frame run cells. -/

@@ -232,6 +232,7 @@ class Solver:
         for f, args, gi, _ in P.sites:
             self.sites[(f, tuple(args))].append(gi)
         self.envrec = P.__dict__.get('envrec', {})
+        self.fa_reads = fa_reads(k)
         self.stats = collections.Counter()
         # returned words of calls, by value: the call's arguments (a returned cursor stays in a run an argument names)
         self.retargs = {}
@@ -1442,12 +1443,20 @@ class Solver:
 
     # -- the pass's hooks
     def is_read(self, key):
-        return key in self.P.reads
+        return key in self.P.reads or key in self.fa_reads
 
     def read(self, pas, st, c, d, key):
         if key in self.H.reads:
             w = self.H.reads[key]
-            return w if C.ptOkD(self.X, st, c, w) else None
+            # (`st` has the read's frame run cells pushed, its environment the read's)
+            return w if C.readOk(self.X, st, st, c, d, w) else None
+        if key in self.fa_reads:
+            # a load through an own frame run's address (`fa_reads`), in each arm it is in: `fa`, its frame run cell
+            far = [q for q in self.H.far if q[0] == d and C.cshift(C.mono(st.env, q[1]), q[2]) == c]
+            if far:
+                self.far_hit.update(far)
+                self.H.reads[key] = ('fa',)
+                return ('fa',)
         want = self.envrec.get(d)
         w = None
         if want is not None and d not in st.env:
@@ -1972,7 +1981,7 @@ def solve(k, P, sigs, sigOf, fa_extra=(), keep=None):
         H, S, pas = solve1(k, P, sigs, sigOf, fa_extra, params, body, *keep)
         compact(H)
         return H, S, pas
-    cands, fcands = fac_cands(I.CORE[k][1]), far_cands(I.CORE[k][1])
+    cands, fcands = fac_cands(I.CORE[k][1]), far_cands(I.CORE[k][1], fa_own(k))
     H, S, pas = solve1(k, P, sigs, sigOf, fa_extra, params, body, cands, fcands)
     # at an arm of a split (`infer.ARM`) every arm keeps all the candidates: the arms share `HCert.fac` and `far`
     # (`callc.py` passes again with those some arm cites, `keep`)
@@ -2007,9 +2016,27 @@ def solve1(k, P, sigs, sigOf, fa_extra, params, body, fac, far=()):
     return H, S, pas
 
 
-def far_cands(body):
+def fa_own(k):
+    """`k` reads its own frame runs' cells through their addresses (`infer.FA_STORES`)."""
+    return I.callee(k) in I.FA_STORES or k in I.FA_STORES
+
+
+def fa_reads(k):
+    """The loads of `k` through its own frame runs' addresses (`FA_STORES`, which the inference takes as stores of the
+    cells' values): reads, witnessed by the frame run cells at them (`HCert.far`), so that a load not a read stores a
+    named value (`Compiler.storesNamedB`)."""
+    if not fa_own(k):
+        return frozenset()
+    body = I.CORE[k][1]
+    fa = {(s[1][1], i) for s in C.stmts(body) if s[0] == 'a' and s[1][0] == 'frameAddr' for i in range(len(s[1][2]))}
+    return frozenset((s[1][1], s[1][2], s[1][3]) for s in C.stmts(body)
+                     if s[0] == 'a' and s[1][0] == 'load' and (s[1][2], s[1][3]) in fa)
+
+
+def far_cands(body, own=False):
     """Candidate frame run cells at reads (`HCert.far`): at each `load d p off`, cell `off` of each `KECCAK`-output frame
-    run whose `frameAddr` comes before it in its block or an enclosing one (`CoreMode.facDomL`)."""
+    run whose `frameAddr` comes before it in its block or an enclosing one (`CoreMode.faOrdB`); with `own` (`FA_STORES`),
+    also cell `off` of any frame run `p` is the address of (`fa_reads`)."""
     outs, out = set(), []
 
     def blk(ss, seen):
@@ -2022,8 +2049,14 @@ def far_cands(body):
                     outs.update(a[2])
                 elif a[0] == 'frameAddr' and a[2] and all(v in outs for v in a[2]):
                     seen.append((a[1], len(a[2])))
+                elif a[0] == 'frameAddr' and a[2] and own:
+                    seen.append((a[1], -len(a[2])))
                 elif a[0] == 'load':
                     for kp, n in seen:
+                        if n < 0:
+                            if a[2] == kp and a[3] < -n and (a[1], kp, a[3]) not in out:
+                                out.append((a[1], kp, a[3]))
+                            continue
                         if a[3] < n and (a[1], kp, a[3]) not in out:
                             out.append((a[1], kp, a[3]))
                         # a store of the run's address: each of its cells (`heapc.pfaKs`)
@@ -2218,7 +2251,7 @@ def lwit(w):
         return f'.skip {lnums(w[1])}'
     if k == 'mrg':
         return f'.mrg {w[1]} {lnums(w[2])}'
-    if k in ('pts', 'empty'):
+    if k in ('pts', 'empty', 'fa'):
         return f'.{k}'
     if k == 'perm':
         return f'.perm {w[1]} {lnums(w[2])}'

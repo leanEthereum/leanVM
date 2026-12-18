@@ -1,95 +1,80 @@
-"""Writes `LeanVM/Guest/CoreMode/Sig/<group>.lean`, by groups of packs (`genfiles.pack_module`): each function's
-signature (`Fn.«k».csig : Mode.Sig`), what its callers are told of it: its entry, the frame cells and heap facts it
-needs at entry and guarantees at return; and the glue `LeanVM/Guest/CoreMode/GlueE/<group>.lean`: each function's
-entry pc (`Fn.«k».entry`), the only place the core route's data names it.
+"""Each function's contract (`Mode.Sig`'s fields past its entry, as a Lean literal): what its callers are told of
+it, the frame cells and heap facts it needs at entry and guarantees at return, as the heap certificates' inference
+(`callc.py`, `loopcc.py`) reads it, a contract its heap signature is inferred to meet. A contract is a target of the
+inference only: the kernel checks the certificates found (`heapOkC`), not the contracts.
 
-Every function keeps its signature: its contract, given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written
-with `sigseed.py`'s literals), or else as written (`CoreMode/Sig/`), which the core route's checks hold to
-its heap signature (`CoreMode.ownOk`, `fitB`), its frame cells checked against the frame layout (`compiled.fsig`). So a
-function's signature, and its callers' certificates, change only when its contract does. A function new to the guest,
-one whose frame layout changed, or one named by `--fresh` needs one in its rule file; without one there, the script
-stops and names it.
+Every function keeps its contract: given by hand in its rule file (`fn/<f>.py`'s `CONTRACTS`, written with
+`sigseed.py`'s literals), or else as written in `contracts.tsv` (a line `key<TAB>fields` per function). Its frame
+cells are the core IR's calling convention (`layout_ok`): the header cells `0`, `1`, then the parameters, a loop
+helper's own frame cell past its returned words (none), the returned words after the parameters. So a function's
+contract, and its callers' certificates, change only when its contract does. A function new to the guest, or one whose
+parameters or returned words changed, needs one in its rule file or `contracts.tsv`; without one, the script stops and
+names it. The functions carrying the sponge (their rule files' `SPONGE`) and pointer runs (`PTRS`) get those
+added to their contracts (`with_sponge`, `with_ptrs`), each once.
 
-usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check] [--fresh NAME,..]"""
-import os, re, sys, glob
+usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/sigc.py [--check]  (`--check`: `contracts.tsv` lists the
+guest's functions, each contract of its layout; writes nothing either way)"""
+import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.append(os.path.join(HERE, '..'))
-import genfiles  # noqa: E402
 sys.setrecursionlimit(100000)
 import compiled as C  # noqa: E402
 import fnrules  # noqa: E402
 SEEDS = fnrules.table('CONTRACTS') or {}
-
-ROOT = C.ROOT
-OUT = os.path.join(ROOT, 'CoreMode', 'Sig')
-GLUE = os.path.join(ROOT, 'CoreMode', 'GlueE')
-# `def Fn.«k».csig : Mode.Sig := ⟨Fn.«k».entry, ..⟩` up to the next declaration or the section's end
-CSIG = re.compile(r'noncomputable def Fn\.«([^»]+)»\.csig\s*:\s*Mode\.Sig\s*:=\s*⟨Fn\.«[^»]+»\.entry, (.*?)⟩\n(?=noncomputable|\nend)',
-                  re.S)
-
-
-header = genfiles.header('core-mode/sigc.py')
-
-
-SIG_HEAD = ('/-\n  %s\n\n  What a caller knows of compiled functions: their contracts, the source of their\n'
-            '  signatures. `scripts/core-mode/sigc.py` rewrites this file keeping each contract as\n'
-            '  written, or a function\'s rule file\'s (`fn/<f>.py` `CONTRACTS`) in its place, and\n'
-            '  stops on a function with neither.\n-/\n\nmodule\n\n')
+FILE = os.path.join(HERE, 'contracts.tsv')
 
 
 def written():
-    """Each function's signature as written, the literal's fields past its entry, by key."""
+    """Each function's contract as written in `contracts.tsv`, by key."""
     out = {}
-    for f in glob.glob(os.path.join(OUT, '*.lean')):
-        for m in CSIG.finditer(open(f, encoding='utf-8').read()):
-            out[m.group(1)] = ' '.join(m.group(2).split())
+    with open(FILE, encoding='utf-8') as f:
+        for line in f:
+            k, fields = line.rstrip('\n').split('\t')
+            out[k] = fields
     return out
 
 
+def layout(k):
+    """The core IR's frame cells of `k`: its entry cells, a loop helper's own frame cell, its returned words' cells."""
+    import coreir
+    D = coreir.load()
+    params, body = D['core'][k]
+    rets = next((s[1] for s in body if s[0] == 'ret'), [])
+    np, nr = len(params), len(rets)
+    loop = len(body) >= 2 and body[-1] == ('ret', []) and body[-2][0] == 'callIf' and D['stable'].get(body[-2][2]) == k
+    return [0, 1] + list(range(2, 2 + np)), (2 + np + nr if loop else None), list(range(2 + np, 2 + np + nr))
+
+
 def layout_ok(fields, fsig):
-    """The written signature's entry cells, self cell and return cells are the frame layout's."""
+    """The contract's entry cells, self cell and return cells are the core IR's calling convention's."""
     parts = C.split_top(fields)
     ent, slf, ret = C.parse(parts[0]), C.parse(parts[1]), C.parse(parts[5])
     return ent == fsig[0] and ret == fsig[2] and slf == (('id', 'none') if fsig[1] is None else ('some', fsig[1]))
 
 
-def signatures(fresh=()):
-    """Each function's signature's fields past its entry, by compiled name, and how many were kept."""
-    D = C.code()
+def signatures():
+    """Each function's contract's fields past its entry, by key, and how many were kept as written."""
+    import coreir
     old = written()
     out, kept, need = {}, 0, []
-    for n, f in D['fns'].items():
-        k = f['ns']
+    for k in sorted(coreir.load()['core']):
         if k in SEEDS:
-            # a contract given by hand (its rule file's)
-            out[n] = ' '.join(SEEDS[k].split())
-        elif k in old and k not in fresh and layout_ok(old[k], D['fsig'][f['entry']]):
-            out[n] = old[k]
+            out[k] = ' '.join(SEEDS[k].split())
+        elif k in old and layout_ok(old[k], layout(k)):
+            out[k] = old[k]
             kept += 1
         else:
             need.append(k)
     if need:
-        genfiles.keep_going('sigc: no contract written or in its rule file (fn/<f>.py CONTRACTS) for: '
-                            + ', '.join(sorted(need)))
-        # left as written, or with the frame layout's cells alone: its proofs fail until its contract is given
-        nf = len(C.split_top(next(iter(old.values()))))
-        for n, f in D['fns'].items():
-            if f['ns'] in need:
-                if f['ns'] in old:
-                    out[n] = old[f['ns']]
-                else:
-                    e, sf, r = D['fsig'][f['entry']]
-                    lst = lambda xs: '[' + ', '.join(str(x) for x in xs) + ']'
-                    out[n] = ', '.join([lst(e), 'none' if sf is None else '(some %d)' % sf, '[]', '[]', '[]', lst(r)]
-                                       + ['[]'] * (nf - 6))
-    for n, f in D['fns'].items():
-        sp = SPONGE.get(f['ns'])
+        raise SystemExit('sigc: no contract of its layout in contracts.tsv or its rule file (fn/<f>.py CONTRACTS) for: ' +
+                         ', '.join(need))
+    for k in out:
+        sp = SPONGE.get(k)
         if sp is not None:
-            out[n] = with_sponge(out[n], sp, D['fsig'][f['entry']][2])
-        pp = PTRS.get(f['ns'])
+            out[k] = with_sponge(out[k], sp, layout(k)[2])
+        pp = PTRS.get(k)
         if pp is not None:
-            out[n] = with_ptrs(out[n], pp)
+            out[k] = with_ptrs(out[k], pp)
     return out, kept
 
 
@@ -132,61 +117,12 @@ def with_ptrs(fields, pp):
     return ', '.join(parts)
 
 
-def glue_files():
-    """Each pack's entries (`CoreMode/GlueE`), which depend on no contract."""
-    out = {}
-    D = C.code()
-    for p, names in sorted(C.packs().items()):
-        glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),
-                'namespace LeanVM.Guest\n\n@[expose] public section\n\n']
-        for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
-            glue.append('abbrev Fn.«%s».entry : Nat := %d\n' % (D['fns'][n]['ns'], D['fns'][n]['entry']))
-        glue.append('\nend\n\nend LeanVM.Guest\n')
-        out[os.path.join(GLUE, '%s.lean' % p)] = ''.join(glue)
-    return genfiles.group_packs(out, GLUE, 'CoreMode.GlueE', header,
-                               'The entry pc of each compiled function of the packs.')
-
-
-def files(lits):
-    """Each pack's signatures (`CoreMode/Sig`)."""
-    out = {}
-    D = C.code()
-    for p, names in sorted(C.packs().items()):
-        sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
-        body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
-                'public import LeanVM.Guest.Mode.Abs\npublic import %s\n' % genfiles.pack_module('CoreMode.GlueE', p),
-                sec]
-        for n in sorted(names, key=lambda n: D['fns'][n]['ns']):
-            k = D['fns'][n]['ns']
-            body.append('noncomputable def Fn.«%s».csig : Mode.Sig :=\n  ⟨Fn.«%s».entry, %s⟩\n' % (k, k, lits[n]))
-        body.append('\nend\n\nend LeanVM.Guest\n')
-        out[os.path.join(OUT, '%s.lean' % p)] = C.wrap(''.join(body))
-    return genfiles.group_packs(out, OUT, 'CoreMode.Sig', lambda mod, _: SIG_HEAD % mod, '')
-
-
-def glue_g():
-    """`CoreMode/GlueG.lean`: the program's constants the core route's certificates name."""
-    return {os.path.join(ROOT, 'CoreMode', 'GlueG.lean'): (
-        header('LeanVM.Guest.CoreMode.GlueG', 'The program\'s constants the core route\'s certificates name.') +
-        'namespace LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
-        '/-- The jump table\'s first cell, `main`\'s frame size. -/\nabbrev jtLo : Nat := %d\n\n'
-        '/-- The jump table\'s end. -/\nabbrev jtHi : Nat := %d\n\n'
-        '/-- The halting pc, the program\'s last. -/\nabbrev haltPc : Nat := %d\n\n'
-        'end\n\nend LeanVM.Guest.CoreMode\n' % (C.code()['jt_lo'], C.code()['jt_hi'], C.code()['halt']))}
-
-
 def main(argv):
-    fresh = set(argv[argv.index('--fresh') + 1].split(',')) if '--fresh' in argv else set()
-    check = '--check' in argv
-    # the entries first: they depend on no contract, and the certificates' modules read them
-    glue = glue_files()
-    glue.update(glue_g())
-    stale = genfiles.sync(glue, glob.glob(os.path.join(GLUE, '*.lean')), check)
-    lits, kept = signatures(fresh)
-    want = files(lits)
-    stale += genfiles.sync(want, glob.glob(os.path.join(OUT, '*.lean')), check)
-    genfiles.fail_if_stale(stale, check)
-    print('signatures: %d functions (%d kept as written), %d modules' % (len(lits), kept, len(want)))
+    lits, kept = signatures()
+    extra = sorted(set(written()) - set(lits))
+    if extra:
+        raise SystemExit('sigc: contracts of no function of the guest: ' + ', '.join(extra))
+    print('contracts: %d functions (%d as written)' % (len(lits), kept))
 
 
 if __name__ == '__main__':

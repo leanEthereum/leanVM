@@ -29,12 +29,11 @@ names (`f.c<k>`) do not collide with its.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 
 ram_enc LeanVM.Guest.Exec.Sym
-ram_enc LeanVM.Guest.Fast.FnPre
 ram_enc LeanVM.Guest.Fast.OsCall
 ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
@@ -59,12 +58,8 @@ theorem encodeValue_array {α : Type} [MachineEncoding α] (a : Array α) :
   show MachineValue.array (a.map encodeValue) = _
   rw [← Array.toList_map]
 
-theorem preTable_enc :
-    encodeValue Fast.preTable = .array (Fast.preTable.toList.map encodeValue).toArray :=
-  encodeValue_array _
-
 open Sites in
-ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssFrameCells
+ram_literal Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCells xmssFrameCells
   sphincsFrameCells layerFrameCells daWordsCells aggWordsCells verifySubWordsCells
   osWord9Cells osCallWordsCells lqWordsCells oqFnOddCells oqFnSibsCells oqFnArgsCells
   oqLoopL0Cells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells l0RowCellsCells l0RowsCellsCells

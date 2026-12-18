@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Tables.VtC.ZSetup
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.eq_prefix_chain_rev
 import Mathlib.Data.List.GetD
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `eq_prefix_chain_rev`, placed
@@ -28,7 +28,7 @@ words (`VtHonest.epcL`: `zc_peq`'s prefix products, `chi`'s reversed challenges,
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Guest.B1.VerifySub (ptr)

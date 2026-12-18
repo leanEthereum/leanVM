@@ -28,7 +28,7 @@ The core route is its instance (`CoreMode/CoreSound.lean`, `frameSpec_core`, `Q 
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 open LeanVM.Prover.Exec
 
 @[expose] public section

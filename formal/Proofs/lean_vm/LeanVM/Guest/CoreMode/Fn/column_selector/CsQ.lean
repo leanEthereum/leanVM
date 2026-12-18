@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Terminal.TermFacts
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.check_opening_terminal
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.Down
 import LeanVM.Guest.CoreMode.Gen.TermCallers
@@ -41,7 +41,7 @@ is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen columnKappas stackOffsets)
@@ -131,11 +131,11 @@ theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} (hc : c < Tabl
   refine ⟨loff, by rw [← hs, ← ha]; exact hkv, ⟨j, by simpa [colSelNames] using hj, hkj⟩, ?_⟩
   rw [m35, c34, show (17179869184 : ℕ) = 2 ^ 34 from rfl, word_two_pow (by decide)]
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **`column_selector`'s arguments pass down the terminal's dispatch.** -/
 theorem csQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (CsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt κ hκ hf fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
@@ -176,7 +176,7 @@ theorem csQ_step (hr : r.Ok) :
       have hc'n := List.mem_range.mp hc'
       -- the body at its own valuation
       obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-      have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+      have hfs := hr.fs_pos
       obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
       obtain ⟨fn0, hf0, -, hbody0⟩ := termFound
       obtain rfl : fn0 = fn% «check_opening_terminal» := Option.some.inj (hf0.symm.trans VerifySub.find_term)
@@ -254,7 +254,7 @@ theorem csQ_step (hr : r.Ok) :
     rw [htf] at this; simp at this
 
 /-- **`column_selector`'s arguments at every honest instance.** -/
-theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CsQ r J := by
+theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CsQ r J := by
   refine insts_all hr (csQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt

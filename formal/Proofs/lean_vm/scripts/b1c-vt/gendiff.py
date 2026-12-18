@@ -71,7 +71,7 @@ by the difference (`D`); `vtSideVal_pull` is then the identity of the two sides'
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon termsEval_append)
 
 @[expose] public section

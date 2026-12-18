@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.Eval
+public import LeanVM.Core.Memory.Eval
 
 /-!
 # A path through leading atoms
@@ -16,7 +16,7 @@ public import LeanVM.Guest.Memory.Eval
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 public section
 

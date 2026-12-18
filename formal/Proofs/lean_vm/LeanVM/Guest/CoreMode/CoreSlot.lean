@@ -27,7 +27,7 @@ of constant bounds `RW` is its heap run written (`rw_slot`, `slot_rw`), its poin
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Prover.Exec (St Fine refMem maxCells Mem gpow_inj Mem.get_of_written Agree refRd_img)
 open LeanVM.Guest.Mode (Names written_mono MonoVal BsVal BaseVal IdxVal HW RW)
 

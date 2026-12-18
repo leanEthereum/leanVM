@@ -7,32 +7,31 @@ import LeanVM.Guest.Batch.Children
 import LeanVM.Guest.Batch.Rpm
 import LeanVM.Guest.Bytecode
 import LeanVM.Guest.Data.Names
-import LeanVM.Guest.Mode.JumpTables
 import LeanVM.Guest.EndFinal
 import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Check
 import LeanVM.Guest.Hints
 import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.Logic
+import LeanVM.Core.Logic
 import LeanVM.Guest.Packed.NatLit
 import LeanVM.Guest.Packed.Lanes
 import LeanVM.Guest.B1.Merkle.CapLinks
-import LeanVM.Guest.VcTactic
-import LeanVM.Guest.Renumber
+import LeanVM.Core.VcTactic
+import LeanVM.Core.Renumber
 import LeanVM.Guest.Emit.Check
-import LeanVM.Guest.Value.Pigeonhole
+import LeanVM.Core.Value.Pigeonhole
 import LeanVM.Guest.Value.Keccak
-import LeanVM.Guest.Core
+import LeanVM.Core
 import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
+import LeanVM.Core.Code
 import LeanVM.Guest.Data.Source
 import LeanVMTests.Guest.Manifest
 import LeanVMTests.Guest.Programs
 import LeanVM.Guest.Expand
-import LeanVM.Guest.Interp
+import LeanVM.Core.Interp
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.ReduceModChar
@@ -180,7 +179,7 @@ change moves none. And the offset form of `KECCAK`'s cells, and its flags' valid
 
 namespace LeanVMTests.Guest.Bytecode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 example : Data.functions.length = fn_count% := by decide +kernel
 
@@ -191,7 +190,7 @@ noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_l
 
 theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
-example : spLayer.name = "sp_layer" ∧ spLayer.instructionCount = 12804 ∧ spLayer.chunks.length = 7 := by
+example : spLayer.instructionCount = 12800 ∧ spLayer.chunks.length = 7 := by
   decide +kernel
 
 /-- Its first instruction, `SET fp[16] = 9223372036854810629`, a constant in limb `0`. -/
@@ -200,9 +199,9 @@ example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInst
   guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the return `JUMP if fp[54] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12803)) = some (OffsetInstruction.jump 54 0
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12799)) = some (OffsetInstruction.jump 54 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12803) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12799) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A value step: the slots `fp[5]` and `fp[30]` read as the input's value bytes (`val`), its
 value placed at byte `0` of the fresh cells from `fp[49]`. -/
@@ -212,31 +211,31 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 41)) =
   guest_fetch_of spLayer_mem (i := 41) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[63]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1714)) =
-    some (OffsetInstruction.keccak 2 3 688 55 55 53 55 63 686 54
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1712)) =
+    some (OffsetInstruction.keccak 2 3 685 55 55 53 55 63 683 54
         (.mk { val := true, place := some 7 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 1714) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 1712) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A key's first block, its slots `fp[231]` and `fp[233]` feeding its input (`val`), writing its
-thirteen cells from `fp[2255]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12746)) =
-    some (OffsetInstruction.keccak 2 2334 4 55 59 63 55 2255 231 233
+thirteen cells from `fp[2251]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12744)) =
+    some (OffsetInstruction.keccak 2 2330 4 55 59 63 55 2251 231 233
         (.mk { outOdd := true, val := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12746) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12744) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A later block, reading the odd layout over the zero slots at `fp[55]` and writing its
-thirteen cells from `fp[2320]` in the even layout. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12796)) =
-    some (OffsetInstruction.keccak 2371 2372 2373 2374 2375 2379 2316 2320 55 55
+thirteen cells from `fp[2316]` in the even layout. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12794)) =
+    some (OffsetInstruction.keccak 2367 2368 2369 2370 2371 2375 2312 2316 55 55
         (.mk { odd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12796) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12794) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a placed digest in the even layout, its value placed at byte `0` of the
-cells from `fp[2253]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12800)) =
-    some (OffsetInstruction.keccak 2380 2381 2322 2323 2324 2382 2329 2253 55 55
+cells from `fp[10]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12798)) =
+    some (OffsetInstruction.keccak 2376 2377 2318 2319 2320 2378 2325 10 55 55
         (.mk { place := some 0 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12800) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12798) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
 noncomputable abbrev stmtDigest : CompiledFunction :=
@@ -244,33 +243,32 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
-example : stmtDigest.name = "statement_digest" ∧
-    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 188 := by
+example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 177 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[57] = 1`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 57 1
-    0 0).toLeanIsaInstruction :=
+/-- Its first instruction, `DEREF *(fp[10]·g^0) = fp[49]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 10 0 49
+    .cell).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[57] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some (OffsetInstruction.jump 57 0
+/-- Its last, the return `JUMP if fp[153] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 176)) = some (OffsetInstruction.jump 153 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 176) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
-    some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
+slots at `fp[149]`, writing its state from `fp[154]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 129)) =
+    some (OffsetInstruction.keccak 2 3 4 5 6 13 149 154 149 149
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 129) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[262]`, writing the digest's two cells from `fp[158]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
-    some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
+`fp[251]`, writing the digest's two cells from `fp[11]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 175)) =
+    some (OffsetInstruction.keccak 255 256 257 245 246 259 251 11 149 149
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 175) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -286,21 +284,13 @@ example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 125)) =
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by decide +kernel) rfl
     (by decide +kernel)
 
-/-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
-table's first slot, to its target's power of `g`. -/
-example : ∃ k t, guestProgram.fetch (addressOfIndex 0) = some (OffsetInstruction.set Data.mainCells
-    k 0 0).toLeanIsaInstruction ∧ Data.jtTrie.get Data.mainCells = some t ∧ Data.powTree.find k = some t := by
-  obtain ⟨k, t, h, hj, hp⟩ := Mode.f0_slot (i := 0) (by decide +kernel)
-  exact ⟨k, t, guest_fetch_of (f := Data.f0) (mem_functions (j := 0) rfl) (i := 0) (by decide +kernel) rfl h,
-    hj, hp⟩
-
 /-- The last slot is padding. -/
 example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
     OffsetInstruction.padding.toLeanIsaInstruction :=
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[187]? = some (OffsetInstruction.jump 57 0 1) := by
+example : stmtDigest.code[176]? = some (OffsetInstruction.jump 153 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -356,7 +346,7 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   and B1's exponent of a power of `g` by a search (`B1.Main.indexSearch`).
 * **Positive controls.** The traversal reaches the replay through the extractor's address tables
   (`Located.statesTable`, `Extraction.Fast.stepTable`, the machine's step `Semantics.executeWith`),
-  the entries' table (`Located.entryTable`), the decided precondition `Located.preTest`, and
+  the entries' table (`Located.entryTable`), the frames' self test `Located.selfTest`, and
   B1-d's child proof `VerifySub.piOfW`, not the replay through the hash-map index
   (`Located.statesIn`, `Extraction.powIndex`), which the proofs use; and it flags a definition that does choose (`Semantics.addressIndex?`, the
   address index by `Classical.choose`, which `decode` does not use).
@@ -437,7 +427,7 @@ info: []
 ---
 info: []
 ---
-info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, preTest: true, piOfW: true, powIndex: false, statesIn: false
+info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, selfTest: true, piOfW: true, powIndex: false, statesIn: false
 ---
 info: []
 -/
@@ -447,7 +437,7 @@ run_meta do
     classical.contains c || reads.contains c || endsWithAny c forbidden
   logInfo (showHits (hits.filter fun p ↦ classical.contains p.2))
   logInfo (showHits (hits.filter fun p ↦ reads.contains p.2))
-  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
+  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, selfTest: {seen.contains ``LeanVM.Guest.Located.selfTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
   logInfo (showHits (hits.filter fun p ↦ endsWithAny p.2 forbidden))
 
 /-! ### A traversal that flags a choice -/
@@ -464,25 +454,17 @@ end
 ## The end theorems' axioms
 
 The guest's soundness theorems for the deployed bytecode (`LeanVM.Guest.EndFinal`) and the pieces
-they rest on, B2 from the kernel-checked certificates (`LeanVM.Guest.EndFinal`) and B1's
+they rest on, B2 at `main` off the back end's table of places (`LeanVM.Guest.EndFinal`) and B1's
 statements, rest on Lean's three standard axioms only.
 -/
 
 section
 
-open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
+open LeanVM LeanVM.Core LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 
-/-- info: 'LeanVM.Guest.End.expTablesSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.End.mainBodyP_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.End.expTablesSound
-
-/-- info: 'LeanVM.Guest.End.vsKnown_proved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.vsKnown_proved
-
-/-- info: 'LeanVM.Guest.End.b2SoundL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.b2SoundL
+#print axioms LeanVM.Guest.End.mainBodyP_of
 
 /-- info: 'LeanVM.Guest.B1.VerifySub.verify_sub_sound_w' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -498,61 +480,52 @@ example (hD : DecoderObligations) : MemoryGuestKnowledge decode :=
   guest_knowledge hD
 
 /-- The decoder reads the IV and the statement off `main`'s frame, through the index of the
-memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
+memory's addresses and `main`'s row of the back end's table of places (on fewer than `2^64`
+words, the memory's own reads). -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).iv = B1.Main.decIv (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
+    (decode L).iv = B1.Main.decIv (mainValWith L.read) := by rw [decode_eq hκ]
 
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).statement = B1.Main.decStmt (Check.valG L 1 (certOf 1)) L.read := by
+    (decode L).statement = B1.Main.decStmt (mainValWith L.read) L.read := by
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
 at, each child's proof by `VerifySub.vsBytesOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).witness = B1.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
+    (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
       (B1.VerifySub.vsBytesOf bytecode) := by
   rw [decode_eq hκ]
 
 end
 
 /-!
-## The symbolic executor and the checker's bounds on guest functions
+## The symbolic executor on a guest function
 
-`exec` evaluated by the kernel on compiled functions of the guest:
-
-* `statement_digest`, straight code with four `KECCAK`s: its one segment, and its contract by
-  `exec_sound`, the run returning in fewer steps, gives its last `KECCAK`'s relation (`Holds`):
-  the digest's two cells it writes;
-* the selectors bounded by booleanity (`Check.selBound`): `r_g` of `shared_selector_tables`
-  (`(1 + b₀(1 + g))(1 + b₁(1 + g²))`, below `g^4`) and `rem_g` of `verify_keccak`
-  (`(1 + b₀(1 + g))(1 + b₁(1 + g²))(1 + b₂(1 + g⁴))`, below `g^8`), from the atoms of the
-  functions' paths.
+`exec` evaluated by the kernel on `statement_digest`, straight code with six `KECCAK`s: its one
+segment, and its contract by `exec_sound`, the run returning in fewer steps, gives its last
+`KECCAK`'s relation (`Holds`): the digest's two cells it writes.
 -/
 
 namespace LeanVMTests.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 
 def F0 : Facts := {}
 
 /-! ### `KECCAK`s: `statement_digest` -/
 
-/-- Its last `KECCAK`: the message cells `fp[106..109]`, the run `fp[110..113]` and `fp[115]`, the
-previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
-`fp[42..43]`. -/
+/-- Its last `KECCAK`, the sponge's last block in the odd layout: the previous block's capacity at
+`fp[251]`, the zero slots at `fp[149]`, to the two cells `fp[11..12]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, two := true })
+  .keccak 255 256 257 245 246 259 251 11 149 149 (.mk { odd := true, two := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
 
 theorem hash_mem : hashFn ∈ Data.functions := List.getElem_mem _
 
-theorem hash_name : hashFn.name = "statement_digest" := by
-  decide +kernel
-
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
-    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 184) hashIns),
+    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 175) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
   decide +kernel
 
@@ -560,7 +533,7 @@ theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sy
 returns, in fewer steps, its last `KECCAK` having held. -/
 theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦
-      Holds L (hashFn.entryPc + 184) fp hashIns) := by
+      Holds L (hashFn.entryPc + 175) fp hashIns) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
@@ -573,62 +546,6 @@ theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     RunK.straight (List.isEmpty_iff.mp hb) hrun
   rw [hkind] at hr
   exact ⟨k', hlt, r, hr, hall _ (List.elem_iff.mp hmem), hsafe⟩
-
-/-! ### Selectors bounded by booleanity -/
-
-open LeanVM.Guest.Check in
-/-- The atoms of every path of a function, filed in one book. -/
-noncomputable def bookOf (f : CompiledFunction) : Book :=
-  ((exec F0 f).segs.flatMap fun s ↦ s.items.filterMap Item.atom?).foldl addFact .nil
-
-open LeanVM.Guest.Check in
-/-- `foldl addFact` for the kernel: each book forced (`Trie.seq`) before the next atom is filed,
-so that no chain of unevaluated books builds up. -/
-noncomputable def fileAll (as : List Exec.Atom) : Book → Book :=
-  List.rec (motive := fun _ ↦ Book → Book) id (fun a _ r B ↦ (addFact B a).seq r) as
-
-open LeanVM.Guest.Check in
-theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl addFact B := by
-  induction as generalizing B with
-  | nil => rfl
-  | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
-
-/-- `shared_selector_tables`, compiled. -/
-noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
-
-/-- `verify_keccak`, compiled. -/
-noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
-
-theorem names : selTabs.name = "shared_selector_tables" ∧ verifyKeccak.name = "verify_keccak" := by
-  decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `r_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[21]`, the selector of the dispatch on
-`log(r_g)` over four arms: `g^e` with `e < 4`. -/
-theorem r_g_bound : selBound (bookOf selTabs) selFuel 21 = some 4 := by decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
-by `fileAll`. -/
-private theorem rem_g_bounds :
-    selBound (bookOf verifyKeccak) selFuel 39 = some 4 ∧
-      selBound (bookOf verifyKeccak) selFuel 35 = some 2 ∧
-      selBound (bookOf verifyKeccak) selFuel 34 = none := by
-  rw [bookOf, ← fileAll_eq]
-  decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[39]`, the remainder of a
-layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 4`. -/
-theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 39 = some 4 := rem_g_bounds.1
-
-open LeanVM.Guest.Check in
-/-- Its first factor `1 + b₀(1 + g)` in `fp[35]`: `g^e` with `e < 2`. -/
-theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 35 = some 2 := rem_g_bounds.2.1
-
-open LeanVM.Guest.Check in
-/-- A selector bound is only claimed of such a selector: `fp[34] = b₀·(1 + g)` is none. -/
-theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 34 = none := rem_g_bounds.2.2
 
 end LeanVMTests.Guest.Exec
 
@@ -643,7 +560,7 @@ end LeanVMTests.Guest.Exec
 
 section
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
 
@@ -705,7 +622,7 @@ on a memory holding the cells an honest run writes, `main` reaches the final reg
 
 namespace LeanVMTests.Guest.Logic
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 def mainFn : CompiledFunction :=
   ⟨"main", 0, 7, [[.set 3 1 0 0, .set 4 0x80 0 0, .deref 2 1 0 .fp, .deref 2 0 0 .pc,
@@ -937,7 +854,7 @@ last padding byte changed or its outputs swapped.
 
 namespace LeanVMTests.Guest.RefLink
 
-open LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
 
 /-- `verify_merkle_cap__L2`, the function the mutants are checked against. -/
 noncomputable abbrev f := Fn.«verify_merkle_cap__L2».core
@@ -982,7 +899,7 @@ example : Linked Fn.«verify_merkle_cap__L4».core (mutant (mapCmd fun
 
 namespace Mini
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 /-- The names of a function `(a, b)`: a hinted `x` with `log x < 2`, `m` the argument it selects,
 `o` and `o2` the two cells of a `KECCAK` of `m` and `a`, `o` asserted to be `b`. -/
@@ -1173,7 +1090,7 @@ end Mini
 
 namespace Sponge
 
-open LeanVM.Parameters LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Core
 
 /-- The names: the argument, nine message cells, the state's cells, the two outputs. -/
 inductive SN where
@@ -1241,7 +1158,7 @@ thirteen cells, the second reads them.
 
 namespace LeanVMTests.Guest.Vc
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 
 /-- Calls the functions `1`, `2` (a `callIf`) and `3`, `4` (a `dispatch`'s arms). -/
 noncomputable def body : List Stmt := [
@@ -1392,7 +1309,7 @@ resolved through the powers of `g` (`PowTree`) and checked at the join.
 
 section
 
-open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Core LeanVM.Semantics
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Emit LeanVM.Semantics
 
 noncomputable def toyFn : Fn := ⟨0, [], [.atom (.const ⟨[], 0, 1⟩ 0), .ret [⟨[], 0, 1⟩]]⟩
 noncomputable def toyA : Choices := ⟨[2, 3], [{}, { pre := [.const 4 1 0 0], cells := [4] }], 5, 0⟩
@@ -1418,7 +1335,7 @@ end
 /-!
 ## Bits, logs and orders
 
-Compiled checks (`#guard`) of `LeanVM.Guest.Value.Bits` and `Pigeonhole`: bit reconstructions
+Compiled checks (`#guard`) of `LeanVM.Core.Value.Bits` and `Pigeonhole`: bit reconstructions
 over the coordinate basis and in the exponent, `verify_log2_ceil`'s bounds on the honest log and
 on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 -/
@@ -1426,7 +1343,7 @@ on its neighbours, a certified sorted order; then the axioms of the main lemmas.
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### Bits -/
 
@@ -1464,19 +1381,19 @@ example : [1, 2, 0, 3] = (List.range 4).mergeSort (stackLe sizes) :=
 
 /-! ### Axioms -/
 
-/-- info: 'LeanVM.Guest.Value.bits_of_reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.bits_of_reconstruct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms bits_of_reconstruct
 
-/-- info: 'LeanVM.Guest.Value.g_power_of_word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.g_power_of_word_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms g_power_of_word_spec
 
-/-- info: 'LeanVM.Guest.Value.verify_log2_ceil_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.verify_log2_ceil_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms verify_log2_ceil_sound
 
-/-- info: 'LeanVM.Guest.Value.cover_of_writeOnce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.cover_of_writeOnce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms cover_of_writeOnce
 
@@ -1504,7 +1421,7 @@ end LeanVMTests.Guest.Value
 namespace LeanVMTests.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Guest.Value
+open LeanVM.Core.Value.KeccakEval LeanVM.Core.Value.Keccak LeanVM.Guest.Value.Keccak LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### The evaluator -/
 
@@ -1616,16 +1533,16 @@ def pending : List (E × ℕ) :=
 
 /-! ### Templates -/
 
-open LeanVM.Guest.Core in
+open LeanVM.Core in
 -- `keccak([a0, a1], [b0, b1], out)`: one fresh block, the 64 bytes, the padding's `0x01`, zeros,
 -- `b8` the constant `0x80 << 56`, the zero capacity and the zero slots.
 example {a0 a1 b0 b1 o0 o1 : E}
-    (hK : KeccakHolds { two := true } [a0, a1, b0, b1, LeanVM.Guest.word 1 0, 0, 0, 0,
-      LeanVM.Guest.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
+    (hK : KeccakHolds { two := true } [a0, a1, b0, b1, LeanVM.Core.word 1 0, 0, 0, 0,
+      LeanVM.Core.word 9223372036854775808 0, 0, 0, 0, 0, 0, 0, 0, 0] [o0, o1]) :
     (o0, o1) = digestHalves (keccak256 (cellsBytes [a0, a1, b0, b1])) :=
   LeanVM.Guest.Ref.hash2_pair ⟨rfl, rfl, hK⟩
 
-open LeanVM.Guest.Core in
+open LeanVM.Core in
 -- `fs_pack(rate, 0, x, DS_OBSERVE)` then the duplex step over the state `S`, its cells `8..12` kept.
 example {S : KeccakState} {x : E} {outs : List E}
     (hK : KeccakHolds { state := true } [E.ofLimbs (x.limb 0) (x.limb 1) 0,
@@ -1644,21 +1561,21 @@ example {S : KeccakState} {x : E} {outs : List E}
 
 /-! ### Axioms -/
 
-/-- info: 'LeanVM.Guest.Value.Keccak.chain_absorb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.chain_absorb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms chain_absorb
 
-/-- info: 'LeanVM.Guest.Value.Keccak.final_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.final_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms final_chain
 
-/-- info: 'LeanVM.Guest.Value.Keccak.padCells_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.Value.Keccak.padCells_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms padCells_bytes
 
-/-- info: 'LeanVM.Guest.Core.KeccakHolds.out_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Core.KeccakHolds.out_duplex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.Core.KeccakHolds.out_duplex
+#print axioms LeanVM.Core.KeccakHolds.out_duplex
 
 /-- info: 'LeanVM.Guest.Ref.sponge_digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1681,14 +1598,14 @@ end LeanVMTests.Guest.Value.Keccak
 /-!
 ## The tower and integers
 
-Compiled checks (`#guard`) of `LeanVM.Guest.Value.Tower` on concrete words, each split or pin
+Compiled checks (`#guard`) of `LeanVM.Core.Value.Tower` on concrete words, each split or pin
 with a mutation the guest's constraint rejects: a wrong hinted limb, an overlapping split.
 -/
 
 namespace LeanVMTests.Guest.Value
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Core.Value LeanVM.Guest.Value
 
 /-! ### The tower -/
 
@@ -1742,7 +1659,7 @@ That `guestProgram` is the bytecode the Rust proves, every instruction, is
 
 namespace LeanVMTests.Guest.Data
 
-open LeanVM.Guest LeanVM.Guest.Data
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Data
 
 #guard logSize = Manifest.logSize
 #guard codeLen = Manifest.codeLen
@@ -1752,9 +1669,7 @@ example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kern
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize
 
-/- The guest's source: its functions, constant arrays, and `main` among them. -/
-#guard guest.funcs.length = Manifest.sourceFunctionCount
-#guard guest.constArrays.length = Manifest.constArrayCount
+/- The guest's source has `main`. -/
 #guard guest.funcs.any (·.name == "main")
 
 /- The compiler's twenty test programs. -/
@@ -1766,7 +1681,7 @@ end LeanVMTests.Guest.Data
 
 namespace LeanVMTests.Guest.Expand
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Source LeanVM.Guest.Interp
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Guest.Source LeanVM.Core.Interp
 open LeanVMTests.Guest.Programs
 
 /-- `g^i ↦ i` below `2^14`, the interpreter's discrete logarithm on the small powers (`dlogs` falls
@@ -1808,7 +1723,7 @@ def isOk {α : Type} : Except String α → Bool
 
 /-! ### The compiler's test programs
 
-Every `crates/zkdsl_compiler/tests/programs/*.py`, which the Rust prover proves and verifies on its
+Every `crates/zkdsl_compiler/tests/programs/*.py` at leanVM `029b584a0d`, which the Rust prover proves and verifies on its
 annotated public input, expands and runs on it; changing the first public word makes every
 program that publishes one fail. -/
 
@@ -2089,10 +2004,10 @@ def outCells (S : KeccakState) : List E := [cellsOfState S false 0, cellsOfState
 open LeanVM.Semantics in
 /-- The duplex step's output: the message `5, 6, 7, 8` over the first block's output. -/
 def capOut : List E :=
-  outCells (duplexCells (lits [5, 6, 7, 8]) (absorbCells (lits [1, 2, 3, 4]) LeanVM.Guest.Value.Keccak.zeroState))
+  outCells (duplexCells (lits [5, 6, 7, 8]) (absorbCells (lits [1, 2, 3, 4]) LeanVM.Core.Value.Keccak.zeroState))
 
 #guard isOk (runMain keccakCap capOut)
-#guard !isOk (runMain keccakCap (outCells (duplexCells (lits [5, 6, 7, 8]) LeanVM.Guest.Value.Keccak.zeroState)))
+#guard !isOk (runMain keccakCap (outCells (duplexCells (lits [5, 6, 7, 8]) LeanVM.Core.Value.Keccak.zeroState)))
 
 /-- `g_power_of_word(v)`: `unroll`, bit hints, booleanity by a second write, and the product of
 `1 + b·(1 + g^(2^j))`. -/

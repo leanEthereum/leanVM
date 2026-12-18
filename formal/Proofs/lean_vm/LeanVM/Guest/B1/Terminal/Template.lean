@@ -12,7 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.check_opening_terminal
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.GuestConst
 
@@ -39,7 +39,7 @@ claim's chain seeded with the next power.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 
 @[expose] public section
 

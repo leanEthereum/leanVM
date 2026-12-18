@@ -12,8 +12,8 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Vc
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Vc
+import LeanVM.Core.Value.Bits
 
 /-!
 # `da_padding`
@@ -25,7 +25,7 @@ against `g^M`, `M = DA_MAX_ROWS`), and the returned `gap_g` with `gap_g · n_blo
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

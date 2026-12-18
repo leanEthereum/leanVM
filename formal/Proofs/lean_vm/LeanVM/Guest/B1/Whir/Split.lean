@@ -14,7 +14,7 @@ public import Spec.Verifier.Whir
 /-!
 # `verifyWhir`, split at its terminal
 
-`open_stacked` (`guests/lean_ethereum.py`, G below) runs
+`open_stacked` (`LeanVM/Guest/Program/`, G below) runs
 `verifyWhir` (`Spec/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 
@@ -34,7 +34,7 @@ Only the specification (`Spec`) and the specializations' indices (`Common/Spec.l
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

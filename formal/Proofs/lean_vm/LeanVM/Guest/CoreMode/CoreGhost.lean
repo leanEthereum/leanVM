@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-import LeanVM.Guest.Memory.Retemp
+import LeanVM.Core.Memory.Retemp
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.ListK
 import LeanVM.Guest.Bridge.JumpCellsSound
@@ -25,13 +25,13 @@ cells) are to be shown at the new valuation.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (stmtsOf stmtsSub stmtsArms Zip zok_stmts mem_stmtsOf sub_stmtsOf)
 
 public section
 
 /-- **A valuation with ghost words**: the values `V.n (GB + j)`, `j` below their count, hold `gw[j]`. -/
-def setG (σ : Val) (gw : List E) : Val := fun v ↦
+@[expose] def setG (σ : Val) (gw : List E) : Val := fun v ↦
   if v.path = [] ∧ v.tag = 0 ∧ GB ≤ v.idx then (gw[v.idx - GB]?).getD (σ v) else σ v
 
 theorem setG_eq {σ : Val} {gw : List E} {v : V} (h : v.idx < GB) : setG σ gw v = σ v := by

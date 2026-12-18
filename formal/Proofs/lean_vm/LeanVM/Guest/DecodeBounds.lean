@@ -19,7 +19,7 @@ public import LeanVM.Guest.Fast.Whir
 public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.Fast.DiscreteLog
 import LeanVM.Guest.B1.Main.Decode
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.Bytecode
 
 /-!
@@ -58,9 +58,9 @@ witness `decWitN`, so its length is a sum of:
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
+open LeanVM.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
 open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
@@ -380,7 +380,7 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   rawS : nRawS σ ≤ M
   slots : lxSlots σ + lsSlots σ ≤ M
 
-open LeanVM.Guest.Value in
+open LeanVM.Core.Value LeanVM.Guest.Value in
 /-- The counts of `main`'s facts on a memory of `2^κ` words: each below `2^κ`. -/
 theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by
@@ -572,18 +572,18 @@ theorem valid_counts (hD : DecoderObligations) {input : PublicInput} {t : Execut
 and its frame read at most `8192` scalars. -/
 theorem kid_bounds (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < nKids (Check.valG t.memory 1 (certOf 1))) :
+    (hc : c < nKids (End.mainValWith t.memory.read)) :
     (VerifySub.vsBytesOf bytecode t.memory.read (kidFrame t.memory.read
-      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
       (Located.replayFrameV t.memory)).length ≤ 24 * 8192 + 569136 ∧
     (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
-      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
       (Located.replayFrameV t.memory)).scalars.length ≤ 8192 := by
   obtain ⟨claim, pi, iv, st', hrun, hst⟩ := guest_children_typed hD hv hc
   have h1 := DecodeR.length_childBytes_le hrun
   have h2 := DecodeR.typed_scalars_le hrun
   have h3 := (vsPiOfN_openings t.memory.read (kidFrame t.memory.read
-    (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+    (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
     (fun k ↦ Located.replayFrameV t.memory (canonIndex k)) VerifySub.cursorLen).1
   rw [vsPiOfN_eq] at h3
   rw [hst, List.length_nil] at h2
@@ -593,9 +593,9 @@ theorem kid_bounds (hD : DecoderObligations) {input : PublicInput} {t : Executio
 /-- **On a valid execution, each child's `verify_sub` frame read at most `8192` scalars.** -/
 public theorem kid_scalars_le (hD : DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < nKids (Check.valG t.memory 1 (certOf 1))) :
+    (hc : c < nKids (End.mainValWith t.memory.read)) :
     (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
-      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (End.mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
       (Located.replayFrameV t.memory)).scalars.length ≤ 8192 :=
   (kid_bounds hD hv hc).2
 
@@ -621,8 +621,6 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
   have hw := congrArg Decoding.witness (hN.symm.trans hV)
   dsimp only at hw
   have hkids := congrArg NodeWitness.children hw
-  have hlen := congrArg List.length hkids
-  simp only [decWitN, decWitV, decWitVX, decWit, List.length_map, List.length_range] at hlen
   have hp : ∀ c < nKids (mainValWith t.memory.read),
       (kidBytesN bytecode t.memory.read (Vn (fn_idx% verify_sub)
         (subArgs t.memory.read (mainValWith t.memory.read) c) []) Vn cl).length ≤
@@ -630,12 +628,8 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     intro c hc'
     have h1 := congrArg (fun l : List Child ↦ l[c]?) hkids
     change ((List.range _).map _)[c]? = ((List.range _).map _)[c]? at h1
-    rw [List.getElem?_map, List.getElem?_map, List.getElem?_range hc',
-      List.getElem?_range (hlen ▸ hc')] at h1
-    have hcV : c < nKids (Check.valG t.memory 1 (certOf 1)) := by
-      rw [← hlen]
-      exact hc'
-    have hb := (kid_bounds hD hv hcV).1
+    rw [List.getElem?_map, List.getElem?_map, List.getElem?_range hc'] at h1
+    have hb := (kid_bounds hD hv hc').1
     unfold kidFrame at hb
     have h2 := congrArg (fun k : Child ↦ k.proof.length) (Option.some.inj h1)
     dsimp only [decKid] at h2

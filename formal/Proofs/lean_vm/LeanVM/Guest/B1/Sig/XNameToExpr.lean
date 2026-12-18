@@ -19,6 +19,8 @@ literals at elaboration.
 
 namespace LeanVM.Guest.B1.Sig
 
+open LeanVM.Core
+
 public meta section
 
 deriving instance Lean.ToExpr for XName

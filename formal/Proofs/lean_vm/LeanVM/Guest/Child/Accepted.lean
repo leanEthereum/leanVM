@@ -26,7 +26,7 @@ that makes it a child the guest program accepts (`Child/Agree.lean`).
 
 namespace LeanVM.Guest.Child
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Guest.Completeness LeanVM.Protocol.Verifier.Claims
 

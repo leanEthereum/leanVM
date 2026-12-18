@@ -11,12 +11,12 @@ public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.B1.Whir.MatPlan
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.Compiled
+public import LeanVM.Core.Compiled
 
 /-!
 # The `LIG_*` tables and a size's configuration
 
-`open_stacked(m_idx, rate_sel, …)` (`lean_ethereum.py`, `open_stacked`) is specialized on the
+`open_stacked(m_idx, rate_sel, …)` (`Guest/Program`, `open_stacked`) is specialized on the
 committed log-size alone, `m_idx = μ - 20`, and reads the rate `g^rate_sel` at runtime. At compile
 time it reads the row `m_idx` of the per-size tables (`LIG_N_LEVELS`, `LIG_YR_LEVEL`, …), the rows
 `ml = m_idx · LIG_MAX_LEVELS + lvl` of the per-level ones that no rate changes (`LIG_FOLDS`,
@@ -36,6 +36,8 @@ and their facts against the Spec are decided (`Whir/Facts.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Core
 
 @[expose] public section
 

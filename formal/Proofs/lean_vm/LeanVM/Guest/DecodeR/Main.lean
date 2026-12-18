@@ -32,7 +32,7 @@ The specification reads the memory through the reader of the dictionary's memory
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier LeanVM.Guest.Located
 open LeanVM.Node LeanVM.Protocol
 
@@ -48,8 +48,10 @@ def mw (T : CellTabs) (d : Dict) (L : MemoryImage κ) (k : ℕ) : E :=
 
 theorem mw_eq (d : Dict) (L : MemoryImage κ) (k : ℕ) :
     mw cellTabs d L k = End.mainValWith (rdR d L) (.n k) := by
-  rw [mw, main_at]
-  rfl
+  -- through `placeWith`'s arguments, as `framesR_n`
+  rw [mw, main_at, fwR_some, End.mainValWith]
+  unfold Sites.cellOf
+  congr 1
 
 /-- `main`'s words `ks`. -/
 def mwList (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ks : List ℕ) : List E :=
@@ -63,7 +65,7 @@ theorem mwList_eq (d : Dict) (L : MemoryImage κ) (ks : List ℕ) :
 /-! ## The memory's cells -/
 
 theorem limb0_mul_gen_pow (p : E) (n : ℕ) : (p * gen ^ n).limb 0 = p.limb 0 * addressOfIndex n := by
-  rw [mul_gen_pow_eq, LeanVM.Guest.Value.ofLimbs_limb0]
+  rw [mul_gen_pow_eq, LeanVM.Core.Value.ofLimbs_limb0]
 
 theorem cellAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) :
     cellAt (rdR d L) p k = wordR d L (p.limb 0 * addressOfIndex k) := rfl

@@ -24,7 +24,7 @@ checker with the fields it checked, and:
 
 namespace LeanVM.Guest.CoreMode.HLoc
 
-open LeanVM.Guest.Core LeanVM.Guest.Local
+open LeanVM.Core LeanVM.Guest.Local
 open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public noncomputable section

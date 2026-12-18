@@ -15,8 +15,8 @@ import LeanVM.Guest.B1.Common.KeyTrie
 import LeanVM.Guest.B1.VerifySub.Body
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Digest.PairComplete
 
@@ -39,7 +39,7 @@ dispatches' selectors. `vs_bodyHolds`: the whole body holds under the trivial ca
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

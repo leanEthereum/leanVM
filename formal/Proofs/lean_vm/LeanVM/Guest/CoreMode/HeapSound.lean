@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Heap
 import LeanVM.Guest.Exec
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.TrieFacts
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
@@ -24,10 +24,10 @@ The proof follows the pass along the path. Its environment is valid (`EnvOk`: ea
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF limbNat getF_eq setF_eq)
-open LeanVM.Guest.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)
+open LeanVM.Core.Value (eq_ofLimbs ofLimbs_mul_ofK ofLimbs_limb0)
 
 public section
 
@@ -450,6 +450,7 @@ theorem atomH_ok (hR : X.R = H.readT) (hP : ∀ k c, getF X.pre k = some c → c
           | drv => simp [witOk] at hl
           | pfp => simp [witOk] at hl
           | rdp => simp [witOk] at hl
+          | fa => simp [witOk] at hl
   | hint hn =>
     unfold atomH at h
     cases hh : hintHeap hn with

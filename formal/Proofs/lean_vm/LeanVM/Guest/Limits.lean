@@ -20,7 +20,7 @@ import Mathlib.Algebra.Order.Group.Nat
 # The limits of the guest's completeness
 
 `NodeRelation bytecode iv s w` (`Security/GuestSoundness.lean`) admits witnesses on which the
-deployed guest (`guests/lean_ethereum.py`) does not run to completion.
+deployed guest (`LeanVM/Guest/Program/`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 
 * **`DeployedLimits s w`, the deployed limits** of the node: its size budget (`nodeWeight`), which

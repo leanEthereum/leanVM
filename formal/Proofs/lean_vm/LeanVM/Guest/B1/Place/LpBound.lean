@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Place.Lp
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -26,7 +26,7 @@ placed tree's words.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -87,7 +87,7 @@ them, the positions at most `qWins`) and a fresh run of a sponge holds on a fres
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout

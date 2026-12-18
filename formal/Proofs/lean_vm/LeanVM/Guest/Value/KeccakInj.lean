@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Core
-import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core
+import LeanVM.Core.Value.KeccakLayout
 import LeanVM.Protocol.Keccak.Inj
 
 /-!
@@ -26,6 +26,8 @@ public section
 
 namespace LeanVM.Guest.Value.Keccak
 
+open LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
+
 /-- **The thirteen cells of a state determine it**, in either layout. -/
 theorem cellsOfState_injective {s s' : KeccakState} {odd : Bool}
     (h : ∀ c : Fin 13, cellsOfState s odd c = cellsOfState s' odd c) : s = s' := by
@@ -39,7 +41,9 @@ theorem cellsOfState_injective {s s' : KeccakState} {odd : Bool}
 
 end LeanVM.Guest.Value.Keccak
 
-namespace LeanVM.Guest.Core
+namespace LeanVM.Core
+
+open LeanVM.Guest
 
 /-- The thirteen cells a `KECCAK` without a placed write writes under `state`. -/
 theorem KeccakWrites.state {f : KeccakFlags} {output : KeccakState} {outs : List E}
@@ -64,6 +68,6 @@ theorem keccakHolds_state_input_eq {f f' : KeccakFlags} {ins ins' outs : List E}
     (Value.Keccak.cellsOfState_injective fun c ↦ by rw [← hw' c, hw c])
   exact ⟨s, hs, e ▸ hs'⟩
 
-end LeanVM.Guest.Core
+end LeanVM.Core
 
 end

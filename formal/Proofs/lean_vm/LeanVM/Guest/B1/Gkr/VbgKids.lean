@@ -9,10 +9,10 @@ module
 public import LeanVM.Guest.B1.Gkr.VbgCpl
 public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Core.Memory.SizeTotal
 import LeanVM.Guest.B1.Fwd.PureIn
-import LeanVM.Guest.Memory.Straight
+import LeanVM.Core.Memory.Straight
 
 /-!
 # `verify_bus_gkr`'s point copy, placed
@@ -27,8 +27,8 @@ import LeanVM.Guest.Memory.Straight
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

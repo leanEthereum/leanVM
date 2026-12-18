@@ -289,6 +289,11 @@ class Sig:
         G.retIn, G.narrow = dict(self.retIn), dict(self.narrow)
         G.retP = dict(self.retP)
         G.noptr = set(self.noptr)
+        # the heap signature's fields `callc.own_sig` sets besides (own parameter words, guarantees over the body's
+        # values)
+        for f in ('gw', 'nv', 'postN', 'postRN'):
+            if hasattr(self, f):
+                setattr(G, f, list(getattr(self, f)))
         return G
 
     def size(self):
@@ -1223,12 +1228,19 @@ class Pass:
         ws = []
         site = ('call', f)
         self.ginst = None
-        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw') for a in G.ghosts):
-            # a callee's caller cells, the caller's own parameters' words; the words at its arguments' cells, the values
-            # a top-level `load` names (`CoreMode.hpArgOk`)
-            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] == 'hp1' else self.argword(st, args, a) for a in G.ghosts]
+        if G is not None and G.ghosts and all(a[0] in ('hp1', 'hpw', 'link', 'gw') for a in G.ghosts):
+            # a callee's caller cells (`hp1`; a loop's or a ghost family's linked cells, `link`), the caller's own
+            # parameters' words; the words at its arguments' cells (`hpw`; the callee's own parameter words, `gw`,
+            # `HSig.gw`), the values a top-level `load` names (`CoreMode.hpArgOk`)
+            self.ginst = [mk(((a[1] - 2, 1),), 0) if a[0] in ('hp1', 'link') else
+                          self.argword(st, args, ('hpw', a[1][0] + 2, a[1][1]) if a[0] == 'gw' else a)
+                          for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None
+        elif G is not None and G.ghosts and all(a[0] == 'vg' for a in G.ghosts):
+            # a callee whose ghost words are values of its own body (`CoreMode.vgK`): its callers' view of its
+            # preconditions names none (`EndExec.kindB`, `HeapModed.PreFree`), any word stands for them
+            self.ginst = [mk((), 0) for _ in G.ghosts]
         elif G is not None and G.ghosts and 'obj' in F:
             import objs
             self.ginst = self.gforce.get(f) if f in self.gforce else objs.inst(self, st, G, args, conds)
@@ -2353,20 +2365,3 @@ def main():
         print('  retM', G.retM)
         print('  unc', len(P.unc), cut(P.unc, 1500))
         print('  res', len(P.res), cut(P.res))
-
-
-# ---- the route by name
-
-def route_names():
-    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
-    compiler names apart from its stable name, by the latter's entry."""
-    import route
-    import frame_data as FD
-    R, D = route.route_sub(), FD.load()
-    names = []
-    for n, g in D['fns'].items():
-        rt = R.get(n) or R.get(g['ns'])
-        if rt:
-            R[n] = rt
-            names.append(n)
-    return sorted(names), R

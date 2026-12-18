@@ -9,7 +9,7 @@
 
 module
 
-public import LeanVM.Guest.Memory
+public import LeanVM.Core.Memory
 import Common.FieldLaws
 
 /-!
@@ -30,7 +30,7 @@ completeness reads.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -62,12 +62,12 @@ def Covers {κ : ℕ} (L : MemoryImage κ) : Prop :=
 
 variable {P fs H C hdr T} {rd : Reader} {args rets : List E} {X : List Write}
 
-theorem Honest.consistentW (h : Honest P fs H C hdr T rd args rets) :
+theorem _root_.LeanVM.Core.Memory.Honest.consistentW (h : Honest P fs H C hdr T rd args rets) :
     Consistent (honestWrites P fs H C hdr T) :=
   h.consistent
 
 /-- **The honest memory covers itself.** -/
-theorem Honest.covers (h : Honest P fs H C hdr T rd args rets) : Covers P fs H C hdr T (honest P fs H C hdr T) :=
+theorem _root_.LeanVM.Core.Memory.Honest.covers (h : Honest P fs H C hdr T rd args rets) : Covers P fs H C hdr T (honest P fs H C hdr T) :=
   fun _ hq ha => image_read h.lt_64 h.consistent hq ha
 
 theorem HonestX.consistent (h : HonestX P fs H C hdr T rd args rets X) :

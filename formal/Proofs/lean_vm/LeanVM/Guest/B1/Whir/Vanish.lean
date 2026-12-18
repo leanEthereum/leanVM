@@ -38,7 +38,7 @@ inverse.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier
+open LeanVM.Core LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

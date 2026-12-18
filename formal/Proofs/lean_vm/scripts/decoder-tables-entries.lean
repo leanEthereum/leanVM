@@ -3,8 +3,9 @@
   (`--entries`). `scripts/regen-guest.sh` runs it before `decoder-tables` writes
   `Guest/DecoderTables/GuestTables.lean`, which `decoder-tables-inputs.lean` imports.
 -/
-import LeanVM.Guest.Glob
+import LeanVM.Guest.CoreData
+import LeanVM.Guest.Data.Functions
 
-open LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 #eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"

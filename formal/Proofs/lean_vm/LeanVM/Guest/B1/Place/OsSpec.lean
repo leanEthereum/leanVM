@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.OsBos
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.Memory.Uniform
 
 /-!
@@ -27,7 +27,7 @@ trees depend on its rows' count of zero lanes: its bound is `OsLqBounds` (`Place
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout

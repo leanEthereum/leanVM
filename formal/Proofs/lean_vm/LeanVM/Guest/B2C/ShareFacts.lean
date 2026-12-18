@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.B2C.ShareDefs
 import LeanVM.Guest.Local.Pos
-public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Core.Memory.Fresh
+public import LeanVM.Core.Lemmas
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -22,7 +22,7 @@ return (`walk_noRet`) and the atoms of a body (`lAtoms`, `walk_atoms`).
 
 namespace LeanVM.Guest.B2C
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Guest.Check
 
 @[expose] public section
@@ -68,7 +68,7 @@ theorem testBit_land' (x y i : ℕ) : (Nat.land x y).testBit i = (x.testBit i &&
 
 section Paths
 
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory
 
 variable {σ : Val}
 
@@ -143,7 +143,7 @@ end
 
 section Atoms2
 
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory
 
 variable {σ : Val}
 

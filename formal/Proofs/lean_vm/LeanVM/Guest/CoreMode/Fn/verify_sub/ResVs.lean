@@ -17,9 +17,8 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.VerifySub.Body
 import Clean.Circuit.Basic
 
@@ -35,7 +34,7 @@ precondition at its call.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -46,7 +45,7 @@ the stack's log `sl`, the bus depth `d`, the table sumcheck's depth `n`, the cur
 `verify_keccak`'s, past `verify_keccak`) at `gG ≤ gT ≤ gK` words into the stream, with room past `cursor@1` for
 `verify_tables`, past `cursor@2` for `verify_keccak` and past `cursor@3` for `208` words, and `verify_tables`'
 precondition at its call. -/
-structure VsVals (r : Ref) (σ : Core.Val) : Type where
+structure VsVals (r : PRef) (σ : Core.Val) : Type where
   hs : List ℕ
   lm : ℕ
   sl : ℕ
@@ -88,16 +87,16 @@ end
 
 public section
 
-variable {r : Ref}
+variable {r : PRef}
 
 /-- **`verify_sub`'s values at an honest instance.** -/
-theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
+theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node fn_idx% «verify_sub» σ bufs kids) :
     Nonempty (VsVals r σ) := by
-  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv VerifySub.find_vs
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv VerifySub.find_vs
   rw [VerifySub.vs_body] at hb
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨hexp, hwin, -⟩ := carryQ_all hr I hI _ σ bufs kids hIt _ VerifySub.find_vs
     (fn_idx% «verify_sub», 4, .tab) (by decide) rfl (.n 4) (by rw [VerifySub.vs_params]; rfl)
   have hcs := VerifySub.vsCallees_of (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate

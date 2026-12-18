@@ -13,10 +13,10 @@ import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.rs_eq_run
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import LeanVM.KernelRfl
-public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Core.Memory.LoopPre
+public import LeanVM.Core.Memory.Size
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -33,7 +33,7 @@ callees' words are within the bounds `RsBound` names (on at most `34` coordinate
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 

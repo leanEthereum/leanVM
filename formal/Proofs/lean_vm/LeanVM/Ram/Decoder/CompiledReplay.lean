@@ -10,7 +10,7 @@ import LeanVM.Ram.Decoder.CompiledFlat
 # The fast decoder compiled: the replay
 
 The replay filing the entries (`Guest/DecodeR/Decode.lean`): a call's key (`entryAddrR`), the
-precondition off its table (`preR`), a state filed (`fileR`), the replay (`replayR`).
+self test (`selfR`), a state filed (`fileR`), the replay (`replayR`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -25,7 +25,7 @@ ram_measure LeanVM.Guest.DecodeR.packWordsR := fun _ _ _ _ n _ ↦ n
 
 ram_compile entryAddrRC := @entryAddrR
 
-ram_compile preRC := @preR
+ram_compile selfRC := @selfR
 
 ram_compile fileRC := @fileR
 

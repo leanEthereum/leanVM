@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CLvMsg
-import LeanVM.Guest.Value.KeccakDuplex
+import LeanVM.Core.Value.KeccakDuplex
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.Whir.CAtoms
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -25,8 +25,8 @@ output run.
 
 namespace LeanVM.Guest.B1.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 

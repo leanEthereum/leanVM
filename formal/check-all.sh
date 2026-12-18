@@ -123,7 +123,8 @@ cache_get() {
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
 # The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads
-# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
+# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`, from the compiled
+# guest `guest-artifact` writes, which builds the Lean back end and the Lean guest). The
 # projects they are written into are scanned for escapes again, the written files included.
 # Once the regeneration builds with Lake no more, the early build starts (`early`).
 regen() {
@@ -163,7 +164,8 @@ regen() {
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
-  step "the guest's bytecode (guest-export)"
+  step "the guest's bytecode (guest-artifact, then guest-export)"
+  Proofs/lean_vm/scripts/guest-artifact
   cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
   rescan Spec
@@ -418,8 +420,8 @@ lean_sig_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
-  leanvm-execute guest-run aggregate-diff test-runs)
+EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
+  leanvm-execute guest-run aggregate-diff test-runs guest-cplframe guest-ptrcheck)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
@@ -500,8 +502,7 @@ public_closure() {
   python3 -I tools/public-closure.py --forbid CompPoly. ArkLib. VCVio. Mathlib.Algebra.Polynomial. \
     Mathlib.RingTheory. Mathlib.LinearAlgebra. Mathlib.Analysis. Mathlib.Topology. \
     Mathlib.MeasureTheory. Mathlib.Probability. --firewalls \
-    Proofs/lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
-    Proofs/lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
+    Proofs/lean_vm/LeanVM/Guest/GenericFirewall.lean
   python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
     LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
 }

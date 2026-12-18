@@ -11,11 +11,11 @@ public import LeanVM.Guest.B1.Bits.Meaning
 import LeanVM.Guest.B1.Bits.GPowerP
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreFind
+public import LeanVM.Core.Find
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Core
+open LeanVM.Core
 
 @[expose] public section
 

@@ -39,6 +39,12 @@ theorem fwList_siteList_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {
   have := fwList_le h fo (siteList a n) fun c hc ↦ mem_siteList_lt ha hc
   rwa [siteList, List.length_map, List.length_range] at this
 
+theorem fwList_siteList_le_s (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
+    (ha : SmallS a) (n : ℕ) :
+    Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fo (siteList a n) ≤ n * (cW + 5800) + 60 := by
+  have := fwList_le_code h fo (siteList a n) fun c hc ↦ mem_siteList_code ha hc
+  rwa [siteList, List.length_map, List.length_range] at this
+
 theorem cursorLenR_val (d : Dict) (dl₀ : K → Option ℕ) (p q : E) :
     cursorLenR d dl₀ p q ≤ 2 ^ 32 := by
   unfold cursorLenR
@@ -82,7 +88,7 @@ theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSm
   have m0 := map_le (siteAt T.verifySubWords)
     (fun k ↦ vsPiRC.lam0.price T.verifySubWords k + capture 1) (c := 300) (List.range 18)
     fun k hk ↦ by
-      have := siteAt_le hT.verifySubWords (k := k) (by simp at hk; omega)
+      have := siteAt_le_s hT.verifySubWords (k := k) (by simp at hk; omega)
       rw [vsPiRC.lam0.price_eq]; link_norm; link_omega
   have m1 := map_le (fun t ↦ (fwList d L fo (siteList T.verifySubWords 18)).toArray.getD (4 + t) 0)
     (fun t ↦ vsPiRC.lam1.price (fwList d L fo (siteList T.verifySubWords 18)).toArray t +
@@ -112,7 +118,7 @@ theorem vsPiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSm
   have hsa := siteAt_lt14 hT.osWord9 (Guest.DecodeR.logGTR d
     ((fwList d L fo (siteList T.verifySubWords 18)).toArray.getD 0 0) 11)
   have hww := Nat.mul_le_mul_right cW hw
-  bound_with [fwList_siteList_le h (ha := hT.verifySubWords), logGTR_le h,
+  bound_with [fwList_siteList_le_s h (ha := hT.verifySubWords), logGTR_le h,
     cursorLenR_le h, wordsFromR_le h,
     siteAt_le hT.osWord9, fwR_le h, levelsR_le h hT, append_le]
   bound_ops
@@ -155,7 +161,7 @@ theorem levelsM_linear (cW : ℕ) :
 
 /-- The levels of each size and rate, checked once: within `B₀ + cW·B₁`. -/
 theorem levels_chk : ((List.range 44).all fun j ↦
-    decide (levelsM 0 (Guest.Fast.osCallsTab.getD j []) ≤ 431715036) &&
+    decide (levelsM 0 (Guest.Fast.osCallsTab.getD j []) ≤ 445231836) &&
       decide (levelsM 1 (Guest.Fast.osCallsTab.getD j []) ≤
         levelsM 0 (Guest.Fast.osCallsTab.getD j []) + 38869)) = true := by
   decide +kernel
@@ -166,8 +172,8 @@ theorem tabs_chk : (Guest.Fast.osCallsTab.flatten.all callFitB) = true ∧
     Guest.Fast.osCallsTab.length = 44 := by
   decide +kernel
 
-/-- **The WHIR tables' facts**: the levels within `431715036 + 38869·cW`. -/
-theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 431715036 38869 where
+/-- **The WHIR tables' facts**: the levels within `445231836 + 38869·cW`. -/
+theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 445231836 38869 where
   words j := by
     show Guest.Fast.osWordsTab.toArray.getD j 0 ≤ 256
     rw [List.getD_toArray, List.getD_eq_getElem?_getD]
@@ -189,7 +195,7 @@ theorem whirTabs_ok : WhirOK Guest.Fast.whirTabs 431715036 38869 where
     · simp
     · exact of_decide_eq_true (List.all_eq_true.1 tabs_chk.2.1 l (List.mem_of_getElem? h))
   levels j cW := by
-    show levelsM cW (Guest.Fast.osCallsTab.toArray.getD j []) ≤ 431715036 + cW * 38869
+    show levelsM cW (Guest.Fast.osCallsTab.toArray.getD j []) ≤ 445231836 + cW * 38869
     rw [List.getD_toArray]
     have hl := levelsM_linear cW (Guest.Fast.osCallsTab.getD j [])
     by_cases hj : j < 44

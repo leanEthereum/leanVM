@@ -24,7 +24,7 @@ each family's site check (`siteD`), the callee's index read once.
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Bridge (spine)
 open LeanVM.Guest.Exec (natSeq)
 

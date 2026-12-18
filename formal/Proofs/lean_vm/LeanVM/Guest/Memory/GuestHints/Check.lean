@@ -25,7 +25,7 @@ its path (`hintsOkL`); it does not call `main`, and unless it is `main`, none of
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core LeanVM.Guest
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ noncomputable def chkH (_ : ℕ) (fn : Fn) : Bool :=
   if hintsX.contains fn.id then calleesR (calleeOk fn) fn.body
   else quickR (calleeOk fn) fn.body || (hintsOkL [] fn.body && calleesR (calleeOk fn) fn.body)
 
-kernel_copy chkH within LeanVM.Guest.Memory
+kernel_copy chkH within LeanVM.Guest.Memory LeanVM.Core.Memory
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
   replace vEqK_eq keepAfterK_eq runAtomsK_eq loadsSeqK_eq calleeOkK_eq
 

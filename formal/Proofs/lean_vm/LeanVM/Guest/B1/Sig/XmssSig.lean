@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSound
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # `verify_lean_xmss`'s soundness, as a property of its statements
@@ -20,7 +20,7 @@ valuation (`xClaimOf`, `xSigOf` of the names' words).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Node
 
 @[expose] public section
 

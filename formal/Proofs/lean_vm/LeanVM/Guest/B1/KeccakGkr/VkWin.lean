@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 public import LeanVM.Protocol.Keccak.SlotWeights
 import LeanVM.Protocol.Keccak.Candidate
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Data.List.GetD
 
@@ -34,7 +34,7 @@ word with `scale·x^from = x^to` (`window_run`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 

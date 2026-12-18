@@ -10,7 +10,7 @@ module
 public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Guest.B1.VerifySub.Proof
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 import LeanVM.Parameters.Generator
 
 /-!
@@ -20,14 +20,13 @@ import LeanVM.Parameters.Generator
 **`discreteLog_discreteLogSpec`**: `DiscreteLogSpec discreteLog` (`Located/ReplayFast.lean`).
 Plugged into the readers written over a logarithm:
 
-* `preTest_eq_discreteLog`: `preTest = preTestWith discreteLog`;
 * `gLog_eq_discreteLog`: `B1.Main.gLog = gLogWith discreteLog`;
 * `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` (`LogReaders.lean`)
   divides `q` by `p` on `p`'s first nonzero limb (`limbQuot`), takes `dl` of the quotient and
   checks `n ≤ 2^32` and `q = p · g^n` limb by limb; `cursorLenWith_eq`: given any
   `DiscreteLogSpec dl`, it is `cursorLen`.
 
-`preTest`, `gLog` and `cursorLen` are not compiled code (noncomputable, or a
+`gLog` and `cursorLen` are not compiled code (noncomputable, or a
 `2^32`-step scan), so these are plain equations, not `@[csimp]` lemmas.
 
 `cursorLenWith` reads `dl`'s result through `Option.filter` and `Option.getD`, not a `match`
@@ -36,8 +35,8 @@ Plugged into the readers written over a logarithm:
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value LeanVM.Guest.B1 LeanVM.Guest.Located
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Core.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 
 @[expose] public section
 
@@ -46,10 +45,7 @@ open LeanVM.Guest.Value LeanVM.Guest.B1 LeanVM.Guest.Located
 theorem discreteLog_discreteLogSpec : DiscreteLogSpec discreteLog :=
   fun _ _ ↦ discreteLog_eq_some_iff
 
-/-! ## The precondition and `gLog` -/
-
-theorem preTest_eq_discreteLog : preTest = preTestWith discreteLog :=
-  (preTestWith_eq discreteLog_discreteLogSpec).symm
+/-! ## `gLog` -/
 
 theorem gLog_eq_discreteLog : B1.Main.gLog = gLogWith discreteLog :=
   (gLogWith_eq discreteLog_discreteLogSpec).symm

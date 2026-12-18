@@ -12,7 +12,7 @@ public import LeanVM.Guest.Memory.LiftPure
 
 namespace LeanVM.Guest.Lift
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 

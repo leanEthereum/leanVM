@@ -37,7 +37,7 @@ deployed depth, against the map `capMap` (`CapMaps.lean`); with `capVerified` it
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest.Ref
 
 meta section
 
@@ -75,7 +75,7 @@ end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 

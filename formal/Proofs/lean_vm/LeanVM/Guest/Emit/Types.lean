@@ -15,7 +15,7 @@ public import LeanVM.Guest.Check
 
 The emitter (`Emit/Emit.lean`) is a total function `emit : Ctx → Core.Fn → Choices → List EInstr`
 that lowers a core IR function to bytecode the way the Rust compiler does
-(`crates/zkdsl_compiler/src/lower.rs`, `lower/call.rs`, `opt.rs`). Everything the compiler decides
+(`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`, `lower/call.rs`, `opt.rs`). Everything the compiler decides
 that the core IR does not fix is an **allocation choice** (`Choices`), given by an untrusted
 generator: the frame cell of each core value (the certificate's `locs`), and per statement a
 `Site`: the plumbing it materializes first (`Plumb`: a pooled constant, the cell holding `1`, the
@@ -34,7 +34,7 @@ read the freshness the emitter's state tracks alongside (`St.may`, `St.must`, `S
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
 

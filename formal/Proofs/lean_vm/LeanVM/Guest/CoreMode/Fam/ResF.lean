@@ -11,8 +11,6 @@ public import LeanVM.Guest.CoreMode.Fam.FamDefs
 import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.Checked.PowTree
 import Clean.Circuit.Basic
-import LeanVM.Guest.CoreMode.Fam.RefDefs
-import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # The families' shared checks, sound
@@ -26,9 +24,7 @@ most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e <
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (Wit topAtoms topSels selOf powOf constOf rcBound)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -126,8 +122,6 @@ theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : C
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## Products -/
@@ -140,23 +134,17 @@ end
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A read guarded by the side section -/
 
 section
 
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A run inside the run up to a factor times a constant -/
 
 section
-
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

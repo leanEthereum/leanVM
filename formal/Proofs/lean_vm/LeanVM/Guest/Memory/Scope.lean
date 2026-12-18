@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Memory.ScopeDefs
 import LeanVM.Guest.Bridge.Pair
-public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Core.Memory.Fresh
 
 /-!
 # Statements in their context, on a path
@@ -23,7 +23,7 @@ path ends at.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Core
 open LeanVM.Guest.Bridge (noRet noRetArms walk1_noRet pick_ne_ret seq_eq_ret pre_eq_ret)
 
 @[expose] public section

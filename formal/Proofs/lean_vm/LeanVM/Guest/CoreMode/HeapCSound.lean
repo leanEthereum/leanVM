@@ -11,7 +11,7 @@ public import LeanVM.Guest.CoreMode.HeapCStmt
 import LeanVM.Guest.CoreMode.HeapCSplit
 import LeanVM.Guest.CoreMode.HeapCRet
 import LeanVM.Guest.CoreMode.WalkS
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Memory.LoopPath
 public import LeanVM.Guest.CoreMode.HeapCSpec
 import LeanVM.Guest.TrieFacts
@@ -44,7 +44,7 @@ tail and the function.
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie PowTree natSeq natSeq_eq)
 open LeanVM.Guest.Check (getF setF getF_eq setF_eq)
 

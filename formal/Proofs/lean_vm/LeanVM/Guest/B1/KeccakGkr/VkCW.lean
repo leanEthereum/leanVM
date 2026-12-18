@@ -27,7 +27,7 @@ words' weights at `wtsE`, the opening's point at `zvE` and the slices at `slE`. 
 to the run of the state the slices' full queue is permuted to, a run in its own words (`Lout`), the
 cursor past the words read and that permutation's challenge, the ring map's first.
 
-At the deployed frame sizes the bound is `vkBound = B2C.fs fn_idx% «verify_keccak» + 431 + 56704`:
+At the deployed frame sizes the bound is `vkBound = Deployed.fs fn_idx% «verify_keccak» + 431 + 56704`:
 the frame, the buffers (`vkBufW τ`: the claims' records, the instance's equality table, the
 opening's records) and the callees (`vkKidsW τ`), together at most `431 + 56704` for `9 ≤ τ ≤ 28`
 (`vkWords_le`, the most at `τ = 26`, where the buffers take `431`). A layer's words
@@ -38,8 +38,8 @@ iteration.
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Count
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Count
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -110,30 +110,30 @@ theorem vkWords_le {τ : ℕ} (h1 : 9 ≤ τ) (h2 : τ ≤ 28) : vkBufW τ + vkK
   unfold vkBufW vkKidsW vkLayerW
   interval_cases τ <;> norm_num
 
-/-- `verify_keccak`'s words at `B2C.fs`, for `9 ≤ τ ≤ 28`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 431 + 56704
+/-- `verify_keccak`'s words at `Deployed.fs`, for `9 ≤ τ ≤ 28`. -/
+noncomputable def vkBound : ℕ := LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak» + 431 + 56704
 
-/-! ## The callees' words at `B2C.fs` -/
+/-! ## The callees' words at `Deployed.fs` -/
 
-/-- A loop's run's words at `B2C.fs`, from its certificate: `K` per iteration and its one phantom
+/-- A loop's run's words at `Deployed.fs`, from its certificate: `K` per iteration and its one phantom
 frame. -/
 theorem loop_totalLeOn_at {j K : ℕ} {f : FnId} (h : wOkK j f = true) (he : wSKtJ j ≤ K)
     (hj : (coreProgram[j]?).map Fn.id = some f) :
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs f LoopPre fun a ↦
-      logG (a.getD 1 0) * K + LeanVM.Guest.B2C.fs f := by
+    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre fun a ↦
+      logG (a.getD 1 0) * K + LeanVM.Guest.Deployed.fs f := by
   have h1 := wSKt_totalLeOn h
   rw [wSKt_idx hj] at h1
   intro rd t args rets hn hp hv hb
   exact (h1 rd t args rets hn hp hv hb).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_left _ he) _)
 
-theorem vkLoop_fs : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
+theorem vkLoop_fs : LeanVM.Guest.Deployed.fs fn_idx% «verify_keccak_loop0» ≤ 86 := by
   rw [fs_idx (j := idx% «verify_keccak_loop0») (by decide +kernel)]; decide +kernel
 
 /-- **The layers' pack loops**: `352` words per iteration and their frame, at most `352`. -/
 theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», fn_idx% «keccak_layer__L1_loop0»],
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * 352 + LeanVM.Guest.B2C.fs f) ∧ LeanVM.Guest.B2C.fs f ≤ 352 := by
+    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
+      (fun a ↦ logG (a.getD 1 0) * 352 + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ 352 := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
@@ -146,8 +146,8 @@ theorem packLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop0», f
 
 /-- **The layers' remainder loops**: `76` words per iteration and their frame, at most `76`. -/
 theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn_idx% «keccak_layer__L1_loop1»],
-    TotalLeOn coreProgram LeanVM.Guest.B2C.fs f LoopPre
-      (fun a ↦ logG (a.getD 1 0) * 76 + LeanVM.Guest.B2C.fs f) ∧ LeanVM.Guest.B2C.fs f ≤ 76 := by
+    TotalLeOn coreProgram LeanVM.Guest.Deployed.fs f LoopPre
+      (fun a ↦ logG (a.getD 1 0) * 76 + LeanVM.Guest.Deployed.fs f) ∧ LeanVM.Guest.Deployed.fs f ≤ 76 := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
@@ -160,8 +160,8 @@ theorem remLoop_totalLeOn_fs : ∀ f ∈ [fn_idx% «keccak_layer__L0_loop1», fn
 
 /-- The layers' frames: `keccak_layer__L1` (the first) at most `2058`, `keccak_layer__L0` at most
 `2360`. -/
-theorem layer_fs : LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L1» ≤ 2058 ∧
-    LeanVM.Guest.B2C.fs fn_idx% «keccak_layer__L0» ≤ 2360 := by
+theorem layer_fs : LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L1» ≤ 2058 ∧
+    LeanVM.Guest.Deployed.fs fn_idx% «keccak_layer__L0» ≤ 2360 := by
   rw [fs_idx (j := idx% «keccak_layer__L1») (by decide +kernel),
     fs_idx (j := idx% «keccak_layer__L0») (by decide +kernel)]
   decide +kernel

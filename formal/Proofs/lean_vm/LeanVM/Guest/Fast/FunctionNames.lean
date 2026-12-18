@@ -1,14 +1,14 @@
 module
 
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 
 /-!
 # The functions the decoder reads frames of, numbered
 
 The decoder reads the witness off the frames of the functions that checked it, through a frame
 map keyed by the function's index (`FrameMap`, `B1/Main/FramesP.lean`), one past its position in
-`coreProgram` (`main` is `1`), the index `certOf` and the replayed frame map's entry table
+`coreProgram` (`main` is `1`), the index the decoder's tables and the replayed frame map's entry table
 (`Located/ReplayFast.lean`) use. Its readers, compiled to the cost machine, read a frame map
 keyed by index too (`NFrames`), but through `canonIndex`: `j` on the indices, `main`'s off them.
 
@@ -22,7 +22,7 @@ keyed by index too (`NFrames`), but through `canonIndex`: `j` on the indices, `m
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Core
 
 @[expose] public section
 

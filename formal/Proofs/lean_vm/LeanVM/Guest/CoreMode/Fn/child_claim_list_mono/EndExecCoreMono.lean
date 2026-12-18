@@ -9,6 +9,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.ResMR
+public import LeanVM.Guest.CoreMode.CoreRes
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.ValRef
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
@@ -35,12 +37,12 @@ each read of the family (`cmSub`) is a cell of the run `entries · g^(CLAIM_CELL
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC claimStride)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride cmLoops)
 open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride mlShape)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -105,12 +107,12 @@ theorem setG_ghost (σ : Val) (gw : List E) (j : ℕ) (hj : j < gw.length) :
   simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] using h
 
 /-- **A frame loop's family at an honest instance.** -/
-theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
-      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
+      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5)]) := by
   have hm := cmK_spec hk
   rw [Program.id_of_find? hf] at hm
   obtain ⟨G, rfl, hG⟩ : ∃ G, p = (G, cmEnt, cmGap, cmStride, [2, 5]) ∧
@@ -123,7 +125,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   have hGb : G ≤ 136 := by rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> omega
   obtain ⟨aP, L, hh2, ha5, hm5, hL, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
   refine ⟨aP, hh2, ha5, fun x hx ↦ ?_⟩
-  set gs := [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]
+  set gs := [refMem r.img (aP + 2), refMem r.img (aP + 5)]
   have hσ' : ∀ k < CoreMode.GB, vw (setG σ gs) k = σ (V.n k) := fun k hk ↦
     setG_eq (show (V.n k).idx < CoreMode.GB from hk)
   have hg0 : vw (setG σ gs) CoreMode.GB = refMem r.img (aP + 2) := setG_ghost σ gs 0 (by simp [gs])
@@ -161,8 +163,8 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     simp [CoreMode.cmSub] at hx
 
 /-- **The last claims' family at an honest instance.** -/
-theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
+theorem ml_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)} (hk : mlK fn = some p) :
     (fn.params.length = 4 ∧ fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g"))) ∧
@@ -209,7 +211,7 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
 
 /-- **A frame loop's linked cells** at its frame: the caller's cells `2` and `5` its first two ghost words, the
 caller's frame its third. -/
-theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × List ℕ}
+theorem cmGlF {r : PRef} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × List ℕ}
     (hk : CoreMode.cmK Cf.fn = some p) (hgl : Cf.gl = CoreMode.loopGl Cf.fn.params.length p.2.2.2.2)
     (hgh : Cf.H.sig.ghosts = 3) (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a)))
     (ha5 : a + 5 < maxCells) :
@@ -247,7 +249,7 @@ theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
 
 /-- **The last claims' linked cells** at their frame: the caller's cell `2` their ghost word, cell `5` their
 parameter `limit_g`. -/
-theorem mlGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)}
+theorem mlGlF {r : PRef} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)}
     (hk : mlK Cf.fn = some p) (hgl : Cf.gl = p.2.2.2.2.2) (hgh : Cf.H.sig.ghosts = 1)
     (hpar : Cf.fn.params.length = 4 ∧ Cf.fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g")))
     (hRd : CoreMode.Rd r.img fp 1 = some (ofK (Parameters.g ^ a))) (h5 : a + 5 < maxCells)

@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Pow
-public import LeanVM.Guest.Word
+public import LeanVM.Guest.PowTree
+public import LeanVM.Core.Word
 public import LeanVM.Parameters.PowN
 
 /-!
@@ -26,7 +26,7 @@ takes.
 
 namespace LeanVM.Guest.FormsK
 
-open LeanVM.Parameters
+open LeanVM.Core LeanVM.Parameters
 
 universe u
 

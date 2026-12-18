@@ -28,7 +28,7 @@ one `3n` on) and the first running product (of the `35` of `zc_cprod`). `vtZt_in
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 

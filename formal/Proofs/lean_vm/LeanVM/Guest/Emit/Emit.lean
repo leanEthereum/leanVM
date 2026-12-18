@@ -20,7 +20,7 @@ import Batteries.Logic
 offset, the output (last first), the sites not yet consumed, the scope, the jump-table obligations
 and the freshness bookkeeping. Every statement consumes one site, in pre-order.
 
-The lowering of each statement is the compiler's (`crates/zkdsl_compiler/src/lower.rs`,
+The lowering of each statement is the compiler's (`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`,
 `lower/call.rs`, after `opt.rs`), over the cells the choices give. A cell holding `1` (`one`),
 `0` (`zero`) or the frame pointer (`fp`) is named by the site where a statement uses it and
 checked there (`holds`, `fpOk`): the compiler's lazily set constant may sit in any cell a
@@ -90,7 +90,7 @@ dispatch per statement, the output accumulated in reverse.
 # The verified emitter
 
 `Emit.emit X cf A` (`Proofs/lean_vm/LeanVM/Guest/Emit/Emit.lean`) lowers a core IR function `cf` to
-symbolic bytecode the way the Rust compiler does (`crates/zkdsl_compiler/src/lower.rs`,
+symbolic bytecode the way the Rust compiler does (`crates/zkdsl_compiler/src/lower.rs` at leanVM `029b584a0d`,
 `lower/call.rs`, `opt.rs`), over the cells the choices `A` give. It is written once and proved once
 (`Emit/Sound*.lean`). Each compiled function is then checked by one kernel evaluation, `decide
 +kernel`, that the compiled code equals the emitted code at the choices a generator proposes. The
@@ -156,7 +156,7 @@ since its statement offsets are the pairing's positions. That is not done.
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 

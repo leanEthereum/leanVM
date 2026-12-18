@@ -20,7 +20,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.KeccakVirt
 import LeanVM.Protocol.Whir.Complete.OpeningProof
 public import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 
 /-!
 # The announced sizes and the commitment
@@ -47,7 +47,7 @@ open LeanVM.Prover (Script)
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete
-open LeanVM.Guest.Value (eOfNat_limb_one eOfNat_limb_two kToNat_eOfNat)
+open LeanVM.Core.Value (eOfNat_limb_one eOfNat_limb_two kToNat_eOfNat)
 
 @[expose] public section
 

@@ -54,8 +54,10 @@ weaker state.
 
 namespace LeanVM.Guest.CoreMode
 
+open LeanVM.Core
+
 open LeanVM.Semantics (placedCells)
-open LeanVM.Guest LeanVM.Guest.Exec
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint)
 
 @[expose] public section
@@ -277,7 +279,7 @@ noncomputable def oneOf (A : FSt) (a b c : ℕ) : Trie ℕ :=
   else if isOne (A.st.env.get b) then A.one.set a envDepth c
   else A.one
 
-/-- The cells a `KECCAK` reads (`LeanVM.Guest.keccakIns`), as bits. -/
+/-- The cells a `KECCAK` reads (`LeanVM.Core.keccakIns`), as bits. -/
 def keccakMask (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : ℕ :=
   2 ^ m0 ||| 2 ^ m1 ||| 2 ^ m2 ||| 2 ^ m3 ||| 15 <<< tail ||| 2 ^ b8 ||| 15 <<< cap ||| 3 <<< x0 ||| 3 <<< x1
 

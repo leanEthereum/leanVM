@@ -6,12 +6,12 @@
 
 module
 
+public import LeanVM.Core.Memory.SizeTotal
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Body
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Data
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.CoreMode.Fam.PRef
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.Memory.StaticRun
 public import LeanVM.Prover.ExecuteComplete
@@ -20,7 +20,6 @@ import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.CoreMode.Fam.ResA
 import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
@@ -47,8 +46,7 @@ two words on (`vkLoop_sound`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -68,7 +66,7 @@ def VkQ (J : Inst) : Prop :=
 
 /-- **`VkQ` at every honest instance**, of every reference that holds. -/
 def VkQAll : Prop :=
-  ∀ r : Ref, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VkQ J
+  ∀ r : PRef, r.Ok → ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VkQ J
 
 /-- `verify_keccak`'s frame cell of its stream. -/
 abbrev vkD : ℕ := 2 + val% «verify_keccak» "stream"
@@ -79,7 +77,7 @@ def vkLArgs : List V := [.n (val% «verify_keccak» "s45#2"), .n (val% «verify_
   .n (val% «verify_keccak» "s45#6")]
 
 /-- **Its loop's record's cursor in `verify_keccak`'s stream.** -/
-def VkLQ (r : Ref) (J : Inst) : Prop :=
+def VkLQ (r : PRef) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids →
     ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
       σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j < n ∧ n < 32 ∧
@@ -89,22 +87,15 @@ end
 
 public section
 
-variable {r : Ref}
+variable {r : PRef}
 
-theorem vk_idx : idxOf fn_idx% «verify_keccak» = some fn_idx% «verify_keccak» := by decide +kernel
-
-theorem vk_idx_facts : cellJ fn_idx% «verify_keccak» (.n (val% «verify_keccak» "stream")) = vkD ∧
-    vkD < fsN fn_idx% «verify_keccak» ∧ (coreOf fn_idx% «verify_keccak»).loop = false := by decide +kernel
+theorem vk_facts : val% «verify_keccak» "stream" < Fn.«verify_keccak».core.params.length ∧
+    Fn.«verify_keccak».core.params[val% «verify_keccak» "stream"]? = some (.n (val% «verify_keccak» "stream")) ∧
+    Fn.«verify_keccak».core.loop = false := by decide +kernel
 
 /-- **`verify_keccak` calls its loop only at its site.** -/
 theorem vk_sites : Res.sitesB (fun g args rets ↦ g != fn_idx% «verify_keccak_loop0» || (args == vkLArgs && rets == []))
-    (coreOf fn_idx% «verify_keccak»).body = true := by decide +kernel
-
-theorem vk_site {c : Call} (ha : c.args = vkLArgs) (hr : c.rets = []) :
-    ∃ s, siteOf fn_idx% «verify_keccak» c = some s := by
-  unfold siteOf
-  rw [ha, hr]
-  exact Option.isSome_iff_exists.mp (by decide +kernel)
+    Fn.«verify_keccak».core.body = true := by decide +kernel
 
 theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
     (Fn.«verify_keccak_loop0».core).loop = true ∧ Res.endOfFn Fn.«verify_keccak_loop0».core = some none ∧
@@ -113,7 +104,7 @@ theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify
 
 /-- **Its loop's record's cursor passes down from `verify_keccak`, and from one round to the next.** -/
 theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VkLQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (VkLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI σ bufs kids hJt
   have hct : c.taken = true := by
     cases h : c.taken
@@ -128,7 +119,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
   obtain rfl : fn = Fn.«verify_keccak_loop0».core := Option.some.inj (hfn.symm.trans vkL_find)
   obtain ⟨hpl, hll, hel, hbc⟩ := vkL_facts
   rw [hpl] at hpar
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   -- the counter below the bound, at the callee
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
       σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
@@ -148,29 +139,18 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
   rcases hcal with hV | ⟨hS, hl⟩
   · -- `verify_keccak`'s call
     obtain rfl : fI = fn_idx% «verify_keccak» := hnI.symm.trans hV
-    obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx vk_idx
-    obtain rfl : fnI = coreOf fn_idx% «verify_keccak» := by rw [hci']; exact Option.some.inj (hfI.symm.trans hfi)
-    obtain ⟨hD, hD', hloopV⟩ := vk_idx_facts
-    have hD2 : 2 ≤ vkD := by decide
+    obtain rfl : fnI = Fn.«verify_keccak».core := Option.some.inj (hfI.symm.trans vk_find)
+    obtain ⟨hlenS, hpS, hloopV⟩ := vk_facts
     -- the site
     have hs := Res.calls_sites (p := fun g args rets ↦ g != fn_idx% «verify_keccak_loop0» ||
       (args == vkLArgs && rets == [])) vk_sites hw c hc
     rw [hcf] at hs
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
-    obtain ⟨s, hsite⟩ := vk_site hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt vk_idx hw i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloopV]; simp), hsite] at hH
-    -- the stream at `verify_keccak`'s frame
-    have hfb := inst_fb hr hI hIt vk_idx
-    have hF0 := inst_frame hr hI hIt vk_idx hw
-    have hp10 : V.n (val% «verify_keccak» "stream") ∈ (coreOf fn_idx% «verify_keccak»).params := by decide +kernel
-    obtain ⟨hltD, hmD⟩ := ref_read hr (by rw [hD]; omega)
-      (hF0.val _ (List.mem_append_left _ (List.mem_append_left _ hp10)) (by rw [hD]; omega) (by rw [hD]; omega))
-    rw [hD] at hltD hmD
+    have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloopV]; simp)
+    -- the stream at `verify_keccak`'s frame, its parameter
+    obtain ⟨hltD, hmD⟩ := param_mem hr hI hIt hfI hlenS
+    rw [(List.getElem?_eq_some_iff.mp hpS).2] at hmD
     -- its cursor and its loop's first record
     obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σI bufsI kidsI hIt
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
@@ -201,7 +181,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     obtain rfl : fI = fn_idx% «verify_keccak_loop0» := hnI.symm.trans hS
     obtain rfl : fnI = Fn.«verify_keccak_loop0».core := Option.some.inj (hfI.symm.trans vkL_find)
     obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ :=
-      loop_tail_hdr hfI hll (by rw [hbc]; exact List.not_mem_nil) hIt hw hh hci hcf
+      loop_tail_hdr hr hfI hll (by rw [hbc]; exact List.not_mem_nil) hI hIt hw hh hci hcf
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hargs] at hpar
@@ -231,7 +211,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
 
 /-- **Its loop's record's cursor at every honest instance**, given `VkQAll` and `keccak_layer`'s returned cursors. -/
 theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VkLQ r J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, VkLQ r J := by
   refine insts_all hr (vkLQ_step hr hQ hL) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

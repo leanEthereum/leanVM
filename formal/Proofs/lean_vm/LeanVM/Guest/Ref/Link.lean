@@ -9,17 +9,17 @@ module
 
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.KeccakSponge
-public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Lemmas
+import LeanVM.Core.Value.KeccakSponge
+public import LeanVM.Core.Renumber
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Tactic.FinCases
 
 /-!
 # Linking a core function to a reference function
 
-`Map.check m f r` compares a core function `f` (`LeanVM.Guest.Core`, renumbered: its values are
+`Map.check m f r` compares a core function `f` (`LeanVM.Core`, renumbered: its values are
 `V.n k`) with a reference function `r` (`LeanVM.Guest.Ref`) given a map `m`, and
 `Map.check_sem_iff` is what a `true` gives: the two relations are equal. The check is evaluated by
 the kernel, once per specialization (`decide +kernel`); `Linked f r` is the check against the
@@ -77,8 +77,8 @@ that read a hinted value at its value.
 
 namespace LeanVM.Guest.Ref
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak
 
 @[expose] public section
 

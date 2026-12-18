@@ -31,6 +31,8 @@ result's words (`vs_oracle_ret`).
 
 namespace LeanVM.Guest.B1.VerifySub
 
+open LeanVM.Core
+
 @[expose] public section
 
 /-- The callees' return values, callee by callee in call order. -/
@@ -62,7 +64,7 @@ theorem vsWo_retIdx : ∀ j < 14, ∀ k < 6, k < (vsRetVarsV.getD j []).length �
 
 end
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 
 @[expose] public section
 

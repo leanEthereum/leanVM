@@ -11,12 +11,12 @@ public import LeanVM.Guest.B1.Fs.Steps
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
-import LeanVM.Guest.Vc
+import LeanVM.Core.Vc
 
 /-!
 # `batch_sumcheck`
 
-`batch_sumcheck(fs0, msgs, running, point, 23)` (`guests/lean_ethereum.py`) per round `j`
+`batch_sumcheck(fs0, msgs, running, point, 23)` (`LeanVM/Guest/Program/`) per round `j`
 reads `g(1)`, `g(∞)` at `msgs[2j]`, `msgs[2j + 1]`, absorbs them (`fs_next`), squeezes the
 challenge (one permutation, `challenge_from_state`), stores it at `point[j]` and folds the
 degree-two round; it returns a pointer to the last state and the last claim.
@@ -31,7 +31,7 @@ round, by induction on `n`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

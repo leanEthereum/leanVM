@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
+import LeanVM.Core.Value.Bits
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
@@ -37,8 +38,8 @@ last one, with room for its reads (`VkQ`, `vk_layers`, `vk_open`). `vkEv_val`: a
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Core.Value LeanVM.Guest.B1.Whir
 open LeanVM.Prover.Exec (maxCells refMem)
 open LeanVM.Guest.CoreMode (CRes CCell CRun CIdx LtF capE idxC vw prodW vkE vkEv vkU vkK vkAt vkQC vkCurs gOrd
   rep_of)
@@ -73,8 +74,8 @@ theorem vkOpen_eq : CoreMode.vkOpen = val% «verify_keccak» "sp@2~4" := rfl
 /-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, step
 `s`'s layer returns its cursor `p + 1 + (s + 1)·(83 + 2(τ - 3))` words into its stream, its opening's last cursor
 `p + 1 + 12·(83 + 2(τ - 3)) + 8 + 2(τ - 4)`, with room (`VkQ`). -/
-theorem vk_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vk_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hn : fn.id = fn_idx% «verify_keccak») :
     ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
@@ -88,7 +89,7 @@ theorem vk_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σ bufs kids ht
   have hτ28' : τ ≤ 28 := hτ28
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vk_find
   have hA := vk_allOk hb
   obtain ⟨f11, h12, h14, h28, h42, f23, f27, f32, f36, f41⟩ := vk_exps hA hτ9 hτ28' e2
@@ -124,8 +125,8 @@ theorem vk_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
 /-- **Its layers' cursors at an honest instance** (for `keccak_layer`'s `LayQ`): step `s`'s layer is called on the
 cursor `p + 1 + s·(83 + 2y)` words into its stream (`vkLayer`'s third value), `y = τ - 3`, with `step_g = g^(y / 8)` and
 `rem_g = g^(y % 8)` (`vkLayer_calls`: its arguments `3`, `5`, `6`), and room for its words. -/
-theorem vk_layer_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+theorem vk_layer_cur (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node fn_idx% «verify_keccak» σ bufs kids) :
     ∃ p τ, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / 8) ∧
       σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % 8) ∧ ∀ s < 12, σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1) =
@@ -133,7 +134,7 @@ theorem vk_layer_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σ bufs kids ht
   have hτ28' : τ ≤ 28 := hτ28
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vk_find
   have hA := vk_allOk hb
   obtain ⟨-, -, -, h28, h42, -⟩ := vk_exps hA hτ9 hτ28' e2
@@ -268,7 +269,7 @@ theorem vkAt_sound (hE : ∀ v e, vkE τ v = some e → vw σ v = gen ^ e) : ∀
   | .nz _, h | .sub _ _, h | .subP _ _, h => by simp [vkAt] at h
 
 /-- A residual `vkAt` decides at every `τ ∈ [9, 28]` holds at an honest instance of `verify_keccak`. -/
-theorem vkAll_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vkAll_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes}
     (h : (fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) x) = true) : x.Holds σ := by
@@ -281,8 +282,8 @@ theorem vkAll_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ ho
 /-- **`verify_keccak`'s family holds** at an honest instance (`vkQC`): its reads past its layers' returned cursors
 and its opening's last cursor inside its stream (`vk_inst`), and the residuals true at every `τ ∈ [9, 28]`
 (`vkAt_sound`). -/
-theorem vkQC_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vkQC_inst (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, vkQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vkQC_inst hQ hr hI ht hf r' h
@@ -328,15 +329,15 @@ theorem vkQC_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
 
 /-- **Its loop's cursor** at an honest instance: the stream at `verify_keccak`'s frame times `g^q`, room for a round
 (`VkLQ`). -/
-theorem vkL_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
-    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {bufs : List ℕ} {kids : List Tree}
+theorem vkL_cur (hQ : VkQAll) {r : PRef} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {bufs : List ℕ} {kids : List Tree}
     (ht : I.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧
       σ (.n (val% «verify_keccak_loop0» "cur")) = refMem r.img (a + vkD) * gen ^ q ∧ q + 2 ≤ 8192 := by
   obtain ⟨a, j, n, q, hhd, haD, h0, -, hjn, -, hld, hroom⟩ :=
     vkLQ_all hr hQ (layRet_all _) I hI σ bufs kids ht
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vkL_find
   rw [vkL_body, holdsList_append, holdsList_flat _ vkLA_flat] at hb
   have hA := hb.1
@@ -359,7 +360,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.verify_keccak
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.ExecCore
 import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Logic
+public import LeanVM.Core.Logic
 public import Security.GuestSoundness
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Semantics.Lemmas
@@ -19,7 +19,7 @@ public import LeanVM.Guest.OffsetWord
 
 namespace LeanVM.Guest.Exec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 @[expose] public section
 
@@ -40,7 +40,7 @@ def MemHolds (mem : List (ℕ × ℕ × Sym)) : Prop :=
 
 /-- What is known along a path holds. -/
 def St.Holds (st : St) : Prop :=
-  EnvHolds L fp st.env ∧ MemHolds L fp st.mem ∧ ∀ x ∈ st.prev, Guest.Holds L x.1 fp x.2
+  EnvHolds L fp st.env ∧ MemHolds L fp st.mem ∧ ∀ x ∈ st.prev, Core.Holds L x.1 fp x.2
 
 /-- `a` is the register value `t` names. -/
 def Tgt.Is (a : K) : Tgt → Prop
@@ -50,7 +50,7 @@ def Tgt.Is (a : K) : Tgt → Prop
 
 /-- **What an atom means**, of the memory and the frame. -/
 def Atom.Holds : Atom → Prop
-  | .instr pc ins => Guest.Holds L pc fp ins
+  | .instr pc ins => Core.Holds L pc fp ins
   | .jump oc od of => ∃ c d f, L.read (fp * addressOfIndex oc) = some c ∧ L.read (fp * addressOfIndex od) = some d ∧
       L.read (fp * addressOfIndex of) = some f ∧ IsInK c ∧ IsInK d ∧ IsInK f
   | .copy dst src => ∃ v, L.read (fp * addressOfIndex src) = some v ∧ L.read (fp * addressOfIndex dst) = some v
@@ -320,7 +320,7 @@ theorem ofK_gpow_mul (a b : ℕ) : ofK (addressOfIndex a) * ofK (addressOfIndex 
   rw [← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
 
 theorem mulFacts_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env)
-    (hh : Guest.Holds L pc fp (.mul a b c)) :
+    (hh : Core.Holds L pc fp (.mul a b c)) :
     ∀ x ∈ mulFacts a b c (env.get a) (env.get b), x.Holds L fp := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := hh
   intro x hx
@@ -355,7 +355,7 @@ theorem mulFacts_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env
     · simp at hx
 
 theorem mulEnv_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env)
-    (hh : Guest.Holds L pc fp (.mul a b c)) : EnvHolds L fp (mulEnv F env a b c) := by
+    (hh : Core.Holds L pc fp (.mul a b c)) : EnvHolds L fp (mulEnv F env a b c) := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := hh
   unfold mulEnv
   cases F.scaled.contains a
@@ -375,7 +375,7 @@ theorem mulEnv_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env)
     · exact he
 
 theorem neFacts_holds {o pc : ℕ} {prev : List (ℕ × OffsetInstruction)}
-    (hprev : ∀ x ∈ prev, Guest.Holds L x.1 fp x.2) (hh : Guest.Holds L pc fp (.set o 1 0 0)) :
+    (hprev : ∀ x ∈ prev, Core.Holds L x.1 fp x.2) (hh : Core.Holds L pc fp (.set o 1 0 0)) :
     ∀ x ∈ neFacts o prev, x.Holds L fp := by
   have h1 : L.read (fp * addressOfIndex o) = some 1 := by
     rw [show (1 : E) = OffsetInstruction.immediateWord 1 0 0 from (imm_of_ofBits rfl).trans ofK_one
@@ -411,8 +411,8 @@ theorem neFacts_holds {o pc : ℕ} {prev : List (ℕ × OffsetInstruction)}
 
 theorem rangeFact_holds (hκ : κ ≤ 32) {y t pc : ℕ} {env : Trie Sym} {prev : List (ℕ ×
     OffsetInstruction)}
-    (he : EnvHolds L fp env) (hprev : ∀ x ∈ prev, Guest.Holds L x.1 fp x.2)
-    (hh : Guest.Holds L pc fp (.deref y 0 t .cell)) : ∀ a ∈ rangeFact env y prev, a.Holds L fp := by
+    (he : EnvHolds L fp env) (hprev : ∀ x ∈ prev, Core.Holds L x.1 fp x.2)
+    (hh : Core.Holds L pc fp (.deref y 0 t .cell)) : ∀ a ∈ rangeFact env y prev, a.Holds L fp := by
   unfold rangeFact
   split
   next _ x y' z _ x' _ =>
@@ -456,7 +456,7 @@ theorem rangeFact_holds (hκ : κ ≤ 32) {y t pc : ℕ} {env : Trie Sym} {prev 
     simp at ha
 
 theorem derefMem_holds {pc o1 o2 o3 : ℕ} {mode : DerefMode} {st : St} (hst : St.Holds L fp st)
-    (hh : Guest.Holds L pc fp (.deref o1 o2 o3 mode)) :
+    (hh : Core.Holds L pc fp (.deref o1 o2 o3 mode)) :
     EnvHolds L fp (derefMem pc st o1 o2 o3 mode).1 ∧
       MemHolds L fp (derefMem pc st o1 o2 o3 mode).2 := by
   obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hh
@@ -487,7 +487,7 @@ theorem derefMem_holds {pc o1 o2 o3 : ℕ} {mode : DerefMode} {st : St} (hst : S
 
 /-- **A non-`JUMP` teaches only what holds.** -/
 theorem nonJump_holds (hκ : κ ≤ 32) (hp : F.pows.Ok) {pc : ℕ} {st : St} {ins : OffsetInstruction}
-    (hst : St.Holds L fp st) (hh : Guest.Holds L pc fp ins) :
+    (hst : St.Holds L fp st) (hh : Core.Holds L pc fp ins) :
     (∀ a ∈ (nonJump F pc st ins).1, a.Holds L fp) ∧ EnvHolds L fp (nonJump F pc st ins).2.1 ∧
       MemHolds L fp (nonJump F pc st ins).2.2 := by
   cases ins with
@@ -530,7 +530,7 @@ theorem nonJump_holds (hκ : κ ≤ 32) (hp : F.pows.Ok) {pc : ℕ} {st : St} {i
 
 theorem St.Holds.push {st : St} (hst : St.Holds L fp st) {env : Trie Sym}
     {mem : List (ℕ × ℕ × Sym)} (he : EnvHolds L fp env) (hm : MemHolds L fp mem) {pc : ℕ}
-    {ins : OffsetInstruction} (hh : Guest.Holds L pc fp ins) : St.Holds L fp (st.push env mem pc
+    {ins : OffsetInstruction} (hh : Core.Holds L pc fp ins) : St.Holds L fp (st.push env mem pc
         ins) := by
   refine ⟨he, hm, fun x hx ↦ ?_⟩
   rcases List.mem_cons.mp hx with rfl | hx

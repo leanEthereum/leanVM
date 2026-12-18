@@ -13,13 +13,13 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.rs_eq_rows__L
 import LeanVM.Guest.Data.ValNames.rs_eq_rows__L0
 meta import LeanVM.KernelRfl
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.Ring
 
 /-!
-# `rs_eq_rows` (lean_ethereum.py)
+# `rs_eq_rows` (Guest/Program)
 
 `rs_eq_rows(row, zs, ps, n)` at `n = 0` returns `row`. Otherwise it reads the `n` coordinates
 `zs[i]`, `ps[i]` (`rrHeadBlk`), and for each `k < 64` the row word `row[k]`, multiplies it by
@@ -34,7 +34,7 @@ list of honest values `rrVals`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

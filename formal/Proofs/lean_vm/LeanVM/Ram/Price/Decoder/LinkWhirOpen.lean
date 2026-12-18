@@ -31,7 +31,7 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 
 theorem queryR_fst_lt (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E)
     (row : List K) (sibC : List ℕ) : (queryR d L pd fo query row sibC).1 < 2 ^ 64 :=
-  Guest.Value.kToNat_lt _
+  Core.Value.kToNat_lt _
 
 theorem queryR_path (d : Dict) (L : MemoryImage κ) (pd : ℕ) (fo : Option K) (query : E)
     (row : List K) (sibC : List ℕ) : (queryR d L pd fo query row sibC).2.2.length = pd := by
@@ -51,6 +51,14 @@ theorem fwList_siteRun_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a
   have := fwList_le h fo (siteRun a k n) (siteRun_lt ha k n)
   rwa [length_siteRun] at this
 
+theorem fwList_siteRun_le_s (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
+    (ha : SmallS a) (k n : ℕ) :
+    Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fo (siteRun a k n) ≤ n * (cW + 5800) + 60 := by
+  have := fwList_le_code h fo (siteRun a k n) fun c hc ↦ by
+    obtain ⟨j, -, rfl⟩ := List.mem_map.1 hc
+    exact siteAt_code ha _
+  rwa [length_siteRun] at this
+
 /-! ## A loop's query -/
 
 /-- **A loop's position's bound**: its record, its path's cells' run, the position. -/
@@ -64,7 +72,7 @@ theorem loopQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
     Auto.LeanVM.Guest.DecodeR.loopQueryR.c0.price T d L s sh q fl row ≤ loopQM cW s := by
   have e1 := siteAt_le hT.oqLoopHeads (k := sh * 2 + q) (by omega)
   have e2 := fwR_le h fl (siteAt_lt14 hT.oqLoopHeads (sh * 2 + q))
-  have e3 := siteRun_le hT.oqLoopSibs (k := (sh * 2 + q) * Guest.Sites.oqSibMax) (n := 2 * s.pd)
+  have e3 := siteRun_le hT.oqLoopSibs.s (k := (sh * 2 + q) * Guest.Sites.oqSibMax) (n := 2 * s.pd)
     (by unfold Guest.Sites.oqSibMax; omega)
   have e4 := queryR_le h s.pd hD fl (fwR d L fl (siteAt T.oqLoopHeads (sh * 2 + q))) row
     (siteRun_lt hT.oqLoopSibs ((sh * 2 + q) * Guest.Sites.oqSibMax) (2 * s.pd))
@@ -102,7 +110,7 @@ theorem ncells_c0_le (s : Guest.B1.Oq) (hb : s.base < 2 ^ 64) (hf : s.folds ≤ 
 
 /-- A deeper iteration's bound: its row's cells and words, its query. -/
 def iterDM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
-  loopQM cW s + s.ncells * (cW + 5100) + 6000
+  loopQM cW s + s.ncells * (cW + 9500) + 6000
 
 /-- **A deeper iteration's query**, its row in the loop's frame: within `iterDM`. -/
 theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
@@ -118,7 +126,7 @@ theorem oqIterDR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     split <;> omega
   have e1 := siteRun_le hT.oqLoopRows (k := sh * Guest.Sites.oqRowMax) (n := s.ncells)
     (by unfold Guest.Sites.oqRowMax; omega)
-  have e2 := fwList_siteRun_le h fl hT.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells
+  have e2 := fwList_siteRun_le_s h fl hT.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells
   have e3 := rowOfWords_le
     (fwList d L fl (siteRun T.oqLoopRows (sh * Guest.Sites.oqRowMax) s.ncells))
   have e4 := loopQueryR_le h hT s (q := 0) hsh (by omega) hD fl
@@ -146,7 +154,7 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     fun q row hq ↦ loopQueryR_le h hT s hsh hq hD fl row
   have hsr : ∀ k n, k + n < 2 ^ 63 →
       Auto.LeanVM.Guest.DecodeR.siteRun.c0.price T.l0Rows k n ≤ n * 1200 + 1000 :=
-    fun k n hk ↦ siteRun_le hT.l0Rows hk
+    fun k n hk ↦ siteRun_le hT.l0Rows.s hk
   have hrow : ∀ fr z k n, z < 2 ^ 64 → n ≤ 64 →
       Auto.LeanVM.Guest.DecodeR.l0RowR.c0.price d L fr z (siteRun T.l0Rows k n) ≤
         64 * (cW + 2100) + z * 900 + 2000 := fun fr z k n hz hn ↦ by
@@ -162,7 +170,7 @@ theorem oqIter1R_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
   have e0 := level0RowsFns_le
-  have e1 := siteRun_le hT.oqLoopL0 (k := sh * 8) (n := 8) (by omega)
+  have e1 := siteRun_le hT.oqLoopL0.s (k := sh * 8) (n := 8) (by omega)
   have e2 := fwList_siteRun_le h fl hT.oqLoopL0 (sh * 8) 8
   have hz := Guest.DecodeR.logGTR_lt d
     ((fwList d L fl (siteRun T.oqLoopL0 (sh * 8) 8)).toArray.getD 0 0) (b := 128) (by omega)
@@ -355,7 +363,7 @@ theorem openingsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {cd depth P :
     have ih := openingsR_le h cap hdep hcd ws hws qs n (j + 1) (by omega)
     have p1 := cellPow_le (c := j) (k := 32) (by omega) (by omega)
     have w1 := h.word (qs.limb 0 * addressOfIndex j)
-    have hp := Guest.Value.kToNat_lt ((wordR d L (qs.limb 0 * addressOfIndex j)).limb 0)
+    have hp := Core.Value.kToNat_lt ((wordR d L (qs.limb 0 * addressOfIndex j)).limb 0)
     have e1 := osOpenedAt_le ws (fun w hw ↦ (hws w hw).1) hp
     have e2 := openingR_le h cap hdep hcd (osOpenedAt_spec ws hws hp)
     rw [Auto.LeanVM.Guest.DecodeR.openingsR.c0.price_eq]

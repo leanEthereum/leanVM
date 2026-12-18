@@ -11,8 +11,8 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Word
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Word
+import LeanVM.Core.Value.Bits
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.MonoLoopRef
 
@@ -30,7 +30,7 @@ Unfolded one level under any call relation (`Map.checkC_semC_iff`, `mlpRef_semC`
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref
 
 meta section
 
@@ -56,7 +56,7 @@ attribute [local term_elab mlpMapStx] elabMlpMap
 
 open LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.Value (gen_pow_eq_ofK)
+open LeanVM.Core.Value (gen_pow_eq_ofK)
 
 @[expose] public section
 

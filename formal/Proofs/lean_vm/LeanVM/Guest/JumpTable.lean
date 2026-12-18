@@ -1,18 +1,15 @@
 /-
   LeanVM.Guest.JumpTable
 
-  `main`'s entry and the jump table `__jump_tables` writes: the run's start, and the jump table of
-  the checker's `Glob` holding in a memory that holds `__jump_tables`' writes.
+  `main`'s entry and the jump table `__jump_tables` writes: the run's start.
 -/
 
 module
 
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.Logic
-public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.JumpTable.Keys
-import LeanVM.Guest.Mode.JumpTables
+public import LeanVM.Core.Logic
+public import LeanVM.Guest.Deployed.TableCells
 import all LeanVM.Guest.Data.Functions
 public import Security.GuestSoundness
 import Common.FieldLaws
@@ -20,39 +17,32 @@ import Common.FieldLaws
 /-!
 # The jump table
 
-`__jump_tables` (function `0`, from pc `0`) is `Data.jtSlots` `SET`s of the slots
-`Data.mainCells + i` of `main`'s frame, then `main` runs from its entry `mainEntry` at `fp = 1`. `JumpTables L` says each
-`SET` holds in `L` (each slot of `Memory.tableCells` holds its word). `safe_jumpTables`: a halting
+`__jump_tables` (function `0`, from pc `0`) is `Deployed.Data.jtSlots` `SET`s of the slots
+`Deployed.Data.mainCells + i` of `main`'s frame, then `main` runs from its entry `mainEntry` at `fp = 1`. `JumpTables L` says each
+`SET` holds in `L` (each slot of `Deployed.tableCells` holds its word). `safe_jumpTables`: a halting
 run from `(g^0, 1)` writes the table and halts from `(g^mainEntry, 1)`; `reach_jumpTables` is the
 converse for completeness.
-
-`Data.jtTrie` maps a slot `s` to the exponent `t` of the target `g^t` the checker expects there.
-`jtOk` checks, at every entry `(s, t)` of the trie, that instruction `s - Data.mainCells` of
-`__jump_tables` is `SET s, k0, 0, 0` with `Data.powTree` giving `k0 ↦ t`, so that `K.ofBits k0 = g^t`
-(`PowTree.Ok`), from the kernel's walks of the trie's keys (`JumpTable.Keys`) and of the code
-(`Mode.JumpTables`). So the table the checks read is the one `__jump_tables` writes
-(`jt_of_jumpTables`).
 -/
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 @[expose] public section
 
 /-- `main`'s entry pc, after `__jump_tables`. -/
 noncomputable def mainEntry : ℕ := Data.f0.instructionCount
 
-/-- **The jump table is written**: every slot of `Memory.tableCells` holds its word. -/
-def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Memory.tableCells, L.read (addressOfIndex q.1) = some q.2
+/-- **The jump table is written**: every slot of `Deployed.tableCells` holds its word. -/
+def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Deployed.tableCells, L.read (addressOfIndex q.1) = some q.2
 
 /-- The slot a `SET` writes. -/
 def setCell? : OffsetInstruction → Option (ℕ × E)
   | .set o k0 k1 k2 => some (o, OffsetInstruction.immediateWord k0 k1 k2)
   | _ => none
 
-theorem tableCells_eq : Memory.tableCells = Data.f0.code.filterMap setCell? := by
-  unfold Memory.tableCells
+theorem tableCells_eq : Deployed.tableCells = Data.f0.code.filterMap setCell? := by
+  unfold Deployed.tableCells
   congr 1
 
 set_option maxRecDepth 100000 in
@@ -66,7 +56,7 @@ theorem f0_entry : Data.f0.entryPc = 0 := by rfl
 /-- Instruction `i` of `__jump_tables` is a `SET` of a slot of the table. -/
 theorem f0_instr {i : ℕ} (hi : i < Data.f0.instructionCount) :
     ∃ o k0 k1 k2, Data.f0.instructionAt i = .set o k0 k1 k2 ∧
-      (o, OffsetInstruction.immediateWord k0 k1 k2) ∈ Memory.tableCells := by
+      (o, OffsetInstruction.immediateWord k0 k1 k2) ∈ Deployed.tableCells := by
   have hc := CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem f0_mem) hi
   have hmem : Data.f0.instructionAt i ∈ Data.f0.code := List.mem_of_getElem? hc
   have hs := List.all_eq_true.mp f0_all_set _ hmem
@@ -148,45 +138,3 @@ theorem reach_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : JumpTables L) :
 
 end
 end LeanVM.Guest.End
-
-namespace LeanVM.Guest.JumpTable
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Memory
-
-@[expose] public section
-
-/-- **Every entry of the jump table is checked.** -/
-theorem jtOk : allEntries entryOk Data.jtTrie 1 0 = true := by
-  refine allEntries_of_get _ _ _ fun s t hs => ?_
-  have hk := allEntries_get jtKeys hs
-  rw [Nat.one_mul, Nat.add_zero] at hk ⊢
-  simp only [keysOk, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
-  obtain ⟨k0, t', hins, ht', hfind⟩ := Mode.f0_slot hk.2
-  rw [Nat.add_sub_cancel' hk.1] at hins ht'
-  rw [hs, Option.some.injEq] at ht'
-  subst ht'
-  unfold entryOk
-  rw [Nat.blt_eq.mpr hk.2, Bool.true_and, hins]
-  simp [hfind]
-
-/-- The jump table the checker reads is what `__jump_tables` wrote. -/
-theorem jt_of_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : End.JumpTables L) (hpows : Data.powTree.Ok) :
-    ∀ s t, Data.jtTrie.get s = some t → L.read (addressOfIndex s) = some (ofK (addressOfIndex
-        t)) := by
-  intro s t hs
-  have he := allEntries_get jtOk hs
-  rw [Nat.one_mul, Nat.add_zero] at he
-  unfold entryOk at he
-  rw [Bool.and_eq_true] at he
-  obtain ⟨hlt, he⟩ := he
-  have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
-  obtain ⟨o, k0, k1, k2, hins, hmem⟩ := End.f0_instr hlen
-  rw [hins] at he
-  simp only [Bool.and_eq_true, beq_iff_eq] at he
-  obtain ⟨⟨⟨ho, hk1⟩, hk2⟩, hf⟩ := he
-  subst ho hk1 hk2
-  have := h _ hmem
-  rwa [imm_of_ofBits (PowTree.find_ok hpows hf)] at this
-
-end
-end LeanVM.Guest.JumpTable

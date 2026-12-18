@@ -9,7 +9,7 @@ module
 
 public import Spec.Guest.Prover
 public import LeanVM.Protocol.Verifier
-public import LeanVM.Guest.Word
+public import LeanVM.Core.Word
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Guest.Coverage
@@ -48,7 +48,7 @@ What the bump allocator hands out is not a hint: the interpreter's allocator cho
 
 namespace LeanVM.Guest.Hints
 
-open LeanVM.Guest.Coverage
+open LeanVM.Core LeanVM.Guest.Coverage
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node

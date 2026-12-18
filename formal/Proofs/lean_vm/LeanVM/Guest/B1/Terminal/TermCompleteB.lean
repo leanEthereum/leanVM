@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Terminal.KidsDepB
 import LeanVM.Guest.B1.Ring.CompleteB
-public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Core.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.LitRef
 public import LeanVM.Guest.B1.Terminal.TermKids
@@ -49,10 +49,10 @@ honest buffers (`termOwn`) need (`TermFacts`); without such a memory the stateme
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
@@ -106,7 +106,7 @@ direction of `MeaningTerminal`, its hypotheses above), with the size at most
     + (fs fn_idx% «selector_tables» + 512) + N_COMMITTED_COLS·Bcs + (fs fn_idx% «ring_switch_weight» + termRswChain + Brs)`
 
 (`completeAt_flatDepRBPR`, the callees within `termBs`, `termKids_completeB`). The pure callees'
-words are fs-generic hypotheses, in the forms the words certificates give at `B2C.fs`:
+words are fs-generic hypotheses, in the forms the words certificates give at `Deployed.fs`:
 
 * `hEqc`: `eq_prefix_chain` within `Beqc` (`TotalLe`, constant), three calls;
 * `hL15`: `check_opening_terminal_loop0`'s run within `K15` per unit of its end's exponent and its
@@ -121,10 +121,10 @@ words are fs-generic hypotheses, in the forms the words certificates give at `B2
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

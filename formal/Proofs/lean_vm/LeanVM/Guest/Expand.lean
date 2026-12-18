@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.Source
-public import LeanVM.Guest.Core
-public import LeanVM.Guest.Word
+public import LeanVM.Core
+public import LeanVM.Core.Word
 public import Spec.Verifier.Layout
 import Fast.FieldCopy
 
@@ -87,8 +87,9 @@ call, or refuses the program when it cannot (`lower/hoist.rs`, `hoist_heap_bufs`
 
 namespace LeanVM.Guest.Expand
 
+open LeanVM.Core hiding Program
 open LeanVM.Parameters LeanVM.Guest.Source
-open LeanVM.Guest.Core (V Seg Atom Hint Dest)
+open LeanVM.Core (V Seg Atom Hint Dest)
 
 @[expose] public section
 

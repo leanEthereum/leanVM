@@ -28,7 +28,7 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Batch.Def
 import LeanVM.Guest.B1.Digest.Range
-import LeanVM.Guest.Value.Bits
+import LeanVM.Core.Value.Bits
 
 /-!
 # `main`'s loops, under a call relation
@@ -46,7 +46,7 @@ the memory holds one value a cell, so they are one child's (`KidDigC.step`).
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest LeanVM.Node
 

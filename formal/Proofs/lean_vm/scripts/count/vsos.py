@@ -5,7 +5,7 @@ stack log `B1.Whir.minOpenLog + m`) with its instructions (`Count.osCntOkB`), by
 
     python3 -I scripts/count/vsos.py LEAN_VM
 
-The numbers come from a mirror of `B1.osBos` at `B2C.fs` and `wSBos` (`B1.osSizesL`, and for each call
+The numbers come from a mirror of `B1.osBos` at `Deployed.fs` and `wSBos` (`B1.osSizesL`, and for each call
 statement of the arm's core IR, which `Whir/Data*.lean` check equal to `osBody (osCfg m)`, the
 largest of its callees' frames and words bounds); a mirror the Lean definitions disagree with fails
 the module's `decide +kernel`. A callee whose words certificate reads its arguments' exponents
@@ -207,7 +207,7 @@ if __name__ == '__main__':
 
     /-- **Every arm's callees within `wSBos`** on the arguments the arm passes them, but `level_queries`, whose
     words its placement bounds. -/
-    theorem osLeafBounds : B1.OsLeafBounds B2C.fs wSBos := fun _ hm f hf hq =>
+    theorem osLeafBounds : B1.OsLeafBounds Deployed.fs wSBos := fun _ hm f hf hq =>
       leafOkB_sound (List.all_eq_true.mp (osNames_ok hm) f hf) hq
     ''' % ', '.join(names)
     mod('VsOsAll', '`open_stacked`\'s words at each arm (`osC m`), and its callees\' words bounds.', imports, body)

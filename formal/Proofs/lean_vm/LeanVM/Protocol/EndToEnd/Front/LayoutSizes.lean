@@ -10,7 +10,7 @@ module
 import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.Verifier.Phases
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 public import LeanVM.Protocol.Compile.Prog
 
 /-!
@@ -39,7 +39,7 @@ namespace LeanVM.Protocol.EndToEnd.Front
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa
-open LeanVM.Guest.Value (ofBits_kToNat)
+open LeanVM.Core.Value (ofBits_kToNat)
 
 @[expose] public section
 

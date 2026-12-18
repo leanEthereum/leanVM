@@ -32,7 +32,7 @@ with their blocks walked so (`stmtRVF_eq`, `stmtRF_eq`); the copies read them (`
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -440,7 +440,7 @@ theorem chkS_rangeF {α : Bool} {cert : ℕ → Cert} {om : ℕ → ℕ} {a n : 
   Res.chkS_range (by rwa [chkSTF_eq] at h)
 
 kernel_copy walkOk runS chkVTF chkSTF Res.stepVK Res.stepSK AccV.addK Acc.addK
-  within LeanVM.Guest.Memory LeanVM.Guest.Res
+  within LeanVM.Guest.Memory LeanVM.Core.Memory LeanVM.Guest.Res
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
   replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq Check.setF.kc_eq
     stmtRVF_eq blockRVC_eq stmtRF_eq blockRC_eq dstIs.kc_eq vBeq.kc_eq

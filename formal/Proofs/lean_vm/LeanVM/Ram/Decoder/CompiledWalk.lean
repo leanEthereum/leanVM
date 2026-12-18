@@ -35,7 +35,7 @@ namespace LeanVM.Ram.Decoder
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Extraction.AS LeanVM.Extraction.Fast
-open LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Fast
+open LeanVM.Core LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Fast
 
 @[expose] public section
 

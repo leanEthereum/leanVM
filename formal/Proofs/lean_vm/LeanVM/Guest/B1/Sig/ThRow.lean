@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.KBlock
 public import LeanVM.Guest.Value.KeccakChain
 import LeanVM.Semantics.KeccakBytes
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
@@ -44,8 +44,8 @@ Keccak-256 of `pre ‖ x` (`kstep_eq_kHash`), the schemes' `Th` (`kstep_th`).
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core.Value.Keccak LeanVM.Core LeanVM.Guest.Ref
 
 @[expose] public section
 
@@ -290,7 +290,7 @@ theorem blockBytes_valBlock {c0 t a n1 n2 n3 n4 s0 s1 u0 u1 : E} (ha : (a.limb 1
       (wordBytes (n3.limb 0).lane ++ (wordBytes (n3.limb 1).lane ++
         (wordBytes (n4.limb 0).lane ++ (wordBytes (n4.limb 1).lane ++ [])))))))
   simp only [blockBytes, Bool.false_eq_true, ↓reduceIte, valBlock, cellsBytes_cons, cellBytes,
-    LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1, thBlock, thPre,
+    LeanVM.Core.Value.ofLimbs_limb0, LeanVM.Core.Value.ofLimbs_limb1, thBlock, thPre,
     slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc, cellsBytes_nil] at e ⊢
   rw [e]
 

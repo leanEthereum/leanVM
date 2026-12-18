@@ -21,7 +21,7 @@ public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -162,8 +162,8 @@ theorem powSqN_le : ∀ (k n a : ℕ), k ≤ 64 → n < 2 ^ k → a ^ 2 ^ k < 2 
 
 /-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
 theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
-  have h0 := Guest.Value.kToNat_lt (x.limb 0)
-  have h1 := Guest.Value.kToNat_lt (x.limb 1)
+  have h0 := Core.Value.kToNat_lt (x.limb 0)
+  have h1 := Core.Value.kToNat_lt (x.limb 1)
   have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
   have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
     (by omega) (by omega)
@@ -481,7 +481,7 @@ theorem xSibsOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sm
 /-- A `K` word's `k` low bytes: `300` each. -/
 theorem bytesOnto_kToNat_le (k : ℕ) (x : K) (hk : k < 2 ^ 64) (tl : List UInt8) :
     bytesOntoC.price k (kToNat x) tl ≤ 300 * k + 100 :=
-  bytesOnto_le k _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) hk
+  bytesOnto_le k _ tl (lt_of_lt_of_le (Core.Value.kToNat_lt x) (by norm_num)) hk
 
 /-- **The key's bytes** (`xKeyBytesR`): eight frame words, `40` bytes. -/
 theorem xKeyBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
@@ -534,7 +534,7 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
     fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
   have hbe : ∀ (x : K) (tl : List UInt8), Auto.LeanVM.Ram.Decoder.beOnto.c0.price 4 (kToNat x) tl ≤ 1300 :=
-    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) (by norm_num)
+    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Core.Value.kToNat_lt x) (by norm_num)) (by norm_num)
   have hch : ∀ tl, xChainsOnto.c0.price T d L fo (xDigestR T d L fo) 80 0 tl ≤
       80 * (4 * cW + 36500) + 100 := fun tl ↦
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)

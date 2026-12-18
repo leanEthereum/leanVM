@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 public import LeanVM.Guest.B1.KeccakGkr.LayerCG
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.Exact.FreeVk
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Core.StmtsAppend
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
@@ -35,8 +35,8 @@ its rounds in a run of its frame (value `340`, resp. `38`) and stores its addres
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
+open LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section

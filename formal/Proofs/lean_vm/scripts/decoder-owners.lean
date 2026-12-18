@@ -17,7 +17,7 @@ meta import LeanVM.Guest.B1.Sig.XmssRef
 meta import LeanVM.Guest.B1.Sig.XmssLinks
 meta import LeanVM.Guest.Fast.Xmss
 
-open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
+open Lean Meta LeanVM.Core LeanVM.Guest LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
 run_meta do
   -- `xmss_map% 10 368`'s inference: `main_loop2`'s statements 10 to 368, from the values `xPre`

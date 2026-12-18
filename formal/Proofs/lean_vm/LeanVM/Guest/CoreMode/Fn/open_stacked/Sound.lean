@@ -26,7 +26,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 
 public section
 
@@ -89,13 +89,13 @@ holds there, the lane count's statements with it. -/
 theorem nzVal_arm {m : ℕ} (hm : m < B1.Whir.ligNSizes) :
     NzVal (B1.openStackedName m) (.n B1.Whir.osGTotal) ∧
       NzVal (B1.openStackedName m) (.n (B1.Whir.osSpread (B1.Whir.osCfg m))) := by
-  have key : ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  have key : ∀ r : PRef, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node (B1.openStackedName m) σ bufs kids →
       σ (.n B1.Whir.osGTotal) ≠ 0 ∧ σ (.n (B1.Whir.osSpread (B1.Whir.osCfg m))) ≠ 0 := by
     intro r hr I hI σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn, hfn, -, hbody⟩ := B1.Whir.osData_all m hm
-    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
+    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
     rw [hbody, B1.Whir.osBody_eq, B1.Whir.holdsList_flat_ret _ (B1.Whir.osBodyA_flat _)] at hb
     obtain ⟨hA, -⟩ := hb
     simp only [B1.Whir.osBodyA, B1.Whir.allOk_append] at hA

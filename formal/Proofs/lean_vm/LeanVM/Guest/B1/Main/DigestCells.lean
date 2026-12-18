@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.Interface
-public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Core.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Core LeanVM.Parameters LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section

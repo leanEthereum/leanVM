@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.Value.KeccakDuplex
+public import LeanVM.Core.Value.KeccakDuplex
 public import LeanVM.Guest.B1.Common.Typed
-public import LeanVM.Guest.Vc
+public import LeanVM.Core.Vc
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
 
@@ -20,7 +20,7 @@ import Mathlib.Data.List.GetD
 The verifier's transcript (`Spec/Verifier/Transcript.lean`, `Sponge`, `absorb`, `squeeze`, `duplex`) is a
 duplex over Keccak-f[1600] in overwrite mode: a state of 25 lanes and up to four waiting scalars,
 each with a tag, written over the rate at the next permutation, the capacity kept (`duplexInput`).
-The guest (`guests/lean_ethereum.py`, G below, its Fiat-Shamir section) carries between
+The guest (`LeanVM/Guest/Program/`, G below, its Fiat-Shamir section) carries between
 permutations the thirteen cells its last permutation wrote in the even layout, in a frame run, or
 a pointer to them (`fs_ptr`, `fs0`), and the waiting scalars as rate cells (`fs_pack`) or as values
 its callers re-pack. A permutation is one `KECCAK` reading the rate cells and the state's cells
@@ -60,7 +60,7 @@ mirrors.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

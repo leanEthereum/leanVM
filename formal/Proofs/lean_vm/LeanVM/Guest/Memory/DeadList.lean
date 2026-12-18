@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Canon
-public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Core.Memory.Canon
+public import LeanVM.Core.Memory.Retemp
 public import LeanVM.Guest.Exact.Every
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.CoreRef
@@ -29,8 +29,8 @@ A dead value is no temporary (`dead_retemp`), so a re-choice of temporaries keep
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
-open LeanVM.Guest.Value.Keccak (SlotTail)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core.Value.Keccak (SlotTail)
 
 @[expose] public section
 

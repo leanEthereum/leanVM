@@ -9,14 +9,10 @@
 module
 
 public import LeanVM.Guest.EndDecode
-import LeanVM.Guest.Located.ReplayUnfolds
+public import LeanVM.Guest.Located.ReplayUnfolds
+public import LeanVM.Guest.Located.Places
 public import LeanVM.Facts.BytecodeShape
-public import LeanVM.Guest.Sound
-import LeanVM.Guest.B1.Bits.Tables
 import LeanVM.Guest.B1.VerifySub.Sound
-import LeanVM.Guest.B1.VerifySub.KnownAll
-import LeanVM.Guest.VsTabs
-import LeanVM.Guest.WalkKnownAll
 public import LeanVM.Guest.EndLoc
 import LeanVM.Guest.Binding
 import LeanVM.Guest.Start
@@ -37,8 +33,8 @@ which follows every definition it unfolds to.
 * `guest_knowledge : DecoderObligations → MemoryGuestKnowledge decode`: every valid execution of
   the guest on a public input decodes to a statement of that input's digest under the decoded IV,
   and a witness holding it (`NodeRelation`). The obligations are `sp_layer`'s calls and the claim
-  lists'. B2 locates every call of `main` at a frame the run entered
-  (`Check.EnteredAt`), so the located relation unfolds along the replayed frame map
+  lists'. The back end locates every call of `main` at a frame the run entered
+  (`World.Entered`), so the located relation unfolds along the replayed frame map
   (`Located.unfoldsV_replay`), and B1 applies to it.
 * `guest_children_typed`: on a valid execution, the deferring verifier's typed run accepts what
   each child's `verify_sub` frame read.
@@ -48,28 +44,10 @@ which follows every definition it unfolds to.
   learns that the decoded IV and statement are `iv` and `s₀`, or holds an explicit Keccak-256
   collision.
 
-They rest on B2 (`b2SoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
-the walks' obligations) and B1 (`B1.Main.main_sound_V_of_sub` with
-`VerifySub.verify_sub_sound_w`), with the walks' obligations proved (`endPending_proved`,
-below).
--/
-
-/-!
-## B2, proved, and the end theorems from B1's statements
-
-* `expTablesSound`: `exponent_tables`' returns are the exponent tables (B1-a's
-  `exponent_tables_holds`).
-* `vsDimsKnown_proved`: `verify_sub`'s `dims_g[g^0]` below `g^34`, an arm `verify_tables`
-  dispatches on (B1-d's `VerifySub.vsDimsKnown0_holds`).
-* `vsKnown_proved`: `verify_sub`'s `kappa_base` entries below `vsKbBound`, the arms
-  `check_opening_terminal` dispatches on (B1-d's `VerifySub.vsKnown_holds`), and the window table
-  it hands `open_stacked` (`vsTabsKnown_proved`, `VsTabs.lean`).
-* `EndPending`, `endPending_proved`: the walks' cut obligations (`WalkKnown`; `walkKnown_proved`,
-  `WalkKnownAll.lean`: the paths' window dispatches (`winsP_of_run`) through the
-  certificates' cells, and the GKR layers' parities); `verify_sub`'s statement is
-  `VerifySub.verify_sub_sound_w`.
-* `b2SoundL_of`, `b2SoundL`: checker K's B2 (`b2_step`, `b2_mainL`), `b2SoundL` from
-  `EndPending`.
+They rest on B2, the back end's correctness at the guest (`End.mainBodyL_of`, `End.globSpec`:
+`Compiler.contracts` given `Compiled.guest_compiles`), the places decoded from the table
+(`Located.placesAgree`), and B1 (`B1.Main.main_sound_V_of_sub` with
+`VerifySub.verify_sub_sound_w`).
 -/
 
 namespace LeanVM.Node
@@ -91,48 +69,7 @@ end LeanVM.Node
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-@[expose] public section
-
-/-- **`exponent_tables`' relation is the exponent tables** (B1-a's `exponent_tables_holds`). -/
-theorem expTablesSound : ExpTablesSound := fun rd q h ↦
-  have ht := (exponent_tables_holds rd [] [q]).mp h
-  ⟨ht.1, ht.2.1⟩
-
-/-- **`verify_sub`'s `kappa_base`** below `vsKbBound` (B1-d's `VerifySub.vsKnown_holds`;
-`coreOf (fn_idx% «verify_sub»)` is `fn% «verify_sub»`), and its window table at `tabs`. -/
-theorem vsKnown_proved : VsKnown :=
-  ⟨fun L h16 h32 σ hexp h ↦ VerifySub.vsKnown_holds L h16 h32 rfl σ hexp h, vsTabsKnown_proved⟩
-
-/-- **`verify_sub`'s `dims_g[g^0]`** below `g^34`, an arm `verify_tables` dispatches on (B1-d's
-`VerifySub.vsDimsKnown0_holds`). -/
-theorem vsDimsKnown_proved : VsDimsKnown := fun L h16 h32 σ h ↦
-  VerifySub.vsDimsKnown0_holds L h16 h32 rfl σ h
-
-/-- **The walks' cut obligations**, what B2 takes beyond `verify_sub`'s. -/
-structure EndPending : Prop where
-  /-- The walks' cut obligations. -/
-  walk : WalkKnown
-
-/-- **The walks' cut obligations hold** (`walkKnown_proved`). -/
-theorem endPending_proved : EndPending := ⟨walkKnown_proved⟩
-
-/-- **B2, proved**, given `verify_sub`'s `dims_g` and `kappa_base` bounds and the walks'
-obligations. -/
-theorem b2SoundL_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) : B2SoundL :=
-  ⟨b2_step fun _ h2 hj ↦ cutsKnown_of hvd hvs hwalk h2 hj, b2_mainL expTablesSound⟩
-
-/-- **B2, proved**, given `verify_sub`'s obligations. -/
-theorem b2SoundL (h : EndPending) : B2SoundL := b2SoundL_of vsDimsKnown_proved vsKnown_proved h.walk
-
-end
-end LeanVM.Guest.End
-
-namespace LeanVM.Guest.End
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
@@ -150,18 +87,30 @@ structure DecoderObligations : Prop where
   childClaimList : Digest.child_claim_list_digest_sound_Spec
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory
-directly, with the replayed frame map. -/
+directly, with `main`'s row of the table of places and the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    decode L = ⟨B1.Main.decIv (valG L 1 (certOf 1)), B1.Main.decStmt (valG L 1 (certOf 1)) L.read,
-      B1.Main.decWitV (valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
+    decode L = ⟨B1.Main.decIv (mainValWith L.read), B1.Main.decStmt (mainValWith L.read) L.read,
+      B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
         (VerifySub.vsBytesOf bytecode)⟩ := by
-  have hV : Located.frameVFast (Located.preTest L.read)
+  have hV : Located.frameVFast (Located.selfTest L.read)
       (Located.statesIn (Extraction.powIndex κ) (Extraction.powIndex guestProgram.logSize) guestProgram L
         Located.replayFuel ⟨addressOfIndex 0, 1⟩) L.read = Located.replayFrameV L := by
     rw [Located.replayFrameV, Located.readIn_powIndex hκ]
     exact (Located.frameVWith_eq_frameVFast _ L.read).symm
   simp only [decode, Located.readTable_powTable hκ, Located.statesTable_eq hκ, hV]
-  rfl
+
+/-- **B2 at `main`, read off the table**: on a valid execution, `main`'s body under its row of the
+table of places at `fp = 1`, its calls located, and the public input's cells. -/
+theorem mainBodyP_of {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) :
+    Stmt.HoldsList (Located.RLg t.memory) t.memory.read (mainValWith t.memory.read) Data.core0.body
+      False (fun rs ↦ rs = []) ∧
+    LoadHolds t.memory.read 1 0 (digestHalves (publicInputDigest input)).1 ∧
+    LoadHolds t.memory.read 1 1 (digestHalves (publicInputDigest input)).2 := by
+  obtain ⟨hb, h0, h1⟩ := mainBodyL_of hv
+  have hagree := Located.placesAgree 1 le_rfl (by decide) t.memory 1
+  rw [coreOf_one] at hagree
+  exact ⟨(B1.Sig.holdsList_congr _ (fun v hv => hagree v (List.mem_append_right _ hv)) _ _).mpr hb, h0, h1⟩
 
 /-- **Soundness of the guest, its witness named**: given the obligations, every
 valid execution of the guest on a public input decodes, from its memory, to a statement
@@ -174,12 +123,12 @@ theorem guest_knowledge (hD : DecoderObligations) : MemoryGuestKnowledge decode 
     omega
   show ExplainsPublicInput input (decode t.memory)
   rw [decode_eq hκ]
-  obtain ⟨hb, h0, h1⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
+  obtain ⟨hb, h0, h1⟩ := mainBodyP_of hv
   have hm : MemOk t.memory.read :=
     ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
   exact B1.Main.main_sound_V_of_sub hD.claimList hD.childClaimList
     (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
-    t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
+    t.memory.read hm _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
 /-- **Every child's read is accepted**: on a valid execution of the guest, the deferring verifier's
@@ -187,19 +136,19 @@ typed run accepts what each child's `verify_sub` frame read (`VerifySub.vsPiOf` 
 frame map), no scalar left. -/
 theorem guest_children_typed (hD : DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < B1.Main.nKids (valG t.memory 1 (certOf 1))) :
+    (hc : c < B1.Main.nKids (mainValWith t.memory.read)) :
     ∃ (claim : Verifier.BytecodeClaim) (pi iv : Digest256) (st' : B1.TypedState),
       B1.runTyped (m := Id) keccak256 keccakF1600
         (Verifier.deferringVerifierProgram claim bytecode pi)
         ⟨⟨keccakF1600 (Compile.seedInput iv pi), [], none⟩,
           (VerifySub.vsPiOf t.memory.read (B1.Main.kidFrame t.memory.read
-            (valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+            (mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
             (Located.replayFrameV t.memory)).scalars,
           (VerifySub.vsPiOf t.memory.read (B1.Main.kidFrame t.memory.read
-            (valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+            (mainValWith t.memory.read) (Located.replayFrameV t.memory) c)
             (Located.replayFrameV t.memory)).openings, []⟩ = some (true, st') ∧
       st'.stream = [] := by
-  obtain ⟨hb, -, -⟩ := mainBodyL_of (b2SoundL endPending_proved) hv
+  obtain ⟨hb, -, -⟩ := mainBodyP_of hv
   have hm : MemOk t.memory.read :=
     ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
   exact B1.Main.kids_of_sub_V hD.claimList hD.childClaimList
@@ -210,7 +159,7 @@ theorem guest_children_typed (hD : DecoderObligations) {input : PublicInput}
           (VerifySub.vsPiOf rd σ V).openings, []⟩ = some (true, st') ∧ st'.stream = [])
     (fun L hκ rd hrd C V hU hLe σ rets hb hpre ↦
       B1.VerifySub.verify_sub_typed bytecode bytecode_length L hκ rd hrd C V hU hLe σ rets hb hpre)
-    t.memory.read hm _ _ (Located.unfoldsV_replay (b2SoundL endPending_proved) hv)
+    t.memory.read hm _ _ (Located.unfoldsV_replay Located.placesAgree hv)
     (hD.layer input t hv) (Located.rlg_le_rel t.memory) _ hb hc
 
 /-- **What a consumer learns**: a valid execution of the guest on the digest of its statement

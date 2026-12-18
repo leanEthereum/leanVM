@@ -7,7 +7,7 @@
 module
 
 public import Security.GuestSoundness
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
@@ -20,7 +20,7 @@ two cells of the public input's digest at `g^0`, `g^1`, as `main` loads them thr
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section

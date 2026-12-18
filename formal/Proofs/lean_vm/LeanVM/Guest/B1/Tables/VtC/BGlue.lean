@@ -13,7 +13,7 @@ public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Vc
-import LeanVM.Guest.Value.Tower
+import LeanVM.Core.Value.Tower
 import LeanVM.Guest.Data.ValNames.verify_tables
 import Mathlib.Tactic.IntervalCases
 
@@ -31,7 +31,7 @@ algebraic lemmas, stated on `VtP`, hold of it.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -118,7 +118,7 @@ stream read `fsNextT` of a word the memory holds holds, its word the memory's an
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 @[expose] public section

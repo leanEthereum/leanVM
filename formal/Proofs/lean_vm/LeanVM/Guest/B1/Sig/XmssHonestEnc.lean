@@ -25,8 +25,8 @@ and `19` hold the digest.
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-  LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Value
+  LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

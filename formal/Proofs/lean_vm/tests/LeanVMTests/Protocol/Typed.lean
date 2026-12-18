@@ -1282,7 +1282,7 @@ most `2^-256`.
 namespace LeanVMTests.Guest.ProverComplete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Node LeanVM.Guest LeanVM.Guest.Completeness
+open LeanVM.Node LeanVM.Core LeanVM.Guest LeanVM.Guest.Completeness
 open Common (runWithRandomPermutation queryPermutation)
 open OracleComp
 open scoped ENNReal

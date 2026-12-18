@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Source
 /-!
 # `da_verify_cell`, from its source
 
-`cellRef` is `da_verify_cell(lvals)` of `guests/lean_ethereum.py` read line by line
+`cellRef` is `da_verify_cell(lvals)` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`): the hinted symbols are the names `sym e`; the loop's reads of the
 weights are commands and its arithmetic the returned term `dotTm`; `keccak_cells(sym, st)` into the
 two cells of `st` is `sponge`, the states its blocks write the names `state j`. `cellRef_sat` is
@@ -28,8 +28,8 @@ to it.
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.B1.Digest
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Protocol.KeccakHash LeanVM.Core.Value.Keccak LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

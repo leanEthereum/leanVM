@@ -1,16 +1,16 @@
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Code
-import LeanVM.Guest.Renumber
+import LeanVM.Guest.Program
+import LeanVM.Dsl.Program
+import LeanVM.Core.Code
+import LeanVM.Core.Renumber
 import LeanVM.Cli.Functions
 
 /-!
 # The core IR's data, checked
 
 `coreProgram`'s definitions (`Guest/Data/Core.lean`, `Guest/Pack`, noncomputable) read back from
-their elaborated terms, and compared with `(Expand.expandProgram Data.guest).map (·.map
-Fn.renumber)`, both evaluated without the kernel: the data cannot drift from the source. And the
-expansion against the compiled functions (`LeanVM.Cli.guestFunctions`), `KECCAK` by `KECCAK`. Both are
+their elaborated terms, and compared with the renumbered elaboration of the DSL guest
+(`Dsl.Program.assemble LeanVM.Guest.Program.program`, as `lake exe guest-core` writes it), both
+evaluated without the kernel: the data cannot drift from the source. And the elaboration against the compiled functions (`LeanVM.Cli.guestFunctions`), `KECCAK` by `KECCAK`. Both are
 `check`, compiled (`lake exe test-runs`, on the environment of `LeanVM.Guest.CoreData`'s `.olean`,
 loaded when it runs). This module does not import the data, so the executable does not compile
 it; `Guest/CoreData.lean` checks access to it.
@@ -18,7 +18,7 @@ it; `Guest/CoreData.lean` checks access to it.
 
 namespace LeanVMTests.Guest.CoreData
 
-open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
+open Lean LeanVM.Parameters LeanVM.Core LeanVM.Guest
 
 /-- Reading a term back, its constants unfolded to their definitions. -/
 abbrev R := ReaderT Environment (Except String)
@@ -51,7 +51,7 @@ partial def list {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
   | (``List.nil, #[_]) => return []
   | (``List.cons, #[_, h, t]) => return (← f h) :: (← list f t)
   | (``HAppend.hAppend, #[_, _, _, _, a, b]) => return (← list f a) ++ (← list f b)
-  | (``Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
+  | (``LeanVM.Core.flatR, #[_, cs]) => return (← list (list f) cs).flatten
   | _ => bad "a list" e
 
 def app (e : Expr) : R (Name × Array Expr) := do
@@ -176,33 +176,33 @@ def fn (e : Expr) : R Fn := do
 
 /-! ## The whole guest against its bytecode
 
-The guest expands to one core function per compiled function, in the compiler's order (after
-`__jump_tables`), with the compiled function's name (`Expand.expandProgramN`) and index (`FnId`);
+The guest elaborates to one core function per compiled function, in the compiler's order (after
+`__jump_tables`), at the compiled function's position (`Dsl.Program.assemble`) and index (`FnId`);
 its `KECCAK` atoms are the compiled function's `KECCAK` instructions, one for one and in order: the
 same flags, seventeen read values, the output run's `keccakOutCount` values at the consecutive
 cells from `o_out`, and every value an atom names at one frame offset of the instructions
 (`keccakIns`, `o_out + k`) throughout the function,
 each constant among them `SET` at its offset to its word (checked below with the data, the
-expansion run once). -/
+elaboration run once). -/
 
 mutual
 /-- The atoms of a statement, every branch and arm. -/
-def atomsOf : Core.Stmt → List Core.Atom
+def atomsOf : LeanVM.Core.Stmt → List LeanVM.Core.Atom
   | .atom a => [a]
   | .ite _ z n => atomsList z ++ atomsList n
   | .match_ _ arms => atomsArms arms
   | _ => []
-def atomsList : List Core.Stmt → List Core.Atom
+def atomsList : List LeanVM.Core.Stmt → List LeanVM.Core.Atom
   | [] => []
   | s :: ss => atomsOf s ++ atomsList ss
-def atomsArms : List (List Core.Stmt) → List Core.Atom
+def atomsArms : List (List LeanVM.Core.Stmt) → List LeanVM.Core.Atom
   | [] => []
   | a :: as => atomsList a ++ atomsArms as
 end
 
 /-- The `KECCAK` atoms of a core function, as the values they name in operand order (none if the
 atom is malformed) with the flags. -/
-def keccakAtoms (f : Core.Fn) : List (List Core.V × LeanVM.Semantics.KeccakFlags) :=
+def keccakAtoms (f : LeanVM.Core.Fn) : List (List LeanVM.Core.V × LeanVM.Semantics.KeccakFlags) :=
   (atomsList f.body).filterMap fun
     | .keccak ins outs fl =>
         some (if ins.length == 17 && outs.length == keccakOutCount fl then ins ++ outs else [], fl)
@@ -217,11 +217,11 @@ def keccakInstrs (c : CompiledFunction) : List ((Nat → List Nat) × LeanVM.Sem
     | _ => none
 
 /-- Whether a core function's `KECCAK` atoms are a compiled function's instructions. -/
-def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
+def keccakAgree (f : LeanVM.Core.Fn) (c : CompiledFunction) : Bool := Id.run do
   let as := keccakAtoms f
   let is := keccakInstrs c
   if as.length != is.length then return false
-  let mut off : Std.HashMap Core.V Nat := {}
+  let mut off : Std.HashMap LeanVM.Core.V Nat := {}
   for ((vs, ka), (cs, ki)) in as.zip is do
     if ka != ki || vs.isEmpty then return false
     let cs := cs (vs.length - 17)
@@ -239,21 +239,22 @@ def keccakAgree (f : Core.Fn) (c : CompiledFunction) : Bool := Id.run do
       | none => true
     | _ => true
 
-/-! ## The data against the expansion -/
+/-! ## The data against the elaboration -/
 
 set_option compiler.extract_closed false in
-/-- The data against the expansion, in an environment holding `coreProgram`. -/
+/-- The data against the elaboration, in an environment holding `coreProgram`. -/
 def check (env : Environment) : Except String Unit := do
   let some (.defnInfo d) := env.find? `LeanVM.Guest.coreProgram | throw "no coreProgram"
   let some (.defnInfo c) := env.find? `LeanVM.Guest.Data.coreCount | throw "no coreCount"
   let P ← (list fn d.value).run env
   let n ← (nat c.value).run env
-  let N ← Expand.expandProgramN Data.guest
-  let Q ← Expand.resolve N
+  let E ← LeanVM.Dsl.Program.assemble LeanVM.Guest.Program.program
+  let Q : Program := E.map (·.1.core)
   unless P.length == n && P == Q.map Fn.renumber do
-    throw "coreProgram is not the renumbered expansion"
-  unless N.head?.map (·.name) == some "main" && N.map (·.name) == LeanVM.Cli.guestFunctions.tail.map (·.name) do
-    throw "the expansion's functions are not the compiled functions"
+    throw "coreProgram is not the renumbered DSL elaboration"
+  -- the function table carries no names: the functions match by position, `main` first
+  unless E.head?.map (·.1.name) == some "main" && Q.length == LeanVM.Cli.guestFunctions.tail.length do
+    throw "the elaboration's functions are not the compiled functions"
   if let some (_, c) := (Q.zip LeanVM.Cli.guestFunctions.tail).find? fun (f, c) => !keccakAgree f c then
     throw s!"the KECCAKs of {c.name} are not the compiled function's"
 

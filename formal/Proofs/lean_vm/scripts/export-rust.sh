@@ -22,15 +22,16 @@
 #
 # The proof is the honest proof of the Rust `prove`. The guests (`fixed`) are the program of
 # crates/prover/lean_vm_core/tests/verifiers/fixture.rs at 4, 300 and 1000 loop steps,
-# crates/zkdsl_compiler/tests/programs/fibonacci.py, and eight more programs of that suite, three
-# at each of the four rates, read from the source tree. Every proof is verified by the Rust
+# the compiler's test program `fibonacci`, and eight more test programs, three at each of the four
+# rates, each as the Lean back end compiled it (`crates/zkdsl/tests/compiled/<name>.txt` and the inputs
+# beside it, `<name>.inputs`, `lake exe guest-backend export programs`). Every proof is verified by the Rust
 # `cpu::verify` before it is written. In `fixtures` mode `scripts/rust-verifier-cli` must also
 # accept it from the written files before the script returns; the fixtures are consumed by
 # scripts/fuzz-verifier.py, which runs the Lean and the Rust verifier on them and on mutations of
 # them. In `traces` mode a program the Rust interpreter or prover refuses is skipped.
 #
-# With `--corpus`, the cases are instead every program of crates/zkdsl_compiler/tests/programs
-# that declares its public input (with its `# witness` annotations), and the chain at 16, 1000 and
+# With `--corpus`, the cases are instead every test program (with its public input and witness
+# streams), and the chain at 16, 1000 and
 # 5000 loop steps, each at the four rates: the differential fuzzing corpus (not committed).
 #
 # The prover and the verifiers are this repository's. Requires `cargo`.

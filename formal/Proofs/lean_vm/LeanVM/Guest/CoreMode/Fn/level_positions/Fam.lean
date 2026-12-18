@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode.Own.level_positions
 
-open LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Core LeanVM.Guest
 
 @[expose] public section
 

@@ -26,7 +26,7 @@ hints split into their parts, and the coverage plan's own structure (`coveragePl
 
 namespace LeanVM.Guest.ProverGuest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 public section

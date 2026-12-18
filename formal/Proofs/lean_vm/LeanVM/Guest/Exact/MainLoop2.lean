@@ -20,7 +20,7 @@ evaluation. Its body has no computed hint and calls only `main_loop2`, by one ke
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Guest.Core
+open LeanVM.Core.Memory LeanVM.Core
 
 @[expose] public section
 

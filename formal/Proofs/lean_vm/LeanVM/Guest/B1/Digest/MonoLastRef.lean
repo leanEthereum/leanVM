@@ -14,7 +14,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `child_claim_list_mono_last(rec, region, mark, limit_g, k)`, from its source
 
-`cmlRef k` is `child_claim_list_mono_last` of `guests/lean_ethereum.py` read line by line
+`cmlRef k` is `child_claim_list_mono_last` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`. The walk starts at the coverage slot `cov0` and the
 table entry `ent0` the record `rec` holds after its state (`rec[g^KECCAK_STATE]`, the next). For
 `k = 0` the padding block continuing the state of the record (`recLoads`), and the walk ends at
@@ -26,8 +26,8 @@ against `limit_g`. `cmlRef_sem` is its meaning `MonoLastM`.
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Ref
+open LeanVM.Core.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

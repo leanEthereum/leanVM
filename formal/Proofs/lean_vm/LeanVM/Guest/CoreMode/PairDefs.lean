@@ -25,7 +25,7 @@ The pass (`headStepH`, `jumpStepH`, `stepIH`, `pairGo`) is checked in windows fr
 
 namespace LeanVM.Guest.CoreMode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Bridge
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Bridge
 open LeanVM.Guest.Exec (Trie natSeq)
 open LeanVM.Guest.Check (getF)
 

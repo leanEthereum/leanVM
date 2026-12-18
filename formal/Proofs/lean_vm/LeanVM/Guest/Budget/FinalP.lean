@@ -19,8 +19,8 @@ public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.Completeness
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Core LeanVM.Guest.Completeness
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode)
 open LeanVM.Guest.B1 (LowDef)

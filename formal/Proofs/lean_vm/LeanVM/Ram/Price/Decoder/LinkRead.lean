@@ -17,7 +17,8 @@ table's logarithm (`dlRC`). Their bounds, and the entry map's values at most `2^
 hypotheses (`ReadOK`, at the core's numbers `Reads`). On them, every read is bounded:
 
 * a frame's word at a cell below `2^14` (`fwR_le`): `g^c` off the tables, the word, at most
-  `cW + 1000`; a list of them (`fwList_le`), `main`'s (`mw_le`, `mwList_le`);
+  `cW + 1000`; at a shifted place code (`fwR_le_code`) `cW + 5400`; lists of them (`fwList_le`,
+  `fwList_le_code`), `main`'s (`mw_le`, `mwList_le`);
 * `n` words from an address (`wordsFromR_le`): `cW + 600` a word;
 * the logarithms (`gLogR_le`, `gLogList_le`, `cursorLenR_le`);
 * the IV (`decIvR_le`), a frame's lookup on a key of `w` words (`frR_le`, `fr_le`).
@@ -48,19 +49,50 @@ abbrev Reads (d : Dict) (κ : ℕ) (dl₀ : K → Option ℕ) (pdl₀ : K → �
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
-/-- **A frame's word at a cell below `2^14`**: the frame's case, `g^c` off the tables, the
-product, the word. -/
+/-- **A frame's word at a place code** (`CodeOk`): the frame's case, the code's tests, `g^c` of
+its cell off the tables, the product, the word, and for a shifted code `g^e` of its shift and a
+product. -/
+theorem fwR_le_code (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {c : ℕ} (hc : CodeOk c) :
+    fwRC.price d L fo c ≤ cW + 5400 := by
+  obtain ⟨hc1, hc2⟩ := hc
+  have hc64 : c < 2 ^ 34 := by omega
+  rw [fwRC.price_eq]
+  cases fo with
+  | none => simp only; link_norm; link_omega
+  | some fp =>
+    simp only
+    bound_ops
+    split_ifs with h0 h20
+    · link_norm
+      link_omega
+    · have h1 := cellPow_le_small (c := c) (by omega)
+      have h2 := h.word (fp * addressOfIndex c)
+      link_norm
+      link_omega
+    · have h1 := cellPow_le_small (c := c % 2 ^ 20) hc1
+      have h1' := cellPow_le_small (c := c / 2 ^ 20 - 1) (by omega)
+      have h2 := h.word (fp * addressOfIndex (c % 2 ^ 20))
+      link_norm
+      link_omega
+
+/-- **A frame's word at a cell below `2^14`**: the frame's case, the code's tests, `g^c` off the
+tables, the product, the word. -/
 theorem fwR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {c : ℕ} (hc : c < 2 ^ 14) :
     fwRC.price d L fo c ≤ cW + 1000 := by
   rw [fwRC.price_eq]
   cases fo with
   | none => simp only; link_norm; link_omega
   | some fp =>
-    have h1 := cellPow_le_small (c := c) (by omega)
-    have h2 := h.word (fp * addressOfIndex c)
     simp only
-    link_norm
-    link_omega
+    bound_ops
+    split_ifs with h0 h20
+    · link_norm
+      link_omega
+    · have h1 := cellPow_le_small (c := c) hc
+      have h2 := h.word (fp * addressOfIndex c)
+      link_norm
+      link_omega
+    · omega
 
 theorem length_wordsFromR {κ : ℕ} (d : Dict) (L : MemoryImage κ) :
     ∀ (a : K) (n : ℕ), (wordsFromR d L a n).length = n
@@ -103,6 +135,24 @@ theorem fwList_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) :
   | c :: cs, hc => by
     have ih := fwList_le h fo cs fun x hx ↦ hc x (List.mem_cons_of_mem _ hx)
     have h1 := fwR_le h fo (hc c List.mem_cons_self)
+    rw [Auto.LeanVM.Guest.DecodeR.fwList.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    rw [Nat.succ_mul]
+    link_norm
+    link_omega
+
+/-- **A frame's words at place codes** (`CodeOk`): `cW + 5800` a word. -/
+theorem fwList_le_code (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) :
+    ∀ cs : List ℕ, (∀ c ∈ cs, CodeOk c) →
+      Auto.LeanVM.Guest.DecodeR.fwList.c0.price d L fo cs ≤ cs.length * (cW + 5800) + 60
+  | [], _ => by
+    rw [Auto.LeanVM.Guest.DecodeR.fwList.c0.price_eq]
+    simp only
+    link_norm
+    link_omega
+  | c :: cs, hc => by
+    have ih := fwList_le_code h fo cs fun x hx ↦ hc x (List.mem_cons_of_mem _ hx)
+    have h1 := fwR_le_code h fo (hc c List.mem_cons_self)
     rw [Auto.LeanVM.Guest.DecodeR.fwList.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]

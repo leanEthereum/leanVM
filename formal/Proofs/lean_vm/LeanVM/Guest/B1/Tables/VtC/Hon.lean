@@ -30,7 +30,7 @@ statement of which is straight (`iteOk`, checked of `vtPre` by the kernel: `vt_i
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -42,7 +42,7 @@ end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
@@ -78,7 +78,7 @@ words the memory holds stays inside it (one kernel check), a read reads the buff
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section

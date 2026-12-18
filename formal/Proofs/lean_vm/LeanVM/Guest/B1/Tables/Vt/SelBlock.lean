@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Selectors.BlockSelectorTab
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
@@ -23,7 +23,7 @@ point, its copy is it, and the running `selector_sum` grows by it.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

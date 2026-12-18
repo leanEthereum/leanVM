@@ -18,7 +18,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # LeanDA: meanings
 
-For each function of the guest (`guests/lean_ethereum.py`, G
+For each function of the guest (`LeanVM/Guest/Program/`, G
 below) its meaning on its argument and return words, and `…_sound_Spec`: its core
 IR relation (`coreProgram.Rel`) gives the meaning. A `…_Spec` is a definition (a `Prop`); its
 proof is the theorem `…_holds` of the family's modules. The functions building the dual codeword
@@ -38,7 +38,7 @@ builds it (`LeanDa.treeLevelWithHash`).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Digest
 

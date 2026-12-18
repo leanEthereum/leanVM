@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Core
+public import LeanVM.Core
 import LeanVM.Parameters.Field
 
 /-!
@@ -19,7 +19,7 @@ by their limbs (`eDecEq`, scoped to `Dec`) and `Atom`'s equality is derived agai
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
+open LeanVM.Core LeanVM.Guest LeanVM.Parameters
 
 @[expose] public section
 

@@ -23,7 +23,7 @@ public import LeanVM.Guest.B1.Terminal.EqMath
 public import LeanVM.Guest.B1.Terminal.Blocks
 import LeanVM.Guest.B1.Terminal.Weights
 import LeanVM.Guest.B1.Placement.Kappas
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Core.Value.FieldBits
 import LeanVM.Facts.Layout
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
@@ -35,7 +35,7 @@ import Mathlib.Tactic.Ring
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Core LeanVM.Guest.B1
 
 @[expose] public section
 
@@ -79,7 +79,7 @@ end LeanVM.Guest.B1.VerifySub
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -257,7 +257,7 @@ discharged in `Terminal/Holds`), as are the selectors (`column_selector_Spec`,
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section

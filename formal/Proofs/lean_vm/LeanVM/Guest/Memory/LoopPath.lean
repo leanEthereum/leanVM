@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Memory.StaticSound
+public import LeanVM.Core.Memory.StaticSound
 public import LeanVM.Guest.Memory.StaticRun
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
@@ -21,7 +21,7 @@ is the counter times `g`, and `c` the next counter plus the end (`endVal`).
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Core LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 

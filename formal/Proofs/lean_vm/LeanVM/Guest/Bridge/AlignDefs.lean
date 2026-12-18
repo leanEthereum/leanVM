@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
-public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Core.StmtsAppend
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.TrieFacts
 import Mathlib.Util.CompileInductive
@@ -32,7 +32,7 @@ pack's function also has its context with its tables written out by the generato
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 open LeanVM.Guest.Exec (PowTree Trie natSeq)
 open LeanVM.Guest.Check (getF setF trieGo trieGo_cons)
 
