@@ -445,10 +445,6 @@ theorem query_inv (t : LSpec.Domain) {N : Nat} {s : RomSim} {c : RomCache} (hs :
 
 /-! ## The sum over the calls -/
 
-theorem invErr_nonneg (N M : Nat) : 0 ≤ invErr N M := by
-  unfold invErr
-  positivity
-
 /-- The error of a call and of the calls after it is at most the error of them all, the
 denominators being any. -/
 theorem invErr_step_real (P Q a N M : ℝ) (hQ : 0 < Q) (ha : 0 ≤ a) (hM : 0 ≤ M) :
@@ -461,21 +457,27 @@ theorem invErr_step_real (P Q a N M : ℝ) (hQ : 0 < Q) (ha : 0 ≤ a) (hM : 0 �
   have h : 0 ≤ a * (2 * a + 2 * M + 1) / Q := by positivity
   linarith
 
+/-- **The error of the calls of cost `a`** from states of size `N`, as a real number. -/
+theorem callErr_eq_ofReal (a N : Nat) :
+    (a : ℝ≥0∞) * (1 / 2 ^ 192 + ((2 * N + 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512)) =
+      ENNReal.ofReal ((a : ℝ) * (1 / 2 ^ 192 + (2 * (N : ℝ) + 2) * (1 / 2 ^ 512))) := by
+  rw [ENNReal.ofReal_mul (Nat.cast_nonneg a), ENNReal.ofReal_natCast,
+    ENNReal.ofReal_add (by positivity) (by positivity),
+    ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_div_of_pos (by positivity),
+    ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_one,
+    ENNReal.ofReal_pow (by positivity), ENNReal.ofReal_pow (by positivity),
+    ENNReal.ofReal_ofNat,
+    show (2 * (N : ℝ) + 2) = ((2 * N + 2 : ℕ) : ℝ) by push_cast; rfl, ENNReal.ofReal_natCast]
+
 /-- **The error of a call and of the calls after it is at most the error of them all.** -/
 theorem stepErr_le {N M a : Nat} (h : a ≤ M) :
     (a : ℝ≥0∞) * (1 / 2 ^ 192 + ((2 * N + 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512)) +
         ENNReal.ofReal (invErr (N + a) (M - a)) ≤ ENNReal.ofReal (invErr N M) := by
   obtain ⟨M, rfl⟩ := Nat.exists_eq_add_of_le h
-  have e1 : (a : ℝ≥0∞) * (1 / 2 ^ 192 + ((2 * N + 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512)) =
-      ENNReal.ofReal ((a : ℝ) * (1 / 2 ^ 192 + (2 * (N : ℝ) + 2) * (1 / 2 ^ 512))) := by
-    rw [ENNReal.ofReal_mul (Nat.cast_nonneg a), ENNReal.ofReal_natCast,
-      ENNReal.ofReal_add (by positivity) (by positivity),
-      ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_div_of_pos (by positivity),
-      ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_one,
-      ENNReal.ofReal_pow (by positivity), ENNReal.ofReal_pow (by positivity),
-      ENNReal.ofReal_ofNat,
-      show (2 * (N : ℝ) + 2) = ((2 * N + 2 : ℕ) : ℝ) by push_cast; rfl, ENNReal.ofReal_natCast]
-  rw [Nat.add_sub_cancel_left, e1, ← ENNReal.ofReal_add (by positivity) (invErr_nonneg _ _)]
+  have h0 : 0 ≤ invErr (N + a) M := by
+    unfold invErr
+    positivity
+  rw [Nat.add_sub_cancel_left, callErr_eq_ofReal, ← ENNReal.ofReal_add (by positivity) h0]
   refine ENNReal.ofReal_le_ofReal ?_
   unfold invErr
   rw [Nat.cast_add N a, Nat.cast_add a M]
