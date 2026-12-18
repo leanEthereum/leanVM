@@ -300,12 +300,13 @@ noncomputable def srcNodupError (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 
 /-- **The error of the refusals of the Merkle-lazy world**, the sum of the causes' errors:
 `32 / 2^128 + (Q + 2^40) / 2^200` the first commitment refused (a coordinate of the out-of-domain
 point in `K`, and the freshness of its inputs), `6 / 2^128` a fold challenge of level `0` in `K`,
-`(Q + 2^40) / 2^191 + 20 / 2^128` the freshness of the opening's challenges, `1 / 2^200` a grind
+`(Q + 2^36) / 2^191 + (Q + 2^36) / 2^309` the freshness of the opening's challenges, `1 / 2^200` a grind
 that finds no nonce, `m2Error` two equal leaves, and `srcNodupError Q` two edges of the simulator
 with one source. -/
 noncomputable def refusalErrorZk (Q : Nat) : ℚ :=
   (32 / 2 ^ 128 + ((Q : ℚ) + 2 ^ 40) / 2 ^ 200) + 6 / 2 ^ 128 +
-    (((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + 20 / 2 ^ 128) + 1 / 2 ^ 200 + m2Error + srcNodupError Q
+    (((Q : ℚ) + 2 ^ 36) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309) + 1 / 2 ^ 200 + m2Error +
+      srcNodupError Q
 
 theorem refusalErrorZk_nonneg (Q : Nat) : 0 ≤ refusalErrorZk Q := by
   unfold refusalErrorZk srcNodupError m2Error
