@@ -195,18 +195,18 @@ fn the_bytes_are_pinned() {
         .collect();
     assert_eq!(
         hex(&samples),
-        "49560de0b5501eb7ef2e655a7b8c931e6d0dc59c75c4424755f2cf6a8eff4da8"
+        "c6d05dd818143b9fe975eb63580a540ef10df415b57072de1c3cfa21ed5573fd"
     );
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "593c1d750f8e13decc4a86182ea351b720034a3dd8871788e59f318fbbcf5b1b",
-            "d01e27ded45051b2ce3d7ae4dab0c95fbdbae9204100188c071c10ee07fe87ea",
+            "2c9af3d29fd4074c0aac088963f79c19204cdfe7e97400038b3434ff26a58ce9",
+            "92487f2a66ae0732fcc969bfe90fcd36a1b8f3ec94f5a698b01fce7f71a0c368",
         ),
         (
             (19, 3),
-            "769891fb34dba2ccf775459f2098e727492e00207b89ece244217514b55825d7",
-            "ffdc2d453381f1fedf8a8a9e18920f7166e4bd0571e5bf1c425e643ce388b865",
+            "d83511aae1bcc4b1ccd318d8e53c73704d43f00bdc27d97ba85c0b2f8b83d23f",
+            "644e2002d66baf344e115a624b033512765232c5d2e2bb26eed214fead20a07e",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);

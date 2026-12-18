@@ -825,13 +825,13 @@ section Verify
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
 /-- **The out-of-domain points** of a root, over `π`. Coordinate `b` of point `index ∈ {0, 1}` is
-the element of the last 24 bytes of the SHAKE256-320 hash of `leanPCS-ood`, the version, `n`, the
+the element of the last 24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the
 root, `index` and `b`. -/
 def oodPointsWith (shape : Shape) (root : Digest320) : M (List E × List E) := do
   let coordinate := fun index b : Nat ↦ do
-    let digest ← shake256_320With π ("leanPCS-ood".toUTF8.toList ++
+    let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
       [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [index.toUInt8, b.toUInt8])
-    pure (elementOfBytes ((digestBytes digest).drop (40 - 24)))
+    pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
   let point := fun index ↦ (List.range shape.n).mapM (coordinate index)
   pure (← point 0, ← point 1)
 

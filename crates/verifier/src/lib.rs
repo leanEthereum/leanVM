@@ -42,7 +42,7 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 // What leanPCS reads of the protocol.
 pub use field::powers;
-pub use hash::{RATE, STATE_LANES, keccak_f};
+pub use hash::{RATE, STATE_LANES, keccak_f, keccak_hash};
 pub use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, poly_eval};
 pub use transcript::{Transcript, sumcheck};
 pub use whir::{ext_row, novel_eval, sample_queries};
