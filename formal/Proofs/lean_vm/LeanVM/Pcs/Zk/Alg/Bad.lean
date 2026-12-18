@@ -21,34 +21,6 @@ namespace LeanPcs.Zk
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanPcs.ZkAlg
 open LeanVM.Prover (stackWordFast)
 
-/-- `x` is a conjugate of `y` over `K`: `y`, its Frobenius or the Frobenius of that. -/
-def IsConjugate (x y : E) : Prop := ∃ t : Fin 3, x = frob^[t] y
-
-/-- The points of `K` at which the rows at the positions `Q` read the lanes. -/
-def rowPoints (Q : List ℕ) : Set K := {y | ∃ q ∈ Q, y = K.ofBits q}
-
-/-- The number of low cell coordinates of the out-of-domain point that the last stage of the
-construction reads apart from the others. Lanes of `2^lowBits` cells can vanish on every opened
-point. -/
-def lowBits : ℕ := 9
-
-open Classical in
-/-- A lane of `2^lowBits` cells that vanishes on the points `Y` and is not zero, if there is one,
-and the zero lane otherwise. There is one when `Y` has fewer than `2^lowBits` points. -/
-noncomputable def vanishingLane (Y : Set K) : (Fin lowBits → Bool) → K :=
-  if h : ∃ U ∈ GQ (hatW lowBits) Y, U ≠ 0 then h.choose else 0
-
-/-- **The bad challenges** for data of `2^(e+5)` words at the point `p`, the fold challenges `αs`
-of level `0`, the out-of-domain point `z` and the query positions `Q`:
-
-* one of the last five fold challenges is a conjugate of the matching lane coordinate of `p`; or
-* a lane coordinate of `z` is a conjugate of the matching fold challenge; or
-* the extension of `vanishingLane` is zero at the first `lowBits` coordinates of `z`. -/
-def Bad {e : ℕ} (p : Vector E (e + 5)) (αs z : List E) (Q : List ℕ) : Prop :=
-  (∃ b : Fin 5, IsConjugate (αs.getD (b + 1) 0) (p.toList.getD (e + b) 0)) ∨
-    (∃ b : Fin 6, IsConjugate (z.getD (e + 1 + b) 0) (αs.getD b 0)) ∨
-    mleK (vanishingLane (rowPoints Q)) (fun b : Fin lowBits ↦ z.getD b 0) = 0
-
 set_option warningAsError false in -- TODO(ZKALG): until the proof below is written
 /-- **A mask difference cancels a data difference.** For data of `2^(e+5)` words in the layout, a
 point `p` that hides the data, fold challenges `αs` of level `0` and an out-of-domain point `z`
