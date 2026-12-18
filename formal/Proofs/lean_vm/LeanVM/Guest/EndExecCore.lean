@@ -619,7 +619,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
           (by simpa [Program.id_of_find? hfind] using hreq) σ'
           hag hvg
-          (by rw [hfpL]; exact hB')
+          hB'.toP
       | none =>
         obtain ⟨h1, h2, h3, h4⟩ := hCfO.semNone hsf
         exact CoreMode.semF_none h1 h2 h3 h4

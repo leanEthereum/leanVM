@@ -125,7 +125,7 @@ theorem oqLoop_semAt {r : PRef} (hr : r.Ok) {I : Inst}
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
+    (hB : HonP r.img Cf σ') : SemF Cf r.img.read σ' := by
   obtain ⟨n, hn, hn1, hnl, hR⟩ := loop_at hr hI hM hp hIt
   obtain ⟨-, hb01, -, -, hpd24⟩ := oqSide_all p hp
   obtain ⟨-, -, -, hvb, -⟩ := oq_rows p hp
@@ -184,7 +184,7 @@ theorem oqMain_semAt {r : PRef} {I : Inst} (hM : OqM r I) {p : FnId × FnId × F
     (hsm : Cf.sm p.1 = some oqSem) (hsml : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
     (hsmf : p.2.2.2.base = 1 → Cf.sm p.2.2.1 = some (oqFirstSem p.2.2.2.pd))
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, (q == oqXpost) = true)
-    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ') :
+    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonP r.img Cf σ') :
     SemF Cf r.img.read σ' := by
   obtain ⟨n, N, odd, hn1, hn11, hnl, hNv, hodd, hoddv, hnN, -, hcov⟩ := (hM _ σ bufs kids hIt p hp).1 rfl
   obtain ⟨-, hb01, -, -, -⟩ := oqSide_all p hp

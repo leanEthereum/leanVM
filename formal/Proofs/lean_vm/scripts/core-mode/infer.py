@@ -1237,6 +1237,10 @@ class Pass:
                           for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None
+        elif G is not None and G.ghosts and all(a[0] == 'vg' for a in G.ghosts):
+            # a callee whose ghost words are values of its own body (`CoreMode.vgK`): its callers' view of its
+            # preconditions names none (`EndExec.kindB`, `HeapModed.PreFree`), any word stands for them
+            self.ginst = [mk((), 0) for _ in G.ghosts]
         elif G is not None and G.ghosts and 'obj' in F:
             import objs
             self.ginst = self.gforce.get(f) if f in self.gforce else objs.inst(self, st, G, args, conds)
