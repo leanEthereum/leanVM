@@ -73,8 +73,8 @@ theorem eFold_grind_le {N g : ℕ} (hg : g ≤ 16) (h : N * 2 ^ (securityBits - 
     (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) / Fintype.card E) ≤ pcsEps := by
   have hs : securityBits = 160 := rfl
   rw [div_card, pcsEps]
-  calc (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) * 2⁻¹ ^ 192) = (N : ENNReal) * 2⁻¹ ^ (g + 192) := by
-        rw [pow_add]; ring
+  calc (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) * 2⁻¹ ^ 192)
+        = (N : ENNReal) * 2⁻¹ ^ (g + 192) := by rw [pow_add]; ring
     _ ≤ _ := natMul_inv_pow_le (by
       calc N * 2 ^ securityBits = N * 2 ^ (securityBits - g) * 2 ^ g := by
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel (by omega)]
@@ -134,8 +134,8 @@ theorem midOK_of {κprev : ℕ} {c c' : Cert} {level level' : Level}
       c.n ^ level.whir.queries * 2 ^ 192)
     (ho : (listOf c').choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) (h1 : 1 ≤ c.κ) :
     MidOK (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) level.whir.queries pcsEps := by
-  have ho' : (2 : ENNReal)⁻¹ ^ 0 * eOod (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) ≤
-      pcsEps := by
+  have ho' : (2 : ENNReal)⁻¹ ^ 0 *
+      eOod (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) ≤ pcsEps := by
     rw [pow_zero, one_mul, eOod_eq (by rw [mkCode_eq F.hR]; exact h1),
       (code_facts F.hR).1, (code_facts F'.hR).2.2.2.2.2]
     exact div_card_le_pow ho
@@ -200,7 +200,8 @@ theorem ladderOK_of_chain (codes : ℕ → LevelCode) :
 /-- Every level of a passing chain passes its own checks. -/
 theorem chain_levelFacts : ∀ (cs : List Cert) (levels : List Level) (κp : ℕ),
     chainChecks κp cs levels = true → cs.length = levels.length ∧
-      ∀ j (hj : j < cs.length) (hj' : j < levels.length), ∃ κprev, LevelFacts κprev cs[j] levels[j]
+      ∀ j (hj : j < cs.length) (hj' : j < levels.length),
+        ∃ κprev, LevelFacts κprev cs[j] levels[j]
   | [], _, _, h => by simp [chainChecks] at h
   | [_], [], _, h => by simp [chainChecks] at h
   | [_], _ :: _ :: _, _, h => by simp [chainChecks] at h
@@ -237,9 +238,10 @@ theorem shapeOK_facts {n R : ℕ} (hok : pcsShapeOK n R = true) :
   exact ⟨levels, c, rest, rfl, rfl, h1, h2, h3, h4, h5, h6⟩
 
 /-- A level of the ladder reads its certificate and its ladder level. -/
-theorem pcsCodes_eq {n R : ℕ} {levels : List Level} (hc : ladder n R = some levels) (i : ℕ)
-    (hi : i < (pcsCertsOf n R).length) (hi' : i < levels.length) :
-    pcsCodes ⟨n, R⟩ i = mkCode (pcsCertsOf n R)[i] levels[i].whir.fold := by
+theorem pcsCodes_eq {shape : Shape} {levels : List Level}
+    (hc : ladder shape.n shape.logInvRate = some levels) (i : ℕ)
+    (hi : i < (pcsCertsOf shape.n shape.logInvRate).length) (hi' : i < levels.length) :
+    pcsCodes shape i = mkCode (pcsCertsOf shape.n shape.logInvRate)[i] levels[i].whir.fold := by
   simp [pcsCodes, pcsCertOf, pcsFoldOf, hc, List.getElem?_eq_getElem hi, List.getElem?_map,
     List.getElem?_eq_getElem hi']
 
@@ -253,7 +255,7 @@ theorem LevelsGood.head {shape : Shape} {i : ℕ} {level : Level} {rest : List L
     (h : LevelsGood shape i (level :: rest)) :
     (∃ κ, LevelFacts κ (pcsCertOf shape.n shape.logInvRate i) level) ∧
       pcsFoldOf shape.n shape.logInvRate i = level.whir.fold := by
-  simpa using h 0 (by simp)
+  exact h 0 (by simp)
 
 theorem LevelsGood.tail {shape : Shape} {i : ℕ} {level : Level} {rest : List Level}
     (h : LevelsGood shape i (level :: rest)) : LevelsGood shape (i + 1) rest := by
@@ -264,19 +266,18 @@ theorem LevelsGood.tail {shape : Shape} {i : ℕ} {level : Level} {rest : List L
 /-- The levels of a valid shape's ladder are good from level `0`. -/
 theorem levelsGood {shape : Shape} (h : shape.Valid) {levels : List Level}
     (hc : ladder shape.n shape.logInvRate = some levels) : LevelsGood shape 0 levels := by
-  obtain ⟨n, R⟩ := shape
-  obtain ⟨levels', c, rest, hc', hl, hch, -⟩ := shapeOK_facts (pcsShapeOK_all n R h)
-  obtain rfl : levels' = levels := by simpa [hc] using hc'.symm
-  obtain ⟨hlen, hF⟩ := chain_levelFacts _ levels n (by rw [← hl] at hch; exact hch)
+  obtain ⟨levels', c, rest, hc', hl, hch, -⟩ :=
+    shapeOK_facts (pcsShapeOK_all shape.n shape.logInvRate h)
+  obtain rfl : levels' = levels := Option.some.inj (hc'.symm.trans hc)
+  have hch' : chainChecks shape.n (pcsCertsOf shape.n shape.logInvRate) levels' = true := by
+    rw [hl]; exact hch
+  obtain ⟨hlen, hF⟩ := chain_levelFacts _ levels' shape.n hch'
   intro j hj
-  have hj1 : j < (pcsCertsOf n R).length := by rw [hl] at hlen ⊢; omega
+  have hj1 : j < (pcsCertsOf shape.n shape.logInvRate).length := by omega
   refine ⟨?_, ?_⟩
-  · obtain ⟨κ, F⟩ := hF j (by rw [← hl] at hlen ⊢; exact hj1 |> fun x ↦ by omega) hj
+  · obtain ⟨κ, F⟩ := hF j hj1 hj
     refine ⟨κ, ?_⟩
-    simp only [Nat.zero_add, pcsCertOf, List.getD_eq_getElem?_getD,
-      List.getElem?_eq_getElem hj1, Option.getD_some]
-    rw [hl]
-    exact F
+    simpa [pcsCertOf, List.getElem?_eq_getElem hj1] using F
   · simp [pcsFoldOf, hc, List.getElem?_eq_getElem hj]
 
 /-- The fold rounds' bounds of the levels from level `i`, from their facts. -/
@@ -291,7 +292,8 @@ noncomputable def pcsRoundsFrom (shape : Shape) :
 
 /-- **The fold rounds' bounds of every level** of a valid shape, each after its own grind. -/
 noncomputable def pcsRounds {shape : Shape} (h : shape.Valid) {levels : List Level}
-    (hc : ladder shape.n shape.logInvRate = some levels) : PRounds (pcsCodes shape) pcsEps 0 levels :=
+    (hc : ladder shape.n shape.logInvRate = some levels) :
+    PRounds (pcsCodes shape) pcsEps 0 levels :=
   pcsRoundsFrom shape levels 0 (levelsGood h hc)
 
 /-! ### Level 0 -/
@@ -316,26 +318,27 @@ structure Level0Facts (shape : Shape) (level : Level) (rest : List Level) : Prop
 
 theorem level0Facts {shape : Shape} (h : shape.Valid) :
     ∃ level rest, Level0Facts shape level rest := by
-  obtain ⟨n, R⟩ := shape
   obtain ⟨levels, c, rest, hc, hl, hch, hR, hf, hL, hbatch, hcoord⟩ :=
-    shapeOK_facts (pcsShapeOK_all n R h)
+    shapeOK_facts (pcsShapeOK_all shape.n shape.logInvRate h)
   obtain ⟨level, crest, rfl⟩ : ∃ level crest, levels = level :: crest := by
     rcases levels with _ | ⟨level, crest⟩
     · rcases rest <;> simp [chainChecks] at hch
     · exact ⟨level, crest, rfl⟩
   have F := levelFacts_of (levelChecks_of_chain hch)
-  have hℓ : level.whir.fold = laneBits := by simpa using hf
-  have h0 : pcsCodes ⟨n, R⟩ 0 = mkCode c level.whir.fold := by
+  have hℓ : level.whir.fold = laneBits :=
+    (by simpa using hf : level.whir.fold = Whir.initialFold)
+  have h0 : pcsCodes shape 0 = mkCode c level.whir.fold := by
     rw [pcsCodes_eq hc 0 (by simp [hl]) (by simp)]
     simp [hl]
-  have hκ : c.κ = n - laneBits := by have := F.hκ; omega
+  have hκ : c.κ = shape.n - laneBits := by have := F.hκ; omega
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := code_facts (ℓ := level.whir.fold) F.hR
-  have hthr0 : thr0 ⟨n, R⟩ = c.thrHi := by rw [thr0, h0, e3]
-  have hL0 : listMax0 ⟨n, R⟩ = listOf c := by rw [listMax0, h0, e6]
-  refine ⟨level, crest, ⟨hc, hℓ, by have := F.hκ; omega, by rw [h0, e1, hκ], by rw [h0, e2, hR],
+  have hthr0 : thr0 shape = c.thrHi := by rw [thr0, h0, e3]
+  have hL0 : listMax0 shape = listOf c := by rw [listMax0, h0, e6]
+  refine ⟨level, crest, ⟨hc, hℓ, by have := F.hκ; omega, by rw [h0, e1, hκ],
+    by rw [h0, e2, hR],
     by rw [h0, e5, e3]; exact Cert.D_lt_thrHi F.ok, by have := F.h64; omega, ?_, ?_,
     hL0 ▸ hL, hL0 ▸ hbatch, hL0 ▸ hcoord,
-    ladderOK_of_chain _ (c :: rest) _ n 0 hch fun j hj hj' ↦ by
+    ladderOK_of_chain _ (c :: rest) _ shape.n 0 hch fun j hj hj' ↦ by
       rw [Nat.zero_add, pcsCodes_eq hc j (by rw [hl]; exact hj) hj']
       simp [hl]⟩⟩
   · rw [hthr0, ← hκ, ← hR]
