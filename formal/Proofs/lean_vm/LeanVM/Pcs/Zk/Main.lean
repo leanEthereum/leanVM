@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Simulator
 public import LeanVM.Pcs.Zk.Calls
+public import LeanVM.Pcs.Zk.Stop.Real
 public import LeanVM.Pcs.Zk.Step.RomCloseLazy
 public import LeanVM.Pcs.Zk.Step.EverBad
 public import LeanVM.Pcs.Zk.Step.RefuseClose
@@ -9,8 +10,11 @@ public import LeanVM.Pcs.Zk.Step.RefuseClose
 /-!
 # leanPCS is zero knowledge
 
-`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Calls.lean`,
-`Step/` and `Simulator.lean` (`zeroKnowledge_tight_of_steps`), at the bound the steps give:
+`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Stop/Real.lean`,
+`Step/` and `Simulator.lean` (`zeroKnowledge_tight_of_steps`), at the bound the steps give. Every
+world after the real one runs the opening that stops at the first fold challenge of level `0` in
+`K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and the simulator is that
+opening's:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
@@ -43,11 +47,11 @@ theorem transferError_eq (Q : Nat) :
     ENNReal.inv_pow, Nat.cast_add, Nat.cast_pow, Nat.cast_ofNat]
 
 /-- **The bound the steps give**: the sum of the errors of the five steps, term by term. The first
-part is a fold challenge of level `0` in `K`, `6 / 2^128`, paid by two steps, and the freshness
-of the oracles' answers, each linear in the calls; the second is the transfer's, for building
-Keccak-256, SHAKE256-320 and Keccak-f[1600] from one permutation. -/
+part is the freshness of the oracles' answers, linear in the calls, and the bad challenges of the
+opening; the second is the transfer's, for building Keccak-256, SHAKE256-320 and Keccak-f[1600]
+from one permutation. -/
 def zeroKnowledgeBoundTight (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 65) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
+  ((Q : Rat) + 2 ^ 37) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
 set_option exponentiation.threshold 1100 in
 /-- **The errors of the steps sum to at most the bound the steps give.** -/
@@ -56,9 +60,8 @@ theorem errorsTight_le (Q : Nat) :
       zeroKnowledgeBoundTight Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   unfold lazyError m1Error leafBadError m2Error wordsError refuseError zeroKnowledgeBoundTight
-    foldInKError
-  linarith [show (12 : Rat) / 2 ^ 128 + (2 ^ 38 + 2 ^ 37) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
-    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ 2 ^ 65 / 2 ^ 189 by norm_num,
+  linarith [show (2 ^ 38 + 2 ^ 37) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
+    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ (2 ^ 37 : Rat) / 2 ^ 189 by norm_num,
     show (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤ (Q : Rat) / 2 ^ 189 by
       have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
         norm_num
@@ -70,7 +73,8 @@ theorem errorsTight_le (Q : Nat) :
 theorem zeroKnowledgeBoundTight_le (Q : Nat) :
     zeroKnowledgeBoundTight Q ≤ zeroKnowledgeBound Q := by
   unfold zeroKnowledgeBoundTight zeroKnowledgeBound
-  exact le_rfl
+  have h : (2 : Rat) ^ 37 ≤ 2 ^ 65 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+  gcongr
 
 /-! ## The chain -/
 
@@ -123,8 +127,8 @@ theorem zeroKnowledge_tight_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLaz
   have h4 := hrefuse distinguisher Q hD
   rw [← hideal distinguisher] at h4
   have hl : (0 : Rat) ≤ lazyError Q := by
-    unfold lazyError m1Error leafBadError foldInKError m2Error; positivity
-  have hw : (0 : Rat) ≤ wordsError Q := by unfold wordsError foldInKError; positivity
+    unfold lazyError m1Error leafBadError m2Error; positivity
+  have hw : (0 : Rat) ≤ wordsError Q := by unfold wordsError; positivity
   have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
   have ht : (0 : Rat) ≤ ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 :=
     div_nonneg (sq_nonneg _) (pow_nonneg (by norm_num) _)

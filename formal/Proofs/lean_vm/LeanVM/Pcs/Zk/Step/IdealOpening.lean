@@ -15,8 +15,6 @@ coordinate in `K`; the point and the batching challenge are chosen from it, by a
 fold challenges of level `0` are uniform; the opened positions follow any law.
 
 * `idealOpening_foldInK_le`: a fold challenge is in `K` with probability at most `foldError`.
-* `idealOpening_not_good_le`: the challenges are not `good` with probability at most `goodError`,
-  for any law of at most `2^9 - 3` positions.
 -/
 
 @[expose] public section
@@ -60,13 +58,6 @@ noncomputable def idealOpening {n : Nat} (B : Vector E n → List E → Level0Co
 /-- **A fold challenge of level `0` in `K`**: six uniform challenges, each in `K` with
 probability `2^-128`. -/
 noncomputable def foldError : ℝ := 6 / 2 ^ 128
-
-/-- **The challenges of the ideal opening are not good.** It pays: a coordinate of the
-out-of-domain point in `K` (`(32 / 2^128)^2 = 1024 / 2^256`, the product over the two attempts: the
-point of the last attempt has one only if both are refused); a fold challenge in `K`
-(`6 / 2^128`); the two conjugate clauses of `Bad` (`15 / 2^192` and `18 / 2^192`); and its third
-clause, for each of the two attempts (`2 · 9 / 2^192`). -/
-noncomputable def goodError : ℝ := 6 / 2 ^ 128 + 51 / 2 ^ 192 + 1024 / 2 ^ 256
 
 /-! ## Events after draws -/
 
@@ -389,126 +380,6 @@ theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
     refine (prEvent_uniform_exists_inK_le Whir.initialFold).trans
       (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
     simp [foldError, Whir.initialFold]
-
-/-- **The challenges of the ideal opening are good** but with probability at most `goodError`,
-on an admitted layout, at a point that hides the data, for positions of which there are at most
-`2^9 - 3`. -/
-theorem idealOpening_not_good_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (choose : List E → Vector E n × E) (hchoose : ∀ z, Zk.hides (choose z).1 = true)
-    (queries : ProbComp (List Nat))
-    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
-    Pr{let b ← idealOpening (fun p z coins ↦ ¬good n logInvRate p z coins) choose queries}[b] ≤
-      ENNReal.ofReal goodError := by
-  classical
-  obtain ⟨⟨-, hmax, -, -⟩, hmin⟩ := hvalid
-  dsimp only at hmax
-  unfold LeanPcs.maxVariables at hmax
-  unfold Zk.minVariables at hmin
-  obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
-  -- the three events
-  let A : (Fin (e + 5 + 2) → E) → Prop := fun w ↦ ∃ i, inK (w i) = true
-  let C : (Fin (e + 5 + 2) → E) → (Fin Whir.initialFold → E) → Prop := fun w a ↦
-    (∃ i, inK (a i) = true) ∨
-      (∃ b : Fin 5, IsConjugate ((List.ofFn a).getD (b + 1) 0)
-        ((choose (List.ofFn w)).1.toList.getD (e + b) 0)) ∨
-      ∃ b : Fin 6, IsConjugate ((List.ofFn w).getD (e + 1 + b) 0) ((List.ofFn a).getD b 0)
-  let T : (Fin (e + 5 + 2) → E) → List Nat → Prop := fun w positions ↦
-    ¬(positions.length + 2 ≤ 2 ^ lowBits) ∨
-      mleK (vanishingLane (rowPoints positions))
-        (fun b : Fin lowBits ↦ (List.ofFn w).getD b 0) = 0
-  let J : ProbComp ((Fin (e + 5 + 2) → E) × (Fin Whir.initialFold → E) × List Nat) :=
-    idealPoint (e + 5 + 2) (zkAttempts - 1) >>= fun w ↦
-      ($ᵗ (Fin Whir.initialFold → E)) >>= fun a ↦
-        queries >>= fun positions ↦ pure (w, a, positions)
-  have hJ : ∀ P : (Fin (e + 5 + 2) → E) × (Fin Whir.initialFold → E) × List Nat → Prop,
-      Pr{let y ← J}[P y] =
-        prEvent (idealPoint (e + 5 + 2) (zkAttempts - 1) >>= fun w ↦
-          ($ᵗ (Fin Whir.initialFold → E)) >>= fun a ↦
-            queries >>= fun positions ↦ (pure (P (w, a, positions)) : ProbComp Prop)) :=
-    fun P ↦ by simp only [J, map_bind, map_pure]
-  -- not good: one of the three
-  have himp : ∀ y : (Fin (e + 5 + 2) → E) × (Fin Whir.initialFold → E) × List Nat,
-      ¬good (e + 5) logInvRate (choose (List.ofFn y.1)).1 (List.ofFn y.1)
-        ⟨(choose (List.ofFn y.1)).2, List.ofFn y.2.1, y.2.2⟩ →
-          A y.1 ∨ C y.1 y.2.1 ∨ T y.1 y.2.2 := by
-    rintro ⟨w, a, positions⟩ hbad
-    by_contra hcon
-    simp only [not_or] at hcon
-    obtain ⟨hA, hC, hT⟩ := hcon
-    refine hbad ⟨hchoose _, List.length_ofFn, List.length_ofFn, fun x hx ↦ ?_, fun x hx ↦ ?_,
-      not_not.mp fun h ↦ hT (.inl h), fun e' h hB ↦ ?_⟩
-    · obtain ⟨i, rfl⟩ := (List.mem_ofFn' _ _).mp hx
-      exact Bool.not_eq_true _ ▸ fun h ↦ hC (.inl ⟨i, h⟩)
-    · obtain ⟨i, rfl⟩ := (List.mem_ofFn' _ _).mp hx
-      exact Bool.not_eq_true _ ▸ fun h ↦ hA ⟨i, h⟩
-    · obtain rfl : e' = e := by omega
-      rcases hB with hB | hB | hB
-      · exact hC (.inr (.inl hB))
-      · exact hC (.inr (.inr hB))
-      · exact hT (.inr hB)
-  -- the first event: a coordinate of the out-of-domain point in `K`
-  have hPA : Pr{let y ← J}[A y.1] ≤ ENNReal.ofReal ((32 / 2 ^ 128) ^ 2) := by
-    rw [hJ]
-    refine (prEvent_bind_mono _ _ (fun w ↦ pure (A w)) fun w ↦
-      prEvent_bind_le _ _ fun a _ ↦ prEvent_bind_le _ _ fun positions _ ↦ le_rfl).trans ?_
-    rw [bind_pure_comp]
-    exact prEvent_idealPoint_exists_inK_le (by omega) (zkAttempts - 1)
-  -- the second: the fold challenges, whatever the out-of-domain point
-  have hPC : Pr{let y ← J}[C y.1 y.2.1] ≤
-      ENNReal.ofReal (6 / 2 ^ 128) + (ENNReal.ofReal (15 / 2 ^ 192) +
-        ENNReal.ofReal (18 / 2 ^ 192)) := by
-    rw [hJ]
-    refine prEvent_bind_le _ _ fun w _ ↦ ?_
-    refine (prEvent_bind_mono _ _ (fun a ↦ pure (C w a)) fun a ↦
-      prEvent_bind_le _ _ fun positions _ ↦ le_rfl).trans ?_
-    rw [bind_pure_comp]
-    refine (prEvent_or_le _ _ _).trans (add_le_add ?_ ((prEvent_or_le _ _ _).trans
-      (add_le_add (prEvent_uniform_conjugate_left_le _)
-        (prEvent_uniform_conjugate_right_le fun b ↦ (List.ofFn w).getD (e + 1 + b) 0))))
-    refine (prEvent_uniform_exists_inK_le Whir.initialFold).trans
-      (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    simp [Whir.initialFold]
-  -- the third: the opened positions against the out-of-domain point
-  have hPT : Pr{let y ← J}[T y.1 y.2.2] ≤ ENNReal.ofReal (18 / 2 ^ 192) := by
-    rw [hJ]
-    refine (prEvent_bind_mono _ _ (fun w ↦ queries >>= fun positions ↦ pure (T w positions))
-      fun w ↦ prEvent_bind_le _ _ fun a _ ↦ le_rfl).trans ?_
-    refine (prEvent_idealPoint_le _ _ _).trans ?_
-    have hswap : prEvent (($ᵗ (Fin (e + 5 + 2) → E)) >>= fun w ↦
-          queries >>= fun positions ↦ (pure (T w positions) : ProbComp Prop)) =
-        prEvent (queries >>= fun positions ↦ ($ᵗ (Fin (e + 5 + 2) → E)) >>= fun w ↦
-          (pure (T w positions) : ProbComp Prop)) :=
-      prEvent_bind_bind_swap _ _ _
-    have hone : prEvent (queries >>= fun positions ↦ ($ᵗ (Fin (e + 5 + 2) → E)) >>= fun w ↦
-        (pure (T w positions) : ProbComp Prop)) ≤ ENNReal.ofReal (9 / 2 ^ 192) := by
-      refine prEvent_bind_le _ _ fun positions hpos ↦ ?_
-      have hlen := hqueries positions hpos
-      rw [bind_pure_comp]
-      refine (le_of_eq (prEvent_congr _ _ _ fun w ↦ ?_)).trans
-        (prEvent_uniform_mleK_eq_zero_le (m := e + 5 + 2) (by simp only [lowBits]; omega)
-          (vanishingLane (rowPoints positions))
-          (vanishingLane_ne_zero_of_length positions (by simp only [lowBits]; omega)))
-      exact or_iff_right (not_not.mpr (by simp only [lowBits]; omega))
-    rw [hswap, show zkAttempts - 1 + 1 = 2 from rfl, ← ENNReal.ofReal_natCast 2]
-    refine (mul_le_mul' le_rfl hone).trans ?_
-    rw [← ENNReal.ofReal_mul (Nat.cast_nonneg 2)]
-    exact ENNReal.ofReal_le_ofReal (by norm_num)
-  -- the union
-  have hE : prEvent (idealOpening (fun p z coins ↦ ¬good (e + 5) logInvRate p z coins) choose
-      queries) ≤ Pr{let y ← J}[A y.1 ∨ C y.1 y.2.1 ∨ T y.1 y.2.2] := by
-    rw [idealOpening_eq, ← hJ fun y ↦
-      ¬good (e + 5) logInvRate (choose (List.ofFn y.1)).1 (List.ofFn y.1)
-        ⟨(choose (List.ofFn y.1)).2, List.ofFn y.2.1, y.2.2⟩]
-    exact prEvent_mono _ _ _ himp
-  refine hE.trans ((prEvent_or_le _ _ _).trans ((add_le_add hPA ((prEvent_or_le _ _ _).trans
-    (add_le_add hPC hPT))).trans ?_))
-  rw [← ENNReal.ofReal_add (by positivity) (by positivity),
-    ← ENNReal.ofReal_add (by positivity) (by positivity),
-    ← ENNReal.ofReal_add (by positivity) (by positivity),
-    ← ENNReal.ofReal_add (by positivity) (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  unfold goodError
-  norm_num
 
 end LeanPcs.Zk
 

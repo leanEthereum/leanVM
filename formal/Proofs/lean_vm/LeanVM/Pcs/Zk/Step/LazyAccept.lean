@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.LazyWalk
+public import LeanVM.Pcs.Zk.Stop.LazyWalk
 public import LeanVM.Pcs.Zk.Step.M2Defs
 public import LeanVM.Pcs.Zk.Step.Strategy
 public import LeanVM.Pcs.Complete.Deterministic
@@ -47,13 +47,12 @@ open OracleComp OracleSpec
 
 /-! ## The opening -/
 
-/-- **The verifier accepts the Merkle-lazy opening of the honest table.** On a layout that is
-admitted, from a state of the oracles whose cache holds the nodes of the planted tree, and that
-answers the out-of-domain point of the commitment's root and the seed of the claim, the committed
-value the table's at that point, and no two leaves of the table having the same bytes: in every
-outcome of the run of the prover's moves in `driveLazy`, a grind found no nonce, or the driver
-wrote a proof on which every outcome of the verifier's run returns fold challenges, those of
-level `0` the challenges `1` to `6` of the history. -/
+/-- **The verifier accepts the stopped Merkle-lazy opening of the honest table, where no fold
+challenge of level `0` is in `K`**: the statement of `lazyOpen_accepted` for the stopped script
+and program. In every outcome of the run of the stopped moves in `driveLazy`: a grind found no
+nonce; or one of the challenges `1` to `6` of the history is in `K`; or the driver wrote a proof
+on which every outcome of the verifier's run returns fold challenges, those of level `0` the
+challenges `1` to `6` of the history. -/
 theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2 ^ n))
     (masks : Vector K (2 ^ (n + 2))) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E n) (oodPoint : List E) (seed : KeccakState) (σ : RomSim) (c : RomCache)
@@ -68,11 +67,13 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
     ∀ z ∈ support (runR (((tableMoves (zkLevels n r) (n + 2) r (Zk.point p).toList oodPoint
         (Zk.table data masks)).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
         (openDriver n r levels commitment p (evalWords data p.toList) oodPoint seed)) σ c),
-      z.1.1.2.failed = true ∨ ∃ proof, z.1.1.2.proof = some proof ∧
-        ∀ w ∈ support (runR (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
-            ⟨Zk.point p, evalWords data p.toList⟩ proof) z.1.2 z.2),
-          ∃ folds, w.1.1 = some folds ∧ folds.take Whir.initialFold =
-            ((challengesOf z.1.1.2.heard).drop 1).take Whir.initialFold := by
+      z.1.1.2.failed = true ∨
+        (∃ x ∈ ((challengesOf z.1.1.2.heard).drop 1).take Whir.initialFold, inK x = true) ∨
+        ∃ proof, z.1.1.2.proof = some proof ∧
+          ∀ w ∈ support (runR (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
+              ⟨Zk.point p, evalWords data p.toList⟩ proof) z.1.2 z.2),
+            ∃ folds, w.1.1 = some folds ∧ folds.take Whir.initialFold =
+              ((challengesOf z.1.1.2.heard).drop 1).take Whir.initialFold := by
   intro z hz
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := LeanPcs.Complete.exists_ladder hvalid.1
   obtain ⟨first', rest', hl', hfold, -⟩ := ladder_zkValid hvalid
@@ -138,17 +139,19 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
     (Zk.point p).toList (evalWords data p.toList) oodPoint commitment.oodValue
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
-  rcases lazyWalk proverFuel (fun _ ↦ (0, []))
+  rcases lazyWalkStop proverFuel (fun _ ↦ (0, [])) 1 Whir.initialFold
       ⟨zkHeight n r, stackWordFast (n + 2) r (Zk.table data masks).toArray, levels⟩
       (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
       (verifyWhir (first' :: rest') (n + 2) (Zk.point p).toList (evalWords data p.toList)
         oodPoint commitment.oodValue)
       (proveWhir (first' :: rest') (n + 2) (Zk.table data masks).toArray (Zk.point p).toList
-        oodPoint) ⟨seed, [], none⟩ [] [] [] [] σ c hF hM hT (.inl rfl) hnodes
+        oodPoint) 1 Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
+      (by simp [challengesOf]) (by simp [challengesOf]) hF hM hT (.inl rfl) hnodes
       (fun b hb ↦ absurd hb List.not_mem_nil) z hz with
-    hfail | ⟨he, -, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
+    hfail | hK | ⟨he, -, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
   · exact Or.inl hfail
-  · refine Or.inr ⟨F ++ Bk, ?_, fun w hw ↦ ?_⟩
+  · exact Or.inr (Or.inl hK)
+  · refine Or.inr (Or.inr ⟨F ++ Bk, ?_, fun w hw ↦ ?_⟩)
     · rw [LazyDriver.proof, hnf, hfront, hback]
       simp
     · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH ⟨n + 2, r⟩ commitment
@@ -224,8 +227,8 @@ on an admitted layout, from a state of the oracles whose cache holds the nodes o
 tree and that answers the out-of-domain point `first` of the commitment's root, the committed
 value the table's at `first`, no two leaves of the table having the same bytes. In every outcome
 the history is that of a last state of the driver in which a grind found no nonce, the opening
-none; or which holds a proof, the opening that proof unless one of the six fold challenges of
-level `0`, the challenges `1` to `6` of the history, is in `K`. -/
+none; or in which one of the six fold challenges of level `0`, the challenges `1` to `6` of the
+history, is in `K`; or which holds a proof, the opening that proof unless one of them is in `K`. -/
 theorem lazyProve_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2 ^ n))
     (committed : LazyCommitted n) (p : Vector E n) (first : List E) (σ : RomSim) (c : RomCache)
     (hh : Zk.hides p = true)
@@ -239,6 +242,7 @@ theorem lazyProve_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (
         (evalWords data p.toList)) σ c),
       ∃ driver : LazyDriver (List E), z.1.1.2 = driver.heard ∧
         ((driver.failed = true ∧ z.1.1.1 = none) ∨
+          (∃ x ∈ ((challengesOf driver.heard).drop 1).take Whir.initialFold, inK x = true) ∨
           ∃ proof, driver.proof = some proof ∧ z.1.1.1 =
             if (((challengesOf driver.heard).drop 1).take Whir.initialFold).all
               fun x ↦ !inK x then some proof else none) := by
@@ -291,22 +295,28 @@ theorem lazyProve_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (
     simp only [hpr] at hz
     rw [runR_bind, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
-    rcases hacc with hfail | ⟨proof', hproof', hacc⟩
+    rcases hacc with hfail | hK | ⟨proof', hproof', hacc⟩
     · simp [LazyDriver.proof, hfail] at hpr
+    · refine ⟨?_, Or.inr (Or.inl hK)⟩
+      rcases hw1 : w.1.1 with _ | folds <;>
+        simp only [hw1, runR_pure, support_pure, Set.mem_singleton_iff] at hz <;> subst hz <;> rfl
     · obtain rfl : proof' = proof := Option.some.inj (hproof'.symm.trans hpr)
       obtain ⟨folds, hfolds, htake⟩ := hacc w hw
       rw [hfolds] at hz
       simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
-      exact ⟨rfl, Or.inr ⟨proof', rfl, by rw [htake]⟩⟩
+      exact ⟨rfl, Or.inr (Or.inr ⟨proof', rfl, by rw [htake]⟩)⟩
 
-/-- **The end of an opening the verifier accepts**: if a grind found no nonce, or the verifier's
-run on the driver's proof returns fold challenges, those of level `0` the challenges `1` to `6`
-of the history, then the opening is none only if a grind found no nonce or one of those six
-challenges is in `K`. -/
+/-- **The end of an opening the verifier accepts**: if a grind found no nonce, or one of the six
+fold challenges of level `0`, the challenges `1` to `6` of the history, is in `K`, or the
+verifier's run on the driver's proof returns fold challenges, those of level `0` the challenges
+`1` to `6` of the history, then the opening is none only if a grind found no nonce or one of those
+six challenges is in `K`. -/
 theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {driver : LazyDriver (List E)} {σ : RomSim} {c : RomCache}
-    (hacc : driver.failed = true ∨ ∃ proof, driver.proof = some proof ∧
+    (hacc : driver.failed = true ∨
+      (∃ x ∈ ((challengesOf driver.heard).drop 1).take Whir.initialFold, inK x = true) ∨
+      ∃ proof, driver.proof = some proof ∧
       ∀ w ∈ support (runR (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
           ⟨Zk.point p, value⟩ proof) σ c),
         ∃ folds, w.1.1 = some folds ∧ folds.take Whir.initialFold =
@@ -315,8 +325,9 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
       driver.failed = true ∨
         ∃ x ∈ ((challengesOf driver.heard).drop 1).take Whir.initialFold, inK x = true := by
   intro u hu hnone
-  rcases hacc with hfail | ⟨proof, hproof, hacc⟩
+  rcases hacc with hfail | hK | ⟨proof, hproof, hacc⟩
   · exact Or.inl hfail
+  · exact Or.inr hK
   · simp only [lazyEnd, hproof] at hu
     rw [runR_bind, mem_support_bind_iff] at hu
     obtain ⟨w, hw, hu⟩ := hu

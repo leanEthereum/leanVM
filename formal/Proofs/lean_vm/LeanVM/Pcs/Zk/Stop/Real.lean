@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanVM.Pcs.Zk.Step.LazyWalk
 public import LeanVM.Pcs.Zk.Calls
 public import LeanVM.Pcs.Zk.Shapes
 public import Common.RandomPermutationEager
@@ -11,9 +12,9 @@ public import Common.RandomPermutationEager
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
 `0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and
 every permutation fixed from the start (`zkProveH_eq_stop`): where a fold challenge is in `K`
-both give none. So the real world and the real world with the stopped opening (`zkGameStop`)
-have one law against the lazily sampled permutation (`zkGame_pr_eq_stop`), and the transfer
-starts from the stopped game (`real_close_romStop`).
+both give none. So the real world (`realGame`) and the real world with the stopped opening
+(`zkGame`) have one law against the lazily sampled permutation (`zkGame_pr_eq_stop`), and the
+transfer starts from the stopped game (`real_close_rom`).
 
 * `runFromH_stop_cases`: the prover's run on the stopped program and script is the run on the
   program and script, or its bytes start every proof of that run and the verifier's run of the
@@ -23,6 +24,7 @@ starts from the stopped game (`real_close_romStop`).
 * `simulateQ_fixedPerm_zkGame`: for every permutation fixed from the start, the real game and the
   stopped one are one computation, so they have one law against the lazily sampled permutation
   (`Common.prEvent_runWithRandomPermutation_congr`).
+* `real_close_rom`: the real world and `romWorld` are within `(Q + 2^82)² / 2^508`.
 -/
 
 @[expose] public section
@@ -35,68 +37,6 @@ open LeanVM.Prover (Script)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## The stopped opening -/
-
-section Defs
-
-variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
-
-/-- **`Prover.proveH` with the opening stopped**: the prover's program and the verifier's program
-end at the first fold challenge of level `0` in `K`. -/
-def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (fuel : Nat) : M (Option Proof) := do
-  let some levels := ladder shape.n shape.logInvRate | pure none
-  let claim := committed.claimAt point
-  let oodPoint ← oodPointWith π shape committed.commitment.root
-  let seed ← claimSeedWith π shape committed.commitment claim
-  let verifier :=
-    verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
-  runFromH H π fuel (stopInK 1 Whir.initialFold verifier)
-    (some (stopScript 1 Whir.initialFold prover)) ⟨seed, [], none⟩
-    [(committed.tree, shape.lanes)]
-
-/-- **`Prover.Zk.proveH` with the opening stopped** (`proveStopH`), and the same end: the
-verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
-def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
-    (fuel : Nat) : M (Option Proof) := do
-  if !LeanPcs.Zk.hides p then return none
-  let point := LeanPcs.Zk.point p
-  let some proof ← proveStopH H π committed point fuel | pure none
-  let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
-    (committed.claimAt point) proof | pure none
-  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
-
-/-- **The real world with the stopped opening**, its tree hash and permutation given, as
-`realWorldWith`. -/
-def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
-    (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
-  let choice ← lift distinguisher
-  if ZkValid choice.n choice.logInvRate then
-    let masks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
-    match ← Prover.Zk.commitH H π choice.logInvRate choice.data masks with
-    | none => pure false
-    | some committed =>
-      let (p, decide) ← lift (choice.choosePoint committed.commitment)
-      lift (decide (← zkProveStopH H π committed p proverFuel))
-  else
-    pure false
-
-end Defs
-
-/-- **The real world with the stopped opening and SHAKE256-320 a call**, as `zkGame`. -/
-def zkGameStop (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp ZSpec Bool :=
-  realWorldStopWith callH callPi liftZ distinguisher
-
-/-- The transfer's adversary for the stopped game, as `zkAdversary`. -/
-def zkAdversaryStop (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp RSpec Bool :=
-  simulateQ toRSpec (zkGameStop distinguisher)
-
-/-- **Hybrid `H1` with the stopped opening**, as `romWorld`. -/
-noncomputable def romStopWorld (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  Common.romRun2
-    (Common.advS2 Common.padding320 Common.KState320.zero (zkAdversaryStop distinguisher))
 
 /-! ## For every permutation, the same proof -/
 
@@ -533,67 +473,6 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
 
 end Fixed
 
-/-! ## The two real worlds have one law -/
-
-section Natural
-
-variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
-  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
-  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-  (H : Bytes → m Digest320) (π : KeccakState → m KeccakState)
-
-include hpure hbind
-
-/-- A monad morphism commutes with the stopped opening. -/
-theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (fuel : Nat) :
-    φ (proveStopH H π committed point fuel) =
-      proveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
-  unfold proveStopH
-  split
-  · simp only [hbind, LeanPcs.Natural.oodPointWith_natural φ hpure hbind,
-      LeanPcs.Natural.claimSeedWith_natural φ hpure hbind,
-      LeanPcs.Prover.runFromH_natural φ hpure hbind]
-  · exact hpure _
-
-/-- A monad morphism commutes with the stopped opening in the layout. -/
-theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
-    (p : Vector E n') (fuel : Nat) :
-    φ (zkProveStopH H π committed p fuel) =
-      zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
-  unfold zkProveStopH
-  split
-  · exact hpure _
-  · simp only [hbind, proveStopH_natural φ hpure hbind]
-    refine bind_congr fun r ↦ ?_
-    rcases r with _ | proof
-    · exact hpure _
-    · simp only [hbind, verifyFoldsH_natural φ hpure hbind]
-      refine bind_congr fun r ↦ ?_
-      rcases r with _ | folds <;> exact hpure _
-
-/-- **A monad morphism commutes with `realWorldStopWith`.** -/
-theorem realWorldStopWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    φ (realWorldStopWith H π lift distinguisher) =
-      realWorldStopWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c))
-        distinguisher := by
-  simp only [realWorldStopWith, hbind]
-  refine bind_congr fun choice ↦ ?_
-  split
-  · simp only [hbind]
-    refine bind_congr fun masks ↦ ?_
-    simp only [Prover.Zk.commitH_natural φ hpure hbind]
-    refine bind_congr fun c ↦ ?_
-    rcases c with _ | committed
-    · exact hpure _
-    · simp only [hbind]
-      refine bind_congr fun ⟨p, decide⟩ ↦ ?_
-      simp only [zkProveStopH_natural φ hpure hbind]
-  · exact hpure _
-
-end Natural
-
 /-- **The real world and the stopped one are one computation** where the honest opening and the
 stopped one are, whatever the monad. -/
 theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
@@ -619,8 +498,8 @@ theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Dig
 from the start.** -/
 theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
     (distinguisher : ZeroKnowledgeDistinguisher) :
-    simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGame distinguisher)) =
-      simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGameStop distinguisher)) := by
+    simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (realGame distinguisher)) =
+      simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGame distinguisher)) := by
   let F := Common.fixedPermutationOracles σ
   let π0 : KeccakState → Id KeccakState := fun y ↦ σ y
   let φ : ∀ {α : Type}, OracleComp ZSpec α → ProbComp α :=
@@ -655,171 +534,31 @@ theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
 /-- **The real world and the real world with the stopped opening output `true` with one
 probability**, against the lazily sampled permutation. -/
 theorem zkGame_pr_eq_stop (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGame distinguisher))}[
+    Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (realGame distinguisher))}[
         b = true] =
-      Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGameStop distinguisher))}[
+      Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGame distinguisher))}[
         b = true] :=
   Common.prEvent_runWithRandomPermutation_congr _ _ _ fun σ ↦ by
     rw [simulateQ_fixedPerm_zkGame]
 
-/-! ## The transfer, from the stopped game -/
+/-! ## The transfer -/
 
-section Cost
-
-variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
-  {H : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
-  (hc : Calls.HashCost w H F)
-
-include hc
-
-/-- **The stopped opening** costs at most the opening's. -/
-theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
-    Common.QueryCostAtMost (proveStopH H F committed point fuel) w
-      (32 + 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))) := by
-  obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv
-  simp only [proveStopH, hl]
-  have hn := hv.2.1
-  unfold LeanPcs.maxVariables at hn
-  have hcb := hcr.2
-  refine Calls.cost_bind (a := 32)
-    (b := 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192)))
-    ((Calls.oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
-  refine Calls.cost_bind (a := 8) (b := 1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))
-    ((Calls.claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
-  · have : Calls.blocks (90 + 24 * shape.n) ≤ Calls.blocks (90 + 24 * 32) :=
-      Calls.blocks_mono (by omega)
-    have h7 : Calls.blocks (90 + 24 * 32) = 7 := by decide
-    omega
-  refine Calls.runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
-    (pCost_stopInK _ _ _ _ ?_)
-    (wordsLe_stopScript _ _ _ (Calls.wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_))
-  · refine (Calls.verifyWhir_cost (c := Calls.proverCosts fuel 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
-      (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
-      (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
-    · intro a b hab
-      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hab)) 2
-    · have := (hcb l (List.mem_of_mem_tail hm)).2.2
-      show _ ≤ 54
-      omega
-    · have := hcr.1
-      have := Nat.mul_le_mul_right (Calls.levelCost (Calls.proverCosts fuel 192 54 192)) this
-      show 1 + _ ≤ _
-      omega
-  · have := (hcb l (List.mem_of_mem_tail hm)).1
-    have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
-    omega
-
-/-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
-theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
-    (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
-    Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
-      ((32 + 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))) +
-        (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))) := by
-  unfold zkProveStopH
-  split
-  · exact Calls.cost_pure _ _
-  · refine Calls.cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
-      Calls.levelCost (Calls.verifierCosts 54 192))) le_rfl
-    rcases r with _ | proof
-    · exact Calls.cost_pure _ _
-    · refine Calls.cost_bind (Calls.verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)
-        (by omega)
-      rcases r with _ | folds
-      · exact Calls.cost_pure _ _
-      · exact Calls.cost_pure _ _
-
-end Cost
-
-/-- **The stopped opening** costs at most `2^81` calls, as the honest opening (`HonestCalls`). -/
-theorem zkProveStopH_cost {n logInvRate : Nat} (hv : ZkValid n logInvRate)
-    (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
-    Common.QueryCostAtMost (zkProveStopH callH callPi committed p proverFuel) zCost (2 ^ 81) := by
-  refine (zkProveStopH_cost' hashCost_zCost hv committed p proverFuel).mono ?_
-  unfold proverFuel
-  simp only [Calls.levelCost, Calls.proverCosts, Calls.verifierCosts, Calls.blocks]
-  norm_num
-
-/-- **From the real world to `H1` with the stopped opening**, as `RealCloseRom`: the statement's
-real world on the left, `romStopWorld` on the right. -/
-def RealCloseRomStop : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) ≤
-        Pr{let b ← romStopWorld distinguisher}[b = true] +
-          ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 ∧
-      Pr{let b ← romStopWorld distinguisher}[b = true] ≤
-        ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
-          ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508
-
-/-- **The game's permutation calls** on lanes, with the stopped opening: the distinguisher's `Q`
-and the honest prover's `2^82`. -/
-theorem zkGameStop_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (zkGameStop distinguisher) zCost (Q + 2 ^ 82) := by
-  have calls : HonestCalls := honestCalls
-  unfold zkGameStop realWorldStopWith
-  refine liftZ_bind_cost distinguisher Q (2 ^ 82) _ hD _ fun choice rest hrest ↦ ?_
-  split
-  · next hvalid =>
-    refine liftZ_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
-    have hlen : masks.length ≤ zkAttempts :=
-      (length_of_mem_support_draws _ _ masks hmasks).le
-    refine (cost_bind_of_support (b := rest + 2 ^ 81)
-      (calls.commit _ _ hvalid choice.data masks hlen) fun c hc ↦ ?_).mono (by omega)
-    rcases c with _ | committed
-    · trivial
-    · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
-        fun ⟨p, decide⟩ left hleft ↦ ?_
-      refine ((zkProveStopH_cost hvalid committed p).bind
-        (b := left) fun proof ↦ liftZ_cost _ _ (hleft proof)).mono (by omega)
-  · trivial
-
-/-- **The transfer game of the stopped real world**: nothing before, the whole stopped game as the
-adversary, nothing after. -/
-def zkStopTransferGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp D2Spec Bool :=
-  Common.rpmGame2 (pure ()) (fun _ ↦ zkAdversaryStop distinguisher) (fun _ a ↦ pure a)
-
-/-- **The transfer game's permutation calls**, with the stopped opening. -/
-theorem zkStopTransferGame_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (zkStopTransferGame distinguisher)
-      (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320) (Q + 2 ^ 82) := by
-  have hA : Common.QueryCostAtMost (zkAdversaryStop distinguisher)
-      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320) Common.padding320)
-      (Q + 2 ^ 82) :=
-    cost_simulateQ toRSpec zCost _ cost_toRSpec (zkGameStop_cost hD)
-  have hE := cost_simulateQ Common.advEmbed _ _ cost_advEmbed hA
-  simpa [zkStopTransferGame, Common.rpmGame2] using hE
-
-/-- **The stopped real world is the transfer game's real world**, in distribution. -/
-theorem realWorldStop_evalDistEq (distinguisher : ZeroKnowledgeDistinguisher) :
-    Common.runWithRandomPermutation (simulateQ toModel (zkGameStop distinguisher)) =ᵈ
-      Common.realGame2 Common.padding320 Common.KState320.zero
-        (zkStopTransferGame distinguisher) := by
-  rw [Common.runWithRandomPermutation, realGame2_eq, zkStopTransferGame, Common.rpmGame2,
-    ← QueryImpl.simulateQ_compose]
-  simp only [simulateQ_pure, pure_bind, bind_pure, zkAdversaryStop, ← QueryImpl.simulateQ_compose]
-  have h := (relabel (zkGameStop distinguisher) []).map Prod.fst
-  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
-  simp only [Functor.map_map] at h
-  simpa [StateT.run'_eq] using h.symm
-
-/-- **From the real world to `H1` with the stopped opening.** -/
-theorem real_close_romStop : RealCloseRomStop := by
+/-- **From the real world to `H1`**: `RealCloseRom`. -/
+theorem real_close_rom : RealCloseRom := by
   intro distinguisher Q hD
-  obtain ⟨h1, h2⟩ := Common.transfer2_320 (pure ()) (fun _ ↦ zkAdversaryStop distinguisher)
-    (fun _ a ↦ pure a) (fun _ _ ↦ trivial) (Q + 2 ^ 82) (zkStopTransferGame_cost hD) (· = true)
+  obtain ⟨h1, h2⟩ := Common.transfer2_320 (pure ()) (fun _ ↦ zkAdversary distinguisher)
+    (fun _ a ↦ pure a) (fun _ _ ↦ trivial) (Q + 2 ^ 82) (zkTransferGame_cost honestCalls hD) (· = true)
   have hr : ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) =
       Pr{let b ← (Common.realGame2 Common.padding320 Common.KState320.zero
-        (zkStopTransferGame distinguisher))}[b = true] := by
+        (zkTransferGame distinguisher))}[b = true] := by
     rw [Rpm.Pr_run, toOracleComp_realWorld, zkGame_pr_eq_stop]
-    exact (realWorldStop_evalDistEq distinguisher).prEvent_eq _
+    exact (zkGame_evalDistEq distinguisher).prEvent_eq _
   have hi : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
       Common.advS2 Common.padding320 Common.KState320.zero
-        ((fun _ ↦ zkAdversaryStop distinguisher) x) >>= fun a ↦
+        ((fun _ ↦ zkAdversary distinguisher) x) >>= fun a ↦
           (fun _ a ↦ (pure a : OracleComp HFSpec Bool)) x a) =
-      romStopWorld distinguisher := by
-    simp only [simulateQ_pure, pure_bind, bind_pure, romStopWorld]
+      romWorld distinguisher := by
+    simp only [simulateQ_pure, pure_bind, bind_pure, romWorld]
   rw [hi] at h1 h2
   rw [hr]
   exact ⟨h1, h2⟩

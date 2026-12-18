@@ -1,21 +1,18 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.IdealOpening
+public import LeanVM.Pcs.Zk.Stop.IdealEvent
 public import LeanVM.Pcs.Zk.Step.M1Defs
 
 /-!
 # The openings that leave a leaf not hidden
 
-`LeafOpen`: the challenges of an opening that are not `good`, or for which some leaf of the tree
-of level `0`, added to the opened positions or opened alone, makes the challenges `Bad`. Only the
-third clause of `Bad` reads the positions (`good_queries`), so the set is the challenges that are
-not good with, for some leaf, the out-of-domain point a zero of one of two lanes (`LaneZero`).
+`LeafOpen` (`Stop/IdealEvent.lean`): the challenges of an opening that no good challenges
+complete, or for which some leaf of the tree of level `0`, added to the opened positions or
+opened alone, makes the challenges `Bad`.
 
-* `idealOpening_leafOpen_le`: the ideal opening meets `LeafOpen` with probability at most
-  `goodError + leafError`, a union over the leaves.
-* `everBad_leafBad`: a history that turns bad (`LeafBad`) has a mismatch or an opening all of
-  whose completions are in `LeafOpen`, if the strategy follows it, each `announce` in it is
-  answered by a point, and it opens the matrix `0` at leaves only.
+* `everBad_leafBad`: a history that turns bad (`LeafBad`) has a mismatch or an opening whose
+  challenges are in `LeafOpen`, if the strategy follows it, each `announce` in it is answered by
+  a point, and it opens the matrix `0` at leaves only.
 -/
 
 @[expose] public section
@@ -27,143 +24,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 
-/-! ## The set -/
-
-/-- **The third clause of `Bad`** at the out-of-domain point `z` and the positions `Q`: the
-extension of the lane that vanishes on the points of `Q` is zero at the first coordinates of
-`z`. -/
-def LaneZero (z : List E) (Q : List Nat) : Prop :=
-  mleK (vanishingLane (rowPoints Q)) (fun b : Fin lowBits ↦ z.getD b 0) = 0
-
-/-- The positions of `Q` that are leaves of a tree of a height, other than `leaf`. -/
-def otherRows (height leaf : Nat) (Q : List Nat) : List Nat :=
-  Q.filter fun q ↦ decide (q < 2 ^ height ∧ q ≠ leaf)
-
-/-- **Some leaf makes the out-of-domain point a zero of its lane**: the positions `Q` are more
-than `2^lowBits - 3`, or for some leaf of the tree of level `0` the point `z` is a zero of the
-lane of the leaf alone or of the lane of the leaf with the other leaves of `Q`. -/
-def LeafLane (n logInvRate : Nat) (z : List E) (Q : List Nat) : Prop :=
-  ¬(Q.length + 3 ≤ 2 ^ lowBits) ∨
-    ∃ leaf < 2 ^ (n - 4 + logInvRate), LaneZero z [leaf] ∨
-      LaneZero z (leaf :: otherRows (n - 4 + logInvRate) leaf Q)
-
-/-- **The challenges that leave a leaf not hidden**: those that are not `good`, and those of
-`LeafLane`. -/
-def LeafOpen (n logInvRate : Nat) (p : Vector E n) (z : List E) (coins : Level0Coins) : Prop :=
-  ¬good n logInvRate p z coins ∨ LeafLane n logInvRate z coins.queries
-
-/-- **Good challenges stay good at other positions**, if there are at most `2^lowBits - 2` and
-the out-of-domain point is not a zero of their lane. -/
-theorem good_queries {n logInvRate : Nat} {p : Vector E n} {z : List E} {coins : Level0Coins}
-    (h : good n logInvRate p z coins) (Q : List Nat) (hQ : Q.length + 2 ≤ 2 ^ lowBits)
-    (hz : ¬LaneZero z Q) : good n logInvRate p z { coins with queries := Q } := by
-  obtain ⟨hp, hα, hlen, hαK, hzK, -, hbad⟩ := h
-  refine ⟨hp, hα, hlen, hαK, hzK, hQ, fun e he hB ↦ ?_⟩
-  rcases hB with hB | hB | hB
-  · exact hbad e he (.inl hB)
-  · exact hbad e he (.inr (.inl hB))
-  · exact hz hB
-
-/-! ## In the ideal opening -/
-
-/-- **The leaves' term**: for each of the at most `2^30` leaves and each of the two attempts, the
-out-of-domain point a zero of one of two lanes, `9 / 2^192` each. -/
-noncomputable def leafError : ℝ := 2 ^ 36 / 2 ^ 192
-
-/-- **Some leaf makes the out-of-domain point of the ideal opening a zero of its lane** with
-probability at most `leafError`, on an admitted layout, for positions of which there are at most
-`2^9 - 3`. -/
-theorem idealOpening_leafLane_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (choose : List E → Vector E n × E) (queries : ProbComp (List Nat))
-    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
-    Pr{let b ← idealOpening (fun _ z coins ↦ LeafLane n logInvRate z coins.queries) choose
-        queries}[b] ≤ ENNReal.ofReal leafError := by
-  classical
-  have hn : lowBits ≤ n + 2 := by
-    have := hvalid.2
-    simp only [Zk.minVariables] at this
-    simp only [lowBits]
-    omega
-  have hheight : n - 4 + logInvRate ≤ 30 := by
-    have h2 := hvalid.1.2.1
-    have h4 : logInvRate ≤ 4 := hvalid.1.2.2.2
-    simp only [maxVariables] at h2
-    omega
-  rw [idealOpening_eq]
-  refine (prEvent_bind_mono _ _ (fun w ↦ queries >>= fun positions ↦
-      pure (LeafLane n logInvRate (List.ofFn w) positions)) fun w ↦
-    prEvent_bind_le _ _ fun a _ ↦ le_rfl).trans ?_
-  refine (prEvent_idealPoint_le _ _ _).trans ?_
-  have hswap : prEvent (($ᵗ (Fin (n + 2) → E)) >>= fun w ↦
-        queries >>= fun positions ↦
-          (pure (LeafLane n logInvRate (List.ofFn w) positions) : ProbComp Prop)) =
-      prEvent (queries >>= fun positions ↦ ($ᵗ (Fin (n + 2) → E)) >>= fun w ↦
-        (pure (LeafLane n logInvRate (List.ofFn w) positions) : ProbComp Prop)) :=
-    prEvent_bind_bind_swap _ _ _
-  have hone : prEvent (queries >>= fun positions ↦ ($ᵗ (Fin (n + 2) → E)) >>= fun w ↦
-      (pure (LeafLane n logInvRate (List.ofFn w) positions) : ProbComp Prop)) ≤
-        ((2 ^ (n - 4 + logInvRate) : ℕ) : ℝ≥0∞) * ENNReal.ofReal (18 / 2 ^ 192) := by
-    refine prEvent_bind_le _ _ fun positions hpos ↦ ?_
-    have hlen : positions.length + 3 ≤ 2 ^ lowBits := hqueries positions hpos
-    rw [bind_pure_comp]
-    have hleaf : ∀ leaf ∈ Finset.range (2 ^ (n - 4 + logInvRate)),
-        Pr{let w ← $ᵗ (Fin (n + 2) → E)}[LaneZero (List.ofFn w) [leaf] ∨
-          LaneZero (List.ofFn w) (leaf :: otherRows (n - 4 + logInvRate) leaf positions)] ≤
-          ENNReal.ofReal (18 / 2 ^ 192) := fun leaf _ ↦ by
-      refine (prEvent_or_le _ _ _).trans ((add_le_add
-        (prEvent_uniform_mleK_eq_zero_le hn _
-          (vanishingLane_ne_zero_of_length [leaf] (by simp [lowBits])))
-        (prEvent_uniform_mleK_eq_zero_le hn _
-          (vanishingLane_ne_zero_of_length _ ?_))).trans ?_)
-      · have := List.length_filter_le
-          (fun q ↦ decide (q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf)) positions
-        simp only [List.length_cons, otherRows]
-        omega
-      · rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
-        exact ENNReal.ofReal_le_ofReal (by norm_num)
-    refine (le_of_eq (prEvent_congr _ _ _ fun w ↦ ?_)).trans
-      ((prEvent_exists_finset_le_card_mul (Finset.range (2 ^ (n - 4 + logInvRate))) _ _
-        hleaf).trans (le_of_eq (by rw [Finset.card_range])))
-    rw [LeafLane, or_iff_right (not_not.mpr hlen)]
-    simp only [Finset.mem_range]
-  rw [hswap, show zkAttempts - 1 + 1 = 2 from rfl]
-  refine (mul_le_mul' le_rfl hone).trans ?_
-  rw [← ENNReal.ofReal_natCast 2, ← ENNReal.ofReal_natCast (2 ^ (n - 4 + logInvRate)),
-    ← ENNReal.ofReal_mul (Nat.cast_nonneg _), ← ENNReal.ofReal_mul (Nat.cast_nonneg _)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  have h30 : ((2 ^ (n - 4 + logInvRate) : ℕ) : ℝ) ≤ 2 ^ 30 := by
-    exact_mod_cast Nat.pow_le_pow_right (by norm_num) hheight
-  unfold leafError
-  calc ((2 : ℕ) : ℝ) * (((2 ^ (n - 4 + logInvRate) : ℕ) : ℝ) * (18 / 2 ^ 192))
-      ≤ ((2 : ℕ) : ℝ) * (2 ^ 30 * (18 / 2 ^ 192)) := by gcongr
-    _ ≤ 2 ^ 36 / 2 ^ 192 := by norm_num
-
-/-- **The ideal opening leaves a leaf not hidden** with probability at most
-`goodError + leafError`, on an admitted layout, at a point that hides the data, for positions of
-which there are at most `2^9 - 3`. -/
-theorem idealOpening_leafOpen_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (choose : List E → Vector E n × E) (hchoose : ∀ z, Zk.hides (choose z).1 = true)
-    (queries : ProbComp (List Nat))
-    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
-    Pr{let b ← idealOpening (LeafOpen n logInvRate) choose queries}[b] ≤
-      ENNReal.ofReal (goodError + leafError) := by
-  have h := prEvent_or_le (idealDraws choose queries)
-    (fun y ↦ ¬good n logInvRate y.1 y.2.1 y.2.2)
-    (fun y ↦ LeafLane n logInvRate y.2.1 y.2.2.queries)
-  have h0 : (0 : ℝ) ≤ goodError := by unfold goodError; positivity
-  have h1 : (0 : ℝ) ≤ leafError := by unfold leafError; positivity
-  rw [ENNReal.ofReal_add h0 h1]
-  exact h.trans (add_le_add (idealOpening_not_good_le hvalid choose hchoose queries hqueries)
-    (idealOpening_leafLane_le hvalid choose queries hqueries))
-
 /-! ## The histories -/
-
-/-- An opening all of whose completions are in a set is one for a larger set. -/
-theorem Opened.mono {n : Nat} {B B' : Vector E n → List E → Level0Coins → Prop}
-    {τ : GHistory n} (h : Opened B τ) (himp : ∀ p z coins, B p z coins → B' p z coins) :
-    Opened B' τ := by
-  obtain ⟨o, p, v, z', hmem, h⟩ := h
-  exact ⟨o, p, v, z', hmem, fun coins hw ↦ himp _ _ _ (h coins hw)⟩
 
 /-- A move of the script in the script's moves of a history is a move of the history. -/
 theorem mem_of_mem_iopPart {n : Nat} {τ : GHistory n} {x : (q : Move Word) × q.Answer}
@@ -225,8 +86,8 @@ theorem announce_mem_of_plant {n : Nat} (pick : Pick n) (logInvRate : Nat) :
           exact ⟨o, r, List.mem_cons_of_mem _ h⟩
 
 /-- **An accepted out-of-domain point with no good challenges for some leaf alone** gives a
-mismatch or an opening all of whose completions are in `LeafOpen`, in a history that the strategy
-follows and in which each `announce` is answered by a point. -/
+mismatch or an opening whose challenges are in `LeafOpen`, in a history that the stopped
+strategy follows and in which each `announce` is answered by a point. -/
 theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
     (hf : (gameStrategy pick logInvRate masks).Follows τ ()) (hann : Announced τ)
@@ -235,15 +96,15 @@ theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pi
     (hleaf : leaf < 2 ^ (n - 4 + logInvRate))
     (hno : ¬∃ (p : Vector E n) (coins : Level0Coins),
       good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) :
-    Mismatch data τ ∨ Opened (LeafOpen n logInvRate) τ := by
+    Mismatch data τ ∨ OpenedIn (LeafOpen n logInvRate) τ := by
   obtain ⟨o, r, hmem⟩ := announce_mem_of_plant pick logInvRate masks τ () hf z hz hacc
   rcases r with _ | ⟨p, v, z'⟩
   · exact absurd rfl (hann o none hmem)
   · by_cases hzz : z.1 = z'
-    · refine .inr ⟨o, p, v, z', hmem, fun coins _ ↦ ?_⟩
+    · refine .inr ⟨o, p, v, z', hmem, ?_⟩
       by_contra hB
-      rw [LeafOpen, LeafLane, not_or, not_or, not_not, not_exists] at hB
-      obtain ⟨hgood, -, hlane⟩ := hB
+      rw [LeafOpen, LeafLane, not_or, not_or, not_not, not_not, not_exists] at hB
+      obtain ⟨⟨coins, -, hgood⟩, -, hlane⟩ := hB
       have hl := hlane leaf
       rw [not_and, not_or] at hl
       exact hno ⟨p, { coins with queries := [leaf] },
@@ -251,7 +112,7 @@ theorem opened_of_plantClause {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pi
     · exact .inl (.inr ⟨o, p, v, z', hmem, .inr ⟨z, hz, hacc, hzz⟩⟩)
 
 /-- **An opening with no good challenges for some leaf that a prefix of the history does not
-open** has all its completions in `LeafOpen`, in a history that opens the matrix `0` at leaves
+open** has its challenges in `LeafOpen`, in a history that opens the matrix `0` at leaves
 only. -/
 theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ' <+: τ)
     (hrows : RowsBelow (n - 4 + logInvRate) τ) {o : E} {p : Vector E n} {v : E} {z' : List E}
@@ -261,16 +122,21 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
       good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
         Within coins (iopPart τ') ∧
           ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) :
-    Opened (LeafOpen n logInvRate) τ := by
-  refine ⟨o, p, v, z', hp.subset hmem, fun coins hw ↦ ?_⟩
+    OpenedIn (LeafOpen n logInvRate) τ := by
+  refine ⟨o, p, v, z', hp.subset hmem, ?_⟩
   by_contra hB
   rw [LeafOpen, LeafLane, not_or, not_or, not_not, not_not, not_exists] at hB
-  obtain ⟨hgood, hlen, hlane⟩ := hB
+  obtain ⟨⟨coins, hcomp, hgood⟩, hlen, hlane⟩ := hB
+  have hq : coins.queries = (coinsOf (iopPart τ)).queries := hcomp.2.1
   have hl := hlane leaf
   rw [not_and, not_or] at hl
-  have hw' := hw.of_prefix (iopPart_prefix hp)
+  have hw' := (within_of_completes hcomp).of_prefix (iopPart_prefix hp)
+  have hlen' : coins.queries.length + 3 ≤ 2 ^ lowBits := by rw [hq]; exact hlen
+  have hl' : ¬LaneZero z' (leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries) := by
+    rw [hq]
+    exact (hl hleaf).2
   refine hno ⟨{ coins with queries := otherRows (n - 4 + logInvRate) leaf coins.queries },
-    good_queries hgood _ ?_ (hl hleaf).2, ⟨hw'.1, hw'.2.1, fun ps hps x hx ↦ ?_⟩, fun q hq ↦ ?_⟩
+    good_queries hgood _ ?_ hl', ⟨hw'.1, hw'.2.1, fun ps hps x hx ↦ ?_⟩, fun q hq ↦ ?_⟩
   · have := List.length_filter_le
       (fun q ↦ decide (q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf)) coins.queries
     simp only [List.length_cons, otherRows]
@@ -281,20 +147,20 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
   · have h := (List.mem_filter.mp hq).2
     rwa [decide_eq_true_eq] at h
 
-/-- **A history that turns bad for a leaf** (`LeafBad`) has a mismatch or an opening all of
-whose completions are in `LeafOpen`, if the strategy follows it, each `announce` in it is
-answered by a point, and it opens the matrix `0` at leaves only. -/
+/-- **A history of the stopped game that turns bad for a leaf** (`LeafBad`) has a mismatch
+or an opening whose challenges are in `LeafOpen`, if the stopped strategy follows it, each
+`announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/
 theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
     (hf : (gameStrategy pick logInvRate masks).Follows τ ()) (hann : Announced τ)
     (hrows : RowsBelow (n - 4 + logInvRate) τ)
     (h : Rpm.Free.EverBad (LeafBad logInvRate data) τ) :
-    Mismatch data τ ∨ Opened (LeafOpen n logInvRate) τ := by
+    Mismatch data τ ∨ OpenedIn (LeafOpen n logInvRate) τ := by
   obtain ⟨τ', hp, hbad | ⟨z, hz, hacc, leaf, hleaf, hno⟩ |
     ⟨o, p, v, z', hmem, leaf, hleaf, hop, hno⟩⟩ := h
-  · rcases everBad_gBad ⟨τ', hp, hbad⟩ with h | h
+  · rcases everBad_gBad ⟨τ', hp, hbad⟩ with h | ⟨o, p, v, z', hmem, h⟩
     · exact .inl h
-    · exact .inr (h.mono fun _ _ _ h ↦ .inl h)
+    · exact .inr ⟨o, p, v, z', hmem, .inl h⟩
   · exact opened_of_plantClause hf hann (hp.subset hz) hacc hleaf hno
   · exact .inr (opened_of_leafClause hp hrows hmem hleaf hop hno)
 

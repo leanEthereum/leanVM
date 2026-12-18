@@ -164,31 +164,6 @@ def sampledDriver (d : LazyDriver (List E)) (ε : E) (state : KeccakState) : Laz
 
 /-! ## The challenges a history is within -/
 
-/-- **The challenges of level `0` of a history**: its first challenge, its next six, and the
-positions of its openings of the committed matrix `0`. -/
-def coinsOf (history : History) : Level0Coins where
-  epsilon := (challengesOf history).headD 0
-  alphas := ((challengesOf history).drop 1).take Whir.initialFold
-  queries := history.flatMap fun
-    | ⟨.query, opening⟩ =>
-      if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
-    | _ => []
-
-/-- **A history is within its own challenges.** -/
-theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
-  refine ⟨fun c hc ↦ ?_, fun j c hj hc ↦ ?_, fun ps hmem x hx ↦ ?_⟩
-  · show c = (challengesOf history).headD 0
-    cases hl : challengesOf history with
-    | nil => rw [hl] at hc; exact absurd hc (by simp)
-    | cons a t =>
-      rw [hl] at hc
-      simpa using hc.symm
-  · show (((challengesOf history).drop 1).take Whir.initialFold)[j]? = some c
-    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
-    exact hc
-  · show x ∈ history.flatMap _
-    exact List.mem_flatMap.mpr ⟨_, hmem, by simpa using hx⟩
-
 /-- **A program of the verifier that only samples, run on uniform challenges**; none if it does
 anything else. -/
 noncomputable def sampleRun {α : Type} : VerifierProgram α → ProbComp (Option α)

@@ -18,7 +18,8 @@ secret is the masks, in an environment that never sees them.
   the opening, or by nothing if the point does not hide the data; and the prover's moves of the
   opening (`iop`).
 * **The strategy** (`gameStrategy`): for each masks, `plant`, and if the second point has no
-  coordinate in `K`, `announce` then the moves of `tableMoves` on the table that `pick` opens.
+  coordinate in `K`, `announce` then the moves of `tableMoves` on the table that `pick` opens,
+  which end at the first fold challenge of level `0` in `K`.
 * **The environment** (`gameMove`, `gameEnv`): the game's own state (`GameState`) with the state of
   the random oracles. It is stated for any way of holding the two random oracles (`RomBase`), the
   state of which is a parameter.
@@ -199,12 +200,14 @@ def openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (va
   let seed ← claimSeedWith lazyOps.perm ⟨n + 2, logInvRate⟩ commitment ⟨Zk.point p, value⟩
   pure (oodPoint, seed)
 
-/-- **The first state of the Merkle-lazy run of an opening**: the verifier's program, the sponge
-on the seed, the planted tree of level `0`, no byte and no move. -/
+/-- **The first state of the Merkle-lazy run of an opening**: the verifier's program, ended at the
+first fold challenge of level `0` in `K` (`stopInK`), the sponge on the seed, the planted tree of
+level `0`, no byte and no move. -/
 def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E n) (value : E) (oodPoint : List E) (seed : KeccakState) : LazyDriver (List E) :=
-  ⟨verifyWhir (zkLevels n logInvRate) (n + 2) (Zk.point p).toList value oodPoint
-      commitment.oodValue,
+  ⟨stopInK 1 Whir.initialFold
+      (verifyWhir (zkLevels n logInvRate) (n + 2) (Zk.point p).toList value oodPoint
+        commitment.oodValue),
     ⟨seed, [], none⟩,
     [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
     [], [], [], false, false, false⟩

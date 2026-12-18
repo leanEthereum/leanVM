@@ -1398,29 +1398,25 @@ theorem driverLeIdeal : DriverLeIdeal :=
 
 /-! ## The opening -/
 
-/-- **The opening's run against the ideal driver's**, from the comparison of the two drivers on
-any script (`driverLeIdeal`). After the batching
-challenge `ε`, from states of size `N` at which the opening of a table starts fresh, an event of
-the history of the script's moves, or a failed proof of work, is at most as likely in the
-driver's run in the oracles as the event in the ideal driver's run from the same state, plus
-`openErr N` and the term of the proofs of work. -/
+/-- **The stopped opening's run against the ideal driver's**, as `opening_le_idealDriver`: the
+stopped program keeps its moves and its budget. -/
 theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
-      (Zk.point p).toList z table = .query .sample rest)
+    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+      choice.logInvRate (Zk.point p).toList z table = .query .sample rest)
     (hs : Sized3 N s cch)
     (hfresh : FreshStartAt s cch state
       ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
     (Ev : History → Prop) :
     Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-            state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
+          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
+            ε state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
       Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-            state)}[Ev w.2.heard] +
+          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
+            ε state)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid
   have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
@@ -1443,9 +1439,10 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     have := hvalid.1.2.1
     unfold LeanPcs.maxVariables at this
     exact this
-  have hM := LeanPcs.Complete.moves_verifyWhir (B := Whir.queryGrindingBits) le_rfl
-    (first :: rest') hq (choice.n + 2) (Zk.point p).toList v z commitment.oodValue
-  have hC : Calls.PCost lazyCosts (fun _ ↦ True)
+  have hM := moves_stopInK _ 1 Whir.initialFold
+    (LeanPcs.Complete.moves_verifyWhir (B := Whir.queryGrindingBits) le_rfl
+      (first :: rest') hq (choice.n + 2) (Zk.point p).toList v z commitment.oodValue)
+  have hC0 : Calls.PCost lazyCosts (fun _ ↦ True)
       (verifyWhir (first :: rest') (choice.n + 2) (Zk.point p).toList v z commitment.oodValue)
       (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) := by
     refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
@@ -1457,15 +1454,17 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     · have := (hcr.2 l (List.mem_of_mem_tail hm)).2.2
       show _ ≤ 54
       omega
+  have hC := Calls.pCost_stopInK _ 1 Whir.initialFold _ hC0
   -- the script and the program after the batching challenge: a scalar sent, a scalar read
-  obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest' hfold
-    (Zk.point p).toList z table
+  obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest'
+    hfold (Zk.point p).toList z table
   rw [hl', hk] at hrest
   injection hrest with _ hrest'
   obtain ⟨kV, k', hV, hR, hshape⟩ : ∃ (kV k' : E → VerifierProgram (List E)),
-      verifyWhir (first :: rest') (choice.n + 2) (Zk.point p).toList v z commitment.oodValue =
-        .sample kV ∧ kV ε = .read k' ∧
-      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε state =
+      stopInK 1 Whir.initialFold (verifyWhir (first :: rest') (choice.n + 2) (Zk.point p).toList
+        v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
+      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
+          state =
         ⟨.read k', ⟨state, [], none⟩,
           [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
             (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],

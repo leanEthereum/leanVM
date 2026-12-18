@@ -18,7 +18,7 @@ message and whose permutation costs one (`HashCost`).
 * the verifier's run (`runH_cost`) and the prover's run (`runFromH_cost`, for a script whose
   committed leaves are short, `WordsLe`) within such a budget;
 * the numbers at each valid shape (`ladder_crude`), the commitment and the opening in the layout
-  (`zkCommitH_cost`, `zkProveH_cost`), and `honestCalls`.
+  (`zkCommitH_cost`, `proveStopH_cost`, `zkProveStopH_cost'`), and `honestCalls`.
 
 The bounds are generous: heights at most `54`, at most `7` levels, `2^32` scalars on the last
 level.
@@ -1085,6 +1085,56 @@ theorem stackWordFast_length (μ R : Nat) (stack : Array K) (x : Nat) :
   unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
   simp
 
+section Stopped
+
+variable {A B : Type}
+
+/-- **The stopped program is within the budget of the program.** -/
+theorem pCost_stopInK {c : Costs} {post : A → Prop}
+    (P : VerifierProgram A) :
+    ∀ (s n b : Nat), PCost c post P b → PCost c post (stopInK s n P) b := by
+  induction P with
+  | ret a => intro s n b h; exact h
+  | fail => intro s n b _; trivial
+  | read k ih => intro s n b h; exact ⟨h.1, fun x ↦ ih x s n _ (h.2 x)⟩
+  | sample k ih =>
+    intro s n b h
+    rcases s with _ | s
+    · rcases n with _ | n
+      · exact h
+      · refine ⟨h.1, fun x ↦ ?_⟩
+        show PCost c post (if inK x then .fail else stopInK 0 n (k x)) _
+        split
+        · trivial
+        · exact ih x 0 n _ (h.2 x)
+    · exact ⟨h.1, fun x ↦ ih x s n _ (h.2 x)⟩
+  | grind bits k ih => intro s n b h; exact ⟨h.1, ih s n _ h.2⟩
+  | commit ht w r k ih => intro s n b h; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, ih s n _ h.2.2.2.2⟩
+  | query i ps k _ => intro s n b h; exact h
+
+/-- **The stopped script commits the leaves of the script.** -/
+theorem wordsLe_stopScript [Inhabited B] {L : Nat} (S : Script B) :
+    ∀ s n : Nat, WordsLe L S → WordsLe L (stopScript s n S) := by
+  induction S with
+  | ret a => intro s n h; exact h
+  | send x k ih => intro s n h; exact ih s n h
+  | sample k ih =>
+    intro s n h
+    rcases s with _ | s
+    · rcases n with _ | n
+      · exact h
+      · intro c
+        show WordsLe L (if inK c then .ret default else stopScript 0 n (k c))
+        split
+        · trivial
+        · exact ih c 0 n (h c)
+    · exact fun c ↦ ih c s n (h c)
+  | grind k ih => intro s n h; exact ih s n h
+  | commit w k ih => intro s n h; exact ⟨h.1, ih s n h.2⟩
+  | query k _ => intro s n h; exact h
+
+end Stopped
+
 section Counts
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
@@ -1136,17 +1186,18 @@ theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
         · exact (zkCommitH_cost logInvRate hv data rest).mono (by omega)
 
 
-/-- **The opening** (`proveH`) costs at most `proveBound fuel` calls. -/
-theorem proveH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
+/-- **The stopped opening** costs at most the opening's. -/
+theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
     (point : Vector E shape.n) (fuel : Nat) :
-    Common.QueryCostAtMost (Prover.proveH H F committed point fuel) w
+    Common.QueryCostAtMost (proveStopH H F committed point fuel) w
       (32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) := by
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
-  simp only [Prover.proveH, hl]
+  simp only [proveStopH, hl]
   have hn := hv.2.1
   unfold LeanPcs.maxVariables at hn
   have hcb := hcr.2
-  refine cost_bind (a := 32) (b := 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192)))
+  refine cost_bind (a := 32)
+    (b := 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192)))
     ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
   refine cost_bind (a := 8) (b := 1 + 7 * levelCost (proverCosts fuel 192 54 192))
     ((claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
@@ -1154,8 +1205,9 @@ theorem proveH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Commi
       blocks_mono (by omega)
     have h7 : blocks (90 + 24 * 32) = 7 := by decide
     omega
-  refine runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
-    (wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_)
+  refine runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
+    (pCost_stopInK _ _ _ _ ?_)
+    (wordsLe_stopScript _ _ _ (wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_))
   · refine (verifyWhir_cost (c := proverCosts fuel 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
       (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
       (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
@@ -1214,20 +1266,21 @@ theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commi
     · exact cost_pure _ _
 
 
-/-- **The opening in the layout** costs at most the opening's and the verifier's run's. -/
-theorem zkProveH_cost {n logInvRate : Nat} (hv : ZkValid n logInvRate)
+/-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
+theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
-    Common.QueryCostAtMost (Prover.Zk.proveH H F committed p fuel) w
+    Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
       ((32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) +
         (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192)))) := by
-  unfold Prover.Zk.proveH
+  unfold zkProveStopH
   split
   · exact cost_pure _ _
-  · refine cost_bind (proveH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
+  · refine cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
       levelCost (verifierCosts 54 192))) le_rfl
     rcases r with _ | proof
     · exact cost_pure _ _
-    · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0) (by omega)
+    · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)
+        (by omega)
       rcases r with _ | folds
       · exact cost_pure _ _
       · exact cost_pure _ _
@@ -1250,8 +1303,8 @@ theorem hashCost_zCost : HashCost zCost callH callPi where
   perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
 
 /-- **The honest prover's calls** in the layout: `commit` on at most `zkAttempts` masks and `prove`
-each make at most `2^81` permutation calls, a call of SHAKE256-320 counted by the blocks of its
-padded message. -/
+each make at most `2^81` permutation calls, `prove` the stopped opening, a call of SHAKE256-320
+counted by the blocks of its padded message. -/
 theorem honestCalls : HonestCalls where
   commit n logInvRate hv data masks hm := by
     refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
@@ -1259,14 +1312,10 @@ theorem honestCalls : HonestCalls where
     unfold zkAttempts at this
     omega
   prove n logInvRate hv committed p := by
-    refine (zkProveH_cost hashCost_zCost hv committed p proverFuel).mono ?_
+    refine (zkProveStopH_cost' hashCost_zCost hv committed p proverFuel).mono ?_
     unfold proverFuel
     simp only [levelCost, proverCosts, verifierCosts, blocks]
     norm_num
-
-/-- **The real world and `romWorld` are close** (`RealCloseRom`): the transfer, with the honest
-prover's calls counted. -/
-theorem real_close_rom : RealCloseRom := real_close_rom_of_calls honestCalls
 
 end LeanPcs.Zk
 

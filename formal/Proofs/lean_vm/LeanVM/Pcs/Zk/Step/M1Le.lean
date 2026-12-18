@@ -326,7 +326,7 @@ theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
     rfl
   have hQ : (0 : Real) ≤ Q := Nat.cast_nonneg Q
   have hL : (0 : Real) ≤ ((leafBadError Q : Rat) : Real) := by
-    unfold leafBadError foldInKError
+    unfold leafBadError
     push_cast
     positivity
   rw [m1Bound, hterm, hM, ← ENNReal.ofReal_add hL (by positivity)]

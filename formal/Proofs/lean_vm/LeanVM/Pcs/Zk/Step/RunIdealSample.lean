@@ -35,9 +35,8 @@ open Announce
 
 /-! ## The step as one call of `π` -/
 
-/-- **The script's first `sample` at the start of an opening is one call of `π`**, at the duplex
-input of the seed with no scalar waiting: the challenge is that of the answer, and the opening's
-run goes on from it (`sampledDriver`). -/
+/-- **The script's first `sample` at the start of a stopped opening is one call of `π`**, as
+`Sample.sample_run`. -/
 theorem sample_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n)
     {levels : Array (Array Digest320)} {commitment : Commitment} {p : Vector E choice.n} {v : E}
     {z : List E} {seed : KeccakState}
@@ -47,8 +46,9 @@ theorem sample_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n)
         { g with driver := sampledDriver g.driver (challengeOf state) state }) :
           GMove.Answer (GMove.iop (n := choice.n) .sample) × GameState choice.n)) <$>
         lazyOps.perm (duplexInput ⟨seed, [], none⟩) := by
-  obtain ⟨k', hk⟩ : ∃ k', LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      (Zk.point p).toList v z commitment.oodValue = VerifierProgram.sample k' := ⟨_, rfl⟩
+  obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Whir.initialFold
+      (LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
+        (Zk.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
     (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) .sample).run g.driver = _
   rw [hd, openDriver, hk, driveLazy_sample]
@@ -156,18 +156,16 @@ open Announce Sample
 
 /-! ## The batching challenge -/
 
-/-- **The batching challenge.** From states of size `N` with the invariant of the simulator, the
-opening's run at its start from a seed that the simulator holds, the script's first `sample`
-leaves what `SamplePost` says but with probability `invErr N 1`. -/
+/-- **The batching challenge of a stopped opening**, as `sample_step_proved`. -/
 theorem sample_step_proved {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed : KeccakState)
     (hd : st.1.driver = openDriver choice.n choice.logInvRate levels commitment p v z seed)
     (hseed : SeedAt st.2.1 seed) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2) :
-    Pr{let w ← (gameEnv plainBase choice (.iop .sample)).run st}[¬SamplePost choice N st w] ≤
-      ENNReal.ofReal (invErr N 1) := by
+    Pr{let w ← (gameEnv plainBase choice (.iop .sample)).run st}[
+        ¬SamplePost choice N st w] ≤ ENNReal.ofReal (invErr N 1) := by
   have hcost := sampleMove_cost choice st.1
-  have hsz := sized3_runS _ hcost hs
+  have hsz := Announce.sized3_runS _ hcost hs
   have hsim := simInv_kept _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
   refine (prEvent_mono_of_support _ _ _ fun r hr hpost hinv' ↦ hpost ?_).trans hsim
@@ -178,7 +176,7 @@ theorem sample_step_proved {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState
   have hu' : u ∈ support (runR (lazyOps.perm (duplexInput ⟨seed, [], none⟩)) st.2.1 st.2.2) := hu
   obtain ⟨hle, -, y, hy, huy⟩ := mem_support_runR_perm hu'
   obtain ⟨xs, hxs, hes⟩ := hseed
-  obtain ⟨h0, hfresh⟩ := samplePost_of_simInv hinv' ⟨xs, hxs, hle _ _ hes⟩ hy
+  obtain ⟨h0, hfresh⟩ := Sample.samplePost_of_simInv hinv' ⟨xs, hxs, hle _ _ hes⟩ hy
   refine ⟨u.1.1, rfl, ?_, rfl, hsize, hinv', ?_⟩
   · rw [huy]
     exact h0

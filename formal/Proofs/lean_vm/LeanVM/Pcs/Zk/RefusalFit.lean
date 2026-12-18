@@ -26,7 +26,7 @@ open scoped ENNReal
 /-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
 by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/
 noncomputable def leafBadTrue (Q : Nat) : ℚ :=
-  6 / 2 ^ 128 + 51 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
+  69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
     (((Q : ℚ) + 2 ^ 36) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309) + 1 / 2 ^ 200
 
 /-- **The bound on the leaves' bad histories that the fit asks**. -/
@@ -142,7 +142,7 @@ set_option exponentiation.threshold 400 in
 /-- The true terms are within the bound that the fit asks. -/
 theorem leafBadTrue_le (Q : Nat) : leafBadTrue Q ≤ leafBadBound Q := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg Q
-  have h1 : (51 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 6) (by norm_num) (by norm_num)
+  have h1 : (69 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 7) (by norm_num) (by norm_num)
   have h2 : (2 : ℚ) ^ 36 / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 36) le_rfl (by norm_num)
   have h3 : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
   have h4 : (1024 : ℚ) / 2 ^ 256 ≤ 1 / 2 ^ 128 := small_div (m := 10) (by norm_num) (by norm_num)
