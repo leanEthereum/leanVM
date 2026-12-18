@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Compiled.Cpl.At
 public import LeanVM.Compiler.Sound.Cut
-public import LeanVM.Compiler.KernelLit
+public import LeanVM.Guest.KernelLit
 
 /-!
 # The test by parts

@@ -253,7 +253,7 @@ def tablesFile (loops : Loops) (sigs : FMap (Nat × Nat)) : String :=
   header "LeanVM.Guest.Compiled.Piece.Tables"
     "The guest's loop and signature tables, and the kernel's checks that they are the program's." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Program\npublic import LeanVM.Compiler.Piece\n" ++
-  "public meta import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
+  "public meta import LeanVM.Guest.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"/-- The guest's loop helpers. -/\ndata_lit loopsG : Loops :=\n  {pKMap toString pLoopInfo loops}\n\n" ++
@@ -266,7 +266,7 @@ def layoutFile (l : Layout) (slots : Array KVal) : String :=
   header "LeanVM.Guest.Compiled.Piece.Layout"
     "The guest's layout and jump table slots, the kernel's checks of them, and its placed locations." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Outs\npublic import LeanVM.Guest.Compiled.Piece.Tables\n" ++
-  "public meta import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
+  "public meta import LeanVM.Guest.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n\n" ++
   "set_option maxRecDepth 100000\nset_option linter.all false\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"/-- The layout of the guest's functions, `__jump_tables` first. -/\ndata_lit layG : Layout :=\n  {pLayout l}\n\n" ++
@@ -344,7 +344,7 @@ def namesFile : String :=
 def checksFile (count logSize : Nat) : String :=
   header "LeanVM.Guest.Compiled.Piece.Checks" "The kernel's checks of the guest's names, slots and sizes." ++
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++
-  "meta import LeanVM.Compiler.KernelLit\n\n" ++
+  "meta import LeanVM.Guest.KernelLit\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"theorem guestTraced_length : guestTraced.length = {count} := by decide +kernel\n\n" ++
@@ -594,7 +594,7 @@ def testFile (name : String) : IO String := do
   let nameId := name.replace "_" ""
   return header s!"LeanVMTests.Compiler.Pieces"
       s!"The compiler's test program `{name}` compiled by the back end, from its kernel-checked pieces." ++
-    "\nimport LeanVM.Compiler.Sound.Compiles\nimport LeanVM.Compiler.KernelLit\n\n" ++
+    "\nimport LeanVM.Compiler.Sound.Compiles\nimport LeanVM.Guest.KernelLit\n\n" ++
     s!"/-!\n# A program compiled from its pieces\n\n`{name}.py`'s traced functions, their values renamed as `guest-traced` renames the guest's, written out, and what placement and emission give of each; its\ncompilation by the back end (`lowerProgram`, `assemble`) is `{nameId}_compiles`, by\n`compiles_of_pieces` from the kernel's checks of its pieces: the composition the guest's\n`Guest/Compiled/Compiled.lean` makes, on a program small enough to check in one module.\n-/\n\n" ++
     "set_option maxRecDepth 100000\n\n" ++
     "namespace LeanVMTests.Compiler.Pieces\n\nopen LeanVM.Guest LeanVM.Core LeanVM.Compiler\n\n" ++

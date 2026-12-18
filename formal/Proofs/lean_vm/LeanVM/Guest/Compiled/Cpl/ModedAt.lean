@@ -11,7 +11,7 @@ public import LeanVM.Guest.Compiled.Cpl.Eval.Split
 public import LeanVM.Compiler.Kernel.Moded
 public import LeanVM.Compiler.LoopCheck
 public import LeanVM.Guest.Deployed.Data
-public import LeanVM.Compiler.KernelLit
+public import LeanVM.Guest.KernelLit
 
 /-!
 # The checked back end's checks, entry by entry

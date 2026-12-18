@@ -99,7 +99,7 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/KernelRfl.lean", "withOptions"):
         "`kernel_rfl` sets `Elab.async` to false, so that `mkAuxLemma` adds its lemma, checked by the "
         "kernel, before the tactic returns",
-    ("formal/Proofs/lean_vm/LeanVM/Guest/VcTactic.lean", "withOptions"):
+    ("formal/Proofs/lean_vm/LeanVM/Core/VcTactic.lean", "withOptions"):
         "`vc` sets `Elab.async` to false, so that the kernel checks each cut's auxiliary theorems at once "
         "and a rejection fails the tactic",
     ("formal/Proofs/lean_vm/LeanVM/Guest/OffsetOf.lean", "addDecl"):
@@ -113,6 +113,12 @@ ALLOWED = {
     ("formal/Proofs/lean_vm/LeanVM/Guest/DataLit.lean", "runParserCategory"):
         "parses a slice of the literal's own source text as a term, then elaborates it as usual: a term, "
         "never a command or an option",
+    ("formal/Proofs/lean_vm/LeanVM/Compiler/DataLit.lean", "addDecl"):
+        "`data_lit` adds a safe definition of the elaborated term, checked by the kernel",
+    ("formal/Proofs/lean_vm/LeanVM/Compiler/DataLit.lean", "modifyEnv"):
+        "marks that definition noncomputable (`addNoncomputable`)",
+    ("formal/Proofs/lean_vm/LeanVM/Compiler/StateLit.lean", "addDecl"):
+        "`state_lit` adds a safe abbreviation of a computed literal, checked by the kernel",
     ("formal/Proofs/lean_vm/LeanVM/Guest/KernelLit.lean", "addDecl"):
         "`kernel_lit` and `kernel_rfl` add a safe definition and theorems by `Eq.refl`, checked by the "
         "kernel",

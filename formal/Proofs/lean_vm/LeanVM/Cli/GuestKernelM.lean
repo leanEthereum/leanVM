@@ -511,7 +511,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
     s!"\n/-- **Entry {j}'s placement.** -/\ntheorem placeK{j} : placedAt {j} = some pfK{j} :=\n  {placeThm}\n" ++
     s!"\ntheorem szK{j} : blockSize pfK{j}.fn.body = {S} := by\n  decide +kernel\n" ++ hoisted
   let hImp := String.join ((List.range hdMods.size).map fun d => s!"public import {modBase}.HD{j}D{d}\n") ++
-    placeImp ++ "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Guest.Compiled.KSplit\npublic import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n"
+    placeImp ++ "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Guest.Compiled.KSplit\npublic import LeanVM.Guest.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n"
   let dataImp := "public import LeanVM.Compiler.Kernel.Moded\npublic meta import LeanVM.Compiler.DataLit\n"
   let mut files : List (String × String) := []
   for (dm, d) in hdMods.toList.zipIdx do
@@ -688,7 +688,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   files := files ++ [(s!"MB{j}", header s!"MB{j}" s!"The states of entry {j}'s modedness walk." ++ stImp ++ opening ++ B.states ++ closing)]
   let pmods := groupBy B.items maxPart
   for (pm, m) in pmods.toList.zipIdx do
-    let imp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Compiler.KernelLit\n" ++
+    let imp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Guest.KernelLit\n" ++
       (if m > 0 then s!"public import {modBase}.MB{j}P{m - 1}\n" else "")
     files := files ++ [(s!"MB{j}P{m}", header s!"MB{j}P{m}" s!"The kernel's checks of entry {j}'s modedness walk, by parts." ++ imp ++ opening ++ pm ++ closing)]
   let okImp := s!"public import {modBase}.MB{j}P{pmods.size - 1}\n"
@@ -727,7 +727,7 @@ def files (P : List TracedFn) (pls : List Placed) : Except String (List (String 
     acc := acc + n
   if !cur.isEmpty then mods := mods.push cur
   for (ms, k) in mods.toList.zipIdx do
-    let imp := "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Compiler.KernelLit\n"
+    let imp := "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Guest.KernelLit\n"
     let body := String.join (ms.map fun (a, b) => runThm sizes names a b)
     files := files ++ [(s!"M{k}", header s!"M{k}" "The kernel's checks of the checked back end, by runs of entries." ++
       imp ++ opening ++ body ++ closing)]

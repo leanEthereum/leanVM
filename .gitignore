@@ -42,7 +42,6 @@ __pycache__/
 /formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Obl/GuestXTab.lean
 /formal/Proofs/lean_vm/tests/LeanVMTests/Compiler/Pieces.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Data/
-/formal/Proofs/lean_vm/LeanVM/Core/Data/
 /formal/Proofs/lean_vm/LeanVM/Guest/Pack/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean

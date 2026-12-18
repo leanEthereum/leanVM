@@ -186,7 +186,7 @@ def constsFiles (P : List TracedFn) (sizes : Array Nat) : Except String (List (S
     let all := s!"\n/-- **{what}**, over every function. -/\ntheorem pass{l} : (guestTraced.map (·.core)).foldl ({F}) \{} = c{l}_{n} := by\n" ++
       s!"  rw [guestTraced_core]\n  exact foldIn_all coreProgram_length\n    {glueRuns "foldIn_glue" (fun a b => s!"f{l}_{a}_{b}") runs}\n"
     (ds, thms ++ all)
-  let imp := s!"public import {modBase}.TCD\npublic import LeanVM.Guest.Compiled.Cpl.HoistBig\npublic import LeanVM.Compiler.KernelLit\n"
+  let imp := s!"public import {modBase}.TCD\npublic import LeanVM.Guest.Compiled.Cpl.HoistBig\npublic import LeanVM.Guest.KernelLit\n"
   -- the calls outside each function
   let accO := pass (Compiled.Cpl.outsideF loops)
   let some tO := accO.getLast? | throw "no functions"

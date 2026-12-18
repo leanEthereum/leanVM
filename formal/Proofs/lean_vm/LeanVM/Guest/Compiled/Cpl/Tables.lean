@@ -14,7 +14,7 @@ public import LeanVM.Guest.Compiled.Places
 public import LeanVM.Compiler.Complete.ProgPlace
 public import LeanVM.Guest.PlaceCode
 public import LeanVM.Guest.Deployed
-public meta import LeanVM.Compiler.KernelLit
+public meta import LeanVM.Guest.KernelLit
 import LeanVM.Guest.CoreIds
 
 /-!
