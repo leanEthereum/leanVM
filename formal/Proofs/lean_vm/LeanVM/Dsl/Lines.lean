@@ -31,15 +31,15 @@ namespace LeanVM.Dsl.Lines
 open Lean Elab Term
 
 /-- The file being elaborated, from the repository's root: its path below the Lean package's root
-(the nearest directory above it holding a `lakefile.toml`), which is `formal/lean_vm`; its name
-alone outside a package. -/
+(the nearest directory above it holding a `lakefile.toml`), which is `formal/Proofs/lean_vm`; its
+name alone outside a package. -/
 def fileOf (path : System.FilePath) : IO String := do
   let mut rel := [path.fileName.getD ""]
   let mut dir := path.parent
   for _ in [0:64] do
     let some d := dir | break
     if ← (d / "lakefile.toml").pathExists then
-      return "/".intercalate ("formal/lean_vm" :: rel)
+      return "/".intercalate ("formal/Proofs/lean_vm" :: rel)
     rel := d.fileName.getD "" :: rel
     dir := d.parent
   return path.fileName.getD ""

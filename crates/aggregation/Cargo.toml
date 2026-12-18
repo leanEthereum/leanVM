@@ -32,5 +32,3 @@ signers-cache = ["dep:rand"]
 
 [dev-dependencies]
 rand.workspace = true
-# The guest as the Rust compiler writes it, which the tests compare the loaded program with.
-zkdsl_compiler.workspace = true

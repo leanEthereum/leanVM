@@ -21,7 +21,6 @@ Everything else, leaves first (the shared crates):
 | `keccak256` | Keccak-256 and its multi-way permutation |
 | `isa` | the instruction set, `Program`, a proof's `Stats` |
 | `zkdsl` | the disassembler; `zkDSL.md` is the Lean guest language's guide; its tests run the Lean-compiled test programs on the prover |
-| `zkdsl_compiler` | zkDSL to ISA, for `guests/lean_ethereum.py` until the Lean guest replaces it; its tests run the prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
@@ -29,7 +28,7 @@ Everything else, leaves first (the shared crates):
 | `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
 
-- `guests/lean_ethereum.py`: the guest, in zkDSL.
+- `guests/lean_ethereum.digest`: the digest of the guest's core IR; the guest is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, in the Lean DSL (`crates/zkdsl/zkDSL.md`).
 - `bench/`: the benchmark CLI, `leanvm-bench`.
 - `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
@@ -39,7 +38,7 @@ Everything else, leaves first (the shared crates):
 
 Rules:
 
-- Shared crates prove only through `dispatch::TieredProver`; the compiler's tests prove with `lean_vm_core::cpu::prove`.
+- Shared crates prove only through `dispatch::TieredProver`; `zkdsl`'s tests prove with `lean_vm_core::cpu::prove`.
 - `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -51,9 +50,9 @@ Rules:
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
 - **A protocol change**: the prover, the three verifiers, `formal/`.
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
-- **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
+- **The guest or the Lean back end** (`formal/Proofs/lean_vm/LeanVM/Guest/Program/`, `formal/Proofs/lean_vm/LeanVM/Compiler/`): if the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A test program** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/`: `Basic.lean` with its public input and streams, `Vm.lean`, `Chain.lean`, `Fixes.lean`): its compilation and inputs (`crates/zkdsl/tests/compiled/<name>.txt`, `.inputs`), written by `lake exe guest-backend export programs`; the counts in `tests/LeanVMTests/Programs/Run.lean` and `crates/zkdsl/tests/suite/inputs.rs`.
-- **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
+- **An aggregation test's snippet** (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean`): its compilation `crates/aggregation/snippets/<name>.txt`, written by `lake exe guest-backend export snippets`, and its name in `crates/aggregation/src/tests.rs`'s `guest_snippet`.
 - **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
 - **A prover crate's manifest, a new one, or `keccak256`'s manifest**: `crates/tiers/generate.sh`, then run it.
@@ -71,7 +70,7 @@ cargo machete --with-metadata     # unused dependencies
 ```
 
 - Run anything touching the VM in `--release`.
-- One test binary per crate: a new `zkdsl` or `zkdsl_compiler` integration test is a module of `tests/suite/main.rs`.
+- One test binary per crate: a new `zkdsl` integration test is a module of `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
 - The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
 - Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
@@ -117,7 +116,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 
 1. **Rust**, `crates/verifier`: what `AggregateProof::verify` and `cpu::verify` run. No dependencies, `unsafe`, `core::arch`, `cfg(target_arch)` or threads.
 2. **Lean**, `formal/Spec/Verifier/` (its constants in `formal/Spec/Verifier/Parameters.lean`): the reference, and the trusted statement of the soundness proof. `formal/check-all.sh vectors` pins it against the Rust.
-3. **Recursive**, `guests/lean_ethereum.py`.
+3. **Recursive**, the guest, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`.
 
 Security and Fiat-Shamir:
 
@@ -143,7 +142,6 @@ The guest:
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.
 - A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
-- Guests are single-file. The compiler skips `from snark_lib import *`.
 
 ## Performance conventions (prover, native verifier)
 
