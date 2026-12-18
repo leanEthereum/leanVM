@@ -280,6 +280,7 @@ def climbTop : ℕ → List ℕ → List ℕ
   | 0, is => is
   | h + 1, is => climbTop h (parentsOf is)
 
+/-- A node of the climbed indices is the ancestor of an index. -/
 theorem mem_climbTop : ∀ (h : ℕ) (is : List ℕ) (p : ℕ), p ∈ climbTop h is →
     ∃ q ∈ is, q / 2 ^ h = p
   | 0, is, p, hp => ⟨p, hp, by simp⟩
@@ -411,6 +412,7 @@ section Build
 
 variable (π : KeccakState → Id KeccakState)
 
+/-- Hashing one more level gives the level followed by the levels of its pair hashes. -/
 theorem levelsM_succ_id (k : ℕ) (level : Array Digest320) :
     Prover.levelsM π (k + 1) level = level :: Prover.levelsM π k
       ((Array.range (2 ^ k)).map fun j ↦

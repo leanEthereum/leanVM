@@ -33,10 +33,10 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 variable {prog : LeanIsaProgram} {input : PublicInput}
 
 /-- **The hash inputs of a log cover its hash answers.** -/
-theorem keysCover_lookH (ℓ : Log) : Extraction.MerkleProofs.KeysCover (lookH ℓ) (hIns ℓ) := by
+theorem keysCover_lookH (ℓ : Log 4) : Extraction.MerkleProofs.KeysCover (lookH ℓ) (hIns ℓ) := by
   intro x d h
   obtain ⟨i, hi, hei, -⟩ := (lookH_eq_some_iff ℓ x d).mp h
-  have hmem : (.inl (x, d) : Entry) ∈ ℓ := by
+  have hmem : (.inl (x, d) : Entry 4) ∈ ℓ := by
     rw [← hei]
     exact List.getElem_mem hi
   exact List.mem_map.mpr ⟨(x, d), mem_leftOf.mpr hmem, rfl⟩

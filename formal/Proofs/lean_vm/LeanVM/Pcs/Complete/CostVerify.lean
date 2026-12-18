@@ -26,6 +26,7 @@ open OracleComp OracleSpec
 
 /-! ## The calls of an opening -/
 
+/-- `mapM` over a list of items of at most `c` calls each makes at most the length times `c`. -/
 theorem calls_mapM_mem {α β : Type} (f : α → OracleComp KeccakCalls β) (c : ℕ) :
     ∀ l : List α, (∀ a ∈ l, Calls (f a) c) → Calls (l.mapM f) (l.length * c)
   | [], _ => by simpa using Calls.pure' (α := List β) [] 0
@@ -161,6 +162,7 @@ namespace WidthsLE
 
 variable {α β : Type} {W : ℕ}
 
+/-- A bind of two verifier programs within the width bound stays within it. -/
 theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} (hp : WidthsLE W p)
     (hf : ∀ a, WidthsLE W (f a)) : WidthsLE W (p.bind f) := by
   induction p with
@@ -172,38 +174,48 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} (hp : Widt
   | commit h w r k ih => exact ⟨hp.1, ih hp.2⟩
   | query i ps k ih => exact fun rows ↦ ih rows (hp rows)
 
+/-- Reading a scalar stays within the width bound. -/
 theorem readE : WidthsLE W VerifierProgram.readScalar := fun _ ↦ trivial
 
+/-- Sampling a challenge stays within the width bound. -/
 theorem sampleE : WidthsLE W VerifierProgram.sampleChallenge := fun _ ↦ trivial
 
+/-- Reading `n` scalars stays within the width bound. -/
 theorem readN : ∀ n, WidthsLE W (VerifierProgram.readScalars n)
   | 0 => trivial
   | n + 1 => bind readE fun _ ↦ bind (readN n) fun _ ↦ trivial
 
+/-- Sampling `n` challenges stays within the width bound. -/
 theorem sampleN : ∀ n, WidthsLE W (VerifierProgram.sampleChallenges n)
   | 0 => trivial
   | n + 1 => bind sampleE fun _ ↦ bind (sampleN n) fun _ ↦ trivial
 
+/-- A proof-of-work grind stays within the width bound. -/
 theorem grindP (bits : ℕ) : WidthsLE W (VerifierProgram.grindProofOfWork bits) := by
   unfold VerifierProgram.grindProofOfWork
   split <;> exact trivial
 
+/-- Query openings stay within the width bound. -/
 theorem queryP (i : ℕ) (ps : List ℕ) : WidthsLE W (VerifierProgram.queryOpenings i ps) :=
   fun _ ↦ trivial
 
+/-- A requirement stays within the width bound. -/
 theorem require (c : Prop) [Decidable c] : WidthsLE W (VerifierProgram.require c) := by
   unfold VerifierProgram.require
   split <;> exact trivial
 
+/-- Reading a commitment of width at most the bound stays within it. -/
 theorem commitP {ht r w : ℕ} (hw : w ≤ W) : WidthsLE W (VerifierProgram.readCommitment ht w r) :=
   ⟨hw, trivial⟩
 
+/-- A sumcheck round polynomial stays within the width bound. -/
 theorem sumcheckRoundPoly (count : ℕ) (claim : E) (eq : Option E) :
     WidthsLE W (sumcheckRoundPoly count claim eq) := by
   cases eq with
   | none => exact bind readE fun _ ↦ bind (readN _) fun _ ↦ trivial
   | some e => exact bind (readN _) fun _ ↦ trivial
 
+/-- A sumcheck stays within the width bound. -/
 theorem sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
     WidthsLE W (sumcheck claim count eqs)
   | _, [] => trivial
@@ -211,12 +223,14 @@ theorem sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
     bind (sumcheckRoundPoly count claim e) fun _ ↦ bind sampleE fun _ ↦
       bind (sumcheck count _ es) fun _ ↦ trivial
 
+/-- The fold rounds stay within the width bound. -/
 theorem foldRounds (bits : ℕ) : ∀ (rounds : ℕ) (claim : E), WidthsLE W (foldRounds bits rounds claim)
   | 0, _ => trivial
   | rounds + 1, claim =>
     bind (sumcheckRoundPoly 3 claim none) fun _ ↦ bind (grindP bits) fun _ ↦
       bind sampleE fun _ ↦ bind (foldRounds bits rounds _) fun _ ↦ trivial
 
+/-- The query sampling loop stays within the width bound. -/
 theorem sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     WidthsLE W (sampleQueriesAux depth fuel remaining)
   | 0, _ => trivial
@@ -226,6 +240,7 @@ theorem sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     · exact trivial
     · exact bind sampleE fun _ ↦ bind (sampleQueriesAux depth fuel _) fun _ ↦ trivial
 
+/-- Query sampling stays within the width bound. -/
 theorem sampleQueries (depth count : ℕ) : WidthsLE W (sampleQueries depth count) :=
   sampleQueriesAux depth count count
 
@@ -237,6 +252,7 @@ def foldsLE : List Level → Prop
   | [_] => True
   | _ :: next :: rest => 3 * 2 ^ next.whir.fold ≤ 64 ∧ foldsLE (next :: rest)
 
+/-- A ladder within the height bound has folds within the bound. -/
 theorem foldsLE_of_pcsHeightsLE (height : ℕ) :
     ∀ (levels : List Level) (mu : ℕ), pcsHeightsLE height mu levels = true → foldsLE levels
   | [], _, _ => trivial

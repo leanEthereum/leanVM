@@ -166,13 +166,13 @@ end Steps
 /-! ## What the adversary's log fixes -/
 
 /-- The start state of the seed a log's answers give, if they give it. -/
-def startOn (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log) : Option VerifierProgramState :=
+def startOn (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log 4) : Option VerifierProgramState :=
   ((leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ)).map (startState π)
 
 /-- **The data the targets are read off**: the start state on a log, the extractor's replay, its
 trace and the ladder. -/
 structure NBData where
-  start : Log → Option VerifierProgramState
+  start : Log 4 → Option VerifierProgramState
   u : UpTo
   t : WhirTrace
   config : List Whir.Level
@@ -180,7 +180,7 @@ structure NBData where
 /-- **What `ℓ₀` and `π` fix**: the extractor's replay over `ℓ₀`'s answers (blind where they do
 not give the seed), its trace, the ladder of its sizes; the start state is read on the log the
 targets are read on. -/
-def nbData (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log) : Option NBData :=
+def nbData (bc : List K) (pd : Digest256) (π : Proof) (ℓ₀ : Log 4) : Option NBData :=
   (extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀)).bind fun u ↦
   (decBody u.sizes.1 u.sizes.2 u.body).bind fun t ↦
   (Whir.ladder u.sizes.1.stackLog u.sizes.2).map fun config ↦ ⟨startOn bc pd π, u, t, config⟩
@@ -217,7 +217,7 @@ noncomputable def badA (g : ℕ) (h : List Ev) : Finset E :=
 
 /-- **The targets**: round `g`'s challenge, from the first unknown round on, on the replay from the
 start state the log gives. -/
-noncomputable def target (ℓ : Log) (g : ℕ) : Option GrindTarget :=
+noncomputable def target (ℓ : Log 4) (g : ℕ) : Option GrindTarget :=
   if d.kn ≤ g then d.starts[g]?.bind fun q ↦ (d.start ℓ).bind fun s0 ↦
     skTarget (lookF ℓ) d.sk [] s0 (d.off + q + 2) (d.badA D cs g) else none
 
@@ -231,7 +231,7 @@ noncomputable def weight (g : ℕ) : ℝ≥0∞ :=
 end NBData
 
 /-- The words of the extractor's replay's roots. -/
-noncomputable def wordsOf (ℓ₀ : Log) (u : UpTo) : List (ℕ × ℕ × Word) :=
+noncomputable def wordsOf (ℓ₀ : Log 4) (u : UpTo) : List (ℕ × ℕ × Word) :=
   rootWords (lookH ℓ₀) (Extraction.supportKeys (lookH ℓ₀)) u
 
 /-! ## The shape of the data -/
@@ -276,7 +276,7 @@ theorem chainChecks_length : ∀ (κp : ℕ) (cs : List Cert) (cfg : List Whir.L
 
 /-- **The facts of the data**: the ladder is admissible, as long as the levels' certificates, the
 trace has its shape, a start for every round. -/
-theorem nbData_shape {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {d : NBData}
+theorem nbData_shape {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log 4} {d : NBData}
     (hd : nbData bc pd π ℓ₀ = some d) :
     Whir.Admissible d.u.sizes.1.stackLog d.u.sizes.2 ∧
       d.config.length = (certsOf d.u.sizes.1.stackLog d.u.sizes.2).length ∧
@@ -303,7 +303,7 @@ theorem nbData_shape {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} 
 /-! ## The targets' weights -/
 
 /-- **The targets' weights are at most the lift's error.** -/
-theorem sum_weight_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {d : NBData}
+theorem sum_weight_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log 4} {d : NBData}
     (hd : nbData bc pd π ℓ₀ = some d) :
     ∑ g ∈ range d.starts.length, d.weight g ≤ liftError := by
   obtain ⟨hadm, hlen, hsh, hR⟩ := nbData_shape hd
@@ -344,13 +344,13 @@ theorem sk_ops {d : NBData} {config : List Whir.Level}
     exact skLevels_ops _ 0 0 config g q hq c hc3
   exact ⟨(key 1 (by omega)).trans rfl, (key 2 (by omega)).trans rfl⟩
 
-variable {X : Type} {σ : Seeds X} {ℓ : Log}
+variable {X : Type} {σ : Seeds X} {ℓ : Log 4}
 
 /-- **The seed is fresh**: without failure, where the log's answers give the seed and a prefix
 `ℓ₀`'s do not, the seed's permutation entry `j₀` is past `ℓ₀`, and the log's answers before every
 later entry give the seed. The hash's entry is past `ℓ₀`, or the permutation's input is missing
 from `ℓ₀`; the hash's entry comes before the permutation's, which carries its answer. -/
-theorem seed_fresh {ℓ₀ ℓ : Log} (hf : ¬ Fail σ ℓ) (hpre : ℓ₀ <+: ℓ) {bc : List K}
+theorem seed_fresh {ℓ₀ ℓ : Log 4} (hf : ¬ Fail σ.refsOf ℓ) (hpre : ℓ₀ <+: ℓ) {bc : List K}
     {pd : Digest256} {seed : KeccakState}
     (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed)
     (hs₀ : (leanVmSeed bc pd).run (lookH ℓ₀) (lookF ℓ₀) = none) :
@@ -385,7 +385,7 @@ theorem seed_fresh {ℓ₀ ℓ : Log} (hf : ¬ Fail σ ℓ) (hpre : ℓ₀ <+: �
 /-- **Where the replay starts**: the seed's answer is at an entry `i₀`, the log's answers give the
 start state on every prefix extending `ℓ₀` past `i₀`, and `i₀` is past `ℓ₀` where `ℓ₀`'s answers
 do not give the seed. -/
-theorem start_facts (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ <+: ℓ) {bc : List K}
+theorem start_facts (hf : ¬ Fail σ.refsOf ℓ) {ℓ₀ : Log 4} (hpre : ℓ₀ <+: ℓ) {bc : List K}
     {pd : Digest256} {π : Proof} {seed : KeccakState}
     (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed) :
     ∃ i₀, OutAt ℓ i₀ seed ∧
@@ -415,7 +415,7 @@ bad lifted round, a permutation entry past `ℓ₀` hits a target of `d`. Where 
 the replay over `ℓ₀` stops at an input missing from it, at or before the round's challenge
 (`replayUpToS_spec`); where it does not, the seed's answer is past `ℓ₀` (`seed_fresh`) and every
 challenge after it is fresh. -/
-theorem hitPast_of_not_noBad (D : ExactDecoder) (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ <+: ℓ)
+theorem hitPast_of_not_noBad (D : ExactDecoder) (hf : ¬ Fail σ.refsOf ℓ) {ℓ₀ : Log 4} (hpre : ℓ₀ <+: ℓ)
     {bc : List K} {pd : Digest256} {π : Proof} {d : NBData} (hd : nbData bc pd π ℓ₀ = some d)
     {seed : KeccakState} (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed)
     {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
@@ -600,7 +600,7 @@ theorem hitPast_of_not_noBad (D : ExactDecoder) (hf : ¬ Fail σ ℓ) {ℓ₀ : 
 /-! ## The bound -/
 
 /-- **The data's facts**: the replay's trace and ladder. -/
-theorem nbData_spec {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {d : NBData}
+theorem nbData_spec {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log 4} {d : NBData}
     (hd : nbData bc pd π ℓ₀ = some d) :
     decBody d.u.sizes.1 d.u.sizes.2 d.u.body = some d.t ∧
       Whir.ladder d.u.sizes.1.stackLog d.u.sizes.2 = some d.config ∧
@@ -612,7 +612,7 @@ theorem nbData_spec {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {
   exact ⟨ht, hc, rfl⟩
 
 /-- **The bad sets are at most the rounds' lists.** -/
-theorem card_bad_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {d : NBData}
+theorem card_bad_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log 4} {d : NBData}
     (hd : nbData bc pd π ℓ₀ = some d) (D : ExactDecoder) (cs : List (ℕ × ℕ × Word)) (g : ℕ)
     (h : List Ev) : (d.badA D cs g h).card ≤ d.cap g := by
   obtain ⟨hadm, -, hsh, -⟩ := nbData_shape hd
@@ -621,19 +621,19 @@ theorem card_bad_le {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ : Log} {
 
 /-- The targets of the logged experiment's adversary output `p`. -/
 noncomputable def nbTargets {α : Type} (D : ExactDecoder) (bc : α → List K) (pd : α → Digest256)
-    (π : α → Proof) (p : α × Log) (ℓ : Log) (g : ℕ) : Option GrindTarget :=
+    (π : α → Proof) (p : α × Log 4) (ℓ : Log 4) (g : ℕ) : Option GrindTarget :=
   (nbData (bc p.1) (pd p.1) (π p.1) p.2).bind fun d ↦ d.target D (wordsOf p.2 d.u) ℓ g
 
 /-- Their indices. -/
 noncomputable def nbIndices {α : Type} (bc : α → List K) (pd : α → Digest256) (π : α → Proof)
-    (p : α × Log) : Finset ℕ :=
+    (p : α × Log 4) : Finset ℕ :=
   match nbData (bc p.1) (pd p.1) (π p.1) p.2 with
   | some d => range d.starts.length
   | none => ∅
 
 /-- Their weights. -/
 noncomputable def nbWeights {α : Type} (bc : α → List K) (pd : α → Digest256) (π : α → Proof)
-    (p : α × Log) (g : ℕ) : ℝ≥0∞ :=
+    (p : α × Log 4) (g : ℕ) : ℝ≥0∞ :=
   match nbData (bc p.1) (pd p.1) (π p.1) p.2 with
   | some d => d.weight g
   | none => 0
@@ -646,7 +646,7 @@ theorem prEvent_logged2_noBadOK_le {α : Type} (A : OracleComp KeccakCalls α)
     (V : α → OracleComp KeccakCalls Bool) (QV : ℕ) (hV : ∀ a, IsTotalQueryBound (V a) QV)
     (D : ExactDecoder) (bc : α → List K) (pd : α → Digest256) (π : α → Proof) :
     Pr{let w ← logged2 A V}[¬ w.1.2 <+: w.2.2 ∨
-      (¬ Fail leanVmSeeds w.2.2 ∧ ¬ NoBadOK D (bc w.1.1) (pd w.1.1) (π w.1.1) w.1.2 w.2.2)] ≤
+      (¬ Fail leanVmSeeds.refsOf w.2.2 ∧ ¬ NoBadOK D (bc w.1.1) (pd w.1.1) (π w.1.1) w.1.2 w.2.2)] ≤
       liftError := by
   classical
   have hT : ∀ p ℓ e g t, p.2 <+: ℓ → nbTargets D bc pd π p ℓ g = some t →

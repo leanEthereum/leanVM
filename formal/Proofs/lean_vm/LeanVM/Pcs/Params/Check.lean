@@ -1,35 +1,33 @@
-/-
-  LeanVM.Pcs.Params.Check
-
-  The check of leanPCS's certificates against its ladder, every entry of the round-by-round
-  analysis in natural numbers, passed by every valid shape by kernel evaluation.
--/
-
 module
 
-public import LeanVM.Pcs.Params.Cert
 public import LeanVM.Pcs.Params.Table
+public import LeanVM.Protocol.Whir.Params.Cert
 public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 public import Spec.Schemes.LeanPcsVerifier
 
 /-!
 # The check of the certificates
 
-For each valid shape `(n, ν_0)`, `pcsCertTable` (written by `scripts/lean-pcs-params/gen.py`,
-untrusted) gives one `PcsCert` per level of `ladder n ν_0`. Level `i` is analysed at the degree
-`D_i = laneLen_i − 1`, on `n_i = 2^logDomain_i` points, at the threshold `A_i = thrHi`, with the
-list bound `L_i = jl n_i A_i D_i` and the exception count `exc_i = excHi`. Every entry of the
-analysis is a count over `|E| = 2^192` and is at most `τ = 7 / 2^131 = (1 − 1/8) 2^-128`, that is
-the count is at most `τ |E| = 7 · 2^61` (`tauNum`). `pcsShapeOK n ν_0` checks, in natural numbers:
+leanPCS's opening is leanVM's WHIR opening, so a level's code is leanVM's and its certificate is
+leanVM's `Cert` (`LeanVM.Protocol.Whir.Params.Cert`). For each valid shape `(n, ν_0)`,
+`pcsCertTable` (written by `scripts/lean-pcs-params/gen.py`, untrusted) gives one certificate per
+level of `ladder n ν_0`. Level `i` is analysed at the degree `D_i = 2^(κ_i) − 1`, `κ_i` the
+variables left after its folds, on `n_i = 2^(κ_i + ν_i)` points, at the threshold `A_i = thrHi`,
+with the list bound `L_i = jl n_i A_i D_i` and the exception count `exc_i = excHi`. Every entry of
+the analysis is a count over `|E| = 2^192` and is at most `2^-securityBits`, a ground message's
+after its grind. `pcsShapeOK n ν_0` checks, in natural numbers:
 
-* each level: its certificate is `OK`, has the level's degree and block length, the Johnson gap
-  `n D < A²`; the fold `2 L + 2^(ℓ − 1) exc`; the batching `3 L` at level `0`, `L` after;
-* each level before the last, with the next one's list `L'`: the out-of-domain point
-  `C(L', 2) (logLaneLen + 1)`; the query message with the next batching, after the grind of `q`
-  bits, `((A − 1)/n)^t + (t + 1) L'/|E| ≤ 2^q τ`, as `(A − 1)^t 2^192 + (t + 1) L' n^t ≤
-  τ |E| 2^q n^t`;
-* the last level: `γ*`, `L + exc`; its queries, `(A − 1)^t 2^192 ≤ τ |E| 2^q n^t`;
-* level `0`: the commitment's out-of-domain points `C(L₀, 2) (n + 1)`, and `L₀ ≤ 2^12`.
+* each level: its certificate is `OK`, the ladder's arithmetic (`κ_i + ℓ_i = κ_(i−1)`, the rate,
+  `κ + ν ≤ 64`, at least one fold), the Johnson gap `n D < A²`, a fold grind of at most `16` bits;
+  the fold of the interleaved code after its grind of `g` bits, `2 L + exc ≤ 2^g |E| / 2^160`,
+  with no factor for its lanes; its queries after their grind of `q` bits,
+  `((A − 1)/n)^t ≤ 2^q / 2^160`;
+* each level before the last, with the next one's list `L'`: the query message with the next
+  batching, `((A − 1)/n)^t + (t + 1) L'/|E| ≤ 2^q / 2^160`, and the next level's out-of-domain
+  point, `C(L', 2) κ`;
+* level `0`: its rate is the shape's, it folds the `2^6` lanes, its list is at most `2^11`, the
+  batching of the claim with the out-of-domain claim, `L₀`, and a coordinate of the commitment's
+  out-of-domain point, `C(L₀, 2) + L₀`.
 
 `pcsShapeOK_all`: every valid shape passes, by kernel evaluation.
 -/
@@ -37,61 +35,55 @@ the count is at most `τ |E| = 7 · 2^61` (`tauNum`). `pcsShapeOK n ν_0` checks
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters
+open LeanVM.Protocol.Whir (jl)
+open LeanVM.Protocol.Whir.Params (Cert)
 
 @[expose] public section
 
 noncomputable section
 
-/-- `τ |E| = 7 · 2^61`: an entry `x / |E|` is at most `τ = 7 / 2^131` when `x ≤ tauNum`. -/
-def tauNum : ℕ := 7 * 2 ^ 61
-
 /-- The fallback certificate, never read at a valid shape. -/
-def junkCert : PcsCert := ⟨1, 2, 1, 1⟩
+def junkCert : Cert := ⟨1, 1, 2 ^ 20, 2 ^ 39⟩
 
 /-- The certificates of the levels of the shape `(n, logInvRate)`. -/
-def pcsCertsOf (n logInvRate : ℕ) : List PcsCert :=
+def pcsCertsOf (n logInvRate : ℕ) : List Cert :=
   ((pcsCertTable.getD (logInvRate - 1) []).getD (n - minVariables) []).map
     fun c ↦ ⟨c.1, c.2.1, c.2.2.1, c.2.2.2⟩
 
-/-- A certificate's list bound, `jl n A D` at the threshold `A = thrHi`. -/
-def PcsCert.L (c : PcsCert) : ℕ := LeanVM.Protocol.Whir.jl c.n c.thrHi c.D
+/-- A level's list bound, `jl n A D` at the threshold `A = thrHi` and the degree `D = 2^κ − 1`. -/
+def listOf (c : Cert) : ℕ := jl c.n c.thrHi c.D
 
-/-- A query message's count against `τ |E| 2^q n^t`: `(A − 1)^t 2^192 + Y n^t`, `Y` the next
-batching's count (`0` at the last level). -/
-def queryOK (c : PcsCert) (t Y : ℕ) : Bool :=
-  decide ((c.thrHi - 1) ^ t * 2 ^ 192 + Y * c.n ^ t ≤
-    tauNum * 2 ^ Whir.queryGrindingBits * c.n ^ t)
+/-- One level's checks against its ladder level, `κprev` the variables before its folds. -/
+def levelChecks (κprev : ℕ) (c : Cert) (level : Level) : Bool :=
+  decide c.OK && decide (c.κ + level.whir.fold = κprev) &&
+    decide (level.whir.logInvRate = c.R) && decide (c.κ + c.R ≤ 64) &&
+    decide (1 ≤ level.whir.fold) && decide (c.n * c.D < c.thrHi * c.thrHi) &&
+    decide (level.foldGrindingBits ≤ 16) &&
+    decide ((2 * listOf c + c.excHi) * 2 ^ (securityBits - level.foldGrindingBits) ≤ 2 ^ 192) &&
+    decide ((c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Whir.queryGrindingBits) ≤
+      c.n ^ level.whir.queries)
 
-/-- A level's own checks, `batch` the batching's factor: its certificate, the Johnson gap, the
-fold and the batching. -/
-def levelOK (batch : ℕ) (level : Level) (c : PcsCert) : Bool :=
-  decide (c.D = level.laneLen - 1) && decide (c.logN = level.logDomain) && decide c.OK &&
-    decide (c.n * c.D < c.thrHi * c.thrHi) &&
-    decide (2 * c.L + 2 ^ (level.fold - 1) * c.excHi ≤ tauNum) && decide (batch * c.L ≤ tauNum)
-
-/-- A level before the last, `c'` the next level's certificate: the next out-of-domain point and
-the query message with the next batching. -/
-def nextOK (level : Level) (c c' : PcsCert) : Bool :=
-  decide (c'.L * (c'.L - 1) / 2 * (level.logLaneLen + 1) ≤ tauNum) &&
-    queryOK c level.queries ((level.queries + 1) * c'.L)
-
-/-- The last level: `γ*` and the queries. -/
-def lastOK (level : Level) (c : PcsCert) : Bool :=
-  decide (c.L + c.excHi ≤ tauNum) && queryOK c level.queries 0
-
-/-- The checks of the levels from one on, `batch` its batching's factor. -/
-def chainOK (batch : ℕ) : List Level → List PcsCert → Bool
-  | [level], [c] => levelOK batch level c && lastOK level c
-  | level :: level' :: rest, c :: c' :: cs =>
-    levelOK batch level c && nextOK level c c' && chainOK 1 (level' :: rest) (c' :: cs)
-  | _, _ => false
+/-- The levels' checks, and between consecutive levels the query message with the next batching
+and the out-of-domain point. -/
+def chainChecks : ℕ → List Cert → List Level → Bool
+  | κprev, [c], [level] => levelChecks κprev c level
+  | κprev, c :: c' :: rest, level :: level' :: levels =>
+    levelChecks κprev c level &&
+      decide (((c.thrHi - 1) ^ level.whir.queries * 2 ^ 192 + (level.whir.queries + 1) *
+          listOf c' * c.n ^ level.whir.queries) * 2 ^ (securityBits - Whir.queryGrindingBits) ≤
+        c.n ^ level.whir.queries * 2 ^ 192) &&
+      decide ((listOf c').choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) &&
+      decide (1 ≤ c.κ) && chainChecks c.κ (c' :: rest) (level' :: levels)
+  | _, _, _ => false
 
 /-- **The check of a shape.** -/
 def pcsShapeOK (n logInvRate : ℕ) : Bool :=
   match ladder n logInvRate, pcsCertsOf n logInvRate with
-  | some levels, c :: cs =>
-    chainOK 3 levels (c :: cs) && decide (c.L * (c.L - 1) / 2 * (n + 1) ≤ tauNum) &&
-      decide (c.L ≤ 2 ^ 12)
+  | some levels, c :: rest =>
+    chainChecks n (c :: rest) levels && decide (c.R = logInvRate) &&
+      decide (levels.head?.map (·.whir.fold) = some Whir.initialFold) &&
+      decide (listOf c ≤ 2 ^ 11) && decide (listOf c * 2 ^ securityBits ≤ 2 ^ 192) &&
+      decide (((listOf c).choose 2 + listOf c) * 2 ^ securityBits ≤ 2 ^ 192)
   | _, _ => false
 
 theorem pcsShapeOK_range :

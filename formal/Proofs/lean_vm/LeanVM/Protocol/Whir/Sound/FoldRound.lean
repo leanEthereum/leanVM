@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.Tuple
-public import LeanVM.Protocol.ToArkLib.Whir.Fold
+public import LeanVM.Protocol.ToArkLib.Whir.FoldInterleaved
 import ToCslib.Data.Fin.Cases
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 import Mathlib.Algebra.CharP.Two
@@ -28,14 +28,19 @@ analysed at the level's one degree `d` and threshold `A`.
   the tuple agrees with the fold on at least `A` columns, every tuple of `Q` of degree at most `d`
   agreeing with `Q` on all of that agreement set satisfies `B`. With `A > d` there is at most one
   such tuple, the one the descent interpolates.
-* `card_foldEsc_le`: **the fold-round lemma, counting form.** From the invariant
-  `TViol κ dom Q Φ σ A d B` and ArkLib's exact line agreement at `(d + 1, A)` with `mca`
-  exceptional challenges per pair of words, at most `2 L + 2^m mca` challenges `α`, `L` the list
-  of `Q` at `(A, d)`, leave the fold escaping the invariant with `pullT B` (`foldEsc`). Outside
-  the lanes' exceptional sets (`exists_pair_of_lineExact`, `2^m mca` of them), a tuple agreeing
-  with the fold on a set `S` is the fold of a tuple of `Q`'s list agreeing with `Q` on all of `S`,
-  so it inherits the invariant, and its claim meets the quadratic at two points at most
-  (`card_sumcheck_bad_le`).
+* `card_foldEsc_le_of_pair`: **the fold-round lemma, counting form.** From the invariant
+  `TViol κ dom Q Φ σ A d B` and a set of `X` challenges outside which a tuple agreeing with the
+  fold on a set `S` of at least `A` columns is the fold of a pair of tuples agreeing with the
+  halves of `Q` on all of `S`, at most `2 L + X` challenges `α`, `L` the list of `Q` at `(A, d)`,
+  leave the fold escaping the invariant with `pullT B` (`foldEsc`). Outside the `X` challenges, a
+  tuple agreeing with the fold on a set `S` is the fold of a tuple of `Q`'s list agreeing with `Q`
+  on all of `S`, so it inherits the invariant, and its claim meets the quadratic at two points at
+  most (`card_sumcheck_bad_le`).
+* `card_foldEsc_le`: `X = 2^m mca` from ArkLib's exact line agreement at `(d + 1, A)` with `mca`
+  exceptional challenges per pair of words, the union of the lanes' exceptional sets
+  (`exists_pair_of_lineExact`).
+* `card_foldEsc_le_interleaved`: `X = mca` from exact line agreement over every field, at a
+  threshold above the degree (`exists_pair_of_lineExact_interleaved`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
@@ -144,17 +149,24 @@ theorem tclaim_fold (F G : (Fin m → Bool) → E[X]) (α : E) :
   rfl
 
 open Classical in
-/-- **A fold round**: from the invariant at `(A, d)`, every round polynomial with `q(0) + q(1) = σ`
-leaves at most `2 L + 2^m mca` escaping challenges, `L` the list of `Q`. -/
-theorem card_foldEsc_le {mca : ℕ}
-    (hline : ReedSolomon.LineExactAgreementBound dom (d + 1) A mca)
+/-- **A fold round**: from the invariant at `(A, d)` and `X` challenges outside which a tuple
+agreeing with the fold on at least `A` columns is the fold of a pair agreeing with the halves of
+`Q` there, every round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + X` escaping
+challenges, `L` the list of `Q`. -/
+theorem card_foldEsc_le_of_pair {X : ℕ}
+    (hpair : ∃ ex : Finset E, ex.card ≤ X ∧ ∀ s ∉ ex, ∀ (P : (Fin m → Bool) → E[X])
+      (S : Finset (Fin n)), A ≤ S.card → (∀ u, (P u).degree < (d + 1 : ℕ)) →
+      (∀ u, ∀ x ∈ S, (P u).eval (dom x) =
+        (1 - s) * Q (Fin.cons false u) x + s * Q (Fin.cons true u) x) →
+      ∃ P₀ P₁ : (Fin m → Bool) → E[X], (∀ u, (P₀ u).degree < (d + 1 : ℕ)) ∧
+        (∀ u, (P₁ u).degree < (d + 1 : ℕ)) ∧ (∀ u, P u = (1 - C s) * P₀ u + C s * P₁ u) ∧
+        ∀ u, ∀ x ∈ S, (P₀ u).eval (dom x) = Q (Fin.cons false u) x ∧
+          (P₁ u).eval (dom x) = Q (Fin.cons true u) x)
     (hΦ : IsMultiaffine (m + 1 + κ) Φ) {B : ((Fin (m + 1) → Bool) → E[X]) → Prop}
     (hv : TViol κ dom Q Φ σ A d B) {quad : List E} (hq : QuadOK quad σ) :
-    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + 2 ^ m * mca := by
+    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + X := by
   obtain ⟨c₀, c₁, c₂, rfl, hσ⟩ := hq
-  obtain ⟨ex, hex, hgood⟩ := exists_pair_of_lineExact dom hline
-    (fun u ↦ Q (Fin.cons false u)) (fun u ↦ Q (Fin.cons true u))
-  rw [Fintype.card_fun, Fintype.card_bool, Fintype.card_fin, Nat.floor_natCast] at hex
+  obtain ⟨ex, hex, hgood⟩ := hpair
   set L := (tlist dom Q A d).filter B
   have hB₁ : (univ.filter fun α ↦ ∃ T ∈ L, polyEval [c₀, c₁, c₂] α =
       claimSum (fun r ↦ Φ (α :: r)) (foldRows α (msgsT κ T))).card ≤ 2 * (tlist dom Q A d).card := by
@@ -184,6 +196,33 @@ theorem card_foldEsc_le {mca : ℕ}
     hpull hag _ hd hsub⟩, ?_⟩
   rw [← tclaim_fold, ← hc]
   exact congrArg _ (funext fun u ↦ hUeq u)
+
+/-- **A fold round by the lanes' exact line agreement**: from the invariant at `(A, d)`, every
+round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + 2^m mca` escaping challenges, `L` the
+list of `Q`. -/
+theorem card_foldEsc_le {mca : ℕ}
+    (hline : ReedSolomon.LineExactAgreementBound dom (d + 1) A mca)
+    (hΦ : IsMultiaffine (m + 1 + κ) Φ) {B : ((Fin (m + 1) → Bool) → E[X]) → Prop}
+    (hv : TViol κ dom Q Φ σ A d B) {quad : List E} (hq : QuadOK quad σ) :
+    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + 2 ^ m * mca := by
+  obtain ⟨ex, hex, hgood⟩ := exists_pair_of_lineExact dom hline
+    (fun u ↦ Q (Fin.cons false u)) (fun u ↦ Q (Fin.cons true u))
+  rw [Fintype.card_fun, Fintype.card_bool, Fintype.card_fin, Nat.floor_natCast] at hex
+  exact card_foldEsc_le_of_pair κ dom Q Φ σ A d ⟨ex, hex, hgood⟩ hΦ hv hq
+
+/-- **A fold round by exact line agreement over every field**: from the invariant at `(A, d)`
+with `A > d`, every round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + mca` escaping
+challenges, `L` the list of `Q`, whatever the number of lanes. -/
+theorem card_foldEsc_le_interleaved {mca : ℕ} (hdA : d + 1 ≤ A)
+    (hline : ∀ (F' : Type) [Field F'] [DecidableEq F'] (dom' : Fin n ↪ F'),
+      ReedSolomon.LineExactAgreementBound dom' (d + 1) A mca)
+    (hΦ : IsMultiaffine (m + 1 + κ) Φ) {B : ((Fin (m + 1) → Bool) → E[X]) → Prop}
+    (hv : TViol κ dom Q Φ σ A d B) {quad : List E} (hq : QuadOK quad σ) :
+    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + mca := by
+  obtain ⟨ex, hex, hgood⟩ := exists_pair_of_lineExact_interleaved dom hdA hline
+    (fun u ↦ Q (Fin.cons false u)) (fun u ↦ Q (Fin.cons true u))
+  rw [Nat.floor_natCast] at hex
+  exact card_foldEsc_le_of_pair κ dom Q Φ σ A d ⟨ex, hex, hgood⟩ hΦ hv hq
 
 end
 end LeanVM.Protocol.Whir.Sound

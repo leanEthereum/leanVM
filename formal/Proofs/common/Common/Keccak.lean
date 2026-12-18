@@ -412,10 +412,11 @@ theorem card_kState : Fintype.card KState = 2 ^ 1600 := by
   rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul, ← pow_mul, ← pow_mul, ← pow_add,
     ← pow_add]
 
-/-- **The Keccak-256 bound**: `q² / 2^1600 + (q (2q + 1) + q (q + 1)) / 2^512 ≤ q² / 2^509`. -/
-theorem keccak_indiffBound_le (q : ℕ) :
-    indiffBound (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 := by
-  rw [indiffBound, card_kState, card_kCap]
+/-- **The bound for a state of 1600 bits and a capacity of 512 bits**:
+`q² / 2^1600 + (q (2q + 1) + q (q + 1)) / 2^512 ≤ q² / 2^509`. -/
+theorem indiffBound_le_pow509 {nS nC : ℕ} (hS : nS = 2 ^ 1600) (hC : nC = 2 ^ 512) (q : ℕ) :
+    indiffBound nS nC q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 := by
+  rw [indiffBound, hS, hC]
   have hq : q ≤ q ^ 2 := by nlinarith
   have hN : ((2 ^ 512 : ℕ) : ℝ≥0∞) = 2 ^ 509 * 8 := by
     rw [Nat.cast_pow, Nat.cast_ofNat, show (8 : ℝ≥0∞) = 2 ^ 3 by norm_num, ← pow_add]
@@ -437,6 +438,11 @@ theorem keccak_indiffBound_le (q : ℕ) :
         rw [hN, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, mul_comm (2 ^ 509 : ℝ≥0∞),
           ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)]
 
+/-- **The Keccak-256 bound**: `indiffBound ≤ q² / 2^509`. -/
+theorem keccak_indiffBound_le (q : ℕ) :
+    indiffBound (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 :=
+  indiffBound_le_pow509 card_kState card_kCap q
+
 /-! ## The two-oracle model -/
 
 /-- A **non-final** Keccak block: its last byte (byte 135 of the state) has its top bit clear. -/
@@ -444,24 +450,33 @@ def keccakNF (B : KBlock) : Prop := B.2[103] < 0x80
 
 instance : DecidablePred keccakNF := fun B ↦ by unfold keccakNF; infer_instance
 
-/-- The last block of a padded message is final: its last byte is `0x80` or `0x81`. -/
-theorem not_keccakNF_of_pad (m : List UInt8) (β : List KBlock) (B : KBlock)
-    (h : keccakPadding.pad m = β ++ [B]) : ¬ keccakNF B := by
-  have hb : blocksToBytes (keccakPad m) = keccakPadBytes m :=
-    blocksToBytes_toBlocks _ (by rw [keccakPadBytes_length]; omega)
-  have h1 : (keccakPadBytes m).getLast? = some B.2[103] := by
-    have h' : keccakPad m = β ++ [B] := h
-    rw [← hb, h']
+/-- The last block of a message padded with a suffix byte whose top bit is clear is final: its
+last byte is `0x80` or the suffix byte with its top bit set. -/
+theorem not_keccakNF_of_padBytesWith {suffix : UInt8} (hs : ¬ (suffix ^^^ 0x80 < 0x80))
+    (m : List UInt8) (β : List KBlock) (B : KBlock)
+    (h : toBlocks (padBytesWith suffix m) = β ++ [B]) : ¬ keccakNF B := by
+  have hb : blocksToBytes (toBlocks (padBytesWith suffix m)) = padBytesWith suffix m :=
+    blocksToBytes_toBlocks _ (by rw [padBytesWith_length]; omega)
+  have h1 : (padBytesWith suffix m).getLast? = some B.2[103] := by
+    rw [← hb, h]
     simp [blocksToBytes, KBlock.toBytes, List.getLast?_eq_getElem?]
-  obtain ⟨l, b, hl, hb'⟩ : ∃ l b, keccakPadBytes m = l ++ [b] ∧ (b = 0x81 ∨ b = 0x80) := by
-    unfold keccakPadBytes
+  obtain ⟨l, b, hl, hb'⟩ :
+      ∃ l b, padBytesWith suffix m = l ++ [b] ∧ (b = suffix ^^^ 0x80 ∨ b = 0x80) := by
+    unfold padBytesWith
     split_ifs
-    · exact ⟨m, 0x81, rfl, Or.inl rfl⟩
-    · exact ⟨m ++ [0x01] ++ List.replicate (134 - m.length % 136) 0, 0x80, rfl, Or.inr rfl⟩
+    · exact ⟨m, _, rfl, Or.inl rfl⟩
+    · exact ⟨m ++ [suffix] ++ List.replicate (134 - m.length % 136) 0, 0x80, rfl, Or.inr rfl⟩
   rw [hl, List.getLast?_concat, Option.some_inj] at h1
   unfold keccakNF
   rw [← h1]
-  rcases hb' with rfl | rfl <;> decide
+  rcases hb' with rfl | rfl
+  · exact hs
+  · decide
+
+/-- The last block of a padded message is final: its last byte is `0x80` or `0x81`. -/
+theorem not_keccakNF_of_pad (m : List UInt8) (β : List KBlock) (B : KBlock)
+    (h : keccakPadding.pad m = β ++ [B]) : ¬ keccakNF B :=
+  not_keccakNF_of_padBytesWith (suffix := 0x01) (by decide) m β B h
 
 /-- A duplexing that keeps byte 135 and the capacity absorbs a non-final block. -/
 theorem keccakNF_blockTo (y x : KState) (h : x.1.2[103] = y.1.2[103]) :
@@ -471,19 +486,60 @@ theorem keccakNF_blockTo (y x : KState) (h : x.1.2[103] = y.1.2[103]) :
   rw [Vector.getElem_zipWith, h, UInt8.xor_self]
   decide
 
-/-- **The two-oracle Keccak-256 bound**: `indiffBound2 ≤ q² / 2^508`. -/
-theorem keccak_indiffBound2_le (q : ℕ) :
-    indiffBound2 (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 508 := by
+/-- **The two-oracle bound for a state of 1600 bits and a capacity of 512 bits**:
+`indiffBound2 ≤ q² / 2^508`. -/
+theorem indiffBound2_le_pow508 {nS nC : ℕ} (hS : nS = 2 ^ 1600) (hC : nC = 2 ^ 512) (q : ℕ) :
+    indiffBound2 nS nC q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 508 := by
   rw [indiffBound2]
-  have h2 : (q : ℝ≥0∞) * (q / (Fintype.card KCap : ℝ≥0∞)) ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 := by
-    rw [card_kCap, mul_div_assoc', ← pow_two, Nat.cast_pow, Nat.cast_ofNat]
+  have h2 : (q : ℝ≥0∞) * (q / (nC : ℝ≥0∞)) ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 := by
+    rw [hC, mul_div_assoc', ← pow_two, Nat.cast_pow, Nat.cast_ofNat]
     exact ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) (by norm_num)) _
   calc _ ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 + (q ^ 2 : ℝ≥0∞) / 2 ^ 509 :=
-        add_le_add (keccak_indiffBound_le q) h2
+        add_le_add (indiffBound_le_pow509 hS hC q) h2
     _ = (q ^ 2 : ℝ≥0∞) / 2 ^ 508 := by
         rw [← ENNReal.add_div, ← two_mul, show (2 : ℝ≥0∞) ^ 509 = 2 * 2 ^ 508 by
           rw [← pow_succ']]
         exact ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)
+
+/-- **The two-oracle Keccak-256 bound**: `indiffBound2 ≤ q² / 2^508`. -/
+theorem keccak_indiffBound2_le (q : ℕ) :
+    indiffBound2 (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 508 :=
+  indiffBound2_le_pow508 card_kState card_kCap q
+
+section Transfer
+
+variable {Dg E C Msg : Type}
+  [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
+  [DecidableEq Dg] [DecidableEq E] [DecidableEq C] [DecidableEq Msg]
+  [Fintype Dg] [Fintype E] [Fintype C]
+  [SampleableType Dg] [SampleableType E] [SampleableType C]
+
+/-- **The two-oracle ROM-to-RPM transfer for a sponge of 1600 bits with a capacity of 512**
+(`transfer2` with its bound evaluated): for a lawful padding `P` whose last blocks are not `NF`, a
+game with an honest part hashing through `H`, an adversary with `H`, `π` and `π⁻¹`, and an honest
+part hashing through `H` and calling `F = π` in a duplex (`Duplex iv NF`), of cost `q` in all, has
+every event's probabilities in the RPM and in the two-oracle ROM against `advS2 P iv A` within
+`q² / 2^508`. -/
+theorem transfer2_pow508 (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg E C)
+    (NF : (Dg × E) → Prop) [DecidablePred NF]
+    (hNF : ∀ m β B, P.pad m = β ++ [B] → ¬ NF B)
+    (hS : Fintype.card (SpState Dg E C) = 2 ^ 1600) (hC : Fintype.card C = 2 ^ 512)
+    {β γ δ : Type} (pre : OracleComp (unifSpec + roSpec Msg Dg) β)
+    (A : β → OracleComp (dSpec Msg Dg (SpState Dg E C)) γ)
+    (post : β → γ → OracleComp (unifSpec + hfSpec Msg Dg (SpState Dg E C)) δ)
+    (hpost : ∀ x a, Duplex iv NF (post x a) []) (q : ℕ)
+    (hq : QueryCostAtMost (rpmGame2 pre A post) (queryCost2 (Dg := Dg) P) q) (p : δ → Prop) :
+    Pr{let a ← realGame2 P iv (rpmGame2 pre A post)}[p a] ≤
+        Pr{let a ← romRun2 (simulateQ (hInF (E := E) (C := C)) pre >>= fun x ↦
+          advS2 P iv (A x) >>= fun a ↦ post x a)}[p a] + (q ^ 2 : ℝ≥0∞) / 2 ^ 508 ∧
+      Pr{let a ← romRun2 (simulateQ (hInF (E := E) (C := C)) pre >>= fun x ↦
+          advS2 P iv (A x) >>= fun a ↦ post x a)}[p a] ≤
+        Pr{let a ← realGame2 P iv (rpmGame2 pre A post)}[p a] + (q ^ 2 : ℝ≥0∞) / 2 ^ 508 := by
+  obtain ⟨h1, h2⟩ := transfer2 P iv NF hNF pre A post hpost q hq p
+  exact ⟨h1.trans (by gcongr; exact indiffBound2_le_pow508 hS hC q),
+    h2.trans (by gcongr; exact indiffBound2_le_pow508 hS hC q)⟩
+
+end Transfer
 
 /-- **The two-oracle ROM-to-RPM transfer for Keccak-256**: for a game with an honest part
 hashing through `H`, an adversary with `H`, `π` and `π⁻¹`, and an honest part hashing through
@@ -504,11 +560,9 @@ theorem keccak256_transfer2 {β γ δ : Type}
       Pr{let a ← romRun2 (simulateQ hInF pre >>= fun x ↦
           advS2 keccakPadding KState.zero (A x) >>= fun a ↦ post x a)}[p a] ≤
         Pr{let a ← realGame2 keccakPadding KState.zero (rpmGame2 pre A post)}[p a] +
-          (q ^ 2 : ℝ≥0∞) / 2 ^ 508 := by
-  obtain ⟨h1, h2⟩ := transfer2 keccakPadding KState.zero keccakNF not_keccakNF_of_pad pre A
-    post hpost q hq p
-  exact ⟨h1.trans (by gcongr; exact keccak_indiffBound2_le q),
-    h2.trans (by gcongr; exact keccak_indiffBound2_le q)⟩
+          (q ^ 2 : ℝ≥0∞) / 2 ^ 508 :=
+  transfer2_pow508 keccakPadding KState.zero keccakNF not_keccakNF_of_pad card_kState card_kCap
+    pre A post hpost q hq p
 
 end Common
 end

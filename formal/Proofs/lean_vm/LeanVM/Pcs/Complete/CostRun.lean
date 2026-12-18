@@ -42,6 +42,7 @@ namespace ScriptWordsLE
 
 variable {α β : Type} {B : ℕ}
 
+/-- A bind of two scripts within the word bound stays within it. -/
 theorem bind {p : Script α} {f : α → Script β} (hp : ScriptWordsLE B p)
     (hf : ∀ a, ScriptWordsLE B (f a)) : ScriptWordsLE B (p.bind f) := by
   induction p with
@@ -52,26 +53,34 @@ theorem bind {p : Script α} {f : α → Script β} (hp : ScriptWordsLE B p)
   | commit W k ih => exact ⟨hp.1, ih hp.2⟩
   | query k ih => exact fun r ↦ ih r (hp r)
 
+/-- A returned value sends no word beyond the bound. -/
 theorem ret' (a : α) : ScriptWordsLE B (Script.ret a) := trivial
 
+/-- Sending a list of extension elements stays within the word bound. -/
 theorem sendList : ∀ l : List E, ScriptWordsLE B (Script.sendList l)
   | [] => trivial
   | _ :: l => sendList l
 
+/-- Sending one extension element stays within the word bound. -/
 theorem sendE (x : E) : ScriptWordsLE B (Script.sendE x) := trivial
 
+/-- Sampling one extension element stays within the word bound. -/
 theorem sampleE : ScriptWordsLE B Script.sampleE := fun _ ↦ trivial
 
+/-- Sampling `n` extension elements stays within the word bound. -/
 theorem sampleN : ∀ n, ScriptWordsLE B (Script.sampleN n)
   | 0 => trivial
   | n + 1 => bind sampleE fun _ ↦ bind (sampleN n) fun _ ↦ trivial
 
+/-- A proof-of-work grind stays within the word bound. -/
 theorem grindBits (bits : ℕ) : ScriptWordsLE B (Script.grindBits bits) := by
   unfold Script.grindBits
   split <;> exact trivial
 
+/-- A query stays within the word bound. -/
 theorem queryS : ScriptWordsLE B Script.queryS := fun _ ↦ trivial
 
+/-- The script that follows a verifier program stays within the word bound. -/
 theorem follow [Inhabited α] : ∀ p : VerifierProgram α, ScriptWordsLE B (Script.follow p)
   | .ret _ => trivial
   | .sample k => fun c ↦ follow (k c)
@@ -81,6 +90,7 @@ theorem follow [Inhabited α] : ∀ p : VerifierProgram α, ScriptWordsLE B (Scr
   | .commit .. => trivial
   | .query .. => trivial
 
+/-- A sumcheck stays within the word bound. -/
 theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     ∀ (modes : List (Option E)) (st : σ),
       ScriptWordsLE B (LeanVM.Prover.sumcheckBy round fold modes st)
@@ -89,6 +99,7 @@ theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) 
     bind (sendList _) fun _ ↦ bind sampleE fun _ ↦
       bind (sumcheckBy round fold modes _) fun _ ↦ trivial
 
+/-- The fold rounds stay within the word bound. -/
 theorem foldRoundsA (k : ℕ) (w p : Array E) :
     ScriptWordsLE B (LeanVM.Prover.foldRoundsA k w p) :=
   bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
@@ -107,6 +118,7 @@ theorem wordsLE_groundFoldRounds {B : ℕ} (bits : ℕ) :
       (ScriptWordsLE.grindBits _) fun _ ↦ ScriptWordsLE.bind ScriptWordsLE.sampleE fun _ ↦ ?_
     exact wordsLE_groundFoldRounds bits k _ _
 
+/-- Three entries per index give three times the length. -/
 theorem length_flatMap_three {γ : Type} (f g h : ℕ → γ) :
     ∀ l : List ℕ, (l.flatMap fun j ↦ [f j, g j, h j]).length = 3 * l.length
   | [] => rfl
@@ -152,31 +164,37 @@ theorem wordsLE_proveWhir (height : ℕ) (levels : List Level) (n : ℕ) (words 
 
 /-! ## The script after a move -/
 
+/-- A send keeps a script within the word bound. -/
 theorem optWordsLE_afterSend {α : Type} {B : ℕ} {S : Option (Script α)} (h : OptWordsLE B S) :
     OptWordsLE B (Script.afterSend S) := by
   rcases S with _ | S <;> try trivial
   cases S <;> trivial
 
+/-- A sampled challenge keeps a script within the word bound. -/
 theorem optWordsLE_afterSample {α : Type} {B : ℕ} {S : Option (Script α)} (c : E)
     (h : OptWordsLE B S) : OptWordsLE B (Script.afterSample c S) := by
   rcases S with _ | S <;> try trivial
   cases S <;> first | trivial | exact h c
 
+/-- A grind keeps a script within the word bound. -/
 theorem optWordsLE_afterGrind {α : Type} {B : ℕ} {S : Option (Script α)} (h : OptWordsLE B S) :
     OptWordsLE B (Script.afterGrind S) := by
   rcases S with _ | S <;> try trivial
   cases S <;> trivial
 
+/-- A commitment keeps a script within the word bound. -/
 theorem optWordsLE_afterCommit {α : Type} {B : ℕ} {S : Option (Script α)} (h : OptWordsLE B S) :
     OptWordsLE B (Script.afterCommit S) := by
   rcases S with _ | S <;> try trivial
   cases S <;> first | trivial | exact h.2
 
+/-- A query answer keeps a script within the word bound. -/
 theorem optWordsLE_afterQuery {α : Type} {B : ℕ} {S : Option (Script α)} (rows : List (List K))
     (h : OptWordsLE B S) : OptWordsLE B (Script.afterQuery rows S) := by
   rcases S with _ | S <;> try trivial
   cases S <;> first | trivial | exact h rows
 
+/-- A script within the word bound gives a word of at most that length. -/
 theorem wordOf_length {α : Type} {B : ℕ} {S : Option (Script α)} (h : OptWordsLE B S) (x : ℕ) :
     (Script.wordOf S x).length ≤ B := by
   rcases S with _ | S

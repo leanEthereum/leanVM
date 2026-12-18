@@ -315,12 +315,12 @@ end LogPotential
 
 end Rom
 
-/-! ## Keccak-256 fixed on the inputs of one length -/
+/-! ## The hash fixed on the inputs of one length -/
 
 namespace Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open LeanVM (KeccakCalls)
+open LeanVM (HashCalls)
 
 /-- The hash inputs of `n` bytes. -/
 abbrev ofLength (n : ℕ) : Bytes → Prop := fun x ↦ x.length = n
@@ -329,45 +329,45 @@ abbrev ofLength (n : ℕ) : Bytes → Prop := fun x ↦ x.length = n
 noncomputable instance instFintypeOfLength (n : ℕ) : Fintype {x // ofLength n x} :=
   inferInstanceAs (Fintype (List.Vector UInt8 n))
 
-variable {α : Type} (n : ℕ)
+variable {dw : ℕ} {α : Type} (n : ℕ)
 
-/-- **The logged experiment with Keccak-256 fixed on the inputs of `n` bytes**: it has the
+/-- **The logged experiment with the hash fixed on the inputs of `n` bytes**: it has the
 distribution of adversary's output, verdict and final log of drawing a uniform table on the hash
 inputs of `n` bytes and running the experiment programmed by it. -/
-theorem logExperiment_evalDistEq_ofLength (d : Digest256) (A : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool) :
+theorem logExperiment_evalDistEq_ofLength (d : Digest dw) (A : OracleComp (HashCalls dw) α)
+    (V : α → OracleComp (HashCalls dw) Bool) :
     logExperiment A V =ᵈ
-      (($ᵗ ({x // ofLength n x} → Digest256)) >>= fun O ↦
+      (($ᵗ ({x // ofLength n x} → Digest dw)) >>= fun O ↦
         logExperimentProg (ofLength n) (tableFn (ofLength n) d O) A V) :=
   logExperiment_evalDistEq (ofLength n) d A V
 
 /-- The probability of an event of the logged experiment is the average, over the tables on the
 hash inputs of `n` bytes, of its probability in the programmed experiment. -/
-theorem prEvent_logExperiment_ofLength_eq_sum_div (d : Digest256) (A : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool) (ev : (α × Bool) → Log → Prop) :
+theorem prEvent_logExperiment_ofLength_eq_sum_div (d : Digest dw) (A : OracleComp (HashCalls dw) α)
+    (V : α → OracleComp (HashCalls dw) Bool) (ev : (α × Bool) → Log dw → Prop) :
     Pr{let z ← logExperiment A V}[ev z.1 z.2] =
-      (∑ O : {x // ofLength n x} → Digest256,
+      (∑ O : {x // ofLength n x} → Digest dw,
         Pr{let z ← logExperimentProg (ofLength n) (tableFn (ofLength n) d O) A V}[ev z.1 z.2]) /
-          Fintype.card ({x // ofLength n x} → Digest256) :=
+          Fintype.card ({x // ofLength n x} → Digest dw) :=
   prEvent_logExperiment_eq_sum_div (ofLength n) d A V ev
 
 /-- A bound on an event of the adversary's output, the verdict and the final log that holds in
-the experiment with Keccak-256 programmed on the inputs of `n` bytes by `O`, for every `O`, holds
+the experiment with the hash programmed on the inputs of `n` bytes by `O`, for every `O`, holds
 in the logged experiment. -/
-theorem prEvent_logExperiment_le_of_forall_ofLength (A : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool) (ev : (α × Bool) → Log → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : Bytes → Digest256,
+theorem prEvent_logExperiment_le_of_forall_ofLength (A : OracleComp (HashCalls dw) α)
+    (V : α → OracleComp (HashCalls dw) Bool) (ev : (α × Bool) → Log dw → Prop) {ε : ℝ≥0∞}
+    (h : ∀ O : Bytes → Digest dw,
       Pr{let z ← logExperimentProg (ofLength n) O A V}[ev z.1 z.2] ≤ ε) :
     Pr{let z ← logExperiment A V}[ev z.1 z.2] ≤ ε :=
   prEvent_logExperiment_le_of_forall (ofLength n) A V ev h
 
 /-- A bound on an event of the adversary's output, the verdict and the final cache that holds in
-the experiment with Keccak-256 programmed on the inputs of `n` bytes by `O`, for every `O`, holds
+the experiment with the hash programmed on the inputs of `n` bytes by `O`, for every `O`, holds
 in VCVio's `romExperiment`. -/
-theorem prEvent_romExperiment_le_of_forall_ofLength (A : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool)
-    (ev : (α × Bool) → KeccakCalls.QueryCache → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : Bytes → Digest256,
+theorem prEvent_romExperiment_le_of_forall_ofLength (A : OracleComp (HashCalls dw) α)
+    (V : α → OracleComp (HashCalls dw) Bool)
+    (ev : (α × Bool) → (HashCalls dw).QueryCache → Prop) {ε : ℝ≥0∞}
+    (h : ∀ O : Bytes → Digest dw,
       Pr{let z ← logExperimentProg (ofLength n) O A V}[ev z.1 (cacheOf z.2)] ≤ ε) :
     Pr{let z ← romExperiment A V}[ev z.1 z.2] ≤ ε :=
   prEvent_romExperiment_le_of_forall (ofLength n) A V ev h

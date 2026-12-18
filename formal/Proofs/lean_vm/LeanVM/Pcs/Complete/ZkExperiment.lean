@@ -121,6 +121,7 @@ theorem zkCommit_some (π : KeccakState → Id KeccakState) {n : ℕ} (logInvRat
 
 /-! ## The layout's functions, three ways -/
 
+/-- Evaluating the zero-knowledge commitment with a function is that commitment with it. -/
 theorem evalK_zkCommit (g : KeccakState → KeccakState) {n : ℕ} (logInvRate : ℕ)
     (data : Vector K (2 ^ n)) (masks : List (Vector K (2 ^ (n + 2)))) :
     evalK g (Prover.Zk.commit callKeccakF1600 logInvRate data masks) =
@@ -128,6 +129,7 @@ theorem evalK_zkCommit (g : KeccakState → KeccakState) {n : ℕ} (logInvRate :
   rw [zkCommit_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
+/-- Evaluating the folds verifier with a function is the verifier with that function. -/
 theorem evalK_verifyFoldsWith (g : KeccakState → KeccakState) (shape : Shape)
     (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof) :
     evalK g (verifyFoldsWith callKeccakF1600 shape commitment claim proof) =
@@ -135,6 +137,7 @@ theorem evalK_verifyFoldsWith (g : KeccakState → KeccakState) (shape : Shape)
   rw [verifyFoldsWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
+/-- The zero-knowledge commitment in the random-permutation model is the simulated commitment. -/
 theorem toOracleComp_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^ n))
     (masks : List (Vector K (2 ^ (n + 2)))) :
     Rpm.toOracleComp (Prover.Zk.commit Rpm.queryPermutation logInvRate data masks) =
@@ -145,6 +148,7 @@ theorem toOracleComp_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^
     zkCommit_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- The zero-knowledge proof in the random-permutation model is the simulated proof. -/
 theorem toOracleComp_zkProve {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩)
     (p : Vector E n) (fuel : ℕ) :
     Rpm.toOracleComp (Prover.Zk.prove Rpm.queryPermutation c p fuel) =
@@ -154,6 +158,7 @@ theorem toOracleComp_zkProve {n logInvRate : ℕ} (c : Committed ⟨n + 2, logIn
     zkProve_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- The proof in the random-permutation model is the simulated proof. -/
 theorem toOracleComp_prove {shape : Shape} (c : Committed shape) (point : Vector E shape.n)
     (fuel : ℕ) :
     Rpm.toOracleComp (Prover.prove Rpm.queryPermutation c point fuel) =
@@ -163,6 +168,7 @@ theorem toOracleComp_prove {shape : Shape} (c : Committed shape) (point : Vector
     prove_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- The folds verifier in the random-permutation model is the simulated verifier. -/
 theorem toOracleComp_verifyFoldsWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     Rpm.toOracleComp (verifyFoldsWith Rpm.queryPermutation shape commitment claim proof) =
