@@ -7,7 +7,8 @@ import LeanVM.Compiler.Sound.Obl.Check
 The back end's obligations at the guest (`Guest/Compiled/Obl/`) are proved by hand over a few tables of
 guest functions and by kernel evaluation over runs of them. This writes, from the guest's core
 program (`Data.coreFunctions`, read from the `.olean`s of `LeanVM.Guest.CoreData`) and its
-functions' stable names (`Data/Names.lean`), what of that depends on the guest's numbering:
+functions' compiler and stable names (`Data/NameStrings.lean`: function `j`, of id `j + 1`, is named
+`N.«s»` where `I.«s» = j`), what of that depends on the guest's numbering:
 
 * `Obl/GuestXTab.lean`: the `ext` families, `mainTab` (the `opening_queries` specializations, their
   shapes and loop helpers from B1's `openingQueriesLoops`, each body checked to call its loop),
@@ -51,10 +52,10 @@ def handFacts : List (String × String) := [
   ("verify_bus_gkr", "`lookTab` (Lookup), `guestXIdx`"),
   ("exponent_tables", "`guestTab_xpost` (Eval/Misc), `ExpPost` (Guest)"),
   ("main_loop2", "`guestTab.pows`, its range checks' bound"),
-  ("list_split", "`postNames` (Eval/Misc)"),
-  ("log2_ceil_in_the_exponent__L0_L34", "`postNames` (Eval/Misc)")]
+  ("list_split", "`postIds` (Eval/Misc)"),
+  ("log2_ceil_in_the_exponent__L0_L34", "`postIds` (Eval/Misc)")]
 
-/-- The functions with a postcondition in `guestTab` (`Eval/Misc.postNames`), by stable name. -/
+/-- The functions with a postcondition in `guestTab` (`Eval/Misc.postIds`), by stable name. -/
 def postNames : List String := ["list_split", "log2_ceil_in_the_exponent__L0_L34"]
 
 /-- The families of which every function has an entry in `guestTab` (by its name). -/
@@ -88,10 +89,9 @@ def osRun : Nat := 1
 
 /-! ## Reading the guest -/
 
-/-- B1's `OqShape`: its nine numbers and `vs`. -/
+/-- B1's `OqShape`: its four numbers (`base`, `folds`, `leafCells`, `pd`), the specialization's name's. -/
 structure Shape where
   ps : List Nat
-  vs : List Nat
   deriving BEq
 
 /-- `e` with its outer `let`s and `have`s substituted (a long list literal elaborates to them). -/
@@ -111,22 +111,28 @@ partial def zlist {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
 def shape (e : Expr) : R Shape := do
   match ← app e with
   | (`LeanVM.Guest.B1.OqShape.mk, args) =>
-      if args.size != 10 then bad "an OqShape" e
-      else return ⟨← (args.extract 0 9).toList.mapM (nat ∘ zeta), ← zlist nat args[9]!⟩
+      if args.size != 4 then bad "an OqShape" e
+      else return ⟨← args.toList.mapM (nat ∘ zeta)⟩
   | _ => bad "an OqShape" e
 
-/-- An entry of `openingQueriesLoops`: the specialization's name, its loop helper's, its shape. -/
-def loopEntry (e : Expr) : R (String × String × Shape) := do
+/-- An entry of `openingQueriesLoops`: the specialization's id, its loop helper's, its shape (the id of its
+`opening_first` left out). -/
+def loopEntry (e : Expr) : R (FnId × FnId × Shape) := do
   match ← app e with
   | (``Prod.mk, #[_, _, a, b]) =>
     match ← app (zeta b) with
-    | (``Prod.mk, #[_, _, l, s]) => return (← str (zeta a), ← str (zeta l), ← shape (zeta s))
+    | (``Prod.mk, #[_, _, l, c]) =>
+      match ← app (zeta c) with
+      | (``Prod.mk, #[_, _, _, s]) => return (← nat (zeta a), ← nat (zeta l), ← shape (zeta s))
+      | _ => bad "a pair" c
     | _ => bad "a pair" b
   | _ => bad "a pair" e
 
 /-- The guest as the generator reads it. -/
 structure Guest where
   fns : Array Fn
+  /-- Each function's compiler name, by index. -/
+  names : Array String
   /-- Each function's stable name, by index. -/
   stable : Array String
   /-- B1's specializations of `opening_queries`: name, loop helper, shape. -/
@@ -142,28 +148,35 @@ def readGuest (env : Environment) : Except String Guest := do
   let fns ← (list fn (← defValue env `LeanVM.Guest.Data.coreFunctions)).run env
   let count ← (nat (← defValue env `LeanVM.Guest.Data.coreCount)).run env
   unless fns.length == count do throw s!"coreCount {count}, but {fns.length} core functions"
-  let some mi := env.getModuleIdx? `LeanVM.Guest.Data.Names | throw "no module Data.Names"
-  let some md := env.header.moduleData[mi.toNat]? | throw "no data of Data.Names"
+  let some mi := env.getModuleIdx? `LeanVM.Guest.Data.NameStrings | throw "no module Data.NameStrings"
+  let some md := env.header.moduleData[mi.toNat]? | throw "no data of Data.NameStrings"
   let iNs := `LeanVM.Guest.Data.I
-  let mut slots : Array (Option String) := Array.replicate count none
+  let mut slots : Array (Option (String × String)) := Array.replicate count none
   for n in md.constNames do
     if n.getPrefix == iNs then
       if let .str _ s := n then
         let j ← (nat (← defValue env n)).run env
         unless j < count && slots[j]!.isNone do throw s!"Data.I.«{s}» := {j}: not a free index"
-        slots := slots.set! j (some s)
         let nm ← (str (← defValue env (`LeanVM.Guest.Data.N ++ .str .anonymous s))).run env
-        unless nm == fns[j]!.name do throw s!"Data.N.«{s}» is {nm}, function {j} is {fns[j]!.name}"
-  let stable ← slots.mapIdxM fun j s? => match s? with
+        slots := slots.set! j (some (s, nm))
+  for (f, j) in fns.zipIdx do
+    unless f.id == j + 1 do throw s!"function {j} has the id {f.id}, not {j + 1}"
+  let named ← slots.mapIdxM fun j s? => match s? with
     | some s => pure s
     | none => throw s!"function {j} has no stable name"
   let loops ← (zlist loopEntry (← defValue env `LeanVM.Guest.B1.openingQueriesLoops)).run env
-  return ⟨fns.toArray, stable, loops⟩
+  let names := named.map (·.2)
+  let nameOf (f : FnId) : String := names.getD (f - 1) ""
+  return ⟨fns.toArray, names, named.map (·.1), loops.map fun (a, l, s) => (nameOf a, nameOf l, s)⟩
+
+/-- The compiler's name of the function of id `f` (index `f - 1`). -/
+def Guest.nameOf (G : Guest) (f : FnId) : String := G.names.getD (f - 1) ""
+
 
 /-! ## The families -/
 
 /-- The functions a block calls, every branch and arm. -/
-partial def calls : List Stmt → List String
+partial def calls : List Stmt → List FnId
   | [] => []
   | s :: ss =>
     let here := match s with
@@ -184,8 +197,7 @@ def nums (pre name : String) : Option (List Nat) :=
 /-- A shape's path depth and `base`, the walk's keys. -/
 def pdBase (s : Shape) : String := s!"{s.ps.getD 3 0} {s.ps.getD 0 0}"
 
-def pShape (s : Shape) : String :=
-  s!"⟨{", ".intercalate (s.ps.map toString)}, [{", ".intercalate (s.vs.map toString)}]⟩"
+def pShape (s : Shape) : String := s!"⟨{", ".intercalate (s.ps.map toString)}⟩"
 
 structure Main where
   idx : Nat
@@ -229,50 +241,50 @@ def armSqueezes (arm : List Stmt) (sv : V) : Option Nat :=
     | _ => none
 
 def tables (G : Guest) : Except String Tables := do
-  let idxOf : Std.HashMap String Nat := G.fns.foldl (init := {}) fun m f => m.insert f.name m.size
+  let idxOf : Std.HashMap String Nat := G.names.foldl (init := {}) fun m n => m.insert n m.size
   let stableIdx : Std.HashMap String Nat :=
     (List.range G.stable.size).foldl (init := {}) fun m j => m.insert G.stable[j]! j
   let byStable (s : String) : Except String Nat := match stableIdx[s]? with
     | some j => .ok j
     | none => .error s!"no core function of stable name {s}"
-  let named (pre : String) : List (Nat × Fn) :=
+  let named (pre : String) : List (Nat × String × Fn) :=
     (List.range G.fns.size).filterMap fun j =>
-      if G.fns[j]!.name.startsWith (pre ++ "__L") then some (j, G.fns[j]!) else none
+      if G.names[j]!.startsWith (pre ++ "__L") then some (j, G.names[j]!, G.fns[j]!) else none
   let entryOf (name : String) : Except String (String × Shape) := do
     let some (l, s) := G.loops.lookup name | throw s!"{name} has no entry in openingQueriesLoops"
     unless nums "opening_queries" name == some s.ps do throw s!"{name}'s shape {pShape s}"
     return (l, s)
-  let mains ← (named "opening_queries").mapM fun (j, f) => do
-    let (l, s) ← entryOf f.name
-    unless (calls f.body).contains l do throw s!"{f.name} does not call its loop helper {l}"
-    let some li := idxOf[l]? | throw s!"{f.name}'s loop helper {l} is not a core function"
-    return { idx := j, name := f.name, shape := s, loop := l, loopIdx := li : Main }
+  let mains ← (named "opening_queries").mapM fun (j, name, f) => do
+    let (l, s) ← entryOf name
+    let some li := idxOf[l]? | throw s!"{name}'s loop helper {l} is not a core function"
+    unless (calls f.body).contains (li + 1) do throw s!"{name} does not call its loop helper {l}"
+    return { idx := j, name, shape := s, loop := l, loopIdx := li : Main }
   unless mains.length == G.loops.length do
     throw s!"{mains.length} opening_queries specializations, {G.loops.length} in openingQueriesLoops"
   let loops := sortBy (·.loopIdx) mains
   unless (loops.map (·.loopIdx)).eraseDups.length == loops.length do
     throw "two opening_queries specializations share a loop helper"
-  let lqs : List Lq ← (named "level_queries").mapM fun (j, f) => do
+  let lqs : List Lq ← (named "level_queries").mapM fun (j, name, f) => do
     let isCall : Stmt → Bool
-      | .call g _ _ => g.startsWith "opening_queries__L"
+      | .call g _ _ => (G.nameOf g).startsWith "opening_queries__L"
       | _ => false
     match (List.range f.body.length).filter (fun i => isCall (f.body.getD i (.ret []))) with
     | [i] =>
       let m := match f.body.getD i (.ret []) with
-        | .call g _ _ => g
+        | .call g _ _ => G.nameOf g
         | _ => ""
-      let some ns := nums "level_queries" f.name | throw s!"{f.name}: not a specialization"
+      let some ns := nums "level_queries" name | throw s!"{name}: not a specialization"
       let (q, base, d, cd) := (ns.getD 0 0, ns.getD 1 0, ns.getD 4 0, ns.getD 5 0)
       let (n, odd) := if base == 1 then (q / 2, q % 2) else (q, 0)
       let (_, s) ← entryOf m
       unless s.ps.getD 3 0 == d - cd && s.ps.getD 0 0 == base do
-        throw s!"{f.name} calls {m}, not of its path depth and base"
+        throw s!"{name} calls {m}, not of its path depth and base"
       let spec := s!"{n} {odd} {base} {d} {cd}"
-      return ({ idx := j, name := f.name, main := m, site := i, spec } : Lq)
-    | is => throw s!"{f.name} calls opening_queries at {is.length} statements, not one"
-  let os : List (Nat × String × List OsSite) ← (named "open_stacked").mapM fun (j, f) => do
+      return ({ idx := j, name, main := m, site := i, spec } : Lq)
+    | is => throw s!"{name} calls opening_queries at {is.length} statements, not one"
+  let os : List (Nat × String × List OsSite) ← (named "open_stacked").mapM fun (j, name, f) => do
     let callsInto (pre : String) : Stmt → Bool
-      | .dispatch _ fs _ _ => !fs.isEmpty && fs.all (·.startsWith pre)
+      | .dispatch _ fs _ _ => !fs.isEmpty && fs.all fun g => (G.nameOf g).startsWith pre
       | _ => false
     let body := f.body.toArray
     let mut sites : List OsSite := []
@@ -280,22 +292,22 @@ def tables (G : Guest) : Except String Tables := do
       let .dispatch x fsQ _ _ := body[i]! | continue
       unless callsInto "level_queries__L" body[i]! do continue
       let some k := (List.range i).reverse.find? fun k => callsInto "level_positions__L" body[k]!
-        | throw s!"{f.name}: the level_queries dispatch at {i} has no level_positions dispatch before it"
-      let .dispatch _ _ argsP _ := body[k]! | throw s!"{f.name}: statement {k}"
+        | throw s!"{name}: the level_queries dispatch at {i} has no level_positions dispatch before it"
+      let .dispatch _ _ argsP _ := body[k]! | throw s!"{name}: statement {k}"
       let isMatch : Stmt → Bool
         | .match_ y _ => y == x
         | _ => false
       let some m := (List.range k).reverse.find? fun m => isMatch body[m]!
-        | throw s!"{f.name}: the level_positions dispatch at {k} has no match on its selector before it"
-      let .match_ _ arms := body[m]! | throw s!"{f.name}: statement {m}"
+        | throw s!"{name}: the level_positions dispatch at {k} has no match on its selector before it"
+      let .match_ _ arms := body[m]! | throw s!"{name}: statement {m}"
       let sv := argsP.getD 9 default
       let Ss ← (List.range fsQ.length).mapM fun r =>
         match armSqueezes (arms.getD r []) sv with
         | some S => pure S
-        | none => throw s!"{f.name}: arm {r} of the match at {m} sets no squeeze count"
+        | none => throw s!"{name}: arm {r} of the match at {m} sets no squeeze count"
       sites := sites ++ [(i, k, m, Ss)]
-    if sites.isEmpty then throw s!"{f.name}: no level_queries dispatch"
-    return (j, f.name, sites)
+    if sites.isEmpty then throw s!"{name}: no level_queries dispatch"
+    return (j, name, sites)
   let vs ← byStable "verify_sub"
   let look ← byStable "verify_bus_gkr"
   if mains.isEmpty || lqs.isEmpty || os.isEmpty then throw "a family of ext functions is empty"
@@ -425,6 +437,7 @@ def misc (count : Nat) (vsParams : String) : String :=
   header "Eval.Misc" "The guest's facts the composition reads off the data: `verify_sub` with B1's facts, the
   table's postconditions and relations, the skipped functions' names." ++
   "public import LeanVM.Guest.Data.Core
+public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Compiled.Obl.GuestTab
 public import LeanVM.Compiler.Sound.Obl.CheckSound
 
@@ -438,32 +451,32 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Guest LeanVM.C
 theorem evalVs : chkFnF guestTab vsFacts (Data.coreFunctions.getD vsIdx default) = true := by
   decide +kernel
 
-/-- `verify_sub`'s name and parameters. -/
-theorem vs_fn : (Data.coreFunctions.getD vsIdx default).name = \"verify_sub\" ∧
+/-- `verify_sub`'s index (its stable name's) and parameters. -/
+theorem vs_fn : vsIdx = Data.I.«verify_sub» ∧
     (Data.coreFunctions.getD vsIdx default).params = " ++ vsParams ++ " := by
   decide +kernel
 
 /-- `verify_sub` takes the exponent table as argument `4`. -/
-theorem vs_xpre : (guestTab.sig \"verify_sub\").xpre = [(4, 0)] := by decide +kernel
+theorem vs_xpre : (guestTab.sig (vsIdx + 1)).xpre = [(4, 0)] := by decide +kernel
 
 /-- The guest's core program has `" ++ toString count ++ "` functions. -/
 theorem core_length : Data.coreFunctions.length = " ++ toString count ++ " := by decide +kernel
 
 /-- Only `exponent_tables` has an `xpost`: its return is in relation `0`. -/
 theorem guestTab_xpost : ∀ p ∈ guestTab.sigs, p.2.xpost ≠ [] →
-    p.1 = \"exponent_tables\" ∧ p.2.xpost = [(0, 0)] := by
+    p.1 = Data.I.«exponent_tables» + 1 ∧ p.2.xpost = [(0, 0)] := by
   decide +kernel
 
-/-- The functions with a postcondition. -/
-def postNames : List String := [" ++ ", ".intercalate (postNames.map String.quote) ++ "]
+/-- The functions with a postcondition, by id. -/
+def postIds : List FnId := [" ++ ", ".intercalate (postNames.map fun n => s!"Data.I.«{n}» + 1") ++ "]
 
-/-- Only `postNames` have a postcondition. -/
-theorem guestTab_post : ∀ p ∈ guestTab.sigs, p.2.post ≠ [] → p.1 ∈ postNames := by
+/-- Only `postIds` have a postcondition. -/
+theorem guestTab_post : ∀ p ∈ guestTab.sigs, p.2.post ≠ [] → p.1 ∈ postIds := by
   decide +kernel
 
 /-- The functions the analysis skips have no postcondition. -/
 theorem skip_names : ((vsIdx :: guestXIdx).all fun j =>
-    !postNames.contains (Data.coreFunctions.getD j default).name) = true := by
+    !postIds.contains (Data.coreFunctions.getD j default).id) = true := by
   decide +kernel
 " ++ closing
 
@@ -493,7 +506,7 @@ def allModule (mods : List String) (count : Nat) (eRuns : List Run) (T : Tables)
   "/-
   LeanVM.Guest.Compiled.Obl.Eval.All
 
-  Generated by `lake exe guest-oblgen` (lean_vm/cli/GuestOblGen.lean); do not edit.
+  Generated by `lake exe guest-oblgen` (Proofs/lean_vm/cli/GuestOblGen.lean); do not edit.
   The evaluations of `Eval/` put together: the analysis over every guest function it does not skip,
   and each `ext` family's check over its whole table.
 -/
@@ -546,7 +559,7 @@ def run (check : Bool) : IO UInt32 := do
   let G ← IO.ofExcept (readGuest env)
   let count := G.fns.size
   let stableSet : Std.HashSet String := G.stable.foldl (init := {}) (·.insert ·)
-  let nameSet : Std.HashSet String := G.fns.foldl (init := {}) fun s f => s.insert f.name
+  let nameSet : Std.HashSet String := G.names.foldl (init := {}) (·.insert ·)
   -- the hand-written facts' functions, `guestTab`'s keys among them
   let mut missing : Array String := #[]
   for (s, what) in handFacts do
@@ -563,11 +576,11 @@ def run (check : Bool) : IO UInt32 := do
       missing := missing.push s!"no core function of stable name {k}: its entry of `guestTab`"
   for k in postNames do
     unless stableSet.contains k do
-      missing := missing.push s!"no core function {k}: `postNames` (Eval/Misc)"
+      missing := missing.push s!"no core function {k}: `postIds` (Eval/Misc)"
   for pre in tabFamilies do
-    for f in G.fns do
-      if f.name.startsWith pre && !keys.contains f.name then
-        missing := missing.push s!"{f.name}: no entry in `guestTab`, as every `{pre}…` has"
+    for n in G.names do
+      if n.startsWith pre && !keys.contains n then
+        missing := missing.push s!"{n}: no entry in `guestTab`, as every `{pre}…` has"
   unless missing.isEmpty do
     for m in missing do IO.eprintln s!"guest-oblgen: {m}"
     return 1

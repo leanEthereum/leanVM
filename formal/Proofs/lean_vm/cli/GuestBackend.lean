@@ -1,6 +1,7 @@
 import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
-import LeanVM.Guest.Data.Functions
+import LeanVM.Cli.Functions
+import LeanVM.Cli.Names
 import LeanVM.Compiler.Invariants
 import LeanVM.Compiler.Lines
 import LeanVM.Compiler.Moded
@@ -15,13 +16,13 @@ import LeanVMTests.Programs.Fixes
 /-!
 # `guest-backend`: the guest compiled by the Lean back end
 
-Run from `lean_vm`.
+Run from `formal/Proofs/lean_vm`.
 
 * `lake exe guest-backend check` elaborates the guest (`Dsl.Program.assemble` of its program list), compiles it with `Compiler.compileTraced`
-  and compares the result with the statement's program, `assemble Data.functions Data.logSize`
-  (`LeanVM.Guest.Data.Functions`, the function table over `Statement/Data/`'s blocks): the compiled functions against
-  `Data.functions`, value for value (`Assembled.toFunctions`), and every slot of the program, the
-  padding included (`instructionAtPc`). It fails on any difference and names the first. It
+  and compares the result with the statement's program (`Cli.guestFunctions`, the function table over
+  `Spec/Data/`'s blocks, at `Data.logSize`): the compiled functions against it, value for value
+  (`Assembled.toFunctions`, named as the front end names them, `Cli.fnNames`), and every slot of the program,
+  the padding included (`instructionAtPc`). It fails on any difference and names the first. It
   also evaluates the back end's invariants (`Compiler.invariants`).
 * `lake exe guest-backend functions [N]` is the comparison with every function resolved at the
   statement's layout, so that each function is compared on its own: the count of identical
@@ -44,23 +45,23 @@ Run from `lean_vm`.
   the statement's.
 -/
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Compiler
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Compiler LeanVM.Cli
 
 namespace GuestBackend
 
 /-! ## The statement's bytecode -/
 
-/-- The statement's program (`Guest/Data/Functions.lean`): its functions `(name, entry, length)`, each
+/-- The statement's program (`Cli.guestFunctions`): its functions `(name, entry, length)`, each
 function's instructions, and its log size. -/
 structure Reference where
   fns : Array (String × Nat × Nat)
   code : Array OffsetInstruction
   logSize : Nat
 
-/-- The functions of `Data.functions`, one after another. -/
+/-- The statement's functions, one after another. -/
 def reference : Reference :=
-  { fns := (Data.functions.map fun f => (f.name, f.entryPc, f.instructionCount)).toArray,
-    code := Data.functions.foldl (init := #[]) fun acc f =>
+  { fns := (guestFunctions.map fun f => (f.name, f.entryPc, f.instructionCount)).toArray,
+    code := guestFunctions.foldl (init := #[]) fun acc f =>
       acc ++ ((List.range f.instructionCount).map f.instructionAt).toArray,
     logSize := Data.logSize }
 
@@ -87,24 +88,28 @@ def atReference (ref : Reference) (P : List TracedFn) : IO Assembled := do
   let (fns, slots) ← orThrow (lowerProgram P)
   let (fns, _) := withTables fns slots
   let size := 2 ^ ref.logSize
-  let entry : SMap Nat := ref.fns.foldl (init := {}) fun m (name, e, _) => m.insert name e
-  let frame : SMap Nat := fns.foldl (init := {}) fun m f => m.insert f.name f.frameSize
+  let names := fnNames P
+  let refEntry : Std.HashMap String Nat := ref.fns.foldl (init := {}) fun m (name, e, _) => m.insert name e
+  let entry : FMap Nat := fns.foldl (init := {}) fun m f => m.insert f.id (refEntry.getD (names f.id) 0)
+  let frame : FMap Nat := fns.foldl (init := {}) fun m f => m.insert f.id f.frameSize
   let tablesBase := match (ref.code[0]? : Option OffsetInstruction) with
-    | some (.set o _ _) => o
+    | some (.set o _ _ _) => o
     | _ => 0
   let l : Layout := { entry, frame, tablesBase, sentinel := size - 1, gpow := gpowTable size }
   return assembleAt l size fns
 
-/-- Compare `ours` with the statement's program function by function; the number of identical
-functions and the differing ones `(name, our length, its length, first differing offset)`. -/
-def compareFns (ref : Reference) (ours : Assembled) :
+/-- Compare `ours` with the statement's program function by function, ours named by `names`; the number of
+identical functions and the differing ones `(name, our length, its length, first differing offset)`. -/
+def compareFns (ref : Reference) (names : FnId → String) (ours : Assembled) :
     Nat × Nat × Array (String × Nat × Nat × Nat) := Id.run do
   let mut same := 0
   let mut sameIns := 0
   let mut bad := #[]
   for i in List.range (max ref.fns.size ours.fns.size) do
     let (rn, re, rl) := ref.fns.getD i ("-", 0, 0)
-    let (on, oe, ol) := ours.fns.getD i ("-", 0, 0)
+    let (on, oe, ol) := match ours.fns[i]? with
+      | some (f, e, l) => (names f, e, l)
+      | none => ("-", 0, 0)
     let n := min rl ol
     let mut first := n
     let mut eq := 0
@@ -116,8 +121,8 @@ def compareFns (ref : Reference) (ours : Assembled) :
     else bad := bad.push (if rn == on then rn else s!"{on}/{rn}", ol, rl, first)
   return (same, sameIns, bad)
 
-def report (ref : Reference) (ours : Assembled) (limit : Nat) : IO Bool := do
-  let (same, sameIns, bad) := compareFns ref ours
+def report (ref : Reference) (names : FnId → String) (ours : Assembled) (limit : Nat) : IO Bool := do
+  let (same, sameIns, bad) := compareFns ref names ours
   IO.println s!"functions: {same} of {ref.fns.size} identical ({ours.fns.size} compiled)"
   IO.println s!"instructions: {sameIns} of {ref.code.size} equal at their offset ({ours.code.size} compiled)"
   for (name, ol, rl, first) in bad.toList.take limit do
@@ -132,19 +137,18 @@ def selfChecks (name : String) (traced : List TracedFn) : IO Bool := do
     unless ok do IO.println s!"{name}: FAILED: {what}"
   return checks.all (·.2)
 
-/-- Whether the compiled functions are the statement's, value for value: names, entries, lengths
-and chunks. -/
-def sameFunctions (ours : Assembled) : Bool :=
-  let fs := ours.toFunctions
-  fs.length == Data.functions.length && (fs.zip Data.functions).all fun (a, b) =>
-    a.name == b.name && a.entryPc == b.entryPc && a.instructionCount == b.instructionCount &&
+/-- Whether the compiled functions are the statement's, value for value: names (ours by `names`), entries,
+lengths and chunks. -/
+def sameFunctions (names : FnId → String) (ours : Assembled) : Bool :=
+  let fs := (ours.fns.toList.map (·.1)).zip ours.toFunctions
+  fs.length == guestFunctions.length && (fs.zip guestFunctions).all fun ((id, a), b) =>
+    names id == b.name && a.entryPc == b.entryPc && a.instructionCount == b.instructionCount &&
       a.chunks == b.chunks
 
-/-- The first slot at which the statement's program, `assemble Data.functions Data.logSize`, and
-the compiled one differ, the padding included. -/
+/-- The first slot at which the statement's program and the compiled one differ, the padding included. -/
 def firstDifference (ours : Assembled) : Option Nat :=
   (List.range (2 ^ Data.logSize)).find? fun pc =>
-    instructionAtPc Data.functions pc != ours.code.getD pc .padding
+    instructionAtPc guestFunctions pc != ours.code.getD pc .padding
 
 def check : IO UInt32 := do
   let ref := reference
@@ -152,29 +156,30 @@ def check : IO UInt32 := do
   let sound ← selfChecks "guest" (P.map (·.1))
   if sound then IO.println "the back end's invariants hold"
   let ours ← orThrow (compileTraced (P.map (·.1)))
-  let same ← report ref ours 20
-  let sized := ours.size == 2 ^ Data.logSize && ours.code.size == Data.codeLen && sameFunctions ours
+  let names := fnNames (P.map (·.1))
+  let same ← report ref names ours 20
+  let sized := ours.size == 2 ^ Data.logSize && ours.code.size == Data.codeLen && sameFunctions names ours
   match firstDifference ours with
   | none =>
       if same && sized then
-        IO.println s!"identical: `Data.functions` value for value, and the {2 ^ Data.logSize} slots of \
-          `assemble Data.functions {Data.logSize}`, {ours.code.size} instructions in {ours.fns.size} \
-          functions and the padding"
+        IO.println s!"identical: the statement's functions value for value, and the {2 ^ Data.logSize} slots \
+          of its program, {ours.code.size} instructions in {ours.fns.size} functions and the padding"
         return if sound then 0 else 1
       else
         IO.println "the slots agree, the function tables or the sizes do not"
         return 1
   | some pc =>
       IO.println s!"first difference at pc {pc}: {showOp (ours.code.getD pc .padding)} for \
-        {showOp (instructionAtPc Data.functions pc)}"
+        {showOp (instructionAtPc guestFunctions pc)}"
       return 1
 
 def functions (args : List String) : IO UInt32 := do
   let limit := match args with
     | [n] => n.toNat!
     | _ => 40
-  let ours ← atReference reference (← guestCore)
-  let ok ← report reference ours limit
+  let P ← guestCore
+  let ours ← atReference reference P
+  let ok ← report reference (fnNames P) ours limit
   return if ok then 0 else 1
 
 /-- A function's code beside the statement's, up to its thirtieth difference. -/
@@ -183,7 +188,8 @@ def «show» (name : String) : IO UInt32 := do
   let ref := reference
   let ours ← atReference ref P
   let some (_, re, rl) := ref.fns.find? (·.1 == name) | return 0
-  let some (_, oe, ol) := ours.fns.find? (·.1 == name) | return 0
+  let names := fnNames P
+  let some (_, oe, ol) := ours.fns.find? (names ·.1 == name) | return 0
   IO.println s!"-- {ol} instructions for {rl}"
   let mut shown := 0
   for k in List.range (max rl ol) do
@@ -197,7 +203,7 @@ def «show» (name : String) : IO UInt32 := do
 /-- A function's core IR. -/
 def core (name : String) : IO UInt32 := do
   let P ← guestCore
-  let some f := P.find? (·.core.name == name) | do IO.eprintln s!"no function {name}"; return 1
+  let some f := P.find? (·.name == name) | do IO.eprintln s!"no function {name}"; return 1
   IO.println (Interp.showFn f.core)
   return 0
 
@@ -219,7 +225,7 @@ def exportAll (what : String) (programs : List (LeanVMTests.Programs.TestProgram
             IO.eprintln s!"{t.name}: {e}"
             failed := true
         | .ok (c, lines) =>
-            let files := (s!"{dir}/{t.name}.txt", render c ++ renderLines lines) ::
+            let files := (s!"{dir}/{t.name}.txt", render c (fnNames (fns.map (·.1))) ++ renderLines lines) ::
               if inputs then [(s!"{dir}/{t.name}.inputs", LeanVMTests.Programs.inputsText t)] else []
             for (path, text) in files do
               if checkOnly then
@@ -269,13 +275,13 @@ def moded : IO UInt32 := do
   let t0 ← IO.monoMsNow
   let (pfns, _) ← orThrow (placeProgram P)
   let t1 ← IO.monoMsNow
-  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.core.name
+  let bad := (P.zip pfns).filterMap fun (tf, pf) => if modedB tf pf then none else some tf.name
   let t2 ← IO.monoMsNow
   IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
   for b in bad do IO.println s!"not moded: {b}"
   let (_, slots) ← orThrow (lowerProgram P)
   let badT := (P.zip pfns).filterMap fun (tf, pf) =>
-    if tablesB slots pf.fn.body then none else some tf.core.name
+    if tablesB slots pf.fn.body then none else some tf.name
   IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots, a dispatch's slots its callees' entries"
   for b in badT do IO.println s!"table not in the slots: {b}"
   return (if bad.isEmpty && badT.isEmpty then 0 else 1)
@@ -288,7 +294,7 @@ def loops : IO UInt32 := do
   let lps := loopTable P
   let t0 ← IO.monoMsNow
   let bad := (P.zip pfns).filterMap fun (tf, pf) =>
-    if Complete.loopB lps tf pf then none else some tf.core.name
+    if Complete.loopB lps tf pf then none else some tf.name
   let t1 ← IO.monoMsNow
   IO.println s!"loops: {P.length - bad.length} of {P.length} functions pass, in {t1 - t0} ms"
   for b in bad do IO.println s!"loop shape fails: {b}"
@@ -318,7 +324,7 @@ def coverage : IO UInt32 := do
   let sel := P.filter fun tf => hasSelList tf.core.body
   IO.println s!"functions: {P.length}, none outside the theorem (fn_sound; main by program_sound)"
   IO.println s!"with a chain of matches: {chained.length}"
-  IO.println s!"  {chained.map (·.core.name)}"
+  IO.println s!"  {chained.map (·.name)}"
   IO.println s!"with a match or a dispatch (a selector obligation): {sel.length}"
   IO.println s!"with neither (fn_sound_plain, no obligation but the callees'): {P.length - sel.length}"
   return 0

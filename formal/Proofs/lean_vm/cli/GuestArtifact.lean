@@ -2,15 +2,17 @@ import LeanVM.Guest.Program
 import LeanVM.Dsl.Program
 import LeanVM.Guest.Data.Placeholders
 import LeanVM.Compiler.Lines
+import LeanVM.Compiler.Text
 import LeanVM.Core.Text
-import Statement.Keccak
-import Statement.LeanVmVerifier
-import Statement.Verifier.Lib
+import LeanVM.Cli.FastBytecode
+import LeanVM.Cli.Names
+import Spec.Keccak
+import Spec.Verifier.Lib
 
 /-!
 # `guest-artifact`: the guest the Rust prover loads
 
-Run from `lean_vm`.
+Run from `formal/Proofs/lean_vm`.
 
 * `lake exe guest-artifact FILE` elaborates the guest (the program list
   `LeanVM.Guest.Program.program`, `Dsl.Program.assemble`, its constants read from the placeholders
@@ -18,7 +20,8 @@ Run from `lean_vm`.
   repository's `guests/lean_ethereum.compiled`: an `input` line, the digest of what it was compiled
   from (`inputDigest`); an `iv` line, the program's Fiat-Shamir IV (`fiatShamirIv` of its
   `bytecodeWords`, the statement's `deployedSeed`); then the program in the line format of
-  `crates/isa/src/text.rs` (`Compiler.render`), and the guest's file and line of each instruction
+  `crates/isa/src/text.rs` (`Compiler.render`, each function named as the front end names it,
+  `Cli.fnNames`), and the guest's file and line of each instruction
   (`P` and `L` lines, `Compiler.renderLines`, from the line pass `Compiler.Lines.compileLines`).
   `crates/aggregation/src/guest.rs` loads it and checks both header lines against what it
   compiles and proves.
@@ -41,7 +44,7 @@ the program's log size is printed as `log size N`, and the exit code is `3`;
 -/
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest
-  LeanVM.Compiler LeanVM.Core
+  LeanVM.Compiler LeanVM.Core LeanVM.Cli
 
 namespace GuestArtifact
 
@@ -59,8 +62,9 @@ def inputDigest (P : Core.Program) : String :=
   Text.hex (KeccakHash.digestBytes
     (KeccakHash.keccak256 (KeccakHash.digestBytes (Text.coreDigest P) ++ unhex Placeholders.digest)))
 
-/-- The Fiat-Shamir IV of the program of `2^logSize` slots holding `c`'s code, padded. -/
-def iv (c : Assembled) (logSize : Nat) (h : logSize ≤ maxLogBytecode) : Digest :=
+/-- The Fiat-Shamir IV of the program of `2^logSize` slots holding `c`'s code, padded (`bytecodeWords` compiled as
+`bytecodeWordsFast`). -/
+def iv (c : Assembled) (logSize : Nat) (h : logSize ≤ maxLogBytecode) : Digest256 :=
   let code : Array LeanIsaInstruction := Array.ofFn fun i : Fin (2 ^ logSize) ↦
     (c.code.getD i.val .padding).toLeanIsaInstruction
   fiatShamirIv (bytecodeWords ⟨logSize, h, fun i ↦ code[i.val]'(by simp [code])⟩)
@@ -87,7 +91,8 @@ def run (file : String) (digestFile : Option String) (checkOnly : Bool) : IO UIn
   else
   let core := fns.map (·.1.core)
   let text := s!"input {inputDigest core}\n\
-    iv {Text.hex (KeccakHash.digestBytes (iv c logSize (Nat.le_of_not_gt h)))}\n" ++ render c ++ renderLines lines
+    iv {Text.hex (KeccakHash.digestBytes (iv c logSize (Nat.le_of_not_gt h)))}\n" ++
+    render c (fnNames (fns.map (·.1))) ++ renderLines lines
   let digest := Text.hex (KeccakHash.digestBytes (Text.coreDigest core)) ++ "\n"
   let outputs := (file, text) :: digestFile.toList.map (·, digest)
   if checkOnly then

@@ -8,21 +8,22 @@ module
 
 public import LeanVM.Core.Renumber
 public import LeanVM.Core.Word
-public import Statement.Keccak
+public import Spec.Keccak
 
 /-!
 # The canonical text of the core IR
 
 `coreText` writes a program's functions one after another, each renumbered (`Fn.renumber`:
 parameters first, then values in order of first occurrence), so two programs equal up to the
-numbering of their values have the same text. `coreDigest` is the Keccak-256 of the digests of its
+numbering of their values have the same text. A function is named by its index (`FnId`), as a call names it.
+`coreDigest` is the Keccak-256 of the digests of its
 functions' texts, in order: the guest's input digest names the program by it
 (`crates/aggregation/src/guest.rs`, `input_digest`; `guests/lean_ethereum.digest`).
 -/
 
 namespace LeanVM.Core.Text
 
-open LeanVM.Parameters LeanVM.Core LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -49,8 +50,14 @@ def ctHint : Hint → String
   | .alloc d n => s!"alloc {ctV d} {n}"
   | .allocDyn d s => s!"alloc_dyn {ctV d} {ctV s}"
 
+/-- A `KECCAK`'s flags: `odd`, `outOdd`, `val`, `state` and `two` as bits, then the placed write's byte pair or
+`-`. -/
+def ctFlags (f : KeccakFlags) : String :=
+  let b (x : Bool) : String := if x then "1" else "0"
+  s!"{b f.odd}{b f.outOdd}{b f.val}{b f.state}{b f.two} {(f.place.map (toString ·.val)).getD "-"}"
+
 def ctAtom : Atom → String
-  | .const d c => let (c0, c1) := limbsOf c; s!"const {ctV d} {c0} {c1}"
+  | .const d c => let (c0, c1, c2) := limbsOf c; s!"const {ctV d} {c0} {c1} {c2}"
   | .add d a b => s!"add {ctV d} {ctV a} {ctV b}"
   | .mul d a b => s!"mul {ctV d} {ctV a} {ctV b}"
   | .copy d s => s!"copy {ctV d} {ctV s}"
@@ -59,8 +66,7 @@ def ctAtom : Atom → String
   | .assertNe x inv p => s!"assert_ne {ctV x} {ctV inv} {ctV p}"
   | .rangeCheck x y t1 t2 k => s!"range_check {ctV x} {ctV y} {ctV t1} {ctV t2} {ctV k}"
   | .assertInK a b => s!"assert_in_k {ctV a} {ctV b}"
-  | .keccak ins outs i o =>
-      s!"keccak {ctVs ins} {ctVs outs} {if i then 1 else 0} {if o then 1 else 0}"
+  | .keccak ins outs f => s!"keccak {ctVs ins} {ctVs outs} {ctFlags f}"
   | .frameAddr p run => s!"addr {ctV p} {ctVs run}"
   | .touch t p => s!"touch {ctV t} {ctV p}"
   | .hint h => s!"hint {ctHint h}"
@@ -74,7 +80,7 @@ def ctStmt (ind : String) : Stmt → List String
   | .call f args rets => [s!"{ind}call {f} {ctVs args} {ctVs rets}"]
   | .callIf c f args => [s!"{ind}call_if {ctV c} {f} {ctVs args}"]
   | .dispatch x fs args rets =>
-      [s!"{ind}dispatch {ctV x} [{" ".intercalate fs}] {ctVs args} {ctVs rets}"]
+      [s!"{ind}dispatch {ctV x} [{" ".intercalate (fs.map toString)}] {ctVs args} {ctVs rets}"]
   | .ret vs => [s!"{ind}ret {ctVs vs}"]
 
 def ctStmts (ind : String) : List Stmt → List String
@@ -89,14 +95,14 @@ end
 /-- A function in the canonical text, renumbered. -/
 def fnText (f : Fn) : String :=
   let f := f.renumber
-  String.join ((s!"def {f.name} {ctVs f.params}" :: ctStmts "  " f.body).map (· ++ "\n"))
+  String.join ((s!"def {f.id} {ctVs f.params}" :: ctStmts "  " f.body).map (· ++ "\n"))
 
 /-- A program in the canonical text: each function renumbered, one after another. -/
 def coreText (P : Program) : String := String.join (P.map fnText)
 
 /-- The digest of a program: Keccak-256 of its functions' digests, each the Keccak-256 of its
 canonical text, in order. -/
-def coreDigest (P : Program) : Digest :=
+def coreDigest (P : Program) : Digest256 :=
   keccak256 (P.flatMap fun f => KeccakHash.digestBytes (keccak256 (fnText f).toUTF8.toList))
 
 /-- Bytes as lowercase hexadecimal, two digits each. -/

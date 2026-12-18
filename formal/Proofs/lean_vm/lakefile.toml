@@ -187,3 +187,55 @@ srcDir = "cli"
 name = "test-runs"
 root = "TestRuns"
 srcDir = "cli"
+
+# The guest's back end in Lean (`LeanVM/Compiler/`), compiled (cli/GuestBackend.lean): the Lean guest, elaborated,
+# through the back end to leanISA bytecode and prover hints, compared with `Spec/Data/` or written out for the Rust
+# (the test programs and the aggregation tests' snippets); not a default target.
+[[lean_exe]]
+name = "guest-backend"
+root = "GuestBackend"
+srcDir = "cli"
+
+# The guest the Rust prover loads (cli/GuestArtifact.lean): the back end's compilation of the Lean guest at the fixed
+# point on its own size, with its Fiat-Shamir IV, written to or checked against `guests/lean_ethereum.compiled`
+# (`scripts/guest-artifact` drives it); not a default target.
+[[lean_exe]]
+name = "guest-artifact"
+root = "GuestArtifact"
+srcDir = "cli"
+
+# The guest as the back end's input with `coreProgram`'s functions (cli/GuestTraced.lean): writes the traces of
+# `LeanVM/Guest/Compiled/`, or checks them and the back end's output on them; not a default target.
+[[lean_exe]]
+name = "guest-traced"
+root = "GuestTraced"
+srcDir = "cli"
+
+# The kernel-checked pieces of the guest's compilation by the back end (cli/GuestPieces.lean): writes
+# `LeanVM/Guest/Compiled/Piece/` and `Compiled.lean`, or checks them; not a default target.
+[[lean_exe]]
+name = "guest-pieces"
+root = "GuestPieces"
+srcDir = "cli"
+
+# The kernel's per-function completeness checks of the guest (cli/GuestCplEval.lean): writes
+# `LeanVM/Guest/Compiled/Cpl/Eval/` (`--check` compares); not a default target.
+[[lean_exe]]
+name = "guest-cpleval"
+root = "GuestCplEval"
+srcDir = "cli"
+
+# The kernel's checks of the guest through the checked back end (cli/GuestKernel.lean): writes
+# `LeanVM/Guest/Compiled/K/` (`--check` compares); not a default target.
+[[lean_exe]]
+name = "guest-kernel"
+root = "GuestKernel"
+srcDir = "cli"
+
+# The guest's data of the back end's soundness obligations (cli/GuestOblGen.lean): writes `Obl/GuestXTab.lean`,
+# `Obl/Eval/`, and `xTab`, `guestXIdx`, `vsIdx` in `Obl/GuestX.lean` and `Obl/GuestTab.lean` (`--check` compares); run
+# under `lake env`. Not a default target.
+[[lean_exe]]
+name = "guest-oblgen"
+root = "GuestOblGen"
+srcDir = "cli"

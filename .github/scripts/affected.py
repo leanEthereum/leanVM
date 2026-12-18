@@ -66,7 +66,8 @@ RULES = [
     # statement's bytecode is exported from it, and `Spec/Verifier/Parameters.lean` is read by `crates/verifier`'s test
     # `whir_table` too.
     (r"formal/(?P<project>Proofs/lean_vm)/(cli/GuestArtifact\.lean|scripts/guest-artifact"
-     r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean)",
+     r"|LeanVM/(Guest/Program|Dsl|Compiler|Core|Parameters)(/.*|\.lean)|LeanVM/Semantics/Lemmas\.lean"
+     r"|LeanVM/Cli/(FastBytecode|Names)\.lean|LeanVM/Guest/Fast/GPow\.lean)",
      RUST_READERS, "project"),
     (r"formal/(?P<project>Proofs/lean_vm)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)",
      RUST_READERS | SCANS, "project"),
