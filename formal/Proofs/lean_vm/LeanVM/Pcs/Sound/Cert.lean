@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Params.Deployed
+public import LeanVM.Pcs.Ladder
 public import LeanVM.Protocol.Compile.SpecRules.Cert
 
 /-!
@@ -254,17 +255,32 @@ noncomputable def pcsSpec0 (hv : shape.Valid) :
   Spec.congr (pcsProgramI_eq (ladder_facts hv).choose_spec.1)
     (pcsSpecOn shape hv (ladder_facts hv).choose_spec.1)
 
+/-- A specification from the empty history, read from no history: its potential is the same. -/
+theorem monoFalse_V {P : VerifierProgram Bool} {Post : Bool → List Ev → Prop} {εmax : ENNReal}
+    (S : Spec P (fun h ↦ h = []) Post εmax 0 0) (h₀ l : List Ev) :
+    (S.mono (Pre' := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).V
+      h₀ l = S.V h₀ l := rfl
+
+variable (shape) in
+/-- The specification of the program of a valid shape, as a certificate reads it. -/
+noncomputable def pcsSpecF (hv : shape.Valid) :
+    Spec (pcsProgramI shape) (fun _ ↦ False) (fun b h ↦ b = false ∨ StaticG shape h)
+      pcsEps 0 0 :=
+  (pcsSpec0 shape hv).mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+
 variable (shape) in
 /-- **The doom certificate of leanPCS's verifier**: from doom, it accepts only where the static
 condition holds. -/
 noncomputable def pcsCert (hv : shape.Valid) : CertG (pcsProgramI shape) (StaticG shape) :=
-  ((pcsSpec0 shape hv).mono (fun _ h ↦ h.elim) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).toCertG
+  (pcsSpecF shape hv).toCertG
 
 /-- **The certificate's bound**: every group's escape, after the grind before it, is at most
 `pcsEps = 2^-160`. -/
 theorem pcsCert_bound (hv : shape.Valid) (h : List Ev) :
     (2 : ENNReal)⁻¹ ^ grindBits h * (pcsCert shape hv).ε h ≤ pcsEps :=
-  Spec.toCertG_bound _ (fun _ ↦ ((pcsSpec0 shape hv).start_V [] rfl).trans zero_le) h
+  Spec.toCertG_bound (pcsSpecF shape hv) (fun _ ↦ by
+    rw [pcsSpecF, monoFalse_V]
+    exact ((pcsSpec0 shape hv).start_V [] rfl).trans zero_le) h
 
 end
 end LeanPcs
