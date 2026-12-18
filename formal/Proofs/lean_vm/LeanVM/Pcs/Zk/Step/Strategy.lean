@@ -51,8 +51,8 @@ inductive GMove (n : Nat) where
 /-- The answer to a move of the game: to `plant`, the out-of-domain point of the planted root,
 computed twice; to `announce`, the distinguisher's point, the claimed value and the out-of-domain
 point of the opening, or nothing if the point does not hide the data; to a move of the script, its
-answer. -/
-def GMove.Answer {n : Nat} : GMove n → Type
+answer. Reducible, so that an answer has its type to `rw` and `simp`. -/
+@[reducible] def GMove.Answer {n : Nat} : GMove n → Type
   | .plant => List E × List E
   | .announce _ => Option (Vector E n × E × List E)
   | .iop move => move.Answer
@@ -262,6 +262,171 @@ def gameEnd (choice : ZeroKnowledgeChoice) (g : GameState choice.n) : OracleComp
       let proof ← lazyEnd choice.n choice.logInvRate g.commitment p value g.driver
       lazyOps.lift (decide proof)
 
+/-! ## The game after the commitment, on the game's own state -/
+
+/-- **The Merkle-lazy game after the commitment**: false if none was made; otherwise the
+distinguisher's point, the Merkle-lazy opening of the claim of the data's value there, and the
+distinguisher's bit. -/
+def commitTail (choice : ZeroKnowledgeChoice) (pick : Pick choice.n) :
+    Option (LazyCommitted choice.n) → OracleComp LSpec Bool
+  | none => pure false
+  | some committed =>
+    lazyOps.lift (choice.choosePoint committed.commitment) >>= fun pd ↦
+      lazyProve lazyOps pick choice.logInvRate committed pd.1
+        (evalWords choice.data pd.1.toList) >>= fun y ↦ lazyOps.lift (pd.2 y.1)
+
+/-- **The Merkle-lazy game that is false when no commitment is made**: the distinguisher's choice,
+and on an admitted layout the masks, the commitment and the game after it. -/
+theorem lazyGame_eq_commitTail (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (distinguisher : ZeroKnowledgeDistinguisher) :
+    lazyGame false pick distinguisher =
+      lazyOps.lift distinguisher >>= fun choice ↦
+        if ZkValid choice.n choice.logInvRate then
+          lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
+            fun masks ↦ lazyCommit lazyOps (pick choice.n choice.data) choice.logInvRate masks >>=
+              commitTail choice (pick choice.n choice.data)
+        else pure false := by
+  unfold lazyGame lazyWorldWith
+  refine bind_congr fun choice ↦ ?_
+  by_cases hvalid : ZkValid choice.n choice.logInvRate
+  · simp only [hvalid, ↓reduceIte, Bool.false_eq_true]
+    refine bind_congr fun masks ↦ bind_congr fun made ↦ ?_
+    cases made <;> rfl
+  · simp only [hvalid, ↓reduceIte]
+
+/-- The game's form of a script is interpreted as the script, each move as a move of the game. -/
+theorem interp_iopMoves {n : Nat} {α : Type} {m : Type → Type} [Monad m]
+    (answer : (q : GMove n) → m q.Answer) (c : Rpm.Free (Move Word) Move.Answer α) :
+    (iopMoves c).interp answer = c.interp fun q ↦ answer (.iop q) := by
+  induction c with
+  | pure a => rfl
+  | query q k ih => exact congrArg (answer (.iop q) >>= ·) (funext fun r ↦ ih r)
+
+/-- A computation on the state of the opening's run, as one on the game's own state. -/
+def onDriver {n : Nat} {α : Type} (x : StateT (LazyDriver (List E)) (OracleComp LSpec) α) :
+    StateT (GameState n) (OracleComp LSpec) α :=
+  fun g ↦ (fun y ↦ (y.1, { g with driver := y.2 })) <$> x.run g.driver
+
+theorem onDriver_pure {n : Nat} {α : Type} (a : α) :
+    onDriver (n := n) (pure a : StateT (LazyDriver (List E)) (OracleComp LSpec) α) = pure a := by
+  refine StateT.ext fun g ↦ ?_
+  show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
+    (pure (a, g.driver) : OracleComp LSpec (α × LazyDriver (List E))) = pure (a, g)
+  rw [map_pure]
+
+theorem onDriver_bind {n : Nat} {α β : Type}
+    (x : StateT (LazyDriver (List E)) (OracleComp LSpec) α)
+    (f : α → StateT (LazyDriver (List E)) (OracleComp LSpec) β) :
+    onDriver (n := n) (x >>= f) = onDriver x >>= fun a ↦ onDriver (f a) := by
+  refine StateT.ext fun g ↦ ?_
+  rw [StateT.run_bind]
+  show (fun y ↦ (y.1, { g with driver := y.2 })) <$> (x >>= f).run g.driver =
+    ((fun y ↦ (y.1, { g with driver := y.2 })) <$> x.run g.driver) >>= _
+  rw [StateT.run_bind, map_bind, bind_map_left]
+  rfl
+
+/-- **A script in the environment of the game's moves** runs as in `driveLazy`, on the state of
+the opening's run. -/
+theorem interp_iop_run {α : Type} (choice : ZeroKnowledgeChoice)
+    (c : Rpm.Free (Move Word) Move.Answer α) (g : GameState choice.n) :
+    (c.interp fun q ↦ gameMove choice (.iop q)).run g =
+      (fun y ↦ (y.1, { g with driver := y.2 })) <$>
+        (c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run g.driver := by
+  induction c generalizing g with
+  | pure a =>
+    show (pure (a, g) : OracleComp LSpec (α × GameState choice.n)) =
+      (fun y ↦ (y.1, { g with driver := y.2 })) <$>
+        (pure (a, g.driver) : OracleComp LSpec (α × LazyDriver (List E)))
+    rw [map_pure]
+  | query q k ih =>
+    simp only [Rpm.Free.interp_query, StateT.run_bind, map_bind]
+    show ((fun y ↦ (y.1, { g with driver := y.2 })) <$>
+      (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run g.driver) >>= _ = _
+    rw [bind_map_left]
+    exact bind_congr fun y ↦ ih y.1 _
+
+/-- The Merkle-lazy opening at a point that does not hide the data gives no proof. -/
+theorem lazyProve_of_not_hides {n : Nat} (pick : Pick n) (logInvRate : Nat)
+    (committed : LazyCommitted n) (p : Vector E n) (value : E) (hh : Zk.hides p = false) :
+    lazyProve lazyOps pick logInvRate committed p value = pure (none, []) := by
+  unfold lazyProve
+  simp only [hh, Bool.not_false, ↓reduceIte]
+
+/-- **The Merkle-lazy opening at a point that hides the data**: the start of the opening, the
+script's moves in `driveLazy` from the first state, and the end. -/
+theorem lazyProve_bind {n logInvRate : Nat} {first : LeanPcs.Level} {rest : List LeanPcs.Level}
+    (hladder : ladder (n + 2) logInvRate = some (first :: rest)) (pick : Pick n)
+    (committed : LazyCommitted n) (p : Vector E n) (value : E) (hh : Zk.hides p = true)
+    {β : Type} (F : Option Proof → OracleComp LSpec β) :
+    (lazyProve lazyOps pick logInvRate committed p value >>= fun y ↦ F y.1) =
+      openStep n logInvRate committed.commitment p value >>= fun w ↦
+        ((tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (Zk.point p).toList w.1
+          (pick.opened committed.masks w.1 p value)).interp
+            (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+              (openDriver n logInvRate committed.levels committed.commitment p value w.1 w.2) >>=
+          fun d ↦ lazyEnd n logInvRate committed.commitment p value d.2 >>= F := by
+  have hl : zkLevels n logInvRate = first :: rest := by
+    simp only [zkLevels, hladder, Option.getD_some]
+  unfold lazyProve
+  simp only [hh, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hladder, bind_assoc, pure_bind,
+    openStep, openDriver, lazyEnd, tableMoves, zkHeight, hl]
+  refine bind_congr fun oodPoint ↦ bind_congr fun seed ↦ bind_congr fun d ↦ ?_
+  cases d.2.proof with
+  | none => simp only [pure_bind]
+  | some proof =>
+    simp only [bind_assoc]
+    refine bind_congr fun folds ↦ ?_
+    cases folds <;> simp only [pure_bind]
+
+theorem gameMove_plant_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
+    (gameMove choice .plant).run g =
+      plantStep choice.n choice.logInvRate >>= fun y ↦
+        pure ((y.2.1, y.2.2), { g with levels := y.1 }) := rfl
+
+theorem gameMove_announce_run (choice : ZeroKnowledgeChoice) (oodValue : E)
+    (g : GameState choice.n) :
+    (gameMove choice (.announce oodValue)).run g =
+      lazyOps.lift (choice.choosePoint
+        ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩) >>= fun pd ↦
+        if Zk.hides pd.1 then
+          openStep choice.n choice.logInvRate
+            ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩ pd.1
+            (evalWords choice.data pd.1.toList) >>= fun w ↦
+            pure (some (pd.1, evalWords choice.data pd.1.toList, w.1),
+              { g with
+                commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+                decide := some pd.2, claim := some (pd.1, evalWords choice.data pd.1.toList)
+                driver := openDriver choice.n choice.logInvRate g.levels
+                  ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩ pd.1
+                  (evalWords choice.data pd.1.toList) w.1 w.2 })
+        else
+          pure (none,
+            { g with
+              commitment := ⟨plantedRoot choice.n choice.logInvRate g.levels, oodValue⟩
+              decide := some pd.2, claim := none }) := rfl
+
+/-- **The game after an accepted commitment is the attempt's moves in the environment, then the
+end**, from a state of the game that holds the planted levels. -/
+theorem commitTail_some {choice : ZeroKnowledgeChoice}
+    (hvalid : ZkValid choice.n choice.logInvRate) (pick : Pick choice.n)
+    (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E) (g : GameState choice.n) :
+    commitTail choice pick (some ⟨masks, g.levels,
+        ⟨plantedRoot choice.n choice.logInvRate g.levels,
+          evalWords (pick.committed masks) oodPoint⟩⟩) =
+      ((attemptMoves pick choice.logInvRate masks oodPoint).interp (gameMove choice)).run g >>=
+        fun z ↦ gameEnd choice z.2 := by
+  obtain ⟨first, rest, hladder, -⟩ := ladder_zkValid hvalid
+  rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run, commitTail]
+  simp only [bind_assoc]
+  refine bind_congr fun pd ↦ ?_
+  cases hh : Zk.hides pd.1
+  · rw [lazyProve_of_not_hides _ _ _ _ _ hh, pure_bind]
+    simp only [Bool.false_eq_true, ↓reduceIte, pure_bind, openingMoves, Rpm.Free.interp_pure,
+      StateT.run_pure, gameEnd]
+  · refine (lazyProve_bind hladder pick _ pd.1 _ hh fun proof ↦ lazyOps.lift (pd.2 proof)).trans ?_
+    simp only [↓reduceIte, bind_assoc, pure_bind, openingMoves, interp_iopMoves, interp_iop_run,
+      bind_map_left, gameEnd]
+
 section Rom
 
 variable {κ : Type} (base : RomBase (StateT κ ProbComp))
@@ -302,7 +467,81 @@ noncomputable def strategyRun (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     ProbComp (Bool × (RomSim × κ)) :=
   choiceRun base distinguisher s >>= strategyTail base pick
 
-set_option warningAsError false in
+/-- A record of a planted tree's leaves does nothing in the run, if the random oracles' does
+nothing. -/
+theorem inRom_note (hnote : ∀ leaves, base.note leaves = pure ()) (leaves : List Bytes) :
+    inRom base (lazyOps.note leaves) = pure () := by
+  refine StateT.ext fun s ↦ ?_
+  simp [inRom_run, lazyOps, lazyImpl, hnote]
+
+/-- **Coins of the game are VCVio's coins** in the run, the state untouched, if the random
+oracles' coins are. -/
+theorem inRom_liftCoins
+    (hcoin : ∀ (n : Nat) (s : RomSim × κ),
+      (inRom base (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _))
+    {α : Type} (c : Rpm.Coins α) (s : RomSim × κ) :
+    (inRom base (lazyOps.lift (Rpm.liftCoins c))).run s = (·, s) <$> c.toProbComp := by
+  induction c with
+  | pure a => simp [lazyOps, Rpm.liftCoins, inRom_pure]
+  | query n k ih =>
+    have h : lazyOps.lift (Rpm.liftCoins (.query n k)) =
+        askL (.coin n) >>= fun r ↦ lazyOps.lift (Rpm.liftCoins (k r)) := by
+      simp [lazyOps, Rpm.liftCoins]
+    rw [h, inRom_bind, StateT.run_bind, hcoin, bind_map_left, Rpm.Coins.toProbComp_query, map_bind]
+    exact bind_congr fun r ↦ ih r
+
+/-- **One attempt of the Merkle-lazy commitment in the run**, on an admitted layout: a tree is
+planted, and the commitment is made at the first out-of-domain point if the second has no
+coordinate in `K`; otherwise the next masks are taken. -/
+theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
+    (hvalid : ZkValid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
+    (rest : List (Vector K (2 ^ (n + 2)))) :
+    inRom base (lazyCommit lazyOps pick logInvRate (masks :: rest)) =
+      inRom base (plantStep n logInvRate >>= fun y ↦
+        if (y.2.2.all fun x ↦ !inK x) = true then
+          pure (some ⟨masks, y.1,
+            ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed masks) y.2.1⟩⟩)
+        else lazyCommit lazyOps pick logInvRate rest) := by
+  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hvalid
+  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hvalid.2
+  have hh : zkHeight n logInvRate = levelHeight (n + 2) first.whir := by
+    simp only [zkHeight, zkLevels, hladder, Option.getD_some, List.head?_cons, Option.map_some]
+  have e : lazyCommit lazyOps pick logInvRate (masks :: rest) =
+      lazyOps.note (leafContents (levelHeight (n + 2) first.whir)
+        (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray)) >>= fun _ ↦
+        plantStep n logInvRate >>= fun y ↦
+          if (y.2.2.all fun x ↦ !inK x) = true then
+            pure (some ⟨masks, y.1,
+              ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed masks) y.2.1⟩⟩)
+          else lazyCommit lazyOps pick logInvRate rest := by
+    rw [lazyCommit]
+    simp only [hmin, ↓reduceIte, hladder, plantStep, plantedRoot, hh, bind_assoc, pure_bind]
+  rw [e, inRom_bind, inRom_note base hnote, pure_bind]
+
+/-- **The Merkle-lazy commitment and the game after it are the strategy in the environment, then
+the end**, in the run, from a state of the game where no commitment was made. -/
+theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
+    (choice : ZeroKnowledgeChoice) (hvalid : ZkValid choice.n choice.logInvRate)
+    (pick : Pick choice.n) :
+    ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (g : GameState choice.n), g.decide = none →
+      inRom base (lazyCommit lazyOps pick choice.logInvRate masks >>= commitTail choice pick) =
+        inRom base (((gameStrategy pick choice.logInvRate masks).interp (gameMove choice)).run g >>=
+          fun z ↦ gameEnd choice z.2)
+  | [], g, hg => by
+    simp only [lazyCommit, gameStrategy, Rpm.Free.interp_pure, StateT.run_pure, pure_bind,
+      commitTail, gameEnd, hg]
+  | m :: rest, g, hg => by
+    rw [inRom_bind base, inRom_lazyCommit_cons base hnote hvalid, ← inRom_bind base, gameStrategy,
+      Rpm.Free.interp_query, StateT.run_bind, gameMove_plant_run]
+    simp only [bind_assoc, pure_bind]
+    rw [inRom_bind base, inRom_bind base]
+    refine bind_congr fun y ↦ ?_
+    by_cases hacc : (y.2.2.all fun x ↦ !inK x) = true
+    · simp only [hacc, ↓reduceIte, pure_bind]
+      exact congrArg (inRom base) (commitTail_some hvalid pick m y.2.1 { g with levels := y.1 })
+    · simp only [hacc]
+      exact inRom_commitTail hnote choice hvalid pick rest { g with levels := y.1 } hg
+
 /-- **The factorization of the Merkle-lazy game.** For random oracles whose record of a planted
 tree does nothing and whose coins are uniform and keep the state, the run of the game that is
 false when no commitment is made is the distinguisher's choice, then on admitted layouts the
@@ -314,8 +553,16 @@ theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
     (s : RomSim × κ) :
     (inRom base (lazyGame false pick distinguisher)).run s =
       strategyRun base pick distinguisher s := by
-  -- TODO(ZK, WP-AE)
-  sorry
+  rw [lazyGame_eq_commitTail, strategyRun, choiceRun, inRom_bind, StateT.run_bind]
+  refine bind_congr fun c ↦ ?_
+  by_cases hvalid : ZkValid c.1.n c.1.logInvRate
+  · simp only [strategyTail, hvalid, ↓reduceIte]
+    rw [inRom_bind, StateT.run_bind, inRom_liftCoins base hcoin, bind_map_left]
+    refine bind_congr fun masks ↦ ?_
+    rw [inRom_commitTail base hnote c.1 hvalid _ masks (GameState.start c.1.n) rfl, inRom_bind,
+      StateT.run_bind, inRom_interp, bind_map_left]
+    rfl
+  · simp only [strategyTail, hvalid, ↓reduceIte, inRom_pure, StateT.run_pure]
 
 end Rom
 
