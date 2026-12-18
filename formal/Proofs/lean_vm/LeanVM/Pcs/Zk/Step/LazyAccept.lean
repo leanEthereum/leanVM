@@ -172,6 +172,312 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
         simp [hst]
       exact key _ hrun'
 
+/-! ## The game's strategy in the environment -/
+
+/-- **A tree planted and the out-of-domain point of its root, in the run**: the cache holds the
+tree's nodes, and the simulator answers the first point. -/
+theorem mem_support_runR_plantStep {n r : ℕ} {σ : RomSim} {c : RomCache}
+    {y : ((Array (Array Digest320) × List E × List E) × RomSim) × RomCache}
+    (hy : y ∈ support (runR (plantStep n r) σ c)) :
+    NodesIn y.2 (zkHeight n r) y.1.1.1 ∧ ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+      oodPointWith (M := Id) π ⟨n + 2, r⟩ (plantedRoot n r y.1.1.1) = y.1.1.2.1 := by
+  rw [plantStep, runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₁, hy₁, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₂, hy₂, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₃, hy₃, hy⟩ := hy
+  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
+  subst hy
+  have hN := mem_support_runR_plantLevels (zkHeight n r) hy₁
+  obtain ⟨-, hc₂, hf₂⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
+    y₁.1.2 y₁.2 y₂ hy₂
+  obtain ⟨he₃, hc₃, -⟩ := (isHP_oodPoint ⟨n + 2, r⟩ (plantedRoot n r y₁.1.1)).frozen_perm
+    y₂.1.2 y₂.2 y₃ hy₃
+  exact ⟨fun l hl j hj ↦ hc₃ (hc₂ (hN l hl j hj)), fun π hπ ↦ hf₂ π (hπ.mono he₃)⟩
+
+/-- **The start of an opening, in the run**: the cache keeps what it held, and the simulator
+answers the out-of-domain point and the seed. -/
+theorem mem_support_runR_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+    {σ : RomSim} {c : RomCache} {y : ((List E × KeccakState) × RomSim) × RomCache}
+    (hy : y ∈ support (runR (openStep n r commitment p value) σ c)) :
+    c ≤ y.2 ∧
+      (∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+        oodPointWith (M := Id) π ⟨n + 2, r⟩ commitment.root = y.1.1.1) ∧
+      ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
+        claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨Zk.point p, value⟩ = y.1.1.2 := by
+  rw [openStep, runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₁, hy₁, hy⟩ := hy
+  rw [runR_bind, mem_support_bind_iff] at hy
+  obtain ⟨y₂, hy₂, hy⟩ := hy
+  rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
+  subst hy
+  obtain ⟨-, hc₁, hf₁⟩ := (isHP_oodPoint ⟨n + 2, r⟩ commitment.root).frozen_perm σ c y₁ hy₁
+  obtain ⟨he₂, hc₂, hf₂⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment
+    ⟨Zk.point p, value⟩).frozen_perm y₁.1.2 y₁.2 y₂ hy₂
+  exact ⟨hc₁.trans hc₂, fun π hπ ↦ hf₁ π (hπ.mono he₂), hf₂⟩
+
+/-- **Why an opening of the honest table gives no proof**, from the last state of its driver and
+of the simulator: a grind found no nonce; one of the six fold challenges of level `0`, the
+challenges `1` to `6` of the history, is in `K`; an inverse call drew a state the simulator had
+answered a forward call at; or `collide`, two leaves of a committed table with the same bytes. -/
+def OpenCause (driver : LazyDriver (List E)) (σ : RomSim) (collide : Prop) : Prop :=
+  driver.failed = true ∨
+    (∃ x ∈ ((challengesOf driver.heard).drop 1).take Whir.initialFold, inK x = true) ∨
+    ¬ SrcNodup σ ∨ collide
+
+/-- **An accepted attempt of the game's strategy, then the end.** From a state of the game that
+holds the levels of a planted tree whose nodes the cache holds, the simulator answering the
+out-of-domain point `first` of its root: the commitment of the honest table on the masks `m` is
+announced and opened, and at the end the distinguisher decides, with the function its choice of
+the point `p` gave (`Φ`), on a proof that is none, if `p` hides the data, only for a cause of
+`OpenCause`. -/
+theorem attempt_end (choice : ZeroKnowledgeChoice) (hvalid : ZkValid choice.n choice.logInvRate)
+    (Φ : Vector E choice.n → (Option Proof → Rpm.Comp Bool) → Prop)
+    (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
+      ∀ y ∈ support (runR (lazyOps.lift (choice.choosePoint commitment)) σ c), Φ y.1.1.1 y.1.1.2)
+    (m : Vector K (2 ^ (choice.n + 2))) (first : List E) (g : GameState choice.n) (σ : RomSim)
+    (c : RomCache) (hnodes : NodesIn c (zkHeight choice.n choice.logInvRate) g.levels)
+    (hfirst : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
+      oodPointWith (M := Id) π ⟨choice.n + 2, choice.logInvRate⟩
+        (plantedRoot choice.n choice.logInvRate g.levels) = first) :
+    ∀ z ∈ support (runR (((attemptMoves (realPick choice.n choice.data) choice.logInvRate m
+        first).interp (gameMove choice)).run g) σ c),
+      ∃ (p : Vector E choice.n) (decide : Option Proof → Rpm.Comp Bool),
+        z.1.1.2.decide = some decide ∧ Φ p decide ∧
+        ∀ w ∈ support (runR (gameEnd choice z.1.1.2) z.1.2 z.2),
+          ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
+            w ∈ support (runR (lazyOps.lift (decide proof)) σ' c') ∧
+            (Zk.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
+              (¬ (plantedLeaves choice.n choice.logInvRate choice.data m).Nodup)) := by
+  intro z hz
+  rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run] at hz
+  simp only [bind_assoc] at hz
+  rw [runR_bind, mem_support_bind_iff] at hz
+  obtain ⟨y, hy, hz⟩ := hz
+  have hΦy := hΦ _ σ c y hy
+  have hc₁ : c ≤ y.2 := runR_cache_le (isZ_lift _) σ c y hy
+  have hs₁ := runR_edges_suffix _ σ c y hy
+  cases hh : Zk.hides y.1.1.1
+  · simp only [hh, Bool.false_eq_true, ↓reduceIte, pure_bind, openingMoves,
+      Rpm.Free.interp_pure, StateT.run_pure, runR_pure, support_pure,
+      Set.mem_singleton_iff] at hz
+    subst hz
+    exact ⟨y.1.1.1, y.1.1.2, rfl, hΦy, fun w hw ↦ ⟨none, _, _, hw, fun h ↦
+      absurd h (by simp [hh])⟩⟩
+  · simp only [hh, ↓reduceIte, bind_assoc, pure_bind, openingMoves, interp_iopMoves,
+      interp_iop_run] at hz
+    rw [runR_bind, mem_support_bind_iff] at hz
+    obtain ⟨y₂, hy₂, hz⟩ := hz
+    obtain ⟨y₃, hy₃, rfl⟩ := mem_support_runR_map hz
+    obtain ⟨hc₂, hood, hseed⟩ := mem_support_runR_openStep hy₂
+    have hs₂ := runR_edges_suffix _ y.1.2 y.2 y₂ hy₂
+    have hs₃ := runR_edges_suffix _ y₂.1.2 y₂.2 y₃ hy₃
+    refine ⟨y.1.1.1, y.1.1.2, rfl, hΦy, fun w hw ↦ ?_⟩
+    have hw' : w ∈ support (runR (lazyEnd choice.n choice.logInvRate
+        ⟨plantedRoot choice.n choice.logInvRate g.levels,
+          evalWords (Zk.table choice.data m) first⟩ y.1.1.1
+        (evalWords choice.data y.1.1.1.toList) y₃.1.1.2 >>= fun proof ↦
+          lazyOps.lift (y.1.1.2 proof)) y₃.1.2 y₃.2) := hw
+    rw [runR_bind, mem_support_bind_iff] at hw'
+    obtain ⟨u, hu, hw'⟩ := hw'
+    refine ⟨u.1.1, u.1.2, u.2, hw', fun _ hnone ↦ ?_⟩
+    by_cases hfl : y₃.1.1.2.failed = true
+    · exact Or.inl hfl
+    by_cases hK : ∃ x ∈ ((challengesOf y₃.1.1.2.heard).drop 1).take Whir.initialFold,
+        inK x = true
+    · exact Or.inr (Or.inl hK)
+    by_cases hsrc : SrcNodup y₃.1.2
+    swap
+    · exact Or.inr (Or.inr (Or.inl hsrc))
+    by_cases hndp : (plantedLeaves choice.n choice.logInvRate choice.data m).Nodup
+    swap
+    · exact Or.inr (Or.inr (Or.inr hndp))
+    exfalso
+    have hsrc₂ : SrcNodup y₂.1.2 := hsrc.of_suffix hs₃
+    have hle : EdgesLe σ y₂.1.2 := edgesLe_of_suffix (hs₁.trans hs₂) hsrc₂
+    obtain ⟨-, π, -, hπ⟩ := exists_ext y₂.1.2 y₂.2
+    have hsame : first = y₂.1.1.1 := (hfirst π (hπ.mono hle)).symm.trans (hood π hπ)
+    rcases lazyOpen_accepted hvalid choice.data m g.levels
+        ⟨plantedRoot choice.n choice.logInvRate g.levels,
+          evalWords (Zk.table choice.data m) first⟩
+        y.1.1.1 y₂.1.1.1 y₂.1.1.2 y₂.1.2 y₂.2 rfl (by rw [hsame]) hood hseed
+        (fun l hl j hj ↦ hc₂ (hc₁ (hnodes l hl j hj))) hndp y₃ hy₃ with
+      hfail | ⟨proof, hproof, hacc⟩
+    · exact hfl hfail
+    · simp only [lazyEnd, hproof] at hu
+      rw [runR_bind, mem_support_bind_iff] at hu
+      obtain ⟨w', hw'', hu⟩ := hu
+      obtain ⟨folds, hfolds, htake⟩ := hacc w' hw''
+      rw [hfolds] at hu
+      simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hu
+      rw [hu] at hnone
+      by_cases hall : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = true
+      · simp [hall] at hnone
+      · rw [List.all_eq_true] at hall
+        push Not at hall
+        obtain ⟨x, hx, hxK⟩ := hall
+        exact hK ⟨x, by rw [← htake]; exact hx, by simpa using hxK⟩
+
+/-- **The game's strategy on the honest table, then the end.** From a state of the game where no
+commitment was made: at the end of the strategy's run on masks of `all`, no commitment was made,
+every attempt refused; or the distinguisher decides, with the function its choice of the point
+`p` gave (`Φ`), on a proof that is none, if `p` hides the data, only for a cause of `OpenCause`,
+two leaves of the tables of `all` having the same bytes. -/
+theorem gameStrategy_end (choice : ZeroKnowledgeChoice)
+    (hvalid : ZkValid choice.n choice.logInvRate)
+    (Φ : Vector E choice.n → (Option Proof → Rpm.Comp Bool) → Prop)
+    (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
+      ∀ y ∈ support (runR (lazyOps.lift (choice.choosePoint commitment)) σ c), Φ y.1.1.1 y.1.1.2)
+    (all : List (Vector K (2 ^ (choice.n + 2)))) :
+    ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))), (∀ m ∈ masks, m ∈ all) →
+      ∀ (g : GameState choice.n) (σ : RomSim) (c : RomCache), g.decide = none →
+      ∀ z ∈ support (runR (((gameStrategy (realPick choice.n choice.data) choice.logInvRate
+          masks).interp (gameMove choice)).run g) σ c),
+        z.1.1.2.decide = none ∨
+          ∃ (p : Vector E choice.n) (decide : Option Proof → Rpm.Comp Bool),
+            z.1.1.2.decide = some decide ∧ Φ p decide ∧
+            ∀ w ∈ support (runR (gameEnd choice z.1.1.2) z.1.2 z.2),
+              ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
+                w ∈ support (runR (lazyOps.lift (decide proof)) σ' c') ∧
+                (Zk.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
+                  (PlantedCollide choice.n choice.logInvRate choice.data all))
+  | [], _, g, σ, c, hg, z, hz => by
+    simp only [gameStrategy, Rpm.Free.interp_pure, StateT.run_pure, runR_pure, support_pure,
+      Set.mem_singleton_iff] at hz
+    subst hz
+    exact Or.inl hg
+  | m :: rest, hall, g, σ, c, hg, z, hz => by
+    rw [gameStrategy, Rpm.Free.interp_query, StateT.run_bind, gameMove_plant_run] at hz
+    simp only [bind_assoc, pure_bind] at hz
+    rw [runR_bind, mem_support_bind_iff] at hz
+    obtain ⟨y, hy, hz⟩ := hz
+    by_cases hacc : (y.1.1.2.2.all fun x ↦ !inK x) = true
+    · simp only [hacc, ↓reduceIte] at hz
+      obtain ⟨hN, hfirst⟩ := mem_support_runR_plantStep hy
+      obtain ⟨p, decide, h1, h2, h3⟩ := attempt_end choice hvalid Φ hΦ m y.1.1.2.1
+        { g with levels := y.1.1.1 } y.1.2 y.2 hN hfirst z hz
+      refine Or.inr ⟨p, decide, h1, h2, fun w hw ↦ ?_⟩
+      obtain ⟨proof, σ', c', h4, h5⟩ := h3 w hw
+      refine ⟨proof, σ', c', h4, fun hp hn ↦ ?_⟩
+      rcases h5 hp hn with h | h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inl h))
+      · exact Or.inr (Or.inr (Or.inr fun hnd ↦
+          h ((List.nodup_flatMap.mp hnd).1 m (hall m List.mem_cons_self))))
+    · simp only [hacc] at hz
+      exact gameStrategy_end choice hvalid Φ hΦ all rest
+        (fun m' hm' ↦ hall m' (List.mem_cons_of_mem _ hm')) { g with levels := y.1.1.1 } y.1.2
+        y.2 hg z hz
+
+/-! ## The distinguisher that counts the refusals -/
+
+theorem lazyOps_lift_pure {α : Type} (a : α) : lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
+
+theorem lazyOps_lift_map {α β : Type} (f : α → β) (x : Rpm.Comp α) :
+    lazyOps.lift (f <$> x) = f <$> lazyOps.lift x :=
+  Rpm.Free.interp_map askL f x
+
+/-- A run in the random-oracle model over the two random oracles lazily sampled is the real
+run. -/
+theorem mem_support_inRom_run {α : Type} {X : OracleComp LSpec α} {s : RomSim × RomCache}
+    {b : α × (RomSim × RomCache)} (hb : b ∈ support ((inRom plainBase X).run s)) :
+    ((b.1, b.2.1), b.2.2) ∈ support (runR X s.1 s.2) := by
+  rw [inRom_run, support_map] at hb
+  obtain ⟨r, hr, rfl⟩ := hb
+  exact hr
+
+/-- The run of the game's moves in the environment is the real run of the moves in the game. -/
+theorem mem_support_gameEnv_run {choice : ZeroKnowledgeChoice} {α : Type}
+    (x : Rpm.Free (GMove choice.n) GMove.Answer α) (g : GameState choice.n)
+    (s : RomSim × RomCache) {z : α × GameState choice.n × (RomSim × RomCache)}
+    (hz : z ∈ support ((x.interp (gameEnv plainBase choice)).run (g, s))) :
+    (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈
+      support (runR ((x.interp (gameMove choice)).run g) s.1 s.2) := by
+  have h : ((z.1, z.2.1), z.2.2) ∈
+      support ((inRom plainBase ((x.interp (gameMove choice)).run g)).run s) := by
+    rw [inRom_interp, support_map]
+    exact ⟨z, hz, rfl⟩
+  exact mem_support_inRom_run h
+
+/-- **How the distinguisher that counts the refusals decides**, from its point `p`: false exactly
+when `p` hides the data and it is given no proof; or always true. -/
+def RefusalDecides {n : ℕ} (p : Vector E n) (decide : Option Proof → Rpm.Comp Bool) : Prop :=
+  decide = (fun proof ↦ pure (!(Zk.hides p && proof.isNone))) ∨ decide = fun _ ↦ pure true
+
+/-- The choice that counts the refusals decides as `RefusalDecides` says. -/
+theorem refusalChoice_decides (ch : ZkCompletenessChoice) (commitment : Commitment) (σ : RomSim)
+    (c : RomCache) :
+    ∀ y ∈ support (runR (lazyOps.lift ((Complete.refusalChoice ch).choosePoint commitment)) σ c),
+      RefusalDecides y.1.1.1 y.1.1.2 := by
+  have key : ∀ choice : ZeroKnowledgeChoice,
+      (choice = ⟨ch.n, ch.logInvRate, ch.data, Complete.refusalPoint ch⟩ ∨
+        choice = ⟨16, 1, Vector.replicate _ 0, Complete.countPoint 16⟩) →
+      ∀ y ∈ support (runR (lazyOps.lift (choice.choosePoint commitment)) σ c),
+        RefusalDecides y.1.1.1 y.1.1.2 := by
+    rintro choice (rfl | rfl) y hy
+    · have hy' : y ∈ support (runR ((fun p ↦ (p, fun proof : Option Proof ↦
+          (pure (!(Zk.hides p && proof.isNone)) : Rpm.Comp Bool))) <$>
+          lazyOps.lift (ch.choosePoint commitment)) σ c) := by
+        rw [← lazyOps_lift_map]
+        exact hy
+      obtain ⟨y', -, rfl⟩ := mem_support_runR_map hy'
+      exact Or.inl rfl
+    · have hy' : y ∈ support (runR (pure (Vector.replicate 16 0, fun _ ↦ pure true)) σ c) := hy
+      rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy'
+      subst hy'
+      exact Or.inr rfl
+  exact key _ (Complete.refusalChoice_cases ch)
+
+/-- **The refusals of the Merkle-lazy world on the honest table.** For the distinguisher that
+counts the refusals to a completeness adversary, from any state of the oracles: its choice is
+admitted, and at the end of the strategy's run in the environment, on any masks, the bit is
+false only if no commitment was made, every attempt refused; or for a cause of `OpenCause`, on
+the last state of the game and of the simulator: a grind found no nonce, one of the six fold
+challenges of level `0` is in `K`, an inverse call drew a state the simulator had answered a
+forward call at, or two leaves of the tables of the masks have the same bytes. -/
+theorem refusal_causes (adversary : ZkCompletenessAdversary) (s : RomSim × RomCache) :
+    ∀ c ∈ support (choiceRun plainBase (Complete.refusalDistinguisher adversary) s),
+      ZkValid c.1.n c.1.logInvRate ∧
+      ∀ masks : List (Vector K (2 ^ (c.1.n + 2))),
+      ∀ z ∈ support (((gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).interp
+          (gameEnv plainBase c.1)).run (GameState.start c.1.n, c.2)),
+      ∀ b ∈ support (gamePost plainBase c.1 z), b.1 = false →
+        z.2.1.decide = none ∨ OpenCause z.2.1.driver z.2.2.1
+          (PlantedCollide c.1.n c.1.logInvRate c.1.data masks) := by
+  intro c hc
+  have hc' : ((c.1, c.2.1), c.2.2) ∈
+      support (runR (Complete.refusalChoice <$> lazyOps.lift adversary) s.1 s.2) := by
+    rw [← lazyOps_lift_map]
+    exact mem_support_inRom_run hc
+  obtain ⟨y, -, hy⟩ := mem_support_runR_map hc'
+  obtain ⟨choice, s'⟩ := c
+  obtain rfl : choice = Complete.refusalChoice y.1.1 := congrArg (fun t ↦ t.1.1) hy
+  refine ⟨Complete.zkValid_refusalChoice _, fun masks z hz b hb hfalse ↦ ?_⟩
+  have hz' := mem_support_gameEnv_run _ _ _ hz
+  have hb' : ((b.1, b.2.1), b.2.2) ∈
+      support (runR (gameEnd (Complete.refusalChoice y.1.1) z.2.1) z.2.2.1 z.2.2.2) :=
+    mem_support_inRom_run hb
+  rcases gameStrategy_end (Complete.refusalChoice y.1.1) (Complete.zkValid_refusalChoice _)
+      RefusalDecides (fun cm σ c ↦ refusalChoice_decides y.1.1 cm σ c) masks masks
+      (fun _ h ↦ h) (GameState.start _) s'.1 s'.2 rfl _ hz' with
+    hnone | ⟨p, decide, -, hΦ, hend⟩
+  · exact Or.inl hnone
+  · obtain ⟨proof, σ', c', hw, hcause⟩ := hend _ hb'
+    rcases hΦ with rfl | rfl
+    · simp only [lazyOps_lift_pure, runR_pure, support_pure, Set.mem_singleton_iff] at hw
+      have hb1 : b.1 = !(Zk.hides p && proof.isNone) := congrArg (fun t ↦ t.1.1) hw
+      have h2 : (Zk.hides p && proof.isNone) = true := by
+        rw [hfalse] at hb1
+        simpa using hb1.symm
+      rw [Bool.and_eq_true] at h2
+      exact Or.inr (hcause h2.1 (Option.isNone_iff_eq_none.mp h2.2))
+    · simp only [lazyOps_lift_pure, runR_pure, support_pure, Set.mem_singleton_iff] at hw
+      have hb1 : b.1 = true := congrArg (fun t ↦ t.1.1) hw
+      rw [hfalse] at hb1
+      cases hb1
+
 end LeanPcs.Zk
 
 end
