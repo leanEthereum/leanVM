@@ -27,6 +27,7 @@ public import LeanVM.Pcs.Complete.Shapes
 public import LeanVM.Pcs.Complete.Switch
 public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Complete.WithHash
+public import LeanVM.Pcs.Kit
 public import LeanVM.Pcs.Ladder
 public import LeanVM.Pcs.Params.Cert
 public import LeanVM.Pcs.Params.Check
@@ -64,6 +65,7 @@ public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
 public import LeanVM.Pcs.Weights.Prover
 public import LeanVM.Pcs.Weights.State
+public import LeanVM.Pcs.WithHash
 public import LeanVM.Pcs.Zk.Coins
 public import LeanVM.Pcs.Zk.Driver
 public import LeanVM.Pcs.Zk.Hybrids
