@@ -130,9 +130,13 @@ theorem prEvent_uniformDigest_eq (t : Digest320) :
 /-! ## The hashes of a level, on the cache -/
 
 /-- The bytes hashed for node `j` above a level: its two children. -/
-def pairKey (level : Array Digest320) (j : Nat) : Bytes :=
+def pairBytes (level : Array Digest320) (j : Nat) : Bytes :=
   LeanPcs.digestBytes (level.getD (2 * j) default) ++
     LeanPcs.digestBytes (level.getD (2 * j + 1) default)
+
+/-- The input of the hash for node `j` above a level: the bytes of its two children, then SHAKE's
+suffix byte. -/
+def pairKey (level : Array Digest320) (j : Nat) : Bytes := hKey (pairBytes level j)
 
 /-- **The run of calls of `H` at a list of messages**, on the cache: the answers and the cache
 after them. -/
@@ -143,10 +147,12 @@ noncomputable def hashRun : List Bytes → RomCache → ProbComp (List Common.Di
     let r ← hashRun keys w.2
     pure (w.1 :: r.1, r.2)
 
-/-- Calls of `H` in the game are `hashRun`, the simulator untouched. -/
+/-- Calls of SHAKE256-320 in the game are `hashRun` at their inputs of the hash, the simulator
+untouched. -/
 theorem runS_mapM_hash {ι : Type} (key : ι → Bytes) (s : RomSim) :
     ∀ (l : List ι) (c : RomCache), runS (l.mapM fun j ↦ lazyOps.hash (key j)) s c =
-      (fun r ↦ ((r.1.map digest320Equiv.symm, s), r.2)) <$> hashRun (l.map key) c
+      (fun r ↦ ((r.1.map digest320Equiv.symm, s), r.2)) <$>
+        hashRun (l.map fun j ↦ hKey (key j)) c
   | [], c => by simp [hashRun, runS_pure]
   | j :: l, c => by
     rw [List.mapM_cons, runS_bind, runS_hash]
@@ -211,10 +217,11 @@ theorem runS_levelsH (s : RomSim) : ∀ (k : Nat) (level : Array Digest320) (c :
   | k + 1, level, c => by
     have e : (Array.range (2 ^ k)).mapM (fun j ↦ hashPairH lazyOps.hash
         (level.getD (2 * j) default) (level.getD (2 * j + 1) default)) =
-        List.toArray <$> (List.range (2 ^ k)).mapM fun j ↦ lazyOps.hash (pairKey level j) := by
+        List.toArray <$> (List.range (2 ^ k)).mapM fun j ↦ lazyOps.hash (pairBytes level j) := by
       rw [Array.mapM_eq_mapM_toList, Array.toList_range]
       rfl
-    rw [levelsH, e, runS_bind, runS_map, runS_mapM_hash]
+    have ek : (fun j ↦ hKey (pairBytes level j)) = pairKey level := rfl
+    rw [levelsH, e, runS_bind, runS_map, runS_mapM_hash, ek]
     simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH s k, levelsRun,
       map_bind, bind_pure_comp]
 
@@ -264,30 +271,32 @@ theorem rootAt_cons (height : Nat) (level : Array Digest320) (levels : List (Arr
 /-- A pair below the last node added to a level is a pair of the level. -/
 theorem pairKey_snoc_of_lt (l : List Digest320) (a : Digest320) {j : Nat}
     (h : 2 * j + 1 < l.length) : pairKey (l ++ [a]).toArray j = pairKey l.toArray j := by
-  simp only [pairKey, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+  simp only [pairKey, pairBytes, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
     List.getElem?_append_left (show 2 * j < l.length by omega), List.getElem?_append_left h]
 
 /-- The pair of the last node added to a level. -/
 theorem pairKey_snoc_last (l : List Digest320) (a : Digest320) {j : Nat}
     (h : 2 * j + 1 = l.length) :
     pairKey (l ++ [a]).toArray j =
-      LeanPcs.digestBytes (l.toArray.getD (2 * j) default) ++ LeanPcs.digestBytes a := by
-  simp only [pairKey, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+      hKey (LeanPcs.digestBytes (l.toArray.getD (2 * j) default) ++ LeanPcs.digestBytes a) := by
+  simp only [pairKey, pairBytes, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
     List.getElem?_append_left (show 2 * j < l.length by omega), h]
   simp
 
-/-- **The last pair of a level was not asked**: `H` holds no answer at the bytes of the last
-pair of the `2^(k+1)` nodes, and no pair before it has those bytes. -/
+/-- **The last pair of a level was not asked**: `H` holds no answer at the input of the hash for
+the last pair of the `2^(k+1)` nodes, and no pair before it has that input. -/
 def LastGood (c : RomCache) (level : Array Digest320) (k : Nat) : Prop :=
   c (.inl (pairKey level (2 ^ k - 1))) = none ∧
     ∀ j < 2 ^ k - 1, pairKey level j ≠ pairKey level (2 ^ k - 1)
 
 /-- The point of `H` for the last pair of a level, from its last node. -/
 def lastKey (l : List Digest320) (k : Nat) (a : Digest320) : HFS.Domain :=
-  .inl (LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++ LeanPcs.digestBytes a)
+  .inl (hKey
+    (LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++ LeanPcs.digestBytes a))
 
 theorem lastKey_injective (l : List Digest320) (k : Nat) : Function.Injective (lastKey l k) :=
-  fun _ _ h ↦ digestBytes_injective (List.append_cancel_left (Sum.inl.inj h))
+  fun _ _ h ↦
+    digestBytes_injective (List.append_cancel_left (hKey_injective (Sum.inl.inj h)))
 
 /-- **A level whose last pair was asked** has the point of that pair in a list that does not
 depend on its last node: where the cache holds answers, and the pairs before. -/
@@ -301,8 +310,8 @@ theorem mem_of_not_lastGood {c : RomCache} {L : List HFS.Domain} (hL : KeysWithi
   rcases h with h | h
   · exact List.mem_append_left _ (hL _ h)
   · obtain ⟨j, hj, e⟩ : ∃ j, j < 2 ^ k - 1 ∧ pairKey (l ++ [a]).toArray j =
-        LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++
-          LeanPcs.digestBytes a := by
+        hKey (LeanPcs.digestBytes (l.toArray.getD (2 * (2 ^ k - 1)) default) ++
+          LeanPcs.digestBytes a) := by
       by_contra hc
       exact h fun j hj e ↦ hc ⟨j, hj, e⟩
     rw [pairKey_snoc_of_lt _ _ (by omega)] at e

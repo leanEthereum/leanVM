@@ -145,7 +145,7 @@ theorem quiet_inl (t : ZSpec.Domain) :
 /-- The logged run of the programming of a point. -/
 theorem run_program (data : Bytes) (digest : Digest320) (σ : RomSim) (s : Logged) :
     run (lazyOps.program data digest) σ s =
-      pure (((), σ), (s.1.cacheQuery (.inl data) (digest320Equiv digest),
+      pure (((), σ), (s.1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         s.2 ++ [.opened data])) :=
   rfl
 

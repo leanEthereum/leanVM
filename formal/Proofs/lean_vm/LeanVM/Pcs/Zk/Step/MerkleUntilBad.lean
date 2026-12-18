@@ -35,10 +35,11 @@ theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
         ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
   simp [runR, lazyImpl, plainBase]
 
-/-- A programmed point in the real run: written in the cache of `H`. -/
+/-- A programmed point in the real run: written in the cache of `H`, at its input of the
+hash. -/
 theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.program data digest) σ c =
-      pure (((), σ), c.cacheQuery (.inl data) (digest320Equiv digest)) := by
+      pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
   simp [runR, lazyOps, lazyImpl, plainBase]
 
 /-- A record of planted leaves does nothing in the real run. -/
