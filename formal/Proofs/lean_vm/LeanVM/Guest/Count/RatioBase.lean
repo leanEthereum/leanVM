@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreRef
 import LeanVM.Guest.Deployed
+import LeanVM.Guest.B2C.KernelList
 import LeanVM.Core.Memory.WeightRatio
 public import LeanVM.Guest.Deployed.ArmBound
 import LeanVM.Guest.Memory.GuestIdx
@@ -32,7 +33,7 @@ from the compiled data by index. Both are decided over `J`, by index. `kr_weight
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Deployed
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Deployed
 open LeanVM.Compiler.Complete (opIx)
 
 @[expose] public section
@@ -142,7 +143,7 @@ theorem krClosedAtK_eq : @krClosedAtK = @krClosedAt := by
 theorem krRatioAt_spec {A : Opcode → ℕ} {i : ℕ} (h : krRatioAt A i = true) (op : Opcode) :
     1000 * (pmaxOf (i + 1)).getD (opIx op) 0 ≤ A op * fsN (i + 1) := by
   unfold krRatioAt at h
-  rw [elemR_eq, elemR_getD] at h
+  simp only [elemR_getD] at h
   exact Nat.le_of_ble_eq_true (List.all_eq_true.mp h op (by cases op <;> simp))
 
 theorem kr_all_append {p : ℕ → Bool} {l1 l2 : List ℕ} (h1 : l1.all p = true) (h2 : l2.all p = true) :

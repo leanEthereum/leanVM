@@ -32,5 +32,25 @@ def RunsInj (cert : FnId → V → ℕ) : Prop :=
     ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
       cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']
 
+/-- **Two runs of `n` cells, neither holding the other's first value, lie apart** at cells with one
+value each. -/
+theorem RunsInj.apart {cert : FnId → V → ℕ} (h : RunsInj cert) {f : FnId} {fn : Fn}
+    (hf : coreProgram.find? f = some fn) {p r p' r' : V} {rs rs' : List V} {n : ℕ}
+    (ha : Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body)
+    (ha' : Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body)
+    (hl : (r :: rs).length = n) (hl' : (r' :: rs').length = n)
+    (hd : r' ∉ r :: rs) (hd' : r ∉ r' :: rs') :
+    cert f r + n ≤ cert f r' ∨ cert f r' + n ≤ cert f r := by
+  by_contra hc
+  rcases Nat.le_total (cert f r) (cert f r') with hle | hle
+  · have hk : cert f r' - cert f r < (r :: rs).length := by omega
+    have e : (r :: rs)[cert f r' - cert f r] = r' :=
+      h f fn hf p r rs p' r' rs' ha ha' _ hk 0 (by simp) (by omega)
+    exact hd (e ▸ List.getElem_mem hk)
+  · have hk : cert f r - cert f r' < (r' :: rs').length := by omega
+    have e : (r' :: rs')[cert f r - cert f r'] = r :=
+      h f fn hf p' r' rs' p r rs ha' ha _ hk 0 (by simp) (by omega)
+    exact hd' (e ▸ List.getElem_mem hk)
+
 end
 end LeanVM.Guest.B1

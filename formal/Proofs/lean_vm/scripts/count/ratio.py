@@ -26,7 +26,7 @@ module
 %s
 namespace LeanVM.Guest.Count
 
-open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.Deployed
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Core.Memory LeanVM.Guest.Deployed
 
 set_option maxRecDepth 100000
 

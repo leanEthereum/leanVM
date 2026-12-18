@@ -13,7 +13,7 @@ public import LeanVM.Guest.Deployed
 /-!
 # Re-choosing the temporaries
 
-`cntRetemp`: the counts are per instance (`Tree.weight`), and a path's count reads only the values
+`cnt_retemp`, `cntRetemp`: the counts are per instance (`Tree.weight`), and a path's count reads only the values
 its statements use (`costW_congr`), which are no temporaries (`coreProgram.Fresh`, the hypothesis
 `hfr`, `Memory.GuestFresh`'s), so re-choosing the temporaries keeps them.
 -/
@@ -74,17 +74,18 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val �
   · rfl
 
 mutual
-theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
-    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν pos) =
+theorem weightV_retemp {fs₀ : FnId → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
+    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs₀ ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
   | .node f σ bufs kids, pos => by
       rw [retemp_node, weightV, weightV, pathCountN_retemp hfr, weightVKids_retempKids hfr ν op kids _
         (by rw [length_kidPos, List.length_map])]
   | .phantom .., pos => by rw [retemp_phantom]
 
-theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E) (op : Opcode) :
+theorem weightVKids_retempKids {fs₀ : FnId → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → FnId → Val → V → E)
+    (op : Opcode) :
     ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
-      weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs ν ps ks) =
+      weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs₀ ν ps ks) =
         weightVKids (fun f σ ↦ pathCountN f σ op) ks
   | [], _, _ => by rw [retempKids_nil]
   | _ :: _, [], h => absurd h (by simp)
@@ -93,13 +94,18 @@ theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → FnId → 
         weightVKids_retempKids hfr ν op ks ps (by simpa using h)]
 end
 
+/-- **The instruction counts do not see the temporaries' values**, whatever the frame sizes and the
+position the re-chosen tree is placed from. -/
+theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : FnId → ℕ) (ν : ℕ → FnId → Val → V → E)
+    (t : Tree) (pos : ℕ × ℕ) : cnt (t.retemp coreProgram fs₀ ν pos) = cnt t := by
+  funext op
+  simp only [cnt, weightV_retemp hfr]
+
 /-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
     ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree),
-      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t := by
-  intro ν t
-  funext op
-  simp only [cnt, weightV_retemp hfr]
+      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t :=
+  fun ν t => cnt_retemp hfr fs ν t _
 
 end
 end LeanVM.Guest.Deployed

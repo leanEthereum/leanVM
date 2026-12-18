@@ -13,6 +13,7 @@ module
 public import LeanVM.Guest.Memory.GuestCnt.All
 public import LeanVM.Guest.Memory.FamilySound
 public import LeanVM.Guest.Deployed.ArmBound
+public import LeanVM.Guest.CoreIds
 
 namespace LeanVM.Guest
 

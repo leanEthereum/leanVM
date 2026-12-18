@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Tables.VtC.Flat
 public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Common.RunsInj
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.ValRef
@@ -124,12 +125,26 @@ private theorem vt_runRet : stmtsEqb [.atom (.frameAddr (.n vtPtr) (.n vtLastOut
     ((val% «verify_tables» "nxt[1]@54") + i)))]
     ((vtPre.drop vtPtrAt).take 1) = true := by rw [vtPre_drop]; decide +kernel
 
+private theorem vt_runAtom {p r : V} {rs : List V} {n : ℕ}
+    (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
+    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (fn% «verify_tables»).body := by
+  rw [vt_body]
+  exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h))
+
 private theorem vt_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :
     cert fn_idx% «verify_tables» r + (rs.length + 1) ≤ fs fn_idx% «verify_tables» :=
-  hfit _ _ vt_find p r rs (by
-    rw [vt_body]
-    exact Lift.mem_blockAtoms (List.mem_append_left _ (vt_mem_pos h)))
+  hfit _ _ vt_find p r rs (vt_runAtom h)
+
+/-- **Cells holding one value each place `verify_tables`' three runs apart**: their values are disjoint. -/
+theorem vtRunsApart_of_inj (h : RunsInj cert) : VtRunsApart cert := by
+  have a1 := vt_runAtom vt_runBcState
+  have a2 := vt_runAtom vt_runZcState
+  have a3 := vt_runAtom vt_runRet
+  have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
+  exact ⟨h.apart vt_find a1 a2 (hl _ _) (hl _ _) (by decide) (by decide),
+    h.apart vt_find a1 a3 (hl _ _) (hl _ _) (by decide) (by decide),
+    h.apart vt_find a2 a3 (hl _ _) (hl _ _) (by decide) (by decide)⟩
 
 private theorem vt_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vtPre.drop n).take 1) = true) :

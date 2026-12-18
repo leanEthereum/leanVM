@@ -17,10 +17,7 @@ public import LeanVM.Guest.B1.VerifySub.H.VtSlot
 public import LeanVM.Guest.B1.VerifySub.H.VkSlot
 public import LeanVM.Guest.B1.KeccakGkr.VkCWE
 public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.Deployed
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Common.RunsInj
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 public import LeanVM.Guest.B1.VerifySub.CompleteA
 public import LeanVM.Guest.B1.Tables.VtC.Lift
 import LeanVM.Guest.Count.Fast
@@ -38,8 +35,8 @@ names, bounds and predicates to `vsTsAny` within `vsBoundAt` (`vs_tsAny_of`, `vs
 hints (`vs_childPops_hon`).
 
 The cells are any `cert` whose frame runs the instance reads as placed (`DeployedRuns`): they fit their frames at
-`Deployed.fs`, are consecutive and hold one value a cell, and `verify_sub`'s and `verify_tables`' lie apart. The
-back end's placement is one (its world's `cellB`).
+`Deployed.fs`, are consecutive and hold one value a cell, so `verify_sub`'s and `verify_tables`' lie apart
+(`DeployedRuns.vsApart`, `DeployedRuns.vtApart`). The back end's placement is one (its world's `cellB`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -50,17 +47,14 @@ open LeanVM.Node LeanVM.Core.Memory LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- **The facts of the values' cells `cert` the deployed instance reads**: every frame run fits its frame at
-`Deployed.fs` (`Lift.RunsFit`), its cells are consecutive (`RunsConsec`) and hold one value each (`RunsInj`), and
-`verify_sub`'s and `verify_tables`' runs lie apart (`VsRunsApart`, `Tables.VtRunsApart`). -/
-structure DeployedRuns (cert : FnId → V → ℕ) : Prop where
-  fit : Lift.RunsFit Deployed.fs cert
-  consec : RunsConsec cert
-  inj : RunsInj cert
-  vsApart : VsRunsApart cert
-  vtApart : Tables.VtRunsApart cert
-
 variable {cert : FnId → V → ℕ}
+
+/-- `verify_sub`'s runs lie apart at the deployed instance's cells. -/
+theorem DeployedRuns.vsApart (hR : DeployedRuns cert) : VsRunsApart cert := vsRunsApart_of_inj hR.inj
+
+/-- `verify_tables`' runs lie apart at the deployed instance's cells. -/
+theorem DeployedRuns.vtApart (hR : DeployedRuns cert) : Tables.VtRunsApart cert :=
+  Tables.vtRunsApart_of_inj hR.inj
 
 /-! ## The honest child's words -/
 

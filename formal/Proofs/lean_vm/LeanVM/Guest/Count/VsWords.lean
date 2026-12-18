@@ -31,11 +31,11 @@ theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := 
 theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram Deployed.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
 
-/-- `verify_sub`'s point-copy loop within `15` words per iteration (its certificate's) and its run's
+/-- `verify_sub`'s point-copy loop within `17` words per iteration (its certificate's) and its run's
 phantom frame. -/
 theorem rho_totalLeOn_fs :
     TotalLeOn coreProgram Deployed.fs fn_idx% «verify_sub_loop0» LoopPre
-      fun a => logG (a.getD 1 0) * 15 + Deployed.fs fn_idx% «verify_sub_loop0» :=
+      fun a => logG (a.getD 1 0) * 17 + Deployed.fs fn_idx% «verify_sub_loop0» :=
   B1.VerifySub.loopTotalLeOn_fs (by
     rw [wcertOf_of_idx (j := idx% «verify_sub_loop0») (by decide +kernel)]; rfl)
 
@@ -47,14 +47,14 @@ noncomputable def vsWords : B1.VerifySub.VsWords Deployed.fs where
   hst := st_totalLe
   vbg := vbgWords
   vt := vtWords
-  Krho := 15
+  Krho := 17
   hrho := rho_totalLeOn_fs
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
   Beqc := 184
   K15 := 19
   Bcs := 157
-  Brs := 8526
+  Brs := 8529
   hEqc := B1.VerifySub.eqc_totalLe_fs
   hL15 := B1.VerifySub.l15_totalLeOn_fs
   hCsF := B1.VerifySub.cs_fs_le
