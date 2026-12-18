@@ -309,21 +309,25 @@ theorem wf_levels (μ lf : ℕ) (B : List E → E) :
       · rw [size_glued _ _ _ _ (by rw [hw', he]) (by rw [hw', hT]), hw']
       · rw [glueLevel_eq]; simp only [List.length_append]; omega
 
-set_option warningAsError false in
 /-- **The honest prover's script follows the verifier's program until the program ends**, on a
 valid shape, for the claims at points of `n` coordinates, whether their values hold of the table
 or not. The matrix committed is the first word of the table. -/
 theorem proveWhir_weakFollows {shape : Shape} (hvalid : shape.Valid) {first : Level}
     {rest : List Level} (hl : ladder shape.n shape.logInvRate = some (first :: rest))
-    (words : Vector K (2 ^ shape.n)) (point oodPoint : List E) (hp : point.length = shape.n)
-    (ho : oodPoint.length = shape.n) (value oodValue : E) :
+    (words : Vector K (2 ^ shape.n)) (point oodPoint : List E) (_hp : point.length = shape.n)
+    (_ho : oodPoint.length = shape.n) (value oodValue : E) :
     WeakFollows (proveWhir (first :: rest) shape.n words.toArray point oodPoint)
       (verifyWhir (first :: rest) shape.n point value oodPoint oodValue)
       [(levelHeight shape.n first.whir, stackWordFast shape.n shape.logInvRate words.toArray)] := by
-  -- TODO(ZK, WP-M1): from the completeness package's `Complete.follows_verifyWhir` for the new
-  -- prover (the claims that hold), and the one shape of `verifyWhir` whatever the claimed values
-  -- (the previous protocol's `Skel`).
-  sorry
+  obtain ⟨first', rest', hl', -, -, hok, -⟩ := LeanPcs.Complete.exists_ladder hvalid
+  obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj (hl.symm.trans hl'))
+  refine WF.weak _ _ _ (R := fun _ _ ↦ True) ?_
+  unfold proveWhir verifyWhir
+  simp only [Script.bind_eq, VerifierProgram.bind_eq]
+  refine WF.bind (fun e _ _ cs ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge _)
+  refine wf_levels _ _ _ _ 0 shape.n _ _ _ hok ?_ ?_ (by simp) _
+  · unfold basisTableA; split <;> simp
+  · simp [stackTableA]
 
 end LeanPcs.Zk
 
