@@ -529,16 +529,32 @@ def path_rc(k, conds, r):
     return False
 
 
-def res_fam(k, r, G):
-    """`CoreMode.resFam` at the mode signature `G`: an exponent bound of a range checked value (`rc`), of a parameter an
-    entry run bounds and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest digit in its
-    strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual of a family
-    under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run bounds, `sel_facts`).
+def xc_cells(k):
+    """`Gen/Hc.lean`'s `xcOf`: the frame cells `2 + p` of `k`'s parameters whose exponent bounds below `2^62` every call
+    site carries (`FnReg.expCarry`)."""
+    if not _XC:
+        import termcall
+        _XC[None] = set()
+        for f, p, _, hi in termcall.carry_list():
+            if hi <= 2 ** 62:
+                _XC.setdefault(f, set()).add(2 + p)
+    return _XC.get(k, set())
+
+
+_XC = {}
+
+
+def res_fam(k, r):
+    """`CoreMode.resFam` at the cells `xc_cells(k)`: an exponent bound of a range checked value (`rc`), of a parameter
+    whose bound its call sites carry and the quotient of two dereferenced addresses (`exp`), `column_selector`'s lowest
+    digit in its strided table (`cs`), an exponent bound `p·g` of a value range checked against `p` (`rcv`), a residual
+    of a family under branch conditions; a top-level selector's word times `g^c` below `n` (`sel`, the solver's run
+    bounds, `sel_facts`); under branch conditions also `e(x) < e(p)` on the path they name (`path`, `path_rc`).
     (Top-level selectors' own `sel` residuals come from `callc`'s own guarantees only.)"""
     import callc
     params, body = I.CORE[k]
     if r[0] == 'under':
-        return res_fam(k, r[2], G) or neg_fam(k, r[1], r[2]) or path_rc(k, r[1], r[2])
+        return res_fam(k, r[2]) or neg_fam(k, r[1], r[2]) or path_rc(k, r[1], r[2])
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'num':
         x, n = r[1][1], r[2][1]
         if not n < CAPE:
@@ -554,7 +570,7 @@ def res_fam(k, r, G):
         B = addr_bound(k, x)
         if B is not None and B <= n:
             return True
-        return 2 ** 28 <= n and x < len(params) and 2 + x in callc.exp_cells(G) and exp_diff(top_atoms(body), x)
+        return 2 ** 28 <= n and x < len(params) and 2 + x in xc_cells(k) and exp_diff(top_atoms(body), x)
     if r[0] == 'lt' and r[1][0] == 'val' and r[2][0] == 'mono':
         # `rcv`: `x` range checked against the value `p`, the bound `p·g`
         c = r[2][1]
@@ -699,10 +715,10 @@ def split_fam(k, r):
     return sp is not None and split_res(sp, [], r)
 
 
-def res_ok(k, res, S):
+def res_ok(k, res):
     """`CoreMode.resFamG`: a ghost-free residual of a family, generic or the function's own (`fam`), or of a ghost
     family, the stream-cursor loops' (`st_sub`) or the function's own (`ghost`)."""
-    return all(((res_fam(k, r, S[k]) or split_fam(k, r) or rc_pts(k, r) or rc_tab(k, r) or R.some('fam', k, r)) and
+    return all(((res_fam(k, r) or split_fam(k, r) or rc_pts(k, r) or rc_tab(k, r) or R.some('fam', k, r)) and
                 all(v < I.GB for v in vals(r))) or
                (r[0] == 'sub' and st_sub(k, r[1]) == r) or R.some('ghost', k, r) for r in res)
 
@@ -1097,17 +1113,15 @@ def extend(out, why, S, verbose=False):
         I.F.clear()
         I.F.update(tries(k)[i])
         try:
-            r = callc.infer_one(k, S, allow=lambda k, res: res_ok(k, res, S))
+            r = callc.infer_one(k, S, allow=res_ok)
         except callc.No as e:
             return None, e, time.monotonic() - t
         finally:
             I.F.clear()
             I.F.update(FEATURES)
-        r['text'] = callc.ldata(k, r)
         return r, None, time.monotonic() - t
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
-        callc.fa_past_all(cands)
         # each candidate at its first feature set, then each one left open at each of its others (the slowest
         # candidates' first, by their first attempt, so that the longest attempts do not start last), every attempt on
         # its own in a worker process (`pmap.py`); a candidate takes its first attempt that closes it, as if tried in turn

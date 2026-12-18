@@ -48,8 +48,8 @@ theorem setG_ghost0' (σ : Val) (u w : E) : setG σ [u, w] (V.n CoreMode.GB) = u
 /-- **A read past a stream cursor holds** at the valuation whose first ghost is the stream `M`, the cursor
 `σ v = M·g^q` with room for `S` words. -/
 theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv : v < CoreMode.GB) {σ : Val}
-    {M w : E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 8192) :
-    ∀ x, stSub fn x = true → x.Holds (setG σ [M, w]) := by
+    {M : E} {ws : List E} {q : ℕ} (hcur : σ (.n v) = M * gen ^ q) (hroom : q + S ≤ 8192) :
+    ∀ x, stSub fn x = true → x.Holds (setG σ (M :: ws)) := by
   intro x hx
   match x, hx with
   | .sub c qr, hx =>
@@ -58,8 +58,8 @@ theorem stSub_holds {fn : Fn} {D v S : ℕ} (hk : stK fn = some (D, v, S)) (hv :
     show CoreMode.RunSet _ _ _ _ _ _
     refine ⟨0, 8192, q + c.off, rep_const (by unfold capE; omega), rep_const (by unfold capE; omega),
       Nat.zero_le _, by omega, ?_⟩
-    have hwg : vw (setG σ [M, w]) CoreMode.GB = M := setG_ghost0' σ M w
-    have hwv : vw (setG σ [M, w]) v = σ (.n v) := setG_eq (show (V.n v).idx < CoreMode.GB from hv)
+    have hwg : vw (setG σ (M :: ws)) CoreMode.GB = M := by simp [vw, CoreMode.setG, V.n]
+    have hwv : vw (setG σ (M :: ws)) v = σ (.n v) := setG_eq (show (V.n v).idx < CoreMode.GB from hv)
     unfold CoreMode.CCell.addrW CoreMode.CCell.valW
     rw [hcb]
     simp only [prodW, pow_one, mul_one, hwg, hwv, hcur, gen_pow_eq_ofK, one_mul]

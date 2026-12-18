@@ -112,7 +112,7 @@ theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (hk : CoreMode.cmK fn = some p) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ ∀ x, CoreMode.cmSub fn x = true →
-      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
+      x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5)]) := by
   have hm := cmK_spec hk
   rw [Program.id_of_find? hf] at hm
   obtain ⟨G, rfl, hG⟩ : ∃ G, p = (G, cmEnt, cmGap, cmStride, [2, 5]) ∧
@@ -125,7 +125,7 @@ theorem cm_inst {r : PRef} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   have hGb : G ≤ 136 := by rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> omega
   obtain ⟨aP, L, hh2, ha5, hm5, hL, hG0, hrd⟩ := cm_reads hr hO hI ht hf hG
   refine ⟨aP, hh2, ha5, fun x hx ↦ ?_⟩
-  set gs := [refMem r.img (aP + 2), refMem r.img (aP + 5), ofK (Parameters.g ^ aP)]
+  set gs := [refMem r.img (aP + 2), refMem r.img (aP + 5)]
   have hσ' : ∀ k < CoreMode.GB, vw (setG σ gs) k = σ (V.n k) := fun k hk ↦
     setG_eq (show (V.n k).idx < CoreMode.GB from hk)
   have hg0 : vw (setG σ gs) CoreMode.GB = refMem r.img (aP + 2) := setG_ghost σ gs 0 (by simp [gs])

@@ -10,13 +10,13 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
   its windows (`GenW/<f>/`, `GenWL/<f>/` for a loop helper, `heapwin.py`), or, for a certificate split at a selector,
   `heapOkC_split` with each arm in one evaluation or by its windows (`GenW/<f>/A<r>/`); its stores, hints, frame run
   cells and callees listed, one evaluation each;
-* `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf (csigsOf n) n Fn.«f».core` (`n` its core name);
+* `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf (csigsOf n) n Fn.«f».core` (`n` its index);
 * `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (mzOf n) n Fn.«f».core = true`: one kernel evaluation, or,
   for a body `mulnz.py` cuts into runs, `EndExec.famB_of` over its checks one evaluation each, its back-solved
   products' check `Res.mulNzC` by its runs (`Fn.«f».mz` in `DataC.lean`, each run's evaluation in `FamR<j>.lean`).
 
-`Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `mzOf` (a trie keyed by the name's code modulo
-`namesMod`, `HeapAll.nameLook`), each function's `ent_eq`/`hc_eq`. `Gen/CertAll.lean`: `CoreMode.certOk_all` over
+`Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `mzOf` (a trie keyed by the function's index,
+`HeapAll.idLook`), each function's `ent_eq`/`hc_eq`. `Gen/CertAll.lean`: `CoreMode.certOk_all` over
 `coreProgram`, `main`'s signature facts. `Gen/All.lean`: `CoreMode.famOk_all` and `moded_ref` (`EndExec.moded_of_ref`
 applied).
 """
@@ -66,10 +66,18 @@ def sig_ref(k):
     return f'CoreMode.HcSig.«{k}».sig'
 
 
-def core_name(k):
-    """The name `Fn.«k».core.name` holds."""
-    import heapwin
-    return heapwin.core_name(k)
+def fn_ids():
+    """Each function's index (`Core.FnId`, `Fn.«k».core.id`): its position in `Data.coreFunctions`, from `1`, as its
+    core states it."""
+    from compiled import BD
+    order = core_order()
+    texts = BD.core_texts()
+    out = {}
+    for i, k in enumerate(order):
+        m = re.search(r'^noncomputable def core : Core\.Fn where\n  id := (\d+)$', texts[k], re.M)
+        assert m and int(m.group(1)) == i + 1, (k, i + 1)
+        out[k] = i + 1
+    return out
 
 
 def sig_file(pack, ks, R):
@@ -85,7 +93,7 @@ def sig_file(pack, ks, R):
     return ''.join(out)
 
 
-def ldata(k, r, own):
+def ldata(k, r, own, ids):
     """A function's certificate (its signature its own, `Sig.lean`'s) and its view of its callees, each entry its
     callee's own signature, as Lean: `(text, callees)`."""
     EM = callc._em()
@@ -100,11 +108,11 @@ def ldata(k, r, own):
         if c not in own or callc.lcsigK(h) != own[c]:
             raise SystemExit(f'heapall --emit: {k}\'s view of {f} is not its own signature')
         used.add(c)
-        cs.append(f'("{f}", {sig_ref(c)})')
+        cs.append(f'({ids[c]}, {sig_ref(c)})')
     cst = ',\n    '.join(cs)
     sep = ' ' if len(cst) < 60 and '\n' not in cst else '\n  '
     return (''.join(f'{d}\n' for d in aux) + f'def hcert : CoreMode.HCert where\n{body}\n'
-            f'def csigs : List (String × CoreMode.HSig) :={sep}[{cst}]\n'), used
+            f'def csigs : List (FnId × CoreMode.HSig) :={sep}[{cst}]\n'), used
 
 
 def mz_parts(k, n, rs):
@@ -126,7 +134,7 @@ def mz_parts(k, n, rs):
     offs = [0]
     for m, _, _ in rs:
         offs.append(offs[-1] + m)
-    st = [(f'{f}.core.params', f'(EndExec.nzOf "{n}")')] + \
+    st = [(f'{f}.core.params', f'(EndExec.nzOf {n})')] + \
         [(f'{f}.mzN{i}', f'{f}.mzK{i}') for i in range(1, len(rs) + 1)]
     groups, cur, c = [], [], 0
     for i, o in enumerate(offs):
@@ -144,15 +152,15 @@ def mz_parts(k, n, rs):
     chain = f'(Res.mnChainB_nil {f}.mzRun{len(rs)})'
     for i in reversed(range(len(rs))):
         chain = f'(Res.mnChainB_cons {f}.mzRun{i}\n    {chain})'
-    fam = (f'theorem {f}.famRes : resOk ⟨{f}.core, hcertOf "{n}", xcOf "{n}", []⟩ = true := by decide +kernel\n'
-           f'theorem {f}.famXc : EndExec.xcB "{n}" {f}.core.params.length (xcOf "{n}") = true := by decide +kernel\n'
+    fam = (f'theorem {f}.famRes : resOkF {f}.core (hcertOf {n}) (xcOf {n}) = true := by decide +kernel\n'
+           f'theorem {f}.famXc : EndExec.xcB {n} {f}.core.params.length (xcOf {n}) = true := by decide +kernel\n'
            f'theorem {f}.famPar : paramsN {f}.core.params 0 = true := by decide +kernel\n'
-           f'theorem {f}.famKind : EndExec.kindB (hcertOf "{n}") "{n}" {f}.core = true := by decide +kernel\n'
-           f'theorem {f}.famTerm : EndExec.termB (hcertOf "{n}") {f}.core = true := by decide +kernel\n'
-           f'theorem {f}.famLink : EndExec.linkB hcertOf "{n}" {f}.core = true := by decide +kernel\n'
-           f'theorem {f}.mulOk : Res.mulNzC (EndExec.nzOf "{n}") {f}.core (mzOf "{n}") = true := by\n'
+           f'theorem {f}.famKind : EndExec.kindB (hcertOf {n}) {n} {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.famTerm : EndExec.termB (hcertOf {n}) {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.famLink : EndExec.linkB hcertOf {n} {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.mulOk : Res.mulNzC (EndExec.nzOf {n}) {f}.core (mzOf {n}) = true := by\n'
            f'  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}\n'
-           f'theorem {f}.famOk : EndExec.famB hcertOf (xcOf "{n}") (mzOf "{n}") "{n}" {f}.core = true :=\n'
+           f'theorem {f}.famOk : EndExec.famB hcertOf (xcOf {n}) (mzOf {n}) {n} {f}.core = true :=\n'
            f'  EndExec.famB_of {f}.famRes {f}.famXc {f}.famPar {f}.famKind {f}.famTerm {f}.mulOk {f}.famLink\n')
     return data, groups, fam
 
@@ -248,18 +256,18 @@ def heap_proof(k, H, wins):
         for r in reversed(range(len(H.arms))):
             prf = f'Fn.«{k}».Arm{r}.heap_okW' if r in wins.get(k, {}) else DK
             arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
-        return f'HeapAll.heap_of_sigW (CoreMode.heapOkC_split {DK}\n    {arms})'
+        return f'HeapAll.heap_of_sigOfL (CoreMode.heapOkC_split {DK}\n    {arms})'
     if k in wins:
-        return f'HeapAll.heap_of_sigW Fn.«{k}».heap_okW'
-    return 'by decide +kernel'
+        return f'HeapAll.heap_of_sigOfL Fn.«{k}».heap_okW'
+    return f'HeapAll.heap_of_sigOfL {DK}'
 
 
 def ok_text(k):
     """`Fn.«k».localOk` and its parts."""
     f = f'Fn.«{k}»'
-    return (f'theorem {f}.heap_ok : CoreMode.heapOkC {f}.pows (HeapModed.sigL (({f}.core.name, {f}.hcert.sig) :: '
+    return (f'theorem {f}.heap_ok : CoreMode.heapOkC {f}.pows (HeapModed.sigL (({f}.core.id, {f}.hcert.sig) :: '
             f'{f}.csigs)) {f}.core {f}.hcert = true :=\n  {{prf}}\n'
-            f'theorem {f}.called_ok : HeapModed.calledInB (({f}.core.name, {f}.hcert.sig) :: {f}.csigs) {f}.core.body = '
+            f'theorem {f}.called_ok : HeapModed.calledInB (({f}.core.id, {f}.hcert.sig) :: {f}.csigs) {f}.core.body = '
             f'true := by decide +kernel\n'
             f'theorem {f}.stores_ok : Compiler.storesNamedB (fun d p off ↦ ({f}.hcert.readWit d p off).isSome) {f}.core = '
             f'true := by decide +kernel\n'
@@ -303,20 +311,6 @@ def trie(ents):
     return lit(root)
 
 
-def names_mod():
-    """`namesMod` (`CoreNamesMod.lean`)."""
-    t = open(os.path.join(GUEST, 'CoreNamesMod.lean'), encoding='utf-8').read()
-    return int(re.search(r'def namesMod : Nat := (\d+)', t).group(1))
-
-
-def enc(s):
-    """`encS`: the name's UTF-8 bytes as digits in base `2^9`, each shifted by one."""
-    n = 0
-    for b in reversed(s.encode()):
-        n = (b + 1) + 512 * n
-    return n
-
-
 def core_order():
     """The core functions in `Data.coreFunctions`' order, by key."""
     t = open(os.path.join(GUEST, 'Data', 'Core.lean'), encoding='utf-8').read()
@@ -332,10 +326,7 @@ def emit(R, check):
     if sorted(order) != sorted(R):
         raise SystemExit('heapall --emit: the certificates are not the core functions\'s (missing: %s)' %
                          sorted(set(order) - set(R))[:8])
-    names = {k: core_name(k) for k in R}
-    m = names_mod()
-    keys = {k: enc(n) % m for k, n in names.items()}
-    assert len(set(keys.values())) == len(keys)
+    names = fn_ids()
     own = {k: callc.self_sig(r) for k, r in R.items()}
     packs = collections.defaultdict(list)
     for k in sorted(R):
@@ -350,7 +341,7 @@ def emit(R, check):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
         out, used = [], set()
         for k in ks:
-            t, u = ldata(k, R[k], own)
+            t, u = ldata(k, R[k], own, names)
             used |= u
             t += mzs[k][0] if k in mzs else ''
             out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{t}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
@@ -382,8 +373,8 @@ def emit(R, check):
             ag = 'HeapAll.agree_nil'
             for c in reversed(sorted(R[k]['cs'])):
                 ag = f'(HeapAll.agree_cons (congrArg HCert.sig Fn.«{I.callee(c)}».hc_eq)\n    {ag})'
-            cert.append(f'theorem {f}.certOk : HeapModed.CertOk (powsOf "{names[k]}") hcertOf (csigsOf "{names[k]}") '
-                        f'"{names[k]}" {f}.core :=\n  HeapAll.certOk_of_local {f}.hc_eq (congrArg HeapAll.HcEnt.pows '
+            cert.append(f'theorem {f}.certOk : HeapModed.CertOk (powsOf {names[k]}) hcertOf (csigsOf {names[k]}) '
+                        f'{names[k]} {f}.core :=\n  HeapAll.certOk_of_local {f}.hc_eq (congrArg HeapAll.HcEnt.pows '
                         f'{f}.ent_eq)\n    (congrArg HeapAll.HcEnt.csigs {f}.ent_eq) rfl {f}.localOk\n    {ag}\n\n')
         files[os.path.join(GEN, pack, 'Cert.lean')] = (
             head(f'{NS}.«{pack}».Cert', f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more checked '
@@ -391,8 +382,8 @@ def emit(R, check):
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
         fam = ''.join(mzs[k][2] if k in mzs else
-                      f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf "{names[k]}") (mzOf "{names[k]}") '
-                      f'"{names[k]}" Fn.«{k}».core = true := by decide +kernel\n' for k in ks)
+                      f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf {names[k]}) (mzOf {names[k]}) '
+                      f'{names[k]} Fn.«{k}».core = true := by decide +kernel\n' for k in ks)
         rmods = []
         for k in ks:
             for th in (mzs[k][1] if k in mzs else []):
@@ -415,35 +406,35 @@ def emit(R, check):
 
     def mz(k):
         return f'Fn.«{k}».mz' if k in mzs else '[]'
-    ent = trie({keys[k]: f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, {mz(k)}⟩' for k in R})
-    eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt "{names[k]}" = ⟨Fn.«{k}».hcert, Fn.«{k}».pows, '
-                  f'Fn.«{k}».csigs, {mz(k)}⟩ :=\n  HeapAll.nameLook_eq (n := {keys[k]}) {DK} rfl\n'
-                  f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf "{names[k]}" = Fn.«{k}».hcert := '
+    ent = trie({names[k]: f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, {mz(k)}⟩' for k in R})
+    eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt {names[k]} = ⟨Fn.«{k}».hcert, Fn.«{k}».pows, '
+                  f'Fn.«{k}».csigs, {mz(k)}⟩ :=\n  HeapAll.idLook_eq {DK}\n'
+                  f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf {names[k]} = Fn.«{k}».hcert := '
                   f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n' +
-                  (f'theorem Fn.«{k}».mz_eq : CoreMode.mzOf "{names[k]}" = Fn.«{k}».mz := '
+                  (f'theorem Fn.«{k}».mz_eq : CoreMode.mzOf {names[k]} = Fn.«{k}».mz := '
                    f'congrArg HeapAll.HcEnt.mz Fn.«{k}».ent_eq\n' if k in mzs else '') for k in sorted(R))
     files[os.path.join(GEN, 'Hc.lean')] = (
-        head(f'{NS}.Hc', 'Every function\'s heap certificate, powers of `g` and view of its callees, by name.') +
-        'public import LeanVM.Guest.CoreMode.HeapAll\npublic import LeanVM.Guest.CoreNames\n'
+        head(f'{NS}.Hc', 'Every function\'s heap certificate, powers of `g` and view of its callees, by index.') +
+        'public import LeanVM.Guest.CoreMode.HeapAll\n'
         'public import LeanVM.Guest.CoreMode.Gen.FnData\n' +
         ''.join(f'public import {NS}.«{p}».DataC\n' for p in sorted(packs)) +
         ''.join(f'public import LeanVM.Guest.CoreMode.Pows.«{p}»\n' for p in sorted(set(home[k] for k in R))) +
         '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
         'open LeanVM.Guest.Exec (Trie PowTree)\n\n@[expose] public section\n\n'
-        '/-- Every function\'s entry, keyed by its name\'s code modulo `namesMod`. -/\n'
+        '/-- Every function\'s entry, keyed by its index (`FnId`). -/\n'
         f'noncomputable def hcEntT : Trie HeapAll.HcEnt :=\n  {ent}\n\n'
-        '/-- A function\'s entry. -/\nnoncomputable def hcEnt (f : String) : HeapAll.HcEnt := '
-        'HeapAll.nameLook namesMod hcEntT default f\n\n'
-        '/-- **A function\'s heap certificate.** -/\nnoncomputable def hcertOf (f : String) : HCert := (hcEnt f).hcert\n\n'
-        '/-- A function\'s powers of `g`. -/\nnoncomputable def powsOf (f : String) : PowTree := (hcEnt f).pows\n\n'
+        '/-- A function\'s entry. -/\nnoncomputable def hcEnt (f : FnId) : HeapAll.HcEnt := '
+        'HeapAll.idLook hcEntT default f\n\n'
+        '/-- **A function\'s heap certificate.** -/\nnoncomputable def hcertOf (f : FnId) : HCert := (hcEnt f).hcert\n\n'
+        '/-- A function\'s powers of `g`. -/\nnoncomputable def powsOf (f : FnId) : PowTree := (hcEnt f).pows\n\n'
         '/-- A function\'s view of its callees\' signatures, its own first. -/\n'
-        'noncomputable def csigsOf (f : String) : List (String × HSig) := (f, (hcertOf f).sig) :: (hcEnt f).csigs\n\n'
+        'noncomputable def csigsOf (f : FnId) : List (FnId × HSig) := (f, (hcertOf f).sig) :: (hcEnt f).csigs\n\n'
         '/-- A function\'s frame cells holding parameters whose exponent bounds below `2^62` every call site carries '
         '(`FnReg.expCarry`, `EndExec.xcB`). -/\n'
-        'noncomputable def xcOf (f : String) : List ℕ :=\n'
+        'noncomputable def xcOf (f : FnId) : List ℕ :=\n'
         '  (FnReg.expCarry.filter fun c ↦ c.1 == f && Nat.ble c.2.2.2 (2 ^ 62)).map fun c ↦ 2 + c.2.1\n\n'
         '/-- The runs a function\'s back-solved products\' check is split into (`Res.mulNzC`). -/\n'
-        'noncomputable def mzOf (f : String) : List (ℕ × List Core.V × List Core.V) := (hcEnt f).mz\n\n'
+        'noncomputable def mzOf (f : FnId) : List (ℕ × List Core.V × List Core.V) := (hcEnt f).mz\n\n'
         'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
         '\nend\n\nend LeanVM.Guest\n')
     files.update(all_files(order, names, sorted(packs)))
@@ -495,29 +486,29 @@ def all_files(order, names, packs):
     for i in reversed(range(len(chunks) - 1)):
         app = f'coreChunk{i} ++ ({app})'
     cert.append(f'theorem coreProgram_chunks : coreProgram = {app} := rfl\n\n')
-    cert += mem('cert', 'HeapModed.CertOk (powsOf fn.name) hcertOf (csigsOf fn.name) fn.name fn', 'certOk')
+    cert += mem('cert', 'HeapModed.CertOk (powsOf fn.id) hcertOf (csigsOf fn.id) fn.id fn', 'certOk')
     cert.append(
         '/-- **Every function\'s heap certificate checks** at its view of its callees, their own signatures. -/\n'
         'theorem certOk_all : ∀ f fn, coreProgram.find? f = some fn →\n'
         '    HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn :=\n'
         '  HeapAll.found_of_all (Q := fun f fn ↦ HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn) certMem\n\n'
-        'theorem main_gw : (hcertOf "main").sig.gw = [] := by decide +kernel\n'
+        'theorem main_gw : (hcertOf 1).sig.gw = [] := by decide +kernel\n'
         '/-- `main` needs the public words `g^0`, `g^1` only (`EndExec.root_of_pub`). -/\n'
-        'theorem main_pre : ∀ c ∈ (hcertOf "main").sig.pre, c.bases = [] ∧ c.off < 2 := by decide +kernel\n'
-        'theorem main_preR : (hcertOf "main").sig.preR = [] := by decide +kernel\n'
-        'theorem main_preP : (hcertOf "main").sig.preP = [] := by decide +kernel\n'
-        'theorem main_prePR : (hcertOf "main").sig.prePR = [] := by decide +kernel\n\n'
+        'theorem main_pre : ∀ c ∈ (hcertOf 1).sig.pre, c.bases = [] ∧ c.off < 2 := by decide +kernel\n'
+        'theorem main_preR : (hcertOf 1).sig.preR = [] := by decide +kernel\n'
+        'theorem main_preP : (hcertOf 1).sig.preP = [] := by decide +kernel\n'
+        'theorem main_prePR : (hcertOf 1).sig.prePR = [] := by decide +kernel\n\n'
         'end\n\nend LeanVM.Guest.CoreMode\n\n' + guards('certOk_all'))
     fam = [head(f'{NS}.All', 'Every function\'s family checks (`famOk_all`); the guest\'s tree moded (`moded_ref`).') +
            f'public import {NS}.CertAll\n' + ''.join(f'public import {NS}.«{p}».Fam\n' for p in packs) + opn]
-    fam += mem('fam', 'EndExec.famB hcertOf (xcOf fn.name) (mzOf fn.name) fn.name fn = true', 'famOk')
+    fam += mem('fam', 'EndExec.famB hcertOf (xcOf fn.id) (mzOf fn.id) fn.id fn = true', 'famOk')
     fam.append(
         '/-- **Every function\'s family checks** (`EndExec.famB`). -/\n'
         'theorem famOk_all : ∀ f fn, coreProgram.find? f = some fn →\n'
         '    EndExec.famB hcertOf (xcOf f) (mzOf f) f fn = true :=\n'
         '  HeapAll.found_of_all (Q := fun f fn ↦ EndExec.famB hcertOf (xcOf f) (mzOf f) f fn = true) famMem\n\n'
         '/-- **The honest tree is moded** (`EndExec.moded_of_ref` at the guest\'s certificates). -/\n'
-        'theorem moded_ref {r : EndExec.Ref} (hr : r.Ok) : r.T.Moded coreProgram :=\n'
+        'theorem moded_ref {r : EndExec.PRef} (hr : r.Ok) : r.T.Moded coreProgram :=\n'
         '  EndExec.moded_of_ref hr certOk_all famOk_all main_gw main_pre main_preR main_preP main_prePR\n\n'
         'end\n\nend LeanVM.Guest.CoreMode\n\n' + guards('famOk_all', 'moded_ref'))
     return {os.path.join(GEN, 'CertAll.lean'): ''.join(cert), os.path.join(GEN, 'All.lean'): ''.join(fam)}

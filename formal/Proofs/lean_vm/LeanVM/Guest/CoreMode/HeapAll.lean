@@ -19,8 +19,8 @@ function, `LocalOk`: the checks of `HeapModed.CertOk` that read only the functio
 stores, hints and frame run cells). The guest's lookups (`Gen/Hc.lean`) are tries keyed by the
 function's id (`idLook`); `certOk_of_local` adds the agreement
 of the view with the callees' own signatures and gives `CertOk` at the view `(f, (hc f).sig) :: cs`.
-The windowed checks (`GenW/`) state `heapOkC` at the callees' signatures as `CFun.sigOf` reads them;
-`heap_of_sigW` turns that into the view's.
+The windowed checks (`GenW/`) state `heapOkC` at the signatures as `sigOfL` reads them;
+`heap_of_sigOfL` turns that into the view's.
 -/
 
 namespace LeanVM.Guest.HeapAll
@@ -73,10 +73,32 @@ theorem sigL_cons_eq (n : FnId) (s : HSig) (cs : List (FnId × HSig)) :
     rw [← sigL_eq_lookup]
     simp only [sigL, List.find?_cons, h1, h2, Bool.cond_false]
 
-theorem heap_of_sigW {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId × HSig)}
-    (h : heapOkC pows (fun g ↦ bif g == fn.id then H.sig else (cs.lookup g).getD {}) fn H = true) :
+theorem sigLookup_eq : ∀ (cs : List (FnId × HSig)) (g : FnId), sigLookup cs g = (cs.lookup g).getD {}
+  | [], _ => rfl
+  | (n, s) :: cs, g => by
+    by_cases h : n = g
+    · subst h
+      simp [sigLookup, List.lookup]
+    · have h1 : Nat.beq n g = false := Nat.beq_eq_false_iff.mpr h
+      have h2 : (g == n) = false := by simpa [beq_iff_eq] using Ne.symm h
+      have ih := sigLookup_eq cs g
+      simp only [sigLookup, h1, List.lookup, h2] at ih ⊢
+      exact ih
+
+/-- **The view with its own signature first** is the signatures as the windowed checks read them
+(`sigOfL`, `heapwin.py`'s `sigW`). -/
+theorem heap_of_sigOfL {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId × HSig)}
+    (h : heapOkC pows (sigOfL fn.id H.sig cs) fn H = true) :
     heapOkC pows (sigL ((fn.id, H.sig) :: cs)) fn H = true := by
-  rw [sigL_cons_eq]
+  have hfun : sigOfL fn.id H.sig cs = fun g ↦ bif g == fn.id then H.sig else (cs.lookup g).getD {} := by
+    funext g
+    by_cases hg : g = fn.id
+    · subst hg
+      simp [sigOfL]
+    · have h1 : Nat.beq g fn.id = false := Nat.beq_eq_false_iff.mpr hg
+      have h2 : (g == fn.id) = false := by simpa [beq_iff_eq] using hg
+      simp only [sigOfL, h1, h2, Bool.cond_false, sigLookup_eq]
+  rw [sigL_cons_eq, ← hfun]
   exact h
 
 theorem agree_nil {hc : FnId → HCert} : ∀ p ∈ ([] : List (FnId × HSig)), (hc p.1).sig = p.2 := by

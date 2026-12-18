@@ -22,7 +22,8 @@ import LeanVM.Guest.CoreMode.Fam.ResF
 `expQ_all`, `dimQ_all`, `expVQ_all`: the listed exponent, dimension and value facts at every honest instance, each
 proved by its function (`FnReg.expFacts_ok`, …). `resQ_inst`: the `expQ` and `dim` families from them. `st_inst`: a
 stream-cursor loop's reads past its cursor, from its function's `StLoopOk` (`FnReg.stLoops_ok`). `resOk_inst`,
-`resOk_instG`: every residual of a heap certificate whose residuals are of families (`CoreMode.resOk`): the generic
+`resOkF_instG`, `resOk_instG`: every residual of a heap certificate whose residuals are of families
+(`CoreMode.resOkF`, `resOk`): the generic
 families' (`resFam_inst`, `resQ_inst`, `rcPts_inst`, `rcTab_inst`), the function's own (`FnReg.fams_ok`,
 `FnReg.gwFams_ok`), and the ghost families' as given.
 -/
@@ -66,13 +67,12 @@ theorem resQ_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
   exact resQ_sound (expVQ_all hr I hI) (expQ_all hr I hI) (dimQ_all hr I hI) ht hf hall x h
 
 /-- **The stream-cursor family at an honest instance**: its header names its caller's frame `a`, its reads past its
-cursor lie in the stream at the caller's cell `D`, its ghost words that stream and the frame's address (`StLoopOk`, its
-function's own). -/
+cursor lie in the stream at the caller's cell `D`, its ghost word that stream (`StLoopOk`, its function's own). -/
 theorem st_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {D v S : ℕ} (hk : stK fn = some (D, v, S)) :
     ∃ a, I.hdr.2 = ofK (addressOfIndex a) ∧ a + D < maxCells ∧
-      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D), ofK (Parameters.g ^ a)]) := by
+      ∀ x, stSub fn x = true → x.Holds (setG σ [refMem r.img (a + D)]) := by
   have hname : fn.id = f := Program.id_of_find? hf
   obtain ⟨-, hv, hst⟩ := CoreMode.FnReg.stLoops_ok _ (CoreMode.lookup_memL hk)
   rw [hname] at hst
@@ -134,17 +134,17 @@ theorem resOk_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
 /-- **The residuals of a heap certificate of families hold** at a valuation `σ'` agreeing below `GB` with an honest
 instance's, given its ghost families' (`mlSub`, `stSub`, `cmSub`, `gwFam`, `vgSub`): the others name no ghost
 (`CRes.holds_congr`). -/
-theorem resOk_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {Cf : CFun}
-    (hf : coreProgram.find? f = some Cf.fn) (h : resOk Cf = true) {fp : ℕ}
-    (hpar : ∀ k < Cf.fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k)))
-    (hx : CoreMode.ExpW r.img Cf.xc fp) {σ' : Val}
-    (hag : ∀ m < CoreMode.GB, σ' (V.n m) = σ (V.n m)) (hml : ∀ x, CoreMode.mlSub Cf.fn x = true → x.Holds σ')
-    (hst : ∀ x, CoreMode.stSub Cf.fn x = true → x.Holds σ')
-    (hcm : ∀ x, CoreMode.cmSub Cf.fn x = true → x.Holds σ')
-    (hvx : ∀ x, CoreMode.gwFam Cf.fn Cf.H.sig.gw x = true → x.Holds σ')
-    (hvg : ∀ x, CoreMode.vgSub Cf.fn x = true → x.Holds σ') :
-    ResF Cf.H σ' := fun x hx' ↦ by
+theorem resOkF_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {H : CoreMode.HCert} {xc : List ℕ} (hf : coreProgram.find? f = some fn) (h : CoreMode.resOkF fn H xc = true)
+    {fp : ℕ} (hpar : ∀ k < fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k)))
+    (hx : CoreMode.ExpW r.img xc fp) {σ' : Val}
+    (hag : ∀ m < CoreMode.GB, σ' (V.n m) = σ (V.n m)) (hml : ∀ x, CoreMode.mlSub fn x = true → x.Holds σ')
+    (hst : ∀ x, CoreMode.stSub fn x = true → x.Holds σ')
+    (hcm : ∀ x, CoreMode.cmSub fn x = true → x.Holds σ')
+    (hvx : ∀ x, CoreMode.gwFam fn H.sig.gw x = true → x.Holds σ')
+    (hvg : ∀ x, CoreMode.vgSub fn x = true → x.Holds σ') :
+    ResF H σ' := fun x hx' ↦ by
   have := List.all_eq_true.mp h x hx'
   simp only [CoreMode.resFamG, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at this
   rcases this with ((((⟨((((hf' | hq) | hrc) | htb) | hown), hv⟩ | hm) | hs) | hc) | he) | hvs
@@ -158,6 +158,20 @@ theorem resOk_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r
   · exact hcm x hc
   · exact hvx x he
   · exact hvg x hvs
+
+/-- `resOkF_instG` of a function's certificate of families (`CoreMode.resOk`). -/
+theorem resOk_instG (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {Cf : CFun}
+    (hf : coreProgram.find? f = some Cf.fn) (h : resOk Cf = true) {fp : ℕ}
+    (hpar : ∀ k < Cf.fn.params.length, CoreMode.Rd r.img fp (2 + k) = some (σ (V.n k)))
+    (hx : CoreMode.ExpW r.img Cf.xc fp) {σ' : Val}
+    (hag : ∀ m < CoreMode.GB, σ' (V.n m) = σ (V.n m)) (hml : ∀ x, CoreMode.mlSub Cf.fn x = true → x.Holds σ')
+    (hst : ∀ x, CoreMode.stSub Cf.fn x = true → x.Holds σ')
+    (hcm : ∀ x, CoreMode.cmSub Cf.fn x = true → x.Holds σ')
+    (hvx : ∀ x, CoreMode.gwFam Cf.fn Cf.H.sig.gw x = true → x.Holds σ')
+    (hvg : ∀ x, CoreMode.vgSub Cf.fn x = true → x.Holds σ') :
+    ResF Cf.H σ' :=
+  resOkF_instG hr hI ht hf h hpar hx hag hml hst hcm hvx hvg
 
 end
 
