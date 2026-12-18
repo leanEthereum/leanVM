@@ -94,7 +94,7 @@ noncomputable def headRun (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp (HeadResult × RomSim × RomCache) :=
   (fun z ↦ (z.1.1, z.1.2, z.2)) <$>
     (((simulateQ (lazyImpl plainBase) (lazyHead lazyOps pick distinguisher)).run
-      (Common.SimState.init Common.SState.zero)).run ∅)
+      (Common.SimState.init Common.KState320.zero)).run ∅)
 
 /-- The rest, run from the states the commitment stage left. -/
 noncomputable def tailRun (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)

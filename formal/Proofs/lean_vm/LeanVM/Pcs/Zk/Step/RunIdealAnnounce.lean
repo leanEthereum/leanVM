@@ -35,8 +35,8 @@ namespace Announce
 /-! ## The rooted states -/
 
 /-- **A step of the simulator adds at most one rooted state.** -/
-theorem chains_simStep (q : Common.PermutationQuery Common.SState) (s : RomSim) (c : RomCache)
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
+theorem chains_simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
     w.1.2.chains.length ≤ s.chains.length + 1 := by
   cases q with
   | inverse y =>
@@ -56,7 +56,7 @@ theorem chains_simStep (q : Common.PermutationQuery Common.SState) (s : RomSim) 
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, -, rfl⟩ := hw
         exact Nat.le_succ _
-      · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
         · rw [simStep_of_unpad_none c hx hch hm] at hw
           simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨v, -, rfl⟩ := hw
@@ -136,32 +136,32 @@ theorem sized3_runS {α : Type} (X : OracleComp LSpec α) {Q N : Nat} {s : RomSi
 
 /-- **The forward calls at the inputs of a list stay**: every forward call at an input of `xs`
 that the edges of `s` answer, the edges of `s'` answer alike. -/
-def HeldAt (xs : List Common.SState) (s s' : RomSim) : Prop :=
+def HeldAt (xs : List Common.KState320) (s s' : RomSim) : Prop :=
   ∀ x ∈ xs, ∀ y, Common.forwardLookup s.edges x = some y →
     Common.forwardLookup s'.edges x = some y
 
-theorem HeldAt.refl (xs : List Common.SState) (s : RomSim) : HeldAt xs s s := fun _ _ _ h ↦ h
+theorem HeldAt.refl (xs : List Common.KState320) (s : RomSim) : HeldAt xs s s := fun _ _ _ h ↦ h
 
-theorem HeldAt.trans {xs : List Common.SState} {s₁ s₂ s₃ : RomSim} (h₁ : HeldAt xs s₁ s₂)
+theorem HeldAt.trans {xs : List Common.KState320} {s₁ s₂ s₃ : RomSim} (h₁ : HeldAt xs s₁ s₂)
     (h₂ : HeldAt xs s₂ s₃) : HeldAt xs s₁ s₃ := fun x hx y h ↦ h₂ x hx y (h₁ x hx y h)
 
-theorem HeldAt.of_edgesLe {xs : List Common.SState} {s s' : RomSim} (h : EdgesLe s s') :
+theorem HeldAt.of_edgesLe {xs : List Common.KState320} {s s' : RomSim} (h : EdgesLe s s') :
     HeldAt xs s s' := fun x _ y hy ↦ h x y hy
 
 /-- A uniform state is one of the states of a list with probability at most the length of the
 list over the number of states. -/
-theorem prEvent_mem_le (xs : List Common.SState) :
-    Pr{let x ← $ᵗ Common.SState}[x ∈ xs] ≤
-      (xs.length : ℝ≥0∞) / (Fintype.card Common.SState : ℝ≥0∞) :=
+theorem prEvent_mem_le (xs : List Common.KState320) :
+    Pr{let x ← $ᵗ Common.KState320}[x ∈ xs] ≤
+      (xs.length : ℝ≥0∞) / (Fintype.card Common.KState320 : ℝ≥0∞) :=
   (prEvent_mono _ _ _ fun _ hx ↦ List.mem_iff_get.mp hx).trans
     (SampleableType.prEvent_uniformSample_exists_eq_le xs.get)
 
 /-- **A call loses a forward call at an input of a list** with probability at most the length of
 the list over the number of states, at an inverse call only. -/
-theorem prEvent_not_heldAt_query (xs : List Common.SState) (t : LSpec.Domain) (s : RomSim)
+theorem prEvent_not_heldAt_query (xs : List Common.KState320) (t : LSpec.Domain) (s : RomSim)
     (c : RomCache) :
     Pr{let w ← runS (liftM (LSpec.query t)) s c}[¬HeldAt xs s w.1.2] ≤
-      (callCost t : ℝ≥0∞) * ((xs.length : ℝ≥0∞) / (Fintype.card Common.SState : ℝ≥0∞)) := by
+      (callCost t : ℝ≥0∞) * ((xs.length : ℝ≥0∞) / (Fintype.card Common.KState320 : ℝ≥0∞)) := by
   have hzero : ∀ {γ : Type} (mx : ProbComp ((γ × RomSim) × RomCache)) (b : ℝ≥0∞),
       (∀ w ∈ support mx, HeldAt xs s w.1.2) → Pr{let w ← mx}[¬HeldAt xs s w.1.2] ≤ b :=
     fun mx b h ↦ (prEvent_eq_zero_of_forall_mem_support _ _ fun w hw ↦
@@ -185,10 +185,10 @@ theorem prEvent_not_heldAt_query (xs : List Common.SState) (t : LSpec.Domain) (s
       exact HeldAt.of_edgesLe (mem_support_runR_perm hw').1
     | inverse y =>
       rw [runS_permQuery, prEvent_map]
-      show Pr{let w ← simStep (.inverse (SState.toRpm y)) s c}[¬HeldAt xs s w.1.2] ≤
+      show Pr{let w ← simStep (.inverse (state320Equiv y)) s c}[¬HeldAt xs s w.1.2] ≤
         ((1 : ℕ) : ℝ≥0∞) * _
       rw [Nat.cast_one, one_mul]
-      rcases hy : Common.inverseLookup s.edges (SState.toRpm y) with _ | x
+      rcases hy : Common.inverseLookup s.edges (state320Equiv y) with _ | x
       · rw [simStep_inverse_new c hy, bind_pure_comp, prEvent_map]
         refine (prEvent_mono _ _ _ fun x hx ↦ ?_).trans (prEvent_mem_le xs)
         by_contra hmem
@@ -215,10 +215,10 @@ theorem prEvent_not_heldAt_query (xs : List Common.SState) (t : LSpec.Domain) (s
 
 /-- **A computation of cost at most `Q` loses a forward call at an input of a list** with
 probability at most `Q` times the length of the list over the number of states. -/
-theorem prEvent_not_heldAt_le {α : Type} (xs : List Common.SState) (X : OracleComp LSpec α)
+theorem prEvent_not_heldAt_le {α : Type} (xs : List Common.KState320) (X : OracleComp LSpec α)
     {Q : Nat} {s : RomSim} {c : RomCache} (hX : Common.QueryCostAtMost X callCost Q) :
     Pr{let w ← runS X s c}[¬HeldAt xs s w.1.2] ≤
-      (Q : ℝ≥0∞) * ((xs.length : ℝ≥0∞) / (Fintype.card Common.SState : ℝ≥0∞)) := by
+      (Q : ℝ≥0∞) * ((xs.length : ℝ≥0∞) / (Fintype.card Common.KState320 : ℝ≥0∞)) := by
   induction X using OracleComp.inductionOn generalizing Q s c with
   | pure a =>
     rw [runS_pure]
@@ -231,7 +231,7 @@ theorem prEvent_not_heldAt_le {α : Type} (xs : List Common.SState) (X : OracleC
     rw [runS_bind]
     refine (prEvent_bind_le_prEvent_add _ _ (fun v ↦ ¬HeldAt xs s v.1.2) _
       (ε := ((Q - callCost t : ℕ) : ℝ≥0∞) *
-        ((xs.length : ℝ≥0∞) / (Fintype.card Common.SState : ℝ≥0∞))) fun v hv ↦ ?_).trans ?_
+        ((xs.length : ℝ≥0∞) / (Fintype.card Common.KState320 : ℝ≥0∞))) fun v hv ↦ ?_).trans ?_
     · exact (prEvent_mono _ _ _ fun w hw h ↦ hw ((not_not.mp hv).trans h)).trans
         (ih v.1.1 (hX.2 v.1.1))
     · refine (add_le_add (prEvent_not_heldAt_query xs t s c) le_rfl).trans (le_of_eq ?_)
@@ -239,9 +239,9 @@ theorem prEvent_not_heldAt_le {α : Type} (xs : List Common.SState) (X : OracleC
 
 /-- The bound of `prEvent_not_heldAt_le` for at most `32` inputs, in closed form. -/
 theorem heldErr_le {Q k : Nat} (hk : k ≤ 32) :
-    (Q : ℝ≥0∞) * ((k : ℝ≥0∞) / (Fintype.card Common.SState : ℝ≥0∞)) ≤
+    (Q : ℝ≥0∞) * ((k : ℝ≥0∞) / (Fintype.card Common.KState320 : ℝ≥0∞)) ≤
       ENNReal.ofReal ((Q : ℝ) * 32 / 2 ^ 600) := by
-  rw [Common.card_sState, mul_div_assoc, ENNReal.ofReal_mul (by positivity),
+  rw [Common.card_kState320, mul_div_assoc, ENNReal.ofReal_mul (by positivity),
     ENNReal.ofReal_natCast, ENNReal.ofReal_div_of_pos (by positivity),
     ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat, ENNReal.ofReal_ofNat, Nat.cast_pow,
     Nat.cast_ofNat]
@@ -262,13 +262,13 @@ theorem runS_coords_held (shape : Shape) (root : Digest320) (z : List E) (s : Ro
     (c : RomCache) :
     ∀ bs : List Nat,
       (∀ b ∈ bs, ∃ y, Common.forwardLookup s.edges (oodState shape root b) = some y ∧
-        oodCoord (SState.ofRpm y) = z.getD b 0) →
+        oodCoord (state320Equiv.symm y) = z.getD b 0) →
       runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (oodInput shape root b)) s c =
         pure ((bs.map fun b ↦ z.getD b 0, s), c)
   | [], _ => by rw [List.mapM_nil, runS_pure, List.map_nil]
   | b :: bs, h => by
     obtain ⟨y, hy, hk⟩ := h b List.mem_cons_self
-    have hy' : Common.forwardLookup s.edges (SState.toRpm (oodInput shape root b)) = some y := hy
+    have hy' : Common.forwardLookup s.edges (state320Equiv (oodInput shape root b)) = some y := hy
     have ih := runS_coords_held shape root z s c bs fun b' hb' ↦
       h b' (List.mem_cons_of_mem _ hb')
     rw [List.mapM_cons, runS_bind, runS_map, runS_perm, simStep_hit c hy']
@@ -299,9 +299,9 @@ theorem pointAt_of_heldAt {n r : Nat} {s s' : RomSim} {root : Digest320} {z : Li
 
 /-- The seed input of an opening is seed-like. -/
 theorem seedLike_seedInput (iv : Digest256) (a : UInt64) :
-    SeedLike (SState.toRpm (seedInput iv #v[a, 0, 0, 0])) := by
+    SeedLike (state320Equiv (seedInput iv #v[a, 0, 0, 0])) := by
   intro i h5 h25
-  rw [shake_ofRpm_toRpm, lane_eq_getElem _ _ h25, seedInput, Vector.getElem_ofFn]
+  rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ h25, seedInput, Vector.getElem_ofFn]
   by_cases h8 : i < 8
   · obtain rfl | rfl | rfl : i = 5 ∨ i = 6 ∨ i = 7 := by omega
     all_goals rfl
@@ -318,7 +318,7 @@ theorem seedAt_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsC
   have hw' : w ∈ support (runR (lazyOps.perm (seedInput
       #v[v.1.1[0], v.1.1[1], v.1.1[2], v.1.1[3]] #v[v.1.1[4], 0, 0, 0])) v.1.2 v.2) := hw
   obtain ⟨-, -, y, hy, hwy⟩ := mem_support_runR_perm hw'
-  exact ⟨_, seedLike_seedInput _ _, by rw [hwy, shake_toRpm_ofRpm]; exact hy⟩
+  exact ⟨_, seedLike_seedInput _ _, by rw [hwy, state320Equiv.apply_symm_apply]; exact hy⟩
 
 /-- **The start of an opening from states that hold the out-of-domain point of the root**: the
 point is computed again alike, and the simulator holds the seed. -/

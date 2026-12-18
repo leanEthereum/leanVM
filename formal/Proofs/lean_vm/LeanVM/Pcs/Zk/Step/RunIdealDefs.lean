@@ -86,20 +86,20 @@ theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) 
 
 /-- The scalar in the first three lanes of an input of `π`: where a duplex input holds the first
 scalar that waits to be absorbed. -/
-def headOf (x : Common.SState) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane (SState.ofRpm x) 0)) (K.ofLane (Keccak.lane (SState.ofRpm x) 1))
-    (K.ofLane (Keccak.lane (SState.ofRpm x) 2))
+def headOf (x : Common.KState320) : E :=
+  E.ofLimbs (K.ofLane (Keccak.lane (state320Equiv.symm x) 0)) (K.ofLane (Keccak.lane (state320Equiv.symm x) 1))
+    (K.ofLane (Keccak.lane (state320Equiv.symm x) 2))
 
 /-- An input of `π` whose first sixteen lanes are zero, as the duplex input of a sponge with no
 scalar waiting. -/
-def SqueezeLike (x : Common.SState) : Prop := ∀ i < 16, Keccak.lane (SState.ofRpm x) i = 0
+def SqueezeLike (x : Common.KState320) : Prop := ∀ i < 16, Keccak.lane (state320Equiv.symm x) i = 0
 
 /-- An input of `π` whose lanes from the sixth on are zero, as the seed input of an opening. -/
-def SeedLike (x : Common.SState) : Prop :=
-  ∀ i, 5 ≤ i → i < 25 → Keccak.lane (SState.ofRpm x) i = 0
+def SeedLike (x : Common.KState320) : Prop :=
+  ∀ i, 5 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = 0
 
 /-- The last lane of the rate of SHAKE256 of a state, which a duplex input keeps. -/
-def lastRate (x : Common.SState) : UInt64 := Keccak.lane (SState.ofRpm x) 16
+def lastRate (x : Common.KState320) : UInt64 := Keccak.lane (state320Equiv.symm x) 16
 
 /-- **The invariant of the simulator that the opening's first challenge needs.**
 
@@ -113,31 +113,31 @@ Every call keeps the first clause. The others fail only by a coincidence of a fr
 capacities equal, an inverse answer that is seed-like or squeeze-like, a zero challenge
 (`simInv_kept`). -/
 def SimInv (s : RomSim) (c : RomCache) : Prop :=
-  (∀ x : Common.SState, c (.inr x) ≠ none → Common.forwardLookup s.edges x ≠ none) ∧
-  (∀ x y : Common.SState, Common.forwardLookup s.edges x = some y → SqueezeLike x ∨ SeedLike x →
+  (∀ x : Common.KState320, c (.inr x) ≠ none → Common.forwardLookup s.edges x ≠ none) ∧
+  (∀ x y : Common.KState320, Common.forwardLookup s.edges x = some y → SqueezeLike x ∨ SeedLike x →
     ∀ r ∈ s.chains, r.1.2 = y.2 → lastRate r.1 = lastRate y) ∧
-  (∀ x y : Common.SState, Common.forwardLookup s.edges x = some y → SqueezeLike x →
+  (∀ x y : Common.KState320, Common.forwardLookup s.edges x = some y → SqueezeLike x →
     (∀ r ∈ s.chains, r.1.2 = x.2 → lastRate r.1 = lastRate x) → c (.inr x) = some y) ∧
-  ∀ x y : Common.SState, c (.inr x) = some y → SqueezeLike x → challengeOf (SState.ofRpm y) ≠ 0
+  ∀ x y : Common.KState320, c (.inr x) = some y → SqueezeLike x → challengeOf (state320Equiv.symm y) ≠ 0
 
 /-- **The out-of-domain point of a root is held by the simulator**: the point has `n + 2`
 coordinates, and the input of each is an edge whose answer gives the coordinate. -/
 def PointAt (n logInvRate : Nat) (s : RomSim) (root : Digest320) (z : List E) : Prop :=
   z.length = n + 2 ∧ ∀ b < n + 2, ∃ y,
     Common.forwardLookup s.edges (oodState ⟨n + 2, logInvRate⟩ root b) = some y ∧
-      oodCoord (SState.ofRpm y) = z.getD b 0
+      oodCoord (state320Equiv.symm y) = z.getD b 0
 
 /-- **The seed of an opening is held by the simulator**: the answer to a seed-like edge. -/
 def SeedAt (s : RomSim) (seed : KeccakState) : Prop :=
-  ∃ x, SeedLike x ∧ Common.forwardLookup s.edges x = some (SState.toRpm seed)
+  ∃ x, SeedLike x ∧ Common.forwardLookup s.edges x = some (state320Equiv seed)
 
 /-- **A new input of `π` that `F` answers**: it is no edge of the simulator, the simulator asks
 `F` at it, and `F` holds no answer there. Calls of `H` and programmed points keep it. -/
-def FreshF (s : RomSim) (c : RomCache) (x : Common.SState) : Prop :=
+def FreshF (s : RomSim) (c : RomCache) (x : Common.KState320) : Prop :=
   Common.forwardLookup s.edges x = none ∧ simKey s x = .inr x ∧ c (.inr x) = none
 
 /-- Such an input is new. -/
-theorem FreshF.freshAt {s : RomSim} {c : RomCache} {x : Common.SState} (h : FreshF s c x) :
+theorem FreshF.freshAt {s : RomSim} {c : RomCache} {x : Common.KState320} (h : FreshF s c x) :
     FreshAt s c x :=
   ⟨h.1, by rw [h.2.1]; exact h.2.2⟩
 
@@ -147,8 +147,8 @@ lanes of `state` and `g` in its first three lanes is new and answered by `F` (`F
 inputs of the first duplex call that holds a message of the prover are such, whatever nonce is
 tried. -/
 def FreshStartAt (s : RomSim) (c : RomCache) (state : KeccakState) (g : E) : Prop :=
-  ∀ x : Common.SState,
-    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (SState.ofRpm x) i = Keccak.lane state i) →
+  ∀ x : Common.KState320,
+    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = Keccak.lane state i) →
       headOf x = g → FreshF s c x
 
 /-- **The state of the opening's run after the batching challenge** `ε`, drawn from the state

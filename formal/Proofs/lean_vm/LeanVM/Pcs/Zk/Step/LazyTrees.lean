@@ -45,8 +45,8 @@ theorem mem_support_runR_map {f : α → β} {X : OracleComp LSpec α} {σ : Rom
 
 /-- A hash in `Id` that answers as the cache gives the digest the cache holds. -/
 theorem HashExt.eq_of_holds {c : RomCache} {H : Bytes → Id Digest320} (h : HashExt c H)
-    {data : Bytes} {d : Digest320} (hc : c (.inl data) = some (Digest320.toRpm d)) : H data = d :=
-  (h data _ hc).trans (LeanVM.RpmVcv.digest320OfRpm_toRpm d)
+    {data : Bytes} {d : Digest320} (hc : c (.inl data) = some (digest320Equiv d)) : H data = d :=
+  (h data _ hc).trans (digest320Equiv.symm_apply_apply d)
 
 /-! ## Hashing a tree -/
 
@@ -64,7 +64,7 @@ theorem mem_support_runR_mapM_hash {ι : Type} (f : ι → Bytes) :
     ∀ (l : List ι) (σ : RomSim) (c : RomCache) (z : (List Digest320 × RomSim) × RomCache),
       z ∈ support (runR (l.mapM fun i ↦ lazyOps.hash (f i)) σ c) →
       z.1.2 = σ ∧ c ≤ z.2 ∧
-        List.Forall₂ (fun i d ↦ z.2 (.inl (f i)) = some (Digest320.toRpm d)) l z.1.1
+        List.Forall₂ (fun i d ↦ z.2 (.inl (f i)) = some (digest320Equiv d)) l z.1.1
   | [], σ, c, z, hz => by
     rw [List.mapM_nil, runR_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
@@ -86,14 +86,14 @@ theorem mem_support_runR_range_hash (f : ℕ → Bytes) (n : ℕ) {σ : RomSim} 
     {z : (Array Digest320 × RomSim) × RomCache}
     (hz : z ∈ support (runR ((Array.range n).mapM fun x ↦ lazyOps.hash (f x)) σ c)) :
     z.1.2 = σ ∧ c ≤ z.2 ∧
-      ∀ x < n, z.2 (.inl (f x)) = some (Digest320.toRpm (z.1.1.getD x default)) := by
+      ∀ x < n, z.2 (.inl (f x)) = some (digest320Equiv (z.1.1.getD x default)) := by
   rw [Array.mapM_eq_mapM_toList, Array.toList_range] at hz
   obtain ⟨y, hy, rfl⟩ := mem_support_runR_map hz
   obtain ⟨h1, h2, h3⟩ := mem_support_runR_mapM_hash f _ _ _ y hy
   refine ⟨h1, h2, fun x hx ↦ ?_⟩
   have h := forall₂_getD h3 x (by rw [List.length_range]; exact hx)
   rw [List.getElem_range] at h
-  show y.2 (.inl (f x)) = some (Digest320.toRpm (y.1.1.toArray.getD x default))
+  show y.2 (.inl (f x)) = some (digest320Equiv (y.1.1.toArray.getD x default))
   rw [List.getD_toArray y.1.1 x default]
   exact h
 
@@ -103,7 +103,7 @@ def NodesIn (c : RomCache) (height : ℕ) (levels : Array (Array Digest320)) : P
   ∀ l < height, ∀ j < 2 ^ (height - l - 1),
     c (.inl (digestBytes ((levels.getD l #[]).getD (2 * j) default) ++
       digestBytes ((levels.getD l #[]).getD (2 * j + 1) default))) =
-        some (Digest320.toRpm ((levels.getD (l + 1) #[]).getD j default))
+        some (digest320Equiv ((levels.getD (l + 1) #[]).getD j default))
 
 /-- **The levels of a tree hashed in the run**: the simulator is untouched, the cache keeps what
 it held, the levels start with the given one, and the cache holds every node above it. -/
@@ -114,7 +114,7 @@ theorem mem_support_runR_levelsH : ∀ (k : ℕ) (level : Array Digest320) (σ :
       ∀ l < k, ∀ j < 2 ^ (k - l - 1),
         z.2 (.inl (digestBytes ((z.1.1.getD l #[]).getD (2 * j) default) ++
           digestBytes ((z.1.1.getD l #[]).getD (2 * j + 1) default))) =
-            some (Digest320.toRpm ((z.1.1.getD (l + 1) #[]).getD j default))
+            some (digest320Equiv ((z.1.1.getD (l + 1) #[]).getD j default))
   | 0, level, σ, c, z, hz => by
     rw [Prover.levelsH, runR_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
@@ -157,12 +157,12 @@ theorem mem_support_runR_buildTreeH (height : ℕ) (word : Word) {σ : RomSim} {
   obtain ⟨h4, h5, h6, h7⟩ := mem_support_runR_levelsH height y.1.1 _ _ x hx
   refine ⟨h4.trans h1, h2.trans h5, rfl, rfl, fun i hi ↦ ?_, fun l hl j hj ↦ ?_⟩
   · show x.2 (.inl ((word i).flatMap K.toBytes)) =
-      some (Digest320.toRpm ((x.1.1.toArray.getD 0 #[]).getD i default))
+      some (digest320Equiv ((x.1.1.toArray.getD 0 #[]).getD i default))
     rw [List.getD_toArray x.1.1 0 #[], h6]
     exact h5 (h3 i hi)
   · show x.2 (.inl (digestBytes ((x.1.1.toArray.getD l #[]).getD (2 * j) default) ++
       digestBytes ((x.1.1.toArray.getD l #[]).getD (2 * j + 1) default))) =
-        some (Digest320.toRpm ((x.1.1.toArray.getD (l + 1) #[]).getD j default))
+        some (digest320Equiv ((x.1.1.toArray.getD (l + 1) #[]).getD j default))
     rw [List.getD_toArray x.1.1 l #[], List.getD_toArray x.1.1 (l + 1) #[]]
     exact h7 l hl j hj
 
@@ -180,7 +180,7 @@ theorem mem_support_runR_plantLevels (height : ℕ) {σ : RomSim} {c : RomCache}
   intro l hl j hj
   show x.2 (.inl (digestBytes ((x.1.1.toArray.getD l #[]).getD (2 * j) default) ++
     digestBytes ((x.1.1.toArray.getD l #[]).getD (2 * j + 1) default))) =
-      some (Digest320.toRpm ((x.1.1.toArray.getD (l + 1) #[]).getD j default))
+      some (digest320Equiv ((x.1.1.toArray.getD (l + 1) #[]).getD j default))
   rw [List.getD_toArray x.1.1 l #[], List.getD_toArray x.1.1 (l + 1) #[]]
   exact h7 l hl j hj
 
@@ -200,7 +200,7 @@ theorem mem_support_runR_forM_program {ι : Type} (dat : ι → Bytes) (dig : ι
       z ∈ support (runR (l.forM fun p ↦ lazyOps.program (dat p) (dig p)) σ c) →
       z.1.2 = σ ∧ (∀ t : HFS.Domain, (∀ p ∈ l, t ≠ .inl (dat p)) → z.2 t = c t) ∧
         ((∀ p ∈ l, ∀ q ∈ l, dat p = dat q → dig p = dig q) →
-          ∀ p ∈ l, z.2 (.inl (dat p)) = some (Digest320.toRpm (dig p)))
+          ∀ p ∈ l, z.2 (.inl (dat p)) = some (digest320Equiv (dig p)))
   | [], σ, c, z, hz => by
     rw [listForM_nil, runR_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
@@ -231,10 +231,10 @@ theorem mem_support_runR_forM_program {ι : Type} (dat : ι → Bytes) (dig : ι
 length, and the digest of each leaf the cache holds. -/
 structure CFrame (len : ℕ) (lb : ℕ → Bytes) (ld : ℕ → Digest320) (n : ℕ) (c c' : RomCache) :
     Prop where
-  off : ∀ (data : Bytes) (u : Common.SDigest), data.length ≠ len → c (.inl data) = some u →
+  off : ∀ (data : Bytes) (u : Common.DigestBytes320), data.length ≠ len → c (.inl data) = some u →
     c' (.inl data) = some u
-  leaf : ∀ x < n, c (.inl (lb x)) = some (Digest320.toRpm (ld x)) →
-    c' (.inl (lb x)) = some (Digest320.toRpm (ld x))
+  leaf : ∀ x < n, c (.inl (lb x)) = some (digest320Equiv (ld x)) →
+    c' (.inl (lb x)) = some (digest320Equiv (ld x))
 
 theorem CFrame.of_le {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest320} {n : ℕ} {c c' : RomCache}
     (h : c ≤ c') : CFrame len lb ld n c c' :=
@@ -259,7 +259,7 @@ theorem CFrame.of_program {len : ℕ} {lb : ℕ → Bytes} {ld : ℕ → Digest3
     {z : (Unit × RomSim) × RomCache}
     (hz : z ∈ support (runR (xs.forM fun x ↦ lazyOps.program (lb x) (ld x)) σ c)) :
     z.1.2 = σ ∧ CFrame len lb ld n c z.2 ∧
-      ∀ x ∈ xs, z.2 (.inl (lb x)) = some (Digest320.toRpm (ld x)) := by
+      ∀ x ∈ xs, z.2 (.inl (lb x)) = some (digest320Equiv (ld x)) := by
   obtain ⟨h1, h2, h3⟩ := mem_support_runR_forM_program lb ld xs σ c z hz
   have hcons : ∀ p ∈ xs, ∀ q ∈ xs, lb p = lb q → ld p = ld q := fun p hp q hq ↦
     hclash p (hxs p hp) q (hxs q hq)

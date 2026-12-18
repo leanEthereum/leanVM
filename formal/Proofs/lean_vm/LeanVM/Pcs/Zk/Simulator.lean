@@ -61,7 +61,7 @@ structure SimWorld where
 
 /-- The simulator's first state: no edge, no answer, no commitment. -/
 noncomputable def SimWorld.start : SimWorld :=
-  ⟨Common.SimState.init Common.SState.zero, ∅, none⟩
+  ⟨Common.SimState.init Common.KState320.zero, ∅, none⟩
 
 /-- **A computation of the Merkle-lazy game run from a state of the simulator**, in the two-oracle
 random-oracle model. -/

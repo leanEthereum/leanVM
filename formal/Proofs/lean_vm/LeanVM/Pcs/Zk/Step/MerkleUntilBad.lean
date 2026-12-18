@@ -32,13 +32,13 @@ variable {α : Type}
 theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
     runR (liftM (LSpec.query (.inl t))) σ c =
       (simulateQ HFS.romImpl
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run σ)).run c := by
+        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
   simp [runR, lazyImpl, plainBase]
 
 /-- A programmed point in the real run: written in the cache of `H`. -/
 theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.program data digest) σ c =
-      pure (((), σ), c.cacheQuery (.inl data) (Digest320.toRpm digest)) := by
+      pure (((), σ), c.cacheQuery (.inl data) (digest320Equiv digest)) := by
   simp [runR, lazyOps, lazyImpl, plainBase]
 
 /-- A record of planted leaves does nothing in the real run. -/
@@ -106,7 +106,7 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 theorem merkleLazy_untilBad : MerkleUntilBad := by
   intro distinguisher
-  set σ₀ : RomSim := Common.SimState.init Common.SState.zero with hσ₀
+  set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
   set R := realWorldWith lazyOps.hash lazyOps.perm lazyOps.lift distinguisher with hR
   set L := lazyWorldWith lazyOps false realPick distinguisher with hL
   have hrom : romWorld distinguisher = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by

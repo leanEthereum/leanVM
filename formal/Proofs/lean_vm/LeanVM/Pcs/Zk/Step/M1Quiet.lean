@@ -32,10 +32,10 @@ def LazyEvent.isPlanted : LazyEvent → Bool
 /-- **A log without the records of the planted trees.** -/
 def quietLog (log : List LazyEvent) : List LazyEvent := log.filter fun e ↦ !e.isPlanted
 
-/-- The queries of `H` of a log, in order. -/
+/-- The queries of `H` of a log, in order: the message of each input. -/
 def hashedOf (log : List LazyEvent) : List Bytes :=
   log.filterMap fun
-    | .hashed data => some data
+    | .hashed input => some (hMsg input)
     | _ => none
 
 /-- A state of the logged random oracles without the records of the planted trees. -/
@@ -78,9 +78,9 @@ theorem quiet_step (t : LSpec.Domain) (σ : RomSim) (s : RomCache × List LazyEv
   rcases t with t | ⟨data, digest⟩ | leaves
   · exact map_run_simulateQ_eq_of_query_map_eq loggedBase.oracle loggedBase.oracle quietState
       quiet_oracle _ s
-  · show Prod.map id quietState <$> (pure (((), σ), (s.1.cacheQuery (.inl data)
-        (Digest320.toRpm digest), s.2 ++ [.opened data])) : ProbComp _) =
-      pure (((), σ), ((quietState s).1.cacheQuery (.inl data) (Digest320.toRpm digest),
+  · show Prod.map id quietState <$> (pure (((), σ), (s.1.cacheQuery (.inl (hKey data))
+        (digest320Equiv digest), s.2 ++ [.opened data])) : ProbComp _) =
+      pure (((), σ), ((quietState s).1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         (quietState s).2 ++ [.opened data]))
     rw [map_pure]
     simp [Prod.map, quietState, quietLog, LazyEvent.isPlanted]
@@ -104,10 +104,10 @@ theorem quiet_run {α : Type} (x : OracleComp LSpec α) (σ : RomSim)
 
 /-! ## The bad event, the planted leaves given apart -/
 
-/-- **Bad event `M1` on a log, for given leaves**: `H` is queried at the bytes of one of the
-leaves, and not after that leaf was opened. -/
+/-- **Bad event `M1` on a log, for given leaves**: `H` is queried at the input of the hash for
+the bytes of one of the leaves, and not after that leaf was opened. -/
 def M1On (leaves : List Bytes) (log : List LazyEvent) : Prop :=
-  ∃ data before after, log = before ++ LazyEvent.hashed data :: after ∧
+  ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
     LazyEvent.opened data ∉ before ∧ data ∈ leaves
 
 /-- **`M1` on a log is `M1On` on the log without the planted trees**, for any leaves that hold

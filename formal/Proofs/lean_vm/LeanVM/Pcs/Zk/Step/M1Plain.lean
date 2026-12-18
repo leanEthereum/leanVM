@@ -123,7 +123,7 @@ the environment after the distinguisher's choice, the history turns bad (`LeafBa
 probability at most `ε Q`. It is `EverBadLe` with the bad histories of `M1` and the error `ε`. -/
 def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
   ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsLeafBadPlain}[b] ≤ ε Q
 
 /-- Whether the history turns bad over `quietBase` is whether it does over `plainBase`, from the
@@ -146,10 +146,10 @@ theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe ε) : L
   intro distinguisher Q hD
   have hchoice : (fun r : ZeroKnowledgeChoice × (RomSim × QState) ↦ (r.1, plainState r.2)) <$>
       choiceRun quietBase distinguisher quietStart =
-        choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) :=
+        choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) :=
     plain_run _ quietStart
   have heq : choiceRun quietBase distinguisher quietStart >>= turnsLeafBad =
-      choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+      choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsLeafBadPlain := by
     rw [← hchoice, bind_map_left]
     exact bind_congr fun c ↦ turnsLeafBad_eq c

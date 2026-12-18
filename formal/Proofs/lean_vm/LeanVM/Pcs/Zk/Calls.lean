@@ -40,32 +40,12 @@ def blocks (len : Nat) : Nat := len / 136 + 1
 theorem blocks_mono {a b : Nat} (h : a ≤ b) : blocks a ≤ blocks b :=
   Nat.add_le_add_right (Nat.div_le_div_right h) 1
 
-/-- The SHAKE padding of `msg` is a positive multiple of `136` bytes. -/
-theorem shakePadBytes_length (msg : List UInt8) :
-    (Common.shakePadBytes msg).length = 136 * (msg.length / 136 + 1) := by
-  unfold Common.shakePadBytes
-  split_ifs with h
-  · simp; omega
-  · simp; omega
-
-/-- Splitting a list whose length is a multiple of `136` gives a block per `136` bytes. -/
-theorem toSBlocks_length (bs : List UInt8) (h : bs.length % 136 = 0) :
-    (Common.toSBlocks bs).length = bs.length / 136 := by
-  induction bs using Common.toSBlocks.induct with
-  | case1 => simp [Common.toSBlocks]
-  | case2 b bs ih =>
-    rw [Common.toSBlocks, List.length_cons, ih (by simp only [List.length_drop]; omega)]
-    simp only [List.length_drop, List.length_cons] at h ⊢
-    have : 0 < bs.length + 1 := by omega
-    omega
-
-/-- **A SHAKE256 hash of `n` bytes calls the permutation `⌊n / 136⌋ + 1` times.** -/
+/-- **A SHAKE256 hash of `n` bytes calls the permutation `⌊n / 136⌋ + 1` times**: the blocks of
+the padding of its input of the hash. -/
 theorem shakePad_length (msg : List UInt8) :
-    (Common.shakePadding.pad msg).length = blocks msg.length := by
-  change (Common.toSBlocks (Common.shakePadBytes msg)).length = _
-  rw [toSBlocks_length _ (by rw [shakePadBytes_length]; omega), shakePadBytes_length]
-  unfold blocks
-  omega
+    (Common.padding320.pad (hKey msg)).length = blocks msg.length := by
+  rw [Common.padding320_pad_length, hKey, Common.tagSplit_concat (t := shakeTag) (by decide)]
+  rfl
 
 
 /-- The bytes of `l` words are `8` a word. -/

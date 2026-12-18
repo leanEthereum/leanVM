@@ -58,8 +58,8 @@ theorem prEvent_mem_list_le_of_point {α β : Type} (μ : ProbComp α) {δ : ℝ
         ring
 
 /-- A uniform digest of `H` takes each value with probability `2^-320`. -/
-theorem prEvent_uniform_sDigest_eq (d : Common.SDigest) :
-    Pr{let x ← $ᵗ Common.SDigest}[x = d] ≤ 1 / 2 ^ 320 := by
+theorem prEvent_uniform_sDigest_eq (d : Common.DigestBytes320) :
+    Pr{let x ← $ᵗ Common.DigestBytes320}[x = d] ≤ 1 / 2 ^ 320 := by
   rw [SampleableType.prEvent_uniformSample_eq_singleton, Common.card_vector_uInt8,
     show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul, one_div, Nat.cast_pow, Nat.cast_ofNat]
 
@@ -136,7 +136,7 @@ def pairKey (level : Array Digest320) (j : Nat) : Bytes :=
 
 /-- **The run of calls of `H` at a list of messages**, on the cache: the answers and the cache
 after them. -/
-noncomputable def hashRun : List Bytes → RomCache → ProbComp (List Common.SDigest × RomCache)
+noncomputable def hashRun : List Bytes → RomCache → ProbComp (List Common.DigestBytes320 × RomCache)
   | [], c => pure ([], c)
   | key :: keys, c => do
     let w ← Common.roStep (hs := HFS) (.inl key) c
@@ -146,7 +146,7 @@ noncomputable def hashRun : List Bytes → RomCache → ProbComp (List Common.SD
 /-- Calls of `H` in the game are `hashRun`, the simulator untouched. -/
 theorem runS_mapM_hash {ι : Type} (key : ι → Bytes) (s : RomSim) :
     ∀ (l : List ι) (c : RomCache), runS (l.mapM fun j ↦ lazyOps.hash (key j)) s c =
-      (fun r ↦ ((r.1.map Digest320.ofRpm, s), r.2)) <$> hashRun (l.map key) c
+      (fun r ↦ ((r.1.map digest320Equiv.symm, s), r.2)) <$> hashRun (l.map key) c
   | [], c => by simp [hashRun, runS_pure]
   | j :: l, c => by
     rw [List.mapM_cons, runS_bind, runS_hash]
@@ -156,7 +156,7 @@ theorem runS_mapM_hash {ι : Type} (key : ι → Bytes) (s : RomSim) :
 /-- The answers of `hashRun` are as many as the messages, and the cache holds answers at the
 messages and where it held some. -/
 theorem hashRun_support : ∀ (keys : List Bytes) (c : RomCache)
-    (r : List Common.SDigest × RomCache), r ∈ support (hashRun keys c) →
+    (r : List Common.DigestBytes320 × RomCache), r ∈ support (hashRun keys c) →
     r.1.length = keys.length ∧ ∀ t, r.2 t ≠ none → c t ≠ none ∨ ∃ key ∈ keys, t = .inl key
   | [], c, r, hr => by
     simp only [hashRun, support_pure, Set.mem_singleton_iff] at hr
@@ -176,7 +176,7 @@ theorem hashRun_support : ∀ (keys : List Bytes) (c : RomCache)
 
 /-- The cache after `hashRun` has its points among the messages and where it had them. -/
 theorem keysWithin_hashRun {keys : List Bytes} {c : RomCache} {L : List HFS.Domain}
-    (hL : KeysWithin c L) {r : List Common.SDigest × RomCache}
+    (hL : KeysWithin c L) {r : List Common.DigestBytes320 × RomCache}
     (hr : r ∈ support (hashRun keys c)) : KeysWithin r.2 (L ++ keys.map Sum.inl) := by
   intro t ht
   rcases (hashRun_support keys c r hr).2 t ht with h | ⟨key, hkey, rfl⟩
@@ -186,7 +186,7 @@ theorem keysWithin_hashRun {keys : List Bytes} {c : RomCache} {L : List HFS.Doma
 /-- The last call of `hashRun` apart. -/
 theorem hashRun_append (key : Bytes) : ∀ (keys : List Bytes) (c : RomCache),
     hashRun (keys ++ [key]) c = hashRun keys c >>= fun r ↦
-      Common.roStep (hs := HFS) (.inl key) r.2 >>= fun w : Common.SDigest × RomCache ↦
+      Common.roStep (hs := HFS) (.inl key) r.2 >>= fun w : Common.DigestBytes320 × RomCache ↦
         pure (r.1 ++ [w.1], w.2)
   | [], c => by simp [hashRun]
   | k :: keys, c => by
@@ -201,7 +201,7 @@ noncomputable def levelsRun :
   | 0, level, c => pure ([level], c)
   | k + 1, level, c => do
     let r ← hashRun ((List.range (2 ^ k)).map (pairKey level)) c
-    let t ← levelsRun k (r.1.map Digest320.ofRpm).toArray r.2
+    let t ← levelsRun k (r.1.map digest320Equiv.symm).toArray r.2
     pure (level :: t.1, t.2)
 
 /-- The levels of a tree in the game are `levelsRun`, the simulator untouched. -/
@@ -316,7 +316,7 @@ cache that will hold at most `M` answers before the root's, the event has probab
 theorem levelsRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : ℝ≥0∞)
     (hQ : ∀ (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain), KeysWithin c2 L2 →
       L2.length ≤ M → c2 (.inl key) = none →
-      Pr{let d ← $ᵗ Common.SDigest}[Q (Digest320.ofRpm d) (c2.cacheQuery (.inl key) d)] ≤ ε) :
+      Pr{let d ← $ᵗ Common.DigestBytes320}[Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε) :
     ∀ (k : Nat) (level : Array Digest320) (c : RomCache) (L : List HFS.Domain), KeysWithin c L →
       L.length + 2 ^ (k + 1) ≤ M + 2 → LastGood c level k →
       Pr{let t ← levelsRun (k + 1) level c}[Q (rootAt (k + 1) t.1) t.2] ≤
@@ -326,8 +326,8 @@ theorem levelsRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : 
   | zero =>
     intro level c L hL hM hg
     have h0 : c (.inl (pairKey level 0)) = none := by simpa using hg.1
-    have e : levelsRun 1 level c = (fun d ↦ ([level, #[Digest320.ofRpm d]],
-        c.cacheQuery (.inl (pairKey level 0)) d)) <$> ($ᵗ Common.SDigest) := by
+    have e : levelsRun 1 level c = (fun d ↦ ([level, #[digest320Equiv.symm d]],
+        c.cacheQuery (.inl (pairKey level 0)) d)) <$> ($ᵗ Common.DigestBytes320) := by
       simp [levelsRun, hashRun, Common.roStep_of_none h0]
     rw [e, prEvent_map]
     simp only [Nat.cast_zero, zero_mul, zero_add]
@@ -358,26 +358,26 @@ theorem levelsRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : 
     rw [Common.roStep_of_none hκ]
     simp only [bind_assoc, pure_bind]
     refine (prEvent_bind_le_prEvent_add _ _
-      (fun d : Common.SDigest ↦ ¬ LastGood
+      (fun d : Common.DigestBytes320 ↦ ¬ LastGood
         (r.2.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
-        ((r.1 ++ [d]).map Digest320.ofRpm).toArray k) _
+        ((r.1 ++ [d]).map digest320Equiv.symm).toArray k) _
       (ε := k * (((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) + ε) fun d hd ↦ ?_).trans ?_
     · rw [bind_pure_comp, prEvent_map]
       simp only [rootAt_cons]
       exact ih _ _ _ (hLr.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d) (by
         simp only [List.length_cons, List.length_append, List.length_map, List.length_range]
         omega) (not_not.mp hd)
-    · have hbad : Pr{let d ← $ᵗ Common.SDigest}[¬ LastGood
+    · have hbad : Pr{let d ← $ᵗ Common.DigestBytes320}[¬ LastGood
           (r.2.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
-          ((r.1 ++ [d]).map Digest320.ofRpm).toArray k] ≤ ((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+          ((r.1 ++ [d]).map digest320Equiv.symm).toArray k] ≤ ((M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
         refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
           ((prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq
-            ((lastKey_injective (r.1.map Digest320.ofRpm) k).comp
+            ((lastKey_injective (r.1.map digest320Equiv.symm) k).comp
               digest320Equiv.symm.injective)
             ((Sum.inl (pairKey level (2 ^ (k + 1) - 1)) ::
               (L ++ ((List.range (2 ^ (k + 1) - 1)).map (pairKey level)).map Sum.inl)) ++
               (List.range (2 ^ k - 1)).map fun j ↦
-                Sum.inl (pairKey (r.1.map Digest320.ofRpm).toArray j))).trans ?_)
+                Sum.inl (pairKey (r.1.map digest320Equiv.symm).toArray j))).trans ?_)
         · rw [List.map_append, List.map_cons, List.map_nil] at hd
           exact mem_of_not_lastGood
             (hLr.cacheQuery (.inl (pairKey level (2 ^ (k + 1) - 1))) d)
@@ -400,7 +400,7 @@ below the root: the last pair of that level asked before. -/
 theorem plantRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : ℝ≥0∞)
     (hQ : ∀ (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain), KeysWithin c2 L2 →
       L2.length ≤ M → c2 (.inl key) = none →
-      Pr{let d ← $ᵗ Common.SDigest}[Q (Digest320.ofRpm d) (c2.cacheQuery (.inl key) d)] ≤ ε)
+      Pr{let d ← $ᵗ Common.DigestBytes320}[Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε)
     (k : Nat) (c : RomCache) (L : List HFS.Domain) (hL : KeysWithin c L)
     (hM : L.length + 2 ^ (k + 1) ≤ M + 2) :
     Pr{let t ← ((List.range (2 ^ (k + 1))).mapM fun _ ↦ uniformDigest.toProbComp) >>=

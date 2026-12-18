@@ -70,14 +70,10 @@ open scoped ENNReal
 theorem hashedOf_append (a b : List LazyEvent) : hashedOf (a ++ b) = hashedOf a ++ hashedOf b :=
   List.filterMap_append
 
-theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} :
-    g ∈ hashedOf w ↔ LazyEvent.hashed g ∈ w := by
-  induction w with
-  | nil => simp [hashedOf]
-  | cons e t ih =>
-    have h : hashedOf (e :: t) = hashedOf [e] ++ hashedOf t := hashedOf_append [e] t
-    rw [h, List.mem_append, ih, List.mem_cons]
-    cases e <;> simp [hashedOf]
+/-- The bytes whose input of the hash a log records as a query are among its queries of `H`. -/
+theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} (h : LazyEvent.hashed (hKey g) ∈ w) :
+    g ∈ hashedOf w :=
+  List.mem_filterMap.mpr ⟨_, h, by rw [hMsg_hKey]⟩
 
 /-- **`M1On` on a log with more events**, appended by a step that makes queries of `H` only or
 programs points only, and with no `M1On` before: one of the queries of `H` of the step is one of
@@ -87,13 +83,13 @@ theorem m1On_append {leaves : List Bytes} {log w : List LazyEvent}
     ∃ g, g ∈ hashedOf w ∧ g ∈ leaves ∧ LazyEvent.opened g ∉ log ++ w := by
   obtain ⟨g, before, after, hlog, hopen, hg⟩ := hM
   rcases List.append_eq_append_iff.mp hlog with ⟨a', rfl, hw'⟩ | ⟨c', hlog', hc'⟩
-  · have hmem : LazyEvent.hashed g ∈ w := by rw [hw']; simp
+  · have hmem : LazyEvent.hashed (hKey g) ∈ w := by rw [hw']; simp
     have hall : AllHashed w := by
       rcases hw with h | h
       · exact h
       · obtain ⟨d, hd⟩ := h _ hmem
         exact nomatch hd
-    refine ⟨g, mem_hashedOf.mpr hmem, hg, fun hmem' ↦ ?_⟩
+    refine ⟨g, mem_hashedOf hmem, hg, fun hmem' ↦ ?_⟩
     rcases List.mem_append.mp hmem' with h | h
     · exact hopen (List.mem_append_left _ h)
     · obtain ⟨d, hd⟩ := hall _ h
@@ -101,14 +97,14 @@ theorem m1On_append {leaves : List Bytes} {log w : List LazyEvent}
   · rcases c' with _ | ⟨e, c''⟩
     · rw [List.append_nil] at hlog'
       subst hlog'
-      have hw' : w = LazyEvent.hashed g :: after := by simpa using hc'.symm
-      have hmem : LazyEvent.hashed g ∈ w := by rw [hw']; simp
+      have hw' : w = LazyEvent.hashed (hKey g) :: after := by simpa using hc'.symm
+      have hmem : LazyEvent.hashed (hKey g) ∈ w := by rw [hw']; simp
       have hall : AllHashed w := by
         rcases hw with h | h
         · exact h
         · obtain ⟨d, hd⟩ := h _ hmem
           exact nomatch hd
-      refine ⟨g, mem_hashedOf.mpr hmem, hg, fun hmem' ↦ ?_⟩
+      refine ⟨g, mem_hashedOf hmem, hg, fun hmem' ↦ ?_⟩
       rcases List.mem_append.mp hmem' with h | h
       · exact hopen h
       · obtain ⟨d, hd⟩ := hall _ h
@@ -250,7 +246,7 @@ theorem m1On_hits (choice : ZeroKnowledgeChoice) (N : Nat) (leaves : List Bytes)
     obtain ⟨hlen, g, before, after, hlog, -, hg⟩ := h0
     refine .inl ⟨g, ?_, hg⟩
     rw [List.take_of_length_le hlen]
-    exact mem_hashedOf.mpr (by rw [hlog]; simp)
+    exact mem_hashedOf (by rw [hlog]; simp)
 
 end LeanPcs.Zk
 

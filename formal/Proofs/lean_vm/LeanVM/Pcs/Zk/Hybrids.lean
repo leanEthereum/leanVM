@@ -336,41 +336,41 @@ def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
 /-! ## The random-oracle run -/
 
 /-- The state of the indifferentiability simulator, on bytes. -/
-abbrev RomSim : Type := Common.SimState Common.SDigest Common.SRest Common.KCap
+abbrev RomSim : Type := Common.SimState Common.DigestBytes320 Common.KRest320 Common.KCap
 
 /-- The cache of the two random oracles `H` and `F`, on bytes. -/
 abbrev RomCache : Type := HFS.QueryCache
 
 /-- **How the two random oracles are held**: the answers to coins, `H` and `F`, the programming of
-`H` at a point, and the record of a planted tree's leaves. -/
+`H` at the bytes of a point, and the record of a planted tree's leaves. -/
 structure RomBase (B : Type → Type) where
   oracle : QueryImpl HFSpec B
-  program : Bytes → Common.SDigest → B Unit
+  program : Bytes → Common.DigestBytes320 → B Unit
   note : List Bytes → B Unit
 
 /-- **The Merkle-lazy game's oracles in the two-oracle random-oracle model.** A query of `ZSpec` is
 read on bytes (`toRSpec`) and answered as in `romWorld`: a coin and SHAKE256-320 by the base, `π`
 and `π⁻¹` by the indifferentiability simulator over the base. The two other calls go to the
-base. -/
+base, which programs `H` at the input of the hash for the point (`hKey`). -/
 noncomputable def lazyImpl {B : Type → Type} [Monad B] (base : RomBase B) :
     QueryImpl LSpec (StateT RomSim B)
   | .inl t => StateT.mk fun σ ↦
       simulateQ base.oracle
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run σ)
-  | .inr (.inl (data, digest)) => StateT.lift (base.program data (Digest320.toRpm digest))
+        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)
+  | .inr (.inl (data, digest)) => StateT.lift (base.program data (digest320Equiv digest))
   | .inr (.inr leaves) => StateT.lift (base.note leaves)
 
-/-- **The two random oracles, lazily sampled**: a programmed point is written in the cache of `H`,
-over what it held, and nothing is recorded. -/
+/-- **The two random oracles, lazily sampled**: a programmed point is written in the cache of `H`
+at its input of the hash (`hKey`), over what it held, and nothing is recorded. -/
 noncomputable def plainBase : RomBase (StateT RomCache ProbComp) where
   oracle := HFS.romImpl
-  program data digest := modify fun cache ↦ cache.cacheQuery (.inl data) digest
+  program data digest := modify fun cache ↦ cache.cacheQuery (.inl (hKey data)) digest
   note _ := pure ()
 
 /-- A run in the two-oracle random-oracle model from the simulator's first state and no answer. -/
 noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbComp) α) :
     ProbComp α :=
-  (x.run' (Common.SimState.init Common.SState.zero)).run' ∅
+  (x.run' (Common.SimState.init Common.KState320.zero)).run' ∅
 
 /-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
 noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)

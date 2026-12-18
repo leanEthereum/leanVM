@@ -100,11 +100,11 @@ theorem cost_toRSpec_adv (t : ZSpec.Domain) :
   · exact Common.isWeightBound_map _
       (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl data)))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (permQueryToS q))))
+      (spec := RSpec) _ (.inr (.inr (RpmVcv.mapQ state320Equiv q))))
 
 /-- The simulator's rooted answer makes at most one query of `H`. -/
-theorem cost_rootedAnswer2 (β : List (Common.SDigest × Common.SRest)) (x : Common.SState) :
-    Common.QueryCostAtMost (Common.rootedAnswer2 Common.shakePadding β x) hfCost 1 := by
+theorem cost_rootedAnswer2 (β : List (Common.DigestBytes320 × Common.KRest320)) (x : Common.KState320) :
+    Common.QueryCostAtMost (Common.rootedAnswer2 Common.padding320 β x) hfCost 1 := by
   unfold Common.rootedAnswer2
   split
   · exact cost_bind (a := 1) (b := 0)
@@ -116,8 +116,8 @@ theorem cost_rootedAnswer2 (β : List (Common.SDigest × Common.SRest)) (x : Com
       (Nat.zero_le _)
 
 /-- The simulator makes at most one query of `H` for each call. -/
-theorem cost_simulator2 (q : Common.PermutationQuery Common.SState) (σ : RomSim) :
-    Common.QueryCostAtMost ((Common.simulator2 (Msg := Bytes) Common.shakePadding q).run σ)
+theorem cost_simulator2 (q : Common.PermutationQuery Common.KState320) (σ : RomSim) :
+    Common.QueryCostAtMost ((Common.simulator2 (Msg := Bytes) Common.padding320 q).run σ)
       hfCost 1 := by
   rcases q with x | y
   · simp only [Common.simulator2, StateT.run_mk]
@@ -138,7 +138,7 @@ theorem cost_simulator2 (q : Common.PermutationQuery Common.SState) (σ : RomSim
 
 /-- The adversary's oracles make at most one query of `H` for each query. -/
 theorem cost_advImpl2 (t : RSpec.Domain) (σ : RomSim) :
-    Common.QueryCostAtMost ((Common.advImpl2 (Msg := Bytes) Common.shakePadding t).run σ) hfCost
+    Common.QueryCostAtMost ((Common.advImpl2 (Msg := Bytes) Common.padding320 t).run σ) hfCost
       (advCost t) := by
   rcases t with n | m | q
   · simp only [Common.advImpl2, StateT.run_monadLift, monadLift_self]
@@ -158,7 +158,7 @@ theorem hashedCount_step (t : LSpec.Domain) (σ : RomSim) (s : RomCache × List 
   rcases t with t | ⟨data, digest⟩ | leaves
   · intro z hz
     have hc : Common.QueryCostAtMost ((simulateQ (Common.advImpl2 (Msg := Bytes)
-        Common.shakePadding) (toRSpec t)).run σ) hfCost (askCost (.inl t)) :=
+        Common.padding320) (toRSpec t)).run σ) hfCost (askCost (.inl t)) :=
       Common.isWeightBound_run_simulateQ _ _ _ cost_advImpl2 (cost_toRSpec_adv t) σ
     exact hashedCount_oracle _ _ hc s z hz
   · intro z hz
