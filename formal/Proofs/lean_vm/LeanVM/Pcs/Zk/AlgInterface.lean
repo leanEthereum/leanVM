@@ -17,7 +17,8 @@ specification's functions, as the hypotheses `AlgFacts` of the steps' proofs.
   table and its sum with an invisible one have the same moves.
 * `AlgFacts good`: for challenges that are `good`, every data that is zero at the point is
   completed by masks into an invisible table (`cancel`), and masks alone make an invisible table
-  with any first hashed block at any unopened leaf (`moveBlock`); and three facts on the layout.
+  with any first hashed block at a leaf that is not opened, for challenges that are good with that
+  leaf among the opened positions (`moveBlock`); and three facts on the layout.
 -/
 
 @[expose] public section
@@ -80,11 +81,15 @@ structure AlgFacts (good : (n logInvRate : Nat) → Vector E n → List E → Le
     ∀ data : Vector K (2 ^ n), evalWords data p.toList = 0 →
     ∃ masks : Vector K (2 ^ (n + 2)),
       Invisible (n + 2) logInvRate (Zk.point p).toList oodPoint coins (Zk.table data masks)
-  /-- For good challenges, masks alone make an invisible table with any first hashed block, the
-  first `17` words, at any leaf that is not opened. -/
+  /-- For challenges that are good with a leaf added to the opened positions, masks alone make an
+  invisible table with any first hashed block, the first `17` words, at that leaf, which is not
+  opened. -/
   moveBlock : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (p : Vector E n)
-    (oodPoint : List E) (coins : Level0Coins), good n logInvRate p oodPoint coins →
-    ∀ (leaf : Nat) (block : List K), leaf ∉ coins.queries → block.length = 17 →
+    (oodPoint : List E) (coins : Level0Coins) (leaf : Nat),
+    good n logInvRate p oodPoint { coins with queries := leaf :: coins.queries } →
+    leaf < 2 ^ (n - 4 + logInvRate) →
+    (∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf) →
+    ∀ block : List K, block.length = 17 →
     ∃ masks : Vector K (2 ^ (n + 2)),
       Invisible (n + 2) logInvRate (Zk.point p).toList oodPoint coins
         (Zk.table (Vector.replicate _ 0) masks) ∧
