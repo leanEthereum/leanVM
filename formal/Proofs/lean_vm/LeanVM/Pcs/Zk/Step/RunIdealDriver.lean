@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.RunIdealOpening
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
 public import LeanVM.Pcs.Zk.Step.RunIdealPlant
 public import LeanVM.Pcs.Zk.Step.RunIdealSample
 public import LeanVM.Protocol.Compile.Rom.Complete
@@ -100,6 +101,7 @@ noncomputable def herr (M r : Nat) : ℝ≥0∞ := ENNReal.ofReal (hybridErr M r
 the input, of an edge, of an answer of `F` or of a rooted state. -/
 noncomputable def callErr (M : Nat) : ℝ≥0∞ := ((3 * M + 2 : ℕ) : ℝ≥0∞) / 2 ^ 512
 
+/-- The error of a call grows with the size of the states. -/
 theorem callErr_mono {M M' : Nat} (h : M ≤ M') : callErr M ≤ callErr M' :=
   ENNReal.div_le_div_right (Nat.cast_le.mpr (by omega)) _
 
@@ -154,6 +156,7 @@ def Sz (M : Nat) (s : RomSim) (c : RomCache) : Prop :=
     (∃ L : List Common.SState, L.length ≤ M ∧ ∀ x : Common.SState, c (.inr x) ≠ none → x ∈ L) ∧
       s.chains.length ≤ M + 1
 
+/-- States of a size are of any larger size. -/
 theorem Sz.mono {M M' : Nat} {s : RomSim} {c : RomCache} (h : Sz M s c) (hM : M ≤ M') :
     Sz M' s c :=
   ⟨h.1.trans hM, h.2.1.imp fun _ hL ↦ ⟨hL.1.trans hM, hL.2⟩, h.2.2.trans (by omega)⟩
@@ -169,14 +172,17 @@ theorem sz_of_sized3 {N : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) : 
 /-- The answers of `F` of two caches are the same. -/
 def SameF (c c' : RomCache) : Prop := ∀ x : Common.SState, c' (.inr x) = c (.inr x)
 
+/-- A cache of the same answers of `F` keeps the size of the states. -/
 theorem Sz.sameF {M : Nat} {s : RomSim} {c c' : RomCache} (h : Sz M s c) (hc : SameF c c') :
     Sz M s c' :=
   ⟨h.1, h.2.1.imp fun _ hL ↦ ⟨hL.1, fun x hx ↦ hL.2 x (by rwa [← hc x])⟩, h.2.2⟩
 
+/-- A cache of the same answers of `F` keeps an input new and answered by `F`. -/
 theorem FreshF.sameF {s : RomSim} {c c' : RomCache} {x : Common.SState} (h : FreshF s c x)
     (hc : SameF c c') : FreshF s c' x :=
   ⟨h.1, h.2.1, by rw [hc x]; exact h.2.2⟩
 
+/-- A cache of the same answers of `F` keeps the next inputs of a sponge new. -/
 theorem SpFresh.sameF {s : RomSim} {c c' : RomCache} {sp : Sponge} (h : SpFresh s c sp)
     (hc : SameF c c') : SpFresh s c' sp := by
   unfold SpFresh at h ⊢
@@ -536,6 +542,7 @@ def StepLe {α : Type} (M r : Nat) (X : OracleComp LSpec (α × LazyDriver (List
   ∀ F G, ContLe F G →
     Pr{let b ← runS X s c >>= fun w ↦ F w.1.1 w.1.2 w.2}[b] ≤ Pr{let b ← Y >>= G}[b] + herr M r
 
+/-- A comparison up to an error holds up to any larger one. -/
 theorem StepLe.mono {α : Type} {M r M' r' : Nat} {X : OracleComp LSpec (α × LazyDriver (List E))}
     {Y : ProbComp (α × LazyDriver (List E))} {s : RomSim} {c : RomCache}
     (h : StepLe M' r' X Y s c) (hle : herr M' r' ≤ herr M r) : StepLe M r X Y s c :=
@@ -644,30 +651,6 @@ section Ideal
 
 variable {A : Type} (fallback : History → Nat × List Nat)
 
-/-- An opening of a missing commitment stops the ideal driver. -/
-theorem driveIdeal_query_none (i : Nat) (ps : List Nat) (k' : List (List K) → VerifierProgram A)
-    (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes) (heard : History)
-    (failed : Bool) (h : trees[i]? = none) :
-    (driveIdeal fallback .query).run
-        ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
-      (pure (fallback heard, ⟨.query i ps k', sp, trees, front, back,
-          heard ++ [⟨.query, fallback heard⟩], false, true, failed⟩) :
-        ProbComp (Move.Answer (Move.query : Move Word) × LazyDriver A)) := by
-  simp only [driveIdeal, StateT.run, h]
-  rfl
-
-/-- An opening asked of the ideal driver at a program that opens: the positions named. -/
-theorem driveIdeal_query_some (i : Nat) (ps : List Nat) (k' : List (List K) → VerifierProgram A)
-    (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes) (heard : History)
-    (failed : Bool) (tree : Tree) (row : Nat) (h : trees[i]? = some (tree, row)) :
-    (driveIdeal fallback .query).run
-        ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
-      (pure ((i, ps.map (· % 2 ^ tree.height)), ⟨.query i ps k', sp, trees, front, back,
-          heard ++ [⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩], true, false, failed⟩) :
-        ProbComp (Move.Answer (Move.query : Move Word) × LazyDriver A)) := by
-  simp only [driveIdeal, StateT.run, h]
-  rfl
-
 /-- The rows of an opening of a missing commitment stop the ideal driver. -/
 theorem driveIdeal_rows_none (opened : List (List K)) (i : Nat) (ps : List Nat)
     (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
@@ -676,19 +659,6 @@ theorem driveIdeal_rows_none (opened : List (List K)) (i : Nat) (ps : List Nat)
         ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
       (pure ((), ⟨.query i ps k', sp, trees, front, back,
           heard ++ [⟨.rows opened, ()⟩], true, true, failed⟩) :
-        ProbComp (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
-  simp only [driveIdeal, StateT.run, h]
-  rfl
-
-/-- The rows sent to the ideal driver at an awaited opening: the program goes on. -/
-theorem driveIdeal_rows_some (opened : List (List K)) (i : Nat) (ps : List Nat)
-    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
-    (front back : Bytes) (heard : History) (failed : Bool) (tr : Tree × Nat)
-    (h : trees[i]? = some tr) :
-    (driveIdeal fallback (.rows opened)).run
-        ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
-      (pure ((), ⟨k' opened, sp, trees, front, back,
-          heard ++ [⟨.rows opened, ()⟩], false, false, failed⟩) :
         ProbComp (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
   simp only [driveIdeal, StateT.run, h]
   rfl
@@ -934,9 +904,10 @@ theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (Lis
             hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
         | some tr =>
           obtain ⟨tree, row⟩ := tr
-          obtain ⟨tr', htr', -⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+          obtain ⟨⟨tree', row'⟩, htr', -⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
           rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree row htr,
-            driveIdeal_rows_some fb opened i ps k sp' trees' front' back' heard failed' tr' htr']
+            driveIdeal_rows fb opened i ps k sp' trees' front' back' heard failed' tree' row'
+              htr']
           refine stepLe_bind_piFree ?_ fun _ _ c₁ hc₁ ↦ stepLe_pure
             ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz.sameF hc₁,
               hinv.fresh.sameF hc₁, Or.inr (hmv opened),
@@ -991,21 +962,22 @@ theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E)
 /-- **A scalar is absorbed with no new call**, into the queue `pend` on the state `base`: the
 queue of the sponge is not full, and they are its own; or it is full, the simulator answers its
 duplex input by `base`, and the queue starts again. -/
-def Quiet (s : RomSim) (sp : Sponge) (base : KeccakState) (pend : List (E × Nat)) : Prop :=
+def Silent (s : RomSim) (sp : Sponge) (base : KeccakState) (pend : List (E × Nat)) : Prop :=
   (sp.pending.length ≠ rateScalars ∧ base = sp.state ∧ pend = sp.pending) ∨
     (sp.pending.length = rateScalars ∧
       Common.forwardLookup s.edges (SState.toRpm (duplexInput sp)) = some (SState.toRpm base) ∧
         pend = [])
 
-theorem Quiet.ext {s s' : RomSim} {sp : Sponge} {base : KeccakState} {pend : List (E × Nat)}
-    (h : Quiet s sp base pend)
+/-- A simulator that answers the same inputs alike, and maybe more, absorbs as silently. -/
+theorem Silent.ext {s s' : RomSim} {sp : Sponge} {base : KeccakState} {pend : List (E × Nat)}
+    (h : Silent s sp base pend)
     (hext : ∀ x y, Common.forwardLookup s.edges x = some y →
-      Common.forwardLookup s'.edges x = some y) : Quiet s' sp base pend :=
+      Common.forwardLookup s'.edges x = some y) : Silent s' sp base pend :=
   h.imp id fun h ↦ ⟨h.1, hext _ _ h.2.1, h.2.2⟩
 
 /-- A scalar absorbed with no new call joins the queue. -/
-theorem runS_absorb_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
-    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (tag : Nat) (c : RomCache) :
+theorem runS_absorb_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
+    {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (tag : Nat) (c : RomCache) :
     runS (absorb lazyOps.perm sp x tag) s c =
       pure (((⟨base, pend ++ [(x, tag)], sp.ground⟩ : Sponge), s), c) := by
   rcases h with ⟨hlen, rfl, rfl⟩ | ⟨hlen, hy, rfl⟩
@@ -1021,8 +993,8 @@ theorem runS_absorb_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
     rw [e, runS_bind, runS_duplex_hit sp c hy, pure_bind, runS_pure, shake_ofRpm_toRpm]
 
 /-- **A nonce absorbed with no new call for its scalar** is a duplexing at its input. -/
-theorem runS_absorbNonce_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
-    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (c : RomCache) :
+theorem runS_absorbNonce_silent {s : RomSim} {sp : Sponge} {base : KeccakState}
+    {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (c : RomCache) :
     runS (absorbNonce lazyOps.perm sp x) s c =
       runS (duplex lazyOps.perm ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩ >>= fun sp₂ ↦
         pure (Keccak.lane sp₂.state 3,
@@ -1030,18 +1002,18 @@ theorem runS_absorbNonce_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
   have e : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
       duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
         ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
-  rw [e, runS_bind, runS_absorb_quiet h, pure_bind]
+  rw [e, runS_bind, runS_absorb_silent h, pure_bind]
 
 /-- **A nonce whose input the simulator answered** is absorbed with no new call: the sponge is
 on the answer, with the challenge of the answer left for the next squeeze. -/
 theorem runS_absorbNonce_hit {s : RomSim} {sp : Sponge} {base : KeccakState}
-    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (c : RomCache) {u : KeccakState}
+    {pend : List (E × Nat)} (h : Silent s sp base pend) (x : E) (c : RomCache) {u : KeccakState}
     (hy : Common.forwardLookup s.edges
       (SState.toRpm (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
         some (SState.toRpm u)) :
     runS (absorbNonce lazyOps.perm sp x) s c =
       pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
-  rw [runS_absorbNonce_quiet h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
+  rw [runS_absorbNonce_silent h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
     shake_ofRpm_toRpm]
 
 /-- **A nonce absorbed by a sponge whose queue is full**: the queue is permuted, and the nonce is
@@ -1068,9 +1040,9 @@ theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateSca
   refine bind_congr_of_forall_mem_support _ fun w hw ↦ ?_
   rw [runS_duplex, support_map] at hw
   obtain ⟨v, hv, rfl⟩ := hw
-  have hq : Quiet v.1.2 sp (SState.ofRpm v.1.1) [] :=
+  have hq : Silent v.1.2 sp (SState.ofRpm v.1.1) [] :=
     Or.inr ⟨hfull, by rw [shake_toRpm_ofRpm]; exact (simStep_forward_support hv).2, rfl⟩
-  exact (runS_absorbNonce_quiet hq x v.2).symm
+  exact (runS_absorbNonce_silent hq x v.2).symm
 
 /-- A step of the nonce search. -/
 theorem searchM_succ (bits : Nat) (sp : Sponge) (n count : Nat) :
@@ -1095,6 +1067,7 @@ theorem missProb_add (bits : Nat) : (2⁻¹ : ℝ≥0∞) ^ bits + Rom.missProb 
   unfold Rom.missProb
   exact add_tsub_cancel_of_le (pow_le_one' (ENNReal.inv_le_one.mpr one_le_two) _)
 
+/-- A nonce fails with probability at most one. -/
 theorem missProb_le_one (bits : Nat) : Rom.missProb bits ≤ 1 := tsub_le_self
 
 /-- **A search of `proverFuel` nonces for a proof of work of at most `Whir.queryGrindingBits`
@@ -1145,7 +1118,7 @@ theorem search_arith (p q P B ε cT : ℝ≥0∞) (hpq : p + q = 1) (hq : q ≤ 
         ring
 
 /-- **A nonce search against a uniform challenge.** From states of size `M` at which a nonce is
-absorbed with no new call for its scalar (`Quiet`) and the inputs of the `count` nonces from `n`
+absorbed with no new call for its scalar (`Silent`) and the inputs of the `count` nonces from `n`
 are new and answered by `F`: if what follows a found nonce `m`, from states of size at most `T`
 in which the simulator answers its input by `u`, has probability at most that of `Gi` at the
 challenge of `u`, plus `ε`, then the search and what follows have probability at most that of
@@ -1156,10 +1129,10 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
     (Kr : Option E → RomSim → RomCache → ProbComp Prop) (Gi : E → ProbComp Prop) (ε : ℝ≥0∞)
     (T : Nat) :
     ∀ (count n M : Nat) (s : RomSim) (c : RomCache), n + count ≤ 2 ^ 64 → M + count ≤ T →
-      Sz M s c → Quiet s sp base pend →
+      Sz M s c → Silent s sp base pend →
       (∀ m, n ≤ m → m < n + count → FreshF s c (nonceIn base pend sp.ground m)) →
       (∀ (m : Nat) (u : KeccakState) (s' : RomSim) (c' : RomCache), n ≤ m → m < n + count →
-        Sz T s' c' → Quiet s' sp base pend →
+        Sz T s' c' → Silent s' sp base pend →
         Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (SState.toRpm u) →
         FreshAll s' c' u →
         Pr{let b ← Kr (some (LeanVM.Prover.nonceOf m)) s' c'}[b] ≤
@@ -1179,7 +1152,7 @@ theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : Kecca
     have hx : FreshF s c (SState.toRpm (duplexInput
         ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
       hfr n le_rfl (by omega)
-    rw [searchM_succ, runS_bind, runS_absorbNonce_quiet hq, runS_bind]
+    rw [searchM_succ, runS_bind, runS_absorbNonce_silent hq, runS_bind]
     simp only [bind_assoc, runS_pure, pure_bind]
     refine (duplex_le hs hx
       (fun sp₂ s' c' ↦ runS (if powOk bits (Keccak.lane sp₂.state 3) = true then
