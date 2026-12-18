@@ -10,7 +10,7 @@ From any state where the inputs sit in their registers, the fragment runs to its
 
 Nothing else changes: the integer registers, the flags, the direction flag on x86-64, memory, and every vector register outside its list.
 
-The inverses read their tables from memory, so their contracts assume them there (`Powers`), and they also change the general registers they list and, on x86-64, the flags.
+The inverses read their tables from memory, so their contracts assume `powers.bin`'s words there (`Powers`), and they also change the general registers they list and, on x86-64, the flags.
 
 An `asm!` of several fragments in turn, the `E` inverse, is one program in `Code` that joins them, and its contract is proved from theirs.
 
@@ -22,6 +22,7 @@ The contract holds wherever the fragment sits in a program (`Program.wp` on x86-
 - `FieldAsm/Common/Quad.lean`: a 128-bit register as two quadwords.
 - `FieldAsm/Common/Frobenius.lean`: squaring is additive in `K`, so a power `2^k` is a sum of its nibbles' powers.
 - `FieldAsm/Common/EInv.lean`: the `E` inverse as the fragments compute it, `m * ofK ((x * m).c0)⁻¹`, equals `Spec`'s.
+- `FieldAsm/Common/Powers.lean`: `powers.bin`'s words are the tables' powers, as images under the runs' bit matrices, built from squaring's by products and checked by one `decide +kernel`.
 - `FieldAsm/Common/Inv.lean`: the `K` inverse's chain as steps on three registers, and the sum of a table's words.
 - `FieldAsm/X64/Lanes.lean`: Kraken's lane-wise x86-64 instructions on quadwords, and the spill table's reduction.
 - `FieldAsm/X64/Run.lean`: running a straight-line fragment (`field_step`), its frame (`field_keeps`), and evaluating its registers (`field_eval`, `field_limb`).
@@ -47,12 +48,12 @@ The contract holds wherever the fragment sits in a program (`Program.wp` on x86-
 ## What is trusted
 
 - Kraken's semantics of the instructions the fragments use, checked against the processor by Kraken's differential tests.
-- The ingestion: Kraken's parser reads the same `.s` file that `asm!` inlines (`Bridge/FieldAsm/Ingest.lean`, `IngestArm.lean`).
+- The ingestion: Kraken's parser reads the same `.s` file that `asm!` inlines (`Bridge/FieldAsm/Ingest.lean`, `IngestArm.lean`), and `field_words` reads the same `powers.bin` that `include_bytes!` does, as little-endian words, by its path from `Bridge`'s checkout, which is this repository's while `Bridge` is a `path` dependency.
 - rustc's binding of each `asm!` operand to the register it names (`crates/field/src/x86_64.rs`, `x8.rs`, `x4.rs`, `aarch64.rs`), which `formal/tools/field-operand-scan.py` compares with the contracts.
 - The contracts themselves (`Bridge/FieldAsm/Statement/`), the trusted statement, which `.github/CODEOWNERS` gives its owners to review; the scan pins their shape and helpers.
 - For the loops, each copy's labels named apart and resolving inside it: `asm!` writes numeric local labels, distinct decimal numbers with no leading zero, which the ingestion names, and LLVM's integrated assembler resolves each reference to the nearest definition of its number, in the same copy (`RunsHere`, over every renaming).
 - For the kernels that read slices, the slices' layout in memory as their contract states it, read once against the Rust function's head, which the scan then holds verbatim with the contract (`MEMORY`, `PINNED`).
-- The tables' contents, which rustc's constant evaluation writes into `crates/field/src/lib.rs`'s `POWERS`, and which the test `powers_are_the_squaring_runs` compares, word by word, with repeated squaring.
+- The tables' place in memory: `crates/field/src/lib.rs`'s `POWERS`, the words of `crates/field/powers.bin` as `include_bytes!` and `words` lay them out, which the scan holds verbatim. That the file's words are the powers is proved (`FieldAsm/Common/Powers.lean`, `powers_getD`).
 - The state Kraken does not model, which the fragments' instructions do not write: the mask registers, MXCSR and the x87 state on x86-64, the FPSR and FPCR on AArch64.
 
 ## What is not proved

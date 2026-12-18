@@ -1,7 +1,7 @@
 module
 
 public import FieldAsm.Arm.Run
-public import FieldAsm.Common.Inv
+public import FieldAsm.Common.Powers
 import Kraken.AArch64.Parser
 
 /-!
@@ -164,7 +164,7 @@ theorem runs_load [Host] {rest : Program} {Q : MachineData → Prop} (j : Fin 3)
   simp only [load, List.append_assoc, List.cons_append, List.nil_append]
   generalize hv : (s.regs.getXReg .X9).toBitVec = v at hk
   have hn : ((v >>> (4 * p)) &&& 15#64).toNat < 16 := toNat_and_15 _
-  have hw := hP j (16 * p + ((v >>> (4 * p)) &&& 15#64).toNat) (by omega)
+  have hw := hP.word j (16 * p + ((v >>> (4 * p)) &&& 15#64).toNat) (by omega)
   refine runs_step _ (fun _ _ _ _ hn => all_ubfm hp hn) ?_
   refine runs_addOff (by omega) ?_
   dsimp only

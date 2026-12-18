@@ -62,11 +62,11 @@ pub const fn k_mul(a: K, b: K) -> K {
 
 /// `a * a` in `K`.
 #[inline]
-pub const fn k_square(a: K) -> K {
+pub fn k_square(a: K) -> K {
     K(reduce(spread(a.0)))
 }
 
-/// `v^(2^RUNS[j])`: one word of table `j` per nibble of `v`.
+/// `v^(2^r)`, `r` table `j`'s squaring run: one word of the table per nibble of `v`.
 fn power(v: K, j: usize) -> K {
     K((0..16).fold(0, |acc, p| acc ^ POWERS[j][16 * p + ((v.0 >> (4 * p)) & 15) as usize]))
 }

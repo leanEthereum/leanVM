@@ -62,6 +62,8 @@ For each `asm!` and each fragment it inlines, `Bridge/FieldAsm/Code/X64.lean` na
   `POWERS.as_ptr()` that the contract does not read the tables from, or the reverse;
 * a fragment with no contract or two, or a contract whose fragment no `asm!` inlines;
 * a spill table `SPILL` that differs from the contract's `spill`.
+* a `POWERS` other than `powers.bin`'s words as `words` decodes them (`POWERS_FROM`, `WORDS`), the file that
+  `Code.powers` reads, exactly as `POWERS_CODE_DEF` through `INGEST_WORDS_PATH`.
 
 It compares registers, not which Rust expression takes which one: two values swapped between registers the contract
 names pass it, and the batched kernels' property tests in `primitives` catch them.
@@ -118,9 +120,22 @@ PINNED = {
     " xmm s' .mm0 = dotBase E.c0 w k n ∧ xmm s' .mm1 = dotBase E.c1 w k n ∧ xmm s' .mm2 = dotBase E.c2 w k n ∧"
     " KeepsGprs gprs writes s s'",
 }
-# The tables' one declaration, in `lib.rs`: rows of 256 words, laid out one after the other.
+# The tables' one declaration, in `lib.rs`: `powers.bin`'s words, which `Code.powers` reads, as `words` lays them out.
 LIB = "crates/field/src/lib.rs"
 POWERS_DECL = r"^static POWERS: \[\[u64; 256\]; 3\] = "
+POWERS_FROM = 'static POWERS: [[u64; 256]; 3] = words(include_bytes!("../powers.bin"));'
+# The Lean side of the same file: `Code.powers` reads it, by the one `field_words` path.
+POWERS_CODE = "formal/Bridge/FieldAsm/Code/Powers.lean"
+POWERS_CODE_DEF = 'def powers : List Nat := field_words "powers"'
+INGEST_WORDS = "formal/Bridge/FieldAsm/IngestWords.lean"
+INGEST_WORDS_PATH = (
+    'let bytes ← IO.FS.readBinFile (code / ".." / ".." / ".." / ".." / "crates" / "field" / s!"{name.getString}.bin")'
+)
+WORDS = (
+    "const fn words(bytes: &[u8; 6144]) -> [[u64; 256]; 3] { let mut table = [[0; 256]; 3]; let mut w = 0;"
+    " while w < 768 { let mut word = [0; 8]; let mut b = 0; while b < 8 { word[b] = bytes[8 * w + b]; b += 1; }"
+    " table[w / 256][w % 256] = <u64>::from_le_bytes(word); w += 1; } table }"
+)
 # The value an operand binds to a spill table, and the width it binds it at.
 SPILLS = {"spill()": "xmm", "spill4()": "ymm", "spill8()": "zmm"}
 # The same for AArch64, whose fragments read the modulus `0x1B` in both doublewords instead of a spill table.
@@ -394,11 +409,8 @@ COMMON_HELPERS = {
     " | 0 => clmulK x.c0 y.c0 ^^^ clmulK x.c1 y.c2 ^^^ clmulK x.c2 y.c1"
     " | 1 => clmulK x.c0 y.c1 ^^^ clmulK x.c1 y.c0 ^^^ clmulK x.c1 y.c2 ^^^ clmulK x.c2 y.c1 ^^^ clmulK x.c2 y.c2"
     " | 2 => clmulK x.c0 y.c2 ^^^ clmulK x.c1 y.c1 ^^^ clmulK x.c2 y.c0 ^^^ clmulK x.c2 y.c2",
-    "powerRuns": "def powerRuns : Fin 3 → Nat | 0 => 7 | 1 => 15 | 2 => 31",
-    "power": "def power (j : Fin 3) (i : Nat) : K := K.powTwoPow ⟨(i % 16).toUInt64 <<< (4 * (i / 16)).toUInt64⟩"
-    " (powerRuns j)",
-    "Powers": "def Powers (m : Mem 64) (base : BitVec 64) : Prop := ∀ (j : Fin 3) (i : Nat), i < 256 →"
-    " Mem.loadInt m (base + BitVec.ofNat 64 (8 * (256 * j.val + i))) 8 = some ((power j i).lane.toNat : Int)",
+    "Powers": "def Powers (m : Mem 64) (base : BitVec 64) : Prop := ∀ w < Code.powers.length,"
+    " Mem.loadInt m (base + BitVec.ofNat 64 (8 * w)) 8 = some (Code.powers.getD w 0 : Int)",
 }
 HELPERS = {
     "xmm": "def xmm (s : MachineData) (r : RegMm) : BitVec 128 := s.zmms.get (.xmm r)",
@@ -789,6 +801,15 @@ def scan(repo: str) -> list[str]:
     lib = re.sub(r'"[^"]*"', '""', strip_line_comments(read(repo, LIB)))
     if len(re.findall(POWERS_DECL, lib, re.M)) != 1 or len(re.findall(r"\bPOWERS\s*:", lib)) != 1:
         hits.append(f"{LIB}: not exactly one `POWERS`, an immutable `static` of three rows of 256 words")
+    raw = " ".join(strip_line_comments(read(repo, LIB)).split())
+    if raw.count(POWERS_FROM) != 1 or raw.count(WORDS) != 1 or len(re.findall(r"\bwords\b", raw)) != 2:
+        hits.append(f"{LIB}: `POWERS` not exactly `POWERS_FROM`, or `words` not exactly `WORDS` and named only there")
+    code = strip_lean(read(repo, POWERS_CODE))
+    if code.count(POWERS_CODE_DEF) != 1 or len(re.findall(r"\bfield_words\b|^\s*def\b", code, re.M)) != 2:
+        hits.append(f"{POWERS_CODE}: not exactly one `def`, `POWERS_CODE_DEF`")
+    ingest = read(repo, INGEST_WORDS)
+    if ingest.count(INGEST_WORDS_PATH) != 1 or ingest.count("readBinFile") != 1:
+        hits.append(f"{INGEST_WORDS}: `field_words` does not read exactly `INGEST_WORDS_PATH`")
     if rust_spill is None or rust_spill != lean_spill:
         hits.append(f"{RUST}: `SPILL` is {rust_spill}, `{STATEMENT}`'s `spill` {lean_spill}")
     return hits

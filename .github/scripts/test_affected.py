@@ -37,7 +37,8 @@ class LeanTests(unittest.TestCase):
             "crates/field/src/x8.rs": RUST_READERS | {"sig_asm"},
             "crates/field/src/x4.rs": RUST_READERS | {"sig_asm"},
             "crates/field/src/aarch64.rs": RUST_READERS | {"sig_asm"},
-            "crates/field/src/lib.rs": RUST_READERS,
+            "crates/field/powers.bin": RUST_READERS | {"sig_asm"},
+            "crates/field/src/lib.rs": RUST_READERS | {"sig_asm"},
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)

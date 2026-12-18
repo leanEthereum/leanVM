@@ -16,6 +16,15 @@ namespace FieldAsm
 
 open LeanVM.Parameters FieldAsm.Statement
 
+/-- The squaring runs of the `K` inverse's tables. -/
+def powerRuns : Fin 3 → Nat
+  | 0 => 7
+  | 1 => 15
+  | 2 => 31
+
+/-- Word `16 p + n` of table `j`: `(n x^(4p))^(2^(powerRuns j))`. -/
+def power (j : Fin 3) (i : Nat) : K := K.powTwoPow ⟨(i % 16).toUInt64 <<< (4 * (i / 16)).toUInt64⟩ (powerRuns j)
+
 /-- `K`'s inverse, by `Spec`'s chain with its squarings written out, at zero too. -/
 theorem inv_eq (a : K) :
     a⁻¹ =

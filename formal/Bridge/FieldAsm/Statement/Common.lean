@@ -2,6 +2,7 @@ module
 
 public import Spec.Field
 public import Kraken.Mem
+public import Bridge.FieldAsm.Code.Powers
 
 /-!
 # What the field fragments' statements share
@@ -38,18 +39,8 @@ def unreducedE (k : Fin 3) (x y : E) : BitVec 128 :=
   | 1 => clmulK x.c0 y.c1 ^^^ clmulK x.c1 y.c0 ^^^ clmulK x.c1 y.c2 ^^^ clmulK x.c2 y.c1 ^^^ clmulK x.c2 y.c2
   | 2 => clmulK x.c0 y.c2 ^^^ clmulK x.c1 y.c1 ^^^ clmulK x.c2 y.c0 ^^^ clmulK x.c2 y.c2
 
-/-- The squaring runs of the `K` inverse's tables. -/
-def powerRuns : Fin 3 → Nat
-  | 0 => 7
-  | 1 => 15
-  | 2 => 31
-
-/-- Word `16 p + n` of table `j`: `(n x^(4p))^(2^(powerRuns j))`. -/
-def power (j : Fin 3) (i : Nat) : K := K.powTwoPow ⟨(i % 16).toUInt64 <<< (4 * (i / 16)).toUInt64⟩ (powerRuns j)
-
-/-- From `base` in `m`, the three tables of the `K` inverse: word `256 j + i` holds `power j i`. -/
+/-- From `base` in `m`, the `K` inverse's tables: word `w` of `powers.bin` at byte `8 w`. -/
 def Powers (m : Mem 64) (base : BitVec 64) : Prop :=
-  ∀ (j : Fin 3) (i : Nat), i < 256 →
-    Mem.loadInt m (base + BitVec.ofNat 64 (8 * (256 * j.val + i))) 8 = some ((power j i).lane.toNat : Int)
+  ∀ w < Code.powers.length, Mem.loadInt m (base + BitVec.ofNat 64 (8 * w)) 8 = some (Code.powers.getD w 0 : Int)
 
 end FieldAsm.Statement

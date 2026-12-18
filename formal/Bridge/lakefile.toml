@@ -184,6 +184,10 @@ name = "fieldK8MulAvx512"
 path = "../../crates/field/asm/x86_64/k8_mul_avx512.s"
 
 [[input_file]]
+name = "fieldPowers"
+path = "../../crates/field/powers.bin"
+
+[[input_file]]
 name = "fieldKInvAvx"
 path = "../../crates/field/asm/x86_64/k_inv_avx.s"
 
@@ -337,7 +341,7 @@ needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/r
 name = "FieldAsmIngest"
 srcDir = ".."
 roots = []
-globs = ["Bridge.FieldAsm.Ingest", "Bridge.FieldAsm.IngestArm"]
+globs = ["Bridge.FieldAsm.Ingest", "Bridge.FieldAsm.IngestArm", "Bridge.FieldAsm.IngestWords"]
 
 [[lean_lib]]
 name = "FieldAsmCode"
@@ -351,12 +355,13 @@ needs = [
   "@/fieldE8MulAvx512", "@/fieldE8MulSumAvx512", "@/fieldE8MulUnreducedAvx512", "@/fieldEInvFrobAvx",
   "@/fieldEInvMulAvx", "@/fieldEInvNormAvx", "@/fieldEMulAvx", "@/fieldEMulAvx512", "@/fieldEMulKAvx",
   "@/fieldEMulKUnreducedAvx", "@/fieldEMulUnreducedAvx", "@/fieldEReduceAvx", "@/fieldESquareAvx", "@/fieldK8MulAvx512",
-  "@/fieldKInvAvx", "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8MulAvx512", "@/fieldMixed8ReduceAvx512",
-  "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon", "@/fieldEInvModulusNeon", "@/fieldEInvMulNeon",
+  "@/fieldKInvAvx", "@/fieldKMulAvx", "@/fieldMixed8AddAvx512", "@/fieldMixed8MulAvx512",
+  "@/fieldMixed8ReduceAvx512", "@/fieldSum8ReduceAvx512", "@/fieldEInvFrobNeon",
+  "@/fieldEInvModulusNeon", "@/fieldEInvMulNeon",
   "@/fieldEInvNormNeon", "@/fieldEMulKNeon", "@/fieldEMulKNeonSha3", "@/fieldEMulKUnreducedNeon", "@/fieldEMulNeon",
   "@/fieldEMulNeonSha3", "@/fieldEMulUnreducedNeon", "@/fieldEMulUnreducedNeonSha3", "@/fieldEReduceNeon",
   "@/fieldEReduceNeonSha3", "@/fieldESquareNeon", "@/fieldESquareNeonSha3", "@/fieldKInvNeon", "@/fieldKInvNeonSha3",
-  "@/fieldKMulNeon", "@/fieldKMulNeonSha3"
+  "@/fieldKMulNeon", "@/fieldKMulNeonSha3", "@/fieldPowers"
 ]
 
 [[lean_lib]]

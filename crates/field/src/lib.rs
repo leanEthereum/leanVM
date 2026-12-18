@@ -90,25 +90,23 @@ impl K {
     }
 }
 
-/// The squaring runs the inverse takes from `POWERS`.
-const RUNS: [u32; 3] = [7, 15, 31];
+/// The `K` inverse's three tables, `powers.bin`'s little-endian words: word `16 p + n` of table `j` is
+/// `(n x^(4p))^(2^r)`, `r` the `j`th of 7, 15 and 31.
+static POWERS: [[u64; 256]; 3] = words(include_bytes!("../powers.bin"));
 
-/// Table `j` is `v -> v^(2^RUNS[j])`, a GF(2)-linear map: word `16 p + n` is the image of `n << 4p`.
-static POWERS: [[u64; 256]; 3] = [powers(RUNS[0]), powers(RUNS[1]), powers(RUNS[2])];
-
-/// The table of `v -> v^(2^k)`.
-const fn powers(k: u32) -> [u64; 256] {
-    let mut table = [0; 256];
-    let mut i = 0;
-    while i < 256 {
-        let mut v = K(((i % 16) as u64) << (4 * (i / 16)));
-        let mut s = 0;
-        while s < k {
-            v = portable::k_square(v);
-            s += 1;
+/// The bytes as three rows of 256 little-endian words.
+const fn words(bytes: &[u8; 6144]) -> [[u64; 256]; 3] {
+    let mut table = [[0; 256]; 3];
+    let mut w = 0;
+    while w < 768 {
+        let mut word = [0; 8];
+        let mut b = 0;
+        while b < 8 {
+            word[b] = bytes[8 * w + b];
+            b += 1;
         }
-        table[i] = v.0;
-        i += 1;
+        table[w / 256][w % 256] = <u64>::from_le_bytes(word);
+        w += 1;
     }
     table
 }

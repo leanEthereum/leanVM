@@ -11,8 +11,8 @@
 # helper, a contract's binder, a clobber of a sum, the import of the spill table's intrinsic, or put a spill table in
 # the other file. Each failing case names the hit it expects. The `arm` cases break `aarch64.rs`'s binding and the
 # AArch64 contract, the `common` cases the helpers both share, the `table` cases the binding of the `K` inverse's
-# tables and general registers, the `join` cases an `asm!` of several fragments against a joined program. The last
-# case is a routine edit, which passes.
+# tables (their file and its decoding) and general registers, the `join` cases an `asm!` of several fragments
+# against a joined program. The last case is a routine edit, which passes.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -21,7 +21,7 @@ trap 'rm -rf "$work"' EXIT
 files=(crates/field/src/x86_64.rs formal/Bridge/FieldAsm/Code/X64.lean formal/Bridge/FieldAsm/Statement/X64.lean
   crates/field/src/lib.rs crates/field/src/x8.rs crates/field/src/aarch64.rs formal/Bridge/FieldAsm/Code/Arm.lean
   formal/Bridge/FieldAsm/Statement/Arm.lean formal/Bridge/FieldAsm/Statement/Common.lean crates/field/Cargo.toml
-  crates/field/src/x4.rs)
+  crates/field/src/x4.rs formal/Bridge/FieldAsm/Code/Powers.lean formal/Bridge/FieldAsm/IngestWords.lean)
 
 # `case_ NAME HIT [FILE SED]...`: a copy with each `SED` applied to its `FILE` (a new file starts as one empty line), in order, passes if `HIT` is empty, and
 # otherwise fails with `HIT` in its report, so that each case fails for its own reason.
@@ -175,7 +175,13 @@ case_ table_lean_register '`k_inv` binds as bound to POWERS.as_ptr() rdi' "${fil
 case_ table_lean_memory '`KInv` reads memory or a general register other than' "${files[2]}" 's/xmm s .mm4 = spill → Powers/s.dmem = s.dmem → &/'
 case_ table_frame '`Theorems` gives `KInv` a list of general registers it does not take' "${files[2]}" 's/KInv Code.X64.kInvAvx kInvGprs kInvWrites/KInv Code.X64.kInvAvx kInvWrites/'
 case_ table_decl 'not exactly one `POWERS`' "${files[3]}" 's/^static POWERS:/static mut POWERS:/'
-case_ table_helper 'helper `Powers` is not exactly' "$common" 's/8 \* (256 \* j.val + i)/8 * (255 * j.val + i)/'
+case_ table_helper 'helper `Powers` is not exactly' "$common" 's/(8 \* w)/(8 * w + 8)/'
+case_ table_file '`POWERS` not exactly `POWERS_FROM`' "${files[3]}" 's|"../powers.bin"|"../powers2.bin"|'
+case_ table_words '`POWERS` not exactly `POWERS_FROM`' "${files[3]}" 's/<u64>::from_le_bytes(word)/<u64>::from_be_bytes(word)/'
+case_ table_shadow '`POWERS` not exactly `POWERS_FROM`' "${files[3]}" 's/^static POWERS: /const fn words() {}\n&/'
+case_ table_u64 '`POWERS` not exactly `POWERS_FROM`' "${files[3]}" 's/<u64>::from_le_bytes(word)/u64::from_le_bytes(word)/'
+case_ table_lean_file 'not exactly one `def`, `POWERS_CODE_DEF`' "${files[11]}" 's/field_words "powers"/field_words "other"/'
+case_ table_lean_path 'does not read exactly `INGEST_WORDS_PATH`' "${files[12]}" 's|/ "field" /|/ "field" / "tables" /|'
 case_ arm_table_gpr_dropped '`k_inv` binds as written general registers' "$arm" 's/ out("x13") _,//'
 case_ join_dropped '`e_inv` inlines `e_inv_frob_avx.s` then `e_mul_avx.s` then `e_mul_avx.s`' "${files[0]}" '/include_str!("..\/asm\/x86_64\/e_inv_norm_avx.s"),/d'
 case_ join_order '`e_inv` inlines `e_inv_frob_avx.s` then `e_mul_avx.s` then `e_inv_norm_avx.s`' "${files[1]}" \

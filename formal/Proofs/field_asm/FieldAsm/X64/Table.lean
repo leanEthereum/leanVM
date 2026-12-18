@@ -1,7 +1,7 @@
 module
 
 public import FieldAsm.X64.Run
-public import FieldAsm.Common.Inv
+public import FieldAsm.Common.Powers
 import Kraken.X64.Parser
 
 /-!
@@ -136,7 +136,7 @@ theorem wp_nibbleXor [Host] {rest : Program} {Q : MachineData → Prop} {E : Int
     Program.wp (nibbleXor j p acc ++ rest) Q E s := by
   have hne : Reg64.rcx ≠ acc := by rcases hacc with rfl | rfl <;> decide
   have hx := toNat_and_15 (v >>> (4 * p))
-  have hw := hP j (16 * p + ((v >>> (4 * p)) &&& 15).toNat) (by omega)
+  have hw := hP.word j (16 * p + ((v >>> (4 * p)) &&& 15).toNat) (by omega)
   rw [← hs.dmem, ← hs.keep .rdi (by simp)] at hw
   gpr_step [hs.rax]
   gpr_step [shift_count (4 * p) (by omega), show (4 * p == 0) = false by simp; omega,
@@ -186,8 +186,8 @@ theorem wp_table [Host] {rest : Program} {Q : MachineData → Prop} {E : Int64 �
   simp only [tableBlock, List.append_assoc, List.cons_append, List.nil_append]
   have hx0 := toNat_and_15 (bits u)
   have hx1 := toNat_and_15 (bits u >>> 4)
-  have hw0 := hP j (16 * 0 + (bits u &&& 15).toNat) (by omega)
-  have hw1 := hP j (16 * 1 + (bits u >>> 4 &&& 15).toNat) (by omega)
+  have hw0 := hP.word j (16 * 0 + (bits u &&& 15).toNat) (by omega)
+  have hw1 := hP.word j (16 * 1 + (bits u >>> 4 &&& 15).toNat) (by omega)
   gpr_step [AvxOperation.interp, take_low, show low (s.zmms.get (.xmm .mm0)) = bits u from h0]
   gpr_step []
   gpr_step []

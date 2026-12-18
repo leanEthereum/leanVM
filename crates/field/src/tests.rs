@@ -136,7 +136,7 @@ proptest! {
 
 #[test]
 fn powers_are_the_squaring_runs() {
-    for (table, run) in POWERS.iter().zip(RUNS) {
+    for (table, run) in POWERS.iter().zip([7, 15, 31]) {
         for (i, &word) in table.iter().enumerate() {
             let v = K(((i % 16) as u64) << (4 * (i / 16)));
             assert_eq!(K(word), (0..run).fold(v, |v, _| v * v));
