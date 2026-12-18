@@ -15,6 +15,7 @@ import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Rpm.RpmRelabel
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.Game
+public import LeanVM.Protocol.Rpm.Kit
 public import LeanVM.Protocol.EndToEnd.Complete.Rom
 import VCVio.EvalDist.Monad.Basic
 
@@ -111,18 +112,6 @@ theorem duplex_postR (z : (ProgramAndInput × Proof) × PermutationTranscript) :
   duplex_map _ _ [] (duplex_toRHF _ [] (duplexVm_verifier _ _ _))
 
 /-! ## The permutation calls of the games -/
-
-/-- Weight bounds through a stateless simulation. -/
-theorem isWeightBound_simulateQ' {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'}
-    {α : Type} (impl : QueryImpl spec (OracleComp spec')) (w : ι → ℕ) (w' : ι' → ℕ)
-    (h : ∀ t, Common.QueryCostAtMost (impl t) w' (w t)) {X : OracleComp spec α} {n : ℕ}
-    (hX : Common.QueryCostAtMost X w n) : Common.QueryCostAtMost (simulateQ impl X) w' n := by
-  induction X using OracleComp.inductionOn generalizing n with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at hX
-    simp only [simulateQ_query_bind, OracleQuery.input_query, monadLift_self]
-    exact ((h t).bind fun u ↦ ih u (hX.2 u)).mono (by omega)
 
 /-- The cost of the game's queries (`Common.queryCost2`): a hash of `n` bytes `⌊n / 136⌋ + 1`,
 a permutation query or call one. -/

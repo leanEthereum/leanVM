@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
+public import LeanVM.Protocol.Rpm.KitTransfer
 import Common.RomComm
 public import LeanVM.Protocol.WithHash
 
@@ -183,16 +184,6 @@ def wR : RSpec.Domain → ℕ
 def wHF : HFSpec.Domain → ℕ
   | .inl _ => 0
   | .inr _ => 1
-
-theorem isWeightBound_one_of_total {ι : Type} {spec : OracleSpec ι} {α : Type}
-    {oa : OracleComp spec α} {Q : ℕ} (h : oa.IsTotalQueryBound Q) :
-    Common.QueryCostAtMost oa (fun _ ↦ 1) Q := by
-  induction oa using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [isTotalQueryBound_query_bind_iff] at h
-    rw [Common.isWeightBound_query_bind_iff]
-    exact ⟨h.1, fun u ↦ ih u (h.2 u)⟩
 
 theorem isWeightBound_advR {A : DetAdversary} {Q : ℕ} (hA : A.IsTotalQueryBound Q) :
     Common.QueryCostAtMost (advR A) wR Q := by
