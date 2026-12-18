@@ -64,7 +64,7 @@ theorem commitExperiment_eq {γ α : Type} (A₁ : OracleComp PcsCalls γ)
 
 /-- **(iv) and (v) in the experiment split at the commitment**: an out-of-domain collision or a
 non-constant fit after the commitment has probability at most `2^-160` times the expected number
-of Keccak-256 entries of the final log. -/
+of out-of-domain entries of the final log (`oodEntries`). -/
 theorem prEvent_ood_commitExperiment_le (rd : WordReading) {γ α : Type}
     [MeasurableSpace ((γ × α × Bool) × ℕ × PcsLog)]
     [DiscreteMeasurableSpace ((γ × α × Bool) × ℕ × PcsLog)] (A₁ : OracleComp PcsCalls γ)
@@ -72,7 +72,7 @@ theorem prEvent_ood_commitExperiment_le (rd : WordReading) {γ α : Type}
     (n : γ → ℕ) (commitment : γ → Commitment) :
     Pr{let z ← commitExperiment A₁ A₂ V}[OodColl rd logInvRate z.2.2 ∨
       NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
-      pcsEps * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitExperiment A₁ A₂ V] := by
+      pcsEps * ∫⁻ z, (oodEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitExperiment A₁ A₂ V] := by
   rw [commitExperiment_eq]
   exact prEvent_ood_pcsEps_le rd A₁ _ logInvRate n commitment
 
