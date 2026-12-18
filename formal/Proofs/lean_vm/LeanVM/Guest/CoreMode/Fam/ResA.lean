@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
+public import LeanVM.Guest.CoreMode.Fam.OriginDefs
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Prover.ExecuteComplete

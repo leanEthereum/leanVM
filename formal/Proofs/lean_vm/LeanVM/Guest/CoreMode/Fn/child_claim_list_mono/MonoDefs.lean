@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
+public import LeanVM.Guest.CoreMode.Fam.OriginDefs
 public import LeanVM.Guest.B1.Digest.MonoDefs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»

@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.SelDefs
+public import LeanVM.Guest.CoreMode.Fam.NzDefs
 import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.CoreMode.Fam.Res
 import LeanVM.Guest.Mode.SoundOp
