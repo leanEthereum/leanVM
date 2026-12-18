@@ -328,20 +328,27 @@ def whirCost (H W n : Nat) : Nat → List Level → Nat
       level.whir.queries + 1 + level.whir.queries * (blocks (8 * W) + H) +
       whirCost H W n (a + level.whir.fold) (next :: rest)
 
-/-- **The verifier's program of the opening** within `whirCost`, for levels whose rate exponents
-are at most `4` (the commitments' heights are at most `n + 4`) and whose later commitments have
-leaves of at most `64` words. -/
-theorem whirLevels_cost (n : Nat) (laneFolds : Nat) (evaluateBasis : List E → E) :
+/-- Whether the commitments of `levels`, after `a` folds on `2^n` words, have heights at most
+`H`. -/
+def heightsOk (H n : Nat) : Nat → List Level → Bool
+  | _, [] => true
+  | _, [_] => true
+  | a, level :: next :: rest => decide (levelHeight (n - (a + level.whir.fold)) next.whir ≤ H) &&
+      heightsOk H n (a + level.whir.fold) (next :: rest)
+
+/-- **The verifier's program of the opening** within `whirCost`, for levels whose commitments have
+heights at most `H` and whose later commitments have leaves of at most `64` words. -/
+theorem whirLevels_cost (H n : Nat) (laneFolds : Nat) (evaluateBasis : List E → E) :
     ∀ (levels : List Level) (index : Nat) (s : WhirState) (a : Nat),
-      s.alphas.length = a → (∀ l ∈ levels, l.whir.logInvRate ≤ 4) →
+      s.alphas.length = a → heightsOk H n a levels = true →
       (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 64) →
-      PCost (n + 4) 64 (fun _ ↦ True) (LeanPcs.whirLevels n laneFolds evaluateBasis index levels s)
-        (whirCost (n + 4) 64 n a levels) := by
+      PCost H 64 (fun _ ↦ True) (LeanPcs.whirLevels n laneFolds evaluateBasis index levels s)
+        (whirCost H 64 n a levels) := by
   intro levels
   induction levels with
   | nil => intros; exact trivial
   | cons L rest ih =>
-    intro index s a ha hr hw
+    intro index s a ha hho hw
     obtain ⟨level, bits⟩ := L
     cases rest with
     | nil =>
@@ -355,9 +362,9 @@ theorem whirLevels_cost (n : Nat) (laneFolds : Nat) (evaluateBasis : List E → 
       refine PCost.bind (readScalars_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind (sampleQueries_cost _ _) (by omega) fun queries hq ↦ ?_
-      have hm := Nat.mul_le_mul_right (blocks (8 * 64) + (n + 4)) hq
-      have z3 := Nat.zero_le (queries.length * (blocks (8 * 64) + (n + 4)))
-      refine PCost.bind (Q := fun _ ↦ True) (a := queries.length * (blocks (8 * 64) + (n + 4)))
+      have hm := Nat.mul_le_mul_right (blocks (8 * 64) + H) hq
+      have z3 := Nat.zero_le (queries.length * (blocks (8 * 64) + H))
+      refine PCost.bind (Q := fun _ ↦ True) (a := queries.length * (blocks (8 * 64) + H))
         ⟨le_rfl, fun _ ↦ trivial⟩ (by omega) fun _ _ ↦ ?_
       refine PCost.bind (require_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind (sumcheck_cost _ _) (by omega) fun r _ ↦ ?_
@@ -369,38 +376,38 @@ theorem whirLevels_cost (n : Nat) (laneFolds : Nat) (evaluateBasis : List E → 
       obtain ⟨nlevel, nbits⟩ := next
       rw [LeanPcs.whirLevels]
       simp only [whirCost]
-      have z2 := Nat.zero_le (level.queries * (blocks (8 * 64) + (n + 4)))
+      have z2 := Nat.zero_le (level.queries * (blocks (8 * 64) + H))
       refine PCost.bind (foldRounds_cost bits level.fold s.claim) (by omega) fun r hr' ↦ ?_
       obtain ⟨alphas, claim⟩ := r
       dsimp only at hr' ⊢
       simp only [List.length_append, ha, hr']
-      have hnr := hr ⟨nlevel, nbits⟩ (by simp)
+      simp only [heightsOk, Bool.and_eq_true, decide_eq_true_eq] at hho
+      obtain ⟨hh, hho⟩ := hho
       have hnw := hw ⟨nlevel, nbits⟩ (by simp)
-      simp only at hnr hnw
+      simp only at hnw
       refine PCost.bind (Q := fun _ ↦ True) (a := 2)
-        ⟨by simp only [levelHeight]; omega, le_rfl, hnw, le_rfl, trivial⟩ (by omega) fun _ _ ↦ ?_
+        ⟨hh, le_rfl, hnw, le_rfl, trivial⟩ (by omega) fun _ _ ↦ ?_
       refine PCost.bind (sampleChallenges_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind readScalar_cost (by omega) fun _ _ ↦ ?_
       refine PCost.bind (grindProofOfWork_cost _) (by omega) fun _ _ ↦ ?_
       refine PCost.bind (sampleQueries_cost _ _) (by omega) fun queries hq ↦ ?_
       refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
-      have hm := Nat.mul_le_mul_right (blocks (8 * 64) + (n + 4)) hq
-      have z3 := Nat.zero_le (queries.length * (blocks (8 * 64) + (n + 4)))
-      refine PCost.bind (Q := fun _ ↦ True) (a := queries.length * (blocks (8 * 64) + (n + 4)))
+      have hm := Nat.mul_le_mul_right (blocks (8 * 64) + H) hq
+      have z3 := Nat.zero_le (queries.length * (blocks (8 * 64) + H))
+      refine PCost.bind (Q := fun _ ↦ True) (a := queries.length * (blocks (8 * 64) + H))
         ⟨le_rfl, fun _ ↦ trivial⟩ (by omega) fun _ _ ↦ ?_
-      refine (ih (index + 1) _ (a + level.fold) (by simp [glueLevel, ha, hr'])
-        (fun l hl ↦ hr l (List.mem_cons_of_mem _ hl))
+      refine (ih (index + 1) _ (a + level.fold) (by simp [glueLevel, ha, hr']) hho
         (fun l hl ↦ hw l (List.mem_cons_of_mem _ (by simpa using hl)))).mono (fun _ h ↦ h) (by omega)
 
 /-- **The verifier's program** within `1 + whirCost`. -/
-theorem verifyWhir_cost (levels : List Level) (n : Nat) (point : List E) (value : E)
-    (oodPoint : List E) (oodValue : E) (hr : ∀ l ∈ levels, l.whir.logInvRate ≤ 4)
+theorem verifyWhir_cost (H : Nat) (levels : List Level) (n : Nat) (point : List E) (value : E)
+    (oodPoint : List E) (oodValue : E) (hr : heightsOk H n 0 levels = true)
     (hw : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 64) :
-    PCost (n + 4) 64 (fun _ ↦ True) (verifyWhir levels n point value oodPoint oodValue)
-      (1 + whirCost (n + 4) 64 n 0 levels) := by
+    PCost H 64 (fun _ ↦ True) (verifyWhir levels n point value oodPoint oodValue)
+      (1 + whirCost H 64 n 0 levels) := by
   unfold verifyWhir
   refine PCost.bind sampleChallenge_cost (by omega) fun _ _ ↦ ?_
-  exact (whirLevels_cost n _ _ levels 0 _ 0 rfl hr hw).mono (fun _ h ↦ h) (by omega)
+  exact (whirLevels_cost H n _ _ levels 0 _ 0 rfl hr hw).mono (fun _ h ↦ h) (by omega)
 
 /-! ## The run -/
 
@@ -487,6 +494,145 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     · exact cost_pure _ _
 
 end Run
+
+
+/-! ## The verifier of an opening -/
+
+/-- The bytes of `l` elements of `E` are `24` an element. -/
+theorem flatMap_elementBytes_length (l : List E) :
+    (l.flatMap LeanPcs.elementBytes).length = 24 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons,
+      LeanPcs.elementBytes, List.length_reverse, E.toBytes, kBytes_length]
+    omega
+
+/-- An element of `E` is `24` bytes. -/
+theorem elementBytes_length (x : E) : (LeanPcs.elementBytes x).length = 24 := by
+  simp only [LeanPcs.elementBytes, List.length_reverse, E.toBytes, List.length_append,
+    kBytes_length]
+
+/-- A claim's bytes: `90 + 24 n`. -/
+theorem claimBytes_length (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) :
+    (claimBytes shape commitment claim).length = 90 + 24 * shape.n := by
+  have h : (LeanPcs.digestBytes commitment.root).length = 8 * 5 :=
+    digestBytes_length (dw := 5) commitment.root
+  simp only [claimBytes, Commitment.bytes, List.length_append, flatMap_elementBytes_length,
+    Vector.length_toList, h, elementBytes_length, List.length_cons, List.length_nil]
+  omega
+
+section Verify
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+  {Kc : Bytes → OracleComp spec Digest256}
+
+/-- **The out-of-domain point** costs one block for each of its `n` coordinates. -/
+theorem oodPointWithHash_cost (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w
+    (blocks data.length)) (shape : Shape) (root : Digest320) :
+    Common.QueryCostAtMost (oodPointWithHash Kc shape root) w shape.n := by
+  unfold oodPointWithHash
+  have h := mapM_cost (w := w) (fun b : Nat ↦ do
+      let digest ← Kc ("leanPCS-ood".toUTF8.toList ++
+        [version.toUInt8, shape.n.toUInt8] ++ LeanPcs.digestBytes root ++ [b.toUInt8])
+      pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))) 1
+    (List.range shape.n) fun b _ ↦ by
+      refine cost_bind ((hK _).mono ?_) (fun _ ↦ cost_pure _ 0) le_rfl
+      have hd : (LeanPcs.digestBytes root).length = 8 * 5 :=
+        digestBytes_length (dw := 5) root
+      have hs : "leanPCS-ood".toUTF8.toList.length = 11 := by decide +kernel
+      simp only [blocks, List.length_append, hs, hd, List.length_cons, List.length_nil]
+      omega
+  rwa [List.length_range, Nat.mul_one] at h
+
+/-- **The claim's seed** costs the blocks of the claim's bytes and one call. -/
+theorem claimSeedWithHash_cost (hc : HashCost w S F) (shape : Shape) (commitment : Commitment)
+    (claim : PcsClaim shape.n) :
+    Common.QueryCostAtMost (claimSeedWithHash S F shape commitment claim) w
+      (blocks (90 + 24 * shape.n) + 1) :=
+  cost_bind (by
+    have := hc.hash (claimBytes shape commitment claim)
+    rwa [claimBytes_length] at this) (fun _ ↦ hc.perm _) le_rfl
+
+end Verify
+
+/-! ## The numbers at each shape -/
+
+/-- The bound on the heights of the commitments of a shape: level `0`'s, `n - ℓ_0 + ν_0`, at most
+`n + ν_0`. -/
+def heightBound (n logInvRate : Nat) : Nat := n + logInvRate
+
+/-- **The calls of the verifier at `levels`**, at most: the out-of-domain point, the seed, and the
+run. -/
+def totalCalls (n logInvRate : Nat) (levels : List Level) : Nat :=
+  n + (blocks (90 + 24 * n) + 1) + (1 + whirCost (heightBound n logInvRate) 64 n 0 levels)
+
+/-- Whether the levels of the shape `(n, logInvRate)` have commitments of heights at most
+`heightBound`, later commitments of at most `64` words a leaf, and the verifier at most `2^15 - 2`
+calls. -/
+def checkCalls (n logInvRate : Nat) : Bool :=
+  match ladder n logInvRate with
+  | some levels => heightsOk (heightBound n logInvRate) n 0 levels &&
+      (levels.take 1).all (fun l ↦ decide (levelHeight n l.whir ≤ heightBound n logInvRate)) &&
+      levels.tail.all (fun l ↦ decide (3 * 2 ^ l.whir.fold ≤ 64)) &&
+      decide (totalCalls n logInvRate levels ≤ 2 ^ 15 - 2)
+  | none => false
+
+theorem checkCalls_all :
+    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCalls n)) = true := by
+  decide +kernel
+
+/-- **The levels of a valid shape**: commitments of heights at most `heightBound`, later
+commitments of at most `64` words a leaf, and at most `2^15 - 2` calls. -/
+theorem calls_facts {shape : Shape} (hv : shape.Valid) {levels : List Level}
+    (hl : ladder shape.n shape.logInvRate = some levels) :
+    heightsOk (heightBound shape.n shape.logInvRate) shape.n 0 levels = true ∧
+      (∀ l ∈ levels.take 1, levelHeight shape.n l.whir ≤ heightBound shape.n shape.logInvRate) ∧
+      (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ 64) ∧
+      totalCalls shape.n shape.logInvRate levels ≤ 2 ^ 15 - 2 := by
+  obtain ⟨n, r⟩ := shape
+  obtain ⟨h1, h2, h3, h4⟩ := hv
+  dsimp only at h1 h2 h3 h4 hl ⊢
+  unfold minVariables at h1
+  unfold maxVariables at h2
+  have hc := List.all_eq_true.1 checkCalls_all n (List.mem_range'_1.2 (by omega))
+  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
+  unfold checkCalls at hc
+  rw [hl] at hc
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hc
+  exact ⟨hc.1.1.1, hc.1.1.2, hc.1.2, hc.2⟩
+
+/-- **The verifier's run of an opening** makes at most `verifierCallBound` calls. -/
+theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+    {S : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+    {Kc : Bytes → OracleComp spec Digest256} (hc : HashCost w S F)
+    (hK : ∀ data : Bytes, Common.QueryCostAtMost (Kc data) w (blocks data.length))
+    (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof) :
+    Common.QueryCostAtMost (verifyFoldsWithHash S Kc F shape commitment claim proof) w
+      verifierCallBound := by
+  unfold verifyFoldsWithHash
+  split
+  · rename_i levels first rest hl
+    have hv : shape.Valid := valid_of_ladder hl
+    obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
+    unfold totalCalls at ht
+    unfold verifierCallBound
+    refine cost_bind (a := shape.n) (b := (blocks (90 + 24 * shape.n) + 1) +
+      (1 + whirCost (heightBound shape.n shape.logInvRate) 64 shape.n 0 (first :: rest)))
+      (oodPointWithHash_cost hK shape _) (fun oodPoint ↦ ?_) (by omega)
+    refine cost_bind (a := blocks (90 + 24 * shape.n) + 1)
+      (b := 1 + whirCost (heightBound shape.n shape.logInvRate) 64 shape.n 0 (first :: rest))
+      (claimSeedWithHash_cost hc shape commitment claim) (fun seed ↦ ?_) le_rfl
+    refine cost_bind (a := 1 + whirCost (heightBound shape.n shape.logInvRate) 64 shape.n 0
+      (first :: rest)) (b := 0) (runWithHashC_cost hc (by norm_num) LeanPcs.kit
+      (heightBound shape.n shape.logInvRate) 64 (fun _ ↦ True) _ _ _ _
+      (verifyWhir_cost _ _ _ _ _ _ _ hh hw) ?_) (fun r ↦ ?_) (by omega)
+    · intro r hr
+      obtain rfl := List.mem_singleton.1 hr
+      exact ⟨hf first (by simp), le_rfl, by simp [Shape.lanes, Whir.initialFold]⟩
+    · rcases r with _ | ⟨⟨folds, s⟩⟩ <;> exact cost_pure _ _
+  · exact cost_pure _ _
 
 end LeanPcs.VCalls
 
