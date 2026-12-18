@@ -475,6 +475,27 @@ theorem partialPoint_none (n : ℕ) (root : Digest320) :
   refine List.ext_getElem (by simp) fun b h1 h2 ↦ ?_
   simp [partialPoint]
 
+/-- A list mapped in `Option` to a result is mapped to that result's elements. -/
+private theorem map_eq_of_mapM {α β : Type} (f : α → Option β) :
+    ∀ (l : List α) (o : List β), l.mapM f = some o → l.map f = o.map some
+  | [], o, h => by
+    obtain rfl : [] = o := by simpa using h
+    rfl
+  | a :: l, o, h => by
+    rw [List.mapM_cons] at h
+    obtain ⟨b, hb, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨bs, hbs, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain rfl : b :: bs = o := Option.some.inj h
+    rw [List.map_cons, List.map_cons, hb, map_eq_of_mapM f l bs hbs]
+
+/-- **A point whose every coordinate is answered is fully known**: if the answers give the
+coordinates `o`, one after the other, the partial point is `o`. -/
+theorem partialPoint_of_mapM {answers : Bytes → Option Digest256} {n : ℕ} {root : Digest320}
+    {o : List E}
+    (h : (List.range n).mapM (fun b ↦ (answers (oodInput n root b)).map oodCoordinate) = some o) :
+    partialPoint answers n root = o.map some :=
+  map_eq_of_mapM _ _ _ h
+
 /-- An unanswered coordinate is unknown in the partial point. -/
 theorem partialPoint_getElem?_fresh {answers : Bytes → Option Digest256} {n : ℕ}
     {root : Digest320} {b : ℕ} (hb : b < n) (hfresh : answers (oodInput n root b) = none) :

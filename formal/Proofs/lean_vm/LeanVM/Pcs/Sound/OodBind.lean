@@ -23,7 +23,8 @@ outputs, the length `k` of the log at the commitment and the final log.
   number of Keccak-256 entries of the final log (`keccakEntries`): no other query pays. It is
   the potential bound paid by a cost (`Rom.lintegral_run_loggedRO_add_le_of_costStep`) on each
   phase, the second phase's bound the first's leaf condition.
-* `oodCost_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`.
+* `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
+  cost of a query in the round-by-round analysis (`pcsEps`).
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
   with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
   of the second phase.
@@ -293,6 +294,23 @@ theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom
     lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete]
   simp only [lintegral_evalDist_map_of_discrete, hev]
   exact hfirst
+
+/-- The candidates of a word at a valid shape are at most `2^11`. -/
+theorem listMax0_le {shape : Shape} (hv : shape.Valid) : listMax0 shape ≤ 2 ^ 11 := by
+  obtain ⟨_, _, F⟩ := level0Facts hv
+  exact F.hL11
+
+/-- **(iv) and (v), at the deployed list bound**: an out-of-domain collision or a non-constant fit
+after the commitment has probability at most `2^-160` times the expected number of Keccak-256
+entries of the final log. -/
+theorem prEvent_ood_pcsEps_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment) :
+    Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
+      NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
+      pcsEps * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] :=
+  (prEvent_ood_le rd A₁ B logInvRate n commitment fun _ hv ↦ listMax0_le hv).trans
+    (mul_le_mul_left (oodCost_le.trans_eq (by rw [pcsEps, securityBits])) _)
 
 /-- **(iii) The root is hit after the commitment** with probability at most `Q/2^320`, `Q` the
 queries of the second phase. -/
