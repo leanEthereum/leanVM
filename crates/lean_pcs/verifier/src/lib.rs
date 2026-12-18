@@ -27,7 +27,7 @@ mod hash;
 mod whir;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
-pub use whir::{GRINDING_BITS, Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
+pub use whir::{Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
 #[doc(hidden)]
 pub use whir::{ladder_with_queries, mask_weight, to_coefficient_order};
 

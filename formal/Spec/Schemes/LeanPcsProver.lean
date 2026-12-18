@@ -206,7 +206,7 @@ def sumcheckRounds (level : Level) (epsilon : E) (state : WhirState) : Script Fo
     List.zipWith (fun claimWeight maskEntry ↦ epsilon * claimWeight + maskEntry) weight
       paddedMaskWeight
   -- `groundFoldRounds` returns the folded weight first.
-  let (weight, lane) ← groundFoldRounds level.grindingBits level.fold (interleave weights)
+  let (weight, lane) ← groundFoldRounds level.foldGrindingBits level.fold (interleave weights)
     (interleave state.lanes)
   return { lane, weight, baseCaseMask := state.baseCaseMask }
 
@@ -225,7 +225,7 @@ def codeSwitch (level next : Level) (folded : Folded) (randomness : SwitchRandom
   let oodPoint ← Script.sampleN level.logLaneLen
   let betas ← Script.sampleN level.padLen
   Script.sendE (dot (eqKernel oodPoint) foldedLane.toList + dot betas randomness.pad)
-  Script.grindBits level.grindingBits
+  Script.grindBits Whir.queryGrindingBits
   let queries ← Script.follow (sampleQueries level.logDomain level.queries)
   let lam ← Script.sampleE
   let _ ← Script.queryS
@@ -241,11 +241,11 @@ def baseCase (level : Level) (folded : Folded) : Script Unit := do
   let main := 2 ^ level.mainVars
   let muStar := dot weight.toList g
   Script.sendE muStar
-  Script.grindBits level.grindingBits
+  Script.grindBits level.foldGrindingBits
   let gammaStar ← Script.sampleE
   let answer := List.zipWith (fun maskCell cell ↦ maskCell + gammaStar * cell) g foldedLane.toList
   Script.sendList answer
-  Script.grindBits level.grindingBits
+  Script.grindBits Whir.queryGrindingBits
   let _ ← Script.follow (sampleQueries level.logDomain level.queries)
   let _ ← foldRoundsA level.mainVars (weight.extract 0 main) (answer.take main).toArray
   discard Script.queryS

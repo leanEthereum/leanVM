@@ -92,12 +92,6 @@ def maxVariables : Nat := 32
 (`shake256_320With`) costs `2^securityBits` hashes. -/
 def securityBits : Nat := 160
 
-/-- The default bits of the proof of work before each fold challenge `α`, before `γ*` and before
-the queries of each level: the grind pays that part of the target, which lowers the query counts,
-and the fold rounds of the larger shapes need it. A shape that they do not bring to the target
-grinds more (`extraGrindingTable`). -/
-def grindingBits : Nat := 18
-
 /-- `ℓ_0`, the number of variables that level `0` folds: leanVM's `Whir.initialFold`, capped so
 that, for a valid shape, a lane keeps at least `2^12` main cells. -/
 def firstFold (n : Nat) : Nat := min (n - 12) Whir.initialFold
@@ -127,34 +121,47 @@ instance {shape : Shape} : Decidable shape.Valid :=
 `2^n` words, one count `ω_i` for each level. They are tabulated, not derived. They come from a
 parameter search for ZOOK Construction 11.1 with the round-by-round analysis of leanVM's `thm:rbr`
 adapted to these levels, for an error of at most `2^-securityBits` for each verifier message, with
-the grinds of the shape (`grindingBits`, `extraGrindingTable`). -/
+a query grind of `Whir.queryGrindingBits` bits and the fold grinds of `foldGrindingTable`. -/
 def queryTable : List (List (List Nat)) := [
-  [[328, 82, 63], [328, 82, 63], [328, 82, 63], [308, 77, 53], [300, 75, 48, 47], [297, 74, 45, 40],
-   [296, 73, 43, 36], [297, 73, 43, 33], [298, 73, 42, 31, 30], [300, 73, 42, 31, 28],
-   [303, 73, 42, 30, 26], [305, 74, 42, 30, 25], [309, 74, 42, 30, 24, 23],
-   [313, 74, 43, 30, 24, 22], [311, 74, 42, 30, 24, 21], [302, 72, 41, 29, 23, 21],
-   [300, 72, 41, 29, 23, 21, 20]],
-  [[148, 62, 50], [148, 62, 50], [148, 62, 50], [147, 60, 44], [146, 59, 40, 39], [146, 59, 39, 35],
-   [146, 59, 38, 32], [147, 59, 37, 30], [147, 59, 37, 28, 27], [148, 59, 37, 28, 25],
-   [149, 59, 37, 28, 24], [150, 59, 37, 28, 23], [151, 60, 37, 28, 23, 22],
-   [150, 59, 37, 27, 22, 21], [147, 58, 36, 27, 22, 21], [143, 57, 36, 26, 21, 20],
-   [141, 56, 35, 26, 21, 20, 20]],
-  [[98, 51, 41], [98, 51, 41], [98, 51, 41], [97, 50, 37], [97, 49, 35, 34], [97, 49, 34, 31],
-   [97, 49, 33, 28], [98, 49, 33, 27], [98, 49, 33, 26, 25], [99, 49, 33, 26, 24],
-   [99, 49, 33, 26, 22], [100, 50, 33, 26, 22], [98, 49, 33, 25, 21, 21], [96, 48, 32, 24, 21, 20],
-   [94, 47, 32, 24, 21, 20], [92, 46, 31, 23, 20, 21], [92, 46, 31, 23, 20, 21, 21]],
-  [[73, 43, 36], [73, 43, 36], [73, 43, 36], [73, 42, 33], [73, 42, 31, 30], [73, 42, 31, 28],
-   [73, 42, 30, 26], [74, 42, 30, 25], [74, 42, 30, 24, 23], [74, 43, 30, 24, 22],
-   [74, 42, 30, 24, 21], [72, 41, 29, 23, 21], [72, 41, 29, 23, 21, 20], [70, 40, 29, 22, 20, 20],
-   [69, 40, 28, 22, 20, 21], [68, 39, 28, 22, 20, 21], [67, 38, 27, 21, 20, 21, 22]]]
+  [[322, 82, 63], [322, 82, 63], [322, 82, 63], [303, 77, 53], [295, 74, 47, 47], [291, 73, 44, 40],
+   [289, 73, 43, 36], [288, 72, 42, 33], [288, 72, 42, 31, 30], [288, 72, 42, 30, 27],
+   [288, 72, 42, 30, 25], [288, 72, 41, 29, 24], [289, 72, 41, 29, 23, 22],
+   [289, 72, 41, 29, 23, 21], [290, 72, 42, 29, 23, 20], [291, 72, 42, 29, 23, 19],
+   [292, 72, 42, 29, 23, 19, 18]],
+  [[147, 62, 50], [147, 62, 50], [147, 62, 50], [146, 60, 44], [145, 59, 40, 39], [144, 58, 38, 34],
+   [144, 58, 37, 31], [144, 58, 37, 29], [144, 58, 37, 28, 27], [144, 58, 36, 27, 25],
+   [144, 58, 36, 27, 23], [144, 58, 36, 27, 22], [144, 58, 36, 27, 22, 21],
+   [145, 58, 36, 27, 21, 20], [145, 58, 36, 27, 21, 19], [145, 58, 36, 27, 21, 18],
+   [146, 58, 37, 27, 21, 18, 17]],
+  [[97, 51, 41], [97, 51, 41], [97, 51, 41], [96, 49, 37], [96, 49, 35, 34], [96, 49, 34, 30],
+   [96, 48, 33, 28], [96, 48, 33, 26], [96, 48, 33, 26, 24], [96, 48, 32, 25, 23],
+   [96, 48, 32, 25, 22], [96, 48, 32, 25, 21], [96, 48, 32, 25, 20, 19], [97, 48, 32, 25, 20, 18],
+   [97, 49, 33, 25, 20, 18], [97, 49, 33, 25, 20, 17], [97, 49, 33, 25, 20, 17, 16]],
+  [[73, 43, 36], [73, 43, 36], [73, 43, 36], [72, 42, 33], [72, 42, 31, 30], [72, 42, 30, 27],
+   [72, 42, 30, 25], [72, 41, 29, 24], [72, 41, 29, 23, 22], [72, 41, 29, 23, 21],
+   [72, 42, 29, 23, 20], [72, 42, 29, 23, 19], [72, 42, 29, 23, 19, 18], [73, 42, 29, 23, 19, 17],
+   [73, 42, 29, 23, 19, 17], [73, 42, 29, 23, 19, 17], [73, 42, 30, 23, 19, 19, 17]]]
 
-/-- The bits that a shape grinds beyond `grindingBits`, indexed as `queryTable`. They are
-tabulated, not derived, by the same parameter search. -/
-def extraGrindingTable : List (List Nat) := [
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5, 7],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 8, 9],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 6, 8, 10, 12]]
+/-- The bits of the proof of work before each fold challenge `α` of a level, and before `γ*` at
+the last one, indexed as `queryTable`, one count for each level. They are tabulated, not derived,
+by the same parameter search. -/
+def foldGrindingTable : List (List (List Nat)) := [
+  [[15, 4, 11], [15, 4, 11], [15, 4, 11], [12, 3, 1], [11, 10, 10, 0], [12, 7, 11, 1],
+   [13, 4, 3, 0], [14, 11, 6, 2], [14, 10, 4, 6, 3], [14, 10, 4, 7, 8], [15, 11, 5, 4, 13],
+   [16, 12, 16, 13, 9], [15, 12, 16, 11, 16, 12], [16, 13, 16, 11, 9, 9], [16, 14, 8, 12, 9, 10],
+   [16, 15, 9, 12, 9, 15], [16, 16, 10, 13, 10, 12, 13]],
+  [[15, 5, 0], [15, 5, 0], [15, 5, 0], [6, 3, 0], [7, 3, 4, 4], [11, 9, 7, 8], [11, 6, 8, 6],
+   [11, 6, 4, 7], [12, 7, 4, 6, 4], [13, 8, 13, 10, 5], [14, 9, 13, 7, 11], [15, 9, 13, 7, 12],
+   [16, 10, 13, 7, 8, 7], [14, 11, 14, 8, 15, 9], [15, 12, 15, 9, 13, 11], [16, 13, 16, 10, 13, 13],
+   [15, 14, 11, 11, 13, 14, 13]],
+  [[7, 1, 4], [7, 1, 4], [7, 1, 4], [15, 12, 6], [10, 3, 3, 1], [10, 3, 3, 9], [10, 11, 5, 5],
+   [11, 11, 4, 15], [12, 11, 4, 5, 13], [13, 12, 14, 8, 6], [14, 13, 14, 7, 7], [15, 14, 14, 7, 8],
+   [16, 15, 15, 8, 12, 13], [13, 16, 16, 9, 11, 15], [14, 11, 10, 10, 12, 13],
+   [15, 12, 11, 11, 13, 14], [16, 13, 12, 12, 14, 16, 15]],
+  [[4, 3, 0], [4, 3, 0], [4, 3, 0], [10, 6, 2], [10, 4, 6, 3], [10, 4, 7, 8], [11, 5, 4, 13],
+   [12, 16, 13, 9], [12, 16, 11, 16, 12], [13, 16, 11, 9, 9], [14, 8, 12, 9, 10],
+   [15, 9, 12, 9, 15], [16, 10, 13, 10, 12, 13], [13, 11, 14, 11, 13, 15], [14, 12, 15, 12, 14, 15],
+   [15, 13, 16, 13, 15, 16], [16, 14, 12, 14, 16, 16, 16]]]
 
 /-- One level of the opening, stage `i + 1` of ZOOK Construction 11.1, with `2^(ℓ_i)` lanes. -/
 structure Level where
@@ -172,8 +179,9 @@ structure Level where
   auxLen : Nat
   /-- The number of cells of the pad `r_ood` of the next message, zero at the last level. -/
   padLen : Nat
-  /-- The bits of the proof of work before each of its fold challenges, its queries and `γ*`. -/
-  grindingBits : Nat
+  /-- The bits of the proof of work before each of its fold challenges, and before `γ*` at the
+  last level. -/
+  foldGrindingBits : Nat
   deriving DecidableEq, Repr
 
 namespace Level
@@ -210,18 +218,18 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
     Whir.levelsFrom n (n - firstFold n) Whir.initialFold logInvRate Whir.initialReduction
 
 /-- Level `i = index` and the levels after it, from the pairs `(ℓ_i, ν_i), ...` (`ladderShape`) and
-the query counts `ω_i, ω_(i+1), ...`, with `mainVarsBefore` the number of variables before the
-folds of level `i` (`n` at level `0`), `a_i = auxLen` and proofs of work of `grindingBits` bits.
-It stops when either list ends.
+the query counts `ω_i, ω_(i+1), ...` and the fold grinds of the same levels, with `mainVarsBefore`
+the number of variables before the folds of level `i` (`n` at level `0`) and `a_i = auxLen`. It
+stops when a list ends.
 
 * The mask has `p_0 = 2 · 3` cells of `K` at level `0`, two triples that the generators `1, y, y²`
   of `E` over `K` weigh (`maskWeight`), and `p_i = 2` cells of `E` after (ZOOK Definition 6.1).
 * Before the last level, `padLen` is the smallest positive count for which
   `seedMaskAuxLen + padLen` is a multiple of `2^(ℓ_(i+1))`, the multiple `a_(i+1) 2^(ℓ_(i+1))` of
   ZOOK eq. (10). -/
-def levelsFrom (index mainVarsBefore auxLen grindingBits : Nat) :
-    List (Nat × Nat) → List Nat → List Level
-  | (fold, logInvRate) :: rest, queries :: moreQueries =>
+def levelsFrom (index mainVarsBefore auxLen : Nat) :
+    List (Nat × Nat) → List Nat → List Nat → List Level
+  | (fold, logInvRate) :: rest, queries :: moreQueries, foldGrindingBits :: moreBits =>
     let maskLen := if index = 0 then 2 * 3 else 2
     let seedMaskAuxLen := queries + 1 + maskLen + auxLen
     let (nextAuxLen, padLen) := match rest with
@@ -229,13 +237,13 @@ def levelsFrom (index mainVarsBefore auxLen grindingBits : Nat) :
         let nextAuxLen := (seedMaskAuxLen + 2 ^ nextFold) / 2 ^ nextFold
         (nextAuxLen, nextAuxLen * 2 ^ nextFold - seedMaskAuxLen)
       | [] => (0, 0)
-    ⟨fold, logInvRate, queries, mainVarsBefore - fold, maskLen, auxLen, padLen, grindingBits⟩ ::
-      levelsFrom (index + 1) (mainVarsBefore - fold) nextAuxLen grindingBits rest moreQueries
-  | _, _ => []
+    ⟨fold, logInvRate, queries, mainVarsBefore - fold, maskLen, auxLen, padLen, foldGrindingBits⟩ ::
+      levelsFrom (index + 1) (mainVarsBefore - fold) nextAuxLen rest moreQueries moreBits
+  | _, _, _ => []
 
 /-- **The levels of `2^n` words** at the rate exponent `logInvRate`, with the tabulated query
-counts and grinds. `none` outside the valid shapes, and `none` if the tables do not have one count
-for each level and the grind of the shape, so that no level or grind is silently dropped.
+counts and fold grinds. `none` outside the valid shapes, and `none` if the tables do not have one
+count and one fold grind for each level, so that no level or grind is silently dropped.
 
 On each valid shape the result has at least three levels, `logDomain ≤ 64` and
 `laneLen < 2^logDomain` at each level, and at each level `i` before the last
@@ -245,12 +253,11 @@ def ladder (n logInvRate : Nat) : Option (List Level) :=
   if Shape.Valid ⟨n, logInvRate⟩ then
     let shape := ladderShape n logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (n - minVariables) []
-    match (extraGrindingTable.getD (logInvRate - 1) [])[n - minVariables]? with
-    | some extra =>
-      if shape.length = queries.length then
-        some (levelsFrom 0 n 0 (grindingBits + extra) shape queries)
-      else none
-    | none => none
+    let foldGrindingBits :=
+      (foldGrindingTable.getD (logInvRate - 1) []).getD (n - minVariables) []
+    if shape.length = queries.length ∧ shape.length = foldGrindingBits.length then
+      some (levelsFrom 0 n 0 shape queries foldGrindingBits)
+    else none
   else none
 
 /-! ## The lane layout -/
@@ -649,7 +656,7 @@ lowest lane bit first, each `α` after a grind (`groundSumcheck`). The new weigh
 `ε` times the weight folded at `α`, and `sl_U(α, m)` on the mask cells. -/
 def sumcheckRounds (level : Level) (maskSum epsilon : E) (state : WhirState) :
     PcsProgram Folded := do
-  let (alphas, claim) ← groundSumcheck level.grindingBits level.fold
+  let (alphas, claim) ← groundSumcheck level.foldGrindingBits level.fold
     (maskSum + epsilon * state.claim)
   let eqs := eqKernel alphas
   return {
@@ -676,7 +683,7 @@ def codeSwitch (index : Nat) (level next : Level) (folded : Folded) :
   let oodPoint ← VerifierProgram.sampleChallenges level.logLaneLen
   let betas ← VerifierProgram.sampleChallenges level.padLen
   let oodValue ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork level.grindingBits
+  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
   let queries ← sampleQueries level.logDomain level.queries
   let lam ← VerifierProgram.sampleChallenge
   let queryWeights := powers lam queries.length
@@ -710,10 +717,10 @@ sumcheck (`E` has characteristic 2). Each glued claim reads the terminal point f
 where `P_F(x)` is the leaf folded at `α`, the dot product of its lanes with `eqKernel α`. -/
 def baseCase (index : Nat) (level : Level) (folded : Folded) : PcsProgram Unit := do
   let muStar ← VerifierProgram.readScalar
-  VerifierProgram.grindProofOfWork level.grindingBits
+  VerifierProgram.grindProofOfWork level.foldGrindingBits
   let gammaStar ← VerifierProgram.sampleChallenge
   let answer ← VerifierProgram.readScalars level.laneLen
-  VerifierProgram.grindProofOfWork level.grindingBits
+  VerifierProgram.grindProofOfWork Whir.queryGrindingBits
   let queries ← sampleQueries level.logDomain level.queries
   let main := 2 ^ level.mainVars
   let (tail, claim) ← sumcheck

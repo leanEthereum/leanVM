@@ -10,7 +10,7 @@ use std::iter::repeat_n;
 use std::rc::Rc;
 
 use verifier::{
-    E, INITIAL_FOLDING_FACTOR, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, RESIDUAL_MAX_LOG,
+    E, INITIAL_FOLDING_FACTOR, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG,
     RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, Subspace,
     Transcript, VerifierError, dot, eq_eval, eq_kernel, ext_row, multilinear_eval, poly_eval, powers, require,
     sample_queries, sumcheck,
@@ -22,11 +22,6 @@ use crate::hash::{Digest, next_root, open};
 /// Round-by-round target (bits): the error of every verifier message is at most `2^-SECURITY_BITS`, a ground
 /// message's after its grind.
 pub const SECURITY_BITS: u32 = 160;
-
-/// The default bits of the proof of work before each fold challenge, `gamma_star` and the queries of each level: the
-/// grind pays that part of the target, which lowers the query counts, and the fold rounds of the larger shapes need
-/// it. A shape that they do not bring to the target grinds more (`WHIR_EXTRA_GRINDING`).
-pub const GRINDING_BITS: u32 = 18;
 
 /// The least number of variables `n`.
 pub const MIN_VARIABLES: usize = 16;
@@ -57,20 +52,21 @@ impl Shape {
 /// Query counts by rate exponent and number of variables, one for each level, pinned by `whir_table`.
 #[rustfmt::skip]
 const WHIR_QUERIES: [[&[usize]; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
-    [&[328,82,63], &[328,82,63], &[328,82,63], &[308,77,53], &[300,75,48,47], &[297,74,45,40], &[296,73,43,36], &[297,73,43,33], &[298,73,42,31,30], &[300,73,42,31,28], &[303,73,42,30,26], &[305,74,42,30,25], &[309,74,42,30,24,23], &[313,74,43,30,24,22], &[311,74,42,30,24,21], &[302,72,41,29,23,21], &[300,72,41,29,23,21,20]],
-    [&[148,62,50], &[148,62,50], &[148,62,50], &[147,60,44], &[146,59,40,39], &[146,59,39,35], &[146,59,38,32], &[147,59,37,30], &[147,59,37,28,27], &[148,59,37,28,25], &[149,59,37,28,24], &[150,59,37,28,23], &[151,60,37,28,23,22], &[150,59,37,27,22,21], &[147,58,36,27,22,21], &[143,57,36,26,21,20], &[141,56,35,26,21,20,20]],
-    [&[98,51,41], &[98,51,41], &[98,51,41], &[97,50,37], &[97,49,35,34], &[97,49,34,31], &[97,49,33,28], &[98,49,33,27], &[98,49,33,26,25], &[99,49,33,26,24], &[99,49,33,26,22], &[100,50,33,26,22], &[98,49,33,25,21,21], &[96,48,32,24,21,20], &[94,47,32,24,21,20], &[92,46,31,23,20,21], &[92,46,31,23,20,21,21]],
-    [&[73,43,36], &[73,43,36], &[73,43,36], &[73,42,33], &[73,42,31,30], &[73,42,31,28], &[73,42,30,26], &[74,42,30,25], &[74,42,30,24,23], &[74,43,30,24,22], &[74,42,30,24,21], &[72,41,29,23,21], &[72,41,29,23,21,20], &[70,40,29,22,20,20], &[69,40,28,22,20,21], &[68,39,28,22,20,21], &[67,38,27,21,20,21,22]],
+    [&[322,82,63], &[322,82,63], &[322,82,63], &[303,77,53], &[295,74,47,47], &[291,73,44,40], &[289,73,43,36], &[288,72,42,33], &[288,72,42,31,30], &[288,72,42,30,27], &[288,72,42,30,25], &[288,72,41,29,24], &[289,72,41,29,23,22], &[289,72,41,29,23,21], &[290,72,42,29,23,20], &[291,72,42,29,23,19], &[292,72,42,29,23,19,18]],
+    [&[147,62,50], &[147,62,50], &[147,62,50], &[146,60,44], &[145,59,40,39], &[144,58,38,34], &[144,58,37,31], &[144,58,37,29], &[144,58,37,28,27], &[144,58,36,27,25], &[144,58,36,27,23], &[144,58,36,27,22], &[144,58,36,27,22,21], &[145,58,36,27,21,20], &[145,58,36,27,21,19], &[145,58,36,27,21,18], &[146,58,37,27,21,18,17]],
+    [&[97,51,41], &[97,51,41], &[97,51,41], &[96,49,37], &[96,49,35,34], &[96,49,34,30], &[96,48,33,28], &[96,48,33,26], &[96,48,33,26,24], &[96,48,32,25,23], &[96,48,32,25,22], &[96,48,32,25,21], &[96,48,32,25,20,19], &[97,48,32,25,20,18], &[97,49,33,25,20,18], &[97,49,33,25,20,17], &[97,49,33,25,20,17,16]],
+    [&[73,43,36], &[73,43,36], &[73,43,36], &[72,42,33], &[72,42,31,30], &[72,42,30,27], &[72,42,30,25], &[72,41,29,24], &[72,41,29,23,22], &[72,41,29,23,21], &[72,42,29,23,20], &[72,42,29,23,19], &[72,42,29,23,19,18], &[73,42,29,23,19,17], &[73,42,29,23,19,17], &[73,42,29,23,19,17], &[73,42,30,23,19,19,17]],
 ];
 
-/// The bits that a shape grinds beyond [`GRINDING_BITS`], by rate exponent and number of variables, pinned by
-/// `whir_table`, whose parameter search gives them.
+/// The bits of the proof of work before each fold challenge of a level, and before `gamma_star` at the last one, by
+/// rate exponent and number of variables, one for each level, pinned by `whir_table`, whose parameter search gives
+/// them.
 #[rustfmt::skip]
-const WHIR_EXTRA_GRINDING: [[u32; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5, 7],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4, 6, 8, 9],
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 6, 8, 10, 12],
+const WHIR_FOLD_GRINDING: [[&[u32]; MAX_VARIABLES - MIN_VARIABLES + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
+    [&[15,4,11], &[15,4,11], &[15,4,11], &[12,3,1], &[11,10,10,0], &[12,7,11,1], &[13,4,3,0], &[14,11,6,2], &[14,10,4,6,3], &[14,10,4,7,8], &[15,11,5,4,13], &[16,12,16,13,9], &[15,12,16,11,16,12], &[16,13,16,11,9,9], &[16,14,8,12,9,10], &[16,15,9,12,9,15], &[16,16,10,13,10,12,13]],
+    [&[15,5,0], &[15,5,0], &[15,5,0], &[6,3,0], &[7,3,4,4], &[11,9,7,8], &[11,6,8,6], &[11,6,4,7], &[12,7,4,6,4], &[13,8,13,10,5], &[14,9,13,7,11], &[15,9,13,7,12], &[16,10,13,7,8,7], &[14,11,14,8,15,9], &[15,12,15,9,13,11], &[16,13,16,10,13,13], &[15,14,11,11,13,14,13]],
+    [&[7,1,4], &[7,1,4], &[7,1,4], &[15,12,6], &[10,3,3,1], &[10,3,3,9], &[10,11,5,5], &[11,11,4,15], &[12,11,4,5,13], &[13,12,14,8,6], &[14,13,14,7,7], &[15,14,14,7,8], &[16,15,15,8,12,13], &[13,16,16,9,11,15], &[14,11,10,10,12,13], &[15,12,11,11,13,14], &[16,13,12,12,14,16,15]],
+    [&[4,3,0], &[4,3,0], &[4,3,0], &[10,6,2], &[10,4,6,3], &[10,4,7,8], &[11,5,4,13], &[12,16,13,9], &[12,16,11,16,12], &[13,16,11,9,9], &[14,8,12,9,10], &[15,9,12,9,15], &[16,10,13,10,12,13], &[13,11,14,11,13,15], &[14,12,15,12,14,15], &[15,13,16,13,15,16], &[16,14,12,14,16,16,16]],
 ];
 
 /// One level of the opening, with `2^fold` lanes. A lane holds four kinds of cells.
@@ -108,8 +104,8 @@ pub struct Level {
     pub aux_len: usize,
     /// The number of pad cells, zero at the last level.
     pub pad_len: usize,
-    /// The bits of the proof of work before each of its fold challenges, its queries and `gamma_star`.
-    pub grinding_bits: u32,
+    /// The bits of the proof of work before each of its fold challenges, and before `gamma_star` at the last level.
+    pub fold_grinding_bits: u32,
 }
 
 impl Level {
@@ -162,18 +158,20 @@ fn ladder_shape(n: usize, log_inv_rate: usize) -> Vec<(usize, usize)> {
 }
 
 /// The levels from `index`, with `main_vars_before` variables before its folds and `aux_len` aux cells per lane, until
-/// either list ends, each with proofs of work of `grinding_bits`. The mask has `2 * 3` cells of `K` at level 0 and 2
-/// cells of `E` after (ZOOK Definition 6.1). The pad fills the next row of the next level's lanes with at least one
-/// cell (ZOOK equation (13)).
+/// a list ends, each with the fold grind of its entry of `fold_grinding_bits`. The mask has `2 * 3` cells of `K` at
+/// level 0 and 2 cells of `E` after (ZOOK Definition 6.1). The pad fills the next row of the next level's lanes with at
+/// least one cell (ZOOK equation (13)).
 fn levels_from(
     index: usize,
     main_vars_before: usize,
     aux_len: usize,
     shape: &[(usize, usize)],
     queries: &[usize],
-    grinding_bits: u32,
+    fold_grinding_bits: &[u32],
 ) -> Vec<Level> {
-    let ([(fold, log_inv_rate), rest @ ..], [queries, more_queries @ ..]) = (shape, queries) else {
+    let ([(fold, log_inv_rate), rest @ ..], [queries, more_queries @ ..], [fold_grinding_bits, more_bits @ ..]) =
+        (shape, queries, fold_grinding_bits)
+    else {
         return Vec::new();
     };
     let mask_len = if index == 0 { 2 * EXT_DEG } else { 2 };
@@ -193,7 +191,7 @@ fn levels_from(
         mask_len,
         aux_len,
         pad_len,
-        grinding_bits,
+        fold_grinding_bits: *fold_grinding_bits,
     };
     let mut levels = vec![level];
     levels.extend(levels_from(
@@ -202,31 +200,29 @@ fn levels_from(
         next_aux_len,
         rest,
         more_queries,
-        grinding_bits,
+        more_bits,
     ));
     levels
 }
 
-/// The levels of `2^n` words at the rate exponent `log_inv_rate` with `queries[i]` queries at level `i`, until either
-/// ends, and proofs of work of `grinding_bits`.
+/// The levels of `2^n` words at the rate exponent `log_inv_rate` with `queries[i]` queries and fold grinds of
+/// `fold_grinding_bits[i]` at level `i`, until a list ends.
 #[doc(hidden)]
-pub fn ladder_with_queries(n: usize, log_inv_rate: usize, queries: &[usize], grinding_bits: u32) -> Vec<Level> {
-    levels_from(0, n, 0, &ladder_shape(n, log_inv_rate), queries, grinding_bits)
+pub fn ladder_with_queries(n: usize, log_inv_rate: usize, queries: &[usize], fold_grinding_bits: &[u32]) -> Vec<Level> {
+    levels_from(0, n, 0, &ladder_shape(n, log_inv_rate), queries, fold_grinding_bits)
 }
 
-/// The levels of `2^n` words at the rate exponent `log_inv_rate`, or `None` for an unsupported shape or a query table
-/// without one count a level.
+/// The levels of `2^n` words at the rate exponent `log_inv_rate`, or `None` for an unsupported shape or a table
+/// without one query count and one fold grind a level.
 pub fn ladder(n: usize, log_inv_rate: usize) -> Option<Vec<Level>> {
     if !(Shape { n, log_inv_rate }).is_valid() {
         return None;
     }
     let shape = ladder_shape(n, log_inv_rate);
     let (rate, size) = (log_inv_rate - MIN_LOG_INV_RATE, n - MIN_VARIABLES);
-    let (queries, grinding_bits) = (
-        WHIR_QUERIES[rate][size],
-        GRINDING_BITS + WHIR_EXTRA_GRINDING[rate][size],
-    );
-    (shape.len() == queries.len()).then(|| levels_from(0, n, 0, &shape, queries, grinding_bits))
+    let (queries, fold_grinding_bits) = (WHIR_QUERIES[rate][size], WHIR_FOLD_GRINDING[rate][size]);
+    (shape.len() == queries.len() && shape.len() == fold_grinding_bits.len())
+        .then(|| levels_from(0, n, 0, &shape, queries, fold_grinding_bits))
 }
 
 /// A lane of `lane_len` cells in the coefficient order from the lane in the weight order.
@@ -486,7 +482,7 @@ fn sumcheck_rounds(
         transcript,
         mask_sum + epsilon * state.claim,
         level.fold,
-        level.grinding_bits,
+        level.fold_grinding_bits,
     )?;
     let eqs = eq_kernel(&alphas);
     let aux_weight = (state.aux_weight_at)(&alphas, &eqs);
@@ -521,7 +517,7 @@ fn code_switch(
     let ood_point = transcript.samples(level.log_lane_len());
     let betas = transcript.samples(level.pad_len);
     let ood_value = transcript.next_scalar()?;
-    transcript.grind_check(level.grinding_bits)?;
+    transcript.grind_check(QUERY_GRINDING_BITS)?;
     let queries = sample_queries(transcript, level.log_domain(), level.queries);
     let lam = transcript.sample();
     let query_weights = Rc::new(powers(lam, queries.len()));
@@ -586,10 +582,10 @@ fn code_switch(
 /// `P_g(x) = P_answer(x) + gamma* P_F(x)` at its end.
 fn base_case(transcript: &mut Transcript, level: &Level, root: Digest, folded: Folded) -> Result<(), VerifierError> {
     let mu_star = transcript.next_scalar()?;
-    transcript.grind_check(level.grinding_bits)?;
+    transcript.grind_check(level.fold_grinding_bits)?;
     let gamma_star = transcript.sample();
     let answer = transcript.next_scalars(level.lane_len())?;
-    transcript.grind_check(level.grinding_bits)?;
+    transcript.grind_check(QUERY_GRINDING_BITS)?;
     let queries = sample_queries(transcript, level.log_domain(), level.queries);
     let main = 1 << level.main_vars;
     // The known contribution of the seed, mask and aux cells to `<W', answer>` goes into the target. The sumcheck
@@ -844,7 +840,7 @@ mod tests {
                 mask_len: 2,
                 aux_len: 1,
                 pad_len: 0,
-                grinding_bits: 0,
+                fold_grinding_bits: 0,
             };
             let aux_len = (level.seed_mask_aux_len() >> fold) + 1;
             level.pad_len = (aux_len << fold) - level.seed_mask_aux_len();

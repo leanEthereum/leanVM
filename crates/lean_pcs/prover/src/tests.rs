@@ -1,6 +1,6 @@
 use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, PcsClaim, VERSION, ladder, ood_points,
-    verify, verify_at_rate, verify_levels,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, Level, MAX_VARIABLES, PcsClaim, VERSION, ladder,
+    ood_points, verify, verify_at_rate, verify_levels,
 };
 use primitives::field::{F64, F192};
 use rand::{SeedableRng, rngs::StdRng};
@@ -57,12 +57,16 @@ fn a_changed_proof_is_rejected() {
         changed[position] ^= 1;
         assert!(!verify(&claim, &changed), "byte {position}");
     }
-    // Each level sends its mask sum, two scalars and a nonce a fold, and a nonce for its queries, each switch a root
-    // of two scalars and an out-of-domain value, and the base case `mu_star`, a nonce, the answer and two scalars a
-    // main variable.
-    let scalars: usize = levels.iter().map(|level| 2 + 3 * level.fold).sum::<usize>()
+    // Each level sends its mask sum, two scalars a fold and a nonce for its queries, each switch a root of two scalars
+    // and an out-of-domain value, and the base case `mu_star`, the answer and two scalars a main variable. A level
+    // with a fold grind sends a nonce a fold too, and the last one a nonce before `gamma_star`.
+    let nonce = |level: &Level| usize::from(level.fold_grinding_bits > 0);
+    let scalars: usize = (levels.iter())
+        .map(|level| 2 + (2 + nonce(level)) * level.fold)
+        .sum::<usize>()
         + 3 * (levels.len() - 1)
-        + 2
+        + 1
+        + nonce(last)
         + last.lane_len()
         + 2 * last.main_vars;
     let at = EXT_BYTES * scalars;
@@ -77,8 +81,8 @@ fn a_changed_proof_is_rejected() {
 fn an_opening_grinds_the_bits_of_its_levels() {
     let mut rng = StdRng::seed_from_u64(11);
     let mut committed = commit(words(16, &mut rng), &mut rng);
-    for level in &mut committed.levels {
-        level.grinding_bits = 3;
+    for (index, level) in committed.levels.iter_mut().enumerate() {
+        level.fold_grinding_bits = 1 + index as u32;
     }
     let levels = committed.levels.clone();
     let (claim, proof) = open(committed, &point(16, &mut rng), &mut rng);
@@ -196,13 +200,13 @@ fn the_bytes_are_pinned() {
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "c860b4657b8c8e7a756a18f19f21c37efe66ea25a18c72a119a5fc1e02a994e2",
-            "12dfcaf13abaca3e2149f84183547ec2d01579f55fec694a5ed47acb89670632",
+            "593c1d750f8e13decc4a86182ea351b720034a3dd8871788e59f318fbbcf5b1b",
+            "d01e27ded45051b2ce3d7ae4dab0c95fbdbae9204100188c071c10ee07fe87ea",
         ),
         (
             (19, 3),
-            "b590058f92104eb9861e5965e62610aa05c7b5bf0a4ef033dcaeca500fc1a253",
-            "1c51038b8e8c2f98214ee8d4e0735251185adaad42ec47df55ed470ba8a8919e",
+            "769891fb34dba2ccf775459f2098e727492e00207b89ece244217514b55825d7",
+            "ffdc2d453381f1fedf8a8a9e18920f7166e4bd0571e5bf1c425e643ce388b865",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);
