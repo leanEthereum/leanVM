@@ -89,6 +89,7 @@ public import LeanVM.Pcs.Zk.ExistsData
 public import LeanVM.Pcs.Zk.FirstMessage
 public import LeanVM.Pcs.Zk.Hybrids
 public import LeanVM.Pcs.Zk.Invisible
+public import LeanVM.Pcs.Zk.Lanes320
 public import LeanVM.Pcs.Zk.Main
 public import LeanVM.Pcs.Zk.Masks
 public import LeanVM.Pcs.Zk.Moves

@@ -1,21 +1,23 @@
 module
 
 public import LeanVM.Pcs.Zk.WithHash
-public import Common.Shake
-public import Common.ShakeLanes
+public import LeanVM.Pcs.Zk.Lanes320
 public import Common.Probability
 public import Common.QueryCost
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
 
-The real world of `LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-oracle transfer
-(`Common.transfer2`, at the SHAKE padding) whose adversary part is the whole game: the
+The real world of `LeanPcs.ZeroKnowledge` (`realWorld`) is a game of the two-oracle transfer of
+leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
 distinguisher's three phases and the honest prover in the zero-knowledge layout, with its Merkle
 hashing (the leaves and nodes of its trees and of the verifier's run inside `prove`) a call of
 SHAKE256-320 of its own (`Prover.Zk.commitH`, `Prover.Zk.proveH`), and every other call of `π`
 (the out-of-domain point, the claim's seed, the duplex, the grinds, the distinguisher's) a call of
-`π`.
+`π`. The transfer's random oracle `H` takes an input with the suffix byte of its padding, so a
+call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SHAKE's suffix byte.
+
+* `hKey`, `hMsg`: the input of `H` for a call of SHAKE256-320, and the message of an input.
 
 * `realWorldWith`, `zkGame`: the real world with SHAKE256-320 a call, on lanes (`ZSpec`);
   `zkAdversary`, the same on bytes, the transfer's adversary.
@@ -115,29 +117,45 @@ def zkGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp ZSpec Bool 
 
 /-! ## On bytes: the transfer's adversary -/
 
-/-- The adversary's oracles in `common` (coins, SHAKE256-320, `π` and `π⁻¹`), on bytes. -/
-abbrev RSpec := Common.dSpec Bytes Common.SDigest Common.SState
+/-- **The input of the transfer's hash for a call of SHAKE256-320 on `data`**: the data, then
+SHAKE's suffix byte. -/
+def hKey (data : Bytes) : Bytes := data ++ [shakeTag]
+
+/-- The message of an input of the transfer's hash: the input without its suffix byte. -/
+def hMsg (key : Bytes) : Bytes := key.dropLast
+
+@[simp] theorem hMsg_hKey (data : Bytes) : hMsg (hKey data) = data := List.dropLast_concat
+
+/-- Two calls of SHAKE256-320 have the same input of the hash only on the same data. -/
+theorem hKey_injective : Function.Injective hKey := fun _ _ h ↦ List.append_cancel_right h
+
+@[simp] theorem hKey_inj {a b : Bytes} : hKey a = hKey b ↔ a = b := hKey_injective.eq_iff
+
+/-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
+abbrev RSpec := Common.dSpec Bytes Common.DigestBytes320 Common.KState320
 
 /-- The two random oracles of `common`, on bytes, with coins. -/
-abbrev HFSpec := unifSpec + Common.hfSpec Bytes Common.SDigest Common.SState
+abbrev HFSpec := unifSpec + Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
 /-- The two random oracles of `common`, on bytes: the hash and the permutation calls. -/
-abbrev HFS := Common.hfSpec Bytes Common.SDigest Common.SState
+abbrev HFS := Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- `ZSpec`'s queries on `common`'s byte oracles: a digest and a state read on lanes. -/
+/-- `ZSpec`'s queries on `common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
+with SHAKE's suffix byte (`hKey`), and a digest and a state are read on lanes. -/
 def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
   | .inl n => liftM (RSpec.query (.inl n))
-  | .inr (.inl data) => Digest320.ofRpm <$>
-      (liftM (RSpec.query (.inr (.inl data))) : OracleComp RSpec Common.SDigest)
-  | .inr (.inr q) => SState.ofRpm <$>
-      (liftM (RSpec.query (.inr (.inr (permQueryToS q)))) : OracleComp RSpec Common.SState)
+  | .inr (.inl data) => digest320Equiv.symm <$>
+      (liftM (RSpec.query (.inr (.inl (hKey data)))) : OracleComp RSpec Common.DigestBytes320)
+  | .inr (.inr q) => state320Equiv.symm <$>
+      (liftM (RSpec.query (.inr (.inr (RpmVcv.mapQ state320Equiv q)))) :
+        OracleComp RSpec Common.KState320)
 
 /-- **The transfer's adversary**: the whole real world, on bytes. -/
 def zkAdversary (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp RSpec Bool :=
   simulateQ toRSpec (zkGame distinguisher)
 
 /-- The game's oracles in `common`'s two-oracle model, on bytes. -/
-abbrev D2Spec := Common.dSpec2 Bytes Common.SDigest Common.SState
+abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes320 Common.KState320
 
 /-- **The transfer game** of the real world: nothing before, the whole game as the adversary,
 nothing after. -/
@@ -146,10 +164,11 @@ def zkTransferGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp D2S
 
 /-- **Hybrid `H1`**: the real world in the two-oracle random-oracle model. The transfer's adversary
 runs with the indifferentiability simulator (`Common.simulator2`) answering its calls of `π` and
-`π⁻¹`; its Merkle hashing is the random oracle `H`; the simulator answers from `H` at the end of a
-padded sponge path and from the random function `F` elsewhere. -/
+`π⁻¹`; its Merkle hashing is the random oracle `H`, on the data with SHAKE's suffix byte; the
+simulator answers from `H` at the end of a padded sponge path and from the random function `F`
+elsewhere. -/
 noncomputable def romWorld (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  Common.romRun2 (Common.advS2 Common.shakePadding Common.SState.zero (zkAdversary distinguisher))
+  Common.romRun2 (Common.advS2 Common.padding320 Common.KState320.zero (zkAdversary distinguisher))
 
 /-! ## The calls -/
 
@@ -157,7 +176,7 @@ noncomputable def romWorld (distinguisher : ZeroKnowledgeDistinguisher) : ProbCo
 SHAKE256-320 the blocks of its padded message, a call of `π` or `π⁻¹` one. -/
 def zCost : ZSpec.Domain → Nat
   | .inl _ => 0
-  | .inr (.inl data) => (Common.shakePadding.pad data).length
+  | .inr (.inl data) => (Common.padding320.pad (hKey data)).length
   | .inr (.inr _) => 1
 
 /-- **The honest prover's calls** in the layout (an interface for the count): `commit` on at most
@@ -302,20 +321,21 @@ theorem cost_simulateQ {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpe
 /-- A query of `ZSpec` read on bytes costs as much. -/
 theorem cost_toRSpec (t : ZSpec.Domain) :
     Common.QueryCostAtMost (toRSpec t)
-      (Common.queryCost (Dg := Common.SDigest) (St := Common.SState) Common.shakePadding)
+      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320) Common.padding320)
       (zCost t) := by
   rcases t with n | data | q
   · exact Common.isWeightBound_query (spec := RSpec) _ (.inl n)
   · exact Common.isWeightBound_map _
-      (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl data)))
+      (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (permQueryToS q))))
+      (spec := RSpec) _ (.inr (.inr (RpmVcv.mapQ state320Equiv q))))
 
 /-- A query of the adversary costs as much in the transfer game. -/
 theorem cost_advEmbed (t : RSpec.Domain) :
-    Common.QueryCostAtMost (Common.advEmbed (E := Common.SRest) (C := Common.KCap) t)
-      (Common.queryCost2 (Dg := Common.SDigest) Common.shakePadding)
-      (Common.queryCost (Dg := Common.SDigest) (St := Common.SState) Common.shakePadding t) := by
+    Common.QueryCostAtMost (Common.advEmbed (E := Common.KRest320) (C := Common.KCap) t)
+      (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320)
+      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320)
+        Common.padding320 t) := by
   rcases t with k | m | q
   · exact Common.isWeightBound_query (spec := D2Spec) _ (.inl k)
   · exact Common.isWeightBound_query (spec := D2Spec) _ (.inr (.inl m))
@@ -326,9 +346,9 @@ theorem cost_advEmbed (t : RSpec.Domain) :
 theorem zkTransferGame_cost (calls : HonestCalls) {distinguisher : ZeroKnowledgeDistinguisher}
     {Q : Nat} (hD : distinguisher.CallsAtMost Q) :
     Common.QueryCostAtMost (zkTransferGame distinguisher)
-      (Common.queryCost2 (Dg := Common.SDigest) Common.shakePadding) (Q + 2 ^ 82) := by
+      (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320) (Q + 2 ^ 82) := by
   have hA : Common.QueryCostAtMost (zkAdversary distinguisher)
-      (Common.queryCost (Dg := Common.SDigest) (St := Common.SState) Common.shakePadding)
+      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320) Common.padding320)
       (Q + 2 ^ 82) :=
     cost_simulateQ toRSpec zCost _ cost_toRSpec (zkGame_cost calls hD)
   have hE := cost_simulateQ Common.advEmbed _ _ cost_advEmbed hA
@@ -374,27 +394,30 @@ theorem toOracleComp_realWorld (distinguisher : ZeroKnowledgeDistinguisher) :
 /-- The real world of `common`'s two-oracle model: `H` the sponge over the lazily sampled
 permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
 noncomputable abbrev RR :
-    QueryImpl D2Spec (StateT (Common.PermutationEdges Common.SState) ProbComp) :=
-  Common.realImpl Common.shakePadding Common.SState.zero ∘ₛ Common.toOne
+    QueryImpl D2Spec (StateT (Common.PermutationEdges Common.KState320) ProbComp) :=
+  Common.realImpl Common.padding320 Common.KState320.zero ∘ₛ Common.toOne
 
 theorem realGame2_eq {δ : Type} (D : OracleComp D2Spec δ) :
-    Common.realGame2 Common.shakePadding Common.SState.zero D = (simulateQ RR D).run' [] := by
-  rw [Common.realGame2, Common.realGame, QueryImpl.simulateQ_compose]
+    Common.realGame2 Common.padding320 Common.KState320.zero D = (simulateQ RR D).run' [] :=
+  pcsKit.realGame2_eq D
 
 open LeanVM.RpmVcv in
 /-- **The game on bytes is the game on lanes**, in distribution, the permutation's edges read on
 lanes. -/
-theorem relabel {α : Type} (X : OracleComp ZSpec α) (s : Common.PermutationEdges Common.SState) :
-    Prod.map id shakeProjLog <$> (simulateQ (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) X).run s =ᵈ
-      (simulateQ (Common.lazyRandomPermutationOracles ∘ₛ toModel) X).run (shakeProjLog s) := by
-  refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True) shakeProjLog
-    (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
+theorem relabel {α : Type} (X : OracleComp ZSpec α)
+    (s : Common.PermutationEdges Common.KState320) :
+    Prod.map id (logMap state320Equiv.symm) <$>
+        (simulateQ (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) X).run s =ᵈ
+      (simulateQ (Common.lazyRandomPermutationOracles ∘ₛ toModel) X).run
+        (logMap state320Equiv.symm s) := by
+  refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True)
+    (logMap state320Equiv.symm) (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
   rcases t with n | data | q
   · simp [toRSpec, toModel, Common.advEmbed, Common.toOne, Common.realImpl,
       Common.lazyRandomPermutationOracles]
   · have hl : (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) (.inr (.inl data)) =
-        Digest320.ofRpm <$> Common.spongeWith Common.shakePadding Common.SState.zero
-          (fun x ↦ Common.lazyRandomPermutation (.forward x)) data := by
+        digest320Equiv.symm <$> Common.spongeWith Common.padding320 Common.KState320.zero
+          (fun x ↦ Common.lazyRandomPermutation (.forward x)) (hKey data) := by
       simp [toRSpec, Common.advEmbed, Common.toOne, Common.realImpl]
     have hP : (fun x ↦ simulateQ Common.lazyRandomPermutationOracles (Common.queryPermutation x)) =
         fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x) := by
@@ -406,30 +429,30 @@ theorem relabel {α : Type} (X : OracleComp ZSpec α) (s : Common.PermutationEdg
       rw [QueryImpl.apply_compose, toModel, ← hP]
       exact shake256_320With_natural (fun x ↦ simulateQ Common.lazyRandomPermutationOracles x)
         (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _) _ data
-    rw [hl, hr, perm_eq_shakeLanePerm, shake256_320With_rpm]
-    exact (StRel.map (absorbAll_rel_shake _ _ shake_fwd_rel _ _) _).map _ s'
+    rw [hl, hr, ← pcsHashWith_shake, pcsHashWith_eq_kit]
+    exact (StRel.map (StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv state320Equiv y) _ _)
+      _) _) s'
   · have hl : (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) (.inr (.inr q)) =
-        SState.ofRpm <$> Common.lazyRandomPermutation (permQueryToS q) := by
+        state320Equiv.symm <$> Common.lazyRandomPermutation (mapQ state320Equiv q) := by
       simp [toRSpec, Common.advEmbed, Common.toOne, Common.realImpl]
     have hr : (Common.lazyRandomPermutationOracles ∘ₛ toModel) (.inr (.inr q)) =
         Common.lazyRandomPermutation q := by
       simp [toModel, Common.lazyRandomPermutationOracles]
-    have h := lazyPerm_relabel shakeStateEquiv q s'
-    rw [show mapQ shakeStateEquiv q = permQueryToS q by cases q <;> rfl] at h
     rw [hl, hr, StateT.run_map, Functor.map_map]
-    exact h
+    exact lazyPerm_relabel state320Equiv q s'
 
 /-- **The real world is the transfer game's real world**, in distribution. -/
 theorem realWorld_evalDistEq (distinguisher : ZeroKnowledgeDistinguisher) :
     Common.runWithRandomPermutation (Rpm.toOracleComp (realWorld distinguisher)) =ᵈ
-      Common.realGame2 Common.shakePadding Common.SState.zero (zkTransferGame distinguisher) := by
+      Common.realGame2 Common.padding320 Common.KState320.zero
+        (zkTransferGame distinguisher) := by
   have h1 : Rpm.toOracleComp (realWorld distinguisher) = simulateQ toModel (zkGame distinguisher) :=
     toOracleComp_realWorld distinguisher
   rw [h1, Common.runWithRandomPermutation, realGame2_eq, zkTransferGame, Common.rpmGame2,
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, zkAdversary, ← QueryImpl.simulateQ_compose]
   have h := (relabel (zkGame distinguisher) []).map Prod.fst
-  rw [show LeanVM.RpmVcv.shakeProjLog [] = [] from rfl] at h
+  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h.symm
 
@@ -448,15 +471,15 @@ def RealCloseRom : Prop :=
 `RealCloseRom`. -/
 theorem real_close_rom_of_calls (calls : HonestCalls) : RealCloseRom := by
   intro distinguisher Q hD
-  obtain ⟨h1, h2⟩ := Common.shake_transfer2 (pure ()) (fun _ ↦ zkAdversary distinguisher)
+  obtain ⟨h1, h2⟩ := Common.transfer2_320 (pure ()) (fun _ ↦ zkAdversary distinguisher)
     (fun _ a ↦ pure a) (fun _ _ ↦ trivial) (Q + 2 ^ 82) (zkTransferGame_cost calls hD) (· = true)
   have hr : ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) =
-      Pr{let b ← (Common.realGame2 Common.shakePadding Common.SState.zero
+      Pr{let b ← (Common.realGame2 Common.padding320 Common.KState320.zero
         (zkTransferGame distinguisher))}[b = true] := by
     rw [Rpm.Pr_run]
     exact (realWorld_evalDistEq distinguisher).prEvent_eq _
   have hi : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
-      Common.advS2 Common.shakePadding Common.SState.zero
+      Common.advS2 Common.padding320 Common.KState320.zero
         ((fun _ ↦ zkAdversary distinguisher) x) >>= fun a ↦
           (fun _ a ↦ (pure a : OracleComp HFSpec Bool)) x a) =
       romWorld distinguisher := by
