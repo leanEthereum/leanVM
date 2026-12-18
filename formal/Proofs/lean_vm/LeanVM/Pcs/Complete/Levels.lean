@@ -231,14 +231,15 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
 /-! ## The ladder of a valid shape -/
 
 /-- What the proofs read of the ladder of a shape: it starts with the lane fold at the shape's
-rate, the honest levels' arithmetic holds, and no fold grind asks for more than
-`Whir.queryGrindingBits` bits. -/
+rate, the honest levels' arithmetic holds, every level queries, and no fold grind asks for more
+than `Whir.queryGrindingBits` bits. -/
 def ladderCheck (n logInvRate : ℕ) : Bool :=
   match ladder n logInvRate with
   | some (first :: rest) =>
     decide (first.whir.fold = laneBits) && decide (first.whir.logInvRate = logInvRate) &&
       ladderOK n (first :: rest) &&
-      (first :: rest).all fun level ↦ decide (level.foldGrindingBits ≤ Whir.queryGrindingBits)
+      (first :: rest).all fun level ↦ decide (level.whir.queries ≠ 0) &&
+        decide (level.foldGrindingBits ≤ Whir.queryGrindingBits)
   | _ => false
 
 /-- **The ladder of every valid shape passes `ladderCheck`.** -/
@@ -253,7 +254,8 @@ theorem exists_ladder {shape : Shape} (h : shape.Valid) :
     ∃ first rest, ladder shape.n shape.logInvRate = some (first :: rest) ∧
       first.whir.fold = laneBits ∧ first.whir.logInvRate = shape.logInvRate ∧
       ladderOK shape.n (first :: rest) = true ∧
-      ∀ level ∈ first :: rest, level.foldGrindingBits ≤ Whir.queryGrindingBits := by
+      ∀ level ∈ first :: rest,
+        level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Whir.queryGrindingBits := by
   have hc := ladderCheck_of_valid h
   unfold ladderCheck at hc
   split at hc
