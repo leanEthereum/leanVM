@@ -8,7 +8,7 @@
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
-use ::field::K as FieldK;
+use ::field::K;
 
 #[cfg(feature = "test-util")]
 use rand::{
@@ -63,7 +63,7 @@ impl F64 {
     /// `self * self`.
     #[inline]
     pub fn square(self) -> Self {
-        Self(FieldK(self.0).square().0)
+        Self(K(self.0).square().0)
     }
 
     /// `self^e` by square-and-multiply, low bit first: `O(log e)` products.
@@ -85,7 +85,7 @@ impl F64 {
 
     /// Multiplicative inverse `x^(2^64 - 2)`, mapping zero to zero: crate `field`'s.
     pub fn inv(self) -> Self {
-        Self(FieldK(self.0).inv().0)
+        Self(K(self.0).inv().0)
     }
 }
 
@@ -110,7 +110,7 @@ impl Mul for F64 {
     type Output = Self;
     #[inline]
     fn mul(self, rhs: Self) -> Self {
-        Self((FieldK(self.0) * FieldK(rhs.0)).0)
+        Self((K(self.0) * K(rhs.0)).0)
     }
 }
 

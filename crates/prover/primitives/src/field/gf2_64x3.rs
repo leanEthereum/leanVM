@@ -24,7 +24,7 @@ use rand::{
 };
 
 use super::gf2_64::F64;
-use ::field::{E as FieldE, K as FieldK};
+use ::field::{E, K};
 
 /// An element `c0 + c1*y + c2*y^2`; bit `i` of each coefficient is its coefficient of `x^i`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -91,14 +91,14 @@ impl F192 {
     /// The scalar has no `y` component, so the three coefficients multiply independently in `K`.
     #[inline]
     pub fn mul_base(self, k: F64) -> Self {
-        Self::from_e(self.to_e() * FieldK(k.0))
+        Self::from_e(self.to_e() * K(k.0))
     }
 
     /// Mixed product by a base-field scalar without the reduction, for XOR accumulation.
     #[inline]
     pub fn mul_base_unreduced(self, k: F64) -> F192Unreduced {
         F192Unreduced {
-            coeffs: self.to_e().mul_k_unreduced(FieldK(k.0)),
+            coeffs: self.to_e().mul_k_unreduced(K(k.0)),
         }
     }
 
@@ -110,13 +110,13 @@ impl F192 {
 
     /// As crate `field`'s element, whose products these route to.
     #[inline(always)]
-    const fn to_e(self) -> FieldE {
-        FieldE::new(self.c0, self.c1, self.c2)
+    const fn to_e(self) -> E {
+        E::new(self.c0, self.c1, self.c2)
     }
 
     /// From crate `field`'s element.
     #[inline(always)]
-    const fn from_e(e: FieldE) -> Self {
+    const fn from_e(e: E) -> Self {
         Self::new(e.c0, e.c1, e.c2)
     }
 
@@ -362,7 +362,7 @@ impl F192Unreduced {
     /// Reduce each coefficient modulo the base polynomial.
     #[inline]
     pub fn reduce(self) -> F192 {
-        F192::from_e(FieldE::reduce(self.coeffs))
+        F192::from_e(E::reduce(self.coeffs))
     }
 }
 
