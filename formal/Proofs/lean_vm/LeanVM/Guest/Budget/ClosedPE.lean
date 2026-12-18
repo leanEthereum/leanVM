@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Main.VsDeployedE
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Budget.ClosedDefs
+public import LeanVM.Guest.B1.VerifySub.DeployedRuns
 public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 import LeanVM.Guest.B1.Main.MainGoalsClR
 import LeanVM.Guest.Count.Instances

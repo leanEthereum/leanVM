@@ -17,7 +17,7 @@ back end's pipeline `compileTraced` runs past `lowerProgram` (`Guest/Compiled/Cp
   `(List.range' a (b - a)).all hoistOkAt = true` (each entry placed, hoisted by `hoistFnK`, its
   streams' names and its hints against the statement's advice), each run of at most `maxDecl`
   instructions in one declaration;
-* `TB{j}.lean`: every other entry (and the four the pieces place in parts) on what `H{j}` writes
+* `TB{j}.lean`: every other entry (and the two the pieces place in parts) on what `H{j}` writes
   out of its hoisted code (`hhK{j}`, the `M*` checks' too): `entryOkS` on its hints by position
   (`entryOk_of_sparse`);
 * `TOff{k}.lean`: the frame offsets of the statement's functions (`offsetsIn`), runs of at most

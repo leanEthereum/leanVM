@@ -4,8 +4,9 @@
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
-#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt cert bridge core-mode memory res whir
-#                                          # count tables decoder backend traced pieces cpleval kernel
+#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core deployed changes vt cert bridge
+#                                          # core-mode memory res whir count tables decoder backend traced pieces
+#                                          # cpleval kernel
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
@@ -28,10 +29,13 @@
 # `guests/lean_ethereum.compiled` and its committed core digest `guests/lean_ethereum.digest`), which guest-export then
 # exports as the statement's program. The `programs` step writes the Lean back end's compilation of the test programs
 # (`tests/LeanVMTests/Programs/`) and the aggregation tests' snippets, which the Rust tests, the benchmark and the
-# fixtures load. The `backend` step writes the Lean back end's guest data: the soundness obligations' tables and
-# evaluation modules (`guest-oblgen`); the `traced`, `pieces`, `cpleval` and `kernel` steps its kernel-checked
-# compilation of the guest (`guest-traced`, `guest-pieces`, `guest-pieces test`), the completeness checks' evaluation
-# modules (`guest-cpleval`) and the checked back end's checks (`guest-kernel`).
+# fixtures load. The `deployed` step writes the Lean back end's tables of the guest, which the counts read
+# (`guest-tables`: `Guest/Deployed/Data.lean`), and the decoder's places of its values (`guest-tables --decoder-inputs`,
+# then `scripts/decoder-places`: `Guest/DecoderTables/GuestPlaces*`). The `backend` step writes the Lean back end's
+# guest data: the soundness obligations' tables and evaluation modules (`guest-oblgen`); the `traced`, `pieces`,
+# `cpleval` and `kernel` steps its kernel-checked compilation of the guest (`guest-traced`, `guest-pieces`,
+# `guest-pieces test`), the completeness checks' evaluation modules (`guest-cpleval`) and the checked back end's checks
+# (`guest-kernel`).
 #
 # MAIN'S ROUTE (the Python guest's, which the Lean back end replaces; deleted with it): the steps `cert`, `bridge` and
 # `res`, the parts `emit_k`, `core_mode_glue`, `core_mode_callc`, `core_mode_loopcc`, `core_mode_heap`,
@@ -56,8 +60,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 # MAIN'S ROUTE: cert, bridge, res.
-steps=(export programs core changes vt cert bridge core-mode memory res whir count tables decoder backend traced pieces
-  cpleval kernel)
+steps=(export programs core deployed changes vt cert bridge core-mode memory res whir count tables decoder backend
+  traced pieces cpleval kernel)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 # `ended PART RC START`: the line that ends a part's output, when it ended and how long it took.
@@ -108,6 +112,7 @@ in_place() {
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
 parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
+parts_deployed=(deployed) targets_deployed=(guest-tables)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 # MAIN'S ROUTE: the steps `cert` and `bridge`; core-mode's parts from `core_mode_glue` on.
@@ -174,6 +179,13 @@ part_core_valnames() {
 part_core_vsat() {
   step "core: where verify_sub's obligations sit (VsAt)"
   python3 -I scripts/vs-at ${check[@]+"${check[@]}"}
+}
+
+part_deployed() {
+  step "deployed: the back end's tables (guest-tables), the decoder's places (--decoder-inputs, decoder-places)"
+  gen guest-tables
+  capped .lake/build/bin/guest-tables --decoder-inputs "$tmp/decoder-inputs.txt"
+  python3 -I scripts/decoder-places --backend "$tmp/decoder-inputs.txt" ${check[@]+"${check[@]}"}
 }
 
 part_changes() {
@@ -473,6 +485,7 @@ after_programs=(export)
 # core_mode_loopcc, core_mode_heap, core_mode_heaploc, core_mode and res; the `cert` in the others' (their inputs are
 # then the core IR's parts).
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
+after_deployed=(core_ir)
 after_changes=(core_ir)
 after_vt=(core_ir core_valnames) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
@@ -488,7 +501,8 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data exes)
-after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known)
+after_count_gen=(whir_queries memory cert deployed)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(cert tables)
@@ -555,8 +569,8 @@ if [ ${#check[@]} -eq 0 ]; then
   watcher=
   if [ -n "$lean_done" ]; then
     (
-      for p in export pre exes exes2 pre2 programs core_ir cert_run memory tables decoder backend_obl traced pieces \
-        pieces_test cpleval kernel; do
+      for p in export pre exes exes2 pre2 programs core_ir deployed cert_run memory tables decoder backend_obl traced \
+        pieces pieces_test cpleval kernel; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
         until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
       done

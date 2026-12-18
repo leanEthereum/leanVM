@@ -13,6 +13,7 @@ public import LeanVM.Guest.Memory.GuestWords.All
 public import LeanVM.Guest.Memory.FamilySound
 public import LeanVM.Core.Memory.StaticWords
 public import LeanVM.Guest.Deployed
+public import LeanVM.Guest.CoreIds
 
 namespace LeanVM.Guest
 

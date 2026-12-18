@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.VerifySub.C.Own
 public import LeanVM.Guest.B1.VerifySub.C.Hon
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Common.RunsInj
 import LeanVM.Guest.B1.VerifySub.Body
 
 /-!
@@ -59,13 +60,18 @@ def VsRunsApart (cert : FnId → V → ℕ) : Prop :=
     (cert fn_idx% «verify_sub» (.n 639) + 13 ≤ cert fn_idx% «verify_sub» (.n 1496) ∨
       cert fn_idx% «verify_sub» (.n 1496) + 13 ≤ cert fn_idx% «verify_sub» (.n 639))
 
+/-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body is an atom of its body. -/
+private theorem vs_runAtom {p r : V} {rs : List V} {n : ℕ}
+    (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vsCPre.drop n).take 1) = true) :
+    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms (fn% «verify_sub»).body := by
+  rw [vs_body, vsT_splitPre]
+  exact Lift.mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self))
+
 /-- The run `frameAddr p (r :: rs)` at position `n` of `verify_sub`'s body fits its frame. -/
 private theorem vs_runFit (hfit : Lift.RunsFit fs cert) {p r : V} {rs : List V} {n : ℕ}
     (h : stmtsEqb [.atom (.frameAddr p (r :: rs))] ((vsCPre.drop n).take 1) = true) :
     cert fn_idx% «verify_sub» r + (rs.length + 1) ≤ fs fn_idx% «verify_sub» :=
-  hfit _ _ find_vs p r rs (by
-    rw [vs_body, vsT_splitPre]
-    exact Lift.mem_blockAtoms (List.mem_append_left _ (vs_mem_slice h List.mem_cons_self)))
+  hfit _ _ find_vs p r rs (vs_runAtom h)
 
 /-- The three runs, by their positions in the body. -/
 private theorem vs_run343 : stmtsEqb [.atom (.frameAddr (.n 360) (.n 343 :: (List.range 12).map fun i ↦ .n (344 + i)))]
@@ -77,6 +83,16 @@ private theorem vs_run639 : stmtsEqb [.atom (.frameAddr (.n 655) (.n 639 :: (Lis
 private theorem vs_run1496 :
     stmtsEqb [.atom (.frameAddr (.n 2110) (.n 1496 :: (List.range 12).map fun i ↦ .n (1497 + i)))]
       ((vsCPre.drop 1795).take 1) = true := by decide +kernel
+
+/-- **Cells holding one value each place `verify_sub`'s three runs apart**: their values are disjoint. -/
+theorem vsRunsApart_of_inj (h : RunsInj cert) : VsRunsApart cert := by
+  have a1 := vs_runAtom vs_run343
+  have a2 := vs_runAtom vs_run639
+  have a3 := vs_runAtom vs_run1496
+  have hl : ∀ k k', (V.n k :: (List.range 12).map fun i ↦ V.n (k' + i)).length = 13 := by simp
+  exact ⟨h.apart find_vs a1 a2 (hl _ _) (hl _ _) (by decide) (by decide),
+    h.apart find_vs a1 a3 (hl _ _) (hl _ _) (by decide) (by decide),
+    h.apart find_vs a2 a3 (hl _ _) (hl _ _) (by decide) (by decide)⟩
 
 /-- A run of `verify_sub`'s body is a run of its path, on any valuation. -/
 private theorem vs_run_mem (σ : Val) {p r : V} {rs : List V} {n : ℕ}

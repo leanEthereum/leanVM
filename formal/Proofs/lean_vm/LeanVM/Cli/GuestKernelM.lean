@@ -15,7 +15,7 @@ collects them into `KEval.mOkAll : Cpl.MOkAll`:
 
 * `M{k}.lean`: runs of the entries of at most `bigMin` instructions, each run of at most `maxDecl`
   instructions in one declaration;
-* every other entry (and the four the pieces place in parts, `cutNames`) by parts
+* every other entry (and the two the pieces place in parts, `cutNames`) by parts
   (`Compiler/Kernel/Moded.lean`): `H{j}.lean` (its data in `HD{j}D{d}.lean`) the placed function,
   `guest-cpleval`'s written out (`CplEval.plc{j}`, `CplEval.place{j}`) or the cut walk's last
   state's (`CplEval.placedAt_cut`), and what the checks read of its hoisted code (`hhK{j}`: its size
