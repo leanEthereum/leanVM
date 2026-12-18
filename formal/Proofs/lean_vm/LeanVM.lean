@@ -77,7 +77,7 @@ info: 'LeanVM.corollaries_iff_vcv' depends on axioms: [propext, Classical.choice
 #print axioms LeanVM.corollaries_iff_vcv
 
 /-- **Every end theorem of leanPCS**, `Security/Theorems.lean`, at the commitment extractor
-`LeanPcs.pcsExtractor` (`Pcs/Sound/Extractor.lean`) and the simulator `LeanPcs.Zk.zkSimulator`
+`LeanPcs.pcsExtractor` (`Pcs/Sound/PcsExtractor.lean`) and the simulator `LeanPcs.Zk.zkSimulator`
 (`Pcs/Zk/Simulator.lean`), two Lean functions: extraction (`Pcs/Sound/Main.lean`), completeness
 (`Pcs/Complete/Theorem.lean`) and zero knowledge (`Pcs/Zk/Main.lean`). -/
 theorem LeanPcs.theorems_hold :

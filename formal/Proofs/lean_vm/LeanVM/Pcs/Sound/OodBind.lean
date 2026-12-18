@@ -14,18 +14,19 @@ opening phase and the verifier) from the log the commit phase left, against the 
 hash oracle and permutation over one ordered log (`Rom.loggedRO`); the outcome holds the two
 outputs, the length `k` of the log at the commitment and the final log.
 
-* `prEvent_ood_le`: **(iv) and (v), paid by the Keccak-256 queries alone.** A coordinate answer
+* `prEvent_ood_le`: **(iv) and (v), paid by the out-of-domain queries alone.** A coordinate answer
   is uniform in `E` (the last 24 bytes of the first 256 bits of a uniform answer,
   `card_coordinateOf_preimage_le`), and at most `C(L, 2)` of its values make two candidates agree
   that did not, at most `L` make a candidate fit that did not (`card_colliding_le`,
   `card_fitting_le`), `L` a bound on the candidates of a word (`listMax0`). So
   `Pr[OodColl ∨ NonConstFit] ≤ δ · E[K]`, with `δ = (C(L, 2) + L)/2^192` (`oodCost`) and `K` the
-  number of Keccak-256 entries of the final log (`keccakEntries`): no other query pays. It is
+  number of entries of the final log at hash inputs of 55 bytes, the length of the input of an
+  out-of-domain coordinate with its suffix byte (`oodEntries`): no other query pays. It is
   the potential bound paid by a cost (`Rom.lintegral_run_loggedRO_add_le_of_costStep`) on each
   phase, the second phase's bound the first's leaf condition.
 * `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
   cost of a query in the round-by-round analysis (`pcsEps`).
-* `lintegral_keccakEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
+* `lintegral_oodEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
   so the events have probability at most `2^-160` for each query.
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
   with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
@@ -61,19 +62,19 @@ noncomputable def commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ)
 
 /-! ## The counts of one fresh answer -/
 
-/-- **The Keccak-256 entries of a log**: its hash entries whose input ends with Keccak-256's
-suffix byte. -/
-def keccakEntries (ℓ : Rom.Log 5) : ℕ :=
-  Rom.countL (fun x : Bytes ↦ x.getLast? = some keccakTag) ℓ
+/-- **The out-of-domain entries of a log**: its hash entries at inputs of 55 bytes, the length of
+the input of an out-of-domain coordinate (`oodInput`) with its suffix byte. -/
+def oodEntries (ℓ : Rom.Log 5) : ℕ :=
+  Rom.countL (fun x : Bytes ↦ x.length = 55) ℓ
 
-/-- **The cost of a Keccak-256 query** for the out-of-domain events, at a bound `L` on the
+/-- **The cost of an out-of-domain query** for the out-of-domain events, at a bound `L` on the
 candidates of a word: `(C(L, 2) + L)/2^192`. -/
 noncomputable def oodCost (L : ℕ) : ℝ≥0∞ := ((L.choose 2 + L : ℕ) : ℝ≥0∞) / 2 ^ 192
 
 theorem oodCost_ne_top (L : ℕ) : oodCost L ≠ ⊤ :=
   ENNReal.div_ne_top (ENNReal.natCast_ne_top _) (by simp)
 
-/-- **At the deployed list bound, a Keccak-256 query costs at most `2^-160`.** -/
+/-- **At the deployed list bound, an out-of-domain query costs at most `2^-160`.** -/
 theorem oodCost_le : oodCost (2 ^ 11) ≤ 2⁻¹ ^ 160 := by
   rw [oodCost, ENNReal.div_le_iff (by simp) (by simp), ← ENNReal.inv_pow, ← ENNReal.div_eq_inv_mul,
     ENNReal.le_div_iff_mul_le (by simp) (by simp)]
@@ -193,17 +194,17 @@ theorem oodColl_of_badAt_oodStep {shape : Shape} {commitment : Commitment} {ℓ 
   · omega
 
 open Classical in
-/-- **The out-of-domain events are paid by the Keccak-256 entries**: the indicator that some entry
-of the log is an `OodStep` rises, at a fresh query, by at most `oodCost L` for a Keccak-256 query
-and not at all for another. -/
+/-- **The out-of-domain events are paid by the out-of-domain entries**: the indicator that some
+entry of the log is an `OodStep` rises, at a fresh query, by at most `oodCost L` for a hash query
+of 55 bytes and not at all for another. -/
 theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) {L : ℕ}
     (hL : ∀ n, Shape.Valid ⟨n, shape.logInvRate⟩ → listMax0 ⟨n, shape.logInvRate⟩ ≤ L) :
     Rom.LogCostStep
       (fun ℓ : Rom.Log 5 ↦ if Rom.BadAt (OodStep rd shape commitment k) ℓ then 1 else 0)
-      (fun ℓ ↦ oodCost L * keccakEntries ℓ) := by
+      (fun ℓ ↦ oodCost L * oodEntries ℓ) := by
   refine Rom.logCostStep_badAt _ _ _ (fun ℓ e h ↦ ?_) (fun ℓ x u h ↦ ?_) fun ℓ x hx _ ↦ ?_
   · rcases h with h | ⟨-, -, h⟩ <;> exact h
-  · rcases h with ⟨n, root, b, -, -, rfl, -⟩ | ⟨-, -, b, -, rfl, -⟩ <;> simp
+  · rcases h with ⟨n, root, b, -, -, rfl, -⟩ | ⟨-, -, b, -, rfl, -⟩ <;> simp [length_oodInput]
   · refine (div_card_le (M := L.choose 2 + L) ?_).trans (le_of_eq rfl)
     refine (Finset.card_le_card (t := (Finset.univ.filter fun u : Digest320 ↦
         CollStep rd shape.logInvRate ℓ (.inl (x, u))) ∪ Finset.univ.filter fun u : Digest320 ↦
@@ -226,9 +227,9 @@ theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) 
 
 /-! ## The bounds -/
 
-/-- **(iv) and (v), paid by the Keccak-256 queries.** In the experiment split at the commitment,
+/-- **(iv) and (v), paid by the out-of-domain queries.** In the experiment split at the commitment,
 an out-of-domain collision or a non-constant fit after the commitment has probability at most
-`oodCost L` times the expected number of Keccak-256 entries of the final log, `L` a bound on the
+`oodCost L` times the expected number of out-of-domain entries of the final log, `L` a bound on the
 candidates of a word at the rate. -/
 theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
     [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
@@ -236,11 +237,11 @@ theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom
     {L : ℕ} (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) :
     Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
       NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
-      oodCost L * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] := by
+      oodCost L * ∫⁻ z, (oodEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] := by
   classical
   let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
   let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
-  let c : Rom.Log 5 → ℝ≥0∞ := fun ℓ ↦ oodCost L * keccakEntries ℓ
+  let c : Rom.Log 5 → ℝ≥0∞ := fun ℓ ↦ oodCost L * oodEntries ℓ
   have hc : ∀ ℓ, c ℓ ≠ ⊤ := fun ℓ ↦
     ENNReal.mul_ne_top (oodCost_ne_top L) (ENNReal.natCast_ne_top _)
   let Φ : γ → ℕ → Rom.Log 5 → ℝ≥0∞ := fun a k ℓ ↦
@@ -268,7 +269,7 @@ theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom
   -- the commit phase, from the empty log
   have hfirst := Rom.lintegral_run_loggedRO_add_le_of_costStep hc
     (Rom.logCostStep_badAt (CollStep rd logInvRate) _ (oodCost L) (fun _ _ h ↦ h)
-      (fun ℓ x u h ↦ by obtain ⟨_, _, _, -, -, rfl, -⟩ := h; simp)
+      (fun ℓ x u h ↦ by obtain ⟨_, _, _, -, -, rfl, -⟩ := h; simp [length_oodInput])
       fun ℓ x hx _ ↦ (div_card_le (card_collStep_le rd hL hx)).trans
         (ENNReal.div_le_div_right (by exact_mod_cast Nat.le_add_right _ _) _))
     A₁ []
@@ -276,7 +277,7 @@ theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom
     (fun p ↦ ∫⁻ r, c r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
     fun p _ ↦ hsecond p
   rw [ite_eq_right Rom.not_badAt_nil, zero_add] at hfirst
-  have hzero : c [] = 0 := by simp [c, keccakEntries]
+  have hzero : c [] = 0 := by simp [c, oodEntries]
   rw [hzero, add_zero] at hfirst
   -- the two sides, phase by phase
   rw [prEvent_eq_evalDist_of_discrete _ ev, ← lintegral_indicator_one MeasurableSet.of_discrete,
@@ -293,51 +294,51 @@ theorem listMax0_le {shape : Shape} (hv : shape.Valid) : listMax0 shape ≤ 2 ^ 
   exact F.hL11
 
 /-- **(iv) and (v), at the deployed list bound**: an out-of-domain collision or a non-constant fit
-after the commitment has probability at most `2^-160` times the expected number of Keccak-256
+after the commitment has probability at most `2^-160` times the expected number of out-of-domain
 entries of the final log. -/
 theorem prEvent_ood_pcsEps_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
     [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
     (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment) :
     Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
       NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
-      pcsEps * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] :=
+      pcsEps * ∫⁻ z, (oodEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] :=
   (prEvent_ood_le rd A₁ B logInvRate n commitment fun _ hv ↦ listMax0_le hv).trans
     (mul_le_mul_left (oodCost_le.trans_eq (by rw [pcsEps, securityBits])) _)
 
-/-- **The Keccak-256 entries are at most the queries**: the expected number of Keccak-256 entries
+/-- **The out-of-domain entries are at most the queries**: the expected number of such entries
 of the final log is at most the number of queries of the two phases. -/
-theorem lintegral_keccakEntries_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+theorem lintegral_oodEntries_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
     [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
     (B : γ → OracleComp PcsCalls β) (Q₁ Q : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁)
     (hB : ∀ a, IsTotalQueryBound (B a) Q) :
-    ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] ≤ ((Q₁ + Q : ℕ) : ℝ≥0∞) := by
+    ∫⁻ z, (oodEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] ≤ ((Q₁ + Q : ℕ) : ℝ≥0∞) := by
   let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
   let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
   have hstep : ∀ c : ℝ≥0∞,
-      Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ (keccakEntries ℓ : ℝ≥0∞) + c) 1 := by
+      Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ (oodEntries ℓ : ℝ≥0∞) + c) 1 := by
     intro c
     rw [Rom.logFreshStepBound_iff]
     refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s _ ↦ ?_⟩
-    · simp only [keccakEntries, Rom.countL_append_inl, Rom.sum_const_div_card]
+    · simp only [oodEntries, Rom.countL_append_inl, Rom.sum_const_div_card]
       rw [add_right_comm]
       gcongr ?_ + _
       split <;> simp
-    · simp only [keccakEntries, Rom.countL_append_inr, Rom.sum_const_div_card]
+    · simp only [oodEntries, Rom.countL_append_inr, Rom.sum_const_div_card]
       exact le_self_add
   have hsecond : ∀ p : γ × Rom.Log 5,
-      ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] ≤
-        (keccakEntries p.2 : ℝ≥0∞) + Q := fun p ↦ by
+      ∫⁻ r, (oodEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] ≤
+        (oodEntries p.2 : ℝ≥0∞) + Q := fun p ↦ by
     have h := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep 0) (B p.1)
-      Q (hB p.1) p.2 (fun r ↦ (keccakEntries r.2 : ℝ≥0∞)) fun _ _ ↦ le_self_add
+      Q (hB p.1) p.2 (fun r ↦ (oodEntries r.2 : ℝ≥0∞)) fun _ _ ↦ le_self_add
     rwa [add_zero, mul_one] at h
   have hfirst := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep Q) A₁ Q₁
-    hA₁ [] (fun p ↦ ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
+    hA₁ [] (fun p ↦ ∫⁻ r, (oodEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
     fun p _ ↦ hsecond p
   unfold commitRun
   rw [lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete]
   simp only [lintegral_evalDist_map_of_discrete]
   refine hfirst.trans (le_of_eq ?_)
-  simp [keccakEntries, add_comm]
+  simp [oodEntries, add_comm]
 
 /-- **(iv) and (v), paid by every query**: an out-of-domain collision or a non-constant fit after
 the commitment has probability at most `2^-160` for each query of the two phases. -/
@@ -350,7 +351,7 @@ theorem prEvent_ood_queries_le {γ β : Type} (A₁ : OracleComp PcsCalls γ)
   let _ : MeasurableSpace ((γ × β) × ℕ × Rom.Log 5) := ⊤
   rw [mul_comm]
   exact (prEvent_ood_pcsEps_le rd A₁ B logInvRate n commitment).trans
-    (mul_le_mul_right (lintegral_keccakEntries_le A₁ B Q₁ Q hA₁ hB) _)
+    (mul_le_mul_right (lintegral_oodEntries_le A₁ B Q₁ Q hA₁ hB) _)
 
 /-- **(iii) The root is hit after the commitment** with probability at most `Q/2^320`, `Q` the
 queries of the second phase. -/

@@ -1,121 +1,98 @@
 module
 
-public import LeanVM.Pcs.Sound.AnyShape
-public import LeanVM.Protocol.Compile.Rom.Eager
-import VCVio.EvalDist.Monad.Basic
+public import LeanVM.Pcs.Sound.Engine
+public import LeanVM.Pcs.Sound.OodBind
+public import LeanVM.Protocol.Compile.Rom.EagerIntegral
 
 /-!
 # The random-oracle engine's bound for leanPCS
 
-`prEvent_engine_le`: at a rate exponent, for an adversary of at most `QA` queries to the two
-random oracles that outputs an opening, the verifier accepts while the final log fails
-(`Fail pcsRefs`) or is not good for the opening (`GoodLog`) with probability at most
-`(QA + 2^14) · pcsTau + N (N + 1) / 2^255`, `N = QA + 2^14`.
+`lintegral_engine_le`: at a rate exponent, for an adversary of at most `QA` queries to the two
+random oracles that outputs an opening, the probability that the verifier accepts while the final
+log fails (`Fail pcsRefs`) or is not good for the opening (`GoodLog`), plus `pcsEps = 2^-160` times
+the expected number of entries of the final log at hash inputs of 55 bytes (`oodEntries`), is at
+most `N · pcsEps + N (N + 1) / 2^319`, `N = QA + verifierCallBound`. The engine draws no answer at
+an input of 55 bytes, so the share `pcsEps` of such a query is left to the out-of-domain events
+(`prEvent_ood_pcsEps_le`), which only those queries pay.
 
-It follows from the same bound with Keccak-256 programmed on the 47-byte inputs, the
-out-of-domain inputs, by any table `O` (`prEvent_engineProg_le`), for an adversary that outputs a
-statement and a proof (`PcsStatement`): the event does not read `O`, so the bound at every `O` is
-the bound in the lazy experiment (`prEvent_logExperiment_le_of_forall_ofLength`).
+It follows from the same bound with the hash programmed on the inputs of 55 bytes by any table
+`O` (`lintegral_engineProg_le`), for an adversary that outputs a statement and a proof: the payoff
+does not read `O`, so the bound at every `O` is the bound in the lazy experiment
+(`Rom.lintegral_logExperiment_le_of_forall`).
 
-`prEvent_engineProg_le` is the random-oracle engine's theorem (`romSound_logGen`,
-`LeanVM.Protocol.Compile.Rom.SoundG`) at the seedings `pcsSeeds` (`Pcs/Sound/Seedings.lean`), whose
-failure term is `failBound_pcsRefs`, the ghost program of every shape with its certificate, root
-histories and completion (`Pcs/Sound/AnyShape.lean`, glued from `pcsCert`, `Pcs/Sound/Cert.lean`)
-and the event `Fail pcsRefs ℓ ∨ ¬ GoodLog z ℓ`.
+`lintegral_engineProg_le` is the random-oracle engine's theorem with the programmed entries counted
+(`romSound_logGen_lintegral`, `LeanVM.Protocol.Compile.Rom.SoundG`) at the seedings `pcsSeeds`,
+the program of every shape with its certificate (`pcsAnyProgram`, `pcsAnyCert`), the stock
+completion and the event `Fail pcsRefs ℓ ∨ ¬ GoodLog R x ℓ`.
 -/
 
 @[expose] public section
 
-open OracleComp OracleSpec
+open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 namespace LeanPcs
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanVM.Protocol.Verifier LeanVM.RpmVcv LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
 
-/-- **The opening a statement and a proof make** at a rate exponent, with no commit transcript:
-what the verifier and `GoodLog` read of an `ExtractionInput`. -/
-def PcsStatement.input (logInvRate : ℕ) (z : PcsStatement × Proof) : ExtractionInput :=
-  ⟨⟨z.1.n, logInvRate⟩, z.1.commitment, [], z.1.claim, z.2⟩
+/-- The cost of a query in the round-by-round analysis is below one. -/
+theorem pcsEps_lt_one : pcsEps < 1 :=
+  pow_lt_one' (ENNReal.inv_lt_one.mpr ENNReal.one_lt_two) (by decide)
 
-/-- The statement and the proof of an opening. -/
-def ExtractionInput.statement (a : ExtractionInput) : PcsStatement × Proof :=
-  (⟨a.shape.n, a.commitment, a.claim⟩, a.proof)
+/-- The programmed entries of a log, for leanPCS's seedings, are its out-of-domain entries. -/
+theorem progCount_pcsSeeds (R : ℕ) (O : Bytes → Digest320) (ℓ : Rom.Log 5) :
+    progCount (pcsSeeds R O).prog ℓ = oodEntries ℓ :=
+  progCount_eq_countL _ ℓ
 
-/-- A computation of cost at most `Q`, each query costing at least one, makes at most `Q`
-queries. -/
-theorem isTotalQueryBound_of_cost {ι α : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
-    (hw : ∀ t, 1 ≤ w t) {oa : OracleComp spec α} {Q : ℕ} (h : Common.QueryCostAtMost oa w Q) :
-    IsTotalQueryBound oa Q := by
-  induction oa using OracleComp.inductionOn generalizing Q with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at h
-    have := hw t
-    exact isTotalQueryBound_query_bind_iff.mpr
-      ⟨by omega, fun u ↦ (ih u (h.2 u)).mono (by omega)⟩
-
-/-- The verifier makes at most `2^14` queries to the two random oracles. -/
-theorem pcsV_queries (a : ExtractionInput) : IsTotalQueryBound (pcsV a) verifierCallBound :=
-  isTotalQueryBound_of_cost (fun t ↦ by
-    rcases t with x | s
-    · exact Nat.le_add_left 1 _
-    · exact le_rfl) (pcsV_calls a)
-
-/-- **The engine's bound for leanPCS, Keccak-256 programmed on the out-of-domain inputs.** At a
-rate exponent and for every table `O` of answers at the 47-byte inputs, an adversary of at most
-`QA` queries that outputs a statement and a proof makes the verifier accept while the final log
-fails or is not good for the opening with probability at most
-`(QA + 2^14) · pcsTau + N (N + 1) / 2^255`, `N = QA + 2^14`. -/
-theorem prEvent_engineProg_le (logInvRate : ℕ) (O : Bytes → Digest256)
-    (A : OracleComp KeccakCalls (PcsStatement × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA) :
-    Pr{let z ← logExperimentProg (ofLength 47) O A fun z ↦
-          pcsV (PcsStatement.input logInvRate z)}[
-        z.1.2 = true ∧
-          (Fail pcsRefs z.2 ∨ ¬ GoodLog (PcsStatement.input logInvRate z.1.1) z.2)] ≤
-      ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsTau +
-        (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  have h := romSound_logGen (pcsAnyProgram logInvRate) (pcsAnyCert logInvRate)
-    (pcsSeeds logInvRate (pcsAnyRoot logInvRate O)) (pcsAnyCmp logInvRate)
-    (pcsAnyCmp_fits logInvRate) (rootOkGen_pcs logInvRate O) (rowsFit_pcsAnyProgram logInvRate)
-    pcsTau (pcsAnyCert_bound logInvRate) O A QA hA
-    (fun z ↦ pcsV (PcsStatement.input logInvRate z)) verifierCallBound (fun z ↦ pcsV_queries _)
-    (fun z ℓ _ hp hv ↦ acceptsGen_pcs logInvRate O hp ((pcsV_look ℓ _).symm.trans hv))
-    (fun z ℓ ↦ Fail pcsRefs ℓ ∨ ¬ GoodLog (PcsStatement.input logInvRate z) ℓ)
-    (fun z ℓ hf hp hv hb ↦ doomedGen_pcs logInvRate O hp ((pcsV_look ℓ _).symm.trans hv)
-      (hb.resolve_left hf))
-  rwa [show failBound (pcsSeeds logInvRate (pcsAnyRoot logInvRate O)).toHashRefs _ =
-    failBound pcsRefs _ from rfl, failBound_pcsRefs] at h
-
-/-- The logged experiment of an adversary whose output is read through `f`. -/
-theorem logExperiment_map {α β : Type} (f : α → β) (A : OracleComp KeccakCalls α)
-    (V : β → OracleComp KeccakCalls Bool) :
-    logExperiment (f <$> A) V =
-      (fun z ↦ ((f z.1.1, z.1.2), z.2)) <$> logExperiment A fun a ↦ V (f a) := by
-  have e : (f <$> A >>= fun b ↦ (b, ·) <$> V b) =
-      (fun r : α × Bool ↦ (f r.1, r.2)) <$> (A >>= fun a ↦ (a, ·) <$> V (f a)) := by
-    simp only [bind_map_left, map_bind, Functor.map_map]
-  rw [logExperiment, e, simulateQ_map, StateT.run_map]
-  rfl
+/-- **The engine's bound for leanPCS, the hash programmed on the inputs of 55 bytes.** At a rate
+exponent and for every table `O` of answers at those inputs, for an adversary of at most `QA`
+queries whose output `f` reads as a statement and a proof: the probability that the verifier
+accepts while the final log fails or is not good for the opening, plus `pcsEps` times the expected
+number of out-of-domain entries of the final log, is at most `N · pcsEps + N (N + 1) / 2^319`,
+`N = QA + verifierCallBound`. -/
+theorem lintegral_engineProg_le (R : ℕ) (O : Bytes → Digest320) {α : Type}
+    (A : OracleComp PcsCalls α) (f : α → PcsStatement × Proof) (QA : ℕ)
+    (hA : IsTotalQueryBound A QA) [MeasurableSpace ((α × Bool) × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((α × Bool) × Rom.Log 5)] :
+    ∫⁻ z, (ind (z.1.2 = true ∧ (Fail pcsRefs z.2 ∨ ¬ GoodLog R (f z.1.1).1 z.2)) +
+          pcsEps * (oodEntries z.2 : ℝ≥0∞))
+        ∂𝒟[logExperimentProg (ofLength 55) O A fun a ↦ pcsV (PcsStatement.input R (f a))] ≤
+      ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsEps +
+        (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 := by
+  let _ : MeasurableSpace (((PcsStatement × Proof) × Bool) × Rom.Log 5) := ⊤
+  have h := romSound_logGen_lintegral (pcsAnyProgram R) (pcsAnyCert R) (pcsSeeds R O)
+    Completion.stock (Completion.fits_stock _) (rootOkGen_pcs R O) (rowsFit_pcsAnyProgram R)
+    pcsEps pcsEps_lt_one (pcsAnyCert_bound R) O (f <$> A) QA
+    ((isTotalQueryBound_map_iff _ _ _).mpr hA)
+    (fun z ↦ pcsV (PcsStatement.input R z)) verifierCallBound (fun z ↦ pcsV_queries _)
+    (fun z ℓ _ hp hv ↦ acceptsGen_pcs R O (x := z.1) (π := z.2) hp
+      ((pcsV_look ℓ _).symm.trans hv))
+    (fun z ℓ ↦ Fail pcsRefs ℓ ∨ ¬ GoodLog R z.1 ℓ)
+    (fun z ℓ hf hp hv hb ↦ doomedGen_pcs R O (x := z.1) (π := z.2) hp
+      ((pcsV_look ℓ _).symm.trans hv) (hb.resolve_left hf))
+  simp only [progCount_pcsSeeds] at h
+  rw [show failBound (pcsSeeds R O).toHashRefs _ = failBound pcsRefs _ from rfl,
+    failBound_pcsRefs, logExperimentProg_map, lintegral_evalDist_map_of_discrete] at h
+  exact h
 
 /-- **The engine's bound for leanPCS.** At a rate exponent, for an adversary of at most `QA`
-queries to the two random oracles that outputs an opening, the verifier accepts while the final
-log fails (`Fail pcsRefs`) or is not good for the opening (`GoodLog`) with probability at most
-`(QA + 2^14) · pcsTau + N (N + 1) / 2^255`, `N = QA + 2^14`. -/
-theorem prEvent_engine_le (logInvRate : ℕ) (A : OracleComp KeccakCalls ExtractionInput) (QA : ℕ)
-    (hA : IsTotalQueryBound A QA) :
-    Pr{let z ← logExperiment A fun a ↦ pcsV (a.atRate logInvRate)}[
-        z.1.2 = true ∧ (Fail pcsRefs z.2 ∨ ¬ GoodLog (z.1.1.atRate logInvRate) z.2)] ≤
-      ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsTau +
-        (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
-  have h := prEvent_logExperiment_le_of_forall_ofLength 47 (ExtractionInput.statement <$> A)
-    (fun z ↦ pcsV (PcsStatement.input logInvRate z))
-    (fun r ℓ ↦ r.2 = true ∧ (Fail pcsRefs ℓ ∨ ¬ GoodLog (PcsStatement.input logInvRate r.1) ℓ))
-    (fun O ↦ prEvent_engineProg_le logInvRate O _ QA ((isTotalQueryBound_map_iff _ _ _).mpr hA))
-  rw [logExperiment_map, prEvent_map] at h
-  exact h
+queries to the two random oracles whose output `f` reads as a statement and a proof: the
+probability that the verifier accepts while the final log fails (`Fail pcsRefs`) or is not good
+for the opening (`GoodLog`), plus `pcsEps` times the expected number of out-of-domain entries of
+the final log, is at most `N · pcsEps + N (N + 1) / 2^319`, `N = QA + verifierCallBound`. -/
+theorem lintegral_engine_le (R : ℕ) {α : Type} (A : OracleComp PcsCalls α)
+    (f : α → PcsStatement × Proof) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    [MeasurableSpace ((α × Bool) × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((α × Bool) × Rom.Log 5)] :
+    ∫⁻ z, (ind (z.1.2 = true ∧ (Fail pcsRefs z.2 ∨ ¬ GoodLog R (f z.1.1).1 z.2)) +
+          pcsEps * (oodEntries z.2 : ℝ≥0∞))
+        ∂𝒟[logExperiment A fun a ↦ pcsV (PcsStatement.input R (f a))] ≤
+      ((QA + verifierCallBound : ℕ) : ℝ≥0∞) * pcsEps +
+        (((QA + verifierCallBound) * (QA + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 :=
+  lintegral_logExperiment_le_of_forall (ofLength 55) A _ _
+    fun O ↦ lintegral_engineProg_le R O A f QA hA
 
 end LeanPcs
 

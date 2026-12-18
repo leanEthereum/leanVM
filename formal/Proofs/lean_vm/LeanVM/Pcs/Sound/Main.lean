@@ -5,6 +5,7 @@ public import LeanVM.Pcs.Sound.PcsExtractor
 public import LeanVM.Pcs.Sound.Rpm.Rom
 public import LeanVM.Pcs.Sound.Rpm.Experiment
 public import LeanVM.Pcs.Sound.Bound
+public import LeanVM.Pcs.Sound.Break
 import VCVio.EvalDist.Monad.Basic
 
 /-!
@@ -24,8 +25,6 @@ import VCVio.EvalDist.Monad.Basic
 -/
 
 @[expose] public section
-
-set_option warningAsError false -- TODO(A2): remove with the `sorry`
 
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -65,8 +64,8 @@ theorem prEvent_break_le (logInvRate : ℕ) {Q : ℕ} (A₁ : OracleComp PcsCall
         BreaksDet pcsTranscriptExtractor (z.1.2.1, z.1.2.2) ∧ CommitPrefix z.1.1 z.2.1 z.2.2] ≤
       ((Q + verifierCallBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 160 +
         (((Q + verifierCallBound) * (Q + verifierCallBound + 1) : ℕ) : ℝ≥0∞) / 2 ^ 319 +
-        ((Q + verifierCallBound : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
-  sorry -- TODO(A2)
+        ((Q + verifierCallBound : ℕ) : ℝ≥0∞) / 2 ^ 320 :=
+  prEvent_breaksDet_le logInvRate A₁ hA
 
 /-! ## Extraction -/
 
