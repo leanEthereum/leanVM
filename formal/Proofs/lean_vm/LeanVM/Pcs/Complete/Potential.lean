@@ -87,7 +87,7 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
 bits` bits finds no nonce below the fuel with every query answered from the log `ℓ`, the proof-of-work
 potential of `ℓ` is at least one. -/
 theorem one_le_powPot_of_findNonceM {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
-    (hbB : b ≤ bits) {ℓ : Log} {sp : Sponge} (hsp : ProverSp sp)
+    (hbB : b ≤ bits) {ℓ : Log 4} {sp : Sponge} (hsp : ProverSp sp)
     (hf : findNonceM (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
   have hall' := findNonceM_eq_some_none hf
   have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
@@ -150,7 +150,7 @@ theorem one_le_powPot_of_findNonceM {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64
 /-- **A false of the honest side costs a whole proof of work.** If, on a valid shape, with every
 query answered from the log `ℓ`, the honest side says false, the potential of `ℓ` is at least
 `1`. -/
-theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
+theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
     (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
     1 ≤ powPot Whir.queryGrindingBits proverFuel ℓ := by
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs
