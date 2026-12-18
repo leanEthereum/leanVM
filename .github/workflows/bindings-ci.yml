@@ -978,6 +978,7 @@ jobs:
           "$CHECKERS/check-linked-elf-xmss-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --scheme xmss --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}

@@ -17,8 +17,6 @@ open NativeRustcVm (Region WordAt)
 open NativeRustcVm.Transcript (TStateAt off off_zero tstateBytes inRange_off_self)
 open NativeRustcVm.Layout (Same)
 
-set_option maxRecDepth 1024
-
 public section
 
 private theorem keep_weights {d d' : DataMem} {p : BitVec 64} {c : KeccakClaimW}

@@ -5,8 +5,9 @@ module
 
 The sizes the end theorems of `leanvm_verify` name: the context's words, the working area's words
 (`native_vm::WORK_WORDS`), and the stack `leanvm_verify` and its callees use below the entry stack
-pointer on each architecture (the proved frame bound). The proofs tie each to its definition in
-the model or the proofs by `rfl` (`VmAsm.X64`).
+pointer on x86-64 (the proved frame bound). The AArch64 stack size is `stackSize` in
+`VmAsm.Statement.Arm`. The proofs tie each to its definition in the model or the proofs by `rfl`
+(`VmAsm.X64`).
 -/
 
 @[expose] public section

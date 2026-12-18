@@ -12,8 +12,6 @@ open NativeRustcVm.Transcript (off toNat_off tstateBytes)
 open NativeRustcVm.KeccakGkr (claimBytes weightsBytes weightsOff eqOff rowsOff rowsBytes scratchBytes outBytes)
 open LeanVM.Protocol.Verifier NativeVm.Model
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev trArea (m : MachineData) := (⟨reg m .rdi, tstateBytes⟩ : Region)

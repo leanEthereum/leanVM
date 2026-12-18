@@ -81,8 +81,6 @@ def plainOk (ds : List Directive) (T U : SState) (x : Exit) : Bool :=
 end
 
 set_option Elab.async false
-set_option maxRecDepth 8192
-set_option maxHeartbeats 3000000
 
 public theorem group0_ok : chainOk 0 0 b4Offset t4 group0 = true := by decide +kernel
 public theorem group1_ok : chainOk 1 0 b7Offset t7 group1 = true := by decide +kernel

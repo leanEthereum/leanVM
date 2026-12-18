@@ -12,7 +12,6 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir LeanVM.Parameters NativeRust
 open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.FinalLevel
 open NativeRustcVmX64.Whir (WhirStateAt.agree)
 
-set_option maxHeartbeats 1300000
 open NativeRustcVm (WordAt BufWordsAt EWsAt)
 
 @[expose] public section

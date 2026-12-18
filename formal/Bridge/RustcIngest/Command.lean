@@ -71,21 +71,21 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
 Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String)
-    (emptyAligns : Option String := none) (zeroAlignsFile : Option String := none) : CommandElabM Unit := do
+    (zeroAlignsFile : Option String := none) : CommandElabM Unit := do
   let zeroAligns ← match zeroAlignsFile with
     | some file => do
       let text ← IO.FS.readFile (← packageFile file)
       some <$> IO.ofExcept (parseZeroAligns text)
     | none => pure base.zeroAligns
   let arch := { base with ns, labels := labelsFor schemes, zeroAligns }
-  let assembly ← readAssembly (← packageFile asm) (← emptyAligns.mapM fun file => packageFile file)
+  let assembly ← IO.FS.readFile (← packageFile asm)
   let inputs := schemes.map fun scheme => (scheme, assembly)
   let names ← match names with
     | some file => readNames (← packageFile file)
     | none => pure {}
   let files ← filesForModule arch (← getEnv) names inputs path
   let some (_, source) := files.find? (fun file => file.1 == path)
-    | throwError "assembly no longer produces module {path}; run Proofs/lean_sig_asm/ingest/wrappers.sh"
+    | throwError "the assembly does not produce module {path}; run {wrappersScript schemes}"
   elaborateSource path source
 
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/

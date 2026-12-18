@@ -1,6 +1,7 @@
 module
 
 public import VmAsm.Witness.X64.Layout
+import VmAsm.X64
 import NativeRustcVm.WordView
 import SphincsAsm.Witness.Mem
 
@@ -9,6 +10,7 @@ import SphincsAsm.Witness.Mem
 
 One `Host` from the linked verifier layout places every function, and one entry state meets every
 premise of `VerifyCorrect` with the count and address checks enabled. This does not exhibit an accepting proof.
+`theorems_apply` applies the end theorems to this host and entry state.
 -/
 
 namespace VmAsm.Witness.X64
@@ -16,7 +18,7 @@ namespace VmAsm.Witness.X64
 open NativeRustc NativeRustcX64 NativeRustcX64.BinaryBridge
 open VmAsm.Statement VmAsm.Statement.X64 VmAsm.Statement.BinaryX64
 open NativeVm.Transcript (wd Fits Disj)
-open NativeRustcVm (wordView wordView_of_wordsAt toBitVec_wd length_wordBytes length_wordsBytes)
+open NativeRustcVm (wordView wordView_of_wordsAt toBitVec_wd length_wordsBytes)
 open LeanVM.Protocol.KeccakHash (wordBytes)
 open SphincsAsm.Witness (HoldsAt storeBytes holdsAt_storeBytes holdsAt_storeBytes_other)
 
@@ -92,7 +94,7 @@ private def caller : List Segment := [context, program, work]
 private def regions : List Segment := (got ++ tables) ++ (stack :: caller)
 
 private theorem span_stack : span stack = (stackStart, leanvmStackSizeX64 + retAddrSize) := by
-  simp [span, stack, retBytes, length_wordBytes]
+  simp [span, stack, retBytes, NativeRustcVm.length_wordBytes]
 
 private theorem span_got : got.map span = gotSymbols.map (fun l => (slot l, 8)) := by
   simp [got, span, slotBytes, Function.comp_def, Int.toBytes_length]
@@ -177,7 +179,7 @@ private theorem entry : NativeVm.Entry.EntryPre memory ctx areas [] words pub :=
   have hword : NativeRustcVm.WordAt memory (wd areas.work k).toBitVec 0 := by
     rw [toBitVec_wd]
     intro i hi
-    have hi' : i < 8 := by simpa only [length_wordBytes] using hi
+    have hi' : i < 8 := by simpa only [NativeRustcVm.length_wordBytes] using hi
     have hk' : k < workWords := hk
     change memory.get? (work.1 + BitVec.ofNat 64 (8 * k) + BitVec.ofNat 64 i) = _
     have hwlen : 8 * k + i < (List.replicate (8 * workWords) (0 : UInt8)).length := by
@@ -316,8 +318,24 @@ public theorem hypotheses_hold_together :
        decide,
     by unfold NativeVm.Entry.AreasOk; decide⟩
 
+/-- **The theorems of `VmAsm.X64.theorems_hold` apply on the witness.** Each field of the end
+statement is applied to the placement and the entry state of `hypotheses_hold_together`, so its
+hypothesis list is the one the theorems take, and each conclusion holds there. -/
+public theorem theorems_apply : True := by
+  obtain ⟨hP, bytes, bytecode, pub, a, s, r, ⟨h1, h2, h3, h4, h5, h6, h7⟩, -, -⟩ :=
+    hypotheses_hold_together
+  have t := VmAsm.X64.theorems_hold
+  have _ : Eventually (step1 Host.exe) _ _ :=
+    t.verifyCorrect hP bytes bytecode pub a s r h1 h2 h3 h4 h5 h6 h7
+  have ⟨_, _⟩ := t.verifyConfined hP bytes bytecode pub a s r h1 h2 h3 h4 h5 h6 h7
+  trivial
+
 end VmAsm.Witness.X64
 
 /-- info: 'VmAsm.Witness.X64.hypotheses_hold_together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms VmAsm.Witness.X64.hypotheses_hold_together
+
+/-- info: 'VmAsm.Witness.X64.theorems_apply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms VmAsm.Witness.X64.theorems_apply

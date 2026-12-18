@@ -16,8 +16,6 @@ open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes weightsBytes scratchB
 open NativeRustcVm.Transcript (off off_add TStateAt tstateBytes)
 open NativeRustcVm.Layout (Same)
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev FirstSpec [Host] := ∀ inst seg ow, Spec (Labels.label NativeRustcVmX64.Vm.FirstClaim.entryLabel)

@@ -13,9 +13,6 @@ open NativeRustcVm.Layout NativeRustcVmArm.Bus.Gkr
 
 public section
 
-set_option maxRecDepth 2000
-set_option maxHeartbeats 800000
-
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 theorem pull_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)

@@ -12,8 +12,6 @@ open NativeRustcVm.Transcript (off toNat_off)
 open NativeRustcVm.KeccakGkr (claimBytes weightsBytes scratchBytes wordEqOff)
 open NativeVm.Model LeanVM.Protocol.Verifier
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev scratchSlice (m : MachineData) (o n : Nat) : Region := ⟨off (keccakScratch m) o, n⟩

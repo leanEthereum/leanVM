@@ -150,16 +150,6 @@ theorem decodeX64_rejects_f6_slash1 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false := by
   decide +kernel
 
-example :
-    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x6A, 0x80]⟩ 0 0x1000 =
-      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-128)))), 2) := by
-  rfl
-
-example :
-    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x68, 0, 0, 0, 0x80]⟩ 0 0x1000 =
-      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-2147483648)))), 5) := by
-  rfl
-
 /-- The decoder's instruction and length for the bytes at `0x1000`. -/
 private def decodesTo (bs : List UInt8) (i : Instr) (n : Nat) : Bool :=
   match NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk bs.toArray) 0 0x1000 with
@@ -198,6 +188,13 @@ theorem decodeX64_cmp16 :
     decodesTo [0x66, 0x41, 0x83, 0xF9, 0x03] ⸨instr| cmpw $3, %r9w ⸩ 5 = true ∧
     decodesTo [0x66, 0x45, 0x39, 0x0A] ⸨instr| cmpw %r9w, (%r10) ⸩ 4 = true ∧
     decodesTo [0x66, 0x43, 0x3B, 0x2C, 0x63] ⸨instr| cmpw (%r11,%r12,2), %bp ⸩ 5 = true := by
+  decide +kernel
+
+/-- `push imm8` and `push imm32` decode, with their immediate sign-extended, to the instructions
+Kraken parses from their text. -/
+theorem decodeX64_push_imm :
+    decodesTo [0x6A, 0x80] ⸨instr| pushq $-128 ⸩ 2 = true ∧
+    decodesTo [0x68, 0, 0, 0, 0x80] ⸨instr| pushq $-2147483648 ⸩ 5 = true := by
   decide +kernel
 
 /-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their

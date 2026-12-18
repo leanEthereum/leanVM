@@ -102,8 +102,8 @@ package directory), using the given schemes, naming table and measured alignment
 `<ns>/Rodata/Names.lean` for the last scheme. -/
 public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (adapter command : String) (asm : String) (schemes : Array String)
-    (names : Option String) (args : List String) (emptyAligns : Option System.FilePath := none)
-    (zeroAlignsFile : Option System.FilePath := none) : IO UInt32 := do
+    (names : Option String) (args : List String) (zeroAlignsFile : Option System.FilePath := none) :
+    IO UInt32 := do
   let [out] := args | throw <| IO.userError "expected an output directory"
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := base.syntaxModule.toName }] {}
@@ -114,14 +114,13 @@ public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
       some <$> IO.ofExcept (parseZeroAligns text)
     | none => pure base.zeroAligns
   let arch := { base with labels := labelsFor schemes, zeroAligns }
-  let assembly ← readAssembly asm emptyAligns
+  let script := wrappersScript schemes
+  let assembly ← IO.FS.readFile asm
   let names ← match names with
     | some file => readNames file
     | none => pure {}
   let schemes ← schemes.mapM fun scheme => ingestScheme arch env names scheme assembly
   let some last := schemes.back? | throw <| IO.userError "expected a scheme"
-  let script := if last.name == "leanvm" then "Proofs/lean_vm_asm/ingest/wrappers.sh"
-    else "Proofs/lean_sig_asm/ingest/wrappers.sh"
   for (path, source) in ← emit arch env schemes do
     let imports := (source.splitOn "\n").filter (·.startsWith "public import ")
     let wrapper := "module\n\n" ++ String.join (imports.map (· ++ "\n")) ++

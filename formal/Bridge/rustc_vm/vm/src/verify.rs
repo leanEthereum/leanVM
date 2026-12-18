@@ -23,7 +23,7 @@ pub fn seed(iv: &[u64; 4], public_input: &[u64; 4]) -> State {
     state
 }
 
-/// The working area's regions (`NativeVm/Code/Data.lean`'s, but the transcript's, which lives on
+/// The working area's regions (`Bridge/NativeVm/Entry/Data.lean`'s, but the transcript's, which lives on
 /// the stack, and `rowsR`: the opened rows are read in place in the proof), and `scaled`, the
 /// table of the products by one scalar.
 #[repr(C)]

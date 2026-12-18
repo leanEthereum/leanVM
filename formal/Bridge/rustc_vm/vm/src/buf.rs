@@ -1,4 +1,4 @@
-//! A fixed-capacity array (`EVec`, `WVec` of `NativeVm/Code/Data.lean`): its count, then its
+//! A fixed-capacity array (`EVec`, `WVec` of `Bridge/NativeVm/Entry/Data.lean`): its count, then its
 //! entries, up to the capacity `N`. Every operation that would pass the capacity rejects (`None`).
 
 #[derive(Clone, Copy)]

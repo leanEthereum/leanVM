@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the small committed module wrappers from assembly and RustcIngest.Core's import graph,
-# the `.rodata` table and dead-label names in NativeRustcVm{Arm,X64}/Rodata/Names.lean, and
-# `rustc_vm/ingest/vm-x86_64-empty-aligns.txt`: all in `formal/Bridge`.
+# the `.rodata` table and dead-label names in NativeRustcVm{Arm,X64}/Rodata/Names.lean, and derive
+# `rustc_vm/ingest/vm-x86_64.aligns`, the alignment directives that pad zero bytes: all in `formal/Bridge`.
 # Usage, from anywhere: ingest/wrappers.sh [--check]
 set -euo pipefail
 
@@ -15,10 +15,15 @@ native=$(cd "$here/.." && pwd)
 bridge=$(cd "$native/../../Bridge" && pwd)
 generated=$(mktemp -d)
 trap 'rm -rf "$generated"' EXIT
-aligns=vm-x86_64-empty-aligns.txt
-python3 -B "$here/empty-aligns.py" find "$bridge/rustc_vm/vm/asm/vm-x86_64.s" >"$generated/$aligns"
+# The alignment directives inside functions that pad zero bytes, which the ingestion drops
+# (`Arch.zeroAligns`): derived by assembling the committed assembly (needs `clang`, `llvm-objdump`
+# and `llvm-readelf`), and read by the ingestion from `rustc_vm/ingest/vm-x86_64.aligns`. The AArch64
+# assembly has no alignment directive inside a function, and its ingestion reads no table.
+aligns=vm-x86_64.aligns
+python3 -B "$native/../lean_sig_asm/ingest/zero_aligns.py" "$bridge/rustc_vm/vm/asm/vm-x86_64.s" x86_64 \
+  Proofs/lean_vm_asm/ingest/wrappers.sh >"$generated/$aligns"
 if [ "${1:-}" = --check ]; then
-  diff "$bridge/rustc_vm/ingest/$aligns" "$generated/$aligns"
+  diff "$generated/$aligns" "$bridge/rustc_vm/ingest/$aligns"
 else
   cp "$generated/$aligns" "$bridge/rustc_vm/ingest/$aligns"
 fi

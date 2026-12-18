@@ -12,8 +12,6 @@ open NativeRustcVmX64.Transcript NativeRustcVm.Whir LeanVM.Parameters NativeRust
 open NativeRustcVmX64.Sumcheck NativeRustcVmX64.Vm.FinalLevel
 open NativeRustcVm (WordAt EWsAt BufWordsAt)
 
-set_option maxHeartbeats 1500000
-
 private abbrev Safe (i : Nat) := (16 ≤ i ∧ i < 128) ∨ (136 ≤ i ∧ i < 208) ∨ (720 ≤ i ∧ i < 1704)
 
 /-- The nonoverlapping live slots and all off-stack inputs persist while the table and closure are made. -/
@@ -397,6 +395,7 @@ private theorem modelCheck (index mu lf : Nat) (b : BasisW) (w : WhirStateW)
       rw [he]; rfl
     rw [C4, run_bind_some hrun, eachRowFinal, he, run_require_bind]
 
+set_option maxHeartbeats 400000 in
 private theorem checkRows (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hrow : ∀ a q rows mu, Spec (Labels.label NativeRustcVmX64.Vm.EachRowOfFinalLevel.entryLabel)
       (EachRowFinalPre a q rows mu) (EachRowFinalPost rows mu))

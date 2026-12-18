@@ -19,8 +19,6 @@ open NativeRustcVm.Layout (Same)
 open NativeRustcVm.Transcript (TStateAt off toNat_off inRange_iff')
 open LeanVM.Protocol.Verifier (keccakDepth keccakInputWords)
 
-set_option maxRecDepth 1024
-
 public section
 
 variable {m d d' : MachineData} {a : Region} {s tr : TState} {inst values : Array EW}

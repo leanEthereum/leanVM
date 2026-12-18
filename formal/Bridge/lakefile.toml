@@ -1,7 +1,9 @@
 name = "bridge"
 version = "0.1.0"
-# The leanVM verifier's libraries (`BridgeNativeVm`, `VmAsmStatement`, `NativeRustcVm{Arm,X64}Code`) are left out:
-# `Proofs/lean_vm_asm` builds them as it imports them, and the signature job does not need them.
+# The leanVM verifier's libraries (`BridgeNativeVm`, `VmAsmStatement`, `NativeRustcVm{Arm,X64}Code`) are left out, as
+# the signature job does not need them: `Proofs/lean_vm_asm`'s build (`vm-asm-proofs.yml`, `check-all.sh lean_vm_asm`)
+# builds the modules it imports and the two code libraries whole (`@bridge/NativeRustcVm{Arm,X64}Code`), and the
+# kernel replay builds all four in this workspace.
 defaultTargets = ["BridgeElf", "BridgeRustcIngest", "BridgeNative", "SphincsAsmStatement", "XmssAsmStatement", "NativeRustcArmCode",
   "NativeRustcX64Code"]
 
@@ -77,7 +79,7 @@ name = "rustcX64XmssWrapperInputs"
 path = "rustc/asm/xmss-wrapper-x86_64.s"
 
 # The pinned assembly of the leanVM verifier (`rustc_vm/vm/asm/`, from `rustc_vm/build.sh`), the function names
-# its ingestion keeps and the x86-64 alignment directives that pad nothing.
+# its ingestion keeps and the x86-64 alignment directives that pad zero bytes (`Arch.zeroAligns`).
 [[input_file]]
 name = "rustcVmArmInputs"
 path = "rustc_vm/vm/asm/vm-aarch64.s"
@@ -91,8 +93,8 @@ name = "rustcVmNames"
 path = "rustc_vm/ingest/vm-names.txt"
 
 [[input_file]]
-name = "rustcVmEmptyAligns"
-path = "rustc_vm/ingest/vm-x86_64-empty-aligns.txt"
+name = "rustcVmX64Aligns"
+path = "rustc_vm/ingest/vm-x86_64.aligns"
 
 [[lean_lib]]
 name = "BridgeElf"
@@ -170,4 +172,4 @@ name = "NativeRustcVmX64Code"
 srcDir = ".."
 roots = ["Bridge.NativeRustcVmX64.Code"]
 globs = ["Bridge.NativeRustcVmX64.Code.*"]
-needs = ["@/rustcVmX64Inputs", "@/rustcVmNames", "@/rustcVmEmptyAligns"]
+needs = ["@/rustcVmX64Inputs", "@/rustcVmNames", "@/rustcVmX64Aligns"]

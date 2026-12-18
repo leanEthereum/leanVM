@@ -21,8 +21,6 @@ open NativeRustcVm.KeccakGkr (wordEqOff scratchBytes)
 open NativeRustcVm.Transcript (off off_add off_zero TStateAt tstateBytes)
 open NativeRustcVm.Layout (Same)
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev SetSpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost
@@ -153,7 +151,6 @@ theorem entry_step (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values 
   show Eventually (step1 Host.exe) Q ⟨st.data, st.pc⟩
   rw [hpc]
   exact cont st.data hf ht' hr
-
 
 /-- Zero the word-point buffer before sampling, retaining the original arguments. -/
 theorem prepare_batch (hp : Placed code k) (hpre : VerifyKeccakPre a s inst values m) (hmset : SetSpec)

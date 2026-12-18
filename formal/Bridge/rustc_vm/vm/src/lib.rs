@@ -64,7 +64,7 @@ const CTX_WORDS: usize = 10;
 /// neither overlap nor point into the verifier's own static data or GOT entries; regions from the
 /// caller's allocations or statics always satisfy this.
 /// The area counts and alignments (other than `ctx` itself) are checked here.
-/// Like `Statement/LeanVmVerifier.lean`, this entry point does not check
+/// Like `verifyWith` (`formal/Spec/Verifier/Lib.lean`), this entry point does not check
 /// `is_valid_encoding_of_a_leanisa_program`; callers on untrusted bytecode must validate it
 /// externally to match `crates/verifier::Bytecode::new`.
 #[cfg_attr(target_os = "none", unsafe(no_mangle))]

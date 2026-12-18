@@ -22,8 +22,7 @@ theorem verify_correct : VmAsm.Statement.Arm.VerifyCorrect :=
   VmAsm.Arm.verify_correct_of fun hP ↦ NativeRustcVmArm.Assembly.leanvmVerify hP
 
 /-- **The rustc-compiled leanVM verifier is correct with every byte outside the caller's regions, the
-stack, the tables and the GOT slots unmapped** (AArch64). Kraken gives `nonmem_load` the
-proposition `False`. -/
+stack and the tables unmapped** (AArch64). Kraken gives `nonmem_load` the proposition `False`. -/
 theorem verify_confined : VmAsm.Statement.Arm.VerifyConfined :=
   VmAsm.Arm.verify_confined_of verify_correct
 
@@ -45,6 +44,11 @@ theorem theorems_hold : VmAsm.Statement.Arm.Theorems where
 /-- An accepted AArch64 linked layout satisfies the confined verifier statement. -/
 theorem linkedElfVerifyConfined : VmAsm.Statement.BinaryArm.LinkedElfVerifyConfined :=
   linked_of theorems_hold
+
+/-- The linked-ELF statement's `VerifyConfinedOn` is `VerifyConfined` without its placement
+hypothesis. -/
+example : (∀ [NativeRustcArm.Host], VmAsm.Statement.Arm.AllPlaced →
+    VmAsm.Statement.BinaryArm.VerifyConfinedOn) = VmAsm.Statement.Arm.VerifyConfined := rfl
 
 end VmAsm.Arm
 

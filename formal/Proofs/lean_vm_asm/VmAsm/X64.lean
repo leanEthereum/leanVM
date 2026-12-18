@@ -50,6 +50,11 @@ accepts against `vmX64ElfSpec` satisfies, on `mkX64Host`, the conclusion of `Ver
 theorem linkedElfVerifyConfined : VmAsm.Statement.BinaryX64.LinkedElfVerifyConfined :=
   linked_of theorems_hold
 
+/-- The linked-ELF statement's `VerifyConfinedOn` is `VerifyConfined` without its placement
+hypothesis. -/
+example : (∀ [Host], VmAsm.Statement.X64.AllPlaced →
+    VmAsm.Statement.BinaryX64.VerifyConfinedOn) = VmAsm.Statement.X64.VerifyConfined := rfl
+
 end VmAsm.X64
 
 /-- info: 'NativeRustcVmX64.VmVerifier.verify_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -15,8 +15,6 @@ open NativeRustcVm.KeccakGkr (scratchBytes wordEqOff)
 open NativeRustcVm.Transcript (off off_add TStateAt OptEWAt)
 open NativeRustcVm.Layout (Same)
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev ReadSpec [Host] := ∀ a s, Spec (Labels.label NativeRustcVmX64.Vm.TStateReadScalar.entryLabel)

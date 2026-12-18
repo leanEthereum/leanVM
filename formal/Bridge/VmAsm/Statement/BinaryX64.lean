@@ -6,7 +6,7 @@ public import Bridge.Elf.X64.BinaryBridge
 /-!
 # Linked-ELF binary verification statement for the x86-64 leanVM verifier
 
-Specifies `vmX64ElfSpec` (the 130 proved functions of `leanvm_verify`'s call tree, the 17 `.rodata`
+Specifies `vmX64ElfSpec` (the proved functions of `leanvm_verify`'s call tree, their `.rodata`
 tables, the RELRO-protected `memcpy` and `memset` GOT slots, `leanvm_verify` and its bindings name
 not exported, and the dead labels `NativeRustcVmX64.deadLabels`) and states
 `LinkedElfVerifyConfined`: for any raw ELF64 `ByteArray` that the pure Lean validator

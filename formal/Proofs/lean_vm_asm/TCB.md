@@ -46,7 +46,7 @@ The escape and Lake file scans reject known ways to bypass the kernel as written
 - **Preparation and bytecode validation.** The program's Fiat-Shamir initial value, bytecode count and encoded blocks are inputs. The theorem assumes the caller supplies the output of the Lean `prepare`. It does not prove that the caller's Rust preparation or cache produces those words, or that the bytecode has a valid leanISA encoding.
 - **Aggregation.** This is a verifier verdict for proof bytes, one bytecode and a public input. It does not prove that a wrapper decoded the aggregate, chose the intended guest and public input, bound the claims, or checked the root's deferred bytecode claim. The machine proof does not discharge the protocol assumptions in [`formal/LIMITATIONS.md`](../LIMITATIONS.md).
 - **Memory and the operating system.** The caller must supply real readable memory and writable working area and stack. Model mapping is not a hardware permission check. The model has no signals or concurrent modifications of the caller's memory.
-- **Artifact and call selection.** The default checker requires a call or jump from outside the proved code to the verifier and rejects duplicate copies of the entry that it detects. This does not show that an exported binding calls that entry at run time, or that any call meets `Pre`.
+- **Artifact and call selection.** The default checker requires a call or jump from outside the proved code to the verifier and rejects duplicate copies of the entry that it detects. This does not show that an exported binding calls that entry at run time, or that any call meets the premises of `VerifyCorrect`.
 
 ### Machine state that the postcondition does not constrain
 
@@ -58,7 +58,7 @@ Check the final linked Linux ELF, not just the object or archive that enters the
 
 ## Where each check runs
 
-`formal/check-all.sh lean_vm_asm` defines the local gate: source and statement scans, assembly reproduction, build and witness checks, faithful ingestion, axiom checks and kernel replay. The `lean-vm-asm-formalization` job in `.github/workflows/lean.yml` calls `.github/workflows/vm-asm-proofs.yml`, which runs that gate when selected and invokes `run/empirical-check.sh`. The job leaves the kernel replay out (`CHECK_ALL_REPLAY=0`) except in nightly and manual runs. That script checks fixtures and a linked x86-64 native library, observes one entry with the caller probe, and generates Lean facts about a captured live layout, memory and ABI. The live witness checks those facts, not a CPU execution trace or equality of the captured program to `prepare bytecode`.
+`formal/check-all.sh lean_vm_asm` is the local gate: source and statement scans, assembly reproduction, build and witness checks, faithful ingestion, axiom checks and kernel replay, which `CHECK_ALL_REPLAY=0` leaves out. In CI, the `lean-vm-asm-formalization` job in `.github/workflows/lean.yml` calls `.github/workflows/vm-asm-proofs.yml`, which does not call `check-all.sh`: it runs the gate's checks as its own steps, plus the scanners' tests and `run/empirical-check.sh`. It runs the kernel replay only when its `replay` input is set, in `lean.yml`'s nightly and manual runs. `run/empirical-check.sh` checks fixtures and a linked x86-64 native library, observes one entry with the caller probe, and generates Lean facts about a captured live layout, memory and ABI. The live witness checks those facts, not a CPU execution trace or equality of the captured program to `prepare bytecode`.
 
 ## Pins
 

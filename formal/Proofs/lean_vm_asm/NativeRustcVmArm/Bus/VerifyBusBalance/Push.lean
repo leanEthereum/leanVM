@@ -49,10 +49,6 @@ theorem fits_forms0 : FitsUpTo forms0 0 := by
     rw [slot_forms0]
     rfl
 
-
-set_option maxRecDepth 2000
-set_option maxHeartbeats 800000
-
 variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {L : LayoutW} {m0 : MachineData} {k : Nat}
 
 theorem sides_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)

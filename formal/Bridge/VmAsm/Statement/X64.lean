@@ -77,7 +77,7 @@ def ReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
 
 open Classical in
 /-- **Functional correctness, write framing and System V ABI preservation of x86-64
-`leanvm_verify`**, on any host placing its 130 functions (`AllPlaced`).
+`leanvm_verify`**, on any host placing its functions (`AllPlaced`).
 
 The premises are the caller's contract for the context at RDI, with the program area holding
 `NativeVm.Model.prepare bytecode` (`_hEntry`); the ABI stack and the return address at entry RSP;

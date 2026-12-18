@@ -15,8 +15,6 @@ open NativeRustcVm.KeccakGkr (ClaimAt WeightsAt claimBytes weightsBytes muOff po
 open NativeRustcVm.Transcript (off off_add off_zero TStateAt)
 open NativeRustcVm.Layout (Same)
 
-set_option maxRecDepth 1024
-
 @[expose] public section
 
 abbrev CopySpec [Host] := Spec (Labels.label NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost

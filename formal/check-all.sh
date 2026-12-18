@@ -28,8 +28,8 @@
 # which ends before the next build starts.
 #
 # CHECK_ALL_LOG_DIR keeps each run's logs and timed step markers in a fresh subdirectory.
-# CHECK_ALL_REPLAY=0 leaves out the kernel replays of `elf`, `lean_sig_asm` and `lean_vm_asm`, for a caller that
-# runs them elsewhere (`vm-asm-proofs.yml`, whose nightly and manual runs keep them).
+# CHECK_ALL_REPLAY=0 leaves out the kernel replays of `elf`, `lean_sig_asm` and `lean_vm_asm`, and the build in
+# `Bridge`'s workspace that only the replay of `lean_vm_asm` reads.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
@@ -443,8 +443,17 @@ lean_vm_asm() {
   Bridge/rustc_vm/build.sh --check || fail "lean_vm_asm: the assembly is not the pinned one"
   cache_get Proofs/lean_vm_asm
   build Proofs/lean_vm_asm '(VmAsm|NativeVm|NativeRustcVm)'
-  step "lean_vm_asm: the linked-ELF checkers and witnesses"
-  python3 -I lake-build.py Proofs/lean_vm_asm VmAsmWitness check-linked-elf-vm-x64 check-linked-elf-vm-arm
+  # with the ingested verifier's libraries, whose modules the proofs do not all import
+  step "lean_vm_asm: the linked-ELF checkers and witnesses, and the ingested verifier"
+  python3 -I lake-build.py Proofs/lean_vm_asm VmAsmWitness check-linked-elf-vm-x64 check-linked-elf-vm-arm \
+    @bridge/NativeRustcVmArmCode @bridge/NativeRustcVmX64Code
+  # The replay of `Bridge` reads its own workspace, whose Kraken checkout must hold every Kraken module that
+  # Bridge's modules import: `bridge` builds its default targets there, and the step below the leanVM verifier's
+  # libraries, which they leave out. Before the checks that read the build start.
+  if [ "${CHECK_ALL_REPLAY:-1}" != 0 ]; then
+    step "Bridge: the leanVM verifier's libraries, in its own workspace, for the kernel replay"
+    python3 -I lake-build.py Bridge BridgeNativeVm VmAsmStatement NativeRustcVmArmCode NativeRustcVmX64Code
+  fi
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires more than Spec, or a proof project can build against another statement"

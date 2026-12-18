@@ -31,17 +31,22 @@ The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proo
 
 ## What is here
 
-| Path | Holds |
+| Path (from the repository root when it starts with `formal/`, from `formal/Proofs/lean_vm_asm` otherwise) | Holds |
 | --- | --- |
-| `Bridge/rustc_vm/vm/` | the Rust that is compiled: `leanvm_verify`, and `prepare` for callers with an allocator. `gen/Data.lean` writes `src/data.rs` from the model |
-| `Bridge/rustc_vm/vm/asm/`, `Bridge/rustc_vm/SHA256SUMS` | the pinned assembly and its hashes (`Bridge/rustc_vm/build.sh --pin` writes them, `--check` reproduces them) |
-| `Bridge/rustc_vm/ingest/` | the generated wrappers' check (`wrappers.sh`) and the comparison of the ingested programs with rustc's assembly (`faithful.sh`) |
-| `NativeVm/` | the Lean model the Rust mirrors (`Model/`), the caller's contract (`Entry.lean`) and the model's equivalence with the statement's verifier (`Equiv/`) |
+| `formal/Bridge/rustc_vm/vm/src/` | the Rust that is compiled: `leanvm_verify`, and `prepare` for callers with an allocator. `gen/Data.lean` writes `src/data.rs` from the model |
+| `formal/Bridge/rustc_vm/vm/asm/`, `formal/Bridge/rustc_vm/SHA256SUMS` | the pinned assembly and its hashes (`formal/Bridge/rustc_vm/build.sh --pin` writes them, `--check` reproduces them) |
+| `formal/Bridge/rustc_vm/ingest/` | the ingestion's inputs: the stable function names (`vm-names.txt`) and the x86-64 alignment list |
+| `formal/Bridge/NativeVm/` | the Lean model the Rust mirrors (`Model/`) and the caller's contract (`Entry.lean`, with the working area's sizes in `Entry/Data.lean`) |
+| `formal/Bridge/NativeRustcVmX64/`, `formal/Bridge/NativeRustcVmArm/` | the ingested code (`Code/`, generated) |
+| `formal/Bridge/VmAsm/Statement/` | the statements |
+| `ingest/` | the generated wrappers' check (`wrappers.sh`) and the comparison of the ingested programs with rustc's assembly (`faithful.sh`) |
+| `NativeVm/` | the model's equivalence with the statement's verifier (`Equiv/`) and its lemmas |
 | `NativeRustcVm/` | representation and framing lemmas both architectures share |
-| `NativeRustcVmX64/`, `NativeRustcVmArm/` | the ingested code (`Code/`, generated) and the proofs, function by function |
-| `VmAsm/` | the statements, the root theorems and the witnesses |
+| `NativeRustcVmX64/`, `NativeRustcVmArm/` | the proofs, function by function |
+| `VmAsm/` | the root theorems and the witnesses |
 | `cli/` | the linked-ELF checkers `check-linked-elf-vm-{x64,arm}`, the printers and the wrapper generators |
 | `run/` | the assembled verifier against `crates/verifier` on fixtures (`check.sh`), the live checks of a linked library (`empirical-check.sh`), the mutation test of the gates, and `timing.sh` |
+| `gen/` | the generator of `vm/src/data.rs` (`Data.lean`) |
 
 ## Checks
 
@@ -54,4 +59,4 @@ formal/Proofs/lean_vm_asm/run/check.sh --arch arm
 formal/Proofs/lean_vm_asm/run/empirical-check.sh
 ```
 
-`formal/check-all.sh lean_vm_asm` is the gate CI runs (`.github/workflows/vm-asm-proofs.yml`), with its kernel replay in nightly and manual runs only. After a change to the Rust, the compiler or Kraken, follow `.agents/skills/formal-vm-asm-repair`.
+`formal/check-all.sh lean_vm_asm` is the local gate; it replays every module through the kernel unless `CHECK_ALL_REPLAY=0`. CI (`.github/workflows/vm-asm-proofs.yml`) does not call it: it runs the gate's checks as its own steps, plus the scanners' tests and `run/empirical-check.sh`, and replays through the kernel only when its `replay` input is set, in `lean.yml`'s nightly and manual runs. After a change to the Rust, the compiler or Kraken, follow `.agents/skills/formal-vm-asm-repair`.

@@ -6,7 +6,10 @@
 # compare.py then checks that every core function has the same bytes and relocations in both, and that the data
 # the functions refer to is the same (its docstring says how relocations and data are compared, and the one
 # encoding it allows to differ). The panic entries, traps in the ingested programs, are not compared.
-# The x86-64 comparison restores layout-only alignments and checks that they emit no bytes.
+# The x86-64 assembly's table of the alignment directives that pad zero bytes, which the ingestion drops
+# (`rustc_vm/ingest/vm-x86_64.aligns`), must be the one `zero_aligns.py` derives from the compared assembly
+# (needs `llvm-objdump` and `llvm-readelf`). The x86-64 comparison restores these directives as layout
+# directives (`restore_aligns.py`) and checks that they emit no bytes.
 # Reachability and parsing are checked, not trusted: the comparison trusts Kraken's printers, the assembler and
 # compare.py.
 #
@@ -36,8 +39,7 @@ python3 -I "$native/../../lake-build.py" --jobs 2 "$native" print-rustc-code-vm-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 status=0
-empty_aligns="$bridge/rustc_vm/ingest/vm-x86_64-empty-aligns.txt"
-empty_tool="$here/empty-aligns.py"
+aligns="$bridge/rustc_vm/ingest/vm-x86_64.aligns"
 for arch in arm x64; do
   case $arch in
     arm) target=aarch64-unknown-linux-musl rustc=$out/vm-aarch64.s ;;
@@ -45,11 +47,12 @@ for arch in arm x64; do
   esac
   "$native/.lake/build/bin/print-rustc-code-vm-$arch" "$tmp/vm-$arch-ingested.s"
   if [ "$arch" = x64 ]; then
-    python3 -B "$empty_tool" find "$rustc" | diff -u "$empty_aligns" -
-    python3 -B "$empty_tool" restore "$rustc" "$bridge/rustc_vm/ingest/vm-names.txt" "$empty_aligns" \
+    python3 -B "$native/../lean_sig_asm/ingest/zero_aligns.py" "$rustc" x86_64 Proofs/lean_vm_asm/ingest/wrappers.sh |
+      diff -u "$aligns" -
+    python3 -B "$here/restore_aligns.py" restore "$rustc" "$bridge/rustc_vm/ingest/vm-names.txt" "$aligns" \
       "$tmp/vm-x64-ingested.s" >"$tmp/vm-x64-restored.s"
     clang --target=$target -Wa,-L -c "$tmp/vm-x64-restored.s" -o "$tmp/vm-x64-ingested.o"
-    python3 -B "$empty_tool" check "$empty_aligns" "$tmp/vm-x64-ingested.o"
+    python3 -B "$here/restore_aligns.py" check "$aligns" "$tmp/vm-x64-ingested.o"
   else
     clang --target=$target -c "$tmp/vm-arm-ingested.s" -o "$tmp/vm-arm-ingested.o"
   fi

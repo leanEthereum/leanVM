@@ -67,7 +67,7 @@ jobs:
             git ls-files -s -- formal/Bridge formal/Proofs formal/Spec formal/Security formal/tools crates guests \
               Cargo.toml Cargo.lock .cargo/config.toml bindings/Cargo.toml bindings/Cargo.lock bindings/.cargo \
               bindings/native bindings/proved_build bindings/proved_sphincs bindings/proved_vm bindings/rust \
-              .github/workflows/vm-asm-proofs.yml .github/scripts/apt-install.sh
+              bindings/README.md formal/lake-build.py .github/workflows/vm-asm-proofs.yml .github/scripts/apt-install.sh
             rustc -V; clang --version | head -n 1; gdb --version | head -n 1
             # The system that links and loads the caller: the linker, the C compiler, the C library, the kernel.
             ld --version | head -n 1; gcc --version | head -n 1; ldd --version | head -n 1; python3 -V; uname -srm
@@ -132,17 +132,21 @@ jobs:
           bash formal/tools/test-axiom-footprint.sh
           formal/tools/test-kernel-replay.sh
       # One Lake run for every target, so that their modules share the cores: the package's default targets
-      # (`@lean-vm-asm`), the witnesses, the checkers, and what the wrappers' and faithfulness checks build.
+      # (`@lean-vm-asm`), the witnesses, the checkers, what the wrappers' and faithfulness checks build, and the
+      # ingested verifier's libraries (`@bridge/NativeRustcVm{Arm,X64}Code`), whose modules the proofs do not all
+      # import.
       - name: Build the VM assembly proofs
         working-directory: formal/Proofs/lean_vm_asm
         run: |
           set -o pipefail
           lake build @lean-vm-asm VmAsmWitness check-linked-elf-vm-x64 check-linked-elf-vm-arm \
-            print-rustc-code-vm-arm print-rustc-code-vm-x64 RustcIngest.Generate 2>&1 | tee "$RUNNER_TEMP/build.txt"
+            print-rustc-code-vm-arm print-rustc-code-vm-x64 RustcIngest.Generate \
+            @bridge/NativeRustcVmArmCode @bridge/NativeRustcVmX64Code 2>&1 | tee "$RUNNER_TEMP/build.txt"
           if grep -E '^warning: (\.\./\.\./Bridge/)?(VmAsm|NativeVm|NativeRustcVm).*has been deprecated' "$RUNNER_TEMP/build.txt"; then
             echo "::error::deprecated API in the VM proofs"; exit 1
           fi
       - name: Check that the pinned assembly reproduces
+        timeout-minutes: 30
         run: |
           until [ -e "$RUNNER_TEMP/assembly-check.status" ]; do sleep 2; done
           cat "$RUNNER_TEMP/assembly-check.log"
@@ -174,11 +178,16 @@ jobs:
         run: |
           ./ingest/wrappers.sh --check
           ./ingest/faithful.sh
-      # Every module that the build added, and those of its Kraken closure, again through the kernel.
+      # Every module that the build added, and those of its Kraken closure, again through the kernel. The replay of
+      # `formal/Bridge` reads Bridge's own workspace, whose Kraken checkout must hold every Kraken module that Bridge's
+      # modules import, so Bridge first builds there every library it has: its default targets (`@bridge`) and the
+      # leanVM verifier's, which they leave out.
       - name: Replay every module through the kernel
         if: inputs.replay
         timeout-minutes: 120
-        run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/lean_vm_asm
+        run: |
+          (cd formal/Bridge && lake build @bridge BridgeNativeVm VmAsmStatement NativeRustcVmArmCode NativeRustcVmX64Code)
+          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/lean_vm_asm
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-vm-bins

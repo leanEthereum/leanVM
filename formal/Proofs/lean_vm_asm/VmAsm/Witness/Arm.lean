@@ -2,6 +2,7 @@ module
 
 public import VmAsm.Witness.Arm.Layout
 public import VmAsm.Witness.Arm.Caller
+import VmAsm.Arm
 import NativeRustcVm.WordView
 
 /-!
@@ -10,7 +11,8 @@ import NativeRustcVm.WordView
 The host uses the layout recovered by the linked-ELF checker from the AArch64 bindings library.
 The caller supplies a prepared program, one proof byte, a full working area and an aligned stack.
 The witness checks placement and the caller's obligations, including the verifier's own entry
-checks. It does not assert that the proof byte is accepted as a proof.
+checks. It does not assert that the proof byte is accepted as a proof. `theorems_apply` applies the
+end theorems to this host and entry state.
 -/
 
 namespace VmAsm.Witness.Arm
@@ -178,5 +180,15 @@ public theorem hypotheses_hold_together :
   ⟨allPlaced, Caller.proofBytes, Caller.bytecode, Caller.pubWords, Caller.areas, state,
     ⟨caller_entry, by decide, stack_ok, (fun _ _ k _ j _ => state_ret_outside (k + j)),
       tables_readable, (fun _ hr _ => caller_apart hr)⟩, Caller.entryChecks⟩
+
+/-- **The theorems of `VmAsm.Arm.theorems_hold` apply on the witness.** Each field of the end
+statement is applied to the placement and the entry state of `hypotheses_hold_together`, so its
+hypothesis list is the one the theorems take, and each conclusion holds there. -/
+public theorem theorems_apply : True := by
+  obtain ⟨hP, bytes, bytecode, pub, a, s, ⟨h1, h2, h3, h4, h5, h6⟩, -, -⟩ := hypotheses_hold_together
+  have t := VmAsm.Arm.theorems_hold
+  have _ : Eventually (step1 Host.exe) _ _ := t.verifyCorrect hP bytes bytecode pub a s h1 h2 h3 h4 h5 h6
+  have ⟨_, _⟩ := t.verifyConfined hP bytes bytecode pub a s h1 h2 h3 h4 h5 h6
+  trivial
 
 end VmAsm.Witness.Arm

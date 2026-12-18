@@ -155,6 +155,10 @@ fn agrees_with_the_deployed_verifier() {
         let public = public_words(&f.public);
         for (variant, proof) in variants(&f.proof, random) {
             let expect = reference(&program, &f.public, &proof);
+            // The panic hook above is silent, so a rejected honest proof is reported with the disagreements.
+            if !expect && variant == "honest" {
+                bad.push(format!("{}/{variant}: the deployed verifier rejects the honest proof", f.name));
+            }
             accepted += usize::from(expect);
             for (entry_name, entry) in entries() {
                 let got = areas.verify(entry, &f.prepared, &public, &proof);

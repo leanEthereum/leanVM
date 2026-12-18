@@ -98,8 +98,6 @@ theorem finalSize {j n : Nat} (hj : j ≤ wn m0) (hs : (basisOf m0 j).size = n)
 
 end
 
-set_option maxRecDepth 8192
-set_option maxHeartbeats 6000000
 set_option Elab.async false
 
 public section
@@ -409,7 +407,6 @@ theorem double4 (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) Km
   have hw : AtN m0 k b29Offset (whatWin m0 4) t29 st := window h (by decide +kernel) rfl rfl
   have hC := chain hp hkmul hpre hj hs hc (by decide) group4 (by decide) group4_ok hw
   exact hC.mono fun _ h' ↦ unwindow h' (by decide +kernel) rfl rfl
-
 
 /-- The guarded straight-line `What` blocks finish with the same stopped basis as the model. -/
 theorem basis (hp : Placed code k) (hkmul : Spec (Labels.label scalarLabel) KmulPre KmulPost)
