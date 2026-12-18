@@ -20,7 +20,9 @@ starts from the stopped game (`real_close_romStop`).
   stopped program rejects whatever follows them.
 * `runH_stopInK_of_tracks`: where the verifier's run of a program returns a value whose reported
   challenges (`Tracks`) are outside `K`, its run of the stopped program returns the same.
-* `EagerCongr`: the lemma of eager sampling this file takes as a hypothesis, on `fixedPerm`.
+* `simulateQ_fixedPerm_zkGame`: for every permutation fixed from the start, the real game and the
+  stopped one are one computation, so they have one law against the lazily sampled permutation
+  (`Common.prEvent_runWithRandomPermutation_congr`).
 -/
 
 @[expose] public section
@@ -533,43 +535,132 @@ end Fixed
 
 /-! ## The two real worlds have one law -/
 
-/-- **The oracles with the permutation fixed**: coins forwarded, `π x = σ x`, `π⁻¹ y = σ⁻¹ y`.
-The definition of the eager sampling lemma (`Common/RandomPermutationEager.lean`), which
-replaces this one. -/
-def fixedPerm (σ : Equiv.Perm KeccakState) :
-    QueryImpl Common.RandomPermutationOracles ProbComp
-  | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
-  | .inr (.forward x) => pure (σ x)
-  | .inr (.inverse y) => pure (σ.symm y)
+section Natural
 
-/-- **Eager sampling, as this file takes it**: two games that give an event one probability for
-every permutation fixed from the start give it one probability against the lazily sampled
-permutation. -/
-def EagerCongr : Prop :=
-  ∀ {α : Type} (g₁ g₂ : OracleComp Common.RandomPermutationOracles α) (p : α → Prop),
-    (∀ σ : Equiv.Perm KeccakState,
-      Pr{let a ← simulateQ (fixedPerm σ) g₁}[p a] = Pr{let a ← simulateQ (fixedPerm σ) g₂}[p a]) →
-    Pr{let a ← Common.runWithRandomPermutation g₁}[p a] =
-      Pr{let a ← Common.runWithRandomPermutation g₂}[p a]
+variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+  (H : Bytes → m Digest320) (π : KeccakState → m KeccakState)
 
-set_option warningAsError false in
+include hpure hbind
+
+/-- A monad morphism commutes with the stopped opening. -/
+theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
+    (fuel : Nat) :
+    φ (proveStopH H π committed point fuel) =
+      proveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
+  unfold proveStopH
+  split
+  · simp only [hbind, LeanPcs.Natural.oodPointWith_natural φ hpure hbind,
+      LeanPcs.Natural.claimSeedWith_natural φ hpure hbind,
+      LeanPcs.Prover.runFromH_natural φ hpure hbind]
+  · exact hpure _
+
+/-- A monad morphism commutes with the stopped opening in the layout. -/
+theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
+    (p : Vector E n') (fuel : Nat) :
+    φ (zkProveStopH H π committed p fuel) =
+      zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
+  unfold zkProveStopH
+  split
+  · exact hpure _
+  · simp only [hbind, proveStopH_natural φ hpure hbind]
+    refine bind_congr fun r ↦ ?_
+    rcases r with _ | proof
+    · exact hpure _
+    · simp only [hbind, verifyFoldsH_natural φ hpure hbind]
+      refine bind_congr fun r ↦ ?_
+      rcases r with _ | folds <;> exact hpure _
+
+/-- **A monad morphism commutes with `realWorldStopWith`.** -/
+theorem realWorldStopWith_natural (lift : ∀ {α : Type}, Rpm.Comp α → m α)
+    (distinguisher : ZeroKnowledgeDistinguisher) :
+    φ (realWorldStopWith H π lift distinguisher) =
+      realWorldStopWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c))
+        distinguisher := by
+  simp only [realWorldStopWith, hbind]
+  refine bind_congr fun choice ↦ ?_
+  split
+  · simp only [hbind]
+    refine bind_congr fun masks ↦ ?_
+    simp only [Prover.Zk.commitH_natural φ hpure hbind]
+    refine bind_congr fun c ↦ ?_
+    rcases c with _ | committed
+    · exact hpure _
+    · simp only [hbind]
+      refine bind_congr fun ⟨p, decide⟩ ↦ ?_
+      simp only [zkProveStopH_natural φ hpure hbind]
+  · exact hpure _
+
+end Natural
+
+/-- **The real world and the stopped one are one computation** where the honest opening and the
+stopped one are, whatever the monad. -/
+theorem realWorldWith_eq_stop {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
+    (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α)
+    (distinguisher : ZeroKnowledgeDistinguisher)
+    (h : ∀ (n logInvRate : ℕ), ZkValid n logInvRate → ∀ (committed : Committed ⟨n + 2, logInvRate⟩)
+      (p : Vector E n) (fuel : ℕ),
+      Prover.Zk.proveH H π committed p fuel = zkProveStopH H π committed p fuel) :
+    realWorldWith H π lift distinguisher = realWorldStopWith H π lift distinguisher := by
+  simp only [realWorldWith, realWorldStopWith]
+  refine bind_congr fun choice ↦ ?_
+  split
+  · next hv =>
+    refine bind_congr fun masks ↦ ?_
+    refine bind_congr fun c ↦ ?_
+    rcases c with _ | committed
+    · rfl
+    · refine bind_congr fun ⟨p, decide⟩ ↦ ?_
+      rw [h _ _ hv]
+  · rfl
+
 /-- **The real game and the stopped real game are one computation for every permutation fixed
 from the start.** -/
 theorem simulateQ_fixedPerm_zkGame (σ : Equiv.Perm KeccakState)
     (distinguisher : ZeroKnowledgeDistinguisher) :
-    simulateQ (fixedPerm σ) (simulateQ toModel (zkGame distinguisher)) =
-      simulateQ (fixedPerm σ) (simulateQ toModel (zkGameStop distinguisher)) := by
-  sorry -- TODO(ZK, part 2, WP-R)
+    simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGame distinguisher)) =
+      simulateQ (Common.fixedPermutationOracles σ) (simulateQ toModel (zkGameStop distinguisher)) := by
+  let F := Common.fixedPermutationOracles σ
+  let π0 : KeccakState → Id KeccakState := fun y ↦ σ y
+  let φ : ∀ {α : Type}, OracleComp ZSpec α → ProbComp α :=
+    fun c ↦ simulateQ F (simulateQ toModel c)
+  have hp : ∀ {α : Type} (a : α), φ (pure a) = pure a := fun _ ↦ by simp [φ]
+  have hb : ∀ {α β : Type} (x : OracleComp ZSpec α) (f : α → OracleComp ZSpec β),
+      φ (x >>= f) = φ x >>= fun a ↦ φ (f a) := fun _ _ ↦ by simp [φ]
+  let φ0 : ∀ {α : Type}, Id α → ProbComp α := fun x ↦ pure x
+  have hp0 : ∀ {α : Type} (a : α), φ0 (pure a) = pure a := fun _ ↦ rfl
+  have hb0 : ∀ {α β : Type} (x : Id α) (f : α → Id β),
+      φ0 (x >>= f) = φ0 x >>= fun a ↦ φ0 (f a) :=
+    fun x f ↦ (pure_bind x (fun a ↦ (pure (f a) : ProbComp _))).symm
+  have hπ : (fun x ↦ φ (callPi x)) = fun x ↦ φ0 (π0 x) := by
+    funext x
+    simp [φ, φ0, π0, F, callPi, toModel, Common.fixedPermutationOracles]
+  have hH : (fun x ↦ φ (callH x)) = fun x ↦ φ0 (shake256_320With (M := Id) π0 x) := by
+    funext x
+    have h1 : φ (callH x) = simulateQ F (shake256_320With Common.queryPermutation x) := by
+      simp [φ, callH, toModel]
+    rw [h1, LeanPcs.Natural.shake256_320With_natural (fun c ↦ simulateQ F c)
+      (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _),
+      LeanPcs.Natural.shake256_320With_natural φ0 hp0 hb0]
+    congr 1
+  have e1 := realWorldWith_natural φ hp hb callH callPi liftZ distinguisher
+  have e2 := realWorldStopWith_natural φ hp hb callH callPi liftZ distinguisher
+  refine e1.trans (Eq.trans ?_ e2.symm)
+  rw [hπ, hH]
+  refine realWorldWith_eq_stop _ _ _ _ fun n logInvRate hv committed p fuel ↦ ?_
+  rw [← Prover.Zk.proveH_natural φ0 hp0 hb0, ← zkProveStopH_natural φ0 hp0 hb0,
+    zkProveH_eq_stop _ _ hv]
 
-set_option warningAsError false in
 /-- **The real world and the real world with the stopped opening output `true` with one
 probability**, against the lazily sampled permutation. -/
-theorem zkGame_pr_eq_stop (eager : EagerCongr) (distinguisher : ZeroKnowledgeDistinguisher) :
+theorem zkGame_pr_eq_stop (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGame distinguisher))}[
         b = true] =
       Pr{let b ← Common.runWithRandomPermutation (simulateQ toModel (zkGameStop distinguisher))}[
-        b = true] := by
-  sorry -- TODO(ZK, part 2, WP-R)
+        b = true] :=
+  Common.prEvent_runWithRandomPermutation_congr _ _ _ fun σ ↦ by
+    rw [simulateQ_fixedPerm_zkGame]
 
 /-! ## The transfer, from the stopped game -/
 
@@ -593,7 +684,7 @@ def RealCloseRomStop : Prop :=
 
 set_option warningAsError false in
 /-- **From the real world to `H1` with the stopped opening.** -/
-theorem real_close_romStop (eager : EagerCongr) : RealCloseRomStop := by
+theorem real_close_romStop : RealCloseRomStop := by
   sorry -- TODO(ZK, part 2, WP-R)
 
 end LeanPcs.Zk
