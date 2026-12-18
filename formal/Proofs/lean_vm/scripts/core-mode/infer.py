@@ -2365,20 +2365,3 @@ def main():
         print('  retM', G.retM)
         print('  unc', len(P.unc), cut(P.unc, 1500))
         print('  res', len(P.res), cut(P.res))
-
-
-# ---- the route by name
-
-def route_names():
-    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
-    compiler names apart from its stable name, by the latter's entry."""
-    import route
-    import frame_data as FD
-    R, D = route.route_sub(), FD.load()
-    names = []
-    for n, g in D['fns'].items():
-        rt = R.get(n) or R.get(g['ns'])
-        if rt:
-            R[n] = rt
-            names.append(n)
-    return sorted(names), R
