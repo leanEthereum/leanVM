@@ -207,7 +207,7 @@ theorem acceptedPoint_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q :
     (hA : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
       Pr{let b ← idealPoint (n + 2) (zkAttempts - 1) >>= fun w ↦
           pure (A n logInvRate (List.ofFn w))}[b] ≤ δ) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas pick fun choice τ _ ↦
           ∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove choice.n) × q.Answer) ∈ τ ∧
             (z.2.all fun x ↦ !inK x) = true ∧ A choice.n choice.logInvRate z.1}[b] ≤

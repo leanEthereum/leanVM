@@ -83,7 +83,7 @@ theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 state: at most `N` calls of `π`, `π⁻¹` and `H` and programmed points (`callCost`). -/
 def Reachable (N : Nat) (s : RomSim) (c : RomCache) : Prop :=
   ∃ (γ : Type) (X : OracleComp LSpec γ) (a : γ), Common.QueryCostAtMost X callCost N ∧
-    ((a, s), c) ∈ support (runS X (Common.SimState.init Common.SState.zero) ∅)
+    ((a, s), c) ∈ support (runS X (Common.SimState.init Common.KState320.zero) ∅)
 
 /-- A state reached by a computation of cost at most `N` has size at most `N`. -/
 theorem Reachable.sized {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c) :
@@ -114,19 +114,19 @@ inputs is an edge or is asked at a point that holds an answer with probability a
 theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M : Nat}
     (hs : s.edges.length ≤ N) (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain)
     (hL : KeysWithin c2 L2) (hM : L2.length ≤ M) :
-    Pr{let d ← $ᵗ Common.SDigest}[¬ Ready s (c2.cacheQuery (.inl key) d)
-        ((List.range shape.n).map fun b ↦ oodState shape (Digest320.ofRpm d) b)] ≤
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ Ready s (c2.cacheQuery (.inl key) d)
+        ((List.range shape.n).map fun b ↦ oodState shape (digest320Equiv.symm d) b)] ≤
       ((shape.n : ℕ) : ℝ≥0∞) * (((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) := by
-  have hinj : ∀ b, b < 256 → Function.Injective fun d : Common.SDigest ↦
-      oodState shape (Digest320.ofRpm d) b := fun b hb d d' h ↦
+  have hinj : ∀ b, b < 256 → Function.Injective fun d : Common.DigestBytes320 ↦
+      oodState shape (digest320Equiv.symm d) b := fun b hb d d' h ↦
     digest320Equiv.symm.injective (oodState_inj hb hb h).1
-  have hstep : ∀ b ∈ List.range shape.n, Pr{let d ← $ᵗ Common.SDigest}[
-      ¬ FreshAt s (c2.cacheQuery (.inl key) d) (oodState shape (Digest320.ofRpm d) b)] ≤
+  have hstep : ∀ b ∈ List.range shape.n, Pr{let d ← $ᵗ Common.DigestBytes320}[
+      ¬ FreshAt s (c2.cacheQuery (.inl key) d) (oodState shape (digest320Equiv.symm d) b)] ≤
         ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
     intro b hb
     have hb' : b < 256 := (List.mem_range.mp hb).trans_le hn
-    have hkinj : Function.Injective fun d : Common.SDigest ↦
-        simKey s (oodState shape (Digest320.ofRpm d) b) := fun d d' h ↦
+    have hkinj : Function.Injective fun d : Common.DigestBytes320 ↦
+        simKey s (oodState shape (digest320Equiv.symm d) b) := fun d d' h ↦
       hinj b hb' (simKey_inj (by rw [oodState_cap, oodState_cap]) h)
     have h1 := prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq (hinj b hb')
       (s.edges.map Prod.fst)
@@ -146,7 +146,7 @@ theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim)
   refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
     ((Common.Interactive.prEvent_exists_mem_list_le _ (List.range shape.n)
       (fun b d ↦ ¬ FreshAt s (c2.cacheQuery (.inl key) d)
-        (oodState shape (Digest320.ofRpm d) b)) hstep).trans (by rw [List.length_range]))
+        (oodState shape (digest320Equiv.symm d) b)) hstep).trans (by rw [List.length_range]))
   by_contra hc
   exact hd fun x hx ↦ by
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
@@ -182,7 +182,7 @@ theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Size
     (ε := ((n + 2 : ℕ) : ℝ≥0∞) * coordError) fun t ht ↦ ?_).trans ?_
   · have hready := not_not.mp ht
     refine (prEvent_ood_twice_le (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
-      Common.SState.zero.2 (List.range (n + 2)) s t.2 ?_ ?_ hready
+      Common.KState320.zero.2 (List.range (n + 2)) s t.2 ?_ ?_ hready
       (fun p1 p2 ↦ if (p2.all fun x ↦ !inK x) = true then
         pure (some (⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1, evalWords (pick.committed m) p1⟩⟩ :
           LazyCommitted n)) else pure none)
@@ -327,7 +327,7 @@ private theorem lazyOps_pure {α : Type} (a : α) :
 /-- The commitment stage from the first states of the two random oracles. -/
 noncomputable def headRunS (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp ((HeadResult × RomSim) × RomCache) :=
-  runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.SState.zero) ∅
+  runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.KState320.zero) ∅
 
 /-- **The commitment stage is refused rarely.** -/
 theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}

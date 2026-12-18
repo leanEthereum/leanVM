@@ -26,6 +26,9 @@ at a result that the challenges of the history determine as the program says (`T
 
 namespace LeanPcs.Zk
 
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
+  findNonceM_natural claimSeedWith_natural oodPointWith_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
@@ -679,8 +682,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨y, hy, hz⟩ := hz
     have key : y.1.2 = σ ∧ CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) c y.2 ∧
         ∀ c', CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) y.2 c' →
-          (∀ q ∈ ps, c' (.inl ((tr.word q).flatMap K.toBytes)) =
-            some (Digest320.toRpm ((tr.levels.getD 0 #[]).getD q default))) ∧
+          (∀ q ∈ ps, c' (.inl (hKey ((tr.word q).flatMap K.toBytes))) =
+            some (digest320Equiv ((tr.levels.getD 0 #[]).getD q default))) ∧
           NodesIn c' tr.height tr.levels := by
       rcases hcases with ⟨rfl, rfl⟩ | ⟨hi, b, hb, rfl, rfl⟩
       · simp only [ite_true] at hy

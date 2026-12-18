@@ -140,15 +140,16 @@ theorem card_point_inv (m : Nat) :
 /-! ## A coordinate takes a value -/
 
 /-- The `24` bytes of a digest from which the coordinate is read. -/
-def coordBytes (d : Common.SDigest) : Vector UInt8 24 := Vector.ofFn fun i : Fin 24 ↦ d[8 + i.val]
+def coordBytes (d : Common.DigestBytes320) : Vector UInt8 24 :=
+  Vector.ofFn fun i : Fin 24 ↦ d[8 + i.val]
 
 /-- A byte of the `24` bytes of a digest. -/
-theorem coordBytes_getElem (d : Common.SDigest) (q : Nat) (hq : q < 24) :
+theorem coordBytes_getElem (d : Common.DigestBytes320) (q : Nat) (hq : q < 24) :
     (coordBytes d)[q] = d[8 + q] := by
   simp only [coordBytes, Vector.getElem_ofFn]
 
 /-- The digest as its `24` bytes from byte `8` and the others. -/
-def coordEquiv : Common.SDigest ≃ Vector UInt8 24 × Vector UInt8 16 where
+def coordEquiv : Common.DigestBytes320 ≃ Vector UInt8 24 × Vector UInt8 16 where
   toFun d := (coordBytes d,
     Vector.ofFn fun i : Fin 16 ↦ if h : i.val < 8 then d[i.val] else d[24 + i.val])
   invFun z := Vector.ofFn fun i : Fin 40 ↦
@@ -167,16 +168,16 @@ def coordEquiv : Common.SDigest ≃ Vector UInt8 24 × Vector UInt8 16 where
 
 /-- **The `24` bytes of a uniform state take a value with probability `2^-192`.** -/
 theorem prEvent_coordBytes_eq (t : Vector UInt8 24) :
-    Pr{let y ← $ᵗ Common.SState}[coordBytes y.1.1 = t] = 1 / 2 ^ 192 := by
-  have h1 : Pr{let y ← $ᵗ Common.SState}[coordBytes y.1.1 = t] =
-      Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[coordBytes z.1 = t] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest × Common.SRest)
+    Pr{let y ← $ᵗ Common.KState320}[coordBytes y.1.1 = t] = 1 / 2 ^ 192 := by
+  have h1 : Pr{let y ← $ᵗ Common.KState320}[coordBytes y.1.1 = t] =
+      Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[coordBytes z.1 = t] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320 × Common.KRest320)
       (β := Common.KCap) fun z ↦ coordBytes z.1 = t
-  have h2 : Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[coordBytes z.1 = t] =
-      Pr{let d ← $ᵗ Common.SDigest}[coordBytes d = t] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest) (β := Common.SRest)
+  have h2 : Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[coordBytes z.1 = t] =
+      Pr{let d ← $ᵗ Common.DigestBytes320}[coordBytes d = t] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320) (β := Common.KRest320)
       fun d ↦ coordBytes d = t
-  have h3 : Pr{let d ← $ᵗ Common.SDigest}[coordBytes d = t] =
+  have h3 : Pr{let d ← $ᵗ Common.DigestBytes320}[coordBytes d = t] =
       Pr{let z ← $ᵗ (Vector UInt8 24 × Vector UInt8 16)}[z.1 = t] :=
     SampleableType.prEvent_uniformSample_equiv coordEquiv fun z ↦ z.1 = t
   have h4 : Pr{let z ← $ᵗ (Vector UInt8 24 × Vector UInt8 16)}[z.1 = t] =
@@ -206,14 +207,14 @@ theorem getD_drop_digestBytes (v : KeccakState) (q : Nat) (hq : q < 24) :
   rw [e, getD_lanesBytes _ _ (by simp; omega), hlist _ (by omega)]
 
 /-- A byte of the digest of a state on bytes, as a byte of its lanes. -/
-theorem getElem_digest_ofRpm (y : Common.SState) (j : Nat) (hj : j < 40) :
-    y.1.1[j] = (wordBytes ((SState.ofRpm y)[j / 8]'(by omega))).getD (j % 8) 0 := by
-  have := shake_toRpm_fst_fst (SState.ofRpm y) j hj
-  rwa [shake_toRpm_ofRpm] at this
+theorem getElem_digest_ofRpm (y : Common.KState320) (j : Nat) (hj : j < 40) :
+    y.1.1[j] = (wordBytes ((state320Equiv.symm y)[j / 8]'(by omega))).getD (j % 8) 0 := by
+  have := state320_fst_fst (state320Equiv.symm y) j hj
+  rwa [state320Equiv.apply_symm_apply] at this
 
 /-- **The bytes the coordinate is read from** are the `24` bytes of the digest from byte `8`. -/
-theorem drop_digestBytes_eq (y : Common.SState) :
-    (KeccakHash.digestBytes (stateDigest (SState.ofRpm y))).drop (32 - 24) =
+theorem drop_digestBytes_eq (y : Common.KState320) :
+    (KeccakHash.digestBytes (stateDigest (state320Equiv.symm y))).drop (32 - 24) =
       (coordBytes y.1.1).toList := by
   refine List.ext_getElem ?_ fun q h1 h2 ↦ ?_
   · rw [length_drop_digestBytes, Vector.length_toList]
@@ -223,8 +224,8 @@ theorem drop_digestBytes_eq (y : Common.SState) :
     exact (getElem_digest_ofRpm y (8 + q) (by omega)).symm
 
 /-- **The coordinate read from a state is the element of its `24` bytes.** -/
-theorem oodCoord_eq (y : Common.SState) :
-    oodCoord (SState.ofRpm y) = elementOfBytes (coordBytes y.1.1).toList :=
+theorem oodCoord_eq (y : Common.KState320) :
+    oodCoord (state320Equiv.symm y) = elementOfBytes (coordBytes y.1.1).toList :=
   congrArg elementOfBytes (drop_digestBytes_eq y)
 
 /-- **`24` bytes are determined by their element.** -/
@@ -252,8 +253,8 @@ theorem elementOfBytes_inj24 {B B' : Bytes} (hB : B.length = 24) (hB' : B'.lengt
 /-- **The coordinate read from a uniform state takes a value with probability at most
 `2^-192`.** -/
 theorem prEvent_oodCoord_eq (z : E) :
-    Pr{let y ← $ᵗ Common.SState}[oodCoord (SState.ofRpm y) = z] ≤ 1 / 2 ^ 192 := by
-  by_cases hz : ∃ y₀ : Common.SState, oodCoord (SState.ofRpm y₀) = z
+    Pr{let y ← $ᵗ Common.KState320}[oodCoord (state320Equiv.symm y) = z] ≤ 1 / 2 ^ 192 := by
+  by_cases hz : ∃ y₀ : Common.KState320, oodCoord (state320Equiv.symm y₀) = z
   · obtain ⟨y₀, rfl⟩ := hz
     refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans (prEvent_coordBytes_eq (coordBytes y₀.1.1)).le
     rw [oodCoord_eq, oodCoord_eq] at hy
@@ -264,8 +265,8 @@ theorem prEvent_oodCoord_eq (z : E) :
 /-! ## The rooted states of the simulator -/
 
 /-- **A step of the simulator adds at most one rooted state.** -/
-theorem rooted_simStep (q : Common.PermutationQuery Common.SState) (s : RomSim) (c : RomCache)
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
+theorem rooted_simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
     w.1.2.chains.length ≤ s.chains.length + 1 := by
   cases q with
   | inverse y =>
@@ -285,7 +286,7 @@ theorem rooted_simStep (q : Common.PermutationQuery Common.SState) (s : RomSim) 
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, hv, rfl⟩ := hw
         simp
-      · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
         · rw [simStep_of_unpad_none c hx hch hm] at hw
           simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨v, hv, rfl⟩ := hw
@@ -365,8 +366,8 @@ theorem sized3_of_mem_support_runS {α : Type} (X : OracleComp LSpec α) {Q N : 
 /-! ## The calls of a point, on the whole support -/
 
 /-- A new edge keeps the answers of the simulator and answers its input. -/
-theorem forwardLookup_cons_new {edges : Common.PermutationEdges Common.SState}
-    {x : Common.SState} (y : Common.SState) (hx : Common.forwardLookup edges x = none) :
+theorem forwardLookup_cons_new {edges : Common.PermutationEdges Common.KState320}
+    {x : Common.KState320} (y : Common.KState320) (hx : Common.forwardLookup edges x = none) :
     (∀ x' y', Common.forwardLookup edges x' = some y' →
       Common.forwardLookup ((x, y) :: edges) x' = some y') ∧
       Common.forwardLookup ((x, y) :: edges) x = some y := by
@@ -375,8 +376,8 @@ theorem forwardLookup_cons_new {edges : Common.PermutationEdges Common.SState}
   exact h
 
 /-- **A call of `π` keeps the answers of the simulator and leaves its input answered.** -/
-theorem simStep_forward_support {s : RomSim} {c : RomCache} {x : Common.SState}
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep (.forward x) s c)) :
+theorem simStep_forward_support {s : RomSim} {c : RomCache} {x : Common.KState320}
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep (.forward x) s c)) :
     (∀ x' y', Common.forwardLookup s.edges x' = some y' →
       Common.forwardLookup w.1.2.edges x' = some y') ∧
       Common.forwardLookup w.1.2.edges x = some w.1.1 := by
@@ -386,7 +387,7 @@ theorem simStep_forward_support {s : RomSim} {c : RomCache} {x : Common.SState}
       simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
       obtain ⟨v, hv, rfl⟩ := hw
       exact forwardLookup_cons_new _ hx
-    · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+    · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
       · rw [simStep_of_unpad_none c hx hch hm] at hw
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, hv, rfl⟩ := hw
@@ -402,14 +403,15 @@ theorem simStep_forward_support {s : RomSim} {c : RomCache} {x : Common.SState}
 
 /-- **The inputs of a list are answered by the simulator with the coordinates of a list**: each
 is an edge whose answer gives the coordinate. -/
-def Held (s : RomSim) (xs : List Common.SState) (zs : List E) : Prop :=
+def Held (s : RomSim) (xs : List Common.KState320) (zs : List E) : Prop :=
   List.Forall₂ (fun x z ↦ ∃ y, Common.forwardLookup s.edges x = some y ∧
-    oodCoord (SState.ofRpm y) = z) xs zs
+    oodCoord (state320Equiv.symm y) = z) xs zs
 
 /-- Inputs answered with coordinates are as many, and each is answered with its own. -/
-theorem Held.getD {s : RomSim} {xs : List Common.SState} {zs : List E} (h : Held s xs zs) :
+theorem Held.getD {s : RomSim} {xs : List Common.KState320} {zs : List E} (h : Held s xs zs) :
     zs.length = xs.length ∧ ∀ i (hi : i < xs.length), ∃ y,
-      Common.forwardLookup s.edges xs[i] = some y ∧ oodCoord (SState.ofRpm y) = zs.getD i 0 := by
+      Common.forwardLookup s.edges xs[i] = some y ∧
+        oodCoord (state320Equiv.symm y) = zs.getD i 0 := by
   unfold Held at h
   induction h with
   | nil => exact ⟨rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩
@@ -423,8 +425,8 @@ theorem Held.getD {s : RomSim} {xs : List Common.SState} {zs : List E} (h : Held
 theorem runS_mapM_perm_cons {ι : Type} (u : ι → KeccakState) (b : ι) (bs : List ι) (s : RomSim)
     (c : RomCache) :
     runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
-      simStep (.forward (SState.toRpm (u b))) s c >>= fun w ↦
-        (fun v ↦ ((oodCoord (SState.ofRpm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
+      simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
+        (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
           runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
   rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
   simp only [bind_map_left, bind_pure_comp, runS_map]
@@ -437,7 +439,7 @@ theorem held_of_mem_support {ι : Type} (u : ι → KeccakState) :
       w ∈ support (runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c) →
       (∀ x y, Common.forwardLookup s.edges x = some y →
         Common.forwardLookup w.1.2.edges x = some y) ∧
-        Held w.1.2 (bs.map fun b ↦ SState.toRpm (u b)) w.1.1
+        Held w.1.2 (bs.map fun b ↦ state320Equiv (u b)) w.1.1
   | [], s, c, w, hw => by
     rw [List.mapM_nil, runS_pure] at hw
     simp only [support_pure, Set.mem_singleton_iff] at hw
@@ -454,7 +456,7 @@ theorem held_of_mem_support {ι : Type} (u : ι → KeccakState) :
 /-- **Inputs that the simulator answers are answered again alike**, and nothing changes. -/
 theorem runS_held {ι : Type} (u : ι → KeccakState) :
     ∀ (bs : List ι) (zs : List E) (s : RomSim) (c : RomCache),
-      Held s (bs.map fun b ↦ SState.toRpm (u b)) zs →
+      Held s (bs.map fun b ↦ state320Equiv (u b)) zs →
       runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c = pure ((zs, s), c)
   | [], zs, s, c, h => by
     obtain rfl := List.forall₂_nil_left_iff.mp h
@@ -467,13 +469,13 @@ theorem runS_held {ι : Type} (u : ι → KeccakState) :
 
 /-- **The inputs of a list are answered outside a capacity**: each is an edge of the simulator,
 to a state of another capacity. -/
-def CapFree (cap : Common.KCap) (s : RomSim) (xs : List Common.SState) : Prop :=
+def CapFree (cap : Common.KCap) (s : RomSim) (xs : List Common.KState320) : Prop :=
   ∀ x ∈ xs, ∃ y, Common.forwardLookup s.edges x = some y ∧ y.2 ≠ cap
 
 /-- **After a new input is answered** by a state of another capacity, the other inputs of that
 capacity are still new. -/
-theorem ready_next {s : RomSim} {c : RomCache} {x : Common.SState} {cap : Common.KCap}
-    {xs : List Common.SState} {s' : RomSim} {c' : RomCache} {y : Common.SState}
+theorem ready_next {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Common.KCap}
+    {xs : List Common.KState320} {s' : RomSim} {c' : RomCache} {y : Common.KState320}
     (hxcap : x.2 = cap) (hxn : x ∉ xs) (hcap : ∀ x' ∈ xs, x'.2 = cap) (hready : Ready s c xs)
     (he : s'.edges = (x, y) :: s.edges)
     (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
@@ -493,11 +495,11 @@ theorem ready_next {s : RomSim} {c : RomCache} {x : Common.SState} {cap : Common
 probability `2^-512` for each. -/
 theorem prEvent_not_capFree_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) :
     ∀ (bs : List ι) (s : RomSim) (c : RomCache),
-      (bs.map fun b ↦ SState.toRpm (u b)).Nodup →
-      (∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap) →
-      Ready s c (bs.map fun b ↦ SState.toRpm (u b)) →
+      (bs.map fun b ↦ state320Equiv (u b)).Nodup →
+      (∀ x ∈ bs.map fun b ↦ state320Equiv (u b), x.2 = cap) →
+      Ready s c (bs.map fun b ↦ state320Equiv (u b)) →
       Pr{let w ← runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[
-          ¬ CapFree cap w.1.2 (bs.map fun b ↦ SState.toRpm (u b))] ≤
+          ¬ CapFree cap w.1.2 (bs.map fun b ↦ state320Equiv (u b))] ≤
         bs.length * (1 / 2 ^ 512) := by
   intro bs
   induction bs with
@@ -509,10 +511,10 @@ theorem prEvent_not_capFree_le {ι : Type} (u : ι → KeccakState) (cap : Commo
     intro s c hnd hcap hready
     simp only [List.map_cons] at hnd hcap hready ⊢
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
-    have hx : FreshAt s c (SState.toRpm (u b)) := hready _ List.mem_cons_self
+    have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
     rw [runS_mapM_perm_cons, (hdist.bind_left _).prEvent_eq, bind_map_left]
-    refine (prEvent_bind_le_prEvent_add _ _ (fun y : Common.SState ↦ y.2 = cap) _
+    refine (prEvent_bind_le_prEvent_add _ _ (fun y : Common.KState320 ↦ y.2 = cap) _
       (ε := bs.length * (1 / 2 ^ 512)) fun y hy ↦ ?_).trans ?_
     · rw [prEvent_map]
       have hr := ready_next (hcap _ List.mem_cons_self) hxn
@@ -538,11 +540,11 @@ theorem prEvent_not_capFree_le {ι : Type} (u : ι → KeccakState) (cap : Commo
 probability at most `2^-192` for each coordinate. -/
 theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) :
     ∀ (bs : List ι) (s : RomSim) (c : RomCache) (target : List E),
-      (bs.map fun b ↦ SState.toRpm (u b)).Nodup →
-      (∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap) →
-      Ready s c (bs.map fun b ↦ SState.toRpm (u b)) →
+      (bs.map fun b ↦ state320Equiv (u b)).Nodup →
+      (∀ x ∈ bs.map fun b ↦ state320Equiv (u b), x.2 = cap) →
+      Ready s c (bs.map fun b ↦ state320Equiv (u b)) →
       Pr{let w ← runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[
-          w.1.1 = target ∧ CapFree cap w.1.2 (bs.map fun b ↦ SState.toRpm (u b))] ≤
+          w.1.1 = target ∧ CapFree cap w.1.2 (bs.map fun b ↦ state320Equiv (u b))] ≤
         (1 / 2 ^ 192) ^ bs.length := by
   intro bs
   induction bs with
@@ -554,7 +556,7 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
     intro s c target hnd hcap hready
     simp only [List.map_cons] at hnd hcap hready ⊢
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
-    have hx : FreshAt s c (SState.toRpm (u b)) := hready _ List.mem_cons_self
+    have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
     rw [runS_mapM_perm_cons, (hdist.bind_left _).prEvent_eq, bind_map_left]
     cases target with
@@ -564,7 +566,7 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
       exact (prEvent_eq_zero_of_forall_not _ _ fun v h ↦ List.cons_ne_nil _ _ h.1).le
     | cons z tl =>
       refine (prEvent_bind_le_prEvent_mul_of_forall_le _ _
-        (fun y : Common.SState ↦ oodCoord (SState.ofRpm y) = z ∧ y.2 ≠ cap) _
+        (fun y : Common.KState320 ↦ oodCoord (state320Equiv.symm y) = z ∧ y.2 ≠ cap) _
         (ε := (1 / 2 ^ 192) ^ bs.length) (fun y hy ↦ ?_) fun y hy ↦ ?_).trans ?_
       · rw [prEvent_map]
         have hr := ready_next (hcap _ List.mem_cons_self) hxn
@@ -577,7 +579,7 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
       · rw [prEvent_map]
         refine prEvent_eq_zero_of_forall_mem_support _ _ fun v hv hq ↦ hy ?_
         obtain ⟨y', hy', hcapy⟩ := hq.2 _ List.mem_cons_self
-        have hyy : Common.forwardLookup v.1.2.edges (SState.toRpm (u b)) = some y :=
+        have hyy : Common.forwardLookup v.1.2.edges (state320Equiv (u b)) = some y :=
           (held_of_mem_support u bs _ _ v hv).1 _ _ (by
             rw [(hnext y).1]
             exact forwardLookup_cons_self _ _ _)
@@ -592,8 +594,8 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
 /-! ## The inputs of the point of a fresh root -/
 
 /-- The inputs of the out-of-domain point of a root. -/
-def oodInputs (shape : Shape) (root : Digest320) : List Common.SState :=
-  (List.range shape.n).map fun b ↦ SState.toRpm (oodInput shape root b)
+def oodInputs (shape : Shape) (root : Digest320) : List Common.KState320 :=
+  (List.range shape.n).map fun b ↦ state320Equiv (oodInput shape root b)
 
 /-- The inputs of a point are distinct. -/
 theorem oodInputs_nodup (shape : Shape) (hn : shape.n ≤ 256) (root : Digest320) :
@@ -604,7 +606,7 @@ theorem oodInputs_nodup (shape : Shape) (hn : shape.n ≤ 256) (root : Digest320
 
 /-- The inputs of a point have the zero capacity. -/
 theorem oodInputs_cap (shape : Shape) (root : Digest320) :
-    ∀ x ∈ oodInputs shape root, x.2 = Common.SState.zero.2 := by
+    ∀ x ∈ oodInputs shape root, x.2 = Common.KState320.zero.2 := by
   intro x hx
   obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
   exact oodState_cap _ _ _
@@ -616,30 +618,30 @@ most `(N + M + 1) / 2^320`, an edge or an answered point being that of at most o
 theorem prEvent_not_ready_once_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M : Nat}
     (hs : s.edges.length ≤ N) (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain)
     (hL : KeysWithin c2 L2) (hM : L2.length ≤ M) :
-    Pr{let d ← $ᵗ Common.SDigest}[¬ Ready s (c2.cacheQuery (.inl key) d)
-        (oodInputs shape (Digest320.ofRpm d))] ≤ ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
-  have hone : ∀ {κ : Type} (hit : κ → Common.SDigest → Prop),
+    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ Ready s (c2.cacheQuery (.inl key) d)
+        (oodInputs shape (digest320Equiv.symm d))] ≤ ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+  have hone : ∀ {κ : Type} (hit : κ → Common.DigestBytes320 → Prop),
       (∀ g d d', hit g d → hit g d' → d = d') →
-        ∀ g, Pr{let d ← $ᵗ Common.SDigest}[hit g d] ≤ 1 / 2 ^ 320 := by
+        ∀ g, Pr{let d ← $ᵗ Common.DigestBytes320}[hit g d] ≤ 1 / 2 ^ 320 := by
     intro κ hit huniq g
     by_cases hg : ∃ d₀, hit g d₀
     · obtain ⟨d₀, hd₀⟩ := hg
       exact (prEvent_mono _ _ _ fun d hd ↦ huniq g d d₀ hd hd₀).trans
         (prEvent_uniform_sDigest_eq d₀)
     · exact (prEvent_eq_zero_of_forall_not _ _ fun d hd ↦ hg ⟨d, hd⟩).le.trans zero_le
-  have h1 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.SDigest)
+  have h1 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.DigestBytes320)
     (s.edges.map Prod.fst)
-    (fun x d ↦ ∃ b < shape.n, oodState shape (Digest320.ofRpm d) b = x) (ε := 1 / 2 ^ 320)
-    fun x _ ↦ hone (fun x d ↦ ∃ b < shape.n, oodState shape (Digest320.ofRpm d) b = x)
+    (fun x d ↦ ∃ b < shape.n, oodState shape (digest320Equiv.symm d) b = x) (ε := 1 / 2 ^ 320)
+    fun x _ ↦ hone (fun x d ↦ ∃ b < shape.n, oodState shape (digest320Equiv.symm d) b = x)
       (fun x d d' ⟨b, hb, e⟩ ⟨b', hb', e'⟩ ↦
       digest320Equiv.symm.injective
         (oodState_inj (hb.trans_le hn) (hb'.trans_le hn) (e.trans e'.symm)).1) x
-  have h2 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.SDigest)
+  have h2 := Common.Interactive.prEvent_exists_mem_list_le ($ᵗ Common.DigestBytes320)
     (Sum.inl key :: L2)
-    (fun t d ↦ ∃ b < shape.n, simKey s (oodState shape (Digest320.ofRpm d) b) = t)
+    (fun t d ↦ ∃ b < shape.n, simKey s (oodState shape (digest320Equiv.symm d) b) = t)
     (ε := 1 / 2 ^ 320)
     fun t _ ↦ hone
-      (fun t d ↦ ∃ b < shape.n, simKey s (oodState shape (Digest320.ofRpm d) b) = t)
+      (fun t d ↦ ∃ b < shape.n, simKey s (oodState shape (digest320Equiv.symm d) b) = t)
       (fun t d d' ⟨b, hb, e⟩ ⟨b', hb', e'⟩ ↦
       digest320Equiv.symm.injective
         (oodState_inj (hb.trans_le hn) (hb'.trans_le hn)
@@ -770,13 +772,13 @@ theorem plantRun_point_le (shape : Shape) (hn : shape.n ≤ 256) (height : Nat) 
     (c : RomCache) (target : List E) :
     Pr{let z ← plantRun shape height s c}[
         Ready s z.1.2 (oodInputs shape (rootAt height z.1.1)) ∧ z.2.1.1 = target ∧
-          CapFree Common.SState.zero.2 z.2.1.2 (oodInputs shape (rootAt height z.1.1))] ≤
+          CapFree Common.KState320.zero.2 z.2.1.2 (oodInputs shape (rootAt height z.1.1))] ≤
       (1 / 2 ^ 192) ^ shape.n := by
   unfold plantRun
   refine prEvent_bind_le_of_forall_le _ _ _ fun t ↦ ?_
   rw [prEvent_map]
   by_cases hr : Ready s t.2 (oodInputs shape (rootAt height t.1))
-  · have := prEvent_point_eq_le (oodInput shape (rootAt height t.1)) Common.SState.zero.2
+  · have := prEvent_point_eq_le (oodInput shape (rootAt height t.1)) Common.KState320.zero.2
       (List.range shape.n) s t.2 target (oodInputs_nodup shape hn _) (oodInputs_cap shape _) hr
     rw [List.length_range] at this
     exact (prEvent_mono _ _ _ fun w hw ↦ hw.2).trans this
@@ -789,7 +791,7 @@ theorem plantRun_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) {N : Nat} {
     {c : RomCache} (hs : Sized N s c) (k : Nat) :
     Pr{let z ← plantRun shape (k + 1) s c}[
         ¬(Ready s z.1.2 (oodInputs shape (rootAt (k + 1) z.1.1)) ∧
-          CapFree Common.SState.zero.2 z.2.1.2 (oodInputs shape (rootAt (k + 1) z.1.1)))] ≤
+          CapFree Common.KState320.zero.2 z.2.1.2 (oodInputs shape (rootAt (k + 1) z.1.1)))] ≤
       ((k + 1 : ℕ) : ℝ≥0∞) * (((N + 2 ^ (k + 1) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
         ((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 +
           (shape.n : ℝ≥0∞) * (1 / 2 ^ 512) := by
@@ -801,7 +803,7 @@ theorem plantRun_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) {N : Nat} {
     (ε := (shape.n : ℝ≥0∞) * (1 / 2 ^ 512)) fun t ht ↦ ?_).trans (add_le_add ?_ le_rfl)
   · rw [prEvent_map]
     have hr := not_not.mp ht
-    have := prEvent_not_capFree_le (oodInput shape (rootAt (k + 1) t.1)) Common.SState.zero.2
+    have := prEvent_not_capFree_le (oodInput shape (rootAt (k + 1) t.1)) Common.KState320.zero.2
       (List.range shape.n) s t.2 (oodInputs_nodup shape hn _) (oodInputs_cap shape _) hr
     rw [List.length_range] at this
     exact (prEvent_mono _ _ _ fun w hw hfree ↦ hw ⟨hr, hfree⟩).trans this
@@ -879,7 +881,7 @@ theorem plant_step_proved {choice : ZeroKnowledgeChoice}
   refine prEvent_bind_le_uniform _ _ G P
     (fun z u ↦ (Ready st.2.1 z.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
         (rootAt (zkHeight choice.n choice.logInvRate) z.1.1)) ∧
-      CapFree Common.SState.zero.2 z.2.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
+      CapFree Common.KState320.zero.2 z.2.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
         (rootAt (zkHeight choice.n choice.logInvRate) z.1.1))) ∧
       PlantPost choice N st (plantOut st z) u) (fun u ↦ ?_) ?_
     fun z hz u hR ↦ h _ (by rw [support_map]; exact Set.mem_image_of_mem _ hz) u hR.2
@@ -890,7 +892,7 @@ theorem plant_step_proved {choice : ZeroKnowledgeChoice}
   · refine (prEvent_mono_of_support _ _
       (fun z ↦ ¬(Ready st.2.1 z.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
           (rootAt (zkHeight choice.n choice.logInvRate) z.1.1)) ∧
-        CapFree Common.SState.zero.2 z.2.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
+        CapFree Common.KState320.zero.2 z.2.1.2 (oodInputs ⟨choice.n + 2, choice.logInvRate⟩
           (rootAt (zkHeight choice.n choice.logInvRate) z.1.1))) ∨ ¬SimInv z.2.1.2 z.2.2)
       fun z hz hno ↦ ?_).trans ((prEvent_or_le _ _ _).trans ?_)
     · by_contra hc

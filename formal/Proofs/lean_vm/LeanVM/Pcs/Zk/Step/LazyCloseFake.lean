@@ -44,7 +44,7 @@ in the run of the honest table's strategy in the environment after the distingui
 the history turns bad (`GBad`) with probability at most `wordsError Q`. -/
 def EverBadLe : Prop :=
   ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         turnsBad realPick}[b] ≤ ENNReal.ofReal (wordsError Q)
 
 /-- **The history turns bad with the same probability on the two tables**, after each choice of
@@ -118,7 +118,7 @@ theorem lazy_close_fake_of (hbad : EverBadLe) : LazyCloseFake := by
   have key : ∀ pick : (n : Nat) → Vector K (2 ^ n) → Pick n,
       Pr{let b ← lazyWorld false pick distinguisher}[b = true] =
         Pr{let x ← strategyRun plainBase pick distinguisher
-            (Common.SimState.init Common.SState.zero, ∅)}[x.1 = true] := fun pick ↦ by
+            (Common.SimState.init Common.KState320.zero, ∅)}[x.1 = true] := fun pick ↦ by
     rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map]
   rw [key, key]
   unfold strategyRun

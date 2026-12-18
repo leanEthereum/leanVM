@@ -2,6 +2,7 @@ module
 
 public import Security.LeanPcsZeroKnowledge
 public import Common.MonadMorphism
+public import LeanVM.Pcs.Natural
 
 /-!
 # The honest prover of leanPCS with a tree hash of its own
@@ -24,6 +25,9 @@ With `H = shake256_320With π` they are the statement's (`Zk.commit_eq_commitH`,
 @[expose] public section
 
 namespace LeanPcs
+
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
+  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
@@ -343,88 +347,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
   (H : Bytes → m Digest320) (π : KeccakState → m KeccakState)
 
 include hpure hbind
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a duplexing. -/
-theorem duplex_natural (sp : Sponge) :
-    φ (duplex π sp) = duplex (fun x ↦ φ (π x)) sp := by
-  simp only [duplex, hbind, hpure]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with an absorption. -/
-theorem absorb_natural (sp : Sponge) (x : E) (t : Nat) :
-    φ (absorb π sp x t) = absorb (fun x ↦ φ (π x)) sp x t := by
-  unfold absorb
-  split <;> simp only [hbind, hpure, duplex_natural φ hpure hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a squeeze. -/
-theorem squeeze_natural (sp : Sponge) :
-    φ (squeeze π sp) = squeeze (fun x ↦ φ (π x)) sp := by
-  unfold squeeze
-  split <;> simp only [hbind, hpure, duplex_natural φ hpure hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the absorption of a nonce. -/
-theorem absorbNonce_natural (sp : Sponge) (x : E) :
-    φ (absorbNonce π sp x) = absorbNonce (fun x ↦ φ (π x)) sp x := by
-  simp only [absorbNonce, hbind, hpure, absorb_natural φ hpure hbind, duplex_natural φ hpure hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a nonce search. -/
-theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
-    φ (LeanVM.Prover.searchM π bits sp start count) =
-      LeanVM.Prover.searchM (fun x ↦ φ (π x)) bits sp start count
-  | _, 0 => hpure _
-  | start, count + 1 => by
-    simp only [LeanVM.Prover.searchM, hbind, absorbNonce_natural φ hpure hbind]
-    refine bind_congr fun r ↦ ?_
-    split
-    · exact hpure _
-    · exact searchM_natural bits sp (start + 1) count
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a proof-of-work search. -/
-theorem findNonceM_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    φ (LeanVM.Prover.findNonceM π bits sp fuel) =
-      LeanVM.Prover.findNonceM (fun x ↦ φ (π x)) bits sp fuel :=
-  searchM_natural φ hpure hbind π bits sp 0 fuel
-
-/-- A monad morphism commutes with `Array.mapM`. -/
-theorem arrayMapM_natural {α β : Type} (f : α → m β) (arr : Array α) :
-    φ (arr.mapM f) = arr.mapM fun a ↦ φ (f a) := by
-  rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList,
-    HashSig.OverPermutation.map_natural φ hpure hbind,
-    HashSig.OverPermutation.mapM_natural φ hpure hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] hpure in
-/-- A monad morphism commutes with SHAKE256-320's absorption. -/
-theorem shakeAbsorbWith_natural : ∀ (count : Nat) (state : KeccakState) (data : Bytes),
-    φ (shakeAbsorbWith π count state data) = shakeAbsorbWith (fun x ↦ φ (π x)) count state data
-  | 0, _, _ => rfl
-  | count + 1, state, data => by
-    simp only [shakeAbsorbWith, hbind]
-    exact bind_congr fun s ↦ shakeAbsorbWith_natural count s _
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- **SHAKE256-320 over `π` through a monad morphism `φ`** is SHAKE256-320 over `φ ∘ π`. -/
-theorem shake256_320With_natural (data : Bytes) :
-    φ (shake256_320With π data) = shake256_320With (fun x ↦ φ (π x)) data := by
-  simp only [shake256_320With, hbind, hpure, shakeAbsorbWith_natural φ hbind]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the claim's seed. -/
-theorem claimSeedWith_natural (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) :
-    φ (claimSeedWith π shape commitment claim) =
-      claimSeedWith (fun x ↦ φ (π x)) shape commitment claim := by
-  simp only [claimSeedWith, hbind, shake256_320With_natural φ hpure hbind]
-
-/-- A monad morphism commutes with the out-of-domain point. -/
-theorem oodPointWith_natural (shape : Shape) (root : Digest320) :
-    φ (oodPointWith π shape root) = oodPointWith (fun x ↦ φ (π x)) shape root := by
-  simp only [oodPointWith, hbind, hpure, HashSig.OverPermutation.mapM_natural φ hpure hbind,
-    keccak256With_natural φ hpure hbind]
 
 /-- A monad morphism commutes with the climb of the levels. -/
 theorem climbLevelsH_natural : ∀ (height : Nat) (nodes : List (Nat × Digest320)) (bytes : Bytes),

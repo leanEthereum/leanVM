@@ -46,12 +46,14 @@ theorem EdgesLe.trans {σ₁ σ₂ σ₃ : RomSim} (h₁ : EdgesLe σ₁ σ₂) 
 
 /-- **A permutation in `Id` answers as the simulator**: at every forward call the edges answer. -/
 def PermExt (σ : RomSim) (π : KeccakState → Id KeccakState) : Prop :=
-  ∀ (x : KeccakState) (y : Common.SState),
-    Common.forwardLookup σ.edges (SState.toRpm x) = some y → π x = SState.ofRpm y
+  ∀ (x : KeccakState) (y : Common.KState320),
+    Common.forwardLookup σ.edges (state320Equiv x) = some y → π x = state320Equiv.symm y
 
-/-- **A hash in `Id` answers as the cache of `H`**: at every point the cache answers. -/
+/-- **A hash in `Id` answers as the cache of `H`**: at every point whose input of the hash the
+cache answers. -/
 def HashExt (c : RomCache) (H : Bytes → Id Digest320) : Prop :=
-  ∀ (data : Bytes) (u : Common.SDigest), c (.inl data) = some u → H data = Digest320.ofRpm u
+  ∀ (data : Bytes) (u : Common.DigestBytes320),
+    c (.inl (hKey data)) = some u → H data = digest320Equiv.symm u
 
 theorem PermExt.mono {σ σ' : RomSim} {π : KeccakState → Id KeccakState} (h : PermExt σ' π)
     (hle : EdgesLe σ σ') : PermExt σ π := fun x y hx ↦ h x y (hle _ _ hx)
@@ -62,28 +64,29 @@ theorem HashExt.mono {c c' : RomCache} {H : Bytes → Id Digest320} (h : HashExt
 /-- Some hash and some permutation in `Id` answer as the oracles. -/
 theorem exists_ext (σ : RomSim) (c : RomCache) :
     ∃ (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState), HashExt c H ∧ PermExt σ π := by
-  refine ⟨fun data ↦ (((c (.inl data) : Option Common.SDigest).map Digest320.ofRpm).getD default :
-      Digest320),
-    fun x ↦ (((Common.forwardLookup σ.edges (SState.toRpm x)).map SState.ofRpm).getD default :
-      KeccakState), fun data u hu ↦ ?_, fun x y hx ↦ ?_⟩
-  · show ((c (.inl data) : Option Common.SDigest).map Digest320.ofRpm).getD default = _
+  refine ⟨fun data ↦ (((c (.inl (hKey data)) : Option Common.DigestBytes320).map
+      digest320Equiv.symm).getD default : Digest320),
+    fun x ↦ (((Common.forwardLookup σ.edges (state320Equiv x)).map
+      state320Equiv.symm).getD default : KeccakState), fun data u hu ↦ ?_, fun x y hx ↦ ?_⟩
+  · show ((c (.inl (hKey data)) : Option Common.DigestBytes320).map
+      digest320Equiv.symm).getD default = _
     rw [hu]
     rfl
-  · show ((Common.forwardLookup σ.edges (SState.toRpm x)).map SState.ofRpm).getD default = _
+  · show ((Common.forwardLookup σ.edges (state320Equiv x)).map state320Equiv.symm).getD default = _
     rw [hx]
     rfl
 
 /-! ## The edges -/
 
 /-- The newest edge answers its source, and the older edges the other states. -/
-theorem forwardLookup_cons (a b : Common.SState) (edges : Common.PermutationEdges Common.SState)
-    (x : Common.SState) :
+theorem forwardLookup_cons (a b : Common.KState320)
+    (edges : Common.PermutationEdges Common.KState320) (x : Common.KState320) :
     Common.forwardLookup ((a, b) :: edges) x =
       if a = x then some b else Common.forwardLookup edges x := by
   rw [Common.forwardLookup]
 
 /-- An edge at a state that had none keeps every forward call. -/
-theorem edgesLe_cons {σ σ' : RomSim} {a b : Common.SState}
+theorem edgesLe_cons {σ σ' : RomSim} {a b : Common.KState320}
     (hnone : Common.forwardLookup σ.edges a = none) (he : σ'.edges = (a, b) :: σ.edges) :
     EdgesLe σ σ' := by
   intro x y h
@@ -97,8 +100,8 @@ forward call was answered at. -/
 def SrcNodup (σ : RomSim) : Prop := (σ.edges.map Prod.fst).Nodup
 
 /-- An answered forward call is an edge. -/
-theorem mem_of_forwardLookup : ∀ (edges : Common.PermutationEdges Common.SState)
-    (x y : Common.SState), Common.forwardLookup edges x = some y → (x, y) ∈ edges
+theorem mem_of_forwardLookup : ∀ (edges : Common.PermutationEdges Common.KState320)
+    (x y : Common.KState320), Common.forwardLookup edges x = some y → (x, y) ∈ edges
   | [], _, _, h => by simp [Common.forwardLookup] at h
   | (a, b) :: edges, x, y, h => by
     rw [forwardLookup_cons] at h
@@ -111,8 +114,8 @@ theorem mem_of_forwardLookup : ∀ (edges : Common.PermutationEdges Common.SStat
 
 /-- A forward call answered by a suffix of edges whose sources are distinct is answered alike by
 all of them. -/
-theorem forwardLookup_of_suffix : ∀ (ext edges : Common.PermutationEdges Common.SState)
-    (x y : Common.SState), ((ext ++ edges).map Prod.fst).Nodup →
+theorem forwardLookup_of_suffix : ∀ (ext edges : Common.PermutationEdges Common.KState320)
+    (x y : Common.KState320), ((ext ++ edges).map Prod.fst).Nodup →
     Common.forwardLookup edges x = some y → Common.forwardLookup (ext ++ edges) x = some y
   | [], _, _, _, _, h => h
   | (a, b) :: ext, edges, x, y, hnd, h => by
@@ -140,7 +143,7 @@ theorem SrcNodup.of_suffix {σ σ' : RomSim} (hnd : SrcNodup σ') (hs : σ.edges
 
 /-- A replayed step of the simulator only adds an edge. -/
 theorem replayStep_suffix (σ : RomSim)
-    (e : Common.PermutationQuery Common.SState × Common.SState) :
+    (e : Common.PermutationQuery Common.KState320 × Common.KState320) :
     σ.edges <:+ (Common.replayStep σ e).edges := by
   obtain ⟨q, a⟩ := e
   cases q with
@@ -157,12 +160,12 @@ theorem replayStep_suffix (σ : RomSim)
 
 /-- A call of the adversary's oracles only adds an edge. -/
 theorem advImpl2_suffix (t : RSpec.Domain) (σ : RomSim) {z}
-    (hz : z ∈ support ((Common.advImpl2 Common.shakePadding t).run σ)) :
+    (hz : z ∈ support ((Common.advImpl2 Common.padding320 t).run σ)) :
     σ.edges <:+ z.2.edges := by
   rcases t with n | m | q
   · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
   · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
-  · rw [Common.simulator2_step_replay Common.shakePadding q σ hz]
+  · rw [Common.simulator2_step_replay Common.padding320 q σ hz]
     exact replayStep_suffix _ _
 
 /-- **Any computation of the game only adds edges to the simulator's.** -/
@@ -182,7 +185,7 @@ theorem runR_edges_suffix (X : OracleComp LSpec α) (σ : RomSim) (c : RomCache)
     rcases t with t | ⟨data, digest⟩ | leaves
     · have hz' : z ∈ support (runR (liftM (LSpec.query (.inl t))) σ c) := hz
       rw [runR_query_inl] at hz'
-      exact forall_mem_support_simulateQ_run_of_bad (Common.advImpl2 Common.shakePadding)
+      exact forall_mem_support_simulateQ_run_of_bad (Common.advImpl2 Common.padding320)
         (fun σ' ↦ σ.edges <:+ σ'.edges) (fun q s hs y hy ↦ hs.trans (advImpl2_suffix q s hy)) _
         (List.suffix_refl _) z.1 (Common.fst_mem_support_of_mem_support_rom hz')
     · have hz' : z ∈ support (runR (lazyOps.program data digest) σ c) := hz
@@ -200,17 +203,18 @@ theorem runR_edges_suffix (X : OracleComp LSpec α) (σ : RomSim) (c : RomCache)
 holds the answer. -/
 theorem mem_support_runR_hash {data : Bytes} {σ : RomSim} {c : RomCache}
     {z : (Digest320 × RomSim) × RomCache} (hz : z ∈ support (runR (lazyOps.hash data) σ c)) :
-    z.1.2 = σ ∧ c ≤ z.2 ∧ z.2 (.inl data) = some (Digest320.toRpm z.1.1) := by
+    z.1.2 = σ ∧ c ≤ z.2 ∧ z.2 (.inl (hKey data)) = some (digest320Equiv z.1.1) := by
   rw [runR_hash, support_map] at hz
   obtain ⟨r, hr, rfl⟩ := hz
-  obtain ⟨hle, hat, -⟩ := Common.roStep_support (hs := HFS) (.inl data) c hr
+  obtain ⟨hle, hat, -⟩ := Common.roStep_support (hs := HFS) (.inl (hKey data)) c hr
   refine ⟨rfl, hle, ?_⟩
-  rw [hat, LeanVM.RpmVcv.digest320ToRpm_ofRpm]
+  rw [hat, digest320Equiv.apply_symm_apply]
 
 /-- A forward step of the simulator: its edges answer the call, and keep every forward call they
 answered. -/
-theorem simulator2_forward_support (x : Common.SState) (σ : RomSim) {z : Common.SState × RomSim}
-    (hz : z ∈ support ((Common.simulator2 Common.shakePadding (.forward x)).run σ)) :
+theorem simulator2_forward_support (x : Common.KState320) (σ : RomSim)
+    {z : Common.KState320 × RomSim}
+    (hz : z ∈ support ((Common.simulator2 Common.padding320 (.forward x)).run σ)) :
     Common.forwardLookup z.2.edges x = some z.1 ∧ EdgesLe σ z.2 := by
   simp only [Common.simulator2, StateT.run_mk] at hz
   split at hz
@@ -232,12 +236,13 @@ answered and holds the answer, and the cache keeps what it held. -/
 theorem mem_support_runR_perm {x : KeccakState} {σ : RomSim} {c : RomCache}
     {z : (KeccakState × RomSim) × RomCache} (hz : z ∈ support (runR (lazyOps.perm x) σ c)) :
     EdgesLe σ z.1.2 ∧ c ≤ z.2 ∧
-      ∃ y, Common.forwardLookup z.1.2.edges (SState.toRpm x) = some y ∧ z.1.1 = SState.ofRpm y := by
+      ∃ y, Common.forwardLookup z.1.2.edges (state320Equiv x) = some y ∧
+        z.1.1 = state320Equiv.symm y := by
   have hz' : z ∈ support (runR (liftM (LSpec.query (.inl (.inr (.inr (.forward x)))))) σ c) := hz
   rw [runR_query_inl] at hz'
   have hc := Common.le_of_mem_support_run _ c hz'
   have h1 := Common.fst_mem_support_of_mem_support_rom hz'
-  simp only [toRSpec, permQueryToS, simulateQ_map, simulateQ_query, OracleQuery.input_query,
+  simp only [toRSpec, RpmVcv.mapQ, simulateQ_map, simulateQ_query, OracleQuery.input_query,
     OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map, support_map,
     Set.mem_image] at h1
   obtain ⟨p, hp, hpz⟩ := h1
@@ -313,7 +318,7 @@ theorem mem_support_runR_hpImplL (t : HPSpec.Domain) {σ : RomSim} {c : RomCache
   rcases t with data | x
   · obtain ⟨h1, h2, h3⟩ := mem_support_runR_hash (data := data) hz
     refine ⟨by rw [h1]; exact EdgesLe.refl _, h2, fun H π hH _ ↦ ?_⟩
-    exact (hH data _ h3).trans (LeanVM.RpmVcv.digest320OfRpm_toRpm _)
+    exact (hH data _ h3).trans (digest320Equiv.symm_apply_apply _)
   · obtain ⟨h1, h2, y, h3, h4⟩ := mem_support_runR_perm (x := x) hz
     exact ⟨h1, h2, fun H π _ hπ ↦ (hπ x y h3).trans h4.symm⟩
 

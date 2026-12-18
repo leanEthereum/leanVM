@@ -26,6 +26,9 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 
 namespace LeanPcs.Zk.M2
 
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
+  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceM stackWordFast)
@@ -127,7 +130,7 @@ theorem quiet_inl (t : ZSpec.Domain) :
   intro σ s z hz
   rw [run_query] at hz
   have h : (lazyImpl loggedBase (.inl t)).run σ = simulateQ loggedBase.oracle
-      ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run σ) := rfl
+      ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ) := rfl
   rw [h] at hz
   have hinv : ∀ (t : HFSpec.Domain) (s' : Logged), planted s'.2 = planted s.2 →
       ∀ y ∈ support ((loggedBase.oracle t).run s'), planted y.2.2 = planted s.2 := by
@@ -145,7 +148,7 @@ theorem quiet_inl (t : ZSpec.Domain) :
 /-- The logged run of the programming of a point. -/
 theorem run_program (data : Bytes) (digest : Digest320) (σ : RomSim) (s : Logged) :
     run (lazyOps.program data digest) σ s =
-      pure (((), σ), (s.1.cacheQuery (.inl data) (Digest320.toRpm digest),
+      pure (((), σ), (s.1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         s.2 ++ [.opened data])) :=
   rfl
 
@@ -472,7 +475,7 @@ theorem prEvent_m2_le {ε : ℝ≥0∞}
     (distinguisher : ZeroKnowledgeDistinguisher) :
     Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ε := by
   have hrun : lazyWorldLogged distinguisher = (fun z ↦ (z.1.1, z.2.2)) <$>
-      M2.run (lazyGame false realPick distinguisher) (Common.SimState.init Common.SState.zero)
+      M2.run (lazyGame false realPick distinguisher) (Common.SimState.init Common.KState320.zero)
         (∅, []) := by
     simp only [lazyWorldLogged, M2.run, StateT.run'_eq, StateT.run_map, Functor.map_map]
   rw [hrun, prEvent_map, M2.lazyGame_eq, M2.run_bind]

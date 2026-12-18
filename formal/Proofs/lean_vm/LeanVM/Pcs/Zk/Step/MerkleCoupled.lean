@@ -42,14 +42,14 @@ oracles. -/
 theorem runL_query_inl (t : ZSpec.Domain) (σ : RomSim) (s : RomCache × List LazyEvent) :
     runL (liftM (LSpec.query (.inl t))) σ s =
       (simulateQ loggedBase.oracle
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run σ)).run s := by
+        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run s := by
   simp [runL, lazyImpl]
 
 /-- A programmed point in the logged run: written in the cache of `H` and logged as opened. -/
 theorem runL_program (data : Bytes) (digest : Digest320) (σ : RomSim)
     (s : RomCache × List LazyEvent) :
     runL (lazyOps.program data digest) σ s =
-      pure (((), σ), (s.1.cacheQuery (.inl data) (Digest320.toRpm digest),
+      pure (((), σ), (s.1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         s.2 ++ [LazyEvent.opened data])) := by
   simp [runL, lazyOps, lazyImpl, loggedBase]
 
@@ -408,7 +408,7 @@ theorem opened_append_of_ne {log : List LazyEvent} {event : LazyEvent}
 theorem CacheRel.note {L : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel L c s) : CacheRel [] c (s.1, s.2 ++ [LazyEvent.planted L]) where
   other := hg.other
-  same d hd := hg.same d (by rwa [pending_note] at hd)
+  same k hk := hg.same k fun d hd ↦ hk d ((pending_note L s.2 d).mpr hd)
   hidden d hd := hg.hidden d (by rwa [pending_note] at hd)
   touched d hd := by
     rcases hg.touched d hd with h | h
@@ -435,32 +435,35 @@ theorem pending_append_opened (e : List Bytes) (log : List LazyEvent) (d data : 
 /-- **Programming `H` at an opened leaf keeps the caches related**: the leaf was planted and the
 real cache holds its digest. -/
 theorem CacheRel.program {c : RomCache} {s : RomCache × List LazyEvent} (hg : CacheRel [] c s)
-    {data : Bytes} {u : Common.SDigest} (hc : c (.inl data) = some u)
+    {data : Bytes} {u : Common.DigestBytes320} (hc : c (.inl (hKey data)) = some u)
     (hpl : ∃ event ∈ s.2, data ∈ event.leaves) :
-    CacheRel [] c (s.1.cacheQuery (.inl data) u, s.2 ++ [LazyEvent.opened data]) where
+    CacheRel [] c (s.1.cacheQuery (.inl (hKey data)) u, s.2 ++ [LazyEvent.opened data]) where
   other x := by
-    show c (.inr x) = (s.1.cacheQuery (.inl data) u) (.inr x)
+    show c (.inr x) = (s.1.cacheQuery (.inl (hKey data)) u) (.inr x)
     rw [QueryCache.cacheQuery_of_ne _ _ (by simp)]
     exact hg.other x
-  same d hd := by
-    rw [pending_append_opened] at hd
-    show c (.inl d) = (s.1.cacheQuery (.inl data) u) (.inl d)
-    by_cases hdd : d = data
-    · subst hdd
+  same k hk := by
+    show c (.inl k) = (s.1.cacheQuery (.inl (hKey data)) u) (.inl k)
+    by_cases hkk : k = hKey data
+    · subst hkk
       rw [QueryCache.cacheQuery_self, hc]
-    · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)]
-      exact hg.same d fun hp ↦ hd ⟨hp, hdd⟩
+    · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hkk)]
+      refine hg.same k fun d hd hkd ↦ ?_
+      by_cases hdd : d = data
+      · exact hkk (hdd ▸ hkd)
+      · exact hk d ((pending_append_opened [] s.2 data d).mpr ⟨hd, hdd⟩) hkd
   hidden d hd := by
     rw [pending_append_opened] at hd
-    show (s.1.cacheQuery (.inl data) u) (.inl d) = none
+    show (s.1.cacheQuery (.inl (hKey data)) u) (.inl (hKey d)) = none
     rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hd.2)]
     exact hg.hidden d hd.1
   touched d hd := by
     by_cases hdd : d = data
     · subst hdd; exact Or.inr (by simp)
-    · have hd' : s.1 (.inl d) ≠ none := by
-        rwa [show (s.1.cacheQuery (.inl data) u, s.2 ++ [LazyEvent.opened data]).1 (.inl d) =
-          s.1 (.inl d) from QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)] at hd
+    · have hd' : s.1 (.inl (hKey d)) ≠ none := by
+        rwa [show (s.1.cacheQuery (.inl (hKey data)) u, s.2 ++ [LazyEvent.opened data]).1
+            (.inl (hKey d)) = s.1 (.inl (hKey d)) from
+          QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)] at hd
       rcases hg.touched d hd' with h | h
       · exact Or.inl (List.mem_append_left _ h)
       · exact Or.inr (List.mem_append_left _ h)
@@ -477,7 +480,8 @@ caches are related with `L` planted, the leaves of `L` are distinct and pending,
 cache has no answer at them. -/
 theorem CacheRel.plant_pre {L : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel [] c s) :
-    BadX L s.2 ∨ (CacheRel L c s ∧ (∀ d ∈ L, Pending L s.2 d ∧ c (.inl d) = none) ∧ L.Nodup) := by
+    BadX L s.2 ∨
+      (CacheRel L c s ∧ (∀ d ∈ L, Pending L s.2 d ∧ c (.inl (hKey d)) = none) ∧ L.Nodup) := by
   by_cases hb : BadX L s.2
   · exact Or.inl hb
   refine Or.inr ?_
@@ -492,25 +496,27 @@ theorem CacheRel.plant_pre {L : List Bytes} {c : RomCache} {s : RomCache × List
     obtain ⟨before, after, heq⟩ := List.append_of_mem hmem
     obtain ⟨event, hev, hde⟩ := hg.opened before after d heq
     exact hnp d hd ⟨event, heq ▸ List.mem_append_left _ hev, hde⟩
-  have hnh : ∀ d ∈ L, LazyEvent.hashed d ∉ s.2 := by
+  have hnh : ∀ d ∈ L, LazyEvent.hashed (hKey d) ∉ s.2 := by
     intro d hd hmem
     obtain ⟨before, after, heq⟩ := List.append_of_mem hmem
     exact hb (Or.inl ⟨d, before, after, heq, fun h ↦ hno d hd (heq ▸ List.mem_append_left _ h),
       Or.inl hd⟩)
-  have hcl : ∀ d ∈ L, s.1 (.inl d) = none := by
+  have hcl : ∀ d ∈ L, s.1 (.inl (hKey d)) = none := by
     intro d hd
     by_contra h
     rcases hg.touched d h with h | h
     · exact hnh d hd h
     · exact hno d hd h
-  have hc : ∀ d ∈ L, c (.inl d) = none := by
+  have hc : ∀ d ∈ L, c (.inl (hKey d)) = none := by
     intro d hd
-    rw [hg.same d fun hp ↦ ?_]
+    rw [hg.same (hKey d) fun x hp hx ↦ ?_]
     · exact hcl d hd
-    · rcases hp.1 with h | h
+    · have hxd : x = d := (hKey_injective hx).symm
+      subst hxd
+      rcases hp.1 with h | h
       · simp at h
-      · exact hnp d hd h
-  refine ⟨⟨hg.other, fun d hd ↦ hg.same d fun hp ↦ hd ⟨hp.1.mono (List.nil_subset _)
+      · exact hnp x hd h
+  refine ⟨⟨hg.other, fun k hk ↦ hg.same k fun x hp ↦ hk x ⟨hp.1.mono (List.nil_subset _)
     (List.Subset.refl _), hp.2⟩, fun d hd ↦ ?_, hg.touched, hg.opened⟩,
     fun d hd ↦ ⟨⟨Or.inl hd, hno d hd⟩, hc d hd⟩, hnd.sublist (List.sublist_append_right _ _)⟩
   by_cases hdl : d ∈ L
@@ -588,7 +594,7 @@ theorem evalDistEq_pair_uniform {α β : Type} [SampleableType α] [SampleableTy
 
 /-- A uniform digest of bytes, read on lanes, is `uniformDigest`. -/
 theorem uniformDigest_evalDistEq :
-    (Digest320.ofRpm <$> ($ᵗ Common.SDigest) : ProbComp Digest320) =ᵈ
+    (digest320Equiv.symm <$> ($ᵗ Common.DigestBytes320) : ProbComp Digest320) =ᵈ
       uniformDigest.toProbComp := by
   have h1 : ($ᵗ Fin (2 ^ 64 - 1 + 1) : ProbComp _) =ᵈ $ᵗ Fin (2 ^ 64 - 1 + 1) := EvalDistEq.refl _
   have h2 := evalDistEq_pair_uniform (α := Fin (2 ^ 64 - 1 + 1)) _ h1
@@ -602,48 +608,49 @@ theorem uniformDigest_evalDistEq :
     simpa only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def] using h
   refine EvalDistEq.trans ?_ hdraws.symm
   refine evalDistEq_of_forall_prEvent_eq_output fun d ↦ ?_
-  have hcard : Nat.card DigestDraws = Nat.card Common.SDigest :=
+  have hcard : Nat.card DigestDraws = Nat.card Common.DigestBytes320 :=
     (Nat.card_congr (Equiv.ofBijective _ digestOfDraws_bijective)).trans
-      (Nat.card_congr LeanVM.RpmVcv.digest320Equiv)
+      (Nat.card_congr digest320Equiv)
   obtain ⟨r, rfl⟩ := digestOfDraws_bijective.surjective d
-  have hl : Pr{let u ← $ᵗ Common.SDigest}[Digest320.ofRpm u = digestOfDraws r] =
-      Pr{let u ← $ᵗ Common.SDigest}[u = Digest320.toRpm (digestOfDraws r)] :=
-    prEvent_congr _ _ _ fun u ↦ ⟨fun h ↦ by rw [← h, LeanVM.RpmVcv.digest320ToRpm_ofRpm],
-      fun h ↦ by rw [h, LeanVM.RpmVcv.digest320OfRpm_toRpm]⟩
+  have hl : Pr{let u ← $ᵗ Common.DigestBytes320}[digest320Equiv.symm u = digestOfDraws r] =
+      Pr{let u ← $ᵗ Common.DigestBytes320}[u = digest320Equiv (digestOfDraws r)] :=
+    prEvent_congr _ _ _ fun u ↦ ⟨fun h ↦ by rw [← h, digest320Equiv.apply_symm_apply],
+      fun h ↦ by rw [h, digest320Equiv.symm_apply_apply]⟩
   have hr : Pr{let x ← $ᵗ DigestDraws}[digestOfDraws x = digestOfDraws r] =
       Pr{let x ← $ᵗ DigestDraws}[x = r] :=
     prEvent_congr _ _ _ fun x ↦ ⟨fun h ↦ digestOfDraws_bijective.injective h, fun h ↦ by rw [h]⟩
   rw [prEvent_map, prEvent_map, hl, hr, SampleableType.prEvent_uniformSample_eq_singleton_natCard,
     SampleableType.prEvent_uniformSample_eq_singleton_natCard, hcard]
 
-/-- The Merkle hash in the real run: a step of the random oracle `H`, read on lanes. -/
+/-- The Merkle hash in the real run: a step of the random oracle `H` at the input of the hash
+for the data, read on lanes. -/
 theorem runR_hash (data : Bytes) (σ : RomSim) (c : RomCache) :
     runR (lazyOps.hash data) σ c =
-      (fun r ↦ ((Digest320.ofRpm r.1, σ), r.2)) <$>
-        Common.roStep (hs := HFS) (.inl data) c := by
+      (fun r ↦ ((digest320Equiv.symm r.1, σ), r.2)) <$>
+        Common.roStep (hs := HFS) (.inl (hKey data)) c := by
   rw [← Common.romImpl_inr_run]
   simp [runR, lazyOps, lazyImpl, plainBase, toRSpec, Common.advImpl2]
 
 /-- **A fresh leaf hashed beside a uniform digest**: the same digest, which the real cache now
 holds at the leaf, the logged run's states as they were. -/
 theorem Coupled.plantLeaf (e : List Bytes) (data : Bytes) (c₀ : RomCache)
-    (s₀ : RomCache × List LazyEvent) (hc : c₀ (.inl data) = none) :
+    (s₀ : RomCache × List LazyEvent) (hc : c₀ (.inl (hKey data)) = none) :
     Coupled e (lazyOps.hash data) (lazyOps.lift (Rpm.liftCoins uniformDigest))
       (fun c s ↦ c = c₀ ∧ s = s₀)
-      fun d d' c s ↦ d = d' ∧ c = c₀.cacheQuery (.inl data) (Digest320.toRpm d) ∧
+      fun d d' c s ↦ d = d' ∧ c = c₀.cacheQuery (.inl (hKey data)) (digest320Equiv d) ∧
         s = s₀ := by
   rintro σ c s ⟨rfl, rfl⟩
   rw [runR_hash, runL_liftCoins, Common.roStep_of_none hc]
   simp only [map_bind, map_pure]
-  have e : ∀ X : ProbComp Common.SDigest, (X >>= fun u ↦
-      (pure ((Digest320.ofRpm u, σ), c.cacheQuery (.inl data) u) :
+  have e : ∀ X : ProbComp Common.DigestBytes320, (X >>= fun u ↦
+      (pure ((digest320Equiv.symm u, σ), c.cacheQuery (.inl (hKey data)) u) :
         ProbComp ((Digest320 × RomSim) × RomCache))) =
-      (fun d ↦ ((d, σ), c.cacheQuery (.inl data) (Digest320.toRpm d))) <$>
-        (Digest320.ofRpm <$> X) := by
+      (fun d ↦ ((d, σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv d))) <$>
+        (digest320Equiv.symm <$> X) := by
     intro X
-    simp [LeanVM.RpmVcv.digest320ToRpm_ofRpm, map_eq_bind_pure_comp]
-  change RelTriple (($ᵗ Common.SDigest) >>= fun u ↦
-    (pure ((Digest320.ofRpm u, σ), c.cacheQuery (.inl data) u) :
+    simp [digest320Equiv.apply_symm_apply, map_eq_bind_pure_comp]
+  change RelTriple (($ᵗ Common.DigestBytes320) >>= fun u ↦
+    (pure ((digest320Equiv.symm u, σ), c.cacheQuery (.inl (hKey data)) u) :
       ProbComp ((Digest320 × RomSim) × RomCache))) _ _
   rw [e]
   refine relTriple_map (relTriple_post_mono
@@ -662,15 +669,15 @@ theorem Coupled.of_pre {e : List Bytes} {X : OracleComp LSpec α} {Y : OracleCom
 cache now holds at the leaves, its other answers and the logged run's states as they were. -/
 theorem Coupled.plantLeaves (e : List Bytes) (leaf : ℕ → Bytes) :
     ∀ (is : List ℕ) (c₀ : RomCache) (s₀ : RomCache × List LazyEvent),
-      (∀ i ∈ is, c₀ (.inl (leaf i)) = none) → (is.map leaf).Nodup →
+      (∀ i ∈ is, c₀ (.inl (hKey (leaf i))) = none) → (is.map leaf).Nodup →
       Coupled e (is.mapM fun i ↦ lazyOps.hash (leaf i))
         (is.mapM fun _ ↦ lazyOps.lift (Rpm.liftCoins uniformDigest))
         (fun c s ↦ c = c₀ ∧ s = s₀)
         fun ds ds' c s ↦ ds = ds' ∧ s = s₀ ∧ ds.length = is.length ∧
           (∀ x, c (.inr x) = c₀ (.inr x)) ∧
-          (∀ d, d ∉ is.map leaf → c (.inl d) = c₀ (.inl d)) ∧
+          (∀ k, k ∉ (is.map leaf).map hKey → c (.inl k) = c₀ (.inl k)) ∧
           ∀ j (hj : j < is.length),
-            c (.inl (leaf is[j])) = some (Digest320.toRpm (ds.getD j default))
+            c (.inl (hKey (leaf is[j]))) = some (digest320Equiv (ds.getD j default))
   | [], c₀, s₀, _, _ => by
     simp only [List.mapM_nil]
     exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h.2, rfl, fun x ↦ by rw [h.1],
@@ -682,8 +689,8 @@ theorem Coupled.plantLeaves (e : List Bytes) (leaf : ℕ → Bytes) :
       fun d d' ↦ ?_
     refine Coupled.of_pre (P := d = d') (fun c s h ↦ h.1) fun hdd ↦ ?_
     subst hdd
-    have hc₁ : ∀ i' ∈ is, (c₀.cacheQuery (.inl (leaf i)) (Digest320.toRpm d))
-        (.inl (leaf i')) = none := by
+    have hc₁ : ∀ i' ∈ is, (c₀.cacheQuery (.inl (hKey (leaf i))) (digest320Equiv d))
+        (.inl (hKey (leaf i'))) = none := by
       intro i' hi'
       rw [QueryCache.cacheQuery_of_ne _ _ (by
         simpa using fun h : leaf i' = leaf i ↦ hnd.1 (h ▸ List.mem_map_of_mem hi'))]
@@ -694,11 +701,13 @@ theorem Coupled.plantLeaves (e : List Bytes) (leaf : ℕ → Bytes) :
     obtain ⟨rfl, hs, hlen, hother, hout, hin⟩ := h
     refine ⟨rfl, hs, by simp [hlen], fun x ↦ ?_, fun x hx ↦ ?_, fun j hj ↦ ?_⟩
     · rw [hother, QueryCache.cacheQuery_of_ne _ _ (by simp)]
-    · rw [List.map_cons, List.mem_cons, not_or] at hx
+    · rw [List.map_cons, List.map_cons, List.mem_cons, not_or] at hx
       rw [hout x hx.2, QueryCache.cacheQuery_of_ne _ _ (by simpa using hx.1)]
     · cases j with
       | zero =>
-        rw [List.getElem_cons_zero, hout _ hnd.1, QueryCache.cacheQuery_self]
+        rw [List.getElem_cons_zero,
+          hout _ fun h ↦ hnd.1 ((List.mem_map_of_injective hKey_injective).mp h),
+          QueryCache.cacheQuery_self]
         rfl
       | succ j =>
         rw [List.getElem_cons_succ, hin j (by simpa using hj)]
@@ -707,10 +716,14 @@ theorem Coupled.plantLeaves (e : List Bytes) (leaf : ℕ → Bytes) :
 /-- The caches stay related when the real cache gains answers at pending leaves. -/
 theorem CacheRel.of_pending {e : List Bytes} {c₀ c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel e c₀ s) (L : List Bytes) (hp : ∀ d ∈ L, Pending e s.2 d)
-    (hother : ∀ x, c (.inr x) = c₀ (.inr x)) (hout : ∀ d, d ∉ L → c (.inl d) = c₀ (.inl d)) :
+    (hother : ∀ x, c (.inr x) = c₀ (.inr x))
+    (hout : ∀ k, k ∉ L.map hKey → c (.inl k) = c₀ (.inl k)) :
     CacheRel e c s where
   other x := (hother x).trans (hg.other x)
-  same d hd := (hout d fun h ↦ hd (hp d h)).trans (hg.same d hd)
+  same k hk := by
+    refine (hout k fun h ↦ ?_).trans (hg.same k hk)
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp h
+    exact hk d (hp d hd) rfl
   hidden := hg.hidden
   touched := hg.touched
   opened := hg.opened
@@ -749,11 +762,11 @@ theorem isZ_levelsTail (k : ℕ) (level : Array Digest320) :
     rw [Array.mapM_eq_mapM_toList]
     exact (IsZ.mapM _ fun j ↦ isZ_hash _).map _
 
-/-- **The real cache holds the leaf digests of a tree**: at the bytes of each row of the matrix,
-the digest of level `0` at that row. -/
+/-- **The real cache holds the leaf digests of a tree**: at the input of the hash for the bytes
+of each row of the matrix, the digest of level `0` at that row. -/
 def LeavesIn (c : RomCache) (height : ℕ) (word : Word) (levels : Array (Array Digest320)) : Prop :=
-  ∀ x < 2 ^ height, c (.inl ((word x).flatMap K.toBytes)) =
-    some (Digest320.toRpm ((levels.getD 0 #[]).getD x default))
+  ∀ x < 2 ^ height, c (.inl (hKey ((word x).flatMap K.toBytes))) =
+    some (digest320Equiv ((levels.getD 0 #[]).getD x default))
 
 /-- A cache with more answers holds the leaf digests still. -/
 theorem LeavesIn.mono {c c' : RomCache} {height : ℕ} {word : Word}
@@ -769,7 +782,7 @@ theorem Coupled.plantTree (e : List Bytes) (height : ℕ) (word : Word) :
     Coupled e (Prover.buildTreeH lazyOps.hash height word)
       (plantLevels lazyOps height)
       (fun c s ↦ CacheRel e c s ∧
-        (∀ d ∈ leafContents height word, Pending e s.2 d ∧ c (.inl d) = none) ∧
+        (∀ d ∈ leafContents height word, Pending e s.2 d ∧ c (.inl (hKey d)) = none) ∧
         (leafContents height word).Nodup)
       fun tree levels c s ↦ tree = ⟨height, word, levels⟩ ∧ CacheRel e c s ∧
         LeavesIn c height word levels := by

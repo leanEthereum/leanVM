@@ -46,8 +46,9 @@ open scoped ENNReal
 
 /-- **Every input of `π` with the last nine lanes of a state is new and answered by `F`.** -/
 def FreshAll (s : RomSim) (c : RomCache) (state : KeccakState) : Prop :=
-  ∀ x : Common.SState,
-    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (SState.ofRpm x) i = Keccak.lane state i) → FreshF s c x
+  ∀ x : Common.KState320,
+    (∀ i, 16 ≤ i → i < 25 → Keccak.lane (state320Equiv.symm x) i = Keccak.lane state i) →
+      FreshF s c x
 
 /-- **The next duplex inputs of a sponge are new and answered by `F`**: all inputs with the last
 nine lanes of its state if no scalar waits, and those that hold the first waiting scalar
@@ -138,7 +139,7 @@ budget, a move at a time (`driveLazy_send`, `driveLazy_sample`, `driveLazy_grind
   lanes, or the answer is not rooted and an older rooted state has its capacity
   (`prEvent_cap_eq`); where the answer is rooted, it is the first rooted state of its capacity,
   and an input that keeps its last rate lane pads no message, the last byte of the block being
-  zero (`Common.shakePadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
+  zero (`Common.tagPadBytes`), so `simKey` is `F`'s (`simKey_of_unpad_none`).
 * Calls of `H` and programmed points keep `FreshF`. A scalar absorbed with none waiting turns
   `FreshAll` into `FreshStartAt` at it, and later scalars keep it.
 * A challenge: `challengeOf` of a uniform state is uniform on `E` (`Rom.sum_challengeOf_div`),

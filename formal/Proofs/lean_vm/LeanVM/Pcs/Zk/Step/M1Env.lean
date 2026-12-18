@@ -19,6 +19,9 @@ support of one move.
 
 namespace LeanPcs.Zk
 
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
+  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceM stackWordFast)
@@ -132,7 +135,7 @@ theorem hashOnly_inl (t : ZSpec.Domain) :
   have hrun : (inRom quietBase (liftM (LSpec.query (.inl t)) :
       OracleComp LSpec (LSpec.Range (.inl t)))).run s =
       (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (simulateQ loggedBase.oracle
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run s.1)).run s.2 := by
+        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run s.1)).run s.2 := by
     rw [inRom_run]
     simp only [simulateQ_query, OracleQuery.cont_query, OracleQuery.input_query, id_map]
     rfl
@@ -156,7 +159,7 @@ theorem logs_program (data : Bytes) (digest : Digest320) :
     Logs (lazyOps.program data digest) fun _ w ↦ w = [LazyEvent.opened data] := by
   intro s z hz
   have hrun : (inRom quietBase (lazyOps.program data digest)).run s =
-      pure ((), (s.1, (s.2.1.cacheQuery (.inl data) (Digest320.toRpm digest),
+      pure ((), (s.1, (s.2.1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         s.2.2 ++ [.opened data]))) := rfl
   rw [hrun, support_pure, Set.mem_singleton_iff] at hz
   subst hz

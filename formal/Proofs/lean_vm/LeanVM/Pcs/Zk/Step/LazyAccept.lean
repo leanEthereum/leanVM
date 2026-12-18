@@ -613,10 +613,10 @@ the same bytes. -/
 theorem prEvent_refusal_le (adversary : ZkCompletenessAdversary) :
     Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[b = false] ≤
       Pr{let x ← choiceRun plainBase (Complete.refusalDistinguisher adversary)
-            (Common.SimState.init Common.SState.zero, ∅) >>= refusalCauses}[x] := by
+            (Common.SimState.init Common.KState320.zero, ∅) >>= refusalCauses}[x] := by
   rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map, strategyRun]
   have hc : ∀ c ∈ support (choiceRun plainBase (Complete.refusalDistinguisher adversary)
-      (Common.SimState.init Common.SState.zero, ∅)),
+      (Common.SimState.init Common.KState320.zero, ∅)),
       Pr{let y ← strategyTail plainBase realPick c}[y.1 = false] ≤
         Pr{let x ← refusalCauses c}[x] := by
     intro c hc
@@ -637,7 +637,7 @@ theorem prEvent_refusal_le (adversary : ZkCompletenessAdversary) :
     simpa only [id_map'] using h2
   have key := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
     (choiceRun plainBase (Complete.refusalDistinguisher adversary)
-      (Common.SimState.init Common.SState.zero, ∅))
+      (Common.SimState.init Common.KState320.zero, ∅))
     (strategyTail plainBase realPick) refusalCauses (fun y ↦ y.1 = false) (fun x ↦ x)
     (fun c hc' ↦ by simpa only [id_map'] using hc c hc')
   simpa only [id_map'] using key

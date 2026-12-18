@@ -22,10 +22,10 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **What the logged random oracles record**: a query of `H`, the leaves of a planted tree, and a
-point where `H` is programmed, the bytes of an opened leaf. -/
+/-- **What the logged random oracles record**: a query of `H`, with its input, the leaves of a
+planted tree, and a point where `H` is programmed, the bytes of an opened leaf. -/
 inductive LazyEvent where
-  | hashed (data : Bytes)
+  | hashed (input : Bytes)
   | planted (leaves : List Bytes)
   | opened (data : Bytes)
 
@@ -36,7 +36,7 @@ def LazyEvent.leaves : LazyEvent → List Bytes
 
 /-- The query of `H` in a query of the two random oracles, if it is one. -/
 def hashedEvent : HFSpec.Domain → List LazyEvent
-  | .inr (.inl data) => [.hashed data]
+  | .inr (.inl input) => [.hashed input]
   | _ => []
 
 /-- **The two random oracles, logged**: `plainBase` with each query of `H`, each planted tree and
@@ -45,7 +45,7 @@ noncomputable def loggedBase : RomBase (StateT (RomCache × List LazyEvent) Prob
   oracle t := StateT.mk fun s ↦
     (fun r ↦ (r.1, (r.2, s.2 ++ hashedEvent t))) <$> (HFS.romImpl t).run s.1
   program data digest := modify fun s ↦
-    (s.1.cacheQuery (.inl data) digest, s.2 ++ [.opened data])
+    (s.1.cacheQuery (.inl (hKey data)) digest, s.2 ++ [.opened data])
   note leaves := modify fun s ↦ (s.1, s.2 ++ [.planted leaves])
 
 /-- **The Merkle-lazy world on the honest table with its log**: the bit, and the events in
@@ -54,12 +54,12 @@ noncomputable def lazyWorldLogged (distinguisher : ZeroKnowledgeDistinguisher) :
     ProbComp (Bool × List LazyEvent) :=
   (fun r ↦ (r.1, r.2.2)) <$>
     ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick distinguisher)).run'
-      (Common.SimState.init Common.SState.zero)).run (∅, [])
+      (Common.SimState.init Common.KState320.zero)).run (∅, [])
 
-/-- **Bad event `M1`**: `H` is queried at the bytes of a leaf of a planted tree, planted before or
-after the query, and not after that leaf was opened. -/
+/-- **Bad event `M1`**: `H` is queried at the input of the hash for the bytes of a leaf of a
+planted tree (`hKey`), planted before or after the query, and not after that leaf was opened. -/
 def M1 (log : List LazyEvent) : Prop :=
-  ∃ data before after, log = before ++ LazyEvent.hashed data :: after ∧
+  ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
     LazyEvent.opened data ∉ before ∧ ∃ event ∈ log, data ∈ event.leaves
 
 /-- **Bad event `M2`**: two leaves among those of all the planted trees have the same bytes. -/

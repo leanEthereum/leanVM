@@ -66,19 +66,20 @@ theorem duplexInput_keep (sp : Sponge) :
 
 /-- The duplex input of a sponge with no scalar waiting is squeeze-like. -/
 theorem squeezeLike_duplexInput (seed : KeccakState) :
-    SqueezeLike (SState.toRpm (duplexInput ⟨seed, [], none⟩)) := by
+    SqueezeLike (state320Equiv (duplexInput ⟨seed, [], none⟩)) := by
   intro i hi
-  rw [shake_ofRpm_toRpm, lane_eq_getElem _ _ (by omega), duplexInput, Vector.getElem_ofFn]
+  rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ (by omega), duplexInput,
+    Vector.getElem_ofFn]
   simp [pendingLanes, hi]
 
 /-- The duplex input of a sponge has the last rate lane of its state. -/
 theorem lastRate_duplexInput (sp : Sponge) :
-    lastRate (SState.toRpm (duplexInput sp)) = lastRate (SState.toRpm sp.state) := by
-  rw [lastRate, lastRate, shake_ofRpm_toRpm, shake_ofRpm_toRpm,
+    lastRate (state320Equiv (duplexInput sp)) = lastRate (state320Equiv sp.state) := by
+  rw [lastRate, lastRate, state320Equiv.symm_apply_apply, state320Equiv.symm_apply_apply,
     lane_eq_getElem _ _ (by norm_num), lane_eq_getElem _ _ (by norm_num)]
   exact duplexInput_keep sp ⟨16, by norm_num⟩ (by norm_num)
 
-/-- Two states of the same last nine lanes, as `shake_toRpm_keep` reads them. -/
+/-- Two states of the same last nine lanes, as `state320_keep` reads them. -/
 theorem keep_of_lanes {a b : KeccakState}
     (h : ∀ i, 16 ≤ i → i < 25 → Keccak.lane a i = Keccak.lane b i) :
     ∀ i : Fin 25, 16 ≤ i.val → a[i] = b[i] := by
@@ -89,11 +90,11 @@ theorem keep_of_lanes {a b : KeccakState}
 /-! ## An input that pads no message -/
 
 /-- Two states of one last rate lane have the same last byte of the rate. -/
-theorem lastByte_of_lastRate {a b : Common.SState} (h : lastRate a = lastRate b) :
+theorem lastByte_of_lastRate {a b : Common.KState320} (h : lastRate a = lastRate b) :
     a.1.2[95] = b.1.2[95] := by
-  have ha := shake_toRpm_fst_snd (SState.ofRpm a) 95 (by norm_num)
-  have hb := shake_toRpm_fst_snd (SState.ofRpm b) 95 (by norm_num)
-  rw [shake_toRpm_ofRpm] at ha hb
+  have ha := state320_fst_snd (state320Equiv.symm a) 95 (by norm_num)
+  have hb := state320_fst_snd (state320Equiv.symm b) 95 (by norm_num)
+  rw [state320Equiv.apply_symm_apply] at ha hb
   rw [lastRate, lastRate, lane_eq_getElem _ _ (by norm_num),
     lane_eq_getElem _ _ (by norm_num)] at h
   rw [ha, hb]
@@ -102,17 +103,17 @@ theorem lastByte_of_lastRate {a b : Common.SState} (h : lastRate a = lastRate b)
 /-- **An input whose capacity only rooted states of its last byte of the rate share pads no
 message**: the last byte of the block from such a rooted state is zero, and that of a padded
 message is not. So the simulator asks `F` at the input. -/
-theorem simKey_of_lastByte {s : RomSim} {x : Common.SState}
+theorem simKey_of_lastByte {s : RomSim} {x : Common.KState320}
     (h : ∀ r ∈ s.chains, r.1.2 = x.2 → r.1.1.2[95] = x.1.2[95]) : simKey s x = .inr x := by
   refine simKey_of_unpad_none fun r β hch ↦ ?_
   have hch' : s.chains.find? (fun p ↦ decide (p.1.2 = x.2)) = some (r, β) := hch
   have hcap := List.find?_some hch'
   simp only [decide_eq_true_eq] at hcap
   have hb : x.1.2[95] = r.1.2[95] := (h (r, β) (List.mem_of_find?_eq_some hch') hcap).symm
-  cases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with
+  cases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with
   | none => rfl
   | some m =>
-    exact absurd (Common.shakeNF_blockTo r x hb) (Common.not_shakeNF_of_pad m β _
+    exact absurd (Common.keccakNF320_blockTo r x hb) (Common.not_keccakNF320_of_pad m β _
       ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm))
 
 /-! ## What the invariant gives after the call -/
@@ -121,18 +122,18 @@ theorem simKey_of_lastByte {s : RomSim} {x : Common.SState}
 the simulator holds the seed and answers the duplex input of the seed by `y`, then the challenge
 of `y` is not zero, and the opening starts fresh from `y` at every scalar that no edge has in the
 first three lanes of its input. -/
-theorem samplePost_of_simInv {s : RomSim} {c : RomCache} {seed : KeccakState} {y : Common.SState}
+theorem samplePost_of_simInv {s : RomSim} {c : RomCache} {seed : KeccakState} {y : Common.KState320}
     (hinv : SimInv s c) (hseed : SeedAt s seed)
-    (hy : Common.forwardLookup s.edges (SState.toRpm (duplexInput ⟨seed, [], none⟩)) = some y) :
-    challengeOf (SState.ofRpm y) ≠ 0 ∧
-      ∀ g, (∀ e ∈ s.edges, headOf e.1 ≠ g) → FreshStartAt s c (SState.ofRpm y) g := by
+    (hy : Common.forwardLookup s.edges (state320Equiv (duplexInput ⟨seed, [], none⟩)) = some y) :
+    challengeOf (state320Equiv.symm y) ≠ 0 ∧
+      ∀ g, (∀ e ∈ s.edges, headOf e.1 ≠ g) → FreshStartAt s c (state320Equiv.symm y) g := by
   obtain ⟨h1, h2, h3, h4⟩ := hinv
   obtain ⟨xs, hxs, hes⟩ := hseed
   have hsq := squeezeLike_duplexInput seed
-  have hkeep := shake_toRpm_keep (duplexInput ⟨seed, [], none⟩) seed
+  have hkeep := state320_keep (duplexInput ⟨seed, [], none⟩) seed
     (duplexInput_keep ⟨seed, [], none⟩)
   have hlast := lastRate_duplexInput ⟨seed, [], none⟩
-  have hc : c (.inr (SState.toRpm (duplexInput ⟨seed, [], none⟩))) = some y :=
+  have hc : c (.inr (state320Equiv (duplexInput ⟨seed, [], none⟩))) = some y :=
     h3 _ y hy hsq fun r hr hcap ↦
       (h2 xs _ hes (Or.inr hxs) r hr (hcap.trans hkeep.1)).trans hlast.symm
   refine ⟨h4 _ y hc hsq, fun g hg x hlanes hhead ↦ ?_⟩
@@ -141,8 +142,8 @@ theorem samplePost_of_simInv {s : RomSim} {c : RomCache} {seed : KeccakState} {y
     | none => rfl
     | some y' => exact absurd hhead (hg (x, y') (mem_of_forwardLookup _ _ _ hl))
   have hxy : x.2 = y.2 ∧ x.1.2[95] = y.1.2[95] := by
-    have h := shake_toRpm_keep (SState.ofRpm x) (SState.ofRpm y) (keep_of_lanes hlanes)
-    rwa [shake_toRpm_ofRpm, shake_toRpm_ofRpm] at h
+    have h := state320_keep (state320Equiv.symm x) (state320Equiv.symm y) (keep_of_lanes hlanes)
+    rwa [state320Equiv.apply_symm_apply, state320Equiv.apply_symm_apply] at h
   have hkey : simKey s x = .inr x := simKey_of_lastByte fun r hr hcap ↦
     (lastByte_of_lastRate (h2 _ y hy (Or.inl hsq) r hr (hcap.trans hxy.1))).trans hxy.2.symm
   refine ⟨hnone, hkey, ?_⟩

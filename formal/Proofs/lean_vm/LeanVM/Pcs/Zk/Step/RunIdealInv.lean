@@ -32,43 +32,43 @@ open scoped ENNReal
 /-! ## The bytes of a state -/
 
 /-- **A squeeze-like state has a zero digest.** -/
-theorem digest_of_squeezeLike {x : Common.SState} (h : SqueezeLike x) :
+theorem digest_of_squeezeLike {x : Common.KState320} (h : SqueezeLike x) :
     x.1.1 = Vector.replicate 40 0 := by
   refine Vector.ext fun j hj ↦ ?_
-  have h1 := shake_toRpm_fst_fst (SState.ofRpm x) j hj
-  rw [shake_toRpm_ofRpm] at h1
-  rw [h1, ← lane_eq_getElem (SState.ofRpm x) (j / 8) (by omega), h (j / 8) (by omega),
+  have h1 := state320_fst_fst (state320Equiv.symm x) j hj
+  rw [state320Equiv.apply_symm_apply] at h1
+  rw [h1, ← lane_eq_getElem (state320Equiv.symm x) (j / 8) (by omega), h (j / 8) (by omega),
     wordBytes_zero_getD, Vector.getElem_replicate]
 
 /-- **A seed-like state has a zero capacity.** -/
-theorem cap_of_seedLike {x : Common.SState} (h : SeedLike x) : x.2 = Vector.replicate 64 0 := by
+theorem cap_of_seedLike {x : Common.KState320} (h : SeedLike x) : x.2 = Vector.replicate 64 0 := by
   refine Vector.ext fun j hj ↦ ?_
-  have h1 := shake_toRpm_snd (SState.ofRpm x) j hj
-  rw [shake_toRpm_ofRpm] at h1
-  rw [h1, ← lane_eq_getElem (SState.ofRpm x) ((136 + j) / 8) (by omega),
+  have h1 := state320_snd (state320Equiv.symm x) j hj
+  rw [state320Equiv.apply_symm_apply] at h1
+  rw [h1, ← lane_eq_getElem (state320Equiv.symm x) ((136 + j) / 8) (by omega),
     h ((136 + j) / 8) (by omega) (by omega), wordBytes_zero_getD, Vector.getElem_replicate]
 
 /-- **Two states of one last rate lane have the same last byte of the rate.** -/
-theorem lastByte_of_lastRate {r x : Common.SState} (h : lastRate r = lastRate x) :
+theorem lastByte_of_lastRate {r x : Common.KState320} (h : lastRate r = lastRate x) :
     x.1.2[95] = r.1.2[95] := by
-  have hx := shake_toRpm_fst_snd (SState.ofRpm x) 95 (by omega)
-  have hr := shake_toRpm_fst_snd (SState.ofRpm r) 95 (by omega)
-  rw [shake_toRpm_ofRpm] at hx hr
-  rw [hx, hr, ← lane_eq_getElem (SState.ofRpm x) ((40 + 95) / 8) (by omega),
-    ← lane_eq_getElem (SState.ofRpm r) ((40 + 95) / 8) (by omega)]
+  have hx := state320_fst_snd (state320Equiv.symm x) 95 (by omega)
+  have hr := state320_fst_snd (state320Equiv.symm r) 95 (by omega)
+  rw [state320Equiv.apply_symm_apply] at hx hr
+  rw [hx, hr, ← lane_eq_getElem (state320Equiv.symm x) ((40 + 95) / 8) (by omega),
+    ← lane_eq_getElem (state320Equiv.symm r) ((40 + 95) / 8) (by omega)]
   exact congrArg (fun w ↦ (wordBytes w).getD ((40 + 95) % 8) 0) h.symm
 
 /-! ## The coincidences of a uniform state -/
 
 /-- **The challenge of a uniform state takes a value with probability at most `2^-192`.** -/
 theorem prEvent_challengeOf_eq (c0 : E) :
-    Pr{let y ← $ᵗ Common.SState}[challengeOf (SState.ofRpm y) = c0] ≤ 1 / 2 ^ 192 := by
+    Pr{let y ← $ᵗ Common.KState320}[challengeOf (state320Equiv.symm y) = c0] ≤ 1 / 2 ^ 192 := by
   rw [SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter fun y : Common.SState ↦
-      challengeOf (SState.ofRpm y) = c0).card =
+  have hcard : (Finset.univ.filter fun y : Common.KState320 ↦
+      challengeOf (state320Equiv.symm y) = c0).card =
         (Finset.univ.filter fun v : KeccakState ↦ challengeOf v = c0).card := by
     rw [← Fintype.card_subtype, ← Fintype.card_subtype]
-    exact Fintype.card_congr (shakeStateEquiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
+    exact Fintype.card_congr (state320Equiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
   have hsum : ∀ {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePred p],
       (∑ u : γ, Rom.ind (p u)) = ((Finset.univ.filter p).card : ℝ≥0∞) := by
     intro γ _ p _
@@ -78,18 +78,18 @@ theorem prEvent_challengeOf_eq (c0 : E) :
   rw [hsum, hsum, Rom.card_kstate, E.card] at h
   have h1 : (Finset.univ.filter fun c : E ↦ c = c0).card = 1 := by
     simp [Finset.filter_eq']
-  rw [hcard, Common.card_sState, h, h1, Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat]
+  rw [hcard, Common.card_kState320, h, h1, Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat]
 
 /-- **The digest of a uniform state takes a value with probability at most `2^-192`.** -/
-theorem prEvent_digest_eq (d : Common.SDigest) :
-    Pr{let y ← $ᵗ Common.SState}[y.1.1 = d] ≤ 1 / 2 ^ 192 := by
-  have h1 : Pr{let y ← $ᵗ Common.SState}[y.1.1 = d] =
-      Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[z.1 = d] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest × Common.SRest)
+theorem prEvent_digest_eq (d : Common.DigestBytes320) :
+    Pr{let y ← $ᵗ Common.KState320}[y.1.1 = d] ≤ 1 / 2 ^ 192 := by
+  have h1 : Pr{let y ← $ᵗ Common.KState320}[y.1.1 = d] =
+      Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[z.1 = d] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320 × Common.KRest320)
       (β := Common.KCap) fun z ↦ z.1 = d
-  have h2 : Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[z.1 = d] =
-      Pr{let a ← $ᵗ Common.SDigest}[a = d] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest) (β := Common.SRest)
+  have h2 : Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[z.1 = d] =
+      Pr{let a ← $ᵗ Common.DigestBytes320}[a = d] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320) (β := Common.KRest320)
       fun a ↦ a = d
   rw [h1, h2, SampleableType.prEvent_uniformSample_eq_singleton, Common.card_vector_uInt8,
     show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul, one_div, Nat.cast_pow, Nat.cast_ofNat]
@@ -98,19 +98,19 @@ theorem prEvent_digest_eq (d : Common.SDigest) :
 /-- **The capacity of a uniform state is in a list** with probability at most the length of the
 list over `2^512`. -/
 theorem prEvent_cap_mem (L : List Common.KCap) :
-    Pr{let y ← $ᵗ Common.SState}[y.2 ∈ L] ≤ L.length * (1 / 2 ^ 512) :=
-  (prEvent_mono _ _ (fun y : Common.SState ↦ ∃ k ∈ L, y.2 = k) fun y hy ↦ ⟨y.2, hy, rfl⟩).trans
-    (Common.Interactive.prEvent_exists_mem_list_le _ L (fun k (y : Common.SState) ↦ y.2 = k)
+    Pr{let y ← $ᵗ Common.KState320}[y.2 ∈ L] ≤ L.length * (1 / 2 ^ 512) :=
+  (prEvent_mono _ _ (fun y : Common.KState320 ↦ ∃ k ∈ L, y.2 = k) fun y hy ↦ ⟨y.2, hy, rfl⟩).trans
+    (Common.Interactive.prEvent_exists_mem_list_le _ L (fun k (y : Common.KState320) ↦ y.2 = k)
       fun k _ ↦ prEvent_cap_eq k)
 
 /-- **A uniform capacity beside a uniform rest of the rate is in a list** with probability at
 most the length of the list over `2^512`. -/
 theorem prEvent_snd_mem (L : List Common.KCap) :
-    Pr{let ec ← $ᵗ (Common.SRest × Common.KCap)}[ec.2 ∈ L] ≤ L.length * (1 / 2 ^ 512) := by
-  refine (prEvent_mono _ _ (fun ec : Common.SRest × Common.KCap ↦ ∃ k ∈ L, ec.2 = k)
+    Pr{let ec ← $ᵗ (Common.KRest320 × Common.KCap)}[ec.2 ∈ L] ≤ L.length * (1 / 2 ^ 512) := by
+  refine (prEvent_mono _ _ (fun ec : Common.KRest320 × Common.KCap ↦ ∃ k ∈ L, ec.2 = k)
     fun ec h ↦ ⟨ec.2, h, rfl⟩).trans
       (Common.Interactive.prEvent_exists_mem_list_le _ L
-        (fun k (ec : Common.SRest × Common.KCap) ↦ ec.2 = k) fun k _ ↦ ?_)
+        (fun k (ec : Common.KRest320 × Common.KCap) ↦ ec.2 = k) fun k _ ↦ ?_)
   refine SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun z ↦ z.2 = k) fun x ↦ ?_
   rw [SampleableType.prEvent_uniformSample_eq_singleton, Common.card_kCap, one_div, Nat.cast_pow,
     Nat.cast_ofNat]
@@ -131,7 +131,7 @@ theorem length_capsOf (s : RomSim) : (capsOf s).length = s.chains.length + s.edg
 
 /-- The invariant of the simulator reads the cache at the points of `F` alone. -/
 theorem simInv_congr {s : RomSim} {c c' : RomCache}
-    (h : ∀ x : Common.SState, c' (.inr x) = c (.inr x)) (hinv : SimInv s c) : SimInv s c' := by
+    (h : ∀ x : Common.KState320, c' (.inr x) = c (.inr x)) (hinv : SimInv s c) : SimInv s c' := by
   obtain ⟨h1, h2, h3, h4⟩ := hinv
   refine ⟨fun x hx ↦ h1 x (by rw [← h x]; exact hx), h2,
     fun x y hl hsq hall ↦ (h x).trans (h3 x y hl hsq hall),
@@ -142,11 +142,11 @@ that of no rooted state and of no answer: the simulator holds the new edge and a
 as a rooted state more, and either `F` answered, with a challenge that is not zero, or `F` holds
 no answer at the input, which if squeeze-like shares its capacity with a rooted state of another
 last rate lane. -/
-theorem simInv_forward {s s' : RomSim} {c c' : RomCache} {x y : Common.SState}
+theorem simInv_forward {s s' : RomSim} {c c' : RomCache} {x y : Common.KState320}
     (hinv : SimInv s c) (he : s'.edges = (x, y) :: s.edges)
     (hch : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
-    (hc : ∀ x' : Common.SState, x' ≠ x → c' (.inr x') = c (.inr x'))
-    (hcx : c' (.inr x) = some y ∧ challengeOf (SState.ofRpm y) ≠ 0 ∨
+    (hc : ∀ x' : Common.KState320, x' ≠ x → c' (.inr x') = c (.inr x'))
+    (hcx : c' (.inr x) = some y ∧ challengeOf (state320Equiv.symm y) ≠ 0 ∨
       c' (.inr x) = none ∧
         (SqueezeLike x → ∃ r ∈ s.chains, r.1.2 = x.2 ∧ lastRate r.1 ≠ lastRate x))
     (hcap : y.2 ∉ capsOf s) : SimInv s' c' := by
@@ -216,7 +216,7 @@ theorem simInv_forward {s s' : RomSim} {c c' : RomCache} {x y : Common.SState}
 
 /-- **The invariant after a new answer of `π⁻¹`** that is neither squeeze-like nor seed-like:
 the simulator holds the new edge. -/
-theorem simInv_inverse {s s' : RomSim} {c : RomCache} {x y : Common.SState} (hinv : SimInv s c)
+theorem simInv_inverse {s s' : RomSim} {c : RomCache} {x y : Common.KState320} (hinv : SimInv s c)
     (he : s'.edges = (x, y) :: s.edges) (hch : s'.chains = s.chains) (hsq : ¬SqueezeLike x)
     (hseed : ¬SeedLike x) : SimInv s' c := by
   obtain ⟨h1, h2, h3, h4⟩ := hinv
@@ -243,8 +243,8 @@ theorem simInv_inverse {s s' : RomSim} {c : RomCache} {x y : Common.SState} (hin
 /-! ## A step of the simulator -/
 
 /-- **A step of the simulator adds at most one rooted state.** -/
-theorem simStep_chains (q : Common.PermutationQuery Common.SState) (s : RomSim) (c : RomCache)
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
+theorem simStep_chains (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
     w.1.2.chains.length ≤ s.chains.length + 1 := by
   cases q with
   | inverse y =>
@@ -264,7 +264,7 @@ theorem simStep_chains (q : Common.PermutationQuery Common.SState) (s : RomSim) 
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, -, rfl⟩ := hw
         simp
-      · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
         · rw [simStep_of_unpad_none c hx hch hm] at hw
           simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨v, -, rfl⟩ := hw
@@ -281,7 +281,7 @@ theorem simStep_chains (q : Common.PermutationQuery Common.SState) (s : RomSim) 
 /-- **The answer of `F` to a new input** has a zero challenge, or a capacity of a rooted state or
 of an answer, with probability at most `2^-192` and their number over `2^512`. -/
 theorem prEvent_fresh_le (s : RomSim) :
-    Pr{let y ← $ᵗ Common.SState}[challengeOf (SState.ofRpm y) = 0 ∨ y.2 ∈ capsOf s] ≤
+    Pr{let y ← $ᵗ Common.KState320}[challengeOf (state320Equiv.symm y) = 0 ∨ y.2 ∈ capsOf s] ≤
       1 / 2 ^ 192 + (((capsOf s).length + 1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512) :=
   (prEvent_or_le _ _ _).trans (add_le_add (prEvent_challengeOf_eq 0)
     ((prEvent_cap_mem _).trans (mul_le_mul' (Nat.cast_le.mpr (Nat.le_succ _)) le_rfl)))
@@ -290,7 +290,7 @@ theorem prEvent_fresh_le (s : RomSim) :
 more than its rooted states and edges over `2^512`: the challenge of a fresh answer of `F` is
 zero, or its capacity is that of a rooted state or of an answer; or a fresh answer of `π⁻¹` has a
 zero digest or a zero capacity. -/
-theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} {c : RomCache}
+theorem simStep_inv_le (q : Common.PermutationQuery Common.KState320) {s : RomSim} {c : RomCache}
     (hinv : SimInv s c) :
     Pr{let w ← simStep q s c}[¬SimInv w.1.2 w.2] ≤
       1 / 2 ^ 192 + (((capsOf s).length + 1 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512) := by
@@ -300,7 +300,7 @@ theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} 
     · rw [simStep_inverse_new c hy]
       simp only [bind_pure_comp]
       rw [prEvent_map]
-      refine (prEvent_mono _ _ (fun x : Common.SState ↦
+      refine (prEvent_mono _ _ (fun x : Common.KState320 ↦
         x.1.1 = Vector.replicate 40 0 ∨ x.2 = Vector.replicate 64 0) fun x hx ↦ ?_).trans ?_
       · by_contra hn
         rw [not_or] at hn
@@ -324,8 +324,8 @@ theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} 
       · rw [simStep_of_chain_none c hx hch, Common.roStep_of_none hc0]
         simp only [bind_pure_comp]
         rw [prEvent_map, prEvent_map]
-        refine (prEvent_mono _ _ (fun y : Common.SState ↦
-          challengeOf (SState.ofRpm y) = 0 ∨ y.2 ∈ capsOf s) fun y hy ↦ ?_).trans
+        refine (prEvent_mono _ _ (fun y : Common.KState320 ↦
+          challengeOf (state320Equiv.symm y) = 0 ∨ y.2 ∈ capsOf s) fun y hy ↦ ?_).trans
             (prEvent_fresh_le s)
         by_contra hn
         rw [not_or] at hn
@@ -333,12 +333,12 @@ theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} 
           (fun x' hne ↦ QueryCache.cacheQuery_of_ne (t := (.inr x : HFS.Domain)) c y
             fun h ↦ hne (Sum.inr.inj h))
           (Or.inl ⟨QueryCache.cacheQuery_self c (.inr x : HFS.Domain) y, hn.1⟩) hn.2)
-      · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
         · rw [simStep_of_unpad_none c hx hch hm, Common.roStep_of_none hc0]
           simp only [bind_pure_comp]
           rw [prEvent_map, prEvent_map]
-          refine (prEvent_mono _ _ (fun y : Common.SState ↦
-            challengeOf (SState.ofRpm y) = 0 ∨ y.2 ∈ capsOf s) fun y hy ↦ ?_).trans
+          refine (prEvent_mono _ _ (fun y : Common.KState320 ↦
+            challengeOf (state320Equiv.symm y) = 0 ∨ y.2 ∈ capsOf s) fun y hy ↦ ?_).trans
               (prEvent_fresh_le s)
           by_contra hn
           rw [not_or] at hn
@@ -350,7 +350,7 @@ theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} 
           refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w hw ↦ ?_
           simp only [bind_pure_comp]
           rw [prEvent_map]
-          refine (prEvent_mono _ _ (fun ec : Common.SRest × Common.KCap ↦ ec.2 ∈ capsOf s)
+          refine (prEvent_mono _ _ (fun ec : Common.KRest320 × Common.KCap ↦ ec.2 ∈ capsOf s)
             fun ec hy ↦ ?_).trans ((prEvent_snd_mem _).trans
               ((mul_le_mul' (Nat.cast_le.mpr (Nat.le_succ _)) le_rfl).trans le_add_self))
           by_contra hn
@@ -362,8 +362,8 @@ theorem simStep_inv_le (q : Common.PermutationQuery Common.SState) {s : RomSim} 
             (Or.inr ⟨(hw' _ Sum.inr_ne_inl).trans hc0, fun _ ↦
               ⟨(r, β), List.mem_of_find?_eq_some hch', of_decide_eq_true hp,
                 fun hl ↦ ?_⟩⟩) hn)
-          exact Common.not_shakeNF_of_pad m β _ ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm)
-            (Common.shakeNF_blockTo r x (lastByte_of_lastRate hl))
+          exact Common.not_keccakNF320_of_pad m β _ ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm)
+            (Common.keccakNF320_blockTo r x (lastByte_of_lastRate hl))
     · rw [simStep_hit c hx]
       refine prEvent_not_le_of_support _ _ (fun w hw ↦ ?_) _
       simp only [support_pure, Set.mem_singleton_iff] at hw
