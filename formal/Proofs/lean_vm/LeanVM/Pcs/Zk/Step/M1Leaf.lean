@@ -272,6 +272,122 @@ theorem leaf_cond_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
     exact ⟨(i, x), List.mem_product.mpr ⟨List.mem_range.mpr hi, List.mem_range.mpr hx⟩, hCρ, m,
       hm, hgx⟩
 
+/-! ## The rows a script sends -/
+
+theorem SentRow.cons {n : Nat} {τ : GHistory n} {g : Bytes} (y : (q : GMove n) × q.Answer)
+    (h : SentRow τ g) : SentRow (y :: τ) g := by
+  obtain ⟨before, after, ps, opened, row, rfl, hrow, hg⟩ := h
+  exact ⟨y :: before, after, ps, opened, row, rfl, hrow, hg⟩
+
+theorem SentRowAt.cons {n : Nat} {τ : GHistory n} {q : GMove n} {g : Bytes}
+    (y : (q : GMove n) × q.Answer) (h : SentRowAt τ q g) : SentRowAt (y :: τ) q g := by
+  rcases h with h | ⟨τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
+  · exact .inl (h.cons y)
+  · exact .inr ⟨y :: τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
+
+/-- **A row that a history of the script's moves sends for the matrix `0`**: a row of a `rows`
+move that directly follows a `query` answered by the matrix `0`, among those paired with the
+positions of the answer. -/
+def SentH (h : History) (row : List K) : Prop :=
+  ∃ (h₁ h₂ : History) (ps : List Nat) (opened : List (List K)),
+    h = h₁ ++ (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ::
+      (⟨.rows opened, ()⟩ : (q : Move Word) × q.Answer) :: h₂ ∧
+    row ∈ (ps.zip opened).map Prod.snd
+
+theorem SentH.cons {h : History} {row : List K} (y : (q : Move Word) × q.Answer)
+    (hs : SentH h row) : SentH (y :: h) row := by
+  obtain ⟨h₁, h₂, ps, opened, rfl, hrow⟩ := hs
+  exact ⟨y :: h₁, h₂, ps, opened, rfl, hrow⟩
+
+/-- A row a history of the script's moves sends is sent by the history of the game. -/
+theorem SentH.lift {n : Nat} {h : History} {row : List K} (hs : SentH h row) :
+    SentRow (liftHistory (n := n) h) (rowBytes row) := by
+  obtain ⟨h₁, h₂, ps, opened, rfl, hrow⟩ := hs
+  exact ⟨liftHistory h₁, liftHistory h₂, ps, opened, row, by simp [liftHistory], hrow, rfl⟩
+
+/-- The row of a matrix at a position is among its rows at positions that hold it. -/
+theorem mem_zip_rows (W : Word) {ps : List Nat} {x : Nat} (hx : x ∈ ps) :
+    W x ∈ ((ps.zip (ps.map W)).map Prod.snd) := by
+  rw [List.map_snd_zip (by simp)]
+  exact List.mem_map_of_mem hx
+
+/-- **Each position a history opens in the matrix `0` has its row sent**, by the history, or by
+the next move if the history ends with the query of that position. -/
+def SentOr {α : Type} (W : Word) (c' : Rpm.Free (Move Word) Move.Answer α) (h : History) :
+    Prop :=
+  ∀ (ps : List Nat) (x : Nat), (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ h → x ∈ ps →
+    SentH h (W x) ∨ ∃ (h₀ : History) (k : Unit → Rpm.Free (Move Word) Move.Answer α),
+      h = h₀ ++ [(⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer)] ∧
+        c' = .query (.rows (ps.map W)) k
+
+theorem sentOr_cons {α : Type} {W : Word} {c' : Rpm.Free (Move Word) Move.Answer α}
+    {t : History} (y : (q : Move Word) × q.Answer)
+    (hy : ∀ ps : List Nat, y ≠ (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer))
+    (h : SentOr W c' t) : SentOr W c' (y :: t) := fun ps x hmem hx ↦ by
+  rcases List.mem_cons.mp hmem with heq | hmem'
+  · exact absurd heq.symm (hy ps)
+  · rcases h ps x hmem' hx with hs | ⟨h₀, k, rfl, hc⟩
+    · exact .inl (hs.cons y)
+    · exact .inr ⟨y :: h₀, k, rfl, hc⟩
+
+theorem sentOr_of_query {α : Type} {W : Word} {c' : Rpm.Free (Move Word) Move.Answer α}
+    {q : Move Word} (hq : q ≠ .query) {k : q.Answer → Rpm.Free (Move Word) Move.Answer α}
+    (ih : ∀ r t, (k r).After t c' → SentOr W c' t) :
+    ∀ h, (Rpm.Free.query q k).After h c' → SentOr W c' h
+  | [], _ => fun ps x hmem ↦ absurd hmem List.not_mem_nil
+  | y :: t, hA => by
+    obtain ⟨r, rfl, hr⟩ := Rpm.Free.after_query_cons_iff.mp hA
+    exact sentOr_cons _ (fun ps h ↦ hq (Sigma.mk.inj h).1) (ih r t hr)
+
+/-- **A script sends the rows of the first committed matrix at the positions it is asked**: along
+a history that a script on committed matrices follows, each position opened in the matrix `0` has
+its row sent. -/
+theorem moves_sent (W : Word) {α : Type} (S : Script α) :
+    ∀ (rest : List Word) (h : History) (c' : Rpm.Free (Move Word) Move.Answer α),
+      (S.moves id (W :: rest)).After h c' → SentOr W c' h := by
+  induction S with
+  | ret a =>
+    intro rest h c' hA ps x hmem
+    rw [(Rpm.Free.after_pure_iff.mp hA).1] at hmem
+    exact absurd hmem List.not_mem_nil
+  | send v k ih =>
+    exact fun rest h c' hA ↦ sentOr_of_query (q := .send v) (fun hq ↦ nomatch hq)
+      (fun r t ↦ ih rest t c') h hA
+  | sample k ih =>
+    exact fun rest h c' hA ↦ sentOr_of_query (q := .sample) (fun hq ↦ nomatch hq)
+      (fun r t ↦ ih r rest t c') h hA
+  | grind k ih =>
+    exact fun rest h c' hA ↦ sentOr_of_query (q := .grind) (fun hq ↦ nomatch hq)
+      (fun r t ↦ ih rest t c') h hA
+  | commit word k ih =>
+    exact fun rest h c' hA ↦ sentOr_of_query (q := .commit word) (fun hq ↦ nomatch hq)
+      (fun r t ↦ ih (rest ++ [word]) t c') h hA
+  | query k ih =>
+    intro rest h c' hA ps x hmem hx
+    rcases h with _ | ⟨y, h'⟩
+    · exact absurd hmem List.not_mem_nil
+    obtain ⟨opening, rfl, hA'⟩ := Rpm.Free.after_query_cons_iff.mp hA
+    have hhead : (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) = ⟨.query, opening⟩ →
+        opening.2.map ((W :: rest).getD opening.1 fun _ ↦ []) = ps.map W := fun heq ↦ by
+      obtain rfl : (0, ps) = opening := eq_of_heq (Sigma.mk.inj heq).2
+      rfl
+    rcases h' with _ | ⟨y₂, h''⟩
+    · rcases List.mem_cons.mp hmem with heq | hmem'
+      · have hc := Rpm.Free.after_nil_iff.mp hA'
+        rw [hhead heq] at hc
+        exact .inr ⟨[], _, by rw [heq]; rfl, hc⟩
+      · exact absurd hmem' List.not_mem_nil
+    · obtain ⟨r₂, rfl, hA''⟩ := Rpm.Free.after_query_cons_iff.mp hA'
+      rcases List.mem_cons.mp hmem with heq | hmem'
+      · refine .inl ⟨[], h'', ps, ps.map W, ?_, mem_zip_rows W hx⟩
+        rw [← heq, ← hhead heq]
+        rfl
+      · rcases List.mem_cons.mp hmem' with heq | hmem''
+        · exact nomatch (Sigma.mk.inj heq).1
+        · rcases ih _ rest h'' c' hA'' ps x hmem'' hx with hs | ⟨h₀, k', rfl, hc⟩
+          · exact .inl ((hs.cons _).cons _)
+          · exact .inr ⟨_ :: _ :: h₀, k', rfl, hc⟩
+
 set_option warningAsError false in
 /-- **Each leaf of each masks is hidden by a family of shifts or sent**, along a history that is
 not bad. -/
