@@ -9,7 +9,7 @@ public import LeanVM.Protocol.Compile.Rom.Complete
 /-!
 # The driver against the ideal driver
 
-`driverLeIdeal_fixed`: the comparison of the two drivers on any script (`DriverLeIdeal` of
+`driverLeIdeal`: the comparison of the two drivers on any script (`DriverLeIdeal` of
 `RunIdealOpening.lean`), for a driver whose sponge holds at most `rateScalars` waiting scalars.
 Without that bound the comparison fails: `absorb` permutes only a queue of exactly `rateScalars`
 scalars, and the duplex input reads the first sixteen lanes of the queue, so from a longer queue
@@ -29,8 +29,8 @@ every nonce of a search asks `π` at one input and the search fails as its first
 * **The moves** (`stepLe_send`, `stepLe_sample`, `stepLe_grind`, `stepLe_commit`,
   `stepLe_query`, `stepLe_rows`), each against the ideal driver's (`StepLe`), and the script by
   induction (`driver_le`).
-* **The opening's case** (`opening_le_idealDriver_fixed`), the statement of
-  `opening_le_idealDriver`.
+* **The opening's case** (`opening_le_idealDriver`): the script first sends the scalar of the
+  fresh start, absorbed with no call, and the program is within a budget of `2^81` calls.
 -/
 
 @[expose] public section
@@ -1387,30 +1387,19 @@ theorem driver_le : ∀ (c : Rpm.Free (Move Word) Move.Answer Unit) (M r : Nat)
 sponge holds at most `rateScalars` waiting scalars. The bound on the waiting scalars is needed:
 a scalar absorbed by a longer queue is in no lane of the duplex input, so every nonce of a search
 would ask `π` at one input, and the search would fail as its first nonce does. -/
-theorem driverLeIdeal_fixed :
-    ∀ (N b : Nat) (c : Rpm.Free (Move Word) Move.Answer Unit) (d d' : LazyDriver (List E))
-      (s : RomSim) (cch : RomCache) (Ev : History → Prop),
-      Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
-      Sized3 N s cch → SpFresh s cch d.sponge →
-      (d.stopped = true ∨ LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
-        (fun _ ↦ True) (fun _ ↦ False) d.program) →
-      DriverOk b d →
-      Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run d) s cch}[
-          Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
-        Pr{let w ← (c.interp (driveIdeal fun _ ↦ (0, []))).run d'}[Ev w.2.heard] +
-          ENNReal.ofReal (hybridErr N b) :=
+theorem driverLeIdeal : DriverLeIdeal :=
   fun N b c d d' s cch Ev hag hf hp hs hfr hm hb ↦
     driver_le c N b d d' s cch Ev ⟨hag, hf, hp, sz_of_sized3 hs, hfr, hm, hb⟩
 
 /-! ## The opening -/
 
 /-- **The opening's run against the ideal driver's**, from the comparison of the two drivers on
-any script (`driverLeIdeal_fixed`): the statement of `opening_le_idealDriver`. After the batching
+any script (`driverLeIdeal`). After the batching
 challenge `ε`, from states of size `N` at which the opening of a table starts fresh, an event of
 the history of the script's moves, or a failed proof of work, is at most as likely in the
 driver's run in the oracles as the event in the ideal driver's run from the same state, plus
 `openErr N` and the term of the proofs of work. -/
-theorem opening_le_idealDriver_fixed {choice : ZeroKnowledgeChoice}
+theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
@@ -1498,7 +1487,7 @@ theorem opening_le_idealDriver_fixed {choice : ZeroKnowledgeChoice}
   beta_reduce
   rw [interp_send_run, driveLazy_send_first, pure_bind, interp_send_run, driveIdeal_send_first,
     pure_bind]
-  have h := driverLeIdeal_fixed N (2 ^ 81) (k ε ())
+  have h := driverLeIdeal N (2 ^ 81) (k ε ())
     (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0),
       ⟨state, [((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0, dsObserve)],
         none⟩,
