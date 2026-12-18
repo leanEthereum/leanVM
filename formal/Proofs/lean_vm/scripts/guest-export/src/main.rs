@@ -45,7 +45,7 @@ fn main() {
             guest.fn_ranges.len(),
             t.elapsed()
         );
-        lean_export::all_files(root)
+        lean_export::all_files()
     };
 
     // The chunk modules of an earlier export that this one does not write (it has fewer chunks); none under

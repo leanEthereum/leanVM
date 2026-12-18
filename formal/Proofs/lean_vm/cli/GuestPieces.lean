@@ -487,7 +487,7 @@ def pFlags (f : KeccakFlags) : String :=
     | some c => s!"some {c.val}"
     | none => "none"
   s!"(\{ odd := {f.odd}, outOdd := {f.outOdd}, val := {f.val}, state := {f.state}, two := {f.two}, \
-    place := {place} } : KeccakFlags)"
+    place := {place} } : LeanVM.Semantics.KeccakFlags)"
 
 def pDest : Dest → String
   | .stack cs => s!"(.stack {pVs cs})"

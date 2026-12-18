@@ -163,7 +163,7 @@ def showA : Atom → String
   | .rangeCheck x y t1 t2 k =>
       s!"rangeCheck {showV x} {showV y} {showV t1} {showV t2} {showV k}"
   | .assertInK a b => s!"assertInK {showV a} {showV b}"
-  | .keccak ins outs _ _ => s!"keccak ({ins.length} in, {outs.length} out)"
+  | .keccak ins outs _ => s!"keccak ({ins.length} in, {outs.length} out)"
   | .frameAddr p run => s!"frameAddr {showV p} (run of {run.length})"
   | .hint h => match h with
     | .alloc d n => s!"alloc {showV d} {n}"
@@ -196,7 +196,7 @@ def atomCons (fi : Nat) (fn : String) (a : Atom) : Array Con :=
   | .assertNe y i p => dat [y, i, p] "a disequality assertion"
   | .rangeCheck y z _ _ k => dat [y, z, k] "a range check"
   | .assertInK _ _ => #[]
-  | .keccak ins outs _ _ => dat (ins ++ outs) "KECCAK"
+  | .keccak ins outs _ => dat (ins ++ outs) "KECCAK"
   | .frameAddr p _ => #[.force (x p) .ptr s!"{w} (a frame address)"]
   | .hint (.alloc d _) => #[.force (x d) .ptr s!"{w} (a HeapBuf)"]
   | .hint (.allocDyn d _) => #[.force (x d) .ptr s!"{w} (a HeapBuf)"]
@@ -206,12 +206,12 @@ def atomCons (fi : Nat) (fn : String) (a : Atom) : Array Con :=
   | .touch _ _ => #[]
 
 /-- The constraints of a body of function `fi`, given the functions' indices and parameters. -/
-partial def bodyCons (P : Array Fn) (idx : Std.HashMap String Nat) (fi : Nat) (fn : String) :
+partial def bodyCons (P : Array Fn) (idx : Std.HashMap FnId Nat) (fi : Nat) (fn : String) :
     List Stmt → Array Con × Array String
   | [] => (#[], #[])
   | s :: ss =>
     let x := Node.val fi
-    let callCons (g : String) (args : List V) (rets : Option (List V)) : Array Con × Array String :=
+    let callCons (g : FnId) (args : List V) (rets : Option (List V)) : Array Con × Array String :=
       match idx[g]? with
       | none => (#[], #[s!"{fn}: call of unknown {g}"])
       | some gi =>
@@ -244,13 +244,13 @@ partial def bodyCons (P : Array Fn) (idx : Std.HashMap String Nat) (fi : Nat) (f
 
 /-- All constraints of a program. -/
 def progCons (P : Array Fn) : Array Con × Array String := Id.run do
-  let mut idx : Std.HashMap String Nat := {}
+  let mut idx : Std.HashMap FnId Nat := {}
   for h : i in [0:P.size] do
-    idx := idx.insert P[i].name i
+    idx := idx.insert P[i].id i
   let mut cs := #[]
   let mut bs := #[]
   for h : i in [0:P.size] do
-    let (c, b) := bodyCons P idx i P[i].name P[i].body
+    let (c, b) := bodyCons P idx i s!"f{P[i].id}" P[i].body
     cs := cs ++ c
     bs := bs ++ b
   return (cs, bs)
@@ -281,7 +281,7 @@ def atomVals : Atom → List V
   | .assertEq a b | .assertInK a b => [a, b]
   | .assertNe x i p => [x, i, p]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => match h with
     | .alloc d _ => [d]
@@ -397,8 +397,8 @@ def loadShapes (dlog : E → Option Nat) (tyAt : Nat → V → Ty) (fi : Nat) (f
       let sh := match o.rt with
         | some y => sh ++ (if checked.contains y then " (factor range-checked here)" else "")
         | none => sh
-      let ex := s!"{f.name}: {showA (.load d p off)}"
-      let root := s!"{f.name}:{o.root}:{o.src}"
+      let ex := s!"f{f.id}: {showA (.load d p off)}"
+      let root := s!"f{f.id}:{o.root}:{o.src}"
       let offT : Option Int := o.off.map (· + (off : Int))
       let rec_ : LoadRec := ⟨sh, ex, root, offT, tyAt fi d, seen.contains d || f.params.contains d⟩
       out := out.push rec_
@@ -427,10 +427,10 @@ def ptrEqs (tyAt : Nat → V → Ty) (fi : Nat) (f : Fn) : Array String := Id.ru
     | .inl (.mul d a b) =>
       if ptrTy d && seen.contains d then
         let kind := if seen.contains a && seen.contains b then "equation" else "quotient of two pointers"
-        out := out.push s!"{f.name}: {showA (.mul d a b)} ({kind})"
+        out := out.push s!"f{f.id}: {showA (.mul d a b)} ({kind})"
     | .inl (.copy d x) =>
       if ptrTy d && seen.contains d && seen.contains x then
-        out := out.push s!"{f.name}: {showA (.copy d x)}"
+        out := out.push s!"f{f.id}: {showA (.copy d x)}"
     | _ => pure ()
     let vs := match e with
       | .inl a => atomVals a
@@ -446,48 +446,48 @@ open PtrCheck
 
 def vv (k : Nat) : V := ⟨[], 1, k⟩
 
-def mkFn (name : String) (params : List V) (body : List Stmt) : Fn := { name, params, body }
+def mkFn (id : FnId) (params : List V) (body : List Stmt) : Fn := { id, params, body }
 
 /-- Programs the check must refuse (`false`) or accept (`true`). -/
 def selftests : List (String × Bool × List Fn) :=
   let p0 := V.param 0
   let a := fun x => Stmt.atom x
   [("phase 2: a HeapBuf pointer compared to a constant", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.const (vv 2) 0), a (.assertEq (vv 1) (vv 2)), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.const (vv 2) 0), a (.assertEq (vv 1) (vv 2)), .ret []]]),
    ("phase 2: a frameAddr pointer compared to a constant", false,
-      [mkFn "main" [] [a (.const (vv 3) 5), a (.frameAddr (vv 1) [vv 3]), a (.const (vv 2) 0),
+      [mkFn 1 [] [a (.const (vv 3) 5), a (.frameAddr (vv 1) [vv 3]), a (.const (vv 2) 0),
         a (.assertEq (vv 1) (vv 2)), .ret []]]),
    ("a pointer added", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.const (vv 2) 1), a (.add (vv 3) (vv 1) (vv 2)), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.const (vv 2) 1), a (.add (vv 3) (vv 1) (vv 2)), .ret []]]),
    ("a pointer times a pointer", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.alloc (vv 2) 1)), a (.mul (vv 3) (vv 1) (vv 2)), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.alloc (vv 2) 1)), a (.mul (vv 3) (vv 1) (vv 2)), .ret []]]),
    ("a pointer hashed", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)),
-        a (.keccak ((List.range 13).map fun _ => vv 1) [vv 2] false false), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)),
+        a (.keccak ((List.range 17).map fun _ => vv 1) [vv 2, vv 3] { two := true }), .ret []]]),
    ("a pointer range-checked", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.rangeCheck (vv 1) (vv 2) (vv 3) (vv 4) (vv 5)), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.rangeCheck (vv 1) (vv 2) (vv 3) (vv 4) (vv 5)), .ret []]]),
    ("a branch on a pointer", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), .ite (vv 1) [] [], .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), .ite (vv 1) [] [], .ret []]]),
    ("a pointer passed where the callee adds", false,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), .call "f" [vv 1] [], .ret []],
-       mkFn "f" [p0] [a (.add (vv 2) p0 p0), .ret []]]),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), .call 2 [vv 1] [], .ret []],
+       mkFn 2 [p0] [a (.add (vv 2) p0 p0), .ret []]]),
    ("a pointer returned and compared", false,
-      [mkFn "main" [] [.call "f" [] [vv 1], a (.const (vv 2) 0), a (.assertEq (vv 1) (vv 2)), .ret []],
-       mkFn "f" [] [a (.hint (.alloc (vv 1) 2)), .ret [vv 1]]]),
+      [mkFn 1 [] [.call 2 [] [vv 1], a (.const (vv 2) 0), a (.assertEq (vv 1) (vv 2)), .ret []],
+       mkFn 2 [] [a (.hint (.alloc (vv 1) 2)), .ret [vv 1]]]),
    ("a pointer stored: product with data, load through it, passed and returned", true,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 4)), a (.const (vv 2) (gpowE 2)), a (.mul (vv 3) (vv 1) (vv 2)),
-        a (.load (vv 4) (vv 3) 1), .call "f" [vv 3] [vv 5], a (.load (vv 6) (vv 5) 0),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 4)), a (.const (vv 2) (gpowE 2)), a (.mul (vv 3) (vv 1) (vv 2)),
+        a (.load (vv 4) (vv 3) 1), .call 2 [vv 3] [vv 5], a (.load (vv 6) (vv 5) 0),
         a (.add (vv 7) (vv 4) (vv 6)), .ret []],
-       mkFn "f" [p0] [a (.const (vv 1) (gpowE 1)), a (.mul (vv 2) (vv 1) p0), a (.load (vv 3) (vv 2) 0),
+       mkFn 2 [p0] [a (.const (vv 1) (gpowE 1)), a (.mul (vv 2) (vv 1) p0), a (.load (vv 3) (vv 2) 0),
         .ret [vv 2]]]),
    ("accepted, yet no placed run: two HeapBuf pointers stored into one word", true,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.alloc (vv 2) 1)), a (.hint (.alloc (vv 3) 1)),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.alloc (vv 2) 1)), a (.hint (.alloc (vv 3) 1)),
         a (.load (vv 1) (vv 3) 0), a (.load (vv 2) (vv 3) 0), .ret []]]),
    ("accepted, yet loads anywhere: a pointer times a prover's gap, only touched", true,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.witness "gap" (.stack [vv 2]))),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 1)), a (.hint (.witness "gap" (.stack [vv 2]))),
         a (.touch (vv 3) (vv 2)), a (.mul (vv 4) (vv 1) (vv 2)), a (.load (vv 5) (vv 4) 0), .ret []]]),
    ("a runtime index: pointer times a computed power, divided back", true,
-      [mkFn "main" [] [a (.hint (.alloc (vv 1) 4)), a (.hint (.witness "w" (.stack [vv 2]))),
+      [mkFn 1 [] [a (.hint (.alloc (vv 1) 4)), a (.hint (.witness "w" (.stack [vv 2]))),
         a (.rangeCheck (vv 2) (vv 8) (vv 9) (vv 10) (vv 11)),
         a (.mul (vv 3) (vv 1) (vv 2)), a (.load (vv 4) (vv 3) 0), a (.mul (vv 3) (vv 5) (vv 2)),
         a (.load (vv 6) (vv 5) 0), a (.frameAddr (vv 7) [vv 4, vv 6]), a (.load (vv 4) (vv 7) 0), .ret []]])]
@@ -518,8 +518,8 @@ def main (args : List String) : IO UInt32 := do
   let P ← input
   let F := (P.map (·.core)).toArray
   if let some name := (args.dropWhile (· != "--fn")).drop 1 |>.head? then
-    for f in F do
-      if f.name == name then IO.println (Interp.showFn f)
+    for tf in P do
+      if tf.name == name then IO.println (Interp.showFn tf.core)
     return 0
   IO.println s!"core functions: {F.size}"
   let (cfl, bad, s) := conflicts F
@@ -556,7 +556,7 @@ def main (args : List String) : IO UInt32 := do
       | .inl (.rangeCheck ..) => nRc := nRc + 1
       | .inl (.touch ..) => nTouch := nTouch + 1
       | .inl (.const d c) =>
-        if ptrTy fi d then constPtrs := constPtrs.push s!"{f.name}: {showA (.const d c)}"
+        if ptrTy fi d then constPtrs := constPtrs.push s!"f{f.id}: {showA (.const d c)}"
       | _ => pure ()
     recs := recs ++ loadShapes dlog tyAt fi f
   let eqs := (List.range F.size).foldl (fun acc fi => acc ++ ptrEqs tyAt fi F[fi]!) #[]

@@ -186,12 +186,12 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         let offsets: Vec<String> = chunks.iter().map(|c| format!("Offsets.{c}")).collect();
         writeln!(
             records,
-            "/-- `{name}`: pc {entry} to {}. -/\nnoncomputable def f{index} : CompiledFunction :=\n  data% CompiledFunction.mk \"{name}\" {entry} {len} [{}]\n",
+            "/-- `{name}`: pc {entry} to {}. -/\nnoncomputable def f{index} : CompiledFunction :=\n  data% CompiledFunction.mk \"\" {entry} {len} [{}]\n",
             entry + len,
             offsets.join(", ")
         )
         .unwrap();
-        headers.push(format!("  CompiledFunction.mk \"{name}\" {entry} {len} []"));
+        headers.push(format!("  CompiledFunction.mk \"\" {entry} {len} []"));
     }
     if !body.is_empty() {
         close(&mut files, &mut body);
@@ -279,7 +279,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     .unwrap();
     let text = header(
         "LeanVM.Guest.Data.Functions",
-        "The function table of the aggregation guest, over the offset-form blocks of `Offsets*`.",
+        "The function table of the aggregation guest, over the offset-form blocks of `Offsets*`, each function unnamed\n  as the back end compiles it (its name in its doc).",
         &(offset_imports.join("\n")
             + "\npublic import Spec.Data.Bytecode\nimport all Spec.Data.Bytecode\n\
                public import LeanVM.Core.Compiled\nmeta import LeanVM.Guest.DataLit"),

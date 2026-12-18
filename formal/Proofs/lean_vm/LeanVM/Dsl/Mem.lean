@@ -78,7 +78,7 @@ on, made once per scope (the compiler's own cell, `Scope::mat_cells`). -/
 def matAddr (p : V) (cells : List V) (k : Nat) : B Word := do
   let mats ← matsOf p
   if let some m := mats.find? (·.exp == k) then return ⟨m.out⟩
-  let o ← fresh
+  let o ← fresh .addr
   frameAddr o (cells.drop k)
   modify fun st => { st with mats := (p, mats ++ [⟨k, o, o, 0⟩]) :: st.mats.filter (·.1 != p) }
   return ⟨o⟩

@@ -45,7 +45,7 @@ def placeRow (tf : TracedFn) (pf : Placed) : Except String (List (Option Nat)) :
     | none => pure none
     | some l => match placeCode l with
       | some c => pure (some c)
-      | none => throw s!"{pf.fn.name}: value {k}'s place has no code"
+      | none => throw s!"{tf.name}: value {k}'s place has no code"
 
 /-- The most a path through `ss` passes of the separately counted arms `acs`, at opcode `k`
 (`Deployed.costMaxW`). -/
@@ -77,7 +77,7 @@ def tablesOf (P : List TracedFn) : Except String Out := do
   let (pls, tables) ← placeProgram P
   unless pls.length == P.length do throw "not every function placed"
   let loops := loopTable P
-  let armed := (P.zipIdx.filter (·.1.core.name == armedName)).map (·.2 + 1)
+  let armed := (P.zipIdx.filter (·.1.name == armedName)).map (·.2 + 1)
   let armFn := armed.headD 0
   let pairs := P.zip pls
   let arms := (List.range (pairs.length + 1)).map fun j =>
@@ -99,7 +99,7 @@ def tablesOf (P : List TracedFn) : Except String Out := do
     armFn, armMax
     arms := arms.take (if armFn == 0 then 0 else armFn + 1)
     rets := 0 :: P.map (·.rets)
-    registered := false :: P.map fun tf => ((loops[tf.core.name]?).any (·.registered))
+    registered := false :: P.map fun tf => ((loops[tf.core.id]?).any (·.registered))
     places := [] :: places }
 
 /-- The place codes as the table holds them. -/

@@ -23,7 +23,7 @@ the `match`, a second return area on a path, a return area past the return cells
 def counterexamples : List (String × TracedFn) :=
   let x := V.param 0
   let mk (name : String) (body : List Stmt) (trace : List Event) (rets : Nat) : TracedFn :=
-    { core := { name, params := [x], body }, trace := trace.toArray, rets, loop := (false, none) }
+    { core := { id := 1, params := [x], body }, trace := trace.toArray, rets, loop := (false, none), name }
   [("arm value after its match", mk "cx1"
       [.match_ x [[.atom (.const (vv 1) 0)], [.atom (.const (vv 2) 1)]],
        .atom (.mul (vv 3) (vv 1) (vv 1)), .ret []]
@@ -42,7 +42,7 @@ def counterexamples : List (String × TracedFn) :=
        .enter, .alloc [vv 4] .pooled, .emit, .leave, .emit, .emit] 0)]
 
 /-- Whether a body calls the function `f` by a `call` or a `dispatch`, at any depth. -/
-partial def callsSelf (f : String) : List Stmt → Bool
+partial def callsSelf (f : FnId) : List Stmt → Bool
   | [] => false
   | s :: ss => (match s with
       | .call g _ _ => g == f
@@ -103,7 +103,7 @@ def main (args : List String) : IO UInt32 := do
   for tf in P do
     match scopedE tf with
     | .ok () => ok := ok + 1
-    | .error e => bad := bad.push s!"{tf.core.name}: {e}"
+    | .error e => bad := bad.push s!"{tf.name}: {e}"
   IO.println s!"scoped: {ok} of {P.length} functions"
   let shown := if detail then bad else bad.extract 0 40
   for b in shown do IO.println s!"  {b}"
@@ -115,16 +115,16 @@ def main (args : List String) : IO UInt32 := do
   for (pf, tf) in pls.zip P do
     ntmps := ntmps + (LeanVM.Core.Memory.Stmt.tmpsList tf.core.body).length
     if tmpsApartB tf pf then okT := okT + 1
-    else badT := badT.push tf.core.name
+    else badT := badT.push tf.name
   IO.println s!"temporaries apart: {okT} of {pls.length} functions ({ntmps} temporaries)"
-  let selfCallers := P.filter fun tf => callsSelf tf.core.name tf.core.body
+  let selfCallers := P.filter fun tf => callsSelf tf.core.id tf.core.body
   IO.println s!"functions calling themselves by call or dispatch: {selfCallers.length}"
   let nsc := (P.filter noSelfCallB).length
   IO.println s!"noSelfCallB: {nsc} of {P.length} functions"
   for b in (if detail then badT else badT.extract 0 40) do IO.println s!"  {b}"
   let nonce := P.filter fun tf => !allocsOnceB tf
   IO.println s!"allocations once, none a parameter: {P.length - nonce.length} of {P.length} functions"
-  for tf in (if detail then nonce else nonce.take 40) do IO.println s!"  {tf.core.name}"
+  for tf in (if detail then nonce else nonce.take 40) do IO.println s!"  {tf.name}"
   let nlz := P.foldl (fun n tf => n + lazyIntoBlock tf) 0
   IO.println s!"blocks entered with a lazily placed value pending: {nlz}"
   let (nst, nfa) := (pls.zip P).foldl (fun (a, b) (pf, tf) =>

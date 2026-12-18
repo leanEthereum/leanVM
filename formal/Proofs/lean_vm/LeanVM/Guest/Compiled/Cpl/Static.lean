@@ -118,8 +118,8 @@ def cellFun (locs : VMap Loc) : List V → NMap V → Bool
 
 /-- **The static test of a placed function** against the frame size `n`. -/
 def staticOk (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Bool :=
-  pf.fn.frameSize == n && isLoopName tf.core.name == tf.core.loop &&
-  (!(loops[tf.core.name]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
+  pf.fn.frameSize == n && isLoopName tf.name == tf.core.loop &&
+  (!(loops[tf.core.id]?).any (·.registered) || Nat.blt (2 + tf.core.params.length) n) &&
   Nat.ble (2 + tf.core.params.length) n &&
   withLocs pf.locs fun m =>
     consecFrom m tf.core.params 2 &&
@@ -128,16 +128,16 @@ def staticOk (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Bool :=
       natsDistinct ((Stmt.tmpsList tf.core.body).map fun t => (Complete.cellP m t).getD 0) &&
       cellFun m (runVals (Lift.blockAtoms tf.core.body)) {} &&
       (cellSet m (Stmt.tmpsList tf.core.body)).t.seq fun tt =>
-        (!(loops[tf.core.name]?).any (·.registered) ||
+        (!(loops[tf.core.id]?).any (·.registered) ||
           !NMap.contains ⟨tt⟩ (2 + tf.core.params.length)) &&
         (Lift.blockAtoms tf.core.body).all (runOk m ⟨tt⟩ n)
 
 /-- **What the static test says.** -/
 structure StaticFacts (loops : Loops) (tf : TracedFn) (pf : Placed) (n : ℕ) : Prop where
   frame : pf.fn.frameSize = n
-  loop : isLoopName tf.core.name = tf.core.loop
-  self : Complete.registered loops tf.core.name → 2 + tf.core.params.length < n
-  selfTmp : Complete.registered loops tf.core.name → ∀ t ∈ Stmt.tmpsList tf.core.body,
+  loop : isLoopName tf.name = tf.core.loop
+  self : Complete.registered loops tf.core.id → 2 + tf.core.params.length < n
+  selfTmp : Complete.registered loops tf.core.id → ∀ t ∈ Stmt.tmpsList tf.core.body,
     Complete.cellP pf.locs t ≠ some (2 + tf.core.params.length)
   paramsIn : 2 + tf.core.params.length ≤ n
   params : ∀ k (hk : k < tf.core.params.length), Complete.cellP pf.locs tf.core.params[k] = some (2 + k)
@@ -279,13 +279,13 @@ theorem staticOk_spec {loops : Loops} {tf : TracedFn} {pf : Placed} {n : ℕ}
   simp only [Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨hfs, hlp⟩, hself⟩, hpin⟩, ⟨⟨⟨⟨⟨hpar, hret⟩, hin⟩, hnd⟩, hfun⟩, hselfT, hrun⟩⟩ := h
   have hfs : pf.fn.frameSize = n := beq_iff_eq.mp hfs
-  have hlp : isLoopName tf.core.name = tf.core.loop := beq_iff_eq.mp hlp
-  have hself : Complete.registered loops tf.core.name → 2 + tf.core.params.length < n := by
+  have hlp : isLoopName tf.name = tf.core.loop := beq_iff_eq.mp hlp
+  have hself : Complete.registered loops tf.core.id → 2 + tf.core.params.length < n := by
     intro hr
     unfold Complete.registered at hr
     rw [hr] at hself
     simpa using hself
-  have hselfT : Complete.registered loops tf.core.name → ∀ t ∈ Stmt.tmpsList tf.core.body,
+  have hselfT : Complete.registered loops tf.core.id → ∀ t ∈ Stmt.tmpsList tf.core.body,
       Complete.cellP pf.locs t ≠ some (2 + tf.core.params.length) := by
     intro hr t ht he
     unfold Complete.registered at hr
@@ -347,7 +347,7 @@ theorem seq_ret {o k : Out} {es : List Ev} {vs : List V} (h : o.seq k = .ret es 
   | stuck => cases h
 
 theorem pick_not_ret {σ : Val} {x : V} {args rets : List V} {es : List Ev} {vs : List V} :
-    ∀ (fs : List String) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ), pick σ x args rets j fs ≠ .ret es vs
   | [], _, h => by simp [pick] at h
   | f :: fs, j, h => by
     unfold pick at h

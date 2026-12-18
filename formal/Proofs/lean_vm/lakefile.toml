@@ -218,6 +218,19 @@ name = "guest-pieces"
 root = "GuestPieces"
 srcDir = "cli"
 
+# The placement-side completeness hypotheses on the guest (cli/GuestCplFrame.lean); not a default target.
+[[lean_exe]]
+name = "guest-cplframe"
+root = "GuestCplFrame"
+srcDir = "cli"
+
+# The back end's tables of the guest (cli/GuestTables.lean): writes `LeanVM/Guest/Deployed/Data.lean` (`--check`
+# compares) and the input of `scripts/decoder-tables` (`--decoder-inputs FILE`); not a default target.
+[[lean_exe]]
+name = "guest-tables"
+root = "GuestTables"
+srcDir = "cli"
+
 # The kernel's per-function completeness checks of the guest (cli/GuestCplEval.lean): writes
 # `LeanVM/Guest/Compiled/Cpl/Eval/` (`--check` compares); not a default target.
 [[lean_exe]]
@@ -238,4 +251,11 @@ srcDir = "cli"
 [[lean_exe]]
 name = "guest-oblgen"
 root = "GuestOblGen"
+srcDir = "cli"
+
+# The pointer discipline and the load shapes of the guest's core functions (cli/GuestPtrCheck.lean); not a default
+# target.
+[[lean_exe]]
+name = "guest-ptrcheck"
+root = "GuestPtrCheck"
 srcDir = "cli"

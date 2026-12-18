@@ -138,7 +138,7 @@ def heapAt (base : Word) (exp : Nat) (i : Ex) : B (Word × Nat) :=
       let i ← r.lower
       let b ← match ← B.addrRun? base.v with
         | some cells => do
-            let q ← B.fresh
+            let q ← B.fresh .addr
             B.frameAddr q cells
             pure (⟨q⟩ : Word)
         | none => pure base

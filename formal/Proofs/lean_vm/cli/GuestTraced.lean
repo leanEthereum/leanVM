@@ -1,5 +1,4 @@
 import LeanVM.Cli.Functions
-import LeanVM.Cli.Names
 import LeanVM.Guest.Compiled.Input
 
 /-!
@@ -119,7 +118,7 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
   out := out.push (s!"Trace/T{k}.lean", traceFile k body)
   let imports := (List.range (k + 1)).map fun i => s!"public import LeanVM.Guest.Compiled.Trace.T{i}\n"
   let entries := P.zipIdx.map fun (tf, j) =>
-    s!"(traceOf{j}, {tf.rets}, {pLoop tf.loop}, {pConsts tf.consts})"
+    s!"({tf.name.quote}, traceOf{j}, {tf.rets}, {pLoop tf.loop}, {pConsts tf.consts})"
   let list := header "Traced" "The guest as the back end's input: the traces of `coreProgram`'s functions." ++
     "public import LeanVM.Compiler.Trace\n" ++ String.join imports ++
     "public meta import LeanVM.Compiler.DataLit\n" ++
@@ -127,8 +126,9 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
     "namespace LeanVM.Guest.Compiled.GuestData\n\nopen LeanVM.Core\n\nopen LeanVM.Compiler LeanVM.Parameters\n\n@[expose] public section\n\n" ++
     assembled ++
     "/-- What the back end takes of each of the guest's functions besides its core function, in the\n" ++
-    "compiler's order: its trace, its return cells, its loop entry (`TracedFn.loop`) and its constant parameters. -/\n" ++
-    "data_lit guestInfo : List (Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) :=\n  " ++ pList entries ++
+    "compiler's order: its name as the front end gives it (`TracedFn.name`), its trace, its return cells, its loop\n" ++
+    "entry (`TracedFn.loop`) and its constant parameters. -/\n" ++
+    "data_lit guestInfo : List (String × Array Event × Nat × (Bool × Option Nat) × List (Nat × E)) :=\n  " ++ pList entries ++
     s!"\n\ntheorem guestInfo_length : guestInfo.length = {P.length} := by decide +kernel\n" ++
     "\nend\nend LeanVM.Guest.Compiled.GuestData\n"
   out := out.push ("Traced.lean", list)
@@ -137,12 +137,11 @@ def files (P : List TracedFn) : List (String × String) := Id.run do
 /-! ## The comparison with the statement's program -/
 
 /-- Whether the compiled functions are the statement's (`guestFunctions`, read off its blocks), value for value:
-names (the front end's, `fnNames P`), entries, lengths and chunks. -/
-def sameFunctions (P : List TracedFn) (ours : Assembled) : Bool :=
-  let names := fnNames P
-  let fs := (ours.fns.toList.map (·.1)).zip ours.toFunctions
-  fs.length == guestFunctions.length && (fs.zip guestFunctions).all fun ((id, a), b) =>
-    names id == b.name && a.entryPc == b.entryPc && a.instructionCount == b.instructionCount &&
+names (none: the back end's functions are unnamed), entries, lengths and chunks. -/
+def sameFunctions (ours : Assembled) : Bool :=
+  let fs := ours.toFunctions
+  fs.length == guestFunctions.length && (fs.zip guestFunctions).all fun (a, b) =>
+    a.name == b.name && a.entryPc == b.entryPc && a.instructionCount == b.instructionCount &&
       a.chunks == b.chunks
 
 /-- The first slot at which the statement's program and the compiled one differ, the padding
@@ -155,7 +154,7 @@ def firstDifference (ours : Assembled) : Option Nat :=
 def identity (P : List TracedFn) : IO Bool := do
   let (fns, slots) ← orThrow (lowerProgram P)
   let ours := assemble fns slots
-  let same := sameFunctions P ours && ours.size == 2 ^ Data.logSize
+  let same := sameFunctions ours && ours.size == 2 ^ Data.logSize
   let slotsSame := (firstDifference ours).isNone
   let n := (ours.toFunctions.map (·.instructionCount)).sum
   if same && slotsSame then
