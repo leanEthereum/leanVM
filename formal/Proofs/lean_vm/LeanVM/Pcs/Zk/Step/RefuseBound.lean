@@ -1,14 +1,22 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.RefuseAttempt
+public import LeanVM.Pcs.Zk.Step.FreshRoot
 
 /-!
 # The commitment stage is refused rarely
 
+`attempt_refused_le_exact`: from states of the oracles of size at most `N` (`Sized`), the first
+attempt of the commitment is refused with probability at most `attemptBound`: its planted tree's
+root is a fresh answer of `H` (`plantRun_root_le`), so the inputs of the out-of-domain point are
+new, and a point of new inputs has a coordinate in `K` rarely (`prEvent_ood_twice_le`).
+`attempt_refused_le_tight` reads the bound as `(n + 2) / 2^128 + (N + 2^40) / 2^200`, and
+`attempt_refused_le` as `attemptError N`, from a state that a computation of cost at most `N`
+reaches (`Reachable`).
+
 `headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
 attempt included, with probability at most `attemptError Q` for a distinguisher of at most `Q`
-calls, given `attempt_refused_le`, the bound on one attempt from any state a computation of at
-most `Q` calls reaches. `refuse_close` follows.
+calls. `refuse_close` follows.
 -/
 
 @[expose] public section
@@ -16,20 +24,15 @@ most `Q` calls reaches. `refuse_close` follows.
 namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## Costs -/
 
-/-- **The cost of a call in calls of the permutation**: one for `π` and for `π⁻¹`. -/
-def piCost : LSpec.Domain → Nat
-  | .inl (.inr (.inr _)) => 1
-  | _ => 0
-
-/-- Coins cost no call of the permutation. -/
+/-- Coins cost nothing. -/
 theorem lift_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
-    Common.QueryCostAtMost (lazyOps.lift (Rpm.liftCoins c)) piCost 0 := by
+    Common.QueryCostAtMost (lazyOps.lift (Rpm.liftCoins c)) callCost 0 := by
   induction c with
   | pure a => trivial
   | query n k ih =>
@@ -45,8 +48,8 @@ theorem lift_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
 leaves for the continuation, with `E` more. -/
 theorem lift_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
     (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp LSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) piCost (r + E)) :
-    Common.QueryCostAtMost (lazyOps.lift c >>= f) piCost (B + E) := by
+    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) callCost (r + E)) :
+    Common.QueryCostAtMost (lazyOps.lift c >>= f) callCost (B + E) := by
   induction c generalizing B with
   | pure a => simpa [lazyOps] using hf a B hc
   | query q k ih =>
@@ -59,12 +62,13 @@ theorem lift_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α �
     · simp only [askL]
       rw [Common.isWeightBound_query_bind_iff]
       refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [piCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
+        simp only [callCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
 
-/-- **The choice and the masks cost at most the distinguisher's calls.** -/
+/-- **The choice and the masks cost at most the distinguisher's calls**: they call neither `H`
+nor its programming. -/
 theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (lazyPre lazyOps distinguisher) piCost Q := by
+    Common.QueryCostAtMost (lazyPre lazyOps distinguisher) callCost Q := by
   unfold lazyPre
   refine lift_bind_cost distinguisher Q 0 _ hD _ fun choice r _ ↦ ?_
   split
@@ -73,42 +77,243 @@ theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
         (by omega)).mono (by omega)
   · exact Common.isWeightBound_pure _ _ _
 
-/-! ## The run -/
+/-! ## The states a computation reaches -/
 
-/-- The run of a computation of the Merkle-lazy game's oracles from the states of the two random
-oracles. -/
-noncomputable abbrev runS {α : Type} (x : OracleComp LSpec α) (s : RomSim) (c : RomCache) :
-    ProbComp ((α × RomSim) × RomCache) :=
-  ((simulateQ (lazyImpl plainBase) x).run s).run c
-
-theorem runS_bind {α β : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β) (s : RomSim)
-    (c : RomCache) :
-    runS (x >>= f) s c = runS x s c >>= fun w ↦ runS (f w.1.1) w.1.2 w.2 := by
-  simp only [runS, simulateQ_bind, StateT.run_bind]
-
-/-- **A state of the oracles reached by a computation of at most `N` calls** of the permutation
-from the first state. -/
+/-- **A state of the oracles reached by a computation of cost at most `N`** from the first
+state: at most `N` calls of `π`, `π⁻¹` and `H` and programmed points (`callCost`). -/
 def Reachable (N : Nat) (s : RomSim) (c : RomCache) : Prop :=
-  ∃ (γ : Type) (X : OracleComp LSpec γ) (a : γ), Common.QueryCostAtMost X piCost N ∧
+  ∃ (γ : Type) (X : OracleComp LSpec γ) (a : γ), Common.QueryCostAtMost X callCost N ∧
     ((a, s), c) ∈ support (runS X (Common.SimState.init Common.SState.zero) ∅)
 
-/-- **The bound on one attempt** from a state reached by at most `N` calls. -/
+/-- A state reached by a computation of cost at most `N` has size at most `N`. -/
+theorem Reachable.sized {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c) :
+    Sized N s c := by
+  obtain ⟨γ, X, a, hX, hmem⟩ := h
+  simpa using sized_of_mem_support_runS X hX sized_init _ hmem
+
+/-! ## One attempt -/
+
+/-- **The bound on one attempt** on a table of `2^(n + 2)` words whose tree has height `h`, from
+states of size at most `N`:
+
+* `(n + 2) coordError`: a coordinate of the out-of-domain point in `K`, `2^-128`, or an answer of
+  the point with the zero capacity, `2^-512`;
+* `h (N + 2^h + 1) / 2^320`: for each level of the planted tree below the root, the last pair of
+  the level asked before, among at most `N + 2^h + 1` points of `H`;
+* `(n + 2) (2 N + 2^h + 1) / 2^320`: an input of the out-of-domain point of the fresh root an
+  edge of the simulator, `N`, or asked of `H` or `F` before, `N + 2^h + 1`. -/
+noncomputable def attemptBound (n h N : Nat) : ℝ≥0∞ :=
+  ((n + 2 : ℕ) : ℝ≥0∞) * coordError +
+    (((h : ℕ) : ℝ≥0∞) * (((N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
+      ((n + 2 : ℕ) : ℝ≥0∞) * (((2 * N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
+
+/-- **The out-of-domain point of a fresh root has new inputs**: for a root drawn uniformly and
+written in a cache of at most `M` answers, beside a simulator of at most `N` edges, each of the
+inputs is an edge or is asked at a point that holds an answer with probability at most
+`(N + M + 1) / 2^320`. -/
+theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M : Nat}
+    (hs : s.edges.length ≤ N) (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain)
+    (hL : KeysWithin c2 L2) (hM : L2.length ≤ M) :
+    Pr{let d ← $ᵗ Common.SDigest}[¬ Ready s (c2.cacheQuery (.inl key) d)
+        ((List.range shape.n).map fun b ↦ oodState shape (Digest320.ofRpm d) b)] ≤
+      ((shape.n : ℕ) : ℝ≥0∞) * (((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) := by
+  have hinj : ∀ b, b < 256 → Function.Injective fun d : Common.SDigest ↦
+      oodState shape (Digest320.ofRpm d) b := fun b hb d d' h ↦
+    digest320Equiv.symm.injective (oodState_inj hb hb h).1
+  have hstep : ∀ b ∈ List.range shape.n, Pr{let d ← $ᵗ Common.SDigest}[
+      ¬ FreshAt s (c2.cacheQuery (.inl key) d) (oodState shape (Digest320.ofRpm d) b)] ≤
+        ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+    intro b hb
+    have hb' : b < 256 := (List.mem_range.mp hb).trans_le hn
+    have hkinj : Function.Injective fun d : Common.SDigest ↦
+        simKey s (oodState shape (Digest320.ofRpm d) b) := fun d d' h ↦
+      hinj b hb' (simKey_inj (by rw [oodState_cap, oodState_cap]) h)
+    have h1 := prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq (hinj b hb')
+      (s.edges.map Prod.fst)
+    have h2 := prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq hkinj
+      (Sum.inl key :: L2)
+    refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
+      ((add_le_add h1 h2).trans ?_))
+    · by_contra hc
+      rw [not_or] at hc
+      refine hd ⟨Common.fwdLookup_eq_none_iff.mpr hc.1, ?_⟩
+      by_contra hk
+      exact hc.2 ((hL.cacheQuery (.inl key) d) _ hk)
+    · rw [← add_mul, one_div, div_eq_mul_inv]
+      gcongr
+      rw [List.length_map, List.length_cons]
+      exact_mod_cast (by omega : s.edges.length + (L2.length + 1) ≤ N + M + 1)
+  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
+    ((Common.Interactive.prEvent_exists_mem_list_le _ (List.range shape.n)
+      (fun b d ↦ ¬ FreshAt s (c2.cacheQuery (.inl key) d)
+        (oodState shape (Digest320.ofRpm d) b)) hstep).trans (by rw [List.length_range]))
+  by_contra hc
+  exact hd fun x hx ↦ by
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
+    by_contra hf
+    exact hc ⟨b, hb, hf⟩
+
+/-- **One attempt is refused rarely, from states of bounded size.** From states of the oracles of
+size at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
+one masks) is refused with probability at most `attemptBound`. -/
+theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
+      attemptBound n (n - 4 + logInvRate) N := by
+  obtain ⟨hs, L, hLN, hL⟩ := h
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
+  have hh := levelHeight_first hv hl
+  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv
+  dsimp only at h2
+  unfold LeanPcs.maxVariables at h2
+  unfold Zk.minVariables at h5
+  obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
+  rw [hk]
+  rw [hk] at hh
+  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
+  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
+  dsimp only
+  refine (prEvent_bind_le_prEvent_add _ _
+    (fun t : List (Array Digest320) × RomCache ↦ ¬ Ready s t.2
+      ((List.range (n + 2)).map fun b ↦
+        oodState ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b)) _
+    (ε := ((n + 2 : ℕ) : ℝ≥0∞) * coordError) fun t ht ↦ ?_).trans ?_
+  · have hready := not_not.mp ht
+    refine (prEvent_ood_twice_le (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
+      Common.SState.zero.2 (List.range (n + 2)) s t.2 ?_ ?_ hready
+      (fun p1 p2 ↦ if (p2.all fun x ↦ !inK x) = true then
+        pure (some (⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1, evalWords (pick.committed m) p1⟩⟩ :
+          LazyCommitted n)) else pure none)
+      (fun r ↦ r = none) fun p1 p2 s' c' hp ↦ ?_).trans (by rw [List.length_range])
+    · exact List.nodup_range.map_on fun b hb b' hb' e ↦ (oodState_inj
+        ((List.mem_range.mp hb).trans_le (by omega))
+        ((List.mem_range.mp hb').trans_le (by omega)) e).2
+    · intro x hx
+      obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
+      exact oodState_cap _ _ _
+    · have hall : (p2.all fun x ↦ !inK x) = true := by
+        rw [List.all_eq_true]
+        intro x hx
+        rw [hp x hx]
+        rfl
+      simp only [hall, ↓reduceIte]
+      rw [runS_pure]
+      refine prEvent_eq_zero_of_forall_mem_support _ _ fun a ha ↦ ?_
+      simp only [support_pure, Set.mem_singleton_iff] at ha
+      subst ha
+      simp
+  · have hroot := plantRun_root_le (N + 2 ^ (k + 1))
+      (fun root c' ↦ ¬ Ready s c' ((List.range (n + 2)).map fun b ↦
+        oodState ⟨n + 2, logInvRate⟩ root b))
+      (((n + 2 : ℕ) : ℝ≥0∞) * (((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
+      (fun c2 key L2 hL2 hM2 _ ↦ prEvent_not_ready_le ⟨n + 2, logInvRate⟩ (by
+        show n + 2 ≤ 256
+        omega) s hs c2 key L2 hL2 hM2) k c L hL (by omega)
+    refine (add_le_add hroot le_rfl).trans (le_of_eq ?_)
+    rw [attemptBound, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]
+    exact add_comm _ _
+
+/-! ## The bound in closed form -/
+
+/-- A natural number over a power of two, as a real. -/
+theorem natCast_div_two_pow (a b : ℕ) :
+    (a : ℝ≥0∞) / 2 ^ b = ENNReal.ofReal ((a : ℝ) / 2 ^ b) := by
+  rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
+    ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
+
+/-- **The bound on one attempt, in closed form**, on a table of `2^(n + 2)` words from states of
+size at most `N`: `(n + 2) / 2^128` for a coordinate of the out-of-domain point in `K`, and
+`(N + 2^40) / 2^200` for all the rest of `attemptBound`, the freshness of the planted root and of
+the inputs of the point. -/
+noncomputable def attemptErrorTight (n N : Nat) : ℝ :=
+  ((n : ℝ) + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
+
+/-- `attemptBound` is within the closed form, at the sizes of the layout. -/
+theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
+    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) := by
+  have h30 : 2 ^ h ≤ 1073741824 := (Nat.pow_le_pow_right (by norm_num) hh).trans (by norm_num)
+  have a1 : h * (N + 2 ^ h + 1) ≤ 30 * (N + 1073741824 + 1) := Nat.mul_le_mul hh (by omega)
+  have a2 : (n + 2) * (2 * N + 2 ^ h + 1) ≤ 32 * (2 * N + 1073741824 + 1) :=
+    Nat.mul_le_mul (by omega) (by omega)
+  have hF : h * (N + 2 ^ h + 1) + (n + 2) * (2 * N + 2 ^ h + 1) ≤ 94 * N + 68719476736 := by
+    omega
+  have p1 : ((n + 2 : ℕ) : ℝ≥0∞) * coordError =
+      ENNReal.ofReal (((n + 2 : ℕ) : ℝ) / 2 ^ 128 + ((n + 2 : ℕ) : ℝ) / 2 ^ 512) := by
+    rw [ENNReal.ofReal_add (by positivity) (by positivity), ← natCast_div_two_pow,
+      ← natCast_div_two_pow, coordError, mul_add, mul_one_div, mul_one_div]
+  have p2 : ∀ a b : ℕ, (a : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) =
+      ENNReal.ofReal (((a * b : ℕ) : ℝ) / 2 ^ 320) := by
+    intro a b
+    rw [← natCast_div_two_pow, Nat.cast_mul, mul_div_assoc]
+  rw [attemptBound, p1, p2, p2, ← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  unfold attemptErrorTight
+  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+  have hF' : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) + (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) ≤
+      94 * N + 68719476736 := by exact_mod_cast hF
+  have hn2 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
+  have hc : ((n + 2 : ℕ) : ℝ) = (n : ℝ) + 2 := by rw [Nat.cast_add, Nat.cast_ofNat]
+  have t1 : ((n + 2 : ℕ) : ℝ) / 2 ^ 512 ≤ 2 ^ 39 / 2 ^ 200 :=
+    div_le_div₀ (by positivity) (hn2.trans (by norm_num)) (by positivity)
+      (pow_le_pow_right₀ (by norm_num) (by norm_num))
+  have t2 : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 +
+      (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 ≤ ((N : ℝ) + 2 ^ 39) / 2 ^ 200 := by
+    rw [← add_div]
+    refine (div_le_div_of_nonneg_right hF' (by positivity)).trans ?_
+    rw [div_le_div_iff₀ (by positivity) (by positivity),
+      show (2 : ℝ) ^ 320 = 2 ^ 120 * 2 ^ 200 by rw [← pow_add], ← mul_assoc]
+    refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+    nlinarith [hN0]
+  rw [hc] at t1
+  rw [add_assoc, hc]
+  refine add_le_add le_rfl ((add_le_add t1 t2).trans (le_of_eq ?_))
+  ring
+
+/-- **One attempt is refused rarely, in closed form.** From states of the oracles of size at
+most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
+at most `(n + 2) / 2^128 + (N + 2^40) / 2^200`. -/
+theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
+      ENNReal.ofReal (attemptErrorTight n N) := by
+  have hb := attempt_refused_le_exact h hv pick m
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
+  dsimp only at h2 h4
+  unfold LeanPcs.maxVariables at h2
+  exact hb.trans (attemptBound_le (by omega) (by omega))
+
+/-- **The bound on one attempt** from a state reached by a computation of cost at most `N`,
+whatever the layout. -/
 noncomputable def attemptError (N : Nat) : ℝ := 1 / 2 ^ 120 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
 
-set_option warningAsError false in
-/-- **One attempt is refused rarely.** From a state of the oracles that a computation of at most
-`N` calls of the permutation reaches, on an admitted layout, the first attempt of the commitment
-(`lazyCommit` on one masks) is refused with probability at most `attemptError N`: its planted
-tree's root is a fresh answer of `H` unless the pair of its two children was asked before, the
-out-of-domain point of each coordinate is `F` at an input holding the root, fresh unless asked
-before, and a fresh answer has a coordinate in `K` with probability `2^-128`. -/
+/-- The closed form is within `attemptError`, at the sizes of the layout. -/
+theorem attemptErrorTight_le {n : Nat} (hn : n ≤ 30) (N : Nat) :
+    attemptErrorTight n N ≤ attemptError N := by
+  unfold attemptErrorTight attemptError
+  have hn' : (n : ℝ) + 2 ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
+  have : ((n : ℝ) + 2) / 2 ^ 128 ≤ 1 / 2 ^ 120 :=
+    (div_le_div_of_nonneg_right hn' (by positivity)).trans (by norm_num)
+  linarith
+
+/-- **One attempt is refused rarely.** From a state of the oracles that a computation of cost at
+most `N` reaches, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
+one masks) is refused with probability at most `attemptError N`. -/
 theorem attempt_refused_le {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c)
     {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       ENNReal.ofReal (attemptError N) := by
-  -- TODO(ZK, WP-R)
-  sorry
+  have hn : n ≤ 30 := by
+    have h2 := hv.1.2.1
+    dsimp only at h2
+    unfold LeanPcs.maxVariables at h2
+    omega
+  exact (attempt_refused_le_tight h.sized hv pick m).trans
+    (ENNReal.ofReal_le_ofReal (attemptErrorTight_le hn N))
 
 /-! ## The commitment stage -/
 
