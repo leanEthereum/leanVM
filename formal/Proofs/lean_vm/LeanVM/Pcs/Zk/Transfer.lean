@@ -3,6 +3,7 @@ module
 public import LeanVM.Pcs.Zk.WithHash
 public import Common.Shake
 public import Common.Probability
+public import Common.QueryCost
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
@@ -120,6 +121,17 @@ def zCost : ZSpec.Domain → Nat
   | .inl _ => 0
   | .inr (.inl data) => (Common.shakePadding.pad data).length
   | .inr (.inr _) => 1
+
+/-- **The honest prover's calls** in the layout (an interface for the count): `commit` on at most
+`zkAttempts` masks makes at most `2^81` permutation calls, and so does `prove`, a call of
+SHAKE256-320 counted by the blocks of its padded message. -/
+structure HonestCalls : Prop where
+  commit : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ (data : Vector K (2 ^ n))
+    (masks : List (Vector K (2 ^ (n + 2)))), masks.length ≤ zkAttempts →
+    Common.QueryCostAtMost (Prover.Zk.commitH callH callPi logInvRate data masks) zCost (2 ^ 81)
+  prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
+    ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
+    Common.QueryCostAtMost (Prover.Zk.proveH callH callPi committed p proverFuel) zCost (2 ^ 81)
 
 /-! ## The transfer -/
 
