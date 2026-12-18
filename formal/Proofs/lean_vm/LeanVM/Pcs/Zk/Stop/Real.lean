@@ -751,10 +751,78 @@ def RealCloseRomStop : Prop :=
         ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
           ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508
 
-set_option warningAsError false in
+/-- **The game's permutation calls** on lanes, with the stopped opening: the distinguisher's `Q`
+and the honest prover's `2^82`. -/
+theorem zkGameStop_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) :
+    Common.QueryCostAtMost (zkGameStop distinguisher) zCost (Q + 2 ^ 82) := by
+  have calls : HonestCalls := honestCalls
+  unfold zkGameStop realWorldStopWith
+  refine liftZ_bind_cost distinguisher Q (2 ^ 82) _ hD _ fun choice rest hrest ↦ ?_
+  split
+  · next hvalid =>
+    refine liftZ_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
+    have hlen : masks.length ≤ zkAttempts :=
+      (length_of_mem_support_draws _ _ masks hmasks).le
+    refine (cost_bind_of_support (b := rest + 2 ^ 81)
+      (calls.commit _ _ hvalid choice.data masks hlen) fun c hc ↦ ?_).mono (by omega)
+    rcases c with _ | committed
+    · trivial
+    · refine liftZ_bind_cost _ rest (2 ^ 81) _ (hrest committed.commitment) _
+        fun ⟨p, decide⟩ left hleft ↦ ?_
+      refine ((zkProveStopH_cost hvalid committed p).bind
+        (b := left) fun proof ↦ liftZ_cost _ _ (hleft proof)).mono (by omega)
+  · trivial
+
+/-- **The transfer game of the stopped real world**: nothing before, the whole stopped game as the
+adversary, nothing after. -/
+def zkStopTransferGame (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp D2Spec Bool :=
+  Common.rpmGame2 (pure ()) (fun _ ↦ zkAdversaryStop distinguisher) (fun _ a ↦ pure a)
+
+/-- **The transfer game's permutation calls**, with the stopped opening. -/
+theorem zkStopTransferGame_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) :
+    Common.QueryCostAtMost (zkStopTransferGame distinguisher)
+      (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320) (Q + 2 ^ 82) := by
+  have hA : Common.QueryCostAtMost (zkAdversaryStop distinguisher)
+      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320) Common.padding320)
+      (Q + 2 ^ 82) :=
+    cost_simulateQ toRSpec zCost _ cost_toRSpec (zkGameStop_cost hD)
+  have hE := cost_simulateQ Common.advEmbed _ _ cost_advEmbed hA
+  simpa [zkStopTransferGame, Common.rpmGame2] using hE
+
+/-- **The stopped real world is the transfer game's real world**, in distribution. -/
+theorem realWorldStop_evalDistEq (distinguisher : ZeroKnowledgeDistinguisher) :
+    Common.runWithRandomPermutation (simulateQ toModel (zkGameStop distinguisher)) =ᵈ
+      Common.realGame2 Common.padding320 Common.KState320.zero
+        (zkStopTransferGame distinguisher) := by
+  rw [Common.runWithRandomPermutation, realGame2_eq, zkStopTransferGame, Common.rpmGame2,
+    ← QueryImpl.simulateQ_compose]
+  simp only [simulateQ_pure, pure_bind, bind_pure, zkAdversaryStop, ← QueryImpl.simulateQ_compose]
+  have h := (relabel (zkGameStop distinguisher) []).map Prod.fst
+  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
+  simp only [Functor.map_map] at h
+  simpa [StateT.run'_eq] using h.symm
+
 /-- **From the real world to `H1` with the stopped opening.** -/
 theorem real_close_romStop : RealCloseRomStop := by
-  sorry -- TODO(ZK, part 2, WP-R)
+  intro distinguisher Q hD
+  obtain ⟨h1, h2⟩ := Common.transfer2_320 (pure ()) (fun _ ↦ zkAdversaryStop distinguisher)
+    (fun _ a ↦ pure a) (fun _ _ ↦ trivial) (Q + 2 ^ 82) (zkStopTransferGame_cost hD) (· = true)
+  have hr : ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) =
+      Pr{let b ← (Common.realGame2 Common.padding320 Common.KState320.zero
+        (zkStopTransferGame distinguisher))}[b = true] := by
+    rw [Rpm.Pr_run, toOracleComp_realWorld, zkGame_pr_eq_stop]
+    exact (realWorldStop_evalDistEq distinguisher).prEvent_eq _
+  have hi : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
+      Common.advS2 Common.padding320 Common.KState320.zero
+        ((fun _ ↦ zkAdversaryStop distinguisher) x) >>= fun a ↦
+          (fun _ a ↦ (pure a : OracleComp HFSpec Bool)) x a) =
+      romStopWorld distinguisher := by
+    simp only [simulateQ_pure, pure_bind, bind_pure, romStopWorld]
+  rw [hi] at h1 h2
+  rw [hr]
+  exact ⟨h1, h2⟩
 
 end LeanPcs.Zk
 
