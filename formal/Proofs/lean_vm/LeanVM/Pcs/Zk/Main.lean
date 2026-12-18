@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Simulator
+public import LeanVM.Pcs.Zk.Calls
 public import LeanVM.Pcs.Zk.Step.RomCloseLazy
 public import LeanVM.Pcs.Zk.Step.LazyCloseFake
 public import LeanVM.Pcs.Zk.Step.RefuseClose
@@ -8,7 +9,7 @@ public import LeanVM.Pcs.Zk.Step.RefuseClose
 /-!
 # leanPCS is zero knowledge
 
-`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Transfer.lean`,
+`zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Calls.lean`,
 `Step/` and `Simulator.lean` (`zeroKnowledge_of_steps`):
 
 | step | from | to | error |

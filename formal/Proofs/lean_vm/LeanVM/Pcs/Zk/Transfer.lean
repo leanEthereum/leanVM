@@ -465,14 +465,6 @@ theorem real_close_rom_of_calls (calls : HonestCalls) : RealCloseRom := by
   rw [hr]
   exact ⟨h1, h2⟩
 
-set_option warningAsError false in
-/-- The real world and `romWorld` are close (`RealCloseRom`). -/
-theorem real_close_rom : RealCloseRom := by
-  -- TODO(ZK, WP-T and WP-C): `Common.transfer2` at `Common.shakePadding` (its `Lawful` instance,
-  -- the bound `q² / 2^508`), the lanes bridge of `shake256_320With` (as `keccak256With_rpm`), the
-  -- game's cost `Q + 2^82` from the honest prover's calls, as the previous `real_close_rom2`.
-  sorry
-
 end LeanPcs.Zk
 
 end

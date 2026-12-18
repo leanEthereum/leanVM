@@ -1284,6 +1284,10 @@ theorem honestCalls : HonestCalls where
     simp only [levelCost, proverCosts, verifierCosts, blocks]
     norm_num
 
+/-- **The real world and `romWorld` are close** (`RealCloseRom`): the transfer, with the honest
+prover's calls counted. -/
+theorem real_close_rom : RealCloseRom := real_close_rom_of_calls honestCalls
+
 end LeanPcs.Zk
 
 end
