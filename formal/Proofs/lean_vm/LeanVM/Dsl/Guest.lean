@@ -36,8 +36,8 @@ def EQ_CHAIN_ARMS : Nat := LeanVM.Guest.Program.EQ_CHAIN_ARMS
 
 /-- `DA_VHAT_COLUMN[i]`. -/
 def daVhatColumn (i : Nat) : E :=
-  let c := LeanVM.Guest.Program.DA_VHAT_COLUMN.getD i (0, 0)
-  word c.1 c.2
+  let c := LeanVM.Guest.Program.DA_VHAT_COLUMN.getD i (0, 0, 0)
+  word c.1 c.2.1 c.2.2
 
 /-! ## `is_child`, an `@inline` function -/
 
