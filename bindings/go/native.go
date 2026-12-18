@@ -236,6 +236,39 @@ func XmssSecretKeyFromCacheBytes(seed [32]byte, publicKey [40]byte, cache []byte
 	return &XmssSecretKey{state: newOwned(handle)}, nil
 }
 
+// XmssSecretKeyFromCacheFile loads a leanXMSS key as XmssSecretKeyFromCacheBytes does, from the CacheBytes stored in
+// the file at path from offset on.
+//
+// The key keeps the file open and keeps only the top of its tree in memory. Sign reads the rest from the file when
+// needed, and fails if the file can no longer be read or has changed.
+//
+// If nextLeaf is not nil, the key is loaded already prepared (see Prepare) for *nextLeaf. It fails if *nextLeaf is
+// outside the key's range.
+func XmssSecretKeyFromCacheFile(seed [32]byte, publicKey [40]byte, path string, offset uint64, nextLeaf *uint32) (*XmssSecretKey, error) {
+	pathBytes := []byte(path)
+	var next *C.uint32_t
+	if nextLeaf != nil {
+		value := C.uint32_t(*nextLeaf)
+		next = &value
+	}
+
+	var handle *C.lpq_xmss_secret_key
+	if err := call(func() C.int32_t {
+		return C.lpq_xmss_secret_key_from_cache_file(
+			arrayPointer(&seed), C.size_t(len(seed)),
+			arrayPointer(&publicKey), C.size_t(len(publicKey)),
+			bytesPointer(pathBytes), C.size_t(len(pathBytes)),
+			C.uint64_t(offset),
+			next,
+			&handle,
+		)
+	}); err != nil {
+		return nil, fmt.Errorf("leanpq: load the leanXMSS key from its cache file: %w", err)
+	}
+
+	return &XmssSecretKey{state: newOwned(handle)}, nil
+}
+
 // Bytes returns the key's secret encoding (its 32-byte seed).
 func (key *XmssSecretKey) Bytes() ([]byte, error) {
 	handle, release, err := key.acquire()
@@ -287,6 +320,22 @@ func (key *XmssSecretKey) LeafIndices() (first, last uint32, err error) {
 		return C.lpq_xmss_secret_key_leaf_indices(handle, &cFirst, &cLast)
 	})
 	return uint32(cFirst), uint32(cLast), err
+}
+
+// Prepare does ahead the work of a signature at leafIndex that does not depend on the message, so that a later Sign
+// there is fast and reads no file. Call it for the next leaf index after signing, for example in a goroutine. It does
+// not change the signature. It fails as Sign does.
+func (key *XmssSecretKey) Prepare(leafIndex uint32) error {
+	handle, release, err := key.acquire()
+	if err != nil {
+		return fmt.Errorf("leanpq: acquire the leanXMSS secret key: %w", err)
+	}
+
+	defer release()
+
+	return call(func() C.int32_t {
+		return C.lpq_xmss_secret_key_prepare(handle, C.uint32_t(leafIndex))
+	})
 }
 
 // Sign signs message at leafIndex. It fails if leafIndex is outside the key's range.

@@ -21,10 +21,13 @@
 //! A second message at the same leaf index exposes chain values that let anyone forge there.
 
 use std::fmt;
+use std::fs::File;
+use std::io;
 use std::ops::RangeInclusive;
+use std::path::Path;
 
 use lean_xmss::{
-    key_gen, sign as xmss_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
+    key_gen, try_sign as xmss_try_sign, LeafIndex as UpstreamLeafIndex, LeanXmssExpandedSecretKey,
     LeanXmssPublicKey, LeanXmssSignature, SecretKey as UpstreamSecretKey,
     LOG_LIFETIME as UPSTREAM_LOG_LIFETIME, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
 };
@@ -119,7 +122,8 @@ impl PublicKey {
 /// A leanXMSS secret key.
 ///
 /// - Building it is slow ([`Self::generate`]): build it once and keep its cache.
-/// - It keeps the upper levels of its tree: about 160 MiB for the specification's key.
+/// - It keeps the upper levels of its tree: about 160 MiB for the specification's key, or about
+///   160 KiB when loaded from its cache in a file ([`Self::from_cache_file`]).
 /// - The key holds no record of used leaf indices: the caller must keep one.
 ///
 /// Dropping it wipes its seed, best effort.
@@ -224,6 +228,45 @@ impl SecretKey {
         Ok(Self { seed, expanded })
     }
 
+    /// Loads a key as [`Self::from_cache_bytes`] does, from the file at `path`, which holds the
+    /// bytes of [`Self::cache_to_bytes`] from `offset` on. Bytes after them are ignored.
+    ///
+    /// The key keeps the file open. It keeps in memory only the levels of its tree from level 20
+    /// up, and a signature under a node of level 20 its last signatures were not under reads the
+    /// `2^10` nodes of the file under it again: [`Self::sign`] and [`Self::prepare`] fail when the
+    /// file can no longer be read, or changed since the key was loaded. The file holds no secret,
+    /// and a changed file gives no signature.
+    ///
+    /// With `next_leaf`, the key is loaded [prepared](Self::prepare) for it, from the bytes it
+    /// reads to load: the first signature there reads no file and computes no level of the tree.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the file cannot be opened or read, when its bytes are not this key's tree cache,
+    /// and when `next_leaf` is outside the key's range.
+    pub fn from_cache_file(
+        seed: Seed,
+        public_key: &PublicKey,
+        path: impl AsRef<Path>,
+        offset: u64,
+        next_leaf: Option<LeafIndex>,
+    ) -> Result<Self, Error> {
+        let file = File::open(path).map_err(|e| cache_file_error(&e))?;
+        let expanded = LeanXmssExpandedSecretKey::from_cache_file(
+            &seed,
+            &public_key.0,
+            file,
+            offset,
+            next_leaf,
+        )
+        .map_err(|e| match (e.kind(), next_leaf) {
+            (io::ErrorKind::InvalidData, _) => Error::InvalidXmssCache,
+            (io::ErrorKind::InvalidInput, Some(leaf_index)) => Error::XmssLeafIndex { leaf_index },
+            _ => cache_file_error(&e),
+        })?;
+        Ok(Self { seed, expanded })
+    }
+
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
@@ -236,13 +279,34 @@ impl SecretKey {
         self.expanded.leaf_indices()
     }
 
+    /// Computes and keeps what a signature at `leaf_index` needs, so that [`Self::sign`] there
+    /// does the work of the message only, and reads no file. Call it for the next leaf index after
+    /// signing, out of the way of the next signature: the signature is the same with or without
+    /// it. The key keeps the work of its last two signatures or preparations, and signatures at
+    /// consecutive leaf indices share most of it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the leaf index is outside the key's range, and for a key loaded by
+    /// [`Self::from_cache_file`], when its file can no longer be read or changed.
+    pub fn prepare(&self, leaf_index: LeafIndex) -> Result<(), Error> {
+        // The scheme's `prepare` panics there.
+        if !self.leaf_indices().contains(&leaf_index) {
+            return Err(Error::XmssLeafIndex { leaf_index });
+        }
+        self.expanded
+            .prepare(leaf_index)
+            .map_err(|e| cache_file_error(&e))
+    }
+
     /// Signs a message at a leaf index.
     ///
     /// Never sign two different messages at the same leaf index.
     ///
     /// # Errors
     ///
-    /// Fails when the leaf index is outside the key's range.
+    /// Fails when the leaf index is outside the key's range, and for a key loaded by
+    /// [`Self::from_cache_file`], when its file can no longer be read or changed.
     ///
     /// # Panics
     ///
@@ -253,7 +317,16 @@ impl SecretKey {
         if !self.leaf_indices().contains(&leaf_index) {
             return Err(Error::XmssLeafIndex { leaf_index });
         }
-        Ok(Signature(xmss_sign(&self.expanded, message, leaf_index)))
+        xmss_try_sign(&self.expanded, message, leaf_index)
+            .map(Signature)
+            .map_err(|e| cache_file_error(&e))
+    }
+}
+
+/// The error of a tree cache file that cannot be read, or changed.
+fn cache_file_error(error: &io::Error) -> Error {
+    Error::XmssCacheFile {
+        reason: error.to_string(),
     }
 }
 

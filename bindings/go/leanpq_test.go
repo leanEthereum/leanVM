@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/hex"
 	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
@@ -157,6 +159,92 @@ func TestXmssKeyLoadsFromItsTreeCache(t *testing.T) {
 	if _, err := XmssSecretKeyFromCacheBytes(seed, otherKey, cache); err == nil {
 		t.Fatal("a cache under another key's public key must be rejected")
 	}
+}
+
+func TestXmssKeyLoadsFromItsTreeCacheFile(t *testing.T) {
+	message := bytes40(7)
+	seed := bytes32(8)
+
+	key := mustXmssKey(t, seed)
+	cache, err := key.CacheBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicKey := mustXmssPublicKey(t, key)
+	path := filepath.Join(t.TempDir(), "cache")
+	if err := os.WriteFile(path, append([]byte{0, 0, 0}, cache...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	load := func(nextLeaf *uint32) *XmssSecretKey {
+		t.Helper()
+		loaded, err := XmssSecretKeyFromCacheFile(seed, publicKey, path, 3, nextLeaf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(loaded.Close)
+		return loaded
+	}
+	signsAsTheKey := func(loaded *XmssSecretKey, leafIndex uint32) {
+		t.Helper()
+		want, err := key.Sign(message, leafIndex)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := loaded.Sign(message, leafIndex)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("a leanXMSS key loaded from its cache file must sign as the original at leaf %d", leafIndex)
+		}
+	}
+
+	loaded := load(nil)
+	signsAsTheKey(loaded, 3)
+	if err := loaded.Prepare(4); err != nil {
+		t.Fatal(err)
+	}
+	signsAsTheKey(loaded, 4)
+	next := uint32(5)
+	loadedForNext := load(&next)
+	fresh := load(nil)
+
+	if _, err := XmssSecretKeyFromCacheFile(seed, publicKey, path, 2, nil); err == nil {
+		t.Fatal("a cache file read at another offset must be rejected")
+	}
+	if _, err := XmssSecretKeyFromCacheFile(seed, publicKey, filepath.Join(t.TempDir(), "missing"), 0, nil); err == nil {
+		t.Fatal("a missing cache file must be rejected")
+	}
+	_, last, err := key.LeafIndices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last == ^uint32(0) {
+		t.Fatal("the test key must be pruned")
+	}
+	outside := last + 1
+	if _, err := XmssSecretKeyFromCacheFile(seed, publicKey, path, 3, &outside); err == nil {
+		t.Fatal("a next leaf outside the key's range must be rejected")
+	}
+	if err := loaded.Prepare(outside); err == nil {
+		t.Fatal("preparing a leaf outside the key's range must fail")
+	}
+
+	changed := append([]byte{0, 0, 0}, cache...)
+	changed[len(changed)-1] ^= 1
+	if err := os.WriteFile(path, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A key that read nothing since loading reads the changed file, and gives no signature.
+	if err := fresh.Prepare(3); err == nil {
+		t.Fatal("a cache file changed after loading must fail a preparation")
+	}
+	if _, err := fresh.Sign(message, 3); err == nil {
+		t.Fatal("a cache file changed after loading must give no signature")
+	}
+	// A key that read its nodes before, by signing nearby or by loading for its next leaf, still signs.
+	signsAsTheKey(loaded, 5)
+	signsAsTheKey(loadedForNext, 5)
 }
 
 func TestSecretKeysRoundTripThroughBytes(t *testing.T) {

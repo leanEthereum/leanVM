@@ -263,6 +263,35 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_bytes(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn lpq_xmss_secret_key_from_cache_file(
+    seed: *const u8,
+    seed_len: usize,
+    public_key: *const u8,
+    public_key_len: usize,
+    path: *const u8,
+    path_len: usize,
+    offset: u64,
+    next_leaf: *const u32,
+    out: *mut *mut XmssSecretKeyHandle,
+) -> c_int {
+    ffi(|| {
+        let out = handle_slot(out, "secret-key")?;
+        let seed = array(seed, seed_len, "seed")?;
+        let public_key =
+            xmss::PublicKey::from_bytes(bytes(public_key, public_key_len, "public key")?)
+                .map_err(|e| e.to_string())?;
+        let path = std::str::from_utf8(bytes(path, path_len, "path")?)
+            .map_err(|_| "path must be UTF-8".to_owned())?;
+        // Null for none: read once, it may point anywhere the caller keeps a leaf index.
+        let next_leaf = NonNull::new(next_leaf.cast_mut()).map(|leaf| leaf.as_ptr().read());
+        let key = xmss::SecretKey::from_cache_file(seed, &public_key, path, offset, next_leaf)
+            .map_err(|e| e.to_string())?;
+        put_handle(out, XmssSecretKeyHandle(key));
+        Ok(())
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn lpq_xmss_secret_key_cache_to_bytes(
     key: *mut XmssSecretKeyHandle,
     out: *mut LpqBuffer,
@@ -297,6 +326,19 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_leaf_indices(
         first.as_ptr().write(start);
         last.as_ptr().write(end);
         Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_xmss_secret_key_prepare(
+    key: *mut XmssSecretKeyHandle,
+    leaf_index: u32,
+) -> c_int {
+    ffi(|| {
+        handle(key, "secret-key")?
+            .0
+            .prepare(leaf_index)
+            .map_err(|e| e.to_string())
     })
 }
 

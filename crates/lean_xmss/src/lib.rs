@@ -35,7 +35,7 @@ use tree::*;
 use wots::*;
 
 #[cfg(feature = "std")]
-pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign};
+pub use scheme::{LeanXmssExpandedSecretKey, key_gen, sign, try_sign};
 pub use scheme::{LeanXmssPublicKey, LeanXmssSignature, verify};
 
 /// The byte count of a [`SecretKey`].
