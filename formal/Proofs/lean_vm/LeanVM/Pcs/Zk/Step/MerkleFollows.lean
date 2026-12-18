@@ -141,6 +141,11 @@ theorem sampleN_sampleChallenges (cs : List (ℕ × Word)) :
     refine bind (fun a' b' h' cs'' ↦ ?_) _ _ _ (sampleN_sampleChallenges cs' n)
     simp [WF, h']
 
+/-- Sending a scalar meets reading it. -/
+theorem sendE_readScalar (x : E) (cs : List (ℕ × Word)) :
+    WF (fun _ _ ↦ True) (Script.sendE x) VerifierProgram.readScalar cs := by
+  simp [WF, Script.sendE, VerifierProgram.readScalar]
+
 /-- Passing a proof of work meets checking it, a `0`-bit one being nothing on either side. -/
 theorem grindBits_grindProofOfWork (bits : ℕ) (cs : List (ℕ × Word)) :
     WF (fun _ _ ↦ True) (Script.grindBits bits) (VerifierProgram.grindProofOfWork bits) cs := by
@@ -240,6 +245,69 @@ theorem wf_prodSumcheck : ∀ (n M : ℕ) (w g : Array E) (claim : E),
     refine WF.bind (fun _ _ _ cs₃ ↦ ?_) _ _ _
       (wf_prodSumcheck n M _ _ _ (size_foldPairsA_half c w hw) (size_foldPairsA_half c g hg) cs₂)
     simp [WF]
+
+/-! ## The levels -/
+
+/-- **The honest levels follow the verifier's until it ends**, from any state of the verifier, on
+tables of `2^mu` entries. -/
+theorem wf_levels (μ lf : ℕ) (B : List E → E) :
+    ∀ (levels : List Level) (index mu : ℕ) (w p : Array E) (sv : WhirState),
+      LeanPcs.Complete.ladderOK mu levels = true → w.size = 2 ^ mu → p.size = 2 ^ mu →
+      sv.alphas.length + mu = μ → ∀ cs : List (ℕ × Word),
+      WF (fun _ _ ↦ True) (LeanPcs.Prover.levelsA mu levels w p) (LeanPcs.whirLevels μ lf B index levels sv) cs
+  | [], _, _, _, _, _, hok, _, _, _, _ => by simp [LeanPcs.Complete.ladderOK] at hok
+  | ⟨level, bits⟩ :: rest, index, mu, w, p, sv, hok, hw, hp, hlen, cs => by
+    obtain ⟨h1, h30⟩ := LeanPcs.Complete.ladderOK_cons hok
+    dsimp only at h1 h30
+    set κ := mu - level.fold with hκ
+    have hsplit : 2 ^ mu = 2 ^ level.fold * 2 ^ κ := by rw [← pow_add, hκ, Nat.add_sub_cancel' h1]
+    unfold LeanPcs.Prover.levelsA LeanPcs.whirLevels
+    simp only [Script.bind_eq, VerifierProgram.bind_eq]
+    refine WF.bind (fun a b h cs₁ ↦ ?_) _ _ _
+      (wf_groundFoldRounds bits level.fold (2 ^ κ) w p sv.claim (by rw [hw, hsplit])
+        (by rw [hp, hsplit]) cs)
+    obtain ⟨w', p'⟩ := a
+    obtain ⟨αs, claim'⟩ := b
+    obtain ⟨hw', hp', hl⟩ := h
+    dsimp only at hw' hp' hl
+    have hmu : μ - (sv.alphas ++ αs).length = κ := by simp only [List.length_append]; omega
+    simp only [hmu]
+    cases rest with
+    | nil =>
+      dsimp only
+      have hplen : p'.toList.length = 2 ^ κ := by simp [hp']
+      rw [← hplen]
+      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.sendList_readScalars p'.toList cs₁)
+      refine WF.bind (fun _ _ _ cs₃ ↦ ?_) _ _ _ (WF.grindBits_grindProofOfWork _ cs₂)
+      refine WF.bind (fun _ _ _ cs₄ ↦ ?_) _ _ _
+        (WF.follow_of_samplesOnly _ (samplesOnly_sampleQueriesAux _ _ _) cs₃)
+      refine WF.bind (fun _ _ _ cs₅ ↦ ?_) _ _ _ (WF.queryS_queryOpenings _ _ cs₄)
+      refine WF.require_bind fun _ ↦ ?_
+      simp only [foldRoundsA, Script.bind_assoc, Script.ret_bind]
+      refine WF.bind (fun _ b _ cs₆ ↦ ?_) _ _ _
+        (wf_prodSumcheck κ 1 w' p' _ (by simp [hw']) (by simp [hp']) cs₅)
+      exact WF.require_bind fun _ ↦ trivial
+    | cons next rest' =>
+      obtain ⟨next, nextBits⟩ := next
+      dsimp only
+      have hok' : LeanPcs.Complete.ladderOK κ (⟨next, nextBits⟩ :: rest') = true := by
+        rw [LeanPcs.Complete.ladderOK] at hok
+        simp only [Bool.and_eq_true] at hok
+        exact hok.2
+      refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.commitS_readCommitment _ _ _ _ cs₁)
+      refine WF.bind (fun z z' h cs₃ ↦ ?_) _ _ _ (WF.sampleN_sampleChallenges cs₂ κ)
+      obtain ⟨rfl, hz⟩ := h
+      refine WF.bind (fun _ _ _ cs₄ ↦ ?_) _ _ _ (WF.sendE_readScalar _ cs₃)
+      refine WF.bind (fun _ _ _ cs₅ ↦ ?_) _ _ _ (WF.grindBits_grindProofOfWork _ cs₄)
+      refine WF.bind (fun _ _ _ cs₆ ↦ ?_) _ _ _
+        (WF.follow_of_samplesOnly _ (samplesOnly_sampleQueriesAux _ _ _) cs₅)
+      refine WF.bind (fun _ _ _ cs₇ ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge cs₆)
+      refine WF.bind (fun _ _ _ cs₈ ↦ ?_) _ _ _ (WF.queryS_queryOpenings _ _ cs₇)
+      have he : (eqTable z).size = 2 ^ κ := by rw [size_eqTable, hz]
+      have hT := fun qs ws ↦ size_queryTableA (by omega : κ ≤ 64) qs ws
+      refine wf_levels μ lf B _ (index + 1) κ _ _ _ hok' ?_ hp' ?_ cs₈
+      · rw [size_glued _ _ _ _ (by rw [hw', he]) (by rw [hw', hT]), hw']
+      · rw [glueLevel_eq]; simp only [List.length_append]; omega
 
 set_option warningAsError false in
 /-- **The honest prover's script follows the verifier's program until the program ends**, on a
