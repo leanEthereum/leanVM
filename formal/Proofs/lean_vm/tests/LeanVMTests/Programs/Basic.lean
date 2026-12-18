@@ -3,7 +3,7 @@ import LeanVMTests.Programs.Support
 /-!
 # The compiler's test programs
 
-Twelve small programs over the guest language's runtime constructs (branches, `match` and dispatch, loops in the exponent, Keccak, hints), each proved and verified by the Rust prover on the public input it publishes (`crates/zkdsl/tests/suite/inputs.rs`) and run by the interpreter on it (`LeanVMTests.Programs.Run`). `+` on words is `XOR`, and `g = 2`, so `3·g = 6`. Each writes its program as the notation reads (`crates/zkdsl/zkDSL.md`); where a value is bound before a branch or a call, it is because the program was compiled so, which its committed compilation pins.
+Fourteen small programs over the guest language's runtime constructs (branches, `match` and dispatch, loops in the exponent, Keccak, hints), each proved and verified by the Rust prover on the public input it publishes (`crates/zkdsl/tests/suite/inputs.rs`) and run by the interpreter on it (`LeanVMTests.Programs.Run`). `+` on words is `XOR`, and `g = 2`, so `3·g = 6`. Each writes its program as the notation reads (`crates/zkdsl/zkDSL.md`); where a value is bound before a branch or a call, it is because the program was compiled so, which its committed compilation pins.
 -/
 
 namespace LeanVMTests.Programs.Basic
@@ -260,8 +260,37 @@ def wotsWalk : TestProgram where
     publish t0 t1]),
     ("walk", (List.range 4).map walk)]
 
+/-- `one()`: the first entry of stream `x`, asserted to be `1`. -/
+guest_fn one : Word := do
+  let x ← hint_witness "x"
+  assert x == 1
+  return x
+
+/-- `one() ** 0` is `1`, and its base still runs: `one()` pops the first entry of stream `x` and asserts it, so the second pop reads the second entry, `5`. Published: `(5, 1)`. -/
+def zeroPower : TestProgram where
+  name := "zero_power"
+  publicInput := [lit 5, lit 1]
+  streams := [("x", [[lit 1], [lit 5]])]
+  program := [("main", [mainOf do
+    discard one.call
+    let y ← val (1 : Nat)
+    let z ← hint_witness "x"
+    publish z y]), ("one", [one])]
+
+/-- A `match` whose arms are a constant, `2^65 + 1`, a word past `u64`, lowered in place with no dispatch. Published: `(2^65 + 1, 2^65 + 1)`. -/
+def matchBuiltin : TestProgram where
+  name := "match_builtin"
+  publicInput := [lit (2 ^ 65 + 1), lit (2 ^ 65 + 1)]
+  program := [("main", [mainOf do
+    let x ← val GEN
+    vm_match log x into r = [_] with
+      | 0 => r[0] := (2 ^ 65 + 1 : Nat)
+      | 1 => r[0] := (2 ^ 65 + 1 : Nat)
+    publish r[0] r[0]])]
+
 /-- The compiler's test programs. -/
 def all : List TestProgram := [conditionals, constParams, fibonacci, fibonacciBench,
-  hashHeapChain, hashSlices, heapbufDyn, hint, «match», matchArms, runtimeLoop, wotsWalk]
+  hashHeapChain, hashSlices, heapbufDyn, hint, «match», matchArms, matchBuiltin, runtimeLoop, wotsWalk,
+  zeroPower]
 
 end LeanVMTests.Programs.Basic

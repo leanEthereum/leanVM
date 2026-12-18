@@ -3,7 +3,7 @@ import LeanVMTests.Programs.Support
 /-!
 # The verifiers' fixture program
 
-`crates/stable_prover/lean_vm_core/tests/verifiers/fixture.rs` and the chain cases of
+`crates/prover/lean_vm_core/tests/verifiers/fixture.rs` and the chain cases of
 `scripts/export-rust.sh`: a two-block Keccak and a loop of field arithmetic, long enough that every
 table and the Keccak reduction are exercised, at each step count its users take (`chain<steps>`).
 Its public input is computed by `fixture.rs`.

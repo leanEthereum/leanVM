@@ -32,14 +32,15 @@ def runTest (t : TestProgram) (pi : List E) : Except String Unit := do
     initMem := fun a => if a == gpowK 0 then pi[0]? else if a == gpowK 1 then pi[1]? else none,
     dlog := fun a => logs[keyOf a]?,
     streams := t.streams }
-  discard <| run cfg "main" []
+  -- `main` is function `1` (`Dsl.Program.assemble`).
+  discard <| run cfg 1 []
 
 def isOk {α : Type} : Except String α → Bool
   | .ok _ => true
   | .error _ => false
 
-/- The twelve test programs, the fixture program at six step counts, the VM's twenty-two programs, `keccak_steps` at five counts among them. -/
-#guard Basic.all.length = 12 && Chain.all.length = 6 && Vm.all.length = 26
+/- The fourteen test programs, the fixture program at six step counts, the VM's twenty-seven programs, `keccak_steps` at five counts among them. -/
+#guard Basic.all.length = 14 && Chain.all.length = 6 && Vm.all.length = 27
 
 #guard Basic.all.all fun t => isOk (runTest t t.publicInput)
 

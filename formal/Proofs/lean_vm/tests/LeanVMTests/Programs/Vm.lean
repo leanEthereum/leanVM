@@ -15,22 +15,44 @@ open LeanVM.Parameters LeanVM.Core LeanVM.Dsl LeanVMTests.Programs
 def bare (name : String) (body : B Unit) (fns : List (String × List GFn) := []) : TestProgram :=
   { name, program := ("main", [mainOf body]) :: fns }
 
-/-- One overwrite-mode duplex step of the guest's Fiat-Shamir transcript over the capacity `seed`: a scalar packed into the rate as `[x, 2^64·tag]`, then a step over nothing; the challenges are each output's first cell. -/
-def duplexStep : TestProgram :=
-  bare "duplex_step" do
-    let seed ← B.stackBuf 5
-    for (c, i) in [17195033418914725426, 428513430413020027537992053012892565,
-        257116918944239717510212610026684884823, 22419017885407545356794260588114009968,
-        296961243940228212369120540763663007988].zipIdx do
-      seed[i] := c
+/-- Lane `i` of the transcript's seed in `crates/zkdsl/tests/suite/vm.rs`: `0x9e3779b97f4a7c15·(i + 1)` mod `2^64`. -/
+def seedLane (i : Nat) : Nat := 0x9e3779b97f4a7c15 * (i + 1) % 2 ^ 64
+
+/-- One step of the guest's Fiat-Shamir transcript, as `fiat_shamir_prover::FiatShamirState` takes it: a sponge
+started by a bare permutation of the seed's four lanes (`final := false`), the scalar `5 + 6y + 7y^2` packed into the
+rate as its three limbs and the tag `1` (`hint_limbs`, `assert_in_k`), an overwrite duplex step (`state :=`), then a
+step over nothing; each challenge is its output's first two cells as a word, `c0 + y^2·c1`. With `heap`, the first step
+writes a heap run, its challenge read off the heap and the second step continuing from the run's pointer. -/
+def duplexStep (heap : Bool) : TestProgram :=
+  bare (if heap then "duplex_step_heap" else "duplex_step") do
+    let s0 := seedLane 0 + 2 ^ 64 * seedLane 1
+    let s1 := seedLane 2 + 2 ^ 64 * seedLane 3
+    let seed ← B.stackBuf 13
+    keccak_cells [s0, s1, 0, 0] seed (final := false)
+    let x ← val (5 + 6 * 2 ^ 64 + 7 * 2 ^ 128 : Nat)
+    let limbs ← B.stackBuf 3
+    hint_limbs x limbs
+    let tag ← val (1 : Nat)
+    assert_in_k (← val limbs[0]) (← val limbs[1])
+    assert_in_k (← val limbs[2]) tag
     let rate ← B.stackBuf 2
-    rate[0] := 110680464442257309701
-    rate[1] := (2 ^ 64 : Nat)
-    let sp ← B.stackBuf 13
-    keccak_duplex rate [0, 0] sp (cap := seed)
+    rate[0] := limbs[0] + (2 ^ 64 : Nat) * limbs[1]
+    rate[1] := limbs[2] + (2 ^ 64 : Nat) * tag
+    assert x == rate[0] + (2 ^ 128 : Nat) * limbs[2]
     let nxt ← B.stackBuf 13
-    keccak_duplex [0, 0] [0, 0] nxt (cap := sp)
-    publish sp[0] nxt[0]
+    let first ← if heap then do
+        let sp ← B.heap 13
+        keccak rate[0:2] [0, 0] sp[0:13] (state := seed)
+        let first ← val (sp[GEN ^ 0] + (2 ^ 128 : Nat) * sp[GEN])
+        keccak [0, 0] [0, 0] nxt (state := sp.p)
+        pure first
+      else do
+        let sp ← B.stackBuf 13
+        keccak rate[0:2] [0, 0] sp (state := seed)
+        let first ← val (sp[0] + (2 ^ 128 : Nat) * sp[1])
+        keccak [0, 0] [0, 0] nxt (state := sp)
+        pure first
+    publish first (nxt[0] + (2 ^ 128 : Nat) * nxt[1])
 
 /-- An assertion that cannot hold, at source line 5. -/
 def failedAssert : TestProgram :=
@@ -126,11 +148,17 @@ def keccakState (name : String) (heap : Bool) : TestProgram :=
   bare name do
     let pair ← B.stackBuf 17
     counting pair
-    let st : Cells ← if heap then (do let h ← B.heap 13; pure h[0:13]) else (do let r ← B.stackBuf 13; pure r)
-    keccak_cells pair st (final := false)
-    let out ← B.stackBuf 2
-    keccak_cells [18, 19] out (state := st)
-    publish out[0] out[1]
+    let go {α : Type} [ToState α] (st : α) (out : Cells) : B Unit := do
+      keccak_cells pair out (final := false)
+      let digest ← B.stackBuf 2
+      keccak_cells [18, 19] digest (state := st)
+      publish digest[0] digest[1]
+    if heap then
+      let h ← B.heap 13
+      go h[0:13] h[0:13]
+    else
+      let r ← B.stackBuf 13
+      go r r
 
 /-- `n` chained self-hashes of the cells `[5, 7]`: a `KECCAK` table of `n` rows. -/
 def keccakSteps (n : Nat) : TestProgram :=
@@ -204,7 +232,8 @@ def keccakStepCounts : List Nat := [0, 1, 3, 512, 513]
 
 /-- The programs of the VM's and the prover's tests. -/
 def all : List TestProgram :=
-  [duplexStep, bare "empty" (pure ()), failedAssert, fieldDiv, gPowerArrayIndex, heapBufRuntimeSize,
+  [duplexStep false, duplexStep true, bare "empty" (pure ()), failedAssert, fieldDiv, gPowerArrayIndex,
+    heapBufRuntimeSize,
     hintedGpowPastTheRun, keccakCellsRun, keccakFullFinalBlock, keccakSelfHash,
     keccakState "keccak_state_heap" true] ++
   keccakStepCounts.map keccakSteps ++

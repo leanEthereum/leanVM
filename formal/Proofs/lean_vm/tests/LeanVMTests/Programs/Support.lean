@@ -29,16 +29,16 @@ structure TestProgram where
 def TestProgram.elab (t : TestProgram) : Except String (List Elab) :=
   LeanVM.Dsl.Program.assemble t.program t.entry
 
-/-- The literal `n < 2^128` as a word, its two limbs the low and high 64 bits. -/
+/-- The literal `n < 2^128` as a word, its low and middle limbs the low and high 64 bits. -/
 abbrev lit (n : Nat) : E := litField n
 
 /-- `g^k` as a word. -/
 abbrev gp (k : Nat) : E := gpowE k
 
-/-- A word as the decimal integer its two limbs spell, the low limb first. -/
+/-- A word as the decimal integer its three limbs spell, the low limb first. -/
 def wordText (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  toString (c0 + c1 * 2 ^ 64)
+  let (c0, c1, c2) := limbsOf x
+  toString (c0 + c1 * 2 ^ 64 + c2 * 2 ^ 128)
 
 /-- The `.inputs` text of a test program: `public A B`, then one `witness NAME W…` line per
 entry of each stream, in order. -/
