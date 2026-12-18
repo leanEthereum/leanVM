@@ -557,6 +557,52 @@ mod x86 {
             // SAFETY: avx2 is on (see the module).
             Self(unsafe { _mm256_xor_si256(a.0, _mm256_andnot_si256(b.0, c.0)) })
         }
+        /// `absorb` on four inputs: each input's words in rows of four, transposed into one register per word.
+        #[inline(always)]
+        fn absorb(st: &mut [Self; STATE_LANES], inputs: &[u8], len: usize, at: usize, words: usize) {
+            assert!(words <= RATE_LANES && at + 8 * words <= len);
+            for g in 0..words.div_ceil(4) {
+                let n = (words - 4 * g).min(4);
+                // The sign bit of each of the first `n` words.
+                // SAFETY: avx2 is on (see the module).
+                let mask = unsafe { _mm256_cmpgt_epi64(_mm256_set1_epi64x(n as i64), _mm256_setr_epi64x(0, 1, 2, 3)) };
+                let rows: [__m256i; 4] = core::array::from_fn(|l| {
+                    let bytes = &inputs[l * len + at + 32 * g..][..8 * n];
+                    // SAFETY: avx2 is on (see the module), and the mask reads the row's `n` words and no others.
+                    unsafe { _mm256_maskload_epi64(bytes.as_ptr().cast(), mask) }
+                });
+                for (lane, col) in st[4 * g..4 * g + n].iter_mut().zip(transpose4(rows)) {
+                    *lane = lane.xor(Avx2(col));
+                }
+            }
+        }
+
+        /// `digests` on four inputs: the four digest lanes transposed into one row per input.
+        #[inline(always)]
+        fn digests(st: &[Self; STATE_LANES], out: &mut [core::mem::MaybeUninit<u8>]) {
+            let rows = transpose4([st[0].0, st[1].0, st[2].0, st[3].0]);
+            for (row, bytes) in rows.iter().zip(out.as_chunks_mut::<32>().0) {
+                // SAFETY: avx2 is on (see the module), and `bytes` is 32 writable bytes.
+                unsafe { _mm256_storeu_si256(bytes.as_mut_ptr().cast(), *row) }
+            }
+        }
+    }
+
+    /// The 4x4 transpose of 64-bit words: word `j` of row `i` becomes word `i` of row `j`.
+    #[inline(always)]
+    fn transpose4(r: [__m256i; 4]) -> [__m256i; 4] {
+        // SAFETY: avx2 is on (see the module).
+        unsafe {
+            // Pairs of words within each 128-bit half, then the halves to finish.
+            let (a0, a1) = (_mm256_unpacklo_epi64(r[0], r[1]), _mm256_unpackhi_epi64(r[0], r[1]));
+            let (a2, a3) = (_mm256_unpacklo_epi64(r[2], r[3]), _mm256_unpackhi_epi64(r[2], r[3]));
+            [
+                _mm256_permute2x128_si256::<0x20>(a0, a2),
+                _mm256_permute2x128_si256::<0x20>(a1, a3),
+                _mm256_permute2x128_si256::<0x31>(a0, a2),
+                _mm256_permute2x128_si256::<0x31>(a1, a3),
+            ]
+        }
     }
 
     /// Eight states in a ZMM register, with a native rotate and `vpternlogq` for χ and the column parity.
@@ -815,7 +861,7 @@ mod tests {
             }
         }
 
-        for len in [0usize, 8, 64, 135, 136, 137, 408] {
+        for len in [0usize, 8, 16, 24, 64, 135, 136, 137, 160, 408] {
             let n = 2 * w as usize + 1;
             let data: Vec<u8> = (0..n * len).map(|i| (i * 31 + len) as u8).collect();
             let mut got = vec![MaybeUninit::uninit(); n * OUT_LEN];
