@@ -291,7 +291,7 @@ theorem stackWordFast_eq_zero (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (
 `h = 0` are `A`, both with a zero combination, the rows are zero on `Q`, and the table is zero on
 the lines of the layout's point and of the out-of-domain point. -/
 theorem viewVanishes_of_cells {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5)) {α : Fin 6 → E}
-    {z : Fin (e + 7) → E} (Q : List ℕ) (hN : Conds α z (rowPoints Q) (dataFn p))
+    {z : Fin (e + 7) → E} {Y : Set K} (Q : List ℕ) (hN : Conds α z Y (dataFn p))
     (Δ : Vector K (2 ^ (e + 7))) (B A : (Fin 6 → Bool) → (Fin e → Bool) → K)
     (hcell : ∀ x h u, cell Δ x h u = cellsOf B A x h u)
     (hP : tableEval Δ (pointFn p) = 0)
@@ -382,6 +382,89 @@ theorem exists_masks_of_conds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
   · rw [tableEval_table_pointFn, hδ]
   · rw [hArow u y hy, hA₂row u y hy]
     simp only [T]; ring
+
+/-! ## Moving a row that is not opened -/
+
+theorem dcell_replicate_zero (x : Fin e → Bool) (v : Fin 5 → Bool) :
+    dcell (Vector.replicate (2 ^ (e + 5)) (0 : K)) x v = 0 := by
+  rw [dcell, Vector.toArray_replicate, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
+  split <;> rfl
+
+/-- **A mask moves a row that is not opened.** Under the conditions `Conds` at the points of the
+rows at `Q` and at a position `π` that is not in `Q`, for every `τ` there are masks `ρ`, zero where
+the layout holds the data, such that the view of the table of zero data and `ρ` vanishes and the
+first `17` words of its row at `π` are `τ`. -/
+theorem exists_masks_moving_row_of_conds {R : ℕ} (he : e + 7 ≤ 64) (hR : e + 1 + R ≤ 64)
+    (p : Vector E (e + 5)) {α : Fin 6 → E} {z : Fin (e + 7) → E} (Q : List ℕ) (π : ℕ)
+    (hπ : π < 2 ^ (e + 1 + R)) (hQπ : ∀ q ∈ Q, q < 2 ^ (e + 1 + R) ∧ q ≠ π)
+    (hN : Conds α z (rowPoints (π :: Q)) (dataFn p)) (τ : Fin 17 → K) :
+    ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
+      (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
+        ViewVanishes (e + 5 + 2) R (point p).toList (List.ofFn z) (List.ofFn α) Q
+          (table (Vector.replicate _ 0) ρ) ∧
+        (LeanVM.Prover.stackWordFast (e + 5 + 2) R
+          (table (Vector.replicate _ 0) ρ).toArray π).take 17 = List.ofFn τ := by
+  classical
+  have h64 : (2 : ℕ) ^ (e + 1 + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hR
+  have hyπ : ∀ q ∈ Q, K.ofBits q ≠ K.ofBits π := fun q hq h ↦
+    (hQπ q hq).2 (K.ofBits_injOn (lt_of_lt_of_le (hQπ q hq).1 h64) (lt_of_lt_of_le hπ h64) h)
+  have hmemQ : ∀ y ∈ rowPoints Q, y ∈ rowPoints (π :: Q) := fun y ⟨q, hq, hy⟩ ↦
+    ⟨q, List.mem_cons_of_mem _ hq, hy⟩
+  have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
+  have hneQ : ∀ y ∈ rowPoints Q, y ≠ K.ofBits π := fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q hq
+  let tv : (Fin 6 → Bool) → K := fun u ↦
+    if h : 47 ≤ bitsToNat u then τ ⟨63 - bitsToNat u, by have := bitsToNat_lt u; omega⟩ else 0
+  obtain ⟨lam, hlam0, hlam⟩ := hN.blockSpan (-(∑ u, algebraMap K E (tv u) * cubeEq α u))
+  let T : (Fin 6 → Bool) → K → K := fun u y ↦ if y = K.ofBits π then tv u + lam u else 0
+  have hT : ∀ y ∈ rowPoints (π :: Q), ∑ u, algebraMap K E (T u y) * cubeEq α u = 0 := fun y _ ↦ by
+    by_cases hy : y = K.ofBits π
+    · simp only [T, hy, ↓reduceIte, map_add, add_mul, Finset.sum_add_distrib, hlam,
+        add_neg_cancel]
+    · simp [T, hy]
+  obtain ⟨A₂, hA₂row, hA₂F⟩ :=
+    exists_lanes (hatW e) (rowPoints (π :: Q)) hN.interp (cubeEq α) (span6 hN.span) T hT
+  obtain ⟨B, hBdef⟩ : ∃ B : (Fin 6 → Bool) → (Fin e → Bool) → K, B = fun _ _ ↦ 0 := ⟨_, rfl⟩
+  obtain ⟨A, hAF, hArow, hAz⟩ := stage3 hN B A₂ (fun x ↦
+    (Finset.sum_congr rfl fun u _ ↦ mul_comm _ _).trans (hA₂F x))
+  obtain ⟨ρ, hρ0, hρ⟩ := exists_masks (cellsOf B A)
+  set Δ : Vector K (2 ^ (e + 7)) := table (Vector.replicate (2 ^ (e + 5)) 0) ρ with hΔ
+  have hcell : ∀ x h u, cell Δ x h u = cellsOf B A x h u := fun x h u ↦ by
+    rw [hΔ, cell_table]
+    split_ifs with hc
+    · simp [cellsOf, hBdef, hc.1, dcell_replicate_zero]
+    · exact hρ x h u hc
+  have hA' : ∀ u, (fun x ↦ cell Δ x false u) = A u := fun u ↦ funext fun x ↦ by
+    rw [hcell]; rfl
+  have hB' : ∀ u, (fun x ↦ cell Δ x true u) = B u := fun u ↦ funext fun x ↦ by
+    rw [hcell]; rfl
+  have hBz : ∀ u y, laneEval (hatW e) (B u) y = 0 := fun u y ↦ by
+    rw [hBdef]; exact laneEval_zero _ y
+  refine ⟨ρ, hρ0, ?_, ?_⟩
+  · rw [toList_point]
+    refine viewVanishes_of_cells he p Q hN Δ B A hcell ?_ (fun x ↦ by simp [hBdef]) hAF
+      (fun u y hy ↦ ?_) (fun j _ _ ↦ ?_) hAz
+    · rw [eval_cells', sum_bool, pointFn_hC]
+      simp only [eqb_true, eqb_false, sub_self, zero_mul, zero_add, hB', hBdef, mleK_zero,
+        mul_zero, Finset.sum_const_zero]
+    · rw [hArow u y (hmemQ y hy), hA₂row u y (hmemQ y hy), hBz, mul_zero, add_zero]
+      simp only [T, hneQ y hy, ↓reduceIte]
+    · simp only [hBdef, mleK_zero, mul_zero, Finset.sum_const_zero]
+  · show (LeanVM.Prover.stackWordFast (e + 7) R Δ.toArray π).take 17 = List.ofFn τ
+    rw [stackWordFast_eq_laneAt he]
+    refine List.ext_getElem (by simp) fun j h₁ h₂ ↦ ?_
+    have hj : j < 17 := by simpa using h₂
+    rw [List.getElem_take, List.getElem_reverse, List.getElem_map, List.getElem_range,
+      List.getElem_ofFn]
+    simp only [List.length_map, List.length_range, hπ, ↓reduceIte]
+    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) = 63 - j :=
+      nat_bits_lt64 _ (by omega)
+    have h47 : 47 ≤ bitsToNat (fun b : Fin 6 ↦ (64 - 1 - j).testBit b) := by rw [hnat]; omega
+    rw [laneAt, hA', hB', hBz, mul_zero, add_zero, hArow _ _ hmemπ, hA₂row _ _ hmemπ]
+    simp only [T, ↓reduceIte, tv, h47, ↓reduceDIte, hlam0 _ h47, add_zero]
+    congr 1
+    apply Fin.ext
+    simp only [hnat]
+    omega
 
 end
 
