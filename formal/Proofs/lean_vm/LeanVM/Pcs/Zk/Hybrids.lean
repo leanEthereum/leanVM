@@ -1,34 +1,30 @@
 module
 
 public import LeanVM.Pcs.Zk.Transfer
-public import LeanVM.Pcs.Zk.Driver
+public import LeanVM.Pcs.Zk.Moves
 public import Common.Interactive
 
 /-!
 # The hybrids of leanPCS's zero knowledge
 
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
-and the ideal world, with the bad events and errors of the steps between them, which `Steps/`
-proves and `Main.lean` assembles.
+and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.
 
-* **The Merkle-lazy prover** (`plantLevels`, `driveLazy`, `lazyProve`, `lazyWorldWith`): the
-  prover's script asks its moves (`Script.moves`) of an environment that plants each tree with
-  fresh uniform leaf digests, hashes the nodes above, and programs `H` at a leaf when its row is
-  opened. It never hashes a leaf that is not opened, and reads a committed matrix at the opened
-  rows only: the matrix it is shown at a commitment is recorded for the bad events and no more.
-* **The game as a computation with oracles** (`LSpec`, `lazyGame`): coins, `H`, `π` and `π⁻¹`
-  (`ZSpec`), and two more calls, to program `H` at a point and to record the leaves of a planted
-  tree.
-* **The random-oracle run** (`lazyImpl`, `lazyWorld`): the calls of `ZSpec` are answered as in
-  `romWorld` (`romWorld_eq`), and a programmed point is written in the cache of `H`.
-* **The hybrids**: `hybrid2` (Merkle-lazy, the coins drawn where the real world draws them) and
-  `hybrid2'` (the coins of `commit` and of `prove` drawn together in `prove`, after the
-  out-of-domain points and the seed, the prover's words chosen by a `Picker`).
-* **The steps' bad events and errors**: `M1` and `M2` on the log of `lazyWorldLogged` and
-  `lazyError` for the Merkle-lazy step; `BadHistory`, `TrimBad` and `trimError` for the words'
-  step, which goes from the distinguisher's words to the simulator's in one step of
-  `Common.Interactive.adaptive_equiv_untilBad`: the prover's moves (`iopStrategy`) cut at the first
-  bad history have one law for words of one leakage. The steps are proved in `Steps/`.
+* **The table the prover holds** (`Pick`): the table it commits, of which the commitment shows
+  the value at the out-of-domain point, and the table it opens, from the point and the claimed
+  value. `realPick`: the layout's table of the data, for both. `fakePick`: the table of zero data
+  for the commitment, and for the opening a table of data with the claimed value at the point,
+  its masks shifted so that it keeps the committed value at the out-of-domain point. It never
+  reads the data.
+* **The Merkle-lazy prover** (`plantLevels`, `lazyCommit`, `driveLazy`, `lazyProve`): the tree of
+  level `0` of each commitment is planted with fresh uniform leaf digests, the nodes above
+  hashed, and `H` is programmed at a leaf when its row is opened. The trees of the later levels
+  are built as the honest prover builds them. No leaf of level `0` is hashed unless it is opened,
+  and the table is read at the out-of-domain point and by the prover's moves only.
+* **The game as a computation with oracles** (`LSpec`, `lazyGame`) and **its run in the
+  random-oracle model** (`lazyImpl`, `lazyWorld`), where a programmed point is written in the
+  cache of `H`.
+* **The steps** (`RomCloseLazy`, `LazyCloseFake`, `RefuseClose`) and their errors.
 -/
 
 @[expose] public section
@@ -37,132 +33,95 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceM)
+open LeanVM.Prover (Script findNonceM stackWordFast)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The prover's words -/
+/-! ## The table the prover holds -/
 
-/-- **The leakage of the words** at an opening: the values of their multilinear extension at the
-claim's point and at the two out-of-domain points. -/
-def leakage (shape : Shape) (point : Vector E shape.n) (oodPoints : List E × List E)
-    (words : Vector K (2 ^ shape.n)) : E × E × E :=
-  let table := words.toList.map ofK
-  (multilinearEval table point.toList, multilinearEval table oodPoints.1,
-    multilinearEval table oodPoints.2)
+/-- The value of the multilinear extension of a table of words at a point. -/
+def evalWords {m : Nat} (words : Vector K (2 ^ m)) (point : List E) : E :=
+  multilinearEval (words.toList.map ofK) point
+
+/-- The sum of two tables of words, word by word. -/
+def addWords {m : Nat} (a b : Vector K m) : Vector K m := Vector.zipWith (· + ·) a b
+
+/-- **The table the prover holds**, from the masks of a commitment: the table it commits, and
+the table it opens from the out-of-domain point, the data point and the claimed value. -/
+structure Pick (n : Nat) where
+  committed : Vector K (2 ^ (n + 2)) → Vector K (2 ^ (n + 2))
+  opened : Vector K (2 ^ (n + 2)) → List E → Vector E n → E → Vector K (2 ^ (n + 2))
+
+/-- **The honest prover's table**: the data in the layout with the masks. -/
+def realPick (n : Nat) (data : Vector K (2 ^ n)) : Pick n where
+  committed masks := Zk.table data masks
+  opened masks _ _ _ := Zk.table data masks
 
 open Classical in
-/-- **Words with a given leakage**, if there are any; the zero words otherwise. -/
-noncomputable def fakeWords (shape : Shape) (point : Vector E shape.n) (oodPoints : List E × List E)
-    (values : E × E × E) : Vector K (2 ^ shape.n) :=
-  if h : ∃ words, leakage shape point oodPoints words = values then h.choose
+/-- **Data with a given value at a point**, if there is any; the zero data otherwise. -/
+noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (2 ^ n) :=
+  if h : ∃ data : Vector K (2 ^ n), evalWords data p.toList = value then h.choose
   else Vector.replicate _ 0
 
-/-- The fake words have the leakage of any words that have it. -/
-theorem leakage_fakeWords (shape : Shape) (point : Vector E shape.n) (oodPoints : List E × List E)
-    (words : Vector K (2 ^ shape.n)) :
-    leakage shape point oodPoints
-        (fakeWords shape point oodPoints (leakage shape point oodPoints words)) =
-      leakage shape point oodPoints words := by
-  have h : ∃ w, leakage shape point oodPoints w = leakage shape point oodPoints words := ⟨words, rfl⟩
-  unfold fakeWords
-  split
-  · rename_i h'
-    exact h'.choose_spec
-  · exact absurd h ‹_›
+open Classical in
+/-- **Masks that cancel the data** `fakeData p value` at the out-of-domain point, if there are
+any; the zero masks otherwise. -/
+noncomputable def fakeMask {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E) :
+    Vector K (2 ^ (n + 2)) :=
+  if h : ∃ masks : Vector K (2 ^ (n + 2)),
+      evalWords (Zk.table (fakeData p value) masks) oodPoint = 0 then h.choose
+  else Vector.replicate _ 0
 
-/-- **How the prover's words are chosen** in `prove`: from the shape, the distinguisher's words,
-the commitment, the claim and the recomputed out-of-domain points. -/
-abbrev Picker : Type :=
-  (shape : Shape) → Vector K (2 ^ shape.n) → Commitment → PcsClaim shape.n → List E × List E →
-    Vector K (2 ^ shape.n)
-
-/-- The distinguisher's words. -/
-def realPick : Picker := fun _ words _ _ _ ↦ words
-
-/-- **The simulator's words**: words with the leakage that the commitment and the claim state,
-which the distinguisher's words are not read for. -/
-noncomputable def fakePick : Picker := fun shape _ commitment claim oodPoints ↦
-  fakeWords shape claim.point oodPoints (claim.value, commitment.oodValues)
-
-/-! ## The bad histories of the prover's moves -/
-
-/-- **Some code switch has received its pad weights `β`, all zero**: on the challenges received so
-far, read as the honest prover's program reads them (`roundChallenges`, `switchChallenges`). A
-code switch counts once all of its `β` are received. -/
-def zeroBeta : List Level → List E → Bool
-  | level :: next :: rest, challenges =>
-    let afterRounds := (roundChallenges level challenges).rest
-    let switch := switchChallenges level afterRounds
-    (decide (level.logLaneLen + level.padLen ≤ afterRounds.length) &&
-        switch.betas.all (· = 0)) ||
-      zeroBeta (next :: rest) switch.rest
-  | _, _ => false
-
-/-- **Every code switch has a nonzero pad weight** on a stream of challenges, read as the honest
-prover's program reads them. -/
-def NonzeroBetas : List Level → List E → Prop
-  | level :: next :: rest, challenges =>
-    let switch := switchChallenges level (roundChallenges level challenges).rest
-    (∃ beta ∈ switch.betas, beta ≠ 0) ∧ NonzeroBetas (next :: rest) switch.rest
-  | _, _ => True
-
-/-- A history of the prover's moves in the IOP view, each with its answer. -/
-abbrev History : Type := Rpm.Free.Transcript (Move Unit) Move.Answer
-
-/-- The challenges of a history, in order. -/
-def challengesOf (history : History) : List E :=
-  history.filterMap fun
-    | ⟨.sample, challenge⟩ => some challenge
-    | _ => none
-
-/-- The openings of a history, in order. -/
-def openingsOf (history : History) : List (Nat × List Nat) :=
-  history.filterMap fun
-    | ⟨.query, opening⟩ => some opening
-    | _ => none
-
-/-- **The opening the verifier's program asks next** after a history: that of its challenges
-(`whirOpenings`), after the openings already asked. -/
-def expectedOpening (levels : List Level) (history : History) : Nat × List Nat :=
-  (whirOpenings 0 levels (challengesOf history)).getD (openingsOf history).length (0, [])
-
-/-- **A bad history of the prover's moves**: a code switch has received all-zero pad weights
-(`zeroBeta`), or the last move is a query answered by another opening than the verifier's
-(`expectedOpening`). Along a history with no bad prefix the prover's messages hide the words
-beyond their leakage. -/
-def BadHistory (levels : List Level) (history : History) : Prop :=
-  zeroBeta levels (challengesOf history) = true ∨
-    ∃ before opening, history = before ++ [⟨.query, opening⟩] ∧
-      opening ≠ expectedOpening levels before
+/-- **The simulator's table**: the layout's table of zero data for the commitment; for the
+opening, data with the claimed value at the point, the masks shifted so that the table keeps
+its value at the out-of-domain point. -/
+noncomputable def fakePick (n : Nat) : Pick n where
+  committed masks := Zk.table (Vector.replicate _ 0) masks
+  opened masks oodPoint p value :=
+    Zk.table (fakeData p value) (addWords masks (fakeMask oodPoint p value))
 
 /-! ## The Merkle-lazy prover -/
 
 /-- A uniform lane, from one coin with `2^64` answers. -/
 def uniformLane : Rpm.Coins UInt64 := (fun i ↦ UInt64.ofNat i.val) <$> Rpm.coin (2 ^ 64 - 1)
 
-/-- A uniform digest, its four lanes drawn in order. -/
-def uniformDigest : Rpm.Coins Digest256 := do
+/-- A uniform digest, its five lanes drawn in order. -/
+def uniformDigest : Rpm.Coins Digest320 := do
   let a ← uniformLane
   let b ← uniformLane
   let c ← uniformLane
   let d ← uniformLane
-  return #v[a, b, c, d]
+  let e ← uniformLane
+  return #v[a, b, c, d, e]
 
-/-- **What the Merkle-lazy game calls**, in a monad: the Merkle hash `H`, the permutation, the
+/-- **What the Merkle-lazy game calls**, in a monad: the tree hash `H`, the permutation, the
 distinguisher's computations and the coins, the programming of `H` at a point, and the record of
 the leaves of a planted tree. -/
 structure LazyOps (M : Type → Type) where
-  hash : Bytes → M Digest256
+  hash : Bytes → M Digest320
   perm : KeccakState → M KeccakState
   lift : {α : Type} → Rpm.Comp α → M α
-  program : Bytes → Digest256 → M Unit
+  program : Bytes → Digest320 → M Unit
   note : List Bytes → M Unit
 
 /-- The bytes of the leaves of a matrix of `2^height` rows, in order. -/
 def leafContents (height : Nat) (word : Word) : List Bytes :=
   (List.range (2 ^ height)).map fun x ↦ (word x).flatMap K.toBytes
+
+/-- A history of the prover's moves, each with its answer, the committed matrices shown. -/
+abbrev History : Type := Rpm.Free.Transcript (Move Word) Move.Answer
+
+/-- **A commitment of the Merkle-lazy prover**: the masks, the levels of the planted tree of
+level `0`, and the commitment. -/
+structure LazyCommitted (n : Nat) where
+  masks : Vector K (2 ^ (n + 2))
+  levels : Array (Array Digest320)
+  commitment : Commitment
+
+/-- The commitment that stands for none: no masks, no tree. -/
+def LazyCommitted.none (n : Nat) : LazyCommitted n :=
+  ⟨Vector.replicate _ 0, #[], ⟨default, 0⟩⟩
 
 section Lazy
 
@@ -170,18 +129,38 @@ variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- The levels of a planted tree of `2^height` leaves: fresh uniform leaf digests, and the nodes
 above them hashed. -/
-def plantLevels (height : Nat) : M (Array (Array Digest256)) := do
+def plantLevels (height : Nat) : M (Array (Array Digest320)) := do
   let leaves ← (Array.range (2 ^ height)).mapM fun _ ↦ ops.lift (Rpm.liftCoins uniformDigest)
-  let levels ← LeanVM.Prover.levelsWithHash ops.hash height leaves
+  let levels ← levelsH ops.hash height leaves
   pure levels.toArray
 
+/-- **The Merkle-lazy commitment in the layout**, as `Prover.Zk.commitH` with the tree of level
+`0` planted: for each masks, the leaves of the committed table are recorded, a tree is planted,
+and the commitment is its root with the value of the committed table at the out-of-domain point
+of the root; the next masks are taken while that point has a coordinate in `K`. -/
+def lazyCommit {n : Nat} (pick : Pick n) (logInvRate : Nat) :
+    List (Vector K (2 ^ (n + 2))) → M (Option (LazyCommitted n))
+  | [] => pure none
+  | masks :: rest => do
+    if n + 2 < LeanPcs.Zk.minVariables then return none
+    let some (first :: _) := ladder (n + 2) logInvRate | pure none
+    let height := levelHeight (n + 2) first.whir
+    ops.note (leafContents height (stackWordFast (n + 2) logInvRate (pick.committed masks).toArray))
+    let levels ← plantLevels ops height
+    let root := (levels.getD height #[]).getD 0 default
+    let oodPoint ← oodPointWith ops.perm ⟨n + 2, logInvRate⟩ root
+    let oodValue := evalWords (pick.committed masks) oodPoint
+    let oodPoint ← oodPointWith ops.perm ⟨n + 2, logInvRate⟩ root
+    if oodPoint.all fun x ↦ !inK x then return some ⟨masks, levels, ⟨root, oodValue⟩⟩
+    lazyCommit pick logInvRate rest
+
 /-- **The state of the Merkle-lazy run of the verifier's program against a script's moves**: the
-program left, the sponge, the lazy trees with their row widths (their matrices unknown), the
-proof's bytes so far, front and back, the history of the moves with their answers, whether an
-opening awaits its rows, whether the script's moves count no more, and whether a grind found no
-nonce. -/
+program left, the sponge, the trees with their row widths, the planted tree of level `0` first,
+its matrix unknown, the proof's bytes so far, front and back, the history of the moves with their
+answers, whether an opening awaits its rows, whether the script's moves count no more, and
+whether a grind found no nonce. -/
 structure LazyDriver (A : Type) where
-  program : PcsProgram A
+  program : VerifierProgram A
   sponge : Sponge
   trees : List (Tree × Nat)
   front : Bytes
@@ -195,7 +174,7 @@ structure LazyDriver (A : Type) where
 def LazyDriver.stop {A : Type} (d : LazyDriver A) : LazyDriver A := { d with stopped := true }
 
 /-- The state with one more move and its answer in the history. -/
-def LazyDriver.hear {A : Type} (d : LazyDriver A) (q : Move Unit) (r : q.Answer) :
+def LazyDriver.hear {A : Type} (d : LazyDriver A) (q : Move Word) (r : q.Answer) :
     LazyDriver A :=
   { d with heard := d.heard ++ [⟨q, r⟩] }
 
@@ -203,14 +182,14 @@ def LazyDriver.hear {A : Type} (d : LazyDriver A) (q : Move Unit) (r : q.Answer)
 def LazyDriver.proof {A : Type} (d : LazyDriver A) : Option Bytes :=
   if d.failed then none else some (d.front ++ d.back)
 
-/-- **The Merkle-lazy environment of a script's moves**, as `drive` a move at a time, with lazy
-trees. A commitment records the leaves of the matrix it is shown and plants a tree
-(`plantLevels`), hashing no leaf. A query names the opened positions, and the rows the script
-then sends are the opened leaves: `H` is programmed at each with the leaf's digest, and the
-proof's bytes and the verifier's program go on with them. Any move that is not the program's next
-step stops the script's moves from counting, as does a grind that finds no nonce; from then on a
-sample is answered by one and a query by `fallback` of the history, so that a stopped run turns
-no history bad. Every move joins the history with its answer, a commitment showing nothing. -/
+/-- **The Merkle-lazy environment of a script's moves**, as `Prover.runFromH` a move at a time,
+the tree of level `0` planted. A commitment builds the tree of its matrix, as the honest prover
+does. A query names the opened positions, and the rows the script then sends are the opened
+leaves: for the planted tree, `H` is programmed at each with the leaf's digest. The proof's bytes
+and the verifier's program go on with them. Any move that is not the program's next step stops
+the script's moves from counting, as does a grind that finds no nonce; from then on a sample is
+answered by one and a query by `fallback` of the history. Every move joins the history with its
+answer. -/
 def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     (q : Move Word) → StateT (LazyDriver A) M q.Answer
   | .send x => fun d ↦ match d.stopped, d.awaiting, d.program with
@@ -236,147 +215,104 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     | _, _, _ => pure ((), d.stop.hear .grind ())
   | .commit word => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .commit height _ row k => do
-      ops.note (leafContents height word)
-      let levels ← plantLevels ops height
-      let tree : Tree := ⟨height, fun _ ↦ [], levels⟩
-      let sp0 ← absorb ops.perm d.sponge (digestHalves tree.root).1 dsObserve
-      let sp1 ← absorb ops.perm sp0 (digestHalves tree.root).2 dsObserve
+      let tree ← buildTreeH ops.hash height word
+      let (low, high) := rootScalars tree.root
+      let sp0 ← absorb ops.perm d.sponge low dsObserve
+      let sp1 ← absorb ops.perm sp0 high dsObserve
       pure ((), LazyDriver.hear
         { d with
           program := k, sponge := sp1, trees := d.trees ++ [(tree, row)]
-          front := d.front ++ digestBytes tree.root } (.commit ()) ())
-    | _, _, _ => pure ((), d.stop.hear (.commit ()) ())
+          front := d.front ++ (low.toBytes ++ high.toBytes) } (.commit word) ())
+    | _, _, _ => pure ((), d.stop.hear (.commit word) ())
   | .query => fun d ↦ match d.stopped, d.awaiting, d.program with
-    | false, false, .query i ps _ _ => match d.trees[i]? with
+    | false, false, .query i ps _ => match d.trees[i]? with
       | none => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
       | some (tree, _) =>
         pure ((i, ps.map (· % 2 ^ tree.height)),
           LazyDriver.hear { d with awaiting := true } .query (i, ps.map (· % 2 ^ tree.height)))
     | _, _, _ => pure (fallback d.heard, d.stop.hear .query (fallback d.heard))
   | .rows opened => fun d ↦ match d.stopped, d.awaiting, d.program with
-    | false, true, .query i ps _ k => match d.trees[i]? with
+    | false, true, .query i ps k => match d.trees[i]? with
       | none => pure ((), d.stop.hear (.rows opened) ())
       | some (tree, row) => do
         let leaves := (ps.map (· % 2 ^ tree.height)).zip opened
-        leaves.forM fun (x, leaf) ↦
-          ops.program (leaf.flatMap K.toBytes) ((tree.levels.getD 0 #[]).getD x default)
-        let rowTree : Tree := { tree with word := fun x ↦ ((leaves.lookup x).getD []).take row }
+        if i = 0 then
+          leaves.forM fun (x, leaf) ↦
+            ops.program (leaf.flatMap K.toBytes) ((tree.levels.getD 0 #[]).getD x default)
+        let rowTree : Tree := { tree with word := fun x ↦ (leaves.lookup x).getD [] }
         pure ((), LazyDriver.hear
           { d with
             program := k opened, awaiting := false
             back := rowTree.openingBytes row ps ++ d.back } (.rows opened) ())
     | _, _, _ => pure ((), d.stop.hear (.rows opened) ())
 
-/-- **The levels of the lazy tree of level `0`** at a shape; none without levels. -/
-def plantFirst (shape : Shape) : M (Array (Array Digest256)) :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => plantLevels ops first.logDomain
-  | _ => pure #[]
+/-- The challenges of a history, in order. -/
+def challengesOf (history : History) : List E :=
+  history.filterMap fun
+    | ⟨.sample, challenge⟩ => some challenge
+    | _ => none
 
-/-- The root of the tree of level `0` with the levels `firstLevels`. -/
-def firstRoot (shape : Shape) (firstLevels : Array (Array Digest256)) : Digest256 :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => (firstLevels.getD first.logDomain #[]).getD 0 default
-  | _ => default
+/-- **The Merkle-lazy opening in the layout**, as `Prover.Zk.proveH` with the tree of level `0`
+planted: none if the point does not hide the data. Otherwise the out-of-domain point and the
+seed of the claim of `value` at the point of the table; then the prover's program on the table
+that `pick` opens asks its moves of `driveLazy`, from the verifier's program; then the verifier
+runs on the proof, and the proof is refused if a fold challenge of level `0` is in `K`. With the
+proof, the history of the prover's moves. -/
+def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyCommitted n)
+    (p : Vector E n) (value : E) : M (Option Proof × History) := do
+  if !LeanPcs.Zk.hides p then return (none, [])
+  let shape : Shape := ⟨n + 2, logInvRate⟩
+  let point := LeanPcs.Zk.point p
+  let some levels := ladder shape.n shape.logInvRate | pure (none, [])
+  let claim : PcsClaim shape.n := ⟨point, value⟩
+  let oodPoint ← oodPointWith ops.perm shape committed.commitment.root
+  let seed ← claimSeedWith ops.perm shape committed.commitment claim
+  let verifier :=
+    verifyWhir levels shape.n point.toList value oodPoint committed.commitment.oodValue
+  let table := pick.opened committed.masks oodPoint p value
+  let prover := proveWhir levels shape.n table.toArray point.toList oodPoint
+  let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
+  let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
+  let start : LazyDriver (List E) :=
+    ⟨verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [], false, false, false⟩
+  let (_, driver) ←
+    ((prover.moves id [stackWordFast shape.n shape.logInvRate table.toArray]).interp
+      (driveLazy ops proverFuel fun _ ↦ (0, []))).run start
+  let some proof := driver.proof | pure (none, driver.heard)
+  let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
+    | pure (none, driver.heard)
+  return (if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none,
+    driver.heard)
 
-/-- **The coins of the honest prover**, those of `commit` then those of `prove`. -/
-def proverCoins (shape : Shape) : Rpm.Coins (LaneRandomness K × List SwitchRandomness) := do
-  let randomness ← sampleCommitRandomness shape
-  let coins ← sampleProveRandomness shape
-  pure (randomness, coins)
-
-/-- What a Merkle-lazy opening leaves beside the proof: the recomputed out-of-domain points and
-the history of the prover's moves. -/
-structure ProveView where
-  oodPoints : List E × List E
-  heard : History
-
-/-- **The Merkle-lazy opening** of `claim` on `commitment`, the tree of level `0` having the
-levels `firstLevels`. With the coins of `commit` given (`early`), those of `prove` are drawn
-first, as in the real world; otherwise both are drawn together (`proverCoins`) after the
-out-of-domain points and the seed. The prover's program `proveWhir`, on the words `usedWords`
-gives from the recomputed out-of-domain points, asks its moves of `driveLazy`, from the
-verifier's program on the three claims; then the verifier's program runs on the proof, as in
-`Prover.proveWithHash`. The leaves of level `0` are recorded once the coins fix them. -/
-def lazyProve (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (firstLevels : Array (Array Digest256)) (early : Option (LaneRandomness K))
-    (usedWords : List E × List E → Vector K (2 ^ shape.n)) : M (Option Proof × ProveView) := do
-  let earlyCoins ← early.mapM fun randomness ↦ do
-    let coins ← ops.lift (Rpm.liftCoins (sampleProveRandomness shape))
-    pure (randomness, coins)
-  match ladder shape.n shape.logInvRate with
-  | some levels@(first :: _) => do
-    let oodPoints ← oodPointsWith ops.perm shape commitment.root
-    let seed ← claimSeedWith ops.perm shape commitment claim
-    let (randomness, coins) ← match earlyCoins with
-      | some drawn => pure drawn
-      | none => ops.lift (Rpm.liftCoins (proverCoins shape))
-    let claims := inputClaims commitment claim oodPoints
-    let verifier := verifyWhir levels claims
-    let lanes := levelLanes first (usedWords oodPoints).toArray randomness
-    let firstWord := encodeFirst first lanes
-    ops.note (leafContents first.logDomain firstWord)
-    let start : LazyDriver (List (List E)) :=
-      ⟨verifier, ⟨seed, [], none⟩, [(⟨first.logDomain, fun _ ↦ [], firstLevels⟩, shape.lanes)],
-        [], [], [], false, false, false⟩
-    let (_, driver) ←
-      (((proveWhir levels lanes claims coins).moves id [firstWord]).interp
-        (driveLazy ops proverFuel (expectedOpening levels))).run start
-    match driver.proof with
-    | none => pure (none, ⟨oodPoints, driver.heard⟩)
-    | some proof =>
-      let roots := [(commitment.root, first.logDomain, shape.lanes, shape.lanes)]
-      match ← pcsRunWithHash ops.hash ops.perm verifier ⟨⟨seed, [], none⟩, proof, roots, {}⟩ with
-      | some (betas, _) =>
-        pure (if betas.all (·.any (· ≠ 0)) then some proof else none, ⟨oodPoints, driver.heard⟩)
-      | none => pure (none, ⟨oodPoints, driver.heard⟩)
-  | _ => pure (none, ⟨([], []), []⟩)
-
-/-- What the bad event of the words' step reads of a run of the Merkle-lazy world: the levels,
-whether the distinguisher's words take the commitment's values at the recomputed out-of-domain
-points, and the history of the prover's moves. -/
-structure TrimView where
-  levels : List Level
-  consistent : Bool
-  heard : History
-
-/-- **The Merkle-lazy world.** The distinguisher's choice; for a valid shape, the coins of `commit`
-unless `late`, the lazy tree of level `0` (`plantFirst`), the commitment of its root with the values
-of the distinguisher's words at the out-of-domain points, the distinguisher's point, the lazy
-opening (`lazyProve`) on the words that `pick` gives, and the distinguisher's bit, with the view
-of the opening. -/
-def lazyWorldWith (late : Bool) (pick : Picker) (distinguisher : ZeroKnowledgeDistinguisher) :
-    M (Bool × Option TrimView) := do
+/-- **The Merkle-lazy world.** The distinguisher's choice; if the layout is admitted, the masks,
+the Merkle-lazy commitment (`lazyCommit`), the distinguisher's point, the Merkle-lazy opening
+(`lazyProve`) of the claim of the data's value there, and the distinguisher's bit. If no
+commitment is made, it is false, or, if `total`, the game goes on with the commitment that
+stands for none. -/
+def lazyWorldWith (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (distinguisher : ZeroKnowledgeDistinguisher) : M Bool := do
   let choice ← ops.lift distinguisher
-  if choice.shape.Valid then
-    let early ← if late then pure none
-      else some <$> ops.lift (Rpm.liftCoins (sampleCommitRandomness choice.shape))
-    let firstLevels ← plantFirst ops choice.shape
-    let root := firstRoot choice.shape firstLevels
-    let oodPoints ← oodPointsWith ops.perm choice.shape root
-    let table := choice.words.toList.map ofK
-    let commitment : Commitment :=
-      ⟨root, (multilinearEval table oodPoints.1, multilinearEval table oodPoints.2)⟩
-    let (point, decide) ← ops.lift (choice.choosePoint commitment)
-    let claim : PcsClaim choice.shape.n := ⟨point, multilinearEval table point.toList⟩
-    let (proof, view) ← lazyProve ops choice.shape commitment claim firstLevels early
-      (pick choice.shape choice.words commitment claim)
-    let bit ← ops.lift (decide proof)
-    let consistent : Bool :=
-      (multilinearEval table view.oodPoints.1, multilinearEval table view.oodPoints.2) =
-        commitment.oodValues
-    pure (bit, some ⟨(ladder choice.shape.n choice.shape.logInvRate).getD [], consistent,
-      view.heard⟩)
+  if ZkValid choice.n choice.logInvRate then
+    let masks ← ops.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2))))
+    let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate masks
+    match if total then some (made.getD (LazyCommitted.none choice.n)) else made with
+    | none => pure false
+    | some committed =>
+      let (p, decide) ← ops.lift (choice.choosePoint committed.commitment)
+      let value := multilinearEval (choice.data.toList.map ofK) p.toList
+      let (proof, _) ← lazyProve ops (pick choice.n choice.data) choice.logInvRate committed p value
+      ops.lift (decide proof)
   else
-    pure (false, none)
+    pure false
 
 end Lazy
 
 /-! ## The game as a computation with oracles -/
 
-/-- **The oracles of the Merkle-lazy game**: those of `ZSpec` (coins, Keccak-256, `π` and `π⁻¹`),
-the programming of Keccak-256 at a point, and the record of the leaves of a planted tree. -/
-abbrev LSpec := ZSpec + (((Bytes × Digest256) →ₒ Unit) + (List Bytes →ₒ Unit))
+/-- **The oracles of the Merkle-lazy game**: those of `ZSpec` (coins, SHAKE256-320, `π` and
+`π⁻¹`), the programming of SHAKE256-320 at a point, and the record of the leaves of a planted
+tree. -/
+abbrev LSpec := ZSpec + (((Bytes × Digest320) →ₒ Unit) + (List Bytes →ₒ Unit))
 
 /-- A query of the statement's model as one of `LSpec`. -/
 def askL : (q : Rpm.Query) → OracleComp LSpec q.Answer
@@ -393,171 +329,103 @@ def lazyOps : LazyOps (OracleComp LSpec) where
   note leaves := liftM (LSpec.query (.inr (.inr leaves)))
 
 /-- **The Merkle-lazy game** as a computation with the oracles `LSpec`. -/
-def lazyGame (late : Bool) (pick : Picker) (distinguisher : ZeroKnowledgeDistinguisher) :
-    OracleComp LSpec (Bool × Option TrimView) :=
-  lazyWorldWith lazyOps late pick distinguisher
+def lazyGame (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp LSpec Bool :=
+  lazyWorldWith lazyOps total pick distinguisher
 
 /-! ## The random-oracle run -/
 
 /-- The state of the indifferentiability simulator, on bytes. -/
-abbrev RomSim : Type := Common.SimState Common.DigestBytes Common.KRest Common.KCap
+abbrev RomSim : Type := Common.SimState Common.SDigest Common.SRest Common.KCap
 
 /-- The cache of the two random oracles `H` and `F`, on bytes. -/
-abbrev RomCache : Type := LeanVM.RpmVcv.HFS.QueryCache
+abbrev RomCache : Type := HFS.QueryCache
 
 /-- **How the two random oracles are held**: the answers to coins, `H` and `F`, the programming of
 `H` at a point, and the record of a planted tree's leaves. -/
 structure RomBase (B : Type → Type) where
-  oracle : QueryImpl LeanVM.RpmVcv.HFSpec B
-  program : Bytes → Common.DigestBytes → B Unit
+  oracle : QueryImpl HFSpec B
+  program : Bytes → Common.SDigest → B Unit
   note : List Bytes → B Unit
 
 /-- **The Merkle-lazy game's oracles in the two-oracle random-oracle model.** A query of `ZSpec` is
-read on bytes (`toRSpec`) and answered as in `romWorld`: a coin and Keccak-256 by the base, `π` and
-`π⁻¹` by the indifferentiability simulator over the base. The two other calls go to the base. -/
+read on bytes (`toRSpec`) and answered as in `romWorld`: a coin and SHAKE256-320 by the base, `π`
+and `π⁻¹` by the indifferentiability simulator over the base. The two other calls go to the
+base. -/
 noncomputable def lazyImpl {B : Type → Type} [Monad B] (base : RomBase B) :
     QueryImpl LSpec (StateT RomSim B)
   | .inl t => StateT.mk fun σ ↦
       simulateQ base.oracle
-        ((simulateQ (Common.advImpl2 Common.keccakPadding) (toRSpec t)).run σ)
-  | .inr (.inl (data, digest)) =>
-      StateT.lift (base.program data (LeanVM.RpmVcv.Digest256.toRpm digest))
+        ((simulateQ (Common.advImpl2 Common.shakePadding) (toRSpec t)).run σ)
+  | .inr (.inl (data, digest)) => StateT.lift (base.program data (Digest320.toRpm digest))
   | .inr (.inr leaves) => StateT.lift (base.note leaves)
 
 /-- **The two random oracles, lazily sampled**: a programmed point is written in the cache of `H`,
 over what it held, and nothing is recorded. -/
 noncomputable def plainBase : RomBase (StateT RomCache ProbComp) where
-  oracle := LeanVM.RpmVcv.HFS.romImpl
+  oracle := HFS.romImpl
   program data digest := modify fun cache ↦ cache.cacheQuery (.inl data) digest
   note _ := pure ()
 
 /-- A run in the two-oracle random-oracle model from the simulator's first state and no answer. -/
 noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbComp) α) :
     ProbComp α :=
-  (x.run' (Common.SimState.init Common.KState.zero)).run' ∅
+  (x.run' (Common.SimState.init Common.SState.zero)).run' ∅
 
-/-- **The Merkle-lazy world in the two-oracle random-oracle model**: the bit, and the view of the
-opening. -/
-noncomputable def lazyWorld (late : Bool) (pick : Picker)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp (Bool × Option TrimView) :=
-  runRom (simulateQ (lazyImpl plainBase) (lazyGame late pick distinguisher))
-
-/-- A computation of `ZSpec` among those of `LSpec`. -/
-def embedZ {α : Type} (x : OracleComp ZSpec α) : OracleComp LSpec α :=
-  simulateQ (fun t ↦ liftM (LSpec.query (.inl t))) x
-
-/-- A computation of `ZSpec`, read among those of `LSpec`, runs as in `romWorld`: read on bytes,
-the indifferentiability simulator answering `π` and `π⁻¹` over the two random oracles. -/
-theorem simulateQ_embedZ_run {α : Type} (x : OracleComp ZSpec α) (σ : RomSim) :
-    (simulateQ (lazyImpl plainBase) (embedZ x)).run σ =
-      simulateQ LeanVM.RpmVcv.HFS.romImpl
-        ((simulateQ (Common.advImpl2 Common.keccakPadding) (simulateQ toRSpec x)).run σ) := by
-  induction x using OracleComp.inductionOn generalizing σ with
-  | pure a => simp [embedZ]
-  | query_bind t k ih =>
-    simp only [embedZ, simulateQ_bind, simulateQ_query, StateT.run_bind, OracleQuery.cont_query,
-      OracleQuery.input_query, id_map, lazyImpl, StateT.run_mk] at ih ⊢
-    exact bind_congr fun p ↦ ih p.1 p.2
-
-/-- **Hybrid `H1` in the form of the hybrids after it**: `romWorld` is the game `zkGame`, read
-among the computations of `LSpec`, run as they are. -/
-theorem romWorld_eq (distinguisher : ZeroKnowledgeDistinguisher) :
-    romWorld distinguisher =
-      runRom (simulateQ (lazyImpl plainBase) (embedZ (zkGame distinguisher))) := by
-  simp only [romWorld, zkAdversary, Common.romRun2, Common.advS2, runRom, StateT.run'_eq,
-    simulateQ_map, simulateQ_embedZ_run]
-
-/-! ## The hybrids -/
-
-/-- **Hybrid `H2`**: the Merkle-lazy world on the distinguisher's words, the coins drawn where the
-real world draws them. -/
-noncomputable def hybrid2 (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  Prod.fst <$> lazyWorld false realPick distinguisher
-
-/-- **Hybrid `H2'`**: the Merkle-lazy world with the coins of `commit` and of `prove` drawn
-together in `prove`, on the words that `pick` gives. -/
-noncomputable def hybrid2' (pick : Picker) (distinguisher : ZeroKnowledgeDistinguisher) :
-    ProbComp Bool :=
-  Prod.fst <$> lazyWorld true pick distinguisher
-
-/-! ## The bad events of the Merkle-lazy step -/
-
-/-- **What the logged random oracles record**: a query of `H`, the leaves of a planted tree, and a
-point where `H` is programmed, the bytes of an opened leaf. -/
-inductive LazyEvent where
-  | hashed (data : Bytes)
-  | planted (leaves : List Bytes)
-  | opened (data : Bytes)
-
-/-- The leaves an event plants. -/
-def LazyEvent.leaves : LazyEvent → List Bytes
-  | .planted leaves => leaves
-  | _ => []
-
-/-- The query of `H` in a query of the two random oracles, if it is one. -/
-def hashedEvent : LeanVM.RpmVcv.HFSpec.Domain → List LazyEvent
-  | .inr (.inl data) => [.hashed data]
-  | _ => []
-
-/-- **The two random oracles, logged**: `plainBase` with each query of `H`, each planted tree and
-each programmed point appended to a log, oldest first. -/
-noncomputable def loggedBase : RomBase (StateT (RomCache × List LazyEvent) ProbComp) where
-  oracle t := StateT.mk fun s ↦
-    (fun r ↦ (r.1, (r.2, s.2 ++ hashedEvent t))) <$> (LeanVM.RpmVcv.HFS.romImpl t).run s.1
-  program data digest := modify fun s ↦
-    (s.1.cacheQuery (.inl data) digest, s.2 ++ [.opened data])
-  note leaves := modify fun s ↦ (s.1, s.2 ++ [.planted leaves])
-
-/-- **Hybrid `H2` with its log**: the bit, and the events in order. -/
-noncomputable def lazyWorldLogged (distinguisher : ZeroKnowledgeDistinguisher) :
-    ProbComp (Bool × List LazyEvent) :=
-  (fun r ↦ (r.1.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick distinguisher)).run'
-      (Common.SimState.init Common.KState.zero)).run (∅, [])
-
-/-- **Bad event `M1`**: `H` is queried at the bytes of a leaf of a planted tree, planted before or
-after the query, and not after that leaf was opened. -/
-def M1 (log : List LazyEvent) : Prop :=
-  ∃ data before after, log = before ++ LazyEvent.hashed data :: after ∧
-    LazyEvent.opened data ∉ before ∧ ∃ event ∈ log, data ∈ event.leaves
-
-/-- **Bad event `M2`**: two leaves among those of all the planted trees have the same bytes. -/
-def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
+/-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
+noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
+  runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick distinguisher))
 
 /-! ## The error terms -/
 
-/-- **The error of the Merkle-lazy step**: at most `Q + 2^34` queries of `H`, each equal to a
-pending leaf among at most `2^31` with probability at most `2^-832`, and two equal leaves. -/
-def lazyError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 34) / 2 ^ 796
+/-- **The error of the Merkle-lazy step**: `H` asked at the bytes of a planted leaf that is not
+opened, two equal leaves, and the challenges for which a leaf is not hidden. -/
+def lazyError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 191
 
-/-- **The error of the words' step**: a code switch with all pad weights zero, each a fresh
-challenge of `192` bits unless a duplex input of `prove` was asked before, the first of which
-holds the uniform mask sum `μ̃` of level `0`; and the simulated permutation not repeating its
-answers at the out-of-domain points. -/
-def trimError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 189
+/-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
+the first of which holds the first round message, uniform given the commitment; then, every
+challenge fresh, the challenges for which the opening does not hide the data, a fold challenge of
+level `0` in `K` among them. -/
+def wordsError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 191
 
-/-- A bound within `e`, and `e` at most `e'`. -/
-theorem le_add_of_le_add {a b e e' : ℝ≥0∞} (h : a ≤ b + e) (he : e ≤ e') : a ≤ b + e' :=
-  h.trans (by gcongr)
+/-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
+point, a fresh hash of its root, with a coordinate in `K`. -/
+def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 190
 
-/-! ## The words' step -/
+/-! ## The steps -/
 
-/-- **The prover's strategy in the Merkle-lazy opening**, on words and coins: the IOP view of
-`proveWhir` on the three claims, the oracle of level `0` its first matrix. -/
-def iopStrategy (shape : Shape) (levels : List Level) (first : Level) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (oodPoints : List E × List E) (words : Vector K (2 ^ shape.n))
-    (coins : LaneRandomness K × List SwitchRandomness) : Rpm.Free (Move Unit) Move.Answer Unit :=
-  let claims := inputClaims commitment claim oodPoints
-  let lanes := levelLanes first words.toArray coins.1
-  (proveWhir levels lanes claims coins.2).toIop [encodeFirst first lanes]
+/-- **`H1` and the Merkle-lazy world on the honest table** output `true` with probabilities
+within `lazyError Q`, both ways. -/
+def RomCloseLazy : Prop :=
+  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
+    Pr{let b ← romWorld distinguisher}[b = true] ≤
+        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
+          ENNReal.ofReal (lazyError Q) ∧
+      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
+        Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q)
 
-/-- **The bad event of the words' step** on the view of a run of the Merkle-lazy world: the
-distinguisher's words do not take the commitment's values at the recomputed out-of-domain points,
-or the history of the prover's moves turns bad (`BadHistory`). -/
-def TrimBad : Option TrimView → Prop
-  | none => False
-  | some view =>
-    view.consistent = false ∨ Rpm.Free.EverBad (BadHistory view.levels) view.heard
+/-- **The Merkle-lazy worlds on the honest table and on the simulator's** output `true` with
+probabilities within `wordsError Q`, both ways. -/
+def LazyCloseFake : Prop :=
+  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
+    Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
+        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+          ENNReal.ofReal (wordsError Q) ∧
+      Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
+        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
+          ENNReal.ofReal (wordsError Q)
+
+/-- **The Merkle-lazy world on the simulator's table, false or going on when no commitment is
+made**, outputs `true` with probabilities within `refuseError Q`, both ways. -/
+def RefuseClose : Prop :=
+  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
+    Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
+        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+          ENNReal.ofReal (refuseError Q) ∧
+      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
+        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
+          ENNReal.ofReal (refuseError Q)
 
 end LeanPcs.Zk
 
