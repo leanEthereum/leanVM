@@ -41,14 +41,17 @@ open scoped ENNReal
 def evalK (g : KeccakState → KeccakState) {α : Type} (Y : OracleComp KeccakCalls α) : Id α :=
   simulateQ (idImpl g) (simulateQ keccakCallsOverQueryPermutation Y)
 
+/-- Evaluating a pure computation gives it back. -/
 theorem evalK_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalK g (pure a : OracleComp KeccakCalls α) = pure a := by
   simp [evalK]
 
+/-- Evaluating a bind is the bind of the evaluations. -/
 theorem evalK_bind (g : KeccakState → KeccakState) {α β : Type} (x : OracleComp KeccakCalls α)
     (f : α → OracleComp KeccakCalls β) : evalK g (x >>= f) = evalK g x >>= fun a ↦ evalK g (f a) := by
   simp [evalK]
 
+/-- Evaluating a Keccak call applies the function. -/
 theorem evalK_F (g : KeccakState → KeccakState) :
     (fun x ↦ evalK g (callKeccakF1600 x)) = fun x ↦ (pure (g x) : Id KeccakState) := by
   funext x
@@ -63,18 +66,21 @@ theorem lazy_evalK {α : Type} (Y : OracleComp KeccakCalls α) (g : KeccakState 
     (hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y) : evalK g Y = r.1 :=
   fwdOnly_eval (fwdOnly_simulate Y) g E r hr hg
 
+/-- Evaluating the commitment with a function is the commitment with that function. -/
 theorem evalK_commit (g : KeccakState → KeccakState) (shape : Shape)
     (words : Vector K (2 ^ shape.n)) :
     evalK g (Prover.commit callKeccakF1600 shape words) = Prover.commit (M := Id) g shape words := by
   rw [commit_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
+/-- Evaluating the logarithmic-fuel proof with a function is the proof with that function. -/
 theorem evalK_proveLog (g : KeccakState → KeccakState) {shape : Shape} (c : Committed shape)
     (point : Vector E shape.n) (fuel : ℕ) :
     evalK g (proveLog callKeccakF1600 c point fuel) = proveLog (M := Id) g c point fuel := by
   rw [proveLog_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
+/-- Evaluating the verifier with a function is the verifier with that function. -/
 theorem evalK_verifyWith (g : KeccakState → KeccakState) (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     evalK g (verifyWith callKeccakF1600 shape commitment claim proof) =
@@ -82,6 +88,7 @@ theorem evalK_verifyWith (g : KeccakState → KeccakState) (shape : Shape) (comm
   rw [verifyWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
+/-- Evaluating the honest verifier with a function is the honest run with that function. -/
 theorem evalK_honestV (g : KeccakState → KeccakState) (t : Ticket) :
     evalK g (honestV t) = honestWith (M := Id) g proverFuel t := by
   rw [honestV, honestWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
@@ -93,6 +100,7 @@ theorem toOracleComp_F : (fun x ↦ Rpm.toOracleComp (Rpm.queryPermutation x)) =
   funext x
   simp [callKeccakF1600, keccakCallsOverQueryPermutation]
 
+/-- The commitment in the random-permutation model is the simulated commitment. -/
 theorem toOracleComp_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     Rpm.toOracleComp (Prover.commit Rpm.queryPermutation shape words) =
       simulateQ keccakCallsOverQueryPermutation (Prover.commit callKeccakF1600 shape words) := by
@@ -101,6 +109,7 @@ theorem toOracleComp_commit (shape : Shape) (words : Vector K (2 ^ shape.n)) :
     commit_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- The logarithmic-fuel proof in the random-permutation model is the simulated proof. -/
 theorem toOracleComp_proveLog {shape : Shape} (c : Committed shape) (point : Vector E shape.n)
     (fuel : ℕ) :
     Rpm.toOracleComp (proveLog Rpm.queryPermutation c point fuel) =
@@ -110,6 +119,7 @@ theorem toOracleComp_proveLog {shape : Shape} (c : Committed shape) (point : Vec
     proveLog_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
+/-- The verifier in the random-permutation model is the simulated verifier. -/
 theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     Rpm.toOracleComp (verifyWith Rpm.queryPermutation shape commitment claim proof) =
@@ -203,6 +213,7 @@ theorem ticket_eq (adversary : CompletenessAdversary) :
 
 /-! ## The comparison -/
 
+/-- The probability of a predicate on a mapped computation is that of the composed predicate. -/
 theorem pr_lazy_map {α β : Type} (f : α → β) (X : OracleComp Common.RandomPermutationOracles α)
     (E : Common.PermutationEdges KeccakState) (p : β → Prop) :
     Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (f <$> X)).run' E}[p y] =

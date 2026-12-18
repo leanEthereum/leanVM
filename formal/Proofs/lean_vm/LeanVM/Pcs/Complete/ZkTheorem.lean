@@ -76,10 +76,12 @@ theorem prEvent_zkExperiment_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
 the transfer's `(Q + 2^82)² · 2^-508`. -/
 def zkGrindBound (Q : ℕ) : ℚ := ((Q : ℚ) + 2 ^ 62) / 2 ^ 320 + ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508
 
+/-- The grinding bound is nonnegative. -/
 theorem zkGrindBound_nonneg (Q : ℕ) : 0 ≤ zkGrindBound Q := by
   unfold zkGrindBound
   positivity
 
+/-- The refusal bound is nonnegative. -/
 theorem zkRefusalBound_nonneg (Q : ℕ) : 0 ≤ zkRefusalBound Q := by
   unfold zkRefusalBound
   positivity

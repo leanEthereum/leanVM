@@ -23,11 +23,14 @@ open LeanVM.Semantics OracleComp OracleSpec Common
 def Ext (E F : PermutationEdges KeccakState) : Prop :=
   ∀ x y, forwardLookup E x = some y → forwardLookup F x = some y
 
+/-- A set of edges extends itself. -/
 theorem Ext.refl (E : PermutationEdges KeccakState) : Ext E E := fun _ _ h ↦ h
 
+/-- Extension of edges is transitive. -/
 theorem Ext.trans {E F G : PermutationEdges KeccakState} (h1 : Ext E F) (h2 : Ext F G) :
     Ext E G := fun x y h ↦ h2 x y (h1 x y h)
 
+/-- A new edge at an input with no image extends the edges. -/
 theorem ext_cons {E : PermutationEdges KeccakState} {x y : KeccakState}
     (h : forwardLookup E x = none) : Ext E ((x, y) :: E) := by
   intro z w hz
@@ -60,6 +63,7 @@ def FwdOnly {α : Type} : OracleComp RandomPermutationOracles α → Prop
   | .liftBind (.inr (.forward _)) k => ∀ u, FwdOnly (k u)
   | .liftBind _ _ => False
 
+/-- A forward query then a continuation is forward only when every continuation is. -/
 theorem fwdOnly_query_bind {α : Type} (t : RandomPermutationOracles.Domain)
     (k : RandomPermutationOracles.Range t → OracleComp RandomPermutationOracles α) :
     FwdOnly (liftM (RandomPermutationOracles.query t) >>= k) ↔
@@ -123,6 +127,7 @@ theorem replay {α : Type} {X : OracleComp RandomPermutationOracles α} (hX : Fw
 
 /-! ## Fewer than `2^255` edges: every answer is kept -/
 
+/-- An input with a forward image is in the domain of the edges. -/
 theorem mem_domain_of_forwardLookup : ∀ (E : PermutationEdges KeccakState) (x y : KeccakState),
     forwardLookup E x = some y → x ∈ E.map Prod.fst
   | [], _, _, h => by simp [forwardLookup] at h
@@ -132,6 +137,7 @@ theorem mem_domain_of_forwardLookup : ∀ (E : PermutationEdges KeccakState) (x 
     · simp [hax]
     · exact List.mem_cons_of_mem _ (mem_domain_of_forwardLookup E x y h)
 
+/-- A short list misses some state. -/
 theorem exists_not_mem (l : List KeccakState) (hl : l.length < 2 ^ 255) :
     ∃ y : KeccakState, y ∉ l := by
   by_contra hcon
@@ -228,6 +234,7 @@ def idImpl (g : KeccakState → KeccakState) : QueryImpl RandomPermutationOracle
 def gOf (E : PermutationEdges KeccakState) : KeccakState → KeccakState :=
   fun x ↦ (forwardLookup E x).getD default
 
+/-- The function of the edges agrees with them where they are defined. -/
 theorem gOf_agrees (E : PermutationEdges KeccakState) :
     ∀ x y, forwardLookup E x = some y → gOf E x = y := fun x y h ↦ by simp [gOf, h]
 
@@ -265,9 +272,11 @@ theorem fwdOnly_eval {α : Type} {X : OracleComp RandomPermutationOracles α} (h
 
 /-! ## The computations over the two calls are forward-only -/
 
+/-- A pure computation is forward only. -/
 theorem fwdOnly_pure {α : Type} (a : α) : FwdOnly (pure a : OracleComp RandomPermutationOracles α) :=
   trivial
 
+/-- A bind of forward-only computations is forward only. -/
 theorem fwdOnly_bind {α β : Type} {X : OracleComp RandomPermutationOracles α}
     {f : α → OracleComp RandomPermutationOracles β} (hX : FwdOnly X) (hf : ∀ a, FwdOnly (f a)) :
     FwdOnly (X >>= f) := by
@@ -282,11 +291,13 @@ theorem fwdOnly_bind {α β : Type} {X : OracleComp RandomPermutationOracles α}
       · exact fun u ↦ ih u (hX u)
       · exact hX.elim
 
+/-- A permutation query is forward only. -/
 theorem fwdOnly_queryPermutation (x : KeccakState) :
     FwdOnly (queryPermutation x) := by
   have := (fwdOnly_query_bind (α := KeccakState) (.inr (.forward x)) pure).2 (fun u ↦ trivial)
   simpa [queryPermutation] using this
 
+/-- Absorbing is forward only. -/
 theorem fwdOnly_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
     FwdOnly (LeanVM.Protocol.KeccakHash.absorbWith queryPermutation k state data)
   | 0, state, data => by
@@ -296,6 +307,7 @@ theorem fwdOnly_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UI
     simp only [LeanVM.Protocol.KeccakHash.absorbWith, LeanVM.Protocol.KeccakHash.absorbBlockWith]
     exact fwdOnly_bind (fwdOnly_queryPermutation _) fun _ ↦ fwdOnly_absorbWith k _ _
 
+/-- The Keccak hash is forward only. -/
 theorem fwdOnly_keccak256With (data : List UInt8) :
     FwdOnly (LeanVM.Protocol.KeccakHash.keccak256With queryPermutation data) := by
   unfold LeanVM.Protocol.KeccakHash.keccak256With
