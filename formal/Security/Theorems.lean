@@ -50,8 +50,11 @@ structure LeanPcsTheorems (extractor : LeanPcs.CommitmentExtractor)
   extraction : LeanPcs.Extraction extractor
   /-- The honest prover's openings are accepted (`LeanPcsCompleteness.lean`). -/
   completeness : LeanPcs.Completeness
-  /-- The honest prover's commitment and opening are simulated from the claim's value and the
-  commitment's two values (`LeanPcsZeroKnowledge.lean`). -/
+  /-- In the zero-knowledge layout, the honest prover's opening at a point that hides the data
+  is made and accepted, and claims the value of the data (`LeanPcsCompleteness.lean`). -/
+  zkCompleteness : LeanPcs.ZkCompleteness
+  /-- In the zero-knowledge layout, the honest prover's commitment and opening are simulated
+  from the data's size, the point and the claim's value (`LeanPcsZeroKnowledge.lean`). -/
   zeroKnowledge : LeanPcs.ZeroKnowledge simulator
 
 end Security

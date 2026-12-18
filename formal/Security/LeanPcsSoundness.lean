@@ -26,6 +26,11 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
+/-- **A claim holds of the words** if the multilinear extension of the words at the point is the
+value, the word of index `t` at the bits of `t`, bit `0` first. -/
+def PcsClaim.Holds {n : Nat} (claim : PcsClaim n) (words : Vector K (2 ^ n)) : Prop :=
+  multilinearEval (words.toList.map ofK) claim.point.toList = claim.value
+
 /-- **An adversary's commitment**: the number of variables `n` and a commitment, and its opening
 phase, a computation of the model that outputs a claim on the commitment and a proof. -/
 structure CommitmentAndOpening where
@@ -80,11 +85,11 @@ def BreaksExtraction (extractor : CommitmentExtractor) (outcome : ExtractionOutc
   outcome.accepted ∧ ¬ ∃ words, extractor outcome.shape outcome.commitment outcome.commitLog =
     some words ∧ outcome.claim.Holds words
 
-/-- **The extraction bound** for `Q` calls of `π` and `π⁻¹`: `2^-128` for each call of the adversary
+/-- **The extraction bound** for `Q` calls of `π` and `π⁻¹`: `2^-160` for each call of the adversary
 and each of the at most `2^15` of the verifier, and a quadratic term:
-`(Q + 2^15) / 2^128 + (Q + 2^15)² / 2^255`. -/
+`(Q + 2^15) / 2^160 + (Q + 2^15)² / 2^319`. -/
 def extractionBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 15) / 2 ^ 128 + ((Q : Rat) + 2 ^ 15) ^ 2 / 2 ^ 255
+  ((Q : Rat) + 2 ^ 15) / 2 ^ 160 + ((Q : Rat) + 2 ^ 15) ^ 2 / 2 ^ 319
 
 /-- **Extraction in the random-permutation model**, for the extractor `extractor`: at every rate
 exponent, an adversary of at most `Q` calls of `π` and `π⁻¹` on every path

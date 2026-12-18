@@ -6,12 +6,12 @@ public import Security.Probability
 /-!
 # leanPCS: completeness
 
-The end statement on leanPCS's honest prover (`Spec/Schemes/LeanPcsProver.lean`) in the
-random-permutation model (`Probability.lean`), `LeanPcs.Completeness`, and the honest prover's
-uniform coins and opening, which the zero-knowledge statement (`LeanPcsZeroKnowledge.lean`) also
-runs. The honest prover, its coins uniform, commits to words and opens at a point an adversary
-chooses after seeing the commitment, and the verifier accepts the proof, except with the bound's
-probability.
+The end statements on leanPCS's honest prover (`Spec/Schemes/LeanPcsProver.lean`) in the
+random-permutation model (`Probability.lean`): `LeanPcs.Completeness` and, for the zero-knowledge
+layout, `LeanPcs.ZkCompleteness`. The honest prover commits to words and opens at a point an
+adversary chooses after seeing the commitment, and the verifier accepts the proof, except with the
+bound's probability. In the zero-knowledge layout the prover's coins are uniform, and the bound
+counts the cases in which it gives no opening.
 -/
 
 @[expose] public section
@@ -21,65 +21,21 @@ namespace LeanPcs
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-/-! ## The honest prover's coins -/
-
-/-- A uniform word of `K`, from one coin with `2^64` answers. -/
-def uniformWord : Rpm.Coins K := (fun i ↦ K.ofBits i.val) <$> Rpm.coin (2 ^ 64 - 1)
-
-/-- `count` draws, in order. -/
-def draws {A : Type} (count : Nat) (draw : Rpm.Coins A) : Rpm.Coins (List A) :=
-  (List.replicate count draw).mapM id
-
-/-- A uniform element `c_0 + c_1 y + c_2 y²` of `E`, its three words drawn in order. -/
-def uniformElement : Rpm.Coins E := do
-  let c0 ← uniformWord
-  let c1 ← uniformWord
-  let c2 ← uniformWord
-  return E.ofLimbs c0 c1 c2
-
-/-- **The seeds and the mask coefficients of a level**, uniform and independent: for each seed index
-from `0` to `ω_i`, one cell for each lane in increasing lane order, then `σ_0, ..., σ_(ℓ_i)`. -/
-def sampleLaneRandomness {A : Type} (level : Level) (draw : Rpm.Coins A) :
-    Rpm.Coins (Prover.LaneRandomness A) := do
-  let cells ← draws level.seedLen (draws (2 ^ level.fold) draw)
-  let sigma ← draws (level.fold + 1) (draws level.maskLen draw)
-  let seeds := (List.range (2 ^ level.fold)).map fun u ↦ cells.filterMap (·[u]?)
-  return ⟨seeds, sigma⟩
-
-/-- **The coins of `commit`**, in `K`: the seeds and the mask coefficients of level `0`. With no
-level the two lists are empty. -/
-def sampleCommitRandomness (shape : Shape) : Rpm.Coins (Prover.LaneRandomness K) :=
-  match ladder shape.n shape.logInvRate with
-  | some (first :: _) => sampleLaneRandomness first uniformWord
-  | _ => pure ⟨[], []⟩
-
-/-- **The coins of `prove`**, in `E`: for each code switch in order, the pad, the seeds and the mask
-coefficients of the next level, and the mask lane `g` if the next level is the last. -/
-def sampleProveRandomness (shape : Shape) : Rpm.Coins (List Prover.SwitchRandomness) :=
-  let levels := (ladder shape.n shape.logInvRate).getD []
-  (levels.zip levels.tail).zipIdx.mapM fun ((level, next), i) ↦ do
-    let pad ← draws level.padLen uniformElement
-    let nextRandomness ← sampleLaneRandomness next uniformElement
-    let baseCaseMask ← if i + 2 = levels.length then draws next.laneLen uniformElement
-      else pure []
-    return ⟨pad, nextRandomness, baseCaseMask⟩
+/-! ## The honest prover -/
 
 /-- **The nonce candidates of a grind**, as many as leanVM's honest prover tries. -/
 def proverFuel : Nat := 2 ^ 25
 
-/-- **The honest opening** of `words` at a shape, over `π`: commit with fresh coins, hand the
-commitment to `choosePoint`, open at the point it returns with fresh coins. None if `commit` or
-`prove` gives none. -/
+/-- **The honest opening** of `words` at a shape, over `π`: commit, hand the commitment to
+`choosePoint`, open at the point it returns. None if `commit` or `prove` gives none. -/
 def honestOpening (shape : Shape) (words : Vector K (2 ^ shape.n))
     (choosePoint : Commitment → Rpm.Comp (Vector E shape.n)) :
     Rpm.Comp (Option (Commitment × PcsClaim shape.n × Proof)) := do
-  let randomness ← Rpm.liftCoins (sampleCommitRandomness shape)
-  match ← Prover.commit Rpm.queryPermutation shape words randomness with
+  match ← Prover.commit Rpm.queryPermutation shape words with
   | none => pure none
   | some committed =>
     let point ← choosePoint committed.commitment
-    let coins ← Rpm.liftCoins (sampleProveRandomness shape)
-    match ← Prover.prove Rpm.queryPermutation committed point coins proverFuel with
+    match ← Prover.prove Rpm.queryPermutation committed point proverFuel with
     | none => pure none
     | some proof => pure (some (committed.commitment, committed.claimAt point, proof))
 
@@ -114,10 +70,10 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
   return (decide choice.shape.Valid, accepted)
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
-adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a code
-switch whose pad weights are all zero (`2^-192` for each code switch) and a proof of work whose
-`2^25` nonces all fail, and `(Q + 2^82)² · 2^-508` for building Keccak-256 and Keccak-f[1600] from
-one permutation: `(Q + 2^52) / 2^188 + (Q + 2^82)² / 2^508`. -/
+adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a
+proof of work whose `2^25` nonces all fail, and `(Q + 2^82)² · 2^-508` for building Keccak-256,
+SHAKE256-320 and Keccak-f[1600] from one permutation:
+`(Q + 2^52) / 2^188 + (Q + 2^82)² / 2^508`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 52) / 2 ^ 188 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
@@ -131,6 +87,115 @@ def Completeness : Prop :=
     Rpm.Pr (Rpm.run (completenessExperiment adversary))
         (fun outcome ↦ outcome.1 = true ∧ outcome.2 = false) ≤
       completenessBound Q
+
+/-! ## The zero-knowledge layout: the prover's coins -/
+
+/-- A uniform word of `K`, from one coin with `2^64` answers. -/
+def uniformWord : Rpm.Coins K := (fun i ↦ K.ofBits i.val) <$> Rpm.coin (2 ^ 64 - 1)
+
+/-- `count` draws, in order. -/
+def draws {A : Type} (count : Nat) (draw : Rpm.Coins A) : Rpm.Coins (List A) :=
+  (List.replicate count draw).mapM id
+
+/-- A table of `2^m` uniform words of `K`, drawn in order. -/
+def uniformTable (m : Nat) : Rpm.Coins (Vector K (2 ^ m)) :=
+  (fun words ↦ Vector.ofFn fun i ↦ words.getD i.val 0) <$> draws (2 ^ m) uniformWord
+
+/-- **The commitments the honest prover tries** in the zero-knowledge layout before it gives up:
+each is refused with probability at most `2^-123`. -/
+def zkAttempts : Nat := 2
+
+/-- **The data size and the rate exponent admit the zero-knowledge layout**: the table of
+`2^(n+2)` words has a valid shape and at least `2^Zk.minVariables` words. -/
+def ZkValid (n logInvRate : Nat) : Prop :=
+  Shape.Valid ⟨n + 2, logInvRate⟩ ∧ Zk.minVariables ≤ n + 2
+
+instance {n logInvRate : Nat} : Decidable (ZkValid n logInvRate) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- **The honest opening in the zero-knowledge layout** of `data` at a rate exponent, over `π`:
+commit with `zkAttempts` fresh tables of uniform words (`Prover.Zk.commit`), hand the commitment to
+`choosePoint`, open at the data point it returns (`Prover.Zk.prove`). None if the commitment or the
+opening gives none. The claim is on the table, at `Zk.point`. -/
+def zkHonestOpening {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
+    (choosePoint : Commitment → Rpm.Comp (Vector E n)) :
+    Rpm.Comp (Option (Commitment × PcsClaim (n + 2) × Proof)) := do
+  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (n + 2)))
+  match ← Prover.Zk.commit Rpm.queryPermutation logInvRate data masks with
+  | none => pure none
+  | some committed =>
+    let p ← choosePoint committed.commitment
+    match ← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel with
+    | none => pure none
+    | some proof => pure (some (committed.commitment, committed.claimAt (Zk.point p), proof))
+
+/-! ## Completeness in the zero-knowledge layout -/
+
+/-- **A completeness choice in the zero-knowledge layout**: the number of variables of the data,
+a rate exponent, the data, and how to choose the data point from the commitment. -/
+structure ZkCompletenessChoice where
+  n : Nat
+  logInvRate : Nat
+  data : Vector K (2 ^ n)
+  choosePoint : Commitment → Rpm.Comp (Vector E n)
+
+/-- A completeness adversary in the zero-knowledge layout. -/
+abbrev ZkCompletenessAdversary : Type := Rpm.Comp ZkCompletenessChoice
+
+/-- **The adversary makes at most `Q` calls of `π` and `π⁻¹` on every path**, in its choice and
+in its choice of the point together. -/
+def ZkCompletenessAdversary.CallsAtMost (adversary : ZkCompletenessAdversary) (Q : Nat) : Prop :=
+  adversary.QueryCostWithin Rpm.permutationCallCost Q fun choice rest ↦
+    ∀ commitment, (choice.choosePoint commitment).QueryCostAtMost Rpm.permutationCallCost rest
+
+/-- **What the experiment in the zero-knowledge layout outputs**: whether the layout is admitted,
+whether the chosen point hides the data, whether the verifier accepted the opening, and whether
+the accepted claim is the value of the data at the chosen point. -/
+structure ZkCompletenessOutcome where
+  valid : Bool
+  hides : Bool
+  accepted : Bool
+  claimsData : Bool
+
+/-- **The completeness experiment in the zero-knowledge layout**: the adversary's choice, the
+honest opening with the point recorded (`zkHonestOpening`), then the verifier over the same `π`
+on the claim on the table, at the shape of the table. -/
+def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
+    Rpm.Comp ZkCompletenessOutcome := do
+  let choice ← adversary
+  let shape : Shape := ⟨choice.n + 2, choice.logInvRate⟩
+  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))
+  let valid := decide (ZkValid choice.n choice.logInvRate)
+  match ← Prover.Zk.commit Rpm.queryPermutation choice.logInvRate choice.data masks with
+  | none => return ⟨valid, true, false, false⟩
+  | some committed =>
+    let p ← choice.choosePoint committed.commitment
+    let claim := committed.claimAt (Zk.point p)
+    let claimsData :=
+      decide (claim.value = multilinearEval (choice.data.toList.map ofK) p.toList)
+    match ← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel with
+    | none => return ⟨valid, Zk.hides p, false, claimsData⟩
+    | some proof =>
+      let accepted ← verifyWith Rpm.queryPermutation shape committed.commitment claim proof
+      return ⟨valid, Zk.hides p, accepted, claimsData⟩
+
+/-- **The completeness bound in the zero-knowledge layout** for `Q` calls of `π` and `π⁻¹`:
+`completenessBound Q`, and `2^-120` for the commitments and the opening that the prover refuses
+(a coordinate of the out-of-domain point or of a fold challenge of level `0` in `K`). -/
+def zkCompletenessBound (Q : Nat) : Rat :=
+  completenessBound Q + 1 / 2 ^ 120
+
+/-- **Completeness in the zero-knowledge layout**: an adversary of at most `Q` calls of `π` and
+`π⁻¹` on every path chooses the data and, from the commitment, the data point; against the lazily
+sampled permutation, the layout is admitted and the point hides the data, and yet no opening is
+made, or it is rejected, or its claim is not the value of the data at the point, with probability
+at most `zkCompletenessBound Q`. -/
+def ZkCompleteness : Prop :=
+  ∀ (adversary : ZkCompletenessAdversary) (Q : Nat), adversary.CallsAtMost Q →
+    Rpm.Pr (Rpm.run (zkCompletenessExperiment adversary))
+        (fun outcome ↦ outcome.valid = true ∧ outcome.hides = true ∧
+          ¬ (outcome.accepted = true ∧ outcome.claimsData = true)) ≤
+      zkCompletenessBound Q
 
 end LeanPcs
 
