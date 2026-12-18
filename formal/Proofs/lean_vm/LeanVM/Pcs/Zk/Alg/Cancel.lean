@@ -36,14 +36,17 @@ variable {e : ℕ}
 
 /-! ## Extensions of tables over `K` -/
 
+/-- The extension of a table over `K` as a sum over the cube. -/
 theorem mleK_eq {r : ℕ} (V : (Fin r → Bool) → K) (p : Fin r → E) :
     mleK V p = ∑ x, algebraMap K E (V x) * cubeEq p x := rfl
 
+/-- The extension of a table over `K` is additive in the table. -/
 theorem mleK_add {r : ℕ} (V W : (Fin r → Bool) → K) (p : Fin r → E) :
     mleK (V + W) p = mleK V p + mleK W p := by
   rw [mleK_eq, mleK_eq, mleK_eq, ← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun x _ ↦ by rw [Pi.add_apply, map_add, add_mul]
 
+/-- The extension of the zero table is zero. -/
 theorem mleK_zero {r : ℕ} (p : Fin r → E) : mleK (fun _ : Fin r → Bool ↦ (0 : K)) p = 0 := by
   rw [mleK_eq]
   exact Finset.sum_eq_zero fun x _ ↦ by rw [map_zero, zero_mul]
@@ -58,13 +61,16 @@ def mleKLin {r : ℕ} (p : Fin r → E) : ((Fin r → Bool) → K) →ₗ[K] E w
     exact Finset.sum_congr rfl fun x _ ↦ by
       rw [Pi.smul_apply, smul_eq_mul, map_mul, Algebra.smul_def]; ring
 
+/-- A lane at a point is additive in its coefficients. -/
 theorem laneEval_add (Wh : Fin e → K → K) (g h : (Fin e → Bool) → K) (y : K) :
     laneEval Wh (g + h) y = laneEval Wh g y + laneEval Wh h y := novel_add _ g h
 
+/-- The zero lane is zero at every point. -/
 theorem laneEval_zero (Wh : Fin e → K → K) (y : K) :
     laneEval Wh (fun _ : Fin e → Bool ↦ (0 : K)) y = 0 := by
   simp [laneEval, ZkAlg.novel]
 
+/-- The conjugates of the vector `eq(ρ, ·)` are the vectors `eq` of the conjugates of `ρ`. -/
 theorem frob_family {r : ℕ} {J : Type*} (R : J → (Fin r → Bool) → E) (ρ : Fin r → E) :
     Sum.elim R (fun t : Fin 3 ↦ fun u ↦ frob^[t] (cubeEq ρ u)) =
       Sum.elim R (fun t : Fin 3 ↦ cubeEq (fun b ↦ frob^[t] (ρ b))) := by
@@ -75,6 +81,7 @@ theorem frob_family {r : ℕ} {J : Type*} (R : J → (Fin r → Bool) → E) (ρ
 
 /-! ## The line points by cells -/
 
+/-- A line point has the cell coordinates of its point. -/
 theorem linePoint_lo (α : Fin 6 → E) (w : Fin (e + 7) → E) (j : ℕ) (b : Fin e) :
     linePoint α w j (lo b) = w (lo b) := by
   unfold linePoint lo
@@ -82,6 +89,7 @@ theorem linePoint_lo (α : Fin 6 → E) (w : Fin (e + 7) → E) (j : ℕ) (b : F
   · exfalso; dsimp only at h; omega
   · rfl
 
+/-- A line point has the top cell coordinate of its point. -/
 theorem linePoint_hC (α : Fin 6 → E) (w : Fin (e + 7) → E) (j : ℕ) :
     linePoint α w j hC = w hC := by
   unfold linePoint hC
@@ -89,6 +97,7 @@ theorem linePoint_hC (α : Fin 6 → E) (w : Fin (e + 7) → E) (j : ℕ) :
   · exfalso; dsimp only at h; omega
   · rfl
 
+/-- The lane coordinates of a line point. -/
 theorem linePoint_lane (α : Fin 6 → E) (w : Fin (e + 7) → E) (j : ℕ) (b : Fin 6) :
     linePoint α w j (laneC b) = Rpt α w j b := by
   unfold linePoint Rpt
@@ -111,11 +120,13 @@ theorem eval_linePoint (α : Fin 6 → E) (Δ : Vector K (2 ^ (e + 7))) (w : Fin
   rw [Finset.sum_comm]
   exact Finset.sum_congr rfl fun u _ ↦ Finset.sum_congr rfl fun h _ ↦ by unfold zLo; ring
 
+/-- The lane of a table at a point, by its two halves. -/
 theorem φ_cells (Δ : Vector K (2 ^ (e + 7))) (w : Fin (e + 7) → E) (u : Fin 6 → Bool) :
     φ Δ w u = eqb (w hC) false * mleK (fun x ↦ cell Δ x false u) (zLo w) +
       eqb (w hC) true * mleK (fun x ↦ cell Δ x true u) (zLo w) := by
   rw [φ, sum_bool]
 
+/-- At the layout's point a lane is read in its half `h = 1` alone. -/
 theorem φ_pointFn (Δ : Vector K (2 ^ (e + 7))) (p : Vector E (e + 5)) (u : Fin 6 → Bool) :
     φ Δ (pointFn p) u = mleK (fun x ↦ cell Δ x true u) (pLo (dataFn p)) := by
   have hz : zLo (pointFn p) = pLo (dataFn p) := funext fun b ↦ pointFn_lo p b
@@ -129,10 +140,12 @@ def Bt (δ : Vector K (2 ^ (e + 5))) (S : (Fin 5 → Bool) → (Fin e → Bool) 
     (u : Fin 6 → Bool) : (Fin e → Bool) → K :=
   fun x ↦ if u 0 = false then dcell δ x (Fin.tail u) else S (Fin.tail u) x
 
+/-- The half `h = 1` of a data lane is the data. -/
 theorem Bt_cons_false (δ : Vector K (2 ^ (e + 5))) (S) (v : Fin 5 → Bool) :
     Bt δ S (Fin.cons false v) = fun x ↦ dcell δ x v := by
   funext x; simp [Bt]
 
+/-- The half `h = 1` of a partner lane is `S`. -/
 theorem Bt_cons_true (δ : Vector K (2 ^ (e + 5))) (S) (v : Fin 5 → Bool) :
     Bt δ S (Fin.cons true v) = S v := by
   funext x; simp [Bt]
@@ -385,6 +398,7 @@ theorem exists_masks_of_conds {R : ℕ} (he : e + 7 ≤ 64) (p : Vector E (e + 5
 
 /-! ## Moving a row that is not opened -/
 
+/-- The cells of zero data are zero. -/
 theorem dcell_replicate_zero (x : Fin e → Bool) (v : Fin 5 → Bool) :
     dcell (Vector.replicate (2 ^ (e + 5)) (0 : K)) x v = 0 := by
   rw [dcell, Vector.toArray_replicate, Array.getD_eq_getD_getElem?, Array.getElem?_replicate]

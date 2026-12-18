@@ -41,6 +41,7 @@ def prodW {m : ℕ} (a c : Fin m → R) (x : Fin m → Bool) : R := ∏ b, if x 
 /-- **`eq(p, x) = Π_b (x_b ? p_b : 1 − p_b)`.** -/
 def cubeEq {m : ℕ} (p : Fin m → R) (x : Fin m → Bool) : R := ∏ b, if x b then p b else 1 - p b
 
+/-- `eq(p, ·)` as a product of weights. -/
 theorem cubeEq_eq_prodW {m : ℕ} (p : Fin m → R) (x : Fin m → Bool) : cubeEq p x = prodW p (1 - p) x
     := rfl
 
@@ -63,16 +64,19 @@ theorem sum_prod_cube {m : ℕ} (h : Fin m → Bool → R) :
 
 /-! ## The split along `Fin (r + s)` -/
 
+/-- A sum over a cube of `r + s` coordinates as a sum over its two parts. -/
 theorem sum_cube_append {r s : ℕ} {M : Type*} [AddCommMonoid M] (G : (Fin (r + s) → Bool) → M) :
     ∑ z, G z = ∑ y : Fin s → Bool, ∑ x : Fin r → Bool, G (Fin.append x y) := by
   rw [← (Fin.appendEquiv r s).sum_comp, Fintype.sum_prod_type, Finset.sum_comm]
   rfl
 
+/-- A product of weights splits along `Fin (r + s)`. -/
 theorem prodW_append {r s : ℕ} (a c : Fin r → R) (a' c' : Fin s → R) (x : Fin r → Bool) (y : Fin s
     → Bool) :
     prodW (Fin.append a a') (Fin.append c c') (Fin.append x y) = prodW a c x * prodW a' c' y := by
   simp only [prodW, Fin.prod_univ_add, Fin.append_left, Fin.append_right]
 
+/-- `eq` splits along `Fin (r + s)`. -/
 theorem cubeEq_append {r s : ℕ} (p : Fin r → R) (q : Fin s → R) (x : Fin r → Bool) (y : Fin s →
     Bool) :
     cubeEq (Fin.append p q) (Fin.append x y) = cubeEq p x * cubeEq q y := by
@@ -94,11 +98,13 @@ def tensor {r s : ℕ} {S : Type*} [Mul S] (U : (Fin r → Bool) → S) (V : (Fi
     (Fin (r + s) → Bool) → S :=
   fun z ↦ U (fun b ↦ z (Fin.castAdd s b)) * V (fun b ↦ z (Fin.natAdd r b))
 
+/-- The tensor product at a point of two parts is the product of the values. -/
 theorem tensor_append {r s : ℕ} {S : Type*} [Mul S] (U : (Fin r → Bool) → S) (V : (Fin s → Bool) →
     S)
     (x : Fin r → Bool) (y : Fin s → Bool) : tensor U V (Fin.append x y) = U x * V y := by
   simp only [tensor, Fin.append_left, Fin.append_right]
 
+/-- A multiplicative map commutes with the tensor product. -/
 theorem tensor_map {r s : ℕ} {S T : Type*} [Mul S] [Mul T] (f : S →ₙ* T) (U : (Fin r → Bool) → S)
     (V : (Fin s → Bool) → S) :
     (fun z ↦ f (tensor U V z)) = tensor (fun x ↦ f (U x)) (fun y ↦ f (V y)) := by
@@ -122,15 +128,17 @@ theorem sum_prodW_tensor {r s : ℕ} (U : (Fin r → Bool) → R) (V : (Fin s �
 /-- **The multilinear extension** `G(p) = Σ_x G(x) eq(p, x)`. -/
 def mle {m : ℕ} (G : (Fin m → Bool) → R) (p : Fin m → R) : R := ∑ x, G x * cubeEq p x
 
+/-- The multilinear extension is additive in the table. -/
 theorem mle_add {m : ℕ} (G H : (Fin m → Bool) → R) (p : Fin m → R) : mle (G + H) p = mle G p + mle
     H p := by
   simp [mle, add_mul, Finset.sum_add_distrib]
 
+/-- The multilinear extension commutes with a scalar. -/
 theorem mle_smul {m : ℕ} (a : R) (G : (Fin m → Bool) → R) (p : Fin m → R) : mle (a • G) p = a * mle
     G p := by
   simp [mle, Finset.mul_sum, mul_assoc]
 
-/-- **The lane–in-lane split**: `G(p ++ q) = Σ_y eq(q, y) · G(·, y)(p)`. -/
+/-- **The extension at a point of two parts**: `G(p ++ q) = Σ_y eq(q, y) G(·, y)(p)`. -/
 theorem mle_append {r s : ℕ} (G : (Fin (r + s) → Bool) → R) (p : Fin r → R) (q : Fin s → R) :
     mle G (Fin.append p q) = ∑ y, cubeEq q y * mle (fun x ↦ G (Fin.append x y)) p := by
   unfold mle
@@ -179,7 +187,7 @@ theorem mle_prod_sub {m : ℕ} (B : Finset (Fin m)) (κ : Fin m → R) (p : Fin 
   exact congrArg (· * cubeEq p x) (e (fun b ↦ if x b then 1 else 0)).symm
 
 
-/-! ## (b) over any field -/
+/-! ## Separation, over any field -/
 
 section B
 
@@ -192,7 +200,7 @@ def Separates (P : ι → Fin m → F) (i : ι) (B : Finset (Fin m)) (κ : Fin m
 /-- Every point is separated from the others by some product over distinct coordinates. -/
 def Separated (P : ι → Fin m → F) : Prop := ∀ i, ∃ B κ, Separates P i B κ
 
-/-- **Lemma 4 (b).** Separated points have linearly independent `eq` vectors. -/
+/-- **Separation.** Separated points have linearly independent `eq` vectors. -/
 theorem linearIndependent_cubeEq [Fintype ι] {P : ι → Fin m → F} (h : Separated P) :
     LinearIndependent F (fun i ↦ cubeEq (P i)) := by
   classical
@@ -241,8 +249,8 @@ theorem frob_iter_mleK (t : ℕ) (V : (Fin m → Bool) → K) (p : Fin m → E) 
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   rw [frob_iter_mul, frob_iter_algebraMap, frob_iter_cubeEq]
 
-/-- **Lemma 4 (a) for `eq` vectors.** If the `eq` vectors of the conjugates `φ^t(z_k)` are independent, then
-`V ↦ (V(z_k))_k` maps `K^{2^m}` onto `E^κ`. -/
+/-- **Tables over `K` reach `E^κ` at points over `E`**: if the `eq` vectors of the conjugates
+`φ^t(z_k)` are linearly independent, then `V ↦ (V(z_k))_k` maps the tables over `K` onto `E^κ`. -/
 theorem mleK_pi_surjective {κ : Type*} [Fintype κ] [DecidableEq κ] (z : κ → Fin m → E)
     (h : LinearIndependent E (fun q : κ × Fin 3 ↦ cubeEq (fun b ↦ frob^[q.2] (z q.1 b)))) :
     Function.Surjective (fun V : (Fin m → Bool) → K ↦ fun k ↦ mleK V (z k)) := by
@@ -258,11 +266,13 @@ theorem mleK_pi_surjective {κ : Type*} [Fintype κ] [DecidableEq κ] (z : κ �
   rw [combo_apply]
   rfl
 
+/-- Tables over `K` reach `E^κ` at points whose conjugates are separated. -/
 theorem mleK_pi_surjective_of_separated {κ : Type*} [Fintype κ] [DecidableEq κ] (z : κ → Fin m → E)
     (h : Separated (fun q : κ × Fin 3 ↦ fun b ↦ frob^[q.2] (z q.1 b))) :
     Function.Surjective (fun V : (Fin m → Bool) → K ↦ fun k ↦ mleK V (z k)) :=
   mleK_pi_surjective z (linearIndependent_cubeEq h)
 
+/-- An element outside `K` differs from its Frobenius, at every iterate. -/
 theorem frob_iter_ne_succ {x : E} (hx : x ∉ Set.range (algebraMap K E)) (t : ℕ) :
     frob^[t] x ≠ frob^[t + 1] x := by
   intro h
@@ -271,6 +281,7 @@ theorem frob_iter_ne_succ {x : E} (hx : x ∉ Set.range (algebraMap K E)) (t : �
   rw [← Function.iterate_succ_apply' (frob), Function.iterate_succ_apply] at h
   exact frob_ne_self_of_notMem hx (this h).symm
 
+/-- An element outside `K` differs from the Frobenius of its Frobenius, at every iterate. -/
 theorem frob_iter_ne_succ_succ {x : E} (hx : x ∉ Set.range (algebraMap K E)) (t : ℕ) :
     frob^[t] x ≠ frob^[t + 2] x := by
   intro h
@@ -279,8 +290,7 @@ theorem frob_iter_ne_succ_succ {x : E} (hx : x ∉ Set.range (algebraMap K E)) (
     rw [h, ← Function.iterate_add_apply, ← Function.iterate_add_apply, Nat.add_comm]
   exact frob_frob_ne_self_of_notMem hx (frob_iter_injective t h').symm
 
-/-- **(N1), (N2): two coordinates outside `K` separate a point's three conjugates**, by
-`(t_{b₁} − φ^{t+1} p_{b₁}) (t_{b₂} − φ^{t+2} p_{b₂})` for the conjugate `t`. -/
+/-- **Two coordinates outside `K` separate the three conjugates of a point.** -/
 theorem separated_conj_of_two {κ : Type*} (p : Fin m → E) {b₁ b₂ : Fin m} (hb : b₁ ≠ b₂)
     (h₁ : p b₁ ∉ Set.range (algebraMap K E)) (h₂ : p b₂ ∉ Set.range (algebraMap K E))
     [Subsingleton κ] :
@@ -306,7 +316,8 @@ theorem separated_conj_of_two {κ : Type*} (p : Fin m → E) {b₁ b₂ : Fin m}
     · apply mul_eq_zero_of_right
       rw [← h, frob_iter_mod_three, sub_self]
 
-/-- **(N1), (N2)**: for a point with two coordinates outside `K`, `V ↦ V(p)` maps `K^{2^m}` onto `E`. -/
+/-- **Tables over `K` reach `E` at a point with two coordinates outside `K`**: `V ↦ V(p)` is onto
+`E`. -/
 theorem mleK_surjective_of_two (p : Fin m → E) {b₁ b₂ : Fin m} (hb : b₁ ≠ b₂)
     (h₁ : p b₁ ∉ Set.range (algebraMap K E)) (h₂ : p b₂ ∉ Set.range (algebraMap K E)) :
     Function.Surjective (fun V : (Fin m → Bool) → K ↦ mleK V p) := by
@@ -326,10 +337,12 @@ variable {R : Type*} [CommRing R]
 /-- **A lane at a point, in the novel basis**: `Σ_x g(x) Π_{b ∈ x} Wd_b`, `Wd_b = Ŵ_b(y)`. -/
 def novel {m : ℕ} (Wd : Fin m → R) (g : (Fin m → Bool) → R) : R := ∑ x, g x * prodW Wd 1 x
 
+/-- A lane at a point is additive in its coefficients. -/
 theorem novel_add {m : ℕ} (Wd : Fin m → R) (g h : (Fin m → Bool) → R) :
     novel Wd (g + h) = novel Wd g + novel Wd h := by
   simp [novel, add_mul, Finset.sum_add_distrib]
 
+/-- The constant `1` on `Fin (r + s)` is the constant `1` on its two parts. -/
 theorem one_append {r s : ℕ} : (1 : Fin (r + s) → R) = Fin.append (1 : Fin r → R) (1 : Fin s → R)
     := by
   funext b
@@ -371,7 +384,8 @@ end Ring
 
 
 
-/-- **A lane of `K`-coefficients at `y ∈ K`**, the digits `Ŵ_b` given as functions `Wh b : K → K`. -/
+/-- **A lane of coefficients over `K` at a point `y` of `K`**, the normalized subspace polynomials
+given as functions `Wh b : K → K`. -/
 def laneEval {m : ℕ} (Wh : Fin m → K → K) (g : (Fin m → Bool) → K) (y : K) : K :=
   novel (fun b ↦ Wh b y) g
 
@@ -388,9 +402,11 @@ def GQ {m : ℕ} (Wh : Fin m → K → K) (Q : Set K) : Submodule K ((Fin m → 
           rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun x _ ↦ by ring
       _ = 0 := by rw [this, mul_zero]
 
+/-- A lane is in `GQ Wh Q` when it vanishes at every point of `Q`. -/
 theorem mem_GQ {m : ℕ} {Wh : Fin m → K → K} {Q : Set K} {g : (Fin m → Bool) → K} :
     g ∈ GQ Wh Q ↔ ∀ y ∈ Q, laneEval Wh g y = 0 := Iff.rfl
 
+/-- Functions appended along `Fin (r + s)`, applied to an argument. -/
 theorem append_apply_fun {r s : ℕ} {α β : Type*} (u : Fin r → α → β) (v : Fin s → α → β) (y : α) :
     (fun b ↦ Fin.append u v b y) = Fin.append (fun b ↦ u b y) (fun b ↦ v b y) := by
   funext b
@@ -407,8 +423,9 @@ theorem tensor_mem_GQ {r s : ℕ} {Wlo : Fin r → K → K} {Whi : Fin s → K �
   simp only [laneEval] at this
   rw [this, zero_mul]
 
-/-! ## (N4)'s algebra -/
+/-! ## Lanes that vanish on a set and take values at points -/
 
+/-- The extension of a tensor product over `K` is the product of the extensions. -/
 theorem mleK_tensor {r s : ℕ} (U : (Fin r → Bool) → K) (V : (Fin s → Bool) → K) (p : Fin r → E)
     (q : Fin s → E) : mleK (tensor U V) (Fin.append p q) = mleK U p * mleK V q := by
   unfold mleK
@@ -417,8 +434,8 @@ theorem mleK_tensor {r s : ℕ} (U : (Fin r → Bool) → K) (V : (Fin s → Boo
     tensor_map (algebraMap K E : K →ₙ* E) U V]
   exact mle_tensor _ _ p q
 
-/-- **(N4), the tensor step**: with `U(z_{k,lo}) ≠ 0` and `V ↦ (V(z_{k,hi}))_k` onto, `U ⊗ V` takes any values at
-the points `z_k = (z_{k,lo}, z_{k,hi})`. -/
+/-- **A tensor product with any values**: with `U` nonzero at the low coordinates of each point and
+`V ↦ (V(z_k,hi))_k` onto `E^κ`, some `U ⊗ V` takes any prescribed values at the points. -/
 theorem exists_tensor_values {r s : ℕ} {κ : Type*} (U : (Fin r → Bool) → K) (zlo : κ → Fin r → E)
     (zhi : κ → Fin s → E) (hU : ∀ k, mleK U (zlo k) ≠ 0)
     (hV : Function.Surjective (fun V : (Fin s → Bool) → K ↦ fun k ↦ mleK V (zhi k))) (e : κ → E) :
@@ -429,8 +446,9 @@ theorem exists_tensor_values {r s : ℕ} {κ : Type*} (U : (Fin r → Bool) → 
   simp only at h
   rw [mleK_tensor, h, mul_div_cancel₀ _ (hU k)]
 
-/-- **(N4)**: `G ↦ (G(z_k))_k` maps `G_Q` onto `E^κ`, given `U ∈ G_Q` (low bits) nonzero at every `z_{k,lo}` and the
-high parts' map onto. -/
+/-- **The lanes that vanish on `Q` reach `E^κ`**: given `U` in `GQ` of the low coordinates, nonzero
+at the low coordinates of each point, and `V ↦ (V(z_k,hi))_k` onto `E^κ`, some `G` in `GQ` takes
+any prescribed values at the points. -/
 theorem exists_GQ_values {r s : ℕ} {κ : Type*} {Wlo : Fin r → K → K} (Whi : Fin s → K → K) {Q : Set
     K}
     {U : (Fin r → Bool) → K} (hUQ : U ∈ GQ Wlo Q) (zlo : κ → Fin r → E) (zhi : κ → Fin s → E)
@@ -440,7 +458,7 @@ theorem exists_GQ_values {r s : ℕ} {κ : Type*} {Wlo : Fin r → K → K} (Whi
   obtain ⟨V, hV⟩ := exists_tensor_values U zlo zhi hU hV e
   exact ⟨tensor U V, tensor_mem_GQ hUQ V, hV⟩
 
-/-- The same with the high parts' surjectivity from separated conjugates (Lemma 4 (a), (b)). -/
+/-- The lanes that vanish on `Q` reach `E^κ`, the high coordinates' conjugates being separated. -/
 theorem exists_GQ_values_of_separated {r s : ℕ} {κ : Type*} [Fintype κ] [DecidableEq κ]
     {Wlo : Fin r → K → K} (Whi : Fin s → K → K) {Q : Set K} {U : (Fin r → Bool) → K} (hUQ : U ∈ GQ
         Wlo Q)

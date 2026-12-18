@@ -68,14 +68,17 @@ theorem notMem_range_of_inK_eq_false {x : E} (h : inK x = false) :
 /-- **The Frobenius of `E` over `K`**: `x ↦ x ^ |K|`, a `K`-algebra endomorphism of `E`. -/
 noncomputable def frob : E →ₐ[K] E := FiniteField.frobeniusAlgHom K E
 
+/-- The Frobenius is the power `|K|`. -/
 theorem frob_apply (x : E) : frob x = x ^ Fintype.card K := FiniteField.frobeniusAlgHom_apply K E x
 
+/-- The `t`-th iterate of the Frobenius is the power `|K|^t`. -/
 theorem frob_iter_apply (t : ℕ) (x : E) : frob^[t] x = x ^ Fintype.card K ^ t := by
   induction t generalizing x with
   | zero => simp
   | succ t ih =>
     rw [Function.iterate_succ_apply', ih, frob_apply, ← pow_mul, pow_succ]
 
+/-- The Frobenius fixes `K`. -/
 theorem frob_algebraMap (a : K) : frob (algebraMap K E a) = algebraMap K E a :=
   (frob).commutes a
 
@@ -85,26 +88,32 @@ theorem frob_iter_algebraMap (t : ℕ) (a : K) : frob^[t] (algebraMap K E a) = a
   | zero => rfl
   | succ t ih => rw [Function.iterate_succ_apply', ih, frob_algebraMap]
 
+/-- The iterates of the Frobenius are additive. -/
 theorem frob_iter_add (t : ℕ) (x y : E) : frob^[t] (x + y) = frob^[t] x + frob^[t] y := by
   induction t with
   | zero => rfl
   | succ t ih => rw [Function.iterate_succ_apply', ih, map_add, Function.iterate_succ_apply',
       Function.iterate_succ_apply']
 
+/-- The iterates of the Frobenius are multiplicative. -/
 theorem frob_iter_mul (t : ℕ) (x y : E) : frob^[t] (x * y) = frob^[t] x * frob^[t] y := by
   simp only [frob_iter_apply, mul_pow]
 
+/-- The iterates of the Frobenius fix `0`. -/
 theorem frob_iter_zero (t : ℕ) : frob^[t] (0 : E) = 0 := by
   rw [frob_iter_apply, zero_pow (pow_ne_zero _ Fintype.card_ne_zero)]
 
+/-- The iterates of the Frobenius fix `1`. -/
 theorem frob_iter_one (t : ℕ) : frob^[t] (1 : E) = 1 := by
   rw [frob_iter_apply, one_pow]
 
+/-- The iterates of the Frobenius commute with subtraction. -/
 theorem frob_iter_sub (t : ℕ) (x y : E) : frob^[t] (x - y) = frob^[t] x - frob^[t] y := by
   have h := frob_iter_add t (x - y) y
   rw [sub_add_cancel] at h
   rw [h, add_sub_cancel_right]
 
+/-- The iterates of the Frobenius commute with finite sums. -/
 theorem frob_iter_sum {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
     frob^[t] (∑ i ∈ s, f i) = ∑ i ∈ s, frob^[t] (f i) := by
   classical
@@ -112,6 +121,7 @@ theorem frob_iter_sum {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
   | empty => simp
   | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, frob_iter_add, ih]
 
+/-- The iterates of the Frobenius commute with finite products. -/
 theorem frob_iter_prod {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
     frob^[t] (∏ i ∈ s, f i) = ∏ i ∈ s, frob^[t] (f i) := by
   simp only [frob_iter_apply, Finset.prod_pow]
@@ -120,11 +130,14 @@ theorem frob_iter_prod {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
 theorem frob_iter_smul (t : ℕ) (a : K) (y : E) : frob^[t] (a • y) = a • frob^[t] y := by
   rw [Algebra.smul_def, frob_iter_mul, frob_iter_algebraMap, ← Algebra.smul_def]
 
+/-- The Frobenius is injective. -/
 theorem frob_injective : Function.Injective (frob) := (frob).toRingHom.injective
 
+/-- The iterates of the Frobenius are injective. -/
 theorem frob_iter_injective (t : ℕ) : Function.Injective (frob^[t]) :=
   Function.Injective.iterate frob_injective t
 
+/-- `|E| = |K|^3`. -/
 theorem card_E_eq : Fintype.card E = Fintype.card K ^ 3 := by
   rw [Module.card_eq_pow_finrank (K := K) (V := E), finrank_K_E]
 
@@ -132,12 +145,14 @@ theorem card_E_eq : Fintype.card E = Fintype.card K ^ 3 := by
 theorem frob_iter_three (x : E) : frob^[3] x = x := by
   rw [frob_iter_apply, ← card_E_eq]; exact FiniteField.pow_card x
 
+/-- Three applications of the Frobenius are the identity. -/
 theorem frob_frob_frob (x : E) : frob (frob (frob x)) = x := frob_iter_three x
 
 /-- `φ^(t + 3) = φ^t`. -/
 theorem frob_iter_add_three (t : ℕ) (x : E) : frob^[t + 3] x = frob^[t] x := by
   rw [Function.iterate_add_apply, frob_iter_three]
 
+/-- The iterates of the Frobenius depend on `t` modulo three. -/
 theorem frob_iter_mod_three (t : ℕ) (x : E) : frob^[t % 3] x = frob^[t] x := by
   induction t using Nat.strong_induction_on with
   | _ t ih =>
@@ -146,6 +161,7 @@ theorem frob_iter_mod_three (t : ℕ) (x : E) : frob^[t % 3] x = frob^[t] x := b
     · obtain ⟨s, rfl⟩ : ∃ s, t = s + 3 := ⟨t - 3, by omega⟩
       rw [frob_iter_add_three, Nat.add_mod_right, ih s (by omega)]
 
+/-- `K` has at least two elements. -/
 theorem two_le_card_K : 2 ≤ Fintype.card K := Fintype.one_lt_card
 
 /-- **The fixed points of the Frobenius are exactly `K`.** -/
@@ -181,6 +197,7 @@ theorem frob_eq_self_iff (x : E) : frob x = x ↔ x ∈ Set.range (algebraMap K 
     omega
   · rintro ⟨a, rfl⟩; exact frob_algebraMap a
 
+/-- The Frobenius moves every element outside `K`. -/
 theorem frob_ne_self_of_notMem {x : E} (hx : x ∉ Set.range (algebraMap K E)) : frob x ≠ x :=
   fun h ↦ hx ((frob_eq_self_iff x).1 h)
 
@@ -197,11 +214,14 @@ theorem frob_frob_ne_self_of_notMem {x : E} (hx : x ∉ Set.range (algebraMap K 
 /-- **The trace** `Tr x = x + φ x + φ² x`, as a map `E → E`. -/
 noncomputable def tr (x : E) : E := x + frob x + frob (frob x)
 
+/-- The trace as a sum of the three conjugates. -/
 theorem tr_def (x : E) : tr x = x + frob x + frob (frob x) := rfl
 
+/-- The Frobenius fixes a trace. -/
 theorem frob_tr (x : E) : frob (tr x) = tr x := by
   simp only [tr, map_add, frob_frob_frob]; ring
 
+/-- A trace lies in `K`. -/
 theorem tr_mem_range (x : E) : tr x ∈ Set.range (algebraMap K E) :=
   (frob_eq_self_iff _).1 (frob_tr x)
 
@@ -275,8 +295,10 @@ noncomputable def trForm : E →ₗ[K] Module.Dual K E where
   map_add' θ θ' := by ext x; simp [add_mul]
   map_smul' a θ := by ext x; simp
 
+/-- The trace form of `θ` at `x` is `trK (θ x)`. -/
 theorem trForm_apply (θ x : E) : trForm θ x = trK (θ * x) := rfl
 
+/-- The trace form is injective. -/
 theorem trForm_injective : Function.Injective (trForm) := by
   rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
   intro θ hθ
@@ -284,6 +306,7 @@ theorem trForm_injective : Function.Injective (trForm) := by
   obtain ⟨x, hx⟩ := exists_trK_mul_ne_zero hne
   exact hx (by rw [← trForm_apply, hθ, LinearMap.zero_apply])
 
+/-- The trace form is a bijection from `E` to its `K`-linear forms. -/
 theorem trForm_bijective : Function.Bijective (trForm) := by
   have : FiniteDimensional K E := Module.Finite.of_finite
   refine ⟨trForm_injective, ?_⟩
@@ -296,6 +319,7 @@ theorem exists_unique_trK_repr (ℓ : Module.Dual K E) : ∃! θ : E, ∀ x, ℓ
   refine ⟨θ, fun x ↦ by rw [← hθ, trForm_apply], fun θ' h' ↦ trForm_injective ?_⟩
   rw [hθ]; ext x; rw [trForm_apply, h']
 
+/-- Every `K`-linear form on `E` is `x ↦ trK (θ x)` for some `θ`. -/
 theorem exists_trK_repr (ℓ : Module.Dual K E) : ∃ θ : E, ∀ x, ℓ x = trK (θ * x) :=
   (exists_unique_trK_repr ℓ).exists
 
@@ -324,6 +348,7 @@ def combo (e : κ → ι → E) : (ι → K) →ₗ[K] (κ → E) where
   map_smul' a x := by funext k; simp [Finset.smul_sum, smul_smul]
 
 omit [Fintype κ] [DecidableEq ι] [DecidableEq κ] in
+/-- The map `combo e` in coordinates. -/
 theorem combo_apply (e : κ → ι → E) (x : ι → K) (k : κ) :
     combo e x k = ∑ n, algebraMap K E (x n) * e k n := by
   simp [combo, Algebra.smul_def]
@@ -403,6 +428,7 @@ def relMap (w : U → E) : (U → K) →ₗ[K] E where
 /-- The `K`-relations of `w`: `N = {ν ∈ K^U : Σ_u ν_u w_u = 0}`. -/
 def rel (w : U → E) : Submodule K (U → K) := LinearMap.ker (relMap w)
 
+/-- A vector over `K` is a relation of `w` when its combination of `w` is zero. -/
 theorem mem_rel {w : U → E} {ν : U → K} : ν ∈ rel w ↔ ∑ u, algebraMap K E (ν u) * w u = 0 := by
   simp [rel, relMap, Algebra.smul_def]
 
@@ -418,6 +444,7 @@ noncomputable def conjMap (w : U → E) : (U → E) →ₗ[E] (Fin 3 → E) wher
 /-- `{ℓ ∈ E^U : Σ_u ℓ_u φ^t(w_u) = 0, t < 3}`. -/
 noncomputable def annih (w : U → E) : Submodule E (U → E) := LinearMap.ker (conjMap w)
 
+/-- A vector over `E` is orthogonal to the conjugates of `w` when its pairing with each is zero. -/
 theorem mem_annih {w : U → E} {ℓ : U → E} :
     ℓ ∈ annih w ↔ ∀ t : Fin 3, ∑ u, ℓ u * frob^[t] (w u) = 0 := by
   simp only [annih, LinearMap.mem_ker, conjMap, LinearMap.coe_mk, AddHom.coe_mk, funext_iff,

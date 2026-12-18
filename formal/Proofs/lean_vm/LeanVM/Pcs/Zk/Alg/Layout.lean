@@ -53,6 +53,7 @@ theorem eqEval_ofFn_boolPoint {n : ℕ} (p : Fin n → E) (i : ℕ) :
 def idx (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) : ℕ := bitsToNat x + 2 ^ e * (h.toNat + 2
     * bitsToNat u)
 
+/-- The index of a cell is below the number of words. -/
 theorem idx_lt (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) : idx x h u < 2 ^ (e + 7) := by
   have h1 := bitsToNat_lt x
   have h2 : h.toNat + 2 * bitsToNat u ≤ 127 := by
@@ -67,6 +68,7 @@ theorem idx_lt (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) : idx x h u 
 def cell (t : Vector K (2 ^ (e + 7))) (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) : K :=
   t[idx x h u]'(idx_lt x h u)
 
+/-- The bits of the index of a cell: those of `x`, then `h`, then those of `u`. -/
 theorem testBit_idx (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) (k : ℕ) :
     (idx x h u).testBit k =
       if hk : k < e then x ⟨k, hk⟩ else if k = e then h
@@ -91,6 +93,7 @@ theorem testBit_idx (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) (k : �
         exact Nat.testBit_lt_two_pow (lt_of_lt_of_le (bitsToNat_lt u) (Nat.pow_le_pow_right (by
             norm_num) (by omega)))
 
+/-- Distinct cells have distinct indices. -/
 theorem idx_injective : Function.Injective (fun p : (Fin e → Bool) × Bool × (Fin 6 → Bool) ↦
     (⟨idx p.1 p.2.1 p.2.2, idx_lt _ _ _⟩ : Fin (2 ^ (e + 7)))) := by
   rintro ⟨x, h, u⟩ ⟨x', h', u'⟩ hxy
@@ -105,6 +108,7 @@ theorem idx_injective : Function.Injective (fun p : (Fin e → Bool) × Bool × 
       ↓reduceIte, show e + 1 + b - e - 1 = b.val by omega, b.isLt] at this
     exact this
 
+/-- The cells are the words. -/
 theorem idx_bijective : Function.Bijective (fun p : (Fin e → Bool) × Bool × (Fin 6 → Bool) ↦
     (⟨idx p.1 p.2.1 p.2.2, idx_lt _ _ _⟩ : Fin (2 ^ (e + 7)))) := by
   rw [Fintype.bijective_iff_injective_and_card]
@@ -122,11 +126,13 @@ theorem sum_words {M : Type*} [AddCommMonoid M] (F : Fin (2 ^ (e + 7)) → M) :
 /-- `eq(w, h)` on one coordinate. -/
 def eqb (w : E) (h : Bool) : E := if h then w else 1 - w
 
+/-- A product over the `e + 7` coordinates by cell coordinates, top cell coordinate and lanes. -/
 theorem prod_split {M : Type*} [CommMonoid M] (g : Fin (e + 7) → M) :
     ∏ k, g k = (∏ b : Fin e, g (lo b)) * g hC * ∏ b : Fin 6, g (laneC b) := by
   rw [Fin.prod_univ_add (a := e) (b := 7), Fin.prod_univ_succ, ← mul_assoc]
   congr 1
 
+/-- In characteristic two, `1 + w + h` is `eq(w, h)`. -/
 theorem one_add_add_bit (w : E) (h : Bool) : (1 + w + if h then 1 else 0) = eqb w h := by
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   cases h
@@ -174,7 +180,8 @@ theorem eval_cells (t : Vector K (2 ^ (e + 7))) (w : Fin (e + 7) → E) :
       ↦ ?_
   rw [eqEval_idx]; rfl
 
-/-- The `E`-lane `(h, u)` at a point of the low coordinates: `L_{h,u}(w_lo) = mleK (cell · h u) w_lo`. -/
+/-- **The table's extension by lanes**: the two halves of each lane at the cell coordinates of the
+point, weighed by `eq` of its top cell coordinate and of its lane coordinates. -/
 theorem eval_cells' (t : Vector K (2 ^ (e + 7))) (w : Fin (e + 7) → E) :
     tableEval t w = ∑ h, eqb (w hC) h * ∑ u, cubeEq (fun b ↦ w (laneC b)) u *
       mleK (fun x ↦ cell t x h u) (fun b ↦ w (lo b)) := by
@@ -189,6 +196,7 @@ theorem eval_cells' (t : Vector K (2 ^ (e + 7))) (w : Fin (e + 7) → E) :
 theorem nat_bits_lt64 (s : ℕ) (hs : s < 64) : bitsToNat (fun b : Fin 6 ↦ s.testBit b) = s :=
   bitsToNat_testBit (κ := 6) (by simpa using hs)
 
+/-- The integer of bits with one more bit on top. -/
 theorem nat_append_one {r : ℕ} (x : Fin r → Bool) (h : Bool) :
     bitsToNat (Fin.append x (fun _ : Fin 1 ↦ h)) = bitsToNat x + 2 ^ r * h.toNat := by
   simp only [bitsToNat, Fin.sum_univ_add, Fin.append_left, Fin.append_right,
@@ -197,6 +205,7 @@ theorem nat_append_one {r : ℕ} (x : Fin r → Bool) (h : Bool) :
     Finset.sum_singleton]
   ring
 
+/-- The encoder at a position is the lane at the position's point. -/
 theorem novel_eq_encKAt (κ : ℕ) (hκ : κ ≤ 64) (g : (Fin κ → Bool) → K) (p : ℕ) :
     encKAt κ g p = ZkAlg.novel (fun b : Fin κ ↦ normVanishingAt b (K.ofBits p)) g := by
   unfold encKAt ZkAlg.novel
@@ -257,6 +266,7 @@ bits of `i`, the lane coordinates the fold challenges. -/
 def f₁Point (α : Fin 6 → E) (i : ℕ) : Fin (e + 7) → E := fun k ↦
   if h : k.val < e + 1 then (if i.testBit k then 1 else 0) else α ⟨k.val - (e + 1), by omega⟩
 
+/-- The point of an entry of the folded table, in the order of the opening. -/
 theorem whirPt_f₁Point (α : Fin 6 → E) (i : ℕ) :
     whirPt (f₁Point (e := e) α i) = List.ofFn α ++ boolPoint (e + 1) i := by
   unfold whirPt
@@ -297,6 +307,7 @@ theorem foldAll_stack₀_getD_eq_zero (α : Fin 6 → E) (t : Vector K (2 ^ (e +
 
 /-! ## The layout -/
 
+/-- The integer of bits with one more bit below. -/
 theorem bitsToNat_cons {κ : ℕ} (b : Bool) (v : Fin κ → Bool) :
     bitsToNat (Fin.cons b v : Fin (κ + 1) → Bool) = b.toNat + 2 * bitsToNat v := by
   simp only [bitsToNat, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, Fin.val_zero, pow_zero,
@@ -304,14 +315,17 @@ theorem bitsToNat_cons {κ : ℕ} (b : Bool) (v : Fin κ → Bool) :
   congr 1
   exact Finset.sum_congr rfl fun i _ ↦ by ring
 
+/-- The integer of a lane from its first bit and the five others. -/
 theorem bitsToNat_eq_cons (u : Fin 6 → Bool) :
     bitsToNat u = (u 0).toNat + 2 * bitsToNat (Fin.tail u) := by
   rw [← bitsToNat_cons, Fin.cons_self_tail]
 
+/-- The index of a cell: its position in the lane, then the lane. -/
 theorem idx_split (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
     idx x h u = (bitsToNat x + 2 ^ e * h.toNat) + 2 ^ (e + 1) * bitsToNat u := by
   unfold idx; rw [pow_succ]; ring
 
+/-- The position of a cell in its lane is below `2^(e+1)`. -/
 theorem low_lt (x : Fin e → Bool) (h : Bool) : bitsToNat x + 2 ^ e * h.toNat < 2 ^ (e + 1) := by
   have := bitsToNat_lt x
   have : h.toNat ≤ 1 := Bool.toNat_le h
@@ -319,17 +333,21 @@ theorem low_lt (x : Fin e → Bool) (h : Bool) : bitsToNat x + 2 ^ e * h.toNat <
     _ ≤ 2 ^ e + 2 ^ e * 1 := by gcongr
     _ = 2 ^ (e + 1) := by rw [pow_succ]; ring
 
+/-- The position of a cell in its lane, from its index. -/
 theorem idx_mod (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
     idx x h u % 2 ^ (e + 1) = bitsToNat x + 2 ^ e * h.toNat := by
   rw [idx_split, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (low_lt x h)]
 
+/-- The lane of a cell, from its index. -/
 theorem idx_div (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
     idx x h u / 2 ^ (e + 1) = bitsToNat u := by
   rw [idx_split, Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt (low_lt x h), zero_add]
 
+/-- The parity of a lane is its first bit. -/
 theorem bitsToNat_mod_two (u : Fin 6 → Bool) : bitsToNat u % 2 = (u 0).toNat := by
   rw [bitsToNat_eq_cons]; have := Bool.toNat_le (u 0); omega
 
+/-- Half the integer of a lane is the integer of its five last bits. -/
 theorem bitsToNat_div_two (u : Fin 6 → Bool) : bitsToNat u / 2 = bitsToNat (Fin.tail u) := by
   rw [bitsToNat_eq_cons]; have := Bool.toNat_le (u 0); omega
 
@@ -393,6 +411,7 @@ def pointFn (p : Vector E (e + 5)) : Fin (e + 7) → E := fun i ↦
   else if i.val = e + 1 then 0
   else p.toArray.getD (i.val - 2) 0
 
+/-- `Zk.point` is the list of `pointFn`. -/
 theorem toList_point (p : Vector E (e + 5)) : (point p).toList = List.ofFn (pointFn p) := by
   rw [point, Vector.toList_ofFn]
   rfl
@@ -400,15 +419,19 @@ theorem toList_point (p : Vector E (e + 5)) : (point p).toList = List.ofFn (poin
 /-- The data's point as a function of its coordinates. -/
 def dataFn (p : Vector E (e + 5)) : Fin (e + 5) → E := fun k ↦ p.toList.getD k 0
 
+/-- The layout's point has the data point's cell coordinates. -/
 theorem pointFn_lo (p : Vector E (e + 5)) (b : Fin e) : pointFn p (lo b) = pLo (dataFn p) b := by
   simp [pointFn, lo, pLo, dataFn]
 
+/-- The layout's point has the top cell coordinate `1`. -/
 theorem pointFn_hC (p : Vector E (e + 5)) : pointFn p hC = 1 := by
   simp [pointFn, hC]
 
+/-- The layout's point has the first lane coordinate `0`. -/
 theorem pointFn_laneC_zero (p : Vector E (e + 5)) : pointFn p (laneC 0) = 0 := by
   simp [pointFn, laneC]
 
+/-- The layout's point has the data point's lane coordinates after the first. -/
 theorem pointFn_laneC_succ (p : Vector E (e + 5)) (b : Fin 5) :
     pointFn p (laneC b.succ) = pB (dataFn p) b := by
   have h1 : ¬ (e + 1 + (b.val + 1) < e) := by omega
@@ -421,6 +444,7 @@ theorem pointFn_laneC_succ (p : Vector E (e + 5)) (b : Fin 5) :
 
 /-! ## The data's value -/
 
+/-- A lane is its first bit and the five others. -/
 theorem cons_bijective :
     Function.Bijective (fun q : Bool × (Fin 5 → Bool) ↦ (Fin.cons q.1 q.2 : Fin 6 → Bool)) := by
   refine ⟨fun ⟨a, v⟩ ⟨a', v'⟩ h ↦ ?_, fun u ↦ ⟨(u 0, Fin.tail u), Fin.cons_self_tail u⟩⟩
@@ -436,16 +460,20 @@ theorem sum_cons {M : Type*} [AddCommMonoid M] (F : (Fin 6 → Bool) → M) :
   rw [← Fintype.sum_prod_type']
   exact (Fintype.sum_bijective _ cons_bijective _ _ fun _ ↦ rfl).symm
 
+/-- `eq` at a lane, by its first coordinate and the five others. -/
 theorem cubeEq_cons (ρ : Fin 6 → E) (a : Bool) (v : Fin 5 → Bool) :
     cubeEq ρ (Fin.cons a v) = eqb (ρ 0) a * cubeEq (αB ρ) v := by
   unfold cubeEq
   rw [Fin.prod_univ_succ]
   simp [eqb, αB]
 
+/-- A sum over the two Booleans. -/
 theorem sum_bool {M : Type*} [AddCommMonoid M] (F : Bool → M) : ∑ a, F a = F false + F true := by
   rw [Fintype.sum_bool, add_comm]
 
+/-- `eq(w, 1) = w`. -/
 @[simp] theorem eqb_true (w : E) : eqb w true = w := rfl
+/-- `eq(w, 0) = 1 - w`. -/
 @[simp] theorem eqb_false (w : E) : eqb w false = 1 - w := rfl
 
 /-- `eq(q, ·)` at the cube point `y`. -/
@@ -522,6 +550,29 @@ theorem tableEval_table_pointFn (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 
     Finset.sum_const_zero, add_zero, sub_zero, one_mul, cell_table, Fin.tail_cons, Fin.cons_zero,
     and_self, ↓reduceIte, dcell, LeanVM.Prover.getD_toList]
   rfl
+
+/-- **The table of data and masks takes at `Zk.point p` the value of the data at `p`**, in the
+verifier's terms. -/
+theorem multilinearEval_table_point (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2)))
+    (p : Vector E (e + 5)) :
+    multilinearEval ((table δ ρ).toList.map ofK) (point p).toList =
+      multilinearEval (δ.toList.map ofK) p.toList := by
+  rw [toList_point]
+  exact (multilinearEval_toList (n := e + 7) (table δ ρ) (pointFn p)).trans
+    (tableEval_table_pointFn δ ρ p)
+
+/-- **The weight of the layout's point vanishes off the data**: `eq(Zk.point p, ·)` is zero at
+every cell outside the halves `h = 1` of the lanes with `u_0 = 0`. -/
+theorem eqEval_point_eq_zero (p : Vector E (e + 5)) (x : Fin e → Bool) (h : Bool)
+    (u : Fin 6 → Bool) (hc : ¬ (h = true ∧ u 0 = false)) :
+    eqEval (point p).toList (boolPoint (e + 7) (idx x h u)) = 0 := by
+  rw [toList_point, eqEval_idx, pointFn_hC]
+  cases h with
+  | false => simp
+  | true =>
+    have hu : u 0 = true := by simpa using hc
+    rw [← Fin.cons_self_tail u, cubeEq_cons, pointFn_laneC_zero, hu]
+    simp
 
 end LeanPcs.Zk
 

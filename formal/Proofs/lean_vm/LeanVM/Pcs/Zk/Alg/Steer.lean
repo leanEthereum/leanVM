@@ -69,14 +69,14 @@ theorem pairing_surjective {v : ι → U → F} (hv : LinearIndependent F v) : F
 
 end Pairing
 
-/-! ## Stages 1 and 3: steering by relations -/
+/-! ## Steering by relations -/
 
 section Steer
 
 variable {U J : Type*} [Fintype U] [Fintype J] [DecidableEq U] [DecidableEq J]
 
-/-- **A vector of the conjugates' annihilator with prescribed pairings**: when the forms `R_j` and the three
-conjugates `φ^t ∘ w` are `E`-linearly independent. -/
+/-- **A vector orthogonal to the conjugates with prescribed pairings**: when the forms `R_j` and the
+three conjugates `φ^t ∘ w` are linearly independent over `E`. -/
 theorem exists_annih_pairing (R : J → U → E) (w : U → E)
     (hli : LinearIndependent E (Sum.elim R (fun t : Fin 3 ↦ fun u ↦ frob^[t] (w u))))
     (τ : J → E) :
@@ -94,9 +94,9 @@ theorem exists_annih_pairing (R : J → U → E) (w : U → E)
     simpa [pairing] using this
 
 omit [DecidableEq U] in
-/-- **Steering** (stages 1 and 3): given `ev : M → E^κ` onto and, for every `k`, a vector `ℓ_k` of the conjugates'
-annihilator, some `X : U → M` has `ev (X_u) k = ℓ_k(u)` and is a `K`-relation of `w` under every `K`-form `f`
-(`Σ_u f(X_u) w_u = 0`: for tables, coefficientwise). -/
+/-- **Steering.** Given `ev : M → E^κ` onto and, for every `k`, a vector `ℓ_k` orthogonal to the
+conjugates of `w`, some `X : U → M` has `ev (X_u) k = ℓ_k(u)` and is a relation of `w` over `K`
+under every `K`-linear form `f`: `Σ_u f(X_u) w_u = 0`. -/
 theorem steer {M : Type*} [AddCommGroup M] [Module K M] {κ : Type*} [Fintype κ] [DecidableEq κ]
     (w : U → E) (ev : M →ₗ[K] (κ → E)) (hev : Function.Surjective ev) (ℓ : κ → U → E)
     (hℓ : ∀ k, ℓ k ∈ annih w) :
@@ -124,9 +124,9 @@ theorem steer {M : Type*} [AddCommGroup M] [Module K M] {κ : Type*} [Fintype κ
     rw [hb (ℓ k' u)]
     exact Finset.sum_congr rfl fun j _ ↦ by simp [ν]
 
-/-- **Stages 1 and 3 in one**: with independent forms and conjugates for every target `k` (the conditions (N3),
-(N5)) and `ev` onto, some `X` is a relation of `w` coefficientwise and prescribes the pairings
-`Σ_u R_{k,j}(u) ev(X_u)_k`. -/
+/-- **Steering with prescribed pairings.** With forms `R_{k,j}` that are linearly independent of the
+conjugates of `w` for every `k`, and `ev` onto, some `X` is a relation of `w` under every
+`K`-linear form and has the prescribed pairings `Σ_u R_{k,j}(u) ev(X_u)_k`. -/
 theorem steer_pairing {M : Type*} [AddCommGroup M] [Module K M] {κ : Type*} [Fintype κ]
     [DecidableEq κ]
     (w : U → E) (ev : M →ₗ[K] (κ → E)) (hev : Function.Surjective ev) (R : κ → J → U → E)
@@ -140,22 +140,24 @@ theorem steer_pairing {M : Type*} [AddCommGroup M] [Module K M] {κ : Type*} [Fi
 
 end Steer
 
-/-! ## Stage 2: lanes with prescribed values on `Y` and a zero combination -/
+/-! ## Lanes with prescribed values on `Y` and a zero combination -/
 
 section Lanes
 
 variable {U : Type*} [Fintype U] {e : ℕ}
 
+/-- A lane at a point commutes with subtraction of the coefficients. -/
 theorem laneEval_sub (Wh : Fin e → K → K) (g h : (Fin e → Bool) → K) (y : K) :
     laneEval Wh (g - h) y = laneEval Wh g y - laneEval Wh h y := by
   simp [laneEval, novel, sub_mul, Finset.sum_sub_distrib]
 
+/-- A lane at a point as a sum over its coefficients. -/
 theorem laneEval_eq (Wh : Fin e → K → K) (g : (Fin e → Bool) → K) (y : K) :
     laneEval Wh g y = ∑ x, g x * prodW (fun b ↦ Wh b y) 1 x := rfl
 
-/-- **Stage 2.** With lanes that interpolate on `Y` (`hI`, the condition (N0)) and weights `c` spanning `E` over
-`K` (`hc`), targets `T u` on `Y` whose `c`-combination vanishes on `Y` are met by lanes `A u` whose
-`c`-combination is zero coefficientwise. -/
+/-- **Lanes with prescribed values and a zero combination.** With lanes that interpolate on `Y`
+(`hI`) and weights `c` that span `E` over `K` (`hc`), targets `T u` on `Y` whose `c`-combination
+vanishes on `Y` are met by lanes `A u` whose `c`-combination is zero coefficient by coefficient. -/
 theorem exists_lanes (Wh : Fin e → K → K) (Y : Set K)
     (hI : ∀ t : K → K, ∃ A : (Fin e → Bool) → K, ∀ y ∈ Y, laneEval Wh A y = t y)
     (c : U → E) (hc : ∀ x : E, ∃ lam : U → K, ∑ u, algebraMap K E (lam u) * c u = x)

@@ -110,7 +110,7 @@ theorem me_cons_eq_zero (t s : List E) {x₁ x₂ : E} (hx : x₁ ≠ x₂)
   have hA : A = 0 := by rw [hC, mul_zero, add_zero] at h₁; exact h₁
   rw [hA, hC]; ring
 
-/-! ## The round's scalars from its polynomial -/
+/-! ## A third point of `E` -/
 
 /-- An element of `E` off `0` and `1`. -/
 theorem exists_ne_zero_one : ∃ t : E, t ≠ 0 ∧ t ≠ 1 := by
@@ -125,33 +125,13 @@ theorem exists_ne_zero_one : ∃ t : E, t ≠ 0 ∧ t ≠ 1 := by
   have h2 : ({0, 1} : Finset E).card ≤ 2 := Finset.card_le_two
   omega
 
-/-- **A round polynomial that vanishes everywhere has zero scalars.** -/
-theorem roundC_eq_zero_of_dot (W g : List E) (hl : W.length = g.length) (he : Even W.length)
-    (h : ∀ X : E, dot (foldPairs X W) (foldPairs X g) = 0) : roundC0 W g = 0 ∧ roundC2 W g = 0 := by
-  have hX : ∀ X : E, roundC0 W g + (dot W g + roundC2 W g) * X + roundC2 W g * X ^ 2 = 0 := fun X ↦
-      by
-    have := polyEval_roundQuad X W g hl he
-    rw [h X, roundQuad, polyEval_three, sumE_eq, List.sum_singleton] at this
-    exact this
-  have h0 := hX 0
-  simp only [mul_zero, add_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow] at h0
-  have h1 := hX 1
-  obtain ⟨t, ht0, ht1⟩ := exists_ne_zero_one
-  have ht := hX t
-  have hc2 : roundC2 W g * (t * (1 + t)) = 0 := by
-    linear_combination ht - t * h1 + (t - 1) * h0 + (t * roundC2 W g) * two_eq_zero_E
-  have h1t : (1 + t) ≠ 0 := fun h' ↦ ht1 (by linear_combination h' - two_eq_zero_E)
-  refine ⟨h0, ?_⟩
-  rcases mul_eq_zero.mp hc2 with h' | h'
-  · exact h'
-  · exact absurd h' (mul_ne_zero ht0 h1t)
-
-/-! ## Claim points in WHIR's order -/
+/-! ## Points in the order of the opening -/
 
 /-- A table point in WHIR's variable order: the six lane coordinates, then the in-lane ones. -/
 def whirPt {n : ℕ} (w : Fin n → E) : List E := (List.ofFn w).drop (n - 6) ++ (List.ofFn w).take (n
     - 6)
 
+/-- A point in the order of the opening has as many coordinates. -/
 @[simp] theorem length_whirPt {n : ℕ} (w : Fin n → E) : (whirPt w).length = n := by
   simp [whirPt]
 
@@ -162,7 +142,8 @@ theorem rot_whirPt {n : ℕ} (hn : 6 ≤ n) (w : Fin n → E) :
     simp only [List.length_drop, List.length_ofFn, laneBits]; omega
   rw [whirPt, List.drop_left' hl, List.take_left' hl, List.take_append_drop]
 
-/-- **Lane line point `j`** of a claim point `w`, in WHIR's order: `α_{<j}`, then `w`'s coordinates from `j`. -/
+/-- **Line point `j`** of a point `w`, in the order of the opening: the first `j` fold challenges,
+then the coordinates of `w` from `j`. -/
 def linePt {n : ℕ} (α : Fin 6 → E) (w : Fin n → E) (j : ℕ) : List E :=
   (List.ofFn α).take j ++ (whirPt w).drop j
 
@@ -213,6 +194,7 @@ theorem sum_dot_map (S : Finset ℕ) (f : ℕ → List E) (v : ℕ → E) :
     rw [← sum_dot_map S f v scales claims, mul_sum, ← sum_add_distrib]
     exact sum_congr rfl fun x _ ↦ by ring
 
+/-- A batch of zero values is zero. -/
 theorem dot_map_eq_zero (g : StackClaim → E) :
     ∀ (scales : List E) (claims : List StackClaim), (∀ cl ∈ claims, g cl = 0) →
       dot scales (claims.map g) = 0
@@ -309,7 +291,8 @@ theorem toList_foldedTable (αs : List E) : ∀ table : Array E,
   | nil => intro table; rfl
   | cons a αs ih =>
     intro table
-    rw [foldedTable, List.foldl_cons, ← foldedTable, ih, LeanVM.Prover.toList_foldPairsA, foldAll_cons]
+    rw [foldedTable, List.foldl_cons, ← foldedTable, ih, LeanVM.Prover.toList_foldPairsA,
+      foldAll_cons]
 
 /-- The prover's table of the words is the stack table of their column. -/
 theorem toList_stackTableA_toArray {n : ℕ} (t : Vector K (2 ^ n)) :
