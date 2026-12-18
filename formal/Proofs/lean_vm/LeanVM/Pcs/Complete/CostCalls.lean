@@ -29,11 +29,14 @@ namespace Calls
 
 variable {α β : Type}
 
+/-- A pure computation makes no Keccak call. -/
 theorem pure' (a : α) (N : ℕ) : Calls (pure a : OracleComp KeccakCalls α) N := trivial
 
+/-- A larger budget is still a bound on the Keccak calls. -/
 theorem mono {X : OracleComp KeccakCalls α} {N M : ℕ} (h : Calls X N) (hNM : N ≤ M) :
     Calls X M := Common.QueryCostAtMost.mono h hNM
 
+/-- The Keccak calls of a bind are at most the sum of the bounds. -/
 theorem bind {X : OracleComp KeccakCalls α} {Y : α → OracleComp KeccakCalls β} {a b : ℕ}
     (hX : Calls X a) (hY : ∀ x, Calls (Y x) b) : Calls (X >>= Y) (a + b) :=
   Common.QueryCostAtMost.bind hX hY
@@ -50,6 +53,7 @@ end Calls
 
 /-! ## Lists and arrays -/
 
+/-- `mapM` over a list makes at most the length times the per-item calls. -/
 theorem calls_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) (c : ℕ)
     (hf : ∀ a, Calls (f a) c) : ∀ l : List α, Calls (l.mapM f) (l.length * c)
   | [] => by simpa using Calls.pure' (α := List β) [] 0
@@ -58,6 +62,7 @@ theorem calls_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) (c : �
     exact ((hf a).bind fun _ ↦ (calls_mapM f c hf l).bind fun _ ↦ Calls.pure' _ 0).mono
       (by omega)
 
+/-- `mapM` over an array makes at most the size times the per-item calls. -/
 theorem calls_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β) (c : ℕ)
     (hf : ∀ a, Calls (f a) c) (xs : Array α) : Calls (xs.mapM f) (xs.size * c) := by
   rw [Array.mapM_eq_mapM_toList]
@@ -65,6 +70,7 @@ theorem calls_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β) (c
 
 /-! ## The sponge -/
 
+/-- A duplex step makes one Keccak call. -/
 theorem calls_duplex (sp : Sponge) : Calls (duplex callKeccakF1600 sp) 1 := by
   unfold duplex
   exact ((Calls.queryF _).bind fun _ ↦ Calls.pure' _ 0).mono (by omega)
@@ -92,6 +98,7 @@ theorem calls_absorbNonce (sp : Sponge) (n : E) : Calls (absorbNonce callKeccakF
   exact ((calls_absorb sp n _).bind fun s ↦ (calls_duplex s).bind fun _ ↦ Calls.pure' _ 0).mono
     (by omega)
 
+/-- The proof-of-work search makes at most two Keccak calls per attempt. -/
 theorem calls_searchM (bits : ℕ) (sp : Sponge) :
     ∀ (count n : ℕ), Calls (searchM callKeccakF1600 bits sp n count) (2 * count)
   | 0, _ => Calls.pure' _ _
@@ -109,10 +116,12 @@ theorem calls_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
 
 /-! ## The hashes -/
 
+/-- Absorbing one block makes one Keccak call. -/
 theorem calls_absorbBlock (state : KeccakState) (block : List UInt8) :
     Calls (absorbBlockWith callKeccakF1600 state block) 1 :=
   Calls.queryF _
 
+/-- Absorbing `k` blocks then finishing makes `k + 1` Keccak calls. -/
 theorem calls_shakeAbsorb : ∀ (k : ℕ) (state : KeccakState) (data : Bytes),
     Calls (shakeAbsorbWith callKeccakF1600 k state data) (k + 1)
   | 0, state, data => calls_absorbBlock _ _

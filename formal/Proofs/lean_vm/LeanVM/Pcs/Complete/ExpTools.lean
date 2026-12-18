@@ -36,6 +36,7 @@ open OracleComp OracleSpec
 
 /-! ## Hashing over `π` -/
 
+/-- Absorbing `k` blocks costs at most `k + 1` permutation calls. -/
 theorem qc_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
     Common.QueryCostAtMost (absorbWith Common.queryPermutation k state data)
       Common.permutationCallCost (k + 1)
@@ -48,6 +49,7 @@ theorem qc_absorbWith : ∀ (k : ℕ) (state : KeccakState) (data : List UInt8),
     exact ((Common.isWeightBound_query Common.permutationCallCost (.inr (.forward _))).bind
       fun st ↦ qc_absorbWith k _ _).mono (by simp [Common.permutationCallCost]; omega)
 
+/-- The Keccak hash costs at most one permutation call per block and one more. -/
 theorem qc_keccak256With (data : List UInt8) :
     Common.QueryCostAtMost (keccak256With Common.queryPermutation data)
       Common.permutationCallCost (data.length / 136 + 1) := by
@@ -81,6 +83,7 @@ section Free
 
 variable {Q : Type} {A : Q → Type} {α β : Type}
 
+/-- The query cost of a bind of free computations is the sum of the bounds. -/
 theorem free_bind (cost : Q → ℕ) {c : Rpm.Free Q A α} {f : α → Rpm.Free Q A β} {a b : ℕ}
     (hc : c.QueryCostAtMost cost a) (hf : ∀ x, (f x).QueryCostAtMost cost b) :
     (c >>= f).QueryCostAtMost cost (a + b) := by
@@ -104,6 +107,7 @@ section Free2
 
 variable {Q : Type} {A : Q → Type} {α β : Type}
 
+/-- A bind whose first part is within a budget costs at most the budget plus the rest. -/
 theorem free_within_bind (cost : Q → ℕ) {c : Rpm.Free Q A α} {f : α → Rpm.Free Q A β}
     {budget e : ℕ} {next : α → ℕ → Prop}
     (hc : c.QueryCostWithin cost budget next)
@@ -118,6 +122,7 @@ theorem free_within_bind (cost : Q → ℕ) {c : Rpm.Free Q A α} {f : α → Rp
 
 end Free2
 
+/-- Lifting coins before a computation adds no query cost. -/
 theorem liftCoins_bind {α β : Type} (cost : Rpm.Query → ℕ) (hc : ∀ n, cost (.coin n) = 0)
     (c : Rpm.Coins α) (g : α → Rpm.Comp β) (B : ℕ)
     (hg : ∀ x, (g x).QueryCostAtMost cost B) :
@@ -131,13 +136,16 @@ theorem liftCoins_bind {α β : Type} (cost : Rpm.Query → ℕ) (hc : ∀ n, co
 
 /-! ## The model's computations in VCVio -/
 
+/-- A pure free computation is a pure oracle computation. -/
 theorem toOracleComp_free_pure {α : Type} (a : α) :
     Rpm.toOracleComp (Rpm.Free.pure a : Rpm.Comp α) = pure a := rfl
 
+/-- A bind of free computations is a bind of oracle computations. -/
 theorem toOracleComp_free_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :
     Rpm.toOracleComp (Rpm.Free.bind c f) = Rpm.toOracleComp c >>= fun a ↦ Rpm.toOracleComp (f a) :=
   Rpm.toOracleComp_bind c f
 
+/-- A permutation query within the budget keeps the simulation's cost bound for its continuation. -/
 theorem within_aux {α : Type} {next : α → ℕ → Prop} (t : Common.RandomPermutationOracles.Domain)
     (budget : ℕ) (k' : Common.RandomPermutationOracles.Range t →
       OracleComp Common.RandomPermutationOracles α)
@@ -214,17 +222,21 @@ namespace AllOut
 
 variable {α β : Type}
 
+/-- A monotone predicate carries over to all coin outcomes. -/
 theorem mono {P Q : α → Prop} (h : ∀ a, P a → Q a) : ∀ {c : Rpm.Coins α}, AllOut P c → AllOut Q c
   | .pure a, hc => h a hc
   | .query _ _, hc => fun i ↦ mono h (hc i)
 
+/-- A pure coin computation satisfies a predicate its value does. -/
 theorem pure' {P : α → Prop} {a : α} (h : P a) : AllOut P (pure a : Rpm.Coins α) := h
 
+/-- A bind of coin computations whose results satisfy their predicates satisfies the last one. -/
 theorem bind {P : α → Prop} {Q : β → Prop} {f : α → Rpm.Coins β} :
     ∀ {c : Rpm.Coins α}, AllOut P c → (∀ a, P a → AllOut Q (f a)) → AllOut Q (c >>= f)
   | .pure a, hc, hf => hf a hc
   | .query _ _, hc, hf => fun i ↦ bind (hc i) hf
 
+/-- A map of coin computations satisfies a predicate when the mapped values do. -/
 theorem map {P : β → Prop} (f : α → β) {c : Rpm.Coins α} (hc : AllOut (fun a ↦ P (f a)) c) :
     AllOut P (f <$> c) := by
   rw [map_eq_bind_pure_comp]
@@ -232,6 +244,7 @@ theorem map {P : β → Prop} (f : α → β) {c : Rpm.Coins α} (hc : AllOut (f
 
 end AllOut
 
+/-- Every coin computation has only outcomes satisfying `True`. -/
 theorem allOut_true {α : Type} : ∀ c : Rpm.Coins α, AllOut (fun _ ↦ True) c
   | .pure _ => trivial
   | .query _ k => fun i ↦ allOut_true (k i)
@@ -286,6 +299,7 @@ theorem lazy_bind_le_add {α β γ δ : Type} (X : OracleComp Common.RandomPermu
 
 /-! ## Computations over the two calls -/
 
+/-- A simulated Keccak call computation is forward only. -/
 theorem fwdOnly_simulate {α : Type} (Y : OracleComp KeccakCalls α) :
     FwdOnly (simulateQ keccakCallsOverQueryPermutation Y) := by
   induction Y using OracleComp.inductionOn with
@@ -318,6 +332,7 @@ theorem support_run_simulateQ {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ α :
     simp only [support_bind, Set.mem_iUnion]
     exact ⟨u.1, by simp, this⟩
 
+/-- The first component of an adversary then a verifier is the adversary and simulated verifier. -/
 theorem runAdversaryThen_fst {α β : Type} (A : OracleComp Common.RandomPermutationOracles α)
     (V : α → OracleComp KeccakCalls β) :
     Prod.fst <$> runAdversaryThen A V = Common.runWithRandomPermutation

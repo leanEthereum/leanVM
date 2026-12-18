@@ -87,6 +87,7 @@ def ladderOK : ℕ → List Level → Bool
   | mu, level :: next :: rest => decide (level.whir.fold ≤ mu) &&
       decide (mu - level.whir.fold ≤ 30) && ladderOK (mu - level.whir.fold) (next :: rest)
 
+/-- A ladder whose head level is valid has a fold within the budget and a remainder below 31. -/
 theorem ladderOK_cons {mu : ℕ} {l : Level} {r : List Level} (h : ladderOK mu (l :: r) = true) :
     l.whir.fold ≤ mu ∧ mu - l.whir.fold ≤ 30 := by
   cases r with

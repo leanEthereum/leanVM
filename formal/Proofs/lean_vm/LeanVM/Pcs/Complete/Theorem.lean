@@ -57,6 +57,7 @@ theorem errors_le (Q : Nat) :
   refine add_le_add hs ?_
   exact mul_le_mul' (pow_le_pow_left₀ bot_le hp 2) le_rfl
 
+/-- The completeness bound is nonnegative. -/
 theorem completenessBound_nonneg (Q : Nat) : 0 ≤ completenessBound Q := by
   unfold completenessBound
   positivity

@@ -45,16 +45,19 @@ def rootsOf (cs : Commits) (rs : List ℕ) : List (Digest320 × ℕ × ℕ × �
 def RowsOK (cs : Commits) (rs : List ℕ) : Prop :=
   List.Forall₂ (fun c r ↦ RowShaped c.2.1 r c.2.2) cs rs
 
+/-- A shaped commitment appended to commitments and rows keeps them matching. -/
 theorem RowsOK.snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) {ht w r : ℕ} {W : Word}
     (hW : RowShaped w r W) : RowsOK (cs ++ [(ht, w, W)]) (rs ++ [r]) :=
   List.rel_append h (List.Forall₂.cons hW List.Forall₂.nil)
 
+/-- The trees of an appended commitment are the trees so far and the new tree. -/
 theorem treesOf_snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) (ht w r : ℕ) (W : Word) :
     treesOf π (cs ++ [(ht, w, W)]) (rs ++ [r]) =
       treesOf π cs rs ++ [(treeOf π ht W, r)] := by
   rw [treesOf, List.zipWith_append h.length_eq]
   rfl
 
+/-- The roots of an appended commitment are the roots so far and the new root. -/
 theorem rootsOf_snoc {cs : Commits} {rs : List ℕ} (h : RowsOK cs rs) (ht w r : ℕ) (W : Word) :
     rootsOf π (cs ++ [(ht, w, W)]) (rs ++ [r]) =
       rootsOf π cs rs ++ [((treeOf π ht W).root, ht, w, r)] := by
