@@ -21,7 +21,6 @@ dependencies = [
  "tracing",
  "verifier",
  "zkdsl",
- "zkdsl_compiler",
 ]
 
 [[package]]
@@ -1286,19 +1285,6 @@ dependencies = [
  "isa",
  "keccak256",
  "lean_vm_core",
- "primitives",
- "verifier",
-]
-
-[[package]]
-name = "zkdsl_compiler"
-version = "0.1.0"
-dependencies = [
- "fiat_shamir_prover",
- "isa",
- "keccak256",
- "lean_vm_core",
- "parallel",
  "primitives",
  "verifier",
 ]

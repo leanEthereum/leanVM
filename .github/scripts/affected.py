@@ -96,7 +96,7 @@ RULES = [
      r"|(nim|zig)/include/.*)",
      {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
-     r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
+     r"|release-please-config\.json", NONE, None),
 ]
 RULES = [(re.compile(pattern), frozenset(groups), name) for pattern, groups, name in RULES]
 

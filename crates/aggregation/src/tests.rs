@@ -2,12 +2,11 @@ use super::cells::{cell_bytes, count, symbol};
 use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
-use super::guest::{ARTIFACT, hex, load, placeholder_lines, unified_guest};
+use super::guest::{ARTIFACT, load, unified_guest};
 use super::hints::{
     DIGIT_GROUP, FORGE, Forgery, Hints, LX_WINDOW, REFUSAL, SubHints, digit_hints, key_stream, lean_sphincs_hints,
     lean_sphincs_hints_at, lean_xmss_hints, lean_xmss_q, value_slot, value_slots,
 };
-use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
     BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_HINT, claim_list_digest, frame_parts, lean_sphincs_claim_cells,
@@ -16,7 +15,7 @@ use super::statement::{
 use super::*;
 use dispatch::TieredProver;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
-use isa::{CompiledProgram, Program};
+use isa::Program;
 use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
 use lean_sphincs::LeanSphincsSignature;
@@ -25,7 +24,7 @@ use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F192;
 use rand::SeedableRng;
 use rand::rngs::StdRng;
-use zkdsl_compiler::{compile, parse_with_replacements};
+use std::sync::LazyLock;
 
 use crate::signers_cache::{
     LeanSphincsSigner, LeanXmssSigner, get_lean_sphincs_signers, get_signers, get_signers_for, message, message_for,
@@ -123,21 +122,43 @@ fn assert_forgery_rejected(
     );
 }
 
-/// The guest's line that is `check`, trimmed.
-fn guest_line(check: &str) -> usize {
-    let mut lines = GUEST_SOURCE
-        .lines()
-        .enumerate()
-        .filter(|(_, line)| line.trim() == check);
-    let (index, _) = lines.next().expect("the check");
-    assert!(lines.next().is_none(), "one line is `{check}`");
-    index + 1
+/// The guest's source files, from the repository's root as a failure report names them, with their text.
+fn guest_sources() -> &'static [(String, String)] {
+    static SOURCES: LazyLock<Vec<(String, String)>> = LazyLock::new(|| {
+        let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let dir = "formal/Proofs/lean_vm/LeanVM/Guest/Program";
+        let mut sources: Vec<(String, String)> = std::fs::read_dir(root.join(dir))
+            .expect("the guest's sources")
+            .map(|entry| {
+                let path = format!("{dir}/{}", entry.unwrap().file_name().to_str().unwrap());
+                let text = std::fs::read_to_string(root.join(&path)).unwrap();
+                (path, text)
+            })
+            .collect();
+        sources.sort();
+        sources
+    });
+    &SOURCES
 }
 
-/// Whether the guest's run failed at `check`, in `function` or a specialization of it.
+/// The guest's source position of the line that is `check`, trimmed, as a failure report writes it: `path:line`.
+fn guest_line(check: &str) -> String {
+    let mut sites = guest_sources().iter().flat_map(|(path, text)| {
+        let lines = text.lines().enumerate();
+        lines
+            .filter(|(_, line)| line.trim() == check)
+            .map(move |(index, _)| format!("{path}:{}", index + 1))
+    });
+    let site = sites.next().expect("the check");
+    assert!(sites.next().is_none(), "one line is `{check}`");
+    site
+}
+
+/// Whether the guest's run failed at `check`, in the compiled function `function` or a specialization of it: the
+/// refusal ends `(in function (path:line))`.
 fn refused_at(refused: &str, function: &str, check: &str) -> bool {
     let at = refused.split(" (in ").last().unwrap_or_default();
-    at.contains(function) && at.contains(&format!("(line {})", guest_line(check)))
+    at.contains(function) && at.contains(&format!("({})", guest_line(check)))
 }
 
 fn assert_refused_at(refused: &str, function: &str, check: &str) {
@@ -172,13 +193,38 @@ fn distinct(positions: &[u64]) -> Vec<u64> {
     distinct
 }
 
-/// The guest's helpers under a `main` of their own, compiled at the bytecode size `2^kbc`.
-fn guest_snippet(main: &str, kbc: usize) -> Program {
-    let (helpers, _) = GUEST_SOURCE.split_once("\ndef main():").unwrap();
-    let source = format!("{helpers}\ndef main():\n{main}");
-    Program::from(compile(
-        &parse_with_replacements(&source, &placeholder_map(kbc)).unwrap(),
-    ))
+/// The guest's functions under a `main` of their own (`formal/Proofs/lean_vm/tests/LeanVMTests/Programs/Snippets.lean`),
+/// as the Lean back end compiled them at the guest's placeholders (`lake exe guest-backend export snippets`).
+fn guest_snippet(name: &str) -> Program {
+    macro_rules! at {
+        ($($n:literal),*) => {
+            match name {
+                $($n => include_str!(concat!("../snippets/", $n, ".txt")),)*
+                _ => panic!("no snippet {name}"),
+            }
+        };
+    }
+    let text = at!(
+        "child_top_limbs",
+        "child_walk",
+        "claim_list_child",
+        "claim_list_own",
+        "column_selectors",
+        "da_membership",
+        "final_query",
+        "grind_check",
+        "grind_nonce_1",
+        "grind_nonce_3",
+        "level0_rows",
+        "level_residual_slow",
+        "list_split",
+        "open_query",
+        "walk_link_1",
+        "walk_link_2",
+        "walk_link_3",
+        "walk_link_4"
+    );
+    Program::__from_text(text).unwrap_or_else(|e| panic!("snippets/{name}.txt: {e}"))
 }
 
 #[test]
@@ -196,66 +242,12 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(decode(&bytes[..71], 2), None, "shorter than the claim");
 }
 
-/// The aggregation guest's zkDSL source, which `zkdsl_compiler` compiles.
-const GUEST_SOURCE: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.py"));
-
-/// The guest as `zkdsl_compiler` compiles it at the bytecode size `2^kbc`.
-fn compile_guest(kbc: usize) -> CompiledProgram {
-    compile(&parse_with_replacements(GUEST_SOURCE, &placeholder_map(kbc)).expect("the guest parses"))
-}
-
-/// The guest as `zkdsl_compiler` compiles it at the fixed point on its own size.
-fn rust_compiled_guest() -> CompiledProgram {
-    let mut kbc = 19;
-    for _ in 0..8 {
-        let guest = compile_guest(kbc);
-        let actual = guest.prog.len().trailing_zeros() as usize;
-        if actual == kbc {
-            return guest;
-        }
-        kbc = actual;
-    }
-    panic!("the guest's compile did not converge on its own size");
-}
-
-/// The guest `zkdsl_compiler` writes survives `isa`'s line format: the same text again, and the same stacked
-/// bytecode, Fiat-Shamir IV, hints, frame, functions and source lines.
+/// The artefact's program survives `isa`'s line format: written again, it is the text the Lean back end wrote.
 #[test]
 fn the_compiled_guest_round_trips_through_text() {
-    let compiled = rust_compiled_guest();
-    let text = compiled.__to_text();
-    let (loaded, direct) = (Program::__from_text(&text).unwrap(), Program::new(compiled).unwrap());
-    assert_eq!(loaded.__to_text(), text);
-    assert_eq!(loaded.stacked_bytecode(), direct.stacked_bytecode());
-    assert_eq!(loaded.bytecode().fiat_shamir_iv(), direct.bytecode().fiat_shamir_iv());
-    let hints = |program: &Program| {
-        let mut hints: Vec<_> = program.hints.iter().collect();
-        hints.sort_unstable_by_key(|(pc, _)| **pc);
-        format!("{hints:?}")
-    };
-    assert_eq!(hints(&loaded), hints(&direct));
-    assert_eq!(
-        (loaded.main_frame, &loaded.fn_ranges, &loaded.src_lines),
-        (direct.main_frame, &direct.fn_ranges, &direct.src_lines)
-    );
-}
-
-/// Writes an interim artefact for [`unified_guest`] until the Lean back end writes it: the guest as `zkdsl_compiler`
-/// compiles it, at `$LEANVM_GUEST_ARTIFACT`, with `guests/lean_ethereum.digest` the Keccak-256 of its source.
-/// `aggregation` builds only with both files present, so a first run starts from empty ones.
-#[test]
-#[ignore]
-fn write_interim_guest_artifact() {
-    let path = std::env::var("LEANVM_GUEST_ARTIFACT").expect("LEANVM_GUEST_ARTIFACT names the artefact to write");
-    let core = hash(GUEST_SOURCE.as_bytes());
-    let guest = rust_compiled_guest();
-    let kbc = guest.prog.len().trailing_zeros() as usize;
-    let input = hash_pair(&core, &hash(placeholder_lines(&placeholder_map(kbc)).as_bytes()));
-    let text = guest.__to_text();
-    let iv = Program::new(guest).unwrap().bytecode().fiat_shamir_iv();
-    let digest = concat!(env!("CARGO_MANIFEST_DIR"), "/../../guests/lean_ethereum.digest");
-    std::fs::write(digest, hex(&core) + "\n").expect("write the digest");
-    std::fs::write(&path, format!("input {}\niv {}\n{text}", hex(&input), hex(&iv))).expect("write the artefact");
+    let (_, rest) = ARTIFACT.split_once('\n').unwrap();
+    let (_, text) = rest.split_once('\n').unwrap();
+    assert_eq!(unified_guest().__to_text(), text);
 }
 
 /// An artefact compiled from other placeholders than its own size's, or whose IV is not its bytecode's, is refused.
@@ -269,26 +261,6 @@ fn a_stale_or_altered_artefact_is_refused() {
     assert!(load(&altered).unwrap_err().contains("`iv`"));
 }
 
-/// The guest compiles to one program, always.
-///
-/// `rust_compiled_guest` finds a fixed point by compiling repeatedly and comparing
-/// the result's log size, so a compiler that read a hash seed would not just
-/// produce two incompatible transcripts, it could fail to converge at all.
-/// The small programs in `zkdsl_compiler`'s `determinism` suite pin the
-/// digests; this pins the one program large enough to hit every path that
-/// walks a map. A fixed `kbc` is enough: reproducibility does not depend on
-/// the size being the fixed point.
-#[test]
-fn guest_compiles_reproducibly() {
-    let (one, two) = (compile_guest(20), compile_guest(20));
-    assert_eq!(
-        format!("{:?}", one.prog),
-        format!("{:?}", two.prog),
-        "two compilations of the guest produced different bytecode, \
-             so the compiler is reading a hash seed"
-    );
-}
-
 /// Changing the guest must bump [`PROTOCOL_VERSION`].
 #[test]
 fn protocol_version_pins_the_guest() {
@@ -300,7 +272,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (13, "80ac70ec3ba10d1e2d316ed259ab9ad4493fb94745826e9177b8c9764330f251"),
+        (14, "4b17ff7d8b04921d2fc033824e5d3f933a4aa1912565e8f7484eab8f1275b711"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -719,7 +691,7 @@ fn forged_lean_xmss_claims_are_rejected() {
             "a forged leanXMSS claim",
         );
         if at_the_digest {
-            assert_refused_at(&refused, "main", "digest[0] = encoded_lo");
+            assert_refused_at(&refused, "main", "digest[0] := encodedLo");
         }
     }
 }
@@ -747,8 +719,8 @@ fn forge_claim_hint(scheme: &'static str, stream: &'static str, k: usize, value:
 fn forged_claim_cells_are_rejected() {
     let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let schemes = [
-        ("lx", "verify_lean_xmss", (lean_xmss, vec![])),
-        ("sp", "verify_lean_sphincs", (vec![], lean_sphincs)),
+        ("lx", "verifyLeanXmss", (lean_xmss, vec![])),
+        ("sp", "verifyLeanSphincs", (vec![], lean_sphincs)),
     ];
     for (scheme, function, (raw, sphincs)) in schemes {
         let claim: &'static str = format!("{scheme}_claim").leak();
@@ -778,29 +750,31 @@ fn forged_claim_cells_are_rejected() {
             let refused = refusal(run(forgery), "a claim value past its width");
             let at = refused_source(&refused);
             let expected = match ranged {
-                true => [function, "range_row"].contains(&at.0) && at.1.starts_with("keccak_row("),
-                false => at.0 == function && at.1.starts_with("assert_in_k(h["),
+                true => [function, "rangeRow"].contains(&at.0) && at.1.starts_with("keccak_row "),
+                false => at.0 == function && at.1.starts_with("assert_in_k h["),
             };
             assert!(expected, "{stream} {k}, bit {b}: {refused}");
         }
     }
 }
 
-/// The guest's function and trimmed line at which its run `refused`.
+/// The guest's source function (a `guest_fn` or an `inline_fn`, by its Lean name) and trimmed line at which its run
+/// `refused`, which ends `(in function (path:line))`.
 fn refused_source(refused: &str) -> (&'static str, &'static str) {
     let at = refused.split(" (in ").last().unwrap_or_default();
-    let line: usize = at
-        .rsplit("(line ")
-        .next()
-        .and_then(|rest| rest.split(')').next()?.parse().ok())
-        .expect("the refusal's line");
-    let source: Vec<&'static str> = GUEST_SOURCE.lines().take(line).collect();
+    let (path, line) = at
+        .rsplit_once(" (")
+        .and_then(|(_, site)| site.trim_end_matches(')').rsplit_once(':'))
+        .expect("the refusal's position");
+    let line: usize = line.parse().expect("the refusal's line");
+    let (_, text) = guest_sources().iter().find(|(p, _)| p == path).expect("a guest source");
+    let source: Vec<&'static str> = text.lines().take(line).collect();
     let def = source
         .iter()
         .rev()
-        .find_map(|l| l.strip_prefix("def "))
+        .find_map(|l| l.strip_prefix("guest_fn ").or_else(|| l.strip_prefix("inline_fn ")))
         .expect("a function");
-    (def.split('(').next().unwrap(), source[line - 1].trim())
+    (def.split([' ', ':']).next().unwrap(), source[line - 1].trim())
 }
 
 /// A declared claim is the bytes its signature's check writes: a declared claim one bit off, in a byte of the root, of
@@ -826,11 +800,11 @@ fn declared_claims_are_the_checked_bytes() {
         (4, 127),
     ];
     let writes = [
-        "signer[GEN ** 0] = ",
-        "signer[GEN] = ",
-        "signer[GEN ** 2] = ",
-        "signer[GEN ** 3] = ",
-        "signer[GEN ** 4] = ",
+        "signer[GEN ^ 0] := ",
+        "signer[GEN] := ",
+        "signer[GEN ^ 2] := ",
+        "signer[GEN ^ 3] := ",
+        "signer[GEN ^ 4] := ",
     ];
     let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let schemes = [
@@ -854,7 +828,7 @@ fn declared_claims_are_the_checked_bytes() {
             );
             let (function, line) = refused_source(&refused);
             assert!(
-                function == "claim_cells" && line.starts_with(writes[cell]),
+                function == "claimCells" && line.starts_with(writes[cell]),
                 "cell {cell}, bit {b}: {refused}"
             );
         }
@@ -1218,8 +1192,8 @@ fn move_two_digits(x: &mut [u8], at: std::ops::Range<usize>, top: u8) {
 /// Whether the guest refused a leanSPHINCS signature at one of the checks of its digest's bytes.
 fn refused_at_the_digest(refused: &str) -> bool {
     let (function, line) = refused_source(refused);
-    function == "verify_lean_sphincs"
-        && ["d[0] = acc0", "d[1] = acc1 + "]
+    function == "verifyLeanSphincs"
+        && ["d[0] := acc0", "d[1] := acc1 + "]
             .iter()
             .any(|check| line.starts_with(check))
 }
@@ -1295,7 +1269,7 @@ fn forged_lean_sphincs_signatures_are_rejected() {
                 "{what}: refused at the digest: {refused}"
             );
         } else {
-            assert_refused_at(&refused, "sp_layer", "assert digit_product == GEN ** SP_TARGET_SUM");
+            assert_refused_at(&refused, "sp_layer", "assert digitProduct == GEN ^ SP_TARGET_SUM");
         }
     }
 }
@@ -1402,10 +1376,10 @@ fn forged_lean_sphincs_claims_are_rejected() {
 fn hinted_bytes_are_range_checked() {
     let (lean_xmss, lean_sphincs) = (get_signers(1), get_lean_sphincs_signers(1));
     let cases = [
-        ("lx_digits", 0, 3, "main", "assert log(groups[g]) < DIGIT_GROUPS"),
-        ("sp_ctr", 0, 0, "sp_layer", "assert log(e) < BYTE_VALUES"),
-        ("sp_ctr", 1, 2, "sp_layer", "assert log(e) < BYTE_VALUES"),
-        ("sp_junk", 0, 1, "main", "assert log(junk[1]) < 256"),
+        ("lx_digits", 0, 3, "main", "assert log groups[g] < DIGIT_GROUPS"),
+        ("sp_ctr", 0, 0, "sp_layer", "assert log e < BYTE_VALUES"),
+        ("sp_ctr", 1, 2, "sp_layer", "assert log e < BYTE_VALUES"),
+        ("sp_junk", 0, 1, "main", "assert log junk[1] < 256"),
     ];
     for (stream, entry, byte, function, check) in cases {
         let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[byte] = count(256));
@@ -1434,7 +1408,7 @@ fn a_codewords_last_bytes_are_bound() {
     assert!(!lean_xmss::verify(&key.pk, &message, &forged));
     FORGE.with(|forge| *forge.borrow_mut() = Some(forge_opening(&key, &forged, moved)));
     let node = aggregate(&[], vec![(key.pk, message, signed)], vec![], None, OutputClaims::All);
-    assert_refused_at(&refusal(node, "leanXMSS"), "main", "digest[1] = encoded_hi");
+    assert_refused_at(&refusal(node, "leanXMSS"), "main", "digest[1] := encodedHi");
 
     let key = SphincsKey::new([0x5a; lean_sphincs::SECRET_KEY_LEN]);
     let r = key.randomizer(sp::pk_root(&key.pk), &message);
@@ -1461,7 +1435,7 @@ fn a_codewords_last_bytes_are_bound() {
         aggregate_forged(replace_streams(witness), &[], vec![], signer, &[]),
         "leanSPHINCS",
     );
-    assert_refused_at(&refused, "sp_layer", "enc[1] = encoded_hi");
+    assert_refused_at(&refused, "sp_layer", "enc[1] := encodedHi");
 }
 
 /// A FORS tree's root is the one its opening reaches: a tree opened at another secret fails, its top node writing
@@ -1641,7 +1615,7 @@ fn forged_opening_hints_are_rejected() {
 #[test]
 fn an_unflagged_cap_node_unflags_its_children() {
     let child = prove(&[], &get_signers(SMALL_LEAF_SIZE), &[]);
-    let unflag = ["flags[GEN ** (2 * node)] = 0", "flags[GEN ** (2 * node + 1)] = 0"];
+    let unflag = ["flags[GEN ^ (2 * node)] := 0", "flags[GEN ^ (2 * node + 1)] := 0"];
     for (side, check) in unflag.into_iter().enumerate() {
         let forgery = Box::new(move |hints: &mut Hints| {
             let (flags, node) = hints
@@ -1692,7 +1666,7 @@ fn a_tie_past_the_walk_is_refused_at_once() {
         "a tie past the walk",
     );
     // The bound is inlined, and the compiled function holding it varies with the guest: the line names it.
-    assert_refused_at(&refused, "", &format!("assert log(tie) < {ties}"));
+    assert_refused_at(&refused, "", "assert log tie < pathDepth + 3");
 }
 
 /// Two queries at one position are both opened, the second tied to the first at the same position: its row, its
@@ -1774,7 +1748,7 @@ fn no_query_is_opened_twice() {
                 aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
                 "a query opened twice",
             );
-            assert_refused_at(&refused, "", "query[GEN ** Q_MARK] = mark");
+            assert_refused_at(&refused, "", "query[GEN ^ Q_MARK] := mark");
         }
         start += n;
         siblings += n * depth;
@@ -1785,33 +1759,13 @@ fn no_query_is_opened_twice() {
         aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
         "the odd first query opened twice",
     );
-    assert_refused_at(&refused, "", "query[GEN ** Q_MARK] = mark");
+    assert_refused_at(&refused, "", "query[GEN ^ Q_MARK] := mark");
 }
 
 #[test]
 fn guest_column_selectors_match_native_eq() {
-    let kbc = 18;
-    let guest = guest_snippet(
-        r#"    # The selector tables read whole nibbles of coordinates, zero past the stack.
-    point = HeapBuf(4 * SEL_NIBBLES)
-    hint_witness(point[0:MAX_STACK_LOG], "point")
-    for k in unroll(MAX_STACK_LOG, 4 * SEL_NIBBLES):
-        point[GEN ** k] = 0
-    point1 = HeapBuf(4 * SEL_NIBBLES)
-    for k in unroll(0, 4 * SEL_NIBBLES):
-        point1[GEN ** k] = 1 + point[GEN ** k]
-    sel_eq = selector_tables(point, point1)
-    g_squares = exponent_tables()
-    sel_g = g_squares * GEN ** SIZE_BITS
-    offset = hint_witness("offset")
-    kappa_g = hint_witness("kappa")
-    weight = match(log(kappa_g), range(0, N_COLUMN_LOGS), lambda kappa: column_selector(offset, sel_eq, sel_g, kappa))
-    public = GEN ** 0
-    assert public[1] == weight
-    return
-"#,
-        kbc,
-    );
+    let guest = guest_snippet("column_selectors");
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     let mut rng = StdRng::seed_from_u64(813);
     for mu in verifier::min_execution_stacked_log(kbc)..=verifier::MAX_STACKED_LOG {
         let mut point: Vec<F192> = (0..mu)
@@ -1920,7 +1874,7 @@ fn aggregate_two_to_one() {
         aggregate(&[forged, right.clone()], vec![], vec![], None, OutputClaims::All),
         "a forged level-0 sibling",
     );
-    assert_refused_at(&refused, "open_stacked", "level_roots[GEN ** (2 * lvl)] = root_0");
+    assert_refused_at(&refused, "open_stacked", "levelRoots[GEN ^ (2 * lvl)] := root0");
     let node = prove(&[left, right], &[], &[]);
     assert_eq!(node.0.lean_xmss.len(), SMALL_LEAF_SIZE + big);
 }
@@ -2033,16 +1987,7 @@ fn a_node_passes_on_one_childs_da_root() {
 /// `list_split` itself, not reach the dispatch as a wild jump.
 #[test]
 fn list_split_rejects_a_negative_rest() {
-    let guest = guest_snippet(
-        r#"    n_g = hint_witness("n")
-    bigs, body, rest = list_split(n_g)
-    public = GEN ** 0
-    assert public[1] == body
-    assert public[GEN] == rest
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("list_split");
     let split = |body: F192, rest: F192| {
         let mut hints = Hints::default();
         hints.push("n", vec![count(6)]);
@@ -2064,13 +2009,7 @@ fn list_split_rejects_a_negative_rest() {
 /// is checked, so this pins that a set bit below the window fails and one at or above it passes.
 #[test]
 fn grind_check_reads_the_low_bits() {
-    let guest = guest_snippet(
-        r#"    word = hint_witness("w")
-    grind_check(word, exponent_tables() * GEN ** WIN_TAB_AT, 3)
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("grind_check");
     let check = |lane: u64| {
         let mut hints = Hints::default();
         hints.push("w", vec![F192::new(lane, 0, 0)]);
@@ -2090,28 +2029,7 @@ fn grind_check_reads_the_low_bits() {
 fn a_grind_checks_its_nonce() {
     let mut rng = StdRng::seed_from_u64(10);
     for k in [1, 3] {
-        let guest = guest_snippet(
-            &format!(
-                r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
-    cap = StackBuf(2)
-    hint_witness(cap, "cap")
-    stream = HeapBuf(GEN ** {n})
-    hint_witness(stream[0:{n}], "stream")
-    sp = StackBuf(KECCAK_STATE)
-    keccak_cells([cap[0], cap[1], 0, 0], sp, final=0)
-    cursor = stream
-    rate = StackBuf(8)
-    for j in unroll(0, {k}):
-        x, cursor = fs_next(rate, j, cursor)
-    nxt = fs_absorb_nonce(sp, rate, {k}, cursor[GEN ** 0])
-    challenge, pow_lane = challenge_lanes(nxt)
-    grind_check(pow_lane, tabs, 16)
-    return
-"#,
-                n = k + 1
-            ),
-            20,
-        );
+        let guest = guest_snippet(&format!("grind_nonce_{k}"));
         let mut hints = Hints::default();
         let mut word = || F192::new(rand::Rng::random(&mut rng), rand::Rng::random(&mut rng), 0);
         hints.push("cap", (0..2).map(|_| word()).collect());
@@ -2119,7 +2037,7 @@ fn a_grind_checks_its_nonce() {
         let refused = execute(&guest, &hints.0, [F192::ZERO, F192::ZERO])
             .err()
             .expect("a nonce that does not grind");
-        assert_refused_at(&refused.to_string(), "", "assert rebuilt * GEN ** nbits == lane");
+        assert_refused_at(&refused.to_string(), "", "assert rebuilt * GEN ^ nbits == lane");
     }
 }
 
@@ -2147,7 +2065,7 @@ fn a_forged_nonce_is_refused_at_its_grind() {
                 aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
                 "a forged nonce",
             );
-            assert_refused_at(&refused, "open_stacked", "assert rebuilt * GEN ** nbits == lane");
+            assert_refused_at(&refused, "open_stacked", "assert rebuilt * GEN ^ nbits == lane");
             let (_, pc) = refused.split_once(" at pc ").unwrap();
             pc.split_once(' ').unwrap().0.to_string()
         })
@@ -2160,34 +2078,7 @@ fn a_forged_nonce_is_refused_at_its_grind() {
 /// chain, for runtime query counts n = RES_BATCH b + r.
 #[test]
 fn level_residual_slow_is_the_factored_sum() {
-    let guest = guest_snippet(
-        r#"    lam = hint_witness("lam")
-    lam_n = hint_witness("lam_n")
-    batches_g = hint_witness("batches")
-    rest_g = hint_witness("rest")
-    seed = hint_witness("seed")
-    cs = HeapBuf(GEN ** 5)
-    hint_witness(cs[0:5], "cs")
-    positions = HeapBuf(GEN ** (Q_FOLD + 64))
-    for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
-        positions[xq] = seed * xq + xq
-        positions[GEN ** Q_FOLD * xq] = 0
-    row_d = HeapBuf(GEN ** 5)
-    scale = lam * lam * lam_n
-    for t in unroll(0, 5):
-        b = cs[GEN ** t] * VANISH_INVS_BY_COLS[15 + t]
-        row_d[GEN ** t] = (1 + cs[GEN ** t]) * (1 / b)
-        scale *= b
-    h, h_fold = level_residual(positions, row_d, 1 / lam, batches_g, rest_g, 5)
-    slow = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 1, batches_g, rest_g, 3, 2, 15)
-    off = level_residual_slow(positions, cs, cs * GEN ** 3, lam, 0, batches_g, rest_g, 3, 2, 15)
-    public = GEN ** 0
-    assert public[1] == slow + scale * h
-    assert public[1] == off
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("level_residual_slow");
     let mut rng = StdRng::seed_from_u64(5);
     let mut random = || {
         let limbs: [u64; 3] = rand::Rng::random(&mut rng);
@@ -2214,38 +2105,7 @@ fn level_residual_slow_is_the_factored_sum() {
 #[test]
 fn level0_rows_are_the_native_leaves() {
     const FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
-    const EQ_CELLS: usize = (2 << FOLDS) - 2;
-    const EQ_START: usize = (1 << FOLDS) - 2;
-    let guest = guest_snippet(
-        &format!(
-            r#"    zeros = hint_witness("zeros")
-    alphas = HeapBuf(GEN ** {FOLDS})
-    hint_witness(alphas[0:{FOLDS}], "alphas")
-    eqs = HeapBuf(GEN ** {EQ_CELLS})
-    eqtree(alphas, eqs, {FOLDS})
-    eqw = eqs * GEN ** {EQ_START}
-    want = StackBuf(6)
-    hint_witness(want[0:6], "want")
-    queries = HeapBuf(GEN ** (Q_FOLD + 3))
-    hint_witness(queries[0:3], "points")
-    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(eqw, queries, {FOLDS}, z))
-    assert h0 == want[0]
-    assert h1 == want[1]
-    assert queries[GEN ** Q_FOLD] == want[2]
-    first = queries * GEN
-    second = queries * GEN ** 2
-    a0, a1, b0, b1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(eqw, first, second, {FOLDS}, z))
-    assert a0 == want[0]
-    assert a1 == want[1]
-    assert first[GEN ** Q_FOLD] == want[2]
-    assert b0 == want[3]
-    assert b1 == want[4]
-    assert second[GEN ** Q_FOLD] == want[5]
-    return
-"#
-        ),
-        20,
-    );
+    let guest = guest_snippet("level0_rows");
     let mut rng = StdRng::seed_from_u64(6);
     for z in 0..(1 << FOLDS) / 2 {
         let alphas: Vec<F192> = (0..FOLDS)
@@ -2315,35 +2175,7 @@ fn walk_link_ties_consecutive_paths() {
     const LEVELS: usize = 2;
     let mut rng = StdRng::seed_from_u64(7);
     for depth in (1..=4).map(|windows| windows * BITS) {
-        let windows = depth / BITS + 1;
-        let guest = guest_snippet(
-            &format!(
-                r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
-    wins = HeapBuf(GEN ** {both})
-    hint_witness(wins[0:{both}], "wins")
-    ties = StackBuf(2)
-    hint_witness(ties, "ties")
-    folds = StackBuf(2)
-    hint_witness(folds, "folds")
-    caps = HeapBuf(GEN ** 64)
-    hint_witness(caps[0:64], "caps")
-    flags = HeapBuf(GEN ** 32)
-    none = StackBuf(1)
-    none[0] = 0
-    walk_a = walk_run({depth})
-    hint_witness(walk_a[0:2], "leaves")
-    run_a = addr(walk_a)
-    walk_path(walk_a, run_a, wins, folds[0], none[0], ties[0], tabs, caps, flags, {depth})
-    walk_b = walk_run({depth})
-    hint_witness(walk_b[0:2], "leaves")
-    run_b = addr(walk_b)
-    walk_path(walk_b, run_b, wins * GEN ** {windows}, folds[1], run_a, ties[1], tabs, caps * GEN ** 32, flags * GEN ** 16, {depth})
-    return
-"#,
-                both = 2 * windows
-            ),
-            20,
-        );
+        let guest = guest_snippet(&format!("walk_link_{}", depth / BITS));
         // The node of a path at a level.
         let node = |(position, leaf, siblings): &Path, level: usize| {
             let below = siblings[..level].iter().enumerate();
@@ -2436,7 +2268,7 @@ fn walk_link_ties_consecutive_paths() {
             .err()
             .expect("a tie past the walk")
             .to_string();
-        assert_refused_at(&refused, "", &format!("assert log(tie) < {}", LEVELS + depth + 1));
+        assert_refused_at(&refused, "", "assert log tie < pathDepth + 3");
         // A path that reaches a cap leaf first hashes to it, in both of its cells.
         for (path, byte) in [(0, 0), (0, 31), (1, 0), (1, 31)] {
             let mut tops = tops(&left, &right);
@@ -2495,16 +2327,7 @@ fn walk_link_ties_consecutive_paths() {
 /// and one query twice or one past the bound is refused.
 #[test]
 fn open_query_takes_each_query_once() {
-    let guest = guest_snippet(
-        r#"    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
-    last = StackBuf(1)
-    hint_witness(last, "last")
-    for k in unroll(0, 2):
-        query, tie = open_query(queries, last[0], GEN ** k)
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("open_query");
     let run = |opened: [usize; 2]| {
         let mut hints = Hints::default();
         hints.push("last", vec![count(3)]);
@@ -2533,34 +2356,12 @@ fn a_final_query_off_the_lane_is_refused() {
     let (folds, depth, n, yr) = (config.folds[last], depths[last], config.queries[last], columns[last]);
     let (cap, per_word, n_hs) = (merkle_cap_depth(n, depth), 192 / depth, 1 << yr);
     let path_depth = depth - cap;
-    let guest = guest_snippet(
-        &format!(
-            r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
-    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
-    words = HeapBuf(GEN ** {words})
-    hint_witness(words[0:{words}], "words")
-    for k in unroll(0, {words}):
-        decode_query_windows(words[GEN ** k], queries * GEN ** (k * {per_word}), tabs, {depth}, {cap})
-    alphas = HeapBuf(GEN ** {folds})
-    hint_witness(alphas[0:{folds}], "alphas")
-    lane = HeapBuf(GEN ** {n_hs})
-    hint_witness(lane[0:{n_hs}], "lane")
-    hs = HeapBuf(GEN ** {n_hs})
-    for c in unroll(0, {n_hs}):
-        sc = 1
-        for i in unroll(0, {yr}):
-            if const((c // 2 ** i) % 2 == 1):
-                sc = sc * VANISH_INVS_BY_COLS[{vanish} + i]
-        hs[GEN ** c] = lane[GEN ** c] * sc
-    root_0, root_1, lam_pow = level_queries(0, alphas, hs, queries, 1, tabs, {n}, 0, {folds}, {cells}, {depth}, {cap}, {yr}, 1)
-    return
-"#,
-            words = n.div_ceil(per_word),
-            vanish = yr * (yr + 1) / 2,
-            cells = 3 * (1 << folds) / 2,
-        ),
-        kbc,
+    assert_eq!(
+        (folds, depth, n, yr, cap),
+        (4, 12, 22, 2, 6),
+        "the shape `finalQuery` is compiled at (`Snippets.lean`)"
     );
+    let guest = guest_snippet("final_query");
     let mut rng = StdRng::seed_from_u64(9);
     let mut scalar = || {
         let limbs: [u64; 3] = rand::Rng::random(&mut rng);
@@ -2681,7 +2482,9 @@ fn a_final_query_off_the_lane_is_refused() {
             .unconstrained_reads
             .is_empty()
     );
-    let check = "assert query[GEN ** Q_FOLD] == novel_eval(hs, ws, const(2 ** mu), mu)";
+    // `final_folds` asserts the fold is `novel_eval`'s, which the back end compiles as the evaluation's last step
+    // written into the fold's cell: the write refuses.
+    let check = "buf[at_ + m] := lo + ws[i] * hi";
     for c in 0..n_hs {
         let mut off = lane.clone();
         off[c] += F192::ONE;
@@ -2706,22 +2509,7 @@ fn a_child_at_every_rate_aggregates() {
 /// one row flipped, in either limb, though its root and vector are that matrix's: the row is no codeword.
 #[test]
 fn da_guest_checks_codeword_membership() {
-    let guest = guest_snippet(
-        r#"    byte_bits = HeapBuf(BYTE_VALUES)
-    for v in unroll(0, BYTE_VALUES):
-        byte_bits[GEN ** v] = v
-    r0, r1, z = da_verify(byte_bits)
-    digest = StackBuf(2)
-    z_top = top_limb(z)
-    z_low = z + Y_SQ * z_top
-    keccak([r0, r1], [z_low, z_top], digest)
-    public = GEN ** 0
-    assert public[1] == digest[0]
-    assert public[GEN] == digest[1]
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("da_membership");
     let blobs = da_rows(3, 101);
     let witness = lean_da::BlobMatrix::build(&blobs).unwrap();
     let rows: Vec<Codeword> = (0..blobs.len()).map(|i| *witness.row(i).unwrap()).collect();
@@ -3026,19 +2814,7 @@ fn test_claim(i: usize) -> [F192; CLAIM_CELLS] {
 /// would not see it: only the gap's `assert_gpow` does.
 #[test]
 fn a_child_walk_cannot_step_back() {
-    let guest = guest_snippet(
-        r#"    n_c = hint_witness("n")
-    table = HeapBuf(GEN ** 16)
-    hint_witness(table[0:10], "claims")
-    cover = HeapBuf(GEN ** 2)
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
-    public = GEN ** 0
-    assert public[1] == d0
-    assert public[GEN] == d1
-    return
-"#,
-        20,
-    );
+    let guest = guest_snippet("child_walk");
     let claim = test_claim;
     let table: Vec<F192> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F192; CLAIM_CELLS]], gaps: &[F192]| {
@@ -3064,28 +2840,9 @@ fn a_child_walk_cannot_step_back() {
 /// and every size of the last group. A node's own list, and a child's on both walks.
 #[test]
 fn claim_lists_hash_as_the_host_at_every_split() {
+    // The slots of the snippets' tables (`claimListOwn 320`, `childList "claim_list_child" 320`).
     const SLOTS: usize = 320;
-    let checked = |list: &str| {
-        guest_snippet(
-            &format!(
-                r#"    n_g = hint_witness("n")
-    table = HeapBuf(GEN ** {cells})
-{list}
-    public = GEN ** 0
-    assert public[1] == d0
-    assert public[GEN] == d1
-    return
-"#,
-                cells = CLAIM_CELLS * SLOTS
-            ),
-            20,
-        )
-    };
-    let own = checked("    d0, d1 = claim_list_digest(table, n_g)");
-    let child = checked(&format!(
-        "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
-        CLAIM_CELLS * SLOTS
-    ));
+    let (own, child) = (guest_snippet("claim_list_own"), guest_snippet("claim_list_child"));
     let claim = test_claim;
     let big = CLAIM_GROUP * BIG_GROUPS;
     let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
@@ -3128,23 +2885,9 @@ fn claim_lists_hash_as_the_host_at_every_split() {
 /// walks, at each cell, for a claim of a whole group or of the last one.
 #[test]
 fn a_child_claims_top_limbs_are_checked() {
+    // The slots of the snippet's table (`childList "child_top_limbs" (CLAIM_GROUP + 3)`).
     let n = CLAIM_GROUP + 3;
-    let guest = guest_snippet(
-        &format!(
-            r#"    n_g = hint_witness("n")
-    table = HeapBuf(GEN ** {cells})
-    hint_witness(table[0:{cells}], "claims")
-    cover = HeapBuf(GEN ** {n})
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)
-    public = GEN ** 0
-    assert public[1] == d0
-    assert public[GEN] == d1
-    return
-"#,
-            cells = CLAIM_CELLS * n
-        ),
-        20,
-    );
+    let guest = guest_snippet("child_top_limbs");
     let honest: Vec<_> = (0..n).map(test_claim).collect();
     let digest = claim_list_digest(honest.iter().copied());
     let run = |claims: &[[F192; CLAIM_CELLS]], mono: bool| {

@@ -1,6 +1,7 @@
 //! Recursive aggregation of signature claims and LeanDA blobs, proved by [`dispatch::TieredProver`].
 //!
-//! One bytecode (`guests/lean_ethereum.py`) serves every node of an aggregation tree.
+//! One bytecode (`guests/lean_ethereum.compiled`, compiled from `formal/Proofs/lean_vm/LeanVM/Guest/Program/`) serves
+//! every node of an aggregation tree.
 //!
 //! A node verifies `n_raw_lean_xmss` leanXMSS signatures, `n_raw_lean_sphincs` leanSPHINCS
 //! signatures and `n_children` sub-proofs **of this same bytecode**, and
@@ -66,6 +67,6 @@ pub use proof::AggregateProof;
 pub const MAX_RECURSIONS: usize = 32;
 
 /// Bumped when old proofs or signatures stop verifying.
-pub const PROTOCOL_VERSION: u32 = 13;
+pub const PROTOCOL_VERSION: u32 = 14;
 
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
