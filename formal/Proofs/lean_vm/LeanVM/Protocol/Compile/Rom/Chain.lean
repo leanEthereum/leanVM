@@ -28,23 +28,25 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 @[expose] public section
 
+variable {dw : ℕ} {kit : HashKit dw}
+
 /-- The state `u` is the answer of the permutation entry `i` of the log. -/
-def OutAt (ℓ : Log) (i : ℕ) (u : KeccakState) : Prop :=
+def OutAt (ℓ : Log dw) (i : ℕ) (u : KeccakState) : Prop :=
   ∃ (hi : i < ℓ.length) (x : KeccakState), ℓ[i] = .inr (x, u)
 
 /-- The entry `j` of the log is the first to answer the permutation input `x`. -/
-def FirstAt (ℓ : Log) (j : ℕ) (x : KeccakState) : Prop :=
+def FirstAt (ℓ : Log dw) (j : ℕ) (x : KeccakState) : Prop :=
   ∃ (hj : j < ℓ.length) (v : KeccakState), ℓ[j] = .inr (x, v) ∧ lookF (ℓ.take j) x = none
 
 /-- A first answer at `j` is the log's answer in every prefix past `j`. -/
-theorem FirstAt.lookF_take {ℓ : Log} {j : ℕ} {x : KeccakState} (h : FirstAt ℓ j x) {m : ℕ}
+theorem FirstAt.lookF_take {ℓ : Log dw} {j : ℕ} {x : KeccakState} (h : FirstAt ℓ j x) {m : ℕ}
     (hm : j < m) : lookF (ℓ.take m) x = lookF ℓ x := by
   obtain ⟨hj, v, hej, hn⟩ := h
   have h1 : lookF ℓ x = some v := (lookF_eq_some_iff ℓ x v).mpr ⟨j, hj, hej, hn⟩
   rw [h1, lookF_eq_some_iff]
   exact ⟨j, by simp; omega, by simpa using hej, by rwa [List.take_take, min_eq_left hm.le]⟩
 
-variable {R : HashRefs} {ℓ : Log}
+variable {R : HashRefs kit} {ℓ : Log dw}
 
 /-- **One link of the chain**: without failure, an input carrying the capacity of the answer of
 the entry `i` is first answered past `i`. -/

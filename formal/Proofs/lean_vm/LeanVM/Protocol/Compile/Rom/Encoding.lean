@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.Compile.Prog
+public import LeanVM.Protocol.HashKit
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Parameters.Field
 import LeanVM.Protocol.FieldOracle
@@ -24,13 +25,13 @@ time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, c
 
 * **Injectivity.** A `K` word is its 8 bytes (`kBytes_injective`), a list of words of a given
   length its bytes (`flatMap_kBytes_inj`), a Merkle node's input its two children
-  (`pairInput_inj`). `chunkAt o x` is the 32 bytes at offset `o` of an input: the children of a
-  Merkle node sit at offsets `0` and `32`.
+  (`pairInput_inj`), at any digest width `w`. `chunkAt w o x` is the `8 w` bytes at offset `o` of
+  an input: the children of a Merkle node sit at offsets `0` and `8 w`.
 * **Permutation inputs.** A permutation of the sponge (`duplex`) hashes `duplexOf c ps`: the
   waiting scalars' lanes, zeros, and the capacity `c`, lanes `16..25` of the state (`capOf`).
   The capacity is read back (`capOf_duplexOf`), and so are the waiting scalars, when there are at
   most four with tags `1` or `4` (`parsePending_duplexOf`, slot by slot `slotE`, `slotTag`).
-  The seed's input has the zero capacity and carries the IV in lanes `0..4` (`laneDigest`).
+  The seed's input has the zero capacity and carries the IV in its first lanes (`laneDigest`).
 * **Uniformity.** The challenge of a uniform state is uniform on `E` (`sum_challengeOf_div`); the
   capacity of a uniform state takes a given value with probability `2^-576 ≤ 2^-256`
   (`sum_capOf_div_le`); the proof-of-work predicate on the challenge of a uniform state holds
@@ -116,22 +117,63 @@ theorem flatMap_kBytes_inj {ws ws' : List K} (hl : ws.length = ws'.length)
     (h : ws.flatMap K.toBytes = ws'.flatMap K.toBytes) : ws = ws' :=
   flatMap_inj_of_length kBytes_length kBytes_injective hl h
 
+section Digests
+
+variable {w : ℕ}
+
+/-- A digest of `w` words takes `8 w` bytes. -/
+theorem Merkle.digestBytes_length (d : Digest w) : (Merkle.digestBytes d).length = 8 * w := by
+  have h : ∀ l : List UInt64, (l.flatMap wordBytes).length = 8 * l.length := fun l ↦ by
+    induction l with
+    | nil => rfl
+    | cons a l ih => rw [List.flatMap_cons, List.length_append, ih, wordBytes_length,
+        List.length_cons, Nat.mul_succ, Nat.add_comm]
+  rw [Merkle.digestBytes, h, Vector.length_toList]
+
+/-- Digests are read back from their bytes. -/
+theorem Merkle.digestBytes_injective : Function.Injective (Merkle.digestBytes (w := w)) :=
+  fun a b h ↦ Vector.toList_inj.mp
+    (flatMap_inj_of_length wordBytes_length wordBytes_injective (by simp) h)
+
+/-- The stock bytes of a digest are the bytes of a digest of four words. -/
+theorem Merkle.digestBytes_eq (d : Digest256) : Merkle.digestBytes d = digestBytes d := rfl
+
+/-- The bytes of a Merkle node's two children, left then right: what its hash reads. -/
+abbrev nodeBytes (a b : Digest w) : Bytes := Merkle.digestBytes a ++ Merkle.digestBytes b
+
 /-- The input of a Merkle node: two digests. -/
-theorem pairInput_inj {a b a' b' : Digest256}
-    (h : digestBytes a ++ digestBytes b = digestBytes a' ++ digestBytes b') : a = a' ∧ b = b' := by
-  obtain ⟨h1, h2⟩ := List.append_inj h (by rw [digestBytes_length, digestBytes_length])
-  exact ⟨digestBytes_injective h1, digestBytes_injective h2⟩
+theorem pairInput_inj {a b a' b' : Digest w}
+    (h : Merkle.digestBytes a ++ Merkle.digestBytes b =
+      Merkle.digestBytes a' ++ Merkle.digestBytes b') : a = a' ∧ b = b' := by
+  obtain ⟨h1, h2⟩ := List.append_inj h
+    (by rw [Merkle.digestBytes_length, Merkle.digestBytes_length])
+  exact ⟨Merkle.digestBytes_injective h1, Merkle.digestBytes_injective h2⟩
 
-/-- The 32 bytes at offset `o` of an input. -/
-def chunkAt (o : ℕ) (x : Bytes) : Bytes := (x.drop o).take 32
+/-- The `8 w` bytes at offset `o` of an input. -/
+def chunkAt (w o : ℕ) (x : Bytes) : Bytes := (x.drop o).take (8 * w)
 
-theorem chunkAt_zero_append (c : Digest256) (b : Bytes) :
-    chunkAt 0 (digestBytes c ++ b) = digestBytes c := by
-  simp [chunkAt, digestBytes_length]
+theorem chunkAt_zero_append (c : Digest w) (b : Bytes) :
+    chunkAt w 0 (Merkle.digestBytes c ++ b) = Merkle.digestBytes c := by
+  simp [chunkAt, Merkle.digestBytes_length]
 
-theorem chunkAt_32_append (c c' : Digest256) :
-    chunkAt 32 (digestBytes c ++ digestBytes c') = digestBytes c' := by
-  simp [chunkAt, digestBytes_length]
+theorem chunkAt_width_append (c c' : Digest w) (b : Bytes) :
+    chunkAt w (8 * w) (Merkle.digestBytes c ++ (Merkle.digestBytes c' ++ b)) =
+      Merkle.digestBytes c' := by
+  simp [chunkAt, Merkle.digestBytes_length]
+
+/-- A Merkle node's input, whatever follows it, holds its left child at `0`. -/
+theorem chunkAt_zero_node (c c' : Digest w) (b : Bytes) :
+    chunkAt w 0 (nodeBytes c c' ++ b) = Merkle.digestBytes c := by
+  rw [nodeBytes, List.append_assoc]
+  exact chunkAt_zero_append c _
+
+/-- A Merkle node's input, whatever follows it, holds its right child at `8 w`. -/
+theorem chunkAt_width_node (c c' : Digest w) (b : Bytes) :
+    chunkAt w (8 * w) (nodeBytes c c' ++ b) = Merkle.digestBytes c' := by
+  rw [nodeBytes, List.append_assoc]
+  exact chunkAt_width_append c c' b
+
+end Digests
 
 /-! ## Permutation inputs -/
 
@@ -276,13 +318,12 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
   simp only [hi, ↓reduceDIte]
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 
-/-- The first four lanes of a state, as a digest (the IV of the seed's input). -/
-def laneDigest (t : KeccakState) : Digest256 :=
-  #v[Keccak.lane t 0, Keccak.lane t 1, Keccak.lane t 2, Keccak.lane t 3]
+/-- The first `w` lanes of a state, as a digest (the IV of the seed's input). -/
+def laneDigest {w : ℕ} (t : KeccakState) : Digest w := Vector.ofFn fun i ↦ Keccak.lane t i
 
 theorem laneDigest_seedInput (iv pd : Digest256) : laneDigest (seedInput iv pd) = iv := by
   ext i hi
-  simp only [laneDigest]
+  simp only [laneDigest, Vector.getElem_ofFn]
   interval_cases i <;> simp [seedInput, lane_ofFn]
 
 theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
@@ -319,8 +360,8 @@ theorem card_vec (n : ℕ) (inst : Fintype (Vector UInt64 n)) :
   rw [@Fintype.card_congr _ _ inst _ (vecEquiv n), Fintype.card_fun, Fintype.card_fin,
     card_uint64, ← pow_mul]
 
-/-- `|Digest256| = 2^256`. -/
-theorem card_digest : Fintype.card Digest256 = 2 ^ 256 := card_vec 4 _
+/-- A digest of `w` words takes `2^(64 w)` values. -/
+theorem card_digest (w : ℕ) : Fintype.card (Digest w) = 2 ^ (64 * w) := card_vec w _
 
 /-- `|KState| = 2^1600`. -/
 theorem card_kstate : Fintype.card KeccakState = 2 ^ 1600 :=
@@ -410,10 +451,10 @@ theorem capEquiv_snd (u : KeccakState) : (capEquiv u).2 = capOf u := by
   rw [capEquiv, splitEquiv_snd]
   rfl
 
-/-- **The capacity of a uniform state takes a given value with probability at most `2^-256`**
-(exactly `2^-576`). -/
-theorem sum_capOf_div_le (c : Fin 9 → UInt64) :
-    (∑ u : KeccakState, ind (capOf u = c)) / Fintype.card KeccakState ≤ 2⁻¹ ^ 256 := by
+/-- **The capacity of a uniform state takes a given value with probability at most `2^-n`**, for
+`n ≤ 576` (exactly `2^-576`). -/
+theorem sum_capOf_div_le_pow (c : Fin 9 → UInt64) {n : ℕ} (hn : n ≤ 576) :
+    (∑ u : KeccakState, ind (capOf u = c)) / Fintype.card KeccakState ≤ 2⁻¹ ^ n := by
   have h := sum_snd_div capEquiv fun c' ↦ ind (c' = c)
   simp only [capEquiv_snd] at h
   rw [h]
@@ -423,9 +464,15 @@ theorem sum_capOf_div_le (c : Fin 9 → UInt64) :
     rw [Fintype.card_fun, Fintype.card_fin, card_uint64, ← pow_mul, Nat.cast_pow, Nat.cast_ofNat]
   calc (∑ c' : Fin 9 → UInt64, ind (c' = c)) / Fintype.card (Fin 9 → UInt64)
       ≤ 1 / 2 ^ 576 := by rw [hcard]; gcongr
-    _ ≤ 2⁻¹ ^ 256 := by
+    _ ≤ 2⁻¹ ^ n := by
       rw [one_div, ← ENNReal.inv_pow]
-      exact ENNReal.inv_le_inv.mpr (pow_le_pow_right₀ (by norm_num) (by norm_num))
+      exact ENNReal.inv_le_inv.mpr (pow_le_pow_right₀ (by norm_num) hn)
+
+/-- **The capacity of a uniform state takes a given value with probability at most `2^-256`**
+(exactly `2^-576`). -/
+theorem sum_capOf_div_le (c : Fin 9 → UInt64) :
+    (∑ u : KeccakState, ind (capOf u = c)) / Fintype.card KeccakState ≤ 2⁻¹ ^ 256 :=
+  sum_capOf_div_le_pow c (by norm_num)
 
 /-! ## The proof of work -/
 

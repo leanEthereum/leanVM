@@ -27,6 +27,7 @@ public import LeanVM.Pcs.Complete.Shapes
 public import LeanVM.Pcs.Complete.Switch
 public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Complete.WithHash
+public import LeanVM.Pcs.Kit
 public import LeanVM.Pcs.Ladder
 public import LeanVM.Pcs.Params.Check
 public import LeanVM.Pcs.Params.Deployed
@@ -46,6 +47,8 @@ public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Main
 public import LeanVM.Pcs.Sound.Moves
 public import LeanVM.Pcs.Sound.OodBind
+public import LeanVM.Pcs.Sound.PartialPoint
+public import LeanVM.Pcs.Sound.PcsExtractor
 public import LeanVM.Pcs.Sound.Rpm.Cost
 public import LeanVM.Pcs.Sound.Rpm.Det
 public import LeanVM.Pcs.Sound.Rpm.Duplex
@@ -54,12 +57,12 @@ public import LeanVM.Pcs.Sound.Rpm.Rom
 public import LeanVM.Pcs.Sound.Rpm.Transfer
 public import LeanVM.Pcs.Sound.Rpm.WithHash
 public import LeanVM.Pcs.Sound.Seedings
-public import LeanVM.Pcs.Sound.TreeSafeOff
 public import LeanVM.Pcs.Sound.VerifierRun
 public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
 public import LeanVM.Pcs.Weights.Prover
 public import LeanVM.Pcs.Weights.State
+public import LeanVM.Pcs.WithHash
 public import LeanVM.Pcs.Zk.Alg.Bad
 public import LeanVM.Pcs.Zk.Alg.BadConds
 public import LeanVM.Pcs.Zk.Alg.BadCount

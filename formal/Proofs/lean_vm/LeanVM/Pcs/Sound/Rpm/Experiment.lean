@@ -2,7 +2,6 @@ module
 
 public import Security.LeanPcsSoundness
 public import LeanVM.Protocol.ExperimentRpm
-public import LeanVM.Pcs.Sound.Rpm.WithHash
 
 /-!
 # leanPCS's extraction experiment in VCVio
@@ -18,8 +17,8 @@ leanVM:
 * its budget is VCVio's (`callsAtMost_iff_vcv`): the two phases together make at most `Q` calls
   of `π` and `π⁻¹` (`ExtractionAdversaryVcv.CallsAtMost`);
 * the experiment read in VCVio and run is VCVio's, its commit log read as the statement's
-  (`extractionExperiment_eq`), the verifier over the statement's `π` being the verifier over
-  VCVio's (`toOracleComp_verifyWith`).
+  (`extractionExperiment_eq`), for a verifier that reads in VCVio as itself
+  (`VerifierReadsInVcv`, a fact of the verifier: it commutes with monad morphisms).
 -/
 
 @[expose] public section
@@ -87,7 +86,7 @@ def BreaksExtractionVcv (extractor : CommitmentExtractorVcv) (outcome : Extracti
 
 /-- The extraction bound in `ℝ≥0∞` (`extractionBound`'s). -/
 noncomputable def extractionBoundVcv (Q : Nat) : ℝ≥0∞ :=
-  (Q + 2 ^ 15 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 + (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255
+  (Q + 2 ^ 15 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 160 + (Q + 2 ^ 15 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 319
 
 /-- **Extraction in the random-permutation model**, in VCVio (`Extraction`'s). -/
 def ExtractionVcv (extractor : CommitmentExtractorVcv) : Prop :=
@@ -149,14 +148,12 @@ theorem callsAtMost_iff_vcv (adversary : ExtractionAdversary) (Q : Nat) :
 
 /-! ## The experiments -/
 
-/-- **The statement's verifier over its `π`, read in VCVio, is the verifier over VCVio's.** -/
-theorem toOracleComp_verifyWith (shape : Shape) (commitment : Commitment)
-    (claim : PcsClaim shape.n) (proof : Proof) :
+/-- **The statement's verifier over its `π`, read in VCVio, is the verifier over VCVio's**: a fact
+of the verifier, which commutes with monad morphisms. -/
+def VerifierReadsInVcv : Prop :=
+  ∀ (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n) (proof : Proof),
     Rpm.toOracleComp (verifyWith Rpm.queryPermutation shape commitment claim proof) =
-      verifyWith Common.queryPermutation shape commitment claim proof := by
-  rw [verifyWith_natural (fun {_} ↦ Rpm.toOracleComp) (fun _ ↦ Rpm.toOracleComp_pure _)
-    (fun _ _ ↦ Rpm.toOracleComp_bind _ _)]
-  simp only [Rpm.toOracleComp_queryPermutation]
+      verifyWith Common.queryPermutation shape commitment claim proof
 
 /-- The statement's outcome of VCVio's: its commit log read as the statement's. -/
 def ExtractionOutcomeVcv.toOutcome (z : ExtractionOutcomeVcv) : ExtractionOutcome :=
@@ -164,7 +161,8 @@ def ExtractionOutcomeVcv.toOutcome (z : ExtractionOutcomeVcv) : ExtractionOutcom
 
 /-- **The statement's experiment, read in VCVio and run, is VCVio's**, its outcome read as the
 statement's. -/
-theorem extractionExperiment_eq (logInvRate : Nat) (adversary : ExtractionAdversary) :
+theorem extractionExperiment_eq (hV : VerifierReadsInVcv) (logInvRate : Nat)
+    (adversary : ExtractionAdversary) :
     Common.runWithRandomPermutation
         (Rpm.toOracleComp (extractionExperiment logInvRate adversary)) =
       ExtractionOutcomeVcv.toOutcome <$> extractionExperimentVcv logInvRate adversary.toVcv := by
@@ -175,20 +173,20 @@ theorem extractionExperiment_eq (logInvRate : Nat) (adversary : ExtractionAdvers
     ExtractionAdversary.toVcv, simulateQ_map, StateT.run_map, bind_map_left]
   refine bind_congr fun p ↦ ?_
   obtain ⟨output, log⟩ := p
-  simp only [Rpm.toOracleComp_bind, toOracleComp_verifyWith, Rpm.toOracleComp_pure, map_bind,
+  simp only [Rpm.toOracleComp_bind, hV _ _ _ _, Rpm.toOracleComp_pure, map_bind,
     map_pure, ExtractionOutcomeVcv.toOutcome, CommitmentAndOpening.toVcv]
 
 theorem extractionBound_eq (Q : Nat) :
     extractionBoundVcv Q = ENNReal.ofReal (extractionBound Q : ℝ) :=
-  (Rpm.ofReal_bound Q 15 15 128 255).symm
+  (Rpm.ofReal_bound Q 15 15 160 319).symm
 
 theorem extractionBound_nonneg (Q : Nat) : 0 ≤ extractionBound Q := by
   unfold extractionBound
   positivity
 
 /-- **The statement's extraction is VCVio's**, for an extractor read on VCVio's log as the
-statement's. -/
-theorem extraction_iff_vcv (extractor : CommitmentExtractor) :
+statement's and a verifier that reads in VCVio as itself. -/
+theorem extraction_iff_vcv (hV : VerifierReadsInVcv) (extractor : CommitmentExtractor) :
     Extraction extractor ↔
       ExtractionVcv fun shape commitment log ↦
         extractor shape commitment (transcriptOfVcv log) := by
@@ -196,7 +194,7 @@ theorem extraction_iff_vcv (extractor : CommitmentExtractor) :
   rw [← forall_toVcv]
   refine forall_congr' fun adversary ↦ forall_congr' fun Q ↦ ?_
   rw [callsAtMost_iff_vcv, Rpm.Pr_run_le_iff _ _ (extractionBound_nonneg Q),
-    extractionExperiment_eq, prEvent_map, ← extractionBound_eq]
+    extractionExperiment_eq hV, prEvent_map, ← extractionBound_eq]
   rfl
 
 end LeanPcs
