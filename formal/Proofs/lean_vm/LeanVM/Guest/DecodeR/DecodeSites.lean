@@ -273,7 +273,7 @@ end Witness
 the entries, the children's walks, then the readers, the dictionary an argument of each. -/
 noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
-  let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
+  let d := replayR prog L genPows S (tablesR d κ prog) Registers.initial
   let outs := kidOutsR cellTabs whirTabs (bytecodeWords prog) d L dl₀
     (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0
   ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs d L dl₀ outs⟩
@@ -287,7 +287,7 @@ theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d 
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
     omega
   obtain ⟨h0, hc0, -⟩ := tablesR_ok hl he hN
-  have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
+  have hd := (tables_replayR prog L genPows S Registers.initial h0 hc0).1
   unfold decodeSites decodeR
   dsimp only
   have h256 : 256 ≤ 2 ^ max κ prog.logSize :=

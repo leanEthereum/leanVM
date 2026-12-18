@@ -1,12 +1,12 @@
 /-
   The inputs of `scripts/decoder-tables` and `scripts/decoder-table-chunks`, from the built modules:
-  one line each, `entries: …` (`--entries`), `rows: …` (`--row-lengths`) and `sites: …`
-  (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells).
+  one line each, `entries: …` (`--entries`) and `sites: …` (`--site-cells`, each site of
+  `Guest/Sites/Inventory.lean`'s place codes, off the back end's table of place codes).
   Run from lean_vm after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
 import LeanVM.Guest.DecoderTables.GuestTables
-import LeanVM.Guest.Glob
+import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Sites.Inventory
 
 open LeanVM.Core LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
@@ -14,8 +14,8 @@ open LeanVM.Core LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
 #eval IO.println s!"entries: {(Data.headers.take nFns).map (·.entryPc)}"
 open Lean Meta in
 /-- The list literal `e`, its elements by `f`, through the constants and `have`s naming its parts
-(`guestLocsWins*` names each function's windows, a window's chunks name the next one): the frame
-cells are data the kernel reads, with no compiled code to run. -/
+(`guestPlacesRuns*` names each function's runs): the place codes are data the kernel reads, with no
+compiled code to run. -/
 partial def listOf {α : Type} (f : Expr → MetaM α) (e : Expr) : MetaM (List α) := do
   match e with
   | .letE _ _ v b _ => listOf f (b.instantiate1 v)
@@ -29,12 +29,12 @@ partial def listOf {α : Type} (f : Expr → MetaM α) (e : Expr) : MetaM (List 
     | _, _ => throwError "not a list literal: {e}"
 
 open Lean Meta in
-/-- Each function's frame cells (`guestLocs`), off `guestLocsWins`' value. -/
+/-- Each function's place codes (`guestPlaces`), off `guestPlacesRuns`' value. -/
 def locsOf : MetaM (Array (Array Nat)) := do
   let nat (e : Expr) : MetaM Nat := do
     let some n := e.rawNatLit? <|> e.nat? | throwError "not a numeral: {e}"
     return n
-  let rows ← listOf (listOf (listOf nat)) (mkConst ``guestLocsWins)
+  let rows ← listOf (listOf (listOf nat)) (mkConst ``guestPlacesRuns)
   return (rows.map fun ws ↦ ws.flatten.toArray).toArray
 
 /-- Site `i`'s cells, in order: each row's reads', or each row's, all its reads at one cell. -/
@@ -47,12 +47,11 @@ def siteCells (locs : Array (Array Nat)) (i : Nat) : Site → Except String (Lis
       pure (cs.headD 0)
   | .whole j => pure (locs.getD j #[]).toList
 where
-  /-- Function `j`'s cell of value `v`. -/
+  /-- Function `j`'s place code of value `v`. -/
   cellAt (j v : Nat) : Nat := (locs.getD j #[]).getD v 0
 
 #eval show Lean.Meta.MetaM Unit from do
   let locs ← locsOf
-  IO.println s!"rows: {locs.toList.map (·.size)}"
   match all.zipIdx.mapM fun (s, i) ↦ siteCells locs i s with
   | .ok cs => IO.println s!"sites: {cs}"
   | .error e => throwError e

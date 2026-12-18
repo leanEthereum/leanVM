@@ -267,9 +267,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have c2 := discreteLogTablesC_le
   have c3 := genPows_c0_le
   have c4 := tablesRC_le (d := Dict.empty) (fresh_empty tagEntries) hm
-  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory
-    (discreteLogWith discreteLogTables)
-    (pdl₀ := fun x ↦ decoderFlatDC.lam0.price discreteLogTables x + capture 1) Fast.genPows
+  have c5 := replayR_c0_le guestProgram (by omega) (by omega) t.memory Fast.genPows
     t.stepCount Registers.initial hS
     (replayOK_tablesR (fresh_empty tagLanes) (fresh_empty tagEntries) hm)
   have c6 := cellTabs_c0_le

@@ -118,7 +118,7 @@ theorem lookup_map_self {β : Type} (v : String → β) (s : String) :
       exact lookup_map_self v s ns
 
 /-- **Pops with the pushes' entries stream by stream are the grouped pushes.** -/
-theorem streamsOf_group {ps : List Pop} {pushes : List (String × List E)} (h : SameStreams ps pushes) :
+theorem streamsOf_group {ps : List Pop} {pushes : List (String × List E)} (h : Memory.SameStreams ps pushes) :
     StreamsOf ps (Prover.group pushes) := by
   obtain ⟨hnd, hmem⟩ := pushNames_spec pushes [] List.nodup_nil
   have hg : Prover.group pushes = (pushNames pushes []).map fun n ↦ (n, (pushes.filter (·.1 == n)).map (·.2)) :=
@@ -164,9 +164,9 @@ theorem guest_ext {κ₀ : ℕ} {W : World κ₀} (hW : W.Compiled) (hC : ∀ tf
     (hcore : W.core = coreProgram) {hdr : E × E} {T : Memory.Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hR : RunHyps W hdr T M)
     (hhint : T.HintsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop))
-    (hex : T.Every (ExactAt coreProgram M.read)) {bytecode : List K} {seed : LeanVM.Protocol.Digest}
+    (hex : T.Every (ExactAt coreProgram M.read)) {bytecode : List K} {seed : LeanVM.Protocol.Digest256}
     {s : LeanVM.Node.NodeStatement} {w : LeanVM.Node.NodeWitness}
-    (hss : SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w)) :
+    (hss : Memory.SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w)) :
     ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) ∧
     ∀ ν (rd : Reader), LeanVM.Guest.Memory.HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →

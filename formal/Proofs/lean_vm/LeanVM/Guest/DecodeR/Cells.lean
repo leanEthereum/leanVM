@@ -6,52 +6,62 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 public import LeanVM.Guest.Sites.Cells
-import LeanVM.Guest.DecoderTables.LanesCheck
-public import LeanVM.Guest.DecoderTables.Lanes
-import LeanVM.Guest.SoundFacts
-import LeanVM.Guest.SoundBase
 
 /-!
 # The sites' cells, as the readers read them
 
 The readers of `decodeSites` read a frame's words at the cells of the decoder's frame reads
-(`Guest/Sites/Inventory.lean`), never through a table of every function's cells: `cellTabs`, each
-site's packed cells (`Sites/Cells.lean`, four 16-bit cells a number) as an array, built once.
+(`Guest/Sites/Inventory.lean`), never through a table of every function's place codes:
+`cellTabs`, each site's packed codes (`Sites/Cells.lean`, four 16-bit codes a number) as an array,
+built once.
 They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
 `siteList` (a site's first cells), and this module turns each site's fact (`Site.Ok`, its `_ok`,
-given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
+given `conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
 `siteList_line`. A change of the sites' layout is a change here.
 -/
 
 /-!
-## The sites' cells are the frame-cell table's
+## The sites' codes are the table's
 
-The functional decoder reads a frame's word of function `j`'s value `v` at `locAt j v`, off the
-packed table of every function's cells (`Guest/DecoderTables/Lanes.lean`). That is the certificate's
-cell `cellOf j v`, which each site's literal holds at its reads
-(`Sites/Cells.lean`), given that the certificates' windows are consecutive (`conts`, the static
-checks'): the sites' cells read what the table does.
+The functional decoder reads a frame's word of function `j`'s value `v` through its place code
+`cellOf j v` (`DecoderTables.guestPlaces`), which each site's literal holds at its reads
+(`Sites/Cells.lean`), given that every function's runs of codes are its codes (`conts`, decided
+here): the sites' codes read what the table does.
 -/
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
+open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 
-/-- **Every certificate's windows are consecutive**: a function's by its static checks; there are
-none in `__jump_tables`' certificate and past the functions. -/
+/-- **Every function's runs of place codes are its codes**, every run but the last of `1024`. -/
+theorem runs_flatten : guestPlacesList = guestPlacesRuns.map List.flatten := by
+  decide +kernel
+
+theorem runs_full : guestPlacesRuns.all (fun rs ↦ rs.dropLast.all (·.length == 1024)) = true := by
+  decide +kernel
+
 theorem conts : Conts := by
   intro j
-  rcases Nat.lt_or_ge j nFns with h | h
-  · rcases Nat.eq_zero_or_pos j with rfl | h1
-    · exact ⟨rfl, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
-    · exact (End.staticOk_of h1 h).cont
-  · have hd : listElementOrDefault Data.certs j default = default :=
-      nth_of_le (End.certs_length ▸ h)
-    unfold certOf
-    rw [hd]
-    exact ⟨rfl, fun _ hi ↦ absurd hi (Nat.not_lt_zero _)⟩
+  constructor
+  · have h : guestPlaces.getD j #[] = (guestPlacesList.getD j []).toArray := by
+      simp only [guestPlaces, guestPlacesLit, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
+        List.getElem?_map, List.getD_eq_getElem?_getD]
+      cases guestPlacesList[j]? <;> rfl
+    rw [h, List.toList_toArray, runs_flatten, runsOf, List.getD_eq_getElem?_getD,
+      List.getElem?_map, List.getD_eq_getElem?_getD]
+    cases guestPlacesRuns[j]? <;> rfl
+  · intro w hw
+    rcases hj : guestPlacesRuns[j]? with _ | rs
+    · simp [runsOf, List.getD_eq_getElem?_getD, hj] at hw
+    · have hr : runsOf j = rs := by simp [runsOf, List.getD_eq_getElem?_getD, hj]
+      rw [hr] at hw ⊢
+      have h1 := List.all_eq_true.mp runs_full rs (List.mem_of_getElem? hj)
+      have h2 := List.all_eq_true.mp h1 (rs.getD w []) (by
+        rw [List.getD_eq_getElem _ _ (by omega), ← List.getElem_dropLast (by simp; omega)]
+        exact List.getElem_mem _)
+      simpa using h2
 
 end
 
@@ -135,25 +145,23 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 
 /-! ## `main`'s and `aggregate_claims`' sites -/
 
-/-- Past `main`'s cells, its packed cells are `0`. -/
+/-- Past `main`'s codes, its packed cells are `0`. -/
 theorem main_pad :
-    ((List.range' (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length
+    ((List.range' (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size
       (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
   decide +kernel
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
-  have hL : (certOf (fn_idx% «main»)).locs.length =
-      (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length := by
-    rw [LeanVM.Guest.DecoderTables.guestLocsList_eq _ (by decide)]
-  by_cases hk : k < (certOf (fn_idx% «main»)).locs.length
+  by_cases hk : k < (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size
   · exact ((mainRow_ok conts).whole hk).symm
-  · rw [cellOf, List.getD_eq_default _ _ (by omega)]
-    by_cases h4 : k < (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length +
+  · rw [cellOf, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
+    by_cases h4 : k < (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size +
         4 * mainRowCells.length
     · have := List.all_eq_true.mp main_pad k (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       simpa using this
     · rw [cell, List.getD_eq_default _ _ (by omega), Nat.zero_shiftRight, Nat.zero_and]
+      rfl
 
 theorem aggWords_at :
     siteAt cellTabs.aggWords 0 =

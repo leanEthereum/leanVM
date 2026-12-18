@@ -45,7 +45,7 @@ def maxModule : Nat := 9000
 their placed functions out). -/
 def bigMin : Nat := 1000
 /-- `guest-cpleval`'s run modules' budget of instructions (its `maxModule`). -/
-def cplMaxModule : Nat := 9000
+def cplMaxModule : Nat := 6500
 /-- A big entry's run of top-level statements: its budget of instructions. -/
 def maxRun : Nat := 1500
 /-- A big entry's run of arms: its budget of instructions. -/

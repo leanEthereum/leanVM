@@ -25,11 +25,10 @@ __pycache__/
 
 # What `Proofs/lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /formal/Spec/Data/
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestPlaces/
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
+/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestRuns.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Deployed/Data.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/All.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Compiled/Cpl/Eval/B[0-9]*.lean
@@ -122,7 +121,6 @@ __pycache__/
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /formal/Proofs/lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/formal/Proofs/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/XmssTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Fast/SphincsTables.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Sites/Cells.lean

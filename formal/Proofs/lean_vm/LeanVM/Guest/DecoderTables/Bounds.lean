@@ -9,8 +9,7 @@ import Clean.Circuit.Explicit
 
 The largest entry pc (below `2^19`), argument count (at most `24`) and return count (at most `8`)
 of the guest's tables (`GuestTables.lean`, literals of the decoder program), and how often an entry
-pc repeats (never: they increase, a linear check); the frame cells' bound is
-`guestLocsList_lt` (`Locs.lean`). From them, read at any index: `entry_lt`, `argCount_le`,
+pc repeats (never: they increase, a linear check). From them, read at any index: `entry_lt`, `argCount_le`,
 `retCount_le`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
 -/
 
@@ -94,15 +93,6 @@ theorem pcFold_getD : ∀ (l : List ℕ) (m : SortedMap ℕ (List ℕ)) (k : ℕ
     · subst h
       simp
     · simp [h]
-
-/-! ## The preconditions' known words -/
-
-open LeanVM.Guest.Exec LeanVM.Guest.Fast in
-/-- The exponent of a known word (`Sym`): `0` for `zero`. -/
-@[expose] def symExp : Sym → ℕ
-  | .zero => 0
-  | .gp e => e
-  | .fpg e => e
 
 end
 

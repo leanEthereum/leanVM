@@ -38,7 +38,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t)
     (hd : PowsOK d' tagLanes (2 ^ max t.logMemorySize guestProgram.logSize))
     (hframes : framesR d' t.memory =
-      frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
+      frameVFastN (selfTest (readTable (powTable t.logMemorySize) t.memory))
         (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
           t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
         (readTable (powTable t.logMemorySize) t.memory)) {c : ℕ}
@@ -61,11 +61,6 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
   have hls : Lanes256 d' := ⟨_, hd, hN, h256⟩
   have hdl' := dlR_spec hd hN hdl
   have hrd := rdR_eq hd hN hκN t.memory
-  have hσ : End.mainValWith t.memory.read = Check.valG t.memory 1 (certOf 1) := by
-    funext v
-    unfold End.mainValWith Check.valG
-    generalize (certOf 1).locs.getD v.idx 0 = o
-    rfl
   have hV : framesR d' t.memory = fun k ↦ replayFrameV t.memory (canonIndex k) := by
     rw [hframes, readTable_powTable hκ64, statesTable_eq hκ64]
     funext k
@@ -75,8 +70,8 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
       (subArgs t.memory.read (End.mainValWith t.memory.read) c) [])
       (framesR d' t.memory) (cursorLenWith (dlR d' dl₀)) := by
     rw [hr, subArgsR_eq, vsPiR_eq d' hls, hrd]
-  have hcK : c < nKids (Check.valG t.memory 1 (certOf 1)) := by
-    rw [mw_eq d' t.memory, gLogR_eq hdl', hrd, hσ] at hc
+  have hcK : c < nKids (End.mainValWith t.memory.read) := by
+    rw [mw_eq d' t.memory, gLogR_eq hdl', hrd] at hc
     exact hc
   have h1 := End.kid_scalars_le hD hv hcK
   unfold kidFrame at h1
@@ -102,7 +97,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
     (hD : End.DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ} :
-    let d' := replayR dl₀ guestProgram t.memory genPows t.stepCount
+    let d' := replayR guestProgram t.memory genPows t.stepCount
       (tablesR d t.logMemorySize guestProgram) Registers.initial
     c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]")) →
     let r := vsPiR cellTabs whirTabs d' t.memory dl₀
@@ -110,7 +105,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 369 ∧
       ∀ phase ∈ r.openings, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   intro d' hc r
-  obtain ⟨hd, hframes⟩ := framesR_replay hl he hdl hv
+  obtain ⟨hd, hframes⟩ := framesR_replay hl he hv
   exact kidRead_valid_of hdl hD hv hd hframes hc rfl
 
 end

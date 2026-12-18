@@ -19,12 +19,12 @@ public import LeanVM.Facts.Guest
 
 `decode` reads, off a memory `L`, through the sorted table of its `2^κ` addresses
 (`Located.readTable`, `Extraction.Fast.powTable`, the extractor's binary search), the IV and the
-statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's cells, `mainValWith`)
-and the witness `B1.Main.decWitV` off `main`'s valuation, the memory and the **replayed** frame map
-(`Located.frameVFast`): the run from `(g^0, 1)` stepped through the tables (`Located.statesTable`),
-each call given the valuation of the first frame at which the run entered its callee, its
-precondition holding there (decided, `Located.preTest`) and its argument and return cells holding
-the call's words. So each leanXMSS and leanSPHINCS signature is read off the frames of its check,
+statement from `main`'s frame (`fp = 1`, the words of `main`'s places there, read off the back
+end's table of places, `mainValWith`) and the witness `B1.Main.decWitV` off `main`'s valuation, the
+memory and the **replayed** frame map (`Located.frameVFast`): the run from `(g^0, 1)` stepped
+through the tables (`Located.statesTable`), each call given the valuation by places of the first
+frame at which the run entered its callee, its self test passing there (decided,
+`Located.selfTest`) and its argument and return words the call's. So each leanXMSS and leanSPHINCS signature is read off the frames of its check,
 the DA matrix off `da_verify`'s and its callees' frames, each child's proof off its `verify_sub`
 frame and the memory (`VerifySub.vsBytesOf`), the batching's hints off `aggregate_claims`' frame
 and the memory.
@@ -53,9 +53,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Node LeanVM.Guest.B1
 
 attribute [local instance] lexOrd
 
-/-- The words of `main`'s certificate's cells at `fp = 1`, read with `rd` (`Check.valG`). -/
-noncomputable def mainValWith (rd : Reader) : Val :=
-  fun v ↦ Located.wordWith rd 1 ((certOf 1).locs.getD v.idx 0)
+/-- The words of `main`'s places at `fp = 1`, read with `rd` off the back end's table of places. -/
+def mainValWith (rd : Reader) : Val :=
+  fun v ↦ placeWith rd 1 ((DecoderTables.guestPlaces.getD 1 #[]).getD v.idx 0)
 
 /-- **The guest's decoder**, by replay: through the sorted table of the memory's addresses
 (`Extraction.Fast.powTable`, the extractor's), the IV and the statement off `main`'s frame, the
@@ -68,7 +68,7 @@ noncomputable def decode : MemoryDecoder := fun {κ} L ↦
     Located.replayFuel ⟨addressOfIndex 0, 1⟩
   let σ := mainValWith rd
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
-    B1.Main.decWitV σ rd (Located.frameVFast (Located.preTest rd) states rd) (VerifySub.vsBytesOf bytecode)⟩
+    B1.Main.decWitV σ rd (Located.frameVFast (Located.selfTest rd) states rd) (VerifySub.vsBytesOf bytecode)⟩
 
 end
 end LeanVM.Guest.End

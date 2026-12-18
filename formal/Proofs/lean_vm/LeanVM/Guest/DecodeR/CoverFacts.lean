@@ -65,19 +65,19 @@ variable {input : PublicInput} {t : Execution guestProgram}
 theorem memOk_valid (hv : ValidExecution guestProgram input t) : MemOk t.memory.read :=
   ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
 
-/-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s certificate), on
+/-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s places), on
 its memory, the decoder's obligations holding. -/
 theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     MainFacts (Located.RLg t.memory) t.memory.read
       (End.mainValWith t.memory.read) := by
   have hm := memOk_valid hv
-  have hV := Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv
+  have hV := Located.unfoldsV_replay Located.placesAgree hv
   exact main_facts (unfolds_of_V hV) (Located.rlg_le_rel t.memory) hm
     exponent_tables_holds hD.claimList
     (fun _ h ↦ ⟨_, _, loop2Out_ofV Sig.verify_lean_xmss_sound hV h⟩)
     (fun _ h ↦ ⟨_, _, loop3Out_ofV Sig.verify_lean_sphincs_sound
       (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh) hV (hD.layer input t hv) h⟩)
-    (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv).1
+    (End.mainBodyP_of hv).1
 
 /-- **On a valid execution, every slot of the coverage table holds `g^k`, `k` below the memory's
 size.** -/

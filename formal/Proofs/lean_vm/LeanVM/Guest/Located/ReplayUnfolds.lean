@@ -7,33 +7,32 @@
 module
 
 public import LeanVM.Guest.Located.Replay
-import LeanVM.Guest.SoundFacts
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.EndLoc
 import LeanVM.Protocol.Extraction.Run
-import LeanVM.Guest.SoundBase
+import LeanVM.Guest.B1.Sig.Frame
 import Clean.Circuit.Expression
 import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The replayed frame map unfolds the located relation
 
-`unfoldsV_replay`, apart from the replay (`Located/Replay.lean`): it reads the jump table off the
-kernel's checks of the windows (`End.jtHolds_of`), so the replay and what reads it build beside
-the checks.
+`unfoldsV_replay`, apart from the replay (`Located/Replay.lean`): the callee's contract
+(`End.globSpec`, the back end's correctness at the guest) gives its body at the frame the replay
+finds, so the replay builds beside the back end's proofs.
 -/
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
-open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecoderTables
+open LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section
 
 /-- **The located relation unfolds along the replayed frame map**, on a valid execution: the frame
-the replay finds for a call is one the run entered the callee at, its precondition holding and its
-cells holding the call's words, so the callee's contract gives its body there. -/
-theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
+the replay finds for a call is one the run entered the callee at, its self test passing and its
+words the call's, so the callee's contract gives its body there. -/
+theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
     UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
   obtain ⟨κ, L, T⟩ := t
@@ -45,7 +44,6 @@ theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Executio
   have hT : run guestProgram L T ⟨addressOfIndex 0, 1⟩ = some (Registers.final guestProgram) :=
     safe_of_validExecution hv
   have hTi : run guestProgram L T Registers.initial = some (Registers.final guestProgram) := hv.2
-  have hjt : JTHolds glob L := End.jtHolds_of (End.safe_jumpTables hT).1
   have hfuel : T ≤ replayFuel := (steps_lt_replayFuel hTi).le
   have hV : replayFrameV L = frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L
       replayFuel ⟨addressOfIndex 0, 1⟩) L.read := by
@@ -54,56 +52,82 @@ theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Executio
   show UnfoldsV L.read (RLg L) (replayFrameV L)
   rw [hV]
   intro f args rets h
-  obtain ⟨fn, fp, hfind, ⟨-, j, hname, hpre, ⟨n, hn⟩, hw1, hw2⟩, -, -⟩ :=
+  rw [RLg_eq] at h
+  obtain ⟨-, fp, -, ⟨-, hpre, ⟨n, hn⟩, tf, htf, hname, hw1, hw2⟩, -, -⟩ :=
     (relL_iff coreProgram f args rets).mp h
+  obtain ⟨j, hj1, hj2, rfl⟩ := mem_guestTraced htf
+  obtain rfl : j = f := (coreOf_id hj1 hj2).symm.trans hname
+  have hj2' : 2 ≤ j := by
+    by_contra hlt
+    obtain rfl : j = 1 := by omega
+    exact hpre.1 rfl
+  have hent : (guestW L).ent j = guestEntries.getD j 0 := by
+    rw [guestEntries_fnOf hj2]
+    exact ent_fnOf Compiled.guest_compiles hj2
+  have hprog : (guestW L).prog = guestProgram := Compiled.guestWorld_prog Compiled.guest_compiles
+  rw [hent, hprog] at hn
+  have hargs : guestArgCounts.getD j 0 = (coreOf j).params.length := guestArgCounts_coreOf hj2
+  have hrets : guestRetCounts.getD j 0 = (infoOf j).2.2.1 := guestRetCounts_eq j hj1 hj2
+  obtain ⟨tf', htf', hnm, hreg, hU⟩ := hpre.2.2
+  obtain rfl := tf_eq htf' hj1 hj2 hnm
   -- the run entered `j` at `fp`: a candidate
-  have hmem : (⟨addressOfIndex (glob.sig j).entry, fp⟩ : Registers K) ∈ states :=
+  have hmem : (⟨addressOfIndex (guestEntries.getD j 0), fp⟩ : Registers K) ∈ states :=
     mem_statesIn hS hn ((run_le_of_halts hT hn).trans hfuel)
-  have hj : j < nFns := by
-    have := hpre.1
-    simp only [glob, good, Bool.and_eq_true, Nat.blt_eq] at this
-    exact this.2
-  have htest : enteredTest L.read f args rets ⟨addressOfIndex (glob.sig j).entry, fp⟩ j = true := by
-    simp only [enteredTest, Bool.and_eq_true]
-    exact ⟨⟨⟨⟨by simp, decide_eq_true hname⟩, (preTest_iff hjt hpre.2.2.2.2.2).mpr hpre⟩,
-      decide_eq_true hw1⟩, decide_eq_true hw2⟩
+  have htest : enteredTest L.read j args rets
+      ⟨addressOfIndex (guestEntries.getD j 0), fp⟩ j = true := by
+    have hs : selfTest L.read j fp = true := (selfTest_iff hj1 hj2).mpr ⟨hj2', hreg⟩
+    simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq, and_true, true_and, hs]
+    exact ⟨by rw [hargs]; exact hw1.symm, by rw [hargs, hrets]; exact hw2.symm⟩
   -- the replay finds a frame
-  obtain ⟨fp', hfirst⟩ : ∃ fp', firstEntered states L.read f args rets = some fp' := by
+  obtain ⟨fp', hfirst⟩ : ∃ fp', firstEntered states L.read j args rets = some fp' := by
     unfold firstEntered
-    rcases hs : states.findSome? (fun r ↦ if (List.range nFns).any (enteredTest L.read f args rets r)
-        then some r.fp else none) with _ | fp'
+    rcases hs : states.findSome? (fun r ↦ if (List.range nFns).any
+        (enteredTest L.read j args rets r) then some r.fp else none) with _ | fp'
     · have := List.findSome?_eq_none_iff.mp hs _ hmem
-      rw [ite_eq_left (List.any_eq_true.mpr ⟨j, List.mem_range.mpr hj, htest⟩)] at this
+      rw [ite_eq_left (List.any_eq_true.mpr ⟨j, List.mem_range.mpr hj2, htest⟩)] at this
       cases this
     · exact ⟨fp', rfl⟩
   obtain ⟨r, hr, hsome⟩ := List.exists_of_findSome?_eq_some hfirst
   split at hsome
   · rename_i hany
     obtain rfl := Option.some.inj hsome
-    obtain ⟨j', -, htest'⟩ := List.any_eq_true.mp hany
-    simp only [enteredTest, Bool.and_eq_true] at htest'
-    obtain ⟨⟨⟨⟨hpc, hname'⟩, hpre'⟩, hw1'⟩, hw2'⟩ := htest'
-    have hpc : r.pc = addressOfIndex (glob.sig j').entry := of_decide_eq_true hpc
-    have hname' : (glob.sig j').id = f := of_decide_eq_true hname'
-    have hw1' : frameWords L r.fp 2 (glob.sig j').nargs = args := of_decide_eq_true hw1'
-    have hw2' : frameWords L r.fp (2 + (glob.sig j').nargs) (glob.sig j').nret = rets :=
-      of_decide_eq_true hw2'
-    obtain rfl : j' = j := hname'.trans hname.symm
-    have hpre'' := (preTest_iff hjt (semHolds_of_args (End.sigSem_args hj) (hw1.trans hw1'.symm)
-      hpre.2.2.2.2.2)).mp hpre'
-    obtain ⟨n', hn'⟩ := run_of_mem_statesIn hS hr
-    have hreg : r = ⟨addressOfIndex (glob.sig j').entry, r.fp⟩ := regs_ext hpc rfl
-    rw [hreg] at hn'
-    obtain ⟨-, -, -, -, ⟨⟨fn', hfind', hp', hb'⟩, -, -⟩, -⟩ :=
-      End.globSpec hb2 h16 h32 j' r.fp (T - n') hpre'' ⟨safe_of_halts hT hn', ⟨n', hn'⟩⟩
-    rw [hname'] at hfind' hp' hb'
-    rw [hw1'] at hp'
-    rw [hw2'] at hb'
-    refine ⟨fn', hfind', ?_, ?_⟩
-    · simp only [frameVWith, hfirst]
-      exact hp'
-    · simp only [frameVWith, hfirst]
-      exact hb'
+    obtain ⟨j', hj', htest'⟩ := List.any_eq_true.mp hany
+    have hj'2 : j' < nFns := List.mem_range.mp hj'
+    simp only [enteredTest, Bool.and_eq_true, decide_eq_true_eq] at htest'
+    obtain ⟨⟨⟨⟨hpc, hname'⟩, hself'⟩, hw1'⟩, hw2'⟩ := htest'
+    have hj'1 : 2 ≤ j' := by
+      simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at hself'
+      exact hself'.1.1
+    obtain rfl : j' = j := hname'
+    rw [hargs] at hw1'
+    rw [hargs, hrets] at hw2'
+    have hself := ((selfTest_iff hj1 hj2).mp hself').2
+    have hpre' : (guestW L).Pre j r.fp := by
+      refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, rfl, hself, ?_⟩
+      have hw : LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length =
+          LeanVM.Compiler.frameWords L fp 2 (coreOf j).params.length := hw1'.trans hw1
+      show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length)
+      rw [hw]
+      exact hU
+    obtain ⟨n', hrun⟩ := run_of_mem_statesIn hS hr
+    have hreg' : r = ⟨addressOfIndex ((guestW L).ent j), r.fp⟩ := by
+      rw [hent]; exact regs_ext hpc rfl
+    rw [hreg'] at hrun
+    have hsr : SafeReached guestProgram L (T - n')
+        ⟨addressOfIndex ((guestW L).ent j), r.fp⟩ :=
+      ⟨safe_of_halts hT hrun, ⟨n', hrun⟩⟩
+    obtain ⟨-, -, -, -, ⟨tf'', htf'', hnm', hbody, -⟩, -⟩ :=
+      End.globSpec h16 h32 j r.fp (T - n') hpre' hsr
+    obtain rfl := tf_eq htf'' hj1 hj2 hnm'
+    have hrow : frameVWith states L.read j args rets =
+        fun v ↦ placeWith L.read r.fp ((guestPlaces.getD j #[]).getD v.idx 0) := by
+      simp only [frameVWith, hfirst]
+    have hagree := hpa j hj1 hj2 L r.fp
+    refine ⟨coreOf j, coreOf_find hj1 hj2, ?_, ?_⟩
+    · rw [hrow, ← hw1', List.map_congr_left fun v hv => hagree v (List.mem_append_left _ hv)]
+      exact hbody.1
+    · rw [hrow, ← hw2', B1.Sig.holdsList_congr _ fun v hv => hagree v (List.mem_append_right _ hv)]
+      exact hbody.2
   · cases hsome
 
 end

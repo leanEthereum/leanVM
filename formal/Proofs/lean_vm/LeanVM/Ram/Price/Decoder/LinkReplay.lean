@@ -7,70 +7,18 @@ import LeanVM.Ram.Price.Decoder.Replay
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Guest.DecoderTables.Bounds
-public import LeanVM.Ram.Price.Decoder.PreShape
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
-# The fast decoder's prices: the precondition's lists
+# The decoder compiled: the step and the self test
 
-Function `j`'s entry of the preconditions' table (`preTable`) as the lists its test walks
-(`preLists`), of the deployed table's shape (`preLists_shape`, from `preTable_shape8`): at most one
-entry check, at most `8` bounds and memory cells, offsets and exponents below `2^7`, logarithms'
-bounds at most `256` (`laneBound`). The compiled test is bounded below.
--/
-
-namespace LeanVM.Guest.DecodeR
-
-open LeanVM.Core LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
-
-@[expose] public section
-
-/-- The lists function `j`'s precondition test walks: its entry of the table (`preTable`), none
-when it has nothing to check. -/
-noncomputable def preLists (j : ℕ) :
-    List (ℕ × Exec.Sym) × List (ℕ × ℕ) × List (ℕ × ℕ × ℕ) :=
-  match preTable.getD j none with
-  | none => ([], [], [])
-  | some t => (t.env, t.pre, t.mem)
-
-/-- **The lists' shape** (`preTable_shape8`). -/
-theorem preLists_shape (j : ℕ) :
-    (preLists j).1.length ≤ 1 ∧ (preLists j).2.1.length + (preLists j).2.2.length ≤ 8 ∧
-      (∀ p ∈ (preLists j).1, p.1 < 2 ^ 7 ∧ symExp p.2 < 2 ^ 7) ∧
-      (∀ p ∈ (preLists j).2.1, p.1 < 2 ^ 7 ∧ p.2 ≤ 256) ∧
-      (∀ m ∈ (preLists j).2.2, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 256) := by
-  unfold preLists
-  split
-  · simp
-  · rename_i t ht
-    have hmem : some t ∈ preTable.toList := by
-      unfold Array.getD at ht
-      split at ht
-      · rw [← ht]; exact Array.getElem_mem_toList _
-      · cases ht
-    have hs := List.all_eq_true.mp preTable_shape8 (some t) hmem
-    simp only [Option.all_some, preShape8, Bool.and_eq_true, decide_eq_true_eq,
-      List.all_eq_true] at hs
-    obtain ⟨⟨⟨⟨he, hpm⟩, hE⟩, hP⟩, hM⟩ := hs
-    exact ⟨he, hpm, hE, hP, fun m hm ↦ ⟨(hM m hm).1.1, (hM m hm).1.2, (hM m hm).2⟩⟩
-
-end
-
-end LeanVM.Guest.DecodeR
-
-/-!
-# The decoder compiled: the step and the precondition
-
-On a dictionary whose lane values are words (`LanesSmall`), the fallback logarithm priced at most
-`Dl`:
+On a dictionary whose lane values are words (`LanesSmall`):
 
 * the unchecked step (`stepRC_le`): `5700`;
-* the powers `g^o`, `o < 128`, off the table (`gpowAt_c0_le`), a known word's value
-  (`symValAt_c0_le`), a read compared (`readIs_c0_le`), a power below a bound
-  (`isPowBelowR_c0_le`);
-* **a function's precondition** (`preRC_le`): its entry checks, bounds and memory bounds, at most
-  one, eight and eight (`preLists_shape`), every bound off the lane table: `37100`.
+* the powers `g^o`, `o < 128`, off the table (`gpowAt_c0_le`);
+* **a function's self test** (`selfRC_le`): its registered flag, and for a registered loop helper
+  the word past its arguments compared with the frame's pointer: `4000`.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -114,116 +62,17 @@ theorem gpowAt_c0_le (Pw : Array E) {o : ℕ} (ho : o < 128) :
   simp only [smallPowBound, ho, ↓reduceIte]
   bound_ops; dl_omega
 
-/-- **A known word's value**: `600`. -/
-theorem symValAt_c0_le (Pw : Array E) (fp : K) {v : Sym} (hv : Guest.DecoderTables.symExp v < 128) :
-    LeanVM.Guest.Fast.symValAt.c0.price Pw fp v ≤ 600 := by
-  rw [LeanVM.Guest.Fast.symValAt.c0.price_eq]
-  cases v with
-  | zero => simp only []; dl_omega
-  | gp e => have := gpowAt_c0_le Pw (o := e) hv; simp only []; dl_omega
-  | fpg e => have := gpowAt_c0_le Pw (o := e) hv; simp only []; dl_omega
-
-/-- **A read compared**: `300`. -/
-theorem readIs_c0_le (o : Option E) (x : E) : LeanVM.Guest.Fast.readIs.c0.price o x ≤ 300 := by
-  rw [LeanVM.Guest.Fast.readIs.c0.price_eq]
-  rcases o with _ | w
-  · dl_omega
-  · simp only []; dl_omega
-
-/-- **A power below a bound** `n ≤ laneBound`, off the lane table alone: `700`. -/
-theorem isPowBelowR_c0_le (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (w : E)
-    {n : ℕ} (hn : n ≤ LeanVM.Guest.DecodeR.laneBound) :
-    LeanVM.Guest.DecodeR.isPowBelowR.c0.price d dl₀ pdl₀ w n ≤ 700 := by
-  have h1 := tagKey_c0_le (t := tagLanes) (by decide) (w.limb 0)
-  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 (w.limb 0))).1
-  have hv := hd (w.limb 0)
-  have hs : LeanVM.Guest.DecodeR.laneBound = 256 := rfl
-  rw [LeanVM.Guest.DecodeR.isPowBelowR.c0.price_eq]
-  simp only [hn, ↓reduceIte]
-  generalize d.get (tagKey tagLanes (laneCode (w.limb 0))) = v at *
-  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode (w.limb 0)) = u at *
-  cases v with
-  | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
-  | succ k => simp only []; bound_ops; dl_omega
-
-/-- **The entry checks**: `2710` each. -/
-theorem envR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × Sym), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ Guest.DecoderTables.symExp p.2 < 2 ^ 7) →
-      LeanVM.Guest.DecodeR.envR.c0.price d L Pw fp l ≤ 2710 * l.length + 54
-  | [], _ => by rw [LeanVM.Guest.DecodeR.envR.c0.price_eq]; dl_omega
-  | p :: l, h => by
-    have ih := envR_c0_le hd hκ L Pw fp l fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
-    have h1 := gpowAt_c0_le Pw (h p List.mem_cons_self).1
-    have h2 := symValAt_c0_le Pw fp (h p List.mem_cons_self).2
-    have h3 := rdR_c0_le hd hκ L (fp * gpowAt Pw p.1)
-    have h4 := readIs_c0_le (rdR d L (fp * gpowAt Pw p.1)) (symValAt Pw fp p.2)
-    rw [LeanVM.Guest.DecodeR.envR.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    dl_omega
-
-/-- **The bounds**: `2620` each. -/
-theorem bndR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    {pdl₀ : K → ℕ} (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × ℕ), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ p.2 ≤ 256) →
-      LeanVM.Guest.DecodeR.bndR.c0.price d dl₀ pdl₀ L Pw fp l ≤ 2620 * l.length + 54
-  | [], _ => by rw [LeanVM.Guest.DecodeR.bndR.c0.price_eq]; dl_omega
-  | p :: l, h => by
-    have ih := bndR_c0_le hd hκ L dl₀ (pdl₀ := pdl₀) Pw fp l fun q hq ↦
-      h q (List.mem_cons_of_mem _ hq)
-    have h1 := gpowAt_c0_le Pw (h p List.mem_cons_self).1
-    have h3 := rdR_c0_le hd hκ L (fp * gpowAt Pw p.1)
-    rw [LeanVM.Guest.DecodeR.bndR.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.mul_succ]
-    rcases rdR d L (fp * gpowAt Pw p.1) with _ | w
-    · simp only []; dl_omega
-    · have := isPowBelowR_c0_le hd dl₀ (pdl₀ := pdl₀) w (n := p.2)
-        (by have := (h p List.mem_cons_self).2; unfold LeanVM.Guest.DecodeR.laneBound; omega)
-      simp only []; dl_omega
-
-/-- **The memory bounds**: `4240` each. -/
-theorem memR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    {pdl₀ : K → ℕ} (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × ℕ × ℕ), (∀ m ∈ l, m.1 < 2 ^ 7 ∧ m.2.1 < 2 ^ 7 ∧ m.2.2 ≤ 256) →
-      LeanVM.Guest.DecodeR.memR.c0.price d dl₀ pdl₀ L Pw fp l ≤ 4240 * l.length + 54
-  | [], _ => by rw [LeanVM.Guest.DecodeR.memR.c0.price_eq]; dl_omega
-  | m :: l, h => by
-    have ih := memR_c0_le hd hκ L dl₀ (pdl₀ := pdl₀) Pw fp l fun q hq ↦
-      h q (List.mem_cons_of_mem _ hq)
-    have hm := h m List.mem_cons_self
-    have h1 := gpowAt_c0_le Pw hm.1
-    have h2 := gpowAt_c0_le Pw hm.2.1
-    have h3 := rdR_c0_le hd hκ L (fp * gpowAt Pw m.1)
-    rw [LeanVM.Guest.DecodeR.memR.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Nat.mul_succ]
-    rcases rdR d L (fp * gpowAt Pw m.1) with _ | p
-    · simp only []; dl_omega
-    · have h4 := rdR_c0_le hd hκ L (p.limb 0 * gpowAt Pw m.2.1)
-      simp only [ite_self]
-      rcases rdR d L (p.limb 0 * gpowAt Pw m.2.1) with _ | w
-      · simp only []; dl_omega
-      · have := isPowBelowR_c0_le hd dl₀ (pdl₀ := pdl₀) w (n := m.2.2)
-          (by unfold LeanVM.Guest.DecodeR.laneBound; omega)
-        simp only []; dl_omega
-
-/-- **A function's precondition**: `37600`, every bound off the lane table. -/
-theorem preRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    {pdl₀ : K → ℕ} (Pw : Array E) (fp : K) {j : ℕ} (hj : j < LeanVM.Guest.nFns) :
-    preRC.price d dl₀ pdl₀ L Pw fp j ≤ 37600 := by
-  obtain ⟨he, hpm, hE, hP, hM⟩ := preLists_shape j
+/-- **A function's self test**: `4000`. -/
+theorem selfRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw : Array E) (fp : K)
+    (j : ℕ) : selfRC.price d L Pw fp j ≤ 4000 := by
+  have ha := Guest.DecoderTables.argCount_le j
   have hn := nFns_lt
-  rw [preRC.price_eq]
-  unfold preLists at he hpm hE hP hM
-  generalize preTable.getD j none = o at *
-  rcases o with _ | t
-  · simp only [] at *
-    bound_ops; dl_omega
-  · simp only [] at he hpm hE hP hM ⊢
-    have h1 := envR_c0_le hd hκ L Pw fp t.env hE
-    have h2 := bndR_c0_le hd hκ L dl₀ (pdl₀ := pdl₀) Pw fp t.pre hP
-    have h3 := memR_c0_le hd hκ L dl₀ (pdl₀ := pdl₀) Pw fp t.mem hM
-    have e1 : 2710 * t.env.length ≤ 2710 := by omega
-    have e2 : 2620 * t.pre.length + 4240 * t.mem.length ≤ 4240 * 8 := by omega
-    bound_ops; dl_omega
+  rw [selfRC.price_eq]
+  generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *
+  have hg := gpowAt_c0_le Pw (o := 2 + na) (by omega)
+  have hw := wordRC_le hd hκ L (fp * gpowAt Pw (2 + na))
+  bound_ops
+  split_ifs <;> dl_omega
 
 end
 
@@ -233,12 +82,11 @@ end LeanVM.Ram.Price.Dec
 # The decoder compiled: the replay
 
 On a dictionary holding a lane table of at most `2^64 − 1` powers (`LanesSmall`), the pc table
-(`PcsOK`) and an entry map of frames plus one (`EntOK`), with no fallback logarithm (every bound
-of a precondition is off the lane table):
+(`PcsOK`) and an entry map of frames plus one (`EntOK`):
 
 * an entry's key packed as read (`entryAddrRC_le`): its words pushed (`packWordsR_c0_le`, at most
   `24` arguments and `8` returns);
-* a function filed (`fileOne_c0_le`): the key, the map's read, the precondition, the write;
+* a function filed (`fileOne_c0_le`): the key, the map's read, the self test, the write;
 * a state filed (`fileRC_le`): the pc table's read, at most one function (`unpackFns_c0_le`,
   `fileFns_c0_le`);
 * **the replay** (`replayR_c0_le`): `(fileB + stepB + 268)·S + fileB + 96` for `S` steps, each
@@ -331,8 +179,8 @@ theorem entryAddrRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) 
 /-- **The entry map's values are frames plus one**, at most `2^64`. -/
 def EntOK (d : Dict) : Prop := ∀ k, d.get (callAddr k) ≤ 2 ^ 64
 
-theorem EntOK.fileOne {d : Dict} (he : EntOK d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
-    (Pw : Array E) (r : Registers K) (j : ℕ) : EntOK (fileOne d dl₀ L Pw r j) := by
+theorem EntOK.fileOne {d : Dict} (he : EntOK d) (L : MemoryImage κ)
+    (Pw : Array E) (r : Registers K) (j : ℕ) : EntOK (fileOne d L Pw r j) := by
   intro k
   rw [fileOne_eq]
   split
@@ -344,27 +192,27 @@ theorem EntOK.fileOne {d : Dict} (he : EntOK d) (dl₀ : K → Option ℕ) (L : 
       · exact he k
     · exact he k
 
-theorem EntOK.fileFns {d : Dict} (he : EntOK d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
-    (Pw : Array E) (r : Registers K) : ∀ js, EntOK (fileFns d dl₀ L Pw r js) := by
+theorem EntOK.fileFns {d : Dict} (he : EntOK d) (L : MemoryImage κ)
+    (Pw : Array E) (r : Registers K) : ∀ js, EntOK (fileFns d L Pw r js) := by
   intro js
   induction js generalizing d with
   | nil => exact he
-  | cons j js ih => exact ih (he.fileOne dl₀ L Pw r j)
+  | cons j js ih => exact ih (he.fileOne L Pw r j)
 
-theorem EntOK.fileR {d : Dict} (he : EntOK d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
-    (Pw : Array E) (r : Registers K) : EntOK (fileR d dl₀ L Pw r) :=
-  he.fileFns dl₀ L Pw r _
+theorem EntOK.fileR {d : Dict} (he : EntOK d) (L : MemoryImage κ)
+    (Pw : Array E) (r : Registers K) : EntOK (fileR d L Pw r) :=
+  he.fileFns L Pw r _
 
 /-! ## A state filed -/
 
 /-- **A function filed**: `140000`. -/
 theorem fileOne_c0_le (hd : LanesSmall d) (he : EntOK d) (hκ : κ < 64) (L : MemoryImage κ)
-    (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (Pw : Array E) (r : Registers K) {j : ℕ}
+    (Pw : Array E) (r : Registers K) {j : ℕ}
     (hj : j < LeanVM.Guest.nFns) :
-    LeanVM.Guest.DecodeR.fileOne.c0.price d dl₀ pdl₀ L Pw r j ≤ 140000 := by
+    LeanVM.Guest.DecodeR.fileOne.c0.price d L Pw r j ≤ 140000 := by
   have h1 := entryAddrRC_le hd hκ L r.fp hj
   have h2 := dict_entry_le d L r.fp hj
-  have h3 := preRC_le hd hκ L dl₀ (pdl₀ := pdl₀) Pw r.fp hj
+  have h3 := selfRC_le hd hκ L Pw r.fp j
   have hv : d.get (entryAddrR d L r.fp j) ≤ 2 ^ 64 := by rw [entryAddrR_eq]; exact he _
   have := laneCode_lt64 r.fp
   rw [LeanVM.Guest.DecodeR.fileOne.c0.price_eq]
@@ -372,12 +220,12 @@ theorem fileOne_c0_le (hd : LanesSmall d) (he : EntOK d) (hκ : κ < 64) (L : Me
 
 /-- **At most one function filed**: `140400`. -/
 theorem fileFns_c0_le (hd : LanesSmall d) (he : EntOK d) (hκ : κ < 64) (L : MemoryImage κ)
-    (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (Pw : Array E) (r : Registers K) {js : List ℕ}
+    (Pw : Array E) (r : Registers K) {js : List ℕ}
     (hl : js.length ≤ 1) (hjs : ∀ j ∈ js, j < LeanVM.Guest.nFns) :
-    LeanVM.Guest.DecodeR.fileFns.c0.price d dl₀ pdl₀ L Pw r js ≤ 140400 := by
+    LeanVM.Guest.DecodeR.fileFns.c0.price d L Pw r js ≤ 140400 := by
   rcases js with _ | ⟨j, _ | ⟨j', js⟩⟩
   · rw [LeanVM.Guest.DecodeR.fileFns.c0.price_eq]; dl_omega
-  · have := fileOne_c0_le hd he hκ L dl₀ (pdl₀ := pdl₀) Pw r (hjs j List.mem_cons_self)
+  · have := fileOne_c0_le hd he hκ L Pw r (hjs j List.mem_cons_self)
     rw [LeanVM.Guest.DecodeR.fileFns.c0.price_eq]
     simp only [List.length_cons, List.length_nil, Nat.lt_add_one, ↓reduceIte]
     rw [LeanVM.Guest.DecodeR.fileFns.c0.price_eq]
@@ -400,8 +248,8 @@ theorem unpackFns_c0_le {v : ℕ} (hv : v < 2 ^ 64) :
 
 /-- **A state filed**: `141200`. -/
 theorem fileRC_le (hd : LanesSmall d) (hc : PcsOK d) (he : EntOK d) (hκ : κ < 64)
-    (L : MemoryImage κ) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} (Pw : Array E) (r : Registers K) :
-    fileRC.price d dl₀ pdl₀ L Pw r ≤ 141200 := by
+    (L : MemoryImage κ) (Pw : Array E) (r : Registers K) :
+    fileRC.price d L Pw r ≤ 141200 := by
   have hl := laneCode_lt64 r.pc
   have hu := hc _ hl
   have hlen := pcTable_getD_length_le_one (laneCode r.pc)
@@ -410,7 +258,7 @@ theorem fileRC_le (hd : LanesSmall d) (hc : PcsOK d) (he : EntOK d) (hκ : κ < 
   have hv := le_of_unpackFns (hu ▸ hlen) (hu ▸ hlt)
   have hn := nFns_lt
   have h1 := unpackFns_c0_le (v := d.get (pcKey (laneCode r.pc))) (by omega)
-  have h2 := fileFns_c0_le hd he hκ L dl₀ (pdl₀ := pdl₀) Pw r (hu ▸ hlen) (hu ▸ hlt)
+  have h2 := fileFns_c0_le hd he hκ L Pw r (hu ▸ hlen) (hu ▸ hlt)
   have h3 := tagKey_c0_le (t := tagEntries) (by decide) r.pc
   have h4 := (dict_lane_le (t := tagEntries) (by decide) hl).1
   rw [fileRC.price_eq]
@@ -424,37 +272,37 @@ map's values. -/
 def ReplayOK (d : Dict) : Prop :=
   (∃ N ≤ 2 ^ 64 - 1, PowsOK d tagLanes N) ∧ PcsOK d ∧ EntOK d
 
-theorem ReplayOK.fileR {d : Dict} (h : ReplayOK d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
-    (Pw : Array E) (r : Registers K) : ReplayOK (fileR d dl₀ L Pw r) :=
+theorem ReplayOK.fileR {d : Dict} (h : ReplayOK d) (L : MemoryImage κ)
+    (Pw : Array E) (r : Registers K) : ReplayOK (fileR d L Pw r) :=
   let ⟨⟨N, hN, hp⟩, hc, he⟩ := h
-  ⟨⟨N, hN, powsOK_fileR dl₀ L Pw r hp⟩, pcsOK_fileR dl₀ L Pw r hc, he.fileR dl₀ L Pw r⟩
+  ⟨⟨N, hN, powsOK_fileR L Pw r hp⟩, pcsOK_fileR L Pw r hc, he.fileR L Pw r⟩
 
 theorem ReplayOK.lanes {d : Dict} (h : ReplayOK d) : LanesSmall d :=
   let ⟨_, hN, hp⟩ := h.1
   lanesSmall_of_powsOK hp hN
 
 /-- **The replay keeps the tables**: its invariant at its end. -/
-theorem ReplayOK.replay (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) (L : MemoryImage κ)
+theorem ReplayOK.replay (prog : LeanIsaProgram) (L : MemoryImage κ)
     (Pw : Array E) : ∀ (S : ℕ) {d : Dict} (r : Registers K), ReplayOK d →
-      ReplayOK (LeanVM.Guest.DecodeR.replayR dl₀ prog L Pw S d r)
-  | 0, _, r, h => h.fileR dl₀ L Pw r
-  | S + 1, _, r, h => ReplayOK.replay dl₀ prog L Pw S _ (h.fileR dl₀ L Pw r)
+      ReplayOK (LeanVM.Guest.DecodeR.replayR prog L Pw S d r)
+  | 0, _, r, h => h.fileR L Pw r
+  | S + 1, _, r, h => ReplayOK.replay prog L Pw S _ (h.fileR L Pw r)
 
 /-- **The replay of `S` steps**: per step a state filed and the step, the last state filed. -/
 theorem replayR_c0_le (prog : LeanIsaProgram) (hℓ : prog.logSize < 64) (hκ : κ < 64)
-    (L : MemoryImage κ) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ}
+    (L : MemoryImage κ)
     (Pw : Array E) : ∀ (S : ℕ) {d : Dict} (r : Registers K), S < 2 ^ 128 → ReplayOK d →
-      LeanVM.Guest.DecodeR.replayR.c0.price dl₀ pdl₀ prog L Pw S d r ≤ 147400 * S + 141400
+      LeanVM.Guest.DecodeR.replayR.c0.price prog L Pw S d r ≤ 147400 * S + 141400
   | 0, d, r, _, h => by
-    have := fileRC_le h.lanes h.2.1 h.2.2 hκ L dl₀ (pdl₀ := pdl₀) Pw r
+    have := fileRC_le h.lanes h.2.1 h.2.2 hκ L Pw r
     rw [LeanVM.Guest.DecodeR.replayR.c0.price_eq]
     simp only [Nat.rec_zero]
     dl_ops; dl_omega
   | S + 1, d, r, hS, h => by
-    have h1 := fileRC_le h.lanes h.2.1 h.2.2 hκ L dl₀ (pdl₀ := pdl₀) Pw r
-    have h2 := stepRC_le (h.fileR dl₀ L Pw r).lanes hκ L prog hℓ r
-    have h3 := replayR_c0_le prog hℓ hκ L dl₀ (pdl₀ := pdl₀) Pw S
-      (stepR (fileR d dl₀ L Pw r) prog L r) (by omega) (h.fileR dl₀ L Pw r)
+    have h1 := fileRC_le h.lanes h.2.1 h.2.2 hκ L Pw r
+    have h2 := stepRC_le (h.fileR L Pw r).lanes hκ L prog hℓ r
+    have h3 := replayR_c0_le prog hℓ hκ L Pw S
+      (stepR (fileR d L Pw r) prog L r) (by omega) (h.fileR L Pw r)
     have e : 147400 * (S + 1) = 147400 * S + 147400 := Nat.mul_add_one _ _
     rw [LeanVM.Guest.DecodeR.replayR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]

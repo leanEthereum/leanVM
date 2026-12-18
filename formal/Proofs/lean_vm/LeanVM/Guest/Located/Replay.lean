@@ -9,8 +9,10 @@ module
 
 import LeanVM.Protocol.Extraction.Run
 public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.Glob
+public import LeanVM.Guest.Located.Basic
+public import LeanVM.Guest.PlaceCode
+public import LeanVM.Guest.Compiled.DecoderTables
+public import LeanVM.Guest.DecoderTables.GuestTablesCheck
 public import LeanVM.Protocol.Extraction.Extractor
 import LeanVM.Semantics.Lemmas
 import Clean.Circuit.Basic
@@ -20,22 +22,25 @@ import Std.Tactic.BVDecide.Normalize.Prop
 /-!
 # The replayed frame map
 
-B2 locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the callee at,
-its precondition holding there and its argument and return cells holding the call's words
-(`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
+The back end locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the
+callee at, its precondition holding there and its argument and return words the call's
+(`World.Entered`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
 steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and
 the bytecode through the indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
-of the first state that is the entry of function `f`, whose precondition holds at the
-state's frame (`preTest`, decided) and whose frame's argument and return cells hold `args` and
-`rets` (`enteredTest`). It chooses nothing: every test is decided by evaluation.
+by places (`placeWith`, the back end's places of `f`'s values, `DecoderTables.guestPlaces`) of the
+first state that is the entry of function `f`, whose self test passes at the state's frame
+(`selfTest`, decided) and whose frame's argument and return words are `args` and `rets`
+(`enteredTest`). It chooses nothing: every test is decided by evaluation. The functions' entries,
+argument and return counts and registered flags are the decoder's literal tables
+(`DecoderTables.guestEntries`, `guestArgCounts`, `guestRetCounts`, `guestRegistered`).
 
 * `statesIn`: the run's states; `mem_statesIn`, `run_of_mem_statesIn`: they are the states the run
   reaches, within the fuel. `steps_lt_replayFuel`: a halting run from `(g^0, 1)` takes fewer
   than `2^128` steps (it never repeats a state, `run_injective`), so the replay
   with `replayFuel = 2^128` sees every state of a valid execution.
-* `preTest_iff`: the decided precondition is `Check.Pre`, the jump table and the semantic tuples
-  given (those read only the argument words, `End.sigSem_args`, so they carry over between frames
-  of one call, `semHolds_of_args`).
+* `selfTest_iff`: the decided test is the back end's precondition `World.Pre` but for the jump
+  table, which the run writes first, and what callers are asked for (`guestUc`), which reads only
+  the argument words, so it carries over between frames of one call.
 * **`unfoldsV_replay`** (`Located/ReplayUnfolds.lean`, after the kernel's checks of the windows,
   which give the jump table): on a valid execution, the located relation `RLg` unfolds along the
   replayed frame map: the frame the replay finds is one the run entered, so the callee's contract
@@ -44,8 +49,8 @@ state's frame (`preTest`, decided) and whose frame's argument and return cells h
 
 namespace LeanVM.Guest.Located
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.Check
-open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.DecoderTables
+open LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section
 
@@ -60,10 +65,10 @@ theorem readIn_powIndex {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     readIn (powIndex κ) L = L.read :=
   funext fun a ↦ by rw [readIn, gLogIn_powIndex hκ]; rfl
 
-/-- The word in cell `o` of the frame `fp`, read with `rd`, `0` if none (`Check.wd`). -/
+/-- The word in cell `o` of the frame `fp`, read with `rd`, `0` if none (`Compiler.wd`). -/
 def wordWith (rd : K → Option E) (fp : K) (o : ℕ) : E := (rd (fp * addressOfIndex o)).getD 0
 
-/-- The `n` words of the frame `fp` from cell `o`, read with `rd` (`Check.frameWords`). -/
+/-- The `n` words of the frame `fp` from cell `o`, read with `rd` (`Compiler.frameWords`). -/
 def wordsWith (rd : K → Option E) (fp : K) (o n : ℕ) : List E := (List.range n).map fun i ↦ wordWith rd fp (o + i)
 
 /-! ## The run, replayed -/
@@ -190,139 +195,72 @@ theorem steps_lt_replayFuel {T : ℕ} (hv : run prog L T Registers.initial = som
 
 end Replay
 
-/-! ## The precondition, decided -/
+/-! ## The self test, decided -/
 
-/-- The entry environment holds of the frame, decided: every key the environment lists. -/
-noncomputable def envTest (rd : K → Option E) (fp : K) (env : List (ℕ × Sym)) : Bool :=
-  env.all fun p ↦ match (envOf env).get p.1 with
-    | some v => decide (rd (fp * addressOfIndex p.1) = some (v.val fp))
-    | none => true
+/-- **Function `j`'s self test at frame `fp`**: `j` is a callee (`2 ≤ j < nFns`), and if it is a
+registered loop helper (`guestRegistered`), its frame holds its own pointer in the cell past its
+arguments. The back end's precondition `World.Pre` but for the jump table, which the run writes
+first, and what its callers are asked for (`guestUc`), which reads only the argument words. -/
+def selfTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
+  decide (2 ≤ j) && decide (j < nFns) &&
+    if guestRegistered.getD j 0 = 1 then decide (wordWith rd fp (2 + guestArgCounts.getD j 0) = ofK fp)
+    else true
 
-/-- The bounds hold, decided. -/
-def bndTest (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
-  bnd.all fun p ↦ (List.range p.2).any fun e ↦ decide (rd (fp * addressOfIndex p.1) = some (ofK
-      (addressOfIndex e)))
-
-/-- The memory bounds hold, decided. -/
-def memTest (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
-  mem.all fun m ↦ match rd (fp * addressOfIndex m.1) with
-    | some p => decide (IsInK p) &&
-        (List.range m.2.2).any fun e ↦ decide (rd (p.limb 0 * addressOfIndex m.2.1) = some (ofK
-            (addressOfIndex e)))
-    | none => false
-
-/-- **Function `j`'s precondition at frame `fp`, decided**, but for the jump table, which the run
-writes first, and the semantic tuples (`Check.Pre`): those are on argument cells (`sigSem_args`),
-and the replay matches the call's argument words, so they carry over from the frame B2 locates
-(`semHolds_of_args`). -/
-noncomputable def preTest (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
-  glob.good j && envTest rd fp (glob.sig j).env && bndTest rd fp (glob.sig j).pre &&
-    memTest rd fp (glob.sig j).mem
-
-theorem envOf_get_mem {env : List (ℕ × Sym)} {n : ℕ} {v : Sym} (h : (envOf env).get n = some v) :
-    n ∈ env.map Prod.fst := by
-  unfold envOf at h
-  suffices ∀ (l : List (ℕ × Sym)) (t : Trie Sym),
-      (l.foldl (fun t p ↦ t.set p.2 envDepth p.1) t).get n = some v →
-        n ∈ l.map Prod.fst ∨ t.get n = some v by
-    rcases this env .nil h with h | h
-    · exact h
-    · simp at h
-  intro l
-  induction l with
-  | nil => exact fun _ h ↦ Or.inr h
-  | cons p l ih =>
-    intro t h
-    rcases ih _ h with h | h
-    · exact Or.inl (List.mem_cons_of_mem _ h)
-    · rcases Trie.get_set h with ⟨rfl, -⟩ | h
-      · exact Or.inl List.mem_cons_self
-      · exact Or.inr h
+/-- A passing self test names a function `2 ≤ j < nFns`. -/
+theorem selfTest_range {rd : K → Option E} {j : ℕ} {fp : K} (h : selfTest rd j fp = true) :
+    2 ≤ j ∧ j < nFns := by
+  simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
 
 section Tests
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
-theorem envTest_iff {env : List (ℕ × Sym)} : envTest L.read fp env = true ↔ EnvHolds L fp (envOf env) := by
-  unfold envTest
-  rw [List.all_eq_true]
-  constructor
-  · intro h n v hv
-    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp (envOf_get_mem hv)
-    have := h p hp
-    rw [hv] at this
-    exact of_decide_eq_true this
-  · intro h p _
-    split
-    · rename_i v hv
-      exact decide_eq_true (h _ _ hv)
-    · rfl
-
-theorem bndTest_iff {bnd : List (ℕ × ℕ)} : bndTest L.read fp bnd = true ↔ BndHolds L fp bnd := by
-  simp [bndTest, BndHolds, List.all_eq_true, List.any_eq_true, List.mem_range]
-
-theorem memTest_iff {mem : List (ℕ × ℕ × ℕ)} : memTest L.read fp mem = true ↔ MemPre L fp mem := by
-  unfold memTest MemPre
-  simp only [List.all_eq_true]
-  refine forall_congr' fun m ↦ forall_congr' fun _ ↦ ?_
-  split
-  · rename_i p hp
-    simp [hp, List.any_eq_true, List.mem_range]
-  · rename_i hp
-    simp [hp]
-
-/-- **The decided precondition is `Check.Pre`**, the jump table and the semantic tuples holding. -/
-theorem preTest_iff (hjt : JTHolds glob L) {j : ℕ} (hsem : SemHolds glob L fp (glob.sig j).sem) :
-    preTest L.read j fp = true ↔ Pre glob L j fp := by
-  unfold preTest Pre
-  simp only [Bool.and_eq_true, envTest_iff, bndTest_iff, memTest_iff]
-  exact ⟨fun ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ ↦ ⟨h1, hjt, h2, h3, h4, hsem⟩,
-    fun ⟨h1, _, h2, h3, h4, _⟩ ↦ ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩⟩
-
-theorem frameWords_getD {n o : ℕ} (h1 : 2 ≤ o) (h2 : o < 2 + n) :
-    (frameWords L fp 2 n).getD (o - 2) 0 = wd L fp o := by
-  rw [List.getD_eq_getElem _ _ (by simp [frameWords]; omega)]
-  simp only [frameWords, List.getElem_map, List.getElem_range]
-  congr 1
-  omega
-
-/-- **Semantic tuples on argument cells carry over** between frames holding the same argument
-words: a tuple's relation reads only the memory and the tuple's words. -/
-theorem semHolds_of_args {fp' : K} {n : ℕ} {sems : List (ℕ × List ℕ)}
-    (hcells : ∀ s ∈ sems, ∀ o ∈ s.2, 2 ≤ o ∧ o < 2 + n)
-    (hargs : frameWords L fp 2 n = frameWords L fp' 2 n) (h : SemHolds glob L fp sems) :
-    SemHolds glob L fp' sems := by
-  intro s hs
-  have hw : s.2.map (wd L fp') = s.2.map (wd L fp) := List.map_congr_left fun o ho ↦ by
-    obtain ⟨h1, h2⟩ := hcells s hs o ho
-    rw [← frameWords_getD h1 h2, ← frameWords_getD h1 h2, hargs]
-  rw [hw]
-  exact h s hs
+/-- **The decided test is the back end's self pointer**, for a function `1 ≤ j < nFns`. -/
+theorem selfTest_iff {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
+    selfTest L.read j fp = true ↔ 2 ≤ j ∧ ((guestW L).registered j →
+      Compiler.wd L fp (2 + (coreOf j).params.length) = ofK fp) := by
+  have hg : guestRegistered.getD j 0 = 1 ↔
+      (Compiler.isLoopName (infoOf j).1 && (infoOf j).2.2.2.1.1) = true := by
+    rw [← guestRegistered_eq j h1 h2, beq_iff_eq]
+  have hr := Compiled.registered_tfOf (fns := Compiled.guestFns) (slots := Compiled.guestSlots) (L := L) h1 h2
+  rw [← hg] at hr
+  unfold selfTest
+  rw [guestArgCounts_coreOf h2]
+  by_cases hx : guestRegistered.getD j 0 = 1
+  · have hreg : (guestW L).registered j := hr.mpr hx
+    rw [if_pos hx]
+    simp only [Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
+    exact ⟨fun ⟨a, b⟩ => ⟨a, fun _ => b⟩, fun ⟨a, b⟩ => ⟨a, b hreg⟩⟩
+  · have hreg : ¬ (guestW L).registered j := fun h => hx (hr.mp h)
+    rw [if_neg hx]
+    simp only [Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
+    exact ⟨fun a => ⟨a, fun h => absurd h hreg⟩, fun ⟨a, _⟩ => a⟩
 
 end Tests
 
 /-! ## The replayed frame map -/
 
 /-- **Function `j` was entered at the state `r` on the words `args`, `rets`**, decided: `r` is at
-`j`'s entry, `j` is `f`, its precondition holds at `r`'s frame (but the jump table), and the
-frame's argument and return cells hold `args` and `rets`. -/
-noncomputable def enteredTest (rd : K → Option E) (f : FnId) (args rets : List E) (r : Registers K)
+`j`'s entry, `j` is `f`, its self test passes at `r`'s frame, and the frame's argument and return
+words are `args` and `rets`. -/
+def enteredTest (rd : K → Option E) (f : FnId) (args rets : List E) (r : Registers K)
     (j : ℕ) : Bool :=
-  decide (r.pc = addressOfIndex (glob.sig j).entry) && decide ((glob.sig j).id = f) && preTest rd
-      j r.fp &&
-    decide (wordsWith rd r.fp 2 (glob.sig j).nargs = args) &&
-    decide (wordsWith rd r.fp (2 + (glob.sig j).nargs) (glob.sig j).nret = rets)
+  decide (r.pc = addressOfIndex (guestEntries.getD j 0)) && decide (j = f) && selfTest rd j r.fp &&
+    decide (wordsWith rd r.fp 2 (guestArgCounts.getD j 0) = args) &&
+    decide (wordsWith rd r.fp (2 + guestArgCounts.getD j 0) (guestRetCounts.getD j 0) = rets)
 
 /-- **The first frame of `states` at which function `f` was entered on `args`, `rets`**. -/
-noncomputable def firstEntered (states : List (Registers K)) (rd : K → Option E) (f : FnId)
+def firstEntered (states : List (Registers K)) (rd : K → Option E) (f : FnId)
     (args rets : List E) : Option K :=
   states.findSome? fun r ↦ if (List.range nFns).any (enteredTest rd f args rets r) then some r.fp else none
 
-/-- The frame map of the states `states`, read with `rd`: a call's valuation is that of the first
-frame of `states` its callee was entered at on the call's words. -/
-noncomputable def frameVWith (states : List (Registers K)) (rd : K → Option E) : FrameMap :=
+/-- The frame map of the states `states`, read with `rd`: a call's valuation is that by the
+callee's places (`guestPlaces`) of the first frame of `states` its callee was entered at on the
+call's words. -/
+def frameVWith (states : List (Registers K)) (rd : K → Option E) : FrameMap :=
   fun f args rets ↦ match firstEntered states rd f args rets with
-    | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
+    | some fp => fun v ↦ placeWith rd fp ((guestPlaces.getD f #[]).getD v.idx 0)
     | none => fun _ ↦ 0
 
 /-- **The replayed frame map of the memory `L`**: the run from `(g^0, 1)` replayed through the
@@ -331,6 +269,14 @@ at on the call's words. -/
 noncomputable def replayFrameV {κ : ℕ} (L : MemoryImage κ) : FrameMap :=
   frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel
     ⟨addressOfIndex 0, 1⟩) (readIn (powIndex κ) L)
+
+/-- **The places of the guest's values, decoded from the table**: on every value of function `j`'s
+parameters and body, its code in function `j`'s row of `guestPlaces` (by the value's index), read
+by `placeWith`, is the guest world's valuation by places. -/
+def PlacesAgree : Prop :=
+  ∀ j, 1 ≤ j → j < nFns → ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K),
+    ∀ v ∈ (coreOf j).params ++ Stmt.valsList (coreOf j).body,
+      placeWith L.read fp ((guestPlaces.getD j #[]).getD v.idx 0) = (guestW L).vf j fp v
 
 end
 end LeanVM.Guest.Located
