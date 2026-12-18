@@ -10,6 +10,18 @@ import LeanVM.Protocol.KeccakHash
 Worst-case counts of the permutation calls of the forms with a tree hash of their own
 (`LeanVM.Pcs.Zk.WithHash`), over any oracles whose tree hash costs the blocks of its SHAKE-padded
 message and whose permutation costs one (`HashCost`).
+
+* the pieces: the duplex, a grind, Keccak-256 and SHAKE256-320 over the permutation, a Merkle
+  tree, an opening;
+* `PCost`: a worst-case budget of a program of the verifier's language for given costs of its
+  moves (`Costs`), and the budget of `verifyWhir` (`levelCost` a level);
+* the verifier's run (`runH_cost`) and the prover's run (`runFromH_cost`, for a script whose
+  committed leaves are short, `WordsLe`) within such a budget;
+* the numbers at each valid shape (`ladder_crude`), the commitment and the opening in the layout
+  (`zkCommitH_cost`, `zkProveH_cost`), and `honestCalls`.
+
+The bounds are generous: heights at most `54`, at most `7` levels, `2^32` scalars on the last
+level.
 -/
 
 @[expose] public section
@@ -801,6 +813,477 @@ theorem runH_cost (height width : Nat) {α : Type} {post : α → Prop} :
 
 end Runs
 
+
+/-! ## The prover's committed leaves -/
+
+/-- **A script commits leaves of at most `L` words.** -/
+def WordsLe (L : Nat) {β : Type} : Script β → Prop
+  | .ret _ => True
+  | .send _ k => WordsLe L k
+  | .sample k => ∀ x, WordsLe L (k x)
+  | .grind k => WordsLe L k
+  | .commit word k => (∀ i, (word i).length ≤ L) ∧ WordsLe L k
+  | .query k => ∀ rows, WordsLe L (k rows)
+
+/-- `WordsLe` of a script that may be absent. -/
+def OWordsLe (L : Nat) {β : Type} : Option (Script β) → Prop
+  | none => True
+  | some S => WordsLe L S
+
+namespace WordsLe
+
+variable {L : Nat} {α β : Type}
+
+/-- A script, then a continuation. -/
+theorem bind {S : Script α} {f : α → Script β} (hS : WordsLe L S) (hf : ∀ a, WordsLe L (f a)) :
+    WordsLe L (S >>= f) := by
+  induction S with
+  | ret a => exact hf a
+  | send x k ih => exact ih hS
+  | sample k ih => exact fun x ↦ ih x (hS x)
+  | grind k ih => exact ih hS
+  | commit word k ih => exact ⟨hS.1, ih hS.2⟩
+  | query k ih => exact fun rows ↦ ih rows (hS rows)
+
+/-- Sending commits nothing. -/
+theorem sendList : ∀ xs : List E, WordsLe L (Script.sendList xs)
+  | [] => trivial
+  | _ :: xs => sendList xs
+
+/-- Sampling commits nothing. -/
+theorem sampleN : ∀ n, WordsLe L (Script.sampleN n)
+  | 0 => trivial
+  | n + 1 => bind (fun _ ↦ trivial) fun _ ↦ bind (sampleN n) fun _ ↦ trivial
+
+/-- A grind commits nothing. -/
+theorem grindBits (bits : Nat) : WordsLe L (Script.grindBits bits) := by
+  unfold Script.grindBits
+  split <;> trivial
+
+/-- Following a program that reads nothing commits nothing. -/
+theorem follow {α : Type} [Inhabited α] : ∀ V : VerifierProgram α, WordsLe L (Script.follow V)
+  | .ret _ => trivial
+  | .fail => trivial
+  | .read _ => trivial
+  | .sample k => fun x ↦ follow (k x)
+  | .grind _ k => follow k
+  | .commit _ _ _ _ => trivial
+  | .query _ _ _ => trivial
+
+/-- A sumcheck prover commits nothing. -/
+theorem sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
+    ∀ (modes : List (Option E)) (st : σ), WordsLe L (LeanVM.Prover.sumcheckBy round fold modes st)
+  | [], _ => trivial
+  | _ :: modes, _ => bind (sendList _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
+      bind (sumcheckBy round fold modes _) fun _ ↦ trivial
+
+/-- The fold rounds commit nothing. -/
+theorem foldRoundsA (k : Nat) (wt p : Array E) : WordsLe L (LeanVM.Prover.foldRoundsA k wt p) :=
+  bind (sumcheckBy _ _ _ _) fun _ ↦ trivial
+
+/-- The fold rounds with grinds commit nothing. -/
+theorem groundFoldRounds (bits : Nat) : ∀ (k : Nat) (wt p : Array E),
+    WordsLe L (Prover.groundFoldRounds bits k wt p)
+  | 0, _, _ => trivial
+  | k + 1, wt, p => by
+    unfold Prover.groundFoldRounds
+    exact bind (sendList _) fun _ ↦ bind (grindBits _) fun _ ↦ bind (fun _ ↦ trivial) fun _ ↦
+      groundFoldRounds bits k _ _
+
+end WordsLe
+
+/-- A flat map of triples has three words for each element. -/
+theorem length_flatMap_triple (f g h : Nat → K) (l : List Nat) :
+    (l.flatMap fun j ↦ [f j, g j, h j]).length = 3 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.flatMap_cons, List.length_append, ih, List.length_cons, List.length_nil]
+    omega
+
+/-- The words of a later level's leaf are `3 · 2^k`. -/
+theorem levelWordFast_length (κ k R : Nat) (g : Array E) (x : Nat) :
+    (LeanVM.Prover.levelWordFast κ k R g x).length = 3 * 2 ^ k := by
+  unfold LeanVM.Prover.levelWordFast LeanVM.Prover.levelWordFast.levelWordOf
+  rw [length_flatMap_triple, List.length_range]
+
+
+/-- **The prover's levels** commit leaves of at most `L` words, `L` bounding `3 · 2^(ℓ_i)` on
+every level after the first. -/
+theorem wordsLe_levelsA {L : Nat} :
+    ∀ (levels : List Level) (mu : Nat) (w p : Array E),
+      (∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ L) →
+      WordsLe L (Prover.levelsA mu levels w p)
+  | [], _, _, _, _ => by unfold Prover.levelsA; trivial
+  | ⟨level, g⟩ :: rest, mu, w, p, h => by
+    unfold Prover.levelsA
+    refine WordsLe.bind (WordsLe.groundFoldRounds _ _ _ _) fun ⟨w, p⟩ ↦ ?_
+    dsimp only
+    rcases rest with _ | ⟨⟨next, g'⟩, rest'⟩
+    · exact WordsLe.bind (WordsLe.sendList _) fun _ ↦ WordsLe.bind (WordsLe.grindBits _) fun _ ↦
+        WordsLe.bind (WordsLe.follow _) fun _ ↦ WordsLe.bind (fun _ ↦ trivial) fun _ ↦
+          WordsLe.bind (WordsLe.foldRoundsA _ _ _) fun _ ↦ trivial
+    · have hnext : 3 * 2 ^ next.fold ≤ L := h ⟨next, g'⟩ (by simp)
+      refine WordsLe.bind ⟨fun x ↦ ?_, trivial⟩ fun _ ↦ ?_
+      · rw [levelWordFast_length]; exact hnext
+      refine WordsLe.bind (WordsLe.sampleN _) fun _ ↦ WordsLe.bind trivial fun _ ↦ ?_
+      refine WordsLe.bind (WordsLe.grindBits _) fun _ ↦ WordsLe.bind (WordsLe.follow _) fun _ ↦ ?_
+      refine WordsLe.bind (fun _ ↦ trivial) fun _ ↦ WordsLe.bind (fun _ ↦ trivial) fun _ ↦ ?_
+      exact wordsLe_levelsA (⟨next, g'⟩ :: rest') _ _ _ fun l hl ↦ h l (by
+        simp only [List.tail_cons] at hl ⊢; exact List.mem_cons_of_mem _ hl)
+
+/-- **The prover's program** commits leaves of at most `L` words. -/
+theorem wordsLe_proveWhir {L : Nat} (levels : List Level) (n : Nat) (words : Array K)
+    (point oodPoint : List E) (h : ∀ l ∈ levels.tail, 3 * 2 ^ l.whir.fold ≤ L) :
+    WordsLe L (Prover.proveWhir levels n words point oodPoint) :=
+  WordsLe.bind (fun _ ↦ trivial) fun _ ↦ wordsLe_levelsA _ _ _ _ h
+
+namespace OWordsLe
+
+variable {L : Nat} {β : Type} {S : Option (Script β)}
+
+/-- After a send. -/
+theorem afterSend (h : OWordsLe L S) : OWordsLe L (Script.afterSend S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> trivial
+
+/-- After a sample. -/
+theorem afterSample (x : E) (h : OWordsLe L S) : OWordsLe L (Script.afterSample x S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h x
+
+/-- After a grind. -/
+theorem afterGrind (h : OWordsLe L S) : OWordsLe L (Script.afterGrind S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> trivial
+
+/-- After a commitment. -/
+theorem afterCommit (h : OWordsLe L S) : OWordsLe L (Script.afterCommit S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h.2
+
+/-- After an opening. -/
+theorem afterQuery (rows : List (List K)) (h : OWordsLe L S) :
+    OWordsLe L (Script.afterQuery rows S) := by
+  rcases S with _ | S
+  · trivial
+  · cases S <;> first | trivial | exact h rows
+
+/-- The matrix a script commits has rows of at most `L` words. -/
+theorem wordOf (h : OWordsLe L S) (i : Nat) : (Script.wordOf S i).length ≤ L := by
+  rcases S with _ | S
+  · exact Nat.zero_le _
+  · cases S <;> first | exact Nat.zero_le _ | exact h.1 i
+
+end OWordsLe
+
+
+section Runs2
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {H : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+  (hc : HashCost w H F)
+include hc
+
+/-- **The prover's run within its program's budget**, its script committing leaves of at most `L`
+words. -/
+theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → Prop} :
+    ∀ (P : VerifierProgram α) (S : Option (Script β)) (sp : Sponge)
+      (cs : List (Prover.Tree × Nat)) (b : Nat),
+      PCost (proverCosts fuel L height width) post P b → OWordsLe L S →
+      Common.QueryCostAtMost (Prover.runFromH H F fuel P S sp cs) w b := by
+  intro P
+  induction P with
+  | ret a => intro S sp cs b _ _; exact cost_pure _ _
+  | fail => intro S sp cs b _ _; exact cost_pure _ _
+  | read k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (b := b - 1) (absorb_cost hc _ _ _) (fun _ ↦ ?_) (by omega)
+    exact cost_bind (b := 0) (ih _ _ _ _ _ (h2 _) hS.afterSend) (fun _ ↦ cost_pure _ _)
+      (by omega)
+  | sample k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    exact cost_bind (b := b - 1) (squeeze_cost hc _)
+      (fun ⟨x, _⟩ ↦ ih _ _ _ _ _ (h2 _) (hS.afterSample x)) (by omega)
+  | grind bits k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (findNonceM_cost hc _ _ _) (fun r ↦ ?_) (b := b - 2 * fuel) (by omega)
+    split
+    · exact cost_pure _ _
+    · refine cost_bind (b := b - 2 * fuel - 2) (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_)
+        (by omega)
+      exact cost_bind (b := 0) (ih _ _ _ _ h2 hS.afterGrind) (fun _ ↦ cost_pure _ _) (by omega)
+  | commit ht wd row k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨-, -, -, h1, h2⟩ := hP
+    simp only [proverCosts] at h1 h2
+    refine cost_bind (buildTreeH_cost hc ht L _ hS.wordOf) (fun _ ↦ ?_)
+      (b := b - 2 ^ ht * (blocks (8 * L) + 1)) (by omega)
+    refine cost_bind (b := b - 2 ^ ht * (blocks (8 * L) + 1) - 1) (absorb_cost hc _ _ _)
+      (fun _ ↦ ?_) (by omega)
+    refine cost_bind (b := b - 2 ^ ht * (blocks (8 * L) + 1) - 2) (absorb_cost hc _ _ _)
+      (fun _ ↦ ?_) (by omega)
+    exact cost_bind (b := 0) (ih _ _ _ _ h2 hS.afterCommit) (fun _ ↦ cost_pure _ _) (by omega)
+  | query i ps k ih =>
+    intro S sp cs b hP hS
+    obtain ⟨-, h2⟩ := hP
+    simp only [proverCosts, Nat.sub_zero] at h2
+    unfold Prover.runFromH
+    split
+    · exact cost_pure _ _
+    · exact cost_bind (b := 0) (ih _ _ _ _ _ (h2 _) (hS.afterQuery _)) (fun _ ↦ cost_pure _ _)
+        (by omega)
+
+end Runs2
+
+
+/-! ## The levels of a valid shape -/
+
+/-- **What the cost needs of the levels**: at most `7`, each folding at most `6` variables, opening
+at most `300` positions, with a rate exponent of at most `22`. -/
+def Crude (levels : List Level) : Prop :=
+  levels.length ≤ 7 ∧ ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.queries ≤ 300 ∧
+    l.whir.logInvRate ≤ 22
+
+instance (levels : List Level) : Decidable (Crude levels) :=
+  inferInstanceAs (Decidable (_ ∧ _))
+
+/-- Whether the ladder of the shape `(n, logInvRate)` is `some` levels, the first among them, that
+are `Crude`. -/
+def checkCrude (n logInvRate : Nat) : Bool :=
+  match ladder n logInvRate with
+  | some (first :: rest) => decide (Crude (first :: rest))
+  | _ => false
+
+/-- The ladder is crude at each of the 68 valid shapes, by one kernel check. -/
+theorem checkCrude_all :
+    (List.range' 16 17).all (fun n ↦ (List.range' 1 4).all (checkCrude n)) = true := by
+  decide +kernel
+
+/-- **The levels of a valid shape**: a first level and the others, `Crude`. -/
+theorem ladder_crude {shape : Shape} (h : shape.Valid) :
+    ∃ (first : Level) (rest : List Level), ladder shape.n shape.logInvRate = some (first :: rest) ∧
+      Crude (first :: rest) := by
+  obtain ⟨n, r⟩ := shape
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  dsimp only at h1 h2 h3 h4 ⊢
+  unfold LeanPcs.minVariables at h1
+  unfold LeanPcs.maxVariables at h2
+  have hc := List.all_eq_true.1 checkCrude_all n (List.mem_range'_1.2 (by omega))
+  have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
+  unfold checkCrude at hc
+  split at hc
+  · rename_i first rest hl
+    exact ⟨first, rest, hl, of_decide_eq_true hc⟩
+  · exact absurd hc (by simp)
+
+
+/-! ## The commitment and the opening -/
+
+/-- The first level's tree is at most `2^54` leaves. -/
+theorem levelHeight_le {shape : Shape} (hv : shape.Valid) {first : Level} {rest : List Level}
+    (hcr : Crude (first :: rest)) : levelHeight shape.n first.whir ≤ 54 := by
+  have h1 := (hcr.2 first (by simp)).2.2
+  have h2 := hv.2.1
+  unfold levelHeight
+  unfold LeanPcs.maxVariables at h2
+  omega
+
+/-- A leaf of the first level has `64` words. -/
+theorem stackWordFast_length (μ R : Nat) (stack : Array K) (x : Nat) :
+    (LeanVM.Prover.stackWordFast μ R stack x).length = 64 := by
+  unfold LeanVM.Prover.stackWordFast LeanVM.Prover.stackWordFast.stackWordOf
+  simp
+
+section Counts
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {H : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+  (hc : HashCost w H F)
+include hc
+
+/-- **The commitment** costs at most `5 · 2^54 + 32` calls: the tree of the first level and the
+out-of-domain point. -/
+theorem commitH_cost {shape : Shape} (hv : shape.Valid) (words : Vector K (2 ^ shape.n)) :
+    Common.QueryCostAtMost (Prover.commitH H F shape words) w (2 ^ 54 * 5 + 32) := by
+  obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
+  simp only [Prover.commitH, hl]
+  have hh := levelHeight_le hv hcr
+  have hn := hv.2.1
+  unfold LeanPcs.maxVariables at hn
+  refine cost_bind (a := 2 ^ 54 * 5) (b := 32) ((buildTreeH_cost hc _ 64 _
+    (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono ?_) (fun _ ↦ cost_bind
+      ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
+  have : 2 ^ levelHeight shape.n first.whir ≤ 2 ^ 54 := Nat.pow_le_pow_right (by norm_num) hh
+  have h5 : blocks (8 * 64) + 1 = 5 := by decide
+  rw [h5]
+  exact Nat.mul_le_mul_right 5 this
+
+/-- **The commitment in the layout** on `k` masks costs at most `k (5 · 2^54 + 64)` calls. -/
+theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
+    (data : Vector K (2 ^ n)) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (Prover.Zk.commitH H F logInvRate data masks) w
+        (masks.length * (2 ^ 54 * 5 + 64))
+  | [] => cost_pure _ _
+  | masks :: rest => by
+    unfold Prover.Zk.commitH
+    rw [List.length_cons, Nat.succ_mul]
+    split
+    · exact cost_pure _ _
+    · refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := 32 + rest.length * (2 ^ 54 * 5 + 64))
+        (commitH_cost hc hv.1 _) (fun r ↦ ?_) (by omega)
+      rcases r with _ | committed
+      · exact cost_pure _ _
+      · refine cost_bind (a := 32) (b := rest.length * (2 ^ 54 * 5 + 64))
+          ((oodPointWith_cost hc _ _).mono (by
+            have := hv.1.2.1
+            unfold LeanPcs.maxVariables at this
+            exact this))
+          (fun _ ↦ ?_) (by omega)
+        split
+        · exact cost_pure _ _
+        · exact (zkCommitH_cost logInvRate hv data rest).mono (by omega)
+
+
+/-- **The opening** (`proveH`) costs at most `proveBound fuel` calls. -/
+theorem proveH_cost {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
+    (point : Vector E shape.n) (fuel : Nat) :
+    Common.QueryCostAtMost (Prover.proveH H F committed point fuel) w
+      (32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) := by
+  obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
+  simp only [Prover.proveH, hl]
+  have hn := hv.2.1
+  unfold LeanPcs.maxVariables at hn
+  have hcb := hcr.2
+  refine cost_bind (a := 32) (b := 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192)))
+    ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
+  refine cost_bind (a := 8) (b := 1 + 7 * levelCost (proverCosts fuel 192 54 192))
+    ((claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
+  · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) :=
+      blocks_mono (by omega)
+    have h7 : blocks (90 + 24 * 32) = 7 := by decide
+    omega
+  refine runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
+    (wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_)
+  · refine (verifyWhir_cost (c := proverCosts fuel 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
+      (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
+      (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
+    · intro a b hab
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hab)) 2
+    · have := (hcb l (List.mem_of_mem_tail hm)).2.2
+      show _ ≤ 54
+      omega
+    · have := hcr.1
+      have := Nat.mul_le_mul_right (levelCost (proverCosts fuel 192 54 192)) this
+      show 1 + _ ≤ _
+      omega
+  · have := (hcb l (List.mem_of_mem_tail hm)).1
+    have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
+    omega
+
+/-- **The verifier's run of an opening** (`verifyFoldsH`) costs at most
+`40 + 1 + 7 · levelCost` calls, at the verifier's costs. -/
+theorem verifyFoldsH_cost {shape : Shape} (hv : shape.Valid) (commitment : Commitment)
+    (claim : PcsClaim shape.n) (proof : Proof) :
+    Common.QueryCostAtMost (verifyFoldsH H F shape commitment claim proof) w
+      (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192))) := by
+  obtain ⟨first, rest, hl, hcr⟩ := ladder_crude hv
+  simp only [verifyFoldsH, hl]
+  have hn := hv.2.1
+  unfold LeanPcs.maxVariables at hn
+  have hcb := hcr.2
+  refine cost_bind (a := 32) (b := 8 + (1 + 7 * levelCost (verifierCosts 54 192)))
+    ((oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
+  refine cost_bind (a := 8) (b := 1 + 7 * levelCost (verifierCosts 54 192))
+    ((claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
+  · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) :=
+      blocks_mono (by omega)
+    have h7 : blocks (90 + 24 * 32) = 7 := by decide
+    omega
+  refine cost_bind (a := 1 + 7 * levelCost (verifierCosts 54 192)) (b := 0)
+    (runH_cost hc 54 192 (post := fun _ ↦ True) _ _ _ ?_ ?_) (fun r ↦ ?_) (by omega)
+  · refine (verifyWhir_cost (c := verifierCosts 54 192) ?_ ?_ (by decide) (first :: rest) _ _ _ _ _
+      hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
+    · intro a b hab; exact le_rfl
+    · intro a b hab; exact Nat.mul_le_mul_right _ hab
+    · have := (hcb l (List.mem_of_mem_tail hm)).2.2
+      show _ ≤ 54
+      omega
+    · have := hcr.1
+      have := Nat.mul_le_mul_right (levelCost (verifierCosts 54 192)) this
+      show 1 + _ ≤ _
+      omega
+  · intro r hr
+    obtain rfl := List.mem_singleton.1 hr
+    refine ⟨levelHeight_le hv hcr, le_rfl, ?_⟩
+    unfold Shape.lanes Whir.initialFold
+    norm_num
+  · split
+    · exact cost_pure _ _
+    · exact cost_pure _ _
+
+
+/-- **The opening in the layout** costs at most the opening's and the verifier's run's. -/
+theorem zkProveH_cost {n logInvRate : Nat} (hv : ZkValid n logInvRate)
+    (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+    Common.QueryCostAtMost (Prover.Zk.proveH H F committed p fuel) w
+      ((32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) +
+        (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192)))) := by
+  unfold Prover.Zk.proveH
+  split
+  · exact cost_pure _ _
+  · refine cost_bind (proveH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
+      levelCost (verifierCosts 54 192))) le_rfl
+    rcases r with _ | proof
+    · exact cost_pure _ _
+    · refine cost_bind (verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0) (by omega)
+      rcases r with _ | folds
+      · exact cost_pure _ _
+      · exact cost_pure _ _
+
+end Counts
+
 end LeanPcs.Zk.Calls
+
+namespace LeanPcs.Zk
+
+open LeanPcs.Zk.Calls
+
+/-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
+permutation call one. -/
+theorem hashCost_zCost : HashCost zCost callH callPi where
+  hash data := by
+    have h := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inl data))
+    rw [show zCost (.inr (.inl data)) = blocks data.length from shakePad_length data] at h
+    exact h
+  perm x := Common.isWeightBound_query (spec := ZSpec) zCost (.inr (.inr (.forward x)))
+
+/-- **The honest prover's calls** in the layout: `commit` on at most `zkAttempts` masks and `prove`
+each make at most `2^81` permutation calls, a call of SHAKE256-320 counted by the blocks of its
+padded message. -/
+theorem honestCalls : HonestCalls where
+  commit n logInvRate hv data masks hm := by
+    refine (zkCommitH_cost hashCost_zCost logInvRate hv data masks).mono ?_
+    have := Nat.mul_le_mul_right (2 ^ 54 * 5 + 64) hm
+    unfold zkAttempts at this
+    omega
+  prove n logInvRate hv committed p := by
+    refine (zkProveH_cost hashCost_zCost hv committed p proverFuel).mono ?_
+    unfold proverFuel
+    simp only [levelCost, proverCosts, verifierCosts, blocks]
+    norm_num
+
+end LeanPcs.Zk
 
 end
