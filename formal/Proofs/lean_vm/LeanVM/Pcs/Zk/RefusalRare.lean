@@ -228,6 +228,68 @@ theorem srcDup_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (by simp [Common.SimState.init]) (by simp [SrcNodup, Common.SimState.init])
   simpa using this
 
+/-! ## No commitment is made -/
+
+/-- **The first attempt's refusal**, in closed form with the largest layout: a coordinate of the
+out-of-domain point in `K` (`32 / 2^128`) and the freshness of the planted root and of the inputs
+of the point. -/
+noncomputable def refuseHeadError (Q : Nat) : ℝ := 32 / 2 ^ 128 + ((Q : ℝ) + 2 ^ 40) / 2 ^ 200
+
+/-- No way to decide at the end. -/
+def decideNone : CauseEvent := fun _ _ z ↦ z.2.1.decide = none
+
+/-- **The states after the distinguisher's choice have size at most `Q`.** -/
+theorem choiceRun_sized {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q)
+    {c : ZeroKnowledgeChoice × (RomSim × RomCache)}
+    (hc : c ∈ support (choiceRun plainBase distinguisher
+      (Common.SimState.init Common.SState.zero, ∅))) : Sized Q c.2.1 c.2.2 := by
+  have hX : Common.QueryCostAtMost (lazyOps.lift distinguisher >>= fun a ↦ pure a) callCost
+      (Q + 0) :=
+    lift_bind_cost distinguisher Q 0 _ hD (fun a ↦ pure a) fun a r _ ↦
+      Common.isWeightBound_pure _ _ _
+  rw [bind_pure] at hX
+  have hmem := mem_support_inRom_run (X := lazyOps.lift distinguisher) hc
+  simpa using sized_of_mem_support_runS _ hX sized_init _ hmem
+
+/-- **No commitment is made** with probability at most `refuseHeadError Q`: the first attempt is
+refused. -/
+theorem decideNone_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+        causeRun decideNone}[x] ≤ ENNReal.ofReal (refuseHeadError Q) := by
+  refine pr_bind_le _ _ fun c hc ↦ ?_
+  have hsz := choiceRun_sized hD hc
+  unfold causeRun
+  split_ifs with hv
+  · refine pr_bind_le _ _ fun masks hm ↦ ?_
+    have hlen := length_of_mem_support_masksLaw hm
+    obtain ⟨m, rest, rfl⟩ : ∃ m rest, masks = m :: rest := by
+      rcases masks with _ | ⟨m, rest⟩
+      · simp [zkAttempts] at hlen
+      · exact ⟨m, rest, rfl⟩
+    have h1 := decide_none_le (choice := c.1) (realPick c.1.n c.1.data) c.1.logInvRate m rest c.2
+    set R := runS (lazyCommit lazyOps (realPick c.1.n c.1.data) c.1.logInvRate [m]) c.2.1 c.2.2
+      with hR
+    have h2 : Pr{let y ← (gameEnv plainBase c.1 .plant).run (GameState.start c.1.n, c.2)}[
+        ¬ ((y.1.2.all fun x ↦ !inK x) = true)] ≤ Pr{let w ← R}[w.1.1 = none] := by
+      rw [gameEnv_plant_run, prEvent_map]
+      exact plant_refused_le hv _ m c.2.1 c.2.2
+    have h3 := attempt_refused_le_tight hsz hv (realPick c.1.n c.1.data) m
+    have hn : c.1.n ≤ 30 := by
+      have h2 := hv.1.2.1
+      dsimp only at h2
+      unfold LeanPcs.maxVariables at h2
+      omega
+    have h4 : attemptErrorTight c.1.n Q ≤ refuseHeadError Q := by
+      unfold attemptErrorTight refuseHeadError
+      have : (c.1.n : ℝ) + 2 ≤ 32 := by exact_mod_cast (by omega : c.1.n + 2 ≤ 32)
+      have := div_le_div_of_nonneg_right this (by positivity : (0 : ℝ) ≤ 2 ^ 128)
+      linarith
+    rw [prEvent_map_prop]
+    exact (h1.trans (h2.trans h3)).trans (ENNReal.ofReal_le_ofReal h4)
+  · simp
+
 end LeanPcs.Zk
 
 end
