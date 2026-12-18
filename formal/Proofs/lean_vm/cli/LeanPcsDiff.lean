@@ -51,7 +51,7 @@ def vectorOf {α : Type} (n : Nat) (xs : Array α) (what : String) : IO (Vector 
   if h : xs.size = n then pure ⟨xs, h⟩
   else throw (IO.userError s!"{what}: {xs.size} entries, expected {n}")
 
-/-- `Zk.verify`'s verdict of the bytes. -/
+/-- The verifier's verdict of the bytes, at rate 1/2. -/
 def accepts (claim proof : List UInt8) : Bool :=
   Id.run (verifyBytesWith (M := Id) keccakF1600 1 claim proof)
 
