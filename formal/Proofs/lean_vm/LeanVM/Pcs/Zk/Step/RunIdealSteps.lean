@@ -230,7 +230,7 @@ theorem sample_step {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState choice
   -- * For `x` with the last nine lanes of `state` and no edge: by the second clause at `x'`, a
   --   rooted state of the capacity of `x` has the last rate lane of `x`, so `x` pads no message
   --   (the last byte of the block is zero) and `simKey` is `F` at `x` (`simKey_of_unpad_none`),
-  --   which holds no answer by the first clause: `FreshAt`.
+  --   which holds no answer by the first clause: `FreshF`.
   sorry
 
 /-! ## S4: no edge holds the first round message -/
@@ -302,10 +302,11 @@ theorem opening_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n c
   -- `driveLazy_rows`. The sponge, a call of `π` at a time (`runS_perm`):
   -- * The first duplex input that holds a scalar of the prover has `(prodRound …).headD 0` in
   --   its first three lanes (`tableMoves_eq_sample_send`, `duplexInput`, `pendingLanes`) and the
-  --   last nine lanes of `state`: new by `hfresh`, whatever nonce is tried; a new input is
-  --   answered by a uniform state (`simStep_fresh`), and the others of the search stay new unless
-  --   the capacity of the answer is that of `state` (`ready_settled_next`'s argument,
-  --   `prEvent_cap_eq`).
+  --   last nine lanes of `state`: new and answered by `F` by `hfresh` (`FreshF`), whatever nonce
+  --   is tried; such an input is answered by a uniform state (`simStep_fresh`,
+  --   `FreshF.freshAt`), and the others of the search stay so unless the capacity of the answer
+  --   is that of `state` (`ready_settled_next`'s argument, `prEvent_cap_eq`). Calls of `H` and
+  --   programmed points keep `FreshF`, which reads the edges, the rooted states and `F` only.
   -- * Every later duplex input has the last nine lanes of a uniform answer: it is an edge, or an
   --   answered point of `F`, or shares its capacity with an older rooted state, with probability
   --   at most three times the size over `2^512`; with the rooted state the answer itself, it
