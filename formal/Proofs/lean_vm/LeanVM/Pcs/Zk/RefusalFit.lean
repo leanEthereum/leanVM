@@ -113,6 +113,51 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
   have hU : (1 : ℚ) / 2 ^ 128 ≥ 0 := by positivity
   nlinarith [tA, tS, tC, tH, tB, tFr, tD2, tG, hε', hq', h200, h51, hn, hU]
 
+/-- **The histories of the leaves turn bad within the true terms.** -/
+theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue Q) := by
+  intro distinguisher Q hD
+  have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD) LeafOpen
+    (ENNReal.ofReal (goodError + leafError))
+    fun n logInvRate hvalid choose hchoose queries hqueries ↦
+      idealOpening_leafOpen_le hvalid choose hchoose queries hqueries
+  rw [choiceRun_hiding, bind_assoc] at hideal
+  simp only [pure_bind] at hideal
+  refine ((prEvent_bind_mono _ _ _ fun c ↦
+    (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans hideal).trans ?_
+  have h0 : (0 : ℝ) ≤ goodError + leafError := by unfold goodError leafError; positivity
+  have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
+  have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
+  rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]
+  refine ENNReal.ofReal_le_ofReal (le_of_eq ?_)
+  unfold leafBadTrue goodError leafError freshError grindError
+  push_cast
+  ring
+
+/-- The true terms are within the bound that the fit asks. -/
+theorem leafBadTrue_le (Q : Nat) : leafBadTrue Q ≤ leafBadBound Q := by
+  have h1 : (51 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 6) (by norm_num) (by norm_num)
+  have h2 : (2 : ℚ) ^ 36 / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 36) le_rfl (by norm_num)
+  have h3 : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
+  unfold leafBadTrue leafBadBound
+  linarith
+
+/-- **The refusals of the honest prover are rare**, from the histories of the leaves turning bad
+within `ε Q`, which is within the bound that fits. -/
+theorem zkRefusal_le_of_leaf {ε : ℕ → ℚ} (hε0 : ∀ Q, 0 ≤ ε Q)
+    (hbad : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (ε Q)) (hle : ∀ Q, ε Q ≤ leafBadBound Q) :
+    Complete.ZkRefusalAtMost Complete.zkRefusalBound :=
+  Complete.zkRefusal_le_of_zk
+    (fun Q ↦ by
+      unfold leaveErrorTight lazyErrorTight m2Error
+      have := hε0 Q
+      positivity)
+    refusalErrorZk_nonneg (lazyLeReal_tight hε0 hbad) lazyRefusalRare fun Q hQ ↦
+      refusal_fit hQ (hle Q)
+
+/-- **The refusals of the honest prover are rare.** -/
+theorem zkRefusal_le_zk : Complete.ZkRefusalAtMost Complete.zkRefusalBound :=
+  zkRefusal_le_of_leaf leafBadTrue_nonneg leafBad_le_tight leafBadTrue_le
+
 end LeanPcs.Zk
 
 end
