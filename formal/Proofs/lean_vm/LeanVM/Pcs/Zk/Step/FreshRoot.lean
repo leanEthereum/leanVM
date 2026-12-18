@@ -240,7 +240,7 @@ theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
   simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH, bind_pure_comp, map_bind]
 
 /-- As many draws as asked. -/
-theorem length_of_mem_support_mapM {α ι : Type} (μ : ProbComp α) :
+theorem length_of_mem_support_draws_mapM {α ι : Type} (μ : ProbComp α) :
     ∀ (l : List ι) (as : List α), as ∈ support (l.mapM fun _ ↦ μ) → as.length = l.length
   | [], as, h => by
     simp only [List.mapM_nil, support_pure, Set.mem_singleton_iff] at h
@@ -249,7 +249,7 @@ theorem length_of_mem_support_mapM {α ι : Type} (μ : ProbComp α) :
   | j :: l, as, h => by
     simp only [List.mapM_cons, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
     obtain ⟨a, -, as', has', rfl⟩ := h
-    simp [length_of_mem_support_mapM μ l as' has']
+    simp [length_of_mem_support_draws_mapM μ l as' has']
 
 /-! ## The root -/
 
@@ -415,7 +415,7 @@ theorem plantRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : �
   rw [hrange, List.mapM_append]
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun init hinit ↦ ?_
-  have hlen := length_of_mem_support_mapM _ _ _ hinit
+  have hlen := length_of_mem_support_draws_mapM _ _ _ hinit
   rw [List.length_range] at hlen
   refine (prEvent_bind_le_prEvent_add _ _
     (fun a : Digest320 ↦ ¬ LastGood c (init ++ [a]).toArray k) _
