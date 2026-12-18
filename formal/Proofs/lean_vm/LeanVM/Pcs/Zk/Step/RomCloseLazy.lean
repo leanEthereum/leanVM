@@ -29,13 +29,7 @@ namespace LeanPcs.Zk
 
 /-- `M1` is rare. -/
 theorem m1_le : M1Le :=
-  m1_le_proved leafBad_le_proved hashed_le_proved fun Q ↦ by
-    unfold hashedRoom
-    have hpow : ∀ a b : ℕ, a ≤ b → 2 ^ a ≤ 2 ^ b := fun a b h ↦
-      Nat.pow_le_pow_right (by decide) h
-    have hpos : ∀ a : ℕ, 0 < 2 ^ a := fun a ↦ Nat.two_pow_pos a
-    rw [Nat.mul_add, Nat.mul_one]
-    exact Nat.add_le_add (Nat.le_mul_of_pos_left Q (hpos 512)) (hpow 82 512 (by decide))
+  m1_le_proved leafBad_le_proved hashed_le_proved fun _ ↦ le_rfl
 
 /-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
 theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved

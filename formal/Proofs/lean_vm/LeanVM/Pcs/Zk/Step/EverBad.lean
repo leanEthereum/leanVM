@@ -119,20 +119,19 @@ theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 
 /-! ## The bound -/
 
+set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
     goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have h : (70 / 2 ^ 128 + 51 / 2 ^ 192 + 2 ^ 40 / 2 ^ 191 + 20 / 2 ^ 128 + 1 / 2 ^ 200 : ℝ) ≤
-      2 ^ 82 / 2 ^ 191 := by norm_num
-  have e : ((wordsError Q : ℚ) : ℝ) = (Q : ℝ) / 2 ^ 191 + 2 ^ 82 / 2 ^ 191 := by
-    simp only [wordsError]
+  have e : ((wordsError Q : ℚ) : ℝ) = 6 / 2 ^ 128 + ((Q : ℝ) + 2 ^ 37) / 2 ^ 191 +
+      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
+    simp only [wordsError, foldInKError]
     push_cast
     ring
-  have e' : freshError Q = (Q : ℝ) / 2 ^ 191 + 2 ^ 40 / 2 ^ 191 + 20 / 2 ^ 128 := by
-    simp only [freshError]
-    ring
-  rw [e, e', goodError, grindError]
-  linarith
+  rw [e]
+  unfold goodError freshError grindError
+  linarith [show (51 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 36 / 2 ^ 191 +
+    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 37 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
 theorem everBad_le : EverBadLe := by
