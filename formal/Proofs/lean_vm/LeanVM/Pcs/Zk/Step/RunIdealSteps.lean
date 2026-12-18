@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Step.RunIdealDefs
 public import LeanVM.Pcs.Zk.Step.RunIdealQueries
+public import LeanVM.Pcs.Zk.Step.RunIdealChoice
 
 /-!
 # The run against the ideal opening: the steps
@@ -36,35 +37,16 @@ open scoped ENNReal
 
 /-! ## The invariant of the simulator -/
 
-set_option warningAsError false in
 /-- **Every computation keeps the invariant of the simulator** but for a coincidence of a fresh
 answer: from states of size `N` with the invariant, a computation of cost at most `M` loses it
 with probability at most `invErr N M`. -/
 theorem simInv_kept {α : Type} (X : OracleComp LSpec α) {N M : Nat} {s : RomSim} {c : RomCache}
     (hX : Common.QueryCostAtMost X callCost M) (hs : Sized3 N s c) (hinv : SimInv s c) :
-    Pr{let w ← runS X s c}[¬SimInv w.1.2 w.2] ≤ ENNReal.ofReal (invErr N M) := by
-  -- TODO(ZK, WP-F2, step S3): by induction on `X` (`OracleComp.inductionOn`, as
-  -- `sized_of_mem_support_runS`), a call at a time (`runS_bind`, `prEvent_bind_le_prEvent_add`):
-  -- a coin, a call of `H` (`runS_hash`), a programmed point (`runS_program`) and a record
-  -- (`runS_note`) touch neither the edges, the rooted states nor the answers of `F`. A call of
-  -- `π` or `π⁻¹` is `simStep` (`runS_permQuery`), by cases as `simStep_support`:
-  -- `simStep_hit`, `simStep_inverse_hit` change nothing; `simStep_inverse_new` adds an edge from
-  -- a uniform state, seed-like or squeeze-like with probability at most `2 / 2^1024`;
-  -- a new input of `π` gets an answer whose capacity is uniform (`simStep_of_chain_none`,
-  -- `simStep_of_unpad_none`, `simStep_of_unpad_some`, `Common.roStep_of_none`; `F` holds no
-  -- answer at an input that is no edge, by the first clause), equal to that of one of the at
-  -- most `N + M` answered edges or `N + M + 1` rooted states with probability at most
-  -- `(2 N + 2 M + 1) / 2^512` (`prEvent_cap_eq`), and, where the input is squeeze-like and the
-  -- answer is `F`'s, of zero challenge with probability `1 / 2^192` (`Rom.sum_challengeOf_div`).
-  -- The third clause: a squeeze-like input whose capacity only rooted states of its last rate
-  -- lane share pads no message, the last byte of the block being zero and that of a padded
-  -- message `0x80` or `0x9F` (`Common.shakePadBytes`), so `simKey` is `F`'s
-  -- (`simKey_of_unpad_none`). The sizes: `sized_query`, and one rooted state more a call.
-  sorry
+    Pr{let w ← runS X s c}[¬SimInv w.1.2 w.2] ≤ ENNReal.ofReal (invErr N M) :=
+  simInv_kept_proved X hX hs hinv
 
 /-! ## S0: the distinguisher's choice -/
 
-set_option warningAsError false in
 /-- **The distinguisher's choice.** Let an event after the choice have probability at most `β`
 plus `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant of the
 simulator and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`. Then after the choice of a
@@ -81,18 +63,8 @@ theorem choice_step {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192)) :
     Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
         K}[b] ≤
-      β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) := by
-  -- TODO(ZK, WP-F2, step S0): `choiceRun` is `runS (lazyOps.lift distinguisher)` from the first
-  -- states (`inRom_run`), which are of size `0` (`sized_init`) and have the invariant, no edge
-  -- and no answer. By induction on the distinguisher (`Rpm.Free`, as `lift_bind_cost`), with the
-  -- budget left `B` and the size `N`, `N + B ≤ Q`, the statement generalized to
-  -- `β + B / 2^192 + B (2 Q + 3) / 2^512`: at `pure choice`, `hD` gives the cost of
-  -- `choosePoint` (`lift_bind_cost`, `lift_liftCoins_cost` for the pattern) and `h` applies with
-  -- `Q₂ = B`; a coin changes nothing; a call of `π` or `π⁻¹` loses the invariant with probability
-  -- at most `invErr N 1` (`simInv_kept`), at most `1 / 2^192 + (2 Q + 3) / 2^512`, and the
-  -- induction goes on with `B - 1` and `N + 1` (`prEvent_bind_le_prEvent_add_of_support`,
-  -- `sized_query`, one rooted state more).
-  sorry
+      β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) :=
+  choice_step_proved hD K β h
 
 /-! ## S1: a planted tree -/
 
@@ -167,34 +139,6 @@ def AnnouncePost (choice : ZeroKnowledgeChoice) (N Q₂ : Nat) (st : GState choi
             ⟨plantedRoot choice.n choice.logInvRate st.1.levels, o⟩ p v z seed ∧
           SeedAt w.2.2.1 seed
 
-set_option warningAsError false in
-/-- **The announcement.** From states of size `N` with the invariant of the simulator that hold
-the point `z` of the planted root, for a distinguisher that chooses its point in at most `Q₂`
-calls, `announce` leaves what `AnnouncePost` says but with probability `announceErr N Q₂`. -/
-theorem announce_step {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
-    (z : List E) (o : E) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
-    (hz : PointAt choice.n choice.logInvRate st.2.1
-      (plantedRoot choice.n choice.logInvRate st.1.levels) z)
-    (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂) :
-    Pr{let w ← (gameEnv plainBase choice (.announce o)).run st}[
-        ¬AnnouncePost choice N Q₂ st z o w] ≤ ENNReal.ofReal (announceErr N Q₂) := by
-  -- TODO(ZK, WP-F2, step S2): the step is `runS` of `gameMove_announce_run` (`inRomS_run`,
-  -- `inRom_run`): the distinguisher's `choosePoint`, then `openStep` if the point hides the data.
-  -- * On the whole support: the claimed value and `hides` by definition; the driver
-  --   (`gameMove_announce_run`); the size (`sized_of_mem_support_runS`, `hcalls`, the cost of
-  --   `openStep` at most `n + 2` and the blocks of `claimBytes` and one, `Calls.lean`); the seed
-  --   is the answer of the last call of `claimSeedWith`, at `seedInput`, whose lanes from the
-  --   sixth on are zero, and it is an edge after the call (`simStep_hit` or the new edge).
-  -- * `SimInv` is lost with probability at most `invErr N (Q₂ + openCost)` (`simInv_kept`).
-  -- * `PointAt` is kept by `choosePoint` but for an inverse answer that is one of the `n + 2`
-  --   inputs (by induction on the computation with its cost, as `simInv_kept`: only
-  --   `simStep_inverse_new` adds an edge at an input that is one already, with probability at
-  --   most `(n + 2) / 2^1600`, `Common.card_sState`); and from `PointAt` the point is computed
-  --   again as `z`, nothing changed (`oodPointWith_eq`, `runS_settled`'s argument).
-  sorry
-
 /-! ## S3: the batching challenge -/
 
 /-- **What the opening's first `sample` leaves**, from the state `st`: the challenge is that of
@@ -208,122 +152,9 @@ def SamplePost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
     Sized3 (N + 1) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2 ∧
     ∀ g, (∀ e ∈ w.2.2.1.edges, headOf e.1 ≠ g) → FreshStartAt w.2.2.1 w.2.2.2 state g
 
-set_option warningAsError false in
-/-- **The batching challenge.** From states of size `N` with the invariant of the simulator, the
-opening's run at its start from a seed that the simulator holds, the script's first `sample`
-leaves what `SamplePost` says but with probability `invErr N 1`. -/
-theorem sample_step {choice : ZeroKnowledgeChoice} {N : Nat} (st : GState choice.n)
-    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
-    (z : List E) (seed : KeccakState)
-    (hd : st.1.driver = openDriver choice.n choice.logInvRate levels commitment p v z seed)
-    (hseed : SeedAt st.2.1 seed) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2) :
-    Pr{let w ← (gameEnv plainBase choice (.iop .sample)).run st}[¬SamplePost choice N st w] ≤
-      ENNReal.ofReal (invErr N 1) := by
-  -- TODO(ZK, WP-F2, step S3): the step is `driveLazy_sample` from `openDriver` (its program is
-  -- `verifyWhir`, a `sample` first): one `squeeze`, a `duplex` at the input `x'` of the seed
-  -- with no scalar waiting (`runS_perm`). So the challenge, the driver and the size are as said
-  -- on the whole support, and `SimInv` is lost with probability at most `invErr N 1`
-  -- (`simInv_kept`). With `SimInv` after the call, where `x'` is an edge to the state `state`:
-  -- * `x'` is squeeze-like, and by the second clause at the seed's edge the rooted states of its
-  --   capacity have its last rate lane; so by the third clause `F` answered it, and by the
-  --   fourth its challenge is not zero.
-  -- * For `x` with the last nine lanes of `state` and no edge: by the second clause at `x'`, a
-  --   rooted state of the capacity of `x` has the last rate lane of `x`, so `x` pads no message
-  --   (the last byte of the block is zero) and `simKey` is `F` at `x` (`simKey_of_unpad_none`),
-  --   which holds no answer by the first clause: `FreshF`.
-  sorry
-
 /-! ## S4: no edge holds the first round message -/
 
-set_option warningAsError false in
-/-- **No edge holds the first round message at the opening's first challenge**, the masks drawn:
-from states of size `N`, for a distinguisher that chooses its point in at most `Q₂` calls, the
-run of the strategy of the honest table has a step with `Hit` with probability at most
-`hitErr N Q₂`. -/
-theorem hit_le {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
-    {N Q₂ : Nat} (s : RomSim) (c : RomCache) (hs : Sized3 N s c)
-    (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂) :
-    Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
-        (fun y ↦ Rpm.Free.Trace.Any (Hit choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
-          (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).runTrace
-            (gameEnv plainBase choice) (GameState.start choice.n, (s, c))}[b] ≤
-      ENNReal.ofReal (hitErr N Q₂) := by
-  -- TODO(ZK, WP-F2, step S4): `Common.Interactive.prEvent_any_le_potential` with the secret the
-  -- masks, `hit` this `Hit`, and the guesses of a step answered `ε` to `sample` the pairs of `ε`
-  -- and `headOf` of the edges after it: `w` is their number over `2^192` at such a step after a
-  -- history of at most `zkAttempts` answers to `plant`, at most one to `announce` and none to a
-  -- move of the script, and zero elsewhere; `hw` is `firstCoeffHit_le`
-  -- (`Common.Interactive.prEvent_exists_mem_list_le`, as in the proof of
-  -- `secret_unpredictable`), the other histories being reached by no masks of `masksLaw`
-  -- (`length_of_mem_support_masksLaw`) or giving no first coefficient (`firstCoeff`). The
-  -- potential `Φ τ st`: zero after such a step or past those counts; otherwise
-  -- `hitErr N Q₂` if the states have size `N + plantCost · plants + (Q₂ + openCost) · announces`,
-  -- and `⊤` if not. `hΦ`: `plant` costs at most `plantCost` and `announce` at most
-  -- `Q₂ + openCost` (`sized_of_mem_support_runS`, as in `plant_step` and `announce_step`), and
-  -- the step of `sample` adds one edge, so the edges are at most `N + 2 plantCost + Q₂ +
-  -- openCost + 1 ≤ N + Q₂ + 2^34`. `firstCoeff_unpredictable` is the same theorem with a budget
-  -- of the state alone, which the count of the answers to `plant` is not.
-  sorry
-
 /-! ## S5: the opening -/
-
-set_option warningAsError false in
-/-- **The opening from a fresh start.** After the batching challenge `ε`, from states of size
-`N` at which the opening of a table starts fresh (`FreshStartAt` at the state of the sponge and
-the first scalar the prover sends), the challenges of level `0` of the script's moves are in a
-set `B`, or a proof of work finds no nonce, with probability at most that of six uniform fold
-challenges and positions of the law `zkQueries` being in `B` with `ε` (`idealCoins`), plus
-`openErr N` and the term of the proofs of work. -/
-theorem opening_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
-    {N : Nat} (st : GState choice.n) (levels : Array (Array Digest320)) (commitment : Commitment)
-    (p : Vector E choice.n) (v : E) (z : List E) (seed state : KeccakState) (ε : E)
-    (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
-      (Zk.point p).toList z table = .query .sample rest)
-    (hz : z.length = choice.n + 2)
-    (hd : st.1.driver = sampledDriver
-      (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε state)
-    (hs : Sized3 N st.2.1 st.2.2)
-    (hfresh : FreshStartAt st.2.1 st.2.2 state
-      ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
-    (B : Vector E choice.n → List E → Level0Coins → Prop) :
-    Pr{let b ← (fun y ↦ B p z (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript)) ∨
-          (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) <$>
-        (iopMoves (rest ε)).runTrace (gameEnv plainBase choice) st}[b] ≤
-      Pr{let b ← idealCoins choice.logInvRate B p z ε}[b] +
-        ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
-  -- TODO(ZK, WP-F2, step S5): the run is the script after its first `sample` against
-  -- `driveLazy` (`interp_iop_run`, with the trace: the driver's `heard` is `⟨.sample, ε⟩` and
-  -- then the script's moves of the transcript, every move joining it), which follows the
-  -- verifier's program (`proveWhir_weakFollows`, `Coupled.walk`'s induction): `driveLazy_send`,
-  -- `driveLazy_grind`, `driveLazy_sample`, `driveLazy_commit`, `driveLazy_query_some`,
-  -- `driveLazy_rows`. The sponge, a call of `π` at a time (`runS_perm`):
-  -- * The first duplex input that holds a scalar of the prover has `(prodRound …).headD 0` in
-  --   its first three lanes (`tableMoves_eq_sample_send`, `duplexInput`, `pendingLanes`) and the
-  --   last nine lanes of `state`: new and answered by `F` by `hfresh` (`FreshF`), whatever nonce
-  --   is tried; such an input is answered by a uniform state (`simStep_fresh`,
-  --   `FreshF.freshAt`), and the others of the search stay so unless the capacity of the answer
-  --   is that of `state` (`ready_settled_next`'s argument, `prEvent_cap_eq`). Calls of `H` and
-  --   programmed points keep `FreshF`, which reads the edges, the rooted states and `F` only.
-  -- * Every later duplex input has the last nine lanes of a uniform answer: it is an edge, or an
-  --   answered point of `F`, or shares its capacity with an older rooted state, with probability
-  --   at most three times the size over `2^512`; with the rooted state the answer itself, it
-  --   pads no message, the last byte of the block being zero, so `simKey` is `F`'s. The sizes:
-  --   `Sized3`, a cost of at most `2^34` for the opening (`Calls.lean`), fewer than `2^32` calls.
-  -- * A search (`findNonceM`, `searchM`) asks `proverFuel` new inputs: each passes a proof of
-  --   work of `bits ≤ 17` bits (`Ladder.lean`, `Whir.queryGrindingBits`) with probability
-  --   `2^-bits`, lane `3` of a uniform state, so none does with probability at most
-  --   `(1 - 2^-17)^(2^25)`; the nonce found is asked again (`simStep_hit`), and its challenge
-  --   (`challengeOf`) is uniform given lane `3` (`Rom.sum_challengeOf_div`,
-  --   `prEvent_challengeOf_inK` for the pattern). Fewer than `2^6` searches: `grindError`.
-  -- * So the six fold challenges are uniform, and the challenges that `sampleQueries` reads are
-  --   uniform: the answer to the `query` of the committed matrix `0` is `zkQueries`' law (the
-  --   positions modulo the height of the planted tree, `driveLazy_query_some`), the level not
-  --   being the last (`ladder_zkValid`), before any check of the verifier's program. A stopped
-  --   run answers a later `query` by `(0, [])`, which adds no position.
-  sorry
 
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/

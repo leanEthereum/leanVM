@@ -4,6 +4,7 @@ public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Complete.ZkUnfold
 public import LeanVM.Pcs.Complete.ZkInner
 public import LeanVM.Pcs.Complete.ZkRefusal
+public import LeanVM.Pcs.Zk.RefusalFit
 
 /-!
 # Completeness of leanPCS in the zero-knowledge layout
@@ -15,7 +16,7 @@ public import LeanVM.Pcs.Complete.ZkRefusal
 experiment, the transfer to the two random oracles, the proof-of-work potential.
 
 `zkCompleteness_holds : LeanPcs.ZkCompleteness`, from the bound on the refusals
-(`zkRefusal_le`), which fits the statement's bound (`zk_bounds_le`).
+(`LeanPcs.Zk.zkRefusal_le_zk`), which fits the statement's bound (`zk_bounds_le`).
 -/
 
 @[expose] public section
@@ -183,7 +184,7 @@ theorem zkCompleteness_of_refusalBound (href : ZkRefusalAtMost zkRefusalBound) :
 
 /-- **Completeness of leanPCS in the zero-knowledge layout** in the random-permutation model. -/
 theorem zkCompleteness_holds : LeanPcs.ZkCompleteness :=
-  zkCompleteness_of_refusalBound zkRefusal_le
+  zkCompleteness_of_refusalBound LeanPcs.Zk.zkRefusal_le_zk
 
 end LeanPcs.Complete
 
