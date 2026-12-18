@@ -70,20 +70,6 @@ structure RoundBoundsI (P : LevelCode) (bits : ℕ) (εmax : ENNReal) where
 variable {μ ℓ₀ : ℕ} {w : List E → E} {i : ℕ} {P : LevelCode} {pre : ℕ}
   {B : List (ℕ × ℕ × Word) → TPred} {bits : ℕ}
 
-set_option warningAsError false in -- TODO(M): remove with the `sorry`
-/-- **The fold-round lemma for an interleaved code, counting form.** From the invariant and exact
-line agreement at `(d + 1, A)` over every field, with `mca` exceptional challenges per pair of
-words, at most `2 L + mca` challenges leave the fold escaping the invariant. -/
-theorem card_foldEsc_le_interleaved {n m : ℕ} (κ : ℕ) (dom : Fin n ↪ E)
-    (Q : (Fin (m + 1) → Bool) → Fin n → E) (Φ : List E → E) (σ : E) (A d : ℕ) {mca : ℕ}
-    (hline : ∀ (F' : Type) [Field F'] [DecidableEq F'] (dom' : Fin n ↪ F'),
-      ReedSolomon.LineExactAgreementBound dom' (d + 1) A mca)
-    (hdA : d < A) (hΦ : IsMultiaffine (m + 1 + κ) Φ)
-    {B : ((Fin (m + 1) → Bool) → Polynomial E) → Prop} (hv : TViol κ dom Q Φ σ A d B)
-    {quad : List E} (hq : QuadOK quad σ) :
-    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + mca := by
-  sorry -- TODO(M): `Protocol/Whir/Sound/FoldRound.lean`, from `exists_pair_of_lineExact_interleaved`
-
 open Classical in
 /-- **A round's escapes**: from the invariant, every round polynomial with `q(0) + q(1)` the claim
 leaves at most `2 L + mca` challenges after which the invariant fails with one more round. -/
@@ -110,7 +96,7 @@ theorem card_foldEsc_round_leI {εmax : ENNReal} (RB : RoundBoundsI P bits εmax
       ReedSolomon.LineExactAgreementBound dom' (P.deg + 1) P.A RB.mca := by
     rw [show P.deg + 1 = 2 ^ P.κ from Nat.sub_add_cancel Nat.one_le_two_pow]
     exact RB.hline h1
-  exact (card_foldEsc_le_interleaved P.κ P.dom _ _ s.claim _ _ hline (RB.hthr h1) hma hv' hq).trans
+  exact (card_foldEsc_le_interleaved P.κ P.dom _ _ s.claim _ _ (RB.hthr h1) hline hma hv' hq).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_left _ (card_tlist_le_jl _ _ _ _ (RB.gap h1))) _)
 
 /-! ## The specification -/
