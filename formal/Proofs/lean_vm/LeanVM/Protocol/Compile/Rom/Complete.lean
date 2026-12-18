@@ -206,26 +206,26 @@ noncomputable def keyOf (t : KeccakState) : Option PowKey :=
 
 open Classical in
 /-- The positions some of whose nonce inputs below `fuel` the log holds. -/
-noncomputable def keys (ℓ : Log) : Finset PowKey := ((fIns ℓ).filterMap (keyOf fuel)).toFinset
+noncomputable def keys (ℓ : Log 4) : Finset PowKey := ((fIns ℓ).filterMap (keyOf fuel)).toFinset
 
 open Classical in
 /-- The nonces below `fuel` the log has tried at a position. -/
-noncomputable def tried (ℓ : Log) (κ : PowKey) : Finset ℕ :=
+noncomputable def tried (ℓ : Log 4) (κ : PowKey) : Finset ℕ :=
   (Finset.range fuel).filter fun n ↦ lookF ℓ (nonceInput κ.1 κ.2 n) ≠ none
 
 /-- Some nonce below `fuel` passes at a position, in the log, its challenge outside `K`
 (`passK`). -/
-def Solved (ℓ : Log) (κ : PowKey) : Prop :=
+def Solved (ℓ : Log 4) (κ : PowKey) : Prop :=
   ∃ n < fuel, ∃ v, lookF ℓ (nonceInput κ.1 κ.2 n) = some v ∧ passK bits v = true
 
 open Classical in
 /-- The term of a position: `0` once a nonce below `fuel` passed, otherwise the probability that
 the nonces below `fuel` not yet tried all fail. -/
-noncomputable def powTerm (ℓ : Log) (κ : PowKey) : ℝ≥0∞ :=
+noncomputable def powTerm (ℓ : Log 4) (κ : PowKey) : ℝ≥0∞ :=
   if Solved bits fuel ℓ κ then 0 else missProb bits ^ (fuel - (tried fuel ℓ κ).card)
 
 /-- **The proof-of-work potential**: the terms of the positions the log holds. -/
-noncomputable def powPot (ℓ : Log) : ℝ≥0∞ := ∑ κ ∈ keys fuel ℓ, powTerm bits fuel ℓ κ
+noncomputable def powPot (ℓ : Log 4) : ℝ≥0∞ := ∑ κ ∈ keys fuel ℓ, powTerm bits fuel ℓ κ
 
 theorem powPot_nil : powPot bits fuel [] = 0 := by
   simp [powPot, keys, fIns]
@@ -259,7 +259,7 @@ theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : KeyOk κ
   · exact absurd hex ‹_›
 
 /-- The terms of a position whose nonce inputs below `fuel` all differ from `t` do not move. -/
-theorem powTerm_append_of_ne {ℓ : Log} {e : Entry} {κ : PowKey}
+theorem powTerm_append_of_ne {ℓ : Log 4} {e : Entry 4} {κ : PowKey}
     (hne : ∀ n < fuel, lookF (ℓ ++ [e]) (nonceInput κ.1 κ.2 n) = lookF ℓ (nonceInput κ.1 κ.2 n)) :
     powTerm bits fuel (ℓ ++ [e]) κ = powTerm bits fuel ℓ κ := by
   have hS : Solved bits fuel (ℓ ++ [e]) κ ↔ Solved bits fuel ℓ κ := by
@@ -276,7 +276,7 @@ theorem powTerm_append_of_ne {ℓ : Log} {e : Entry} {κ : PowKey}
   rw [hT, hS']
 
 /-- **A position's term is a martingale** at a fresh nonce input of it. -/
-theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
+theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log 4}
     {κ : PowKey} (hκ : KeyOk κ) {n0 : ℕ} (hn0 : n0 < fuel)
     (ht : lookF ℓ (nonceInput κ.1 κ.2 n0) = none) :
     (∑ u, powTerm bits fuel (ℓ ++ [.inr (nonceInput κ.1 κ.2 n0, u)]) κ) / Fintype.card KeccakState ≤
@@ -346,7 +346,7 @@ theorem powTerm_step (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
 
 /-- **The potential's step at the permutation**: a fresh query raises it by at most
 `(1 - 2^-bits (1 - 2^-64))^fuel` in expectation. -/
-theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
+theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log 4}
     {t : KeccakState} (ht : lookF ℓ t = none) :
     (∑ u, powPot bits fuel (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState ≤
       powPot bits fuel ℓ + missProb bits ^ fuel := by
@@ -425,7 +425,7 @@ theorem powPot_stepF (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) {ℓ : Log}
       exact add_le_add le_rfl (hstep0.trans hnew)
 
 /-- A hash query changes the potential not at all. -/
-theorem powPot_append_inl (ℓ : Log) (e : Bytes × Digest256) :
+theorem powPot_append_inl (ℓ : Log 4) (e : Bytes × Digest256) :
     powPot bits fuel (ℓ ++ [.inl e]) = powPot bits fuel ℓ := by
   have hk : keys fuel (ℓ ++ [.inl e]) = keys fuel ℓ := by
     simp [keys, fIns_append_inl]
@@ -610,14 +610,14 @@ end Failure
 /-- **The honest prover of the random-oracle model**: seed the sponge by `σ`, then run the honest
 prover with every hash and permutation a query; the empty proof if a proof-of-work search
 fails. -/
-def honestComp (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
+def honestComp (σ : Seed 4) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
     OracleComp KeccakCalls Proof := do
   let seed ← σ.run callKeccak256 callKeccakF1600
   let r ← proveM callKeccak256 callKeccakF1600 P S seed fuel
   pure (r.getD [])
 
 /-- The honest prover makes at most `|σ.hs| + 1 + n · proverFactor height fuel` queries. -/
-theorem isTotalQueryBound_honestComp {σ : Seed} {P : VerifierProgram Bool} {height n : ℕ}
+theorem isTotalQueryBound_honestComp {σ : Seed 4} {P : VerifierProgram Bool} {height n : ℕ}
     (hP : P.CostLE height n) (S : Strategy) (fuel : ℕ) :
     IsTotalQueryBound (honestComp σ P S fuel) (σ.hs.length + 1 + n * proverFactor height fuel) :=
   isTotalQueryBound_bind (isTotalQueryBound_seedRun σ) fun seed ↦ by
@@ -629,7 +629,7 @@ theorem isTotalQueryBound_honestComp {σ : Seed} {P : VerifierProgram Bool} {hei
 query answered from the final log, the adversary outputs its output and the computation its
 verdict. -/
 private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
-    {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log} {z : (α × Bool) × Log}
+    {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log 4} {z : (α × Bool) × Log 4}
     (hz : z ∈ support ((simulateQ loggedRO (A >>= fun a ↦ (a, ·) <$> V a)).run ℓ₀)) :
     simulateQ (lookImpl z.2) A = some z.1.1 ∧ simulateQ (lookImpl z.2) (V z.1.1) = some z.1.2 := by
   have h := (simulateQ_look_of_mem_support _ ℓ₀ z hz).2 z.2 (List.prefix_refl _)
@@ -643,12 +643,12 @@ private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
 /-- **A rejection costs a whole proof of work.** If, with every query answered from the log `ℓ`,
 the honest prover outputs a proof that the verifier rejects, the potential of `ℓ` is at least
 `1`. -/
-theorem one_le_powPot_of_look {σ : Seed} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
+theorem one_le_powPot_of_look {σ : Seed 4} {P : VerifierProgram Bool} {S : Strategy} {bits fuel : ℕ}
     (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
     (hP : GrindThenSample P)
     (hc : ∀ chal, runI P S chal = some true) (hs : ∀ chal, shapedI P S chal)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
-    {ℓ : Log} {π : Proof} (hA : simulateQ (lookImpl ℓ) (honestComp σ P S fuel) = some π)
+    {ℓ : Log 4} {π : Proof} (hA : simulateQ (lookImpl ℓ) (honestComp σ P S fuel) = some π)
     (hb : simulateQ (lookImpl ℓ) (verifierComp σ P π) = some false) :
     1 ≤ powPot bits fuel ℓ := by
   -- The prover's run against the log.
@@ -783,7 +783,7 @@ has made the strategy's moves (`Strategy.Follows`), a strategy `S` that wins eve
 well-shaped words, the seeding `σ`, and a fuel of at most `2^64` nonces: with `Q` the queries of
 the honest prover and the verifier together, the verifier rejects the honest prover's proof with
 probability at most `Q · (1 - 2^-bits)^fuel`. -/
-theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed) {bits fuel height n : ℕ}
+theorem romComplete (P : VerifierProgram Bool) (S : Strategy) (σ : Seed 4) {bits fuel height n : ℕ}
     (hb : bits ≤ 64) (hfuel : fuel ≤ 2 ^ 64) (hPg : GrindThenSample P)
     (hg : ∀ h b k, P.after h = some (.grind b k) → S.Follows h → b ≤ bits)
     (hc : ∀ chal, runI P S chal = some true) (hs : ∀ chal, shapedI P S chal)
