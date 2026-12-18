@@ -344,7 +344,6 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
     left
     simp only [stopInK, runFromH, afterQuery_map_stopScript]
 
-set_option warningAsError false in
 /-- **The verifier's run of the stopped program, where the reported challenges are outside
 `K`.** If a program reports its challenges in its values (`Tracks`) and its run returns `a`, some
 challenges `cs'` after `cs` are reported with `a`, and if those the stopped program checks are
@@ -355,7 +354,87 @@ theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A �
       Tracks p Q cs P → runH (M := Id) H π P st = some (a, st') →
       ∃ cs', Q (cs ++ cs') a ∧ ((∀ x ∈ (cs'.drop s).take n, inK x = false) →
         runH (M := Id) H π (stopInK s n P) st = some (a, st')) := by
-  sorry -- TODO(ZK, part 2, WP-R)
+  induction P with
+  | ret a =>
+    intro s n cs st a' st' hT hr
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
+    exact ⟨[], by rw [List.append_nil]; exact hT, fun _ ↦ hr⟩
+  | fail => intro s n cs st a' st' hT hr; exact absurd hr (by simp [runH])
+  | read k ih =>
+    intro s n cs st a' st' hT hr
+    rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
+    · simp [runH, htk] at hr
+    rcases hg : st.sponge.ground with _ | g
+    swap
+    · simp [runH, htk, hg] at hr
+    simp only [runH, htk, hg] at hr
+    obtain ⟨cs', hQ, himp⟩ := ih x s n cs _ a' st' (hT x) hr
+    refine ⟨cs', hQ, fun hall ↦ ?_⟩
+    simp only [stopInK, runH, htk, hg]
+    exact himp hall
+  | sample k ih =>
+    intro s n cs st a' st' hT hr0
+    have hr : runH (M := Id) H π (k (squeeze π st.sponge).1)
+        { st with sponge := (squeeze π st.sponge).2 } = some (a', st') := hr0
+    rcases s with _ | s
+    · rcases n with _ | n
+      · obtain ⟨cs', hQ, -⟩ := ih (squeeze π st.sponge).1 0 0 (cs ++ [(squeeze π st.sponge).1])
+          _ a' st' (hT _) hr
+        exact ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun _ ↦ hr0⟩
+      · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 0 n
+          (cs ++ [(squeeze π st.sponge).1]) _ a' st' (hT _) hr
+        refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
+        have hc : inK (squeeze π st.sponge).1 = false := hall _ (by simp)
+        simp only [stopInK, runH_sample_eq, hc]
+        exact himp (fun x hx ↦ hall x (by simpa using Or.inr hx))
+    · obtain ⟨cs', hQ, himp⟩ := ih (squeeze π st.sponge).1 s n (cs ++ [(squeeze π st.sponge).1])
+        _ a' st' (hT _) hr
+      refine ⟨(squeeze π st.sponge).1 :: cs', by simpa using hQ, fun hall ↦ ?_⟩
+      simp only [stopInK, runH_sample_eq]
+      exact himp (by simpa using hall)
+  | grind bits k ih =>
+    intro s n cs st a' st' hT hr
+    rcases htk : takeScalar st.proof with _ | ⟨x, rest⟩
+    · simp [runH, htk] at hr
+    rcases hg : st.sponge.ground with _ | g
+    swap
+    · simp [runH, htk, hg] at hr
+    simp only [runH, htk, hg] at hr
+    by_cases hp : powOk bits (absorbNonce π st.sponge x).1 = true
+    · simp only [bind, hp, ↓reduceIte] at hr
+      obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT hr
+      refine ⟨cs', hQ, fun hall ↦ ?_⟩
+      simp only [stopInK, runH, htk, hg]
+      simp only [bind, hp, ↓reduceIte]
+      exact himp hall
+    · simp [bind, hp] at hr
+  | commit ht w r k ih =>
+    intro s n cs st a' st' hT hr0
+    rcases htk : takeRoot st.proof with _ | ⟨root, low, high, rest⟩
+    · simp [runH, htk] at hr0
+    rcases hg : st.sponge.ground with _ | g
+    swap
+    · simp [runH, htk, hg] at hr0
+    have hr : runH (M := Id) H π k
+        { sponge := absorb π (absorb π st.sponge low dsObserve) high dsObserve, proof := rest,
+          roots := st.roots ++ [(root, ht, w, r)] } = some (a', st') := by
+      simp only [runH, htk, hg] at hr0
+      exact hr0
+    obtain ⟨cs', hQ, himp⟩ := ih s n cs _ a' st' hT.2 hr
+    refine ⟨cs', hQ, fun hall ↦ ?_⟩
+    simp only [stopInK, runH, htk, hg]
+    exact himp hall
+  | query i ps k ih =>
+    intro s n cs st a' st' hT hr0
+    rcases hroot : st.roots[i]? with _ | ⟨root, height, width, row⟩
+    · simp [runH, hroot] at hr0
+    rcases hop : openH H root height width row ps st.proof with _ | ⟨leaves, rest⟩
+    · simp [runH, hroot, hop] at hr0
+    have hr : runH (M := Id) H π (k leaves) { st with proof := rest } = some (a', st') := by
+      simp only [runH, hroot, hop] at hr0
+      exact hr0
+    obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
+    exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
 set_option warningAsError false in
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
