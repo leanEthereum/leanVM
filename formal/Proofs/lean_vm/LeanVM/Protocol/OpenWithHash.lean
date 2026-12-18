@@ -2,7 +2,8 @@
   LeanVM.Protocol.OpenWithHash
 
   What an opening read off the proof's bytes (`openWithHash`) gives: each query's rebuilt opening
-  passes the check of one opening (`openOneWithHash`) against the root.
+  passes the check of one opening (`openOneWithHash`) against the root. The tree's facts are proved
+  at any digest width (`Merkle`), and leanVM's hash kit is defined here.
 -/
 
 module
@@ -19,8 +20,12 @@ import Mathlib.Tactic.Ring
 # An opening read off the bytes
 
 `openWithHash` reads the leaves at the distinct positions, pairs each level's nodes with the
-siblings it reads (`pairUp`), hashes each pair once and compares the top with the root. The proofs
-read it through what it returns:
+siblings it reads (`pairUp`), hashes each pair once and compares the top with the root. The facts
+of a level and of the climb are proved once, of the tree of digests of any width (`Merkle.pairUp`,
+`Merkle.climbLevels`, in the namespace `Merkle`); the statement's tree of four-word digests is that
+tree (`pairUp_eq`, `climbLevelsWithHash_eq`, `openOneWithHash_eq`), and its facts follow, under
+their own names. leanVM's hash kit (`HashKit.keccak`) is defined beside the bytes it reads. The
+proofs read an opening through what it returns:
 
 * the bytes: the front reads (`takeBytes_eq_some`, `takeScalar_eq_some`, `takeWords_eq_some`)
   leave a suffix; the back reads (`takeBytesBack_eq_some`, `takeRowBack_eq_some`,

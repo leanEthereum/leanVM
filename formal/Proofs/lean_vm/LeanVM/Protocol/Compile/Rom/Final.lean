@@ -29,7 +29,7 @@ final inequality (below) uses.
 
 * `Known σ P ℓ c inf`: the capacity `c` is the capacity of the output of a permutation entry of
   `ℓ`, and every prefix of `ℓ` past that entry decodes it as `inf`; if `inf` is in the middle of
-  a commitment, the entry's input ends with the root's first half (`HalfOk`). Once a capacity is
+  a commitment, the entry's input ends with the root's first scalar (`HalfOk`). Once a capacity is
   decoded its decoding is fixed (`known_of_set`): only an entry whose output has that capacity
   could change it, and the capacities of outputs are distinct.
 * `duplex_read`: if the state's capacity `c` is `Known` and the log answers the permutation input
@@ -93,7 +93,7 @@ theorem kinds_mem_of_take (σ : SeedsGen kit X) (P : VerifierProgram Bool) (ℓ 
 /-! ### Known states -/
 
 /-- A decoding in the middle of a commitment was set by an entry whose input ends with the
-root's first half. -/
+root's first scalar. -/
 def HalfOk (s : KeccakState) (inf : Info) : Prop :=
   ∀ ht w r k x₀, inf.2 = .half ht w r k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
 
@@ -134,7 +134,7 @@ theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending
   rw [hti]
   exact ⟨rfl, rfl⟩
 
-/-- A consumption that ends in the middle of a commitment ended with the root's first half, of
+/-- A consumption that ends in the middle of a commitment ended with the root's first scalar, of
 tag `1`, unless nothing was consumed. -/
 theorem consume_done_half {W : Digest dw → ℕ → ℕ → Word} :
     ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {ht w r : ℕ} {k :
@@ -179,7 +179,7 @@ theorem consume_done_half {W : Digest dw → ℕ → ℕ → Word} :
     · cases hc
 
 /-- Every decoding in the middle of a commitment comes from an input whose last slot is the
-root's first half. -/
+root's first scalar. -/
 theorem halfOk_stepF (ℓ : Log dw) (δ : Dec) (t u : KeccakState) {inf : Info}
     (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk t inf := by
   intro ht w r k x₀ hinf
@@ -307,7 +307,7 @@ theorem mem_rootsList {l : List (E × ℕ)} {r : Digest dw} (hr : r ∈ rootsLis
         exact ⟨i + 1, by simpa using hi, h1, h2, h3⟩
 
 /-- The roots a permutation input completes are roots it absorbs (`RootOf`): adjacent waiting
-scalars, and, in the middle of a commitment, the first half in the last slot of the input that
+scalars, and, in the middle of a commitment, the first scalar in the last slot of the input that
 produced the state. -/
 theorem rootOf_of_mem_rootsList {ℓ' : Log dw} {c : Fin 9 → UInt64} {ps : List (E × ℕ)}
     (hv : ValidPending ps) {pos : Pos}

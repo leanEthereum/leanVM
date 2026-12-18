@@ -414,6 +414,28 @@ example {dw : ℕ} {kit : HashKit dw} {X : Type} (P : VerifierProgram Bool) {G :
   romSound_logGen P C σ cmp hcmp hroot hfit εmax hε O A QA hA V QV hV hacc _
     fun _ _ _ _ _ h ↦ h
 
+/-- The general form with the programmed entries counted: a programmed query's share `εmax` of the
+bound is not spent. -/
+example {dw : ℕ} {kit : HashKit dw} {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
+    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (cmp : Completion)
+    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞) (hlt : εmax < 1)
+    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) (O : Bytes → Digest dw)
+    (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
+    (hV : ∀ z, IsTotalQueryBound (V z) QV)
+    (hacc : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → Rom.ProgLog σ.prog O ℓ →
+      simulateQ (lookImpl ℓ) (V z) = some true →
+        AcceptsGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z)
+    [MeasurableSpace (((X × Proof) × Bool) × Log dw)]
+    [DiscreteMeasurableSpace (((X × Proof) × Bool) × Log dw)] :
+    ∫⁻ z, (ind (z.1.2 = true ∧ (DoomedGen C cmp σ (kit.hashAt z.2) (lookF z.2) z.1.1 ∧
+          ¬ G (extractedGen cmp σ P (kit.hashAt z.2) (lookF z.2) z.1.1))) +
+        εmax * progCount σ.prog z.2) ∂𝒟[Rom.logExperimentProg σ.prog O A V] ≤
+      (QA + QV : ℕ) * εmax +
+        ((4 + σ.extra) * ((QA + QV) * (QA + QV + 1)) : ℕ) / 2 ^ (64 * dw + 1) :=
+  romSound_logGen_lintegral P C σ cmp hcmp hroot hfit εmax hlt hε O A QA hA V QV hV hacc _
+    fun _ _ _ _ _ h ↦ h
+
 /-- The compiled reading at leanVM's kit with the stock completion is the stock one, what it
 recorded forgotten, and a program follows a history as its skeleton. -/
 example {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
