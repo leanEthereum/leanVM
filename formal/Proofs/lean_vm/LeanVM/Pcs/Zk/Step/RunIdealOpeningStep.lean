@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.RunIdealOpening
-public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
+public import LeanVM.Pcs.Zk.Step.RunIdealDriver
 
 /-!
 # The opening from a fresh start: the step
