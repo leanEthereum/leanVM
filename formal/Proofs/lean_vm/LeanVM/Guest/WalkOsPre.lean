@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Bits.QueryWindowsAll

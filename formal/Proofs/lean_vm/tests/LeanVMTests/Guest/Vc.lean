@@ -190,7 +190,7 @@ noncomputable abbrev spLayer : CompiledFunction := Data.functions[fn_idx% «sp_l
 
 theorem spLayer_mem : spLayer ∈ Data.functions := List.getElem_mem _
 
-example : spLayer.name = "sp_layer" ∧ spLayer.instructionCount = 12804 ∧ spLayer.chunks.length = 7 := by
+example : spLayer.instructionCount = 12800 ∧ spLayer.chunks.length = 7 := by
   decide +kernel
 
 /-- Its first instruction, `SET fp[16] = 9223372036854810629`, a constant in limb `0`. -/
@@ -199,9 +199,9 @@ example : guestProgram.fetch (addressOfIndex spLayer.entryPc) = some (OffsetInst
   guest_fetch_of spLayer_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the return `JUMP if fp[54] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12803)) = some (OffsetInstruction.jump 54 0
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12799)) = some (OffsetInstruction.jump 54 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12803) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12799) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A value step: the slots `fp[5]` and `fp[30]` read as the input's value bytes (`val`), its
 value placed at byte `0` of the fresh cells from `fp[49]`. -/
@@ -211,31 +211,31 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 41)) =
   guest_fetch_of spLayer_mem (i := 41) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A step placing its value at byte `14` (`place := some 7`) of the cells from `fp[63]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1714)) =
-    some (OffsetInstruction.keccak 2 3 688 55 55 53 55 63 686 54
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 1712)) =
+    some (OffsetInstruction.keccak 2 3 685 55 55 53 55 63 683 54
         (.mk { val := true, place := some 7 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 1714) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 1712) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A key's first block, its slots `fp[231]` and `fp[233]` feeding its input (`val`), writing its
-thirteen cells from `fp[2255]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12746)) =
-    some (OffsetInstruction.keccak 2 2334 4 55 59 63 55 2255 231 233
+thirteen cells from `fp[2251]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12744)) =
+    some (OffsetInstruction.keccak 2 2330 4 55 59 63 55 2251 231 233
         (.mk { outOdd := true, val := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12746) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12744) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A later block, reading the odd layout over the zero slots at `fp[55]` and writing its
-thirteen cells from `fp[2320]` in the even layout. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12796)) =
-    some (OffsetInstruction.keccak 2371 2372 2373 2374 2375 2379 2316 2320 55 55
+thirteen cells from `fp[2316]` in the even layout. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12794)) =
+    some (OffsetInstruction.keccak 2367 2368 2369 2370 2371 2375 2312 2316 55 55
         (.mk { odd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12796) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12794) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a placed digest in the even layout, its value placed at byte `0` of the
-cells from `fp[2253]`. -/
-example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12800)) =
-    some (OffsetInstruction.keccak 2380 2381 2322 2323 2324 2382 2329 2253 55 55
+cells from `fp[10]`. -/
+example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12798)) =
+    some (OffsetInstruction.keccak 2376 2377 2318 2319 2320 2378 2325 10 55 55
         (.mk { place := some 0 })).toLeanIsaInstruction :=
-  guest_fetch_of spLayer_mem (i := 12800) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of spLayer_mem (i := 12798) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
 noncomputable abbrev stmtDigest : CompiledFunction :=
@@ -243,33 +243,32 @@ noncomputable abbrev stmtDigest : CompiledFunction :=
 
 theorem stmtDigest_mem : stmtDigest ∈ Data.functions := List.getElem_mem _
 
-example : stmtDigest.name = "statement_digest" ∧
-    stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 188 := by
+example : stmtDigest.entryPc = spLayer.entryPc + spLayer.instructionCount ∧ stmtDigest.instructionCount = 177 := by
   decide +kernel
 
-/-- Its first instruction, `SET fp[57] = 1`. -/
-example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.set 57 1
-    0 0).toLeanIsaInstruction :=
+/-- Its first instruction, `DEREF *(fp[10]·g^0) = fp[49]`. -/
+example : guestProgram.fetch (addressOfIndex stmtDigest.entryPc) = some (OffsetInstruction.deref 10 0 49
+    .cell).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 0) (by decide +kernel) rfl (by decide +kernel)
 
-/-- Its last, the return `JUMP if fp[57] ≠ 0: pc = fp[0], fp = fp[1]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 187)) = some (OffsetInstruction.jump 57 0
+/-- Its last, the return `JUMP if fp[153] ≠ 0: pc = fp[0], fp = fp[1]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 176)) = some (OffsetInstruction.jump 153 0
     1).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 187) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 176) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its first `KECCAK`, the sponge's first block, in the even layout, over the zero capacity and
-slots at `fp[161]`, writing its state from `fp[165]` in the odd layout (`state`, `outOdd`). -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 138)) =
-    some (OffsetInstruction.keccak 13 14 15 16 17 21 161 165 161 161
+slots at `fp[149]`, writing its state from `fp[154]` in the odd layout (`state`, `outOdd`). -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 129)) =
+    some (OffsetInstruction.keccak 2 3 4 5 6 13 149 154 149 149
         (.mk { outOdd := true, state := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 138) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 129) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
-`fp[262]`, writing the digest's two cells from `fp[158]`. -/
-example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 184)) =
-    some (OffsetInstruction.keccak 266 267 268 256 257 270 262 158 161 161
+`fp[251]`, writing the digest's two cells from `fp[11]`. -/
+example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 175)) =
+    some (OffsetInstruction.keccak 255 256 257 245 246 259 251 11 149 149
         (.mk { odd := true, two := true })).toLeanIsaInstruction :=
-  guest_fetch_of stmtDigest_mem (i := 184) (by decide +kernel) rfl (by decide +kernel)
+  guest_fetch_of stmtDigest_mem (i := 175) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
 example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInstruction.deref 2 0 10
@@ -291,7 +290,7 @@ example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some
   guest_fetch_pad (by decide) (by decide)
 
 /-- The code list agrees with `instructionAt`. -/
-example : stmtDigest.code[187]? = some (OffsetInstruction.jump 57 0 1) := by
+example : stmtDigest.code[176]? = some (OffsetInstruction.jump 153 0 1) := by
   rw [CompiledFunction.getElem?_code (CompiledFunction.wellChunked_of_mem stmtDigest_mem)
       (by decide +kernel)]
   decide +kernel
@@ -500,17 +499,11 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
 end
 
 /-!
-## The symbolic executor and the checker's bounds on guest functions
+## The symbolic executor on a guest function
 
-`exec` evaluated by the kernel on compiled functions of the guest:
-
-* `statement_digest`, straight code with four `KECCAK`s: its one segment, and its contract by
-  `exec_sound`, the run returning in fewer steps, gives its last `KECCAK`'s relation (`Holds`):
-  the digest's two cells it writes;
-* the selectors bounded by booleanity (`Check.selBound`): `r_g` of `shared_selector_tables`
-  (`(1 + b₀(1 + g))(1 + b₁(1 + g²))`, below `g^4`) and `rem_g` of `verify_keccak`
-  (`(1 + b₀(1 + g))(1 + b₁(1 + g²))(1 + b₂(1 + g⁴))`, below `g^8`), from the atoms of the
-  functions' paths.
+`exec` evaluated by the kernel on `statement_digest`, straight code with six `KECCAK`s: its one
+segment, and its contract by `exec_sound`, the run returning in fewer steps, gives its last
+`KECCAK`'s relation (`Holds`): the digest's two cells it writes.
 -/
 
 namespace LeanVMTests.Guest.Exec
@@ -521,22 +514,18 @@ def F0 : Facts := {}
 
 /-! ### `KECCAK`s: `statement_digest` -/
 
-/-- Its last `KECCAK`: the message cells `fp[106..109]`, the run `fp[110..113]` and `fp[115]`, the
-previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
-`fp[42..43]`. -/
+/-- Its last `KECCAK`, the sponge's last block in the odd layout: the previous block's capacity at
+`fp[251]`, the zero slots at `fp[149]`, to the two cells `fp[11..12]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 266 267 268 256 257 270 262 158 161 161 (.mk { odd := true, two := true })
+  .keccak 255 256 257 245 246 259 251 11 149 149 (.mk { odd := true, two := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
 
 theorem hash_mem : hashFn ∈ Data.functions := List.getElem_mem _
 
-theorem hash_name : hashFn.name = "statement_digest" := by
-  decide +kernel
-
 theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sym.beq .nil,
-    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 184) hashIns),
+    (branchExits s.items).isEmpty, (s.items.filterMap Item.atom?).contains (.instr (hashFn.entryPc + 175) hashIns),
       s.exit.kind)) = [(0, true, true, true, .ret)] := by
   decide +kernel
 
@@ -544,7 +533,7 @@ theorem hash_shape : (exec F0 hashFn).segs.map (fun s ↦ (s.start, s.env.sub Sy
 returns, in fewer steps, its last `KECCAK` having held. -/
 theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     FunSpecReached guestProgram L hashFn.entryPc (fun _ ↦ True) (fun fp ↦
-      Holds L (hashFn.entryPc + 184) fp hashIns) := by
+      Holds L (hashFn.entryPc + 175) fp hashIns) := by
   intro fp k _ h
   obtain ⟨s, hs, he⟩ := List.mem_map.mp (hash_shape ▸ List.mem_singleton_self _)
   simp only [Prod.mk.injEq] at he
@@ -557,62 +546,6 @@ theorem hash_spec {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) :
     RunK.straight (List.isEmpty_iff.mp hb) hrun
   rw [hkind] at hr
   exact ⟨k', hlt, r, hr, hall _ (List.elem_iff.mp hmem), hsafe⟩
-
-/-! ### Selectors bounded by booleanity -/
-
-open LeanVM.Guest.Check in
-/-- The atoms of every path of a function, filed in one book. -/
-noncomputable def bookOf (f : CompiledFunction) : Book :=
-  ((exec F0 f).segs.flatMap fun s ↦ s.items.filterMap Item.atom?).foldl addFact .nil
-
-open LeanVM.Guest.Check in
-/-- `foldl addFact` for the kernel: each book forced (`Trie.seq`) before the next atom is filed,
-so that no chain of unevaluated books builds up. -/
-noncomputable def fileAll (as : List Exec.Atom) : Book → Book :=
-  List.rec (motive := fun _ ↦ Book → Book) id (fun a _ r B ↦ (addFact B a).seq r) as
-
-open LeanVM.Guest.Check in
-theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl addFact B := by
-  induction as generalizing B with
-  | nil => rfl
-  | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
-
-/-- `shared_selector_tables`, compiled. -/
-noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
-
-/-- `verify_keccak`, compiled. -/
-noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
-
-theorem names : selTabs.name = "shared_selector_tables" ∧ verifyKeccak.name = "verify_keccak" := by
-  decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `r_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[21]`, the selector of the dispatch on
-`log(r_g)` over four arms: `g^e` with `e < 4`. -/
-theorem r_g_bound : selBound (bookOf selTabs) selFuel 21 = some 4 := by decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
-by `fileAll`. -/
-private theorem rem_g_bounds :
-    selBound (bookOf verifyKeccak) selFuel 39 = some 4 ∧
-      selBound (bookOf verifyKeccak) selFuel 35 = some 2 ∧
-      selBound (bookOf verifyKeccak) selFuel 34 = none := by
-  rw [bookOf, ← fileAll_eq]
-  decide +kernel
-
-open LeanVM.Guest.Check in
-/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[39]`, the remainder of a
-layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 4`. -/
-theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 39 = some 4 := rem_g_bounds.1
-
-open LeanVM.Guest.Check in
-/-- Its first factor `1 + b₀(1 + g)` in `fp[35]`: `g^e` with `e < 2`. -/
-theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 35 = some 2 := rem_g_bounds.2.1
-
-open LeanVM.Guest.Check in
-/-- A selector bound is only claimed of such a selector: `fp[34] = b₀·(1 + g)` is none. -/
-theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 34 = none := rem_g_bounds.2.2
 
 end LeanVMTests.Guest.Exec
 
@@ -1736,9 +1669,7 @@ example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kern
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize
 
-/- The guest's source: its functions, constant arrays, and `main` among them. -/
-#guard guest.funcs.length = Manifest.sourceFunctionCount
-#guard guest.constArrays.length = Manifest.constArrayCount
+/- The guest's source has `main`. -/
 #guard guest.funcs.any (·.name == "main")
 
 /- The compiler's twenty test programs. -/

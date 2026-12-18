@@ -207,13 +207,14 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
   let ps := pows LeanVM.Cli.guestFunctions
-  let fs := ([(dataDir / "Pows.lean", powsFile ps), (coreDataDir / "GTab.lean", gtabFile)] ++
-    (checkedFiles ps).map fun (n, t) => (checkedDir / (n ++ ".lean"), t)).map fun (p, t) =>
-      (p, LeanVM.Generated.mark t)
+  let raw : List (System.FilePath × String) :=
+    [(dataDir / "Pows.lean", powsFile ps), (coreDataDir / "GTab.lean", gtabFile)] ++
+      (checkedFiles ps).map fun (n, t) => (checkedDir / (n ++ ".lean"), t)
+  let fs := raw.map fun (p, t) => (p, LeanVM.Generated.mark t)
   -- the checks of an older run's subtrees, which nothing writes now
   let paths := fs.map (·.1)
-  let stale := (if ← checkedDir.isDir then (← checkedDir.readDir).toList.map (·.path) else []).filter
-    fun p => !paths.contains p
+  let onDisk ← if ← checkedDir.isDir then pure ((← checkedDir.readDir).toList.map (·.path)) else pure []
+  let stale := onDisk.filter fun p => !paths.contains p
   let mut bad := false
   for (path, text) in fs do
     if check then
