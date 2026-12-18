@@ -290,6 +290,73 @@ theorem decideNone_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     exact (h1.trans (h2.trans h3)).trans (ENNReal.ofReal_le_ofReal h4)
   · simp
 
+/-! ## The refusals of the Merkle-lazy world -/
+
+/-- **Two edges of the simulator have one source**, the error: at most `(Q + 2^82)` calls of `H`,
+`π` and `π⁻¹`, each an inverse call that draws a source among at most as many. -/
+noncomputable def srcNodupError (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 1600
+
+/-- **The error of the refusals of the Merkle-lazy world**, the sum of the causes' errors:
+`32 / 2^128 + (Q + 2^40) / 2^200` the first commitment refused (a coordinate of the out-of-domain
+point in `K`, and the freshness of its inputs), `6 / 2^128` a fold challenge of level `0` in `K`,
+`(Q + 2^40) / 2^191 + 20 / 2^128` the freshness of the opening's challenges, `1 / 2^200` a grind
+that finds no nonce, `m2Error` two equal leaves, and `srcNodupError Q` two edges of the simulator
+with one source. -/
+noncomputable def refusalErrorZk (Q : Nat) : ℚ :=
+  (32 / 2 ^ 128 + ((Q : ℚ) + 2 ^ 40) / 2 ^ 200) + 6 / 2 ^ 128 +
+    (((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + 20 / 2 ^ 128) + 1 / 2 ^ 200 + m2Error + srcNodupError Q
+
+theorem refusalErrorZk_nonneg (Q : Nat) : 0 ≤ refusalErrorZk Q := by
+  unfold refusalErrorZk srcNodupError m2Error
+  positivity
+
+/-- The four causes of a refusal. -/
+def fourCauses : CauseEvent := fun c m z ↦ decideNone c m z ∨ (foldOrGrind c m z ∨
+  (srcDup c m z ∨ PlantedCollide c.1.n c.1.logInvRate c.1.data m))
+
+/-- A refusal is a cause among the four. -/
+theorem refusalCause_imp (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (m z) :
+    RefusalCause c m z → fourCauses c m z := by
+  unfold fourCauses RefusalCause OpenCause decideNone foldOrGrind srcDup
+  rintro (h | h | h | h | h)
+  · exact .inl h
+  · exact .inr (.inl (.inl h))
+  · exact .inr (.inl (.inr h))
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr h))
+
+set_option exponentiation.threshold 1700 in
+/-- **The Merkle-lazy world says `false` to the distinguisher that counts the refusals** with
+probability at most `refusalErrorZk Q`. -/
+theorem lazyFalse_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
+    (hA : adversary.CallsAtMost Q) :
+    Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[b = false] ≤
+      ENNReal.ofReal (refusalErrorZk Q : ℝ) := by
+  have hD := Complete.refusalDistinguisher_calls hA
+  refine (prEvent_refusal_le adversary).trans ?_
+  set mx := choiceRun plainBase (Complete.refusalDistinguisher adversary)
+    (Common.SimState.init Common.SState.zero, ∅) with hmx
+  have h1 : Pr{let x ← mx >>= refusalCauses}[x] ≤ Pr{let x ← mx >>= causeRun fourCauses}[x] :=
+    choice_mono _ fun c m z h ↦ refusalCause_imp c m z h
+  refine h1.trans ((choice_or_le _ _ _).trans ?_)
+  refine (add_le_add (decideNone_le hD) ((choice_or_le _ _ _).trans
+    (add_le_add (foldOrGrind_le hD) ((choice_or_le _ _ _).trans
+      (add_le_add (srcDup_le hD) (collide_le _)))))).trans (le_of_eq ?_)
+  have p1 : 0 ≤ refuseHeadError Q := by unfold refuseHeadError; positivity
+  have p2 : 0 ≤ foldError := by unfold foldError; positivity
+  have p3 : 0 ≤ freshError Q := by unfold freshError; positivity
+  have p4 : 0 ≤ grindError := by unfold grindError; positivity
+  have p5 : (0 : ℝ) ≤ (((Q + 2 ^ 82) * (Q + 2 ^ 82) : ℕ) : ℝ) / 2 ^ 1600 := by positivity
+  have p6 : (0 : ℝ) ≤ (m2Error : ℝ) := by unfold m2Error; positivity
+  rw [natCast_div_two_pow, ← ENNReal.ofReal_add p2 p3, ← ENNReal.ofReal_add (add_nonneg p2 p3) p4,
+    ← ENNReal.ofReal_add p5 p6, ← ENNReal.ofReal_add (add_nonneg (add_nonneg p2 p3) p4)
+      (add_nonneg p5 p6), ← ENNReal.ofReal_add p1
+      (add_nonneg (add_nonneg (add_nonneg p2 p3) p4) (add_nonneg p5 p6))]
+  congr 1
+  unfold refusalErrorZk srcNodupError refuseHeadError foldError freshError grindError
+  push_cast
+  ring
+
 end LeanPcs.Zk
 
 end
