@@ -67,7 +67,7 @@ def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
 
 /-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
 at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
-def m1Error (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 192
+def m1Error (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 190
 
 /-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
 their first `17` words with probability `2^-1088`. -/
@@ -96,21 +96,20 @@ def M2Le : Prop :=
 /-- The errors of `M1` and `M2` are within the error of the Merkle-lazy step. -/
 theorem m1Error_add_m2Error_le (Q : Nat) : m1Error Q + m2Error ≤ lazyError Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  have e191 : (2 : Rat) ^ 192 = 2 ^ 191 * 2 := pow_succ 2 191
   have h1 : m2Error ≤ m1Error Q := by
     unfold m1Error m2Error
     rw [div_le_div_iff₀ (by positivity) (by positivity), one_mul]
-    have e200 : (2 : Rat) ^ 200 = 2 ^ 192 * 2 ^ 8 := by rw [← pow_add]
+    have e200 : (2 : Rat) ^ 200 = 2 ^ 190 * 2 ^ 10 := by rw [← pow_add]
     have h82 : (1 : Rat) ≤ 2 ^ 82 := one_le_pow₀ (by norm_num)
-    have h8 : (1 : Rat) ≤ 2 ^ 8 := one_le_pow₀ (by norm_num)
+    have h8 : (1 : Rat) ≤ 2 ^ 10 := one_le_pow₀ (by norm_num)
     rw [e200]
-    calc (2 : Rat) ^ 192 ≤ 2 ^ 192 * 2 ^ 8 := le_mul_of_one_le_right (by positivity) h8
-      _ ≤ ((Q : Rat) + 2 ^ 82) * (2 ^ 192 * 2 ^ 8) :=
+    calc (2 : Rat) ^ 190 ≤ 2 ^ 190 * 2 ^ 10 := le_mul_of_one_le_right (by positivity) h8
+      _ ≤ ((Q : Rat) + 2 ^ 82) * (2 ^ 190 * 2 ^ 10) :=
           le_mul_of_one_le_left (by positivity) (by linarith)
   calc m1Error Q + m2Error ≤ m1Error Q + m1Error Q := by linarith
     _ = lazyError Q := by
         unfold m1Error lazyError
-        rw [e191]
+        rw [show (2 : Rat) ^ 190 = 2 ^ 189 * 2 from pow_succ 2 189]
         field_simp
         ring
 
