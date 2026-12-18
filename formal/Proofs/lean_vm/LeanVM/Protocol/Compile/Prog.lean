@@ -93,11 +93,12 @@ instance : LawfulMonad VerifierProgram := LawfulMonad.mk'
 
 end VerifierProgram
 
-/-- Digests are finite: the uniform distribution of the random oracle ranges over them. A proof
-object only: its element list has `2^256` entries, and compiled code would build it when the
-program starts (a closed constant is evaluated at initialization), so it is `noncomputable`. -/
-noncomputable instance instFintypeDigest : Fintype Digest256 :=
-  Fintype.ofEquiv (Fin 4 → UInt64)
+/-- Digests of `w` words are finite: the uniform distribution of the random oracle ranges over
+them. A proof object only: its element list has `2^(64 w)` entries, and compiled code would build
+it when the program starts (a closed constant is evaluated at initialization), so it is
+`noncomputable`. -/
+noncomputable instance instFintypeDigest (w : ℕ) : Fintype (Vector UInt64 w) :=
+  Fintype.ofEquiv (Fin w → UInt64)
     { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
       left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _
       right_inv := fun _ ↦ Vector.ext fun _ _ ↦ Vector.getElem_ofFn _ }
