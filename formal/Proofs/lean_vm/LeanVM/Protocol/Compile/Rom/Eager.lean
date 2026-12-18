@@ -289,6 +289,39 @@ theorem prEvent_run_loggedROProg_le_of_stepAt
       · simp [hx] at hp
     · simp at hp
 
+/-- **The expected payoff of the programmed experiment, length-indexed form.** If `Φ` on logs
+rises by at most `δ k` at a log of length `k`, in expectation per fresh uniform answer and outright
+per programmed answer, a payoff of the adversary's output, the verdict and the final log that `Φ`
+of the final log bounds on every reachable outcome has expectation at most
+`Φ [] + δ 0 + ⋯ + δ (Q_A + Q_V - 1)`, for an adversary with at most `Q_A` queries and a verifier
+with at most `Q_V`. -/
+theorem lintegral_logExperimentProg_le_of_stepAt
+    [MeasurableSpace ((α × Bool) × List (LogEntry D₁ R₁ D₂ R₂))]
+    [DiscreteMeasurableSpace ((α × Bool) × List (LogEntry D₁ R₁ D₂ R₂))]
+    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogProgStepAt S O Φ δ)
+    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
+    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
+    (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
+    (g : (α × Bool) × List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞)
+    (hg : ∀ z ∈ support (logExperimentProg S O A V), g z ≤ Φ z.2) :
+    ∫⁻ z, g z ∂𝒟[logExperimentProg S O A V] ≤ Φ [] + ∑ i ∈ Finset.range (Q_A + Q_V), δ i := by
+  have h := lintegral_run_le_of_programmedStepAt (loggedROProg_isProgrammedSampler S O)
+    List.length (fun ℓ t u _ ↦ length_logRecord ℓ t u) (Φ := Φ) (δ := δ) (fun ℓ t ht hp ↦ ?_)
+    (fun ℓ t v ht hp ↦ ?_) (A >>= fun a ↦ (a, ·) <$> V a) (Q_A + Q_V)
+    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (V a) _ Q_V _ _).mpr (hV a)) [] g hg
+  · simpa only [logExperimentProg, List.length_nil, zero_add] using h
+  · rcases t with x | s
+    · refine hΦ.1 ℓ x (fun hx ↦ ?_) ((lookL_eq_none_iff ℓ x).mp ht)
+      simp [hx] at hp
+    · exact hΦ.2.2 ℓ s ((lookR_eq_none_iff ℓ s).mp ht)
+  · rcases t with x | s
+    · by_cases hx : S x
+      · simp only [progAnswer_inl, hx, ↓reduceIte, Option.some.injEq] at hp
+        subst hp
+        exact hΦ.2.1 ℓ x hx ((lookL_eq_none_iff ℓ x).mp ht)
+      · simp [hx] at hp
+    · simp at hp
+
 /-- **The programmed experiment bound, length-indexed form.** If `Φ` on logs vanishes on the
 empty log and rises by at most `δ k` at a log of length `k`, in expectation per fresh uniform
 answer and outright per programmed answer, an adversary with at most `Q_A` queries and a verifier
