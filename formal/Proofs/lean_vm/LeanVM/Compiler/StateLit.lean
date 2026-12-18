@@ -19,7 +19,7 @@ before it with entries added (`KMap.insertAll`) is evaluated, from the first sta
 check that reads it: the cost of a check grows with the state.
 
 `state_lit x : T := e` adds `def x : T := v`, `v` the term `e` in which every `KMap.insertAll m l`,
-`PMap.insertAll m l` and `NMap.insertAll m l` is replaced by the trie of `m` (the kernel's weak head
+`PMap.insertAll m l`, `TMap.insertAll m l` and `NMap.insertAll m l` is replaced by the trie of `m` (the kernel's weak head
 normal form of `m`: a map of an earlier `state_lit`, or an empty one) with the entries of `l` added
 as `insert` adds them. The new trie is built here, on terms, and holds only what the entries change:
 the nodes on the paths to the keys added. A node off those paths is written as a reference to the
@@ -28,7 +28,7 @@ constant or a projection of one, which the kernel reduces by unfolding that cons
 children. So the kernel checks, and the `.olean` holds, each state's change only, and a check
 comparing a walk's result with the next state reduces only the references on the paths it
 changed. `state_lit full x : T := e` writes the tries out with no reference, for a state that many
-checks read whole. The pools (`PMap`) are small and always written out.
+checks read whole. The pools (`PMap`) and the constants (`TMap`) are small and always written out.
 
 A state's trace from event `k`, `traceRest tf k`, is written in the trace's own parts (`restOf`): a
 long trace is `(List.flatten [c₀, c₁, …]).toArray`, and its suffix from event `k` is
@@ -215,6 +215,30 @@ def pmapAll (α m l : Expr) : MetaM Expr := do
       setR α base none k2 fun _ => pure a
   return mkApp2 (mkConst ``PMap.mk) α t
 
+/-- `TMap.insertAll m l` on terms, each trie written out: a trie by the first limb of `PMap`s, each
+as `PMap.insertAll` writes it. -/
+def tmapAll (α m l : Expr) : MetaM Expr := do
+  let inner := mkApp (mkConst ``Trie) α
+  let pmapT := mkApp (mkConst ``PMap) α
+  let mut t ← trieOf m
+  for x in ← listItems l do
+    let (k, a) ← pairOf (rawNats x)
+    let (k1, k23) ← pairOf k
+    let (k2, k3) ← pairOf k23
+    let k2 ← natOf k2
+    let k3 ← natOf k3
+    t ← setR pmapT t none (← natOf k1) fun old => do
+      let base ← match old with
+        | some o => trieOf o
+        | none => pure (mkApp (mkConst ``Trie.nil) inner)
+      let pt ← setR inner base none k2 fun old2 => do
+        let base2 ← match old2 with
+          | some o => whnfK o
+          | none => pure (mkApp (mkConst ``Trie.nil) α)
+        setR α base2 none k3 fun _ => pure a
+      return mkApp2 (mkConst ``PMap.mk) α pt
+  return mkApp2 (mkConst ``TMap.mk) α t
+
 /-- `traceRest tf k` in the trace's own parts: a trace `(List.flatten [c₀, …]).toArray` from its
 event `k` is `List.append (cₘ.drop r) (List.flatten [cₘ₊₁, …])`, its parts the very terms of the
 trace's definition, so that the walk's trace, reduced, and this term share them. -/
@@ -250,6 +274,7 @@ partial def expand (full : Bool) (e : Expr) : MetaM Expr := do
   | traceRest tf k => restOf tf k
   | KMap.insertAll κ α _ _ m l => kmapAll full κ α m l
   | PMap.insertAll α m l => pmapAll α m l
+  | TMap.insertAll α m l => tmapAll α m l
   | NMap.insertAll α m l => nmapAll full α m l
   | _ =>
     if e.isApp then

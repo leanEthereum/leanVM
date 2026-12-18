@@ -15,6 +15,7 @@ public import LeanVM.Compiler.Complete.ProgPlace
 public import LeanVM.Guest.PlaceCode
 public import LeanVM.Guest.Deployed
 public meta import LeanVM.Compiler.KernelLit
+import LeanVM.Guest.CoreIds
 
 /-!
 # The back end's tables, from the per-function test
@@ -59,25 +60,14 @@ theorem traced_core {i : ℕ} (hi : i < coreProgram.length) :
   have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
   rw [List.getD_eq_getElem _ _ hi', guestTraced_getElem hi', coreProgram_getElem hi]
 
-theorem coreOf_one_main : (coreOf 1).name = "main" := by
-  rw [coreOf_one]
-  exact core0_main.1
-
-theorem name_main_iff {i : ℕ} (hi : i < coreProgram.length) : coreProgram[i].name = "main" ↔ i = 0 := by
-  rw [coreProgram_getElem hi]
-  have hn := coreProgram_length_succ
-  constructor
-  · intro h
-    have := coreOf_name_inj (j := i + 1) (j' := 1) (by omega) (by omega) le_rfl (by omega)
-      (h.trans coreOf_one_main.symm)
-    omega
-  · rintro rfl
-    exact coreOf_one_main
+theorem id_main_iff {i : ℕ} (hi : i < coreProgram.length) : coreProgram[i].id = 1 ↔ i = 0 := by
+  rw [coreProgram_getElem_id hi]
+  omega
 
 /-- **The layout's frame sizes are the back end's table's**: `main`'s frame and the jump tables'
 slots, another function's frame, at least `2`. -/
 theorem fsB_eq {i : ℕ} (hi : i < coreProgram.length) :
-    W0.fsB coreProgram[i].name =
+    W0.fsB coreProgram[i].id =
       if i = 0 then Deployed.Data.mainCells + Deployed.Data.jtSlots
       else max 2 (Deployed.Data.frameSizes.getD (i + 1) 0) := by
   have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
@@ -86,20 +76,21 @@ theorem fsB_eq {i : ℕ} (hi : i < coreProgram.length) :
   rw [← traced_core hi]
   by_cases h0 : i = 0
   · subst h0
-    have hm : (guestTraced.getD 0 default).core.name = "main" := by
-      rw [traced_core hi]; exact (name_main_iff hi).mpr rfl
+    have hm : (guestTraced.getD 0 default).core.id = 1 := by
+      rw [traced_core hi]; exact (id_main_iff hi).mpr rfl
     rw [hm, (Complete.fsB_main W0_compiled hpa hm).2, hframe,
       show W0.slots = slotsG from rfl, slotsG_size_deployed]
     rfl
-  · have hm : (guestTraced.getD i default).core.name ≠ "main" := by
-      rw [traced_core hi]; exact fun h => h0 ((name_main_iff hi).mp h)
+  · have hm : (guestTraced.getD i default).core.id ≠ 1 := by
+      rw [traced_core hi]; exact fun h => h0 ((id_main_iff hi).mp h)
     rw [Complete.fsB_fn W0_compiled (tf_mem hi') hpa hm, hframe]
     simp only [fsWant, h0, ↓reduceIte]
 
 /-- **The deployed frame sizes are the layout's** (`Deployed.fs`, the budget's). -/
-theorem fs_eq : ∀ i (hi : i < coreProgram.length), Deployed.fs coreProgram[i].name = W0.fsB coreProgram[i].name := by
+theorem fs_eq : ∀ i (hi : i < coreProgram.length), Deployed.fs coreProgram[i].id = W0.fsB coreProgram[i].id := by
   intro i hi
-  rw [fsB_eq hi, Deployed.fs, Deployed.indexOf?_getElem hi]
+  rw [fsB_eq hi, coreProgram_getElem_id hi, Deployed.fs,
+    Deployed.idxOf_of_lt (by omega) (by have := coreProgram_length_succ; omega)]
   rcases i with _ | i
   · rfl
   · rw [ite_eq_right (show ¬(i + 1 = 0) by omega)]
@@ -132,12 +123,12 @@ theorem arms_eq :
 /-! ## The places -/
 
 theorem gLocs_eq {i : ℕ} (hi : i < coreProgram.length) :
-    gLocs (coreOf (i + 1)).name = (placedG i).locs := by
+    gLocs (coreOf (i + 1)).id = (placedG i).locs := by
   have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
   obtain ⟨-, hpa, -⟩ := guest_placed hi'
   obtain ⟨pf, hfo, hpa'⟩ := Complete.fnOf_of_mem W0_compiled (tf_mem hi')
   obtain ⟨hn, hnd⟩ := Complete.placed_names W0_compiled
-  have hnd' : (W0.placed.map (·.fn.name)).Nodup := by rw [hn]; exact hnd
+  have hnd' : (W0.placed.map (·.fn.id)).Nodup := by rw [hn]; exact hnd
   have he : pf = placedG i := List.inj_on_of_nodup_map hnd' hpa'.1 hpa.1 (hpa'.2.trans hpa.2.symm)
   rw [← coreProgram_getElem hi, ← traced_core hi, gLocs,
     ← locs_of_p (W := W0) (W' := gWorld) (W0_p.trans gWorld_p.symm), (Complete.fnOf_spec hfo).2.2.2, he]
@@ -217,7 +208,7 @@ theorem row_size (j : ℕ) :
 
 theorem core_places {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
     ∃ i, j = i + 1 ∧ i < coreProgram.length ∧
-      PlacesAre (coreOf j) (gLocs (coreOf j).name) (DecoderTables.guestPlacesList.getD j []) := by
+      PlacesAre (coreOf j) (gLocs (coreOf j).id) (DecoderTables.guestPlacesList.getD j []) := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
   have hi : i < coreProgram.length := by have := coreProgram_length_succ; omega
   have hp := (factsG hi).places
@@ -230,7 +221,7 @@ through its codes is the valuation by `gLocs`, for every value below the row (ev
 function names, `core_vals`). -/
 theorem places_val : ∀ j, 1 ≤ j → j < nFns → ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K) (v : V),
     v.idx < (DecoderTables.guestPlaces.getD j #[]).size →
-    placeVal L.read fp (DecoderTables.guestPlaces.getD j #[]) v = valP L fp (gLocs (coreOf j).name) v := by
+    placeVal L.read fp (DecoderTables.guestPlaces.getD j #[]) v = valP L fp (gLocs (coreOf j).id) v := by
   intro j h1 h2 κ L fp v hv
   obtain ⟨-, -, -, hp⟩ := core_places h1 h2
   rw [row_size] at hv

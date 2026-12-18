@@ -54,7 +54,7 @@ def maxConsts : Nat := 60000
 
 /-- The functions whose one piece is past the memory a module may take: not written as one piece
 but in parts (`Piece/C{j}*.lean`). -/
-def bigNames : List String := ["verify_tables", "__loop2_main"]
+def bigNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
 
 /-- The functions of `bigNames` whose piece is written in parts; the others are `BigPieces`. -/
 def cutNames : List String := bigNames
@@ -336,7 +336,7 @@ def namesFile : String :=
   "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Tables\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
-  "/-- `main` first, no function named `__jump_tables`, the names distinct, `main` no loop helper. -/\n" ++
+  "/-- `main` first (index `1`), no function of index `0` (the jump tables'), the indices distinct, `main` no loop helper. -/\n" ++
   "theorem checks_ok : progChecks guestTraced loopsG = true := by decide +kernel\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
@@ -426,7 +426,7 @@ def compiledFile (n : Nat) (rs : List (Nat × Nat)) (big : List Nat) (cuts : Lis
   "/-- The labelled code of the guest's functions, as the back end lowers them. -/\n" ++
   "noncomputable def guestFns : List Lowered := fnsOf (lowerProgram guestTraced)\n\n" ++
   "/-- The guest's jump table slots. -/\nnoncomputable def guestSlots : Array KVal := slotsG\n\n" ++
-  "theorem guest_jt :\n    Data.f0 = ⟨\"__jump_tables\", 0, (slotsOfOuts guestTraced outsG).size,\n" ++
+  "theorem guest_jt :\n    Data.f0 = ⟨\"\", 0, (slotsOfOuts guestTraced outsG).size,\n" ++
   "      Compiler.chunked (resolvedFn layG 0 (jtOf (baseOf outsG) (slotsOfOuts guestTraced outsG)))⟩ := by\n" ++
   "  rw [slotsOfOuts_eq]\n  refine jt_of_chunks jt_head fun c hc q hq => ?_\n" ++
   s!"  have hn : Data.f0.chunks.length = {jts} := rfl\n  rw [hn] at hc\n" ++
@@ -461,7 +461,7 @@ def compiledFile (n : Nat) (rs : List (Nat × Nat)) (big : List Nat) (cuts : Lis
   "/-- info: 'LeanVM.Guest.Compiled.guest_program_sound_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.Compiled.guest_program_sound_compiled\n\n" ++
   "/-- info: 'LeanVM.Guest.Compiled.guestWorld_locs' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.Compiled.guestWorld_locs\n" ++
   String.join (cut.map fun j =>
-    s!"\n/-- info: 'LeanVM.Guest.Compiled.placedLocs_{j}' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.Compiled.placedLocs_{j}\n")
+    s!"\n/-- info: 'LeanVM.Guest.Compiled.placedLocs_{j}' depends on axioms: [propext, Quot.sound] -/\n#guard_msgs in\n#print axioms LeanVM.Guest.Compiled.placedLocs_{j}\n")
 
 /-! ## The test program -/
 

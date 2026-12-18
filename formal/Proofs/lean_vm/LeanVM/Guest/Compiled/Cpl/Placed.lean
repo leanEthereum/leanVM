@@ -36,7 +36,7 @@ theorem W0_compiled : W0.Compiled := guestWorld_compiled guest_compiles
 theorem W0_p : W0.p = guestTraced := guestWorld_p
 
 /-- A placed function of no instruction. -/
-def noPlaced : Placed := ⟨⟨"", [], 0⟩, {}⟩
+def noPlaced : Placed := ⟨⟨0, [], 0⟩, {}⟩
 
 /-- **Entry `i` placed.** -/
 noncomputable def placedG (i : ℕ) : Placed := (placedAt i).getD noPlaced
@@ -44,7 +44,7 @@ noncomputable def placedG (i : ℕ) : Placed := (placedAt i).getD noPlaced
 /-- The placement of a program compiled from its pieces lists, at `j`, function `j` placed from
 the jump tables the functions before it leave (`placed_locs_of_pieces`). -/
 theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List CompiledFunction}
-    {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout}
+    {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout}
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :
@@ -79,7 +79,7 @@ theorem placed_of_pieces {p : List TracedFn} {os : List FnOut} {cfs : List Compi
 /-- **Function `j` of a world compiled from its pieces lists** is placed as the world places it,
 from the jump tables the functions before it leave. -/
 theorem placedAs_of_pieces {κ : ℕ} (W : World κ) {p : List TracedFn} {os : List FnOut}
-    {cfs : List CompiledFunction} {loops : Loops} {sigs : SMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
+    {cfs : List CompiledFunction} {loops : Loops} {sigs : FMap (ℕ × ℕ)} {l : Layout} (hp : W.p = p)
     (hloops : loopTable p = loops) (hsigs : sigTable p = sigs) (hchecks : progChecks p loops = true)
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true) {j : ℕ} (hj : j < p.length) :

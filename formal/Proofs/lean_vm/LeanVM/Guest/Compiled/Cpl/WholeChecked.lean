@@ -46,7 +46,7 @@ theorem guest_moded : ∀ tf ∈ W0.p, ∀ pf, Complete.World.PlacedAs W0 tf pf 
 theorem guest_loopFn : ∀ tf ∈ W0.p, Complete.loopFnB (loopTable W0.p) tf = true := by
   intro tf htf
   rw [W0_loops]
-  have hn : tf.core.name ∈ W0.placed.map (·.fn.name) := by
+  have hn : tf.core.id ∈ W0.placed.map (·.fn.id) := by
     rw [(Complete.placed_names W0_compiled).1]
     exact List.mem_map_of_mem htf
   obtain ⟨pf, hpf, hpn⟩ := List.mem_map.mp hn
@@ -60,7 +60,7 @@ theorem guest_loop : ∀ tf ∈ W0.p, ∀ pf, Complete.World.PlacedAs W0 tf pf �
 
 theorem guest_tables : ∀ pf ∈ W0.placed, tablesB W0.slots pf.fn.body = true := by
   intro pf hpf
-  have hn : pf.fn.name ∈ W0.p.map (·.core.name) := by
+  have hn : pf.fn.id ∈ W0.p.map (·.core.id) := by
     rw [← (Complete.placed_names W0_compiled).1]
     exact List.mem_map_of_mem hpf
   obtain ⟨tf, htf, htn⟩ := List.mem_map.mp hn
@@ -72,16 +72,16 @@ theorem guest_compileChecked : compileChecked W0.p = .ok (W0.fns, W0.slots) :=
 
 /-- **The guest is complete through the checked back end from a run of its core IR.** -/
 theorem guest_core_complete_checked : ∀ (hdr : E × E) (T : Tree)
-    (M : MemoryImage (logMem (T.total W0.fsB))), T.name = "main" →
+    (M : MemoryImage (logMem (T.total W0.fsB))), T.name = 1 →
     T.Valid W0.core M.read [] [] → T.BufsOk W0.core →
     T.Placed W0.core W0.fsB W0.cellB (0, T.block W0.fsB W0.core.loop) →
     T.LoadsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop) →
     M.read (addressOfIndex 0) = some hdr.1 → M.read (addressOfIndex 1) = some hdr.2 →
     T.total W0.fsB ≤ 2 ^ 30 →
     (∀ q ∈ T.eqns W0.core, ∃ i : Fin (2 ^ logMem (T.total W0.fsB)), q.1 = addressOfIndex i) →
-    ∃ ν : ℕ → String → Val → V → E, ∃ c : Opcode → ℕ,
+    ∃ ν : ℕ → FnId → Val → V → E, ∃ c : Opcode → ℕ,
       RunC W0.prog (W0.honestB hdr (T.retemp W0.core W0.fsB ν (0, T.block W0.fsB W0.core.loop)))
-        ⟨addressOfIndex (W0.ent "main"), 1⟩ (Registers.final W0.prog) c ∧
+        ⟨addressOfIndex (W0.ent 1), 1⟩ (Registers.final W0.prog) c ∧
       ∀ op, c op ≤ W0.progCost (fun _ => false)
         (T.retemp W0.core W0.fsB ν (0, T.block W0.fsB W0.core.loop)) op :=
   Complete.program_complete_checked W0 guest_compileChecked W0_compiled.2 (fun _ => false)

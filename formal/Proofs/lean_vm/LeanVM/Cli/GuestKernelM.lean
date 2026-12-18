@@ -15,7 +15,7 @@ collects them into `KEval.mOkAll : Cpl.MOkAll`:
 
 * `M{k}.lean`: runs of the entries of at most `bigMin` instructions, each run of at most `maxDecl`
   instructions in one declaration;
-* every other entry (and the two the pieces place in parts, `cutNames`) by parts
+* every other entry (and the four the pieces place in parts, `cutNames`) by parts
   (`Compiler/Kernel/Moded.lean`): `H{j}.lean` (its data in `HD{j}D{d}.lean`) the placed function,
   `guest-cpleval`'s written out (`CplEval.plc{j}`, `CplEval.place{j}`) or the cut walk's last
   state's (`CplEval.placedAt_cut`), and what the checks read of its hoisted code (`hhK{j}`: its size
@@ -58,9 +58,9 @@ def maxData : Nat := 700000
 def maxDef : Nat := 24000
 
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`). -/
-def cutNames : List String := ["verify_tables", "__loop2_main"]
+def cutNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
 /-- The functions `guest-cpleval` tests by parts, in modules of their own (its `bigNames`). -/
-def cplBigNames : List String := ["__loop2_main"]
+def cplBigNames : List String := ["sp_layer", "__loop2_main", "__loop3_main"]
 
 def modBase : String := "LeanVM.Guest.Compiled.K"
 

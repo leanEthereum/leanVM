@@ -12,9 +12,10 @@ public import LeanVM.Compiler.Complete.ExecDone
 public import LeanVM.Guest.Budget.Fits
 public import LeanVM.Guest.Budget.ClosedN
 public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.Child.Collision
-public import LeanVM.Guest.HonestChildren
-public import Statement.LeanVmGuestCompleteness
+public import Security.GuestCompleteness
+import LeanVM.Guest.Child.Agree
+import LeanVM.Guest.Start
+import LeanVM.Facts.CommittedSize
 
 /-!
 # The executor on the guest, through the back end
@@ -33,14 +34,9 @@ guest:
 
 From them `execute_guest_of`: the executor's run of `guestProgram` on the statement's advice is a
 valid execution within `2^30` committed cells (`committedSize_le`), and
-`guestExecution_complete_of`: `Statement/`'s `GuestExecutionComplete`, the children accepted or
-one exhibiting a collision (`Child.acceptableChildren_or_collide`), the deployed limits within the
-budget (`budget_of_limits`). The same gives the guest's completeness within the deployed budget
-(`guestComplete_of`) and, with no collision alternative, on children
-carrying honest proofs (`guestExecution_complete_on_honest_children_of`) or the honest prover's
-proofs the deployed verifier accepts (`guestExecution_complete_on_verified_honest_children_of`).
-`guestProve_complete`: where `guestExecution` returns an execution, the guest's prover's proof is
-the honest prover's proof of it.
+`guestExecution_complete_of`: `Security/`'s `GuestExecutionComplete`, a node `NodeRelation` admits
+under the deployed IV having children the guest accepts (`Child.acceptableChildren`), the deployed
+limits within the budget (`budget_of_limits`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -51,7 +47,6 @@ open LeanVM.Compiler LeanVM.Compiler.Complete
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
 open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 open LeanVM.Guest.Completeness
-open scoped ENNReal
 
 @[expose] public section
 
@@ -59,8 +54,8 @@ open scoped ENNReal
 noncomputable abbrev deployedB : End.Budget := Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)
 
 /-- **A node within the deployed limits is within the budget**, its children acceptable. -/
-theorem budget_of_limits {seed : Digest} {s : NodeStatement} {w : NodeWitness}
-    (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (hok : ChildrenOk bytecode seed w) :
+theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}
+    (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) (hok : ChildrenOk bytecode iv w) :
     deployedB.size (work s w) ≤ 2 ^ 30 :=
   (Budget.deployedBudget_size_mono (work s w) fun (p : ℕ × ℕ) hp ↦ by
     obtain ⟨ch, hch, rfl⟩ :=
@@ -78,7 +73,8 @@ theorem committedSize_le {t : Execution guestProgram} {words : ℕ} {instrs : Op
   have hk : 2 ^ max (Nat.clog 2 (t.opcodeCount .keccak)) 9 ≤ 2 ^ max (Nat.clog 2 (instrs .keccak)) 9 :=
     Nat.pow_le_pow_right (by norm_num) (max_le_max (Nat.clog_mono_right 2 (hi .keccak)) le_rfl)
   have hm' : 2 ^ t.logMemorySize ≤ 2 ^ logMem words := Nat.pow_le_pow_right (by norm_num) hm
-  simp only [Execution.committedSize, End.sizeOf]
+  rw [Execution.committedSize_eq_clog]
+  simp only [End.sizeOf]
   have := hh .xor; have := hh .mulNative; have := hh .setConstant; have := hh .deref
   have := hh .jump
   omega
@@ -98,115 +94,51 @@ def BackendOk {κ₀ : ℕ} (W : World κ₀) (a : Assembled) : Prop :=
 `GuestLimits`, its children accepted and within the deployed budget, a run of `main` meeting the
 executor's hypotheses on the statement's streams, within the budget's words, its counts within the
 budget's instructions at every choice of the temporaries. -/
-def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) : Prop :=
-  ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
+def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) : Prop :=
+  ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     deployedB.size (work s w) ≤ 2 ^ 30 →
     ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
-      RunHyps W (hdrOf (statementDigest seed s)) T M ∧
-      ExecHyps W keyed (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) ∧
+      RunHyps W (hdrOf (statementDigest iv s)) T M ∧
+      ExecHyps W keyed (hdrOf (statementDigest iv s)) T M (guestStreams bytecode iv s w) ∧
       T.total W.fsB ≤ deployedB.words.eval (work s w) ∧
       ∀ ν op, W.progCost keyed (reT W T ν) op + prologueOps W op ≤ (deployedB.instrs op).eval (work s w)
 
 /-! ## The executor on the guest -/
 
-variable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} {keyed : String → Bool}
+variable {κ₀ : ℕ} {W : World κ₀} {a : Assembled} {keyed : FnId → Bool}
 
 /-- **The executor runs the guest on the statement's advice**: on every node with
 `NodeRelation`, within `GuestLimits`, its children accepted and within the deployed budget, a
 valid execution within `2^30` committed cells. -/
 theorem execute_guest_of (hB : BackendOk W a) (hR : RunOk W keyed) :
-    ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
+    ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
       deployedB.size (work s w) ≤ 2 ^ 30 →
-      ∃ t, Prover.Exec.execute guestProgram (publicInputOf (statementDigest seed s))
-          (guestAdvice bytecode seed s w) = .ok t ∧
-        ValidExecution guestProgram (publicInputOf (statementDigest seed s)) t ∧
+      ∃ t, Prover.Exec.execute guestProgram (publicInputOf (statementDigest iv s))
+          (guestAdvice bytecode iv s w) = .ok t ∧
+        ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧
         t.committedSize ≤ 2 ^ 30 := by
-  intro seed s w hrel hlim hok hbs
+  intro iv s w hrel hlim hok hbs
   obtain ⟨⟨p, hp, hWp⟩, hW, hs, hprog, hmf, hh⟩ := hB
-  obtain ⟨T, M, hRH, hEH, hw, hc⟩ := hR seed s w hrel hlim hok hbs
-  have hadv : advOf a (guestStreams bytecode seed s w) = guestAdvice bytecode seed s w := by
+  obtain ⟨T, M, hRH, hEH, hw, hc⟩ := hR iv s w hrel hlim hok hbs
+  have hadv : advOf a (guestStreams bytecode iv s w) = guestAdvice bytecode iv s w := by
     simp only [advOf, guestAdvice, hmf, hh]
   have key := program_exec_complete p a hp W hWp hW hs keyed _ T M hRH _ hEH
-    (publicInputOf (statementDigest seed s)) rfl rfl
+    (publicInputOf (statementDigest iv s)) rfl rfl
   rw [hadv, hprog] at key
   obtain ⟨ν, t, he, hv, hcnt, hlog⟩ := key
   refine ⟨t, he, hv, (committedSize_le (hlog.trans (End.logMem_mono hw))
     fun op ↦ (hcnt op).trans (hc ν op)).trans hbs⟩
 
-/-- **`Statement/`'s `GuestExecutionComplete`** at a world of the guest through the back end whose
-nodes have core runs: a node `NodeRelation` admits under the deployed seed, within the deployed
-limits, has acceptable children, so it is within the budget and the executor runs the guest on
-it, or a child's proof exhibits a Keccak-256 collision. -/
+/-- **`Security/`'s `GuestExecutionComplete`** at a world of the guest through the back end whose
+nodes have core runs: a node `NodeRelation` admits under the deployed IV has children the guest
+accepts (`Child.acceptableChildren`), so, within the deployed limits, it is within the budget and the
+executor runs the guest on it. -/
 theorem guestExecution_complete_of (hB : BackendOk W a) (hR : RunOk W keyed) :
-    Completeness.GuestExecutionComplete := fun s w hrel hlim ↦
-  (Child.acceptableChildren_or_collide End.bytecode_length hrel).imp_left fun hok ↦
-    execute_guest_of hB hR _ s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
-      (budget_of_limits (hlim.toB hrel) hrel.1 hok)
-
-/-- **The guest is complete within the deployed budget** (`GuestCompleteWithin deployedB`) at a
-world of the guest through the back end whose nodes have core runs. -/
-theorem guestComplete_of (hB : BackendOk W a) (hR : RunOk W keyed) : End.GuestCompleteWithin deployedB :=
-  fun seed s w hrel hlim hok hbs ↦
-    let ⟨t, _, hv, hsz⟩ := execute_guest_of hB hR seed s w hrel hlim hok hbs
-    ⟨t, hv, hsz⟩
-
-/-- **The executor runs the guest program to completion on the statement's advice on honest
-children**, with no collision alternative: a node within the deployed limits whose children carry
-honest proofs (`HonestChild`) has acceptable children (`acceptableChildren_of_honest`). -/
-theorem guestExecution_complete_on_honest_children_of (hB : BackendOk W a) (hR : RunOk W keyed)
-    (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
-    (hlim : DeployedLimits s w) (hon : ∀ child ∈ w.children, HonestChild child) :
-    ∃ execution, guestExecution guestProgram s w = .ok execution ∧
-      ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
-      execution.committedSize ≤ 2 ^ 30 :=
-  have hok := acceptableChildren_of_honest hrel hon
-  execute_guest_of hB hR _ s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1) hok
-    (budget_of_limits (hlim.toB hrel) hrel.1 hok)
-
-/-- **The executor runs the guest program to completion on the statement's advice on children
-carrying the honest prover's proofs that the deployed verifier accepts**, with no collision
-alternative: each child's fresh claim is true (`freshClaim_holds_of_leanVmVerifier`), so it is a
-`HonestChild`. -/
-theorem guestExecution_complete_on_verified_honest_children_of (hB : BackendOk W a)
-    (hR : RunOk W keyed) (s : NodeStatement) (w : NodeWitness)
-    (hrel : NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) s w)
-    (hlim : DeployedLimits s w)
-    (hon : ∀ child ∈ w.children,
-      let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) child.statement)
-      (∃ (execution : Execution guestProgram) (ρ : ℕ),
-        LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram input execution ρ (2 ^ 35) =
-          some child.proof) ∧
-      leanVmVerifier (m := Id) keccakF1600 guestProgram input child.proof = true) :
-    ∃ execution, guestExecution guestProgram s w = .ok execution ∧
-      ValidExecution guestProgram
-        (PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) s)) execution ∧
-      execution.committedSize ≤ 2 ^ 30 :=
-  guestExecution_complete_on_honest_children_of hB hR s w hrel hlim fun child hc ↦
-    ⟨Completeness.freshClaim_holds_of_leanVmVerifier hrel hc (hon child hc).2, (hon child hc).1⟩
-
-open OracleComp OracleSpec in
-/-- **The guest's prover makes the honest prover's proof of its execution**: where `guestExecution`
-returns `t`, `guestProve`'s proof is rejected or not made exactly as the honest prover's proof of
-`t` (`Completeness`), for any program `guest`. -/
-theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
-    {t : Execution guest} (he : guestExecution guest s w = .ok t)
-    (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t)
-    (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hC : LeanVM.Completeness) :
-    let input := PublicInput.ofDigest (statementDigest (deployedSeed guest) s)
-    Pr{let accepted ← Common.runWithRandomPermutation (do
-        match ← guestProve Common.queryPermutation guest s w ρ (2 ^ 35) with
-        | none => pure false
-        | some proof => leanVmVerifier Common.queryPermutation guest input proof)}[
-        accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
-  have hp : guestProve Common.queryPermutation guest s w ρ (2 ^ 35) =
-      LeanVM.Prover.prove Common.queryPermutation guest
-        (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ (2 ^ 35) := by
-    simp only [guestProve, he]
-  intro input
-  rw [hp]
-  exact hC _ _ t ρ hv hsz hρ
+    GuestExecutionComplete := fun s w hrel hlim ↦
+  have hok := Child.acceptableChildren End.bytecode_length hrel
+  have ⟨t, he, hv, hsz⟩ := execute_guest_of hB hR _ s w hrel (GuestLimits.of_limits (hlim.toB hrel) hrel.1)
+    hok (budget_of_limits (hlim.toB hrel) hrel.1 hok)
+  ⟨t, he, hv, hsz⟩
 
 end
 end LeanVM.Guest.EndExec

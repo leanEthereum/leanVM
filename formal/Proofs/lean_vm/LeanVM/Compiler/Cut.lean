@@ -204,6 +204,10 @@ def PMap.insertAll {α : Type} (m : PMap α) (l : List ((Nat × Nat) × α)) : P
 def NMap.insertAll {α : Type} (m : NMap α) (l : List (Nat × α)) : NMap α :=
   l.foldl (fun m x => m.insert x.1 x.2) m
 
+/-- The entries `l` added to a map, in order. -/
+def TMap.insertAll {α : Type} (m : TMap α) (l : List ((Nat × Nat × Nat) × α)) : TMap α :=
+  l.foldl (fun m x => m.insert x.1 x.2) m
+
 /-! ## The checks on the last state -/
 
 /-- The placed function and the jump tables a function's walk ending in `st` gives. -/

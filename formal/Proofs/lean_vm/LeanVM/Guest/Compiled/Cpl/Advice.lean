@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.Compiled.Cpl.Pipeline
-public import Statement.Data.AdviceHints
-import all Statement.Data.AdviceHints
+public import Spec.Data.AdviceHints
+import all Spec.Data.AdviceHints
 
 /-!
 # The advice of the guest's assembled program
@@ -52,20 +52,20 @@ theorem inner_fold_hints (l : Layout) (pc0 S : ℕ) : ∀ (is : List LInstr)
       by_cases h : i.hints.isEmpty <;> simp [fnHints, h]
 
 theorem asmStep_hints (l : Layout)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (String × ℕ × ℕ)) (f : Lowered) :
+    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)) (f : Lowered) :
     (asmStep l x f).2.1.toList = x.2.1.toList ++ fnHints l x.1.size f.frameSize f.code.toList := by
   simp only [asmStep]
   rw [← Array.foldl_toList]
   exact inner_fold_hints l _ _ _ _ _
 
 theorem asmStep_size (l : Layout)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (String × ℕ × ℕ)) (f : Lowered) :
+    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)) (f : Lowered) :
     (asmStep l x f).1.size = x.1.size + f.code.size := by
   rw [← Array.length_toList, asmStep_code]
   simp [resolvedFn_length]
 
 theorem asm_fold_hints (l : Layout) : ∀ (fns : List Lowered)
-    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (String × ℕ × ℕ)),
+    (x : Array OffsetInstruction × Array (ℕ × List RHint) × Array (FnId × ℕ × ℕ)),
     (fns.foldl (asmStep l) x).2.1.toList = x.2.1.toList ++ hintsFrom l fns x.1.size
   | [], x => by simp [hintsFrom]
   | f :: fs, x => by
@@ -137,7 +137,7 @@ theorem framesOf_length' (n : ℕ) : ∀ os : List FnOut, (framesOf n os).length
 
 /-- The `__jump_tables` function of an assembled program, `main`'s frame from `base`. -/
 def jtFn (base : ℕ) (slots : Array KVal) : Lowered :=
-  ⟨"__jump_tables", slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr), base + slots.size⟩
+  ⟨0, slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr), base + slots.size⟩
 
 theorem jtFn_size (base : ℕ) (slots : Array KVal) : (jtFn base slots).code.size = slots.size := by
   simp [jtFn]
@@ -159,7 +159,7 @@ variable {p : List TracedFn} {os : List FnOut} {H : ℕ → Lowered}
 
 /-- `H j` has the name, length and frame size the pieces give function `j`. -/
 def InfoOk (p : List TracedFn) (os : List FnOut) (H : ℕ → Lowered) : Prop :=
-  ∀ j < p.length, Compiler.infoOf (H j) = ((p.getD j default).core.name, (os.getD j default).size,
+  ∀ j < p.length, Compiler.infoOf (H j) = ((p.getD j default).core.id, (os.getD j default).size,
     (os.getD j default).frame)
 
 theorem withTables_gen (slots : Array KVal) (hN : 0 < p.length) (hsz : slots.isEmpty = false)
@@ -168,7 +168,7 @@ theorem withTables_gen (slots : Array KVal) (hN : 0 < p.length) (hsz : slots.isE
       (jtFn (os.getD 0 default).frame slots :: (List.range p.length).map (laidOutG slots.size os H),
         (os.getD 0 default).frame) := by
   have hfr : (H 0).frameSize = (os.getD 0 default).frame := by
-    have := congrArg (fun x : String × ℕ × ℕ => x.2.2) (hi 0 hN)
+    have := congrArg (fun x : FnId × ℕ × ℕ => x.2.2) (hi 0 hN)
     simpa [Compiler.infoOf] using this
   obtain ⟨m, hm⟩ : ∃ m, p.length = m + 1 := ⟨p.length - 1, by omega⟩
   rw [hm, List.range_succ_eq_map, List.map_cons, List.map_cons, List.map_map, List.map_map]
@@ -183,7 +183,7 @@ theorem withTables_gen (slots : Array KVal) (hN : 0 < p.length) (hsz : slots.isE
 
 theorem laidOutG_info (n : ℕ) (hos : os ≠ []) (hi : InfoOk p os H) {j : ℕ} (hj : j < p.length) :
     Compiler.infoOf (laidOutG n os H j) =
-      ((p.getD j default).core.name, (os.getD j default).size, (framesOf n os).getD j 0) := by
+      ((p.getD j default).core.id, (os.getD j default).size, (framesOf n os).getD j 0) := by
   have := hi j hj
   simp only [Compiler.infoOf, Prod.mk.injEq] at this
   unfold laidOutG
@@ -193,7 +193,7 @@ theorem laidOutG_info (n : ℕ) (hos : os ≠ []) (hi : InfoOk p os H) {j : ℕ}
   · simp only [h, ↓reduceIte, Compiler.infoOf, this.1, this.2.1, this.2.2, framesOf_getD _ _ _ hos]
 
 theorem infoOfOuts_gen (hlen : os.length = p.length) (hos : os ≠ []) (hi : InfoOk p os H) :
-    infoOfOuts p os = ("__jump_tables", (tablesEnd os).len, baseOf os + (tablesEnd os).len) ::
+    infoOfOuts p os = (0, (tablesEnd os).len, baseOf os + (tablesEnd os).len) ::
       ((List.range p.length).map (laidOutG (tablesEnd os).len os H)).map Compiler.infoOf := by
   rw [infoOfOuts]
   congr 1
@@ -233,7 +233,7 @@ theorem laidOutG_sizes (n : ℕ) (hlen : os.length = p.length) (hos : os ≠ [])
   · simp [hlen]
   · intro i h1 h2
     have hi' : i < p.length := by simpa using h1
-    have := congrArg (fun x : String × ℕ × ℕ => x.2.1) (laidOutG_info n hos hi hi')
+    have := congrArg (fun x : FnId × ℕ × ℕ => x.2.1) (laidOutG_info n hos hi hi')
     simp only [Compiler.infoOf] at this
     simp only [List.getElem_map, List.getElem_range, Function.comp_apply, this]
     rw [List.getD_eq_getElem _ _ (by rw [hlen]; exact hi')]
@@ -249,7 +249,7 @@ theorem hints_gen (l : Layout) (n : ℕ) (hlen : os.length = p.length) (hos : os
   apply List.map_congr_left
   intro k hk
   have hk' : k < p.length := List.mem_range.mp hk
-  have hfs := congrArg (fun x : String × ℕ × ℕ => x.2.2) (laidOutG_info n hos hi hk')
+  have hfs := congrArg (fun x : FnId × ℕ × ℕ => x.2.2) (laidOutG_info n hos hi hk')
   simp only [Compiler.infoOf] at hfs
   have hget : ((List.range p.length).map (laidOutG n os H)).getD k default = laidOutG n os H k := by
     rw [List.getD_eq_getElem _ _ (by simpa using hk'), List.getElem_map, List.getElem_range]
@@ -265,7 +265,7 @@ end Gen
 /-- **What the pieces give of entry `j` emitted**: its name, length and frame size. -/
 theorem emit_info {j : ℕ} (hj : j < guestTraced.length) :
     Compiler.infoOf (emitFn (placedG j).fn).1 =
-      ((guestTraced.getD j default).core.name, (outsG.getD j default).size, (outsG.getD j default).frame) := by
+      ((guestTraced.getD j default).core.id, (outsG.getD j default).size, (outsG.getD j default).frame) := by
   have hp := guest_pieces j hj
   unfold pieceAt at hp
   dsimp only at hp
@@ -317,7 +317,7 @@ theorem guestAssembled_eq :
       (withTables guestHoisted guestSlots).1 := assemble_def _ _
 
 /-- **`main`'s frame** in the guest's assembled program is the advice's. -/
-theorem guestAssembled_mainFrame (hh : HoistAll) (hm : layG.frame.getD "main" 0 = Data.adviceMainFrame) :
+theorem guestAssembled_mainFrame (hh : HoistAll) (hm : layG.frame.getD 1 0 = Data.adviceMainFrame) :
     guestAssembled.mainFrame = Data.adviceMainFrame := by
   rw [guestAssembled_eq, assembleAt_eq]
   dsimp only

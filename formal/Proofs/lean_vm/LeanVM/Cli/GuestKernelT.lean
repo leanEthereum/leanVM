@@ -17,7 +17,7 @@ back end's pipeline `compileTraced` runs past `lowerProgram` (`Guest/Compiled/Cp
   `(List.range' a (b - a)).all hoistOkAt = true` (each entry placed, hoisted by `hoistFnK`, its
   streams' names and its hints against the statement's advice), each run of at most `maxDecl`
   instructions in one declaration;
-* `TB{j}.lean`: every other entry (and the two the pieces place in parts) on what `H{j}` writes
+* `TB{j}.lean`: every other entry (and the four the pieces place in parts) on what `H{j}` writes
   out of its hoisted code (`hhK{j}`, the `M*` checks' too): `entryOkS` on its hints by position
   (`entryOk_of_sparse`);
 * `TOff{k}.lean`: the frame offsets of the statement's functions (`offsetsIn`), runs of at most
@@ -64,17 +64,30 @@ def opening : String := GuestKernelM.opening
 
 def closing : String := GuestKernelM.closing
 
-/-- The imports exposing the statement's advice to the kernel. -/
-def adviceImports : String :=
-  "public import Spec.Data.AdviceHints\nimport all Spec.Data.AdviceHints\n" ++
-    String.join ((List.range 4).map fun d =>
-      s!"import all Spec.Data.AdviceHints0{d}\n")
+/-- The parts of the statement's generated data the kernel reads: the modules `Spec.Data.{stem}NN`
+of `Spec/Data/`, in order. -/
+def dataParts (stem : String) : IO (List String) := do
+  let dir : System.FilePath := "../../Spec/Data"
+  let es ← dir.readDir
+  let ms := es.toList.filterMap fun e =>
+    let s := e.fileName
+    let k := s.length - stem.length - 5
+    if s.startsWith stem && s.endsWith ".lean" && k > 0 &&
+        ((s.toList.drop stem.length).take k).all Char.isDigit then
+      some (String.ofList (s.toList.take (s.length - 5)))
+    else none
+  return ms.mergeSort (· ≤ ·)
 
-/-- The imports exposing the statement's function table to the kernel. -/
-def functionsImports : String :=
+/-- The imports exposing the statement's advice to the kernel, its parts `advice`. -/
+def adviceImports (advice : List String) : String :=
+  "public import Spec.Data.AdviceHints\nimport all Spec.Data.AdviceHints\n" ++
+    String.join (advice.map fun m => s!"import all Spec.Data.{m}\n")
+
+/-- The imports exposing the statement's function table to the kernel, its bytecode's parts
+`bytecode`. -/
+def functionsImports (bytecode : List String) : String :=
   "public import LeanVM.Guest.Data.Functions\nimport all LeanVM.Guest.Data.Functions\nimport all Spec.Data.Bytecode\n" ++
-    String.join ((List.range 22).map fun d =>
-      s!"import all Spec.Data.Bytecode{if d < 10 then "0" else ""}{d}\n")
+    String.join (bytecode.map fun m => s!"import all Spec.Data.{m}\n")
 
 /-- Runs `[a, b)` of the indices of `sizes`, each of at most `budget` (an index over it alone), an
 index of `big` alone. -/
@@ -235,9 +248,12 @@ def check (P : List TracedFn) : Except String (Array Nat) := do
   return (cfs.map (·.instructionCount)).toArray
 
 /-- **The `T*` modules** of the guest `P` placed as `pls`, `fsizes` the compiled functions'
-instruction counts (`check`): (basename, text). -/
-def files (P : List TracedFn) (pls : List Placed) (fsizes : Array Nat) :
+instruction counts (`check`), the statement's advice and bytecode in the parts `advice` and
+`bytecode` (`dataParts`): (basename, text). -/
+def files (P : List TracedFn) (pls : List Placed) (fsizes : Array Nat) (advice bytecode : List String) :
     Except String (List (String × String)) := do
+  let adviceImports := adviceImports advice
+  let functionsImports := functionsImports bytecode
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
   let names := (P.map (·.name)).toArray
   let cutEntries := GuestKernelM.entriesOf names GuestKernelM.cutNames

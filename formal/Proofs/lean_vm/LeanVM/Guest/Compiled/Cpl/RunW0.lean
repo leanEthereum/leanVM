@@ -125,14 +125,14 @@ theorem W0_agree : Complete.AgreeOn coreProgram Deployed.fs W0.fsB W0.cellB W0.c
   have hi' : i < guestTraced.length := lt_of_lt_of_eq hi traced_length.symm
   refine ⟨fs_eq i hi, ?_, rfl⟩
   have hnd := (Complete.placed_names W0_compiled).2
-  have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_name_short htf) (tf_mem hi')
+  have ht := Complete.fsB_tailKey hnd (fun _ htf => guest_id_short htf) (tf_mem hi')
   rw [tf_core hi] at ht
   rw [Deployed.fs_tailKey hix, ht, World.tailB, tf_core hi, tailN, coreProgram_getElem hi]
 
 /-- `main`'s frame is below `2^23` words. -/
 theorem fsB_main_lt : W0.fsB fn_idx% «main» < 2 ^ 23 := by
   have h0 : (0 : ℕ) < coreProgram.length := by rw [coreProgram_length]; decide
-  have hn : coreProgram[0].id = fn_idx% «main» := by rw [coreProgram_getElem_id h0]; decide +kernel
+  have hn : coreProgram[0].id = fn_idx% «main» := by rw [coreProgram_getElem_id h0]
   rw [← hn, ← fs_eq 0 h0, hn, Deployed.fs_main]
   decide +kernel
 
@@ -144,10 +144,6 @@ theorem guest_world : GuestWorld W0 W0.cellB :=
 
 /-- `main_loop2`, whose arms are counted apart (`Deployed.Data.armFn`). -/
 def keyedG (f : FnId) : Bool := f == Deployed.Data.armFn
-
-theorem opIx_eq : Complete.opIx = Deployed.opIdx := by
-  funext op
-  cases op <;> rfl
 
 mutual
 theorem cost1_eq (acs : List (ℕ × List (List ℕ))) (σ : Val) :
@@ -170,8 +166,7 @@ theorem costArms_eq (acs : List (ℕ × List (List ℕ))) (σ : Val) (x : V)
       Complete.costArms acs σ x key k arms = Deployed.costArms acs σ x key k arms
   | _, [] => rfl
   | k, a :: as => by
-    rw [Complete.costArms, Deployed.costArms, armsCost_eq acs σ a, costArms_eq acs σ x key (k + 1) as,
-      opIx_eq]
+    rw [Complete.costArms, Deployed.costArms, armsCost_eq acs σ a, costArms_eq acs σ x key (k + 1) as]
     by_cases hx : σ x = ofK (addressOfIndex k)
     · simp only [hx, ↓reduceIte]
       congr 1
@@ -179,7 +174,7 @@ theorem costArms_eq (acs : List (ℕ × List (List ℕ))) (σ : Val) (x : V)
 end
 
 theorem getD_ofCnt (c : Opcode → ℕ) (op : Opcode) :
-    (Complete.ofCnt c).getD (Deployed.opIdx op) 0 = c op := by
+    (Complete.ofCnt c).getD (Complete.opIx op) 0 = c op := by
   cases op <;> rfl
 
 /-- `keyedG` asks exactly entry `Deployed.Data.armFn - 1`'s arms counted apart. -/
@@ -232,6 +227,7 @@ theorem fnCost_eq (f : FnId) (σ : Val) (op : Opcode) :
     simp only [hal, ↓reduceIte, Deployed.pathCountN, hj]
     rw [Deployed.pathCount, Deployed.pmaxOf, ← F.pmax,
       getD_ofCnt, F.arms, armsCost_eq, armsOf, tf_core hi, coreProgram_getElem hi]
+    rfl
 
 /-- The guest's jump tables have `Deployed.Data.jtSlots` slots. -/
 theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := slotsG_size_deployed
