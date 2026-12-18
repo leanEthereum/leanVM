@@ -54,7 +54,8 @@ def maxConsts : Nat := 60000
 
 /-- The functions whose one piece is past the memory a module may take: not written as one piece
 but in parts (`Piece/C{j}*.lean`). -/
-def bigNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
+def bigNames : List String :=
+  ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main", "__loop0_opening_queries__L1_L6_L32_L24"]
 
 /-- The functions of `bigNames` whose piece is written in parts; the others are `BigPieces`. -/
 def cutNames : List String := bigNames

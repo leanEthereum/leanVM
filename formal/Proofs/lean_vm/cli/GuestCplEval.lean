@@ -34,7 +34,8 @@ def maxDecl : Nat := 1000
 def maxModule : Nat := 6500
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`), tested on the last state
 of their walk. -/
-def cutNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
+def cutNames : List String :=
+  ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main", "__loop0_opening_queries__L1_L6_L32_L24"]
 /-- The functions of `cutNames` tested by runs of top-level statements. -/
 def bigNames : List String := ["sp_layer", "__loop2_main", "__loop3_main"]
 /-- The entries of the functions named in `ns`, in order. -/

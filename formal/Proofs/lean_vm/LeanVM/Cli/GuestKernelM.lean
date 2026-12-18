@@ -15,7 +15,7 @@ collects them into `KEval.mOkAll : Cpl.MOkAll`:
 
 * `M{k}.lean`: runs of the entries of at most `bigMin` instructions, each run of at most `maxDecl`
   instructions in one declaration;
-* every other entry (and the four the pieces place in parts, `cutNames`) by parts
+* every other entry (and those the pieces place in parts, `cutNames`) by parts
   (`Compiler/Kernel/Moded.lean`): `H{j}.lean` (its data in `HD{j}D{d}.lean`) the placed function,
   `guest-cpleval`'s written out (`CplEval.plc{j}`, `CplEval.place{j}`) or the cut walk's last
   state's (`CplEval.placedAt_cut`), and what the checks read of its hoisted code (`hhK{j}`: its size
@@ -56,9 +56,14 @@ def maxPart : Nat := 12000
 def maxData : Nat := 700000
 /-- A definition of data is split once its text is longer than this. -/
 def maxDef : Nat := 24000
+/-- A big entry past this many instructions has its whole-function walks (its hints by position, its
+loop counts) checked by windows of top-level statements of at most this many (one statement past it
+alone), each window a declaration. -/
+def maxWin : Nat := 30000
 
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`). -/
-def cutNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]
+def cutNames : List String :=
+  ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main", "__loop0_opening_queries__L1_L6_L32_L24"]
 /-- The functions `guest-cpleval` tests by parts, in modules of their own (its `bigNames`). -/
 def cplBigNames : List String := ["sp_layer", "__loop2_main", "__loop3_main"]
 
@@ -415,6 +420,27 @@ def groupBy (xs : Array (Nat × String)) (budget : Nat) : Array String := Id.run
   if !cur.isEmpty then out := out.push cur
   return out
 
+/-- The windows of top-level statements of `pb`, each `(a, m, k, k')`: statements `a ..< a + m`,
+instructions `k ..< k'`, at most `maxWin` instructions unless one statement alone. -/
+def windowsOf (pb : List PStmt) : List (Nat × Nat × Nat × Nat) := Id.run do
+  let mut out : Array (Nat × Nat × Nat × Nat) := #[]
+  let mut a := 0
+  let mut k := 0
+  while a < pb.length do
+    let mut m := 0
+    let mut w := 0
+    while a + m < pb.length && (m == 0 || w + stmtSize pb[a + m]! ≤ maxWin) do
+      w := w + stmtSize pb[a + m]!
+      m := m + 1
+    out := out.push (a, m, k, k + w)
+    a := a + m
+    k := k + w
+  return out.toList
+
+/-- A chain of window steps `step h_i hk_i` ending in `last`, as a term. -/
+def stepChain (step : String) (parts : List String) (last : String) : String :=
+  parts.foldr (fun p acc => s!"{step} {p} rfl\n      ({acc})") last
+
 /-- A declaration with no bound on the kernel's work: the module's time bounds it. -/
 def unbounded : String := "\nset_option maxHeartbeats 0 in"
 
@@ -453,11 +479,30 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
         "public import LeanVM.Guest.Compiled.Compiled\n")
     | .plc k => (s!"CplEval.plc{j}", s!"CplEval.place{j}",
         s!"public import LeanVM.Guest.Compiled.Cpl.Eval.R{k}\n")
-  let hsItems := hs.map fun (p, h) => s!"({p}, {pList (h.map pLHint)})"
-  let (dhs, fhs) := chunkedDefs s!"The hints by position of entry {j}'s hoisted code." s!"hsd{j}" "(Nat × List LHint)" hsItems
+  let pLHs (l : List (Nat × List LHint)) := l.map fun (p, h) => s!"({p}, {pList (h.map pLHint)})"
+  let hsDoc := s!"The hints by position of entry {j}'s hoisted code."
+  -- a big entry's whole-function walks by windows of top-level statements
+  let wins := if S > maxWin then windowsOf pb else []
+  let (dhs, fhs, hsProof) := if wins.isEmpty then
+      let (d, f) := chunkedDefs hsDoc s!"hsd{j}" "(Nat × List LHint)" (pLHs hs)
+      (d, f, s!"{unbounded}\nkernel_rfl hsK{j} : hintsSparse 0 (blockHints pfK{j}.fn.body) = hsd{j}\n")
+    else Id.run do
+      let mut d : List String := []
+      let mut thms := ""
+      for ((a, m, k, k'), i) in wins.zipIdx do
+        let (dp, fp) := chunkedDefs s!"The hints by position of window {i} of entry {j}." s!"hsd{j}_w{i}" "(Nat × List LHint)"
+          (pLHs (hintsSparse k (blockHints ((pb.drop a).take m))))
+        d := d ++ dp ++ [fp]
+        thms := thms ++ s!"{unbounded}\n/-- The hints by position of entry {j}'s statements {a} to {a + m - 1}. -/\nkernel_rfl hsw{j}_{i} : hintsSparse {k} (blockHints ((pfK{j}.fn.body.drop {a}).take {m})) = hsd{j}_w{i}\n" ++
+          s!"\ntheorem hsk{j}_{i} : {k} + blockSize ((pfK{j}.fn.body.drop {a}).take {m}) = {k'} := by\n  decide +kernel\n"
+      let names := (List.range wins.length).map fun i => s!"hsd{j}_w{i}"
+      let chain := stepChain "sparse_step" ((List.range wins.length).map fun i => s!"hsw{j}_{i} hsk{j}_{i}")
+        s!"sparse_end (by decide +kernel)"
+      (d, s!"\n/-- {hsDoc} -/\ndata_lit hsd{j} : List (Nat × List LHint) :=\n  List.flatten {pList names}\n",
+        thms ++ s!"\n/-- **Entry {j}'s hints by position**, by windows. -/\ntheorem hsK{j} : hintsSparse 0 (blockHints pfK{j}.fn.body) = hsd{j} := by\n  have h := {chain}\n  exact h\n")
   let hdMods := groupBy (dhs.toArray.map fun d => (d.length, d)) maxData
   let hoisted := if lf then
-      s!"\ntheorem lfK{j} : lateFreeH pfK{j}.fn = true := by\n  decide +kernel\n{unbounded}\nkernel_rfl hsK{j} : hintsSparse 0 (blockHints pfK{j}.fn.body) = hsd{j}\n" ++
+      hsProof ++ s!"\ntheorem lfK{j} : lateFreeH pfK{j}.fn = true := by\n  rw [lateFreeH_of_sparse hsK{j}]\n  decide +kernel\n" ++
       s!"\n/-- **What the checks read of entry {j}'s hoisted code**: its size and its hints by position (no reservation follows late: its emitted code). -/\ntheorem hhK{j} : (hoistFnK {n} pfK{j}.fn).map hoistedHints = .ok ({S}, hsd{j}) :=\n  hoistedHints_of_lateFree lfK{j} szK{j} hsK{j}\n"
     else
       s!"{unbounded}\n/-- **What the checks read of entry {j}'s hoisted code**: its size and its hints by position. -/\nkernel_rfl hhK{j} : (hoistFnK {n} pfK{j}.fn).map hoistedHints = .ok ({S}, hsd{j})\n"
@@ -466,7 +511,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
     s!"\n/-- **Entry {j}'s placement.** -/\ntheorem placeK{j} : placedAt {j} = some pfK{j} :=\n  {placeThm}\n" ++
     s!"\ntheorem szK{j} : blockSize pfK{j}.fn.body = {S} := by\n  decide +kernel\n" ++ hoisted
   let hImp := String.join ((List.range hdMods.size).map fun d => s!"public import {modBase}.HD{j}D{d}\n") ++
-    placeImp ++ "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n"
+    placeImp ++ "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Guest.Compiled.KSplit\npublic import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n"
   let dataImp := "public import LeanVM.Compiler.Kernel.Moded\npublic meta import LeanVM.Compiler.DataLit\n"
   let mut files : List (String × String) := []
   for (dm, d) in hdMods.toList.zipIdx do
@@ -492,8 +537,20 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
     (1, s!"\ntheorem sg{j} : (sigOf {tfs}).1 = {n} := by\n  decide +kernel\n"),
     (hs.length / 4, s!"{unbounded}\nkernel_rfl ht{j} : hintsTrieS hsd{j} = htK{j}\n"),
     (S / 4, s!"{unbounded}\nkernel_rfl lc{j} : blockCells pfK{j}.locs (\{}, \{}) {cbs} = (lcK{j}, mcK{j})\n"),
-    (S / 4, s!"{unbounded}\ntheorem pt{j} : ptrsB {tfs} pfK{j} = true := by\n  decide +kernel\n"),
-    (S / 8, s!"{unbounded}\ntheorem lp{j} : Complete.loopFnB loopsG {tfs} = true := by\n  decide +kernel\n{unbounded}\ntheorem lb{j} : Complete.loopB loopsG {tfs} pfK{j} = true := by\n  decide +kernel\n{unbounded}\ntheorem tb{j} : tablesBK slotsG.toList Deployed.Data.jtSlots pfK{j}.fn.body = true := by\n  decide +kernel\n")] }
+    (S / 4, s!"{unbounded}\ntheorem pt{j} : ptrsB {tfs} pfK{j} = true := by\n  rw [ptrsB_blockAll]\n  decide +kernel\n"),
+    (S / 8, s!"{unbounded}\ntheorem lp{j} : Complete.loopFnB loopsG {tfs} = true := by\n  decide +kernel\n{unbounded}\ntheorem tb{j} : tablesBK slotsG.toList Deployed.Data.jtSlots pfK{j}.fn.body = true := by\n  decide +kernel\n")] }
+  -- the loop counts, by windows past `maxWin` instructions
+  if wins.isEmpty then
+    B := { B with items := B.items.push (S / 8,
+      s!"{unbounded}\ntheorem lb{j} : Complete.loopB loopsG {tfs} pfK{j} = true := by\n  decide +kernel\n") }
+  else
+    for ((a, m, k, k'), i) in wins.zipIdx do
+      B := { B with items := B.items.push ((k' - k) / 4,
+        s!"{unbounded}\ntheorem lbw{j}_{i} : loopBOn loopsG {tfs} (({pbs}.drop {a}).take {m}) = true := by\n  decide +kernel\n") }
+    let chain := stepChain "loopB_step" ((List.range wins.length).map fun i => s!"lbw{j}_{i}")
+      s!"loopB_end (by decide +kernel)"
+    B := { B with items := B.items.push (10,
+      s!"\n/-- **Entry {j}'s loop counts**, by windows. -/\ntheorem lb{j} : Complete.loopB loopsG {tfs} pfK{j} = true := by\n  have h := {chain}\n  rw [loopB_eq]\n  exact h\n") }
   -- the walk
   let mut st := entryS tf
   let mut stName : String := s!"(entryS {tfs})"
