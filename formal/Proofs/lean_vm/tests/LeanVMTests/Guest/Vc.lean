@@ -7,7 +7,6 @@ import LeanVM.Guest.Batch.Children
 import LeanVM.Guest.Batch.Rpm
 import LeanVM.Guest.Bytecode
 import LeanVM.Guest.Data.Names
-import LeanVM.Guest.Mode.JumpTables
 import LeanVM.Guest.EndFinal
 import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.Exec
@@ -285,14 +284,6 @@ example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 125)) =
         (.mk { two := true })).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 125) (by decide +kernel) rfl
     (by decide +kernel)
-
-/-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
-table's first slot, to its target's power of `g`. -/
-example : ∃ k t, guestProgram.fetch (addressOfIndex 0) = some (OffsetInstruction.set Data.mainCells
-    k 0 0).toLeanIsaInstruction ∧ Data.jtTrie.get Data.mainCells = some t ∧ Data.powTree.find k = some t := by
-  obtain ⟨k, t, h, hj, hp⟩ := Mode.f0_slot (i := 0) (by decide +kernel)
-  exact ⟨k, t, guest_fetch_of (f := Data.f0) (mem_functions (j := 0) rfl) (i := 0) (by decide +kernel) rfl h,
-    hj, hp⟩
 
 /-- The last slot is padding. -/
 example : guestProgram.fetch (addressOfIndex (2 ^ 19 - 1)) = some

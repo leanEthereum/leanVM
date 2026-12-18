@@ -56,8 +56,8 @@ def columnSelectors : TestProgram := snippet "column_selectors" do
 
 /-- `da_verify` over the byte table, its roots and challenge hashed. -/
 def daMembership : TestProgram := snippet "da_membership" do
-  let byteBits ← B.heap SP_BYTE_VALUES
-  for v in [0:SP_BYTE_VALUES] do
+  let byteBits ← B.heap BYTE_VALUES
+  for v in [0:BYTE_VALUES] do
     byteBits[GEN ^ v] := v
   let r ← callN daVerify [byteBits] 3
   let digest ← B.stackBuf 2

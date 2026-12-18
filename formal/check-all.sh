@@ -420,7 +420,7 @@ lean_sig_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
+EXES=(node-vectors guest-core guest-pows guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
   leanvm-execute guest-run aggregate-diff test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
 

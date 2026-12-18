@@ -8,8 +8,7 @@ digit tables `Core.Data.GTab`), the honest memory (`Core.Memory`), the static ch
 (`Memory.StaticRun`) and the heap check in windows (`CoreMode.HeapCWin`, `HeapCWinF`)
 hold for every program, so that an edit of the guest rebuilds none of them nor the generated checks
 that import only them and one function's data. Their guest-specific parts are apart: the powers
-the guest names and its jump table (`Data.Pows`), `main`'s jump table cells (`Memory.TableCells`),
-the families' steps (`Memory.StaticCut`). This module fails to build if what an importer of those
+the guest names (`Data.Pows`), the families' steps (`Memory.StaticCut`). This module fails to build if what an importer of those
 modules sees (by Lake's rule: the module and its public imports, transitively) reaches the guest's
 data. -/
 
@@ -17,7 +16,7 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
   let forbidden := [`Spec.Data, `Spec.Guest.Node, `Security.GuestSoundness, `LeanVM.Guest.Pack,
-    `LeanVM.Guest.Glob, `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
+    `LeanVM.Guest.CoreData, `LeanVM.Guest.FunctionTable, `LeanVM.Guest.Bytecode]
   let data : Std.HashMap Name ModuleData :=
     (env.header.moduleNames.zip env.header.moduleData).foldl (fun m (n, d) ↦ m.insert n d) {}
   for root in [`LeanVM.Core.Pow, `LeanVM.Core.Memory, `LeanVM.Guest.Memory.StaticRun,

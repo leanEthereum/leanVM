@@ -37,7 +37,7 @@ def allocSizes (t : TestProgram) : List Nat :=
   match compiled t with
   | .error _ => []
   | .ok a =>
-      match a.fns.find? (·.1 == "f") with
+      match a.fns.find? (·.1 == fnCode "f") with
       | none => []
       | some (_, entry, len) =>
           (a.hints.toList.filter fun (pc, _) => entry ≤ pc && pc < entry + len).flatMap fun (_, hs) =>

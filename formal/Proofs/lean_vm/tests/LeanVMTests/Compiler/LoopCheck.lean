@@ -34,7 +34,7 @@ def counts (t : TestProgram) : List LoopCount :=
 
 /-- A call of `f` reserving a constant run of two frames. -/
 def loopCall (f : String) : PStmt :=
-  .call [] ⟨f, 0, 0, 0, [], [], some (.constant 2), false⟩
+  .call [] ⟨LeanVM.Dsl.fnCode f, 0, 0, 0, [], [], some (.constant 2), false⟩
 
 #guard programs.all fun t => (placed t).all fun (tf, pf) =>
   !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } }

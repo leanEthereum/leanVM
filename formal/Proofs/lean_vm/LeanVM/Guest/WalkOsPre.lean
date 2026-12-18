@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.WalkOsDefs
+public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Bits.QueryWindowsT
+public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.LpSound
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
@@ -32,6 +34,13 @@ open LeanVM.Guest.B1.Whir LeanVM.Core.Value LeanVM.Protocol.Verifier
 @[expose] public section
 
 variable {rd : Reader}
+
+/-- The decode's numbers the records `0 .. n` at depth `d` and cap depth `cd` need of `sq`
+squeezes. -/
+def lpCovers (sq n d cd : ℕ) : Bool :=
+  Nat.ble (n + 1) (sq * (192 / d)) && Nat.ble 1 (192 / d) &&
+    digitsVal (osPowDigits (192 / d)) 1 == 192 / d && Nat.blt 0 sq && Nat.blt sq ordG &&
+    queryWindowsShapes.contains (dqwName d cd, d, cd)
 
 /-- **The records hold pointers to path windows**: those of every query `S·192/d` decodes
 cover, the record of query `e` at `queries·g^e`. -/

@@ -19,7 +19,7 @@ public import LeanVM.Guest.CoreMode.Fam.Nodes
 public import LeanVM.Compiler.Complete.RetempSteps
 public import LeanVM.Compiler.Complete.CoreHonest
 public import LeanVM.Compiler.Sound.Pool
-import LeanVM.Guest.Bridge.WitSound
+import LeanVM.Guest.Bridge.Pair
 
 /-!
 # The executor's hypotheses at the guest's world

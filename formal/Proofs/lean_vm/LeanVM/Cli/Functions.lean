@@ -15,7 +15,7 @@ public import Std.Data.HashMap
 # The function table, compiled
 
 The proofs' function table (`LeanVM.Guest.Data.functions`) and its offset-form blocks are
-noncomputable: the kernel reads them. Compiled code (`guest-cert`, the compiled tests) reads
+noncomputable: the kernel reads them. Compiled code (`guest-pows`, the compiled tests) reads
 `guestFunctions` instead: each function's name, entry pc and length (`Data.headers`) and its code,
 the statement's blocks (`Data.blocks`) in offset form, each address `g^i` read back as its offset
 `i`. Nothing here is proved: a tool that reads a wrong table writes certificates the kernel
@@ -64,7 +64,7 @@ def guestFunctions? : Except String (List CompiledFunction) := do
   unless blocks.isEmpty do throw "the statement has blocks past the functions"
   return fns.toList
 
-/-- `guestFunctions?`, for an executable that checked it first (`guest-cert` exits non-zero on its error). -/
+/-- `guestFunctions?`, for an executable that checked it first (`guest-pows` exits non-zero on its error). -/
 def guestFunctions : List CompiledFunction :=
   match guestFunctions? with
   | .ok fns => fns
