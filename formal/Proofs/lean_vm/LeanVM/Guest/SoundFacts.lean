@@ -12,6 +12,7 @@ import LeanVM.Guest.Emit.All
 public import LeanVM.Guest.CheckStaticSound
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.Mode.JumpTables
 import LeanVM.Guest.Checked.PowTree
 
 /-!
