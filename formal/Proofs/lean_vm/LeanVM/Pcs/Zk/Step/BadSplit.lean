@@ -132,6 +132,73 @@ theorem opened_of_foldInK {n : Nat} {τ : GHistory n} {o : E} {p : Vector E n} {
   exact ⟨o, p, v, z', hmem, fun coins hw ↦
     ⟨c, List.mem_of_getElem? (hw.2.1 j c hj hc), hK⟩⟩
 
+/-- A history of the script's moves with a fold challenge of level `0` in `K` is not empty. -/
+theorem FoldInK.ne_nil {history : History} (h : FoldInK history) : history ≠ [] := by
+  rintro rfl
+  obtain ⟨j, c, -, hc, -⟩ := h
+  exact absurd hc (by simp [challengesOf])
+
+/-! ## The histories of the strategy -/
+
+/-- **The run with its trace follows its transcript**: every trace and result the run can give
+are a transcript that the computation follows to that result. -/
+theorem follows_of_mem_support_runTrace {Q σ α : Type} {A : Q → Type}
+    (env : (q : Q) → StateT σ ProbComp (A q)) :
+    ∀ (c : Rpm.Free Q A α) (s : σ) (y : Rpm.Free.Trace Q A σ × α),
+      y ∈ support (c.runTrace env s) → c.Follows y.1.transcript y.2 := by
+  intro c
+  induction c with
+  | pure a =>
+    intro s y hy
+    rw [Rpm.Free.runTrace_pure, support_pure, Set.mem_singleton_iff] at hy
+    subst hy
+    exact Rpm.Free.follows_pure_iff.mpr ⟨rfl, rfl⟩
+  | query q k ih =>
+    intro s y hy
+    rw [Rpm.Free.runTrace_query] at hy
+    simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image, exists_prop] at hy
+    obtain ⟨z, -, y', hy', rfl⟩ := hy
+    exact Rpm.Free.follows_query_cons_self_iff.mpr (ih z.1 z.2 y' hy')
+
+/-- **A history of the strategy with a move of the script has an opening**: the script's moves
+come after an answer to `announce` that gives a point. -/
+theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat) :
+    ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
+      (gameStrategy pick logInvRate masks).Follows τ a → iopPart τ ≠ [] →
+        ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+          (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ
+  | [], τ, a, hf, hne => by
+    rw [gameStrategy] at hf
+    obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hf
+    exact absurd rfl hne
+  | m :: rest, τ, a, hf, hne => by
+    rw [gameStrategy] at hf
+    cases τ with
+    | nil => exact absurd hf Rpm.Free.not_follows_query_nil
+    | cons y τ' =>
+      obtain ⟨z, rfl, hz⟩ := Rpm.Free.after_query_cons_iff.mp hf
+      rw [iopPart_cons_plant] at hne
+      by_cases hacc : (z.2.all fun x ↦ !inK x) = true
+      · have hz' : (attemptMoves pick logInvRate m z.1).Follows τ' a := by
+          simp only [hacc, ↓reduceIte] at hz
+          exact hz
+        rw [attemptMoves] at hz'
+        cases τ' with
+        | nil => exact absurd hz' Rpm.Free.not_follows_query_nil
+        | cons y' τ'' =>
+          obtain ⟨r, rfl, hr⟩ := Rpm.Free.after_query_cons_iff.mp hz'
+          rw [iopPart_cons_announce] at hne
+          rcases r with _ | ⟨p, v, z'⟩
+          · rw [openingMoves] at hr
+            obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hr
+            exact absurd rfl hne
+          · exact ⟨_, p, v, z', List.mem_cons_of_mem _ List.mem_cons_self⟩
+      · have hz' : (gameStrategy pick logInvRate rest).Follows τ' a := by
+          simp only [hacc, Bool.false_eq_true, ↓reduceIte] at hz
+          exact hz
+        obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows pick logInvRate rest τ' a hz' hne
+        exact ⟨o, p, v, z', List.mem_cons_of_mem _ hmem⟩
+
 end LeanPcs.Zk
 
 end
