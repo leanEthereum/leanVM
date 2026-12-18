@@ -33,25 +33,27 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 
 @[expose] public section
 
+variable {dw : ℕ} {kit : HashKit dw}
+
 /-- **Without failure, no hash entry that is not programmed fails** with respect to the entries
 before it. -/
-theorem not_badH_of_not_fail {R : HashRefs} {ℓ : Log} (h : ¬ Fail R ℓ) {j : ℕ}
-    (hj : j < ℓ.length) {x : Bytes} {u : Digest256} (he : ℓ[j] = .inl (x, u))
+theorem not_badH_of_not_fail {R : HashRefs kit} {ℓ : Log dw} (h : ¬ Fail R ℓ) {j : ℕ}
+    (hj : j < ℓ.length) {x : Bytes} {u : Digest dw} (he : ℓ[j] = .inl (x, u))
     (hx : ¬ R.prog x) : ¬ BadH R (ℓ.take j) x u := fun hb ↦
   h ⟨j, hj, by rw [he]; exact ⟨hx, hb⟩⟩
 
 /-- The answers off the inputs that satisfy `S`: none at those inputs. -/
-def restrictOff (S : Bytes → Prop) [DecidablePred S] (H : Bytes → Option Digest256) :
-    Bytes → Option Digest256 :=
+def restrictOff (S : Bytes → Prop) [DecidablePred S] (H : Bytes → Option (Digest dw)) :
+    Bytes → Option (Digest dw) :=
   fun x ↦ if S x then none else H x
 
-theorem restrictOff_of_not {S : Bytes → Prop} [DecidablePred S] (H : Bytes → Option Digest256)
+theorem restrictOff_of_not {S : Bytes → Prop} [DecidablePred S] (H : Bytes → Option (Digest dw))
     {x : Bytes} (hx : ¬ S x) : restrictOff S H x = H x := by
   simp only [restrictOff, hx, ↓reduceIte]
 
 /-- Answers injective off `S` are injective once restricted off `S`. -/
 theorem answersInj_restrictOff {S : Bytes → Prop} [DecidablePred S]
-    {H : Bytes → Option Digest256} (h : AnswersInjOff S H) : AnswersInj (restrictOff S H) := by
+    {H : Bytes → Option (Digest dw)} (h : AnswersInjOff S H) : AnswersInj (restrictOff S H) := by
   intro x y v hx hy
   unfold restrictOff at hx hy
   split at hx
@@ -62,35 +64,36 @@ theorem answersInj_restrictOff {S : Bytes → Prop} [DecidablePred S]
 
 section Extract
 
-variable (R : HashRefs) [DecidablePred R.prog] (H : Bytes → Option Digest256)
+variable (R : HashRefs kit) [DecidablePred R.progM] (H : Bytes → Option (Digest dw))
 
 /-- A climb reads no programmed input. -/
-theorem climb_restrictOff : ∀ (path : List Digest256) (n : Digest256) (q : ℕ),
-    climbWithHash (m := Option) (restrictOff R.prog H) n q path =
-      climbWithHash (m := Option) H n q path
+theorem climb_restrictOff : ∀ (path : List (Digest dw)) (n : Digest dw) (q : ℕ),
+    Merkle.climb (m := Option) (restrictOff R.progM H) n q path =
+      Merkle.climb (m := Option) H n q path
   | [], _, _ => rfl
   | s :: ss, n, q => by
-    rw [climb_cons, climb_cons, restrictOff_of_not H (R.nodeInputOff n s q)]
+    rw [climb_cons, climb_cons,
+      restrictOff_of_not (S := R.progM) H (x := nodeInput n s q) (R.nodeInputOff n s q)]
     congr 1
     funext p
     exact climb_restrictOff ss p (q / 2)
 
 /-- The check of an opening reads no programmed input. -/
-theorem openOne_restrictOff (r : Digest256) (ht w q : ℕ) (o : Opening) :
-    openOneWithHash (m := Option) (restrictOff R.prog H) r ht w q o = some true ↔
-      openOneWithHash (m := Option) H r ht w q o = some true := by
+theorem openOne_restrictOff (r : Digest dw) (ht w q : ℕ) (o : Merkle.Opening dw) :
+    Merkle.openOne (m := Option) (restrictOff R.progM H) r ht w q o = some true ↔
+      Merkle.openOne (m := Option) H r ht w q o = some true := by
   rw [openOne_eq_some_true_iff, openOne_eq_some_true_iff,
-    restrictOff_of_not H (R.leafOff o.leaf)]
+    restrictOff_of_not (S := R.progM) H (x := o.leaf.flatMap K.toBytes) (R.leafOff o.leaf)]
   simp only [climb_restrictOff]
 
 /-- **Extraction reads no programmed entry**: the word extracted from the answers off the
 programmed inputs is the word extracted from all the answers. -/
-theorem extract_restrictOff (r : Digest256) (ht w : ℕ) :
-    extract (restrictOff R.prog H) r ht w = extract H r ht w := by
+theorem extract_restrictOff (r : Digest dw) (ht w : ℕ) :
+    extract (restrictOff R.progM H) r ht w = extract H r ht w := by
   funext p
   show pickLeaf _ w = pickLeaf _ w
-  rw [show (fun o ↦ openOneWithHash (m := Option) (restrictOff R.prog H) r ht w p o = some true) =
-      (fun o ↦ openOneWithHash (m := Option) H r ht w p o = some true) from
+  rw [show (fun o ↦ Merkle.openOne (m := Option) (restrictOff R.progM H) r ht w p o = some true) =
+      (fun o ↦ Merkle.openOne (m := Option) H r ht w p o = some true) from
     funext fun o ↦ propext (openOne_restrictOff R H r ht w p o)]
 
 end Extract

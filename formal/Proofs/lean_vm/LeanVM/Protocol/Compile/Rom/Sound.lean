@@ -32,13 +32,13 @@ same lazily sampled random oracles. `romSound` bounds the probability that the v
 while some boundary prefix of the *extracted history*, past the root, is doomed:
 
   `Pr[accept ∧ ∃ h₀, root x ≤ h₀ ≤ extracted history, Boundary h₀ ∧ C.D h₀]`
-  `  ≤ (Q_A + Q_V) · εmax + failBound σ (Q_A + Q_V)`,
+  `  ≤ (Q_A + Q_V) · εmax + failBound σ.refsOf (Q_A + Q_V)`,
 
 where
 
 * `εmax` bounds `2^-min(grindBits h, 64) · C.ε h` for every history `h`: the certificate's
   escape bound of each group of challenges, discounted by the proof of work before it;
-* `failBound σ N = (4 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
+* `failBound σ.refsOf N = (4 + |σ.offs|) N (N + 1) / 2^257`, the sum over `k < N` of
   `failStep σ k = (4 + |σ.offs|)(k + 1) / 2^256` (`Seeds.refsOf`), the probability that a fresh answer at a log of
   `k` entries collides with or predicts a value the log refers to (`Fail`): a hash answer that is an
   earlier hash output, a Merkle child or seeding digest inside an earlier input, a root absorbed
@@ -93,13 +93,13 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- For seedings with no offsets, as leanVM's and the batching's, the failure term is
 `N (N + 1) / 2^255`. -/
 theorem failBound_of_offs_nil {X : Type} {σ : Seeds X} (h : σ.offs = []) (N : ℕ) :
-    failBound σ N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
+    failBound σ.refsOf N = ((N * (N + 1) : ℕ) : ℝ≥0∞) / 2 ^ 255 := by
   show (((4 + σ.offs.length) * (N * (N + 1)) : ℕ) : ℝ≥0∞) / 2 ^ 257 = _
   rw [h, List.length_nil, Nat.add_zero, Nat.cast_mul, Nat.cast_ofNat,
     show (2 : ℝ≥0∞) ^ 257 = 4 * 2 ^ 255 by
@@ -116,7 +116,7 @@ def Doomed {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : Cer
 
 /-- **The random-oracle theorem for an event of the log**: for a certificate `C : CertG P G`,
 whose doom may accept where the history satisfies `G`, the probability that the verifier accepts
-while `bad` holds is at most `(QA + QV) · εmax + failBound σ (QA + QV)`, if `bad`, on accepted
+while `bad` holds is at most `(QA + QV) · εmax + failBound σ.refsOf (QA + QV)`, if `bad`, on accepted
 proofs without failure, gives a doomed boundary prefix of the extracted history and the extracted
 history failing `G`. -/
 theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop} (C : CertG P G)
@@ -124,14 +124,14 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV)
-    (bad : X × Proof → Log → Prop)
-    (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
+    (bad : X × Proof → Log 4 → Prop)
+    (hbad : ∀ z ℓ, ¬ Fail σ.refsOf ℓ →
       verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
         bad z ℓ → Doomed C σ z (cacheOf ℓ) ∧
           ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1))
             (σ.root z.1) z.2)) :
     Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) := by
+      (QA + QV : ℕ) * εmax + failBound σ.refsOf (QA + QV) := by
   have hv : ∀ z ℓ, simulateQ (lookImpl ℓ) (verifierFam σ P z) = some true →
       verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true :=
     fun z ℓ h ↦ by
@@ -141,11 +141,13 @@ theorem romSound_logG {X : Type} (P : VerifierProgram Bool) {G : List Ev → Pro
     (rootOkGen_gen hroot) hfit εmax hε (fun _ ↦ default) A QA hA (verifierFam σ P) QV hV
     (fun z ℓ _ _ hs ↦ by
       obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root z.1) (hv z ℓ hs)
-      rw [xrun_eq_xrunC] at hx
-      exact ⟨seed, s, _, hseed, hx⟩)
+      obtain ⟨c, hc⟩ := (xrun_iff_xrunC _ _ _ _ _ _ _).mp ⟨s, hx⟩
+      rw [hashAt_keccak]
+      exact ⟨seed, c, _, hseed, hc⟩)
     bad
     (fun z ℓ hf _ hs hb ↦ by
       obtain ⟨⟨h₀, h1, h2, h3, h4⟩, hG⟩ := hbad z ℓ hf (hv z ℓ hs) hb
+      rw [hashAt_keccak]
       refine ⟨⟨h₀, ?_, h2, h3, h4⟩, ?_⟩
       · rw [extractedGen_stock]
         exact h1
@@ -163,12 +165,12 @@ theorem romSound_log {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Se
     (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV)
-    (bad : X × Proof → Log → Prop)
-    (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
+    (bad : X × Proof → Log 4 → Prop)
+    (hbad : ∀ z ℓ, ¬ Fail σ.refsOf ℓ →
       verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
         bad z ℓ → Doomed C σ z (cacheOf ℓ)) :
     Pr{let z ← logExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) :=
+      (QA + QV : ℕ) * εmax + failBound σ.refsOf (QA + QV) :=
   romSound_logG P C σ hroot hfit εmax hε A QA hA QV hV bad fun z ℓ hf hv hb ↦
     ⟨hbad z ℓ hf hv hb, not_false⟩
 
@@ -188,7 +190,7 @@ theorem romSound_of_impG {X : Type} (P : VerifierProgram Bool) {G : List Ev → 
         ¬ G (extractedFrom (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
           (nodeAt P (σ.root z.1)) (σ.root z.1) z.2)) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) := by
+      (QA + QV : ℕ) * εmax + failBound σ.refsOf (QA + QV) := by
   rw [prEvent_romExperiment_eq_logExperiment A (verifierFam σ P)
     fun r c ↦ r.2 = true ∧ bad r.1 c]
   exact romSound_logG P C σ hroot hfit εmax hε A QA hA QV hV (fun z ℓ ↦ bad z (cacheOf ℓ))
@@ -207,7 +209,7 @@ theorem romSound_of_imp {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ :
     (hbad : ∀ z c, verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) (σ.seed z.1)
       (nodeAt P (σ.root z.1)) z.2 = some true → bad z c → Doomed C σ z c) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) :=
+      (QA + QV : ℕ) * εmax + failBound σ.refsOf (QA + QV) :=
   romSound_of_impG P C σ hroot hfit εmax hε A QA hA QV hV bad fun z c hv hb ↦
     ⟨hbad z c hv hb, not_false⟩
 
@@ -217,7 +219,7 @@ doom certificate `C`, whose commitments' rows fit their leaves (`RowsFit`), a fa
 making at most `QA` queries that outputs a statement and a proof, and a compiled verifier making
 at most `QV` queries on every statement and proof, the probability that the verifier accepts
 while some boundary prefix of its extracted history is doomed is at most
-`(QA + QV) · εmax + failBound σ (QA + QV)`, where `εmax` bounds every escape bound of the
+`(QA + QV) · εmax + failBound σ.refsOf (QA + QV)`, where `εmax` bounds every escape bound of the
 certificate discounted by the proof of work before it. -/
 theorem romSound {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
     (hroot : ∀ x, RootOk P (σ.root x)) (hfit : RowsFit P) (εmax : ℝ≥0∞)
@@ -225,7 +227,7 @@ theorem romSound {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds 
     (A : OracleComp KeccakCalls (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
     (QV : ℕ) (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
     Pr{let z ← romExperiment A (verifierFam σ P)}[z.1.2 = true ∧ Doomed C σ z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ (QA + QV) :=
+      (QA + QV : ℕ) * εmax + failBound σ.refsOf (QA + QV) :=
   romSound_of_imp P C σ hroot hfit εmax hε A QA hA QV hV (Doomed C σ) fun _ _ _ h ↦ h
 
 end
