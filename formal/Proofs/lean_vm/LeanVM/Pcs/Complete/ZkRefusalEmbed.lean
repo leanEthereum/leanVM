@@ -8,18 +8,13 @@ public import Security.LeanPcsZeroKnowledge
 # The refusals of the honest prover, read in the zero-knowledge game
 
 The refusal experiment (`zkRefusalExperiment`) embeds in the real world of
-`LeanPcs.ZeroKnowledge` (`realWorld`), with two distinguishers made from the completeness
-adversary:
+`LeanPcs.ZeroKnowledge` (`realWorld`), with a distinguisher made from the completeness adversary
+(`refusalDistinguisher`): its choice is always admitted, and it says `false` exactly when the
+point hides the data and the honest prover gives no opening, so that its real world says `false`
+exactly when no commitment is made or no opening is given on a point that hides the data.
 
-* `commitmentDistinguisher`: its choice is always admitted and it always says `true`, so the real
-  world says `false` exactly when no commitment is made;
-* `openingDistinguisher`: it says `true` exactly when the point hides the data and the honest
-  prover gives no opening.
-
-`pr_zkRefusal_le`: a refusal has at most the probability that the real world of the first says
-`false`, plus the probability that the real world of the second says `true`. Both distinguishers
-make the adversary's calls and no other (`commitmentDistinguisher_calls`,
-`openingDistinguisher_calls`).
+`pr_zkRefusal_le`: a refusal has at most the probability that this real world says `false`. The
+distinguisher makes the adversary's calls and no other (`refusalDistinguisher_calls`).
 -/
 
 @[expose] public section
@@ -33,61 +28,51 @@ open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The two distinguishers -/
+/-! ## The distinguisher -/
 
-/-- What a distinguisher that only counts the commitments does with a commitment: the zero point,
-and `true` whatever the opening. -/
+/-- A distinguisher that asks nothing of a commitment: the zero point, and `true` whatever the
+opening. -/
 def countPoint (n : ℕ) : Commitment → Rpm.Comp (Vector E n × (Option Proof → Rpm.Comp Bool)) :=
   fun _ ↦ pure (Vector.replicate n 0, fun _ ↦ pure true)
 
-/-- **The choice that counts the commitments made**: the adversary's size, rate exponent and data
-if they admit the layout, and otherwise zero data of `2^16` words at the rate exponent `1`, which
-do. -/
-def commitmentChoice (choice : ZkCompletenessChoice) : ZeroKnowledgeChoice :=
+/-- The adversary's point, the distinguisher then saying `false` exactly when the point hides
+the data and no opening is given. -/
+def refusalPoint (choice : ZkCompletenessChoice) :
+    Commitment → Rpm.Comp (Vector E choice.n × (Option Proof → Rpm.Comp Bool)) :=
+  fun commitment ↦
+    (fun p ↦ (p, fun proof ↦ pure !(Zk.hides p && proof.isNone))) <$>
+      choice.choosePoint commitment
+
+/-- **The choice that counts the refusals**: the adversary's choice with `refusalPoint` if it
+admits the layout, and otherwise zero data of `2^16` words at the rate exponent `1`, which do,
+with `countPoint`. -/
+def refusalChoice (choice : ZkCompletenessChoice) : ZeroKnowledgeChoice :=
   if ZkValid choice.n choice.logInvRate then
-    ⟨choice.n, choice.logInvRate, choice.data, countPoint choice.n⟩
+    ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩
   else ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩
 
-/-- **The distinguisher that counts the commitments made**, from a completeness adversary. Its
-choice is always admitted and it always says `true`: its real world says `false` exactly when the
-honest prover makes no commitment. -/
-def commitmentDistinguisher (adversary : ZkCompletenessAdversary) : ZeroKnowledgeDistinguisher :=
-  commitmentChoice <$> adversary
+/-- **The distinguisher that counts the refusals**, from a completeness adversary. Its choice is
+always admitted, and its real world says `false` exactly when the honest prover makes no
+commitment, or gives no opening on a point that hides the data. -/
+def refusalDistinguisher (adversary : ZkCompletenessAdversary) : ZeroKnowledgeDistinguisher :=
+  refusalChoice <$> adversary
 
-/-- **The choice that counts the openings refused**: the adversary's choice, the distinguisher
-saying whether the point hides the data and no opening is given. -/
-def openingChoice (choice : ZkCompletenessChoice) : ZeroKnowledgeChoice :=
-  ⟨choice.n, choice.logInvRate, choice.data, fun commitment ↦
-    (fun p ↦ (p, fun proof ↦ pure (Zk.hides p && proof.isNone))) <$>
-      choice.choosePoint commitment⟩
-
-/-- **The distinguisher that counts the openings refused**, from a completeness adversary: its
-real world says `true` exactly when the layout is admitted, a commitment is made, the point
-hides the data and the honest prover gives no opening. -/
-def openingDistinguisher (adversary : ZkCompletenessAdversary) : ZeroKnowledgeDistinguisher :=
-  openingChoice <$> adversary
-
-/-- The choice that counts the commitments is always admitted. -/
-theorem zkValid_commitmentChoice (choice : ZkCompletenessChoice) :
-    ZkValid (commitmentChoice choice).n (commitmentChoice choice).logInvRate := by
-  unfold commitmentChoice
-  split
-  · assumption
-  · decide
-
-/-- The choice that counts the commitments asks nothing of a commitment. -/
-theorem commitmentChoice_choosePoint (choice : ZkCompletenessChoice) :
-    (commitmentChoice choice).choosePoint = countPoint (commitmentChoice choice).n := by
-  have key : ∀ z : ZeroKnowledgeChoice,
-      z = ⟨choice.n, choice.logInvRate, choice.data, countPoint choice.n⟩ ∨
-        z = ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩ →
-      z.choosePoint = countPoint z.n := by
-    rintro z (rfl | rfl) <;> rfl
-  refine key _ ?_
-  unfold commitmentChoice
+/-- The choice that counts the refusals is one of two. -/
+theorem refusalChoice_cases (choice : ZkCompletenessChoice) :
+    refusalChoice choice = ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩ ∨
+      refusalChoice choice = ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩ := by
+  unfold refusalChoice
   split
   · exact Or.inl rfl
   · exact Or.inr rfl
+
+/-- The choice that counts the refusals is always admitted. -/
+theorem zkValid_refusalChoice (choice : ZkCompletenessChoice) :
+    ZkValid (refusalChoice choice).n (refusalChoice choice).logInvRate := by
+  unfold refusalChoice
+  split
+  · assumption
+  · decide
 
 /-! ## Their calls -/
 
@@ -120,23 +105,19 @@ theorem within_of_atMost (cost : Q → ℕ) {next : α → ℕ → Prop} (hn : �
 
 end Cost
 
-/-- **The distinguisher that counts the commitments makes the adversary's calls.** -/
-theorem commitmentDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : ℕ}
-    (h : adversary.CallsAtMost Q) : (commitmentDistinguisher adversary).CallsAtMost Q := by
-  refine within_map _ _ (within_mono _ (fun choice rest _ commitment ↦ ?_) h)
-  have key : ∀ z : ZeroKnowledgeChoice, z.choosePoint = countPoint z.n →
-      (z.choosePoint commitment).QueryCostWithin Rpm.permutationCallCost rest
-        fun x left ↦ ∀ proof, (x.2 proof).QueryCostAtMost Rpm.permutationCallCost left :=
-    fun z hz ↦ by
-      rw [hz]
-      exact fun _ ↦ trivial
-  exact key _ (commitmentChoice_choosePoint choice)
-
-/-- **The distinguisher that counts the openings refused makes the adversary's calls.** -/
-theorem openingDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : ℕ}
-    (h : adversary.CallsAtMost Q) : (openingDistinguisher adversary).CallsAtMost Q := by
+/-- **The distinguisher that counts the refusals makes the adversary's calls.** -/
+theorem refusalDistinguisher_calls {adversary : ZkCompletenessAdversary} {Q : ℕ}
+    (h : adversary.CallsAtMost Q) : (refusalDistinguisher adversary).CallsAtMost Q := by
   refine within_map _ _ (within_mono _ (fun choice rest hnext commitment ↦ ?_) h)
-  exact within_map _ _ (within_of_atMost _ (fun _ _ _ ↦ trivial) (hnext commitment))
+  have key : ∀ z : ZeroKnowledgeChoice,
+      z = ⟨choice.n, choice.logInvRate, choice.data, refusalPoint choice⟩ ∨
+        z = ⟨16, 1, Vector.replicate _ 0, countPoint 16⟩ →
+      (z.choosePoint commitment).QueryCostWithin Rpm.permutationCallCost rest
+        fun x left ↦ ∀ proof, (x.2 proof).QueryCostAtMost Rpm.permutationCallCost left := by
+    rintro z (rfl | rfl)
+    · exact within_map _ _ (within_of_atMost _ (fun _ _ _ ↦ trivial) (hnext commitment))
+    · exact fun _ ↦ trivial
+  exact key _ (refusalChoice_cases choice)
 
 /-! ## The real world after the choice -/
 
@@ -164,48 +145,26 @@ theorem toOracleComp_realWorld_map (f : ZkCompletenessChoice → ZeroKnowledgeCh
       Rpm.toOracleComp adversary >>= fun choice ↦ Rpm.toOracleComp (realAfter (f choice)) := by
   rw [realWorld_eq, Rpm.toOracleComp_bind, Rpm.toOracleComp_map, bind_map_left]
 
-/-- **After an admitted choice, the real world that counts the commitments**: the masks, the
-commitment, and `true` if one is made. -/
-theorem toOracleComp_realAfter_commitment (choice : ZkCompletenessChoice)
-    (hV : ZkValid choice.n choice.logInvRate) :
-    Rpm.toOracleComp (realAfter (commitmentChoice choice)) =
-      Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
-        fun masks ↦
-      simulateQ keccakCallsOverQueryPermutation
-        (Prover.Zk.commit callKeccakF1600 choice.logInvRate choice.data masks) >>= fun o ↦
-      match o with
-      | none => pure false
-      | some c =>
-        Rpm.toOracleComp (Prover.Zk.prove Rpm.queryPermutation c (Vector.replicate choice.n 0)
-          proverFuel) >>= fun _ ↦ pure true := by
-  simp only [commitmentChoice, hV, ↓reduceIte]
-  unfold realAfter
-  simp only [hV, ↓reduceIte, Rpm.toOracleComp_bind, toOracleComp_zkCommit]
-  refine bind_congr fun masks ↦ bind_congr fun o ↦ ?_
-  rcases o with _ | c
-  · rfl
-  · simp only [countPoint, pure_bind, Rpm.toOracleComp_bind, Rpm.toOracleComp_pure]
-
-/-- The real world that counts the openings refused, after the opening of the table on a point
-that hides the data: whether no opening is given, the table's opening none, rejected, or with a
-fold challenge of level `0` in `K`. -/
+/-- The real world that counts the refusals, after the opening of the table on a point that
+hides the data: whether an opening is given, the table's opening made and accepted with no fold
+challenge of level `0` in `K`. -/
 noncomputable def oTail {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
     (o : Option Proof) : OracleComp Common.RandomPermutationOracles Bool :=
   match o with
-  | none => pure true
+  | none => pure false
   | some proof =>
     simulateQ keccakCallsOverQueryPermutation (verifyFoldsWith callKeccakF1600
       ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (Zk.point p)) proof) >>= fun fo ↦
     pure (match fo with
-      | none => true
-      | some folds => !foldsOk folds)
+      | none => false
+      | some folds => foldsOk folds)
 
-/-- **After an admitted choice, the real world that counts the openings refused**: the masks, the
+/-- **After an admitted choice, the real world that counts the refusals**: the masks, the
 commitment, the adversary's point and, if it hides the data, the opening of the table and
-whether no opening is given (`oTail`). -/
-theorem toOracleComp_realAfter_opening (choice : ZkCompletenessChoice)
+whether an opening is given (`oTail`). -/
+theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
     (hV : ZkValid choice.n choice.logInvRate) :
-    Rpm.toOracleComp (realAfter (openingChoice choice)) =
+    Rpm.toOracleComp (realAfter (refusalChoice choice)) =
       Rpm.toOracleComp (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
         fun masks ↦
       simulateQ keccakCallsOverQueryPermutation
@@ -217,8 +176,9 @@ theorem toOracleComp_realAfter_opening (choice : ZkCompletenessChoice)
           if Zk.hides p then
             simulateQ keccakCallsOverQueryPermutation
               (proveLog callKeccakF1600 c (Zk.point p) proverFuel) >>= fun r ↦ oTail c p r.1
-          else pure false := by
-  unfold realAfter openingChoice
+          else pure true := by
+  simp only [refusalChoice, hV, ↓reduceIte]
+  unfold realAfter refusalPoint
   simp only [hV, ↓reduceIte, Rpm.toOracleComp_bind, toOracleComp_zkCommit]
   refine bind_congr fun masks ↦ bind_congr fun o ↦ ?_
   rcases o with _ | c
@@ -275,28 +235,23 @@ private theorem pr_pure_le {α β : Type} (a : α) (b : β)
 
 /-- **After an admitted choice, a refusal is no commitment or no opening on a hiding point**,
 from any edges of the lazy permutation: the refusal experiment's event has at most the
-probability that the real world that counts the commitments says `false`, plus the probability
-that the real world that counts the openings refused says `true`. -/
+probability that the real world that counts the refusals says `false`. -/
 theorem refusal_inner_le (choice : ZkCompletenessChoice)
     (hV : ZkValid choice.n choice.logInvRate) (E : Common.PermutationEdges KeccakState) :
     Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (zkInnerR choice)).run' E}[
         y.1 = true ∧ y.2 = true] ≤
       Pr{let b ← (simulateQ Common.lazyRandomPermutationOracles
-          (Rpm.toOracleComp (realAfter (commitmentChoice choice)))).run' E}[b = false] +
-      Pr{let b ← (simulateQ Common.lazyRandomPermutationOracles
-          (Rpm.toOracleComp (realAfter (openingChoice choice)))).run' E}[b = true] := by
-  rw [toOracleComp_realAfter_commitment choice hV, toOracleComp_realAfter_opening choice hV]
+          (Rpm.toOracleComp (realAfter (refusalChoice choice)))).run' E}[b = false] := by
+  rw [toOracleComp_realAfter_refusal choice hV]
   unfold zkInnerR
   -- The masks, then the commitment.
-  refine lazy_bind_le_add _ _ _ _ _ _ _ E fun r1 _ ↦ ?_
-  refine lazy_bind_le_add _ _ _ _ _ _ _ r1.2 fun r2 _ ↦ ?_
+  refine lazy_bind_le _ _ _ _ _ E fun r1 _ ↦ ?_
+  refine lazy_bind_le _ _ _ _ _ r1.2 fun r2 _ ↦ ?_
   rcases r2 with ⟨o, E2⟩
   rcases o with _ | c
-  · -- No commitment: the real world that counts the commitments says false.
-    exact le_add_of_le_left
-      (le_of_le_of_eq (prEvent_le_one _) (pr_pure_one false E2 (· = false) rfl).symm)
+  · -- No commitment: the real world says false.
+    exact le_of_le_of_eq (prEvent_le_one _) (pr_pure_one false E2 (· = false) rfl).symm
   · dsimp only
-    refine le_add_of_le_right ?_
     -- The adversary's point.
     refine lazy_bind_le _ _ _ _ _ E2 fun r3 _ ↦ ?_
     by_cases hh : Zk.hides r3.1 = true
@@ -314,7 +269,7 @@ theorem refusal_inner_le (choice : ZkCompletenessChoice)
         refine pr_pure_le _ _ _ _ _ ?_
         rcases r5.1 with _ | folds
         · exact fun _ ↦ rfl
-        · exact fun h ↦ h.2
+        · exact fun h ↦ by simpa using h.2
     · -- The point does not hide the data: not a refusal.
       simp only [hh]
       exact le_of_eq_of_le (pr_pure_zero _ _ _ (by simp)) bot_le
@@ -326,13 +281,10 @@ theorem prEvent_zkRefusal_le (adversary : ZkCompletenessAdversary) :
         (Rpm.toOracleComp (zkRefusalExperiment adversary))}[
         o.1 = true ∧ o.2.1 = true ∧ o.2.2 = true] ≤
       Pr{let b ← Common.runWithRandomPermutation
-          (Rpm.toOracleComp (realWorld (commitmentDistinguisher adversary)))}[b = false] +
-      Pr{let b ← Common.runWithRandomPermutation
-          (Rpm.toOracleComp (realWorld (openingDistinguisher adversary)))}[b = true] := by
-  rw [toOracleComp_zkRefusal, commitmentDistinguisher, openingDistinguisher,
-    toOracleComp_realWorld_map, toOracleComp_realWorld_map]
+          (Rpm.toOracleComp (realWorld (refusalDistinguisher adversary)))}[b = false] := by
+  rw [toOracleComp_zkRefusal, refusalDistinguisher, toOracleComp_realWorld_map]
   unfold Common.runWithRandomPermutation
-  refine lazy_bind_le_add _ _ _ _ _ _ _ [] fun r _ ↦ ?_
+  refine lazy_bind_le _ _ _ _ _ [] fun r _ ↦ ?_
   rw [pr_lazy_map]
   by_cases hV : ZkValid r.1.n r.1.logInvRate
   · simp only [hV, decide_true, true_and]
@@ -362,16 +314,12 @@ theorem pr_false_eq (c : Rpm.Coins Bool) :
 
 /-- **A refusal is no commitment or no opening on a hiding point**: in the random-permutation
 model, the refusal experiment's event has at most the probability that the real world of
-`commitmentDistinguisher` says `false`, plus the probability that the real world of
-`openingDistinguisher` says `true`. -/
+`refusalDistinguisher` says `false`. -/
 theorem pr_zkRefusal_le (adversary : ZkCompletenessAdversary) :
     Rpm.Pr (Rpm.run (zkRefusalExperiment adversary))
         (fun o ↦ o.1 = true ∧ o.2.1 = true ∧ o.2.2 = true) ≤
-      (1 - Rpm.Pr (Rpm.run (realWorld (commitmentDistinguisher adversary))) (· = true)) +
-        Rpm.Pr (Rpm.run (realWorld (openingDistinguisher adversary))) (· = true) := by
-  rw [← pr_false_eq,
-    Rpm.Pr_run_le_iff _ _ (add_nonneg (Rpm.Pr_nonneg _ _) (Rpm.Pr_nonneg _ _)),
-    Rpm.ofReal_ratCast_add (Rpm.Pr_nonneg _ _) (Rpm.Pr_nonneg _ _), Rpm.Pr_run, Rpm.Pr_run]
+      1 - Rpm.Pr (Rpm.run (realWorld (refusalDistinguisher adversary))) (· = true) := by
+  rw [← pr_false_eq, Rpm.Pr_run_le_iff _ _ (Rpm.Pr_nonneg _ _), Rpm.Pr_run]
   exact prEvent_zkRefusal_le adversary
 
 end LeanPcs.Complete
