@@ -4,6 +4,7 @@ public import LeanVM.Pcs.Zk.Alg.Conds
 public import LeanVM.Pcs.Zk.Alg.Lines
 import LeanVM.Prover.Ntt
 import LeanVM.Prover.Mle
+import LeanVM.ToMathlib.Finset
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -417,6 +418,110 @@ theorem pointFn_laneC_succ (p : Vector E (e + 5)) (b : Fin 5) :
     LeanVM.Prover.getD_toList]
   congr 1
   omega
+
+/-! ## The data's value -/
+
+theorem cons_bijective :
+    Function.Bijective (fun q : Bool × (Fin 5 → Bool) ↦ (Fin.cons q.1 q.2 : Fin 6 → Bool)) := by
+  refine ⟨fun ⟨a, v⟩ ⟨a', v'⟩ h ↦ ?_, fun u ↦ ⟨(u 0, Fin.tail u), Fin.cons_self_tail u⟩⟩
+  simp only at h
+  have h0 := congrFun h 0
+  simp only [Fin.cons_zero] at h0
+  have h1 : v = v' := funext fun b ↦ by simpa using congrFun h b.succ
+  rw [h0, h1]
+
+/-- A sum over the lanes by their first coordinate and the five others. -/
+theorem sum_cons {M : Type*} [AddCommMonoid M] (F : (Fin 6 → Bool) → M) :
+    ∑ u, F u = ∑ a, ∑ v : Fin 5 → Bool, F (Fin.cons a v) := by
+  rw [← Fintype.sum_prod_type']
+  exact (Fintype.sum_bijective _ cons_bijective _ _ fun _ ↦ rfl).symm
+
+theorem cubeEq_cons (ρ : Fin 6 → E) (a : Bool) (v : Fin 5 → Bool) :
+    cubeEq ρ (Fin.cons a v) = eqb (ρ 0) a * cubeEq (αB ρ) v := by
+  unfold cubeEq
+  rw [Fin.prod_univ_succ]
+  simp [eqb, αB]
+
+theorem sum_bool {M : Type*} [AddCommMonoid M] (F : Bool → M) : ∑ a, F a = F false + F true := by
+  rw [Fintype.sum_bool, add_comm]
+
+@[simp] theorem eqb_true (w : E) : eqb w true = w := rfl
+@[simp] theorem eqb_false (w : E) : eqb w false = 1 - w := rfl
+
+/-- `eq(q, ·)` at the cube point `y`. -/
+theorem eqEval_boolPoint_bitsToNat {m : ℕ} (q : Fin m → E) (y : Fin m → Bool) :
+    eqEval (List.ofFn q) (boolPoint m (bitsToNat y)) = cubeEq q y := by
+  rw [eqEval_ofFn_boolPoint]
+  unfold cubeEq
+  refine Finset.prod_congr rfl fun b _ ↦ ?_
+  rw [one_add_add_bit, testBit_bitsToNat]
+  rfl
+
+/-- **The extension of `2^(r+s)` words at a point of `r` then `s` coordinates**, by the blocks of
+`2^r` words. -/
+theorem multilinearEval_split {r s : ℕ} (t : List K) (ht : t.length = 2 ^ (r + s))
+    (p : Fin r → E) (q : Fin s → E) :
+    multilinearEval (t.map ofK) (List.ofFn p ++ List.ofFn q) =
+      ∑ y : Fin s → Bool,
+        cubeEq q y * mleK (fun x ↦ t.getD (bitsToNat x + 2 ^ r * bitsToNat y) 0) p := by
+  have hmap : ∀ k, (t.map ofK).getD k 0 = ofK (t.getD k 0) := fun k ↦ by
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
+    cases t[k]? with
+    | none => exact (map_zero (algebraMap K E)).symm
+    | some a => rfl
+  rw [multilinearEval_eq_sum (r + s) _ _ (by rw [List.length_map, ht]) (by simp), pow_add,
+    Finset.sum_range_mul']
+  have key : ∀ j ∈ Finset.range (2 ^ s), ∀ i ∈ Finset.range (2 ^ r),
+      (t.map ofK).getD (i + 2 ^ r * j) 0 *
+          eqEval (boolPoint (r + s) (i + 2 ^ r * j)) (List.ofFn p ++ List.ofFn q) =
+        ofK (t.getD (i + 2 ^ r * j) 0) *
+          (eqEval (List.ofFn p) (boolPoint r i) * eqEval (List.ofFn q) (boolPoint s j)) := by
+    intro j _ i hi
+    rw [hmap, boolPoint_add r s i j (Finset.mem_range.mp hi), eqEval_comm,
+      eqEval_append _ _ _ _ (by simp [length_boolPoint])]
+  rw [Finset.sum_congr rfl fun j hj ↦ Finset.sum_congr rfl fun i hi ↦ key j hj i hi,
+    ← sum_cube_eq_range (κ := s) fun j ↦ ∑ i ∈ Finset.range (2 ^ r),
+      ofK (t.getD (i + 2 ^ r * j) 0) *
+        (eqEval (List.ofFn p) (boolPoint r i) * eqEval (List.ofFn q) (boolPoint s j))]
+  refine Finset.sum_congr rfl fun y _ ↦ ?_
+  rw [← sum_cube_eq_range (κ := r) fun i ↦ ofK (t.getD (i + 2 ^ r * bitsToNat y) 0) *
+      (eqEval (List.ofFn p) (boolPoint r i) * eqEval (List.ofFn q) (boolPoint s (bitsToNat y))),
+    mleK, mle, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  rw [eqEval_boolPoint_bitsToNat, eqEval_boolPoint_bitsToNat]
+  show algebraMap K E _ * _ = _
+  ring
+
+/-- The data's point is its cell coordinates, then its lane coordinates. -/
+theorem toList_eq_append (p : Vector E (e + 5)) :
+    p.toList = List.ofFn (pLo (dataFn p)) ++ List.ofFn (pB (dataFn p)) := by
+  apply List.ext_getElem (by simp)
+  intro k h₁ h₂
+  rw [List.getElem_append]
+  split_ifs with hk
+  · simp only [List.getElem_ofFn, pLo, dataFn]
+    rw [List.getD_eq_getElem _ _ h₁]
+  · have hk' : e ≤ k := by simpa using hk
+    have hk5 : k < e + 5 := by simpa using h₁
+    simp only [List.getElem_ofFn, pB, dataFn, List.length_ofFn]
+    rw [List.getD_eq_getElem _ _ (by simp; omega)]
+    congr 1
+    omega
+
+/-- **The table of data and masks takes at `Zk.point p` the value of the data at `p`.** -/
+theorem tableEval_table_pointFn (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2)))
+    (p : Vector E (e + 5)) :
+    tableEval (table δ ρ) (pointFn p) = multilinearEval (δ.toList.map ofK) p.toList := by
+  have hlo : (fun b ↦ pointFn p (lo b)) = pLo (dataFn p) := funext (pointFn_lo p)
+  have hB : αB (fun b ↦ pointFn p (laneC b)) = pB (dataFn p) := funext (pointFn_laneC_succ p)
+  rw [eval_cells', sum_bool, pointFn_hC, hlo]
+  simp only [eqb_true, eqb_false, sub_self, zero_mul, zero_add, one_mul]
+  rw [sum_cons, sum_bool, toList_eq_append,
+    multilinearEval_split δ.toList (by simp) (pLo (dataFn p)) (pB (dataFn p))]
+  simp only [cubeEq_cons, pointFn_laneC_zero, hB, eqb_true, eqb_false, zero_mul,
+    Finset.sum_const_zero, add_zero, sub_zero, one_mul, cell_table, Fin.tail_cons, Fin.cons_zero,
+    and_self, ↓reduceIte, dcell, LeanVM.Prover.getD_toList]
+  rfl
 
 end LeanPcs.Zk
 
