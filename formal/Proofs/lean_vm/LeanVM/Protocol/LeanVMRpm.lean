@@ -11,7 +11,7 @@ module
 import LeanVM.Protocol.LeanVM
 public import LeanVM.Protocol.Rpm.Cost
 public import LeanVM.Protocol.Rpm.Duplex
-import LeanVM.Protocol.Rpm.RomRelabel
+public import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Rpm.RpmRelabel
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.Game
@@ -56,17 +56,13 @@ open scoped ENNReal
 
 /-! ## The duplex discipline on bytes -/
 
-/-- An admissible permutation call on lanes is admissible on bytes. -/
-theorem admissible_toRpm {hist : List KeccakState} {x : KeccakState} (h : AdmissibleVm hist x) :
-    Common.Admissible Common.KState.zero Common.keccakNF (hist.map KState.toRpm)
-      (KState.toRpm x) := by
-  rcases h with h | ⟨y, hy, h⟩
-  · left
-    have hk := keccakNF_of_keep x (Vector.replicate 25 0) fun i hi ↦ by simp [h i hi]
-    rw [toRpm_zero] at hk
-    exact hk
-  · right
-    exact ⟨KState.toRpm y, List.mem_map_of_mem hy, keccakNF_of_keep x y h⟩
+/-- leanVM's count of a call's permutation calls is the kit's: a Keccak-256 hash of `n` bytes
+pads to `⌊n / 136⌋ + 1` blocks. -/
+theorem hashBlocks_eq : hashBlocks = keccakKit.blocks := by
+  funext t
+  rcases t with x | s
+  · exact (Common.keccakPad_length x).symm
+  · rfl
 
 /-- **The discipline on lanes is the discipline on bytes**: a computation over the calls of
 `Statement.lean` (`HashSpec`) whose permutation calls follow the duplex discipline on lanes, read
@@ -76,35 +72,15 @@ theorem duplex_toRHF {β : Type} (V : OracleComp KeccakCalls β) (hist : List Ke
     (hV : DuplexVm V hist) :
     Common.Duplex Common.KState.zero Common.keccakNF (simulateQ toRHF V)
       (hist.map KState.toRpm) := by
-  induction V using OracleComp.inductionOn generalizing hist with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [duplexVm_query_bind] at hV
-    rcases t with m | x
-    · simp only [simulateQ_query_bind, OracleQuery.input_query, monadLift_self, toRHF,
-        bind_map_left]
-      intro d
-      exact ih _ hist (hV _)
-    · simp only [simulateQ_query_bind, OracleQuery.input_query, monadLift_self, toRHF,
-        bind_map_left]
-      refine ⟨admissible_toRpm hV.1, fun y ↦ ?_⟩
-      have := ih (KState.ofRpm y) (KState.ofRpm y :: hist) (hV.2 _)
-      rw [List.map_cons, toRpm_ofRpm] at this
-      exact this
+  rw [toRHF_eq]
+  exact keccakKit.duplex_toRHF keccakKit_laws V hist hV
 
 /-- A map keeps the duplex discipline. -/
 theorem duplex_map {α β : Type} (f : α → β) (X : OracleComp HFSpec α)
     (hist : List Common.KState)
     (hX : Common.Duplex Common.KState.zero Common.keccakNF X hist) :
-    Common.Duplex Common.KState.zero Common.keccakNF (f <$> X) hist := by
-  induction X using OracleComp.inductionOn generalizing hist with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [map_bind]
-    rcases t with n | m | x
-    · exact fun u ↦ ih u hist (hX u)
-    · exact fun u ↦ ih u hist (hX u)
-    · exact ⟨hX.1, fun y ↦ ih y (y :: hist) (hX.2 y)⟩
+    Common.Duplex Common.KState.zero Common.keccakNF (f <$> X) hist :=
+  keccakKit.duplex_map f X hist hX
 
 /-- The verifier on bytes follows the duplex discipline. -/
 theorem duplex_postR (z : (ProgramAndInput × Proof) × PermutationTranscript) :
@@ -132,29 +108,15 @@ theorem isWeightBound_advR_cost {A : DetAdversary} {Q : ℕ} (hA : A.IsTotalQuer
 
 theorem isWeightBound_advEmbed {α : Type} {X : OracleComp RSpec α} {n : ℕ}
     (hX : Common.QueryCostAtMost X advCost n) :
-    Common.QueryCostAtMost (simulateQ Common.advEmbed X) gameCost n := by
-  refine isWeightBound_simulateQ' _ _ _ (fun t ↦ ?_) hX
-  rcases t with k | m | q
-  · exact Common.isWeightBound_query (spec := D2Spec) gameCost (.inl k)
-  · exact Common.isWeightBound_query (spec := D2Spec) gameCost (.inr (.inl m))
-  · exact Common.isWeightBound_query (spec := D2Spec) gameCost (.inr (.inr (.inl q)))
+    Common.QueryCostAtMost (simulateQ Common.advEmbed X) gameCost n :=
+  keccakKit.isWeightBound_advEmbed hX
 
 theorem isWeightBound_hfEmbed_toRHF {β : Type} {V : OracleComp KeccakCalls β} {n : ℕ}
     (hV : Common.QueryCostAtMost V hashBlocks n) :
     Common.QueryCostAtMost (simulateQ Common.hfEmbed (simulateQ toRHF V)) gameCost n := by
-  rw [← QueryImpl.simulateQ_compose]
-  refine isWeightBound_simulateQ' _ _ _ (fun t ↦ ?_) hV
-  rcases t with m | x
-  · simp only [QueryImpl.apply_compose, toRHF, simulateQ_map]
-    refine Common.isWeightBound_map _ ?_
-    simp only [Common.hQuery, hq_eq, simulateQ_spec_query]
-    have := Common.isWeightBound_query (spec := D2Spec) gameCost (.inr (.inl m))
-    rwa [show gameCost (.inr (.inl m)) = hashBlocks (.inl m) from Common.keccakPad_length m]
-      at this
-  · simp only [QueryImpl.apply_compose, toRHF, simulateQ_map]
-    refine Common.isWeightBound_map _ ?_
-    simp only [Common.fQuery, hq_eq, simulateQ_spec_query]
-    exact Common.isWeightBound_query (spec := D2Spec) gameCost (.inr (.inr (.inr _)))
+  rw [hashBlocks_eq] at hV
+  rw [toRHF_eq]
+  exact keccakKit.isWeightBound_hfEmbed_toRHF hV
 
 /-- **The permutation calls of the transfer game**: the adversary's `Q`, then at most
 `verifierPermCalls` of the verifier. -/
@@ -199,20 +161,11 @@ theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleCo
     {N : ℕ} (hd : DuplexVm (X >>= V) []) (hN : Common.QueryCostAtMost (X >>= V) hashBlocks N)
     {ε : ℝ≥0∞} (hrom : Pr{let z ← romExperiment X V}[z.1.2 = false] ≤ ε) :
     Pr{let v ← (simulateQ keccakCallsOverRandomPermutation (X >>= V)).run' []}[v = false] ≤ ε + rpmError N := by
-  have hG : Common.QueryCostAtMost (honestGame (X >>= V)) gameCost N := by
-    rw [honestGame, Common.rpmGame2, simulateQ_pure, pure_bind, simulateQ_pure, pure_bind]
-    exact isWeightBound_hfEmbed_toRHF hN
-  rw [(rpmHonest_evalDistEq _).prEvent_eq, honestGame]
-  obtain ⟨h1, -⟩ := Common.keccak256_transfer2 (pure ()) (fun _ ↦ (pure () : OracleComp RSpec Unit))
-    (fun _ _ ↦ simulateQ toRHF (X >>= V)) (fun _ _ ↦ duplex_toRHF _ [] hd) N hG (· = false)
-  refine h1.trans (add_le_add (le_of_eq_of_le ?_ hrom) le_rfl)
-  have e1 : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
-      Common.advS2 Common.keccakPadding Common.KState.zero
-        ((fun _ ↦ (pure () : OracleComp RSpec Unit)) x) >>= fun a ↦
-          (fun _ _ ↦ simulateQ toRHF (X >>= V)) x a) =
-      (simulateQ HFS.romImpl (simulateQ toRHF (X >>= V))).run' ∅ := by
-    simp [Common.romRun2, Common.advS2]
-  rw [e1, (run'_toRHF _ _).prEvent_eq, cmap_empty, run'_bind_eq, prEvent_map]
+  rw [hashBlocks_eq] at hN
+  rw [keccakCalls_eq_real]
+  refine (keccakKit.rpm_rom_close keccakKit_laws (X >>= V) hd hN (· = false)).1.trans
+    (add_le_add (le_of_eq_of_le ?_ hrom) le_rfl)
+  rw [run'_bind_eq, prEvent_map]
 
 /-- **Completeness in the random-permutation model, at a witness**: the specification's honest
 prover at an honest witness `w` at the sizes `s` (`HonestFor`), then the verifier, at a fuel of at
