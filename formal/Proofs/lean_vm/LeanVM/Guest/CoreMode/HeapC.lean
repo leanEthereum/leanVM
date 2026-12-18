@@ -1695,6 +1695,9 @@ noncomputable def heapOkC (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H :
   | [] => heapOkC1 pows sigOf f H
   | _ :: _ => splitOk f H && selArmsOk pows sigOf f H 0 H.arms
 
+theorem selArmsOk_nil {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} :
+    selArmsOk pows sigOf f H r [] = true := rfl
+
 theorem heapOkC_of1 {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} (ha : H.arms = [])
     (h : heapOkC1 pows sigOf f H = true) : heapOkC pows sigOf f H = true := by
   unfold heapOkC; rw [ha]; exact h

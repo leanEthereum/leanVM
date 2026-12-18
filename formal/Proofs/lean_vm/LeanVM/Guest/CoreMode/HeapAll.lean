@@ -42,8 +42,7 @@ structure LocalOk (pows : PowTree) (H : HCert) (cs : List (FnId × HSig)) (fn : 
   hints : hintsLenB fn = true
   fasIn : fasInRunB H fn = true
   ders : H.ders = []
-  far : H.far = []
-  fac : H.fac = []
+  faOrd : faOrdB H fn = true
 
 theorem sigL_cons_self (n : FnId) (s : HSig) (cs : List (FnId × HSig)) : sigL ((n, s) :: cs) n = s := by
   simp [sigL]
@@ -96,7 +95,7 @@ theorem certOk_of_local {hc : FnId → HCert} {D : SemD} {P pows : PowTree} {C c
   subst hH hP hC hn
   refine { heap := hl.heap, self := sigL_cons_self _ _ _, agreeL := fun p hp hne ↦ ?_, called := hl.called,
            powsOk := hl.powsOk, stores := hl.stores, hints := hl.hints, fasIn := hl.fasIn, ders := hl.ders,
-           far := hl.far, fac := hl.fac }
+           faOrd := hl.faOrd }
   rcases List.mem_cons.mp hp with rfl | hp
   · exact absurd rfl hne
   · exact hag p hp

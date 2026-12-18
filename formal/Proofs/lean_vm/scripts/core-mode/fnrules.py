@@ -9,7 +9,7 @@ inlined helper is an edit to every function that inlines it, and a positional na
 can shift on an insertion before it, which the Lean side then reports.
 
 Tables (each a dict by core name, or a list of entries whose first field is a core name):
-  FEATURES     inference feature sets tried after the generic ones (`callcres.py`), a list of extra sets
+  FEATURES     inference feature sets tried after the generic ones (`callcres.py`), a list of extra sets (`-f` removes `f`)
   EXP_FACTS    `(k, parameter, offset, bound)` (`Res.expFacts`); DIM_FACTS `(k, base, bound, pairs)` (`Res.dimFacts`)
   EXP_VALS     `(k, value, bound)`: a value `g^e`, `e < bound` (`CoreMode.expVal`)
   ST_LOOPS     stream-cursor loops `(D, v, S)` (`CoreMode.stLoops`)

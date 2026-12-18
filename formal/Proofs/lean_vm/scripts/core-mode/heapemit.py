@@ -304,9 +304,10 @@ def ok_text(k):
             f'true := by decide +kernel\n'
             f'theorem {f}.hints_ok : HeapModed.hintsLenB {f}.core = true := by decide +kernel\n'
             f'theorem {f}.fasIn_ok : HeapModed.fasInRunB {f}.hcert {f}.core = true := by decide +kernel\n'
+            f'theorem {f}.faOrd_ok : CoreMode.faOrdB {f}.hcert {f}.core = true := by decide +kernel\n'
             f'theorem {f}.localOk : HeapAll.LocalOk {f}.pows {f}.hcert {f}.csigs {f}.core :=\n'
             f'  ⟨{f}.heap_ok, {f}.called_ok, Exec.PowTree.ok_of_okW {f}.pows_ok, {f}.stores_ok, {f}.hints_ok, '
-            f'{f}.fasIn_ok, rfl⟩\n\n')
+            f'{f}.fasIn_ok, rfl, {f}.faOrd_ok⟩\n\n')
 
 
 def groups(ks, cost):
@@ -390,7 +391,8 @@ def emit(R, check):
                                                  list(wins.get(k, {}).values()))})
             imps = (f'public import LeanVM.Guest.CoreMode.HeapAll\npublic import {NS}.«{pack}».DataC\n' +
                     ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in g})) +
-                    ''.join(f'public import LeanVM.Guest.CoreMode.Pows.«{q}»\n' for q in sorted({home[k] for k in g})) +
+                    ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k])
+                                                                     for k in g})) +
                     ''.join(f'public import {w}\n' for w in wm))
             body = ''.join(ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins)) for k in g)
             files[os.path.join(GEN, pack, f'Ok{j}.lean')] = (
@@ -446,7 +448,7 @@ def emit(R, check):
     def entT(k):
         return f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, {mz(k)}, {xr(k, "xpre")}, {xr(k, "xpost")}⟩'
     ent = trie({names[k]: entT(k) for k in R})
-    eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt {names[k]} = {entT(k)} :=\n  HeapAll.idLook_eq {DK}\n'
+    eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt {names[k]} = {entT(k)} :=\n  HeapAll.idLook_eq (by kernel_rfl)\n'
                   f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf {names[k]} = Fn.«{k}».hcert := '
                   f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n'
                   f'theorem Fn.«{k}».xpre_eq : CoreMode.xpreOf {names[k]} = {xr(k, "xpre")} := '
@@ -460,7 +462,8 @@ def emit(R, check):
         'public import LeanVM.Guest.CoreMode.HeapAll\n'
         'public import LeanVM.Guest.CoreMode.Gen.FnData\n' +
         ''.join(f'public import {NS}.«{p}».DataC\n' for p in sorted(packs)) +
-        ''.join(f'public import LeanVM.Guest.CoreMode.Pows.«{p}»\n' for p in sorted(set(home[k] for k in R))) +
+        'meta import LeanVM.KernelRfl\n' +
+        ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k]) for k in R})) +
         '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
         'open LeanVM.Guest.Exec (Trie PowTree)\n\n@[expose] public section\n\n'
         '/-- Every function\'s entry, keyed by its index (`FnId`). -/\n'

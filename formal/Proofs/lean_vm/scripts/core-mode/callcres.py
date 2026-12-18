@@ -15,8 +15,10 @@ sys.modules.setdefault('infer', I)
 
 CAPE = 2 ** 62
 FEATURES = {'ptr', 'pfr', 'idx', 'rules'}
-# each function's own feature sets, tried after the generic ones (its rule file's `FEATURES`)
-VT_FEATS = {k: tuple(FEATURES | s for s in v) for k, v in R.table('FEATURES').items()}
+# each function's own feature sets, tried after the generic ones (its rule file's `FEATURES`: these features added to
+# the generic ones, `-f` removing `f`)
+VT_FEATS = {k: tuple((FEATURES | {f for f in s if f[0] != '-'}) - {f[1:] for f in s if f[0] == '-'} for s in v)
+            for k, v in R.table('FEATURES').items()}
 
 
 # The core IR's blocks and statements, nested ones included, by `id`: they live as long as the process, so a result

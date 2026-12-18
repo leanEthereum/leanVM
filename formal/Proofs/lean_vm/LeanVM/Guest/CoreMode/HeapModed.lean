@@ -14,6 +14,7 @@ public import LeanVM.Core.Memory.Retemp
 public import LeanVM.Compiler.StoresNamed
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.HeapView
+public import LeanVM.Guest.CoreMode.FaOrd
 
 /-!
 # Modedness from the heap certificates
@@ -364,10 +365,8 @@ structure CertOk (pows : PowTree) (hc : FnId → HCert) (D : SemD) (cs : List (F
   hints : hintsLenB fn = true
   fasIn : fasInRunB (hc f) fn = true
   ders : (hc f).ders = []
-  /-- No frame run cell at a read. -/
-  far : (hc f).far = []
-  /-- No frame run cell at a call. -/
-  fac : (hc f).fac = []
+  /-- Each frame run cell at a read or a call is of a `frameAddr` before it, its run named (`faOrd_ret`). -/
+  faOrd : faOrdB (hc f) fn = true
 
 theorem noGhost_of {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (h : heapOkC pows sigOf f H = true) : noGhost f = true := by
@@ -617,6 +616,17 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
   have hreads := readsOkC_of_P hP.1 hM
   -- the semantic obligations, at a table of no callee
   have hsem0 := hI.sem .nil fun _ _ h ↦ (getF_nil h).elim
+  -- a frame run cell an event names: its `frameAddr` before it, its run named (`faOrd_ret`)
+  have hord : ∀ pre e rest, es = pre ++ e :: rest → GoodFa (hc f).fac (hc f).far fn.params pre e :=
+    fun pre e rest he ↦ faOrd_ret hC.faOrd hw he
+  have hfaG : ∀ pre e x, (∃ rest, es = pre ++ rest) → GoodFa (hc f).fac (hc f).far fn.params pre e →
+      ∀ kp k, EvFaK (hc f).fac (hc f).far kp k e → x = CoreMode.cellAt σ' (V.n kp) k →
+        Avail S A fn.params σ kids pre x := by
+    rintro pre e x ⟨rest, hes⟩ hg kp k hk rfl
+    obtain ⟨run, v, hm, hv, hn⟩ := hg kp k hk
+    have hfe : Ev.atom (.frameAddr (V.n kp) run) ∈ es := by rw [hes]; exact List.mem_append_left _ hm
+    refine Or.inr (Or.inr (Or.inl ⟨V.n kp, run, k, v, hm, hv, hn, ?_⟩))
+    rw [CoreMode.cellAt, Memory.cellAt, hevu _ hfe (V.n kp) (by simp [Ev.uses, atomUses])]
   -- what the certificate's written cells are in the specification
   have hconv : ∀ pre x, (∃ rest, es = pre ++ rest) →
       WrittenC (sg) (hc f) rd σ' (fn.params.map σ') pre x → Avail S A fn.params σ kids pre x := by
@@ -636,7 +646,18 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
     · have hees : e ∈ es := by rw [hes]; exact List.mem_append_left _ he
       cases e with
       | atom a =>
-        replace hx : CoreMode.Writes σ' a x := hx.resolve_right (by cases a <;> simp [FaR, hC.far])
+        rcases (show CoreMode.Writes σ' a x ∨ FaR σ' (hc f).far a x from hx) with hx | hx
+        swap
+        · -- a frame run cell at an earlier read
+          cases a with
+          | load d p off =>
+            obtain ⟨kp, k, hq, rfl⟩ := hx
+            obtain ⟨pre1, pre2, rfl⟩ := List.append_of_mem he
+            have hg : GoodFa (hc f).fac (hc f).far fn.params (pre1 ++ Ev.atom (.load d p off) :: pre2)
+                (.atom (.load d p off)) :=
+              (hord pre1 _ (pre2 ++ rest) (by rw [hes]; simp)).mono fun y hy ↦ List.mem_append_left _ hy
+            exact hfaG _ _ _ ⟨rest, hes⟩ hg kp k hq rfl
+          | _ => simp [FaR] at hx
         cases a with
         | load d p off =>
           simp only [CoreMode.Writes] at hx
@@ -708,7 +729,10 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
       exact hn (Compiler.storesNamedB_sound hC.stores hw pre d p off rest hes (by simpa using h0))
     have hr := hreads' pre _ rest hes
     simp only [ReqOk] at hr
-    have := hconv pre _ ⟨_, hes⟩ ((hr _ (by simp only [Reads]; exact ⟨hsome, rfl⟩)).resolve_right (by simp [FaR, hC.far]))
+    have : Avail S A fn.params σ kids pre (CoreMode.cellAt σ' p off) := by
+      rcases hr _ (by simp only [Reads]; exact ⟨hsome, rfl⟩) with hx | ⟨kp, k, hq, hx⟩
+      · exact hconv pre _ ⟨_, hes⟩ hx
+      · exact hfaG pre _ _ ⟨_, hes⟩ (hord pre _ rest hes) kp k hq hx
     have hees : Ev.atom (.load d p off) ∈ es := by rw [hes]; simp
     rwa [CoreMode.cellAt, hevu _ hees p (by simp [Ev.uses, atomUses])] at this
   · -- bits
@@ -767,7 +791,9 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc D 
               exact preSet_viewS_sub hgv
             · rw [hag gn args rets hees hgf]
               exact hgv
-          exact hconv pre x ⟨_, hes⟩ ((preSet_sub h1 h2 x hgs).resolve_right (by simp [FaC, hC.fac]))
+          rcases preSet_sub h1 h2 x hgs with hx | ⟨kp, k, hq, hx⟩
+          · exact hconv pre x ⟨_, hes⟩ hx
+          · exact hfaG pre _ x ⟨_, hes⟩ (hord pre _ rest hes) kp k hq hx
         · -- the callee's semantic contract's entry set
           rw [hpk, ← ha] at hx
           by_cases hgf : gn = f

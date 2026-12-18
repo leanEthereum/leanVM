@@ -13,7 +13,7 @@ frame run, which the core semantics does not write) keeps the others (`prune`).
 `results()` returns `({key: dict(cert, cs, own, hcs, ...)}, {key: reason})` for every function of the guest; `--emit`
 writes their Lean modules (`heapemit.py`), `--check` with it writes nothing and fails when a file differs.
 
-usage (from formal/lean_vm): python3 -I scripts/core-mode/heapall.py --why | --emit [--check]"""
+usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/heapall.py --why | --emit [--check]"""
 import os, sys, copy, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
