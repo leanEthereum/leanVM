@@ -82,7 +82,7 @@ RUSTFLAGS="-C target-cpu=znver4" \
   cargo check --release --workspace --exclude leanvm-bench --exclude allocator --target x86_64-unknown-linux-gnu
 ```
 
-Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached.
+Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-cpu=native`. A `compile_error!` in the arm confirms it is reached. The guest is compiled by Lean on the host, as for any build.
 
 ## Benchmarking
 
@@ -135,7 +135,8 @@ The Rust verifier:
 The guest:
 
 - Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
-- It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
+- It verifies proofs of itself, so it is compiled to a fixed point on its own size, by the compiler written in Lean (`formal/Proofs/lean_vm/LeanVM/Compiler`, on the core IR of `formal/Proofs/lean_vm/LeanVM/Core`).
+- Its output, `guests/lean_ethereum.compiled`, is not committed: `crates/aggregation/build.rs` writes it with `formal/Proofs/lean_vm/scripts/guest-artifact` when a file it is compiled from changed, so building `aggregation` needs elan unless `LEANVM_GUEST_ARTIFACT` names a compiled guest that script wrote from the same tree. `unified_guest` refuses one not compiled from the guest of the committed core digest (`guests/lean_ethereum.digest`) and the current placeholders at its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
 - Every verifier rotates the opening's terminal point left by `INITIAL_FOLDING_FACTOR` before evaluating the basis (`whir::commit` documents the layout). Every other read of the point stays in round order.

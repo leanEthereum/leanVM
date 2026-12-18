@@ -4,26 +4,41 @@
 use super::*;
 use std::fmt::Write as _;
 
-/// A placeholder's value as a Lean term and its type: an integer, or a list of words as their limbs.
+/// The three 64-bit limbs, low first, of a decimal integer below `2^192` (a field element's literal, `Literal for F192`).
+fn limbs(name: &str, s: &str) -> [u64; 3] {
+    let s = s.trim();
+    let mut w = [0u64; 3];
+    for c in s.chars() {
+        let d = c.to_digit(10).unwrap_or_else(|| panic!("placeholder {name}: `{s}` is no integer"));
+        let mut carry = u128::from(d);
+        for limb in &mut w {
+            let v = u128::from(*limb) * 10 + carry;
+            *limb = v as u64;
+            carry = v >> 64;
+        }
+        assert!(carry == 0, "placeholder {name}: `{s}` is not below 2^192");
+    }
+    w
+}
+
+/// A placeholder's value as a Lean term and its type: an integer, or a list of words as their three limbs.
 fn value(name: &str, literal: &str) -> (&'static str, String) {
-    let int = |s: &str| -> u128 {
-        s.trim()
-            .parse()
-            .unwrap_or_else(|e| panic!("placeholder {name}: `{s}` is no integer ({e})"))
-    };
     match literal.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
         Some(items) => {
             let words: Vec<String> = items
                 .split(',')
                 .filter(|s| !s.trim().is_empty())
                 .map(|s| {
-                    let w = int(s);
-                    format!("({}, {})", w as u64, (w >> 64) as u64)
+                    let [c0, c1, c2] = limbs(name, s);
+                    format!("({c0}, {c1}, {c2})")
                 })
                 .collect();
-            ("List (Nat × Nat)", format!("[{}]", words.join(", ")))
+            ("List (Nat × Nat × Nat)", format!("[{}]", words.join(", ")))
         }
-        None => ("Nat", int(literal).to_string()),
+        None => {
+            limbs(name, literal);
+            ("Nat", literal.trim().to_string())
+        }
     }
 }
 

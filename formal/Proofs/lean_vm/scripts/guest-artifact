@@ -23,16 +23,17 @@ check=() jobs=() digest=()
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
-    --digest) digest=(--digest ../../guests/lean_ethereum.digest) ;;
+    --digest) digest=(--digest ../../../guests/lean_ethereum.digest) ;;
     --jobs) jobs+=(--jobs "$2"); shift ;;
     --mem) jobs+=(--mem "$2"); shift ;;
     *) echo "usage: scripts/guest-artifact [--digest] [--check] [--jobs N] [--mem GB]" >&2; exit 2 ;;
   esac
   shift
 done
-artifact=../../guests/lean_ethereum.compiled
-capped() { (ulimit -v "${LEAN_VMEM_KB:-40000000}"; exec "$@"); }
+artifact=../../../guests/lean_ethereum.compiled
+capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 
+# Into the Rust helpers' workspace (`scripts/Cargo.toml`), whose target directory is `scripts/target`.
 cargo build --release --manifest-path scripts/guest-export/Cargo.toml
 # The iteration starts at the artefact's size, or, on a fresh checkout (the artefact is not committed), at the
 # guest's log size when this was written: any start reaches the fixed point.
@@ -47,8 +48,8 @@ fi
 
 for _ in 1 2 3 4 5 6 7 8; do
   echo "==> the placeholders at 2^$kbc"
-  capped scripts/guest-export/target/release/guest-export . --placeholders "$kbc" "${check[@]}"
-  python3 -I ../lake-build.py . guest-artifact "${jobs[@]}"
+  capped scripts/target/release/guest-export . --placeholders "$kbc" "${check[@]}"
+  python3 -I ../../lake-build.py . guest-artifact "${jobs[@]}"
   status=0
   out=$(capped .lake/build/bin/guest-artifact "$artifact" "${digest[@]}" "${check[@]}") || status=$?
   echo "$out"

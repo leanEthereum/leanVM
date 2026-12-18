@@ -8,7 +8,9 @@ name: Signature assembly proofs (leanSPHINCS)
 # `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, and every Kraken module that their imports reach, again through
 # the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
-# proofs that pass and checks its links with the checkers built here.
+# proofs that pass and checks its links with the checkers built here. The empirical suite builds the bindings, so
+# `aggregation`, with the compiled guest that the caller's `guest-artifact` job (guest-artifact.yml) uploaded, which
+# this workflow's job downloads (`LEANVM_GUEST_ARTIFACT`).
 on:
   workflow_call:
     inputs:
@@ -42,6 +44,7 @@ env:
   RUSTFLAGS: -C target-cpu=haswell
   LEAN_ABORT_ON_PANIC: "1"
   COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
 
 jobs:
   proofs:
@@ -52,6 +55,10 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
       - name: Bound the Lean processes
         if: runner.environment == 'self-hosted'

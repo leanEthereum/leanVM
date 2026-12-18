@@ -31,6 +31,9 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   ROUNDS: 5
+  # The compiled guest, from the `guest-artifact` job: `leanvm-bench` builds `aggregation`. The base is built with the
+  # same file: neither benchmark loads the guest, so a base whose guest differs builds and runs alike.
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
 
 jobs:
   # Whether a pull request can affect the bench (`.github/scripts/affected.py`). The job below runs unless the output
@@ -38,9 +41,15 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
+  # The compiled guest (guest-artifact.yml), written once from the pull request's tree.
+  guest-artifact:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
+    uses: ./.github/workflows/guest-artifact.yml
+
   ab:
     name: ${{ matrix.benchmark }} (${{ matrix.testbed.name }})
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.bench != 'false' }}
     runs-on: ${{ matrix.testbed.runner }}
     timeout-minutes: 60
@@ -74,6 +83,10 @@ jobs:
         with:
           # The merge commit and its first parent, the base.
           fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       # The CPU the testbed's ISA is pinned for must have what it enables, or it dies of SIGILL.
       - name: CPU features

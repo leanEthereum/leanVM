@@ -83,7 +83,7 @@ On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU
 
 ## Build and test
 
-Needs Rust. On Linux (`x86_64` and `aarch64`), building from source also needs `clang` and Rust's `llvm-tools` component (`rustup component add llvm-tools`) to assemble and localize the proved `leanSPHINCS` and `leanXMSS` assembly.
+Needs Rust, and for the guest the bindings prove with, the Lean toolchain ([elan](https://github.com/leanprover/elan)) and python3: building `aggregation` compiles it with the Lean back end, unless `LEANVM_GUEST_ARTIFACT` names a compiled guest (see the repository's `AGENTS.md`). On Linux (`x86_64` and `aarch64`), building from source also needs `clang` and Rust's `llvm-tools` component (`rustup component add llvm-tools`) to assemble and localize the proved `leanSPHINCS` and `leanXMSS` assembly.
 
 | Binding | Command, from the repository root |
 | --- | --- |

@@ -28,7 +28,8 @@ INPUTS = [
     "formal/Proofs/lean_vm",
     "Cargo.toml",
 ]
-OUTPUTS = ["formal/Spec/Data", "formal/Proofs/lean_vm"]
+# the compiled guest too (`scripts/guest-artifact`), which guest-export reads
+OUTPUTS = ["formal/Spec/Data", "formal/Proofs/lean_vm", "guests/lean_ethereum.compiled"]
 SKIPPED = {".lake", "target", "__pycache__"}
 
 

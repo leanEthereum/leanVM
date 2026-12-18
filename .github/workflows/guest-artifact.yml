@@ -1,26 +1,33 @@
 name: Guest artifact
 
 # The guest the prover loads (`guests/lean_ethereum.compiled`) is not committed: the Lean back end compiles it
-# (`crates/aggregation/build.rs` runs `formal/lean_vm/scripts/guest-artifact`). Every workflow that builds
-# `aggregation` calls this one first and hands the upload `guest-artifact` to its jobs (`LEANVM_GUEST_ARTIFACT`),
-# which then run no Lean.
+# (`crates/aggregation/build.rs` runs `formal/Proofs/lean_vm/scripts/guest-artifact`). Every workflow whose jobs build
+# `aggregation` calls this one first and hands its upload `guest-artifact` to those jobs (`LEANVM_GUEST_ARTIFACT`),
+# which then run no Lean. The artifact's name is fixed: a run calls this workflow once.
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build from nothing (no Lake build restored or saved), as the nightly runs do
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# Pin the ISA, overriding `target-cpu=native` from the cargo configs, so a cached build (its proc
-# macros included) runs on any runner.
+# Pin the ISA, overriding `target-cpu=native` from the cargo configs, so a cached build (its proc macros included) runs
+# on any runner.
 env:
   RUSTFLAGS: -C target-cpu=haswell
   # As in lean.yml: a Lean `panic!` aborts the process, so a panic while compiling the guest fails the job.
   LEAN_ABORT_ON_PANIC: "1"
+  COLD: ${{ github.event_name == 'schedule' || inputs.cold }}
 
 jobs:
   guest-artifact:
     name: The compiled guest (Lean)
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Install elan
@@ -29,23 +36,28 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       # The Lean build `guest-artifact` needs, Mathlib's fetched by the script (`lake exe cache get`); only `main` saves.
       - name: Restore the Lean build
+        if: env.COLD != 'true'
         id: lean-cache
         uses: actions/cache/restore@v4
         with:
           path: |
-            formal/lean_vm/.lake
-            !formal/lean_vm/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_vm/LeanVM/Compiler/**', 'formal/lean_vm/LeanVM/Core/**', 'formal/lean_vm/LeanVM/Dsl/**', 'formal/lean_vm/LeanVM/Guest/Program/**', 'formal/lean_vm/LeanVM/Guest/Program.lean', 'formal/lean_vm/cli/GuestArtifact.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean', 'guests/lean_ethereum.digest', 'crates/aggregation/src/**') }}
-          restore-keys: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}-
+            formal/Proofs/lean_vm/.lake
+            !formal/Proofs/lean_vm/.lake/packages/mathlib/.lake
+            formal/Spec/.lake/build
+            formal/Security/.lake/build
+            formal/Proofs/common/.lake/build
+            formal/Proofs/fast/.lake/build
+          key: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Proofs/fast/lakefile.*') }}-${{ hashFiles('formal/Proofs/lean_vm/LeanVM/**/*.lean', 'formal/Proofs/lean_vm/cli/GuestArtifact.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean', 'guests/lean_ethereum.digest', 'crates/aggregation/src/**') }}
+          restore-keys: guest-artifact-lean-${{ runner.os }}-${{ hashFiles('formal/Proofs/lean_vm/lean-toolchain', 'formal/Proofs/lean_vm/lake-manifest.json', 'formal/Proofs/lean_vm/lakefile.*', 'formal/Spec/lakefile.*', 'formal/Security/lakefile.*', 'formal/Proofs/common/lakefile.*', 'formal/Proofs/fast/lakefile.*') }}-
       - uses: dtolnay/rust-toolchain@stable
+      # guest-export (`--placeholders`), in the Rust helpers' workspace.
       - uses: Swatinem/rust-cache@v2
+        if: env.COLD != 'true'
         with:
-          workspaces: formal/lean_vm/scripts/guest-export
+          workspaces: formal/Proofs/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The compiler's build (its C compiled by clang beside the Lean modules) exceeds the runner's memory at
-      # its peak; the swap goes on the runner's scratch disk, as in lean.yml.
+      # The back end's build (its C compiled by clang beside the Lean modules) exceeds the runner's memory at its peak;
+      # the swap goes on the runner's scratch disk, as in lean.yml.
       - name: Add swap
         run: |
           dir=/mnt; [ -d /mnt ] || dir=/
@@ -54,20 +66,24 @@ jobs:
           sudo mkswap "$dir/swapfile.lean"
           sudo swapon "$dir/swapfile.lean"
           free -g
+      # Against the committed core digest: the artefact's `input` line, which `guest.rs` checks, names it.
       - name: Compile the guest (guest-artifact)
-        run: formal/lean_vm/scripts/guest-artifact
+        run: formal/Proofs/lean_vm/scripts/guest-artifact
       - name: Save the Lean build
-        if: github.ref == 'refs/heads/main' && steps.lean-cache.outputs.cache-hit != 'true'
+        if: env.COLD != 'true' && github.ref == 'refs/heads/main' && steps.lean-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            formal/lean_vm/.lake
-            !formal/lean_vm/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
+            formal/Proofs/lean_vm/.lake
+            !formal/Proofs/lean_vm/.lake/packages/mathlib/.lake
+            formal/Spec/.lake/build
+            formal/Security/.lake/build
+            formal/Proofs/common/.lake/build
+            formal/Proofs/fast/.lake/build
           key: ${{ steps.lean-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: guest-artifact
           path: guests/lean_ethereum.compiled
+          if-no-files-found: error
           retention-days: 3

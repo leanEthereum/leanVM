@@ -123,7 +123,8 @@ cache_get() {
 cache_get_in() { (cd "$1" && lake exe cache get); }
 
 # The files derived from the guest (the root `.gitignore`), once per run, before the first build that reads
-# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`). The
+# them: every one (`regen-guest.sh`), or the bytecode alone for the statement (`guest-export`, from the compiled
+# guest `guest-artifact` writes, which builds the Lean back end and the Lean guest). The
 # projects they are written into are scanned for escapes again, the written files included.
 # Once the regeneration builds with Lake no more, the early build starts (`early`).
 regen() {
@@ -163,7 +164,8 @@ regen() {
 export_guest() {
   once export || return 0
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
-  step "the guest's bytecode (guest-export)"
+  step "the guest's bytecode (guest-artifact, then guest-export)"
+  Proofs/lean_vm/scripts/guest-artifact
   cargo build --release --manifest-path Proofs/lean_vm/scripts/guest-export/Cargo.toml
   capped Proofs/lean_vm/scripts/target/release/guest-export Proofs/lean_vm
   rescan Spec

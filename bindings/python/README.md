@@ -10,7 +10,7 @@ pip install py-lean-pq==0.25.0
 ```
 <!-- x-release-please-end -->
 
-Python 3.11 or newer. Wheels for Linux x86_64 and aarch64 (glibc, musl), macOS arm64, and Windows x86_64 and arm64; x86_64 needs AVX2 and PCLMULQDQ.
+Python 3.11 or newer. Wheels for Linux x86_64 and aarch64 (glibc, musl), macOS arm64, and Windows x86_64 and arm64; x86_64 needs AVX2 and PCLMULQDQ. Elsewhere pip builds the source distribution, which carries the compiled guest: it needs Rust, not Lean.
 
 ## Sign and verify
 
@@ -73,7 +73,7 @@ A key is a 32-byte seed. `VrfKey.from_seed(seed)` builds the key over the full t
 
 ## Build and test
 
-Needs Rust and [uv](https://docs.astral.sh/uv/). From `bindings/python`:
+Needs Rust (and the Lean toolchain: see [Build and test](../README.md#build-and-test)) and [uv](https://docs.astral.sh/uv/). From `bindings/python`:
 
 ```bash
 uv run --extra dev pytest tests/ -v

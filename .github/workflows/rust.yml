@@ -27,6 +27,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  # The compiled guest, which every job that builds `aggregation` downloads from the `guest-artifact` job.
+  LEANVM_GUEST_ARTIFACT: ${{ github.workspace }}/guests/lean_ethereum.compiled
   # Pin the ISA, overriding `target-cpu=native` from .cargo/config.toml, so a cached build runs on any runner.
   # Haswell has no VPCLMULQDQ or AVX-512: the test job reaches the arms that need them only through the CPU tiers its
   # runner has, the `test-x86-arms` job runs them under emulation, and the `isa` job compiles the others.
@@ -41,9 +43,18 @@ jobs:
   changes:
     uses: ./.github/workflows/changes.yml
 
+  # The compiled guest (guest-artifact.yml), written once from this tree and handed to every job that builds
+  # `aggregation` (`LEANVM_GUEST_ARTIFACT`), which then runs no Lean. Not `test-x86-arms`, whose crates are below it.
+  guest-artifact:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
+    uses: ./.github/workflows/guest-artifact.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+
   test:
     name: Test
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     env:
@@ -51,6 +62,10 @@ jobs:
       RUSTC_WRAPPER: ${{ github.workspace }}/scripts/tier-rustc
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
@@ -79,13 +94,17 @@ jobs:
   # The NEON kernels, as bench.yml's arm64 testbed builds them: the x86 job's haswell reaches none of them.
   test-arm64:
     name: Test (neoverse-n2)
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-24.04-arm
     env:
       RUSTFLAGS: -C target-cpu=neoverse-n2 -C target-feature=+aes,+sha3
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
@@ -162,11 +181,15 @@ jobs:
 
   clippy:
     name: Clippy
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -206,7 +229,7 @@ jobs:
   # The arm64 CPUs build on an arm64 runner, as jemalloc's build script wants a C compiler for the target.
   isa:
     name: Clippy (${{ matrix.name }})
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -228,6 +251,10 @@ jobs:
             cpus: generic neoverse-n1:+aes neoverse-n2:+aes,+sha3
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -258,12 +285,17 @@ jobs:
   # manual runs only, so that neither a pull request nor a push to main waits for a macOS runner.
   isa-macos:
     name: Clippy (apple-m1)
+    needs: guest-artifact
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     env:
       RUSTFLAGS: -C target-cpu=apple-m1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -277,11 +309,15 @@ jobs:
 
   doc:
     name: Rustdoc
-    needs: changes
+    needs: [changes, guest-artifact]
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: guest-artifact
+          path: guests
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         if: env.COLD != 'true'
