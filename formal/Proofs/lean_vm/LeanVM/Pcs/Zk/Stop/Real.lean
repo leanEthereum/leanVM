@@ -664,12 +664,81 @@ theorem zkGame_pr_eq_stop (distinguisher : ZeroKnowledgeDistinguisher) :
 
 /-! ## The transfer, from the stopped game -/
 
-set_option warningAsError false in
+section Cost
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
+  {H : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
+  (hc : Calls.HashCost w H F)
+
+include hc
+
+/-- **The stopped opening** costs at most the opening's. -/
+theorem proveStopH_cost {shape : Shape} (hv : shape.Valid) (committed : Committed shape)
+    (point : Vector E shape.n) (fuel : Nat) :
+    Common.QueryCostAtMost (proveStopH H F committed point fuel) w
+      (32 + 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))) := by
+  obtain ⟨first, rest, hl, hcr⟩ := Calls.ladder_crude hv
+  simp only [proveStopH, hl]
+  have hn := hv.2.1
+  unfold LeanPcs.maxVariables at hn
+  have hcb := hcr.2
+  refine Calls.cost_bind (a := 32)
+    (b := 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192)))
+    ((Calls.oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by omega)
+  refine Calls.cost_bind (a := 8) (b := 1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))
+    ((Calls.claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
+  · have : Calls.blocks (90 + 24 * shape.n) ≤ Calls.blocks (90 + 24 * 32) :=
+      Calls.blocks_mono (by omega)
+    have h7 : Calls.blocks (90 + 24 * 32) = 7 := by decide
+    omega
+  refine Calls.runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
+    (pCost_stopInK _ _ _ _ ?_)
+    (wordsLe_stopScript _ _ _ (Calls.wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_))
+  · refine (Calls.verifyWhir_cost (c := Calls.proverCosts fuel 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
+      (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
+      (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
+    · intro a b hab
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hab)) 2
+    · have := (hcb l (List.mem_of_mem_tail hm)).2.2
+      show _ ≤ 54
+      omega
+    · have := hcr.1
+      have := Nat.mul_le_mul_right (Calls.levelCost (Calls.proverCosts fuel 192 54 192)) this
+      show 1 + _ ≤ _
+      omega
+  · have := (hcb l (List.mem_of_mem_tail hm)).1
+    have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
+    omega
+
+/-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
+theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
+    (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+    Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
+      ((32 + 8 + (1 + 7 * Calls.levelCost (Calls.proverCosts fuel 192 54 192))) +
+        (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))) := by
+  unfold zkProveStopH
+  split
+  · exact Calls.cost_pure _ _
+  · refine Calls.cost_bind (proveStopH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 32 + 8 + (1 + 7 *
+      Calls.levelCost (Calls.verifierCosts 54 192))) le_rfl
+    rcases r with _ | proof
+    · exact Calls.cost_pure _ _
+    · refine Calls.cost_bind (Calls.verifyFoldsH_cost hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0)
+        (by omega)
+      rcases r with _ | folds
+      · exact Calls.cost_pure _ _
+      · exact Calls.cost_pure _ _
+
+end Cost
+
 /-- **The stopped opening** costs at most `2^81` calls, as the honest opening (`HonestCalls`). -/
 theorem zkProveStopH_cost {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
     Common.QueryCostAtMost (zkProveStopH callH callPi committed p proverFuel) zCost (2 ^ 81) := by
-  sorry -- TODO(ZK, part 2, WP-R)
+  refine (zkProveStopH_cost' hashCost_zCost hv committed p proverFuel).mono ?_
+  unfold proverFuel
+  simp only [Calls.levelCost, Calls.proverCosts, Calls.verifierCosts, Calls.blocks]
+  norm_num
 
 /-- **From the real world to `H1` with the stopped opening**, as `RealCloseRom`: the statement's
 real world on the left, `romStopWorld` on the right. -/
