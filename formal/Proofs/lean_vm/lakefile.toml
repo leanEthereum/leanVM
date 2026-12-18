@@ -152,6 +152,14 @@ name = "scheme-vectors"
 root = "SchemeVectors"
 srcDir = "cli"
 
+# leanPCS's Lean specification against the Rust's (cli/LeanPcsDiff.lean): the verifier on the Rust's openings and
+# their mutations, and the honest prover's commitment and proof, in plain mode and in the zero-knowledge layout, byte
+# for byte; the gate's `vectors` runs it (`check-all.sh`).
+[[lean_exe]]
+name = "lean-pcs-diff"
+root = "LeanPcsDiff"
+srcDir = "cli"
+
 # Writes the guest's core IR as data (`LeanVM/Guest/Data/Core*.lean`); `--check` fails when it
 # is stale, as CI runs it.
 [[lean_exe]]

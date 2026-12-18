@@ -418,9 +418,10 @@ lean_sig_asm() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove
-  leanvm-execute guest-run aggregate-diff test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run aggregate-diff)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors lean-pcs-diff guest-diff leanvm-verify
+  leanvm-prove leanvm-execute guest-run aggregate-diff test-runs)
+RUNS=(node-vectors scheme-vectors lean-pcs-diff guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run
+  aggregate-diff)
 
 # The projects' targets (the statement's through common's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other four, so that their modules build beside lean_vm's instead of one
@@ -531,6 +532,7 @@ vectors() {
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted, and the aggregation API makes the Rust's proofs (guest-diff, leanvm-execute, guest-run, aggregate-diff)" guest_diff
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
+  bg "leanvm: leanPCS's openings, the Rust's, against the statement's verifier and honest prover (lean-pcs-diff)" lean_pcs_diff
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
@@ -560,6 +562,12 @@ guest_diff() {
   for i in "${!pids[@]}"; do wait "${pids[$i]}" || rc=1; cat "${outs[$i]}"; done
   rm -rf "$gd"
   return "$rc"
+}
+lean_pcs_diff() {
+  local fixtures=Proofs/lean_vm/tests/fixtures/lean_pcs
+  Proofs/lean_vm/scripts/export-lean-pcs-rust.sh "$fixtures"
+  await exes
+  in_lean_vm .lake/build/bin/lean-pcs-diff "$PWD/$fixtures"
 }
 fuzz_verifier() {
   cargo build --release --manifest-path Proofs/lean_vm/scripts/rust-verifier-cli/Cargo.toml
