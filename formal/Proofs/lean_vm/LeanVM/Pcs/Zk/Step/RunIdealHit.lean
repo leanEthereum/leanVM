@@ -51,25 +51,6 @@ theorem sized_gameEnv {choice : ZeroKnowledgeChoice} (q : GMove choice.n) (st : 
   obtain ⟨r, hr, rfl⟩ := hz
   exact sized_of_mem_support_runS _ hc hs r hr
 
-/-- The costs of the game's oracles in entries of the states: a call of the tree hash and a call
-of `π` cost one. -/
-theorem hashCost_callCost : HashCost callCost lazyOps.hash lazyOps.perm where
-  hash data := (Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inl data)))).mono
-    (by simp [callCost, blocks])
-  perm x := Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inr (.forward x))))
-
-/-- A planted tree of `2^height` leaves costs at most `2^height` entries. -/
-theorem plantLevels_callCost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels lazyOps height) callCost (2 ^ height) := by
-  unfold plantLevels
-  refine cost_bind (a := 2 ^ height * 0) (b := 2 ^ height) ?_
-    (fun leaves ↦ cost_bind (Calls.levelsH_cost hashCost_callCost _ _)
-      (fun _ ↦ cost_pure _ 0) le_rfl) (by omega)
-  have h := Calls.arrayMapM_cost (w := callCost) (fun _ ↦ lazyOps.lift
-    (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ lift_liftCoins_cost _
-  rw [Array.size_range] at h
-  exact h
-
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
 theorem plantMove_cost {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) (g : GameState choice.n) :

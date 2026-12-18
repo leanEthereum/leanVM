@@ -62,10 +62,11 @@ probability `2^-128`. -/
 noncomputable def foldError : ℝ := 6 / 2 ^ 128
 
 /-- **The challenges of the ideal opening are not good.** It pays: a coordinate of the
-out-of-domain point in `K` (`2 · 32 / 2^128`, the point of the last attempt if both are refused);
-a fold challenge in `K` (`6 / 2^128`); the two conjugate clauses of `Bad` (`15 / 2^192` and
-`18 / 2^192`); and its third clause, for each of the two attempts (`2 · 9 / 2^192`). -/
-noncomputable def goodError : ℝ := 70 / 2 ^ 128 + 51 / 2 ^ 192
+out-of-domain point in `K` (`(32 / 2^128)^2 = 1024 / 2^256`, the product over the two attempts: the
+point of the last attempt has one only if both are refused); a fold challenge in `K`
+(`6 / 2^128`); the two conjugate clauses of `Bad` (`15 / 2^192` and `18 / 2^192`); and its third
+clause, for each of the two attempts (`2 · 9 / 2^192`). -/
+noncomputable def goodError : ℝ := 6 / 2 ^ 128 + 51 / 2 ^ 192 + 1024 / 2 ^ 256
 
 /-! ## Events after draws -/
 
@@ -205,6 +206,52 @@ theorem prEvent_uniform_exists_inK_le (m : Nat) :
         rw [Finset.card_univ, Fintype.card_fin, ← ENNReal.ofReal_natCast m,
           ← ENNReal.ofReal_mul (Nat.cast_nonneg m)]
         exact congrArg _ (by ring)
+
+/-- An event computed after a draw, zero where the draw is outside a set and at most `c` inside it,
+is at most the probability of the set times `c`. -/
+theorem prEvent_bind_le_mul {α : Type} (mx : ProbComp α) (f : α → ProbComp Prop) (p : α → Prop)
+    {c : ℝ≥0∞} (h0 : ∀ a, ¬p a → Pr{let b ← f a}[b] = 0)
+    (h1 : ∀ a, p a → Pr{let b ← f a}[b] ≤ c) :
+    Pr{let b ← mx >>= f}[b] ≤ Pr{let a ← mx}[p a] * c := by
+  classical
+  rw [prEvent_bind_eq_tsum_prEvent, prEvent_eq_tsum_ite mx p, ← ENNReal.tsum_mul_right]
+  refine tsum_le_tsum fun a ↦ ?_
+  by_cases ha : p a
+  · simp only [ha, ↓reduceIte]
+    exact mul_le_mul' le_rfl (h1 a ha)
+  · simp only [ha, ↓reduceIte, zero_mul, h0 a ha, mul_zero, le_refl]
+
+/-- **The out-of-domain point of the ideal commitment has a coordinate in `K`** after `k + 1`
+attempts with probability at most the product over the attempts: it does only if every attempt's
+uniform point does. -/
+theorem prEvent_idealPoint_exists_inK_le {m : Nat} (hm : m ≤ 32) :
+    ∀ k : Nat, Pr{let w ← idealPoint m k}[∃ i, inK (w i) = true] ≤
+      ENNReal.ofReal ((32 / 2 ^ 128) ^ (k + 1))
+  | 0 => by
+    rw [idealPoint, zero_add, pow_one]
+    refine (prEvent_uniform_exists_inK_le m).trans (ENNReal.ofReal_le_ofReal ?_)
+    exact div_le_div_of_nonneg_right (by exact_mod_cast hm) (by positivity)
+  | k + 1 => by
+    have hc : (0 : ℝ) ≤ 32 / 2 ^ 128 := by positivity
+    have hu : Pr{let w ← $ᵗ (Fin m → E)}[∃ i, inK (w i) = true] ≤
+        ENNReal.ofReal (32 / 2 ^ 128) :=
+      (prEvent_uniform_exists_inK_le m).trans (ENNReal.ofReal_le_ofReal
+        (div_le_div_of_nonneg_right (by exact_mod_cast hm) (by positivity)))
+    rw [idealPoint, ← bind_pure_comp, bind_assoc]
+    refine (prEvent_bind_le_mul _ _ (fun w ↦ ∃ i, inK (w i) = true)
+      (c := ENNReal.ofReal ((32 / 2 ^ 128) ^ (k + 1))) ?_ ?_).trans ?_
+    · intro w hw
+      have hall : ∀ i, inK (w i) = false := fun i ↦ by simpa using fun h ↦ hw ⟨i, h⟩
+      simp [hall]
+    · intro w hw
+      have hall : ¬((List.ofFn w).all fun x ↦ !inK x) = true := by
+        simpa [List.all_eq_true, List.mem_ofFn'] using hw
+      simp only [hall, Bool.false_eq_true, ↓reduceIte]
+      simpa only [bind_pure_comp] using prEvent_idealPoint_exists_inK_le hm k
+    · calc _ ≤ ENNReal.ofReal (32 / 2 ^ 128) * ENNReal.ofReal ((32 / 2 ^ 128) ^ (k + 1)) :=
+            mul_le_mul' hu le_rfl
+        _ = ENNReal.ofReal ((32 / 2 ^ 128) ^ (k + 1 + 1)) := by
+            rw [← ENNReal.ofReal_mul hc, pow_succ' _ (k + 1)]
 
 /-- **A fold challenge is a conjugate of a given element**, for one of the last five, with
 probability at most `15 / |E|`. -/
@@ -400,19 +447,12 @@ theorem idealOpening_not_good_le {n logInvRate : Nat} (hvalid : ZkValid n logInv
       · exact hC (.inr (.inr hB))
       · exact hT (.inr hB)
   -- the first event: a coordinate of the out-of-domain point in `K`
-  have hPA : Pr{let y ← J}[A y.1] ≤ ENNReal.ofReal (64 / 2 ^ 128) := by
+  have hPA : Pr{let y ← J}[A y.1] ≤ ENNReal.ofReal ((32 / 2 ^ 128) ^ 2) := by
     rw [hJ]
     refine (prEvent_bind_mono _ _ (fun w ↦ pure (A w)) fun w ↦
       prEvent_bind_le _ _ fun a _ ↦ prEvent_bind_le _ _ fun positions _ ↦ le_rfl).trans ?_
-    refine (prEvent_idealPoint_le _ _ _).trans ?_
-    rw [bind_pure_comp, show zkAttempts - 1 + 1 = 2 from rfl, ← ENNReal.ofReal_natCast 2]
-    refine (mul_le_mul' le_rfl (prEvent_uniform_exists_inK_le (e + 5 + 2))).trans ?_
-    rw [← ENNReal.ofReal_mul (Nat.cast_nonneg 2)]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have h32 : ((e + 5 + 2 : Nat) : ℝ) ≤ 32 := by exact_mod_cast hmax
-    have := div_le_div_of_nonneg_right h32 (by positivity : (0 : ℝ) ≤ 2 ^ 128)
-    norm_num at this ⊢
-    linarith
+    rw [bind_pure_comp]
+    exact prEvent_idealPoint_exists_inK_le (by omega) (zkAttempts - 1)
   -- the second: the fold challenges, whatever the out-of-domain point
   have hPC : Pr{let y ← J}[C y.1 y.2.1] ≤
       ENNReal.ofReal (6 / 2 ^ 128) + (ENNReal.ofReal (15 / 2 ^ 192) +

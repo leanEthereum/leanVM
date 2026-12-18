@@ -38,7 +38,8 @@ theorem lazyLeReal : Complete.LazyLeReal lazyTrue leaveError := by
   have ht : (0 : ℝ) ≤ ((((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 : Rat) : ℝ) :=
     Rat.cast_nonneg.mpr (div_nonneg (sq_nonneg _) (pow_nonneg (by norm_num) _))
   have hl : (0 : ℝ) ≤ ((lazyError Q : Rat) : ℝ) :=
-    Rat.cast_nonneg.mpr (by unfold lazyError; positivity)
+    Rat.cast_nonneg.mpr
+      (by unfold lazyError m1Error leafBadError foldInKError m2Error; positivity)
   calc lazyTrue distinguisher
       ≤ Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q) := h2
     _ ≤ ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +

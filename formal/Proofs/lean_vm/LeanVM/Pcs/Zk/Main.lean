@@ -10,7 +10,7 @@ public import LeanVM.Pcs.Zk.Step.RefuseClose
 # leanPCS is zero knowledge
 
 `zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Calls.lean`,
-`Step/` and `Simulator.lean` (`zeroKnowledge_of_steps`):
+`Step/` and `Simulator.lean` (`zeroKnowledge_tight_of_steps`), at the bound the steps give:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
@@ -20,7 +20,8 @@ public import LeanVM.Pcs.Zk.Step.RefuseClose
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
 | `IdealEq` | `lazyWorld true fakePick` | the ideal world | `0` |
 
-The errors sum to at most `zeroKnowledgeBound Q` (`errors_le`).
+The errors sum to at most `zeroKnowledgeBoundTight Q` (`errorsTight_le`), which is within the
+statement's `zeroKnowledgeBound Q` (`zeroKnowledgeBoundTight_le`).
 -/
 
 @[expose] public section
@@ -41,42 +42,49 @@ theorem transferError_eq (Q : Nat) :
     Rpm.ofReal_ratCast_pow _ (by positivity), Rpm.ofReal_ratCast_ofNat, div_eq_mul_inv,
     ENNReal.inv_pow, Nat.cast_add, Nat.cast_pow, Nat.cast_ofNat]
 
-/-- The three steps after the transfer cost at most `(Q + 2^82) / 2^188` together. -/
-theorem stepErrors_le (Q : Nat) :
-    lazyError Q + wordsError Q + refuseError Q ≤ ((Q : Rat) + 2 ^ 82) / 2 ^ 188 := by
-  unfold lazyError wordsError refuseError
-  have hx : (0 : Rat) ≤ ((Q : Rat) + 2 ^ 82) / 2 ^ 188 := by positivity
-  have e189 : (2 : Rat) ^ 189 = 2 ^ 188 * 2 := pow_succ 2 188
-  have e190 : (2 : Rat) ^ 190 = 2 ^ 188 * 4 := by
-    rw [show (4 : Rat) = 2 ^ 2 by norm_num, ← pow_add]
-  have e191 : (2 : Rat) ^ 191 = 2 ^ 188 * 8 := by
-    rw [show (8 : Rat) = 2 ^ 3 by norm_num, ← pow_add]
-  have e : ((Q : Rat) + 2 ^ 82) / (2 ^ 188 * 2) + ((Q : Rat) + 2 ^ 82) / (2 ^ 188 * 8) +
-      ((Q : Rat) + 2 ^ 82) / (2 ^ 188 * 4) = ((Q : Rat) + 2 ^ 82) / 2 ^ 188 * (7 / 8) := by
-    field_simp
-    ring
-  rw [e189, e190, e191, e]
-  linarith
+/-- **The bound the steps give**: the sum of the errors of the five steps, term by term. The first
+part is a fold challenge of level `0` in `K`, `6 / 2^128`, paid by two steps, and the freshness
+of the oracles' answers, each linear in the calls; the second is the transfer's, for building
+Keccak-256, SHAKE256-320 and Keccak-f[1600] from one permutation. -/
+def zeroKnowledgeBoundTight (Q : Nat) : Rat :=
+  ((Q : Rat) + 2 ^ 65) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
 
-/-- **The errors of the steps sum to at most the zero-knowledge bound.** -/
-theorem errors_le (Q : Nat) :
+set_option exponentiation.threshold 1100 in
+/-- **The errors of the steps sum to at most the bound the steps give.** -/
+theorem errorsTight_le (Q : Nat) :
     ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError Q + wordsError Q + refuseError Q) ≤
-      zeroKnowledgeBound Q := by
+      zeroKnowledgeBoundTight Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  have h : ((Q : Rat) + 2 ^ 82) / 2 ^ 188 ≤ ((Q : Rat) + 2 ^ 52) / 2 ^ 128 := by
+  unfold lazyError m1Error leafBadError m2Error wordsError refuseError zeroKnowledgeBoundTight
+    foldInKError
+  linarith [show (12 : Rat) / 2 ^ 128 + (2 ^ 38 + 2 ^ 37) / 2 ^ 191 + 2 * (2 ^ 37 / 2 ^ 309) +
+    2 ^ 82 / 2 ^ 1000 + 1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ 2 ^ 65 / 2 ^ 189 by norm_num,
+    show (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤ (Q : Rat) / 2 ^ 189 by
+      have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
+        norm_num
+      calc (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200)
+          ≤ (Q : Rat) * (1 / 2 ^ 189) := mul_le_mul_of_nonneg_left this hQ
+        _ = (Q : Rat) / 2 ^ 189 := by ring]
+
+set_option exponentiation.threshold 400 in
+/-- **The bound the steps give is within the statement's.** -/
+theorem zeroKnowledgeBoundTight_le (Q : Nat) :
+    zeroKnowledgeBoundTight Q ≤ zeroKnowledgeBound Q := by
+  have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
+  unfold zeroKnowledgeBoundTight zeroKnowledgeBound
+  have h : ((Q : Rat) + 2 ^ 65) / 2 ^ 189 ≤ ((Q : Rat) + 2 ^ 52) / 2 ^ 128 := by
     rw [div_le_div_iff₀ (by positivity) (by positivity)]
-    have e1 : (2 : Rat) ^ 188 = 2 ^ 128 * 2 ^ 60 := by rw [← pow_add]
-    have e2 : (2 : Rat) ^ 82 = 2 ^ 52 * 2 ^ 30 := by rw [← pow_add]
-    have h60 : (1 : Rat) ≤ 2 ^ 60 := one_le_pow₀ (by norm_num)
-    have h30 : (2 : Rat) ^ 30 ≤ 2 ^ 60 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+    have e1 : (2 : Rat) ^ 189 = 2 ^ 128 * 2 ^ 61 := by rw [← pow_add]
+    have e2 : (2 : Rat) ^ 65 = 2 ^ 52 * 2 ^ 13 := by rw [← pow_add]
+    have h61 : (2 : Rat) ^ 13 ≤ 2 ^ 61 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+    have h1 : (1 : Rat) ≤ 2 ^ 61 := one_le_pow₀ (by norm_num)
     rw [e1, e2]
-    calc ((Q : Rat) + 2 ^ 52 * 2 ^ 30) * 2 ^ 128
-        ≤ ((Q : Rat) * 2 ^ 60 + 2 ^ 52 * 2 ^ 60) * 2 ^ 128 := by
+    calc ((Q : Rat) + 2 ^ 52 * 2 ^ 13) * 2 ^ 128
+        ≤ ((Q : Rat) * 2 ^ 61 + 2 ^ 52 * 2 ^ 61) * 2 ^ 128 := by
           gcongr
-          exact le_mul_of_one_le_right hQ h60
-      _ = ((Q : Rat) + 2 ^ 52) * (2 ^ 128 * 2 ^ 60) := by ring
-  rw [zeroKnowledgeBound, add_comm]
-  exact add_le_add ((stepErrors_le Q).trans h) le_rfl
+          exact le_mul_of_one_le_right hQ h1
+      _ = ((Q : Rat) + 2 ^ 52) * (2 ^ 128 * 2 ^ 61) := by ring
+  exact add_le_add h le_rfl
 
 /-! ## The chain -/
 
@@ -112,10 +120,15 @@ theorem bounds_of_chain {real ideal t l w r bound : Rat}
 /-! ## Zero knowledge -/
 
 /-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
-`zkSimulator`, from the steps. -/
-theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
+`zkSimulator`, from the steps, at the bound they give. -/
+theorem zeroKnowledge_tight_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     (hwords : LazyCloseFake) (hrefuse : RefuseClose) (hideal : IdealEq) :
-    ZeroKnowledge zkSimulator := by
+    ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
+      Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true) -
+          Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true) ≤
+            zeroKnowledgeBoundTight Q ∧
+        Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true) -
+          Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true) ≤ zeroKnowledgeBoundTight Q := by
   intro distinguisher Q hD
   have h1 := hreal distinguisher Q hD
   rw [transferError_eq] at h1
@@ -123,8 +136,9 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
   have h3 := hwords distinguisher Q hD
   have h4 := hrefuse distinguisher Q hD
   rw [← hideal distinguisher] at h4
-  have hl : (0 : Rat) ≤ lazyError Q := by unfold lazyError; positivity
-  have hw : (0 : Rat) ≤ wordsError Q := by unfold wordsError; positivity
+  have hl : (0 : Rat) ≤ lazyError Q := by
+    unfold lazyError m1Error leafBadError foldInKError m2Error; positivity
+  have hw : (0 : Rat) ≤ wordsError Q := by unfold wordsError foldInKError; positivity
   have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
   have ht : (0 : Rat) ≤ ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 :=
     div_nonneg (sq_nonneg _) (pow_nonneg (by norm_num) _)
@@ -132,12 +146,24 @@ theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : RomCloseLazy)
     (chain h1.1 h2.1 h3.1 h4.1)
   have hir := rat_le_of_ofReal_le (Rpm.Pr_nonneg _ _) hr hw hl ht
     (chain h4.2 h3.2 h2.2 h1.2)
-  exact bounds_of_chain hri hir (errors_le Q)
+  exact bounds_of_chain hri hir (errorsTight_le Q)
+
+/-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
+`zkSimulator`, at the bound the steps give. -/
+theorem zeroKnowledge_tight :
+    ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
+      Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true) -
+          Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true) ≤
+            zeroKnowledgeBoundTight Q ∧
+        Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true) -
+          Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true) ≤ zeroKnowledgeBoundTight Q :=
+  zeroKnowledge_tight_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
 
 /-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
 `zkSimulator`. -/
-theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator :=
-  zeroKnowledge_of_steps real_close_rom rom_close_lazy lazy_close_fake refuse_close ideal_eq
+theorem zeroKnowledge_holds : ZeroKnowledge zkSimulator := fun distinguisher Q hD ↦
+  ⟨(zeroKnowledge_tight distinguisher Q hD).1.trans (zeroKnowledgeBoundTight_le Q),
+    (zeroKnowledge_tight distinguisher Q hD).2.trans (zeroKnowledgeBoundTight_le Q)⟩
 
 end LeanPcs.Zk
 

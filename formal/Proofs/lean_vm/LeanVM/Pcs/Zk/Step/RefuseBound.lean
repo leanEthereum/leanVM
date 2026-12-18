@@ -15,7 +15,9 @@ new, and a point of new inputs has a coordinate in `K` rarely (`prEvent_ood_twic
 reaches (`Reachable`).
 
 `headRefused_le`: the commitment stage of the Merkle-lazy world on any table is refused, every
-attempt included, with probability at most `attemptError Q` for a distinguisher of at most `Q`
+attempt included, with probability at most the product of the two attempts' bounds
+(`attempt_refused_le_sharp`, the second from the state the first leaves, of size at most
+`Q + 2^32`: `lazyCommit_callCost`), at most `(Q + 2^41) / 2^200` for a distinguisher of at most `Q`
 calls. `refuse_close` follows.
 -/
 
@@ -25,6 +27,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -76,6 +79,53 @@ theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       ((lift_liftCoins_cost _).bind (b := 0) fun b ↦ Common.isWeightBound_pure _ _ _).mono
         (by omega)).mono (by omega)
   · exact Common.isWeightBound_pure _ _ _
+
+/-- The costs of the game's oracles in entries of the states: a call of the tree hash and a call
+of `π` cost one. -/
+theorem hashCost_callCost : HashCost callCost lazyOps.hash lazyOps.perm where
+  hash data := (Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inl data)))).mono
+    (by simp [callCost, blocks])
+  perm x := Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inr (.forward x))))
+
+/-- A planted tree of `2^height` leaves costs at most `2^height` entries. -/
+theorem plantLevels_callCost (height : Nat) :
+    Common.QueryCostAtMost (plantLevels lazyOps height) callCost (2 ^ height) := by
+  unfold plantLevels
+  refine cost_bind (a := 2 ^ height * 0) (b := 2 ^ height) ?_
+    (fun leaves ↦ cost_bind (Calls.levelsH_cost hashCost_callCost _ _)
+      (fun _ ↦ cost_pure _ 0) le_rfl) (by omega)
+  have h := Calls.arrayMapM_cost (w := callCost) (fun _ ↦ lazyOps.lift
+    (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ lift_liftCoins_cost _
+  rw [Array.size_range] at h
+  exact h
+
+/-- **The commitment of one masks costs at most `2^32` entries** on an admitted layout: the hashes
+of a planted tree of at most `2^30` leaves and the calls of the out-of-domain point, twice. -/
+theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
+  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
+  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
+  have hh := levelHeight_first hv hl
+  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv
+  dsimp only at h2 h4
+  unfold LeanPcs.maxVariables at h2
+  have hn : n + 2 ≤ 32 := h2
+  have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by
+    rw [hh]
+    exact Nat.pow_le_pow_right (by norm_num) (by omega)
+  simp only [lazyCommit, hmin, hl, ite_false]
+  refine cost_bind (a := 0) (b := 2 ^ 32)
+    (Common.isWeightBound_query (spec := LSpec) callCost (.inr (.inr _))) (fun _ ↦ ?_) le_rfl
+  refine cost_bind (a := 2 ^ 30) (b := 64) ((plantLevels_callCost _).mono hp) (fun levels ↦ ?_)
+    (by norm_num)
+  refine cost_bind (a := 32) (b := 32)
+    ((Calls.oodPointWith_cost hashCost_callCost _ _).mono hn) (fun _ ↦ ?_) le_rfl
+  refine cost_bind (a := 32) (b := 0)
+    ((Calls.oodPointWith_cost hashCost_callCost _ _).mono hn) (fun _ ↦ ?_) le_rfl
+  split
+  · exact cost_pure _ _
+  · exact cost_pure _ _
 
 /-! ## The states a computation reaches -/
 
@@ -225,14 +275,15 @@ theorem natCast_div_two_pow (a b : ℕ) :
 
 /-- **The bound on one attempt, in closed form**, on a table of `2^(n + 2)` words from states of
 size at most `N`: `(n + 2) / 2^128` for a coordinate of the out-of-domain point in `K`, and
-`(N + 2^40) / 2^200` for all the rest of `attemptBound`, the freshness of the planted root and of
-the inputs of the point. -/
-noncomputable def attemptErrorTight (n N : Nat) : ℝ :=
-  ((n : ℝ) + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
+`(94 N + 2^37) / 2^320` for all the rest of `attemptBound`, the freshness of the planted root and
+of the inputs of the point. -/
+noncomputable def attemptErrorSharp (n N : Nat) : ℝ :=
+  ((n : ℝ) + 2) / 2 ^ 128 + (94 * (N : ℝ) + 2 ^ 37) / 2 ^ 320
 
+set_option exponentiation.threshold 400 in
 /-- `attemptBound` is within the closed form, at the sizes of the layout. -/
-theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
-    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) := by
+theorem attemptBound_le_sharp {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
+    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorSharp n N) := by
   have h30 : 2 ^ h ≤ 1073741824 := (Nat.pow_le_pow_right (by norm_num) hh).trans (by norm_num)
   have a1 : h * (N + 2 ^ h + 1) ≤ 30 * (N + 1073741824 + 1) := Nat.mul_le_mul hh (by omega)
   have a2 : (n + 2) * (2 * N + 2 ^ h + 1) ≤ 32 * (2 * N + 1073741824 + 1) :=
@@ -250,27 +301,60 @@ theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
   rw [attemptBound, p1, p2, p2, ← ENNReal.ofReal_add (by positivity) (by positivity),
     ← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
-  unfold attemptErrorTight
-  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+  unfold attemptErrorSharp
   have hF' : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) + (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) ≤
       94 * N + 68719476736 := by exact_mod_cast hF
   have hn2 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
   have hc : ((n + 2 : ℕ) : ℝ) = (n : ℝ) + 2 := by rw [Nat.cast_add, Nat.cast_ofNat]
-  have t1 : ((n + 2 : ℕ) : ℝ) / 2 ^ 512 ≤ 2 ^ 39 / 2 ^ 200 :=
+  have t1 : ((n + 2 : ℕ) : ℝ) / 2 ^ 512 ≤ 2 ^ 36 / 2 ^ 320 :=
     div_le_div₀ (by positivity) (hn2.trans (by norm_num)) (by positivity)
       (pow_le_pow_right₀ (by norm_num) (by norm_num))
   have t2 : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 +
-      (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 ≤ ((N : ℝ) + 2 ^ 39) / 2 ^ 200 := by
+      (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 ≤ (94 * (N : ℝ) + 2 ^ 36) / 2 ^ 320 := by
     rw [← add_div]
-    refine (div_le_div_of_nonneg_right hF' (by positivity)).trans ?_
-    rw [div_le_div_iff₀ (by positivity) (by positivity),
-      show (2 : ℝ) ^ 320 = 2 ^ 120 * 2 ^ 200 by rw [← pow_add], ← mul_assoc]
-    refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-    nlinarith [hN0]
+    exact div_le_div_of_nonneg_right (hF'.trans (by norm_num)) (by positivity)
   rw [hc] at t1
   rw [add_assoc, hc]
   refine add_le_add le_rfl ((add_le_add t1 t2).trans (le_of_eq ?_))
   ring
+
+/-- **The bound on one attempt, in closed form**, on a table of `2^(n + 2)` words from states of
+size at most `N`: `(n + 2) / 2^128` for a coordinate of the out-of-domain point in `K`, and
+`(N + 2^40) / 2^200` for all the rest of `attemptBound`, the freshness of the planted root and of
+the inputs of the point. -/
+noncomputable def attemptErrorTight (n N : Nat) : ℝ :=
+  ((n : ℝ) + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
+
+set_option exponentiation.threshold 400 in
+/-- The first closed form is within the second. -/
+theorem attemptErrorSharp_le_tight (n N : Nat) :
+    attemptErrorSharp n N ≤ attemptErrorTight n N := by
+  unfold attemptErrorSharp attemptErrorTight
+  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+  refine add_le_add le_rfl ?_
+  rw [div_le_div_iff₀ (by positivity) (by positivity),
+    show (2 : ℝ) ^ 320 = 2 ^ 120 * 2 ^ 200 by rw [← pow_add], ← mul_assoc]
+  refine mul_le_mul_of_nonneg_right ?_ (by positivity)
+  nlinarith [hN0]
+
+/-- `attemptBound` is within the second closed form, at the sizes of the layout. -/
+theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
+    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) :=
+  (attemptBound_le_sharp hn hh).trans (ENNReal.ofReal_le_ofReal (attemptErrorSharp_le_tight n N))
+
+/-- **One attempt is refused rarely, in the first closed form.** From states of the oracles of
+size at most `N`, on an admitted layout, the first attempt of the commitment is refused with
+probability at most `(n + 2) / 2^128 + (94 N + 2^37) / 2^320`. -/
+theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
+      ENNReal.ofReal (attemptErrorSharp n N) := by
+  have hb := attempt_refused_le_exact h hv pick m
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
+  dsimp only at h2 h4
+  unfold LeanPcs.maxVariables at h2
+  exact hb.trans (attemptBound_le_sharp (by omega) (by omega))
 
 /-- **One attempt is refused rarely, in closed form.** From states of the oracles of size at
 most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
@@ -329,10 +413,78 @@ noncomputable def headRunS (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp ((HeadResult × RomSim) × RomCache) :=
   runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.KState320.zero) ∅
 
-/-- **The commitment stage is refused rarely.** -/
+/-- An event computed after a draw, zero where the draw is outside a set and at most `c` inside
+it, for each value the draw takes, is at most the probability of the set times `c`. -/
+theorem prEvent_bind_le_mul_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
+    (p : α → Prop) (q : β → Prop) {c : ℝ≥0∞}
+    (h0 : ∀ a ∈ support mx, ¬p a → Pr{let y ← f a}[q y] = 0)
+    (h1 : ∀ a ∈ support mx, p a → Pr{let y ← f a}[q y] ≤ c) :
+    Pr{let y ← mx >>= f}[q y] ≤ Pr{let a ← mx}[p a] * c := by
+  classical
+  rw [map_bind, prEvent_bind_eq_tsum_prEvent, prEvent_eq_tsum_ite mx p,
+    ← ENNReal.tsum_mul_right]
+  refine tsum_le_tsum fun a ↦ ?_
+  by_cases ha : a ∈ support mx
+  · by_cases hp : p a
+    · simp only [hp, ↓reduceIte]
+      exact mul_le_mul' le_rfl (h1 a ha hp)
+    · simp only [hp, ↓reduceIte, zero_mul, h0 a ha hp, mul_zero, le_refl]
+  · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul]
+    exact zero_le
+
+set_option exponentiation.threshold 400 in
+/-- The product of the bounds of the two attempts is within the refusals' error, where it is
+below one. -/
+theorem refuse_arith (n Q : Nat) (hn : n ≤ 30) (hQ : (Q : ℝ) + 2 ^ 41 < 2 ^ 200) :
+    attemptErrorSharp n Q * attemptErrorSharp n (Q + 2 ^ 32) ≤ ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
+  unfold attemptErrorSharp
+  have hn' : ((n : ℝ) + 2) ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
+  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
+  have hL' : (94 * ((Q + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 37) / 2 ^ 320 =
+      (94 * (Q : ℝ) + 2 ^ 37) / 2 ^ 320 + 94 * 2 ^ 32 / 2 ^ 320 := by
+    push_cast
+    ring
+  rw [hL']
+  generalize hu : ((n : ℝ) + 2) / 2 ^ 128 = u
+  generalize hL : (94 * (Q : ℝ) + 2 ^ 37) / 2 ^ 320 = L
+  have hu0 : 0 ≤ u := by rw [← hu]; positivity
+  have hu1 : u ≤ 1 / 2 ^ 123 := by
+    rw [← hu]
+    exact (div_le_div_of_nonneg_right hn' (by positivity)).trans (by norm_num)
+  have hL0 : 0 ≤ L := by rw [← hL]; positivity
+  have hL1 : L ≤ 1 / 2 ^ 100 := by
+    rw [← hL, div_le_div_iff₀ (by positivity) (by positivity)]
+    linarith
+  have hk : (94 * 2 ^ 32 / 2 ^ 320 : ℝ) ≤ 1 / 2 ^ 100 := by norm_num
+  have hk0 : (0 : ℝ) ≤ 94 * 2 ^ 32 / 2 ^ 320 := by positivity
+  generalize hkv : (94 * 2 ^ 32 / 2 ^ 320 : ℝ) = k at hk hk0 ⊢
+  have e1 : u * L ≤ L := mul_le_of_le_one_left hL0 (hu1.trans (by norm_num))
+  have e2 : L * L ≤ L := mul_le_of_le_one_right hL0 (hL1.trans (by norm_num))
+  have e3 : u * k ≤ k := mul_le_of_le_one_left hk0 (hu1.trans (by norm_num))
+  have e4 : L * k ≤ k := mul_le_of_le_one_left hk0 (hL1.trans (by norm_num))
+  have e5 : u * u ≤ 1 / 2 ^ 246 := by
+    have := mul_le_mul hu1 hu1 hu0 (by positivity)
+    norm_num at this ⊢
+    exact this
+  have hfin : 1 / 2 ^ 246 + 3 * L + 2 * k ≤ ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
+    rw [← hL, ← hkv]
+    linarith
+  have e : (u + L) * (u + (L + k)) = u * u + 2 * (u * L) + u * k + L * L + L * k := by ring
+  rw [e]
+  linarith
+
+/-- **The commitment stage is refused rarely**: the first attempt is refused with probability at
+most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,
+so both are, with probability at most the product. -/
 theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
-    Pr{let w ← headRunS pick distinguisher}[Refused w.1.1] ≤ ENNReal.ofReal (attemptError Q) := by
+    Pr{let w ← headRunS pick distinguisher}[Refused w.1.1] ≤
+      ENNReal.ofReal (((Q : ℝ) + 2 ^ 41) / 2 ^ 200) := by
+  by_cases hQ : (2 : ℝ) ^ 200 ≤ (Q : ℝ) + 2 ^ 41
+  · refine (prEvent_le_one _).trans ?_
+    rw [← ENNReal.ofReal_one]
+    exact ENNReal.ofReal_le_ofReal ((one_le_div (by positivity)).mpr hQ)
+  have hQ' := not_le.mp hQ
   unfold headRunS
   rw [lazyHead_eq lazyOps lazyOps_bind lazyOps_pure, runS_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w hw ↦ ?_
@@ -343,12 +495,37 @@ theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
   · by_cases hv : ZkValid choice.n choice.logInvRate
     · simp only [lazyPost, hv, ite_true]
       rw [lazyCommit_cons lazyOps _ hv, bind_assoc, runS_bind]
-      refine (prEvent_bind_le_prEvent_of_forall_eq_zero _ _ (fun w ↦ w.1.1 = none) _
-        fun w hw ↦ ?_).trans (attempt_refused_le hreach hv _ a)
-      obtain ⟨⟨x, s'⟩, c'⟩ := w
-      rcases x with _ | x
-      · exact absurd rfl hw
-      · simp [runS, Refused]
+      have hn : choice.n ≤ 30 := by
+        have h2 := hv.1.2.1
+        dsimp only at h2
+        unfold LeanPcs.maxVariables at h2
+        omega
+      refine (prEvent_bind_le_mul_of_support _ _ (fun w ↦ w.1.1 = none) _
+        (c := ENNReal.ofReal (attemptErrorSharp choice.n (Q + 2 ^ 32))) ?_ ?_).trans ?_
+      · intro w hw hnp
+        obtain ⟨⟨x, s'⟩, c'⟩ := w
+        rcases x with _ | x
+        · exact absurd rfl hnp
+        · simp [runS, Refused]
+      · intro w hw hp
+        obtain ⟨⟨x, s'⟩, c'⟩ := w
+        have hsz := sized_of_mem_support_runS _ (lazyCommit_callCost hv _ a) hreach.sized _ hw
+        have hx : x = none := hp
+        subst hx
+        have hs := attempt_refused_le_sharp hsz hv (pick choice.n choice.data) b
+        refine le_trans (le_of_eq ?_) hs
+        simp only [bind_pure_comp, runS_map]
+        simp only [prEvent_map]
+        refine prEvent_congr _ _ _ fun w ↦ ?_
+        obtain ⟨⟨x, -⟩, -⟩ := w
+        cases x <;> simp [Refused]
+      · have hx0 : 0 ≤ attemptErrorSharp choice.n Q := by unfold attemptErrorSharp; positivity
+        calc _ ≤ ENNReal.ofReal (attemptErrorSharp choice.n Q) *
+              ENNReal.ofReal (attemptErrorSharp choice.n (Q + 2 ^ 32)) :=
+            mul_le_mul' (attempt_refused_le_sharp hreach.sized hv _ a) le_rfl
+          _ = ENNReal.ofReal (attemptErrorSharp choice.n Q *
+              attemptErrorSharp choice.n (Q + 2 ^ 32)) := (ENNReal.ofReal_mul hx0).symm
+          _ ≤ _ := ENNReal.ofReal_le_ofReal (refuse_arith choice.n Q hn hQ')
     · simp [lazyPost, hv, runS, Refused]
 
 end LeanPcs.Zk

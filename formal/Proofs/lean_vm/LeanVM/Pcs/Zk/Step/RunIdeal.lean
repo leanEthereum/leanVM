@@ -661,7 +661,7 @@ theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) 
 set_option exponentiation.threshold 600 in
 /-- The terms of the steps are within the freshness term, as an inequality of real numbers. -/
 theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q₂) (hq : q₁ + q₂ ≤ q)
-    (hs : q + 2 ^ 40 ≤ 2 ^ 191) :
+    (hs : q + 2 ^ 36 ≤ 2 ^ 191) :
     (q₁ + q₂ + 2 ^ 34) / 2 ^ 192 +
       (q₂ * 32 / 2 ^ 600 + ((q₂ + 2 ^ 10) / 2 ^ 192 +
         (q₂ + 2 ^ 10) * (2 * (q₁ + 2 * 2 ^ 32) + 2 * (q₂ + 2 ^ 10) + 3) / 2 ^ 512)) +
@@ -672,25 +672,21 @@ theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q
       32 / 2 ^ 128 * ((q₁ + 2 ^ 32 + 2 ^ 32) / 2 ^ 315 + (2 ^ 32 / 2 ^ 192 +
         2 ^ 32 * (2 * (q₁ + 2 ^ 32) + 2 * 2 ^ 32 + 3) / 2 ^ 512)) +
       (q / 2 ^ 192 + q * (2 * q + 3) / 2 ^ 512) ≤
-    (q + 2 ^ 40) / 2 ^ 191 + 20 / 2 ^ 128 + q₂ / 2 ^ 192 := by
+    (q + 2 ^ 36) / 2 ^ 191 + (q + 2 ^ 36) / 2 ^ 309 + q₂ / 2 ^ 192 := by
   have hq0 : 0 ≤ q := le_trans (add_nonneg h₁ h₂) hq
-  have hA : q₂ * 32 / 2 ^ 600 ≤ 2 ^ 191 * 32 / 2 ^ 600 :=
-    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right (by linarith) (by norm_num))
-      (by positivity)
   have hB : (q₂ + 2 ^ 10) * (2 * (q₁ + 2 * 2 ^ 32) + 2 * (q₂ + 2 ^ 10) + 3) / 2 ^ 512 ≤
-      2 ^ 191 * 2 ^ 192 / 2 ^ 512 :=
-    div_le_div_of_nonneg_right (mul_le_mul (by linarith) (by linarith) (by positivity)
-      (by positivity)) (by positivity)
-  have hD : q * (2 * q + 3) / 2 ^ 512 ≤ 2 ^ 191 * 2 ^ 192 / 2 ^ 512 :=
-    div_le_div_of_nonneg_right (mul_le_mul (by linarith) (by linarith) (by positivity)
-      (by positivity)) (by positivity)
+      (q₂ + 2 ^ 10) * 2 ^ 193 / 2 ^ 512 :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left (by linarith) (by positivity))
+      (by positivity)
+  have hD : q * (2 * q + 3) / 2 ^ 512 ≤ q * 2 ^ 193 / 2 ^ 512 :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left (by linarith) hq0) (by positivity)
   linarith
 
 set_option exponentiation.threshold 600 in
 /-- **The terms of the steps are within the freshness term**, for a distinguisher of at most `Q`
 calls, `Q₁` of them in its choice and `Q₂` for its point, where the first part of the freshness
 term is below one. -/
-theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q + 2 ^ 40 ≤ 2 ^ 191) :
+theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q + 2 ^ 36 ≤ 2 ^ 191) :
     hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
         invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
         openErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost + 1)) +
@@ -698,7 +694,7 @@ theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q 
       ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) ≤
     freshError Q + (Q₂ : ℝ) / 2 ^ 192 := by
   have hq : (Q₁ : ℝ) + Q₂ ≤ Q := by exact_mod_cast hQ
-  have hs : (Q : ℝ) + 2 ^ 40 ≤ 2 ^ 191 := by exact_mod_cast hsmall
+  have hs : (Q : ℝ) + 2 ^ 36 ≤ 2 ^ 191 := by exact_mod_cast hsmall
   have h := fresh_terms_real Q Q₁ Q₂ (Nat.cast_nonneg _) (Nat.cast_nonneg _) hq hs
   simp only [hitErr, announceErr, invErr, openErr, plantErr, freshError, zkAttempts, plantCost,
     openCost]
@@ -709,7 +705,7 @@ set_option exponentiation.threshold 600 in
 /-- **The part of the freshness term that the distinguisher's choice pays**, `tail`, and the rest,
 which is not negative and holds the terms of the steps, where the first part of the freshness
 term is below one. -/
-theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 40 ≤ 2 ^ 191) :
+theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 36 ≤ 2 ^ 191) :
     ∃ tail : ℝ, 0 ≤ tail ∧ 0 ≤ freshError Q - tail ∧
       (∀ Q₁ Q₂ : Nat, Q₁ + Q₂ ≤ Q →
         hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
@@ -736,6 +732,7 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 40 ≤ 2 ^ 191) :
 
 /-! ## The run and the ideal opening -/
 
+set_option exponentiation.threshold 600 in
 /-- **The run against the ideal opening.** Let `B` be a set of challenges, for each layout, that
 the ideal opening meets with probability at most `δ`, whatever the rule that chooses the point,
 which hides the data, and the batching challenge from the out-of-domain point, and whatever the
@@ -757,14 +754,14 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
           Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
             g.driver.failed = true}[b] ≤
       δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  by_cases hsmall : Q + 2 ^ 40 ≤ 2 ^ 191
+  by_cases hsmall : Q + 2 ^ 36 ≤ 2 ^ 191
   swap
   · -- the freshness term is at least one
     have h1 : (1 : ℝ) ≤ freshError Q := by
-      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 40 := by exact_mod_cast (not_le.mp hsmall).le
+      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 36 := by exact_mod_cast (not_le.mp hsmall).le
       unfold freshError
       have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
-      have h20 : (0 : ℝ) ≤ 20 / 2 ^ 128 := by positivity
+      have h20 : (0 : ℝ) ≤ ((Q : ℝ) + 2 ^ 36) / 2 ^ 309 := by positivity
       linarith
     calc _ ≤ (1 : ℝ≥0∞) := prEvent_le_one _
       _ = ENNReal.ofReal 1 := ENNReal.ofReal_one.symm

@@ -26,11 +26,12 @@ open scoped ENNReal
 /-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
 by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/
 noncomputable def leafBadTrue (Q : Nat) : ℚ :=
-  70 / 2 ^ 128 + 51 / 2 ^ 192 + 2 ^ 36 / 2 ^ 192 + (((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + 20 / 2 ^ 128) +
-    1 / 2 ^ 200
+  6 / 2 ^ 128 + 51 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
+    (((Q : ℚ) + 2 ^ 36) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309) + 1 / 2 ^ 200
 
 /-- **The bound on the leaves' bad histories that the fit asks**. -/
-noncomputable def leafBadBound (Q : Nat) : ℚ := ((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + 100 / 2 ^ 128
+noncomputable def leafBadBound (Q : Nat) : ℚ :=
+  ((Q : ℚ) + 2 ^ 40) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 37) / 2 ^ 309 + 100 / 2 ^ 128
 
 theorem leafBadTrue_nonneg (Q : Nat) : 0 ≤ leafBadTrue Q := by unfold leafBadTrue; positivity
 
@@ -93,8 +94,12 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
   have tH := lin_div_le (m := 40) (j := 200) hq0 le_rfl (by norm_num)
   have tB := lin_div_le (m := 40) (j := 191) hq0 le_rfl (by norm_num)
   have tD : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
-  have hε' : ε Q ≤ ((Q : ℚ) / 2 ^ 191 + 1 / 2 ^ 128) + 100 / 2 ^ 128 :=
-    by unfold leafBadBound at hε; linarith [tB]
+  have tK := lin_div_le (m := 37) (j := 200) hq0 (by norm_num) (by norm_num) (k := 309)
+  have tK' := lin_div_le (m := 36) (j := 200) hq0 (by norm_num) (by norm_num) (k := 309)
+  have tB' := lin_div_le (m := 36) (j := 191) hq0 le_rfl (by norm_num)
+  have hε' : ε Q ≤ ((Q : ℚ) / 2 ^ 191 + 1 / 2 ^ 128) + ((Q : ℚ) / 2 ^ 200 + 1 / 2 ^ 128) +
+      100 / 2 ^ 128 :=
+    by unfold leafBadBound at hε; linarith [tB, tK]
   have tD2 : m2Error ≤ 1 / 2 ^ 128 := by unfold m2Error; exact tD
   have hq' : (Q : ℚ) / 2 ^ 189 = 4 * ((Q : ℚ) / 2 ^ 191) := by
     rw [show (2 : ℚ) ^ 191 = 2 ^ 189 * 4 by norm_num]; field_simp
@@ -104,15 +109,15 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
     exact div_le_div_of_nonneg_left (by positivity) (by positivity) (by nlinarith [pow_pos (by norm_num : (0:ℚ) < 2) 191])
   have h51 : (0 : ℚ) ≤ 2 ^ 51 / 2 ^ 189 := by positivity
   unfold leaveErrorTight lazyErrorTight refusalErrorZk srcNodupError Complete.zkRefusalBound
-  have tFr := lin_div_le (m := 40) (j := 191) hq0 le_rfl (by norm_num)
   have tG : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := tD
   have hc : (1 : ℚ) / 2 ^ 120 = 256 / 2 ^ 128 := by norm_num
   have hq2 : ((Q : ℚ) + 2 ^ 51) / 2 ^ 189 = (Q : ℚ) / 2 ^ 189 + 2 ^ 51 / 2 ^ 189 := add_div _ _ _
   rw [hc, hq2]
   have hn : (0 : ℚ) ≤ (Q : ℚ) / 2 ^ 191 := by positivity
   have hU : (1 : ℚ) / 2 ^ 128 ≥ 0 := by positivity
-  nlinarith [tA, tS, tC, tH, tB, tFr, tD2, tG, hε', hq', h200, h51, hn, hU]
+  nlinarith [tA, tS, tC, tH, tB', tK', tD2, tG, hε', hq', h200, h51, hn, hU]
 
+set_option exponentiation.threshold 400 in
 /-- **The histories of the leaves turn bad within the true terms.** -/
 theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue Q) := by
   intro distinguisher Q hD
@@ -133,11 +138,20 @@ theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue 
   push_cast
   ring
 
+set_option exponentiation.threshold 400 in
 /-- The true terms are within the bound that the fit asks. -/
 theorem leafBadTrue_le (Q : Nat) : leafBadTrue Q ≤ leafBadBound Q := by
+  have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg Q
   have h1 : (51 : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 6) (by norm_num) (by norm_num)
   have h2 : (2 : ℚ) ^ 36 / 2 ^ 192 ≤ 1 / 2 ^ 128 := small_div (m := 36) le_rfl (by norm_num)
   have h3 : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := div_pow_le (by norm_num) (by norm_num)
+  have h4 : (1024 : ℚ) / 2 ^ 256 ≤ 1 / 2 ^ 128 := small_div (m := 10) (by norm_num) (by norm_num)
+  have h5 : ((Q : ℚ) + 2 ^ 36) / 2 ^ 191 ≤ ((Q : ℚ) + 2 ^ 40) / 2 ^ 191 :=
+    div_le_div_of_nonneg_right (by linarith [show (2 : ℚ) ^ 36 ≤ 2 ^ 40 by norm_num])
+      (by positivity)
+  have h6 : ((Q : ℚ) + 2 ^ 36) / 2 ^ 309 ≤ ((Q : ℚ) + 2 ^ 37) / 2 ^ 309 :=
+    div_le_div_of_nonneg_right (by linarith [show (2 : ℚ) ^ 36 ≤ 2 ^ 37 by norm_num])
+      (by positivity)
   unfold leafBadTrue leafBadBound
   linarith
 
