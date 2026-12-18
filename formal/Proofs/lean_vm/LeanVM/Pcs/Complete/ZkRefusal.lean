@@ -10,6 +10,10 @@ prover of the zero-knowledge layout refuses (every commitment it tries has an ou
 coordinate in `K`, or the opening it makes has a fold challenge of level `0` in `K`) on an
 admitted layout and a point that hides the data with probability at most
 `2^-120 + (Q + 2^51) / 2^189`.
+
+It is open. `zkRefusal_le_of_zk` (`ZkRefusalLazy.lean`) derives it from two facts of the
+zero-knowledge proof on its Merkle-lazy world, where the hashed inputs are fresh for the
+adversary, with errors that fit the bound.
 -/
 
 -- WORK IN PROGRESS: remove this option with the last `sorry` of the file.
@@ -31,6 +35,8 @@ def zkRefusalBound (Q : ℕ) : ℚ := 1 / 2 ^ 120 + ((Q : ℚ) + 2 ^ 51) / 2 ^ 1
 
 /-- **The refusals are rare.** -/
 theorem zkRefusal_le : ZkRefusalAtMost zkRefusalBound := by
+  -- TODO(zk): `zkRefusal_le_of_zk` at the Merkle-lazy world of the zero-knowledge proof
+  -- (`LazyLeReal`, `LazyRefusalRare`), once its errors fit (`refusalErrors_fit`).
   sorry
 
 end LeanPcs.Complete
