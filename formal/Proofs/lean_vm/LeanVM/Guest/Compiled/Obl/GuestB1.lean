@@ -10,8 +10,6 @@ public import LeanVM.Guest.Compiled.Obl.Guest
 public import LeanVM.Guest.B1.VerifySub.KnownAll
 public import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.Bits.Tables
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The bridge to B1
@@ -21,8 +19,8 @@ valuation, with no certificate:
 
 * `expPost_B1`: `exponent_tables`' relation is the exponent table and its window section (B1-a's
   `exponent_tables_holds`);
-* `vsFacts_B1`: `verify_sub`'s first `pos% «verify_sub» "fs0@4"` statements bound `dims_g[g^0]`
-  below `g^34` (`VerifySub.vsDimsKnown0_holds`), its first `End.vsTabsAt` put the window table at
+* `vsFacts_B1`: `verify_sub`'s first `End.vsDimsAt` statements bound `dims_g[g^0]` below `g^34`
+  (`VerifySub.vsDimsKnown0_holds`), its first `End.vsTabsAt` put the window table at
   `tabs`, `g_squares · g^winTabAt` with `g_squares` its argument `4` (`VerifySub.vsTabsT_holds` on
   the two statements before), its first `End.vsKbAt` the eight words of `kappa_base` below
   `kbBound` (`VerifySub.vsKnown_holds`, over the exponent table at its argument `4`).
@@ -42,7 +40,7 @@ theorem expPost_B1 : ExpPost := by
   intro rd a r h
   have := (B1.exponent_tables_holds rd a r).mp h
   match a, r, this with
-  | [], [q], h => exact h
+  | [], [q], h => exact ⟨h.1, h.2.1⟩
 
 theorem vs_body : (coreProgram.getD vsIdx default).body = Fn.body fn% «verify_sub» := rfl
 
@@ -74,18 +72,18 @@ theorem vsFacts_B1 : VsFacts := by
   simp only [vsFacts, List.mem_cons, List.mem_append, List.mem_map, List.mem_range] at hp
   rcases hp with (rfl | rfl | rfl | ⟨c, hc, rfl⟩) | ⟨c, hc, rfl⟩
   · rw [vs_body] at hl
-    exact memB_of (B1.VerifySub.vsDimsKnown0_holds L h1 h2 σ hl)
+    exact memB_of (B1.VerifySub.vsDimsKnown0_holds L h1 h2 rfl σ hl)
   · rw [vs_body] at hl
-    exact guestRel_memRel (by norm_num) (B1.VerifySub.vsDimsKnown0_holds L h1 h2 σ hl)
+    exact guestRel_memRel (by norm_num) (B1.VerifySub.vsDimsKnown0_holds L h1 h2 rfl σ hl)
   · rw [vs_takeTabs, holdsList_append, holdsList_noRet _ vs_noRetTabs] at hl
     obtain ⟨he, -⟩ := B1.VerifySub.vsTabsT_holds hl.2
     refine ⟨fun h => absurd h (by decide), fun _ n hn => ?_, fun h => absurd h (by decide)⟩
     rw [he]
     exact (B1.loadHolds_mul_gen_pow _ _ _ _ _).mpr (hex.2 n hn)
   · rw [vs_body] at hl
-    exact memB_of (B1.VerifySub.vsKnown_holds L h1 h2 σ hex.1 hl c hc)
+    exact memB_of (B1.VerifySub.vsKnown_holds L h1 h2 rfl σ hex.1 hl c hc)
   · rw [vs_body] at hl
-    exact guestRel_memRel (kbBound_lt c) (B1.VerifySub.vsKnown_holds L h1 h2 σ hex.1 hl c hc)
+    exact guestRel_memRel (kbBound_lt c) (B1.VerifySub.vsKnown_holds L h1 h2 rfl σ hex.1 hl c hc)
 
 variable {κ : ℕ} {W : World κ}
 

@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Compiler.Sound.Obl.World
 public import LeanVM.Guest.Compiled.Obl.Lookup
+public import LeanVM.Guest.Compiled.Obl.Lq
+public import LeanVM.Guest.Compiled.Obl.Os
 public import LeanVM.Guest.Compiled.Obl.Eval.All
 
 /-!
@@ -24,7 +26,7 @@ table with its window section, relation `1` the window table and the bounded wor
   facts (`evalVs`), which `VsFacts` states over the core program;
 * the functions of `guestXIdx` have their obligations by the analysis with `ext` sites and facts
   on their bodies (`guestX_obl`: `Obl.Lookup`, `Obl.Walk`, `Obl.Lq`, `Obl.Os`, their checks
-  evaluated in `Lookup`, `Eval/XMain`, `Eval/XLoop0`, `Eval/XLoop1`, `Eval/XLq`, `Eval/XOs0`,
+  evaluated in `Lookup`, `Eval/XWalk0`, `Eval/XWalk1`, `Eval/XWalkI`, `Eval/XLq`, `Eval/XOs0`,
   `Eval/XOs1`);
 * `exponent_tables` returns the exponent table and its window section (`ExpPost`, over the core
   program).
@@ -33,7 +35,7 @@ table with its window section, relation `1` the window table and the bounded wor
 core is `coreProgram` and whose `U` is `guestU`, from `ExpPost` and `VsFacts`. Neither mentions a
 certificate: they are B1's theorems' statements (`Obl/GuestB1.lean`). The guest's tables and the
 runs of the evaluations (`Obl/GuestXTab.lean`, `Obl/Eval/`, `xTab`, `guestXIdx`, `vsIdx`) are
-written by `lake exe guest-oblgen`; this file names functions by stable name only.
+written by `lake exe guest-oblgen`; this file names functions by stable name only (`fn_idx%`).
 -/
 
 namespace LeanVM.Guest.Compiled.Obl
@@ -45,7 +47,7 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Semantics Lean
 /-- **`exponent_tables` returns the exponent table and its window section** (B1-a's
 `exponent_tables_holds`). -/
 def ExpPost : Prop :=
-  ∀ (rd : Reader) (a r : List E), coreProgram.Rel rd "exponent_tables" a r →
+  ∀ (rd : Reader) (a r : List E), coreProgram.Rel rd fn_idx% «exponent_tables» a r →
     B1.ExpTables rd ((a ++ r).getD 0 0) ∧ B1.ExpWinTab rd ((a ++ r).getD 0 0)
 
 /-- **`verify_sub`'s facts** (B1-d's `vsDimsKnown0_holds`, `vsKnown_holds`, `vsTabsT_holds`): on a
@@ -67,8 +69,8 @@ theorem guest_chk {j : Nat} (hj : j < core_count%) (hs : guestSkip j = false) :
   exact this
 
 /-- The functions of `guestXIdx` are the families'. -/
-theorem guestX_cover : guestXIdx.all (fun j => lookTab.any (·.1 == j) || mainTab.any (·.1 == j) ||
-    loopTab.any (·.1 == j) || lqTab.any (·.1 == j) || osTab.any (·.1 == j)) = true := by
+theorem guestX_cover : guestXIdx.all (fun j => lookTab.any (·.1 == j) || walkTab.any (·.1 == j) ||
+    walkITab.any (·.1 == j) || lqTab.any (·.1 == j) || osTab.any (·.1 == j)) = true := by
   decide +kernel
 
 /-- **The obligations of the functions of `guestXIdx`.** -/
@@ -78,44 +80,44 @@ theorem guestX_obl : ∀ j ∈ guestXIdx, OblFn (coreProgram.getD j default) := 
   simp only [Bool.or_eq_true, beq_iff_eq, List.any_eq_true] at this
   rcases this with ((((⟨e, he, rfl⟩ | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩) | ⟨e, he, rfl⟩)
   · exact look_obl (lookTab_ok e he)
-  · exact main_obl (mainTab_ok e he)
-  · exact loop_obl (loopTab_ok e he)
+  · exact qw_obl (walkTab_ok e he)
+  · exact qwI_obl (walkITab_ok e he)
   · exact lq_obl (lqTab_ok e he)
   · exact os_obl (osTab_ok e he)
 
 /-! ## The table's postconditions and relations -/
 
 /-- A signature with an `xpost` is `exponent_tables`'. -/
-theorem sig_xpost {f : String} (h : (guestTab.sig f).xpost ≠ []) :
-    f = "exponent_tables" ∧ (guestTab.sig f).xpost = [(0, 0)] := by
+theorem sig_xpost {f : FnId} (h : (guestTab.sig f).xpost ≠ []) :
+    f = fn_idx% «exponent_tables» ∧ (guestTab.sig f).xpost = [(0, 0)] := by
   unfold Tab.sig at h ⊢
-  cases hf : guestTab.sigs.find? (fun p => Obl.nameKey p.1 == Obl.nameKey f) with
+  cases hf : guestTab.sigs.find? (fun p => Nat.beq p.1 f) with
   | none =>
     simp only [hf] at h
     exact absurd rfl h
   | some p =>
     simp only [hf] at h ⊢
     have hk := List.find?_some hf
-    rw [beq_iff_eq] at hk
+    rw [Nat.beq_eq] at hk
     obtain ⟨he, hx⟩ := guestTab_xpost p (List.mem_of_find?_eq_some hf) h
-    exact ⟨(nameKey_inj hk).symm.trans he, hx⟩
+    exact ⟨hk.symm.trans he, hx⟩
 
-/-- A signature with a postcondition is one of `postNames`'. -/
-theorem sig_post {f : String} (h : (guestTab.sig f).post ≠ []) : f ∈ postNames := by
+/-- A signature with a postcondition is one of `postIds`'. -/
+theorem sig_post {f : FnId} (h : (guestTab.sig f).post ≠ []) : f ∈ postIds := by
   unfold Tab.sig at h
-  cases hf : guestTab.sigs.find? (fun p => Obl.nameKey p.1 == Obl.nameKey f) with
+  cases hf : guestTab.sigs.find? (fun p => Nat.beq p.1 f) with
   | none =>
     simp only [hf] at h
     exact absurd rfl h
   | some p =>
     simp only [hf] at h
     have hk := List.find?_some hf
-    rw [beq_iff_eq] at hk
-    rw [← nameKey_inj hk]
+    rw [Nat.beq_eq] at hk
+    rw [← hk]
     exact guestTab_post p (List.mem_of_find?_eq_some hf) h
 
 theorem skip_post {j : Nat} (hs : guestSkip j = true) :
-    (coreProgram.getD j default).name ∉ postNames := by
+    (coreProgram.getD j default).id ∉ postIds := by
   have hm : j ∈ vsIdx :: guestXIdx := by
     simp only [guestSkip, Bool.or_eq_true, beq_iff_eq, List.contains_iff_mem] at hs
     rcases hs with rfl | hs
@@ -123,7 +125,7 @@ theorem skip_post {j : Nat} (hs : guestSkip j = true) :
     · exact List.mem_cons_of_mem _ hs
   have := List.all_eq_true.mp skip_names j hm
   intro h
-  have hc : postNames.contains (coreProgram.getD j default).name = true := List.contains_iff_mem.mpr h
+  have hc : postIds.contains (coreProgram.getD j default).id = true := List.contains_iff_mem.mpr h
   rw [show coreProgram.getD j default = Data.coreFunctions.getD j default from rfl] at hc
   rw [hc] at this
   exact absurd this (by decide)
@@ -159,7 +161,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
     subst hp
     rw [hW'] at h
     exact ⟨fun _ => hexp _ a r h, fun h1 => absurd h1 (by decide), fun h1 => absurd h1 (by decide)⟩
-  have hP : ∀ fn ∈ W.core, (guestTab.sig fn.name).post ≠ [] → chkFn guestTab fn = true := by
+  have hP : ∀ fn ∈ W.core, (guestTab.sig fn.id).post ≠ [] → chkFn guestTab fn = true := by
     intro fn hfn hpost
     rw [hW'] at hfn
     obtain ⟨j, hj, rfl⟩ := getD_of_mem hfn
@@ -177,7 +179,7 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
   by_cases hr : j ∈ guestXIdx
   · intro fp _ hpre
     rw [← World.params_vf hW htf fp, hU] at hpre
-    have h := guestX_obl j hr κ W.L hκ.1 hκ.2 W.C (W.vf tf.core.name fp) hC
+    have h := guestX_obl j hr κ W.L hκ.1 hκ.2 W.C (W.vf tf.core.id fp) hC
     rw [hjeq] at h
     rw [hU]
     exact h hpre
@@ -187,10 +189,10 @@ theorem guest_obligations_of (hW : W.Compiled) (hcore : W.p.map (·.core) = core
       (by rw [← hjeq]; exact evalVs) ?_
     intro σ hpre p hp hl
     rw [← hjeq] at hpre hl
-    obtain ⟨hname, hparams⟩ := vs_fn
+    obtain ⟨-, hid, hparams⟩ := vs_fn
     have hex : B1.ExpTables W.L.read (σ (.n 4)) ∧ B1.ExpWinTab W.L.read (σ (.n 4)) := by
       have := hpre.1.2.2 (4, 0) (by rw [show coreProgram.getD vsIdx default =
-        Data.coreFunctions.getD vsIdx default from rfl, hname, vs_xpre]; exact List.mem_singleton_self _)
+        Data.coreFunctions.getD vsIdx default from rfl, hid, vs_xpre]; exact List.mem_singleton_self _)
         (by rw [show coreProgram.getD vsIdx default = Data.coreFunctions.getD vsIdx default from rfl,
           hparams]; simp)
       rw [show coreProgram.getD vsIdx default = Data.coreFunctions.getD vsIdx default from rfl,

@@ -10,8 +10,6 @@ public import LeanVM.Guest.Compiled.Obl.GuestX
 public import LeanVM.Core.Renumber
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.VsAt
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 /-!
 # The guest's table
@@ -20,28 +18,30 @@ What each guest function asks of its callers and promises them, in the analysis'
 (`Obl.Sig`, indices into the arguments and, for `post`, into the arguments then the returns).
 Every entry is what a selector of the function, or of a function it is passed to, needs.
 
-* `verify_tables`: argument `9` below `g^34` (dispatched on), the word at argument `10` below
-  `g^34` (`dims_g[0]`, dispatched on), read (`memRel`);
+* `verify_tables`: argument `5` (`g_bus_mu`) below `g^34` (dispatched on), the word at argument
+  `6` below `g^34` (`dims_g[0]`, dispatched on), read (`memRel`);
 * `check_opening_terminal`: the eight words at argument `8` (`kappa_base`) below its arms, read;
 * `child_claim_list_any`, `child_claim_list_mono`: argument `6` below `g^17`; `claim_list_tail`:
   argument `2` below `g^17`, which `claim_list_chain` hands it from its argument `4`;
 * `gkr_layers__L0`, `__L1`: argument `4` below `g^4` (dispatched on);
-* `open_stacked__L0` to `__L10`: argument `0` below `g^4`, argument `10` (`tabs`) in relation `1`,
-  the window table (B1's `WinTabs`), which it hands its `level_positions` as their argument `8`;
+* `open_stacked__L0` to `__L10`: argument `0` (the rate's selector) below `g^4`, argument `7`
+  (`tabs`) in relation `1`, the window table (B1's `WinTabs`), which its dispatches into
+  `level_positions` read (`Obl.Os`);
 * `list_split`: return `2` below `g^17`; `log2_ceil_in_the_exponent__L0_L34`: return `0` below
   `g^34`;
 * relation `0`, the exponent table and its window section (B1's `ExpTables`, `ExpWinTab`):
-  `exponent_tables` returns one, `main_loop4` takes it as argument `14` and `verify_sub` as
+  `exponent_tables` returns one, `main_loop5` takes it as argument `5` and `verify_sub` as
   argument `4`, where B1's bounds on `dims_g` and `kappa_base` (`vsDimsKnown0_holds`,
   `vsKnown_holds`) and its window table read it;
 * `ext`: the functions of `xTab` (`Obl.GuestX`), whose preconditions are relations between their
-  arguments and memory, not of the table's form.
+  arguments and memory, not of the table's form, with the bounds `xTab` gives them (the level-0
+  walks' `zeros`, dispatched on, below `g^32`).
 
-`pows`: `g^255`, the bound of `main_loop2`'s range checks.
+`pows`: `g^255` and `g^127`, the bounds of `main_loop2`'s and `main_loop3`'s range checks.
 
 `guestXIdx` and `vsIdx` are written by `lake exe guest-oblgen` (`cli/GuestOblGen.lean`), which
-checks that every key of `guestTab` names a function of the guest and that `level_positions` and
-`open_stacked` have an entry each.
+checks that every key of `guestTab` names a function of the guest and that every `open_stacked`
+has an entry.
 -/
 
 namespace LeanVM.Guest.Compiled.Obl
@@ -54,81 +54,62 @@ open LeanVM.Compiler LeanVM.Compiler.Obl
 is `g^e` with `e < n`, for `n < 2^16`. -/
 def memRel (c n : Nat) : Nat := 2 ^ 32 + c * 2 ^ 16 + n
 
-/-- **The guest's table.** Every key is a literal (`name% s` elaborates to one): comparing strings
-is the costly step of evaluating the analysis in the kernel. -/
+/-- **The guest's table**, by function id. Every key is a numeral (`fn_idx% s` elaborates to
+one), which the kernel compares cheaply. -/
 def guestTab : Tab where
   sigs := [
-    ("verify_tables", { pre := [(9, 34)], mem := [(10, 0, 34)], xpre := [(10, memRel 0 34)] }),
-    ("check_opening_terminal", { mem := [(8, 0, 1), (8, 1, 31), (8, 2, 31), (8, 3, 31),
+    (fn_idx% «verify_tables», { pre := [(5, 34)], mem := [(6, 0, 34)], xpre := [(6, memRel 0 34)] }),
+    (fn_idx% «check_opening_terminal», { mem := [(8, 0, 1), (8, 1, 31), (8, 2, 31), (8, 3, 31),
       (8, 4, 31), (8, 5, 31), (8, 6, 31), (8, 7, 25)], xpre := [(8, memRel 0 1), (8, memRel 1 31),
       (8, memRel 2 31), (8, memRel 3 31), (8, memRel 4 31), (8, memRel 5 31), (8, memRel 6 31),
       (8, memRel 7 25)] }),
-    ("child_claim_list_any", { pre := [(6, 17)] }),
-    ("child_claim_list_mono", { pre := [(6, 17)] }),
-    ("claim_list_tail", { pre := [(2, 17)] }),
-    ("claim_list_chain", { pre := [(4, 17)] }),
-    ("gkr_layers__L0", { pre := [(4, 4)] }),
-    ("gkr_layers__L1", { pre := [(4, 4)] }),
-    ("list_split", { post := [(3, 17)] }),
-    ("log2_ceil_in_the_exponent__L0_L34", { post := [(2, 34)] }),
-    ("exponent_tables", { xpost := [(0, 0)] }),
-    (name% «main_loop4», { xpre := [(14, 0)] }),
-    ("verify_sub", { xpre := [(4, 0)] }),
-    ("level_positions__L12_L6", { xpre := [(8, 1)] }),
-    ("level_positions__L13_L7", { xpre := [(8, 1)] }),
-    ("level_positions__L14_L2", { xpre := [(8, 1)] }),
-    ("level_positions__L15_L3", { xpre := [(8, 1)] }),
-    ("level_positions__L16_L4", { xpre := [(8, 1)] }),
-    ("level_positions__L17_L5", { xpre := [(8, 1)] }),
-    ("level_positions__L18_L6", { xpre := [(8, 1)] }),
-    ("level_positions__L19_L7", { xpre := [(8, 1)] }),
-    ("level_positions__L20_L2", { xpre := [(8, 1)] }),
-    ("level_positions__L20_L8", { xpre := [(8, 1)] }),
-    ("level_positions__L21_L3", { xpre := [(8, 1)] }),
-    ("level_positions__L22_L4", { xpre := [(8, 1)] }),
-    ("level_positions__L23_L5", { xpre := [(8, 1)] }),
-    ("level_positions__L24_L6", { xpre := [(8, 1)] }),
-    ("level_positions__L25_L7", { xpre := [(8, 1)] }),
-    ("level_positions__L26_L2", { xpre := [(8, 1)] }),
-    ("level_positions__L27_L3", { xpre := [(8, 1)] }),
-    ("level_positions__L28_L4", { xpre := [(8, 1)] }),
-    ("open_stacked__L0", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L1", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L2", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L3", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L4", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L5", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L6", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L7", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L8", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L9", { pre := [(0, 4)], xpre := [(10, 1)] }),
-    ("open_stacked__L10", { pre := [(0, 4)], xpre := [(10, 1)] })] ++
-    xTab.map fun p => (p.1, { ext := true })
-  pows := [(9223372036854810629, 255)]
+    (fn_idx% «child_claim_list_any», { pre := [(6, 17)] }),
+    (fn_idx% «child_claim_list_mono», { pre := [(6, 17)] }),
+    (fn_idx% «claim_list_tail», { pre := [(2, 17)] }),
+    (fn_idx% «claim_list_chain», { pre := [(4, 17)] }),
+    (fn_idx% «gkr_layers__L0», { pre := [(4, 4)] }),
+    (fn_idx% «gkr_layers__L1», { pre := [(4, 4)] }),
+    (fn_idx% «list_split», { post := [(3, 17)] }),
+    (fn_idx% «log2_ceil_in_the_exponent__L0_L34», { post := [(2, 34)] }),
+    (fn_idx% «exponent_tables», { xpost := [(0, 0)] }),
+    (fn_idx% «main_loop5», { xpre := [(5, 0)] }),
+    (fn_idx% «verify_sub», { xpre := [(4, 0)] }),
+    (fn_idx% «open_stacked__L0», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L1», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L2», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L3», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L4», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L5», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L6», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L7», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L8», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L9», { pre := [(0, 4)], xpre := [(7, 1)] }),
+    (fn_idx% «open_stacked__L10», { pre := [(0, 4)], xpre := [(7, 1)] })] ++
+    xTab.map fun p => (p.1, { pre := p.2.1, ext := true })
+  pows := [(9223372036854810629, 255), (9223372036854775983, 127)]
 
 /-- The functions (by index in `coreProgram`) the analysis checks with `ext` sites and facts
 (`chkFnX`) instead of `chkFn`: the `open_stacked`, `level_queries` and `opening_queries`
-specializations and the latter's loop helpers (`GuestXTab`), the callers of `ext` functions and
-those whose selectors their own `ext` precondition bounds, and `verify_bus_gkr`, whose selectors
+specializations, the latter's loop helpers and `opening_first` (`GuestXTab`), the callers of `ext`
+functions and those whose selectors their own `ext` precondition bounds, and `verify_bus_gkr`, whose selectors
 read constant tables (`lookTab`). -/
 def guestXIdx : List Nat :=
-  [9, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 479, 480, 481, 482, 486, 487, 488, 489,
-  492, 493, 494, 495, 497, 498, 499, 500, 519, 520, 521, 522, 524, 525, 526, 527, 529, 530, 531,
-  532, 534, 535, 536, 537, 556, 557, 558, 559, 561, 562, 563, 564, 566, 567, 568, 569, 571, 572,
-  573, 574, 593, 594, 595, 596, 598, 599, 600, 601, 603, 604, 605, 606, 608, 609, 610, 611, 630,
-  631, 632, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 665, 666, 667,
-  668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 680, 681, 698, 699, 700, 701, 702,
-  703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 731, 732, 733, 734, 735, 736, 737,
-  738, 739, 740, 741, 742, 743, 744, 745, 746, 747, 764, 765, 766, 767, 768, 769, 770, 771, 772,
-  773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783, 803, 804, 805, 806, 807, 808, 809, 810,
-  811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 841, 842, 843, 844, 845, 846, 847,
-  848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 906, 913, 917, 920, 921, 942, 943,
-  964, 965, 986, 987, 1049, 1069, 1089, 1090, 1113, 1114, 1163, 1164, 1165, 1166, 1167, 1180, 1181,
-  1194, 1195, 1208, 1209, 1248, 1262, 1276, 1277, 1294, 1295]
+  [9, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 463, 464, 465, 466, 469, 470, 471, 472,
+  475, 476, 477, 478, 481, 482, 483, 484, 494, 495, 496, 497, 499, 500, 501, 502, 504, 505, 506,
+  507, 509, 510, 511, 512, 522, 523, 524, 525, 527, 528, 529, 530, 532, 533, 534, 535, 537, 538,
+  539, 540, 550, 551, 552, 553, 555, 556, 557, 558, 560, 561, 562, 563, 565, 566, 567, 568, 578,
+  579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 600, 601, 602,
+  603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 620, 621, 622, 623, 624,
+  625, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635, 636, 640, 641, 642, 643, 644, 645, 646,
+  647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 660, 661, 662, 663, 664, 665, 666, 667, 668,
+  669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 683, 684, 685, 686, 687, 688, 689, 690,
+  691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 705, 706, 707, 708, 709, 710, 711, 712,
+  713, 714, 715, 716, 717, 718, 719, 720, 721, 722, 723, 724, 756, 763, 767, 794, 807, 843, 849,
+  866, 867, 868, 869, 884, 885, 893, 909, 910, 913]
 
 /-- `verify_sub`, whose calls of `verify_tables` and `check_opening_terminal` take B1's bounds on
 `dims_g` and `kappa_base` as facts (`vsFacts`). -/
-def vsIdx : Nat := 18
+def vsIdx : Nat := 19
 
 /-- The functions the analysis without facts does not cover. -/
 def guestSkip (j : Nat) : Bool := j == vsIdx || guestXIdx.contains j
@@ -137,19 +118,17 @@ def guestSkip (j : Nat) : Bool := j == vsIdx || guestXIdx.contains j
 six tables' heights below `g^31`, keccak's `τ` below `g^25`. -/
 def kbBound (c : Nat) : Nat := [1, 31, 31, 31, 31, 31, 31, 25].getD c 0
 
-/-- **`verify_sub`'s facts from B1**: after its first `pos% «verify_sub» "fs0@4"` statements the
-word at `dims_g` is read and below `g^34` (`vsDimsKnown0_holds`, as `mem` and as `memRel`), before
-its call of `verify_tables` (`End.vsDimsAt`); before its dispatch to `open_stacked`
-(`End.vsTabsAt`) `tabs` is in relation `1`, the window table (`vsTabsT_holds`); before its call
-of `check_opening_terminal` (`End.vsKbAt`) the eight words at `kappa_base` are read and below
-`kbBound` (`vsKnown_holds`). -/
+/-- **`verify_sub`'s facts from B1**: before its call of `verify_tables` (`End.vsDimsAt`) the word
+at `dims_g` (`End.vsDims`) is read and below `g^34` (`vsDimsKnown0_holds`, as `mem` and as
+`memRel`); before its dispatch to `open_stacked` (`End.vsTabsAt`) `tabs` is in relation `1`, the
+window table (`vsTabsT_holds`); before its call of `check_opening_terminal` (`End.vsKbAt`) the eight
+words at `kappa_base` (`End.vsKb`) are read and below `kbBound` (`vsKnown_holds`). -/
 def vsFacts : List (Nat × Hyp) :=
-  (pos% «verify_sub» "fs0@4", .mem (.n (val% «verify_sub» "dims_g")) 0 34) ::
-    (pos% «verify_sub» "fs0@4", .rel (.n (val% «verify_sub» "dims_g")) (memRel 0 34)) ::
+  (End.vsDimsAt, .mem (.n End.vsDims) 0 34) ::
+    (End.vsDimsAt, .rel (.n End.vsDims) (memRel 0 34)) ::
     (End.vsTabsAt, .rel (.n End.vsTabs) 1) ::
-    ((List.range 8).map fun c => (End.vsKbAt, .mem (.n (val% «verify_sub» "kappa_base")) c (kbBound c))) ++
-    (List.range 8).map fun c =>
-      (End.vsKbAt, .rel (.n (val% «verify_sub» "kappa_base")) (memRel c (kbBound c)))
+    ((List.range 8).map fun c => (End.vsKbAt, .mem (.n End.vsKb) c (kbBound c))) ++
+    (List.range 8).map fun c => (End.vsKbAt, .rel (.n End.vsKb) (memRel c (kbBound c)))
 
 end
 end LeanVM.Guest.Compiled.Obl
