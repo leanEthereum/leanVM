@@ -44,6 +44,7 @@ public import LeanVM.Pcs.Sound.GhostRun
 public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Main
 public import LeanVM.Pcs.Sound.Moves
+public import LeanVM.Pcs.Sound.Natural
 public import LeanVM.Pcs.Sound.OodBind
 public import LeanVM.Pcs.Sound.PartialPoint
 public import LeanVM.Pcs.Sound.PcsExtractor
