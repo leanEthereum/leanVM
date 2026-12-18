@@ -49,7 +49,6 @@ public import LeanVM.Pcs.Sound.OodBind
 public import LeanVM.Pcs.Sound.PartialPoint
 public import LeanVM.Pcs.Sound.PcsExtractor
 public import LeanVM.Pcs.Sound.Rpm.Commit
-public import LeanVM.Pcs.Sound.Rpm.Cost
 public import LeanVM.Pcs.Sound.Rpm.Det
 public import LeanVM.Pcs.Sound.Rpm.Experiment
 public import LeanVM.Pcs.Sound.Rpm.Rom
