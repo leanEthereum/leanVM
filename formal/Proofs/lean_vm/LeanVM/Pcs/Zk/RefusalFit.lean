@@ -117,6 +117,7 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
   have hU : (1 : ℚ) / 2 ^ 128 ≥ 0 := by positivity
   nlinarith [tA, tS, tC, tH, tB', tK', tD2, tG, hε', hq', h200, h51, hn, hU]
 
+set_option exponentiation.threshold 400 in
 /-- **The histories of the leaves turn bad within the true terms.** -/
 theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue Q) := by
   intro distinguisher Q hD
