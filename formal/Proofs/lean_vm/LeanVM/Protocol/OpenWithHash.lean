@@ -207,6 +207,16 @@ def HashKit.keccak : HashKit 4 where
   rootLength_pos := by norm_num
   width_le := by norm_num
 
+@[simp] theorem HashKit.keccak_tag : HashKit.keccak.tag = [] := rfl
+
+@[simp] theorem HashKit.keccak_takeRoot : HashKit.keccak.takeRoot = takeDigest := rfl
+
+@[simp] theorem HashKit.keccak_scalars : HashKit.keccak.scalars = digestHalves := rfl
+
+@[simp] theorem HashKit.keccak_ofScalars : HashKit.keccak.ofScalars = digestFromHalves := rfl
+
+@[simp] theorem HashKit.keccak_rootBytes : HashKit.keccak.rootBytes = digestBytes := rfl
+
 /-! ## The leaves -/
 
 /-- The distinct positions of an opening, ascending. -/
