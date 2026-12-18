@@ -57,8 +57,12 @@ public import LeanVM.Pcs.Sound.Rpm.Duplex
 public import LeanVM.Pcs.Sound.Rpm.Experiment
 public import LeanVM.Pcs.Sound.Rpm.Rom
 public import LeanVM.Pcs.Sound.Rpm.Transfer
-public import LeanVM.Pcs.Sound.Rpm.WithHash
 public import LeanVM.Pcs.Sound.Seedings
+public import LeanVM.Pcs.Sound.VerifierPack
+public import LeanVM.Pcs.Sound.VerifierCost
+public import LeanVM.Pcs.Sound.VerifierDuplex
+public import LeanVM.Pcs.Sound.VerifierReal
+public import LeanVM.Pcs.Sound.Verifier
 public import LeanVM.Pcs.Sound.VerifierRun
 public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
