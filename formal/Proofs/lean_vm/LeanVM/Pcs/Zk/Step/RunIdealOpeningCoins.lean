@@ -20,7 +20,8 @@ opening, the challenges of level `0` are six uniform fold challenges and positio
   uniform draw of its own, whether a proof of work left it or not.
 * **The bound of the levels** (`walkBound_whirLevels_le`): the fold challenges of the first
   level, the positions that `sampleQueries` gives on uniform challenges, and no opening of the
-  committed matrix `0` after that level (`noZero_whirLevels`).
+  committed matrix `0` after that level (`noZero_whirLevels`). The program is worth, at its end,
+  one if more challenges make the event hold and zero otherwise (`endValue`).
 -/
 
 @[expose] public section
@@ -50,18 +51,23 @@ theorem challengesOf_prefix_append (h h' : History) :
   rw [challengesOf_append]
   exact List.prefix_append _ _
 
+/-- A scalar sent adds no position. -/
 theorem zeroQueries_snoc_send (h : History) (x : E) :
     zeroQueries (h ++ [⟨.send x, ()⟩]) = zeroQueries h := by simp [zeroQueries, coinsOf]
 
+/-- A challenge adds no position. -/
 theorem zeroQueries_snoc_sample (h : History) (c : E) :
     zeroQueries (h ++ [⟨.sample, c⟩]) = zeroQueries h := by simp [zeroQueries, coinsOf]
 
+/-- A proof of work adds no position. -/
 theorem zeroQueries_snoc_grind (h : History) :
     zeroQueries (h ++ [⟨.grind, ()⟩]) = zeroQueries h := by simp [zeroQueries, coinsOf]
 
+/-- A commitment adds no position. -/
 theorem zeroQueries_snoc_commit (h : History) (word : Word) :
     zeroQueries (h ++ [⟨.commit word, ()⟩]) = zeroQueries h := by simp [zeroQueries, coinsOf]
 
+/-- The rows sent add no position. -/
 theorem zeroQueries_snoc_rows (h : History) (opened : List (List K)) :
     zeroQueries (h ++ [⟨.rows opened, ()⟩]) = zeroQueries h := by simp [zeroQueries, coinsOf]
 
@@ -312,6 +318,7 @@ theorem walkBound_bind (τ : List E → List Nat → ℝ≥0∞)
 variable {φ : A → List Nat → List E → List Nat → ℝ≥0∞} {hts : List Nat} {cs : List E}
   {qs : List Nat}
 
+/-- A challenge is worth the average over its values, each joining the challenges. -/
 theorem walkBound_sampleChallenge (τ : List E → List Nat → ℝ≥0∞)
     (φ : E → List Nat → List E → List Nat → ℝ≥0∞) (hts : List Nat) (cs : List E)
     (qs : List Nat) :
@@ -333,11 +340,13 @@ theorem walkBound_sample_le_bind {φ : E → List Nat → List E → List Nat �
   rw [walkBound_sampleChallenge, prEvent_bind_eq_sum]
   exact Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl (h c)
 
+/-- A scalar read is worth the worst of its values. -/
 theorem walkBound_readScalar (τ : List E → List Nat → ℝ≥0∞)
     (φ : E → List Nat → List E → List Nat → ℝ≥0∞) (hts : List Nat) (cs : List E)
     (qs : List Nat) :
     walkBound τ φ VerifierProgram.readScalar hts cs qs = ⨆ x, φ x hts cs qs := rfl
 
+/-- A commitment read adds its height. -/
 theorem walkBound_readCommitment (τ : List E → List Nat → ℝ≥0∞)
     (φ : Unit → List Nat → List E → List Nat → ℝ≥0∞) (height width row : Nat) (hts : List Nat)
     (cs : List E) (qs : List Nat) :
@@ -432,6 +441,7 @@ def OnlySamples {A : Type} : VerifierProgram A → Prop
   | .sample k => ∀ c, OnlySamples (k c)
   | _ => False
 
+/-- Sequencing. -/
 theorem OnlySamples.bind {A B : Type} {f : A → VerifierProgram B}
     (hf : ∀ a, OnlySamples (f a)) :
     ∀ P : VerifierProgram A, OnlySamples P → OnlySamples (P.bind f)
@@ -486,6 +496,7 @@ def NoZero {A : Type} : VerifierProgram A → Prop
   | .commit _ _ _ k => NoZero k
   | .query i _ k => i ≠ 0 ∧ ∀ rows, NoZero (k rows)
 
+/-- Sequencing. -/
 theorem NoZero.bind {A B : Type} {P : VerifierProgram A} {f : A → VerifierProgram B}
     (hP : NoZero P) (hf : ∀ a, NoZero (f a)) : NoZero (P.bind f) := by
   induction P with
@@ -497,11 +508,13 @@ theorem NoZero.bind {A B : Type} {P : VerifierProgram A} {f : A → VerifierProg
   | commit h w r k ih => exact ih hP
   | query i ps k ih => exact ⟨hP.1, fun rows ↦ ih rows (hP.2 rows)⟩
 
+/-- A program that only samples opens nothing. -/
 theorem noZero_of_onlySamples {A : Type} : ∀ P : VerifierProgram A, OnlySamples P → NoZero P
   | .ret _, _ => trivial
   | .sample k, h => fun c ↦ noZero_of_onlySamples (k c) (h c)
   | .fail, h | .read _, h | .grind _ _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
 
+/-- Reading scalars opens nothing. -/
 theorem noZero_readScalars : ∀ n, NoZero (VerifierProgram.readScalars n)
   | 0 => trivial
   | n + 1 => by
@@ -509,6 +522,7 @@ theorem noZero_readScalars : ∀ n, NoZero (VerifierProgram.readScalars n)
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     exact NoZero.bind (fun _ ↦ trivial) fun _ ↦ NoZero.bind (noZero_readScalars n) fun _ ↦ trivial
 
+/-- Sampling challenges opens nothing. -/
 theorem noZero_sampleChallenges : ∀ n, NoZero (VerifierProgram.sampleChallenges n)
   | 0 => trivial
   | n + 1 => by
@@ -517,13 +531,16 @@ theorem noZero_sampleChallenges : ∀ n, NoZero (VerifierProgram.sampleChallenge
     exact NoZero.bind (fun _ ↦ trivial) fun _ ↦
       NoZero.bind (noZero_sampleChallenges n) fun _ ↦ trivial
 
+/-- A proof of work opens nothing. -/
 theorem noZero_grindProofOfWork (bits : Nat) :
     NoZero (VerifierProgram.grindProofOfWork bits) := by
   by_cases h : bits = 0 <;> simp [VerifierProgram.grindProofOfWork, h, NoZero]
 
+/-- A check opens nothing. -/
 theorem noZero_require (c : Prop) [Decidable c] : NoZero (VerifierProgram.require c) := by
   by_cases h : c <;> simp [VerifierProgram.require, h, NoZero]
 
+/-- Reading a round polynomial opens nothing. -/
 theorem noZero_roundPoly (count : Nat) (claim : E) (equality : Option E) :
     NoZero (sumcheckRoundPoly count claim equality) := by
   cases equality with
@@ -536,6 +553,7 @@ theorem noZero_roundPoly (count : Nat) (claim : E) (equality : Option E) :
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     exact NoZero.bind (noZero_readScalars _) fun _ ↦ trivial
 
+/-- A sumcheck opens nothing. -/
 theorem noZero_sumcheck (count : Nat) : ∀ (equalities : List (Option E)) (claim : E),
     NoZero (sumcheck claim count equalities)
   | [], _ => trivial
@@ -545,6 +563,7 @@ theorem noZero_sumcheck (count : Nat) : ∀ (equalities : List (Option E)) (clai
     exact NoZero.bind (noZero_roundPoly _ _ _) fun _ ↦ NoZero.bind (fun _ ↦ trivial) fun _ ↦
       NoZero.bind (noZero_sumcheck count equalities _) fun _ ↦ trivial
 
+/-- The fold rounds open nothing. -/
 theorem noZero_foldRounds (bits : Nat) : ∀ (rounds : Nat) (claim : E),
     NoZero (LeanPcs.foldRounds bits rounds claim)
   | 0, _ => trivial
@@ -757,16 +776,18 @@ theorem idealRun_le_walkBound {A β : Type} (Ev : List E → List Nat → Prop)
 
 /-- **The end value of an event**: one if more challenges make the event hold, zero
 otherwise. -/
-noncomputable def reach (Ev : List E → List Nat → Prop) (cs : List E) (qs : List Nat) : ℝ≥0∞ :=
+noncomputable def endValue (Ev : List E → List Nat → Prop) (cs : List E) (qs : List Nat) : ℝ≥0∞ :=
   ⨆ cs', ⨆ (_ : Ev (cs ++ cs') qs), 1
 
-theorem one_le_reach (Ev : List E → List Nat → Prop) (cs cs' : List E) (qs : List Nat)
-    (h : Ev (cs ++ cs') qs) : 1 ≤ reach Ev cs qs :=
+/-- The end value is one where more challenges make the event hold. -/
+theorem one_le_endValue (Ev : List E → List Nat → Prop) (cs cs' : List E) (qs : List Nat)
+    (h : Ev (cs ++ cs') qs) : 1 ≤ endValue Ev cs qs :=
   le_iSup₂ (f := fun cs' (_ : Ev (cs ++ cs') qs) ↦ (1 : ℝ≥0∞)) cs' h
 
-theorem reach_snoc_le (Ev : List E → List Nat → Prop) (cs : List E) (c : E) (qs : List Nat) :
-    reach Ev (cs ++ [c]) qs ≤ reach Ev cs qs :=
-  iSup₂_le fun cs' h ↦ one_le_reach Ev cs ([c] ++ cs') qs (by rwa [← List.append_assoc])
+/-- The end value does not grow with the challenges. -/
+theorem endValue_snoc_le (Ev : List E → List Nat → Prop) (cs : List E) (c : E) (qs : List Nat) :
+    endValue Ev (cs ++ [c]) qs ≤ endValue Ev cs qs :=
+  iSup₂_le fun cs' h ↦ one_le_endValue Ev cs ([c] ++ cs') qs (by rwa [← List.append_assoc])
 
 /-- **The bound of the levels, the first not the last**, from no fold challenge, the tree of the
 committed matrix `0` of height `h0`: the event is at most as likely as that more challenges make
@@ -775,7 +796,7 @@ query sampling of that level gives on uniform challenges, in the tree. -/
 theorem walkBound_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)
     (basis : List E → E) (level : Whir.Level) (bits : Nat) (rest : List Level)
     (hrest : rest ≠ []) (s : WhirState) (hs : s.alphas = []) (h0 : Nat) (cs : List E) :
-    walkBound (reach Ev) (fun _ _ cs qs ↦ reach Ev cs qs)
+    walkBound (endValue Ev) (fun _ _ cs qs ↦ endValue Ev cs qs)
         (LeanPcs.whirLevels logN lf basis 0 (⟨level, bits⟩ :: rest) s) [h0] cs [] ≤
       Pr{let b ← ($ᵗ (Fin level.fold → E)) >>= fun a ↦
           sampleRun (sampleQueries (logN - level.fold + level.logInvRate) level.queries) >>=
@@ -802,7 +823,7 @@ theorem walkBound_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : N
     refine walkBound_sample_le fun lam ↦ ?_
     rw [walkBound_bind, walkBound_queryOpenings_zero (height := h0) _ rfl]
     refine iSup_le fun rows ↦ ?_
-    refine (walkBound_le_of_noZero _ (reach_snoc_le Ev) _ _ _ _
+    refine (walkBound_le_of_noZero _ (endValue_snoc_le Ev) _ _ _ _
       (noZero_whirLevels _ _ _ _ _ _ (by decide))).trans ?_
     refine iSup₂_le fun cs' h ↦ one_le_prEvent_pure ⟨cs₁ ++ cs₂ ++ [lam] ++ cs', ?_⟩
     simpa [List.append_assoc] using h
@@ -888,8 +909,8 @@ theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
   injection hrest with _ hrest
   subst hrest
   -- the run is within the bound of the levels
-  have key := idealRun_le_walkBound (coinsEvent (B p z)) (reach (coinsEvent (B p z)))
-    (one_le_reach _) _ (k0 ε) _ state [] _ [] [] [⟨.sample, ε⟩] false (pure none) (hwf ε)
+  have key := idealRun_le_walkBound (coinsEvent (B p z)) (endValue (coinsEvent (B p z)))
+    (one_le_endValue _) _ (k0 ε) _ state [] _ [] [] [⟨.sample, ε⟩] false (pure none) (hwf ε)
     (.inl rfl)
     (show [(levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)].map (·.1) =
