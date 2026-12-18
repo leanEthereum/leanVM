@@ -20,7 +20,7 @@ import VCVio.EvalDist.Monad.Basic
 
 `common`'s two-oracle transfer (`Common.transfer2`) is stated on states split into a digest part
 `Dg`, the rest of the rate `E` and the capacity, for a padding into blocks `Dg × E`. A verifier
-hashes to digests `D` on lanes and permutes lane states (`HashCalls D`). A `SpongeKit D Dg E` holds
+hashes to digests `D` on lanes and permutes lane states (`CallsOf D`). A `SpongeKit D Dg E` holds
 what relates the two: the padding, the bijections of the states and of the digests, the initial
 state and the non-final blocks. leanVM's Keccak-256 is one (`keccakKit`, `RomRelabel.lean`), and
 leanPCS's SHAKE256-320 with Keccak-256 another (`LeanPcs.pcsKit`).
@@ -77,7 +77,7 @@ abbrev HFSpecOf (Dg E : Type) := unifSpec + HFSOf Dg E
 abbrev D2SpecOf (Dg E : Type) := Common.dSpec2 Bytes Dg (Common.SpState Dg E Common.KCap)
 
 /-- A verifier's calls, with coins. -/
-abbrev CSpecOf (D : Type) := unifSpec + HashCalls D
+abbrev CSpecOf (D : Type) := unifSpec + CallsOf D
 
 /-! ## Costs, for any oracles -/
 
@@ -126,7 +126,7 @@ def logRel : QueryImpl (Common.permutationOracleSpec KeccakState)
   StateT.mk fun T ↦ (fun a ↦ (a, T ++ [(q, a)])) <$> K.relP q
 
 /-- The calls of a verifier, read on split states. -/
-def toRHF : QueryImpl (HashCalls D) (OracleComp (HFSpecOf Dg E))
+def toRHF : QueryImpl (CallsOf D) (OracleComp (HFSpecOf Dg E))
   | .inl m => K.digest.symm <$> Common.hQuery (E := E) (C := Common.KCap) m
   | .inr s => K.state.symm <$> Common.fQuery (Msg := Bytes) (K.state s)
 
@@ -139,7 +139,7 @@ def ofRHF : QueryImpl (HFSpecOf Dg E) (OracleComp (CSpecOf D))
     (liftM ((CSpecOf D).query (.inr (.inr (K.state.symm x)))) : OracleComp (CSpecOf D) KeccakState)
 
 /-- A cache of the oracles on split states, read on lanes. -/
-def cmap (c : (HFSOf Dg E).QueryCache) : (HashCalls D).QueryCache :=
+def cmap (c : (HFSOf Dg E).QueryCache) : (CallsOf D).QueryCache :=
   QueryCache.ofFn fun
     | .inl m => (c (.inl m)).map K.digest.symm
     | .inr s => (c (.inr (K.state s))).map K.state.symm
@@ -154,7 +154,7 @@ def hashWith {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) 
 /-- **A verifier's calls in the random-permutation model**: the hash is the kit's sponge over the
 lazily sampled permutation, the permutation is itself. -/
 noncomputable def real :
-    QueryImpl (HashCalls D) (StateT (Common.PermutationEdges KeccakState) ProbComp)
+    QueryImpl (CallsOf D) (StateT (Common.PermutationEdges KeccakState) ProbComp)
   | .inl x => K.hashWith lazyPermutationForward x
   | .inr s => lazyPermutationForward s
 
@@ -163,7 +163,7 @@ lazily sampled permutation from no edge, then a computation `V` over the calls o
 hash the kit's sponge over the same permutation. -/
 noncomputable def detRun {α β : Type}
     (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (V : α → OracleComp (HashCalls D) β) : ProbComp (α × β) := do
+    (V : α → OracleComp (CallsOf D) β) : ProbComp (α × β) := do
   let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])
   let v ← (simulateQ K.real (V z)).run' perms
   return (z, v)
@@ -236,9 +236,9 @@ theorem cmap_inr_symm (c : (HFSOf Dg E).QueryCache) (x : Common.SpState Dg E Com
 /-! ## The verifier's queries read on split states -/
 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
-theorem step_toRHF (t : (HashCalls D).Domain) (c : (HFSOf Dg E).QueryCache) :
+theorem step_toRHF (t : (CallsOf D).Domain) (c : (HFSOf Dg E).QueryCache) :
     Prod.map id K.cmap <$> (((HFSOf Dg E).romImpl ∘ₛ K.toRHF) t).run c =ᵈ
-      ((HashCalls D).randomOracle t).run (K.cmap c) := by
+      ((CallsOf D).randomOracle t).run (K.cmap c) := by
   rcases t with m | x
   · rw [QueryImpl.apply_compose]
     simp only [toRHF, simulateQ_map, StateT.run_map, Common.run_hq, Functor.map_map]
@@ -270,9 +270,9 @@ theorem step_toRHF (t : (HashCalls D).Domain) (c : (HFSOf Dg E).QueryCache) :
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
 /-- **The verifier's queries read on split states**: against `common`'s two random oracles, the
 outputs are those against the two random oracles of the calls, the caches related by `cmap`. -/
-theorem run'_toRHF {β : Type} (V : OracleComp (HashCalls D) β) (c : (HFSOf Dg E).QueryCache) :
+theorem run'_toRHF {β : Type} (V : OracleComp (CallsOf D) β) (c : (HFSOf Dg E).QueryCache) :
     (simulateQ (HFSOf Dg E).romImpl (simulateQ K.toRHF V)).run' c =ᵈ
-      (simulateQ (HashCalls D).randomOracle V).run' (K.cmap c) := by
+      (simulateQ (CallsOf D).randomOracle V).run' (K.cmap c) := by
   rw [← QueryImpl.simulateQ_compose]
   exact Common.run'_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True) K.cmap
     (fun _ _ _ _ _ ↦ trivial) (fun t c _ ↦ K.step_toRHF t c) V c trivial
@@ -282,7 +282,7 @@ theorem run'_toRHF {β : Type} (V : OracleComp (HashCalls D) β) (c : (HFSOf Dg 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
 theorem step_ofRHF (t : (HFSpecOf Dg E).Domain) (c : (HFSOf Dg E).QueryCache) :
     Prod.map id K.cmap <$> ((HFSOf Dg E).romImpl t).run c =ᵈ
-      (((HashCalls D).romImpl ∘ₛ K.ofRHF) t).run (K.cmap c) := by
+      (((CallsOf D).romImpl ∘ₛ K.ofRHF) t).run (K.cmap c) := by
   rcases t with n | m | x
   · rw [QueryImpl.apply_compose]
     simp only [ofRHF, simulateQ_spec_query, roSim.run_apply_inl, Functor.map_map]
@@ -320,7 +320,7 @@ omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
 the calls (with coins), it is the computation against `common`'s two random oracles, the final
 cache read through `cmap`. -/
 theorem run_ofRHF {α : Type} (X : OracleComp (HFSpecOf Dg E) α) (c : (HFSOf Dg E).QueryCache) :
-    (simulateQ (HashCalls D).romImpl (simulateQ K.ofRHF X)).run (K.cmap c) =ᵈ
+    (simulateQ (CallsOf D).romImpl (simulateQ K.ofRHF X)).run (K.cmap c) =ᵈ
       Prod.map id K.cmap <$> (simulateQ (HFSOf Dg E).romImpl X).run c := by
   rw [← QueryImpl.simulateQ_compose]
   exact (Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True) K.cmap
@@ -355,7 +355,7 @@ theorem RR_hfEmbed_toRHF_H (m : Bytes) :
 omit [SampleableType D] in
 /-- **The verifier's queries on split states in the real world are the verifier's queries in the
 random-permutation model**, the permutation's edges read on lanes. -/
-theorem post_relabel {β : Type} (X : OracleComp (HashCalls D) β)
+theorem post_relabel {β : Type} (X : OracleComp (CallsOf D) β)
     (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) :
     Prod.map id (logMap K.state.symm) <$>
         (simulateQ (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) X).run s =ᵈ
@@ -373,7 +373,7 @@ theorem post_relabel {β : Type} (X : OracleComp (HashCalls D) β)
     exact h
 
 omit [SampleableType D] in
-theorem post_relabel' {β : Type} (X : OracleComp (HashCalls D) β)
+theorem post_relabel' {β : Type} (X : OracleComp (CallsOf D) β)
     (s : Common.PermutationEdges (Common.SpState Dg E Common.KCap)) :
     (simulateQ (K.RR ∘ₛ Common.hfEmbed ∘ₛ K.toRHF) X).run' s =ᵈ
       (simulateQ K.real X).run' (logMap K.state.symm s) := by
@@ -416,13 +416,13 @@ theorem realGame2_eq {δ : Type} (X : OracleComp (D2SpecOf Dg E) δ) :
 
 /-- The game of an honest computation: nothing before, no adversary, then the computation with
 the hash and the direct permutation calls. -/
-def honestGame {β : Type} (X : OracleComp (HashCalls D) β) : OracleComp (D2SpecOf Dg E) β :=
+def honestGame {β : Type} (X : OracleComp (CallsOf D) β) : OracleComp (D2SpecOf Dg E) β :=
   Common.rpmGame2 (pure ()) (fun _ ↦ (pure () : OracleComp (RSpecOf Dg E) Unit))
     (fun _ _ ↦ simulateQ K.toRHF X)
 
 omit [SampleableType D] in
 /-- **An honest computation in the random-permutation model is the real world of its game.** -/
-theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp (HashCalls D) β) :
+theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp (CallsOf D) β) :
     (simulateQ K.real X).run' [] =ᵈ Common.realGame2 K.pad K.iv (K.honestGame X) := by
   rw [realGame2_eq, honestGame, Common.rpmGame2]
   simp only [simulateQ_pure, pure_bind]
