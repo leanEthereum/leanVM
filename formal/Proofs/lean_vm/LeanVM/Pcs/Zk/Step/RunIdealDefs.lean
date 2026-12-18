@@ -279,8 +279,9 @@ most `N + Q₂ + 2^34` from states of size `N`, over `2^192`. -/
 noncomputable def hitErr (N Q₂ : Nat) : ℝ := ((N : ℝ) + Q₂ + 2 ^ 34) / 2 ^ 192
 
 /-- **The error of the opening after its first challenge** from states of size `N`: an input of
-`π` is not new, its capacity that of an earlier input, at one of the fewer than `2^32` calls. -/
-noncomputable def openErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 40) / 2 ^ 400
+`π` is not new, its capacity that of an earlier input, at one of the calls of the opening, of
+which the driver's budget allows fewer than `2^81`. -/
+noncomputable def openErr (N : Nat) : ℝ := ((N : ℝ) + 2 ^ 40) / 2 ^ 380
 
 end LeanPcs.Zk
 
