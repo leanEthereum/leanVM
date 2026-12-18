@@ -102,7 +102,7 @@ theorem stmtCert_bound (h : List Ev) :
 
 /-- Some boundary prefix of the extracted history of the seeded verifier's run of `P` on `π`,
 under the answers of the cache `c` to both oracles, is doomed. -/
-def DoomedRun {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seed) (π : Proof)
+def DoomedRun {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G) (σ : Seed 4) (π : Proof)
     (c : KeccakCalls.QueryCache) : Prop :=
   ∃ h₀, h₀ <+: extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) σ P π ∧
     Boundary h₀ ∧ C.D h₀

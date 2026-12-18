@@ -1,25 +1,22 @@
 module
 
-public import LeanVM.Pcs.Complete.Experiment
-public import LeanVM.Pcs.Complete.PotLook
+public import LeanVM.Pcs.Complete.Honest
 public import LeanVM.Protocol.Compile.Rom.Complete
 
 /-!
-# The rejections of the honest opening in the random-oracle model
+# The rejections of the honest side in the random-oracle model
 
-Against the two random oracles, the honest opening fails only two ways: a proof of work whose
-`2^25` nonces all fail, and a code switch whose pad weights `β` are all zero. Each is bounded by a
-potential of the oracles' log:
+Against the two random oracles, the honest side (`honestV`) says false only at a proof of work
+whose `2^25` nonces all fail. leanVM's potential of the oracles' log bounds it (`powPot`,
+`Compile/Rom/Complete.lean`): over the proof-of-work positions in the log, the chance that the
+untried nonces all fail a grind of `Whir.queryGrindingBits` bits, which every grind of the
+opening is at most.
 
-* `powPot` (`Compile/Rom/Complete.lean`): over the proof-of-work positions in the log, the chance
-  that the untried nonces all fail;
-* `zeroPot`: the number of permutation answers in the log whose challenge (`challengeOf`) is zero.
-  A fresh answer adds one with probability `2^-192` (`zeroPot_stepF`). Every challenge of a run is
-  the challenge of an answer in the log, so an all-zero `β` makes `zeroPot` at least one.
-
-`one_le_pot_of_look`: if the honest side rejects a ticket of a valid shape with every query answered
-from a log, the sum of the two potentials is at least one. `prEvent_romExperiment_le_pot`: the
-rejection's probability is at most `(1 - 2^-17)^(2^25) + 2^-192` per query.
+* `grindRun_eq_some_false`: the run with the roots given says false only at a proof-of-work
+  search that finds no nonce, at a sponge the prover keeps;
+* `one_le_powPot_of_findNonceM`: such a search failing against a log costs a whole proof of work;
+* `prEvent_romExperiment_le`: after any adversary of `QA` queries, the honest side says false on
+  a valid shape with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`.
 -/
 
 @[expose] public section
@@ -29,112 +26,158 @@ namespace LeanPcs.Complete
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
 open LeanVM.Protocol.Rom
+open LeanVM.Protocol.EndToEnd.Sound (Moves)
+open LeanVM.Prover (Script findNonceM)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **The zero challenges of a log**: the number of its permutation answers whose challenge is
-zero. -/
-noncomputable def zeroPot (ℓ : Log) : ℝ≥0∞ :=
-  ((rightOf ℓ).filter fun e ↦ challengeOf e.2 = 0).length
+/-! ## Where the run fails -/
 
-/-- **The potential of the honest opening**: the proofs of work's and the zero challenges'. -/
-noncomputable def pot (ℓ : Log) : ℝ≥0∞ :=
-  powPot Whir.queryGrindingBits proverFuel ℓ + zeroPot ℓ
+/-- **The run with the roots given says false only at a proof of work.** If every proof of work
+of the program asks for at most `B` bits and the run, with the calls answered in `Option`, says
+false, then some proof-of-work search of at most `B` bits finds no nonce below the fuel, at a
+sponge the prover keeps. -/
+theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B : ℕ)
+    {A B' : Type} {c : Prop} {Q G : A → Prop} :
+    ∀ (P : VerifierProgram A) (S : Option (Script B')) (sp : Sponge) (cs : List (ℕ × Word))
+      (roots : List Digest320), Moves (· ≤ B) c Q G P → ProverSp sp →
+      grindRun (M := Option) F fuel P S sp cs roots = some false →
+      ∃ b sp', b ≤ B ∧ ProverSp sp' ∧ findNonceM F b sp' fuel = some none := by
+  intro P
+  induction P with
+  | ret a => intro S sp cs roots _ _ h; simp [grindRun] at h
+  | fail => intro S sp cs roots _ _ h; simp [grindRun] at h
+  | read k ih =>
+    intro S sp cs roots hm hsp h
+    simp only [grindRun] at h
+    obtain ⟨sp', hsp', h⟩ := Option.bind_eq_some_iff.mp h
+    exact ih _ _ _ _ _ (hm _) (proverSp_absorb hsp hsp') h
+  | sample k ih =>
+    intro S sp cs roots hm hsp h
+    simp only [grindRun] at h
+    obtain ⟨⟨ch, sp'⟩, hr, h⟩ := Option.bind_eq_some_iff.mp h
+    exact ih ch _ _ _ _ (hm ch) (proverSp_squeeze hsp hr) h
+  | grind bits k ih =>
+    intro S sp cs roots hm hsp h
+    simp only [grindRun] at h
+    obtain ⟨o, ho, h⟩ := Option.bind_eq_some_iff.mp h
+    rcases o with _ | n
+    · exact ⟨bits, sp, hm.1, hsp, ho⟩
+    · obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
+      have hsp' : ProverSp r.2 := by
+        obtain ⟨sp', -, u, -, rfl⟩ := (absorbNonce_option _ _ _ _).mp hr
+        exact ⟨by simp, by simp⟩
+      exact ih _ _ _ _ hm.2.2 hsp' h
+  | commit height width row k ih =>
+    intro S sp cs roots hm hsp h
+    simp only [grindRun] at h
+    obtain ⟨sp0, h0, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨sp1, h1, h⟩ := Option.bind_eq_some_iff.mp h
+    exact ih _ _ _ _ hm.2 (proverSp_absorb (proverSp_absorb hsp h0) h1) h
+  | query i ps k ih =>
+    intro S sp cs roots hm hsp h
+    simp only [grindRun] at h
+    split at h
+    · simp at h
+    · exact ih _ _ _ _ _ (hm _) hsp h
 
-theorem pot_nil : pot [] = 0 := by
-  simp [pot, powPot_nil, zeroPot]
+/-! ## The cost of a failed search -/
 
-/-- **A rejection costs a whole proof of work or a zero challenge.** If the honest side rejects a
-ticket of a valid shape with every query answered from the log `ℓ`, the potential of `ℓ` is at
-least one. -/
-theorem one_le_pot_of_look {ℓ : Log} {t : Ticket} (ht : t.shape.Valid)
-    (hV : simulateQ (lookImpl ℓ) (honestV t) = some false) : 1 ≤ pot ℓ := by
-  rcases look_reject ht hV with h | ⟨e, he, h0⟩
-  · exact h.trans le_self_add
-  · refine le_trans ?_ le_add_self
-    have h1 : 1 ≤ ((rightOf ℓ).filter fun e ↦ challengeOf e.2 = 0).length :=
-      List.length_pos_of_mem (List.mem_filter.mpr ⟨he, by simp [h0]⟩)
-    unfold zeroPot
-    exact_mod_cast h1
+/-- **A failed proof-of-work search costs a whole proof of work.** If the prover's search of `b ≤
+bits` bits finds no nonce below the fuel with every query answered from the log `ℓ`, the proof-of-work
+potential of `ℓ` is at least one. -/
+theorem one_le_powPot_of_findNonceM {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
+    (hbB : b ≤ bits) {ℓ : Log} {sp : Sponge} (hsp : ProverSp sp)
+    (hf : findNonceM (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
+  have hall' := findNonceM_eq_some_none hf
+  have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
+      passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 3 := fun n hn ↦ by
+    obtain ⟨r, hr, hp⟩ := hall' n hn
+    obtain ⟨-, -, u, -, hru, hsu, -⟩ := absorbNonce_option' hr
+    refine ⟨r, hr, ?_, by rw [hru, hsu]⟩
+    by_contra hB
+    have := powOk_of_passK hbB (by simpa using hB)
+    rw [hru] at hp
+    rw [hsu, hp] at this
+    cases this
+  obtain ⟨κ, hκ, hnon⟩ : ∃ κ : PowKey, KeyOk κ ∧ ∀ n < fuel, ∃ u,
+      lookF ℓ (nonceInput κ.1 κ.2 n) = some u ∧ passK bits u = false := by
+    by_cases h4 : sp.pending.length = 4
+    · obtain ⟨r0, hr0, -⟩ := hall 0 (Nat.pos_of_ne_zero hfuel0)
+      obtain ⟨c0, ps0, u0, -, -, -, -, hif⟩ := absorbNonce_option' hr0
+      simp only [h4, ↓reduceIte] at hif
+      obtain ⟨-, v, hv, -⟩ := hif
+      refine ⟨(capOf v, []), ⟨by simp, by simp⟩, fun n hn ↦ ?_⟩
+      obtain ⟨r, hr, hp, -⟩ := hall n hn
+      obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
+      simp only [h4, ↓reduceIte] at hif
+      obtain ⟨rfl, v', hv', rfl⟩ := hif
+      rw [hv] at hv'
+      cases hv'
+      exact ⟨u, hu, by rw [← hsu]; exact hp⟩
+    · refine ⟨(capOf sp.state, sp.pending), ⟨by dsimp only; have := hsp.1; omega, hsp.2⟩,
+        fun n hn ↦ ?_⟩
+      obtain ⟨r, hr, hp, -⟩ := hall n hn
+      obtain ⟨c, ps, u, hu, -, hsu, -, hif⟩ := absorbNonce_option' hr
+      simp only [h4, ↓reduceIte] at hif
+      obtain ⟨rfl, rfl⟩ := hif
+      exact ⟨u, hu, by rw [← hsu]; exact hp⟩
+  have hS : ¬ Solved bits fuel ℓ κ := by
+    rintro ⟨n, hn, d, hd, hp⟩
+    obtain ⟨d', hd', hp'⟩ := hnon n hn
+    rw [hd'] at hd
+    cases hd
+    rw [hp'] at hp
+    cases hp
+  have hT : (tried fuel ℓ κ).card = fuel := by
+    have : tried fuel ℓ κ = Finset.range fuel := by
+      refine Finset.filter_true_of_mem fun n hn ↦ ?_
+      obtain ⟨d, hd, -⟩ := hnon n (Finset.mem_range.mp hn)
+      simp [hd]
+    rw [this, Finset.card_range]
+  have hterm : powTerm bits fuel ℓ κ = 1 := by
+    simp [powTerm, hS, hT]
+  have hmem : κ ∈ keys fuel ℓ := by
+    obtain ⟨u, hu, -⟩ := hnon 0 (Nat.pos_of_ne_zero hfuel0)
+    obtain ⟨i, hi, hei, -⟩ := (lookF_eq_some_iff ℓ _ u).mp hu
+    exact List.mem_toFinset.mpr (List.mem_filterMap.mpr ⟨_, mem_fIns_of_getElem hi hei,
+      keyOf_nonceInput hfuel hκ (Nat.pos_of_ne_zero hfuel0)⟩)
+  rw [← hterm]
+  exact Finset.single_le_sum (fun _ _ ↦ bot_le) hmem
 
-/-! ## The step -/
+/-! ## The honest side against a log -/
 
-/-- A hash entry does not change the zero challenges. -/
-theorem zeroPot_append_inl (ℓ : Log) (e : Bytes × Digest256) :
-    zeroPot (ℓ ++ [.inl e]) = zeroPot ℓ := by
-  simp [zeroPot]
+/-- **A false of the honest side costs a whole proof of work.** If, on a valid shape, with every
+query answered from the log `ℓ`, the honest side says false, the potential of `ℓ` is at least
+`1`. -/
+theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log}
+    (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
+    1 ≤ powPot Whir.queryGrindingBits proverFuel ℓ := by
+  obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs
+  rw [honestV, honestWith_natural (fun x ↦ simulateQ (lookImpl ℓ) x) (fun a ↦ simulateQ_pure _ a)
+    (fun x f ↦ simulateQ_bind _ x f)] at h
+  have hF : (fun x ↦ simulateQ (lookImpl ℓ) (callKeccakF1600 x)) = lookF ℓ := by
+    funext x
+    rw [simulateQ_queryF]
+    rfl
+  rw [hF] at h
+  unfold honestWith at h
+  simp only [hl] at h
+  obtain ⟨seed, -, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false proverFuel Whir.queryGrindingBits _ _ _ _
+    _ (moves_verifyWhir le_rfl _ hq _ _ _ _ _) ⟨by simp, by simp⟩ h
+  exact one_le_powPot_of_findNonceM (by norm_num [proverFuel]) (by norm_num [proverFuel]) hb hsp' hf
 
-/-- A permutation entry adds one zero challenge if its answer's challenge is zero. -/
-theorem zeroPot_append_inr (ℓ : Log) (t u : KeccakState) :
-    zeroPot (ℓ ++ [.inr (t, u)]) = zeroPot ℓ + ind (challengeOf u = 0) := by
-  by_cases h : challengeOf u = 0 <;> simp [zeroPot, List.filter_append, h, ind]
-
-/-- **A fresh permutation entry raises the zero challenges by `2^-192` in expectation.** -/
-theorem zeroPot_stepF (ℓ : Log) (t : KeccakState) :
-    (∑ u, zeroPot (ℓ ++ [.inr (t, u)])) / Fintype.card KeccakState =
-      zeroPot ℓ + (2 : ℝ≥0∞)⁻¹ ^ 192 := by
-  have hc : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-  have hct : (Fintype.card KeccakState : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  simp only [zeroPot_append_inr]
-  rw [Finset.sum_add_distrib, ENNReal.add_div, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
-    mul_comm, mul_div_assoc, ENNReal.div_self hc hct, mul_one,
-    sum_challengeOf_div fun c ↦ ind (c = 0)]
-  congr 1
-  have h1 : (∑ c : E, ind (c = 0)) = 1 := by
-    rw [Finset.sum_eq_single (0 : E) (fun b _ hb ↦ ind_of_not hb) (by simp)]
-    exact ind_of rfl
-  rw [h1, E.card, ENNReal.div_eq_inv_mul, mul_one]
-  push_cast
-  rw [← ENNReal.inv_pow]
-  norm_num
-
-/-- The potential rises by at most `missProb ^ fuel + 2^-192` in expectation at a fresh query. -/
-theorem pot_freshStepBound :
-    LogFreshStepBound pot (missProb Whir.queryGrindingBits ^ proverFuel + (2 : ℝ≥0∞)⁻¹ ^ 192) := by
-  have hb : Whir.queryGrindingBits ≤ 64 := by decide
-  have hfuel : proverFuel ≤ 2 ^ 64 := by decide
-  rw [logFreshStepBound_iff]
-  refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s hs ↦ ?_⟩
-  · simp only [pot, powPot_append_inl, zeroPot_append_inl]
-    exact (avg_le_of_le fun _ ↦ le_rfl).trans le_self_add
-  · have h1 := powPot_stepF hb hfuel ((lookR_eq_none_iff ℓ s).mpr hs)
-    have h2 := zeroPot_stepF ℓ s
-    have hc : (Fintype.card KeccakState : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
-    simp only [pot, Finset.sum_add_distrib, ENNReal.add_div]
-    calc _ ≤ (powPot Whir.queryGrindingBits proverFuel ℓ + missProb Whir.queryGrindingBits ^ proverFuel) +
-          (zeroPot ℓ + (2 : ℝ≥0∞)⁻¹ ^ 192) := add_le_add h1 h2.le
-      _ = _ := by ring
-
-/-- Every query of a run against a log from `ℓ`, and the run's value, are those of the final log. -/
-private theorem look_of_mem_support {α : Type} {A : OracleComp KeccakCalls α}
-    {V : α → OracleComp KeccakCalls Bool} {ℓ₀ : Log} {z : (α × Bool) × Log}
-    (hz : z ∈ support ((simulateQ loggedRO (A >>= fun a ↦ (a, ·) <$> V a)).run ℓ₀)) :
-    simulateQ (lookImpl z.2) A = some z.1.1 ∧ simulateQ (lookImpl z.2) (V z.1.1) = some z.1.2 := by
-  have h := (simulateQ_look_of_mem_support _ ℓ₀ z hz).2 z.2 (List.prefix_refl _)
-  rw [simulateQ_bind] at h
-  obtain ⟨a, hA, h⟩ := Option.bind_eq_some_iff.mp h
-  rw [simulateQ_map] at h
-  obtain ⟨b, hb, hab⟩ := Option.map_eq_some_iff.mp h
-  rw [← hab]
-  exact ⟨hA, hb⟩
-
-/-- **The rejection bound in the random-oracle model**: an adversary `A` of `QA` queries, then the
-honest side of at most `QV`, reject a valid shape with probability at most
-`(QA + QV) ((1 - 2^-17)^(2^25) + 2^-192)`. -/
-theorem prEvent_romExperiment_le_pot (A : OracleComp KeccakCalls Ticket) {QA QV : Nat}
-    (hA : IsTotalQueryBound A QA) (hV : ∀ t, IsTotalQueryBound (honestV t) QV) :
+/-- **The honest side's rejections in the random-oracle model**: after an adversary of at most
+`QA` queries to the two random oracles, the honest side says false on a ticket of a valid shape
+with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`. -/
+theorem prEvent_romExperiment_le (A : OracleComp KeccakCalls Ticket) {QA : ℕ}
+    (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A honestV}[z.1.1.shape.Valid ∧ z.1.2 = false] ≤
-      ((QA + QV : Nat) : ℝ≥0∞) *
-        (missProb Whir.queryGrindingBits ^ proverFuel + (2 : ℝ≥0∞)⁻¹ ^ 192) := by
-  refine (le_of_eq (prEvent_romExperiment_eq_logExperiment A honestV
-    fun (r : Ticket × Bool) _ ↦ r.1.shape.Valid ∧ r.2 = false)).trans ?_
-  have h := prEvent_run_loggedRO_le_of_freshStepBound pot_freshStepBound _ (QA + QV)
-    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (honestV a) _ QV _ _).mpr (hV a)) []
-    (fun (r : Ticket × Bool) _ ↦ r.1.shape.Valid ∧ r.2 = false) fun z hz hev ↦ by
-      obtain ⟨-, hV'⟩ := look_of_mem_support hz
-      exact one_le_pot_of_look hev.1 (hev.2 ▸ hV')
-  rw [pot_nil, zero_add] at h
-  exact h
+      ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * missProb Whir.queryGrindingBits ^ proverFuel :=
+  prEvent_romExperiment_le_powPot (by decide) (by norm_num [proverFuel]) A honestV hA
+    isTotalQueryBound_honestV (fun t ↦ t.shape.Valid)
+    fun _ _ hE _ hV ↦ one_le_powPot_of_honestV hE hV
 
 end LeanPcs.Complete
 
