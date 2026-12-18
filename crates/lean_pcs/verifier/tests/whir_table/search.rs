@@ -16,10 +16,10 @@
 //! bound at `A_i` and the MCA error `exc_i / q` (\[DKT26\] Thm 4.4). Per verifier message, with `q = |E| = 2^192`:
 //!
 //! - the OOD point and pad weights entering level `i`: `C(L_i, 2) (mu_i + 1) / q`, at most `L_i^2 (mu_i + 1) / (2 q)`,
-//!   the `+ 1` for the pad weights (ZOOK Lemma 9.4 and Theorem 9.8). Level 0 has the commitment's two points
-//!   and no pad, and its error `C(L_0, 2) (mu_0 / q)^2` is below this entry;
-//! - level `i`'s batching `epsilon` of its mask sum and claims: `3 L_0 / q` at level 0, over the evaluation and the
-//!   two OOD claims, and `L_i / q` after it (ZOOK Theorem 6.3);
+//!   the `+ 1` for the pad weights (ZOOK Lemma 9.4 and Theorem 9.8). Level 0 has the commitment's point and no pad,
+//!   and its error `C(L_0, 2) mu_0 / q` is below this entry;
+//! - level `i`'s batching `epsilon` of its mask sum and claims: `2 L_0 / q` at level 0, over the evaluation and the
+//!   OOD claim, and `L_i / q` after it (ZOOK Theorem 6.3);
 //! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's `fold_grinding_bits`;
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message:
 //!   `(1 - gamma_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after the query grind; at the final level, whose rows are
@@ -48,8 +48,8 @@ const QUERY_BITS: f64 = SECURITY_BITS - QUERY_GRINDING_BITS as f64;
 /// `log2 |E|`.
 const LOG_Q: f64 = 192.0;
 
-/// The numerator of level 0's batching error `3 L_0 / q`, over the evaluation and the two OOD claims.
-const LEVEL0_BATCH_NUMERATOR: f64 = 3.0;
+/// The numerator of level 0's batching error `2 L_0 / q`, over the evaluation and the OOD claim.
+const LEVEL0_BATCH_NUMERATOR: f64 = 2.0;
 
 /// The margin in bits that [`clears`] adds to a budget.
 const ROUNDING_BITS: f64 = 1e-9;

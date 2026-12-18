@@ -6,7 +6,7 @@ mod whir;
 #[cfg(test)]
 mod tests;
 
-use lean_pcs_verifier::{Commitment, Digest, LOG_INV_RATE, Level, PcsClaim, claim_seed, ladder, ood_points};
+use lean_pcs_verifier::{Commitment, Digest, LOG_INV_RATE, Level, PcsClaim, claim_seed, ladder, ood_point};
 use primitives::field::{Acc8, F64, F64x8, F192, F192x8, dot};
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
@@ -21,8 +21,8 @@ pub struct Committed {
     words: Vec<F64>,
     /// The seed and mask cells of the lanes of level 0.
     seed_mask: Vec<F64>,
-    /// The evaluations of the lanes of level 0 at the last `main_vars` coordinates of each out-of-domain point.
-    ood_lane_evals: [Vec<F192>; 2],
+    /// The evaluations of the lanes of level 0 at the last `main_vars` coordinates of the out-of-domain point.
+    ood_lane_evals: Vec<F192>,
     oracle: Oracle,
 }
 
@@ -62,7 +62,7 @@ fn evaluate_lanes(words: &[F64], point: &[F192], fold: usize) -> (Vec<F192>, F19
 /// Commits to `2^n` words at rate `1/2`, for `16 <= n <= 32`.
 ///
 /// Use fresh randomness for each commitment. The honest-verifier zero-knowledge statement does not hide the number of
-/// words or the commitment's two evaluations.
+/// words or the commitment's evaluation.
 ///
 /// # Panics
 ///
@@ -86,19 +86,19 @@ pub fn commit_at_rate(words: Vec<F64>, log_inv_rate: usize, rng: &mut impl Crypt
     let seed_mask: Vec<F64> = sample_lane_randomness(level, rng);
     let oracle = Oracle::encode_initial(level, &words, &seed_mask);
     let root = Digest(oracle.tree.root());
-    let evaluations = tracing::info_span!("OOD").in_scope(|| {
-        ood_points(n, &root).map(|ood_point| {
-            let ood_point: Vec<F192> = ood_point.into_iter().map(F192::from).collect();
-            evaluate_lanes(&words, &ood_point, level.fold)
-        })
+    let (ood_lane_evals, ood) = tracing::info_span!("OOD").in_scope(|| {
+        let ood_point: Vec<F192> = ood_point(n, &root).into_iter().map(F192::from).collect();
+        evaluate_lanes(&words, &ood_point, level.fold)
     });
-    let ood = evaluations.each_ref().map(|&(_, value)| E::from(value));
     Committed {
-        commitment: Commitment { root, ood },
+        commitment: Commitment {
+            root,
+            ood: E::from(ood),
+        },
         levels,
         words,
         seed_mask,
-        ood_lane_evals: evaluations.map(|(lane_evals, _)| lane_evals),
+        ood_lane_evals,
         oracle,
     }
 }

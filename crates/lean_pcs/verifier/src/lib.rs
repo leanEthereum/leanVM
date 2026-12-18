@@ -7,16 +7,16 @@
 //!
 //! ```text
 //! claim      = VERSION (1 byte) || n (1 byte) || commitment || point (n elements of E) || value (1 element of E)
-//! commitment = root (40 bytes) || ood (2 elements of E)
+//! commitment = root (40 bytes) || ood (1 element of E)
 //! ```
 //!
 //! An element `c_0 + c_1 y + c_2 y^2` of `E` is the big-endian integer `c_0 + c_1 2^64 + c_2 2^128` in 24 bytes, the
 //! low 24 bytes of the 256-bit EVM integer.
 //!
-//! `root` is the Merkle root of the encoded words. `ood` holds the values of `f` at the two out-of-domain points that
-//! `n` and `root` fix. The root alone leaves a short list of polynomials. Except with the knowledge-soundness error,
-//! `ood` selects at most one of them, so each claim on one commitment is a claim on the same polynomial. One opening of
-//! a commitment hides the words from an honest verifier, but not `value` and `ood`.
+//! `root` is the Merkle root of the encoded words. `ood` is the value of `f` at the out-of-domain point that `n` and
+//! `root` fix. The root alone leaves a short list of polynomials. Except with the knowledge-soundness error, `ood`
+//! selects at most one of them, so each claim on one commitment is a claim on the same polynomial. One opening of a
+//! commitment hides the words from an honest verifier, but not `value` and `ood`.
 //!
 //! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is adapted from
 //! [ZOOK](https://eprint.iacr.org/2026/391), Construction 11.1.
@@ -52,8 +52,8 @@ pub const LOG_INV_RATE: usize = 1;
 pub struct Commitment {
     /// The Merkle root of the encoded words.
     pub root: Digest,
-    /// The two out-of-domain values of `f`.
-    pub ood: [E; 2],
+    /// The out-of-domain value of `f`.
+    pub ood: E,
 }
 
 /// The polynomial of the `2^n` words committed in `commitment` takes `value` at `point`, which has `n` coordinates.
@@ -91,7 +91,9 @@ impl PcsClaim {
 
     /// Encodes the claim.
     pub fn encode(&self) -> Vec<u8> {
-        let elements = (self.commitment.ood.iter()).chain(&self.point).chain([&self.value]);
+        let elements = std::iter::once(&self.commitment.ood)
+            .chain(&self.point)
+            .chain([&self.value]);
         let mut bytes = vec![VERSION, self.n() as u8];
         bytes.extend(self.commitment.root.0);
         bytes.extend(elements.flat_map(|&x| element_bytes(x)));
@@ -105,11 +107,11 @@ impl PcsClaim {
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
-        if version != VERSION || ladder(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 3 {
+        if version != VERSION || ladder(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 2 {
             return None;
         }
         let mut elements = elements.iter().map(element_of_bytes);
-        let ood = [elements.next()?, elements.next()?];
+        let ood = elements.next()?;
         let mut point: Vec<E> = elements.collect();
         let value = point.pop()?;
         Some(Self {
@@ -123,15 +125,15 @@ impl PcsClaim {
     }
 }
 
-/// The two out-of-domain points for `n` and `root`. Coordinate `b` of point `index` is the last [`EXT_BYTES`] bytes of
-/// `keccak256("leanPCS-ood" || VERSION || n || root || index || b)`.
+/// The out-of-domain point for `n` and `root`. Its coordinate `b` is the last [`EXT_BYTES`] bytes of
+/// `keccak256("leanPCS-ood" || VERSION || n || root || b)`.
 #[doc(hidden)]
-pub fn ood_points(n: u8, root: &Digest) -> [Vec<E>; 2] {
-    let coordinate = |index: u8, b: u8| {
-        let digest = keccak_hash(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[index, b]].concat());
+pub fn ood_point(n: u8, root: &Digest) -> Vec<E> {
+    let coordinate = |b: u8| {
+        let digest = keccak_hash(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[b]].concat());
         element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
     };
-    [0, 1].map(|index| (0..n).map(|b| coordinate(index, b)).collect())
+    (0..n).map(coordinate).collect()
 }
 
 /// The seed of the opening transcript, its IV then its public input: the five words of the SHAKE256-320 hash of the
@@ -143,15 +145,9 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// The evaluation claim followed by the commitment's two out-of-domain claims.
-fn initial_claims(claim: &PcsClaim, ood_points: [Vec<E>; 2]) -> [(Vec<E>, E); 3] {
-    let [first_value, second_value] = claim.commitment.ood;
-    let [first, second] = ood_points;
-    [
-        (claim.point.clone(), claim.value),
-        (first, first_value),
-        (second, second_value),
-    ]
+/// The evaluation claim followed by the commitment's out-of-domain claim.
+fn initial_claims(claim: &PcsClaim, ood_point: Vec<E>) -> [(Vec<E>, E); 2] {
+    [(claim.point.clone(), claim.value), (ood_point, claim.commitment.ood)]
 }
 
 /// Verifies the opening on `levels`.
@@ -161,14 +157,14 @@ fn initial_claims(claim: &PcsClaim, ood_points: [Vec<E>; 2]) -> [(Vec<E>, E); 3]
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn verify_levels(claim: &PcsClaim, levels: &[Level], proof: &[u8]) -> Result<(), VerifierError> {
-    let ood_points = ood_points(claim.n() as u8, &claim.commitment.root);
+    let ood_point = ood_point(claim.n() as u8, &claim.commitment.root);
     let [iv, public_input] = claim_seed(claim);
     let mut transcript = Transcript::new(proof, iv, public_input, true);
     verify_whir(
         &mut transcript,
         levels,
         claim.commitment.root,
-        initial_claims(claim, ood_points),
+        initial_claims(claim, ood_point),
     )?;
     transcript.finish().map(drop)
 }

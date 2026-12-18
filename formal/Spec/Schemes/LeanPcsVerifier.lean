@@ -6,7 +6,7 @@ public import Spec.Verifier.Whir
 # The leanPCS verifier
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
-`E^n`. The public data hold the claimed value and the two values `f` takes at two points that the
+`E^n`. The public data hold the claimed value and the value `f` takes at a point that the
 commitment fixes. The protocol is honest-verifier zero knowledge for one honest opening, given
 these values. It is ZOOK [CFW26] (ePrint 2026/391) Construction 11.1 on leanVM's transcript and
 novel basis, with a Merkle tree of SHAKE256-320 (`shake256_320With`), for `securityBits` bits of
@@ -55,11 +55,11 @@ and the verifier samples the batching challenge `ε` and the fold challenges `α
 ## The protocol, in order
 
 * **The levels** (`ladder`), from `n` and the rate exponent.
-* **The claim.** A commitment is the Merkle root of level `0` and the values of `f` at the two
-  points that `n` and the root fix (`oodPointsWith`). The transcript starts from the hash of the
-  claim's bytes (`claimSeedWith`).
+* **The claim.** A commitment is the Merkle root of level `0` and the value of `f` at the point
+  that `n` and the root fix (`oodPointWith`). The transcript starts from the hash of the claim's
+  bytes (`claimSeedWith`).
 * **Steps 1 and 2**, before each level: `μ̃` and `ε`. At level `0` the powers of `ε` batch the
-  three initial claims (`initialState`).
+  two initial claims (`initialState`).
 * **Step 3** (`sumcheckRounds`): the sumcheck rounds that give `α`, each after a grind.
 * **Step 4** (`codeSwitch`), before the last level: the next root, `oodPoint` and `β`, the OOD
   value, the grind, the queries, `λ` and the opened leaves.
@@ -296,8 +296,8 @@ structure WhirState where
   claim : E
   /-- Every fold challenge so far, the coordinates the weight is folded at. -/
   alphas : List E
-  /-- The weight on the main cells, as the stock glued claims. The scalars of the three initial
-  claims start at `1`, `ε`, `ε²` of level `0`, and a code switch adds the scalars `λ` and `λ²`. The
+  /-- The weight on the main cells, as the stock glued claims. The scalars of the two initial
+  claims start at `1`, `ε` of level `0`, and a code switch adds the scalars `λ` and `λ²`. The
   rounds of each level multiply every scalar present by its `ε`. -/
   glued : List GluedClaim
   /-- The weight on the aux cells, folded at the `α` of the level, as a function of `α` and of
@@ -770,12 +770,12 @@ def verifyWhir (levels : List Level) (claims : List (List E × E)) :
 def version : Nat := 1
 
 /-- **A commitment** to `2^n` words with the multilinear extension `f`: the Merkle root of level
-`0` and the values `f` takes at the two points that `n` and the root fix (`oodPointsWith`). Except
-with a probability that the knowledge-soundness bound counts, the two values select at most one
-polynomial near the committed oracle. -/
+`0` and the value `f` takes at the point that `n` and the root fix (`oodPointWith`). Except with a
+probability that the knowledge-soundness bound counts, the value selects at most one polynomial
+near the committed oracle. -/
 structure Commitment where
   root : Digest320
-  oodValues : E × E
+  oodValue : E
 
 /-- **A claim** on `2^n` committed words: their multilinear extension takes `value` at `point`. The
 commitment is given separately. -/
@@ -794,10 +794,9 @@ def elementOfBytes (bytes : Bytes) : E :=
   let limb := fun index ↦ K.ofLane (littleEndianLane bytes.reverse index)
   E.ofLimbs (limb 0) (limb 1) (limb 2)
 
-/-- The bytes of a commitment: the root, then the two values. -/
+/-- The bytes of a commitment: the root, then the value. -/
 def Commitment.bytes (commitment : Commitment) : Bytes :=
-  digestBytes commitment.root ++ elementBytes commitment.oodValues.1 ++
-    elementBytes commitment.oodValues.2
+  digestBytes commitment.root ++ elementBytes commitment.oodValue
 
 /-- **The bytes of a claim**: the header `[version, n]` of one byte each, then the commitment, the
 point and the value. -/
@@ -813,8 +812,8 @@ def decodeClaim (logInvRate : Nat) (bytes : Bytes) :
   let shape : Shape := ⟨n.toNat, logInvRate⟩
   let (root, rest) ← takeBytes 40 rest
   let element := fun k ↦ elementOfBytes ((rest.drop (24 * k)).take 24)
-  let commitment : Commitment := ⟨digestOfBytes root, (element 0, element 1)⟩
-  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 2), element (shape.n + 2)⟩
+  let commitment : Commitment := ⟨digestOfBytes root, element 0⟩
+  let claim : PcsClaim shape.n := ⟨Vector.ofFn fun j ↦ element (j + 1), element (shape.n + 1)⟩
   guard (shape.Valid ∧ claimBytes shape commitment claim = bytes)
   pure ⟨shape, commitment, claim⟩
 
@@ -824,16 +823,13 @@ section Verify
 
 variable {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState)
 
-/-- **The out-of-domain points** of a root, over `π`. Coordinate `b` of point `index ∈ {0, 1}` is
-the element of the last 24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the
-root, `index` and `b`. -/
-def oodPointsWith (shape : Shape) (root : Digest320) : M (List E × List E) := do
-  let coordinate := fun index b : Nat ↦ do
+/-- **The out-of-domain point** of a root, over `π`. Its coordinate `b` is the element of the last
+24 bytes of the Keccak-256 hash of `leanPCS-ood`, the version, `n`, the root and `b`. -/
+def oodPointWith (shape : Shape) (root : Digest320) : M (List E) :=
+  (List.range shape.n).mapM fun b ↦ do
     let digest ← keccak256With π ("leanPCS-ood".toUTF8.toList ++
-      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [index.toUInt8, b.toUInt8])
+      [version.toUInt8, shape.n.toUInt8] ++ digestBytes root ++ [b.toUInt8])
     pure (elementOfBytes ((KeccakHash.digestBytes digest).drop (32 - 24)))
-  let point := fun index ↦ (List.range shape.n).mapM (coordinate index)
-  pure (← point 0, ← point 1)
 
 /-- **The sponge's seed of an opening**, over `π`, as the stock `spongeSeedWith`: `π` of the stock
 seed input (`seedInput`) from the SHAKE256-320 hash of the claim's bytes, its first four words the
@@ -843,24 +839,23 @@ def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim sh
   let digest ← shake256_320With π (claimBytes shape commitment claim)
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
-/-- **The three claims of an opening**, each a point and the value of `f` there: the claim, then
-the two values of the commitment at its out-of-domain points (`oodPointsWith`). -/
+/-- **The two claims of an opening**, each a point and the value of `f` there: the claim, then the
+value of the commitment at its out-of-domain point (`oodPointWith`). -/
 def initialClaims {n : Nat} (commitment : Commitment) (claim : PcsClaim n)
-    (oodPoints : List E × List E) : List (List E × E) :=
-  [(claim.point.toList, claim.value), (oodPoints.1, commitment.oodValues.1),
-    (oodPoints.2, commitment.oodValues.2)]
+    (oodPoint : List E) : List (List E × E) :=
+  [(claim.point.toList, claim.value), (oodPoint, commitment.oodValue)]
 
 /-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`. It rejects a
-shape with no levels, and otherwise runs `verifyWhir` on the three claims (`initialClaims`) from
+shape with no levels, and otherwise runs `verifyWhir` on the two claims (`initialClaims`) from
 `claimSeedWith`, the root of level `0` as commitment `0`, its leaves of `2^(ℓ_0)` words. Every
 byte of the proof must be read. -/
 def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) : M Bool :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
-    let oodPoints ← oodPointsWith π shape commitment.root
+    let oodPoint ← oodPointWith π shape commitment.root
     let seed ← claimSeedWith π shape commitment claim
-    let program := verifyWhir levels (initialClaims commitment claim oodPoints)
+    let program := verifyWhir levels (initialClaims commitment claim oodPoint)
     let roots := [(commitment.root, first.logDomain, shape.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
     | some (_, s) => pure s.proof.isEmpty

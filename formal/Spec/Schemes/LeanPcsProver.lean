@@ -385,21 +385,20 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
 
 /-- **The honest commitment** over `π` to the words with the coins `randomness`, of the lengths of
 level `0`. It builds the tree of the oracle of level `0` (`encodeInitial`), and the commitment is
-its root with the values of the words' multilinear extension `f` at the two points that `n` and the
-root fix (`oodPointsWith`). It is none if the shape has no levels. -/
+its root with the value of the words' multilinear extension `f` at the point that `n` and the root
+fix (`oodPointWith`). It is none if the shape has no levels. -/
 def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) (randomness : LaneRandomness K) :
     M (Option (Committed shape)) := do
   let some (first :: _) := ladder shape.n shape.logInvRate | pure none
   let lanes := levelLanes first words.toArray randomness
   let tree ← buildTreeM π first.logDomain (encodeInitial first lanes)
-  let oodPoints ← oodPointsWith π shape tree.root
-  let wordTable := words.toList.map ofK
-  let oodValues := (multilinearEval wordTable oodPoints.1, multilinearEval wordTable oodPoints.2)
-  return some ⟨words, randomness, ⟨tree.root, oodValues⟩, tree⟩
+  let oodPoint ← oodPointWith π shape tree.root
+  let oodValue := multilinearEval (words.toList.map ofK) oodPoint
+  return some ⟨words, randomness, ⟨tree.root, oodValue⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with the coins
 of the code switches and at most `fuel` nonce candidates per grind. It runs the prover's program
-(`proveWhir`) beside the verifier's program (`verifyWhir`) on the three claims (`initialClaims`),
+(`proveWhir`) beside the verifier's program (`verifyWhir`) on the two claims (`initialClaims`),
 from `claimSeedWith`, the tree of level `0` as commitment `0`. It is none if the shape has no
 levels, if a grind finds no nonce below `fuel`, if a run of `verifyWhir` on the proof rejects, or
 if every pad weight `β` that this run samples at one code switch is zero. -/
@@ -407,9 +406,9 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
     (coins : List SwitchRandomness) (fuel : Nat) : M (Option Proof) := do
   let some levels@(first :: _) := ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
-  let oodPoints ← oodPointsWith π shape committed.commitment.root
+  let oodPoint ← oodPointWith π shape committed.commitment.root
   let seed ← claimSeedWith π shape committed.commitment claim
-  let claims := initialClaims committed.commitment claim oodPoints
+  let claims := initialClaims committed.commitment claim oodPoint
   let verifier := verifyWhir levels claims
   let lanes := levelLanes first committed.words.toArray committed.randomness
   let prover := proveWhir levels lanes claims coins

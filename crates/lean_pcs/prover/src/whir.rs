@@ -4,7 +4,7 @@
 use std::iter::repeat_n;
 use std::ops::Add;
 
-use lean_pcs_verifier::{DIGEST_BYTES, Digest, EXT_DEG, Level, mask_weight, ood_points};
+use lean_pcs_verifier::{DIGEST_BYTES, Digest, EXT_DEG, Level, mask_weight, ood_point};
 use pcs::ntt::{self, AdditiveNttF64};
 use pcs::{Dense, FoldRounds, MerkleTree, collect_chunks, dot_par, induce_prefix, sample_queries};
 use primitives::field::{Acc8, F64, F64x8, F192, F192x8, dot, powers};
@@ -184,7 +184,7 @@ fn coefficient_index(level: &Level, c: usize) -> usize {
 
 /// The weight `sum_h scalars[h] eq(points[h], .)` of the initial claims on the main cells of the folded lane. Each `eq`
 /// splits into a low and a high table on the bits of a cell.
-fn folded_initial_weights(points: [&[F192]; 3], scalars: [F192; 3]) -> Vec<F192> {
+fn folded_initial_weights(points: [&[F192]; 2], scalars: [F192; 2]) -> Vec<F192> {
     let main_vars = points[0].len();
     let lo = main_vars / 2;
     let tables = points.map(|point| (eq_table(&point[..lo]), eq_table(&point[lo..])));
@@ -254,13 +254,13 @@ struct WhirState {
 
 /// The lanes that the rounds of a level fold, and what their weight needs.
 enum Lanes {
-    /// Level 0: the committed words and the seed and mask cells, the three points, and the evaluations of each lane at
+    /// Level 0: the committed words and the seed and mask cells, the two points, and the evaluations of each lane at
     /// the main coordinates of each point.
     Initial {
         words: Vec<F64>,
         seed_mask: Vec<F64>,
-        points: [Vec<F192>; 3],
-        lane_evals: [Vec<F192>; 3],
+        points: [Vec<F192>; 2],
+        lane_evals: [Vec<F192>; 2],
     },
     /// Level `i >= 1`: the cells of its lanes and the weight on the cells of its message.
     Next { lanes: Vec<F192>, weight: Vec<F192> },
@@ -347,9 +347,9 @@ fn sumcheck_rounds(
             // cells.
             let lane_eqs = points.each_ref().map(|point| eq_table(&point[..fold]));
             // Claim `h` weighs `epsilon^h` in `mu`, so `epsilon^(h + 1)` in `mu~ + epsilon mu`.
-            let scales = powers(epsilon, 4);
+            let scales = powers(epsilon, 3);
             let masks = (level.seed_len() << fold)..(level.seed_mask_len() << fold);
-            let claim_weights = (0..3).flat_map(|h| lane_eqs[h].iter().map(move |&eq| (h, eq)));
+            let claim_weights = (0..2).flat_map(|h| lane_eqs[h].iter().map(move |&eq| (h, eq)));
             let weights = claim_weights
                 .map(|(h, eq)| scales[h + 1] * eq)
                 .chain(mask_weights)
@@ -360,10 +360,10 @@ fn sumcheck_rounds(
             let alphas = fold_rounds(ps, &mut rows, index, level);
             let weight = rows.w;
             let main_points = points.each_ref().map(|point| &point[fold..]);
-            let folded_weight = folded_initial_weights(main_points, [weight[0], weight[1], weight[2]])
+            let folded_weight = folded_initial_weights(main_points, [weight[0], weight[1]])
                 .into_iter()
                 .chain(repeat_n(F192::ZERO, level.seed_len()))
-                .chain(weight[3..].iter().copied())
+                .chain(weight[2..].iter().copied())
                 .collect();
             // The fold comes last, so the words of level 0 drop right after it.
             (
@@ -476,7 +476,7 @@ fn whir_levels(ps: &mut ProverState, levels: &[Level], mut state: WhirState, rng
     }
 }
 
-/// The WHIR opening of the three initial claims, the claim at `point` and the commitment's two out-of-domain claims,
+/// The WHIR opening of the two initial claims, the claim at `point` and the commitment's out-of-domain claim,
 /// batched by the powers of level 0's `epsilon`. `lane_evals` holds the evaluations of the lanes of level 0 at the main
 /// coordinates of `point`.
 pub(crate) fn prove_whir(
@@ -491,16 +491,17 @@ pub(crate) fn prove_whir(
         levels,
         words,
         seed_mask,
-        ood_lane_evals: [ood_lane_evals_0, ood_lane_evals_1],
+        ood_lane_evals,
         oracle,
     } = committed;
-    let [ood_0, ood_1] = ood_points(point.len() as u8, &commitment.root)
-        .map(|ood_point| ood_point.into_iter().map(F192::from).collect());
+    let ood_point = (ood_point(point.len() as u8, &commitment.root).into_iter())
+        .map(F192::from)
+        .collect();
     let lanes = Lanes::Initial {
         words,
         seed_mask,
-        points: [point, ood_0, ood_1],
-        lane_evals: [lane_evals, ood_lane_evals_0, ood_lane_evals_1],
+        points: [point, ood_point],
+        lane_evals: [lane_evals, ood_lane_evals],
     };
     whir_levels(ps, &levels, WhirState { oracle, lanes }, rng);
 }
@@ -540,17 +541,18 @@ mod tests {
             let Committed {
                 words,
                 seed_mask,
-                ood_lane_evals: [ood_lane_evals_0, ood_lane_evals_1],
+                ood_lane_evals,
                 oracle,
                 ..
             } = committed;
-            let [ood_0, ood_1] =
-                ood_points(17, &claim.commitment.root).map(|ood_point| ood_point.into_iter().map(F192::from).collect());
+            let ood_point = (ood_point(17, &claim.commitment.root).into_iter())
+                .map(F192::from)
+                .collect();
             let lanes = Lanes::Initial {
                 words,
                 seed_mask,
-                points: [field_point, ood_0, ood_1],
-                lane_evals: [lane_evals, ood_lane_evals_0, ood_lane_evals_1],
+                points: [field_point, ood_point],
+                lane_evals: [lane_evals, ood_lane_evals],
             };
             let mut state = WhirState { oracle, lanes };
             for (i, level) in levels.iter().enumerate() {

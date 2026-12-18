@@ -427,9 +427,9 @@ fn induced_aux_weight(level: &Level, whats: &[Vec<K>], query_weights: &[E], alph
     total
 }
 
-/// The state of level 0 at its `epsilon`: the three initial claims `(point, value)` batched with the powers of
+/// The state of level 0 at its `epsilon`: the two initial claims `(point, value)` batched with the powers of
 /// `epsilon`, each point glued with the weight `eq(point, .)`.
-fn initial_state(epsilon: E, claims: [(Vec<E>, E); 3]) -> WhirState {
+fn initial_state(epsilon: E, claims: [(Vec<E>, E); 2]) -> WhirState {
     let scalars = powers(epsilon, claims.len());
     let claim = (scalars.iter().zip(&claims))
         .map(|(&scalar, &(_, value))| scalar * value)
@@ -636,13 +636,13 @@ fn whir_levels(
     whir_levels(transcript, index + 1, rest, next_root, mask_sum, epsilon, state)
 }
 
-/// Verifies the opening at `root` of the three initial claims `(point_j, value_j)`, batched by the powers of level 0's
+/// Verifies the opening at `root` of the two initial claims `(point_j, value_j)`, batched by the powers of level 0's
 /// `epsilon` and each glued with the weight `eq(point_j, .)`.
 pub(crate) fn verify_whir(
     transcript: &mut Transcript,
     levels: &[Level],
     root: Digest,
-    claims: [(Vec<E>, E); 3],
+    claims: [(Vec<E>, E); 2],
 ) -> Result<(), VerifierError> {
     // Steps 1 and 2 of level 0. Its `epsilon` batches the initial claims before step 3.
     let mask_sum = transcript.next_scalar()?;

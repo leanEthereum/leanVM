@@ -1,6 +1,6 @@
 use lean_pcs_verifier::{
     Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, Level, MAX_VARIABLES, PcsClaim, VERSION, ladder,
-    ood_points, verify, verify_at_rate, verify_levels,
+    ood_point, verify, verify_at_rate, verify_levels,
 };
 use primitives::field::{F64, F192};
 use rand::{SeedableRng, rngs::StdRng};
@@ -97,13 +97,8 @@ fn an_opening_grinds_the_bits_of_its_levels() {
 #[test]
 fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);
-    let changes: [(&str, Change); 3] = [
-        ("a false first answer", |committed| {
-            committed.commitment.ood[0] += E::ONE
-        }),
-        ("a false second answer", |committed| {
-            committed.commitment.ood[1] += E::ONE
-        }),
+    let changes: [(&str, Change); 2] = [
+        ("a false answer", |committed| committed.commitment.ood += E::ONE),
         ("a changed word", |committed| committed.words[5] += F64::ONE),
     ];
     for (name, change) in changes {
@@ -128,7 +123,7 @@ fn claim() -> PcsClaim {
     PcsClaim {
         commitment: Commitment {
             root: Digest([7; DIGEST_BYTES]),
-            ood: [E::ONE, E::new(2, 3, 0)],
+            ood: E::new(2, 3, 0),
         },
         point: (0..16).map(|i| E::new(i, 0, i)).collect(),
         value: E::new(value_limb(0), value_limb(1), value_limb(2)),
@@ -141,10 +136,8 @@ fn claim() -> PcsClaim {
 fn the_claim_bytes_follow_the_layout() {
     let claim = claim();
     let bytes = claim.encode();
-    let limbs = [[1, 0, 0], [2, 3, 0]]
-        .into_iter()
-        .chain((0..16).map(|i| [i, 0, i]))
-        .chain([[value_limb(0), value_limb(1), value_limb(2)]]);
+    let value = [value_limb(0), value_limb(1), value_limb(2)];
+    let limbs = [[2, 3, 0]].into_iter().chain((0..16).map(|i| [i, 0, i])).chain([value]);
     let mut expected = [&[VERSION, 16][..], &[7; DIGEST_BYTES]].concat();
     expected.extend(
         limbs
@@ -160,8 +153,8 @@ fn a_malformed_claim_does_not_decode() {
     let bytes = claim().encode();
     let head = 2 + DIGEST_BYTES;
     let with = |n: usize| {
-        let mut bytes = [&[VERSION, n as u8][..], &bytes[2..head + 2 * EXT_BYTES]].concat();
-        bytes.resize(head + EXT_BYTES * (n + 3), 0);
+        let mut bytes = [&[VERSION, n as u8][..], &bytes[2..head + EXT_BYTES]].concat();
+        bytes.resize(head + EXT_BYTES * (n + 2), 0);
         bytes
     };
     let mut version = bytes.clone();
@@ -180,7 +173,7 @@ fn a_malformed_claim_does_not_decode() {
     }
 }
 
-/// Pins the Keccak-256 digests of the out-of-domain samples at the zero root and of the claims and proofs for fixed
+/// Pins the Keccak-256 digests of the out-of-domain point at the zero root and of the claims and proofs for fixed
 /// inputs and prover randomness.
 #[test]
 fn the_bytes_are_pinned() {
@@ -190,23 +183,23 @@ fn the_bytes_are_pinned() {
             .map(|b| format!("{b:02x}"))
             .collect()
     };
-    let samples: Vec<u8> = (ood_points(16, &Digest([0; DIGEST_BYTES])).iter().flatten())
+    let samples: Vec<u8> = (ood_point(16, &Digest([0; DIGEST_BYTES])).iter())
         .flat_map(|x| x.to_bytes())
         .collect();
     assert_eq!(
         hex(&samples),
-        "c6d05dd818143b9fe975eb63580a540ef10df415b57072de1c3cfa21ed5573fd"
+        "dd1a6382bad54aa88cc682c50bc43220f6a80f7a8c52a22d87066b98ee29d9de"
     );
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "2c9af3d29fd4074c0aac088963f79c19204cdfe7e97400038b3434ff26a58ce9",
-            "92487f2a66ae0732fcc969bfe90fcd36a1b8f3ec94f5a698b01fce7f71a0c368",
+            "ddfd5d23028c943cb4b4c2631c8e4a86cd03e51f9ee361382d21a98067b92550",
+            "97823c29380a865af932007c87cc390ad86342ab89303611e50a545311ee28af",
         ),
         (
             (19, 3),
-            "d83511aae1bcc4b1ccd318d8e53c73704d43f00bdc27d97ba85c0b2f8b83d23f",
-            "644e2002d66baf344e115a624b033512765232c5d2e2bb26eed214fead20a07e",
+            "b187fcdb1245db965b10ff8f8bc25e843ddc4b6de08e35e949fcb57f72865980",
+            "9ff38a6fa55778cf1aaef4183feda6c3ba140d8651f87364b643dd3f88af3b80",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);

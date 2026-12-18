@@ -125,7 +125,7 @@ mod tests {
     use verifier::E;
 
     use super::*;
-    use crate::{element_bytes, ood_points};
+    use crate::{element_bytes, ood_point};
 
     fn transcript(proof: &[u8]) -> Transcript<'_> {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
@@ -231,21 +231,19 @@ mod tests {
         }
     }
 
-    /// The root over the one-byte leaves `0x00` and `0x01`, and its out-of-domain points at `n = 1`, are the test
-    /// cases of the EIP draft.
+    /// The root over the one-byte leaves `0x00` and `0x01` is a test case of the EIP draft. Its out-of-domain point at
+    /// `n = 1` is pinned.
     #[test]
-    fn the_ood_points_match_the_eip_draft() {
+    fn the_root_and_its_ood_point_are_pinned() {
         let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
         let root = hash_pair(&shake256_320(&[0]), &shake256_320(&[1]));
         assert_eq!(
             hex(&root.0),
             "cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91"
         );
-        let coordinates = ood_points(1, &root).map(|point| hex(&element_bytes(point[0])));
-        let expected = [
-            "6049d4359b553d9c89db1952689f535fa8a06ebf29399cc9",
-            "0c41f68c072dfee67e00f620059e4a78855cd8c03876668e",
-        ];
-        assert_eq!(coordinates, expected);
+        assert_eq!(
+            hex(&element_bytes(ood_point(1, &root)[0])),
+            "a0466945fbc06cdd46464a539ce2cc13899000ba7624787e"
+        );
     }
 }

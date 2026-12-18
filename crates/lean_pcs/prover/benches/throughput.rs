@@ -1,4 +1,4 @@
-//! leanPCS throughput: times the commitment of `2^PCS_LOG_N` random words with both out-of-domain values, the opening
+//! leanPCS throughput: times the commitment of `2^PCS_LOG_N` random words with its out-of-domain value, the opening
 //! and the native verification. The throughput is over the input bytes, and the proof size is from the last pass. The
 //! passes follow [`bench_harness::Plan::from_env`] (`BENCH_REPEAT`, `BENCH_COOLDOWN`).
 //!
