@@ -171,6 +171,63 @@ theorem foldOrGrind_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
   (prEvent_bind_mono _ _ _ foldOrGrind_le_runHas).trans (foldInK_or_grindFails_le hD)
 
+/-! ## The sources of the simulator's edges -/
+
+/-- **Two edges of the simulator have one source**, read from the simulator's last state. -/
+def srcDup : CauseEvent := fun _ _ z ↦ ¬SrcNodup z.2.2.1
+
+/-- The end of the game only adds edges to the simulator's. -/
+theorem not_srcNodup_gamePost {choice : ZeroKnowledgeChoice}
+    (z : Unit × GameState choice.n × (RomSim × RomCache)) (h : ¬SrcNodup z.2.2.1) :
+    ∀ b ∈ support (gamePost plainBase choice z), ¬SrcNodup b.2.1 := by
+  intro b hb hn
+  have hb' : ((b.1, b.2.1), b.2.2) ∈ support (runR (gameEnd choice z.2.1) z.2.2.1 z.2.2.2) :=
+    mem_support_inRom_run hb
+  exact h (hn.of_suffix (runR_edges_suffix _ _ _ _ hb'))
+
+/-- **The edges of the simulator keep distinct sources through the tail of the game.** -/
+theorem srcDup_le_tail (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+    Pr{let x ← causeRun srcDup c}[x] ≤
+      Pr{let b ← strategyTail plainBase realPick c}[¬SrcNodup b.2.1] := by
+  unfold causeRun strategyTail
+  split_ifs with hv
+  · have := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp) (masksLaw (c.1.n + 2))
+      (fun masks ↦ srcDup c masks <$> strategyEndRun c masks)
+      (fun masks ↦ strategyEndRun c masks >>= gamePost plainBase c.1) (fun b ↦ b)
+      (fun b ↦ ¬SrcNodup b.2.1) (fun masks _ ↦ ?_)
+    · simpa only [id_map'] using this
+    · have h := prEvent_le_prEvent_bind_of_support (strategyEndRun c masks)
+        (gamePost plainBase c.1) (fun z ↦ ¬SrcNodup z.2.2.1) (fun b ↦ ¬SrcNodup b.2.1)
+        fun z _ hz ↦ prEvent_eq_one_of_forall_mem_support _ _ (not_srcNodup_gamePost z hz)
+      simp only [id_map']
+      exact h
+  · simp
+
+/-- **Two edges of the simulator have one source** with probability at most
+`n² / 2^1600`, for a distinguisher of at most `n - 2^82` calls. -/
+theorem srcDup_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+        causeRun srcDup}[x] ≤
+      (((Q + 2 ^ 82) * (Q + 2 ^ 82) : ℕ) : ℝ≥0∞) / 2 ^ 1600 := by
+  set s0 : RomSim × RomCache := (Common.SimState.init Common.SState.zero, ∅) with hs0
+  have h1 := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
+    (choiceRun plainBase distinguisher s0)
+    (causeRun srcDup) (strategyTail plainBase realPick) (fun b ↦ b) (fun b ↦ ¬SrcNodup b.2.1)
+    (fun c _ ↦ by simpa only [id_map'] using srcDup_le_tail c)
+  simp only [id_map'] at h1
+  refine h1.trans ?_
+  change Pr{let b ← strategyRun plainBase realPick distinguisher s0}[¬SrcNodup b.2.1] ≤ _
+  have h2 : Pr{let b ← strategyRun plainBase realPick distinguisher s0}[¬SrcNodup b.2.1] =
+      Pr{let w ← runS (lazyGame false realPick distinguisher) s0.1 s0.2}[¬SrcNodup w.1.2] := by
+    have e := inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin realPick distinguisher s0
+    rw [e.symm, inRom_run, prEvent_map]
+  refine (le_of_eq h2).trans ?_
+  have := srcNodup_run_le (lazyGame false realPick distinguisher) (Q + 2 ^ 82) 0
+    (Common.SimState.init Common.SState.zero) ∅ (lazyGame_cost realPick distinguisher Q hD)
+    (by simp [Common.SimState.init]) (by simp [SrcNodup, Common.SimState.init])
+  simpa using this
+
 end LeanPcs.Zk
 
 end
