@@ -74,7 +74,7 @@ theorem zkValid_refusalChoice (choice : ZkCompletenessChoice) :
   · assumption
   · decide
 
-/-! ## Their calls -/
+/-! ## Its calls -/
 
 section Cost
 
