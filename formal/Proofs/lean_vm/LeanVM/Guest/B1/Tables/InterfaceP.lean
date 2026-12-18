@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 `verify_tables(fs0, cursor, pi_0, pi_1, zeta, g_bus_mu, dims_g, table_rows, g_squares, fp_w,
 beta, claim_pool, chi, idxc_tab, gkr_leaves, bc_point, stream)` (`G` the guest
-`guests/lean_ethereum.py` and `V` `Spec/Verifier/Bus.lean`) settles the bus against the
+`LeanVM/Guest/Program/` and `V` `Spec/Verifier/Bus.lean`) settles the bus against the
 `N_TABLES` tables: it certifies each side's blocks' offsets by a hinted order of its block groups
 (`busLayout`), certifies every table's log-height to be `max (log2Ceil rows) floor` (by
 `padding_weight`), reads the framework's `N_BUS_CLAIMS` column claims, reduces the bytecode's share of its

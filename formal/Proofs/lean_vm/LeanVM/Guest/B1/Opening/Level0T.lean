@@ -13,7 +13,7 @@ import LeanVM.Core.StmtsAppend
 /-!
 # The templates of `level0_row` and `level0_rows`
 
-`level0_row(eqw, query)` and `level0_rows(eqw, query0, query1)` (`guests/lean_ethereum.py`,
+`level0_row(eqw, query)` and `level0_rows(eqw, query0, query1)` (`LeanVM/Guest/Program/`,
 with `level0_leaf` and `level0_fold` inline) have a specialization per count `z < 32` of zero
 lanes, at `folds = 6`: a row is `64` words of `K`, a leaf `32` cells. A row hinted from the value
 `b`:

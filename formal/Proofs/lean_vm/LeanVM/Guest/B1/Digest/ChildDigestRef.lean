@@ -13,7 +13,7 @@ public import LeanVM.Guest.Ref.Link
 /-!
 # `child_claim_list_digest(entries, region, base, limit_g, n_g)`, from its source
 
-`ccdRef` is `child_claim_list_digest` of `guests/lean_ethereum.py` read line by line
+`ccdRef` is `child_claim_list_digest` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`): at `n_g = 1` one `KECCAK` of the empty message; else `list_split`, the
 hint `child_mono`, and at `child_mono = g` the gap walk (`child_claim_list_mono`), else the walk by
 hinted indices (`child_claim_list_any`), the digest the walk's. Every call is the program's

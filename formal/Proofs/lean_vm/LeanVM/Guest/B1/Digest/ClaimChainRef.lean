@@ -13,7 +13,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `claim_list_chain(entries, n_g, bigs, groups, rest)`, from its source
 
-`chRef` is `claim_list_chain` of `guests/lean_ethereum.py` read line by line
+`chRef` is `claim_list_chain` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`). Its record chain `chain` is a heap buffer (a hint), its first record
 written zero (`zero_state`, `zeroLoads`); `mid = chain · bigs^KECCAK_STATE`, `last = mid ·
 groups^KECCAK_STATE`, and the claims after the big frames and after the groups are at `entries ·

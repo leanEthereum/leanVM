@@ -23,7 +23,7 @@ import Mathlib.Tactic.Ring
 # The radix-four layers' dispatch, soundly
 
 `gkr_layers(layers, rounds, gkr_pts, n_four, rem_g, start_g, stream, odd)`
-(`guests/lean_ethereum.py`) at `n_four = g^n`, `rem_g = g^r`: its loop calls the layers `4m + p`,
+(`LeanVM/Guest/Program/`) at `n_four = g^n`, `rem_g = g^r`: its loop calls the layers `4m + p`,
 `m < n`, `p < 4`, at `x_m = g^m`, `x_j = x_m^4·g^p`, and `gkr_last_layers__L{r}_L{o}` the layers
 `4n + p`, `p < r`, at `x_m = g^n`, `x_j = g^(4n)·g^p`. `vc` computes each body's condition
 (`GlsV`, `GlsIterV`, and `LsCalls`, a run of layer calls), which the kernel compares with it.

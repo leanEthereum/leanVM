@@ -19,7 +19,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The sponge over message cells
 
-The compiler's `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`) absorbs a
+The compiler's `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`) absorbs a
 message held in cells `P` in `B` blocks of `136` bytes, one `KECCAK` each: block `k` reads the
 nine cells from `P[17k/2]` in the layout of `k`'s parity and continues the state whose thirteen
 cells the block before wrote to memory (the zero state for a fresh first block, or the cells a

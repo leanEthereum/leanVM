@@ -14,7 +14,7 @@ public import LeanVM.Core
 /-!
 # Merkle caps: meanings
 
-The guest (`lean_ethereum.py`) opens a WHIR commitment in two parts: each opened position climbs
+The guest (`Guest/Program`) opens a WHIR commitment in two parts: each opened position climbs
 its leaf's hash up `depth - cap_depth` levels (`walk_path`) to a leaf of the cap, a hinted top of
 the tree whose node `k` (`1 ≤ k < 2^(cap_depth+1)`, node `1` the root, `2k`, `2k + 1` its
 children) sits at the cap's cells `2k`, `2k + 1`; the first path reaching a cap leaf flags it and

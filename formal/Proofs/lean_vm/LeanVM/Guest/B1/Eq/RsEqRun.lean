@@ -26,7 +26,7 @@ import Mathlib.Tactic.Ring
 import Mathlib.Tactic.IntervalCases
 
 /-!
-# `rs_eq_run` (lean_ethereum.py)
+# `rs_eq_run` (Guest/Program)
 
 `rs_eq_run(z_vals, point1, count_g)` hints the six bits of `count` (`count_g = g^count`),
 pins them by booleanity and `q_g^8 · r_g = count_g` (`r_g` from bits `0 .. 2`, `q_g` from bits
@@ -40,7 +40,7 @@ The rows from the chunks and back: `rows_of_chunks`, `chunks_of_rows` (chunk `t`
 -/
 
 /-!
-# `rs_eq_run_loop0` (`rs_eq_run`'s `mul_range` loop, lean_ethereum.py at leanVM
+# `rs_eq_run_loop0` (`rs_eq_run`'s `mul_range` loop, Guest/Program at leanVM
 `40f877dc`)
 
 At `xq = g^t` the body calls `rs_eq_rows__L8` on the row `chain·g^(64 t)` and the coordinates

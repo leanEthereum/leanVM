@@ -20,7 +20,7 @@ import LeanVM.Core.Vc
 /-!
 # `keccak_claims`' condition
 
-`keccak_claims(fs0, words, weights)` (`guests/lean_ethereum.py`) squeezes `keccakWordBits`
+`keccak_claims(fs0, words, weights)` (`LeanVM/Guest/Program/`) squeezes `keccakWordBits`
 challenges, each a permutation over the zero rate (`squeeze(sp, no_rate, 0)`, the first from the
 five words loaded through `fs0`), each `challenge_from_state` of its output, stores them in its `HeapBuf` `r_w` and reads them back; per word
 place `p` it writes the weight `kcWt` at `weights[p]` and reads the word at `words[p]`; it returns

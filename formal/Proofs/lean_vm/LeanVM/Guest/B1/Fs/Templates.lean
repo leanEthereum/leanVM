@@ -15,7 +15,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The inline Fiat-Shamir helpers
 
-The helpers of the guest's sponge (`guests/lean_ethereum.py`, G below, its Fiat-Shamir section)
+The helpers of the guest's sponge (`LeanVM/Guest/Program/`, G below, its Fiat-Shamir section)
 are `@inline`: their atoms sit in their callers' core IR, numbered by the caller. Their expansions
 are uniform (`Expand.lean`, the compiler's `builtins.rs`), so each is a template over its operands
 and its first value `b`; a caller's body is checked equal to its composition of templates by

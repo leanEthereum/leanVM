@@ -26,7 +26,7 @@ import Mathlib.Tactic.FinCases
 # `aggregate_claims`' body
 
 `aggregate_claims(n_children_g, child_pi, child_fresh, child_carried, defer_stmt)`
-(`guests/lean_ethereum.py`). `aggFn` is the function with its two hints' cells, the buffer
+(`LeanVM/Guest/Program/`). `aggFn` is the function with its two hints' cells, the buffer
 `bc_sumcheck_msgs` and `bc_star_hint`, as two more parameters, so that its condition names them:
 `agg_iff` (`vc`, then the kernel compares the computed condition with `AggV`):
 

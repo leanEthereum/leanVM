@@ -18,7 +18,7 @@ a function too large for one module has modules of its own. The generators impor
 /-!
 # Per-function cones
 
-An edit of one function of `guests/lean_ethereum.py` should rebuild that function's generated data,
+An edit of one function of `LeanVM/Guest/Program/` should rebuild that function's generated data,
 certificates and proofs plus a small glue layer, not the whole guest. `tools/deps.py` and
 `tools/firewall-canary.py` implement the firewall rule below.
 

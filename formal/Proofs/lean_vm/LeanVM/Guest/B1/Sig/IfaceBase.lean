@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest
 @[expose] public section
 
 /-- **The window table's bytes**: the table `tabs` `main` passes (`exponent_tables`,
-`lean_ethereum.py`) holds at `g^v`, for every byte `v`, the word whose bits spell `v`. -/
+`Guest/Program`) holds at `g^v`, for every byte `v`, the word whose bits spell `v`. -/
 def ByteBits (rd : K → Option E) (bb : E) : Prop := ∀ v < 256, LoadHolds rd bb v (word v 0)
 
 /-- **The reader is a memory image's** of at most `2^32` cells: a range check then pins its word to

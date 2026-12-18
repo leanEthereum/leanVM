@@ -16,7 +16,7 @@ public import Spec.Field
 
 A position of shape `(d, cd)` is hinted in `qwN d cd` windows (`qwWin`: offset and width; the
 path's six bits at a time, then the cap leaf's index), written by `decode_query_windows`
-(`lean_ethereum.py`), which stores the pointer to query `j`'s run of windows in the query's
+(`Guest/Program`), which stores the pointer to query `j`'s run of windows in the query's
 record, at `queries[g^(qWins + j)]`.
 
 A walk (`walk_path`, inline in `opening_first` and in `opening_queries`' loops) opens the query a

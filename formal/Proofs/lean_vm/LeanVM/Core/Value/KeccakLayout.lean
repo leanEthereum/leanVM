@@ -24,7 +24,7 @@ A `KECCAK` cell holds sixteen message bytes, its limb `0` then its limb `1`, eac
 little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`), its limb `2` zero. A Keccak state
 sits in thirteen cells in one of two layouts (`cellLanes`, `Spec/LeanIsa.lean`): lane `l` is
 limb `laneLimbIdx odd l` of cell `laneCellIdx odd l` (`lane_stateOfCells`). The compiler's
-`emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`)
+`emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`)
 reads block `k` of a message from its cell `17k/2` in the layout of `k`'s parity: a block of `136`
 bytes is `8.5` cells, so an odd block starts in its first cell's limb `1`, which the odd layout
 places at lane `0`. XORing the block's nine cells into the previous output, which `KECCAK` wrote in

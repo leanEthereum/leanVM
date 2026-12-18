@@ -6,7 +6,7 @@ import LeanVM.Guest.Expand
 For each rule by which the compiler refuses a program, its test program refused with the rule's own
 message, and a control differing only in the offending detail, accepted. The programs are the
 syntax trees `guest-export` writes for the compiler's sources in each docstring, and the compiler's
-side of each rule is in its own tests (`crates/zkdsl_compiler/tests/suite/miscompiles.rs`,
+side of each rule is in its own tests (`crates/zkdsl_compiler/tests/suite/miscompiles.rs` at leanVM `029b584a0d`,
 `stack_buf.rs`).
 -/
 

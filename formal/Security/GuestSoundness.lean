@@ -15,7 +15,7 @@ soundness (`BatchingSound`), and the guest decoder a program computes, with what
 explains (`ExplainsPublicInput`) and **`GuestKnowledgeSoundness`**. The completeness side is
 `GuestCompleteness.lean`.
 
-The guest program is `guests/lean_ethereum.py`, cited by its items' names.
+The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names.
 -/
 
 @[expose] public section
@@ -24,11 +24,11 @@ namespace LeanVM.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
-/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `lean_ethereum.py`): `1` to
+/-- **The matrix opens the DA claim `⟨root, z⟩`** (`da_verify`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`): `1` to
 `LeanDa.maxRows` codewords of `2^14` symbols commit to `root` (the commitment to the matrix they
 form, `LeanDa.commitCells`, over Keccak-f[1600]), and each is orthogonal to the dual codeword of
 `z`, `L(x) = ∏_j (1 + z^(2^j) Ŵ_j(x))` (`LeanDa.dualCodewordAt`, which the guest program builds
-from `z`: `da_vector`, `lean_ethereum.py`). Only where `z` is the root's membership challenge, as
+from `z`: `da_vector`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). Only where `z` is the root's membership challenge, as
 the deployed outer verifier derives it (`LeanDa.membershipChallenge`; no end statement here
 assumes it), is this LeanDA's membership test on the root's challenge; that such rows are then
 codewords is LeanDA's security, which no statement here states. -/
@@ -45,7 +45,7 @@ namespace LeanVM.Protocol.Verifier.BytecodeClaim
 open LeanVM.Parameters
 
 /-- What a leaf defers: the bytecode at the all-zero point (`main`'s leaf branch,
-`lean_ethereum.py`). The value is the outer verifier's to check. -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). The value is the outer verifier's to check. -/
 def HasZeroPoint (bytecode : List K) (claim : BytecodeClaim) : Prop :=
   claim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0
 
@@ -67,7 +67,7 @@ def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l
 leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw signatures' claims and the entries
 of the children's statements' lists: a claim declared `n` times is held `n` times, each raw
 signature or child's entry holding one (`main`, `child_claims`, `child_claims_mono`,
-`lean_ethereum.py`: each declared claim has a coverage slot of its own, written
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`: each declared claim has a coverage slot of its own, written
 once, and each holder writes one slot); likewise for leanSPHINCS. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verify raw.1.1 raw.1.2 raw.2 = true) ∧
@@ -79,7 +79,7 @@ def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Pr
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
 opens; without such a matrix, zero or some child's DA digest (`da_pick`,
-`lean_ethereum.py`). -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def DaDigestHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   match witness.daMatrix with
   | some (claim, matrix) =>

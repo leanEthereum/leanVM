@@ -24,7 +24,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The layer loop
 
-`gkr_layer__L{p}_L{o}`'s loop (`guests/lean_ethereum.py`, `gkr_layer`'s `for y in mul_range(1,
+`gkr_layer__L{p}_L{o}`'s loop (`LeanVM/Guest/Program/`, `gkr_layer`'s `for y in mul_range(1,
 x_m)`), at `(y, x_m, head, qrow, nqrow)`, reads the record `head·y^3` (`ROUND_SLOTS = 3`: a
 pointer to the sponge's state, the cursor, the claim), runs eight rounds (`gkr_round`, inlined:
 four words at the cursor absorbed, the permutation and its challenge, the first from the five words

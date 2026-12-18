@@ -198,7 +198,7 @@ theorem paddingBlobRoot_eq :
   rfl
 
 /-- **`DA_PAD_BLOB_0`, `DA_PAD_BLOB_1`** (`crates/aggregation/src/placeholders.rs`,
-`lean_ethereum.py`) are the padding blob root's two cells. -/
+`Guest/Program`) are the padding blob root's two cells. -/
 theorem daPadBlob_cells :
     (LeanVM.Core.word 8002054802297438051 4108169256045952147,
       LeanVM.Core.word 12830724869163462953 1721925254677230945) =

@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.Consts
 /-!
 # A query's record
 
-`open_stacked` (`lean_ethereum.py`) keeps a level's queries in one buffer, query `j`'s cells
+`open_stacked` (`Guest/Program`) keeps a level's queries in one buffer, query `j`'s cells
 `LIG_POS_CAP` apart from `queries·g^j`: its position at offset `0` and its windows' pointer at
 `qWins` (`decode_query_windows`), the mark of the opening that opened it at `qMark`
 (`open_query`) and its row's fold at `qFold` (`level0_row`, `opening_query`).

@@ -25,7 +25,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `verify_sub` as a template
 
-The sections, in order (G = `lean_ethereum.py`), on raw value numbers (the parameters `0 .. 5`:
+The sections, in order (G = `Guest/Program`), on raw value numbers (the parameters `0 .. 5`:
 `pi_0`, `pi_1`, `iv_0`, `iv_1`, `g_squares`, `defer_out`):
 
 * `vsHeadT`: the pool (`6`), the padding run (`7 .. 11`), the seed's permutation (`keccak_cells`

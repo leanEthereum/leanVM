@@ -21,7 +21,7 @@ meta import LeanVM.Guest.B1.Digest.ChildDigestRef
 /-!
 # `child_claim_list_digest(entries, region, base, limit_g, n_g)`, linked
 
-`ccdRef` is `child_claim_list_digest` of `guests/lean_ethereum.py`: at `n_g = 1` one `KECCAK` of the
+`ccdRef` is `child_claim_list_digest` of `LeanVM/Guest/Program/`: at `n_g = 1` one `KECCAK` of the
 empty message; else `list_split`, the hint `child_mono`, and at `child_mono = g` the gap walk
 (`child_claim_list_mono`), else the walk by hinted indices (`child_claim_list_any`), the digest the
 walk's. Its calls are the program's relations (`ccd_linked`). On a memory image either walk gives

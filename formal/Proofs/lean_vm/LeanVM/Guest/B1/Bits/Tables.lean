@@ -27,7 +27,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `exponent_tables`
 
-`exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf` of `expTabN` words with constants
+`exponent_tables()` (`Guest/Program`) fills a fresh `HeapBuf` of `expTabN` words with constants
 the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
 keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
 `236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The

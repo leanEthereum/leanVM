@@ -20,7 +20,7 @@ import Mathlib.Tactic.Linarith
 import LeanVM.Guest.CoreMode.Fam.FoldDefs
 
 /-!
-# `decode_query_windows`, complete (`guests/lean_ethereum.py`)
+# `decode_query_windows`, complete (`LeanVM/Guest/Program/`)
 
 **The honest valuation** is built block by block along the template `qwBody d cd`, each block
 appending the words of the values it defines (`QwStab l P`: `P` holds of every valuation extending

@@ -18,7 +18,7 @@ public import LeanVM.Core.Renumber
 # The templates of `opening_queries`
 
 `opening_queries(cap, flags, eqw, queries, tabs, n_iters_g, odd_g, n_last, zeros)`
-(`guests/lean_ethereum.py`) has a specialization per level shape (`Oq`), the cap and flags offset
+(`LeanVM/Guest/Program/`) has a specialization per level shape (`Oq`), the cap and flags offset
 by the caller to the cap's leaves. It allocates `links`, the paths' runs in position order after
 `0`, and loops over the queries, each opened; at level 0 (`base = 1`) an odd count's first query is
 `opening_first`'s, a function of its own.

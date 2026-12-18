@@ -224,7 +224,7 @@ end
 end LeanVM.Guest.B1
 
 /-!
-# `decode_query_windows` (`guests/lean_ethereum.py`)
+# `decode_query_windows` (`LeanVM/Guest/Program/`)
 
 `decode_query_windows(word, queries, tabs, d, cd)` (template `qwBody d cd`) hints the squeezed
 word's bits in windows, each `g^n` range checked below `2^w` and read back through `tabs`, and

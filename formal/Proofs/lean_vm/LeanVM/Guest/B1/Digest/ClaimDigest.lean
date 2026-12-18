@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Common.Find
 /-!
 # `claim_list_digest(entries, n_g)`, linked
 
-`cdRef` is `claim_list_digest` of `guests/lean_ethereum.py`: at `n_g = 1` one `KECCAK` of the empty
+`cdRef` is `claim_list_digest` of `LeanVM/Guest/Program/`: at `n_g = 1` one `KECCAK` of the empty
 message; else `list_split` and `claim_list_chain`, the digest the chain's; then `assert_gpow(n_g)`.
 Its calls are linked to `list_split`'s and `claim_list_chain`'s relations (`cd_linked`), so its
 core relation is `ClaimDigestM` (`claim_list_digest_iff`), and on a memory image the digest is the

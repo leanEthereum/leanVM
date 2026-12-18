@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 # `open_stacked`: the interface
 
 `open_stacked(m_idx, rate_sel, fs0..fs4, target, commit_root_0, commit_root_1, cursor, tabs)`
-(`guests/lean_ethereum.py`, `open_stacked`) runs
+(`LeanVM/Guest/Program/`, `open_stacked`) runs
 the stacked WHIR opening of one child's proof, `verifyWhir` (`Spec/Verifier/Whir.lean`;
 `crates/verifier/src/whir.rs`) from `verifyStackedOpening`, up to its terminal: the
 fold rounds (each level's `sumcheck`), each non-final level's commitment, out-of-domain point and value, query

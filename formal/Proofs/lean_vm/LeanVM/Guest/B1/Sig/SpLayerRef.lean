@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.Consts
 # `sp_layer`, from its source
 
 `spLayerRef` is `sp_layer(c0, t, kp, signed0, signed1, tabs, last_lo, last_w)` of
-`guests/lean_ethereum.py`, a function the leanSPHINCS check calls once a layer, with its `@inline`
+`LeanVM/Guest/Program/`, a function the leanSPHINCS check calls once a layer, with its `@inline`
 helpers (`byte_value`, `sp_digit`, `wots_chain`, `stream_hash`) expanded, as commands on named words
 (`LeanVM.Guest.Ref.Lang`): one WOTS+C key on the slot `(signed0, signed1)` the hash below wrote.
 

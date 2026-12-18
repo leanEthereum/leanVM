@@ -16,7 +16,7 @@ public import LeanVM.Core.Word
 /-!
 # Reference functions
 
-The zkDSL (`crates/zkdsl_compiler/zkDSL.md`) has two stages. Its compile-time stage (`Const`
+The zkDSL (`crates/zkdsl/zkDSL.md`) has two stages. Its compile-time stage (`Const`
 parameters, `unroll`, `if const`, a folded `if`, integer arithmetic, the rebinding of names) is
 evaluated by the compiler; its runtime stage is what is left: reads and stores of memory words,
 write-once frame cells, the Keccak builtins and branches on a word.

@@ -13,7 +13,7 @@ import LeanVM.Guest.B1.Digest.ChildLastRef
 /-!
 # `claim_list_last(state, blk, k)`, from its source
 
-`clRef k` is `claim_list_last` of `guests/lean_ethereum.py` read line by line
+`clRef k` is `claim_list_last` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`) at the count `k`: for `k = 0` the record `state` read (`recLoads`) and
 the padding block continuing its state; else the `CLAIM_CELLS · k` cells read at `blk`, the record,
 and their hash continuing the record's state. `clRef_sem` is its meaning `ClaimLastM`.

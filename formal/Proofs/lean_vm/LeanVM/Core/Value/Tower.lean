@@ -20,7 +20,7 @@ import Mathlib.Tactic.LinearCombination
 # The tower, as the guest reads it
 
 A word is one memory cell of three `K` limbs, `c0 + c1·y + c2·y²`. The guest
-(`guests/lean_ethereum.py`, G below) never reads a limb directly: it hints
+(`LeanVM/Guest/Program/`, G below) never reads a limb directly: it hints
 limbs, derives the others by `y⁻¹` and proves the pieces lie in `K` with `assert_in_k` (one
 untaken `JUMP` whose operands must be in `K`), or lets a `KECCAK` cell's zero top limb bind them.
 The representation `c0 + c1·y + c2·y²` is unique, so those constraints pin the hint:

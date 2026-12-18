@@ -14,7 +14,7 @@ public import Mathlib.Algebra.Group.Monoid
 /-!
 # Compile-time words
 
-What the compiler computes in `F192` while folding (`crates/zkdsl_compiler/src/lib.rs`,
+What the compiler computes in `F192` while folding (`crates/zkdsl_compiler/src/lib.rs` at leanVM `029b584a0d`,
 `lower/eval.rs`), on the Spec's fields:
 
 * `word c0 c1 c2`, the element `c0 + c1·y + c2·y²` from three 64-bit limbs; `litField n`, the word
@@ -25,7 +25,7 @@ What the compiler computes in `F192` while folding (`crates/zkdsl_compiler/src/l
 * the shape of a `KECCAK` state in cells (`stateCells`, `blockCells`) and the padding's words:
   `byteWord pos v`, the byte `v` at byte `pos` of a message cell (`xor_byte`), and
   `keccakPadValue`, the padding's first byte at the start of a cell (`keccak_pad_value`,
-  `crates/zkdsl_compiler/src/lower/builtins.rs`); the bytes themselves are the Spec's
+  `crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`); the bytes themselves are the Spec's
   (`Protocol.KeccakHash.padFirst`, `padLast`, `rate`).
 -/
 

@@ -23,7 +23,7 @@ import Spec.Verifier.Layout
 import LeanVM.Guest.Source
 
 /-!
-# `decode_query_windows`, placed (`guests/lean_ethereum.py`)
+# `decode_query_windows`, placed (`LeanVM/Guest/Program/`)
 
 **The form**: at every frame pointer `fp`, for arguments whose loads lie in a region `R`
 (`QwRegs`: `queries` at the positions below `192 / d` and at their pointers from `qWins`, the

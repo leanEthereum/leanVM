@@ -16,7 +16,7 @@ import LeanVM.Core.Vc
 /-!
 # `batch_sumcheck`
 
-`batch_sumcheck(fs0, msgs, running, point, 23)` (`guests/lean_ethereum.py`) per round `j`
+`batch_sumcheck(fs0, msgs, running, point, 23)` (`LeanVM/Guest/Program/`) per round `j`
 reads `g(1)`, `g(∞)` at `msgs[2j]`, `msgs[2j + 1]`, absorbs them (`fs_next`), squeezes the
 challenge (one permutation, `challenge_from_state`), stores it at `point[j]` and folds the
 degree-two round; it returns a pointer to the last state and the last claim.

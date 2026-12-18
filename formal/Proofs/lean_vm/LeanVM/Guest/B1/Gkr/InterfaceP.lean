@@ -13,7 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_bus_gkr`: the interface
 
-`verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, stream)` (`lean_ethereum.py`) runs the bus's one GKR grand product over the push, pull and
+`verify_bus_gkr(fs0, cursor, g_bus_mu, zeta, stream)` (`Guest/Program`) runs the bus's one GKR grand product over the push, pull and
 count trees (`verifyGkrGrandProducts`): it reads the shared root and the count root (asserted
 nonzero), runs the root-most layer on its own (binary at an odd depth, else radix four, with
 `gkr_children`, `gkr_product_check`), then the radix-four layers of `verify_bus_gkr_loop0`

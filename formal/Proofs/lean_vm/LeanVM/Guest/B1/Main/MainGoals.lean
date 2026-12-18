@@ -102,7 +102,7 @@ def hCover : List E :=
 /-! ## The oracle and the buffers -/
 
 /-- A DA claim's four cells: its root's, then its challenge's rate cells with the tag `0`
-(`fs_pack(z_cells, 0, z, 0)`, `lean_ethereum.py`). -/
+(`fs_pack(z_cells, 0, z, 0)`, `Guest/Program`). -/
 def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/

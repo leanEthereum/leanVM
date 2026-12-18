@@ -27,7 +27,7 @@ public import Mathlib.Data.Nat.Bits
 /-!
 # The template of `open_stacked`
 
-`osBody c` is the body of `open_stacked__L{c.m}` (`lean_ethereum.py`, `open_stacked`, G below) at
+`osBody c` is the body of `open_stacked__L{c.m}` (`Guest/Program`, `open_stacked`, G below) at
 the configuration `c = osCfg m`, value by value as the expansion numbers it: every block takes the
 state `OsSt` (the first free value `k`, the sponge's pointer, the cursor as a base value and
 a word offset, the running claim, the padding run once set, the shifted pointers materialized so

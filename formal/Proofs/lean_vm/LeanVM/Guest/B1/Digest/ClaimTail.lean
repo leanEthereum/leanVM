@@ -15,7 +15,7 @@ import LeanVM.KernelRfl
 /-!
 # `claim_list_tail(state, blk, rest)`, linked
 
-`tailRef` is `claim_list_tail` of `guests/lean_ethereum.py`: a `match` on `log(rest)` whose arm `k`
+`tailRef` is `claim_list_tail` of `LeanVM/Guest/Program/`: a `match` on `log(rest)` whose arm `k`
 calls `claim_list_last(state, blk, k)`, a call whose relation is that specialization's meaning
 `ClaimLastM k` (`cl_iff`). The link check (`tail_linked`, calls included) makes its core relation
 `ClaimTailM` (`claim_list_tail_iff`).

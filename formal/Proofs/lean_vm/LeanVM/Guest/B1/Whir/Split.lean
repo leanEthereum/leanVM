@@ -14,7 +14,7 @@ public import Spec.Verifier.Whir
 /-!
 # `verifyWhir`, split at its terminal
 
-`open_stacked` (`guests/lean_ethereum.py`, G below) runs
+`open_stacked` (`LeanVM/Guest/Program/`, G below) runs
 `verifyWhir` (`Spec/Verifier/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 

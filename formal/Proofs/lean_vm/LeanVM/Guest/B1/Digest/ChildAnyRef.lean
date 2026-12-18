@@ -14,7 +14,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `child_claim_list_any(entries, region, base, limit_g, bigs, groups, rest)`, from its source
 
-`anyRef` is `child_claim_list_any` of `guests/lean_ethereum.py` read line by line
+`anyRef` is `child_claim_list_any` of `LeanVM/Guest/Program/` read line by line
 (`LeanVM.Guest.Ref.Lang`): `last_g = limit_g / g`; the record chain `chain`, a heap buffer (a hint),
 its first record written zero (`zero_state`); `mid = chain · bigs^KECCAK_STATE`, `last = mid ·
 groups^KECCAK_STATE`, the marks after the big frames `base · bigs^CLAIM_BIG` and after the groups

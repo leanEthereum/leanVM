@@ -20,7 +20,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # The claim's cells from the hint
 
-`claim_cells` (`guests/lean_ethereum.py`) builds a claim's five cells and the digest input's cells
+`claim_cells` (`LeanVM/Guest/Program/`) builds a claim's five cells and the digest input's cells
 from one hint `h` of thirteen words: `P`'s five 32-bit words `h[0..5]`, the root's last four bytes
 `h[5]`, its limbs `h[6]`, `h[7]`, and the message's five limbs `h[8..13]`. Every hinted word is in
 `K` (`assert_in_k`), and the 32-bit ones are below `2^32` (`range_row`, `rangeRow_sat`).

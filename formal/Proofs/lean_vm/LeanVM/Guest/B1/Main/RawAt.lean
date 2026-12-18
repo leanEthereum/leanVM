@@ -47,7 +47,7 @@ leanXMSS check `Sig.xSeg` a leaf); on such a memory it runs by a tree loading fr
 the count, with the arguments `main` passes (`l2ArgsAt`).
 
 An iteration (`rawX_step`) starts from `l2σ`, every value outside the check (parameters, prelude
-`l2PreT`, epilogue `l2PostT`: `lean_ethereum.py`); the check's completeness
+`l2PreT`, epilogue `l2PostT`: `Guest/Program`); the check's completeness
 (`Sig.verify_lean_xmss_complete`) changes only its own values, `xLo ..< xHi`, so the prelude and
 the epilogue still hold (`offSeg`); its loads are the cover word and the claim's words
 (`l2_loads`, by `Lift.loop2Seg_leafOk` for the check),

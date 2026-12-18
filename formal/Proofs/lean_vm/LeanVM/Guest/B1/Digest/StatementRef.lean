@@ -16,7 +16,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # `statement_digest`, from its source
 
-`sdRef` is `statement_digest(iv_0, …, da_1, defer)` of `guests/lean_ethereum.py` read line by
+`sdRef` is `statement_digest(iv_0, …, da_1, defer)` of `LeanVM/Guest/Program/` read line by
 line (`LeanVM.Guest.Ref.Lang`): the header cells are the first eight parameters' names (a store of
 a parameter into a cell is that parameter's word), the deferred words are read at `defer` two at a
 time, each pair packed by `pack_pair` into three cells (`pairMsg`: `s`'s top limb and `t`'s low

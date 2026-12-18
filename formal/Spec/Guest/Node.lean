@@ -17,7 +17,7 @@ statement's digest under an IV (`statementDigest`). The batching (`batch`) is
 execution of the guest program establishes, `NodeRelation`, and what a proof of it names, are
 `Security/GuestSoundness.lean`'s.
 
-The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
+The guest program is `formal/Proofs/lean_vm/LeanVM/Guest/Program/`, cited by its items' names. The signature schemes
 are `Spec/Schemes/LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
 -/
@@ -42,7 +42,7 @@ its rows are orthogonal to. A statement carries the claim's digest (`daClaimDige
 structure DaClaim where
   daRoot : Digest256
   /-- The membership challenge `z`, which the guest program reads as a hint (`da_challenge`,
-  `lean_ethereum.py`); the deployed outer verifier derives it from the root
+  `formal/Proofs/lean_vm/LeanVM/Guest/Program/`); the deployed outer verifier derives it from the root
   (`LeanDa.membershipChallenge`). -/
   membershipChallenge : E
   deriving DecidableEq, Inhabited
@@ -83,23 +83,23 @@ def claimListPreimage {Claim : Type} (claimBytes : Claim → List UInt8) (claims
 
 /-- The digest of a list of leanXMSS claims (`claimBytes = LeanXmssClaim.bytes`) or of
 leanSPHINCS claims (`LeanSphincsClaim.bytes`) (the guest program's `claim_list_digest`,
-`lean_ethereum.py`). -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def claimListDigest {Claim : Type} (claimBytes : Claim → List UInt8) (claims : List Claim) :
     Digest256 :=
   keccak256 (claimListPreimage claimBytes claims)
 
 /-- A DA claim's digest, which a statement carries: Keccak-256 of the root, then the challenge as
 its three limbs and 8 zero bytes, little-endian (the guest program's DA digest,
-`lean_ethereum.py`). -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def daClaimDigest (claim : DaClaim) : Digest256 :=
   keccak256 (digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0)
 
 /-- The DA digest of a statement without a DA claim: zeros (`own_da`'s zero cells,
-`lean_ethereum.py`). -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def zeroDigest : Digest256 := Vector.replicate 4 0
 
 /-- The deferred words' bytes: each word's three limbs, little-endian, zero-padded to a multiple
-of `16` bytes (the guest program's `pack_pair`, `lean_ethereum.py`). -/
+of `16` bytes (the guest program's `pack_pair`, `formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def deferredBytes (words : List E) : List UInt8 :=
   let bytes := words.flatMap E.toBytes
   bytes ++ List.replicate ((16 - bytes.length % 16) % 16) 0
@@ -115,7 +115,7 @@ def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 
     deferredBytes statement.deferredClaim.toWords
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
-`lean_ethereum.py`). -/
+`formal/Proofs/lean_vm/LeanVM/Guest/Program/`). -/
 def statementDigest (iv : Digest256) (statement : NodeStatement) : Digest256 :=
   keccak256 (statementPreimage iv statement)
 

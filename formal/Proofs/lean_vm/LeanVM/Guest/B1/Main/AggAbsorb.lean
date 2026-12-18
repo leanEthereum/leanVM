@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 /-!
 # `aggregate_claims_loop0`: the children's words
 
-`aggregate_claims` (`guests/lean_ethereum.py`) keeps the batching's sponge in rows of nine words
+`aggregate_claims` (`LeanVM/Guest/Program/`) keeps the batching's sponge in rows of nine words
 (`absorb`, `RowR`: a pointer naming its state, then four waiting scalars' cells). Iteration
 `x = g^c` (`aggregate_claims_loop0`) permutes row `c`'s four waiting scalars over the five words
 loaded through its pointer, writes the child's pointers `child_fresh·x^24`,

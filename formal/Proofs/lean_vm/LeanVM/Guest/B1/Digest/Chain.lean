@@ -20,7 +20,7 @@ import Mathlib.Tactic.Ring
 # `KECCAK` chains
 
 The compiler lowers `keccak(...)` and `keccak_cells(...)` (`emit_keccak_message`,
-`crates/zkdsl_compiler/src/lower/builtins.rs`) to one `KECCAK` per block of `136` bytes: block `k`
+`crates/zkdsl_compiler/src/lower/builtins.rs` at leanVM `029b584a0d`) to one `KECCAK` per block of `136` bytes: block `k`
 reads the thirteen cells of the state it continues in the layout of `k`'s parity, its nine rate
 cells added to the message cells from `17k/2` (`blockIns`), the padding bytes `0x01`, `0x80` XORed
 in as constants (folded into a constant cell, or one `XOR` with a constant cell). The first block
