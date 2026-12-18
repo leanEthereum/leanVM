@@ -274,6 +274,83 @@ theorem prEvent_m1_le {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBa
     leafTail_le c (N Q)).trans ?_
   exact add_le_add (hbad distinguisher Q hD) le_rfl
 
+/-! ## At `m1Error` -/
+
+/-- **The error left to the bad histories** in `m1Error`: half of it. -/
+def leafBadError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 193
+
+/-- **The room for the queries of `H`** in `m1Error`: the other half pays for any number of
+queries within `hashedRoom Q`. -/
+def hashedRoom (Q : Nat) : Nat := 2 ^ 512 * (Q + 1)
+
+/-- The guesses' term, for a number of queries of `H` within `hashedRoom`, is within the half of
+`m1Error` that `leafBadError` leaves. -/
+theorem guesses_le (Q N : Nat) (hN : N ≤ hashedRoom Q) :
+    3 * (N : Real) * (2 ^ 31 / 2 ^ 1088) ≤ ((Q : Real) + 2 ^ 82) / 2 ^ 193 := by
+  have hQ : (0 : Real) ≤ Q := Nat.cast_nonneg Q
+  have h1 : (N : Real) ≤ 2 ^ 512 * ((Q : Real) + 1) := by exact_mod_cast hN
+  have h82 : (1 : Real) ≤ 2 ^ 82 := one_le_pow₀ (by norm_num)
+  have h2 : (3 : Real) * 2 ^ 512 ≤ 2 ^ 864 :=
+    calc (3 : Real) * 2 ^ 512 ≤ 2 ^ 2 * 2 ^ 512 :=
+          mul_le_mul_of_nonneg_right (by norm_num) (by positivity)
+      _ = 2 ^ 514 := (pow_add 2 2 512).symm
+      _ ≤ 2 ^ 864 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+  have h3 : 3 * (N : Real) ≤ 2 ^ 864 * ((Q : Real) + 2 ^ 82) :=
+    calc 3 * (N : Real) ≤ 3 * (2 ^ 512 * ((Q : Real) + 1)) :=
+          mul_le_mul_of_nonneg_left h1 (by norm_num)
+      _ = 3 * 2 ^ 512 * ((Q : Real) + 1) := (mul_assoc _ _ _).symm
+      _ ≤ 2 ^ 864 * ((Q : Real) + 1) := mul_le_mul_of_nonneg_right h2 (add_nonneg hQ zero_le_one)
+      _ ≤ 2 ^ 864 * ((Q : Real) + 2 ^ 82) :=
+          mul_le_mul_of_nonneg_left (add_le_add le_rfl h82) (by positivity)
+  have e1 : (2 : Real) ^ 31 / 2 ^ 1088 = 1 / 2 ^ 1057 := by
+    rw [show (2 : Real) ^ 1088 = 2 ^ 31 * 2 ^ 1057 by rw [← pow_add], ← div_div,
+      div_self (by positivity)]
+  have e2 : ((Q : Real) + 2 ^ 82) / 2 ^ 193 = 2 ^ 864 * ((Q : Real) + 2 ^ 82) / 2 ^ 1057 := by
+    rw [show (2 : Real) ^ 1057 = 2 ^ 864 * 2 ^ 193 by rw [← pow_add],
+      mul_div_mul_left _ _ (by positivity)]
+  rw [e1, e2, mul_one_div]
+  exact div_le_div_of_nonneg_right h3 (by positivity)
+
+/-- `m1Bound`, at `leafBadError` and a number of queries of `H` within `hashedRoom`, is within
+`m1Error`. -/
+theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
+    m1Bound (ENNReal.ofReal (leafBadError Q)) N ≤ ENNReal.ofReal (m1Error Q) := by
+  have hleaf : leafProb = ENNReal.ofReal ((2 : Real) ^ 31 / 2 ^ 1088) := by
+    rw [leafProb, ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
+      ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
+  have hterm : (3 : ℝ≥0∞) * N * leafProb =
+      ENNReal.ofReal (3 * (N : Real) * ((2 : Real) ^ 31 / 2 ^ 1088)) := by
+    rw [hleaf, ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by norm_num),
+      ENNReal.ofReal_ofNat, ENNReal.ofReal_natCast]
+  have hL : ((leafBadError Q : Rat) : Real) = ((Q : Real) + 2 ^ 82) / 2 ^ 193 := by
+    unfold leafBadError
+    push_cast
+    rfl
+  have hM : ((m1Error Q : Rat) : Real) = ((Q : Real) + 2 ^ 82) / 2 ^ 192 := by
+    unfold m1Error
+    push_cast
+    rfl
+  have hQ : (0 : Real) ≤ Q := Nat.cast_nonneg Q
+  rw [m1Bound, hterm, hL, hM, ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have h := guesses_le Q N hN
+  have e : ((Q : Real) + 2 ^ 82) / 2 ^ 192 =
+      ((Q : Real) + 2 ^ 82) / 2 ^ 193 + ((Q : Real) + 2 ^ 82) / 2 ^ 193 := by
+    rw [show (2 : Real) ^ 193 = 2 ^ 192 * 2 from pow_succ 2 192]
+    field_simp
+    ring
+  rw [e]
+  exact add_le_add le_rfl h
+
+/-- **`M1` is rare** (`M1Le`), if the history of the strategy's run over `quietBase` turns bad
+with probability at most `leafBadError Q` and the logged world makes at most `N Q` queries of `H`,
+within `hashedRoom Q`. -/
+theorem m1_le_proved {N : Nat → Nat}
+    (hbad : LeafBadLe fun Q ↦ ENNReal.ofReal (leafBadError Q)) (hN : HashedLe N)
+    (hroom : ∀ Q, N Q ≤ hashedRoom Q) : M1Le :=
+  fun distinguisher Q hD ↦
+    (prEvent_m1_le hbad hN distinguisher Q hD).trans (m1Bound_le_m1Error Q (N Q) (hroom Q))
+
 end LeanPcs.Zk
 
 end
