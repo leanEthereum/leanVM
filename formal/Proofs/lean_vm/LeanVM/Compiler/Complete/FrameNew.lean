@@ -546,7 +546,7 @@ theorem allocTable_r {n : ℕ} : RAt S ctx st (allocTable n) := by
   unfold allocTable
   r_straight
 
-theorem sharedTable_r {fs : List String} : RAt S ctx st (sharedTable fs) := by
+theorem sharedTable_r {fs : List FnId} : RAt S ctx st (sharedTable fs) := by
   unfold sharedTable
   refine RAt.get_bind ?_
   split
@@ -554,12 +554,12 @@ theorem sharedTable_r {fs : List String} : RAt S ctx st (sharedTable fs) := by
   · exact RAt.setS_bind ⟨[], rfl, fun _ h => Or.inl h, fun _ _ h => Or.inr h,
       fun _ h => List.mem_cons_of_mem _ h⟩ RAt.pure
 
-theorem loopCount_r {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_r {f : FnId} {args : List V} {cells : List Cell} :
     RAt S ctx st (loopCount f args cells) := by
   unfold loopCount
   r_straight
 
-theorem placeCall_r {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_r {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : RAt S ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   r_straight
@@ -813,7 +813,7 @@ theorem atom_stmt_r {a : Atom} {rest : List Stmt} (st : St) :
   exact RAt.bind beginStmt_r fun _ _ _ => placeAtom_r a
 
 set_option maxHeartbeats 2000000 in
-theorem call_stmt_r {f : String} {args rets : List V} {rest : List Stmt} (st : St) :
+theorem call_stmt_r {f : FnId} {args rets : List V} {rest : List Stmt} (st : St) :
     RAt S ctx st (placeStmt (.call f args rets) rest) := by
   have hc : ∀ (b : V) st, RAt S ctx st (cellOf b) := fun _ _ => cellOf_r
   have ha : ∀ (b : V) st, RAt S ctx st (cellAt b) := fun _ _ => cellAt_r
@@ -821,14 +821,14 @@ theorem call_stmt_r {f : String} {args rets : List V} {rest : List Stmt} (st : S
   r_straight
 
 set_option maxHeartbeats 2000000 in
-theorem callIf_stmt_r {c : V} {f : String} {args : List V} {rest : List Stmt} (st : St) :
+theorem callIf_stmt_r {c : V} {f : FnId} {args : List V} {rest : List Stmt} (st : St) :
     RAt S ctx st (placeStmt (.callIf c f args) rest) := by
   have hc : ∀ (b : V) st, RAt S ctx st (cellOf b) := fun _ _ => cellOf_r
   rw [placeStmt]
   r_straight
 
 set_option maxHeartbeats 2000000 in
-theorem dispatch_stmt_r {x : V} {fs : List String} {args rets : List V} {rest : List Stmt}
+theorem dispatch_stmt_r {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt}
     (st : St) : RAt S ctx st (placeStmt (.dispatch x fs args rets) rest) := by
   have hc : ∀ (b : V) st, RAt S ctx st (cellOf b) := fun _ _ => cellOf_r
   have ha : ∀ (b : V) st, RAt S ctx st (cellAt b) := fun _ _ => cellAt_r

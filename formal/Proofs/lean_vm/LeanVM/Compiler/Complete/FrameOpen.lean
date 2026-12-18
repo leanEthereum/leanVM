@@ -455,7 +455,7 @@ section Node
 variable {κ₀ : ℕ} {Γ : Site κ₀}
   {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {I : Inst}
 
-theorem stagesFills_append (f : String) : ∀ (firsts : List ℕ) (stages : List (List (List PStmt)))
+theorem stagesFills_append (f : FnId) : ∀ (firsts : List ℕ) (stages : List (List (List PStmt)))
     (fs : List ℕ) (ss : List (List (List PStmt))) (pos : ℕ), firsts.length = stages.length →
     stagesFills f (firsts ++ fs) (stages ++ ss) pos =
       stagesFills f firsts stages pos ++ stagesFills f fs ss (pos + stagesSize stages)

@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Core.Logic
+public import LeanVM.Semantics.Lemmas
+public import Mathlib.Algebra.Group.Pi.Basic
 
 /-!
 # Counted runs
@@ -22,7 +24,7 @@ run from the initial to the final registers counts the trace that halts there
 
 namespace LeanVM.Core
 
-open LeanVM.Guest
+open LeanVM.Core
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -85,7 +87,7 @@ theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K
   refine ⟨1, ?_, fun op ↦ ?_⟩
   · rw [run_succ_of_ne (gpow_ne_pcFinal hpc), hs]
     rfl
-  · simp only [opcodeCountInRun, hf', hs, add_zero]
+  · simp only [opcodeCountInRun, hf', hs]
     by_cases ho : op = ins.toLeanIsaInstruction.opcode
     · simp [ho]
     · simp [ho, Ne.symm ho]

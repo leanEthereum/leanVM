@@ -116,7 +116,7 @@ def inBlockL (m : L (Array LTree)) : L (List PStmt × List LTree) := do
   let atLeave ← lineHere
   expectL isLeave "the end of a block"
   let acc ← if !(← getThe St).pending.isEmpty then
-      tracked atLeave (do let o ← fresh; emitOp (.set o (.const 0 0))) acc
+      tracked atLeave (do let o ← fresh; emitOp (.set o (.const 0 0 0))) acc
     else pure acc
   let inner := (← getThe St).out
   modifyThe St fun s => { s with out, scope }
@@ -232,13 +232,13 @@ def placeBodyL (tf : TracedFn) : L (List LTree) := do
   return acc.toList
 
 /-- `placeFn`, with the lines of the function's statements. -/
-def placeFnL (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
+def placeFnL (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables) (tf : TracedFn)
     (marks : Array (Nat × SrcLine)) : Except String (PFn × List LTree × Tables) :=
   let lines := (lineTable marks tf.trace.size).toList
   match (placeBodyL tf).run (lines, {}) (ctxOf loops sigs tf) (initSt loops tables tf) with
   | .error e => .error e
   | .ok ((trees, _), st) =>
-      .ok ({ name := tf.core.name, body := st.out.toList, frameSize := st.next }, trees, st.tables)
+      .ok ({ id := tf.core.id, body := st.out.toList, frameSize := st.next }, trees, st.tables)
 
 mutual
 /-- The lines of a placed statement's instructions, as `emitStmt` lays them out. -/
@@ -268,7 +268,7 @@ def stagesLines : List (List (List PStmt)) → List (List (List LTree)) → Arra
 end
 
 /-- The functions placed in order, each with the lines of its instructions (`placeFns`). -/
-def placeFnsL (loops : Loops) (sigs : SMap (Nat × Nat)) :
+def placeFnsL (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List (TracedFn × Array (Nat × SrcLine)) → Tables →
     Except String (List (Placed × Array SrcLine) × Tables)
   | [], tables => .ok ([], tables)
@@ -277,7 +277,7 @@ def placeFnsL (loops : Loops) (sigs : SMap (Nat × Nat)) :
       let lines := blockLines fn.body trees #[]
       let code := (emitFn fn).1.code
       if lines.size != code.size then
-        throw s!"in {fn.name}: {lines.size} lines for {code.size} instructions"
+        throw s!"in {fn.id}: {lines.size} lines for {code.size} instructions"
       let (pfs, tables) ← placeFnsL loops sigs rest tables
       return ((⟨fn, {}⟩, lines) :: pfs, tables)
 
@@ -294,9 +294,9 @@ def compileLines (fns : List (TracedFn × Array (Nat × SrcLine))) :
   let pfs := placed.map (·.1)
   let slots := tableSlots tables.len (fillsOf pfs).toArray tables.entries
   let ours := assemble (← hoistFns (sigTable traced) (pfs.map (·.fn))) slots
-  if render ours != render c then
+  if render ours toString != render c toString then
     throw "the line pass placed the program otherwise than the back end"
-  let byName : SMap (Array SrcLine) := placed.foldl (init := {}) fun m (pf, ls) => m.insert pf.fn.name ls
+  let byName : FMap (Array SrcLine) := placed.foldl (init := {}) fun m (pf, ls) => m.insert pf.fn.id ls
   let lines := c.fns.foldl (init := #[]) fun acc (name, _, len) =>
     acc ++ (byName[name]?).getD (Array.replicate len {})
   return (c, lines)

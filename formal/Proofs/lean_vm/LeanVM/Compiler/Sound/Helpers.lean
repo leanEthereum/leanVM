@@ -37,11 +37,11 @@ section Pool
 
 variable {L : MemoryImage κ} {sc : Scope}
 
-theorem PoolOK.insertConst (h : PoolOK L fp sc) {k : ℕ × ℕ} {o : Cell}
-    (ho : wd L fp o = Core.word k.1 k.2) :
+theorem PoolOK.insertConst (h : PoolOK L fp sc) {k : ℕ × ℕ × ℕ} {o : Cell}
+    (ho : wd L fp o = Core.word k.1 k.2.1 k.2.2) :
     PoolOK L fp { sc with consts := sc.consts.insert k o } := by
   refine { h with consts := fun k' o' hk => ?_ }
-  rw [PMap.get?_insert] at hk
+  rw [TMap.get?_insert] at hk
   split at hk
   · next heq =>
     cases hk
@@ -49,11 +49,11 @@ theorem PoolOK.insertConst (h : PoolOK L fp sc) {k : ℕ × ℕ} {o : Cell}
     exact ho
   · exact h.consts k' o' hk
 
-theorem PoolOK.insertConstIfNew (h : PoolOK L fp sc) {k : ℕ × ℕ} {o : Cell}
-    (ho : wd L fp o = Core.word k.1 k.2) :
+theorem PoolOK.insertConstIfNew (h : PoolOK L fp sc) {k : ℕ × ℕ × ℕ} {o : Cell}
+    (ho : wd L fp o = Core.word k.1 k.2.1 k.2.2) :
     PoolOK L fp { sc with consts := sc.consts.insertIfNew k o } := by
   refine { h with consts := fun k' o' hk => ?_ }
-  rw [PMap.get?_insertIfNew] at hk
+  rw [TMap.get?_insertIfNew] at hk
   split at hk
   · next heq =>
     cases hk
@@ -178,8 +178,8 @@ theorem valP_of_cell {L : MemoryImage κ} {v : V} {n : Cell} (h : F[v]? = some (
   rfl
 
 /-- A pooled constant's cell holds the constant. -/
-theorem constCell_spec (k : ℕ × ℕ) :
-    Spec Γ fp F ctx (constCell k) (fun o => wd Γ.L fp o = Core.word k.1 k.2) := by
+theorem constCell_spec (k : ℕ × ℕ × ℕ) :
+    Spec Γ fp F ctx (constCell k) (fun o => wd Γ.L fp o = Core.word k.1 k.2.1 k.2.2) := by
   intro st
   unfold constCell
   refine SpecAt.get_bind ?_
@@ -192,10 +192,10 @@ theorem constCell_spec (k : ℕ × ℕ) :
     exact SpecAt.pure fun h _ _ => holds_set_const h.1.2.choose_spec
 
 theorem oneCell_spec : Spec Γ fp F ctx oneCell (fun o => wd Γ.L fp o = 1) :=
-  fun st => (constCell_spec (1, 0) st).mono fun _ _ h => h.trans word_one
+  fun st => (constCell_spec (1, 0, 0) st).mono fun _ _ h => h.trans word_one
 
 theorem zeroCell_spec : Spec Γ fp F ctx zeroCell (fun o => wd Γ.L fp o = 0) :=
-  fun st => (constCell_spec (0, 0) st).mono fun _ _ h => h.trans word_zero
+  fun st => (constCell_spec (0, 0, 0) st).mono fun _ _ h => h.trans word_zero
 
 /-- A pooled product's cell holds the product. -/
 theorem mulCell_spec (a b : Cell) :
@@ -318,8 +318,7 @@ theorem materialize_spec (c : Cell) (exp : ℕ) :
       obtain ⟨e, he, hsrc⟩ := matStart_spec hpair
       refine SpecAt.call (constCell_spec _) fun k _ => ?_
       refine SpecAt.call (mulCell_spec src k) fun o _ => ?_
-      have key : PoolOK Γ.L fp st.scope → wd Γ.L fp k = Core.word (gpowLimbs dist).1
-          (gpowLimbs dist).2 → wd Γ.L fp o = wd Γ.L fp src * wd Γ.L fp k →
+      have key : PoolOK Γ.L fp st.scope → wd Γ.L fp k = Core.word (gpowLimbs dist).1 (gpowLimbs dist).2.1 (gpowLimbs dist).2.2 → wd Γ.L fp o = wd Γ.L fp src * wd Γ.L fp k →
           wd Γ.L fp o = wd Γ.L fp c * ofK (addressOfIndex exp) := by
         intro hp hk ho
         have hsrc' : wd Γ.L fp src = wd Γ.L fp c * ofK (addressOfIndex e) := by

@@ -182,13 +182,13 @@ theorem callRets_noJump (nfp : Cell) (nargs : ℕ) (rets : List Cell) :
   obtain ⟨_, _, rfl⟩ := ho
   rfl
 
-theorem nextArg_noJump (one : Cell) (consts : List (ℕ × ℕ × ℕ)) (x : Cell × ℕ) :
+theorem nextArg_noJump (one : Cell) (consts : List (ℕ × ℕ × ℕ × ℕ)) (x : Cell × ℕ) :
     (nextArg one consts x).isJump = false := by
   unfold nextArg
   split <;> rfl
 
-theorem loopPre_noJump (callee : String) (nfp entry one : Cell) (args : List Cell)
-    (consts : List (ℕ × ℕ × ℕ)) :
+theorem loopPre_noJump (callee : FnId) (nfp entry one : Cell) (args : List Cell)
+    (consts : List (ℕ × ℕ × ℕ × ℕ)) :
     ∀ o ∈ loopPre callee nfp entry one args consts, o.isJump = false := by
   intro o ho
   simp only [loopPre, List.mem_append, List.mem_cons, List.mem_map, List.not_mem_nil, or_false]
@@ -219,7 +219,7 @@ local macro "sz" : tactic =>
 /-- A taken call's jump: the callee's contract gives its postcondition and the run back at the
 return registers. -/
 theorem callSem_of_run {n : ℕ}
-    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) {callee : String}
+    (hC : ∀ f, FunSpecLtReached prog Γ.L n (Γ.ent f) (Γ.Pre f) (Γ.Post f)) {callee : FnId}
     {k : ℕ} (hk : k < n) {ret : Option (Registers K)}
     {cont : Prop} {d f : E} (hs : SafeReached prog Γ.L k ⟨d.limb 0, f.limb 0⟩)
     (hcont : ∀ k' < k, ∀ r, ret = some r → SafeReached prog Γ.L k' r → cont) :

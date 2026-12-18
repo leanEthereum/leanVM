@@ -10,7 +10,7 @@ public import LeanVM.Compiler.Complete.ExecIteRun
 
 namespace LeanVM.Compiler.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
 
 @[expose] public section
 
@@ -22,7 +22,7 @@ variable (X : IW)
 registers (`hfin`, from the layout). -/
 theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : List (Opcode → ℕ))
     (kret khalt : Prop)
-    (hfin : khalt → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 →
+    (hfin : khalt → ∀ d, d = OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 0 →
       ∃ pcF, g ^ pcF = d.limb 0 ∧ pcF < X.C.ops.size ∧
         (⟨g ^ pcF, g ^ X.fp⟩ : Registers K) = Registers.final X.prog)
     (hnx : (X.W.core.loop X.f = true → ∀ c ∈ (calls X.es).getLast?, c.taken = false) →
@@ -69,7 +69,7 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
       have hW : ∀ c, st2.has c = true → (a2.add (· = X.fp + dest)).W (X.fp + c) :=
         fun c hc => Or.inl (hI2.minv.S c hc)
       have hsw : X.Γ.L.read (addressOfIndex X.fp * addressOfIndex dest) =
-          some (OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0) := hset
+          some (OffsetInstruction.immediateWord (X.Γ.l.pow X.Γ.l.sentinel) 0 0) := hset
       rcases hJ X hX (pos + 1) one dest one h1 False _ (jumpAt_reads hjmp)
           (fun d fv ⟨⟨hf, hk⟩, hd, _⟩ => by
             obtain ⟨pcF, e1, hlt, -⟩ := hfin hk d (Option.some.inj (hd.symm.trans hsw))

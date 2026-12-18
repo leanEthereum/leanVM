@@ -22,7 +22,7 @@ the closing jump, whose target is the final registers (`halt_final`).
 
 namespace LeanVM.Compiler.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -68,8 +68,8 @@ theorem fnAt_of_placedAs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : 
   · have : (emitFn placed[i].fn).1.frameSize = placed[i].fn.frameSize := rfl
     have := hpn.2
     omega
-  · have hnd' : (placed.map (·.fn.name)).Nodup := by rw [forall₂_names hall]; exact hnd
-    have := find?_of_nodup (fun pf : Placed => pf.fn.name) placed placed[i] hnd'
+  · have hnd' : (placed.map (·.fn.id)).Nodup := by rw [forall₂_names hall]; exact hnd
+    have := find?_of_nodup (fun pf : Placed => pf.fn.id) placed placed[i] hnd'
       (List.getElem_mem hi')
     simp only [World.locs, hplaced]
     rw [← hpn.1, this]
@@ -77,12 +77,12 @@ theorem fnAt_of_placedAs (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : 
 /-- A function's site in the program is the one its code is loaded at. -/
 theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : List Lowered}
     {f : Lowered} (hat : FnAt W tf pf pre post f) :
-    World.cplSite W tf.core.name =
+    World.cplSite W tf.core.id =
       siteOf W.L W.fns W.slots pre f (fun _ _ => True) (fun _ _ => True) := by
   obtain ⟨hent, -, -⟩ := hat.entry hW
-  have hfr : W.layout.frame.getD tf.core.name 0 = f.frameSize := by
+  have hfr : W.layout.frame.getD tf.core.id 0 = f.frameSize := by
     have := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hat.split
-    rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.name, this]
+    rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.id, this]
     rfl
   unfold World.cplSite siteOf
   rw [hent, hfr]
@@ -90,7 +90,7 @@ theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : L
 
 /-- `main`'s closing jump goes to the halting slot. -/
 theorem halt_final (hW : W.Compiled) {d : E}
-    (hd : d = OffsetInstruction.immediateWord (W.layout.pow W.layout.sentinel) 0) :
+    (hd : d = OffsetInstruction.immediateWord (W.layout.pow W.layout.sentinel) 0 0) :
     d.limb 0 = W.prog.pcFinal := by
   have hsize : W.layout.sentinel = 2 ^ W.logSize - 1 := by
     have h2 := hW.2

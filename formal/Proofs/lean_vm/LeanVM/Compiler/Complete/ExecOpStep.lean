@@ -410,13 +410,13 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         | slot =>
             obtain ⟨e1, e2, -, -⟩ := hspec
             exact hX.deref_addr hh e1 e2 ho1
-      have hset : ∀ c k c0 c1, op = .set c k → o = .set c (.const c0 c1) →
-          X.M (X.fp + c) = Core.word c0 c1 := by
-        intro c k c0 c1 e1 e2
+      have hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) →
+          X.M (X.fp + c) = Core.word c0 c1 c2 := by
+        intro c k c0 c1 c2 e1 e2
         subst e1 e2
         have hc : c < 2 ^ 28 := hsm
         have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
-            some (Core.word c0 c1) := hh
+            some (Core.word c0 c1 c2) := hh
         exact (hX.readF hc hh').2
       have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
           ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by

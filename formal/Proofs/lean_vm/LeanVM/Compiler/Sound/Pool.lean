@@ -18,7 +18,7 @@ public import LeanVM.Core.Loc
 * `wd L fp o` is the word of frame cell `o` (`0` if the cell is no memory), and `valP L fp locs`
   the valuation by places: a value is the word of its cell, or for an `addr` pointer the word of
   its cell times `g^exp`.
-* `holds_*`: what `Guest.Holds` of each resolved instruction says about `wd`. The memory is one
+* `holds_*`: what `Core.Holds` of each resolved instruction says about `wd`. The memory is one
   fixed image, so a fact about a cell, once an instruction has checked it, stays.
 * `PoolOK`: every entry of a scope's pools names a cell that holds the pooled relation (P3). It
   holds of the scope a function starts with, and it is the invariant of the placement walk.
@@ -58,20 +58,29 @@ theorem wd_of_read {o : ℕ} {w : E} (h : L.read (fp * addressOfIndex o) = some 
 
 /-! ## Words -/
 
-theorem word_one : Core.word 1 0 = 1 := by
-  rw [Core.word, show K.ofBits 1 = 1 from rfl, show K.ofBits 0 = 0 from rfl, ← ofK_eq_ofLimbs]
+theorem word_one : Core.word 1 0 0 = 1 := by
+  show E.ofLimbs (K.ofBits 1) (K.ofBits 0) (K.ofBits 0) = 1
+  rw [show K.ofBits 1 = 1 from rfl, show K.ofBits 0 = 0 from rfl, ← ofK_eq_ofLimbs]
   exact map_one (algebraMap K E)
 
-theorem word_zero : Core.word 0 0 = 0 := by
-  rw [Core.word, show K.ofBits 0 = 0 from rfl]
+theorem word_zero : Core.word 0 0 0 = 0 := by
+  show E.ofLimbs (K.ofBits 0) (K.ofBits 0) (K.ofBits 0) = 0
+  rw [show K.ofBits 0 = 0 from rfl]
   exact (ofLimbs_eq_zero_iff _).mpr rfl
 
-theorem word_limbsOf (c : E) : Core.word (limbsOf c).1 (limbsOf c).2 = c := by
-  rw [Core.word, limbsOf, ofBits_toNat, ofBits_toNat, ofLimbs_limb]
+/-- A lane read back as a number is its element. -/
+theorem ofBits_lane (a : K) : K.ofBits a.lane.toNat = a := by
+  cases a
+  simp [K.ofBits]
+
+theorem word_limbsOf (c : E) : Core.word (limbsOf c).1 (limbsOf c).2.1 (limbsOf c).2.2 = c := by
+  show E.ofLimbs _ _ _ = c
+  rw [limbsOf, ofBits_lane, ofBits_lane, ofBits_lane, ofLimbs_limb]
 
 theorem word_gpow {e : ℕ} (he : e < 2 ^ 128) :
-    Core.word (gpowLimbs e).1 (gpowLimbs e).2 = ofK (addressOfIndex e) := by
-  rw [Core.word, gpowLimbs, gpowBits_eq, ofBits_toNat, gpowK_eq he, ofK_eq_ofLimbs]
+    Core.word (gpowLimbs e).1 (gpowLimbs e).2.1 (gpowLimbs e).2.2 = ofK (addressOfIndex e) := by
+  show E.ofLimbs (K.ofBits (gpowBits e)) (K.ofBits 0) (K.ofBits 0) = _
+  rw [gpowBits_eq, ofBits_toNat, gpowK_eq he, ofK_eq_ofLimbs]
   rfl
 
 theorem ofK_one : ofK (1 : K) = 1 := map_one (algebraMap K E)
@@ -97,8 +106,8 @@ theorem ofK_gpow_add (a b : ℕ) :
 
 variable {Γ : Site κ} {pc : ℕ}
 
-theorem holds_set_const {o c0 c1 : ℕ}
-    (h : Holds Γ.L pc fp (Γ.R (.set o (.const c0 c1)))) : wd Γ.L fp o = Core.word c0 c1 :=
+theorem holds_set_const {o c0 c1 c2 : ℕ}
+    (h : Holds Γ.L pc fp (Γ.R (.set o (.const c0 c1 c2)))) : wd Γ.L fp o = Core.word c0 c1 c2 :=
   wd_of_read h
 
 theorem holds_xor {a b c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.xor a b c))) :
@@ -132,7 +141,7 @@ theorem holds_deref_fp {p off o : ℕ} (h : Holds Γ.L pc fp (Γ.R (.deref p off
 /-- **What the pools of a scope claim** (P3): every entry's cell holds the pooled relation on
 its key's cells. `main`'s frame is at `1`, where its pooled `1` is its own pointer. -/
 structure PoolOK (L : MemoryImage κ) (fp : K) (sc : Scope) : Prop where
-  consts : ∀ k o, sc.consts.get? k = some o → wd L fp o = Core.word k.1 k.2
+  consts : ∀ k o, sc.consts.get? k = some o → wd L fp o = Core.word k.1 k.2.1 k.2.2
   xors : ∀ k o, sc.xors.get? k = some o → wd L fp o = wd L fp k.1 + wd L fp k.2
   muls : ∀ k o, sc.muls.get? k = some o → wd L fp o = wd L fp k.1 * wd L fp k.2
   loads : ∀ k o, sc.loads.get? k = some o →

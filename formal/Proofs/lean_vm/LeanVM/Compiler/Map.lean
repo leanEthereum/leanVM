@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Core
+public import LeanVM.Compiler.Lib
 
 /-!
 # Maps the kernel evaluates
@@ -327,6 +328,54 @@ theorem get?_insertIfNew (m : PMap α) (k : ℕ × ℕ) (a : α) (k' : ℕ × �
 
 end PMap
 
+/-- A map keyed by triples of `ℕ` (a word's three limbs): a trie of `PMap`s. -/
+structure TMap (α : Type) where
+  t : Trie (PMap α) := .nil
+  deriving Inhabited
+
+namespace TMap
+
+variable {α : Type}
+
+/-- The value at key `k`. -/
+def get? (m : TMap α) (k : ℕ × ℕ × ℕ) : Option α := (m.t.get k.1).bind (·.get? k.2)
+
+/-- Store `a` at key `k`. -/
+def insert (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) : TMap α :=
+  ⟨m.t.set k.1 (((m.t.get k.1).getD {}).insert k.2 a)⟩
+
+/-- Whether key `k` has a value. -/
+def contains (m : TMap α) (k : ℕ × ℕ × ℕ) : Bool := (m.get? k).isSome
+
+/-- Store `a` at key `k` unless it has a value. -/
+def insertIfNew (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) : TMap α :=
+  match m.get? k with
+  | some _ => m
+  | none => m.insert k a
+
+@[simp] theorem get?_empty (k : ℕ × ℕ × ℕ) : ({} : TMap α).get? k = none := rfl
+
+theorem get?_insert (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) (k' : ℕ × ℕ × ℕ) :
+    (m.insert k a).get? k' = if k' = k then some a else m.get? k' := by
+  obtain ⟨k1, k2⟩ := k
+  obtain ⟨k1', k2'⟩ := k'
+  simp only [get?, insert, Trie.get_set, Prod.mk.injEq]
+  by_cases h1 : k1' = k1
+  · subst h1
+    cases h : m.t.get k1' <;> simp [PMap.get?_insert]
+  · simp [h1]
+
+theorem get?_insertIfNew (m : TMap α) (k : ℕ × ℕ × ℕ) (a : α) (k' : ℕ × ℕ × ℕ) :
+    (m.insertIfNew k a).get? k' = if k' = k ∧ m.get? k = none then some a else m.get? k' := by
+  unfold insertIfNew
+  split
+  · next h => simp [h]
+  · next h =>
+    rw [get?_insert]
+    by_cases e : k' = k <;> simp [e, h]
+
+end TMap
+
 /-- A key's number: the bucket of a `KMap` it is in. -/
 class Keyed (κ : Type) where
   key : κ → ℕ
@@ -414,6 +463,12 @@ instance : Keyed String := ⟨nameKey⟩
 
 /-- A map keyed by names. -/
 abbrev SMap (α : Type) := KMap String α
+
+/-- A function's number is its index (`FnId`). -/
+instance : Keyed ℕ := ⟨id⟩
+
+/-- A map keyed by functions (`FnId`). -/
+abbrev FMap (α : Type) := KMap ℕ α
 
 /-! ## Sequences built at their end -/
 

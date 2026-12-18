@@ -8,6 +8,8 @@
 
 module
 
+import Mathlib.Tactic.Set
+
 public import LeanVM.Core.Memory.Moded
 
 /-!

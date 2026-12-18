@@ -29,10 +29,10 @@ variable {κ₀ : ℕ} {Γ : Site κ₀}
   {ctx : Compiler.Ctx} {I : Inst} {Good : List Stmt → Prop}
 
 /-- A self `callIf` followed by anything but the `return []` ending its block fails to place. -/
-theorem placeStmt_selfIf_fail {c : V} {f : String} {args : List V} {rest : List Stmt}
-    (hf : f = ctx.name) (hr : rest ≠ [.ret []]) {Q : PUnit → St → Prop} (st : St) :
+theorem placeStmt_selfIf_fail {c : V} {f : FnId} {args : List V} {rest : List Stmt}
+    (hf : f = ctx.id) (hr : rest ≠ [.ret []]) {Q : PUnit → St → Prop} (st : St) :
     wpP (placeStmt (.callIf c f args) rest) ctx st Q := by
-  have hs : (f == ctx.name) = true := by simp [hf]
+  have hs : (f == ctx.id) = true := by simp [hf]
   rw [placeStmt]
   refine wp_bind.mpr fun _ _ _ => ?_
   beta_reduce
@@ -58,9 +58,9 @@ theorem selfW_of (hnew : PlaceNew ctx) (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag 
     (hAg : AgOwn I Ag) (hK : AgKids ctx I Ag cl)
     (hkw : ∀ g, I.kw (.entry g) = kwOf Γ (.entry g))
     (hent : ∀ g, kwOf Γ (.entry g) = ofK (addressOfIndex (Γ.ent g)))
-    (hmN : ctx.isMain = true → ctx.name = "main")
+    (hmN : ctx.isMain = true → ctx.id = 1)
     (hkend : IsInK (I.kw .endSentinel))
-    (hloop : ((ctx.loops[ctx.name]?).any (·.registered)) = true →
+    (hloop : ((ctx.loops[ctx.id]?).any (·.registered)) = true →
       Γ.frame = I.size ∧ I.loopH = true)
     (hu : ∀ c f args rest, Good (.callIf c f args :: rest) → ∀ v ∈ c :: args, v ∉ I.tmps) :
     SelfW Γ Ag cl ctx I Good := by

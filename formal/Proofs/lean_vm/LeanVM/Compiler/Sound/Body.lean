@@ -23,7 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 variable {κ : ℕ} {Γ : Site κ} {fp : K} {F : VMap Loc} {ctx : Ctx} {C : CallRel}
-  {U : String → List E → Prop} {slots : Array KVal} {B : ℕ}
+  {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
 mutual
 /-- **Placement of a block is sound**: every success lays placed statements that mean it. -/

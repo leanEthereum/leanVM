@@ -26,17 +26,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 @[expose] public section
 
 /-- **What a site asks of its callees' `ext` preconditions.** -/
-def XSite (X : Reader → String → List E → Prop) (T : Tab) (rd : Reader) (σ : Val) : Stmt → Prop
+def XSite (X : Reader → FnId → List E → Prop) (T : Tab) (rd : Reader) (σ : Val) : Stmt → Prop
   | .call f args _ => (T.sig f).ext = true → X rd f (args.map σ)
   | .callIf c f args => σ c ≠ 0 → (T.sig f).ext = true → X rd f (args.map σ)
   | .dispatch x fs args _ => ∀ (j : Nat) (h : j < fs.length), σ x = ofK (addressOfIndex j) →
       (T.sig fs[j]).ext = true → X rd fs[j] (args.map σ)
   | _ => True
 
-variable {R : Nat → Reader → E → Prop} {T : Tab} {X : Reader → String → List E → Prop} {κ : ℕ}
+variable {R : Nat → Reader → E → Prop} {T : Tab} {X : Reader → FnId → List E → Prop} {κ : ℕ}
   {L : MemoryImage κ} {σ : Val} {C : CallRel} {ctx : List Hyp}
 
-theorem callOkX_sound (hT : PowsOk T) (hκ : κ ≤ 32) (hc : CtxHolds R L.read σ ctx) {f : String}
+theorem callOkX_sound (hT : PowsOk T) (hκ : κ ≤ 32) (hc : CtxHolds R L.read σ ctx) {f : FnId}
     {args : List V} (h : callOkX T ctx f args = true) :
     SigPre R L.read (T.sig f) (args.map σ) := by
   simp only [callOkX, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
@@ -138,7 +138,7 @@ theorem fnX_obl_of_chk (hT : PowsOk T) (hκ : κ ≤ 32)
       p.2.Holds R L.read σ)
     (hx : ∀ i ∈ xs, ∀ s ss, f.body.drop i = s :: ss →
       Stmt.HoldsList C L.read σ (f.body.take i) True (fun _ => True) → XSite X T L.read σ s)
-    (hpre : SigPre R L.read (T.sig f.name) (f.params.map σ)) :
+    (hpre : SigPre R L.read (T.sig f.id) (f.params.map σ)) :
     OblList C (UOf T R X L.read) L.read σ f.body True :=
   oblTX_of_chk hT hκ hpost _ facts xs f.body hf hx f.body 0 _ True rfl trivial (entry_holds hpre) h
     trivial

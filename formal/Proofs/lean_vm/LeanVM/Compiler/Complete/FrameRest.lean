@@ -381,16 +381,16 @@ theorem allocTable_rest {n : ℕ} : RestAt ctx st (allocTable n) := by
   unfold allocTable
   rest_straight
 
-theorem sharedTable_rest {fs : List String} : RestAt ctx st (sharedTable fs) := by
+theorem sharedTable_rest {fs : List FnId} : RestAt ctx st (sharedTable fs) := by
   unfold sharedTable
   rest_straight
 
-theorem loopCount_rest {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_rest {f : FnId} {args : List V} {cells : List Cell} :
     RestAt ctx st (loopCount f args cells) := by
   unfold loopCount
   rest_straight
 
-theorem placeCall_rest {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_rest {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : RestAt ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   rest_straight

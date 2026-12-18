@@ -27,7 +27,7 @@ frame cell holds this frame's pointer, a callee's frame holds the return registe
 precondition holds). Placement discharges them from the facts of the instructions before
 (`Sound.Place`), and `PStmt.sem_of_run` proves the meaning of a run with no invariant at all.
 
-* a straight-line instruction is `Guest.Holds` of its resolved form;
+* a straight-line instruction is `Core.Holds` of its resolved form;
 * `ite`: the branch taken by the condition word, the `else` block entered at its own pc;
 * `chain`: a jump into any arm of any stage (`StagesJump`), an arm's exit a jump into a later
   stage or to the join;
@@ -37,7 +37,7 @@ precondition holds). Placement discharges them from the facts of the instruction
 
 namespace LeanVM.Compiler
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 @[expose] public section
 
@@ -48,8 +48,8 @@ structure Site (κ : ℕ) where
   l : Layout
   pc0 : ℕ
   frame : ℕ
-  Pre : String → K → Prop
-  Post : String → K → Prop
+  Pre : FnId → K → Prop
+  Post : FnId → K → Prop
 
 variable {κ : ℕ} (Γ : Site κ) (fp : K)
 
@@ -57,7 +57,7 @@ variable {κ : ℕ} (Γ : Site κ) (fp : K)
 def Site.R (o : LOp) : OffsetInstruction := resolveOp Γ.l Γ.pc0 Γ.frame o
 
 /-- A function's entry. -/
-def Site.ent (f : String) : ℕ := Γ.l.entry.getD f 0
+def Site.ent (f : FnId) : ℕ := Γ.l.entry.getD f 0
 
 /-- The word of the pc of instruction `q` of the function. -/
 def Site.tgt (q : ℕ) : E := ofK (addressOfIndex (Γ.pc0 + q))
@@ -82,7 +82,7 @@ def OpSem (o : LOp) (pos : ℕ) (next : Prop) (kj : E → E → Prop) : Prop :=
 /-- What a taken call's jump to `(d, f)` gives: under the callee's entry in `d`, its
 precondition at the frame `f` names and the return registers `ret` there, its postcondition and
 `k`. -/
-def CallSem (callee : String) (ret : Option (Registers K)) (k : Prop) (d f : E) : Prop :=
+def CallSem (callee : FnId) (ret : Option (Registers K)) (k : Prop) (d f : E) : Prop :=
   d = ofK (addressOfIndex (Γ.ent callee)) → Γ.Pre callee (f.limb 0) →
     retRegs Γ.L (f.limb 0) = ret → Γ.Post callee (f.limb 0) ∧ k
 

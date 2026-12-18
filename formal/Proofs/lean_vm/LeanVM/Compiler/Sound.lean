@@ -62,7 +62,7 @@ open LeanVM.Compiler
 example : EmitBlockSize := emitBlockSize
 
 example {κ : ℕ} (W : World κ) (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn) (tf : TracedFn)
-    (htf : tf ∈ W.p) (hne : tf.core.name ≠ "main") (hobl : W.Obligations tf) : W.FnSound tf :=
+    (htf : tf ∈ W.p) (hne : tf.core.id ≠ 1) (hobl : W.Obligations tf) : W.FnSound tf :=
   fn_sound hW hκ hUc htf hne hobl
 
 example : PlaceSoundStmt := placeSound

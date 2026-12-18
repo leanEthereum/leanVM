@@ -80,7 +80,8 @@ def CtxHolds (R : Nat → Reader → E → Prop) (rd : Reader) (σ : Val) (ctx :
 
 /-! ## Words -/
 
-theorem ofBits_toNat (x : K) : K.ofBits x.toBitVec.toNat = x := by
+theorem ofBits_toNat (x : K) : K.ofBits x.lane.toNat = x := by
+  cases x
   simp [K.ofBits]
 
 theorem ofBits_zero : K.ofBits 0 = 0 := by decide
@@ -94,8 +95,11 @@ theorem lowBits_spec {c : E} {a : Nat} (h : lowBits c = some a) : c = ofK (K.ofB
   split at h
   · rename_i h1
     obtain rfl := Option.some.inj h
-    have h0 : c.limb 1 = 0 := by rw [← ofBits_toNat (c.limb 1), h1, ofBits_zero]
-    rw [ofBits_toNat, ofK_eq_ofLimbs, ← h0, ofLimbs_limb]
+    have h0 : c.limb 1 = 0 := by rw [← ofBits_toNat (c.limb 1), h1.1, ofBits_zero]
+    have h2 : c.limb 2 = 0 := by rw [← ofBits_toNat (c.limb 2), h1.2, ofBits_zero]
+    rw [ofBits_toNat, ofK_eq_ofLimbs]
+    calc c = E.ofLimbs (c.limb 0) (c.limb 1) (c.limb 2) := (ofLimbs_limb c).symm
+      _ = _ := by rw [h0, h2]
   · exact absurd h (by simp)
 
 /-- `g^j` is the word `2^j` below the first reduction (`g` is the polynomial `x`). -/
@@ -515,7 +519,7 @@ theorem xLe_spec (hc : CtxHolds R L.read σ ctx) {v : V} {t : Nat} (h : xLe ctx 
 
 /-- **A call the analysis accepts meets its callee's precondition**, and its callee asks nothing
 beyond its signature. -/
-theorem callOk_sound (hT : PowsOk T) (hκ : κ ≤ 32) (hc : CtxHolds R L.read σ ctx) {f : String}
+theorem callOk_sound (hT : PowsOk T) (hκ : κ ≤ 32) (hc : CtxHolds R L.read σ ctx) {f : FnId}
     {args : List V} (h : callOk T ctx f args = true) :
     (T.sig f).ext = false ∧ SigPre R L.read (T.sig f) (args.map σ) := by
   simp only [callOk, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
@@ -558,7 +562,7 @@ section Obl
 
 variable {R : Nat → Reader → E → Prop} {T : Tab} {κ : ℕ} {L : MemoryImage κ} {σ : Val}
   {C : CallRel}
-  {U : String → List E → Prop}
+  {U : FnId → List E → Prop}
 
 theorem bnd_arm {x : V} {n : Nat} (h : Bnd (σ x) n) :
     ∃ j, j < n ∧ σ x = ofK (addressOfIndex j) := h
@@ -647,7 +651,7 @@ theorem fn_obl_of_chk (hT : PowsOk T) (hκ : κ ≤ 32)
     (hU : ∀ f a, (T.sig f).ext = false → SigPre R L.read (T.sig f) a → U f a)
     (hpost : ∀ f a r, C f a r →
       SigPost (T.sig f) (a ++ r) ∧ XPost R L.read (T.sig f) (a ++ r)) {f : Fn}
-    (h : chkFn T f = true) (hpre : SigPre R L.read (T.sig f.name) (f.params.map σ)) :
+    (h : chkFn T f = true) (hpre : SigPre R L.read (T.sig f.id) (f.params.map σ)) :
     OblList C U L.read σ f.body True :=
   oblList_of_chk hT hκ hU hpost _ f.body _ True (entry_holds hpre) h fun _ => trivial
 
@@ -701,7 +705,7 @@ theorem fnF_obl_of_chk (hT : PowsOk T) (hκ : κ ≤ 32)
     {f : Fn} (h : chkFnF T facts f = true)
     (hf : ∀ p ∈ facts, Stmt.HoldsList C L.read σ (f.body.take p.1) True (fun _ => True) →
       p.2.Holds R L.read σ)
-    (hpre : SigPre R L.read (T.sig f.name) (f.params.map σ)) :
+    (hpre : SigPre R L.read (T.sig f.id) (f.params.map σ)) :
     OblList C U L.read σ f.body True :=
   oblT_of_chk hT hκ hU hpost _ facts f.body hf f.body 0 _ True rfl trivial (entry_holds hpre) h
     trivial

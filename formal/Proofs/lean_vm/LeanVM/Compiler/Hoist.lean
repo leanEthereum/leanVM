@@ -232,7 +232,7 @@ def writtenIn (s : CodeShape) (code : Array LInstr) : Nat → Nat → Nat → Na
 def constantExponent (s : CodeShape) (code : Array LInstr) (cell i : Nat) : Option Nat :=
   let set := (List.range i).findSome? fun k =>
     match (code.getD k default).op with
-    | .set o (.const c0 c1) => if o == cell && (s.path k).isEmpty then some (c0, c1) else none
+    | .set o (.const c0 c1 c2) => if o == cell && (s.path k).isEmpty then some (c0, c1, c2) else none
     | _ => none
   set.bind (smallLog loopLogLimit)
 
@@ -330,14 +330,14 @@ theorem withHints_ops (code : Array LInstr) (hs : Array (List LHint)) :
 names the function. -/
 def hoistFn (argCells : Nat) (pf : PFn) : Except String Lowered :=
   match hoistHints (shapeOf pf) argCells (emitFn pf).1.code with
-  | .error e => .error s!"in {pf.name}: {e}"
+  | .error e => .error s!"in {pf.id}: {e}"
   | .ok hs => .ok { (emitFn pf).1 with code := withHints (emitFn pf).1.code hs }
 
 /-- The pass on a program's placed functions, `sigs` their argument and return cells. -/
-def hoistFns (sigs : SMap (Nat × Nat)) : List PFn → Except String (List Lowered)
+def hoistFns (sigs : FMap (Nat × Nat)) : List PFn → Except String (List Lowered)
   | [] => .ok []
   | pf :: pfs =>
-      match hoistFn ((sigs[pf.name]?).map (·.1) |>.getD 0) pf with
+      match hoistFn ((sigs[pf.id]?).map (·.1) |>.getD 0) pf with
       | .error e => .error e
       | .ok l =>
           match hoistFns sigs pfs with
@@ -345,7 +345,7 @@ def hoistFns (sigs : SMap (Nat × Nat)) : List PFn → Except String (List Lower
           | .ok ls => .ok (l :: ls)
 
 /-- A function's code with its hints dropped: its name, its operations, its frame size. -/
-def opsKey (l : Lowered) : String × Array LOp × Nat := (l.name, l.code.map (·.op), l.frameSize)
+def opsKey (l : Lowered) : FnId × Array LOp × Nat := (l.id, l.code.map (·.op), l.frameSize)
 
 /-- **Only hints move**: the code with its hints dropped is `emitFn`'s. -/
 theorem hoistFn_ops {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l) :
@@ -356,7 +356,7 @@ theorem hoistFn_ops {n : Nat} {pf : PFn} {l : Lowered} (h : hoistFn n pf = .ok l
   · cases h
     simp only [opsKey, withHints_ops]
 
-theorem hoistFns_ops {sigs : SMap (Nat × Nat)} :
+theorem hoistFns_ops {sigs : FMap (Nat × Nat)} :
     ∀ {pfs : List PFn} {fns : List Lowered}, hoistFns sigs pfs = .ok fns →
       fns.map opsKey = pfs.map fun pf => opsKey (emitFn pf).1
   | [], fns, h => by cases h; rfl
@@ -405,7 +405,7 @@ that does not. -/
 def checkStreams (fns : List Lowered) : Except String Unit :=
   let bad := fns.findSome? fun f =>
     (f.code.toList.flatMap fun ins => ins.hints.flatMap streamsOf).find? (!streamNameOk ·)
-      |>.map (f.name, ·)
+      |>.map (f.id, ·)
   match bad with
   | some (f, s) => .error s!"in {f}: the witness stream name {s.quote} must be non-empty, with no whitespace"
   | none => .ok ()

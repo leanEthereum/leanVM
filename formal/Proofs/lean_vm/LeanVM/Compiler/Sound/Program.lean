@@ -54,9 +54,9 @@ end
 
 /-! ## Signatures -/
 
-theorem sigTable_fold : ∀ (p : List TracedFn) (m : SMap (ℕ × ℕ)) (g : String)
-    (s : ℕ × ℕ), (p.foldl (fun m tf => m.insert tf.core.name (sigOf tf)) m)[g]? = some s →
-      m[g]? = some s ∨ ∃ tf ∈ p, tf.core.name = g ∧ sigOf tf = s
+theorem sigTable_fold : ∀ (p : List TracedFn) (m : FMap (ℕ × ℕ)) (g : FnId)
+    (s : ℕ × ℕ), (p.foldl (fun m tf => m.insert tf.core.id (sigOf tf)) m)[g]? = some s →
+      m[g]? = some s ∨ ∃ tf ∈ p, tf.core.id = g ∧ sigOf tf = s
   | [], _, _, _, h => Or.inl h
   | tf :: p, m, g, s, h => by
       rcases sigTable_fold p _ g s h with h' | ⟨tf', hm, hn, hs⟩
@@ -68,16 +68,16 @@ theorem sigTable_fold : ∀ (p : List TracedFn) (m : SMap (ℕ × ℕ)) (g : Str
       · exact Or.inr ⟨tf', List.mem_cons_of_mem _ hm, hn, hs⟩
 
 /-- A name with a signature is a function of the program, of that signature. -/
-theorem sigTable_get {p : List TracedFn} {g : String} {s : ℕ × ℕ} (h : (sigTable p)[g]? = some s) :
-    ∃ tf ∈ p, tf.core.name = g ∧ sigOf tf = s := by
+theorem sigTable_get {p : List TracedFn} {g : FnId} {s : ℕ × ℕ} (h : (sigTable p)[g]? = some s) :
+    ∃ tf ∈ p, tf.core.id = g ∧ sigOf tf = s := by
   rcases sigTable_fold p {} g s h with h' | h'
   · simp at h'
   · exact h'
 
 /-- A callee is a function of the program other than `main`, of the call's arity. -/
-theorem isCallee_get {p : List TracedFn} {g : String} {a r : ℕ}
+theorem isCallee_get {p : List TracedFn} {g : FnId} {a r : ℕ}
     (h : isCallee (sigTable p) a r g = true) :
-    g ≠ "main" ∧ ∃ tf ∈ p, tf.core.name = g ∧ sigOf tf = (a, r) := by
+    g ≠ 1 ∧ ∃ tf ∈ p, tf.core.id = g ∧ sigOf tf = (a, r) := by
   simp only [isCallee, Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq] at h
   exact ⟨h.1, sigTable_get h.2⟩
 
@@ -85,7 +85,7 @@ theorem isCallee_get {p : List TracedFn} {g : String} {a r : ℕ}
 
 /-- Each function was placed, from some state of the jump tables whose shared tables are among
 the program's. -/
-theorem placeFns_spec {loops : Loops} {sigs : SMap (ℕ × ℕ)} :
+theorem placeFns_spec {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
     ∀ (l : List TracedFn) (t : Tables) {pls : List Placed} {t' : Tables},
       placeFns loops sigs l t = .ok (pls, t') → TablesLe t t' ∧
         List.Forall₂ (fun tf pf => ∃ ti ti', placeFn loops sigs ti tf = .ok (pf, ti') ∧
@@ -106,7 +106,7 @@ theorem placeFns_spec {loops : Loops} {sigs : SMap (ℕ × ℕ)} :
           obtain ⟨hle, hall⟩ := placeFns_spec rest t1 hrest
           exact ⟨(placeFn_tables hpf).trans hle, .cons ⟨t, t1, hpf, hle⟩ hall⟩
 
-theorem namesDistinct_go : ∀ (l : List String) (seen : SMap Unit), namesDistinct.go l seen = true →
+theorem namesDistinct_go : ∀ (l : List String) (seen : FMap Unit), namesDistinct.go l seen = true →
     l.Nodup ∧ ∀ n ∈ l, seen.get? n = none
   | [], _, _ => ⟨List.nodup_nil, fun _ h => nomatch h⟩
   | n :: ns, seen, h => by
@@ -131,8 +131,8 @@ theorem namesDistinct_nodup {l : List String} (h : namesDistinct l = true) : l.N
 
 theorem placeProgram_ok {p : List TracedFn} {placed : List Placed} {tables : Tables}
     (h : placeProgram p = .ok (placed, tables)) :
-    (p.map (·.core.name)).head? = some "main" ∧ "__jump_tables" ∉ p.map (·.core.name) ∧
-      (p.map (·.core.name)).Nodup ∧ ((loopTable p)["main"]?).any (·.registered) = false ∧
+    (p.map (·.core.id)).head? = some 1 ∧ 0 ∉ p.map (·.core.id) ∧
+      (p.map (·.core.id)).Nodup ∧ ((loopTable p)[1]?).any (·.registered) = false ∧
       placeFns (loopTable p) (sigTable p) p {} = .ok (placed, tables) := by
   unfold placeProgram at h
   split at h
@@ -151,7 +151,7 @@ theorem placeProgram_ok {p : List TracedFn} {placed : List Placed} {tables : Tab
             namesDistinct_nodup (by simpa using h3), by simpa using h4, h⟩
 
 theorem slotsHold_spec {slots : Array KVal} {fills : List Fill}
-    {shared : List (List String × ℕ)} (h : slotsHold slots fills shared = true) :
+    {shared : List (List FnId × ℕ)} (h : slotsHold slots fills shared = true) :
     FillsIn slots fills ∧ ∀ p ∈ shared, ∀ j (hj : j < p.1.length),
       slots[p.2 + j]? = some (.entry p.1[j]) := by
   simp only [slotsHold, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
@@ -191,7 +191,7 @@ theorem lowerProgram_consts {p : List TracedFn} {r : List Lowered × Array KVal}
 its frame grown by at most the jump tables' slots. -/
 theorem withTables_split {fns : List Lowered} (slots : Array KVal) {pre post : List Lowered}
     {f : Lowered} (h : fns = pre ++ f :: post) :
-    ∃ pre' f', (withTables fns slots).1 = pre' ++ f' :: post ∧ f'.name = f.name ∧
+    ∃ pre' f', (withTables fns slots).1 = pre' ++ f' :: post ∧ f'.id = f.id ∧
       f'.code = f.code ∧ f.frameSize ≤ f'.frameSize ∧ f'.frameSize ≤ f.frameSize + slots.size := by
   subst h
   cases pre with
@@ -209,8 +209,8 @@ theorem withTables_split {fns : List Lowered} (slots : Array KVal) {pre post : L
 
 /-- The laid out functions have distinct names. -/
 theorem withTables_nodup {fns : List Lowered} (slots : Array KVal)
-    (hnd : (fns.map (·.name)).Nodup) (hjt : "__jump_tables" ∉ fns.map (·.name)) :
-    ((withTables fns slots).1.map (·.name)).Nodup := by
+    (hnd : (fns.map (·.id)).Nodup) (hjt : 0 ∉ fns.map (·.id)) :
+    ((withTables fns slots).1.map (·.id)).Nodup := by
   cases fns with
   | nil => simp [withTables]
   | cons m rest =>
@@ -251,23 +251,23 @@ structure FnAt {κ : ℕ} (W : World κ) (tf : TracedFn) (pf : Placed) (pre post
   placed : ∃ ti ti', placeFn (loopTable W.p) (sigTable W.p) ti tf = .ok (pf, ti') ∧
     SharedIn W.slots ti'
   split : (withTables W.fns W.slots).1 = pre ++ f :: post
-  name : f.name = tf.core.name
+  name : f.id = tf.core.id
   code : opsOf f.code = blockOps pf.fn.body 0
-  fills : FillsIn W.slots (blockFills tf.core.name pf.fn.body 0)
+  fills : FillsIn W.slots (blockFills tf.core.id pf.fn.body 0)
   frame : f.frameSize < 2 ^ 64 + W.slots.size
-  locs : W.locs tf.core.name = pf.locs
+  locs : W.locs tf.core.id = pf.locs
 
-theorem placeFn_name {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables}
+theorem placeFn_name {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t t' : Tables}
     {tf : TracedFn} {pf : Placed} (h : placeFn loops sigs t tf = .ok (pf, t')) :
-    pf.fn.name = tf.core.name ∧ pf.fn.frameSize < 2 ^ 64 := by
+    pf.fn.id = tf.core.id ∧ pf.fn.frameSize < 2 ^ 64 := by
   obtain ⟨st', -, rfl, -, hlt, -⟩ := placeFn_ok h
   exact ⟨rfl, hlt⟩
 
 /-- The names of the placed functions are the functions' names. -/
-theorem forall₂_names {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t' : Tables} :
+theorem forall₂_names {loops : Loops} {sigs : FMap (ℕ × ℕ)} {t' : Tables} :
     ∀ {l : List TracedFn} {pls : List Placed},
       List.Forall₂ (fun tf pf => ∃ ti ti', placeFn loops sigs ti tf = .ok (pf, ti') ∧
-        TablesLe ti' t') l pls → pls.map (·.fn.name) = l.map (·.core.name)
+        TablesLe ti' t') l pls → pls.map (·.fn.id) = l.map (·.core.id)
   | _, _, .nil => rfl
   | _, _, .cons ⟨_, _, h, _⟩ hrest => by
       simp only [List.map_cons, (placeFn_name h).1, forall₂_names hrest]
@@ -305,8 +305,8 @@ theorem fnAt_of_mem {κ : ℕ} {W : World κ} (hW : W.Compiled) {tf : TracedFn} 
   · have : (emitFn placed[i].fn).1.frameSize = placed[i].fn.frameSize := rfl
     omega
   · have hplaced : W.placed = placed := by simp [World.placed, hpp]
-    have hnd' : (placed.map (·.fn.name)).Nodup := by rw [forall₂_names hall]; exact hnd
-    have := find?_of_nodup (fun pf : Placed => pf.fn.name) placed placed[i] hnd' (List.getElem_mem hi')
+    have hnd' : (placed.map (·.fn.id)).Nodup := by rw [forall₂_names hall]; exact hnd
+    have := find?_of_nodup (fun pf : Placed => pf.fn.id) placed placed[i] hnd' (List.getElem_mem hi')
     simp only [World.locs, hplaced]
     rw [← hpn.1, this]
 

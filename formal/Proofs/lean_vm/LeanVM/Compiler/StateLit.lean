@@ -47,7 +47,7 @@ public meta section
 
 namespace LeanVM.Compiler.StateLit
 
-open LeanVM.Guest Lean Elab Command
+open LeanVM.Core Lean Elab Command
 
 /-- `e` with its numerals of `ℕ` as literals. -/
 def rawNats (e : Expr) : Expr :=

@@ -27,7 +27,7 @@ of its blocks as hypotheses.
 
 namespace LeanVM.Compiler.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -51,7 +51,7 @@ def Outc (s : Registers K) (e : ℕ) (o : (Opcode → ℕ) × Bool) (ks : List K
      (o.2 = true ∧ ∃ d f, RunC prog Γ.L s ⟨d.limb 0, f.limb 0⟩ c ∧ kj ks' d f) ∨
      (∃ r, RunC prog Γ.L s r c ∧ retRegs Γ.L fp = some r ∧ kret) ∨
      (∃ d f, RunC prog Γ.L s ⟨d.limb 0, f.limb 0⟩ c ∧
-        d = OffsetInstruction.immediateWord (Γ.l.pow Γ.l.sentinel) 0 ∧ f = ofK fp ∧ khalt))
+        d = OffsetInstruction.immediateWord (Γ.l.pow Γ.l.sentinel) 0 0 ∧ f = ofK fp ∧ khalt))
 
 variable {prog Γ fp}
 
@@ -434,7 +434,7 @@ theorem halt_runs (hL : Loaded prog Γ code) (h : List LHint) (one dest : Cell) 
   · exact hfalse.elim
   · refine ⟨setJump, ks, fun _ => le_rfl, Or.inr (Or.inr (Or.inr ⟨d, f, r, ?_, hf, hk⟩))⟩
     have hs' : Γ.L.read (fp * addressOfIndex dest) =
-        some (OffsetInstruction.immediateWord (Γ.l.pow Γ.l.sentinel) 0) := hs
+        some (OffsetInstruction.immediateWord (Γ.l.pow Γ.l.sentinel) 0 0) := hs
     exact Option.some.inj (hd.symm.trans hs')
 
 /-- **A call.** -/
@@ -484,8 +484,8 @@ theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
       omega
 
 /-- **A loop helper's closing call.** -/
-theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : String)
-    (nfp entry oc one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ)) :
+theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : FnId)
+    (nfp entry oc one : Cell) (args : List Cell) (consts : List (ℕ × ℕ × ℕ × ℕ)) :
     SRuns prog Γ fp code σ (.loopNext h callee nfp entry oc one args consts) := by
   intro cs pos ks next kj kret khalt hat hc
   simp only [stmtOps, codeAt_append, codeAt_cons] at hat
@@ -520,7 +520,7 @@ theorem opsCnt_dispatchPre (pos : ℕ) (nfp joinCell x entry : Cell) (first : �
   rfl
 
 /-- **A fused dispatch.** -/
-theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List String)
+theorem dispatch_runs (hL : Loaded prog Γ code) (h : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : ℕ) (args rets : List Cell) :
     SRuns prog Γ fp code σ (.dispatch h callees nfp joinCell x entry one first args rets) := by
   intro cs pos ks next kj kret khalt hat hc

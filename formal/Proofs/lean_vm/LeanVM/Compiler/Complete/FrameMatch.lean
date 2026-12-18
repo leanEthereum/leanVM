@@ -200,7 +200,7 @@ theorem jumpTo_of {size : ℕ} (hr : Rds Ag fp size (fwd hdr FS)) {oc od of t : 
     (by rw [hod]; exact isInK_ofK _) (by rw [hof]; exact isInK_ofK _)
     (fun h0 => absurd (hoc ▸ h0) one_ne_zero) fun _ => by rw [hod, hof]; exact ht
 
-theorem armsFills_mem (f : String) (first : ℕ) : ∀ (blocks : List (List PStmt)) (j₀ q i : ℕ),
+theorem armsFills_mem (f : FnId) (first : ℕ) : ∀ (blocks : List (List PStmt)) (j₀ q i : ℕ),
     i < blocks.length →
     (first + (j₀ + i), KVal.at f (q + armsSize (blocks.take i))) ∈ armsFills f first blocks j₀ q
   | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
@@ -711,12 +711,12 @@ variable {ctx : Compiler.Ctx} {I : Inst} {C : (ℕ → E) → Prop} {st : St}
 /-- **The cells an unchained `match` jumps with**: its selector's (holding its value), the frame
 pointer's and the pooled `1`. -/
 theorem matchCells_fat (hI : I.Ok) (hmain : ctx.isMain = true → I.fp = 0)
-    (hk1 : I.kw (.const 1 0) = Core.word 1 0) {x : V} {rest : List Stmt} {ok : V → Prop}
+    (hk1 : I.kw (.const 1 0 0) = Core.word 1 0 0) {x : V} {rest : List Stmt} {ok : V → Prop}
     (hv : VW I C st ok) (hx : ok x) (h2 : 2 ≤ st.next) :
     FAt ctx I C st (matchCells x rest false) fun r C' st' => r.2.1 = none ∧
       2 ≤ r.1 ∧ r.1 < st'.next ∧ (∀ Ψ, C' Ψ → Ψ r.1 = I.σ x) ∧
       2 ≤ r.2.2.1 ∧ r.2.2.1 < st'.next ∧ (∀ Ψ, C' Ψ → Ψ r.2.2.1 = I.fpw) ∧
-      2 ≤ r.2.2.2 ∧ r.2.2.2 < st'.next ∧ (∀ Ψ, C' Ψ → Ψ r.2.2.2 = Core.word 1 0) ∧
+      2 ≤ r.2.2.2 ∧ r.2.2.2 < st'.next ∧ (∀ Ψ, C' Ψ → Ψ r.2.2.2 = Core.word 1 0 0) ∧
       st'.locs = st.locs ∧ st'.rest = st.rest := by
   unfold matchCells
   simp only [Bool.false_eq_true, ite_false]

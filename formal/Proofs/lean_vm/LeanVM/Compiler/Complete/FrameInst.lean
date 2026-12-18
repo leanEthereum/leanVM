@@ -25,7 +25,7 @@ the path's facts only (`opOK_of`).
 
 namespace LeanVM.Compiler.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -33,8 +33,8 @@ variable {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed} {fp : ℕ
   {σ : Val} {es : List Ev}
 
 /-- **A `SET` constant's word is its word.** -/
-theorem instOf_kconst (x y : ℕ) :
-    (instOf W tf pf fp hdr σ es).kw (.const x y) = Core.word x y := rfl
+theorem instOf_kconst (x y z : ℕ) :
+    (instOf W tf pf fp hdr σ es).kw (.const x y z) = Core.word x y z := rfl
 
 /-- **An instruction of the placement naming a temporary's cell is a `DEREF` into it at offset
 `0`, through a cell through which no `DEREF` stores the frame pointer.** -/
@@ -85,8 +85,8 @@ theorem withTables_keep {fns pre post : List Lowered} {f : Lowered} (slots : Arr
 /-- **A registered loop helper's frame in the layout is its placed frame**: `main` comes first
 and is no loop helper, so its frame alone takes the tables. -/
 theorem frame_of_loopH (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W tf pf)
-    (hreg : ((loopTable W.p)[tf.core.name]?).any (·.registered) = true) :
-    (World.cplSite W tf.core.name).frame = pf.fn.frameSize := by
+    (hreg : ((loopTable W.p)[tf.core.id]?).any (·.registered) = true) :
+    (World.cplSite W tf.core.id).frame = pf.fn.frameSize := by
   obtain ⟨placed, tables, hpp, hfns, -, -⟩ := lowerProgram_ok hW.1
   obtain ⟨hmain, -, hnd, hml, hpf⟩ := placeProgram_ok hpp
   obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
@@ -102,7 +102,7 @@ theorem frame_of_loopH (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedA
     eq_of_name hnd (List.getElem_mem hi) htf (by rw [← hpn.1, hname])
   have hi0 : i ≠ 0 := by
     rintro rfl
-    have h0 : W.p[0].core.name = "main" := by
+    have h0 : W.p[0].core.id = 1 := by
       rw [List.head?_map, List.head?_eq_getElem?, List.getElem?_eq_getElem hi] at hmain
       simpa using hmain
     rw [h0, hml] at hreg
@@ -119,8 +119,8 @@ theorem frame_of_loopH (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedA
     exact ⟨hi0, List.ne_nil_of_length_pos (by omega)⟩
   obtain ⟨pre', hs'⟩ := withTables_keep W.slots hsplit hpre
   have hfr := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hs'
-  have hn : (emitFn placed[i].fn).1.name = W.p[i].core.name := hpn.1
-  show W.layout.frame.getD W.p[i].core.name 0 = placed[i].fn.frameSize
+  have hn : (emitFn placed[i].fn).1.id = W.p[i].core.id := hpn.1
+  show W.layout.frame.getD W.p[i].core.id 0 = placed[i].fn.frameSize
   rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hn, hfr]
   rfl
 
@@ -139,7 +139,7 @@ theorem instOf_ok (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W t
       have := (placeFn_name hpl).2
       unfold u128Bound
       omega
-    show OffsetInstruction.immediateWord (W.layout.pow (World.cplSite W tf.core.name).frame) 0 =
+    show OffsetInstruction.immediateWord (W.layout.pow (World.cplSite W tf.core.id).frame) 0 0 =
       ofK (addressOfIndex pf.fn.frameSize)
     rw [hfr]
     have hp : W.layout.PowOk := layout_gpow _ _
@@ -156,7 +156,7 @@ theorem instOf_ok (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W t
       unfold u128Bound
       omega
     have hp : W.layout.PowOk := layout_gpow _ _
-    show IsInK (OffsetInstruction.immediateWord (W.layout.pow W.layout.sentinel) 0)
+    show IsInK (OffsetInstruction.immediateWord (W.layout.pow W.layout.sentinel) 0 0)
     rw [hsize, Layout.immediateWord_pow hp hlt]
     exact (isInK_iff _).mpr ⟨_, rfl⟩
   hsh := hta.noShift0
@@ -176,7 +176,7 @@ a compiled program with temporaries apart, on a path. -/
 theorem opOK_of (hW : W.Compiled) (htf : tf ∈ W.p) (hpa : World.PlacedAs W tf pf)
     (hsc : Scoped tf) (hta : TmpsApart tf pf) {vs : List V} (hw : walk σ tf.core.body = .ret es vs)
     (hok : (instOf W tf pf fp hdr σ es).Ok) (kfps : List ℕ) :
-    OpOK (World.cplSite W tf.core.name) (instOf W tf pf fp hdr σ es)
+    OpOK (World.cplSite W tf.core.id) (instOf W tf pf fp hdr σ es)
       (fun σ' Ψ kh => AgOf W tf fp σ' es kfps hdr ⟨patchT (instOf W tf pf fp hdr σ es) Ψ σ', kh⟩
         pf.fn.frameSize) (calls es) :=
   have hc := placed_cells hW htf hpa hsc

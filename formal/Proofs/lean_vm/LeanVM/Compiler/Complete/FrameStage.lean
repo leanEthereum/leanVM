@@ -171,7 +171,7 @@ theorem armsOps_in : ∀ (bs : List (List PStmt)) (q j : ℕ) (hj : j < bs.lengt
     have := armsOps_in bs (q + blockSize b) j (by simpa using hj) h'
     simpa [armsSize, List.take_succ_cons, Nat.add_assoc] using this
 
-theorem armsFills_blk (f : String) (first : ℕ) {y : Fill} :
+theorem armsFills_blk (f : FnId) (first : ℕ) {y : Fill} :
     ∀ (bs : List (List PStmt)) (j₀ q i : ℕ) (hi : i < bs.length),
     y ∈ blockFills f bs[i] (q + armsSize (bs.take i)) → y ∈ armsFills f first bs j₀ q
   | [], _, _, _, hi, _ => absurd hi (Nat.not_lt_zero _)

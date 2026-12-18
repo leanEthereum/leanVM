@@ -29,7 +29,7 @@ open LeanVM.Core
 
 /-- The jump tables hold what was written: every slot an arm filled names that arm, and every
 slot of a shared table its callee. A slot written twice fails here. -/
-def slotsHold (slots : Array KVal) (fills : List Fill) (shared : List (List String × Nat)) :
+def slotsHold (slots : Array KVal) (fills : List Fill) (shared : List (List FnId × Nat)) :
     Bool :=
   (fills.all fun x => decide (slots[x.1]? = some x.2)) &&
     shared.all fun p => p.1.zipIdx.all fun x => decide (slots[p.2 + x.2]? = some (.entry x.1))
@@ -73,16 +73,16 @@ theorem lowerProgram_eq (p : List TracedFn) :
       split <;> rfl
 
 /-- Every frame offset of an instruction is below `2^28`, the bound within which the executor
-decodes an operand (`Prover/Execute.lean`), a `KECCAK`'s `tail + 3` and `cap + 3` included. -/
-def offsetsOkB : Guest.OffsetInstruction → Bool
+decodes an operand (`Prover/Execute.lean`), a `KECCAK`'s `tail + 3`, `cap + 3`, `x0 + 1` and `x1 + 1` included. -/
+def offsetsOkB : Core.OffsetInstruction → Bool
   | .xor a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .mul a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
-  | .set o _ _ => decide (o < 2 ^ 28)
+  | .set o _ _ _ => decide (o < 2 ^ 28)
   | .deref a b c _ => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
   | .jump a b c => decide (a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ _ =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>
       decide (m0 < 2 ^ 28 ∧ m1 < 2 ^ 28 ∧ m2 < 2 ^ 28 ∧ m3 < 2 ^ 28 ∧ tail + 3 < 2 ^ 28 ∧
-        b8 < 2 ^ 28 ∧ cap + 3 < 2 ^ 28 ∧ out < 2 ^ 28)
+        b8 < 2 ^ 28 ∧ cap + 3 < 2 ^ 28 ∧ out < 2 ^ 28 ∧ x0 + 1 < 2 ^ 28 ∧ x1 + 1 < 2 ^ 28)
 
 /-- The assembled program, if every frame offset of its code is below `2^28` (`offsetsOkB`). -/
 def checkCode (a : Assembled) : Except String Assembled :=

@@ -104,9 +104,9 @@ theorem holds_mulNext {pc a one c : ℕ} (h : Holds Γ.L pc fp (Γ.R (.mulNextFr
   rw [ha, ← hc, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
 /-- A `SET` into the next frame: the cell there holds the word of the limbs. -/
-theorem holds_setNext {pc c c0 c1 : ℕ} (h : Holds Γ.L pc fp (Γ.R (.setNextFrame c c0 c1))) :
-    Γ.L.read (fp * addressOfIndex Γ.frame * addressOfIndex c) = some (Core.word c0 c1) := by
-  have h' : Γ.L.read (fp * addressOfIndex (Γ.frame + c)) = some (Core.word c0 c1) := h
+theorem holds_setNext {pc c c0 c1 c2 : ℕ} (h : Holds Γ.L pc fp (Γ.R (.setNextFrame c c0 c1 c2))) :
+    Γ.L.read (fp * addressOfIndex Γ.frame * addressOfIndex c) = some (Core.word c0 c1 c2) := by
+  have h' : Γ.L.read (fp * addressOfIndex (Γ.frame + c)) = some (Core.word c0 c1 c2) := h
   rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
   exact h'
 
@@ -118,15 +118,15 @@ theorem mem_of_lookup {l : List (ℕ × ℕ × ℕ)} {k : ℕ} {b : ℕ × ℕ} 
 
 /-- An argument of a loop helper's closing call (`nextArg`): the next frame's cell holds what this
 frame's argument cell does, where the limbs a `SET` writes are that cell's word. -/
-theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ)}
+theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ × ℕ)}
     (h : Holds Γ.L pc fp (Γ.R (nextArg one consts (a, k)))) (hone : wd Γ.L fp one = 1)
-    (hc : ∀ x ∈ consts, x.1 = k → wd Γ.L fp a = Core.word x.2.1 x.2.2) :
+    (hc : ∀ x ∈ consts, x.1 = k → wd Γ.L fp a = Core.word x.2.1 x.2.2.1 x.2.2.2) :
     wd Γ.L (fp * addressOfIndex Γ.frame) (argBase + k) = wd Γ.L fp a := by
   unfold nextArg at h
   dsimp only at h
   cases hl : consts.lookup k with
   | some p =>
-      obtain ⟨c0, c1⟩ := p
+      obtain ⟨c0, c1, c2⟩ := p
       rw [hl] at h
       rw [hc _ (mem_of_lookup hl) rfl, wd, holds_setNext h]
       rfl
@@ -135,7 +135,7 @@ theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ)}
       rw [wd, wd]
       exact congrArg (fun o => Option.getD o 0) (holds_mulNext h hone)
 
-theorem holds_set_entry {pc o : ℕ} {f : String} (hpow : Γ.l.PowOk) (hlt : Γ.ent f < 2 ^ 128)
+theorem holds_set_entry {pc o : ℕ} {f : FnId} (hpow : Γ.l.PowOk) (hlt : Γ.ent f < 2 ^ 128)
     (h : Holds Γ.L pc fp (Γ.R (.set o (.entry f)))) :
     wd Γ.L fp o = ofK (addressOfIndex (Γ.ent f)) :=
   (wd_of_read h).trans (Γ.l.immediateWord_pow hpow hlt)
@@ -182,11 +182,11 @@ theorem isInK_limb {x : E} (h : IsInK x) : x = ofK (x.limb 0) := by
 
 section
 
-variable {ctx : Ctx} {C : CallRel} {U : String → List E → Prop} {slots : Array KVal} {B : ℕ}
+variable {ctx : Ctx} {C : CallRel} {U : FnId → List E → Prop} {slots : Array KVal} {B : ℕ}
 
 /-- **A frame holding the argument words, the callee's entry and the return registers**: the
 callee's contract gives its relation on those words and the continuation. -/
-theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : String} {n r : ℕ}
+theorem enter_callee (env : PlaceEnv Γ fp ctx C U slots B) {f : FnId} {n r : ℕ}
     (hcal : isCallee ctx.sigs n r f = true) {fp' : K} {argsW : List E}
     (hargs : frameWords Γ.L fp' 2 n = argsW)
     (hself : (ctx.loops[f]?).any (·.registered) = true → wd Γ.L fp' (2 + n) = ofK fp')
@@ -287,12 +287,12 @@ theorem call_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {c
 /-- **A registered loop's closing call**: the next frame of the run, at `fp · g^S`, holds the
 argument words and its own pointer, and returns where this frame does; an argument `SET` there
 writes the word of its cell. -/
-theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {callee : String}
-    {nfp entry oc one : Cell} {args : List Cell} {consts : List (ℕ × ℕ × ℕ)} {pos : ℕ} {N : Prop}
+theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint} {callee : FnId}
+    {nfp entry oc one : Cell} {args : List Cell} {consts : List (ℕ × ℕ × ℕ × ℕ)} {pos : ℕ} {N : Prop}
     {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hcal : isCallee ctx.sigs args.length 0 callee = true) (hone : wd Γ.L fp one = 1)
     (hnfp : wd Γ.L fp nfp = ofK (fp * addressOfIndex Γ.frame))
-    (hcs : (∀ x ∈ consts, ∀ hk : x.1 < args.length, wd Γ.L fp args[x.1] = Core.word x.2.1 x.2.2)
+    (hcs : (∀ x ∈ consts, ∀ hk : x.1 < args.length, wd Γ.L fp args[x.1] = Core.word x.2.1 x.2.2.1 x.2.2.2)
       ∨ ∀ g a, ¬ U g a)
     (hsem : PStmt.Sem Γ fp (.loopNext hints callee nfp entry oc one args consts) pos N kj kretP
       khalt) :
@@ -335,7 +335,7 @@ theorem loopNext_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint
 /-- **A fused `match` of calls**: at a selector in range, the table jump enters the callee the
 selector names, on the shared frame. -/
 theorem dispatch_node (env : PlaceEnv Γ fp ctx C U slots B) {hints : List LHint}
-    {callees : List String} {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
+    {callees : List FnId} {nfp joinCell x entry one : Cell} {first : ℕ} {args rets : List Cell}
     {pos : ℕ} {N : Prop} {kj : E → E → Prop} {kretP : Prop} {khalt : E → E → Prop}
     (hB : pos + (args.length + 5 + rets.length) ≤ B)
     (hcal : ∀ f ∈ callees, isCallee ctx.sigs args.length rets.length f = true)

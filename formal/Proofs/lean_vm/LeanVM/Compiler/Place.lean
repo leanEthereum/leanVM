@@ -76,7 +76,7 @@ abbrev Pool := PMap Cell
 /-- What a branch may not have run (`Scope`, without the name bindings). -/
 structure Scope where
   /-- Constants by their limbs (`const_cells`). -/
-  consts : Pool := {}
+  consts : TMap Cell := {}
   /-- `XOR`s by their sorted operands (`pure_cells`). -/
   xors : Pool := {}
   /-- `MUL`s by their sorted operands (`pure_cells`). -/
@@ -100,7 +100,7 @@ structure LoopInfo where
   deriving Inhabited
 
 /-- The program's loop helpers. -/
-abbrev Loops := SMap LoopInfo
+abbrev Loops := FMap LoopInfo
 
 /-- Whether a function is a loop helper, by the compiler's name for it: it starts with `__loop`,
 compared byte by byte (`String.startsWith` is no definition the kernel unfolds in a module). -/
@@ -110,18 +110,20 @@ def isLoopName (f : String) : Bool :=
 /-- The program's loop helpers (`loop_bounds`), each with its constant parameters. -/
 def loopTable (fns : List TracedFn) : Loops :=
   fns.foldl (init := {}) fun table tf =>
-    if isLoopName tf.core.name then
+    if isLoopName tf.name then
       let (registered, hi) := tf.loop
-      table.insert tf.core.name ⟨registered, hi, tf.consts⟩
+      table.insert tf.core.id ⟨registered, hi, tf.consts⟩
     else table
 
 /-- The constant parameters of each function the loop table holds, none of the others. -/
-def constsOf (loops : Loops) (g : String) : List (Nat × E) :=
+def constsOf (loops : Loops) (g : FnId) : List (Nat × E) :=
   ((loops[g]?).map (·.consts)).getD []
 
 /-- The function being placed. -/
 structure Ctx where
+  /-- Its name, for the errors. -/
   name : String
+  id : FnId
   isMain : Bool
   /-- Its argument cells (`Abi::arg_cells`). -/
   argCells : Nat
@@ -129,7 +131,7 @@ structure Ctx where
   retCells : Nat
   loops : Loops
   /-- The argument and return cells of every function of the program. -/
-  sigs : SMap (Nat × Nat)
+  sigs : FMap (Nat × Nat)
   /-- The length of its trace: the most events one `flush` passes. -/
   fuel : Nat
 
@@ -138,11 +140,11 @@ structure Tables where
   /-- The slots given out so far. -/
   len : Nat := 0
   /-- The table of each dispatched call's callees (`shared`), the last made first. -/
-  shared : List (List String × Nat) := []
+  shared : List (List FnId × Nat) := []
   deriving Inhabited
 
 /-- The slots of the shared tables, `(slot, callee)`, in the order the tables were made. -/
-def Tables.entries (t : Tables) : Array (Nat × String) :=
+def Tables.entries (t : Tables) : Array (Nat × FnId) :=
   (t.shared.reverse.flatMap fun (cs, first) => cs.zipIdx.map fun (c, j) => (first + j, c)).toArray
 
 /-- The placement state. -/
@@ -170,7 +172,7 @@ structure St where
   /-- The padding run being set. -/
   padRun : Option (List V) := none
   /-- The constant of each value a `SET` made. -/
-  constOf : VMap (Nat × Nat) := {}
+  constOf : VMap (Nat × Nat × Nat) := {}
 
 /-- The placement monad. -/
 abbrev P := ReaderT Ctx (StateT St (Except String))
@@ -237,25 +239,25 @@ def consecutiveFrom (base : Cell) (cs : List Cell) : Bool :=
   cs.zipIdx.all fun (c, k) => c == base + k
 
 /-- A cell holding the constant of these limbs (`const_cell`). -/
-def constCell (k : Nat × Nat) : P Cell := do
+def constCell (k : Nat × Nat × Nat) : P Cell := do
   match (← get).scope.consts.get? k with
   | some o => pure o
   | none =>
       let o ← fresh
-      emitOp (.set o (.const k.1 k.2))
+      emitOp (.set o (.const k.1 k.2.1 k.2.2))
       modify fun s => { s with scope.consts := s.scope.consts.insert k o }
       pure o
 
 /-- A cell holding `1` (`one`). -/
-def oneCell : P Cell := constCell (1, 0)
+def oneCell : P Cell := constCell (1, 0, 0)
 
 /-- A cell holding `0` (`zero`). -/
-def zeroCell : P Cell := constCell (0, 0)
+def zeroCell : P Cell := constCell (0, 0, 0)
 
 /-- The limbs a loop helper's closing call writes into the next frame of its run, by argument
 position: of each of its constant parameters `(k, c)` (`LoopInfo.consts`) passed through
 unchanged, its argument cell being the parameter's own cell `2 + k`. -/
-def nextConsts (consts : List (Nat × E)) (las : List Cell) : List (Nat × Nat × Nat) :=
+def nextConsts (consts : List (Nat × E)) (las : List Cell) : List (Nat × Nat × Nat × Nat) :=
   consts.filterMap fun x => if las[x.1]? == some (2 + x.1) then some (x.1, limbsOf x.2) else none
 
 /-- The cell holding `a · b` (`pure`). -/
@@ -293,11 +295,11 @@ def selfFp : P Cell := do
 
 /-- Whether cell `n` is the one the scope reads this frame's pointer from (`selfFp`). -/
 def isSelfFp (n : Cell) : P Bool := do
-  if (← read).isMain then return (← get).scope.consts.get? (1, 0) == some n
+  if (← read).isMain then return (← get).scope.consts.get? (1, 0, 0) == some n
   return (← get).scope.selfFp == some n
 
 /-- The limbs of `g^e`. -/
-def gpowLimbs (e : Nat) : Nat × Nat := (gpowBits e, 0)
+def gpowLimbs (e : Nat) : Nat × Nat × Nat := (gpowBits e, 0, 0)
 
 /-- The β-immediate cap (`FOLD_MAX`). -/
 def foldMaxExp : Nat := 2 ^ 16
@@ -541,10 +543,10 @@ def placeAtom (a : Atom) : P Unit := do
       modify fun s => { s with constOf := s.constOf.insert d k }
       if ← isLazy d .pooled then
         pooled d (·.consts.get? k) (fun o sc => { sc with consts := sc.consts.insert k o })
-          (fun o => .set o (.const k.1 k.2))
+          (fun o => .set o (.const k.1 k.2.1 k.2.2))
       else
         let o ← cellAt d
-        emitOp (.set o (.const k.1 k.2))
+        emitOp (.set o (.const k.1 k.2.1 k.2.2))
         -- The padding run's cells are pooled constants too (`keccak_pad_run`).
         if (← get).padRun.any (·.contains d) then
           modify fun s => { s with scope.consts := s.scope.consts.insertIfNew k o }
@@ -600,7 +602,7 @@ def placeAtom (a : Atom) : P Unit := do
       let li ← cellOf inv
       let lp ← cellAt p
       emitOp (.mul lx li lp)
-      emitOp (.set lp (.const 1 0))
+      emitOp (.set lp (.const 1 0 0))
   | .rangeCheck x y t1 t2 k =>
       let lk ← cellOf k
       let lx ← cellOf x
@@ -613,19 +615,18 @@ def placeAtom (a : Atom) : P Unit := do
       let lb ← cellOf b
       let zeroAt ← zeroCell
       emitOp (.jump zeroAt la lb)
-  | .keccak ins outs inOdd outOdd =>
+  | .keccak ins outs flags =>
       let cs ← ins.mapM cellOf
       let los ← outs.mapM cellAt
       let some out := los.head? | failP "a KECCAK with no output"
       let c := fun (i : Nat) => cs.getD i 0
-      -- The instruction reads the runs from `tail` and `cap` and writes the run from `out`.
-      if !(cs.length == 13 && consecutiveFrom (c 4) ((cs.drop 4).take 4) &&
-          consecutiveFrom (c 9) ((cs.drop 9).take 4) && consecutiveFrom out los &&
-          (los.length == 1 || los.length == 2 || los.length == 13)) then
+      -- The instruction reads the runs from `tail`, `cap`, `x0` and `x1` and writes the run from `out`.
+      if !(cs.length == 17 && consecutiveFrom (c 4) ((cs.drop 4).take 4) &&
+          consecutiveFrom (c 9) ((cs.drop 9).take 4) && consecutiveFrom (c 13) ((cs.drop 13).take 2) &&
+          consecutiveFrom (c 15) ((cs.drop 15).take 2) && consecutiveFrom out los &&
+          los.length == keccakOutCount flags) then
         failP "a KECCAK whose cells are not its runs"
-      let outCells : KeccakOutputCells :=
-        if los.length == 1 then .one else if los.length == 2 then .two else .all
-      emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 8) (c 9) out inOdd outOdd outCells)
+      emitOp (.keccak (c 0) (c 1) (c 2) (c 3) (c 4) (c 8) (c 9) out (c 13) (c 15) flags)
   | .frameAddr p run =>
       if ← isLazy p .addr then
         -- `addr(run)`: the address stays symbolic (`stack_addr`).
@@ -664,7 +665,7 @@ def inBlock (m : P Unit) : P (List PStmt) := do
   expect isLeave "the end of a block"
   if !(← get).pending.isEmpty then
     let o ← fresh
-    emitOp (.set o (.const 0 0))
+    emitOp (.set o (.const 0 0 0))
   let st ← get
   set { st with out, scope }
   return st.out.toList
@@ -674,7 +675,7 @@ def allocTable (n : Nat) : P Nat :=
   modifyGet fun s => (s.tables.len, { s with tables.len := s.tables.len + n })
 
 /-- The table of a dispatched call's callees, shared by every call to the same ones. -/
-def sharedTable (callees : List String) : P Nat := do
+def sharedTable (callees : List FnId) : P Nat := do
   let st ← get
   match st.tables.shared.find? (·.1 == callees) with
   | some (_, first) => pure first
@@ -686,8 +687,8 @@ def sharedTable (callees : List String) : P Nat := do
       pure first
 
 /-- The exponent `k < limit` with `g^k` the word of these limbs. -/
-def smallLog (limit : Nat) (limbs : Nat × Nat) : Option Nat :=
-  if limbs.2 != 0 then none else go limit 0 1
+def smallLog (limit : Nat) (limbs : Nat × Nat × Nat) : Option Nat :=
+  if limbs.2.1 != 0 || limbs.2.2 != 0 then none else go limit 0 1
 where
   /-- `x` is the bits of `g^k`, its products on words in `ℕ` (`mulN`). -/
   go : Nat → Nat → Nat → Option Nat
@@ -702,7 +703,7 @@ def loopLogLimit : Nat := 2 ^ 20
 /-- The frames to reserve for a call into the loop helper `f` (`AllocLoopFrames`), from the
 arguments of the call: the first is the constant `g^lo`, the second the runtime bound if the
 loop has one. -/
-def loopCount (f : String) (args : List V) (cells : List Cell) : P (Option LoopCount) := do
+def loopCount (f : FnId) (args : List V) (cells : List Cell) : P (Option LoopCount) := do
   let ctx ← read
   match ctx.loops[f]? with
   | some li =>
@@ -716,7 +717,7 @@ def loopCount (f : String) (args : List V) (cells : List Cell) : P (Option LoopC
   | none => return none
 
 /-- A call (`lower_call`), its arguments and returns placed. -/
-def placeCall (f : String) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
+def placeCall (f : FnId) (argVs : List V) (args rets : List Cell) (cond : Option Cell)
     (tail : Bool) : P Unit := do
   let nfp ← fresh
   let entry ← fresh
@@ -729,8 +730,8 @@ def placeCall (f : String) (argVs : List V) (args rets : List Cell) (cond : Opti
 
 /-- A callee is a function of the program other than `main`, of this many argument and return
 cells. -/
-def isCallee (sigs : SMap (Nat × Nat)) (nargs nrets : Nat) (f : String) : Bool :=
-  f != "main" && decide (sigs[f]? = some (nargs, nrets))
+def isCallee (sigs : FMap (Nat × Nat)) (nargs nrets : Nat) (f : FnId) : Bool :=
+  f != 1 && decide (sigs[f]? = some (nargs, nrets))
 
 /-- How an arm of a `match` leaves: to the join, or through the next `match`'s table. -/
 inductive ArmExit where
@@ -837,7 +838,7 @@ def placeStmt : Stmt → List Stmt → P Unit
       let lc ← cellOf c
       let las ← args.mapM cellOf
       let ctx ← read
-      let self := f == ctx.name
+      let self := f == ctx.id
       if self then
         -- The callee returns for this frame: nothing but the `return` may follow.
         match rest with
@@ -921,8 +922,8 @@ def sigOf (tf : TracedFn) : Nat × Nat :=
   (tf.core.params.length, tf.rets)
 
 /-- The argument and return cells of the program's functions. -/
-def sigTable (fns : List TracedFn) : SMap (Nat × Nat) :=
-  fns.foldl (init := {}) fun m tf => m.insert tf.core.name (sigOf tf)
+def sigTable (fns : List TracedFn) : FMap (Nat × Nat) :=
+  fns.foldl (init := {}) fun m tf => m.insert tf.core.id (sigOf tf)
 
 /-- The walk of a function: its parameters in the argument cells, then its body. -/
 def placeBody (tf : TracedFn) : P Unit := do
@@ -932,37 +933,37 @@ def placeBody (tf : TracedFn) : P Unit := do
   if !(← get).rest.isEmpty then failP "the trace goes on past the function"
 
 /-- The context a function is walked in. -/
-def ctxOf (loops : Loops) (sigs : SMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
-  { name := tf.core.name, isMain := tf.core.name == "main", argCells := (sigOf tf).1,
+def ctxOf (loops : Loops) (sigs : FMap (Nat × Nat)) (tf : TracedFn) : Ctx :=
+  { name := tf.name, id := tf.core.id, isMain := tf.core.id == 1, argCells := (sigOf tf).1,
     retCells := (sigOf tf).2, loops, sigs, fuel := tf.trace.size }
 
 /-- The state a function's walk starts from: cells `0` and `1` hold the return target, then the
 arguments, then the return cells, then a registered loop's own frame pointer, then the locals. -/
 def initSt (loops : Loops) (tables : Tables) (tf : TracedFn) : St :=
-  let loopFrame := (loops[tf.core.name]?).any (·.registered)
+  let loopFrame := (loops[tf.core.id]?).any (·.registered)
   let abiEnd := 2 + (sigOf tf).1 + (sigOf tf).2
   { next := abiEnd + (if loopFrame then 1 else 0), tables, rest := tf.trace.toList,
     scope := { selfFp := if loopFrame then some abiEnd else none } }
 
 /-- Place a function (`lower_func`). -/
-def placeFn (loops : Loops) (sigs : SMap (Nat × Nat)) (tables : Tables)
+def placeFn (loops : Loops) (sigs : FMap (Nat × Nat)) (tables : Tables)
     (tf : TracedFn) : Except String (Placed × Tables) :=
-  if (loops[tf.core.name]?).any (·.registered) && (sigOf tf).2 != 0 then
-    .error s!"in {tf.core.name}: a loop helper that returns cells"
+  if (loops[tf.core.id]?).any (·.registered) && (sigOf tf).2 != 0 then
+    .error s!"in {tf.name}: a loop helper that returns cells"
   else
     match tf.core.body.getLast? with
     | some (.ret _) =>
         match placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) with
         | .error e => .error e
         | .ok ((), st) =>
-            if 2 ^ 64 ≤ st.next then .error s!"in {tf.core.name}: a frame past the address space"
-            else .ok (⟨{ name := tf.core.name, body := st.out.toList, frameSize := st.next },
+            if 2 ^ 64 ≤ st.next then .error s!"in {tf.name}: a frame past the address space"
+            else .ok (⟨{ id := tf.core.id, body := st.out.toList, frameSize := st.next },
               st.locs⟩, st.tables)
-    | _ => .error s!"in {tf.core.name}: a body that does not end in a return"
+    | _ => .error s!"in {tf.name}: a body that does not end in a return"
 
 /-- Place the functions in order: the jump tables grow as the lowering reaches each `match`,
 and a shared table once made stays. -/
-def placeFns (loops : Loops) (sigs : SMap (Nat × Nat)) :
+def placeFns (loops : Loops) (sigs : FMap (Nat × Nat)) :
     List TracedFn → Tables → Except String (List Placed × Tables)
   | [], tables => .ok ([], tables)
   | tf :: rest, tables =>
@@ -973,21 +974,21 @@ def placeFns (loops : Loops) (sigs : SMap (Nat × Nat)) :
           | .error e => .error e
           | .ok (pfs, tables'') => .ok (pf :: pfs, tables'')
 
-/-- Whether the names are distinct, by a map of the names seen. -/
-def namesDistinct (l : List String) : Bool :=
+/-- Whether the functions' ids are distinct, by a map of the ids seen. -/
+def namesDistinct (l : List FnId) : Bool :=
   go l {}
 where
-  go : List String → SMap Unit → Bool
+  go : List FnId → FMap Unit → Bool
     | [], _ => true
     | n :: ns, seen => !seen.contains n && go ns (seen.insert n ())
 
-/-- Place a program, `main` first, its functions of distinct names. -/
+/-- Place a program, `main` (id `1`) first, its functions of distinct ids, none `0`, the jump tables'. -/
 def placeProgram (p : List TracedFn) : Except String (List Placed × Tables) :=
-  if (p.map (·.core.name)).head? != some "main" then .error "the first function is not main"
-  else if (p.map (·.core.name)).contains "__jump_tables" then
-    .error "a function named __jump_tables"
-  else if !namesDistinct (p.map (·.core.name)) then .error "two functions of one name"
-  else if ((loopTable p)["main"]?).any (·.registered) then .error "main is a loop helper"
+  if (p.map (·.core.id)).head? != some 1 then .error "the first function is not main"
+  else if (p.map (·.core.id)).contains 0 then
+    .error "a function of id 0, the jump tables'"
+  else if !namesDistinct (p.map (·.core.id)) then .error "two functions of one id"
+  else if ((loopTable p)[(1 : FnId)]?).any (·.registered) then .error "main is a loop helper"
   else placeFns (loopTable p) (sigTable p) p {}
 
 end

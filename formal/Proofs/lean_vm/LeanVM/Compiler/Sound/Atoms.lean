@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Compiler.Sound.Flush
+public import LeanVM.Core.KeccakFacts
 
 /-!
 # An atom's instructions give its relation
@@ -60,7 +61,7 @@ theorem place_const (d : V) (c : E) :
   refine SpecAt.bindTT (SpecAt.lastT (isLazy_spec _ _)) fun b _ => ?_
   split
   · refine SpecAt.lastH (pooled_spec
-      (fun o => wd Γ.L fp o = Core.word (limbsOf c).1 (limbsOf c).2) (fun _ => rfl)
+      (fun o => wd Γ.L fp o = Core.word (limbsOf c).1 (limbsOf c).2.1 (limbsOf c).2.2) (fun _ => rfl)
       (fun sc o hp ho => hp.consts _ o ho) (fun o pc h => holds_set_const h)
       (fun sc o hp ho => hp.insertConst ho)) fun _ _ ⟨o, ho, hd⟩ => ?_
     show valP Γ.L fp F d = c
@@ -69,7 +70,7 @@ theorem place_const (d : V) (c : E) :
     refine SpecAt.call (emitOp_spec rfl) fun _ _ => ?_
     refine SpecAt.get_bind ?_
     have fin : F[d]? = some (.cell o) → (∃ pc, Holds Γ.L pc fp
-        (Γ.R (.set o (.const (limbsOf c).1 (limbsOf c).2)))) → valP Γ.L fp F d = c :=
+        (Γ.R (.set o (.const (limbsOf c).1 (limbsOf c).2.1 (limbsOf c).2.2)))) → valP Γ.L fp F d = c :=
       fun hd hs => by rw [valP_of_cell hd, holds_set_const hs.choose_spec, word_limbsOf]
     split
     · exact SpecAt.learn rfl rfl ⟨rfl, rfl⟩
@@ -327,19 +328,23 @@ theorem getD_map_wd {L : MemoryImage κ} (cs : List Cell) {i : ℕ} (hi : i < cs
     (cs.map (wd L fp)).getD i 0 = wd L fp (cs.getD i 0) := by
   simp [List.getD_eq_getElem?_getD, hi]
 
-/-- The cells a `KECCAK` reads are the thirteen of its operand, the runs from `tail` and `cap`
-checked consecutive. -/
-theorem keccakInOff_cells {cs : List Cell} (h13 : cs.length = 13)
+/-- The cells a `KECCAK` reads are the seventeen of its operand, the runs from `tail`, `cap`, `x0`
+and `x1` checked consecutive. -/
+theorem keccakInOff_cells {cs : List Cell} (h17 : cs.length = 17)
     (ht : consecutiveFrom (cs.getD 4 0) ((cs.drop 4).take 4) = true)
-    (hc : consecutiveFrom (cs.getD 9 0) ((cs.drop 9).take 4) = true) (i : ℕ) (hi : i < 13) :
+    (hc : consecutiveFrom (cs.getD 9 0) ((cs.drop 9).take 4) = true)
+    (hx0 : consecutiveFrom (cs.getD 13 0) ((cs.drop 13).take 2) = true)
+    (hx1 : consecutiveFrom (cs.getD 15 0) ((cs.drop 15).take 2) = true) (i : ℕ) (hi : i < 17) :
     keccakInOff (cs.getD 0 0) (cs.getD 1 0) (cs.getD 2 0) (cs.getD 3 0) (cs.getD 4 0)
-      (cs.getD 8 0) (cs.getD 9 0) i = cs.getD i 0 := by
-  have hT : ∀ j < 4, cs.getD (4 + j) 0 = cs.getD 4 0 + j := fun j hj => by
-    have := consecutiveFrom_getElem ht j (by simp [h13]; omega)
-    simpa [List.getD_eq_getElem?_getD, h13, hj, show 4 + j < 13 by omega] using this
-  have hC : ∀ j < 4, cs.getD (9 + j) 0 = cs.getD 9 0 + j := fun j hj => by
-    have := consecutiveFrom_getElem hc j (by simp [h13]; omega)
-    simpa [List.getD_eq_getElem?_getD, h13, hj, show 9 + j < 13 by omega] using this
+      (cs.getD 8 0) (cs.getD 9 0) (cs.getD 13 0) (cs.getD 15 0) i = cs.getD i 0 := by
+  have hrun : ∀ s n, consecutiveFrom (cs.getD s 0) ((cs.drop s).take n) = true → s + n ≤ 17 →
+      ∀ j < n, cs.getD (s + j) 0 = cs.getD s 0 + j := fun s n h hsn j hj => by
+    have := consecutiveFrom_getElem h j (by simp [h17]; omega)
+    simpa [List.getD_eq_getElem?_getD, h17, hj, show s + j < 17 by omega] using this
+  have hT := hrun 4 4 ht (by omega)
+  have hC := hrun 9 4 hc (by omega)
+  have hX0 := hrun 13 2 hx0 (by omega)
+  have hX1 := hrun 15 2 hx1 (by omega)
   unfold keccakInOff
   by_cases h0 : i = 0
   · simp [h0]
@@ -356,48 +361,68 @@ theorem keccakInOff_cells {cs : List Cell} (h13 : cs.length = 13)
     omega
   by_cases h8' : i = 8
   · simp [h8']
-  simp only [h0, h1, h2, h3, h8, h8', ↓reduceIte]
-  rw [← hC (i - 9) (by omega)]
+  by_cases h13 : i < 13
+  · simp only [h0, h1, h2, h3, h8, h8', h13, ↓reduceIte]
+    rw [← hC (i - 9) (by omega)]
+    congr 1
+    omega
+  by_cases h15 : i < 15
+  · simp only [h0, h1, h2, h3, h8, h8', h13, h15, ↓reduceIte]
+    rw [← hX0 (i - 13) (by omega)]
+    congr 1
+    omega
+  simp only [h0, h1, h2, h3, h8, h8', h13, h15, ↓reduceIte]
+  rw [← hX1 (i - 15) (by omega)]
   congr 1
   omega
 
+/-- Two lists of words of one length that agree at every index are equal. -/
+theorem list_eq_of_getD {l l' : List E} (hl : l.length = l'.length)
+    (hg : ∀ k < l.length, l.getD k 0 = l'.getD k 0) : l = l' := by
+  refine List.ext_getElem hl fun k h1 h2 => ?_
+  have := hg k h1
+  simpa [List.getD_eq_getElem?_getD, h1, h2] using this
+
 /-- A `KECCAK` on the cells of the atom's values gives the atom's relation. -/
-theorem keccak_holds {ins outs : List V} {cs los : List Cell} {out pc : ℕ} {inOdd outOdd : Bool}
+theorem keccak_holds {ins outs : List V} {cs los : List Cell} {out pc : ℕ} {f : KeccakFlags}
     (hins : List.Forall₂ (fun v n => wd Γ.L fp n = valP Γ.L fp F v) ins cs)
     (houts : List.Forall₂ (fun v n => F[v]? = some (.cell n)) outs los)
-    (h13 : cs.length = 13)
+    (h17 : cs.length = 17)
     (ht : consecutiveFrom (cs.getD 4 0) ((cs.drop 4).take 4) = true)
     (hc : consecutiveFrom (cs.getD 9 0) ((cs.drop 9).take 4) = true)
+    (hx0 : consecutiveFrom (cs.getD 13 0) ((cs.drop 13).take 2) = true)
+    (hx1 : consecutiveFrom (cs.getD 15 0) ((cs.drop 15).take 2) = true)
     (ho : consecutiveFrom out los = true)
-    (hl : los.length = 1 ∨ los.length = 2 ∨ los.length = 13)
+    (hl : los.length = keccakOutCount f)
     (hk : Holds Γ.L pc fp (.keccak (cs.getD 0 0) (cs.getD 1 0) (cs.getD 2 0) (cs.getD 3 0)
-      (cs.getD 4 0) (cs.getD 8 0) (cs.getD 9 0) out inOdd outOdd
-      (if los.length == 1 then .one else if los.length == 2 then .two else .all))) :
-    (Atom.keccak ins outs inOdd outOdd).Holds Γ.L.read (valP Γ.L fp F) := by
-  obtain ⟨input, output, hin, hout, hrel⟩ := hk
+      (cs.getD 4 0) (cs.getD 8 0) (cs.getD 9 0) out (cs.getD 13 0) (cs.getD 15 0) f)) :
+    (Atom.keccak ins outs f).Holds Γ.L.read (valP Γ.L fp F) := by
+  obtain ⟨ws, os, hwl, hol, hrd, hwr, hrel⟩ := keccakHolds_of_holds Γ.L hk
   have hilen := (forall₂_getElem hins).1
   obtain ⟨holen, hoget⟩ := forall₂_getElem houts
-  have hcount : los.length = (if los.length == 1 then KeccakOutputCells.one
-      else if los.length == 2 then .two else .all).cellCount := by
-    rcases hl with h | h | h <;> simp [h, KeccakOutputCells.cellCount]
-  have hinput : input = cells13 (ins.map (valP Γ.L fp F)) := by
-    funext c
-    have h := wd_of_read (hin c)
-    rw [keccakInOff_cells h13 ht hc c.val c.isLt] at h
-    rw [cells13, ← forall₂_cells hins, getD_map_wd cs (by rw [h13]; exact c.isLt)]
+  have hws : ws = ins.map (valP Γ.L fp F) := by
+    refine list_eq_of_getD (by simp [hwl, hilen, h17]) fun c hc' => ?_
+    rw [hwl] at hc'
+    have h := wd_of_read (hrd c hc')
+    rw [keccakInOff_cells h17 ht hc hx0 hx1 c hc'] at h
+    rw [← forall₂_cells hins, getD_map_wd cs (by rw [h17]; exact hc')]
     exact h.symm
-  refine ⟨by rw [hilen, h13], _, by rw [holen]; exact hcount, fun c hcc => ?_⟩
-  rw [← hinput, ← hrel c hcc]
-  have hcl : c.val < los.length := by rw [hcount]; exact hcc
-  have hco : c.val < outs.length := by rw [holen]; exact hcl
-  rw [cells13, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hco,
-    Option.map_some, Option.getD_some, valP_of_cell (hoget c.val hco hcl),
-    consecutiveFrom_getElem ho c.val hcl]
-  exact wd_of_read (hout c hcc)
+  have hos : os = outs.map (valP Γ.L fp F) := by
+    refine list_eq_of_getD (by simp [hol, holen, hl]) fun k hk' => ?_
+    rw [hol] at hk'
+    have hkl : k < los.length := by rw [hl]; exact hk'
+    have hko : k < outs.length := by rw [holen]; exact hkl
+    rw [List.getD_eq_getElem?_getD (l := outs.map _), List.getElem?_map, List.getElem?_eq_getElem hko,
+      Option.map_some, Option.getD_some, valP_of_cell (hoget k hko hkl),
+      consecutiveFrom_getElem ho k hkl]
+    exact (wd_of_read (hwr k hk')).symm
+  refine ⟨by rw [hilen, h17], by rw [holen, hl], ?_⟩
+  rw [← hws, ← hos]
+  exact hrel
 
-theorem place_keccak (ins outs : List V) (inOdd outOdd : Bool) :
-    SpecAt (Γ := Γ) (fp := fp) (F := F) True ctx st (placeAtom (.keccak ins outs inOdd outOdd))
-      (fun _ => (Atom.keccak ins outs inOdd outOdd).Holds Γ.L.read (valP Γ.L fp F)) := by
+theorem place_keccak (ins outs : List V) (f : KeccakFlags) :
+    SpecAt (Γ := Γ) (fp := fp) (F := F) True ctx st (placeAtom (.keccak ins outs f))
+      (fun _ => (Atom.keccak ins outs f).Holds Γ.L.read (valP Γ.L fp F)) := by
   unfold placeAtom
   dsimp only
   refine SpecAt.call (mapM_spec cellOf_spec ins) fun cs _ => ?_
@@ -405,10 +430,10 @@ theorem place_keccak (ins outs : List V) (inOdd outOdd : Bool) :
   split
   · next out hout =>
     refine SpecAt.guard fun hc => ?_
-    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, Bool.or_eq_true,
-      beq_iff_eq] at hc
+    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨⟨⟨⟨⟨⟨h17, ht⟩, hcap⟩, hx0⟩, hx1⟩, ho⟩, hl⟩ := hc
     exact SpecAt.lastH (emitOp_spec rfl) fun _ h hk =>
-      keccak_holds h.1.2 h.2 hc.1.1.1.1 hc.1.1.1.2 hc.1.1.2 hc.1.2 (or_assoc.mp hc.2) hk.choose_spec
+      keccak_holds h.1.2 h.2 h17 ht hcap hx0 hx1 ho hl hk.choose_spec
   · exact SpecAt.fail
 
 section
@@ -426,7 +451,7 @@ theorem isSelfFp_spec (n : Cell) :
   · simp only [hm, ↓reduceIte]
     refine SpecAt.get_bind (SpecAt.withPool ?_)
     exact SpecAt.pure fun h _ _ hb => by
-      rw [h.2.consts (1, 0) n (eq_of_beq hb), word_one, hmain hm]
+      rw [h.2.consts (1, 0, 0) n (eq_of_beq hb), word_one, hmain hm]
       exact ofK_one.symm
   · simp only [hm, Bool.false_eq_true, ↓reduceIte]
     refine SpecAt.get_bind (SpecAt.withPool ?_)
@@ -485,7 +510,7 @@ theorem placeAtom_spec (a : Atom) :
   | assertNe x inv p => exact place_assertNe x inv p
   | rangeCheck x y t1 t2 k => exact place_rangeCheck x y t1 t2 k
   | assertInK a b => exact place_assertInK a b
-  | keccak ins outs inOdd outOdd => exact place_keccak ins outs inOdd outOdd
+  | keccak ins outs f => exact place_keccak ins outs f
   | frameAddr p run => exact place_frameAddr hmain p run
   | hint h => exact place_hint h
   | touch t p => exact place_touch t p

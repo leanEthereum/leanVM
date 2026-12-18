@@ -30,7 +30,7 @@ and the slots a `chain` fills are those of its tables, each once.
 
 namespace LeanVM.Compiler
 
-open LeanVM.Guest LeanVM.Semantics
+open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
 
@@ -91,16 +91,16 @@ def emitCall (hints : List LHint) (c : CallSite) : List LInstr :=
 
 /-- Argument `k` of a loop helper's closing call, in cell `a`, into the next frame: a `SET` of the
 limbs `consts` names for position `k`, else a copy. -/
-def nextArg (one : Cell) (consts : List (Nat × Nat × Nat)) (x : Cell × Nat) : LOp :=
+def nextArg (one : Cell) (consts : List (Nat × Nat × Nat × Nat)) (x : Cell × Nat) : LOp :=
   match consts.lookup x.2 with
-  | some (c0, c1) => .setNextFrame (argBase + x.2) c0 c1
+  | some (c0, c1, c2) => .setNextFrame (argBase + x.2) c0 c1 c2
   | none => .mulNextFrame x.1 one (argBase + x.2)
 
 /-- The instructions of a loop helper's closing call (`lower_call`, the loop arm): the arguments
 (`nextArg`), the next frame's pointer and the return registers copied into the next frame, then
 the jump. -/
-def emitLoopNext (hints : List LHint) (callee : String) (nfp entry oc one : Cell)
-    (args : List Cell) (consts : List (Nat × Nat × Nat)) : List LInstr :=
+def emitLoopNext (hints : List LHint) (callee : FnId) (nfp entry oc one : Cell)
+    (args : List Cell) (consts : List (Nat × Nat × Nat × Nat)) : List LInstr :=
   [⟨.set entry (.entry callee), hints⟩] ++
     (args.zipIdx.map fun x => bare (nextArg one consts x)) ++
     [bare (.mulNextFrame nfp one (argBase + args.length)), bare (.mulNextFrame 1 one 1),
@@ -109,7 +109,7 @@ def emitLoopNext (hints : List LHint) (callee : String) (nfp entry oc one : Cell
 /-- The instructions of a fused `match` of calls (`lower_dispatched_call`), the first at
 instruction `pos`: the shared frame's arguments and return frame pointer, its return pc set to
 the join past the jump, the jump through the table, and the returned words read back. -/
-def emitDispatch (pos : Nat) (hints : List LHint) (callees : List String)
+def emitDispatch (pos : Nat) (hints : List LHint) (callees : List FnId)
     (nfp joinCell x entry one : Cell) (first : Nat) (args rets : List Cell) : List LInstr :=
   let n := args.length
   let stores : List LOp :=
@@ -125,7 +125,7 @@ def emitDispatch (pos : Nat) (hints : List LHint) (callees : List String)
 mutual
 /-- The code of a placed statement of the function `f`, onto the code so far, and the jump
 table slots it fills. -/
-def emitStmt (f : String) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
+def emitStmt (f : FnId) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | .op hints o, (code, fills) => (code.push ⟨o, hints⟩, fills)
   | .ite hints c bdest sfp zero hasElse edest one nonzero, (code, fills) =>
       let pos := code.size
@@ -153,19 +153,19 @@ def emitStmt (f : String) : PStmt → Rev LInstr × Rev Fill → Rev LInstr × R
   | .halt hints one dest, (code, fills) =>
       ((code.push ⟨.set dest .endSentinel, hints⟩).push (bare (.jump one dest one)), fills)
 
-def emitBlock (f : String) : List PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
+def emitBlock (f : FnId) : List PStmt → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | [], acc => acc
   | s :: ss, acc => emitBlock f ss (emitStmt f s acc)
 
 /-- The arms of a `match` whose table is at `first`, from arm `j`: each fills its slot with its
 first instruction. -/
-def emitArms (f : String) (first : Nat) :
+def emitArms (f : FnId) (first : Nat) :
     List (List PStmt) → Nat → Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | [], _, acc => acc
   | a :: as, j, (code, fills) =>
       emitArms f first as (j + 1) (emitBlock f a (code, fills.push (first + j, .at f code.size)))
 
-def emitStages (f : String) : List Nat → List (List (List PStmt)) →
+def emitStages (f : FnId) : List Nat → List (List (List PStmt)) →
     Rev LInstr × Rev Fill → Rev LInstr × Rev Fill
   | _, [], acc => acc
   | firsts, s :: ss, acc => emitStages f firsts.tail ss (emitArms f (firsts.headD 0) s 0 acc)
@@ -173,12 +173,12 @@ end
 
 /-- The labelled code of a placed function, and the jump table slots it fills. -/
 def emitFn (p : PFn) : Lowered × Array Fill :=
-  let (code, fills) := emitBlock p.name p.body ({}, {})
-  ({ name := p.name, code := code.toList.toArray, frameSize := p.frameSize }, fills.toList.toArray)
+  let (code, fills) := emitBlock p.id p.body ({}, {})
+  ({ id := p.id, code := code.toList.toArray, frameSize := p.frameSize }, fills.toList.toArray)
 
 /-- Emission adds exactly a block's size to the code. -/
 def EmitBlockSize : Prop :=
-  ∀ (f : String) (b : List PStmt) (acc : Rev LInstr × Rev Fill),
+  ∀ (f : FnId) (b : List PStmt) (acc : Rev LInstr × Rev Fill),
     (emitBlock f b acc).1.size = acc.1.size + blockSize b
 
 end

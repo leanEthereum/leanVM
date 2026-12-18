@@ -506,13 +506,13 @@ theorem inBlockOf (hok : OpOK Γ I Ag cl) (hI : I.Ok) : InBlockOf Γ Ag cl ctx I
     dsimp only
     split
     · refine wp_bind.mpr (wp_mono (fresh_fat (C := C₃) (st := { st₃ with rest := st₃.rest.tail })
-        (fun _ => I.kw (.const 0 0)) (wblind_const _ _) hc₃)
+        (fun _ => I.kw (.const 0 0 0)) (wblind_const _ _) hc₃)
         fun o₅ st₅ ⟨C₅, hc₅, hs₅, hn₅, hl₅, hE₅, ho₅, hst₅, hC₅⟩ => ?_)
       subst ho₅ hC₅
       have h2 : 2 ≤ st₃.next := le_trans hinv₂.two hn₃
-      refine wp_bind.mpr (wp_mono (emitOp_fat (.set st₃.next (.const 0 0))
+      refine wp_bind.mpr (wp_mono (emitOp_fat (.set st₃.next (.const 0 0 0))
         (fun _ _ Ψ hΨ => by
-          show fw I Ψ st₃.next = I.kw (.const 0 0)
+          show fw I Ψ st₃.next = I.kw (.const 0 0 0)
           rw [fw_of_two h2]
           exact hΨ.2) hc₅)
         fun _ st₆ ⟨C₆, hc₆, hs₆, hn₆, hl₆, hE₆, hC₆, hst₆⟩ => ?_)

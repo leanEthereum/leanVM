@@ -19,7 +19,7 @@ line a hint in pc order. `lake exe guest-backend export` and `lake exe guest-art
 
 namespace LeanVM.Compiler
 
-open LeanVM.Guest LeanVM.Semantics
+open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ open LeanVM.Guest LeanVM.Semantics
 def showOp : OffsetInstruction → String
   | .xor a b c => s!"X {a} {b} {c}"
   | .mul a b c => s!"M {a} {b} {c}"
-  | .set o k0 k1 => s!"S {o} {k0} {k1}"
+  | .set o k0 k1 k2 => s!"S {o} {k0} {k1} {k2}"
   | .deref o1 o2 o3 mode =>
       let m := match mode with
         | .cell => 0
@@ -35,8 +35,8 @@ def showOp : OffsetInstruction → String
         | .fp => 2
       s!"D {o1} {o2} {o3} {m}"
   | .jump oc od of => s!"J {oc} {od} {of}"
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {inOdd.toNat} {outOdd.toNat} {outCells.cellCount}"
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+      s!"K {m0} {m1} {m2} {m3} {tail} {b8} {cap} {out} {x0} {x1} {(LeanVM.Arithmetization.keccakFlagWord flags).lane.toNat}"
 
 def showBits : BitsDest → String
   | .stack b => s!"stack {b}"
@@ -66,10 +66,11 @@ def showHint (pc : Nat) : RHint → String
   | .inverse v dst => s!"H {pc} inverse {v} {dst}"
   | .cellAddress ptr cell => s!"H {pc} celladdr {ptr} {cell}"
 
-/-- A program in the line format of `crates/isa/src/text.rs` (`CompiledProgram::__to_text`). -/
-def render (c : Assembled) : String :=
+/-- A program in the line format of `crates/isa/src/text.rs` (`CompiledProgram::__to_text`), each function
+named by `names` (the front end's names, by id). -/
+def render (c : Assembled) (names : FnId → String) : String :=
   let head := #[s!"size {c.size}", s!"main_frame {c.mainFrame}"]
-  let fns := c.fns.map fun (name, entry, len) => s!"F {name} {entry} {len}"
+  let fns := c.fns.map fun (f, entry, len) => s!"F {names f} {entry} {len}"
   let hints := c.hints.flatMap fun (pc, hs) => (hs.map (showHint pc)).toArray
   "\n".intercalate (head ++ fns ++ c.code.map showOp ++ hints).toList ++ "\n"
 

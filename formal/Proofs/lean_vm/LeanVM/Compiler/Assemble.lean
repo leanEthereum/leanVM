@@ -30,7 +30,7 @@ Invariant (stated, not proved here): a function's entry is the sum of the length
 
 namespace LeanVM.Compiler
 
-open LeanVM.Guest LeanVM.Core LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -49,8 +49,8 @@ def GpowTableSpec : Prop :=
 /-- The layout of a program: each function's entry and frame size, the tables' base in `main`'s
 frame, the halting pc. -/
 structure Layout where
-  entry : SMap Nat
-  frame : SMap Nat
+  entry : FMap Nat
+  frame : FMap Nat
   tablesBase : Nat
   sentinel : Nat
   /-- The limbs of the powers of `g` below the padded size. -/
@@ -71,26 +71,26 @@ where
     | fuel + 1, p => if n ≤ p then p else go fuel (2 * p)
 
 /-- A `SET` immediate's limbs (`resolve_kval`). -/
-def resolveK (l : Layout) (pc0 frameSize : Nat) : KVal → Nat × Nat
-  | .frameSize => (l.pow frameSize, 0)
-  | .const c0 c1 => (c0, c1)
-  | .entry f => (l.pow (l.entry.getD f 0), 0)
-  | .endSentinel => (l.pow l.sentinel, 0)
-  | .local i => (l.pow (pc0 + i), 0)
-  | .at f i => (l.pow (l.entry.getD f 0 + i), 0)
+def resolveK (l : Layout) (pc0 frameSize : Nat) : KVal → Nat × Nat × Nat
+  | .frameSize => (l.pow frameSize, 0, 0)
+  | .const c0 c1 c2 => (c0, c1, c2)
+  | .entry f => (l.pow (l.entry.getD f 0), 0, 0)
+  | .endSentinel => (l.pow l.sentinel, 0, 0)
+  | .local i => (l.pow (pc0 + i), 0, 0)
+  | .at f i => (l.pow (l.entry.getD f 0 + i), 0, 0)
 
 /-- An instruction of a function at `pc0` with frame `frameSize` (`resolve`). -/
 def resolveOp (l : Layout) (pc0 frameSize : Nat) : LOp → OffsetInstruction
   | .mulNextFrame a b c => .mul a b (frameSize + c)
-  | .setNextFrame c c0 c1 => .set (frameSize + c) c0 c1
-  | .set o k => let (c0, c1) := resolveK l pc0 frameSize k; .set o c0 c1
+  | .setNextFrame c c0 c1 c2 => .set (frameSize + c) c0 c1 c2
+  | .set o k => let (c0, c1, c2) := resolveK l pc0 frameSize k; .set o c0 c1 c2
   | .xor a b c => .xor a b c
   | .mul a b c => .mul a b c
   | .deref o1 o2 o3 mode => .deref o1 o2 o3 mode
   | .jump oc od of => .jump oc od of
   | .slot x first dst => .deref x (l.tablesBase + first) dst .cell
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+      .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags
 
 /-- A hint of a function with frame `frameSize`, the callees' frames known (`compile`). -/
 def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
@@ -105,7 +105,7 @@ def resolveHint (l : Layout) (frameSize : Nat) : LHint → RHint
   | .allocFrameSel ptr sel callees => .allocSel ptr sel (callees.map (l.frame.getD · 0))
   | .resolved h => h
 
-/-- The functions with `__jump_tables` before them: `main`'s frame grows by the slots, and one
+/-- The functions with `__jump_tables` (id `0`) before them: `main`'s frame grows by the slots, and one
 `SET` a slot writes the tables there (`compile`). -/
 def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :=
   match fns with
@@ -116,33 +116,33 @@ def withTables (fns : List Lowered) (slots : Array KVal) : List Lowered × Nat :
       else
         let frame := base + slots.size
         let code := slots.zipIdx.map fun (k, j) => (⟨.set (base + j) k, []⟩ : LInstr)
-        (⟨"__jump_tables", code, frame⟩ :: { main with frameSize := frame } :: rest, base)
+        (⟨0, code, frame⟩ :: { main with frameSize := frame } :: rest, base)
 
 /-- The layout of the functions `fns`, `main`'s frame holding the tables from `tablesBase`. -/
 def layout (fns : List Lowered) (tablesBase : Nat) : Layout × Nat :=
-  let (entry, frame, total) := fns.foldl (init := (({} : SMap Nat), ({} : SMap Nat), 0))
+  let (entry, frame, total) := fns.foldl (init := (({} : FMap Nat), ({} : FMap Nat), 0))
       fun (entry, frame, pc) f =>
-    (entry.insert f.name pc, frame.insert f.name f.frameSize, pc + f.code.size)
+    (entry.insert f.id pc, frame.insert f.id f.frameSize, pc + f.code.size)
   let size := nextPow2 (total + 1)
   ({ entry, frame, tablesBase, sentinel := size - 1, gpow := gpowTable size }, size)
 
 /-- Every function's entry is the end of the one before it. -/
 def Layout.Consecutive (l : Layout) (fns : List Lowered) : Prop :=
   ∀ (pre : List Lowered) (f : Lowered) (post : List Lowered), fns = pre ++ f :: post →
-    l.entry[f.name]? = some (pre.foldl (fun n g => n + g.code.size) 0)
+    l.entry[f.id]? = some (pre.foldl (fun n g => n + g.code.size) 0)
 
 /-- The program of the functions `fns` (`__jump_tables` among them) at the layout `l`, padded to
 `size` slots. -/
 def assembleAt (l : Layout) (size : Nat) (fns : List Lowered) : Assembled :=
   let (code, hints, ranges) := fns.foldl (init := (#[], #[], #[])) fun (code, hints, ranges) f =>
     let start := code.size
-    let pc0 := l.entry.getD f.name start
+    let pc0 := l.entry.getD f.id start
     let (code, hints) := f.code.foldl (init := (code, hints)) fun (code, hints) ins =>
       let hints := if ins.hints.isEmpty then hints
         else hints.push (code.size, ins.hints.map (resolveHint l f.frameSize))
       (code.push (resolveOp l pc0 f.frameSize ins.op), hints)
-    (code, hints, ranges.push (f.name, start, f.code.size))
-  { size, code, hints, mainFrame := l.frame.getD "main" 0, fns := ranges }
+    (code, hints, ranges.push (f.id, start, f.code.size))
+  { size, code, hints, mainFrame := l.frame.getD 1 0, fns := ranges }
 
 /-- A function's resolved code. -/
 def resolvedFn (l : Layout) (pc0 : Nat) (f : Lowered) : List OffsetInstruction :=
@@ -163,18 +163,19 @@ where
     | 0, _ => []
     | fuel + 1, l => if l.isEmpty then [] else l.take chunkSize :: go fuel (l.drop chunkSize)
 
-/-- The assembled functions as the statement holds a program's (`Statement/Data/`): the program is
-`LeanVM.Guest.assemble a.toFunctions logSize` with `2 ^ logSize = a.size`. -/
+/-- The assembled functions as the statement holds a program's (`Spec/Data/`): the program is
+`LeanVM.Core.assemble a.toFunctions logSize` with `2 ^ logSize = a.size`. The functions are unnamed: the
+compiled program's names are the front end's (`render`). -/
 def Assembled.toFunctions (a : Assembled) : List CompiledFunction :=
-  a.fns.toList.map fun (name, entry, len) =>
-    ⟨name, entry, len, chunked (a.code.extract entry (entry + len)).toList⟩
+  a.fns.toList.map fun (_, entry, len) =>
+    ⟨"", entry, len, chunked (a.code.extract entry (entry + len)).toList⟩
 
 /-- The jump tables' slots, from the fills of the functions' `match`es and the shared tables of
 the dispatched calls. -/
-def tableSlots (len : Nat) (fills : Array Fill) (shared : Array (Nat × String)) : Array KVal :=
+def tableSlots (len : Nat) (fills : Array Fill) (shared : Array (Nat × FnId)) : Array KVal :=
   let m : NMap KVal := fills.foldl (init := {}) fun m (i, k) => m.insert i k
   let m := shared.foldl (init := m) fun m (i, c) => m.insert i (.entry c)
-  ((List.range len).map fun i => (m.get? i).getD (.const 0 0)).toArray
+  ((List.range len).map fun i => (m.get? i).getD (.const 0 0 0)).toArray
 
 end
 end LeanVM.Compiler

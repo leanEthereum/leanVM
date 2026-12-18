@@ -29,7 +29,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 
 section Kids
 
-variable {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ → E × E}
+variable {fs : FnId → ℕ} {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E}
 
 theorem instsKids_kid_cur : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (I : Memory.Inst) (j i : ℕ) {k : Tree}
     {p : ℕ × ℕ}, ks[i]? = some k → ps[i]? = some p →
@@ -98,7 +98,7 @@ theorem basesC_get : ∀ (b : ℕ) (ns : List (ℕ × ℕ)) (i : ℕ) (hi : i < 
 
 /-- **A callee's place, but a loop helper's last**: after the `HeapBuf`s and the earlier callees'
 subtrees. -/
-theorem kidPos_get {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {kids : List Tree} {nc : ℕ} {k : Tree}
+theorem kidPos_get {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {kids : List Tree} {nc : ℕ} {k : Tree}
     (hk : (if lp f then kids.dropLast else kids)[nc]? = some k) :
     (kidPos fs lp p f bufs (kids.map (Tree.sz fs lp)))[nc]? =
       some (p.2 + bufs.sum + (((if lp f then kids.dropLast else kids).take nc).map (Tree.total fs)).sum,
@@ -230,13 +230,13 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     | slot =>
         obtain ⟨e1, e2, -, -⟩ := hspec
         exact hX.deref_addr hh e1 e2 ho1
-  have hset : ∀ c k c0 c1, op = .set c k → o = .set c (.const c0 c1) →
-      X.M (X.fp + c) = Core.word c0 c1 := by
-    intro c k c0 c1 e1 e2
+  have hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) →
+      X.M (X.fp + c) = Core.word c0 c1 c2 := by
+    intro c k c0 c1 c2 e1 e2
     subst e1 e2
     have hc : c < 2 ^ 28 := hsm
     have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
-        some (Core.word c0 c1) := hh
+        some (Core.word c0 c1 c2) := hh
     exact (hX.readF hc hh').2
   have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
       ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by

@@ -30,12 +30,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
-variable {fs : String → ℕ} {lp : String → Bool} {H : Memory.Inst → ℕ → E × E}
+variable {fs : FnId → ℕ} {lp : FnId → Bool} {H : Memory.Inst → ℕ → E × E}
 
 /-! ## The end of an instance -/
 
 /-- **The callees' ends**: a callee's end is at most its caller's. -/
-theorem kidPos_end {p : ℕ × ℕ} {f : String} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
+theorem kidPos_end {p : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {ns : List (ℕ × ℕ)}
     (hns : ∀ s ∈ ns, s.2 ≤ s.1) :
     ∀ q ∈ ns.zip (kidPos fs lp p f bufs ns), q.2.2 + (q.1.1 - q.1.2) ≤
       p.2 + (fs f + (ns.map Prod.fst).sum + bufs.sum - nodeBlock fs lp f ns) := by
@@ -178,7 +178,7 @@ theorem honest_bufsOk {P : Core.Program} {hdr : E × E} {T : Tree} (hT : T.BufsO
 
 mutual
 /-- **The block of a loop's run**: `L` frames of the loop helper `f`, then its phantom's. -/
-theorem block_chain {f : String} (hl : lp f = true) :
+theorem block_chain {f : FnId} (hl : lp f = true) :
     ∀ (t : Tree) (L : ℕ), chainLen f t = some L → t.block fs lp = fs f * L + fs (tailKey f)
   | .node f' σ bufs kids, L, h => by
       rw [chainLen] at h
@@ -201,7 +201,7 @@ theorem block_chain {f : String} (hl : lp f = true) :
       · rw [ite_eq_right hf] at h; cases h
 
 /-- `block_chain` of the last of a list of subtrees. -/
-theorem blockLast_chain {f : String} (hl : lp f = true) :
+theorem blockLast_chain {f : FnId} (hl : lp f = true) :
     ∀ (ks : List Tree) (L : ℕ), chainLenLast f ks = some L →
       Tree.blockLast fs lp ks = fs f * L + fs (tailKey f)
   | [], _, h => by rw [chainLenLast] at h; cases h

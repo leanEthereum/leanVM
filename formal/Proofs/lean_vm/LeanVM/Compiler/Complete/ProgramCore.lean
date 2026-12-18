@@ -47,17 +47,17 @@ where the back end puts them, loading from its own data or the public input `hdr
 on the honest memory from `main`'s entry at frame `g^0` to the final registers within the budget. -/
 def ProgramCompleteCoreStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → (∀ tf ∈ W.p, FnConds W tf) →
-    ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree)
-      (M : MemoryImage (logMem (T.total W.fsB))), T.name = "main" →
+    ∀ (keyed : FnId → Bool) (hdr : E × E) (T : Tree)
+      (M : MemoryImage (logMem (T.total W.fsB))), T.name = 1 →
       T.Valid W.core M.read [] [] → T.BufsOk W.core →
       T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) →
       T.LoadsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) →
       M.read (addressOfIndex 0) = some hdr.1 → M.read (addressOfIndex 1) = some hdr.2 →
       T.total W.fsB ≤ 2 ^ 30 →
       (∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) →
-      ∃ ν : ℕ → String → Val → V → E, ∃ c : Opcode → ℕ,
+      ∃ ν : ℕ → FnId → Val → V → E, ∃ c : Opcode → ℕ,
         RunC W.prog (W.honestB hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)))
-          ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
+          ⟨addressOfIndex (W.ent 1), 1⟩ (Registers.final W.prog) c ∧
         ∀ op, c op ≤ W.progCost keyed (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) op
 
 end

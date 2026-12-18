@@ -226,7 +226,7 @@ theorem cell_eq {x : K} {k b b' : ℕ} (h : x * g ^ k = g ^ b) (h' : x * g ^ k =
 loop's next frame at some offset, a jump table slot at some offset, a `SET` of `1` writing `1`. -/
 inductive OpOf : LOp → Op → Prop
   | mulNextFrame {a b c z : ℕ} : OpOf (.mulNextFrame a b c) (.mul a b z)
-  | setNextFrame {c c0 c1 z : ℕ} {k : E} : OpOf (.setNextFrame c c0 c1) (.set z k)
+  | setNextFrame {c c0 c1 c2 z : ℕ} {k : E} : OpOf (.setNextFrame c c0 c1 c2) (.set z k)
   | set {o : ℕ} {kv : KVal} {k : E} : OpOf (.set o kv) (.set o k)
   | xor {x y z : ℕ} : OpOf (.xor x y z) (.xor x y z)
   | mul {x y z : ℕ} : OpOf (.mul x y z) (.mul x y z)
@@ -244,7 +244,7 @@ inductive OpOf : LOp → Op → Prop
 check's state after it. -/
 theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (h : opIn cx cur st o = some st') (hop : OpOf o op) (hI : MInv M fp st a)
-    (hset : ∀ c k c0 c1, op = .set c k → o = .set c (.const c0 c1) → M (fp + c) = word c0 c1)
+    (hset : ∀ c k c0 c1 c2, op = .set c k → o = .set c (.const c0 c1 c2) → M (fp + c) = word c0 c1 c2)
     (hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
       ∃ b < maxCells, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b)
     (hload : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk cx cur o1 o2 o3 = true →
@@ -376,12 +376,12 @@ def destOf : BitsDest → LeanVM.Prover.Exec.BitsDest
 /-- The executor's hint a hint before layout is, as far as cells go (`resolveHint`). -/
 inductive HintOf : LHint → LeanVM.Prover.Exec.Hint → Prop
   | nextFrameAddress {o : ℕ} : HintOf .nextFrameAddress (.frameAddress o)
-  | loopConst {ptr : Cell} {f : String} {n tail size : ℕ} :
+  | loopConst {ptr : Cell} {f : FnId} {n tail size : ℕ} :
       HintOf (.allocLoopFrames ptr f (.constant n) tail) (.alloc ptr size)
-  | loopBound {ptr cell : Cell} {f : String} {start tail size si tail' : ℕ} {k : K} :
+  | loopBound {ptr cell : Cell} {f : FnId} {start tail size si tail' : ℕ} {k : K} :
       HintOf (.allocLoopFrames ptr f (.bound cell start) tail) (.allocFrames ptr size cell k tail')
-  | allocFrame {ptr : Cell} {f : String} {size : ℕ} : HintOf (.allocFrame ptr f) (.alloc ptr size)
-  | allocFrameSel {ptr sel : Cell} {fs : List String} {sizes : List ℕ} :
+  | allocFrame {ptr : Cell} {f : FnId} {size : ℕ} : HintOf (.allocFrame ptr f) (.alloc ptr size)
+  | allocFrameSel {ptr sel : Cell} {fs : List FnId} {sizes : List ℕ} :
       HintOf (.allocFrameSel ptr sel fs) (.allocArm ptr sel sizes)
   | frameAddress {o o' : ℕ} : HintOf (.resolved (.frameAddress o)) (.frameAddress o')
   | allocFrames {ptr size bound si tail size' tail' : ℕ} {k : K} :

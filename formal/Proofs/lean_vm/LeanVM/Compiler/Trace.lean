@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Core
+public import LeanVM.Compiler.Lib
 
 /-!
 # The allocation trace
@@ -128,6 +129,9 @@ structure TracedFn where
   loop : Bool × Option Nat
   /-- Its constant parameters: argument positions and the word every call passes there. -/
   consts : List (Nat × LeanVM.Parameters.E) := []
+  /-- Its name, as the front end gives it (`__loopN_f` for a loop helper): for the compiled program's function
+  table and the loop helpers' check (`isLoopName`), never for a call, which names its callee by `FnId`. -/
+  name : String := ""
   deriving Inhabited
 
 end

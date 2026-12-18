@@ -37,16 +37,17 @@ open LeanVM.Core LeanVM.Core.Memory
 /-- The cells of this frame an instruction names. -/
 def opCells : LOp → List Cell
   | .mulNextFrame a b _ => [a, b]
-  | .setNextFrame _ _ _ => []
+  | .setNextFrame _ _ _ _ => []
   | .set o _ => [o]
   | .xor a b c => [a, b, c]
   | .mul a b c => [a, b, c]
   | .deref o1 _ o3 _ => [o1, o3]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ oc =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
       [m0, m1, m2, m3, b8] ++ (List.range 4).map (tail + ·) ++ (List.range 4).map (cap + ·) ++
-        (List.range oc.cellCount).map (out + ·)
+        (List.range 2).map (x0 + ·) ++ (List.range 2).map (x1 + ·) ++
+        (List.range (keccakOutCount f)).map (out + ·)
 
 /-- The cell a place is read from. -/
 def locBase : Loc → Cell

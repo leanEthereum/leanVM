@@ -81,7 +81,7 @@ abbrev U : ℕ := 2 ^ logMem (X.T.total X.W.fsB)
 abbrev fp : ℕ := X.I.fp
 
 /-- The function's name. -/
-abbrev f : String := X.tf.core.name
+abbrev f : FnId := X.tf.core.id
 
 /-- The function's entry. -/
 abbrev pc0 : ℕ := X.W.ent X.f

@@ -286,7 +286,7 @@ theorem writtenIn_eq (s : CodeShape) (code : Array LInstr) : ∀ fuel lo hi leve
 def constantExponentG (R : ShapeR) (codeAt : Nat → LInstr) (cell i : Nat) : Option Nat :=
   let set := (List.range i).findSome? fun k =>
     match (codeAt k).op with
-    | .set o (.const c0 c1) => if o == cell && (R.path k).isEmpty then some (c0, c1) else none
+    | .set o (.const c0 c1 c2) => if o == cell && (R.path k).isEmpty then some (c0, c1, c2) else none
     | _ => none
   set.bind (smallLog loopLogLimit)
 
@@ -414,7 +414,7 @@ def hoistFnR (argCells : Nat) (pf : PFn) : Except String Lowered :=
   let C := NMap.ofList (emitFn pf).1.code.toList
   match hoistHintsG (shapeOfK pf).reader (fun k => (C.get? k).getD default) (emitFn pf).1.code.toList
       argCells with
-  | .error e => .error s!"in {pf.name}: {e}"
+  | .error e => .error s!"in {pf.id}: {e}"
   | .ok hs => .ok { (emitFn pf).1 with code := ⟨withHintsL (emitFn pf).1.code.toList hs.toList⟩ }
 
 theorem hoistFnR_eq (argCells : Nat) (pf : PFn) : hoistFnR argCells pf = hoistFn argCells pf := by

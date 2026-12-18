@@ -425,16 +425,16 @@ theorem allocTable_app {n : ℕ} : AppAt ctx st (allocTable n) := by
   unfold allocTable
   app_straight
 
-theorem sharedTable_app {fs : List String} : AppAt ctx st (sharedTable fs) := by
+theorem sharedTable_app {fs : List FnId} : AppAt ctx st (sharedTable fs) := by
   unfold sharedTable
   app_straight
 
-theorem loopCount_app {f : String} {args : List V} {cells : List Cell} :
+theorem loopCount_app {f : FnId} {args : List V} {cells : List Cell} :
     AppAt ctx st (loopCount f args cells) := by
   unfold loopCount
   app_straight
 
-theorem placeCall_app {f : String} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
+theorem placeCall_app {f : FnId} {argVs : List V} {args rets : List Cell} {cond : Option Cell}
     {tail : Bool} : AppAt ctx st (placeCall f argVs args rets cond tail) := by
   unfold placeCall
   app_straight
@@ -586,7 +586,7 @@ theorem atom_stmt_app {a : Atom} {rest : List Stmt} (st : St) :
   app_straight
 
 set_option maxHeartbeats 2000000 in
-theorem call_stmt_app {f : String} {args rets : List V} {rest : List Stmt} (st : St) :
+theorem call_stmt_app {f : FnId} {args rets : List V} {rest : List Stmt} (st : St) :
     AppAt ctx st (placeStmt (.call f args rets) rest) := by
   have hc : ∀ (b : V) st, AppAt ctx st (cellOf b) := fun _ _ => cellOf_app
   have ha : ∀ (b : V) st, AppAt ctx st (cellAt b) := fun _ _ => cellAt_app
@@ -594,14 +594,14 @@ theorem call_stmt_app {f : String} {args rets : List V} {rest : List Stmt} (st :
   app_straight
 
 set_option maxHeartbeats 2000000 in
-theorem callIf_stmt_app {c : V} {f : String} {args : List V} {rest : List Stmt} (st : St) :
+theorem callIf_stmt_app {c : V} {f : FnId} {args : List V} {rest : List Stmt} (st : St) :
     AppAt ctx st (placeStmt (.callIf c f args) rest) := by
   have hc : ∀ (b : V) st, AppAt ctx st (cellOf b) := fun _ _ => cellOf_app
   rw [placeStmt]
   app_straight
 
 set_option maxHeartbeats 2000000 in
-theorem dispatch_stmt_app {x : V} {fs : List String} {args rets : List V} {rest : List Stmt}
+theorem dispatch_stmt_app {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt}
     (st : St) : AppAt ctx st (placeStmt (.dispatch x fs args rets) rest) := by
   have hc : ∀ (b : V) st, AppAt ctx st (cellOf b) := fun _ _ => cellOf_app
   have ha : ∀ (b : V) st, AppAt ctx st (cellAt b) := fun _ _ => cellAt_app
@@ -620,7 +620,7 @@ theorem atom_stmt_keep {a : Atom} {rest : List Stmt} (st : St) :
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem call_stmt_keep {f : String} {args rets : List V} {rest : List Stmt} (st : St) :
+theorem call_stmt_keep {f : FnId} {args rets : List V} {rest : List Stmt} (st : St) :
     KeepAt ctx st (placeStmt (.call f args rets) rest) := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep
   have ha : ∀ (b : V) st, KeepAt ctx st (cellAt b) := fun _ _ => cellAt_keep
@@ -628,14 +628,14 @@ theorem call_stmt_keep {f : String} {args rets : List V} {rest : List Stmt} (st 
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem callIf_stmt_keep {c : V} {f : String} {args : List V} {rest : List Stmt} (st : St) :
+theorem callIf_stmt_keep {c : V} {f : FnId} {args : List V} {rest : List Stmt} (st : St) :
     KeepAt ctx st (placeStmt (.callIf c f args) rest) := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep
   rw [placeStmt]
   keep_straight
 
 set_option maxHeartbeats 2000000 in
-theorem dispatch_stmt_keep {x : V} {fs : List String} {args rets : List V} {rest : List Stmt}
+theorem dispatch_stmt_keep {x : V} {fs : List FnId} {args rets : List V} {rest : List Stmt}
     (st : St) : KeepAt ctx st (placeStmt (.dispatch x fs args rets) rest) := by
   have hc : ∀ (b : V) st, KeepAt ctx st (cellOf b) := fun _ _ => cellOf_keep
   have ha : ∀ (b : V) st, KeepAt ctx st (cellAt b) := fun _ _ => cellAt_keep

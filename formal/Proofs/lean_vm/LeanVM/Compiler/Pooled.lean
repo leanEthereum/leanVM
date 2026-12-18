@@ -114,7 +114,7 @@ def atom (s : PoolScan) : Atom → PoolScan
   | .assertEq a b | .assertInK a b => s.rds [a, b]
   | .assertNe x i p => (s.rd x).oths [i, p]
   | .rangeCheck x y t1 t2 k => (s.rds [x, k]).oths [y, t1, t2]
-  | .keccak ins outs _ _ =>
+  | .keccak ins outs _ =>
       let ix := ins.zipIdx
       let s := s.rds (ix.filterMap fun (v, i) => if i < 4 || i == 8 then some v else none)
       (s.oths (ix.filterMap fun (v, i) => if i < 4 || i == 8 then none else some v)).oths outs

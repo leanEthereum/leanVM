@@ -215,7 +215,7 @@ theorem place_const_fat (d : V) (c : E) : AtomFAt (.const d c) := by
     subst C₄ st₄
     obtain ⟨d2, d1, hwd⟩ := hv d _ hkd hld
     refine FAt.bind (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ st₅ C₅ _ _ _ ⟨hC₅, hst₅⟩ => ?_
-    · show fw I Ψ ld = I.kw (.const (limbsOf c).1 (limbsOf c).2)
+    · show fw I Ψ ld = I.kw (.const (limbsOf c).1 (limbsOf c).2.1 (limbsOf c).2.2)
       rw [hok.kconst, fw_of_two (n := ld) d2, hwk]
       exact hwd Ψ hΨ
     subst C₅ st₅
@@ -401,7 +401,7 @@ theorem place_assertNe_fat (x inv p : V) : AtomFAt (.assertNe x inv p) := by
       hwx Ψ (hs₂ Ψ hΨ), hwi Ψ hΨ, hev.1]
   subst C₅ st₅
   refine FAt.mono (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
-  · show fw I Ψ lp = I.kw (.const 1 0)
+  · show fw I Ψ lp = I.kw (.const 1 0 0)
     rw [fw_of_two (n := lp) p2, hok.kconst, word_one, show Ψ lp = I.σ p from hwp Ψ hΨ, hev.2]
   · subst C' st'
     exact ⟨fun _ => vw_same hv₂ hL (Stronger.refl _) le_rfl rfl, hr₂.trans hr₁,

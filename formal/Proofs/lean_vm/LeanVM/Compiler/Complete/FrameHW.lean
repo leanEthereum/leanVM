@@ -25,7 +25,7 @@ calls' segments when the callee frames hold their cells. The frame side's per-in
 
 namespace LeanVM.Compiler.Complete
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -44,11 +44,11 @@ theorem Rds.read (h : Rds Ag fp size w) {κ : ℕ} {L : MemoryImage κ} (hA : Ag
 
 /-- **A `SET`**: its cell's word is the immediate's. -/
 theorem set_hw (h : Rds Ag fp size w) {pc o : ℕ} {k : KVal} (ho : o < size)
-    (hk : w o = OffsetInstruction.immediateWord (resolveK Γ.l Γ.pc0 Γ.frame k).1
-      (resolveK Γ.l Γ.pc0 Γ.frame k).2) : HW Γ fp Ag pc (.set o k) := by
+    (hk : w o = OffsetInstruction.immediateWord (resolveK Γ.l Γ.pc0 Γ.frame k).1 (resolveK Γ.l Γ.pc0 Γ.frame k).2.1
+      (resolveK Γ.l Γ.pc0 Γ.frame k).2.2) : HW Γ fp Ag pc (.set o k) := by
   intro κ L hA
   simp only [Site.R, resolveOp]
-  rcases e : resolveK Γ.l Γ.pc0 Γ.frame k with ⟨c0, c1⟩
+  rcases e : resolveK Γ.l Γ.pc0 Γ.frame k with ⟨c0, c1, c2⟩
   rw [e] at hk
   simp only [Holds]
   rw [h.read hA ho, hk]
@@ -111,27 +111,31 @@ theorem mulNextFrame_hw (h : Rds Ag fp size w) {pc a b c : ℕ} (ha : a < size) 
   exact hr κ L hA
 
 /-- **A `SET` into the next frame**: the memory holds the immediate there. -/
-theorem setNextFrame_hw {pc c c0 c1 : ℕ}
+theorem setNextFrame_hw {pc c c0 c1 c2 : ℕ}
     (hr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-      L.read (addressOfIndex (fp + (Γ.frame + c))) = some (Core.word c0 c1)) :
-    HW Γ fp Ag pc (.setNextFrame c c0 c1) := by
+      L.read (addressOfIndex (fp + (Γ.frame + c))) = some (Core.word c0 c1 c2)) :
+    HW Γ fp Ag pc (.setNextFrame c c0 c1 c2) := by
   intro κ L hA
   simp only [Site.R, resolveOp, Holds]
   rw [idx_mul]
   exact hr κ L hA
 
-/-- **A `KECCAK`**: its input words and some output words, those it writes the cells' words, are
-related. -/
-theorem keccak_hw (h : Rds Ag fp size w) {pc m0 m1 m2 m3 tail b8 cap out : ℕ} {inOdd outOdd : Bool}
-    {oc : KeccakOutputCells} {output : Fin 13 → E}
-    (hin : ∀ c : Fin 13, keccakInOff m0 m1 m2 m3 tail b8 cap c.val < size)
-    (hout : ∀ c : Fin 13, c.val < oc.cellCount → out + c.val < size ∧ output c = w (out + c.val))
-    (hw : KeccakCellsRelation (fun c : Fin 13 => w (keccakInOff m0 m1 m2 m3 tail b8 cap c)) inOdd
-      output outOdd oc) :
-    HW Γ fp Ag pc (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc) := by
+/-- **A `KECCAK`**: the words of its read cells and of its output run are related. -/
+theorem keccak_hw (h : Rds Ag fp size w) {pc m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ}
+    {f : KeccakFlags} {os : List E}
+    (hin : ∀ c < 17, keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c < size)
+    (hl : os.length = keccakOutCount f)
+    (hout : ∀ k < keccakOutCount f, out + k < size ∧ os.getD k 0 = w (out + k))
+    (hw : KeccakHolds f ((List.range 17).map fun c => w (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c))
+      os) :
+    HW Γ fp Ag pc (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) := by
   intro κ L hA
-  exact ⟨_, output, fun c => h.read hA (hin c), fun c hc => by
-    rw [(hout c hc).2]; exact h.read hA (hout c hc).1, hw⟩
+  refine holds_keccak_of L (fun c hc => ?_) hl (fun k hk => ?_) hw
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc, Option.map_some,
+      Option.getD_some]
+    exact h.read hA (hin c hc)
+  · rw [(hout k hk).2]
+    exact h.read hA (hout k hk).1
 
 /-- **A `JUMP`** on words read from its cells. -/
 theorem jw_of {hdr : E × E} {FS : FrameSpec} (h : Rds Ag fp size (fwd hdr FS)) {oc od of : ℕ}
@@ -196,8 +200,8 @@ header for a tail call, else the return pc and this frame. -/
 theorem callPre_segW (hr : Rds Ag fp size w) {c : CallSite} {pos kfp : ℕ} {kh : E × E}
     (hs : 2 ≤ size) (hen : c.entry < size) (hnfp : c.nfp < size)
     (hent : w c.entry = OffsetInstruction.immediateWord
-      (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).1
-      (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).2)
+      (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).2.1
+      (resolveK Γ.l Γ.pc0 Γ.frame (.entry c.callee)).2.2)
     (hkw : w c.nfp = ofK (addressOfIndex kfp))
     (hargs : ∀ k (hk : k < c.args.length), c.args[k] < size ∧
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
@@ -248,17 +252,17 @@ theorem callRets_segW (hr : Rds Ag fp size w) {nfp nargs pos kfp : ℕ} {rets : 
 /-- **A loop helper's closing call before its jump**: the entry; the arguments (each copied, or
 the word its limbs name set), the next frame's self pointer and this frame's header copied into
 the next frame. -/
-theorem loopPre_segW (hr : Rds Ag fp size w) {callee : String} {nfp entry one pos : ℕ}
-    {args : List Cell} {consts : List (ℕ × ℕ × ℕ)} (hs : 2 ≤ size) (hen : entry < size)
+theorem loopPre_segW (hr : Rds Ag fp size w) {callee : FnId} {nfp entry one pos : ℕ}
+    {args : List Cell} {consts : List (ℕ × ℕ × ℕ × ℕ)} (hs : 2 ≤ size) (hen : entry < size)
     (hnfp : nfp < size) (hone : one < size) (h1 : w one = 1)
     (hent : w entry = OffsetInstruction.immediateWord
-      (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2)
+      (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.1 (resolveK Γ.l Γ.pc0 Γ.frame (.entry callee)).2.2)
     (hargs : ∀ k (hk : k < args.length), consts.lookup k = none → args[k] < size ∧
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (fp + (Γ.frame + (argBase + k)))) = some (w args[k]))
-    (hcs : ∀ k, k < args.length → ∀ c0 c1, consts.lookup k = some (c0, c1) →
+    (hcs : ∀ k, k < args.length → ∀ c0 c1 c2, consts.lookup k = some (c0, c1, c2) →
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
-        L.read (addressOfIndex (fp + (Γ.frame + (argBase + k)))) = some (Core.word c0 c1))
+        L.read (addressOfIndex (fp + (Γ.frame + (argBase + k)))) = some (Core.word c0 c1 c2))
     (hself : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (fp + (Γ.frame + (argBase + args.length)))) = some (w nfp))
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
@@ -275,8 +279,8 @@ theorem loopPre_segW (hr : Rds Ag fp size w) {callee : String} {nfp entry one po
     dsimp only
     cases hl : consts.lookup k with
     | some p =>
-        obtain ⟨c0, c1⟩ := p
-        exact setNextFrame_hw (hcs k hk c0 c1 hl)
+        obtain ⟨c0, c1, c2⟩ := p
+        exact setNextFrame_hw (hcs k hk c0 c1 c2 hl)
     | none => exact hm _ _ (hargs k hk hl).1 (hargs k hk hl).2 pc
   unfold loopPre
   refine segW_append.mpr ⟨segW_append.mpr ⟨segW_cons.mpr ⟨set_hw hr hen hent, segW_nil rfl⟩,
@@ -294,8 +298,8 @@ theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp joinCell x entry first pos
       ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
         L.read (addressOfIndex (kfp + (argBase + k))) = some (w args[k]))
     (hjw : w joinCell = OffsetInstruction.immediateWord
-      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).1
-      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2)
+      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).1 (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2.1
+      (resolveK Γ.l Γ.pc0 Γ.frame (.local (pos + args.length + 5))).2.2)
     (hhdr : ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
       L.read (addressOfIndex (kfp + 0)) = some (w joinCell) ∧
         L.read (addressOfIndex (kfp + 1)) = some (ofK (addressOfIndex fp)))
@@ -312,23 +316,18 @@ theorem dispatchPre_segW (hr : Rds Ag fp size w) {nfp joinCell x entry first pos
 
 /-! ## A `KECCAK`'s cells -/
 
-theorem keccakIn_mem {m0 m1 m2 m3 tail b8 cap out : ℕ} {inOdd outOdd : Bool}
-    {oc : KeccakOutputCells} (c : Fin 13) :
-    keccakInOff m0 m1 m2 m3 tail b8 cap c.val ∈
-      opCells (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc) := by
-  simp only [opCells, List.mem_append, List.mem_cons, List.mem_map, List.mem_range,
-    List.not_mem_nil, or_false, keccakInOff]
-  have := c.isLt
-  split_ifs <;> first
-    | (left; left; left; simp_all; done)
-    | (left; left; right; exact ⟨_, by omega, rfl⟩)
-    | (left; right; exact ⟨_, by omega, rfl⟩)
+theorem keccakIn_mem {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {c : ℕ}
+    (hc : c < 17) :
+    keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c ∈
+      opCells (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) := by
+  obtain ⟨c, rfl⟩ : ∃ c' : Fin 17, c'.val = c := ⟨⟨c, hc⟩, rfl⟩
+  fin_cases c <;> simp [opCells, keccakInOff]
 
-theorem keccakOut_mem {m0 m1 m2 m3 tail b8 cap out : ℕ} {inOdd outOdd : Bool}
-    {oc : KeccakOutputCells} (c : Fin 13) (hc : c.val < oc.cellCount) :
-    out + c.val ∈ opCells (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc) := by
+theorem keccakOut_mem {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {k : ℕ}
+    (hk : k < keccakOutCount f) :
+    out + k ∈ opCells (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) := by
   simp only [opCells, List.mem_append, List.mem_map, List.mem_range]
-  exact Or.inr ⟨_, hc, rfl⟩
+  exact Or.inr ⟨_, hk, rfl⟩
 
 end Bridge
 

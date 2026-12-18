@@ -30,7 +30,7 @@ states for every program what the check finds of one.
 
 namespace LeanVM.Compiler
 
-open LeanVM.Guest LeanVM.Semantics
+open LeanVM.Core LeanVM.Semantics
 
 @[expose] public section
 
@@ -38,15 +38,15 @@ open LeanVM.Guest LeanVM.Semantics
 `setNextFrame` are in the next frame. -/
 def LOp.cells : LOp → List Cell
   | .mulNextFrame a b c => [a, b, c]
-  | .setNextFrame c _ _ => [c]
+  | .setNextFrame c _ _ _ => [c]
   | .set o _ => [o]
   | .xor a b c => [a, b, c]
   | .mul a b c => [a, b, c]
   | .deref o1 _ o3 mode => if mode = .cell then [o1, o3] else [o1]
   | .jump oc od of => [oc, od, of]
   | .slot x _ dst => [x, dst]
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ outCells =>
-      [m0, m1, m2, m3, tail + 3, b8, cap + 3, out + outCells.cellCount - 1]
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+      [m0, m1, m2, m3, tail + 3, b8, cap + 3, out + keccakOutCount f - 1, x0 + 1, x1 + 1]
 
 def BitsDest.cells (n : Nat) : BitsDest → List Cell
   | .stack base => [base + n - 1]
@@ -96,9 +96,9 @@ def Lowered.targetsExist (f : Lowered) : Bool :=
     | _ => true
 
 /-- Every slot of the jump tables is filled once, and names an instruction that exists. -/
-def tablesFilled (fns : List Lowered) (len : Nat) (fills : Array Fill) (shared : Array (Nat × String)) :
+def tablesFilled (fns : List Lowered) (len : Nat) (fills : Array Fill) (shared : Array (Nat × FnId)) :
     Bool :=
-  let sizes : Std.HashMap String Nat := fns.foldl (init := {}) fun m f => m.insert f.name f.code.size
+  let sizes : Std.HashMap FnId Nat := fns.foldl (init := {}) fun m f => m.insert f.id f.code.size
   let counts := (fills.map (·.1) ++ shared.map (·.1)).foldl (init := Array.replicate len 0)
     fun c i => c.modify i (· + 1)
   fills.size + shared.size == len && counts.all (· == 1) &&

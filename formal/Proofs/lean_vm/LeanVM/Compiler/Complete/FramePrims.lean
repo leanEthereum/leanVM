@@ -237,24 +237,24 @@ theorem mulCell_fat {a b : Cell} (ha2 : 2 ≤ a) (ha : a < st.next) (hb2 : 2 ≤
   rw [fw_of_two ha2, fw_of_two hb2, fw_of_two h2, h]
 
 theorem constCell_eq (k : ℕ × ℕ) : constCell k = pooledCell (·.consts.get? k)
-    (fun o sc => { sc with consts := sc.consts.insert k o }) (fun o => .set o (.const k.1 k.2)) :=
+    (fun o sc => { sc with consts := sc.consts.insert k o }) (fun o => .set o (.const k.1 k.2.1 k.2.2)) :=
   rfl
 
 /-- **A pooled constant**, keeping the cells the constraint leaves free. -/
-theorem constCell_fatB (k : ℕ × ℕ) (hkw : I.kw (.const k.1 k.2) = Core.word k.1 k.2)
+theorem constCell_fatB (k : ℕ × ℕ × ℕ) (hkw : I.kw (.const k.1 k.2.1 k.2.2) = Core.word k.1 k.2.1 k.2.2)
     (h2 : 2 ≤ st.next) :
     FAt ctx I C st (constCell k) (fun o C' st' => 2 ≤ o ∧ o < st'.next ∧ st'.locs = st.locs ∧
-      st'.rest = st.rest ∧ (∀ Ψ, C' Ψ → Ψ o = Core.word k.1 k.2) ∧
+      st'.rest = st.rest ∧ (∀ Ψ, C' Ψ → Ψ o = Core.word k.1 k.2.1 k.2.2) ∧
       ∀ c, c < st.next → BlindAt C c → BlindAt C' c) := by
   rw [constCell_eq]
-  refine FAt.mono (pooledCell_fat (fun _ => True) (fun _ => Core.word k.1 k.2)
+  refine FAt.mono (pooledCell_fat (fun _ => True) (fun _ => Core.word k.1 k.2.1 k.2.2)
     (wblind_const _ _) h2 (fun o ho Ψ _ hp _ => hp.consts k o ho) (fun o ho hs => hs.consts k o ho) (fun _ _ Ψ _ h => ?_)
     (fun Ψ _ h hp => hp.insertConst h)
     (fun hs => { hs with consts := pmap_insert_imp hs.consts ⟨h2, Nat.lt_succ_self _⟩ }))
     fun o C' st' _ _ _ ⟨a, b, c, d, e, f⟩ => ⟨a, b, c, d, fun Ψ hΨ => e Ψ hΨ trivial,
       fun c' hc hb => f c' hc hb
       fun _ _ _ => rfl⟩
-  show fw I Ψ st.next = I.kw (.const k.1 k.2)
+  show fw I Ψ st.next = I.kw (.const k.1 k.2.1 k.2.2)
   rw [hkw, fw_of_two h2, h]
 
 /-! ## Places -/
