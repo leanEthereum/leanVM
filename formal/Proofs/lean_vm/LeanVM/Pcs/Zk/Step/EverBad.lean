@@ -54,14 +54,6 @@ theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
       Rpm.Free.EverBad (GBad choice.logInvRate choice.data) τ :=
   rfl
 
-/-- A pointwise comparison of events that are computed after a common draw survives the draw. -/
-theorem prEvent_bind_mono {α : Type} (mx : ProbComp α) (f g : α → ProbComp Prop)
-    (h : ∀ a, Pr{let b ← f a}[b] ≤ Pr{let b ← g a}[b]) :
-    Pr{let b ← mx >>= f}[b] ≤ Pr{let b ← mx >>= g}[b] := by
-  have h' := prEvent_bind_mono_of_forall_le mx f g (fun b ↦ b) (fun b ↦ b)
-    (by simpa only [id_map'] using h)
-  simpa only [id_map'] using h'
-
 /-- An event of the run that implies another is at most as likely, after any draw of the
 distinguisher's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
