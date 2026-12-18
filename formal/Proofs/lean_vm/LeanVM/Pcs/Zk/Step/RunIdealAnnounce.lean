@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.RunIdealSteps
+public import LeanVM.Pcs.Zk.Step.RunIdealHit
 public import LeanVM.Pcs.Zk.Step.LazyOracle
 
 /-!
@@ -10,7 +10,6 @@ The step S2 of `run_le_ideal` (`announce_step_proved`): from states that hold th
 point of the planted root, `announce` computes that point again and starts the opening from a seed
 that the simulator holds, but for a coincidence of a fresh answer.
 
-* `gameEnv_run`: a step of the environment is a run of the oracles (`runS`).
 * `chains_runS`, `sized3_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
   so it takes states of size `N`, the rooted states counted, to states of size `N + Q`.
 * `HeldAt`, `prEvent_not_heldAt_le`: the forward calls that the simulator answers at the inputs of
@@ -20,7 +19,6 @@ that the simulator holds, but for a coincidence of a fresh answer.
   is computed again alike, and nothing changes.
 * `seedAt_claimSeed`, `mem_support_runS_openStep`: the seed of a claim is the answer to a
   seed-like edge.
-* `announce_cost`: the cost of `announce`.
 -/
 
 @[expose] public section
@@ -33,20 +31,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Announce
-
-/-! ## The step as a run of the oracles -/
-
-/-- **A step of the environment is a run of the oracles**: the move on the game's own state, run
-from the simulator's state and the cache. -/
-theorem gameEnv_run (choice : ZeroKnowledgeChoice) (q : GMove choice.n) (st : GState choice.n) :
-    (gameEnv plainBase choice q).run st =
-      (fun r ↦ (r.1.1.1, (r.1.1.2, (r.1.2, r.2)))) <$>
-        runS ((gameMove choice q).run st.1) st.2.1 st.2.2 := by
-  rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
-
-/-- The run of the oracles is the real run. -/
-theorem runS_eq_runR {α : Type} (X : OracleComp LSpec α) (s : RomSim) (c : RomCache) :
-    runS X s c = runR X s c := rfl
 
 /-! ## The rooted states -/
 
@@ -351,42 +335,6 @@ theorem mem_support_runS_openStep {n r : Nat} {commitment : Commitment} {p : Vec
   subst hw
   exact ⟨rfl, seedAt_claimSeed _ _ _ _ _ u hu⟩
 
-/-! ## The cost -/
-
-/-- **The costs of the Merkle-lazy game's oracles in entries of the states**: a call of the tree
-hash costs one, at most the blocks of its message, and a call of `π` one. -/
-theorem hashCost_callCost : Calls.HashCost callCost lazyOps.hash lazyOps.perm where
-  hash data := (Common.isWeightBound_query (spec := LSpec) callCost
-    (.inl (.inr (.inl data)))).mono (by simp [callCost, Calls.blocks])
-  perm x := Common.isWeightBound_query (spec := LSpec) callCost
-    (.inl (.inr (.inr (.forward x))))
-
-/-- **The start of an opening costs at most `openCost`**, on a table of at most `2^32` words. -/
-theorem openStep_cost {n r : Nat} (hn : n + 2 ≤ 32) (commitment : Commitment) (p : Vector E n)
-    (value : E) :
-    Common.QueryCostAtMost (openStep n r commitment p value) callCost openCost := by
-  unfold openStep
-  refine ((Calls.oodPointWith_cost hashCost_callCost ⟨n + 2, r⟩ commitment.root).bind
-    fun oodPoint ↦ (Calls.claimSeedWith_cost hashCost_callCost ⟨n + 2, r⟩ commitment
-      ⟨Zk.point p, value⟩).bind (b := 0) fun seed ↦ Common.isWeightBound_pure _ _ _).mono ?_
-  have h10 : openCost = 1024 := by norm_num [openCost]
-  simp only [Calls.blocks, h10]
-  omega
-
-/-- **The cost of `announce`**: the distinguisher's calls and `openCost`. -/
-theorem announce_cost {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {Q₂ : Nat}
-    (hcalls : ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost Q₂)
-    (o : E) (g : GameState choice.n) :
-    Common.QueryCostAtMost ((gameMove choice (.announce o)).run g) callCost (Q₂ + openCost) := by
-  have hn : choice.n + 2 ≤ 32 := hvalid.1.2.1
-  rw [gameMove_announce_run]
-  refine (hcalls _).bind fun pd ↦ ?_
-  split
-  · exact (openStep_cost hn _ _ _).bind (b := 0) fun w ↦ Common.isWeightBound_pure _ _ _
-  · exact Common.isWeightBound_pure _ _ _
-
 end Announce
 
 open Announce
@@ -406,7 +354,7 @@ theorem announce_step_proved {choice : ZeroKnowledgeChoice}
     Pr{let w ← (gameEnv plainBase choice (.announce o)).run st}[
         ¬AnnouncePost choice N Q₂ st z o w] ≤ ENNReal.ofReal (announceErr N Q₂) := by
   have hn : choice.n + 2 ≤ 32 := hvalid.1.2.1
-  have hcost := announce_cost hvalid hcalls o st.1
+  have hcost := announceMove_cost hvalid hcalls o st.1
   have hsz := sized3_runS _ hcost hs
   have hsim := simInv_kept _ hcost hs hinv
   rw [gameEnv_run, prEvent_map]
