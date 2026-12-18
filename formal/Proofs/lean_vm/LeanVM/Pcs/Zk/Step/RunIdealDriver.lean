@@ -516,8 +516,9 @@ structure HInv (M r : Nat) (d d' : LazyDriver (List E)) (s : RomSim) (c : RomCac
 theorem HInv.stop_hear {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (h : HInv M r d d' s c) (q : Move Word) (a : q.Answer) :
     HInv M r (d.stop.hear q a) (d'.stop.hear q a) s c :=
-  ⟨⟨h.agree.1, h.agree.2.1, rfl, congrArg (fun l : History ↦ l ++ [⟨q, a⟩]) h.agree.2.2.2.1, h.agree.2.2.2.2.1,
-    h.agree.2.2.2.2.2⟩, h.notFailed, h.pending, h.sz, h.fresh, Or.inl rfl, Or.inl rfl⟩
+  ⟨⟨h.agree.1, h.agree.2.1, rfl, congrArg (fun l : History ↦ l ++ [⟨q, a⟩]) h.agree.2.2.2.1,
+    h.agree.2.2.2.2.1, h.agree.2.2.2.2.2⟩, h.notFailed, h.pending, h.sz, h.fresh, Or.inl rfl,
+    Or.inl rfl⟩
 
 /-- **What follows a move in the oracles is at most as likely as what follows it for the ideal
 driver**, up to the error of the states it starts from. -/
