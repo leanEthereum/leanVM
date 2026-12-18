@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Sound.Verifier
+public import LeanVM.Pcs.Sound.Calls
 
 /-!
 # The permutation calls of leanPCS's verifier
@@ -11,8 +12,6 @@ calls on every proof at every shape, a hash costing the blocks of its padded mes
 -/
 
 @[expose] public section
-
-set_option warningAsError false -- TODO(A1c): remove with the last `sorry`
 
 namespace LeanPcs
 
@@ -25,7 +24,18 @@ open Common (lazyRandomPermutationOracles)
 blocks of its padded message. -/
 theorem pcsV_cost (z : ExtractionInput) :
     Common.QueryCostAtMost (pcsV z) pcsBlocks verifierCallBound := by
-  sorry -- TODO(A1c)
+  have hc : VCalls.HashCost pcsBlocks callShake callPermutation :=
+    ⟨fun data ↦ (Common.isWeightBound_query pcsBlocks (.inl (data ++ [shakeTag]))).mono
+        (by rw [pcsBlocks_shake]; rfl),
+      fun x ↦ Common.isWeightBound_query pcsBlocks (.inr x)⟩
+  have hK : ∀ data : Bytes, Common.QueryCostAtMost (callKeccak data) pcsBlocks
+      (VCalls.blocks data.length) := fun data ↦
+    Common.isWeightBound_map _ ((Common.isWeightBound_query pcsBlocks
+      (.inl (data ++ [keccakTag]))).mono (by rw [pcsBlocks_keccak]; rfl))
+  unfold pcsV verifyWithHash
+  exact VCalls.cost_bind (a := verifierCallBound) (b := 0)
+    (VCalls.verifyFoldsWithHash_cost hc hK z.shape z.commitment z.claim z.proof)
+    (fun _ ↦ VCalls.cost_pure _ _) le_rfl
 
 
 end LeanPcs
