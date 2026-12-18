@@ -282,6 +282,24 @@ theorem pmap_insert_imp {γ : Type} {P : γ → Prop} {m : PMap γ} {k : ℕ × 
   · cases ho; exact ha
   · exact h k' o ho
 
+theorem tmap_insert_imp {γ : Type} {P : γ → Prop} {m : TMap γ} {k : ℕ × ℕ × ℕ} {a : γ}
+    (h : ∀ k o, m.get? k = some o → P o) (ha : P a) :
+    ∀ k' o, (m.insert k a).get? k' = some o → P o := by
+  intro k' o ho
+  rw [TMap.get?_insert] at ho
+  split at ho
+  · cases ho; exact ha
+  · exact h k' o ho
+
+theorem tmap_insertIfNew_imp {γ : Type} {P : γ → Prop} {m : TMap γ} {k : ℕ × ℕ × ℕ} {a : γ}
+    (h : ∀ k o, m.get? k = some o → P o) (ha : P a) :
+    ∀ k' o, (m.insertIfNew k a).get? k' = some o → P o := by
+  intro k' o ho
+  rw [TMap.get?_insertIfNew] at ho
+  split at ho
+  · cases ho; exact ha
+  · exact h k' o ho
+
 theorem pmap_insertIfNew_imp {γ : Type} {P : γ → Prop} {m : PMap γ} {k : ℕ × ℕ} {a : γ}
     (h : ∀ k o, m.get? k = some o → P o) (ha : P a) :
     ∀ k' o, (m.insertIfNew k a).get? k' = some o → P o := by
@@ -470,7 +488,7 @@ theorem constCell_grows (k : ℕ × ℕ × ℕ) : Grows ctx (constCell k) (fun n
         fun _ st₂ n₂ hg₂ _ hn₂ _ => ?_
       refine GrowsAt.keep_bind hg₂ rfl (GrowsAt.ofPure ?_ (ho.mono hn₂))
       exact hg₂.withScope { hg₂.scope with
-        consts := pmap_insert_imp hg₂.scope.consts (ho.mono hn₂) }
+        consts := tmap_insert_imp hg₂.scope.consts (ho.mono hn₂) }
 
 theorem oneCell_grows : Grows ctx oneCell (fun n c => GoodCell n c) := constCell_grows _
 
@@ -876,14 +894,14 @@ theorem place_const_grows (d : V) (c : E) : Grows ctx (placeAtom (.const d c)) (
     split
     · exact pooled_grows hg₁ (fun o ho => hg₁.scope.consts _ o ho)
         (fun n' o _ ho => cells1 ho.2)
-        (fun n' sc o _ hs ho => { hs with consts := pmap_insert_imp hs.consts ho })
+        (fun n' sc o _ hs ho => { hs with consts := tmap_insert_imp hs.consts ho })
     · refine GrowsAt.call hg₁ (cellAt_grows' d) fun o st₂ n₂ hg₂ ho hn₂ _ => ?_
       refine GrowsAt.bind (emitOp_grows hg₂ (cells1 ho.2)) fun _ st₃ n₃ hg₃ _ hn₃ _ => ?_
       refine GrowsAt.get_bind ?_
       split
       · refine GrowsAt.keep hg₃ rfl ?_ trivial
         exact hg₃.withScope { hg₃.scope with
-          consts := pmap_insertIfNew_imp hg₃.scope.consts (ho.mono hn₃) }
+          consts := tmap_insertIfNew_imp hg₃.scope.consts (ho.mono hn₃) }
       · exact GrowsAt.ofPure hg₃ trivial
 
 theorem place_add_grows (d a b : V) : Grows ctx (placeAtom (.add d a b)) (fun _ _ => True) :=
@@ -1023,36 +1041,30 @@ theorem place_keccak_grows (ins outs : List V) (f : KeccakFlags) :
   split
   · next out hout =>
     refine GrowsAt.guard fun hc => ?_
-    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, Bool.or_eq_true,
-      beq_iff_eq] at hc
-    obtain ⟨⟨⟨⟨h13, h4⟩, h9⟩, hout'⟩, hlen⟩ := hc
+    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, beq_iff_eq] at hc
+    obtain ⟨⟨⟨⟨⟨⟨h17, h4⟩, h9⟩, h13⟩, h15⟩, hout'⟩, hlen⟩ := hc
     have hcs' : ∀ x ∈ cs, GoodCell n₂ x := fun x hx => (hcs.2 x hx).mono hn₂
     have h2 : 2 ≤ n₂ := le_trans hg₂.next.1 hg₂.next.2
-    have hdrop : ∀ x ∈ (cs.drop 4).take 4, GoodCell n₂ x := fun x hx =>
+    have hrun : ∀ a m, ∀ x ∈ (cs.drop a).take m, GoodCell n₂ x := fun a m x hx =>
       hcs' x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
-    have hdrop9 : ∀ x ∈ (cs.drop 9).take 4, GoodCell n₂ x := fun x hx =>
-      hcs' x (List.mem_of_mem_drop (List.mem_of_mem_take hx))
-    have hl4 : ((cs.drop 4).take 4).length = 4 := by simp [h13]
-    have hl9 : ((cs.drop 9).take 4).length = 4 := by simp [h13]
+    have hl : ∀ a m, a + m ≤ 17 → ((cs.drop a).take m).length = m := fun a m h => by
+      simp [h17]; omega
     refine emitOp_grows hg₂ ?_
     intro x hx
     simp only [opCells, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map, List.mem_range] at hx
-    rcases hx with ((((rfl | rfl | rfl | rfl | rfl) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩)
+    rcases hx with ((((((rfl | rfl | rfl | rfl | rfl) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩) |
+      ⟨j, hj, rfl⟩) | ⟨j, hj, rfl⟩)
     · exact getD_lt hcs' h2 0
     · exact getD_lt hcs' h2 1
     · exact getD_lt hcs' h2 2
     · exact getD_lt hcs' h2 3
     · exact getD_lt hcs' h2 8
-    · exact consec_lt h4 hdrop (by rw [hl4]; exact hj)
-    · exact consec_lt h9 hdrop9 (by rw [hl9]; exact hj)
-    · refine consec_lt hout' hlos.2 ?_
-      have hcnt : (if los.length == 1 then KeccakOutputCells.one
-          else if los.length == 2 then KeccakOutputCells.two else KeccakOutputCells.all).cellCount =
-          los.length := by
-        rcases hlen with (h1 | h1) | h1 <;> simp [h1, KeccakOutputCells.cellCount]
-      rw [hcnt] at hj
-      exact hj
+    · exact consec_lt h4 (hrun 4 4) (by rw [hl 4 4 (by omega)]; exact hj)
+    · exact consec_lt h9 (hrun 9 4) (by rw [hl 9 4 (by omega)]; exact hj)
+    · exact consec_lt h13 (hrun 13 2) (by rw [hl 13 2 (by omega)]; exact hj)
+    · exact consec_lt h15 (hrun 15 2) (by rw [hl 15 2 (by omega)]; exact hj)
+    · exact consec_lt hout' hlos.2 (by rw [hlen]; exact hj)
   · exact GrowsAt.fail
 
 theorem isSelfFp_grows (c : Cell) : Grows ctx (isSelfFp c) (fun _ _ => True) := fun _ _ hg => by
