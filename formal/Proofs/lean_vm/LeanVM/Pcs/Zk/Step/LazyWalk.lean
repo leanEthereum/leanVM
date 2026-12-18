@@ -155,8 +155,8 @@ theorem ground_of_absorb {sp : Sponge} {x : E} {t : ℕ} {σ : RomSim} {c : RomC
 
 /-- A squeeze in the run leaves no challenge waiting. -/
 theorem ground_of_squeeze {sp : Sponge} {σ : RomSim} {c : RomCache}
-    {y : ((E × Sponge) × RomSim) × RomCache} (hy : y ∈ support (runR (squeeze lazyOps.perm sp) σ c)) :
-    y.1.1.2.ground = none := by
+    {y : ((E × Sponge) × RomSim) × RomCache}
+    (hy : y ∈ support (runR (squeeze lazyOps.perm sp) σ c)) : y.1.1.2.ground = none := by
   obtain ⟨-, π, -, hπ⟩ := exists_ext y.1.2 y.2
   obtain ⟨-, -, h⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
   rw [← h π hπ]
@@ -488,7 +488,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_absorb sp x dsObserve).frozen_perm σ c y hy
     have hgr := ground_of_absorb hy
-    rcases ih x S y.1.1 rest (front ++ x.toBytes) back (heard ++ [(⟨.send x, ()⟩ : (q : Move Word) × q.Answer)]) y.1.2 y.2 hF
+    rcases ih x S y.1.1 rest (front ++ x.toBytes) back
+        (heard ++ [(⟨.send x, ()⟩ : (q : Move Word) × q.Answer)]) y.1.2 y.2 hF
         (hM x) (by rw [challengesOf_snoc_send]; exact hT x) (.inl (hgr.trans hg0))
         (fun l hl j hj ↦ hc₁ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁) z hz with
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -510,7 +511,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
     have hgr := ground_of_squeeze hy
-    rcases ih y.1.1.1 (S y.1.1.1) y.1.1.2 rest front back (heard ++ [(⟨.sample, y.1.1.1⟩ : (q : Move Word) × q.Answer)]) y.1.2
+    rcases ih y.1.1.1 (S y.1.1.1) y.1.1.2 rest front back
+        (heard ++ [(⟨.sample, y.1.1.1⟩ : (q : Move Word) × q.Answer)]) y.1.2
         y.2 (hF _) (hM _) (by rw [challengesOf_snoc_sample]; exact hT _) (.inl hgr)
         (fun l hl j hj ↦ hc₁ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁) z hz with
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -547,7 +549,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       obtain ⟨y', hy', hz⟩ := hz
       obtain ⟨he₂, hc₂, hfz'⟩ := (isHP_absorbNonce sp n).frozen_perm y.1.2 y.2 y' hy'
       have hc₁₂ : c ≤ y'.2 := hc₁.trans hc₂
-      rcases ih S y'.1.1.2 rest (front ++ n.toBytes) back (heard ++ [(⟨.grind, ()⟩ : (q : Move Word) × q.Answer)]) y'.1.2 y'.2 hF
+      rcases ih S y'.1.1.2 rest (front ++ n.toBytes) back
+          (heard ++ [(⟨.grind, ()⟩ : (q : Move Word) × q.Answer)]) y'.1.2 y'.2 hF
           hM.2.2 (by rw [challengesOf_snoc_grind]; exact hT) (.inr hM.2.1)
           (fun l hl j hj ↦ hc₁₂ (hN l hl j hj)) (fun b hb ↦ (hB b hb).mono hc₁₂) z hz with
         hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
@@ -616,7 +619,8 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
           exact hW
     rcases ih S y₃.1.1 (rest ++ [(y₁.1.1, w, r)])
         (front ++ ((rootScalars y₁.1.1.root).1.toBytes ++ (rootScalars y₁.1.1.root).2.toBytes))
-        back (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) y₃.1.2 y₃.2 (by rw [hcm]; exact hF) hM.2
+        back (heard ++ [(⟨.commit W, ()⟩ : (q : Move Word) × q.Answer)]) y₃.1.2 y₃.2
+        (by rw [hcm]; exact hF) hM.2
         (by rw [challengesOf_snoc_commit]; exact hT.2) (.inl hgr)
         (fun l hl j hj ↦ hc₁₃ (hN l hl j hj)) hB' z (by rw [hwords, htrees]; exact hz) with
       hfail | ⟨he, hcf, F, Bk, a, st, hnf, hfront, hback, hst, hQ, hrun⟩
