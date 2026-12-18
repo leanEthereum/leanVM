@@ -28,7 +28,6 @@ public import LeanVM.Pcs.Complete.Switch
 public import LeanVM.Pcs.Complete.Theorem
 public import LeanVM.Pcs.Complete.WithHash
 public import LeanVM.Pcs.Ladder
-public import LeanVM.Pcs.Params.Cert
 public import LeanVM.Pcs.Params.Check
 public import LeanVM.Pcs.Params.Deployed
 public import LeanVM.Pcs.Params.Table
