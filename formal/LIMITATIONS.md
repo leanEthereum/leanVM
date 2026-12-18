@@ -7,6 +7,11 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 1. **Keccak-f[1600] behaves like a random permutation.** The security bounds are proved with an ideal random permutation in its place. For leanVM this is the Fiat-Shamir heuristic.
 2. **Recursion composes.** The guest's theorems cover one aggregation step. A node verifies its children with the real Keccak, so the whole tree follows from assumption 1 at every level, not from a theorem.
 
+## leanPCS
+
+- The extractor and the simulator are Lean functions, both `noncomputable` definitions, not cost-machine programs as leanVM's extractor is: the statements do not bound their cost.
+- Zero knowledge covers one opening of each commitment, and the commitment's two out-of-domain values and the claim's value are disclosed (`Security/LeanPcsZeroKnowledge.lean`).
+
 ## The rest
 
 - Classical adversaries only, no quantum security.

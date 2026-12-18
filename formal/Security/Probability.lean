@@ -59,6 +59,15 @@ def QueryCostAtMost (cost : Q → Nat) : Free Q A α → Nat → Prop
   | pure _, _ => True
   | query q k, budget => cost q ≤ budget ∧ ∀ r, QueryCostAtMost cost (k r) (budget - cost q)
 
+/-- **A computation's query cost before its continuation**: on every path the queries cost at most
+`budget`, and the value `a` it returns with `rest` of the budget left satisfies `next a rest`. It
+charges a computation that returns another computation, to be run after it, with that one's
+queries too. -/
+def QueryCostWithin (cost : Q → Nat) : Free Q A α → Nat → (α → Nat → Prop) → Prop
+  | pure a, budget, next => next a budget
+  | query q k, budget, next =>
+    cost q ≤ budget ∧ ∀ r, QueryCostWithin cost (k r) (budget - cost q) next
+
 end Free
 
 /-! ## Coins and probabilities -/
@@ -109,6 +118,10 @@ inductive Query where
 /-- **A computation in the random-permutation model**: it asks coins, `π` and `π⁻¹`, and nothing
 else. -/
 abbrev Comp := Free Query Query.Answer
+
+/-- **Coins flipped in the model**: a computation of coins (`Coins`) asked as coin queries. -/
+def liftCoins {α : Type} (c : Coins α) : Comp α :=
+  c.interp fun n ↦ Free.ask (Query.coin n)
 
 /-- A call `π x` of the permutation. -/
 def queryPermutation (x : KeccakState) : Comp KeccakState :=

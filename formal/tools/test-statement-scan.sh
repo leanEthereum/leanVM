@@ -72,7 +72,7 @@ EOF
   echo "module" > "$d/Proofs/elf/Elf/X64/Sym/Run.lean"
   printf 'module\npublic import Std.Data.HashMap\n' > "$d/Spec/LeanSphincs.lean"
   printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/LeanSphincs.lean"
-  for m in LeanVmSoundness CostMachine GuestSoundness; do
+  for m in LeanVmSoundness CostMachine GuestSoundness LeanPcsSoundness; do
     printf 'module\npublic import Spec.LeanSphincs\n' > "$d/Security/$m.lean"
   done
 }
@@ -169,6 +169,14 @@ printf 'module\npublic import Spec.Guest\n' > "$TMP/sound_prover_via/Security/Gu
 NAME="soundness imports the honest prover transitively" \
   EXPECT="soundness statement \`Security.GuestSoundness\` imports \`Spec.Prover.Run\` (via Security.GuestSoundness -> Spec.Guest)" \
   expect_reject statement-scan.py "$TMP/sound_prover_via"
+
+make_tree "$TMP/sound_pcs_prover"
+mkdir -p "$TMP/sound_pcs_prover/Spec/Schemes"
+printf 'module\npublic import Spec.LeanSphincs\n' > "$TMP/sound_pcs_prover/Spec/Schemes/LeanPcsProver.lean"
+printf 'module\npublic import Spec.Schemes.LeanPcsProver\n' > "$TMP/sound_pcs_prover/Security/LeanPcsSoundness.lean"
+NAME="leanPCS soundness imports its honest prover" \
+  EXPECT="Security/LeanPcsSoundness.lean:2: soundness statement \`Security.LeanPcsSoundness\` imports \`Spec.Schemes.LeanPcsProver\`" \
+  expect_reject statement-scan.py "$TMP/sound_pcs_prover"
 
 make_tree "$TMP/sound_missing"
 rm "$TMP/sound_missing/Security/CostMachine.lean"

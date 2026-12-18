@@ -51,3 +51,7 @@ LeanVM.Ram.End.extractorProgram_size
 LeanVM.Ram.End.decoder_total_le
 LeanVM.Ram.Price.Dec.decoderPrice_le
 LeanVM.Guest.DecodeR.counts_valid
+LeanPcs.theorems_hold
+LeanPcs.extraction_holds
+LeanPcs.Complete.completeness_holds
+LeanPcs.Zk.zeroKnowledge_holds
