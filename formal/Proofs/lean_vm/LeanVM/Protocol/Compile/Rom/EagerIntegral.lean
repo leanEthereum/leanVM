@@ -19,8 +19,9 @@ output, the verdict and the final log that holds in every programmed experiment 
 logged experiment (`Rom.lintegral_logExperiment_le_of_forall`): the form in which the random-oracle
 theorem with the programmed entries counted (`romSound_logGen_lintegral`) is used.
 
-`progCount_eq_countL`: the programmed entries that theorem counts are the left entries of the
-programmed inputs (`Rom.countL`).
+`Rom.logExperimentProg_map`: a programmed experiment whose adversary's output is read through a
+function. `progCount_eq_countL`: the programmed entries that theorem counts are the left entries
+of the programmed inputs (`Rom.countL`).
 -/
 
 namespace LeanVM.Protocol
@@ -55,6 +56,17 @@ theorem lintegral_logExperiment_le_of_forall [Finite {x // S x}]
     _ ≤ ε := by
       rw [lintegral_const]
       exact mul_le_of_le_one_right zero_le (evalDist_apply_le_one _ _)
+
+/-- The programmed experiment of an adversary whose output is read through `f`. -/
+theorem logExperimentProg_map {β : Type} (O : D₁ → R₁) (f : α → β)
+    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (V : β → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) :
+    logExperimentProg S O (f <$> A) V =
+      (fun z ↦ ((f z.1.1, z.1.2), z.2)) <$> logExperimentProg S O A fun a ↦ V (f a) := by
+  have e : (f <$> A >>= fun b ↦ (b, ·) <$> V b) =
+      (fun r : α × Bool ↦ (f r.1, r.2)) <$> (A >>= fun a ↦ (a, ·) <$> V (f a)) := by
+    simp only [bind_map_left, map_bind, Functor.map_map]
+  rw [logExperimentProg, e, simulateQ_map, StateT.run_map]
+  rfl
 
 end Rom
 
