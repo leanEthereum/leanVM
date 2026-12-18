@@ -100,7 +100,159 @@ section Fixed
 
 variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState)
 
-set_option warningAsError false in
+/-! ### The stopped script's moves -/
+
+section ScriptMoves
+
+variable {B : Type} [Inhabited B]
+
+theorem stopScript_sample_eq (s n : ℕ) (k : E → Script B) :
+    ∃ k', stopScript s n (.sample k) = .sample k' := by
+  rcases s with _ | s
+  · rcases n with _ | n
+    · exact ⟨k, rfl⟩
+    · exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
+
+/-- The scalar the stopped script sends is the script's. -/
+theorem msgOf_map_stopScript (s n : ℕ) (S : Option (Script B)) :
+    Script.msgOf (S.map (stopScript s n)) = Script.msgOf S := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.msgOf]
+    | _ => simp [Script.msgOf, stopScript]
+
+/-- The stopped script after sending is the stopped script after the script. -/
+theorem afterSend_map_stopScript (s n : ℕ) (S : Option (Script B)) :
+    Script.afterSend (S.map (stopScript s n)) = (Script.afterSend S).map (stopScript s n) := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterSend]
+    | _ => simp [Script.afterSend, stopScript]
+
+/-- The stopped script after a proof of work. -/
+theorem afterGrind_map_stopScript (s n : ℕ) (S : Option (Script B)) :
+    Script.afterGrind (S.map (stopScript s n)) = (Script.afterGrind S).map (stopScript s n) := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterGrind]
+    | _ => simp [Script.afterGrind, stopScript]
+
+/-- The stopped script's committed matrix is the script's. -/
+theorem wordOf_map_stopScript (s n : ℕ) (S : Option (Script B)) :
+    Script.wordOf (S.map (stopScript s n)) = Script.wordOf S := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.wordOf]
+    | _ => simp [Script.wordOf, stopScript]
+
+/-- The stopped script after committing. -/
+theorem afterCommit_map_stopScript (s n : ℕ) (S : Option (Script B)) :
+    Script.afterCommit (S.map (stopScript s n)) = (Script.afterCommit S).map (stopScript s n) := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterCommit]
+    | _ => simp [Script.afterCommit, stopScript]
+
+/-- The stopped script after the rows of an opening is the script after them. -/
+theorem afterQuery_map_stopScript (s n : ℕ) (rows : List (List K)) (S : Option (Script B)) :
+    Script.afterQuery rows (S.map (stopScript s n)) = Script.afterQuery rows S := by
+  rcases S with _ | S
+  · rfl
+  · cases S with
+    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterQuery]
+    | _ => simp [Script.afterQuery, stopScript]
+
+/-- The stopped script after a challenge, before the checked ones. -/
+theorem afterSample_map_stopScript_succ (s n : ℕ) (c : E) (S : Option (Script B)) :
+    Script.afterSample c (S.map (stopScript (s + 1) n)) =
+      (Script.afterSample c S).map (stopScript s n) := by
+  rcases S with _ | S
+  · rfl
+  · cases S <;> simp [Script.afterSample, stopScript]
+
+/-- The stopped script after a checked challenge outside `K`. -/
+theorem afterSample_map_stopScript_zero (n : ℕ) (c : E) (hc : inK c = false)
+    (S : Option (Script B)) :
+    Script.afterSample c (S.map (stopScript 0 (n + 1))) =
+      (Script.afterSample c S).map (stopScript 0 n) := by
+  rcases S with _ | S
+  · rfl
+  · cases S <;> simp [Script.afterSample, stopScript, hc]
+
+end ScriptMoves
+
+/-! ### The runs, one step at a time -/
+
+section Steps
+
+variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (fuel : ℕ) {A B : Type}
+
+theorem runFromH_read_eq (k : E → VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
+    (cs : List (Tree × ℕ)) :
+    runFromH (M := Id) H π fuel (.read k) S sp cs =
+      (runFromH (M := Id) H π fuel (k (Script.msgOf S)) (Script.afterSend S)
+        (absorb π sp (Script.msgOf S) dsObserve) cs).map ((Script.msgOf S).toBytes ++ ·) := rfl
+
+theorem runFromH_sample_eq (k : E → VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
+    (cs : List (Tree × ℕ)) :
+    runFromH (M := Id) H π fuel (.sample k) S sp cs =
+      runFromH (M := Id) H π fuel (k (squeeze π sp).1) (Script.afterSample (squeeze π sp).1 S)
+        (squeeze π sp).2 cs := rfl
+
+theorem runFromH_grind_eq (bits : ℕ) (k : VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
+    (cs : List (Tree × ℕ)) :
+    runFromH (M := Id) H π fuel (.grind bits k) S sp cs =
+      match LeanVM.Prover.findNonceM π bits sp fuel with
+      | none => none
+      | some n => (runFromH (M := Id) H π fuel k (Script.afterGrind S)
+          (absorbNonce π sp n).2 cs).map (n.toBytes ++ ·) := rfl
+
+theorem runFromH_commit_eq (ht w row : ℕ) (k : VerifierProgram A) (S : Option (Script B))
+    (sp : Sponge) (cs : List (Tree × ℕ)) :
+    runFromH (M := Id) H π fuel (.commit ht w row k) S sp cs =
+      (runFromH (M := Id) H π fuel k (Script.afterCommit S)
+        (absorb π (absorb π sp (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1 dsObserve)
+          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2 dsObserve)
+        (cs ++ [(show Tree from buildTreeH H ht (Script.wordOf S), row)])).map
+        ((rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1.toBytes ++
+          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2.toBytes ++ ·) := rfl
+
+theorem runH_sample_eq (k : E → VerifierProgram A) (s : PcsState) :
+    runH (M := Id) H π (.sample k) s =
+      runH (M := Id) H π (k (squeeze π s.sponge).1) { s with sponge := (squeeze π s.sponge).2 } :=
+  rfl
+
+/-- **The two runs, as a dichotomy**: they are equal, or the first returns bytes that start every
+proof of the second and that `T` rejects. -/
+def StopDich (X Y : Option Bytes) (T : Bytes → Prop) : Prop :=
+  X = Y ∨ ∃ front, X = some front ∧ (∀ proof, Y = some proof → ∃ back, proof = front ++ back) ∧
+    T front
+
+theorem StopDich.mono {X Y : Option Bytes} {T T' : Bytes → Prop} (h : StopDich X Y T)
+    (hT : ∀ front, T front → T' front) : StopDich X Y T' :=
+  h.imp id fun ⟨front, hX, hY, ht⟩ ↦ ⟨front, hX, hY, hT front ht⟩
+
+theorem StopDich.prepend {X Y : Option Bytes} {T T' : Bytes → Prop} (pre : Bytes)
+    (h : StopDich X Y T) (hT : ∀ front, T front → T' (pre ++ front)) :
+    StopDich (X.map (pre ++ ·)) (Y.map (pre ++ ·)) T' := by
+  rcases h with rfl | ⟨front, hX, hY, ht⟩
+  · exact Or.inl rfl
+  · refine Or.inr ⟨pre ++ front, by rw [hX]; rfl, fun proof hp ↦ ?_, hT front ht⟩
+    cases hy : Y with
+    | none => simp [hy] at hp
+    | some y =>
+      obtain ⟨back, rfl⟩ := hY y hy
+      simp only [hy, Option.map_some, Option.some.injEq] at hp
+      exact ⟨back, by rw [← hp, List.append_assoc]⟩
+
+end Steps
+
 /-- **The prover's run on the stopped program and script.** It is the run on the program and
 script; or it returns bytes that start every proof of that run, after which the verifier's run of
 the stopped program rejects, whatever the bytes that follow and the roots. -/
@@ -115,7 +267,82 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
             ∃ back, proof = front ++ back) ∧
           ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
             runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none := by
-  sorry -- TODO(ZK, part 2, WP-R)
+  induction P with
+  | ret a => intro s n S sp cs; exact Or.inl rfl
+  | fail => intro s n S sp cs; exact Or.inl rfl
+  | read k ih =>
+    intro s n S sp cs
+    show StopDich _ _ _
+    have h := ih (Script.msgOf S) s n (Script.afterSend S)
+      (absorb π sp (Script.msgOf S) dsObserve) cs
+    simp only [stopInK, runFromH_read_eq, msgOf_map_stopScript, afterSend_map_stopScript]
+    refine StopDich.prepend _ h fun front hf back roots ↦ ?_
+    rw [List.append_assoc]
+    rcases hg : sp.ground with _ | g
+    · simp only [runH, takeScalar_toBytes_append, hg]
+      exact hf back roots
+    · simp only [runH, takeScalar_toBytes_append, hg]
+      rfl
+  | sample k ih =>
+    intro s n S sp cs
+    show StopDich _ _ _
+    rcases s with _ | s
+    · rcases n with _ | n
+      · exact Or.inl (by rw [stopInK_zero, show Option.map (stopScript 0 0) S = S by
+          cases S <;> simp [stopScript_zero]])
+      · by_cases hc : inK (squeeze π sp).1 = true
+        · refine Or.inr ⟨[], ?_, fun proof _ ↦ ⟨proof, rfl⟩, fun back roots ↦ ?_⟩
+          · simp only [stopInK, runFromH_sample_eq, hc, ↓reduceIte]
+            rfl
+          · simp only [stopInK, runH_sample_eq, hc, ↓reduceIte]
+            rfl
+        · have hc' : inK (squeeze π sp).1 = false := by simpa using hc
+          have h := ih (squeeze π sp).1 0 n (Script.afterSample (squeeze π sp).1 S)
+            (squeeze π sp).2 cs
+          simp only [stopInK, runFromH_sample_eq, hc', afterSample_map_stopScript_zero n _ hc',
+            Bool.false_eq_true, ↓reduceIte]
+          refine StopDich.mono h fun front hf back roots ↦ ?_
+          simp only [runH_sample_eq, hc']
+          exact hf back roots
+    · have h := ih (squeeze π sp).1 s n (Script.afterSample (squeeze π sp).1 S) (squeeze π sp).2 cs
+      simp only [stopInK, runFromH_sample_eq, afterSample_map_stopScript_succ]
+      refine StopDich.mono h fun front hf back roots ↦ ?_
+      simp only [runH_sample_eq]
+      exact hf back roots
+  | grind bits k ih =>
+    intro s n S sp cs
+    show StopDich _ _ _
+    simp only [stopInK, runFromH_grind_eq]
+    rcases hn : LeanVM.Prover.findNonceM π bits sp fuel with _ | nonce
+    · exact Or.inl rfl
+    · simp only [afterGrind_map_stopScript]
+      refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
+        fun front hf back roots ↦ ?_
+      rw [List.append_assoc]
+      rcases hg : sp.ground with _ | g
+      · simp only [runH, takeScalar_toBytes_append, hg]
+        by_cases hp : powOk bits (absorbNonce π sp nonce).1 = true
+        · simp only [bind, hp, ↓reduceIte]
+          exact hf back roots
+        · simp only [bind, hp]
+          rfl
+      · simp only [runH, takeScalar_toBytes_append, hg]
+        rfl
+  | commit ht w r k ih =>
+    intro s n S sp cs
+    show StopDich _ _ _
+    simp only [stopInK, runFromH_commit_eq, afterCommit_map_stopScript, wordOf_map_stopScript]
+    refine StopDich.prepend _ (ih s n (Script.afterCommit S) _ _) fun front hf back roots ↦ ?_
+    rw [List.append_assoc]
+    rcases hg : sp.ground with _ | g
+    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
+      exact hf back _
+    · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
+      rfl
+  | query i ps k ih =>
+    intro s n S sp cs
+    left
+    simp only [stopInK, runFromH, afterQuery_map_stopScript]
 
 set_option warningAsError false in
 /-- **The verifier's run of the stopped program, where the reported challenges are outside
