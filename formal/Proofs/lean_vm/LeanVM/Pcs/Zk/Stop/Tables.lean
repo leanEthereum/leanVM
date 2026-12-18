@@ -421,7 +421,109 @@ theorem Opened.openedIn {n : Nat} {B : Vector E n → List E → Level0Coins →
   obtain ⟨o, p, v, z', hmem, h⟩ := h
   exact ⟨o, p, v, z', hmem, h _ (within_coinsOf _)⟩
 
-set_option warningAsError false in
+/-- The stopped program of a round polynomial read, then a continuation: the read, then the
+stopped continuation. -/
+theorem stopInK_roundPoly_bind {B : Type} (s n : Nat) (claim : E)
+    (G : List E → VerifierProgram B) :
+    stopInK s n ((sumcheckRoundPoly 3 claim none).bind G) =
+      (sumcheckRoundPoly 3 claim none).bind fun m ↦ stopInK s n (G m) := rfl
+
+/-- The stopped program of a proof of work, then a continuation: the proof of work, then the
+stopped continuation. -/
+theorem stopInK_grindProofOfWork_bind {B : Type} (s n bits : Nat)
+    (G : Unit → VerifierProgram B) :
+    stopInK s n ((VerifierProgram.grindProofOfWork bits).bind G) =
+      (VerifierProgram.grindProofOfWork bits).bind fun u ↦ stopInK s n (G u) := by
+  by_cases hb : bits = 0
+  · have : VerifierProgram.grindProofOfWork bits = .ret () := by
+      simp [VerifierProgram.grindProofOfWork, hb]
+    rw [this]
+    rfl
+  · have : VerifierProgram.grindProofOfWork bits = .grind bits (.ret ()) := by
+      simp [VerifierProgram.grindProofOfWork, hb]
+    rw [this]
+    rfl
+
+/-- **The stopped fold rounds are worth at most an event after their challenges, drawn
+uniformly**, as `walkBound_foldRounds_le`, at the end value of an event: if what follows them is
+worth at most the event at each value of the challenges with none in `K`, and the event holds at
+each value of the challenges with one in `K` where more challenges after the first such one make
+the end event hold. -/
+theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Prop) (bits : Nat) :
+    ∀ (k : Nat) (claim : E) (G : List E × E → VerifierProgram B)
+      (φ : B → List Nat → List E → List Nat → ℝ≥0∞) (hts : List Nat) (cs : List E)
+      (qs : List Nat) (g : (Fin k → E) → ProbComp Prop),
+      (∀ (a : Fin k → E) (final : E), (∀ x ∈ List.ofFn a, inK x = false) →
+        walkBound (endValue Ev) φ (G (List.ofFn a, final)) hts (cs ++ List.ofFn a) qs ≤
+          Pr{let b ← g a}[b]) →
+      (∀ (a : Fin k → E) (j : Nat), (List.ofFn a).findIdx? (fun x ↦ inK x) = some j →
+        (∃ cs', Ev (cs ++ (List.ofFn a).take (j + 1) ++ cs') qs) → ∀ b ∈ support (g a), b) →
+      walkBound (endValue Ev) φ (stopInK 0 k ((LeanPcs.foldRounds bits k claim).bind G)) hts cs
+          qs ≤
+        Pr{let b ← ($ᵗ (Fin k → E)) >>= g}[b]
+  | 0, claim, G, φ, hts, cs, qs, g, h, _ => by
+    have h0 := h Fin.elim0 claim (by simp)
+    simp only [List.ofFn_zero, List.append_nil] at h0
+    have hloss : Pr{let _ ← ($ᵗ (Fin 0 → E) : ProbComp (Fin 0 → E))}[True] = 1 :=
+      (SampleableType.prEvent_uniformSample_eq_one_iff _).mpr fun _ ↦ trivial
+    have heq := prEvent_bind_eq_of_forall_eq ($ᵗ (Fin 0 → E) : ProbComp (Fin 0 → E)) hloss g
+      (fun b ↦ b) (ε := Pr{let b ← g Fin.elim0}[b]) fun a ↦ by
+        rw [Subsingleton.elim a Fin.elim0]
+        simp only [id_map']
+    simp only [id_map'] at heq
+    rw [heq, stopInK_zero]
+    exact h0
+  | k + 1, claim, G, φ, hts, cs, qs, g, h, hstop => by
+    have hcons : ∀ (c : E) (a : Fin k → E),
+        List.ofFn (Fin.cons c a : Fin (k + 1) → E) = c :: List.ofFn a := fun c a ↦ by
+      rw [List.ofFn_succ]
+      simp only [Fin.cons_zero, Fin.cons_succ]
+    unfold LeanPcs.foldRounds
+    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc]
+    rw [stopInK_roundPoly_bind, walkBound_bind]
+    refine walkBound_roundPoly_le claim fun m ↦ ?_
+    rw [stopInK_grindProofOfWork_bind, walkBound_bind, walkBound_grindProofOfWork,
+      prEvent_uniform_finCons]
+    show walkBound (endValue Ev) φ (.sample fun c ↦ if inK c then .fail else stopInK 0 k
+      ((LeanPcs.foldRounds bits k (polyEval m c)).bind fun r ↦ G (c :: r.1, r.2))) hts cs qs ≤ _
+    simp only [walkBound]
+    rw [prEvent_bind_eq_sum]
+    refine Finset.sum_le_sum fun c _ ↦ mul_le_mul' le_rfl ?_
+    cases hc : inK c with
+    | true =>
+      simp only [↓reduceIte, walkBound]
+      refine iSup₂_le fun cs' hE ↦ ?_
+      have h1 := prEvent_eq_one_of_forall_mem_support
+        (($ᵗ (Fin k → E)) >>= fun a ↦ g (Fin.cons c a)) (fun b ↦ b) fun b hb ↦ by
+          rw [mem_support_bind_iff] at hb
+          obtain ⟨a, -, hb⟩ := hb
+          refine hstop (Fin.cons c a) 0 ?_ ⟨cs', ?_⟩ b hb
+          · rw [hcons, List.findIdx?_cons]
+            simp only [hc, ↓reduceIte]
+          · rw [hcons]
+            exact hE
+      simp only [id_map'] at h1
+      exact h1.ge
+    | false =>
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      refine walkBound_stop_foldRounds_le Ev bits k _ (fun r ↦ G (c :: r.1, r.2)) φ hts _ qs
+        (fun a ↦ g (Fin.cons c a)) (fun a final hall ↦ ?_) (fun a j hj hE ↦ ?_)
+      · have := h (Fin.cons c a) final (by
+          rw [hcons]
+          intro x hx
+          rcases List.mem_cons.mp hx with rfl | hx
+          exacts [hc, hall x hx])
+        rw [hcons] at this
+        simpa only [List.append_assoc, List.cons_append, List.nil_append] using this
+      · refine hstop (Fin.cons c a) (j + 1) ?_ ?_
+        · rw [hcons, List.findIdx?_cons, hj]
+          simp only [hc, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+        · obtain ⟨cs', hE⟩ := hE
+          refine ⟨cs', ?_⟩
+          rw [hcons]
+          simpa only [List.append_assoc, List.cons_append, List.nil_append, List.take_succ_cons]
+            using hE
+
 /-- **The bound of the stopped levels**, as `walkBound_whirLevels_le`: the event is at most as
 likely as that more challenges make it hold after the fold challenges of the first level, drawn
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
@@ -437,9 +539,66 @@ theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN l
             fun r ↦ pure (match (List.ofFn a).findIdx? (fun x ↦ inK x) with
               | none => ∃ cs', Ev (cs ++ List.ofFn a ++ cs') ((r.getD []).map (· % 2 ^ h0))
               | some j => ∃ cs', Ev (cs ++ (List.ofFn a).take (j + 1) ++ cs') [])}[b] := by
-  sorry -- TODO(ZK, part 2, WP-I)
+  unfold LeanPcs.whirLevels
+  simp only [VerifierProgram.bind_eq]
+  refine walkBound_stop_foldRounds_le Ev bits level.fold s.claim _ _ _ _ _ _
+    (fun a final hall ↦ ?_) (fun a j hj hE b hb ↦ ?_)
+  · have hnone : (List.ofFn a).findIdx? (fun x ↦ inK x) = none :=
+      List.findIdx?_eq_none_iff.mpr hall
+    simp only [hnone]
+    cases rest with
+    | nil => exact absurd rfl hrest
+    | cons next rest' =>
+      obtain ⟨next, nextBits⟩ := next
+      dsimp only
+      simp only [hs, List.nil_append, List.length_ofFn]
+      rw [walkBound_bind, walkBound_readCommitment, walkBound_bind]
+      refine walkBound_sampleChallenges_le _ _ _ _ _ _ fun ood cs₁ ↦ ?_
+      rw [walkBound_bind, walkBound_readScalar]
+      refine iSup_le fun oodValue ↦ ?_
+      rw [walkBound_bind, walkBound_grindProofOfWork, walkBound_bind]
+      rw [← bind_pure_comp]
+      refine walkBound_le_sampleRun _ _ (onlySamples_sampleQueriesAux _ _ _) fun queries cs₂ ↦ ?_
+      rw [walkBound_bind]
+      refine walkBound_sample_le fun lam ↦ ?_
+      rw [walkBound_bind, walkBound_queryOpenings_zero (height := h0) _ rfl]
+      refine iSup_le fun rows ↦ ?_
+      refine (walkBound_le_of_noZero _ (endValue_snoc_le Ev) _ _ _ _
+        (noZero_whirLevels _ _ _ _ _ _ (by decide))).trans ?_
+      refine iSup₂_le fun cs' h ↦ one_le_prEvent_pure ⟨cs₁ ++ cs₂ ++ [lam] ++ cs', ?_⟩
+      simpa [List.append_assoc] using h
+  · simp only [hj] at hb
+    rw [support_map] at hb
+    obtain ⟨r, -, rfl⟩ := hb
+    exact hE
 
-set_option warningAsError false in
+/-- The state of the stopped opening's run after the batching challenge. -/
+theorem sampledDriver_openDriverStop (n logInvRate : Nat) (levels : Array (Array Digest320))
+    (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
+    (ε : E) :
+    sampledDriver (openDriverStop n logInvRate levels commitment p v z seed) ε state =
+      ⟨stopInK 0 Whir.initialFold
+          (LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
+            (fun x ↦ eqEval (Zk.point p).toList x + ε * eqEval z x) 0 (zkLevels n logInvRate)
+            ⟨v + ε * commitment.oodValue, [], []⟩),
+        ⟨state, [], none⟩,
+        [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
+        [], [], [⟨.sample, ε⟩], false, false, false⟩ := rfl
+
+/-- **The view of fresh challenges with no fold challenge in `K`** is the challenges. -/
+theorem stopView_of_none {coins : Level0Coins}
+    (h : coins.alphas.findIdx? (fun x ↦ inK x) = none) : StopView coins coins := by
+  simp only [StopView, h]
+
+/-- **A view of fresh challenges with a fold challenge in `K`**: the batching challenge, the
+fold challenges up to the first in `K`, and no position. -/
+theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
+    (h : coins.alphas.findIdx? (fun x ↦ inK x) = some j) (hε : c.epsilon = coins.epsilon)
+    (hα : c.alphas.take (j + 1) = coins.alphas.take (j + 1)) (hq : c.queries = []) :
+    StopView coins c := by
+  simp only [StopView, h]
+  exact ⟨hε, hα, hq⟩
+
 /-- **The ideal driver's challenges of level `0`, with the stopped opening**, as
 `idealDriver_coins_le_proved`: the challenges of the stopped history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
@@ -456,30 +615,89 @@ theorem idealDriver_coins_leStop {choice : ZeroKnowledgeChoice}
           state)}[B p z (coinsOf w.2.heard)] ≤
       Pr{let b ← idealCoins choice.logInvRate
           (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
-  sorry -- TODO(ZK, part 2, WP-I)
-
-set_option warningAsError false in
-/-- **The stopped run against the ideal opening**, as `run_le_ideal`. Let `B` be a set of
-challenges that a view (`StopView`) of the challenges of the ideal opening meets with
-probability at most `δ`. Then in the Merkle-lazy run of the stopped strategy on the honest
-table, after the choice of a distinguisher of at most `Q` calls, the history has a mismatch, or
-the challenges of its opening are in `B`, or a proof of work of the opening finds no nonce, with
-probability at most `δ` plus the freshness term and the term of the proofs of work. -/
-theorem run_le_idealStop {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
-    (hB : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
-      ∀ choose : List E → Vector E n × E, (∀ z, Zk.hides (choose z).1 = true) →
-      ∀ queries : ProbComp (List Nat),
-        (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
-        Pr{let b ← idealOpening (fun p z coins ↦ ∃ c, StopView coins c ∧ B n logInvRate p z c)
-            choose queries}[b] ≤ δ) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHasStop realPick fun choice τ g ↦
-          Mismatch choice.data τ ∨ OpenedIn (B choice.n choice.logInvRate) τ ∨
-            g.driver.failed = true}[b] ≤
-      δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  sorry -- TODO(ZK, part 2, WP-I)
+  obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid
+  obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
+  obtain rfl : fold = Whir.initialFold := hfold
+  have hzl : zkLevels choice.n choice.logInvRate =
+      ⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail := by
+    simp only [zkLevels, hl, Option.getD_some]
+  have hheight : zkHeight choice.n choice.logInvRate =
+      levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩ := by
+    simp only [zkHeight, hzl, List.head?_cons, Option.map_some, Option.getD_some]
+  -- the stopped script follows the stopped program
+  have hwf : WeakFollows
+      (stopScript 1 Whir.initialFold
+        (proveWhir (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
+          table.toArray (Zk.point p).toList z))
+      (stopInK 1 Whir.initialFold
+        (LeanPcs.verifyWhir (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
+          (Zk.point p).toList v z commitment.oodValue))
+      [(levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩,
+        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] :=
+    weakFollows_stopScript _ _ _ _ _
+      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.1 hl table _ _
+        (by simp) hz v commitment.oodValue)
+  obtain ⟨k0, hk0⟩ : ∃ k0 : E → Script Unit,
+      proveWhir (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2) table.toArray
+        (Zk.point p).toList z = Script.sample k0 := ⟨_, rfl⟩
+  have hstopS : stopScript 1 Whir.initialFold (Script.sample k0) =
+      Script.sample fun c ↦ stopScript 0 Whir.initialFold (k0 c) := rfl
+  rw [hk0, hstopS, verifyWhir_eq_sample] at hwf
+  have hwf' : ∀ c : E, WeakFollows (stopScript 0 Whir.initialFold (k0 c))
+      (stopInK 0 Whir.initialFold (LeanPcs.whirLevels (choice.n + 2)
+        (((⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail : List Level).head?.map
+          (·.whir.fold)).getD 0)
+        (fun x ↦ eqEval (Zk.point p).toList x + c * eqEval z x) 0
+        (⟨⟨Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
+        ⟨v + c * commitment.oodValue, [], []⟩))
+      [(levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩,
+        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] := hwf
+  rw [tableMovesStop, hzl, hk0, hstopS] at hrest
+  simp only [Script.moves] at hrest
+  injection hrest with _ hrest
+  subst hrest
+  -- the run is within the bound of the stopped levels
+  have key := idealRun_le_walkBound (coinsEvent (B p z)) (endValue (coinsEvent (B p z)))
+    (one_le_endValue _) _ (stopScript 0 Whir.initialFold (k0 ε)) _ state [] _ [] []
+    [⟨.sample, ε⟩] false (pure none) (hwf' ε) (.inl rfl)
+    (show [(levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩,
+        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)].map (·.1) =
+      [((⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree),
+        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)].map (·.1.height) by
+      simp [hheight])
+  rw [pure_bind] at key
+  rw [sampledDriver_openDriverStop, hzl]
+  refine (key.trans (walkBound_stop_whirLevels_le _ _ _ _ ⟨Whir.initialFold, rate, queries⟩ _ _
+    htail _ rfl _ _)).trans ?_
+  -- the positions are those of `zkQueries`, and the challenges read are a view
+  have hzq : zkQueries choice.n choice.logInvRate =
+      (fun r : Option (List Nat) ↦ (r.getD []).map
+          (· % 2 ^ levelHeight (choice.n + 2) ⟨Whir.initialFold, rate, queries⟩)) <$>
+        sampleRun (sampleQueries (choice.n + 2 - Whir.initialFold + rate) queries) := by
+    simp only [zkQueries, hzl, List.head?_cons, hheight]
+  rw [idealCoins, hzq]
+  simp only [bind_pure_comp, Functor.map_map]
+  refine prEvent_bind_mono _ _ _ fun a ↦ prEvent_mono _ _ _ fun r ↦ ?_
+  have hc : challengesOf [(⟨.sample, ε⟩ : (q : Move Word) × q.Answer)] = [ε] := rfl
+  intro h
+  split at h
+  · rename_i hfind
+    obtain ⟨cs', h⟩ := h
+    rw [hc, coinsEvent_append] at h
+    exact ⟨_, stopView_of_none hfind, h⟩
+  · rename_i j hfind
+    obtain ⟨cs', h⟩ := h
+    rw [hc] at h
+    have hj : j < Whir.initialFold := by
+      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
+      rwa [List.length_ofFn] at this
+    have h' : B p z ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩ := h
+    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold, []⟩,
+      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
+    show (((List.ofFn a).take (j + 1) ++ cs').take Whir.initialFold).take (j + 1) =
+      (List.ofFn a).take (j + 1)
+    rw [List.take_take, Nat.min_eq_left (by omega)]
+    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
 
 /-! ## The ideal event -/
 
