@@ -312,7 +312,8 @@ theorem logCostStep_badAt (bad : List (LogEntry D₁ R₁ D₂ R₂) → LogEntr
           exact avg_badAt_le bad ℓ x
       _ ≤ (if BadAt bad ℓ then 1 else 0) + δ * ((if P x then 1 else 0 : ℕ) : ℝ≥0∞) +
             δ * countL P ℓ := by gcongr
-      _ = (if BadAt bad ℓ then 1 else 0) + δ * ((countL P ℓ + if P x then 1 else 0 : ℕ) : ℝ≥0∞) := by
+      _ = (if BadAt bad ℓ then 1 else 0) +
+            δ * ((countL P ℓ + if P x then 1 else 0 : ℕ) : ℝ≥0∞) := by
           push_cast
           ring
   · simp only [badAt_append, hF, or_false, countL_append_inr, sum_const_div_card]

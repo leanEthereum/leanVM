@@ -2,7 +2,8 @@ module
 
 public import LeanVM.Pcs.Sound.PartialPoint
 public import LeanVM.Pcs.Sound.Cert
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanVM.Pcs.Kit
+public import LeanVM.Protocol.Compile.Rom.Extract
 
 /-!
 # leanPCS's commit-time extractor
@@ -15,8 +16,9 @@ events outside which it is correct given the static condition (`Static`, `Pcs/So
 From the hash answers known when the commitment is output, a partial function on the hash oracle's
 inputs (a message, then the suffix byte of its padding):
 
-1. the word level `0` commits to under the root, read off the answers by a reading `rd` (the
-   Merkle tree inverted on the SHAKE256-320 answers);
+1. the word level `0` commits to under the root, read off the answers by a reading `rd`: for
+   leanPCS `wordUnder`, the Merkle tree inverted on the SHAKE256-320 answers (the engine's
+   `Compile.Rom.extract`);
 2. its candidates at level `0`'s threshold (`Candidates … (thr0 shape) W`, finitely many);
 3. the out-of-domain point as far as the answers know it (`pointOf`): a coordinate is known if its
    Keccak-256 input (`oodInput`) has an answer;
@@ -26,13 +28,14 @@ inputs (a message, then the suffix byte of its padding):
 5. the words of the one survivor, if there is exactly one (`extractAt`).
 
 `extractAt` is the part that reads the word and the partial point alone, `extractOn` the extractor
-on hash answers. `extractAt_of_static` is its correctness along a sequence of partial points
-(`unique_fit_of_chain`).
+on hash answers, and leanPCS's extractor (`pcsExtractor`, `Pcs/Sound/PcsExtractor.lean`) is
+`extractOn` at `wordUnder`, on the hash evaluations of the commit log. `extractAt_of_static` is
+its correctness along a sequence of partial points (`unique_fit_of_chain`).
 
 ## The events
 
-On the ordered log of the hash oracle and the permutation (`PcsLog`), `k` the length of its prefix
-at the commitment:
+On the ordered log of the hash oracle and the permutation (`Rom.Log 5`, the engine's log at
+digests of five words), `k` the length of its prefix at the commitment:
 
 * `RootHit` (iii): a hash answer after the commitment is the committed root.
 * `OodColl` (iv): a fresh answer to a coordinate of the out-of-domain point of some root makes two
@@ -140,32 +143,32 @@ noncomputable def extractOn (shape : Shape) (commitment : Commitment)
   extractAt shape.n shape.logInvRate (thr0 shape) (rd answers shape commitment.root)
     (pointOf answers shape.n commitment.root) commitment.oodValue
 
+/-- **The word under a root**: the word the Merkle tree of level `0` commits to under the
+SHAKE256-320 answers (the engine's `Compile.Rom.extract`), `2^(n - 6 + ν_0)` leaves of `2^6`
+words. -/
+noncomputable def wordUnder : WordReading := fun answers shape root ↦
+  Rom.extract (fun x ↦ answers (x ++ [shakeTag])) root (rootHeight shape) (2 ^ laneBits)
+
 /-! ## The events -/
 
-/-- An entry of the log of leanPCS's oracles: a fresh hash query or a fresh permutation query,
-with its answer. -/
-abbrev PcsEntry : Type := Rom.LogEntry Bytes Digest320 KeccakState KeccakState
-
-/-- The ordered log of leanPCS's oracles (`PcsCalls`). -/
-abbrev PcsLog : Type := List PcsEntry
-
 /-- The out-of-domain point of a root as far as a log answers it. -/
-abbrev pointAt (ℓ : PcsLog) (n : ℕ) (root : Digest320) : List (Option E) :=
+abbrev pointAt (ℓ : Rom.Log 5) (n : ℕ) (root : Digest320) : List (Option E) :=
   pointOf (Rom.lookL ℓ) n root
 
 /-- The candidates, at level `0`'s threshold, of the word of a shape under a root at a log. -/
-noncomputable abbrev candsAt (ℓ : PcsLog) (shape : Shape) (root : Digest320) : Set (Column shape.n) :=
+noncomputable abbrev candsAt (ℓ : Rom.Log 5) (shape : Shape) (root : Digest320) :
+    Set (Column shape.n) :=
   Candidates shape.n shape.logInvRate (thr0 shape) (rd (Rom.lookL ℓ) shape root)
 
 /-- **(iii) The root is hit**: an entry from position `k` on is a hash answer equal to `root`. -/
-def RootHit (root : Digest320) (k : ℕ) (ℓ : PcsLog) : Prop :=
+def RootHit (root : Digest320) (k : ℕ) (ℓ : Rom.Log 5) : Prop :=
   ∃ (j : ℕ) (hj : j < ℓ.length), k ≤ j ∧ ∃ x, ℓ[j] = .inl (x, root)
 
 /-- A fresh entry appended to `ℓ` makes two candidates collide: it answers coordinate `b` of the
 out-of-domain point of a root at a valid `n`, and two candidates of the word under that root (at
 `ℓ`) that did not agree on the point as far as `ℓ` knows it agree on it as far as `ℓ` and the
 entry know it. -/
-def CollStep (logInvRate : ℕ) (ℓ : PcsLog) : PcsEntry → Prop
+def CollStep (logInvRate : ℕ) (ℓ : Rom.Log 5) : Rom.Entry 5 → Prop
   | .inl (x, u) => ∃ (n : ℕ) (root : Digest320) (b : ℕ),
       Shape.Valid ⟨n, logInvRate⟩ ∧ b < n ∧ x = oodInput n root b ++ [keccakTag] ∧
       ∃ q ∈ candsAt rd ℓ ⟨n, logInvRate⟩ root, ∃ q' ∈ candsAt rd ℓ ⟨n, logInvRate⟩ root,
@@ -173,14 +176,14 @@ def CollStep (logInvRate : ℕ) (ℓ : PcsLog) : PcsEntry → Prop
   | .inr _ => False
 
 /-- **(iv) An out-of-domain collision**: some entry `CollStep`s the entries before it. -/
-def OodColl (logInvRate : ℕ) (ℓ : PcsLog) : Prop :=
+def OodColl (logInvRate : ℕ) (ℓ : Rom.Log 5) : Prop :=
   ∃ (j : ℕ) (hj : j < ℓ.length), CollStep rd logInvRate (ℓ.take j) ℓ[j]
 
 /-- A fresh entry appended to `ℓ` makes a stack of `S` fit the committed value: it answers
 coordinate `b` of the commitment's out-of-domain point, and some stack of `S` that did not fit the
 value on the point as far as `ℓ` knows it fits it as far as `ℓ` and the entry know it. -/
-def FitStep (shape : Shape) (commitment : Commitment) (S : Set (Column shape.n)) (ℓ : PcsLog) :
-    PcsEntry → Prop
+def FitStep (shape : Shape) (commitment : Commitment) (S : Set (Column shape.n)) (ℓ : Rom.Log 5) :
+    Rom.Entry 5 → Prop
   | .inl (x, u) => ∃ b, b < shape.n ∧ x = oodInput shape.n commitment.root b ++ [keccakTag] ∧
       ∃ q ∈ S, ¬ FitsOn q (pointAt ℓ shape.n commitment.root) commitment.oodValue ∧
         FitsOn q (pointAt (ℓ ++ [.inl (x, u)]) shape.n commitment.root) commitment.oodValue
@@ -188,21 +191,22 @@ def FitStep (shape : Shape) (commitment : Commitment) (S : Set (Column shape.n))
 
 /-- **(v) A non-constant fit**, at a valid shape: an entry from position `k` on `FitStep`s the
 entries before it, for the candidates of the word under the commitment's root at `k`. -/
-def NonConstFit (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : PcsLog) : Prop :=
+def NonConstFit (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : Rom.Log 5) : Prop :=
   shape.Valid ∧ ∃ (j : ℕ) (hj : j < ℓ.length), k ≤ j ∧
     FitStep shape commitment (candsAt rd (ℓ.take k) shape commitment.root) (ℓ.take j) ℓ[j]
 
 /-! ## The point along a log -/
 
 /-- The Keccak-256 answers after a hash entry. -/
-theorem keccakOf_append_inl (ℓ : PcsLog) (x : Bytes) (u : Digest320) (y : Bytes) :
+theorem keccakOf_append_inl (ℓ : Rom.Log 5) (x : Bytes) (u : Digest320) (y : Bytes) :
     keccakOf (Rom.lookL (ℓ ++ [.inl (x, u)])) y =
-      (keccakOf (Rom.lookL ℓ) y).or (if x = y ++ [keccakTag] then some (truncate256 u) else none) := by
+      (keccakOf (Rom.lookL ℓ) y).or
+        (if x = y ++ [keccakTag] then some (truncate256 u) else none) := by
   simp only [keccakOf, Rom.lookL_append, Rom.lookL_inl]
   cases Rom.lookL ℓ (y ++ [keccakTag]) <;> split <;> rfl
 
 /-- The Keccak-256 answers after a permutation entry. -/
-theorem keccakOf_append_inr (ℓ : PcsLog) (e : KeccakState × KeccakState) :
+theorem keccakOf_append_inr (ℓ : Rom.Log 5) (e : KeccakState × KeccakState) :
     keccakOf (Rom.lookL (ℓ ++ [.inr e])) = keccakOf (Rom.lookL ℓ) := by
   funext y
   simp only [keccakOf, Rom.lookL_append, Rom.lookL_inr, Option.or_none]
@@ -213,12 +217,12 @@ theorem pointAt_nil (n : ℕ) (root : Digest320) :
   partialPoint_none n root
 
 /-- The prefix of length `t + 1` is the prefix of length `t` and entry `t`. -/
-theorem take_succ_eq {ℓ : PcsLog} {t : ℕ} (ht : t < ℓ.length) :
+theorem take_succ_eq {ℓ : Rom.Log 5} {t : ℕ} (ht : t < ℓ.length) :
     ℓ.take (t + 1) = ℓ.take t ++ [ℓ[t]] := by
   rw [List.take_add_one, List.getElem?_eq_getElem ht, Option.toList_some]
 
 /-- **The partial point changes only at an answer to one of its coordinates.** -/
-theorem pointAt_take_succ {ℓ : PcsLog} {n : ℕ} {root : Digest320} {t : ℕ}
+theorem pointAt_take_succ {ℓ : Rom.Log 5} {n : ℕ} {root : Digest320} {t : ℕ}
     (hne : pointAt (ℓ.take (t + 1)) n root ≠ pointAt (ℓ.take t) n root) :
     ∃ (ht : t < ℓ.length) (u : Digest320) (b : ℕ),
       b < n ∧ ℓ[t] = .inl (oodInput n root b ++ [keccakTag], u) := by
@@ -239,7 +243,7 @@ theorem pointAt_take_succ {ℓ : PcsLog} {n : ℕ} {root : Digest320} {t : ℕ}
       hne
 
 /-- **A fresh coordinate answer sets that coordinate of the partial point**, for `n < 256`. -/
-theorem pointAt_append_fresh {ℓ : PcsLog} {n : ℕ} {root : Digest320} {b : ℕ} (hn : n < 256)
+theorem pointAt_append_fresh {ℓ : Rom.Log 5} {n : ℕ} {root : Digest320} {b : ℕ} (hn : n < 256)
     (hb : b < n) (hfresh : Rom.lookL ℓ (oodInput n root b ++ [keccakTag]) = none)
     (u : Digest320) :
     pointAt (ℓ ++ [.inl (oodInput n root b ++ [keccakTag], u)]) n root =
@@ -258,7 +262,7 @@ theorem pointAt_append_fresh {ℓ : PcsLog} {n : ℕ} {root : Digest320} {b : �
     simp [hy, hne]
 
 /-- An unanswered coordinate is unknown at the log. -/
-theorem pointAt_getElem?_fresh {ℓ : PcsLog} {n : ℕ} {root : Digest320} {b : ℕ} (hb : b < n)
+theorem pointAt_getElem?_fresh {ℓ : Rom.Log 5} {n : ℕ} {root : Digest320} {b : ℕ} (hb : b < n)
     (hfresh : Rom.lookL ℓ (oodInput n root b ++ [keccakTag]) = none) :
     (pointAt ℓ n root)[b]? = some none :=
   partialPoint_getElem?_fresh hb (by simp [keccakOf, hfresh])

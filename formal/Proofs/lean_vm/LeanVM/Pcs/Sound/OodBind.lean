@@ -51,9 +51,9 @@ oracles (`Rom.loggedRO`) from the empty log, then the second phase `B` on its ou
 the commit phase left. The outcome is the two outputs, the length of the log at the commitment,
 and the final log. -/
 noncomputable def commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ)
-    (B : γ → OracleComp PcsCalls β) : ProbComp ((γ × β) × ℕ × PcsLog) :=
+    (B : γ → OracleComp PcsCalls β) : ProbComp ((γ × β) × ℕ × Rom.Log 5) :=
   (simulateQ Rom.loggedRO A₁).run [] >>= fun p ↦
-    (fun r : β × PcsLog ↦ ((p.1, r.1), p.2.length, r.2)) <$>
+    (fun r : β × Rom.Log 5 ↦ ((p.1, r.1), p.2.length, r.2)) <$>
       (simulateQ Rom.loggedRO (B p.1)).run p.2
 
 /-- **Read without the split, it is the logged run** of the two phases together. -/
@@ -70,7 +70,7 @@ theorem map_commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ) (B : γ →
 
 /-- **The Keccak-256 entries of a log**: its hash entries whose input ends with Keccak-256's
 suffix byte. -/
-def keccakEntries (ℓ : PcsLog) : ℕ :=
+def keccakEntries (ℓ : Rom.Log 5) : ℕ :=
   Rom.countL (fun x : Bytes ↦ x.getLast? = some keccakTag) ℓ
 
 /-- **The cost of a Keccak-256 query** for the out-of-domain events, at a bound `L` on the
@@ -105,7 +105,7 @@ open Classical in
 /-- **At most `C(L, 2)·2^128` answers to a fresh query make two candidates collide**, `L` a bound
 on the candidates of a word at the rate. -/
 theorem card_collStep_le {logInvRate L : ℕ}
-    (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) {ℓ : PcsLog}
+    (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) {ℓ : Rom.Log 5}
     {x : Bytes} (hx : Rom.lookL ℓ x = none) :
     (Finset.univ.filter fun u : Digest320 ↦ CollStep rd logInvRate ℓ (.inl (x, u))).card ≤
       L.choose 2 * 2 ^ 128 := by
@@ -139,7 +139,7 @@ open Classical in
 /-- **At most `|S|·2^128` answers to a fresh query make a stack of `S` fit**, for a finite set `S`
 of stacks at a valid shape. -/
 theorem card_fitStep_le {shape : Shape} (hv : shape.Valid) (commitment : Commitment)
-    {S : Set (Column shape.n)} (hS : S.Finite) {ℓ : PcsLog} {x : Bytes}
+    {S : Set (Column shape.n)} (hS : S.Finite) {ℓ : Rom.Log 5} {x : Bytes}
     (hx : Rom.lookL ℓ x = none) :
     (Finset.univ.filter fun u : Digest320 ↦ FitStep shape commitment S ℓ (.inl (x, u))).card ≤
       S.ncard * 2 ^ 128 := by
@@ -168,12 +168,13 @@ theorem card_fitStep_le {shape : Shape} (hv : shape.Valid) (commitment : Commitm
 /-- **A fresh entry appended to `ℓ` makes an out-of-domain event**, for a commitment output at a
 log of length `k`: a collision (`CollStep`), or, from the commitment on and at a valid shape, a
 fit of a candidate of the committed word (`FitStep`). -/
-def OodStep (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : PcsLog) (e : PcsEntry) : Prop :=
+def OodStep (shape : Shape) (commitment : Commitment) (k : ℕ) (ℓ : Rom.Log 5) (e : Rom.Entry 5) :
+    Prop :=
   CollStep rd shape.logInvRate ℓ e ∨ (shape.Valid ∧ k ≤ ℓ.length ∧
     FitStep shape commitment (candsAt rd (ℓ.take k) shape commitment.root) ℓ e)
 
 /-- The out-of-domain events are the event that some entry of the log is an `OodStep`. -/
-theorem badAt_oodStep {shape : Shape} {commitment : Commitment} {k : ℕ} {ℓ : PcsLog} :
+theorem badAt_oodStep {shape : Shape} {commitment : Commitment} {k : ℕ} {ℓ : Rom.Log 5} :
     Rom.BadAt (OodStep rd shape commitment k) ℓ ↔
       OodColl rd shape.logInvRate ℓ ∨ NonConstFit rd shape commitment k ℓ := by
   constructor
@@ -192,7 +193,7 @@ theorem badAt_oodStep {shape : Shape} {commitment : Commitment} {k : ℕ} {ℓ :
 
 /-- At the commitment no fit has occurred: the out-of-domain events of the log are its
 collisions. -/
-theorem oodColl_of_badAt_oodStep {shape : Shape} {commitment : Commitment} {ℓ : PcsLog}
+theorem oodColl_of_badAt_oodStep {shape : Shape} {commitment : Commitment} {ℓ : Rom.Log 5}
     (h : Rom.BadAt (OodStep rd shape commitment ℓ.length) ℓ) : OodColl rd shape.logInvRate ℓ := by
   rcases (badAt_oodStep rd).mp h with h | ⟨-, j, hj, hkj, -⟩
   · exact h
@@ -204,7 +205,8 @@ of the log is an `OodStep` rises, at a fresh query, by at most `oodCost L` for a
 and not at all for another. -/
 theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) {L : ℕ}
     (hL : ∀ n, Shape.Valid ⟨n, shape.logInvRate⟩ → listMax0 ⟨n, shape.logInvRate⟩ ≤ L) :
-    Rom.LogCostStep (fun ℓ : PcsLog ↦ if Rom.BadAt (OodStep rd shape commitment k) ℓ then 1 else 0)
+    Rom.LogCostStep
+      (fun ℓ : Rom.Log 5 ↦ if Rom.BadAt (OodStep rd shape commitment k) ℓ then 1 else 0)
       (fun ℓ ↦ oodCost L * keccakEntries ℓ) := by
   refine Rom.logCostStep_badAt _ _ _ (fun ℓ e h ↦ ?_) (fun ℓ x u h ↦ ?_) fun ℓ x hx _ ↦ ?_
   · rcases h with h | ⟨-, -, h⟩ <;> exact h
@@ -222,7 +224,8 @@ theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) 
     · rw [add_mul]
       refine Nat.add_le_add (card_collStep_le rd hL hx) ?_
       by_cases hv : shape.Valid
-      · obtain ⟨hfin, hcard⟩ := candidates_facts hv (rd (Rom.lookL (ℓ.take k)) shape commitment.root)
+      · obtain ⟨hfin, hcard⟩ :=
+          candidates_facts hv (rd (Rom.lookL (ℓ.take k)) shape commitment.root)
         simp only [hv, true_and]
         exact (card_fitStep_le hv commitment hfin hx).trans
           (Nat.mul_le_mul_right _ (hcard.trans (hL shape.n hv)))
@@ -234,29 +237,29 @@ theorem logCostStep_oodStep (shape : Shape) (commitment : Commitment) (k : ℕ) 
 an out-of-domain collision or a non-constant fit after the commitment has probability at most
 `oodCost L` times the expected number of Keccak-256 entries of the final log, `L` a bound on the
 candidates of a word at the rate. -/
-theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × PcsLog)]
-    [DiscreteMeasurableSpace ((γ × β) × ℕ × PcsLog)] (A₁ : OracleComp PcsCalls γ)
+theorem prEvent_ood_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
     (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment)
     {L : ℕ} (hL : ∀ n, Shape.Valid ⟨n, logInvRate⟩ → listMax0 ⟨n, logInvRate⟩ ≤ L) :
     Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
       NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
       oodCost L * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] := by
   classical
-  let _ : MeasurableSpace (γ × PcsLog) := ⊤
-  let _ : MeasurableSpace (β × PcsLog) := ⊤
-  let c : PcsLog → ℝ≥0∞ := fun ℓ ↦ oodCost L * keccakEntries ℓ
+  let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
+  let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
+  let c : Rom.Log 5 → ℝ≥0∞ := fun ℓ ↦ oodCost L * keccakEntries ℓ
   have hc : ∀ ℓ, c ℓ ≠ ⊤ := fun ℓ ↦
     ENNReal.mul_ne_top (oodCost_ne_top L) (ENNReal.natCast_ne_top _)
-  let Φ : γ → ℕ → PcsLog → ℝ≥0∞ := fun a k ℓ ↦
+  let Φ : γ → ℕ → Rom.Log 5 → ℝ≥0∞ := fun a k ℓ ↦
     if Rom.BadAt (OodStep rd ⟨n a, logInvRate⟩ (commitment a) k) ℓ then 1 else 0
-  let ev : (γ × β) × ℕ × PcsLog → Prop := fun z ↦ OodColl rd logInvRate z.2.2 ∨
+  let ev : (γ × β) × ℕ × Rom.Log 5 → Prop := fun z ↦ OodColl rd logInvRate z.2.2 ∨
     NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2
-  have hev : ∀ z, Set.indicator {z | ev z} (1 : (γ × β) × ℕ × PcsLog → ℝ≥0∞) z =
+  have hev : ∀ z, Set.indicator {z | ev z} (1 : (γ × β) × ℕ × Rom.Log 5 → ℝ≥0∞) z =
       Φ z.1.1 z.2.1 z.2.2 := fun z ↦ by
     rw [Set.indicator_apply]
     exact if_congr (badAt_oodStep rd (shape := ⟨n z.1.1, logInvRate⟩)).symm rfl rfl
   -- the second phase, from the log `p.2` of the commitment
-  have hsecond : ∀ p : γ × PcsLog,
+  have hsecond : ∀ p : γ × Rom.Log 5,
       ∫⁻ r, Φ p.1 p.2.length r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] + c p.2 ≤
         (if OodColl rd logInvRate p.2 then 1 else 0) +
           ∫⁻ r, c r.2 ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] := by
@@ -301,9 +304,9 @@ theorem prEvent_rootHit_le {γ β : Type} (A₁ : OracleComp PcsCalls γ)
   unfold commitRun
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun p _ ↦ ?_
   rw [prEvent_map]
-  obtain ⟨bad, hbad⟩ : ∃ bad : PcsLog → PcsEntry → Prop, ∀ ℓ e,
+  obtain ⟨bad, hbad⟩ : ∃ bad : Rom.Log 5 → Rom.Entry 5 → Prop, ∀ ℓ e,
       bad ℓ e ↔ p.2.length ≤ ℓ.length ∧ ∃ x, e = .inl (x, root p.1) := ⟨_, fun _ _ ↦ Iff.rfl⟩
-  have hstep : Rom.LogFreshStepBound (fun ℓ : PcsLog ↦ if Rom.BadAt bad ℓ then (1 : ℝ≥0∞) else 0)
+  have hstep : Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ if Rom.BadAt bad ℓ then (1 : ℝ≥0∞) else 0)
       (1 / 2 ^ 320) := by
     refine Rom.logFreshStepBound_badAt bad _ (fun ℓ e h ↦ ?_) fun ℓ x _ ↦ ?_
     · obtain ⟨-, _, h⟩ := (hbad ℓ _).mp h
