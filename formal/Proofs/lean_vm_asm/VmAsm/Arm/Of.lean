@@ -54,7 +54,7 @@ private theorem entryRegions_map (ctx : UInt64) (a : NativeVm.Entry.Areas) (L n 
 
 /-- The placed entry returns the specification's verdict and preserves the caller's state outside
 its stack and working area. -/
-theorem verify_correct (hlv : LeanvmVerifySpec) : VerifyCorrect := by
+theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
   intro host hA bytes bytecode pub a s hpre
   let n := NativeRustcVmArm.leanvmVerifyStack
   have hn : n ≤ stackSize := leanvmVerifyStack_le
@@ -130,7 +130,7 @@ private theorem pre_restrict [Host] {bytes : List UInt8} {bytecode : List UInt64
     exact List.mem_map_of_mem (f := fun l ↦ ((label l).toBitVec, (tableBytes l).length)) hl
 
 /-- Correctness applies also after restricting memory to the contract regions. -/
-theorem verify_confined (hc : VerifyCorrect) : VerifyConfined := by
+theorem verify_confined_of (hc : VerifyCorrect) : VerifyConfined := by
   intro host hA bytes bytecode pub a s hpre
   exact ⟨fun addr hOut ↦ restrictMemory_outside s.dmem hOut,
     hc hA bytes bytecode pub a _ (pre_restrict hpre)⟩
@@ -160,13 +160,9 @@ theorem confined_implies_correct (h : VerifyConfined) : VerifyCorrect := by
     | none => exact hp
     | some _ => rfl
 
-/-- The two end theorems follow from the contract of the placed entry. -/
-theorem theorems_hold_of (hlv : LeanvmVerifySpec) : Theorems where
-  verifyCorrect := verify_correct hlv
-  verifyConfined := verify_confined (verify_correct hlv)
 
 theorem verifyConfined_iff_verifyCorrect : VerifyConfined ↔ VerifyCorrect :=
-  ⟨confined_implies_correct, verify_confined⟩
+  ⟨confined_implies_correct, verify_confined_of⟩
 
 open VmAsm.Statement.BinaryArm NativeRustcArm.BinaryBridge in
 /-- Checker's accepted layout gives the placements required by `VerifyConfined`. -/

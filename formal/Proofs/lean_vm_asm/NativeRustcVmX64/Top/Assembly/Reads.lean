@@ -11,7 +11,7 @@ open NativeRustcX64 NativeVm NativeRustcVm NativeRustcVm.Top
 
 /-- The verdict also holds with every byte outside the contract regions removed. Kraken faults on
 a load from those absent bytes. -/
-theorem verify_correct_reads [Host] (hP : VmAsm.Statement.X64.AllPlaced)
+theorem asm_correct_reads [Host] (hP : VmAsm.Statement.X64.AllPlaced)
     {bytes : List UInt8} {bytecode : List UInt64} {pub : Vector UInt64 4}
     {a : NativeVm.Entry.Areas} {m : MachineData}
     (hin : NativeVm.Entry.EntryPre m.dmem (ctxOf m) a bytes (Model.prepare bytecode) pub)
@@ -38,7 +38,7 @@ theorem verify_correct_reads [Host] (hP : VmAsm.Statement.X64.AllPlaced)
   dsimp only
   refine ⟨fun p hp ↦ NativeRustc.restrictMemory_outside m.dmem hp, ?_⟩
   obtain ⟨hi, hs, hr, hg⟩ := restricted_pre hin hstack hrod hgot
-  exact verify_correct hP hi hbc hs hr hapS hapR hg
+  exact asm_correct hP hi hbc hs hr hapS hapR hg
 
 end
 

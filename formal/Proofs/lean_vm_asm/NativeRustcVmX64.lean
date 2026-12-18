@@ -10,16 +10,16 @@ public import NativeRustcVmX64.Top.Assembly.Reads
 /-!
 # The rustc-compiled leanVM verifier on x86-64
 
-`VmVerifier.verify_correct` proves the pinned rustc's `leanvm_verify` assembly (`Bridge/rustc_vm/vm`), ingested as `NativeRustcVmX64.Vm.code`, against Kraken's x86-64 semantics and `verifyWith`, the statement's verifier, on the program area holding `NativeVm.Model.prepare bytecode`. Its premises are the Rust safety contract, ABI stack and return address, loader data, and reached `memcpy` and `memset` GOT slots. The entry's size, alignment, and nonzero checks guard the result rather than restrict callers. `verify_correct_reads` runs the same theorem with all other memory removed. Every callee contract is discharged, and the roots pin both theorems to Lean's three standard axioms.
+`VmVerifier.asm_correct` proves the pinned rustc's `leanvm_verify` assembly (`Bridge/rustc_vm/vm`), ingested as `NativeRustcVmX64.Vm.code`, against Kraken's x86-64 semantics and `verifyWith`, the statement's verifier, on the program area holding `NativeVm.Model.prepare bytecode`. Its premises are the Rust safety contract, ABI stack and return address, loader data, and reached `memcpy` and `memset` GOT slots. The entry's size, alignment, and nonzero checks guard the result rather than restrict callers. `asm_correct_reads` runs the same theorem with all other memory removed. Every callee contract is discharged, and the roots pin both theorems to Lean's three standard axioms.
 -/
 
-/-- info: 'NativeRustcVmX64.VmVerifier.verify_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NativeRustcVmX64.VmVerifier.asm_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmX64.VmVerifier.verify_correct
+#print axioms NativeRustcVmX64.VmVerifier.asm_correct
 
-/-- info: 'NativeRustcVmX64.VmVerifier.verify_correct_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'NativeRustcVmX64.VmVerifier.asm_correct_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms NativeRustcVmX64.VmVerifier.verify_correct_reads
+#print axioms NativeRustcVmX64.VmVerifier.asm_correct_reads
 
 /-- info: 'NativeRustcVmX64.Placement.labels_nodup' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

@@ -154,9 +154,11 @@ jobs:
         run: |
           footprint() { (cd Proofs/lean_vm_asm && lake env bash ../../tools/axiom-footprint.sh Proofs/lean_vm_asm "$@"); }
           footprint NativeVm.Equiv.Verify NativeVm.Equiv.verify_eq > "$RUNNER_TEMP/axioms-equiv.txt" 2>&1 & p1=$!
-          footprint VmAsm.X64 VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
+          footprint VmAsm.X64 NativeRustcVmX64.VmVerifier.verify_correct NativeRustcVmX64.VmVerifier.verify_confined \
+            VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
             VmAsm.X64.verifyConfined_iff_verifyCorrect > "$RUNNER_TEMP/axioms-x64.txt" 2>&1 & p2=$!
-          footprint VmAsm.Arm VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
+          footprint VmAsm.Arm NativeRustcVmArm.VmVerifier.verify_correct NativeRustcVmArm.VmVerifier.verify_confined \
+            VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
             VmAsm.Arm.verifyConfined_iff_verifyCorrect > "$RUNNER_TEMP/axioms-arm.txt" 2>&1 & p3=$!
           footprint VmAsm.Witness.X64 VmAsm.Witness.X64.hypotheses_hold_together > "$RUNNER_TEMP/axioms-wx64.txt" 2>&1 & p4=$!
           footprint VmAsm.Witness.Arm VmAsm.Witness.Arm.hypotheses_hold_together > "$RUNNER_TEMP/axioms-warm.txt" 2>&1 & p5=$!

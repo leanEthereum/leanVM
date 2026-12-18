@@ -11,11 +11,11 @@ public import Elf.X64.Sym.Bytes
 /-!
 # The x86-64 end theorems from `leanvm_verify`'s contract
 
-`theorems_hold_of`: `VmAsm.Statement.X64.Theorems` from `leanvm_verify`'s contract on every host
-placing the program's functions (`LeanvmVerifySpec`, `NativeRustcVmX64.Spec.Top`'s
+`verify_correct_of`: `VmAsm.Statement.X64.VerifyCorrect` from `leanvm_verify`'s contract on every
+host placing the program's functions (`LeanvmVerifySpec`, `NativeRustcVmX64.Spec.Top`'s
 `LeanvmVerifyPre`/`LeanvmVerifyPost`). The statement's premises give the contract's
 (`returns_core`); `NativeVm.Equiv.verify_eq` turns the model's verdict into `verifyWith`'s; the run
-in `stripZmmsDfHost` keeps the vector registers and the direction flag (`verify_correct`); the
+in `stripZmmsDfHost` keeps the vector registers and the direction flag. `verify_confined_of`: the
 confined statement is the correct one on the restricted state (`pre_restrict`), and conversely by
 `Eventually.frame_restrict`. `linked_of`: the linked-ELF statement from the theorems.
 -/
@@ -156,7 +156,7 @@ theorem noZmmsDf_at (i : Nat) (h : i < vmFunctions.length) :
     vmFunctions[i].2.all noZmmsDf = true :=
   (List.all_eq_true.mp vmFunctions_noZmmsDf) _ (List.getElem_mem h)
 
-theorem verify_correct (hlv : LeanvmVerifySpec) : VerifyCorrect := by
+theorem verify_correct_of (hlv : LeanvmVerifySpec) : VerifyCorrect := by
   intro host hA bytes bytecode pub a s r hpre
   have hA' : @AllPlaced (stripZmmsDfHost host) := fun i h ↦
     (hA i h).elim fun k hk ↦ ⟨k, hk.toStripZmmsDf (noZmmsDf_at i h)⟩
@@ -205,7 +205,7 @@ theorem pre_restrict [Labels] {bytes : List UInt8} {bytecode : List UInt64}
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl <;> simp [allowedRegions]
 
-theorem verify_confined (hc : VerifyCorrect) : VerifyConfined := by
+theorem verify_confined_of (hc : VerifyCorrect) : VerifyConfined := by
   intro host hA bytes bytecode pub a s r hpre
   dsimp only
   exact ⟨fun addr hOut ↦ restrictMemory_outside s.dmem hOut,
@@ -251,13 +251,9 @@ theorem confined_implies_correct (h : VerifyConfined) : VerifyCorrect := by
   exact ⟨hpc, hrsp, hrax, frame_sameOutside hframe hsame,
     ⟨hsavedRegs, frame_memKept hframe⟩, hzmms, hdf⟩
 
-/-- **The end theorems from `leanvm_verify`'s contract.** -/
-theorem theorems_hold_of (hlv : LeanvmVerifySpec) : Theorems where
-  verifyCorrect := verify_correct hlv
-  verifyConfined := verify_confined (verify_correct hlv)
 
 theorem verifyConfined_iff_verifyCorrect : VerifyConfined ↔ VerifyCorrect :=
-  ⟨confined_implies_correct, verify_confined⟩
+  ⟨confined_implies_correct, verify_confined_of⟩
 
 open VmAsm.Statement.BinaryX64 NativeRustcX64.BinaryBridge in
 /-- **The linked-ELF statement from the theorems.** -/

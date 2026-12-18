@@ -6,7 +6,7 @@
 
 ## Statements
 
-The statement files are in `VmAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
+The statement files are in `formal/Bridge/VmAsm/Statement/`. They import no proof (`formal/tools/statement-scan.py` checks it), and `.github/CODEOWNERS` names the owners of each file in their local import closure.
 
 | File | Defines |
 | --- | --- |
@@ -19,13 +19,15 @@ The statement files are in `VmAsm/Statement/`. They import no proof (`formal/too
 
 | Theorem | Module | States |
 | --- | --- | --- |
-| `VmAsm.X64.theorems_hold`, `VmAsm.Arm.theorems_hold` | `VmAsm/{X64,Arm}.lean` | `VmAsm.Statement.{X64,Arm}.Theorems` |
+| `NativeRustcVm{X64,Arm}.VmVerifier.verify_correct` | `VmAsm/{X64,Arm}.lean` | `VmAsm.Statement.{X64,Arm}.VerifyCorrect` |
+| `NativeRustcVm{X64,Arm}.VmVerifier.verify_confined` | `VmAsm/{X64,Arm}.lean` | `VmAsm.Statement.{X64,Arm}.VerifyConfined` |
+| `VmAsm.X64.theorems_hold`, `VmAsm.Arm.theorems_hold` | `VmAsm/{X64,Arm}.lean` | `VmAsm.Statement.{X64,Arm}.Theorems`, the two above |
 | `VmAsm.{X64,Arm}.verifyConfined_iff_verifyCorrect` | `VmAsm/{X64,Arm}.lean` | `VerifyConfined` and `VerifyCorrect` are equivalent |
 | `VmAsm.{X64,Arm}.linkedElfVerifyConfined` | `VmAsm/{X64,Arm}.lean` | `LinkedElfVerifyConfined`, a layout instance whose proof does not check the ELF's instruction bytes |
 | `VmAsm.Witness.{X64,Arm}.hypotheses_hold_together` | `VmAsm/Witness/{X64,Arm}.lean` (the [witness library](lakefile.toml)) | the hypotheses hold together on one host and one entry state, without exhibiting an accepting proof |
 | `NativeVm.Equiv.verify_eq` | `NativeVm/Equiv/Verify.lean` | the model on prepared words returns `verifyWith`'s verdict |
 
-`#guard_msgs` on `#print axioms` pins the first three rows to `propext`, `Classical.choice` and `Quot.sound`. The gate checks all five rows.
+`#guard_msgs` on `#print axioms` pins the first five rows to `propext`, `Classical.choice` and `Quot.sound`. The gate checks all seven rows.
 
 ## What is here
 

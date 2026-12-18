@@ -452,9 +452,11 @@ lean_vm_asm() {
   Proofs/lean_vm_asm/ingest/wrappers.sh --check || fail "lean_vm_asm: a generated wrapper is stale (wrappers.sh)"
   Proofs/lean_vm_asm/ingest/faithful.sh || fail "lean_vm_asm: an ingested program is not rustc's (faithful.sh)"
   axioms Proofs/lean_vm_asm NativeVm.Equiv.Verify NativeVm.Equiv.verify_eq
-  axioms Proofs/lean_vm_asm VmAsm.X64 VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
+  axioms Proofs/lean_vm_asm VmAsm.X64 NativeRustcVmX64.VmVerifier.verify_correct NativeRustcVmX64.VmVerifier.verify_confined \
+    VmAsm.X64.theorems_hold VmAsm.X64.linkedElfVerifyConfined \
     VmAsm.X64.verifyConfined_iff_verifyCorrect
-  axioms Proofs/lean_vm_asm VmAsm.Arm VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
+  axioms Proofs/lean_vm_asm VmAsm.Arm NativeRustcVmArm.VmVerifier.verify_correct NativeRustcVmArm.VmVerifier.verify_confined \
+    VmAsm.Arm.theorems_hold VmAsm.Arm.linkedElfVerifyConfined \
     VmAsm.Arm.verifyConfined_iff_verifyCorrect
   axioms Proofs/lean_vm_asm VmAsm.Witness.X64 VmAsm.Witness.X64.hypotheses_hold_together
   axioms Proofs/lean_vm_asm VmAsm.Witness.Arm VmAsm.Witness.Arm.hypotheses_hold_together

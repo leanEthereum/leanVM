@@ -9,7 +9,7 @@ public import NativeVm.Equiv.Verify
 /-!
 # The end-to-end AArch64 verifier theorem
 
-`verify_correct` proves rustc's raw `leanvm_verify` assembly against `verifyWith`, the statement's
+`asm_correct` proves rustc's raw `leanvm_verify` assembly against `verifyWith`, the statement's
 verifier, under its Rust safety contract (`EntryPre`, with the program area holding
 `NativeVm.Model.prepare bytecode`), its AAPCS64 stack and return address, and the loader's
 read-only data. The entry's checks (`Checks`) guard the result, which is otherwise `0`; every
@@ -52,7 +52,7 @@ variable [NativeRustcArm.Host]
 /-- **The complete verifier returns `verifyWith`'s verdict** in X0 (`0` when an entry check
 fails), returns to X30, preserves the caller's saved state, and changes no byte outside the
 working area and its stack frame. -/
-theorem verify_correct (hP : VmAsm.Statement.Arm.AllPlaced)
+theorem asm_correct (hP : VmAsm.Statement.Arm.AllPlaced)
     {bytes : List UInt8} {bytecode : List UInt64} {pub : Vector UInt64 4}
     {a : NativeVm.Entry.Areas} {m : MachineData}
     (hin : NativeVm.Entry.EntryPre m.dmem m.regs.X0 a bytes (Model.prepare bytecode) pub)

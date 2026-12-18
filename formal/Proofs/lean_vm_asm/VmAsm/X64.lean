@@ -7,13 +7,28 @@ public import NativeRustcVmX64.Top.Assembly
 /-!
 # Root theorems for x86-64 `lean_vm_asm`
 
-Proves `VmAsm.Statement.X64.Theorems` (`VmAsm.X64.theorems_hold`) from `leanvm_verify`'s
-contract with every callee's discharged (`NativeRustcVmX64.Assembly.leanvmVerify`), the
-equivalence of the confined and the full statement, and the linked-ELF statement, and pins their
-axiom footprint to Lean's three standard axioms. The statement's sizes are the proofs' by `rfl`.
+`NativeRustcVmX64.VmVerifier.verify_correct` and `verify_confined` prove the statement's
+`VerifyCorrect` and `VerifyConfined` from `leanvm_verify`'s contract with every callee's discharged
+(`NativeRustcVmX64.Assembly.leanvmVerify`); `VmAsm.X64.theorems_hold` collects them into
+`VmAsm.Statement.X64.Theorems`. The file also proves the linked-ELF statement and pins the axiom
+footprint to Lean's three standard axioms. The statement's sizes are the proofs' by `rfl`.
 -/
 
 public section
+
+namespace NativeRustcVmX64.VmVerifier
+
+/-- **The rustc-compiled leanVM verifier is correct** (x86-64). -/
+theorem verify_correct : VmAsm.Statement.X64.VerifyCorrect :=
+  VmAsm.X64.verify_correct_of fun {host} hP ↦ @NativeRustcVmX64.Assembly.leanvmVerify host hP
+
+/-- **The rustc-compiled leanVM verifier is correct with every byte outside the caller's regions, the
+stack, the tables and the GOT slots unmapped** (x86-64). Kraken gives `nonmem_load` the
+proposition `False`. -/
+theorem verify_confined : VmAsm.Statement.X64.VerifyConfined :=
+  VmAsm.X64.verify_confined_of verify_correct
+
+end NativeRustcVmX64.VmVerifier
 
 namespace VmAsm.X64
 
@@ -26,11 +41,9 @@ theorem workWords_eq : workWords = NativeVm.Entry.workWords := NativeVm.Entry.wo
 theorem leanvmStackSizeX64_eq : leanvmStackSizeX64 = NativeRustcVmX64.leanvmVerifyStack := rfl
 
 /-- **The end theorems of the x86-64 leanVM machine-code verifier hold.** -/
-theorem theorems_hold : VmAsm.Statement.X64.Theorems := by
-  apply theorems_hold_of
-  unfold LeanvmVerifySpec
-  intro host hP
-  exact @NativeRustcVmX64.Assembly.leanvmVerify host hP
+theorem theorems_hold : VmAsm.Statement.X64.Theorems where
+  verifyCorrect := NativeRustcVmX64.VmVerifier.verify_correct
+  verifyConfined := NativeRustcVmX64.VmVerifier.verify_confined
 
 /-- **Linked-ELF binary end theorem (x86-64)**: any raw ELF64 byte array that `verifyX64Elf`
 accepts against `vmX64ElfSpec` satisfies, on `mkX64Host`, the conclusion of `VerifyConfined`. -/
@@ -38,6 +51,14 @@ theorem linkedElfVerifyConfined : VmAsm.Statement.BinaryX64.LinkedElfVerifyConfi
   linked_of theorems_hold
 
 end VmAsm.X64
+
+/-- info: 'NativeRustcVmX64.VmVerifier.verify_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.VmVerifier.verify_correct
+
+/-- info: 'NativeRustcVmX64.VmVerifier.verify_confined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms NativeRustcVmX64.VmVerifier.verify_confined
 
 /-- info: 'VmAsm.X64.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
