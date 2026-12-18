@@ -9,14 +9,14 @@ public import LeanVM.Pcs.Zk.Step.MerkleWalk
 /-!
 # The opening from a fresh start
 
-`opening_step_proved`, step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s
-`opening_step`), from three steps stated here:
+Step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s `opening_step`) is
+`opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:
 
 | step | statement | what it says |
 | --- | --- | --- |
 | S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
 | S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script |
-| S5c | `idealDriver_coins_le` | the ideal driver's challenges of level `0` are the ideal ones |
+| S5c | `idealDriver_coins_le_proved` | the ideal driver's challenges of level `0` are the ideal ones (`RunIdealOpeningCoins.lean`) |
 
 **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
 oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the
@@ -464,79 +464,6 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
   refine add_le_add (le_of_eq rfl) ?_
   rw [← ENNReal.ofReal_add (by unfold openErr; positivity) (by unfold grindError; positivity)]
   exact ENNReal.ofReal_le_ofReal (hybridErr_le N)
-
-set_option warningAsError false in
-/-- **The ideal driver's challenges of level `0` are the ideal ones.** In the ideal driver's run
-of the script of an opening after the batching challenge `ε`, the challenges of level `0` of the
-history are in a set `B` with probability at most that of six uniform fold challenges and
-positions of the law `zkQueries` being in `B` with `ε` (`idealCoins`). -/
-theorem idealDriver_coins_le {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
-    (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
-      (Zk.point p).toList z table = .query .sample rest)
-    (hz : z.length = choice.n + 2) (B : Vector E choice.n → List E → Level0Coins → Prop) :
-    Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-        (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-          state)}[B p z (coinsOf w.2.heard)] ≤
-      Pr{let b ← idealCoins choice.logInvRate B p z ε}[b] := by
-  -- TODO(ZK, WP-F2, step S5c): no oracle. The script follows the verifier's program
-  -- (`proveWhir_weakFollows`, `WeakFollows`), so no move stops the driver before the program
-  -- ends, and the history of `sampledDriver` is the challenge `ε`. Along the first level
-  -- (`whirLevels`, `foldRounds`, `groundFoldRounds`, `ladder_zkValid`: six rounds, and the level
-  -- is not the last): each round is two scalars, a proof of work if its bits are not zero, and a
-  -- challenge, which is a uniform draw of its own in both cases (the draw the proof of work
-  -- left, or a new one); then a commitment, the challenges of the out-of-domain point, a
-  -- scalar, a proof of work, the challenges that `sampleQueries` reads, each a uniform draw (the
-  -- first the one the proof of work left), a challenge, and the query of the committed matrix
-  -- `0`, answered by the positions that `sampleQueries` gives modulo the height of the planted
-  -- tree (`zkHeight`): `zkQueries`' law (`sampleRun`). So `coinsOf` of the history is `ε`, the
-  -- six challenges and those positions; the later queries are of other matrices, or answered
-  -- `(0, [])` by a stopped driver, and add no position.
-  sorry
-
-/-! ## The opening -/
-
-/-- The history of the opening's run after the batching challenge is that challenge. -/
-theorem sampledDriver_heard (n logInvRate : Nat) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
-    (ε : E) :
-    (sampledDriver (openDriver n logInvRate levels commitment p v z seed) ε state).heard =
-      [⟨.sample, ε⟩] := rfl
-
-/-- **The opening from a fresh start**: the statement of `opening_step`, from the steps of this
-file. -/
-theorem opening_step_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
-    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
-    (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
-      (Zk.point p).toList z table = .query .sample rest)
-    (hz : z.length = choice.n + 2)
-    (hd : st.1.driver = sampledDriver
-      (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε state)
-    (hs : Sized3 N st.2.1 st.2.2)
-    (hfresh : FreshStartAt st.2.1 st.2.2 state
-      ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
-    (B : Vector E choice.n → List E → Level0Coins → Prop) :
-    Pr{let b ← (fun y ↦ B p z (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript)) ∨
-          (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) <$>
-        (iopMoves (rest ε)).runTrace (gameEnv plainBase choice) st}[b] ≤
-      Pr{let b ← idealCoins choice.logInvRate B p z ε}[b] +
-        ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
-  have hheard : st.1.driver.heard = [⟨.sample, ε⟩] := by
-    rw [hd]
-    exact sampledDriver_heard _ _ _ _ _ _ _ _ _ _
-  have h1 := opening_run_le (choice := choice) (rest ε) st
-    fun h f ↦ B p z (coinsOf h) ∨ f = true
-  rw [hheard, hd] at h1
-  have h2 := opening_le_idealDriver hvalid st.2.1 st.2.2 levels commitment p v z seed state ε
-    table rest hrest hs hfresh fun h ↦ B p z (coinsOf h)
-  have h3 := idealDriver_coins_le hvalid levels commitment p v z seed state ε table rest hrest hz B
-  exact h1.trans (h2.trans (add_le_add (add_le_add h3 le_rfl) le_rfl))
 
 end LeanPcs.Zk
 
