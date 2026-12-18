@@ -68,6 +68,7 @@ public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
 public import LeanVM.Pcs.Weights.Prover
 public import LeanVM.Pcs.Weights.State
+public import LeanVM.Pcs.Natural
 public import LeanVM.Pcs.WithHash
 public import LeanVM.Pcs.Zk.Alg.Bad
 public import LeanVM.Pcs.Zk.Alg.BadConds
