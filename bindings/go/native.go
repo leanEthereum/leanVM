@@ -50,7 +50,7 @@ func init() {
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
-// made at, little-endian.
+// made at, big-endian.
 type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
@@ -532,7 +532,7 @@ func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 
 // AggregateSignatures proves the union of the children's claims and the raw signatures' claims.
 // Raw signatures are verified first; children are neither consumed nor closed. At least one input
-// is required, and at most 16 children.
+// is required, and at most 32 children, within the size budget.
 func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, false)
 }

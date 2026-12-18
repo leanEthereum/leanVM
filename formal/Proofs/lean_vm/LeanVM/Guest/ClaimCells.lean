@@ -23,7 +23,7 @@ claim's exactly when their limbs `2` are zero (`Canonical`).
 * `claimOfBytes`, `cellBytes`: `80` bytes as five cells and back (`cellBytes_claimOfBytes`).
 * `LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`: a claim's cells.
 * `LeanXmssClaim.ofBytes`, `LeanXmssClaim.ofClaim` and leanSPHINCS's: the claim read back from its
-  bytes or its cells (`ofClaim_toClaim`).
+  bytes or its cells (`ofClaim_toClaim`), both schemes' key `P ‖ root` (`keyOfBytes`).
 -/
 
 namespace LeanVM.Node
@@ -54,15 +54,20 @@ def LeanSphincsClaim.toClaim (c : LeanSphincsClaim) : Claim := claimOfBytes c.by
 def bytesVector (n : Nat) (bytes : List UInt8) : Vector UInt8 n :=
   Vector.ofFn fun i ↦ bytes.getD i 0
 
-/-- **The leanXMSS claim of `80` bytes** (`LeanXmssClaim.bytes`): its key `root ‖ P` the first `40`,
-its message the last `40`. -/
-def LeanXmssClaim.ofBytes (b : List UInt8) : LeanXmssClaim :=
-  (⟨bytesVector 40 b⟩, ⟨bytesVector 40 (b.drop 40)⟩)
+/-- **A key of a claim's `80` bytes** `root ‖ P ‖ M` (`claimBytes`): `P ‖ root`, the bytes `20` to
+`39` then `0` to `19`. -/
+def keyOfBytes (b : List UInt8) : Vector UInt8 40 :=
+  bytesVector 40 ((b.drop 20).take 20 ++ b.take 20)
 
-/-- **The leanSPHINCS claim of `80` bytes** (`LeanSphincsClaim.bytes`): its key `P ‖ root`, the
-bytes `20` to `39` then `0` to `19`, its message the last `40`. -/
+/-- **The leanXMSS claim of `80` bytes** (`LeanXmssClaim.bytes`): its key `keyOfBytes`, its message
+the last `40`. -/
+def LeanXmssClaim.ofBytes (b : List UInt8) : LeanXmssClaim :=
+  (⟨keyOfBytes b⟩, ⟨bytesVector 40 (b.drop 40)⟩)
+
+/-- **The leanSPHINCS claim of `80` bytes** (`LeanSphincsClaim.bytes`): its key `keyOfBytes`, its
+message the last `40`. -/
 def LeanSphincsClaim.ofBytes (b : List UInt8) : LeanSphincsClaim :=
-  (⟨bytesVector 40 ((b.drop 20).take 20 ++ b.take 20)⟩, ⟨bytesVector 40 (b.drop 40)⟩)
+  (⟨keyOfBytes b⟩, ⟨bytesVector 40 (b.drop 40)⟩)
 
 /-- The leanXMSS claim of five cells. -/
 def LeanXmssClaim.ofClaim (c : Claim) : LeanXmssClaim := LeanXmssClaim.ofBytes (cellBytes c)
@@ -197,28 +202,45 @@ theorem bytesVector_toList {n : Nat} (v : Vector UInt8 n) : bytesVector n v.toLi
   rw [getElem_bytesVector _ hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; omega)]
   simp
 
-private theorem length_key (k : Vector UInt8 40) : k.toList.length = 40 := by simp
+/-- Three consecutive pieces of `20`, `20` and any number of bytes, read back. -/
+private theorem split3 {D T M : List UInt8} (hD : D.length = 20) (hT : T.length = 20) :
+    (D ++ T ++ M).take 20 = D ∧ ((D ++ T ++ M).drop 20).take 20 = T ∧ (D ++ T ++ M).drop 40 = M := by
+  rw [List.append_assoc]
+  refine ⟨List.take_left' hD, ?_, ?_⟩
+  · rw [List.drop_left' hD, List.take_left' hT]
+  · rw [show 40 = D.length + T.length by omega, ← List.drop_drop, List.drop_left, List.drop_left]
+
+/-- A key `P ‖ root` and a message read back from their claim's bytes `root ‖ P ‖ M`. -/
+private theorem ofBytes_claimBytes (k : Vector UInt8 40) (m : HashSig.Message) :
+    keyOfBytes (claimBytes (k.toList.drop 20) (k.toList.take 20) m) = k ∧
+      bytesVector 40 ((claimBytes (k.toList.drop 20) (k.toList.take 20) m).drop 40) = m.bytes := by
+  have hk : k.toList.length = 40 := by simp
+  obtain ⟨h1, h2, h3⟩ := split3 (M := m.bytes.toList) (D := k.toList.drop 20) (T := k.toList.take 20)
+    (by simp [hk]) (by simp [hk])
+  rw [keyOfBytes, claimBytes, h1, h2, h3, List.take_append_drop, bytesVector_toList, bytesVector_toList]
+  exact ⟨rfl, rfl⟩
+
+/-- `80` bytes `root ‖ P ‖ M` are the bytes of the key and the message read from them. -/
+private theorem claimBytes_ofBytes {b : List UInt8} (hl : b.length = 80) :
+    claimBytes ((keyOfBytes b).toList.drop 20) ((keyOfBytes b).toList.take 20)
+      ⟨bytesVector 40 (b.drop 40)⟩ = b := by
+  have h20 : ((b.drop 20).take 20).length = 20 := by simp [hl]
+  rw [claimBytes, keyOfBytes]
+  simp only
+  rw [toList_bytesVector (by simp [hl]), toList_bytesVector (by simp [hl]), List.take_of_length_le (by simp [hl]),
+    List.drop_left' h20, List.take_left' h20, List.take_of_length_le (l := b.drop 40) (by simp; omega),
+    List.append_assoc, show b.drop 40 = (b.drop 20).drop 20 by simp [List.drop_drop], List.take_append_drop,
+    List.take_append_drop]
 
 /-! ## leanXMSS -/
 
-private theorem xmss_bytes (c : LeanXmssClaim) : c.bytes = c.1.bytes.toList ++ c.2.bytes.toList := by
+theorem LeanXmssClaim.length_bytes (c : LeanXmssClaim) : c.bytes.length = 80 := by
   simp [LeanXmssClaim.bytes, claimBytes]
 
-theorem LeanXmssClaim.length_bytes (c : LeanXmssClaim) : c.bytes.length = 80 := by
-  rw [xmss_bytes]; simp
-
 theorem LeanXmssClaim.ofBytes_bytes (c : LeanXmssClaim) : LeanXmssClaim.ofBytes c.bytes = c := by
-  obtain ⟨⟨k⟩, ⟨m⟩⟩ := c
-  have hk := length_key k
-  have hm := length_key m
-  simp only [xmss_bytes, LeanXmssClaim.ofBytes, Prod.mk.injEq, LeanXmss.PublicKey.mk.injEq,
-    HashSig.Message.mk.injEq]
-  rw [List.drop_left' hk]
-  refine ⟨?_, bytesVector_toList m⟩
-  rw [show bytesVector 40 (k.toList ++ m.toList) = bytesVector 40 k.toList from
-    Vector.ext fun i hi ↦ by
-      rw [getElem_bytesVector _ hi, getElem_bytesVector _ hi, List.getD_eq_getElem?_getD,
-        List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)], bytesVector_toList]
+  obtain ⟨⟨k⟩, m⟩ := c
+  obtain ⟨hk, hm⟩ := ofBytes_claimBytes k m
+  simp only [LeanXmssClaim.ofBytes, LeanXmssClaim.bytes, hk, hm]
 
 theorem LeanXmssClaim.bytes_injective : Function.Injective LeanXmssClaim.bytes := fun c c' h ↦ by
   have e := congrArg LeanXmssClaim.ofBytes h
@@ -234,12 +256,8 @@ theorem LeanXmssClaim.canonical_toClaim (c : LeanXmssClaim) : Canonical c.toClai
   canonical_claimOfBytes _
 
 theorem LeanXmssClaim.bytes_ofClaim {c : Claim} (_ : Canonical c) :
-    (LeanXmssClaim.ofClaim c).bytes = cellBytes c := by
-  have hl := length_cellBytes c
-  rw [xmss_bytes, LeanXmssClaim.ofClaim, LeanXmssClaim.ofBytes]
-  simp only
-  rw [toList_bytesVector (by omega), toList_bytesVector (by simp; omega),
-    List.take_of_length_le (l := (cellBytes c).drop 40) (by simp; omega), List.take_append_drop]
+    (LeanXmssClaim.ofClaim c).bytes = cellBytes c :=
+  claimBytes_ofBytes (length_cellBytes c)
 
 theorem LeanXmssClaim.toList_toClaim (c : LeanXmssClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=
@@ -247,30 +265,13 @@ theorem LeanXmssClaim.toList_toClaim (c : LeanXmssClaim) :
 
 /-! ## leanSPHINCS -/
 
-private theorem sphincs_bytes (c : LeanSphincsClaim) :
-    c.bytes = c.1.bytes.toList.drop 20 ++ c.1.bytes.toList.take 20 ++ c.2.bytes.toList := by
+theorem LeanSphincsClaim.length_bytes (c : LeanSphincsClaim) : c.bytes.length = 80 := by
   simp [LeanSphincsClaim.bytes, claimBytes]
 
-theorem LeanSphincsClaim.length_bytes (c : LeanSphincsClaim) : c.bytes.length = 80 := by
-  rw [sphincs_bytes]; simp
-
-/-- Three consecutive pieces of `20`, `20` and any number of bytes, read back. -/
-private theorem split3 {D T M : List UInt8} (hD : D.length = 20) (hT : T.length = 20) :
-    (D ++ T ++ M).take 20 = D ∧ ((D ++ T ++ M).drop 20).take 20 = T ∧ (D ++ T ++ M).drop 40 = M := by
-  rw [List.append_assoc]
-  refine ⟨List.take_left' hD, ?_, ?_⟩
-  · rw [List.drop_left' hD, List.take_left' hT]
-  · rw [show 40 = D.length + T.length by omega, ← List.drop_drop, List.drop_left, List.drop_left]
-
 theorem LeanSphincsClaim.ofBytes_bytes (c : LeanSphincsClaim) : LeanSphincsClaim.ofBytes c.bytes = c := by
-  obtain ⟨⟨k⟩, ⟨m⟩⟩ := c
-  have hk := length_key k
-  obtain ⟨h1, h2, h3⟩ := split3 (M := m.toList) (D := k.toList.drop 20) (T := k.toList.take 20)
-    (by simp [hk]) (by simp [hk])
-  simp only [sphincs_bytes, LeanSphincsClaim.ofBytes, Prod.mk.injEq, Sphincs.PublicKey.mk.injEq,
-    HashSig.Message.mk.injEq]
-  rw [h1, h2, h3, List.take_append_drop, bytesVector_toList, bytesVector_toList]
-  exact ⟨rfl, rfl⟩
+  obtain ⟨⟨k⟩, m⟩ := c
+  obtain ⟨hk, hm⟩ := ofBytes_claimBytes k m
+  simp only [LeanSphincsClaim.ofBytes, LeanSphincsClaim.bytes, hk, hm]
 
 theorem LeanSphincsClaim.bytes_injective : Function.Injective LeanSphincsClaim.bytes := fun c c' h ↦ by
   have e := congrArg LeanSphincsClaim.ofBytes h
@@ -287,16 +288,8 @@ theorem LeanSphincsClaim.canonical_toClaim (c : LeanSphincsClaim) : Canonical c.
   canonical_claimOfBytes _
 
 theorem LeanSphincsClaim.bytes_ofClaim {c : Claim} (_ : Canonical c) :
-    (LeanSphincsClaim.ofClaim c).bytes = cellBytes c := by
-  have hl := length_cellBytes c
-  have h20 : ((cellBytes c).drop 20 |>.take 20).length = 20 := by simp [hl]
-  rw [sphincs_bytes, LeanSphincsClaim.ofClaim, LeanSphincsClaim.ofBytes]
-  simp only
-  rw [toList_bytesVector (by simp [hl]), toList_bytesVector (by simp [hl]),
-    List.take_of_length_le (by simp [hl]), List.drop_left' h20, List.take_left' h20,
-    List.take_of_length_le (l := (cellBytes c).drop 40) (by simp; omega)]
-  rw [List.append_assoc, show List.drop 40 (cellBytes c) = List.drop 20 (List.drop 20 (cellBytes c)) by
-    simp [List.drop_drop], List.take_append_drop, List.take_append_drop]
+    (LeanSphincsClaim.ofClaim c).bytes = cellBytes c :=
+  claimBytes_ofBytes (length_cellBytes c)
 
 theorem LeanSphincsClaim.toList_toClaim (c : LeanSphincsClaim) :
     c.toClaim.toList = LeanVM.Guest.Prover.cellsOfBytes c.bytes :=

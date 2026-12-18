@@ -98,13 +98,13 @@ impl Out {
     }
 
     /// The leaf index, then the randomizer, the chain values and the path: read off the signature's bytes
-    /// (`to_bytes`, in that order, the leaf index first, 4 bytes little-endian), the crate keeping its fields private.
+    /// (`to_bytes`, in that order, the leaf index first, 4 bytes big-endian), the crate keeping its fields private.
     fn xmss_signature(&mut self, sig: &LeanXmssSignature) {
         use lean_xmss::internals::{N, RANDOMIZER_LEN, V};
         use lean_xmss::LOG_LIFETIME;
         let bytes = sig.to_bytes();
         let mut at = Cursor(&bytes[..]);
-        self.n(u32::from_le_bytes(at.take(4).try_into().unwrap()) as usize);
+        self.n(u32::from_be_bytes(at.take(4).try_into().unwrap()) as usize);
         self.bytes(at.take(RANDOMIZER_LEN));
         self.digests(at.take(V * N).as_chunks::<N>().0);
         self.digests(at.take(LOG_LIFETIME * N).as_chunks::<N>().0);
@@ -456,11 +456,11 @@ fn refused(name: &str, call: &Call, expected: AggregateError) {
 }
 
 /// The calls `aggregate` refuses before proving, one per check in its order, over the leaves `left` (two claims of each
-/// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children, a
-/// requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a requested claim
-/// not covered (past a requested DA root that is a child's), nothing to publish (with no input, and with a request for
-/// nothing), a child whose proof's sizes do not read, a leanXMSS signature whose digest is not a codeword, and a
-/// leanSPHINCS signature that does not verify.
+/// scheme and a DA root) and `right` (no DA root), each failing only its check: a rate out of range, too many children,
+/// a requested DA root that is not the blobs' or a child's, a child's or the requested lists unsorted, a node past the
+/// size budget (its request not covered either), a requested claim not covered (past a requested DA root that is a
+/// child's), nothing to publish (with no input, and with a request for nothing), a child whose proof's sizes do not
+/// read, a leanXMSS signature whose digest is not a codeword, and a leanSPHINCS signature that does not verify.
 fn refusals(
     left: &(AggregateClaims, AggregateProof),
     right: &(AggregateClaims, AggregateProof),
@@ -529,6 +529,12 @@ fn refusals(
         lean_xmss: right.0.lean_xmss.clone(),
         ..left.0.clone()
     };
+    let heavy = vec![unread.clone(); 25];
+    refused(
+        "budget",
+        &call(&heavy, &[], &[], None, Some(&uncovered)),
+        InvalidInput("the node exceeds the size budget"),
+    );
     refused(
         "uncovered",
         &call(&one, &[], &[], None, Some(&uncovered)),

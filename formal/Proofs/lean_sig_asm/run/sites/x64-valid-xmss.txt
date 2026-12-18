@@ -169,7 +169,7 @@ xmss_verify+0x18aa
 xmss_verify+0x18af
 xmss_verify+0x1a8a
 xmss_verify+0x1a8d
-xmss_verify+0x1fe7
-xmss_verify+0x1ffb
-xmss_verify+0x1ffd
+xmss_verify+0x1fea
+xmss_verify+0x1ffe
 xmss_verify+0x2000
+xmss_verify+0x2003

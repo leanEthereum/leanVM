@@ -64,6 +64,22 @@ theorem bytesOnto_le : ∀ (k n : ℕ) (tl : List UInt8), n < 2 ^ 192 → k < 2 
     simp only [Nat.lt_add_one, ↓reduceIte]
     dl_ops; dl_omega
 
+/-- **A value's `k` bytes, big-endian** (`beOnto`, the leaf index's): `300` each. -/
+theorem beOnto_le : ∀ (k n : ℕ) (tl : List UInt8), n < 2 ^ 192 → k < 2 ^ 64 →
+    Auto.LeanVM.Ram.Decoder.beOnto.c0.price k n tl ≤ 300 * k + 100
+  | 0, n, tl, _, _ => by
+    rw [Auto.LeanVM.Ram.Decoder.beOnto.c0.price_eq]
+    simp only [Nat.rec_zero]
+    dl_ops; dl_omega
+  | k + 1, n, tl, hn, hk => by
+    have ih := beOnto_le k (n >>> 8) (UInt8.ofNat n :: tl)
+      (Nat.lt_of_le_of_lt (Nat.shiftRight_le n 8) hn) (by omega)
+    have h1 := op_and_le_192 hn (show 255 < 2 ^ 192 by norm_num)
+    have h2 := op_shr_le_192 hn (show 8 < 2 ^ 192 by norm_num)
+    rw [Auto.LeanVM.Ram.Decoder.beOnto.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    dl_ops; dl_omega
+
 theorem op_and255_shr_le {n : ℕ} (k : ℕ) (hn : n < 2 ^ 192) :
     op .bitwiseAnd (n >>> k) 255 ≤ word :=
   op_and_le_192 (Nat.lt_of_le_of_lt (Nat.shiftRight_le n k) hn) (by norm_num)

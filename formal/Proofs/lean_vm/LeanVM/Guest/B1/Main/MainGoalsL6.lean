@@ -364,7 +364,7 @@ theorem mainGoalL6TBR {Bv : ℕ → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeSt
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop5» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l6Args 1) (Returns []) (fun rd => L6From (Pvs rd) w.children.length 0) (l6B fs Bv w) := by
   intro hnc
-  have hnc16 := hl.children_le_sixteen
+  have hnc32 := hl.children_le
   have h := l6_completeAtTBR fs cert (Bv := Bv) (Lin := hLmain fs fp iv s w) (Pi := hP fs fp iv s w 4)
     (nk := w.children.length) (p := fun c => (hKid s w c).pi (digestHalves iv).1 (digestHalves iv).2)
     (Pvs := Pvs) (by omega)

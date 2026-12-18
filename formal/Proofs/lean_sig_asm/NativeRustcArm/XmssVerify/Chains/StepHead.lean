@@ -70,14 +70,14 @@ theorem seg_b13 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
   have h21 : Run.RegIs st5.data .X21 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
   have h25 : Run.RegIs st5.data .X25 (BitVec.ofNat 64 22) := regIs_lit hm5 rfl
   have hP5 : Pos r st5.data (pos + 1) i := by
-    refine ⟨?_, regIs_reg hm5 rfl hP.x26,
+    refine ⟨?_, regIs_reg hm5 rfl hP.x28,
       r.bytesAt_kept hpre hm5 hwf (by rw [length_be32]; omega) hP.rev
         (by rw [length_be32]; decide +kernel)⟩
     unfold Run.RegIs
-    rw [hm5.regs .X28 _ rfl]
-    have h28 : (r.env m).regs .X28 = BitVec.ofNat 64 pos := hP.x28
+    rw [hm5.regs .X27 _ rfl]
+    have h27 : (r.env m).regs .X27 = BitVec.ofNat 64 pos := hP.x27
     sym_simp
-    rw [h28, BitVec.ofNat_add]
+    rw [h27, BitVec.ofNat_add]
   refine call_then hpc5 hc.memcpy (r.memcpy_pre hpre hK5.frame h0 h1 h2 (by decide) (by decide)
     (by decide)) fun st6 hpc6 hpost ↦ ?_
   obtain ⟨hc6, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
@@ -123,11 +123,11 @@ theorem seg_b12 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     (length_be32 _) (by decide) hK.be
   have p5 := frame_write_load hm1 (o := 6158) (o' := 456) (n := 4) (by decide) (by decide +kernel)
     (length_be32 _) (by decide) hP.rev
-  have p6 := frame_write_val hm1 (o := 6162) (n := 4) (v := .un .rev .W32 (.reg .X28)) (by decide)
+  have p6 := frame_write_val hm1 (o := 6162) (n := 4) (v := .un .rev .W32 (.reg .X27)) (by decide)
     (by decide +kernel)
-  have h28 : (r.env m).regs .X28 = BitVec.ofNat 64 pos := hP.x28
-  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X28)) =
-      UnOp.apply .rev .W32 ((r.env m).regs .X28) from rfl, h28, rev_bytes, BitVec.toNat_ofNat,
+  have h27 : (r.env m).regs .X27 = BitVec.ofNat 64 pos := hP.x27
+  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X27)) =
+      UnOp.apply .rev .W32 ((r.env m).regs .X27) from rfl, h27, rev_bytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)] at p6
   have hadr : BytesAt st.data.dmem (r.off 6144) (adrs 0 r.e i.toUInt32 pos.toUInt32) := by
     rw [adrs_chain]

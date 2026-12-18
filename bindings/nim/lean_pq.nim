@@ -8,7 +8,7 @@
 ## - **VRF** builds the full tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
 ## Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-## signature's first four bytes are its leaf index, little-endian. Fallible calls
+## signature's first four bytes are its leaf index, big-endian. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`: `false` for a signature or
 ## proof that does not verify. A panic the native library caught is a bug, not an invalid signature, and
 ## raises a `Defect` with its message.
@@ -37,8 +37,8 @@ const
   VrfRootLen* = 40
   VrfProofLen* = 1320
     ## The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
-  MaxAggregateChildren* = 16
-    ## The most child aggregates one `LeanPqAggregate.init` call accepts.
+  MaxAggregateChildren* = 32
+    ## The most child aggregates one `LeanPqAggregate.init` call accepts. The size budget admits fewer.
 
 type
   LeanPqMessage* = array[LeanPqMessageLen, byte]

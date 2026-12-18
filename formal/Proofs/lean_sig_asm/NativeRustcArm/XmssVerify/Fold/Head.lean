@@ -210,7 +210,7 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
     {m : MachineData} (h : r.AtFold z cur m) :
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun st ↦ st.pc = r.pc b47Offset ∧ AtHash r z cur st.data) ⟨m, r.pc b46Offset⟩ := by
-  obtain ⟨hz, hF, hI, hcur, h22, h23, h25, h26, h19, h20, h21, h24, h27⟩ := h
+  obtain ⟨hz, hF, hI, hcur, h22, h23, h25, h27, h19, h20, h21, h24, h26⟩ := h
   have hlc : cur.length = 20 := by
     have := congrArg List.length hcur
     simp only [List.length_map] at this
@@ -221,13 +221,13 @@ theorem head (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {z : Nat} {cur
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 20 * z < 2 ^ 64 by omega)]; omega
   have hm0 : Match (r.env m (zVars z)) headS m :=
     r.match_frame hpre hF ⟨known_ptr h19, known_ptr h20, known_ptr h21, h22, known_ptr h24,
-      h25.trans eval_pathS.symm, h26, known_ptr h27, known_ptr hF.2.1, trivial⟩
+      h25.trans eval_pathS.symm, h27, known_ptr h26, known_ptr hF.2.1, trivial⟩
       trivial ⟨hb0, hb1, trivial⟩ trivial
   refine blk r hp b46_in_code (List.cons_ne_nil _ _) run_b46 hwf hm0 fun st hm hpc ↦ ?_
   -- what the level keeps
   have hF1 := Run.Frame.of_match r hpre hF hm hwf rfl rfl (by decide)
   have hK : Keep r z st.data := ⟨hF1,
-    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_pkB]; decide) hI.1 (by rw [length_pkB]; decide),
+    ⟨r.bytesAt_kept hpre hm hwf (by rw [length_keyMem]; decide) hI.1 (by rw [length_keyMem]; decide),
       r.bytesAt_kept hpre hm hwf (by rw [length_sigMem']; decide) hI.2
         (by rw [length_sigMem']; decide)⟩,
     regIs_ptr hm rfl, regIs_ptr hm rfl, regIs_ptr hm rfl, (hm.regs .X22 _ rfl).trans eval_next,

@@ -647,6 +647,14 @@ NAME="--codeowners: missing a root witness" \
   EXPECT="statement/guard file \`formal/Proofs/lean_sig_asm/SphincsAsm/X64.lean\` has no CODEOWNERS rule with owners" \
   expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.missing-witness" "$TMP/co_repo/formal"
 
+# A lone carriage return in CODEOWNERS: a reader that splits lines at the newline only reads the owner rule as part
+# of the comment, while a reader with universal newlines reads it as a rule that covers the file.
+cp "$TMP/co_repo/.github/CODEOWNERS.missing-elf" "$TMP/co_repo/.github/CODEOWNERS.cr"
+printf '# owners\r/formal/Bridge/Elf/ReadRegions.lean @owner\n' >> "$TMP/co_repo/.github/CODEOWNERS.cr"
+NAME="--codeowners: lone carriage return" \
+  EXPECT="CODEOWNERS.cr:6: the character U+000D, which GitHub and the scans can read differently" \
+  expect_reject statement-scan.py --codeowners "$TMP/co_repo/.github/CODEOWNERS.cr" "$TMP/co_repo/formal"
+
 cp "$TMP/co_repo/.github/CODEOWNERS" "$TMP/co_repo/.github/CODEOWNERS.cleared"
 echo "/formal/Bridge/Native/Sphincs/Layout.lean" >> "$TMP/co_repo/.github/CODEOWNERS.cleared"
 NAME="--codeowners: ownerless last-match-wins override" \
@@ -704,5 +712,18 @@ mkdir -p "$b/NativeVm/Model" && echo "module" > "$b/NativeVm/Model/Verify.lean"
 NAME="VM caller contract importing a model module the fence does not name" \
   EXPECT="statement module forbids \`import Bridge.NativeVm.Model.Verify\`" \
   expect_reject statement-scan.py "$TMP/co_repo/formal"
+
+# A lone carriage return: Lean ends the line comment only at the newline, so the import is read, while a
+# reader with universal newlines ends it at the return and reads `/-` as an opener that hides the import.
+make_tree "$TMP/lone_cr"
+printf 'module\n-- \r/-\nimport Elf.X64.Sym.Run\n-- -/\n' | stmt_x64 "$TMP/lone_cr"
+NAME="lone carriage return" EXPECT="X64.lean:2: the character U+000D" \
+  expect_reject statement-scan.py "$TMP/lone_cr"
+
+# A byte that is not valid UTF-8 is a hit on its line, not a crash.
+make_tree "$TMP/bad_utf8"
+printf 'module\n-- \377\npublic import Spec.LeanSphincs\n' | stmt_x64 "$TMP/bad_utf8"
+NAME="invalid UTF-8" EXPECT="X64.lean:2: not valid UTF-8" \
+  expect_reject statement-scan.py "$TMP/bad_utf8"
 
 echo "ALL SCANNER TESTS PASSED"

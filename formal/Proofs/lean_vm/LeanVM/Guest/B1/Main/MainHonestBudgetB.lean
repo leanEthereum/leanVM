@@ -152,7 +152,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
   have hdst := mem_hLmain fs fp iv s w (i := 8) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
-    (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
+    (m := w.children.length) (by omega) hl.children_le (cs := hKids iv w)
     (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
     hdst
   exact this.lowMono (by norm_num)

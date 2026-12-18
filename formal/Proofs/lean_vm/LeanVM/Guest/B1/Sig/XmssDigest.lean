@@ -114,10 +114,10 @@ theorem bigEndian_idxOf {b0 b1 b2 b3 : ℕ} (h0 : b0 < 256) (h1 : b1 < 256) (h2 
 /-! ## The guest's constants -/
 
 /-- **`FRAME`'s numbers**: `LX_FRAME0` is the word of `2^32 * 1701581312`, `LX_FRAME` the cell of
-the numbers `7510406945838755425` and `3474018400290157107`; their bytes are `FRAME`, `[0, 18]`
+the numbers `3547239273752718945` and `212436070454`; their bytes are `FRAME`, `[0, 18]`
 then the context. -/
 theorem frame_numbers :
-    leBytes 1701581312 4 ++ leBytes 7510406945838755425 8 ++ leBytes 3474018400290157107 8 =
+    leBytes 1701581312 4 ++ leBytes 3547239273752718945 8 ++ leBytes 212436070454 8 =
       [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context := by
   decide
 

@@ -169,15 +169,15 @@ fn rejects_an_invalid_raw_signature_by_list_and_index() {
 
 #[test]
 fn rejects_more_children_than_one_proof_recurses_over() {
-    // Boundary: 16 children fit, 17 do not.
+    // More than 32 children are refused for their count.
     //
     // The count is checked before any proving, so one shared leaf suffices.
     let children = [&*LEAF; MAX_CHILDREN + 1];
     let error = aggregate(&children, &[], &[]).unwrap_err();
-    assert_eq!(error, Error::TooManyChildren { count: 17, max: 16 });
+    assert_eq!(error, Error::TooManyChildren { count: 33, max: 32 });
     assert_eq!(
         error.to_string(),
-        "aggregation takes at most 16 children, got 17"
+        "aggregation takes at most 32 children, got 33"
     );
 }
 

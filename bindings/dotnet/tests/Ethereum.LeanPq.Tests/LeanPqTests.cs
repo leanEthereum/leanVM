@@ -19,10 +19,10 @@ public class LeanPqTests
         Assert.That(xmssSignature, Has.Length.EqualTo(2264));
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), Is.True);
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), other, xmssSignature), Is.False);
-        // The signature's first four bytes are its leaf index, little-endian: another one does not verify.
-        Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 7, 0, 0, 0 }));
+        // The signature's first four bytes are its leaf index, big-endian: another one does not verify.
+        Assert.That(xmssSignature[0..4], Is.EqualTo(new byte[] { 0, 0, 0, 7 }));
         byte[] moved = (byte[])xmssSignature.Clone();
-        moved[0] = 8;
+        moved[3] = 8;
         Assert.That(LeanPq.XmssVerify(xmss.GetPublicKey(), message, moved), Is.False);
         Assert.That(xmss.GetLeafIndices(), Is.EqualTo((4u, 9u)));
         // The checked error, by its message: a caught panic is a LeanPqException too.
@@ -243,23 +243,24 @@ public class LeanPqTests
         {
             Assert.That(aggregate.GetXmssClaims(), Is.EqualTo(new[] { new SignatureClaim(key, signed) }));
         }
-        // The leaf index is the signature's first four bytes, little-endian: one more is refused.
+        // The leaf index is the signature's first four bytes, big-endian: one more is refused.
         byte[] moved = (byte[])signature.Clone();
-        moved[0]++;
-        Assert.That(signature[0..4], Is.EqualTo(BitConverter.GetBytes(leaf)));
+        moved[3]++;
+        Assert.That(signature[0..4], Is.EqualTo(new byte[] { 0xA5, 0xC3, 0x7E, 0x19 }));
         Assert.That(Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [new SignedMessage(key, signed, moved)], []))!.Message,
             Is.EqualTo("leanXMSS input 0 (leaf index 2781052442) does not verify"));
     }
 
     [Test]
-    public void AggregationTakesAtMostSixteenChildren()
+    public void AggregationRefusesTooManyChildren()
     {
         byte[] message = Message(0x11);
         using XmssSecretKey key = XmssSecretKey.FromSeedPruned(Bytes(5), 0, 15);
         using Aggregate leaf = LeanPq.Aggregate([], [new SignedMessage(key.GetPublicKey(), message, key.Sign(message, 0))], []);
         Aggregate[] children = Enumerable.Repeat(leaf, 16).ToArray();
         using (LeanPq.Aggregate(children, [], [])) { }
-        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(children.Append(leaf).ToArray(), [], []));
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 25).ToArray(), [], []));
+        Assert.Throws<LeanPqException>(() => LeanPq.Aggregate(Enumerable.Repeat(leaf, 33).ToArray(), [], []));
     }
 
     [Test]

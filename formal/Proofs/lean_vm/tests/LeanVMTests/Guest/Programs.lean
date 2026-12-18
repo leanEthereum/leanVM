@@ -347,6 +347,24 @@ def prog_match_arms : TestProgram where
   publicInput := [(6, 0, 0), (5, 0, 0)]
   streams := []
 
+/-- `match_builtin.py`. -/
+def prog_match_builtin : TestProgram where
+  name := "match_builtin"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 10 (.match_ [(.var "r")] .gen [
+          (.call "const" [(.lit 36893488147419103233)]),
+          (.call "const" [(.lit 36893488147419103233)])]),
+        .mk 11 (.let_ "p" (.gpow 0)),
+        .mk 12 (.store (.var "p") (.lit 1) (.var "r")),
+        .mk 13 (.store (.var "p") .gen (.var "r")),
+        .mk 14 (.ret [])] }],
+    []⟩
+  publicInput := [(1, 2, 0), (1, 2, 0)]
+  streams := []
+
 /-- `nested.py`. -/
 def prog_nested : TestProgram where
   name := "nested"
@@ -378,6 +396,23 @@ def prog_nested : TestProgram where
     [("TAIL", [(0, 0, 0), (5, 0, 0), (9, 0, 0)])]⟩
   publicInput := [(26, 0, 0), (9, 0, 0)]
   streams := []
+
+/-- `range_wide.py`. -/
+def prog_range_wide : TestProgram where
+  name := "range_wide"
+  program := ⟨[
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 11 (.letHintWitness "x" "x"),
+        .mk 12 (.assertLt (.var "x") (.const 65537)),
+        .mk 13 (.let_ "p" (.gpow 0)),
+        .mk 14 (.store (.var "p") (.lit 1) (.var "x")),
+        .mk 15 (.store (.var "p") .gen (.var "x")),
+        .mk 16 (.ret [])] }],
+    []⟩
+  publicInput := [(72058698282434910, 0, 0), (72058698282434910, 0, 0)]
+  streams := [("x", [[(72058698282434910, 0, 0)]])]
 
 /-- `runtime_loop.py`. -/
 def prog_runtime_loop : TestProgram where
@@ -510,7 +545,30 @@ def prog_wots_walk : TestProgram where
   publicInput := [(5424567347477364969, 11320273246001258297, 0), (13399249004939818843, 6414592463089217630, 0)]
   streams := []
 
+/-- `zero_power.py`. -/
+def prog_zero_power : TestProgram where
+  name := "zero_power"
+  program := ⟨[
+    { name := "one", params := [], returnShapes := [.scalar],
+      inline := false,
+      body := [
+        .mk 11 (.letHintWitness "x" "x"),
+        .mk 12 (.assertEq (.var "x") (.lit 1)),
+        .mk 13 (.ret [(.var "x")])] }, 
+    { name := "main", params := [], returnShapes := [],
+      inline := false,
+      body := [
+        .mk 17 (.let_ "y" (.pow (.call "one" []) (.lit 0))),
+        .mk 18 (.letHintWitness "z" "x"),
+        .mk 19 (.let_ "p" (.gpow 0)),
+        .mk 20 (.store (.var "p") (.lit 1) (.var "z")),
+        .mk 21 (.store (.var "p") .gen (.var "y")),
+        .mk 22 (.ret [])] }],
+    []⟩
+  publicInput := [(5, 0, 0), (1, 0, 0)]
+  streams := [("x", [[(1, 0, 0)], [(5, 0, 0)]])]
+
 /-- Every test program. -/
-def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_loop_scopes, prog_match, prog_match_arms, prog_nested, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk]
+def all : List TestProgram := [prog_conditionals, prog_const_params, prog_fibonacci, prog_hash_heap_chain, prog_hash_slices, prog_heapbuf_dyn, prog_hint, prog_identities, prog_inline, prog_loop_scopes, prog_match, prog_match_arms, prog_match_builtin, prog_nested, prog_range_wide, prog_runtime_loop, prog_scoping, prog_unroll, prog_wots_walk, prog_zero_power]
 
 end LeanVMTests.Guest.Programs
