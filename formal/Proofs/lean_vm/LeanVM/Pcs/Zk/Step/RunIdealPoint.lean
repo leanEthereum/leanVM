@@ -128,7 +128,7 @@ theorem point_cons_le (m : Vector K (2 ^ (choice.n + 2)))
         Pr{let u ← $ᵗ (Fin (choice.n + 2) → E)}[¬((List.ofFn u).all fun x ↦ !inK x) = true] *
           η' + ENNReal.ofReal (plantErr N) := by
   rw [gameStrategy, map_runTrace_query]
-  refine plant_step hvalid st hs hinv _ _ (fun u ↦ ((List.ofFn u).all fun x ↦ !inK x) = true) _
+  refine plant_step_proved hvalid st hs hinv _ _ (fun u ↦ ((List.ofFn u).all fun x ↦ !inK x) = true) _
     η' ?_
   rintro ⟨⟨z1, z2⟩, st'⟩ hw u ⟨h1, h2, hg, hpt, hs', hinv'⟩
   dsimp only at h1 h2 hg hpt hs' hinv'
