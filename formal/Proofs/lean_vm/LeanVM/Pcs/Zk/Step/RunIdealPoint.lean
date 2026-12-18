@@ -196,6 +196,7 @@ theorem pErr_attempts_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) (N
     ENNReal.ofReal_mul (by positivity)]
   exact add_le_add le_rfl (mul_le_mul' (prEvent_refused_le hvalid) le_rfl)
 
+set_option exponentiation.threshold 600 in
 /-- **The accepted out-of-domain point against the ideal commitment.** Let `A` be a set of
 points, for each layout, that the out-of-domain point of the ideal commitment meets with
 probability at most `δ`. Then in the run of the strategy on any table, after the choice of a
@@ -212,13 +213,13 @@ theorem acceptedPoint_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q :
           ∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove choice.n) × q.Answer) ∈ τ ∧
             (z.2.all fun x ↦ !inK x) = true ∧ A choice.n choice.logInvRate z.1}[b] ≤
       δ + ENNReal.ofReal (freshError Q) := by
-  by_cases hsmall : Q + 2 ^ 40 ≤ 2 ^ 191
+  by_cases hsmall : Q + 2 ^ 36 ≤ 2 ^ 191
   swap
   · have h1 : (1 : ℝ) ≤ freshError Q := by
-      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 40 := by exact_mod_cast (not_le.mp hsmall).le
+      have hbig : (2 : ℝ) ^ 191 ≤ (Q : ℝ) + 2 ^ 36 := by exact_mod_cast (not_le.mp hsmall).le
       unfold freshError
       have := (one_le_div (by positivity : (0 : ℝ) < 2 ^ 191)).mpr hbig
-      have h20 : (0 : ℝ) ≤ 20 / 2 ^ 128 := by positivity
+      have h20 : (0 : ℝ) ≤ ((Q : ℝ) + 2 ^ 36) / 2 ^ 309 := by positivity
       linarith
     calc _ ≤ (1 : ℝ≥0∞) := prEvent_le_one _
       _ = ENNReal.ofReal 1 := ENNReal.ofReal_one.symm
