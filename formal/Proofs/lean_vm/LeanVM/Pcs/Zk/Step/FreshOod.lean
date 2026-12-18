@@ -251,6 +251,173 @@ theorem prEvent_cap_eq (k : Common.KCap) :
   rw [SampleableType.prEvent_uniformSample_eq_singleton, Common.card_kCap, one_div, Nat.cast_pow,
     Nat.cast_ofNat]
 
+/-! ## The calls of the point -/
+
+/-- **The inputs of a list are new** at a state (`FreshAt`). -/
+def Ready (s : RomSim) (c : RomCache) (xs : List Common.SState) : Prop := ∀ x ∈ xs, FreshAt s c x
+
+/-- **The inputs of a list are answered outside `K`**: each is an edge of the simulator, to a
+state whose coordinate is not in `K`. -/
+def Settled (s : RomSim) (xs : List Common.SState) : Prop :=
+  ∀ x ∈ xs, ∃ y, Common.forwardLookup s.edges x = some y ∧
+    inK (oodCoord (SState.ofRpm y)) = false
+
+/-- **The error of one coordinate**: its answer has the coordinate in `K`, `2^-128`, or the
+capacity of the inputs, `2^-512`, after which the simulator would root the next inputs at it. -/
+noncomputable def coordError : ℝ≥0∞ := 1 / 2 ^ 128 + 1 / 2 ^ 512
+
+/-- The point the simulator asks at depends on the input's rooted path alone. -/
+theorem simKey_congr {s s' : RomSim} {x : Common.SState}
+    (h : Common.chainOf s'.chains x = Common.chainOf s.chains x) : simKey s' x = simKey s x := by
+  unfold simKey
+  rw [h]
+
+/-- A rooted state of another capacity roots no path of the input. -/
+theorem chainOf_cons_of_ne {chains : List (Common.SState × List Common.SBlock)}
+    {y x : Common.SState} {path : List Common.SBlock} (h : y.2 ≠ x.2) :
+    Common.chainOf ((y, path) :: chains) x = Common.chainOf chains x := by
+  simp [Common.chainOf, h]
+
+theorem forwardLookup_cons_of_ne {edges : Common.PermutationEdges Common.SState}
+    {x y x' : Common.SState} (h : x ≠ x') :
+    Common.forwardLookup ((x, y) :: edges) x' = Common.forwardLookup edges x' := by
+  simp [Common.forwardLookup, h]
+
+theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.SState)
+    (x y : Common.SState) : Common.forwardLookup ((x, y) :: edges) x = some y := by
+  simp [Common.forwardLookup]
+
+/-- **After a new input is answered** by a state of another capacity whose coordinate is not in
+`K`, the other inputs of that capacity are still new, and the input is answered outside `K` with
+those that were. -/
+theorem ready_settled_next {s : RomSim} {c : RomCache} {x : Common.SState} {cap : Common.KCap}
+    {xs done : List Common.SState} {s' : RomSim} {c' : RomCache} {y : Common.SState}
+    (hx : Common.forwardLookup s.edges x = none) (hxcap : x.2 = cap) (hxn : x ∉ xs)
+    (hcap : ∀ x' ∈ xs, x'.2 = cap) (hready : Ready s c xs) (hsettled : Settled s done)
+    (he : s'.edges = (x, y) :: s.edges)
+    (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
+    (hk : ∀ t, t ≠ simKey s x → c' t = c t)
+    (hy1 : y.2 ≠ cap) (hy2 : inK (oodCoord (SState.ofRpm y)) = false) :
+    Ready s' c' xs ∧ Settled s' (done ++ [x]) := by
+  constructor
+  · intro x' hx'
+    have hne : x ≠ x' := fun e ↦ hxn (e ▸ hx')
+    have hch : Common.chainOf s'.chains x' = Common.chainOf s.chains x' := by
+      rcases hc with hc | ⟨path, hc⟩
+      · rw [hc]
+      · rw [hc]
+        exact chainOf_cons_of_ne (by rw [hcap x' hx']; exact hy1)
+    refine ⟨by rw [he, forwardLookup_cons_of_ne hne]; exact (hready x' hx').1, ?_⟩
+    rw [simKey_congr hch, hk _ fun e ↦ hne (simKey_inj (by rw [hxcap, hcap x' hx']) e.symm)]
+    exact (hready x' hx').2
+  · intro d hd
+    rcases List.mem_append.mp hd with hd | hd
+    · obtain ⟨yd, h1, h2⟩ := hsettled d hd
+      refine ⟨yd, ?_, h2⟩
+      rw [he, forwardLookup_cons_of_ne fun e ↦ by rw [e, h1] at hx; cases hx]
+      exact h1
+    · obtain rfl := List.mem_singleton.mp hd
+      exact ⟨y, by rw [he]; exact forwardLookup_cons_self _ _ _, hy2⟩
+
+/-- **The calls of `π` at new inputs of one capacity settle them**: from a state at which the
+inputs are new and distinct, the calls leave each input an edge whose answer has its coordinate
+outside `K`, except with probability `coordError` for each. -/
+theorem prEvent_not_settled_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) :
+    ∀ (bs : List ι) (done : List Common.SState) (s : RomSim) (c : RomCache),
+      (bs.map fun b ↦ SState.toRpm (u b)).Nodup →
+      (∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap) →
+      Ready s c (bs.map fun b ↦ SState.toRpm (u b)) → Settled s done →
+      Pr{let w ← runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[
+          ¬ Settled w.1.2 (done ++ bs.map fun b ↦ SState.toRpm (u b))] ≤
+        bs.length * coordError := by
+  intro bs
+  induction bs with
+  | nil =>
+    intro done s c _ _ _ hd
+    rw [List.mapM_nil, runS_pure]
+    refine (prEvent_eq_zero_of_forall_mem_support _ _ fun a ha ↦ ?_).le.trans zero_le
+    simp only [support_pure, Set.mem_singleton_iff] at ha
+    subst ha
+    simpa using hd
+  | cons b bs ih =>
+    intro done s c hnd hcap hready hsettled
+    simp only [List.map_cons] at hnd hcap hready ⊢
+    obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
+    have hx : FreshAt s c (SState.toRpm (u b)) := hready _ List.mem_cons_self
+    obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
+    have hrun : runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
+        simStep (.forward (SState.toRpm (u b))) s c >>= fun w ↦
+          (fun v ↦ ((oodCoord (SState.ofRpm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
+            runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
+      rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
+      simp only [bind_map_left, bind_pure_comp, runS_map]
+    rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
+    refine (prEvent_bind_le_prEvent_add _ _
+      (fun y : Common.SState ↦ y.2 = cap ∨ inK (oodCoord (SState.ofRpm y)) = true) _
+      (ε := bs.length * coordError) fun y hy ↦ ?_).trans ?_
+    · rw [prEvent_map]
+      obtain ⟨hr, hs⟩ := ready_settled_next hx.1 (hcap _ List.mem_cons_self) hxn
+        (fun x' hx' ↦ hcap x' (List.mem_cons_of_mem _ hx'))
+        (fun x' hx' ↦ hready x' (List.mem_cons_of_mem _ hx')) hsettled (hnext y).1 (hnext y).2.1
+        (hnext y).2.2 (fun h ↦ hy (Or.inl h)) (Bool.eq_false_iff.mpr fun h ↦ hy (Or.inr h))
+      have := ih (done ++ [SState.toRpm (u b)]) (next y).1 (next y).2 hnd'
+        (fun x' hx' ↦ hcap x' (List.mem_cons_of_mem _ hx')) hr hs
+      simpa only [List.append_assoc, List.singleton_append] using this
+    · have hp : Pr{let y ← $ᵗ Common.SState}[
+          y.2 = cap ∨ inK (oodCoord (SState.ofRpm y)) = true] ≤ coordError :=
+        (prEvent_or_le _ _ _).trans (by
+          rw [coordError, add_comm]
+          exact add_le_add prEvent_oodCoord_inK (prEvent_cap_eq cap))
+      calc _ ≤ coordError + bs.length * coordError := add_le_add hp le_rfl
+        _ = ((b :: bs).length : ℝ≥0∞) * coordError := by
+          rw [List.length_cons]
+          push_cast
+          ring
+
+/-- **Inputs answered outside `K` are answered again by the same states**, and nothing
+changes. -/
+theorem runS_settled {ι : Type} (u : ι → KeccakState) :
+    ∀ (bs : List ι) (s : RomSim) (c : RomCache),
+      Settled s (bs.map fun b ↦ SState.toRpm (u b)) →
+      ∃ ys : List E,
+        runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c = pure ((ys, s), c) ∧
+          ∀ y ∈ ys, inK y = false
+  | [], s, c, _ => ⟨[], by rw [List.mapM_nil, runS_pure], by simp⟩
+  | b :: bs, s, c, h => by
+    obtain ⟨y, hy, hk⟩ := h (SState.toRpm (u b)) (by simp)
+    obtain ⟨ys, hrun, hys⟩ := runS_settled u bs s c fun x hx ↦
+      h x (by rw [List.map_cons]; exact List.mem_cons_of_mem _ hx)
+    refine ⟨oodCoord (SState.ofRpm y) :: ys, ?_, ?_⟩
+    · rw [List.mapM_cons, runS_bind, runS_map, runS_perm, simStep_hit c hy]
+      simp only [map_pure, pure_bind, bind_pure_comp, runS_map, hrun]
+    · intro z hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      exacts [hk, hys z hz]
+
+/-- **The point computed twice from new inputs has, the second time, a coordinate in `K`** with
+probability at most `coordError` for each coordinate. -/
+theorem prEvent_ood_inK_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) (bs : List ι)
+    (s : RomSim) (c : RomCache) (hnd : (bs.map fun b ↦ SState.toRpm (u b)).Nodup)
+    (hcap : ∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap)
+    (hready : Ready s c (bs.map fun b ↦ SState.toRpm (u b))) :
+    Pr{let w ← runS ((bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) >>= fun _ ↦
+        bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[∃ y ∈ w.1.1, inK y = true] ≤
+      bs.length * coordError := by
+  rw [runS_bind]
+  refine (prEvent_bind_le_prEvent_of_forall_eq_zero _ _
+    (fun w ↦ ¬ Settled w.1.2 (bs.map fun b ↦ SState.toRpm (u b))) _ fun w hw ↦ ?_).trans ?_
+  · obtain ⟨ys, hrun, hys⟩ := runS_settled u bs w.1.2 w.2 (not_not.mp hw)
+    rw [hrun]
+    refine prEvent_eq_zero_of_forall_mem_support _ _ fun a ha ↦ ?_
+    simp only [support_pure, Set.mem_singleton_iff] at ha
+    subst ha
+    rintro ⟨y, hy, hk⟩
+    rw [hys y hy] at hk
+    cases hk
+  · have := prEvent_not_settled_le u cap bs [] s c hnd hcap hready
+      fun _ h ↦ absurd h List.not_mem_nil
+    simpa only [List.nil_append] using this
+
 end LeanPcs.Zk
 
 end
