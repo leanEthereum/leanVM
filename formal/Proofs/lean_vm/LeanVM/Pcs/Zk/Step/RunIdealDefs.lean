@@ -15,7 +15,8 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
   (`Sized3`); the invariant of the simulator that the opening's first challenge needs (`SimInv`);
   the out-of-domain point of a root as edges of the simulator (`PointAt`); the seed of an opening
   as an edge (`SeedAt`); and the fresh start of an opening (`FreshStartAt`): every input of `π`
-  that holds the first round message's constant coefficient beside the sponge's capacity is new.
+  that holds the first round message's constant coefficient beside the sponge's capacity is new
+  and answered by `F` (`FreshF`).
 * **The challenges of level `0` that a history is within** (`coinsOf`, `within_coinsOf`), and the
   law of the opened positions when every challenge is fresh (`zkQueries`).
 * **The events of the strategy's histories** (`EvAtt`, `EvTail`), and an edge that holds the first
@@ -130,14 +131,25 @@ def PointAt (n logInvRate : Nat) (s : RomSim) (root : Digest320) (z : List E) : 
 def SeedAt (s : RomSim) (seed : KeccakState) : Prop :=
   ∃ x, SeedLike x ∧ Common.forwardLookup s.edges x = some (SState.toRpm seed)
 
+/-- **A new input of `π` that `F` answers**: it is no edge of the simulator, the simulator asks
+`F` at it, and `F` holds no answer there. Calls of `H` and programmed points keep it. -/
+def FreshF (s : RomSim) (c : RomCache) (x : Common.SState) : Prop :=
+  Common.forwardLookup s.edges x = none ∧ simKey s x = .inr x ∧ c (.inr x) = none
+
+/-- Such an input is new. -/
+theorem FreshF.freshAt {s : RomSim} {c : RomCache} {x : Common.SState} (h : FreshF s c x) :
+    FreshAt s c x :=
+  ⟨h.1, by rw [h.2.1]; exact h.2.2⟩
+
 /-- **The fresh start of an opening**, at the state `state` of the sponge after the batching
 challenge and the scalar `g` that the prover sends first: every input of `π` with the last nine
-lanes of `state` and `g` in its first three lanes is new (`FreshAt`). The inputs of the first
-duplex call that holds a message of the prover are such, whatever nonce is tried. -/
+lanes of `state` and `g` in its first three lanes is new and answered by `F` (`FreshF`). The
+inputs of the first duplex call that holds a message of the prover are such, whatever nonce is
+tried. -/
 def FreshStartAt (s : RomSim) (c : RomCache) (state : KeccakState) (g : E) : Prop :=
   ∀ x : Common.SState,
     (∀ i, 16 ≤ i → i < 25 → Keccak.lane (SState.ofRpm x) i = Keccak.lane state i) →
-      headOf x = g → FreshAt s c x
+      headOf x = g → FreshF s c x
 
 /-- **The state of the opening's run after the batching challenge** `ε`, drawn from the state
 `state` of the sponge: the program goes on from `ε`, the sponge holds `state`, and the history
