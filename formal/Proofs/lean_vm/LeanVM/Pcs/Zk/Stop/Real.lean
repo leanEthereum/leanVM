@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Pcs.Zk.Stop.Program
 public import LeanVM.Pcs.Zk.Calls
+public import LeanVM.Pcs.Zk.Shapes
+public import Common.RandomPermutationEager
 
 /-!
 # The real world with the stopped opening
@@ -436,7 +438,57 @@ theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A �
     obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
     exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
-set_option warningAsError false in
+/-- **A proof the stopped verifier rejects is not accepted with folds outside `K`.** If the
+verifier's run of the program accepts bytes with the folds its reported challenges give, outside
+`K`, the stopped program's run accepts them. -/
+theorem not_accept_of_stopped {p : ℕ → Prop} (V : VerifierProgram (List E))
+    (hT : Tracks p (fun cs a ↦ a.take Whir.initialFold = (cs.drop 1).take Whir.initialFold) [] V)
+    (st : PcsState) (folds : List E) (s : PcsState)
+    (hb : runH (M := Id) H π (stopInK 1 Whir.initialFold V) st = none)
+    (hrun : runH (M := Id) H π V st = some (folds, s))
+    (hall : (folds.take Whir.initialFold).all (fun x ↦ !inK x) = true) : False := by
+  obtain ⟨cs', hQ, himp⟩ := runH_stopInK_of_tracks H π V 1 Whir.initialFold [] st folds s hT hrun
+  rw [List.nil_append] at hQ
+  have := himp (by
+    rw [← hQ]
+    intro x hx
+    simpa using List.all_eq_true.1 hall x hx)
+  rw [hb] at this
+  exact absurd this (by simp)
+
+theorem id_bind_eq {α β : Type} (x : Id α) (f : α → Id β) : x >>= f = f x := rfl
+
+theorem id_pure_eq {α : Type} (x : α) : (pure x : Id α) = x := rfl
+
+/-- The end of the opening in the layout, on the bytes of the opening: the verifier's run of `V`,
+and the check that its folds are outside `K`. -/
+def endOf (V : VerifierProgram (List E)) (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ × ℕ))
+    (proof : Bytes) : Id (Option Bytes) := do
+  let some folds ← (do
+      let r ← runH (M := Id) H π V ⟨sp, proof, roots⟩
+      match r with
+      | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
+      | none => pure none) | pure none
+  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
+
+/-- **The end of the opening rejects the stopped run's bytes.** -/
+theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
+    (hT : Tracks p (fun cs a ↦ a.take Whir.initialFold = (cs.drop 1).take Whir.initialFold) [] V)
+    (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (front : Bytes)
+    (hb : ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
+      runH (M := Id) H π (stopInK 1 Whir.initialFold V) ⟨sp, front ++ back, roots⟩ = none)
+    (back : Bytes) : endOf H π V sp roots (front ++ back) = pure none := by
+  unfold endOf
+  rcases hrun : runH (M := Id) H π V ⟨sp, front ++ back, roots⟩ with _ | ⟨folds, s⟩
+  · simp only [id_bind_eq, id_pure_eq]
+  · by_cases hemp : s.proof.isEmpty = true
+    · by_cases hall : (folds.take Whir.initialFold).all (fun x ↦ !inK x) = true
+      · exact (not_accept_of_stopped H π V hT _ folds s (hb back roots) hrun hall).elim
+      · simp only [id_bind_eq, id_pure_eq, hemp, hall, ↓reduceIte]
+        rfl
+    · simp only [id_bind_eq, id_pure_eq, hemp]
+      rfl
+
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/
@@ -444,7 +496,38 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkValid n logInvRate)
     (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
     Prover.Zk.proveH (M := Id) H π committed p fuel =
       zkProveStopH (M := Id) H π committed p fuel := by
-  sorry -- TODO(ZK, part 2, WP-R)
+  obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid
+  unfold Prover.Zk.proveH zkProveStopH
+  split
+  · rfl
+  · simp only [Prover.proveH, proveStopH, verifyFoldsH, hl, id_bind_eq]
+    generalize oodPointWith π _ _ = oodPoint
+    generalize claimSeedWith π _ _ _ = seed
+    have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
+      (point p).toList (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue
+    rcases runFromH_stop_cases H π fuel (verifyWhir (first :: rest) (n + 2) (point p).toList
+      (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue) 1 Whir.initialFold
+      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (point p).toList oodPoint))
+      ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
+      h | ⟨front, hf, hp, hb⟩
+    · simp only [Option.map_some] at h
+      rw [h]
+      rfl
+    · simp only [Option.map_some] at hf hp
+      rw [hf]
+      dsimp only
+      have e := endOf_none H π (verifyWhir (first :: rest) (n + 2) (point p).toList
+        (committed.claimAt (point p)).value oodPoint committed.commitment.oodValue) hT
+        ⟨seed, [], none⟩
+        [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,
+          Shape.lanes ⟨n + 2, logInvRate⟩)] front (fun back roots ↦ hb back roots)
+      have e0 := e []
+      rw [List.append_nil] at e0
+      split
+      · next proof hR1 =>
+        obtain ⟨back, rfl⟩ := hp proof hR1
+        exact (e back).trans e0.symm
+      · exact e0.symm
 
 end Fixed
 
