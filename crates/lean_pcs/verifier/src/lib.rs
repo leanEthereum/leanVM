@@ -24,6 +24,7 @@
 
 mod hash;
 mod params;
+pub mod zk;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
 pub use params::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
@@ -142,13 +143,8 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
 }
 
 /// Verifies the opening on `config`: one WHIR opening of the claim and of the commitment's out-of-domain claim,
-/// batched by a challenge `epsilon`, every lane of level 0 committed.
-///
-/// # Errors
-///
-/// Returns the error of the first check that fails.
-#[doc(hidden)]
-pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
+/// batched by a challenge `epsilon`, every lane of level 0 committed. Returns the fold challenges, level 0's first.
+fn verify_folds(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<Vec<E>, VerifierError> {
     require(config.log_n == claim.n(), VerifierError::WhirShape)?;
     let commitment = &claim.commitment;
     let ood_point = ood_point(claim.n() as u8, &commitment.root);
@@ -158,8 +154,19 @@ pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Resul
     let target = claim.value + epsilon * commitment.ood;
     let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    verify_whir::<ShakeTree>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
-    transcript.finish().map(drop)
+    let folds = verify_whir::<ShakeTree>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
+    transcript.finish()?;
+    Ok(folds)
+}
+
+/// Verifies the opening on `config`.
+///
+/// # Errors
+///
+/// Returns the error of the first check that fails.
+#[doc(hidden)]
+pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
+    verify_folds(claim, config, proof).map(drop)
 }
 
 /// Verifies the opening at the rate exponent `log_inv_rate`.

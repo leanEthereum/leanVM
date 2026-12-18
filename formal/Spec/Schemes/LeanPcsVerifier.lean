@@ -15,7 +15,9 @@ claims, batched by a challenge `ε`, for `securityBits` bits of security, with t
 * the query counts are leanPCS's own (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
-It is not zero knowledge: an opening reveals linear functions of the words.
+It is not zero knowledge: an opening reveals linear functions of the words. The zero-knowledge
+layout (`Zk`, at the end) commits data inside a table four times larger whose other words are
+uniform, and a claim on the data is a claim on the table.
 
 ## The protocol, in order
 
@@ -337,9 +339,10 @@ def foldRounds (bits : Nat) : Nat → E → VerifierProgram (List E × E)
     return (challenge :: point, final)
 
 /-- **One level of the opening and every level after it**: the stock `whirLevels`, with a grind
-before each fold challenge of a level (`foldRounds`). -/
+before each fold challenge of a level (`foldRounds`). It returns the fold challenges, those of
+level `0` first. -/
 def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
-    Nat → List Level → WhirState → VerifierProgram Unit
+    Nat → List Level → WhirState → VerifierProgram (List E)
   | _, [], _ => VerifierProgram.fail
   | index, ⟨level, foldGrindingBits⟩ :: rest, s => do
     let (alphas, claim) ← foldRounds foldGrindingBits level.fold s.claim
@@ -363,6 +366,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
         (fun weight glued ↦ weight + glued.scalar * glued.weightAt (point.drop glued.foldStart))
         (evaluateBasis (point.drop laneFolds ++ point.take laneFolds))
       VerifierProgram.require (weight * multilinearEval folded tail = claim)
+      return s.alphas
     | ⟨next, _⟩ :: _ => do
       -- A level before the last: the next commitment, its out-of-domain sample, then the queries
       -- and `λ`, one message under one grind.
@@ -382,9 +386,9 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
 /-- **The verifier's program of the opening** on `levels` of the claim `(point, value)` and of the
 out-of-domain claim `(oodPoint, oodValue)` on `2^n` words, the root of level `0` being commitment
 `0`: a challenge `ε` batches the two claims, the target `value + ε oodValue` and the weight
-`eq(point, ·) + ε eq(oodPoint, ·)`. -/
+`eq(point, ·) + ε eq(oodPoint, ·)`. It returns the fold challenges, those of level `0` first. -/
 def verifyWhir (levels : List Level) (n : Nat) (point : List E) (value : E) (oodPoint : List E)
-    (oodValue : E) : VerifierProgram Unit := do
+    (oodValue : E) : VerifierProgram (List E) := do
   let epsilon ← VerifierProgram.sampleChallenge
   whirLevels n ((levels.head?.map (·.whir.fold)).getD 0)
     (fun x ↦ eqEval point x + epsilon * eqEval oodPoint x) 0 levels
@@ -465,11 +469,12 @@ def claimSeedWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim sh
   let digest ← shake256_320With π (claimBytes shape commitment claim)
   π (seedInput #v[digest[0], digest[1], digest[2], digest[3]] #v[digest[4], 0, 0, 0])
 
-/-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`. It rejects a
-shape with no levels, and otherwise runs `verifyWhir` from `claimSeedWith`, the root of level `0`
-as commitment `0`, its leaves of `2^(ℓ_0)` words. Every byte of the proof must be read. -/
-def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) : M Bool :=
+/-- **The fold challenges of an accepted opening** of `claim` on `commitment` at a shape, over
+`π`, those of level `0` first, or none if the opening is rejected. It rejects a shape with no
+levels, and otherwise runs `verifyWhir` from `claimSeedWith`, the root of level `0` as commitment
+`0`, its leaves of `2^(ℓ_0)` words. Every byte of the proof must be read. -/
+def verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (proof : Proof) : M (Option (List E)) :=
   match ladder shape.n shape.logInvRate with
   | some levels@(first :: _) => do
     let oodPoint ← oodPointWith π shape commitment.root
@@ -478,9 +483,15 @@ def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape
       verifyWhir levels shape.n claim.point.toList claim.value oodPoint commitment.oodValue
     let roots := [(commitment.root, levelHeight shape.n first.whir, shape.lanes, shape.lanes)]
     match ← run π program ⟨⟨seed, [], none⟩, proof, roots⟩ with
-    | some (_, s) => pure s.proof.isEmpty
-    | none => pure false
-  | _ => pure false
+    | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
+    | none => pure none
+  | _ => pure none
+
+/-- **The verifier of an opening** of `claim` on `commitment` at a shape, over `π`: whether the
+opening is accepted (`verifyFoldsWith`). -/
+def verifyWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
+    (proof : Proof) : M Bool := do
+  pure (← verifyFoldsWith π shape commitment claim proof).isSome
 
 /-- **The verifier on bytes**, over `π`: it decodes the claim at the rate exponent `logInvRate`
 (`decodeClaim`) and verifies the opening `proof` of it. The bytes do not hold the rate exponent. -/
@@ -490,6 +501,60 @@ def verifyBytesWith (logInvRate : Nat) (bytes proof : Bytes) : M Bool :=
   | some ⟨shape, commitment, claim⟩ => verifyWith π shape commitment claim proof
 
 end Verify
+
+/-! ## The zero-knowledge layout
+
+Data of `2^n` words is committed inside a table of `2^(n+2)` words, `64` lanes of `2^(n-4)` cells,
+whose other words are uniform in `K`. The data lies in the lanes of even index, in the half of
+their cells whose top bit is one. A claim on the data at a point `p` is the claim on the table at
+`Zk.point p`, and its opening is an ordinary opening.
+
+Such an opening hides the data beyond the claim's value from an honest verifier if `p` hides it
+(`Zk.hides`) and neither the commitment's out-of-domain point nor a fold challenge of level `0`
+has a coordinate in `K`. The honest prover commits again or gives no opening otherwise
+(`Prover.Zk`). -/
+
+/-- Whether `x` lies in `K`. -/
+def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)
+
+namespace Zk
+
+/-- The smallest number of variables of a table in the layout. -/
+def minVariables : Nat := 18
+
+/-- **Where a table of `2^(n+2)` words holds the data**: at index `i`, cell `x` of lane `s`, the
+word `x - 2^(n-5) + 2^(n-5) (s / 2)` of the data if `s` is even and `x ≥ 2^(n-5)`, and none
+otherwise. -/
+def dataWord (n i : Nat) : Option Nat :=
+  let half := 2 ^ (n - 5)
+  let x := i % (2 * half)
+  let s := i / (2 * half)
+  if s % 2 = 0 ∧ half ≤ x then some (x - half + half * (s / 2)) else none
+
+/-- **The table of data and masks**: the data where the layout holds it (`dataWord`), and the
+words of `masks` elsewhere. -/
+def table {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ (n + 2))) :
+    Vector K (2 ^ (n + 2)) :=
+  Vector.ofFn fun i ↦ match dataWord n i.val with
+    | some j => data.toArray.getD j 0
+    | none => masks[i]
+
+/-- **The point of the table at which it takes the value of the data at `p`**: `p` with the
+coordinate `1` at the top cell bit and the coordinate `0` at the first lane bit, before its last
+five coordinates. -/
+def point {n : Nat} (p : Vector E n) : Vector E (n + 2) :=
+  Vector.ofFn fun i ↦
+    if i.val < n - 5 then p.toArray.getD i.val 0
+    else if i.val = n - 5 then 1
+    else if i.val = n - 4 then 0
+    else p.toArray.getD (i.val - 2) 0
+
+/-- **A point hides the data**: two of its cell coordinates, all but its last five, are outside
+`K`. -/
+def hides {n : Nat} (p : Vector E n) : Bool :=
+  decide (2 ≤ ((p.toList.take (n - 5)).filter fun x ↦ !inK x).length)
+
+end Zk
 
 end LeanPcs
 

@@ -12,11 +12,11 @@ workspace = true
 lean_pcs_verifier = { path = "../verifier" }
 pcs = { package = "stable_pcs", path = "../../stable_prover/pcs" }
 primitives = { package = "stable_primitives", path = "../../stable_prover/primitives" }
+rand.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 
 [dev-dependencies]
-rand.workspace = true
 primitives = { package = "stable_primitives", path = "../../stable_prover/primitives", features = ["test-util"] }
 allocator.workspace = true
 bench_harness.workspace = true

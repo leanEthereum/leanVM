@@ -6,7 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{Committed, commit, commit_at_rate, open};
+use crate::{Committed, commit, commit_at_rate, open, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -200,4 +200,28 @@ fn the_bytes_are_pinned() {
         assert_eq!(hex(&claim.encode()), claim_hash, "claim, shape {shape:?}");
         assert_eq!(hex(&proof), proof_hash, "proof, shape {shape:?}");
     }
+}
+
+/// An opening in the zero-knowledge layout is an ordinary opening of the table, whose claim is the value of the data
+/// at the point, and a point in `K` gets none.
+#[test]
+fn a_zero_knowledge_opening_claims_the_data() {
+    let mut rng = StdRng::seed_from_u64(23);
+    let data = words(16, &mut rng);
+    let p = point(16, &mut rng);
+    let committed = zk::commit(&data, &mut rng);
+    let commitment = committed.commitment();
+    let (claim, proof) = zk::open(committed, &p).expect("good challenges");
+    assert!(verify(&claim, &proof));
+    assert_eq!(
+        (claim.commitment, &claim.point),
+        (commitment, &lean_pcs_verifier::zk::point(&p))
+    );
+    let field_point: Vec<F192> = p.iter().map(|&x| F192::from(x)).collect();
+    let value = primitives::multilinear::mle_eval_par(&data, &field_point);
+    assert_eq!(claim.value, E::from(value));
+    let in_k: Vec<E> = (0..16).map(|i| E::new(i, 0, 0)).collect();
+    assert!(zk::open(zk::commit(&data, &mut rng), &in_k).is_none());
+    assert!(zk::prove(&data, &in_k, &mut rng).is_none());
+    assert!(zk::prove(&data, &p, &mut rng).is_some_and(|(claim, proof)| verify(&claim, &proof)));
 }

@@ -17,6 +17,9 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are det
   steps: leanVM's honest prover of the WHIR levels (`LeanVM.Prover.levelsA`) with a grind before
   each fold challenge, from the weight table of the two batched claims. Its only search is the
   proof-of-work nonce search of each grind, bounded by `fuel`.
+* **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
+  whose other words are the prover's coins, and the opening of a claim on the data, with the
+  cases in which the prover commits again or gives no opening.
 -/
 
 @[expose] public section
@@ -205,6 +208,37 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
   let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
   LeanPcs.Prover.runFrom π fuel verifier (some prover) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
+
+/-! ## The zero-knowledge layout -/
+
+/-- **The honest commitment to data in the zero-knowledge layout**, over `π`, at the rate exponent
+`logInvRate`, with the prover's coins `masks`, each a table of uniform words. It commits to the
+table of the data and the first masks (`Zk.table`), and takes the next masks while the
+commitment's out-of-domain point has a coordinate in `K`. It is none if the table has fewer than
+`2^Zk.minVariables` words, if the shape has no levels, or if every masks of the list is refused. -/
+def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
+    List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
+  | [] => pure none
+  | masks :: rest => do
+    if n + 2 < LeanPcs.Zk.minVariables then return none
+    let some committed ← LeanPcs.Prover.commit π ⟨n + 2, logInvRate⟩
+      (LeanPcs.Zk.table data masks) | pure none
+    let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
+    if oodPoint.all fun x ↦ !inK x then return some committed
+    Zk.commit logInvRate data rest
+
+/-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the
+data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data
+(`Zk.hides`), if `prove` gives none, or if a fold challenge of level `0` of the opening lies in
+`K`: the prover then commits again. -/
+def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
+    (fuel : Nat) : M (Option Proof) := do
+  if !LeanPcs.Zk.hides p then return none
+  let point := LeanPcs.Zk.point p
+  let some proof ← LeanPcs.Prover.prove π committed point fuel | pure none
+  let some folds ← verifyFoldsWith π ⟨n + 2, logInvRate⟩ committed.commitment
+    (committed.claimAt point) proof | pure none
+  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Run
 

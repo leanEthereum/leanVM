@@ -2,6 +2,8 @@
 //! extension at a point of `E^n`, a [`PcsClaim`]. The commitment and the opening are the stable prover's WHIR
 //! (`pcs`), in a Merkle tree of SHAKE256-320.
 
+pub mod zk;
+
 #[cfg(test)]
 mod tests;
 

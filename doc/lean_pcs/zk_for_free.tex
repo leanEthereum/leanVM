@@ -1,0 +1,155 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+
+\newcommand{\K}{\mathbb{K}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\eq}{\mathrm{eq}}
+\newcommand{\What}{\widehat{W}}
+\newcommand{\cube}[1]{\{0,1\}^{#1}}
+\newcommand{\lane}{\mathrm{lane}}
+\newcommand{\cell}{\mathrm{cell}}
+\definecolor{data}{HTML}{9FD8A4}
+\definecolor{rand}{HTML}{F4B6B6}
+\setlist{nosep}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\title{Zero knowledge for leanPCS, for free}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-3.5em}
+
+\begin{tcolorbox}[colback=gray!6,colframe=gray!45,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+\textbf{The problem.} leanPCS commits to a table of $64$-bit words and proves its value at a point. The proof leaks: it shows values of the table's encoding, and partial sums of the claim.
+
+\textbf{The trick.} Hide the table inside one four times larger, filled with random words. A claim on the data is then an ordinary claim on the large table, and its proof reveals nothing about the data beyond the claimed value. The protocol does not change: same prover, same verifier, same proof. The prover just works on four times more words.
+\end{tcolorbox}
+
+\section{What a proof shows}
+
+Words live in $\K = \mathbb{F}_{2^{64}}$ and the verifier's challenges in $\E = \mathbb{F}_{2^{192}}$, a cubic extension. The characteristic is $2$, so $+$ and $-$ are the same. For a point $p$ and an index $i$ read in bits, $\eq(p, i) := \prod_b (1 + p_b + i_b)$, and the multilinear extension of a table $g$ is $g(p) = \sum_i g(i)\, \eq(p, i)$.
+
+\textbf{Committing.} A table $f$ of $2^n$ words is cut into $64$ \emph{lanes} of $2^d$ \emph{cells}, $n = d + 6$: a point of $\E^n$ has $d$ cell coordinates, then $6$ lane coordinates. Each lane is read as a polynomial of degree below $2^d$ and evaluated at $2^{d+1}$ points of $\K$. A \emph{row} is the $64$ lane values at one point, and a Merkle tree is built over the rows. The commitment is the root, with one value $o := f(z)$ at a point $z$ derived from the root.
+
+\textbf{Proving $f(P) = v$.} The verifier sends $\varepsilon$, and the claim becomes $\sum_i f(i)\, W(i) = v + \varepsilon\, o$ with $W := \eq(P, \cdot) + \varepsilon\, \eq(z, \cdot)$. The prover first folds the $64$ lanes into one: six sumcheck rounds, one per lane bit, with challenges $\alpha = (\alpha_1, \dots, \alpha_6)$. It commits to the result $f_1 := \sum_u \eq(\alpha, u)\, (\text{lane } u)$, and the verifier opens the rows of $f$ at a few positions. From there on the proof is about $f_1$ only.
+
+\textbf{So the verifier sees:} (a) the values $o$ and $v$; (b) six round polynomials; (c) a few rows of $f$; (d) the rest of the proof, computed from $f_1$; (e) the Merkle digests next to the opened rows.
+
+One fact about (b). For $c \in \{P, z\}$, let $\phi_c(u)$ be lane $u$ read at the cell coordinates of $c$, extended multilinearly to $u \in \E^6$. Round $i$ shows $\phi_P$ and $\phi_z$, each on one line: its first $i - 1$ coordinates are the challenges so far, the next is free, the others are the lane coordinates of $c$.
+
+\section{The layout}
+
+The data $D$, of $2^{n-2}$ words, sits in a table $f$ of $2^n$ words. Two bits say where.
+\begin{itemize}
+  \item $h$, the top cell bit. The data is in the half $h = 1$ of its lanes. The half $h = 0$ of \emph{every} lane is random.
+  \item $a$, the first lane bit, which is \emph{the first one that the prover folds}. The data is in the lanes with $a = 0$. The $32$ lanes with $a = 1$ are random: the \emph{partner lanes}.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[x=0.62cm,y=0.30cm,every node/.style={font=\footnotesize}]
+  \foreach \l in {0,...,7} {
+    \pgfmathtruncatemacro\a{mod(\l,2)}
+    \ifnum\a=0
+      \fill[rand] (\l,0) rectangle ++(0.9,4);
+      \fill[data] (\l,4) rectangle ++(0.9,4);
+      \node at (\l+0.45,6) {$D$};
+      \node at (\l+0.45,2) {$A$};
+    \else
+      \fill[rand] (\l,0) rectangle ++(0.9,8);
+      \node at (\l+0.45,6) {$S$};
+      \node at (\l+0.45,2) {$A$};
+      \draw[densely dotted] (\l,4) -- ++(0.9,0);
+    \fi
+    \draw (\l,0) rectangle ++(0.9,8);
+    \node[below] at (\l+0.45,0) {\l};
+  }
+  \node[below] at (8.6,0) {$\cdots$};
+  \node[anchor=east] at (-0.2,6) {$h = 1$};
+  \node[anchor=east] at (-0.2,2) {$h = 0$};
+  \node[anchor=west] at (9.6,7) {the first $8$ of the $64$ lanes};
+  \fill[data] (9.7,4.4) rectangle ++(0.5,1.0); \draw (9.7,4.4) rectangle ++(0.5,1.0);
+  \node[anchor=west] at (10.4,4.9) {the data};
+  \fill[rand] (9.7,2.2) rectangle ++(0.5,1.0); \draw (9.7,2.2) rectangle ++(0.5,1.0);
+  \node[anchor=west] at (10.4,2.7) {random words of $\K$};
+\end{tikzpicture}
+\end{center}
+
+So each lane is $A + \What\, B$: $A$ is its half $h = 0$ and $B$ its half $h = 1$, both of degree below $2^{d-1}$, and $\What$ is a fixed polynomial of degree $2^{d-1}$. Index the lanes by $u = (a, u_B)$ with $u_B \in \cube{5}$, and write $\alpha = (\alpha_1, \alpha_B)$. In a data lane, $B$ is a piece $D_{u_B}$ of the data. In a partner lane we call it $S_{u_B}$.
+
+A claim $D(p) = v$ is the claim $f(P) = v$, where $P$ is $p$ with two more coordinates: $1$ at $h$ and $0$ at $a$. The weight $\eq(P, \cdot)$ is zero outside the data.
+
+\section{Why it hides: three ideas}
+
+\textbf{1. The random halves hide the rows.} A row shows $A(y) + \What(y)\, B(y)$ for each lane. $A$ is a random polynomial of degree below $2^{d-1}$, so its values at up to $2^{d-1}$ points are uniform.
+
+\textbf{2. The partner lanes hide the folded table.} Most of the proof is about $f_1$, so think of $f_1$ as public. Its half $h = 1$ is
+$$(1 + \alpha_1) \sum_{u_B} \eq(\alpha_B, u_B)\, D_{u_B} \;+\; \alpha_1 \sum_{u_B} \eq(\alpha_B, u_B)\, S_{u_B} .$$
+Careful: one random word does not hide a word here. If $x, r \in \K$ and $\alpha \in \E$, then $(1 + \alpha)\, x + \alpha\, r = x + \alpha\, (x + r)$ gives $x$ back. But each cell of $f_1$ gets \emph{thirty-two} random words, one per partner lane, with the weights $\eq(\alpha_B, u_B)$. These weights span $\E$ over $\K$, so the sum is uniform in $\E$.
+
+\textbf{3. Folding $a$ first hides the sumcheck.} The six round polynomials show $\phi_P$ on six lines, which form a chain from the lane coordinates of $P$ to $\alpha$. On a data lane $\phi_P$ is the data, and on a partner lane it is a function $\sigma$ of the masks. As $a$ is folded first, the chain leaves the data lanes at once: after round one, all that it reads is the mix $(1 + \alpha_1)\, D + \alpha_1\, \sigma$, at six points. The masks can set $\sigma$ freely at five of them, and the sixth is $\alpha$, where $f_1$ already decides. Had $a$ been folded last, five lines would lie inside the data lanes, and five values of the data would leak.
+
+\section{The statement, and a sketch of its proof}
+
+Call \emph{view} the parts (a) to (c) with $f_1$. For fixed challenges it is linear in $f$ over $\K$, and (d) is computed from it.
+
+\begin{tcolorbox}[colback=white,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+\textbf{Theorem.} Let $p$ be a point with two cell coordinates outside $\K$, and $D$, $D'$ two data tables with $D(p) = D'(p)$. Commit each with uniform random words $R$. Then the two views have the same distribution, for all challenges outside a bad set. The prover restarts on the bad challenges it can see, and the others have probability below $2^{-186}$.
+\end{tcolorbox}
+
+So a simulator needs only the claimed value: it runs the honest prover on any data with that value.
+
+\textbf{It is enough to cancel.} Let $\delta := D + D'$, so $\delta(p) = 0$. Suppose that some random words $\rho$ in $\K$ make the view of $\delta$ committed with $\rho$ equal to zero. Then the view of $D'$ with $R$ is the view of $D$ with $R + \rho$, and $R + \rho$ is as uniform as $R$. So we look for such a $\rho$, that is for halves $A$ and $S$ with:
+\begin{itemize}
+  \item \textbf{(fold)} $f_1 = 0$;
+  \item \textbf{(rows)} $A(y) = \What(y)\, B(y)$ in every lane, at every opened point $y$;
+  \item \textbf{(lines)} $\phi_P$ and $\phi_z$ are zero on their six lines. This kills the round polynomials, and $o$.
+\end{itemize}
+A multilinear function is linear on a line, and consecutive lines meet. So (lines) asks $\phi_P$ and $\phi_z$ to vanish at seven points each, and the last one is $\alpha$, where (fold) already gives it.
+
+\textbf{Stage 1: the partner halves $S$.} The half $h = 1$ of (fold) is, cell by cell,
+$$\sum_{u_B} \eq(\alpha_B, u_B)\; S_{u_B} \;=\; \frac{1 + \alpha_1}{\alpha_1} \sum_{u_B} \eq(\alpha_B, u_B)\; \delta_{u_B} .$$
+Each cell asks to write an element of $\E$ as a combination of the $32$ weights with coefficients in $\K$. The weights span $\E$ over $\K$, so there are solutions, with $29$ free words per cell. This freedom is enough to put $\sigma$ where the lines of $P$ want it, at the five points that are not $\alpha$.
+
+\textbf{Stage 2: the halves $A$.} Now (rows) gives the value of each $A$ at the opened points. Pick three lanes whose weights $\eq(\alpha, u)$ are a basis of $\E$ over $\K$. In the $61$ others, let $A$ be the interpolating polynomial. In the three, solve the half $h = 0$ of (fold), cell by cell. These three then meet their rows for free: at an opened point, the weighted sum of all $64$ row conditions is zero by (fold), $61$ of its terms are zero, and three values of $\K$ with independent weights must be zero.
+
+\textbf{Stage 3: the lines of $z$.} Stage 2 leaves freedom too: lane combinations that the fold does not see, times polynomials that vanish at the opened points. As in stage 1, it is enough to put $\phi_z$ to zero at its six points that are not $\alpha$. \hfill $\square$
+
+\textbf{The one tool.} Each stage must know that a map from words of $\K$ to elements of $\E$ reaches everything it needs. The Frobenius $\varphi(x) := x^{2^{64}}$ of $\E$ over $\K$ answers:
+\begin{quote}
+  for vectors $e_1, \dots, e_m$ over $\E$, the map $x \mapsto \big(\sum_j x_j\, e_k(j)\big)_k$ from words of $\K$ to $\E^m$ is onto as soon as the $3m$ vectors $e_k$, $\varphi(e_k)$, $\varphi^2(e_k)$ are independent over $\E$.
+\end{quote}
+(If it is not onto, a trace form $\sum_k \mathrm{Tr}(\theta_k\, \cdot)$ vanishes on its image, and expanding the trace is a relation between these vectors.) Here every $e_k$ is some $\eq(q, \cdot)$, and $\varphi\big(\eq(q, \cdot)\big) = \eq(\varphi(q), \cdot)$. Such vectors are independent when their points differ in enough coordinates, and a coordinate outside $\K$ differs from its two conjugates.
+
+\textbf{The bad challenges, and the restart.} The bad challenges are then few, of two kinds.
+\begin{itemize}
+  \item A coordinate of $\alpha$ or of $z$ lies in $\K$: probability $2^{-128}$ each. The prover sees this and \emph{restarts}. It draws its random words again until no coordinate of $z$ is in $\K$. And if a coordinate of $\alpha$ is in $\K$, it throws the proof away and commits again.
+  \item A coordinate is a conjugate of the matching coordinate of another point, or $z$ falls in a small exceptional set: probability below $2^{-186}$ in all. These are left as they are.
+\end{itemize}
+The hypothesis on $p$ is the first condition for the claim's point, which the prover does not choose: it gives no proof for a point without two cell coordinates outside $\K$.
+
+\section{Remarks}
+
+\textbf{The digests.} Part (e) is not linear: a digest is a hash of rows that were not opened. The same construction shows that these rows stay unpredictable. Run it with $\delta = 0$ and one more opened point, asking any values there instead of zero: this moves an unopened row without changing the view. So each unopened row is still random given the view, and in the random-permutation model its digest tells nothing.
+
+\textbf{A point chosen after the commitment.} In a larger protocol the point depends on the root and on $o$, which depends on the masks. The theorem is then used given $o$: the cancelling $\rho$ keeps $o$, and $o$ itself is uniform.
+
+\textbf{The point must not lie in $\K$.} A point drawn by the verifier is fine. Some condition is needed: for a point with all its coordinates in $\{0, 1\}$, the second round shows $(1 + \alpha_1)\, D(x) + \alpha_1\, S(x)$ for a neighbouring cell $x$, which gives $D(x)$.
+
+\textbf{One proof per commitment.} A second proof shows a second folded table and more rows. It is not covered.
+
+\textbf{Cost.} The prover commits and proves on $2^n$ words for $2^{n-2}$ words of data, and draws $3 \cdot 2^{n-2}$ random words. The verifier and the proof are those of an ordinary claim on $2^n$ words.
+
+\textbf{Scope.} This note is a sketch. The exact conditions on the challenges, the sizes, and the treatment of the digests belong to the formal proof.
+
+\end{document}

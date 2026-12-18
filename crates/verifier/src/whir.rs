@@ -302,7 +302,7 @@ fn fold_rounds(
 /// weight, so the folds are the weight's point. A non-final level then commits the folded polynomial, and glues its
 /// OOD claim and its queries, each opened row folded as the lanes were. The final level sends the folded polynomial,
 /// checks the queries against it, and closes with a sumcheck over it. Level 0 commits the first `lanes` of its lanes,
-/// the others zero.
+/// the others zero. Returns the fold challenges, level 0's first.
 pub fn verify_whir<T: Tree>(
     transcript: &mut Transcript,
     config: &WhirConfig,
@@ -310,7 +310,7 @@ pub fn verify_whir<T: Tree>(
     target: E,
     root: T::Root,
     evaluate_basis: &dyn Fn(&[E]) -> E,
-) -> Result<(), VerifierError> {
+) -> Result<Vec<E>, VerifierError> {
     let (log_n, levels) = (config.log_n, config.folds.len());
 
     let mut claim = target;
@@ -355,7 +355,7 @@ pub fn verify_whir<T: Tree>(
             }
             let (tail, claim) = sumcheck(transcript, claim, 3, &vec![None; mu])?;
             if !transcript.checked() {
-                return Ok(());
+                return Ok(folds);
             }
             // Each glued claim is rebound at the terminal point: the folds drawn after it was made, then the tail.
             let point = [&folds[..], &tail].concat();
@@ -365,7 +365,7 @@ pub fn verify_whir<T: Tree>(
                 weight += glued_claim.scalar * (glued_claim.weight_at)(&point[glued_claim.fold_start..]);
             }
             let terminal = weight * multilinear_eval(&residual, &tail)?;
-            return require(terminal == claim, VerifierError::WhirTerminal);
+            return require(terminal == claim, VerifierError::WhirTerminal).map(|()| folds);
         }
 
         let next_root = T::next_root(transcript)?;
