@@ -1,422 +1,403 @@
-/-
-  LeanVM.Pcs.Params.Deployed
-
-  leanPCS's level codes at every valid shape, from the checked certificates: what the
-  round-by-round analysis takes of them.
--/
-
 module
 
 public import LeanVM.Pcs.Params.Check
-public import LeanVM.Pcs.Ladder
-public import LeanVM.Pcs.Sound.TViolW
-public import LeanVM.Protocol.Field
+public import LeanVM.Pcs.Sound.Levels
+public import LeanVM.Protocol.Whir.Params.Deployed
+import LeanVM.Protocol.Whir.Sound.Descent
 
 /-!
 # The deployed leanPCS parameters
 
-Level `i` of a valid shape is `pcsCodes shape i`: the level `(pcsLevels shape)[i]` of
-`ladder shape.n shape.logInvRate` and its certificate. Its code has the degree bound
-`D = laneLen − 1` on `n = 2^logDomain` points, and the analysis runs at the threshold `A`, with
-the list bound `L` and the exception count `exc` (`PcsCode`). From `pcsShapeOK_all`:
+Level `i` of a valid shape is the code `pcsCodes shape i`: the certificate `pcsCertOf` of the
+level and its folds in `ladder`. From `pcsShapeOK_all`:
 
-* the bridge to the counting lemmas: a list at threshold `A` and degree `D` has at most `L`
-  tuples (`card_tlist_le`), and the fold of a pair of words is exact outside `|ρ| exc` challenges
-  for `|ρ|` lanes (`foldExact`, from `lineExact`, ArkLib's exact line agreement);
-* every verifier message's error, a count over `|E|`, is at most `pcsTau = 7 / 2^131`: the fold
-  rounds (`fold_le`), the batchings (`batch0_le`, `batch_le`), the out-of-domain point
-  (`ood_le`), the queries with the next batching after their grind (`query_le`,
-  `query_last_le`), `γ*` (`gamma_le`), the tail rounds (`tail_le`), and level `0`'s
-  out-of-domain points (`ood0_le`); the per-query collision and fit terms of level `0` are at
-  most `2^-167` (`coll_fit_le`), and `pcsTau + 2^-131 = 2^-128` (`pcsTau_add`).
+* `LevelFacts`: what `levelChecks` says of a level, among them the fold group after its grind,
+  `(2 L + exc) 2^(securityBits − g) ≤ |E|`, with no factor for the lanes;
+* `pcsRounds`: the fold rounds' bounds of every level, each within `pcsEps = 2^-securityBits`
+  after the level's own grind;
+* `ladderOK_of_chain`: the ladder's groups (`MidOK`, `FinalOK`) within `pcsEps`;
+* `Level0Facts`, `candidates_facts`, `traceGood_cands`, `eBatch_le`: level 0's list and its
+  batching;
+* **`deployedOpeningSpec`**: leanPCS's opening from `StackedPre` at level 0's threshold, with
+  lead `eBatch 2 (listMax0 shape)`.
 -/
-
-namespace LeanPcs
-
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir.Sound
-open scoped ENNReal
 
 @[expose] public section
 
+namespace LeanPcs
+
+open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.Whir.Params (Cert mkCode mkCode_eq natMul_inv_pow_le div_card
+  div_card_le_pow div_card_lt_one_pow eTail_le_pow eQ_le_pow eQuery_lt_one_pow eQL_le_pow eOod_eq)
+
 noncomputable section
 
-/-! ## The codes -/
+/-- The round-by-round error every verifier message of leanPCS is held to after its grind,
+`2^-160`. -/
+def pcsEps : ENNReal := 2⁻¹ ^ securityBits
 
-/-- A level of the ladder with its certificate. -/
-structure PcsCode where
-  /-- The level. -/
-  level : Level
-  /-- Its certificate. -/
-  cert : PcsCert
+/-! ### The codes -/
 
-namespace PcsCode
+/-- The certificate of level `i` of the shape `(n, R)`. -/
+def pcsCertOf (n R i : ℕ) : Cert := (pcsCertsOf n R).getD i junkCert
 
-variable (P : PcsCode)
+/-- The folds of level `i` of the shape `(n, R)` (`0` off its ladder). -/
+def pcsFoldOf (n R i : ℕ) : ℕ := (((ladder n R).getD []).map (·.whir.fold)).getD i 0
 
-/-- The threshold `A`. -/
-def A : ℕ := P.cert.thrHi
+/-- The codes of a shape's levels. -/
+def pcsCodes (shape : Shape) (i : ℕ) : LevelCode :=
+  mkCode (pcsCertOf shape.n shape.logInvRate i) (pcsFoldOf shape.n shape.logInvRate i)
 
-/-- The list bound `L = jl n A D`. -/
-def L : ℕ := P.cert.L
+/-- Level 0's threshold. -/
+def thr0 (shape : Shape) : ℕ := (pcsCodes shape 0).A
 
-/-- The exception count of one lane's line. -/
-def exc : ℕ := P.cert.excHi
+/-- Level 0's list bound. -/
+def listMax0 (shape : Shape) : ℕ := (pcsCodes shape 0).listMax
 
-/-- The block length `n`. -/
-def n : ℕ := P.cert.n
+/-- A checked level's code reads its certificate. -/
+theorem code_facts {c : Cert} {ℓ : ℕ} (h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R) :
+    (mkCode c ℓ).κ = c.κ ∧ (mkCode c ℓ).R = c.R ∧ (mkCode c ℓ).A = c.thrHi ∧
+      (mkCode c ℓ).n = c.n ∧ (mkCode c ℓ).deg = c.D ∧ (mkCode c ℓ).listMax = listOf c :=
+  LeanVM.Protocol.Whir.Params.code_facts h
 
-/-- The degree bound `D`. -/
-def D : ℕ := P.cert.D
+theorem mkCode_fold (c : Cert) (ℓ : ℕ) : (mkCode c ℓ).ℓ = ℓ := by
+  unfold mkCode
+  split_ifs <;> rfl
 
-/-- The query count `t`. -/
-def t : ℕ := P.level.queries
+/-! ### The error arithmetic -/
 
-end PcsCode
+/-- A fold round's escape, `N/|E|`, after a grind of `g ≤ 16` bits is within `pcsEps`, from
+`N · 2^(securityBits − g) ≤ |E|`. -/
+theorem eFold_grind_le {N g : ℕ} (hg : g ≤ 16) (h : N * 2 ^ (securityBits - g) ≤ 2 ^ 192) :
+    (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) / Fintype.card E) ≤ pcsEps := by
+  have hs : securityBits = 160 := rfl
+  rw [div_card, pcsEps]
+  calc (2 : ENNReal)⁻¹ ^ g * ((N : ENNReal) * 2⁻¹ ^ 192) = (N : ENNReal) * 2⁻¹ ^ (g + 192) := by
+        rw [pow_add]; ring
+    _ ≤ _ := natMul_inv_pow_le (by
+      calc N * 2 ^ securityBits = N * 2 ^ (securityBits - g) * 2 ^ g := by
+            rw [mul_assoc, ← pow_add, Nat.sub_add_cancel (by omega)]
+        _ ≤ 2 ^ 192 * 2 ^ g := Nat.mul_le_mul_right _ h
+        _ = 2 ^ (g + 192) := by rw [pow_add, mul_comm])
 
-/-- The fallback level, never read at a valid shape. -/
-def junkLevel : Level := ⟨0, 0, 0, 0, 0, 0, 0⟩
+/-! ### The levels -/
 
-/-- The levels of a shape (`[]` off the valid shapes). -/
-def pcsLevels (shape : Shape) : List Level := (ladder shape.n shape.logInvRate).getD []
+/-- What `levelChecks` checks of a level, `κprev` the variables before its folds. -/
+structure LevelFacts (κprev : ℕ) (c : Cert) (level : Level) : Prop where
+  ok : c.OK
+  hκ : c.κ + level.whir.fold = κprev
+  hrate : level.whir.logInvRate = c.R
+  h64 : c.κ + c.R ≤ 64
+  hfold : 1 ≤ level.whir.fold
+  hgap : c.n * c.D < c.thrHi * c.thrHi
+  hg : level.foldGrindingBits ≤ 16
+  hF : (2 * listOf c + c.excHi) * 2 ^ (securityBits - level.foldGrindingBits) ≤ 2 ^ 192
+  hq : (c.thrHi - 1) ^ level.whir.queries * 2 ^ (securityBits - Whir.queryGrindingBits) ≤
+    c.n ^ level.whir.queries
 
-/-- **Level `i`'s code** of a shape. -/
-def pcsCodes (shape : Shape) (i : ℕ) : PcsCode :=
-  ⟨(pcsLevels shape).getD i junkLevel, (pcsCertsOf shape.n shape.logInvRate).getD i junkCert⟩
+theorem levelFacts_of {κprev : ℕ} {c : Cert} {level : Level}
+    (h : levelChecks κprev c level = true) : LevelFacts κprev c level := by
+  simp only [levelChecks, Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
-/-- The target of every entry, `τ = 7 / 2^131 = (1 − 1/8) 2^-128`. -/
-def pcsTau : ℝ≥0∞ := 7 * 2⁻¹ ^ 131
+theorem LevelFacts.hR {κprev : ℕ} {c : Cert} {level : Level} (F : LevelFacts κprev c level) :
+    c.κ + c.R ≤ 64 ∧ 1 ≤ c.R := ⟨F.h64, F.ok.hR⟩
 
-variable {shape : Shape} {i : ℕ}
+/-- **The fold rounds of a checked level**, at the code `P` that reads its certificate, within
+`pcsEps` after the level's grind. -/
+noncomputable def roundBoundsMk {κprev : ℕ} {c : Cert} {level : Level} {P : LevelCode}
+    (hP : P = mkCode c level.whir.fold) (F : LevelFacts κprev c level) :
+    RoundBoundsI P level.foldGrindingBits pcsEps := by
+  subst hP
+  rw [mkCode_eq F.hR]
+  exact
+    { mca := c.excHi
+      hline := fun _ _ _ _ dom' ↦ c.lineExact F.ok dom'
+      hthr := fun _ ↦ Cert.D_lt_thrHi F.ok
+      gap := fun _ ↦ F.hgap
+      eF := fun _ ↦ eFold_grind_le F.hg F.hF }
 
-/-! ## The ladder -/
+theorem finalOK_of {κprev : ℕ} {c : Cert} {level : Level} (F : LevelFacts κprev c level) :
+    FinalOK (mkCode c level.whir.fold) level.whir.queries pcsEps := by
+  rw [mkCode_eq F.hR]
+  exact { hA := Nat.one_le_of_lt (Cert.D_lt_thrHi F.ok),
+          eQ := eQ_le_pow (b := securityBits) (by decide) F.hq,
+          eQ1 := eQuery_lt_one_pow (b := securityBits) (by decide) F.hq,
+          eT := eTail_le_pow (b := securityBits) (by decide) }
 
-/-- A valid shape's ladder is its levels, which satisfy `LadderFacts`. -/
-theorem pcsLevels_facts (h : shape.Valid) :
-    ladder shape.n shape.logInvRate = some (pcsLevels shape) ∧
-      LadderFacts shape (pcsLevels shape) := by
-  obtain ⟨levels, hl, hf⟩ := ladder_facts h
-  rw [pcsLevels, hl]
-  exact ⟨rfl, hf⟩
+theorem midOK_of {κprev : ℕ} {c c' : Cert} {level level' : Level}
+    (F : LevelFacts κprev c level) (F' : LevelFacts c.κ c' level')
+    (hl : ((c.thrHi - 1) ^ level.whir.queries * 2 ^ 192 + (level.whir.queries + 1) * listOf c' *
+        c.n ^ level.whir.queries) * 2 ^ (securityBits - Whir.queryGrindingBits) ≤
+      c.n ^ level.whir.queries * 2 ^ 192)
+    (ho : (listOf c').choose 2 * c.κ * 2 ^ securityBits ≤ 2 ^ 192) (h1 : 1 ≤ c.κ) :
+    MidOK (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) level.whir.queries pcsEps := by
+  have ho' : (2 : ENNReal)⁻¹ ^ 0 * eOod (mkCode c level.whir.fold) (mkCode c' level'.whir.fold) ≤
+      pcsEps := by
+    rw [pow_zero, one_mul, eOod_eq (by rw [mkCode_eq F.hR]; exact h1),
+      (code_facts F.hR).1, (code_facts F'.hR).2.2.2.2.2]
+    exact div_card_le_pow ho
+  have hlt : pcsEps < 1 := by
+    rw [pcsEps]
+    exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
+  rw [mkCode_eq F.hR, mkCode_eq F'.hR] at *
+  refine { hκ := ?_, hℓ := F.hfold, hA := Nat.one_le_of_lt (Cert.D_lt_thrHi F.ok),
+           gap := F'.hgap, eO := by simpa using ho', eO1 := lt_of_le_of_lt (by simpa using ho') hlt,
+           eQ := eQL_le_pow (bits := securityBits) (by decide) hl,
+           eQ1 := eQuery_lt_one_pow (b := securityBits) (by decide) F.hq }
+  have := F'.hκ; dsimp only; omega
 
-/-- Level `i`'s code reads level `i` of the ladder. -/
-theorem pcsCodes_level (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).level = (pcsLevels shape)[i] :=
-  List.getD_eq_getElem _ _ hi
+theorem levelChecks_of_chain {κp : ℕ} {c : Cert} {rest : List Cert} {level : Level}
+    {levels : List Level} (h : chainChecks κp (c :: rest) (level :: levels) = true) :
+    levelChecks κp c level = true := by
+  match rest, levels, h with
+  | [], [], h => exact h
+  | [], _ :: _, h => simp [chainChecks] at h
+  | _ :: _, [], h => simp [chainChecks] at h
+  | _ :: _, _ :: _, h =>
+    simp only [chainChecks, Bool.and_eq_true] at h
+    exact h.1.1.1.1
 
-/-! ## What the check gives -/
+/-- **The ladder's groups** from the chain's checks. -/
+theorem ladderOK_of_chain (codes : ℕ → LevelCode) :
+    ∀ (cs : List Cert) (levels : List Level) (κp i : ℕ), chainChecks κp cs levels = true →
+      (∀ j (hj : j < cs.length) (hj' : j < levels.length),
+        codes (i + j) = mkCode cs[j] levels[j].whir.fold) →
+      LadderOK codes pcsEps i (levels.map (·.whir))
+  | [], _, _, _, h, _ => by simp [chainChecks] at h
+  | [_], [], _, _, h, _ => by simp [chainChecks] at h
+  | [_], _ :: _ :: _, _, _, h, _ => by simp [chainChecks] at h
+  | _ :: _ :: _, [], _, _, h, _ => by simp [chainChecks] at h
+  | _ :: _ :: _, [_], _, _, h, _ => by simp [chainChecks] at h
+  | [c], [level], κp, i, h, hc => by
+    have F := levelFacts_of (κprev := κp) (c := c) (level := level) h
+    have h0 : codes i = mkCode c level.whir.fold := hc 0 (by simp) (by simp)
+    show LadderOK codes pcsEps i [level.whir]
+    rw [LadderOK, h0]
+    refine ⟨(mkCode_fold _ _).symm, ?_, finalOK_of F⟩
+    rw [(code_facts F.hR).2.1]
+    exact F.hrate
+  | c :: c' :: rest, level :: level' :: levels, κp, i, h, hc => by
+    have h' := h
+    simp only [chainChecks, Bool.and_eq_true, decide_eq_true_eq] at h'
+    obtain ⟨⟨⟨⟨h1, hl⟩, ho⟩, hκ1⟩, hrest⟩ := h'
+    have F := levelFacts_of h1
+    have F' := levelFacts_of (levelChecks_of_chain hrest)
+    have h0 : codes i = mkCode c level.whir.fold := hc 0 (by simp) (by simp)
+    have h1' : codes (i + 1) = mkCode c' level'.whir.fold := hc 1 (by simp) (by simp)
+    show LadderOK codes pcsEps i (level.whir :: level'.whir :: levels.map (·.whir))
+    rw [LadderOK, h0, h1']
+    refine ⟨(mkCode_fold _ _).symm, by rw [(code_facts F.hR).2.1]; exact F.hrate,
+      midOK_of F F' hl ho hκ1, ?_⟩
+    exact ladderOK_of_chain codes (c' :: rest) (level' :: levels) c.κ (i + 1) hrest
+      fun j hj hj' ↦ by
+        rw [show i + 1 + j = i + (j + 1) by omega]
+        exact hc (j + 1) (by simp only [List.length_cons] at hj ⊢; omega)
+          (by simp only [List.length_cons] at hj' ⊢; omega)
 
-/-- What `chainOK` checks of its level `j`. -/
-theorem chainOK_at : ∀ (j : ℕ) {b : ℕ} {levels : List Level} {cs : List PcsCert},
-    chainOK b levels cs = true → j < levels.length →
-      levelOK (if j = 0 then b else 1) (levels.getD j junkLevel) (cs.getD j junkCert) = true ∧
-      (j + 1 < levels.length →
-        nextOK (levels.getD j junkLevel) (cs.getD j junkCert) (cs.getD (j + 1) junkCert) = true) ∧
-      (j + 1 = levels.length → lastOK (levels.getD j junkLevel) (cs.getD j junkCert) = true)
-  | 0, b, [l], [c], h, _ => by
-    simp only [chainOK, Bool.and_eq_true] at h
-    simp [h]
-  | 0, b, l :: l' :: rest, c :: c' :: cs, h, _ => by
-    simp only [chainOK, Bool.and_eq_true] at h
-    simp [h]
-  | j + 1, b, l :: l' :: rest, c :: c' :: cs, h, hj => by
-    simp only [chainOK, Bool.and_eq_true] at h
-    have := chainOK_at j h.2 (by simp only [List.length_cons] at hj ⊢; omega)
-    simpa using this
-  | 0, _, [], _, _, hj => absurd hj (by simp)
-  | j + 1, _, [], _, _, hj => absurd hj (by simp)
-  | j + 1, _, [_], _, _, hj => absurd hj (by simp)
-  | _, _, [_], [], h, _ => by simp [chainOK] at h
-  | _, _, [_], _ :: _ :: _, h, _ => by simp [chainOK] at h
-  | _, _, _ :: _ :: _, [], h, _ => by simp [chainOK] at h
-  | _, _, _ :: _ :: _, [_], h, _ => by simp [chainOK] at h
+/-- Every level of a passing chain passes its own checks. -/
+theorem chain_levelFacts : ∀ (cs : List Cert) (levels : List Level) (κp : ℕ),
+    chainChecks κp cs levels = true → cs.length = levels.length ∧
+      ∀ j (hj : j < cs.length) (hj' : j < levels.length), ∃ κprev, LevelFacts κprev cs[j] levels[j]
+  | [], _, _, h => by simp [chainChecks] at h
+  | [_], [], _, h => by simp [chainChecks] at h
+  | [_], _ :: _ :: _, _, h => by simp [chainChecks] at h
+  | _ :: _ :: _, [], _, h => by simp [chainChecks] at h
+  | _ :: _ :: _, [_], _, h => by simp [chainChecks] at h
+  | [c], [level], κp, h => ⟨rfl, fun j hj _ ↦ by
+      obtain rfl : j = 0 := by simpa using hj
+      exact ⟨κp, levelFacts_of h⟩⟩
+  | c :: c' :: rest, level :: level' :: levels, κp, h => by
+    have h' := h
+    simp only [chainChecks, Bool.and_eq_true, decide_eq_true_eq] at h'
+    obtain ⟨⟨⟨⟨h1, -⟩, -⟩, -⟩, hrest⟩ := h'
+    obtain ⟨hlen, ih⟩ := chain_levelFacts (c' :: rest) (level' :: levels) c.κ hrest
+    refine ⟨by simp only [List.length_cons] at hlen ⊢; omega, fun j hj hj' ↦ ?_⟩
+    rcases j with _ | j
+    · exact ⟨κp, levelFacts_of h1⟩
+    · exact ih j (by simp only [List.length_cons] at hj ⊢; omega)
+        (by simp only [List.length_cons] at hj' ⊢; omega)
 
-/-- What `pcsShapeOK` checks of a valid shape. -/
-theorem shape_facts (h : shape.Valid) :
-    chainOK 3 (pcsLevels shape) (pcsCertsOf shape.n shape.logInvRate) = true ∧
-      (pcsCodes shape 0).L * ((pcsCodes shape 0).L - 1) / 2 * (shape.n + 1) ≤ tauNum ∧
-      (pcsCodes shape 0).L ≤ 2 ^ 12 := by
-  have hok := pcsShapeOK_all shape.n shape.logInvRate h
+/-! ### The shapes -/
+
+/-- What `pcsShapeOK` checks. -/
+theorem shapeOK_facts {n R : ℕ} (hok : pcsShapeOK n R = true) :
+    ∃ levels c rest, ladder n R = some levels ∧ pcsCertsOf n R = c :: rest ∧
+      chainChecks n (c :: rest) levels = true ∧ c.R = R ∧
+      levels.head?.map (·.whir.fold) = some Whir.initialFold ∧ listOf c ≤ 2 ^ 11 ∧
+      listOf c * 2 ^ securityBits ≤ 2 ^ 192 ∧
+      ((listOf c).choose 2 + listOf c) * 2 ^ securityBits ≤ 2 ^ 192 := by
   unfold pcsShapeOK at hok
-  rw [(pcsLevels_facts h).1] at hok
-  rcases hc : pcsCertsOf shape.n shape.logInvRate with _ | ⟨c, cs⟩ <;> rw [hc] at hok
-  · simp at hok
-  · simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-    obtain ⟨⟨h1, h2⟩, h3⟩ := hok
-    have h0 : (pcsCodes shape 0).cert = c := by simp [pcsCodes, hc]
-    exact ⟨h1, by simpa only [PcsCode.L, h0] using h2, by simpa only [PcsCode.L, h0] using h3⟩
+  rcases hc : ladder n R with _ | levels <;> rcases hl : pcsCertsOf n R with _ | ⟨c, rest⟩ <;>
+    rw [hc, hl] at hok <;> simp only [Bool.false_eq_true] at hok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := hok
+  exact ⟨levels, c, rest, rfl, rfl, h1, h2, h3, h4, h5, h6⟩
 
-/-- What the check gives of level `i`'s code. -/
-theorem codes_ok (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    levelOK (if i = 0 then 3 else 1) (pcsCodes shape i).level (pcsCodes shape i).cert = true ∧
-      (i + 1 < (pcsLevels shape).length → nextOK (pcsCodes shape i).level (pcsCodes shape i).cert
-        (pcsCodes shape (i + 1)).cert = true) ∧
-      (i + 1 = (pcsLevels shape).length →
-        lastOK (pcsCodes shape i).level (pcsCodes shape i).cert = true) :=
-  chainOK_at i (shape_facts h).1 hi
+/-- A level of the ladder reads its certificate and its ladder level. -/
+theorem pcsCodes_eq {n R : ℕ} {levels : List Level} (hc : ladder n R = some levels) (i : ℕ)
+    (hi : i < (pcsCertsOf n R).length) (hi' : i < levels.length) :
+    pcsCodes ⟨n, R⟩ i = mkCode (pcsCertsOf n R)[i] levels[i].whir.fold := by
+  simp [pcsCodes, pcsCertOf, pcsFoldOf, hc, List.getElem?_eq_getElem hi, List.getElem?_map,
+    List.getElem?_eq_getElem hi']
 
-/-- Level `i`'s own checks. -/
-theorem level_facts (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).D = (pcsCodes shape i).level.laneLen - 1 ∧
-      (pcsCodes shape i).cert.logN = (pcsCodes shape i).level.logDomain ∧
-      (pcsCodes shape i).cert.OK ∧
-      (pcsCodes shape i).n * (pcsCodes shape i).D < (pcsCodes shape i).A * (pcsCodes shape i).A ∧
-      2 * (pcsCodes shape i).L + 2 ^ ((pcsCodes shape i).level.fold - 1) * (pcsCodes shape i).exc ≤
-        tauNum ∧
-      (if i = 0 then 3 else 1) * (pcsCodes shape i).L ≤ tauNum := by
-  have := (codes_ok h hi).1
-  generalize (if i = 0 then 3 else 1) = b at this ⊢
-  simp only [levelOK, Bool.and_eq_true, decide_eq_true_eq] at this
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := this
-  exact ⟨h1, h2, h3, h4, h5, h6⟩
+/-- Every level of a list from level `i` of a shape passes its checks and reads its fold. -/
+def LevelsGood (shape : Shape) (i : ℕ) (levels : List Level) : Prop :=
+  ∀ j (hj : j < levels.length),
+    (∃ κ, LevelFacts κ (pcsCertOf shape.n shape.logInvRate (i + j)) levels[j]) ∧
+      pcsFoldOf shape.n shape.logInvRate (i + j) = levels[j].whir.fold
 
-/-- The degree bound is the lane's length less one. -/
-theorem D_eq (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).D = (pcsCodes shape i).level.laneLen - 1 :=
-  (level_facts h hi).1
+theorem LevelsGood.head {shape : Shape} {i : ℕ} {level : Level} {rest : List Level}
+    (h : LevelsGood shape i (level :: rest)) :
+    (∃ κ, LevelFacts κ (pcsCertOf shape.n shape.logInvRate i) level) ∧
+      pcsFoldOf shape.n shape.logInvRate i = level.whir.fold := by
+  simpa using h 0 (by simp)
 
-/-- The block length is the level's domain. -/
-theorem n_eq (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).n = 2 ^ (pcsCodes shape i).level.logDomain := by
-  rw [← (level_facts h hi).2.1]
-  rfl
+theorem LevelsGood.tail {shape : Shape} {i : ℕ} {level : Level} {rest : List Level}
+    (h : LevelsGood shape i (level :: rest)) : LevelsGood shape (i + 1) rest := by
+  intro j hj
+  have := h (j + 1) (by simp; omega)
+  simpa [Nat.add_assoc, Nat.add_comm 1 j] using this
 
-/-- **The threshold exceeds the degree.** -/
-theorem D_lt_A (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).D < (pcsCodes shape i).A :=
-  PcsCert.D_lt_thrHi (level_facts h hi).2.2.1
+/-- The levels of a valid shape's ladder are good from level `0`. -/
+theorem levelsGood {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hc : ladder shape.n shape.logInvRate = some levels) : LevelsGood shape 0 levels := by
+  obtain ⟨n, R⟩ := shape
+  obtain ⟨levels', c, rest, hc', hl, hch, -⟩ := shapeOK_facts (pcsShapeOK_all n R h)
+  obtain rfl : levels' = levels := by simpa [hc] using hc'.symm
+  obtain ⟨hlen, hF⟩ := chain_levelFacts _ levels n (by rw [← hl] at hch; exact hch)
+  intro j hj
+  have hj1 : j < (pcsCertsOf n R).length := by rw [hl] at hlen ⊢; omega
+  refine ⟨?_, ?_⟩
+  · obtain ⟨κ, F⟩ := hF j (by rw [← hl] at hlen ⊢; exact hj1 |> fun x ↦ by omega) hj
+    refine ⟨κ, ?_⟩
+    simp only [Nat.zero_add, pcsCertOf, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem hj1, Option.getD_some]
+    rw [hl]
+    exact F
+  · simp [pcsFoldOf, hc, List.getElem?_eq_getElem hj]
 
-/-- The Johnson gap `n D < A²`. -/
-theorem gap (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    (pcsCodes shape i).n * (pcsCodes shape i).D < (pcsCodes shape i).A * (pcsCodes shape i).A :=
-  (level_facts h hi).2.2.2.1
+/-- The fold rounds' bounds of the levels from level `i`, from their facts. -/
+noncomputable def pcsRoundsFrom (shape : Shape) :
+    (levels : List Level) → (i : ℕ) → LevelsGood shape i levels →
+      PRounds (pcsCodes shape) pcsEps i levels
+  | [], _, _ => PUnit.unit
+  | level :: rest, i, h =>
+    (roundBoundsMk (c := pcsCertOf shape.n shape.logInvRate i)
+      (by rw [pcsCodes, h.head.2]) h.head.1.choose_spec,
+      pcsRoundsFrom shape rest (i + 1) h.tail)
 
-/-! ## The bridge to the counting lemmas -/
+/-- **The fold rounds' bounds of every level** of a valid shape, each after its own grind. -/
+noncomputable def pcsRounds {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hc : ladder shape.n shape.logInvRate = some levels) : PRounds (pcsCodes shape) pcsEps 0 levels :=
+  pcsRoundsFrom shape levels 0 (levelsGood h hc)
 
-/-- **The list bound**: at most `L` tuples of degree at most `D` agree with a word on at least `A`
-columns. -/
-theorem card_tlist_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) {ρ : Type}
-    [Fintype ρ] (dom : Fin (pcsCodes shape i).n ↪ E) (Q : ρ → Fin (pcsCodes shape i).n → E) :
-    (tlist dom Q (pcsCodes shape i).A (pcsCodes shape i).D).card ≤ (pcsCodes shape i).L :=
-  card_tlist_le_jl dom Q _ _ (gap h hi)
+/-! ### Level 0 -/
 
-/-- **Exact line agreement** of the level's code at the threshold `A`, at most `exc` exceptional
-challenges per pair of words, over any field. -/
-theorem lineExact (h : shape.Valid) (hi : i < (pcsLevels shape).length) {F : Type*} [Field F]
-    [DecidableEq F] (domain : Fin (pcsCodes shape i).n ↪ F) :
-    ReedSolomon.LineExactAgreementBound domain ((pcsCodes shape i).D + 1) (pcsCodes shape i).A
-      (pcsCodes shape i).exc :=
-  PcsCert.lineExact (level_facts h hi).2.2.1 domain
+/-- Level 0 of a valid shape. -/
+structure Level0Facts (shape : Shape) (level : Level) (rest : List Level) : Prop where
+  hc : ladder shape.n shape.logInvRate = some (level :: rest)
+  hℓ : level.whir.fold = laneBits
+  hμ : laneBits ≤ shape.n
+  hκ₀ : (pcsCodes shape 0).κ = shape.n - laneBits
+  hR₀ : (pcsCodes shape 0).R = shape.logInvRate
+  hthr : (pcsCodes shape 0).deg < (pcsCodes shape 0).A
+  h64 : shape.n - laneBits + shape.logInvRate ≤ 64
+  hgap : 2 ^ (shape.n - laneBits + shape.logInvRate) * (2 ^ (shape.n - laneBits) - 1) <
+    thr0 shape * thr0 shape
+  hL : listMax0 shape =
+    jl (2 ^ (shape.n - laneBits + shape.logInvRate)) (thr0 shape) (2 ^ (shape.n - laneBits) - 1)
+  hL11 : listMax0 shape ≤ 2 ^ 11
+  hbatch : listMax0 shape * 2 ^ securityBits ≤ 2 ^ 192
+  hcoord : ((listMax0 shape).choose 2 + listMax0 shape) * 2 ^ securityBits ≤ 2 ^ 192
+  hA : LadderOK (pcsCodes shape) pcsEps 0 ((level :: rest).map (·.whir))
 
-/-- **The fold is exact** outside `|ρ| exc` challenges, for a pair of words of `ρ` lanes. -/
-theorem foldExact (h : shape.Valid) (hi : i < (pcsLevels shape).length)
-    (dom : Fin (pcsCodes shape i).n ↪ E) {ρ : Type} [Fintype ρ]
-    (f g : ρ → Fin (pcsCodes shape i).n → E) :
-    FoldExact dom ((pcsCodes shape i).D + 1) (pcsCodes shape i).A f g
-      (Fintype.card ρ * (pcsCodes shape i).exc) := by
-  have := foldExact_of_lineExact dom (lineExact h hi dom) f g
-  rwa [Nat.floor_natCast] at this
+theorem level0Facts {shape : Shape} (h : shape.Valid) :
+    ∃ level rest, Level0Facts shape level rest := by
+  obtain ⟨n, R⟩ := shape
+  obtain ⟨levels, c, rest, hc, hl, hch, hR, hf, hL, hbatch, hcoord⟩ :=
+    shapeOK_facts (pcsShapeOK_all n R h)
+  obtain ⟨level, crest, rfl⟩ : ∃ level crest, levels = level :: crest := by
+    rcases levels with _ | ⟨level, crest⟩
+    · rcases rest <;> simp [chainChecks] at hch
+    · exact ⟨level, crest, rfl⟩
+  have F := levelFacts_of (levelChecks_of_chain hch)
+  have hℓ : level.whir.fold = laneBits := by simpa using hf
+  have h0 : pcsCodes ⟨n, R⟩ 0 = mkCode c level.whir.fold := by
+    rw [pcsCodes_eq hc 0 (by simp [hl]) (by simp)]
+    simp [hl]
+  have hκ : c.κ = n - laneBits := by have := F.hκ; omega
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := code_facts (ℓ := level.whir.fold) F.hR
+  have hthr0 : thr0 ⟨n, R⟩ = c.thrHi := by rw [thr0, h0, e3]
+  have hL0 : listMax0 ⟨n, R⟩ = listOf c := by rw [listMax0, h0, e6]
+  refine ⟨level, crest, ⟨hc, hℓ, by have := F.hκ; omega, by rw [h0, e1, hκ], by rw [h0, e2, hR],
+    by rw [h0, e5, e3]; exact Cert.D_lt_thrHi F.ok, by have := F.h64; omega, ?_, ?_,
+    hL0 ▸ hL, hL0 ▸ hbatch, hL0 ▸ hcoord,
+    ladderOK_of_chain _ (c :: rest) _ n 0 hch fun j hj hj' ↦ by
+      rw [Nat.zero_add, pcsCodes_eq hc j (by rw [hl]; exact hj) hj']
+      simp [hl]⟩⟩
+  · rw [hthr0, ← hκ, ← hR]
+    exact F.hgap
+  · rw [hL0, hthr0, ← hκ, ← hR]
+    rfl
 
-/-! ## The errors -/
+/-- **The candidates at level 0's threshold** are finite, at most `listMax0`. -/
+theorem candidates_facts {shape : Shape} (h : shape.Valid) (W : Word) :
+    (Candidates shape.n shape.logInvRate (thr0 shape) W).Finite ∧
+      (Candidates shape.n shape.logInvRate (thr0 shape) W).ncard ≤ listMax0 shape := by
+  obtain ⟨_, _, F⟩ := level0Facts h
+  have hc := candidates_ncard_le (A := thr0 shape) F.hμ F.h64 [(0, 0, W)]
+  refine ⟨hc.1, hc.2.trans ?_⟩
+  rw [F.hL]
+  exact card_tlist_le_jl _ _ _ _ F.hgap
 
-/-- `2^m 2^-m = 1`. -/
-theorem inv_two_pow_cancel (m : ℕ) : (2 : ℝ≥0∞) ^ m * 2⁻¹ ^ m = 1 := by
-  rw [← mul_pow, ENNReal.mul_inv_cancel (by norm_num) (by norm_num), one_pow]
+/-- The batching of the claim with the out-of-domain claim is within the target. -/
+theorem eBatch_le {shape : Shape} (h : shape.Valid) : eBatch 2 (listMax0 shape) ≤ pcsEps := by
+  obtain ⟨_, _, F⟩ := level0Facts h
+  rw [eBatch]
+  exact div_card_le_pow (b := securityBits) (by simpa using F.hbatch)
 
-/-- `X · 2^-b ≤ c · 2^-k` from `X · 2^k ≤ c · 2^b`. -/
-theorem natMul_le {X c b k : ℕ} (h : X * 2 ^ k ≤ c * 2 ^ b) :
-    (X : ℝ≥0∞) * 2⁻¹ ^ b ≤ c * 2⁻¹ ^ k := by
-  have h' : ((X * 2 ^ k : ℕ) : ℝ≥0∞) ≤ ((c * 2 ^ b : ℕ) : ℝ≥0∞) := by exact_mod_cast h
-  push_cast at h'
-  calc (X : ℝ≥0∞) * 2⁻¹ ^ b = X * 2 ^ k * 2⁻¹ ^ b * 2⁻¹ ^ k := by
-        rw [mul_assoc (X : ℝ≥0∞) (2 ^ k), mul_assoc, mul_assoc, mul_comm (2⁻¹ ^ b),
-          ← mul_assoc (2 ^ k), inv_two_pow_cancel, one_mul]
-    _ ≤ c * 2 ^ b * 2⁻¹ ^ b * 2⁻¹ ^ k := by gcongr
-    _ = c * 2⁻¹ ^ k := by rw [mul_assoc (c : ℝ≥0∞), inv_two_pow_cancel, mul_one]
+/-- **A good trace ends on a good candidate** at the deployed parameters. -/
+theorem traceGood_cands {shape : Shape} (h : shape.Valid) (Bad : Column shape.n → Prop)
+    (tr : WhirTrace) (cs : List (ℕ × ℕ × Word))
+    (hg : traceGood (pcsCodes shape) 0 (lvl0Pred shape.n Bad) tr cs) :
+    ∃ q ∈ Candidates shape.n shape.logInvRate (thr0 shape) (wordOf cs 0), ¬ Bad q := by
+  obtain ⟨level, rest, F⟩ := level0Facts h
+  exact exists_good_candidate (pcsCodes shape) F.hμ F.hκ₀ F.hR₀
+    (by rw [← F.hA.head.1, F.hℓ]) F.hthr Bad tr cs hg
 
-/-- A count over `|E|` is the count times `2^-192`. -/
-theorem div_card (X : ℕ) : (X : ℝ≥0∞) / Fintype.card E = X * 2⁻¹ ^ 192 := by
-  rw [card_E, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
+/-! ### The opening -/
 
-/-- A count at most `τ |E|`, over `|E|`, is at most `τ`. -/
-theorem div_card_le_tau {X : ℕ} (h : X ≤ tauNum) : (X : ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  have := natMul_le (X := X) (c := 7) (b := 192) (k := 131)
-    (by calc X * 2 ^ 131 ≤ tauNum * 2 ^ 131 := Nat.mul_le_mul_right _ h
-          _ = 7 * 2 ^ 192 := by norm_num [tauNum])
-  rw [div_card, pcsTau]
-  exact_mod_cast this
-
-/-- A sum of two counts over powers of two, after a grind of `q` bits. -/
-theorem grind_sum_le {a Y K e q : ℕ} (h : (a * 2 ^ e + Y * 2 ^ K) * 2 ^ 131 ≤ 7 * 2 ^ (q + K + e)) :
-    (2 : ℝ≥0∞)⁻¹ ^ q * ((a : ℝ≥0∞) * 2⁻¹ ^ K + Y * 2⁻¹ ^ e) ≤ 7 * 2⁻¹ ^ 131 := by
-  have hX := natMul_le (c := 7) h
-  push_cast at hX
-  calc (2 : ℝ≥0∞)⁻¹ ^ q * ((a : ℝ≥0∞) * 2⁻¹ ^ K + Y * 2⁻¹ ^ e)
-      = 2⁻¹ ^ q * ((a : ℝ≥0∞) * 2⁻¹ ^ K * (2 ^ e * 2⁻¹ ^ e) + Y * 2⁻¹ ^ e * (2 ^ K * 2⁻¹ ^ K)) := by
-        rw [inv_two_pow_cancel, inv_two_pow_cancel, mul_one, mul_one]
-    _ = ((a : ℝ≥0∞) * 2 ^ e + Y * 2 ^ K) * 2⁻¹ ^ (q + K + e) := by
-        rw [pow_add, pow_add]
-        ring
-    _ ≤ _ := hX
-
-/-- A query message's count gives its error after the grind. -/
-theorem query_entry {A logN t Y : ℕ}
-    (h : (A - 1) ^ t * 2 ^ 192 + Y * (2 ^ logN) ^ t ≤
-      tauNum * 2 ^ Whir.queryGrindingBits * (2 ^ logN) ^ t) :
-    (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
-      ((((A - 1 : ℕ) : ℝ≥0∞) / ((2 ^ logN : ℕ) : ℝ≥0∞)) ^ t + (Y : ℝ≥0∞) / Fintype.card E) ≤
-      pcsTau := by
-  rw [← pow_mul] at h
-  have e1 : (((A - 1 : ℕ) : ℝ≥0∞) / ((2 ^ logN : ℕ) : ℝ≥0∞)) ^ t =
-      (((A - 1) ^ t : ℕ) : ℝ≥0∞) * 2⁻¹ ^ (logN * t) := by
-    rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, mul_pow, ← ENNReal.inv_pow,
-      ← pow_mul, ENNReal.inv_pow]
-  rw [e1, div_card, pcsTau]
-  refine grind_sum_le ?_
-  calc _ ≤ tauNum * 2 ^ Whir.queryGrindingBits * 2 ^ (logN * t) * 2 ^ 131 :=
-        Nat.mul_le_mul_right _ h
-    _ = 7 * 2 ^ (Whir.queryGrindingBits + logN * t + 192) := by
-        rw [tauNum, pow_add, pow_add]
-        ring
-
-/-- **The fold rounds**, with the lane factor `2^(ℓ − 1)`: `(2 L + 2^(ℓ − 1) exc) / |E| ≤ τ`. -/
-theorem fold_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    ((2 * (pcsCodes shape i).L + 2 ^ ((pcsCodes shape i).level.fold - 1) * (pcsCodes shape i).exc
-      : ℕ) : ℝ≥0∞) / Fintype.card E ≤ pcsTau :=
-  div_card_le_tau (level_facts h hi).2.2.2.2.1
-
-/-- The fold rounds without the lane factor: `(2 L + exc) / |E| ≤ τ`. -/
-theorem fold_one_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    ((2 * (pcsCodes shape i).L + (pcsCodes shape i).exc : ℕ) : ℝ≥0∞) / Fintype.card E ≤
-      pcsTau := by
-  refine div_card_le_tau (le_trans ?_ (level_facts h hi).2.2.2.2.1)
-  have := Nat.one_le_two_pow (n := (pcsCodes shape i).level.fold - 1)
-  have := Nat.mul_le_mul_right (pcsCodes shape i).exc this
-  omega
-
-/-- A valid shape has a level `0`. -/
-theorem length_pos (h : shape.Valid) : 0 < (pcsLevels shape).length := by
-  have := (pcsLevels_facts h).2.three_le_length
-  omega
-
-/-- **Level `0`'s batching** of the three claims: `3 L₀ / |E| ≤ τ`. -/
-theorem batch0_le (h : shape.Valid) :
-    ((3 * (pcsCodes shape 0).L : ℕ) : ℝ≥0∞) / Fintype.card E ≤ pcsTau :=
-  div_card_le_tau (by simpa using (level_facts h (length_pos h)).2.2.2.2.2)
-
-/-- **A level's batching** of one claim: `L / |E| ≤ τ`. -/
-theorem batch_le (h : shape.Valid) (hi : i < (pcsLevels shape).length) :
-    ((pcsCodes shape i).L : ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  refine div_card_le_tau (le_trans ?_ (level_facts h hi).2.2.2.2.2)
-  split_ifs <;> omega
-
-/-- The checks of a level before the last with the next one. -/
-theorem next_facts (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
-    (pcsCodes shape (i + 1)).L * ((pcsCodes shape (i + 1)).L - 1) / 2 *
-        ((pcsCodes shape i).level.logLaneLen + 1) ≤ tauNum ∧
-      ((pcsCodes shape i).A - 1) ^ (pcsCodes shape i).t * 2 ^ 192 +
-          ((pcsCodes shape i).t + 1) * (pcsCodes shape (i + 1)).L *
-            (2 ^ (pcsCodes shape i).cert.logN) ^ (pcsCodes shape i).t ≤
-        tauNum * 2 ^ Whir.queryGrindingBits *
-          (2 ^ (pcsCodes shape i).cert.logN) ^ (pcsCodes shape i).t := by
-  have := (codes_ok h (by omega)).2.1 hi
-  simp only [nextOK, queryOK, Bool.and_eq_true, decide_eq_true_eq] at this
-  exact this
-
-/-- The checks of the last level. -/
-theorem last_facts (h : shape.Valid) (hi : i + 1 = (pcsLevels shape).length) :
-    (pcsCodes shape i).L + (pcsCodes shape i).exc ≤ tauNum ∧
-      ((pcsCodes shape i).A - 1) ^ (pcsCodes shape i).t * 2 ^ 192 +
-          0 * (2 ^ (pcsCodes shape i).cert.logN) ^ (pcsCodes shape i).t ≤
-        tauNum * 2 ^ Whir.queryGrindingBits *
-          (2 ^ (pcsCodes shape i).cert.logN) ^ (pcsCodes shape i).t := by
-  have := (codes_ok h (by omega)).2.2 hi
-  simp only [lastOK, queryOK, Bool.and_eq_true, decide_eq_true_eq] at this
-  exact this
-
-/-- **The out-of-domain point** into level `i + 1`, `logLaneLen_i` coordinates and the pad
-weights: `C(L_(i+1), 2) (logLaneLen_i + 1) / |E| ≤ τ`. -/
-theorem ood_le (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
-    (((pcsCodes shape (i + 1)).L.choose 2 * ((pcsCodes shape i).level.logLaneLen + 1) : ℕ) :
-      ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  refine div_card_le_tau ?_
-  rw [Nat.choose_two_right]
-  exact (next_facts h hi).1
-
-/-- The out-of-domain point with `max μ 1` coordinates' worth, `μ = logLaneLen_i`:
-`C(L_(i+1), 2) max μ 1 / |E| ≤ τ`. -/
-theorem ood_max_le (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
-    (((pcsCodes shape (i + 1)).L.choose 2 * max (pcsCodes shape i).level.logLaneLen 1 : ℕ) :
-      ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  refine div_card_le_tau (le_trans (Nat.mul_le_mul_left _
-    (show max (pcsCodes shape i).level.logLaneLen 1 ≤ (pcsCodes shape i).level.logLaneLen + 1 by
-      omega)) ?_)
-  rw [Nat.choose_two_right]
-  exact (next_facts h hi).1
-
-/-- **The queries of a level before the last, with the next batching**, after the grind:
-`2^-q (((A − 1)/n)^t + (t + 1) L_(i+1) / |E|) ≤ τ`, `q = Whir.queryGrindingBits`. -/
-theorem query_le (h : shape.Valid) (hi : i + 1 < (pcsLevels shape).length) :
-    (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
-      (((((pcsCodes shape i).A - 1 : ℕ) : ℝ≥0∞) / ((pcsCodes shape i).n : ℝ≥0∞)) ^
-          (pcsCodes shape i).t +
-        ((((pcsCodes shape i).t + 1) * (pcsCodes shape (i + 1)).L : ℕ) : ℝ≥0∞) /
-          Fintype.card E) ≤
-      pcsTau :=
-  query_entry (next_facts h hi).2
-
-/-- **The last level's queries**, after the grind: `2^-q ((A − 1)/n)^t ≤ τ`. -/
-theorem query_last_le (h : shape.Valid) (hi : i + 1 = (pcsLevels shape).length) :
-    (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
-      ((((pcsCodes shape i).A - 1 : ℕ) : ℝ≥0∞) / ((pcsCodes shape i).n : ℝ≥0∞)) ^
-        (pcsCodes shape i).t ≤ pcsTau := by
-  have := query_entry (last_facts h hi).2
-  rwa [Nat.cast_zero, ENNReal.zero_div, add_zero] at this
-
-/-- **`γ*`** at the last level: `(L + exc) / |E| ≤ τ`. -/
-theorem gamma_le (h : shape.Valid) (hi : i + 1 = (pcsLevels shape).length) :
-    (((pcsCodes shape i).L + (pcsCodes shape i).exc : ℕ) : ℝ≥0∞) / Fintype.card E ≤ pcsTau :=
-  div_card_le_tau (last_facts h hi).1
-
-/-- A tail round: `2 / |E| ≤ τ`. -/
-theorem tail_le : (2 : ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  have := div_card_le_tau (X := 2) (by norm_num [tauNum])
-  rwa [Nat.cast_ofNat] at this
-
-/-- **Level `0`'s out-of-domain points** at commit time: `C(L₀, 2) (n + 1) / |E| ≤ τ`. -/
-theorem ood0_le (h : shape.Valid) :
-    (((pcsCodes shape 0).L.choose 2 * (shape.n + 1) : ℕ) : ℝ≥0∞) / Fintype.card E ≤ pcsTau := by
-  refine div_card_le_tau ?_
-  rw [Nat.choose_two_right]
-  exact (shape_facts h).2.1
-
-/-- Level `0`'s list is at most `2^12`. -/
-theorem L0_le (h : shape.Valid) : (pcsCodes shape 0).L ≤ 2 ^ 12 :=
-  (shape_facts h).2.2
-
-/-- **Level `0`'s per-query terms**, an out-of-domain collision and a non-constant fit:
-`(C(L₀, 2) + L₀) / |E| ≤ 2^-167`. -/
-theorem coll_fit_le (h : shape.Valid) :
-    (((pcsCodes shape 0).L.choose 2 + (pcsCodes shape 0).L : ℕ) : ℝ≥0∞) / Fintype.card E ≤
-      2⁻¹ ^ 167 := by
-  have hL := L0_le h
-  generalize (pcsCodes shape 0).L = L at hL ⊢
-  have hC : L.choose 2 ≤ 2 ^ 12 * 2 ^ 12 := by
-    rw [Nat.choose_two_right]
-    exact (Nat.div_le_self _ _).trans (Nat.mul_le_mul hL (by omega))
-  have := natMul_le (X := L.choose 2 + L) (c := 1) (b := 192) (k := 167)
-    (by calc (L.choose 2 + L) * 2 ^ 167 ≤ (2 ^ 12 * 2 ^ 12 + 2 ^ 12) * 2 ^ 167 :=
-            Nat.mul_le_mul_right _ (Nat.add_le_add hC hL)
-          _ ≤ 1 * 2 ^ 192 := by norm_num)
-  rw [div_card]
-  simpa using this
-
-/-- The target and `2^-131` make `2^-128`. -/
-theorem pcsTau_add : pcsTau + 2⁻¹ ^ 131 = 2⁻¹ ^ 128 := by
-  rw [pcsTau]
-  calc (7 : ℝ≥0∞) * 2⁻¹ ^ 131 + 2⁻¹ ^ 131 = 2⁻¹ ^ 128 * (2 ^ 3 * 2⁻¹ ^ 3) := by ring
-    _ = _ := by rw [inv_two_pow_cancel, mul_one]
+/-- **The deployed opening's specification**: every group within `pcsEps = 2^-160` after its
+grind, the batching challenge with lead `L₀/|E|`. -/
+noncomputable def deployedOpeningSpec {shape : Shape} (h : shape.Valid) {levels : List Level}
+    (hc : ladder shape.n shape.logInvRate = some levels) (point oodPoint : List E)
+    (value oodValue : E) (hpoint : point.length = shape.n) (hood : oodPoint.length = shape.n)
+    (Bad : Column shape.n → Prop) :
+    Spec (verifyWhirG levels shape.n point value oodPoint oodValue)
+      (fun h ↦ StackedPre shape.n shape.logInvRate (thr0 shape)
+        (openingClaims point value oodPoint oodValue) Bad (commits h))
+      (fun tr h ↦ traceGood (pcsCodes shape) 0 (lvl0Pred shape.n Bad) tr (commits h)) pcsEps
+      (eBatch 2 (listMax0 shape)) 0 :=
+  match levels, hc with
+  | level :: rest, hc =>
+    have F : Level0Facts shape level rest := by
+      obtain ⟨level', rest', F⟩ := level0Facts h
+      have heq := F.hc
+      rw [hc, Option.some.injEq, List.cons.injEq] at heq
+      obtain ⟨rfl, rfl⟩ := heq
+      exact F
+    openingSpec (codes := pcsCodes shape) (εmax := pcsEps) point oodPoint value oodValue hpoint
+      hood F.hℓ F.hμ F.hκ₀ F.hR₀ F.hthr (pcsRounds h hc) F.hA (listMax0 shape)
+      (fun W ↦ (candidates_facts h W).1) (fun W ↦ (candidates_facts h W).2) Bad
+  | [], hc => False.elim (by
+      obtain ⟨level', rest', F⟩ := level0Facts h
+      have h' := F.hc
+      rw [hc] at h'
+      simp at h')
 
 end
 
-end
 end LeanPcs
