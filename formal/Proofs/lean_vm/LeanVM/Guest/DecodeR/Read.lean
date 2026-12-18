@@ -70,7 +70,14 @@ theorem framesR_n (d : Dict) (L : MemoryImage κ) (j : ℕ) (args rets : List E)
     framesR d L j args rets (.n v) =
       fwR d L (frR d j args rets) (Sites.cellOf (canonIndex j) v) := by
   unfold framesR frR
-  cases emGet d (callKey (canonIndex j) args rets) <;> rfl
+  cases emGet d (callKey (canonIndex j) args rets) with
+  | none => rfl
+  | some fp =>
+    -- through `placeWith`'s arguments: unfolding it would decide the code against `0` by evaluating
+    -- the table of places
+    rw [fwR_some]
+    unfold Sites.cellOf
+    congr 1
 
 /-- The words of the frame `fo` at the cells `cs`. -/
 def fwList (d : Dict) (L : MemoryImage κ) (fo : Option K) : List ℕ → List E

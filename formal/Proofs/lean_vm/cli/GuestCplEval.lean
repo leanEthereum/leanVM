@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 namespace GuestCplEval
 
 def maxDecl : Nat := 1000
-def maxModule : Nat := 9000
+def maxModule : Nat := 6500
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`), tested on the last state
 of their walk. -/
 def cutNames : List String := ["verify_tables", "sp_layer", "__loop2_main", "__loop3_main"]

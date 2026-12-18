@@ -43,6 +43,7 @@ theorem RLg_eq {κ : ℕ} (L : MemoryImage κ) :
     RLg L = coreProgram.RelL L.read (guestW L).vf (guestW L).Entered := by
   show Core.Program.RelL _ _ _ _ = _
   rw [Compiled.guestWorld_core]
+  rfl
 
 /-- The located relation lies below the relation. -/
 theorem rlg_le_rel {κ : ℕ} (L : MemoryImage κ) : CallRel.Le (RLg L) (coreProgram.Rel L.read) :=

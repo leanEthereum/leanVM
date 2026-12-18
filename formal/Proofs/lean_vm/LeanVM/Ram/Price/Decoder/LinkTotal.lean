@@ -294,7 +294,7 @@ theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}
   have hosC : Fast.osCallsTab.length = 44 := rfl
   have hdl : dlB = 1402481 := rfl
   have hnF : LeanVM.Guest.nFns = fn_count% := by decide
-  unfold replayDict dlFallback at c7 c8 c9
+  simp only [replayDict, dlFallback] at c7 c8 c9
   rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq,
     LeanVM.Ram.Lang.Flat.readDecoderInput_encode]
   simp only []

@@ -375,23 +375,26 @@ part_tables() {
 }
 
 part_decoder() {
-  # The tables are written from the guest's entries, the owner tables from the links' maps, and the chunks from the
-  # tables just written.
+  # The tables are written from the guest's entries and the back end's return counts (the `deployed` step's
+  # `--decoder-inputs`), the owner tables from the links' maps, and the chunks from the tables just written.
   step "decoder tables, the schemes' owner tables and the chunks"
   local d=$tmp/decoder
   mkdir -p "$d"
+  if [ ! -s "$tmp/decoder-inputs.txt" ]; then
+    lakebuild guest-tables
+    capped .lake/build/bin/guest-tables --decoder-inputs "$tmp/decoder-inputs.txt"
+  fi
   lakebuild LeanVM.Guest.Glob
   leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
-  python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
+  python3 -I scripts/decoder-tables --entries "$d/entries.txt" --backend "$tmp/decoder-inputs.txt" \
+    ${check[@]+"${check[@]}"}
   # The owner tables read the schemes' links (`B1/Sig`); under `--keep-going` a part that fails is reported and the
   # rest runs, so the regeneration reaches its end while a scheme's links are being redone.
   decoder_part "the schemes' owner tables (B1/Sig links)" decoder_owners "$d" || return
   decoder_part "the decoder's tables' inputs" decoder_inputs "$d" || return
   [ -s "$d/in.txt" ] || return 0
-  sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
-  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
-    ${check[@]+"${check[@]}"}
+  python3 -I scripts/decoder-table-chunks --site-cells "$d/sites.txt" ${check[@]+"${check[@]}"}
 }
 
 # MAIN'S ROUTE.
@@ -505,7 +508,7 @@ after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known)
 after_count_gen=(whir_queries memory cert deployed)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
-after_decoder=(cert tables)
+after_decoder=(cert tables deployed)
 # The back end's guest data, once everything above is written.
 after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
 after_cpleval=(pieces_test) after_kernel=(pieces_test)

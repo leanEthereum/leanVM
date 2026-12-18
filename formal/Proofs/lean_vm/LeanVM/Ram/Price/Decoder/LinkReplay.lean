@@ -66,6 +66,7 @@ theorem gpowAt_c0_le (Pw : Array E) {o : ℕ} (ho : o < 128) :
 theorem selfRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw : Array E) (fp : K)
     (j : ℕ) : selfRC.price d L Pw fp j ≤ 4000 := by
   have ha := Guest.DecoderTables.argCount_le j
+  have hr := Guest.DecoderTables.registered_le j
   have hn := nFns_lt
   rw [selfRC.price_eq]
   generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *

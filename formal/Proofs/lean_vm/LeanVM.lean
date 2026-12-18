@@ -13,8 +13,7 @@ public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.EndExecHonest
-public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.ExecBackendGuest
 public import Security.Theorems
 public import Security.Corollaries
 public import LeanVM.Corollaries

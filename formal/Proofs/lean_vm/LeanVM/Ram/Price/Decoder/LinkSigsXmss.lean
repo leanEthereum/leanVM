@@ -534,7 +534,7 @@ theorem xmssBytesR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   have hb4 : ∀ (x : K) (tl : List UInt8), bytesOntoC.price 4 (kToNat x) tl ≤ 1300 :=
     fun x tl ↦ bytesOnto_kToNat_le 4 x (by norm_num) tl
   have hbe : ∀ (x : K) (tl : List UInt8), Auto.LeanVM.Ram.Decoder.beOnto.c0.price 4 (kToNat x) tl ≤ 1300 :=
-    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Guest.Value.kToNat_lt x) (by norm_num)) (by norm_num)
+    fun x tl ↦ beOnto_le 4 _ tl (lt_of_lt_of_le (Core.Value.kToNat_lt x) (by norm_num)) (by norm_num)
   have hch : ∀ tl, xChainsOnto.c0.price T d L fo (xDigestR T d L fo) 80 0 tl ≤
       80 * (4 * cW + 36500) + 100 := fun tl ↦
     xChainsOnto_le h hT fo (xDigestR_lt T d L fo) 80 0 tl (by norm_num)

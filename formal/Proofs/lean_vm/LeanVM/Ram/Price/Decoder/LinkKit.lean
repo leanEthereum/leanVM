@@ -17,7 +17,8 @@ The tactics and the small bounds every link of the decoder's prices uses:
   bounds at the goal's subterms (the elaborators in `Price/Tactic.lean`);
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
-* a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
+* a site's cell `176` (`siteAt_le`), below `2^14` or a place code `CodeOk`, its packed cells being
+  small (`CellTabs.lean`);
 * a digest of two cells (`digestOfCells_le`).
 -/
 
@@ -118,7 +119,7 @@ theorem cellPow_le {c k : ℕ} (hc : c < 2 ^ k) (hk : k ≤ 64) :
 
 /-- **`g^c`, `c < 2^14`**: two tables' entries and a product. -/
 theorem cellPow_le_small {c : ℕ} (hc : c < 16384) :
-    Auto.LeanVM.Ram.Decoder.cellPow.c0.price c ≤ 500 := by
+    Auto.LeanVM.Ram.Decoder.cellPow.c0.price c ≤ 460 := by
   have h1 := gLoTab_words (c % 256)
   have h2 := gHiTab_words (c / 256)
   rw [Auto.LeanVM.Ram.Decoder.cellPow.c0.price_eq]
@@ -130,26 +131,44 @@ theorem cellPow_le_small {c : ℕ} (hc : c < 16384) :
 /-! ## The sites' cells -/
 
 /-- **A site's cell**: its packed number, shifted, masked. -/
-theorem siteAt_le {a : Array ℕ} (ha : Small a) {k : ℕ} (hk : k < 2 ^ 64) :
+theorem siteAt_le_s {a : Array ℕ} (ha : SmallS a) {k : ℕ} (hk : k < 2 ^ 64) :
     Auto.LeanVM.Guest.DecodeR.siteAt.c0.price a k ≤ 176 := by
-  have h1 := (ha (k / 4)).1
-  have h2 := Nat.shiftRight_le (a.getD (k / 4) 0) (16 * (k % 4))
-  have h3 : k % 4 < 4 := Nat.mod_lt _ (by omega)
+  have h1 := (ha (k / 2)).1
+  have h2 := Nat.shiftRight_le (a.getD (k / 2) 0) (32 * (k % 2))
+  have h3 : k % 2 < 2 := Nat.mod_lt _ (by omega)
   rw [Auto.LeanVM.Guest.DecodeR.siteAt.c0.price_eq]
   bound_ops
   link_norm
   omega
 
+theorem siteAt_le {a : Array ℕ} (ha : Small a) {k : ℕ} (hk : k < 2 ^ 64) :
+    Auto.LeanVM.Guest.DecodeR.siteAt.c0.price a k ≤ 176 :=
+  siteAt_le_s ha.s hk
+
+theorem siteAt_mod {a : Array ℕ} (k : ℕ) :
+    siteAt a k = (a.getD (k / 2) 0 >>> (32 * (k % 2))) % 2 ^ 32 := by
+  unfold siteAt
+  rw [show (4294967295 : ℕ) = 2 ^ 32 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+
 /-- **A site's cell is below `2^14`.** -/
 theorem siteAt_lt14 {a : Array ℕ} (ha : Small a) (k : ℕ) : siteAt a k < 2 ^ 14 := by
-  have := (ha (k / 4)).2 (k % 4) (Nat.mod_lt _ (by omega))
-  unfold siteAt
-  rwa [show (65535 : ℕ) = 2 ^ 16 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+  rw [siteAt_mod]
+  exact (ha (k / 2)).2 (k % 2) (Nat.mod_lt _ (by omega))
+
+/-- **A site's cell is a place code the reads take** (`CodeOk`). -/
+theorem siteAt_code {a : Array ℕ} (ha : SmallS a) (k : ℕ) : CodeOk (siteAt a k) := by
+  rw [siteAt_mod]
+  exact (ha (k / 2)).2 (k % 2) (Nat.mod_lt _ (by omega))
 
 theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ siteList a n) :
     c < 2 ^ 14 := by
   obtain ⟨k, -, rfl⟩ := List.mem_map.1 h
   exact siteAt_lt14 ha k
+
+theorem mem_siteList_code {a : Array ℕ} (ha : SmallS a) {n c : ℕ} (h : c ∈ siteList a n) :
+    CodeOk c := by
+  obtain ⟨k, -, rfl⟩ := List.mem_map.1 h
+  exact siteAt_code ha k
 
 @[simp] theorem length_siteList (a : Array ℕ) (n : ℕ) : (siteList a n).length = n := by
   simp [siteList]

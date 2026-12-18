@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecoderTables.GuestRuns
 public import LeanVM.Guest.ExecCore
+import Mathlib.Data.List.GetD
 import Mathlib.Util.CompileInductive
 import Mathlib.Tactic.Conv
 import Batteries.Tactic.Init
@@ -14,7 +15,7 @@ A reader of the decoder reads function `j`'s value `v` in a frame at the frame's
 the readers' reads are listed (`Sites/Inventory.lean`), their cells resolved when the program is
 generated (`Sites/Cells.lean`, by `scripts/decoder-table-chunks`) and checked here by the kernel.
 
-* `cell cs i`: cell `i` of the packed cells `cs`, four 16-bit cells a number;
+* `cell cs i`: cell `i` of the packed cells `cs`, two 32-bit place codes a number;
 * `Site`: rows of reads, row `q` function `j`'s values `b + o` for the offsets `o` of a list
   (`Row`), each read with a cell (`rows`) or each row's reads at one cell (`arms`); or every cell
   of a function (`whole`);
@@ -42,8 +43,9 @@ open LeanVM.Core LeanVM.Guest.Exec LeanVM.Guest.DecoderTables
 /-- Function `j`'s place code of value `v` (`0` past its codes): the cell `c` as `c`. -/
 def cellOf (j v : ℕ) : ℕ := (guestPlaces.getD j #[]).getD v 0
 
-/-- **Cell `i` of the packed cells `cs`**: four 16-bit cells a number, the first in its low bits. -/
-def cell (cs : List ℕ) (i : ℕ) : ℕ := cs.getD (i / 4) 0 >>> (16 * (i % 4)) &&& 65535
+/-- **Cell `i` of the packed cells `cs`**: two 32-bit place codes a number, the first in its low
+bits. -/
+def cell (cs : List ℕ) (i : ℕ) : ℕ := cs.getD (i / 2) 0 >>> (32 * (i % 2)) &&& 4294967295
 
 /-- A row of reads: function `fn`'s values `base + o`, for the offsets `o` of `offs`. -/
 structure Row where
@@ -211,20 +213,17 @@ theorem andK_true {a b : Bool} (h : andK a b = true) : a = true ∧ b = true := 
 /-- The cells packed in `cs`, unpacked lazily, on recursors. -/
 def unpackN (cs : List ℕ) : List ℕ :=
   List.rec (motive := fun _ ↦ List ℕ) []
-    (fun a _ ih ↦ Nat.land a 65535 :: Nat.land (Nat.shiftRight a 16) 65535 ::
-      Nat.land (Nat.shiftRight a 32) 65535 :: Nat.land (Nat.shiftRight a 48) 65535 :: ih) cs
+    (fun a _ ih ↦ Nat.land a 4294967295 :: Nat.land (Nat.shiftRight a 32) 4294967295 :: ih) cs
 
 theorem unpackN_getD : ∀ (cs : List ℕ) (i : ℕ), (unpackN cs).getD i 0 = cell cs i
   | [], i => by simp [unpackN, cell]
   | a :: t, i => by
-    rcases i with _ | _ | _ | _ | i
-    · rfl
-    · rfl
+    rcases i with _ | _ | i
     · rfl
     · rfl
     · show (unpackN t).getD i 0 = _
-      rw [unpackN_getD t i, cell, cell, show (i + 4) / 4 = i / 4 + 1 by omega,
-        show (i + 4) % 4 = i % 4 by omega, List.getD_cons_succ]
+      rw [unpackN_getD t i, cell, cell, show (i + 2) / 2 = i / 2 + 1 by omega,
+        show (i + 2) % 2 = i % 2 by omega, List.getD_cons_succ]
 
 /-- `n` copies of `e`, by the recursor. -/
 def repN (n e : ℕ) : List ℕ := Nat.rec (motive := fun _ ↦ List ℕ) [] (fun _ ih ↦ e :: ih) n
@@ -332,13 +331,16 @@ theorem cellW_spec {j w v e : ℕ} {D : List ℕ} {next : Bool} (hc : Conts)
   have hcodes : (guestPlaces.getD j #[]).toList =
       ((runsOf j).take w).flatten ++ ((runsOf j).getD w [] ++ ((runsOf j).drop (w + 1)).flatten) := by
     rw [(hc j).1]
-    rcases Nat.lt_or_ge w (runsOf j).length with hlt | hge
+    generalize runsOf j = R
+    rcases Nat.lt_or_ge w R.length with hlt | hge
     · rw [List.getD_eq_getElem _ _ hlt, ← List.flatten_cons, ← List.drop_eq_getElem_cons hlt,
         ← List.flatten_append, List.take_append_drop]
-    · rw [List.take_of_length_le hge, List.getD_eq_default _ _ hge, List.drop_of_length_le (by omega)]
+    · rw [List.take_of_length_le hge, List.getD_eq_default _ _ hge,
+        List.drop_of_length_le (show R.length ≤ w + 1 by omega)]
       simp
   have hcell : cellOf j v = (guestPlaces.getD j #[]).toList.getD v 0 := by
-    rw [cellOf, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
+    unfold cellOf; generalize guestPlaces.getD j #[] = A
+    rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
   have hpre := take_length hc hw
   unfold cellW at h
   rw [hD, hdO_eq, List.head?_drop, win_eq] at h

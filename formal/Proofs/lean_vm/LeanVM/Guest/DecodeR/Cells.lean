@@ -12,7 +12,7 @@ public import LeanVM.Guest.Sites.Cells
 
 The readers of `decodeSites` read a frame's words at the cells of the decoder's frame reads
 (`Guest/Sites/Inventory.lean`), never through a table of every function's place codes:
-`cellTabs`, each site's packed codes (`Sites/Cells.lean`, four 16-bit codes a number) as an array,
+`cellTabs`, each site's packed codes (`Sites/Cells.lean`, two 32-bit codes a number) as an array,
 built once.
 They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
 `siteList` (a site's first cells), and this module turns each site's fact (`Site.Ok`, its `_ok`,
@@ -106,8 +106,8 @@ def cellTabs : CellTabs :=
     oqLoopRowsCells.toArray, oqLoopSibsCells.toArray, l0RowCellsCells.toArray,
     l0RowsCellsCells.toArray, oqFnFirstCells.toArray⟩
 
-/-- **A site's cell `k`**: its number `k / 4`, shifted and masked (`Sites.cell`). -/
-def siteAt (a : Array ℕ) (k : ℕ) : ℕ := a.getD (k / 4) 0 >>> (16 * (k % 4)) &&& 65535
+/-- **A site's cell `k`**: its number `k / 2`, shifted and masked (`Sites.cell`). -/
+def siteAt (a : Array ℕ) (k : ℕ) : ℕ := a.getD (k / 2) 0 >>> (32 * (k % 2)) &&& 4294967295
 
 theorem siteAt_toArray (cs : List ℕ) (k : ℕ) : siteAt cs.toArray k = cell cs k := by
   rw [siteAt, cell, List.getD_toArray]
@@ -148,19 +148,22 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 /-- Past `main`'s codes, its packed cells are `0`. -/
 theorem main_pad :
     ((List.range' (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size
-      (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
+      (2 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
   decide +kernel
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
   by_cases hk : k < (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size
   · exact ((mainRow_ok conts).whole hk).symm
-  · rw [cellOf, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by omega)]
-    by_cases h4 : k < (LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[]).size +
-        4 * mainRowCells.length
-    · have := List.all_eq_true.mp main_pad k (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
+  · have hp := main_pad
+    unfold cellOf
+    generalize LeanVM.Guest.DecoderTables.guestPlaces.getD (fn_idx% «main») #[] = A at hk hp ⊢
+    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (Nat.le_of_not_lt hk)]
+    by_cases h4 : k < A.size + 2 * mainRowCells.length
+    · have := List.all_eq_true.mp hp k (List.mem_range'_1.mpr ⟨Nat.le_of_not_lt hk, h4⟩)
       simpa using this
-    · rw [cell, List.getD_eq_default _ _ (by omega), Nat.zero_shiftRight, Nat.zero_and]
+    · rw [cell, List.getD_eq_default _ _ (show mainRowCells.length ≤ k / 2 by omega),
+        Nat.zero_shiftRight, Nat.zero_and]
       rfl
 
 theorem aggWords_at :

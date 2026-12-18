@@ -98,12 +98,12 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
     have hj'1 : 2 ≤ j' := by
       simp only [selfTest, Bool.and_eq_true, decide_eq_true_eq] at hself'
       exact hself'.1.1
-    obtain rfl : j' = j := hname'
+    obtain rfl : j = j' := hname'.symm
     rw [hargs] at hw1'
     rw [hargs, hrets] at hw2'
     have hself := ((selfTest_iff hj1 hj2).mp hself').2
     have hpre' : (guestW L).Pre j r.fp := by
-      refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, rfl, hself, ?_⟩
+      refine ⟨hpre.1, hpre.2.1, tfOf j, getElem_mem_guestTraced hj1 hj2, coreOf_id hj1 hj2, hself, ?_⟩
       have hw : LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length =
           LeanVM.Compiler.frameWords L fp 2 (coreOf j).params.length := hw1'.trans hw1
       show (guestW L).U j (LeanVM.Compiler.frameWords L r.fp 2 (coreOf j).params.length)
@@ -123,11 +123,13 @@ theorem unfoldsV_replay (hpa : PlacesAgree) {input : PublicInput} {t : Execution
         fun v ↦ placeWith L.read r.fp ((guestPlaces.getD j #[]).getD v.idx 0) := by
       simp only [frameVWith, hfirst]
     have hagree := hpa j hj1 hj2 L r.fp
-    refine ⟨coreOf j, coreOf_find hj1 hj2, ?_, ?_⟩
-    · rw [hrow, ← hw1', List.map_congr_left fun v hv => hagree v (List.mem_append_left _ hv)]
-      exact hbody.1
-    · rw [hrow, ← hw2', B1.Sig.holdsList_congr _ fun v hv => hagree v (List.mem_append_right _ hv)]
-      exact hbody.2
+    obtain ⟨hb1, hb2⟩ := hbody
+    rw [show (tfOf j).core.id = j from coreOf_id hj1 hj2] at hb1 hb2
+    refine ⟨coreOf j, by have h := coreOf_find hj1 hj2; rwa [coreOf_id hj1 hj2] at h, ?_, ?_⟩
+    · rw [hrow]
+      exact (List.map_congr_left fun v hv => hagree v (List.mem_append_left _ hv)).trans (hb1.trans hw1')
+    · rw [hrow, ← hw2']
+      exact (B1.Sig.holdsList_congr _ (fun v hv => hagree v (List.mem_append_right _ hv)) _ _).mpr hb2
   · cases hsome
 
 end

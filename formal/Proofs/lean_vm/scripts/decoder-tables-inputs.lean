@@ -6,6 +6,7 @@
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
 import LeanVM.Guest.DecoderTables.GuestTables
+import LeanVM.Guest.CoreData
 import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Sites.Inventory
 

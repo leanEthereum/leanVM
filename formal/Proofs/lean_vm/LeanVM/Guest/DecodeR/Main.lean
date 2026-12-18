@@ -48,8 +48,10 @@ def mw (T : CellTabs) (d : Dict) (L : MemoryImage κ) (k : ℕ) : E :=
 
 theorem mw_eq (d : Dict) (L : MemoryImage κ) (k : ℕ) :
     mw cellTabs d L k = End.mainValWith (rdR d L) (.n k) := by
-  rw [mw, main_at]
-  rfl
+  -- through `placeWith`'s arguments, as `framesR_n`
+  rw [mw, main_at, fwR_some, End.mainValWith]
+  unfold Sites.cellOf
+  congr 1
 
 /-- `main`'s words `ks`. -/
 def mwList (T : CellTabs) (d : Dict) (L : MemoryImage κ) (ks : List ℕ) : List E :=

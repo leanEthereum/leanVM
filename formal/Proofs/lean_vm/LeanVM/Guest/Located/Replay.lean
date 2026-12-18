@@ -229,11 +229,11 @@ theorem selfTest_iff {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   rw [guestArgCounts_coreOf h2]
   by_cases hx : guestRegistered.getD j 0 = 1
   · have hreg : (guestW L).registered j := hr.mpr hx
-    rw [if_pos hx]
+    rw [ite_eq_left hx]
     simp only [Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
     exact ⟨fun ⟨a, b⟩ => ⟨a, fun _ => b⟩, fun ⟨a, b⟩ => ⟨a, b hreg⟩⟩
   · have hreg : ¬ (guestW L).registered j := fun h => hx (hr.mp h)
-    rw [if_neg hx]
+    rw [ite_eq_right hx]
     simp only [Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, h2, and_true]
     exact ⟨fun a => ⟨a, fun h => absurd h hreg⟩, fun ⟨a, _⟩ => a⟩
 

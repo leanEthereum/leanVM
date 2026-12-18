@@ -2,13 +2,13 @@
 """Write the kernel check of the decoder's frame reads' place codes: `LeanVM/Guest/Sites/Cells.lean`.
 
 The place codes of the readers' frame reads (`Guest/Sites/Inventory.lean`, its sites named by its
-list `all`), each site's a literal of its codes packed four to a number, and one kernel check of all
+list `all`), each site's a literal of its codes packed two to a number, and one kernel check of all
 of them against the back end's table of place codes (`pairs_chk`, `Guest/Sites/Check.lean`), with each
 site's `_ok`.
 
 Input: the sites' codes (`--site-cells FILE`), the line `sites: …` that
 `lake env lean scripts/decoder-tables-inputs.lean` prints after `lake build` (a plain `#eval`
-elides a long list). Every code is below `2^16`, packed four to a number below `2^64` (one limb).
+elides a long list). Every code is below `2^32`, packed two to a number below `2^64` (one limb).
 Run after `scripts/decoder-places`, from any directory (the paths are lean_vm's);
 `--check` fails when the file differs or is missing (`check-all.sh` and the CI run it).
 """
@@ -37,9 +37,9 @@ def site_names():
 
 
 def pack(xs):
-    """Cells four to a number, the first in the low 16 bits (`Sites.cell`)."""
-    assert all(0 <= x < 1 << 16 for x in xs), max(xs)
-    return [sum(x << (16 * k) for k, x in enumerate(xs[i:i + 4])) for i in range(0, len(xs), 4)]
+    """Codes two to a number, the first in the low 32 bits (`Sites.cell`)."""
+    assert all(0 <= x < 1 << 32 for x in xs), max(xs)
+    return [sum(x << (32 * k) for k, x in enumerate(xs[i:i + 2])) for i in range(0, len(xs), 2)]
 
 
 def nat_list(xs):
@@ -69,7 +69,7 @@ def cells_file(cells):
     return (f"/-\n  {HEADER}\n-/\n\nmodule\n\npublic import LeanVM.Guest.Sites.Inventory\n"
             "meta import LeanVM.Guest.DataLit\n\n"
             + wrap(f"The cells of the decoder's frame reads (`Guest/Sites/Inventory.lean`), "
-                   f"{sum(map(len, cells))} cells in {len(cells)} sites, packed four to a number "
+                   f"{sum(map(len, cells))} cells in {len(cells)} sites, packed two to a number "
                    f"(`cell`): {nums} numbers. Kernel checks of all of them against the back end's place codes "
                    "(`pairs_chk`, `Guest/Sites/Check.lean`), and each "
                    "site's `_ok`, given that each function's runs of codes are its codes (`Conts`).")

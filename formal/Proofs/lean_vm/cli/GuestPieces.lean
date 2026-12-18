@@ -47,7 +47,7 @@ namespace GuestPieces
 def maxDecl : Nat := 2000
 
 /-- A module of pieces has at most this many instructions. -/
-def maxModule : Nat := 16000
+def maxModule : Nat := 12000
 
 /-- A module of the constant parameters' check covers functions of at most this many instructions. -/
 def maxConsts : Nat := 60000

@@ -621,8 +621,6 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
   have hw := congrArg Decoding.witness (hN.symm.trans hV)
   dsimp only at hw
   have hkids := congrArg NodeWitness.children hw
-  have hlen := congrArg List.length hkids
-  simp only [decWitN, decWitV, decWitVX, decWit, List.length_map, List.length_range] at hlen
   have hp : ∀ c < nKids (mainValWith t.memory.read),
       (kidBytesN bytecode t.memory.read (Vn (fn_idx% verify_sub)
         (subArgs t.memory.read (mainValWith t.memory.read) c) []) Vn cl).length ≤
@@ -630,12 +628,8 @@ public theorem encode_decode_length_le (hD : DecoderObligations) {input : Public
     intro c hc'
     have h1 := congrArg (fun l : List Child ↦ l[c]?) hkids
     change ((List.range _).map _)[c]? = ((List.range _).map _)[c]? at h1
-    rw [List.getElem?_map, List.getElem?_map, List.getElem?_range hc',
-      List.getElem?_range (hlen ▸ hc')] at h1
-    have hcV : c < nKids (End.mainValWith t.memory.read) := by
-      rw [← hlen]
-      exact hc'
-    have hb := (kid_bounds hD hv hcV).1
+    rw [List.getElem?_map, List.getElem?_map, List.getElem?_range hc'] at h1
+    have hb := (kid_bounds hD hv hc').1
     unfold kidFrame at hb
     have h2 := congrArg (fun k : Child ↦ k.proof.length) (Option.some.inj h1)
     dsimp only [decKid] at h2

@@ -87,7 +87,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
   refine ⟨?_, h2.1, fun phase hp o ho ↦ ⟨h3 phase hp o ho, h2.2 phase hp o ho⟩⟩
   rw [hrN, hV, cursorLenWith_eq hdl']
   dsimp only
-  rw [canon_verify_sub, vsPiOfN_eq, hσ]
+  rw [canon_verify_sub, vsPiOfN_eq]
   exact h1
 
 /-- **On a valid execution, what a child's `verify_sub` frame read is small**, off the sites at

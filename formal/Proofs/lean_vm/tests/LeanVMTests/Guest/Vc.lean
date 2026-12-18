@@ -356,7 +356,7 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   and B1's exponent of a power of `g` by a search (`B1.Main.indexSearch`).
 * **Positive controls.** The traversal reaches the replay through the extractor's address tables
   (`Located.statesTable`, `Extraction.Fast.stepTable`, the machine's step `Semantics.executeWith`),
-  the entries' table (`Located.entryTable`), the decided precondition `Located.preTest`, and
+  the entries' table (`Located.entryTable`), the frames' self test `Located.selfTest`, and
   B1-d's child proof `VerifySub.piOfW`, not the replay through the hash-map index
   (`Located.statesIn`, `Extraction.powIndex`), which the proofs use; and it flags a definition that does choose (`Semantics.addressIndex?`, the
   address index by `Classical.choose`, which `decode` does not use).
@@ -437,7 +437,7 @@ info: []
 ---
 info: []
 ---
-info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, preTest: true, piOfW: true, powIndex: false, statesIn: false
+info: statesTable: true, stepTable: true, executeWith: true, entryTable: true, selfTest: true, piOfW: true, powIndex: false, statesIn: false
 ---
 info: []
 -/
@@ -447,7 +447,7 @@ run_meta do
     classical.contains c || reads.contains c || endsWithAny c forbidden
   logInfo (showHits (hits.filter fun p ↦ classical.contains p.2))
   logInfo (showHits (hits.filter fun p ↦ reads.contains p.2))
-  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
+  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, selfTest: {seen.contains ``LeanVM.Guest.Located.selfTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
   logInfo (showHits (hits.filter fun p ↦ endsWithAny p.2 forbidden))
 
 /-! ### A traversal that flags a choice -/
@@ -464,7 +464,7 @@ end
 ## The end theorems' axioms
 
 The guest's soundness theorems for the deployed bytecode (`LeanVM.Guest.EndFinal`) and the pieces
-they rest on, B2 from the kernel-checked certificates (`LeanVM.Guest.EndFinal`) and B1's
+they rest on, B2 at `main` off the back end's table of places (`LeanVM.Guest.EndFinal`) and B1's
 statements, rest on Lean's three standard axioms only.
 -/
 
@@ -472,17 +472,9 @@ section
 
 open LeanVM LeanVM.Core LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 
-/-- info: 'LeanVM.Guest.End.expTablesSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.End.mainBodyP_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.End.expTablesSound
-
-/-- info: 'LeanVM.Guest.End.vsKnown_proved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.vsKnown_proved
-
-/-- info: 'LeanVM.Guest.End.b2SoundL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.End.b2SoundL
+#print axioms LeanVM.Guest.End.mainBodyP_of
 
 /-- info: 'LeanVM.Guest.B1.VerifySub.verify_sub_sound_w' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -498,18 +490,19 @@ example (hD : DecoderObligations) : MemoryGuestKnowledge decode :=
   guest_knowledge hD
 
 /-- The decoder reads the IV and the statement off `main`'s frame, through the index of the
-memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
+memory's addresses and `main`'s row of the back end's table of places (on fewer than `2^64`
+words, the memory's own reads). -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).iv = B1.Main.decIv (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
+    (decode L).iv = B1.Main.decIv (mainValWith L.read) := by rw [decode_eq hκ]
 
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).statement = B1.Main.decStmt (Check.valG L 1 (certOf 1)) L.read := by
+    (decode L).statement = B1.Main.decStmt (mainValWith L.read) L.read := by
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
 at, each child's proof by `VerifySub.vsBytesOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).witness = B1.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
+    (decode L).witness = B1.Main.decWitV (mainValWith L.read) L.read (Located.replayFrameV L)
       (B1.VerifySub.vsBytesOf bytecode) := by
   rw [decode_eq hκ]
 
