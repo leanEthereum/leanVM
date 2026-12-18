@@ -156,6 +156,19 @@ theorem placedZero_of_alike {L' L : List Step} (h : List.Forall₂ StepAlike L' 
 
 /-! ## The functions with placed writes -/
 
+/-- A list of at most `k * m` elements passes `P` if each of its `m` chunks of `k` does. -/
+private theorem all_chunks {α : Type} (P : α → Bool) (k : ℕ) : ∀ (m : ℕ) (l : List α), l.length ≤ k * m →
+    (∀ i < m, ((l.drop (k * i)).take k).all P = true) → l.all P = true
+  | 0, l, hl, _ => by
+    obtain rfl : l = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
+    rfl
+  | m + 1, l, hl, h => by
+    rw [← List.take_append_drop k l, List.all_append, Bool.and_eq_true]
+    refine ⟨by simpa using h 0 (by omega), all_chunks P k m (l.drop k) (by rw [List.length_drop]; rw [Nat.mul_succ] at hl; omega)
+      fun i hi ↦ ?_⟩
+    have := h (i + 1) (by omega)
+    rwa [List.drop_drop, show k + k * i = k * (i + 1) by ring]
+
 /-- **Only `main_loop2`, `main_loop3` and `sp_layer` have placed `KECCAK`s**, from the checks of the chunks. -/
 theorem placedFns_core : coreProgram.all (fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
     Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
