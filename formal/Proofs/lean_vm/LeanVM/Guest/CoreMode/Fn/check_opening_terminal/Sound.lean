@@ -1,12 +1,14 @@
 /-
   LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Sound
 
-  `check_opening_terminal`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent and dimension facts, from what `verify_sub` hands it (`TermQ`).
+  `check_opening_terminal`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its exponent and dimension
+  facts, from what `verify_sub` hands it (`TermQ`) or carried down from it (`EndExec.expOk_of_carry`).
 -/
 
 module
 
 import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.Data
 public import LeanVM.Guest.EndExecCoreFn
 
@@ -17,9 +19,15 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-/-- **Its exponent facts** (`termQ_all`, `expH_of_front`). -/
+/-- **Its exponent facts** (`termQ_all`, `expH_of_front`; the carried one by `expOk_of_carry`). -/
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
-  intro c hc r hr J hJ σ bufs kids hJt fn hf v hv
+  intro c hc
+  rcases List.mem_append.mp hc with hc | hc
+  swap
+  · simp only [List.mem_singleton] at hc
+    subst hc
+    exact expOk_of_carry (c := (_, _, 0, _)) (FnReg.expCarry_of_check_opening_terminal _ (by simp [expCarry]))
+  intro r hr J hJ σ bufs kids hJt fn hf v hv
   have hn := (expFacts_cot hc).1
   rw [hn] at hJt hf
   have hp := term_fn hf

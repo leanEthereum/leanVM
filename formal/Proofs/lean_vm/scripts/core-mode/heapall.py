@@ -1,11 +1,12 @@
 """Every function's heap certificate at its callees' own heap signatures: what `CoreMode/HeapModed.lean`'s
-`moded_of_certs` composes over the guest's tree (`CertOk`: each caller's view of a callee is that callee's own
-signature, `agreeL`).
+`moded_of_certs` composes over the guest's tree (`CertOk`: each caller's view of a callee is that callee's view,
+`agreeL`: its own signature without the runs of its preconditions its semantic contract writes at its entry, `xpre`,
+with the runs of its guarantees its contract writes at its return, `xpost`, `HeapModed.viewOf`, `sem.py`).
 
 The certificates are first found as `callc.py` (bodies with calls, with residuals `callcres.py`, heap contracts
 `callhc.py`), as `callcres.py`'s leaves for the bodies without calls the former leave (`leaves`), and as `loopcc.py`
 (loop helpers), each at its contract (`sigc.py`) translated; each function's own heap signature (`own`) is then
-fixed. Then every function with calls is inferred again with each callee's own signature as the caller's view
+fixed. Then every function with calls is inferred again with each callee's view (`view`) as the caller's
 (`hcsig`), the same features tried. A leaf whose contract promises guarantees no path writes (a frame cell past a
 frame run, which the core semantics does not write) keeps the others (`prune`).
 
@@ -13,7 +14,7 @@ frame run, which the core semantics does not write) keeps the others (`prune`).
 writes their Lean modules (`heapemit.py`), `--check` with it writes nothing and fails when a file differs.
 
 usage (from formal/Proofs/lean_vm): python3 -I scripts/core-mode/heapall.py --why | --emit [--check]"""
-import os, sys, collections
+import os, sys, copy, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import infer as I  # noqa: E402
@@ -95,6 +96,50 @@ def own_of(k, S, extra=()):
     own = callc.own_sig(S[k], np, nr, callc.gl_of(k))
     callc.add_guarantees(own, extra)
     return own
+
+
+def xruns(c):
+    """`c`'s runs exempt from its callers' view (`sem.py`, `HeapModed.SemD.xpre`, `xpost`), as the inference's runs:
+    its preconditions' runs its semantic contract writes at its entry, its guarantees' runs it writes at its return."""
+    import sem
+    np, nr = len(I.CORE[c][0]), len(next((s[1] for s in I.CORE[c][1] if s[0] == 'ret'), []))
+    return sem.xpre(c)[1], sem.xpost(c, np + nr)
+
+
+def view(c, own):
+    """**A caller's view of `c`** (`HeapModed.viewOf`): its own signature `own` without its exempt preconditions'
+    runs, with its exempt guarantees' runs."""
+    xs, xp = xruns(c)
+    if not xs and not xp:
+        return own
+    v = own.clone()
+    v.preR = [q for q in v.preR if q not in xs]
+    v.postR = list(v.postR) + list(xp)
+    return v
+
+
+def views(owns):
+    """The callers' views of the signatures `owns` (`view`)."""
+    return {c: view(c, h) for c, h in owns.items()}
+
+
+def view_sig(c, sig):
+    """`view` on an emitted signature (`HeapModed.viewS`), the exempt runs as `HcSig.«c».xpre`, `xpost` state them."""
+    xs, xp = xruns(c)
+    if not xs and not xp:
+        return sig
+    EM = callc._em()
+    np = len(I.CORE[c][0])
+    xs = [EM.crun(x, np) for x in xs]
+    v = copy.copy(sig)
+    v.preR = [q for q in sig.preR if q not in xs]
+    v.postR = list(sig.postR) + [EM.crun(x, np) for x in xp]
+    return v
+
+
+def view_key(c, R):
+    """A caller's view of `c` in `R`, as its key (`callc.lcsigK`)."""
+    return callc.lcsigK(view_sig(c, R[c]['cert'].sig))
 
 
 def run_of(fld, x):
@@ -207,12 +252,14 @@ def second(S, R1):
                                             not (s[0] == 'callIf' and I.callee(s[2]) == k)
                                             for s in I.stmts(I.CORE[k][1]))]
 
+    vw = views(owns)
+
     def one(k):
         try:
             if k in I.IS_LOOP:
-                r = infer_loop(k, S, owns)
+                r = infer_loop(k, S, vw)
             else:
-                r = infer_fn(k, S, owns, drop=frozenset(R1[k].get('dropped', ())))
+                r = infer_fn(k, S, vw, drop=frozenset(R1[k].get('dropped', ())))
             if r['own'].key() != owns[k].key():
                 raise No('own signature changed')
             return r, None
@@ -272,7 +319,8 @@ def extend(c, S, owns, rc):
     `rc['refused']`."""
     ex0, drop = list(rc.get('extra', ())), frozenset(rc.get('dropped', ()))
     refused = rc.setdefault('refused', set())
-    gs, ps = view_diff(c, S, owns[c])
+    gs, ps = view_diff(c, S, view(c, owns[c]))
+    owns = views(owns)
     new = [e for e in gs if e not in ex0 and e not in refused]
     unpre = [p for p in ps if p not in drop and ('pre', p) not in refused]
     if not new and not unpre:
@@ -328,6 +376,7 @@ def below(ks):
 def again(k, S, owns, rk):
     """`k` inferred again at the callees' signatures `owns`, its guarantees `rk`'s, pruned (`prune`) where its own
     guarantees are then unwitnessed: `(result, None)` or `(None, reason)`."""
+    owns = views(owns)
     try:
         ex, drop = list(rk.get('extra', ())), frozenset(rk.get('dropped', ()))
         try:
@@ -396,14 +445,14 @@ def third(S, R1, R2, why, rounds=8):
 
 
 def stale(k, R):
-    """`k`'s view of some callee is not that callee's own signature."""
-    return any(I.callee(f) in R and callc.lcsigK(h) != callc.self_sig(R[I.callee(f)]) for f, h in R[k]['cs'].items())
+    """`k`'s view of some callee is not that callee's view (`view_key`)."""
+    return any(I.callee(f) in R and callc.lcsigK(h) != view_key(I.callee(f), R) for f, h in R[k]['cs'].items())
 
 
 def close(S, R, why, rounds=8):
-    """Every caller whose view of a callee is not that callee's own signature (the callee changed after the caller's
-    last inference) inferred again at the callees' own signatures, their callers in turn where its own signature
-    changes, until every view is its callee's own (`CertOk`'s `agreeL`)."""
+    """Every caller whose view of a callee is not that callee's view (the callee changed after the caller's last
+    inference) inferred again at the callees' views, their callers in turn where its own signature changes, until
+    every view is its callee's (`CertOk`'s `agreeL`)."""
     R, fails = dict(R), dict(why)
     owns = {k: r['own'] for k, r in R.items()}
     callers = callers_of()
@@ -428,7 +477,7 @@ def close(S, R, why, rounds=8):
                 owns[k] = r['own']
             todo = {k for k in R if stale(k, R)}
         for k in sorted(todo):
-            fails[k] = 'view: a callee\'s signature is not its own'
+            fails[k] = 'view: a callee\'s signature is not its view'
             R.pop(k)
     finally:
         undo()

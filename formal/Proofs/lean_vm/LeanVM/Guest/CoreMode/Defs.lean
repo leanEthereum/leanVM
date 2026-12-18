@@ -251,6 +251,9 @@ inductive Wit where
   /-- A read past the word loaded from the cell its pointer was loaded from (`srcOf`): that word's pointer fact at the
   read's offset, witnessed by the chain `ws` (`ptrOk`). -/
   | rdp (ws : Wit)
+  /-- A read's cell among its frame run cells (`HCert.far`, `farCells`), whatever their serials: a load in several
+  arms through its own frame run's address (`HeapC.lean`, `readOk`). -/
+  | fa
   deriving DecidableEq, Repr, Inhabited
 
 /-- **The heap calling convention**: cells over parameter numbers a caller guarantees written

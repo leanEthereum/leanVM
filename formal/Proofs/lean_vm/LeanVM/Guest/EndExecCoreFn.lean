@@ -123,7 +123,7 @@ data of it with the registry's contracts (`FnReg.semOf`) whose runs exempt from 
 entry allows (at entry `c.2.1`, at return `c.2.2`), the frame run cells guaranteed at return (`faNeed`) where its
 contract may name them but in a loop, the runs its proofs take as written at entry (`FnReg.semReqOf`) its heap
 signature's: at a valuation agreeing below `GB` with the instance's, its ghost words, as many as the registry
-lists, the body values it lists (`CoreMode.vgK`), in a frame holding what the route reads of it. -/
+lists, the body values it lists (`CoreMode.vgK`), its path returning with its events holding (`CoreMode.HonP`). -/
 def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) : Prop :=
   ∀ {r : PRef}, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ Cf : CoreMode.CFun, coreProgram.find? c.1 = some Cf.fn →
@@ -133,7 +133,7 @@ def SemFnOk (c : FnId × (CoreMode.CRun → Bool) × (CoreMode.CRun → Bool)) :
         ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) →
         (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
           ∀ j v, vs[j]? = some v → σ' (.n (CoreMode.GB + j)) = σ (.n v)) →
-        CoreMode.HonB r.img Cf I.fp σ' → CoreMode.SemF Cf r.img.read σ'
+        CoreMode.HonP r.img Cf σ' → CoreMode.SemF Cf r.img.read σ'
 
 /-- **A function's own family over its own parameter words as ghosts holds** at a valuation agreeing below `GB` with
 an honest instance's, its ghost slots those words (`GwR`). -/

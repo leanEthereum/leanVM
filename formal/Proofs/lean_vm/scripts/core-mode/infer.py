@@ -1237,6 +1237,10 @@ class Pass:
                           for a in G.ghosts]
             if None in self.ginst:
                 self.ginst = None
+        elif G is not None and G.ghosts and all(a[0] == 'vg' for a in G.ghosts):
+            # a callee whose ghost words are values of its own body (`CoreMode.vgK`): its callers' view of its
+            # preconditions names none (`EndExec.kindB`, `HeapModed.PreFree`), any word stands for them
+            self.ginst = [mk((), 0) for _ in G.ghosts]
         elif G is not None and G.ghosts and 'obj' in F:
             import objs
             self.ginst = self.gforce.get(f) if f in self.gforce else objs.inst(self, st, G, args, conds)
@@ -2361,20 +2365,3 @@ def main():
         print('  retM', G.retM)
         print('  unc', len(P.unc), cut(P.unc, 1500))
         print('  res', len(P.res), cut(P.res))
-
-
-# ---- the route by name
-
-def route_names():
-    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
-    compiler names apart from its stable name, by the latter's entry."""
-    import route
-    import frame_data as FD
-    R, D = route.route_sub(), FD.load()
-    names = []
-    for n, g in D['fns'].items():
-        rt = R.get(n) or R.get(g['ns'])
-        if rt:
-            R[n] = rt
-            names.append(n)
-    return sorted(names), R

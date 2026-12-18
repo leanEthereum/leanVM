@@ -46,10 +46,11 @@ def mulOk (N K : VMap Unit) : Atom → Bool
   | .mul d a b => (N.contains a || K.contains b || K.contains d) && (N.contains b || K.contains a || K.contains d)
   | _ => true
 
-/-- The values the arms of a branch all name: those the first names that every other's names hold. -/
-def common (N : VMap Unit) : List (List V) → List V
+/-- The values the arms of a branch all name, those of `N` left out: the first's others name too. -/
+def common (N : VMap Unit) (as : List (List V)) : List V :=
+  match as.map (·.filter fun v ↦ !N.contains v) with
   | [] => []
-  | a :: rest => a.filter fun v ↦ (rest.map (nameAll N ·)).all (·.contains v)
+  | a :: rest => a.filter fun v ↦ rest.all (·.contains v)
 
 mutual
 /-- A statement's pass from the named values `N` and the nonzero ones `K`: the check, the nonzero
@@ -212,11 +213,13 @@ theorem common_sub {N : VMap Unit} {v : V} : ∀ {as : List (List V)}, v ∈ com
   | [], hv, _, _, _ => by simp [common] at hv
   | a0 :: rest, hv, 0, a, h => by
     obtain rfl := Option.some.inj h
-    simp only [common, List.mem_filter] at hv
-    exact (contains_nameAll _ N v).mpr (Or.inl hv.1)
+    simp only [common, List.map_cons, List.mem_filter] at hv
+    exact (contains_nameAll _ N v).mpr (Or.inl hv.1.1)
   | a0 :: rest, hv, j + 1, a, h => by
-    simp only [common, List.mem_filter, List.all_eq_true, List.mem_map] at hv
-    exact hv.2 _ ⟨a, List.mem_of_getElem? h, rfl⟩
+    simp only [common, List.map_cons, List.mem_filter, List.all_eq_true, List.mem_map] at hv
+    have := hv.2 _ ⟨a, List.mem_of_getElem? h, rfl⟩
+    simp only [List.contains_iff_mem, List.mem_filter] at this
+    exact (contains_nameAll _ N v).mpr (Or.inl this.1)
 
 theorem mnA_get {N K : VMap Unit} : ∀ {arms : List (List Stmt)} {j : ℕ} {arm : List Stmt}, arms[j]? = some arm →
     (mnA N K arms).1 = true → (mnL N K arm).1 = true ∧ (mnA N K arms).2[j]? = some (mnL N K arm).2.2
@@ -262,13 +265,13 @@ theorem walk1_mn : ∀ (s : Stmt) {N K : VMap Unit} {pre es : List Ev}, (mnS N K
         obtain ⟨hg, hf⟩ := walk_mn z hs.1 hNc hK h1 hh1
         refine ⟨hg, fun es' hw ↦ ?_⟩
         have hN' := (hf es' hw).2
-        refine NInv.nameAll' (NInv.append hNc es') fun v hv ↦ hN' v ?_
+        refine NInv.cons_insert (NInv.nameAll' (NInv.append hNc es') fun v hv ↦ hN' v ?_)
         exact common_sub hv (j := 0) rfl
       · rw [ite_eq_right h0] at h1 ⊢
         obtain ⟨hg, hf⟩ := walk_mn n hs.2 hNc hK h1 hh1
         refine ⟨hg, fun es' hw ↦ ?_⟩
         have hN' := (hf es' hw).2
-        refine NInv.nameAll' (NInv.append hNc es') fun v hv ↦ hN' v ?_
+        refine NInv.cons_insert (NInv.nameAll' (NInv.append hNc es') fun v hv ↦ hN' v ?_)
         exact common_sub hv (j := 1) rfl
     refine ⟨goodM_append (goodM_single fun _ _ _ h ↦ by cases h) hb.1, fun es' h ↦ ⟨hK, ?_⟩⟩
     rw [walk1] at h
@@ -313,7 +316,7 @@ theorem walk1_mn : ∀ (s : Stmt) {N K : VMap Unit} {pre es : List Ev}, (mnS N K
       have hp : pre ++ [Ev.inK c, if σ c = 0 then Ev.skip f args else Ev.call f args []] =
           pre ++ [.inK c] ++ [if σ c = 0 then Ev.skip f args else Ev.call f args []] := by simp
       rw [hp]
-      exact h2
+      exact NInv.cons_insert h2
   | .dispatch x fs args rets, N, K, pre, es, _, hN, hK, he, _ => by
     rw [walk1] at he
     obtain ⟨f, hf⟩ := pick_evs fs 0 he

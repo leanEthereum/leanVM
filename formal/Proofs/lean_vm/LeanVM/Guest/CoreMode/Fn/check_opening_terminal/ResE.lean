@@ -28,7 +28,7 @@ g^τ_5]`, `g_log_mem = g^log_mem`, `tau_keccak_g = g^τ_5`, the heights below `3
 `g_squares·g^34` the selector's nibble shares; `verify_tables`' context (`TCtx`) on
 `[zeta, chi, rm, g_bus_mu, g_zc_n]`.
 `TermQ r J`: at an instance of `check_opening_terminal`, `Res.TermFront` of its arguments.
-`expH_of_front`, `dimH_of_front`: its own facts (`Own.check_opening_terminal.expFacts`, `dimFacts`) from `TermFront`:
+`expH_of_front`, `dimH_of_front`: its own facts (`Own.check_opening_terminal.frontFacts`, `dimFacts`) from `TermFront`:
 `kappa_base`'s words are `g`-powers of `[0, log_mem, τ_0, …, τ_5]`, `tau_keccak_g = g^τ_5`, `gmv = g^sl`, `sl ≤ 30`;
 a pooled claim's low point, of length its source's exponent plus its adjustment (`claimLowDim`), is a prefix of the
 bus point (`g_bus_mu`) or of the tables' point (`g_zc_n`), at most `40` long.
@@ -89,11 +89,11 @@ theorem term_fn {fn : Fn} (hf : coreProgram.find? fn_idx% «check_opening_termin
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   exact hp
 
-theorem expFacts_cot {c : FnId × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode.Own.check_opening_terminal.expFacts) :
+theorem expFacts_cot {c : FnId × ℕ × Option ℕ × ℕ} (hc : c ∈ CoreMode.Own.check_opening_terminal.frontFacts) :
     c.1 = fn_idx% «check_opening_terminal» ∧ ((c.2.1 = 7 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31) ∨
       (∃ k < 8, c.2.1 = 8 ∧ c.2.2.1 = some k ∧ c.2.2.2 = if k = 0 then 1 else 31) ∨
       (c.2.1 = 19 ∧ c.2.2.1 = none ∧ c.2.2.2 = 31)) := by
-  simp only [CoreMode.Own.check_opening_terminal.expFacts, List.mem_append, List.mem_cons, List.mem_map,
+  simp only [CoreMode.Own.check_opening_terminal.frontFacts, List.mem_append, List.mem_cons, List.mem_map,
     List.mem_range, List.not_mem_nil, or_false] at hc
   rcases hc with ((rfl | rfl) | ⟨k, hk, rfl⟩) | rfl
   · exact ⟨rfl, Or.inl ⟨rfl, rfl, rfl⟩⟩
@@ -129,7 +129,7 @@ theorem kb_load {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) {kb : E}
 
 /-- **The exponent facts from `TermFront`.** -/
 theorem expH_of_front (hT : TermFront rd (B1.VerifySub.termParams.map σ)) {c : FnId × ℕ × Option ℕ × ℕ}
-    (hc : c ∈ CoreMode.Own.check_opening_terminal.expFacts) {v : V}
+    (hc : c ∈ CoreMode.Own.check_opening_terminal.frontFacts) {v : V}
     (hv : B1.VerifySub.termParams[c.2.1]? = some v) : ExpH rd c.2.2.1 c.2.2.2 (σ v) := by
   simp only [B1.VerifySub.termParams, List.map_cons, List.map_nil, TermFront] at hT
   obtain ⟨lm, hs, layout, bus, claims, hl, h31, hm30, -, -, -, hkb, -, htau, -, -, -, -, -, sl, hsl, hgm⟩ := hT

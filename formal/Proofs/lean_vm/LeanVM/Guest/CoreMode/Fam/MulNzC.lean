@@ -65,6 +65,94 @@ theorem mulNzC_of_chain {nz : List V} {fn : Fn} {mz : List (ℕ × List V × Lis
   | nil => exact absurd rfl hne
   | cons p ps => exact h
 
+/-! ## A run of one `match`, by its arms
+
+A `match` of many arms is too heavy for one evaluation; its run is decided by groups of its arms instead
+(`mnRunB_of_arms`): each arm passes from the stated values, and names (with them) each value of `D`, which the values
+stated after the run are among. -/
+
+/-- A statement's arms: a `match`'s, else none. -/
+def armsOf : Stmt → List (List Stmt)
+  | .match_ _ arms => arms
+  | _ => []
+
+/-- Whether a statement is a `match` of at least one arm. -/
+def isMatch : Stmt → Bool
+  | .match_ _ (_ :: _) => true
+  | _ => false
+
+/-- **Arms' passes from stated values**: each arm passes from `N` and `K`, and with `N` names each value of `D`. -/
+def mnArmsB (N K : List V) (arms : List (List Stmt)) (D : List V) : Bool :=
+  arms.all fun arm ↦ (mnL (nameAll {} N) (nameAll {} K) arm).1 &&
+    D.all (nameAll (nameAll {} N) (mnL (nameAll {} N) (nameAll {} K) arm).2.2).contains
+
+theorem mnA_fst {N K : VMap Unit} : ∀ arms : List (List Stmt), (mnA N K arms).1 = arms.all fun a ↦ (mnL N K a).1
+  | [] => rfl
+  | a :: as => by rw [mnA_cons, List.all_cons, mnA_fst as]
+
+theorem mnA_snd {N K : VMap Unit} :
+    ∀ arms : List (List Stmt), (mnA N K arms).2 = arms.map fun a ↦ (mnL N K a).2.2
+  | [] => rfl
+  | a :: as => by rw [mnA_cons, List.map_cons, mnA_snd as]
+
+/-- **A run of one `match`, by its arms**: each arm's pass (`mnArmsB`), the values stated after it among those
+stated before it and `D`, the nonzero ones among those before it (a `match` keeps them). -/
+theorem mnRunB_of_arms {N K N' K' D : List V} {ss : List Stmt} (hl : ss.length = 1)
+    (hm : isMatch (ss.headD (.ret [])) = true) (ha : mnArmsB N K ((armsOf (ss.headD (.ret []))).drop 0) D = true)
+    (hN : N'.all (nameAll (nameAll {} N) D).contains = true) (hK : K'.all (nameAll {} K).contains = true) :
+    mnRunB N K ss N' K' = true := by
+  obtain ⟨s, rfl⟩ := List.length_eq_one_iff.mp hl
+  rw [List.drop_zero] at ha
+  simp only [List.headD_cons] at hm ha
+  cases s with
+  | match_ x arms =>
+    cases arms with
+    | nil => simp [isMatch] at hm
+    | cons a as =>
+      simp only [armsOf, mnArmsB, List.all_eq_true, Bool.and_eq_true] at ha
+      simp only [List.all_eq_true] at hN hK
+      have hr : mnL (nameAll {} N) (nameAll {} K) [.match_ x (a :: as)] =
+          ((mnA (nameAll {} N) (nameAll {} K) (a :: as)).1, nameAll {} K,
+            common (nameAll {} N) (mnA (nameAll {} N) (nameAll {} K) (a :: as)).2) := by
+        rw [mnL_cons, mnS_match]
+        simp [mnL]
+      simp only [mnRunB, hr, Bool.and_eq_true, List.all_eq_true, mnA_fst, mnA_snd]
+      refine ⟨⟨fun arm harm ↦ (ha arm harm).1, fun v hv ↦ ?_⟩, hK⟩
+      rw [contains_nameAll]
+      by_cases h0 : (nameAll {} N).contains v = true
+      · exact Or.inr h0
+      left
+      have hD : v ∈ D := by
+        rcases (contains_nameAll D _ v).mp (hN v hv) with h | h
+        · exact h
+        · exact absurd h h0
+      have hin : ∀ arm ∈ a :: as, v ∈ (mnL (nameAll {} N) (nameAll {} K) arm).2.2 := fun arm harm ↦ by
+        rcases (contains_nameAll _ _ v).mp ((ha arm harm).2 v hD) with h | h
+        · exact h
+        · exact absurd h h0
+      have h0' : (nameAll {} N).contains v = false := by simpa using h0
+      simp only [common, List.map_cons, List.map_map, List.mem_filter, List.all_eq_true, List.mem_map,
+        Function.comp_def, List.contains_iff_mem, h0', Bool.not_false, and_true]
+      refine ⟨hin a List.mem_cons_self, ?_⟩
+      rintro _ ⟨a', ha', rfl⟩
+      exact List.mem_filter.mpr ⟨hin a' (List.mem_cons_of_mem _ ha'), by simp [h0']⟩
+  | _ => simp [isMatch] at hm
+
+/-- **Arms by groups**: those of the group from `a` of at most `b` arms, then those from `a + b`. -/
+theorem mnArmsB_chunk {N K D : List V} {arms : List (List Stmt)} {a b : ℕ}
+    (h1 : mnArmsB N K ((arms.drop a).take b) D = true) (h2 : mnArmsB N K (arms.drop (a + b)) D = true) :
+    mnArmsB N K (arms.drop a) D = true := by
+  rw [← List.take_append_drop b (arms.drop a), List.drop_drop]
+  unfold mnArmsB at h1 h2 ⊢
+  rw [List.all_append, h1, Bool.true_and]
+  simpa [Nat.add_comm] using h2
+
+/-- **No arm left.** -/
+theorem mnArmsB_end {N K D : List V} {arms : List (List Stmt)} {a : ℕ} (h : arms.length ≤ a) :
+    mnArmsB N K (arms.drop a) D = true := by
+  rw [List.drop_eq_nil_of_le h]
+  rfl
+
 /-! ## Soundness -/
 
 section Sound

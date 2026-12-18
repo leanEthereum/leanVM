@@ -18,7 +18,7 @@ function, `LocalOk`: the checks of `HeapModed.CertOk` that read only the functio
 (`heapOkC` at its view with its own signature first, every callee listed, its powers of `g`, its
 stores, hints and frame run cells). The guest's lookups (`Gen/Hc.lean`) are tries keyed by the
 function's id (`idLook`); `certOk_of_local` adds the agreement
-of the view with the callees' own signatures and gives `CertOk` at the view `(f, (hc f).sig) :: cs`.
+of the view with the callees' views (`HeapModed.viewOf`) and gives `CertOk` at the view `(f, (hc f).sig) :: cs`.
 The windowed checks (`GenW/`) state `heapOkC` at the signatures as `sigOfL` reads them;
 `heap_of_sigOfL` turns that into the view's.
 -/
@@ -42,23 +42,10 @@ structure LocalOk (pows : PowTree) (H : HCert) (cs : List (FnId × HSig)) (fn : 
   hints : hintsLenB fn = true
   fasIn : fasInRunB H fn = true
   ders : H.ders = []
-  far : H.far = []
-  fac : H.fac = []
+  faOrd : faOrdB H fn = true
 
 theorem sigL_cons_self (n : FnId) (s : HSig) (cs : List (FnId × HSig)) : sigL ((n, s) :: cs) n = s := by
   simp [sigL]
-
-theorem sigL_eq_lookup : ∀ (cs : List (FnId × HSig)) (g : FnId), sigL cs g = (cs.lookup g).getD {}
-  | [], _ => rfl
-  | (n, s) :: cs, g => by
-    by_cases h : g = n
-    · subst h
-      simp [sigL, List.lookup]
-    · have ih := sigL_eq_lookup cs g
-      have h1 : (n == g) = false := by simpa [beq_iff_eq] using Ne.symm h
-      have h2 : (g == n) = false := by simpa [beq_iff_eq] using h
-      simp only [sigL, List.find?_cons, h1, List.lookup, h2] at ih ⊢
-      exact ih
 
 /-- **The view with its own signature first** is the signatures as `CFun.sigOf` reads them (the
 windowed checks' form). -/
@@ -73,18 +60,6 @@ theorem sigL_cons_eq (n : FnId) (s : HSig) (cs : List (FnId × HSig)) :
     rw [← sigL_eq_lookup]
     simp only [sigL, List.find?_cons, h1, h2, Bool.cond_false]
 
-theorem sigLookup_eq : ∀ (cs : List (FnId × HSig)) (g : FnId), sigLookup cs g = (cs.lookup g).getD {}
-  | [], _ => rfl
-  | (n, s) :: cs, g => by
-    by_cases h : n = g
-    · subst h
-      simp [sigLookup, List.lookup]
-    · have h1 : Nat.beq n g = false := Nat.beq_eq_false_iff.mpr h
-      have h2 : (g == n) = false := by simpa [beq_iff_eq] using Ne.symm h
-      have ih := sigLookup_eq cs g
-      simp only [sigLookup, h1, List.lookup, h2] at ih ⊢
-      exact ih
-
 /-- **The view with its own signature first** is the signatures as the windowed checks read them
 (`sigOfL`, `heapwin.py`'s `sigW`). -/
 theorem heap_of_sigOfL {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId × HSig)}
@@ -95,44 +70,50 @@ theorem heap_of_sigOfL {pows : PowTree} {fn : Fn} {H : HCert} {cs : List (FnId �
     by_cases hg : g = fn.id
     · subst hg
       simp [sigOfL]
-    · have h1 : Nat.beq g fn.id = false := Nat.beq_eq_false_iff.mpr hg
+    · have h1 : Nat.beq g fn.id = false := by rw [Bool.eq_false_iff]; exact fun h' ↦ hg (Nat.eq_of_beq_eq_true h')
       have h2 : (g == fn.id) = false := by simpa [beq_iff_eq] using hg
       simp only [sigOfL, h1, h2, Bool.cond_false, sigLookup_eq]
   rw [sigL_cons_eq, ← hfun]
   exact h
 
-theorem agree_nil {hc : FnId → HCert} : ∀ p ∈ ([] : List (FnId × HSig)), (hc p.1).sig = p.2 := by
+theorem agree_nil {hc : FnId → HCert} {D : SemD} : ∀ p ∈ ([] : List (FnId × HSig)), viewOf hc D p.1 = p.2 := by
   simp
 
-theorem agree_cons {hc : FnId → HCert} {g : FnId} {s : HSig} {l : List (FnId × HSig)}
-    (h : (hc g).sig = s) (t : ∀ p ∈ l, (hc p.1).sig = p.2) : ∀ p ∈ (g, s) :: l, (hc p.1).sig = p.2 := by
+theorem agree_cons {hc : FnId → HCert} {D : SemD} {g : FnId} {s : HSig} {l : List (FnId × HSig)}
+    (h : viewOf hc D g = s) (t : ∀ p ∈ l, viewOf hc D p.1 = p.2) : ∀ p ∈ (g, s) :: l, viewOf hc D p.1 = p.2 := by
   intro p hp
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h
   · exact t p hp
 
 /-- **`CertOk` from a function's own checks**: its certificate, powers and view of its callees the
-lookups' (`hH`, `hP`, `hC`), each callee's entry its own signature (`hag`). -/
-theorem certOk_of_local {hc : FnId → HCert} {P pows : PowTree} {C cs : List (FnId × HSig)} {f : FnId}
+lookups' (`hH`, `hP`, `hC`), each callee's entry its view (`hag`). -/
+theorem certOk_of_local {hc : FnId → HCert} {D : SemD} {P pows : PowTree} {C cs : List (FnId × HSig)} {f : FnId}
     {fn : Fn} {H : HCert} (hH : hc f = H) (hP : P = pows) (hC : C = cs) (hn : fn.id = f)
-    (hl : LocalOk pows H cs fn) (hag : ∀ p ∈ cs, (hc p.1).sig = p.2) :
-    CertOk P hc ((f, (hc f).sig) :: C) f fn := by
+    (hl : LocalOk pows H cs fn) (hag : ∀ p ∈ cs, viewOf hc D p.1 = p.2) :
+    CertOk P hc D ((f, (hc f).sig) :: C) f fn := by
   subst hH hP hC hn
-  exact { heap := hl.heap, self := sigL_cons_self _ _ _, agreeL := agree_cons rfl hag, called := hl.called,
-          powsOk := hl.powsOk, stores := hl.stores, hints := hl.hints, fasIn := hl.fasIn, ders := hl.ders,
-          far := hl.far, fac := hl.fac }
+  refine { heap := hl.heap, self := sigL_cons_self _ _ _, agreeL := fun p hp hne ↦ ?_, called := hl.called,
+           powsOk := hl.powsOk, stores := hl.stores, hints := hl.hints, fasIn := hl.fasIn, ders := hl.ders,
+           faOrd := hl.faOrd }
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact absurd rfl hne
+  · exact hag p hp
 
 /-! ## Lookups by id -/
 
 /-- **A function's entry**: its certificate, its powers of `g`, its view of its callees (without
-itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run). -/
+itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run), and the runs of
+its signature exempt from its callers' view (`HeapModed.SemD.xpre`, `xpost`). -/
 structure HcEnt where
   hcert : HCert
   pows : PowTree
   csigs : List (FnId × HSig)
   mz : List (ℕ × List V × List V)
+  xpre : List CRun := []
+  xpost : List CRun := []
 
-instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], []⟩⟩
+instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], [], [], []⟩⟩
 
 /-- The entry of a function in a trie keyed by its id. -/
 noncomputable def idLook {α : Type} (t : Trie α) (d : α) (f : FnId) : α :=

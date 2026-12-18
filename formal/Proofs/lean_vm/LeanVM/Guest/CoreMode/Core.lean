@@ -388,6 +388,16 @@ structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop w
   /-- `main`'s frame is `0`. -/
   main : Cf.X.main = true → fp = 0
 
+/-- **An honest valuation's path and its events' checks** (`HonB`'s `path` and `holds`): what the semantic contracts'
+proofs (`EndExec.SemFnOk`) read of an honest valuation, so that a route without the back end's alignment (the heap
+certificates', `HeapModed`) gives it too. -/
+structure HonP (img : MemoryImage κ) (Cf : CFun) (σ : Val) : Prop where
+  path : ∃ es vs rd, walk σ Cf.fn.body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ
+  holds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds img.read σ
+
+theorem HonB.toP {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (h : HonB img Cf fp σ) : HonP img Cf σ :=
+  ⟨h.path, h.holds⟩
+
 /-- **An honest valuation** of `Cf.fn` in frame `fp` of the reference image. -/
 structure HonF (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop extends HonB img Cf fp σ where
   /-- Its heap certificate's residuals, at it, given the frame's entry runs' exponent cells powers of `g`

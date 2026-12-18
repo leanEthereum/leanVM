@@ -1000,6 +1000,14 @@ def far_st(X, st, d):
     return st, list(range(n0, st.n))
 
 
+def readOk(X, st, stF, c, d, w):
+    """`readOk`: `fa`, the cell among the read's frame run cells (`farCells`, whatever its serial: a key read in several
+    arms); else `ptOkD` with them pushed (`stF`, `far_st`)."""
+    if w[0] == 'fa':
+        return c in farCells(st.env, getattr(X.H, 'far', ()), d)
+    return ptOkD(X, stF, c, w)
+
+
 def reqG(X, st, ma, g, args, ws, i):
     ga = gargsOf(X.H.gargs, g, args)
     if len(ga) != X.sigOf(g).ghosts:
@@ -1168,7 +1176,7 @@ class Pass:
             else:
                 w = X.H.reads.get(key)
             if w is not None and w[0] != 'fail':
-                if not ptOkD(X, stF, c, w):
+                if not readOk(X, st, stF, c, d, w):
                     self.fail('read-check', key, c, w)
                 elif w[0] == 'ev' and d in X.hv:
                     p2 = st.sv.get(w[1])

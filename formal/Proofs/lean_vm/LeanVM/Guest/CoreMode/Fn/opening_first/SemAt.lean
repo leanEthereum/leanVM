@@ -52,7 +52,7 @@ theorem oqFirst_semAt {r : PRef} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
+    (hB : HonP r.img Cf σ') : SemF Cf r.img.read σ' := by
   obtain ⟨n, hn1, hn11, hnl, hinj⟩ := (hM _ σ bufs kids hIt p hp).2.2 rfl hb1
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨-, -, -, -, hpd24⟩ := oqSide_all p hp

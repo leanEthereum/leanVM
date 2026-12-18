@@ -873,19 +873,33 @@ def infer_one(k, S, allow=None, hcsig=None, drop=(), extra=()):
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
     sp = split_of(k)
-    certs = []
-    for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None):
-            G0 = own.clone()
-            I.SIGS[k] = G0
-            P = I.Pass(k, G0).run()
-            # (the inference may want more own preconditions than the signature states: the solver below, at `own`,
-            # decides)
-            H, Sv, pas = EM.solve(k, P, sigs, sigOf)
-            if pas.fails or Sv.miss:
-                raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
-                         str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
-        certs.append(H)
+
+    def arms(keep=None):
+        certs, hit_c, hit_r = [], set(), set()
+        for r in (range(sp[1]) if sp else [None]):
+            with I.at_arm(k, (sp[0], r) if sp else None):
+                G0 = own.clone()
+                I.SIGS[k] = G0
+                P = I.Pass(k, G0).run()
+                # (the inference may want more own preconditions than the signature states: the solver below, at
+                # `own`, decides)
+                H, Sv, pas = EM.solve(k, P, sigs, sigOf, keep=keep)
+                if pas.fails or Sv.miss:
+                    raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
+                             str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
+            certs.append(H)
+            hit_c |= Sv.fac_hit
+            hit_r |= Sv.far_hit
+        return certs, hit_c, hit_r
+    certs, hit_c, hit_r = arms()
+    if sp:
+        # the arms share `HCert.fac` and `far`, every candidate at first (`emitc.solve`): the pass again with those
+        # some arm's witnesses cite (their serials move)
+        H0 = certs[0]
+        used = [q for q in H0.fac if (tuple(q[0]), q[1], q[2]) in hit_c]
+        fused = [q for q in H0.far if tuple(q) in hit_r]
+        if len(used) < len(H0.fac) or len(fused) < len(H0.far):
+            certs = arms((used, fused))[0]
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
     # the callees' ghost words, those `hpArgOk` names
     for g, ks, ms in H.gargs:

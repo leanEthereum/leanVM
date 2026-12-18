@@ -19,6 +19,10 @@ PTRS = {'aggregate_claims_loop0': (
     [prun(run(cell(0, [(2, _PS), (4, 1)]), num(0), num(1), 1, 0), _SP)], [],
     [prun(run(cell(0, [(4, 1)]), ex(2), ex(3), _PS, _PS), _SP)])}
 
+# its count of children `n_children_g` below `g^33`, carried down from `main`'s range check (`Res.expFacts`), as its Lean
+# data says
+EXP_FACTS = _F.lean_def('aggregate_claims', 'Data', 'expFacts')
+
 # its bound in `Count/Static.lean`, a constant and a slope in `n` (`count_static`): order, kind, Lean name
 STATIC = {'aggregate_claims': (6, 'agg', 'Agg')}
 
