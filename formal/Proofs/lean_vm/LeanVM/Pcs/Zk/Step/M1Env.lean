@@ -156,7 +156,7 @@ theorem logs_program (data : Bytes) (digest : Digest320) :
     Logs (lazyOps.program data digest) fun _ w ↦ w = [LazyEvent.opened data] := by
   intro s z hz
   have hrun : (inRom quietBase (lazyOps.program data digest)).run s =
-      pure ((), (s.1, (s.2.1.cacheQuery (.inl data) (digest320Equiv digest),
+      pure ((), (s.1, (s.2.1.cacheQuery (.inl (hKey data)) (digest320Equiv digest),
         s.2.2 ++ [.opened data]))) := rfl
   rw [hrun, support_pure, Set.mem_singleton_iff] at hz
   subst hz

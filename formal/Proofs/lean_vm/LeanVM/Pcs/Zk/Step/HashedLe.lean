@@ -98,12 +98,13 @@ theorem cost_toRSpec_adv (t : ZSpec.Domain) :
   rcases t with n | data | q
   · exact Common.isWeightBound_query (spec := RSpec) _ (.inl n)
   · exact Common.isWeightBound_map _
-      (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl data)))
+      (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
   · exact Common.isWeightBound_map _ (Common.isWeightBound_query
       (spec := RSpec) _ (.inr (.inr (RpmVcv.mapQ state320Equiv q))))
 
 /-- The simulator's rooted answer makes at most one query of `H`. -/
-theorem cost_rootedAnswer2 (β : List (Common.DigestBytes320 × Common.KRest320)) (x : Common.KState320) :
+theorem cost_rootedAnswer2 (β : List (Common.DigestBytes320 × Common.KRest320))
+    (x : Common.KState320) :
     Common.QueryCostAtMost (Common.rootedAnswer2 Common.padding320 β x) hfCost 1 := by
   unfold Common.rootedAnswer2
   split

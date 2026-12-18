@@ -73,7 +73,7 @@ theorem hashedOf_append (a b : List LazyEvent) : hashedOf (a ++ b) = hashedOf a 
 /-- The bytes whose input of the hash a log records as a query are among its queries of `H`. -/
 theorem mem_hashedOf {g : Bytes} {w : List LazyEvent} (h : LazyEvent.hashed (hKey g) ∈ w) :
     g ∈ hashedOf w :=
-  List.mem_filterMap.mpr ⟨_, h, by rw [hMsg_hKey]⟩
+  List.mem_filterMap.mpr ⟨_, h, by simp only [hMsg_hKey]⟩
 
 /-- **`M1On` on a log with more events**, appended by a step that makes queries of `H` only or
 programs points only, and with no `M1On` before: one of the queries of `H` of the step is one of
