@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Stop.FixedAnswer
+public import LeanVM.Pcs.Zk.Stop.RunIdeal
 public import LeanVM.Pcs.Zk.Step.LeafBad
 public import LeanVM.Pcs.Zk.Step.M1Leaf
 public import LeanVM.Pcs.Zk.Step.LeafEnv
