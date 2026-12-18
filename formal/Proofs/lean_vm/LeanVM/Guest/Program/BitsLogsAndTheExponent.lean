@@ -152,7 +152,8 @@ guest_fn decodeQueryWindows (depth capDepth : Nat) (squeezedWord queries tabs : 
     else
       queries[GEN ^ j] := pLo
       reconstructed ← fold (reconstructed + arrWord COORD_BASIS base * pLo)
-    queries[GEN ^ (Q_WINS + j)] := winsPtr * GEN ^ at0
+    -- the run of windows from at0 on, its `addr` made a value (at0 = 0 too)
+    queries[GEN ^ (Q_WINS + j)] := (← B.shifted winsPtr at0)
   -- The bits above the last position, seven at a time: fewer than `depth` bits, so at most four windows at the depths in use (12 to 28).
   let rest ← B.stackBuf 4
   for i in [0:(FIELD_BITS - perWord * depth + 6) / 7] do
