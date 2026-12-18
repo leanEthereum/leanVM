@@ -128,19 +128,38 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
           Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
             g.driver.failed = true}[b] ≤
       δ + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  -- TODO(ZK, WP-F): the freshness of the opening's challenges, with WP-F1's tools. In order of
-  -- the run: (1) the out-of-domain point of each attempt is a fresh uniform point, its inputs
-  -- holding the planted root, a fresh answer of `H`; it is computed alike at `plant`, twice, and
-  -- at `announce`, the simulated permutation answering a repeated call alike unless an inverse
-  -- answer of the distinguisher meets one of its inputs; (2) the batching challenge is not zero;
-  -- (3) the first duplex input holding a prover message was not asked before: given the history
-  -- the first round message's constant coefficient is uniform (`exists_masks_firstMessage`,
-  -- `firstMessage_add`, `masksLaw_modify_evalDistEq`, by `Common.Interactive.secret_unpredictable`
-  -- with the guess made at the step of the first challenge); (4) from then on every duplex input
-  -- of the opening is new, so the fold challenges of level `0` are uniform and its positions
-  -- have a law of their own, independent of the past; (5) a search of `proverFuel` nonces fails
-  -- rarely, and the honest script is never out of step (`proveWhir_weakFollows`), so a run that
-  -- does not fail is within its own challenges of level `0`.
+  -- TODO(ZK, WP-F): the freshness of the opening's challenges. The run is the environment's
+  -- steps in order (`Rpm.Free.runTrace_query`): `plant` for each attempt, `announce`, then the
+  -- script's moves. The steps of the proof, each a lemma of its own; S1, S2, S3, S4a and S5 do
+  -- not depend on one another.
+  -- S1 (`plant`, with `Fresh.lean`, `FreshOod.lean`, `FreshRoot.lean`, as
+  --   `attempt_refused_le_exact` for the event of a coordinate in `K`): from states of size `N`
+  --   the two points of the answer are equal, of `n + 2` coordinates (`simStep_hit`), and any
+  --   event of the point is at most as likely as at a uniform point, plus the root's term
+  --   (`plantRun_root_le`) and `(n + 2) (N + 1) / 2^320`; after it the point's inputs are edges.
+  -- S2 (`announce`): the point is computed again alike unless an inverse answer of the
+  --   distinguisher, uniform (`simStep_inverse_new`), is one of its `n + 2` inputs; the value is
+  --   the data's by definition; the size grows by the calls (`sized_of_mem_support_runS`).
+  -- S3 (the batching challenge): no answer of `F` drawn before the opening's first challenge
+  --   has a zero challenge, but with probability the calls so far over `2^192`.
+  -- S4a (algebra, no oracle): for a history of `plant`s and an `announce` answered by
+  --   `(p, v, z)`, `z` accepted, and `ε ≠ 0`, given that the strategy reaches the first
+  --   challenge the first round message's constant coefficient takes each value with
+  --   probability `2^-192` (`exists_masks_firstMessage`, `firstMessage_add`,
+  --   `masksLaw_modify_evalDistEq`).
+  -- S4 (from S4a, by `Common.Interactive.secret_unpredictable`, the guesses the edges of the
+  --   state at the step of the first challenge): no edge holds the first round message in its
+  --   first lanes, but with probability the edges so far over `2^192`.
+  -- S5 (the opening, with `simStep_fresh`, `proveWhir_weakFollows`): from a state where no edge
+  --   holds the first round message, every duplex input of the opening is new, but for an
+  --   answer whose 576 capacity bits meet an earlier input; so the six fold challenges are
+  --   uniform (also after a passed proof of work: `challengeOf` is uniform given lane `3`), the
+  --   positions of level `0` have a law of their own, a search of `proverFuel` nonces fails
+  --   with probability at most `(1 - 2^-17)^(2^25)`, and a run that does not fail is within its
+  --   own challenges of level `0` (one query of commitment `0`, `ladder_zkValid`).
+  -- S6 (the assembly): `choose` takes, for each out-of-domain point, the point and the batching
+  --   challenge that make `B` likeliest; S1 gives `idealPoint`, S5 the six challenges and
+  --   `queries`, and S2, S3, S4 and the terms of S1 and S5 are within `freshError Q`.
   sorry
 
 /-! ## Two bounds of their own -/
