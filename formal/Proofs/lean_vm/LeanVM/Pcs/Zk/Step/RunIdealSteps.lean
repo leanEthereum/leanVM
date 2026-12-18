@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.RunIdealDefs
+public import LeanVM.Pcs.Zk.Step.RunIdealQueries
 
 /-!
 # The run against the ideal opening: the steps
@@ -324,16 +325,11 @@ theorem opening_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n c
   --   run answers a later `query` by `(0, [])`, which adds no position.
   sorry
 
-set_option warningAsError false in
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/
 theorem zkQueries_length {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
-    ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 := by
-  -- TODO(ZK, WP-F2, step S5q): `sampleQueriesAux depth fuel remaining` run by `sampleRun` gives
-  -- at most `remaining` positions, by induction on the fuel (each challenge gives
-  -- `min (192 / depth) remaining` of them); and `first.whir.queries + 3 ≤ 2^9`
-  -- (`ladder_zkValid`).
-  sorry
+    ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 :=
+  zkQueries_length_proved hvalid
 
 end LeanPcs.Zk
 
