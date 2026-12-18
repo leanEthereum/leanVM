@@ -271,9 +271,9 @@ set_option warningAsError false in
 /-- **The opening from a fresh start.** After the batching challenge `ε`, from states of size
 `N` at which the opening of a table starts fresh (`FreshStartAt` at the state of the sponge and
 the first scalar the prover sends), the challenges of level `0` of the script's moves are in a
-set `B'`, or a proof of work finds no nonce, with probability at most that of six uniform fold
-challenges and positions of the law `zkQueries` being in `B'` with `ε`, plus `openErr N` and the
-term of the proofs of work. -/
+set `B`, or a proof of work finds no nonce, with probability at most that of six uniform fold
+challenges and positions of the law `zkQueries` being in `B` with `ε` (`idealCoins`), plus
+`openErr N` and the term of the proofs of work. -/
 theorem opening_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
     {N : Nat} (st : GState choice.n) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E choice.n) (v : E) (z : List E) (seed state : KeccakState) (ε : E)
@@ -287,13 +287,11 @@ theorem opening_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n c
     (hs : Sized3 N st.2.1 st.2.2)
     (hfresh : FreshStartAt st.2.1 st.2.2 state
       ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
-    (B' : Level0Coins → Prop) :
-    Pr{let b ← (fun y ↦ B' (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript)) ∨
+    (B : Vector E choice.n → List E → Level0Coins → Prop) :
+    Pr{let b ← (fun y ↦ B p z (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript)) ∨
           (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) <$>
         (iopMoves (rest ε)).runTrace (gameEnv plainBase choice) st}[b] ≤
-      Pr{let b ← ($ᵗ (Fin Whir.initialFold → E)) >>= fun a ↦
-          zkQueries choice.n choice.logInvRate >>= fun positions ↦
-            pure (B' ⟨ε, List.ofFn a, positions⟩)}[b] +
+      Pr{let b ← idealCoins choice.logInvRate B p z ε}[b] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   -- TODO(ZK, WP-F2, step S5): the run is the script after its first `sample` against
   -- `driveLazy` (`interp_iop_run`, with the trace: the driver's `heard` is `⟨.sample, ε⟩` and

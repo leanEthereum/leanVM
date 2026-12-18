@@ -192,6 +192,15 @@ noncomputable def zkQueries (n logInvRate : Nat) : ProbComp (List Nat) :=
       sampleRun (sampleQueries (n + 2 - first.whir.fold + first.whir.logInvRate)
         first.whir.queries)
 
+/-- **The ideal challenges of level `0`**, at a point `p`, an out-of-domain point `z` and a
+batching challenge `ε`: whether six uniform fold challenges and positions of the law `zkQueries`
+are in `B`. -/
+noncomputable def idealCoins {n : Nat} (logInvRate : Nat)
+    (B : Vector E n → List E → Level0Coins → Prop) (p : Vector E n) (z : List E) (ε : E) :
+    ProbComp Prop :=
+  ($ᵗ (Fin Whir.initialFold → E)) >>= fun a ↦
+    zkQueries n logInvRate >>= fun positions ↦ pure (B p z ⟨ε, List.ofFn a, positions⟩)
+
 /-! ## The events of the strategy's histories -/
 
 /-- **A bad opening after an accepted answer to `plant`** with the out-of-domain point `z`: the
