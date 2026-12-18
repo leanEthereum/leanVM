@@ -58,9 +58,9 @@ def maxData : Nat := 700000
 def maxDef : Nat := 24000
 
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`). -/
-def cutNames : List String := ["verify_tables", "verify_sig_lean_sphincs", "sp_wots", "__loop2_main"]
+def cutNames : List String := ["verify_tables", "__loop2_main"]
 /-- The functions `guest-cpleval` tests by parts, in modules of their own (its `bigNames`). -/
-def cplBigNames : List String := ["sp_wots", "__loop2_main"]
+def cplBigNames : List String := ["__loop2_main"]
 
 def modBase : String := "LeanVM.Guest.Compiled.K"
 
@@ -97,8 +97,19 @@ def pV (v : V) : String := s!"⟨[{", ".intercalate (v.path.map pSeg)}], {v.tag}
 def pVs (vs : List V) : String := pList (vs.map pV)
 
 def pE (x : E) : String :=
-  let (c0, c1) := limbsOf x
-  s!"(word {c0} {c1})"
+  let (c0, c1, c2) := limbsOf x
+  s!"(word {c0} {c1} {c2})"
+
+/-- Functions, by their ids (`FnId`). -/
+def pIds (fs : List FnId) : String := pList (fs.map toString)
+
+/-- A `KECCAK`'s flags, as a literal (its `valid` by `decide`). -/
+def pFlags (f : KeccakFlags) : String :=
+  let place := match f.place with
+    | some c => s!"some {c.val}"
+    | none => "none"
+  s!"(\{ odd := {f.odd}, outOdd := {f.outOdd}, val := {f.val}, state := {f.state}, two := {f.two}, \
+    place := {place} } : LeanVM.Semantics.KeccakFlags)"
 
 def pDest : Dest → String
   | .stack cs => s!"(.stack {pVs cs})"
@@ -130,7 +141,7 @@ def pAtom : Atom → String
   | .assertNe x inv p => s!".assertNe {pV x} {pV inv} {pV p}"
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
-  | .keccak ins outs inOdd outOdd => s!".keccak {pVs ins} {pVs outs} {inOdd} {outOdd}"
+  | .keccak ins outs f => s!".keccak {pVs ins} {pVs outs} {pFlags f}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"
@@ -167,9 +178,9 @@ def pCount : LoopCount → String
 
 def pLHint : LHint → String
   | .nextFrameAddress => "LHint.nextFrameAddress"
-  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c.quote} {pCount n} {t})"
-  | .allocFrame p c => s!"(LHint.allocFrame {p} {c.quote})"
-  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pStrs cs})"
+  | .allocLoopFrames p c n t => s!"(LHint.allocLoopFrames {p} {c} {pCount n} {t})"
+  | .allocFrame p c => s!"(LHint.allocFrame {p} {c})"
+  | .allocFrameSel p s cs => s!"(LHint.allocFrameSel {p} {s} {pIds cs})"
   | .resolved h => s!"(LHint.resolved {pRHint h})"
 
 def pNats (ns : List Nat) : String := pList (ns.map toString)
@@ -460,7 +471,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let mut files : List (String × String) := []
   for (dm, d) in hdMods.toList.zipIdx do
     files := files ++ [(s!"HD{j}D{d}", header s!"HD{j}D{d}" s!"The hints by position of entry {j}'s hoisted code." ++ dataImp ++ openingD ++ dm ++ closing)]
-  files := files ++ [(s!"H{j}", header s!"H{j}" s!"Entry {j} (`{tf.core.name}`) placed and what the checks read of its hoisted code." ++ hImp ++ opening ++ hText ++ closing)]
+  files := files ++ [(s!"H{j}", header s!"H{j}" s!"Entry {j} (`{tf.name}`) placed and what the checks read of its hoisted code." ++ hImp ++ opening ++ hText ++ closing)]
   -- the checks by parts
   let mut B : Big := {}
   let (dlc, flc) := chunkedDefs s!"The cells of entry {j}'s loads." s!"lcd{j}" "(Nat × Unit)" ((nmapKeys cells.1).map fun c => s!"({c}, ())")
@@ -610,7 +621,7 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
   let okText :=
     s!"\n/-- **Entry {j}'s modedness walk.** -/\ntheorem walk{j} : chkLK {cxs} {hks} {pbs} 0 0 {cbs} (entryS {tfs}) = some {stName} := by\n  have h := {walkChain}\n  rw [List.drop_zero, List.drop_zero] at h\n  exact h\n" ++
     s!"\n/-- **Entry {j} is moded.** -/\ntheorem mod{j} : modedBK {tfs} pfK{j} = true :=\n  modedBWith_of sg{j} pt{j} hhK{j} szK{j}.symm lc{j} ht{j} walk{j}\n" ++
-    s!"\n/-- The checks of entry {j} (`{tf.core.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of placeK{j} (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
+    s!"\n/-- The checks of entry {j} (`{tf.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of placeK{j} (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
   -- modules
   let dmods := groupBy (B.data.map fun d => (d.length, d)) maxData
   for (dm, d) in dmods.toList.zipIdx do
@@ -636,7 +647,7 @@ def entriesOf (names : Array String) (ns : List String) : List Nat :=
 /-- **The `M*` and `H*` modules** of the guest `P` placed as `pls`: (basename, text). -/
 def files (P : List TracedFn) (pls : List Placed) : Except String (List (String × String)) := do
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
-  let names := (P.map (·.core.name)).toArray
+  let names := (P.map (·.name)).toArray
   let cutEntries := entriesOf names cutNames
   let cplBig := entriesOf names cplBigNames
   if cutEntries.length != cutNames.length || cplBig.length != cplBigNames.length then

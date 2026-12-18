@@ -14,7 +14,7 @@ public import LeanVM.Compiler.Kernel.Hoist
 public import LeanVM.Compiler.Kernel.Hints
 public import LeanVM.Compiler.Compile
 public import LeanVM.Compiler.Complete.ExecSpec
-public import Statement.Data.AdviceHints
+public import Spec.Data.AdviceHints
 
 /-!
 # The hoisting of the guest's entries
@@ -116,7 +116,7 @@ theorem hintsEqB_eq : ∀ {as bs : List (ℕ × List EHint)}, hintsEqB as bs = t
 /-! ## The test of an entry -/
 
 /-- The argument cells `hoistFns` gives a placed function: its signature's in `sigsG`. -/
-noncomputable def hoistArg (pf : PFn) : ℕ := ((sigsG[pf.name]?).map (·.1)).getD 0
+noncomputable def hoistArg (pf : PFn) : ℕ := ((sigsG[pf.id]?).map (·.1)).getD 0
 
 /-- Every witness stream the function's hints pop has a name `streamNameOk` accepts (in its kernel
 form `streamNameOkK`, `streamNameOkK_eq`). -/

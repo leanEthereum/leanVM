@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Compiled.Facts
 public import LeanVM.Cost.Decoder.GuestTables
-public import LeanVM.Cost.Decoder.GuestPlaces
+public import LeanVM.Guest.DecoderTables.GuestPlaces
 
 /-!
 # The decoder's tables of the back end's input

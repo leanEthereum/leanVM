@@ -137,8 +137,8 @@ def pTrie {α : Type} (pa : α → String) : Trie α → String
 
 /-- A table of constant parameters as a term. -/
 def pConsts (T : Consts) : String :=
-  let pEntry (q : String × List (Nat × E)) : String :=
-    s!"({q.1.quote}, {GuestKernelM.pList (q.2.map fun (k, c) => s!"({k}, {GuestKernelM.pE c})")})"
+  let pEntry (q : FnId × List (Nat × E)) : String :=
+    s!"({q.1}, {GuestKernelM.pList (q.2.map fun (k, c) => s!"({k}, {GuestKernelM.pE c})")})"
   s!"⟨{pTrie (fun b => GuestKernelM.pList (b.map pEntry)) T.t}⟩"
 
 /-- The proof of `foldIn F coreProgram 0 b acc = acc'` (or `constsIn`'s, `glue` its lemma) from the
@@ -212,14 +212,15 @@ def constsFiles (P : List TracedFn) (sizes : Array Nat) : Except String (List (S
     String.join data.toList ++ closing)]
   files := files ++ [("TConsts", header "TConsts" "The guest's input holds the constant parameters constTable gives." ++
     String.join ((["TCO", "TCS1", "TCS2", "TCS3", "TCS4", "TCK"]).map fun m => s!"public import {modBase}.{m}\n") ++ opening ++
-    s!"{GuestKernelM.unbounded}\ntheorem consts_all : guestTraced.all (fun tf => decide (cT4.at tf.core.name = tf.consts)) = true := by\n  decide +kernel\n" ++
+    s!"{GuestKernelM.unbounded}\ntheorem consts_all : guestTraced.all (fun tf => decide (cT4.at tf.core.id = tf.consts)) = true := by\n  decide +kernel\n" ++
     "\n/-- **The guest's input holds its constant parameters.** -/\ntheorem consts_ok : constsAll guestTraced = true :=\n" ++
     "  constsAll_of (constTable_of loopsG_eq passO refine1 refine2 refine3 refine4 constsOk4) consts_all\n" ++ closing)]
   return files
 
-/-- **The pipeline run natively** on the guest's input, against the statement's data. -/
-def check (P : List TracedFn) : Except String Unit := do
-  unless (P.all fun tf => decide ((constTable P).at tf.core.name = tf.consts)) do
+/-- **The pipeline run natively** on the guest's input, against the statement's advice; the compiled
+functions' instruction counts (the statement's functions are they, `Guest/Compiled/Compiled.lean`). -/
+def check (P : List TracedFn) : Except String (Array Nat) := do
+  unless (P.all fun tf => decide ((constTable P).at tf.core.id = tf.consts)) do
     throw "the input's constant parameters are not constTable's"
   let a ← compileTraced P
   unless a.mainFrame == Data.adviceMainFrame do throw s!"main's frame {a.mainFrame}, the advice's {Data.adviceMainFrame}"
@@ -228,13 +229,17 @@ def check (P : List TracedFn) : Except String Unit := do
     throw s!"{hs.length} hinted pcs, the advice has {Data.adviceHints.length}"
   for (x, y) in hs.zip Data.adviceHints do
     unless LeanVM.Guest.Compiled.Cpl.hintsEqB [x] [y] do throw s!"the hints at pc {x.1} differ from the advice's (pc {y.1})"
-  unless (Data.functions.all fun cf => cf.chunks.all (·.all offsetsOkB)) do
-    throw "an offset of 2^28 or more in the statement's functions"
+  let cfs := a.toFunctions
+  unless (cfs.all fun cf => cf.chunks.all (·.all offsetsOkB)) do
+    throw "an offset of 2^28 or more in the compiled functions"
+  return (cfs.map (·.instructionCount)).toArray
 
-/-- **The `T*` modules** of the guest `P` placed as `pls`: (basename, text). -/
-def files (P : List TracedFn) (pls : List Placed) : Except String (List (String × String)) := do
+/-- **The `T*` modules** of the guest `P` placed as `pls`, `fsizes` the compiled functions'
+instruction counts (`check`): (basename, text). -/
+def files (P : List TracedFn) (pls : List Placed) (fsizes : Array Nat) :
+    Except String (List (String × String)) := do
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
-  let names := (P.map (·.core.name)).toArray
+  let names := (P.map (·.name)).toArray
   let cutEntries := GuestKernelM.entriesOf names GuestKernelM.cutNames
   if cutEntries.length != GuestKernelM.cutNames.length then throw s!"cut entries {cutEntries}: a name is missing"
   let bigEntries := (List.range sizes.size).filter fun i => cutEntries.contains i || sizes[i]! > GuestKernelM.bigMin
@@ -259,14 +264,13 @@ def files (P : List TracedFn) (pls : List Placed) : Except String (List (String 
     let body :=
       s!"\ntheorem hoistN_{j} : hoistArg pfK{j}.fn = {N} := by\n  decide +kernel\n" ++
       s!"\ntheorem hoistS_{j} : entryOkS {j} hsd{j} = true := by\n  decide +kernel\n" ++
-      s!"\n/-- The pipeline's test of entry {j} (`{tf.core.name}`, {sizes[j]!} instructions). -/\n" ++
+      s!"\n/-- The pipeline's test of entry {j} (`{tf.name}`, {sizes[j]!} instructions). -/\n" ++
       s!"theorem hoist_{j}_{j + 1} : (List.range' {j} 1).all hoistOkAt = true :=\n" ++
       s!"  CplEval.range_one (f := hoistOkAt) (by\n    rw [hoistOkAt, placeK{j}, Option.any_some]\n    exact entryOk_of_sparse hoistN_{j} hhK{j} hoistS_{j})\n"
-    files := files ++ [(s!"TB{j}", header s!"TB{j}" s!"The kernel's test of the pipeline on entry {j} (`{tf.core.name}`), from its hoisted hints." ++
+    files := files ++ [(s!"TB{j}", header s!"TB{j}" s!"The kernel's test of the pipeline on entry {j} (`{tf.name}`), from its hoisted hints." ++
       "public import LeanVM.Guest.Compiled.Cpl.HoistBig\npublic import LeanVM.Guest.Compiled.Cpl.Eval.Split\n" ++
       s!"public import {modBase}.H{j}\n" ++ adviceImports ++ opening ++ body ++ closing)]
   -- the frame offsets of the statement's functions
-  let fsizes := (Data.functions.map (·.instructionCount)).toArray
   let offRuns := runsBy maxOff [] fsizes
   let offMods := groupRuns maxOffModule fsizes offRuns
   for (ms, k) in offMods.zipIdx do

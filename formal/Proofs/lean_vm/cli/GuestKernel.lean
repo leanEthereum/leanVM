@@ -23,8 +23,10 @@ def main (args : List String) : IO UInt32 := do
   let check := args.contains "--check"
   let P ← input
   let .ok (pls, _) := placeProgram P | IO.eprintln "guest-kernel: the guest's placement fails"; return 1
-  if let .error e := GuestKernelT.check P then IO.eprintln s!"guest-kernel: {e}"; return 1
-  let files ← match GuestKernelM.files P pls, GuestKernelT.files P pls with
+  let fsizes ← match GuestKernelT.check P with
+    | .ok s => pure s
+    | .error e => IO.eprintln s!"guest-kernel: {e}"; return 1
+  let files ← match GuestKernelM.files P pls, GuestKernelT.files P pls fsizes with
     | .ok fm, .ok ft => pure (fm ++ ft)
     | .error e, _ | _, .error e => IO.eprintln s!"guest-kernel: {e}"; return 1
   if !check then IO.FS.createDirAll kernelDir

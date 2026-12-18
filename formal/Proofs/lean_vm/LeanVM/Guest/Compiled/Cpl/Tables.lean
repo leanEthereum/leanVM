@@ -20,7 +20,7 @@ public meta import LeanVM.Compiler.KernelLit
 # The back end's tables, from the per-function test
 
 `CplEval.cplOkAll` decides the per-function test (`cplOkWith`) for every entry; what it compares
-with the back end's generated tables (`Deployed.Data`, `Cost.Decoder.guestPlaces`) becomes, for
+with the back end's generated tables (`Deployed.Data`, `DecoderTables.guestPlaces`) becomes, for
 the guest's world `W0`:
 
 * `fsB_eq`, `fs_eq`: the layout's frame size of each function is `Deployed.Data`'s (`main`'s with
@@ -206,18 +206,18 @@ theorem placeVal_eq {κ : ℕ} (L : MemoryImage κ) (fp : K) {f : Fn} {locs : VM
       rfl
 
 theorem guestPlaces_getD (j : ℕ) :
-    Cost.Decoder.guestPlaces.getD j #[] = (Cost.Decoder.guestPlacesList.getD j []).toArray := by
-  rw [Cost.Decoder.guestPlaces, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
-  simp only [Cost.Decoder.guestPlacesLit, List.getElem?_toArray, List.getElem?_map]
-  cases Cost.Decoder.guestPlacesList[j]? <;> rfl
+    DecoderTables.guestPlaces.getD j #[] = (DecoderTables.guestPlacesList.getD j []).toArray := by
+  rw [DecoderTables.guestPlaces, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+  simp only [DecoderTables.guestPlacesLit, List.getElem?_toArray, List.getElem?_map]
+  cases DecoderTables.guestPlacesList[j]? <;> rfl
 
 theorem row_size (j : ℕ) :
-    (Cost.Decoder.guestPlaces.getD j #[]).size = (Cost.Decoder.guestPlacesList.getD j []).length := by
+    (DecoderTables.guestPlaces.getD j #[]).size = (DecoderTables.guestPlacesList.getD j []).length := by
   rw [guestPlaces_getD, List.size_toArray]
 
 theorem core_places {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
     ∃ i, j = i + 1 ∧ i < coreProgram.length ∧
-      PlacesAre (coreOf j) (gLocs (coreOf j).name) (Cost.Decoder.guestPlacesList.getD j []) := by
+      PlacesAre (coreOf j) (gLocs (coreOf j).name) (DecoderTables.guestPlacesList.getD j []) := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
   have hi : i < coreProgram.length := by have := coreProgram_length_succ; omega
   have hp := (factsG hi).places
@@ -229,8 +229,8 @@ theorem core_places {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
 through its codes is the valuation by `gLocs`, for every value below the row (every value the core
 function names, `core_vals`). -/
 theorem places_val : ∀ j, 1 ≤ j → j < nFns → ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K) (v : V),
-    v.idx < (Cost.Decoder.guestPlaces.getD j #[]).size →
-    placeVal L.read fp (Cost.Decoder.guestPlaces.getD j #[]) v = valP L fp (gLocs (coreOf j).name) v := by
+    v.idx < (DecoderTables.guestPlaces.getD j #[]).size →
+    placeVal L.read fp (DecoderTables.guestPlaces.getD j #[]) v = valP L fp (gLocs (coreOf j).name) v := by
   intro j h1 h2 κ L fp v hv
   obtain ⟨-, -, -, hp⟩ := core_places h1 h2
   rw [row_size] at hv
@@ -240,7 +240,7 @@ theorem places_val : ∀ j, 1 ≤ j → j < nFns → ∀ {κ : ℕ} (L : MemoryI
 /-- **Every value a core function names has a place code**: it is `⟨[], 0, k⟩`, `k` below its
 row. -/
 theorem core_vals : ∀ j, 1 ≤ j → j < nFns → ∀ v ∈ (coreOf j).params ++ Stmt.valsList (coreOf j).body,
-    v = ⟨[], 0, v.idx⟩ ∧ v.idx < (Cost.Decoder.guestPlaces.getD j #[]).size := by
+    v = ⟨[], 0, v.idx⟩ ∧ v.idx < (DecoderTables.guestPlaces.getD j #[]).size := by
   intro j h1 h2 v hv
   obtain ⟨-, -, -, hp⟩ := core_places h1 h2
   rw [row_size]
