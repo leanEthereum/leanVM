@@ -1,25 +1,22 @@
 /-
   LeanVM.Guest.Compiled.Obl.Lq
 
-  The obligations of `level_queries`' specializations: their call of `opening_queries` gets the
-  walk's precondition from their own, with `N = g^n` and `odd_g = g^odd`.
+  The obligations of `level_queries`' specializations: their call of `opening_queries` hands on
+  the records' windows they assume, `n_last` the constant `g^n`.
 -/
 
 module
 
-public import LeanVM.Guest.Compiled.Obl.GuestU
-public import LeanVM.Guest.B1.Opening.QueriesWalk
+public import LeanVM.Guest.Compiled.Obl.Walk
 
 /-!
 # `level_queries`
 
-`level_queries__L{q}_L{base}_…_L{d}_L{cd}_…` (six parameters) calls its `opening_queries`
-specialization, keyed by the path depth `pd = d - cd`, at statement `i` on `[…, win_ptrs, g^n,
-g^odd]`, `win_ptrs` its argument `5`, the two others constants set before the call. Its
-precondition (`XSpec.lq n odd base d cd`) is `OqMainWins` on `win_ptrs` at `g^n`, from which B1
-gives the callee's (`XSpec.main pd base`): deeper the walk from `1` (`winWalkP_of_mainWins`), at
-level `0` `OqStartP` for `odd` (`oqStartP_of_mainWins`). `lqOk` decides the shape, `lq_obl` gives
-`OblFn`.
+`level_queries__L{q}_…_L{d}_L{cd}_…` assumes `QWins` at path depth `pd = d - cd` on its argument
+`queries` below `g^n`, `n = q - 1` (`XSpec.lq pd q n`, which `open_stacked` gets from its
+`level_positions`, `Obl.Os`). Its call of an `opening_queries` specialization hands on `queries`
+as the callee's and the constant `g^n` as its `n_last` (`XSpec.qw pd _ _`). `lqOk` decides the
+calls, `lq_obl` gives `OblFn`.
 -/
 
 namespace LeanVM.Guest.Compiled.Obl
@@ -29,90 +26,89 @@ open LeanVM.Protocol.Verifier LeanVM.Core.Value
 
 @[expose] public section
 
-/-- The numbers of a walk `level_queries` hands `opening_queries`: an odd first query only at level
-`0` and then with a query left for the loop or the odd one, `n` below the order of `g`. -/
-def lqNumsOk (n odd base : ℕ) : Bool :=
-  if base = 1 then decide (odd < 2) && decide (odd = 1 ∨ 0 < n) && decide (n < 2 ^ 64 - 1)
-  else decide (odd = 0) && decide (base = 0)
+/-- A function's own records' windows below a constant: its `XSpec.lq pd q n`, `q` its parameter. -/
+def ownLq (g : Fn) : Option (ℕ × V × ℕ) :=
+  match xSpecOf g.id with
+  | some (.lq pd q n) =>
+    if (guestTab.sig g.id).ext && Nat.blt q g.params.length then
+      some (pd, g.params.getD q default, n)
+    else none
+  | _ => none
 
-/-- The call of the walk at statement `i`: `main` on `[…, win_ptrs, g^n, g^odd]`. -/
-def lqCallOk (pre : List Stmt) (n odd : ℕ) (main : String) : List Stmt → Bool
-  | .call f args _ :: _ =>
-      decide (f = main) && decide (9 ≤ args.length) && decide (args.getD 6 default = .n 5) &&
-        gpConst pre (args.getD 7 default) n && gpConst pre (args.getD 8 default) odd
-  | _ => false
-
-/-- **A `level_queries` specialization's decided check**: function `g` is named `name`, has six
-parameters, its table entry is `lq n odd base d cd` and its callee's `main (d - cd) base`, its
-statements before `i` return nowhere, statement `i` calls the walk, and the analysis accepts it
-with the call as a site. -/
-def lqOkF (g : Fn) (name main : String) (i : ℕ) : Bool :=
-  match xSpecOf name with
-  | some (.lq n odd base d cd) =>
-      decide (g.name = name) && decide (g.params = (List.range 6).map V.n) &&
-        (guestTab.sig name).ext && decide (xSpecOf main = some (.main (d - cd) base)) &&
-        lqNumsOk n odd base && Stmt.noRetList (g.body.take i) &&
-        lqCallOk (g.body.take i) n odd main (g.body.drop i) && chkFnX guestTab [] [i] g
-  | _ => false
-
-/-- `lqOkF` of function `j`. -/
-noncomputable def lqOk (j : ℕ) (name main : String) (i : ℕ) : Bool :=
-  lqOkF (coreProgram.getD j default) name main i
-
-theorem lqCallOk_spec {pre : List Stmt} {n odd : ℕ} {main : String} {l : List Stmt}
-    (h : lqCallOk pre n odd main l = true) :
-    ∃ args rets r, l = .call main args rets :: r ∧ 9 ≤ args.length ∧ args.getD 6 default = .n 5 ∧
-      gpConst pre (args.getD 7 default) n = true ∧ gpConst pre (args.getD 8 default) odd = true := by
-  unfold lqCallOk at h
+theorem ownLq_spec {g : Fn} {pd n : ℕ} {qv : V} (h : ownLq g = some (pd, qv, n)) {rd : Reader}
+    {σ : Val} (hpre : guestU rd g.id (g.params.map σ)) : QWins rd pd (σ qv) (gen ^ n) := by
+  unfold ownLq at h
   split at h
-  · rename_i f args rets r
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    obtain ⟨⟨⟨⟨rfl, hlen⟩, h6⟩, h7⟩, h8⟩ := h
-    exact ⟨args, rets, r, rfl, hlen, h6, h7, h8⟩
+  · rename_i pd' q n' hx
+    split at h
+    · rename_i hc
+      simp only [Bool.and_eq_true, Nat.blt_eq] at hc
+      obtain ⟨he, hq⟩ := hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      have := own_spec hpre he hx
+      simp only [XSpec.Holds] at this
+      rwa [getD_map_lt hq] at this
+    · exact absurd h (by simp)
   · exact absurd h (by simp)
 
-/-- **The callee's walk from `level_queries`' windows.** -/
-theorem lq_main {rd : Reader} {n odd base d cd : ℕ} {t u : E} (hnums : lqNumsOk n odd base = true)
-    (hu : u = gen ^ odd) (h : OqMainWins rd d cd odd base t (gen ^ n)) :
-    MainWalk rd (d - cd) base t (gen ^ n) u := by
-  unfold MainWalk
-  by_cases hb : base = 1
-  · subst hb
-    simp only [lqNumsOk, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at hnums
-    obtain ⟨⟨ho, hq⟩, hn⟩ := hnums
-    simp only [↓reduceIte]
-    exact ⟨odd, hu, oqStartP_of_mainWins h hq hn ho⟩
-  · simp only [lqNumsOk, hb, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at hnums
-    obtain ⟨rfl, rfl⟩ := hnums
-    simp only [show ¬ (0 : ℕ) = 1 from by decide, ↓reduceIte]
-    exact winWalkP_of_mainWins h
+/-- A call of `f` on `args`, after the statements `pre`, hands on `queries` (`qv`) and the constant
+`g^n` as `f`'s records' windows at path depth `pd`. -/
+def calleeLq (pre : List Stmt) (pd : ℕ) (qv : V) (n : ℕ) (f : FnId) (args : List V) : Bool :=
+  match xSpecOf f with
+  | some (.qw pd' q m) => Nat.beq pd' pd && Nat.blt q args.length && Nat.blt m args.length &&
+      veq (args.getD q default) qv && gpConst pre (args.getD m default) n
+  | _ => false
+
+/-- **A site of `level_queries`**: a call `calleeLq`, the statements before it returning nowhere. -/
+def lqSiteOk (pre : List Stmt) (pd : ℕ) (qv : V) (n : ℕ) : Stmt → Bool
+  | .call f args _ => Stmt.noRetList pre && calleeLq pre pd qv n f args
+  | _ => false
+
+theorem lqSiteOk_spec {C : CallRel} {rd : Reader} {σ : Val} {pre : List Stmt} {pd n : ℕ} {qv : V}
+    {s : Stmt} (h : lqSiteOk pre pd qv n s = true) (hQ : QWins rd pd (σ qv) (gen ^ n))
+    (hl : Stmt.HoldsList C rd σ pre True (fun _ => True)) : XSite guestX guestTab rd σ s := by
+  match s, h with
+  | .call f args rets, h =>
+    simp only [lqSiteOk, Bool.and_eq_true] at h
+    obtain ⟨hnr, h⟩ := h
+    intro _ sp hsp
+    unfold calleeLq at h
+    rw [hsp] at h
+    match sp, h with
+    | .qw pd' q m, h =>
+      simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+      obtain ⟨⟨⟨⟨rfl, hq⟩, hm⟩, hqv⟩, hc⟩ := h
+      simp only [XSpec.Holds]
+      rw [getD_map_lt hq, getD_map_lt hm, eq_of_veq hqv, gpConst_spec hnr hl hc]
+      exact hQ
+
+/-- **A `level_queries` specialization's decided check**: its records' windows its own, each site
+an `lqSiteOk`, and the analysis accepts it with the sites. -/
+def lqOkF (g : Fn) (sites : List ℕ) : Bool :=
+  match ownLq g with
+  | some (pd, qv, n) =>
+    sites.all (fun i => lqSiteOk (g.body.take i) pd qv n (g.body.getD i (.ret []))) &&
+      chkFnX guestTab [] sites g
+  | none => false
+
+/-- `lqOkF` of function `j`. -/
+noncomputable def lqOk (j : ℕ) (sites : List ℕ) : Bool := lqOkF (coreProgram.getD j default) sites
 
 /-- **A `level_queries` specialization's obligations**, from its decided check. -/
-theorem lq_obl {j : ℕ} {name main : String} {i : ℕ} (hok : lqOk j name main i = true) :
+theorem lq_obl {j : ℕ} {sites : List ℕ} (hok : lqOk j sites = true) :
     OblFn (coreProgram.getD j default) := by
   unfold lqOk lqOkF at hok
   split at hok
-  case h_2 => exact absurd hok (by simp)
-  rename_i n odd base d cd hx
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hn, hp⟩, he⟩, hxm⟩, hnums⟩, hnr⟩, hcall⟩, hc⟩ := hok
-  obtain ⟨args, rets, r, hi, hlen, h6, h7, h8⟩ := lqCallOk_spec hcall
-  apply oblFn_of_chkX hc (fun _ _ _ _ _ _ _ p hp => absurd hp List.not_mem_nil)
-  intro κ L _ _ C σ _ hpre i' hi' st ss hd hl
-  simp only [List.mem_singleton] at hi'
-  subst hi'
-  have own := own_spec hpre (by rw [hn]; exact he) (by rw [hn]; exact hx)
-  rw [hp] at own
-  simp only [XSpec.Holds, getD_range_map (by norm_num : 5 < 6)] at own
-  rw [hi] at hd
-  obtain ⟨rfl, -⟩ := List.cons.inj hd
-  intro _ sp hsp
-  rw [hxm] at hsp
-  obtain rfl := (Option.some.inj hsp).symm
-  simp only [XSpec.Holds]
-  rw [getD_map_lt (by omega), getD_map_lt (by omega), getD_map_lt (by omega), h6,
-    gpConst_spec hnr hl h7]
-  exact lq_main hnums (gpConst_spec hnr hl h8) own
+  · rename_i pd qv n hown
+    simp only [Bool.and_eq_true, List.all_eq_true] at hok
+    obtain ⟨hs, hc⟩ := hok
+    apply oblFn_of_chkX hc (fun _ _ _ _ _ _ _ p hp => absurd hp List.not_mem_nil)
+    intro κ L _ _ C σ _ hpre i hi s ss hd hl
+    have := hs i hi
+    rw [getD_of_drop hd] at this
+    exact lqSiteOk_spec this (ownLq_spec hown hpre) hl
+  · exact absurd hok (by simp)
 
 end
 end LeanVM.Guest.Compiled.Obl

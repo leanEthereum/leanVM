@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Compiled.Obl.GuestU
 public import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.ValRef
+import LeanVM.Core.Value.Bits
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
 
 /-!
