@@ -31,7 +31,7 @@ Only permutation entries are read; a hash entry leaves the decoder as it is.
 
 The decoder keeps, for each capacity, the decoding of the sponge state with that capacity
 (`Dec.info`): an interactive history and a position, a node of the program (`Pos.node`) or the
-middle of a commitment whose root's first half has been absorbed (`Pos.half`). It also keeps one
+middle of a commitment whose root's first scalar has been absorbed (`Pos.half`). It also keeps one
 record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows.
 
 * **Seeding.** If, for some statement `x` of the family of seedings, the hash entries before it
@@ -42,7 +42,7 @@ record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows
 * **A permutation of the sponge.** Otherwise, if the capacity of `t` is decoded at a history `h`
   and position `pos`, the waiting scalars of `t` (`parsePending`) are consumed from there
   (`consume`): a scalar of tag `1` at a `read` node is the prover's scalar; at a `commit` node the
-  root's first half, and at a `half` position its second half, which completes the commitment,
+  root's first scalar, and at a `half` position its second scalar, which completes the commitment,
   recorded with the word extracted for the root from the hash entries *before* this one
   (`extract`); a scalar of tag `4` at a `grind` node, the last one, is the nonce. Openings take
   no query of the sponge: before each scalar the openings are followed, each answered from the

@@ -47,7 +47,7 @@ def HitPastG (Hit : Log 4 → KeccakState → KeccakState → Prop) (k : ℕ) (�
   ∃ j, k ≤ j ∧ ∃ (hj : j < ℓ.length) (t u : KeccakState), ℓ[j] = .inr (t, u) ∧ Hit (ℓ.take j) t u
 
 theorem hitPastG_append {Hit : Log 4 → KeccakState → KeccakState → Prop} {k : ℕ} {ℓ : Log 4}
-    {e : Entry} (h : HitPastG Hit k (ℓ ++ [e])) :
+    {e : Entry 4} (h : HitPastG Hit k (ℓ ++ [e])) :
     HitPastG Hit k ℓ ∨ ∃ t u, e = .inr (t, u) ∧ Hit ℓ t u := by
   obtain ⟨j, hkj, hj, t, u, hej, hhit⟩ := h
   rw [List.length_append, List.length_singleton] at hj
