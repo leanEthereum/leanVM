@@ -113,6 +113,25 @@ theorem decide_attemptMoves {choice : ZeroKnowledgeChoice} (pick : Pick choice.n
     rw [decide_iopMoves _ z.2 y1 hy1]
     exact h1
 
+/-- **No way to decide at the end only if the first attempt is refused**: the first planted tree's
+second out-of-domain point has a coordinate in `K`. -/
+theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (logInvRate : Nat)
+    (m : Vector K (2 ^ (choice.n + 2))) (rest : List (Vector K (2 ^ (choice.n + 2))))
+    (s : RomSim × RomCache) :
+    Pr{let z ← ((gameStrategy pick logInvRate (m :: rest)).interp (gameEnv plainBase choice)).run
+        (GameState.start choice.n, s)}[z.2.1.decide = none] ≤
+      Pr{let y ← (gameEnv plainBase choice .plant).run (GameState.start choice.n, s)}[
+        ¬ ((y.1.2.all fun x ↦ !inK x) = true)] := by
+  rw [gameStrategy, Rpm.Free.interp_query, StateT.run_bind]
+  refine prEvent_bind_le_prEvent_of_support _ _ (fun y : (GMove.plant (n := choice.n)).Answer × GameState choice.n × (RomSim × RomCache) ↦
+      ¬ ((y.1.2.all fun x ↦ !inK x) = true))
+    _ fun y hy hnot ↦ ?_
+  have hacc : (y.1.2.all fun x ↦ !inK x) = true := not_not.mp hnot
+  simp only [hacc, ↓reduceIte]
+  rw [Rpm.Free.interp_run_eq_map_runTrace, prEvent_map]
+  refine prEvent_eq_zero_of_forall_mem_support _ _ fun t ht hnone ↦ ?_
+  exact decide_attemptMoves _ _ _ _ _ t ht hnone
+
 end LeanPcs.Zk
 
 end
