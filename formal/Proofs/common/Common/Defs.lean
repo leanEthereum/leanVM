@@ -108,6 +108,24 @@ def keccakPadBytes (msg : List UInt8) : List UInt8 :=
   if msg.length % 136 = 135 then msg ++ [0x81]
   else msg ++ [0x01] ++ List.replicate (134 - msg.length % 136) 0 ++ [0x80]
 
+/-- The padded message with the suffix byte `suffix`: `msg ‖ suffix ‖ 0^* ‖ 0x80`, with `suffix`
+and `0x80` merged into `suffix ^^^ 0x80` when `msg` leaves one byte in its last block; the length is
+the next multiple of 136. Keccak-256's padding is at `0x01` (`keccakPadBytes`), SHAKE's at
+`0x1F`. -/
+def padBytesWith (suffix : UInt8) (msg : List UInt8) : List UInt8 :=
+  if msg.length % 136 = 135 then msg ++ [suffix ^^^ 0x80]
+  else msg ++ [suffix] ++ List.replicate (134 - msg.length % 136) 0 ++ [0x80]
+
+/-- Undo `padBytesWith` at a nonzero suffix byte: the message and the suffix byte (arbitrary on
+other inputs). -/
+def stripPadWith (bs : List UInt8) : List UInt8 × UInt8 :=
+  match bs.reverse with
+  | [] => ([], 0)
+  | b :: rest =>
+    if b = 0x80 then
+      (((rest.dropWhile (· = 0)).drop 1).reverse, (rest.dropWhile (· = 0)).headD 0)
+    else (rest.reverse, b ^^^ 0x80)
+
 /-- Split a byte list into 136-byte blocks. -/
 def toBlocks : List UInt8 → List KBlock
   | [] => []
@@ -136,6 +154,25 @@ def keccakUnpad (β : List KBlock) : Option (List UInt8) :=
 
 /-- **The Keccak-256 padding**, with its decoder. -/
 def keccakPadding : Padding (List UInt8) KBlock := ⟨keccakPad, keccakUnpad⟩
+
+/-- **A padding into blocks from a padding into bytes** with a left inverse `strip`: the decoder
+strips the bytes of the blocks, and accepts when the message pads back. -/
+def bytesPadding {Msg : Type} (pad : Msg → List UInt8) (strip : List UInt8 → Msg) :
+    Padding Msg KBlock where
+  pad m := toBlocks (pad m)
+  unpad β :=
+    let m := strip (blocksToBytes β)
+    if toBlocks (pad m) = β then some m else none
+
+/-- A padding read through a bijection of the blocks. -/
+def Padding.mapEquiv {Msg Blk Blk' : Type} (P : Padding Msg Blk) (e : Blk ≃ Blk') :
+    Padding Msg Blk' :=
+  ⟨fun m ↦ (P.pad m).map e, fun β ↦ P.unpad (β.map e.symm)⟩
+
+/-- A state read through a bijection of its rate. -/
+def SpState.mapRate {Dg E Dg' E' C : Type} (e : (Dg × E) ≃ (Dg' × E')) :
+    SpState Dg E C ≃ SpState Dg' E' C :=
+  e.prodCongr (Equiv.refl C)
 
 /-! ## Keccak-256 over the random permutation -/
 
