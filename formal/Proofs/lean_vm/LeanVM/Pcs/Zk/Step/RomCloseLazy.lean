@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.MerkleDefs
+public import LeanVM.Pcs.Zk.Step.MerkleUntilBad
 
 /-!
 # The Merkle-lazy step
@@ -9,7 +9,7 @@ public import LeanVM.Pcs.Zk.Step.MerkleDefs
 table output `true` with probabilities within `lazyError Q`, from the three parts of
 `MerkleDefs.lean` (`rom_close_lazy_of`):
 
-* `merkle_untilBad`: the two runs are one until `H` is asked at the bytes of a planted leaf that
+* `merkleLazy_untilBad` (`MerkleUntilBad.lean`): the two runs are one until `H` is asked at the bytes of a planted leaf that
   is not opened (`M1`) or two planted leaves are equal (`M2`);
 * `m1_le`: a leaf that is not opened keeps a uniform first hashed block given all the prover's
   moves, for good challenges (`AlgFacts.moveBlock`), so each call of `H` meets one with
@@ -21,12 +21,6 @@ table output `true` with probabilities within `lazyError Q`, from the three part
 @[expose] public section
 
 namespace LeanPcs.Zk
-
-set_option warningAsError false in
-/-- `H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`. -/
-theorem merkle_untilBad : MerkleUntilBad := by
-  -- TODO(ZK, WP-M1)
-  sorry
 
 set_option warningAsError false in
 /-- `M1` is rare. -/
@@ -41,7 +35,7 @@ theorem m2_le : M2Le := by
   sorry
 
 /-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
-theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkle_untilBad m1_le m2_le
+theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le
 
 end LeanPcs.Zk
 
