@@ -551,7 +551,24 @@ challenges complete, and those of `LeafLane`. -/
 def LeafOpenStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
   ¬goodStop n logInvRate p z c ∨ LeafLane n logInvRate z c.queries
 
-set_option warningAsError false in
+/-- **A view of the challenges of the ideal opening that has a lane of the leaves** has it itself:
+its positions are those of the challenges, or none, and the lane of no position is inside that of
+any. -/
+theorem leafLane_of_stopView {n logInvRate : Nat} {z : List E} {coins c : Level0Coins}
+    (hv : StopView coins c) (h : LeafLane n logInvRate z c.queries) :
+    LeafLane n logInvRate z coins.queries := by
+  unfold StopView at hv
+  split at hv
+  · rwa [← hv]
+  · rw [hv.2.2] at h
+    rcases h with h | ⟨leaf, hleaf, h⟩
+    · exact (h (by simp [lowBits])).elim
+    · refine .inr ⟨leaf, hleaf, ?_⟩
+      simp only [otherRows, List.filter_nil] at h
+      rcases h with h | h
+      · exact .inl h
+      · exact .inl (by simpa [otherRows] using h)
+
 /-- **A view of the challenges of the ideal opening leaves a leaf not hidden** with probability
 at most the bound of `idealOpening_not_goodStop_le` and `leafError`. -/
 theorem idealOpening_leafOpenStop_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
@@ -562,7 +579,21 @@ theorem idealOpening_leafOpenStop_le {n logInvRate : Nat} (hvalid : ZkValid n lo
         (fun p z coins ↦ ∃ c, StopView coins c ∧ LeafOpenStop n logInvRate p z c) choose
         queries}[b] ≤
       ENNReal.ofReal (goodError - foldError + noLaneError + leafError) := by
-  sorry -- TODO(ZK, part 2, WP-L)
+  have h := prEvent_or_le (idealDraws choose queries)
+    (fun y ↦ ∃ c, StopView y.2.2 c ∧ ¬goodStop n logInvRate y.1 y.2.1 c)
+    (fun y ↦ LeafLane n logInvRate y.2.1 y.2.2.queries)
+  have e : goodError - foldError + noLaneError = 51 / 2 ^ 192 + 1024 / 2 ^ 256 + 18 / 2 ^ 192 := by
+    unfold goodError foldError noLaneError
+    ring
+  have h0 : (0 : ℝ) ≤ goodError - foldError + noLaneError := by rw [e]; positivity
+  have h1 : (0 : ℝ) ≤ leafError := by unfold leafError; positivity
+  rw [ENNReal.ofReal_add h0 h1]
+  refine (prEvent_mono_of_support _ _ _ fun y _ ⟨c, hv, hl⟩ ↦ ?_).trans
+    (h.trans (add_le_add (idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries)
+      (idealOpening_leafLane_le hvalid choose queries hqueries)))
+  rcases hl with hl | hl
+  · exact .inl ⟨c, hv, hl⟩
+  · exact .inr (leafLane_of_stopView hv hl)
 
 set_option warningAsError false in
 /-- **A history of the stopped game that turns bad for a leaf** (`LeafBadStop`) has a mismatch
