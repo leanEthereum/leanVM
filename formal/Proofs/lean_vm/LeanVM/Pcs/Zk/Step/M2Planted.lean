@@ -26,6 +26,9 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 
 namespace LeanPcs.Zk.M2
 
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
+  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceM stackWordFast)

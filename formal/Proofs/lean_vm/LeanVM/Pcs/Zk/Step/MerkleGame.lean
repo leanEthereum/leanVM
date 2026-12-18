@@ -18,6 +18,8 @@ script (`Coupled.walk`) and runs the verifier's run on the same proof.
 
 namespace LeanPcs.Zk
 
+open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (Script findNonceM stackWordFast)

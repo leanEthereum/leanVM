@@ -33,6 +33,8 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 
 namespace LeanPcs.Zk
 
+open LeanPcs.Natural (shake256_320With_natural)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
