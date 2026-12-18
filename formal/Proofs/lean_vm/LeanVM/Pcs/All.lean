@@ -33,6 +33,7 @@ public import LeanVM.Pcs.Params.Check
 public import LeanVM.Pcs.Params.Deployed
 public import LeanVM.Pcs.Params.Table
 public import LeanVM.Pcs.RomCalls
+public import LeanVM.Pcs.RpmCalls
 public import LeanVM.Pcs.Sound.AnyProgram
 public import LeanVM.Pcs.Sound.AnyShape
 public import LeanVM.Pcs.Sound.Bound
@@ -49,6 +50,7 @@ public import LeanVM.Pcs.Sound.Moves
 public import LeanVM.Pcs.Sound.OodBind
 public import LeanVM.Pcs.Sound.PartialPoint
 public import LeanVM.Pcs.Sound.PcsExtractor
+public import LeanVM.Pcs.Sound.Rpm.Commit
 public import LeanVM.Pcs.Sound.Rpm.Cost
 public import LeanVM.Pcs.Sound.Rpm.Det
 public import LeanVM.Pcs.Sound.Rpm.Duplex
