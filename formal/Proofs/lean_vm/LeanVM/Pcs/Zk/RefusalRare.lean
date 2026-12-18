@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Pcs.Zk.Refusal
 public import LeanVM.Pcs.Zk.RefusalDecide
 public import LeanVM.Pcs.Zk.RefusalSrc
 public import LeanVM.Pcs.Zk.Step.M2Rows
@@ -356,6 +357,19 @@ theorem lazyFalse_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
   unfold refusalErrorZk srcNodupError refuseHeadError foldError freshError grindError
   push_cast
   ring
+
+/-- **The Merkle-lazy world makes a commitment and opens it on a point that hides the data**,
+except with probability `refusalErrorZk Q`. -/
+theorem lazyRefusalRare : Complete.LazyRefusalRare lazyTrue refusalErrorZk := by
+  intro adversary Q hA
+  have h := lazyFalse_le hA
+  have h1 : Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[
+      b = false] = 1 - lazyTrue (Complete.refusalDistinguisher adversary) := by
+    unfold lazyTrue
+    rw [← prEvent_not_eq_one_sub]
+    exact prEvent_congr _ _ _ fun b ↦ by cases b <;> simp
+  rw [h1] at h
+  exact tsub_le_iff_left.mp h
 
 end LeanPcs.Zk
 
