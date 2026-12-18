@@ -381,7 +381,7 @@ noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n
 
 /-- **The error of the Merkle-lazy step**: `H` asked at the bytes of a planted leaf that is not
 opened, two equal leaves, and the challenges for which a leaf is not hidden. -/
-def lazyError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 191
+def lazyError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 82) / 2 ^ 189
 
 /-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
 the first of which holds the first round message, uniform given the commitment; then, every
