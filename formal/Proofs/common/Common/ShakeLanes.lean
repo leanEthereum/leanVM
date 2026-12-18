@@ -321,6 +321,52 @@ theorem shake256_320With_rpm (data : List UInt8) :
 
 end Sponge
 
+
+/-! ## Relating the permutation on lanes and on bytes -/
+
+theorem absorbAll_rel_shake {σ₁ σ₂ : Type} {proj : σ₁ → σ₂}
+    (π₁ : Common.SState → StateT σ₁ ProbComp Common.SState)
+    (π₂ : Common.SState → StateT σ₂ ProbComp Common.SState) (h : ∀ x, StRel proj (π₁ x) (π₂ x)) :
+    ∀ (st : Common.SState) (bs : List Common.SBlock),
+      StRel proj (Common.absorbAll π₁ st bs) (Common.absorbAll π₂ st bs)
+  | st, [] => StRel.pure proj st
+  | st, B :: bs => by
+    rw [Common.absorbAll_cons, Common.absorbAll_cons]
+    exact StRel.bind (h _) fun y ↦ absorbAll_rel_shake π₁ π₂ h y bs
+
+/-- The edges of a byte log, read on lanes. -/
+abbrev shakeProjLog : Common.PermutationEdges Common.SState → Common.PermutationEdges KeccakState :=
+  logMap shakeStateEquiv.symm
+
+/-- A forward query on bytes is the forward query on lanes, read on bytes. -/
+theorem shake_fwd_rel (x : Common.SState) :
+    StRel shakeProjLog (Common.lazyRandomPermutation (.forward x))
+      (SState.toRpm <$> Common.lazyRandomPermutation (S := KeccakState)
+        (.forward (SState.ofRpm x))) := by
+  intro s
+  have h := (lazyPerm_relabel shakeStateEquiv (.forward (SState.ofRpm x)) s).map
+    (Prod.map SState.toRpm id)
+  simp only [mapQ, shakeStateEquiv_apply, Functor.map_map] at h
+  rw [shake_toRpm_ofRpm] at h
+  have e : (fun a ↦ Prod.map SState.toRpm id (Prod.map (⇑shakeStateEquiv.symm)
+      (logMap ⇑shakeStateEquiv.symm) a)) = Prod.map id shakeProjLog := by
+    funext p
+    obtain ⟨a, b⟩ := p
+    simp only [Prod.map_apply, shakeStateEquiv_symm_apply, shake_toRpm_ofRpm, id_eq]
+  rw [e] at h
+  rw [StateT.run_map]
+  exact h
+
+/-- The permutation on lanes is the lane reading of the permutation on bytes. -/
+theorem perm_eq_shakeLanePerm :
+    (fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x)) =
+      shakeLanePerm (fun x ↦ SState.toRpm <$>
+        Common.lazyRandomPermutation (S := KeccakState) (.forward (SState.ofRpm x))) := by
+  funext s
+  simp only [shakeLanePerm, Functor.map_map, shake_ofRpm_toRpm, id_map']
+  rw [shake_ofRpm_toRpm]
+
+
 /-- A state keeping lanes `16..24` of another keeps its capacity (lanes `17..24`, bytes
 `136..199`) and its byte `135` (the top byte of lane `16`). -/
 theorem shake_toRpm_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) :
