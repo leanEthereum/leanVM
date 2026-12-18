@@ -18,6 +18,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Prover (stackWordFast)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -131,6 +132,58 @@ theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (lo
   rw [Rpm.Free.interp_run_eq_map_runTrace, prEvent_map]
   refine prEvent_eq_zero_of_forall_mem_support _ _ fun t ht hnone ↦ ?_
   exact decide_attemptMoves _ _ _ _ _ t ht hnone
+
+/-- A planted tree in the environment is the planting in the run. -/
+theorem gameEnv_plant_run {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
+    (s : RomSim × RomCache) :
+    (gameEnv plainBase choice .plant).run (g, s) =
+      (fun w ↦ ((w.1.1.2.1, w.1.1.2.2), ({ g with levels := w.1.1.1 }, (w.1.2, w.2)))) <$>
+        runS (plantStep choice.n choice.logInvRate) s.1 s.2 := by
+  unfold gameEnv
+  rw [inRomS_run, gameMove_plant_run, inRom_bind, StateT.run_bind, map_bind]
+  simp only [inRom_pure, StateT.run_pure, map_pure]
+  rw [inRom_run]
+  simp only [bind_pure_comp, Functor.map_map]
+
+/-- **The first attempt's refusal**: the planted tree's second out-of-domain point has a
+coordinate in `K` at most as often as the commitment on one masks is refused. -/
+theorem plant_refused_le {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) (s : RomSim) (c : RomCache) :
+    Pr{let w ← runS (plantStep n logInvRate) s c}[¬ ((w.1.1.2.2.all fun x ↦ !inK x) = true)] ≤
+      Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] := by
+  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hv
+  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hv.2
+  have hh : zkHeight n logInvRate = levelHeight (n + 2) first.whir := by
+    simp only [zkHeight, zkLevels, hladder, Option.getD_some, List.head?_cons, Option.map_some]
+  have e : lazyCommit lazyOps pick logInvRate [m] =
+      lazyOps.note (leafContents (levelHeight (n + 2) first.whir)
+        (stackWordFast (n + 2) logInvRate (pick.committed m).toArray)) >>= fun _ ↦
+        plantStep n logInvRate >>= fun y ↦
+          if (y.2.2.all fun x ↦ !inK x) = true then
+            pure (some ⟨m, y.1,
+              ⟨plantedRoot n logInvRate y.1, evalWords (pick.committed m) y.2.1⟩⟩)
+          else lazyCommit lazyOps pick logInvRate [] := by
+    conv_lhs => rw [lazyCommit]
+    simp only [hmin, ↓reduceIte, hladder, plantStep, plantedRoot, hh, bind_assoc, pure_bind]
+  rw [e, runS_bind, runS_note, pure_bind, runS_bind]
+  have hc : (fun w : ((Array (Array Digest320) × List E × List E) × RomSim) × RomCache ↦
+      runS (if (w.1.1.2.2.all fun x ↦ !inK x) = true then
+        pure (some ⟨m, w.1.1.1, ⟨plantedRoot n logInvRate w.1.1.1,
+          evalWords (pick.committed m) w.1.1.2.1⟩⟩)
+        else lazyCommit lazyOps pick logInvRate []) w.1.2 w.2) =
+      fun w ↦ pure (((if (w.1.1.2.2.all fun x ↦ !inK x) = true then
+        some ⟨m, w.1.1.1, ⟨plantedRoot n logInvRate w.1.1.1,
+          evalWords (pick.committed m) w.1.1.2.1⟩⟩ else none), w.1.2), w.2) := by
+    funext w
+    split_ifs
+    · exact runS_pure _ _ _
+    · simp only [lazyCommit]
+      exact runS_pure _ _ _
+  rw [hc]
+  simp only [bind_pure_comp]
+  rw [prEvent_map]
+  refine prEvent_mono _ _ _ fun w hw ↦ ?_
+  simp [hw]
 
 end LeanPcs.Zk
 
