@@ -167,7 +167,7 @@ guest_fn batchSumcheck (nRounds : Nat) (sp msgs running point : Word) : Word × 
   for rd in [0:nRounds] do
     let rate ← B.stackBuf 8
     let (msgG1, c) ← fsNext rate 0 ⟨msgs, BC_ROUND_WORDS * rd⟩
-    let (msgGinf, c) ← fsNext rate 1 c
+    let (msgGinf, _) ← fsNext rate 1 c
     let (spNext, rv) ← squeeze sp rate 2
     sp := .state spNext
     point[GEN ^ rd] := rv
