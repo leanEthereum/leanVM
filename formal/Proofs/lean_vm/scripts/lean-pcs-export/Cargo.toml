@@ -1,0 +1,14 @@
+# leanPCS's Rust, writing the files `cli/LeanPcsDiff.lean` reads (`export-lean-pcs-rust.sh`, which documents them). The
+# crates are this repository's.
+[package]
+name = "leanvm-export-lean-pcs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+lean_pcs_prover = { path = "../../../../../crates/lean_pcs/prover" }
+lean_pcs_verifier = { path = "../../../../../crates/lean_pcs/verifier" }
+primitives = { package = "stable_primitives", path = "../../../../../crates/stable_prover/primitives" }
+rand = "0.9"
+verifier = { path = "../../../../../crates/verifier" }

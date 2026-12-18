@@ -99,6 +99,8 @@ __pycache__/
 # The verifier fixtures, the Rust prover's proofs: written by `Proofs/lean_vm/scripts/export-verifier-fixtures-rust.sh`
 # before the differential tests that read them
 /formal/Proofs/lean_vm/tests/fixtures/verifier/
+# leanPCS's openings, the Rust's: written by `Proofs/lean_vm/scripts/export-lean-pcs-rust.sh` (`lean-pcs-diff` reads them)
+/formal/Proofs/lean_vm/tests/fixtures/lean_pcs/
 # What `Proofs/lean_vm/scripts/b1c-vt` writes
 /formal/Proofs/lean_vm/scripts/b1c-vt/**/vt_ir.txt
 # What the core route's, the hint bridge's and the count step's generators write (`regen-guest.sh`'s `core`, `vt`,
