@@ -441,6 +441,510 @@ theorem duplex_le {M : Nat} {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M
       Fintype.sum_equiv shakeStateEquiv.symm (fun y ↦ a (SState.ofRpm y)) a fun y ↦ rfl
     rw [hcard, hsum]
 
+/-! ## The sponge's next inputs -/
+
+/-- What a call of `π` leaves, the answer in lanes: every input with its last nine lanes is new
+and answered by `F`. -/
+theorem CallPost.freshAll' {M : Nat} {s : RomSim} {c : RomCache} {x₀ : Common.SState}
+    {u : KeccakState} {s' : RomSim} {c' : RomCache}
+    (h : CallPost M s c x₀ (SState.toRpm u) s' c') : FreshAll s' c' u := by
+  have h' := h.freshAll
+  rwa [shake_ofRpm_toRpm] at h'
+
+/-- The scalar in the first three lanes of an input is that of its first slot. -/
+theorem headOf_eq_slotE (x : Common.SState) : headOf x = Rom.slotE (SState.ofRpm x) 0 := rfl
+
+/-- The duplex input of a sponge holds the first waiting scalar in its first three lanes. -/
+theorem headOf_duplexInput (st : KeccakState) (g : E) (t : Nat) (rest : List (E × Nat))
+    (gr : Option E) : headOf (SState.toRpm (duplexInput ⟨st, (g, t) :: rest, gr⟩)) = g := by
+  rw [headOf_eq_slotE, shake_ofRpm_toRpm, Rom.duplexInput_eq]
+  show Rom.slotE (Rom.duplexOf (Rom.capOf st) ((g, t) :: rest)) 0 = g
+  exact Rom.slotE_duplexOf (Rom.capOf st) ((g, t) :: rest) (i := 0) (Nat.succ_pos _)
+    (by norm_num)
+
+/-- **The duplex input of a sponge whose next inputs are new is new and answered by `F`.** -/
+theorem SpFresh.freshF_duplexInput {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s c sp) :
+    FreshF s c (SState.toRpm (duplexInput sp)) := by
+  have hl : ∀ i, 16 ≤ i → i < 25 →
+      Keccak.lane (SState.ofRpm (SState.toRpm (duplexInput sp))) i = Keccak.lane sp.state i := by
+    intro i hi hi'
+    rw [shake_ofRpm_toRpm, lane_eq_getElem _ _ hi', lane_eq_getElem _ _ hi']
+    exact Sample.duplexInput_keep sp ⟨i, hi'⟩ hi
+  obtain ⟨st, pending, gr⟩ := sp
+  cases pending with
+  | nil => exact h _ hl
+  | cons e rest =>
+    obtain ⟨g, t⟩ := e
+    exact h _ hl (headOf_duplexInput st g t rest gr)
+
+/-- A scalar that joins the waiting ones keeps the next inputs new. -/
+theorem SpFresh.append {s : RomSim} {c : RomCache} {sp : Sponge} (h : SpFresh s c sp)
+    (e : E × Nat) : SpFresh s c { sp with pending := sp.pending ++ [e] } := by
+  obtain ⟨st, pending, gr⟩ := sp
+  obtain ⟨x, t⟩ := e
+  cases pending with
+  | nil => exact fun y hy _ ↦ h y hy
+  | cons e' rest =>
+    obtain ⟨g, t'⟩ := e'
+    exact h
+
+/-! ## A move against the ideal driver's -/
+
+/-- The moves that the comparison admits of a program: its proofs of work are of at most
+`Whir.queryGrindingBits` bits, each followed by a challenge. -/
+abbrev MovesOk (p : VerifierProgram (List E)) : Prop :=
+  LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True (fun _ ↦ True)
+    (fun _ ↦ False) p
+
+/-- **The states of the comparison of the two drivers**: the driver's state `d` and the oracles'
+states `s`, `c`, of size `M`, with a state `d'` that agrees with `d` for the ideal driver; `d`
+has not failed, its sponge holds at most `rateScalars` waiting scalars and its next duplex
+inputs are new and answered by `F`, and it is within a budget of `r` calls. -/
+structure HInv (M r : Nat) (d d' : LazyDriver (List E)) (s : RomSim) (c : RomCache) : Prop where
+  agree : Agree d d'
+  notFailed : d.failed = false
+  pending : d.sponge.pending.length ≤ rateScalars
+  sz : Sz M s c
+  fresh : SpFresh s c d.sponge
+  moves : d.stopped = true ∨ MovesOk d.program
+  budget : DriverOk r d
+
+/-- A move that stops the two drivers keeps the states of the comparison. -/
+theorem HInv.stop_hear {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    (h : HInv M r d d' s c) (q : Move Word) (a : q.Answer) :
+    HInv M r (d.stop.hear q a) (d'.stop.hear q a) s c :=
+  ⟨⟨h.agree.1, h.agree.2.1, rfl, congrArg (fun l : History ↦ l ++ [⟨q, a⟩]) h.agree.2.2.2.1, h.agree.2.2.2.2.1,
+    h.agree.2.2.2.2.2⟩, h.notFailed, h.pending, h.sz, h.fresh, Or.inl rfl, Or.inl rfl⟩
+
+/-- **What follows a move in the oracles is at most as likely as what follows it for the ideal
+driver**, up to the error of the states it starts from. -/
+def ContLe {α : Type} (F : α × LazyDriver (List E) → RomSim → RomCache → ProbComp Prop)
+    (G : α × LazyDriver (List E) → ProbComp Prop) : Prop :=
+  ∀ (a : α) (d₁ d₁' : LazyDriver (List E)) (s' : RomSim) (c' : RomCache) (M' r' : Nat),
+    HInv M' r' d₁ d₁' s' c' →
+      Pr{let b ← F (a, d₁) s' c'}[b] ≤ Pr{let b ← G (a, d₁')}[b] + herr M' r'
+
+/-- **A computation in the oracles against a computation of the ideal driver**: whatever follows
+them (`ContLe`), the first and what follows is at most as likely as the second and what follows,
+up to `herr M r`. -/
+def StepLe {α : Type} (M r : Nat) (X : OracleComp LSpec (α × LazyDriver (List E)))
+    (Y : ProbComp (α × LazyDriver (List E))) (s : RomSim) (c : RomCache) : Prop :=
+  ∀ F G, ContLe F G →
+    Pr{let b ← runS X s c >>= fun w ↦ F w.1.1 w.1.2 w.2}[b] ≤ Pr{let b ← Y >>= G}[b] + herr M r
+
+theorem StepLe.mono {α : Type} {M r M' r' : Nat} {X : OracleComp LSpec (α × LazyDriver (List E))}
+    {Y : ProbComp (α × LazyDriver (List E))} {s : RomSim} {c : RomCache}
+    (h : StepLe M' r' X Y s c) (hle : herr M' r' ≤ herr M r) : StepLe M r X Y s c :=
+  fun F G hFG ↦ (h F G hFG).trans (add_le_add le_rfl hle)
+
+/-- Two values in states of the comparison. -/
+theorem stepLe_pure {α : Type} {M r M' r' : Nat} {a : α} {d₁ d₁' : LazyDriver (List E)}
+    {s : RomSim} {c : RomCache} (hinv : HInv M' r' d₁ d₁' s c) (hle : herr M' r' ≤ herr M r) :
+    StepLe M r (pure (a, d₁)) (pure (a, d₁')) s c := by
+  intro F G hFG
+  rw [runS_pure, pure_bind, pure_bind]
+  exact (hFG a d₁ d₁' s c M' r' hinv).trans (add_le_add le_rfl hle)
+
+/-- A move that stops the two drivers. -/
+theorem stepLe_stop {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    {q : Move Word} {a : q.Answer} (hinv : HInv M r d d' s c)
+    {X : OracleComp LSpec (q.Answer × LazyDriver (List E))}
+    {Y : ProbComp (q.Answer × LazyDriver (List E))} (hX : X = pure (a, d.stop.hear q a))
+    (hY : Y = pure (a, d'.stop.hear q a)) : StepLe M r X Y s c := by
+  subst hX hY
+  exact stepLe_pure (hinv.stop_hear q a) le_rfl
+
+/-- **A computation that never calls `π`, then a computation**: the second from the same
+simulator and a cache of the same answers of `F`. -/
+theorem stepLe_bind_piFree {α β : Type} {M r : Nat} {X : OracleComp LSpec β}
+    {f : β → OracleComp LSpec (α × LazyDriver (List E))} {Y : ProbComp (α × LazyDriver (List E))}
+    {s : RomSim} {c : RomCache} (hX : Common.QueryCostAtMost X permCost 0)
+    (hf : ∀ v ∈ support X, ∀ c', SameF c c' → StepLe M r (f v) Y s c') :
+    StepLe M r (X >>= f) Y s c := by
+  intro F G hFG
+  rw [runS_bind, bind_assoc]
+  refine prEvent_bind_le_of_support _ _ fun w hw ↦ ?_
+  obtain ⟨h1, h2⟩ := piFree_runS X hX s c w hw
+  rw [h1]
+  exact hf w.1.1 (mem_support_of_runS X s c w hw) w.2 h2 F G hFG
+
+/-- **A duplexing at a new input, then a computation, against a uniform challenge**: from the
+answer `u` of the call, the computation against the ideal one at the challenge of `u`. -/
+theorem stepLe_duplex {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : Sponge}
+    (hs : Sz M s c) (hx : FreshF s c (SState.toRpm (duplexInput sp))) (hr : 1 ≤ r)
+    {f : Sponge → OracleComp LSpec (α × LazyDriver (List E))}
+    {Y : E → ProbComp (α × LazyDriver (List E))}
+    (h : ∀ (u : KeccakState) (s' : RomSim) (c' : RomCache),
+      CallPost M s c (SState.toRpm (duplexInput sp)) (SState.toRpm u) s' c' →
+        StepLe (M + 1) (r - 1) (f ⟨u, [], sp.ground⟩) (Y (challengeOf u)) s' c') :
+    StepLe M r (duplex lazyOps.perm sp >>= f) (($ᵗ E) >>= Y) s c := by
+  intro F G hFG
+  rw [runS_bind, bind_assoc, bind_assoc]
+  refine (duplex_le hs hx (fun sp₁ s' c' ↦ runS (f sp₁) s' c' >>= fun w ↦ F w.1.1 w.1.2 w.2)
+    (fun u ↦ Pr{let b ← Y (challengeOf u) >>= G}[b]) (herr (M + 1) (r - 1))
+    fun u s' c' hpost ↦ h u s' c' hpost F G hFG).trans ?_
+  rw [Rom.sum_challengeOf_div fun ch ↦ Pr{let b ← Y ch >>= G}[b], ← prEvent_uniform_bind,
+    add_assoc]
+  exact add_le_add le_rfl (herr_call hr)
+
+/-- **A duplexing at a new input, then a computation, against a computation of the ideal
+driver** that does not depend on the answer. -/
+theorem stepLe_duplex_const {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : Sponge}
+    (hs : Sz M s c) (hx : FreshF s c (SState.toRpm (duplexInput sp))) (hr : 1 ≤ r)
+    {f : Sponge → OracleComp LSpec (α × LazyDriver (List E))}
+    {Y : ProbComp (α × LazyDriver (List E))}
+    (h : ∀ (u : KeccakState) (s' : RomSim) (c' : RomCache),
+      CallPost M s c (SState.toRpm (duplexInput sp)) (SState.toRpm u) s' c' →
+        StepLe (M + 1) (r - 1) (f ⟨u, [], sp.ground⟩) Y s' c') :
+    StepLe M r (duplex lazyOps.perm sp >>= f) Y s c := by
+  intro F G hFG
+  have h' := stepLe_duplex hs hx hr (Y := fun _ ↦ Y) h F G hFG
+  rwa [bind_assoc, OracleComp.prEvent_bind_const] at h'
+
+/-- **A scalar absorbed, then a computation**: the queue of the waiting scalars is permuted if
+it is full, at a new input; the sponge after it has new next inputs, at most `rateScalars`
+scalars waiting, and the challenge that a proof of work left. -/
+theorem stepLe_absorb {α : Type} {M r : Nat} {s : RomSim} {c : RomCache} {sp : Sponge}
+    (hs : Sz M s c) (hfr : SpFresh s c sp) (hlen : sp.pending.length ≤ rateScalars) (hr : 1 ≤ r)
+    (x : E) (tag : Nat) {f : Sponge → OracleComp LSpec (α × LazyDriver (List E))}
+    {Y : ProbComp (α × LazyDriver (List E))}
+    (h : ∀ (sp₁ : Sponge) (s' : RomSim) (c' : RomCache), Sz (M + 1) s' c' → SpFresh s' c' sp₁ →
+      sp₁.pending.length ≤ rateScalars → sp₁.ground = sp.ground →
+        StepLe (M + 1) (r - 1) (f sp₁) Y s' c') :
+    StepLe M r (absorb lazyOps.perm sp x tag >>= f) Y s c := by
+  by_cases hfull : sp.pending.length = rateScalars
+  · have e : absorb lazyOps.perm sp x tag = duplex lazyOps.perm sp >>= fun sponge ↦
+        pure { sponge with pending := sponge.pending ++ [(x, tag)] } := by
+      unfold absorb
+      exact ite_eq_left hfull
+    rw [e, bind_assoc]
+    simp only [pure_bind]
+    refine stepLe_duplex_const hs hfr.freshF_duplexInput hr fun u s' c' hpost ↦ ?_
+    exact h _ s' c' hpost.sz (fun y hy _ ↦ hpost.freshAll' y hy) (Nat.le_of_ble_eq_true rfl) rfl
+  · have e : absorb lazyOps.perm sp x tag =
+        pure { sp with pending := sp.pending ++ [(x, tag)] } := by
+      unfold absorb
+      exact (ite_eq_right hfull).trans (pure_bind _ _)
+    rw [e, pure_bind]
+    refine (h _ s c (hs.mono (Nat.le_succ _)) (hfr.append (x, tag)) ?_ rfl).mono
+      (herr_mono (by omega) (by omega))
+    have h4 : rateScalars = 4 := rfl
+    rw [h4] at hlen hfull ⊢
+    show (sp.pending ++ [(x, tag)]).length ≤ 4
+    rw [List.length_append, List.length_singleton]
+    omega
+
+/-! ## The ideal driver, a move at a time -/
+
+section Ideal
+
+variable {A : Type} (fallback : History → Nat × List Nat)
+
+/-- An opening of a missing commitment stops the ideal driver. -/
+theorem driveIdeal_query_none (i : Nat) (ps : List Nat) (k' : List (List K) → VerifierProgram A)
+    (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes) (heard : History)
+    (failed : Bool) (h : trees[i]? = none) :
+    (driveIdeal fallback .query).run
+        ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
+      (pure (fallback heard, ⟨.query i ps k', sp, trees, front, back,
+          heard ++ [⟨.query, fallback heard⟩], false, true, failed⟩) :
+        ProbComp (Move.Answer (Move.query : Move Word) × LazyDriver A)) := by
+  simp only [driveIdeal, StateT.run, h]
+  rfl
+
+/-- An opening asked of the ideal driver at a program that opens: the positions named. -/
+theorem driveIdeal_query_some (i : Nat) (ps : List Nat) (k' : List (List K) → VerifierProgram A)
+    (sp : Sponge) (trees : List (Tree × Nat)) (front back : Bytes) (heard : History)
+    (failed : Bool) (tree : Tree) (row : Nat) (h : trees[i]? = some (tree, row)) :
+    (driveIdeal fallback .query).run
+        ⟨.query i ps k', sp, trees, front, back, heard, false, false, failed⟩ =
+      (pure ((i, ps.map (· % 2 ^ tree.height)), ⟨.query i ps k', sp, trees, front, back,
+          heard ++ [⟨.query, (i, ps.map (· % 2 ^ tree.height))⟩], true, false, failed⟩) :
+        ProbComp (Move.Answer (Move.query : Move Word) × LazyDriver A)) := by
+  simp only [driveIdeal, StateT.run, h]
+  rfl
+
+/-- The rows of an opening of a missing commitment stop the ideal driver. -/
+theorem driveIdeal_rows_none (opened : List (List K)) (i : Nat) (ps : List Nat)
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (front back : Bytes) (heard : History) (failed : Bool) (h : trees[i]? = none) :
+    (driveIdeal fallback (.rows opened)).run
+        ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
+      (pure ((), ⟨.query i ps k', sp, trees, front, back,
+          heard ++ [⟨.rows opened, ()⟩], true, true, failed⟩) :
+        ProbComp (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
+  simp only [driveIdeal, StateT.run, h]
+  rfl
+
+/-- The rows sent to the ideal driver at an awaited opening: the program goes on. -/
+theorem driveIdeal_rows_some (opened : List (List K)) (i : Nat) (ps : List Nat)
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (front back : Bytes) (heard : History) (failed : Bool) (tr : Tree × Nat)
+    (h : trees[i]? = some tr) :
+    (driveIdeal fallback (.rows opened)).run
+        ⟨.query i ps k', sp, trees, front, back, heard, true, false, failed⟩ =
+      (pure ((), ⟨k' opened, sp, trees, front, back,
+          heard ++ [⟨.rows opened, ()⟩], false, false, failed⟩) :
+        ProbComp (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
+  simp only [driveIdeal, StateT.run, h]
+  rfl
+
+/-- The rows of an opening of a missing commitment stop the driver. -/
+theorem driveLazy_rows_none (fuel : Nat) (opened : List (List K)) (i : Nat) (ps : List Nat)
+    (k' : List (List K) → VerifierProgram A) (sp : Sponge) (trees : List (Tree × Nat))
+    (front back : Bytes) (heard : History) (h : trees[i]? = none) :
+    (driveLazy lazyOps fuel fallback (.rows opened)).run
+        ⟨.query i ps k', sp, trees, front, back, heard, true, false, false⟩ =
+      (pure ((), ⟨.query i ps k', sp, trees, front, back,
+          heard ++ [⟨.rows opened, ()⟩], true, true, false⟩) :
+        OracleComp LSpec (Move.Answer (Move.rows opened : Move Word) × LazyDriver A)) := by
+  simp only [driveLazy, StateT.run, h]
+  rfl
+
+end Ideal
+
+/-- **The trees of two states of equal heights**: an index names a tree of both or of none, and
+the two have one height. -/
+theorem getElem?_of_heights {trees trees' : List (Tree × Nat)}
+    (ht : trees.map (·.1.height) = trees'.map (·.1.height)) (i : Nat) :
+    (trees[i]? = none → trees'[i]? = none) ∧
+      ∀ tr, trees[i]? = some tr → ∃ tr', trees'[i]? = some tr' ∧ tr'.1.height = tr.1.height := by
+  have h : (trees[i]?).map (·.1.height) = (trees'[i]?).map (·.1.height) := by
+    rw [← List.getElem?_map, ← List.getElem?_map, ht]
+  constructor
+  · intro hn
+    rw [hn] at h
+    cases h' : trees'[i]? with
+    | none => rfl
+    | some tr' =>
+      rw [h'] at h
+      simp at h
+  · intro tr hs
+    rw [hs] at h
+    cases h' : trees'[i]? with
+    | none =>
+      rw [h'] at h
+      simp at h
+    | some tr' =>
+      rw [h'] at h
+      exact ⟨tr', rfl, (Option.some.inj h).symm⟩
+
+/-! ## The moves that call `π` at most twice -/
+
+section Moves
+
+variable (fb : History → Nat × List Nat)
+
+/-- **A scalar sent**: absorbed by the driver, read by the ideal driver. -/
+theorem stepLe_send (x : E) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb (.send x)).run d)
+      ((driveIdeal fb (.send x)).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true => cases program <;> exact stepLe_stop hinv rfl rfl
+    | false =>
+      cases program with
+      | read k =>
+        have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
+        have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
+          Or.resolve_left hinv.budget Bool.false_ne_true
+        rw [driveLazy_send]
+        show StepLe M r _ (pure ((), LazyDriver.hear
+          ⟨k x, sp', trees', front', back', heard, false, false, failed'⟩ (.send x) ())) s c
+        exact stepLe_absorb hinv.sz hinv.fresh hinv.pending hbd.1 x dsObserve
+          fun sp₁ s' c' hsz hfr hlen hgr ↦ stepLe_pure
+            ⟨⟨rfl, rfl, rfl, rfl, hgr.trans hg, ht⟩, rfl, hlen, hsz, hfr, Or.inr (hmv x),
+              Or.inr (hbd.2 x)⟩ le_rfl
+      | _ => exact stepLe_stop hinv rfl rfl
+
+/-- **A challenge asked**: squeezed by the driver, drawn by the ideal driver, or for both the
+challenge that a proof of work left. -/
+theorem stepLe_sample {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb .sample).run d)
+      ((driveIdeal fb .sample).run d') s c := by
+  obtain ⟨program, ⟨state, pending, ground⟩, trees, front, back, heard, awaiting, stopped,
+    failed⟩ := d
+  obtain ⟨program', ⟨state', pending', ground'⟩, trees', front', back', heard', awaiting',
+    stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf hg
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true => cases program <;> exact stepLe_stop hinv rfl rfl
+    | false =>
+      cases program with
+      | sample k =>
+        have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
+        have hbd : 1 ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True) (k y) (r - 1) :=
+          Or.resolve_left hinv.budget Bool.false_ne_true
+        rw [driveLazy_sample]
+        cases ground with
+        | some c₀ =>
+          show StepLe M r (pure (c₀, LazyDriver.hear
+              ⟨k c₀, ⟨state, pending, none⟩, trees, front, back, heard, false, false, false⟩
+              .sample c₀))
+            (pure (c₀, LazyDriver.hear
+              ⟨k c₀, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
+                failed'⟩ .sample c₀)) s c
+          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, hinv.pending, hinv.sz,
+            hinv.fresh, Or.inr (hmv c₀), Or.inr (hbd.2 c₀)⟩ (herr_mono (by omega) (by omega))
+        | none =>
+          simp only [squeeze, bind_assoc, pure_bind]
+          show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure (ch, LazyDriver.hear
+            ⟨k ch, ⟨state', pending', none⟩, trees', front', back', heard, false, false,
+              failed'⟩ .sample ch)) s c
+          exact stepLe_duplex hinv.sz hinv.fresh.freshF_duplexInput hbd.1 fun u s' c' hpost ↦
+            stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hpost.sz,
+              hpost.freshAll', Or.inr (hmv _), Or.inr (hbd.2 _)⟩ le_rfl
+      | _ => exact stepLe_stop hinv rfl rfl
+
+/-- **A matrix committed**: its tree built and its root absorbed by the driver, its height kept
+by the ideal driver. -/
+theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim}
+    {c : RomCache} (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb (.commit word)).run d)
+      ((driveIdeal fb (.commit word)).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true => cases program <;> exact stepLe_stop hinv rfl rfl
+    | false =>
+      cases program with
+      | commit height width row k =>
+        have hmv : True ∧ MovesOk k := Or.resolve_left hinv.moves Bool.false_ne_true
+        have hbd : height ≤ lazyCosts.height ∧ row ≤ width ∧ width ≤ lazyCosts.width ∧
+            lazyCosts.commit height ≤ r ∧
+              Calls.PCost lazyCosts (fun _ ↦ True) k (r - lazyCosts.commit height) :=
+          Or.resolve_left hinv.budget Bool.false_ne_true
+        have hc2 : 2 ≤ lazyCosts.commit height := by
+          show 2 ≤ 2 ^ height * 2 + 2
+          omega
+        have hcr := hbd.2.2.2.1
+        rw [driveLazy_commit]
+        show StepLe M r _ (pure ((), LazyDriver.hear
+          ⟨k, sp', trees' ++ [((⟨height, word, #[]⟩ : Tree), row)], front', back', heard, false,
+            false, failed'⟩ (.commit word) ())) s c
+        refine stepLe_bind_piFree (buildTreeH_permCost height word) fun tree htree c₁ hc₁ ↦ ?_
+        have hth := height_of_mem_support_buildTreeH height word tree htree
+        have hheights : (trees ++ [(tree, row)]).map (·.1.height) =
+            (trees' ++ [((⟨height, word, #[]⟩ : Tree), row)]).map (·.1.height) := by
+          rw [List.map_append, List.map_append, ht]
+          exact congrArg (fun h ↦ trees'.map (·.1.height) ++ [h]) hth
+        refine stepLe_absorb (hinv.sz.sameF hc₁) (hinv.fresh.sameF hc₁) hinv.pending
+          (by omega) _ _ fun sp₀ s₁ c₂ hsz₁ hfr₁ hlen₁ hgr₁ ↦ ?_
+        refine stepLe_absorb hsz₁ hfr₁ hlen₁ (by omega) _ _
+          fun sp₁ s₂ c₃ hsz₂ hfr₂ hlen₂ hgr₂ ↦ ?_
+        exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, (hgr₂.trans hgr₁).trans hg, hheights⟩, rfl,
+          hlen₂, hsz₂, hfr₂, Or.inr hmv.2,
+          Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
+      | _ => exact stepLe_stop hinv rfl rfl
+
+/-- **An opening asked**: the positions named, by both drivers alike. -/
+theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb .query).run d)
+      ((driveIdeal fb .query).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true => cases program <;> exact stepLe_stop hinv rfl rfl
+    | false =>
+      cases program with
+      | query i ps k =>
+        cases htr : trees[i]? with
+        | none =>
+          rw [driveLazy_query_none _ _ i ps k sp trees front back heard htr,
+            driveIdeal_query_none fb i ps k sp' trees' front' back' heard failed'
+              ((getElem?_of_heights ht i).1 htr)]
+          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
+            hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
+        | some tr =>
+          obtain ⟨tree, row⟩ := tr
+          obtain ⟨⟨tree', row'⟩, htr', hh'⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+          have hh'' : tree'.height = tree.height := hh'
+          rw [driveLazy_query_some _ _ i ps k sp trees front back heard tree row htr,
+            driveIdeal_query_some fb i ps k sp' trees' front' back' heard failed' tree' row'
+              htr', hh'']
+          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
+            hinv.fresh, hinv.moves, hinv.budget⟩ le_rfl
+      | _ => exact stepLe_stop hinv rfl rfl
+
+/-- **The rows of an opening sent**: the leaves programmed by the driver, the program going on
+for both. -/
+theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (List E)}
+    {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb (.rows opened)).run d)
+      ((driveIdeal fb (.rows opened)).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | false => cases program <;> exact stepLe_stop hinv rfl rfl
+    | true =>
+      cases program with
+      | query i ps k =>
+        have hmv : ∀ y, MovesOk (k y) := Or.resolve_left hinv.moves Bool.false_ne_true
+        have hbd : lazyCosts.query ps.length ≤ r ∧ ∀ y, Calls.PCost lazyCosts (fun _ ↦ True)
+            (k y) (r - lazyCosts.query ps.length) :=
+          Or.resolve_left hinv.budget Bool.false_ne_true
+        cases htr : trees[i]? with
+        | none =>
+          rw [driveLazy_rows_none fb _ opened i ps k sp trees front back heard htr,
+            driveIdeal_rows_none fb opened i ps k sp' trees' front' back' heard failed'
+              ((getElem?_of_heights ht i).1 htr)]
+          exact stepLe_pure ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz,
+            hinv.fresh, Or.inl rfl, Or.inl rfl⟩ le_rfl
+        | some tr =>
+          obtain ⟨tree, row⟩ := tr
+          obtain ⟨tr', htr', -⟩ := (getElem?_of_heights ht i).2 (tree, row) htr
+          rw [driveLazy_rows _ _ opened i ps k sp trees front back heard tree row htr,
+            driveIdeal_rows_some fb opened i ps k sp' trees' front' back' heard failed' tr' htr']
+          refine stepLe_bind_piFree ?_ fun _ _ c₁ hc₁ ↦ stepLe_pure
+            ⟨⟨rfl, rfl, rfl, rfl, hg, ht⟩, rfl, hinv.pending, hinv.sz.sameF hc₁,
+              hinv.fresh.sameF hc₁, Or.inr (hmv opened),
+              Or.inr ((hbd.2 opened).mono (fun _ h ↦ h) (Nat.sub_le _ _))⟩ le_rfl
+          split
+          · exact forM_permCost _ (fun p ↦
+              Common.isWeightBound_query (spec := LSpec) permCost (.inr (.inl _))) _
+          · exact cost_pure _ _
+      | _ => exact stepLe_stop hinv rfl rfl
+
+end Moves
+
 end LeanPcs.Zk
 
 end
