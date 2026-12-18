@@ -151,6 +151,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealDefs
 public import LeanVM.Pcs.Zk.Step.RunIdealHit
 public import LeanVM.Pcs.Zk.Step.RunIdealInv
 public import LeanVM.Pcs.Zk.Step.RunIdealOpening
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
+public import LeanVM.Pcs.Zk.Step.RunIdealOpeningStep
 public import LeanVM.Pcs.Zk.Step.RunIdealPlant
 public import LeanVM.Pcs.Zk.Step.RunIdealPoint
 public import LeanVM.Pcs.Zk.Step.RunIdealQueries
