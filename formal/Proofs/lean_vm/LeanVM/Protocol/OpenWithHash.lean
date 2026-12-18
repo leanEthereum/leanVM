@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Protocol.RunWithHash
 public import LeanVM.Protocol.HashKit
+public import LeanVM.Protocol.KeccakHash
+import LeanVM.Facts.Lanes
+import Mathlib.Tactic.NormNum
 import Common.MonadMorphism
 import Mathlib.Tactic.Ring
 
@@ -145,6 +148,64 @@ theorem Merkle.takeDigestBack_eq_some {w : ℕ} {bytes rest : Bytes} {d : Digest
   · simp only [hb, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
     exact ⟨pre, takeBytesBack_eq_some hb⟩
+
+/-! ## Bytes read back, and leanVM's hash kit -/
+
+theorem takeBytes_append {pre : Bytes} (rest : Bytes) :
+    takeBytes pre.length (pre ++ rest) = some (pre, rest) := by
+  simp [takeBytes]
+
+/-- A lane of words' bytes is the word. -/
+theorem lane_flatMap_wordBytes : ∀ (ws : List UInt64) (rest : Bytes) (k : ℕ)
+    (hk : k < ws.length), littleEndianLane (ws.flatMap wordBytes ++ rest) k = ws[k]
+  | w :: ws, rest, 0, _ => by
+    rw [List.flatMap_cons, List.append_assoc, littleEndianLane_wordBytes_append]
+    rfl
+  | w :: ws, rest, k + 1, hk => by
+    rw [littleEndianLane_eq_drop, List.flatMap_cons, List.append_assoc,
+      show 8 * (k + 1) = (wordBytes w).length + 8 * k by rw [wordBytes_length]; ring,
+      ← List.drop_drop, List.drop_left, ← littleEndianLane_eq_drop,
+      lane_flatMap_wordBytes ws rest k (by simpa using hk)]
+    rfl
+
+/-- A digest's four lanes, read back off its bytes. -/
+theorem lanes_digestBytes (d : Digest256) :
+    #v[littleEndianLane (digestBytes d) 0, littleEndianLane (digestBytes d) 1,
+      littleEndianLane (digestBytes d) 2, littleEndianLane (digestBytes d) 3] = d := by
+  have hl (k : ℕ) (hk : k < 4) : littleEndianLane (digestBytes d) k = d[k] := by
+    have := lane_flatMap_wordBytes d.toList [] k (by simpa using hk)
+    rwa [List.append_nil, Vector.getElem_toList] at this
+  refine Vector.ext fun i hi ↦ ?_
+  match i, hi with
+  | 0, _ => exact hl 0 (by norm_num)
+  | 1, _ => exact hl 1 (by norm_num)
+  | 2, _ => exact hl 2 (by norm_num)
+  | 3, _ => exact hl 3 (by norm_num)
+
+/-- A root's 32 bytes, read off the front of the proof as it is sent. -/
+theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
+    takeDigest (digestBytes d ++ rest) = some (d, rest) := by
+  have h := takeBytes_append (pre := digestBytes d) rest
+  rw [digestBytes_length] at h
+  rw [takeDigest, h, Option.map_some]
+  dsimp only
+  rw [lanes_digestBytes]
+
+/-- **leanVM's hash kit**: Keccak-256, whose messages carry no suffix in the oracle; a root is its
+32 bytes in the proof and its two halves in the sponge. -/
+def HashKit.keccak : HashKit 4 where
+  tag := []
+  takeRoot := takeDigest
+  rootBytes := digestBytes
+  rootLength := 32
+  scalars := digestHalves
+  ofScalars := digestFromHalves
+  ofScalars_scalars := digestOfScalars_digestScalars
+  takeRoot_eq_some h := takeDigest_eq_some h
+  takeRoot_rootBytes := takeDigest_digestBytes_append
+  length_rootBytes := digestBytes_length
+  rootLength_pos := by norm_num
+  width_le := by norm_num
 
 /-! ## The leaves -/
 
