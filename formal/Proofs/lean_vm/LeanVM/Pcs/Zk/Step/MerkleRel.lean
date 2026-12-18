@@ -124,7 +124,7 @@ theorem simulateQ_embedZ_run' {B : Type → Type} [Monad B] [LawfulMonad B] (bas
     (x : OracleComp ZSpec α) (σ : RomSim) :
     (simulateQ (lazyImpl base) (embedZ x)).run σ =
       simulateQ base.oracle
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (simulateQ toRSpec x)).run σ) := by
+        ((simulateQ (Common.advImpl2 Common.padding320) (simulateQ toRSpec x)).run σ) := by
   induction x using OracleComp.inductionOn generalizing σ with
   | pure a => simp [embedZ]
   | query_bind t k ih =>
@@ -147,7 +147,7 @@ def Pending (e : List Bytes) (log : List LazyEvent) (data : Bytes) : Prop :=
 
 /-- `M1` with the leaves `e` planted beside those the log records. -/
 def M1X (e : List Bytes) (log : List LazyEvent) : Prop :=
-  ∃ data before after, log = before ++ LazyEvent.hashed data :: after ∧
+  ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
     LazyEvent.opened data ∉ before ∧ Planted e log data
 
 /-- `M2` with the leaves `e` planted beside those the log records. -/
@@ -182,15 +182,17 @@ theorem BadX.mono {e e' : List Bytes} {log log' : List LazyEvent} (h : BadX e lo
 /-! ## The relation between the caches -/
 
 /-- **The caches of the real and of the logged run agree off the pending leaves.** The answers of
-`F` are the same; those of `H` are the same at every point that is not a pending leaf, and the
-logged run has none at a pending leaf; the logged run has an answer of `H` only where the log
-records a query or an opened leaf; and every opened leaf was planted before it was opened. -/
+`F` are the same; those of `H` are the same at every input that is not the input of the hash for
+a pending leaf (`hKey`), and the logged run has none at the input for a pending leaf; the logged
+run has an answer of `H` at the input for some bytes only where the log records a query there or
+the bytes as an opened leaf; and every opened leaf was planted before it was opened. -/
 structure CacheRel (e : List Bytes) (c : RomCache) (s : RomCache × List LazyEvent) : Prop where
   other : ∀ x, c (.inr x) = s.1 (.inr x)
-  same : ∀ data, ¬ Pending e s.2 data → c (.inl data) = s.1 (.inl data)
-  hidden : ∀ data, Pending e s.2 data → s.1 (.inl data) = none
-  touched : ∀ data, s.1 (.inl data) ≠ none →
-    LazyEvent.hashed data ∈ s.2 ∨ LazyEvent.opened data ∈ s.2
+  same : ∀ input, (∀ data, Pending e s.2 data → input ≠ hKey data) →
+    c (.inl input) = s.1 (.inl input)
+  hidden : ∀ data, Pending e s.2 data → s.1 (.inl (hKey data)) = none
+  touched : ∀ data, s.1 (.inl (hKey data)) ≠ none →
+    LazyEvent.hashed (hKey data) ∈ s.2 ∨ LazyEvent.opened data ∈ s.2
   opened : ∀ before after data, s.2 = before ++ LazyEvent.opened data :: after →
     ∃ event ∈ before, data ∈ event.leaves
 
@@ -225,9 +227,10 @@ theorem opened_append_hashed {log : List LazyEvent} {d : Bytes}
 
 /-- A query of `H` off the pending leaves that the caches answer keeps them related. -/
 theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
-    (hg : CacheRel e c s) (data : Bytes) : CacheRel e c (s.1, s.2 ++ [LazyEvent.hashed data]) where
+    (hg : CacheRel e c s) (input : Bytes) :
+    CacheRel e c (s.1, s.2 ++ [LazyEvent.hashed input]) where
   other := hg.other
-  same d hd := hg.same d (by rwa [pending_append_hashed] at hd)
+  same k hk := hg.same k fun d hd ↦ hk d ((pending_append_hashed e s.2 input d).mpr hd)
   hidden d hd := hg.hidden d (by rwa [pending_append_hashed] at hd)
   touched d hd := by
     rcases hg.touched d hd with h | h
@@ -237,31 +240,32 @@ theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × Lis
 
 /-- A fresh query of `H` off the pending leaves, answered alike, keeps the caches related. -/
 theorem CacheRel.hashed_miss {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
-    (hg : CacheRel e c s) {data : Bytes} (hn : ¬ Pending e s.2 data) (u : Common.SDigest) :
-    CacheRel e (c.cacheQuery (.inl data) u)
-      (s.1.cacheQuery (.inl data) u, s.2 ++ [LazyEvent.hashed data]) where
+    (hg : CacheRel e c s) {input : Bytes} (hn : ∀ data, Pending e s.2 data → input ≠ hKey data)
+    (u : Common.DigestBytes320) :
+    CacheRel e (c.cacheQuery (.inl input) u)
+      (s.1.cacheQuery (.inl input) u, s.2 ++ [LazyEvent.hashed input]) where
   other x := by
     rw [QueryCache.cacheQuery_of_ne _ _ (by simp), QueryCache.cacheQuery_of_ne _ _ (by simp)]
     exact hg.other x
-  same d hd := by
-    rw [pending_append_hashed] at hd
-    by_cases hdd : d = data
-    · subst hdd; simp
-    · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd),
-        QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)]
-      exact hg.same d hd
+  same k hk := by
+    by_cases hkk : k = input
+    · subst hkk; simp
+    · rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hkk),
+        QueryCache.cacheQuery_of_ne _ _ (by simpa using hkk)]
+      exact hg.same k fun d hd ↦ hk d ((pending_append_hashed e s.2 input d).mpr hd)
   hidden d hd := by
     rw [pending_append_hashed] at hd
-    have hdd : d ≠ data := fun h ↦ hn (h ▸ hd)
-    show (s.1.cacheQuery (.inl data) u) (.inl d) = none
+    have hdd : hKey d ≠ input := fun h ↦ hn d hd h.symm
+    show (s.1.cacheQuery (.inl input) u) (.inl (hKey d)) = none
     rw [QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)]
     exact hg.hidden d hd
   touched d hd := by
-    by_cases hdd : d = data
+    by_cases hdd : hKey d = input
     · subst hdd; exact Or.inl (by simp)
-    · have hd' : s.1 (.inl d) ≠ none := by
-        rwa [show (s.1.cacheQuery (.inl data) u, s.2 ++ [LazyEvent.hashed data]).1 (.inl d) =
-          s.1 (.inl d) from QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)] at hd
+    · have hd' : s.1 (.inl (hKey d)) ≠ none := by
+        rwa [show (s.1.cacheQuery (.inl input) u, s.2 ++ [LazyEvent.hashed input]).1
+            (.inl (hKey d)) = s.1 (.inl (hKey d)) from
+          QueryCache.cacheQuery_of_ne _ _ (by simpa using hdd)] at hd
       rcases hg.touched d hd' with h | h
       · exact Or.inl (List.mem_append_left _ h)
       · exact Or.inr (List.mem_append_left _ h)
@@ -269,7 +273,7 @@ theorem CacheRel.hashed_miss {e : List Bytes} {c : RomCache} {s : RomCache × Li
 
 /-- A fresh query of `F`, answered alike, keeps the caches related. -/
 theorem CacheRel.fresh_other {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
-    (hg : CacheRel e c s) (x : Common.SState) (u : Common.SState) :
+    (hg : CacheRel e c s) (x : Common.KState320) (u : Common.KState320) :
     CacheRel e (c.cacheQuery (.inr x) u) (s.1.cacheQuery (.inr x) u, s.2) where
   other y := by
     by_cases hy : y = x
@@ -281,12 +285,12 @@ theorem CacheRel.fresh_other {e : List Bytes} {c : RomCache} {s : RomCache × Li
     rw [QueryCache.cacheQuery_of_ne _ _ (by simp), QueryCache.cacheQuery_of_ne _ _ (by simp)]
     exact hg.same d hd
   hidden d hd := by
-    show (s.1.cacheQuery (.inr x) u) (.inl d) = none
+    show (s.1.cacheQuery (.inr x) u) (.inl (hKey d)) = none
     rw [QueryCache.cacheQuery_of_ne _ _ (by simp)]
     exact hg.hidden d hd
   touched d hd := by
     refine hg.touched d ?_
-    rwa [show (s.1.cacheQuery (.inr x) u, s.2).1 (.inl d) = s.1 (.inl d) from
+    rwa [show (s.1.cacheQuery (.inr x) u, s.2).1 (.inl (hKey d)) = s.1 (.inl (hKey d)) from
       QueryCache.cacheQuery_of_ne _ _ (by simp)] at hd
   opened := hg.opened
 
@@ -345,11 +349,13 @@ theorem oracle_step (e : List Bytes) (t : HFSpec.Domain) (c : RomCache)
     cases hab
     exact Or.inr ⟨rfl, by simpa [hashedEvent] using hg⟩
   · rw [Common.romImpl_inr_run, Common.romImpl_inr_run]
-    by_cases hp : Pending e s.2 data
-    · refine relTriple_post_mono (relTriple_true _ _) fun _ _ _ ↦ Or.inl ?_
-      exact Or.inl ⟨data, s.2, [], rfl, hp.2, hp.1.mono (List.Subset.refl _)
+    by_cases hp : ∃ d, Pending e s.2 d ∧ data = hKey d
+    · obtain ⟨d, hp, rfl⟩ := hp
+      refine relTriple_post_mono (relTriple_true _ _) fun _ _ _ ↦ Or.inl ?_
+      exact Or.inl ⟨d, s.2, [], rfl, hp.2, hp.1.mono (List.Subset.refl _)
         (List.subset_append_left _ _)⟩
-    · refine relTriple_post_mono (relTriple_roStep _ c s.1 (hg.same data hp)) ?_
+    · replace hp : ∀ d, Pending e s.2 d → data ≠ hKey d := fun d hd h ↦ hp ⟨d, hd, h⟩
+      refine relTriple_post_mono (relTriple_roStep _ c s.1 (hg.same data hp)) ?_
       rintro ⟨a, c₁⟩ ⟨b, c₂⟩ ⟨h1, h2 | h2⟩
       · obtain ⟨-, rfl, rfl⟩ := h2
         exact Or.inr ⟨h1, hg.hashed_hit data⟩

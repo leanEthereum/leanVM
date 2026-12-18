@@ -61,18 +61,19 @@ theorem runS_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
 /-! ## The simulator's step -/
 
 /-- **The simulator's answer** to a call of `π` or `π⁻¹`, against the two random oracles. -/
-noncomputable abbrev simStep (q : Common.PermutationQuery Common.SState) (s : RomSim)
-    (c : RomCache) : ProbComp ((Common.SState × RomSim) × RomCache) :=
+noncomputable abbrev simStep (q : Common.PermutationQuery Common.KState320) (s : RomSim)
+    (c : RomCache) : ProbComp ((Common.KState320 × RomSim) × RomCache) :=
   (simulateQ HFS.romImpl
-    ((Common.simulator2 (Msg := Bytes) Common.shakePadding q).run s)).run c
+    ((Common.simulator2 (Msg := Bytes) Common.padding320 q).run s)).run c
 
 /-! ## One call -/
 
-/-- **A call of `H`** is a step of the random oracle `H`, the simulator untouched. -/
+/-- **A call of SHAKE256-320** is a step of the random oracle `H` at the input of the hash for
+the data, the simulator untouched. -/
 theorem runS_hash (data : Bytes) (s : RomSim) (c : RomCache) :
     runS (lazyOps.hash data) s c =
-      (fun w ↦ ((Digest320.ofRpm w.1, s), w.2)) <$>
-        Common.roStep (hs := HFS) (.inl data) c := by
+      (fun w ↦ ((digest320Equiv.symm w.1, s), w.2)) <$>
+        Common.roStep (hs := HFS) (.inl (hKey data)) c := by
   rw [show lazyOps.hash data = liftM (LSpec.query (.inl (.inr (.inl data)))) from rfl,
     runS_query]
   simp only [lazyImpl, plainBase, toRSpec, StateT.run_mk, simulateQ_map, simulateQ_query,
@@ -83,7 +84,8 @@ theorem runS_hash (data : Bytes) (s : RomSim) (c : RomCache) :
 /-- **A call of `π` or `π⁻¹`** is the simulator's step on the bytes of the state. -/
 theorem runS_permQuery (q : Common.PermutationQuery KeccakState) (s : RomSim) (c : RomCache) :
     runS (liftM (LSpec.query (.inl (.inr (.inr q))))) s c =
-      (fun w ↦ ((SState.ofRpm w.1.1, w.1.2), w.2)) <$> simStep (permQueryToS q) s c := by
+      (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
+        simStep (RpmVcv.mapQ state320Equiv q) s c := by
   rw [runS_query]
   simp only [lazyImpl, plainBase, toRSpec, StateT.run_mk, simulateQ_map, simulateQ_query,
     OracleQuery.input_query, OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map]
@@ -91,8 +93,8 @@ theorem runS_permQuery (q : Common.PermutationQuery KeccakState) (s : RomSim) (c
 /-- **A call of `π`** is the simulator's step on the bytes of the state. -/
 theorem runS_perm (x : KeccakState) (s : RomSim) (c : RomCache) :
     runS (lazyOps.perm x) s c =
-      (fun w ↦ ((SState.ofRpm w.1.1, w.1.2), w.2)) <$>
-        simStep (.forward (SState.toRpm x)) s c :=
+      (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
+        simStep (.forward (state320Equiv x)) s c :=
   runS_permQuery (.forward x) s c
 
 /-- **Recording the leaves of a planted tree** changes nothing. -/
@@ -101,10 +103,11 @@ theorem runS_note (leaves : List Bytes) (s : RomSim) (c : RomCache) :
   rw [show lazyOps.note leaves = liftM (LSpec.query (.inr (.inr leaves))) from rfl, runS_query]
   simp [lazyImpl, plainBase]
 
-/-- **Programming `H` at a point** writes the answer in the cache. -/
+/-- **Programming `H` at a point** writes the answer in the cache, at the input of the hash for
+the point. -/
 theorem runS_program (data : Bytes) (digest : Digest320) (s : RomSim) (c : RomCache) :
     runS (lazyOps.program data digest) s c =
-      pure (((), s), c.cacheQuery (.inl data) (Digest320.toRpm digest)) := by
+      pure (((), s), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
   rw [show lazyOps.program data digest = liftM (LSpec.query (.inr (.inl (data, digest)))) from rfl,
     runS_query]
   simp [lazyImpl, plainBase]
@@ -136,20 +139,20 @@ theorem runS_liftCoins {α : Type} (coins : Rpm.Coins α) (s : RomSim) (c : RomC
 
 /-- **An input of `π` the simulator answered before** gets the same answer, and nothing
 changes. -/
-theorem simStep_hit {s : RomSim} {x y : Common.SState} (c : RomCache)
+theorem simStep_hit {s : RomSim} {x y : Common.KState320} (c : RomCache)
     (h : Common.forwardLookup s.edges x = some y) :
     simStep (.forward x) s c = pure ((y, s), c) := by
   simp only [simStep, Common.simulator2, StateT.run_mk, h, simulateQ_pure, StateT.run_pure]
 
 /-- **A new input of `π` at the end of a padded path**: the digest of the answer is `H` of the
 padded message, the rest of the answer is uniform, and the answer is rooted. -/
-theorem simStep_of_unpad_some {s : RomSim} {x r : Common.SState} {β : List Common.SBlock}
+theorem simStep_of_unpad_some {s : RomSim} {x r : Common.KState320} {β : List Common.KBlock320}
     {m : Bytes} (c : RomCache) (hx : Common.forwardLookup s.edges x = none)
     (hch : Common.chainOf s.chains x = some (r, β))
-    (hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) = some m) :
+    (hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) = some m) :
     simStep (.forward x) s c =
       Common.roStep (hs := HFS) (.inl m) c >>= fun w ↦
-        ($ᵗ (Common.SRest × Common.KCap)) >>= fun ec ↦
+        ($ᵗ (Common.KRest320 × Common.KCap)) >>= fun ec ↦
           pure ((((w.1, ec.1), ec.2), ⟨(x, ((w.1, ec.1), ec.2)) :: s.edges,
             (((w.1, ec.1), ec.2), β ++ [Common.blockTo r x]) :: s.chains⟩), w.2) := by
   simp only [simStep, Common.simulator2, StateT.run_mk, hx, hch, simulateQ_bind, StateT.run_bind,
@@ -157,10 +160,10 @@ theorem simStep_of_unpad_some {s : RomSim} {x r : Common.SState} {β : List Comm
 
 /-- **A new input of `π` on a rooted path that pads no message**: the answer is `F` of the input,
 and it is rooted. -/
-theorem simStep_of_unpad_none {s : RomSim} {x r : Common.SState} {β : List Common.SBlock}
+theorem simStep_of_unpad_none {s : RomSim} {x r : Common.KState320} {β : List Common.KBlock320}
     (c : RomCache) (hx : Common.forwardLookup s.edges x = none)
     (hch : Common.chainOf s.chains x = some (r, β))
-    (hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) = none) :
+    (hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) = none) :
     simStep (.forward x) s c =
       Common.roStep (hs := HFS) (.inr x) c >>= fun w ↦
         pure ((w.1, ⟨(x, w.1) :: s.edges, (w.1, β ++ [Common.blockTo r x]) :: s.chains⟩), w.2) := by
@@ -169,7 +172,7 @@ theorem simStep_of_unpad_none {s : RomSim} {x r : Common.SState} {β : List Comm
   rfl
 
 /-- **A new input of `π` on no rooted path**: the answer is `F` of the input. -/
-theorem simStep_of_chain_none {s : RomSim} {x : Common.SState} (c : RomCache)
+theorem simStep_of_chain_none {s : RomSim} {x : Common.KState320} (c : RomCache)
     (hx : Common.forwardLookup s.edges x = none) (hch : Common.chainOf s.chains x = none) :
     simStep (.forward x) s c =
       Common.roStep (hs := HFS) (.inr x) c >>= fun w ↦
@@ -180,22 +183,22 @@ theorem simStep_of_chain_none {s : RomSim} {x : Common.SState} (c : RomCache)
 
 /-- **An input of `π⁻¹` the simulator answered before** gets the same answer, and nothing
 changes. -/
-theorem simStep_inverse_hit {s : RomSim} {x y : Common.SState} (c : RomCache)
+theorem simStep_inverse_hit {s : RomSim} {x y : Common.KState320} (c : RomCache)
     (h : Common.inverseLookup s.edges y = some x) :
     simStep (.inverse y) s c = pure ((x, s), c) := by
   simp only [simStep, Common.simulator2, StateT.run_mk, h, simulateQ_pure, StateT.run_pure]
 
 /-- **A new input of `π⁻¹`** gets a uniform answer, and the cache is untouched. -/
-theorem simStep_inverse_new {s : RomSim} {y : Common.SState} (c : RomCache)
+theorem simStep_inverse_new {s : RomSim} {y : Common.KState320} (c : RomCache)
     (h : Common.inverseLookup s.edges y = none) :
     simStep (.inverse y) s c =
-      ($ᵗ Common.SState) >>= fun x ↦ pure ((x, ⟨(x, y) :: s.edges, s.chains⟩), c) := by
+      ($ᵗ Common.KState320) >>= fun x ↦ pure ((x, ⟨(x, y) :: s.edges, s.chains⟩), c) := by
   simp only [simStep, Common.simulator2, StateT.run_mk, h, simulateQ_bind, StateT.run_bind,
     simulateQ_romImpl_liftM_run, simulateQ_pure, StateT.run_pure, bind_map_left]
 
 /-- **A step of the simulator adds at most one edge and one answer of the cache.** -/
-theorem simStep_support (q : Common.PermutationQuery Common.SState) (s : RomSim) (c : RomCache)
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
+theorem simStep_support (q : Common.PermutationQuery Common.KState320) (s : RomSim) (c : RomCache)
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep q s c)) :
     w.1.2.edges.length ≤ s.edges.length + 1 ∧ ∃ t : HFS.Domain, ∀ t', t' ≠ t → w.2 t' = c t' := by
   cases q with
   | inverse y =>
@@ -215,7 +218,7 @@ theorem simStep_support (q : Common.PermutationQuery Common.SState) (s : RomSim)
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, hv, rfl⟩ := hw
         exact ⟨by simp, .inr x, (Common.roStep_support _ c hv).2.2⟩
-      · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+      · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
         · rw [simStep_of_unpad_none c hx hch hm] at hw
           simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨v, hv, rfl⟩ := hw
@@ -262,7 +265,7 @@ theorem Sized.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) (h
   ⟨h.1.trans hN, h.2.imp fun _ hL ↦ ⟨hL.1.trans hN, hL.2⟩⟩
 
 /-- The first states have size `0`. -/
-theorem sized_init : Sized 0 (Common.SimState.init Common.SState.zero) ∅ :=
+theorem sized_init : Sized 0 (Common.SimState.init Common.KState320.zero) ∅ :=
   ⟨le_rfl, [], le_rfl, keysWithin_empty⟩
 
 /-- **The cost of a call in entries of the states**: one for a call of `π`, of `π⁻¹`, of `H`, and
@@ -328,18 +331,18 @@ theorem sized_of_mem_support_runS {α : Type} (X : OracleComp LSpec α) {Q N : N
 
 /-- **The point at which the simulator asks for the answer to a new input of `π`**: `H` at the
 message its rooted path pads, if it pads one, and `F` at the input otherwise. -/
-def simKey (s : RomSim) (x : Common.SState) : HFS.Domain :=
+def simKey (s : RomSim) (x : Common.KState320) : HFS.Domain :=
   match Common.chainOf s.chains x with
   | some (r, β) =>
-    match Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with
+    match Common.padding320.unpad (β ++ [Common.blockTo r x]) with
     | some m => .inl m
     | none => .inr x
   | none => .inr x
 
 /-- On a path that pads no message the simulator asks `F` at the input. -/
-theorem simKey_of_unpad_none {s : RomSim} {x : Common.SState}
+theorem simKey_of_unpad_none {s : RomSim} {x : Common.KState320}
     (h : ∀ r β, Common.chainOf s.chains x = some (r, β) →
-      Common.shakePadding.unpad (β ++ [Common.blockTo r x]) = none) :
+      Common.padding320.unpad (β ++ [Common.blockTo r x]) = none) :
     simKey s x = .inr x := by
   unfold simKey
   split
@@ -347,13 +350,13 @@ theorem simKey_of_unpad_none {s : RomSim} {x : Common.SState}
   · rfl
 
 /-- The rooted path of an input depends on its capacity alone. -/
-theorem chainOf_eq_of_cap {chains : List (Common.SState × List Common.SBlock)}
-    {x x' : Common.SState} (h : x.2 = x'.2) :
+theorem chainOf_eq_of_cap {chains : List (Common.KState320 × List Common.KBlock320)}
+    {x x' : Common.KState320} (h : x.2 = x'.2) :
     Common.chainOf chains x = Common.chainOf chains x' := by
   simp only [Common.chainOf, h]
 
 /-- **Two inputs of one capacity are asked at different points.** -/
-theorem simKey_inj {s : RomSim} {x x' : Common.SState} (hcap : x.2 = x'.2)
+theorem simKey_inj {s : RomSim} {x x' : Common.KState320} (hcap : x.2 = x'.2)
     (h : simKey s x = simKey s x') : x = x' := by
   have hch := chainOf_eq_of_cap (chains := s.chains) hcap
   unfold simKey at h
@@ -361,8 +364,8 @@ theorem simKey_inj {s : RomSim} {x x' : Common.SState} (hcap : x.2 = x'.2)
   rcases hc : Common.chainOf s.chains x with _ | ⟨r, β⟩
   · simpa [hc] using h
   · simp only [hc] at h
-    rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m <;>
-      rcases hm' : Common.shakePadding.unpad (β ++ [Common.blockTo r x']) with _ | m' <;>
+    rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m <;>
+      rcases hm' : Common.padding320.unpad (β ++ [Common.blockTo r x']) with _ | m' <;>
       simp only [hm, hm'] at h
     · simpa using h
     · exact absurd h (by simp)
@@ -378,17 +381,17 @@ theorem simKey_inj {s : RomSim} {x x' : Common.SState} (hcap : x.2 = x'.2)
 
 /-- **A new input of `π`**: it is no edge of the simulator, and the point at which the simulator
 asks for its answer holds none. -/
-def FreshAt (s : RomSim) (c : RomCache) (x : Common.SState) : Prop :=
+def FreshAt (s : RomSim) (c : RomCache) (x : Common.KState320) : Prop :=
   Common.forwardLookup s.edges x = none ∧ c (simKey s x) = none
 
 /-- **A new input of `π` is answered by a uniform state.** The step from a state at which the
 input is new (`FreshAt`) is, in distribution, a uniform state `y` and the state `next y` after it:
 the simulator holds the edge from the input to `y` more, and at most one rooted state more, `y`;
 the cache is the same but at the point `simKey` gives. -/
-theorem simStep_fresh {s : RomSim} {c : RomCache} {x : Common.SState} (h : FreshAt s c x) :
-    ∃ next : Common.SState → RomSim × RomCache,
+theorem simStep_fresh {s : RomSim} {c : RomCache} {x : Common.KState320} (h : FreshAt s c x) :
+    ∃ next : Common.KState320 → RomSim × RomCache,
       simStep (.forward x) s c =ᵈ
-        (fun y ↦ ((y, (next y).1), (next y).2)) <$> ($ᵗ Common.SState) ∧
+        (fun y ↦ ((y, (next y).1), (next y).2)) <$> ($ᵗ Common.KState320) ∧
       ∀ y, (next y).1.edges = (x, y) :: s.edges ∧
         ((next y).1.chains = s.chains ∨ ∃ path, (next y).1.chains = (y, path) :: s.chains) ∧
         ∀ t, t ≠ simKey s x → (next y).2 t = c t := by
@@ -402,7 +405,7 @@ theorem simStep_fresh {s : RomSim} {c : RomCache} {x : Common.SState} (h : Fresh
     rw [simStep_of_chain_none c hx hch, Common.roStep_of_none hc]
     simp only [bind_pure_comp, Functor.map_map]
     exact EvalDistEq.rfl
-  · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+  · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
     · have hk : simKey s x = .inr x := by simp only [simKey, hch, hm]
       rw [hk] at hc
       refine ⟨fun y ↦ (⟨(x, y) :: s.edges, (y, β ++ [Common.blockTo r x]) :: s.chains⟩,
@@ -418,14 +421,14 @@ theorem simStep_fresh {s : RomSim} {c : RomCache} {x : Common.SState} (h : Fresh
           QueryCache.cacheQuery_of_ne (t := .inl m) c y.1.1 (by rw [← hk]; exact ht)⟩⟩
       rw [simStep_of_unpad_some c hx hch hm, Common.roStep_of_none hc]
       have hbij : Function.Bijective (Function.uncurry
-          fun (d : Common.SDigest) (ec : Common.SRest × Common.KCap) ↦
-            (((d, ec.1), ec.2) : Common.SState)) :=
+          fun (d : Common.DigestBytes320) (ec : Common.KRest320 × Common.KCap) ↦
+            (((d, ec.1), ec.2) : Common.KState320)) :=
         ⟨fun ⟨d, e, k⟩ ⟨d', e', k'⟩ h ↦ by
           simp only [Function.uncurry_apply_pair, Prod.mk.injEq] at h
           obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
           rfl, fun ⟨⟨d, e⟩, k⟩ ↦ ⟨(d, e, k), rfl⟩⟩
       have hb := (SampleableType.evalDistEq_uniformSample_pair_of_bijective hbij).map
-        fun y : Common.SState ↦ ((y, (⟨(x, y) :: s.edges,
+        fun y : Common.KState320 ↦ ((y, (⟨(x, y) :: s.edges,
           (y, β ++ [Common.blockTo r x]) :: s.chains⟩ : RomSim)),
             c.cacheQuery (.inl m) y.1.1)
       simp only [map_bind, map_pure] at hb

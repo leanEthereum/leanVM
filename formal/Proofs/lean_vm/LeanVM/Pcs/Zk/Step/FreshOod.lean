@@ -88,28 +88,28 @@ theorem oodPointWith_eq {M : Type → Type} [Monad M] [LawfulMonad M]
 /-! ## The inputs on bytes -/
 
 /-- The input of coordinate `b` on bytes. -/
-def oodState (shape : Shape) (root : Digest320) (b : Nat) : Common.SState :=
-  SState.toRpm (oodInput shape root b)
+def oodState (shape : Shape) (root : Digest320) (b : Nat) : Common.KState320 :=
+  state320Equiv (oodInput shape root b)
 
 /-- It is the padded block absorbed from the zero state. -/
 theorem oodState_eq (shape : Shape) (root : Digest320) (b : Nat) :
-    oodState shape root b = Common.absorb Common.SState.zero
-      (Common.SBlock.ofBytes (padBlock (oodBytes shape root b))) := by
-  rw [oodState, oodInput, blockInput, shake_toRpm_absorbInput, shake_toRpm_zero]
+    oodState shape root b = Common.absorb Common.KState320.zero
+      (block320 (padBlock (oodBytes shape root b))) := by
+  rw [oodState, oodInput, blockInput, state320_absorbInput, state320_zero]
 
 /-- **The inputs have the zero capacity.** -/
 theorem oodState_cap (shape : Shape) (root : Digest320) (b : Nat) :
-    (oodState shape root b).2 = Common.SState.zero.2 := by
+    (oodState shape root b).2 = Common.KState320.zero.2 := by
   rw [oodState_eq]
   rfl
 
 /-- The bytes of a digest determine it. -/
 theorem digestBytes_injective : Function.Injective LeanPcs.digestBytes := by
   intro d d' h
-  have h1 : (Digest320.toRpm d).toList = (Digest320.toRpm d').toList := by
-    rw [toList_digest320ToRpm, toList_digest320ToRpm]
+  have h1 : (digest320Equiv d).toList = (digest320Equiv d').toList := by
+    rw [toList_digest320, toList_digest320]
     exact h
-  rw [← digest320OfRpm_toRpm d, Vector.toList_inj.mp h1, digest320OfRpm_toRpm]
+  rw [← digest320Equiv.symm_apply_apply d, Vector.toList_inj.mp h1, digest320Equiv.symm_apply_apply]
 
 /-- The hashed bytes determine the root and the index. -/
 theorem oodBytes_inj {shape : Shape} {root root' : Digest320} {b b' : Nat} (hb : b < 256)
@@ -130,10 +130,9 @@ theorem oodState_inj {shape : Shape} {root root' : Digest320} {b b' : Nat} (hb :
   rw [oodState_eq, oodState_eq] at h
   have hl : ∀ r c, (oodBytes shape r c).length < 136 := fun r c ↦ by
     rw [oodBytes_length]; omega
-  have h1 := congrArg Common.SBlock.toBytes (Common.absorb_injective _ h)
-  rw [Common.SBlock.toBytes_ofBytes (length_padBlock _ (hl _ _)),
-    Common.SBlock.toBytes_ofBytes (length_padBlock _ (hl _ _)),
-    ← keccakPadBytes_eq_padBlock _ (hl _ _), ← keccakPadBytes_eq_padBlock _ (hl _ _)] at h1
+  have h1 := block320_inj (length_padBlock _ (hl _ _)) (length_padBlock _ (hl _ _))
+    (Common.absorb_injective _ h)
+  rw [← keccakPadBytes_eq_padBlock _ (hl _ _), ← keccakPadBytes_eq_padBlock _ (hl _ _)] at h1
   have h2 := congrArg Common.stripPad h1
   rw [Common.stripPad_keccakPadBytes, Common.stripPad_keccakPadBytes] at h2
   exact oodBytes_inj hb hb' h2
@@ -141,10 +140,11 @@ theorem oodState_inj {shape : Shape} {root root' : Digest320} {b b' : Nat} (hb :
 /-! ## A coordinate in `K` -/
 
 /-- The `16` bytes of a digest from which the two high limbs of the coordinate are read. -/
-def midBytes (d : Common.SDigest) : Vector UInt8 16 := Vector.ofFn fun i : Fin 16 ↦ d[8 + i.val]
+def midBytes (d : Common.DigestBytes320) : Vector UInt8 16 :=
+  Vector.ofFn fun i : Fin 16 ↦ d[8 + i.val]
 
 /-- The digest as its `16` bytes from byte `8` and the others. -/
-def midEquiv : Common.SDigest ≃ Vector UInt8 16 × Vector UInt8 24 where
+def midEquiv : Common.DigestBytes320 ≃ Vector UInt8 16 × Vector UInt8 24 where
   toFun d := (midBytes d,
     Vector.ofFn fun i : Fin 24 ↦ if h : i.val < 8 then d[i.val] else d[16 + i.val])
   invFun z := Vector.ofFn fun i : Fin 40 ↦
@@ -163,16 +163,16 @@ def midEquiv : Common.SDigest ≃ Vector UInt8 16 × Vector UInt8 24 where
 
 /-- **The `16` bytes of a uniform state take a value with probability `2^-128`.** -/
 theorem prEvent_midBytes_eq (t : Vector UInt8 16) :
-    Pr{let y ← $ᵗ Common.SState}[midBytes y.1.1 = t] = 1 / 2 ^ 128 := by
-  have h1 : Pr{let y ← $ᵗ Common.SState}[midBytes y.1.1 = t] =
-      Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[midBytes z.1 = t] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest × Common.SRest)
+    Pr{let y ← $ᵗ Common.KState320}[midBytes y.1.1 = t] = 1 / 2 ^ 128 := by
+  have h1 : Pr{let y ← $ᵗ Common.KState320}[midBytes y.1.1 = t] =
+      Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[midBytes z.1 = t] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320 × Common.KRest320)
       (β := Common.KCap) fun z ↦ midBytes z.1 = t
-  have h2 : Pr{let z ← $ᵗ (Common.SDigest × Common.SRest)}[midBytes z.1 = t] =
-      Pr{let d ← $ᵗ Common.SDigest}[midBytes d = t] :=
-    SampleableType.prEvent_uniformSample_fst (α := Common.SDigest) (β := Common.SRest)
+  have h2 : Pr{let z ← $ᵗ (Common.DigestBytes320 × Common.KRest320)}[midBytes z.1 = t] =
+      Pr{let d ← $ᵗ Common.DigestBytes320}[midBytes d = t] :=
+    SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320) (β := Common.KRest320)
       fun d ↦ midBytes d = t
-  have h3 : Pr{let d ← $ᵗ Common.SDigest}[midBytes d = t] =
+  have h3 : Pr{let d ← $ᵗ Common.DigestBytes320}[midBytes d = t] =
       Pr{let z ← $ᵗ (Vector UInt8 16 × Vector UInt8 24)}[z.1 = t] :=
     SampleableType.prEvent_uniformSample_equiv midEquiv fun z ↦ z.1 = t
   have h4 : Pr{let z ← $ᵗ (Vector UInt8 16 × Vector UInt8 24)}[z.1 = t] =
@@ -195,9 +195,9 @@ theorem getD_of_leLane_eq_zero {bs : List UInt8} {i : Nat} (h : littleEndianLane
   rw [← wordBytes_leLane_getD bs i k hk, h, wordBytes_zero_getD]
 
 /-- **A coordinate in `K` has its `16` bytes zero.** -/
-theorem midBytes_of_inK {y : Common.SState} (h : inK (oodCoord (SState.ofRpm y)) = true) :
+theorem midBytes_of_inK {y : Common.KState320} (h : inK (oodCoord (state320Equiv.symm y)) = true) :
     midBytes y.1.1 = Vector.replicate 16 0 := by
-  set v := SState.ofRpm y with hv
+  set v := state320Equiv.symm y with hv
   set B : Bytes := (KeccakHash.digestBytes (stateDigest v)).drop (32 - 24) with hB
   have hlen : B.length = 24 := by
     simp [hB, KeccakHash.digestBytes, stateDigest, wordBytes_len]
@@ -222,8 +222,8 @@ theorem midBytes_of_inK {y : Common.SState} (h : inK (oodCoord (SState.ofRpm y))
   -- and they are the state's bytes from byte `8`
   have hy : ∀ j (hj : j < 40), y.1.1[j] = (wordBytes (v[j / 8]'(by omega))).getD (j % 8) 0 := by
     intro j hj
-    have := shake_toRpm_fst_fst v j hj
-    rwa [hv, shake_toRpm_ofRpm] at this
+    have := state320_fst_fst v j hj
+    rwa [hv, state320Equiv.apply_symm_apply] at this
   have hlist : ∀ i (hi : i < 4), [Keccak.lane v 0, Keccak.lane v 1, Keccak.lane v 2,
       Keccak.lane v 3][i]'(by simpa using hi) = v[i] := by
     intro i hi
@@ -242,7 +242,7 @@ theorem midBytes_of_inK {y : Common.SState} (h : inK (oodCoord (SState.ofRpm y))
 /-- **The coordinate read from a uniform state lies in `K` with probability at most
 `2^-128`.** -/
 theorem prEvent_oodCoord_inK :
-    Pr{let y ← $ᵗ Common.SState}[inK (oodCoord (SState.ofRpm y)) = true] ≤ 1 / 2 ^ 128 :=
+    Pr{let y ← $ᵗ Common.KState320}[inK (oodCoord (state320Equiv.symm y)) = true] ≤ 1 / 2 ^ 128 :=
   (prEvent_mono _ _ _ fun _ h ↦ midBytes_of_inK h).trans (prEvent_midBytes_eq _).le
 
 /-- At most `2^64` elements of `E` lie in `K`. -/
@@ -257,13 +257,14 @@ theorem card_filter_inK_le :
 
 /-- **The challenge of a uniform state lies in `K` with probability at most `2^-128`.** -/
 theorem prEvent_challengeOf_inK :
-    Pr{let y ← $ᵗ Common.SState}[inK (challengeOf (SState.ofRpm y)) = true] ≤ 1 / 2 ^ 128 := by
+    Pr{let y ← $ᵗ Common.KState320}[inK (challengeOf (state320Equiv.symm y)) = true] ≤
+      1 / 2 ^ 128 := by
   rw [SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter fun y : Common.SState ↦
-      inK (challengeOf (SState.ofRpm y)) = true).card =
+  have hcard : (Finset.univ.filter fun y : Common.KState320 ↦
+      inK (challengeOf (state320Equiv.symm y)) = true).card =
         (Finset.univ.filter fun v : KeccakState ↦ inK (challengeOf v) = true).card := by
     rw [← Fintype.card_subtype, ← Fintype.card_subtype]
-    exact Fintype.card_congr (shakeStateEquiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
+    exact Fintype.card_congr (state320Equiv.symm.subtypeEquiv fun _ ↦ Iff.rfl)
   have hsum : ∀ {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePred p],
       (∑ u : γ, Rom.ind (p u)) = ((Finset.univ.filter p).card : ℝ≥0∞) := by
     intro γ _ p _
@@ -271,7 +272,7 @@ theorem prEvent_challengeOf_inK :
     exact Finset.sum_congr rfl fun u _ ↦ by unfold Rom.ind; split_ifs <;> simp
   have h := Rom.sum_challengeOf_div fun c ↦ Rom.ind (inK c = true)
   rw [hsum, hsum, Rom.card_kstate, E.card] at h
-  rw [hcard, Common.card_sState, h]
+  rw [hcard, Common.card_kState320, h]
   refine (ENNReal.div_le_div_right (Nat.cast_le.mpr card_filter_inK_le) _).trans (le_of_eq ?_)
   rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat,
     show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add]]
@@ -282,7 +283,7 @@ theorem prEvent_challengeOf_inK :
 
 /-- **The capacity of a uniform state takes a value with probability at most `2^-512`.** -/
 theorem prEvent_cap_eq (k : Common.KCap) :
-    Pr{let y ← $ᵗ Common.SState}[y.2 = k] ≤ 1 / 2 ^ 512 := by
+    Pr{let y ← $ᵗ Common.KState320}[y.2 = k] ≤ 1 / 2 ^ 512 := by
   refine SampleableType.prEvent_uniformSample_prod_le_of_forall_fst (fun z ↦ z.2 = k) fun x ↦ ?_
   rw [SampleableType.prEvent_uniformSample_eq_singleton, Common.card_kCap, one_div, Nat.cast_pow,
     Nat.cast_ofNat]
@@ -290,50 +291,50 @@ theorem prEvent_cap_eq (k : Common.KCap) :
 /-! ## The calls of the point -/
 
 /-- **The inputs of a list are new** at a state (`FreshAt`). -/
-def Ready (s : RomSim) (c : RomCache) (xs : List Common.SState) : Prop := ∀ x ∈ xs, FreshAt s c x
+def Ready (s : RomSim) (c : RomCache) (xs : List Common.KState320) : Prop := ∀ x ∈ xs, FreshAt s c x
 
 /-- **The inputs of a list are answered outside `K`**: each is an edge of the simulator, to a
 state whose coordinate is not in `K`. -/
-def Settled (s : RomSim) (xs : List Common.SState) : Prop :=
+def Settled (s : RomSim) (xs : List Common.KState320) : Prop :=
   ∀ x ∈ xs, ∃ y, Common.forwardLookup s.edges x = some y ∧
-    inK (oodCoord (SState.ofRpm y)) = false
+    inK (oodCoord (state320Equiv.symm y)) = false
 
 /-- **The error of one coordinate**: its answer has the coordinate in `K`, `2^-128`, or the
 capacity of the inputs, `2^-512`, after which the simulator would root the next inputs at it. -/
 noncomputable def coordError : ℝ≥0∞ := 1 / 2 ^ 128 + 1 / 2 ^ 512
 
 /-- The point the simulator asks at depends on the input's rooted path alone. -/
-theorem simKey_congr {s s' : RomSim} {x : Common.SState}
+theorem simKey_congr {s s' : RomSim} {x : Common.KState320}
     (h : Common.chainOf s'.chains x = Common.chainOf s.chains x) : simKey s' x = simKey s x := by
   unfold simKey
   rw [h]
 
 /-- A rooted state of another capacity roots no path of the input. -/
-theorem chainOf_cons_of_ne {chains : List (Common.SState × List Common.SBlock)}
-    {y x : Common.SState} {path : List Common.SBlock} (h : y.2 ≠ x.2) :
+theorem chainOf_cons_of_ne {chains : List (Common.KState320 × List Common.KBlock320)}
+    {y x : Common.KState320} {path : List Common.KBlock320} (h : y.2 ≠ x.2) :
     Common.chainOf ((y, path) :: chains) x = Common.chainOf chains x := by
   simp [Common.chainOf, h]
 
-theorem forwardLookup_cons_of_ne {edges : Common.PermutationEdges Common.SState}
-    {x y x' : Common.SState} (h : x ≠ x') :
+theorem forwardLookup_cons_of_ne {edges : Common.PermutationEdges Common.KState320}
+    {x y x' : Common.KState320} (h : x ≠ x') :
     Common.forwardLookup ((x, y) :: edges) x' = Common.forwardLookup edges x' := by
   simp [Common.forwardLookup, h]
 
-theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.SState)
-    (x y : Common.SState) : Common.forwardLookup ((x, y) :: edges) x = some y := by
+theorem forwardLookup_cons_self (edges : Common.PermutationEdges Common.KState320)
+    (x y : Common.KState320) : Common.forwardLookup ((x, y) :: edges) x = some y := by
   simp [Common.forwardLookup]
 
 /-- **After a new input is answered** by a state of another capacity whose coordinate is not in
 `K`, the other inputs of that capacity are still new, and the input is answered outside `K` with
 those that were. -/
-theorem ready_settled_next {s : RomSim} {c : RomCache} {x : Common.SState} {cap : Common.KCap}
-    {xs done : List Common.SState} {s' : RomSim} {c' : RomCache} {y : Common.SState}
+theorem ready_settled_next {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Common.KCap}
+    {xs done : List Common.KState320} {s' : RomSim} {c' : RomCache} {y : Common.KState320}
     (hx : Common.forwardLookup s.edges x = none) (hxcap : x.2 = cap) (hxn : x ∉ xs)
     (hcap : ∀ x' ∈ xs, x'.2 = cap) (hready : Ready s c xs) (hsettled : Settled s done)
     (he : s'.edges = (x, y) :: s.edges)
     (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
     (hk : ∀ t, t ≠ simKey s x → c' t = c t)
-    (hy1 : y.2 ≠ cap) (hy2 : inK (oodCoord (SState.ofRpm y)) = false) :
+    (hy1 : y.2 ≠ cap) (hy2 : inK (oodCoord (state320Equiv.symm y)) = false) :
     Ready s' c' xs ∧ Settled s' (done ++ [x]) := by
   constructor
   · intro x' hx'
@@ -359,12 +360,12 @@ theorem ready_settled_next {s : RomSim} {c : RomCache} {x : Common.SState} {cap 
 inputs are new and distinct, the calls leave each input an edge whose answer has its coordinate
 outside `K`, except with probability `coordError` for each. -/
 theorem prEvent_not_settled_le {ι : Type} (u : ι → KeccakState) (cap : Common.KCap) :
-    ∀ (bs : List ι) (done : List Common.SState) (s : RomSim) (c : RomCache),
-      (bs.map fun b ↦ SState.toRpm (u b)).Nodup →
-      (∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap) →
-      Ready s c (bs.map fun b ↦ SState.toRpm (u b)) → Settled s done →
+    ∀ (bs : List ι) (done : List Common.KState320) (s : RomSim) (c : RomCache),
+      (bs.map fun b ↦ state320Equiv (u b)).Nodup →
+      (∀ x ∈ bs.map fun b ↦ state320Equiv (u b), x.2 = cap) →
+      Ready s c (bs.map fun b ↦ state320Equiv (u b)) → Settled s done →
       Pr{let w ← runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c}[
-          ¬ Settled w.1.2 (done ++ bs.map fun b ↦ SState.toRpm (u b))] ≤
+          ¬ Settled w.1.2 (done ++ bs.map fun b ↦ state320Equiv (u b))] ≤
         bs.length * coordError := by
   intro bs
   induction bs with
@@ -379,28 +380,28 @@ theorem prEvent_not_settled_le {ι : Type} (u : ι → KeccakState) (cap : Commo
     intro done s c hnd hcap hready hsettled
     simp only [List.map_cons] at hnd hcap hready ⊢
     obtain ⟨hxn, hnd'⟩ := List.nodup_cons.mp hnd
-    have hx : FreshAt s c (SState.toRpm (u b)) := hready _ List.mem_cons_self
+    have hx : FreshAt s c (state320Equiv (u b)) := hready _ List.mem_cons_self
     obtain ⟨next, hdist, hnext⟩ := simStep_fresh hx
     have hrun : runS ((b :: bs).mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c =
-        simStep (.forward (SState.toRpm (u b))) s c >>= fun w ↦
-          (fun v ↦ ((oodCoord (SState.ofRpm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
+        simStep (.forward (state320Equiv (u b))) s c >>= fun w ↦
+          (fun v ↦ ((oodCoord (state320Equiv.symm w.1.1) :: v.1.1, v.1.2), v.2)) <$>
             runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) w.1.2 w.2 := by
       rw [List.mapM_cons, runS_bind, runS_map, runS_perm]
       simp only [bind_map_left, bind_pure_comp, runS_map]
     rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
     refine (prEvent_bind_le_prEvent_add _ _
-      (fun y : Common.SState ↦ y.2 = cap ∨ inK (oodCoord (SState.ofRpm y)) = true) _
+      (fun y : Common.KState320 ↦ y.2 = cap ∨ inK (oodCoord (state320Equiv.symm y)) = true) _
       (ε := bs.length * coordError) fun y hy ↦ ?_).trans ?_
     · rw [prEvent_map]
       obtain ⟨hr, hs⟩ := ready_settled_next hx.1 (hcap _ List.mem_cons_self) hxn
         (fun x' hx' ↦ hcap x' (List.mem_cons_of_mem _ hx'))
         (fun x' hx' ↦ hready x' (List.mem_cons_of_mem _ hx')) hsettled (hnext y).1 (hnext y).2.1
         (hnext y).2.2 (fun h ↦ hy (Or.inl h)) (Bool.eq_false_iff.mpr fun h ↦ hy (Or.inr h))
-      have := ih (done ++ [SState.toRpm (u b)]) (next y).1 (next y).2 hnd'
+      have := ih (done ++ [state320Equiv (u b)]) (next y).1 (next y).2 hnd'
         (fun x' hx' ↦ hcap x' (List.mem_cons_of_mem _ hx')) hr hs
       simpa only [List.append_assoc, List.singleton_append] using this
-    · have hp : Pr{let y ← $ᵗ Common.SState}[
-          y.2 = cap ∨ inK (oodCoord (SState.ofRpm y)) = true] ≤ coordError :=
+    · have hp : Pr{let y ← $ᵗ Common.KState320}[
+          y.2 = cap ∨ inK (oodCoord (state320Equiv.symm y)) = true] ≤ coordError :=
         (prEvent_or_le _ _ _).trans (by
           rw [coordError, add_comm]
           exact add_le_add prEvent_oodCoord_inK (prEvent_cap_eq cap))
@@ -414,16 +415,16 @@ theorem prEvent_not_settled_le {ι : Type} (u : ι → KeccakState) (cap : Commo
 changes. -/
 theorem runS_settled {ι : Type} (u : ι → KeccakState) :
     ∀ (bs : List ι) (s : RomSim) (c : RomCache),
-      Settled s (bs.map fun b ↦ SState.toRpm (u b)) →
+      Settled s (bs.map fun b ↦ state320Equiv (u b)) →
       ∃ ys : List E,
         runS (bs.mapM fun b ↦ oodCoord <$> lazyOps.perm (u b)) s c = pure ((ys, s), c) ∧
           ∀ y ∈ ys, inK y = false
   | [], s, c, _ => ⟨[], by rw [List.mapM_nil, runS_pure], by simp⟩
   | b :: bs, s, c, h => by
-    obtain ⟨y, hy, hk⟩ := h (SState.toRpm (u b)) (by simp)
+    obtain ⟨y, hy, hk⟩ := h (state320Equiv (u b)) (by simp)
     obtain ⟨ys, hrun, hys⟩ := runS_settled u bs s c fun x hx ↦
       h x (by rw [List.map_cons]; exact List.mem_cons_of_mem _ hx)
-    refine ⟨oodCoord (SState.ofRpm y) :: ys, ?_, ?_⟩
+    refine ⟨oodCoord (state320Equiv.symm y) :: ys, ?_, ?_⟩
     · rw [List.mapM_cons, runS_bind, runS_map, runS_perm, simStep_hit c hy]
       simp only [map_pure, pure_bind, bind_pure_comp, runS_map, hrun]
     · intro z hz
@@ -435,9 +436,9 @@ continuation never meets when no coordinate of the second point is in `K` has pr
 `coordError` for each coordinate. -/
 theorem prEvent_ood_twice_le {ι α : Type} (u : ι → KeccakState) (cap : Common.KCap)
     (bs : List ι) (s : RomSim) (c : RomCache)
-    (hnd : (bs.map fun b ↦ SState.toRpm (u b)).Nodup)
-    (hcap : ∀ x ∈ bs.map fun b ↦ SState.toRpm (u b), x.2 = cap)
-    (hready : Ready s c (bs.map fun b ↦ SState.toRpm (u b)))
+    (hnd : (bs.map fun b ↦ state320Equiv (u b)).Nodup)
+    (hcap : ∀ x ∈ bs.map fun b ↦ state320Equiv (u b), x.2 = cap)
+    (hready : Ready s c (bs.map fun b ↦ state320Equiv (u b)))
     (K : List E → List E → OracleComp LSpec α) (q : α → Prop)
     (hK : ∀ (p1 p2 : List E) (s' : RomSim) (c' : RomCache), (∀ y ∈ p2, inK y = false) →
       Pr{let w ← runS (K p1 p2) s' c'}[q w.1.1] = 0) :
@@ -446,7 +447,7 @@ theorem prEvent_ood_twice_le {ι α : Type} (u : ι → KeccakState) (cap : Comm
       bs.length * coordError := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_of_forall_eq_zero _ _
-    (fun w ↦ ¬ Settled w.1.2 (bs.map fun b ↦ SState.toRpm (u b))) _ fun w hw ↦ ?_).trans ?_
+    (fun w ↦ ¬ Settled w.1.2 (bs.map fun b ↦ state320Equiv (u b))) _ fun w hw ↦ ?_).trans ?_
   · obtain ⟨ys, hrun, hys⟩ := runS_settled u bs w.1.2 w.2 (not_not.mp hw)
     rw [runS_bind, hrun, pure_bind]
     exact hK _ _ _ _ hys

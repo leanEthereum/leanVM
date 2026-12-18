@@ -141,7 +141,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
           set word := stackWordFast (n + 2) r (Zk.table data masks).toArray with hword
           refine Coupled.bind_right (e₁ := [])
             (mid := fun _ c s ↦ CacheRel [] c s ∧
-              (∀ d ∈ leafContents height word, Pending [] s.2 d ∧ c (.inl d) = none) ∧
+              (∀ d ∈ leafContents height word, Pending [] s.2 d ∧ c (.inl (hKey d)) = none) ∧
               (leafContents height word).Nodup ∧
               LazyEvent.planted (leafContents height word) ∈ s.2)
             (Coupled.right_step (runL_note _) fun c s h ↦ ?_) (fun _ ↦ ?_)

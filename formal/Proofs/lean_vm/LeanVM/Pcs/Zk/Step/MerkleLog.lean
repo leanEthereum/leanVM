@@ -32,7 +32,7 @@ the indifferentiability simulator answering `π` and `π⁻¹` over the two rand
 theorem simulateQ_embedZ_run {α : Type} (x : OracleComp ZSpec α) (σ : RomSim) :
     (simulateQ (lazyImpl plainBase) (embedZ x)).run σ =
       simulateQ HFS.romImpl
-        ((simulateQ (Common.advImpl2 Common.shakePadding) (simulateQ toRSpec x)).run σ) := by
+        ((simulateQ (Common.advImpl2 Common.padding320) (simulateQ toRSpec x)).run σ) := by
   induction x using OracleComp.inductionOn generalizing σ with
   | pure a => simp [embedZ]
   | query_bind t k ih =>

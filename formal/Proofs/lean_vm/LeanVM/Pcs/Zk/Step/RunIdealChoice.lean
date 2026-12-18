@@ -30,17 +30,17 @@ open scoped ENNReal
 /-! ## The first states -/
 
 /-- **The first states have the invariant of the simulator**: no edge and no answer. -/
-theorem simInv_init : SimInv (Common.SimState.init Common.SState.zero) ∅ := by
+theorem simInv_init : SimInv (Common.SimState.init Common.KState320.zero) ∅ := by
   refine ⟨fun x hx ↦ absurd rfl hx, fun x y hl ↦ ?_, fun x y hl ↦ ?_, fun x y hc ↦ ?_⟩
-  · have h : (none : Option Common.SState) = some y := hl
+  · have h : (none : Option Common.KState320) = some y := hl
     exact absurd h (by simp)
-  · have h : (none : Option Common.SState) = some y := hl
+  · have h : (none : Option Common.KState320) = some y := hl
     exact absurd h (by simp)
-  · have h : (none : Option Common.SState) = some y := hc
+  · have h : (none : Option Common.KState320) = some y := hc
     exact absurd h (by simp)
 
 /-- **The first states have size `0`**, the first rooted state counted. -/
-theorem sized3_init : Sized3 0 (Common.SimState.init Common.SState.zero) ∅ :=
+theorem sized3_init : Sized3 0 (Common.SimState.init Common.KState320.zero) ∅ :=
   ⟨sized_init, Nat.le_refl 1⟩
 
 /-! ## The error of the calls of the choice -/
@@ -173,7 +173,7 @@ theorem choice_step_proved {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat
       (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
         Q₂) →
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192)) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         K}[b] ≤
       β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) := by
   have hrun := choice_run_le K β h _ (fun choice rest hc commitment ↦ by

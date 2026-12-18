@@ -30,7 +30,7 @@ open scoped ENNReal
 
 /-- An input that no edge answers is the source of no edge. -/
 theorem not_mem_src_of_forwardLookup_none :
-    ∀ (edges : Common.PermutationEdges Common.SState) (x : Common.SState),
+    ∀ (edges : Common.PermutationEdges Common.KState320) (x : Common.KState320),
       Common.forwardLookup edges x = none → x ∉ edges.map Prod.fst
   | [], _, _ => by simp
   | (a, b) :: edges, x, h => by
@@ -43,15 +43,15 @@ theorem not_mem_src_of_forwardLookup_none :
       exact ⟨fun e ↦ hax e.symm, this⟩
 
 /-- An edge at a state that is the source of none keeps the sources distinct. -/
-theorem SrcNodup.cons {σ σ' : RomSim} {a b : Common.SState} (h : SrcNodup σ)
+theorem SrcNodup.cons {σ σ' : RomSim} {a b : Common.KState320} (h : SrcNodup σ)
     (hnot : a ∉ σ.edges.map Prod.fst) (he : σ'.edges = (a, b) :: σ.edges) : SrcNodup σ' := by
   unfold SrcNodup at *
   rw [he, List.map_cons, List.nodup_cons]
   exact ⟨hnot, h⟩
 
 /-- **A forward step of the simulator** adds no edge, or one at an input that had none. -/
-theorem simStep_forward_edges (x : Common.SState) (s : RomSim) (c : RomCache)
-    {w : (Common.SState × RomSim) × RomCache} (hw : w ∈ support (simStep (.forward x) s c)) :
+theorem simStep_forward_edges (x : Common.KState320) (s : RomSim) (c : RomCache)
+    {w : (Common.KState320 × RomSim) × RomCache} (hw : w ∈ support (simStep (.forward x) s c)) :
     w.1.2.edges = s.edges ∨
       ∃ y, w.1.2.edges = (x, y) :: s.edges ∧ Common.forwardLookup s.edges x = none := by
   rcases hx : Common.forwardLookup s.edges x with _ | y
@@ -60,7 +60,7 @@ theorem simStep_forward_edges (x : Common.SState) (s : RomSim) (c : RomCache)
       simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
       obtain ⟨v, -, rfl⟩ := hw
       exact .inr ⟨_, rfl, rfl⟩
-    · rcases hm : Common.shakePadding.unpad (β ++ [Common.blockTo r x]) with _ | m
+    · rcases hm : Common.padding320.unpad (β ++ [Common.blockTo r x]) with _ | m
       · rw [simStep_of_unpad_none c hx hch hm] at hw
         simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
         obtain ⟨v, -, rfl⟩ := hw
@@ -78,12 +78,12 @@ theorem simStep_forward_edges (x : Common.SState) (s : RomSim) (c : RomCache)
 
 /-- **A uniform state is among the sources of a list of edges** with probability at most the
 length of the list over `2^1600`. -/
-theorem prEvent_uniform_mem_src_le (edges : Common.PermutationEdges Common.SState) :
-    Pr{let x ← $ᵗ Common.SState}[x ∈ edges.map Prod.fst] ≤
+theorem prEvent_uniform_mem_src_le (edges : Common.PermutationEdges Common.KState320) :
+    Pr{let x ← $ᵗ Common.KState320}[x ∈ edges.map Prod.fst] ≤
       ((edges.length : ℕ) : ℝ≥0∞) / 2 ^ 1600 := by
-  have h := SampleableType.prEvent_uniformSample_exists_eq_le (α := Common.SState)
+  have h := SampleableType.prEvent_uniformSample_exists_eq_le (α := Common.KState320)
     (fun i : Fin (edges.map Prod.fst).length ↦ (edges.map Prod.fst).get i)
-  rw [Common.card_sState] at h
+  rw [Common.card_kState320] at h
   refine (prEvent_mono _ _ _ fun x hx ↦ ?_).trans (h.trans (le_of_eq ?_))
   · obtain ⟨i, hi⟩ := List.mem_iff_get.mp hx
     exact ⟨i, hi⟩
@@ -146,9 +146,10 @@ theorem srcNodup_query {s : RomSim} {c : RomCache} {N : Nat} (hs : SrcNodup s)
       rw [prEvent_eq_zero_of_forall_mem_support _ _ fun w hw hn ↦ hn (hsupp w hw).1]
       exact zero_le
     | inverse y =>
-      rcases hy : Common.inverseLookup s.edges (SState.toRpm y) with _ | x
+      rcases hy : Common.inverseLookup s.edges (state320Equiv y) with _ | x
       · have e := simStep_inverse_new c hy
-        rw [runS_permQuery, show permQueryToS (.inverse y) = .inverse (SState.toRpm y) from rfl, e]
+        rw [runS_permQuery,
+          show RpmVcv.mapQ state320Equiv (.inverse y) = .inverse (state320Equiv y) from rfl, e]
         simp only [bind_pure_comp, Functor.map_map]
         refine ⟨?_, ?_⟩
         · refine (prEvent_mono _ _ _ fun a ha ↦ ?_).trans
@@ -163,7 +164,7 @@ theorem srcNodup_query {s : RomSim} {c : RomCache} {N : Nat} (hs : SrcNodup s)
           omega
       · refine hzero fun w hw ↦ ?_
         rw [runS_permQuery] at hw
-        simp only [permQueryToS, simStep_inverse_hit c hy, support_map, support_pure,
+        simp only [RpmVcv.mapQ, simStep_inverse_hit c hy, support_map, support_pure,
           Set.mem_singleton_iff, Set.mem_image, exists_eq_left] at hw
         subst hw
         rfl

@@ -91,7 +91,7 @@ theorem plants_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
 /-- **The logged world is the logged run of `leafGame`**, its leaves forgotten. -/
 theorem lazyWorldLogged_eq_leafGame (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyWorldLogged distinguisher = (fun z ↦ (z.1.1.1, z.2.2)) <$>
-      M2.run (leafGame distinguisher) (Common.SimState.init Common.SState.zero) (∅, []) := by
+      M2.run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, []) := by
   simp only [lazyWorldLogged, ← fst_leafGame, M2.run, simulateQ_map, StateT.run'_eq,
     StateT.run_map, Functor.map_map]
 
@@ -123,7 +123,7 @@ noncomputable def leafTail (c : ZeroKnowledgeChoice × (RomSim × QState)) :
 
 /-- The first state of the run: the simulator's, no answer and no event. -/
 noncomputable def quietStart : RomSim × QState :=
-  (Common.SimState.init Common.SState.zero, (∅, []))
+  (Common.SimState.init Common.KState320.zero, (∅, []))
 
 /-- **The Merkle-lazy world over `quietBase` with the leaves of all the masks**: the
 distinguisher's choice, then `leafTail`. -/
@@ -155,15 +155,15 @@ theorem prEvent_m1_le_quiet (distinguisher : ZeroKnowledgeDistinguisher) (N : Na
     Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤
       Pr{let z ← leafWorld distinguisher}[
         M1On z.1.2 z.2.2.2 ∧ (hashedOf z.2.2.2).length ≤ N] := by
-  have hq := quiet_run (leafGame distinguisher) (Common.SimState.init Common.SState.zero) (∅, [])
+  have hq := quiet_run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, [])
   have hworld : leafWorld distinguisher =
       (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (Prod.map id quietState <$>
-        M2.run (leafGame distinguisher) (Common.SimState.init Common.SState.zero) (∅, [])) := by
+        M2.run (leafGame distinguisher) (Common.SimState.init Common.KState320.zero) (∅, [])) := by
     rw [leafWorld, ← inRom_leafGame, inRom_run, M2.run, hq]
     rfl
   rw [hworld, prEvent_map, prEvent_map]
   have hsupp : ∀ z ∈ support (M2.run (leafGame distinguisher)
-      (Common.SimState.init Common.SState.zero) (∅, [])),
+      (Common.SimState.init Common.KState320.zero) (∅, [])),
       (z.1.1.1, z.2.2) ∈ support (lazyWorldLogged distinguisher) := fun z hz ↦ by
     rw [lazyWorldLogged_eq_leafGame, support_map]
     exact ⟨z, hz, rfl⟩
