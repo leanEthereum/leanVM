@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
+public import LeanVM.Protocol.Rpm.Kit
 public import LeanVM.Protocol.WithHash
 
 @[expose] public section
@@ -43,10 +44,6 @@ noncomputable abbrev RR : QueryImpl D2Spec (StateT (Common.PermutationEdges Comm
 theorem RR_advEmbed_perm (q : Common.PermutationQuery Common.KState) :
     (RR ∘ₛ Common.advEmbed) (.inr (.inr q)) = Common.lazyRandomPermutation q := by
   simp [Common.advEmbed, Common.toOne, Common.realImpl]
-
-theorem hq_eq {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-    [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) :
-    Common.hq (hs := hs) t = (liftM ((unifSpec + hs).query (.inr t)) : OracleComp _ _) := rfl
 
 theorem RR_hfEmbed_toRHF_F (x : KeccakState) :
     (RR ∘ₛ Common.hfEmbed ∘ₛ toRHF) (.inr x) =
