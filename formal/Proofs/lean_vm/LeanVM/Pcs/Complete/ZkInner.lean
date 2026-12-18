@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Complete.ZkExperiment
+public import LeanVM.Pcs.Complete.ZkUnfold
 import Common.QueryCost
 
 /-!
@@ -26,19 +26,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The coins and returned values -/
-
-/-- **Every list `draws` can return has as many entries as draws.** -/
-theorem allOut_draws_length {A : Type} (draw : Rpm.Coins A) :
-    ∀ count : ℕ, AllOut (fun l : List A ↦ l.length = count) (draws count draw)
-  | 0 => by
-    simp only [draws, List.replicate_zero, List.mapM_nil]
-    exact AllOut.pure' rfl
-  | count + 1 => by
-    simp only [draws, List.replicate_succ, List.mapM_cons]
-    refine AllOut.bind (P := fun _ ↦ True) (allOut_true draw) fun x _ ↦ ?_
-    refine AllOut.bind (P := fun l : List A ↦ l.length = count)
-      (allOut_draws_length draw count) fun xs hxs ↦ ?_
-    exact AllOut.pure' (by simp [hxs])
 
 /-- An event that holds of a returned value has probability one. -/
 private theorem pr_lazy_pure_one {α : Type} (a : α) (E : Common.PermutationEdges KeccakState)
@@ -211,8 +198,8 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
   unfold zkInnerS zkInnerR zkInnerC
   -- The masks: the coins leave the edges.
   refine lazy_bind_le_add _ _ _ _ _ _ _ E1 fun r1 hr1 ↦ ?_
-  obtain ⟨hE, hlen⟩ := lazy_coins (allOut_draws_length (uniformTable (choice.n + 2)) zkAttempts)
-    E1 r1 hr1
+  obtain ⟨hE, hlen⟩ := lazy_coins
+    (allOut_draws_length (allOut_true (uniformTable (choice.n + 2))) zkAttempts) E1 r1 hr1
   rw [hE]
   -- The commitment.
   refine lazy_bind_le_add _ _ _ _ _ _ _ E1 fun r2 hr2 ↦ ?_
