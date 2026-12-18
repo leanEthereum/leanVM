@@ -49,9 +49,11 @@ def lazyPost (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
     (Option ((choice : ZeroKnowledgeChoice) ×
       (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) → M HeadResult
   | none => pure none
-  | some ⟨choice, (a, b)⟩ => do
-    let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate [a, b]
-    pure (some ⟨choice, made⟩)
+  | some ⟨choice, (a, b)⟩ =>
+    if ZkValid choice.n choice.logInvRate then do
+      let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate [a, b]
+      pure (some ⟨choice, made⟩)
+    else pure none
 
 /-- Two draws of the layout's masks. -/
 theorem lift_draws_two [LawfulMonad M]
@@ -84,7 +86,7 @@ theorem lazyHead_eq [LawfulMonad M]
   · simp only [h, ite_true, bind_assoc, pure_bind, lift_draws_two ops hbind hpure]
     refine bind_congr fun a ↦ ?_
     refine bind_congr fun b ↦ ?_
-    simp only [lazyPost]
+    simp only [lazyPost, h, ite_true]
   · simp [h, lazyPost]
 
 /-- **The first attempt decides**: a commitment refused after two masks is refused after the
