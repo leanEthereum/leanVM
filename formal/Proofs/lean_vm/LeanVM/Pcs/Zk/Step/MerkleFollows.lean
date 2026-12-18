@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Pcs.Zk.Step.MerkleWalk
 public import LeanVM.Pcs.Complete.Levels
+import LeanVM.Prover.Mle
 
 /-!
 # The honest prover's script follows the verifier's program until the program ends
@@ -165,6 +166,80 @@ theorem follow_of_samplesOnly [Inhabited β] {Q : β → Prop} :
   | .fail, h, _ | .read _, h, _ | .commit _ _ _ _, h, _ | .query _ _ _, h, _ => h.elim
 
 end WF
+
+/-! ## The fold rounds -/
+
+/-- The query sampler only samples. -/
+private theorem samplesOnly_sampleQueriesAux (depth : ℕ) : ∀ (fuel rem : ℕ),
+    Follows.SamplesOnly (fun _ : List ℕ ↦ True) (sampleQueriesAux depth fuel rem)
+  | 0, rem => by simp [sampleQueriesAux, Follows.SamplesOnly]
+  | fuel + 1, rem => by
+    by_cases h0 : rem = 0
+    · simp [sampleQueriesAux, h0, Follows.SamplesOnly]
+    · simp only [sampleQueriesAux, h0, ite_false, VerifierProgram.bind_eq,
+        VerifierProgram.pure_eq, VerifierProgram.sampleChallenge, VerifierProgram.bind]
+      intro c
+      refine Follows.samplesOnly_bind (fun b _ ↦ ?_) _ (samplesOnly_sampleQueriesAux depth fuel _)
+      trivial
+
+/-- A round polynomial's message of two scalars meets the verifier's reading of it, whatever the
+claim. -/
+theorem wf_roundPoly (m : List E) (hm : m.length = 2) (claim : E) (cs : List (ℕ × Word)) :
+    WF (fun _ _ ↦ True) (Script.sendList m) (sumcheckRoundPoly 3 claim none) cs := by
+  obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp hm
+  simp [WF, Script.sendList, sumcheckRoundPoly, VerifierProgram.readScalar,
+    VerifierProgram.readScalars, VerifierProgram.bind_eq, VerifierProgram.bind]
+
+/-- The two scalars of a round's message. -/
+theorem length_wire_prodRound (st : Array E × Array E) : (wire none (prodRound st)).length = 2 := by
+  simp [wire, length_prodRound]
+
+theorem size_foldPairsA_half {n M : ℕ} (c : E) (t : Array E) (ht : t.size = 2 ^ (n + 1) * M) :
+    (foldPairsA c t).size = 2 ^ n * M := by
+  simp only [foldPairsA, Array.size_ofFn, ht, pow_succ]
+  rw [mul_comm (2 ^ n) 2, mul_assoc, Nat.mul_div_cancel_left _ (by norm_num)]
+
+/-- **The fold rounds follow the verifier's until it ends**, from any claim on tables of
+`2^n · M` entries: `n` rounds, each with its grind, end at tables of `M` entries. -/
+theorem wf_groundFoldRounds (bits : ℕ) : ∀ (n M : ℕ) (w g : Array E) (claim : E),
+    w.size = 2 ^ n * M → g.size = 2 ^ n * M → ∀ cs : List (ℕ × Word),
+    WF (fun (a : Array E × Array E) (b : List E × E) ↦ a.1.size = M ∧ a.2.size = M ∧
+        b.1.length = n)
+      (groundFoldRounds bits n w g) (LeanPcs.foldRounds bits n claim) cs
+  | 0, M, w, g, claim, hw, hg, cs => by
+    simp_all [groundFoldRounds, LeanPcs.foldRounds, WF]
+  | n + 1, M, w, g, claim, hw, hg, cs => by
+    unfold groundFoldRounds LeanPcs.foldRounds
+    simp only [Script.bind_eq, VerifierProgram.bind_eq]
+    refine WF.bind (fun _ _ _ cs₁ ↦ ?_) _ _ _
+      (wf_roundPoly _ (length_wire_prodRound (w, g)) claim cs)
+    refine WF.bind (fun _ _ _ cs₂ ↦ ?_) _ _ _ (WF.grindBits_grindProofOfWork bits cs₁)
+    refine WF.bind (fun c c' h cs₃ ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge cs₂)
+    subst h
+    simp only [prodFold]
+    rw [← Script.bind_ret (groundFoldRounds bits n (foldPairsA c w) (foldPairsA c g))]
+    refine WF.bind (fun a b h cs₄ ↦ ?_) _ _ _
+      (wf_groundFoldRounds bits n M (foldPairsA c w) (foldPairsA c g) _
+        (size_foldPairsA_half c w hw) (size_foldPairsA_half c g hg) cs₃)
+    obtain ⟨pt, fin⟩ := b
+    exact ⟨h.1, h.2.1, by simpa using h.2.2⟩
+
+/-- **The product sumcheck follows the verifier's until it ends**, from any claim on tables of
+`2^n · M` entries. -/
+theorem wf_prodSumcheck : ∀ (n M : ℕ) (w g : Array E) (claim : E),
+    w.size = 2 ^ n * M → g.size = 2 ^ n * M → ∀ cs : List (ℕ × Word),
+    WF (fun _ _ ↦ True) (sumcheckBy prodRound prodFold (List.replicate n none) (w, g))
+      (sumcheck claim 3 (List.replicate n none)) cs
+  | 0, M, w, g, claim, _, _, cs => by simp [sumcheckBy, sumcheck, WF]
+  | n + 1, M, w, g, claim, hw, hg, cs => by
+    simp only [List.replicate_succ, sumcheckBy, sumcheck, VerifierProgram.bind_eq]
+    refine WF.bind (fun _ _ _ cs₁ ↦ ?_) _ _ _
+      (wf_roundPoly _ (length_wire_prodRound (w, g)) claim cs)
+    refine WF.bind (fun c c' h cs₂ ↦ ?_) _ _ _ (WF.sampleE_sampleChallenge cs₁)
+    subst h
+    refine WF.bind (fun _ _ _ cs₃ ↦ ?_) _ _ _
+      (wf_prodSumcheck n M _ _ _ (size_foldPairsA_half c w hw) (size_foldPairsA_half c g hg) cs₂)
+    simp [WF]
 
 set_option warningAsError false in
 /-- **The honest prover's script follows the verifier's program until the program ends**, on a
