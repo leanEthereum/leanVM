@@ -114,18 +114,23 @@ def Keeps {α : Type} (x : OracleComp LSpec α) (P : α → Prop) : Prop := Logs
 
 variable {α β : Type}
 
+/-- A returned value with `P`. -/
 theorem keeps_pure {P : α → Prop} {a : α} (h : P a) : Keeps (pure a : OracleComp LSpec α) P :=
   (logs_pure a).mono fun _ _ hb ↦ hb.1 ▸ h
 
+/-- A sequence returns values with `P` if its second computation does, after any value of the
+first. -/
 theorem Keeps.bind {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     {R : α → List LazyEvent → Prop} {P : β → Prop} (hx : Logs x R)
     (hf : ∀ a, Keeps (f a) P) : Keeps (x >>= f) P :=
   Logs.bind hx hf fun _ _ _ _ _ h ↦ h
 
+/-- Values with `P` are values with a weaker condition. -/
 theorem Keeps.mono {x : OracleComp LSpec α} {P P' : α → Prop} (h : Keeps x P)
     (himp : ∀ a, P a → P' a) : Keeps x P' :=
   Logs.mono h fun a _ ↦ himp a
 
+/-- The value of a computation that returns it without a call has `P`. -/
 theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp LSpec α) P) :
     P a := by
   obtain ⟨w, -, hP⟩ := h quietStart (a, quietStart) (by
@@ -139,15 +144,18 @@ theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp
 def TreeInv {A : Type} (height : Nat) (d : LazyDriver A) : Prop :=
   d.stopped = false → ∃ tree row, d.trees[0]? = some (tree, row) ∧ tree.height = height
 
+/-- A run that has stopped keeps `TreeInv`. -/
 theorem TreeInv.of_stopped {A : Type} {height : Nat} {d : LazyDriver A} (h : d.stopped = true) :
     TreeInv height d := fun h' ↦ absurd (h.symm.trans h') (by decide)
 
+/-- A state with the trees and the flag of a state with `TreeInv` has it. -/
 theorem TreeInv.congr {A : Type} {height : Nat} {d d' : LazyDriver A} (h : TreeInv height d)
     (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees) : TreeInv height d' := by
   intro h'
   rw [ht]
   exact h (hs ▸ h')
 
+/-- A state with one more tree after those of a state with `TreeInv`, and its flag, has it. -/
 theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree × Nat}
     (h : TreeInv height d) (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees ++ [x]) :
     TreeInv height d' := by

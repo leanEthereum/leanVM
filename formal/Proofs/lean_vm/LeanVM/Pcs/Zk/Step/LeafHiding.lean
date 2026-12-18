@@ -200,7 +200,8 @@ theorem attempt_le_hiding (c : ZeroKnowledgeChoice) (hn : 7 ≤ c.n) (pick : Pic
     prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
         (attemptMoves pick c.logInvRate m z₁).runTrace (gameEnv plainBase c) st) ≤
       prEvent ((fun y ↦ ev (Trace.transcript y.1)) <$>
-        (attemptMoves pick c.logInvRate m z₁).runTrace (gameEnv plainBase (hidingChoice c)) st) := by
+        (attemptMoves pick c.logInvRate m z₁).runTrace
+          (gameEnv plainBase (hidingChoice c)) st) := by
   rw [attemptMoves, Rpm.Free.prEvent_runTrace_query, Rpm.Free.prEvent_runTrace_query,
     gameEnv_run_bind, gameEnv_run_bind, gameMove_announce_eq, gameMove_announce_hiding c hn,
     inRom_bind_run, inRom_bind_run]
