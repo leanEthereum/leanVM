@@ -341,30 +341,69 @@ def BodyW : Prop :=
 theorem loopTable_go_name : ∀ (fns : List TracedFn) (t : Loops) (g : FnId) (x : LoopInfo),
     (fns.foldl (fun table tf => if isLoopName tf.name then
       table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t)[g]? = some x →
-    t[g]? = some x ∨ isLoopName g = true
+    t[g]? = some x ∨ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true
   | [], _, _, _, h => Or.inl h
   | tf :: fns, t, g, x, h => by
       rw [List.foldl_cons] at h
-      rcases loopTable_go_name fns _ g x h with h' | h'
+      rcases loopTable_go_name fns _ g x h with h' | ⟨tf', htf', hid, hl⟩
       · split at h'
         · next hl =>
           rw [KMap.getElem?_insert] at h'
           split at h'
-          · next he => exact Or.inr (he ▸ hl)
+          · next he => exact Or.inr ⟨tf, List.mem_cons_self, he.symm, hl⟩
           · exact Or.inl h'
         · exact Or.inl h'
-      · exact Or.inr h'
+      · exact Or.inr ⟨tf', List.mem_cons_of_mem _ htf', hid, hl⟩
 
-/-- **A function the loop table has is a loop helper by its name.** -/
-theorem isLoopName_of_registered {fns : List TracedFn} {g : FnId}
-    (h : ((loopTable fns)[g]?).any (·.registered) = true) : isLoopName g = true := by
-  cases hx : (loopTable fns)[g]? with
+/-- **A function the loop table has is a loop helper by its name**, the functions' ids being
+distinct. -/
+theorem isLoopName_of_registered {fns : List TracedFn} (hnd : (fns.map (·.core.id)).Nodup)
+    {tf : TracedFn} (htf : tf ∈ fns)
+    (h : ((loopTable fns)[tf.core.id]?).any (·.registered) = true) : isLoopName tf.name = true := by
+  cases hx : (loopTable fns)[tf.core.id]? with
   | none => rw [hx] at h; cases h
   | some x =>
+    unfold loopTable at hx
+    rcases loopTable_go_name fns {} _ x hx with h' | ⟨tf', htf', hid, hl⟩
+    · simp at h'
+    · rw [← List.inj_on_of_nodup_map hnd htf' htf hid]
+      exact hl
+
+theorem loopTable_go_contains : ∀ (fns : List TracedFn) (t : Loops) (g : FnId),
+    (t.contains g = true ∨ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true) →
+    (fns.foldl (fun table tf => if isLoopName tf.name then
+      table.insert tf.core.id ⟨tf.loop.1, tf.loop.2, tf.consts⟩ else table) t).contains g = true
+  | [], _, _, h => h.resolve_right (by simp)
+  | tf :: fns, t, g, h => by
+      rw [List.foldl_cons]
+      refine loopTable_go_contains fns _ g ?_
+      rcases h with h | ⟨tf', htf', hid, hl⟩
+      · left
+        split
+        · rw [KMap.contains_eq_isSome, KMap.getElem?_insert]
+          split
+          · rfl
+          · exact h
+        · exact h
+      · rcases List.mem_cons.mp htf' with rfl | htf'
+        · left
+          rw [ite_eq_left hl, KMap.contains_eq_isSome, KMap.getElem?_insert, ite_eq_left hid.symm]
+          rfl
+        · exact Or.inr ⟨tf', htf', hid, hl⟩
+
+/-- **The loop table has a function exactly when a function of that id is a loop helper by its
+name.** -/
+theorem loopTable_contains {fns : List TracedFn} {g : FnId} :
+    (loopTable fns).contains g = true ↔ ∃ tf ∈ fns, tf.core.id = g ∧ isLoopName tf.name = true := by
+  constructor
+  · intro h
+    obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h
     unfold loopTable at hx
     rcases loopTable_go_name fns {} g x hx with h' | h'
     · simp at h'
     · exact h'
+  · intro h
+    exact loopTable_go_contains fns {} g (Or.inr h)
 
 /-! ## The clauses from the words of the values read -/
 
@@ -666,6 +705,9 @@ placement on the path gives the frame words (`Ψ` from the final constraint), th
 theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
   intro κ₀ W hc tf htf hsc pf hpl hta hns fp hfp kfps hdr σ es vs hw ha hrd
   obtain ⟨pre, post, f, hat⟩ := fnAt_of_placedAs hc htf hpl
+  have hnd : (W.p.map (·.core.id)).Nodup := by
+    obtain ⟨_, _, hpp, -⟩ := lowerProgram_ok hc.1
+    exact (placeProgram_ok hpp).2.2.1
   obtain ⟨ti, ti', hplace, hshared⟩ := hat.placed
   obtain ⟨stf, hrun, hpfeq, htab, -, hreg0, vsl, hlast⟩ := placeFn_ok hplace
   obtain ⟨s₀, rest₀, hbd₀⟩ : ∃ s rest, tf.core.body = s :: rest := by
@@ -783,7 +825,7 @@ theorem walkWords_of_body (hbody : BodyW) : WalkWordsStmt := by
     subst hblk_out
     have hprem : PremW (instK W tf pf fp hdr σ es kfps) (ctxOf (loopTable W.p) (sigTable W.p) tf) :=
       ⟨fun hm => hhk (by simpa [ctxOf] using hm),
-        fun hreg kfp hk => htl (isLoopName_of_registered hreg) kfp hk⟩
+        fun hreg kfp hk => htl (isLoopName_of_registered hnd htf hreg) kfp hk⟩
     have hks : KsAt (calls es) kfps (fun i => hs.getD i (0, 0)) 0 (calls (outEs (.ret es vs))) hs
         ((List.range kfps.length).zip kfps) := by
       refine ⟨hlen, fun j hj => ⟨?_, by simp [outEs], by simp⟩⟩

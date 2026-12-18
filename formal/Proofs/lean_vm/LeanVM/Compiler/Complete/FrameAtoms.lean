@@ -100,8 +100,7 @@ theorem isInK_of_mul_ofK {x : E} {y : K} (h : IsInK (x * ofK y)) (hy : y ≠ 0) 
   obtain ⟨z, hz⟩ := (isInK_iff _).mp h
   have hy' : ofK y ≠ 0 := by
     intro h0
-    have h1 : (algebraMap K E) y = 0 := h0
-    exact hy ((map_eq_zero_iff (algebraMap K E) (algebraMap K E).injective).mp h1)
+    exact hy (ofK_injective (h0.trans ofK_zero.symm))
   refine (isInK_iff _).mpr ⟨z * y⁻¹, mul_right_cancel₀ hy' ?_⟩
   rw [hz, ← ofK_mul, mul_assoc, inv_mul_cancel₀ hy, mul_one]
 
@@ -193,7 +192,7 @@ theorem place_const_fat (d : V) (c : E) : AtomFAt (.const d c) := by
   intro ctx I C st ok hok _ _ hh _ _ _ _ _ h2 hv _ hL
   have hev : I.σ d = c := let ⟨rd, hrd⟩ := hok.rd; hh rd hrd
   have hkd : ok d := hL d (by simp [Memory.atomUses])
-  have hwk : Core.word (limbsOf c).1 (limbsOf c).2 = I.σ d := by rw [word_limbsOf, hev]
+  have hwk : Core.word (limbsOf c).1 (limbsOf c).2.1 (limbsOf c).2.2 = I.σ d := by rw [word_limbsOf, hev]
   unfold placeAtom
   dsimp only
   refine FAt.bind (FAt.modify rfl rfl rfl id) fun _ st₁ C₁ _ _ _ ⟨hC₁, hst₁⟩ => ?_
@@ -203,7 +202,7 @@ theorem place_const_fat (d : V) (c : E) : AtomFAt (.const d c) := by
   split
   · unfold pooled
     refine FAt.bind (constCell_eq (limbsOf c) ▸ constCell_fatB (st := { st with
-        constOf := st.constOf.insert d (limbsOf c) }) (limbsOf c) (hok.kconst _ _) h2)
+        constOf := st.constOf.insert d (limbsOf c) }) (limbsOf c) (hok.kconst _ _ _) h2)
       fun o st₄ C₄ hs₄ hn₄ _ ⟨o2, o1, hlo₄, hr₄, how, hk₄⟩ => ?_
     have hv₄ : VW I C₄ st₄ ok := hv.step hs₄ hn₄ hlo₄
     refine FAt.mono (bindTo_fat d (.cell o)) fun _ C' st' _ _ _ ⟨hC, hst, hd0⟩ => ?_
@@ -223,7 +222,7 @@ theorem place_const_fat (d : V) (c : E) : AtomFAt (.const d c) := by
     split
     · refine FAt.mono (FAt.modify rfl rfl rfl fun hc => hc.withScope
         (fun Ψ hΨ hp => hp.insertConstIfNew ((show Ψ ld = I.σ d from hwd Ψ hΨ).trans hwk.symm))
-        fun hs => { hs with consts := pmap_insertIfNew_imp hs.consts ⟨d2, d1⟩ })
+        fun hs => { hs with consts := tmap_insertIfNew_imp hs.consts ⟨d2, d1⟩ })
         fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
       subst C' st'
       exact ⟨fun _ => vw_same hv hL (Stronger.refl _) le_rfl rfl, rfl, newp_same rfl,
@@ -369,7 +368,7 @@ theorem place_assertEq_fat (a b : V) : AtomFAt (.assertEq a b) := by
   split
   · exact FAt.pure ⟨fun _ => vw_same hv₂ hL (Stronger.refl _) le_rfl rfl, hr₂.trans hr₁,
       newp_same (hlo₂.trans hlo₁), hk₁.trans hk₂ hn₁⟩
-  refine FAt.bind (constCell_fatB (1, 0) (hok.kconst _ _) (le_trans h2 (le_trans hn₁ hn₂)))
+  refine FAt.bind (constCell_fatB (1, 0, 0) (hok.kconst _ _ _) (le_trans h2 (le_trans hn₁ hn₂)))
     fun one st₃ C₃ hs₃ hn₃ _ ⟨o2, _, hlo₃, hr₃, how, hk₃⟩ => ?_
   refine FAt.mono (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
   · show fw I Ψ lb = fw I Ψ la * fw I Ψ one
@@ -419,7 +418,7 @@ theorem place_assertInK_fat (a b : V) : AtomFAt (.assertInK a b) := by
   refine FAt.bind (cellOf_fat b hok hv₁ (hL b (by simp [Memory.atomUses])))
     fun lb st₂ C₂ hs₂ hn₂ _ ⟨lb2, lb1, hlo₂, hr₂, hwb, hk₂⟩ => ?_
   have hv₂ := hv₁.step hs₂ hn₂ hlo₂
-  refine FAt.bind (constCell_fatB (0, 0) (hok.kconst _ _) (le_trans h2 (le_trans hn₁ hn₂)))
+  refine FAt.bind (constCell_fatB (0, 0, 0) (hok.kconst _ _ _) (le_trans h2 (le_trans hn₁ hn₂)))
     fun z st₃ C₃ hs₃ hn₃ _ ⟨z2, _, hlo₃, hr₃, hwz, hk₃⟩ => ?_
   refine FAt.mono (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
   · show fw I Ψ z = 0 ∧ IsInK (fw I Ψ la) ∧ IsInK (fw I Ψ lb)
@@ -530,7 +529,7 @@ theorem place_copy_fat (d s : V) : AtomFAt (.copy d s) := by
   obtain ⟨d2, _, hwd⟩ := hv₁ d _ hkd hld
   split
   · exact FAt.pure ⟨fun _ => vw_same hv₁ hL (Stronger.refl _) le_rfl rfl, hr₁, newp_same hlo₁, hk₁⟩
-  refine FAt.bind (constCell_fatB (1, 0) (hok.kconst _ _) (le_trans h2 hn₁))
+  refine FAt.bind (constCell_fatB (1, 0, 0) (hok.kconst _ _ _) (le_trans h2 hn₁))
     fun one st₃ C₃ hs₃ hn₃ _ ⟨o2, _, hlo₃, hr₃, how, hk₃⟩ => ?_
   refine FAt.mono (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
   · show fw I Ψ ld = fw I Ψ ls * fw I Ψ one
@@ -898,7 +897,7 @@ theorem isSelfFp_fat (n : Cell) (hmain : ctx.isMain = true → I.fp = 0) :
   split
   · next hm =>
     refine FAt.get_bind (FAt.pure ⟨rfl, rfl, fun hb hc => ?_⟩)
-    have hn : st.scope.consts.get? (1, 0) = some n := eq_of_beq hb
+    have hn : st.scope.consts.get? (1, 0, 0) = some n := eq_of_beq hb
     refine ⟨(hc.cells.consts _ n hn).1, (hc.cells.consts _ n hn).2, fun Ψ hΨ => ?_⟩
     rw [(hc.pools Ψ hΨ).consts _ n hn, word_one, Inst.fpw, hmain hm, ofK_gpow_zero]
   · refine FAt.get_bind (FAt.pure ⟨rfl, rfl, fun hb hc => ?_⟩)
@@ -1045,19 +1044,12 @@ theorem mapM_cellAt_all_fat (l : List V) :
     subst he
     exact ⟨C, hc, Stronger.refl C, le_rfl, LocsLe.refl _, EmitsW.refl _, rfl, rfl, hlen, h⟩
 
-theorem cells13_eq {l : List V} {cs : List Cell} {Ψ : ℕ → E} (hlen : cs.length = l.length)
-    (h : ∀ i (hi : i < cs.length) (hl : i < l.length), Ψ cs[i] = I.σ l[i]) (i : ℕ)
-    (hi : i < cs.length) : Ψ (cs.getD i 0) = (l.map I.σ).getD i 0 := by
-  rw [getD_of_lt _ hi, getD_of_lt _ (by simp; omega), List.getElem_map]
-  exact h i hi (by omega)
-
 /-- **`KECCAK`**: one instruction on the runs of its operands' cells. -/
-theorem place_keccak_fat (ins outs : List V) (inOdd outOdd : Bool) :
-    AtomFAt (.keccak ins outs inOdd outOdd) := by
+theorem place_keccak_fat (ins outs : List V) (f : KeccakFlags) :
+    AtomFAt (.keccak ins outs f) := by
   intro ctx I C st ok hok _ _ hh _ _ _ _ _ h2 hv _ hL
-  obtain ⟨_, oc', hoc', hrel⟩ : ins.length = 13 ∧ ∃ outCells : KeccakOutputCells,
-      outs.length = outCells.cellCount ∧ KeccakCellsRelation (cells13 (ins.map I.σ)) inOdd
-        (cells13 (outs.map I.σ)) outOdd outCells := let ⟨rd, hrd⟩ := hok.rd; hh rd hrd
+  obtain ⟨hil, _, hrel⟩ : ins.length = 17 ∧ outs.length = keccakOutCount f ∧
+      KeccakHolds f (ins.map I.σ) (outs.map I.σ) := let ⟨rd, hrd⟩ := hok.rd; hh rd hrd
   unfold placeAtom
   dsimp only
   refine FAt.bind (mapM_cellOf_fat hok ins st C hv fun v hv' => hL v (by
@@ -1068,9 +1060,8 @@ theorem place_keccak_fat (ins outs : List V) (inOdd outOdd : Bool) :
   split
   · next out hout =>
     refine FAt.guard fun hcond => ?_
-    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, Bool.or_eq_true,
-      beq_iff_eq] at hcond
-    obtain ⟨⟨⟨⟨h13, ht⟩, hcp⟩, ho⟩, hl⟩ := hcond
+    simp only [Bool.not_eq_true, Bool.not_eq_false', Bool.and_eq_true, beq_iff_eq] at hcond
+    obtain ⟨⟨⟨⟨⟨⟨h17, ht⟩, hcp⟩, hx0⟩, hx1⟩, ho⟩, hl⟩ := hcond
     have hout : ∀ k (hk : k < los.length), los[k] = out + k := fun k hk => by
       have h0 : out = los[0]'(by omega) := by
         cases los with
@@ -1082,25 +1073,26 @@ theorem place_keccak_fat (ins outs : List V) (inOdd outOdd : Bool) :
       obtain ⟨a, _, c⟩ := hv₁ outs[k] _ (hL _ (by simp [Memory.atomUses])) (hlos₂ k hk hk')
       exact ⟨a, c⟩
     refine FAt.mono (emitOp_fat _ fun _ _ Ψ hΨ => ?_) fun _ C' st' _ _ _ ⟨hC, hst⟩ => ?_
-    · show KeccakCellsRelation _ inOdd _ outOdd _
-      have hin : (fun c : Fin 13 => fw I Ψ (keccakInOff (cs.getD 0 0) (cs.getD 1 0) (cs.getD 2 0)
-          (cs.getD 3 0) (cs.getD 4 0) (cs.getD 8 0) (cs.getD 9 0) c)) =
-          cells13 (ins.map I.σ) := by
-        funext c
-        rw [keccakInOff_cells h13 ht hcp c.val c.isLt, cells13]
-        have hc13 : c.val < cs.length := by rw [h13]; exact c.isLt
-        rw [getD_of_lt _ hc13, fw_of_two (hcs c.val hc13 (by omega)).1, ← getD_of_lt 0 hc13]
-        exact cells13_eq hlen₁ (fun i hi hl => (hcs i hi hl).2 Ψ hΨ) c.val hc13
-      rw [hin]
-      intro c hc
-      have hcl : c.val < los.length := by
-        revert hc
-        rcases hl with (h | h) | h <;> simp [h, KeccakOutputCells.cellCount]
-      rw [← hrel c (by rw [← hoc', ← hlen₂]; exact hcl)]
-      show fw I Ψ (out + c.val) = cells13 (outs.map I.σ) c
-      rw [cells13, ← hout c.val hcl,
-        fw_of_two (hwo c.val hcl (by omega)).1, getD_of_lt _ (by simp; omega), List.getElem_map]
-      exact (hwo c.val hcl (by omega)).2 Ψ hΨ
+    · show KeccakHolds f _ _
+      -- The seventeen read cells are the cells of `ins`, the output run the cells of `outs`.
+      have hin : ((List.range 17).map fun c => fw I Ψ (keccakInOff (cs.getD 0 0) (cs.getD 1 0)
+          (cs.getD 2 0) (cs.getD 3 0) (cs.getD 4 0) (cs.getD 8 0) (cs.getD 9 0) (cs.getD 13 0)
+          (cs.getD 15 0) c)) = ins.map I.σ := by
+        refine List.ext_getElem (by simp [hil]) fun c h1 _ => ?_
+        have hc17 : c < 17 := by simpa using h1
+        have hcl : c < cs.length := by rw [h17]; exact hc17
+        rw [List.getElem_map, List.getElem_range, keccakInOff_cells h17 ht hcp hx0 hx1 c hc17,
+          getD_of_lt _ hcl, fw_of_two (hcs c hcl (by omega)).1, List.getElem_map]
+        exact (hcs c hcl (by omega)).2 Ψ hΨ
+      have hos : ((List.range (keccakOutCount f)).map fun k => fw I Ψ (out + k)) =
+          outs.map I.σ := by
+        refine List.ext_getElem (by simp [← hl, hlen₂]) fun k h1 _ => ?_
+        have hkl : k < los.length := by simpa [hl] using h1
+        rw [List.getElem_map, List.getElem_range, ← hout k hkl, fw_of_two (hwo k hkl (by omega)).1,
+          List.getElem_map]
+        exact (hwo k hkl (by omega)).2 Ψ hΨ
+      rw [hin, hos]
+      exact hrel
     · subst C' st'
       exact ⟨fun _ => vw_same hv₁ hL (Stronger.refl _) le_rfl rfl, hr₁, newp_same hlo₁, hk₁⟩
   · exact FAt.fail
@@ -1116,7 +1108,7 @@ theorem placeAtom_fat : ∀ a, AtomFAt a
   | .assertNe x i p => place_assertNe_fat x i p
   | .rangeCheck x y t1 t2 k => place_rangeCheck_fat x y t1 t2 k
   | .assertInK x y => place_assertInK_fat x y
-  | .keccak ins outs i o => place_keccak_fat ins outs i o
+  | .keccak ins outs f => place_keccak_fat ins outs f
   | .frameAddr p run => place_frameAddr_fat p run
   | .hint h => place_hint_fat h
   | .touch t p => place_touch_fat t p

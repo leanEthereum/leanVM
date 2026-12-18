@@ -32,7 +32,8 @@ variable {κ₀ : ℕ} {W : World κ₀}
 /-- The `SET` of slot `s`. -/
 def slotSet (W : World κ₀) (s : ℕ) (k : KVal) : OffsetInstruction :=
   .set (W.layout.tablesBase + s) (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).1
-    (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).2
+    (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).2.1
+    (resolveK W.layout 0 (W.layout.tablesBase + W.slots.size) k).2.2
 
 /-- **Instruction `s` of a compiled program** sets slot `s` of the jump tables, and `main`'s
 entry follows the slots. -/

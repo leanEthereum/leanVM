@@ -880,8 +880,9 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
             | none =>
               simp only [siteOk, hl] at hsite
               simp only [registeredFn, Bool.and_eq_true] at hreg
-              rw [hfn, hg] at hreg
-              simp [hreg.1] at hsite
+              have hcon := loopTable_contains.mpr ⟨tf, htf, rfl, hreg.1⟩
+              rw [hfn, hg] at hcon
+              simp [hcon] at hsite
           rw [hpl]
           exact hWst (argBase + c.args.length) c.nfp .cell (by simp [callTail, hls])
             (hsto _ (Or.inr (Or.inr (Or.inl ⟨hls, rfl⟩))))

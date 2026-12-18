@@ -264,7 +264,7 @@ theorem emitOp_op {o : LOp} : OpAt ctx st (emitOp o) := by
   op_straight
 
 
-theorem constCell_op {k : ℕ × ℕ} : OpAt ctx st (constCell k) := by
+theorem constCell_op {k : ℕ × ℕ × ℕ} : OpAt ctx st (constCell k) := by
   unfold constCell
   op_straight
 

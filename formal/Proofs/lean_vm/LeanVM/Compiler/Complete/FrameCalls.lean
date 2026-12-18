@@ -269,7 +269,7 @@ theorem stmtW_call (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hAg
   have hE₅' := hE₄'.step hE₅ hs₅ hn₅ hl₅
   subst hnfp hst₄ hC₄ hentry hst₅ hC₅
   unfold oneCell
-  refine FBAt.fat_bind (constCell_fatB (1, 0) (hI.kconst 1 0)
+  refine FBAt.fat_bind (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0)
     (le_trans hinv.two (le_trans hn₁ (le_trans hn₂ (le_trans (Nat.le_succ _) (Nat.le_succ _))))))
     fun one st₆ C₆ hs₆ hn₆ hl₆ _ hE₆ ⟨ho2, hon, hlo₆, hr₆, hoΨ, hkb₆⟩ => ?_
   have hE₆' := hE₅'.step hE₆ hs₆ hn₆ hl₆
@@ -1032,7 +1032,7 @@ theorem blockW_tailIf (hnew : PlaceNew ctx) (hpk : PoolKeepStmt) (hok : OpOK Γ 
     tailIf_fbat hok hI hRd hpk hAg hK hkw hent hmN hself hreg hu hsc hes hcl hinv
 
 /-- An entry of `nextConsts` is the limbs of a constant parameter's word. -/
-theorem mem_nextConsts {consts : List (ℕ × E)} {las : List Cell} {x : ℕ × ℕ × ℕ}
+theorem mem_nextConsts {consts : List (ℕ × E)} {las : List Cell} {x : ℕ × ℕ × ℕ × ℕ}
     (h : x ∈ nextConsts consts las) : ∃ y ∈ consts, x = (y.1, limbsOf y.2) := by
   obtain ⟨y, hy, hxy⟩ := List.mem_filterMap.mp h
   refine ⟨y, hy, ?_⟩
@@ -1163,7 +1163,7 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
   subst hentry hst₉ hC₉
   have h2₈ : 2 ≤ st₈.next := le_trans hn2 hnlt.le
   unfold oneCell
-  refine FBAt.fat_bind (constCell_fatB (1, 0) (hI.kconst 1 0) (le_trans h2₈ (Nat.le_succ _)))
+  refine FBAt.fat_bind (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0) (le_trans h2₈ (Nat.le_succ _)))
     fun one st₁₀ C₁₀ hs₁₀ hn₁₀ hl₁₀ _ hE₁₀ ⟨ho2', hon, hlo₁₀, hr₁₀, hoΨ1, hkb₁₀⟩ => ?_
   have hE₁₀' := hE₉'.step hE₁₀ hs₁₀ hn₁₀ hl₁₀
   refine FBAt.fat_bind takeHints_fat fun hints st₁₁ C₁₁ hs₁₁ hn₁₁ hl₁₁ _ hE₁₁ ⟨hC₁₁, hst₁₁⟩ => ?_
@@ -1282,8 +1282,8 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
       simp only [Prod.mk.injEq] at hyx
       obtain ⟨rfl, hcc⟩ := hyx
       have hw : Core.word c0 c1 c2 = y.2 := by
-        rw [show c0 = (limbsOf y.2).1 from congrArg Prod.fst hcc,
-          show c1 = (limbsOf y.2).2 from congrArg Prod.snd hcc, word_limbsOf]
+        have h := word_limbsOf y.2
+        rwa [← hcc] at h
       have h1 := (hK σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.1 y.1 (hlen₃ ▸ hk)
       have h2 := (hK σ' Ψ kh κ L hL i₀ _ kfp hcl hkf).2.2.2.2.2 y hy (hlen₃ ▸ hk)
       rw [hadr, hw, show argBase + y.1 = 2 + y.1 from rfl, h1]
@@ -1460,7 +1460,7 @@ theorem stmtW_dispatch (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
     exact ⟨l, hl, b1, lt_of_lt_of_le b2 (le_trans hn₂ hn₃), fun Ψ hΨ => b3 Ψ (hs₂ Ψ (hs₃ Ψ hΨ))⟩
   refine FBAt.with_pw ?_ hpw
   unfold oneCell
-  refine FBAt.fat_bind (constCell_fatB (1, 0) (hI.kconst 1 0)
+  refine FBAt.fat_bind (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0)
     (le_trans hinv.two (le_trans hn₁ (le_trans hn₂ hn₃))))
     fun one st₄ C₄ hs₄ hn₄ hl₄ _ hE₄ ⟨ho2, hon, hlo₄, hr₄, hoΨ, hkb₄⟩ => ?_
   have hE₄' := hE₃'.step hE₄ hs₄ hn₄ hl₄

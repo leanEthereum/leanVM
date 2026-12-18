@@ -262,7 +262,7 @@ theorem emitOp_rest {o : LOp} : RestAt ctx st (emitOp o) := by
   rest_straight
 
 
-theorem constCell_rest {k : ℕ × ℕ} : RestAt ctx st (constCell k) := by
+theorem constCell_rest {k : ℕ × ℕ × ℕ} : RestAt ctx st (constCell k) := by
   unfold constCell
   rest_straight
 

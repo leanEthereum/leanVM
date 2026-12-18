@@ -281,7 +281,7 @@ theorem emitOp_app {o : LOp} : AppAt ctx st (emitOp o) := by
   app_straight
 
 
-theorem constCell_app {k : ℕ × ℕ} : AppAt ctx st (constCell k) := by
+theorem constCell_app {k : ℕ × ℕ × ℕ} : AppAt ctx st (constCell k) := by
   unfold constCell
   app_straight
 

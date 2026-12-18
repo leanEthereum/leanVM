@@ -503,7 +503,7 @@ theorem stmtW_ite (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = true
       (wp_and selfFp_pk (wp_and selfFp_lz selfFp_keep)))
     fun sfp st₃ C₃ hs₃ hn₃ hl₃ _ hE₃ ⟨⟨hsf2, hsflt, hlo₃, hr₃, hsfw, hkb₃⟩, hpk₃, hz₃, hk₃⟩ => ?_
   unfold oneCell
-  refine FBAt.fat_bind (FAt.and_wp (constCell_fatB (1, 0) (hI.kconst 1 0) (le_trans h2₂ hn₃))
+  refine FBAt.fat_bind (FAt.and_wp (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0) (le_trans h2₂ hn₃))
       (wp_and constCell_pk (wp_and constCell_lz constCell_keep)))
     fun one st₄ C₄ hs₄ hn₄ hl₄ _ hE₄ ⟨⟨ho2, holt, hlo₄, hr₄, how, hkb₄⟩, hpk₄, hz₄, hk₄⟩ => ?_
   refine FBAt.fat_bind (FAt.and_wp (fresh_fat (fun _ => setW I (p₀ + blockSize st₄.out.toList))

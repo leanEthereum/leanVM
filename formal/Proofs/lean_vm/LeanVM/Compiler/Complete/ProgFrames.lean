@@ -366,8 +366,8 @@ theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       · rw [hal]
         exact hsc hreg
   · intro hloop kfp hlast
-    have hmn : tf.core.id ≠ 1 := by
-      intro h; rw [h] at hloop; exact absurd hloop (by decide)
+    have hmn : tf.core.id ≠ 1 :=
+      loop_ne_main hW htf ((hC tf htf).loopNamed ▸ hloop)
     have hl : W.core.loop I.t.name = true := by
       obtain ⟨args, rets, hv⟩ := hval hI ht
       rw [ht] at hv

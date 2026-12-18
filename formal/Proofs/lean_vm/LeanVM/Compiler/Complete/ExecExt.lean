@@ -10,6 +10,8 @@ module
 
 public import LeanVM.Compiler.Complete.ExecSpec
 public import LeanVM.Compiler.Complete.CoreHonest
+public import LeanVM.Guest.Memory.HintsIn
+public import LeanVM.Guest.Pops
 
 /-!
 # The extension words of a run
@@ -29,7 +31,7 @@ re-chosen run on the extension pops and is exact as the run on `M`.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Memory (HonestX hintWords readerWrites hintDest? destHeap? hints_insts)
+open LeanVM.Guest.Memory (HonestX hintWords readerWrites hintDest? destHeap? hints_insts splice)
 
 @[expose] public section
 

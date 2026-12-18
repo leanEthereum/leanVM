@@ -33,6 +33,7 @@ counted by their runs, `inst_runsW`), and the run done (`IW.Fin`) is `InstPost`.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
+open LeanVM.Guest.Memory (splice)
 
 @[expose] public section
 
@@ -461,6 +462,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
       rw [he] at this
       simp at this
     moded := hE.moded
+    placed := hE.placed
     exactI := by
       have hxI : X.I.t.Exact X.W.core X.rd :=
         insts_closed (fs := X.W.fsB) (lp := X.W.core.loop) (H := X.W.hdrB)
@@ -532,7 +534,7 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.id ≠ 1) {k : ℕ} (hk : k <
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/
 theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
-  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T L streams C hT hH hLc h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
+  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T L streams C hT hH hLc h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
     bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
   have hl0 := (compileChecked_ok hW).1
   obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
@@ -623,6 +625,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     log28 := h28
     total28 := ht28
     moded := hm
+    placed := hpz
     exact := hx
     streamsOf := hst
     heapRuns := hhr

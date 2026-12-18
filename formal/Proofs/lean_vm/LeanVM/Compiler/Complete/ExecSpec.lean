@@ -17,6 +17,7 @@ public import LeanVM.Core.Memory.Moded
 public import LeanVM.Core.Memory.Regions
 public import LeanVM.Guest.Exact.Defs
 public import LeanVM.Guest.Memory.HonestX
+public import LeanVM.Guest.Memory.PlacedBytes
 
 /-!
 # The executor's completeness on the back end's programs
@@ -35,6 +36,9 @@ consistent (`Guest.Memory.HonestX`), the re-chosen run `T'` is
 * (c) its pops on it grouped by stream are the advice's streams (`StreamsOf`),
 * (d) its heap hint runs within the memory (`HeapRunsIn`),
 * (e) its dynamic `HeapBuf` sizes powers of `g` (`DynBufsPow`),
+* (f) its placed `KECCAK` writes' output values not known before them zero past the value
+  (`Tree.PlacedZero`): the executor merges a placed value into its output cells as it finds them,
+  zero where not written, as the honest interpreter merges it into the values' prior words,
 * within `maxSteps` instructions at its budget,
 
 ## The cut
@@ -115,6 +119,19 @@ def DynBufsPow (P : Core.Program) (T : Tree) : Prop :=
   ∀ s ∈ T.steps P [], ∀ d sz, s.ev = .atom (.hint (.allocDyn d sz)) →
     ∃ e, e < 2 ^ 64 - 1 ∧ s.σ sz = ofK (g ^ e)
 
+/-- **A placed write's fresh outputs are zero past its value** at the step `s`: each output value
+of a placed `KECCAK` not named before it has a word zero outside the value's bytes
+(`Guest.Memory.PastZero`), as the honest interpreter's merge into the prior word `0` of a value not
+yet known leaves it. -/
+def _root_.LeanVM.Core.Memory.Step.PlacedZero (s : Step) : Prop :=
+  ∀ ins outs f c, s.ev = .atom (.keccak ins outs f) → f.place = some c →
+    ∀ j (hj : j < outs.length), ¬ s.Named outs[j] →
+      LeanVM.Guest.Memory.PastZero c.val j (s.σ outs[j])
+
+/-- **(f) The run's placed writes' fresh outputs are zero past their values**, at every step. -/
+def _root_.LeanVM.Core.Memory.Tree.PlacedZero (P : Core.Program) (T : Tree) : Prop :=
+  ∀ s ∈ T.steps P [], s.PlacedZero
+
 /-- The `SET`s of the jump tables, before `main`. -/
 def prologueOps {κ₀ : ℕ} (W : World κ₀) (op : Opcode) : ℕ := if op = .setConstant then W.slots.size else 0
 
@@ -130,7 +147,8 @@ noncomputable abbrev honestXT {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T 
 
 /-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice `ν`
 of the temporaries: (a) moded, (d) its heap hint runs within the memory, (e) its dynamic `HeapBuf`
-sizes powers of `g`, its budget within `maxSteps`; and words `X`, each at a word of the run's data
+sizes powers of `g`, (f) its placed writes' fresh outputs zero past the value, its budget within
+`maxSteps`; and words `X`, each at a word of the run's data
 or header and the word of `M` (the memory the run is valid on) there, such that at each `ν` at
 which the honest memory extended by `X` is consistent the run is (b) exact on the extended memory
 and (c) its pops on it are the streams. -/
@@ -139,6 +157,7 @@ structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : FnId → Bool) (hdr 
   moded : ∀ ν, (reT W T ν).Moded W.core
   heapRuns : ∀ ν, HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB))
   dynBufs : ∀ ν, DynBufsPow W.core (reT W T ν)
+  placed : ∀ ν, (reT W T ν).PlacedZero W.core
   budget : ∀ ν, W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
     W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
     W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
@@ -168,6 +187,58 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
   total28 : T.total W.fsB < 2 ^ 28
   /-- `main`'s frame is not the whole memory (the executor needs a word past it). -/
   frame : W.fsB 1 < 2 ^ logMem (T.total W.fsB)
+
+/-- **A placed write keeps the reference's bytes past its value** at a state agreeing with the
+reference, each output cell written there or the reference's word there zero past the value
+(`Guest.Memory.placed_bytes_ok`). -/
+theorem keccakPlacedOk_of {M : ℕ → E} {s : LeanVM.Prover.Exec.St} {out : ℕ} {f : KeccakFlags} (hag : LeanVM.Prover.Exec.Agree s.mem M)
+    (h : ∀ c, f.place = some c → ∀ j < placedCells c, s.mem.written (s.fp + (out + j)) = false →
+      LeanVM.Guest.Memory.PastZero c.val j (M (s.fp + (out + j)))) :
+    LeanVM.Prover.Exec.KeccakPlacedOk M s out f := by
+  intro c hc
+  have hpr : ∀ j < placedCells c, LeanVM.Guest.Memory.PriorOk c.val j
+      (s.mem.peek (s.fp + (out + j))) (M (s.fp + (out + j))) := by
+    intro j hj
+    cases hw : s.mem.written (s.fp + (out + j))
+    · refine Or.inr ⟨?_, h c hc j hj hw⟩
+      simp only [LeanVM.Prover.Exec.Mem.written, Option.isSome_eq_false_iff,
+        Option.isNone_iff_eq_none] at hw
+      simp [LeanVM.Prover.Exec.Mem.peek, hw]
+    · obtain ⟨v, hv⟩ := LeanVM.Prover.Exec.Mem.get_of_written hw
+      exact Or.inl (by rw [LeanVM.Prover.Exec.Mem.peek_of_get hv, hag.get _ _ hv])
+  have := LeanVM.Guest.Memory.placed_bytes_ok (a := fun j ↦ M (s.fp + (out + j)))
+    (a' := fun j ↦ s.mem.peek (s.fp + (out + j))) hpr
+  dsimp only
+  rw [List.flatMap_map, List.flatMap_map]
+  exact this
+
+/-- **A placed write the check runs keeps the reference's bytes past its value** on the track `a`
+holding the check's state: its output run written (on the track), or tied to its core atom, whose
+output cells off the track hold words zero past the value (`hplz`). -/
+theorem placed_of_opIn {cx : MCx} {cur : Option Atom} {st st' : MSt} {o : LOp}
+    {op : LeanVM.Prover.Exec.Op} {M : ℕ → E} {fp : ℕ} {a : LeanVM.Prover.Exec.Track}
+    (h : opIn cx cur st o = some st') (hof : LeanVM.Compiler.OpOf o op) (hm : MInv M fp st a)
+    (hplz : ∀ m0 m1 m2 m3 tail b8 cap out x0 x1 f c,
+      o = .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f → f.place = some c →
+      cur.any (keccakTie cx out f) = true → ∀ j < placedCells c, ¬ a.W (fp + (out + j)) →
+        LeanVM.Guest.Memory.PastZero c.val j (M (fp + (out + j)))) :
+    ∀ ins out f, op = .keccak ins out f → ∀ s : LeanVM.Prover.Exec.St, s.fp = fp →
+      LeanVM.Prover.Exec.Agree s.mem M → (∀ c, a.W c → s.mem.written c = true) →
+      LeanVM.Prover.Exec.KeccakPlacedOk M s out f := by
+  intro ins out f e s hfp hag hw
+  subst e
+  cases hof with
+  | @keccak m0 m1 m2 m3 tail b8 cap _ x0 x1 _ _ _ =>
+    obtain ⟨hb, -⟩ := need_some h
+    simp only [Bool.and_eq_true, Bool.or_eq_true] at hb
+    refine keccakPlacedOk_of hag fun c hc j hj hun => ?_
+    rw [hfp] at hun ⊢
+    have hna : ¬ a.W (fp + (out + j)) := fun h' => by rw [hw _ h'] at hun; cases hun
+    have hwr : f.written = placedCells c := by simp [KeccakFlagBits.written, hc]
+    rcases hb.2 with (hn | hrun) | htie
+    · rw [hc] at hn; cases hn
+    · exact absurd (hm.S _ (MSt.hasRun_iff.mp hrun j (by rw [keccakOutCount, hwr]; exact hj))) hna
+    · exact hplz _ _ _ _ _ _ _ _ _ _ _ c rfl hc htie j hj hna
 
 /-- **The executor's completeness on the back end's programs.** -/
 def ProgramExecCompleteStmt : Prop :=
@@ -245,7 +316,7 @@ def WordVal (cur : String → ℕ) : XHint → Prop
         (if 128 ≤ st + digitBits * j then 0 else (n >>> (st + digitBits * j)) % 2 ^ digitBits)))
   | .fieldLimbs value base len => 0 < len ∧
       RunA M U (fp + base) ((List.range len).map fun j ↦
-        ofK (if j = 0 then (M (fp + value)).limb 0 else (M (fp + value)).limb 1))
+        ofK ([(M (fp + value)).limb 0, (M (fp + value)).limb 1, (M (fp + value)).limb 2].getD j 0))
   | .inverse value dst => fp + dst < maxCells ∧ fp + dst < U ∧
       M (fp + dst) = (if M (fp + value) = 0 then 0 else (M (fp + value))⁻¹)
   | _ => False

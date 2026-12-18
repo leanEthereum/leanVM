@@ -114,7 +114,7 @@ theorem fixed_ne {c x : ℕ} {a : E} (hs : ∃ Ψ, C Ψ) (hb : BlindAt C c)
   obtain ⟨Ψ, h⟩ := hs
   have h1 := hx _ (hb Ψ (a + 1) h)
   rw [Function.update_self] at h1
-  exact one_ne_zero (by linear_combination h1 : (1 : E) = 0)
+  exact one_ne_zero (add_eq_left.mp h1)
 
 /-- The cells below `n` the constraint `C` leaves free, `C'` leaves free. -/
 def KeepB (C C' : (ℕ → E) → Prop) (n : ℕ) : Prop := ∀ c, c < n → BlindAt C c → BlindAt C' c
@@ -236,7 +236,7 @@ theorem mulCell_fat {a b : Cell} (ha2 : 2 ≤ a) (ha : a < st.next) (hb2 : 2 ≤
   show fw I Ψ st.next = fw I Ψ a * fw I Ψ b
   rw [fw_of_two ha2, fw_of_two hb2, fw_of_two h2, h]
 
-theorem constCell_eq (k : ℕ × ℕ) : constCell k = pooledCell (·.consts.get? k)
+theorem constCell_eq (k : ℕ × ℕ × ℕ) : constCell k = pooledCell (·.consts.get? k)
     (fun o sc => { sc with consts := sc.consts.insert k o }) (fun o => .set o (.const k.1 k.2.1 k.2.2)) :=
   rfl
 
@@ -250,7 +250,7 @@ theorem constCell_fatB (k : ℕ × ℕ × ℕ) (hkw : I.kw (.const k.1 k.2.1 k.2
   refine FAt.mono (pooledCell_fat (fun _ => True) (fun _ => Core.word k.1 k.2.1 k.2.2)
     (wblind_const _ _) h2 (fun o ho Ψ _ hp _ => hp.consts k o ho) (fun o ho hs => hs.consts k o ho) (fun _ _ Ψ _ h => ?_)
     (fun Ψ _ h hp => hp.insertConst h)
-    (fun hs => { hs with consts := pmap_insert_imp hs.consts ⟨h2, Nat.lt_succ_self _⟩ }))
+    (fun hs => { hs with consts := tmap_insert_imp hs.consts ⟨h2, Nat.lt_succ_self _⟩ }))
     fun o C' st' _ _ _ ⟨a, b, c, d, e, f⟩ => ⟨a, b, c, d, fun Ψ hΨ => e Ψ hΨ trivial,
       fun c' hc hb => f c' hc hb
       fun _ _ _ => rfl⟩
@@ -434,7 +434,7 @@ theorem materialize_fat (c : Cell) (exp : ℕ) (hok : I.Ok) (hc2 : 2 ≤ c) (hc 
           exact ⟨⟨hc2, hc⟩, fun Ψ _ => by rw [ofK_gpow_zero, mul_one]⟩
         · exact hmats (e, src) hm
       have hdist : dist < 2 ^ 128 := by omega
-      refine FAt.bind (constCell_fatB (gpowLimbs dist) (hok.kconst _ _) h2)
+      refine FAt.bind (constCell_fatB (gpowLimbs dist) (hok.kconst _ _ _) h2)
         fun k st₁ C₁ hs₁ hn₁ _ ⟨hk2, hk, hlo₁, hr₁, hkw, hkb⟩ => FAt.withCOk fun hc1 => ?_
       refine FAt.bind (mulCell_fat hsrc'.1.1 (lt_of_lt_of_le hsrc'.1.2 hn₁) hk2 hk)
         fun o st₂ C₂ hs₂ _ _ ⟨ho2, ho, hlo₂, hr₂, how, hmb⟩ => ?_
@@ -461,7 +461,7 @@ theorem materialize_fat (c : Cell) (exp : ℕ) (hok : I.Ok) (hc2 : 2 ≤ c) (hc 
         · exact (fixed_ne hc1.sat (hkb c' hc' hb) hkw).symm
 
 /-- A pooled constant keeps the products and only extends the output. -/
-theorem constCell_muls (k : ℕ × ℕ) : wpP (constCell k) ctx st fun _ st' =>
+theorem constCell_muls (k : ℕ × ℕ × ℕ) : wpP (constCell k) ctx st fun _ st' =>
     st'.scope.muls = st.scope.muls ∧ ∀ x ∈ st.out.toList, x ∈ st'.out.toList := by
   rw [constCell_eq]
   unfold pooledCell fresh emitOp takeHints push
@@ -596,7 +596,7 @@ theorem selfFp_fat (hok : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) (h2 : 2
   refine FAt.read_bind ?_
   by_cases hm : ctx.isMain = true
   · simp only [hm, ↓reduceIte]
-    refine FAt.mono (constCell_fatB (1, 0) (hok.kconst _ _) h2)
+    refine FAt.mono (constCell_fatB (1, 0, 0) (hok.kconst _ _ _) h2)
       fun o C' st' _ _ _ ⟨ha, hb, hc, hd, he, hf⟩ => ⟨ha, hb, hc, hd, fun Ψ h => ?_, hf⟩
     rw [he Ψ h, word_one, Inst.fpw, hmain hm, ofK_gpow_zero]
   · simp only [hm, Bool.false_eq_true, ↓reduceIte]
@@ -753,8 +753,7 @@ def RetBlind (ctx : Ctx) (C : (ℕ → E) → Prop) : Prop :=
 
 theorem ofK_addr_ne_zero (e : ℕ) : ofK (addressOfIndex e) ≠ 0 := by
   intro h0
-  have h1 : (algebraMap K E) (addressOfIndex e) = 0 := h0
-  have h2 := (map_eq_zero_iff (algebraMap K E) (algebraMap K E).injective).mp h1
+  have h2 : addressOfIndex e = 0 := ofK_injective (h0.trans ofK_zero.symm)
   rw [addressOfIndex] at h2
   exact pow_ne_zero _ (by decide) h2
 

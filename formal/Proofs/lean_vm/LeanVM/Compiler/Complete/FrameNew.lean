@@ -327,7 +327,7 @@ theorem emitOp_r {o : LOp} : RAt S ctx st (emitOp o) := by
   r_straight
 
 
-theorem constCell_r {k : ℕ × ℕ} : RAt S ctx st (constCell k) := by
+theorem constCell_r {k : ℕ × ℕ × ℕ} : RAt S ctx st (constCell k) := by
   unfold constCell
   r_straight
 
@@ -740,9 +740,9 @@ theorem place_assertInK_r {st : St} (a b : V) : RAt (FA [.assertInK a b]) ctx st
   repeat' pa_step
 
 set_option maxHeartbeats 1000000 in
-theorem place_keccak_r {st : St} (ins outs : List V) (i o : Bool) : RAt (FA [.keccak ins outs i o]) ctx st (placeAtom (.keccak ins outs i o)) := by
-  have hc : ∀ (b : V) st, RAt (FA [.keccak ins outs i o]) ctx st (cellOf b) := fun _ _ => cellOf_r
-  have ha : ∀ (b : V) st, RAt (FA [.keccak ins outs i o]) ctx st (cellAt b) := fun _ _ => cellAt_r
+theorem place_keccak_r {st : St} (ins outs : List V) (f : KeccakFlags) : RAt (FA [.keccak ins outs f]) ctx st (placeAtom (.keccak ins outs f)) := by
+  have hc : ∀ (b : V) st, RAt (FA [.keccak ins outs f]) ctx st (cellOf b) := fun _ _ => cellOf_r
+  have ha : ∀ (b : V) st, RAt (FA [.keccak ins outs f]) ctx st (cellAt b) := fun _ _ => cellAt_r
   unfold placeAtom
   dsimp only
   repeat' pa_step
@@ -782,7 +782,7 @@ theorem placeAtom_r {st : St} : ∀ a : Atom, RAt (FA [a]) ctx st (placeAtom a)
   | .assertNe x i p => place_assertNe_r x i p
   | .rangeCheck x y t1 t2 k => place_rangeCheck_r x y t1 t2 k
   | .assertInK a b => place_assertInK_r a b
-  | .keccak ins outs i o => place_keccak_r ins outs i o
+  | .keccak ins outs f => place_keccak_r ins outs f
   | .frameAddr p run => place_frameAddr_r p run
   | .hint h => place_hint_r h
   | .touch t p => place_touch_r t p

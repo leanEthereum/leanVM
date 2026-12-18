@@ -228,32 +228,18 @@ theorem decodable_of_offsets {ins : OffsetInstruction} (h : offsetsOkB ins = tru
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
     exact ⟨⟨a, h.1, rfl⟩, ⟨b, h.2.1, rfl⟩, ⟨c, h.2.2, rfl⟩⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     simp only [offsetsOkB, decide_eq_true_eq] at h
-    obtain ⟨h0, h1, h2, h3, ht, hb, hc, ho⟩ := h
-    rw [two_pow_28] at h0 h1 h2 h3 ht hb hc ho
+    obtain ⟨h0, h1, h2, h3, ht, hb, hc, ho, hx0, hx1⟩ := h
+    rw [two_pow_28] at h0 h1 h2 h3 ht hb hc ho hx0 hx1
     dsimp only [OffsetInstruction.toLeanIsaInstruction, LeanVM.Prover.Exec.Decodable,
       LeanVM.Prover.Exec.IsOff]
     rw [two_pow_28]
-    refine ⟨fun ⟨c, hc13⟩ => ?_, ⟨out, ho, rfl⟩⟩
-    unfold keccakInputCellOffset
-    by_cases h4 : c < 4
-    · rw [dite_eq_left h4]
-      interval_cases c
-      · exact ⟨m0, h0, rfl⟩
-      · exact ⟨m1, h1, rfl⟩
-      · exact ⟨m2, h2, rfl⟩
-      · exact ⟨m3, h3, rfl⟩
-    · rw [dite_eq_right h4]
-      by_cases h8 : c < 8
-      · rw [ite_eq_left h8]
-        exact ⟨c - 4 + tail, by omega, by rw [pow_add]⟩
-      · rw [ite_eq_right h8]
-        by_cases h9 : c = 8
-        · rw [ite_eq_left h9]
-          exact ⟨b8, hb, rfl⟩
-        · rw [ite_eq_right h9]
-          exact ⟨c - 9 + cap, by omega, by rw [pow_add]⟩
+    refine ⟨fun c => ⟨keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val, ?_,
+      (keccakInputCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 c).symm⟩, ⟨out, ho, rfl⟩⟩
+    have := c.isLt
+    unfold keccakInOff
+    split_ifs <;> omega
 
 /-- **The program `compileTraced` assembles decodes**, at any size. -/
 theorem compileTraced_decodable {p : List TracedFn} {a : Assembled} (h : compileTraced p = .ok a)

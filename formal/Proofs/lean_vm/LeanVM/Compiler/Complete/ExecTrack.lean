@@ -104,7 +104,7 @@ def FnTrackedStmt : Prop :=
     HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
     Covers W.core W.fsB W.hdrB W.cellsB hdr T L → logMem (T.total W.fsB) ≤ 28 →
     T.total W.fsB < 2 ^ 28 →
-    T.Moded W.core → T.Exact W.core L.read → StreamsOf (T.pops W.core L.read) streams →
+    T.Moded W.core → T.PlacedZero W.core → T.Exact W.core L.read → StreamsOf (T.pops W.core L.read) streams →
     HeapRunsIn W.core T (2 ^ logMem (T.total W.fsB)) → DynBufsPow W.core T →
     LeanVM.Prover.Exec.Ctx.of (a.program W.logSize W.hl) (advOf a streams) = .ok C →
     ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
@@ -125,6 +125,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
     (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
     (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     (h28 : logMem (T.total W.fsB) ≤ 28) (ht28 : T.total W.fsB < 2 ^ 28) (hm : T.Moded W.core)
+    (hpz : T.PlacedZero W.core)
     (hx : T.Exact W.core L.read)
     (hst : StreamsOf (T.pops W.core L.read) streams)
     (hhr : HeapRunsIn W.core T (2 ^ logMem (T.total W.fsB))) (hdy : DynBufsPow W.core T)
@@ -133,7 +134,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
       ∀ f σ bufs kids, I.t = .node f σ bufs kids → ∀ id pre pops, InstTracked W T L C I id pre pops
   | 0, _, _, hn, _, _, _, _, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, f, σ, bufs, kids, hIt, id, pre, pops => by
-      refine hA hB hC hD p a hp W hWp hW hs hdr rd T L streams C hT hH hL h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
+      refine hA hB hC hD p a hp W hWp hW hs hdr rd T L streams C hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx I hI f σ
         bufs kids hIt id pre pops fun i k J hk hJ hJt _ hnode pre' pops' => ?_
       obtain ⟨g, σ', bufs', kids', rfl⟩ := hnode
       have h2 : 2 ≤ W.fsB f := by
@@ -144,7 +145,7 @@ theorem inst_tracked (hA : FnTrackedStmt) (hB : HintTableStmt) (hC : ReserveStmt
         rw [hIt] at hn
         rw [hJt]
         omega
-      exact inst_tracked hA hB hC hD hp hWp hW hs hT hH hL h28 ht28 hm hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
+      exact inst_tracked hA hB hC hD hp hWp hW hs hT hH hL h28 ht28 hm hpz hx hst hhr hdy hCtx n J hJ hlt g σ' bufs'
         kids' hJt (id ++ [i]) pre' pops'
 
 end

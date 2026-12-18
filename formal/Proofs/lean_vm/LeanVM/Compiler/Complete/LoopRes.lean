@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Compiler.Complete.Reserve
 public import LeanVM.Core.Memory.StaticSound
+import LeanVM.Core.Value.FieldBits
 
 /-!
 # The reservations of a checked program's calls
@@ -233,8 +234,9 @@ theorem sameV_sound {env : List (V × E)} (henv : EnvHolds σ env) {a b : V}
     simp only [ha, hb, sameW, Bool.and_eq_true, decide_eq_true_eq] at h
     have hw : w = w' := E.ext fun i => by
       match i with
-      | ⟨0, _⟩ => exact h.1
-      | ⟨1, _⟩ => exact h.2
+      | ⟨0, _⟩ => exact h.1.1
+      | ⟨1, _⟩ => exact h.1.2
+      | ⟨2, _⟩ => exact h.2
     have h1 : σ a = w := henv _ (lookupV_mem ha)
     have h2 : σ b = w' := henv _ (lookupV_mem hb)
     rw [h1, h2, hw]
@@ -420,7 +422,7 @@ theorem chain_run {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} {endc : 
       obtain ⟨fn', hf', hp, es, vs, hw, -, hes, hk⟩ := hv
       rw [hf] at hf'
       obtain rfl := Option.some.inj hf'
-      have hname := fn_name_of_find hf
+      have hname := Program.id_of_find? hf
       obtain ⟨c, i', p0, prest, hps, hbody, hnr, hst, x, y, hadd, hxy⟩ := loopShape_spec hs
       rw [hname] at hbody
       rw [hbody, walk_append] at hw
@@ -439,7 +441,7 @@ theorem chain_run {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} {endc : 
           else .call f' (i' :: prest) []] = [⟨f', i' :: prest, [], !decide (σ c = 0)⟩] := by
         by_cases h0c : σ c = 0 <;> simp only [h0c, ↓reduceIte, decide_true, decide_false,
           Bool.not_true, Bool.not_false] <;> rfl
-      rw [calls_append, hcalls] at hk
+      rw [calls_append', hcalls] at hk
       obtain ⟨ks1, tk, rfl, htn, htv⟩ := kidsValid_snoc hk
       have hargs : args = σ p0 :: prest.map σ := by rw [← hp, hps, List.map_cons]
       have hp0 : σ p0 = ofK (addressOfIndex a) := by rw [← h0, hargs]; rfl
@@ -512,18 +514,31 @@ theorem chain_run {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} {endc : 
 
 variable {κ₀ : ℕ} {W : World κ₀}
 
-/-- A function of a checked program is a loop helper exactly when named one. -/
-theorem core_loop_of_find (hc : compileChecked W.p = .ok (W.fns, W.slots)) {g : FnId} {fn : Fn}
-    (hf : W.core.find? g = some fn) : W.core.loop g = isLoopName g := by
-  obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
-  rw [Program.loop_of_find? hf, ← ((compileChecked_ok hc).2 W rfl tf htf).loopNamed, hname]
-
-/-- A name not of a loop helper names no loop helper of a checked program. -/
-theorem core_loop_false (hc : compileChecked W.p = .ok (W.fns, W.slots)) {g : FnId}
-    (hg : isLoopName g = false) : W.core.loop g = false := by
+/-- **A function of a checked program is a loop helper exactly when the loop table has it**: a
+loop helper by its source is one by its name (`FnConds.loopNamed`), which the table holds. -/
+theorem core_loop_eq (hc : compileChecked W.p = .ok (W.fns, W.slots)) (g : FnId) :
+    W.core.loop g = (loopTable W.p).contains g := by
   rcases hf : W.core.find? g with _ | fn
-  · simp [Program.loop, hf]
-  · rw [core_loop_of_find hc hf, hg]
+  · rw [show W.core.loop g = false by simp [Program.loop, hf], eq_comm, Bool.eq_false_iff]
+    intro hg
+    obtain ⟨tf, htf, hid, -⟩ := loopTable_contains.mp hg
+    unfold World.core Program.find? at hf
+    have := List.find?_eq_none.mp hf tf.core (List.mem_map_of_mem htf)
+    simp [hid] at this
+  · obtain ⟨tf, htf, rfl, hid⟩ := core_find hf
+    rw [Program.loop_of_find? hf, ← ((compileChecked_ok hc).2 W rfl tf htf).loopNamed]
+    cases hn : isLoopName tf.name
+    · rw [eq_comm, Bool.eq_false_iff]
+      intro hg
+      obtain ⟨tf', htf', hid', hl'⟩ := loopTable_contains.mp hg
+      rw [eq_of_name (nodup_of_checked hc) htf' htf (hid'.trans hid.symm), hn] at hl'
+      cases hl'
+    · exact (loopTable_contains.mpr ⟨tf, htf, hid, hn⟩).symm
+
+/-- A function the loop table lacks is no loop helper of a checked program. -/
+theorem core_loop_false (hc : compileChecked W.p = .ok (W.fns, W.slots)) {g : FnId}
+    (hg : (loopTable W.p).contains g = false) : W.core.loop g = false := by
+  rw [core_loop_eq hc, hg]
 
 /-- **A loop helper's path ends at its closing call**, taken or not. -/
 theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : TracedFn}
@@ -531,10 +546,12 @@ theorem loop_last_self (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : Tr
     {vs : List V} (hw : walk σ tf.core.body = .ret es vs) :
     ∃ en e cl, es = en ++ [e] ∧ e.call? = some cl ∧ cl.f = tf.core.id := by
   have htl : tf.core.loop = true := by
-    rw [← ((compileChecked_ok hc).2 W rfl tf htf).loopNamed]
     rcases hf : W.core.find? tf.core.id with _ | fn
     · simp [Program.loop, hf] at hl
-    · rw [← core_loop_of_find hc hf]; exact hl
+    · obtain ⟨tf', htf', rfl, hid⟩ := core_find hf
+      obtain rfl : tf' = tf := eq_of_name (nodup_of_checked hc) htf' htf hid
+      rw [← Program.loop_of_find? hf]
+      exact hl
   have hfn := (compileChecked_loop hc W rfl tf htf).1
   unfold loopFnB at hfn
   rw [htl, Bool.not_true, Bool.false_or] at hfn
@@ -620,7 +637,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
     · rw [ite_eq_right htk] at hkv'
       obtain ⟨-, fn2, hf2, -⟩ := hkv'
       exact ⟨fn2, hkn ▸ hf2⟩
-  have hloop := core_loop_of_find hc hf2
+  have hloop := core_loop_eq hc c.f
   obtain ⟨tf2, htf2, rfl, hname2⟩ := core_find hf2
   -- the checks
   have hsites := ((compileChecked_loop hc W rfl tf htf).2 pf hpa)
@@ -639,7 +656,7 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   have hlp : W.core.loop c.f = true := hloop.trans hln
   -- the callee's shape at the table's end
   have htl : tf2.core.loop = true := by
-    rw [← ((compileChecked_ok hc).2 W rfl tf2 htf2).loopNamed, hname2]; exact hln
+    rw [← Program.loop_of_find? hf2]; exact hlp
   unfold loopFnB at hfn
   rw [htl, Bool.not_true, Bool.false_or, hname2] at hfn
   rcases hli : (loopTable W.p)[c.f]? with _ | li

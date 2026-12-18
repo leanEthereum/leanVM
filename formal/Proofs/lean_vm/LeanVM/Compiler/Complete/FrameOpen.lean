@@ -519,8 +519,8 @@ theorem fills_node {p₀ : ℕ} {O blk : List PStmt} {h : List LHint} {join lx e
     refine List.mem_append_right _ ?_
     simp only [stagesFills, List.headD_cons, List.tail_cons]
     exact List.mem_append_left _ (by simpa [Nat.add_assoc] using hy)
-  refine ⟨fun σ' Ψ kh κ L hA => hF "" _ _ (hmem "" _ (by
-      have := armsFills_mem "" first blocks 0 (p₀ + blockSize O + 3 + stagesSize stages) j hj
+  refine ⟨fun σ' Ψ kh κ L hA => hF 0 _ _ (hmem 0 _ (by
+      have := armsFills_mem 0 first blocks 0 (p₀ + blockSize O + 3 + stagesSize stages) j hj
       simpa using this)) σ' Ψ kh κ L hA, fun f k i hm => hF f k i (hmem f _
         (armsFills_blk f first blocks 0 _ j hj hm))⟩
 

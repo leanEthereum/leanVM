@@ -219,8 +219,8 @@ theorem slot_chain1 {Ag' : Val → (ℕ → E) → (ℕ → E × E) → (κ : �
     (hj : j < blocks.length) : ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag' σ' Ψ kh κ L →
       L.read (addressOfIndex (Γ.l.tablesBase + (first + j))) =
         some (Γ.tgt (pos + 3 + armsSize (blocks.take j))) :=
-  hF "" _ _ (by
-    have := armsFills_mem "" first blocks 0 (pos + 3) j hj
+  hF 0 _ _ (by
+    have := armsFills_mem 0 first blocks 0 (pos + 3) j hj
     simp only [Nat.zero_add] at this
     simpa [blockFills, stmtFills, stagesFills] using this)
 
@@ -726,7 +726,7 @@ theorem matchCells_fat (hI : I.Ok) (hmain : ctx.isMain = true → I.fp = 0)
   subst hC₂ hst₂
   refine FAt.bind (selfFp_fat hI hmain (le_trans h2 hn₁))
     fun sfp st₃ C₃ hs₃ hn₃ _ ⟨hf2, hflt, hlo₃, hr₃, hfw, _⟩ => ?_
-  refine FAt.bind (constCell_fat (1, 0) hk1 (le_trans h2 (le_trans hn₁ hn₃)))
+  refine FAt.bind (constCell_fat (1, 0, 0) hk1 (le_trans h2 (le_trans hn₁ hn₃)))
     fun one st₄ C₄ hs₄ hn₄ _ ⟨ho2, holt, hlo₄, hr₄, how⟩ => ?_
   refine FAt.pure ⟨hns, hx2, lt_of_lt_of_le hxlt (le_trans hn₃ hn₄),
     fun Ψ hΨ => hxw Ψ (hs₃ Ψ (hs₄ Ψ hΨ)), hf2, lt_of_lt_of_le hflt hn₄,

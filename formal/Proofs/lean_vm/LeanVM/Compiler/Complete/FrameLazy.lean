@@ -240,7 +240,7 @@ theorem emitOp_lz {o : LOp} : LzAt ctx st (emitOp o) := by
   lz_straight
 
 
-theorem constCell_lz {k : ℕ × ℕ} : LzAt ctx st (constCell k) := by
+theorem constCell_lz {k : ℕ × ℕ × ℕ} : LzAt ctx st (constCell k) := by
   unfold constCell
   lz_straight
 

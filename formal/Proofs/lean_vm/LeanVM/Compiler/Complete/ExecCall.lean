@@ -12,6 +12,7 @@ public import LeanVM.Compiler.Complete.ExecChain
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
+open LeanVM.Guest.Memory (splice)
 
 @[expose] public section
 

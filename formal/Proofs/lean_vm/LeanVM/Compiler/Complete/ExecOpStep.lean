@@ -106,12 +106,25 @@ theorem opAt_cases {cx : MCx} {st st' : MSt} {o : LOp} {cs cs' : List Stmt}
             · exact Or.inl (plain h)
         · exact Or.inl (plain h)
       · exact Or.inl (plain h)
+  | keccak =>
+      refine ⟨by simp, ?_⟩
+      simp only at h
+      split_ifs at h
+      · split at h
+        · next stt cst hs =>
+            split_ifs at h with htie
+            · obtain ⟨s, hs', e⟩ := Option.map_eq_some_iff.mp h
+              cases e
+              simp only [Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at htie
+              exact Or.inr ⟨_, stt, hs, htie.1, htie.2, hs'⟩
+            · exact Or.inl (plain h)
+        · exact Or.inl (plain h)
+      · exact Or.inl (plain h)
   | mulNextFrame => exact ⟨by simp, Or.inl (plain h)⟩
   | setNextFrame => exact ⟨by simp, Or.inl (plain h)⟩
   | set => exact ⟨by simp, Or.inl (plain h)⟩
   | xor => exact ⟨by simp, Or.inl (plain h)⟩
   | jump => exact ⟨by simp, Or.inl (plain h)⟩
-  | keccak => exact ⟨by simp, Or.inl (plain h)⟩
 
 /-- The track after an instruction grows, its bump pointer and cursors kept. -/
 theorem opAt_keeps {M : ℕ → E} {fp : ℕ} {a a' : Track} {op : LeanVM.Prover.Exec.Op}
@@ -125,7 +138,7 @@ theorem opAt_keeps {M : ℕ → E} {fp : ℕ} {a a' : Track} {op : LeanVM.Prover
       obtain ⟨-, b, -, -, rfl⟩ := h
       cases m <;> exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
   | jump => obtain ⟨-, -, -, -, rfl⟩ := h; exact ⟨fun _ h => h, rfl, rfl⟩
-  | keccak => obtain ⟨-, rfl⟩ := h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
+  | keccak => obtain ⟨-, -, rfl⟩ := h; exact ⟨LeanVM.Compiler.grows_add _ _, rfl, rfl⟩
 
 namespace IW
 
@@ -307,6 +320,41 @@ theorem Ok.tie_load (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Tr
     exact Or.inl (hwr _ b hw (by rw [show (⟨X.id, X.σ, X.tf.core.params, evs, .atom (.load d p off)⟩ :
       Step).σ = X.σ from rfl, hca]; exact hb) hbU)
 
+/-- **A placed `KECCAK` an instruction is tied to** (`keccakTie`): each of its output cells not on
+the track holds a word zero past the value, its value not named before the atom (`WInv.names`), so
+(f) at the atom's step. -/
+theorem Ok.tie_keccak (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Track}
+    (hI : X.WInv en nb nxt st a) {x : Atom} (hx : st.cur = some x)
+    (hcq : st.cq.length ≤ st.bq.length) {out : Cell} {f : KeccakFlags}
+    (ht : keccakTie X.cx out f x = true) {c : Fin 8} (hc : f.place = some c) :
+    ∀ j < placedCells c, ¬ a.W (X.fp + (out + j)) →
+      LeanVM.Guest.Memory.PastZero c.val j (X.M (X.fp + (out + j))) := by
+  obtain ⟨ins, outs, rfl⟩ : ∃ ins outs, x = .keccak ins outs f := by
+    cases x with
+    | keccak ins outs f' =>
+        simp only [keccakTie, Bool.and_eq_true, decide_eq_true_eq] at ht
+        exact ⟨ins, outs, by rw [ht.1.1]⟩
+    | _ => simp [keccakTie] at ht
+  simp only [keccakTie, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true] at ht
+  obtain ⟨⟨-, hlen⟩, hcells⟩ := ht
+  obtain ⟨evs, hp, -, hnm, -⟩ := hX.tie_at hI hx (fun g e => by cases e) hcq
+  intro j hj hna
+  have hwr : f.written = placedCells c := by simp [KeccakFlagBits.written, hc]
+  have hjo : j < outs.length := by rw [hlen, keccakOutCount, hwr]; exact hj
+  have hcj : vcell X.pf.locs outs[j] = some (out + j) := by
+    have := hcells (outs[j], j) (List.mk_mem_zipIdx_iff_getElem?.mpr (by simp [hjo]))
+    simpa [isCell, cx] using this
+  have hN : ¬ Step.Named ⟨X.id, X.σ, X.tf.core.params, evs, .atom (.keccak ins outs f)⟩ outs[j] :=
+    fun hN => hna (hnm _ hN _ hcj)
+  obtain ⟨i, hi, -⟩ := hX.step_at rfl hp
+  have hpz := hX.placed _ (List.mem_of_getElem? hi) ins outs f c rfl hc j hjo hN
+  have he : Ev.atom (.keccak ins outs f) ∈ X.es := hp.subset (by simp)
+  have hu : outs[j] ∈ (Ev.atom (.keccak ins outs f)).uses := by
+    simp only [Ev.uses, atomUses]
+    exact List.mem_append_right _ (List.getElem_mem _)
+  rw [(hX.cell outs[j] (hX.mem_reads_uses he hu) (out + j) hcj).2]
+  exact hpz
+
 /-- **A product an instruction is tied to**, solved for a factor: the other factor is nonzero
 (by (a), or a range check's pointer), or the solved factor was named before. -/
 theorem Ok.tie_solve (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Track}
@@ -377,7 +425,11 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
       (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b → b < X.U → a1.W b ∨ a1.W (X.fp + o3))
     (hsolve : ∀ x y z c, cur = some c →
       (solveAtom X.cx true x y z c = true → X.M (X.fp + y) ≠ 0 ∨ a1.W (X.fp + x)) ∧
-        (solveAtom X.cx false x y z c = true → X.M (X.fp + x) ≠ 0 ∨ a1.W (X.fp + y))) :
+        (solveAtom X.cx false x y z c = true → X.M (X.fp + x) ≠ 0 ∨ a1.W (X.fp + y)))
+    (hplz : ∀ m0 m1 m2 m3 tail b8 cap out x0 x1 f c,
+      o = .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f → f.place = some c →
+      cur.any (keccakTie X.cx out f) = true → ∀ j < placedCells c, ¬ a1.W (X.fp + (out + j)) →
+        LeanVM.Guest.Memory.PastZero c.val j (X.M (X.fp + (out + j)))) :
     X.TOut (X.pc0 + pos) a (pos + 1) (fun a' => P ∧ X.WInv en nb nxt st' a')
       (fun d fv a' => KJ d fv ∧ X.WInv en nb nxt st' a') (fun _ => False) (fun _ => False) := by
   obtain ⟨op, hop, hof, hsm⟩ := hX.op ho
@@ -457,7 +509,7 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         cases hof
         simp [LOp.isJump] at hj
       obtain ⟨a2, hOA, hm⟩ := LeanVM.Compiler.opIn_sound h hof hI.minv hset hderef hload' hslot
-        (fun x y z c _ hc => hsolve x y z c hc) hjump
+        (fun x y z c _ hc => hsolve x y z c hc) hjump (placed_of_opIn h hof hI.minv hplz)
       obtain ⟨hg2, hn2, hc2⟩ := opAt_keeps hOA
       obtain ⟨-, -, hf, -⟩ := hX.code ho
       have hs : step X.prog X.L ⟨addressOfIndex (X.pc0 + pos), addressOfIndex X.fp⟩ =
@@ -504,6 +556,7 @@ theorem op_tracked : OpTrackedStmt := by
             rfl
           have T := hX.op_run ho hsem hKJ (hsel rfl) hH (fun _ h => h) hW hin
             (fun o1 o2 o3 hl => by simp [loadOk] at hl) (fun x y z c hc => by cases hc)
+            (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ ht => by simp at ht)
           have e1 : IW.bufsOf (hintsAt X.cx pos) = [] := by rw [hnil]; rfl
           refine ⟨as, rfl, ?_⟩
           rw [e1]
@@ -533,7 +586,8 @@ theorem op_tracked : OpTrackedStmt := by
               obtain ⟨hns, hpl | ⟨p, stt, hsk, hqt, hcq, hin⟩⟩ := opAt_cases hc
               · obtain ⟨hin, rfl⟩ := hpl
                 exact ⟨as1, rfl, hX.op_run ho hsem hKJ (fun x f d e => absurd e (hns x f d)) hH hg
-                  hW hin (fun o1 o2 o3 hl => by simp [loadOk] at hl) (fun x y z c hc => by cases hc)⟩
+                  hW hin (fun o1 o2 o3 hl => by simp [loadOk] at hl) (fun x y z c hc => by cases hc)
+                  (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ ht => by simp at ht)⟩
               · obtain ⟨as2, x, rfl, -, hp, hcur⟩ := seek_pass hsk
                 have hqa : as2.flatMap qOf = [] := by
                   have := hp.hq
@@ -547,6 +601,7 @@ theorem op_tracked : OpTrackedStmt := by
                 have T := hX.op_run ho hsem hKJ (fun x f d e => absurd e (hns x f d)) hH hg hW3 hin
                   (hX.tie_load hW3 hcur hcq)
                   (fun x' y z c hc => by cases hc; exact hX.tie_solve hW3 hcur hcq x' y z)
+                  (fun _ _ _ _ _ _ _ _ _ _ _ _ _ hc ht => hX.tie_keccak hW3 hcur hcq ht hc)
                 refine ⟨as1 ++ as2, by simp, ?_⟩
                 simpa only [List.map_append, List.append_assoc] using T
           · cases hc

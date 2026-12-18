@@ -306,7 +306,7 @@ end
 them). -/
 theorem FillsIn.of_name {κ₀ : ℕ} {Γ : Site κ₀}
     {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop} {p₀ : ℕ}
-    {blk : List PStmt} (name : String)
+    {blk : List PStmt} (name : FnId)
     (h : ∀ k i, (k, KVal.at name i) ∈ blockFills name blk p₀ → ∀ σ' Ψ kh κ (L : MemoryImage κ),
       Ag σ' Ψ kh κ L → L.read (addressOfIndex (Γ.l.tablesBase + k)) = some (Γ.tgt i)) :
     FillsIn Γ Ag p₀ blk := fun f k i hm => by

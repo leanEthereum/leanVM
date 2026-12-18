@@ -412,6 +412,9 @@ theorem opAt_bq {st : MSt} {o : LOp} {cs : List Stmt} {st' : MSt} {cs' : List St
     · exact atom _ h
     · exact plain h
   · cases h
+  · split at h
+    · exact atom _ h
+    · exact plain h
   · exact plain h
 
 theorem res_lhintIn {fired : List Core.Hint} {st st' : MSt} {lh : LHint}

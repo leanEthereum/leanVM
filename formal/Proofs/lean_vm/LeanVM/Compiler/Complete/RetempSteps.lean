@@ -358,6 +358,6 @@ end AllAt
 end
 end LeanVM.Compiler.Complete
 
-/-- info: 'LeanVM.Compiler.Complete.moded_of_alike' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.Complete.moded_of_alike' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.Complete.moded_of_alike

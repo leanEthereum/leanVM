@@ -32,6 +32,10 @@ body and the core body together and keeps, at each instruction, the cells it has
   (by the source map), its destination `d`'s cell and its pointer and offset those of `p`, `off`,
   writes its destination: either `d` is known, so its cell is written, or (a) makes the slot
   written; any other `DEREF` links two cells and writes neither (range checks, touches);
+* `KECCAK` needs its seventeen read cells and writes its output run; a placed write (which merges
+  its value into the output cells as the executor finds them) into a run not all written is of
+  its core `keccak` atom, its output values in the run's cells (`keccakTie`), so that the values
+  not known then are those the hypothesis on placed writes makes zero past the value;
 * hints by `HintAt`'s inputs and outputs, a `log2Ceil` over heap bits through written slots or by
   (a) on its core hint; a call's arguments written before it, its returns after it; a `return`
   has its return cells written; at a join, the cells written on every way in.
@@ -52,7 +56,7 @@ the instruction) is what the walk checks of it.
 
 namespace LeanVM.Compiler
 
-open LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Core LeanVM.Core.Memory LeanVM.Semantics
 
 @[expose] public section
 
@@ -364,7 +368,17 @@ the product is the core atom `cur`'s (`solveAtom`). -/
 def solveOk (cx : MCx) (st : MSt) (cur : Option Atom) (left : Bool) (x y z : Cell) : Bool :=
   st.ones.contains (if left then y else x) || cur.any (solveAtom cx left x y z)
 
-/-- **What an instruction needs and writes**, of the core atom `cur`. -/
+/-- A placed `KECCAK` writing its output run from `out` with the flags `f` is the core atom `a`: a
+`keccak` of these flags whose output values are, in order, in the run's cells. -/
+def keccakTie (cx : MCx) (out : Cell) (f : KeccakFlags) : Atom → Bool
+  | .keccak _ outs f' => decide (f' = f) && outs.length == keccakOutCount f &&
+      outs.zipIdx.all fun (v, j) => isCell cx v (out + j)
+  | _ => false
+
+/-- **What an instruction needs and writes**, of the core atom `cur`. A placed `KECCAK` merges its
+value into its output cells as the executor finds them: its output run all written, or it is the
+core atom `cur` (`keccakTie`), whose output values not yet known the hypothesis on placed writes
+(`Tree.PlacedZero`) makes zero past the value. -/
 def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
   | .mulNextFrame a b _ => need (st.has a && st.has b) st
   | .setNextFrame .. => some st
@@ -391,7 +405,9 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
   | .slot x _ dst => need (st.has x) (st.add dst)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
       need (st.has m0 && st.has m1 && st.has m2 && st.has m3 && st.hasRun tail 4 && st.has b8 &&
-        st.hasRun cap 4 && st.hasRun x0 2 && st.hasRun x1 2) (st.addRun out (keccakOutCount f))
+        st.hasRun cap 4 && st.hasRun x0 2 && st.hasRun x1 2 &&
+        (f.place.isNone || st.hasRun out (keccakOutCount f) || cur.any (keccakTie cx out f)))
+        (st.addRun out (keccakOutCount f))
 
 /-! ## The core walk -/
 
@@ -461,7 +477,8 @@ def seek (cx : MCx) (p : Atom → Bool) (st : MSt) (cs : List Stmt) : Option (MS
   if st.cur.any p then some (st, cs) else seekNext cx p st cs
 
 /-- An instruction, run: one that only a core atom justifies (a `DEREF` writing an unwritten
-destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. The
+destination, a `MUL` solving for a factor, a placed `KECCAK` into cells not all written) is of
+the atom `seek` finds, the others of none. The
 atom's tie holds only when every core hint passed has fired and every `HeapBuf` atom passed has
 its hint fired (so the steps before the atom are all on the executor's track). A jump table read
 runs only at an arm's exit, where its selector is the next `match`'s. -/
@@ -484,6 +501,9 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
         atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
       else plain
   | .slot .. => none
+  | .keccak _ _ _ _ _ _ _ out _ _ f =>
+      if f.place.isSome && !st.hasRun out (keccakOutCount f) then atom (keccakTie cx out f)
+      else plain
   | _ => plain
 
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints

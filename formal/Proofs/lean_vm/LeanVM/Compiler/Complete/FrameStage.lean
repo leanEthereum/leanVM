@@ -88,7 +88,7 @@ theorem matchCells_fatB (hI : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) {x 
   subst hC₂ hst₂
   refine FAt.bind (selfFp_fat hI hmain (le_trans h2 hn₁))
     fun sfp st₃ C₃ hs₃ hn₃ _ ⟨hf2, hflt, hlo₃, hr₃, hfw, hkb₃⟩ => ?_
-  refine FAt.bind (constCell_fatB (1, 0) (hI.kconst 1 0) (le_trans h2 (le_trans hn₁ hn₃)))
+  refine FAt.bind (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0) (le_trans h2 (le_trans hn₁ hn₃)))
     fun one st₄ C₄ hs₄ hn₄ _ ⟨ho2, holt, hlo₄, hr₄, how, hkb₄⟩ => ?_
   refine FAt.pure ⟨hns, hx2, lt_of_lt_of_le hxlt (le_trans hn₃ hn₄),
     fun Ψ hΨ => hxw Ψ (hs₃ Ψ (hs₄ Ψ hΨ)), hf2, lt_of_lt_of_le hflt hn₄,
@@ -117,7 +117,7 @@ theorem matchCells_fatC (hI : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) {x 
     fun lx' st₂ C₂ hs₂ hn₂ _ ⟨hy2, hylt, hlo₂, hr₂, hyw, hkb₂⟩ => ?_
   refine FAt.bind (selfFp_fat hI hmain (le_trans h2 (le_trans hn₁ hn₂)))
     fun sfp st₃ C₃ hs₃ hn₃ _ ⟨hf2, hflt, hlo₃, hr₃, hfw, hkb₃⟩ => ?_
-  refine FAt.bind (constCell_fatB (1, 0) (hI.kconst 1 0)
+  refine FAt.bind (constCell_fatB (1, 0, 0) (hI.kconst 1 0 0)
       (le_trans h2 (le_trans hn₁ (le_trans hn₂ hn₃))))
     fun one st₄ C₄ hs₄ hn₄ _ ⟨ho2, holt, hlo₄, hr₄, how, hkb₄⟩ => ?_
   refine FAt.pure ⟨⟨lx', rfl, hy2, lt_of_lt_of_le hylt (le_trans hn₃ hn₄),

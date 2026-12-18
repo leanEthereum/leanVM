@@ -149,7 +149,7 @@ def addsAfter (ads : List (V × V × V)) : Stmt → List (V × V × V)
 
 /-- Two words are equal, compared limb by limb (the kernel reduces `K`'s equality, not `E`'s). -/
 def sameW (w w' : E) : Bool :=
-  decide (w.limb 0 = w'.limb 0) && decide (w.limb 1 = w'.limb 1)
+  decide (w.limb 0 = w'.limb 0) && decide (w.limb 1 = w'.limb 1) && decide (w.limb 2 = w'.limb 2)
 
 /-- Two values are equal wherever the constants `env` hold: the same value, or two constants of
 one word. -/

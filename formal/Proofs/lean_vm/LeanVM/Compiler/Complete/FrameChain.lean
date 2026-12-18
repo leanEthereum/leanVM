@@ -465,7 +465,7 @@ theorem chainHead_match (hnew : PlaceNew ctx) (hok : OpOK Γ I Ag cl) (hI : I.Ok
         L.read (addressOfIndex (Γ.l.tablesBase + (st₃.tables.len + j))) =
           some (fwd I.hdr ⟨patchT I Ψ σ', kh⟩ (n + 1)) := fun κ L hL => by
       rw [hfe]
-      have := armsFills_mem "" st₃.tables.len bs 0 (pos + 3) j hjb
+      have := armsFills_mem 0 st₃.tables.len bs 0 (pos + 3) j hjb
       simp only [Nat.zero_add] at this
       exact fills_stage1 hFl this σ' Ψ kh κ L hL
     exact ⟨set_hw hr hn0 hfj, slot_hw hr (lt_trans hxlt hn0) hn1 hfx hsl1,

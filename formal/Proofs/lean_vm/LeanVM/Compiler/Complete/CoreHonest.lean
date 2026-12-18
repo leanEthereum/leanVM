@@ -196,7 +196,7 @@ theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : FMap (ℕ × ℕ)}
   have hcells := (placeFn_cells hpl (scoped_retShort hsc)).1 p _ hl
   have he := placeFn_inFrame _ _ _ _ _ _ hpl hsc r0 e hc0
   refine ⟨hcells.1, hcells.2, he.2, ?_⟩
-  have hne : ofK (addressOfIndex e) ≠ 0 := (map_ne_zero (algebraMap K E)).mpr (gpow_ne_zero e)
+  have hne : ofK (addressOfIndex e) ≠ 0 := ofK_addr_ne_zero e
   apply mul_right_cancel₀ hne
   rw [← hsh, hσ, ← ofK_mul]
   simp [addressOfIndex, pow_add]

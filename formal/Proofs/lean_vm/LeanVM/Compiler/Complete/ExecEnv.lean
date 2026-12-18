@@ -50,6 +50,8 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   log28 : logMem (X.T.total X.W.fsB) ≤ 28
   total28 : X.T.total X.W.fsB < 2 ^ 28
   moded : X.T.Moded X.W.core
+  /-- (f) -/
+  placed : X.T.PlacedZero X.W.core
   exact : X.T.Exact X.W.core X.rd
   streamsOf : StreamsOf (X.T.pops X.W.core X.rd) X.streams
   heapRuns : HeapRunsIn X.W.core X.T X.U

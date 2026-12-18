@@ -720,7 +720,7 @@ theorem stmtW_ret (hflush : FlushSegStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
       exact fun _ => wp_bind.mpr wp_failP
     · simp only [bind_assoc]
       unfold oneCell
-      refine FBAt.fat_bind (constCell_fat (1, 0) (hI.kconst 1 0)
+      refine FBAt.fat_bind (constCell_fat (1, 0, 0) (hI.kconst 1 0 0)
         (le_trans hinv.two (le_trans hn₁ hn₂)))
         fun one st₃ C₃ hs₃ hn₃ hl₃ _ hE₃ ⟨ho2, hon, _, hr₃, hoΨ⟩ => ?_
       have hE₃' := hE₂'.step hE₃ hs₃ hn₃ hl₃

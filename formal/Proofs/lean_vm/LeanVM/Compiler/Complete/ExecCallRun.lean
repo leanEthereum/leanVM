@@ -273,6 +273,7 @@ theorem Ok.op_run_m (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.bo
     simp [LOp.isJump] at hj
   obtain ⟨a2, hOA, hm2⟩ := LeanVM.Compiler.opIn_sound h hof hm hset hderef hload' hslot
     (fun x y z c _ hc => by cases hc) hjump
+    (placed_of_opIn h hof hm fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ ht => by simp at ht)
   obtain ⟨hg2, hn2, hc2⟩ := opAt_keeps hOA
   obtain ⟨-, -, hf, -⟩ := hX.code ho
   have hs : step X.prog X.L ⟨addressOfIndex (X.pc0 + pos), addressOfIndex X.fp⟩ =

@@ -516,7 +516,7 @@ theorem fnOf_spec {f : FnId} {tf : TracedFn} {pf : Placed} (h : W.fnOf f = some 
   · cases h
 
 theorem placed_names (hW : W.Compiled) :
-    W.placed.map (·.fn.name) = W.p.map (·.core.id) ∧ (W.p.map (·.core.id)).Nodup := by
+    W.placed.map (·.fn.id) = W.p.map (·.core.id) ∧ (W.p.map (·.core.id)).Nodup := by
   obtain ⟨placed, tables, hpp, -, -, -⟩ := lowerProgram_ok hW.1
   obtain ⟨-, -, hnd, -, hpf⟩ := placeProgram_ok hpp
   obtain ⟨-, hall⟩ := placeFns_spec _ _ hpf
@@ -535,10 +535,10 @@ theorem fnOf_of_mem (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) :
       have ht := List.find?_some h
       simp only [beq_iff_eq] at ht
       rw [eq_of_name hnd (List.mem_of_find?_eq_some h) htf ht]
-  have hmem : tf.core.id ∈ W.placed.map (·.fn.name) := by
+  have hmem : tf.core.id ∈ W.placed.map (·.fn.id) := by
     rw [hn]; exact List.mem_map_of_mem htf
   obtain ⟨pf, hpf, hpn⟩ := List.mem_map.mp hmem
-  cases h2 : W.placed.find? (·.fn.name == tf.core.id) with
+  cases h2 : W.placed.find? (·.fn.id == tf.core.id) with
   | none =>
     have := List.find?_eq_none.mp h2 pf hpf
     simp [hpn] at this
@@ -595,13 +595,44 @@ theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : 
     exact wp_pass fun _ _ => wp_estC (blockC _ _ c.f hcf)
   exact hw () st' hrun
 
+theorem blockCallees_append_right {g : FnId} {l₂ : List Stmt} (h : g ∈ Stmt.blockCallees l₂) :
+    ∀ l₁ : List Stmt, g ∈ Stmt.blockCallees (l₁ ++ l₂)
+  | [] => h
+  | s :: l₁ => by
+    rw [List.cons_append, Stmt.blockCallees]
+    exact List.mem_append_right _ (blockCallees_append_right h l₁)
+
+/-- A loop helper calls itself, at its closing `callIf`. -/
+theorem loop_self_callee {fn : Fn} (h : fn.loop = true) : fn.id ∈ Stmt.blockCallees fn.body := by
+  unfold Fn.loop at h
+  split at h
+  · next c g a rest hr =>
+    have hb : fn.body = rest.reverse ++ [.callIf c g a, .ret []] := by
+      rw [← List.reverse_reverse fn.body, hr]
+      simp
+    rw [beq_iff_eq] at h
+    rw [hb]
+    exact blockCallees_append_right (by simp [Stmt.blockCallees, Stmt.callees, h]) _
+  · cases h
+
+/-- **`main` is no loop helper** in a compiled program: a loop helper calls itself, and no function
+calls `main` (`no_main_call`'s check). -/
+theorem loop_ne_main (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) (hl : tf.core.loop = true) :
+    tf.core.id ≠ 1 := by
+  obtain ⟨pf, -, hpa⟩ := fnOf_of_mem hW htf
+  obtain ⟨ti, ti', h⟩ := placed_of hW htf hpa
+  obtain ⟨st', hrun, -, -, -, -, -⟩ := placeFn_ok h
+  have hw : wpP (placeBody tf) (ctxOf (loopTable W.p) (sigTable W.p) tf)
+      (initSt (loopTable W.p) ti tf) fun _ _ => tf.core.id ≠ 1 := by
+    unfold placeBody
+    exact wp_pass fun _ _ => wp_estC (blockC _ _ _ (loop_self_callee hl))
+  exact hw () st' hrun
+
 theorem tailKey_inj {a b : FnId} : tailKey a = tailKey b ↔ a = b := by
   unfold tailKey; omega
 
-theorem tailKey_size (f : FnId) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
-  unfold tailKey
-  rw [String.utf8ByteSize_append,
-    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
+theorem le_tailKey (f : FnId) : 2048 ≤ tailKey f := by
+  unfold tailKey; omega
 
 /-- **A phantom's frame** at the back end's data: its function's tail, when no function is named
 a tail key. -/
@@ -614,7 +645,8 @@ theorem fsB_tailKey (hnd : (W.p.map (·.core.id)).Nodup)
     intro g hg he
     have := hs g hg
     rw [beq_iff_eq] at he
-    rw [he, tailKey_size] at this
+    rw [he] at this
+    have := le_tailKey tf.core.id
     omega
   rw [h1]
   cases h2 : W.p.find? (fun g => tailKey g.core.id == tailKey tf.core.id) with

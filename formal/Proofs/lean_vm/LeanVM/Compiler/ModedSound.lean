@@ -353,7 +353,7 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
   | @keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f ins hins =>
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.and_eq_true, MSt.hasRun_iff] at hb
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, ht⟩, h8⟩, hc⟩, hx0⟩, hx1⟩ := hb
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, ht⟩, h8⟩, hc⟩, hx0⟩, hx1⟩, -⟩ := hb
       refine ⟨_, ⟨fun c => ?_, hplaced _ _ _ rfl, rfl⟩,
         hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
       unfold LeanVM.Prover.Exec.kCell

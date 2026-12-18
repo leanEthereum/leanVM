@@ -139,7 +139,7 @@ theorem exitTied_sel {cx : MCx} {xv : V} {f : ℕ} {pa : List PStmt} (h : exitTi
       PStmt.op.injEq, LOp.slot.injEq] at er
     obtain ⟨-, ⟨-, rfl, rfl, -⟩, -⟩ := er
     exact hs _ hcx
-  | _ :: _ :: _, hl, _ => simp at hl
+  | _ :: _ :: _, hl, _ => exact absurd hl (by simp)
 
 /-- An arm of the last stage: no exit reads a table. -/
 theorem exitLast_sel {pa : List PStmt} (h : exitLast pa = true) : X.SelExit pa 1 := by

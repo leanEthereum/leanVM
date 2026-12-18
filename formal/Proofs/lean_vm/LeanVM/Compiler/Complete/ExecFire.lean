@@ -14,6 +14,7 @@ public import LeanVM.Compiler.ModedHint
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Prover.Exec
+open LeanVM.Guest.Memory (splice)
 
 @[expose] public section
 
@@ -23,7 +24,7 @@ theorem hintOf_exec (rh : RHint) : LeanVM.Compiler.HintOf (.resolved rh) (execHi
   cases rh <;> constructor
 
 set_option linter.unusedTactic false in
-set_option linter.unreachableTactic false in
+set_option linter.extra.unreachableTactic false in
 theorem hintAt_grows {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {a a' : Track} {h : XHint}
     (hh : HintAt C M U fp a h a') : LeanVM.Compiler.Grows a a' := by
   intro c hc
@@ -52,7 +53,7 @@ def curInc (s : String) : XHint → ℕ
   | _ => 0
 
 set_option linter.unusedTactic false in
-set_option linter.unreachableTactic false in
+set_option linter.extra.unreachableTactic false in
 /-- A hint keeps the cursors but a witness's, which moves one entry on. -/
 theorem hintAt_cur {C : LeanVM.Prover.Exec.Ctx} {M : ℕ → E} {U fp : ℕ} {a a' : Track} {h : XHint}
     (hh : HintAt C M U fp a h a') :
@@ -221,7 +222,7 @@ theorem sameQ_destIn {st st' : MSt} {d : BitsDest} {pos len : ℕ} (h : destIn s
       · cases h
 
 set_option linter.unusedTactic false in
-set_option linter.unreachableTactic false in
+set_option linter.extra.unreachableTactic false in
 theorem lhintIn_keeps {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {lh : LHint}
     (h : lhintIn cx fired st lh = some st') : SameQ st st' := by
   cases lh with

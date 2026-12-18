@@ -183,20 +183,20 @@ theorem PoolW.grow (h : PoolW I Ψ locs sc) {locs' : VMap Loc}
   { h with loads := fun k o hk => ⟨(h.loads k o hk).1, fun ht => (h.loads k o hk).2
       fun t htm he => ht t htm (cellP_mono hl he)⟩ }
 
-theorem PoolW.insertConst (h : PoolW I Ψ locs sc) {k : ℕ × ℕ} {o : Cell}
+theorem PoolW.insertConst (h : PoolW I Ψ locs sc) {k : ℕ × ℕ × ℕ} {o : Cell}
     (ho : Ψ o = Core.word k.1 k.2.1 k.2.2) :
     PoolW I Ψ locs { sc with consts := sc.consts.insert k o } := by
   refine { h with consts := fun k' o' hk => ?_ }
-  rw [PMap.get?_insert] at hk
+  rw [TMap.get?_insert] at hk
   split at hk
   · next he => cases hk; subst he; exact ho
   · exact h.consts k' o' hk
 
-theorem PoolW.insertConstIfNew (h : PoolW I Ψ locs sc) {k : ℕ × ℕ} {o : Cell}
+theorem PoolW.insertConstIfNew (h : PoolW I Ψ locs sc) {k : ℕ × ℕ × ℕ} {o : Cell}
     (ho : Ψ o = Core.word k.1 k.2.1 k.2.2) :
     PoolW I Ψ locs { sc with consts := sc.consts.insertIfNew k o } := by
   refine { h with consts := fun k' o' hk => ?_ }
-  rw [PMap.get?_insertIfNew] at hk
+  rw [TMap.get?_insertIfNew] at hk
   split at hk
   · next he => cases hk; rw [he.1]; exact ho
   · exact h.consts k' o' hk
@@ -272,13 +272,12 @@ def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
       ∀ rd, FrameRd I Ψ rd → I.Rd rd → rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some I.fpw
   | .deref _ _ _ .pc => False
   | .jump oc od of => fw I Ψ oc = 0 ∧ IsInK (fw I Ψ od) ∧ IsInK (fw I Ψ of)
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc =>
-      KeccakCellsRelation
-        (fun c : Fin 13 => fw I Ψ (keccakInOff m0 m1 m2 m3 tail b8 cap c)) inOdd
-        (fun c : Fin 13 => fw I Ψ (out + c.val)) outOdd oc
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+      KeccakHolds f ((List.range 17).map fun c => fw I Ψ (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c))
+        ((List.range (keccakOutCount f)).map fun k => fw I Ψ (out + k))
   | .slot _ _ _ => False
   | .mulNextFrame _ _ _ => False
-  | .setNextFrame _ _ _ => False
+  | .setNextFrame _ _ _ _ => False
 
 /-! ## The on-path specification of a placement action -/
 
@@ -536,7 +535,7 @@ theorem constCell_fat (k : ℕ × ℕ × ℕ) (hkw : I.kw (.const k.1 k.2.1 k.2.
     have hsc := hc.cells.mono (Nat.le_succ st.next)
     refine ⟨fun Ψ => C Ψ ∧ Ψ st.next = Core.word k.1 k.2.1 k.2.2, ⟨assign_sat hc.blind hw le_rfl hc.sat,
       assign_blind hc.blind hw le_rfl, fun Ψ hΨ => (hc.pools Ψ hΨ.1).insertConst hΨ.2,
-      { hsc with consts := pmap_insert_imp hsc.consts hg }⟩,
+      { hsc with consts := tmap_insert_imp hsc.consts hg }⟩,
       fun Ψ h => h.1, Nat.le_succ _, LocsLe.refl _, ?_, h2, Nat.lt_succ_self _, rfl, rfl,
       fun Ψ h => h.2⟩
     refine ⟨[.op st.pending.toList (.set st.next (.const k.1 k.2.1 k.2.2))], by simp,

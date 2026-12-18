@@ -173,7 +173,7 @@ def LearnOK (learn : Cell → Scope → Scope) (mk : Cell → LOp) : Prop :=
   ∀ o sc, (learn o sc).mats = sc.mats ∧ ∀ k o', (learn o sc).muls.get? k = some o' →
     sc.muls.get? k = some o' ∨ (o' = o ∧ ∃ a b, mk o = .mul a b o)
 
-theorem learnOK_consts {mk : Cell → LOp} {k : ℕ × ℕ} :
+theorem learnOK_consts {mk : Cell → LOp} {k : ℕ × ℕ × ℕ} :
     LearnOK (fun o sc => { sc with consts := sc.consts.insert k o }) mk :=
   fun _ _ => ⟨rfl, fun _ _ h => Or.inl h⟩
 
@@ -368,7 +368,7 @@ theorem emitOp_pk {o : LOp} : PKAt ctx st (emitOp o) := by
   pk_straight
 
 
-theorem constCell_pk {k : ℕ × ℕ} : PKAt ctx st (constCell k) := by
+theorem constCell_pk {k : ℕ × ℕ × ℕ} : PKAt ctx st (constCell k) := by
   rw [constCell_eq]
   exact pooledCell_pk learnOK_consts
 

@@ -284,7 +284,7 @@ theorem emitOp_mono {o : LOp} : MonoAt ctx st (emitOp o) := by
   mono_straight
 
 
-theorem constCell_mono {k : ℕ × ℕ} : MonoAt ctx st (constCell k) := by
+theorem constCell_mono {k : ℕ × ℕ × ℕ} : MonoAt ctx st (constCell k) := by
   unfold constCell
   mono_straight
 
@@ -847,7 +847,7 @@ theorem emitOp_keep {o : LOp} : KeepAt ctx st (emitOp o) := by
   keep_straight
 
 
-theorem constCell_keep {k : ℕ × ℕ} : KeepAt ctx st (constCell k) := by
+theorem constCell_keep {k : ℕ × ℕ × ℕ} : KeepAt ctx st (constCell k) := by
   unfold constCell
   keep_straight
 

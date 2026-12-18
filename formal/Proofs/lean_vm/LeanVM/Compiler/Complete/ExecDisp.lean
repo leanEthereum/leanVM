@@ -256,7 +256,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   obtain ⟨hsz0, -⟩ := compileTraced_program hp0 hWp0 hl0
   have hWc : X.W.Compiled := compiled_of_checked hW0 (hsz0.symm.trans hs0)
   have hstat := dispatch_static hW0 htfX hpa hds
-  obtain ⟨hdok, hncont⟩ : dispatchOk (callees, nfp, x) = true ∧ callees.contains X.tf.core.id = false := by
+  obtain ⟨hdok, hncont⟩ : dispatchOk (loopTable X.W.p) (callees, nfp, x) = true ∧ callees.contains X.tf.core.id = false := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true] at hl
     simpa using hl.1.2 _ hds
@@ -504,8 +504,9 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
         simp only [dispatchOk, Bool.and_eq_true, List.all_eq_true] at hdok
         have := hdok.1 callees[j] (List.getElem_mem hj)
         simp only [registeredFn, Bool.and_eq_true] at hreg
-        rw [hfn, hgn] at hreg
-        simp [hreg.1] at this
+        have hcon := loopTable_contains.mpr ⟨tf, htf, rfl, hreg.1⟩
+        rw [hfn, hgn] at hcon
+        simp [hcon] at this
     tables := hI4.tables
     written := hpre'
     ret := fun _ => ⟨X.pc0 + (pos + args.length + 5), X.fp, by

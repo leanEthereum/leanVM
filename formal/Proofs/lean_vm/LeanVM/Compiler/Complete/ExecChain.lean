@@ -587,6 +587,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
   have T0 := hX.op_run (P := True) (KJ := fun _ _ => False) h0 ⟨hset, trivial⟩ (fun _ _ h => h.elim)
     (fun _ _ _ h => by cases h) hhint hg2 hI2 (st' := st2.add join) (cur := none) rfl
     (fun o1 o2 o3 hl b hb hbU => hload0 o1 o2 o3 hl b hb hbU a2) (fun _ _ _ _ h => by cases h)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h)
   refine TOut.bind (T0.mono (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h.elim) (fun _ h => h.elim))
     (fun a1 hN1 => ?_) (fun _ _ _ (h : False ∧ _) => h.1.elim)
   -- the first table read
@@ -595,6 +596,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     (fun x' first' dst' he => by cases he; exact hsel0) (hnoh1 a1) (grows_refl _) hN1.2
     (st' := (st2.add join).add entry) (cur := none) (by simp [opIn, need, hx3])
     (fun o1 o2 o3 hl b hb hbU => hload0 o1 o2 o3 hl b hb hbU a1) (fun _ _ _ _ h => by cases h)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h)
   refine TOut.bind (T1.mono (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h.elim) (fun _ h => h.elim))
     (fun a3 hN3 => ?_) (fun _ _ _ (h : False ∧ _) => h.1.elim)
   -- the jump into the first stage
@@ -609,6 +611,7 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     (fun _ _ _ h => by cases h) (hnoh2 a3) (grows_refl _) hN3.2
     (st' := (st2.add join).add entry) (cur := none) (by simp [opIn, need, hcells])
     (fun o1 o2 o3 hl b hb hbU => hload0 o1 o2 o3 hl b hb hbU a3) (fun _ _ _ _ h => by cases h)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ h => by cases h)
   refine TOut.bindJB (T2.mono (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h.elim) (fun _ h => h.elim))
     (hX.end_lt h0 (by simp [stmtSize] at hall; omega)) hX.fp_lt (fun _ (h : False ∧ _) => h.1.elim)
     (fun d f a4 pc1 fp1 hk e1 e2 hpc hfp _ => ?_)

@@ -457,7 +457,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
           have hj := hwr (i + 1) _ (loopPre_get_arg X.f nfp entry one args consts hi)
           unfold nextArg at hj
           split at hj
-          · exact hj.2 _ _ _ rfl
+          · exact hj.2 _ _ _ _ rfl
           · exact hj.1 _ _ _ rfl
         · rw [hparl]
           exact (hwr _ _ (loopPre_get X.f nfp entry one args consts).1).1 nfp one _ rfl
