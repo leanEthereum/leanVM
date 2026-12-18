@@ -1,0 +1,32 @@
+name = "field-asm"
+version = "0.1.0"
+defaultTargets = ["FieldAsm"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The fragments' contracts (`Bridge/FieldAsm`).
+[[require]]
+name = "bridge"
+path = "../../Bridge"
+
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+# The carry-less product's algebra.
+[[require]]
+name = "fast"
+path = "../fast"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/tcoratger/kraken"
+rev = "8d0778eb31222755d64b364b7eb561fb47ec3f53"
+
+[[lean_lib]]
+name = "FieldAsm"
+roots = ["FieldAsm.X64", "FieldAsm.Arm"]
+globs = ["FieldAsm.X64", "FieldAsm.Arm", "FieldAsm.Common.+"]

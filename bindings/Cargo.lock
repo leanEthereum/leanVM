@@ -204,6 +204,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "field"
+version = "0.1.0"
+
+[[package]]
+name = "field_armaes"
+version = "0.1.0"
+
+[[package]]
+name = "field_armsha3"
+version = "0.1.0"
+
+[[package]]
+name = "field_x86avx2"
+version = "0.1.0"
+
+[[package]]
+name = "field_x86v3clmul"
+version = "0.1.0"
+
+[[package]]
+name = "field_x86v3gfni"
+version = "0.1.0"
+
+[[package]]
+name = "field_x86v4"
+version = "0.1.0"
+
+[[package]]
+name = "field_x86v4gfni"
+version = "0.1.0"
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -867,6 +899,7 @@ checksum = "c33a9471896f1c69cecef8d20cbe2f7accd12527ce60845ff44c153bb2a21b49"
 name = "primitives"
 version = "0.1.0"
 dependencies = [
+ "field",
  "keccak256",
  "parallel",
  "verifier",
@@ -876,6 +909,7 @@ dependencies = [
 name = "primitives_armaes"
 version = "0.1.0"
 dependencies = [
+ "field_armaes",
  "keccak256_armaes",
  "parallel",
  "verifier",
@@ -885,6 +919,7 @@ dependencies = [
 name = "primitives_armsha3"
 version = "0.1.0"
 dependencies = [
+ "field_armsha3",
  "keccak256_armsha3",
  "parallel",
  "verifier",
@@ -894,6 +929,7 @@ dependencies = [
 name = "primitives_x86avx2"
 version = "0.1.0"
 dependencies = [
+ "field_x86avx2",
  "keccak256_x86avx2",
  "parallel",
  "verifier",
@@ -903,6 +939,7 @@ dependencies = [
 name = "primitives_x86v3clmul"
 version = "0.1.0"
 dependencies = [
+ "field_x86v3clmul",
  "keccak256_x86v3clmul",
  "parallel",
  "verifier",
@@ -912,6 +949,7 @@ dependencies = [
 name = "primitives_x86v3gfni"
 version = "0.1.0"
 dependencies = [
+ "field_x86v3gfni",
  "keccak256_x86v3gfni",
  "parallel",
  "verifier",
@@ -921,6 +959,7 @@ dependencies = [
 name = "primitives_x86v4"
 version = "0.1.0"
 dependencies = [
+ "field_x86v4",
  "keccak256_x86v4",
  "parallel",
  "verifier",
@@ -930,6 +969,7 @@ dependencies = [
 name = "primitives_x86v4gfni"
 version = "0.1.0"
 dependencies = [
+ "field_x86v4gfni",
  "keccak256_x86v4gfni",
  "parallel",
  "verifier",

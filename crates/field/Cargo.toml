@@ -1,0 +1,14 @@
+[package]
+name = "field"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The fields K and E of leanVM: on x86-64 with AVX and PCLMULQDQ and on AArch64 with AES, products by assembly proved in Lean"
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest.workspace = true

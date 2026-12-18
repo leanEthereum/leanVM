@@ -70,7 +70,7 @@ BASES = ("Spec", "Security", "Bridge")
 CODEOWNED = ("Bridge",)
 # The roots `Bridge/` may import beside `Spec`.
 BRIDGE_ROOTS = {"Init", "Mathlib", "Kraken"}
-# The modules of `Bridge/` that it may import, beside its statements (`Bridge.{Sphincs,Xmss}Asm.Statement.*`) and its
+# The modules of `Bridge/` that it may import, beside its statements (`BRIDGE_STATEMENTS`) and its
 # ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout and the `.rodata` labels.
 BRIDGE_MODS = {
     "Bridge.Elf.ReadRegions",
@@ -93,12 +93,15 @@ BRIDGE_MODS = {
     "Bridge.NativeRustcX64.Rodata.Names",
     "Bridge.NativeRustcArm.Rodata.Names",
 }
+# The statements, by prefix.
+BRIDGE_STATEMENTS = ("Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.", "Bridge.FieldAsm.Statement.")
 # The ingested assembly, by prefix.
 BRIDGE_CODE = (
     "Bridge.NativeRustcX64.Code.",
     "Bridge.NativeRustcArm.Code.",
     "Bridge.NativeRustcX64.Wrapper.Code.",
     "Bridge.NativeRustcArm.Wrapper.Code.",
+    "Bridge.FieldAsm.Code.",
 )
 # The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
 # and from the ingestion.
@@ -107,6 +110,9 @@ BRIDGE_INGEST = {
     "Bridge.RustcIngest.Command",
     "Bridge.RustcIngest.X64",
     "Bridge.RustcIngest.Arm",
+    "Bridge.FieldAsm.Ingest",
+    "Bridge.FieldAsm.IngestArm",
+    "Bridge.FieldAsm.IngestWords",
 }
 BRIDGE_INGEST_ROOTS = {"Lean", "Batteries"}
 
@@ -251,7 +257,7 @@ def lean_files(top: str):
 def allowed_in_bridge(src: str, module: str) -> bool:
     """Whether the module `src` of `Bridge/` may import `module`. The ingested assembly is the modules of
     `BRIDGE_CODE` and those that import them all (`Bridge.NativeRustcX64.Code`)."""
-    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.")):
+    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", *BRIDGE_STATEMENTS)):
         return True
     if module in BRIDGE_MODS or module.startswith(BRIDGE_CODE):
         return True

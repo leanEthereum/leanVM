@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the five proof
-# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`) as .github/workflows/lean.yml
-# does, one after another, each in its own directory with its own manifest, then lean_vm against this
-# repository's Rust (`leanvm`). The files derived from the guest are not committed: the first build that reads
-# them writes them (`regen-guest.sh`), so
+# Builds and checks the statement's three packages, `Spec`, `Security` and `Bridge`, and the six proof
+# projects under `Proofs/` (`fast`, `common`, `lean_vm`, `elf`, `lean_sig_asm`, `field_asm`) as
+# .github/workflows/lean.yml does, one after another, each in its own directory with its own manifest,
+# then lean_vm against this repository's Rust (`leanvm`). The files derived from the guest are not
+# committed: the first build that reads them writes them (`regen-guest.sh`), so
 # `statement`, `lean_vm`, `leanvm` and `lean` need cargo; `lean_sig_asm` and `lean` need rustup, for the
 # pinned assembly (`Bridge/rustc/build.sh --check`). `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [leanvm]
-#   (default: all six; `lean` is the first five, the first three built together first, and `vectors` is `leanvm`)
+#   ./check-all.sh [lean] [vectors] [statement] [common] [lean_vm] [elf] [lean_sig_asm] [field_asm] [leanvm]
+#   (default: all seven; `lean` is the first six, the first three built together first, and `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -322,7 +322,7 @@ modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' 
 # directory (`srcDir = ".."`): `../Bridge/Elf/Infix.lean`.
 bridge() {
   no_escapes Bridge
-  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|Elf|RustcIngest|Native)'
+  build Bridge '\.\./Bridge/(SphincsAsm|XmssAsm|Elf|RustcIngest|Native|FieldAsm)'
 }
 elf() {
   local axioms_in=""
@@ -415,6 +415,24 @@ lean_sig_asm() {
   axioms Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
   fast_check Proofs/lean_sig_asm
   if wants elf; then replay Bridge Proofs/elf Proofs/lean_sig_asm; else replay Bridge Proofs/lean_sig_asm; fi
+}
+
+# The x86-64 and AArch64 field fragments that `crates/field` inlines (`Bridge/FieldAsm`), proved in their own workspace.
+field_asm() {
+  local axioms_in=""
+  no_escapes Proofs/fast
+  no_escapes Proofs/field_asm
+  lakefiles
+  bridge
+  if once field-operand-scan; then
+    step "field-operand-scan: each asm! of crates/field binds the registers of its fragment's contract"
+    bash tools/test-field-operand-scan.sh >&2 || fail "field-operand-scan.py misses a planted mismatch"
+    python3 -I tools/field-operand-scan.py .. || fail "an asm! of crates/field and its contract"
+  fi
+  build Proofs/field_asm 'FieldAsm'
+  axioms Proofs/field_asm FieldAsm.X64 FieldAsm.X64.theorems_hold
+  axioms Proofs/field_asm FieldAsm.Arm FieldAsm.Arm.theorems_hold
+  if wants elf || wants lean_sig_asm; then replay Proofs/field_asm; else replay Bridge Proofs/field_asm; fi
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
@@ -579,16 +597,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common lean_vm elf lean_sig_asm) ;;
+    lean) projects+=(together statement common lean_vm elf lean_sig_asm field_asm) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common lean_vm elf lean_sig_asm field_asm leanvm)
 # what the early build takes the early part of: the lean_vm builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -599,7 +617,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | lean_vm | elf | lean_sig_asm | leanvm) "$p" ;;
+    together | statement | common | lean_vm | elf | lean_sig_asm | field_asm | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

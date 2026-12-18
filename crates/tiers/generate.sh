@@ -21,13 +21,14 @@ armaes aarch64 +aes
 # The features the copied sources gate code on, per architecture; `avx` and `ssse3` come with `avx2`, and `sse2` and
 # `neon` are in every target's baseline but soft-float ones, which no tier is.
 gated="
-x86_64 avx2 pclmulqdq bmi2 vpclmulqdq gfni avx512f avx512bw avx512vbmi
+x86_64 avx2 pclmulqdq vpclmulqdq gfni avx512f avx512bw avx512vl avx512vbmi
 aarch64 aes sha3
 "
 # A copied crate, its sources under crates/, and its dependencies.
 crates="
 keccak256 keccak256
-primitives prover/primitives keccak256 parallel verifier
+field field
+primitives prover/primitives keccak256 parallel verifier field
 fiat_shamir_prover prover/fiat_shamir_prover verifier keccak256 parallel primitives
 pcs prover/pcs parallel primitives fiat_shamir_prover tracing verifier
 keccak_gkr prover/keccak_gkr parallel primitives pcs fiat_shamir_prover tracing verifier

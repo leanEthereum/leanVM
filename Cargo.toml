@@ -1,5 +1,6 @@
 [workspace]
 members = [
+    "crates/field",
     "crates/verifier",
     "crates/allocator",
     "crates/bench_harness",
@@ -37,6 +38,7 @@ too_many_arguments = "allow"
 [workspace.dependencies]
 allocator = { path = "crates/allocator" }
 bench_harness = { path = "crates/bench_harness" }
+field = { path = "crates/field" }
 verifier = { path = "crates/verifier" }
 keccak256 = { path = "crates/keccak256" }
 fiat_shamir_prover = { path = "crates/prover/fiat_shamir_prover" }
@@ -55,6 +57,7 @@ keccak_gkr = { path = "crates/prover/keccak_gkr" }
 lean_vm_core = { path = "crates/prover/lean_vm_core" }
 dispatch = { path = "crates/dispatch" }
 libc = "0.2"
+proptest = { version = "1.12", default-features = false, features = ["std"] }
 rand = "0.9"
 sha3 = "0.11"
 tikv-jemalloc-sys = "0.7"

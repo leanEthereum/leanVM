@@ -26,7 +26,7 @@ const TABLE: &[(&str, &[&str])] = &[
 ];
 
 #[cfg(target_arch = "x86_64")]
-const GATED: &[&str] = &["avx2", "pclmulqdq", "bmi2", "vpclmulqdq", "gfni", "avx512f", "avx512bw", "avx512vbmi"];
+const GATED: &[&str] = &["avx2", "pclmulqdq", "vpclmulqdq", "gfni", "avx512f", "avx512bw", "avx512vl", "avx512vbmi"];
 
 #[cfg(target_arch = "x86_64")]
 fn on_cpu(feature: &str) -> bool {

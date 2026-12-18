@@ -26,6 +26,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 keccak256 = { package = "keccak256_armaes", path = "../keccak256" }
 parallel = { path = "../../../prover/parallel" }
 verifier = { path = "../../../verifier" }
+field = { package = "field_armaes", path = "../field" }
 
 [features]
 test-util = []

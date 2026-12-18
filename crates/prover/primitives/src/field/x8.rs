@@ -10,10 +10,13 @@ use core::arch::x86_64::*;
 use core::mem::MaybeUninit;
 use core::ops::{Add, AddAssign, BitXor, BitXorAssign, Mul};
 
-use super::gf2_64::{F64, reduce};
-use super::gf2_64x3::F192;
-use super::gf2_64x3::x86_64::{fold, reduce_halves512};
+use super::gf2_64::F64;
+use super::gf2_64x3::{F192, F192Unreduced};
 use crate::simd::transpose8;
+
+// The fragments of crate `field` this module inlines are built only with avx512bw.
+#[cfg(not(target_feature = "avx512bw"))]
+compile_error!("the eight-lane kernels need avx512bw, which every CPU with avx512f and vpclmulqdq has");
 
 /// Eight elements; register `k` is coefficient `k` of lanes `0..8`.
 #[derive(Clone, Copy, Debug)]
@@ -29,7 +32,19 @@ pub struct Sum8([__m512i; 3]);
 
 /// Eight `K` elements in one register.
 #[derive(Clone, Copy, Debug)]
+#[repr(transparent)]
 pub struct F64x8(__m512i);
+
+// SAFETY: `repr(transparent)` over a vector, which has no invalid bit pattern.
+unsafe impl crate::Plain for F64x8 {}
+
+/// Unreduced products of eight elements, lane by lane: block `j` of `even[k]` is the 128-bit coefficient `k` of lane
+/// `2j`, and of `odd[k]` of lane `2j + 1`.
+#[derive(Clone, Copy, Debug)]
+pub struct Acc8 {
+    even: [__m512i; 3],
+    odd: [__m512i; 3],
+}
 
 /// Per-lane unreduced sums of mixed products `c · k`, `c ∈ E` and `k ∈ K`.
 #[derive(Clone, Copy, Debug)]
@@ -242,31 +257,24 @@ impl F192x8 {
         Self(std::array::from_fn(|k| select(a.0[k], HI, b.0[k]))).write(&mut halves[1]);
     }
 
-    /// The even-lane and odd-lane unreduced products, y-folded.
+    /// The lane-wise products, unreduced.
     #[inline(always)]
-    fn products(self, b: Self) -> ([__m512i; 3], [__m512i; 3]) {
-        let [a0, a1, a2] = self.0;
-        let [b0, b1, b2] = b.0;
-        let xa = [a0, a1, a2, xor(a0, a1), xor(a0, a2), xor(a1, a2)];
-        let xb = [b0, b1, b2, xor(b0, b1), xor(b0, b2), xor(b1, b2)];
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-        let (even, odd) = unsafe {
-            (
-                std::array::from_fn::<_, 6, _>(|i| _mm512_clmulepi64_epi128::<0x00>(xa[i], xb[i])),
-                std::array::from_fn::<_, 6, _>(|i| _mm512_clmulepi64_epi128::<0x11>(xa[i], xb[i])),
-            )
-        };
-        let [p0, p1, p2, p01, p02, p12] = even;
-        let even = fold(p0, p1, p2, p01, p02, p12, xor);
-        let [p0, p1, p2, p01, p02, p12] = odd;
-        (even, fold(p0, p1, p2, p01, p02, p12, xor))
+    pub fn mul_unreduced(self, b: Self) -> Acc8 {
+        let (even, odd) = ::field::x8::e8_mul_unreduced(self.0, b.0);
+        Acc8 { even, odd }
+    }
+
+    /// The lane-wise products by `k`, unreduced.
+    #[inline(always)]
+    pub fn mul_base_unreduced(self, k: F64x8) -> Acc8 {
+        let (even, odd) = ::field::x8::mixed8_mul(self.0, k.0);
+        Acc8 { even, odd }
     }
 
     /// The lane-wise products, summed over the lanes and left unreduced.
     #[inline(always)]
     pub fn mul_sum(self, b: Self) -> Sum8 {
-        let (even, odd) = self.products(b);
-        Sum8(std::array::from_fn(|k| xor(even[k], odd[k])))
+        Sum8(::field::x8::e8_mul_sum(self.0, b.0))
     }
 }
 
@@ -285,13 +293,20 @@ impl AddAssign for F192x8 {
     }
 }
 
+/// The embedding of the base field.
+impl From<F64x8> for F192x8 {
+    #[inline(always)]
+    fn from(k: F64x8) -> Self {
+        let zero = crate::simd::from_words([0; 8]);
+        Self([k.0, zero, zero])
+    }
+}
+
 impl Mul for F192x8 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        let (even, odd) = self.products(rhs);
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq, and `f192x8` requires avx512bw with them.
-        Self(std::array::from_fn(|k| unsafe { reduce_halves512(even[k], odd[k]) }))
+        Self(::field::x8::e8_mul(self.0, rhs.0))
     }
 }
 
@@ -302,16 +317,8 @@ impl Sum8 {
     /// The lane sum, reduced.
     #[inline]
     pub fn reduce(self) -> F192 {
-        let [c0, c1, c2] = self.0.map(|s| {
-            // SAFETY: the module's cfg enables avx512f.
-            let words: [u64; 8] = unsafe { std::mem::transmute(s) };
-            let (lo, hi) = (
-                words[0] ^ words[2] ^ words[4] ^ words[6],
-                words[1] ^ words[3] ^ words[5] ^ words[7],
-            );
-            reduce(u128::from(hi) << 64 | u128::from(lo))
-        });
-        F192::new(c0, c1, c2)
+        let e = ::field::x8::sum8_reduce(self.0);
+        F192::new(e.c0, e.c1, e.c2)
     }
 }
 
@@ -331,6 +338,12 @@ impl BitXorAssign for Sum8 {
 }
 
 impl F64x8 {
+    /// Eight consecutive elements, under `f192x8`'s name.
+    #[inline(always)]
+    pub fn from_array(k: &[F64; 8]) -> Self {
+        Self::load(k)
+    }
+
     #[inline(always)]
     pub fn new(k: [F64; 8]) -> Self {
         Self::load(&k)
@@ -354,17 +367,72 @@ impl F64x8 {
     }
 }
 
+impl Add for F64x8 {
+    type Output = Self;
+    #[inline(always)]
+    fn add(self, rhs: Self) -> Self {
+        Self(xor(self.0, rhs.0))
+    }
+}
+
+impl Acc8 {
+    /// No product.
+    pub const ZERO: Self = Self {
+        even: [crate::simd::from_words([0; 8]); 3],
+        odd: [crate::simd::from_words([0; 8]); 3],
+    };
+
+    /// The sum of the eight lanes, reduced.
+    #[inline]
+    pub fn reduce(self) -> F192 {
+        let e = ::field::x8::sum8_reduce(std::array::from_fn(|k| xor(self.even[k], self.odd[k])));
+        F192::new(e.c0, e.c1, e.c2)
+    }
+
+    /// Every lane reduced on its own.
+    #[inline(always)]
+    pub fn reduce_lanes(self) -> F192x8 {
+        F192x8(::field::x8::mixed8_reduce(self.even, self.odd))
+    }
+}
+
+impl From<F192Unreduced> for Acc8 {
+    /// One scalar product, in lane 0.
+    #[inline]
+    fn from(u: F192Unreduced) -> Self {
+        let lane = |[lo, hi]: [u64; 2]| crate::simd::from_words([lo, hi, 0, 0, 0, 0, 0, 0]);
+        let [c0, c1, c2] = u.coeffs();
+        Self {
+            even: [lane(c0), lane(c1), lane(c2)],
+            odd: Self::ZERO.odd,
+        }
+    }
+}
+
+impl BitXorAssign for Acc8 {
+    #[inline(always)]
+    fn bitxor_assign(&mut self, rhs: Self) {
+        for k in 0..3 {
+            self.even[k] = xor(self.even[k], rhs.even[k]);
+            self.odd[k] = xor(self.odd[k], rhs.odd[k]);
+        }
+    }
+}
+
+impl BitXor for Acc8 {
+    type Output = Self;
+    #[inline(always)]
+    fn bitxor(mut self, rhs: Self) -> Self {
+        self ^= rhs;
+        self
+    }
+}
+
 impl Mul for F64x8 {
     type Output = Self;
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-        Self(unsafe {
-            reduce_halves512(
-                _mm512_clmulepi64_epi128::<0x00>(self.0, rhs.0),
-                _mm512_clmulepi64_epi128::<0x11>(self.0, rhs.0),
-            )
-        })
+        Self(::field::x8::k8_mul(self.0, rhs.0))
     }
 }
 
@@ -384,96 +452,111 @@ impl Mixed8 {
     /// Add `c[i] · k[i]` to lane `i`.
     #[inline(always)]
     pub fn add(&mut self, c: F192x8, k: F64x8) {
-        for i in 0..3 {
-            // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
-            unsafe {
-                self.even[i] = xor(self.even[i], _mm512_clmulepi64_epi128::<0x00>(c.0[i], k.0));
-                self.odd[i] = xor(self.odd[i], _mm512_clmulepi64_epi128::<0x11>(c.0[i], k.0));
-            }
-        }
+        ::field::x8::mixed8_add(&mut self.even, &mut self.odd, c.0, k.0);
     }
 
     #[inline(always)]
     pub fn reduce(self) -> F192x8 {
-        // SAFETY: the module's cfg enables avx512f and vpclmulqdq, and `f192x8` requires avx512bw with them.
-        F192x8(std::array::from_fn(|i| unsafe {
-            reduce_halves512(self.even[i], self.odd[i])
-        }))
+        F192x8(::field::x8::mixed8_reduce(self.even, self.odd))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use crate::field::arb::{f64x8, f192, f192_uniform, f192x8};
+    use proptest::array::uniform8;
+    use proptest::collection::vec;
+    use proptest::prelude::*;
 
-    fn elements(rng: &mut impl Rng) -> [F192; 8] {
-        let mut e: [F192; 8] = rng.random();
-        e[3] = F192::new(u64::MAX, u64::MAX, u64::MAX);
-        e[5] = F192::ZERO;
-        e[6] = F192::new(1 << 63, 1 << 63, 1 << 63);
-        e
-    }
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(2048))]
 
-    #[test]
-    fn lanes_match_scalar() {
-        let mut rng = StdRng::seed_from_u64(17);
-        for _ in 0..200 {
-            let (a, b) = (elements(&mut rng), elements(&mut rng));
+        #[test]
+        fn lane_products_and_sums_match_scalar(a in f192x8(), b in f192x8(), c in f192()) {
             let (va, vb) = (F192x8::load(&a), F192x8::load(&b));
-            assert_eq!(va.to_array(), a);
-            assert_eq!((va * vb).to_array(), std::array::from_fn(|i| a[i] * b[i]));
-            assert_eq!((va + vb).to_array(), std::array::from_fn(|i| a[i] + b[i]));
-            let dot = (0..8).map(|i| a[i] * b[i]).sum();
-            assert_eq!(va.mul_sum(vb).reduce(), dot);
-            assert_eq!((va.mul_sum(vb) ^ vb.mul_sum(va)).reduce(), F192::ZERO);
-            assert_eq!(F192x8::splat(a[0]).to_array(), [a[0]; 8]);
+            // Lane-wise sum, product, product by y and broadcast.
+            prop_assert_eq!((va + vb).to_array(), std::array::from_fn(|i| a[i] + b[i]));
+            let mut sum = va;
+            sum += vb;
+            prop_assert_eq!(sum.to_array(), std::array::from_fn(|i| a[i] + b[i]));
+            prop_assert_eq!((va * vb).to_array(), std::array::from_fn(|i| a[i] * b[i]));
+            prop_assert_eq!(va.mul_y().to_array(), a.map(|x| x * F192::Y));
+            prop_assert_eq!(F192x8::splat(c).to_array(), [c; 8]);
+            // The lane sum of the products, reduced once, and the sum of two such sums.
+            let dot = |x: &[F192; 8], y: &[F192; 8]| (0..8).map(|i| x[i] * y[i]).sum::<F192>();
+            prop_assert_eq!(va.mul_sum(vb).reduce(), dot(&a, &b));
+            let vc = F192x8::splat(c);
+            let mut acc = Sum8::ZERO;
+            acc ^= va.mul_sum(vb);
+            prop_assert_eq!((acc ^ vc.mul_sum(va)).reduce(), dot(&a, &b) + dot(&[c; 8], &a));
+        }
 
-            let (even, odd) = F192x8::even_odd(va, vb);
+        #[test]
+        fn mixed_products_match_scalar(c in f192(), a in f192x8(), k in f64x8(), l in f64x8()) {
+            // K lanes: the product and the broadcast.
+            let (vk, vl) = (F64x8::new(k), F64x8::load(&l));
+            prop_assert_eq!(vk.to_array(), k);
+            prop_assert_eq!((vk * vl).to_array(), std::array::from_fn(|i| k[i] * l[i]));
+            prop_assert_eq!((vk * F64x8::splat(l[0])).to_array(), k.map(|k| k * l[0]));
+            // Three mixed products per lane, by a broadcast and by lanes, summed before the one reduction.
+            let mut acc = Mixed8::default();
+            acc.add(F192x8::splat(c), vk);
+            acc.add(F192x8::splat(a[1]), vk * vl);
+            acc.add(F192x8::load(&a), vl);
+            let want = std::array::from_fn(|i| c.mul_base(k[i]) + a[1].mul_base(k[i] * l[i]) + a[i].mul_base(l[i]));
+            prop_assert_eq!(acc.reduce().to_array(), want);
+        }
+
+        #[test]
+        fn loads_stores_and_lane_selections_place_every_lane(
+            a in uniform8(f192_uniform()),
+            b in uniform8(f192_uniform()),
+        ) {
+            let (va, vb) = (F192x8::load(&a), F192x8::load(&b));
+            // Load, then store, write and the array view, round trip.
+            prop_assert_eq!(va.to_array(), a);
+            prop_assert_eq!(F192x8::from_array(&a).to_array(), a);
+            let mut stored = [F192::ZERO; 8];
+            va.store(&mut stored);
+            prop_assert_eq!(stored, a);
+            let mut written = [MaybeUninit::uninit(); 8];
+            va.write(&mut written);
+            // SAFETY: `write` writes all eight.
+            prop_assert_eq!(unsafe { written.assume_init_ref() }, &a);
+            // Even then odd lanes of the concatenation a ++ b, and the interleaved store that undoes it.
             let both: Vec<F192> = a.iter().chain(&b).copied().collect();
-            assert_eq!(even.to_array(), std::array::from_fn(|i| both[2 * i]));
-            assert_eq!(odd.to_array(), std::array::from_fn(|i| both[2 * i + 1]));
-            let mut stored = [MaybeUninit::uninit(); 16];
-            F192x8::store_interleaved(even, odd, &mut stored);
+            let (even, odd) = F192x8::even_odd(va, vb);
+            prop_assert_eq!(even.to_array(), std::array::from_fn(|i| both[2 * i]));
+            prop_assert_eq!(odd.to_array(), std::array::from_fn(|i| both[2 * i + 1]));
+            let mut interleaved = [MaybeUninit::uninit(); 16];
+            F192x8::store_interleaved(even, odd, &mut interleaved);
             // SAFETY: `store_interleaved` writes all sixteen.
-            assert_eq!(unsafe { stored.assume_init_ref() }, both);
-
-            let c = rng.random();
-            let k: [F64; 8] = rng.random();
-            let l: [F64; 8] = rng.random();
-            let mut acc = Mixed8::ZERO;
-            acc.add(F192x8::splat(c), F64x8::new(k));
-            acc.add(F192x8::splat(a[1]), F64x8::new(k) * F64x8::load(&l));
-            acc.add(vb, F64x8::load(&l));
-            let want = std::array::from_fn(|i| c.mul_base(k[i]) + a[1].mul_base(k[i] * l[i]) + b[i].mul_base(l[i]));
-            assert_eq!(acc.reduce().to_array(), want);
-            assert_eq!((F64x8::new(k) * F64x8::splat(l[0])).to_array(), k.map(|k| k * l[0]));
+            prop_assert_eq!(unsafe { interleaved.assume_init_ref() }, &both);
+            // Lanes 0..4 of a then of b, and lanes 4..8 of a then of b.
+            let (low, high) = F192x8::low_high(va, vb);
+            let half = |h: usize| std::array::from_fn(|i| if i < 4 { a[4 * h + i] } else { b[4 * h + i - 4] });
+            prop_assert_eq!((low.to_array(), high.to_array()), (half(0), half(1)));
         }
     }
 
-    #[test]
-    fn runs_transpose() {
-        let mut rng = StdRng::seed_from_u64(5);
-        let src: [F192; 64] = rng.random();
-        let runs = F192x8::load_runs(&src);
-        for (j, run) in runs.iter().enumerate() {
-            assert_eq!(run.to_array(), std::array::from_fn(|p| src[8 * p + j]));
-        }
-    }
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
 
-    #[test]
-    fn blocks_transpose_low_high_and_y() {
-        let mut rng = StdRng::seed_from_u64(6);
-        let src: [F192; 128] = std::array::from_fn(|_| rng.random());
-        let mut blocks = [F192x8::splat(F192::ZERO); 16];
-        F192x8::load_blocks(&src, &mut blocks);
-        for (e, lanes) in blocks.iter().enumerate() {
-            assert_eq!(lanes.to_array(), std::array::from_fn(|l| src[16 * l + e]));
+        #[test]
+        fn run_and_block_loads_transpose(src in vec(f192_uniform(), 128)) {
+            // Eight runs of eight: register j, lane p holds element 8p + j.
+            let runs: &[F192; 64] = src[..64].try_into().unwrap();
+            for (j, run) in F192x8::load_runs(runs).iter().enumerate() {
+                prop_assert_eq!(run.to_array(), std::array::from_fn(|p| runs[8 * p + j]));
+            }
+            // Eight runs of sixteen: register e, lane l holds element 16l + e.
+            let src: &[F192; 128] = src.as_slice().try_into().unwrap();
+            let mut blocks = [F192x8::splat(F192::ZERO); 16];
+            F192x8::load_blocks(src, &mut blocks);
+            for (e, lanes) in blocks.iter().enumerate() {
+                prop_assert_eq!(lanes.to_array(), std::array::from_fn(|l| src[16 * l + e]));
+            }
         }
-        let (a, b) = (elements(&mut rng), elements(&mut rng));
-        let (low, high) = F192x8::low_high(F192x8::load(&a), F192x8::load(&b));
-        let half = |h: usize| std::array::from_fn(|i| if i < 4 { a[4 * h + i] } else { b[4 * h + i - 4] });
-        assert_eq!((low.to_array(), high.to_array()), (half(0), half(1)));
-        assert_eq!(F192x8::load(&a).mul_y().to_array(), a.map(|x| x * F192::Y));
     }
 }

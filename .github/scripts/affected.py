@@ -36,6 +36,7 @@ PROJECT_GROUP = {
     "Bridge": "sig_asm",
     "Proofs/elf": "sig_asm",
     "Proofs/lean_sig_asm": "sig_asm",
+    "Proofs/field_asm": "sig_asm",
 }
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
@@ -73,6 +74,13 @@ RULES = [
     (rf"formal/{PROJECT}/.*", NONE, "project"),
     # `formal/Bridge/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `formal/Bridge/FieldAsm` ingests the field's fragments and the inverse's tables, which `field_asm` proves, and
+    # `field-operand-scan.py` checks their `asm!` and `lib.rs`'s `POWERS` against its contracts.
+    (
+        r"crates/field/(asm/.*|src/(x86_64|x8|x4|aarch64|lib)\.rs|powers\.bin)",
+        RUST_READERS | {"sig_asm"},
+        None,
+    ),
     # `lean_sig_asm`'s empirical check and `check-xmss-bytes-kat` run the proved verifiers and the byte model on them
     # (`lean_vm`'s `scheme-vectors` runs the statement's schemes on the known answers, as any crate file selects it).
     (r"crates/(?P<s>lean_sphincs|lean_xmss)/tests/(?P=s)/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),

@@ -38,8 +38,8 @@ path = "../fast"
 
 [[require]]
 name = "Kraken"
-git = "https://github.com/kevaundray/kraken"
-rev = "6930e39c710ac5e5307612e985f97520858023ab"
+git = "https://github.com/tcoratger/kraken"
+rev = "8d0778eb31222755d64b364b7eb561fb47ec3f53"
 
 [[require]]
 name = "mathlib"

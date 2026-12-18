@@ -148,6 +148,7 @@ REQUIRES = {
     "Proofs/lean_vm": ("Spec", "Security"),
     "Proofs/lean_sig_asm": ("Spec", "Bridge"),
     "Proofs/elf": ("Bridge",),
+    "Proofs/field_asm": ("Spec", "Bridge"),
 }
 # Each proof project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
@@ -157,6 +158,7 @@ PREFIXES = {
     "Proofs/elf": ("Elf", "RustcIngest"),
     "Proofs/lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
                             "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
+    "Proofs/field_asm": ("FieldAsm",),
 }
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
 CONFIG_FILE, MANIFEST_FILE = "lakefile.toml", "lake-manifest.json"
@@ -351,6 +353,9 @@ def pin_hits(r: dict) -> list[str]:
     rev = r.get("rev")
     if "git" not in r:
         return [f"it requires {r!r} by neither a `path` nor a `git` repository"]
+    url = r["git"].get("url") if isinstance(r["git"], dict) else r["git"]
+    if not (isinstance(url, str) and url.startswith("https://")):
+        return [f"`require` {r.get('name')!r} has `git` {r['git']!r}, not an https:// URL"]
     if not (isinstance(rev, str) and (COMMIT.fullmatch(rev) or RELEASE.fullmatch(rev))):
         return [f"`require` {r.get('name')!r} has `rev` {rev!r}, neither a 40-digit commit hash nor a release tag"]
     return []
@@ -519,6 +524,21 @@ def toolchain_hits(formal: str) -> list[str]:
     return hits
 
 
+def same_pin_hits(formal: str, docs: dict[str, dict]) -> list[str]:
+    """A package required by git from several projects has one source and one `rev` in all of them."""
+    first, hits = {}, []
+    for project, doc in sorted(docs.items()):
+        for r in as_list(doc.get("require", [])):
+            if isinstance(r, dict) and "git" in r:
+                git = r["git"] if isinstance(r["git"], dict) else {"url": r["git"]}
+                pin = (str(git.get("url")).removesuffix(".git"), git.get("subDir"), r.get("rev"))
+                seen = first.setdefault(r.get("name"), (project, pin))
+                if seen[1] != pin:
+                    path = os.path.join(formal, project, CONFIG_FILE)
+                    hits.append(f"{path}: it pins `{r.get('name')}` at {pin!r}, `{seen[0]}` at {seen[1]!r}")
+    return hits
+
+
 def scan(formal: str) -> list[str]:
     hits = []
     root = os.path.join(formal, "lakefile.lean")
@@ -553,6 +573,7 @@ def scan(formal: str) -> list[str]:
         hits += [f"{path}: {h}" for h in found]
         hits += package_hits(formal, project, doc)
         hits += manifest_hits(formal, project, doc, packages)
+    hits += same_pin_hits(formal, docs)
     for base in BASES:
         path = os.path.join(formal, f"{base}.lean")
         if os.path.exists(path):

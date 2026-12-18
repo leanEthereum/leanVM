@@ -1,12 +1,13 @@
-name: Signature assembly proofs (leanSPHINCS)
+name: Assembly proofs (leanSPHINCS, field)
 
 # The proofs of rustc's machine code for the leanSPHINCS verifier and the functions that it shares with the leanXMSS
-# verifier (their statements `formal/Bridge`, and `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`), and their checks,
+# verifier (their statements `formal/Bridge`, and `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm`), the field's
+# fragments (`formal/Proofs/field_asm`), and their checks,
 # in one job: the pinned assembly, the scanners and their tests, the build, the ingestion's faithfulness, the axiom
 # footprint, the kernel replay (input `replay`), the empirical checks against real callers, and the linked-ELF checkers
 # of both schemes as the artifact `check-linked-elf-bins`. The replay adds every module of `formal/Bridge`,
-# `formal/Proofs/elf` and `formal/Proofs/lean_sig_asm`, and every Kraken module that their imports reach, again through
-# the kernel.
+# `formal/Proofs/elf`, `formal/Proofs/lean_sig_asm` and `formal/Proofs/field_asm`, and every Kraken module that
+# their imports reach, again through the kernel.
 # `lean.yml` calls it (job `lean-sig-asm-formalization`); a release workflow can call it too, so that it builds only on
 # proofs that pass and checks its links with the checkers built here.
 on:
@@ -111,11 +112,14 @@ jobs:
         run: |
           formal/tools/test-statement-scan.sh
           bash formal/tools/test-lakefile-scan.sh
+          bash formal/tools/test-field-operand-scan.sh
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
-          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/fast formal/Proofs/lean_sig_asm
+          python3 -I formal/tools/escape-scan.py formal/Bridge formal/Proofs/elf formal/Proofs/fast formal/Proofs/lean_sig_asm \
+            formal/Proofs/field_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+          python3 -I formal/tools/field-operand-scan.py .
       - name: Restore the Lake build
         if: env.COLD != 'true'
         id: lake-cache
@@ -125,11 +129,12 @@ jobs:
             formal/Proofs/elf/.lake
             formal/Proofs/lean_sig_asm/.lake
             !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Proofs/field_asm/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
             formal/Bridge/.lake
-          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
-          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/field_asm/lean-toolchain', 'formal/Proofs/field_asm/lake-manifest.json', 'formal/Proofs/field_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-${{ hashFiles('formal/Bridge/**/*.lean', 'formal/Bridge/rustc/asm/**', 'formal/Proofs/elf/**/*.lean', 'formal/Proofs/lean_sig_asm/**/*.lean', 'formal/Proofs/field_asm/**/*.lean', 'crates/field/asm/**', 'formal/Spec/**/*.lean', 'formal/Proofs/fast/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/Bridge/lean-toolchain', 'formal/Bridge/lake-manifest.json', 'formal/Bridge/lakefile.toml', 'formal/Proofs/elf/lean-toolchain', 'formal/Proofs/elf/lake-manifest.json', 'formal/Proofs/elf/lakefile.toml', 'formal/Proofs/lean_sig_asm/lean-toolchain', 'formal/Proofs/lean_sig_asm/lake-manifest.json', 'formal/Proofs/lean_sig_asm/lakefile.toml', 'formal/Proofs/field_asm/lean-toolchain', 'formal/Proofs/field_asm/lake-manifest.json', 'formal/Proofs/field_asm/lakefile.toml', 'formal/Spec/lakefile.toml', 'formal/Proofs/fast/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Proofs/lean_sig_asm
@@ -145,6 +150,7 @@ jobs:
         run: |
           (cd formal/Bridge && lake build)
           (cd formal/Proofs/elf && lake build)
+          (cd formal/Proofs/field_asm && lake build)
           # One Lake run for every target, so that their modules share the cores: the package's default targets
           # (`@lean-sig-asm`), the witnesses, the executables and the printers' roots, which `fast-check.sh` reads.
           (cd formal/Proofs/lean_sig_asm && lake build @lean-sig-asm SphincsAsmWitness XmssAsmWitness \
@@ -196,6 +202,8 @@ jobs:
             footprint Proofs/lean_sig_asm XmssAsm.Arm XmssAsm.Arm.theorems_hold XmssAsm.Arm.linkedElfVerifyConfined
             footprint Proofs/lean_sig_asm XmssAsm.Witness.X64 XmssAsm.Witness.X64.hypotheses_hold_together
             footprint Proofs/lean_sig_asm XmssAsm.Witness.Arm XmssAsm.Witness.Arm.hypotheses_hold_together
+            footprint Proofs/field_asm FieldAsm.X64 FieldAsm.X64.theorems_hold
+            footprint Proofs/field_asm FieldAsm.Arm FieldAsm.Arm.theorems_hold
           } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
@@ -245,7 +253,8 @@ jobs:
         timeout-minutes: 120
         run: |
           set -o pipefail
-          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
+          formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/Bridge formal/Proofs/elf formal/Proofs/lean_sig_asm \
+            formal/Proofs/field_asm 2>&1 | tee "$RUNNER_TEMP/kernel_replay.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
@@ -293,6 +302,7 @@ jobs:
             formal/Proofs/elf/.lake
             formal/Proofs/lean_sig_asm/.lake
             !formal/Proofs/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Proofs/field_asm/.lake
             formal/Spec/.lake/build
             formal/Proofs/fast/.lake/build
             formal/Bridge/.lake
