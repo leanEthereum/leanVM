@@ -27,11 +27,11 @@ mod hash;
 mod whir;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
-pub use whir::{GRINDING_BITS, Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
+pub use whir::{Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
 #[doc(hidden)]
 pub use whir::{ladder_with_queries, mask_weight, to_coefficient_order};
 
-use verifier::{E, K, Transcript, VerifierError};
+use verifier::{E, K, Transcript, VerifierError, keccak_hash};
 use whir::verify_whir;
 
 /// The degree of `E` over `K`, in words per element.
@@ -124,12 +124,12 @@ impl PcsClaim {
 }
 
 /// The two out-of-domain points for `n` and `root`. Coordinate `b` of point `index` is the last [`EXT_BYTES`] bytes of
-/// the SHAKE256-320 hash of `"leanPCS-ood" || VERSION || n || root || index || b`.
+/// `keccak256("leanPCS-ood" || VERSION || n || root || index || b)`.
 #[doc(hidden)]
 pub fn ood_points(n: u8, root: &Digest) -> [Vec<E>; 2] {
     let coordinate = |index: u8, b: u8| {
-        let digest = shake256_320(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[index, b]].concat());
-        element_of_bytes(digest.0.last_chunk().expect("a digest of 40 bytes"))
+        let digest = keccak_hash(&[&b"leanPCS-ood"[..], &[VERSION, n], &root.0, &[index, b]].concat());
+        element_of_bytes(digest.0.last_chunk().expect("a digest of 32 bytes"))
     };
     [0, 1].map(|index| (0..n).map(|b| coordinate(index, b)).collect())
 }

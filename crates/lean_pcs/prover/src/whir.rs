@@ -12,7 +12,7 @@ use primitives::hash::shake256_hash_many;
 use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
 use rand::{CryptoRng, Rng};
-use verifier::{E, K};
+use verifier::{E, K, QUERY_GRINDING_BITS};
 
 use crate::Committed;
 
@@ -316,7 +316,7 @@ fn fold_rounds(ps: &mut ProverState, lanes: &mut Dense, index: usize, level: &Le
         let _span = tracing::info_span!("Fold round", level = index, round).entered();
         let [zero, infinity] = lanes.message();
         ps.add_round_poly(&[zero, F192::ZERO, infinity], false);
-        grind(ps, level.grinding_bits);
+        grind(ps, level.fold_grinding_bits);
         let alpha = ps.sample();
         lanes.fold(alpha);
         alpha
@@ -420,7 +420,7 @@ fn code_switch(
     let ood_value =
         dot_par(&eq_ood[..main], &lanes[..main]) + dot(&eq_ood[main..][..cells.len()], cells) + dot(&betas, pad);
     ps.add_scalar(ood_value);
-    grind(ps, level.grinding_bits);
+    grind(ps, QUERY_GRINDING_BITS);
     let queries = sample_queries(ps, 1 << level.log_domain(), level.queries);
     let lam = ps.sample();
     ps.add_merkle_opening(folded.oracle.open(&queries));
@@ -444,14 +444,14 @@ fn base_case(ps: &mut ProverState, level: &Level, folded: Folded) {
     } = folded;
     let mu_star = dot(&weight, &oracle.base_case_mask);
     ps.add_scalar(mu_star);
-    grind(ps, level.grinding_bits);
+    grind(ps, level.fold_grinding_bits);
     let gamma_star = ps.sample();
     let answer: Vec<F192> = (oracle.base_case_mask.iter())
         .zip(folded_lane)
         .map(|(&mask_cell, cell)| mask_cell + gamma_star * cell)
         .collect();
     ps.add_scalars(&answer);
-    grind(ps, level.grinding_bits);
+    grind(ps, QUERY_GRINDING_BITS);
     let queries = sample_queries(ps, 1 << level.log_domain(), level.queries);
     let main = 1 << level.main_vars;
     product_sumcheck(ps, weight[..main].to_vec(), answer[..main].to_vec(), 1, F192::ONE);

@@ -1,10 +1,10 @@
-//! Pins the query counts and the grinds of both verifiers, the Rust one's and the Lean one's
+//! Pins the query counts and the fold grinds of both verifiers, the Rust one's and the Lean one's
 //! (`formal/Spec/Schemes/LeanPcsVerifier.lean`), against the parameter search, and the Lean verifier's constants
 //! against the Rust one's.
 
 mod search;
 
-use lean_pcs_verifier::{GRINDING_BITS, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
+use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
 use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
@@ -32,16 +32,18 @@ fn lean_literal(rows: &[Vec<String>]) -> String {
     format!("[{}]", rows.join(","))
 }
 
-/// The query counts of each shape, each a list `[q,...]`, and the bits it grinds beyond [`GRINDING_BITS`].
+/// The query counts and the fold grinds of each shape, each a list `[q,...]` with an entry for each level.
 fn tables() -> [Vec<Vec<String>>; 2] {
-    let queries = entries(|rate, log_n| {
-        let counts: Vec<String> = (search::levels(log_n, rate).iter())
-            .map(|lv| lv.level.queries.to_string())
-            .collect();
-        format!("[{}]", counts.join(","))
-    });
-    let extra = entries(|rate, log_n| (search::levels(log_n, rate)[0].level.grinding_bits - GRINDING_BITS).to_string());
-    [queries, extra]
+    let list = |entry: fn(&search::WhirLevelConfig) -> String| {
+        entries(|rate, log_n| {
+            let levels: Vec<String> = search::levels(log_n, rate).iter().map(entry).collect();
+            format!("[{}]", levels.join(","))
+        })
+    };
+    [
+        list(|lv| lv.level.queries.to_string()),
+        list(|lv| lv.level.fold_grinding_bits.to_string()),
+    ]
 }
 
 /// The value of the Lean verifier's definition that `head` starts, without whitespace.
@@ -58,10 +60,10 @@ fn lean_value(source: &str, head: &str) -> String {
 fn lean_tables_match_the_search() {
     let path = format!("{}/../../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
-    let [queries, extra] = tables();
+    let [queries, fold_grinding_bits] = tables();
     for (head, rows) in [
         ("def queryTable : List (List (List Nat)) :=", queries),
-        ("def extraGrindingTable : List (List Nat) :=", extra),
+        ("def foldGrindingTable : List (List (List Nat)) :=", fold_grinding_bits),
     ] {
         assert_eq!(
             lean_value(&source, head),
@@ -73,7 +75,6 @@ fn lean_tables_match_the_search() {
     assert_eq!((MIN_LOG_INV_RATE, MAX_LOG_INV_RATE), (1, 4));
     for (name, value) in [
         ("securityBits", SECURITY_BITS as usize),
-        ("grindingBits", GRINDING_BITS as usize),
         ("minVariables", MIN_VARIABLES),
         ("maxVariables", MAX_VARIABLES),
     ] {
@@ -92,26 +93,23 @@ fn whir_query_table_matches_the_search() {
         assert_eq!(
             ladder(log_n, rate),
             Some(searched),
-            "rate {rate}, log_n {log_n}: crates/lean_pcs/verifier's WHIR_QUERIES or WHIR_EXTRA_GRINDING is stale, \
+            "rate {rate}, log_n {log_n}: crates/lean_pcs/verifier's WHIR_QUERIES or WHIR_FOLD_GRINDING is stale, \
              regenerate them with print_whir_query_table"
         );
     }
 }
 
-/// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES`, then over `WHIR_EXTRA_GRINDING`, in
-/// `crates/lean_pcs/verifier/src/whir.rs`, and the last two lines over `queryTable` and `extraGrindingTable` in the
-/// Lean verifier.
+/// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES`, then over
+/// `WHIR_FOLD_GRINDING`, in `crates/lean_pcs/verifier/src/whir.rs`, and the last two lines over `queryTable` and
+/// `foldGrindingTable` in the Lean verifier.
 /// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]
 #[ignore = "manual table regeneration"]
 fn print_whir_query_table() {
-    let [queries, extra] = tables();
-    for row in &queries {
+    let [queries, fold_grinding_bits] = tables();
+    for row in queries.iter().chain(&fold_grinding_bits) {
         let row: Vec<String> = row.iter().map(|entry| format!("&{entry}")).collect();
         println!("    [{}],", row.join(", "));
     }
-    for row in &extra {
-        println!("    [{}],", row.join(", "));
-    }
-    println!("{}\n{}", lean_literal(&queries), lean_literal(&extra));
+    println!("{}\n{}", lean_literal(&queries), lean_literal(&fold_grinding_bits));
 }
