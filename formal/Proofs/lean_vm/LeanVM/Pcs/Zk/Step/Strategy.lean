@@ -570,7 +570,8 @@ end Rom
 sampled, from their first state: the bit. -/
 noncomputable def strategyWorld (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  Prod.fst <$> strategyRun plainBase pick distinguisher (Common.SimState.init Common.KState320.zero, ∅)
+  Prod.fst <$>
+    strategyRun plainBase pick distinguisher (Common.SimState.init Common.KState320.zero, ∅)
 
 /-- A coin of the game in the run over the two random oracles lazily sampled. -/
 theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :

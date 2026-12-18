@@ -140,7 +140,8 @@ theorem oodState_inj {shape : Shape} {root root' : Digest320} {b b' : Nat} (hb :
 /-! ## A coordinate in `K` -/
 
 /-- The `16` bytes of a digest from which the two high limbs of the coordinate are read. -/
-def midBytes (d : Common.DigestBytes320) : Vector UInt8 16 := Vector.ofFn fun i : Fin 16 ↦ d[8 + i.val]
+def midBytes (d : Common.DigestBytes320) : Vector UInt8 16 :=
+  Vector.ofFn fun i : Fin 16 ↦ d[8 + i.val]
 
 /-- The digest as its `16` bytes from byte `8` and the others. -/
 def midEquiv : Common.DigestBytes320 ≃ Vector UInt8 16 × Vector UInt8 24 where
@@ -256,7 +257,8 @@ theorem card_filter_inK_le :
 
 /-- **The challenge of a uniform state lies in `K` with probability at most `2^-128`.** -/
 theorem prEvent_challengeOf_inK :
-    Pr{let y ← $ᵗ Common.KState320}[inK (challengeOf (state320Equiv.symm y)) = true] ≤ 1 / 2 ^ 128 := by
+    Pr{let y ← $ᵗ Common.KState320}[inK (challengeOf (state320Equiv.symm y)) = true] ≤
+      1 / 2 ^ 128 := by
   rw [SampleableType.prEvent_uniformSample]
   have hcard : (Finset.univ.filter fun y : Common.KState320 ↦
       inK (challengeOf (state320Equiv.symm y)) = true).card =

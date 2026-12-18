@@ -140,7 +140,8 @@ theorem card_point_inv (m : Nat) :
 /-! ## A coordinate takes a value -/
 
 /-- The `24` bytes of a digest from which the coordinate is read. -/
-def coordBytes (d : Common.DigestBytes320) : Vector UInt8 24 := Vector.ofFn fun i : Fin 24 ↦ d[8 + i.val]
+def coordBytes (d : Common.DigestBytes320) : Vector UInt8 24 :=
+  Vector.ofFn fun i : Fin 24 ↦ d[8 + i.val]
 
 /-- A byte of the `24` bytes of a digest. -/
 theorem coordBytes_getElem (d : Common.DigestBytes320) (q : Nat) (hq : q < 24) :
@@ -409,7 +410,8 @@ def Held (s : RomSim) (xs : List Common.KState320) (zs : List E) : Prop :=
 /-- Inputs answered with coordinates are as many, and each is answered with its own. -/
 theorem Held.getD {s : RomSim} {xs : List Common.KState320} {zs : List E} (h : Held s xs zs) :
     zs.length = xs.length ∧ ∀ i (hi : i < xs.length), ∃ y,
-      Common.forwardLookup s.edges xs[i] = some y ∧ oodCoord (state320Equiv.symm y) = zs.getD i 0 := by
+      Common.forwardLookup s.edges xs[i] = some y ∧
+        oodCoord (state320Equiv.symm y) = zs.getD i 0 := by
   unfold Held at h
   induction h with
   | nil => exact ⟨rfl, fun i hi ↦ absurd hi (Nat.not_lt_zero i)⟩

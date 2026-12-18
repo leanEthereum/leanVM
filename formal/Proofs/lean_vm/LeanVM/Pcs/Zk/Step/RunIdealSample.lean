@@ -68,7 +68,8 @@ theorem duplexInput_keep (sp : Sponge) :
 theorem squeezeLike_duplexInput (seed : KeccakState) :
     SqueezeLike (state320Equiv (duplexInput ⟨seed, [], none⟩)) := by
   intro i hi
-  rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ (by omega), duplexInput, Vector.getElem_ofFn]
+  rw [state320Equiv.symm_apply_apply, lane_eq_getElem _ _ (by omega), duplexInput,
+    Vector.getElem_ofFn]
   simp [pendingLanes, hi]
 
 /-- The duplex input of a sponge has the last rate lane of its state. -/

@@ -87,7 +87,8 @@ theorem Sized3.mono {N N' : Nat} {s : RomSim} {c : RomCache} (h : Sized3 N s c) 
 /-- The scalar in the first three lanes of an input of `π`: where a duplex input holds the first
 scalar that waits to be absorbed. -/
 def headOf (x : Common.KState320) : E :=
-  E.ofLimbs (K.ofLane (Keccak.lane (state320Equiv.symm x) 0)) (K.ofLane (Keccak.lane (state320Equiv.symm x) 1))
+  E.ofLimbs (K.ofLane (Keccak.lane (state320Equiv.symm x) 0))
+    (K.ofLane (Keccak.lane (state320Equiv.symm x) 1))
     (K.ofLane (Keccak.lane (state320Equiv.symm x) 2))
 
 /-- An input of `π` whose first sixteen lanes are zero, as the duplex input of a sponge with no
@@ -118,7 +119,8 @@ def SimInv (s : RomSim) (c : RomCache) : Prop :=
     ∀ r ∈ s.chains, r.1.2 = y.2 → lastRate r.1 = lastRate y) ∧
   (∀ x y : Common.KState320, Common.forwardLookup s.edges x = some y → SqueezeLike x →
     (∀ r ∈ s.chains, r.1.2 = x.2 → lastRate r.1 = lastRate x) → c (.inr x) = some y) ∧
-  ∀ x y : Common.KState320, c (.inr x) = some y → SqueezeLike x → challengeOf (state320Equiv.symm y) ≠ 0
+  ∀ x y : Common.KState320, c (.inr x) = some y → SqueezeLike x →
+    challengeOf (state320Equiv.symm y) ≠ 0
 
 /-- **The out-of-domain point of a root is held by the simulator**: the point has `n + 2`
 coordinates, and the input of each is an edge whose answer gives the coordinate. -/

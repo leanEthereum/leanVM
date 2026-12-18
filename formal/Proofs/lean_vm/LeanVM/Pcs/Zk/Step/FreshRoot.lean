@@ -325,7 +325,8 @@ cache that will hold at most `M` answers before the root's, the event has probab
 theorem levelsRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : ℝ≥0∞)
     (hQ : ∀ (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain), KeysWithin c2 L2 →
       L2.length ≤ M → c2 (.inl key) = none →
-      Pr{let d ← $ᵗ Common.DigestBytes320}[Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε) :
+      Pr{let d ← $ᵗ Common.DigestBytes320}[
+        Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε) :
     ∀ (k : Nat) (level : Array Digest320) (c : RomCache) (L : List HFS.Domain), KeysWithin c L →
       L.length + 2 ^ (k + 1) ≤ M + 2 → LastGood c level k →
       Pr{let t ← levelsRun (k + 1) level c}[Q (rootAt (k + 1) t.1) t.2] ≤
@@ -409,7 +410,8 @@ below the root: the last pair of that level asked before. -/
 theorem plantRun_root_le (M : Nat) (Q : Digest320 → RomCache → Prop) (ε : ℝ≥0∞)
     (hQ : ∀ (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain), KeysWithin c2 L2 →
       L2.length ≤ M → c2 (.inl key) = none →
-      Pr{let d ← $ᵗ Common.DigestBytes320}[Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε)
+      Pr{let d ← $ᵗ Common.DigestBytes320}[
+        Q (digest320Equiv.symm d) (c2.cacheQuery (.inl key) d)] ≤ ε)
     (k : Nat) (c : RomCache) (L : List HFS.Domain) (hL : KeysWithin c L)
     (hM : L.length + 2 ^ (k + 1) ≤ M + 2) :
     Pr{let t ← ((List.range (2 ^ (k + 1))).mapM fun _ ↦ uniformDigest.toProbComp) >>=
