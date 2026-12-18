@@ -118,7 +118,7 @@ theorem pieceOkWith_spec {extra : VMap Loc → Bool} {loops : Loops} {sigs : FMa
     ∃ pf : Placed, placeFn loops sigs t tf = .ok (pf, t.after o) ∧
       (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
       (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.id ∧ cf.entryPc = pc0 ∧
+      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = "" ∧ cf.entryPc = pc0 ∧
       cf.instructionCount = o.size ∧
       chunked (resolvedFn l pc0 { (emitFn pf.fn).1 with frameSize := frame }) = cf.chunks ∧
       extra pf.locs = true := by
@@ -145,7 +145,7 @@ theorem pieceOk_spec {loops : Loops} {sigs : FMap (Nat × Nat)} {l : Layout} {t 
     ∃ pf : Placed, placeFn loops sigs t tf = .ok (pf, t.after o) ∧
       (emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
       (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.id ∧ cf.entryPc = pc0 ∧
+      (emitFn pf.fn).1.code.size = o.size ∧ cf.name = "" ∧ cf.entryPc = pc0 ∧
       cf.instructionCount = o.size ∧
       chunked (resolvedFn l pc0 { (emitFn pf.fn).1 with frameSize := frame }) = cf.chunks := by
   obtain ⟨pf, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := pieceOkWith_spec h
@@ -170,7 +170,7 @@ def ChainOut (l : Layout) : Nat → List Placed → List TracedFn → List FnOut
   | pc, pf :: pfs, tf :: tfs, o :: os, fr :: frs, cf :: cfs =>
       ((emitFn pf.fn).2.toList = o.fills.map (fun x => (x.1, KVal.at tf.core.id x.2)) ∧
         (emitFn pf.fn).1.id = tf.core.id ∧ (emitFn pf.fn).1.frameSize = o.frame ∧
-        (emitFn pf.fn).1.code.size = o.size ∧ cf.name = tf.core.id ∧ cf.entryPc = pc ∧
+        (emitFn pf.fn).1.code.size = o.size ∧ cf.name = "" ∧ cf.entryPc = pc ∧
         cf.instructionCount = o.size ∧
         chunked (resolvedFn l pc { (emitFn pf.fn).1 with frameSize := fr }) = cf.chunks) ∧
       ChainOut l (pc + o.size) pfs tfs os frs cfs
@@ -201,7 +201,7 @@ theorem placeFns_of_chain {loops : Loops} {sigs : FMap (Nat × Nat)} {l : Layout
 /-- The compiled functions of `fns` laid out from `pc`, resolved at the layout `l`. -/
 def fnsFrom (l : Layout) : List Lowered → Nat → List CompiledFunction
   | [], _ => []
-  | f :: fs, pc => ⟨f.id, pc, f.code.size, chunked (resolvedFn l pc f)⟩ :: fnsFrom l fs (pc + f.code.size)
+  | f :: fs, pc => ⟨"", pc, f.code.size, chunked (resolvedFn l pc f)⟩ :: fnsFrom l fs (pc + f.code.size)
 
 /-- **The functions of an assembled program**, when the layout gives each its entry. -/
 theorem assembleAt_toFunctions (l : Layout) (size : Nat) (fns : List Lowered)
@@ -329,7 +329,7 @@ theorem fnsFrom_of_chainOut {l : Layout} : ∀ (placed : List Placed) (tfs : Lis
       rw [h4, this, h8]
       obtain ⟨n, e, c, ch⟩ := cf
       simp only at h5 h6 h7
-      rw [h2, h5, h6, h7]
+      rw [h5, h6, h7]
   | [], _ :: _, _, _, _, _, h => nomatch h
   | [], [], _ :: _, _, _, _, h => nomatch h
   | [], [], [], _ :: _, _, _, h => nomatch h

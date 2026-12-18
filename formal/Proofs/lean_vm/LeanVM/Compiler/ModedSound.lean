@@ -233,12 +233,11 @@ inductive OpOf : LOp → Op → Prop
   | deref {o1 o2 o3 : ℕ} {m : DerefMode} : OpOf (.deref o1 o2 o3 m) (.deref o1 o2 o3 m)
   | jump {c d f : ℕ} : OpOf (.jump c d f) (.jump c d f)
   | slot {x first dst o2 : ℕ} : OpOf (.slot x first dst) (.deref x o2 dst .cell)
-  | keccak {m0 m1 m2 m3 tail b8 cap out : ℕ} {inOdd outOdd inOdd' outOdd' : Bool}
-      {oc : KeccakOutputCells} {ins : Array ℕ} :
-      (∀ i ∈ ins.toList, i = m0 ∨ i = m1 ∨ i = m2 ∨ i = m3 ∨ (tail ≤ i ∧ i < tail + 4) ∨ i = b8 ∨
-        (cap ≤ i ∧ i < cap + 4)) →
-      OpOf (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc)
-        (.keccak ins out inOdd' outOdd' oc.cellCount)
+  | keccak {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags} {ins : Array ℕ} :
+      (∀ c : Fin 17, let i := ins.getD c.val 0
+        i = m0 ∨ i = m1 ∨ i = m2 ∨ i = m3 ∨ (tail ≤ i ∧ i < tail + 4) ∨ i = b8 ∨
+          (cap ≤ i ∧ i < cap + 4) ∨ (x0 ≤ i ∧ i < x0 + 2) ∨ (x1 ≤ i ∧ i < x1 + 2)) →
+      OpOf (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) (.keccak ins out f)
 
 /-- **An instruction the check accepts runs on the track**, and the track after it holds the
 check's state after it. -/
@@ -254,7 +253,10 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (hsolve : ∀ x y z c, o = .mul x y z → cur = some c →
       (solveAtom cx true x y z c = true → M (fp + y) ≠ 0 ∨ a.W (fp + x)) ∧
         (solveAtom cx false x y z c = true → M (fp + x) ≠ 0 ∨ a.W (fp + y)))
-    (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) :
+    (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k)
+    (hplaced : ∀ ins out f, op = .keccak ins out f → ∀ s : LeanVM.Prover.Exec.St, s.fp = fp →
+      LeanVM.Prover.Exec.Agree s.mem M → (∀ c, a.W c → s.mem.written c = true) →
+      LeanVM.Prover.Exec.KeccakPlacedOk M s out f) :
     ∃ a', OpAt M fp a op a' ∧ MInv M fp st' a' := by
   cases hop with
   | mulNextFrame =>
@@ -270,7 +272,7 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       simp only [opIn] at h
       split at h
       · cases h
-        exact hadd.addOne ((hset c k 1 0 rfl rfl).trans (by rw [word, K.ofBits_one, K.ofBits_zero,
+        exact hadd.addOne ((hset c k 1 0 0 rfl rfl).trans (by rw [word, K.ofBits_one, K.ofBits_zero,
           ← ofK_eq_ofLimbs, ofK_one]))
       · cases h
         exact hadd
@@ -348,12 +350,17 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       have hw := hslot x first dst o2 rfl rfl b hbm hb'
       exact ⟨_, ⟨hI.S _ hb, b, hb', hbm, rfl⟩,
         hI.add (grows_add _ _) (Or.inr ⟨Or.inl hw, Or.inr rfl⟩)⟩
-  | @keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd inOdd' outOdd' oc ins hins =>
+  | @keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f ins hins =>
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.and_eq_true, MSt.hasRun_iff] at hb
-      obtain ⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, ht⟩, h8⟩, hc⟩ := hb
-      refine ⟨_, ⟨fun i hi => ?_, rfl⟩, hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
-      rcases hins i hi with rfl | rfl | rfl | rfl | ⟨i1, i2⟩ | rfl | ⟨i1, i2⟩
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, ht⟩, h8⟩, hc⟩, hx0⟩, hx1⟩ := hb
+      refine ⟨_, ⟨fun c => ?_, hplaced _ _ _ rfl, rfl⟩,
+        hI.addRun (grows_add _ _) fun k hk => Or.inr ⟨k, hk, rfl⟩⟩
+      unfold LeanVM.Prover.Exec.kCell
+      generalize hi : ins.getD c.val 0 = i
+      have hc' := hins c
+      simp only [hi] at hc'
+      rcases hc' with rfl | rfl | rfl | rfl | ⟨i1, i2⟩ | rfl | ⟨i1, i2⟩ | ⟨i1, i2⟩ | ⟨i1, i2⟩
       · exact hI.S _ h0
       · exact hI.S _ h1
       · exact hI.S _ h2
@@ -364,6 +371,12 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       · exact hI.S _ h8
       · have := hc (i - cap) (by omega)
         rw [show cap + (i - cap) = i by omega] at this
+        exact hI.S _ this
+      · have := hx0 (i - x0) (by omega)
+        rw [show x0 + (i - x0) = i by omega] at this
+        exact hI.S _ this
+      · have := hx1 (i - x1) (by omega)
+        rw [show x1 + (i - x1) = i by omega] at this
         exact hI.S _ this
 
 /-! ## Hints -/
@@ -863,7 +876,7 @@ theorem pairQ_pairs {locs : VMap Loc} {pk : V → ℕ → Bool} :
               (by simpa using hr) (by simpa using hc)
       · cases h
 
-/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms constPow_holds
 

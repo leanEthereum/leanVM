@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 /-- The precondition `U` with the table `T`'s facts: the arguments of a call of `g` that `T`
 names hold their words. -/
 def withConsts (U : FnId → List E → Prop) (T : FnId → List (ℕ × E)) :
-    String → List E → Prop :=
+    FnId → List E → Prop :=
   fun g a => U g a ∧ ∀ x ∈ T g, a[x.1]? = some x.2
 
 /-- Every value `kn` names holds its word. -/

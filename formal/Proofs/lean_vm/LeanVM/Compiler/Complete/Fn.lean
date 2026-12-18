@@ -82,7 +82,7 @@ theorem cplSite_eq (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : L
   obtain ⟨hent, -, -⟩ := hat.entry hW
   have hfr : W.layout.frame.getD tf.core.id 0 = f.frameSize := by
     have := layout_frame (withTables W.fns W.slots).2 (World.nodup hW) hat.split
-    rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.id, this]
+    rw [World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.name, this]
     rfl
   unfold World.cplSite siteOf
   rw [hent, hfr]

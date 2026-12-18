@@ -22,7 +22,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 theorem placeFn_ok {loops : Loops} {sigs : FMap (Nat × Nat)} {tables tables' : Tables}
     {tf : TracedFn} {pf : Placed} (h : placeFn loops sigs tables tf = .ok (pf, tables')) :
     ∃ st' : St, placeBody tf (ctxOf loops sigs tf) (initSt loops tables tf) = .ok ((), st') ∧
-      pf = ⟨{ name := tf.core.id, body := st'.out.toList, frameSize := st'.next }, st'.locs⟩ ∧
+      pf = ⟨{ id := tf.core.id, body := st'.out.toList, frameSize := st'.next }, st'.locs⟩ ∧
       tables' = st'.tables ∧ st'.next < 2 ^ 64 ∧
       ((loops[tf.core.id]?).any (·.registered) = true → (sigOf tf).2 = 0) ∧
       ∃ vs, tf.core.body.getLast? = some (.ret vs) := by

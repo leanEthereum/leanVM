@@ -106,7 +106,7 @@ theorem placeFns_spec {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
           obtain ⟨hle, hall⟩ := placeFns_spec rest t1 hrest
           exact ⟨(placeFn_tables hpf).trans hle, .cons ⟨t, t1, hpf, hle⟩ hall⟩
 
-theorem namesDistinct_go : ∀ (l : List String) (seen : FMap Unit), namesDistinct.go l seen = true →
+theorem namesDistinct_go : ∀ (l : List FnId) (seen : FMap Unit), namesDistinct.go l seen = true →
     l.Nodup ∧ ∀ n ∈ l, seen.get? n = none
   | [], _, _ => ⟨List.nodup_nil, fun _ h => nomatch h⟩
   | n :: ns, seen, h => by
@@ -126,7 +126,7 @@ theorem namesDistinct_go : ∀ (l : List String) (seen : FMap Unit), namesDistin
           · cases this
           · exact this
 
-theorem namesDistinct_nodup {l : List String} (h : namesDistinct l = true) : l.Nodup :=
+theorem namesDistinct_nodup {l : List FnId} (h : namesDistinct l = true) : l.Nodup :=
   (namesDistinct_go l {} h).1
 
 theorem placeProgram_ok {p : List TracedFn} {placed : List Placed} {tables : Tables}
@@ -230,7 +230,7 @@ theorem slots_le_total {fns : List Lowered} (slots : Array KVal) (hne : fns ≠ 
       split <;> simp
 
 /-- In a list of distinct keys, a member is the one `find?` returns for its key. -/
-theorem find?_of_nodup {α : Type} (key : α → String) : ∀ (l : List α) (x : α),
+theorem find?_of_nodup {α : Type} (key : α → FnId) : ∀ (l : List α) (x : α),
     (l.map key).Nodup → x ∈ l → l.find? (fun y => key y == key x) = some x
   | [], _, _, h => nomatch h
   | y :: l, x, hnd, h => by

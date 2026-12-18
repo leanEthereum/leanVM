@@ -181,11 +181,11 @@ theorem entriesL_keys (shared : List (List FnId × ℕ)) :
       (first + ·) ∘ Prod.snd := rfl
   rw [this, ← List.map_map, List.zipIdx_map_snd]
 
-theorem tableSlots_eq (len : ℕ) (fills : List Fill) (entries : List (ℕ × String)) :
+theorem tableSlots_eq (len : ℕ) (fills : List Fill) (entries : List (ℕ × FnId)) :
     tableSlots len fills.toArray entries.toArray = slotsFrom (tableMapL fills entries) len := by
   simp only [tableSlots, slotsFrom, tableMapL, List.foldl_toArray']
 
-theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × String)}
+theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × FnId)}
     (hnd : (fills.map (·.1) ++ entries.map (·.1)).Nodup)
     (hlt : ∀ k ∈ fills.map (·.1) ++ entries.map (·.1), k < len) :
     (∀ x ∈ fills, (tableSlots len fills.toArray entries.toArray)[x.1]? = some x.2) ∧
@@ -634,7 +634,7 @@ theorem placeFns_getElem {loops : Loops} {sigs : FMap (ℕ × ℕ)} :
           exact ⟨q, by simpa using hq1, by simpa [List.take_succ_cons] using hq2⟩
 
 /-- In a list of distinct keys, the element at `j` is the one found by its key. -/
-theorem find?_of_getElem? {α : Type} (key : α → String) :
+theorem find?_of_getElem? {α : Type} (key : α → FnId) :
     ∀ (xs : List α) (j : ℕ) (x : α), (xs.map key).Nodup → xs[j]? = some x →
       xs.find? (fun y => key y == key x) = some x
   | [], _, _, _, h => by simp at h

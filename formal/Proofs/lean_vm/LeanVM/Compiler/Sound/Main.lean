@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Compiler.Sound.Program
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The back end's correctness
@@ -44,7 +45,7 @@ theorem FnAt.entry (hW : W.Compiled) {tf : TracedFn} {pf : Placed} {pre post : L
   have hnd := World.nodup hW
   refine ⟨?_, (assemble_fetch hnd hat.split W.hl hW.2).2, ?_⟩
   · have := layout_entry (withTables W.fns W.slots).2 hnd hat.split
-    rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.id, this]
+    rw [World.ent, World.layout, layoutOf, KMap.getD_eq_getD_getElem?, ← hat.name, this]
     rfl
   · have := congrArg List.length hat.code
     simpa only [opsOf_length, blockOps_length] using this
@@ -303,7 +304,7 @@ holding. -/
 theorem contracts (hW : W.Compiled) (hκ : κ < 64) (hUc : W.ConstsIn)
     (hobl : ∀ tf ∈ W.p, W.Obligations tf) (g : FnId) :
     FunSpecReached W.prog W.L (W.ent g) (W.Pre g) (W.Post g) :=
-  funSpecReached_induction (ι := String) (entry := W.ent) (P := W.Pre) (Q := W.Post)
+  funSpecReached_induction (ι := FnId) (entry := W.ent) (P := W.Pre) (Q := W.Post)
     (fun n hn g fp k hk hpre hs => by
       have hpre' := hpre
       obtain ⟨hne, -, tf, htf, rfl, -⟩ := hpre

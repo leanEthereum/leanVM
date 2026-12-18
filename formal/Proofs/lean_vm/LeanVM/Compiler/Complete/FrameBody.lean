@@ -559,7 +559,7 @@ theorem World.ent_lt (hW : W.Compiled) (g : FnId) : W.ent g < 2 ^ 128 := by
 state whose tables the final placement's extend. -/
 theorem tabsW_of (hW : W.Compiled) {Ag : Val → (ℕ → E) → (ℕ → E × E) → (κ : ℕ) → MemoryImage κ → Prop}
     (hAg : ∀ σ' Ψ kh κ (L : MemoryImage κ), Ag σ' Ψ kh κ L → JTHolds L W.layout W.slots)
-    {name : String} {st : St} {t' : Tables} (hsh : SharedIn W.slots t')
+    {name : FnId} {st : St} {t' : Tables} (hsh : SharedIn W.slots t')
     (hle : TablesLe st.tables t') : TabsW (World.cplSite W name) Ag st := by
   intro fs first hm σ' Ψ kh κ L hA j hj
   have hm' : (fs, first) ∈ t'.shared := hle.shared.subset hm

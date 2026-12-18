@@ -595,8 +595,8 @@ theorem no_main_call (hW : W.Compiled) {tf : TracedFn} (htf : tf ∈ W.p) {σ : 
     exact wp_pass fun _ _ => wp_estC (blockC _ _ c.f hcf)
   exact hw () st' hrun
 
-theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
-  unfold tailKey; exact String.append_right_inj _
+theorem tailKey_inj {a b : FnId} : tailKey a = tailKey b ↔ a = b := by
+  unfold tailKey; omega
 
 theorem tailKey_size (f : FnId) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
   unfold tailKey

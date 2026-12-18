@@ -111,7 +111,7 @@ theorem holds_setNext {pc c c0 c1 c2 : ℕ} (h : Holds Γ.L pc fp (Γ.R (.setNex
   exact h'
 
 /-- An entry `List.lookup` finds is in the list. -/
-theorem mem_of_lookup {l : List (ℕ × ℕ × ℕ)} {k : ℕ} {b : ℕ × ℕ} (h : l.lookup k = some b) :
+theorem mem_of_lookup {l : List (ℕ × ℕ × ℕ × ℕ)} {k : ℕ} {b : ℕ × ℕ × ℕ} (h : l.lookup k = some b) :
     (k, b) ∈ l := by
   obtain ⟨l₁, l₂, rfl, -⟩ := List.lookup_eq_some_iff.mp h
   simp
@@ -128,7 +128,7 @@ theorem holds_nextArg {pc a k one : ℕ} {consts : List (ℕ × ℕ × ℕ × �
   | some p =>
       obtain ⟨c0, c1, c2⟩ := p
       rw [hl] at h
-      rw [hc _ (mem_of_lookup hl) rfl, wd, holds_setNext h]
+      rw [hc (k, c0, c1, c2) (mem_of_lookup hl) rfl, wd, holds_setNext h]
       rfl
   | none =>
       rw [hl] at h
