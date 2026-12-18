@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Pcs.Zk.Alg.Conds
 public import LeanVM.Pcs.Zk.Alg.Lines
+import LeanVM.Prover.Ntt
+import LeanVM.Prover.Mle
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
@@ -200,6 +202,221 @@ theorem novel_eq_encKAt (κ : ℕ) (hκ : κ ≤ 64) (g : (Fin κ → Bool) → 
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [novelAt_bitsToNat hκ]
   rfl
+
+/-! ## The rows -/
+
+/-- **A lane at a point of `K`**: `A(y) + Ŵ_e(y) B(y)`, `A` the half `h = 0` of the lane `u` and
+`B` its half `h = 1`, each a polynomial in the novel basis. -/
+def laneAt (t : Vector K (2 ^ (e + 7))) (u : Fin 6 → Bool) (y : K) : K :=
+  laneEval (hatW e) (fun x ↦ cell t x false u) y +
+    normVanishingAt e y * laneEval (hatW e) (fun x ↦ cell t x true u) y
+
+/-- **The rows by cells**: the row of level `0` at the position `π` holds, in reverse lane order,
+the `64` lanes at the point `K.ofBits π`, and zeros off the domain. -/
+theorem stackWordFast_eq_laneAt (he : e + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (e + 7))) (π : ℕ) :
+    LeanVM.Prover.stackWordFast (e + 7) R t.toArray π =
+      ((List.range 64).map fun s ↦
+        if π < 2 ^ (e + 1 + R) then laneAt t (fun b : Fin 6 ↦ s.testBit b) (K.ofBits π)
+        else 0).reverse := by
+  have h := congrFun (LeanVM.Prover.Enc.stackWordFast_eq he R (col t)) π
+  rw [show (col t).values.toArray = t.toArray from rfl] at h
+  rw [h, stackWord]
+  refine congrArg List.reverse (List.map_congr_left fun s hs ↦ ?_)
+  have hs' : s < 64 := List.mem_range.mp hs
+  show (if π < 2 ^ (e + 1 + R) then encKAt (e + 1) (blockK (e + 7) (col t) s) π else 0) = _
+  split
+  · rw [novel_eq_encKAt (e + 1) (by omega)]
+    have hW : (fun b : Fin (e + 1) ↦ normVanishingAt b (K.ofBits π)) =
+        Fin.append (fun b : Fin e ↦ hatW e b (K.ofBits π))
+          (fun _ : Fin 1 ↦ normVanishingAt e (K.ofBits π)) := by
+      funext b
+      refine Fin.addCases (fun i ↦ ?_) (fun i ↦ ?_) b
+      · rw [Fin.append_left]; rfl
+      · rw [Fin.append_right, Subsingleton.elim i 0]; rfl
+    rw [hW, novel_top]
+    have hcell : ∀ (x : Fin e → Bool) (h : Bool),
+        blockK (e + 7) (col t) s (Fin.append x (fun _ ↦ h)) =
+          cell t x h (fun b ↦ s.testBit b) := fun x h ↦ by
+      have hidx : bitsToNat (Fin.append x (fun _ : Fin 1 ↦ h)) + 2 ^ (e + 7 - laneBits) * s =
+          idx x h (fun b ↦ s.testBit b) := by
+        rw [nat_append_one, idx, nat_bits_lt64 _ hs']
+        show _ + 2 ^ (e + 1) * _ = _
+        rw [pow_succ]; ring
+      unfold blockK
+      rw [hidx, col_getD_lt _ _ (idx_lt _ _ _)]
+      rfl
+    simp only [hcell]
+    rfl
+  · rfl
+
+/-! ## The folded table -/
+
+/-- The point of the table whose value is entry `i` of the folded table: the cell coordinates the
+bits of `i`, the lane coordinates the fold challenges. -/
+def f₁Point (α : Fin 6 → E) (i : ℕ) : Fin (e + 7) → E := fun k ↦
+  if h : k.val < e + 1 then (if i.testBit k then 1 else 0) else α ⟨k.val - (e + 1), by omega⟩
+
+theorem whirPt_f₁Point (α : Fin 6 → E) (i : ℕ) :
+    whirPt (f₁Point (e := e) α i) = List.ofFn α ++ boolPoint (e + 1) i := by
+  unfold whirPt
+  show (List.ofFn (f₁Point α i)).drop (e + 1) ++ (List.ofFn (f₁Point α i)).take (e + 1) = _
+  congr 1
+  · apply List.ext_getElem (by simp; omega)
+    intro k h₁ h₂
+    simp only [List.getElem_drop, List.getElem_ofFn, f₁Point]
+    have : ¬ (e + 1 + k < e + 1) := by omega
+    simp only [this, ↓reduceDIte]
+    congr 1
+    apply Fin.ext; simp
+  · apply List.ext_getElem (by simp [boolPoint]; omega)
+    intro k h₁ h₂
+    have hk : k < e + 1 := by simp at h₁; omega
+    simp only [List.getElem_take, List.getElem_ofFn, f₁Point, boolPoint, List.getElem_map,
+      List.getElem_range, hk, ↓reduceDIte]
+
+/-- **The folded table is zero** when the lanes, weighed by `eq(α, ·)`, sum to zero cell by
+cell. -/
+theorem foldAll_stack₀_getD_eq_zero (α : Fin 6 → E) (t : Vector K (2 ^ (e + 7)))
+    (h : ∀ x hb, ∑ u, cubeEq α u * algebraMap K E (cell t x hb u) = 0) (i : ℕ)
+    (hi : i < 2 ^ (e + 7 - 6)) : (foldAll (stack₀ t) (List.ofFn α)).getD i 0 = 0 := by
+  have hl : (stack₀ t).length = 2 ^ ((List.ofFn α).length + (e + 1)) := by
+    rw [stack₀, length_stackTable, List.length_ofFn]; congr 1; omega
+  rw [getD_foldAll_eq _ _ (e + 1) i hl hi, ← whirPt_f₁Point,
+    ← eval_eq_multilinearEval_stack (by omega), eval_cells]
+  have hα : (fun b : Fin 6 ↦ f₁Point (e := e) α i (laneC b)) = α := funext fun b ↦ by
+    have : ¬ ((laneC (e := e) b).val < e + 1) := by simp [laneC]; omega
+    simp only [f₁Point, this, ↓reduceDIte]
+    congr 1; apply Fin.ext; simp [laneC]
+  simp only [hα]
+  refine Finset.sum_eq_zero fun x _ ↦ Finset.sum_eq_zero fun hb _ ↦ ?_
+  calc _ = cubeEq (fun b ↦ f₁Point α i (lo b)) x * eqb (f₁Point α i hC) hb *
+        ∑ u, cubeEq α u * algebraMap K E (cell t x hb u) := by
+        rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun u _ ↦ by ring
+    _ = 0 := by rw [h x hb, mul_zero]
+
+/-! ## The layout -/
+
+theorem bitsToNat_cons {κ : ℕ} (b : Bool) (v : Fin κ → Bool) :
+    bitsToNat (Fin.cons b v : Fin (κ + 1) → Bool) = b.toNat + 2 * bitsToNat v := by
+  simp only [bitsToNat, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ, Fin.val_zero, pow_zero,
+    mul_one, Fin.val_succ, pow_succ, Finset.mul_sum]
+  congr 1
+  exact Finset.sum_congr rfl fun i _ ↦ by ring
+
+theorem bitsToNat_eq_cons (u : Fin 6 → Bool) :
+    bitsToNat u = (u 0).toNat + 2 * bitsToNat (Fin.tail u) := by
+  rw [← bitsToNat_cons, Fin.cons_self_tail]
+
+theorem idx_split (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    idx x h u = (bitsToNat x + 2 ^ e * h.toNat) + 2 ^ (e + 1) * bitsToNat u := by
+  unfold idx; rw [pow_succ]; ring
+
+theorem low_lt (x : Fin e → Bool) (h : Bool) : bitsToNat x + 2 ^ e * h.toNat < 2 ^ (e + 1) := by
+  have := bitsToNat_lt x
+  have : h.toNat ≤ 1 := Bool.toNat_le h
+  calc bitsToNat x + 2 ^ e * h.toNat < 2 ^ e + 2 ^ e * h.toNat := by omega
+    _ ≤ 2 ^ e + 2 ^ e * 1 := by gcongr
+    _ = 2 ^ (e + 1) := by rw [pow_succ]; ring
+
+theorem idx_mod (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    idx x h u % 2 ^ (e + 1) = bitsToNat x + 2 ^ e * h.toNat := by
+  rw [idx_split, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (low_lt x h)]
+
+theorem idx_div (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    idx x h u / 2 ^ (e + 1) = bitsToNat u := by
+  rw [idx_split, Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt (low_lt x h), zero_add]
+
+theorem bitsToNat_mod_two (u : Fin 6 → Bool) : bitsToNat u % 2 = (u 0).toNat := by
+  rw [bitsToNat_eq_cons]; have := Bool.toNat_le (u 0); omega
+
+theorem bitsToNat_div_two (u : Fin 6 → Bool) : bitsToNat u / 2 = bitsToNat (Fin.tail u) := by
+  rw [bitsToNat_eq_cons]; have := Bool.toNat_le (u 0); omega
+
+/-- **Where the layout holds the data, by cells**: in the half `h = 1` of the lanes with
+`u_0 = 0`, the word `⟨x⟩ + 2^e ⟨u_1 … u_5⟩` of the data. -/
+theorem dataWord_idx (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    dataWord (e + 5) (idx x h u) =
+      if h = true ∧ u 0 = false then some (bitsToNat x + 2 ^ e * bitsToNat (Fin.tail u))
+      else none := by
+  have hx := bitsToNat_lt x
+  simp only [dataWord, show e + 5 - 5 = e from rfl, ← pow_succ', idx_mod, idx_div,
+    bitsToNat_mod_two, bitsToNat_div_two]
+  cases h <;> cases hu : u 0 <;> first | (simp; done) | (simp; omega)
+
+/-- The data's word at the cell `x` of the lane group `v`. -/
+def dcell (δ : Vector K (2 ^ (e + 5))) (x : Fin e → Bool) (v : Fin 5 → Bool) : K :=
+  δ.toArray.getD (bitsToNat x + 2 ^ e * bitsToNat v) 0
+
+/-- **The cells of the table of data and masks**: the data in the half `h = 1` of the lanes with
+`u_0 = 0`, the masks elsewhere. -/
+theorem cell_table (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K (2 ^ (e + 5 + 2)))
+    (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) :
+    cell (table δ ρ) x h u =
+      if h = true ∧ u 0 = false then dcell δ x (Fin.tail u) else cell ρ x h u := by
+  unfold cell table
+  rw [Vector.getElem_ofFn]
+  simp only [dataWord_idx]
+  split_ifs with hc
+  · rfl
+  · rfl
+
+/-- **Masks with any cells**: for words `M` by cells there are masks, zero where the layout holds
+the data, whose cells outside the data are `M`. -/
+theorem exists_masks (M : (Fin e → Bool) → Bool → (Fin 6 → Bool) → K) :
+    ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
+      (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
+        ∀ x h u, ¬ (h = true ∧ u 0 = false) → cell ρ x h u = M x h u := by
+  let eqv := Equiv.ofBijective _ (idx_bijective (e := e))
+  refine ⟨Vector.ofFn fun i ↦
+    if (eqv.symm i).2.1 = true ∧ (eqv.symm i).2.2 0 = false then 0
+    else M (eqv.symm i).1 (eqv.symm i).2.1 (eqv.symm i).2.2, fun i hi ↦ ?_, fun x h u hc ↦ ?_⟩
+  · rw [Fin.getElem_fin, Vector.getElem_ofFn]
+    have hval : idx (eqv.symm i).1 (eqv.symm i).2.1 (eqv.symm i).2.2 = i.val :=
+      congrArg Fin.val (eqv.apply_symm_apply i)
+    rw [← hval, dataWord_idx] at hi
+    split_ifs with hc
+    · rfl
+    · simp only [hc, ↓reduceIte] at hi; exact absurd hi (by simp)
+  · unfold cell
+    rw [Vector.getElem_ofFn]
+    have hs : eqv.symm ⟨idx x h u, idx_lt x h u⟩ = (x, h, u) := eqv.symm_apply_apply (x, h, u)
+    simp only [hs, hc, ↓reduceIte]
+
+/-! ## The point of the layout -/
+
+/-- `Zk.point` as a function: the data's point with the coordinate `1` at `hC` and `0` at the first
+lane coordinate. -/
+def pointFn (p : Vector E (e + 5)) : Fin (e + 7) → E := fun i ↦
+  if i.val < e then p.toArray.getD i.val 0
+  else if i.val = e then 1
+  else if i.val = e + 1 then 0
+  else p.toArray.getD (i.val - 2) 0
+
+theorem toList_point (p : Vector E (e + 5)) : (point p).toList = List.ofFn (pointFn p) := by
+  rw [point, Vector.toList_ofFn]
+  rfl
+
+/-- The data's point as a function of its coordinates. -/
+def dataFn (p : Vector E (e + 5)) : Fin (e + 5) → E := fun k ↦ p.toList.getD k 0
+
+theorem pointFn_lo (p : Vector E (e + 5)) (b : Fin e) : pointFn p (lo b) = pLo (dataFn p) b := by
+  simp [pointFn, lo, pLo, dataFn]
+
+theorem pointFn_hC (p : Vector E (e + 5)) : pointFn p hC = 1 := by
+  simp [pointFn, hC]
+
+theorem pointFn_laneC_zero (p : Vector E (e + 5)) : pointFn p (laneC 0) = 0 := by
+  simp [pointFn, laneC]
+
+theorem pointFn_laneC_succ (p : Vector E (e + 5)) (b : Fin 5) :
+    pointFn p (laneC b.succ) = pB (dataFn p) b := by
+  have h1 : ¬ (e + 1 + (b.val + 1) < e) := by omega
+  have h2 : ¬ (e + 1 + (b.val + 1) = e) := by omega
+  have h3 : ¬ (e + 1 + (b.val + 1) = e + 1) := by omega
+  simp only [pointFn, laneC, Fin.val_succ, h1, h2, h3, ↓reduceIte, pB, dataFn,
+    LeanVM.Prover.getD_toList]
+  congr 1
+  omega
 
 end LeanPcs.Zk
 
