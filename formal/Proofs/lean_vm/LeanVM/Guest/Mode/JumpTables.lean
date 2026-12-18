@@ -6,6 +6,10 @@ public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Bytecode
+public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.JumpTable.Keys
+import LeanVM.Guest.OffsetWord
+import LeanVM.Guest.Exec
 
 /-!
 # `__jump_tables` for the mode walk
@@ -18,6 +22,12 @@ the kernel's check of its code: instruction `i` sets cell `jtLo + i` to the word
 table's target `t` there (`f0_slot`), and the instructions are exactly the cells from `jtLo` to
 `jtHi` (`jt_span`). So a run of it writes every cell of the walk's jump table run (`jtRng`) with
 the words `EnvOk` asks for, the state `Inv` starts `main` from.
+
+`Data.jtTrie` maps a slot `s` to the exponent `t` of the target `g^t` the checker expects there.
+`JumpTable.jtOk` checks, at every entry `(s, t)` of the trie, that instruction `s - Data.mainCells` of
+`__jump_tables` is `SET s, k0, 0, 0` with `Data.powTree` giving `k0 ↦ t`, from the kernel's walks of the trie's keys
+(`JumpTable.Keys`) and of the code (`f0_slot`). So the table the checks read is the one `__jump_tables` writes
+(`JumpTable.jt_of_jumpTables`).
 -/
 
 namespace LeanVM.Guest.Mode
@@ -112,3 +122,45 @@ theorem f0_slot {i : ℕ} (hi : i < Data.f0.instructionCount) :
 end
 
 end LeanVM.Guest.Mode
+
+namespace LeanVM.Guest.JumpTable
+
+open LeanVM.Core LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Core.Memory
+
+@[expose] public section
+
+/-- **Every entry of the jump table is checked.** -/
+theorem jtOk : allEntries entryOk Data.jtTrie 1 0 = true := by
+  refine allEntries_of_get _ _ _ fun s t hs => ?_
+  have hk := allEntries_get jtKeys hs
+  rw [Nat.one_mul, Nat.add_zero] at hk ⊢
+  simp only [keysOk, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hk
+  obtain ⟨k0, t', hins, ht', hfind⟩ := Mode.f0_slot hk.2
+  rw [Nat.add_sub_cancel' hk.1] at hins ht'
+  rw [hs, Option.some.injEq] at ht'
+  subst ht'
+  unfold entryOk
+  rw [Nat.blt_eq.mpr hk.2, Bool.true_and, hins]
+  simp [hfind]
+
+/-- The jump table the checker reads is what `__jump_tables` wrote. -/
+theorem jt_of_jumpTables {κ : ℕ} {L : MemoryImage κ} (h : End.JumpTables L) (hpows : Data.powTree.Ok) :
+    ∀ s t, Data.jtTrie.get s = some t → L.read (addressOfIndex s) = some (ofK (addressOfIndex
+        t)) := by
+  intro s t hs
+  have he := allEntries_get jtOk hs
+  rw [Nat.one_mul, Nat.add_zero] at he
+  unfold entryOk at he
+  rw [Bool.and_eq_true] at he
+  obtain ⟨hlt, he⟩ := he
+  have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
+  obtain ⟨o, k0, k1, k2, hins, hmem⟩ := End.f0_instr hlen
+  rw [hins] at he
+  simp only [Bool.and_eq_true, beq_iff_eq] at he
+  obtain ⟨⟨⟨ho, hk1⟩, hk2⟩, hf⟩ := he
+  subst ho hk1 hk2
+  have := h _ hmem
+  rwa [imm_of_ofBits (PowTree.find_ok hpows hf)] at this
+
+end
+end LeanVM.Guest.JumpTable

@@ -8,6 +8,7 @@ module
 
 import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.Mode.JumpTables
 public import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B2C.Defs
