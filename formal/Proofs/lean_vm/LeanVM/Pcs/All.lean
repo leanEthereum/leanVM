@@ -33,6 +33,7 @@ public import LeanVM.Pcs.Params.Deployed
 public import LeanVM.Pcs.Params.Table
 public import LeanVM.Pcs.RomCalls
 public import LeanVM.Pcs.Sound.AnyShape
+public import LeanVM.Pcs.Sound.Bound
 public import LeanVM.Pcs.Sound.Cert
 public import LeanVM.Pcs.Sound.Engine
 public import LeanVM.Pcs.Sound.EngineBound
