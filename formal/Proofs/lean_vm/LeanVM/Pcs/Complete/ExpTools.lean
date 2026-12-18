@@ -18,7 +18,10 @@ What the cut of a completeness experiment uses, for any scheme:
   `liftCoins_bind`);
 * an adversary within its budget keeps the answers of the lazy permutation and leaves the rest
   of its budget (`lazy_within`);
-* two runs with a common first part compare by its outcomes (`lazy_bind_le`);
+* coins in the model leave the edges, and return what the coin computation can (`AllOut`,
+  `lazy_coins`);
+* two runs with a common first part compare by its outcomes (`lazy_bind_le`,
+  `lazy_bind_le_add`);
 * a computation over the two calls, run over `π`, makes forward calls only (`fwdOnly_simulate`),
   and `runAdversaryThen` is one run against the lazy permutation (`runAdversaryThen_fst`).
 -/
@@ -198,6 +201,87 @@ theorem lazy_bind_le {α β γ : Type} (X : OracleComp Common.RandomPermutationO
   simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
   have := prEvent_bind_mono_of_forall_le_of_support
     ((simulateQ Common.lazyRandomPermutationOracles X).run E) _ _ p q h
+  simpa only [StateT.run'_eq, bind_assoc, map_bind] using this
+
+/-! ## Coins -/
+
+/-- **Every value the coin computation can return satisfies `P`.** -/
+def AllOut {α : Type} (P : α → Prop) : Rpm.Coins α → Prop
+  | .pure a => P a
+  | .query _ k => ∀ i, AllOut P (k i)
+
+namespace AllOut
+
+variable {α β : Type}
+
+theorem mono {P Q : α → Prop} (h : ∀ a, P a → Q a) : ∀ {c : Rpm.Coins α}, AllOut P c → AllOut Q c
+  | .pure a, hc => h a hc
+  | .query _ _, hc => fun i ↦ mono h (hc i)
+
+theorem pure' {P : α → Prop} {a : α} (h : P a) : AllOut P (pure a : Rpm.Coins α) := h
+
+theorem bind {P : α → Prop} {Q : β → Prop} {f : α → Rpm.Coins β} :
+    ∀ {c : Rpm.Coins α}, AllOut P c → (∀ a, P a → AllOut Q (f a)) → AllOut Q (c >>= f)
+  | .pure a, hc, hf => hf a hc
+  | .query _ _, hc, hf => fun i ↦ bind (hc i) hf
+
+theorem map {P : β → Prop} (f : α → β) {c : Rpm.Coins α} (hc : AllOut (fun a ↦ P (f a)) c) :
+    AllOut P (f <$> c) := by
+  rw [map_eq_bind_pure_comp]
+  exact hc.bind fun a ha ↦ pure' ha
+
+end AllOut
+
+theorem allOut_true {α : Type} : ∀ c : Rpm.Coins α, AllOut (fun _ ↦ True) c
+  | .pure _ => trivial
+  | .query _ k => fun i ↦ allOut_true (k i)
+
+/-- **Coins in the model** leave the edges and return a value that fits. -/
+theorem lazy_coins {α : Type} {P : α → Prop} :
+    ∀ {c : Rpm.Coins α}, AllOut P c →
+      ∀ (E : Common.PermutationEdges KeccakState) (r : α × Common.PermutationEdges KeccakState),
+        r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+          (Rpm.toOracleComp (Rpm.liftCoins c))).run E) → r.2 = E ∧ P r.1
+  | .pure a, hc, E, r, hr => by
+    have : Rpm.toOracleComp (Rpm.liftCoins (Rpm.Free.pure a : Rpm.Coins α)) = pure a := rfl
+    rw [this] at hr
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
+    subst hr
+    exact ⟨rfl, hc⟩
+  | .query n k, hc, E, r, hr => by
+    have : Rpm.toOracleComp (Rpm.liftCoins (Rpm.Free.query n k : Rpm.Coins α)) =
+        liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦
+          Rpm.toOracleComp (Rpm.liftCoins (k u)) := rfl
+    rw [this] at hr
+    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
+      id_map, StateT.run_bind, support_bind, Set.mem_iUnion] at hr
+    obtain ⟨s, hs, hr⟩ := hr
+    have hs2 : s.2 = E := by
+      simp only [Common.lazyRandomPermutationOracles] at hs
+      simp at hs
+      obtain ⟨u, rfl⟩ := hs
+      rfl
+    rw [hs2] at hr
+    exact lazy_coins (hc s.1) E r hr
+
+open scoped ENNReal in
+/-- **A common draw, three ways**: if every possible outcome of a first part leaves the first
+computation's event at most the sum of the two others', the whole is. -/
+theorem lazy_bind_le_add {α β γ δ : Type} (X : OracleComp Common.RandomPermutationOracles α)
+    (f : α → OracleComp Common.RandomPermutationOracles β)
+    (g : α → OracleComp Common.RandomPermutationOracles γ)
+    (k : α → OracleComp Common.RandomPermutationOracles δ) (p : β → Prop) (q : γ → Prop)
+    (r : δ → Prop) (E : Common.PermutationEdges KeccakState)
+    (h : ∀ s ∈ support ((simulateQ Common.lazyRandomPermutationOracles X).run E),
+      Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (f s.1)).run' s.2}[p y] ≤
+        Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (g s.1)).run' s.2}[q y] +
+          Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (k s.1)).run' s.2}[r y]) :
+    Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (X >>= f)).run' E}[p y] ≤
+      Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (X >>= g)).run' E}[q y] +
+        Pr{let y ← (simulateQ Common.lazyRandomPermutationOracles (X >>= k)).run' E}[r y] := by
+  simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
+  have := prEvent_bind_le_add_of_forall_le_of_support
+    ((simulateQ Common.lazyRandomPermutationOracles X).run E) _ _ _ p q r h
   simpa only [StateT.run'_eq, bind_assoc, map_bind] using this
 
 /-! ## Computations over the two calls -/
