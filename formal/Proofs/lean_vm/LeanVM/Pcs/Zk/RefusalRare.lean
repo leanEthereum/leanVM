@@ -117,6 +117,60 @@ theorem collide_le (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache)))
     exact prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ hm h
   · simp
 
+/-! ## A failed grind or a fold challenge in `K` -/
+
+/-- **A grind found no nonce, or one of the six fold challenges of level `0` is in `K`**, read
+from the driver's last state. -/
+def foldOrGrind : CauseEvent := fun _ _ z ↦
+  z.2.1.driver.failed = true ∨
+    ∃ x ∈ ((challengesOf z.2.1.driver.heard).drop 1).take Whir.initialFold, inK x = true
+
+/-- The challenges of the driver's history that are in `K` are those of the game's history. -/
+theorem foldInK_of_mem {history : History} {x : E}
+    (hx : x ∈ ((challengesOf history).drop 1).take Whir.initialFold) (hK : inK x = true) :
+    FoldInK history := by
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hx
+  rw [List.getElem?_take] at hj
+  split_ifs at hj with hjl
+  · rw [List.getElem?_drop] at hj
+    exact ⟨j, x, hjl, by rwa [Nat.add_comm] at hj, hK⟩
+
+/-- A bound on the continuations of events of `Prop`, on the possible draws, survives a draw. -/
+theorem pr_bind_mono {α : Type} (mx : ProbComp α) (f g : α → ProbComp Prop)
+    (h : ∀ a ∈ support mx, Pr{let b ← f a}[b] ≤ Pr{let b ← g a}[b]) :
+    Pr{let b ← mx >>= f}[b] ≤ Pr{let b ← mx >>= g}[b] := by
+  have := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp) mx f g (fun b ↦ b)
+    (fun b ↦ b) (by simpa only [id_map'] using h)
+  simpa only [id_map'] using this
+
+/-- **The driver's reading of a failed grind or a fold challenge in `K`** is the history's. -/
+theorem foldOrGrind_le_runHas (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+    Pr{let x ← causeRun foldOrGrind c}[x] ≤
+      Pr{let x ← runHas realPick (fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true) c}[x] := by
+  unfold causeRun runHas
+  split_ifs with hv
+  · refine pr_bind_mono _ _ _ fun masks _ ↦ ?_
+    rw [prEvent_map_prop, strategyEndRun, Rpm.Free.interp_run_eq_map_runTrace, prEvent_map,
+      prEvent_map_prop]
+    refine prEvent_mono_of_support _ _ _ fun y hy hfold ↦ ?_
+    have hh := heard_gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks
+      (GameState.start c.1.n, c.2) rfl y hy
+    rcases hfold with hf | ⟨x, hx, hK⟩
+    · exact .inr hf
+    · refine .inl (foldInK_of_mem ?_ hK)
+      rw [← hh]
+      exact hx
+  · exact le_rfl
+
+/-- **A grind found no nonce, or a fold challenge of level `0` is in `K`**, with probability at
+most `foldError`, the freshness term and the term of the proofs of work. -/
+theorem foldOrGrind_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
+    (hD : distinguisher.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+        causeRun foldOrGrind}[x] ≤
+      ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
+  (prEvent_bind_mono _ _ _ foldOrGrind_le_runHas).trans (foldInK_or_grindFails_le hD)
+
 end LeanPcs.Zk
 
 end
