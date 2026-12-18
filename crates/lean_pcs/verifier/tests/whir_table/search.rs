@@ -4,41 +4,37 @@
 // Modifications copyright 2026 Succinct Labs, Benedikt Bunz, William Wang
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
-//! The WHIR parameter search of leanPCS: `verifier`'s search (the round-by-round soundness analysis of the PCS annex,
-//! Theorem `thm:rbr`) on the levels of the opening of ZOOK Construction 11.1, whose query counts `WHIR_QUERIES`
-//! records, and whose fold grinds `WHIR_FOLD_GRINDING`.
+//! The WHIR parameter search of leanPCS: the round-by-round soundness analysis of leanVM's WHIR opening (the PCS
+//! annex, Theorem `thm:rbr`) at leanPCS's target, whose query counts `WHIR_QUERIES` records, and whose fold grinds
+//! `WHIR_FOLD_GRINDING`.
 //!
-//! Level `i` commits to an interleaved Reed-Solomon code of block length `n_i` whose lanes have `D_i` cells (main, aux,
-//! mask and seed cells), folds `ell_i` variables and has `omega_i` queries. `mu_i` is the number of coordinates of the
-//! OOD point that enters it. Its analysis sits at the Johnson radius minus a slack
-//! `eta_i`: with the reduced rate `rho_i = (D_i - 1) / n_i` and the agreement threshold
+//! Level `i` commits to an interleaved Reed-Solomon code of block length `n_i` whose lanes have `D_i = 2^kappa_i`
+//! cells, folds `ell_i` of its `mu_i = kappa_i + ell_i` variables and has `omega_i` queries. Its analysis sits at the
+//! Johnson radius minus a slack `eta_i`: with the reduced rate `rho_i = (D_i - 1) / n_i` and the agreement threshold
 //! `A_i = ceil((sqrt(rho_i) + eta_i) n_i)`, the radius is `gamma_i = 1 - (A_i - 1) / n_i`, the list `L_i` the Johnson
 //! bound at `A_i` and the MCA error `exc_i / q` (\[DKT26\] Thm 4.4). Per verifier message, with `q = |E| = 2^192`:
 //!
-//! - the OOD point and pad weights entering level `i`: `C(L_i, 2) (mu_i + 1) / q`, at most `L_i^2 (mu_i + 1) / (2 q)`,
-//!   the `+ 1` for the pad weights (ZOOK Lemma 9.4 and Theorem 9.8). Level 0 has the commitment's point and no pad,
-//!   and its error `C(L_0, 2) mu_0 / q` is below this entry;
-//! - level `i`'s batching `epsilon` of its mask sum and claims: `2 L_0 / q` at level 0, over the evaluation and the
-//!   OOD claim, and `L_i / q` after it (ZOOK Theorem 6.3);
-//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's `fold_grinding_bits`;
+//! - the OOD point entering level `i`, level 0's the commitment's: `C(L_i, 2) mu_i / q`, at most
+//!   `L_i^2 mu_i / (2 q)`;
+//! - level 0's batching `epsilon` of the evaluation and the OOD claim: `L_0 / q`;
+//! - each fold round's `alpha` at level `i`: `(2 L_i + exc_i) / q`, after the level's fold grind;
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message:
 //!   `(1 - gamma_i)^omega_i + (omega_i + 1) L_(i+1) / q`, after the query grind; at the final level, whose rows are
-//!   checked against the disclosed answer, `(1 - gamma_i)^omega_i`;
-//! - the final level's `gamma_star`, which combines the folded lane with the mask lane: `(L_i + exc_i) / q` (ZOOK Lemma
-//!   7.4), below a fold round's, after `fold_grinding_bits`;
+//!   checked against the final polynomial, `(1 - gamma_i)^omega_i`;
 //! - each tail sumcheck round: `2 / q`.
 //!
 //! Round-by-round soundness means every entry individually clears [`lean_pcs_verifier::SECURITY_BITS`], a ground
 //! message with its grind: the Fiat-Shamir error per random-oracle query is the maximum of the entries, not their
-//! sum. The search compares the negative `log2` of the entries in floating point. The queries set the seed cells, so
-//! the lane lengths: the search raises the counts from one query a level until each level clears, then lowers each
-//! count while they still clear.
+//! sum. The search compares the negative `log2` of the entries in floating point.
 //!
 //! The queries grind [`QUERY_GRINDING_BITS`]. A level's fold rounds grind the fewest bits that clear the target, at
-//! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind.
+//! most [`MAX_FOLD_GRINDING_BITS`]: a level takes the largest slack that its queries allow, which has the least grind,
+//! and the fewest queries at which that grind is within the cap.
 
-use lean_pcs_verifier::{Level, MAX_VARIABLES, ladder_with_queries};
-use verifier::QUERY_GRINDING_BITS;
+use verifier::{
+    INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, RESIDUAL_MAX_LOG, RS_DOMAIN_INITIAL_REDUCTION_FACTOR,
+    RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR,
+};
 
 const SECURITY_BITS: f64 = lean_pcs_verifier::SECURITY_BITS as f64;
 
@@ -48,13 +44,10 @@ const QUERY_BITS: f64 = SECURITY_BITS - QUERY_GRINDING_BITS as f64;
 /// `log2 |E|`.
 const LOG_Q: f64 = 192.0;
 
-/// The numerator of level 0's batching error `2 L_0 / q`, over the evaluation and the OOD claim.
-const LEVEL0_BATCH_NUMERATOR: f64 = 2.0;
-
 /// The margin in bits that [`clears`] adds to a budget.
 const ROUNDING_BITS: f64 = 1e-9;
 
-/// The most grinding bits before a fold round's `alpha` and before `gamma_star`.
+/// The most grinding bits before a fold round's `alpha`.
 const MAX_FOLD_GRINDING_BITS: u32 = 16;
 
 /// The denominator of the bracket of `sqrt(rho)`, the Lean model's `sqrtDen`.
@@ -145,14 +138,14 @@ impl Code {
         (SECURITY_BITS + ROUNDING_BITS - self.fold_bits()).ceil().max(0.0) as u32
     }
 
-    /// Bits the OOD point and pad weights entering the level clear: `C(L, 2) (mu + 1) / q <= L^2 (mu + 1) / (2 q)`.
+    /// Bits the OOD point entering the level clears: `C(L, 2) mu / q <= L^2 mu / (2 q)`.
     fn ood_bits(&self, mu: usize) -> f64 {
-        LOG_Q - (self.list().powi(2) / 2.0 * (mu + 1) as f64).log2()
+        LOG_Q - (self.list().powi(2) / 2.0 * mu as f64).log2()
     }
 
-    /// Bits a challenge clears whose error is `count` over `q` per list member.
-    fn list_bits(&self, count: f64) -> f64 {
-        LOG_Q - (count * self.list()).log2()
+    /// Bits level 0's batching `epsilon` clears: `L / q`.
+    fn batching_bits(&self) -> f64 {
+        LOG_Q - self.list().log2()
     }
 
     /// Bits `t` queries clear, the batching of `t + 2` claims over a list `next_list` (zero at the final level) in the
@@ -170,11 +163,33 @@ impl Code {
 
 /// One level of the ladder and the parameters its analysis found.
 pub(crate) struct WhirLevelConfig {
-    /// The level's folds, rate, lanes, queries and fold grind.
-    pub(crate) level: Level,
+    /// `ell_i`, the number of fold rounds.
+    pub(crate) fold: usize,
+    /// `nu_i`, the rate exponent.
+    pub(crate) log_inv_rate: usize,
+    pub(crate) queries: usize,
+    /// The bits of the proof of work before each of its fold challenges.
+    pub(crate) fold_grinding_bits: u32,
     code: Code,
-    /// Variables of the committed message, the log of its length rounded up.
+    /// `mu_i`, the variables of the committed message.
     mu: usize,
+}
+
+/// The level ladder, `(log_inv_rate, kappa, fold)` per level, as `verifier`'s: level 0 folds
+/// [`INITIAL_FOLDING_FACTOR`] variables, every later level [`SUBSEQUENT_FOLDING_FACTOR`] until at most
+/// [`RESIDUAL_MAX_LOG`] remain, and a fold raises the rate exponent by its size minus the domain's reduction.
+fn derive_ladder(log_n: usize, log_inv_rate: usize) -> Vec<(usize, usize, usize)> {
+    let mut kappa = log_n - INITIAL_FOLDING_FACTOR;
+    let mut ladder = vec![(log_inv_rate, kappa, INITIAL_FOLDING_FACTOR)];
+    let mut reduction = RS_DOMAIN_INITIAL_REDUCTION_FACTOR;
+    while kappa > RESIDUAL_MAX_LOG {
+        let (rate, _, fold) = ladder[ladder.len() - 1];
+        let next_fold = SUBSEQUENT_FOLDING_FACTOR.min(kappa);
+        kappa -= next_fold;
+        ladder.push((rate + fold - reduction, kappa, next_fold));
+        reduction = RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR;
+    }
+    ladder
 }
 
 /// The largest slack numerator below `2^22` at which `holds`, zero if there is none, for a predicate that holds up to
@@ -185,67 +200,52 @@ fn last_slack(holds: impl Fn(u128) -> bool) -> u128 {
         .fold(0, |e, bit| if holds(e | 1 << bit) { e | 1 << bit } else { e })
 }
 
-/// The configuration of each level of `ladder` over `2^log_n` words, or the last level that has none. From the last
-/// level back, a level takes the largest slack at which its queries clear: `exc` and `L` fall as the slack grows.
-fn configure(log_n: usize, ladder: &[Level]) -> Result<Vec<WhirLevelConfig>, usize> {
-    let mut next_list = 0.0;
-    let mut configs = Vec::new();
-    for (i, &level) in ladder.iter().enumerate().rev() {
-        let code = |e| Code {
-            log_block_len: level.log_domain(),
-            degree: level.lane_len() - 1,
-            e,
-        };
-        let code = code(last_slack(|e| {
-            clears(code(e).query_bits(level.queries, next_list), QUERY_BITS)
-        }));
-        // The OOD point covers the words at level 0, and the folded lane of the level before, without the pad, after.
-        let mu = if i == 0 { log_n } else { ladder[i - 1].log_lane_len() };
-        let batch_numerator = if i == 0 { LEVEL0_BATCH_NUMERATOR } else { 1.0 };
-        let local = code.e > 0
-            && code.fold_grinding_bits() <= MAX_FOLD_GRINDING_BITS
-            && clears(code.ood_bits(mu), SECURITY_BITS)
-            && clears(code.list_bits(batch_numerator), SECURITY_BITS);
-        if !local {
-            return Err(i);
-        }
-        next_list = code.list();
-        let level = Level {
-            fold_grinding_bits: code.fold_grinding_bits(),
-            ..level
-        };
-        configs.insert(0, WhirLevelConfig { level, code, mu });
-    }
-    Ok(configs)
+/// The level `(log_inv_rate, kappa, fold)` with `queries` queries, before a level of list `next_list` (zero at the
+/// final level), at the largest slack at which its queries clear: `exc` and `L` fall as the slack grows. `None` if
+/// one of its entries does not clear.
+fn configure(
+    (log_inv_rate, kappa, fold): (usize, usize, usize),
+    level0: bool,
+    queries: usize,
+    next_list: f64,
+) -> Option<WhirLevelConfig> {
+    let code = |e| Code {
+        log_block_len: kappa + log_inv_rate,
+        degree: (1 << kappa) - 1,
+        e,
+    };
+    let code = code(last_slack(|e| {
+        clears(code(e).query_bits(queries, next_list), QUERY_BITS)
+    }));
+    let mu = kappa + fold;
+    let clear = code.e > 0
+        && code.fold_grinding_bits() <= MAX_FOLD_GRINDING_BITS
+        && clears(code.ood_bits(mu), SECURITY_BITS)
+        && (!level0 || clears(code.batching_bits(), SECURITY_BITS));
+    clear.then(|| WhirLevelConfig {
+        fold,
+        log_inv_rate,
+        queries,
+        fold_grinding_bits: code.fold_grinding_bits(),
+        code,
+        mu,
+    })
 }
 
-/// The production levels of a shape in the window. The count of the last level that does not clear rises from one until
-/// each level clears. Then a count falls by one while each level still clears: a longer lane can have fewer exceptional
-/// challenges.
+/// The production levels of a shape in the window: from the last level back, each level with the fewest queries at
+/// which its entries clear.
 pub(crate) fn levels(log_n: usize, log_inv_rate: usize) -> Vec<WhirLevelConfig> {
-    let ladder = |queries: &[usize]| ladder_with_queries(log_n, log_inv_rate, queries, &[0; MAX_VARIABLES]);
-    let mut queries = vec![1; MAX_VARIABLES];
-    while let Err(i) = configure(log_n, &ladder(&queries)) {
-        // A step of 1/64 of the count takes a level that never clears to its block length in few steps.
-        queries[i] += (queries[i] / 64).max(1);
-        assert!(
-            queries[i] <= 1 << ladder(&queries)[i].log_domain(),
-            "rate {log_inv_rate}, log_n {log_n}: no config clears {SECURITY_BITS} bits"
-        );
+    let ladder = derive_ladder(log_n, log_inv_rate);
+    let mut next_list = 0.0;
+    let mut levels = Vec::new();
+    for (i, &shape) in ladder.iter().enumerate().rev() {
+        let (rate, kappa, _) = shape;
+        let level = (1..=1 << (kappa + rate))
+            .find_map(|queries| configure(shape, i == 0, queries, next_list))
+            .unwrap_or_else(|| panic!("rate {log_inv_rate}, log_n {log_n}: no config clears {SECURITY_BITS} bits"));
+        next_list = level.code.list();
+        levels.insert(0, level);
     }
-    let one_fewer = |queries: &[usize], i: usize| [&queries[..i], &[queries[i] - 1], &queries[i + 1..]].concat();
-    while let Some(i) =
-        (0..queries.len()).find(|&i| queries[i] > 1 && configure(log_n, &ladder(&one_fewer(&queries, i))).is_ok())
-    {
-        queries[i] -= 1;
-    }
-    let levels = configure(log_n, &ladder(&queries)).expect("the counts clear");
-    // The padded carried cells of a level fit in its main cells, as the verifier's lanes need.
-    let fits = |level: Level| level.seed_mask_aux_len() + level.pad_len <= 1 << level.main_vars;
-    assert!(
-        levels.windows(2).all(|pair| fits(pair[0].level)),
-        "rate {log_inv_rate}, log_n {log_n}: the lanes do not fit"
-    );
     levels
 }
 
@@ -266,18 +266,20 @@ fn print_whir_query_counts() {
     let levels = levels(num_vars, log_inv_rate);
     for (i, lv) in levels.iter().enumerate() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
-        let batching = lv.code.list_bits(if i == 0 { LEVEL0_BATCH_NUMERATOR } else { 1.0 });
-        let entry = format!("ood {:.2}, batching {batching:.2}", lv.code.ood_bits(lv.mu));
+        let mut entry = format!("ood {:.2}", lv.code.ood_bits(lv.mu));
+        if i == 0 {
+            entry += &format!(", batching {:.2}", lv.code.batching_bits());
+        }
         println!(
             "L{i}: rate=1/{}, queries={}, theta={}, e={}, list={:.1}, fold {:.4} + {}, {entry}, query_bits {:.4} + {}",
-            1usize << lv.level.log_inv_rate,
-            lv.level.queries,
+            1usize << lv.log_inv_rate,
+            lv.queries,
             lv.code.theta(),
             lv.code.e,
             lv.code.list(),
             lv.code.fold_bits(),
-            lv.level.fold_grinding_bits,
-            lv.code.query_bits(lv.level.queries, next_list),
+            lv.fold_grinding_bits,
+            lv.code.query_bits(lv.queries, next_list),
             QUERY_GRINDING_BITS,
         );
     }

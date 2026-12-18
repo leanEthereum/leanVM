@@ -14,13 +14,11 @@ mod whir_lanes;
 // Merkle leaves and the ring switch read words as their bytes, which are the little-endian ones the verifier hashes.
 const _: () = assert!(cfg!(target_endian = "little"));
 
-pub use merkle::MerkleTree;
-pub use stack_open::{Committed, RingSwitchOpen, StackClaim, commit, open};
-pub use whir::{Dense, FoldRounds, dot_par, sample_queries};
-pub use whir_induce::induce_prefix;
+pub use stack_open::{Committed, RingSwitchOpen, StackClaim, commit, open, open_points};
+pub use whir::{Keccak256, ProverData, TreeHash, commit as commit_oracle};
 
 /// `len` values written by the pool `N` at a time, `chunk(k)` giving values `N k..N k + N`, those past `len` dropped.
-pub fn collect_chunks<T: Send, const N: usize>(len: usize, chunk: impl Fn(usize) -> [T; N] + Sync) -> Vec<T> {
+fn collect_chunks<T: Send, const N: usize>(len: usize, chunk: impl Fn(usize) -> [T; N] + Sync) -> Vec<T> {
     let mut v = parallel::map_collect(len.div_ceil(N), chunk).into_flattened();
     v.truncate(len);
     v

@@ -41,22 +41,23 @@ pub use multilinear::{Placement, stack_offsets};
 pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 // What leanPCS reads of the protocol.
-pub use field::powers;
 pub use hash::{RATE, STATE_LANES, keccak_f, keccak_hash};
-pub use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval, poly_eval};
-pub use transcript::{Transcript, sumcheck};
-pub use whir::{ext_row, novel_eval, sample_queries};
+pub use multilinear::eq_eval;
+pub use transcript::Transcript;
+pub use whir::{Tree, verify_whir};
 
 use bus::{ColumnClaim, table_sumcheck, verify_bus_balance};
+use field::powers;
 use hash::ROUNDS;
 use keccak::{INPUT_WORDS, KeccakShape, LANE_BITS, OUTPUT_WORDS, output_weights, verify_keccak};
 use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
+use multilinear::{dot, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
-use whir::verify_whir;
+use whir::KeccakTree;
 
 /// Why a proof was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,15 +155,8 @@ fn verify_stacked_opening(
         dot(&scales, &weights)
     };
     let target = dot(&scales, &values);
-    verify_whir(
-        transcript,
-        stack_log,
-        lanes,
-        log_inv_rate,
-        target,
-        root,
-        &evaluate_basis,
-    )
+    let config = derive_config(stack_log, log_inv_rate)?;
+    verify_whir::<KeccakTree>(transcript, &config, lanes, target, root, &evaluate_basis)
 }
 
 /// The OOD sample read right after the root commitment, which makes the PCS binding: a point `z` of the committed

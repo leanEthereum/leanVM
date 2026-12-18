@@ -15,11 +15,6 @@ use verifier::Subspace;
 /// `X_j` is the product of `What_k` over the bits `k` of `j`, so it splits into a factor `L(j_lo)` on the low bits
 /// and `H(j_hi)` on the high ones, and a run of coefficients that share `j_hi` is `sum_i (w_i H_i(j_hi)) L_i(j_lo)`.
 pub(crate) fn induce_basis(log_msg_cols: usize, queries: &[usize], weights: &[F192]) -> Vec<F192> {
-    induce_prefix(log_msg_cols, 1 << log_msg_cols, queries, weights)
-}
-
-/// `induce_basis` over the first `len <= 2^log_msg_cols` coefficients.
-pub fn induce_prefix(log_msg_cols: usize, len: usize, queries: &[usize], weights: &[F192]) -> Vec<F192> {
     assert_eq!(queries.len(), weights.len());
     let lo = log_msg_cols / 2;
     let subspace = Subspace::new(log_msg_cols);
@@ -30,7 +25,7 @@ pub fn induce_prefix(log_msg_cols: usize, len: usize, queries: &[usize], weights
         low.resize(low.len().next_multiple_of(8), F64::ZERO);
         (low, tensor(&what[lo..log_msg_cols]))
     });
-    let mut basis = parallel::filled(len, F192::ZERO);
+    let mut basis = parallel::filled(1 << log_msg_cols, F192::ZERO);
     parallel::chunks_mut(&mut basis, 1 << lo, |j_hi, out| {
         let mut acc = vec![Acc8::ZERO; out.len().div_ceil(8)];
         for ((low, high), &w) in tables.iter().zip(weights) {

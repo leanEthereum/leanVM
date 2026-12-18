@@ -1,6 +1,5 @@
-//! Verifier of leanPCS, a polynomial commitment scheme with honest-verifier zero knowledge and [`SECURITY_BITS`] bits
-//! of security: the round-by-round error of each verifier message, and the collision resistance of its hash,
-//! SHAKE256-320 ([`shake256_320`]).
+//! Verifier of leanPCS, a polynomial commitment scheme with [`SECURITY_BITS`] bits of security: the round-by-round
+//! error of each verifier message, and the collision resistance of its hash, SHAKE256-320 ([`shake256_320`]).
 //!
 //! A commitment binds `2^n` words of `K`. Let `f` be the multilinear polynomial in `n` variables that takes word `i`
 //! at the bits of `i`, bit 0 first. A claim states that `f` takes `value` at `point`.
@@ -15,27 +14,24 @@
 //!
 //! `root` is the Merkle root of the encoded words. `ood` is the value of `f` at the out-of-domain point that `n` and
 //! `root` fix. The root alone leaves a short list of polynomials. Except with the knowledge-soundness error, `ood`
-//! selects at most one of them, so each claim on one commitment is a claim on the same polynomial. One opening of a
-//! commitment hides the words from an honest verifier, but not `value` and `ood`.
+//! selects at most one of them, so each claim on one commitment is a claim on the same polynomial.
 //!
-//! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is adapted from
-//! [ZOOK](https://eprint.iacr.org/2026/391), Construction 11.1.
+//! [`verify`] checks the opening proof of a claim, which opens `value` and `ood` together. The protocol is leanVM's
+//! WHIR opening (`verifier::verify_whir`) in a Merkle tree of SHAKE256-320, with the query counts and the fold grinds of
+//! [`config`]. It is not zero knowledge: an opening reveals linear functions of the words.
 
 #![forbid(unsafe_code)]
 
 mod hash;
-mod whir;
+mod params;
 
 pub use hash::{DIGEST_BYTES, Digest, shake256_320};
-pub use whir::{Level, MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
-#[doc(hidden)]
-pub use whir::{ladder_with_queries, mask_weight, to_coefficient_order};
+pub use params::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 
-use verifier::{E, K, Transcript, VerifierError, keccak_hash};
-use whir::verify_whir;
-
-/// The degree of `E` over `K`, in words per element.
-pub const EXT_DEG: usize = size_of::<E>() / size_of::<K>();
+use hash::ShakeTree;
+use verifier::{
+    E, INITIAL_FOLDING_FACTOR, Transcript, VerifierError, WhirConfig, eq_eval, keccak_hash, require, verify_whir,
+};
 
 /// The bytes of an element of `E` in a claim.
 pub const EXT_BYTES: usize = size_of::<E>();
@@ -107,7 +103,7 @@ impl PcsClaim {
         let (elements, []) = rest.as_chunks() else {
             return None;
         };
-        if version != VERSION || ladder(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 2 {
+        if version != VERSION || config(n.into(), LOG_INV_RATE).is_none() || elements.len() != usize::from(n) + 2 {
             return None;
         }
         let mut elements = elements.iter().map(element_of_bytes);
@@ -145,27 +141,24 @@ pub fn claim_seed(claim: &PcsClaim) -> [verifier::Digest; 2] {
     seed.map(verifier::Digest)
 }
 
-/// The evaluation claim followed by the commitment's out-of-domain claim.
-fn initial_claims(claim: &PcsClaim, ood_point: Vec<E>) -> [(Vec<E>, E); 2] {
-    [(claim.point.clone(), claim.value), (ood_point, claim.commitment.ood)]
-}
-
-/// Verifies the opening on `levels`.
+/// Verifies the opening on `config`: one WHIR opening of the claim and of the commitment's out-of-domain claim,
+/// batched by a challenge `epsilon`, every lane of level 0 committed.
 ///
 /// # Errors
 ///
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
-pub fn verify_levels(claim: &PcsClaim, levels: &[Level], proof: &[u8]) -> Result<(), VerifierError> {
-    let ood_point = ood_point(claim.n() as u8, &claim.commitment.root);
+pub fn verify_with(claim: &PcsClaim, config: &WhirConfig, proof: &[u8]) -> Result<(), VerifierError> {
+    require(config.log_n == claim.n(), VerifierError::WhirShape)?;
+    let commitment = &claim.commitment;
+    let ood_point = ood_point(claim.n() as u8, &commitment.root);
     let [iv, public_input] = claim_seed(claim);
     let mut transcript = Transcript::new(proof, iv, public_input, true);
-    verify_whir(
-        &mut transcript,
-        levels,
-        claim.commitment.root,
-        initial_claims(claim, ood_point),
-    )?;
+    let epsilon = transcript.sample();
+    let target = claim.value + epsilon * commitment.ood;
+    let weight = |x: &[E]| eq_eval(&claim.point, x) + epsilon * eq_eval(&ood_point, x);
+    let lanes = 1 << INITIAL_FOLDING_FACTOR;
+    verify_whir::<ShakeTree>(&mut transcript, config, lanes, target, commitment.root, &weight)?;
     transcript.finish().map(drop)
 }
 
@@ -176,8 +169,8 @@ pub fn verify_levels(claim: &PcsClaim, levels: &[Level], proof: &[u8]) -> Result
 /// Returns the error of the first check that fails.
 #[doc(hidden)]
 pub fn verify_at_rate(claim: &PcsClaim, log_inv_rate: usize, proof: &[u8]) -> Result<(), VerifierError> {
-    let levels = ladder(claim.n(), log_inv_rate).ok_or(VerifierError::WhirShape)?;
-    verify_levels(claim, &levels, proof)
+    let config = config(claim.n(), log_inv_rate).ok_or(VerifierError::WhirShape)?;
+    verify_with(claim, &config, proof)
 }
 
 /// Verifies the opening of `claim` at the rate of [`VERSION`].

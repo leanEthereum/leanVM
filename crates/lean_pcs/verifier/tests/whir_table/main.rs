@@ -4,7 +4,7 @@
 
 mod search;
 
-use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, ladder};
+use lean_pcs_verifier::{MAX_VARIABLES, MIN_VARIABLES, SECURITY_BITS, config};
 use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 const LEAN_VERIFIER: &str = "Spec/Schemes/LeanPcsVerifier.lean";
@@ -41,8 +41,8 @@ fn tables() -> [Vec<Vec<String>>; 2] {
         })
     };
     [
-        list(|lv| lv.level.queries.to_string()),
-        list(|lv| lv.level.fold_grinding_bits.to_string()),
+        list(|lv| lv.queries.to_string()),
+        list(|lv| lv.fold_grinding_bits.to_string()),
     ]
 }
 
@@ -89,18 +89,33 @@ fn lean_tables_match_the_search() {
 #[test]
 fn whir_query_table_matches_the_search() {
     for (rate, log_n) in shapes() {
-        let searched: Vec<_> = search::levels(log_n, rate).iter().map(|lv| lv.level).collect();
+        let levels = search::levels(log_n, rate);
+        let config = config(log_n, rate).unwrap_or_else(|| {
+            panic!(
+                "rate {rate}, log_n {log_n}: crates/lean_pcs/verifier's WHIR_QUERIES or WHIR_FOLD_GRINDING is stale, \
+                 regenerate them with print_whir_query_table"
+            )
+        });
+        let column = |f: fn(&search::WhirLevelConfig) -> usize| levels.iter().map(f).collect::<Vec<_>>();
         assert_eq!(
-            ladder(log_n, rate),
-            Some(searched),
+            (config.queries, config.fold_grinding_bits),
+            (
+                &column(|lv| lv.queries)[..],
+                levels.iter().map(|lv| lv.fold_grinding_bits).collect()
+            ),
             "rate {rate}, log_n {log_n}: crates/lean_pcs/verifier's WHIR_QUERIES or WHIR_FOLD_GRINDING is stale, \
              regenerate them with print_whir_query_table"
+        );
+        assert_eq!(
+            (config.folds, config.log_inv_rates),
+            (column(|lv| lv.fold), column(|lv| lv.log_inv_rate)),
+            "rate {rate}, log_n {log_n}: the ladder differs from the search's"
         );
     }
 }
 
 /// Regenerates the literals the pins above check: the rows go over `WHIR_QUERIES`, then over
-/// `WHIR_FOLD_GRINDING`, in `crates/lean_pcs/verifier/src/whir.rs`, and the last two lines over `queryTable` and
+/// `WHIR_FOLD_GRINDING`, in `crates/lean_pcs/verifier/src/params.rs`, and the last two lines over `queryTable` and
 /// `foldGrindingTable` in the Lean verifier.
 /// `cargo test --release -p lean_pcs_verifier --test whir_table print_whir_query_table -- --ignored --nocapture`
 #[test]

@@ -1,34 +1,33 @@
 use lean_pcs_verifier::{
-    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, Level, MAX_VARIABLES, PcsClaim, VERSION, ladder,
-    ood_point, verify, verify_at_rate, verify_levels,
+    Commitment, DIGEST_BYTES, Digest, EXT_BYTES, LOG_INV_RATE, MAX_VARIABLES, PcsClaim, VERSION, config, ood_point,
+    verify, verify_at_rate, verify_with,
 };
 use primitives::field::{F64, F192};
-use rand::{SeedableRng, rngs::StdRng};
+use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::whir::Uniform;
 use crate::{Committed, commit, commit_at_rate, open};
 
-/// The shapes `(n, log_inv_rate)` of the first folds 4, 5 and 6, at each rate exponent.
+/// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
 const SHAPES: [(usize, usize); 12] = [
-    (16, 1), (16, 2), (16, 3), (16, 4), (17, 1), (17, 2), (17, 3), (17, 4), (21, 1), (21, 2), (21, 3), (21, 4),
+    (16, 1), (16, 2), (16, 3), (16, 4), (17, 1), (17, 2), (17, 3), (17, 4), (20, 1), (20, 2), (20, 3), (20, 4),
 ];
 
-pub(crate) fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
-    (0..n).map(|_| E::from(F192::uniform(rng))).collect()
+fn point(n: usize, rng: &mut StdRng) -> Vec<E> {
+    (0..n).map(|_| E::from(rng.random::<F192>())).collect()
 }
 
-pub(crate) fn words(n: usize, rng: &mut StdRng) -> Vec<F64> {
-    (0..1 << n).map(|_| F64::uniform(rng)).collect()
+fn words(n: usize, rng: &mut StdRng) -> Vec<F64> {
+    (0..1 << n).map(|_| rng.random()).collect()
 }
 
 /// The claim at a random point on a commitment to random words, and its proof.
 fn prove((n, log_inv_rate): (usize, usize), seed: u64) -> (PcsClaim, Vec<u8>) {
     let mut rng = StdRng::seed_from_u64(seed);
-    let committed = commit_at_rate(words(n, &mut rng), log_inv_rate, &mut rng);
+    let committed = commit_at_rate(words(n, &mut rng), log_inv_rate);
     let commitment = committed.commitment();
-    let (claim, proof) = open(committed, &point(n, &mut rng), &mut rng);
+    let (claim, proof) = open(committed, &point(n, &mut rng));
     assert_eq!(claim.commitment, commitment);
     (claim, proof)
 }
@@ -46,29 +45,23 @@ fn an_honest_opening_verifies() {
 /// the Merkle openings.
 #[test]
 fn a_changed_proof_is_rejected() {
-    let levels = ladder(17, LOG_INV_RATE).unwrap();
-    let last = &levels[levels.len() - 1];
+    let config = config(17, LOG_INV_RATE).unwrap();
     let (claim, proof) = prove((17, LOG_INV_RATE), 7);
     let proof_len = proof.len();
     assert!(!verify(&claim, &proof[..proof_len - 1]), "a truncated proof");
-    // The mask sum, a round, bytes in the middle and at the end.
+    // A round, another, bytes in the middle and at the end.
     for position in [0, 2 * EXT_BYTES, proof_len / 2, proof_len - 300, proof_len - 1] {
         let mut changed = proof.clone();
         changed[position] ^= 1;
         assert!(!verify(&claim, &changed), "byte {position}");
     }
-    // Each level sends its mask sum, two scalars a fold and a nonce for its queries, each switch a root of two scalars
-    // and an out-of-domain value, and the base case `mu_star`, the answer and two scalars a main variable. A level
-    // with a fold grind sends a nonce a fold too, and the last one a nonce before `gamma_star`.
-    let nonce = |level: &Level| usize::from(level.fold_grinding_bits > 0);
-    let scalars: usize = (levels.iter())
-        .map(|level| 2 + (2 + nonce(level)) * level.fold)
-        .sum::<usize>()
-        + 3 * (levels.len() - 1)
-        + 1
-        + nonce(last)
-        + last.lane_len()
-        + 2 * last.main_vars;
+    // Each level sends two scalars a fold and a nonce for its queries, each level before the last a root of two
+    // scalars and an out-of-domain value, and the last one its polynomial and two scalars a variable of it. A level
+    // with a fold grind sends a nonce a fold too.
+    let levels = config.folds.iter().zip(&config.fold_grinding_bits);
+    let rounds: usize = levels.map(|(fold, &bits)| 1 + (2 + usize::from(bits > 0)) * fold).sum();
+    let last_vars = 17 - config.folds.iter().sum::<usize>();
+    let scalars = rounds + 3 * (config.folds.len() - 1) + (1 << last_vars) + 2 * last_vars;
     let at = EXT_BYTES * scalars;
     assert_eq!(
         verify_at_rate(&claim, LOG_INV_RATE, &[&proof[..at], &[0], &proof[at..]].concat()),
@@ -80,13 +73,14 @@ fn a_changed_proof_is_rejected() {
 #[test]
 fn an_opening_grinds_the_bits_of_its_levels() {
     let mut rng = StdRng::seed_from_u64(11);
-    let mut committed = commit(words(16, &mut rng), &mut rng);
-    for (index, level) in committed.levels.iter_mut().enumerate() {
-        level.fold_grinding_bits = 1 + index as u32;
+    let mut committed = commit(words(16, &mut rng));
+    for (index, bits) in committed.config.fold_grinding_bits.iter_mut().enumerate() {
+        *bits = 1 + index as u32;
     }
-    let levels = committed.levels.clone();
-    let (claim, proof) = open(committed, &point(16, &mut rng), &mut rng);
-    assert_eq!(verify_levels(&claim, &levels, &proof), Ok(()));
+    let mut config = config(16, LOG_INV_RATE).unwrap();
+    config.fold_grinding_bits = committed.config.fold_grinding_bits.clone();
+    let (claim, proof) = open(committed, &point(16, &mut rng));
+    assert_eq!(verify_with(&claim, &config, &proof), Ok(()));
     assert_eq!(
         verify_at_rate(&claim, LOG_INV_RATE, &proof),
         Err(VerifierError::GrindingNonce)
@@ -103,9 +97,9 @@ fn a_false_opening_fails_the_final_check() {
     ];
     for (name, change) in changes {
         let mut rng = StdRng::seed_from_u64(7);
-        let mut committed = commit(words(17, &mut rng), &mut rng);
+        let mut committed = commit(words(17, &mut rng));
         change(&mut committed);
-        let (claim, proof) = open(committed, &point(17, &mut rng), &mut rng);
+        let (claim, proof) = open(committed, &point(17, &mut rng));
         assert_eq!(
             verify_at_rate(&claim, LOG_INV_RATE, &proof),
             Err(VerifierError::WhirTerminal),
@@ -174,7 +168,7 @@ fn a_malformed_claim_does_not_decode() {
 }
 
 /// Pins the Keccak-256 digests of the out-of-domain point at the zero root and of the claims and proofs for fixed
-/// inputs and prover randomness.
+/// inputs.
 #[test]
 fn the_bytes_are_pinned() {
     let hex = |bytes: &[u8]| -> String {
@@ -193,13 +187,13 @@ fn the_bytes_are_pinned() {
     for (shape, claim_hash, proof_hash) in [
         (
             (16, 1),
-            "ddfd5d23028c943cb4b4c2631c8e4a86cd03e51f9ee361382d21a98067b92550",
-            "97823c29380a865af932007c87cc390ad86342ab89303611e50a545311ee28af",
+            "f23338d0a65a4b36fe40af1c79eb88f446d64f0c6bbdf551bcd88f795459ecaf",
+            "2a80f3d4981051adb26ad6d3cd7b015e0eae40e95737160ca3decb67ebb75676",
         ),
         (
             (19, 3),
-            "b187fcdb1245db965b10ff8f8bc25e843ddc4b6de08e35e949fcb57f72865980",
-            "9ff38a6fa55778cf1aaef4183feda6c3ba140d8651f87364b643dd3f88af3b80",
+            "7eb77bb1520b8e9333e60a28aa91471e446010e7370646239a13d791ef095749",
+            "7b4281a926b563ad71da85fa424e03e42147a3991c62fd23b768c33857b0c3c7",
         ),
     ] {
         let (claim, proof) = prove(shape, 0x5EED);

@@ -1,10 +1,10 @@
 // CREDIT: https://github.com/succinctlabs/flock (flock-core), MIT OR Apache-2.0.
-//! Binary Merkle tree, with Keccak-256 unless another hash is given: the committer's half. What a proof carries lives
-//! in [`fiat_shamir::merkle`].
+//! Binary Merkle tree, over the hash of its nodes: the committer's half. What a proof carries lives in
+//! [`fiat_shamir::merkle`].
 
 use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
-use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many, hash_many_from_state, zero_prefix_state};
+use primitives::hash::{RATE, STATE_LANES, hash_many_from_state, zero_prefix_state};
 
 /// Nodes a task hashes at a time.
 const CHUNK: usize = 1 << 10;
@@ -45,21 +45,14 @@ impl LeafHasher {
 }
 
 /// A Merkle tree with every level kept, the leaf digests first and the root last. Its nodes are `N` bytes.
-pub struct MerkleTree<const N: usize = OUT_LEN> {
+pub(crate) struct MerkleTree<const N: usize> {
     levels: Vec<Vec<[u8; N]>>,
-}
-
-impl MerkleTree {
-    /// The tree of Keccak-256 over its leaf digests.
-    pub fn from_leaves(leaves: Vec<Hash>) -> Self {
-        Self::from_leaves_with(leaves, hash_many)
-    }
 }
 
 impl<const N: usize> MerkleTree<N> {
     /// The tree over its leaf digests, a node the hash of its two children: `hash_many(data, len, out)` writes to `out`
     /// the `N`-byte hash of each `len`-byte input of `data`.
-    pub fn from_leaves_with(leaves: Vec<[u8; N]>, hash_many: impl Fn(&[u8], usize, &mut [u8]) + Sync) -> Self {
+    pub(crate) fn from_leaves(leaves: Vec<[u8; N]>, hash_many: impl Fn(&[u8], usize, &mut [u8]) + Sync) -> Self {
         assert!(leaves.len().is_power_of_two());
         let mut levels = vec![leaves];
         while let Some(children) = levels.last().filter(|level| level.len() > 1) {
@@ -73,12 +66,12 @@ impl<const N: usize> MerkleTree<N> {
         Self { levels }
     }
 
-    pub fn root(&self) -> [u8; N] {
+    pub(crate) fn root(&self) -> [u8; N] {
         self.levels[self.levels.len() - 1][0]
     }
 
     /// The opening of `positions`, with `row(q)` the row at `q`.
-    pub fn open<'a>(&self, positions: &[usize], row: impl Fn(usize) -> &'a [F64]) -> Vec<u8> {
+    pub(crate) fn open<'a>(&self, positions: &[usize], row: impl Fn(usize) -> &'a [F64]) -> Vec<u8> {
         let node = |level: usize, i: usize| self.levels[level][i];
         let row = |q| row(q).iter().map(|word| word.0);
         fiat_shamir::merkle::open(self.levels[0].len(), positions, node, row)
@@ -88,7 +81,7 @@ impl<const N: usize> MerkleTree<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::hash::{hash, hash_pair};
+    use primitives::hash::{OUT_LEN, hash, hash_many, hash_pair};
 
     /// Every level agrees with the tree hashed one leaf and one pair at a time, whether the leaf's
     /// zeros fill whole blocks, a block and a part, or less than a block.
@@ -117,7 +110,7 @@ mod tests {
                 .collect();
             let mut leaves = vec![[0u8; OUT_LEN]; num_leaves];
             LeafHasher::new(row_words, leaf_words).hash(&rows, &mut leaves);
-            let tree = MerkleTree::from_leaves(leaves);
+            let tree = MerkleTree::from_leaves(leaves, hash_many);
             let context = format!("num_leaves={num_leaves} row_words={row_words} leaf_words={leaf_words}");
             assert_eq!(tree.levels.len(), num_leaves.ilog2() as usize + 1, "{context}");
             for got in &tree.levels {

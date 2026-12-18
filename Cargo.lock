@@ -801,7 +801,6 @@ dependencies = [
  "isa",
  "lean_pcs_verifier",
  "rand",
- "stable_parallel",
  "stable_pcs",
  "stable_primitives",
  "tracing",

@@ -3,7 +3,7 @@ name = "lean_pcs_verifier"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Verifier of leanPCS, the leanVM PCS with zero knowledge"
+description = "Verifier of leanPCS, leanVM's WHIR as a polynomial commitment scheme"
 
 [lints]
 workspace = true

@@ -18,7 +18,7 @@ use std::time::Instant;
 use bench_harness::{Plan, Timing, env_usize};
 use isa::pretty_integer;
 use lean_pcs_prover::{commit_at_rate, open};
-use lean_pcs_verifier::{ladder, verify_at_rate};
+use lean_pcs_verifier::{config, verify_at_rate};
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, MIN_LOG_INV_RATE};
@@ -31,7 +31,7 @@ fn main() {
 
     let n = env_usize("PCS_LOG_N", 22);
     let log_inv_rate = env_usize("PCS_LOG_INV_RATE", MIN_LOG_INV_RATE);
-    ladder(n, log_inv_rate).expect("a supported PCS size and rate");
+    config(n, log_inv_rate).expect("a supported PCS size and rate");
     let plan = Plan::from_env();
     let trace_span = tracing::info_span!("PCS throughput", n, log_inv_rate).entered();
 
@@ -47,11 +47,11 @@ fn main() {
 
         let words = witness.clone();
         let t = Instant::now();
-        let committed = commit_at_rate(words, log_inv_rate, &mut rng);
+        let committed = commit_at_rate(words, log_inv_rate);
         commit_t.push(t.elapsed().as_secs_f64());
 
         let t = Instant::now();
-        let (claim, proof) = tracing::info_span!("PCS open").in_scope(|| open(committed, &point, &mut rng));
+        let (claim, proof) = tracing::info_span!("PCS open").in_scope(|| open(committed, &point));
         open_t.push(t.elapsed().as_secs_f64());
 
         let t = Instant::now();

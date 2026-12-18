@@ -21,9 +21,9 @@ use primitives::multilinear::mle_eval_par;
 use primitives::transcript::ProverState;
 
 use crate::ring_switch::{self, RingWeight};
-use crate::whir::{self, ProverData};
+use crate::whir::{self, ProverData, TreeHash};
 use crate::whir_lanes::LaneRounds;
-use verifier::{INITIAL_FOLDING_FACTOR, MAX_STACKED_CLAIMS};
+use verifier::{INITIAL_FOLDING_FACTOR, MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
 
@@ -129,6 +129,23 @@ pub fn open(
     let (terms, a) = tracing::info_span!("Basis")
         .in_scope(|| basis::initial_basis(log_n, lane_vars, &point_claims, point_lambdas, ring.offset, &rings));
     whir::open(ps, &config, LaneRounds::new(stack, terms, a), prover_data);
+}
+
+/// Open the stack `stack`, committed in `oracle`, at the point claims batched with `scalars`, in one WHIR opening on
+/// `config`, in the trees `H`. The caller has bound the commitment, the claims and their values.
+pub fn open_points<const N: usize, H: TreeHash<N>>(
+    ps: &mut ProverState,
+    config: &WhirConfig,
+    oracle: ProverData<N, H>,
+    stack: Vec<F64>,
+    claims: &[StackClaim],
+    scalars: &[F192],
+) {
+    let log_n = config.log_n;
+    let lane_vars = log_n - INITIAL_FOLDING_FACTOR;
+    let (terms, a) =
+        tracing::info_span!("Basis").in_scope(|| basis::initial_basis(log_n, lane_vars, claims, scalars, 0, &[]));
+    whir::open(ps, config, LaneRounds::new(stack, terms, a), oracle);
 }
 
 #[cfg(test)]

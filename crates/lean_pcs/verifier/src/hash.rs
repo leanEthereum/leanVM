@@ -1,6 +1,6 @@
 //! SHAKE256-320, the hash of leanPCS: its digests, the Merkle tree and the roots and openings of a proof.
 
-use verifier::{K, RATE, STATE_LANES, Transcript, VerifierError, keccak_f, require};
+use verifier::{K, RATE, STATE_LANES, Transcript, Tree, VerifierError, keccak_f, require};
 
 use crate::SECURITY_BITS;
 
@@ -58,64 +58,71 @@ fn hash_leaf(leaf: &[K]) -> Digest {
     )
 }
 
-/// Reads a root, which travels as two scalars: its first three words, then its last two and a zero word.
-pub(crate) fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
-    let (low, high) = (transcript.next_scalar()?, transcript.next_scalar()?);
-    require(high.c2 == 0, VerifierError::MerkleRootMismatch)?;
-    let words = [low.c0, low.c1, low.c2, high.c0, high.c1].map(u64::to_le_bytes);
-    Ok(Digest(words.as_flattened().try_into().expect("five words")))
-}
+/// The trees of leanPCS, of SHAKE256-320.
+pub(crate) struct ShakeTree;
 
-/// The leaves at `queries` in a tree of `2^height` leaves of `row_words` words, authenticated against `root`, one for
-/// each query. `complete(q, leaf)` appends to the leaf at `q` the words that the proof does not carry.
-///
-/// The proof holds the opening at its end, read from the back a token at a time: the rows at the distinct positions,
-/// ascending, their words little-endian, then each sibling no path gives, bottom level first, left to right. Every
-/// query is below `2^height`, as sampling makes it, and there is at least one, as every level has.
-pub(crate) fn open(
-    transcript: &mut Transcript,
-    root: Digest,
-    height: usize,
-    queries: &[u64],
-    row_words: usize,
-    complete: impl Fn(u64, &mut Vec<K>),
-) -> Result<Vec<Vec<K>>, VerifierError> {
-    let mut positions = queries.to_vec();
-    positions.sort_unstable();
-    positions.dedup();
-    let mut leaves = Vec::with_capacity(positions.len());
-    for &position in &positions {
-        let (row, _) = transcript.back(8 * row_words)?.as_chunks();
-        let mut leaf: Vec<K> = row.iter().map(|&word| K(u64::from_le_bytes(word))).collect();
-        complete(position, &mut leaf);
-        leaves.push(leaf);
+impl Tree for ShakeTree {
+    type Root = Digest;
+
+    /// A root travels as two scalars: its first three words, then its last two and a zero word.
+    fn next_root(transcript: &mut Transcript) -> Result<Digest, VerifierError> {
+        let (low, high) = (transcript.next_scalar()?, transcript.next_scalar()?);
+        require(high.c2 == 0, VerifierError::MerkleRootMismatch)?;
+        let words = [low.c0, low.c1, low.c2, high.c0, high.c1].map(u64::to_le_bytes);
+        Ok(Digest(words.as_flattened().try_into().expect("five words")))
     }
-    let mut nodes: Vec<(u64, Digest)> = (positions.iter().zip(&leaves))
-        .map(|(&position, leaf)| (position, hash_leaf(leaf)))
-        .collect();
-    for _ in 0..height {
-        let mut parents = Vec::with_capacity(nodes.len());
-        let mut rest = nodes.iter().peekable();
-        while let Some(&(index, node)) = rest.next() {
-            let sibling = match rest.next_if(|&&(next, _)| next == index ^ 1) {
-                Some(&(_, sibling)) => sibling,
-                None => Digest(transcript.back(DIGEST_BYTES)?.try_into().expect("a digest")),
-            };
-            let (left, right) = if index % 2 == 0 {
-                (node, sibling)
-            } else {
-                (sibling, node)
-            };
-            parents.push((index >> 1, hash_pair(&left, &right)));
+
+    /// The leaves at `queries` in a tree of `2^height` leaves, authenticated against `root`, one for each query: each
+    /// leaf is `leaf_words - row_words` zeros, then the row the proof carries.
+    ///
+    /// The proof holds the opening at its end, read from the back a token at a time: the rows at the distinct
+    /// positions, ascending, their words little-endian, then each sibling no path gives, bottom level first, left to
+    /// right. Every query is below `2^height`, as sampling makes it, and there is at least one, as every level has.
+    fn open(
+        transcript: &mut Transcript,
+        root: Digest,
+        height: usize,
+        queries: &[u64],
+        row_words: usize,
+        leaf_words: usize,
+    ) -> Result<Vec<Vec<K>>, VerifierError> {
+        let mut positions = queries.to_vec();
+        positions.sort_unstable();
+        positions.dedup();
+        let mut leaves: Vec<Vec<K>> = Vec::with_capacity(positions.len());
+        for _ in &positions {
+            let mut leaf = vec![K::ZERO; leaf_words - row_words];
+            let (row, _) = transcript.back(8 * row_words)?.as_chunks();
+            leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
+            leaves.push(leaf);
         }
-        nodes = parents;
+        let mut nodes: Vec<(u64, Digest)> = (positions.iter().zip(&leaves))
+            .map(|(&position, leaf)| (position, hash_leaf(leaf)))
+            .collect();
+        for _ in 0..height {
+            let mut parents = Vec::with_capacity(nodes.len());
+            let mut rest = nodes.iter().peekable();
+            while let Some(&(index, node)) = rest.next() {
+                let sibling = match rest.next_if(|&&(next, _)| next == index ^ 1) {
+                    Some(&(_, sibling)) => sibling,
+                    None => Digest(transcript.back(DIGEST_BYTES)?.try_into().expect("a digest")),
+                };
+                let (left, right) = if index % 2 == 0 {
+                    (node, sibling)
+                } else {
+                    (sibling, node)
+                };
+                parents.push((index >> 1, hash_pair(&left, &right)));
+            }
+            nodes = parents;
+        }
+        require(
+            nodes.iter().all(|&(_, node)| node == root),
+            VerifierError::MerkleRootMismatch,
+        )?;
+        let leaf_at = |query: &u64| leaves[positions.binary_search(query).expect("a queried position")].clone();
+        Ok(queries.iter().map(leaf_at).collect())
     }
-    require(
-        nodes.iter().all(|&(_, node)| node == root),
-        VerifierError::MerkleRootMismatch,
-    )?;
-    let leaf_at = |query: &u64| leaves[positions.binary_search(query).expect("a queried position")].clone();
-    Ok(queries.iter().map(leaf_at).collect())
 }
 
 #[cfg(test)]
@@ -131,11 +138,11 @@ mod tests {
         Transcript::new(proof, verifier::Digest([0; 32]), verifier::Digest([0; 32]), true)
     }
 
-    /// Every query set of trees of up to 8 leaves: the opening reads back, each leaf completed with the word that the
-    /// proof does not carry, and a changed, short or long one fails.
+    /// Every query set of trees of up to 8 leaves, a leaf a zero word then its row of two: the opening reads back, and
+    /// a changed, short or long one fails.
     #[test]
     fn open_reads_the_opening_the_doc_gives() {
-        let leaf = |q: u64| vec![K(q + 1), K(7 * q + 3), K(q * q)];
+        let leaf = |q: u64| vec![K(0), K(q + 1), K(7 * q + 3)];
         for height in 0..=3 {
             let n = 1u64 << height;
             let mut levels = vec![(0..n).map(|q| hash_leaf(&leaf(q))).collect::<Vec<_>>()];
@@ -151,7 +158,7 @@ mod tests {
                 // The tokens in the order they are read, then the proof that carries them last first.
                 let mut tokens: Vec<Vec<u8>> = set
                     .iter()
-                    .map(|&q| leaf(q)[..2].iter().flat_map(|word| word.to_bytes()).collect())
+                    .map(|&q| leaf(q)[1..].iter().flat_map(|word| word.to_bytes()).collect())
                     .collect();
                 let mut known: BTreeSet<u64> = set.iter().copied().collect();
                 for level in &levels[..height] {
@@ -162,9 +169,7 @@ mod tests {
                 let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8]| {
                     let mut transcript = transcript(proof);
-                    let rows = open(&mut transcript, levels[height][0], height, &queries, 2, |q, row| {
-                        row.push(K(q * q))
-                    })?;
+                    let rows = ShakeTree::open(&mut transcript, levels[height][0], height, &queries, 2, 3)?;
                     transcript.finish().map(|_| rows)
                 };
                 let rows: Vec<Vec<K>> = queries.iter().map(|&q| leaf(q)).collect();
@@ -186,9 +191,9 @@ mod tests {
         let root = shake256_320(b"root");
         let [w0, w1, w2, w3, w4] = root.words();
         let proof = |last: u64| [E::new(w0, w1, w2).to_bytes(), E::new(w3, w4, last).to_bytes()].concat();
-        assert_eq!(next_root(&mut transcript(&proof(0))), Ok(root));
+        assert_eq!(ShakeTree::next_root(&mut transcript(&proof(0))), Ok(root));
         assert_eq!(
-            next_root(&mut transcript(&proof(1))),
+            ShakeTree::next_root(&mut transcript(&proof(1))),
             Err(VerifierError::MerkleRootMismatch)
         );
     }
