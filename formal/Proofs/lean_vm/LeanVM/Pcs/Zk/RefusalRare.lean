@@ -274,7 +274,7 @@ theorem decideNone_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       with hR
     have h2 : Pr{let y ← (gameEnv plainBase c.1 .plant).run (GameState.start c.1.n, c.2)}[
         ¬ ((y.1.2.all fun x ↦ !inK x) = true)] ≤ Pr{let w ← R}[w.1.1 = none] := by
-      rw [gameEnv_plant_run, prEvent_map]
+      rw [gameEnv_plant_lazyCommit, prEvent_map]
       exact plant_refused_le hv _ m c.2.1 c.2.2
     have h3 := attempt_refused_le_tight hsz hv (realPick c.1.n c.1.data) m
     have hn : c.1.n ≤ 30 := by

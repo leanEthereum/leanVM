@@ -134,7 +134,7 @@ theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (lo
   exact decide_attemptMoves _ _ _ _ _ t ht hnone
 
 /-- A planted tree in the environment is the planting in the run. -/
-theorem gameEnv_plant_run {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
+theorem gameEnv_plant_lazyCommit {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
     (s : RomSim × RomCache) :
     (gameEnv plainBase choice .plant).run (g, s) =
       (fun w ↦ ((w.1.1.2.1, w.1.1.2.2), ({ g with levels := w.1.1.1 }, (w.1.2, w.2)))) <$>

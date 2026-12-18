@@ -79,48 +79,6 @@ def PlantPost (choice : ZeroKnowledgeChoice) (N : Nat) (st : GState choice.n)
       (plantedRoot choice.n choice.logInvRate w.2.1.levels) (List.ofFn u) ∧
     Sized3 (N + plantCost) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2
 
-set_option warningAsError false in
-/-- **The planted point against a uniform point.** From states of size `N` with the invariant of
-the simulator, an event computed after `plant` is at most as likely as an event computed after a
-uniform point, plus `plantErr N`, if it is so for each answer of `plant` with what `plant` leaves
-(`PlantPost`), up to `η`, and up to `η'` more at the points outside `P`, which is paid only as
-often as a uniform point is outside `P`. -/
-theorem plant_step {choice : ZeroKnowledgeChoice} (hvalid : ZkValid choice.n choice.logInvRate)
-    {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
-    (K : (List E × List E) × GState choice.n → ProbComp Prop)
-    (G : (Fin (choice.n + 2) → E) → ProbComp Prop) (P : (Fin (choice.n + 2) → E) → Prop)
-    (η η' : ℝ≥0∞)
-    (h : ∀ w ∈ support ((gameEnv plainBase choice .plant).run st), ∀ u, PlantPost choice N st w u →
-      (P u → Pr{let b ← K w}[b] ≤ Pr{let b ← G u}[b] + η) ∧
-        (¬P u → Pr{let b ← K w}[b] ≤ Pr{let b ← G u}[b] + η + η')) :
-    Pr{let b ← (gameEnv plainBase choice .plant).run st >>= K}[b] ≤
-      Pr{let b ← ($ᵗ (Fin (choice.n + 2) → E)) >>= G}[b] + η +
-        Pr{let u ← $ᵗ (Fin (choice.n + 2) → E)}[¬P u] * η' + ENNReal.ofReal (plantErr N) := by
-  -- TODO(ZK, WP-F2, step S1): the step is `runS (plantStep n logInvRate)` (`inRomS_run`,
-  -- `inRom_run`, `gameMove_plant_run`): `runS_plantLevels`, then the point twice
-  -- (`oodPointWith_eq`), as in `attempt_refused_le_exact`.
-  -- * What holds on the whole support: the second point is the first, each input being an edge
-  --   after the first pass (`runS_settled`'s argument with `simStep_hit`,
-  --   `forwardLookup_cons_of_ne`, the inputs distinct by `oodState_inj`), of `n + 2`
-  --   coordinates; `PointAt` by the same edges; the size (`sized_of_mem_support_runS`, a cost of
-  --   at most `2^(h + 1) + 2 (n + 2) ≤ plantCost`, `levelHeight_first`, and one rooted state a
-  --   call); only `levels` changes (`gameMove_plant_run`).
-  -- * `SimInv` is lost with probability at most `invErr N plantCost` (`simInv_kept`).
-  -- * The root is a fresh answer of `H` (`plantRun_root_le`, `h (N + 2^h + 1) / 2^320`), and
-  --   then all inputs of its point are new (`Ready`) but with probability
-  --   `(2 N + 2^h + 1) / 2^320`: as `prEvent_not_ready_le`, counted once and not for each
-  --   coordinate, an edge or an answered point of `H` or `F` being the input, or the `simKey`,
-  --   of at most one root and coordinate (`oodState_inj`, `simKey_inj`, `oodState_cap`).
-  -- * From new inputs, by induction on the coordinates as `prEvent_not_settled_le`
-  --   (`simStep_fresh`, `ready_settled_next`): each answer is uniform, so its coordinate is
-  --   uniform on `E` (`oodCoord` reads 24 bytes of the answer, `elementOfBytes` a bijection of
-  --   them), and the next inputs stay new unless its capacity is zero (`prEvent_cap_eq`). So for
-  --   every `u` the point is `u`, all inputs new, with probability at most `|E|^-(n + 2)`.
-  -- * The sum over the answers `w` of `plant`, each with its `u`: `h` where `PlantPost` holds,
-  --   and at most one elsewhere (`prEvent_bind_eq_tsum`, or `prEvent_bind_le_prEvent_add` on the
-  --   bad events and a comparison of the law of the point with the uniform one).
-  sorry
-
 /-! ## S2: the announcement -/
 
 /-- **What `announce` leaves**, from the state `st` that holds the point `z` of the planted
