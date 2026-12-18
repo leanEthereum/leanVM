@@ -52,14 +52,14 @@ inline_fn gkrProductCheck (evals : List V) (lam claim : Word) (n : Nat) : Unit :
     combined ← fold (product + lam * combined)
   assert claim == combined
 
-/-- GKR round q from the point row `pt`: the prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q], then the round's grind; the challenge goes to npt[q], npt being where pt is in the next row, two cells on. Takes the sponge `sp` and the stream cursor `cur`; returns the sponge, the cursor and the next claim. -/
-inline_fn gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt npt : Shifted) (q : Nat) (tabs : Word) : List V × Shifted × Word := do
+/-- GKR round q from the point row `pt`: the prover sends every coefficient but c0, which the round's pulled-out eq factor leaves fixed: c0 + r (c1 + ... + c4) == claim, r being the previous point's coordinate pt[q]; the challenge goes to npt[q], npt being where pt is in the next row, two cells on. Takes the sponge `sp` and the stream cursor `cur`; returns the sponge, the cursor and the next claim. -/
+inline_fn gkrRound (sp : Sponge) (cur : Shifted) (claim : Word) (pt npt : Shifted) (q : Nat) : List V × Shifted × Word := do
   let rate ← B.stackBuf 8
   let (c1, cur) ← fsNext rate 0 cur
   let (c2, cur) ← fsNext rate 1 cur
   let (c3, cur) ← fsNext rate 2 cur
   let (c4, cur) ← fsNext rate 3 cur
-  let (nsp, rk, cur) ← fsGrindSqueeze sp rate 4 cur (Shifted.of tabs) ROUND5_GRIND_BITS
+  let (nsp, rk) ← squeeze sp rate 4
   let c0 ← val (claim + pt[GEN ^ q] * (c1 + c2 + c3 + c4))
   npt[GEN ^ q] := rk
   let nclaim ← val (c0 + rk * (c1 + rk * (c2 + rk * (c3 + rk * c4))))
@@ -67,13 +67,14 @@ inline_fn gkrRound (sp : List V) (cur : Shifted) (claim : Word) (pt npt : Shifte
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- Radix-four layer j = 4m + par (x_m = g^m = `xM`, x_j = g^j = `xJ`) sits at binary layer 2j + 2 - odd, its record's index, and runs 2j + 2 - odd rounds: 2 par rounds first, then m rounds of eight, then the last one or two. It reads row j + 1 of the point triangle and fills row j + 2, a row holding its point's coordinates from cell 0 and, at an odd length, a zero cell more; so each step's eight rounds read the cells the previous layer's wrote. The Fiat-Shamir state, the stream cursor and the claim pass from layer to layer through the layer records (`layers`) and from step to step through the round records (`rounds`); it returns nothing. -/
-guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs stream : Word) : Unit := do
+/-- Radix-four layer j = 4m + par (x_m = g^m = `xM`, x_j = g^j = `xJ`) sits at binary layer 2j + 2 - odd, its record's index, and runs 2j + 2 - odd rounds: 2 par rounds first, then m rounds of eight, then the last one or two. It reads row j + 1 of the point triangle and fills row j + 2, a row holding its point's coordinates from cell 0 and, at an odd length, a zero cell more; so each step's eight rounds read the cells the previous layer's wrote. The sponge, the stream cursor and the claim pass from layer to layer through the layer records (`layers`) and from step to step through the round records (`rounds`); it returns nothing. -/
+guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG stream : Word) : Unit := do
   let xLayer ← val (xJ * xJ * startG)
   let layer ← val (layers * xLayer ^ LAYER_SLOTS)
-  let layerCap ← fsLoad layer LAYER_FS 1
+  let layerCap ← val layer[GEN ^ LAYER_FS]
   let layerRate ← B.stackBuf 8
-  let (layerSp, layerLam, layerCur) ← fsGrindSqueeze layerCap layerRate 0 (Shifted.of (← val layer[GEN ^ LAYER_CURSOR])) (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
+  let (layerSp, layerLam) ← squeeze (Sponge.ptr layerCap) layerRate 0
+  let layerCur ← val layer[GEN ^ LAYER_CURSOR]
   let layerVals ← B.stackBuf N_GKR_TREES
   for t in [0:N_GKR_TREES] do
     layerVals[t] := layer[GEN ^ (LAYER_VALS + t)]
@@ -82,31 +83,35 @@ guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs
   let nextrow : Shifted := ⟨pointRow, MU_CAP⟩
   -- The steps' records: step i's keeps field k at rounds * g^(ROUND_SLOTS i + k), one product away from the layer's head.
   let head ← val (rounds * roundPos)
-  let mut sp := layerSp
-  let mut cur := layerCur
-  let mut claim ← gkrCombine layerVals layerLam
+  let mut hsp := layerSp
+  let mut hcur : Shifted := Shifted.of layerCur
+  let mut hclaim ← gkrCombine layerVals layerLam
   for q in [0:2 * par] do
-    (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of pointRow) ⟨nextrow.base, nextrow.exp + 2⟩ q tabs
-  fsStore (Shifted.of head) ROUND_FS 1 sp
-  head[GEN ^ ROUND_CURSOR] := cur
-  head[GEN ^ ROUND_CLAIM] := claim
+    (hsp, hcur, hclaim) ← gkrRound (.state hsp) hcur hclaim (Shifted.of pointRow) ⟨nextrow.base, nextrow.exp + 2⟩ q
+  fsStore (Shifted.of head) ROUND_FS 1 hsp
+  head[GEN ^ ROUND_CURSOR] := hcur
+  head[GEN ^ ROUND_CLAIM] := hclaim
   let qrow : Shifted := ⟨pointRow, 2 * par⟩
   let nqrow : Shifted := ⟨nextrow.base, nextrow.exp + 2 * par + 2⟩
-  -- m steps of eight rounds, step y's state in its record and its points eight cells a step along the rows.
-  for y in mul_range 1 xM carrying head, qrow, nqrow, tabs do
+  for y in mul_range 1 xM carrying head, qrow, nqrow do
     let rd ← val (head * y ^ ROUND_SLOTS)
     let y2 ← val (y * y)
     let y4 ← val (y2 * y2)
     let y8 ← val (y4 * y4)
     let pt ← val (qrow * y8)
     let npt ← val (nqrow * y8)
-    let mut sp ← fsLoad rd ROUND_FS 1
-    let mut cur : Shifted ← Shifted.of <$> val rd[GEN ^ ROUND_CURSOR]
+    let mut sp : Sponge := .ptr (← val rd[GEN ^ ROUND_FS])
+    let mut cur : Shifted := Shifted.of (← val rd[GEN ^ ROUND_CURSOR])
     let mut claim ← val rd[GEN ^ ROUND_CLAIM]
+    let mut last : List V := []
     for q in [0:8] do
-      (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of pt) (Shifted.of npt) q tabs
+      let (nsp, ncur, nclaim) ← gkrRound sp cur claim (Shifted.of pt) (Shifted.of npt) q
+      sp := .state nsp
+      last := nsp
+      cur := ncur
+      claim := nclaim
     let rdNext : Shifted := ⟨rd, ROUND_SLOTS⟩
-    fsStore rdNext ROUND_FS 1 sp
+    fsStore rdNext ROUND_FS 1 last
     rdNext[GEN ^ ROUND_CURSOR] := cur
     rdNext[GEN ^ ROUND_CLAIM] := claim
   -- The last one or two rounds, their state kept in the frame.
@@ -116,34 +121,22 @@ guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs
   let m8 ← val (m4 * m4)
   let tpt ← val (qrow * m8)
   let ntpt ← val (nqrow * m8)
-  sp ← fsLoad rdLast ROUND_FS 1
-  cur ← Shifted.of <$> val rdLast[GEN ^ ROUND_CURSOR]
-  claim ← val rdLast[GEN ^ ROUND_CLAIM]
+  let mut tsp : Sponge := .ptr (← val rdLast[GEN ^ ROUND_FS])
+  let mut roundSp : List V := []
+  let mut tcur : Shifted := Shifted.of (← val rdLast[GEN ^ ROUND_CURSOR])
+  let mut tclaim ← val rdLast[GEN ^ ROUND_CLAIM]
   for q in [0:2 - odd] do
-    (sp, cur, claim) ← gkrRound sp cur claim (Shifted.of tpt) (Shifted.of ntpt) q tabs
+    let (nsp, ncur, nclaim) ← gkrRound tsp tcur tclaim (Shifted.of tpt) (Shifted.of ntpt) q
+    tsp := .state nsp
+    roundSp := nsp
+    tcur := ncur
+    tclaim := nclaim
   if odd = 1 then
     ntpt[GEN] := 0
   let evals ← B.stackBuf (4 * N_GKR_TREES)  -- the four children of each tree, in tree order
-  let (tailSp, rate, tailCur) ← gkrChildren sp cur evals 4
-  gkrProductCheck evals layerLam claim 4
-  -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles. While `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS`, as in every configuration, every layer grinds at GKR_Y_GRIND_BITS.
-  let (tailSp, c0, tailCur) ← if GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS then
-      fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
-    else do
-      -- Otherwise the last layer, the one whose start leaves two binary levels (g_bus_mu = x_layer g^2), grinds at GKR_Y_LAST_GRIND_BITS, as the zkDSL guest's `gkr_y_grind` did: the sponge into `ySp`, the cursor into `yCur`.
-      let ySp ← B.stackBuf KECCAK_STATE
-      let yCur ← B.stackBuf 1
-      vm_if gBusMu == xLayer * GEN ^ 2 then
-        let (nxt, _, cur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_LAST_GRIND_BITS
-        for j in [0:KECCAK_STATE] do
-          ySp[j] := nxt[j]
-        yCur[0] := cur
-      else
-        let (nxt, _, cur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
-        for j in [0:KECCAK_STATE] do
-          ySp[j] := nxt[j]
-        yCur[0] := cur
-      pure (ySp, ySp[0], Shifted.of yCur[0])
+  let (childSp, rate, tailCur) ← gkrChildren roundSp tcur evals 4
+  gkrProductCheck evals layerLam tclaim 4
+  let (tailSp, c0) ← squeeze childSp rate ((4 * N_GKR_TREES + 3) % 4 + 1)
   let noRate ← B.stackBuf 8
   let (tailSp, c1) ← squeeze tailSp noRate 0
   nextrow[GEN ^ 0] := c0
@@ -158,29 +151,31 @@ guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs
   nxt[GEN ^ LAYER_POS] := roundPos * (xM * GEN) ^ ROUND_SLOTS
 
 /-- The r < 4 radix-four layers left after `gkr_layers`'s steps, layer p of them at x_j = m4 g^p (`m4` = x_m^4, x_m = `nFour`). Returns 0, the target of the dispatch on r. -/
-guest_fn gkrLastLayers (r odd : Nat) (layers rounds gkrPts nFour m4 startG gBusMu tabs stream : Word) : Ex := do
+guest_fn gkrLastLayers (r odd : Nat) (layers rounds gkrPts nFour m4 startG stream : Word) : Ex := do
   for p in [0:r] do
-    gkrLayer.call p odd layers rounds gkrPts nFour (m4 * GEN ^ p) startG gBusMu tabs stream
+    gkrLayer.call p odd layers rounds gkrPts nFour (m4 * GEN ^ p) startG stream
   return 0
 
-/-- Radix-four layers 4m .. 4m + 3 a loop step, m below log nFour, then the r = rem_g's log left (`gkr_last_layers`). Returns 0, the target of the dispatch on the depth's parity. -/
-guest_fn gkrLayers (odd : Nat) (layers rounds gkrPts nFour remG startG gBusMu tabs stream : Word) : Ex := do
-  for xM in mul_range 1 nFour carrying layers, rounds, gkrPts, startG, gBusMu, tabs, stream do
+/-- Radix-four layers 4m .. 4m + 3 a loop step, then the r = rem_g's log left (`gkr_last_layers`). Returns 0, the target of the dispatch on the depth's parity. -/
+guest_fn gkrLayers (odd : Nat) (layers rounds gkrPts nFour remG startG stream : Word) : Ex := do
+  for xM in mul_range 1 nFour carrying layers, rounds, gkrPts, startG, stream do
     let x4 ← val (xM ^ 4)
-    for par in [0:4] do
-      gkrLayer.call par odd layers rounds gkrPts xM (x4 * GEN ^ par) startG gBusMu tabs stream
+    gkrLayer.call 0 odd layers rounds gkrPts xM x4 startG stream
+    gkrLayer.call 1 odd layers rounds gkrPts xM (x4 * GEN) startG stream
+    gkrLayer.call 2 odd layers rounds gkrPts xM (x4 * GEN ^ 2) startG stream
+    gkrLayer.call 3 odd layers rounds gkrPts xM (x4 * GEN ^ 3) startG stream
   let m4 ← val (nFour ^ 4)
   -- A match needs a target: the zero every arm returns.
   vm_dispatch log remG into [_] with r < 4 =>
-    gkrLastLayers r odd (layers, rounds, gkrPts, nFour, m4, startG, gBusMu, tabs, stream)
+    gkrLastLayers r odd (layers, rounds, gkrPts, nFour, m4, startG, stream)
   return 0
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have equal depth (matched blocks) and the count tree is padded with identity leaves up to it (product unchanged), so a single sumcheck serves them all. Radix four contracts two binary levels per layer, each batched by a fresh combiner drawn after a grind. All the trees reduce to the one shared point `zeta`, which this fills, returning their leaf values with the walked Fiat-Shamir state and stream cursor. The root-most layer, which has no rounds and finds the roots waiting in the sponge, runs on its own: a binary layer for an odd depth, else a radix-four one. It is never the last, the depth being at least BUS_MIN_MU (`verify_sub`).
+/-- ONE GKR grand product over the N_GKR_TREES trees (push, pull, then count), batched by powers of a combiner. Push and pull have equal depth (matched blocks) and the count tree is padded with identity leaves up to it (product unchanged), so a single sumcheck serves them all. Radix four contracts two binary levels per layer, each batched by a fresh combiner. All the trees reduce to the one shared point `zeta`, which this fills, returning their leaf values with the walked sponge and stream cursor. The root-most layer, which has no rounds and finds the roots waiting in the sponge, runs on its own: a binary layer for an odd depth, else a radix-four one. It is never the last, the depth being at least BUS_MIN_MU (`verify_sub`).
 
-Takes the Fiat-Shamir state `fs0 .. fs4`, the stream cursor and g^depth (`gBusMu`); returns the state, the cursor and a heap buffer of the trees' leaf values. -/
-guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu zeta tabs stream : Word) : Ex × Ex × Ex × Ex × Ex × Ex × Word := do
+Takes the sponge `sp`, the stream cursor and g^depth (`gBusMu`); returns the sponge, the cursor and a heap buffer of the trees' leaf values. -/
+guest_fn verifyBusGkr (sp : Word) (cursor : Shifted) (gBusMu zeta stream : Word) : Ex × Word × Word := do
   let layers ← B.heapBufDyn (← val ((gBusMu * GEN ^ 2) ^ LAYER_SLOTS))
   -- The round records and point rows a depth reaches, past L <= depth // 2 radix-four layers: layer j's j // 4 + 1 records after one unused, and rows 0 to L + 1 of MU_CAP cells.
   let gkrSizes ← B.heapBuf (2 * COUNT_BITS)
@@ -190,7 +185,6 @@ guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu ze
   assert log gBusMu < COUNT_BITS
   let rounds ← B.heapBufDyn (← val gkrSizes[gBusMu])
   let gkrPts ← B.heapBufDyn (← val gkrSizes[gBusMu * GEN ^ COUNT_BITS])
-  let sp ← fsCap fs0 fs1 fs2 fs3 fs4
   let rate ← B.stackBuf 8
   -- Push and pull's one root, then the count's.
   let vals ← B.stackBuf N_GKR_TREES
@@ -200,15 +194,15 @@ guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu ze
   let (rootCount, cursor) ← fsNext rate 1 cursor
   vals[COUNT_SIDE] := rootCount
   assert rootCount != 0  -- count-tree root nonzero: no read count self-cancels
-  let (sp, lam, cursor) ← fsGrindSqueeze sp rate 2 cursor (Shifted.of tabs) GKR_COMBINER_GRIND_BITS
+  let (sp, lam) ← squeeze (Sponge.ptr sp) rate 2
   let claim ← gkrCombine vals lam
   -- Past the root-most layer, L = (depth - 1) // 2 radix-four layers: g^(L // 4) and g^(L % 4); and g exactly when the depth is odd.
   let depthOdd ← B.heapBuf COUNT_BITS
-  depthOdd[GEN ^ 0] := 1
+  depthOdd[GEN ^ 0] := GEN ^ 0
   let fourBounds ← B.heapBuf COUNT_BITS
   let fourRem ← B.heapBuf COUNT_BITS
-  fourBounds[GEN ^ 0] := 1
-  fourRem[GEN ^ 0] := 1
+  fourBounds[GEN ^ 0] := GEN ^ 0
+  fourRem[GEN ^ 0] := GEN ^ 0
   for depth in [1:COUNT_BITS] do
     depthOdd[GEN ^ depth] := GEN ^ (depth % 2)
     fourBounds[GEN ^ depth] := GEN ^ ((depth - 1) / 8)
@@ -218,12 +212,25 @@ guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu ze
   -- The root-most layer's record: binary layer 1 for an odd depth, else 2.
   let startG ← val (GEN ^ 2 / oddG)
   let nxt ← val (layers * startG ^ LAYER_SLOTS)
-  vm_if oddG == 1 then
-    -- An even depth: the radix-four root layer, four children a tree, y two coordinates.
+  vm_if oddG != 1 then
+    -- The binary root layer: two children a tree, y one coordinate.
+    let evals ← B.stackBuf (2 * N_GKR_TREES)
+    let (sp, rate, cursor) ← gkrChildren sp cursor evals 2
+    gkrProductCheck evals lam claim 2
+    let (sp, c0) ← squeeze sp rate ((2 * N_GKR_TREES + 3) % 4 + 1)
+    nextrow[GEN ^ 0] := c0
+    nextrow[GEN ^ 1] := 0
+    fsStore (Shifted.of nxt) LAYER_FS 1 sp
+    nxt[GEN ^ LAYER_CURSOR] := cursor
+    for t in [0:N_GKR_TREES] do
+      nxt[GEN ^ (LAYER_VALS + t)] := evals[2 * t] + c0 * (evals[2 * t] + evals[2 * t + 1])
+    nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS
+  else
+    -- The radix-four root layer: four children a tree, y two coordinates.
     let evals ← B.stackBuf (4 * N_GKR_TREES)
     let (sp, rate, cursor) ← gkrChildren sp cursor evals 4
     gkrProductCheck evals lam claim 4
-    let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((4 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y_GRIND_BITS
+    let (sp, c0) ← squeeze sp rate ((4 * N_GKR_TREES + 3) % 4 + 1)
     let noRate ← B.stackBuf 8
     let (sp, c1) ← squeeze sp noRate 0
     nextrow[GEN ^ 0] := c0
@@ -235,28 +242,15 @@ guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu ze
       let hi ← val (evals[4 * t + 2] + c0 * (evals[4 * t + 2] + evals[4 * t + 3]))
       nxt[GEN ^ (LAYER_VALS + t)] := lo + c1 * (lo + hi)
     nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS
-  else
-    -- An odd depth: the binary root layer, two children a tree, y one coordinate.
-    let evals ← B.stackBuf (2 * N_GKR_TREES)
-    let (sp, rate, cursor) ← gkrChildren sp cursor evals 2
-    gkrProductCheck evals lam claim 2
-    let (sp, c0, cursor) ← fsGrindSqueeze sp rate ((2 * N_GKR_TREES + 3) % 4 + 1) cursor (Shifted.of tabs) GKR_Y1_GRIND_BITS
-    nextrow[GEN ^ 0] := c0
-    nextrow[GEN ^ 1] := 0
-    fsStore (Shifted.of nxt) LAYER_FS 1 sp
-    nxt[GEN ^ LAYER_CURSOR] := cursor
-    for t in [0:N_GKR_TREES] do
-      nxt[GEN ^ (LAYER_VALS + t)] := evals[2 * t] + c0 * (evals[2 * t] + evals[2 * t + 1])
-    nxt[GEN ^ LAYER_POS] := GEN ^ ROUND_SLOTS
   -- The radix-four layers past the root-most, four a step (gkr_layers).
   let nFour ← val fourBounds[gBusMu]
   let remG ← val fourRem[gBusMu]
   let nPairs ← val (nFour ^ 4 * remG)
   -- A match needs a target: the zero every arm returns.
   vm_dispatch log oddG into [_] with odd < 2 =>
-    gkrLayers odd (layers, rounds, gkrPts, nFour, remG, startG, gBusMu, tabs, stream)
+    gkrLayers odd (layers, rounds, gkrPts, nFour, remG, startG, stream)
   let last ← val (layers * (nPairs * nPairs * startG) ^ LAYER_SLOTS)  -- binary layer g_bus_mu
-  let cursor : Shifted ← Shifted.of <$> val last[GEN ^ LAYER_CURSOR]
+  let cursor ← val last[GEN ^ LAYER_CURSOR]
   let finalPointRow ← val (gkrPts * (nPairs * GEN) ^ MU_CAP)
   for xt in mul_range 1 gBusMu carrying zeta, finalPointRow do
     let coord ← val finalPointRow[xt]  -- the ONE shared point
@@ -264,7 +258,7 @@ guest_fn verifyBusGkr (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (gBusMu ze
   let leaves ← B.heapBuf N_GKR_TREES
   for t in [0:N_GKR_TREES] do
     leaves[GEN ^ t] := last[GEN ^ (LAYER_VALS + t)]
-  return (last[GEN ^ LAYER_FS], last[GEN ^ (LAYER_FS + 1)], last[GEN ^ (LAYER_FS + 2)], last[GEN ^ (LAYER_FS + 3)], last[GEN ^ (LAYER_FS + 4)], cursor, leaves)
+  return (last[GEN ^ LAYER_FS], cursor, leaves)
 
 /-- The Index coordinate's MLE over the block's n = κ low coords at `zeta`: returns prod_t (1 + zeta_t * (1 + g^(2^t))). -/
 guest_fn indexMle (n : Nat) (zeta : Word) : Ex := do
@@ -395,13 +389,13 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
 /-- Settle the bus against the six tables, in four steps: certify each side's leaf-cube tiling, decompose the sides' GKR leaf values over it, run the ONE table sumcheck they all reduce to, and bind the public input. Pooled claims land in claim_pool, the reduced point in `chi` and the bytecode sumcheck's in `bc_point`; the batch's round count g^n, the bytecode value there (the deferred claim) and the PI point come back.
 
-Takes the Fiat-Shamir state `fs0 .. fs4` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, and the GKR's leaf values; returns the state, the cursor, g^n, the bytecode value, the PI point and where the column evaluations are in the stream.
+Takes the sponge `sp0` and the stream cursor, the public input `pi0`, `pi1`, the bus GKR's point `zeta` and g^depth (`gBusMu`), the tables' dimensions and heights, the exponent tables (`gSquares`), the fingerprint weights `fpW` and `beta`, the Index MLE's factors `idxcTab` and the GKR's leaf values; returns the sponge, the cursor, g^n, the bytecode value, the PI point and where the column evaluations are in the stream.
 
 Bus-leaf packing offsets, for the selector certification. Each side's blocks tile its leaf cube, block b at offset_b, and offsets accumulate as g^offset = Π_{earlier} g^(2^κ). The hinted order is certified to be the native one, as certify_placement does for the columns: descending κ, then ascending block index, the guest's per-side block order being the native verifier's (framework blocks, then each table's in table order). The decompose below pins each block's selector bits against this offset, forcing κ-alignment. Pull's blocks mirror push's and share zeta, so only push and count need offsets (pull's slots go unread).
 -/
-guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi gkrLeaves tabs bcPoint stream : Word) : Word × Word × Word × Word × Word × Ex × Word × Word × Word × Ex := do
+guest_fn verifyTables (sp0 : Word) (cursor : Shifted) (pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxcTab gkrLeaves bcPoint stream : Word) : Ex × Ex × Word × Word × Word × Ex := do
   let mut cursor := cursor
-  let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let mut sp : Sponge := .ptr sp0
   let mut rate ← B.stackBuf 8
   let kb ← B.stackBuf 8  -- kappa_base, in the frame
   kb[0] := 1
@@ -480,9 +474,6 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
       vm_if tauG != GEN ^ floorLog then  -- above its floor, tau is the least height holding the rows
         assert lead == 1
         assert rest != 0
-  let idxcTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
-  for t_k in [0:SIZE_BITS] do
-    idxcTab[GEN ^ t_k] := arrWord INDEX_MLE_FACTORS t_k
   let zeta1 ← B.heapBufDyn gBusMu  -- 1 + zeta, so an eq factor 1 + b + z is one XOR
   -- A match needs a target: the zero every arm returns.
   vm_dispatch log gBusMu into [_] with n < SIZE_BITS => plusOneRun n (zeta1, zeta)
@@ -539,13 +530,13 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
           let kind := arrInt COORD_TYPE ci
           if kind = COORD_KIND_CONST then
             coordVals[ci] := arrWord COORD_CONST ci
-          if kind = COORD_KIND_COL ∨ kind = COORD_KIND_GCOL then
+          if kind = COORD_KIND_COL ∨ kind = COORD_KIND_SCALED then
             -- A fresh value rides the stream, observed, and is pooled; any other is read back from the pool.
             let slot := arrInt COORD_CLAIM_SLOT ci
             let raw ← if arrInt COORD_FRESH ci = 1 then
                 let pos := arrInt COORD_FRESH_POS ci
                 if pos % 4 = 0 ∧ pos ≠ 0 then  -- the rate is full: permute, a fresh rate
-                  sp ← fsPerm sp rate 4
+                  sp := .state (← fsPerm sp rate 4)
                   rate ← B.stackBuf 8
                 let (raw, next) ← fsNext rate (pos % 4) cursor
                 cursor := next
@@ -576,31 +567,25 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
   -- ---- the bytecode's share (verifier::bus) ---- S = sum_x fp_w[x] P(ζ_lo, x) over the stacked bytecode P's slots x, after the framework values, then a sumcheck over x, low bit first, of degree two: each round sends c0 and c2, and the first round's two join S in the rate.
   let bcMsg ← B.stackBuf 3  -- S, then the first round's c0 and c2
   for j in [0:3] do
-    if (4 + j) % 4 = 0 then  -- the rate is full: permute, a fresh rate
-      sp ← fsPerm sp rate 4
+    if (N_FRESH + j) % 4 = 0 then  -- the rate is full: permute, a fresh rate
+      sp := .state (← fsPerm sp rate 4)
       rate ← B.stackBuf 8
-    let (bcWord, next) ← fsNext rate ((4 + j) % 4) cursor
+    let (bcWord, next) ← fsNext rate ((N_FRESH + j) % 4) cursor
     cursor := next
     bcMsg[j] := bcWord
   let bcShare := bcMsg[0]
-  let (spNext, bcR, next) ← fsGrindSqueeze sp rate ((4 + 2) % 4 + 1) cursor (Shifted.of tabs) ROUND2_GRIND_BITS
-  sp := spNext
-  cursor := next
+  let (bcSp, bcR) ← squeeze sp rate ((N_FRESH + 2) % 4 + 1)
   bcPoint[GEN ^ 0] := bcR
   let mut bcClaim ← val (bcMsg[1] + bcR * (bcShare + (1 + bcR) * bcMsg[2]))
-  let mut bfs0 := sp[8]
-  let mut bfs1 := sp[9]
-  let mut bfs2 := sp[10]
-  let mut bfs3 := sp[11]
-  let mut bfs4 := sp[12]
+  let mut bfs0 ← (Sponge.state bcSp).ptrVal
   for x in [1:N_TUPLE_BITS] do
-    let (f0, f1, f2, f3, f4, next, nextClaim, r) ← openingTailRound.call bfs0 bfs1 bfs2 bfs3 bfs4 cursor bcClaim tabs
-    (bfs0, bfs1, bfs2, bfs3, bfs4) := (f0, f1, f2, f3, f4)
+    let (f0, next, nextClaim, r) ← plainRound.call bfs0 cursor bcClaim
+    bfs0 := f0
     cursor := Shifted.of next
     bcClaim := nextClaim
     bcPoint[GEN ^ x] := r  -- the round's challenge
   -- It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read next, which the deferred claim pins. fp_w folds a round at a time: round j's 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
-  sp ← fsCap bfs0 bfs1 bfs2 bfs3 bfs4
+  sp := .ptr bfs0
   rate ← B.stackBuf 8
   let (bcValue, next) ← fsNext rate 0 cursor
   cursor := next
@@ -675,10 +660,8 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
   assert zcIsATau == 0
   -- n <= mu, the `Error::Truncated` of constraints.rs. Every table pushes at kappa = tau, so it holds structurally, but zc_peq below reads zeta[..n] and zeta only holds mu coords: unwritten heap there is prover-chosen.
   assert log (gBusMu / gZcN) < COUNT_BITS
-  -- xi, after its grind, the bytecode value waiting: the batch is of degree N_ETA_POWS - 1 in it.
-  let (spNext, zcXi, next) ← fsGrindSqueeze sp rate 1 cursor (Shifted.of tabs) XI_GRIND_BITS
-  sp := spNext
-  cursor := next
+  -- xi, the bytecode value waiting.
+  let (xiSp, zcXi) ← squeeze sp rate 1
   let zcXiPows ← B.stackBuf N_ETA_POWS
   zcXiPows[0] := 1
   for k in [1:N_ETA_POWS] do
@@ -691,16 +674,16 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
   -- Sized at their cap, n <= mu <= SIZE_BITS, so that they are reserved before the first call.
   let zcRounds ← B.heapBuf ((SIZE_BITS + 1) * ROUND_SLOTS)
   let zcCprod ← B.heapBuf (SIZE_BITS + 1)  -- the challenges bound so far, multiplied
-  fsStore (Shifted.of zcRounds) ROUND_FS 1 sp
+  fsStore (Shifted.of zcRounds) ROUND_FS 1 xiSp
   zcRounds[GEN ^ ROUND_CURSOR] := cursor
   zcRounds[GEN ^ ROUND_CLAIM] := busTarget
   zcCprod[GEN ^ 0] := 1
   let zcRk ← B.heapBuf SIZE_BITS  -- round j's challenge, as chi holds at most SIZE_BITS
-  for xk in mul_range 1 gZcN carrying zcRounds, tabs, zcRk, zcCprod do
+  for xk in mul_range 1 gZcN carrying zcRounds, zcRk, zcCprod do
     let rd ← val (zcRounds * xk ^ ROUND_SLOTS)
     let rdCur ← val rd[GEN ^ ROUND_CURSOR]
     let rdClaim ← val rd[GEN ^ ROUND_CLAIM]
-    let (ncur, nclaim, rk) ← sumcheckRound4 rd (Shifted.of rdCur) rdClaim tabs
+    let (ncur, nclaim, rk) ← sumcheckRound4 rd (Shifted.of rdCur) rdClaim
     zcRk[xk] := rk
     let nxt : Shifted := ⟨rd, ROUND_SLOTS⟩
     nxt[GEN ^ ROUND_CURSOR] := ncur
@@ -709,7 +692,7 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
     let cprod ← val (zcCprod[xk] * rk)
     zcCprod[GEN * xk] := cprod
   let zcLast ← val (zcRounds * gZcN ^ ROUND_SLOTS)
-  sp ← fsLoad zcLast ROUND_FS 1
+  sp := .ptr (← val zcLast[GEN ^ ROUND_FS])
   rate ← B.stackBuf 8
   cursor ← Shifted.of <$> val zcLast[GEN ^ ROUND_CURSOR]
   let claim ← val zcLast[GEN ^ ROUND_CLAIM]
@@ -725,15 +708,15 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
     let tauG := kb[2 + t_k]
     let colEvals ← B.stackBuf TABLE_COLS_CAP
     let colBase := arrInt TABLE_COL_BASE t_k
-    for pos in [colBase:colBase + arrInt N_TABLE_COLS t_k] do
+    for pos in [colBase:colBase + arrInt TABLE_WIDTHS t_k] do
       if pos % 4 = 0 ∧ pos ≠ 0 then  -- the rate is full: permute, a fresh rate
-        sp ← fsPerm sp rate 4
+        sp := .state (← fsPerm sp rate 4)
         rate ← B.stackBuf 8
       let (e, next) ← fsNext rate (pos % 4) cursor
       cursor := next
       colEvals[pos - colBase] := e
       claimIdx := claimIdx + 1
-    -- The table's AIR constraint at the final point (col_evals is indexed by local column index; the formulas mirror tables.rs Table::constraint). Every value relation now rides the bus as a degree-2 coordinate, so only JUMP's is-nonzero indicator is left with an identity of its own.
+    -- The table's AIR constraint at the final point (col_evals is indexed by local column index; the formulas mirror tables.rs Table::constraint). Every value relation rides the bus as a degree-2 coordinate, so only JUMP's is-nonzero indicator has identities of its own.
     let mut constraintEval : FW := 0
     if t_k = TABLE_JUMP then
       -- `b = c*w` and `c*(b+1) = 0`. The condition is K-valued, its memory read carrying literal zeros above the low limb, so both identities are single-lane (tables.rs JumpTable::constraint). Local columns: v_cond at 5, w at 12, the indicator b at 13.
@@ -759,7 +742,7 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
                 cv ← fold (cv + arrWord TERM_CONST tj)
               if kind = COORD_KIND_COL then
                 cv ← fold (cv + colEvals[arrInt TERM_COL_A tj])
-              if kind = COORD_KIND_GCOL then
+              if kind = COORD_KIND_SCALED then
                 cv ← fold (cv + arrWord TERM_CONST tj * colEvals[arrInt TERM_COL_A tj])
               if kind = COORD_KIND_PROD then
                 cv ← fold (cv + arrWord TERM_CONST tj * (colEvals[arrInt TERM_COL_A tj] * colEvals[arrInt TERM_COL_B tj]))
@@ -790,13 +773,14 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
       constraintEval ← fold (constraintEval + Ex.v zcXiPows[ETA_FORM_BASE + sd] * form)
     airAcc ← fold (airAcc + zcCprod[GEN ^ 0 * (gZcN / tauG)] * zcPeq[tauG] * constraintEval)  -- cprod[n - tau] * peq[tau]
   assert airAcc == claim
-  -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's limbs (doc sec:e2e-pi).
+  -- ---- public-input binding claim: one per MEM limb, read off no stream ---- The VM's bind_pi_claim claims each committed MEM limb at [rm, 0..] equals that limb's line through the public words, lo_0 + rm*(lo_0 + lo_1) and so on, which the statement alone determines. split_limbs binds each word's two limbs, and the public words' top limbs are zero, as is the top limb's line (doc sec:e2e-pi).
   let (finalSp, rm) ← squeeze sp rate ((N_COL_EVALS + 3) % 4 + 1)
   let (lo0, hi0) ← splitLimbs pi0
   let (lo1, hi1) ← splitLimbs pi1
   claimPool[GEN ^ claimIdx] := lo0 + rm * (lo0 + lo1)
   claimPool[GEN ^ (claimIdx + 1)] := hi0 + rm * (hi0 + hi1)
-  return (finalSp[8], finalSp[9], finalSp[10], finalSp[11], finalSp[12], cursor, gZcN, bcValue, rm, colEvalWords)
+  claimPool[GEN ^ (claimIdx + 2)] := 0
+  return (Ex.act (Sponge.ptrVal (.state finalSp)), cursor, gZcN, bcValue, rm, colEvalWords)
 
 /-- Extend every t-bit prefix p of r by bit t of r, to p and p + 2^t: c0[p], c1[p] weigh the carry 0 and 1 into bit t, and e_t, u_t, v_t are bit t's weights for (x, y) equal, (1, 0) and (0, 1). The zero prefix never carries. Writes the extended weights into the frame runs n0, n1. -/
 inline_fn carryStep (c0 c1 n0 n1 : List V) (eT uT vT : Word) (t : Nat) : Unit := do
@@ -918,14 +902,27 @@ inline_fn sliceWeight (slices : List V) (top top1 : Word) (z : Nat) : Word := do
   let topFactor := if z / 32 = 1 then top else top1
   val (slices[2 ^ (KECCAK_Z_BITS - 1) - 2 + z % 32] * topFactor)
 
+/-- `total` plus the output windows' weight (verifier::keccak::output_weights): each window's word weight in `words` times its SCALE and its run of bits runs[END / unit] + runs[FROM / unit], summed per lane and weighed by the lane's lanes[off + lane]. -/
+inline_fn owinTotal (total : FW) (words : Word) (lanes : List V) (off : Nat) (runs : List V) (unit : Nat) : FW := do
+  let mut total := total
+  for lane in [0:KECCAK_LANES] do
+    let mut used := false
+    let mut win : FW := 0
+    for k in [0:KECCAK_OWIN_WORD.length] do
+      if arrInt KECCAK_OWIN_LANE k = lane then
+        used := true
+        win ← fold (win + (words[GEN ^ (arrInt KECCAK_OWIN_WORD k)] * arrWord KECCAK_OWIN_SCALE k) * (runs[arrInt KECCAK_OWIN_END k / unit] + runs[arrInt KECCAK_OWIN_FROM k / unit]))
+    if used then
+      total ← fold (total + lanes[off + lane] * win)
+  return total
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
 /-- One layer (verifier::keccak::verify_layer): the claim on the states after a round becomes one on the states before it. A claim's position weights are never written out: they are the transpose of the linear layer applied to a lane table times the eq table of six slice coordinates, which is all the record keeps, and what `keccak_form` evaluates them from. The first layer starts with the committed outputs' value waiting in the sponge, its two rate cells p0 and p1.
 
-Takes the sponge's capacity `fs0` .. `fs4`, the stream cursor, y_g = step_g^KR_STEP rem_g (the rounds a layer runs, in the exponent), the claim's record `claim` and the record `out` it fills for the next layer, the claim's iota term, the grinding tables `tabs`, and `stream` (unread, it names the run the cursor reads); returns the capacity and the cursor. -/
-guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : Shifted)
-    (yG stepG remG claim out iota tabs stream : Word) : Word × Word × Word × Word × Word × Ex := do
-  let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
+Takes the sponge `sp`, the stream cursor, y_g = step_g^KR_STEP rem_g (the rounds a layer runs, in the exponent), the claim's record `claim` and the record `out` it fills for the next layer, the claim's iota term, and `stream` (unread, it names the run the cursor reads); returns the sponge and the cursor. -/
+guest_fn keccakLayer (first : Nat) (sp0 p0 p1 : Word) (cursor : Shifted) (yG stepG remG claim out iota stream : Word) : Ex × Ex := do
+  let mut sp : Sponge := .ptr sp0
   let mut rate ← B.stackBuf 8
   if first = 1 then
     rate[0] := p0
@@ -944,15 +941,16 @@ guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : 
     product[pos - first] := cursor[GEN ^ (pos - first)]
     let coefficient := product[pos - first]
     if pos % 4 = 0 ∧ pos ≠ 0 then
-      sp ← fsPerm sp rate 4
+      sp := .state (← fsPerm sp rate 4)
       rate ← B.stackBuf 8
     fsPack rate (pos % 4) coefficient DS_OBSERVE
     projected ← fold (projected + Ex.v readers[arrInt KECCAK_PROJ_OUT (pos - first)] * coefficient)
   let cursor : Shifted := ⟨cursor.base, cursor.exp + KECCAK_PROD_BITS⟩
   assert projected + iota * claim[GEN ^ KC_KAPPA] == claim[GEN ^ KC_VALUE]
-  -- At a random point a pack is one field element, after a grind: the polynomial has degree KECCAK_PROD_BITS - 1.
-  let (spNext, s, cursor) ← fsGrindSqueeze sp rate ((first + KECCAK_PROD_BITS + 3) % 4 + 1) cursor (Shifted.of tabs) 3
-  sp := spNext
+  -- At a random point a pack is one field element.
+  let (spT, sT) ← squeeze sp rate ((first + KECCAK_PROD_BITS + 3) % 4 + 1)
+  -- The point generates E (verifier::keccak::layer_point).
+  let s ← val ((sT * sT + sT + KECCAK_POINT_OFFSET) * Y_INV)
   -- mu[i] = emb_i(s), each embedding a product of small irreducible factors.
   let sPowers ← B.stackBuf KECCAK_FAC_DEG
   sPowers[0] := 1
@@ -978,55 +976,57 @@ guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : 
   -- The pack and the segment, a runtime number of rounds: KR_STEP step_g, KR_STEP a loop step, then rem_g, one a loop step (a loop rather than an unrolled arm per remainder, whose shared frame would grow every layer's). Each step reads the sponge, the cursor and the running claim from its record in `rounds` and writes them into the next record.
   let prevPoint ← val claim[GEN ^ KC_POINT]
   let point ← B.heapBufDyn yG
-  let rounds ← B.heapBuf 77
-  fsStore (Shifted.of rounds) KR_FS KR_CAP sp
-  rounds[GEN ^ 55] := cursor
-  rounds[GEN ^ 66] := value
-  for xs in mul_range 1 stepG carrying rounds, prevPoint, point, tabs do
+  let rounds ← B.heapBuf (KR_SLOTS * KR_CAP)
+  fsStore (Shifted.of rounds) KR_FS KR_CAP spT
+  rounds[GEN ^ (KR_CURSOR * KR_CAP)] := cursor
+  rounds[GEN ^ (KR_CLAIM * KR_CAP)] := value
+  for xs in mul_range 1 stepG carrying rounds, prevPoint, point do
     let rd ← val (rounds * xs)
     let pp ← val (prevPoint * xs ^ KR_STEP)
     let pt ← val (point * xs ^ KR_STEP)
-    let mut roundSp ← fsLoad rd KR_FS KR_CAP
-    let mut curI : Shifted ← Shifted.of <$> val rd[GEN ^ 55]
-    let mut run ← val rd[GEN ^ 66]
+    let mut roundSp : Sponge := .ptr (← val rd[GEN ^ (KR_FS * KR_CAP)])
+    let mut last : List V := []
+    let mut curI : Shifted := Shifted.of (← val rd[GEN ^ (KR_CURSOR * KR_CAP)])
+    let mut run ← val rd[GEN ^ (KR_CLAIM * KR_CAP)]
     for q in [0:KR_STEP] do
-      -- q has degree two with the eq factor pulled out, and the prover sends its coefficients c1 and c2 (g_1, g_2), c0 being fixed by the claim. With r the round's coordinate and c its challenge, q(c) = claim + (r + c) c1 + (r + c^2) c2, which is the next normalized claim. The round grinds for degree three, the eq factor included.
+      -- q has degree two with the eq factor pulled out, and the prover sends its coefficients c1 and c2 (g_1, g_2), c0 being fixed by the claim. With r the round's coordinate and c its challenge, q(c) = claim + (r + c) c1 + (r + c^2) c2, which is the next normalized claim.
       let rEq ← val pp[GEN ^ q]
       let rate ← B.stackBuf 8
       let (g1, cur) ← fsNext rate 0 curI
       let (g2, cur) ← fsNext rate 1 cur
-      let (spNext, challenge, cur) ← fsGrindSqueeze roundSp rate 2 cur (Shifted.of tabs) ROUND3_GRIND_BITS
-      roundSp := spNext
+      let (spNext, challenge) ← squeeze roundSp rate 2
+      roundSp := .state spNext
+      last := spNext
       curI := cur
       pt[GEN ^ q] := challenge
       let gap ← val (rEq + challenge)
       run ← val (run + gap * g1 + (rEq + challenge * challenge) * g2)
     let nxt : Shifted := ⟨rd, 1⟩
-    fsStore nxt KR_FS KR_CAP roundSp
-    nxt[GEN ^ 55] := curI
-    nxt[GEN ^ 66] := run
+    fsStore nxt KR_FS KR_CAP last
+    nxt[GEN ^ (KR_CURSOR * KR_CAP)] := curI
+    nxt[GEN ^ (KR_CLAIM * KR_CAP)] := run
   let remRounds ← val (rounds * stepG)
   let remPrev ← val (prevPoint * stepG ^ KR_STEP)
   let remPoint ← val (point * stepG ^ KR_STEP)
-  for xr in mul_range 1 remG carrying remRounds, remPrev, tabs, remPoint do
-    let rd ← val (remRounds * xr)
-    let rEq ← val remPrev[xr]
-    let roundSp ← fsLoad rd KR_FS KR_CAP
-    let curI : Shifted ← Shifted.of <$> val rd[GEN ^ 55]
+  for x1 in mul_range 1 remG carrying remRounds, remPrev, remPoint do
+    let rd ← val (remRounds * x1)
+    let rEq ← val remPrev[x1]
+    let roundSp ← val rd[GEN ^ (KR_FS * KR_CAP)]
+    let curI : Shifted := Shifted.of (← val rd[GEN ^ (KR_CURSOR * KR_CAP)])
     let rate ← B.stackBuf 8
     let (g1, curI) ← fsNext rate 0 curI
     let (g2, curI) ← fsNext rate 1 curI
-    let (roundSp, challenge, curI) ← fsGrindSqueeze roundSp rate 2 curI (Shifted.of tabs) ROUND3_GRIND_BITS
-    remPoint[xr] := challenge
+    let (roundSp, challenge) ← squeeze (Sponge.ptr roundSp) rate 2
+    remPoint[x1] := challenge
     let gap ← val (rEq + challenge)
     let nxt : Shifted := ⟨rd, 1⟩
     fsStore nxt KR_FS KR_CAP roundSp
-    nxt[GEN ^ 55] := curI
-    nxt[GEN ^ 66] := rd[GEN ^ 66] + gap * g1 + (rEq + challenge * challenge) * g2
+    nxt[GEN ^ (KR_CURSOR * KR_CAP)] := curI
+    nxt[GEN ^ (KR_CLAIM * KR_CAP)] := rd[GEN ^ (KR_CLAIM * KR_CAP)] + gap * g1 + (rEq + challenge * challenge) * g2
   let last ← val (remRounds * remG)
-  sp ← fsLoad last KR_FS KR_CAP
-  let mut cursor : Shifted ← Shifted.of <$> val last[GEN ^ 55]
-  value ← val last[GEN ^ 66]
+  sp := .ptr (← val last[GEN ^ (KR_FS * KR_CAP)])
+  let mut cursor : Shifted := Shifted.of (← val last[GEN ^ (KR_CURSOR * KR_CAP)])
+  value ← val last[GEN ^ (KR_CLAIM * KR_CAP)]
   -- The bit position: degree three, the weights being one more multilinear factor.
   let localPt ← B.heapBuf KECCAK_LOCAL_BITS
   for i in [0:KECCAK_LOCAL_BITS] do
@@ -1034,41 +1034,50 @@ guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : 
     let (c0, cur) ← fsNext rate 0 cursor
     let (c2, cur) ← fsNext rate 1 cur
     let (c3, cur) ← fsNext rate 2 cur
-    let (spNext, challenge, cur) ← fsGrindSqueeze sp rate 3 cur (Shifted.of tabs) ROUND3_GRIND_BITS
-    sp := spNext
+    let (spNext, challenge) ← squeeze sp rate 3
+    sp := .state spNext
     cursor := cur
     localPt[GEN ^ i] := challenge
     -- c1 = value + c2 + c3, so h(c) = c0 + c (value + (1 + c) (c2 + (1 + c) c3)).
     let challenge1 ← val (1 + challenge)
     value ← val (c0 + challenge * (value + challenge1 * (c2 + challenge1 * c3)))
-  -- The prover's t[0], t[1], t[2] (below), pinned by the check against `value`.
   rate ← B.stackBuf 8
   let (tSum0, cur) ← fsNext rate 0 cursor
   let (tSum1, cur) ← fsNext rate 1 cur
   let (tSum2, cur) ← fsNext rate 2 cur
   cursor := cur
   -- The claim's weights at the local point.
-  let fLanes ← B.stackBuf 62
+  let fLanes ← B.stackBuf (2 ^ (KECCAK_LANE_BITS + 1) - 2)
   eqtreeFrame ⟨localPt, KECCAK_Z_BITS⟩ fLanes KECCAK_LANE_BITS KECCAK_LANES
   let prevLanes ← val claim[GEN ^ KC_LANES]
   let weightAtLocal ← B.stackBuf 1
   if first = 1 then
-    -- The first claim weighs a lane table times the bits of a word, x^z.
+    -- The first claim weighs the output words (verifier::keccak::output_weights): bit z of lane l by the lane's weight times x^z, and bit z of an output window by its word's weight times SCALE x^z. Bit z = u + 16 h: its eq factors as the low four slice coordinates' against u, `low`, times the top two's against h, B_h, so the bits [16 a, 16 b) weigh low (Q_b + Q_a), Q_k = sum_(h < k) x^(16 h) B_h.
+    let mut low : FW := 1
+    for t in [0:4] do
+      low ← fold (low * (1 + localPt[GEN ^ t] * (1 + GEN ^ (2 ^ t))))
+    let z4 ← val localPt[GEN ^ 4]
+    let z5 ← val localPt[GEN ^ 5]
+    let z41 ← val (1 + z4)
+    let z51 ← val (1 + z5)
+    let blocks ← B.stackBuf 5  -- Q_k
+    blocks[0] := 0
+    blocks[1] := z41 * z51
+    blocks[2] := blocks[1] + GEN ^ 16 * (z4 * z51)
+    blocks[3] := blocks[2] + GEN ^ 32 * (z41 * z5)
+    blocks[4] := blocks[3] + GEN ^ 48 * (z4 * z5)
     let mut lanesEq : FW := 0
     for lane in [0:KECCAK_LANES] do
       lanesEq ← fold (lanesEq + fLanes[LANE_OFF + lane] * prevLanes[GEN ^ lane])
-    for t in [0:KECCAK_Z_BITS] do
-      lanesEq ← fold (lanesEq * (1 + localPt[GEN ^ t] * (1 + GEN ^ (2 ^ t))))
-    weightAtLocal[0] := lanesEq
+    let ow ← owinTotal (← fold (lanesEq * blocks[4])) prevLanes fLanes LANE_OFF blocks 16
+    weightAtLocal[0] := low * ow
   else
     let shifts ← B.stackBuf 64
     keccakShiftsEq (← val claim[GEN ^ KC_LOCAL]) localPt shifts
     weightAtLocal[0] := (← keccakForm prevLanes shifts fLanes LANE_OFF)
   assert weightAtLocal[0] * (kappa * tSum0 + (kappa + tSum1) * tSum2) == value
-  -- t[k] = sum_j eq[j] T[j + k]: one claim on the state before chi, quadratic in beta.
-  let (spNext, beta, cur) ← fsGrindSqueeze sp rate 3 cursor (Shifted.of tabs) KECCAK_BETA_GRIND_BITS
-  sp := spNext
-  cursor := cur
+  -- t[k] = sum_j eq[j] T[j + k]: one claim on the state before chi.
+  let (spB, beta) ← squeeze sp rate 3
   out[GEN ^ KC_VALUE] := tSum0 + beta * (tSum1 + beta * tSum2)
   out[GEN ^ KC_POINT] := point
   out[GEN ^ KC_LOCAL] := localPt
@@ -1078,9 +1087,9 @@ guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : 
       lanes[GEN ^ (x + 5 * y)] := fLanes[LANE_OFF + x + 5 * y] + beta * (fLanes[LANE_OFF + (x + 4) % 5 + 5 * y] + beta * fLanes[LANE_OFF + (x + 3) % 5 + 5 * y])
   out[GEN ^ KC_LANES] := lanes
   -- The next layer's iota term: for every i, the new claim's weight on slice 2^i - 1 of lane 0, through the linear layer's transpose, from its lane and slice weights. The slice weights are an eq tree on the low five coordinates, times the top one's factor where a weight is read.
-  let slices ← B.stackBuf 62
+  let slices ← B.stackBuf (2 ^ KECCAK_Z_BITS - 2)
   eqtreeFrame (Shifted.of localPt) slices (KECCAK_Z_BITS - 1) (2 ^ (KECCAK_Z_BITS - 1))
-  let top ← val localPt[GEN ^ 5]
+  let top ← val localPt[GEN ^ (KECCAK_Z_BITS - 1)]
   let top1 ← val (1 + top)
   let flips ← B.heapBuf KECCAK_IOTA_BITS
   for i in [0:KECCAK_IOTA_BITS] do
@@ -1096,51 +1105,77 @@ guest_fn keccakLayer (first : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : 
       flipped ← val (flipped + laneW * sliceW)
     flips[GEN ^ i] := flipped
   out[GEN ^ KC_FLIPS] := flips
-  return (sp[8], sp[9], sp[10], sp[11], sp[12], (cursor : Ex))
+  return (Ex.act (Sponge.ptrVal (.state spB)), (cursor : Ex))
 
-/-- n rounds of a degree-2 sumcheck with no equality factor, each grinding for its degree. With k0 = 1 one scalar already waits in the sponge, rate cells p0 and p1, and the first round's words join it. Takes the sponge's capacity `fs0` .. `fs4`, the stream cursor, the claimed sum `value`, the heap run `point` the challenges go to, and the grinding tables `tabs`; returns the capacity, the cursor and the reduced claim. -/
-guest_fn keccakPlainRounds (n k0 : Nat) (fs0 fs1 fs2 fs3 fs4 p0 p1 : Word) (cursor : Shifted)
-    (value point tabs : Word) : Word × Word × Word × Word × Word × Ex × Word := do
+/-- n rounds of a degree-2 sumcheck with no equality factor. Takes the sponge `sp`, the stream cursor, the claimed sum `value` and the heap run `point` the challenges go to; returns the sponge, the cursor and the reduced claim. -/
+guest_fn keccakPlainRounds (n : Nat) (sp0 : Word) (cursor : Shifted) (value point : Word) : Ex × Ex × Word := do
   let mut cursor := cursor
   let mut value := value
-  let mut sp ← fsCap fs0 fs1 fs2 fs3 fs4
+  let mut sp : Sponge := .ptr sp0
   for i in [0:n] do
     let rate ← B.stackBuf 8
-    -- The scalars waiting before the round's words: the one in p0, p1 in the first round when k0 = 1.
-    let waiting := if i = 0 ∧ k0 = 1 then 1 else 0
-    if waiting = 1 then
-      rate[0] := p0
-      rate[1] := p1
-    let (c0, cur) ← fsNext rate waiting cursor
-    let (c2, cur) ← fsNext rate (waiting + 1) cur
-    let (spNext, challenge, cur) ← fsGrindSqueeze sp rate (waiting + 2) cur (Shifted.of tabs) ROUND2_GRIND_BITS
-    sp := spNext
+    let (c0, cur) ← fsNext rate 0 cursor
+    let (c2, cur) ← fsNext rate 1 cur
+    let (spNext, challenge) ← squeeze sp rate 2
+    sp := .state spNext
     cursor := cur
     let c1 ← val (value + c2)
     point[GEN ^ i] := challenge
     value ← val (c0 + challenge * (c1 + challenge * c2))
-  return (sp[8], sp[9], sp[10], sp[11], sp[12], (cursor : Ex), value)
-
-/-- The weight an opening's slot point puts on each lane, into the frame cells out[0..25): the states it speaks of start at `first`, one per segment, for the first `count` segments. `slot` is the slot point (heap), `segmentPoint` the segment coordinates (heap). -/
-inline_fn keccakSlotLanes (slot segmentPoint : Word) (out : List V) (first count : Nat) : Unit := do
-  let slotWeights ← B.stackBuf 126
-  eqtreeFrame (Shifted.of slot) slotWeights QKECCAK_SLOT_LOG (KECCAK_LANES * KECCAK_SEGMENTS)
-  let segWeights ← B.stackBuf 2
-  eqtreeFrame (Shifted.of segmentPoint) segWeights KECCAK_SEG_LOG (2 ^ KECCAK_SEG_LOG)
-  for lane in [0:KECCAK_LANES] do
-    let mut laneAcc : FW := 0
-    for m in [0:count] do
-      laneAcc ← fold (laneAcc + segWeights[2 ^ KECCAK_SEG_LOG - 2 + m] * slotWeights[2 ^ QKECCAK_SLOT_LOG - 2 + KECCAK_LANES * (first + m) + lane])
-    out[lane] := laneAcc
+  return (Ex.act sp.ptrVal, (cursor : Ex), value)
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
-/-- KECCAK validity (verifier::keccak::verify_keccak): a random claim on every segment's output, KECCAK_DEPTH layers down to the committed inputs, every segment at once. The last segment's output is the permutation's: the table's claims on its output lanes, `output_lanes`, at the table's point chi[..tau], give that part of the claim, and the prover sends the committed outputs' part. It leaves two openings of q_keccak, at the two points written to `z_vals` (tau + QKECCAK_SLOT_LOG coordinates each, QKECCAK_VARS_CAP apart): the committed outputs as words at the first, returned, and the 64 `slices` at the second. tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count. The ring-switching map's challenges are drawn after it, by the caller, under the batch grind.
+/-- The KECCAK table's claims at its point on its output words and its input words (verifier keccak_claims), batched by the eq table e of KECCAK_WORD_BITS fresh challenges into a claim on the output words, weighed by e from 0, and one on the input words, weighed by e from KECCAK_INPUT_BASE: what the Keccak reduction takes. `words` are the table's column evaluations from its output words on, the output words then the input words. Writes the output words' weights into `weights`, then the input words' from KECCAK_OUT_WORDS on, and returns the sponge and what the input words and the output words sum to under them. -/
+guest_fn keccakClaims (sp0 words weights : Word) : Ex × Ex × Ex := do
+  let mut sp : Sponge := .ptr sp0
+  let noRate ← B.stackBuf 8
+  let rW ← B.heapBuf KECCAK_WORD_BITS
+  for i in [0:KECCAK_WORD_BITS] do
+    let (spNext, r) ← squeeze sp noRate 0
+    sp := .state spNext
+    rW[GEN ^ i] := r
+  -- The weight of word index i is e_i = eq(r_w, i): the eq table of the low WORD_LOW_BITS challenges, times the top two's quarter weight, which multiplies a quarter's sum once.
+  let lows ← B.stackBuf (2 ^ (WORD_LOW_BITS + 1) - 2)
+  eqtreeFrame (Shifted.of rW) lows WORD_LOW_BITS (2 ^ WORD_LOW_BITS)
+  let rA ← val rW[GEN ^ WORD_LOW_BITS]
+  let rB ← val rW[GEN ^ (WORD_LOW_BITS + 1)]
+  let quarters ← B.stackBuf 4
+  quarters[0] := (1 + rA) * (1 + rB)
+  quarters[1] := rA * (1 + rB)
+  quarters[2] := (1 + rA) * rB
+  quarters[3] := rA * rB
+  let mut outValue : FW := 0
+  let mut inValue : FW := 0
+  for q in [0:4] do
+    let mut part : FW := 0
+    let mut used := false
+    for w in [0:KECCAK_OUT_WORDS] do
+      if w / WORD_QUARTER = q then
+        used := true
+        let low := lows[WORD_LOW_OFF + w % WORD_QUARTER]
+        weights[GEN ^ w] := quarters[q] * low
+        part ← fold (part + low * words[GEN ^ w])
+    if used then
+      outValue ← fold (outValue + quarters[q] * part)
+    part := 0
+    used := false
+    for v in [0:KECCAK_IN_WORDS] do
+      if (KECCAK_INPUT_BASE + v) / WORD_QUARTER = q then
+        used := true
+        let low := lows[WORD_LOW_OFF + (KECCAK_INPUT_BASE + v) % WORD_QUARTER]
+        weights[GEN ^ (KECCAK_OUT_WORDS + v)] := quarters[q] * low
+        part ← fold (part + low * words[GEN ^ (KECCAK_OUT_WORDS + v)])
+    if used then
+      inValue ← fold (inValue + quarters[q] * part)
+  return (Ex.act sp.ptrVal, (inValue : Ex), (outValue : Ex))
 
-Takes the sponge's capacity `fs0` .. `fs4`, the stream cursor, tau_g = g^tau, the heap runs `chi`, `output_lanes`, `z_vals` and `slices` (the last two filled here), the grinding tables `tabs` and `stream` (unread, it names the run the cursor reads); returns the capacity, the cursor and the committed outputs' word. -/
-guest_fn verifyKeccak (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted)
-    (tauG chi outputLanes zVals slices tabs stream : Word) : Word × Word × Word × Word × Word × Ex × Word := do
-  let sp ← fsCap fs0 fs1 fs2 fs3 fs4
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 10000000 in
+/-- KECCAK validity (verifier::keccak::verify_keccak): a claim on every segment's output, KECCAK_DEPTH layers down to the committed states, every segment at once, then one opening of them. The last segment's output is the permutation's: the table's claim on it at its point rho[..tau] (`keccak_claims`) weighs its words by `weights`' first KECCAK_OUT_WORDS, e, and sums to out_value, and the prover sends the committed outputs' part. Its claim on the input words, weighed by e from KECCAK_OUT_WORDS on and summing to in_value at rho, is opened with them. The opening leaves 64 slices of q_keccak, `slices`, at the point written to `z_vals`: the step, tau coordinates, then the slot. tau >= FLOORS[TABLE_KECCAK] is certified, so the pack count is a real count.
+
+Returns the sponge and the cursor, and the ring-switching map's first challenge, which the permutation taking the last slices draws. -/
+guest_fn verifyKeccak (sp0 : Word) (cursor : Shifted) (tauG rho weights inValue outValue zVals slices stream : Word) : Ex × Ex × Word := do
   let noRate ← B.stackBuf 8
   let packG ← val (tauG * INV_GEN ^ KECCAK_PACK_LOG)
   let yG : Shifted := ⟨packG, KECCAK_SEG_LOG⟩
@@ -1157,68 +1192,55 @@ guest_fn verifyKeccak (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted)
   for j in [0:KR_STEP_LOG] do
     remG ← fold (remG * (1 + yBits[j] * (1 + GEN ^ (2 ^ j))))
   assert stepG ^ KR_STEP * remG == yG
-  let outPoint := zVals
-  let inPoint : Shifted := ⟨zVals, QKECCAK_VARS_CAP⟩
-  for i in [0:KECCAK_PACK_LOG] do
-    outPoint[GEN ^ i] := chi[GEN ^ i]
-  -- The claim's point: chi's pack coordinates, then a fresh segment.
-  let point ← B.heapBufDyn (← val yG)
-  let chiPack : Shifted := ⟨chi, KECCAK_PACK_LOG⟩
-  for xt in mul_range 1 packG carrying point, chiPack do
-    let coordinate ← val chiPack[xt]
-    point[xt] := coordinate
-  -- One message, the segment then the lane, after its grind: the first claim is multilinear in them.
+  let rounds ← B.heapBufDyn (← val ((packG * GEN) ^ OPEN_SLOTS))  -- the opening's, sized before the first call
+  -- The claim's point: rho's pack coordinates, then a fresh segment, which `rho` has room for.
+  let point : Shifted := ⟨rho, KECCAK_PACK_LOG⟩
+  -- The segment: the first claim is multilinear in it.
   let segment ← val (point * packG)
-  let (spNext, r, cursor) ← fsGrindSqueeze sp noRate 0 cursor (Shifted.of tabs) 0
-  let mut sp := spNext
-  segment[GEN ^ 0] := r
-  let rLane ← B.heapBuf KECCAK_LANE_BITS
-  for i in [0:KECCAK_LANE_BITS] do
+  let mut sp : Sponge := .ptr sp0
+  for i in [0:KECCAK_SEG_LOG] do
     let (spNext, r) ← squeeze sp noRate 0
-    sp := spNext
-    rLane[GEN ^ i] := r
+    sp := .state spNext
+    segment[GEN ^ i] := r
   -- The committed outputs' value waits in the sponge until the first layer's words.
   let valueRate ← B.stackBuf 8
-  let (value, cur) ← fsNext valueRate 0 cursor
+  let (committed, cur) ← fsNext valueRate 0 cursor
   let mut cursor : Shifted := cur
-  let mut fs0 := sp[8]
-  let mut fs1 := sp[9]
-  let mut fs2 := sp[10]
-  let mut fs3 := sp[11]
-  let mut fs4 := sp[12]
-  -- The first claim combines the output lanes as words: instance weights eq(chi_low), position weights eq(r_lane) on the lane times x^z on the bit.
-  let claims ← B.heapBuf 286
-  claims[GEN ^ 1] := 1
+  let mut fs0 : Ex := Ex.act sp.ptrVal
+  -- The first claim combines the output words: instance weights eq(rho_low), position weights e on the word times x^z on the bit.
+  let claims ← B.heapBuf ((KECCAK_DEPTH + 1) * KC_SIZE)
+  claims[GEN ^ KC_KAPPA] := 1
   claims[GEN ^ KC_POINT] := point
-  let muTree ← B.heapBuf 30
-  eqtree (Shifted.of outPoint) muTree KECCAK_PACK_LOG
+  let muTree ← B.heapBuf (2 ^ (KECCAK_PACK_LOG + 1) - 2)
+  eqtree (Shifted.of rho) muTree KECCAK_PACK_LOG
   for i in [0:KECCAK_PACK] do
     claims[GEN ^ (KC_MU + i)] := muTree[GEN ^ (2 ^ KECCAK_PACK_LOG - 2 + i)]
-  let laneTree ← B.heapBuf 62
-  eqtree (Shifted.of rLane) laneTree KECCAK_LANE_BITS
-  let firstLanes : Shifted := ⟨laneTree, 30⟩
-  claims[GEN ^ KC_LANES] := firstLanes
-  -- `value` is the committed outputs' part; the last segment's is the table's.
-  let segmentTree ← B.heapBuf 2
-  eqtree (Shifted.of segment) segmentTree KECCAK_SEG_LOG
-  let mut output : FW := 0
-  for lane in [0:KECCAK_LANES] do
-    output ← fold (output + firstLanes[GEN ^ lane] * outputLanes[GEN ^ lane])
-  claims[GEN ^ KC_VALUE] := value + segmentTree[GEN ^ 1] * output
+  let firstWords := weights
+  claims[GEN ^ KC_LANES] := firstWords
+  -- `committed` is the committed outputs' part; the last segment's is the table's.
+  let segTree ← B.stackBuf (2 ^ (KECCAK_SEG_LOG + 1) - 2)
+  eqtreeFrame (Shifted.of segment) segTree KECCAK_SEG_LOG (2 ^ KECCAK_SEG_LOG)
+  claims[GEN ^ KC_VALUE] := committed + segTree[2 ^ KECCAK_SEG_LOG - 2 + KECCAK_SEGMENTS - 1] * outValue
   for step in [0:KECCAK_DEPTH] do
     let claim : Shifted := ⟨claims, step * KC_SIZE⟩
-    -- iota flips known positions of lane 0, per segment a different round's.
-    let claimPoint ← val claim[GEN ^ KC_POINT]
-    let segmentWeights ← B.stackBuf 2
-    eqtreeFrame (Shifted.of (← val (claimPoint * packG))) segmentWeights KECCAK_SEG_LOG (2 ^ KECCAK_SEG_LOG)
-    -- The claim's weights where iota can flip, slice 2^i - 1 of lane 0, for the i this step's round constants set: the first claim's are a word's, x^(2^i - 1) on lane 0; a later claim's come from its lane and slice weights through the linear layer's transpose.
+    -- iota flips known positions of lane 0, per segment a different round's. The first claim's segment is `segment`.
+    let segmentTree ← if step = 0 then pure segTree else do
+      let claimPoint ← val claim[GEN ^ KC_POINT]
+      let tree ← B.stackBuf (2 ^ (KECCAK_SEG_LOG + 1) - 2)
+      eqtreeFrame (Shifted.of (← val (claimPoint * packG))) tree KECCAK_SEG_LOG (2 ^ KECCAK_SEG_LOG)
+      pure tree
+    -- The claim's weights where iota can flip, slice 2^i - 1 of lane 0, for the i this step's round constants set: the first claim's are x^(2^i - 1) times lane 0's word weight and the scaled weights of the output windows holding the bit (FROM <= z < END); a later claim's come from its lane and slice weights through the linear layer's transpose.
     let flips ← B.stackBuf KECCAK_IOTA_BITS
     let stepLo := arrInt KECCAK_IOTA_START (KECCAK_SEGMENTS * step)
     let stepHi := arrInt KECCAK_IOTA_START (KECCAK_SEGMENTS * step + KECCAK_SEGMENTS)
     for i in [0:KECCAK_IOTA_BITS] do
       if (List.range' stepLo (stepHi - stepLo)).any (arrInt KECCAK_IOTA_IDX · = i) then
         if step = 0 then
-          flips[i] := firstLanes[GEN ^ 0] * GEN ^ (2 ^ i - 1)
+          let mut bitWeight : FW ← fold firstWords[GEN ^ 0]
+          for k in [0:KECCAK_OWIN_WORD.length] do
+            if arrInt KECCAK_OWIN_LANE k = 0 ∧ arrInt KECCAK_OWIN_FROM k / 2 ^ i = 0 ∧ (2 ^ i - 1) / arrInt KECCAK_OWIN_END k = 0 then
+              bitWeight ← fold (bitWeight + firstWords[GEN ^ (arrInt KECCAK_OWIN_WORD k)] * arrWord KECCAK_OWIN_SCALE k)
+          flips[i] := bitWeight * GEN ^ (2 ^ i - 1)
         else
           let claimFlips ← val claim[GEN ^ KC_FLIPS]
           flips[i] := claimFlips[GEN ^ i]
@@ -1227,59 +1249,71 @@ guest_fn verifyKeccak (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted)
       let mut flipped : FW := 0
       for t in [arrInt KECCAK_IOTA_START (KECCAK_SEGMENTS * step + m):arrInt KECCAK_IOTA_START (KECCAK_SEGMENTS * step + m + 1)] do
         flipped ← fold (flipped + flips[arrInt KECCAK_IOTA_IDX t])
-      iota ← fold (iota + Ex.v segmentWeights[2 ^ KECCAK_SEG_LOG - 2 + m] * flipped)
+      iota ← fold (iota + Ex.v segmentTree[2 ^ KECCAK_SEG_LOG - 2 + m] * flipped)
     -- The first layer finds the committed outputs' value waiting in `valueRate`.
     let (first, p0, p1) : Nat × Ex × Ex :=
       if step = 0 then (1, valueRate[0], valueRate[1]) else (0, 0, 0)
-    let (n0, n1, n2, n3, n4, cursorW) ← keccakLayer.call first fs0 fs1 fs2 fs3 fs4 p0 p1 cursor yG stepG remG claim (claim * GEN ^ KC_SIZE) iota tabs stream
-    (fs0, fs1, fs2, fs3, fs4) := (n0, n1, n2, n3, n4)
+    let (n0, cursorW) ← keccakLayer.call first fs0 p0 p1 cursor yG stepG remG claim (claim * GEN ^ KC_SIZE) iota stream
+    fs0 := n0
     cursor := Shifted.of cursorW
-  -- ---- the outputs, whose instance weights are an eq already ---- Their position weights are a word's, so the 64 slices are only needed as the word they add up to: q_keccak itself at the point.
-  let outSlot ← val (outPoint * tauG)
-  let (n0, n1, n2, n3, n4, cursorW, outValue) ← keccakPlainRounds.call QKECCAK_SLOT_LOG 0 fs0 fs1 fs2 fs3 fs4 0 0 cursor value outSlot tabs
-  (fs0, fs1, fs2, fs3, fs4) := (n0, n1, n2, n3, n4)
+  -- ---- the opening: the inputs the layers leave, and at rho the committed outputs and the input words ---- Batched by the powers of gamma: one sumcheck over the step, a pack's instances first, then over the slot, then the 64 slices there.
+  let last : Shifted := ⟨claims, KECCAK_DEPTH * KC_SIZE⟩
+  let (gSp, gamma) ← squeeze (Sponge.ptr (← val fs0)) noRate 0
+  let value ← val (last[GEN ^ KC_VALUE] + gamma * (committed + gamma * inValue))
+  let (packSp, packCur, value) ← keccakPlainRounds.call KECCAK_PACK_LOG (Ex.act (Sponge.ptrVal (.state gSp))) cursor value zVals
+  let mut eqLow ← val (1 + rho[GEN ^ 0] + zVals[GEN ^ 0])
+  for i in [1:KECCAK_PACK_LOG] do
+    eqLow ← val (eqLow * (1 + rho[GEN ^ i] + zVals[GEN ^ i]))
+  -- The pack coordinates, a runtime number of rounds, each record carrying eq(P, step) and eq(rho, step) so far, P the last claim's pack point.
+  let lastPoint ← val last[GEN ^ KC_POINT]
+  let zPack : Shifted := ⟨zVals, KECCAK_PACK_LOG⟩
+  rounds[GEN ^ ROUND_FS] := packSp
+  rounds[GEN ^ ROUND_CURSOR] := packCur
+  rounds[GEN ^ ROUND_CLAIM] := value
+  rounds[GEN ^ OPEN_EQ_PACK] := 1
+  rounds[GEN ^ OPEN_EQ_INST] := eqLow
+  for xt in mul_range 1 packG carrying rounds, zPack, lastPoint, point do
+    let rd ← val (rounds * xt ^ OPEN_SLOTS)
+    let roundSp ← val rd[GEN ^ ROUND_FS]
+    let cur : Shifted := Shifted.of (← val rd[GEN ^ ROUND_CURSOR])
+    let rate ← B.stackBuf 8
+    let (c0, cur) ← fsNext rate 0 cur
+    let (c2, cur) ← fsNext rate 1 cur
+    let (roundSp, challenge) ← squeeze (Sponge.ptr roundSp) rate 2
+    zPack[xt] := challenge
+    let challenge1 ← val (1 + challenge)
+    let rdNext : Shifted := ⟨rd, OPEN_SLOTS⟩
+    fsStore rdNext ROUND_FS 1 roundSp
+    rdNext[GEN ^ ROUND_CURSOR] := cur
+    rdNext[GEN ^ ROUND_CLAIM] := c0 + challenge * (rd[GEN ^ ROUND_CLAIM] + challenge1 * c2)
+    rdNext[GEN ^ OPEN_EQ_PACK] := rd[GEN ^ OPEN_EQ_PACK] * (challenge1 + lastPoint[xt])
+    rdNext[GEN ^ OPEN_EQ_INST] := rd[GEN ^ OPEN_EQ_INST] * (challenge1 + point[xt])
+  let opened ← val (rounds * packG ^ OPEN_SLOTS)
+  let slot ← val (zVals * tauG)
+  let (spW, cursorW, value) ← keccakPlainRounds.call QKECCAK_SLOT_LOG opened[GEN ^ ROUND_FS] opened[GEN ^ ROUND_CURSOR] opened[GEN ^ ROUND_CLAIM] slot
   cursor := Shifted.of cursorW
-  let wordRate ← B.stackBuf 8
-  let (word, cur) ← fsNext wordRate 0 cursor
-  cursor := cur
-  let outLanes ← B.stackBuf KECCAK_LANES
-  keccakSlotLanes outSlot (← val (point * packG)) outLanes 1 (KECCAK_SEGMENTS - 1)
-  let mut lanesSum : FW := 0
-  for lane in [0:KECCAK_LANES] do
-    lanesSum ← fold (lanesSum + outLanes[lane] * firstLanes[GEN ^ lane])
-  assert lanesSum * word == outValue
-  let outPack : Shifted := ⟨outPoint, KECCAK_PACK_LOG⟩
-  for xt in mul_range 1 packG carrying outPack, point do
-    let coordinate ← val point[xt]
-    outPack[xt] := coordinate
-  -- ---- the inputs: the instances of a pack first, then the slot ----
-  let last : Shifted := ⟨claims, 264⟩
-  let (n0, n1, n2, n3, n4, cursorW, lowValue) ← keccakPlainRounds.call KECCAK_PACK_LOG 1 fs0 fs1 fs2 fs3 fs4 wordRate[0] wordRate[1] cursor last[GEN ^ 0] inPoint tabs
-  (fs0, fs1, fs2, fs3, fs4) := (n0, n1, n2, n3, n4)
-  cursor := Shifted.of cursorW
-  let lowTree ← B.heapBuf 30
-  eqtree inPoint lowTree KECCAK_PACK_LOG
-  let mut muAtLow : FW := 0
-  for i in [0:KECCAK_PACK] do
-    muAtLow ← fold (muAtLow + lowTree[GEN ^ (2 ^ KECCAK_PACK_LOG - 2 + i)] * last[GEN ^ (KC_MU + i)])
-  let inSlot ← val (inPoint * tauG)
-  let (n0, n1, n2, n3, n4, cursorW, inValue) ← keccakPlainRounds.call QKECCAK_SLOT_LOG 0 fs0 fs1 fs2 fs3 fs4 0 0 cursor lowValue inSlot tabs
-  cursor := Shifted.of cursorW
-  sp ← fsCap n0 n1 n2 n3 n4
+  sp := .ptr spW
   let mut rate ← B.stackBuf 8
   for z in [0:BASE_FIELD_BITS] do
     if z % 4 = 0 ∧ z ≠ 0 then
-      sp ← fsPerm sp rate 4
+      sp := .state (← fsPerm sp rate 4)
       rate ← B.stackBuf 8
     let (w, cur) ← fsNext rate (z % 4) cursor
     cursor := cur
     slices[GEN ^ z] := w
-  sp ← fsPerm sp rate 4
-  let lastPoint ← val last[GEN ^ KC_POINT]
+  let (spM, mapFirst) ← squeeze sp rate 4
+  -- The check: the slices weigh mu~(step_lo) eq(P, step_hi) on the inputs' weights and eq(rho, step) gamma on the committed outputs' plus gamma times the input words', each a row of 64 at the slot point.
+  let slotTree ← B.stackBuf (2 ^ (QKECCAK_SLOT_LOG + 1) - 2)
+  eqtreeFrame (Shifted.of slot) slotTree QKECCAK_SLOT_LOG KECCAK_SLOTS_USED
+  -- The inputs, state m at slots KECCAK_LANES m on: each lane's weight, and the last claim's weights on the slices through shifts[r] = sum_z slices[z] eq(a, z + r), a the last layer's slice point, folded a bit at a time for every r at once.
+  let lastSeg ← B.stackBuf (2 ^ (KECCAK_SEG_LOG + 1) - 2)
+  eqtreeFrame (Shifted.of (← val (lastPoint * packG))) lastSeg KECCAK_SEG_LOG (2 ^ KECCAK_SEG_LOG)
   let inLanes ← B.stackBuf KECCAK_LANES
-  keccakSlotLanes inSlot (← val (lastPoint * packG)) inLanes 0 KECCAK_SEGMENTS
-  -- shifts[r] = sum_z slices[z] eq(a, z + r), a the last layer's slice point:
-  -- folded a bit at a time for every r at once.
+  for lane in [0:KECCAK_LANES] do
+    let mut laneAcc : FW := 0
+    for m in [0:KECCAK_SEGMENTS] do
+      laneAcc ← fold (laneAcc + lastSeg[2 ^ KECCAK_SEG_LOG - 2 + m] * slotTree[SLOT_OFF + KECCAK_LANES * m + lane])
+    inLanes[lane] := laneAcc
   let lastLocal ← val last[GEN ^ KC_LOCAL]
   let mut level ← B.stackBuf 64
   for z in [0:BASE_FIELD_BITS] do
@@ -1289,14 +1323,48 @@ guest_fn verifyKeccak (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted)
     foldShifts level folded (← val lastLocal[GEN ^ t]) t
     level := folded
   let shifts := level
-  let lastLanes ← val last[GEN ^ KC_LANES]
-  let inForm ← keccakForm lastLanes shifts inLanes 0
-  assert muAtLow * inForm == inValue
-  let inPack : Shifted := ⟨inPoint.base, inPoint.exp + KECCAK_PACK_LOG⟩
-  for xt in mul_range 1 packG carrying inPack, lastPoint do
-    let coordinate ← val lastPoint[xt]
-    inPack[xt] := coordinate
-  return (sp[8], sp[9], sp[10], sp[11], sp[12], (cursor : Ex), word)
+  let lowTree ← B.stackBuf (2 ^ (KECCAK_PACK_LOG + 1) - 2)
+  eqtreeFrame (Shifted.of zVals) lowTree KECCAK_PACK_LOG KECCAK_PACK
+  let mut muAtLow : FW := 0
+  for i in [0:KECCAK_PACK] do
+    muAtLow ← fold (muAtLow + lowTree[2 ^ KECCAK_PACK_LOG - 2 + i] * last[GEN ^ (KC_MU + i)])
+  let partInputs ← val (muAtLow * opened[GEN ^ OPEN_EQ_PACK])
+  let form ← keccakForm (← val last[GEN ^ KC_LANES]) shifts inLanes 0
+  let onInputs ← val (partInputs * form)
+  -- A run of bits [8 a, 8 b) of the slices weighing x^z on slice z is pfx[b] + pfx[a], pfx[k] = sum_(z < 8 k) x^z s_z, a byte at a time by Horner.
+  let pfx ← B.stackBuf 9
+  pfx[0] := 0
+  for j in [0:8] do
+    let mut byte ← val slices[GEN ^ (8 * j + 7)]
+    for u in [1:8] do
+      byte ← val (byte * GEN + slices[GEN ^ (8 * j + 7 - u)])
+    if j = 0 then
+      pfx[1] := byte
+    else
+      pfx[j + 1] := pfx[j] + GEN ^ (8 * j) * byte
+  -- The committed outputs, state m + 1 at slots KECCAK_LANES (1 + m) on: each lane's word, then the output windows.
+  let outLanes ← B.stackBuf KECCAK_LANES
+  let mut laneWords : FW := 0
+  for lane in [0:KECCAK_LANES] do
+    let mut laneAcc : FW := 0
+    for m in [0:KECCAK_SEGMENTS - 1] do
+      laneAcc ← fold (laneAcc + segTree[2 ^ KECCAK_SEG_LOG - 2 + m] * slotTree[SLOT_OFF + KECCAK_LANES * (1 + m) + lane])
+    outLanes[lane] := laneAcc
+    laneWords ← fold (laneWords + laneAcc * firstWords[GEN ^ lane])
+  let total ← owinTotal (← fold (laneWords * pfx[8])) firstWords outLanes 0 pfx 8
+  -- The input words (verifier::keccak::input_slice_weights): the flags, bit v of slot KECCAK_FLAG_SLOT at bit 0, then each group of input windows, its words' weights e times their slots' weights.
+  let inWeights : Shifted := ⟨weights, KECCAK_OUT_WORDS⟩
+  let mut flags : FW := 0
+  for v in [0:KECCAK_N_FLAGS] do
+    flags ← fold (flags + inWeights[GEN ^ v] * slices[GEN ^ v])
+  let mut inputs ← fold (slotTree[SLOT_OFF + KECCAK_FLAG_SLOT] * flags)
+  for g in [0:KECCAK_IWIN_FROM.length] do
+    let mut coef : FW := 0
+    for e in [arrInt KECCAK_IWIN_START g:arrInt KECCAK_IWIN_START (g + 1)] do
+      coef ← fold (coef + inWeights[GEN ^ (arrInt KECCAK_IWIN_WORD e)] * slotTree[SLOT_OFF + arrInt KECCAK_IWIN_SLOT e])
+    inputs ← fold (inputs + (coef * arrWord KECCAK_IWIN_SCALE g) * (pfx[arrInt KECCAK_IWIN_END g / 8] + pfx[arrInt KECCAK_IWIN_FROM g / 8]))
+  assert onInputs + opened[GEN ^ OPEN_EQ_INST] * gamma * (total + gamma * inputs) == value
+  return (Ex.act (Sponge.ptrVal (.state spM)), (cursor : Ex), mapFirst)
 
 /-- out[r] = Psi(v) = sum_b g_b v^(2^b), the inner stage: 7 squarings and 8 products. `g` holds the map's challenges g_0 .. g_7 in frame cells. -/
 inline_fn ringPsi (out : List V) (r : Nat) (v : Word) (g : List V) : Unit := do
@@ -1484,24 +1552,15 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
       innerSum ← val (innerSum + lamPow * lowEq * selectors[col])
       lamPow ← val (lamPow * lamCl)
   let lamOut := lamPow
-  -- The Keccak reduction's two claims on q_keccak, each over the whole column:
-  -- the ring-switched one leads the batch at lam_cl^0, the plain one closes it. A lane claim's low point is tau_keccak long, the kappa check above holding it to this column.
+  -- The Keccak reduction's claim on q_keccak, over the whole column and ring-switched: it leads the batch at lam_cl^0. A lane claim's low point is tau_keccak long, the kappa check above holding it to this column.
   let qkeccakvG : Shifted := ⟨tauKeccakG, QKECCAK_SLOT_LOG⟩
   if arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL ≠ TABLE_KECCAK + 2 ∨ arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL ≠ QKECCAK_SLOT_LOG then
     assert qkeccakvG == Ex.v kb[arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL] * GEN ^ (arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL)
-  let outEqChain ← B.heapBuf 41
-  eqPrefixChain.call outEqChain 1 zVals point1 qkeccakvG
-  let rsWeight ← ringSwitchWeight.call (zVals * GEN ^ QKECCAK_VARS_CAP) point1 cTable qkeccakvG
-  innerSum ← val (innerSum + (rsWeight + lamOut * outEqChain[GEN ^ qkeccakvG.exp * qkeccakvG.base]) * selectors[QKECCAK_COMMITTED_COL])
-  -- The OOD sample's claim, after the output word's: eq(z, .) over the stack's m variables.
-  let oodChain ← B.heapBuf 31
-  eqPrefixChain.call oodChain (lamOut * lamCl) oodZ point1 gmv
+  innerSum ← val (innerSum + (← ringSwitchWeight.call zVals point1 cTable qkeccakvG) * selectors[QKECCAK_COMMITTED_COL])
+  -- The OOD sample's claim, after the pool's: eq(z, .) over the stack's m variables.
+  let oodChain ← B.heapBuf (MAX_STACK_LOG + 1)
+  eqPrefixChain.call oodChain lamOut oodZ point1 gmv
   assert (innerSum + oodChain[gmv]) * yrAtTail == sumcheckTarget
-
-/-- The bus's grind at a push depth of BUS_MIN_MU + d: checks the grind nonce's proof of work `word` against the tables `tabs`, and returns zero (a dispatch needs a target). -/
-guest_fn busGrindCheck (d : Nat) (word tabs : Word) : Ex := do
-  grindCheck word (Shifted.of tabs) (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))
-  return 0
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
@@ -1509,14 +1568,15 @@ set_option maxHeartbeats 10000000 in
 
 The pool holds every committed-coordinate claim's value in decompose order (the points are the GKR zetas, resolvable from the baked block structure) and its certified low dimension, which the terminal pins its lengths against.
 
-Takes the statement `pi0`, `pi1`, the program digest `seed0`, `seed1`, the exponent tables `gSquares` and the heap run `deferOut`; returns nothing, the run failing unless the proof verifies.
+Takes the statement `pi0`, `pi1`, the Fiat-Shamir IV `iv0`, `iv1`, the exponent tables `gSquares` and the heap run `deferOut`; returns nothing, the run failing unless the proof verifies.
 -/
-guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
+guest_fn verifySub (pi0 pi1 iv0 iv1 gSquares deferOut : Word) : Unit := do
   let claimPool ← B.heapBuf N_CLAIMS
   let tabs : Shifted := ⟨gSquares, WIN_TAB_AT⟩
-  -- ---- seed (statement pre-bound: hinted sub pi + baked program digest) ---- The sponge's first permutation takes the program digest and the statement as its rate, from the zero state.
-  let mut sp ← B.stackBuf KECCAK_STATE
-  keccak_cells [seed0, seed1, pi0, pi1] sp (final := false)
+  -- ---- sponge seed (statement pre-bound: the hinted IV and public input) ---- The sponge's first permutation takes the IV and the public input as its rate, from the zero state.
+  let seed ← B.stackBuf KECCAK_STATE
+  keccak_cells [iv0, iv1, pi0, pi1] seed (final := false)
+  let mut sp : Sponge := .state seed
   let stream ← B.heapBuf STREAM_CAP
   hint_witness stream[0:STREAM_CAP] "stream"
   let mut cursor : Shifted := Shifted.of stream  -- the proof stream, replayed word by word (advance = * g)
@@ -1524,31 +1584,33 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
   -- ---- announced layout and PCS rate (observed, then certified) ---- The stream announces the memory's log size and each table's row count as integer WORDS; the shape-generic phases need logs as G-POWERS (loop bounds, match scrutinees). log_mem is reassembled from its advice-decomposed bits, with no hint and no g^j -> j lookup. A table's log height is advice, which verify_tables certifies to be the least holding its rows, above its floor.
   let tableRows ← B.heapBuf N_TABLES
   let mut rate ← B.stackBuf 8
-  let (logMemWord, cur) ← fsNext rate 0 cursor
-  cursor := cur
-  for i in [1:N_TABLES + 1] do
-    if i % 4 = 0 then
-      sp ← fsPerm sp rate 4
+  let mut logMemWord : Word := default
+  for i in [0:N_TABLES + 1] do
+    if i % 4 = 0 ∧ i ≠ 0 then
+      sp := .state (← fsPerm sp rate 4)
       rate ← B.stackBuf 8
-    let (rows, cur) ← fsNext rate (i % 4) cursor
+    let (x, cur) ← fsNext rate (i % 4) cursor
     cursor := cur
-    tableRows[GEN ^ (i - 1)] := rows
+    if i = 0 then
+      logMemWord := x
+    else
+      tableRows[GEN ^ (i - 1)] := x
   if (N_TABLES + 1) % 4 = 0 then
-    sp ← fsPerm sp rate 4
+    sp := .state (← fsPerm sp rate 4)
     rate ← B.stackBuf 8
   let (logInvRate, cur) ← fsNext rate ((N_TABLES + 1) % 4) cursor
   cursor := cur
   let rateSel ← val (gPowerOfWord.call logInvRate / GEN)
   assert log rateSel < LIG_N_RATES
-  let dimsG ← B.heapBuf 7  -- [g^log_mem, g^tau_0 .. g^tau_{N_TABLES-1}]
+  let dimsG ← B.heapBuf (N_TABLES + 1)  -- [g^log_mem, g^tau_0 .. g^tau_{N_TABLES-1}]
   let gLogMem ← gPowerOfWord.call logMemWord
-  assert log gLogMem < 31  -- native log_mem <= MAX_LOG_MEM
+  assert log gLogMem < MAX_LOG_MEM + 1  -- native log_mem <= MAX_LOG_MEM
   assert log (gLogMem / GEN ^ MIN_LOG_MEM) < COUNT_BITS  -- native MIN_LOG_MEM <= log_mem
   dimsG[GEN ^ 0] := gLogMem
   hint_witness dimsG[1 : 1 + N_TABLES] "table_logs"  -- certified in verify_tables
   -- kappa_base maps a kappa source index to its certified log (source 0 = const via the baked adj). Each block's kappa then DERIVES from its structural source as a compile-time offset off a certified log: no hint, and nothing left free.
-  let kappaBase ← B.heapBuf 8
-  let kb ← B.stackBuf 8  -- the same, in the frame
+  let kappaBase ← B.heapBuf (N_TABLES + 2)
+  let kb ← B.stackBuf (N_TABLES + 2)  -- the same, in the frame
   kb[0] := 1
   kb[1] := gLogMem
   for t in [0:N_TABLES] do
@@ -1561,77 +1623,78 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
     pushTotal ← fold (pushTotal * gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b) * kb[arrInt BLOCK_KAPPA_SRC b]])  -- g^(sum of 2^kappa)
   let gBusMu ← log2CeilInTheExponent.call 0 SIZE_BITS pushTotal gSquares
   let zeta ← B.heapBuf SIZE_BITS  -- the ONE shared GKR point: its first mu coords, mu <= SIZE_BITS
-  -- ---- commitment root (2 words), kept for the opening phase ---- The announcement's N_TABLES + 2 words, then the root's two, wait as one run.
+  -- ---- commitment root (2 words), kept for the opening phase ---- The announcement's N_TABLES + 2 words, then the root's two halves, wait as one run.
   if (N_TABLES + 2) % 4 = 0 then
-    sp ← fsPerm sp rate 4
+    sp := .state (← fsPerm sp rate 4)
     rate ← B.stackBuf 8
-  let (commitRoot0, cur) ← fsNext rate ((N_TABLES + 2) % 4) cursor
+  let (commitRoot0, cur) ← fsNextCell rate ((N_TABLES + 2) % 4) cursor
   cursor := cur
   if (N_TABLES + 3) % 4 = 0 then
-    sp ← fsPerm sp rate 4
+    sp := .state (← fsPerm sp rate 4)
     rate ← B.stackBuf 8
-  let (commitRoot1, cur) ← fsNext rate ((N_TABLES + 3) % 4) cursor
+  let (commitRoot1, cur) ← fsNextCell rate ((N_TABLES + 3) % 4) cursor
   cursor := cur
   -- ---- the committed size: placement, then g^m, m = max(log2_ceil(sum_cols 2^kappa), PCS_MIN_MU) ---- g_total is g^(sum 2^kappa) from the certified placement walk.
   let (gTotal, colOffsets) ← certifyPlacement.call kappaBase gSquares
   let gmv ← log2CeilInTheExponent.call PCS_MIN_MU SIZE_BITS gTotal gSquares  -- g^m
   let sizeSel ← val (gmv * LIG_MIN_SHIFT_INV)  -- g^(m - MIN)
   assert log sizeSel < LIG_N_LOG_SIZES
-  -- ---- the level-0 OOD sample (verifier read_ood) ---- A grind, then z of the stack's m variables, the first drawn by the grind's permutation, then the stack's value at z.
-  let (spNext, zFirst, cur) ← fsGrindSqueeze sp rate ((N_TABLES + 3) % 4 + 1) cursor tabs OOD_GRIND_BITS
-  sp := spNext
-  cursor := cur
+  -- ---- the root's OOD sample (verifier read_ood) ---- z of the stack's m variables, the first drawn by the permutation that takes the root's halves, then the stack's value at z.
+  let (zSp, zFirst) ← squeeze sp rate ((N_TABLES + 3) % 4 + 1)
   let oodZ ← B.heapBuf MAX_STACK_LOG
-  -- One arm per committed size, the sponge's capacity returned.
-  vm_dispatch log sizeSel into oodFs = [_, _, _, _, _] with
-    arm < 11 => squeezePointFrom (LIG_MIN_LOG_SIZE + arm) (sp[8], sp[9], sp[10], sp[11], sp[12], zFirst, oodZ)
-  let oodValue ← B.heapBuf 1
-  -- The bus's grind nonce joins the value: its permutation draws the first weight, `word0`; then the nonce's proof-of-work word, the capacity and the cursor.
-  let (word0, powWord, mfs0, mfs1, mfs2, mfs3, mfs4, next) ← openingMessage.call 1 1 oodFs[0] oodFs[1] oodFs[2] oodFs[3] oodFs[4] cursor oodValue
-  cursor := Shifted.of next
-  -- ---- bus challenges ---- They fail with probability at most 2^mu / |E| (verifier::bus), so a grind of BUS_GRIND_BITS[mu] comes first, mu the push side's depth: at least BUS_MIN_MU, its least over executions of this bytecode. A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc sec:gp).
-  let busGrind ← val (gBusMu * INV_GEN ^ BUS_MIN_MU)
-  assert log busGrind < BUS_GRIND_ARMS
-  vm_dispatch log busGrind into [_] with  -- a match needs a target
-    arm < BUS_GRIND_ARMS => busGrindCheck arm (powWord, tabs)
-  sp ← fsCap mfs0 mfs1 mfs2 mfs3 mfs4
+  let fsOut : Ex := Ex.act (Sponge.ptrVal (.state zSp))
+  let fs0 ← vm_dispatch log sizeSel with
+    s < LIG_N_LOG_SIZES => squeezePointFrom (LIG_MIN_LOG_SIZE + s) (fsOut, zFirst, oodZ)
+  -- The value's permutation draws the first fingerprint weight.
+  rate ← B.stackBuf 8
+  let (oodValue, cur) ← fsNext rate 0 cursor
+  cursor := cur
+  let (wSp, w0) ← squeeze (Sponge.ptr fs0) rate 1
+  sp := .state wSp
+  -- ---- bus challenges ---- A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc sec:gp). The bus GKR's root-most layer is never its last, the push depth being at least BUS_MIN_MU, its least over executions of this bytecode.
+  assert log (gBusMu * INV_GEN ^ BUS_MIN_MU) < SIZE_BITS
   let noRate ← B.stackBuf 8
   let fpW ← B.heapBuf N_TUPLE_SLOTS
-  fpW[GEN ^ 0] := word0
+  fpW[GEN ^ 0] := w0
   for x in [1:N_TUPLE_SLOTS] do
     let (spNext, wx) ← squeeze sp noRate 0
-    sp := spNext
+    sp := .state spNext
     fpW[GEN ^ x] := wx
-  let (spNext, beta) ← squeeze sp noRate 0
-  sp := spNext
+  let (betaSp, beta) ← squeeze sp noRate 0
   -- ---- ONE GKR grand product: every tree batched ----
-  let (gfs0, gfs1, gfs2, gfs3, gfs4, next, gkrLeaves) ← verifyBusGkr.call sp[8] sp[9] sp[10] sp[11] sp[12] cursor gBusMu zeta tabs stream
+  let (fs0, next, gkrLeaves) ← verifyBusGkr.call (Ex.act (Sponge.ptrVal (.state betaSp))) cursor gBusMu zeta stream
   cursor := Shifted.of next
   -- ---- the bus leaves, the table sumcheck, and the public-input claim ----
   let chi ← B.heapBuf SIZE_BITS  -- chi[i] = the challenge that bound variable i
+  let idxTab ← B.heapBuf SIZE_BITS  -- INDEX_MLE_FACTORS[t] = 1 + g^(2^t)
+  for t in [0:SIZE_BITS] do
+    idxTab[GEN ^ t] := arrWord INDEX_MLE_FACTORS t
   let bcPoint ← B.heapBuf N_TUPLE_BITS
-  let (tfs0, tfs1, tfs2, tfs3, tfs4, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call gfs0 gfs1 gfs2 gfs3 gfs4 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi gkrLeaves tabs bcPoint stream
+  let (fs0, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call fs0 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi idxTab gkrLeaves bcPoint stream
   cursor := Shifted.of next
   -- ---- KECCAK validity, by GKR over the rounds ----
-  let tauKeccakG ← val dimsG[GEN ^ 6]  -- the KECCAK table's certified tau
-  let zVals ← B.heapBuf 78
+  let tauKeccakG ← val dimsG[GEN ^ (TABLE_KECCAK + 1)]  -- the KECCAK table's certified tau
+  let zVals ← B.heapBuf QKECCAK_VARS_CAP
   let slices ← B.heapBuf BASE_FIELD_BITS
-  let (fs0, fs1, fs2, fs3, fs4, cursorW, keccakWord) ← verifyKeccak.call tfs0 tfs1 tfs2 tfs3 tfs4 cursor tauKeccakG chi (colEvalWords * GEN ^ 101) zVals slices tabs stream
+  -- The table's point, then the Keccak reduction's segment.
+  let rho ← B.heapBuf (SIZE_BITS + KECCAK_SEG_LOG)
+  for xk in mul_range 1 tauKeccakG carrying rho, chi do
+    let coordinate ← val chi[xk]
+    rho[xk] := coordinate
+  let wordWeights ← B.heapBuf (KECCAK_OUT_WORDS + KECCAK_IN_WORDS)
+  let (fs0, inValue, outValue) ← keccakClaims.call fs0 (colEvalWords * GEN ^ (KECCAK_OUT_POOL - N_BUS_CLAIMS)) wordWeights
+  let (kSp, cursorW, mapFirst) ← verifyKeccak.call fs0 cursor tauKeccakG rho wordWeights inValue outValue zVals slices stream
   cursor := Shifted.of cursorW
-  sp ← fsCap fs0 fs1 fs2 fs3 fs4
-  -- ---- stacked mixed opening: ring-switch front + claim combination ---- The input opening's slices were read and bound above; this block only binds them to the commitment. Phi(v) = sum_p f_p Psi(v)^(2^(8p)), Psi(v) = sum_b g_b v^(2^b):
-  -- its expansion has all 64 Frobenius terms soundness needs. One grind covers the map's challenges and the batching challenge lam_cl, drawn next: one verifier message.
+  sp := .ptr kSp
+  -- ---- stacked mixed opening: ring-switch front + claim combination ---- The opening's slices were read and bound above; this block only binds them to the commitment. Phi(v) = sum_p f_p Psi(v)^(2^(8p)), Psi(v) = sum_b g_b v^(2^b): its expansion has all 64 Frobenius terms soundness needs. Then the batching challenge lam_cl.
   rate ← B.stackBuf 8
-  let ch ← B.stackBuf 16  -- f_0 .. f_7, then g_0 .. g_7
-  let (spNext, mapFirst, cur) ← fsGrindSqueeze sp rate 0 cursor tabs BATCH_GRIND_BITS
-  sp := spNext
-  cursor := cur
+  let ch ← B.stackBuf (2 * RING_MAP_WIDTH)  -- f_0 .. f_7, then g_0 .. g_7
   ch[0] := mapFirst
   for i in [1:2 * RING_MAP_WIDTH] do
     let (spNext, mapChallenge) ← squeeze sp rate 0
-    sp := spNext
+    sp := .state spNext
     ch[i] := mapChallenge
-  let mapChallenges ← B.heapBuf 16
+  let mapChallenges ← B.heapBuf (2 * RING_MAP_WIDTH)
   for i in [0:2 * RING_MAP_WIDTH] do
     mapChallenges[GEN ^ i] := ch[i]
   -- The same map as a Frobenius sum, for the transparent weight: c_(8p+b) = f_p g_b^(2^(8p)).
@@ -1643,12 +1706,9 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
       if p + 1 ≠ RING_MAP_WIDTH then
         for _ in [0:RING_MAP_WIDTH] do
           power ← val (power * power)
-  let targetIn ← ringSwitchTarget.call slices mapChallenges
-  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read and the public-input ones deriving from the seeded statement and rm, so `lam_cl` already depends on all of them. Disjoint power ranges, as for the zc_xi-powers above:
-  -- the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the output lanes' claims, which the Keccak reduction consumed), and the Keccak reduction's claim on its committed outputs the power after the pool's last.
-  let (spNext, lamCl) ← squeeze sp rate 0
-  sp := spNext
-  let mut target := targetIn
+  let mut target ← ringSwitchTarget.call slices mapChallenges
+  -- ONE batching challenge for the whole pool: N_CLAIMS - 1 fewer Fiat-Shamir hashes than a challenge per claim, and none for the values themselves, `fs_next` having bound every one it read and the public-input ones deriving from the seeded statement and rm, so `lam_cl` already depends on all of them. Disjoint power ranges, as for the zc_xi-powers above: the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK virtual columns' claims, which the Keccak reduction consumed), and the OOD claim the power after the pool's last.
+  let (lamSp, lamCl) ← squeeze sp rate 0
   let mut lamPow := lamCl
   for j in [0:N_CLAIMS] do
     if arrInt CLAIM_POINT_BUF j ≠ POINT_BUF_KECCAK_OUT then
@@ -1659,18 +1719,19 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
       else
         target ← val (target + lamPow * claimPool[GEN ^ j])
       lamPow ← val (lamPow * lamCl)
-  target ← val (target + lamPow * keccakWord)
   -- The OOD sample's claim closes the batch.
-  target ← val (target + lamPow * lamCl * oodValue[GEN ^ 0])
+  target ← val (target + lamPow * oodValue)
   -- One arm per size, the rate passed on. Both are transcript-bound and range-checked above, so a single compiled guest dispatches independently for every inner proof in a mixed-rate batch.
+  let fsOut : Ex := Ex.act (Sponge.ptrVal (.state lamSp))
   vm_dispatch log sizeSel into opened = [_, _, _, _, _] with
-    arm < 11 => openStacked arm (rateSel, sp[8], sp[9], sp[10], sp[11], sp[12], target, commitRoot0, commitRoot1, cursor, tabs)
+    mIdx < LIG_N_LOG_SIZES => openStacked mIdx (rateSel, fsOut, target, commitRoot0, commitRoot1, gTotal, cursor, tabs, gSquares)
   let sumcheckTarget := opened[0]
   let point := opened[1]
   let point1 := opened[2]
   let innerTotal := opened[3]
   let yrAtTail := opened[4]
-  -- `stream` is a fixed-capacity witness transport. The shape fixes the exact consumed prefix, whose every word is transcript-bound; the unused suffix is outside the recursively verified proof and intentionally unconstrained. ---- generalized eval_b terminal (runtime claim shapes) ----
+  -- `stream` is a fixed-capacity witness transport. The shape fixes the exact consumed prefix, whose every word is transcript-bound; the unused suffix is outside the recursively verified proof and intentionally unconstrained.
+  -- ---- generalized eval_b terminal (runtime claim shapes) ----
   checkOpeningTerminal.call gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv
   -- ---- export this sub-proof's deferred-claim data to the caller (FRESH_*) ----
   for k in [0:BYTECODE_LOG] do
