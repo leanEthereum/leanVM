@@ -90,26 +90,13 @@ impl K {
     }
 }
 
-/// The `K` inverse's three tables, `powers.bin`'s little-endian words: word `16 p + n` of table `j` is
-/// `(n x^(4p))^(2^r)`, `r` the `j`th of 7, 15 and 31.
-static POWERS: [[u64; 256]; 3] = words(include_bytes!("../powers.bin"));
+/// The `K` inverse's three tables, `powers.bin`'s bytes: little-endian word `256 j + 16 p + n` is `(n x^(4p))^(2^r)`,
+/// `r` the `j`th of 7, 15 and 31.
+static POWERS: Table = Table(*include_bytes!("../powers.bin"));
 
-/// The bytes as three rows of 256 little-endian words.
-const fn words(bytes: &[u8; 6144]) -> [[u64; 256]; 3] {
-    let mut table = [[0; 256]; 3];
-    let mut w = 0;
-    while w < 768 {
-        let mut word = [0; 8];
-        let mut b = 0;
-        while b < 8 {
-            word[b] = bytes[8 * w + b];
-            b += 1;
-        }
-        table[w / 256][w % 256] = <u64>::from_le_bytes(word);
-        w += 1;
-    }
-    table
-}
+/// Bytes on an 8-byte boundary, which the inverses load as words.
+#[repr(C, align(8))]
+struct Table([u8; 6144]);
 
 impl Add for K {
     type Output = Self;

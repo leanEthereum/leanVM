@@ -24,9 +24,9 @@ named only by its definition and `modulus()` operands, which stand for the contr
 Each `asm!` has for templates one or more fragments (`include_str!` or such a macro, a macro named twice
 expanding alike), for operands only `in`, `inout` and `out` of a named `xmm` or `zmm` register, and ends with
 `OPTIONS`. Fragments in turn are one program of `Code`, a join `a ++ b ++ ..` of ingested programs, with one
-contract. A fragment that reads the `K` inverse's tables instead ends with `OPTIONS_TABLE`, binds `POWERS.as_ptr()`
+contract. A fragment that reads the `K` inverse's tables instead ends with `OPTIONS_TABLE`, binds `&raw const POWERS`
 to one general register and writes others by `out(..) _`; `POWERS` is imported from the crate's root and named only
-by those operands, and `lib.rs` declares it once, an immutable `static` of three rows of 256 words. Its contract
+by those operands, and `lib.rs` declares it once, an immutable `static` of `powers.bin`'s bytes. Its contract
 reads the tables only as `Powers s.dmem` of that register, and its frame is `KeepsGprs gprs writes`, `Theorems`
 citing a literal list of general registers for `gprs`. A kernel that reads memory through slices (`MEMORY`) also ends
 with `OPTIONS_TABLE`, and binds each slice's address or length to a general register by `inout(..) expr => _`; its
@@ -59,10 +59,10 @@ For each `asm!` and each fragment it inlines, `Bridge/FieldAsm/Code/X64.lean` na
 * a register the contract takes as `spill` (`spill8`) that the `asm!` does not bind to `spill()` (`spill8()`), or
   the reverse;
 * a general register the `asm!` writes that is not in the contract's list, or the reverse, and a register bound to
-  `POWERS.as_ptr()` that the contract does not read the tables from, or the reverse;
+  `&raw const POWERS` that the contract does not read the tables from, or the reverse;
 * a fragment with no contract or two, or a contract whose fragment no `asm!` inlines;
 * a spill table `SPILL` that differs from the contract's `spill`.
-* a `POWERS` other than `powers.bin`'s words as `words` decodes them (`POWERS_FROM`, `WORDS`), the file that
+* a `POWERS` other than `powers.bin`'s bytes on an 8-byte boundary (`POWERS_FROM`, `TABLE_DECL`), the file that
   `Code.powers` reads, exactly as `POWERS_CODE_DEF` through `INGEST_WORDS_PATH`.
 
 It compares registers, not which Rust expression takes which one: two values swapped between registers the contract
@@ -99,7 +99,7 @@ OPERAND = re.compile(r'(in|inout|out)\("([xyz]mm)(\d+)"\)\s+(\S.*)', re.S)
 # A fragment that reads the inverse's tables: its options, its general registers and what they bind.
 OPTIONS_TABLE = "options(att_syntax, pure, readonly, nostack)"
 GPR = re.compile(r'(in|out)\("(r[a-z0-9]+)"\)\s+(\S.*)', re.S)
-TABLE = "POWERS.as_ptr()"
+TABLE = "&raw const POWERS"
 # The kernels that read memory through slices, each read once by a person against its contract: the head of the
 # function from `fn` to the `asm!`, its types and its length check by paths no item of the crate can shadow, the
 # expression each general register takes, and the contract, which the scan holds verbatim, whitespace collapsed.
@@ -120,21 +120,17 @@ PINNED = {
     " xmm s' .mm0 = dotBase E.c0 w k n ∧ xmm s' .mm1 = dotBase E.c1 w k n ∧ xmm s' .mm2 = dotBase E.c2 w k n ∧"
     " KeepsGprs gprs writes s s'",
 }
-# The tables' one declaration, in `lib.rs`: `powers.bin`'s words, which `Code.powers` reads, as `words` lays them out.
+# The tables' one declaration, in `lib.rs`: `powers.bin`'s bytes, which `Code.powers` reads, on an 8-byte boundary.
 LIB = "crates/field/src/lib.rs"
-POWERS_DECL = r"^static POWERS: \[\[u64; 256\]; 3\] = "
-POWERS_FROM = 'static POWERS: [[u64; 256]; 3] = words(include_bytes!("../powers.bin"));'
+POWERS_DECL = r"^static POWERS: Table = "
+POWERS_FROM = 'static POWERS: Table = Table(*include_bytes!("../powers.bin"));'
+TABLE_DECL = "#[repr(C, align(8))] struct Table([u8; 6144]);"
 # The Lean side of the same file: `Code.powers` reads it, by the one `field_words` path.
 POWERS_CODE = "formal/Bridge/FieldAsm/Code/Powers.lean"
 POWERS_CODE_DEF = 'def powers : List Nat := field_words "powers"'
 INGEST_WORDS = "formal/Bridge/FieldAsm/IngestWords.lean"
 INGEST_WORDS_PATH = (
     'let bytes ← IO.FS.readBinFile (code / ".." / ".." / ".." / ".." / "crates" / "field" / s!"{name.getString}.bin")'
-)
-WORDS = (
-    "const fn words(bytes: &[u8; 6144]) -> [[u64; 256]; 3] { let mut table = [[0; 256]; 3]; let mut w = 0;"
-    " while w < 768 { let mut word = [0; 8]; let mut b = 0; while b < 8 { word[b] = bytes[8 * w + b]; b += 1; }"
-    " table[w / 256][w % 256] = <u64>::from_le_bytes(word); w += 1; } table }"
 )
 # The value an operand binds to a spill table, and the width it binds it at.
 SPILLS = {"spill()": "xmm", "spill4()": "ymm", "spill8()": "zmm"}
@@ -276,13 +272,13 @@ def rust_form(raw: str, text: str, wide: str | None, arm: bool = False) -> list[
 
 
 def powers_form(uses: list[str], text: str) -> list[str]:
-    """The breaks of `POWERS`'s form: imported by name from the crate's root, named only by `POWERS.as_ptr()`
+    """The breaks of `POWERS`'s form: imported by name from the crate's root, named only by `&raw const POWERS`
     operands."""
     hits = []
     if not any(re.fullmatch(r"use crate::\{.*\bPOWERS\b.*\};", u) for u in uses):
         hits.append("`POWERS` not imported by name from the crate's root")
-    if len(re.findall(r"\bPOWERS\b", text)) != len(re.findall(r"\bPOWERS\.as_ptr\(\),", text)) + 1:
-        hits.append("`POWERS` named other than by its `use` and `POWERS.as_ptr()` operands")
+    if len(re.findall(r"\bPOWERS\b", text)) != len(re.findall(r"&raw const POWERS,", text)) + 1:
+        hits.append("`POWERS` named other than by its `use` and `&raw const POWERS` operands")
     return hits
 
 
@@ -800,10 +796,12 @@ def scan(repo: str) -> list[str]:
     hits += bindings([(RUST_ARM, b) for b in blocks_arm], contracts_arm, STATEMENT_ARM, "modulus()", "v")
     lib = re.sub(r'"[^"]*"', '""', strip_line_comments(read(repo, LIB)))
     if len(re.findall(POWERS_DECL, lib, re.M)) != 1 or len(re.findall(r"\bPOWERS\s*:", lib)) != 1:
-        hits.append(f"{LIB}: not exactly one `POWERS`, an immutable `static` of three rows of 256 words")
+        hits.append(f"{LIB}: not exactly one `POWERS`, an immutable `static` `Table`")
     raw = " ".join(strip_line_comments(read(repo, LIB)).split())
-    if raw.count(POWERS_FROM) != 1 or raw.count(WORDS) != 1 or len(re.findall(r"\bwords\b", raw)) != 2:
-        hits.append(f"{LIB}: `POWERS` not exactly `POWERS_FROM`, or `words` not exactly `WORDS` and named only there")
+    if re.search(r"\]\s*static POWERS\b", raw):
+        hits.append(f"{LIB}: an attribute on `POWERS`, which can move or rename it")
+    if raw.count(POWERS_FROM) != 1 or raw.count(TABLE_DECL) != 1 or len(re.findall(r"\bTable\b", raw)) != 3:
+        hits.append(f"{LIB}: `POWERS` not exactly `POWERS_FROM`, or `Table` not `TABLE_DECL` and named only there")
     code = strip_lean(read(repo, POWERS_CODE))
     if code.count(POWERS_CODE_DEF) != 1 or len(re.findall(r"\bfield_words\b|^\s*def\b", code, re.M)) != 2:
         hits.append(f"{POWERS_CODE}: not exactly one `def`, `POWERS_CODE_DEF`")

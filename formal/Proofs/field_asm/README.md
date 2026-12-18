@@ -53,7 +53,7 @@ The contract holds wherever the fragment sits in a program (`Program.wp` on x86-
 - The contracts themselves (`Bridge/FieldAsm/Statement/`), the trusted statement, which `.github/CODEOWNERS` gives its owners to review; the scan pins their shape and helpers.
 - For the loops, each copy's labels named apart and resolving inside it: `asm!` writes numeric local labels, distinct decimal numbers with no leading zero, which the ingestion names, and LLVM's integrated assembler resolves each reference to the nearest definition of its number, in the same copy (`RunsHere`, over every renaming).
 - For the kernels that read slices, the slices' layout in memory as their contract states it, read once against the Rust function's head, which the scan then holds verbatim with the contract (`MEMORY`, `PINNED`).
-- The tables' place in memory: `crates/field/src/lib.rs`'s `POWERS`, the words of `crates/field/powers.bin` as `include_bytes!` and `words` lay them out, which the scan holds verbatim. That the file's words are the powers is proved (`FieldAsm/Common/Powers.lean`, `powers_getD`).
+- The tables' place in memory: `crates/field/src/lib.rs`'s `POWERS`, the bytes of `crates/field/powers.bin` that `include_bytes!` places on an 8-byte boundary, unchanged, which the scan holds verbatim. That the file's words are the powers is proved (`FieldAsm/Common/Powers.lean`, `powers_getD`).
 - The state Kraken does not model, which the fragments' instructions do not write: the mask registers, MXCSR and the x87 state on x86-64, the FPSR and FPCR on AArch64.
 
 ## What is not proved

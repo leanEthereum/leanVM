@@ -66,9 +66,16 @@ pub fn k_square(a: K) -> K {
     K(reduce(spread(a.0)))
 }
 
+/// Word `i` of `POWERS`, little-endian.
+pub(crate) fn word(i: usize) -> u64 {
+    u64::from_le_bytes(core::array::from_fn(|b| POWERS.0[8 * i + b]))
+}
+
 /// `v^(2^r)`, `r` table `j`'s squaring run: one word of the table per nibble of `v`.
 fn power(v: K, j: usize) -> K {
-    K((0..16).fold(0, |acc, p| acc ^ POWERS[j][16 * p + ((v.0 >> (4 * p)) & 15) as usize]))
+    K((0..16).fold(0, |acc, p| {
+        acc ^ word(256 * j + 16 * p + ((v.0 >> (4 * p)) & 15) as usize)
+    }))
 }
 
 /// `a^(2^64 - 2)` by the chain `u1, u2, u3, u6, u7, u14, u15, u30, u31, u62, u63` of `u_n = a^(2^n - 1)`, as the fragments.
