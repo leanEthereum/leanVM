@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Pcs.Zk.AlgInterface
+public import LeanVM.Pcs.Zk.Coupling
 public import LeanVM.Pcs.Zk.Alg.Bad
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The algebra of the layout, as the zero-knowledge proof takes it
@@ -11,9 +12,8 @@ public import LeanVM.Pcs.Zk.Alg.Bad
 challenges of level `0`, none in `K`, the out-of-domain point has no coordinate in `K`, the opened
 positions are few, and the challenges are not `Bad`.
 
-Two facts on the layout are not in the algebra yet and stay hypotheses of `algFacts`: some data
-takes any value at a point that hides the data, and some masks cancel any data at an out-of-domain
-point with no coordinate in `K`.
+One fact on the layout is not in the algebra yet and stays a hypothesis of `algFacts`: some data
+takes any value at a point that hides the data.
 -/
 
 @[expose] public section
@@ -62,22 +62,28 @@ theorem invisible_of_viewVanishes {m logInvRate : Nat} {point oodPoint : List E}
     exact (List.mem_replicate.mp hx).2
   ood := h.oodValue
 
-/-- **The algebra of the layout** for the good challenges, given the two facts on the layout
-that are not in the algebra yet. -/
+/-- **The algebra of the layout** for the good challenges, given the fact on the layout that is
+not in the algebra yet. -/
 theorem algFacts
     (hdata : ∀ (n : Nat) (p : Vector E n), Zk.hides p = true → ∀ value : E,
-      ∃ data : Vector K (2 ^ n), evalWords data p.toList = value)
-    (hmask : ∀ (n logInvRate : Nat), ZkValid n logInvRate → ∀ oodPoint : List E,
-      oodPoint.length = n + 2 → (oodPoint.all fun x ↦ !inK x) = true →
-      ∀ data : Vector K (2 ^ n), ∃ masks : Vector K (2 ^ (n + 2)),
-        evalWords (Zk.table data masks) oodPoint = 0) :
+      ∃ data : Vector K (2 ^ n), evalWords data p.toList = value) :
     AlgFacts good where
   layoutEval n logInvRate hvalid data masks p := by
     obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
       have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
     exact multilinearEval_table_point data masks p
   existsData := hdata
-  existsOodMask := hmask
+  existsOodMask n logInvRate hvalid oodPoint hlen hall data := by
+    obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
+      have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
+    have hzK : ∀ x ∈ oodPoint, inK x = false := fun x hx ↦ by
+      simpa using List.all_eq_true.mp hall x hx
+    obtain ⟨masks, -, hmasks⟩ := exists_masks_oodValue (e := e)
+      (by have := hvalid.2; simp only [Zk.minVariables] at this; omega) oodPoint hlen hzK
+      (evalWords (Zk.table data (Vector.replicate _ 0)) oodPoint)
+    have h : evalWords (Zk.table (Vector.replicate _ 0) masks) oodPoint =
+        evalWords (Zk.table data (Vector.replicate _ 0)) oodPoint := hmasks
+    exact ⟨masks, by rw [table_eq_add, evalWords_add, h, CharTwo.add_self_eq_zero]⟩
   cancel n logInvRate hvalid p oodPoint coins hgood data hdata := by
     obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by
       have := hvalid.2; simp only [Zk.minVariables] at this; omega⟩
