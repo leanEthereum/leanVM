@@ -18,10 +18,11 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
+# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `vm_asm`
+# `lean-vm-asm-formalization`), every job of
 # `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_vm", "sig_asm", "rust", "bench")
+LEAN = frozenset({"statement", "common", "lean_vm", "sig_asm", "vm_asm"})
+GROUPS = ("statement", "common", "lean_vm", "sig_asm", "vm_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -36,16 +37,18 @@ PROJECT_GROUP = {
     "Bridge": "sig_asm",
     "Proofs/elf": "sig_asm",
     "Proofs/lean_sig_asm": "sig_asm",
+    "Proofs/lean_vm_asm": "vm_asm",
 }
 # A project's path under `formal/`, in the rules below.
 PROJECT = r"(?P<project>Proofs/[^/]+|(?!Proofs/)[^/]+)"
 
 RUST = frozenset({"rust", "bench"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Spec/Data`
-# from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
-RUST_READERS = RUST | {"statement", "lean_vm"}
-# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
-SCANS = frozenset({"statement", "sig_asm"})
+# from it (no other project imports that data), `lean_vm` checks its transcriptions against the Rust, and `vm_asm`
+# runs the bindings and the reference verifier.
+RUST_READERS = RUST | {"statement", "lean_vm", "vm_asm"}
+# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement`, `sig_asm` and `vm_asm` jobs run them.
+SCANS = frozenset({"statement", "sig_asm", "vm_asm"})
 
 # First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
 # `dependents` takes to the groups it adds).
@@ -62,6 +65,7 @@ RULES = [
     (r"formal/(?P<project>Spec)/Verifier/Parameters\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
+    (r"formal/Proofs/lean_vm_asm/TCB\.md", {"vm_asm"}, None),
     (r"formal/.*\.md", NONE, None),
     (r"formal/(tools/.*|check-all\.sh|lake-build\.py|lakefile\.lean|lake-manifest\.json|lean-toolchain)",
      LEAN, None),
@@ -80,11 +84,11 @@ RULES = [
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and the Lean jobs check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | LEAN, None),
-    # `sig_asm` builds `lean-pq-native` and the Go bindings, runs them on the proved code and checks the stack budget's
-    # copies (`formal/Proofs/lean_sig_asm/run/empirical-check.sh`).
-    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|proved_sphincs|rust|go)/.*"
-     r"|(nim|zig)/include/.*)",
-     {"sig_asm"}, None),
+    # Both jobs build `lean-pq-native`, which links both proved crates, assembled by `proved_build`. The signature job
+    # also runs the Go bindings and checks the published headers (`formal/Proofs/lean_sig_asm/run/empirical-check.sh`).
+    (r"bindings/(Cargo\.(toml|lock)|\.cargo/config\.toml|README\.md|(native|rust|proved_build|proved_sphincs|proved_vm)/.*)",
+     {"sig_asm", "vm_asm"}, None),
+    (r"bindings/go/.*|bindings/(nim|zig)/include/.*", {"sig_asm"}, None),
     (r"bindings/.*|docs?/.*|\.agents/.*|\.claude/.*|.*\.md|LICENSE-[A-Z]+|\.release-please-manifest\.json"
      r"|release-please-config\.json|pyrightconfig\.json", NONE, None),
 ]

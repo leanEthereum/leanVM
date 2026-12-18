@@ -23,7 +23,7 @@ string, raw string and character literals read as code, by `escape-scan.py`'s `s
    - `Spec/` may import only `Std.Data.HashMap` and `Spec.*`, and `import all` only `Spec.Data.*`.
    - `Security/` may import only `Std.Data.HashMap`, `Spec.*` and `Security.*`, and no `import all`.
    - `Bridge/`, the machine code's statements and what they read, may import only `Init`, `Mathlib`, `Kraken`
-     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss}Asm.Statement.*`), the
+     (`BRIDGE_ROOTS`), `Spec.*`, and of its own modules the statements (`Bridge.{Sphincs,Xmss,Vm}Asm.Statement.*`), the
      ELF host and layout and the signature's layout (`BRIDGE_MODS`, each named) and the ingested assembly
      (`BRIDGE_CODE`). Its ingested assembly and its assembly ingestion (`BRIDGE_INGEST`) may also import the
      ingestion, `Lean` and `Batteries`. Never `Std`, and no `import all`.
@@ -70,8 +70,9 @@ BASES = ("Spec", "Security", "Bridge")
 CODEOWNED = ("Bridge",)
 # The roots `Bridge/` may import beside `Spec`.
 BRIDGE_ROOTS = {"Init", "Mathlib", "Kraken"}
-# The modules of `Bridge/` that it may import, beside its statements (`Bridge.{Sphincs,Xmss}Asm.Statement.*`) and its
-# ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout and the `.rodata` labels.
+# The modules of `Bridge/` that it may import, beside its statements (`Bridge.{Sphincs,Xmss,Vm}Asm.Statement.*`) and its
+# ingested assembly (`BRIDGE_CODE`): the ELF host and layout, the signature's layout, the leanVM verifier's caller
+# contract, prepared program and memory predicates, and the `.rodata` labels.
 BRIDGE_MODS = {
     "Bridge.Elf.ReadRegions",
     "Bridge.Elf.ElfWitness",
@@ -92,6 +93,14 @@ BRIDGE_MODS = {
     "Bridge.Native.Sphincs.Layout",
     "Bridge.NativeRustcX64.Rodata.Names",
     "Bridge.NativeRustcArm.Rodata.Names",
+    "Bridge.NativeVm.Entry",
+    "Bridge.NativeVm.Entry.Data",
+    "Bridge.NativeVm.Model.Field.ScaledParams",
+    "Bridge.NativeVm.Model.Program.Prepare",
+    "Bridge.NativeVm.Transcript.Layout",
+    "Bridge.NativeRustcVm.Mem.Basic",
+    "Bridge.NativeRustcVmX64.Rodata.Names",
+    "Bridge.NativeRustcVmArm.Rodata.Names",
 }
 # The ingested assembly, by prefix.
 BRIDGE_CODE = (
@@ -99,6 +108,8 @@ BRIDGE_CODE = (
     "Bridge.NativeRustcArm.Code.",
     "Bridge.NativeRustcX64.Wrapper.Code.",
     "Bridge.NativeRustcArm.Wrapper.Code.",
+    "Bridge.NativeRustcVmX64.Code.",
+    "Bridge.NativeRustcVmArm.Code.",
 )
 # The assembly ingestion, and the roots it needs for its elaborators: imported only from the ingested assembly
 # and from the ingestion.
@@ -251,7 +262,7 @@ def lean_files(top: str):
 def allowed_in_bridge(src: str, module: str) -> bool:
     """Whether the module `src` of `Bridge/` may import `module`. The ingested assembly is the modules of
     `BRIDGE_CODE` and those that import them all (`Bridge.NativeRustcX64.Code`)."""
-    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.")):
+    if first(module) in BRIDGE_ROOTS or module.startswith(("Spec.", "Bridge.SphincsAsm.Statement.", "Bridge.XmssAsm.Statement.", "Bridge.VmAsm.Statement.")):
         return True
     if module in BRIDGE_MODS or module.startswith(BRIDGE_CODE):
         return True

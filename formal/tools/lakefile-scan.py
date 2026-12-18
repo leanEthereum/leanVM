@@ -148,6 +148,7 @@ REQUIRES = {
     "Proofs/lean_vm": ("Spec", "Security"),
     "Proofs/lean_sig_asm": ("Spec", "Bridge"),
     "Proofs/elf": ("Bridge",),
+    "Proofs/lean_vm_asm": ("Spec", "Bridge"),
 }
 # Each proof project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
@@ -157,6 +158,8 @@ PREFIXES = {
     "Proofs/elf": ("Elf", "RustcIngest"),
     "Proofs/lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
                             "SphincsAsmWitness", "XmssAsm", "XmssAsmWitness"),
+    "Proofs/lean_vm_asm": ("NativeVm", "NativeRustcVm", "NativeRustcVmArm", "NativeRustcVmX64", "VmAsm",
+                           "VmAsmWitness"),
 }
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")
 CONFIG_FILE, MANIFEST_FILE = "lakefile.toml", "lake-manifest.json"

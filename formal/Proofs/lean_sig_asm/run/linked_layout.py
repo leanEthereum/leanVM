@@ -1,4 +1,4 @@
-"""Addresses of the proved leanSPHINCS or leanXMSS code in a linked ELF, as the Lean checkers verify them.
+"""Addresses of proved code in a linked ELF, as the Lean checkers verify them.
 
 Each function takes `scheme` (`sphincs`, the default, or `xmss`; `SCHEMES` holds what differs).
 `inspect_elf` runs `check-linked-elf-{x64,arm}` (leanXMSS: `check-linked-elf-xmss-{x64,arm}`) on the ELF, which fails unless the linked bytes are
@@ -77,22 +77,25 @@ def load_compare():
     return mod
 
 
-def checker_bin(arch, scheme="sphincs"):
-    name = f"{SCHEMES[scheme]['checker']}-{ARCH_SUFFIX[arch]}"
-    path = PKG_DIR / ".lake/build/bin" / name
+def checker_bin(arch, scheme="sphincs", *, vm=False):
+    family = "check-linked-elf-vm" if vm else SCHEMES[scheme]["checker"]
+    name = f"{family}-{ARCH_SUFFIX[arch]}"
+    project = PKG_DIR.with_name("lean_vm_asm") if vm else PKG_DIR
+    path = project / ".lake/build/bin" / name
+    if vm and not path.is_file():
+        raise SystemExit(f"missing {path}; build {name} with formal/lake-build.py first")
     if not path.exists():
         subprocess.run(["lake", "build", name], cwd=PKG_DIR, check=True)
     return path
 
 
-def run_checker(arch, elf_path, checker_args=(), scheme="sphincs"):
-    """The addresses the scheme's checker prints for `elf_path`: (code, rodata, got), each a
-    map from name to virtual address. Fails if the checker rejects the ELF."""
-    res = subprocess.run(
-        [str(checker_bin(arch, scheme)), *checker_args, str(elf_path)], capture_output=True, text=True
-    )
+def checked_layout(arch, elf_path, checker_args=(), *, scheme="sphincs", vm=False, checker=None):
+    """Run the Lean checker (the scheme's, or with `vm` the leanVM verifier's), returning its named
+    code, rodata (address and size) and GOT. Fails if the checker rejects the ELF."""
+    checker = pathlib.Path(checker).resolve() if checker else checker_bin(arch, scheme, vm=vm)
+    res = subprocess.run([str(checker), *checker_args, str(elf_path)], capture_output=True, text=True)
     if res.returncode != 0:
-        raise SystemExit(f"{SCHEMES[scheme]['checker']}-{ARCH_SUFFIX[arch]} rejected {elf_path}:\n{res.stdout}{res.stderr}")
+        raise SystemExit(f"{checker.name} rejected {elf_path}:\n{res.stdout}{res.stderr}")
     code, rodata, got = {}, {}, {}
     for line in res.stdout.splitlines():
         m = re.match(r"^\s+(code|rodata|got)\s+(\S+):\s+(0x[0-9a-fA-F]+)(?:\s+\((\d+) B\))?$", line)
@@ -102,10 +105,16 @@ def run_checker(arch, elf_path, checker_args=(), scheme="sphincs"):
         if kind == "code":
             code[name] = va
         elif kind == "rodata":
-            rodata[int(m.group(4))] = va
+            rodata[name] = (va, int(m.group(4)))
         else:
             got[name] = va
     return code, rodata, got
+
+
+def run_checker(arch, elf_path, checker_args=(), scheme="sphincs"):
+    """The scheme's checker's addresses, with rodata keyed by byte length."""
+    code, rodata, got = checked_layout(arch, elf_path, checker_args, scheme=scheme)
+    return code, {size: va for va, size in rodata.values()}, got
 
 
 def reference(arch, clang, asm_path=None, scheme="sphincs"):

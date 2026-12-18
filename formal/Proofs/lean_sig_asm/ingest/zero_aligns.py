@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """The alignment directives inside the functions of a rustc assembly file that pad zero bytes.
 
-Usage: zero_aligns.py ASM TARGET-ARCH [CLANG]   (TARGET-ARCH: x86_64 or aarch64)
+Usage: zero_aligns.py ASM TARGET-ARCH WRITER [CLANG]   (TARGET-ARCH: x86_64 or aarch64)
 
 Prints, for each function, a line `SYMBOL COUNT ZERO,...`: the number of its body `.p2align`
 directives (between `SYMBOL:` and its `.Lfunc_end`), and the zero-based indices of those that pad
 zero bytes when the assembler lays the function out from the start of its own section. The
 function's section is aligned at least as strictly as each of its `.p2align`s, so the padding
 does not depend on where the linker places the section. A function without such a directive is
-not listed. The ingestion (`RustcIngest`) drops the listed directives; `Proofs/lean_sig_asm/ingest/wrappers.sh`
-derives this output again and fails if the committed file differs.
+not listed. The ingestion (`RustcIngest`) drops the listed directives. The header names WRITER, the
+`wrappers.sh` that commits the output (`Proofs/lean_sig_asm/ingest/wrappers.sh` or
+`Proofs/lean_vm_asm/ingest/wrappers.sh`) and that, under `--check`, derives it again and fails if the
+committed file differs.
 """
 import pathlib, re, subprocess, sys, tempfile
 
-asm, arch = sys.argv[1], sys.argv[2]
-clang = sys.argv[3] if len(sys.argv) > 3 else "clang"
+asm, arch, writer = sys.argv[1], sys.argv[2], sys.argv[3]
+clang = sys.argv[4] if len(sys.argv) > 4 else "clang"
 lines = pathlib.Path(asm).read_text().split("\n")
 
 out, sites = [], []  # sites: (symbol, index in symbol, marker id)
@@ -67,7 +69,7 @@ for fn, idx, k, l in sites:
         sys.exit(f"{fn}: section {sec} is aligned {align.get(sec)}, less than {l}")
     if e == s:
         zeros.setdefault(fn, []).append(idx)
-print("# Written by Proofs/lean_sig_asm/ingest/wrappers.sh from zero_aligns.py; `wrappers.sh --check` fails when it is stale.")
+print(f"# Written by {writer} from zero_aligns.py; `wrappers.sh --check` fails when it is stale.")
 print("# SYMBOL COUNT ZERO-PAD-INDICES: a function's body alignment directives, and those that pad zero bytes.")
 for fn, c in count.items():
     if c:

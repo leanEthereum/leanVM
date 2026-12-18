@@ -1,0 +1,12 @@
+module
+
+public meta import Bridge.RustcIngest.X64
+
+/-!
+# Ingested rustc code: `NativeRustcVmX64/Code/Vm/Evaluate/Names.lean`
+
+Written by `Proofs/lean_vm_asm/ingest/wrappers.sh`. `ingest_x64_vm` elaborates this module's declarations from
+committed rustc assembly. `wrappers.sh --check` fails when this file is stale.
+-/
+
+ingest_x64_vm "NativeRustcVmX64" "NativeRustcVmX64/Code/Vm/Evaluate/Names.lean"

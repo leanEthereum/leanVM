@@ -1,7 +1,8 @@
 #!/bin/sh
 # Check that a Linux static bridge archive holds the proved leanSPHINCS and leanXMSS objects that
-# bindings/proved_sphincs/build.rs makes from formal/Bridge/rustc/asm/: assemble the
-# reference objects the same way, then compare each archive member with its reference outside the
+# bindings/proved_sphincs/build.rs makes from formal/Bridge/rustc/asm/, and the proved leanVM
+# verifier object that bindings/proved_vm/build.rs makes from formal/Bridge/rustc_vm/vm/asm/:
+# assemble the reference objects the same way, then compare each archive member with its reference outside the
 # debug sections (code, data, relocations and symbols, byte for byte). The assembler records its
 # working directory in the debug line table, so those sections differ between builds.
 #
@@ -39,6 +40,7 @@ esac
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 asm_dir="$script_dir/../../../formal/Bridge/rustc/asm"
+vm_asm_dir="$script_dir/../../../formal/Bridge/rustc_vm/vm/asm"
 llvm_bin="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
 llvm_objcopy=${LLVM_OBJCOPY:-$llvm_bin/llvm-objcopy}
 llvm_ar=${LLVM_AR:-$llvm_bin/llvm-ar}
@@ -81,17 +83,28 @@ clang --target="${arch}-unknown-linux-musl" $extra -c "$asm_dir/xmss-wrapper-${a
     --set-symbol-visibility=__leanvm_proved_xmss_verify_bool=hidden \
     --set-symbol-visibility=__leanvm_proved_xmss_verify_checked=hidden \
     "$tmp/ref_xmss_wrapper.o"
+clang --target="${arch}-unknown-linux-musl" $extra -c "$vm_asm_dir/vm-${arch}.s" -o "$tmp/ref_vm.o"
+"$llvm_objcopy" \
+    --redefine-sym=leanvm_verify=__leanvm_proved_vm_verify \
+    --redefine-sym=memcpy=__leanvm_proved_vm_memcpy \
+    --redefine-sym=memset=__leanvm_proved_vm_memset \
+    "$tmp/ref_vm.o"
+"$llvm_objcopy" \
+    --keep-global-symbol=__leanvm_proved_vm_verify \
+    --set-symbol-visibility=__leanvm_proved_vm_verify=hidden \
+    "$tmp/ref_vm.o"
 if [ -n "$reference" ]; then
     mkdir -p "$reference"
     cp "$tmp/ref_asm.o" "$reference/proved_sphincs_asm.o"
     cp "$tmp/ref_wrapper.o" "$reference/proved_sphincs_wrapper.o"
     cp "$tmp/ref_xmss_wrapper.o" "$reference/proved_xmss_wrapper.o"
+    cp "$tmp/ref_vm.o" "$reference/proved_vm_asm.o"
     exit 0
 fi
 
 archive=$(CDPATH= cd -- "$(dirname -- "$target")" && pwd)/$(basename -- "$target")
 mkdir "$tmp/ar"
-(cd "$tmp/ar" && "$llvm_ar" x "$archive" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o)
+(cd "$tmp/ar" && "$llvm_ar" x "$archive" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o proved_vm_asm.o)
 
 # Fails if $1 has an allocatable section named `.debug*` or `.zdebug*`.
 no_alloc_debug() {
@@ -115,4 +128,5 @@ same() {
 same "$tmp/ar/proved_sphincs_asm.o" "$tmp/ref_asm.o"
 same "$tmp/ar/proved_sphincs_wrapper.o" "$tmp/ref_wrapper.o"
 same "$tmp/ar/proved_xmss_wrapper.o" "$tmp/ref_xmss_wrapper.o"
-echo "OK: proved_sphincs_asm.o, proved_sphincs_wrapper.o and proved_xmss_wrapper.o in $target match the assembly outside the debug sections"
+same "$tmp/ar/proved_vm_asm.o" "$tmp/ref_vm.o"
+echo "OK: proved_sphincs_asm.o, proved_sphincs_wrapper.o, proved_xmss_wrapper.o and proved_vm_asm.o in $target match the assembly outside the debug sections"
