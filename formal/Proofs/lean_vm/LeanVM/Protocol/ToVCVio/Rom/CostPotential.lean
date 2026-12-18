@@ -253,7 +253,7 @@ end Count
 variable [Fintype R₁] [Fintype R₂] [Nonempty R₁] [Nonempty R₂]
 
 /-- The average of a constant over a finite nonempty type. -/
-private theorem sum_const_div_card (R : Type) [Fintype R] [Nonempty R] (a : ℝ≥0∞) :
+theorem sum_const_div_card (R : Type) [Fintype R] [Nonempty R] (a : ℝ≥0∞) :
     (∑ _u : R, a) / Fintype.card R = a := by
   have hcard : (Fintype.card R : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
   rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_comm,

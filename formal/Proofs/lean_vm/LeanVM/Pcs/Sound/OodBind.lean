@@ -25,6 +25,8 @@ outputs, the length `k` of the log at the commitment and the final log.
   phase, the second phase's bound the first's leaf condition.
 * `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
   cost of a query in the round-by-round analysis (`pcsEps`).
+* `lintegral_keccakEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
+  so the events have probability at most `2^-160` for each query.
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
   with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
   of the second phase.
@@ -56,16 +58,6 @@ noncomputable def commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ)
   (simulateQ Rom.loggedRO A₁).run [] >>= fun p ↦
     (fun r : β × Rom.Log 5 ↦ ((p.1, r.1), p.2.length, r.2)) <$>
       (simulateQ Rom.loggedRO (B p.1)).run p.2
-
-/-- **Read without the split, it is the logged run** of the two phases together. -/
-theorem map_commitRun {γ β : Type} (A₁ : OracleComp PcsCalls γ) (B : γ → OracleComp PcsCalls β) :
-    (fun z ↦ (z.1.2, z.2.2)) <$> commitRun A₁ B =
-      (simulateQ Rom.loggedRO (A₁ >>= B)).run [] := by
-  unfold commitRun
-  rw [simulateQ_bind, StateT.run_bind, map_bind]
-  refine bind_congr fun p ↦ ?_
-  rw [Functor.map_map]
-  exact id_map _
 
 /-! ## The counts of one fresh answer -/
 
@@ -311,6 +303,54 @@ theorem prEvent_ood_pcsEps_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ
       pcsEps * ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] :=
   (prEvent_ood_le rd A₁ B logInvRate n commitment fun _ hv ↦ listMax0_le hv).trans
     (mul_le_mul_left (oodCost_le.trans_eq (by rw [pcsEps, securityBits])) _)
+
+/-- **The Keccak-256 entries are at most the queries**: the expected number of Keccak-256 entries
+of the final log is at most the number of queries of the two phases. -/
+theorem lintegral_keccakEntries_le {γ β : Type} [MeasurableSpace ((γ × β) × ℕ × Rom.Log 5)]
+    [DiscreteMeasurableSpace ((γ × β) × ℕ × Rom.Log 5)] (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (Q₁ Q : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁)
+    (hB : ∀ a, IsTotalQueryBound (B a) Q) :
+    ∫⁻ z, (keccakEntries z.2.2 : ℝ≥0∞) ∂𝒟[commitRun A₁ B] ≤ ((Q₁ + Q : ℕ) : ℝ≥0∞) := by
+  let _ : MeasurableSpace (γ × Rom.Log 5) := ⊤
+  let _ : MeasurableSpace (β × Rom.Log 5) := ⊤
+  have hstep : ∀ c : ℝ≥0∞,
+      Rom.LogFreshStepBound (fun ℓ : Rom.Log 5 ↦ (keccakEntries ℓ : ℝ≥0∞) + c) 1 := by
+    intro c
+    rw [Rom.logFreshStepBound_iff]
+    refine ⟨fun ℓ x _ ↦ ?_, fun ℓ s _ ↦ ?_⟩
+    · simp only [keccakEntries, Rom.countL_append_inl, Rom.sum_const_div_card]
+      rw [add_right_comm]
+      gcongr ?_ + _
+      split <;> simp
+    · simp only [keccakEntries, Rom.countL_append_inr, Rom.sum_const_div_card]
+      exact le_self_add
+  have hsecond : ∀ p : γ × Rom.Log 5,
+      ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2] ≤
+        (keccakEntries p.2 : ℝ≥0∞) + Q := fun p ↦ by
+    have h := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep 0) (B p.1)
+      Q (hB p.1) p.2 (fun r ↦ (keccakEntries r.2 : ℝ≥0∞)) fun _ _ ↦ le_self_add
+    rwa [add_zero, mul_one] at h
+  have hfirst := Rom.lintegral_run_le_of_freshStepBound Rom.loggedRO_isLazySampler (hstep Q) A₁ Q₁
+    hA₁ [] (fun p ↦ ∫⁻ r, (keccakEntries r.2 : ℝ≥0∞) ∂𝒟[(simulateQ Rom.loggedRO (B p.1)).run p.2])
+    fun p _ ↦ hsecond p
+  unfold commitRun
+  rw [lintegral_evalDist_bind_of_discrete _ _ Measurable.of_discrete]
+  simp only [lintegral_evalDist_map_of_discrete]
+  refine hfirst.trans (le_of_eq ?_)
+  simp [keccakEntries, add_comm]
+
+/-- **(iv) and (v), paid by every query**: an out-of-domain collision or a non-constant fit after
+the commitment has probability at most `2^-160` for each query of the two phases. -/
+theorem prEvent_ood_queries_le {γ β : Type} (A₁ : OracleComp PcsCalls γ)
+    (B : γ → OracleComp PcsCalls β) (logInvRate : ℕ) (n : γ → ℕ) (commitment : γ → Commitment)
+    (Q₁ Q : ℕ) (hA₁ : IsTotalQueryBound A₁ Q₁) (hB : ∀ a, IsTotalQueryBound (B a) Q) :
+    Pr{let z ← commitRun A₁ B}[OodColl rd logInvRate z.2.2 ∨
+      NonConstFit rd ⟨n z.1.1, logInvRate⟩ (commitment z.1.1) z.2.1 z.2.2] ≤
+      ((Q₁ + Q : ℕ) : ℝ≥0∞) * pcsEps := by
+  let _ : MeasurableSpace ((γ × β) × ℕ × Rom.Log 5) := ⊤
+  rw [mul_comm]
+  exact (prEvent_ood_pcsEps_le rd A₁ B logInvRate n commitment).trans
+    (mul_le_mul_right (lintegral_keccakEntries_le A₁ B Q₁ Q hA₁ hB) _)
 
 /-- **(iii) The root is hit after the commitment** with probability at most `Q/2^320`, `Q` the
 queries of the second phase. -/
