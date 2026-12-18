@@ -29,6 +29,7 @@ public import LeanVM.Guest.CoreMode.HeapLocLoop
 public import LeanVM.Guest.B1.Whir.CHonNamed
 public import LeanVM.Pcs.Sound.Main
 public import LeanVM.Pcs.Complete.Theorem
+public import LeanVM.Pcs.Complete.ZkTheorem
 public import LeanVM.Pcs.Zk.Main
 
 public section
@@ -79,11 +80,13 @@ info: 'LeanVM.corollaries_iff_vcv' depends on axioms: [propext, Classical.choice
 /-- **Every end theorem of leanPCS**, `Security/Theorems.lean`, at the commitment extractor
 `LeanPcs.pcsExtractor` (`Pcs/Sound/PcsExtractor.lean`) and the simulator `LeanPcs.Zk.zkSimulator`
 (`Pcs/Zk/Simulator.lean`), two Lean functions: extraction (`Pcs/Sound/Main.lean`), completeness
-(`Pcs/Complete/Theorem.lean`) and zero knowledge (`Pcs/Zk/Main.lean`). -/
+(`Pcs/Complete/Theorem.lean`), completeness in the zero-knowledge layout
+(`Pcs/Complete/ZkTheorem.lean`) and zero knowledge (`Pcs/Zk/Main.lean`). -/
 theorem LeanPcs.theorems_hold :
     Security.LeanPcsTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator where
   extraction := LeanPcs.extraction_holds
   completeness := LeanPcs.Complete.completeness_holds
+  zkCompleteness := LeanPcs.Complete.zkCompleteness_holds
   zeroKnowledge := LeanPcs.Zk.zeroKnowledge_holds
 
 /-- info: 'LeanPcs.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
