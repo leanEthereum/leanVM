@@ -421,7 +421,70 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     ∀ (P : VerifierProgram α) (s : RunState dw) (h : List Ev) (b : Nat),
       PCost H W post P b → (∀ r ∈ s.roots, RootOk H W r) →
       Common.QueryCostAtMost (runWithHashC kit Completion.stock S F P s h) w b := by
-  sorry -- TODO(A1c)
+  intro P
+  induction P with
+  | ret a => intros; exact cost_pure _ _
+  | fail => intros; exact cost_pure _ _
+  | read k ih =>
+    intro s h b hP hr
+    obtain ⟨hb, hk⟩ := hP
+    simp only [runWithHashC]
+    split
+    · rename_i x rest hs hg
+      exact cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _)
+        (fun sp ↦ ih x _ _ (b - 1) (hk x) hr) (by omega)
+    · exact cost_pure _ _
+  | sample k ih =>
+    intro s h b hP hr
+    obtain ⟨hb, hk⟩ := hP
+    simp only [runWithHashC]
+    refine cost_bind (a := 1) (b := b - 1) (squeeze_cost hc _) (fun r ↦ ?_) (by omega)
+    obtain ⟨c, sp⟩ := r
+    exact ih c _ _ (b - 1) (hk c) hr
+  | grind bits k ih =>
+    intro s h b hP hr
+    obtain ⟨hb, hk⟩ := hP
+    simp only [runWithHashC]
+    split
+    · rename_i n rest hs hg
+      refine cost_bind (a := 2) (b := b - 2) (absorbNonce_cost hc _ _) (fun r ↦ ?_) (by omega)
+      obtain ⟨pow, sp⟩ := r
+      dsimp only
+      split
+      · exact ih _ _ (b - 2) hk hr
+      · exact cost_pure _ _
+    · exact cost_pure _ _
+  | commit height width row k ih =>
+    intro s h b hP hr
+    obtain ⟨h1, h2, h3, hb, hk⟩ := hP
+    simp only [runWithHashC]
+    split
+    · rename_i root rest hs hg
+      refine cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _) (fun sp0 ↦ ?_) (by omega)
+      refine cost_bind (a := 1) (b := b - 2) (absorb_cost hc _ _ _) (fun sp1 ↦ ?_) (by omega)
+      refine ih _ _ (b - 2) hk fun r hrr ↦ ?_
+      rcases List.mem_append.1 hrr with hrr | hrr
+      · exact hr r hrr
+      · obtain rfl := List.mem_singleton.1 hrr
+        exact ⟨h1, h2, h3⟩
+    · exact cost_pure _ _
+  | query i ps k ih =>
+    intro s h b hP hr
+    obtain ⟨hq, hk⟩ := hP
+    simp only [runWithHashC]
+    split
+    · rename_i root height width row hri
+      obtain ⟨hh, hrow, hww⟩ := hr _ (List.mem_of_getElem? hri)
+      have ho := openWithHashC_cost hc.hash hdw root height width row hrow ps s.proof
+      have hle : ps.length * (blocks (8 * width) + height) ≤
+          ps.length * (blocks (8 * W) + H) :=
+        Nat.mul_le_mul_left _ (Nat.add_le_add (blocks_mono (Nat.mul_le_mul_left _ hww)) hh)
+      refine cost_bind (a := ps.length * (blocks (8 * W) + H))
+        (b := b - ps.length * (blocks (8 * W) + H)) (ho.mono hle) (fun r ↦ ?_) (by omega)
+      rcases r with _ | ⟨openings, rest⟩
+      · exact cost_pure _ _
+      · exact ih _ _ _ _ (hk _) hr
+    · exact cost_pure _ _
 
 end Run
 
