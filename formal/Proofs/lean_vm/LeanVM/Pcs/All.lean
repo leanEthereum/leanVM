@@ -32,6 +32,8 @@ public import LeanVM.Pcs.Params.Cert
 public import LeanVM.Pcs.Params.Check
 public import LeanVM.Pcs.Params.Deployed
 public import LeanVM.Pcs.Params.Table
+public import LeanVM.Pcs.RomCalls
+public import LeanVM.Pcs.RpmCalls
 public import LeanVM.Pcs.Sound.AnyShape
 public import LeanVM.Pcs.Sound.Batch
 public import LeanVM.Pcs.Sound.Cert
@@ -47,6 +49,7 @@ public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Main
 public import LeanVM.Pcs.Sound.Ood
 public import LeanVM.Pcs.Sound.OodBind
+public import LeanVM.Pcs.Sound.Rpm.Commit
 public import LeanVM.Pcs.Sound.Rpm.Cost
 public import LeanVM.Pcs.Sound.Rpm.Det
 public import LeanVM.Pcs.Sound.Rpm.Duplex
