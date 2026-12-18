@@ -752,7 +752,7 @@ theorem run_le_ideal {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
       ∀ queries : ProbComp (List Nat),
         (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
         Pr{let b ← idealOpening (B n logInvRate) choose queries}[b] ≤ δ) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun choice τ g ↦
           Mismatch choice.data τ ∨ Opened (B choice.n choice.logInvRate) τ ∨
             g.driver.failed = true}[b] ≤

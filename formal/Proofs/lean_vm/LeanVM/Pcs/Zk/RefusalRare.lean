@@ -167,7 +167,7 @@ theorem foldOrGrind_le_runHas (c : ZeroKnowledgeChoice × (RomSim × RomCache)) 
 most `foldError`, the freshness term and the term of the proofs of work. -/
 theorem foldOrGrind_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun foldOrGrind}[x] ≤
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
   (prEvent_bind_mono _ _ _ foldOrGrind_le_runHas).trans (foldInK_or_grindFails_le hD)
@@ -208,10 +208,10 @@ theorem srcDup_le_tail (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
 `n² / 2^1600`, for a distinguisher of at most `n - 2^82` calls. -/
 theorem srcDup_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun srcDup}[x] ≤
       (((Q + 2 ^ 82) * (Q + 2 ^ 82) : ℕ) : ℝ≥0∞) / 2 ^ 1600 := by
-  set s0 : RomSim × RomCache := (Common.SimState.init Common.SState.zero, ∅) with hs0
+  set s0 : RomSim × RomCache := (Common.SimState.init Common.KState320.zero, ∅) with hs0
   have h1 := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
     (choiceRun plainBase distinguisher s0)
     (causeRun srcDup) (strategyTail plainBase realPick) (fun b ↦ b) (fun b ↦ ¬SrcNodup b.2.1)
@@ -225,7 +225,7 @@ theorem srcDup_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     rw [e.symm, inRom_run, prEvent_map]
   refine (le_of_eq h2).trans ?_
   have := srcNodup_run_le (lazyGame false realPick distinguisher) (Q + 2 ^ 82) 0
-    (Common.SimState.init Common.SState.zero) ∅ (lazyGame_cost realPick distinguisher Q hD)
+    (Common.SimState.init Common.KState320.zero) ∅ (lazyGame_cost realPick distinguisher Q hD)
     (by simp [Common.SimState.init]) (by simp [SrcNodup, Common.SimState.init])
   simpa using this
 
@@ -244,7 +244,7 @@ theorem choiceRun_sized {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q)
     {c : ZeroKnowledgeChoice × (RomSim × RomCache)}
     (hc : c ∈ support (choiceRun plainBase distinguisher
-      (Common.SimState.init Common.SState.zero, ∅))) : Sized Q c.2.1 c.2.2 := by
+      (Common.SimState.init Common.KState320.zero, ∅))) : Sized Q c.2.1 c.2.2 := by
   have hX : Common.QueryCostAtMost (lazyOps.lift distinguisher >>= fun a ↦ pure a) callCost
       (Q + 0) :=
     lift_bind_cost distinguisher Q 0 _ hD (fun a ↦ pure a) fun a r _ ↦
@@ -257,7 +257,7 @@ theorem choiceRun_sized {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 refused. -/
 theorem decideNone_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun decideNone}[x] ≤ ENNReal.ofReal (refuseHeadError Q) := by
   refine pr_bind_le _ _ fun c hc ↦ ?_
   have hsz := choiceRun_sized hD hc
@@ -336,7 +336,7 @@ theorem lazyFalse_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
   have hD := Complete.refusalDistinguisher_calls hA
   refine (prEvent_refusal_le adversary).trans ?_
   set mx := choiceRun plainBase (Complete.refusalDistinguisher adversary)
-    (Common.SimState.init Common.SState.zero, ∅) with hmx
+    (Common.SimState.init Common.KState320.zero, ∅) with hmx
   have h1 : Pr{let x ← mx >>= refusalCauses}[x] ≤ Pr{let x ← mx >>= causeRun fourCauses}[x] :=
     choice_mono _ fun c m z h ↦ refusalCause_imp c m z h
   refine h1.trans ((choice_or_le _ _ _).trans ?_)

@@ -81,7 +81,7 @@ stopped opening answers a challenge with one, in `K`: the failed proofs of work 
 once. -/
 theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true}[b] ≤
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   refine (prEvent_runHas_mono realPick (fun choice masks τ g hf h ↦ ?_) _).trans
@@ -97,7 +97,7 @@ theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q
 honest table, after the choice of a distinguisher of at most `Q` calls. -/
 theorem foldInK_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun _ τ _ ↦ FoldInK (iopPart τ)}[b] ≤
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
   (prEvent_runHas_mono realPick (fun _ _ _ _ _ h ↦ .inl h) _).trans (foldInK_or_grindFails_le hD)
@@ -107,7 +107,7 @@ term and the term of the proofs of work, in the Merkle-lazy run on the honest ta
 choice of a distinguisher of at most `Q` calls. -/
 theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
     (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.SState.zero, ∅) >>=
+    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas realPick fun _ _ g ↦ g.driver.failed = true}[b] ≤
       ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
   refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
