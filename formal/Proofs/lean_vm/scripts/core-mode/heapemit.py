@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
+from pmap import pmap  # noqa: E402
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import callc  # noqa: E402
@@ -240,21 +241,44 @@ def sig_of(k, r):
     return lambda g: sigs.get(I.callee(g), heapwin.C.EMPTY)
 
 
-def costs(R):
-    """Each function's estimated one-piece heap check (`heapwin.fn_cost`): `{k: cost}`, a split certificate's
-    `{k: [arm costs]}`."""
+def cost_of(R, k):
+    """`k`'s estimated one-piece heap check (`heapwin.fn_cost`), a split certificate's `[arm costs]`."""
     import heapwin
-    out = {}
+    H, sigOf = R[k]['cert'], sig_of(k, R[k])
+    if getattr(H, 'arms', None):
+        out = []
+        for r in range(len(H.arms)):
+            with I.at_arm(k, (H.sel, r)):
+                out.append(heapwin.fn_cost(k, callc.arm_cert(H, r), sigOf))
+        return out
+    return heapwin.fn_cost(k, H, sigOf)
+
+
+def parts(R, po, names):
+    """Each function's estimated check (`cost_of`), windows (`window`) and back-solved products' parts (`mz_parts`):
+    `({k: cost}, files, {k: windows' module(s)}, {k: mz parts})`, each function's two in worker processes
+    (`pmap.py`), the longest bodies first."""
+    import mulnz
+
+    def one(x):
+        what, k = x
+        if what == 'w':
+            c = cost_of(R, k)
+            return c, window(R, po, {k: c}, k)
+        rs = mulnz.runs(k)
+        return mz_parts(k, names[k], rs) if rs else None
+    lines = I.D['core_text_lines']
+    xs = sorted(((w, k) for k in R for w in ('w', 'mz')), key=lambda x: (-lines.get(x[1], 0), x))
+    got = dict(zip(xs, pmap(one, xs)))
+    cost, files, wins, mzs = {}, {}, {}, {}
     for k in sorted(R):
-        H, sigOf = R[k]['cert'], sig_of(k, R[k])
-        if getattr(H, 'arms', None):
-            out[k] = []
-            for r in range(len(H.arms)):
-                with I.at_arm(k, (H.sel, r)):
-                    out[k].append(heapwin.fn_cost(k, callc.arm_cert(H, r), sigOf))
-        else:
-            out[k] = heapwin.fn_cost(k, H, sigOf)
-    return out
+        cost[k], (fs, m) = got[('w', k)]
+        files.update(fs)
+        if m is not None:
+            wins[k] = m
+        if got[('mz', k)] is not None:
+            mzs[k] = got[('mz', k)]
+    return cost, files, wins, mzs
 
 
 def arm_def(k, r, sel, po, base, ns):
@@ -271,44 +295,44 @@ def arm_def(k, r, sel, po, base, ns):
             f'end\n\nend {ns}\n')
 
 
-def windows(R, po, cost):
-    """The heap checks estimated past `heapwin.BUDGET`, in windows (`heapwin.one`): `GenW/<f>/` (`GenW/<f>/A<r>/` an
-    arm's, `GenWL/<f>/` a loop helper's), its `Ok.lean` stating `Fn.«f».heap_okW` (`Fn.«f».Arm<r>.heap_okW`) at the
-    signatures as `CFun.sigOf` reads them. `(files, {k: module} | {k: {r: module}})`."""
+def window(R, po, cost, k):
+    """`k`'s heap check if estimated past `heapwin.BUDGET` (`cost[k]`), in windows (`heapwin.one`): `GenW/<f>/`
+    (`GenW/<f>/A<r>/` an arm's, `GenWL/<f>/` a loop helper's), its `Ok.lean` stating `Fn.«f».heap_okW`
+    (`Fn.«f».Arm<r>.heap_okW`) at the signatures as `CFun.sigOf` reads them. `(files, its module or {r: module} or
+    None)`."""
     import heapwin
-    files, mods = {}, {}
-    for k in sorted(R):
-        H, sigOf = R[k]['cert'], sig_of(k, R[k])
-        pre = sig_ref(k)[:-len('sig')] + 'sig_pre'
-        data = f'{NS}.«{po[k][0]}».DataC'
-        if getattr(H, 'arms', None):
-            for r in range(len(H.arms)):
-                if cost[k][r] <= heapwin.BUDGET:
-                    continue
-                with I.at_arm(k, (H.sel, r)):
-                    base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, r)
-                    ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, r)
-                    gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
-                               lpre='a%d_' % r, one=True, pre=pre, data=[data, base + '.Def'], names=sorted(R[k]['cs']))
-                    d = os.path.join(GENW, k, 'A%d' % r)
-                    arm = {os.path.join(d, 'Def.lean'): arm_def(k, r, H.sel, po, base, ns)}
-                    arm.update((os.path.join(d, name + '.lean'), text)
-                               for name, text in heapwin.one(k, callc.arm_cert(H, r), sigOf, po, gen))
-                    first = 'CxD0' if os.path.join(d, 'CxD0.lean') in arm else 'Cx'
-                    files.update(genfiles.merge(arm, {os.path.join(d, first + '.lean'): (
-                        f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
-                    mods.setdefault(k, {})[r] = base + '.Ok'
-            continue
-        if cost[k] <= heapwin.BUDGET:
-            continue
-        loop = k in I.IS_LOOP
-        root = 'LeanVM.Guest.CoreMode.' + ('GenWL' if loop else 'GenW')
-        gen = dict(root=root, sub='HeapWL' if loop else 'HeapWG', final='heap_okW', pre=pre, data=[data],
-                   names=sorted(R[k]['cs']))
-        for name, text in heapwin.one(k, H, sigOf, po, gen):
-            files[os.path.join(GENWL if loop else GENW, k, name + '.lean')] = text
-        mods[k] = f'{root}.«{k}».Ok'
-    return files, mods
+    files = {}
+    H, sigOf = R[k]['cert'], sig_of(k, R[k])
+    pre = sig_ref(k)[:-len('sig')] + 'sig_pre'
+    data = f'{NS}.«{po[k][0]}».DataC'
+    if getattr(H, 'arms', None):
+        mods = {}
+        for r in range(len(H.arms)):
+            if cost[k][r] <= heapwin.BUDGET:
+                continue
+            with I.at_arm(k, (H.sel, r)):
+                base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, r)
+                ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, r)
+                gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
+                           lpre='a%d_' % r, one=True, pre=pre, data=[data, base + '.Def'], names=sorted(R[k]['cs']))
+                d = os.path.join(GENW, k, 'A%d' % r)
+                arm = {os.path.join(d, 'Def.lean'): arm_def(k, r, H.sel, po, base, ns)}
+                arm.update((os.path.join(d, name + '.lean'), text)
+                           for name, text in heapwin.one(k, callc.arm_cert(H, r), sigOf, po, gen))
+                first = 'CxD0' if os.path.join(d, 'CxD0.lean') in arm else 'Cx'
+                files.update(genfiles.merge(arm, {os.path.join(d, first + '.lean'): (
+                    f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
+                mods[r] = base + '.Ok'
+        return files, mods or None
+    if cost[k] <= heapwin.BUDGET:
+        return files, None
+    loop = k in I.IS_LOOP
+    root = 'LeanVM.Guest.CoreMode.' + ('GenWL' if loop else 'GenW')
+    gen = dict(root=root, sub='HeapWL' if loop else 'HeapWG', final='heap_okW', pre=pre, data=[data],
+               names=sorted(R[k]['cs']))
+    for name, text in heapwin.one(k, H, sigOf, po, gen):
+        files[os.path.join(GENWL if loop else GENW, k, name + '.lean')] = text
+    return files, f'{root}.«{k}».Ok'
 
 
 def heap_proof(k, H, wins):
@@ -381,7 +405,8 @@ def core_order():
     return re.findall(r'Fn\.«([^»]+)»\.core', body)
 
 
-def emit(R, check):
+def files_of(R):
+    """The modules of the certificates `R`, `{path: text}`, and how many functions are checked in windows."""
     po = coreir.pack_of()
     import compiled
     home = compiled.fn_pows()[1]
@@ -393,12 +418,7 @@ def emit(R, check):
     packs = collections.defaultdict(list)
     for k in sorted(R):
         packs[po[k][0]].append(k)
-    files = {}
-    cost = costs(R)
-    wfiles, wins = windows(R, po, cost)
-    files.update(wfiles)
-    import mulnz
-    mzs = {k: mz_parts(k, names[k], rs) for k in sorted(R) for rs in [mulnz.runs(k)] if rs}
+    cost, files, wins, mzs = parts(R, po, names)
     for pack, ks in sorted(packs.items()):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
         out, used = [], set()
@@ -526,6 +546,12 @@ def emit(R, check):
         'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
         '\nend\n\nend LeanVM.Guest\n')
     files.update(all_files(order, names, sorted(packs)))
+    return files, len(wins)
+
+
+def write(files, nfn, nwin, check):
+    """`files_of`'s modules (of `nfn` functions, `nwin` windowed) written, the others of the generated directories
+    removed (`genfiles.sync`); `check`: none, failing if one would be."""
     have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')) +
             glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GEN, '*', 'Ok*.lean')) +
             glob.glob(os.path.join(GEN, '*', 'Cert.lean')) + glob.glob(os.path.join(GEN, '*', 'Fam.lean')) +
@@ -536,7 +562,7 @@ def emit(R, check):
             glob.glob(os.path.join(GENWL, '**', '*.lean'), recursive=True))
     stale = genfiles.sync(files, have, check)
     print('heapall: %d functions, %d windowed, %d files, %d lines' % (
-        len(R), len(wins), len(files), sum(t.count('\n') for t in files.values())) +
+        nfn, nwin, len(files), sum(t.count('\n') for t in files.values())) +
           ((', stale: %d' % len(stale)) if check else ''))
     genfiles.fail_if_stale(stale, check)
 

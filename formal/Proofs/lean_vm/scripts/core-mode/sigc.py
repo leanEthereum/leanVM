@@ -34,10 +34,12 @@ def written():
     return out
 
 
-def layout(k):
-    """The core IR's frame cells of `k`: its entry cells, a loop helper's own frame cell, its returned words' cells."""
-    import coreir
-    D = coreir.load()
+def layout(k, D=None):
+    """The core IR's frame cells of `k`: its entry cells, a loop helper's own frame cell, its returned words' cells;
+    `D` the core IR's parse (`coreir.load()`, read again when not given)."""
+    if D is None:
+        import coreir
+        D = coreir.load()
     params, body = D['core'][k]
     rets = next((s[1] for s in body if s[0] == 'ret'), [])
     np, nr = len(params), len(rets)
@@ -55,12 +57,13 @@ def layout_ok(fields, fsig):
 def signatures():
     """Each function's contract's fields past its entry, by key, and how many were kept as written."""
     import coreir
+    D = coreir.load()
     old = written()
     out, kept, need = {}, 0, []
-    for k in sorted(coreir.load()['core']):
+    for k in sorted(D['core']):
         if k in SEEDS:
             out[k] = ' '.join(SEEDS[k].split())
-        elif k in old and layout_ok(old[k], layout(k)):
+        elif k in old and layout_ok(old[k], layout(k, D)):
             out[k] = old[k]
             kept += 1
         else:
@@ -71,7 +74,7 @@ def signatures():
     for k in out:
         sp = SPONGE.get(k)
         if sp is not None:
-            out[k] = with_sponge(out[k], sp, layout(k)[2])
+            out[k] = with_sponge(out[k], sp, layout(k, D)[2])
         pp = PTRS.get(k)
         if pp is not None:
             out[k] = with_ptrs(out[k], pp)

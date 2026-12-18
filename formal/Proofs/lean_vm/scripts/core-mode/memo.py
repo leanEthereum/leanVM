@@ -60,10 +60,14 @@ def _hook(event, args):
         _STATE['busy'] = False
 
 
+# the directories `cached` was given besides `CORE_MEMO`
+_DIRS = set()
+
+
 def _volatile(p):
     """The memo's own files: no computation's input."""
     d = os.environ.get('CORE_MEMO')
-    return bool(d) and p.startswith(os.path.abspath(d) + os.sep)
+    return any(p.startswith(os.path.abspath(x) + os.sep) for x in _DIRS | ({d} if d else set()))
 
 
 def _install():
@@ -187,8 +191,12 @@ def _read_log(log, deps):
 _HELD = set()
 
 
-def cached(name, f):
-    d = os.environ.get('CORE_MEMO')
+def cached(name, f, d=None):
+    """`f()`, kept in `CORE_MEMO`, or in `d` if given (module docstring)."""
+    if d:
+        _DIRS.add(d)
+    else:
+        d = os.environ.get('CORE_MEMO')
     if not d:
         return f()
     os.makedirs(d, exist_ok=True)
@@ -220,6 +228,7 @@ def _cached(d, name, f):
         if outer is not None:
             # inside a recorded computation: this one's inputs are its inputs
             _append(outer, entry['deps'])
+        DEPS[name] = entry['deps']
         return entry['result']
     log = os.path.join(d, '%s.%d.log' % (name, os.getpid()))
     open(log, 'w').close()
@@ -248,5 +257,26 @@ def _cached(d, name, f):
     tmp = os.path.join(d, '%s.%d.tmp' % (name, os.getpid()))
     with open(tmp, 'wb') as fh:
         pickle.dump({'env': env, 'deps': deps, 'result': result}, fh)
-    os.replace(tmp, os.path.join(d, '%s.%s.pkl' % (name, hashlib.sha256(repr(deps).encode()).hexdigest()[:16])))
+    path = os.path.join(d, '%s.%s.pkl' % (name, hashlib.sha256(repr(deps).encode()).hexdigest()[:16]))
+    os.replace(tmp, path)
+    if d in _DIRS:
+        # a directory kept across runs holds a name's last result only
+        for p in glob.glob(os.path.join(d, glob.escape(name) + '.*.pkl')):
+            if p != path and re.fullmatch(re.escape(name) + r'\.[0-9a-f]{16}\.pkl', os.path.basename(p)):
+                os.remove(p)
+    DEPS[name] = deps
     return result
+
+
+# each name's inputs, `[(record, digest)]`, at its last `cached` in this process
+DEPS = {}
+
+
+def unchanged(deps):
+    """Whether the inputs `deps` (`DEPS`') are as they were."""
+    busy = _STATE['busy']
+    _STATE['busy'] = True
+    try:
+        return all(_digest_now(tuple(r)) == h for r, h in deps)
+    finally:
+        _STATE['busy'] = busy
