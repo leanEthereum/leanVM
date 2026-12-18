@@ -243,8 +243,8 @@ theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsem
 
 /-- **The word the specification reads from a prefix of the log is the word extracted from the
 whole log**, without failure and when no hash entry past the prefix answers the root. -/
-theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Digest256}
-    (hf : ¬ Fail σ ℓ) (hr : ∀ x, .inl (x, r) ∉ ℓ.drop k) (ht w : ℕ) :
+theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log 4} {k : ℕ} {r : Digest256}
+    (hf : ¬ Fail σ.refsOf ℓ) (hr : ∀ x, .inl (x, r) ∉ ℓ.drop k) (ht w : ℕ) :
     Extraction.committedWord (lookH (ℓ.take k)) r ht w = extract (lookH ℓ) r ht w := by
   have hbefore : HEntriesBefore ℓ r k := by
     intro i hi x hei
@@ -253,7 +253,9 @@ theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Di
     rw [List.mem_iff_getElem]
     exact ⟨i - k, by simp; omega, by
       simp only [List.getElem_drop, Nat.add_sub_cancel' (by omega : k ≤ i)]; exact hei⟩
-  rw [← extract_take_eq hf hbefore ht w]
+  have h := extract_take_eq hf hbefore ht w
+  rw [hashAt_keccak, hashAt_keccak] at h
+  rw [← h]
   rfl
 
 /-! ## The experiment in two stages -/
@@ -261,7 +263,7 @@ theorem committedWord_eq {X : Type} {σ : Seeds X} {ℓ : Log} {k : ℕ} {r : Di
 /-- The logged experiment in two stages: the adversary's run from the empty log, with the log it
 leaves, then the verifier's run from that log. -/
 noncomputable def logged2 {α : Type} (A : OracleComp KeccakCalls α)
-    (V : α → OracleComp KeccakCalls Bool) : ProbComp ((α × Log) × (Bool × Log)) :=
+    (V : α → OracleComp KeccakCalls Bool) : ProbComp ((α × Log 4) × (Bool × Log 4)) :=
   (simulateQ loggedRO A).run [] >>= fun p ↦
     (fun r ↦ (p, r)) <$> (simulateQ loggedRO (V p.1)).run p.2
 

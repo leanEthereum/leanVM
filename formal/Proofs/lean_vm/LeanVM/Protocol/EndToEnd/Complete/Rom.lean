@@ -73,14 +73,14 @@ noncomputable def completenessError (fuel : ℕ) : ℝ≥0∞ :=
 
 /-- **The specification's honest prover, `none` where it makes no proof**: `Rom.honestComp`
 before it stands the empty proof in for `none` (`honestComp_eq_getD`). -/
-def _root_.LeanVM.Protocol.Compile.Rom.honestComp? (σ : Seed) (P : VerifierProgram Bool) (S :
+def _root_.LeanVM.Protocol.Compile.Rom.honestComp? (σ : Seed 4) (P : VerifierProgram Bool) (S :
     Strategy)
     (fuel : ℕ) : OracleComp KeccakCalls (Option Proof) := do
   let seed ← σ.run callKeccak256 callKeccakF1600
   proveM callKeccak256 callKeccakF1600 P S seed fuel
 
 /-- `Rom.honestComp` is `Rom.honestComp?` with the empty proof for `none`. -/
-theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
+theorem honestComp_eq_getD (σ : Seed 4) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
     Rom.honestComp σ P S fuel = (·.getD []) <$> Rom.honestComp? σ P S fuel := by
   unfold Rom.honestComp Rom.honestComp?
   rw [map_bind]

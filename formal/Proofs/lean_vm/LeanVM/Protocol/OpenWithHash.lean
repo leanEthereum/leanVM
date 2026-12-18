@@ -774,6 +774,13 @@ theorem pairUp_paired (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     Paired nodes pairs :=
   Merkle.pairUp_paired nodes bytes hasc (pairUp_eq nodes bytes ▸ h)
 
+/-- A node's sibling among its level's pairs. -/
+theorem Paired.siblingIn_eq {nodes : List (ℕ × Digest256)}
+    {pairs : List (ℕ × Digest256 × Digest256)} (hp : Paired nodes pairs) {i : ℕ} {l r : Digest256}
+    (hm : (i / 2, l, r) ∈ pairs) : siblingIn pairs i = if i % 2 = 0 then r else l := by
+  rw [Compile.siblingIn_eq]
+  exact Merkle.Paired.siblingIn_eq hp hm
+
 /-- The siblings of position `q` from the leaves up, among the levels' pairs: an opening's path. -/
 def siblingsOf (levels : List (List (ℕ × Digest256 × Digest256))) (q : ℕ) : List Digest256 :=
   levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)
