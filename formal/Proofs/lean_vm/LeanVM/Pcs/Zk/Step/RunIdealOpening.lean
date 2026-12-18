@@ -15,7 +15,7 @@ Step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s `opening_st
 | step | statement | what it says |
 | --- | --- | --- |
 | S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
-| S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script |
+| S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
 | S5c | `idealDriver_coins_le_proved` | the ideal driver's challenges of level `0` are the ideal ones (`RunIdealOpeningCoins.lean`) |
 
 **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
@@ -27,7 +27,7 @@ S5b is the comparison of the two drivers on any script (`DriverLeIdeal`): from a
 next duplex inputs are new and answered by `F` (`SpFresh`), every answer of the driver is a
 fresh uniform state, so the histories of the two runs have one law, but for a failed proof of
 work and the coincidences of capacities (`hybridErr`). The opening's case of it is
-`opening_le_idealDriver`, proved from it: the script first sends the scalar of the fresh start,
+`opening_le_idealDriver` (`RunIdealDriver.lean`), proved from it: the script first sends the scalar of the fresh start,
 which is absorbed with no call, and the program is within a budget of `2^81` calls.
 -/
 
@@ -121,7 +121,9 @@ noncomputable def hybridErr (N b : Nat) : ℝ :=
 
 /-- **The driver against the ideal driver, on any script.** From states of the oracles of size
 `N` at which the next duplex inputs of the driver's sponge are new and answered by `F`
-(`SpFresh`), for a driver that has not failed, whose program's proofs of work are of at most
+(`SpFresh`), for a driver that has not failed, whose sponge holds at most `rateScalars`
+waiting scalars (a scalar absorbed by a longer queue is in no lane of the duplex input, so every
+nonce of a search would ask `π` at one input), whose program's proofs of work are of at most
 `Whir.queryGrindingBits` bits and which is within a budget of `b` calls (`DriverOk`), and a
 state that agrees with the driver's for the ideal driver (`Agree`): an event of the history of
 the script's moves, or a failed proof of work, is at most as likely in the driver's run in the
@@ -153,7 +155,8 @@ budget, a move at a time (`driveLazy_send`, `driveLazy_sample`, `driveLazy_grind
 def DriverLeIdeal : Prop :=
   ∀ (N b : Nat) (c : Rpm.Free (Move Word) Move.Answer Unit) (d d' : LazyDriver (List E))
     (s : RomSim) (cch : RomCache) (Ev : History → Prop),
-    Agree d d' → d.failed = false → Sized3 N s cch → SpFresh s cch d.sponge →
+    Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
+    Sized3 N s cch → SpFresh s cch d.sponge →
     (d.stopped = true ∨ LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) d.program) →
     DriverOk b d →
@@ -300,12 +303,6 @@ theorem opening_run_le {choice : ZeroKnowledgeChoice}
     rw [hheard, List.append_assoc]
     exact hy'
 
-set_option warningAsError false in
-/-- **The driver against the ideal driver, on any script** (`DriverLeIdeal`). -/
-theorem driverLeIdeal : DriverLeIdeal := by
-  -- TODO(ZK, WP-F2, step S5b): the proof idea is in the docstring of `DriverLeIdeal`.
-  sorry
-
 /-- **A scalar sent to a sponge with none waiting is absorbed with no call.** -/
 theorem driveLazy_send_first {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
     (x : E) (k' : E → VerifierProgram A) (state : KeccakState) (trees : List (Tree × Nat))
@@ -349,122 +346,6 @@ theorem hybridErr_le (N : Nat) : hybridErr N (2 ^ 81) ≤ openErr N + grindError
     nlinarith [hN]
   have e2 : (2 : ℝ) ^ 81 / 2 ^ 320 ≤ 1 / 2 ^ 200 := by norm_num
   linarith
-
-/-- **The opening's run against the ideal driver's**, from the comparison of the two drivers on
-any script. After the batching challenge `ε`, from states of size `N` at which the opening of a
-table starts fresh, an event of the history of the script's moves, or a failed proof of work, is
-at most as likely in the driver's run in the oracles as the event in the ideal driver's run from
-the same state, plus `openErr N` and the term of the proofs of work. -/
-theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
-    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
-    (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2) choice.logInvRate
-      (Zk.point p).toList z table = .query .sample rest)
-    (hs : Sized3 N s cch)
-    (hfresh : FreshStartAt s cch state
-      ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
-    (Ev : History → Prop) :
-    Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-            state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
-      Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-            state)}[Ev w.2.heard] +
-        ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
-  obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid
-  have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
-    simp only [zkLevels, hl, Option.getD_some]
-  -- the levels' proofs of work and budget
-  have hq : ∀ level ∈ first :: rest',
-      level.whir.queries ≠ 0 ∧ level.foldGrindingBits ≤ Whir.queryGrindingBits := by
-    obtain ⟨f2, r2, hl2, -, -, -, hq2⟩ := LeanPcs.Complete.exists_ladder hvalid.1
-    have e : some (first :: rest') = some (f2 :: r2) := hl.symm.trans hl2
-    injection e with e
-    rw [e]
-    exact hq2
-  have hcr : Calls.Crude (first :: rest') := by
-    obtain ⟨f3, r3, hl3, hcr3⟩ := Calls.ladder_crude hvalid.1
-    have e : some (first :: rest') = some (f3 :: r3) := hl.symm.trans hl3
-    injection e with e
-    rw [e]
-    exact hcr3
-  have hn : choice.n + 2 ≤ 32 := by
-    have := hvalid.1.2.1
-    unfold LeanPcs.maxVariables at this
-    exact this
-  have hM := LeanPcs.Complete.moves_verifyWhir (B := Whir.queryGrindingBits) le_rfl
-    (first :: rest') hq (choice.n + 2) (Zk.point p).toList v z commitment.oodValue
-  have hC : Calls.PCost lazyCosts (fun _ ↦ True)
-      (verifyWhir (first :: rest') (choice.n + 2) (Zk.point p).toList v z commitment.oodValue)
-      (lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts) := by
-    refine Calls.verifyWhir_cost (c := lazyCosts) ?_ (fun _ _ _ ↦ le_rfl) le_rfl
-      (first :: rest') _ _ _ _ _ hn (fun l hm ↦ ⟨(hcr.2 l hm).1, (hcr.2 l hm).2.1⟩)
-      (fun l hm ↦ ?_)
-    · intro a b hab
-      exact Nat.add_le_add_right (Nat.mul_le_mul_right _
-        (Nat.pow_le_pow_right (by norm_num) hab)) 2
-    · have := (hcr.2 l (List.mem_of_mem_tail hm)).2.2
-      show _ ≤ 54
-      omega
-  -- the script and the program after the batching challenge: a scalar sent, a scalar read
-  obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest' hfold
-    (Zk.point p).toList z table
-  rw [hl', hk] at hrest
-  injection hrest with _ hrest'
-  obtain ⟨kV, k', hV, hR, hshape⟩ : ∃ (kV k' : E → VerifierProgram (List E)),
-      verifyWhir (first :: rest') (choice.n + 2) (Zk.point p).toList v z commitment.oodValue =
-        .sample kV ∧ kV ε = .read k' ∧
-      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε state =
-        ⟨.read k', ⟨state, [], none⟩,
-          [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-            (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-          [], [], [⟨.sample, ε⟩], false, false, false⟩ := by
-    unfold openDriver
-    rw [hl']
-    obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-    obtain rfl : fold = Whir.initialFold := hfold
-    exact ⟨_, _, rfl, rfl, rfl⟩
-  rw [hV] at hM hC
-  have hM2 : LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
-      (fun _ ↦ True) (fun _ ↦ False) (kV ε) := hM ε
-  have hC2 := hC.2 ε
-  rw [hR] at hM2 hC2
-  have hM3 := hM2 ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0)
-  have hC3 := hC2.2 ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0)
-  have hbudget : lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts -
-      lazyCosts.sample - lazyCosts.read ≤ 2 ^ 81 := by
-    have h7 := Nat.mul_le_mul_right (Calls.levelCost lazyCosts) hcr.1
-    have hb := lazyProve_budget
-    omega
-  -- the first move of the two drivers, and the comparison from the state after it
-  rw [← hrest', hshape]
-  beta_reduce
-  rw [interp_send_run, driveLazy_send_first, pure_bind, interp_send_run, driveIdeal_send_first,
-    pure_bind]
-  have h := driverLeIdeal N (2 ^ 81) (k ε ())
-    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0),
-      ⟨state, [((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0, dsObserve)],
-        none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-      [] ++ ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0).toBytes, [],
-      [⟨.sample, ε⟩], false, false, false⟩
-      (.send ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0)) ())
-    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0),
-      ⟨state, [], none⟩,
-      [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-      [], [], [⟨.sample, ε⟩], false, false, false⟩
-      (.send ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0)) ())
-    s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl hs hfresh (Or.inr hM3)
-    (Or.inr (hC3.mono (fun _ h ↦ h) hbudget))
-  refine h.trans ?_
-  rw [add_assoc]
-  refine add_le_add (le_of_eq rfl) ?_
-  rw [← ENNReal.ofReal_add (by unfold openErr; positivity) (by unfold grindError; positivity)]
-  exact ENNReal.ofReal_le_ofReal (hybridErr_le N)
 
 end LeanPcs.Zk
 

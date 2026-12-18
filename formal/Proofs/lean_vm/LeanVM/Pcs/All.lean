@@ -144,6 +144,7 @@ public import LeanVM.Pcs.Zk.Step.RunIdeal
 public import LeanVM.Pcs.Zk.Step.RunIdealAnnounce
 public import LeanVM.Pcs.Zk.Step.RunIdealChoice
 public import LeanVM.Pcs.Zk.Step.RunIdealDefs
+public import LeanVM.Pcs.Zk.Step.RunIdealDriver
 public import LeanVM.Pcs.Zk.Step.RunIdealHit
 public import LeanVM.Pcs.Zk.Step.RunIdealInv
 public import LeanVM.Pcs.Zk.Step.RunIdealOpening
