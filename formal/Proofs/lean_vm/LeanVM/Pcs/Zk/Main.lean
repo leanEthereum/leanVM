@@ -3,7 +3,7 @@ module
 public import LeanVM.Pcs.Zk.Simulator
 public import LeanVM.Pcs.Zk.Calls
 public import LeanVM.Pcs.Zk.Step.RomCloseLazy
-public import LeanVM.Pcs.Zk.Step.LazyCloseFake
+public import LeanVM.Pcs.Zk.Step.EverBad
 public import LeanVM.Pcs.Zk.Step.RefuseClose
 
 /-!
