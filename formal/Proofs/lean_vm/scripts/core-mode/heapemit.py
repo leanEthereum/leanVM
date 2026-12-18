@@ -425,7 +425,10 @@ def emit(R, check):
                     ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.Pows', home[k])
                                                                      for k in g})) +
                     ''.join(f'public import {w}\n' for w in wm))
-            body = ''.join(ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins)) for k in g)
+            # a split's proof unifies its arms with the certificate's (`selArmsOk_cons`), unfolding the certificate:
+            # past the default heartbeats on a large one (open_stacked's frame cells), so unbounded, as GuestKernelM's
+            body = ''.join(('set_option maxHeartbeats 0 in\n' if getattr(R[k]['cert'], 'arms', None) else '') +
+                           ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins)) for k in g)
             files[os.path.join(GEN, pack, f'Ok{j}.lean')] = (
                 head(mod, f'The own checks of `{g[0]}` and {len(g) - 1} more (`HeapAll.LocalOk`).') + imps +
                 '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
@@ -562,7 +565,7 @@ def all_files(order, names, packs):
         return out
     cert = [head(f'{NS}.CertAll', 'Every function\'s heap certificate checked (`certOk_all`), `main`\'s signature '
                  'facts.') +
-            ''.join(f'public import {NS}.«{p}».Cert\n' for p in packs) + 'public import LeanVM.Guest.Data.Core\n' + opn]
+            ''.join(f'public import {NS}.«{p}».Cert\n' for p in packs) + 'public import LeanVM.Guest.CoreData\n' + opn]
     for i, ch in enumerate(chunks):
         cert.append(f'/-- Functions {i * CHUNK} to {i * CHUNK + len(ch) - 1} of the core program. -/\n'
                     f'noncomputable def coreChunk{i} : List Core.Fn :=\n  [' +
