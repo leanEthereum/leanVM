@@ -19,6 +19,9 @@ public import LeanVM.Compiler.Complete.CoreCongr
 public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Deployed.KRetemp
 public import LeanVM.Guest.B1.VerifySub.DeployedRuns
+public import LeanVM.Guest.Memory.DeadGuest
+public import LeanVM.Core.Memory.CanonKeep
+import LeanVM.Guest.Bridge.CanonKeep
 import LeanVM.Guest.Start
 import LeanVM.Guest.Deployed.Atoms
 import LeanVM.Guest.B1.Main.VerifySubGoals
@@ -36,11 +39,12 @@ the frame runs fit their frames, consecutively, one value a cell), and `main`'s 
 `2^23` words.
 
 `guest_run_hyps`: at such a world, for the node relation within the deployed limits, B1's tree of
-`main` (`mainCompletePE_deployed`, `mainExactHyp`) on the memory image of its layout and the
-statement's public input is a run with `RunHyps`, within the deployed budget's words and
-instructions (`Deployed.cnt`), its pops the honest pushes, every node exact, its heap hints in its
-data. The words are at most `2^26` at the deployed limits (`Budget.words_le`), so the memory is at
-most `2^26` words.
+`main` (`mainCompletePE_deployed`, `mainExactHyp`), its dead values taken canonical (`Memory.Tree.canon`,
+`Memory.deadList`: a range row's unread second output cells, which B1's tree leaves free past the bytes the
+`KECCAK` writes), on the memory image of its layout and the statement's public input is a run with `RunHyps`,
+within the deployed budget's words and instructions (`Deployed.cnt`), its pops the honest pushes, every node
+exact, its heap hints in its data, its dead values canonical (`Memory.DeadSlot`). The words are at most
+`2^26` at the deployed limits (`Budget.words_le`), so the memory is at most `2^26` words.
 
 `progCost_reT`: when the world's cost of each function is the deployed count of its path
 (`Deployed.pathCountN`) and its jump tables have `Data.jtSlots` slots, the world's budget of the
@@ -191,7 +195,8 @@ theorem run_lt {cert : FnId → V → ℕ} (hrf : Lift.RunsFit Deployed.fs cert)
 limits and the deployed budget within `2^30` committed words, B1's tree of `main` at the cells
 `cert`, on the memory image of its layout and the statement's public input, has the executor's run
 hypotheses at `W`, is within the deployed budget's words and instructions, pops the honest pushes,
-is exact at every node, and has its heap hints in its data or the public input. -/
+is exact at every node, has its heap hints in its data or the public input, and its dead values canonical:
+B1's tree with its dead values taken canonical (`Memory.Tree.canon`), which keeps every other property. -/
 theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → ℕ} (hW : GuestWorld W cert) :
     ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
       (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
@@ -202,7 +207,8 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
           ((deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w)) ∧
         SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w) ∧
         T.Every (ExactAt coreProgram M.read) ∧
-        T.HintsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) := by
+        T.HintsIn W.core W.fsB W.cellB (fun i => i < 2) (0, T.block W.fsB W.core.loop) ∧
+        T.Every (DeadSlot deadList) := by
   intro seed s w hrel hlim hok hbs
   have hA := hW.agree
   obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ :=
@@ -218,8 +224,27 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
   generalize B1.Main.imageOf (logMem N) L hdr = M at hlow hL hh0 hh1
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t, hn, hv, hb, hp, ht, hl, hc, hss, hex⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
+  obtain ⟨t0, hn0, hv0, hb0, hp0, ht0, hl0, hc0, hss0, hex0⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
+  -- the tree with its dead values canonical (`Memory.deadList`) keeps every property
+  have hD := deadOk_guest
+  set t := t0.canon deadList with htc
+  have hn : t.name = _ := (name_canon (D := deadList) t0).trans hn0
+  have hv : t.Valid coreProgram M.read [] [] := canon_valid hD t0 hv0
+  have hb : t.BufsOk coreProgram := bufsOk_canon hD t0 hv0 hb0
+  have hbl : t.block Deployed.fs coreProgram.loop = t0.block Deployed.fs coreProgram.loop := block_canon t0
+  have hp := placed_canon hD t0 _ hv0 hp0
+  rw [← hbl, ← htc] at hp
+  have hl := loadsIn_canon hD t0 _ _ hv0 hl0
+  rw [← hbl, ← htc] at hl
+  have ht : t.total Deployed.fs = N := (total_canon t0).trans ht0
+  have hc : ∀ op, Deployed.cnt t op ≤ ((deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval
+      (work s w) := fun op => by rw [Bridge.cnt_canon hD]; exact hc0 op
+  have hss : SameStreams (t.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w) := by
+    rw [Bridge.pops_canon hD]; exact hss0
+  have hex : t.Every (ExactAt coreProgram M.read) := Bridge.every_exact_canon hD t0 hex0
+  have hdead : t.Every (DeadSlot deadList) := every_deadSlot_canon t0
+  clear_value t
   have hhi := B1.Main.main_hintsIn ((logMem_le_of_le h26 (by norm_num)).trans (by norm_num)) hn hv hb hp hl
   have hblk : t.block Deployed.fs coreProgram.loop = t.block W.fsB coreProgram.loop := block_eq hA hv
   have htotD := ht
@@ -232,7 +257,7 @@ theorem guest_run_hyps {κ₀ : ℕ} {W : World κ₀} {cert : FnId → V → �
       (run_lt hW.runs.fit (htotD.trans_le (le_two_pow_logMem _)))
   rw [hblk] at hp hl hhi
   refine ⟨t, M, ⟨hn, by rw [hW.core]; exact hv, by rw [hW.core]; exact hb, ?_, ?_, hh0, hh1, hN,
-    by rw [hW.core]; exact ha, by omega, ?_, ?_⟩, hNb, hc, hss, hex, ?_⟩
+    by rw [hW.core]; exact ha, by omega, ?_, ?_⟩, hNb, hc, hss, hex, ?_, hdead⟩
   · rw [hW.core]
     exact (placed_iff hA t _ hv).mp hp
   · rw [hW.core]

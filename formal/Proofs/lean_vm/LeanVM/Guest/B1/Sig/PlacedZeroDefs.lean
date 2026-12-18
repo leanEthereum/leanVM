@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Sig.PlacedZero
 public import LeanVM.Guest.B1.Sig.PlacedZeroChunks
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.B1.Sig.PlacedNamed
+public import LeanVM.Guest.Memory.DeadList
+public import LeanVM.Compiler.Moded
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.Data.ValNames.main_loop3
@@ -235,6 +238,43 @@ theorem lNF_zero : lNF 0 = [] := by rw [lNF, List.take_zero, List.flatten_nil]; 
 
 /-- A bad value of `main_loop3` is a placed write's in `lBadIdx`. -/
 abbrev lOk (p : Tag) : Prop := p.2 = false ∧ p.1 ∈ lBadIdx.map V.n
+
+/-! ### Bad values named before their writes
+
+A dead value (`Memory.deadList`) is canonical on the reference tree; any other bad value (`badNonDead`) is named
+before its placed write, by `PlacedNamed`'s pass over the body of each of the three functions, `main_loop2`'s and
+`main_loop3`'s in their chunks (`xCs`, `lCs`), `sp_layer`'s in `spCs`. -/
+
+/-- **The bad values that are not dead.** -/
+def badNonDead (f : FnId) : List V := (badList f).filter fun v ↦ !(Memory.deadList f).contains v
+
+/-- The set of a function's bad values that are not dead. -/
+def bmOf (f : FnId) : ℕ := mask ((badNonDead f).map (·.idx))
+
+/-- A placed `KECCAK`. -/
+def isPlaced : Atom → Bool
+  | .keccak _ _ f => f.place.isSome
+  | _ => false
+
+/-- Chunk `i` of the guest's functions (`64` each): none but `main_loop2`, `main_loop3` and `sp_layer` has a placed
+`KECCAK`. -/
+noncomputable def placedChunk (i : ℕ) : Bool :=
+  ((coreProgram.drop (64 * i)).take 64).all fun fn ↦ Nat.beq fn.id (fn_idx% «main_loop2») ||
+    Nat.beq fn.id (fn_idx% «main_loop3») || Nat.beq fn.id (fn_idx% «sp_layer») ||
+    (Compiler.atomsOfL fn.body).all fun a ↦ !isPlaced a
+
+/-- `sp_layer`'s statements. -/
+noncomputable abbrev spBody : List Stmt := (fn% «sp_layer»).body
+
+/-- `sp_layer`'s chunks' lengths. -/
+def spLens : List ℕ := List.replicate 6 50
+
+/-- `sp_layer`'s chunks and last block. -/
+noncomputable def spCs : List (List Stmt) := (pieces spLens spBody).1
+
+noncomputable def spLast : List Stmt := (pieces spLens spBody).2
+
+theorem spCs_length : spCs.length = 6 := by rw [spCs, pieces_length]; rfl
 
 end
 
