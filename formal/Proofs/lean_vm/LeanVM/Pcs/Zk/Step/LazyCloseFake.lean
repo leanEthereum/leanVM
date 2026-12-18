@@ -57,6 +57,13 @@ theorem prEvent_turnsBad_eq (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
     simpa only [turnsBad, hvalid, ↓reduceIte, map_bind, Functor.map_map] using h
   · simp only [turnsBad, hvalid, ↓reduceIte]
 
+/-- **The history turns bad with the same probability on the two tables**, after any draw of the
+distinguisher's choice: the bound `EverBadLe` can be proved on either table. -/
+theorem prEvent_bind_turnsBad_eq (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache))) :
+    Pr{let b ← mx >>= turnsBad realPick}[b] =
+      Pr{let b ← mx >>= turnsBad (fun n _ ↦ fakePick n)}[b] :=
+  prEvent_bind_congr_of_support _ _ _ fun c _ ↦ prEvent_turnsBad_eq c
+
 /-- After each choice of the distinguisher, the game on the honest table outputs `true` with
 probability at most that on the simulator's plus the probability that the history turns bad. -/
 theorem strategyTail_real_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
