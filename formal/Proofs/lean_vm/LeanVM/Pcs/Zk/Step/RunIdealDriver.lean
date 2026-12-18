@@ -945,6 +945,486 @@ theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (Lis
 
 end Moves
 
+/-! ## A proof-of-work search -/
+
+/-- The input of `π` for the nonce `n`, absorbed after the waiting scalars `pend` from the
+state `base`. -/
+def nonceIn (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n : Nat) :
+    Common.SState :=
+  SState.toRpm (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
+
+/-- A scalar absorbed after fewer than `rateScalars` waiting ones is in its slot of the duplex
+input. -/
+theorem slotE_append (cap : Fin 9 → UInt64) (pend : List (E × Nat))
+    (hpend : pend.length < rateScalars) (x : E) (tag : Nat) :
+    Rom.slotE (Rom.duplexOf cap (pend ++ [(x, tag)])) pend.length = x := by
+  rw [Rom.slotE_duplexOf cap (pend ++ [(x, tag)]) (i := pend.length)
+    (by rw [List.length_append, List.length_singleton]; omega) hpend]
+  simp
+
+/-- **The inputs of distinct nonces are distinct.** -/
+theorem nonceIn_inj {base : KeccakState} {pend : List (E × Nat)} {g : Option E}
+    (hpend : pend.length < rateScalars) {n n' : Nat} (hn : n < 2 ^ 64) (hn' : n' < 2 ^ 64)
+    (h : nonceIn base pend g n = nonceIn base pend g n') : n = n' := by
+  unfold nonceIn at h
+  have h1 := shakeStateEquiv.injective h
+  rw [Rom.duplexInput_eq, Rom.duplexInput_eq] at h1
+  have h2 := congrArg (fun t ↦ Rom.slotE t pend.length) h1
+  have e : ∀ m, Rom.slotE (Rom.duplexOf (Rom.capOf base)
+      (pend ++ [(LeanVM.Prover.nonceOf m, dsPowNonce)])) pend.length = LeanVM.Prover.nonceOf m :=
+    fun m ↦ slotE_append _ _ hpend _ _
+  exact Rom.nonceOf_inj hn hn' ((e n).symm.trans (h2.trans (e n')))
+
+/-- The inputs of the nonces have one capacity. -/
+theorem nonceIn_cap (base : KeccakState) (pend : List (E × Nat)) (g : Option E) (n n' : Nat) :
+    (nonceIn base pend g n).2 = (nonceIn base pend g n').2 := by
+  unfold nonceIn
+  refine (shake_toRpm_keep
+    (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], g⟩)
+    (duplexInput ⟨base, pend ++ [(LeanVM.Prover.nonceOf n', dsPowNonce)], g⟩) fun i hi ↦ ?_).1
+  rw [Sample.duplexInput_keep _ i hi, Sample.duplexInput_keep _ i hi]
+
+/-- **A scalar is absorbed with no new call**, into the queue `pend` on the state `base`: the
+queue of the sponge is not full, and they are its own; or it is full, the simulator answers its
+duplex input by `base`, and the queue starts again. -/
+def Quiet (s : RomSim) (sp : Sponge) (base : KeccakState) (pend : List (E × Nat)) : Prop :=
+  (sp.pending.length ≠ rateScalars ∧ base = sp.state ∧ pend = sp.pending) ∨
+    (sp.pending.length = rateScalars ∧
+      Common.forwardLookup s.edges (SState.toRpm (duplexInput sp)) = some (SState.toRpm base) ∧
+        pend = [])
+
+theorem Quiet.ext {s s' : RomSim} {sp : Sponge} {base : KeccakState} {pend : List (E × Nat)}
+    (h : Quiet s sp base pend)
+    (hext : ∀ x y, Common.forwardLookup s.edges x = some y →
+      Common.forwardLookup s'.edges x = some y) : Quiet s' sp base pend :=
+  h.imp id fun h ↦ ⟨h.1, hext _ _ h.2.1, h.2.2⟩
+
+/-- A scalar absorbed with no new call joins the queue. -/
+theorem runS_absorb_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
+    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (tag : Nat) (c : RomCache) :
+    runS (absorb lazyOps.perm sp x tag) s c =
+      pure (((⟨base, pend ++ [(x, tag)], sp.ground⟩ : Sponge), s), c) := by
+  rcases h with ⟨hlen, rfl, rfl⟩ | ⟨hlen, hy, rfl⟩
+  · have e : absorb lazyOps.perm sp x tag =
+        pure { sp with pending := sp.pending ++ [(x, tag)] } := by
+      unfold absorb
+      exact (ite_eq_right hlen).trans (pure_bind _ _)
+    rw [e, runS_pure]
+  · have e : absorb lazyOps.perm sp x tag = duplex lazyOps.perm sp >>= fun sponge ↦
+        pure { sponge with pending := sponge.pending ++ [(x, tag)] } := by
+      unfold absorb
+      exact ite_eq_left hlen
+    rw [e, runS_bind, runS_duplex_hit sp c hy, pure_bind, runS_pure, shake_ofRpm_toRpm]
+
+/-- **A nonce absorbed with no new call for its scalar** is a duplexing at its input. -/
+theorem runS_absorbNonce_quiet {s : RomSim} {sp : Sponge} {base : KeccakState}
+    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (c : RomCache) :
+    runS (absorbNonce lazyOps.perm sp x) s c =
+      runS (duplex lazyOps.perm ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩ >>= fun sp₂ ↦
+        pure (Keccak.lane sp₂.state 3,
+          ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge))) s c := by
+  have e : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
+      duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+        ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
+  rw [e, runS_bind, runS_absorb_quiet h, pure_bind]
+
+/-- **A nonce whose input the simulator answered** is absorbed with no new call: the sponge is
+on the answer, with the challenge of the answer left for the next squeeze. -/
+theorem runS_absorbNonce_hit {s : RomSim} {sp : Sponge} {base : KeccakState}
+    {pend : List (E × Nat)} (h : Quiet s sp base pend) (x : E) (c : RomCache) {u : KeccakState}
+    (hy : Common.forwardLookup s.edges
+      (SState.toRpm (duplexInput ⟨base, pend ++ [(x, dsPowNonce)], sp.ground⟩)) =
+        some (SState.toRpm u)) :
+    runS (absorbNonce lazyOps.perm sp x) s c =
+      pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s), c) := by
+  rw [runS_absorbNonce_quiet h, runS_bind, runS_duplex_hit _ c hy, pure_bind, runS_pure,
+    shake_ofRpm_toRpm]
+
+/-- **A nonce absorbed by a sponge whose queue is full**: the queue is permuted, and the nonce is
+absorbed again from the states that the call leaves. -/
+theorem runS_absorbNonce_full {sp : Sponge} (hfull : sp.pending.length = rateScalars) (x : E)
+    (s : RomSim) (c : RomCache) :
+    runS (absorbNonce lazyOps.perm sp x) s c =
+      runS (duplex lazyOps.perm sp) s c >>= fun w ↦
+        runS (absorbNonce lazyOps.perm sp x) w.1.2 w.2 := by
+  have e : absorbNonce lazyOps.perm sp x = duplex lazyOps.perm sp >>= fun sp₀ ↦
+      duplex lazyOps.perm ⟨sp₀.state, sp₀.pending ++ [(x, dsPowNonce)], sp₀.ground⟩ >>=
+        fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+          ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := by
+    have e1 : absorbNonce lazyOps.perm sp x = absorb lazyOps.perm sp x dsPowNonce >>= fun sp₁ ↦
+        duplex lazyOps.perm sp₁ >>= fun sp₂ ↦ pure (Keccak.lane sp₂.state 3,
+          ({ sp₂ with ground := some (challengeOf sp₂.state) } : Sponge)) := rfl
+    have e2 : absorb lazyOps.perm sp x dsPowNonce = duplex lazyOps.perm sp >>= fun sponge ↦
+        pure { sponge with pending := sponge.pending ++ [(x, dsPowNonce)] } := by
+      unfold absorb
+      exact ite_eq_left hfull
+    rw [e1, e2, bind_assoc]
+    simp only [pure_bind]
+  conv_lhs => rw [e, runS_bind]
+  refine bind_congr_of_forall_mem_support _ fun w hw ↦ ?_
+  rw [runS_duplex, support_map] at hw
+  obtain ⟨v, hv, rfl⟩ := hw
+  have hq : Quiet v.1.2 sp (SState.ofRpm v.1.1) [] :=
+    Or.inr ⟨hfull, by rw [shake_toRpm_ofRpm]; exact (simStep_forward_support hv).2, rfl⟩
+  exact (runS_absorbNonce_quiet hq x v.2).symm
+
+/-- A step of the nonce search. -/
+theorem searchM_succ (bits : Nat) (sp : Sponge) (n count : Nat) :
+    LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1) =
+      absorbNonce lazyOps.perm sp (LeanVM.Prover.nonceOf n) >>= fun r ↦
+        if powOk bits r.1 then pure (some (LeanVM.Prover.nonceOf n))
+        else LeanVM.Prover.searchM lazyOps.perm bits sp (n + 1) count := by
+  rw [LeanVM.Prover.searchM]
+
+/-- **A search from a sponge whose queue is full**: the queue is permuted, and the search runs
+from the states that the call leaves. -/
+theorem runS_searchM_full {sp : Sponge} (hfull : sp.pending.length = rateScalars)
+    (bits n count : Nat) (s : RomSim) (c : RomCache) :
+    runS (LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1)) s c =
+      runS (duplex lazyOps.perm sp) s c >>= fun w ↦
+        runS (LeanVM.Prover.searchM lazyOps.perm bits sp n (count + 1)) w.1.2 w.2 := by
+  simp only [searchM_succ, runS_bind]
+  rw [runS_absorbNonce_full hfull, bind_assoc]
+
+/-- A nonce passes or fails. -/
+theorem missProb_add (bits : Nat) : (2⁻¹ : ℝ≥0∞) ^ bits + Rom.missProb bits = 1 := by
+  unfold Rom.missProb
+  exact add_tsub_cancel_of_le (pow_le_one' (ENNReal.inv_le_one.mpr one_le_two) _)
+
+theorem missProb_le_one (bits : Nat) : Rom.missProb bits ≤ 1 := tsub_le_self
+
+/-- **A search of `proverFuel` nonces for a proof of work of at most `Whir.queryGrindingBits`
+bits finds none with probability at most `2^-320`.** -/
+theorem missProb_fuel_le {bits : Nat} (h : bits ≤ Whir.queryGrindingBits) :
+    Rom.missProb bits ^ proverFuel ≤ 1 / 2 ^ 320 := by
+  have h17 : bits ≤ 17 := h
+  have hm : Rom.missProb bits ≤ Rom.missProb 17 := by
+    unfold Rom.missProb
+    exact tsub_le_tsub_left
+      (pow_le_pow_right_of_le_one' (ENNReal.inv_le_one.mpr one_le_two) h17) 1
+  have hf : proverFuel = 2 ^ 17 * 4 * 64 := by norm_num [proverFuel]
+  have e5 : 5 * 64 = 320 := by norm_num
+  rw [hf]
+  refine (pow_le_pow_left₀ bot_le hm _).trans ((Rom.missProb_pow_four_le 17 64).trans
+    (le_of_eq ?_))
+  rw [e5, one_div, ENNReal.inv_pow]
+
+/-- **The average over a uniform state of the challenge's value where the proof of work passes
+and of a constant where it fails.** -/
+theorem avg_pass_miss (bits : Nat) (hbits : bits ≤ 64) (g : E → ℝ≥0∞) (v : ℝ≥0∞) :
+    (∑ u : KeccakState, if powOk bits (Keccak.lane u 3) = true then g (challengeOf u) else v) /
+        Fintype.card KeccakState =
+      2⁻¹ ^ bits * ((∑ ch : E, g ch) / Fintype.card E) + Rom.missProb bits * v := by
+  have h1 := Rom.sum_powOk_mul_challengeOf_div bits g
+  rw [Rom.sum_powOk_lane_div_eq hbits] at h1
+  have h2 : (∑ u : KeccakState, Rom.ind (powOk bits (Keccak.lane u 3) = false)) /
+      Fintype.card KeccakState = Rom.missProb bits := Rom.avg_missProb_eq hbits
+  have e : ∀ u : KeccakState,
+      (if powOk bits (Keccak.lane u 3) = true then g (challengeOf u) else v) =
+        Rom.ind (powOk bits (Keccak.lane u 3) = true) * g (challengeOf u) +
+          Rom.ind (powOk bits (Keccak.lane u 3) = false) * v := by
+    intro u
+    cases powOk bits (Keccak.lane u 3) <;> simp [Rom.ind]
+  rw [Finset.sum_congr rfl fun u _ ↦ e u, Finset.sum_add_distrib, ENNReal.add_div, h1,
+    ← Finset.sum_mul, ENNReal.mul_div_right_comm, h2]
+
+/-- The terms of a nonce and of the nonces after it are within those of them all. -/
+theorem search_arith (p q P B ε cT : ℝ≥0∞) (hpq : p + q = 1) (hq : q ≤ 1) (k : ℕ) :
+    p * P + q * (P + (k * cT + B)) + ε + cT ≤ P + ε + ((k + 1 : ℕ) : ℝ≥0∞) * cT + q * B := by
+  have e : p * P + q * (P + (k * cT + B)) = (p + q) * P + q * (k * cT) + q * B := by ring
+  rw [e, hpq, one_mul]
+  have h1 : q * ((k : ℝ≥0∞) * cT) ≤ k * cT := mul_le_of_le_one_left' hq
+  calc P + q * (k * cT) + q * B + ε + cT ≤ P + k * cT + q * B + ε + cT :=
+        add_le_add (add_le_add (add_le_add (add_le_add le_rfl h1) le_rfl) le_rfl) le_rfl
+    _ = P + ε + ((k + 1 : ℕ) : ℝ≥0∞) * cT + q * B := by
+        push_cast
+        ring
+
+/-- **A nonce search against a uniform challenge.** From states of size `M` at which a nonce is
+absorbed with no new call for its scalar (`Quiet`) and the inputs of the `count` nonces from `n`
+are new and answered by `F`: if what follows a found nonce `m`, from states of size at most `T`
+in which the simulator answers its input by `u`, has probability at most that of `Gi` at the
+challenge of `u`, plus `ε`, then the search and what follows have probability at most that of
+`Gi` at a uniform challenge, plus `ε`, `callErr T` a nonce, and the probability that every nonce
+fails. -/
+theorem search_le (bits : Nat) (hbits : bits ≤ 64) (sp : Sponge) (base : KeccakState)
+    (pend : List (E × Nat)) (hpend : pend.length < rateScalars)
+    (Kr : Option E → RomSim → RomCache → ProbComp Prop) (Gi : E → ProbComp Prop) (ε : ℝ≥0∞)
+    (T : Nat) :
+    ∀ (count n M : Nat) (s : RomSim) (c : RomCache), n + count ≤ 2 ^ 64 → M + count ≤ T →
+      Sz M s c → Quiet s sp base pend →
+      (∀ m, n ≤ m → m < n + count → FreshF s c (nonceIn base pend sp.ground m)) →
+      (∀ (m : Nat) (u : KeccakState) (s' : RomSim) (c' : RomCache), n ≤ m → m < n + count →
+        Sz T s' c' → Quiet s' sp base pend →
+        Common.forwardLookup s'.edges (nonceIn base pend sp.ground m) = some (SState.toRpm u) →
+        FreshAll s' c' u →
+        Pr{let b ← Kr (some (LeanVM.Prover.nonceOf m)) s' c'}[b] ≤
+          Pr{let b ← Gi (challengeOf u)}[b] + ε) →
+      Pr{let b ← runS (LeanVM.Prover.searchM lazyOps.perm bits sp n count) s c >>=
+          fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
+        Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + count * callErr T + Rom.missProb bits ^ count := by
+  intro count
+  induction count with
+  | zero =>
+    intro n M s c _ _ _ _ _ _
+    have e : LeanVM.Prover.searchM lazyOps.perm bits sp n 0 = pure none := rfl
+    rw [e, runS_pure, pure_bind, pow_zero]
+    exact (prEvent_le_one _).trans le_add_self
+  | succ count ih =>
+    intro n M s c hn hM hs hq hfr hpass
+    have hx : FreshF s c (SState.toRpm (duplexInput
+        ⟨base, pend ++ [(LeanVM.Prover.nonceOf n, dsPowNonce)], sp.ground⟩)) :=
+      hfr n le_rfl (by omega)
+    rw [searchM_succ, runS_bind, runS_absorbNonce_quiet hq, runS_bind]
+    simp only [bind_assoc, runS_pure, pure_bind]
+    refine (duplex_le hs hx
+      (fun sp₂ s' c' ↦ runS (if powOk bits (Keccak.lane sp₂.state 3) = true then
+          pure (some (LeanVM.Prover.nonceOf n))
+        else LeanVM.Prover.searchM lazyOps.perm bits sp (n + 1) count) s' c' >>=
+          fun w ↦ Kr w.1.1 w.1.2 w.2)
+      (fun u ↦ if powOk bits (Keccak.lane u 3) = true then Pr{let b ← Gi (challengeOf u)}[b]
+        else Pr{let b ← ($ᵗ E) >>= Gi}[b] +
+          (count * callErr T + Rom.missProb bits ^ count)) ε
+      fun u s' c' hpost ↦ ?_).trans ?_
+    · dsimp only
+      by_cases hp : powOk bits (Keccak.lane u 3) = true
+      · simp only [hp, ↓reduceIte]
+        rw [runS_pure, pure_bind]
+        exact hpass n u s' c' le_rfl (by omega) (hpost.sz.mono (by omega)) (hq.ext hpost.ext)
+          hpost.held hpost.freshAll'
+      · simp only [hp, Bool.false_eq_true, ↓reduceIte]
+        refine (ih (n + 1) (M + 1) s' c' (by omega) (by omega) hpost.sz (hq.ext hpost.ext)
+          (fun m hm hm' ↦ ?_)
+          (fun m u' s'' c'' hm hm' ↦ hpass m u' s'' c'' (by omega) (by omega))).trans
+          (le_of_eq (by ring))
+        refine hpost.kept _ (fun e ↦ ?_) (nonceIn_cap _ _ _ _ _) (hfr m (by omega) (by omega))
+        have := nonceIn_inj hpend (by omega) (by omega) e
+        omega
+    · have havg := avg_pass_miss bits hbits (fun ch ↦ Pr{let b ← Gi ch}[b])
+        (Pr{let b ← ($ᵗ E) >>= Gi}[b] + (count * callErr T + Rom.missProb bits ^ count))
+      rw [← prEvent_uniform_bind Gi] at havg
+      refine (add_le_add (add_le_add (le_of_eq havg) le_rfl)
+        (callErr_mono (by omega : M ≤ T))).trans ?_
+      rw [pow_succ']
+      exact search_arith _ _ _ _ _ _ (missProb_add bits) (missProb_le_one bits) count
+
+/-- **A proof-of-work search of a sponge whose next inputs are new, against a uniform
+challenge.** From states of size `M`: if what follows a found nonce, from states of size at most
+`M + 1 + fuel` in which the nonce is absorbed again with no new call and leaves the sponge on a
+state `u` with new next inputs, has probability at most that of `Gi` at the challenge of `u`,
+plus `ε`, then the search and what follows have probability at most that of `Gi` at a uniform
+challenge, plus `ε`, the calls of the search, and the probability that every nonce fails. -/
+theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤ fuel)
+    (hfuel : fuel ≤ 2 ^ 64) {M : Nat} {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c)
+    (hfr : SpFresh s c sp) (hlen : sp.pending.length ≤ rateScalars)
+    (Kr : Option E → RomSim → RomCache → ProbComp Prop) (Gi : E → ProbComp Prop) (ε : ℝ≥0∞)
+    (hpass : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
+      Sz (M + 1 + fuel) s' c' → FreshAll s' c' u →
+      runS (absorbNonce lazyOps.perm sp x) s' c' =
+        pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+      Pr{let b ← Kr (some x) s' c'}[b] ≤ Pr{let b ← Gi (challengeOf u)}[b] + ε) :
+    Pr{let b ← runS (LeanVM.Prover.findNonceM lazyOps.perm bits sp fuel) s c >>=
+        fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
+      Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + fuel * callErr (M + 1 + fuel) +
+        Rom.missProb bits ^ fuel + callErr M := by
+  show Pr{let b ← runS (LeanVM.Prover.searchM lazyOps.perm bits sp 0 fuel) s c >>=
+    fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤ _
+  by_cases hfull : sp.pending.length = rateScalars
+  · obtain ⟨f', rfl⟩ : ∃ f', fuel = f' + 1 := ⟨fuel - 1, by omega⟩
+    rw [runS_searchM_full hfull, bind_assoc]
+    refine (duplex_le hs hfr.freshF_duplexInput
+      (fun _ s' c' ↦ runS (LeanVM.Prover.searchM lazyOps.perm bits sp 0 (f' + 1)) s' c' >>=
+        fun w ↦ Kr w.1.1 w.1.2 w.2) (fun _ ↦ 0)
+      (Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + ((f' + 1 : ℕ) : ℝ≥0∞) * callErr (M + 1 + (f' + 1)) +
+        Rom.missProb bits ^ (f' + 1)) fun u s' c' hpost ↦ ?_).trans ?_
+    · rw [zero_add]
+      exact search_le bits hbits sp u [] (Nat.le_of_ble_eq_true rfl) Kr Gi ε (M + 1 + (f' + 1))
+        (f' + 1) 0 (M + 1) s' c' (by omega) (by omega) hpost.sz
+        (Or.inr ⟨hfull, hpost.held, rfl⟩)
+        (fun m _ _ ↦ SpFresh.freshF_duplexInput
+          (sp := ⟨u, [] ++ [(LeanVM.Prover.nonceOf m, dsPowNonce)], sp.ground⟩)
+          fun y hy _ ↦ hpost.freshAll' y hy)
+        fun m u' s'' c'' _ _ hsz hq hl hfa ↦
+          hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)
+    · rw [Finset.sum_const_zero, ENNReal.zero_div, zero_add]
+  · have hlt : sp.pending.length < rateScalars := lt_of_le_of_ne hlen hfull
+    exact (search_le bits hbits sp sp.state sp.pending hlt Kr Gi ε (M + 1 + fuel) fuel 0 M s c
+      (by omega) (by omega) hs (Or.inl ⟨hfull, rfl, rfl⟩)
+      (fun m _ _ ↦ (hfr.append (LeanVM.Prover.nonceOf m, dsPowNonce)).freshF_duplexInput)
+      fun m u' s'' c'' _ _ hsz hq hl hfa ↦
+        hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)).trans le_self_add
+
+/-- **A search of `proverFuel` nonces is paid from the budget**: its calls, the probability that
+it finds no nonce, and the error after it. -/
+theorem herr_grind {bits : Nat} (hb : bits ≤ Whir.queryGrindingBits) {M r : Nat}
+    (hr : 2 * proverFuel + 2 ≤ r) :
+    herr (M + 1 + proverFuel) (r - (2 * proverFuel + 2)) +
+        (proverFuel * callErr (M + 1 + proverFuel) +
+          (Rom.missProb bits ^ proverFuel + callErr M)) ≤ herr M r := by
+  have hm := missProb_fuel_le hb
+  obtain ⟨r', rfl⟩ : ∃ r', r = r' + (2 * proverFuel + 2) := ⟨r - (2 * proverFuel + 2), by omega⟩
+  rw [Nat.add_sub_cancel]
+  have h' := herr_step
+    (a := 3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2)) (b := 1) (M := M)
+    (r := r' + (2 * proverFuel + 2)) (M' := M + 1 + proverFuel) (r' := r')
+    (Nat.le.intro (k := r' * (3 * proverFuel + 3) + (2 * proverFuel + 2) * (3 * r') +
+      3 * proverFuel * M + 9 * proverFuel * proverFuel + 27 * proverFuel + 3 * M + 18)
+      (by ring)) (by omega)
+  have ecall : (proverFuel : ℝ≥0∞) * callErr (M + 1 + proverFuel) + callErr M =
+      ((3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 := by
+    rw [callErr, callErr, ← mul_div_assoc, ← ENNReal.add_div]
+    exact congrArg (· / (2 : ℝ≥0∞) ^ 512) (by push_cast; ring)
+  calc herr (M + 1 + proverFuel) r' + (proverFuel * callErr (M + 1 + proverFuel) +
+        (Rom.missProb bits ^ proverFuel + callErr M))
+      = (proverFuel * callErr (M + 1 + proverFuel) + callErr M) +
+          Rom.missProb bits ^ proverFuel + herr (M + 1 + proverFuel) r' := by ring
+    _ ≤ ((3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+          ((1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + herr (M + 1 + proverFuel) r' := by
+        rw [ecall, Nat.cast_one]
+        exact add_le_add (add_le_add le_rfl hm) le_rfl
+    _ ≤ herr M (r' + (2 * proverFuel + 2)) := h'
+
+/-- A computation whose run is a value, then a computation. -/
+theorem stepLe_bind_of_run {α β : Type} {M r : Nat} {X : OracleComp LSpec β} {v : β}
+    {f : β → OracleComp LSpec (α × LazyDriver (List E))} {Y : ProbComp (α × LazyDriver (List E))}
+    {s : RomSim} {c : RomCache} (hX : runS X s c = pure ((v, s), c))
+    (h : StepLe M r (f v) Y s c) : StepLe M r (X >>= f) Y s c := by
+  intro F G hFG
+  rw [runS_bind, hX, pure_bind]
+  exact h F G hFG
+
+/-- **A proof-of-work search, then a computation, against a uniform challenge**: from a found
+nonce, absorbed again with no new call to a state `u`, the computation against the ideal one at
+the challenge of `u`. A search that finds no nonce is paid by the error. -/
+theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Whir.queryGrindingBits) {M r : Nat}
+    {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c) (hfr : SpFresh s c sp)
+    (hlen : sp.pending.length ≤ rateScalars) (hr : 2 * proverFuel + 2 ≤ r)
+    {f : Option E → OracleComp LSpec (α × LazyDriver (List E))}
+    {Y : E → ProbComp (α × LazyDriver (List E))}
+    (h : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
+      Sz (M + 1 + proverFuel) s' c' → FreshAll s' c' u →
+      runS (absorbNonce lazyOps.perm sp x) s' c' =
+        pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
+      StepLe (M + 1 + proverFuel) (r - (2 * proverFuel + 2)) (f (some x)) (Y (challengeOf u))
+        s' c') :
+    StepLe M r (LeanVM.Prover.findNonceM lazyOps.perm bits sp proverFuel >>= f)
+      (($ᵗ E) >>= Y) s c := by
+  intro F G hFG
+  rw [runS_bind, bind_assoc, bind_assoc]
+  refine (grind_le bits (hb.trans (by decide)) proverFuel (by norm_num [proverFuel])
+    (by norm_num [proverFuel]) hs hfr hlen
+    (fun o s' c' ↦ runS (f o) s' c' >>= fun w ↦ F w.1.1 w.1.2 w.2) (fun ch ↦ Y ch >>= G)
+    (herr (M + 1 + proverFuel) (r - (2 * proverFuel + 2)))
+    fun x u s' c' hsz hfa hrun ↦ h x u s' c' hsz hfa hrun F G hFG).trans ?_
+  rw [add_assoc, add_assoc, add_assoc]
+  exact add_le_add le_rfl (herr_grind hb hr)
+
+/-! ## The script -/
+
+section Script
+
+variable (fb : History → Nat × List Nat)
+
+/-- **A proof of work asked**: a nonce searched by the driver, a challenge drawn and left by the
+ideal driver. -/
+theorem stepLe_grind {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
+    (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb .grind).run d)
+      ((driveIdeal fb .grind).run d') s c := by
+  obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
+  obtain ⟨program', ⟨state', pending', ground'⟩, trees', front', back', heard', awaiting',
+    stopped', failed'⟩ := d'
+  obtain ⟨hp, ha, hst, hh, hg, ht⟩ := hinv.agree
+  have hf := hinv.notFailed
+  dsimp only at hp ha hst hh hg ht hf
+  subst hp ha hst hh hf
+  cases stopped with
+  | true => exact stepLe_stop hinv rfl rfl
+  | false =>
+    cases awaiting with
+    | true => cases program <;> exact stepLe_stop hinv rfl rfl
+    | false =>
+      cases program with
+      | grind bits k =>
+        obtain ⟨hb17, -, hmk⟩ := Or.resolve_left hinv.moves Bool.false_ne_true
+        have hbd : 2 * proverFuel + 2 ≤ r ∧
+            Calls.PCost lazyCosts (fun _ ↦ True) k (r - (2 * proverFuel + 2)) :=
+          Or.resolve_left hinv.budget Bool.false_ne_true
+        rw [driveLazy_grind]
+        show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure ((), LazyDriver.hear
+          ⟨k, ⟨state', pending', some ch⟩, trees', front', back', heard, false, false, failed'⟩
+          .grind ())) s c
+        refine stepLe_search bits hb17 hinv.sz hinv.fresh hinv.pending hbd.1
+          fun x u s' c' hsz hfa hrun ↦ ?_
+        exact stepLe_bind_of_run hrun (stepLe_pure
+          ⟨⟨rfl, rfl, rfl, rfl, rfl, ht⟩, rfl, Nat.zero_le _, hsz, hfa, Or.inr hmk,
+            Or.inr hbd.2⟩ le_rfl)
+      | _ => exact stepLe_stop hinv rfl rfl
+
+/-- **A move of the script**, by the driver in the oracles against the ideal driver. -/
+theorem stepLe_move (q : Move Word) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim}
+    {c : RomCache} (hinv : HInv M r d d' s c) :
+    StepLe M r ((driveLazy lazyOps proverFuel fb q).run d) ((driveIdeal fb q).run d') s c := by
+  cases q with
+  | send x => exact stepLe_send fb x hinv
+  | sample => exact stepLe_sample fb hinv
+  | grind => exact stepLe_grind fb hinv
+  | commit word => exact stepLe_commit fb word hinv
+  | query => exact stepLe_query fb hinv
+  | rows opened => exact stepLe_rows fb opened hinv
+
+end Script
+
+/-- **The driver against the ideal driver, on any script**, from states of the comparison
+(`HInv`): an event of the history of the script's moves, or a failed proof of work, is at most
+as likely in the driver's run in the oracles as the event in the ideal driver's run, plus the
+error of the states. -/
+theorem driver_le : ∀ (c : Rpm.Free (Move Word) Move.Answer Unit) (M r : Nat)
+    (d d' : LazyDriver (List E)) (s : RomSim) (cch : RomCache) (Ev : History → Prop),
+    HInv M r d d' s cch →
+    Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run d) s cch}[
+        Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
+      Pr{let w ← (c.interp (driveIdeal fun _ ↦ (0, []))).run d'}[Ev w.2.heard] + herr M r := by
+  intro c
+  induction c with
+  | pure a =>
+    intro M r d d' s cch Ev hinv
+    rw [Rpm.Free.interp_pure, StateT.run_pure, runS_pure, Rpm.Free.interp_pure, StateT.run_pure,
+      map_pure, map_pure]
+    refine le_add_right (le_of_eq (congrArg (fun p : Prop ↦ prEvent (pure p : ProbComp Prop))
+      (propext ?_)))
+    show (Ev d.heard ∨ d.failed = true) ↔ Ev d'.heard
+    rw [hinv.notFailed, hinv.agree.2.2.2.1]
+    simp
+  | query q k ih =>
+    intro M r d d' s cch Ev hinv
+    rw [Rpm.Free.interp_query, StateT.run_bind, runS_bind, map_bind, Rpm.Free.interp_query,
+      StateT.run_bind, map_bind]
+    exact stepLe_move (fun _ ↦ (0, [])) q hinv
+      (fun x s' c' ↦ (fun w ↦ Ev w.1.1.2.heard ∨ w.1.1.2.failed = true) <$>
+        runS (((k x.1).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run x.2) s' c')
+      (fun z ↦ (fun w ↦ Ev w.2.heard) <$> ((k z.1).interp (driveIdeal fun _ ↦ (0, []))).run z.2)
+      fun a d₁ d₁' s' c' M' r' h ↦ ih a M' r' d₁ d₁' s' c' Ev h
+
+/-- **The driver against the ideal driver, on any script** (`DriverLeIdeal`), for a driver whose
+sponge holds at most `rateScalars` waiting scalars. The bound on the waiting scalars is needed:
+a scalar absorbed by a longer queue is in no lane of the duplex input, so every nonce of a search
+would ask `π` at one input, and the search would fail as its first nonce does. -/
+theorem driverLeIdeal_fixed :
+    ∀ (N b : Nat) (c : Rpm.Free (Move Word) Move.Answer Unit) (d d' : LazyDriver (List E))
+      (s : RomSim) (cch : RomCache) (Ev : History → Prop),
+      Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
+      Sized3 N s cch → SpFresh s cch d.sponge →
+      (d.stopped = true ∨ LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
+        (fun _ ↦ True) (fun _ ↦ False) d.program) →
+      DriverOk b d →
+      Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run d) s cch}[
+          Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
+        Pr{let w ← (c.interp (driveIdeal fun _ ↦ (0, []))).run d'}[Ev w.2.heard] +
+          ENNReal.ofReal (hybridErr N b) :=
+  fun N b c d d' s cch Ev hag hf hp hs hfr hm hb ↦
+    driver_le c N b d d' s cch Ev ⟨hag, hf, hp, sz_of_sized3 hs, hfr, hm, hb⟩
+
 end LeanPcs.Zk
 
 end
