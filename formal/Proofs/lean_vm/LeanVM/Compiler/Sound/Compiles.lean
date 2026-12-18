@@ -177,7 +177,7 @@ theorem entriesL_keys (shared : List (List FnId × ℕ)) :
   obtain ⟨cs, first⟩ := x
   simp only
   rw [List.range_eq_range']
-  have : ((fun y : ℕ × String => y.1) ∘ fun (x : String × ℕ) => (first + x.2, x.1)) =
+  have : ((fun y : ℕ × FnId => y.1) ∘ fun (x : FnId × ℕ) => (first + x.2, x.1)) =
       (first + ·) ∘ Prod.snd := rfl
   rw [this, ← List.map_map, List.zipIdx_map_snd]
 
@@ -192,7 +192,7 @@ theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × F
       ∀ x ∈ entries, (tableSlots len fills.toArray entries.toArray)[x.1]? = some (.entry x.2) := by
   let l : List (ℕ × KVal) := fills ++ entries.map fun x => (x.1, KVal.entry x.2)
   have hkeys : l.map (·.1) = fills.map (·.1) ++ entries.map (·.1) := by simp [l]
-  have hm : ((entries.toArray.foldl (fun m (x : ℕ × String) => m.insert x.1 (KVal.entry x.2))
+  have hm : ((entries.toArray.foldl (fun m (x : ℕ × FnId) => m.insert x.1 (KVal.entry x.2))
       (fills.toArray.foldl (fun m (x : Fill) => m.insert x.1 x.2) ({} : NMap KVal)))) =
       l.foldl (fun m x => m.insert x.1 x.2) {} := by
     simp only [List.foldl_toArray', l, List.foldl_append, List.foldl_map]
@@ -202,7 +202,7 @@ theorem tableSlots_get {len : ℕ} {fills : List Fill} {entries : List (ℕ × F
     simp only [tableSlots]
     rw [show (fun (m : NMap KVal) (x : Fill) => match x with | (i, k) => m.insert i k) =
         fun m x => m.insert x.1 x.2 from rfl,
-      show (fun (m : NMap KVal) (x : ℕ × String) => match x with | (i, c) => m.insert i (KVal.entry c)) =
+      show (fun (m : NMap KVal) (x : ℕ × FnId) => match x with | (i, c) => m.insert i (KVal.entry c)) =
         fun m x => m.insert x.1 (KVal.entry x.2) from rfl, hm]
     rw [List.getElem?_toArray, List.getElem?_map, List.getElem?_range hi]
     simp only [Option.map_some]
@@ -307,7 +307,7 @@ compared in `jtParts` parts. -/
 theorem jt_of_chunks {l : Layout} {base : ℕ} {slots : Array KVal} {cf : CompiledFunction}
     (hhead : jtHead slots cf = true)
     (hchunks : ∀ c < cf.chunks.length, ∀ q < jtParts, jtPartOk l base slots cf c q = true) :
-    cf = ⟨0, 0, slots.size, chunked (resolvedFn l 0 (jtOf base slots))⟩ := by
+    cf = ⟨"", 0, slots.size, chunked (resolvedFn l 0 (jtOf base slots))⟩ := by
   simp only [jtHead, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, decide_eq_true_eq] at hhead
   obtain ⟨⟨⟨⟨hn, he⟩, hc⟩, hl⟩, hle⟩ := hhead
   obtain ⟨n, e, c, ch⟩ := cf
@@ -367,7 +367,7 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
     (hos : os.length = p.length) (hcfs : cfs.length = p.length)
     (hpieces : ∀ j < p.length, pieceAt loops sigs l p os cfs j = true)
     (hslots : slotsOk os = true) (hne : (tablesEnd os).len ≠ 0)
-    (hjt : cfJt = ⟨0, 0, (slotsOfOuts p os).size,
+    (hjt : cfJt = ⟨"", 0, (slotsOfOuts p os).size,
       chunked (resolvedFn l 0 (jtOf (baseOf os) (slotsOfOuts p os)))⟩)
     (hsize : nextPow2 ((tablesEnd os).len + (os.map (·.size)).sum + 1) = 2 ^ k) (hk : k ≤ 128) :
     ∃ fns, lowerProgram p = .ok (fns, slotsOfOuts p os) ∧
@@ -475,7 +475,6 @@ theorem compiles_of_pieces {p : List TracedFn} {os : List FnOut} {cfJt : Compile
   rw [hinfo, hl]
   simp only [fnsFrom, Nat.zero_add, hjsz]
   rw [fnsFrom_of_chainOut _ _ _ _ _ _ hout', hjt, hsz]
-  rfl
 
 /-- The labelled functions of a result of `lowerProgram`, none for an error. -/
 def fnsOf : Except String (List Lowered × Array KVal) → List Lowered

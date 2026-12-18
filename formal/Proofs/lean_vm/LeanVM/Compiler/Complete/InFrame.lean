@@ -115,7 +115,7 @@ theorem stagesOps_below {n : ℕ} : ∀ (ss : List (List (List PStmt))),
 
 /-- Every cell the pools of a scope hold is a good cell below `n`. -/
 structure ScopeGood (n : ℕ) (sc : Scope) : Prop where
-  consts : ∀ (k : ℕ × ℕ) (o : Cell), sc.consts.get? k = some o → GoodCell n o
+  consts : ∀ (k : ℕ × ℕ × ℕ) (o : Cell), sc.consts.get? k = some o → GoodCell n o
   xors : ∀ (k : ℕ × ℕ) (o : Cell), sc.xors.get? k = some o → GoodCell n o
   muls : ∀ (k : ℕ × ℕ) (o : Cell), sc.muls.get? k = some o → GoodCell n o
   loads : ∀ (k : ℕ × ℕ) (o : Cell), sc.loads.get? k = some o → GoodCell n o
@@ -459,7 +459,7 @@ theorem cellAt_grows (v : V) :
   · next c hc => exact GrowsAt.ofPure hg ⟨hg.locs v _ hc, trivial⟩
   · exact GrowsAt.fail
 
-theorem constCell_grows (k : ℕ × ℕ) : Grows ctx (constCell k) (fun n c => GoodCell n c) :=
+theorem constCell_grows (k : ℕ × ℕ × ℕ) : Grows ctx (constCell k) (fun n c => GoodCell n c) :=
   fun n st hg => by
     unfold constCell
     refine GrowsAt.get_bind ?_
@@ -1014,8 +1014,8 @@ theorem getD_lt {n : ℕ} {l : List ℕ} (hl : ∀ x ∈ l, GoodCell n x) (h2 : 
   | none => simp only [Option.getD_none]; omega
   | some x => exact (hl x (List.mem_of_getElem? h)).2
 
-theorem place_keccak_grows (ins outs : List V) (inOdd outOdd : Bool) :
-    Grows ctx (placeAtom (.keccak ins outs inOdd outOdd)) (fun _ _ => True) := fun n st hg => by
+theorem place_keccak_grows (ins outs : List V) (f : KeccakFlags) :
+    Grows ctx (placeAtom (.keccak ins outs f)) (fun _ _ => True) := fun n st hg => by
   unfold placeAtom
   dsimp only
   refine GrowsAt.call hg (mapM_grows cellOf_grows ins) fun cs st₁ n₁ hg₁ hcs hn₁ _ => ?_
@@ -1101,7 +1101,7 @@ theorem placeAtom_grows (a : Atom) : Grows ctx (placeAtom a) (fun _ _ => True) :
   | assertNe x i p => exact place_assertNe_grows x i p
   | rangeCheck x y t1 t2 k => exact place_rangeCheck_grows x y t1 t2 k
   | assertInK x y => exact place_assertInK_grows x y
-  | keccak ins outs i o => exact place_keccak_grows ins outs i o
+  | keccak ins outs f => exact place_keccak_grows ins outs f
   | frameAddr p run => exact place_frameAddr_grows p run
   | hint h => exact place_hint_grows h
   | touch t p => exact place_touch_grows t p

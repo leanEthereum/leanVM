@@ -83,7 +83,7 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.gpowTable_spec
 
-/-- info: 'LeanVM.Compiler.assemble_dropHints' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.assemble_dropHints' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.assemble_dropHints
 
@@ -176,6 +176,6 @@ example : ProgramSoundStmt := programSound
 #guard_msgs in
 #print axioms LeanVM.Compiler.world_locs_of_pieces
 
-/-- info: 'LeanVM.Compiler.pieceAt_of_cut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Compiler.pieceAt_of_cut' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.pieceAt_of_cut
