@@ -54,7 +54,7 @@ programmed inputs only as holders of earlier answers.
 namespace LeanVM.Protocol.Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-open OracleComp OracleSpec
+open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 @[expose] public section
@@ -175,6 +175,94 @@ private theorem pot_logProgStepAt {X : Type} {P : VerifierProgram Bool} {G : Lis
   ⟨fun ℓ x _ _ ↦ (step_ineqH C.D ℓ x).trans (add_le_add le_rfl le_add_self),
     fun ℓ x hx _ ↦ (pot_append_inl_prog C.D ℓ hx (O x)).le.trans le_self_add,
     fun ℓ s hs ↦ step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)⟩
+
+/-- The programmed entries of a log: the number of its hash entries at the inputs of `S`. -/
+def progCount (S : Bytes → Prop) [DecidablePred S] (ℓ : Log dw) : ℕ :=
+  ((leftOf ℓ).filter fun e ↦ decide (S e.1)).length
+
+@[simp] theorem progCount_nil (S : Bytes → Prop) [DecidablePred S] :
+    progCount S ([] : Log dw) = 0 := rfl
+
+theorem progCount_append_inl (S : Bytes → Prop) [DecidablePred S] (ℓ : Log dw) (x : Bytes)
+    (u : Digest dw) :
+    progCount S (ℓ ++ [.inl (x, u)]) = progCount S ℓ + if S x then 1 else 0 := by
+  unfold progCount
+  rw [leftOf_append, leftOf_inl, List.filter_append, List.length_append]
+  by_cases hx : S x <;> simp [hx]
+
+theorem progCount_append_inr (S : Bytes → Prop) [DecidablePred S] (ℓ : Log dw)
+    (p : KeccakState × KeccakState) : progCount S (ℓ ++ [.inr p]) = progCount S ℓ := by
+  unfold progCount
+  rw [leftOf_append, leftOf_inr, List.append_nil]
+
+/-- **The step inequality with the programmed entries counted**: the potential plus `εmax` per
+programmed entry rises by at most `εmax + failStep σ k` in expectation at a fresh drawn answer, and
+by exactly `εmax` at a programmed one. -/
+private theorem potProg_logProgStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop}
+    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (O : Bytes → Digest dw)
+    {εmax : ℝ≥0∞} (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) :
+    LogProgStepAt σ.prog O (fun ℓ ↦ pot C.D σ P ℓ + εmax * progCount σ.prog ℓ)
+      fun k ↦ εmax + failStep σ.toHashRefs k := by
+  refine ⟨fun ℓ x hx _ ↦ ?_, fun ℓ x hx _ ↦ ?_, fun ℓ s hs ↦ ?_⟩
+  · simp only [progCount_append_inl, hx, ↓reduceIte, Nat.add_zero]
+    rw [avg_add_const, add_right_comm]
+    exact add_le_add ((step_ineqH C.D ℓ x).trans (add_le_add le_rfl le_add_self)) le_rfl
+  · simp only [progCount_append_inl, hx, ↓reduceIte, pot_append_inl_prog C.D ℓ hx (O x),
+      Nat.cast_add, Nat.cast_one, mul_add, mul_one, ← add_assoc]
+    exact le_self_add
+  · simp only [progCount_append_inr]
+    rw [avg_add_const, add_right_comm]
+    exact add_le_add (step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)) le_rfl
+
+/-- **The random-oracle theorem, general form, with the programmed entries counted.** As
+`romSound_logGen`, for `εmax < 1`: the probability that the verifier `V` accepts while `bad` holds,
+plus `εmax` times the expected number of programmed entries of the final log, is at most
+`(QA + QV) · εmax + failBound σ (QA + QV)`. A programmed answer is not drawn, so its query's share
+`εmax` of the bound is not spent by the engine: it is left to a cost of that query counted
+elsewhere. -/
+theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
+    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (cmp : Completion)
+    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞) (hlt : εmax < 1)
+    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
+    (O : Bytes → Digest dw)
+    (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
+    (hV : ∀ z, IsTotalQueryBound (V z) QV)
+    (hacc : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → ProgLog σ.prog O ℓ →
+      simulateQ (lookImpl ℓ) (V z) = some true → AcceptsGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z)
+    (bad : X × Proof → Log dw → Prop)
+    (hbad : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → ProgLog σ.prog O ℓ →
+      simulateQ (lookImpl ℓ) (V z) = some true → bad z ℓ →
+        DoomedGen C cmp σ (kit.hashAt ℓ) (lookF ℓ) z ∧
+          ¬ G (extractedGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z))
+    [MeasurableSpace (((X × Proof) × Bool) × Log dw)]
+    [DiscreteMeasurableSpace (((X × Proof) × Bool) × Log dw)] :
+    ∫⁻ z, (ind (z.1.2 = true ∧ bad z.1.1 z.2) + εmax * progCount σ.prog z.2)
+        ∂𝒟[logExperimentProg σ.prog O A V] ≤
+      (QA + QV : ℕ) * εmax + failBound σ.toHashRefs (QA + QV) := by
+  have hε1 : ∀ h, grindBits h = 0 → C.ε h < 1 := fun h hg ↦ by
+    have := hε h
+    rw [hg, Nat.zero_min, pow_zero, one_mul] at this
+    exact this.trans_lt hlt
+  rw [← sum_step]
+  have h := lintegral_logExperimentProg_le_of_stepAt (potProg_logProgStepAt C σ O hε) A V QA QV
+    hA hV (fun z ↦ ind (z.1.2 = true ∧ bad z.1.1 z.2) + εmax * progCount σ.prog z.2) ?_
+  · simpa only [pot_nil, progCount_nil, Nat.cast_zero, mul_zero, add_zero, zero_add] using h
+  · intro z hz
+    refine add_le_add ?_ le_rfl
+    by_cases hev : z.1.2 = true ∧ bad z.1.1 z.2
+    · rw [ind_of hev]
+      obtain ⟨hv, hb⟩ := hev
+      by_cases hf : Fail σ.toHashRefs z.2
+      · simp only [pot, hf, ↓reduceIte, le_refl]
+      · have hp := progLog_of_mem_support_logExperimentProg σ.prog O A V hz
+        have hs := look_of_mem_support_logExperimentProg σ.prog O A V hz
+        rw [hv] at hs
+        obtain ⟨hD, hG⟩ := hbad z.1.1 z.2 hf hp hs hb
+        obtain ⟨seed, s, hseed, hx⟩ := (hacc z.1.1 z.2 hf hp hs).xrunC_eq
+        exact final_ineqGen C hf hcmp hfit hε1 (hroot _ _).1 (hroot _ _).2 hseed hx hG hD
+    · rw [ind_of_not hev]
+      exact bot_le
 
 /-- **The random-oracle theorem, general form.** For a certificate `C : CertG P G`, a family of
 seedings `σ` with statement-given roots whose root histories are roots of `P`, a completion `cmp`
