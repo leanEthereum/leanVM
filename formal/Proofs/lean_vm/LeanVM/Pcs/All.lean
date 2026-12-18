@@ -46,6 +46,7 @@ public import LeanVM.Pcs.Sound.GhostRun
 public import LeanVM.Pcs.Sound.Levels
 public import LeanVM.Pcs.Sound.Main
 public import LeanVM.Pcs.Sound.OodBind
+public import LeanVM.Pcs.Sound.PartialPoint
 public import LeanVM.Pcs.Sound.Rpm.Cost
 public import LeanVM.Pcs.Sound.Rpm.Det
 public import LeanVM.Pcs.Sound.Rpm.Duplex
@@ -54,7 +55,6 @@ public import LeanVM.Pcs.Sound.Rpm.Rom
 public import LeanVM.Pcs.Sound.Rpm.Transfer
 public import LeanVM.Pcs.Sound.Rpm.WithHash
 public import LeanVM.Pcs.Sound.Seedings
-public import LeanVM.Pcs.Sound.TreeSafeOff
 public import LeanVM.Pcs.Sound.VerifierRun
 public import LeanVM.Pcs.Weights.Basis
 public import LeanVM.Pcs.Weights.Denote
