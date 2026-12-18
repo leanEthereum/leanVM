@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanVM.Pcs.Zk.Stop.IdealEvent
 public import LeanVM.Pcs.Zk.Step.EverBad
 public import LeanVM.Pcs.Zk.Step.LeafOpen
 public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
@@ -483,7 +484,6 @@ theorem run_le_idealStop {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 
 /-! ## The ideal event -/
 
-set_option warningAsError false in
 /-- **Challenges whose first `j` fold challenges are outside `K` are completed to good ones**, if
 they are not `Bad`: at a point that hides the data and an out-of-domain point of `n + 2`
 coordinates, none in `K`, for at most `2^lowBits - 2` positions, some good challenges have the
@@ -495,13 +495,87 @@ theorem exists_good_completion {n logInvRate : Nat} (p : Vector E n) (z : List E
     (hbad : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) c.alphas z c.queries) :
     ∃ coins : Level0Coins, good n logInvRate p z coins ∧ coins.epsilon = c.epsilon ∧
       coins.queries = c.queries ∧ coins.alphas.take j = c.alphas.take j := by
-  sorry -- TODO(ZK, part 2, WP-A)
+  obtain ⟨βs, hlen, hK, htake, hβ⟩ := exists_alphas_completion c.alphas j
+    (fun i ↦ p.toList.getD (n - 5 + (i - 1)) 0) (fun i ↦ z.getD (n - 5 + 1 + i) 0) hα hpre
+  refine ⟨⟨c.epsilon, βs, c.queries⟩, ⟨hp, hlen, hz, hK, hzK, hQ, fun e he hB ↦ ?_⟩, rfl, rfl,
+    htake⟩
+  subst he
+  simp only [Nat.add_sub_cancel] at hβ
+  rcases hB with ⟨b, hb⟩ | ⟨b, hb⟩ | hB
+  · rcases hβ (b + 1) (by omega) with heq | ⟨h1, -⟩
+    · exact hbad e rfl (.inl ⟨b, by rw [← heq]; exact hb⟩)
+    · exact h1 hb
+  · rcases hβ b b.isLt with heq | ⟨-, h2⟩
+    · exact hbad e rfl (.inr (.inl ⟨b, by rw [← heq]; exact hb⟩))
+    · exact h2 hb
+  · exact hbad e rfl (.inr (.inr hB))
 
 /-- **The lane of no position**: for each of the two attempts, the out-of-domain point a zero of
 the lane that vanishes on no point, `9 / 2^192`. A history that stops opens no position. -/
 noncomputable def noLaneError : ℝ := 18 / 2 ^ 192
 
-set_option warningAsError false in
+/-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
+theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
+    (∃ x ∈ c.alphas, inK x = true) ↔ ∃ x ∈ coins.alphas, inK x = true := by
+  unfold StopView at hv
+  split at hv
+  · rw [hv]
+  · next j hsome =>
+    obtain ⟨hj, hjK, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hsome
+    have hcj : c.alphas[j]? = some coins.alphas[j] := by
+      rw [getElem?_eq_of_take_eq hv.2.1 (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
+    exact ⟨fun _ ↦ ⟨_, List.getElem_mem hj, hjK⟩, fun _ ↦ ⟨_, List.mem_of_getElem? hcj, hjK⟩⟩
+
+/-- **Every view of challenges is completed by good ones**, if the challenges are not `Bad`, at
+their positions and at none: at a point that hides the data and an out-of-domain point of `n + 2`
+coordinates, none in `K`, for six fold challenges and at most `2^lowBits - 2` positions. -/
+theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {z : List E}
+    {coins c : Level0Coins} (hv : StopView coins c) (hp : Zk.hides p = true)
+    (hz : z.length = n + 2) (hzK : ∀ x ∈ z, inK x = false) (hα : coins.alphas.length = 6)
+    (hQ : coins.queries.length + 2 ≤ 2 ^ lowBits)
+    (hbad : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) coins.alphas z coins.queries)
+    (hnil : ∀ (e : Nat) (h : n = e + 5), ¬Bad (h ▸ p) coins.alphas z []) :
+    goodStop n logInvRate p z c := by
+  unfold StopView at hv
+  split at hv
+  · next hnone =>
+    subst hv
+    exact good.goodStop ⟨hp, hα, hz, fun x hx ↦ List.findIdx?_eq_none_iff.mp hnone x hx, hzK,
+      hQ, hbad⟩
+  · next j hsome =>
+    obtain ⟨hε, htake, hq⟩ := hv
+    obtain ⟨hj, hjK, hjpre⟩ := List.findIdx?_eq_some_iff_getElem.mp hsome
+    have hpre : ∀ x ∈ coins.alphas.take j, inK x = false := fun x hx ↦ by
+      obtain ⟨i, hi, rfl⟩ := List.mem_take_iff_getElem.mp hx
+      simpa using hjpre i (by omega)
+    obtain ⟨coins', hgood, hε', hq', htake'⟩ := exists_good_completion (logInvRate := logInvRate)
+      p z ⟨c.epsilon, coins.alphas, []⟩ j hp hz hzK hα hpre (by simp [lowBits]) hnil
+    have hcj : c.alphas[j]? = some coins.alphas[j] := by
+      rw [getElem?_eq_of_take_eq htake (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
+    refine ⟨coins', ⟨hε', hq'.trans hq.symm, fun i x hi hguard ↦ ?_⟩, hgood⟩
+    by_cases hij : i < j
+    · rw [getElem?_eq_of_take_eq htake' hij, ← getElem?_eq_of_take_eq htake (by omega : i < j + 1)]
+      exact hi
+    · exact absurd hjK (Bool.eq_false_iff.mp (hguard j (by omega) _ hcj))
+
+/-- **A view of the challenges of the ideal opening has a fold challenge in `K`** with
+probability at most `foldError`: it has one exactly when the challenges have one. -/
+theorem idealOpening_foldInKStop_le {n : Nat} (choose : List E → Vector E n × E)
+    (queries : ProbComp (List Nat)) :
+    Pr{let b ← idealOpening
+        (fun _ _ coins ↦ ∃ c, StopView coins c ∧ ∃ x ∈ c.alphas, inK x = true) choose
+        queries}[b] ≤ ENNReal.ofReal foldError := by
+  refine (prEvent_mono (idealDraws choose queries) _ _ fun y h ↦ ?_).trans
+    (idealOpening_foldInK_le choose queries)
+  obtain ⟨c, hv, hc⟩ := h
+  exact hv.exists_inK_iff.mp hc
+
+/-- The bound of `idealOpening_not_goodStop_le`, in closed form. -/
+theorem goodError_sub_foldError_add_noLaneError :
+    goodError - foldError + noLaneError = 69 / 2 ^ 192 + 1024 / 2 ^ 256 := by
+  unfold goodError foldError noLaneError
+  norm_num
+
 /-- **No good challenges complete a view of the challenges of the ideal opening** with
 probability at most `goodError`, without its term for a fold challenge in `K` (`foldError`), and
 the lane of no position. -/
@@ -513,7 +587,50 @@ theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n lo
         (fun p z coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n logInvRate p z c) choose
         queries}[b] ≤
       ENNReal.ofReal (goodError - foldError + noLaneError) := by
-  sorry -- TODO(ZK, part 2, WP-A)
+  obtain ⟨⟨-, hmax, -, -⟩, hmin⟩ := hvalid
+  dsimp only at hmax
+  unfold LeanPcs.maxVariables at hmax
+  unfold Zk.minVariables at hmin
+  obtain ⟨e, rfl⟩ : ∃ e, n = e + 5 := ⟨n - 5, by omega⟩
+  have hlow : lowBits ≤ e + 5 + 2 := by simp only [lowBits]; omega
+  -- a view that no good challenges complete: one of four events of the draws
+  have hsub : Pr{let y ← idealDraws choose queries}[∃ c, StopView y.2.2 c ∧
+        ¬goodStop (e + 5) logInvRate y.1 y.2.1 c] ≤
+      Pr{let y ← idealDraws choose queries}[(∃ x ∈ y.2.1, inK x = true) ∨
+        ((∃ i : Fin 5, IsConjugate (y.2.2.alphas.getD (i + 1) 0) (y.1.toList.getD (e + i) 0)) ∨
+          ∃ i : Fin 6, IsConjugate (y.2.1.getD (e + 1 + i) 0) (y.2.2.alphas.getD i 0)) ∨
+        LaneZero y.2.1 y.2.2.queries ∨ LaneZero y.2.1 []] := by
+    refine prEvent_mono_of_support _ _ _ fun y hy ⟨c, hv, hng⟩ ↦ ?_
+    obtain ⟨hp, hz, hα, hq⟩ := idealDraws_support hy
+    by_contra hcon
+    have hA : ∀ x ∈ y.2.1, inK x = false := fun x hx ↦
+      Bool.eq_false_iff.mpr fun h ↦ hcon (.inl ⟨x, hx, h⟩)
+    have hbad : ∀ Q : List Nat, ¬LaneZero y.2.1 Q → ∀ (e' : Nat) (h : e + 5 = e' + 5),
+        ¬Bad (h ▸ y.1) y.2.2.alphas y.2.1 Q := fun Q hlane e' h hB ↦ by
+      obtain rfl : e = e' := by omega
+      rcases hB with hB | hB | hB
+      · exact hcon (.inr (.inl (.inl hB)))
+      · exact hcon (.inr (.inl (.inr hB)))
+      · exact hlane hB
+    have hlen := hqueries _ hq
+    exact hng (goodStop_of_stopView hv (hp ▸ hchoose _) hz hA hα
+      (by simp only [lowBits]; omega) (hbad y.2.2.queries fun h ↦ hcon (.inr (.inr (.inl h))))
+      (hbad [] fun h ↦ hcon (.inr (.inr (.inr h)))))
+  refine hsub.trans ((prEvent_or_le _ _ _).trans ((add_le_add
+    (idealOpening_oodInK_le (by omega) choose queries) ((prEvent_or_le _ _ _).trans (add_le_add
+      (idealOpening_conjugate_le e choose queries) ((prEvent_or_le _ _ _).trans (add_le_add
+        (idealOpening_laneZero_le hlow (fun Q ↦ Q) choose queries fun positions hpos ↦ by
+          have := hqueries positions hpos
+          simp only [lowBits]
+          omega)
+        (idealOpening_laneZero_le hlow (fun _ ↦ []) choose queries fun _ _ ↦ by
+          simp [lowBits])))))).trans ?_))
+  rw [← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [goodError_sub_foldError_add_noLaneError]
+  norm_num
 
 /-- **A history of the stopped game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
