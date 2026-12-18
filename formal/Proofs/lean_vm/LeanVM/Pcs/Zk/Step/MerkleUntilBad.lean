@@ -18,14 +18,9 @@ open scoped ENNReal
 
 set_option warningAsError false in
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
-theorem merkleLazy_untilBad (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] := by
-  -- TODO(ZK, WP-M1): the coupled run, ported from the previous protocol's `Steps/Merkle*`.
+theorem merkleLazy_untilBad : MerkleUntilBad := by
+  intro distinguisher
+  -- TODO(ZK, WP-M1): the coupled run, from `Coupled.game` (`MerkleGame.lean`).
   sorry
 
 end LeanPcs.Zk
