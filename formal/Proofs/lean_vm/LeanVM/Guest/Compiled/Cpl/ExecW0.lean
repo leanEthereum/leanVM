@@ -19,6 +19,7 @@ public import LeanVM.Guest.CoreMode.Fam.Nodes
 public import LeanVM.Compiler.Complete.RetempSteps
 public import LeanVM.Compiler.Complete.CoreHonest
 public import LeanVM.Compiler.Sound.Pool
+public import LeanVM.Guest.Compiled.Cpl.PlacedW0
 import LeanVM.Guest.Bridge.Pair
 
 /-!
@@ -40,7 +41,8 @@ import LeanVM.Guest.Bridge.Pair
 * `execHyps_W0`: every choice of the temporaries has the same steps up to the temporaries' values
   (`steps_retemp2`), so moded, heap runs and dynamic sizes carry over (`moded_of_alike`,
   `heapRunsIn_of_alike`, `dynBufsPow_of_alike`); the budget is `steps_le_maxSteps_W0`, the words `X`
-  `guest_ext`. `runOk_W0 : RunOk W0 keyedG` given that every reference run is moded (`ModedGuest`).
+  `guest_ext`, the placed writes `ref_placed` on a run whose dead values are canonical (`Memory.DeadSlot`).
+  `runOk_W0 : RunOk W0 keyedG` given that every reference run is moded (`ModedGuest`).
 -/
 
 namespace LeanVM.Guest.Compiled.Cpl
@@ -373,12 +375,14 @@ end Heap
 def ModedGuest : Prop := ∀ r : PRef, r.Ok → r.T.Moded coreProgram
 
 /-- **The executor's hypotheses at `W0`** for a core run with its run hypotheses, exact, popping the
-honest pushes, its heap hints in its data, within a budget of committed size at most `2^30`. -/
+honest pushes, its heap hints in its data, its dead values canonical, within a budget of committed size
+at most `2^30`. -/
 theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : NodeStatement} {w : NodeWitness}
     {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} (hR : RunHyps W0 (hdrOf (statementDigest seed s)) T M)
     (hhint : T.HintsIn W0.core W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB W0.core.loop))
     (hex : T.Every (ExactAt coreProgram M.read))
     (hss : Memory.SameStreams (T.pops coreProgram M.read) (Hints.honestPushes bytecode seed s w))
+    (hdead : T.Every (Memory.DeadSlot Memory.deadList))
     {b : End.Budget} {u : End.Work} (hb : b.size u ≤ 2 ^ 30) (hc : ∀ op, Deployed.cnt T op ≤ (b.instrs op).eval u) :
     ExecHyps W0 keyedG (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) := by
   obtain ⟨ν0, hr⟩ := ref_of_run hR
@@ -396,14 +400,18 @@ theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest256} {s : No
     dynBufs := fun ν => by
       rw [reT, W0_core]
       exact dynBufsPow_of_alike (halike ν) (ref_dyn hr)
+    placed := fun ν => by
+      rw [reT, W0_core]
+      exact placedZero_of_alike (halike ν)
+        (ref_placed hr (Memory.every_deadSlot_retemp Memory.deadOk_guest T _ hdead))
     budget := fun ν => steps_le_maxSteps_W0 hb hc ν
     ext := guest_ext W0_compiled guestConds W0_core hR hhint hex hss }
 
 /-- **The core runs of the guest's nodes at `W0`**, given that every reference run is moded. -/
 theorem runOk_W0 (hM : ModedGuest) : EndExec.RunOk W0 keyedG := by
   intro seed s w hrel hlim hok hbs
-  obtain ⟨T, M, hR, hw, hc, hss, hex, hhint⟩ := guest_run_hyps_W0 seed s w hrel hlim hok hbs
-  refine ⟨T, M, hR, execHyps_W0 hM hR hhint hex hss hbs hc, hw, fun ν op => ?_⟩
+  obtain ⟨T, M, hR, hw, hc, hss, hex, hhint, hdead⟩ := guest_run_hyps_W0 seed s w hrel hlim hok hbs
+  refine ⟨T, M, hR, execHyps_W0 hM hR hhint hex hss hdead hbs hc, hw, fun ν op => ?_⟩
   rw [progCost_reT_W0]
   exact hc op
 
