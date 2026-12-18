@@ -317,6 +317,141 @@ theorem firstCoeffHit_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
   · rw [prEvent_eq_zero_of_forall_not _ _ fun l hl ↦ h ⟨hl.2.1, hl.2.2.1, hl.2.2.2.1⟩]
     exact zero_le
 
+/-- **No guess of an environment hits the first round message.** Let an environment of the game's
+moves make guesses in each step, each a batching challenge with a value, paid from a budget of
+the state on the states of an invariant it keeps. Then in the run of the strategy of the honest
+table, the masks drawn by `masksLaw`, some guess hits the first round message (`FirstCoeffHit`)
+with probability at most the budget at the start over `|E|`. -/
+theorem firstCoeff_unpredictable {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+    (data : Vector K (2 ^ n)) {σ : Type} (env : (q : GMove n) → StateT σ ProbComp q.Answer)
+    (guesses : (q : GMove n) → σ → q.Answer → σ → List (E × E)) (inv : σ → Prop)
+    (budget : σ → ℕ) (hinv : ∀ q s, inv s → ∀ z ∈ support ((env q).run s), inv z.2)
+    (hbudget : ∀ q s, inv s → ∀ z ∈ support ((env q).run s),
+      (guesses q s z.1 z.2).length + budget z.2 ≤ budget s)
+    (s : σ) (hs : inv s) :
+    Pr{let l ← masksLaw (n + 2);
+        let y ← (gameStrategy (realPick n data) logInvRate l).runTrace env s}[
+        y.1.Any (fun τ q s r s' ↦ ∃ guess ∈ guesses q s r s', FirstCoeffHit data l τ q guess)
+          s] ≤
+      budget s * (Fintype.card E : ℝ≥0∞)⁻¹ :=
+  Common.Interactive.secret_unpredictable (masksLaw (n + 2))
+    (fun l ↦ gameStrategy (realPick n data) logInvRate l) env guesses
+    (fun l τ q guess ↦ FirstCoeffHit data l τ q guess) _
+    (fun τ q guess ↦ firstCoeffHit_le hvalid data τ q guess) inv budget hinv hbudget s hs
+
+/-! ## The coefficient is the one the strategy sends -/
+
+/-- The game's form of a script is not answered along a history with an answer to `announce`. -/
+theorem not_after_iopMoves_announce {n : Nat} {α : Type}
+    (c : Rpm.Free (Move Word) Move.Answer α) (σ σ' : GHistory n) (o : E)
+    (r : Option (Vector E n × E × List E)) (c' : Rpm.Free (GMove n) GMove.Answer α) :
+    ¬(iopMoves c).After (σ ++ ⟨.announce o, r⟩ :: σ') c' := by
+  induction c generalizing σ with
+  | pure a =>
+    rw [iopMoves, Rpm.Free.after_pure_iff]
+    exact fun h ↦ absurd h.1 (by simp)
+  | query q k ih =>
+    rw [iopMoves]
+    cases σ with
+    | nil =>
+      rw [List.nil_append]
+      exact Rpm.Free.not_after_query_cons_of_ne fun h ↦ nomatch h
+    | cons y σ₀ =>
+      rw [List.cons_append, Rpm.Free.after_query_cons_iff]
+      rintro ⟨r', -, h⟩
+      exact ih r' σ₀ h
+
+/-- **After an answered announcement the strategy opens the table of one of its masks**, and
+`firstCoeff` gives the first round message's constant coefficient of that table: if the strategy
+of the honest table, answered along a history that ends with an answer to `announce` of a point
+`p` and an out-of-domain point `z'`, continues as `c`, then `c` is the prover's moves on the
+table of the data and one of the masks. -/
+theorem after_announce {n logInvRate : Nat} (data : Vector K (2 ^ n)) (o : E) (p : Vector E n)
+    (v : E) (z' : List E) (c : Rpm.Free (GMove n) GMove.Answer Unit)
+    (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n)
+    (h : (gameStrategy (realPick n data) logInvRate l).After
+      (τ ++ [⟨.announce o, some (p, v, z')⟩]) c) :
+    ∃ masks ∈ l,
+      c = iopMoves (tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (Zk.point p).toList z'
+        (Zk.table data masks)) ∧
+      ∀ ε, firstCoeff data l (τ ++ [⟨.announce o, some (p, v, z')⟩]) ε =
+        some ((prodRound (level0Fold ε (Zk.point p).toList z' (Zk.table data masks) [])).headD
+          0) := by
+  induction l generalizing τ with
+  | nil =>
+    rw [gameStrategy, Rpm.Free.after_pure_iff] at h
+    exact absurd h.1 (by simp)
+  | cons masks rest ih =>
+    rw [gameStrategy] at h
+    cases τ with
+    | nil => exact absurd h (Rpm.Free.not_after_query_cons_of_ne fun h' ↦ nomatch h')
+    | cons y τ =>
+      rw [List.cons_append, Rpm.Free.after_query_cons_iff] at h
+      obtain ⟨z, rfl, h⟩ := h
+      by_cases hacc : (z.2.all fun x ↦ !inK x) = true
+      · rw [ite_eq_left hacc, attemptMoves] at h
+        cases τ with
+        | nil =>
+          by_cases ho : o = evalWords ((realPick n data).committed masks) z.1
+          · rw [List.nil_append, ho, Rpm.Free.after_query_cons_self_iff,
+              Rpm.Free.after_nil_iff] at h
+            refine ⟨masks, List.mem_cons_self, h, fun ε ↦ ?_⟩
+            rw [List.cons_append, List.nil_append, firstCoeff_cons_plant, ite_eq_left hacc]
+            rfl
+          · exact absurd h (Rpm.Free.not_after_query_cons_of_ne fun h' ↦
+              ho (GMove.announce.inj h'))
+        | cons y' τ' =>
+          rw [List.cons_append, Rpm.Free.after_query_cons_iff] at h
+          obtain ⟨r, -, h⟩ := h
+          rcases r with _ | ⟨p', v', z''⟩
+          · exact absurd (Rpm.Free.after_pure_iff.mp h).1 (by simp)
+          · exact absurd h (not_after_iopMoves_announce _ τ' [] o _ c)
+      · rw [ite_eq_right hacc] at h
+        obtain ⟨m, hm, hc, hF⟩ := ih τ h
+        refine ⟨m, List.mem_cons_of_mem _ hm, hc, fun ε ↦ ?_⟩
+        rw [List.cons_append, firstCoeff_cons_plant, ite_eq_right hacc]
+        exact hF ε
+
+/-- **The prover's first two moves on a table**: it asks the batching challenge `ε`, then sends
+the constant coefficient of the first round polynomial of level `0`. -/
+theorem tableMoves_eq_sample_send {m logInvRate : Nat} (first : LeanPcs.Level)
+    (rest : List LeanPcs.Level) (hfold : first.whir.fold = Whir.initialFold)
+    (point oodPoint : List E) (table : Vector K (2 ^ m)) :
+    ∃ k : E → Unit → Rpm.Free (Move Word) Move.Answer Unit,
+      tableMoves (first :: rest) m logInvRate point oodPoint table =
+        .query .sample fun ε ↦
+          .query (.send ((prodRound (level0Fold ε point oodPoint table [])).headD 0)) (k ε) := by
+  obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
+  obtain rfl : fold = Whir.initialFold := hfold
+  exact ⟨_, rfl⟩
+
+/-- **The strategy sends the coefficient that `firstCoeff` gives.** On an admitted layout, the
+move that the strategy of the honest table reaches after a history that ends with an answer to
+`announce` and the batching challenge `ε` is to send the first round message's constant
+coefficient that the masks give on the history at `ε`. -/
+theorem reaches_after_sample {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
+    (data : Vector K (2 ^ n)) (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (o : E)
+    (p : Vector E n) (v : E) (z' : List E) (ε : E) (q : GMove n)
+    (h : (gameStrategy (realPick n data) logInvRate l).Reaches
+      (τ ++ [⟨.announce o, some (p, v, z')⟩] ++ [⟨.iop .sample, ε⟩]) q) :
+    ∃ x, q = .iop (.send x) ∧
+      firstCoeff data l (τ ++ [⟨.announce o, some (p, v, z')⟩]) ε = some x := by
+  obtain ⟨k, hk⟩ := h
+  obtain ⟨c, hc, hk⟩ := Rpm.Free.after_append_iff.mp hk
+  obtain ⟨masks, -, rfl, hF⟩ := after_announce data o p v z' c l τ hc
+  obtain ⟨first, rest, hladder, hfold, -⟩ := ladder_zkValid hvalid
+  have hl : zkLevels n logInvRate = first :: rest := by
+    simp only [zkLevels, hladder, Option.getD_some]
+  obtain ⟨k', hk'⟩ := tableMoves_eq_sample_send (logInvRate := logInvRate) first rest hfold
+    (Zk.point p).toList z' (Zk.table data masks)
+  rw [hl, hk'] at hk
+  have hq : Rpm.Free.query q k = .query (.iop (.send ((prodRound
+      (level0Fold ε (Zk.point p).toList z' (Zk.table data masks) [])).headD 0)))
+      fun r ↦ iopMoves (k' ε r) :=
+    Rpm.Free.after_nil_iff.mp (Rpm.Free.after_query_cons_self_iff.mp hk)
+  injection hq with hq
+  exact ⟨_, hq, hF ε⟩
+
 end LeanPcs.Zk
 
 end
