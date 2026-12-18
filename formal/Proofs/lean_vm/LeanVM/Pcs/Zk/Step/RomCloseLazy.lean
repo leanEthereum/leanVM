@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Pcs.Zk.Step.MerkleUntilBad
+public import LeanVM.Pcs.Zk.Step.M2Le
 
 /-!
 # The Merkle-lazy step
@@ -14,7 +15,7 @@ table output `true` with probabilities within `lazyError Q`, from the three part
 * `m1_le`: a leaf that is not opened keeps a uniform first hashed block given all the prover's
   moves, for good challenges (`AlgFacts.moveBlock`), so each call of `H` meets one with
   probability at most `2^-1088`;
-* `m2_le`: the low cells of every lane are masks, so two rows agree with probability at most
+* `m2_le_proved` (`M2Le.lean`): the low cells of every lane are masks, so two rows agree with probability at most
   `2^-64` in each lane.
 -/
 
@@ -28,14 +29,8 @@ theorem m1_le : M1Le := by
   -- TODO(ZK, WP-M3): after the game as a strategy (`Step/Strategy.lean`, WP-AE)
   sorry
 
-set_option warningAsError false in
-/-- `M2` is rare. -/
-theorem m2_le : M2Le := by
-  -- TODO(ZK, WP-M2)
-  sorry
-
 /-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
-theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le
+theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved
 
 end LeanPcs.Zk
 
