@@ -69,6 +69,58 @@ theorem exists_masks_moving_row {e R : ℕ} (he : 11 ≤ e) (he' : e + 7 ≤ 64)
   rw [ofFn_getD z hz, ofFn_getD αs hα] at hv
   exact ⟨ρ, h0, hv, hτ⟩
 
+/-- **The masks reach every out-of-domain value.** For an out-of-domain point `z` with no
+coordinate in `K`, and every `v`, there are masks `ρ`, zero where the layout holds the data, such
+that the table of zero data and `ρ` takes the value `v` at `z`. -/
+theorem exists_masks_oodValue {e : ℕ} (he : 2 ≤ e) (z : List E) (hz : z.length = e + 7)
+    (hzK : ∀ x ∈ z, inK x = false) (v : E) :
+    ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
+      (∀ i : Fin (2 ^ (e + 5 + 2)), (dataWord (e + 5) i).isSome → ρ[i] = 0) ∧
+        multilinearEval ((table (Vector.replicate _ 0) ρ).toList.map ofK) z = v := by
+  classical
+  set zf : Fin (e + 7) → E := fun k ↦ z.getD k 0 with hzf
+  have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦
+    notMem_range_of_inK_eq_false (hzK _ (by
+      show z.getD k 0 ∈ z
+      rw [List.getD_eq_getElem _ _ (by rw [hz]; exact k.isLt)]
+      exact List.getElem_mem _))
+  have hne1 : ∀ k, 1 - zf k ≠ 0 := fun k h ↦
+    hout k ⟨1, by rw [map_one]; exact (sub_eq_zero.mp h)⟩
+  set c : E := eqb (zf hC) false * cubeEq (fun b ↦ zf (laneC b)) (fun _ ↦ false) with hc
+  have hc0 : c ≠ 0 := by
+    refine mul_ne_zero (hne1 _) (Finset.prod_ne_zero_iff.mpr fun b _ ↦ ?_)
+    simpa using hne1 (laneC b)
+  obtain ⟨A, hA⟩ := mleK_surjective_of_two (zLo zf) (b₁ := ⟨0, by omega⟩) (b₂ := ⟨1, by omega⟩)
+    (by simp) (hout _) (hout _) (v / c)
+  obtain ⟨ρ, hρ0, hρ⟩ := exists_masks (e := e) fun x h u ↦
+    if h = false ∧ u = (fun _ ↦ false) then A x else 0
+  refine ⟨ρ, hρ0, ?_⟩
+  have hcell : ∀ x h u, cell (table (Vector.replicate (2 ^ (e + 5)) 0) ρ) x h u =
+      if h = false ∧ u = (fun _ ↦ false) then A x else 0 := fun x h u ↦ by
+    rw [cell_table]
+    split_ifs with h1 h2 h2
+    · exact absurd h1.1 (by simp [h2.1])
+    · exact dcell_replicate_zero x _
+    · rw [hρ x h u h1]; simp only [h2, and_self, ↓reduceIte]
+    · rw [hρ x h u h1]; simp only [h2, ↓reduceIte]
+  rw [← ofFn_getD z hz]
+  refine (multilinearEval_toList (n := e + 7) _ zf).trans ?_
+  rw [eval_cells', sum_bool]
+  have htrue : ∀ u, (fun x ↦ cell (table (Vector.replicate (2 ^ (e + 5)) 0) ρ) x true u) =
+      fun _ ↦ 0 := fun u ↦ funext fun x ↦ by rw [hcell]; simp
+  simp only [htrue, mleK_zero, mul_zero, Finset.sum_const_zero, add_zero]
+  rw [Finset.sum_eq_single (fun _ ↦ false) (fun u _ hu ↦ ?_) (by simp)]
+  · have hfalse : (fun x ↦ cell (table (Vector.replicate (2 ^ (e + 5)) 0) ρ) x false
+        (fun _ ↦ false)) = A := funext fun x ↦ by rw [hcell]; simp
+    rw [hfalse]
+    have hA' : mleK A (zLo zf) = v / c := hA
+    show eqb (zf hC) false * (cubeEq (fun b ↦ zf (laneC b)) (fun _ ↦ false) *
+      mleK A (zLo zf)) = v
+    rw [hA', ← mul_assoc, ← hc, mul_div_cancel₀ _ hc0]
+  · have hz0 : (fun x ↦ cell (table (Vector.replicate (2 ^ (e + 5)) 0) ρ) x false u) =
+        fun _ ↦ 0 := funext fun x ↦ by rw [hcell]; simp [hu]
+    rw [hz0, mleK_zero, mul_zero]
+
 end LeanPcs.Zk
 
 end
