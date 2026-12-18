@@ -10,8 +10,8 @@ public import Common.LeanSphincs.OverPermutation
 # Signatures as bytes, as the decoder's program writes them
 
 The program writes a value's bytes onto a tail with `bytesOnto k n` (the `k` low bytes of `n`,
-little-endian) and `digest20Onto n` (the `20` low bytes); a leanSPHINCS signature is its bytes, cut
-or padded to its length. The equation `sphincsOfBytes_eq` is the compiler's rewrite
+little-endian), `beOnto k n` (the same, big-endian) and `digest20Onto n` (the `20` low bytes); a
+leanSPHINCS signature is its bytes, cut or padded to its length. The equation `sphincsOfBytes_eq` is the compiler's rewrite
 (`Ram/Decoder/Lib.lean`).
 -/
 
@@ -47,6 +47,23 @@ theorem bytesOnto_eq_leBytes : ∀ (k n : ℕ) (tl : List UInt8),
 theorem bytesOnto_eq (k : ℕ) (v : BitVec (8 * k)) (tl : List UInt8) :
     bytesOnto k v.toNat tl = HashSig.littleEndianBytes k v ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.bytesLE_eq]
+
+/-- `k` bytes of `n`, the most significant first, before `tl`. -/
+def beOnto : ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | k + 1, n, tl => beOnto k (n >>> 8) (UInt8.ofNat n :: tl)
+
+theorem beOnto_eq : ∀ (k n : ℕ) (tl : List UInt8),
+    beOnto k n tl = (B1.Sig.leBytes n k).reverse ++ tl
+  | 0, _, _ => by simp [beOnto, B1.Sig.leBytes]
+  | k + 1, n, tl => by
+    have h1 : B1.Sig.leBytes n 1 = [UInt8.ofNat n] := by simp [B1.Sig.leBytes]
+    rw [beOnto, beOnto_eq k, Nat.add_comm k 1, ← B1.Sig.leBytes_append, h1, List.reverse_append,
+      Nat.shiftRight_eq_div_pow, pow_one]
+    simp
+
+theorem length_beOnto (k n : ℕ) (tl : List UInt8) : (beOnto k n tl).length = k + tl.length := by
+  simp [beOnto_eq]
 
 /-- The `20` low bytes of `n`, little-endian, before `tl`, written out: each byte off `n`
 itself, no loop. -/

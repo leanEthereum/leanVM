@@ -31,8 +31,8 @@ def test_reproduces_the_sphincs_known_answer():
 
 def test_the_xmss_known_answer_verifies_and_a_changed_leaf_index_does_not():
     public_key, signature = fixture(XMSS_KNOWN_ANSWER)
-    assert int.from_bytes(signature[:4], "little") == XMSS_LEAF_INDEX
+    assert int.from_bytes(signature[:4], "big") == XMSS_LEAF_INDEX
     assert lpq.xmss_verify(public_key, MESSAGE, signature) is None
-    moved = (XMSS_LEAF_INDEX + 1).to_bytes(4, "little") + signature[4:]
+    moved = (XMSS_LEAF_INDEX + 1).to_bytes(4, "big") + signature[4:]
     with pytest.raises(lpq.LeanPqError, match="does not verify"):
         lpq.xmss_verify(public_key, MESSAGE, moved)

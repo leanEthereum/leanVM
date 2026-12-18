@@ -69,7 +69,7 @@ inductive Part where
 (the last byte, for the last chain value and the last path node); these change the highest bit of
 the bytes at the other end of each field and of fields in the middle. A signature is the leaf index
 (4 bytes), the randomizer (20), 80 chain values (20 each, from byte 24) and 32 path nodes (20 each,
-from byte 1624); a public key is the root (20) and the public parameter (20). -/
+from byte 1624); a public key is the public parameter (20) and the root (20). -/
 def derivedRejects : List (String × Part × Nat × UInt8) := [
   ("leaf_index_last_byte", .sig, 3, 0x80),
   ("randomizer_last_byte", .sig, 23, 0x80),
@@ -79,8 +79,8 @@ def derivedRejects : List (String × Part × Nat × UInt8) := [
   ("first_path_node_last_byte", .sig, 1624 + 19, 0x80),
   ("middle_path_node", .sig, 1624 + 16 * 20, 0x80),
   ("last_path_node_first_byte", .sig, 1624 + 31 * 20, 0x80),
-  ("root_last_byte", .pk, 19, 0x80),
-  ("public_param_last_byte", .pk, 39, 0x80),
+  ("public_param_last_byte", .pk, 19, 0x80),
+  ("root_last_byte", .pk, 39, 0x80),
   ("message_last_byte", .msg, 39, 0x80)]
 
 /-- `bytes` with the byte at `offset` XORed with `mask`. -/

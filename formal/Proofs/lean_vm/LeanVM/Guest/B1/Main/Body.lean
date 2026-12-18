@@ -92,7 +92,7 @@ noncomputable def preOk : Bool :=
   let A := atomsIn mPre
   P.all Stmt.flat &&
   ((List.range 6).all fun v => isTouch A (.n ((val% «main» "s10#0") + v)) (.n v)) &&
-  rcConstOk A (.n (val% «main» "meta[6]")) 65536 && rcConstOk A (.n (val% «main» "meta[7]")) 2 &&
+  rcConstOk A (.n (val% «main» "meta[6]")) 4294967296 && rcConstOk A (.n (val% «main» "meta[7]")) 2 &&
   isTouch A (.n (val% «main» "s21#0")) (.n (val% «main» "n_total_g")) &&
   isMul A (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")) && isMul A (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")) &&
   isMul A (.n (val% «main» "n_total_g")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")) &&

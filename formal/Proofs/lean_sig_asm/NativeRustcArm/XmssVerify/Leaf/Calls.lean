@@ -88,8 +88,8 @@ theorem stage39 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     {m : MachineData} (h : r.AtLeaf ends m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b40Offset ∧ At40 r ends st.data)
       ⟨m, r.pc b39Offset⟩ := by
-  obtain ⟨hF, hIn, hE, hlen, h23, h27, h8, h468⟩ := h
-  have hB : Base r m := ⟨hF, hIn, h8, h468, h23, h27⟩
+  obtain ⟨hF, hIn, hE, hlen, h23, h26, h8, h468⟩ := h
+  have hB : Base r m := ⟨hF, hIn, h8, h468, h23, h26⟩
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   refine blk r hp b39_in_code (List.cons_ne_nil _ _) run_b39 hwf (match_leaf hpre hB)
     fun st hm hpc ↦ ?_

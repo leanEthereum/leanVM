@@ -106,7 +106,7 @@ theorem vec40Of_le (bs : Array UInt8) {e a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 
 theorem xmssOfClaimR_le (c : Node.Claim) :
     Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.price c ≤ claimParse := by
   have := nodeCellBytes_le c
-  have := vec40Of_le (Decoder.claimBytesArr c) (e := 40) (a := 0) (b := 0) (by norm_num) (by norm_num)
+  have := vec40Of_le (Decoder.claimBytesArr c) (e := 20) (a := 20) (b := 0) (by norm_num) (by norm_num)
   have := vec40Of_le (Decoder.claimBytesArr c) (e := 40) (a := 40) (b := 0) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.xmssOfClaimR.c0.price_eq,
     Node.length_cellBytes]

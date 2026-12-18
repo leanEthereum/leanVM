@@ -132,12 +132,12 @@ end LeanVM.Ram.Price.Dec
 The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC`, the children's
 walks `kidOutsKC`, the witness `decWitRC`), on the dictionary the replay of a valid execution of
 the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`, the decoder's
-obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl + readersWord·2^κ`,
+obligations holding. **`readers_le`**: together at most `readersConst + 106·Dl + readersWord·2^κ`,
 `2^κ` the memory's words:
 
 * the replay keeps the tables (`ReplayOK.replay`), so a word costs `1086`, a logarithm `306` and
   the fallback's price (`readOK_replayDict`);
-* the counts `main` declares are below `2^κ`, at most `16` children (`counts_valid`), each
+* the counts `main` declares are below `2^κ`, at most `32` children (`counts_valid`), each
   scheme's raw signatures at most its slots (`raws_le_slots`), and the children's claims together
   at most the regions' slots, `main`'s running counts rising (`written_mono`,
   `kidClaims_kidsR_le`);
@@ -385,7 +385,7 @@ a child's claim, a statement's claim. -/
 abbrev readersWord : ℕ := 7900000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 35400000000
+abbrev readersConst : ℕ := 68700000000
 
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
@@ -408,7 +408,7 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
         decWitRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀
           (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
             (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) ≤
-      readersConst + 58 * Dl + readersWord * 2 ^ t.logMemorySize := by
+      readersConst + 106 * Dl + readersWord * 2 ^ t.logMemorySize := by
   have hκ := logMemorySize_le hv
   have hR := readOK_replayDict hv hdl
   have hT := cellTabs_small

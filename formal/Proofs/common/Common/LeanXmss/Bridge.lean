@@ -286,10 +286,10 @@ theorem sig_randomizer :
 theorem sig_leafIndex :
     (LeanXmss.Signature.fields ⟨sig⟩).leafIndex.val = LeanXmss.Signature.leafIndex ⟨sig⟩ := by
   simp only [LeanXmss.Signature.fields, LeanXmss.Signature.leafIndex, ofBigEndian_eq_ofLittleEndian,
-    List.reverse_reverse, HashSig.ofLittleEndianBytes, BitVec.toNat_ofNat]
+    HashSig.ofLittleEndianBytes, BitVec.toNat_ofNat]
   apply Nat.mod_eq_of_lt
-  have := ofLittleEndian_lt (sig.toList.take 4)
-  simp only [List.length_take, Vector.length_toList] at this
+  have := ofLittleEndian_lt (sig.toList.take 4).reverse
+  simp only [List.length_reverse, List.length_take, Vector.length_toList] at this
   exact this
 
 /-- The signature's chain value `i` has the statement's chain value `i`'s bytes. -/

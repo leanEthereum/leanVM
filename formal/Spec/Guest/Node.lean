@@ -69,9 +69,9 @@ its message (`40`). -/
 def claimBytes (root P : List UInt8) (message : HashSig.Message) : List UInt8 :=
   root ++ P ++ message.bytes.toList
 
-/-- A leanXMSS claim's bytes, its key `root ‖ P`. -/
+/-- A leanXMSS claim's bytes, its key `P ‖ root`. -/
 def LeanXmssClaim.bytes (claim : LeanXmssClaim) : List UInt8 :=
-  claimBytes (claim.1.bytes.toList.take 20) (claim.1.bytes.toList.drop 20) claim.2
+  claimBytes (claim.1.bytes.toList.drop 20) (claim.1.bytes.toList.take 20) claim.2
 
 /-- A leanSPHINCS claim's bytes, its key `P ‖ root`. -/
 def LeanSphincsClaim.bytes (claim : LeanSphincsClaim) : List UInt8 :=
@@ -158,6 +158,13 @@ its proof's claim and its statement's deferred claim. -/
 def NodeWitness.childClaims (witness : NodeWitness) (iv : Digest256) : List ChildClaims :=
   witness.children.map fun child ↦
     ⟨statementDigest iv child.statement, child.freshClaim, child.statement.deferredClaim⟩
+
+/-- A node's weight on the size budget (`nodeBudget`). -/
+def nodeWeight (children blobRows xmss sphincs childClaims : Nat) : Nat :=
+  8200 * children + 800 * blobRows + 16 * xmss + 100 * sphincs + childClaims
+
+/-- The most a node weighs (`nodeWeight`) for `aggregate` to prove it. -/
+def nodeBudget : Nat := 200000
 
 abbrev deployedIv (guest : LeanIsaProgram) : Digest256 := fiatShamirIv (bytecodeWords guest)
 

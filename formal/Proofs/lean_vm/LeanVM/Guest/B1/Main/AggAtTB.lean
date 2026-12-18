@@ -576,7 +576,7 @@ theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert
       omega
 
 /-- **`aggregate_claims` is complete, placed, by a tree of honest shape popping the batching's hints,
-every node exact, within `aggB`**: on `1 ≤ m ≤ 16` children whose words the caller's words `Lin`
+every node exact, within `aggB`**: on `1 ≤ m ≤ 32` children whose words the caller's words `Lin`
 hold, the hints of an accepting batching, writing the batching's claim, which `Lin` holds at `g^ds`. -/
 theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
     (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert)
@@ -587,7 +587,7 @@ theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V �
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
           fn_idx% «aggregate_claims_loop2»))
     (hbs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23»)
-    {m : ℕ} (hm1 : 1 ≤ m) (hm16 : m ≤ 16) {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints}
+    {m : ℕ} (hm1 : 1 ≤ m) (hm32 : m ≤ 32) {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints}
     {out : BytecodeClaim} (hrl : h.sumcheckMessages.length = 23) (hb : Batch.batchCore cs h = some out)
     {cpi cfresh ccarried : E} {ds : ℕ} {Lin : Layout}
     (hcw : ∀ rd, MemL rd Lin → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])

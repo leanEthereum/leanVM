@@ -150,7 +150,7 @@ theorem frame0_word : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312
   norm_num [wordN]
 
 theorem frame_cell : wordN (guest_const% LX_FRAME) =
-    cellOf 7510406945838755425 3474018400290157107 := by
+    cellOf 3547239273752718945 212436070454 := by
   norm_num [wordN, cellOf, word, K.ofBits_zero]
 
 /-- **The digest row**: the two cells `digest[0..2]` hold the first `20` bytes of Keccak-256 of the
@@ -200,7 +200,7 @@ theorem xDigest_glue {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
       zeroRun ++ zeroRun : List (Tm XName)).map (Tm.eval ρ) =
       digestWords (ρ (.rnd 0)) (gdg1 (fun i => ρ (.h i)) (ρ (.rnd 1))) (gdg2 fun i => ρ (.h i))
         (gdg3 (fun i => ρ (.h i)) (word (2 ^ 32 * 1701581312) 0))
-        (cellOf 7510406945838755425 3474018400290157107) (gdg5 fun i => ρ (.h i))
+        (cellOf 3547239273752718945 212436070454) (gdg5 fun i => ρ (.h i))
         (gdg6 fun i => ρ (.h i)) (gdg7 (fun i => ρ (.h i)) (word (tailNum (e % 256) (e / 256 % 256)
           (e / 65536 % 256) (e / 16777216 % 256)) 0)) := by
     rw [← frame0_word, ← frame_cell, ← xt]
@@ -212,8 +212,8 @@ theorem xDigest_glue {rd : Reader} {ρ : XName → E} {h : Hint} {rn e : ℕ}
     ⟨_, HashSig.littleEndianBytes_ofLittleEndianBytes (by simp)⟩
   have hk' : k.val = e % 256 + 256 * (e / 256 % 256) + 65536 * (e / 65536 % 256) +
       16777216 * (e / 16777216 % 256) := by omega
-  have hh' := (xmssDigest_iff (f := 1701581312) (a := 7510406945838755425)
-    (b := 3474018400290157107) (b0 := e % 256) (b1 := e / 256 % 256) (b2 := e / 65536 % 256)
+  have hh' := (xmssDigest_iff (f := 1701581312) (a := 3547239273752718945)
+    (b := 212436070454) (b0 := e % 256) (b1 := e / 256 % 256) (b2 := e / 65536 % 256)
     (b3 := e / 16777216 % 256) ho hw hrn (by norm_num) (by norm_num) (by norm_num)
     (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
     (Nat.mod_lt _ (by norm_num)) frame_numbers hR hP hroot hM hk'

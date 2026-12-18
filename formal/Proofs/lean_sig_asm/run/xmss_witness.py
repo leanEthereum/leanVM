@@ -245,7 +245,7 @@ MEM_FNS = [("memcpy", "Common.Memcpy.code", "memcpy"), ("memset", "Common.Memset
 # of the bytes' length and the hypothesis.
 FRAMED_CONTEXT = dict(
     key="fc",
-    matches=lambda data: data == b"\x00\x12" + b"leanXMSS:h32w4T160",
+    matches=lambda data: data == b"\x00\x12leanXMSS:160-v1\x00\x00\x00",
     label="NativeRustcArm.XmssVerifyProof.framedContextLabel",
     data="NativeRustc.Xmss.frame",
     size=20,

@@ -33,11 +33,11 @@ section Data
 
 variable (pk : PublicKey) (e : LeafIndex) (m : Message) (sig : Signature)
 
-/-- `P`, the key's last twenty bytes. -/
-def xdP : List UInt8 := pk.bytes.toList.drop 20
+/-- `P`, the key's first twenty bytes. -/
+def xdP : List UInt8 := pk.bytes.toList.take 20
 
-/-- The root, the key's first twenty bytes. -/
-def xdRoot : List UInt8 := pk.bytes.toList.take 20
+/-- The root, the key's last twenty bytes. -/
+def xdRoot : List UInt8 := pk.bytes.toList.drop 20
 
 /-- The randomizer, the signature's twenty bytes from `4`. -/
 def xdR : List UInt8 := (sig.bytes.toList.drop 4).take 20

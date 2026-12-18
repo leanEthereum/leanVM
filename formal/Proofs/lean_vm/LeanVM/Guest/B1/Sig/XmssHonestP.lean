@@ -348,7 +348,7 @@ theorem xClaim_holds (hc : ∀ i < 5, LoadHolds rd p i ((cellsOfBytes (Node.Lean
 theorem xh_frame0_word : wordN (guest_const% LX_FRAME0) = word (2 ^ 32 * 1701581312) 0 := by
   norm_num [wordN]
 
-theorem xh_frame_word : wordN (guest_const% LX_FRAME) = cellOf 7510406945838755425 3474018400290157107 := by
+theorem xh_frame_word : wordN (guest_const% LX_FRAME) = cellOf 3547239273752718945 212436070454 := by
   norm_num [wordN, cellOf, word, K.ofBits_zero]
 
 theorem xh_idx_bytes {n : ℕ} (he : n < 2 ^ 32) :
@@ -393,7 +393,7 @@ theorem xDigCmd_holds : Cmd.Sat rd (xHonestAt rd p pk e m sig) xDigCmd := by
     (pk_root_bytes pk).trans xdHint_rootBytes.symm
   have hM : m.bytes.toList = (xdHint pk m).msgBytes := xdHint_msgBytes.symm
   refine (xmssDigest_iff (hv := fun i ↦ ρ (.h i)) (r := ρ (.rnd 1)) (d0 := ρ (.rnd 0))
-    (f := 1701581312) (a := 7510406945838755425) (b := 3474018400290157107) ho hw hrn (by norm_num)
+    (f := 1701581312) (a := 3547239273752718945) (b := 212436070454) ho hw hrn (by norm_num)
     (by norm_num) (by norm_num) (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num))
     (Nat.mod_lt _ (by norm_num)) (Nat.mod_lt _ (by norm_num)) frame_numbers
     (P := pk.fields.parameter) (root := pk.fields.root) (M := m) (R := sig.fields.randomizer) (k := e)

@@ -197,7 +197,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   have hv : MVals rd σ m := by rw [hσ]; exact main_core hlow (by norm_num) hb hmem
   have hO : ∀ {j : ℕ}, j ∈ mOrcIdx → σ (.n j) = mOrc m j := fun hj => hv.orc _ hj
   -- the branches
-  have hnc : m.nc ≤ 16 := hb.nc
+  have hnc : m.nc ≤ 32 := hb.nc
   have hnd : m.nd ≤ 1 := hb.nd
   have h338 : σ (.n (val% «main» "s47#1")) = 0 ↔ m.nd = 1 := by
     rw [hv.v389, e_add_eq_zero_iff]

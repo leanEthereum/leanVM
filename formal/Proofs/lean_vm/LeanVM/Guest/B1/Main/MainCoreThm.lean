@@ -91,10 +91,10 @@ theorem keccak_isSome {σ : Val} {ins : List V} {f : KeccakFlags} (hl : ins.leng
   exact Option.isSome_iff_exists.mpr ⟨_, (keccakInput_noVal hv (cellsOf (ins.map σ)) _).mpr ⟨htz, hsl, rfl⟩⟩
 
 set_option maxRecDepth 20000 in
-/-- **`main`'s honest valuation holds** on a memory defined below `M` words, at least `17`, holding
+/-- **`main`'s honest valuation holds** on a memory defined below `M` words, at least `33`, holding
 `main`'s words, its counts below `M`. -/
 theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
-    (hl : Sig.MemOK rd M) (hM : 17 ≤ M) (hb : MainBounds M m)
+    (hl : Sig.MemOK rd M) (hM : 33 ≤ M) (hb : MainBounds M m)
     (hm : MainMem rd m) : MVals rd (mσ rd m) m := by
   have hok := mainc_ok
   unfold mainCOk at hok
@@ -293,7 +293,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       rw [hk] at hlt
       simp only [rcPairs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hp
       rcases hp with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rw [h1, h2] at hg ⊢ <;> rw [h2] at hlt
-      · exact rc_side hl v6 (by rw [gC (val% «main» "s16#0") (word 65536 0) (mD rfl), word_g16]) hb.nc
+      · exact rc_side hl v6 (by rw [gC (val% «main» "s16#0") (word 4294967296 0) (mD rfl), word_g32]) hb.nc
           (by omega) hlt hg
       · exact rc_side hl v7 (by rw [gC (val% «main» "s17#0") (word 2 0) (mD rfl), word_g1]) hb.nd
           (by omega) hlt hg

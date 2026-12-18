@@ -6,10 +6,10 @@ public import NativeRustcX64.XmssVerify.Leaf.Keep
 # The leaf's stages (x86-64)
 
 One theorem per block `b45` to `b50`, each with its call: the ends copied to `1136` (`stage46`),
-the leaf's address at `432` and the leaf's hasher at `2736` zeroed (`stage47`), updated with `P`,
-the address and the ends (`stage_update`, for `b47`, `b48`, `b49`), finalized to `192`
+the leaf's address at `440` and the leaf's hasher at `2736` zeroed (`stage47`), updated with `P`,
+the address and the ends (`stage_update`, for `b47`, `b48`, `b49`), finalized to `200`
 (`stage51`). `Mid ends m`: the frame, the inputs, the carried bytes, R15 and RBX and the ends at
-`1136`. `Hashing ends x m`: also R14 and the address at `432`, and the hasher at `2736` has
+`1136`. `Hashing ends x m`: also R14 and the address at `440`, and the hasher at `2736` has
 absorbed `x`.
 -/
 
@@ -24,14 +24,14 @@ public section
 ends' copy at `1136`. -/
 @[expose] def Mid (r : Run) (ends : List (List UInt8)) (m : MachineData) : Prop :=
   ends.flatten.length = 1600 ∧ r.Frame m ∧ r.Inputs m ∧ r.Carry m ∧
-    Run.RegIs m .r15 (r.off 172) ∧ Run.RegIs m .rbx (r.off 1136) ∧
+    Run.RegIs m .r15 (r.off 180) ∧ Run.RegIs m .rbx (r.off 1136) ∧
       BytesAt m.dmem (r.off 1136) ends.flatten
 
-/-- While hashing: also R14 the hasher's address, the leaf's address at `432`, the hasher at
+/-- While hashing: also R14 the hasher's address, the leaf's address at `440`, the hasher at
 `2736` having absorbed `x`. -/
 @[expose] def Hashing (r : Run) (ends : List (List UInt8)) (x : List UInt8) (m : MachineData) :
     Prop :=
-  Mid r ends m ∧ Run.RegIs m .r14 (r.off 2736) ∧ BytesAt m.dmem (r.off 432) (adrs 1 r.e 0 0) ∧
+  Mid r ends m ∧ Run.RegIs m .r14 (r.off 2736) ∧ BytesAt m.dmem (r.off 440) (adrs 1 r.e 0 0) ∧
     HasherAt r m 2736 x
 
 variable [Labels] in
@@ -59,7 +59,7 @@ theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have h2 : (reg st.data .rdx).toNat = 1600 := toNat_of_lit hm rfl (by decide)
   have hbx : Run.RegIs st.data .rbx (r.off 1136) := regIs_ptr (o := 1136) hm rfl
-  have h15' : Run.RegIs st.data .r15 (r.off 172) := regIs_ptr (o := 172) hm rfl
+  have h15' : Run.RegIs st.data .r15 (r.off 180) := regIs_ptr (o := 180) hm rfl
   have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; decide)
   have hB' := r.bytesAt_kept hpre hm hwf (by rw [length_be32]; decide) hB
     (by rw [length_be32]; decide)
@@ -76,7 +76,7 @@ theorem stage46 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
     r.bytesAt_of_call hpre hc' (by decide) (by decide) hout (by rw [length_be32]; decide)
       (by rw [length_be32]; decide) hB'⟩
 
-/-- **`b46`**: the leaf's address `adrs(1, e, 0, 0)` at `432`, `memset(2736, 0, 344)`, the
+/-- **`b46`**: the leaf's address `adrs(1, e, 0, 0)` at `440`, `memset(2736, 0, 344)`, the
 leaf's hasher. -/
 theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Mid r ends m) (hB : BytesAt m.dmem (r.off 12) (be32 r.e)) :
@@ -90,17 +90,17 @@ theorem stage47 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   have h0 : Run.RegIs st.data .rdi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have h14 : Run.RegIs st.data .r14 (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have hbx' : Run.RegIs st.data .rbx (r.off 1136) := regIs_ptr (o := 1136) hm rfl
-  have h15' : Run.RegIs st.data .r15 (r.off 172) := regIs_ptr (o := 172) hm rfl
+  have h15' : Run.RegIs st.data .r15 (r.off 180) := regIs_ptr (o := 180) hm rfl
   have h1 : Run.RegIs st.data .rsi (BitVec.ofNat 64 0) := regIs_lit hm rfl
   have h2 : (reg st.data .rdx).toNat = 344 := toNat_of_lit hm rfl (by decide)
   have hE' := r.bytesAt_kept hpre hm hwf (by omega) hE (by rw [hEl]; decide)
-  have hA : BytesAt st.data.dmem (r.off 432) (adrs 1 r.e 0 0) := by
-    have e1 := frame_write_val hm (o := 432) (n := 1) (v := .lit 0) (by decide) (by decide)
-    have e2 := frame_write_val hm (o := 433) (n := 8) (v := .lit 0) (by decide) (by decide)
-    have e3 := frame_write_val hm (o := 441) (n := 1) (v := .lit 1) (by decide) (by decide)
-    have e4 := frame_write_load hm (o := 442) (o' := 12) (n := 4) (by decide) (by decide)
+  have hA : BytesAt st.data.dmem (r.off 440) (adrs 1 r.e 0 0) := by
+    have e1 := frame_write_val hm (o := 440) (n := 1) (v := .lit 0) (by decide) (by decide)
+    have e2 := frame_write_val hm (o := 441) (n := 8) (v := .lit 0) (by decide) (by decide)
+    have e3 := frame_write_val hm (o := 449) (n := 1) (v := .lit 1) (by decide) (by decide)
+    have e4 := frame_write_load hm (o := 450) (o' := 12) (n := 4) (by decide) (by decide)
       (length_be32 r.e) (by decide) hB
-    have e5 := frame_write_val hm (o := 446) (n := 8) (v := .lit 0) (by decide) (by decide)
+    have e5 := frame_write_val hm (o := 454) (n := 8) (v := .lit 0) (by decide) (by decide)
     rw [bytes_lit, show (List.range 1).map (byteOf (BitVec.ofNat 64 0)) = [0] by decide] at e1
     rw [bytes_lit, show (List.range 8).map (byteOf (BitVec.ofNat 64 0)) = List.replicate 8 0 by
       decide] at e2 e5
@@ -130,15 +130,15 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
     {ends : List (List UInt8)} {x : List UInt8} {m : MachineData} (h : Hashing r ends x m)
     {o n : Nat} {y : List UInt8} (hy : BytesAt m.dmem (r.off o) y) (hyl : y.length = n)
     (ho : o + n ≤ 2736) (hw : Run.frameWrites S = true)
-    (hk : (Run.noWriteIn S 152 40 && Run.noWriteIn S 4336 2264 && Run.noWriteIn S 632 8 &&
-      Run.noWriteIn S 640 8) = true)
-    (hk' : (Run.noWriteIn S 1136 1600 && Run.noWriteIn S 432 22 && Run.noWriteIn S 2736 344 &&
+    (hk : (Run.noWriteIn S 160 40 && Run.noWriteIn S 4336 2264 && Run.noWriteIn S 640 8 &&
+      Run.noWriteIn S 276 4) = true)
+    (hk' : (Run.noWriteIn S 1136 1600 && Run.noWriteIn S 440 22 && Run.noWriteIn S 2736 344 &&
       Run.noWriteIn S o n) = true)
     (hsp : S.reg .rsp = some (.ptr 0 (-8))) (h0 : S.reg .rdi = some (.ptr 0 ((2736 : Nat) : Int)))
     (h1 : S.reg .rsi = some (.ptr 0 (o : Int))) (h2 : S.reg .rdx = some (.lit n))
     (h14 : S.reg .r14 = some (.ptr 0 ((2736 : Nat) : Int)))
     (hbx : S.reg .rbx = some (.ptr 0 ((1136 : Nat) : Int)))
-    (h15 : S.reg .r15 = some (.ptr 0 ((172 : Nat) : Int))) :
+    (h15 : S.reg .r15 = some (.ptr 0 ((180 : Nat) : Int))) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc (j + ds.length) ∧
       Hashing r ends (x ++ y) st.data) ⟨m, r.pc j⟩ := by
   obtain ⟨⟨hEl, hF, hI, hC, h150, hbx0, hE⟩, h140, hA, hH⟩ := h
@@ -178,7 +178,7 @@ theorem stage_update (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ds : 
       ⟨_, Hasher.bytesAt_bytesOf (r.frame_mapped hpre hF2.2.2.2 (a := 2736) (n := 344)
         (by decide)).1, hP⟩⟩⟩
 
-/-- **`b50`**: `finalize(192, 2736)`, the leaf's 32 bytes, its first 20 the leaf. -/
+/-- **`b50`**: `finalize(200, 2736)`, the leaf's 32 bytes, its first 20 the leaf. -/
 theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : List (List UInt8)}
     {m : MachineData} (h : Hashing r ends (r.pp ++ adrs 1 r.e 0 0 ++ ends.flatten) m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b51Offset ∧
@@ -188,7 +188,7 @@ theorem stage51 (hp : Placed code r.k) (hc : Callees) (hpre : r.Pre) {ends : Lis
   refine blk r hp b50_in_code (List.cons_ne_nil _ _) run_b50 hwf (fun _ _ ↦ rfl)
     (match_S hpre hF hbx h14 h15 _ _) fun st hm hpc ↦ ?_
   obtain ⟨hc', hI', hC'⟩ := keep_block hpre hF hI hC hm hwf rfl (by decide) (by decide)
-  have h0 : Run.RegIs st.data .rdi (r.off 192) := regIs_ptr (o := 192) hm rfl
+  have h0 : Run.RegIs st.data .rdi (r.off 200) := regIs_ptr (o := 200) hm rfl
   have h1 : Run.RegIs st.data .rsi (r.off 2736) := regIs_ptr (o := 2736) hm rfl
   have hH' := hH.keep fun bs hl hb ↦
     r.bytesAt_kept hpre hm hwf (by rw [hl]; decide) hb (by rw [hl]; decide)

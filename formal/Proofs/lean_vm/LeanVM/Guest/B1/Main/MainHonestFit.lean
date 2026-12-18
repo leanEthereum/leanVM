@@ -212,7 +212,7 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
       (s.claims.sphincs ++ (sPlan s w).duplicates).length := by
     simpa [sPlan] using raw_le_table s.claims.sphincs _ _ (sPlan_held hl.signatureClaimsHeld)
   simp only [List.length_append] at hc hx hs
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hl.children_le_sixteen, ?_, ?_, daPick_le, fun h => ?_, fun h => ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hl.children_le, ?_, ?_, daPick_le, fun h => ?_, fun h => ?_, ?_⟩
   · show s.claims.xmss.length < 2 ^ 23; omega
   · show (xPlan s w).duplicates.length < 2 ^ 23; omega
   · show w.xmssSignatures.length < 2 ^ 23; omega

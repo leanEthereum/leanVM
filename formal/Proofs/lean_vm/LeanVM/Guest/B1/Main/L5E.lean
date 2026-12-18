@@ -135,7 +135,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       ((hm fs fp iv s w).l5Args 1) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
-  have hnc16 := hl.children_le_sixteen
+  have hnc32 := hl.children_le
   have hk := fun c (hc : c < w.children.length) => kidOk (fs := fs) (fp := fp) hbl hn hl hc
   refine (mainGoalL5TBR fs cert SB hS.main.st hbl hn hl hX h0).with_total.monoM le_rfl
     fun rd _ hM t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L5From.mono (fun _ _ h => h.1) (fun _ _ h => h.1) _ _ t hT, htot⟩, ?_⟩,
@@ -161,7 +161,7 @@ theorem mainGoalsRR_l6E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       ((hm fs fp iv s w).l6Args 1) (Returns [])
       (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P6 (mainBsH fs SB SK Bv s w).B6 := by
   intro h0
-  have hnc16 := hl.children_le_sixteen
+  have hnc32 := hl.children_le
   refine (mainGoalL6TBR fs cert hbl hn hl hV h0).with_total.monoM le_rfl
     fun rd _ _ t rets hv ⟨hT, htot⟩ => ⟨⟨⟨L6From.mono (fun _ _ h => h.1.1) _ _ t hT, htot⟩, ?_⟩,
       l6From_every (fun _ _ h => h.2) _ _ t _ _ hv hT⟩

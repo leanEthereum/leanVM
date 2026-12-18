@@ -46,7 +46,7 @@ fn the_known_answer_verifies_and_a_changed_leaf_index_does_not() {
 
     // The same bytes with the next leaf index do not verify: the digest binds the leaf index.
     let mut moved = bytes.clone();
-    moved[..4].copy_from_slice(&(KNOWN_LEAF_INDEX + 1).to_le_bytes());
+    moved[..4].copy_from_slice(&(KNOWN_LEAF_INDEX + 1).to_be_bytes());
     let moved = Signature::from_bytes(&moved).unwrap();
     assert_eq!(
         public_key.verify(&message(), &moved),

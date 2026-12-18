@@ -234,7 +234,7 @@ words, its obligations holding, an input of `n` numbers and an output of `o`, th
 the input read (`1100` a number, `25000` each of the guest's at most `140000` `KECCAK` instructions,
 `keccakCount_guest_le`), the baby-step tables (`2^33`, once), the powers table, the lane table
 (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every bound
-off the lane table), the sites' cells, the readers and the children's walks (`readers_le`, `60`
+off the lane table), the sites' cells, the readers and the children's walks (`readers_le`, `108`
 fallback logarithms of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
 -/
 
@@ -247,7 +247,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest LeanVM.Guest.De
 
 /-- The decoder's constant price: the baby-step tables, the readers', the program's `KECCAK`
 instructions read, the rest. -/
-def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 25000 * 140000 + 381600000
+def decConst : ℕ := 2 ^ 33 + readersConst + 108 * dlB + 25000 * 140000 + 381600000
 
 /-- **The decoder's price** on a valid execution of the guest, its obligations holding. -/
 theorem decoderPrice_le (hD : End.DecoderObligations) {input : PublicInput}

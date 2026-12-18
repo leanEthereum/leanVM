@@ -19,7 +19,7 @@ sphincs_key.public_key().verify(&message, &signature)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, little-endian, which `xmss::Signature::leaf_index()` returns.
+- Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian, which `xmss::Signature::leaf_index()` returns.
 - leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
@@ -65,7 +65,7 @@ assert_eq!(received.xmss_claims(), root.xmss_claims());
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- `aggregate` verifies raw signatures before proving and takes at most `MAX_CHILDREN` (16) children. The result proves the union of their claims.
+- `aggregate` verifies raw signatures before proving and takes at most `MAX_CHILDREN` (32) children within the size budget ([Proving](../README.md#proving)). The result proves the union of their claims.
 - `aggregate_only` takes the claims the result proves too, in any order; each must be one the inputs cover.
 - `to_bytes` is the proof alone: send the claims alongside it, or let the receiver rebuild them.
 - `Aggregate::from_bytes` accepts exactly the claims passed, in any order, and fails otherwise.

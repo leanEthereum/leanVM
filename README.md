@@ -60,7 +60,7 @@ leanVM is designed for security:
 
 | folder                           |         lines¹ | what                                                                                |
 | -------------------------------- | -------------: | ----------------------------------------------------------------------------------- |
-| [`Spec/`](/formal/Spec/)         |          4,376 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
+| [`Spec/`](/formal/Spec/)         |          4,383 | the full specification (leanVM prover/verifier, leanSPHINCS, leanXMSS, leanDA) |
 | [`Security/`](/formal/Security/) |            526 | proves the security of the aggregation²                                             |
 | [`Bridge/`](/formal/Bridge/)     |          7,264 | proves (some of) the compiled Rust complies with the spec                           |
 | [`Proofs/`](/formal/Proofs/)     | doesn't matter | the proofs, checked by Lean's kernel                                                |
@@ -91,7 +91,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`58a2b86`](https://github.com/ethereum/lean-xmss/tree/58a2b86475946f5d0bce7545176193f5cce332e5).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`627950c`](https://github.com/ethereum/lean-xmss/tree/627950c605b243fa4abbf5942ec8037e30951586).
 
 ```bash
 cargo leanvm-bench aggregate --xmss 1300 --log-inv-rate 2 --repeat 3
@@ -109,7 +109,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`27c690a`](https://github.com/ethereum/lean-sphincs/tree/27c690a43fef4df2077002ab50bbbd0fd5c79f49).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`d06a1ad`](https://github.com/ethereum/lean-sphincs/tree/d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f).
 
 ```bash
 cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3

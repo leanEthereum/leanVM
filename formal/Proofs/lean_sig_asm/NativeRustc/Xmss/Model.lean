@@ -56,10 +56,10 @@ def chain (pp : List UInt8) (e : UInt32) (i start steps : Nat) (value : List UIn
 def wotsLeafHash (pp : List UInt8) (e : UInt32) (ends : List (List UInt8)) : List UInt8 :=
   th pp (adrs 1 e 0 0) ends.flatten
 
-/-- `CONTEXT`, the 18 ASCII bytes `leanXMSS:h32w4T160`. -/
+/-- `CONTEXT`, 18 bytes: the 15 ASCII bytes `leanXMSS:160-v1`, then 3 zero bytes. -/
 def context : List UInt8 :=
-  [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x68, 0x33, 0x32, 0x77, 0x34, 0x54, 0x31,
-    0x36, 0x30]
+  [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x31, 0x36, 0x30, 0x2d, 0x76, 0x31, 0x00,
+    0x00, 0x00]
 
 /-- `FRAME`, `keccak256::frame(&CONTEXT)`: `0 | 18 | CONTEXT`. -/
 def frame : List UInt8 := [0, 18] ++ context
@@ -135,13 +135,13 @@ def verify (pk : PublicKey) (message : List UInt8) (sig : Signature) : Bool :=
 
 /-! ## Parsing -/
 
-/-- `LeanXmssPublicKey::from_bytes`: the root, then the public parameter. -/
-def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.take 20, bytes.drop 20⟩
+/-- `LeanXmssPublicKey::from_bytes`: the public parameter, then the root. -/
+def PublicKey.fromBytes (bytes : List UInt8) : PublicKey := ⟨bytes.drop 20, bytes.take 20⟩
 
-/-- `LeanXmssSignature::from_bytes`: the leaf index (four bytes, little-endian), the randomizer,
+/-- `LeanXmssSignature::from_bytes`: the leaf index (four bytes, big-endian), the randomizer,
 the 80 chain values and the 32 path nodes. -/
 def Signature.fromBytes (bytes : List UInt8) : Signature :=
-  ⟨u32Of (bytes.take 4), slice bytes 4 20, (List.range 80).map fun i ↦ slice bytes (24 + 20 * i) 20,
+  ⟨u32Of (bytes.take 4).reverse, slice bytes 4 20, (List.range 80).map fun i ↦ slice bytes (24 + 20 * i) 20,
     (List.range 32).map fun j ↦ slice bytes (1624 + 20 * j) 20⟩
 
 /-! ## The wrapper (`rustc/xmss.rs`) -/

@@ -110,11 +110,14 @@ def limits (c : Case) : List (String × Bool) :=
         | some (layout, _) => decide (minChildStackLog ≤ layout.stackLog)
         | none => true),
       (s!"child {i}'s stream is at most {childStreamCap} scalars",
-        ((childRead bytecode c.iv ch).map (·.scalars.length)).getD 0 ≤ childStreamCap),
-      (s!"child {i}'s lists are below 2^16", ch.statement.claims.xmss.length < 2 ^ 16 &&
-        ch.statement.claims.sphincs.length < 2 ^ 16)] : List (String × Bool))) ++
-  ([("at most 16 children", w.children.length ≤ 16),
-    ("the coverage table below 2^16", coverageSlots w < 2 ^ 16)] :
+        ((childRead bytecode c.iv ch).map (·.scalars.length)).getD 0 ≤ childStreamCap)] :
+      List (String × Bool))) ++
+  ([(s!"at most {Batch.maxRecursions} children", w.children.length ≤ Batch.maxRecursions),
+    ("within the size budget",
+      nodeWeight w.children.length ((w.daMatrix.map fun p => p.2.rows.length).getD 0)
+        w.xmssSignatures.length w.sphincsSignatures.length
+        (w.children.map fun ch =>
+          ch.statement.claims.xmss.length + ch.statement.claims.sphincs.length).sum ≤ nodeBudget)] :
     List (String × Bool))
 
 def showLimbs (x : E) : String :=

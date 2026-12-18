@@ -6,7 +6,7 @@
 //! messages. Building a key hashes the first `2^10` one-time keys of the top tree, about 629
 //! thousand Keccak permutations, and the key keeps them for signing.
 //! Public keys and messages are 40 bytes; signatures are fixed-size byte arrays. A leanXMSS
-//! signature's first four bytes are its leaf index, little-endian. Secret keys, VRF
+//! signature's first four bytes are its leaf index, big-endian. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.
 const std = @import("std");
@@ -25,7 +25,7 @@ pub const sphincs_signature_len = 6772;
 pub const vrf_root_len = 40;
 /// The slot's 40-byte secret, then its leaf's 32 40-byte siblings.
 pub const vrf_proof_len = 1320;
-/// The most child aggregates one `Aggregate.create` call accepts.
+/// The most child aggregates one `Aggregate.create` call accepts. The size budget admits fewer.
 pub const max_children = c.LPQ_MAX_CHILDREN;
 
 pub const PublicKey = [public_key_len]u8;

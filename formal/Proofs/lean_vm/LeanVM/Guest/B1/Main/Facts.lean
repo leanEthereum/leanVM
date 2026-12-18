@@ -64,7 +64,7 @@ theorem word_winTab : word 133823759239872512 0 = gen ^ winTabAt := by
 /-- **What a run of `main`'s body gives.** -/
 structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   counts : ∀ v ∈ [0, 1, 2, 3, 4, 5], σ (.n v) = gen ^ lg σ v ∧ lg σ v < 2 ^ 32
-  kids : σ (.n (val% «main» "meta[6]")) = gen ^ lg σ 6 ∧ lg σ 6 ≤ 16
+  kids : σ (.n (val% «main» "meta[6]")) = gen ^ lg σ 6 ∧ lg σ 6 ≤ 32
   direct : σ (.n (val% «main» "meta[7]")) = gen ^ lg σ 7 ∧ lg σ 7 ≤ 1
   lxs : σ (.n (val% «main» "lx_slots_g")) = gen ^ (lg σ 0 + lg σ 1)
   lss : σ (.n (val% «main» "lean_sphincs_slots_g")) = gen ^ (lg σ 3 + lg σ 4)
@@ -190,7 +190,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     obtain ⟨e, he, hv'⟩ := hc v hv
     obtain ⟨h1, h2⟩ := pow_lg (by omega) hv'
     exact ⟨h1, by omega⟩
-  obtain ⟨e6, he6, h6⟩ := rcConst_sound hm (by norm_num) word_g16 prc6 atP
+  obtain ⟨e6, he6, h6⟩ := rcConst_sound hm (by norm_num) word_g32 prc6 atP
   obtain ⟨e7, he7, h7⟩ := rcConst_sound hm (by norm_num) word_g1 prc7 atP
   obtain ⟨e42, he42, h42⟩ := load_gpow hm (touch_sound prc42 atP)
   obtain ⟨l6, r6⟩ := pow_lg (by omega) h6

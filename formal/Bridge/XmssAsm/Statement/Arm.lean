@@ -48,7 +48,7 @@ abbrev roundConstsSize : Nat := roundConstsBytes.length
 
 /-- The label of the framed context `FRAME` (`0 | 18 | CONTEXT`, 20 bytes) in rustc's AArch64 data, whose first
 16 bytes the digest's input copies from `.rodata`. -/
-abbrev framedContextLabel : String := ".Lanon.c48eeebe51df58ee18da8956fd5a3c7c.0"
+abbrev framedContextLabel : String := ".Lanon.810959939c50a2dc974efe8625271b19.0"
 
 /-- The 20 bytes rustc's assembly holds at the framed context's label, in leanXMSS's program. -/
 abbrev framedContextTable : List UInt8 :=
@@ -57,7 +57,7 @@ abbrev framedContextTable : List UInt8 :=
 /-- Byte length of the part of the framed context that the code reads. -/
 abbrev framedContextSize : Nat := 16
 
-/-- The first 16 bytes of the framed context (`0 | 18 | leanXMSS:h32w`): the digest's input copies them
+/-- The first 16 bytes of the framed context (`0 | 18 | leanXMSS:160-v`): the digest's input copies them
 from `.rodata`, and the code writes the last four bytes as an immediate. -/
 abbrev framedContextBytes : List UInt8 :=
   framedContextTable.take framedContextSize
