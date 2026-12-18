@@ -34,10 +34,10 @@ open scoped ENNReal
 /-- The freshness term is within a quarter of the room of `leafBadError`, beside the calls. -/
 theorem freshError_le_quarter (Q : Nat) : freshError Q ≤ ((Q : ℝ) + 2 ^ 80) / 2 ^ 191 := by
   unfold freshError
-  have h : (16 : ℝ) / 2 ^ 128 = 2 ^ 67 / 2 ^ 191 := by norm_num
+  have h : (20 : ℝ) / 2 ^ 128 = 20 * 2 ^ 63 / 2 ^ 191 := by norm_num
   rw [h, ← add_div]
   refine div_le_div_of_nonneg_right ?_ (by positivity)
-  linarith [show (2 : ℝ) ^ 40 + 2 ^ 67 ≤ 2 ^ 80 by norm_num]
+  linarith [show (2 : ℝ) ^ 40 + 20 * 2 ^ 63 ≤ 2 ^ 80 by norm_num]
 
 /-- The term of the proofs of work is within a quarter of the room of `leafBadError`. -/
 theorem grindError_le_quarter : grindError ≤ 2 ^ 80 / 2 ^ 191 := by
