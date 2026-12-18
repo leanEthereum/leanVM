@@ -21,7 +21,7 @@ end there.
 * **The stopped strategy** (`tableMovesStop`, `gameStrategyStop`), its bad histories
   (`GBadStop`) and its environment (`openDriverStop`, `gameMoveStop`, `gameEnvStop`).
 * **The statements.** `tableMovesStop_add_invisible` (an invisible table does not change the
-  stopped moves), `gameStrategyStop_fixedAnswerEquiv` (Lemma E), `run_le_idealStop` (the run
+  stopped moves), `run_le_idealStop` (the run
   against the ideal opening), `exists_good_completion` and `idealOpening_not_goodStop_le` (the
   bound of the ideal event, with no term for a fold challenge in `K`), and the leaves' forms
   `LeafBadStop`, `LeafOpenStop`, `idealOpening_leafOpenStop_le`.
@@ -189,7 +189,132 @@ theorem GBadStop.gBad {n logInvRate : Nat} {data : Vector K (2 ^ n)} {history : 
   · exact .inr ⟨o, p, v, z', hmem, .inr (.inr fun ⟨coins, hg, hw⟩ ↦
       h ⟨coins, hg, hw.withinStop⟩)⟩
 
-set_option warningAsError false in
+/-! ### An invisible table does not change the stopped moves -/
+
+/-- The stopped script of scalars sent, then a continuation: the scalars, then the stopped
+continuation. -/
+theorem stopScript_sendList_bind {β : Type} [Inhabited β] (s n : Nat) (F : Unit → Script β) :
+    ∀ xs : List E, stopScript s n ((Script.sendList xs).bind F) =
+      (Script.sendList xs).bind fun u ↦ stopScript s n (F u)
+  | [] => rfl
+  | x :: xs => congrArg (Script.send x) (stopScript_sendList_bind s n F xs)
+
+/-- The stopped script of a proof of work, then a continuation: the proof of work, then the
+stopped continuation. -/
+theorem stopScript_grindBits_bind {β : Type} [Inhabited β] (s n bits : Nat)
+    (F : Unit → Script β) :
+    stopScript s n ((Script.grindBits bits).bind F) =
+      (Script.grindBits bits).bind fun u ↦ stopScript s n (F u) := by
+  by_cases hb : bits = 0
+  · have : Script.grindBits bits = Script.ret () := by simp [Script.grindBits, hb]
+    rw [this]
+    rfl
+  · have : Script.grindBits bits = Script.grind (Script.ret ()) := by
+      simp [Script.grindBits, hb]
+    rw [this]
+    rfl
+
+/-- **Two stopped scripts that ask a checked challenge are followed alike**, if their stopped
+continuations are at each challenge outside `K`: at a challenge in `K` both return. -/
+theorem same_stop_sample (G₁ G₂ : E → Script Unit) (ws₁ ws₂ : List Word) (k : Nat)
+    (P : History → Prop)
+    (hk : ∀ c t, P (⟨.sample, c⟩ :: t) → inK c = false →
+      Same ((stopScript 0 k (G₁ c)).moves id ws₁) ((stopScript 0 k (G₂ c)).moves id ws₂) t) :
+    ∀ h, P h → Same ((stopScript 0 (k + 1) (Script.sampleE.bind G₁)).moves id ws₁)
+      ((stopScript 0 (k + 1) (Script.sampleE.bind G₂)).moves id ws₂) h := by
+  intro h hh
+  refine same_query P (fun c t hP' ↦ ?_) h hh
+  change E at c
+  show Same ((if inK c then Script.ret default else stopScript 0 k (G₁ c)).moves id ws₁)
+    ((if inK c then Script.ret default else stopScript 0 k (G₂ c)).moves id ws₂) t
+  by_cases hK : inK c = true
+  · rw [ite_eq_left hK, ite_eq_left hK]
+    exact ⟨fun _ ↦ Iff.rfl, fun _ ↦ Iff.rfl⟩
+  · rw [ite_eq_right hK, ite_eq_right hK]
+    exact hk c t hP' (by simpa using hK)
+
+/-- **The fold challenges so far are the first of `alphas`**, from the `i`-th, for `k` more, up
+to the first in `K`, and the matrix `0` is opened inside `queries`. -/
+def LevelPStop (queries : List Nat) (alphas : List E) (i k : Nat) (h : History) : Prop :=
+  (∀ j < k, ∀ c, (challengesOf h)[j]? = some c →
+    (∀ j' ≤ j, ∀ c', (challengesOf h)[j']? = some c' → inK c' = false) →
+    alphas[i + j]? = some c) ∧ Within0 queries h
+
+/-- **The stopped fold rounds of level `0`** on two tables whose folded tables differ by a table
+`q` with zero messages and a zero end are followed alike, as `ground_same`. -/
+theorem ground_sameStop (bits : Nat) (cont : Array E × Array E → Script Unit)
+    (queries : List Nat) (a₁ a₂ : Word) (rest : List Word) (hrows : ∀ x ∈ queries, a₁ x = a₂ x)
+    (epsilon : E) (point oodPoint : List E) {m : Nat} (delta : Vector K (2 ^ m))
+    (alphas : List E)
+    (hr : ∀ i < Whir.initialFold, ∀ x ∈ LeanVM.Prover.wire none (LeanVM.Prover.prodRound
+      (level0Fold epsilon point oodPoint delta (alphas.take i))), x = 0)
+    (hf : ∀ x ∈ (level0Fold epsilon point oodPoint delta
+      (alphas.take Whir.initialFold)).2.toList, x = 0) :
+    ∀ (k i : Nat) (w p q p₂ : Array E) (h : History), i + k = Whir.initialFold →
+      (w, q) = level0Fold epsilon point oodPoint delta (alphas.take i) → ArrayPlus p₂ p q →
+      LevelPStop queries alphas i k h →
+      Same ((stopScript 0 k ((LeanPcs.Prover.groundFoldRounds bits k w p).bind cont)).moves id
+          (a₁ :: rest))
+        ((stopScript 0 k ((LeanPcs.Prover.groundFoldRounds bits k w p₂).bind cont)).moves id
+          (a₂ :: rest)) h := by
+  intro k
+  induction k with
+  | zero =>
+    intro i w p q p₂ h hik hst hplus hP
+    have hi : i = Whir.initialFold := by omega
+    subst hi
+    have hq : ∀ x ∈ q.toList, x = 0 := by
+      have := hf
+      rw [← hst] at this
+      exact this
+    rw [stopScript_zero, stopScript_zero, hplus.eq_of_zero hq]
+    exact moves_same queries a₁ a₂ hrows (cont (w, p)) rest h hP.2
+  | succ k ih =>
+    intro i w p q p₂ h hik hst hplus hP
+    have hi6 : i < Whir.initialFold := by omega
+    have hmsg := wire_prodRound_plus w hplus.2.2 (by
+      have := hr i hi6
+      rwa [← hst] at this)
+    rw [groundFoldRounds_succ, groundFoldRounds_succ, hmsg]
+    simp only [script_bind_assoc]
+    rw [stopScript_sendList_bind, stopScript_sendList_bind]
+    have hsend : ∀ x r t, LevelPStop queries alphas i (k + 1) (⟨.send x, r⟩ :: t) →
+        LevelPStop queries alphas i (k + 1) t := by
+      intro x r t hP'
+      refine ⟨fun j hj c hc hg ↦ hP'.1 j hj c (by rwa [challengesOf_send]) fun j' hj' c' hc' ↦
+        hg j' hj' c' (by rwa [challengesOf_send] at hc'), hP'.2.tail⟩
+    have hgrind : ∀ r t, LevelPStop queries alphas i (k + 1) (⟨.grind, r⟩ :: t) →
+        LevelPStop queries alphas i (k + 1) t := by
+      intro r t hP'
+      refine ⟨fun j hj c hc hg ↦ hP'.1 j hj c (by rwa [challengesOf_grind]) fun j' hj' c' hc' ↦
+        hg j' hj' c' (by rwa [challengesOf_grind] at hc'), hP'.2.tail⟩
+    refine sends_same queries a₁ a₂ rest (LevelPStop queries alphas i (k + 1)) hsend _ _
+      (fun h hh ↦ ?_) _ h hP
+    rw [stopScript_grindBits_bind, stopScript_grindBits_bind]
+    refine grind_same bits a₁ a₂ rest (LevelPStop queries alphas i (k + 1)) hgrind _ _
+      (fun h hh ↦ ?_) h hh
+    refine same_stop_sample _ _ _ _ k (LevelPStop queries alphas i (k + 1))
+      (fun c t hP' hcK ↦ ?_) h hh
+    have hc : alphas[i]? = some c :=
+      hP'.1 0 (by omega) c (challengesOf_sample_zero c t) fun j' hj' c' hc' ↦ by
+        obtain rfl : j' = 0 := by omega
+        obtain rfl : c = c' := Option.some.inj ((challengesOf_sample_zero c t).symm.trans hc')
+        exact hcK
+    have hst' : ((LeanVM.Prover.prodFold (w, p) c).1, (LeanVM.Prover.prodFold (w, q) c).2) =
+        level0Fold epsilon point oodPoint delta (alphas.take (i + 1)) := by
+      rw [level0Fold_take_succ epsilon point oodPoint delta alphas hc, ← hst]
+      rfl
+    refine ih (i + 1) (LeanVM.Prover.prodFold (w, p) c).1 (LeanVM.Prover.prodFold (w, p) c).2
+      (LeanVM.Prover.prodFold (w, q) c).2 (LeanVM.Prover.prodFold (w, p₂) c).2 t (by omega) hst'
+      (hplus.foldPairsA c) ⟨fun j hj c' hc' hg ↦ ?_, hP'.2.tail⟩
+    have := hP'.1 (j + 1) (by omega) c' hc' fun j' hj' c'' hc'' ↦ by
+      rcases j' with _ | j'
+      · obtain rfl : c = c'' :=
+          Option.some.inj ((challengesOf_sample_zero c t).symm.trans hc'')
+        exact hcK
+      · exact hg j' (by omega) c'' hc''
+    rwa [show i + (j + 1) = i + 1 + j by omega] at this
+
 /-- **Adding an invisible table keeps the stopped moves** along every history within the
 challenges up to its first fold challenge of level `0` in `K`. -/
 theorem tableMovesStop_add_invisible {m logInvRate : Nat} (first : LeanPcs.Level)
@@ -200,21 +325,33 @@ theorem tableMovesStop_add_invisible {m logInvRate : Nat} (first : LeanPcs.Level
     Same (tableMovesStop (first :: rest) m logInvRate point oodPoint table)
       (tableMovesStop (first :: rest) m logInvRate point oodPoint (addWords table delta))
       history := by
-  sorry -- TODO(ZK, part 2, WP-T)
-
-set_option warningAsError false in
-/-- **Lemma E, with the stopped opening.** On an admitted layout, the stopped strategies of the
-honest table and of the simulator's, each cut at the first bad history (`GBadStop`), are
-fixed-answer equivalent, the masks drawn by `masksLaw`. -/
-theorem gameStrategyStop_fixedAnswerEquiv {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (data : Vector K (2 ^ n)) :
-    Common.Interactive.FixedAnswerEquiv (masksLaw (n + 2))
-      (fun masks ↦
-        (gameStrategyStop (realPick n data) logInvRate masks).trim (GBadStop logInvRate data))
-      (masksLaw (n + 2))
-      (fun masks ↦
-        (gameStrategyStop (fakePick n) logInvRate masks).trim (GBadStop logInvRate data)) := by
-  sorry -- TODO(ZK, part 2, WP-T)
+  obtain ⟨level, bits⟩ := first
+  obtain ⟨cont, hK⟩ := exists_levelsA_tail m level bits rest
+  have hsample : ∀ t : Vector K (2 ^ m),
+      tableMovesStop (⟨level, bits⟩ :: rest) m logInvRate point oodPoint t =
+        .query .sample fun c ↦ (stopScript 0 Whir.initialFold
+          ((LeanPcs.Prover.groundFoldRounds bits level.fold
+            (LeanVM.Prover.basisTableA m [1, c] [.ood point 0, .ood oodPoint 0])
+            (LeanVM.Prover.stackTableA m t.toArray)).bind cont)).moves id
+            [stackWordFast m logInvRate t.toArray] := fun t ↦ by
+    unfold tableMovesStop LeanPcs.Prover.proveWhir
+    simp only [hK]
+    rfl
+  have hfold' : level.fold = Whir.initialFold := hfold
+  rw [hsample, hsample]
+  refine same_query (WithinStop coins) (fun c t hP ↦ ?_) history hwithin
+  change E at c
+  have hc : c = coins.epsilon := hP.1 c (challengesOf_sample_zero c t)
+  subst hc
+  rw [hfold']
+  refine ground_sameStop bits cont coins.queries _ _ [] (fun x hx ↦
+    (stackWordFast_add_eq table delta (hinv.rows x hx)).symm) coins.epsilon point oodPoint delta
+    coins.alphas (fun i hi ↦ hinv.rounds i hi) hinv.folded Whir.initialFold 0 _ _ _ _ t
+    (by omega) rfl (arrayPlus_stackTableA table delta) ⟨fun j hj c' hc' hg ↦ ?_,
+      fun ps hmem x hx ↦ ?_⟩
+  · have := hP.2.1 j c' hj hc' fun i hi c'' hc'' ↦ hg i hi c'' hc''
+    simpa using this
+  · exact hP.2.2 ps (List.mem_cons_of_mem _ hmem) x hx
 
 /-! ## The stopped environment -/
 
