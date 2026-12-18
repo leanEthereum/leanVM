@@ -172,6 +172,37 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
         simp [hst]
       exact key _ hrun'
 
+/-- **The end of an opening the verifier accepts**: if a grind found no nonce, or the verifier's
+run on the driver's proof returns fold challenges, those of level `0` the challenges `1` to `6`
+of the history, then the opening is none only if a grind found no nonce or one of those six
+challenges is in `K`. -/
+theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+    {driver : LazyDriver (List E)} {σ : RomSim} {c : RomCache}
+    (hacc : driver.failed = true ∨ ∃ proof, driver.proof = some proof ∧
+      ∀ w ∈ support (runR (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
+          ⟨Zk.point p, value⟩ proof) σ c),
+        ∃ folds, w.1.1 = some folds ∧ folds.take Whir.initialFold =
+          ((challengesOf driver.heard).drop 1).take Whir.initialFold) :
+    ∀ u ∈ support (runR (lazyEnd n r commitment p value driver) σ c), u.1.1 = none →
+      driver.failed = true ∨
+        ∃ x ∈ ((challengesOf driver.heard).drop 1).take Whir.initialFold, inK x = true := by
+  intro u hu hnone
+  rcases hacc with hfail | ⟨proof, hproof, hacc⟩
+  · exact Or.inl hfail
+  · simp only [lazyEnd, hproof] at hu
+    rw [runR_bind, mem_support_bind_iff] at hu
+    obtain ⟨w, hw, hu⟩ := hu
+    obtain ⟨folds, hfolds, htake⟩ := hacc w hw
+    rw [hfolds] at hu
+    simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hu
+    rw [hu] at hnone
+    by_cases hall : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = true
+    · simp [hall] at hnone
+    · rw [List.all_eq_true] at hall
+      push Not at hall
+      obtain ⟨x, hx, hxK⟩ := hall
+      exact Or.inr ⟨x, by rw [← htake]; exact hx, by simpa using hxK⟩
+
 /-! ## The game's strategy in the environment -/
 
 /-- **A tree planted and the out-of-domain point of its root, in the run**: the cache holds the
@@ -298,26 +329,13 @@ theorem attempt_end (choice : ZeroKnowledgeChoice) (hvalid : ZkValid choice.n ch
     have hle : EdgesLe σ y₂.1.2 := edgesLe_of_suffix (hs₁.trans hs₂) hsrc₂
     obtain ⟨-, π, -, hπ⟩ := exists_ext y₂.1.2 y₂.2
     have hsame : first = y₂.1.1.1 := (hfirst π (hπ.mono hle)).symm.trans (hood π hπ)
-    rcases lazyOpen_accepted hvalid choice.data m g.levels
+    rcases lazyEnd_none (lazyOpen_accepted hvalid choice.data m g.levels
         ⟨plantedRoot choice.n choice.logInvRate g.levels,
           evalWords (Zk.table choice.data m) first⟩
         y.1.1.1 y₂.1.1.1 y₂.1.1.2 y₂.1.2 y₂.2 rfl (by rw [hsame]) hood hseed
-        (fun l hl j hj ↦ hc₂ (hc₁ (hnodes l hl j hj))) hndp y₃ hy₃ with
-      hfail | ⟨proof, hproof, hacc⟩
-    · exact hfl hfail
-    · simp only [lazyEnd, hproof] at hu
-      rw [runR_bind, mem_support_bind_iff] at hu
-      obtain ⟨w', hw'', hu⟩ := hu
-      obtain ⟨folds, hfolds, htake⟩ := hacc w' hw''
-      rw [hfolds] at hu
-      simp only [runR_pure, support_pure, Set.mem_singleton_iff] at hu
-      rw [hu] at hnone
-      by_cases hall : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = true
-      · simp [hall] at hnone
-      · rw [List.all_eq_true] at hall
-        push Not at hall
-        obtain ⟨x, hx, hxK⟩ := hall
-        exact hK ⟨x, by rw [← htake]; exact hx, by simpa using hxK⟩
+        (fun l hl j hj ↦ hc₂ (hc₁ (hnodes l hl j hj))) hndp y₃ hy₃) u hu hnone with h | h
+    · exact hfl h
+    · exact hK h
 
 /-- **The game's strategy on the honest table, then the end.** From a state of the game where no
 commitment was made: at the end of the strategy's run on masks of `all`, no commitment was made,
@@ -477,6 +495,67 @@ theorem refusal_causes (adversary : ZkCompletenessAdversary) (s : RomSim × RomC
       have hb1 : b.1 = true := congrArg (fun t ↦ t.1.1) hw
       rw [hfalse] at hb1
       cases hb1
+
+/-- The run of the strategy on the honest table in the environment, from the game's first state
+and the state the distinguisher's choice left. -/
+noncomputable abbrev strategyEndRun (c : ZeroKnowledgeChoice × (RomSim × RomCache))
+    (masks : List (Vector K (2 ^ (c.1.n + 2)))) :
+    ProbComp (Unit × GameState c.1.n × (RomSim × RomCache)) :=
+  ((gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).interp
+    (gameEnv plainBase c.1)).run (GameState.start c.1.n, c.2)
+
+/-- **A cause of a refusal**, of the last state of the strategy's run: no commitment was made,
+every attempt refused, or a cause of `OpenCause`. -/
+def RefusalCause (c : ZeroKnowledgeChoice × (RomSim × RomCache))
+    (masks : List (Vector K (2 ^ (c.1.n + 2))))
+    (z : Unit × GameState c.1.n × (RomSim × RomCache)) : Prop :=
+  z.2.1.decide = none ∨ OpenCause z.2.1.driver z.2.2.1
+    (PlantedCollide c.1.n c.1.logInvRate c.1.data masks)
+
+/-- **Whether the strategy's run ends with a cause of a refusal**, after the distinguisher's
+choice and the state it leaves: on an admitted layout the masks are drawn and the strategy on the
+honest table runs in the environment. Never on another layout. -/
+noncomputable def refusalCauses (c : ZeroKnowledgeChoice × (RomSim × RomCache)) : ProbComp Prop :=
+  if ZkValid c.1.n c.1.logInvRate then
+    masksLaw (c.1.n + 2) >>= fun masks ↦ RefusalCause c masks <$> strategyEndRun c masks
+  else pure False
+
+/-- **The Merkle-lazy world on the honest table says `false` to the distinguisher that counts the
+refusals at most as often as the strategy's run ends with a cause of a refusal**: no commitment
+made, a grind that found no nonce, a fold challenge of level `0` in `K`, an inverse call that drew
+a state the simulator had answered a forward call at, or two leaves of the committed tables with
+the same bytes. -/
+theorem prEvent_refusal_le (adversary : ZkCompletenessAdversary) :
+    Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[b = false] ≤
+      Pr{let x ← choiceRun plainBase (Complete.refusalDistinguisher adversary)
+            (Common.SimState.init Common.SState.zero, ∅) >>= refusalCauses}[x] := by
+  rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map, strategyRun]
+  have hc : ∀ c ∈ support (choiceRun plainBase (Complete.refusalDistinguisher adversary)
+      (Common.SimState.init Common.SState.zero, ∅)),
+      Pr{let y ← strategyTail plainBase realPick c}[y.1 = false] ≤
+        Pr{let x ← refusalCauses c}[x] := by
+    intro c hc
+    obtain ⟨hvalid, hcause⟩ := refusal_causes adversary _ c hc
+    have hm : ∀ masks : List (Vector K (2 ^ (c.1.n + 2))),
+        Pr{let y ← strategyEndRun c masks >>= gamePost plainBase c.1}[y.1 = false] ≤
+          Pr{let z ← strategyEndRun c masks}[RefusalCause c masks z] := fun masks ↦
+      prEvent_bind_le_prEvent_of_support (m := ProbComp) _ _ _ _ fun z hz hnot ↦
+        prEvent_eq_zero_of_forall_mem_support (m := ProbComp) _ _ fun b hb hfalse ↦
+          hnot (hcause masks z hz b hb hfalse)
+    have h2 := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp) (masksLaw (c.1.n + 2))
+      (fun masks ↦ strategyEndRun c masks >>= gamePost plainBase c.1)
+      (fun masks ↦ RefusalCause c masks <$> strategyEndRun c masks)
+      (fun y ↦ y.1 = false) (fun x ↦ x) (fun masks _ ↦ by
+        rw [prEvent_map]
+        exact hm masks)
+    simp only [strategyTail, refusalCauses, hvalid, ↓reduceIte]
+    simpa only [id_map'] using h2
+  have key := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
+    (choiceRun plainBase (Complete.refusalDistinguisher adversary)
+      (Common.SimState.init Common.SState.zero, ∅))
+    (strategyTail plainBase realPick) refusalCauses (fun y ↦ y.1 = false) (fun x ↦ x)
+    (fun c hc' ↦ by simpa only [id_map'] using hc c hc')
+  simpa only [id_map'] using key
 
 end LeanPcs.Zk
 
