@@ -75,11 +75,15 @@ def MainIn.cnt (m : MainIn) : List ℕ := [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.
 def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
 
 /-- `main_loop4`'s arguments, its counter `x` first: the children's count, the claim lists'
-pointers and sizes, the DA claim, the statement digest's halves and the claim pools. -/
+pointers and sizes, the claim pools, the DA digests, the IV's halves and the statements' digests. -/
 def MainIn.l5Args (m : MainIn) (x : E) : List E :=
   [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.a117 * gen ^ (m.nlx + m.nxd),
-    gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394, m.et,
-    m.a400]
+    gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394]
+
+/-- `main_loop5`'s arguments, its counter `x` first: the children's count, the statements' digests,
+the IV's halves, the window tables and the fresh claims. -/
+def MainIn.l6Args (m : MainIn) (x : E) : List E :=
+  [x, gen ^ m.nc, m.a394, (digestHalves m.iv).1, (digestHalves m.iv).2, m.et, m.a400]
 
 /-- The cells the direct DA check hashes, of `da_verify`'s returns `[root_0, root_1, z]`: the root's
 two cells, `z`'s low limbs, its top limb. -/
@@ -119,7 +123,7 @@ structure MainBounds (M : ℕ) (m : MainIn) : Prop where
   ls : m.nls < M
   sd : m.nsd < M
   rs : m.nrs < M
-  nc : m.nc ≤ 16
+  nc : m.nc ≤ 32
   nd : m.nd ≤ 1
   total : m.total < M
   pick : m.pick ≤ m.nc
@@ -180,13 +184,15 @@ structure MVals (rd : Reader) (σ : Val) (m : MainIn) : Prop where
   v432 : σ (.n (val% «main» "s52#0")) = gen ^ (m.nrx + m.nrs)
   g434 : σ (.n (val% «main» "s53#1")) = 1 + gen ^ m.nc
   g435 : σ (.n (val% «main» "s53#2")) = 1
+  g106 : σ (.n (val% «main» "s55#1")) = 1 + gen ^ m.nc
+  g107 : σ (.n (val% «main» "s55#2")) = 1
   v436 : σ (.n (val% «main» "s54#0")) = m.a409 * gen ^ m.nc
   v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick)
-  v451 : σ (.n (val% «main» "s60#1")) = gen ^ m.nc + 1
+  v451 : σ (.n (val% «main» "s61#1")) = gen ^ m.nc + 1
   r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1
   r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2
-  v480 : σ (.n (val% «main» "s63#0")) = 1
-  v484 : σ (.n (val% «main» "s64#0")) = gen
+  v480 : σ (.n (val% «main» "s64#0")) = 1
+  v484 : σ (.n (val% «main» "s65#0")) = gen
 
 /-! ## Helpers -/
 

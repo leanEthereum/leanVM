@@ -20,13 +20,13 @@
 //! - The secret key is one 32-byte seed, all of the key.
 //! - Key generation builds the kept part of the top tree, its first `2^10` one-time keys, about
 //!   629 thousand Keccak permutations, to get the public key.
-//! - Signing builds the kept part again, searches a randomizer whose index lands in it, then
-//!   builds the FORS instance and the two lower trees.
+//! - A key keeps that part. Signing searches a randomizer whose index lands in it, then builds
+//!   the FORS instance and the two lower trees.
 
 use std::fmt;
 
 use lean_sphincs::{
-    key_gen, sign as sphincs_sign, LeanSphincsPublicKey, LeanSphincsSignature,
+    LeanSphincsExpandedSecretKey, LeanSphincsPublicKey, LeanSphincsSignature,
     SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
     SIGNATURE_LIMIT as UPSTREAM_SIGNATURE_LIMIT, SIG_SIZE,
 };
@@ -117,10 +117,8 @@ impl PublicKey {
 ///
 /// Dropping it wipes its seed, best effort.
 pub struct SecretKey {
-    /// The seed, all of the key.
-    seed: Seed,
-    /// The public key, kept because rebuilding it builds the kept part of the top tree.
-    public_key: LeanSphincsPublicKey,
+    /// The seed, all of the key, with the kept part of the top tree, which every signature reads.
+    key: LeanSphincsExpandedSecretKey,
 }
 
 impl SecretKey {
@@ -140,8 +138,8 @@ impl SecretKey {
     /// one-time keys, about 629 thousand Keccak permutations, on one thread.
     #[must_use]
     pub fn from_seed(seed: Seed) -> Self {
-        let public_key = key_gen(&seed);
-        Self { seed, public_key }
+        let key = LeanSphincsExpandedSecretKey::new(&seed);
+        Self { key }
     }
 
     /// Decodes a key from its 32-byte seed.
@@ -163,20 +161,20 @@ impl SecretKey {
     /// The bytes are secret key material.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SECRET_KEY_LEN] {
-        self.seed
+        *self.key.secret_key()
     }
 
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
-        PublicKey(self.public_key)
+        PublicKey(self.key.public_key())
     }
 
     /// Signs a message.
     ///
     /// Signing is deterministic: the randomizer derives from the seed and the message. A key
-    /// signs at most [`SIGNATURE_LIMIT`] messages. Each call builds the kept part of the top tree
-    /// again, about 629 thousand Keccak permutations, before the signature's own.
+    /// signs at most [`SIGNATURE_LIMIT`] messages. It reads the kept part of the top tree, which
+    /// the key holds.
     ///
     /// # Panics
     ///
@@ -185,13 +183,7 @@ impl SecretKey {
     /// `2^-1000`.
     #[must_use]
     pub fn sign(&self, message: &Message) -> Signature {
-        Signature(sphincs_sign(&self.seed, message))
-    }
-}
-
-impl Drop for SecretKey {
-    fn drop(&mut self) {
-        lean_xmss::internals::wipe(&mut self.seed);
+        Signature(self.key.sign(message))
     }
 }
 

@@ -24,13 +24,13 @@ fn public_api_end_to_end() {
             lean_xmss_input.push((secret_key.public_key(), message, signature));
         }
     }
-    // A leanXMSS signature starts with its leaf index, 4 bytes little-endian.
+    // A leanXMSS signature starts with its leaf index, 4 bytes big-endian.
     assert_eq!((lean_xmss::PUB_KEY_SIZE, lean_xmss::SIG_SIZE), (40, 2264));
     let (pk, message, signature): &(lean_xmss::LeanXmssPublicKey, _, lean_xmss::LeanXmssSignature) =
         &lean_xmss_input[0];
     assert!(lean_xmss::verify(pk, message, signature));
     let mut bytes = signature.to_bytes();
-    assert_eq!(bytes[..4], 7u32.to_le_bytes());
+    assert_eq!(bytes[..4], 7u32.to_be_bytes());
     // A raw signature the native verifier refuses is refused before proving.
     bytes[lean_xmss::SIG_SIZE - 1] ^= 1;
     let forged = lean_xmss::LeanXmssSignature::from_bytes(&bytes);
@@ -55,6 +55,14 @@ fn public_api_end_to_end() {
         let signature = lean_sphincs::sign(&secret_key, &message);
         lean_sphincs_input.push((pub_key, message, signature));
     }
+    // An expanded key builds the kept part of the top tree once, and signs as `sign` does.
+    let expanded = lean_sphincs::LeanSphincsExpandedSecretKey::new(&[1; lean_sphincs::SECRET_KEY_LEN]);
+    let (pub_key, message, signature) = &lean_sphincs_input[1];
+    assert_eq!(expanded.secret_key(), &[1; lean_sphincs::SECRET_KEY_LEN]);
+    assert_eq!(
+        (expanded.public_key(), expanded.sign(message)),
+        (*pub_key, signature.clone())
+    );
     assert_eq!((lean_sphincs::PUB_KEY_SIZE, lean_sphincs::SIG_SIZE), (40, 6772));
     let (pk, message, signature): &(
         lean_sphincs::LeanSphincsPublicKey,

@@ -1,4 +1,4 @@
-//! A compiled program with its stacked bytecode, shared by both provers.
+//! A compiled program with its stacked bytecode, as the prover proves it.
 
 use crate::{CompiledProgram, KeccakOp, Op};
 use std::ops::Deref;

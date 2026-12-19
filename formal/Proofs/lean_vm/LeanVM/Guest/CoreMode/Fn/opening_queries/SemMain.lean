@@ -1,28 +1,29 @@
 /-
   LeanVM.Guest.CoreMode.Fn.opening_queries.SemMain
 
-  `opening_queries`' semantic contract's obligations (`CoreMode.SemF`): every opened query's fold at return.
+  `opening_queries`' semantic contract's obligations (`CoreMode.SemF`): every query's fold at return.
 -/
 
 module
 
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
+import LeanVM.Guest.CoreMode.HeapCRun
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Memory.Straight
-import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Tactic.NormNum
 
 /-!
-# `opening_queries`: the opened folds
+# `opening_queries`: every query's fold
 
-`opening_queries` (`oqMainT`) guarantees at return the folds of the queries marked `1` (`oqSem`). At most
-`odd + c·N` are marked (`hT`, from the level's marks), so a marked query has at most `c·N` marked at or above its
-position, and is in its loop's return set at `x = 1` (`oqTop`), the loop called since `N ≥ 1`; or `odd = 1` and none
-lies below it, and it is in `opening_first`'s (`oqFirstAt`), called since `odd_g = g` (`main_split`).
+`opening_queries` (`oqMainT`) guarantees at return every query's fold (`oqSem`), the run its static signature does not
+give (`oqXpost`). Every query holds a path's mark `oqMark odd k`, `k < n = odd + c·N` (`hcov`, from the level's
+marks): at `k < odd` it is `opening_first`'s, the query marked `0` (`oqFirstAt`), called since `odd_g = g`; otherwise
+its mark is `g^(k - odd)`, in its loop's return set at `x = 1` (`oqTop`), the loop called since `N ≥ 1`.
 
 Its callees' entry sets: `opening_first`'s windows at `links[0]` and the loop's at `links·odd_g`: none at `links[0]`,
 which the function sets to `0`; at `links[1]`, `opening_first`'s run's windows, its return set.
@@ -59,16 +60,33 @@ theorem oqMain0_body {s : Oq} (hb : s.base = 0) (first loop : FnId) :
   simp only [oqMainT, oqMainA, hb, zero_ne_one, ↓reduceIte, oqMK, oqMCallArgs, oqMLoopLinks, oqMain0P, oqMain0C]
   rfl
 
+/-- The exempt run's cells at a frame's words: the fold cells of the level whose records and last query's word are
+the words `3` and `7`. -/
+theorem oqXpost_cells {ws : List E} {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : slotW ws 7 = gen ^ (n - 1))
+    {y : K} (hy : oqXpost.Set (slotW ws) y) : ∃ j < n, y = foldAddr (slotW ws 3) j := by
+  obtain ⟨ylo, yhi, j, -, hhi, -, hj1, hyeq⟩ := hy
+  simp only [oqXpost, idxC] at hhi hyeq
+  have hhv : CCell.valW (slotW ws) { bases := [(7, 1)], off := 1 } = ofK (addressOfIndex n) := by
+    simp only [CCell.valW, prodW, pow_one, mul_one, hnl]
+    rw [← Value.gen_eq_ofK, ← pow_succ, show n - 1 + 1 = n by omega, Value.gen_pow_eq_ofK]
+  rw [hhv, rep_of (lt_of_le_of_lt hn (by decide)), Option.some.injEq] at hhi
+  subst hhi
+  refine ⟨j, hj1, hyeq.trans ?_⟩
+  simp only [CCell.valW, prodW, pow_one, one_mul, mul_one]
+  rw [B1.limb0_mul_ofK, B1.limb0_mul_ofK, mul_assoc, foldAddr, addressOfIndex, addressOfIndex, addressOfIndex,
+    ← pow_add]
+
 /-- **`opening_queries`' obligations deeper**: for core data whose body is the template over its loop (contract
-`oqLoopSem 0 pd`, another function), whose contract is `oqSem`, with no run exempt; given at most `N` marked
-queries, `N` the loop's count. -/
+`oqLoopSem 0 pd`, another function), whose contract is `oqSem`, its run exempt at return every query's fold
+(`oqXpost`); given `n = N` queries, `N` the loop's count, each marked by a path (`MarksCover`). -/
 theorem oqMain0_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb0 : s.base = 0)
     (hbody : Cf.fn.body = oqMainT s first loop) (hpar : Cf.fn.params = oqMainParams)
     (hsm : Cf.sm Cf.fn.id = some oqSem) (hsml : Cf.sm loop = some (oqLoopSem 0 s.pd)) (hne : loop ≠ Cf.fn.id)
-    (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
+    (hxpre : Cf.xpre = []) (hxpost : ∀ q ∈ Cf.xpost, q = oqXpost)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     {n N : ℕ} (hN : N < 2 ^ 32) (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqMNLast) = gen ^ (n - 1))
-    (hNv : σ (.n oqMN) = gen ^ N) (hT : (marked rd (σ (.n oqMQueries)) n).card ≤ N) :
+    (hNv : σ (.n oqMN) = gen ^ N) (hnN : n = N)
+    (hcov : EndExec.MarksCover rd (σ (.n oqMQueries)) 0 n) :
     SemF Cf rd σ := by
   have hw : walk σ Cf.fn.body = .ret ((oqMain0P ++ [oqMain0C loop]).flatMap (slEvs σ)) [] := by
     rw [hbody, oqMain0_body hb0]
@@ -93,6 +111,23 @@ theorem oqMain0_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb0
       rcases hst with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [slEvs] at hes
     · simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at he
       exact callIf_call he
+  -- a query's fold is in the loop's return set at `x = 1`, its call taken since `N ≥ 1`
+  have hne14 : σ (.n 14) ≠ 0 := by
+    rw [e14, e13, hNv, ne_eq, e_add_eq_zero_iff]
+    intro h
+    have := (gen_pow_eq_one_iff (a := N) (by omega)).mp h.symm
+    omega
+  have hcallL : Ev.call loop oqMain0Args [] ∈ (oqMain0P ++ [oqMain0C loop]).flatMap (slEvs σ) := by
+    rw [List.flatMap_append]
+    refine List.mem_append_right _ ?_
+    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    exact callIf_mem hne14
+  have hfold : ∀ j < n, (oqLoopSem 0 s.pd).post rd (oqMain0Args.map σ ++ ([] : List V).map σ)
+      (foldAddr (σ (.n oqMQueries)) j) := fun j hj ↦ by
+    obtain ⟨k, hk, hmk⟩ := hcov j hj
+    rw [show oqMark 0 k = gen ^ k by simp [oqMark]] at hmk
+    refine ⟨n - 1, 0, N, by omega, by norm_num, hN, hnl, by rw [pow_zero]; exact e15, hNv, j, by omega, k,
+      Nat.zero_le _, by simp only [oqC_zero, one_mul]; omega, hmk, rfl⟩
   refine
     { own := fun S hS ↦ ?_
       call := fun t f _ _ pre args rets es vs S hwk hS ↦ ?_
@@ -100,7 +135,7 @@ theorem oqMain0_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb0
         absurd (hcall hwk (List.mem_append_right _ List.mem_cons_self)).1.symm hne
       ret := fun es vs S hwk hS y hy ↦ ?_
       xpre := fun q hq ↦ (by rw [hxpre] at hq; cases hq)
-      xpost := fun es vs _ q hq ↦ (by rw [hxpost] at hq; cases hq) }
+      xpost := fun es vs hwk q hq y hy ↦ ?_ }
   · -- the slot counts
     rw [hsm, Option.some.injEq] at hS
     subst hS
@@ -123,27 +158,20 @@ theorem oqMain0_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb0
     have hes := hwk
     rw [hw, Out.ret.injEq] at hes
     obtain ⟨rfl, rfl⟩ := hes
-    obtain ⟨m, hm, e7, j, hj, hmk, rfl⟩ := hy
-    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e7 hmk ⊢
+    obtain ⟨m, hm, e7, j, hj, rfl⟩ := hy
+    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e7 ⊢
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (e7.symm.trans hnl)
     rw [show n - 1 + 1 = n by omega] at hj
-    have hge := (geCnt_add_ltCnt (rd := rd) (Q := σ (.n oqMQueries)) (n := n) j)
-    have h1 : 1 ≤ geCnt rd (σ (.n oqMQueries)) n j := geCnt_pos hj hmk
-    have hne14 : σ (.n 14) ≠ 0 := by
-      rw [e14, e13, hNv, ne_eq, e_add_eq_zero_iff]
-      intro h
-      have := (gen_pow_eq_one_iff (a := N) (by omega)).mp h.symm
-      omega
-    refine .inr (.inl (.inr ⟨loop, oqMain0Args, [], oqLoopSem 0 s.pd, ?_, hsml, ?_⟩))
-    · rw [List.flatMap_append]
-      refine List.mem_append_right _ ?_
-      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
-      exact callIf_mem hne14
-    · refine ⟨n - 1, 0, N, hm, by norm_num, hN, hnl, by rw [pow_zero]; exact e15, hNv, j, by omega, hmk, ?_, rfl⟩
-      have hle : geCnt rd (σ (.n oqMQueries)) n j ≤ N := by omega
-      simp only [oqC_zero, one_mul, Nat.sub_zero]
-      rw [show n - 1 + 1 = n by omega]
-      exact hle
+    exact .inr (.inl (.inr ⟨loop, oqMain0Args, [], oqLoopSem 0 s.pd, hcallL, hsml, hfold j hj⟩))
+  · -- the exempt run: every query's fold, the loop's
+    obtain rfl := hxpost q hq
+    have hes := hwk
+    rw [hw, Out.ret.injEq] at hes
+    obtain ⟨rfl, rfl⟩ := hes
+    obtain ⟨j, hj, rfl⟩ := oqXpost_cells hn hn1 (by rw [List.map_nil, List.append_nil, hps]; exact hnl) hy
+    rw [show slotW (Cf.fn.params.map σ ++ ([] : List V).map σ) 3 = σ (.n oqMQueries) by
+      rw [List.map_nil, List.append_nil, hps]; rfl]
+    exact .inr (.inr ⟨loop, oqMain0Args, [], oqLoopSem 0 s.pd, hcallL, hsml, hfold j hj⟩)
 
 /-! ## Level 0 -/
 
@@ -197,17 +225,18 @@ theorem oqMain1_walk {s : Oq} (hb : s.base = 1) (first loop : FnId) :
     simp only [Out.pre, Out.seq, List.cons_append, List.nil_append]
 
 /-- **`opening_queries`' obligations at level 0**: for core data whose body is the template over `opening_first`
-(contract `oqFirstSem pd`) and its loop (`oqLoopSem 1 pd`), three distinct functions, whose contract is `oqSem`, with
-no run exempt; given `odd_g = g^odd`, `odd ≤ 1`, and at most `odd + 2·N` marked queries. -/
+(contract `oqFirstSem pd`) and its loop (`oqLoopSem 1 pd`), three distinct functions, whose contract is `oqSem`, its run
+exempt at return every query's fold (`oqXpost`); given `odd_g = g^odd`, `odd ≤ 1`, and `n = odd + 2·N` queries, each
+marked by a path (`MarksCover`). -/
 theorem oqMain1_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb1 : s.base = 1)
     (hbody : Cf.fn.body = oqMainT s first loop) (hpar : Cf.fn.params = oqMainParams)
     (hsm : Cf.sm Cf.fn.id = some oqSem) (hsmf : Cf.sm first = some (oqFirstSem s.pd))
     (hsml : Cf.sm loop = some (oqLoopSem 1 s.pd)) (hnf : first ≠ Cf.fn.id) (hnl' : loop ≠ Cf.fn.id)
-    (hfl : first ≠ loop) (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
+    (hfl : first ≠ loop) (hxpre : Cf.xpre = []) (hxpost : ∀ q ∈ Cf.xpost, q = oqXpost)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     {n N odd : ℕ} (hN : N < 2 ^ 32) (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqMNLast) = gen ^ (n - 1))
-    (hNv : σ (.n oqMN) = gen ^ N) (hodd : odd ≤ 1) (hoddv : σ (.n oqMOdd) = gen ^ odd)
-    (hT : (marked rd (σ (.n oqMQueries)) n).card ≤ odd + 2 * N) :
+    (hNv : σ (.n oqMN) = gen ^ N) (hodd : odd ≤ 1) (hoddv : σ (.n oqMOdd) = gen ^ odd) (hnN : n = odd + 2 * N)
+    (hcov : EndExec.MarksCover rd (σ (.n oqMQueries)) odd n) :
     SemF Cf rd σ := by
   have hw : walk σ Cf.fn.body = _ := hbody ▸ oqMain1_walk hb1 first loop
   have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6),
@@ -275,13 +304,47 @@ theorem oqMain1_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb1
     · exact .inl (hcallP he)
     · obtain ⟨rfl, rfl, rfl, h⟩ := callIf_call he
       exact .inr ⟨rfl, rfl, rfl, h⟩
+  -- a query's fold: `opening_first`'s if its mark is `links`, else the loop's at `x = 1`
+  have hfold : ∀ j < n, ∃ f args rets S, Ev.call f args rets ∈ oqMain1P.flatMap (slEvs σ) ++
+      (Ev.inK (.n 17) :: (oqMain1E (σ := σ) first ++ (oqMain1Q ++ [oqMain1C loop]).flatMap (slEvs σ))) ∧
+      Cf.sm f = some S ∧ S.post rd ((args ++ rets).map σ) (foldAddr (σ (.n oqMQueries)) j) := fun j hj ↦ by
+    obtain ⟨k, hk, hmk⟩ := hcov j hj
+    rcases Nat.lt_or_ge k odd with hko | hko
+    · -- `opening_first`'s, called since `odd_g = g`
+      obtain rfl : odd = 1 := by omega
+      obtain rfl : k = 0 := by omega
+      have h1g : σ (.n oqMOdd) ≠ 1 := by
+        rw [hoddv]
+        intro h
+        have := (gen_pow_eq_one_iff (a := 1) (by norm_num)).mp h
+        omega
+      obtain ⟨-, hf⟩ := hB (h17 h1g)
+      rw [show oqMark 1 0 = 0 by simp [oqMark]] at hmk
+      refine ⟨first, oqMainFArgs, [], oqFirstSem s.pd, ?_, hsmf, .inl ⟨n - 1, by omega, hnl, j, by omega, hmk, rfl⟩⟩
+      simp only [List.mem_append, List.mem_cons]
+      exact .inr (.inr (.inl hf))
+    · -- the loop's, called since `N ≥ 1`: the mark is `g^(k - odd)`
+      have hne21 : σ (.n 21) ≠ 0 := by
+        rw [e21, e20, hNv, ne_eq, e_add_eq_zero_iff]
+        intro h
+        have := (gen_pow_eq_one_iff (a := N) (by omega)).mp h.symm
+        omega
+      have hmk' : LoadHolds rd (σ (.n oqMQueries)) (qMark + j) (gen ^ (k - odd)) := by
+        rw [show oqMark odd k = gen ^ (k - odd) by simp [oqMark]; omega] at hmk
+        exact hmk
+      refine ⟨loop, oqMain1Args, [], oqLoopSem 1 s.pd, ?_, hsml, ⟨n - 1, 0, N, by omega, by norm_num, hN, hnl,
+        by rw [pow_zero]; exact e22, hNv, j, by omega, k - odd, Nat.zero_le _, by simp only [oqC_one]; omega, hmk',
+        rfl⟩⟩
+      simp only [List.mem_append, List.mem_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+        List.append_nil]
+      exact .inr (.inr (.inr (.inr (callIf_mem hne21))))
   refine
     { own := fun S hS ↦ ?_
       call := fun t f _ hne pre args rets es vs S hwk hS ↦ ?_
       tail := fun pre args es vs S hwk _ ↦ ?_
       ret := fun es vs S hwk hS y hy ↦ ?_
       xpre := fun q hq ↦ (by rw [hxpre] at hq; cases hq)
-      xpost := fun es vs _ q hq ↦ (by rw [hxpost] at hq; cases hq) }
+      xpost := fun es vs hwk q hq y hy ↦ ?_ }
   · -- the slot counts
     rw [hsm, Option.some.injEq] at hS
     subst hS
@@ -332,46 +395,26 @@ theorem oqMain1_semF {rd : Reader} {s : Oq} {first loop : FnId} {Cf : CFun} (hb1
     rcases hcall hmem with ⟨h, -⟩ | ⟨h, -⟩
     · exact absurd h.symm hnf
     · exact absurd h.symm hnl'
-  · -- the return set: the loop's, or `opening_first`'s
+  · -- the return set: every query's fold
     rw [hsm, Option.some.injEq] at hS
     subst hS
     have hes := hwk
     rw [hw, Out.ret.injEq] at hes
     obtain ⟨rfl, rfl⟩ := hes
-    obtain ⟨m, hm, e7, j, hj, hmk, rfl⟩ := hy
-    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e7 hmk ⊢
+    obtain ⟨m, hm, e7, j, hj, rfl⟩ := hy
+    simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e7 ⊢
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (e7.symm.trans hnl)
     rw [show n - 1 + 1 = n by omega] at hj
-    have h1 : 1 ≤ geCnt rd (σ (.n oqMQueries)) n j := geCnt_pos hj hmk
-    rcases main_split (cN := 2 * N) hodd hT j with hge | ⟨rfl, hlt⟩
-    · -- the loop's, called since `N ≥ 1`
-      have hne21 : σ (.n 21) ≠ 0 := by
-        rw [e21, e20, hNv, ne_eq, e_add_eq_zero_iff]
-        intro h
-        have := (gen_pow_eq_one_iff (a := N) (by omega)).mp h.symm
-        omega
-      refine .inr (.inl (.inr ⟨loop, oqMain1Args, [], oqLoopSem 1 s.pd, ?_, hsml, ?_⟩))
-      · simp only [List.mem_append, List.mem_cons, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
-          List.append_nil]
-        exact .inr (.inr (.inr (.inr (callIf_mem hne21))))
-      · refine ⟨n - 1, 0, N, hm, by norm_num, hN, hnl, by rw [pow_zero]; exact e22, hNv, j, by omega, hmk, ?_,
-          rfl⟩
-        simp only [oqC_one, Nat.sub_zero]
-        rw [show n - 1 + 1 = n by omega]
-        exact hge
-    · -- `opening_first`'s, called since `odd_g = g`
-      have h1g : σ (.n oqMOdd) ≠ 1 := by
-        rw [hoddv]
-        intro h
-        have := (gen_pow_eq_one_iff (a := 1) (by norm_num)).mp h
-        omega
-      obtain ⟨-, hf⟩ := hB (h17 h1g)
-      refine .inr (.inl (.inr ⟨first, oqMainFArgs, [], oqFirstSem s.pd, ?_, hsmf,
-        .inl ⟨n - 1, hm, hnl, j, by omega, hmk, ?_, rfl⟩⟩))
-      · simp only [List.mem_append, List.mem_cons]
-        exact .inr (.inr (.inl hf))
-      · rw [show n - 1 + 1 = n by omega]
-        exact hlt
+    exact .inr (.inl (.inr (hfold j hj)))
+  · -- the exempt run: every query's fold
+    obtain rfl := hxpost q hq
+    have hes := hwk
+    rw [hw, Out.ret.injEq] at hes
+    obtain ⟨rfl, rfl⟩ := hes
+    obtain ⟨j, hj, rfl⟩ := oqXpost_cells hn hn1 (by rw [List.map_nil, List.append_nil, hps]; exact hnl) hy
+    rw [show slotW (Cf.fn.params.map σ ++ ([] : List V).map σ) 3 = σ (.n oqMQueries) by
+      rw [List.map_nil, List.append_nil, hps]; rfl]
+    exact .inr (.inr (hfold j hj))
 
 end
 

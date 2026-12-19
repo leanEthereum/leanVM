@@ -64,7 +64,6 @@ structure FinFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level)
   pwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries
   qsh : ∃ loop first sh, QShapeOk lvl lv loop first sh
   q11 : lv.queries ≤ 2 ^ 11
-  it : lv.queries / (1 + lvBase lvl) < 128
   d64 : lv.depth ≤ 64
   lc : lv.logCols = c.yrLog
   van : ∀ i < c.yrLog,
@@ -195,7 +194,7 @@ theorem osLevelLast_sound {V : FrameMap}
     (S := lv.squeezes) (Q := lv.queries) (w := sqSample (challengeOf S') S')
     (queries := σ (.n (osQpos c))) (tabs := σ (.n osTabs)) hF.P1 hF.sq hSq.dec
   obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, hffC, -, hmq, hqe⟩ :=
-    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.it hF.d64
+    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.q0 hF.d64
       hF.folds1 hF.folds7 hmh
       (lt_of_le_of_lt (by omega) hF.r3)
       (show σ (.n gr.2.lp) = _ by rw [show gr.2.lp = f.2.lp from emf.2.1]; exact hFo.lp)

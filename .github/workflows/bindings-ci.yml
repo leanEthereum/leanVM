@@ -773,7 +773,7 @@ jobs:
           - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     env:
-      NIM_VERSION: "2.2.12"
+      NIM_VERSION: "2.4.4"
     steps:
       - uses: actions/checkout@v4
 
@@ -801,7 +801,7 @@ jobs:
         if: runner.os == 'Linux' && runner.arch == 'ARM64'
         run: |
           curl -fsSL -o "$RUNNER_TEMP/nim.tar.xz" "https://nim-lang.org/download/nim-$NIM_VERSION-linux_arm64.tar.xz"
-          echo "3dc04191af72a8310cf1c8ffb6f772cc3716fc5f264bc7c453ab4aecb4085221  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
+          echo "b951de829180147c75f53cc253b0e10129a538d986de26d11096412612df879b  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/nim.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/nim-$NIM_VERSION/bin" >> "$GITHUB_PATH"
           echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"

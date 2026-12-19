@@ -11,7 +11,7 @@ public import LeanVM.Guest.Budget.ClosedPE
 /-!
 # `main` exact
 
-`mainExactHyp`: `MainExactHyp` from the children's loop exact (`mainExactHypL5`) through `mainExactHyp_of_l5`.
+`mainExactHyp`: `MainExactHyp` from each child's `verify_sub` call exact (`vsExactHyp`) through `mainExactHyp_of_vs`.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -19,7 +19,7 @@ namespace LeanVM.Guest.Budget
 @[expose] public section
 
 /-- **`main`'s families still open, every node exact**: `MainExactHyp`, with no hypothesis. -/
-theorem mainExactHyp : MainExactHyp := mainExactHyp_of_l5 mainExactHypL5
+theorem mainExactHyp : MainExactHyp := mainExactHyp_of_vs vsExactHyp
 
 end
 end LeanVM.Guest.Budget

@@ -9,28 +9,23 @@ Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also give
 
 ## Layout
 
-Two prover trees share no prover crate and give the same proof bytes (`bench/tests/identical_proofs.rs`):
+The prover, `crates/prover/`, leaves first: `parallel` (thread pool), `primitives` (fields, hashes), `fiat_shamir_prover` (the transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, `BaseProver`). `crates/lean_vm_core` below means `crates/prover/lean_vm_core`.
 
-- `crates/stable_prover/` (`stable_*`): the reference, written to be read. Plain safe code. `core::arch` and `cfg(target_feature)` only in `primitives::field::lanes`. No uninitialized buffers, non-temporal stores or per-machine tuning. An optimization enters only where leaving it out costs a measurable share of a proof and its simple form stays short.
-- `crates/experimental_prover/` (`experimental_*`): the optimized prover. Performance work lands here.
-- `crates/experimental_tiers/`, written with `crates/experimental_dispatch`'s manifest and `tiers.rs` by its `generate.sh`: experimental's crates, with `keccak256` and `fiat_shamir_prover`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `experimental_dispatch::ExperimentalProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `lean_vm` and the bench prove through it. The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
+`crates/tiers/`, written with `crates/dispatch`'s manifest and `tiers.rs` by its `generate.sh`: the prover's crates, with `keccak256`, again per CPU tier, over the same sources and outside the workspace. `scripts/tier-rustc` (`RUSTC_WRAPPER`) compiles each with its tier's target features at opt-level 2 or 3, and each copy's build script rebuilds it when the wrapper or its features change. `dispatch::TieredProver` runs the fastest tier the CPU supports, among those adding a feature to the build's own and compiled by the wrapper; `aggregation`, `lean_vm` and the bench prove through it, and every tier gives the same proof bytes (`bench/tests/identical_proofs.rs`). The tiers are its `cpu_tiers` feature, on in the bench and the bindings; `scripts/check-tiers` checks a release artifact has them.
 
-Each tree, leaves first: `parallel` (thread pool), `primitives` (fields, transcript), `pcs` (NTT, Merkle, ring switch, WHIR), `keccak_gkr`, `lean_vm_core` (arithmetization, `cpu::execute`, `cpu::prove`, the tree's `isa::Prover`). They name each other through Cargo renames, so sources say `pcs::` and `fiat_shamir::`. `crates/lean_vm_core` below means either tree's.
-
-Everything else exists once, leaves first:
+Everything else, leaves first (the shared crates):
 
 | crate | role |
 | ----- | ---- |
 | `verifier` | the native verifier, the fields, the proof's reading; its test `whir_table` derives the WHIR query table |
 | `keccak256` | Keccak-256 and its multi-way permutation |
-| `fiat_shamir_prover` | the prover's transcript, for both trees |
-| `isa` | the instruction set, `Program`, the `Prover` trait |
-| `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the stable prover |
+| `isa` | the instruction set, `Program`, a proof's `Stats` |
+| `zkdsl_compiler` | zkDSL to ISA (`zkDSL.md`); its tests run the prover |
 | `lean_xmss`, `lean_sphincs`, `lean_vrf` | the signature schemes and the VRF tree |
 | `allocator`, `bench_harness` | jemalloc and the benchmark harness; never linked by a shared crate |
 | `lean_da` | Reed-Solomon blob encoding, commitments, membership vectors |
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
-| `aggregation` | recursive aggregation, generic over the prover |
+| `aggregation` | recursive aggregation, proved by `dispatch::TieredProver` |
 | `lean_vm` | the public API, the only crate a user imports |
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
@@ -43,25 +38,24 @@ Everything else exists once, leaves first:
 
 Rules:
 
-- Shared crates prove only through `isa::Prover` (`lean_vm_core::StableProver`, `experimental_dispatch::ExperimentalProver`).
-- `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
+- Shared crates prove only through `dispatch::TieredProver`; the compiler's tests prove with `lean_vm_core::cpu::prove`.
+- `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and `lean_vm_core` (`cpu::layout_of`, `leaf`).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
-- `formal/`'s Rust helpers build against stable.
 - `keccak256` is `no_std` without its `std` feature, and so are `lean_xmss` and `lean_sphincs` without their default `std` feature: their `verify` links into a bare-metal program with no allocator (`rust.yml`'s clippy job). Gate on `std` only what holds or builds a `Vec`, a `Mutex` or an `Arc`, or asks the OS for the CPU's features (`keccak256`'s backends, with `lean_xmss`'s `std`).
 
 ## What must change together
 
 - **A change to `formal/Spec`, `formal/Security` or `formal/Bridge`**: their line counts in `README.md`'s "formal verification" table, which `python3 formal/tools/loc.py` prints (`--check` compares them).
 - **Anything that breaks old proofs or signatures**: `PROTOCOL_VERSION` (`CONTRIBUTING.md`, "Versions").
-- **A protocol change**: both prover trees, the three verifiers, `formal/`. An optimization: experimental alone.
-- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
+- **A protocol change**: the prover, the three verifiers, `formal/`.
+- **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (`cpu/execute.rs`, in `formal/Spec/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Spec/Guest/Prover.lean`'s `honestPushes`), the public API's claims, proofs and their bytes (`crates/lean_vm`, `aggregation`, `claims`, in `formal/Spec/Aggregate.lean`), the proof's bytes in `formal/Spec/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/Proofs/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/Proofs/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/Proofs/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
-- **The layout** (`crates/verifier`'s `layout.rs`, which both provers and `aggregation` read): both provers' tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
-- **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
-- **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
-- **A new `cfg(target_feature)` gate in the experimental tree, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
+- **The layout** (`crates/verifier`'s `layout.rs`, which the prover and `aggregation` read): the prover's tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
+- **A rename in the leanVM document**: the prover, `crates/verifier`, the Lean verifier and the guest.
+- **A prover crate's manifest, a new one, or `keccak256`'s manifest**: `crates/tiers/generate.sh`, then run it.
+- **A new `cfg(target_feature)` gate in the prover or `keccak256`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
 - **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies. `bindings-ci.yml` runs on a pull request only when it changes the bindings, what they link, a crate's manifest or `Cargo.lock`. A change to the sources of `crates/` alone reaches them in its nightly run, and `nightly-status.yml` keeps main red until a nightly or a manual run of it on main passes.
 
 ## Building and testing
@@ -77,9 +71,9 @@ cargo machete --with-metadata     # unused dependencies
 - Run anything touching the VM in `--release`.
 - One test binary per crate: a new `zkdsl_compiler` integration test is a module of `tests/suite/main.rs`.
 - `aggregate_two_to_one` is the fast end-to-end check.
-- The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against stable (`target-cpu=generic` on aarch64).
+- The CPU tiers: `RUSTFLAGS="-C target-cpu=haswell" RUSTC_WRAPPER=$PWD/scripts/tier-rustc cargo test --release -p leanvm-bench --test identical_proofs` checks each tier this machine runs against the build's own (`target-cpu=generic` on aarch64).
 - Slow checks are `#[ignore]`d, run with `-- --ignored --nocapture`: `print_whir_query_counts`, `print_whir_query_table`, `encoding_grinding_bits`.
-- Heavy benches: `cargo bench -p <package> --bench <name>`, with `hash_batch` (`*_keccak_gkr`), `throughput` (`*_pcs`), `hash_throughput` (`keccak256`).
+- Heavy benches: `cargo bench -p <package> --bench <name>`, with `hash_batch` (`keccak_gkr`), `throughput` (`pcs`), `hash_throughput` (`keccak256`).
 - Timing is the `tracing` span tree only: `--tracing` on the CLI, `BENCH_TRACING=1` on the benches. A new stage gets an `info_span!` (`stage!` in `lean_vm_core`), never an `Instant` behind an env var.
 - An x86-only `cfg` arm never compiles on an Apple machine. Type-check it before pushing (`rustup target add x86_64-unknown-linux-gnu`):
 
@@ -93,13 +87,12 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 ## Benchmarking
 
 ```bash
-cargo leanvm-bench --prover experimental aggregate --xmss <n> --sphincs <n> --blobs <b>
-cargo leanvm-bench --prover experimental recursion --n <children> --xmss-per-leaf <n>
-cargo leanvm-bench --prover stable fibonacci --n <steps>
-cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
+cargo leanvm-bench aggregate --xmss <n> --sphincs <n> --blobs <b>
+cargo leanvm-bench recursion --n <children> --xmss-per-leaf <n>
+cargo leanvm-bench fibonacci --n <steps>
+cargo leanvm-bench sign --xmss <n> --sphincs <n>
 ```
 
-- `--prover stable|experimental` is required.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
 - `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. A leanXMSS key is pruned (`bench/src/signing.rs`): the specification's key is too slow to generate. `--json` prints its times as Bencher Metric Format.
@@ -111,12 +104,12 @@ cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
 ## Allocator and thread pool
 
 - Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation (`bindings/rust/src/aggregate.rs`).
-- Experimental skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`. Stable never reads uninitialized memory: it writes a large buffer's first pass with the pool (`parallel::filled`, `parallel::map_collect`).
+- The prover skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`.
 - Drop a large buffer where its last use ends.
-- No rayon. One pool per tree, one tree per process: never add a second pool. The CPU tiers share experimental's.
-- Shared crates dispatch through `isa::Prover::map_collect`. `lean_da` encodes on one thread.
-- Nested dispatch panics. A task of either pool dispatches on neither.
-- The thread count is set before a pool starts, by `isa::Prover::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
+- No rayon. One pool per process: never add a second pool. The CPU tiers share the prover's.
+- Shared crates dispatch through `TieredProver::map_collect`. `lean_da` encodes on one thread.
+- Nested dispatch panics: a task of the pool never dispatches.
+- The thread count is set before a pool starts, by `TieredProver::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
 
 ## Three verifiers, one protocol
 
@@ -149,7 +142,7 @@ The guest:
 - A failed `assert` names the function and line. Equality checks can report a write-once conflict (`had 0:0` can mean a cell was read before it was written); exponent range checks can report an invalid pointer at `DEREF`.
 - Guests are single-file. The compiler skips `from snark_lib import *`.
 
-## Performance conventions (experimental tree, native verifier)
+## Performance conventions (prover, native verifier)
 
 - **Memory bandwidth can bind**: cut memory traffic first. `primitives::stream::Stream` pays only where nothing reads the destination again before eviction. On Apple silicon it is a plain copy.
 - **NEON is the width ceiling on Apple silicon**: a pure-width AVX-512 win does not port. NEON wants a butterfly at a time over whole rows, not register-resident tiles.
@@ -159,7 +152,7 @@ The guest:
 - **Zen 4**: 512-bit cross-lane moves are half-rate. Keep products within 128-bit lanes.
 - **Zen 5**: the carry-less multiplier is scarce. Reduce with shifts and XORs (`gf2_64::reduce`) and count CLMULs, except in the scalar `F64` product (`gf2_64::x86_64::mul`).
 - **`crates/verifier` is auto-vectorized**: on AVX-512, LLVM turns table lookups into gathers that lose to scalar loads, so check the x86 disassembly after touching a lookup. On `znver4` the SLP vectorizer slows the Keccak permutation, and `-C llvm-args=-slp-max-vf=2` measures the verifier without it.
-- **A guest loop runs as segments only if its iterations are alike**: the experimental executor (`crates/experimental_prover/lean_vm_core/src/cpu/segments.rs`) runs a loop's iterations in parallel only if each iteration pops every witness stream as many times as the others and grows the heap by as much as the others. It predicts each start from iterations 1 and 2 and checks iterations 3 to `FIRST` before it dispatches: a merge that fails runs the whole program again serially, and the first segment starts from the prediction.
+- **A guest loop runs as segments only if its iterations are alike**: the executor (`crates/prover/lean_vm_core/src/cpu/segments.rs`) runs a loop's iterations in parallel only if each iteration pops every witness stream as many times as the others and grows the heap by as much as the others. It predicts each start from iterations 1 and 2 and checks iterations 3 to `FIRST` before it dispatches: a merge that fails runs the whole program again serially, and the first segment starts from the prediction.
 
 ## Writing conventions
 
@@ -186,7 +179,7 @@ Procedures for agents, in `.agents/skills/`:
 | var | effect |
 | --- | ------ |
 | `BENCH_TRACING`, `BENCH_REPEAT`, `BENCH_COOLDOWN` | `--tracing`, `--repeat`, `--cooldown` for the benches |
-| `LEANVM_TIER` | the experimental prover's CPU tier (`experimental_dispatch::Tier`), which the CPU must run |
+| `LEANVM_TIER` | the prover's CPU tier (`dispatch::Tier`), which the CPU must run |
 | `KECCAK_N_LOG`, `KECCAK_DEPTH` | keccak_gkr batch size, rounds between committed states |
 | `PCS_LOG_N`, `PCS_LOG_INV_RATE`, `PCS_POINT_CLAIMS`, `PCS_RING_CLAIMS` | PCS throughput bench: size, rate, claims |
 | `WHIR_NUM_VARS`, `WHIR_LOG_INV_RATE` | `print_whir_query_counts`'s shape |

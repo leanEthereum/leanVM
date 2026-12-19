@@ -10,7 +10,7 @@ copy at `2776` and the digits' buffer at `4456` (`sameOutside_area`), so every o
 the machine at `b5` is kept (`bytesAt_area`). `AtDigits r m₀ j` is the state at turn `j` of the
 loop, from the machine `m₀` at `b5`: the frame, the bytes outside the `WriteArea` those of `m₀`, the
 digest at `6168`, the first `4 j` digits at `4456`, X8 `4 j`, X19 the digest's byte `j`, X24
-`4456`, X27 `2856`, X23 `6144`. `loop_step` runs one turn and `loop_run` the remaining ones: at
+`4456`, X26 `2856`, X23 `6144`. `loop_step` runs one turn and `loop_run` the remaining ones: at
 `b7` the 80 digits `digitsPre r.digest 80` are at `4456`.
 -/
 
@@ -25,11 +25,11 @@ digits' buffer. -/
 def WriteArea (r : Run) (p : BitVec 64) : Prop :=
   InRange (r.off 16) 432 p ∨ InRange (r.off 456) 8 p ∨ InRange (r.off copyAt) 80 p ∨ InRange (r.off digitsAt) 80 p
 
-/-- **At `b5`**: the frame, the digest at `6168`, X19 the digest, X24 the digits' buffer `4456`, X27
+/-- **At `b5`**: the frame, the digest at `6168`, X19 the digest, X24 the digits' buffer `4456`, X26
 `2856`, X23 `6144`. -/
 def AtSum (r : Run) (m : MachineData) : Prop :=
   r.Frame m ∧ BytesAt m.dmem (r.off digestAt) r.digest ∧ Run.RegIs m .X19 (r.off digestAt) ∧
-    Run.RegIs m .X24 (r.off digitsAt) ∧ Run.RegIs m .X27 (r.off 2856) ∧
+    Run.RegIs m .X24 (r.off digitsAt) ∧ Run.RegIs m .X26 (r.off 2856) ∧
     Run.RegIs m .X23 (r.off 6144)
 
 /-- **At turn `j` of the digits' loop** (`b6`), from the machine `m₀` at `b5`. -/
@@ -37,7 +37,7 @@ def AtDigits (r : Run) (m₀ : MachineData) (j : Nat) (m : MachineData) : Prop :
   r.Frame m ∧ SameOutside m₀.dmem m.dmem (WriteArea r) ∧ BytesAt m.dmem (r.off digestAt) r.digest ∧
     BytesAt m.dmem (r.off digitsAt) (digitsPre r.digest (4 * j)) ∧
     Run.RegIs m .X8 (BitVec.ofNat 64 (4 * j)) ∧ Run.RegIs m .X19 (r.off (digestAt + j)) ∧
-    Run.RegIs m .X24 (r.off digitsAt) ∧ Run.RegIs m .X27 (r.off 2856) ∧
+    Run.RegIs m .X24 (r.off digitsAt) ∧ Run.RegIs m .X26 (r.off 2856) ∧
     Run.RegIs m .X23 (r.off 6144)
 
 end
@@ -148,7 +148,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
     Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦
       st.pc = (if j + 1 = 20 then r.pc b7Offset else r.pc b6Offset) ∧
         AtDigits r m₀ (j + 1) st.data) ⟨m, r.pc b6Offset⟩ := by
-  obtain ⟨hF, hso, hD, hX, h8, h19, h24, h27, h23⟩ := h
+  obtain ⟨hF, hso, hD, hX, h8, h19, h24, h26, h23⟩ := h
   have hok := loopOk_all j hj
   rw [loopOk] at hok
   rcases hx : exec b6 (loopInit j) with _ | ⟨S, x⟩
@@ -157,13 +157,13 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
   rw [hx] at hok
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_cons, List.all_nil, Bool.and_true,
     keptRegs, and_assoc] at hok
-  obtain ⟨rfl, hs8, hs19, hs29, hs23, hs27, hs24, hsp, hmem, hnlo, hnhi, harea, hfw⟩ := hok
+  obtain ⟨rfl, hs8, hs19, hs29, hs23, hs26, hs24, hsp, hmem, hnlo, hnhi, harea, hfw⟩ := hok
   have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
   have hm := r.match_frame hpre hF (vars := fun _ ↦ 0)
     (known := [(.X8, .lit (4 * j)), (.X19, .ptr 0 ((digestAt + j : Nat) : Int)),
-      (.X24, .ptr 0 digitsAt), (.X27, .ptr 0 2856), (.X23, .ptr 0 6144), (.X29, .ptr 0 6512)])
+      (.X24, .ptr 0 digitsAt), (.X26, .ptr 0 2856), (.X23, .ptr 0 6144), (.X29, .ptr 0 6512)])
     (labels := []) (bounds := []) (aliases := [])
-    ⟨known_lit h8, known_ptr h19, known_ptr h24, known_ptr h27, known_ptr h23, hF.2.1, trivial⟩
+    ⟨known_lit h8, known_ptr h19, known_ptr h24, known_ptr h26, known_ptr h23, hF.2.1, trivial⟩
     trivial trivial trivial
   refine blk r hp b6_in_code (List.cons_ne_nil _ _) hx hwf hm fun st hm' hpc ↦ .done _ ⟨?_, ?_⟩
   · rw [pc_cond hpc, b6_next]
@@ -181,7 +181,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
       (digits_turn hm' hj hmem hD) (by rw [length_digitsPre])
   refine ⟨Run.Frame.of_match r hpre hF hm' hwf hsp hs29 hfw, hso2,
     bytesAt_area hpre hso' (by rw [length_digest]; simp only [digestAt]; omega) (by rw [length_digest]; simp only [digestAt, copyAt, digitsAt]; omega) hD,
-    hX', ?_, ?_, regIs_ptr hm' hs23, regIs_ptr hm' hs27, regIs_ptr hm' hs24⟩
+    hX', ?_, ?_, regIs_ptr hm' hs23, regIs_ptr hm' hs26, regIs_ptr hm' hs24⟩
   · rw [show 4 * (j + 1) = 4 * j + 4 by ring]
     exact regIs_lit hm' hs8
   · rw [show digestAt + (j + 1) = digestAt + j + 1 by ring]

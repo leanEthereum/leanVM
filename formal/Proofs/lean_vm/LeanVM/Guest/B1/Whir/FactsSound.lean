@@ -260,8 +260,6 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
       ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd
         (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
         args []
-  lrp : ∀ n, 1 ≤ n → n ≤ 2 ^ 11 → ∀ a r, C levelRepeatsName a r →
-    MeaningLevelRepeats n rd a r
   ff : ∀ e ∈ ffTable, ∀ a r, C e.1 a r → MeaningFinalFolds e.2.1 rd a r
   pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r
   ffm : ∀ p ∈ foldFinalMsgNames, ∀ a r, C p.1 a r → MeaningFoldFinalMsg p.2 rd a r
@@ -279,9 +277,7 @@ structure SemOk (c : OsCfg) : Prop where
 theorem qCalls_of {rd : Reader} {C : CallRel} {σ : Val} (hcal : Callees rd C σ) {lvl : ℕ}
     {lv : OsLv} (hcap : (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames)
     (hq0 : 0 < lv.queries) (hq11 : lv.queries ≤ 2 ^ 11) : QCalls rd C lvl lv := by
-  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc,
-    fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_,
-    fun a r hc ↦ hcal.lrp lv.queries hq0 hq11 a r hc⟩
+  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc, fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_⟩
   obtain ⟨hmem, -, -, -, hspd, hcd2, hcd8, hcdd⟩ := id hsh
   have hpdd : sh.pd + lv.capDepth = lv.depth := by rw [hspd]; omega
   exact hcal.oq _ hmem V hU lv.capDepth lv.queries hcd2 hcd8 hq0 (lt_of_le_of_lt hq11 (by decide)) args
@@ -318,13 +314,13 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     simp only [levelsB, decide_eq_true_eq] at hb
     obtain ⟨hlv, hk, -⟩ := drop_cons_getD hd
     have ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, hpwQ,
-      hq, hq128, hd64, hvan0, hff, h64, hlc, hom, hlp, hlq, hcap, hf1, hf7⟩ := hb
+      hq, hq11', hd64, hvan0, hff, h64, hlc, hom, hlp, hlq, hcap, hf1, hf7⟩ := hb
     have hvan := hsem.van lvl hk
     rw [hlv] at hvan
     have hr := hrate lvl hk
     rw [hlv] at hr
     refine ⟨⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, hpwQ,
-      ⟨_, _, _, qshOk_sound hq⟩, hq128.1, hq128.2, hd64, hlc, fun i hi ↦ ?_, h64,
+      ⟨_, _, _, qshOk_sound hq⟩, hq11', hd64, hlc, fun i hi ↦ ?_, h64,
       fun i hi ↦ ?_, hf1, hf7⟩, ?_⟩
     · rw [hlc] at hvan
       rw [osVals_getD hi, word_eOfNat, eOfNat, ← vanish_val hvan i (by omega), hvan0]
@@ -333,7 +329,7 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     · refine ⟨hcal.gc, fun a r hc ↦ ?_, hr,
         fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h10 h12 h13
           (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
-        lqOk_fn hlq, qCalls_of hcal hcap h6 hq128.1,
+        lqOk_fn hlq, qCalls_of hcal hcap h6 hq11',
         fun a r hc ↦ hcal.ff _ ((ff_mem _ _).mpr hff) a r hc, hcal.pr⟩
       exact hcal.msg _ hom a r hc
   | lvl, lv :: lv' :: lvs, level :: next :: cfg, hd, hb => by
@@ -345,12 +341,12 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
       h20, h21, hq, h23, h24, hspf, hlp, hlq, hcap, _, _, _, _, _, _, hf1, hf7, _⟩ := hm
     refine ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-        h20, h21, ⟨_, _, _, qshOk_sound hq⟩, h23.1, h23.2, h24, hf1, hf7⟩, ?_,
+        h20, h21, ⟨_, _, _, qshOk_sound hq⟩, h23, h24, hf1, hf7⟩, ?_,
       levelsOk_of hcal hsem hle hrate (lvl + 1) (lv' :: lvs) (next :: cfg) hd' hrest⟩
     exact ⟨hcal.gc, fun a r hc ↦ hcal.spf _ hspf a r hc, hr,
       fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h11 h14 h15
         (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
-      lqOk_fn hlq, qCalls_of hcal hcap h7 h23.1, hcal.iz, hcal.pr⟩
+      lqOk_fn hlq, qCalls_of hcal hcap h7 h23, hcal.iz, hcal.pr⟩
   | _, [], _, _, hb => by simp [levelsB] at hb
   | _, [_], [], _, hb => by simp [levelsB] at hb
   | _, [_], _ :: _ :: _, _, hb => by simp [levelsB] at hb

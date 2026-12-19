@@ -14,7 +14,7 @@ public import LeanVM.Guest.WalkWindows
 
 A function's precondition names tuples of its frame cells in relations by tag (`Check.Sig.sem`):
 
-* `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
+* `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop5`);
 * `1` (`Check.tagNe`): the two words differ, the checker's own (a loop's `x ≠ N`);
 * `qwTag pd`, from `2`: `QWins` at path depth `pd` on `[queries, n_last]`, the records whose
   windows the walks of `opening_first` and of `opening_queries`' loops dispatch on

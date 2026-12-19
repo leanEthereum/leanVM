@@ -372,45 +372,39 @@ def capDepthOf (count depth : Nat) : Nat :=
   let near := min (max (log2Ceil count - (queryWindowBits - 1)) 2) depth
   depth - (depth - near) / queryWindowBits * queryWindowBits
 
-/-- A level's distinct positions, ascending: each one's opening, the first query sampling it,
-which opens it, and the others, which repeat it. -/
-def openedPositions (openings : List Opening) : List (Opening × Nat × List Nat) :=
-  ((openings.map (·.leafIndex)).eraseDups.mergeSort (· ≤ ·)).filterMap fun position ↦
-    match openings.zipIdx.filter (·.1.leafIndex = position) with
-    | (o, query) :: others => some (o, query, others.map (·.2))
-    | [] => none
+/-- A level's queries with their openings, in the order of their positions, a position's queries
+in the order of their indices (a stable sort). -/
+def openedQueries (openings : List Opening) : List (Opening × Nat) :=
+  openings.zipIdx.mergeSort fun a b ↦ a.1.leafIndex ≤ b.1.leafIndex
 
 /-- How a path ties to the one before it in position order (`walk_link`): `0` with none before,
 `2 + t` where the two part at level `t` below the cap, the highest bit their positions differ in,
-and `1` where they part in the cap. -/
+`1` where they part in the cap, and `pathDepth + 2` at the same position. -/
 def pathTie (pathDepth : Nat) (before : Option Nat) (position : Nat) : Nat :=
   match before with
   | none => 0
   | some before =>
+    if before = position then pathDepth + 2 else
     let parting := Nat.log2 (position ^^^ before)
     if parting < pathDepth then 2 + parting else 1
 
 /-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with and
-its queries' openings, as the guest walks them (`level_queries`). The distinct positions' count
-(`merkle_distinct`; at level `0`, walked two at a time, the pairs and whether one is left). Per
-distinct position, ascending: the query that opens it and its path's tie (`merkle_slots`), its
-leaf's cells past the zeros (`merkle_leaf_rows`), its path's siblings below the cap
-(`merkle_children`), and each query that repeats it, with the one that opened it
-(`merkle_repeats`). Then the cap's nodes by index (`merkle_caps`), and a flag per index, `1` at
-each node below the root that a path climbs through (`merkle_cap_active`). -/
+its queries' openings, as the guest walks them (`level_queries`). Per query, in position order
+(`openedQueries`): the query and its path's tie (`merkle_slots`), its leaf's cells past the zeros
+(`merkle_leaf_rows`) and its path's siblings below the cap (`merkle_children`). Then the cap's
+nodes by index (`merkle_caps`), and a flag per index, `1` at each node below the root that a path
+climbs through (`merkle_cap_active`). -/
 def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (String × Entry) :=
   let depth := (openings.head?.map (·.path.length)).getD 0
   let capDepth := capDepthOf openings.length depth
   let pathDepth := depth - capDepth
-  let opened := openedPositions openings
-  let distinct := opened.length
+  let opened := openedQueries openings
   let befores := none :: opened.map (some ·.1.leafIndex)
-  let pushes := (List.zip befores opened).flatMap fun (before, o, query, others) ↦
+  let pushes := (List.zip befores opened).flatMap fun (before, o, query) ↦
     let tie := pathTie pathDepth before o.leafIndex
     [("merkle_slots", [count query, count tie]),
         ("merkle_leaf_rows", leafCells first (o.leaf.drop zeros))] ++
-      (o.path.take pathDepth).map ("merkle_children", digestCells ·) ++
-      others.map fun other ↦ ("merkle_repeats", [count other, count query])
+      (o.path.take pathDepth).map ("merkle_children", digestCells ·)
   let climbs := opened.map fun (o, _) ↦
     climbSteps (2 ^ depth + o.leafIndex) (keccak256 (o.leaf.flatMap K.toBytes)) o.path
   let capSteps := climbs.flatMap fun (steps, _) ↦ steps.drop pathDepth
@@ -420,10 +414,7 @@ def levelHints (first : Bool) (zeros : Nat) (openings : List Opening) : List (St
   let nodes := climbs.foldl (fun (a : Array Digest256) (_, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! step.1 1)
     (Array.replicate (2 * 2 ^ capDepth) 0)
-  ("merkle_distinct",
-      if first then [count (distinct / 2), count (distinct % 2)] else [count distinct]) ::
-    pushes ++
-    [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
+  pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
 /-- Every level's Merkle hints, the first `first`, whose leaves lead with `zeros` zero words. -/
 def merkleHints (first : Bool) (zeros : Nat) : List (List Opening) → List (String × Entry)

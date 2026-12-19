@@ -140,7 +140,7 @@ def osCallWords : Site :=
 
 /-- The `level_queries` words a dispatch `c` reads (`levelOsN`): its `opening_queries` call's
 arguments (`lqOqArgsV`: the cap's leaves and their flags, the eq table's last row, the caller's
-queries and tables, the hinted `g^iters` and `odd_g`, `g^(n - 1)`, the zeros), then the cap. -/
+queries and tables, the constants `g^iters` and `odd_g`, `g^(n - 1)`, the zeros), then the cap. -/
 def lqVals (c : OsCall) : List ℕ :=
   (lqOqArgsV c.queries c.base (oqShapeAt c.sh).folds c.cd).map (·.idx) ++
     [lqCap (eqEnd (oqShapeAt c.sh).folds)]
@@ -183,11 +183,11 @@ def oqOddVals : List ℕ := [oqFZeros, oqFEqw, 13, 15, 16]
 
 /-- A level-0 iteration's words in the loop's frame (`oqIterOf`): its zero lanes, its rows'
 call's arguments (the challenges, the two records) and returns. -/
-def oqL0Vals : List ℕ := [oqZeros, oqEqw, 17, 24, 26, 27, 28, 29]
+def oqL0Vals : List ℕ := [oqZeros, oqEqw, 18, 24, 27, 28, 29, 30]
 
 /-- A loop iteration's position `q`: its record's value and its run's address' (`oqIterOf`). -/
 def oqQ (s : Oq) (q : ℕ) : ℕ × ℕ :=
-  if s.base = 1 then (if q = 0 then (17, oqAa) else (24, oqAb s)) else (16, oqA0 s)
+  if s.base = 1 then (if q = 0 then (18, oqAa) else (24, oqAb s)) else (16, oqA0 s)
 
 /-- A path's value `j` after its run's address: level `j / 2`'s sibling's cell `j % 2`
 (`oqSib`). -/
@@ -247,11 +247,10 @@ theorem osCalls_fit :
         decide (2 * (oqS sh).pd ≤ oqSibMax)) = true := by
   decide +kernel
 
-/-- **A dispatch's base is its shape's**, at most `1`, and its first position's function is its
-shape's representative's. -/
+/-- **A dispatch's base is its shape's**, and its first path's function is its shape's
+representative's. -/
 theorem osCalls_first :
-    (osCallsTab.flatten.all fun c ↦ c.base == (oqS c.sh).base && decide (c.base ≤ 1) &&
-      c.first == (oqRep c.sh).first) = true := by
+    (osCallsTab.flatten.all fun c ↦ c.base == (oqS c.sh).base && c.first == (oqRep c.sh).first) = true := by
   decide +kernel
 
 /-! ## The inventory -/

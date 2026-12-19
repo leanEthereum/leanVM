@@ -211,20 +211,6 @@ theorem littleEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
 
 ram_rewrite littleEndianBytes_eq
 
-/-- `k` bytes of `n`, the most significant first, before `tl`. -/
-def beOnto : ℕ → ℕ → List UInt8 → List UInt8
-  | 0, _, tl => tl
-  | k + 1, n, tl => beOnto k (n >>> 8) (UInt8.ofNat n :: tl)
-
-theorem beOnto_eq : ∀ (k n : ℕ) (tl : List UInt8),
-    beOnto k n tl = (B1.Sig.leBytes n k).reverse ++ tl
-  | 0, _, _ => by simp [beOnto, B1.Sig.leBytes]
-  | k + 1, n, tl => by
-    have h1 : B1.Sig.leBytes n 1 = [UInt8.ofNat n] := by simp [B1.Sig.leBytes]
-    rw [beOnto, beOnto_eq k, Nat.add_comm k 1, ← B1.Sig.leBytes_append, h1, List.reverse_append,
-      Nat.shiftRight_eq_div_pow, pow_one]
-    simp
-
 /-- A number's big-endian bytes, off the number (`beOnto`). -/
 theorem bigEndian_eq (k x : ℕ) : HashSig.bigEndian k x = beOnto k x [] := by
   rw [beOnto_eq, List.append_nil]
@@ -261,12 +247,33 @@ theorem length_flat_cells (cells : List E) : (cells.flatMap fun c ↦ K.toBytes 
   have h : ∀ x : E, (K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1)).length = 16 := fun _ ↦ rfl
   simp [List.length_flatMap, h, Nat.mul_comm]
 
-/-- **A leanXMSS claim of cells**, their bytes read once (`xmssOfCells_eq`): the key `root ‖ P` their
-bytes `0` to `40`, the message `40` to `80`. -/
+/-- A claim's key `P ‖ root` and message of bytes `b`, read once from `l`, which holds `b`'s first
+`80` bytes. -/
+private theorem claim_vec40Of {b l : List UInt8} (hl : 40 ≤ b.length) (hb : ∀ j < 80, b.getD j 0 = l.getD j 0) :
+    Node.keyOfBytes b = vec40Of l.toArray 20 20 0 ∧ Node.bytesVector 40 (b.drop 40) = vec40Of l.toArray 40 40 0 := by
+  have l1 : ((b.drop 20).take 20).length = 20 := by simp; omega
+  refine ⟨Vector.ext fun i hi ↦ ?_, Vector.ext fun i hi ↦ ?_⟩
+  · simp only [Node.keyOfBytes, Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray]
+    by_cases h : i < 20
+    · simp only [h, ↓reduceIte]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)]
+      simp only [List.getElem?_take, h, ↓reduceIte, List.getElem?_drop]
+      rw [← List.getD_eq_getElem?_getD, hb _ (by omega), Nat.add_comm]
+    · simp only [h, ↓reduceIte]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), l1]
+      simp only [List.getElem?_take, show i - 20 < 20 by omega, ↓reduceIte]
+      rw [← List.getD_eq_getElem?_getD, hb _ (by omega)]
+      simp only [Nat.zero_add]
+  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
+      List.getD_eq_getElem?_getD, List.getElem?_drop]
+    rw [← List.getD_eq_getElem?_getD, hb _ (by omega), Nat.add_comm, List.getD_eq_getElem?_getD]
+
+/-- **A leanXMSS claim of cells**, their bytes read once (`xmssOfCells_eq`): the key `P ‖ root`
+their bytes `20` to `40` then `0` to `20`, the message `40` to `80`. -/
 def xmssOfCells (cells : List E) : Node.LeanXmssClaim :=
   if 5 ≤ cells.length then
     let bs := (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray
-    (⟨vec40Of bs 40 0 0⟩, ⟨vec40Of bs 40 40 0⟩)
+    (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
   else Node.LeanXmssClaim.ofCells cells
 
 /-- **A leanSPHINCS claim of cells**, their bytes read once (`sphincsOfCells_eq`): the key `P ‖ root`
@@ -277,48 +284,27 @@ def sphincsOfCells (cells : List E) : Node.LeanSphincsClaim :=
     (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
   else Node.LeanSphincsClaim.ofCells cells
 
+/-- The key and message of cells' first `80` bytes, read once. -/
+private theorem cells_vec40Of {cells : List E} (h : 5 ≤ cells.length) :
+    let bs := (cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).toArray
+    Node.keyOfBytes (Node.cellsBytesRange cells 0 80) = vec40Of bs 20 20 0 ∧
+      Node.bytesVector 40 ((Node.cellsBytesRange cells 0 80).drop 40) = vec40Of bs 40 40 0 :=
+  claim_vec40Of (by simp only [Node.cellsBytesRange, List.length_take, List.length_drop, length_flat_cells]; omega)
+    fun _ hj ↦ getD_head hj
 
 theorem xmssOfCells_eq (cells : List E) : Node.LeanXmssClaim.ofCells cells = xmssOfCells cells := by
   unfold xmssOfCells
   split_ifs with h
-  swap
+  · obtain ⟨hk, hm⟩ := cells_vec40Of h
+    simp only [Node.LeanXmssClaim.ofCells, Node.LeanXmssClaim.ofBytes, hk, hm]
   · rfl
-  unfold Node.LeanXmssClaim.ofCells Node.LeanXmssClaim.ofBytes
-  refine Prod.ext (congrArg LeanXmss.PublicKey.mk (Vector.ext fun i hi ↦ ?_))
-    (congrArg HashSig.Message.mk (Vector.ext fun i hi ↦ ?_))
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte, Nat.zero_add]
-    exact getD_head (by omega)
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
-      List.getD_eq_getElem?_getD, List.getElem?_drop]
-    rw [← List.getD_eq_getElem?_getD, getD_head (by omega), Nat.add_comm, List.getD_eq_getElem?_getD]
 
-theorem sphincsOfCells_eq (cells : List E) :
-    Node.LeanSphincsClaim.ofCells cells = sphincsOfCells cells := by
+theorem sphincsOfCells_eq (cells : List E) : Node.LeanSphincsClaim.ofCells cells = sphincsOfCells cells := by
   unfold sphincsOfCells
   split_ifs with h
-  swap
+  · obtain ⟨hk, hm⟩ := cells_vec40Of h
+    simp only [Node.LeanSphincsClaim.ofCells, Node.LeanSphincsClaim.ofBytes, hk, hm]
   · rfl
-  unfold Node.LeanSphincsClaim.ofCells Node.LeanSphincsClaim.ofBytes
-  have hlen : (Node.cellsBytesRange cells 0 80).length = 80 := by
-    simp only [Node.cellsBytesRange, List.length_take, List.length_drop, length_flat_cells]
-    omega
-  refine Prod.ext (congrArg Sphincs.PublicKey.mk (Vector.ext fun i hi ↦ ?_))
-    (congrArg HashSig.Message.mk (Vector.ext fun i hi ↦ ?_))
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray]
-    have l1 : ((Node.cellsBytesRange cells 0 80).drop 20 |>.take 20).length = 20 := by simp [hlen]
-    by_cases h : i < 20
-    · simp only [h, ↓reduceIte]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)]
-      simp only [List.getElem?_take, h, ↓reduceIte, List.getElem?_drop]
-      rw [← List.getD_eq_getElem?_getD, getD_head (by omega), Nat.add_comm]
-    · simp only [h, ↓reduceIte]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), l1]
-      simp only [List.getElem?_take, show i - 20 < 20 by omega, ↓reduceIte]
-      rw [← List.getD_eq_getElem?_getD, getD_head (by omega)]
-      simp only [Nat.zero_add]
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
-      List.getD_eq_getElem?_getD, List.getElem?_drop]
-    rw [← List.getD_eq_getElem?_getD, getD_head (by omega), Nat.add_comm, List.getD_eq_getElem?_getD]
 
 ram_rewrite xmssOfCells_eq
 ram_rewrite sphincsOfCells_eq
@@ -328,11 +314,11 @@ ram_rewrite sphincsOfCells_eq
 /-- A claim's five cells' `80` bytes, as an array. -/
 def claimBytesArr (c : Node.Claim) : Array UInt8 := (Node.cellBytes c).toArray
 
-/-- **A leanXMSS claim of five cells**, their bytes read once (`xmssOfClaim_eq`): the key `root ‖ P`
-their bytes `0` to `40`, the message `40` to `80`. -/
+/-- **A leanXMSS claim of five cells**, their bytes read once (`xmssOfClaim_eq`): the key
+`P ‖ root` their bytes `20` to `40` then `0` to `20`, the message `40` to `80`. -/
 def xmssOfClaimR (c : Node.Claim) : Node.LeanXmssClaim :=
   let bs := claimBytesArr c
-  (⟨vec40Of bs 40 0 0⟩, ⟨vec40Of bs 40 40 0⟩)
+  (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
 
 /-- **A leanSPHINCS claim of five cells**, their bytes read once (`sphincsOfClaim_eq`): the key
 `P ‖ root` their bytes `20` to `40` then `0` to `20`, the message `40` to `80`. -/
@@ -340,35 +326,19 @@ def sphincsOfClaimR (c : Node.Claim) : Node.LeanSphincsClaim :=
   let bs := claimBytesArr c
   (⟨vec40Of bs 20 20 0⟩, ⟨vec40Of bs 40 40 0⟩)
 
-theorem xmssOfClaim_eq (c : Node.Claim) : Node.LeanXmssClaim.ofClaim c = xmssOfClaimR c := by
-  unfold Node.LeanXmssClaim.ofClaim Node.LeanXmssClaim.ofBytes xmssOfClaimR claimBytesArr
-  refine Prod.ext (congrArg LeanXmss.PublicKey.mk (Vector.ext fun i hi ↦ ?_))
-    (congrArg HashSig.Message.mk (Vector.ext fun i hi ↦ ?_))
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
-      Nat.zero_add]
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
-      List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
+/-- The key and message of five cells, read once. -/
+private theorem claimBytesArr_vec40Of (c : Node.Claim) :
+    Node.keyOfBytes (Node.cellBytes c) = vec40Of (claimBytesArr c) 20 20 0 ∧
+      Node.bytesVector 40 ((Node.cellBytes c).drop 40) = vec40Of (claimBytesArr c) 40 40 0 :=
+  claim_vec40Of (by rw [Node.length_cellBytes]; omega) fun _ _ ↦ rfl
 
-theorem sphincsOfClaim_eq (c : Node.Claim) :
-    Node.LeanSphincsClaim.ofClaim c = sphincsOfClaimR c := by
-  unfold Node.LeanSphincsClaim.ofClaim Node.LeanSphincsClaim.ofBytes sphincsOfClaimR claimBytesArr
-  have hlen := Node.length_cellBytes c
-  refine Prod.ext (congrArg Sphincs.PublicKey.mk (Vector.ext fun i hi ↦ ?_))
-    (congrArg HashSig.Message.mk (Vector.ext fun i hi ↦ ?_))
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray]
-    have l1 : (((Node.cellBytes c).drop 20).take 20).length = 20 := by simp [hlen]
-    by_cases h : i < 20
-    · simp only [h, ↓reduceIte]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega)]
-      simp only [List.getElem?_take, h, ↓reduceIte, List.getElem?_drop]
-      rw [← List.getD_eq_getElem?_getD, Nat.add_comm]
-    · simp only [h, ↓reduceIte]
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), l1]
-      simp only [List.getElem?_take, show i - 20 < 20 by omega, ↓reduceIte]
-      rw [← List.getD_eq_getElem?_getD]
-      simp only [Nat.zero_add]
-  · simp only [Node.bytesVector, vec40Of, Vector.getElem_ofFn, List.getD_toArray, hi, ↓reduceIte,
-      List.getD_eq_getElem?_getD, List.getElem?_drop, Nat.add_comm]
+theorem xmssOfClaim_eq (c : Node.Claim) : Node.LeanXmssClaim.ofClaim c = xmssOfClaimR c := by
+  obtain ⟨hk, hm⟩ := claimBytesArr_vec40Of c
+  simp only [Node.LeanXmssClaim.ofClaim, Node.LeanXmssClaim.ofBytes, xmssOfClaimR, hk, hm]
+
+theorem sphincsOfClaim_eq (c : Node.Claim) : Node.LeanSphincsClaim.ofClaim c = sphincsOfClaimR c := by
+  obtain ⟨hk, hm⟩ := claimBytesArr_vec40Of c
+  simp only [Node.LeanSphincsClaim.ofClaim, Node.LeanSphincsClaim.ofBytes, sphincsOfClaimR, hk, hm]
 
 ram_rewrite xmssOfClaim_eq
 ram_rewrite sphincsOfClaim_eq

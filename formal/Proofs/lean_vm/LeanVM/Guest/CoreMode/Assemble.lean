@@ -149,8 +149,8 @@ Modedness is split by what each half needs to see.
 
 The heap pass proves "written before read" from static facts: cells, runs and pointer facts over the
 parameters, and residuals that are value facts of one frame. A cell whose being written rests on a
-fact of the run (which queries a level's loop opened, that every query's fold is written once the
-repeats are done) has no such statement. For those, and only those, a function has a semantic
+fact of the run (that every query of a level has its fold written once the level's paths are
+walked) has no such statement. For those, and only those, a function has a semantic
 contract, `CoreMode.SemC` (`CoreMode/Core.lean`): a set of addresses it needs written at its entry
 (`pre`) and one it guarantees written at its return (`post`), each a predicate of the final memory
 and the words of its frame's slots. The table is `FnReg.semOf` (the registry kind `sems`, each entry
@@ -191,19 +191,17 @@ all but a few functions have none.
   family `vgSub`.
 
 The contracts in use are the fold cells of a WHIR level's query records
-(`CoreMode/Fam/FoldDefs.lean`: `Opened`, the folds of the queries marked `1`; `Repeated`, those of
-the repeats from one on; `CoreMode/Fam/OpenSemDefs.lean`): `level0_row` and `level0_rows` guarantee
-their queries' folds; `opening_first` the fold of the marked query lowest in position and its run's
-windows; the loop of `opening_queries` at `x = g^i` of `N` the folds of the marked queries with at
-most `c·(N - i)` marked at or above their position (`oqTop`, `c` paths an iteration: a set of the
-final memory, as no memory cell ties an iteration to its slot but positions), its entry set the
-windows of the run before, its `xpre` runs; `opening_queries` the folds of all opened queries, which
-`level_repeats` and its loop need (the loop reads the opener's fold at a hinted slot, an `xpre` run
-over the ghost that is the hinted slot) and complete to every query's (the `xpost` run of
-`level_repeats`), by the marks' counting argument (`B1/Opening/Marks.lean`). The counts the opening
-functions' obligations rest on are carried to their instances (`EndExec.OqM`,
-`Fn/opening_queries/OqM.lean`), the paths of a loop's remaining iterations read from its own subtree
-(`B1.oq_sub`).
+(`CoreMode/Fam/FoldDefs.lean`: `Folds`, the level's `n` fold cells, `FoldsAt` at a frame's slot
+words) and the sets of `CoreMode/Fam/OpenSemDefs.lean`, which name a fold cell by its query's mark:
+`level0_row` and `level0_rows` guarantee their queries' folds; `opening_first` the fold of the query
+marked `0` and its run's windows (`oqFirstAt`); the loop of `opening_queries` at `x = g^i` of `N`
+the folds of the queries marked `g^k`, `c·i ≤ k < c·N` (`oqTop`, `c` paths an iteration: a set of
+the final memory, as no memory cell ties an iteration to its query but its mark), its entry set the
+windows of the run before, its `xpre` runs; `opening_queries` the folds of all the level's queries
+(`FoldsAt`, its `xpost` run), as the paths' marks are distinct and every query has one
+(`B1/Opening/Marks.lean`). The counts the opening functions' obligations rest on, and that the marks
+are distinct and cover the level, are carried to their instances (`EndExec.OqM`,
+`Fn/opening_queries/OqM.lean`).
 
 ## Module names
 
@@ -318,8 +316,9 @@ files:
   `EndExecCoreLink.lean` read their callers' cells `2` (the entries parameter) and `5` (the bound
   times `g`), so a change to that frame layout is an edit there.
 * `Fam/CarryDefs.lean`'s `carried`: the callees whose parameters carry a fact down (`main_loop0`,
-  `main_loop1`, `main_loop4`, `verify_sub`, two `log2_ceil_in_the_exponent` specializations,
-  `certify_placement`, `verify_tables`), by parameter position.
+  `main_loop1`, `main_loop4`, `main_loop5`, `verify_sub`, two `log2_ceil_in_the_exponent`
+  specializations, `certify_placement`, `verify_tables`, `claim_list_chain`, `claim_list_digest`), by
+  parameter position.
 * The ranges the facts carried to callees split the functions into (`resgen.py`'s `DOWN_RANGES`,
   which `down.py` checks, every family in one walk of each body, and `carry.py`, `termcall.py`,
   `monocall.py` and `anylink.py` chain): each from a function named by stable name to the next, the

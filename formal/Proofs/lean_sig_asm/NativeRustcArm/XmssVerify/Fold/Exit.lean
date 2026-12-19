@@ -158,7 +158,7 @@ theorem next (hp : Placed code r.k) (hpre : r.Pre) {z : Nat} {v : List UInt8}
   by_cases hz' : z + 1 < 32
   · refine .inl ⟨hz', ?_, hz', hF, hI, hregs, regIs_reg hm rfl hK.x22, regIs_reg hm rfl hK.x20,
       ?_, regIs_reg hm rfl hK.x25, regIs_reg hm rfl hK.x19, regIs_ptr hm rfl,
-      regIs_reg hm rfl hK.x21, regIs_ptr hm rfl, regIs_reg hm rfl hK.x27⟩
+      regIs_reg hm rfl hK.x21, regIs_ptr hm rfl, regIs_reg hm rfl hK.x26⟩
     · rw [decide_eq_true (by omega : z + 1 ≠ 32)]
       simp only [↓reduceIte]
       exact labelAt r hp b46_in_code rfl
@@ -246,7 +246,7 @@ theorem cmp_from (hp : Placed code r.k) (hpre : r.Pre) (v : List UInt8) :
     intro k hk m h hpre'
     obtain rfl : k = 20 := by omega
     obtain ⟨hv, hF, -, -⟩ := h
-    have heq : (v == r.pk.merkleRoot) = true := beq_of_getD hv length_root hpre'
+    have heq : (v == r.pk.merkleRoot) = true := beq_of_getD hv (length_root r) hpre'
     rw [heq, ← b72Offset_eq]
     have hwf := r.frame_wf hpre hF (fun _ ↦ 0)
     have hm0 : Match (r.env m) cmpS m :=

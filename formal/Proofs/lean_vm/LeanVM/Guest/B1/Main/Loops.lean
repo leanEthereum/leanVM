@@ -2,8 +2,8 @@
   LeanVM.Guest.B1.Main.Loops
 
   B1 for `main`'s loop helpers: the vocabulary of their checks by evaluation, and a two-digest hash
-  in a block; the children's loop (`main_loop4`) in `Loop4`, the raw signatures' (`main_loop2`,
-  `main_loop3`) in `Loops2`.
+  in a block; the children's statements' loop (`main_loop4`) in `Loop4`, their proofs' (`main_loop5`) in
+  `Loop5`, the raw signatures' (`main_loop2`, `main_loop3`) in `Loops2`.
 -/
 
 module

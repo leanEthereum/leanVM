@@ -7,7 +7,7 @@ public meta import Bridge.NativeRustcArm.Code.Xmss.XmssVerify.Part2
 # The leaf's blocks on AArch64, run by the symbolic executor
 
 Each block `b39` to `b45` runs from a fresh state of the frame (`Run.match_frame`) with X23 the
-leaf's address block `base + 6144`, X27 `base + 2856` and X29 the saved registers' address
+leaf's address block `base + 6144`, X26 `base + 2856` and X29 the saved registers' address
 `base + 6512` known; `b42` to `b45` also know X28, the key `base + 472` (`leafKnown28`).
 -/
 
@@ -17,8 +17,8 @@ open NativeRustcArm.Sym NativeRustcArm.Xmss.XmssVerify
 
 @[expose] public section
 
-/-- The registers the leaf knows throughout: X23, X27, X29. -/
-def leafKnown : List (XReg × Sym) := [(.X23, .ptr 0 6144), (.X27, .ptr 0 2856), (.X29, .ptr 0 6512)]
+/-- The registers the leaf knows throughout: X23, X26, X29. -/
+def leafKnown : List (XReg × Sym) := [(.X23, .ptr 0 6144), (.X26, .ptr 0 2856), (.X29, .ptr 0 6512)]
 
 /-- After `b41` sets X28 to the key `base + 472`. -/
 def leafKnown28 : List (XReg × Sym) := (.X28, .ptr 0 472) :: leafKnown

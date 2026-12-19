@@ -11,7 +11,8 @@ largest of its callees' frames and words bounds); a mirror the Lean definitions 
 the module's `decide +kernel`. A callee whose words certificate reads its arguments' exponents
 (`level_positions`, `level_residual`, `level_residual_slow`) is bounded by `Count/VsOsTab.lean`'s `osRtTab`: the largest of its
 certificate's bound over the exponents the arms pass it (`Count.osAsgs`, mirroring `B1.osArgsOk`); `level_queries`, whose
-counts are hinted, by its rule file's bound of its placed words at every count (`count_os_words`, of `B1.lqNB`)."""
+words depend on its rows' count of zero lanes, by its rule file's bound of its placed words at every count of them
+(`count_os_words`, of `B1.lqNB`)."""
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
@@ -116,12 +117,13 @@ if __name__ == '__main__':
     for m in range(ARMS):
         for fl in callees('open_stacked__L%d' % m):
             for f in fl:
-                c = w.get(f)
-                if c and c[0] == 'stat' and c[1] == [] and c[2][1] == []: continue
                 if lq_bound(f) is not None:
-                    # `level_queries`, of hinted counts: no certificate, its placed words' bound (`B1.lqNB`)
+                    # `level_queries`: its placed words' bound at every count of zero lanes (`B1.lqNB`), which its
+                    # instructions' ratio reads too (`RATIO_WORDS`), whether or not a certificate bounds its words
                     RT[f] = lq_bound(f)
                     continue
+                c = w.get(f)
+                if c and c[0] == 'stat' and c[1] == [] and c[2][1] == []: continue
                 vals = [stat_at(c, a) for a in asgs(m, f)]
                 assert vals and None not in vals, (m, f, c, asgs(m, f))
                 RT[f] = max(vals + [RT.get(f, 0)])

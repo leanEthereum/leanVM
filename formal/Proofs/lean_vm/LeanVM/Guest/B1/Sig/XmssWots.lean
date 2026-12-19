@@ -243,26 +243,26 @@ theorem xmss_verify_iff_rows (pk : PublicKey) (msg : Message) (σ : SignatureFie
 
 /-! ## The key's and the signature's bytes -/
 
-/-- The root's bytes: the key's first `20`. -/
+/-- The root's bytes: the key's last `20`. -/
 theorem pk_root_bytes (pk : PublicKey) :
-    littleEndianBytes 20 pk.fields.root = pk.bytes.toList.take 20 := by
+    littleEndianBytes 20 pk.fields.root = pk.bytes.toList.drop 20 := by
   rw [← pk.fields_toBytes, PublicKeyFields.toBytes,
-    List.take_left' (length_littleEndianBytes_digest _)]
+    List.drop_left' (length_littleEndianBytes 20 _)]
 
-/-- `P`'s bytes: the key's last `20`. -/
+/-- `P`'s bytes: the key's first `20`. -/
 theorem pk_parameter_bytes (pk : PublicKey) :
-    littleEndianBytes 20 pk.fields.parameter = pk.bytes.toList.drop 20 := by
+    littleEndianBytes 20 pk.fields.parameter = pk.bytes.toList.take 20 := by
   rw [← pk.fields_toBytes, PublicKeyFields.toBytes,
-    List.drop_left' (length_littleEndianBytes_digest _)]
+    List.take_left' (length_littleEndianBytes 20 _)]
 
-/-- The leaf index's bytes: the signature's first `4`. -/
+/-- The leaf index's bytes: the signature's first `4`, big-endian. -/
 theorem sig_index_bytes (sig : Signature) :
-    leBytes sig.fields.leafIndex.val 4 = sig.bytes.toList.take 4 := by
+    (leBytes sig.fields.leafIndex.val 4).reverse = sig.bytes.toList.take 4 := by
   have hlen : sig.bytes.toList.length = signatureByteCount := Vector.length_toList
   have hc : signatureByteCount = 2264 := rfl
-  have := bytesLE_eq 4 (ofLittleEndianBytes 4 (sig.bytes.toList.take 4))
-  rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_take]; omega)] at this
-  rw [this]
+  have := bytesLE_eq 4 (ofLittleEndianBytes 4 (sig.bytes.toList.take 4).reverse)
+  rw [littleEndianBytes_ofLittleEndianBytes (by rw [List.length_reverse, List.length_take]; omega)] at this
+  rw [← List.reverse_reverse (sig.bytes.toList.take 4), this]
   rfl
 
 /-- The randomizer's bytes: the signature's `20` from `4`. -/
@@ -339,13 +339,13 @@ theorem xmssRowsCheck_of (R Pb root : List UInt8) (msg : Message) (e : Nat)
     rw [hN logLifetime le_rfl, hroot]
 
 /-- **leanXMSS verification on the key's and the signature's bytes, in the guest's order.** The
-bytes are the key's root `pk.bytes[0..20]`, `P` `pk.bytes[20..40]`, the leaf index
-`sig.bytes[0..4]`, the randomizer `sig.bytes[4..24]`, chain `i`'s value
+bytes are the key's `P` `pk.bytes[0..20]`, its root `pk.bytes[20..40]`, the leaf index
+`sig.bytes[0..4]` big-endian, the randomizer `sig.bytes[4..24]`, chain `i`'s value
 `sig.bytes[24 + 20 i .. 44 + 20 i]` and sibling `z` `sig.bytes[1624 + 20 z .. 1644 + 20 z]`. -/
 theorem xmss_verify_iff_bytes (pk : PublicKey) (msg : Message) (sig : Signature) :
     verifyWithKeccak pk msg sig = true ↔
-      XmssRowsCheck ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.drop 20)
-        (pk.bytes.toList.take 20) msg sig.fields.leafIndex.val
+      XmssRowsCheck ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.take 20)
+        (pk.bytes.toList.drop 20) msg sig.fields.leafIndex.val
         (fun i => (sig.bytes.toList.drop (24 + 20 * i.val)).take 20)
         (fun z => (sig.bytes.toList.drop (1624 + 20 * z)).take 20) := by
   have h := xmss_verify_iff_rows pk msg sig.fields
@@ -367,24 +367,24 @@ theorem xmss_verify_iff_bytes (pk : PublicKey) (msg : Message) (sig : Signature)
 chain ends `ends` and nodes `nodes` with every hash equal to its step over the prefix `P ‖ address`,
 the signature verifies. -/
 theorem xmss_verify_of_bytes (pk : PublicKey) (e : LeafIndex) (msg : Message) (sig : Signature)
-    (he : sig.bytes.toList.take 4 = leBytes e.val 4)
+    (he : sig.bytes.toList.take 4 = (leBytes e.val 4).reverse)
     (D : List UInt8) (ends : Fin chainCount → List UInt8) (nodes : Nat → List UInt8)
-    (hD : D = kHash (xDigestInput ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.drop 20)
-      (pk.bytes.toList.take 20) msg e.val))
+    (hD : D = kHash (xDigestInput ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.take 20)
+      (pk.bytes.toList.drop 20) msg e.val))
     (hsum : ∑ g ∈ Finset.range 20, digitSum4 (D.getD g 0).toNat = 160)
     (hends : ∀ i : Fin chainCount, ends i =
-      kWalk (xChainPre (pk.bytes.toList.drop 20) e.val i.val) (xDigit D i.val) (3 - xDigit D i.val)
+      kWalk (xChainPre (pk.bytes.toList.take 20) e.val i.val) (xDigit D i.val) (3 - xDigit D i.val)
         ((sig.bytes.toList.drop (24 + 20 * i.val)).take 20))
-    (hleaf : nodes 0 = kHash (xLeafPre (pk.bytes.toList.drop 20) e.val ++ (List.ofFn ends).flatten))
-    (hnodes : ∀ z < 32, nodes (z + 1) = kstep (xNodePre (pk.bytes.toList.drop 20) e.val (z + 1))
+    (hleaf : nodes 0 = kHash (xLeafPre (pk.bytes.toList.take 20) e.val ++ (List.ofFn ends).flatten))
+    (hnodes : ∀ z < 32, nodes (z + 1) = kstep (xNodePre (pk.bytes.toList.take 20) e.val (z + 1))
       (if e.val.testBit z then (sig.bytes.toList.drop (1624 + 20 * z)).take 20 ++ nodes z
         else nodes z ++ (sig.bytes.toList.drop (1624 + 20 * z)).take 20))
-    (hroot : nodes 32 = pk.bytes.toList.take 20) :
+    (hroot : nodes 32 = pk.bytes.toList.drop 20) :
     verifyWithKeccak pk msg sig = true := by
   have hidx : sig.fields.leafIndex = e := by
     apply Fin.ext
     have h4 := sig_index_bytes sig
-    rw [he] at h4
+    rw [he, List.reverse_inj] at h4
     have h1 := sig.fields.leafIndex.isLt
     have h2 := e.isLt
     simp only [lifetime, logLifetime] at h1 h2

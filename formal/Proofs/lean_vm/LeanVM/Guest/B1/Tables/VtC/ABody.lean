@@ -18,6 +18,9 @@ import LeanVM.Guest.B1.Tables.FlatLiftT
 import LeanVM.Guest.B1.Fwd.FlatIte
 import LeanVM.Guest.CoreLemmas
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Tables.Vt.EvalsT
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 /-!
 # The body, honestly
@@ -170,7 +173,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       · exact Or.inr (Or.inr (Or.inr ⟨hn0, by rw [(hL3 hn0).2]; exact hq⟩))
       · simp [loopOut, show H.n = 0 by omega] at hq
   have hcur1 : (H.vtD B cert fs κ S₀).cur1 = B.cur + 8 := rfl
-  refine ⟨⟨⟨vtRunAt cert 7844 fp, rfl, rfl⟩, rfl⟩, ?_⟩
+  refine ⟨⟨⟨vtRunAt cert vtLastOut fp, rfl, rfl⟩, rfl⟩, ?_⟩
   intro rd hlow hfr hown hlin _ hto
   have hfr' : MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) := hfr
   have hl17 : (H.args B).length = 17 := rfl
@@ -182,12 +185,15 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
   set σ := vtσ rd (vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4])) (H.args B) with hσd
   have hQ : H.vtQ B cert fs S₀ fp (fA ++ [p0, p1, p2, p3, p4]) rd σ :=
     ⟨rfl, hlow.mono hκ, hlin, hfr', hown, hDisp⟩
-  have hw : ∀ i < 1650, vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) i = vtWb H cert fs fp i :=
+  have hw : ∀ i < (val% «verify_tables» "bfs0@1"), vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3,
+      p4]) i = vtWb H cert fs fp i :=
     fun i hi ↦ vtWo_lt H B cert fs fp _ hi
   have hld := vt_prefix_loads H B cert fs hκ h hs S₀ fp hlow hlinP hw
-  have hagree : ∀ v : V, v.idx < 1650 → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
+  have hagree : ∀ v : V,
+      v.idx < (val% «verify_tables» "bfs0@1") → vtAux v.idx = false → σ v = (H.vtD B cert fs κ S₀).σS fp v :=
     fun v hv ha ↦ vt_σS_agree H B cert fs S₀ fp hlow hlinP hw hld hv ha
-  have hvals : ∀ s ∈ vtPreA, callB s = true → ∀ v ∈ s.vals, v.idx < 1650 ∧ vtAux v.idx = false := by
+  have hvals : ∀ s ∈ vtPreA, callB s = true → ∀ v ∈ s.vals,
+      v.idx < (val% «verify_tables» "bfs0@1") ∧ vtAux v.idx = false := by
     intro s hs hc v hv
     have := List.all_eq_true.mp vtA_callVals s hs
     simp [hc] at this
@@ -205,12 +211,12 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       List.map_congr_left fun v hv' ↦
         hagree v (hvals s hs hcb v (hv v (List.mem_append_right _ hv'))).1
           (hvals s hs hcb v (hv v (List.mem_append_right _ hv'))).2⟩
-  have hret : ∀ k < 3, ((List.range 4).map fun c ↦ σ (.n (1650 + 4 * k + c))) =
+  have hret : ∀ k < 3, ((List.range 4).map fun c ↦ σ (.n ((val% «verify_tables» "bfs0@1") + 4 * k + c))) =
       H.otrRets B fs cert ([p0, p1, p2, p3, p4].getD k 0) k := fun k hk ↦ by
     rw [← g k (by omega), ← vtWo_otr H B cert fs fp _ hk]
     refine List.map_congr_left fun c hc ↦ ?_
     rw [List.mem_range] at hc
-    rw [show 1650 + 4 * k + c = 1650 + (4 * k + c) by omega]
+    rw [show (val% «verify_tables» "bfs0@1") + 4 * k + c = (val% «verify_tables» "bfs0@1") + (4 * k + c) by omega]
     exact vt_tail_rets rfl (by omega)
   refine ⟨?_, ?_, σ, ?_, hDisp, ?_, hS, ?_, ?_, ?_, ?_, hQ⟩
   -- the callees' words
@@ -303,14 +309,20 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       ← List.getD_eq_getElem vtAllocVars 0 (by rw [vtAllocVars_length]; exact hj1), vtQ_alloc hQ hj1,
       VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by rw [length_bases, H.sizes_length]; exact hj1)]
   -- the frame runs
-  · have a1 : σ (.n 1647) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 1647 :=
-      vt_goodAt hl17 1697 (.atom (.frameAddr (.n 1647) (.n 1625 :: (List.range 12).map fun i ↦ .n (1626 + i))))
+  · have a1 : σ (.n (val% «verify_tables» "bfs0@1~4")) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3,
+  p4]) (val% «verify_tables» "bfs0@1~4") :=
+      vt_goodAt hl17 (pos% «verify_tables» "bfs0@1~4") (.atom (.frameAddr (.n (val% «verify_tables» "bfs0@1~4")) (.n
+      (val% «verify_tables» "nxt[0]@2") :: (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@2") + i))))
         (by decide +kernel)
-    have a2 : σ (.n 2422) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 2422 :=
-      vt_goodAt hl17 2443 (.atom (.frameAddr (.n 2422) (.n 2394 :: (List.range 12).map fun i ↦ .n (2395 + i))))
+    have a2 : σ (.n (val% «verify_tables» "s61.i0:fs_store.s1#0")) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3,
+        p4]) (val% «verify_tables» "s61.i0:fs_store.s1#0") :=
+      vt_goodAt hl17 (pos% «verify_tables» "s61.i0:fs_store.s1#0") (.atom (.frameAddr (.n
+      (val% «verify_tables» "s61.i0:fs_store.s1#0")) (.n (val% «verify_tables» "nxt[0]@3") ::
+      (List.range 12).map fun i ↦ .n ((val% «verify_tables» "nxt[1]@3") + i))))
         (by decide +kernel)
-    have a3 : σ (.n 7875) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 7875 :=
-      vt_goodAt hl17 7500 (.atom (.frameAddr (.n 7875) (.n 7844 :: (List.range 12).map fun i ↦ .n (7845 + i))))
+    have a3 : σ (.n vtPtr) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) vtPtr :=
+      vt_goodAt hl17 vtPtrAt (.atom (.frameAddr (.n vtPtr) (.n vtLastOut :: (List.range 12).map fun i ↦ .n
+      ((val% «verify_tables» "nxt[1]@54") + i))))
         (by decide +kernel)
     exact vt_addrs_of ⟨a1.trans ((vtWo_lt H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).1),
       a2.trans ((vtWo_ge H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).2.1),

@@ -43,13 +43,13 @@ def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
 (`CFun.xpre`): there where the tie's exponent is not `0`, as `prev` is `0` on a level's first path. -/
 def vgLoops : List (FnId × List ℕ) :=
   [(fn_idx% «opening_first__L6_L32_L12»,
-      [val% «opening_first__L6_L32_L12» "s0.i0:opening_query.s5#1",
+      [val% «opening_first__L6_L32_L12» "s0.i0:opening_query.s5#2",
         val% «opening_first__L6_L32_L12» "slot[1]"]),
     (fn_idx% «opening_first__L6_L32_L18»,
-      [val% «opening_first__L6_L32_L18» "s0.i0:opening_query.s5#1",
+      [val% «opening_first__L6_L32_L18» "s0.i0:opening_query.s5#2",
         val% «opening_first__L6_L32_L18» "slot[1]"]),
     (fn_idx% «opening_first__L6_L32_L24»,
-      [val% «opening_first__L6_L32_L24» "s0.i0:opening_query.s5#1",
+      [val% «opening_first__L6_L32_L24» "s0.i0:opening_query.s5#2",
         val% «opening_first__L6_L32_L24» "slot[1]"])]
 
 /-- **Its callers** (`Res.callersM`): each specialization's level-0 `opening_queries`. -/

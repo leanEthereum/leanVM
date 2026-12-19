@@ -13,6 +13,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # Level 0, at the honest values
@@ -45,7 +46,7 @@ theorem WV.pad_of_vals {W : WV} {A : ℕ}
     σ (.n (oqBd W.s A + 4)) = word 1 0 ∧ ∀ i < 4, σ (.n (oqBd W.s A + 4 + 1 + i)) = word 0 0 := by
   have h : ∀ k < 5, σ (.n (oqBd W.s A + 4 + k)) =
       [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0].getD k 0 := fun k hk ↦ by
-    rw [show oqBd W.s A + 4 + k = A + (W.mid + (6 + k)) by rw [W.oqBd_eq]; omega,
+    rw [show oqBd W.s A + 4 + k = A + (W.mid + (7 + k)) by rw [W.oqBd_eq]; omega,
       hv _ (by simp only [WV.len, WV.tieAt, WV.hoAt, padN]; omega), WV.val,
       ite_neg' (by omega), ite_pos' (by simp only [WV.hoAt, padN]; omega),
       Nat.add_sub_cancel_left]
@@ -67,29 +68,31 @@ theorem WV.at_pad {W : WV} {A d0 : ℕ} (hv : ∀ o < W.len true, σ (.n (A + o)
 
 /-! ## A level-0 iteration -/
 
-/-- **A level-0 iteration before its rows**: its link `links·x²` and its two slots. -/
+/-- **A level-0 iteration before its rows**: its link `links·x²`, its mark `x²` and its two
+slots. -/
 def oqLoop1B : List Stmt :=
-  [.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX))] ⧺
-    oqSlotT (.n oqQueries) (.n oqNLast) 12 ⧺ oqSlotT (.n oqQueries) (.n oqNLast) 19
+  [.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX)),
+      .atom (.mul (.n 12) (.n oqX) (.n oqX))] ⧺
+    oqSlotT (.n oqQueries) (.n oqNLast) (.n 12) 13 ⧺ oqSlotGT (.n oqQueries) (.n oqNLast) (.n 12) 19
 
 /-- The rows' dispatch. -/
 def oqLoop1D (rows : List FnId) : Stmt :=
-  .dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]
+  .dispatch (.n oqZeros) rows [.n oqEqw, .n 18, .n 24] [.n 27, .n 28, .n 29, .n 30]
 
 /-- The first walk's run's address. -/
-def oqLoop1FaA (s : Oq) : Atom := .frameAddr (.n oqAa) (oqRun s oqAa 26)
+def oqLoop1FaA (s : Oq) : Atom := .frameAddr (.n oqAa) (oqRun s oqAa 27)
 
 /-- The first walk's block. -/
 def oqLoop1RA (s : Oq) : List Stmt :=
-  oqWalkR s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
+  oqWalkR s (.n 18) (.n 11) (oqPv s oqAa) (.n 14) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 27
     (oqBd s oqAa + 4) oqAa true
 
 /-- The second walk's run's address. -/
-def oqLoop1FaB (s : Oq) : Atom := .frameAddr (.n (oqAb s)) (oqRun s (oqAb s) 28)
+def oqLoop1FaB (s : Oq) : Atom := .frameAddr (.n (oqAb s)) (oqRun s (oqAb s) 29)
 
 /-- The second walk's block. -/
 def oqLoop1RB (s : Oq) : List Stmt :=
-  oqWalkR s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
+  oqWalkR s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 29
     (oqBd s oqAa + 4) (oqAb s) false
 
 theorem oqLoop1A_eq (s : Oq) (rows : List FnId) :
@@ -102,33 +105,34 @@ theorem oqLoop1A_eq (s : Oq) (rows : List FnId) :
 /-- **A level-0 iteration's events**, its rows' arm `f`. -/
 noncomputable def oqLoop1Ev (s : Oq) (f : FnId) (σ : Val) : List Ev :=
   oqLoop1B.flatMap (fmEvs σ) ++
-    ([.call f [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
+    ([.call f [.n oqEqw, .n 18, .n 24] [.n 27, .n 28, .n 29, .n 30]] ++
       ([.atom (oqLoop1FaA s)] ++ ((oqLoop1RA s).flatMap (fmEvs σ) ++
         ([.atom (oqLoop1FaB s)] ++ ((oqLoop1RB s).flatMap (fmEvs σ) ++
           (oqGuardA (oqEnd s (oqAbt s) false)).flatMap (fmEvs σ))))))
 
 theorem oqLoop1FaA_run (s : Oq) :
-    (Ev.atom (oqLoop1FaA s)).run? = some (.n 26, 4 * s.pd + oqNpw s + 3) := by
+    (Ev.atom (oqLoop1FaA s)).run? = some (.n 27, 4 * s.pd + oqNpw s + 4) := by
   simp only [oqLoop1FaA, oqRun, List.cons_append, List.nil_append, Ev.run?, List.length_cons,
     List.length_map, List.length_range]
 
 theorem oqLoop1FaB_run (s : Oq) :
-    (Ev.atom (oqLoop1FaB s)).run? = some (.n 28, 4 * s.pd + oqNpw s + 3) := by
+    (Ev.atom (oqLoop1FaB s)).run? = some (.n 29, 4 * s.pd + oqNpw s + 4) := by
   simp only [oqLoop1FaB, oqRun, List.cons_append, List.nil_append, Ev.run?, List.length_cons,
     List.length_map, List.length_range]
 
-/-- **A level-0 iteration's honest values**: its arguments, its link, its two slots' values, the
-words `rets` of its rows' call, its two walks' (the first emitting the padding run), its
-guard's. -/
+/-- **A level-0 iteration's honest values**: its arguments, its link, its mark `x²`, its two slots'
+values (the second's mark `x²·g` after them), the words `rets` of its rows' call, its two walks'
+(the first emitting the padding run), its guard's. -/
 noncomputable def oqIter1F (s : Oq) (args svA svB rets : List E) (WA WB : WV) (i : ℕ) : E :=
   if i < 10 then args.getD i 0
   else if i = 10 then args.getD oqLinks 0 * args.getD oqX 0
   else if i = 11 then args.getD oqLinks 0 * args.getD oqX 0 * args.getD oqX 0
-  else if i < 19 then svA.getD (i - 12) 0
-  else if i < 26 then svB.getD (i - 19) 0
-  else if i < 30 then rets.getD (i - 26) 0
-  else if i < oqAb s then WA.val true (i - 30)
-  else if i ≤ oqAb s + WB.mid then WB.val false (i - oqAb s)
+  else if i = 12 then args.getD oqX 0 * args.getD oqX 0
+  else if i < 19 then svA.getD (i - 13) 0
+  else if i < 27 then svB.getD (i - 19) 0
+  else if i < 31 then rets.getD (i - 27) 0
+  else if i < oqAb s then WA.val true (i - 31)
+  else if i ≤ oqAb s + WB.mid + 1 then WB.val false (i - oqAb s)
   else if i < oqEnd s (oqAbt s) false then WB.val false (i - oqAbt s)
   else (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD (i - oqEnd s (oqAbt s) false) 0
 
@@ -137,66 +141,60 @@ theorem oqIter1F_facts {s : Oq} {args svA svB rets : List E} {WA WB : WV} (hA : 
     (hB : WB.s = s) (hσ : ∀ v : V, σ v = oqIter1F s args svA svB rets WA WB v.idx) :
     (∀ i < 10, σ (.n i) = args.getD i 0) ∧ σ (.n 10) = args.getD oqLinks 0 * args.getD oqX 0 ∧
       σ (.n 11) = args.getD oqLinks 0 * args.getD oqX 0 * args.getD oqX 0 ∧
-      (∀ c < 7, σ (.n (12 + c)) = svA.getD c 0) ∧ (∀ c < 7, σ (.n (19 + c)) = svB.getD c 0) ∧
-      (∀ c < 4, σ (.n (26 + c)) = rets.getD c 0) ∧
+      σ (.n 12) = args.getD oqX 0 * args.getD oqX 0 ∧
+      (∀ c < 6, σ (.n (13 + c)) = svA.getD c 0) ∧ (∀ c < 8, σ (.n (19 + c)) = svB.getD c 0) ∧
+      (∀ c < 4, σ (.n (27 + c)) = rets.getD c 0) ∧
       (∀ o < WA.len true, σ (.n (oqAa + o)) = WA.val true o) ∧
-      (∀ o ≤ WB.mid, σ (.n (oqAb s + o)) = WB.val false o) ∧
-      (∀ o, WB.mid + 2 ≤ o → o < WB.len false → σ (.n (oqAbt s + o)) = WB.val false o) ∧
+      (∀ o ≤ WB.mid + 1, σ (.n (oqAb s + o)) = WB.val false o) ∧
+      (∀ o, WB.mid + 3 ≤ o → o < WB.len false → σ (.n (oqAbt s + o)) = WB.val false o) ∧
       ∀ o < 5, σ (.n (oqEnd s (oqAbt s) false + o)) =
         (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD o 0 := by
-  have hAb : oqAb s = 30 + WA.len true := by
+  have hAb : oqAb s = 31 + WA.len true := by
     rw [oqAb, ← hA, WA.oqEnd_eq]
   have hAbt : oqAbt s + 1 = oqAb s := by
     have : oqAbt s = oqAb s - 1 := rfl
     omega
   have hE : oqEnd s (oqAbt s) false = oqAbt s + WB.len false := by
     rw [← hB]; exact WB.oqEnd_eq _ _
-  have hlenB : WB.mid + 2 < WB.len false := by simp only [WV.len, WV.tieAt, WV.hoAt]; omega
+  have hlenB : WB.mid + 3 < WB.len false := by simp only [WV.len, WV.tieAt, WV.hoAt]; omega
   replace hσ : ∀ i, σ (.n i) = oqIter1F s args svA svB rets WA WB i := fun i ↦ hσ (.n i)
-  refine ⟨fun i hi ↦ ?_, ?_, ?_, fun c hc ↦ ?_, fun c hc ↦ ?_, fun c hc ↦ ?_, fun o ho ↦ ?_,
+  -- the cells from `31` on
+  have past : ∀ i, 31 ≤ i → σ (.n i) =
+      if i < oqAb s then WA.val true (i - 31)
+      else if i ≤ oqAb s + WB.mid + 1 then WB.val false (i - oqAb s)
+      else if i < oqEnd s (oqAbt s) false then WB.val false (i - oqAbt s)
+      else (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD (i - oqEnd s (oqAbt s) false) 0 :=
+    fun i hi ↦ by
+      rw [hσ, oqIter1F, ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega),
+        ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega)]
+  refine ⟨fun i hi ↦ ?_, ?_, ?_, ?_, fun c hc ↦ ?_, fun c hc ↦ ?_, fun c hc ↦ ?_, fun o ho ↦ ?_,
     fun o ho ↦ ?_, fun o ho1 ho ↦ ?_, fun o ho ↦ ?_⟩
   · rw [hσ, oqIter1F, ite_pos' (show i < 10 from hi)]
   · rw [hσ, oqIter1F, ite_neg' (by simp), ite_pos' (by rfl)]
   · rw [hσ, oqIter1F, ite_neg' (by simp), ite_neg' (by simp), ite_pos' (by rfl)]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ 12 + c < 10 by omega), ite_neg' (show ¬ 12 + c = 10 by omega),
-      ite_neg' (show ¬ 12 + c = 11 by omega), ite_pos' (show 12 + c < 19 by omega),
+  · rw [hσ, oqIter1F, ite_neg' (by simp), ite_neg' (by simp), ite_neg' (by simp), ite_pos' (by rfl)]
+  · rw [hσ, oqIter1F, ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega),
+      ite_neg' (by omega), ite_pos' (show 13 + c < 19 by omega), Nat.add_sub_cancel_left]
+  · rw [hσ, oqIter1F, ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega),
+      ite_neg' (by omega), ite_neg' (show ¬ 19 + c < 19 by omega),
+      ite_pos' (show 19 + c < 27 by omega), Nat.add_sub_cancel_left]
+  · rw [hσ, oqIter1F, ite_neg' (by omega), ite_neg' (by omega), ite_neg' (by omega),
+      ite_neg' (by omega), ite_neg' (show ¬ 27 + c < 19 by omega),
+      ite_neg' (show ¬ 27 + c < 27 by omega), ite_pos' (show 27 + c < 31 by omega),
       Nat.add_sub_cancel_left]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ 19 + c < 10 by omega), ite_neg' (show ¬ 19 + c = 10 by omega),
-      ite_neg' (show ¬ 19 + c = 11 by omega), ite_neg' (show ¬ 19 + c < 19 by omega),
-      ite_pos' (show 19 + c < 26 by omega), Nat.add_sub_cancel_left]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ 26 + c < 10 by omega), ite_neg' (show ¬ 26 + c = 10 by omega),
-      ite_neg' (show ¬ 26 + c = 11 by omega), ite_neg' (show ¬ 26 + c < 19 by omega),
-      ite_neg' (show ¬ 26 + c < 26 by omega), ite_pos' (show 26 + c < 30 by omega),
+  · have e31 : oqAa = 31 := rfl
+    rw [past _ (by omega), ite_pos' (show oqAa + o < oqAb s by omega), show oqAa + o - 31 = o by omega]
+  · rw [past _ (by omega), ite_neg' (show ¬ oqAb s + o < oqAb s by omega),
+      ite_pos' (show oqAb s + o ≤ oqAb s + WB.mid + 1 by omega), Nat.add_sub_cancel_left]
+  · rw [past _ (by omega), ite_neg' (show ¬ oqAbt s + o < oqAb s by omega),
+      ite_neg' (show ¬ oqAbt s + o ≤ oqAb s + WB.mid + 1 by omega), ite_pos' (by rw [hE]; omega),
       Nat.add_sub_cancel_left]
-  · have e30 : oqAa = 30 := rfl
-    rw [hσ, oqIter1F, ite_neg' (show ¬ oqAa + o < 10 by omega),
-      ite_neg' (show ¬ oqAa + o = 10 by omega), ite_neg' (show ¬ oqAa + o = 11 by omega),
-      ite_neg' (show ¬ oqAa + o < 19 by omega), ite_neg' (show ¬ oqAa + o < 26 by omega),
-      ite_neg' (show ¬ oqAa + o < 30 by omega), ite_pos' (show oqAa + o < oqAb s by omega),
-      show oqAa + o - 30 = o by omega]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ oqAb s + o < 10 by omega),
-      ite_neg' (show ¬ oqAb s + o = 10 by omega), ite_neg' (show ¬ oqAb s + o = 11 by omega),
-      ite_neg' (show ¬ oqAb s + o < 19 by omega), ite_neg' (show ¬ oqAb s + o < 26 by omega),
-      ite_neg' (show ¬ oqAb s + o < 30 by omega), ite_neg' (show ¬ oqAb s + o < oqAb s by omega),
-      ite_pos' (show oqAb s + o ≤ oqAb s + WB.mid by omega), Nat.add_sub_cancel_left]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ oqAbt s + o < 10 by omega),
-      ite_neg' (show ¬ oqAbt s + o = 10 by omega), ite_neg' (show ¬ oqAbt s + o = 11 by omega),
-      ite_neg' (show ¬ oqAbt s + o < 19 by omega), ite_neg' (show ¬ oqAbt s + o < 26 by omega),
-      ite_neg' (show ¬ oqAbt s + o < 30 by omega), ite_neg' (show ¬ oqAbt s + o < oqAb s by omega),
-      ite_neg' (show ¬ oqAbt s + o ≤ oqAb s + WB.mid by omega), ite_pos' (by rw [hE]; omega),
-      Nat.add_sub_cancel_left]
-  · rw [hσ, oqIter1F, ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < 10 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o = 10 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o = 11 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < 19 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < 26 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < 30 by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < oqAb s by omega),
-      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o ≤ oqAb s + WB.mid by omega),
+  · rw [past _ (by omega), ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < oqAb s by omega),
+      ite_neg' (show ¬ oqEnd s (oqAbt s) false + o ≤ oqAb s + WB.mid + 1 by omega),
       ite_neg' (show ¬ oqEnd s (oqAbt s) false + o < oqEnd s (oqAbt s) false by omega),
       Nat.add_sub_cancel_left]
 
-/-- **A level-0 iteration runs at its honest values**, on two opened positions the memory holds,
+/-- **A level-0 iteration runs at its honest values**, on two paths the memory holds,
 the second tied to the first: along `oqLoop1Ev`, popping the two slots, its rows' call's entries
 `kR` and the two paths' siblings, loading from the region and the frame's own runs. Its one call
 is the rows' arm at `zeros = g^z`. -/
@@ -205,39 +203,39 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     {x N links queries eqw tabs cap flags : E} {alphas : List E} {z : ℕ}
     {rows : List FnId} (hz : z < rows.length) (hrows : rows.length ≤ 2 ^ 64 - 1)
     {slotA tieA slotB tieB : ℕ} {wA pwA wB : QW} {raA prevA bpA raB bpB : E}
-    (HA : PosOk rd R s cd n queries tabs cap flags (links * x * x) 0 alphas slotA tieA wA pwA raA
-      prevA bpA)
+    (HA : PosOk rd R s cd n queries tabs cap flags (links * x * x) 0 alphas slotA tieA (x * x) wA
+      pwA raA prevA bpA)
     (HB : PosOk rd (fun i ↦ R i ∨ Own i) s cd n queries tabs cap flags (links * x * x) 1 alphas
-      slotB tieB wB wA raB raA bpB)
-    (hownA : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own raA off)
-    (hownB : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own raB off) (kR : List Pop)
+      slotB tieB (x * x * gen) wB wA raB raA bpB)
+    (hownA : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own raA off)
+    (hownB : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own raB off) (kR : List Pop)
     (hσ : ∀ v : V, σ v = oqIter1F s
       [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags]
-      (slotV rd queries n slotA tieA) (slotV rd queries n slotB tieB)
+      (slotV rd queries n slotA tieA) (slotV rd queries n slotB tieB ++ [word 2 0, x * x * gen])
       [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
         (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2]
-      (posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA)
-      (posWV rd s cd tabs cap flags tieB wB wA raB raA bpB) v.idx) :
+      (posWV rd s cd alphas tabs cap flags tieA wA pwA raA prevA bpA)
+      (posWV rd s cd alphas tabs cap flags tieB wB wA raB raA bpB) v.idx) :
     oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqLoop1A s rows) (oqLoop1Ev s rows[z]! σ) [kR]
         ([("merkle_slots", [gen ^ slotA, gen ^ tieA]), ("merkle_slots", [gen ^ slotB, gen ^ tieB])] ++
           kR ++ oqSibsE s.pd wA.2.2 ++ oqSibsE s.pd wB.2.2) ∧
       calls (oqLoop1Ev s rows[z]! σ) =
-        [⟨rows[z]!, [.n oqEqw, .n 17, .n 24], [.n 26, .n 27, .n 28, .n 29], true⟩] ∧
+        [⟨rows[z]!, [.n oqEqw, .n 18, .n 24], [.n 27, .n 28, .n 29, .n 30], true⟩] ∧
       allocs σ (oqLoop1Ev s rows[z]! σ) = [] ∧ allocDsts (oqLoop1Ev s rows[z]! σ) = [] ∧
-      addrs (oqLoop1Ev s rows[z]! σ) = [(.n oqAa, .n 26), (.n (oqAb s), .n 28)] ∧
+      addrs (oqLoop1Ev s rows[z]! σ) = [(.n oqAa, .n 27), (.n (oqAb s), .n 29)] ∧
       runs (oqLoop1Ev s rows[z]! σ) =
-        [(.n 26, 4 * s.pd + oqNpw s + 3), (.n 28, 4 * s.pd + oqNpw s + 3)] ∧
+        [(.n 27, 4 * s.pd + oqNpw s + 4), (.n 29, 4 * s.pd + oqNpw s + 4)] ∧
       σ (.n oqAa) = raA ∧ σ (.n (oqAb s)) = raB ∧
-      [V.n oqEqw, .n 17, .n 24].map σ = [eqw, queries * gen ^ slotA, queries * gen ^ slotB] ∧
-      [V.n 26, .n 27, .n 28, .n 29].map σ =
+      [V.n oqEqw, .n 18, .n 24].map σ = [eqw, queries * gen ^ slotA, queries * gen ^ slotB] ∧
+      [V.n 27, .n 28, .n 29, .n 30].map σ =
         [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
           (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2] ∧
       σ (.n (oqEnd s (oqAbt s) false + 2)) = x * gen + N ∧
       σ (.n (oqEnd s (oqAbt s) false + 4)) = x * gen := by
-  set WA := posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA with hWA
-  set WB := posWV rd s cd tabs cap flags tieB wB wA raB raA bpB with hWB
-  obtain ⟨hpar, h10, h11, hsA, hsB, hrets, hvA, hvBf, hvBt, hgv⟩ :=
+  set WA := posWV rd s cd alphas tabs cap flags tieA wA pwA raA prevA bpA with hWA
+  set WB := posWV rd s cd alphas tabs cap flags tieB wB wA raB raA bpB with hWB
+  obtain ⟨hpar, h10, h11, h12, hsA, hsB', hrets, hvA, hvBf, hvBt, hgv⟩ :=
     oqIter1F_facts (s := s) (WA := WA) (WB := WB) rfl rfl hσ
   have p : ∀ i < 10, σ (.n i) =
       [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags].getD i 0 := hpar
@@ -253,23 +251,28 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
   have p9 : σ (.n oqFlags) = flags := p 9 (by omega)
   have h10' : σ (.n 10) = links * x := h10
   have h11' : σ (.n 11) = links * x * x := h11
-  have a0 : σ (.n 12) = gen ^ slotA := hsA 0 (by omega)
-  have a1 : σ (.n 13) = gen ^ tieA := hsA 1 (by omega)
-  have a5 : σ (.n 17) = queries * gen ^ slotA := hsA 5 (by omega)
+  have h12' : σ (.n 12) = x * x := h12
+  have hsB : ∀ c < 6, σ (.n (19 + c)) = (slotV rd queries n slotB tieB).getD c 0 := fun c hc ↦ by
+    rw [hsB' c (by omega), List.getD_append _ _ _ _ (by rw [slotV_length]; exact hc)]
+  have b6 : σ (.n (19 + 6)) = word 2 0 := hsB' 6 (by omega)
+  have b7 : σ (.n (19 + 7)) = x * x * gen := hsB' 7 (by omega)
+  have a1 : σ (.n 14) = gen ^ tieA := hsA 1 (by omega)
+  have a5 : σ (.n 18) = queries * gen ^ slotA := hsA 5 (by omega)
+  have a0 : σ (.n 13) = gen ^ slotA := hsA 0 (by omega)
   have b0 : σ (.n 19) = gen ^ slotB := hsB 0 (by omega)
   have b1 : σ (.n 20) = gen ^ tieB := hsB 1 (by omega)
   have b5 : σ (.n 24) = queries * gen ^ slotB := hsB 5 (by omega)
-  have r0 : σ (.n 26) = (digestHalves (merkleLeafDigest wA.2.1)).1 := hrets 0 (by omega)
-  have r1 : σ (.n 27) = (digestHalves (merkleLeafDigest wA.2.1)).2 := hrets 1 (by omega)
-  have r2 : σ (.n 28) = (digestHalves (merkleLeafDigest wB.2.1)).1 := hrets 2 (by omega)
-  have r3 : σ (.n 29) = (digestHalves (merkleLeafDigest wB.2.1)).2 := hrets 3 (by omega)
+  have r0 : σ (.n 27) = (digestHalves (merkleLeafDigest wA.2.1)).1 := hrets 0 (by omega)
+  have r1 : σ (.n 28) = (digestHalves (merkleLeafDigest wA.2.1)).2 := hrets 1 (by omega)
+  have r2 : σ (.n 29) = (digestHalves (merkleLeafDigest wB.2.1)).1 := hrets 2 (by omega)
+  have r3 : σ (.n 30) = (digestHalves (merkleLeafDigest wB.2.1)).2 := hrets 3 (by omega)
   -- the walks
-  have hatA : WA.At σ true oqAa oqAa 26 (oqBd s oqAa + 4) (oqPv s oqAa) := WV.at_pad hvA r0 r1
-  have hatB : WB.At σ false (oqAb s) (oqAbt s) 28 (oqBd s oqAa + 4) (.n oqAa) :=
+  have hatA : WA.At σ true oqAa oqAa 27 (oqBd s oqAa + 4) (oqPv s oqAa) := WV.at_pad hvA r0 r1
+  have hatB : WB.At σ false (oqAb s) (oqAbt s) 29 (oqBd s oqAa + 4) (.n oqAa) :=
     ⟨hvBf, hvBt, hatA.ra, by rw [halfOf_zero, qwNode, climbNode_zero]; exact r2,
       by rw [halfOf_one, qwNode, climbNode_zero]; exact r3, hatA.pad1, hatA.zeros⟩
   obtain ⟨hfaA', hRA'⟩ := HA.walk hl hκ hcd hpd hpd24 Own hownA (ld := true) hatA
-    (queryV := .n 17) (linkV := .n 11) (tieV := .n 13) (tabsV := .n oqTabs) (capV := .n oqCap)
+    (queryV := .n 18) (linkV := .n 11) (tieV := .n 14) (tabsV := .n oqTabs) (capV := .n oqCap)
     (flagsV := .n oqFlags) a5 h11' a1 p7 p8 p9
   obtain ⟨hfaB', hRB'⟩ := HB.walk hl hκ hcd hpd hpd24 Own hownB (ld := false) hatB
     (queryV := .n 24) (linkV := .n 11) (tieV := .n 20) (tabsV := .n oqTabs) (capV := .n oqCap)
@@ -286,18 +289,19 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     refine blockOkQ_append.mpr ⟨blockOkQ_append.mpr ⟨?_, ?_⟩, ?_⟩
     · exact blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (by show σ _ = σ _ * σ _; rw [h10', p2, p0]) rfl,
         blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (by show σ _ = σ _ * σ _; rw [h11', h10', p0]) rfl,
-          blockOkQ_nil⟩⟩
+          blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (by show σ _ = σ _ * σ _; rw [h12', p0]) rfl,
+            blockOkQ_nil⟩⟩⟩
     · exact oqSlot_block hl hn HA.slot_lt HA.mark
         (inl (inR_mul_gen (by rw [Nat.add_comm]; exact HA.rq _ (Or.inr (Or.inr (Or.inl rfl))))))
-        p3 p4 hsA
-    · exact oqSlot_block hl hn HB.slot_lt HB.mark
+        p3 p4 h12' hsA
+    · exact oqSlotG_block hl hn HB.slot_lt HB.mark
         (inR_mul_gen (by rw [Nat.add_comm]; exact HB.rq _ (Or.inr (Or.inr (Or.inl rfl)))))
-        p3 p4 hsB
+        p3 p4 h12' hsB b6 b7
   obtain ⟨hG, g2, g4⟩ := oqGuard_block (rd := rd) (Q := InR fun i ↦ R i ∨ Own i) p0 p1 hgv
   have hpB : blockPops rd σ oqLoop1B =
       [("merkle_slots", [gen ^ slotA, gen ^ tieA]), ("merkle_slots", [gen ^ slotB, gen ^ tieB])] := by
     unfold oqLoop1B
-    simp only [blockPops_append, oqSlot_pops, a0, a1, b0, b1]
+    simp only [blockPops_append, oqSlot_pops, oqSlotG_pops, a0, a1, b0, b1]
     rfl
   have hpRA : blockPops rd σ (oqLoop1RA s) = oqSibsE s.pd wA.2.2 := by
     rw [oqLoop1RA, oqWalkR_pops, oqSibsE]
@@ -312,7 +316,7 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     rw [c0, c1]
     rfl
   have hdisp : Run rd σ (InR fun i ↦ R i ∨ Own i) [oqLoop1D rows]
-      [.call rows[z]! [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] [kR] kR :=
+      [.call rows[z]! [.n oqEqw, .n 18, .n 24] [.n 27, .n 28, .n 29, .n 30]] [kR] kR :=
     Run.dispatch hz hrows (by rw [p5, gen_pow_eq_ofK]) _ _ kR
   have hrun := (Run.block hB0).append (hdisp.append ((Run.atom (Q := InR fun i ↦ R i ∨ Own i)
     hfaA (fun _ _ _ e ↦ by cases e)).append ((Run.block hRA).append
@@ -356,7 +360,7 @@ def oqFirstR (s : Oq) : List Stmt :=
     true 0 15 (oqBd s oqAf + 4) oqAf true
 
 theorem oqFirstA_eq (s : Oq) (row : List FnId) :
-    oqFirstA s row = oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ++
+    oqFirstA s row = oqSlotZT (.n oqFQueries) (.n oqFNLast) 8 ++
       ([.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]] ++
         (.atom (oqFirstFa s) :: oqFirstR s)) := by
   rw [oqFirstA, oqWalkT_eq, oqFirstR, oqFirstFa]
@@ -364,60 +368,64 @@ theorem oqFirstA_eq (s : Oq) (row : List FnId) :
 
 /-- **`opening_first`'s events**, its row's arm `f`. -/
 noncomputable def oqFirstEv (s : Oq) (f : FnId) (σ : Val) : List Ev :=
-  (oqSlotT (.n oqFQueries) (.n oqFNLast) 8).flatMap (fmEvs σ) ++
+  (oqSlotZT (.n oqFQueries) (.n oqFNLast) 8).flatMap (fmEvs σ) ++
     ([.call f [.n oqFEqw, .n 13] [.n 15, .n 16]] ++
       ([.atom (oqFirstFa s)] ++ (oqFirstR s).flatMap (fmEvs σ)))
 
 theorem oqFirstFa_run (s : Oq) :
-    (Ev.atom (oqFirstFa s)).run? = some (.n 15, 4 * s.pd + oqNpw s + 3) := by
+    (Ev.atom (oqFirstFa s)).run? = some (.n 15, 4 * s.pd + oqNpw s + 4) := by
   simp only [oqFirstFa, oqRun, List.cons_append, List.nil_append, Ev.run?, List.length_cons,
     List.length_map, List.length_range]
 
-/-- **`opening_first`'s honest values**: its arguments, its slot's values, the words `rets` of its
-row's call, its walk's. -/
+/-- **`opening_first`'s honest values**: its arguments, its slot's values (its mark `0` after them),
+the words `rets` of its row's call, its walk's. -/
 noncomputable def oqFirstF (args sv rets : List E) (W : WV) (i : ℕ) : E :=
   if i < 8 then args.getD i 0
   else if i < 15 then sv.getD (i - 8) 0
   else if i < 17 then rets.getD (i - 15) 0
   else W.val true (i - 17)
 
-/-- **`opening_first` runs at its honest values**, on the first opened position: along
+/-- **`opening_first` runs at its honest values**, on the first path: along
 `oqFirstEv`, popping the slot, its row's call's entries `kR` and the path's siblings. -/
 theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {κ : ℕ}
     (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Own : ℕ → Prop}
     {links queries eqw tabs cap flags : E} {alphas : List E} {z : ℕ}
     {row : List FnId} (hz : z < row.length) (hrow : row.length ≤ 2 ^ 64 - 1)
     {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie w pw ra prev bp)
-    (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off) (kR : List Pop)
+    (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie 0 w pw ra prev bp)
+    (hown : ∀ off < 4 * s.pd + oqNpw s + 4, InR Own ra off) (kR : List Pop)
     (hσ : ∀ v : V, σ v = oqFirstF
       [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z]
-      (slotV rd queries n slot tie)
+      (slotV rd queries n slot tie ++ [word 0 0])
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2]
-      (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx) :
+      (posWV rd s cd alphas tabs cap flags tie w pw ra prev bp) v.idx) :
     oqFirstParams.map σ = [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqFirstA s row) (oqFirstEv s row[z]! σ) [kR]
         ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ kR ++ oqSibsE s.pd w.2.2) ∧
       calls (oqFirstEv s row[z]! σ) = [⟨row[z]!, [.n oqFEqw, .n 13], [.n 15, .n 16], true⟩] ∧
       allocs σ (oqFirstEv s row[z]! σ) = [] ∧ allocDsts (oqFirstEv s row[z]! σ) = [] ∧
       addrs (oqFirstEv s row[z]! σ) = [(.n oqAf, .n 15)] ∧
-      runs (oqFirstEv s row[z]! σ) = [(.n 15, 4 * s.pd + oqNpw s + 3)] ∧
+      runs (oqFirstEv s row[z]! σ) = [(.n 15, 4 * s.pd + oqNpw s + 4)] ∧
       σ (.n oqAf) = ra ∧
       [V.n oqFEqw, .n 13].map σ = [eqw, queries * gen ^ slot] ∧
       [V.n 15, .n 16].map σ =
         [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] := by
-  set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hW
+  set W := posWV rd s cd alphas tabs cap flags tie w pw ra prev bp with hW
   replace hσ : ∀ i, σ (.n i) = oqFirstF
       [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z]
-      (slotV rd queries n slot tie)
+      (slotV rd queries n slot tie ++ [word 0 0])
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] W i :=
     fun i ↦ hσ (.n i)
   have p : ∀ i < 8, σ (.n i) =
       [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z].getD i 0 := fun i hi ↦ by
     rw [hσ, oqFirstF, ite_pos' hi]
-  have hsl : ∀ c < 7, σ (.n (8 + c)) = (slotV rd queries n slot tie).getD c 0 := fun c hc ↦ by
-    rw [hσ, oqFirstF, ite_neg' (show ¬ 8 + c < 8 by omega), ite_pos' (show 8 + c < 15 by omega),
-      Nat.add_sub_cancel_left]
+  have hsl' : ∀ c < 7, σ (.n (8 + c)) = (slotV rd queries n slot tie ++ [word 0 0]).getD c 0 :=
+    fun c hc ↦ by
+      rw [hσ, oqFirstF, ite_neg' (show ¬ 8 + c < 8 by omega), ite_pos' (show 8 + c < 15 by omega),
+        Nat.add_sub_cancel_left]
+  have hsl : ∀ c < 6, σ (.n (8 + c)) = (slotV rd queries n slot tie).getD c 0 := fun c hc ↦ by
+    rw [hsl' c (by omega), List.getD_append _ _ _ _ (by rw [slotV_length]; exact hc)]
+  have s6 : σ (.n (8 + 6)) = word 0 0 := hsl' 6 (by omega)
   have r0 : σ (.n 15) = (digestHalves (merkleLeafDigest w.2.1)).1 := by
     rw [hσ, oqFirstF, ite_neg' (by simp), ite_neg' (by simp), ite_pos' (by simp)]
     rfl
@@ -448,10 +456,10 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
   have hRk : BlockOkQ rd σ (InR fun i ↦ R i ∨ Own i) (oqFirstR s) := hRk'
   have inl : ∀ {p : E} {off : ℕ}, InR R p off → InR (fun i ↦ R i ∨ Own i) p off :=
     fun h ↦ h.mono fun _ ↦ Or.inl
-  have hS : BlockOkQ rd σ (InR fun i ↦ R i ∨ Own i) (oqSlotT (.n oqFQueries) (.n oqFNLast) 8) :=
-    oqSlot_block hl hn H.slot_lt H.mark
+  have hS : BlockOkQ rd σ (InR fun i ↦ R i ∨ Own i) (oqSlotZT (.n oqFQueries) (.n oqFNLast) 8) :=
+    oqSlotZ_block hl hn H.slot_lt H.mark
       (inl (inR_mul_gen (by rw [Nat.add_comm]; exact H.rq _ (Or.inr (Or.inr (Or.inl rfl))))))
-      p3 p6 hsl
+      p3 p6 hsl s6
   have hpR : blockPops rd σ (oqFirstR s) = oqSibsE s.pd w.2.2 := by
     rw [oqFirstR, oqWalkR_pops, oqSibsE]
     refine List.map_congr_left fun l hl' ↦ ?_
@@ -468,7 +476,7 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
   · simp only [oqFirstParams, List.range, List.range.loop, List.map_cons, List.map_nil]
     rw [p0, p1, p2, p3, p4, p5, p6, p7]
   · refine hrun.congr (oqFirstA_eq s row).symm rfl rfl ?_
-    rw [hpR, oqSlot_pops, s0, s1]
+    rw [hpR, oqSlotZ_pops, s0, s1]
     simp [Atom.pops, oqFirstFa]
   · simp only [oqFirstEv, calls, List.filterMap_append, block_part plainF_call hS,
       block_part plainF_call hRk]

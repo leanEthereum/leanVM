@@ -19,8 +19,8 @@ import LeanVM.Facts.SubMultiset
 # `main`'s budget
 
 `mainBudget`: `main`'s words (`mainWords`) at the static bounds and `verify_sub`'s words at each child's announced
-stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loop's `l5Lin` and the
-jump table's. `claims_lt`, `clHonest_weight`, `dvNH_weight`: the claim lists' and `da_verify`'s instructions on their
+stack log and rate, and its instructions (`mainInstrs`) at the callees' weights, the children's loops' `l5Lin` and
+`l6Lin` and the jump table's. `claims_lt`, `clHonest_weight`, `dvNH_weight`: the claim lists' and `da_verify`'s instructions on their
 honest trees within `MainCounts`' affine bounds.
 -/
 
@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Main (hm hDvNH)
 /-- **The budget**: `main`'s words (B1-f's `mainWords`) at the static bounds `SB`, `SK` and
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r`, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
-`l5Lin (c5 op) (s5 op) (v5 op)` and the jump table's `jt`. -/
+`l5Lin (c5 op) (s5 op)`, the children's proofs' loop's `l6Lin (v5 op)` and the jump table's `jt`. -/
 def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=

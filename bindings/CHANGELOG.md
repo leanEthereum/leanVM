@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.25.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.24.0...bindings-v0.25.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** leanXMSS at lean-xmss@627950c: key P ‖ root, big-endian leaf index, new context ([#1221](https://github.com/leanEthereum/leanVM/issues/1221))
+* **protocol:** one prover ([#1210](https://github.com/leanEthereum/leanVM/issues/1210))
+* **bindings:** require Nim 2.4.4 ([#1206](https://github.com/leanEthereum/leanVM/issues/1206))
+* **formal:** leanXMSS signatures are 2264 bytes and hold their leaf index; `lpq_xmss_verify` loses its `leaf_index` argument.
+
+### Features
+
+* **lean_sphincs:** an expanded secret key keeps the top tree between signatures ([#1208](https://github.com/leanEthereum/leanVM/issues/1208)) ([e127aad](https://github.com/leanEthereum/leanVM/commit/e127aadded61a845a87b62f9332917eb5999423e))
+* **protocol:** leanXMSS at lean-xmss@627950c: key P ‖ root, big-endian leaf index, new context ([#1221](https://github.com/leanEthereum/leanVM/issues/1221)) ([17e7af9](https://github.com/leanEthereum/leanVM/commit/17e7af99ca419f7a34a33e99d85ef976ae7e6a68))
+* **protocol:** one prover ([#1210](https://github.com/leanEthereum/leanVM/issues/1210)) ([1dc2549](https://github.com/leanEthereum/leanVM/commit/1dc254984ed1ec6e8256bced8fe210871df777e2))
+* **protocol:** the guest checks its children's proofs in a loop of their own and opens every WHIR query ([#1207](https://github.com/leanEthereum/leanVM/issues/1207)) ([825354e](https://github.com/leanEthereum/leanVM/commit/825354ef41b180dde936766b66b85cc57daaef29))
+
+
+### Bug Fixes
+
+* **zkdsl_compiler:** reject an empty element in a constant array ([#1018](https://github.com/leanEthereum/leanVM/issues/1018)) ([feca8da](https://github.com/leanEthereum/leanVM/commit/feca8daa8646980c8ef04e780bfdaeb1e126e569))
+
+
+### Performance Improvements
+
+* **experimental:** every target skips the bus's identity rows ([#1180](https://github.com/leanEthereum/leanVM/issues/1180)) ([2589fa8](https://github.com/leanEthereum/leanVM/commit/2589fa893c3876ef10f7c0b116ea686bbad27a7d))
+* **experimental:** the L0 gathered NTT needs only PCLMULQDQ and transforms its last block in place ([#1216](https://github.com/leanEthereum/leanVM/issues/1216)) ([6a9824d](https://github.com/leanEthereum/leanVM/commit/6a9824d772cd1acac4d191fa9726515b159877db)), closes [#840](https://github.com/leanEthereum/leanVM/issues/840)
+* **experimental:** two bus GKR rounds per pass over the tall layers ([#1214](https://github.com/leanEthereum/leanVM/issues/1214)) ([29cb7c5](https://github.com/leanEthereum/leanVM/commit/29cb7c5ee936c3915b255cc5b97bb01c09357cc1))
+
+
+### Code Refactoring
+
+* **formal:** reorganize /formal folder: Spec, Security, Bridge and Proofs + other simplifications ([#1006](https://github.com/leanEthereum/leanVM/issues/1006)) ([2387e21](https://github.com/leanEthereum/leanVM/commit/2387e214aa87b6205528b4a219b5d90f6835968e))
+
+
+### Build System
+
+* **bindings:** require Nim 2.4.4 ([#1206](https://github.com/leanEthereum/leanVM/issues/1206)) ([967bdf7](https://github.com/leanEthereum/leanVM/commit/967bdf71a6aea38f3e8d77277964729627d87ea4))
+
 ## [0.24.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.23.0...bindings-v0.24.0) (2026-12-15)
 
 

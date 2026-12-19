@@ -64,9 +64,9 @@ theorem drop_len_add {α : Type} (l₁ l₂ : List α) (i : ℕ) : (l₁ ++ l₂
 def sigTail (R : List UInt8) (cv sb : ℕ → List UInt8) : List UInt8 :=
   R ++ (List.range 80).flatMap cv ++ (List.range 32).flatMap sb
 
-/-- The signature's bytes: the leaf index's four, then `sigTail`. -/
+/-- The signature's bytes: the leaf index's four, big-endian, then `sigTail`. -/
 def sigBytes (e : ℕ) (R : List UInt8) (cv sb : ℕ → List UInt8) : List UInt8 :=
-  leBytes e 4 ++ sigTail R cv sb
+  (leBytes e 4).reverse ++ sigTail R cv sb
 
 private theorem length_flatMap_range {f : ℕ → List UInt8} (hf : ∀ i, (f i).length = 20) (n : ℕ) :
     ((List.range n).flatMap f).length = 20 * n := by
@@ -85,12 +85,12 @@ theorem sigBytes_length {e : ℕ} {R : List UInt8} (hR : R.length = 20) {cv sb :
   simp [sigBytes, sigTail_length hR hc hs]
 
 theorem sigBytes_index (e : ℕ) (R : List UInt8) (cv sb : ℕ → List UInt8) :
-    (sigBytes e R cv sb).take 4 = leBytes e 4 :=
-  List.take_left' (length_leBytes _ _)
+    (sigBytes e R cv sb).take 4 = (leBytes e 4).reverse :=
+  List.take_left' (by simp)
 
 theorem sigBytes_drop_four (e : ℕ) (R : List UInt8) (cv sb : ℕ → List UInt8) :
     (sigBytes e R cv sb).drop 4 = sigTail R cv sb :=
-  List.drop_left' (length_leBytes _ _)
+  List.drop_left' (by simp)
 
 theorem sigBytes_randomizer {e : ℕ} {R : List UInt8} (hR : R.length = 20) {cv sb : ℕ → List UInt8} :
     ((sigBytes e R cv sb).drop 4).take 20 = R := by
@@ -135,9 +135,9 @@ theorem hint_claimCells_limb2 (h : Hint) : ∀ c ∈ h.claimCells, c.limb 2 = 0 
 
 /-! ## What the check reads -/
 
-/-- A key whose bytes are the hint's root, then `P`. -/
+/-- A key whose bytes are the hint's `P`, then its root. -/
 def pkOfHint (h : Hint) : PublicKey :=
-  ⟨⟨(h.rootBytes ++ h.pBytes).toArray, by simp [length_rootBytes, length_pBytes]⟩⟩
+  ⟨⟨(h.pBytes ++ h.rootBytes).toArray, by simp [length_pBytes, length_rootBytes]⟩⟩
 
 /-- The message whose bytes are the hint's. -/
 def msgOfHint (h : Hint) : Message := ⟨⟨h.msgBytes.toArray, by simp [length_msgBytes]⟩⟩
@@ -198,22 +198,22 @@ theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ
   have hsb : ∀ i, (sb i).length = 20 := fun i ↦ by simp [sb, xSibl]
   let sigL := sigBytes e (cellBytes (ρ (.rnd 0)) ++ leBytes rn 4) cv sb
   have hsigL : sigL.length = 2264 := sigBytes_length hR20 hcv hsb
-  let pkL := h.rootBytes ++ h.pBytes
-  have hpkL : pkL.length = 40 := by simp [pkL, length_rootBytes, length_pBytes]
+  let pkL := h.pBytes ++ h.rootBytes
+  have hpkL : pkL.length = 40 := by simp [pkL, length_pBytes, length_rootBytes]
   let pk : PublicKey := pkOfHint h
   let msg : Message := msgOfHint h
   let sig : Signature := sigOfHint ρ e rn
   have hpk : pk.bytes.toList = pkL := rfl
   have hmsg : msg.bytes.toList = h.msgBytes := rfl
   have hsig : sig.bytes.toList = sigL := rfl
-  have hpkroot : pk.bytes.toList.take 20 = h.rootBytes := by
-    rw [hpk]; exact List.take_left' (length_rootBytes h)
-  have hpkp : pk.bytes.toList.drop 20 = h.pBytes := by
-    rw [hpk]; exact List.drop_left' (length_rootBytes h)
+  have hpkroot : pk.bytes.toList.drop 20 = h.rootBytes := by
+    rw [hpk]; exact List.drop_left' (length_pBytes h)
+  have hpkp : pk.bytes.toList.take 20 = h.pBytes := by
+    rw [hpk]; exact List.take_left' (length_pBytes h)
   have hsigR : (sig.bytes.toList.drop 4).take 20 = cellBytes (ρ (.rnd 0)) ++ leBytes rn 4 := by
     rw [hsig]
     exact sigBytes_randomizer hR20
-  have hsigE : sig.bytes.toList.take 4 = leBytes e 4 := by
+  have hsigE : sig.bytes.toList.take 4 = (leBytes e 4).reverse := by
     rw [hsig]
     exact sigBytes_index _ _ _ _
   have hcl : LeanXmssClaim.bytes (pk, msg) = h.rootBytes ++ h.pBytes ++ h.msgBytes := by
@@ -223,8 +223,8 @@ theorem xmssRef_out_gen {rd : Reader} {ρ : XName → E} (hs : Cmd.SatList rd ρ
     rw [hcl, ← Hint.claimCells_bytes ho, cellsOfBytes_cellsBytes _ (hint_claimCells_limb2 h)]
     exact hload i hi
   · have hk : e < lifetime := by simpa [lifetime, logLifetime] using he
-    have hGD : D = kHash (xDigestInput ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.drop 20)
-        (pk.bytes.toList.take 20) msg e) := by
+    have hGD : D = kHash (xDigestInput ((sig.bytes.toList.drop 4).take 20) (pk.bytes.toList.take 20)
+        (pk.bytes.toList.drop 20) msg e) := by
       rw [hsigR, hpkp, hpkroot]
       exact xDigest_glue hw ho hrn he hhis (P := pk.fields.parameter) (root := pk.fields.root)
         (msg := msg) (by rw [pk_parameter_bytes, hpkp]) (by rw [pk_root_bytes, hpkroot]) hmsg

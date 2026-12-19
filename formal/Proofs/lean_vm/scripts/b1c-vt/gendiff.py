@@ -27,7 +27,7 @@ def term(tj):
     ty, c, a, b = (A[k][tj] for k in ('TERM_TYPE', 'TERM_CONST', 'TERM_COL_A', 'TERM_COL_B'))
     if ty == 0: return ([], c)          # COORD_KIND_CONST
     if ty == 1: return ([a], 1)         # COORD_KIND_COL
-    if ty == 2: return ([a], c)         # COORD_KIND_GCOL
+    if ty == 2: return ([a], c)         # COORD_KIND_SCALED
     if ty == 5: return ([a, b], c)      # COORD_KIND_PROD
     raise ValueError((tj, ty))
 

@@ -49,13 +49,13 @@ Check the diff against `AGENTS.md`, "Layout" (its rules), "Three verifiers, one 
 - a grind, a Fiat-Shamir label, or data from the proof stream observed again
 - a check in `crates/verifier` outside `Transcript::checked`
 - a hinted value the guest reads that no constraint pins
-- `unsafe`, `core::arch`, uninitialized memory or per-machine tuning in the stable tree or the verifier
+- `unsafe`, `core::arch` or per-machine tuning in the verifier
 - a second thread pool, rayon or nested dispatch
 - a crate that lost its `no_std` build
 
 ## Pass D: performance
 
-For a performance change: the optimization is in the experimental tree alone and both trees give the same bytes; the description gives the base and the branch on one machine, with the command, and agrees with the CI benchmark comment; no measurement is in code, a comment or `AGENTS.md`.
+For a performance change: the proof's bytes do not change and every CPU tier gives the same; the description gives the base and the branch on one machine, with the command, and agrees with the CI benchmark comment; no measurement is in code, a comment or `AGENTS.md`.
 
 ## Pass E: the statement (formal/)
 

@@ -51,20 +51,21 @@ theorem xmssVerifyBytes_eq_verify (pk msg : Vector UInt8 40)
   have hlen : sig.toList.length = 2264 := Vector.length_toList.trans rfl
   have he : (Signature.fromBytes sig.toList).leafIndex =
       (⟨sig⟩ : _root_.LeanXmss.Signature).leafIndex.toUInt32 := by
-    simp only [Signature.fromBytes, u32Of, _root_.LeanXmss.Signature.leafIndex, ofBigEndian_reverse,
-      List.take_take, Nat.min_self]
+    simp only [Signature.fromBytes, u32Of, _root_.LeanXmss.Signature.leafIndex]
+    rw [List.take_of_length_le (by simp [hlen]), ← ofBigEndian_reverse, List.reverse_reverse]
   have hlt : (⟨sig⟩ : _root_.LeanXmss.Signature).leafIndex < 2 ^ 32 := by
-    simp only [_root_.LeanXmss.Signature.leafIndex, ofBigEndian_reverse]
-    have := leNat_lt (sig.toList.take 4)
-    rwa [show (sig.toList.take 4).length = 4 by simp [hlen],
+    simp only [_root_.LeanXmss.Signature.leafIndex]
+    rw [← List.reverse_reverse (sig.toList.take 4), ofBigEndian_reverse]
+    have := leNat_lt (sig.toList.take 4).reverse
+    rwa [show (sig.toList.take 4).reverse.length = 4 by simp [hlen],
       show (256 : Nat) ^ 4 = 2 ^ 32 by norm_num] at this
   have hrand : (Signature.fromBytes sig.toList).randomizer =
       (⟨sig⟩ : _root_.LeanXmss.Signature).randomizer := rfl
   have hv : (⟨sig⟩ : _root_.LeanXmss.Signature).chainValues.length = 80 := by
     simp [_root_.LeanXmss.Signature.chainValues, _root_.HashSig.chunks]
     rfl
-  have hroot : pk.toList.take 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).root := rfl
-  have hpar : pk.toList.drop 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).parameter := rfl
+  have hroot : pk.toList.drop 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).root := rfl
+  have hpar : pk.toList.take 20 = (⟨pk⟩ : _root_.LeanXmss.PublicKey).parameter := rfl
   have hmsg : msg.toList = (⟨msg⟩ : _root_.HashSig.Message).bytes.toList := rfl
   unfold xmssVerifyBytes verify _root_.LeanXmss.verify
   simp only [PublicKey.fromBytes, he, hrand, fromBytes_chainValues, fromBytes_path, hroot, hpar]

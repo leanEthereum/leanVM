@@ -629,7 +629,7 @@ end LeanVM.Guest.B1.Whir
 `osHonest`: every accepting run (`HonRun`) has `OsHonestA` at the arm of `μ` and the rate `r`:
 the buffers' honest words `own` (`Whir/CHonBuf`), the sponge's honest data `OsHD.spD` (its pointer
 the second argument, its state the run's), the stored positions, the hinted caps and flags (`capW`,
-`flW`), the levels' opened positions (`COpened`), the memory facts on every memory holding the
+`flW`), the levels' paths (`COpened`), the memory facts on every memory holding the
 buffers, `fold_final_msg`'s meaning and the named callees' reads, and the body at values fixed
 before the callees and the memory (`HonRun.body_honest`). `osHonest_fields`: its caps, flags and
 levels' data are the run's; `osHonest_sp`: its sponge starts from the run's state at `fs0`.
@@ -687,7 +687,7 @@ theorem fld_qs_eqA (fs0 : E) : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels
   exact hR.fld_qs_eq l hl k hk
 
 /-- **OsHonestA's `rows0`**: level 0's rows lead with the zero lanes. -/
-theorem fld_rows0 : ∀ j < ndW Ls 0,
+theorem fld_rows0 : ∀ j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default).queries,
     (opRow (Ls.getD 0 default).phase j).take (lanes0 - lanes) = List.replicate (lanes0 - lanes) 0 := by
   intro j hj
   have hn := hR.n2
@@ -764,12 +764,10 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   alphas := fun l ↦ (Ls.getD l default).alphas
   hsv := fun l ↦ if l = (osCfgR (μ - minOpenLog) (r - 1)).yrLevel then (hdOf μ r lanes Ls).hsFC else []
   qs := fun l k ↦ ((Ls.getD l default).qs μ).getD k 0
-  nd := ndW Ls
   ops := fun l ↦ opPos (Ls.getD l default).phase
   slot := fun l ↦ opSlot (Ls.getD l default).phase
   rows := fun l ↦ opRow (Ls.getD l default).phase
   sibs := sibsW Ls μ r
-  reps := fun l ↦ opRep (Ls.getD l default).phase
   z := lanes0 - lanes
   e1 := laneE (osCfgR (μ - minOpenLog) (r - 1)) placed
   e2 := laneE' (osCfgR (μ - minOpenLog) (r - 1)) placed μ
@@ -781,21 +779,16 @@ noncomputable def osHonest {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLo
   alphas_len := hR.fld_alphas_len
   hsv_len := by simp only [↓reduceIte]; exact hR.fld_hsv_len
   qs_eq := hR.fld_qs_eqA fs0
-  nd_pos := fun l hl ↦ hR.nd_pos hl
-  nd_le := fun l hl ↦ by
-    have := hR.nd_reps hl
-    show ndW Ls l ≤ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries
-    omega
   ops_lt := fun l hl j hj ↦ (hR.fld_op hl hj).1
-  ops_mono := fun l _ j hj ↦ opPos_lt hj
+  ops_mono := fun l hl j hj ↦ opPos_le (by rwa [hR.phase_length hl])
   slot_ok := fun l hl j hj ↦ (hR.fld_op hl hj).2.1
-  reps_ok := fun l hl q hq ↦ hR.fld_reps hl hq
   cover := fun l hl ↦ hR.fld_cover hl
   sibs_len := fun l hl j hj ↦ (hR.fld_op hl hj).2.2.1
-  ties := fun l hl j hj ↦ hR.fld_ties hl hj
+  same := fun l hl j hj heq ↦ hR.fld_same hl hj heq
+  ties := fun l hl j hj hne ↦ hR.fld_ties hl hj hne
   caps := hR.fld_caps
-  marks := fun l hl ↦ hR.fld_marks hl
-  folds := fun l hl j hj k hk hqk ↦ hR.fld_folds hl hj hk hqk
+  marks := fun l hl j hj ↦ hR.fld_marks hl hj
+  folds := fun l hl j hj ↦ hR.fld_folds hl hj
   finals := fun j hj ↦ by simp only [↓reduceIte]; exact hR.fld_finals hj
   qMem := fun b rd hM l hl ↦ ⟨(hR.fld_qMem b rd hM l hl).1, fun e ↦ by
     subst e
@@ -814,7 +807,6 @@ theorem osHonest_fields {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLog �
     (hlo : 2 ^ (μ - 1) < placed) (hhi : placed ≤ 2 ^ μ) (hlanes : lanes = committedLanes placed μ) :
     (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).capW = capW Ls μ r ∧
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).flW = flW Ls μ r ∧
-      (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).nd = ndW Ls ∧
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).ops =
         (fun l ↦ opPos (Ls.getD l default).phase) ∧
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).slot =
@@ -822,10 +814,8 @@ theorem osHonest_fields {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLog �
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).rows =
         (fun l ↦ opRow (Ls.getD l default).phase) ∧
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).sibs = sibsW Ls μ r ∧
-      (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).reps =
-        (fun l ↦ opRep (Ls.getD l default).phase) ∧
       (hR.osHonest (fs0 := fs0) (cur := cur) (tabs := tabs) (sq := sq) h20 hlo hhi hlanes).z = lanes0 - lanes :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The honest data's sponge starts from the run's state**, named by the pointer `fs0`. -/
 theorem osHonest_sp {placed : ℕ} {fs0 cur tabs sq : E} (h20 : minOpenLog ≤ μ)

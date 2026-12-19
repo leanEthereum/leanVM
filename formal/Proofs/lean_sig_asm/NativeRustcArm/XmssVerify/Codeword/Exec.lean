@@ -35,10 +35,10 @@ def digestAt : Nat := 6168
 /-- The digits' copy the chains read: 80 bytes at `2776`. -/
 def copyAt : Nat := 2776
 
-/-- The registers the codeword keeps: X29 the saved registers' address, X24 the digits' buffer, X27
+/-- The registers the codeword keeps: X29 the saved registers' address, X24 the digits' buffer, X26
 `2856`, X23 `6144`. -/
 def keptRegs : List (XReg × Sym) :=
-  [(.X29, .ptr 0 6512), (.X24, .ptr 0 digitsAt), (.X27, .ptr 0 2856), (.X23, .ptr 0 6144)]
+  [(.X29, .ptr 0 6512), (.X24, .ptr 0 digitsAt), (.X26, .ptr 0 2856), (.X23, .ptr 0 6144)]
 
 /-- The frame's state at the codeword: the registers `extra` and `keptRegs`. -/
 def frameS (extra : List (XReg × Sym)) : SState := init [(6608, true)] (.ptr 0 0) (extra ++ keptRegs)
@@ -139,14 +139,14 @@ def s7 : SState :=
   | none => frameS []
 
 /-- `b8` from `b7`'s state: the 80 digits at `2776` (`copyAt`) the loads of the digits' buffer, the
-other writes in `16 .. 448` and `456 .. 464`; X10 the copy, X12 `20`, X19 `3056`, X24 `136`, X27 `2856`,
-X26 `0`, X23 `6144`, X29 the saved registers; the jump to `b10`. -/
+other writes in `16 .. 448` and `456 .. 464`; X10 the copy, X12 `20`, X19 `3056`, X24 `136`, X26 `2856`,
+X28 `0`, X23 `6144`, X29 the saved registers; the jump to `b10`. -/
 def ok8 : Bool :=
   match exec b8 s7 with
   | some (S, x) => x == .jump label_7 && S.sp == .ptr 0 0 && S.reg .X29 == some (.ptr 0 6512) &&
       S.reg .X10 == some (.ptr 0 copyAt) && S.reg .X12 == some (.lit 20) &&
       S.reg .X19 == some (.ptr 0 3056) && S.reg .X24 == some (.lit 136) &&
-      S.reg .X27 == some (.ptr 0 2856) && S.reg .X26 == some (.lit 0) &&
+      S.reg .X26 == some (.ptr 0 2856) && S.reg .X28 == some (.lit 0) &&
       S.reg .X23 == some (.ptr 0 6144) && inArea S &&
       (List.range 80).all (fun i ↦
         findWrite 0 (copyAt + i) S.mem == some (.load 0 (digitsAt + i) 1, 0)) &&

@@ -16,8 +16,9 @@ the memory holds put into the symbolic state (`match_withLit`, `Match.withWrite`
 `BytesAt.cat`, `copy_slice`), and the frame's bytes a block writes: of a load (`bytesAt_write_load`,
 `frame_write_load`), a literal (`bytesAt_write_lit`, `frame_write_lit`), a value
 (`bytesAt_write_val`, `frame_write_val`), zeros (`frame_write_zero`), 16 bytes copied
-(`frame_copy16`); no write in a part of bytes no write reaches (`noWriteIn_mono`). The bytes of
-`REV` of a word, `be32` of it (`rev_bytes`).
+(`frame_copy16`); the bytes of a register a load set (`carry`); no write in a part of bytes no
+write reaches (`noWriteIn_mono`). The bytes of `REV` of a word, `be32` of it (`rev_bytes`), stored
+whole (`rev_word_bytes`); a `u32` zero-extended (`wordBytes_u32`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof
@@ -294,6 +295,32 @@ theorem bytesAt_write_lit {env : Env} {S : SState} {m : MachineData} (hm : Match
     BytesAt m.dmem (b + BitVec.ofNat 64 o) ((List.range n).map (byteOf (BitVec.ofNat 64 c))) :=
   hm.bytesAt_write hb hle (findWrite_of_covers hw)
 
+/-- **A register a load set**: its low `n` bytes are those the load read. -/
+theorem carry {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) {x : XReg}
+    {r o n : Nat} (h : S.reg x = some (.load r o n)) {bs : List UInt8}
+    (hb : BytesAt env.mem0 (env.base r + BitVec.ofNat 64 o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
+    (List.range n).map (byteOf (m.regs.getXReg x).toBitVec) = bs := by
+  rw [hm.regs x _ h]
+  subst hl
+  apply List.ext_getElem (by simp)
+  intro t h1 h2
+  rw [List.getElem_map, List.getElem_range]
+  show byteOf (env.load r o bs.length) t = _
+  rw [byteOf_load h2 hn, ← addr_add, hb t h2]
+  rfl
+
+omit [Labels] in
+/-- The low 4 bytes of a `u32`'s number are its little-endian bytes. -/
+theorem bytes_u32 (x : UInt32) :
+    (List.range 4).map (byteOf (BitVec.ofNat 64 x.toNat)) = u32Bytes x := by
+  apply List.ext_getElem (by simp [u32Bytes, leBytes])
+  intro t h1 h2
+  simp only [List.length_map, List.length_range] at h1
+  simp only [List.getElem_map, List.getElem_range, u32Bytes, leBytes]
+  have hx := x.toNat_lt
+  simp only [byteOf, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (by omega), Nat.pow_mul]
+
 /-- **A value written**: the bytes of the value. -/
 theorem bytesAt_write_val {env : Env} {S : SState} {m : MachineData} (hm : Match env S m)
     {r o n : Nat} {b : BitVec 64} {sz : Nat} (hb : env.regions[r]? = some (b, sz))
@@ -383,16 +410,21 @@ theorem natOfBytes_eq_leNat : ∀ bs : List UInt8, Nat.ofBytes bs = leNat bs
     rw [natOfBytes_eq_leNat bs]
     omega
 
-/-- The public key's 40 bytes. -/
-theorem length_pkB (r : Run) : r.pkB.length = 40 := r.hpk
-
 /-- The parsed signature's 2264 bytes. -/
 theorem length_sigMem' (r : Run) : (sigMem r.sig).length = 2264 :=
   SigMemBytes.length_sigMem r.sigB r.hsig
 
-/-- `P`, the public key's last 20 bytes. -/
+/-- `P`, the public key's first 20 bytes. -/
 theorem length_pp (r : Run) : r.pp.length = 20 := by
   simp [Run.pp, Run.pk, PublicKey.fromBytes, r.hpk]
+
+/-- The root, the public key's last 20 bytes. -/
+theorem length_root (r : Run) : r.pk.merkleRoot.length = 20 := by
+  simp [Run.pk, PublicKey.fromBytes, r.hpk]
+
+/-- The key in rustc's layout: 40 bytes. -/
+theorem length_keyMem (r : Run) : r.keyMem.length = 40 := by
+  simp [Run.keyMem, length_root, length_pp]
 
 /-- A Keccak-256 digest's 32 bytes. -/
 theorem length_hashBytes (a : List UInt8) : (Keccak.hashBytes a).length = 32 := by
@@ -455,6 +487,30 @@ theorem rev_bytes (x : BitVec 64) :
     List.map, List.nil_append, List.cons_append, List.reverse_cons, List.reverse_nil]
   rw [hb 0 (by decide), hb 1 (by decide), hb 2 (by decide), hb 3 (by decide)]
 
+/-- **`REV` of a word, stored whole**: `be32` of its low 32 bits, then four zero bytes. -/
+theorem rev_word_bytes (x : BitVec 64) :
+    (List.range 8).map (byteOf (UnOp.apply .rev .W32 x)) =
+      be32 (UInt32.ofNat x.toNat) ++ [0, 0, 0, 0] := by
+  have hext : ∀ v : BitVec 32, NativeRustcArm.Sym.ext RegWidth.W32 v = v.zeroExtend 64 :=
+    fun _ ↦ rfl
+  have hlt : (UnOp.apply .rev .W32 x).toNat < 2 ^ 32 := by
+    simp only [UnOp.apply, hext, BitVec.toNat_setWidth]
+    exact lt_of_le_of_lt (Nat.mod_le _ _) (BitVec.isLt _)
+  rw [show List.range 8 = List.range 4 ++ [4, 5, 6, 7] from rfl, List.map_append, rev_bytes]
+  congr 1
+  simp only [List.map_cons, List.map_nil, byteOf_eq_extract, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
+    simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow] <;>
+    rw [Nat.div_eq_of_lt (lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by decide)))] <;> rfl
+
+/-- A `u32` zero-extended to a word: its bytes, then four zero bytes. -/
+theorem wordBytes_u32 (e : UInt32) : wordBytes e.toUInt64 = u32Bytes e ++ [0, 0, 0, 0] := by
+  have := e.toNat_lt
+  simp only [wordBytes_eq_leBytes, u32Bytes, leBytes, UInt32.toNat_toUInt64, List.range_succ,
+    List.range_zero, List.nil_append, List.map_cons, List.map_nil, List.cons_append,
+    List.cons.injEq, and_true, true_and]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [Nat.div_eq_of_lt (lt_of_lt_of_le this (by decide))] <;> rfl
+
 variable {r : Run}
 
 /-- **The bytes of a load** of the frame's `n ≤ 8` bytes `bs` at `o`. -/
@@ -470,12 +526,13 @@ theorem bytes_load {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat} {bs 
     rw [Run.off_add]; rfl, h t h2]
   rfl
 
-/-- The public parameter `P`, the key's bytes `20 .. 40`, at `492`. -/
+/-- The public parameter `P`, the key's bytes `0 .. 20`, at `492`, after the root. -/
 theorem pp_at {m : MachineData} (h : r.Inputs m) : BytesAt m.dmem (r.off 492) r.pp := by
   have := BytesAt.slice h.1 20 20
-  rwa [r.off_add, List.take_of_length_le (by simp [length_pkB])] at this
+  rwa [r.off_add, Run.keyMem, List.drop_left' (length_root r),
+    List.take_of_length_le (by simp [length_pp])] at this
 
-/-- `P`, read: the key's last 20 bytes, at `492`. -/
+/-- `P`, read: the key's first 20 bytes, at `492`. -/
 theorem pp_bytes {m : MachineData} (h : r.Inputs m) : bytesOf m.dmem (r.off 492) 20 = r.pp := by
   have := bytesOf_of_bytesAt (pp_at h)
   rwa [length_pp] at this

@@ -22,7 +22,7 @@ import Mathlib.Tactic.NormNum
 # `main`'s own entries
 
 * `mBlocks_popS`: `main`'s blocks' skeletons, by the kernel;
-* `mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the skeleton of `main`'s path at a valuation with its honest values.
+* `mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 p6 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the skeleton of `main`'s path at a valuation with its honest values.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -52,7 +52,7 @@ theorem splice_inK_mid (c : V) : ∀ (xs ys : List Ev) (ks : List (List Pop)),
 
 /-- `main`'s straight blocks on its path under `σ`. -/
 noncomputable def mPath (σ : Val) : List Stmt :=
-  mPre ⧺ (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ) ⧺ mMid ⧺ (if σ (.n (val% «main» "s60#1")) = 0 then mLeaf else mAgg) ⧺ mPost
+  mPre ⧺ (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ) ⧺ mMid ⧺ (if σ (.n (val% «main» "s61#1")) = 0 then mLeaf else mAgg) ⧺ mPost
 
 theorem splice_blocks (f : Stmt → List Ev) (c c' : V) (A B C D F : List Stmt) (ks : List (List Pop)) :
     splice rd σ (A.flatMap f ++ (.inK c :: B.flatMap f ++ (C.flatMap f ++ (.inK c' :: D.flatMap f ++
@@ -75,26 +75,26 @@ theorem splice_mEvs (ks : List (List Pop)) :
 theorem mBlocks_popS : mPre.filterMap Stmt.popS = [some ("meta", .stack ((List.range 8).map V.n)),
       some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none] ∧
     mDa.filterMap Stmt.popS = [none] ∧ mDaZ.filterMap Stmt.popS = [] ∧
-    mMid.filterMap Stmt.popS = [none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
+    mMid.filterMap Stmt.popS = [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ∧
     mLeaf.filterMap Stmt.popS = [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] ∧
     mAgg.filterMap Stmt.popS = [none] ∧ mPost.filterMap Stmt.popS = [none] := by
   decide +kernel
 
-/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the two claim lists' digests', the four signature loops', the direct DA check's when it runs, the children's loop's, the batching's when it runs, the statement digest's. -/
-def mainOwnPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop) : List Pop :=
+/-- **`main`'s entries**, its callees' given in call order: `exponent_tables`', the two claim lists' digests', the four signature loops', the direct DA check's when it runs, the children's statements' loop's, the children's proofs' loop's, the batching's when it runs, the statement digest's. -/
+def mainOwnPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) : List Pop :=
   ("meta", m.cnt.map (gen ^ ·)) :: ("fiat_shamir_iv", [(digestHalves m.iv).1, (digestHalves m.iv).2]) ::
-    (pe ++ (px ++ (ps ++ (p0 ++ (p1 ++ (p2 ++ (p3 ++ ((if m.nd = 1 then pd else []) ++ (p5 ++
-      (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++ pst)))))))))))
+    (pe ++ (px ++ (ps ++ (p0 ++ (p1 ++ (p2 ++ (p3 ++ ((if m.nd = 1 then pd else []) ++ (p5 ++ (p6 ++
+      (("da_pick", [gen ^ m.pick]) :: ((if m.nc = 0 then [("leaf_defer", [m.leaf])] else pa) ++ pst))))))))))))
 
 /-- `main`'s callees' entries in call order, the conditional ones where they run. -/
-def mainKidPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop) : List (List Pop) :=
-  [pe, px, ps, p0, p1, p2, p3] ++ (if m.nd = 1 then [pd] else []) ++ [p5] ++ (if m.nc = 0 then [] else [pa]) ++
+def mainKidPops (m : MainIn) (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) : List (List Pop) :=
+  [pe, px, ps, p0, p1, p2, p3] ++ (if m.nd = 1 then [pd] else []) ++ [p5, p6] ++ (if m.nc = 0 then [] else [pa]) ++
     [pst]
 
-theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVals rd σ m) :
+theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m) :
     (mPath σ).filterMap Stmt.popS = [some ("meta", .stack ((List.range 8).map V.n)),
       some ("fiat_shamir_iv", .stack [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]")]), none, none, none, none, none, none, none] ++
-      (if m.nd = 1 then [none] else []) ++ [none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
+      (if m.nd = 1 then [none] else []) ++ [none, none, some ("da_pick", .stack [.n (val% «main» "da_pick")])] ++
       (if m.nc = 0 then [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] else [none]) ++ [none] := by
   have h368 : σ (.n (val% «main» "s47#1")) = 0 ↔ m.nd = 1 := by
     rw [hv.v389, e_add_eq_zero_iff]
@@ -102,14 +102,14 @@ theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVa
     · intro h
       exact Digest.gen_pow_inj' (a := m.nd) (b := 1) (by omega) (by norm_num) (by rw [h, pow_one])
     · intro h; rw [h, pow_one]
-  have h418 : σ (.n (val% «main» "s60#1")) = 0 ↔ m.nc = 0 := by
+  have h418 : σ (.n (val% «main» "s61#1")) = 0 ↔ m.nc = 0 := by
     rw [hv.v451, add_comm, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff (by omega)]
   obtain ⟨b1, b2, b2', b3, b4, b5, b6⟩ := mBlocks_popS
   have e1 : (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ).filterMap Stmt.popS = if m.nd = 1 then [none] else [] := by
     by_cases h : m.nd = 1
     · rw [ite_pos' (h368.mpr h), ite_pos' h, b2]
     · rw [ite_neg' (fun h' => h (h368.mp h')), ite_neg' h, b2']
-  have e2 : (if σ (.n (val% «main» "s60#1")) = 0 then mLeaf else mAgg).filterMap Stmt.popS =
+  have e2 : (if σ (.n (val% «main» "s61#1")) = 0 then mLeaf else mAgg).filterMap Stmt.popS =
       if m.nc = 0 then [some ("leaf_defer", .stack [.n (val% «main» "leaf_value")])] else [none] := by
     by_cases h : m.nc = 0
     · rw [ite_pos' (h418.mpr h), ite_pos' h, b4]
@@ -118,10 +118,10 @@ theorem mPath_popS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVa
     e2, b6]
 
 /-- **`main`'s path splices its callees' entries into its own**, at a valuation with `main`'s honest values. -/
-theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : MVals rd σ m)
-    (pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop) :
-    spliceS rd σ ((mPath σ).filterMap Stmt.popS) (mainKidPops m pe px ps p0 p1 p2 p3 pd p5 pa pst) =
-      mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 pa pst := by
+theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 32) (hv : MVals rd σ m)
+    (pe px ps p0 p1 p2 p3 pd p5 p6 pa pst : List Pop) :
+    spliceS rd σ ((mPath σ).filterMap Stmt.popS) (mainKidPops m pe px ps p0 p1 p2 p3 pd p5 p6 pa pst) =
+      mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 p6 pa pst := by
   have hO : ∀ {j : ℕ}, j ∈ mOrcIdx → σ (.n j) = mOrc m j := fun hj => hv.orc _ hj
   have w1 : Dest.words rd σ (.stack ((List.range 8).map V.n)) = m.cnt.map (gen ^ ·) := by
     show [σ (.n (val% «main» "meta[0]")), σ (.n (val% «main» "meta[1]")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "meta[3]")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "meta[7]"))] = _

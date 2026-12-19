@@ -90,6 +90,8 @@ theorem belowLog_lt {b : E} {e M : ℕ} (hM : M < 2 ^ 33) (hb : b = gen ^ M) (h 
 
 theorem word_g16 : word 65536 0 = gen ^ 16 := word_two_pow (a := 16) (by decide)
 
+theorem word_g32 : word 4294967296 0 = gen ^ 32 := word_two_pow (a := 32) (by decide)
+
 /-! ## `list_split` -/
 
 theorem word_g7 : word 128 0 = gen ^ 7 := word_two_pow (a := 7) (by decide)
