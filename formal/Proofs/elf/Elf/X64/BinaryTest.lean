@@ -258,4 +258,74 @@ theorem parseDynamic_rejects_vaddr_offset_desync :
     (parseDynamic (ByteArray.mk (Array.replicate 0x300 0)) ehdr [phLoad, phDyn] []).isOk = false := by
   decide +kernel
 
+/-- Negative kernel regression: `parseDynSymsAux` rejects a dynamic symbol whose `st_name` is
+outside `DT_STRSZ` or lacks a NUL terminator strictly within `[DT_STRTAB, DT_STRTAB + DT_STRSZ)`,
+while accepting the same symbol when `DT_STRSZ` covers the terminating NUL byte. -/
+theorem parseDynSymsAux_rejects_unterminated_or_oob_name :
+    let sym : List UInt8 := u32le 1 ++ List.replicate 20 0
+    let strtab : List UInt8 := [0x00, 0x61, 0x62, 0x63, 0x00]
+    let bs : ByteArray := ⟨(sym ++ strtab).toArray⟩
+    (parseDynSymsAux bs 0 24 3 1 0 []).isOk = false ∧
+    (parseDynSymsAux bs 0 24 1 1 0 []).isOk = false ∧
+    (parseDynSymsAux bs 0 24 5 1 0 []).isOk = true := by
+  decide +kernel
+
+/-- Negative kernel regression: `parseSysvHashCount` rejects a SysV `DT_HASH` table whose bucket or
+chain entries reference a symbol index `>= nchain`, while accepting indices strictly below `nchain`. -/
+theorem parseSysvHashCount_rejects_oob_indices :
+    let phLoad : Phdr :=
+      { pType := PT_LOAD, pFlags := 4, pOffset := 0, pVaddr := 0x1000, pFilesz := 32, pMemsz := 32 }
+    let pad := List.replicate 12 (0 : UInt8)
+    let badBucket : ByteArray := ⟨(u32le 1 ++ u32le 2 ++ u32le 2 ++ u32le 0 ++ u32le 0 ++ pad).toArray⟩
+    let badChain  : ByteArray := ⟨(u32le 1 ++ u32le 2 ++ u32le 1 ++ u32le 0 ++ u32le 2 ++ pad).toArray⟩
+    let goodHash  : ByteArray := ⟨(u32le 1 ++ u32le 2 ++ u32le 1 ++ u32le 0 ++ u32le 0 ++ pad).toArray⟩
+    (parseSysvHashCount badBucket [phLoad] 0x1000).isOk = false ∧
+    (parseSysvHashCount badChain [phLoad] 0x1000).isOk = false ∧
+    (parseSysvHashCount goodHash [phLoad] 0x1000).isOk = true := by
+  decide +kernel
+
+/-- Negative kernel regression: `parseDynamic` rejects `DT_RELACOUNT * 24 > DT_RELASZ`, while
+accepting `DT_RELACOUNT = 0` with `DT_RELASZ = 0`. -/
+theorem parseDynamic_rejects_relacount_exceeding_relasz :
+    let ehdr : Ehdr :=
+      { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 2, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+    let phLoad : Phdr :=
+      { pType := PT_LOAD, pFlags := 6, pOffset := 0x100, pVaddr := 0x20100, pFilesz := 0x100, pMemsz := 0x100 }
+    let phDyn : Phdr :=
+      { pType := PT_DYNAMIC, pFlags := 6, pOffset := 0x100, pVaddr := 0x20100, pFilesz := 32, pMemsz := 32 }
+    let pad := List.replicate 0x100 (0 : UInt8)
+    let tail := List.replicate (0x100 - 32) (0 : UInt8)
+    let badDyn : ByteArray := ⟨(pad ++ u64le 0x6ffffff9 ++ u64le 1 ++ u64le 0 ++ u64le 0 ++ tail).toArray⟩
+    let goodDyn : ByteArray := ⟨(pad ++ u64le 0x6ffffff9 ++ u64le 0 ++ u64le 0 ++ u64le 0 ++ tail).toArray⟩
+    (parseDynamic badDyn ehdr [phLoad, phDyn] []).isOk = false ∧
+    (parseDynamic goodDyn ehdr [phLoad, phDyn] []).isOk = true := by
+  decide +kernel
+
+/-- Negative kernel regression: `Elf64.parse` rejects a dynamic relocation whose nonzero `symIdx`
+is outside `dynsym`, while accepting the same relocation with `symIdx = 0`. -/
+theorem parse_rejects_oob_rela_symIdx :
+    let ehdr : List UInt8 :=
+      [0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0] ++ List.replicate 8 0 ++
+      u16le 3 ++ u16le 0x3E ++ u32le 1 ++
+      u64le 0 ++ u64le 64 ++ u64le 0 ++ u32le 0 ++
+      u16le 64 ++ u16le 56 ++ u16le 2 ++ u16le 64 ++ u16le 0 ++ u16le 0
+    let phdr (pType pFlags pOff pVaddr pSz : Nat) : List UInt8 :=
+      u32le pType ++ u32le pFlags ++ u64le pOff ++ u64le pVaddr ++ u64le pVaddr ++
+      u64le pSz ++ u64le pSz ++ u64le 0x1000
+    let phLoad := phdr 1 6 0x100 0x20100 0x100
+    let phDyn  := phdr 2 6 0x100 0x20100 64
+    let pad1   := List.replicate (0x100 - 64 - 112) (0 : UInt8)
+    let dynEntries : List UInt8 :=
+      u64le 7 ++ u64le 0x20140 ++
+      u64le 8 ++ u64le 24 ++
+      u64le 9 ++ u64le 24 ++
+      u64le 0 ++ u64le 0
+    let mkRela (symIdx : Nat) : List UInt8 :=
+      u64le 0x20180 ++ u64le ((symIdx <<< 32) ||| 6) ++ u64le 0
+    let tail := List.replicate (0x100 - 64 - 24) (0 : UInt8)
+    let mkElf (symIdx : Nat) : ByteArray :=
+      ⟨(ehdr ++ phLoad ++ phDyn ++ pad1 ++ dynEntries ++ mkRela symIdx ++ tail).toArray⟩
+    (parse (mkElf 1)).isOk = false ∧ (parse (mkElf 0)).isOk = true := by
+  decide +kernel
+
 end NativeRustcX64.BinaryTest
