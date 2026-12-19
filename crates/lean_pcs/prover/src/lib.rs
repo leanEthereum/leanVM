@@ -54,6 +54,16 @@ impl Committed {
     pub fn commitment(&self) -> Commitment {
         self.commitment
     }
+
+    /// Returns the committed words: the leading lanes [`commit_leading`] was given, or the whole table.
+    pub fn words(&self) -> &[F64] {
+        &self.words
+    }
+
+    /// Returns the committed words, dropping the rest of the commitment.
+    pub fn into_words(self) -> Vec<F64> {
+        self.words
+    }
 }
 
 /// What [`open`] takes: a commitment, which the opening consumes, or a reference to one, which it leaves for another

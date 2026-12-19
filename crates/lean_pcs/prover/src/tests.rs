@@ -372,11 +372,13 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         let mut table = leading.clone();
         table.resize(1 << n, F64::ZERO);
         let point = point(n, &mut rng);
-        let (short, full) = (commit_leading(leading, n, &[]), commit(table));
+        let (short, full) = (commit_leading(leading.clone(), n, &[]), commit(table.clone()));
+        assert!(short.words() == leading && full.words() == table, "{lanes} lanes");
         assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
         let (claim, proof) = open(short, &point);
         assert!(verify(&claim, &proof), "{lanes} lanes");
-        assert_eq!((claim, proof), open(full, &point), "{lanes} lanes");
+        assert_eq!((claim, proof), open(&full, &point), "{lanes} lanes");
+        assert_eq!(full.into_words(), table, "{lanes} lanes");
     }
 }
 
