@@ -53,13 +53,13 @@ impl Committed {
 /// What [`open`] takes: a commitment, which the opening consumes, or a reference to one, which it leaves for another
 /// opening.
 pub enum Source<'a> {
-    Owned(Committed),
+    Owned(Box<Committed>),
     Borrowed(&'a Committed),
 }
 
 impl From<Committed> for Source<'_> {
     fn from(committed: Committed) -> Self {
-        Self::Owned(committed)
+        Self::Owned(Box::new(committed))
     }
 }
 
@@ -143,7 +143,7 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 words,
                 ood_point,
                 oracle,
-            } = committed;
+            } = *committed;
             open_oracle(commitment, &config, words, ood_point, Oracle::Owned(oracle), point)
         }
         Source::Borrowed(committed) => open_oracle(
