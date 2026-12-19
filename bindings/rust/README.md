@@ -9,7 +9,7 @@ use lean_pq::{sphincs, xmss};
 
 let message = [0x42; 40];
 
-let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?; // a testnet key: from_seed(seed) is the specification's
+let xmss_key = xmss::SecretKey::pruned([0x01; 32], 10)?; // a testnet key: from_seed(seed) builds the full key
 let signature = xmss_key.sign(&message, 7)?;
 xmss_key.public_key().verify(&message, &signature)?;
 
@@ -20,12 +20,12 @@ sphincs_key.public_key().verify(&message, &signature)?;
 ```
 
 - Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian, which `xmss::Signature::leaf_index()` returns.
-- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
-- `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
+- `xmss::SecretKey::pruned(seed, b)` builds a key with the leaf indices `0` to `2^b - 1` only (the specification's `keygen S b`), for testnets as in the example. Never use one seed with two values of `b`. A `b` above 32 and a leaf index outside the key are errors.
 - leanSPHINCS is stateless; a key signs at most `sphincs::SIGNATURE_LIMIT` (130,687) messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations. The key keeps them, so `sign` hashes only what the signature needs.
-- `to_bytes()` is the key's 32-byte seed, which is secret, so `from_bytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `xmss::SecretKey::pruned` and its range, or from its cache.
-- `xmss::SecretKey::cache_to_bytes()` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `xmss::SecretKey::from_cache_bytes(seed, &public_key, &cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
+- `to_bytes()` is the key's 32-byte seed, which is secret, so `from_bytes` rebuilds the full key. Restore a pruned leanXMSS key with `xmss::SecretKey::pruned` and its `b`, or from its cache.
+- `xmss::SecretKey::cache_to_bytes()` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `xmss::SecretKey::from_cache_bytes(seed, &public_key, &cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
 
 ## VRF
 
@@ -50,7 +50,7 @@ Aggregation is the default `aggregation` feature; without it the crate only sign
 use lean_pq::{aggregate, sphincs, xmss, Aggregate};
 
 let message = [0x42; 40];
-let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?;
+let xmss_key = xmss::SecretKey::pruned([0x01; 32], 10)?;
 let sphincs_key = sphincs::SecretKey::from_seed([0x02; 32]);
 
 let leaf = aggregate(

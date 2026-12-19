@@ -21,8 +21,8 @@ dotnet add package Ethereum.LeanPq --version 0.25.0
 ```csharp
 using Ethereum.PostQuantum;
 
-// A testnet key: XmssSecretKey.FromSeed(seed) is the specification's.
-using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(seed32, 0, 1023);
+// A testnet key: XmssSecretKey.FromSeed(seed) builds the full key.
+using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(seed32, 10);
 using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 
 byte[] xmssSignature = xmss.Sign(message40, 7); // at leaf index 7
@@ -34,12 +34,12 @@ bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message40, sphi
 
 - Public keys and messages are 40 bytes; signatures are 2264 (leanXMSS) or 6772 (leanSPHINCS) bytes. A leanXMSS signature's first four bytes are its leaf index, big-endian. Byte inputs are `ReadOnlySpan<byte>`, so arrays, slices and stack buffers all work.
 - `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `Aggregate` are `IDisposable`: use `using`. A call on a disposed one throws `ObjectDisposedException`.
-- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- leanXMSS is stateful: a key has up to `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`Generate`, `FromSeed`, `FromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
-- `XmssSecretKey.FromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range throw `LeanPqException`.
+- `XmssSecretKey.FromSeedPruned(seed, b)` builds a key with the leaf indices `0` to `2^b - 1` only (the specification's `keygen S b`), for testnets as in the example. Never use one seed with two values of `b`. A `b` above 32 and a leaf index outside the key throw `LeanPqException`.
 - leanSPHINCS is stateless and deterministic: a key signs at most 130,687 messages. Building a key (`Generate`, `FromSeed`, `FromBytes`) hashes the first `2^10` one-time keys of the top tree, about 629 thousand Keccak permutations, on one thread. The key keeps them, so `Sign` hashes only what the signature needs.
-- `ToBytes()` is the key's 32-byte seed, which is secret, so `FromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `FromSeedPruned` and its range, or from its cache.
-- `CacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the specification's key). `XmssSecretKey.FromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
+- `ToBytes()` is the key's 32-byte seed, which is secret, so `FromBytes` rebuilds the full key. Restore a pruned leanXMSS key with `FromSeedPruned` and its `b`, or from its cache.
+- `CacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (80 MiB for the full key). `XmssSecretKey.FromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass a trusted public key, not one stored next to the cache: a forged root and cache could make the key reuse a one-time key.
 - A public key, message or VRF root that is not 40 bytes, or a seed that is not 32, throws `ArgumentException`. A signature of the wrong length makes standalone verification return `false`, but `Aggregate` and `AggregateOnly` throw `ArgumentException` when packing it. A correctly sized signature that does not verify makes aggregation throw `LeanPqException`. Malformed encoded keys, invalid key caches and other invalid input, such as aggregate bytes that do not prove the given claims or an invalid VRF range, throw `LeanPqException`; a malformed VRF proof makes `VrfVerify` return `false`.
 
 ## VRF
@@ -62,7 +62,7 @@ A key is a 32-byte seed. `VrfKey.FromSeed(seed)` builds the key over the full tr
 ```csharp
 using Ethereum.PostQuantum;
 
-using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(seed32, 0, 1023);
+using XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(seed32, 10);
 using SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(otherSeed32);
 
 using Aggregate leaf = LeanPq.Aggregate(

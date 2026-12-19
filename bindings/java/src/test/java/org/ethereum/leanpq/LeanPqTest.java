@@ -17,7 +17,7 @@ class LeanPqTest {
     void signsVerifiesAndRejectsAnotherMessage() {
         byte[] message = message(0x42);
         byte[] other = message(0x43);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), 4, 9);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), 4);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(2))) {
             byte[] xmssSignature = xmss.sign(message, 7);
             assertEquals(2264, xmssSignature.length);
@@ -28,32 +28,21 @@ class LeanPqTest {
             byte[] moved = xmssSignature.clone();
             moved[3] = 8;
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), message, moved));
-            assertEquals(4, xmss.firstLeafIndex());
-            assertEquals(9, xmss.lastLeafIndex());
+            assertEquals(0, xmss.firstLeafIndex());
+            assertEquals(15, xmss.lastLeafIndex());
             // The checked error, by its message: a caught panic is a LeanPqException too.
-            for (long outside : new long[] {3, 10}) {
+            for (long outside : new long[] {16, (1L << 32) - 1}) {
                 assertEquals("leanXMSS leaf index " + outside + " is outside the key's range",
                     assertThrows(LeanPqException.class, () -> xmss.sign(message, outside)).getMessage());
             }
-            assertEquals("leanXMSS leaf-index range from 9 to 4 is empty",
-                assertThrows(LeanPqException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 9, 4)).getMessage());
-            assertThrows(IllegalArgumentException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 0, 1L << 32));
+            assertEquals("leanXMSS pruning b = 33 is above 32",
+                assertThrows(LeanPqException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 33)).getMessage());
+            assertThrows(IllegalArgumentException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 1L << 32));
 
             byte[] sphincsSignature = sphincs.sign(message);
             assertEquals(6772, sphincsSignature.length);
             assertTrue(LeanPq.sphincsVerify(sphincs.publicKey(), message, sphincsSignature));
             assertFalse(LeanPq.sphincsVerify(sphincs.publicKey(), other, sphincsSignature));
-        }
-    }
-
-    @Test
-    void xmssSignsAtTheLastLeafIndex() {
-        byte[] message = message(0x42);
-        long last = (1L << 32) - 1;
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), last - 1, last)) {
-            assertEquals(last - 1, xmss.firstLeafIndex());
-            assertEquals(last, xmss.lastLeafIndex());
-            assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmss.sign(message, last)));
         }
     }
 
@@ -68,8 +57,8 @@ class LeanPqTest {
     @Test
     void secretKeysRoundTripThroughBytes() {
         byte[] message = message(7);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(3), 0, 15);
-             XmssSecretKey restored = XmssSecretKey.fromSeedPruned(xmss.toBytes(), 0, 15)) {
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(3), 4);
+             XmssSecretKey restored = XmssSecretKey.fromSeedPruned(xmss.toBytes(), 4)) {
             assertArrayEquals(xmss.publicKey(), restored.publicKey());
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, restored.sign(message, 9)));
         }
@@ -84,7 +73,7 @@ class LeanPqTest {
     @Test
     void xmssKeyLoadsFromItsTreeCache() {
         byte[] message = message(7);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(7), 0, 15)) {
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(7), 4)) {
             byte[] cache = xmss.cacheToBytes();
             byte[] publicKey = xmss.publicKey();
             try (XmssSecretKey loaded = XmssSecretKey.fromCacheBytes(bytes(7), publicKey, cache)) {
@@ -100,7 +89,7 @@ class LeanPqTest {
             byte[] tampered = cache.clone();
             tampered[tampered.length - 1] ^= 1;
             byte[] otherKey;
-            try (XmssSecretKey other = XmssSecretKey.fromSeedPruned(bytes(8), 0, 15)) {
+            try (XmssSecretKey other = XmssSecretKey.fromSeedPruned(bytes(8), 4)) {
                 otherKey = other.publicKey();
             }
             assertThrows(LeanPqException.class, () -> XmssSecretKey.fromCacheBytes(bytes(7), publicKey, truncated));
@@ -155,11 +144,10 @@ class LeanPqTest {
     }
 
     @Test
-    void aggregatesAFourByteLeafIndex() {
-        // The known answer's leaf index: it needs four bytes and has bit 31 set.
-        long leaf = 0xA5C37E19L;
+    void aggregatesAtTheLastLeafIndexOfAPrunedKey() {
+        long leaf = 7;
         byte[] signed = message(0x44);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), leaf, leaf)) {
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), 3)) {
             byte[] key = xmss.publicKey();
             byte[] signature = xmss.sign(signed, leaf);
             try (Aggregate aggregate = LeanPq.aggregate(
@@ -169,8 +157,8 @@ class LeanPqTest {
             // The leaf index is the signature's first four bytes, big-endian: one more is refused.
             byte[] moved = signature.clone();
             moved[3]++;
-            assertArrayEquals(new byte[] {(byte) 0xA5, (byte) 0xC3, 0x7E, 0x19}, Arrays.copyOfRange(signature, 0, 4));
-            assertEquals("leanXMSS input 0 (leaf index 2781052442) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
+            assertArrayEquals(new byte[] {0, 0, 0, 7}, Arrays.copyOfRange(signature, 0, 4));
+            assertEquals("leanXMSS input 0 (leaf index 8) does not verify", assertThrows(LeanPqException.class, () -> LeanPq.aggregate(
                 List.of(), List.of(new SignedMessage(key, signed, moved)), List.of())).getMessage());
         }
     }
@@ -179,7 +167,7 @@ class LeanPqTest {
     void aggregatesBothSchemesRecursively() {
         byte[] first = message(0x11);
         byte[] second = message(0x22);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), 0, 15);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), 4);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(6))) {
             byte[] xmssKey = xmss.publicKey();
             byte[] sphincsKey = sphincs.publicKey();

@@ -1,6 +1,5 @@
 //! Key generation and signing of leanXMSS and leanSPHINCS through the schemes' public API, each key generated and
-//! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to `LEAN_XMSS_LEAVES`
-//! leaf indices, so its key generation is not the specification's.
+//! each signature signed as one task of the prover's thread pool. leanXMSS keys are pruned at `LEAN_XMSS_PRUNING`.
 
 use bench_harness::{Plan, Timing, bencher_json};
 use dispatch::TieredProver;
@@ -9,9 +8,8 @@ use lean_sphincs::LeanSphincsExpandedSecretKey;
 use lean_xmss::LeanXmssExpandedSecretKey;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
-/// The leaf indices of a leanXMSS key: enough that hashing its one-time keys takes most of its key generation. The
-/// specification's key (`lean_xmss::key_gen`) hashes all `2^32`, too slow to measure.
-const LEAN_XMSS_LEAVES: lean_xmss::LeafIndex = 1 << 10;
+/// `b` of the leanXMSS keys. The full key (`b = 32`) is too slow to generate.
+const LEAN_XMSS_PRUNING: u32 = 10;
 
 /// The message every key signs.
 const MESSAGE: lean_xmss::Message = [0x5A; lean_xmss::MESSAGE_LEN];
@@ -46,8 +44,7 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
     if n_lean_xmss > 0 {
         let (keys, keygen) = tracing::info_span!("leanXMSS key generation").in_scope(|| {
             measure(plan, n_lean_xmss, |k| {
-                LeanXmssExpandedSecretKey::pruned(&secret_key(0, k), 0..=LEAN_XMSS_LEAVES - 1)
-                    .expect("a range of leaf indices")
+                LeanXmssExpandedSecretKey::pruned(&secret_key(0, k), LEAN_XMSS_PRUNING).expect("a pruning up to 32")
             })
         });
         let (signatures, sign) = tracing::info_span!("leanXMSS signing")
@@ -61,7 +58,7 @@ pub fn run_signing(n_lean_xmss: usize, n_lean_sphincs: usize, threads: usize, js
         let heading = format!(
             "leanXMSS, {} keys of {} leaf indices",
             pretty_integer(n_lean_xmss),
-            pretty_integer(LEAN_XMSS_LEAVES as usize)
+            pretty_integer(1 << LEAN_XMSS_PRUNING)
         );
         times.push(("leanxmss", heading, keygen, sign));
     }

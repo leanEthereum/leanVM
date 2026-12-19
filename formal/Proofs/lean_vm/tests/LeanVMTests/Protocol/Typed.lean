@@ -1292,13 +1292,13 @@ open scoped ENNReal
 theorem fixed (h : GuestProverCompleteVcv) {c : GuestChoice} (hc : c.Valid) :
     Pr{let accepted ← runWithRandomPermutation (proveAndVerify queryPermutation guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25)))}[
+        (guestProve queryPermutation guestProgram c.statement c.witness c.ρ))}[
         accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hexp : guestCompletenessExperimentVcv (pure c) =
       (fun v ↦ (c, v)) <$> runWithRandomPermutation
         (proveAndVerify queryPermutation guestProgram
           (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25))) := by
+          (guestProve queryPermutation guestProgram c.statement c.witness c.ρ)) := by
     unfold guestCompletenessExperimentVcv runWithRandomPermutation
     rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
       Functor.map_map, Functor.map_map]

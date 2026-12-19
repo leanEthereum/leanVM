@@ -31,9 +31,9 @@ executor's run is a valid execution within the cap (`GuestExecutionComplete`), w
 proves with the honest prover. -/
 theorem GuestChoice.toChoice_valid (hE : GuestExecutionComplete) {c : GuestChoice} (hc : c.Valid) :
     c.toChoice.Valid ∧
-      guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25) =
+      guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ =
         Prover.prove Common.queryPermutation c.toChoice.program c.toChoice.input
-          c.toChoice.execution c.toChoice.ρ (2 ^ 25) := by
+          c.toChoice.execution c.toChoice.ρ := by
   obtain ⟨hrel, hlim, hρ1, hρ4⟩ := hc
   obtain ⟨t, he, hv, hsz⟩ := hE c.statement c.witness hrel hlim
   have hx : c.execution = t := by
@@ -48,18 +48,18 @@ execution the executor returns with the honest prover). -/
 theorem guestProverCompleteVcv_of (hC : CompletenessVcv) (hE : GuestExecutionComplete) :
     GuestProverCompleteVcv := fun _ _ hB ↦
   LeanVM.completeness_of_choice hC hB GuestChoice.toChoice
-    (fun c ↦ guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25))
+    (fun c ↦ guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ)
     GuestChoice.Valid fun _ hc ↦ GuestChoice.toChoice_valid hE hc
 
 /-- The guest's prover over the statement's `π`, read in VCVio, is the one over VCVio's. -/
 theorem toOracleComp_guestProve (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness)
-    (ρ fuel : ℕ) :
-    Rpm.toOracleComp (guestProve Rpm.queryPermutation guest s w ρ fuel) =
-      guestProve Common.queryPermutation guest s w ρ fuel := by
+    (ρ : ℕ) :
+    Rpm.toOracleComp (guestProve Rpm.queryPermutation guest s w ρ) =
+      guestProve Common.queryPermutation guest s w ρ := by
   unfold guestProve
   generalize guestExecution guest s w = r
   cases r with
-  | ok t => exact toOracleComp_prove _ _ _ _ _
+  | ok t => exact toOracleComp_prove _ _ _ _
   | error _ => rfl
 
 /-- The statement's guest completeness experiment, read in VCVio and run, is VCVio's. -/

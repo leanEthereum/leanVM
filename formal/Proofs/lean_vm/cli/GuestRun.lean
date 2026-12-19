@@ -58,11 +58,11 @@ theorem guestExecution_eq (guest : LeanIsaProgram) (s : NodeStatement) (w : Node
 
 /-- `guestProve` on a node whose execution is `t`: the honest prover on `t`. -/
 theorem guestProve_eq {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-    (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ fuel : ℕ)
+    (guest : LeanIsaProgram) (s : NodeStatement) (w : NodeWitness) (ρ : ℕ)
     (t : Execution guest) (h : guestExecution guest s w = .ok t) :
-    guestProve π guest s w ρ fuel =
+    guestProve π guest s w ρ =
       LeanVM.Prover.prove π guest (PublicInput.ofDigest (statementDigest (deployedIv guest) s)) t
-        ρ fuel := by
+        ρ := by
   rw [guestProve, h]
 
 def timed {α : Type} (f : Unit → α) : IO (α × Float) := do
@@ -125,7 +125,7 @@ def main (args : List String) : IO UInt32 := do
         | some d => IO.println s!"  as the Rust interpreter's: DIFFERS: {d}"; ok := false
       if prove then
         let (π, time) ← timed fun _ =>
-          LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram (PublicInput.ofDigest digest) t 2 (2 ^ 64)
+          LeanVM.Prover.prove (m := Id) keccakF1600 guestProgram (PublicInput.ofDigest digest) t 2
         match π with
         | none => IO.println s!"  proved: FAIL, no proof ({time} s)"; ok := false
         | some π =>

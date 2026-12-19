@@ -125,17 +125,16 @@ pub const XmssSecretKey = struct {
         return fromBytes(&seed);
     }
 
-    /// A key over the leaf indices `first` to `last` only, both included, for testnets and custom
-    /// setups: its public key is not the specification's, so keep the range with the seed.
-    /// `error.NativeFailure` if `first > last`.
-    pub fn fromSeedPruned(seed: Seed, first: u32, last: u32) Error!XmssSecretKey {
+    /// A key with the leaf indices `0` to `2^b - 1` only, for testnets. Never use one seed with two
+    /// values of `b`. `error.NativeFailure` if `b > 32`.
+    pub fn fromSeedPruned(seed: Seed, b: u32) Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
-        try checkStatus(c.lpq_xmss_secret_key_from_seed_pruned(&seed, seed.len, first, last, &output));
+        try checkStatus(c.lpq_xmss_secret_key_from_seed_pruned(&seed, seed.len, b, &output));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
-    /// The specification's key from its 32-byte seed, which is all `toBytes` returns. As slow as
-    /// `generate`. A pruned key is restored by `fromSeedPruned` with its range, or from its cache.
+    /// The full key from its 32-byte seed. As slow as `generate`. Restore a pruned key with
+    /// `fromSeedPruned` or from its cache.
     pub fn fromBytes(data: []const u8) Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
         try checkStatus(c.lpq_xmss_secret_key_from_bytes(bytesPtr(data), data.len, &output));
@@ -163,7 +162,7 @@ pub const XmssSecretKey = struct {
     }
 
     /// The key's cache, without any secret: its range, then the lowest level of its tree it stores
-    /// (80 MiB for the specification's key). The caller owns the returned slice.
+    /// (80 MiB for the full key). The caller owns the returned slice.
     pub fn cacheToBytes(self: *const XmssSecretKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_cache_to_bytes(self.handle, &output));
@@ -176,7 +175,7 @@ pub const XmssSecretKey = struct {
         return takeFixed(public_key_len, output);
     }
 
-    /// Every leaf index unless pruned.
+    /// The leaf indices the key signs at: `0` to `2^b - 1`.
     pub fn leafIndices(self: *const XmssSecretKey) Error!XmssLeafIndices {
         var range: XmssLeafIndices = undefined;
         try checkStatus(c.lpq_xmss_secret_key_leaf_indices(self.handle, &range.first, &range.last));
@@ -425,7 +424,7 @@ pub const Aggregate = struct {
 /// Called on every status, so linking another ABI revision fails in every optimize mode: a
 /// `comptime` reference would emit no symbol outside Debug.
 fn checkAbi() void {
-    c.lpq_abi_4();
+    c.lpq_abi_5();
 }
 
 fn checkStatus(status: i32) Error!void {

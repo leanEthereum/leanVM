@@ -162,10 +162,10 @@ private def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls B
 against the model's answers to the two calls. -/
 private theorem lazy_proveThenVerify (c : CompletenessChoice) :
     simulateQ lazyRandomPermutationOracles (proveAndVerify queryPermutation c.program c.input
-        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 25))) =
+        (Prover.prove queryPermutation c.program c.input c.execution c.ρ)) =
       simulateQ keccakCallsOverRandomPermutation (proveThenVerify? c) := by
   rw [proveAndVerify, ← simulateQ_lazy_keccakCallsOverQueryPermutation, proveThenVerify?,
-    prover_queryPermutation]
+    prover_queryPermutation, Prover.grindTries_eq]
   congr 1
   rw [simulateQ_bind]
   congr 1

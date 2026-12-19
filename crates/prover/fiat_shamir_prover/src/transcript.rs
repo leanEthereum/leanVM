@@ -2,8 +2,8 @@
 
 use primitives::field::F192;
 
-use crate::FiatShamirState;
 use crate::merkle::{Hash, hash_to_scalars};
+use crate::{FiatShamirState, GrindFailed};
 
 /// Writes the proof's bytes, a scalar as the verifier's field element's three words, a root as its 32 bytes and a
 /// Merkle opening as [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings
@@ -103,9 +103,14 @@ impl ProverState {
     /// round-by-round error by `2^bits` (the prover must redo the work to re-roll it). Binds the nonce and
     /// transmits it as raw transport (already bound, so NOT re-absorbed). A grind of zero bits
     /// is nothing: no nonce, no permutation.
-    pub fn grind(&mut self, bits: u32) {
-        if let Some(nonce) = self.fs.grind(bits) {
+    ///
+    /// # Errors
+    ///
+    /// [`GrindFailed`] if no nonce below [`crate::GRIND_TRIES`] passes: the specification's prover gives no proof.
+    pub fn grind(&mut self, bits: u32) -> Result<(), GrindFailed> {
+        if let Some(nonce) = self.fs.grind(bits)? {
             self.send([nonce, 0, 0]);
         }
+        Ok(())
     }
 }

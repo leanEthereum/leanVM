@@ -1,9 +1,5 @@
-//! The Merkle tree over the `2^32` one-time keys. A pruned key has a range of its leaves:
-//! node `j` of a level is real when a leaf of the range is under it, the hash of its two
-//! children, and otherwise a random surrogate node, derived from the seed in place of its subtree.
-
-#[cfg(feature = "std")]
-use core::ops::RangeInclusive;
+//! The Merkle tree over the `2^32` one-time keys. A key pruned at `b` has the leaves `0..2^b`. On each level from `b`
+//! to 31, node `1` is a surrogate: a node derived from the seed, in place of the missing subtree.
 
 use crate::*;
 
@@ -34,17 +30,10 @@ pub(crate) fn above(leaf: LeafIndex, level: usize) -> u32 {
     (u64::from(leaf) >> level) as u32
 }
 
-/// Node `j` of `level`: of `nodes`, the level's real nodes, the first above leaf `first`, or a surrogate.
+/// Node `j` of `level`: `nodes[j - first]` if it exists, else the surrogate.
 #[cfg(feature = "std")]
-fn node_or_surrogate(
-    pp: &PublicParam,
-    seed: &SecretKey,
-    nodes: &[Digest],
-    first: LeafIndex,
-    level: usize,
-    j: u32,
-) -> Digest {
-    let real = j.checked_sub(above(first, level)).and_then(|k| nodes.get(k as usize));
+fn node_or_surrogate(pp: &PublicParam, seed: &SecretKey, nodes: &[Digest], first: u32, level: usize, j: u32) -> Digest {
+    let real = j.checked_sub(first).and_then(|k| nodes.get(k as usize));
     real.copied().unwrap_or_else(|| surrogate(pp, seed, level, j))
 }
 
@@ -56,78 +45,71 @@ fn surrogate(pp: &PublicParam, seed: &SecretKey, level: usize, j: u32) -> Digest
     out[0]
 }
 
-/// The real nodes of levels `from..=to` above `leaves`, over `base`, those of level `from`.
+/// Levels `from..=to`, built up from `base`: the nodes of level `from`, starting at node `first`.
 #[cfg(feature = "std")]
 fn levels(
     pp: &PublicParam,
     seed: &SecretKey,
-    leaves: &RangeInclusive<LeafIndex>,
+    first: u32,
     from: usize,
     to: usize,
     base: Vec<Digest>,
 ) -> Vec<Vec<Digest>> {
-    let (first, last) = (*leaves.start(), *leaves.end());
     let mut levels = vec![base];
     for level in from + 1..=to {
         let below = levels.last().unwrap();
-        let child = |c| node_or_surrogate(pp, seed, below, first, level - 1, c);
+        let (first_below, first) = (first >> (level - 1 - from), first >> (level - from));
+        let child = |c| node_or_surrogate(pp, seed, below, first_below, level - 1, c);
         // As `node` computes them, one batch per level.
-        let nodes =
-            (above(first, level)..=above(last, level)).map(|j| (node_adrs(level, j), [child(2 * j), child(2 * j + 1)]));
+        let nodes = (first..first + below.len().div_ceil(2) as u32)
+            .map(|j| (node_adrs(level, j), [child(2 * j), child(2 * j + 1)]));
         levels.push(th_many(pp, Vec::from_iter(nodes).into_iter()));
     }
     levels
 }
 
-/// The leaves of `leaves` under the node of [`CACHED_LEVEL`] above `leaf`.
+/// The number of nodes at [`CACHED_LEVEL`]: `2^(b - CACHED_LEVEL)`, at least 1.
 #[cfg(feature = "std")]
-pub(crate) fn subtree_leaves(leaves: &RangeInclusive<LeafIndex>, leaf: LeafIndex) -> RangeInclusive<LeafIndex> {
-    let mask = (1 << CACHED_LEVEL) - 1;
-    (leaf & !mask).max(*leaves.start())..=(leaf | mask).min(*leaves.end())
+fn cached_nodes(b: u32) -> usize {
+    1 << (b as usize).saturating_sub(CACHED_LEVEL)
 }
 
-/// Levels `0..=CACHED_LEVEL` above `leaves`, which are under one node of [`CACHED_LEVEL`].
+/// Levels `0..=CACHED_LEVEL` under the [`CACHED_LEVEL`] node above `leaf`.
 #[cfg(feature = "std")]
-pub(crate) fn subtree(pp: &PublicParam, seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> Vec<Vec<Digest>> {
-    let base = wots_public_leaves(pp, seed, *leaves.start(), leaves.clone().count());
-    levels(pp, seed, leaves, 0, CACHED_LEVEL, base)
+pub(crate) fn subtree(pp: &PublicParam, seed: &SecretKey, b: u32, leaf: LeafIndex) -> Vec<Vec<Digest>> {
+    let first = above(leaf, CACHED_LEVEL) << CACHED_LEVEL;
+    let base = wots_public_leaves(pp, seed, first, 1 << (b as usize).min(CACHED_LEVEL));
+    levels(pp, seed, first, 0, CACHED_LEVEL, base)
 }
 
-/// A key's tree over `leaves`, every leaf unless the key is pruned: its real nodes from
-/// [`CACHED_LEVEL`] up, level `CACHED_LEVEL + k` at `upper[k]`.
+/// The tree of a key pruned at `b`: level `CACHED_LEVEL + k` is `upper[k]`.
 #[cfg(feature = "std")]
 pub(crate) struct Tree {
-    pub(crate) leaves: RangeInclusive<LeafIndex>,
+    pub(crate) b: u32,
     upper: Vec<Vec<Digest>>,
 }
 
 #[cfg(feature = "std")]
 impl Tree {
-    pub(crate) fn build(pp: &PublicParam, seed: &SecretKey, leaves: RangeInclusive<LeafIndex>) -> Self {
-        let cached = (above(*leaves.start(), CACHED_LEVEL)..=above(*leaves.end(), CACHED_LEVEL))
-            .map(|j| subtree(pp, seed, &subtree_leaves(&leaves, j << CACHED_LEVEL))[CACHED_LEVEL][0])
+    pub(crate) fn build(pp: &PublicParam, seed: &SecretKey, b: u32) -> Self {
+        let cached = (0..cached_nodes(b) as u32)
+            .map(|j| subtree(pp, seed, b, j << CACHED_LEVEL)[CACHED_LEVEL][0])
             .collect();
-        Self::over(pp, seed, leaves, cached)
+        Self::over(pp, seed, b, cached)
     }
 
     /// The tree over `cached`, its nodes at [`CACHED_LEVEL`].
-    fn over(pp: &PublicParam, seed: &SecretKey, leaves: RangeInclusive<LeafIndex>, cached: Vec<Digest>) -> Self {
-        let upper = levels(pp, seed, &leaves, CACHED_LEVEL, LOG_LIFETIME, cached);
-        Self { leaves, upper }
+    fn over(pp: &PublicParam, seed: &SecretKey, b: u32, cached: Vec<Digest>) -> Self {
+        let upper = levels(pp, seed, 0, CACHED_LEVEL, LOG_LIFETIME, cached);
+        Self { b, upper }
     }
 
-    /// The tree over the bytes of [`Self::cached`], if they are as many nodes as `leaves`, not empty, has.
-    pub(crate) fn load(
-        pp: &PublicParam,
-        seed: &SecretKey,
-        leaves: RangeInclusive<LeafIndex>,
-        cached: &[u8],
-    ) -> Option<Self> {
+    /// The tree over the bytes of [`Self::cached`]. `None` if the node count is wrong.
+    pub(crate) fn load(pp: &PublicParam, seed: &SecretKey, b: u32, cached: &[u8]) -> Option<Self> {
         let (cached, []) = cached.as_chunks::<N>() else {
             return None;
         };
-        let nodes = (above(*leaves.end(), CACHED_LEVEL) - above(*leaves.start(), CACHED_LEVEL)) as usize + 1;
-        (cached.len() == nodes).then(|| Self::over(pp, seed, leaves, cached.to_vec()))
+        (cached.len() == cached_nodes(b)).then(|| Self::over(pp, seed, b, cached.to_vec()))
     }
 
     /// The nodes at [`CACHED_LEVEL`].
@@ -141,12 +123,11 @@ impl Tree {
 
     /// The path of `leaf`, a leaf of the tree.
     pub(crate) fn path(&self, pp: &PublicParam, seed: &SecretKey, leaf: LeafIndex) -> [Digest; LOG_LIFETIME] {
-        let under = subtree_leaves(&self.leaves, leaf);
-        let lower = subtree(pp, seed, &under);
+        let lower = subtree(pp, seed, self.b, leaf);
         core::array::from_fn(|level| {
             let (nodes, first) = match level.checked_sub(CACHED_LEVEL) {
-                None => (&lower[level], *under.start()),
-                Some(k) => (&self.upper[k], *self.leaves.start()),
+                None => (&lower[level], above(leaf, CACHED_LEVEL) << (CACHED_LEVEL - level)),
+                Some(k) => (&self.upper[k], 0),
             };
             node_or_surrogate(pp, seed, nodes, first, level, above(leaf, level) ^ 1)
         })
@@ -157,39 +138,26 @@ impl Tree {
 mod tests {
     use super::*;
 
-    /// Node `j` of `level` by the rule alone: real when a leaf of `leaves` is under it.
-    fn by_the_rule(
-        pp: &PublicParam,
-        seed: &SecretKey,
-        leaves: &RangeInclusive<LeafIndex>,
-        level: usize,
-        j: u32,
-    ) -> Digest {
-        if !(above(*leaves.start(), level)..=above(*leaves.end(), level)).contains(&j) {
+    /// Node `j` of `level`, computed directly: real if a leaf below `2^b` is under it, else a surrogate.
+    fn by_the_rule(pp: &PublicParam, seed: &SecretKey, b: u32, level: usize, j: u32) -> Digest {
+        if u64::from(j) > ((1u64 << b) - 1) >> level {
             node_or_surrogate(pp, seed, &[], 0, level, j)
         } else if level == 0 {
             crate::wots::tests::one_key_leaf(pp, seed, j)
         } else {
-            let child = |c| by_the_rule(pp, seed, leaves, level - 1, c);
+            let child = |c| by_the_rule(pp, seed, b, level - 1, c);
             node(pp, level, j, &[child(2 * j), child(2 * j + 1)])
         }
     }
 
-    /// A pruned key's root is the rule's: for one leaf, for ranges that end inside subtrees and span one, two or
-    /// three of them, and at both ends of the tree.
+    /// `Tree::build` gives the same root as `by_the_rule`, for `b` below, at and above [`CACHED_LEVEL`].
     #[test]
     fn root_follows_the_rule() {
         let seed = [5; 32];
-        for leaves in [
-            7..=7,
-            0..=2,
-            1020..=1030,
-            0x1_03f0..=0x1_0810,
-            u32::MAX - 300..=u32::MAX,
-        ] {
-            let (pp, _) = key_values(&seed, &leaves);
-            let root = Tree::build(&pp, &seed, leaves.clone()).root();
-            assert_eq!(root, by_the_rule(&pp, &seed, &leaves, LOG_LIFETIME, 0), "{leaves:?}");
+        for b in [0, 1, 3, 10, 11] {
+            let (pp, _) = key_values(&seed, &(0..=((1u64 << b) - 1) as LeafIndex));
+            let root = Tree::build(&pp, &seed, b).root();
+            assert_eq!(root, by_the_rule(&pp, &seed, b, LOG_LIFETIME, 0), "b = {b}");
         }
     }
 }
