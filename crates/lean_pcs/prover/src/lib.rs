@@ -7,6 +7,7 @@ pub mod zk;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::mem::MaybeUninit;
 
 use fiat_shamir_prover::ProverState;
@@ -129,7 +130,7 @@ pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, log_inv_rate: usize) ->
 
 /// Opens the committed polynomial at `point` and returns the evaluation claim and its proof: one WHIR opening of the
 /// claim and of the commitment's out-of-domain claim, batched by a challenge. A reference to the commitment leaves it
-/// for more openings, each of which copies the words.
+/// for more openings, which read its words and oracle in place.
 ///
 /// # Panics
 ///
@@ -144,12 +145,19 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 ood_point,
                 oracle,
             } = *committed;
-            open_oracle(commitment, &config, words, ood_point, Oracle::Owned(oracle), point)
+            open_oracle(
+                commitment,
+                &config,
+                Cow::Owned(words),
+                ood_point,
+                Oracle::Owned(oracle),
+                point,
+            )
         }
         Source::Borrowed(committed) => open_oracle(
             committed.commitment,
             &committed.config,
-            committed.words.clone(),
+            Cow::Borrowed(&committed.words),
             committed.ood_point.clone(),
             Oracle::Borrowed(&committed.oracle),
             point,
@@ -160,7 +168,7 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
 fn open_oracle(
     commitment: Commitment,
     config: &WhirConfig,
-    words: Vec<F64>,
+    words: Cow<'_, [F64]>,
     ood_point: Vec<F192>,
     oracle: Oracle<'_, DIGEST_BYTES, ShakeTree>,
     point: &[E],

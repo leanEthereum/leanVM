@@ -49,6 +49,8 @@
 //! sumcheck's xi ranges do, so every claim carries a distinct power (the
 //! batching step of `thm:rbr`).
 
+use std::borrow::Cow;
+
 use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, powers};
 
@@ -220,7 +222,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     super::whir::recursive_prover_with_prepared_basis(
         config,
         log_n,
-        stack,
+        Cow::Owned(stack),
         initial_basis,
         target,
         prover_data.into(),
@@ -238,11 +240,12 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     config: &WhirConfig,
     oracle: impl Into<Oracle<'a, N, H>>,
-    stack: Vec<F64>,
+    stack: impl Into<Cow<'a, [F64]>>,
     carried_lanes: usize,
     claims: &[StackClaim],
     scalars: &[F192],
 ) {
+    let stack = stack.into();
     let log_n = config.log_n;
     assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
     assert!(
@@ -400,7 +403,7 @@ mod tests {
                     &ring,
                     &rings,
                 );
-                let mut lanes = LaneRounds::new(stack.clone(), projected, lane_block);
+                let mut lanes = LaneRounds::new(Cow::Owned(stack.clone()), projected, lane_block);
                 let context =
                     format!("lane_vars={lane_vars}, lanes={lanes_count}, qkeccak_vars={qkeccak_vars}, offset={offset}");
                 // The reference: the stack and the weight coefficient by coefficient, lanes interleaved, the stack's
