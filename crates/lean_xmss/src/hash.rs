@@ -68,7 +68,7 @@ pub type SkPrf = [u8; 32];
 /// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^4 |
 /// BE32(first) | BE32(last) | ADRSc(KEYS) | S)`, read to `n + 32` bytes, the address otherwise zero. The first `n`
 /// bytes sit where `P` sits in [`th`]. Keys of one seed over different ranges share no input of `Th` or of the
-/// secrets' SHAKE256, unless their public parameters collide.
+/// secrets' SHAKE256, unless their public parameters collide; this does not make two keys of one seed safe to use.
 pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (PublicParam, SkPrf) {
     let mut prefix = [0; PUBLIC_PARAM_LEN];
     prefix[..SEED_TAG.len()].copy_from_slice(SEED_TAG);

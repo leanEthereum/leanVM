@@ -193,9 +193,9 @@ impl LeanXmssExpandedSecretKey {
         key
     }
 
-    /// A key over `leaf_indices` only, for testnets and custom setups: unless they are every leaf index, its public key
-    /// is not the specification's. A key of the same seed over another range has another public parameter. Hashes every
-    /// one-time key of the range once. `None` if the range is empty.
+    /// A key over `leaf_indices` only, for testnets and custom setups: over `0..=2^b - 1` it is the specification's key
+    /// pruned at `b`, and any other range is outside the specification. Never build two keys from one seed. Hashes
+    /// every one-time key of the range once. `None` if the range is empty.
     pub fn pruned(key_seed: &SecretKey, leaf_indices: RangeInclusive<LeafIndex>) -> Option<Self> {
         Self::new(key_seed, leaf_indices, None)
     }

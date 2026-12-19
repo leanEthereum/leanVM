@@ -241,8 +241,10 @@ proc fromSeed*(T: type XmssSecretKey, seed: LeanPqSeed): Result[XmssSecretKey, s
 proc fromSeedPruned*(
     T: type XmssSecretKey, seed: LeanPqSeed, first, last: uint32
 ): Result[XmssSecretKey, string] =
-  ## A key over the leaf indices `first .. last` only, for testnets and custom setups: its public
-  ## key is not the specification's, so keep the range with the seed. Fails if `first > last`.
+  ## A key over the leaf indices `first .. last` only, for testnets and custom setups: over
+  ## `0 .. 2^b - 1` it is the specification's key pruned at `b`, and any other range is outside the
+  ## specification. Keep the range with the seed, and never derive two keys from one seed. Fails if
+  ## `first > last`.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyFromSeedPruned(addr seed[0], csize_t(seed.len), first, last, addr handle))
   if handle.isNil:

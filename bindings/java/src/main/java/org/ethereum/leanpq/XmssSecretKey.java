@@ -32,8 +32,9 @@ public final class XmssSecretKey implements AutoCloseable {
 
     /**
      * Derives a key over the leaf indices {@code first} to {@code last} only, both included, for
-     * testnets and custom setups: its public key is not the specification's, so keep the range with
-     * the seed. Throws {@link LeanPqException} if the range is empty, and
+     * testnets and custom setups: over {@code 0..2^b - 1} it is the specification's key pruned at
+     * {@code b}, and any other range is outside the specification. Keep the range with the seed, and
+     * never derive two keys from one seed. Throws {@link LeanPqException} if the range is empty, and
      * {@link IllegalArgumentException} if an endpoint does not fit an unsigned 32-bit integer.
      */
     public static XmssSecretKey fromSeedPruned(byte[] seed, long first, long last) {

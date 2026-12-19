@@ -5,9 +5,9 @@
 //!
 //! [`key_gen`] builds the specification's key, hashing every one of its `2^32` one-time keys.
 //! [`LeanXmssExpandedSecretKey::pruned`] builds a key over a range of leaf indices only, for testnets and custom
-//! setups: its public key is not the specification's. A key's public parameter `P` and its randomizer's secret
-//! `SK.prf` are SHAKE256 of its seed and its range: keys of one seed over different ranges share the seed and, unless
-//! their `P` collide, no hash input.
+//! setups: over `0..=2^b - 1` it is the specification's key pruned at `b`, and any other range is outside the
+//! specification. A key's public parameter `P` and its randomizer's secret `SK.prf` are SHAKE256 of its seed and its
+//! range. A seed makes one key: never build two keys from one seed, not even over different ranges.
 //!
 //! `Th(P, A, x) = H(P | A | x)` truncated to 20 bytes, `H` Keccak-256, with a 20-byte public parameter `P`, FIPS
 //! 205's 22-byte compressed address `A` and `x` the 20-byte values concatenated (the `hash` module). The message

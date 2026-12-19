@@ -45,7 +45,9 @@ export declare class XmssSecretKey {
   static fromSeed(seed: Buffer): Promise<XmssSecretKey>
   /**
    * Builds a key over the leaf indices `first` to `last` only, both included, for testnets and
-   * custom setups: its public key is not the specification's, so keep the range with the seed.
+   * custom setups: over `0..2^b - 1` it is the specification's key pruned at `b`, and any other
+   * range is outside the specification. Keep the range with the seed, and never derive two keys
+   * from one seed.
    * Rejects if `first > last`.
    */
   static fromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
