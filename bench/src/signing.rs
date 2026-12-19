@@ -1,6 +1,6 @@
 //! Key generation and signing of leanXMSS and leanSPHINCS through the schemes' public API, each key generated and
-//! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to `LEAN_XMSS_LEAVES`
-//! leaf indices, so its key generation is not the specification's.
+//! each signature signed as one task of the prover's thread pool. A leanXMSS key is pruned to the first
+//! `LEAN_XMSS_LEAVES` leaf indices: the specification's key pruned at `b = 10`.
 
 use bench_harness::{Plan, Timing, bencher_json};
 use dispatch::TieredProver;

@@ -126,7 +126,8 @@ pub const XmssSecretKey = struct {
     }
 
     /// A key over the leaf indices `first` to `last` only, both included, for testnets and custom
-    /// setups: its public key is not the specification's, so keep the range with the seed.
+    /// setups: over `0..2^b - 1` it is the specification's key pruned at `b`, and any other range is
+    /// outside the specification. Keep the range with the seed, and never derive two keys from one seed.
     /// `error.NativeFailure` if `first > last`.
     pub fn fromSeedPruned(seed: Seed, first: u32, last: u32) Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;

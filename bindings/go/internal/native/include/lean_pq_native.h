@@ -61,7 +61,7 @@ uint32_t lpq_protocol_version(void);
 int32_t lpq_xmss_secret_key_generate(lpq_xmss_secret_key **out);
 /* The specification's key again, from its 32-byte seed. A pruned key is restored with its range, or from its cache. */
 int32_t lpq_xmss_secret_key_from_bytes(const uint8_t *data, size_t len, lpq_xmss_secret_key **out);
-/* A key over the leaf indices [first, last] only, for testnets and custom setups: its public key is not the specification's. Fails if first > last. */
+/* A key over the leaf indices [first, last] only, for testnets and custom setups: the specification's key pruned at b if [first, last] = [0, 2^b - 1], outside the specification otherwise. Never two keys from one seed. Fails if first > last. */
 int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t first, uint32_t last, lpq_xmss_secret_key **out);
 /* The key's 32-byte seed alone, whatever its range. */
 int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);

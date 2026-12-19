@@ -155,9 +155,10 @@ impl SecretKey {
         Self { seed, expanded }
     }
 
-    /// Derives a key over `leaf_indices` only, for testnets and custom setups: its public key is
-    /// not the specification's, so keep the range with the seed. Building it hashes every one-time
-    /// key of the range once.
+    /// Derives a key over `leaf_indices` only, for testnets and custom setups: over `0..=2^b - 1`
+    /// it is the specification's key pruned at `b`, and any other range is outside the
+    /// specification. Keep the range with the seed, and never derive two keys from one seed.
+    /// Building it hashes every one-time key of the range once.
     ///
     /// # Errors
     ///
