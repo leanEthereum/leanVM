@@ -30,3 +30,7 @@ harness = false
 [[bench]]
 name = "reuse"
 harness = false
+
+[[bench]]
+name = "sparse"
+harness = false
