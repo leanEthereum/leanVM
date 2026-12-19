@@ -367,7 +367,7 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
-after_deployed=(core_ir)
+after_deployed=(core_ir memory)
 after_changes=(core_ir)
 after_pows=(exes2)
 after_vt=(core_ir core_valnames)
