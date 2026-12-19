@@ -103,7 +103,7 @@ in_place() {
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
-parts_core=(core_ir core_vsat core_valnames pows) targets_core=(guest-core guest-pows)
+parts_core=(core_ir core_vsat core_valnames pows callees) targets_core=(guest-core guest-pows)
 parts_deployed=(deployed) targets_deployed=(guest-tables)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
@@ -164,6 +164,12 @@ part_core_valnames() {
 part_pows() {
   step "core: the powers of g the guest names and their checks (guest-pows)"
   gen guest-pows
+}
+
+# `Memory/GuestCallees.lean`, from the core IR alone: `guest-tables` imports it.
+part_callees() {
+  step "core: each function's callees' indices (scripts/count/gen.py callees)"
+  in_place count/gen.py python3 -I scripts/count/gen.py . callees
 }
 
 part_core_vsat() {
@@ -245,7 +251,7 @@ part_count_vsos() {
   in_place count/vsos.py python3 -I scripts/count/vsos.py .
 }
 
-# After `count/gen.py`, which writes the `Memory/GuestCallees.lean` it reads.
+# It reads the `Memory/GuestCallees.lean` the `callees` part writes.
 part_count_loops() {
   step "count: the loop helpers' entries (scripts/core-mode/loopcheck.py)"
   python3 -I scripts/core-mode/loopcheck.py ${check[@]+"${check[@]}"}
@@ -367,7 +373,7 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_programs=(export)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
-after_deployed=(core_ir memory)
+after_callees=(core_ir) after_deployed=(core_ir memory callees)
 after_changes=(core_ir)
 after_pows=(exes2)
 after_vt=(core_ir core_valnames)

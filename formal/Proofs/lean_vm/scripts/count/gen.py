@@ -22,7 +22,7 @@ written under `LeanVM/Guest/`. `CMD` is one of
   and `Count/Words.lean`, every function's words by index (`wSB`, `wSK`; `Count/Instances.lean`
   instantiates the budget's hypotheses with them);
 * `deployed`: `Count/Deployed*.lean`, the numbers of `Budget.deployedBudget Bv` (`deployed.py`);
-* `all`: `callees`, `words`, `cnt`, `static`, `ratiov`, `vscount` and `deployed`.
+* `all`: `loops`, `words`, `cnt`, `static`, `ratiov`, `vscount` and `deployed`.
 
 The functions are named by the rule files `scripts/core-mode/fn/<f>.py` (`fnrules`, read through `vscount`), as
 tables by stable name (`STATIC`: the entry function's statically bounded callees, `RATIOV`, `COUNT_SHAPE`,
@@ -198,11 +198,6 @@ def split_of(fns, i):
 def arm_of(fns, i, r):
     sp = checker.SPLIT[fns[i]['name']]
     return checker.sel_body(fns[i]['body'], sp[0], r)
-
-
-def cmd_callees(g):
-    family.write_callees(g.LD, g.fns)
-    print('callees: %d functions' % g.N)
 
 
 def cmd_loops(g):
@@ -476,10 +471,15 @@ def main():
                                     'all'])
     ap.add_argument('--cache', default=None)
     a = ap.parse_args()
+    if a.cmd == 'callees':
+        # From the core IR alone: `guest-tables`, which writes the deployed tables `G` checks, imports it.
+        fns = core.load(os.path.join(a.lean_vm, 'LeanVM', 'Guest', 'Data'), a.cache)
+        family.write_callees(os.path.join(a.lean_vm, 'LeanVM', 'Guest', 'Memory'), fns)
+        print('callees: %d functions' % len(fns))
+        return
     g = G(a.lean_vm, a.cache)
     if a.cmd == 'report': cmd_report(g)
     elif a.cmd == 'words': cmd_words(g)
-    elif a.cmd == 'callees': cmd_callees(g)
     elif a.cmd == 'loops': cmd_loops(g)
     elif a.cmd == 'cnt': cmd_cnt(g)
     elif a.cmd == 'static': cmd_static(g)
@@ -488,7 +488,6 @@ def main():
         vscount.write(g, OPS)
     elif a.cmd == 'deployed': cmd_deployed(g)
     else:
-        cmd_callees(g)
         cmd_loops(g)
         w = cmd_words(g)
         cmd_cnt(g)
