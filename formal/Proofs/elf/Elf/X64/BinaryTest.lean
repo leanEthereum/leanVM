@@ -258,4 +258,30 @@ theorem parseDynamic_rejects_vaddr_offset_desync :
     (parseDynamic (ByteArray.mk (Array.replicate 0x300 0)) ehdr [phLoad, phDyn] []).isOk = false := by
   decide +kernel
 
+/-- Negative kernel regression: a `PT_GNU_RELRO` whose `p_vaddr + p_memsz` wraps past `2^64`
+(where `glibc`/`musl` compute `start == end` in 64-bit arithmetic and skip `mprotect`) is rejected
+by `inRelro` at both 4 KiB and 64 KiB page sizes. -/
+theorem inRelro_rejects_u64_wrap :
+    let r : Phdr :=
+      { pType := PT_GNU_RELRO, pFlags := 4, pOffset := 0,
+        pVaddr := 0x20168, pFilesz := 0xFFFFFFFFFFFFFFF8, pMemsz := 0xFFFFFFFFFFFFFFF8 }
+    let f : File :=
+      { bytes := ByteArray.empty
+        ehdr := { eType := ET_DYN, eMachine := EM_X86_64, eEntry := 0, ePhoff := 0, eShoff := 0, ePhentsize := 56, ePhnum := 1, eShentsize := 64, eShnum := 0, eShstrndx := 0 }
+        phdrs := [r], shdrs := [], symtab := [], dynsym := [], relas := [] }
+    f.inRelro 0x20168 8 PAGE_SIZE = false ∧ f.inRelro 0x20168 8 AARCH64_PAGE_SIZE = false := by
+  decide +kernel
+
+/-- Negative kernel regression: an ELF64 header with `e_phnum > 0` and `e_phentsize != 56`
+(e.g. `80`, which shifts program-header stride away from Linux/glibc `sizeof(Elf64_Phdr)`) is
+rejected by `Elf64.parse`. -/
+theorem parse_rejects_noncanonical_phentsize :
+    let hdr : Array UInt8 :=
+      #[0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        2, 0, 0x3E, 0,  1, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        64, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0,  64, 0,  80, 0,  1, 0,  64, 0,  0, 0,  0, 0]
+    (parse (ByteArray.mk (hdr ++ Array.replicate 80 0))).isOk = false := by
+  decide +kernel
+
 end NativeRustcX64.BinaryTest
