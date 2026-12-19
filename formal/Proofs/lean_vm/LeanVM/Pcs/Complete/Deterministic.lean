@@ -15,7 +15,7 @@ For every permutation `π` (in `Id`), on a valid shape:
 * `verifyFoldsWith_prove`: the verifier accepts every proof `prove` returns on that commitment,
   with every byte read (`follows_verifyWhir`, `moves_verifyWhir`, `run_runFrom`).
 
-So `prove` fails only at a proof-of-work search that finds no nonce below the fuel.
+So `prove` fails only at a proof-of-work search that finds no nonce below `grindTries`.
 -/
 
 @[expose] public section
@@ -74,8 +74,8 @@ commitment `commit` makes over `π` and every point, a proof of `prove` over `π
 `verifyFoldsWith` over `π`, every byte read. -/
 theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector K (2 ^ shape.n))
     {c : Prover.Committed shape} (hc : Prover.commit (M := Id) π shape words = some c)
-    (point : Vector E shape.n) (fuel : ℕ) {proof : Proof}
-    (hp : Prover.prove (M := Id) π c point fuel = some proof) :
+    (point : Vector E shape.n) {proof : Proof}
+    (hp : Prover.prove (M := Id) π c point = some proof) :
     ∃ folds, verifyFoldsWith (M := Id) π shape c.commitment (c.claimAt point) proof =
       some folds := by
   obtain ⟨first, rest, hl, hf, hr, hok, hq⟩ := exists_ladder hs
@@ -95,7 +95,7 @@ theorem verifyFoldsWith_prove {shape : Shape} (hs : shape.Valid) (words : Vector
       [2 ^ laneBits] := List.Forall₂.cons (rowShaped_word0 hs words) List.Forall₂.nil
   unfold Prover.prove at hp
   simp only [hl] at hp
-  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π fuel _ _ _ _ _ proof hfollow hmoves hrows
+  obtain ⟨res, s', hrun, hs', -⟩ := run_runFrom π _ _ _ _ _ proof hfollow hmoves hrows
     (.inl rfl) hp
   refine ⟨res, ?_⟩
   unfold verifyFoldsWith

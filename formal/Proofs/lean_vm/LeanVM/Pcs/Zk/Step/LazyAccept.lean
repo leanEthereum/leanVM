@@ -41,7 +41,7 @@ namespace LeanPcs.Zk
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd (laneBits)
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -64,7 +64,7 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
     (hnodes : NodesIn c (zkHeight n r) levels)
     (hnd : (plantedLeaves n r data masks).Nodup) :
     ∀ z ∈ support (runR (((tableMoves (zkLevels n r) (n + 2) r (Zk.point p).toList oodPoint
-        (Zk.table data masks)).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+        (Zk.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
         (openDriver n r levels commitment p (evalWords data p.toList) oodPoint seed)) σ c),
       z.1.1.2.failed = true ∨
         (∃ x ∈ ((challengesOf z.1.1.2.heard).drop 1).take Whir.initialFold, inK x = true) ∨
@@ -138,7 +138,7 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (2
     (Zk.point p).toList (evalWords data p.toList) oodPoint commitment.oodValue
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
-  rcases lazyWalkStop proverFuel (fun _ ↦ (0, [])) 1 Whir.initialFold
+  rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 1 Whir.initialFold
       ⟨zkHeight n r, stackWordFast (n + 2) r (Zk.table data masks).toArray, levels⟩
       (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
       (verifyWhir (first' :: rest') (n + 2) (Zk.point p).toList (evalWords data p.toList)
@@ -252,7 +252,7 @@ theorem lazyProve_accepted {n r : ℕ} (hvalid : ZkValid n r) (data : Vector K (
       openStep n r committed.commitment p (evalWords data p.toList) >>= fun w ↦
         ((tableMoves (zkLevels n r) (n + 2) r (Zk.point p).toList w.1
           (Zk.table data committed.masks)).interp
-            (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+            (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
               (openDriver n r committed.levels committed.commitment p (evalWords data p.toList)
                 w.1 w.2) >>= fun d ↦
           match d.2.proof with

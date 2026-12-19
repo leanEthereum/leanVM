@@ -23,6 +23,8 @@ zero and the opening starts fresh.
 
 namespace LeanPcs.Zk
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Prover
@@ -49,7 +51,7 @@ theorem sample_run (choice : ZeroKnowledgeChoice) (g : GameState choice.n)
       (LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
         (Zk.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) .sample).run g.driver = _
+    (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver = _
   rw [hd, openDriver, hk, driveLazy_sample]
   simp only [squeeze, duplex, bind_pure_comp, Functor.map_map, sampledDriver]
 

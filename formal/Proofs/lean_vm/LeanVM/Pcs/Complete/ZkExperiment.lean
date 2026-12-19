@@ -23,6 +23,8 @@ the ticket of `zkTicketOf`. On every path, when an opening is made the verifier 
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Prover (Committed)
@@ -48,7 +50,7 @@ def zkRefusalExperiment (adversary : ZkCompletenessAdversary) : Rpm.Comp (Bool �
   | some committed =>
     let p ← choice.choosePoint committed.commitment
     if Zk.hides p then
-      match ← Prover.prove Rpm.queryPermutation committed (Zk.point p) proverFuel with
+      match ← Prover.prove Rpm.queryPermutation committed (Zk.point p) with
       | none => return (valid, true, false)
       | some proof =>
         match ← verifyFoldsWith Rpm.queryPermutation ⟨choice.n + 2, choice.logInvRate⟩
@@ -150,19 +152,18 @@ theorem toOracleComp_zkCommit {n : ℕ} (logInvRate : ℕ) (data : Vector K (2 ^
 
 /-- The zero-knowledge proof in the random-permutation model is the simulated proof. -/
 theorem toOracleComp_zkProve {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩)
-    (p : Vector E n) (fuel : ℕ) :
-    Rpm.toOracleComp (Prover.Zk.prove Rpm.queryPermutation c p fuel) =
-      simulateQ keccakCallsOverQueryPermutation (Prover.Zk.prove callKeccakF1600 c p fuel) := by
+    (p : Vector E n) :
+    Rpm.toOracleComp (Prover.Zk.prove Rpm.queryPermutation c p) =
+      simulateQ keccakCallsOverQueryPermutation (Prover.Zk.prove callKeccakF1600 c p) := by
   rw [zkProve_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
     zkProve_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
 /-- The proof in the random-permutation model is the simulated proof. -/
-theorem toOracleComp_prove {shape : Shape} (c : Committed shape) (point : Vector E shape.n)
-    (fuel : ℕ) :
-    Rpm.toOracleComp (Prover.prove Rpm.queryPermutation c point fuel) =
-      simulateQ keccakCallsOverQueryPermutation (Prover.prove callKeccakF1600 c point fuel) := by
+theorem toOracleComp_prove {shape : Shape} (c : Committed shape) (point : Vector E shape.n) :
+    Rpm.toOracleComp (Prover.prove Rpm.queryPermutation c point) =
+      simulateQ keccakCallsOverQueryPermutation (Prover.prove callKeccakF1600 c point) := by
   rw [prove_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
     (fun x f ↦ Rpm.toOracleComp_bind x f),
     prove_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
@@ -195,7 +196,7 @@ def zkTicketOf (adversary : ZkCompletenessAdversary) : Rpm.Comp Ticket := do
   | some committed =>
     let p ← choice.choosePoint committed.commitment
     if Zk.hides p then do
-      let r ← proveLog Rpm.queryPermutation committed (Zk.point p) proverFuel
+      let r ← proveLog Rpm.queryPermutation committed (Zk.point p) grindTries
       pure ⟨⟨choice.n + 2, choice.logInvRate⟩, committed.words, Zk.point p, r.2⟩
     else pure badTicket
 
@@ -251,7 +252,7 @@ noncomputable def zkInnerS (choice : ZkCompletenessChoice) :
     Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
     if Zk.hides p then
       simulateQ keccakCallsOverQueryPermutation
-        (proveLog callKeccakF1600 c (Zk.point p) proverFuel) >>= fun r ↦
+        (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦
       sTail c p r.1 >>= fun acc ↦ pure (true, acc, claimsData choice c p)
     else pure (false, false, claimsData choice c p)
 
@@ -268,7 +269,7 @@ noncomputable def zkInnerR (choice : ZkCompletenessChoice) :
     Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
     if Zk.hides p then
       simulateQ keccakCallsOverQueryPermutation
-        (proveLog callKeccakF1600 c (Zk.point p) proverFuel) >>= fun r ↦
+        (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦
       rTail c p r.1 >>= fun refused ↦ pure (true, refused)
     else pure (false, false)
 
@@ -285,7 +286,7 @@ noncomputable def zkInnerC (choice : ZkCompletenessChoice) :
     Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
     if Zk.hides p then
       simulateQ keccakCallsOverQueryPermutation
-        (proveLog callKeccakF1600 c (Zk.point p) proverFuel) >>= fun r ↦
+        (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦
       (fun v ↦ ((⟨choice.n + 2, choice.logInvRate⟩ : Shape), v)) <$>
         honestM ⟨⟨choice.n + 2, choice.logInvRate⟩, c.words, Zk.point p, r.2⟩
     else (fun v ↦ (badTicket.shape, v)) <$> honestM badTicket

@@ -249,7 +249,7 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
     have h1 := hp.1
     have hU : 2 * fuel + 2 ≤ runUnit fuel := by unfold runUnit; omega
     refine Calls.mono (N := 2 * fuel + (2 + ((n - 5) * runUnit fuel + 0)))
-      ((calls_findNonceM bits sp fuel).bind fun r ↦ ?_) ?_
+      ((calls_findNonceBelow bits sp fuel).bind fun r ↦ ?_) ?_
     · cases r with
       | none => exact (Calls.pure' _ _).mono (Nat.zero_le _)
       | some o =>

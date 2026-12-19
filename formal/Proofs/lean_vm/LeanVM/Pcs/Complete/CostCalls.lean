@@ -18,7 +18,7 @@ namespace LeanPcs.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (findNonceM searchM)
+open LeanVM.Prover (findNonceBelow searchM)
 open OracleComp OracleSpec
 
 /-- **A computation makes at most `N` permutation calls**: its weight, a call weighing one. -/
@@ -110,8 +110,8 @@ theorem calls_searchM (bits : ℕ) (sp : Sponge) :
     · exact calls_searchM bits sp count (n + 1)
 
 /-- **A proof-of-work search takes at most `2 fuel` calls.** -/
-theorem calls_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    Calls (findNonceM callKeccakF1600 bits sp fuel) (2 * fuel) :=
+theorem calls_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
+    Calls (findNonceBelow callKeccakF1600 bits sp fuel) (2 * fuel) :=
   calls_searchM bits sp fuel 0
 
 /-! ## The hashes -/

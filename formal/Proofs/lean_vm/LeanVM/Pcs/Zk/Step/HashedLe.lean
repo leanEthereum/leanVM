@@ -25,7 +25,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceM)
+open LeanVM.Prover (Script Tree findNonceBelow grindTries)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -343,12 +343,12 @@ theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkVal
 
 /-! ## The opening -/
 
-/-- **The costs the driver's budget is spent at**: a read, a sample, a grind of `proverFuel`
+/-- **The costs the driver's budget is spent at**: a read, a sample, a grind of `grindTries`
 nonces, and a commitment of `2^h` leaves, each hash a query; an opening nothing. -/
 def lazyCosts : Costs where
   read := 1
   sample := 1
-  grind := 2 * proverFuel + 2
+  grind := 2 * grindTries + 2
   commit h := 2 ^ h * 2 + 2
   query _ := 0
   height := 54
@@ -417,7 +417,7 @@ variable (fallback : History → Nat × List Nat)
 
 /-- A send is a read of the program: one call. -/
 theorem step_send (x : E) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback (.send x)).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.send x)).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next k heqs heqa heqp =>
@@ -433,7 +433,7 @@ theorem step_send (x : E) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
 
 /-- A sample is one squeeze. -/
 theorem step_sample (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback .sample).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback .sample).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next k heqs heqa heqp =>
@@ -448,9 +448,9 @@ theorem step_sample (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
             simp only [lazyCosts] at h1 ⊢; omega)))⟩
   · exact ⟨0, StepOk.stop _ _ _ _⟩
 
-/-- A grind is a search of `proverFuel` nonces and the nonce's absorption. -/
+/-- A grind is a search of `grindTries` nonces and the nonce's absorption. -/
 theorem step_grind (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback .grind).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback .grind).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next bits k heqs heqa heqp =>
@@ -459,8 +459,8 @@ theorem step_grind (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
     · rw [heqp] at hd
       obtain ⟨h1, h2⟩ := hd
       simp only [lazyCosts] at h1 h2
-      refine ⟨2 * proverFuel + 2, StepOk.bind (s₂ := 2)
-        (Calls.findNonceM_cost hashCost_lazyOps _ _ _) (by omega) fun v ↦ ?_⟩
+      refine ⟨2 * grindTries + 2, StepOk.bind (s₂ := 2)
+        (Calls.findNonceBelow_cost hashCost_lazyOps _ _ _) (by omega) fun v ↦ ?_⟩
       rcases v with _ | n
       · exact StepOk.pure_stopped (by omega) _ rfl
       · exact StepOk.bind (s₂ := 0) (Calls.absorbNonce_cost hashCost_lazyOps _ _)
@@ -470,7 +470,7 @@ theorem step_grind (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
 
 /-- A commitment builds the tree and absorbs its root. -/
 theorem step_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback (.commit word)).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.commit word)).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next height width row k heqs heqa heqp =>
@@ -488,7 +488,7 @@ theorem step_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b 
 
 /-- A query asks for an opening and costs nothing. -/
 theorem step_query (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback .query).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback .query).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next i ps complete k heqs heqa heqp =>
@@ -502,7 +502,7 @@ theorem step_query (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
 
 /-- The rows of an opening program their leaves and cost nothing. -/
 theorem step_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback (.rows opened)).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.rows opened)).run d) := by
   simp only [driveLazy, StateT.run]
   split
   · next i ps complete k heqs heqa heqp =>
@@ -524,7 +524,7 @@ theorem step_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : Dr
 
 /-- **A step of the driver within the budget** of its program. -/
 theorem step (q : Move Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
-    ∃ s, StepOk b s ((driveLazy lazyOps proverFuel fallback q).run d) := by
+    ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback q).run d) := by
   cases q with
   | send x => exact step_send fallback x d b hd
   | sample => exact step_sample fallback d b hd
@@ -536,7 +536,7 @@ theorem step (q : Move Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
 /-- **The script's moves, run by the driver, cost at most the budget of the program.** -/
 theorem interp_cost {β : Type} :
     ∀ (X : Rpm.Free (Move Word) Move.Answer β) (d : LazyDriver A) (b : Nat), DriverOk b d →
-      Common.QueryCostAtMost ((X.interp (driveLazy lazyOps proverFuel fallback)).run d) askCost b
+      Common.QueryCostAtMost ((X.interp (driveLazy lazyOps grindTries fallback)).run d) askCost b
   | .pure a, d, b, _ => by simp [Common.isWeightBound_pure]
   | .query q k, d, b, hd => by
     obtain ⟨s, hs, hx, hz⟩ := step fallback q d b hd
@@ -551,7 +551,7 @@ end Driver
 theorem lazyProve_budget :
     32 + 8 + (1 + 7 * Calls.levelCost lazyCosts) +
       (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))) ≤ 2 ^ 81 := by
-  simp only [Calls.levelCost, lazyCosts, Calls.verifierCosts, blocks, proverFuel]
+  simp only [Calls.levelCost, lazyCosts, Calls.verifierCosts, blocks, grindTries]
   norm_num
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and

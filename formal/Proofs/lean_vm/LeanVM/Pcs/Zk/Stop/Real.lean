@@ -152,7 +152,7 @@ theorem runFromH_sample_eq (k : E → VerifierProgram A) (S : Option (Script B))
 theorem runFromH_grind_eq (bits : ℕ) (k : VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
     (cs : List (Tree × ℕ)) :
     runFromH (M := Id) H π fuel (.grind bits k) S sp cs =
-      match LeanVM.Prover.findNonceM π bits sp fuel with
+      match LeanVM.Prover.findNonceBelow π bits sp fuel with
       | none => none
       | some n => (runFromH (M := Id) H π fuel k (Script.afterGrind S)
           (absorbNonce π sp n).2 cs).map (n.toBytes ++ ·) := rfl
@@ -257,7 +257,7 @@ theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : Verifie
     intro s n S sp cs
     show StopDich _ _ _
     simp only [stopInK, runFromH_grind_eq]
-    rcases hn : LeanVM.Prover.findNonceM π bits sp fuel with _ | nonce
+    rcases hn : LeanVM.Prover.findNonceBelow π bits sp fuel with _ | nonce
     · exact Or.inl rfl
     · simp only [afterGrind_map_stopScript]
       refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)

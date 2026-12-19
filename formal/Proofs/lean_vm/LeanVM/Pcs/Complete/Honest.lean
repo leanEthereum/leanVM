@@ -26,7 +26,7 @@ namespace LeanPcs.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (Script)
+open LeanVM.Prover (Script grindTries)
 open OracleComp OracleSpec
 
 /-- **What the adversary's side hands the honest side**: the shape, the words, the point and
@@ -61,7 +61,7 @@ def honestWith (fuel : ℕ) (t : Ticket) : M Bool :=
 end Defs
 
 /-- **The honest side over the permutation call**, with the fuel of the statement's prover. -/
-def honestV (t : Ticket) : OracleComp KeccakCalls Bool := honestWith callKeccakF1600 proverFuel t
+def honestV (t : Ticket) : OracleComp KeccakCalls Bool := honestWith callKeccakF1600 grindTries t
 
 /-- A monad morphism commutes with the honest side. -/
 theorem honestWith_natural {m n : Type → Type} [Monad m] [Monad n]
@@ -119,8 +119,8 @@ theorem isTotalQueryBound_honestV (t : Ticket) : IsTotalQueryBound (honestV t) (
   · next first rest hl =>
     have hs : t.shape.Valid := valid_of_ladder hl
     refine IsTotalQueryBound.mono (isTotalQueryBound_queryF_bind _ fun seed ↦
-      isTotalQueryBound_grindRun proverFuel (costLE_verifyWhir hs hl _ _ _ _) _ _ _ _) ?_
-    norm_num [proverFuel]
+      isTotalQueryBound_grindRun grindTries (costLE_verifyWhir hs hl _ _ _ _) _ _ _ _) ?_
+    norm_num [grindTries]
   · exact isTotalQueryBound_pure' _ _
 
 /-- **Every call of the honest side is short.** -/

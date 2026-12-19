@@ -24,6 +24,8 @@ leanVM's transfer for Keccak-256 and the duplex applies as it stands.
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile.Rom
 open LeanVM.RpmVcv
 open OracleComp OracleSpec
@@ -32,12 +34,12 @@ open scoped ENNReal
 /-- **The errors fit the bound.** -/
 theorem errors_le (Q : Nat) :
     ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Whir.queryGrindingBits ^ proverFuel +
+        missProb Whir.queryGrindingBits ^ grindTries +
       rpmError (Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (completenessBound Q : ℝ) := by
   have hb : Whir.queryGrindingBits = 17 := by decide
-  have hf : proverFuel = 2 ^ 17 * 4 * 64 := by decide
-  have hm : missProb Whir.queryGrindingBits ^ proverFuel ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+  have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
+  have hm : missProb Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     hb ▸ hf ▸ missProb_pow_four_le 17 64
   have hq : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ 2 ^ 9 * (Q + 2 ^ 52) := by
     exact_mod_cast (by omega : Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 ≤ 2 ^ 9 * (Q + 2 ^ 52))
@@ -46,7 +48,7 @@ theorem errors_le (Q : Nat) :
       ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow, one_mul]
     exact pow_le_pow_of_le_one bot_le (ENNReal.inv_le_one.2 one_le_two) (by norm_num)
   have hs : ((Q + (2 ^ 40 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-      missProb Whir.queryGrindingBits ^ proverFuel ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
+      missProb Whir.queryGrindingBits ^ grindTries ≤ (Q + 2 ^ 52) * (2 : ℝ≥0∞)⁻¹ ^ 188 := by
     calc _ ≤ (2 ^ 9 * ((Q : ℝ≥0∞) + 2 ^ 52)) * (2 : ℝ≥0∞)⁻¹ ^ 320 := mul_le_mul' hq hm
       _ = ((Q : ℝ≥0∞) + 2 ^ 52) * (2 ^ 9 * (2 : ℝ≥0∞)⁻¹ ^ 320) := by ring
       _ ≤ _ := mul_le_mul' le_rfl h29

@@ -69,8 +69,6 @@ def withTime {α : Type} (name : String) (x : IO α) : IO α := do
 def flipAt (bytes : List UInt8) (i : Nat) : List UInt8 :=
   bytes.mapIdx fun j b ↦ if j = i then b ^^^ 1 else b
 
-def fuel : Nat := 2 ^ 64
-
 /-- Plain mode. -/
 def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let shape : Shape := ⟨16, 1⟩
@@ -88,7 +86,7 @@ def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let leanClaim := claimBytes shape committed.commitment (committed.claimAt point)
   report failures "plain: the commitment, point and value are the Rust's" (leanClaim == claim)
     (firstDiff leanClaim claim)
-  match Id.run (Prover.prove (M := Id) keccakF1600 committed point fuel) with
+  match Id.run (Prover.prove (M := Id) keccakF1600 committed point) with
   | none => report failures "plain: prove" false "none"
   | some leanProof =>
     report failures "plain: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)
@@ -131,7 +129,7 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
     (firstDiff leanClaim claim)
   report failures "zk: the Lean claim (at Zk.point p) is accepted with the Rust's proof"
     (accepts leanClaim proof)
-  match Id.run (Prover.Zk.prove (M := Id) keccakF1600 committed p fuel) with
+  match Id.run (Prover.Zk.prove (M := Id) keccakF1600 committed p) with
   | none => report failures "zk: prove" false "none"
   | some leanProof =>
     report failures "zk: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)

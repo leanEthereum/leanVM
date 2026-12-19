@@ -39,6 +39,8 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 
 namespace LeanPcs.Zk
 
+open LeanVM.Prover (grindTries)
+
 open LeanPcs.Natural (shake256_320With_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -60,7 +62,7 @@ def realWorldWith {m : Type → Type} [Monad m] (H : Bytes → m Digest320)
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
-      lift (decide (← Prover.Zk.proveH H π committed p proverFuel))
+      lift (decide (← Prover.Zk.proveH H π committed p grindTries))
   else
     pure false
 
@@ -116,7 +118,7 @@ def realWorldStopWith (lift : ∀ {α : Type}, Rpm.Comp α → M α)
     | none => pure false
     | some committed =>
       let (p, decide) ← lift (choice.choosePoint committed.commitment)
-      lift (decide (← zkProveStopH H π committed p proverFuel))
+      lift (decide (← zkProveStopH H π committed p grindTries))
   else
     pure false
 
@@ -311,7 +313,7 @@ structure HonestCalls : Prop where
     Common.QueryCostAtMost (Prover.Zk.commitH callH callPi logInvRate data masks) zCost (2 ^ 81)
   prove : ∀ (n logInvRate : Nat), ZkValid n logInvRate →
     ∀ (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n),
-    Common.QueryCostAtMost (zkProveStopH callH callPi committed p proverFuel) zCost (2 ^ 81)
+    Common.QueryCostAtMost (zkProveStopH callH callPi committed p grindTries) zCost (2 ^ 81)
 
 /-! ## Costs through the pieces -/
 

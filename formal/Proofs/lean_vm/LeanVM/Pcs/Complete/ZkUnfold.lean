@@ -17,6 +17,8 @@ same first parts. The adversary's side of the cut makes at most `Q + 2 · 2^41 +
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Prover (Committed)
@@ -56,11 +58,10 @@ variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M K
 
 /-- **The honest opening of the layout** as the opening of the table with its log, then the
 fold challenges and the refusal. -/
-theorem zkProve_unfold {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
-    (fuel : ℕ) :
-    Prover.Zk.prove π c p fuel =
+theorem zkProve_unfold {n logInvRate : ℕ} (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
+    Prover.Zk.prove π c p =
       if Zk.hides p then
-        proveLog π c (Zk.point p) fuel >>= fun r ↦
+        proveLog π c (Zk.point p) grindTries >>= fun r ↦
           match r.1 with
           | none => pure none
           | some proof =>
@@ -175,10 +176,10 @@ theorem queryCost_zkTicketOf {adversary : ZkCompletenessAdversary} {Q : Nat}
   · dsimp only
     refine free_bind _ (hnext committed.commitment) fun p ↦ ?_
     split
-    · have hp : (proveLog Rpm.queryPermutation committed (Zk.point p) proverFuel).QueryCostAtMost
+    · have hp : (proveLog Rpm.queryPermutation committed (Zk.point p) grindTries).QueryCostAtMost
           Rpm.permutationCallCost (2 ^ 60) := by
         rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_proveLog]
-        exact qc_simulate (qc_proveLog _ _ (by norm_num [proverFuel]))
+        exact qc_simulate (qc_proveLog _ _ (by norm_num [grindTries]))
       rw [show (2 : ℕ) ^ 60 = 2 ^ 60 + 0 from rfl]
       exact free_bind _ hp fun r ↦ trivial
     · exact trivial

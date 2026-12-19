@@ -19,14 +19,14 @@ is the walk of `lazyWalk`.
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanVM.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -217,7 +217,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       driveLazy_grind, bind_assoc] at hz
     rw [runR_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
-    obtain ⟨he₁, hc₁, hfz⟩ := (isHP_findNonceM bits sp fuel).frozen_perm σ c y hy
+    obtain ⟨he₁, hc₁, hfz⟩ := (isHP_findNonceBelow bits sp fuel).frozen_perm σ c y hy
     rcases hn' : y.1.1 with _ | n₁
     · rw [hn'] at hz
       simp only [pure_bind] at hz
@@ -247,7 +247,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
           n₁.toBytes ++ F, Bk, a, st, hnf, by rw [hfront, List.append_assoc], hback, hst, hQ,
           fun H π hH hπ ↦ ?_⟩)
         have hfind := hfz π (hπ.mono (he₂.trans he))
-        rw [hn', findNonceM_id] at hfind
+        rw [hn', findNonceBelow_id] at hfind
         have hpow := powOk_of_findNonce π hfind
         have h := hrun H π hH hπ
         rw [← hfz' π (hπ.mono he)] at h

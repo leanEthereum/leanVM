@@ -14,7 +14,8 @@ opening is at most.
 
 * `grindRun_eq_some_false`: the run with the roots given says false only at a proof-of-work
   search that finds no nonce, at a sponge the prover keeps;
-* `one_le_powPot_of_findNonceM`: such a search failing against a log costs a whole proof of work;
+* `one_le_powPot_of_findNonceBelow`: such a search failing against a log costs a whole proof of
+  work;
 * `prEvent_romExperiment_le`: after any adversary of `QA` queries, the honest side says false on
   a valid shape with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`.
 -/
@@ -27,7 +28,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.K
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
 open LeanVM.Protocol.Rom
 open LeanVM.Protocol.EndToEnd.Sound (Moves)
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -42,7 +43,7 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
     ∀ (P : VerifierProgram A) (S : Option (Script B')) (sp : Sponge) (cs : List (ℕ × Word))
       (roots : List Digest320), Moves (· ≤ B) c Q G P → ProverSp sp →
       grindRun (M := Option) F fuel P S sp cs roots = some false →
-      ∃ b sp', b ≤ B ∧ ProverSp sp' ∧ findNonceM F b sp' fuel = some none := by
+      ∃ b sp', b ≤ B ∧ ProverSp sp' ∧ findNonceBelow F b sp' fuel = some none := by
   intro P
   induction P with
   | ret a => intro S sp cs roots _ _ h; simp [grindRun] at h
@@ -86,10 +87,10 @@ theorem grindRun_eq_some_false {F : KeccakState → Option KeccakState} (fuel B 
 /-- **A failed proof-of-work search costs a whole proof of work.** If the prover's search of `b ≤
 bits` bits finds no nonce below the fuel with every query answered from the log `ℓ`, the proof-of-work
 potential of `ℓ` is at least one. -/
-theorem one_le_powPot_of_findNonceM {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
-    (hbB : b ≤ bits) {ℓ : Log 4} {sp : Sponge} (hsp : ProverSp sp)
-    (hf : findNonceM (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
-  have hall' := findNonceM_eq_some_none hf
+theorem one_le_powPot_of_findNonceBelow {bits fuel b : ℕ} (hfuel : fuel ≤ 2 ^ 64)
+    (hfuel0 : fuel ≠ 0) (hbB : b ≤ bits) {ℓ : Log 4} {sp : Sponge} (hsp : ProverSp sp)
+    (hf : findNonceBelow (lookF ℓ) b sp fuel = some none) : 1 ≤ powPot bits fuel ℓ := by
+  have hall' := findNonceBelow_eq_some_none hf
   have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
       passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 3 := fun n hn ↦ by
     obtain ⟨r, hr, hp⟩ := hall' n hn
@@ -152,7 +153,7 @@ query answered from the log `ℓ`, the honest side says false, the potential of 
 `1`. -/
 theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
     (h : simulateQ (lookImpl ℓ) (honestV t) = some false) :
-    1 ≤ powPot Whir.queryGrindingBits proverFuel ℓ := by
+    1 ≤ powPot Whir.queryGrindingBits grindTries ℓ := by
   obtain ⟨first, rest, hl, -, -, -, hq⟩ := exists_ladder hs
   rw [honestV, honestWith_natural (fun x ↦ simulateQ (lookImpl ℓ) x) (fun a ↦ simulateQ_pure _ a)
     (fun x f ↦ simulateQ_bind _ x f)] at h
@@ -164,9 +165,10 @@ theorem one_le_powPot_of_honestV {t : Ticket} (hs : t.shape.Valid) {ℓ : Log 4}
   unfold honestWith at h
   simp only [hl] at h
   obtain ⟨seed, -, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false proverFuel Whir.queryGrindingBits _ _ _ _
+  obtain ⟨b, sp', hb, hsp', hf⟩ := grindRun_eq_some_false grindTries Whir.queryGrindingBits _ _ _ _
     _ (moves_verifyWhir le_rfl _ hq _ _ _ _ _) ⟨by simp, by simp⟩ h
-  exact one_le_powPot_of_findNonceM (by norm_num [proverFuel]) (by norm_num [proverFuel]) hb hsp' hf
+  exact one_le_powPot_of_findNonceBelow (by norm_num [grindTries]) (by norm_num [grindTries]) hb
+    hsp' hf
 
 /-- **The honest side's rejections in the random-oracle model**: after an adversary of at most
 `QA` queries to the two random oracles, the honest side says false on a ticket of a valid shape
@@ -174,8 +176,8 @@ with probability at most `(QA + 2^47) (1 - 2^-17)^(2^25)`. -/
 theorem prEvent_romExperiment_le (A : OracleComp KeccakCalls Ticket) {QA : ℕ}
     (hA : IsTotalQueryBound A QA) :
     Pr{let z ← romExperiment A honestV}[z.1.1.shape.Valid ∧ z.1.2 = false] ≤
-      ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * missProb Whir.queryGrindingBits ^ proverFuel :=
-  prEvent_romExperiment_le_powPot (by decide) (by norm_num [proverFuel]) A honestV hA
+      ((QA + 2 ^ 47 : ℕ) : ℝ≥0∞) * missProb Whir.queryGrindingBits ^ grindTries :=
+  prEvent_romExperiment_le_powPot (by decide) (by norm_num [grindTries]) A honestV hA
     isTotalQueryBound_honestV (fun t ↦ t.shape.Valid)
     fun _ _ hE _ hV ↦ one_le_powPot_of_honestV hE hV
 

@@ -26,6 +26,8 @@ with probability at most `hitErr N Q₂`.
 
 namespace LeanPcs.Zk
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
@@ -109,7 +111,7 @@ theorem announceMove_cost {choice : ZeroKnowledgeChoice}
 theorem sampleMove_cost (choice : ZeroKnowledgeChoice) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.iop .sample)).run g) callCost 1 := by
   show Common.QueryCostAtMost ((fun y ↦ _) <$>
-    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) .sample).run g.driver) callCost 1
+    (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver) callCost 1
   rw [map_eq_bind_pure_comp]
   refine cost_bind (a := 1) (b := 0) ?_ (fun _ ↦ cost_pure _ 0) le_rfl
   simp only [driveLazy, StateT.run]

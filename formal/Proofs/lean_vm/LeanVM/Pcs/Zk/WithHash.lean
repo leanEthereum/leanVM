@@ -27,7 +27,7 @@ With `H = shake256_320With π` they are the statement's (`Zk.commit_eq_commitH`,
 namespace LeanPcs
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
@@ -150,7 +150,7 @@ def runFromH (fuel : Nat) {A B : Type} :
     let (challenge, sponge) ← squeeze π sp
     runFromH fuel (k challenge) (Script.afterSample challenge S) sponge cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM π bits sp fuel with
+    match ← findNonceBelow π bits sp fuel with
     | none => pure none
     | some n => do
       let (_, sponge) ← absorbNonce π sp n
@@ -286,10 +286,10 @@ theorem buildTreeM_eq_buildTreeH (height : Nat) (word : Word) :
   simp only [buildTreeM, buildTreeH, levelsM_eq_levelsH, hashLeafWith_eq_hashLeafH]
 
 /-- The statement's `runFrom` is `runFromH` at SHAKE256-320 over `π`. -/
-theorem runFrom_eq_runFromH (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
+theorem runFrom_eq_runFromH {A B : Type} (P : VerifierProgram A) :
     ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × Nat)),
-      LeanPcs.Prover.runFrom π fuel P S sp cs =
-        runFromH (shake256_320With π) π fuel P S sp cs := by
+      LeanPcs.Prover.runFrom π P S sp cs =
+        runFromH (shake256_320With π) π grindTries P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
   | fail => intro S sp cs; rfl
@@ -308,10 +308,9 @@ theorem commit_eq_commitH (shape : Shape) (words : Vector K (2 ^ shape.n)) :
   rfl
 
 /-- The statement's `Prover.prove` is `proveH` at SHAKE256-320 over `π`. -/
-theorem prove_eq_proveH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (fuel : Nat) :
-    LeanPcs.Prover.prove π committed point fuel =
-      proveH (shake256_320With π) π committed point fuel := by
+theorem prove_eq_proveH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
+    LeanPcs.Prover.prove π committed point =
+      proveH (shake256_320With π) π committed point grindTries := by
   simp only [LeanPcs.Prover.prove, proveH, runFrom_eq_runFromH]
   rfl
 
@@ -328,8 +327,8 @@ theorem Zk.commit_eq_commitH {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ 
 
 /-- **The statement's opening in the layout** is `Zk.proveH` at SHAKE256-320 over `π`. -/
 theorem Zk.prove_eq_proveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
-    (p : Vector E n) (fuel : Nat) :
-    Zk.prove π committed p fuel = Zk.proveH (shake256_320With π) π committed p fuel := by
+    (p : Vector E n) :
+    Zk.prove π committed p = Zk.proveH (shake256_320With π) π committed p grindTries := by
   simp only [Zk.prove, Zk.proveH, Prover.prove_eq_proveH, verifyFoldsWith_eq_verifyFoldsH]
   rfl
 
@@ -462,7 +461,7 @@ theorem runFromH_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     simp only [runFromH, hbind, squeeze_natural φ hpure hbind, ih]
   | grind bits k ih =>
     intro S sp cs
-    simp only [runFromH, hbind, findNonceM_natural φ hpure hbind]
+    simp only [runFromH, hbind, findNonceBelow_natural φ hpure hbind]
     refine bind_congr fun r ↦ ?_
     split
     · exact hpure _

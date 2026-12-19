@@ -30,7 +30,7 @@ namespace LeanPcs.Zk.Calls
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceM)
+open LeanVM.Prover (Script Tree findNonceBelow grindTries)
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes. -/
@@ -228,8 +228,8 @@ theorem searchM_cost (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
     · exact searchM_cost bits sp (start + 1) count
 
 /-- A proof-of-work search costs at most two calls a nonce. -/
-theorem findNonceM_cost (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    Common.QueryCostAtMost (findNonceM F bits sp fuel) w (2 * fuel) :=
+theorem findNonceBelow_cost (bits : Nat) (sp : Sponge) (fuel : Nat) :
+    Common.QueryCostAtMost (findNonceBelow F bits sp fuel) w (2 * fuel) :=
   searchM_cost hc bits sp 0 fuel
 
 /-- Absorbing `k` whole blocks and the last costs `k + 1` calls. -/
@@ -997,7 +997,7 @@ theorem runFromH_cost (fuel L height width : Nat) {α β : Type} {post : α → 
     intro S sp cs b hP hS
     obtain ⟨h1, h2⟩ := hP
     simp only [proverCosts] at h1 h2
-    refine cost_bind (findNonceM_cost hc _ _ _) (fun r ↦ ?_) (b := b - 2 * fuel) (by omega)
+    refine cost_bind (findNonceBelow_cost hc _ _ _) (fun r ↦ ?_) (b := b - 2 * fuel) (by omega)
     split
     · exact cost_pure _ _
     · refine cost_bind (b := b - 2 * fuel - 2) (absorbNonce_cost hc _ _) (fun ⟨_, _⟩ ↦ ?_)
@@ -1292,6 +1292,7 @@ end LeanPcs.Zk.Calls
 namespace LeanPcs.Zk
 
 open LeanPcs.Zk.Calls
+open LeanVM.Prover (grindTries)
 
 /-- **The costs of `ZSpec`'s oracles**: the tree hash costs the blocks of its padded message, a
 permutation call one. -/
@@ -1312,8 +1313,8 @@ theorem honestCalls : HonestCalls where
     unfold zkAttempts at this
     omega
   prove n logInvRate hv committed p := by
-    refine (zkProveStopH_cost' hashCost_zCost hv committed p proverFuel).mono ?_
-    unfold proverFuel
+    refine (zkProveStopH_cost' hashCost_zCost hv committed p grindTries).mono ?_
+    unfold grindTries
     simp only [levelCost, proverCosts, verifierCosts, blocks]
     norm_num
 

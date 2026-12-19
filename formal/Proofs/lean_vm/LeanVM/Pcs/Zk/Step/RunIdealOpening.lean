@@ -38,7 +38,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (prodRound)
+open LeanVM.Prover (prodRound grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -116,7 +116,7 @@ def Agree {A : Type} (d d' : LazyDriver A) : Prop :=
 /-- **The error of the comparison of the two drivers**, from states of size `N`, for a driver
 within a budget of `b` calls: the answer to a new input has the capacity of one of the at most
 `N + b` edges, answers of `F` or rooted states, `(3 N + 3 b + 4) / 2^512` a call; and a search of
-`proverFuel` nonces for a proof of work of at most 17 bits finds none, `1 / 2^320` a search. -/
+`grindTries` nonces for a proof of work of at most 17 bits finds none, `1 / 2^320` a search. -/
 noncomputable def hybridErr (N b : Nat) : ℝ :=
   (b : ℝ) * (3 * N + 3 * b + 4) / 2 ^ 512 + (b : ℝ) / 2 ^ 320
 
@@ -145,11 +145,11 @@ budget, a move at a time (`driveLazy_send`, `driveLazy_sample`, `driveLazy_grind
   `FreshAll` into `FreshStartAt` at it, and later scalars keep it.
 * A challenge: `challengeOf` of a uniform state is uniform on `E` (`Rom.sum_challengeOf_div`),
   as the ideal driver's draw.
-* A proof of work (`findNonceM`, `searchM`): the inputs of the nonces are distinct and `FreshF`,
+* A proof of work (`findNonceBelow`, `searchM`): the inputs of the nonces are distinct and `FreshF`,
   and stay so after a try unless its answer has their capacity; a try passes with probability
   `2^-bits`, lane `3` of a uniform state (`Rom.avg_missProb_eq`); the challenge of the passing
-  answer is uniform given lane `3`, as the ideal driver's draw; none of `proverFuel` tries
-  passes with probability at most `missProb 17 ^ proverFuel ≤ 2^-320`
+  answer is uniform given lane `3`, as the ideal driver's draw; none of `grindTries` tries
+  passes with probability at most `missProb 17 ^ grindTries ≤ 2^-320`
   (`Rom.missProb_pow_four_le`). The nonce found is asked again at edges (`simStep_hit`).
 * The budget: `interp_cost`, `step`; each call adds at most one edge, one answer of `F` and one
   rooted state. -/
@@ -161,7 +161,7 @@ def DriverLeIdeal : Prop :=
     (d.stopped = true ∨ LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) d.program) →
     DriverOk b d →
-    Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run d) s cch}[
+    Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run d) s cch}[
         Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
       Pr{let w ← (c.interp (driveIdeal fun _ ↦ (0, []))).run d'}[Ev w.2.heard] +
         ENNReal.ofReal (hybridErr N b)
@@ -263,10 +263,11 @@ state keeping all but the driver's. -/
 theorem gameEnv_iop_run (choice : ZeroKnowledgeChoice) (q : Move Word) (st : GState choice.n) :
     (gameEnv plainBase choice (.iop q)).run st =
       (fun w ↦ (w.1.1.1, ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))) <$>
-        runS ((driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 := by
+        runS ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1
+          st.2.2 := by
   rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
   show _ <$> runS ((fun y ↦ (y.1, { st.1 with driver := y.2 })) <$>
-    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 = _
+    (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 = _
   rw [runS_map, Functor.map_map]
 
 /-- **The run of a script in the environment is the driver's run in the oracles**: an event of
@@ -278,7 +279,7 @@ theorem opening_run_le {choice : ZeroKnowledgeChoice}
     Pr{let b ← (fun y ↦ Ev (st.1.driver.heard ++ iopPart y.1.transcript)
           (Rpm.Free.Trace.finalState st y.1).1.driver.failed) <$>
         (iopMoves c).runTrace (gameEnv plainBase choice) st}[b] ≤
-      Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run st.1.driver)
+      Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run st.1.driver)
           st.2.1 st.2.2}[Ev w.1.1.2.heard w.1.1.2.failed] := by
   induction c generalizing st with
   | pure a =>
@@ -292,7 +293,7 @@ theorem opening_run_le {choice : ZeroKnowledgeChoice}
       Rpm.Free.interp_query, StateT.run_bind, runS_bind]
     simp only [Functor.map_map]
     refine prEvent_bind_mono_support _ _ _ _ fun w hw ↦ ?_
-    have hheard := driveLazy_heard proverFuel (fun _ ↦ (0, [])) q st.1.driver w.1.1
+    have hheard := driveLazy_heard grindTries (fun _ ↦ (0, [])) q st.1.driver w.1.1
       (mem_support_of_runS _ _ _ w hw)
     refine (prEvent_mono_of_support _ _ _ fun y _ hy ↦ ?_).trans
       (ih w.1.1.1 ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))

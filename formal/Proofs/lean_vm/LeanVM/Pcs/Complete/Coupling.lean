@@ -25,7 +25,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanVM.Protocol.EndToEnd.Sound (Moves)
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow grindTries)
 
 variable (π : KeccakState → Id KeccakState)
 
@@ -119,12 +119,12 @@ challenge, and no challenge waits in the sponge `sp` unless `P` samples first, t
 the prover's run produces from `sp` and the trees of `cs` is accepted by the verifier's run of `P`
 from the same sponge and the roots of `cs`, every byte read, at a result related by `R` to one
 of the script's. -/
-theorem run_runFrom (fuel : ℕ) {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop}
+theorem run_runFrom {α β : Type} {R : Commits → α → β → Prop} {g : ℕ → Prop}
     {c : Prop} {Q : β → Prop} (P : VerifierProgram β) :
     ∀ (S : Script α) (cs : Commits) (rs : List ℕ) (sp : Sponge) (bs : Bytes),
       Follows R S P cs → Moves g c Q (fun _ ↦ False) P → RowsOK cs rs →
       (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
-      Prover.runFrom (M := Id) π fuel P (some S) sp (treesOf π cs rs) = some bs →
+      Prover.runFrom (M := Id) π P (some S) sp (treesOf π cs rs) = some bs →
       ∃ res s', run (M := Id) π P ⟨sp, bs, rootsOf π cs rs⟩ = some (res, s') ∧ s'.proof = [] ∧
         ∃ a cs', R cs' a res := by
   induction P with
@@ -163,8 +163,10 @@ theorem run_runFrom (fuel : ℕ) {α β : Type} {R : Commits → α → β → P
     rename_i S
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [Prover.runFrom, Script.afterGrind] at hp
-    rw [findNonceM_id] at hp
-    rcases hn : findNonce π bits sp fuel with _ | n
+    have hsearch : LeanVM.Prover.findNonceM (m := Id) π bits sp =
+        findNonceBelow (m := Id) π bits sp grindTries := rfl
+    rw [hsearch, findNonceBelow_id] at hp
+    rcases hn : findNonce π bits sp grindTries with _ | n
     · rw [hn] at hp
       cases hp
     rw [hn] at hp
@@ -186,7 +188,7 @@ theorem run_runFrom (fuel : ℕ) {α β : Type} {R : Commits → α → β → P
     simp only [Prover.runFrom, Script.wordOf, Script.afterCommit] at hp
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
     set tree := treeOf π ht W with htree
-    have htt' : Prover.runFrom (M := Id) π fuel k (some S)
+    have htt' : Prover.runFrom (M := Id) π k (some S)
         (absorb (m := Id) π (absorb (m := Id) π sp (rootScalars tree.root).1 dsObserve)
           (rootScalars tree.root).2 dsObserve)
         (treesOf π (cs ++ [(ht, w, W)]) (rs ++ [r])) = some t := by

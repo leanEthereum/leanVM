@@ -28,6 +28,8 @@ opening makes (`verifyFoldsWith_prove`), and the honest side says false when it 
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Prover (Committed)
@@ -90,7 +92,7 @@ theorem evalK_verifyWith (g : KeccakState → KeccakState) (shape : Shape) (comm
 
 /-- Evaluating the honest verifier with a function is the honest run with that function. -/
 theorem evalK_honestV (g : KeccakState → KeccakState) (t : Ticket) :
-    evalK g (honestV t) = honestWith (M := Id) g proverFuel t := by
+    evalK g (honestV t) = honestWith (M := Id) g grindTries t := by
   rw [honestV, honestWith_natural (evalK g) (evalK_pure g) (evalK_bind g), evalK_F]
   rfl
 
@@ -144,7 +146,7 @@ def ticketOf (adversary : CompletenessAdversary) : Rpm.Comp Ticket := do
   | none => pure (noTicket choice)
   | some committed =>
     let point ← choice.choosePoint committed.commitment
-    let r ← proveLog Rpm.queryPermutation committed point proverFuel
+    let r ← proveLog Rpm.queryPermutation committed point grindTries
     pure ⟨choice.shape, choice.words, point, r.2⟩
 
 /-- The honest side's verdict on a ticket, over the model. -/
@@ -161,7 +163,7 @@ noncomputable def innerE (choice : CompletenessChoice) :
   | some committed =>
     Rpm.toOracleComp (choice.choosePoint committed.commitment) >>= fun point ↦
     simulateQ keccakCallsOverQueryPermutation
-      (proveLog callKeccakF1600 committed point proverFuel) >>= fun r ↦
+      (proveLog callKeccakF1600 committed point grindTries) >>= fun r ↦
     match r.1 with
     | none => pure false
     | some proof =>
@@ -179,7 +181,7 @@ noncomputable def innerC (choice : CompletenessChoice) :
   | some committed =>
     Rpm.toOracleComp (choice.choosePoint committed.commitment) >>= fun point ↦
     simulateQ keccakCallsOverQueryPermutation
-      (proveLog callKeccakF1600 committed point proverFuel) >>= fun r ↦
+      (proveLog callKeccakF1600 committed point grindTries) >>= fun r ↦
     honestM ⟨choice.shape, choice.words, point, r.2⟩
 
 /-- **The statement's experiment, read in VCVio**: the choice, then `innerE`. -/
@@ -251,7 +253,7 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
     -- The runs in `Id` at a function `g` that agrees with later edges `E5`.
     have key : ∀ E5 : Common.PermutationEdges KeccakState, Ext r4.2 E5 →
         Prover.commit (M := Id) (gOf E5) choice.shape choice.words = some committed ∧
-        proveLog (M := Id) (gOf E5) committed r3.1 proverFuel = r4.1 := by
+        proveLog (M := Id) (gOf E5) committed r3.1 grindTries = r4.1 := by
       intro E5 h5
       have hg4 : ∀ x y, Common.forwardLookup r4.2 x = some y → gOf E5 x = y :=
         fun x y h ↦ gOf_agrees E5 x y (h5 x y h)
@@ -272,7 +274,7 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
       obtain ⟨hc, hp⟩ := key z.2 h5
       have hv := lazy_evalK _ (gOf z.2) r4.2 z hz (gOf_agrees z.2)
       rw [evalK_honestV] at hv
-      have hh := honestWith_proveLog (gOf z.2) hV choice.words hc r3.1 proverFuel
+      have hh := honestWith_proveLog (gOf z.2) hV choice.words hc r3.1 grindTries
       rw [hp] at hh
       rw [← hv, hh, hproof]
       rfl
@@ -284,13 +286,13 @@ theorem inner_le {Q : ℕ} (choice : CompletenessChoice) (hV : choice.shape.Vali
       obtain ⟨hc, hp⟩ := key z.2 h5
       have hv := lazy_evalK _ (gOf z.2) r4.2 z hz (gOf_agrees z.2)
       rw [evalK_verifyWith] at hv
-      have hprove : Prover.prove (M := Id) (gOf z.2) committed r3.1 proverFuel = some proof := by
+      have hprove : Prover.prove (M := Id) (gOf z.2) committed r3.1 = some proof := by
         rw [← fst_proveLog]
-        change (proveLog (M := Id) (gOf z.2) committed r3.1 proverFuel).1 = some proof
+        change (proveLog (M := Id) (gOf z.2) committed r3.1 grindTries).1 = some proof
         rw [hp]
         exact hproof
       obtain ⟨folds, hfolds⟩ := verifyFoldsWith_prove (gOf z.2) hV choice.words hc r3.1
-        proverFuel hprove
+        hprove
       have hacc : verifyWith (M := Id) (gOf z.2) choice.shape committed.commitment
           (committed.claimAt r3.1) proof = true := by
         change (verifyFoldsWith (M := Id) (gOf z.2) choice.shape committed.commitment
@@ -351,10 +353,10 @@ theorem queryCost_ticketOf {adversary : CompletenessAdversary} {Q : Nat}
   · exact (show (pure _ : Rpm.Comp _).QueryCostAtMost _ (rest + 2 ^ 60) from trivial)
   · dsimp only
     refine free_bind _ (hnext committed.commitment) fun point ↦ ?_
-    have hp : (proveLog Rpm.queryPermutation committed point proverFuel).QueryCostAtMost
+    have hp : (proveLog Rpm.queryPermutation committed point grindTries).QueryCostAtMost
         Rpm.permutationCallCost (2 ^ 60) := by
       rw [Rpm.queryCostAtMost_permutationCallCost_iff, toOracleComp_proveLog]
-      exact qc_simulate (qc_proveLog _ _ (by norm_num [proverFuel]))
+      exact qc_simulate (qc_proveLog _ _ (by norm_num [grindTries]))
     rw [show (2 : ℕ) ^ 60 = 2 ^ 60 + 0 from rfl]
     exact free_bind _ hp fun r ↦ trivial
 
