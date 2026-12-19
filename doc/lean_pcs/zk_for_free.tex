@@ -8,12 +8,18 @@
 
 \newcommand{\K}{\mathbb{K}}
 \newcommand{\E}{\mathbb{E}}
-\newcommand{\What}{\widehat{W}}
+\newcommand{\x}{\mathbf{x}}
+\newcommand{\p}{\mathbf{p}}
+\newcommand{\z}{\mathbf{z}}
+\newcommand{\rr}{\mathbf{r}}
+\newcommand{\eq}{\mathrm{eq}}
+\newcommand{\ip}[2]{\langle #1, #2 \rangle}
+\newcommand{\qed}{{\unskip\nobreak\hfill\penalty50\hskip1em\null\nobreak\hfill$\square$\parfillskip=0pt\finalhyphendemerits=0\par}}
 \setlist{nosep}
 \setlength{\parskip}{5pt}
 \setlength{\parindent}{0pt}
 
-\title{Zero knowledge for WHIR, for free}
+\title{WHIR is already zero-knowledge}
 \author{}
 \date{}
 
@@ -21,58 +27,138 @@
 \maketitle
 \vspace{-3.5em}
 
-A WHIR opening leaks: it shows codeword values, sumcheck polynomials and folded oracles. The fix: to commit to data in $n$ variables, commit to a table in $n + 2$ variables that holds the data and three times as many random words, and run WHIR unchanged. The proof then shows only the claimed value. The verifier and the proof are those of WHIR on $n + 2$ variables.
+An opening of the WHIR polynomial commitment is not zero-knowledge: it reveals values of the codeword, the sumcheck polynomials and the folded oracles. We show that zero knowledge only requires a change of input. To commit to a multilinear polynomial in $n$ variables, the prover commits to one in $n + 2$ variables that contains it together with three uniformly random polynomials of the same size. It then runs WHIR as it stands, except that it starts again, or gives up, on a few rare challenges. The opening reveals nothing beyond the claimed value. The verifier is unchanged, and the committed polynomial is four times larger. The proof given here accounts for the Merkle tree and for the Fiat-Shamir transform.
 
-\section{WHIR, in short}
+\section{The first round of WHIR}
 
-Words are in $\K = \mathbb{F}_{2^{64}}$, challenges in $\E = \mathbb{F}_{2^{192}}$. A table is a multilinear polynomial $f$. Its last $6$ variables are the \emph{lane} variables, the others are the \emph{cell} variables.
-\begin{itemize}
-  \item Fixing the lane variables to bits gives $64$ lanes. Each is encoded with a Reed-Solomon code. A Merkle leaf is a \emph{row}: the $64$ lane values at one point.
-  \item The commitment is the Merkle root, with one out-of-domain (OOD) sample: the answer $o = f(z)$ at a point $z$ derived from the root by Fiat-Shamir.
-  \item To open $f$ at a point, the first round folds the six lane variables. It has six sumcheck rounds, then the prover commits to the folded polynomial $f_1$, which is $f$ with the lane variables set to the six folding challenges, and the verifier queries a few rows of $f$. The later rounds do the same on $f_1$, and never look at $f$ again.
-\end{itemize}
-So the verifier sees the OOD answer $o$, six sumcheck polynomials, the queried rows of $f$, and later rounds that depend on $f_1$ only.
+We consider WHIR over the binary field $\K = \mathbb{F}_{2^{64}}$, with challenges in its cubic extension $\E = \mathbb{F}_{2^{192}}$, in the variant whose first round folds six variables at once. After this round, WHIR operates on the folded polynomial alone, which we treat as public. It therefore suffices to describe the first round.
 
-\section{Where the data is}
+Let $\varphi(e) = e^{2^{64}}$ be the Frobenius automorphism of $\E$ over $\K$. It fixes exactly $\K$, and we call $e$, $\varphi(e)$ and $\varphi^2(e)$ the \emph{conjugates} of $e$. For points and vectors, $\varphi$ and the conjugates are taken coordinatewise.
 
-The data is a multilinear polynomial $D(x_1, \dots, x_n)$ with values in $\K$. The table has two more variables, $h$ and $a$:
+WHIR commits to a multilinear polynomial $f$. Such a polynomial is determined by its values $f(b)$ at the points $b$ of the Boolean hypercube: its value at an arbitrary point $q$ is $f(q) = \sum_b f(b)\, \eq(q, b)$, where $\eq(q, b) = \prod_j (1 + q_j + b_j)$. We say that a multilinear polynomial is \emph{over $\K$} when its values on the hypercube lie in $\K$, as is the case for $f$. The last six variables of $f$ are its \emph{lane} variables, and the others are its \emph{cell} variables. Fixing the lane variables to a point $u$ of the hypercube gives a polynomial $f(\cdot, u)$ in the cell variables, called a \emph{lane}. There are $64$ lanes.
+
+\textbf{Commitment.} Each lane is encoded with a Reed-Solomon code: at a point $y$ of the evaluation domain, lane $u$ takes the value $\sum_c f(c, u) \prod_j w_j(y)^{c_j}$, for fixed elements $w_j(y)$ of $\K$. The \emph{row} at $y$ consists of these $64$ values, and the rows are the leaves of a Merkle tree. The commitment is the root of this tree together with the out-of-domain (OOD) answer $o = f(Z)$, at a point $Z$ derived from the root by the Fiat-Shamir transform, here a hash of the root.
+
+\textbf{Opening.} To prove a claim $f(P) = v$, the prover and the verifier proceed as follows.
+\begin{enumerate}
+  \item A sumcheck establishes
+  $$\sum_b f(b)\, \big(\eq(P, b) + \varepsilon\, \eq(Z, b)\big) = v + \varepsilon\, o,$$
+  where $\varepsilon$ is a batching challenge. Its first six rounds fold the lane variables, with folding challenges $\beta = (\beta_1, \dots, \beta_6)$. For $i = 0, \dots, 6$, let $P^{(i)}$ be the point $P$ in which the first $i$ lane coordinates have been replaced by $\beta_1, \dots, \beta_i$, define $Z^{(i)}$ in the same way, and set
+  $$T_i = f(P^{(i)}), \qquad U_i = f(Z^{(i)}) .$$
+  Thus $T_0 = v$ and $U_0 = o$. The polynomial sent in round $i$ is $c(X)\, L(X) + \varepsilon\, c'(X)\, L'(X)$, where $c$ and $c'$ are public polynomials of degree one, and $L$ and $L'$ are the polynomials of degree one such that $L$ takes the value $T_{i-1}$ at the $i$-th lane coordinate of $P$ and $T_i$ at $\beta_i$, and $L'$ takes the value $U_{i-1}$ at the $i$-th lane coordinate of $Z$ and $U_i$ at $\beta_i$.
+  \item The prover commits to the folded polynomial $f_1(c) = f(c, \beta)$. In particular, $T_6$ and $U_6$ are the values of $f_1$ at the cell coordinates of $P$ and of $Z$.
+  \item The verifier queries $t$ rows of $f$, which the prover reveals together with their Merkle paths.
+\end{enumerate}
+The opening is made non-interactive in the same way, with a duplex sponge. The state of the sponge consists of a rate and of a capacity of at least $256$ bits. It is initialized from the commitment, the point $P$ and the value $v$. The messages of the prover are written into the rate. Before each challenge, a fixed permutation is applied to the state, and the challenge is then read from the rate. The proof also contains proof-of-work nonces. A nonce is a message found by search, such that certain bits of the state that follows vanish, and the challenge read from this state remains uniform under this constraint.
+
+\textbf{The linear view.} We call \emph{linear view} of $f$ the collection of $o$, $T_1, \dots, T_5$, $U_1, \dots, U_5$, $f_1$ and the queried rows. For fixed challenges it depends $\K$-linearly on $f$. Provided that each $\beta_i$ differs from the $i$-th lane coordinates of $P$ and of $Z$, the whole proof is a function of the linear view, of $v$, of the challenges, of the hash functions and the permutation, and of the digests of the rows that are not queried.
+
+\section{The committed polynomial}
+
+Let $D(x_1, \dots, x_n)$ be the multilinear polynomial over $\K$ to be committed. The committed polynomial $f$ has two additional variables, $h$ and $a$, placed as follows:
 $$f(\underbrace{x_1, \dots, x_{n-5}, h}_{\text{cell variables}},\ \underbrace{a, x_{n-4}, \dots, x_n}_{\text{lane variables}}) .$$
-So $h$ is the last cell variable, and $a$ is the first lane variable, \emph{the first one folded}. The table is $D$ and three random tables of the same size:
+Thus $a$ is the first variable to be folded. On the four values of $(h, a)$, the polynomial $f$ restricts to $D$ and to three multilinear polynomials $S$, $A_0$, $A_1$ over $\K$ whose values on the hypercube are uniformly random:
 $$\begin{aligned}
-f(x_1, \dots, x_{n-5}, 1, 0, x_{n-4}, \dots, x_n) &= D(x_1, \dots, x_n) && \text{the data} \\
-f(x_1, \dots, x_{n-5}, 1, 1, x_{n-4}, \dots, x_n) &= S(x_1, \dots, x_n) && \text{random words of } \K \\
-f(x_1, \dots, x_{n-5}, 0, 0, x_{n-4}, \dots, x_n) &= A_0(x_1, \dots, x_n) && \text{random words of } \K \\
-f(x_1, \dots, x_{n-5}, 0, 1, x_{n-4}, \dots, x_n) &= A_1(x_1, \dots, x_n) && \text{random words of } \K
+f(x_1, \dots, x_{n-5}, 1, 0, x_{n-4}, \dots, x_n) &= D(x_1, \dots, x_n) && \text{the polynomial} \\
+f(x_1, \dots, x_{n-5}, 1, 1, x_{n-4}, \dots, x_n) &= S(x_1, \dots, x_n) && \text{random} \\
+f(x_1, \dots, x_{n-5}, 0, 0, x_{n-4}, \dots, x_n) &= A_0(x_1, \dots, x_n) && \text{random} \\
+f(x_1, \dots, x_{n-5}, 0, 1, x_{n-4}, \dots, x_n) &= A_1(x_1, \dots, x_n) && \text{random}
 \end{aligned}$$
+A claim $D(p_1, \dots, p_n) = v$ is therefore the claim $f(p_1, \dots, p_{n-5}, 1, 0, p_{n-4}, \dots, p_n) = v$.
 
+\textbf{Notation.} We abbreviate $\x = (x_1, \dots, x_{n-5})$ and $\x' = (x_{n-4}, \dots, x_n)$, so that $f = f(\x, h, a, \x')$, and accordingly
+$$P = (\p, 1, 0, \p'), \qquad Z = (\z, z_h, z_a, \z'), \qquad \beta = (\alpha, \rr), \qquad \rr = (r_1, \dots, r_5) .$$
+The challenge $\alpha$ folds $a$, and $\rr$ folds $\x'$. With this notation,
+$$f_1(\x, 1) = (1 + \alpha)\, D(\x, \rr) + \alpha\, S(\x, \rr), \qquad f_1(\x, 0) = (1 + \alpha)\, A_0(\x, \rr) + \alpha\, A_1(\x, \rr),$$
+$$T_i = (1 + \alpha)\, D(\p, \sigma_i) + \alpha\, S(\p, \sigma_i), \qquad i = 1, \dots, 6,$$
+where $\sigma_i = (r_1, \dots, r_{i-1}, p'_i, \dots, p'_5)$. Similarly, we write $\zeta_i$ for the lane coordinates of $Z^{(i)}$: thus $\zeta_0 = (z_a, \z')$, and $\zeta_i = (\alpha, r_1, \dots, r_{i-1}, z'_i, \dots, z'_5)$ for $i \geq 1$.
 
-A claim $D(p_1, \dots, p_n) = v$ is the claim $f(p_1, \dots, p_{n-5}, 1, 0, p_{n-4}, \dots, p_n) = v$.
+Finally, let $m_y$ denote the vector of the products $\prod_j w_j(y)^{x_j}$ indexed by the points $\x$ of the hypercube, and let $w_h(y)$ be the factor attached to the variable $h$. The row at $y$ then consists, for each lane $u$, of
+$$\ip{m_y}{f(\cdot, 0, u)} + w_h(y)\, \ip{m_y}{f(\cdot, 1, u)} .$$
+The entries of $m_y$ are the values at $y$ of a basis of the univariate polynomials of degree less than $2^{n-5}$. Consequently, the vectors $m_y$ attached to at most $2^{n-5}$ distinct points are linearly independent.
 
-\section{Why it hides}
-
-Call $\alpha$ the folding challenge for $a$, and $r_{n-4}, \dots, r_n$ those for $x_{n-4}, \dots, x_n$.
-
-\textbf{The folded polynomial.} It has the variables $x_1, \dots, x_{n-5}$ and $h$. At $h = 1$ it is
-$$(1 + \alpha)\, D(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n) \;+\; \alpha\, S(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n) ,$$
-and at $h = 0$ it is the same with $A_0$ and $A_1$, which are random. One random word would not hide a data word: $(1 + \alpha)\, d + \alpha\, s = d + \alpha\, (d + s)$ gives $d$ back when $d, s \in \K$. But $S(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n)$ is a combination of $32$ random words of $\K$, with weights that span $\E$ over $\K$. So it is uniform in $\E$, and it hides the term in $D$.
-
-\textbf{The sumcheck.} Round one reads $f(p_1, \dots, p_{n-5}, 1, X, p_{n-4}, \dots, p_n) = (1 + X)\, v + X\, S(p_1, \dots, p_n)$: the claimed value and a random one. After it, $a$ is replaced by $\alpha$, and the data only appears as $(1 + \alpha)\, D + \alpha\, S$. This is why $a$ is folded first: folded last, five values of $D$ would leak.
-
-\textbf{The queried rows.} As a polynomial, a lane is (its half $h = 0$) $+\ \What \cdot$ (its half $h = 1$), for a fixed $\What$. Its half $h = 0$ comes from $A_0$ or $A_1$: it is random, of degree below half the lane's size. So the lane's values at the queried points are uniform.
+\textbf{The idea.} A single random value does not hide a value of $D$: for $d$ and $s$ in $\K$, the combination $(1 + \alpha)\, d + \alpha\, s = d + \alpha (d + s)$ reveals $d$. In contrast, $S(\x, \rr)$ combines $32$ random values of $\K$ with weights that span $\E$ over $\K$. It is therefore uniform in $\E$, and it masks $D(\x, \rr)$ in $f_1$. Because $a$ is folded first, the sumcheck sees $D$ only through this masked combination. Finally, the half $h = 0$ of $f$, which is entirely random, masks the queried rows.
 
 \section{Statement}
 
-\textbf{Theorem.} \emph{Take two data tables $D$, $D'$ with the same value at a point, and commit each with fresh random $S$, $A_0$, $A_1$. For all challenges outside a small bad set, the verifier sees the same distribution in both cases.}
+\textbf{The prover.} Given a multilinear polynomial $D$ over $\K$ in $n$ variables, the honest prover commits to the polynomial $f$ of Section 2, built from $D$ and from fresh random $S$, $A_0$, $A_1$. To open $D$ at a point $(\p, \p')$, it opens $f$ at $P = (\p, 1, 0, \p')$ with WHIR. It follows three additional rules. If some coordinate of $Z$ lies in $\K$, it draws fresh random polynomials and commits again. It outputs no proof if one of the folding challenges $\alpha, r_1, \dots, r_5$ lies in $\K$, or if fewer than two of the coordinates $p_1, \dots, p_{n-5}$ lie outside $\K$.
 
-\emph{Why.} For fixed challenges, what the verifier sees is linear in the table. So it is enough to find values of $S$, $A_0$, $A_1$ that, put around $D + D'$, make the verifier see only zeros: adding them to the random words turns one case into the other, and random plus fixed is still random. Such values exist by counting. $S$ cancels the folded polynomial at $h = 1$, with $29$ words to spare for each $x_1, \dots, x_{n-5}$. $A_0$ and $A_1$ cancel it at $h = 0$, and cancel the queried rows. What is left free cancels the sumcheck polynomials and the OOD answer. Each count needs a $\K$-linear map into $\E$ to be onto, which holds when the challenges are not in $\K$ and are not conjugates of each other.
+\textbf{The game.} The hash functions are modelled as independent random oracles, and the permutation of the sponge as an independent random permutation, which the adversary may call in both directions. The adversary makes at most $Q$ calls in total. It first chooses two multilinear polynomials $D$ and $D'$ over $\K$ in $n$ variables. The prover commits to one of them, and the adversary receives the commitment. The adversary then chooses a single point $(\p, \p')$. If $D$ and $D'$ take the same value $v$ at this point, it receives the proof that the committed polynomial takes the value $v$ there, or nothing if the prover outputs none. If the two values differ, it receives nothing.
 
-\section{Fine print}
+\textbf{Theorem.} \emph{Assume that $n \leq 1024$, that the number $t$ of rows queried in the first round is smaller than $2^{n-7}$, and that the code has rate at least $1/16$. Then the view of the adversary when the prover commits to $D$ and its view when the prover commits to $D'$ are at statistical distance at most $(2Q + n + 8) / 2^{191}$.}
 
-\begin{itemize}[itemsep=3pt]
-  \item \textbf{Restart.} Each of the six folding challenges and each coordinate of the OOD point $z$ falls in $\K$ with probability $2^{-128}$. The prover sees it. For $z$ it commits again with new random words, and for a folding challenge it gives no proof.
-  \item \textbf{The point.} Two of $p_1, \dots, p_{n-5}$ must be outside $\K$, or the prover gives no proof. A point drawn by the verifier is fine. A point with all coordinates in $\{0, 1\}$ would leak a data word.
-  \item \textbf{Merkle paths.} They show hashes of rows that were not queried. These rows stay random given what the verifier sees, so their hashes tell nothing.
-  \item \textbf{Formal proof.} Proved in Lean, in the random-permutation model: a distinguisher making $Q$ hash calls has advantage at most $(Q + 2^{35}) / 2^{189} + (Q + 2^{82})^2 / 2^{508}$.
+This is zero knowledge in its indistinguishability form, for a single opening: the commitment and the proof depend on the committed polynomial only through the value $v$.
+
+\section{Proof}
+
+For a point $q$, let $e_q$ denote the vector of the $\eq(q, b)$, so that $\ip{e_q}{g} = g(q)$ for every multilinear polynomial $g$, identified with the vector of its values on the hypercube, and $\varphi(e_q) = e_{\varphi(q)}$. For two vectors $\mu$ and $\nu$ we write $(\mu \otimes \nu)(i, j) = \mu(i)\, \nu(j)$, and $1_k$ denotes the indicator vector of $k$.
+
+\textbf{Lemma 1 (surjectivity).} \emph{Let $e_1, \dots, e_m$ be vectors over $\E$ whose $3m$ conjugates $\varphi^j(e_i)$ are linearly independent. Then the map $s \mapsto (\ip{e_1}{s}, \dots, \ip{e_m}{s})$, from vectors over $\K$ to $\E^m$, is surjective.}
+
+\emph{Proof.} Otherwise some nonzero $\K$-linear form vanishes on the image. Such a form can be written $(\chi_i) \mapsto \sum_i \mathrm{Tr}(\theta_i \chi_i)$ with $\theta \neq 0$, where $\mathrm{Tr} = 1 + \varphi + \varphi^2$. As $s$ has its entries in $\K$, this means that $\ip{\sum_{i,j} \varphi^j(\theta_i)\, \varphi^j(e_i)}{s} = 0$ for all $s$. Hence $\sum_{i,j} \varphi^j(\theta_i)\, \varphi^j(e_i) = 0$, which contradicts the independence of the conjugates. \qed
+
+\textbf{Lemma 2 (independent points).} \emph{(a) If two coordinates of $q$ lie outside $\K$, then $e_q$, $e_{\varphi(q)}$ and $e_{\varphi^2(q)}$ are linearly independent, and the entries of $e_q$ span $\E$ over $\K$. (b) Let $q$ and $\rho$ be points with $N \geq 3$ coordinates such that $\rho_1, \rho_2 \notin \K$, $q_j \neq \rho_j$ for all $j$, $q_2 \neq \varphi(\rho_2)$ and $q_3 \neq \varphi^2(\rho_3)$. For $0 \leq i \leq N$, let $q^{(i)} = (\rho_1, \dots, \rho_i, q_{i+1}, \dots, q_N)$, so that $q^{(0)} = q$ and $q^{(N)} = \rho$. Then the $N + 3$ vectors $e_{q^{(0)}}, \dots, e_{q^{(N)}}$, $e_{\varphi(\rho)}$, $e_{\varphi^2(\rho)}$ are linearly independent.}
+
+\emph{Proof.} Since $\ip{e_s}{g} = g(s)$, a family of vectors $e_s$ is independent as soon as its points can be ordered so that, for each of them, some multilinear polynomial vanishes at all the preceding points but not at the point itself.
+
+(a) Assume that the first two coordinates lie outside $\K$. Each of them then has three distinct conjugates. For the points $q$, $\varphi(q)$, $\varphi^2(q)$, in this order, the polynomials $1$, $X_1 + q_1$ and $(X_1 + q_1)(X_2 + \varphi(q_2))$ have the required property. As for the second assertion, the $\K$-span of the entries of $e_q$ contains $1$, $q_1$, $q_2$ and $q_1 q_2$. If $q_2 \notin \K + \K q_1$, then $(1, q_1, q_2)$ is a basis of $\E$. Otherwise $q_2 = a + b\, q_1$ with $b \neq 0$, so that the span contains $q_1^2$, and $(1, q_1, q_1^2)$ is a basis.
+
+(b) Order the points as $\varphi(\rho)$, $\varphi^2(\rho)$, $q^{(N)}$, \dots, $q^{(0)}$, and use the following polynomials:
+\begin{itemize}
+  \item for $\varphi(\rho)$: $1$; for $\varphi^2(\rho)$: $X_1 + \varphi(\rho_1)$;
+  \item for $q^{(i)}$ with $i \geq 2$: $(X_1 + \varphi(\rho_1))(X_2 + \varphi^2(\rho_2))$, multiplied by $X_{i+1} + \rho_{i+1}$ if $i < N$;
+  \item for $q^{(1)}$: $(X_1 + \varphi(\rho_1))(X_2 + \rho_2)(X_3 + \varphi^2(\rho_3))$;
+  \item for $q^{(0)}$: $(X_1 + \rho_1)(X_2 + \varphi(\rho_2))(X_3 + \varphi^2(\rho_3))$. \qed
 \end{itemize}
+
+\textbf{Lemma 3 (tensor products).} \emph{Let $q$ and $\rho$ be as in Lemma 2(b), and let $\lambda$ be a vector whose three conjugates are linearly independent. Then the conjugates of the vectors $1_k \otimes e_\rho$, for all $k$, and $\lambda \otimes e_{q^{(i)}}$, for $i < N$, are linearly independent.}
+
+\emph{Proof.} Consider a linear relation among these conjugates, and let $R$ be the span of $e_\rho$, $e_{\varphi(\rho)}$ and $e_{\varphi^2(\rho)}$, which is stable under $\varphi$. Reducing the second factor modulo $R$, and using the independence of the $\varphi^j(\lambda)$, we obtain for each $j$ a relation modulo $R$ among the vectors $e_{\varphi^j(q^{(i)})}$ with $i < N$. Applying $\varphi^{-j}$ turns it into a relation among the vectors of Lemma 2(b), which is therefore trivial. The remaining relation only involves the vectors $1_k \otimes e_{\varphi^j(\rho)}$, and is trivial by Lemma 2(a). \qed
+
+\textbf{The linear view as a system of equations.} Fix challenges for which the prover outputs a proof. Thus $\alpha$, $r_1, \dots, r_5$ and all the coordinates of $Z$ lie outside $\K$, as do two coordinates of $\p$. Write $A(\x, u) = f(\x, 0, u)$ for the pair $(A_0, A_1)$ and $B(\x, u) = f(\x, 1, u)$ for the pair $(D, S)$, where $u$ ranges over the $64$ lanes. The linear view of $f$ vanishes if and only if the following four conditions hold.
+\begin{itemize}
+  \item (top) On the half $h = 1$: $f_1(\x, 1) = 0$ for all $\x$, and $T_1 = \dots = T_5 = 0$. This condition only involves $B$.
+  \item (rows) $\ip{m_y}{A(\cdot, u)} = w_h(y)\, \ip{m_y}{B(\cdot, u)}$ for every queried point $y$ and every lane $u$.
+  \item (fold) $\sum_u e_\beta(u)\, A(\x, u) = 0$ for all $\x$, that is, $f_1(\x, 0) = 0$.
+  \item (OOD) $U_0 = \dots = U_5 = 0$. After division by $1 + z_h$, this reads $\ip{e_{\z} \otimes e_{\zeta_i}}{A} = \xi_i$ for $i = 0, \dots, 5$, where $\xi_i \in \E$ depends on $B$.
+\end{itemize}
+Write $m_y = m'_y \otimes m''_y$, where the first factor corresponds to the variables $x_1, x_2$. Since $t < 2^{n-7}$, there exists a nonzero multilinear polynomial $V$ over $\K$ in the variables $x_3, \dots, x_{n-5}$ such that $\ip{m''_y}{V} = 0$ for every queried point $y$. We fix such a $V$, which depends only on the queried points.
+
+\textbf{Good challenges.} We say that the challenges are \emph{good} if the prover outputs a proof and the following conditions hold:
+\begin{itemize}
+  \item $r_j \neq p'_j$ for $j = 1, \dots, 5$, $p'_2 \neq \varphi(r_2)$ and $p'_3 \neq \varphi^2(r_3)$, which are the hypotheses of Lemma 2(b) for $q = \p'$ and $\rho = \rr$;
+  \item $\alpha \neq z_a$, $r_j \neq z'_j$ for $j = 1, \dots, 5$, $z'_1 \neq \varphi(r_1)$ and $z'_2 \neq \varphi^2(r_2)$, which are the hypotheses of Lemma 2(b) for $q = \zeta_0$ and $\rho = \beta$;
+  \item $V(z_3, \dots, z_{n-5}) \neq 0$.
+\end{itemize}
+
+\textbf{Lemma 4 (cancellation).} \emph{Assume that the challenges are good, and let $\delta$ be a multilinear polynomial over $\K$ in $n$ variables. Then there exist $S$, $A_0$, $A_1$ over $\K$ such that the polynomial $f$ built from $\delta$, $S$, $A_0$, $A_1$ has zero linear view.}
+
+\emph{Proof.} We first choose $S$. With $\kappa = (1 + \alpha) / \alpha$, condition (top) reads
+$$\ip{1_{\x} \otimes e_{\rr}}{S} = \kappa\, \delta(\x, \rr) \ \text{ for all } \x, \qquad \ip{e_{\p} \otimes e_{\sigma_i}}{S} = \kappa\, \delta(\p, \sigma_i) \ \text{ for } i = 1, \dots, 5 .$$
+In the notation of Lemma 2(b) with $q = \p'$ and $\rho = \rr$, we have $\sigma_i = q^{(i-1)}$. The conjugates of $e_\p$ are independent by Lemma 2(a), so Lemma 3 and then Lemma 1 provide a solution $S$.
+
+We now choose $A$. As the vectors $m_y$ are independent, some $A^*$ satisfies (rows). Let $\pi(\x) = \sum_u e_\beta(u)\, A^*(\x, u)$. For every queried point $y$ we have $\ip{m_y}{\pi} = w_h(y)\, \ip{m_y}{f_1(\cdot, 1)} = 0$ by (top). Let $(\mu_k)$ be a basis of the space of multilinear polynomials $\mu$ over $\K$ in $\x$ such that $\ip{m_y}{\mu} = 0$ for all queried $y$, and write $\pi = \sum_k \pi_k\, \mu_k$ with $\pi_k \in \E$. We look for $A$ of the form $A^* + \sum_k \mu_k \otimes \gamma_k$, with vectors $\gamma_k$ over $\K$. Any such $A$ satisfies (rows), while (fold) and (OOD) become
+$$\ip{e_\beta}{\gamma_k} = \pi_k \ \text{ for all } k, \qquad \sum_k \mu_k(\z)\, \ip{e_{\zeta_i}}{\gamma_k} = \xi_i + \ip{e_{\z} \otimes e_{\zeta_i}}{A^*} \ \text{ for } i = 0, \dots, 5 .$$
+Here $\zeta_i = q^{(i)}$ for $q = \zeta_0$ and $\rho = \beta$. By Lemma 3 and Lemma 1, this system has a solution provided that the conjugates of $\lambda = (\mu_k(\z))_k$ are independent. Suppose on the contrary that $\sum_j \eta_j\, \varphi^j(\lambda) = 0$ with $\eta \neq 0$. Then $\sum_j \eta_j\, \varphi^j(\mu(\z)) = 0$ for every $\mu$ in the $\K$-span of the $\mu_k$. For every multilinear polynomial $\tau$ over $\K$ in $x_1, x_2$, the product $\tau V$ belongs to this span and takes the value $\tau(z_1, z_2)\, V(z_3, \dots, z_{n-5})$ at $\z$. The values $\tau(z_1, z_2)$ span $\E$ over $\K$ by Lemma 2(a), and $V(z_3, \dots, z_{n-5}) \neq 0$ since the challenges are good. Hence the values $\mu(\z)$ span $\E$, and the polynomial $\eta_0 X + \eta_1 X^{2^{64}} + \eta_2 X^{2^{128}}$ vanishes on all of $\E$. This is impossible, since its degree is smaller than the number of elements of $\E$. \qed
+
+\textbf{Lemma 5 (rows that are not queried).} \emph{Fix $D$, $S$ and challenges for which the prover outputs a proof. Conditioned on the linear view, any guess for a row that is not queried is correct with probability at most $2^{-2752}$. The same bound holds for every row when only $o$ is known.}
+
+\emph{Proof.} Conditioned on the linear view, $A$ is uniformly distributed among the solutions of (rows), (fold) and (OOD), with the right-hand sides determined by the view. Let $y^*$ be the point of the row under consideration, let $\mu$ be a multilinear polynomial over $\K$ in $\x$ such that $\ip{m_y}{\mu} = 0$ for all queried $y$ and $\ip{m_{y^*}}{\mu} = 1$, and let $\gamma$ be a vector over $\K$ such that $\ip{e_\beta}{\gamma} = 0$. Adding $\mu \otimes \gamma$ to $A$ preserves (rows) and (fold), and adds $\gamma$ to the row at $y^*$. Since the entries of $e_\beta$ span $\E$ over $\K$ by Lemma 2(a), these vectors $\gamma$ form a space of dimension $64 - 3$, and (OOD) imposes $6$ conditions over $\E$, that is, $18$ over $\K$. The distribution of the row is therefore invariant under translation by a space of dimension at least $43$ over $\K$, which has $2^{2752}$ elements. When only $o$ is known, the same argument applies with the single condition $U_0 = o$ in place of the system. \qed
+
+\textbf{Proof of the theorem.} We first consider the game in which the prover commits to $D$. Steps 1 and 2 show that, outside a rare event, the digests and the challenges are independent of the random polynomials. Step 3 then compares the games for $D$ and for $D'$.
+
+\emph{Step 1: the Merkle tree.} We say that a row is \emph{revealed} once it has been queried in the proof. Consider the game in which the prover computes the digests of the rows with a second random oracle, independent of the first, and in which a call of the adversary on a row is answered by this second oracle if the row has been revealed, and by the first one otherwise. The adversary can only distinguish the two games by calling the oracle on a row that has not been revealed to it. Before the proof it knows nothing of the rows beyond $o$, and afterwards nothing beyond the linear view. Indeed, two choices of the random polynomials with the same linear view produce the same transcript, hence the same challenges, so that Lemma 5 applies although the challenges depend on these polynomials. As there are at most $2^n$ rows, each call of the adversary falls on such a row with probability at most $2^{n - 2752}$. In the new game, unless two rows coincide, which has probability at most $2^{2n - 4097}$, the digests of the rows that are never queried are uniform and independent of everything else. In particular the root, and therefore $Z$, are independent of the random polynomials.
+
+\emph{Step 2: Fiat-Shamir.} In the opening, the initial state of the sponge is public, and so is $\varepsilon$, which is read from it after one application of the permutation. The argument below holds for every value of $\varepsilon$. The first message written into the rate is the first sumcheck polynomial, whose coefficient of $X^2$ equals
+$$v + S(\p, \p') + \varepsilon\, \big( (1 + z_h)\, (A_0 + A_1)(\z, \z') + z_h\, (D + S)(\z, \z') \big) .$$
+Conditioned on the commitment, this coefficient is uniform in $\E$. When $\varepsilon = 0$, this holds because $S(\p, \p')$ is uniform by Lemmas 1 and 2(a), while $A_0$ makes $o$ uniform for every $S$. When $\varepsilon \neq 0$, it holds because $(A_0 + A_1)(\z, \z')$ remains uniform given $o$, which only determines
+$$(1 + z_a)\, A_0(\z, \z') + z_a\, A_1(\z, \z') .$$
+From this point on, every application of the permutation by the prover, including those made in the search for a nonce, has an input that contains this coefficient, or the capacity of a state produced by an earlier such application. As the prover applies the permutation fewer than $2^{64}$ times, a call of the adversary, in either direction, coincides with one of these applications with probability at most $2^{-192}$. If none does, the states of the sponge are uniform, up to a negligible distance and to the bits fixed by the proofs of work, and they are unknown to the adversary until it receives the proof. Then $\alpha$, $\rr$ and the queries, which are read from these states, are uniform and independent of the random polynomials, of $Z$ and of the point.
+
+\emph{Step 3: the two polynomials.} Apply the first two steps to the game for $D$ and to the game for $D'$. In both, the view of the adversary is a function of the oracles, of the permutation, of the digests of the rows that are never queried, of $v$ and of the linear view. If the prover outputs no proof, the view reduces to the commitment. The root is independent of the random polynomials by Step 1, and $o$ is uniform in $\E$ whatever the committed polynomial. Moreover, the decision to output no proof only depends on the point and on $\alpha$ and $\rr$, which are independent of the polynomials. This part of the view therefore has the same distribution in both games.
+
+Otherwise, each of the $15$ conditions on $\alpha$ and $\rr$ fails with probability at most $2^{-192}$. As for the last condition, $V$ is a nonzero multilinear polynomial in $n - 7$ variables, while each coordinate of $Z$ is uniform in $\E \setminus \K$ and independent of the queries. It therefore fails with probability at most $(n - 7) / (2^{192} - 2^{64})$. Assume now that the challenges are good, and let $\delta = D + D'$, which vanishes at $(\p, \p')$. For each point and each choice of good challenges, fix a triple $S$, $A_0$, $A_1$ given by Lemma 4. Adding it to the random polynomials of the game for $D$ yields random polynomials for $D'$ with the same value $v$ and the same linear view, hence the same commitment, the same point, the same challenges and the same proof. The triple depends on the random polynomials only through the commitment and the challenges, which it leaves unchanged. The map is therefore injective, and by symmetry bijective, so that the two games produce the same distribution.
+
+Summing up, the first two steps cost at most $Q \cdot 2^{n - 2752} + Q \cdot 2^{-192} + 2^{2n - 4097}$ in each of the two games, and the bad challenges at most $(n + 8) / (2^{192} - 2^{64})$. For $n \leq 1024$, the total is smaller than the bound of the theorem. \qed
 
 \end{document}
