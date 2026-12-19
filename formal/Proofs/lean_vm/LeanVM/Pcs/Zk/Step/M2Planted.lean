@@ -27,11 +27,11 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 namespace LeanPcs.Zk.M2
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -276,9 +276,9 @@ theorem quiet_absorbNonce (sp : Sponge) (x : E) : Quiet (absorbNonce lazyOps.per
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x)
 
 /-- A proof-of-work search plants nothing. -/
-theorem quiet_findNonceM (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    Quiet (findNonceM lazyOps.perm bits sp fuel) :=
-  QuietComp.quiet _ (findNonceM_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
+theorem quiet_findNonceBelow (bits : Nat) (sp : Sponge) (fuel : Nat) :
+    Quiet (findNonceBelow lazyOps.perm bits sp fuel) :=
+  QuietComp.quiet _ (findNonceBelow_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ bits sp fuel)
 
 /-- An array of computations that plant nothing plants nothing. -/
@@ -338,7 +338,7 @@ local macro "quiet_steps" : tactic => `(tactic| repeat' first
   | exact quiet_absorb _ _ _
   | exact quiet_squeeze _
   | exact quiet_absorbNonce _ _
-  | exact quiet_findNonceM _ _ _
+  | exact quiet_findNonceBelow _ _ _
   | exact quiet_buildTreeH _ _
   | exact quiet_oodPointWith _ _
   | exact quiet_claimSeedWith _ _ _

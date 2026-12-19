@@ -30,7 +30,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (prodRound)
+open LeanVM.Prover (prodRound grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -65,7 +65,7 @@ answers of one capacity of 512 bits (the square of the calls over `2^512`, at mo
 noncomputable def freshError (Q : Nat) : ℝ :=
   ((Q : ℝ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℝ) + 2 ^ 36) / 2 ^ 309
 
-/-- **A proof of work of the opening finds no nonce**: each of the `proverFuel = 2^25` nonces of
+/-- **A proof of work of the opening finds no nonce**: each of the `grindTries = 2^25` nonces of
 a search gives a fresh answer, which passes a proof of work of at most 17 bits with probability
 at least `2^-17`; a search fails with probability at most `(1 - 2^-17)^(2^25) ≤ 2^-369`, and an
 opening makes fewer than `2^6` searches. -/

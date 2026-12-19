@@ -21,6 +21,8 @@ So the six fold challenges of level `0` that `OpenCause` reads from the driver a
 
 namespace LeanPcs.Zk
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
@@ -173,10 +175,10 @@ theorem gameEnv_iop_heard {choice : ZeroKnowledgeChoice} (m : Move Word)
   have h := gameEnv_support _ g s hz
   have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR
       ((fun y : m.Answer × LazyDriver (List E) ↦ (y.1, ({ g with driver := y.2 } :
-        GameState choice.n))) <$> (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) m).run g.driver)
+        GameState choice.n))) <$> (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) m).run g.driver)
         s.1 s.2) := h
   obtain ⟨y, hy, hyz⟩ := mem_support_runR_map h'
-  have := driveLazy_heard_append proverFuel (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
+  have := driveLazy_heard_append grindTries (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
   have e2 := congrArg (fun t ↦ t.1.1.2.driver.heard) hyz
   have e1 := congrArg (fun t ↦ t.1.1.1) hyz
   exact e2.trans (this.trans (by rw [e1.symm.trans rfl]))

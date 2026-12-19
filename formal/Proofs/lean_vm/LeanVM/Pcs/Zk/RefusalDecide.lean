@@ -18,7 +18,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (stackWordFast)
+open LeanVM.Prover (stackWordFast grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -62,7 +62,7 @@ theorem gameEnv_iop_decide {choice : ZeroKnowledgeChoice} (m : Move Word)
   have h := gameEnv_support _ g s hz
   have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR
       ((fun y : m.Answer × LazyDriver (List E) ↦ (y.1, ({ g with driver := y.2 } :
-        GameState choice.n))) <$> (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) m).run g.driver)
+        GameState choice.n))) <$> (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) m).run g.driver)
         s.1 s.2) := h
   obtain ⟨y, -, hyz⟩ := mem_support_runR_map h'
   exact congrArg (fun t ↦ t.1.1.2.decide) hyz

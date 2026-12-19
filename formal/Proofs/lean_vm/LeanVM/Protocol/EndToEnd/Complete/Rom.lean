@@ -136,7 +136,7 @@ theorem missProb_pow_le : missProb Whir.queryGrindingBits ^ (2 ^ 25) ≤ (2 : �
   have h := missProb_pow_four_le Whir.queryGrindingBits 64
   rwa [show 2 ^ Whir.queryGrindingBits * 4 * 64 = 2 ^ 25 by decide] at h
 
-/-- **The numbers**: at a fuel of `2^25` nonces per proof of work, the completeness error is
+/-- **The numbers**: at `grindTries = 2^25` nonces per proof of work, the completeness error is
 below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `17` bits with
 probability `(1 - 2^-17)^(2^25) ≤ 2^-320` (`missProb_pow_four_le`). -/
 theorem completenessError_two_pow_25_le :

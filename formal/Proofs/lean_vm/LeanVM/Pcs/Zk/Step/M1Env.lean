@@ -20,11 +20,11 @@ support of one move.
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceM_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -219,9 +219,9 @@ theorem hashOnly_absorbNonce (sp : Sponge) (x : E) : HashOnly (absorbNonce lazyO
   HashComp.hashOnly _ (absorbNonce_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp x)
 
-theorem hashOnly_findNonceM (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    HashOnly (findNonceM lazyOps.perm bits sp fuel) :=
-  HashComp.hashOnly _ (findNonceM_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
+theorem hashOnly_findNonceBelow (bits : Nat) (sp : Sponge) (fuel : Nat) :
+    HashOnly (findNonceBelow lazyOps.perm bits sp fuel) :=
+  HashComp.hashOnly _ (findNonceBelow_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
     (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH bits sp fuel)
 
 theorem hashOnly_arrayMapM {γ δ : Type} (f : γ → OracleComp LSpec δ) (hf : ∀ a, HashOnly (f a))
@@ -267,7 +267,7 @@ local macro "hash_steps" : tactic => `(tactic| repeat' first
   | with_reducible exact hashOnly_absorb _ _ _
   | with_reducible exact hashOnly_squeeze _
   | with_reducible exact hashOnly_absorbNonce _ _
-  | with_reducible exact hashOnly_findNonceM _ _ _
+  | with_reducible exact hashOnly_findNonceBelow _ _ _
   | with_reducible exact hashOnly_buildTreeH _ _
   | with_reducible refine HashOnly.bind ?_ fun _ ↦ ?_
   | split)
@@ -371,11 +371,11 @@ theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Ve
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
 theorem logs_gameMove_iop (choice : ZeroKnowledgeChoice) (mv : Move Word)
     (g : GameState choice.n) {R : mv.Answer × LazyDriver (List E) → List LazyEvent → Prop}
-    (h : Logs ((driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) mv).run g.driver) R) :
+    (h : Logs ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) R) :
     Logs ((gameMove choice (.iop mv)).run g) fun y w ↦
       ∃ a, (a.1, { g with driver := a.2 }) = y ∧ R a w := by
   show Logs ((fun y ↦ (y.1, { g with driver := y.2 })) <$>
-    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) mv).run g.driver) _
+    (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) _
   exact h.map _
 
 /-- A move of the game other than a `query` and a `rows` move of the script appends queries of
@@ -424,10 +424,10 @@ theorem gameMove_query_run (choice : ZeroKnowledgeChoice) (g : GameState choice.
       (gameMove choice (.iop .query)).run g = pure (v.1, { g with driver := v.2 }) ∧
         ∀ ps : List Nat, v.1 = ((0, ps) : Move.Answer (Move.query : Move Word)) →
           ps = [] ∨ Awaiting v.2 ps := by
-  obtain ⟨v, hv, hprop⟩ := driveLazy_query proverFuel g.driver
+  obtain ⟨v, hv, hprop⟩ := driveLazy_query grindTries g.driver
   refine ⟨v, ?_, hprop⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-    (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) .query).run g.driver = _
+    (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .query).run g.driver = _
   rw [hv]
   rfl
 
@@ -461,7 +461,7 @@ theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q :
     by_cases hrows : ∃ opened, q = .iop (.rows opened)
     · obtain ⟨opened, rfl⟩ := hrows
       obtain ⟨w, hw, -, -, hall, -⟩ :=
-        logs_gameMove_iop choice _ s.1 (logs_rows proverFuel opened s.1.driver) _ _ hz'
+        logs_gameMove_iop choice _ s.1 (logs_rows grindTries opened s.1.driver) _ _ hz'
       exact ⟨w, hw, .inr hall⟩
     · obtain ⟨w, hw, hall⟩ := hashOnly_gameMove choice q hq
         (fun opened h ↦ hrows ⟨opened, h⟩) s.1 _ _ hz'
@@ -475,7 +475,7 @@ theorem envInv_step (choice : ZeroKnowledgeChoice) (τ : GHistory choice.n) (q :
     · rcases h.2 τ₀ ps hτ with rfl | hawait
       · simp at hrow
       · obtain ⟨w', hw', -, -, -, hmem⟩ :=
-          logs_gameMove_iop choice _ s.1 (logs_rows proverFuel opened s.1.driver) _ _ hz'
+          logs_gameMove_iop choice _ s.1 (logs_rows grindTries opened s.1.driver) _ _ hz'
         have hww : w = w' := List.append_cancel_left (hw.symm.trans hw')
         rw [hww]
         exact List.mem_append_right _ (hmem ps hawait row hrow)

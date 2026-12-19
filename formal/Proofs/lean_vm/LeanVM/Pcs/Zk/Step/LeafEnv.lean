@@ -59,7 +59,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open Rpm.Free (Trace)
@@ -175,7 +175,7 @@ local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
   | with_reducible refine Keeps.bind (hashOnly_absorb _ _ _) fun _ ↦ ?_
   | with_reducible refine Keeps.bind (hashOnly_squeeze _) fun _ ↦ ?_
   | with_reducible refine Keeps.bind (hashOnly_absorbNonce _ _) fun _ ↦ ?_
-  | with_reducible refine Keeps.bind (hashOnly_findNonceM _ _ _) fun _ ↦ ?_
+  | with_reducible refine Keeps.bind (hashOnly_findNonceBelow _ _ _) fun _ ↦ ?_
   | with_reducible refine Keeps.bind (hashOnly_buildTreeH _ _) fun _ ↦ ?_
   | split)
 
@@ -257,14 +257,14 @@ theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.
     exact Keeps.bind (hashOnly_plantStep _ _) fun _ ↦ keeps_pure ⟨hg, trivial⟩
   | announce o => exact keeps_announce_hiding c hvalid o g
   | iop mv =>
-    have hk := keeps_driveLazy proverFuel (c.n - 4 + c.logInvRate) mv g.driver hg
+    have hk := keeps_driveLazy grindTries (c.n - 4 + c.logInvRate) mv g.driver hg
     cases mv with
     | query =>
-      obtain ⟨v, hv, hprop⟩ := driveLazy_query proverFuel g.driver
+      obtain ⟨v, hv, hprop⟩ := driveLazy_query grindTries g.driver
       have hrun : (gameMove (hidingChoice c) (.iop .query)).run g =
           pure (v.1, { g with driver := v.2 }) := by
         show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-          (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) .query).run g.driver = _
+          (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .query).run g.driver = _
         rw [hv]
         rfl
       rw [hv] at hk

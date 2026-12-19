@@ -152,7 +152,8 @@ fn open_commitment(
     ood: StackClaim,
 ) {
     let ring = opening.into_pcs_claims(0);
-    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[ood], &ring);
+    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[ood], &ring)
+        .unwrap();
 }
 
 fn verify(shape: Shape, proof: &[u8]) -> Result<(), VerifierError> {

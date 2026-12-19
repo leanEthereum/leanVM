@@ -2,6 +2,7 @@ module
 
 public import Spec.Schemes.LeanPcsProver
 public import Common.MonadMorphism
+public import LeanVM.Protocol.WithHash
 
 /-!
 # leanPCS through a monad morphism
@@ -17,7 +18,7 @@ namespace LeanPcs.Natural
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (findNonceM)
+open LeanVM.Prover (findNonceBelow)
 open LeanPcs
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
@@ -70,9 +71,16 @@ theorem searchM_natural (bits : Nat) (sp : Sponge) : ∀ (start count : Nat),
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with a proof-of-work search. -/
-theorem findNonceM_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
-    φ (findNonceM π bits sp fuel) = findNonceM (fun x ↦ φ (π x)) bits sp fuel :=
+theorem findNonceBelow_natural (bits : Nat) (sp : Sponge) (fuel : Nat) :
+    φ (findNonceBelow π bits sp fuel) = findNonceBelow (fun x ↦ φ (π x)) bits sp fuel :=
   searchM_natural φ hpure hbind π bits sp 0 fuel
+
+omit [LawfulMonad m] [LawfulMonad n] in
+/-- A monad morphism commutes with the specification's proof-of-work search. -/
+theorem findNonceM_natural (bits : Nat) (sp : Sponge) :
+    φ (LeanVM.Prover.findNonceM π bits sp) =
+      LeanVM.Prover.findNonceM (fun x ↦ φ (π x)) bits sp :=
+  findNonceBelow_natural φ hpure hbind π bits sp LeanVM.Prover.grindTries
 
 /-- A monad morphism commutes with `Array.mapM`. -/
 theorem arrayMapM_natural {α β : Type} (f : α → m β) (arr : Array α) :
@@ -232,10 +240,10 @@ theorem buildTreeM_natural (height : Nat) (word : Word) :
     hashLeafWith_natural φ hpure hbind, levelsM_natural φ hpure hbind]
 
 /-- A monad morphism commutes with the prover's run. -/
-theorem runFrom_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
+theorem runFrom_natural {A B : Type} (P : VerifierProgram A) :
     ∀ (S : Option (LeanVM.Prover.Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
-      φ (Prover.runFrom π fuel P S sp cs) =
-        Prover.runFrom (fun x ↦ φ (π x)) fuel P S sp cs := by
+      φ (Prover.runFrom π P S sp cs) =
+        Prover.runFrom (fun x ↦ φ (π x)) P S sp cs := by
   induction P with
   | ret a => intro S sp cs; exact hpure _
   | fail => intro S sp cs; exact hpure _
@@ -274,9 +282,9 @@ theorem commit_natural (shape : Shape) (words : Vector K (2 ^ shape.n)) :
 
 /-- **A monad morphism commutes with the opening.** -/
 theorem prove_natural {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
-    φ (Prover.prove π committed point fuel) =
-      Prover.prove (fun x ↦ φ (π x)) committed point fuel := by
+    (point : Vector E shape.n) :
+    φ (Prover.prove π committed point) =
+      Prover.prove (fun x ↦ φ (π x)) committed point := by
   unfold Prover.prove
   split
   · simp only [hbind, oodPointWith_natural φ hpure hbind, claimSeedWith_natural φ hpure hbind,
@@ -305,9 +313,9 @@ theorem zkCommit_natural {k : Nat} (logInvRate : Nat) (data : Vector K (2 ^ k)) 
 
 /-- A monad morphism commutes with the opening in the zero-knowledge layout. -/
 theorem zkProve_natural {k logInvRate : Nat} (committed : Prover.Committed ⟨k + 2, logInvRate⟩)
-    (p : Vector E k) (fuel : Nat) :
-    φ (Prover.Zk.prove π committed p fuel) =
-      Prover.Zk.prove (fun x ↦ φ (π x)) committed p fuel := by
+    (p : Vector E k) :
+    φ (Prover.Zk.prove π committed p) =
+      Prover.Zk.prove (fun x ↦ φ (π x)) committed p := by
   simp only [Prover.Zk.prove]
   split
   · simp only [hpure]

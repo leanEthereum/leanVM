@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Complete.ZkRefusal
 public import LeanVM.Pcs.Complete.ZkUnfold
-public import Security.LeanPcsZeroKnowledge
+public import Security.LeanPcs
 
 /-!
 # The refusals of the honest prover, read in the zero-knowledge game
@@ -20,6 +20,8 @@ distinguisher makes the adversary's calls and no other (`refusalDistinguisher_ca
 @[expose] public section
 
 namespace LeanPcs.Complete
+
+open LeanVM.Prover (grindTries)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
@@ -129,7 +131,7 @@ def realAfter (choice : ZeroKnowledgeChoice) : Rpm.Comp Bool := do
     | none => pure false
     | some committed =>
       let (p, decide) ← choice.choosePoint committed.commitment
-      decide (← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel)
+      decide (← Prover.Zk.prove Rpm.queryPermutation committed p)
   else
     pure false
 
@@ -175,7 +177,7 @@ theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
         Rpm.toOracleComp (choice.choosePoint c.commitment) >>= fun p ↦
           if Zk.hides p then
             simulateQ keccakCallsOverQueryPermutation
-              (proveLog callKeccakF1600 c (Zk.point p) proverFuel) >>= fun r ↦ oTail c p r.1
+              (proveLog callKeccakF1600 c (Zk.point p) grindTries) >>= fun r ↦ oTail c p r.1
           else pure true := by
   simp only [refusalChoice, hV, ↓reduceIte]
   unfold realAfter refusalPoint
@@ -185,7 +187,7 @@ theorem toOracleComp_realAfter_refusal (choice : ZkCompletenessChoice)
   · rfl
   · simp only [Rpm.toOracleComp_bind, bind_map_left]
     refine bind_congr fun p ↦ ?_
-    rw [toOracleComp_zkProve c p proverFuel, zkProve_unfold callKeccakF1600 c p proverFuel]
+    rw [toOracleComp_zkProve c p, zkProve_unfold callKeccakF1600 c p]
     by_cases hh : Zk.hides p = true
     · simp only [hh, ↓reduceIte, simulateQ_bind, bind_assoc]
       refine bind_congr fun r ↦ ?_

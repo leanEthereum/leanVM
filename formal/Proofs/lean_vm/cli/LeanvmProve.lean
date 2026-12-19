@@ -6,7 +6,7 @@ import LeanVM.Cli.Common
 /-!
 # `leanvm-prove`: the statement's honest prover on a program, an input and a trace
 
-`lake exe leanvm-prove <case dir> [fuel]` reads, from the case directory
+`lake exe leanvm-prove <case dir>` reads, from the case directory
 (`scripts/export-prover-traces-rust.sh` writes them):
 
 * `bytecode.bin`: the program's bytecode table (the sixteen slots of every instruction, slot by
@@ -16,8 +16,7 @@ import LeanVM.Cli.Common
 * `trace.txt`: `<log2 cells> <steps> <rate>`;
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
-compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
-`fuel` nonces per proof of work (default `2^64`, every `u64` nonce the Rust's search tries), and
+compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), and
 writes the proof, its bytes, in the case directory as `lean_proof.bin`, which `leanvm-verify` and
 the Rust verifier read.
 
@@ -31,8 +30,7 @@ namespace LeanvmProve
 
 def main (args : List String) : IO UInt32 := do
   match args with
-  | dir :: rest =>
-    let fuel := (rest.head?.bind String.toNat?).getD (2 ^ 64)
+  | [dir] =>
     let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
     let some words := LeanVM.Cli.wordsOfBytes (← IO.FS.readBinFile (dir ++ "/bytecode.bin"))
       | do IO.eprintln "bad bytecode"; return 2
@@ -49,17 +47,17 @@ def main (args : List String) : IO UInt32 := do
     unless mem.size = 2 ^ κ do IO.eprintln "the memory is not 2^κ cells"; return 2
     let t : Execution prog := ⟨κ, fun i ↦ mem.getD i.val 0, steps⟩
     let start ← IO.monoMsNow
-    let some proof := LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ fuel
+    let some proof := LeanVM.Prover.prove (m := Id) keccakF1600 prog input t ρ
       | do
         IO.eprintln s!"{dir}: no proof (the trace is no valid execution within the cap, the rate \
-          is invalid, or a proof of work found no nonce below {fuel})"
+          is invalid, or a proof of work found no nonce below {LeanVM.Prover.grindTries})"
         return 1
     IO.FS.writeBinFile (dir ++ "/lean_proof.bin") ⟨proof.toArray⟩
     let stop ← IO.monoMsNow
     IO.println s!"{dir}: {proof.length} bytes, {(stop - start).toFloat / 1000} s"
     return 0
   | _ =>
-    IO.eprintln "usage: leanvm-prove <case dir> [fuel]"
+    IO.eprintln "usage: leanvm-prove <case dir>"
     return 2
 
 end LeanvmProve

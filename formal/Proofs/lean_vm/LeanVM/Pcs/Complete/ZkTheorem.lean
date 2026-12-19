@@ -23,6 +23,8 @@ experiment, the transfer to the two random oracles, the proof-of-work potential.
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile.Rom
 open LeanVM.RpmVcv
 open OracleComp OracleSpec
@@ -90,13 +92,13 @@ theorem zkRefusalBound_nonneg (Q : ℕ) : 0 ≤ zkRefusalBound Q := by
 /-- **The errors of the cut fit `zkGrindBound`.** -/
 theorem zk_errors_le (Q : Nat) :
     ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) *
-        missProb Whir.queryGrindingBits ^ proverFuel +
+        missProb Whir.queryGrindingBits ^ grindTries +
       rpmError (Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 77) ≤
     ENNReal.ofReal (zkGrindBound Q : ℝ) := by
   have hb : Whir.queryGrindingBits = 17 := by decide
-  have hf : proverFuel = 2 ^ 17 * 4 * 64 := by decide
+  have hf : grindTries = 2 ^ 17 * 4 * 64 := by decide
   have hz : zkAttempts = 2 := rfl
-  have hm : missProb Whir.queryGrindingBits ^ proverFuel ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
+  have hm : missProb Whir.queryGrindingBits ^ grindTries ≤ (2 : ℝ≥0∞)⁻¹ ^ 320 :=
     hb ▸ hf ▸ missProb_pow_four_le 17 64
   have hq : ((Q + (zkAttempts * 2 ^ 41 + 2 ^ 60) + 2 ^ 47 : Nat) : ℝ≥0∞) ≤ Q + 2 ^ 62 := by
     exact_mod_cast (by rw [hz]; omega :

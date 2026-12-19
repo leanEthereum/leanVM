@@ -34,7 +34,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -207,7 +207,7 @@ def driveLazy (fuel : Nat) (fallback : History → Nat × List Nat) {A : Type} :
     | _, _, _ => pure ((1 : E), d.stop.hear .sample (1 : E))
   | .grind => fun d ↦ match d.stopped, d.awaiting, d.program with
     | false, false, .grind bits k => do
-      match ← findNonceM ops.perm bits d.sponge fuel with
+      match ← findNonceBelow ops.perm bits d.sponge fuel with
       | none => pure ((), LazyDriver.hear { d with stopped := true, failed := true } .grind ())
       | some n => do
         let (_, sponge) ← absorbNonce ops.perm d.sponge n
@@ -281,7 +281,7 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let (_, driver) ←
     (((stopScript 1 Whir.initialFold prover).moves id
         [stackWordFast shape.n shape.logInvRate table.toArray]).interp
-      (driveLazy ops proverFuel fun _ ↦ (0, []))).run start
+      (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
   let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
     | pure (none, driver.heard)

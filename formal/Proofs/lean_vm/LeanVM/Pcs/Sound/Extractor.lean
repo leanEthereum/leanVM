@@ -8,7 +8,7 @@ public import LeanVM.Protocol.Compile.Rom.Extract
 /-!
 # leanPCS's commit-time extractor
 
-The straight-line extractor of `LeanPcs.Extraction` (`Security/LeanPcsSoundness.lean`) and the
+The straight-line extractor of `LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
 events outside which it is correct given the static condition (`Static`, `Pcs/Sound/Cert.lean`).
 
 ## The extractor

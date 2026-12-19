@@ -951,7 +951,7 @@ def grind_check(lane, tabs, nbits: Const):
     # 0 < nbits < 64). That lane is rebuilt from windows of its bits at and above nbits
     # only, which IS the claim. The windows are WIN_TAB_BITS wide but the top one, each
     # range checked and read as its bit pattern, then joined by Horner in x, which is GEN:
-    # no shift leaves the limb. The honest prover searches the u64 nonces while
+    # no shift leaves the limb. The honest prover searches the smallest nonces while
     # verification permits the full field: each candidate still costs one permutation and
     # passes with probability 2^-nbits.
     n_win = (BASE_FIELD_BITS - nbits + WIN_TAB_BITS - 1) // WIN_TAB_BITS

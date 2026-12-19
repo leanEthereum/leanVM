@@ -23,7 +23,7 @@ open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
@@ -177,7 +177,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (2 ^ n)) :
 and the caches related. -/
 theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
     (cm : Committed ⟨n + 2, r⟩) (lc : LazyCommitted n) (p : Vector E n) :
-    Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p proverFuel)
+    Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p grindTries)
       (lazyProve lazyOps (realPick n data) r lc p
         (multilinearEval (data.toList.map ofK) p.toList))
       (fun c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 (some cm) (some lc))
@@ -216,7 +216,7 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkValid n r) (data : Vector K (2 ^ n))
       (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.1 hl (Zk.table data lc.masks)
         (Zk.point p).toList oodPoint (by simp) (length_oodPointWith hood)
         (multilinearEval (data.toList.map ofK) p.toList) lc.commitment.oodValue)
-    have hwalk := Coupled.walk proverFuel (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
+    have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
       (stopScript 1 Whir.initialFold
         (proveWhir (first :: rest) (n + 2) (Zk.table data lc.masks).toArray (Zk.point p).toList
           oodPoint))

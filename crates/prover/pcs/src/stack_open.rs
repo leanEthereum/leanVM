@@ -51,7 +51,7 @@
 
 use std::borrow::Cow;
 
-use fiat_shamir_prover::ProverState;
+use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
@@ -138,6 +138,10 @@ impl RingSwitchOpen {
 /// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
 /// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
 /// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
 pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     log_n: usize,
@@ -146,7 +150,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     point_claims: &[StackClaim],
     ring: &RingSwitchOpen,
-) {
+) -> Result<(), GrindFailed> {
     let qkeccak_len = 1usize << ring.qkeccak_vars();
     assert!(
         ring.offset.is_multiple_of(qkeccak_len),
@@ -228,7 +232,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         prover_data.into(),
         lanes,
         ps,
-    );
+    )
 }
 
 /// One opening of [`open_points`]: its transcript, its claims, their batching scalars, which the caller sampled after
@@ -251,13 +255,17 @@ pub struct PointOpening<'p> {
 ///
 /// If an opening has more than [`MAX_STACKED_CLAIMS`] claims, a claim outside the stack, or not one scalar and one
 /// projection per claim.
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
 pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     oracle: impl Into<Oracle<'a, N, H>>,
     stack: impl Into<Cow<'a, [F64]>>,
     carried_lanes: usize,
     openings: &mut [PointOpening<'_>],
-) {
+) -> Result<(), GrindFailed> {
     let (oracle, stack) = (oracle.into(), stack.into());
     let log_n = config.log_n;
     let lane_vars = log_n - config.folds[0];
@@ -296,9 +304,9 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     if let [_] = bases[..] {
         let (basis, target, ps) = bases.pop().expect("one opening");
         let prove = super::whir::recursive_prover_with_prepared_basis;
-        prove(config, log_n, stack, basis, target, oracle, carried_lanes, ps);
+        prove(config, log_n, stack, basis, target, oracle, carried_lanes, ps)
     } else {
-        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes);
+        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes)
     }
 }
 

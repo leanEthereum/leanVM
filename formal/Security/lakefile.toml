@@ -21,5 +21,4 @@ name = "Security"
 srcDir = ".."
 globs = ["Security.Probability", "Security.LeanVmSoundness", "Security.LeanVmCompleteness",
   "Security.CostMachine", "Security.GuestSoundness", "Security.GuestCompleteness",
-  "Security.Theorems", "Security.Corollaries", "Security.LeanPcsSoundness",
-  "Security.LeanPcsCompleteness", "Security.LeanPcsZeroKnowledge"]
+  "Security.Theorems", "Security.Corollaries", "Security.LeanPcs"]

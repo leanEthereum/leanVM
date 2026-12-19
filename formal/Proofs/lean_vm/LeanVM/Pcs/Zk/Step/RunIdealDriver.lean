@@ -39,7 +39,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (prodRound)
+open LeanVM.Prover (prodRound grindTries)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
@@ -716,7 +716,7 @@ variable (fb : History → Nat × List Nat)
 /-- **A scalar sent**: absorbed by the driver, read by the ideal driver. -/
 theorem stepLe_send (x : E) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb (.send x)).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb (.send x)).run d)
       ((driveIdeal fb (.send x)).run d') s c := by
   obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
   obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
@@ -748,7 +748,7 @@ theorem stepLe_send (x : E) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim
 challenge that a proof of work left. -/
 theorem stepLe_sample {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb .sample).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb .sample).run d)
       ((driveIdeal fb .sample).run d') s c := by
   obtain ⟨program, ⟨state, pending, ground⟩, trees, front, back, heard, awaiting, stopped,
     failed⟩ := d
@@ -794,7 +794,7 @@ theorem stepLe_sample {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c :
 by the ideal driver. -/
 theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim}
     {c : RomCache} (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb (.commit word)).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb (.commit word)).run d)
       ((driveIdeal fb (.commit word)).run d') s c := by
   obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
   obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
@@ -841,7 +841,7 @@ theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s 
 /-- **An opening asked**: the positions named, by both drivers alike. -/
 theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb .query).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb .query).run d)
       ((driveIdeal fb .query).run d') s c := by
   obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
   obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
@@ -879,7 +879,7 @@ theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
 for both. -/
 theorem stepLe_rows (opened : List (List K)) {M r : Nat} {d d' : LazyDriver (List E)}
     {s : RomSim} {c : RomCache} (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb (.rows opened)).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb (.rows opened)).run d)
       ((driveIdeal fb (.rows opened)).run d') s c := by
   obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
   obtain ⟨program', sp', trees', front', back', heard', awaiting', stopped', failed'⟩ := d'
@@ -1075,16 +1075,16 @@ theorem missProb_add (bits : Nat) : (2⁻¹ : ℝ≥0∞) ^ bits + Rom.missProb 
 /-- A nonce fails with probability at most one. -/
 theorem missProb_le_one (bits : Nat) : Rom.missProb bits ≤ 1 := tsub_le_self
 
-/-- **A search of `proverFuel` nonces for a proof of work of at most `Whir.queryGrindingBits`
+/-- **A search of `grindTries` nonces for a proof of work of at most `Whir.queryGrindingBits`
 bits finds none with probability at most `2^-320`.** -/
 theorem missProb_fuel_le {bits : Nat} (h : bits ≤ Whir.queryGrindingBits) :
-    Rom.missProb bits ^ proverFuel ≤ 1 / 2 ^ 320 := by
+    Rom.missProb bits ^ grindTries ≤ 1 / 2 ^ 320 := by
   have h17 : bits ≤ 17 := h
   have hm : Rom.missProb bits ≤ Rom.missProb 17 := by
     unfold Rom.missProb
     exact tsub_le_tsub_left
       (pow_le_pow_right_of_le_one' (ENNReal.inv_le_one.mpr one_le_two) h17) 1
-  have hf : proverFuel = 2 ^ 17 * 4 * 64 := by norm_num [proverFuel]
+  have hf : grindTries = 2 ^ 17 * 4 * 64 := by norm_num [grindTries]
   have e5 : 5 * 64 = 320 := by norm_num
   rw [hf]
   refine (pow_le_pow_left₀ bot_le hm _).trans ((Rom.missProb_pow_four_le 17 64).trans
@@ -1205,7 +1205,7 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
       runS (absorbNonce lazyOps.perm sp x) s' c' =
         pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
       Pr{let b ← Kr (some x) s' c'}[b] ≤ Pr{let b ← Gi (challengeOf u)}[b] + ε) :
-    Pr{let b ← runS (LeanVM.Prover.findNonceM lazyOps.perm bits sp fuel) s c >>=
+    Pr{let b ← runS (LeanVM.Prover.findNonceBelow lazyOps.perm bits sp fuel) s c >>=
         fun w ↦ Kr w.1.1 w.1.2 w.2}[b] ≤
       Pr{let b ← ($ᵗ E) >>= Gi}[b] + ε + fuel * callErr (M + 1 + fuel) +
         Rom.missProb bits ^ fuel + callErr M := by
@@ -1236,35 +1236,35 @@ theorem grind_le (bits : Nat) (hbits : bits ≤ 64) (fuel : Nat) (hfuel1 : 1 ≤
       fun m u' s'' c'' _ _ hsz hq hl hfa ↦
         hpass _ u' s'' c'' hsz hfa (runS_absorbNonce_hit hq _ c'' hl)).trans le_self_add
 
-/-- **A search of `proverFuel` nonces is paid from the budget**: its calls, the probability that
+/-- **A search of `grindTries` nonces is paid from the budget**: its calls, the probability that
 it finds no nonce, and the error after it. -/
 theorem herr_grind {bits : Nat} (hb : bits ≤ Whir.queryGrindingBits) {M r : Nat}
-    (hr : 2 * proverFuel + 2 ≤ r) :
-    herr (M + 1 + proverFuel) (r - (2 * proverFuel + 2)) +
-        (proverFuel * callErr (M + 1 + proverFuel) +
-          (Rom.missProb bits ^ proverFuel + callErr M)) ≤ herr M r := by
+    (hr : 2 * grindTries + 2 ≤ r) :
+    herr (M + 1 + grindTries) (r - (2 * grindTries + 2)) +
+        (grindTries * callErr (M + 1 + grindTries) +
+          (Rom.missProb bits ^ grindTries + callErr M)) ≤ herr M r := by
   have hm := missProb_fuel_le hb
-  obtain ⟨r', rfl⟩ : ∃ r', r = r' + (2 * proverFuel + 2) := ⟨r - (2 * proverFuel + 2), by omega⟩
+  obtain ⟨r', rfl⟩ : ∃ r', r = r' + (2 * grindTries + 2) := ⟨r - (2 * grindTries + 2), by omega⟩
   rw [Nat.add_sub_cancel]
   have h' := herr_step
-    (a := 3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2)) (b := 1) (M := M)
-    (r := r' + (2 * proverFuel + 2)) (M' := M + 1 + proverFuel) (r' := r')
-    (Nat.le.intro (k := r' * (3 * proverFuel + 3) + (2 * proverFuel + 2) * (3 * r') +
-      3 * proverFuel * M + 9 * proverFuel * proverFuel + 27 * proverFuel + 3 * M + 18)
+    (a := 3 * M + 2 + grindTries * (3 * (M + 1 + grindTries) + 2)) (b := 1) (M := M)
+    (r := r' + (2 * grindTries + 2)) (M' := M + 1 + grindTries) (r' := r')
+    (Nat.le.intro (k := r' * (3 * grindTries + 3) + (2 * grindTries + 2) * (3 * r') +
+      3 * grindTries * M + 9 * grindTries * grindTries + 27 * grindTries + 3 * M + 18)
       (by ring)) (by omega)
-  have ecall : (proverFuel : ℝ≥0∞) * callErr (M + 1 + proverFuel) + callErr M =
-      ((3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 := by
+  have ecall : (grindTries : ℝ≥0∞) * callErr (M + 1 + grindTries) + callErr M =
+      ((3 * M + 2 + grindTries * (3 * (M + 1 + grindTries) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 := by
     rw [callErr, callErr, ← mul_div_assoc, ← ENNReal.add_div]
     exact congrArg (· / (2 : ℝ≥0∞) ^ 512) (by push_cast; ring)
-  calc herr (M + 1 + proverFuel) r' + (proverFuel * callErr (M + 1 + proverFuel) +
-        (Rom.missProb bits ^ proverFuel + callErr M))
-      = (proverFuel * callErr (M + 1 + proverFuel) + callErr M) +
-          Rom.missProb bits ^ proverFuel + herr (M + 1 + proverFuel) r' := by ring
-    _ ≤ ((3 * M + 2 + proverFuel * (3 * (M + 1 + proverFuel) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 +
-          ((1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + herr (M + 1 + proverFuel) r' := by
+  calc herr (M + 1 + grindTries) r' + (grindTries * callErr (M + 1 + grindTries) +
+        (Rom.missProb bits ^ grindTries + callErr M))
+      = (grindTries * callErr (M + 1 + grindTries) + callErr M) +
+          Rom.missProb bits ^ grindTries + herr (M + 1 + grindTries) r' := by ring
+    _ ≤ ((3 * M + 2 + grindTries * (3 * (M + 1 + grindTries) + 2) : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+          ((1 : ℕ) : ℝ≥0∞) / 2 ^ 320 + herr (M + 1 + grindTries) r' := by
         rw [ecall, Nat.cast_one]
         exact add_le_add (add_le_add le_rfl hm) le_rfl
-    _ ≤ herr M (r' + (2 * proverFuel + 2)) := h'
+    _ ≤ herr M (r' + (2 * grindTries + 2)) := h'
 
 /-- A computation whose run is a value, then a computation. -/
 theorem stepLe_bind_of_run {α β : Type} {M r : Nat} {X : OracleComp LSpec β} {v : β}
@@ -1280,23 +1280,23 @@ nonce, absorbed again with no new call to a state `u`, the computation against t
 the challenge of `u`. A search that finds no nonce is paid by the error. -/
 theorem stepLe_search {α : Type} (bits : Nat) (hb : bits ≤ Whir.queryGrindingBits) {M r : Nat}
     {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M s c) (hfr : SpFresh s c sp)
-    (hlen : sp.pending.length ≤ rateScalars) (hr : 2 * proverFuel + 2 ≤ r)
+    (hlen : sp.pending.length ≤ rateScalars) (hr : 2 * grindTries + 2 ≤ r)
     {f : Option E → OracleComp LSpec (α × LazyDriver (List E))}
     {Y : E → ProbComp (α × LazyDriver (List E))}
     (h : ∀ (x : E) (u : KeccakState) (s' : RomSim) (c' : RomCache),
-      Sz (M + 1 + proverFuel) s' c' → FreshAll s' c' u →
+      Sz (M + 1 + grindTries) s' c' → FreshAll s' c' u →
       runS (absorbNonce lazyOps.perm sp x) s' c' =
         pure (((Keccak.lane u 3, (⟨u, [], some (challengeOf u)⟩ : Sponge)), s'), c') →
-      StepLe (M + 1 + proverFuel) (r - (2 * proverFuel + 2)) (f (some x)) (Y (challengeOf u))
+      StepLe (M + 1 + grindTries) (r - (2 * grindTries + 2)) (f (some x)) (Y (challengeOf u))
         s' c') :
-    StepLe M r (LeanVM.Prover.findNonceM lazyOps.perm bits sp proverFuel >>= f)
+    StepLe M r (LeanVM.Prover.findNonceBelow lazyOps.perm bits sp grindTries >>= f)
       (($ᵗ E) >>= Y) s c := by
   intro F G hFG
   rw [runS_bind, bind_assoc, bind_assoc]
-  refine (grind_le bits (hb.trans (by decide)) proverFuel (by norm_num [proverFuel])
-    (by norm_num [proverFuel]) hs hfr hlen
+  refine (grind_le bits (hb.trans (by decide)) grindTries (by norm_num [grindTries])
+    (by norm_num [grindTries]) hs hfr hlen
     (fun o s' c' ↦ runS (f o) s' c' >>= fun w ↦ F w.1.1 w.1.2 w.2) (fun ch ↦ Y ch >>= G)
-    (herr (M + 1 + proverFuel) (r - (2 * proverFuel + 2)))
+    (herr (M + 1 + grindTries) (r - (2 * grindTries + 2)))
     fun x u s' c' hsz hfa hrun ↦ h x u s' c' hsz hfa hrun F G hFG).trans ?_
   rw [add_assoc, add_assoc, add_assoc]
   exact add_le_add le_rfl (herr_grind hb hr)
@@ -1311,7 +1311,7 @@ variable (fb : History → Nat × List Nat)
 ideal driver. -/
 theorem stepLe_grind {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb .grind).run d)
+    StepLe M r ((driveLazy lazyOps grindTries fb .grind).run d)
       ((driveIdeal fb .grind).run d') s c := by
   obtain ⟨program, sp, trees, front, back, heard, awaiting, stopped, failed⟩ := d
   obtain ⟨program', ⟨state', pending', ground'⟩, trees', front', back', heard', awaiting',
@@ -1329,8 +1329,8 @@ theorem stepLe_grind {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
       cases program with
       | grind bits k =>
         obtain ⟨hb17, -, hmk⟩ := Or.resolve_left hinv.moves Bool.false_ne_true
-        have hbd : 2 * proverFuel + 2 ≤ r ∧
-            Calls.PCost lazyCosts (fun _ ↦ True) k (r - (2 * proverFuel + 2)) :=
+        have hbd : 2 * grindTries + 2 ≤ r ∧
+            Calls.PCost lazyCosts (fun _ ↦ True) k (r - (2 * grindTries + 2)) :=
           Or.resolve_left hinv.budget Bool.false_ne_true
         rw [driveLazy_grind]
         show StepLe M r _ (($ᵗ E) >>= fun ch ↦ pure ((), LazyDriver.hear
@@ -1346,7 +1346,7 @@ theorem stepLe_grind {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : 
 /-- **A move of the script**, by the driver in the oracles against the ideal driver. -/
 theorem stepLe_move (q : Move Word) {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim}
     {c : RomCache} (hinv : HInv M r d d' s c) :
-    StepLe M r ((driveLazy lazyOps proverFuel fb q).run d) ((driveIdeal fb q).run d') s c := by
+    StepLe M r ((driveLazy lazyOps grindTries fb q).run d) ((driveIdeal fb q).run d') s c := by
   cases q with
   | send x => exact stepLe_send fb x hinv
   | sample => exact stepLe_sample fb hinv
@@ -1364,7 +1364,7 @@ error of the states. -/
 theorem driver_le : ∀ (c : Rpm.Free (Move Word) Move.Answer Unit) (M r : Nat)
     (d d' : LazyDriver (List E)) (s : RomSim) (cch : RomCache) (Ev : History → Prop),
     HInv M r d d' s cch →
-    Pr{let w ← runS ((c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run d) s cch}[
+    Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run d) s cch}[
         Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
       Pr{let w ← (c.interp (driveIdeal fun _ ↦ (0, []))).run d'}[Ev w.2.heard] + herr M r := by
   intro c
@@ -1384,7 +1384,7 @@ theorem driver_le : ∀ (c : Rpm.Free (Move Word) Move.Answer Unit) (M r : Nat)
       StateT.run_bind, map_bind]
     exact stepLe_move (fun _ ↦ (0, [])) q hinv
       (fun x s' c' ↦ (fun w ↦ Ev w.1.1.2.heard ∨ w.1.1.2.failed = true) <$>
-        runS (((k x.1).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run x.2) s' c')
+        runS (((k x.1).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run x.2) s' c')
       (fun z ↦ (fun w ↦ Ev w.2.heard) <$> ((k z.1).interp (driveIdeal fun _ ↦ (0, []))).run z.2)
       fun a d₁ d₁' s' c' M' r' h ↦ ih a M' r' d₁ d₁' s' c' Ev h
 
@@ -1411,7 +1411,7 @@ theorem opening_le_idealDriver {choice : ZeroKnowledgeChoice}
     (hfresh : FreshStartAt s cch state
       ((prodRound (level0Fold ε (Zk.point p).toList z table [])).headD 0))
     (Ev : History → Prop) :
-    Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+    Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
           (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
             ε state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
       Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run

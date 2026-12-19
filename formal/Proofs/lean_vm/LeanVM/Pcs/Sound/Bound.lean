@@ -7,7 +7,7 @@ import Mathlib.Basic.ENNReal.Inv
 # The arithmetic of leanPCS's extraction bound
 
 The statement's bound is `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319` (`extractionBound`,
-`Security/LeanPcsSoundness.lean`). With `N = Q + V` the queries of the adversary and the at most
+`Security/LeanPcs.lean`). With `N = Q + V` the queries of the adversary and the at most
 `V < 2^15` permutation calls of the verifier:
 
 * `linear_le`: the linear term `N · 2^-160` is at most the statement's;

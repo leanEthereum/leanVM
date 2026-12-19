@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Pcs.RomCalls
-public import Security.LeanPcsSoundness
+public import Security.LeanPcs
 public import LeanVM.Protocol.EndToEnd.Front.OodBind
 public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.Compile.Rom.Encoding

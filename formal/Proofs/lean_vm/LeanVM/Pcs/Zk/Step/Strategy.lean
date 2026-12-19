@@ -35,7 +35,7 @@ namespace LeanPcs.Zk
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM stackWordFast)
+open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -250,7 +250,7 @@ def gameMove (choice : ZeroKnowledgeChoice) :
       pure (none, { g with commitment := commitment, decide := some pd.2, claim := none })
   | .iop move => fun g ↦
     (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-      (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) move).run g.driver
+      (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) move).run g.driver
 
 /-- **The end of the game**, from its own last state: false if no commitment was made; the
 distinguisher's bit on no proof if its point does not hide the data; otherwise its bit on the
@@ -334,7 +334,7 @@ theorem interp_iop_run {α : Type} (choice : ZeroKnowledgeChoice)
     (c : Rpm.Free (Move Word) Move.Answer α) (g : GameState choice.n) :
     (c.interp fun q ↦ gameMove choice (.iop q)).run g =
       (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-        (c.interp (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run g.driver := by
+        (c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run g.driver := by
   induction c generalizing g with
   | pure a =>
     show (pure (a, g) : OracleComp LSpec (α × GameState choice.n)) =
@@ -344,7 +344,7 @@ theorem interp_iop_run {α : Type} (choice : ZeroKnowledgeChoice)
   | query q k ih =>
     simp only [Rpm.Free.interp_query, StateT.run_bind, map_bind]
     show ((fun y ↦ (y.1, { g with driver := y.2 })) <$>
-      (driveLazy lazyOps proverFuel (fun _ ↦ (0, [])) q).run g.driver) >>= _ = _
+      (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run g.driver) >>= _ = _
     rw [bind_map_left]
     exact bind_congr fun y ↦ ih y.1 _
 
@@ -365,7 +365,7 @@ theorem lazyProve_bind {n logInvRate : Nat} {first : LeanPcs.Level} {rest : List
       openStep n logInvRate committed.commitment p value >>= fun w ↦
         ((tableMoves (zkLevels n logInvRate) (n + 2) logInvRate (Zk.point p).toList w.1
           (pick.opened committed.masks w.1 p value)).interp
-            (driveLazy lazyOps proverFuel fun _ ↦ (0, []))).run
+            (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
               (openDriver n logInvRate committed.levels committed.commitment p value w.1 w.2) >>=
           fun d ↦ lazyEnd n logInvRate committed.commitment p value d.2 >>= F := by
   have hl : zkLevels n logInvRate = first :: rest := by

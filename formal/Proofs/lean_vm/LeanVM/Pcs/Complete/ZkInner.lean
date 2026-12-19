@@ -18,6 +18,8 @@ final edges (`lazy_evalK`).
 
 namespace LeanPcs.Complete
 
+open LeanVM.Prover (grindTries)
+
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanPcs.Prover (Committed)
@@ -91,7 +93,7 @@ being the commitment and the opening in `Id` at every function of later edges. -
 theorem zk_honest_false (hr : r.1 = none)
     (key : ∀ E5 : Common.PermutationEdges KeccakState, Ext E E5 →
       Prover.Zk.commit (M := Id) (gOf E5) logInvRate data masks = some c ∧
-        proveLog (M := Id) (gOf E5) c (Zk.point p) proverFuel = r) :
+        proveLog (M := Id) (gOf E5) c (Zk.point p) grindTries = r) :
     Pr{let z ← (simulateQ Common.lazyRandomPermutationOracles
         ((fun v ↦ ((⟨n + 2, logInvRate⟩ : Shape), v)) <$>
           honestM ⟨⟨n + 2, logInvRate⟩, c.words, Zk.point p, r.2⟩)).run' E}[
@@ -105,7 +107,7 @@ theorem zk_honest_false (hr : r.1 = none)
   obtain ⟨m, hcm, hw⟩ := zkCommit_table (gOf z.2) hs data masks c hc
   have hv := lazy_evalK _ (gOf z.2) E z hz (gOf_agrees z.2)
   rw [evalK_honestV] at hv
-  have hh := honestWith_proveLog (gOf z.2) hs (Zk.table data m) hcm (Zk.point p) proverFuel
+  have hh := honestWith_proveLog (gOf z.2) hs (Zk.table data m) hcm (Zk.point p) grindTries
   rw [hp, ← hw] at hh
   rw [← hv, hh, hr]
   exact ⟨hs, rfl⟩
@@ -117,7 +119,7 @@ value of the data at the point. -/
 theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     (key : ∀ E5 : Common.PermutationEdges KeccakState, Ext E E5 →
       Prover.Zk.commit (M := Id) (gOf E5) logInvRate data masks = some c ∧
-        proveLog (M := Id) (gOf E5) c (Zk.point p) proverFuel = r) :
+        proveLog (M := Id) (gOf E5) c (Zk.point p) grindTries = r) :
     Pr{let x ← (simulateQ Common.lazyRandomPermutationOracles
         (sTail c p (some proof) >>= fun acc ↦ pure (true, acc, decide
           ((c.claimAt (Zk.point p)).value = multilinearEval (data.toList.map ofK) p.toList)))).run'
@@ -136,13 +138,13 @@ theorem zk_proof_le (hn : 5 ≤ n) (proof : Proof) (hr : r.1 = some proof)
     intro E6 h6
     obtain ⟨hc, hp⟩ := key E6 (hext5.trans h6)
     obtain ⟨m, hcm, hw⟩ := zkCommit_table (gOf E6) hs data masks c hc
-    have hprove : Prover.prove (M := Id) (gOf E6) c (Zk.point p) proverFuel = some proof := by
+    have hprove : Prover.prove (M := Id) (gOf E6) c (Zk.point p) = some proof := by
       rw [← fst_proveLog]
-      change (proveLog (M := Id) (gOf E6) c (Zk.point p) proverFuel).1 = some proof
+      change (proveLog (M := Id) (gOf E6) c (Zk.point p) grindTries).1 = some proof
       rw [hp]
       exact hr
     obtain ⟨folds, hf⟩ := verifyFoldsWith_prove (gOf E6) hs (Zk.table data m) hcm (Zk.point p)
-      proverFuel hprove
+      hprove
     exact ⟨m, folds, hw, hf⟩
   have hv := lazy_evalK _ (gOf r5.2) E r5 hr5 (gOf_agrees r5.2)
   rw [evalK_verifyFoldsWith] at hv
@@ -225,7 +227,7 @@ theorem zk_inner_le {Q : ℕ} (choice : ZkCompletenessChoice)
       -- The runs in `Id` at a function that agrees with later edges `E5`.
       have key : ∀ E5 : Common.PermutationEdges KeccakState, Ext r4.2 E5 →
           Prover.Zk.commit (M := Id) (gOf E5) choice.logInvRate choice.data r1.1 = some c ∧
-            proveLog (M := Id) (gOf E5) c (Zk.point r3.1) proverFuel = r4.1 := by
+            proveLog (M := Id) (gOf E5) c (Zk.point r3.1) grindTries = r4.1 := by
         intro E5 h5
         have hg4 : ∀ x y, Common.forwardLookup r4.2 x = some y → gOf E5 x = y :=
           fun x y h ↦ gOf_agrees E5 x y (h5 x y h)

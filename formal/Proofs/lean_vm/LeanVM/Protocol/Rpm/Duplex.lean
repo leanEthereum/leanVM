@@ -38,7 +38,7 @@ namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceM)
+open LeanVM.Prover (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The rules at leanVM's calls -/
@@ -216,10 +216,10 @@ theorem duplexP_searchM (bits : ℕ) {h : List KeccakState} {sp : Sponge}
     · exact hr.2 hs
     · exact duplexP_searchM bits (hr.2 hs) count (n + 1)
 
-theorem duplexP_findNonceM (bits : ℕ) {h : List KeccakState} {sp : Sponge}
+theorem duplexP_findNonceBelow (bits : ℕ) {h : List KeccakState} {sp : Sponge}
     (hs : sp.state ∈ h) (fuel : ℕ) :
-    DuplexP (findNonceM callKeccakF1600 bits sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
-  simp only [findNonceM]
+    DuplexP (findNonceBelow callKeccakF1600 bits sp fuel) h fun _ h' ↦ sp.state ∈ h' := by
+  simp only [findNonceBelow]
   exact duplexP_searchM bits hs _ _
 
 /-- **The honest prover keeps the discipline**, from a sponge whose state is an earlier answer. -/
@@ -241,7 +241,7 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
   | grind bits k ih =>
     intro sp ev cs h hs
     simp only [proveFromM]
-    refine (duplexP_findNonceM bits hs fuel).bind fun r h' hr ↦ ?_
+    refine (duplexP_findNonceBelow bits hs fuel).bind fun r h' hr ↦ ?_
     split
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦

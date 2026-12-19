@@ -52,7 +52,8 @@ pub fn commit(data: &[F64], rng: &mut impl CryptoRng) -> Committed {
 ///
 /// # Panics
 ///
-/// If `p` does not have `n - 2` coordinates.
+/// If `p` does not have `n - 2` coordinates, or a grind finds no nonce below
+/// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open(committed: Committed, p: &[E]) -> Option<(PcsClaim, Vec<u8>)> {
     if !hides(p) {
         return None;
@@ -64,6 +65,10 @@ pub fn open(committed: Committed, p: &[E]) -> Option<(PcsClaim, Vec<u8>)> {
 
 /// Commits to the data and opens it at `p`, again until [`open`] gives an opening. `None` for a point that does not
 /// hide the data.
+///
+/// # Panics
+///
+/// As [`open`], and if the length of the data is not an admitted power of two.
 pub fn prove(data: &[F64], p: &[E], rng: &mut impl CryptoRng) -> Option<(PcsClaim, Vec<u8>)> {
     if !hides(p) {
         return None;

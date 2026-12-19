@@ -58,8 +58,10 @@ RULES = [
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
     (r"\.github/.*", NONE, None),
-    # Read by `crates/verifier`'s test `whir_table`.
-    (r"formal/(?P<project>Spec)/Verifier/Parameters\.lean", RUST, "project"),
+    # Read by `crates/verifier`'s test `whir_table`, and by `crates/lean_pcs/verifier`'s.
+    (r"formal/(?P<project>Spec)/(Verifier/Parameters|Schemes/LeanPcsVerifier)\.lean", RUST, "project"),
+    # Read by `fiat_shamir_prover`'s test `grind_tries_is_the_specifications`.
+    (r"formal/(?P<project>Spec)/Prover/Run\.lean", RUST, "project"),
     # `sig_asm` checks the stack budget's copy in it (`formal/Proofs/lean_sig_asm/run/check-stack-budget.py`).
     (r"formal/Proofs/lean_sig_asm/TCB\.md", {"sig_asm"}, None),
     (r"formal/.*\.md", NONE, None),

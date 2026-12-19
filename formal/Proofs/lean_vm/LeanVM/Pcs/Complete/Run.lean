@@ -27,7 +27,7 @@ namespace LeanPcs.Complete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow grindTries)
 
 /-- **What the honest opening hashes**: the out-of-domain point, the digest of the claim's bytes
 and the roots of the trees it builds, in order. -/
@@ -55,7 +55,7 @@ def runFromLog (fuel : Nat) {A B : Type} :
     let (challenge, sponge) ← squeeze π sp
     runFromLog fuel (k challenge) (Script.afterSample challenge S) sponge cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM π bits sp fuel with
+    match ← findNonceBelow π bits sp fuel with
     | none => pure (none, [])
     | some n => do
       let (_, sponge) ← absorbNonce π sp n
@@ -110,7 +110,7 @@ def grindRun (fuel : Nat) {A B : Type} :
     let (challenge, sponge) ← squeeze π sp
     grindRun fuel (k challenge) (Script.afterSample challenge S) sponge cs roots
   | .grind bits k, S, sp, cs, roots => do
-    match ← findNonceM π bits sp fuel with
+    match ← findNonceBelow π bits sp fuel with
     | none => pure false
     | some n => do
       let (_, sponge) ← absorbNonce π sp n
@@ -135,9 +135,9 @@ section Fst
 variable {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
 
 /-- **`runFromLog` returns the proof of `Prover.runFrom`.** -/
-theorem fst_runFromLog (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
+theorem fst_runFromLog {A B : Type} (P : VerifierProgram A) :
     ∀ (S : Option (Script B)) (sp : Sponge) (cs : List (Prover.Tree × Nat)),
-      Prod.fst <$> runFromLog π fuel P S sp cs = Prover.runFrom π fuel P S sp cs := by
+      Prod.fst <$> runFromLog π grindTries P S sp cs = Prover.runFrom π P S sp cs := by
   induction P with
   | ret a => intro S sp cs; simp [runFromLog, Prover.runFrom]
   | fail => intro S sp cs; simp [runFromLog, Prover.runFrom]
@@ -166,8 +166,8 @@ theorem fst_runFromLog (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
 
 /-- **`proveLog` returns the proof of `Prover.prove`.** -/
 theorem fst_proveLog {shape : Shape} (committed : Prover.Committed shape)
-    (point : Vector E shape.n) (fuel : Nat) :
-    Prod.fst <$> proveLog π committed point fuel = Prover.prove π committed point fuel := by
+    (point : Vector E shape.n) :
+    Prod.fst <$> proveLog π committed point grindTries = Prover.prove π committed point := by
   unfold proveLog Prover.prove
   cases ladder shape.n shape.logInvRate with
   | none => simp
@@ -205,7 +205,7 @@ theorem runFromLog_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     simp only [runFromLog, hbind, squeeze_natural φ hpure hbind, ih]
   | grind bits k ih =>
     intro S sp cs
-    simp only [runFromLog, hbind, findNonceM_natural φ hpure hbind]
+    simp only [runFromLog, hbind, findNonceBelow_natural φ hpure hbind]
     refine bind_congr fun r ↦ ?_
     split
     · exact hpure _
@@ -248,7 +248,7 @@ theorem grindRun_natural (fuel : Nat) {A B : Type} (P : VerifierProgram A) :
     simp only [grindRun, hbind, squeeze_natural φ hpure hbind, ih]
   | grind bits k ih =>
     intro S sp cs roots
-    simp only [grindRun, hbind, findNonceM_natural φ hpure hbind]
+    simp only [grindRun, hbind, findNonceBelow_natural φ hpure hbind]
     refine bind_congr fun r ↦ ?_
     split
     · exact hpure _
@@ -287,7 +287,7 @@ theorem grindRun_runFromLog (π : KeccakState → Id KeccakState) (fuel : Nat) {
   | grind bits k ih =>
     intro S sp cs
     simp only [runFromLog, grindRun]
-    cases (findNonceM (m := Id) π bits sp fuel : Option E) with
+    cases (findNonceBelow (m := Id) π bits sp fuel : Option E) with
     | none => rfl
     | some n => exact (ih _ _ cs).trans (Option.isSome_map ..).symm
   | commit ht w row k ih =>

@@ -71,6 +71,13 @@ section Run
 
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
+/-- The proof-of-work search over the nonces below `fuel`. -/
+def findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) : m (Option E) :=
+  searchM F bits sp 0 fuel
+
+/-- The specification's bound on the nonces of a proof-of-work search is `2^25`. -/
+theorem grindTries_eq : grindTries = 2 ^ 25 := rfl
+
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far, each with its row width: the bytes the proof holds from there on, or `none` if a
 proof-of-work search finds no nonce below `fuel`. A rejection, and an opening of a missing
@@ -87,7 +94,7 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
     let r ← squeeze F sp
     runFromWithHash fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceBelow F bits sp fuel with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n

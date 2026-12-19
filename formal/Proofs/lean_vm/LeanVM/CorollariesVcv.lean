@@ -27,7 +27,7 @@ noncomputable def guestCompletenessExperimentVcv
     let c ← adversary
     let accepted ← proveAndVerify Common.queryPermutation guestProgram
       (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) c.statement))
-      (guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ (2 ^ 25))
+      (guestProve Common.queryPermutation guestProgram c.statement c.witness c.ρ)
     return (c, accepted)
 
 /-- `GuestProverComplete` in VCVio. -/

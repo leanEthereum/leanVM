@@ -63,7 +63,7 @@ namespace LeanVM.Protocol.Compile.Rom
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol
 open LeanVM.Protocol.Rom OracleComp OracleSpec
-open LeanVM.Prover (Tree buildTreeWithHash searchM findNonceM)
+open LeanVM.Prover (Tree buildTreeWithHash searchM findNonceBelow)
 open scoped ENNReal
 
 @[expose] public section
@@ -478,10 +478,10 @@ theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
       · exact ⟨r, hr, Bool.eq_false_iff.mpr hp⟩
       · exact searchM_eq_some_none count (n + 1) h j hlt (by omega)
 
-theorem findNonceM_eq_some_none {bits : ℕ} {sp : Sponge} {fuel : ℕ}
-    (h : findNonceM F bits sp fuel = some none) :
+theorem findNonceBelow_eq_some_none {bits : ℕ} {sp : Sponge} {fuel : ℕ}
+    (h : findNonceBelow F bits sp fuel = some none) :
     ∀ n < fuel, ∃ r, absorbNonce F sp (nonceOf n) = some r ∧ powOk bits r.1 = false := by
-  unfold findNonceM at h
+  unfold findNonceBelow at h
   exact fun n hn ↦ searchM_eq_some_none fuel 0 h n (Nat.zero_le n) (by omega)
 
 /-- The honest prover's sponge between its moves: at most four scalars waiting, each of tag
@@ -544,7 +544,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       P.after h = some p →
       ProverSp sp → S.Follows h → proveFromM H F S fuel p sp h cs = some none →
       ∃ h' bits k sp', P.after h' = some (.grind bits k) ∧ S.Follows h' ∧ ProverSp sp' ∧
-        findNonceM F bits sp' fuel = some none
+        findNonceBelow F bits sp' fuel = some none
   | .ret _, _, _, _, _, _, _, hp => by cases hp
   | .fail, _, _, _, _, _, _, hp => by cases hp
   | .read k, sp, h, cs, ha, hsp, hfo, hp => by
@@ -563,7 +563,7 @@ theorem proveFromM_eq_some_none {H : Bytes → Option Digest256} (S : Strategy) 
       (proverSp_squeeze hsp hr) (hfo.snoc (fun _ hx ↦ by cases hx) (fun _ _ _ hx ↦ by cases hx)) hp
   | .grind bits k, sp, h, cs, ha, hsp, hfo, hp => by
     have ha' := after_grind_step ha
-    change (findNonceM F bits sp fuel).bind _ = _ at hp
+    change (findNonceBelow F bits sp fuel).bind _ = _ at hp
     obtain ⟨o, ho, hp⟩ := Option.bind_eq_some_iff.mp hp
     rcases o with _ | n
     · exact ⟨h, bits, k, sp, ha, hfo, hsp, ho⟩
@@ -691,7 +691,7 @@ theorem one_le_powPot_of_look {σ : Seed 4} {P : VerifierProgram Bool} {S : Stra
       proveFromM_eq_some_none S fuel P ⟨seed, [], none⟩ [] [] (VerifierProgram.after.eq_1 P)
           ⟨by simp, by simp⟩ S.follows_nil hr'
     have hbB := hg h' b' k ha hfo
-    have hall' := findNonceM_eq_some_none hf
+    have hall' := findNonceBelow_eq_some_none hf
     have hall : ∀ n < fuel, ∃ r, absorbNonce (lookF ℓ) sp (nonceOf n) = some r ∧
         passK bits r.2.state = false ∧ r.1 = Keccak.lane r.2.state 3 := fun n hn ↦ by
       obtain ⟨r, hr, hp⟩ := hall' n hn

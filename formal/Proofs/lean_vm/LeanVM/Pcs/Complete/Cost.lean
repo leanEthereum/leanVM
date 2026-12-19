@@ -81,7 +81,7 @@ theorem isTotalQueryBound_grindRunAux (fuel height : ℕ) {α β : Type} :
     omega
   | .grind bits k, S, sp, cs, roots, n, Q, hp => by
     simp only [grindRun]
-    refine (isTotalQueryBound_bind (isTotalQueryBound_findNonceM bits sp fuel)
+    refine (isTotalQueryBound_bind (isTotalQueryBound_findNonceBelow bits sp fuel)
       (n₂ := (n - 5) * (2 * fuel + 2) + 2) fun o ↦ ?_).mono ?_
     · split
       · trivial
@@ -130,7 +130,7 @@ theorem allQ_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S : 
     exact allQueriesSatisfy_bind (allQ_squeeze _) fun r ↦ ih _ _ _ _ _
   | grind bits k ih =>
     simp only [grindRun]
-    refine allQueriesSatisfy_bind (allQ_findNonceM _ _ _) fun o ↦ ?_
+    refine allQueriesSatisfy_bind (allQ_findNonceBelow _ _ _) fun o ↦ ?_
     split
     · exact allQ_pure _
     · exact allQueriesSatisfy_bind (allQ_absorbNonce _ _) fun r ↦ ih _ _ _ _
@@ -160,7 +160,7 @@ theorem duplexP_grindRun (fuel : ℕ) {α β : Type} (P : VerifierProgram α) (S
     exact (duplexP_squeeze hsp).bind fun r h' hr ↦ ih _ _ _ _ _ hr
   | grind bits k ih =>
     simp only [grindRun]
-    refine (duplexP_findNonceM bits hsp fuel).bind fun r h' hr ↦ ?_
+    refine (duplexP_findNonceBelow bits hsp fuel).bind fun r h' hr ↦ ?_
     split
     · trivial
     · exact (duplexP_absorbNonce hr _).bind fun r' h'' hr' ↦ ih _ _ _ _ hr'

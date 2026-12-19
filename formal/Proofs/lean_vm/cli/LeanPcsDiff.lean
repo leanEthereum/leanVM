@@ -69,8 +69,6 @@ def withTime {α : Type} (name : String) (x : IO α) : IO α := do
 def flipAt (bytes : List UInt8) (i : Nat) : List UInt8 :=
   bytes.mapIdx fun j b ↦ if j = i then b ^^^ 1 else b
 
-def fuel : Nat := 2 ^ 64
-
 /-- Plain mode. -/
 def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let shape : Shape := ⟨16, 1⟩
@@ -88,7 +86,7 @@ def plain (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let leanClaim := claimBytes shape committed.commitment (committed.claimAt point)
   report failures "plain: the commitment, point and value are the Rust's" (leanClaim == claim)
     (firstDiff leanClaim claim)
-  match Id.run (Prover.prove (M := Id) keccakF1600 committed point fuel) with
+  match Id.run (Prover.prove (M := Id) keccakF1600 committed point) with
   | none => report failures "plain: prove" false "none"
   | some leanProof =>
     report failures "plain: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)
@@ -115,10 +113,13 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let tablePoint ← readElements (dir ++ "/table_point.bin")
   report failures "zk: Zk.point is zk::point" ((Zk.point p).toArray == tablePoint)
   -- hides
+  let mut hidesPoints := 0
   for line in (← IO.FS.readFile (dir ++ "/hides.txt")).splitOn "\n" do
     if let [name, verdict] := line.splitOn " " then
       let q ← vectorOf 16 (← readElements (dir ++ "/" ++ name ++ ".bin")) name
       report failures s!"zk: Zk.hides is zk::hides on {name} ({verdict})" (Zk.hides q == (verdict == "1"))
+      hidesPoints := hidesPoints + 1
+  report failures "zk: hides.txt holds the five points" (hidesPoints == 5) s!"{hidesPoints} points"
   -- the opening
   report failures "zk: the Rust's opening is accepted" (accepts claim proof)
   let some committed := Id.run (Prover.Zk.commit (M := Id) keccakF1600 1 data masks)
@@ -128,7 +129,7 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
     (firstDiff leanClaim claim)
   report failures "zk: the Lean claim (at Zk.point p) is accepted with the Rust's proof"
     (accepts leanClaim proof)
-  match Id.run (Prover.Zk.prove (M := Id) keccakF1600 committed p fuel) with
+  match Id.run (Prover.Zk.prove (M := Id) keccakF1600 committed p) with
   | none => report failures "zk: prove" false "none"
   | some leanProof =>
     report failures "zk: the proof is the Rust's" (leanProof == proof) (firstDiff leanProof proof)

@@ -29,14 +29,14 @@ at a result that the challenges of the history determine as the program says (`T
 namespace LeanPcs.Zk
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
-  findNonceM_natural claimSeedWith_natural oodPointWith_natural)
+  findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanVM.Protocol.EndToEnd.Sound (Moves moves_sumcheckRoundPoly moves_sumcheck
   moves_sampleQueriesAux)
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 
@@ -107,13 +107,14 @@ theorem isHP_absorbNonce (sp : Sponge) (x : E) :
       x).trans (by simp only [hpId_perm])⟩
 
 /-- A proof-of-work search calls the permutation only. -/
-theorem isHP_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    IsHP (findNonceM lazyOps.perm bits sp fuel) fun _ π ↦ findNonceM (m := Id) π bits sp fuel :=
-  ⟨findNonceM hpPerm bits sp fuel, by
+theorem isHP_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
+    IsHP (findNonceBelow lazyOps.perm bits sp fuel)
+      fun _ π ↦ findNonceBelow (m := Id) π bits sp fuel :=
+  ⟨findNonceBelow hpPerm bits sp fuel, by
     rw [lazyOps_perm_hp]
-    exact (findNonceM_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm bits sp
+    exact (findNonceBelow_natural (fun X ↦ hpGame X) hpGame_pure hpGame_bind hpPerm bits sp
       fuel).symm,
-    fun H π ↦ (findNonceM_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpPerm
+    fun H π ↦ (findNonceBelow_natural (fun X ↦ hpId H π X) (hpId_pure H π) (hpId_bind H π) hpPerm
       bits sp fuel).trans (by simp only [hpId_perm])⟩
 
 /-- The out-of-domain point of a root calls the permutation only. -/
@@ -559,7 +560,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       bind_assoc] at hz
     rw [runR_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
-    obtain ⟨he₁, hc₁, hfz⟩ := (isHP_findNonceM bits sp fuel).frozen_perm σ c y hy
+    obtain ⟨he₁, hc₁, hfz⟩ := (isHP_findNonceBelow bits sp fuel).frozen_perm σ c y hy
     rcases hn : y.1.1 with _ | n
     · rw [hn] at hz
       simp only [pure_bind] at hz
@@ -585,7 +586,7 @@ theorem lazyWalk {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commits �
       · refine Or.inr ⟨(he₁.trans he₂).trans he, (CFrame.of_le hc₁₂).trans hcf, n.toBytes ++ F,
           Bk, a, st, hnf, by rw [hfront, List.append_assoc], hback, hst, hQ, fun H π hH hπ ↦ ?_⟩
         have hfind := hfz π (hπ.mono (he₂.trans he))
-        rw [hn, findNonceM_id] at hfind
+        rw [hn, findNonceBelow_id] at hfind
         have hpow := powOk_of_findNonce π hfind
         have h := hrun H π hH hπ
         rw [← hfz' π (hπ.mono he)] at h

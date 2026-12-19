@@ -18,8 +18,9 @@ through the probability `lazyTrue` that it says `true` for a distinguisher:
 
 `zkRefusalAtMost_of_zk`: they give `ZkRefusalAtMost` at `leaveError Q + refuseError Q`, the
 refusal experiment read in the real world of the zero-knowledge game (`pr_zkRefusal_le`).
-`zkRefusal_le_of_zk`: the statement's bound, if the two errors fit it below `2^189` calls;
-`refusalErrors_fit` gives errors that do.
+`zkRefusal_le_of_zk`: the statement's bound, if the two errors fit it below `2^189` calls, which
+`LeanPcs.Zk.refusal_fit` (`Pcs/Zk/RefusalFit.lean`) shows of the errors the zero-knowledge proof
+gives.
 -/
 
 @[expose] public section
@@ -36,10 +37,9 @@ world says `true`.
 
 Owned by the zero-knowledge proof: `lazyTrue distinguisher` is
 `Pr{let b ← LeanPcs.Zk.lazyWorld false LeanPcs.Zk.realPick distinguisher}[b = true]`, and the
-fact is the second halves of `LeanPcs.Zk.rom_close_lazy` (`Pcs/Zk/Step/RomCloseLazy.lean`,
-statement `RomCloseLazy` in `Pcs/Zk/Hybrids.lean`) and of `LeanPcs.Zk.real_close_rom`
-(`Pcs/Zk/Calls.lean`, statement `RealCloseRom` in `Pcs/Zk/Transfer.lean`), chained, with
-`leaveError Q = (Q + 2^82)² / 2^508 + LeanPcs.Zk.lazyError Q`. -/
+fact is `LeanPcs.Zk.lazyLeReal_tight` (`Pcs/Zk/RefusalTight.lean`), at `leaveErrorTight`: the
+second halves of the Merkle-lazy step and of `LeanPcs.Zk.real_close_rom` (`Pcs/Zk/Stop/Real.lean`,
+statement `RealCloseRom` in `Pcs/Zk/Transfer.lean`), chained. -/
 def LazyLeReal (lazyTrue : ZeroKnowledgeDistinguisher → ℝ≥0∞) (leaveError : ℕ → ℚ) : Prop :=
   ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : ℕ), distinguisher.CallsAtMost Q →
     lazyTrue distinguisher ≤
@@ -57,7 +57,8 @@ the commitment is refused: `LeanPcs.Zk.headRefused_le` (`Pcs/Zk/Step/RefuseBound
 honest table (`LeanPcs.Zk.realPick`), within `LeanPcs.Zk.attemptError Q`. Or the Merkle-lazy
 opening (`LeanPcs.Zk.lazyProve`) of the honest table gives none on a point that hides the data:
 a fold challenge of level `0` lies in `K`, a proof-of-work search finds no nonce, or the
-verifier's run rejects the proof; this bound is not stated in the zero-knowledge proof yet. -/
+verifier's run rejects the proof. The fact is `LeanPcs.Zk.lazyRefusalRare`
+(`Pcs/Zk/RefusalRare.lean`). -/
 def LazyRefusalRare (lazyTrue : ZeroKnowledgeDistinguisher → ℝ≥0∞) (refuseError : ℕ → ℚ) : Prop :=
   ∀ (adversary : ZkCompletenessAdversary) (Q : ℕ), adversary.CallsAtMost Q →
     1 ≤ lazyTrue (refusalDistinguisher adversary) + ENNReal.ofReal (refuseError Q)
@@ -113,30 +114,6 @@ theorem zkRefusal_le_of_zk {lazyTrue : ZeroKnowledgeDistinguisher → ℝ≥0∞
     (hfit : ∀ Q, Q < 2 ^ 189 → leaveError Q + refuseError Q ≤ zkRefusalBound Q) :
     ZkRefusalAtMost zkRefusalBound :=
   (zkRefusalAtMost_of_zk hl hr hleave hrefuse).of_fits hfit
-
-set_option exponentiation.threshold 600 in
-/-- **Errors that fit the statement's bound** below `2^189` calls: leaving the real world within
-the transfer's `(Q + 2^82)² / 2^508` and `(Q + 2^68) / 2^191`, and the refusals of the
-Merkle-lazy world within `2^-122 + (Q + 2^50) / 2^191`. -/
-theorem refusalErrors_fit {Q : ℕ} (hQ : Q < 2 ^ 189) {leave refuse : ℚ}
-    (hl : leave ≤ ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508 + ((Q : ℚ) + 2 ^ 68) / 2 ^ 191)
-    (hr : refuse ≤ 1 / 2 ^ 122 + ((Q : ℚ) + 2 ^ 50) / 2 ^ 191) :
-    leave + refuse ≤ zkRefusalBound Q := by
-  have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg Q
-  have hq : (Q : ℚ) ≤ 2 ^ 189 := by exact_mod_cast hQ.le
-  -- Below `2^189` calls the transfer's square is linear.
-  have hs : ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + 2 ^ 82) / 2 ^ 318 := by
-    have e : (2 : ℚ) ^ 508 = 2 ^ 190 * 2 ^ 318 := by rw [← pow_add]
-    have hx : (Q : ℚ) + 2 ^ 82 ≤ 2 ^ 190 := by
-      have h82 : (2 : ℚ) ^ 82 ≤ 2 ^ 189 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-      have h190 : (2 : ℚ) ^ 190 = 2 * 2 ^ 189 := pow_succ' 2 189
-      linarith
-    rw [div_le_div_iff₀ (by positivity) (by positivity), e, sq]
-    calc ((Q : ℚ) + 2 ^ 82) * ((Q : ℚ) + 2 ^ 82) * 2 ^ 318
-        ≤ ((Q : ℚ) + 2 ^ 82) * 2 ^ 190 * 2 ^ 318 := by gcongr
-      _ = ((Q : ℚ) + 2 ^ 82) * (2 ^ 190 * 2 ^ 318) := by ring
-  unfold zkRefusalBound
-  linarith
 
 end LeanPcs.Complete
 

@@ -20,11 +20,11 @@ returns or fails (`WeakFollows`).
 
 namespace LeanPcs.Zk
 
-open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceM_natural)
+open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceM)
+open LeanVM.Prover (Script findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
@@ -108,11 +108,12 @@ theorem isZ_absorbNonce (sp : Sponge) (x : E) : IsZ (absorbNonce lazyOps.perm sp
     exact (absorbNonce_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi sp x).symm⟩
 
 /-- A proof-of-work search is a computation of `ZSpec`. -/
-theorem isZ_findNonceM (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
-    IsZ (findNonceM lazyOps.perm bits sp fuel) :=
-  ⟨findNonceM callPi bits sp fuel, by
+theorem isZ_findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
+    IsZ (findNonceBelow lazyOps.perm bits sp fuel) :=
+  ⟨findNonceBelow callPi bits sp fuel, by
     rw [lazyOps_perm]
-    exact (findNonceM_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi bits sp fuel).symm⟩
+    exact (findNonceBelow_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind callPi bits sp
+      fuel).symm⟩
 
 /-- The levels of the tree of a matrix. -/
 def treeLevels {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (height : ℕ) (word : Word) :
@@ -211,7 +212,7 @@ theorem driveLazy_grind (bits : ℕ) (k' : VerifierProgram A) (sp : Sponge)
     (trees : List (Tree × ℕ)) (front back : Bytes) (heard : History) :
     (driveLazy lazyOps fuel fallback .grind).run
         ⟨.grind bits k', sp, trees, front, back, heard, false, false, false⟩ =
-      (findNonceM lazyOps.perm bits sp fuel >>= fun r ↦ match r with
+      (findNonceBelow lazyOps.perm bits sp fuel >>= fun r ↦ match r with
         | none => pure ((), LazyDriver.hear ⟨.grind bits k', sp, trees, front, back, heard, false,
             true, true⟩ .grind ())
         | some n => absorbNonce lazyOps.perm sp n >>= fun p ↦
@@ -459,7 +460,7 @@ theorem Coupled.walk (S : Script B) (T : Tree × ℕ) :
       simp only [WeakFollows] at hF
       simp only [runFromH, Script.afterGrind, Script.moves, Rpm.Free.interp,
         StateT.run_bind, driveLazy_grind, bind_assoc]
-      refine Coupled.bindZ (isZ_findNonceM _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
+      refine Coupled.bindZ (isZ_findNonceBelow _ _ _) (I := fun c l ↦ TreesOK c l T.1) TreesOK.mono
         fun r ↦ ?_
       cases r with
       | none =>
