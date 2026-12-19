@@ -389,10 +389,11 @@ fn lane_shapes_leave_the_bytes_unchanged() {
     fn sparse(log_period: u32, offset: usize) -> LaneShape {
         LaneShape::Sparse { log_period, offset }
     }
-    let layouts: [(usize, fn(usize) -> LaneShape); 3] = [
+    type Layout = (usize, fn(usize) -> LaneShape);
+    let layouts: [Layout; 3] = [
         (64, |l| match l {
             ..24 => LaneShape::Dense,
-            ..60 => sparse(8, l % 256),
+            24..60 => sparse(8, l % 256),
             _ => LaneShape::Zero,
         }),
         (40, |l| {
