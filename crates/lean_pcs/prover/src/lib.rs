@@ -259,8 +259,7 @@ fn open_oracle(
         });
         claims.push(claim);
     }
-    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings)
-        .expect("a grind finds a nonce");
+    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings).expect("a grind finds a nonce");
     claims
         .into_iter()
         .zip(openings)

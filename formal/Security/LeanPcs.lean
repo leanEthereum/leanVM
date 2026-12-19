@@ -116,9 +116,6 @@ gives no opening. -/
 
 /-! ### The honest prover -/
 
-/-- **The nonce candidates of a grind**, as many as leanVM's honest prover tries. -/
-def proverFuel : Nat := 2 ^ 25
-
 /-- **The honest opening** of `words` at a shape, over `π`: commit, hand the commitment to
 `choosePoint`, open at the point it returns. None if `commit` or `prove` gives none. -/
 def honestOpening (shape : Shape) (words : Vector K (2 ^ shape.n))
@@ -128,7 +125,7 @@ def honestOpening (shape : Shape) (words : Vector K (2 ^ shape.n))
   | none => pure none
   | some committed =>
     let point ← choosePoint committed.commitment
-    match ← Prover.prove Rpm.queryPermutation committed point proverFuel with
+    match ← Prover.prove Rpm.queryPermutation committed point with
     | none => pure none
     | some proof => pure (some (committed.commitment, committed.claimAt point, proof))
 
@@ -164,8 +161,8 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Bool 
 
 /-- **The completeness bound** for `Q` calls of `π` and `π⁻¹`: `2^-188` for each call of the
 adversary and each of the at most `2^52` of the honest prover and the verifier, which covers a
-proof of work whose `2^25` nonces all fail, and `(Q + 2^82)² · 2^-508` for building Keccak-256,
-SHAKE256-320 and Keccak-f[1600] from one permutation:
+proof of work whose `Prover.grindTries` nonces all fail, and `(Q + 2^82)² · 2^-508` for building
+Keccak-256, SHAKE256-320 and Keccak-f[1600] from one permutation:
 `(Q + 2^52) / 2^188 + (Q + 2^82)² / 2^508`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 52) / 2 ^ 188 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508
@@ -252,7 +249,7 @@ def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     let claim := committed.claimAt (Zk.point p)
     let claimsData :=
       decide (claim.value = multilinearEval (choice.data.toList.map ofK) p.toList)
-    match ← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel with
+    match ← Prover.Zk.prove Rpm.queryPermutation committed p with
     | none => return ⟨valid, Zk.hides p, false, claimsData⟩
     | some proof =>
       let accepted ← verifyWith Rpm.queryPermutation shape committed.commitment claim proof
@@ -322,7 +319,7 @@ def realWorld (distinguisher : ZeroKnowledgeDistinguisher) : Rpm.Comp Bool := do
     | none => pure false
     | some committed =>
       let (p, decide) ← choice.choosePoint committed.commitment
-      decide (← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel)
+      decide (← Prover.Zk.prove Rpm.queryPermutation committed p)
   else
     pure false
 

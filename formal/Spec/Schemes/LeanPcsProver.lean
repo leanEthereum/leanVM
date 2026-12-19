@@ -16,7 +16,7 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are det
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
   steps: leanVM's honest prover of the WHIR levels (`LeanVM.Prover.levelsA`) with a grind before
   each fold challenge, from the weight table of the two batched claims. Its only search is the
-  proof-of-work nonce search of each grind, bounded by `fuel`.
+  proof-of-work nonce search of each grind, bounded by `LeanVM.Prover.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
   whose other words are the prover's coins, and the opening of a claim on the data, with the
   cases in which the prover commits again or gives no opening.
@@ -135,37 +135,37 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
 /-- **The prover's program `S` against the verifier's program `P`**, as the stock
 `LeanVM.Prover.runFrom`, in the tree of SHAKE256-320: the same moves. A `commit` builds the tree
 and sends its root as its two scalars (`rootScalars`). It is none if a grind finds no nonce below
-`fuel`. -/
-def runFrom (fuel : Nat) {A B : Type} :
+`LeanVM.Prover.grindTries`. -/
+def runFrom {A B : Type} :
     VerifierProgram A → Option (Script B) → Sponge → List (Tree × Nat) → M (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
   | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
     let sp' ← absorb π sp (Script.msgOf S) dsObserve
-    let rest ← runFrom fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
+    let rest ← runFrom (k (Script.msgOf S)) (Script.afterSend S) sp' cs
     pure (rest.map ((Script.msgOf S).toBytes ++ ·))
   | .sample k, S, sp, cs => do
     let (challenge, sponge) ← squeeze π sp
-    runFrom fuel (k challenge) (Script.afterSample challenge S) sponge cs
+    runFrom (k challenge) (Script.afterSample challenge S) sponge cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM π bits sp fuel with
+    match ← findNonceM π bits sp with
     | none => pure none
     | some n => do
       let (_, sponge) ← absorbNonce π sp n
-      let rest ← runFrom fuel k (Script.afterGrind S) sponge cs
+      let rest ← runFrom k (Script.afterGrind S) sponge cs
       pure (rest.map (n.toBytes ++ ·))
   | .commit ht _ row k, S, sp, cs => do
     let tree ← buildTreeM π ht (Script.wordOf S)
     let (low, high) := rootScalars tree.root
     let sp0 ← absorb π sp low dsObserve
     let sp1 ← absorb π sp0 high dsObserve
-    let rest ← runFrom fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let rest ← runFrom k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
     pure (rest.map (low.toBytes ++ high.toBytes ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
     | some (tree, row) => do
       let rows := ps.map fun x ↦ tree.word (x % 2 ^ tree.height)
-      let rest ← runFrom fuel (k rows) (Script.afterQuery rows S) sp cs
+      let rest ← runFrom (k rows) (Script.afterQuery rows S) sp cs
       pure (rest.map (· ++ tree.openingBytes row ps))
 
 /-! ## `commit` and `prove` -/
@@ -194,10 +194,11 @@ def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committ
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
-`fuel` nonce candidates per grind. It runs the prover's program (`proveWhir`) beside the
-verifier's program (`verifyWhir`), from `claimSeedWith`, the tree of level `0` as commitment `0`.
-It is none if the shape has no levels or if a grind finds no nonce below `fuel`. -/
-def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
+`LeanVM.Prover.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
+beside the verifier's program (`verifyWhir`), from `claimSeedWith`, the tree of level `0` as
+commitment `0`. It is none if the shape has no levels or if a grind finds no nonce below
+`LeanVM.Prover.grindTries`. -/
+def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
     M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
@@ -206,7 +207,7 @@ def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.
   let verifier :=
     verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
   let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
-  LeanPcs.Prover.runFrom π fuel verifier (some prover) ⟨seed, [], none⟩
+  LeanPcs.Prover.runFrom π verifier (some prover) ⟨seed, [], none⟩
     [(committed.tree, shape.lanes)]
 
 /-! ## The zero-knowledge layout -/
@@ -231,11 +232,11 @@ def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
 data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data
 (`Zk.hides`), if `prove` gives none, or if a fold challenge of level `0` of the opening lies in
 `K`. -/
-def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
-    (fuel : Nat) : M (Option Proof) := do
+def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) :
+    M (Option Proof) := do
   if !LeanPcs.Zk.hides p then return none
   let point := LeanPcs.Zk.point p
-  let some proof ← LeanPcs.Prover.prove π committed point fuel | pure none
+  let some proof ← LeanPcs.Prover.prove π committed point | pure none
   let some folds ← verifyFoldsWith π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
   return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
