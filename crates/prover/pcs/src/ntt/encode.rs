@@ -6,7 +6,7 @@ use primitives::log2_strict_usize;
 use super::deep::DeepPass;
 use super::gathered::GatheredPass;
 use super::plan::Plan;
-use super::source::{Lanes, Source};
+use super::source::{LaneShape, Lanes, Source};
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
 
@@ -76,6 +76,7 @@ impl AdditiveNttF64 {
 
     /// Encode a lane-major message, handing `on_rows` every finished block, and keep what `keep` asks for.
     ///
+    /// - `shapes` is empty, or the shape of each lane block, which the encode trusts.
     /// - The result equals `transpose_lane_major` into block 0 followed by the in-place encode.
     /// - With a gathered first pass, that pass reads the message itself and writes every block.
     /// - So no transposed copy of the message is written and read back.
@@ -88,12 +89,14 @@ impl AdditiveNttF64 {
         &self,
         msg: &[F64],
         n_lanes: usize,
+        shapes: &[LaneShape],
         num_ntts: usize,
         log_inv_rate: usize,
         keep: Keep,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
         assert!(0 < n_lanes && n_lanes <= num_ntts, "a row holds its lanes");
+        assert!(shapes.is_empty() || shapes.len() == n_lanes, "a shape for each lane");
         assert!(log_inv_rate >= 1, "a codeword has at least two cosets");
         let msg_rows = msg.len() / n_lanes;
         assert_eq!(msg.len(), n_lanes * msg_rows, "the message is n_lanes lane blocks");
@@ -107,7 +110,11 @@ impl AdditiveNttF64 {
         let data = unsafe {
             primitives::filled_vec((held * msg_rows) * num_ntts, |data| {
                 for first in (0..1usize << log_inv_rate).step_by(held).rev() {
-                    let src = Source::Lanes(Lanes { words: msg, n_lanes });
+                    let src = Source::Lanes(Lanes {
+                        words: msg,
+                        n_lanes,
+                        shapes,
+                    });
                     let mut win = Window::uninit(data, num_ntts, first * msg_rows);
                     done = Some(self.transform(&mut win, log_inv_rate, src, Some(on_rows), defer_deep));
                 }

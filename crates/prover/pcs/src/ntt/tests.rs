@@ -7,7 +7,7 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
-use super::source::Source;
+use super::source::{LaneShape, Source};
 use super::stage::transpose_lane_major;
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
@@ -288,7 +288,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
             let mut handed = vec![F64::ZERO; want.len()];
             let on_rows = sink_into(&mut handed, row_words);
-            let codeword = ntt.encode_lane_major(&msg, n_lanes, row_words, log_inv_rate, keep, &on_rows);
+            let codeword = ntt.encode_lane_major(&msg, n_lanes, &[], row_words, log_inv_rate, keep, &on_rows);
             drop(on_rows);
             let keep_nothing = keep == Keep::Nothing;
             let context =
@@ -302,6 +302,96 @@ fn lane_major_encode_matches_transpose_then_in_place() {
             let rows = ntt.rows(&codeword, &msg, &positions);
             for (&q, row) in positions.iter().zip(rows.chunks_exact(row_words)) {
                 assert_eq!(row[..], want[q * row_words..][..row_words], "row {q}, {context}");
+            }
+        }
+    }
+}
+
+/// Lanes of random shapes, each zero where its shape says: zero lanes, sparse lanes of every period and offset, dense
+/// lanes, in runs of eight that share a shape and alone.
+fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneShape>, Vec<F64>) {
+    let random_shape = |rng: &mut StdRng| match rng.random_range(0..4) {
+        0 => LaneShape::Dense,
+        1 => LaneShape::Zero,
+        _ => {
+            let log_period = rng.random_range(0..=log_rows as u32 + 1);
+            LaneShape::Sparse {
+                log_period,
+                offset: rng.random_range(0..1 << log_period),
+            }
+        }
+    };
+    let mut shapes = Vec::new();
+    while shapes.len() < n_lanes {
+        let run = if rng.random() { 8 } else { 1 };
+        let shape = random_shape(rng);
+        shapes.extend(std::iter::repeat_n(shape, run.min(n_lanes - shapes.len())));
+    }
+    let mut msg = Vec::new();
+    for shape in &shapes {
+        msg.extend((0..1usize << log_rows).map(|r| if shape.allows(r) { rng.random() } else { F64::ZERO }));
+    }
+    (shapes, msg)
+}
+
+/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape of a small lane.
+#[test]
+fn allows_residues_finds_every_allowed_row() {
+    let log_rows = 6;
+    let rows = 1usize << log_rows;
+    let sparse = (0..=log_rows as u32 + 1)
+        .flat_map(|log_period| (0..1usize << log_period).map(move |offset| LaneShape::Sparse { log_period, offset }));
+    for shape in [LaneShape::Dense, LaneShape::Zero].into_iter().chain(sparse) {
+        for step in (0..=log_rows).map(|k| 1usize << k) {
+            for width in 1..=step {
+                for lo in 0..=step - width {
+                    let brute = (0..rows).any(|j| (lo..lo + width).contains(&(j % step)) && shape.allows(j));
+                    assert_eq!(
+                        shape.allows_residues(lo, width, step, rows),
+                        brute,
+                        "{shape:?}, step {step}, residues {lo}..{}",
+                        lo + width
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An encode told the lanes' shapes skips the transforms of their zeros: its rows handed over and opened are the
+/// encode's without them, at the shapes of `lane_major_encode_matches_transpose_then_in_place` and one whose
+/// gathered pass takes several tasks.
+#[test]
+fn shaped_lanes_give_the_unshaped_encode() {
+    let mut rng = StdRng::seed_from_u64(0x5BA5);
+    for (log_rows, log_inv_rate, n_lanes) in [
+        (13usize, 2usize, 47usize),
+        (14, 1, 40),
+        (13, 1, 17),
+        (12, 2, 64),
+        (5, 2, 7),
+        (16, 1, 64),
+    ] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let row_words = n_lanes.next_multiple_of(8);
+        for _ in 0..4 {
+            let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
+            let encode = |shapes: &[LaneShape], keep| {
+                let mut handed = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
+                let on_rows = sink_into(&mut handed, row_words);
+                let codeword = ntt.encode_lane_major(&msg, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows);
+                drop(on_rows);
+                (handed, codeword)
+            };
+            let positions: Vec<usize> = (0..1 << log_d).step_by(7).collect();
+            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
+                let (want, plain) = encode(&[], keep);
+                let (got, shaped) = encode(&shapes, keep);
+                let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+                assert!(got == want, "handed-over rows, {context}");
+                let rows = |codeword| ntt.rows(codeword, &msg, &positions);
+                assert!(rows(&shaped) == rows(&plain), "opened rows, {context}");
             }
         }
     }
@@ -352,65 +442,4 @@ fn deferred_deep_rows_match_the_full_encode() {
         }
     }
     assert!(splits > 0, "some shape plans a deferred deep pass");
-}
-
-/// What the far layers do to a sparse lane. The message of one lane has `2^k` rows, a row `jh * 2^t + x`; the encode's
-/// layers from `start` that pair rows `2^t` or more apart (the first `k - t`) act on every low residue `x` by one and
-/// the same map, since a layer's twiddle reads only the block, that is the bits above its pair bit. So after them
-/// - a residue `x` whose rows are all zero is still zero, and
-/// - if the message is zero except where `jh` is a multiple of `2^s`, the row `(i, x)` depends on `i` through `i >> s`
-///   alone, within a coset: it holds the same word on every run of `2^s` consecutive `i`.
-///
-/// A `jh` that is not such a multiple gives no run. (The word of a row is the value at the point `i` of a polynomial
-/// whose terms are the products of `W_b`, `b` a set bit of `jh`, and `W_b` is linear and zero on the first `b` basis
-/// vectors, so a term repeats over runs of `2^(lowest set bit of jh)`.)
-#[test]
-fn far_layers_repeat_a_sparse_lane_over_runs() {
-    let mut rng = StdRng::seed_from_u64(77);
-    let (k, t, log_inv_rate) = (10usize, 4usize, 2usize);
-    let log_d = k + log_inv_rate;
-    let ntt = AdditiveNttF64::standard(log_d);
-    // The first `k - t` layers of the encode, which starts at layer `log_inv_rate`.
-    let far = |msg: &[F64]| {
-        let mut data: Vec<F64> = (0..1 << log_inv_rate).flat_map(|_| msg.iter().copied()).collect();
-        for layer in log_inv_rate..log_inv_rate + k - t {
-            let size = 1usize << (log_d - layer);
-            for block in 0..1usize << layer {
-                let twiddle = ntt.twiddle(layer, block);
-                for row in 0..size / 2 {
-                    let (top, bottom) = (block * size + row, block * size + size / 2 + row);
-                    let new_top = data[top] + data[bottom] * twiddle;
-                    data[top] = new_top;
-                    data[bottom] += new_top;
-                }
-            }
-        }
-        data
-    };
-    for s in 0..=3usize {
-        // Nonzero only at `jh` multiples of `2^s` and at two residues.
-        let mut msg = vec![F64::ZERO; 1 << k];
-        for jh in (0..1usize << (k - t)).step_by(1 << s) {
-            for x in [3usize, 11] {
-                msg[jh << t | x] = rng.random();
-            }
-        }
-        let out = far(&msg);
-        for coset in 0..1usize << log_inv_rate {
-            for x in 0..1usize << t {
-                for i in 0..1usize << (k - t) {
-                    let at = |i: usize| out[coset << k | i << t | x];
-                    if ![3, 11].contains(&x) {
-                        assert_eq!(at(i), F64::ZERO, "a zero residue stays zero");
-                    }
-                    assert_eq!(at(i), at(i >> s << s), "s = {s}, coset {coset}, i = {i}, x = {x}");
-                }
-            }
-        }
-    }
-    // A message with an odd `jh` repeats over no run.
-    let mut msg = vec![F64::ZERO; 1 << k];
-    msg[1 << t | 3] = F64(5);
-    let out = far(&msg);
-    assert!((0..1usize << (k - t)).any(|i| out[i << t | 3] != out[(i >> 1 << 1) << t | 3]));
 }

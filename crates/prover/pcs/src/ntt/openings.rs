@@ -79,7 +79,16 @@ impl AdditiveNttF64 {
                 let log_sub = plan.log_sub();
                 let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
                 subs.dedup();
-                let built = Rebuild::new(&plan, Lanes { words: msg, n_lanes }, &subs).run(self);
+                let built = Rebuild::new(
+                    &plan,
+                    Lanes {
+                        words: msg,
+                        n_lanes,
+                        shapes: &[],
+                    },
+                    &subs,
+                )
+                .run(self);
                 let sub_len = plan.sub_len();
                 self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
             }

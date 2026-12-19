@@ -6,7 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{Committed, commit, commit_at_rate, commit_leading, open, open_many, zk};
+use crate::{Committed, LaneShape, commit, commit_at_rate, commit_leading, open, open_many, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -372,11 +372,67 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         let mut table = leading.clone();
         table.resize(1 << n, F64::ZERO);
         let point = point(n, &mut rng);
-        let (short, full) = (commit_leading(leading, n), commit(table));
+        let (short, full) = (commit_leading(leading, n, &[]), commit(table));
         assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
         let (claim, proof) = open(short, &point);
         assert!(verify(&claim, &proof), "{lanes} lanes");
         assert_eq!((claim, proof), open(full, &point), "{lanes} lanes");
+    }
+}
+
+/// A commitment told its lanes' shapes is the one without them, and so are its openings, which verify: zero lanes,
+/// sparse lanes of several periods and offsets, in runs of eight that share a shape and alone.
+#[test]
+fn lane_shapes_leave_the_bytes_unchanged() {
+    let n = 20;
+    let lane = 1usize << (n - 6);
+    fn sparse(log_period: u32, offset: usize) -> LaneShape {
+        LaneShape::Sparse { log_period, offset }
+    }
+    type Layout = (usize, fn(usize) -> LaneShape);
+    let layouts: [Layout; 3] = [
+        (64, |l| match l {
+            ..24 => LaneShape::Dense,
+            24..60 => sparse(8, l % 256),
+            _ => LaneShape::Zero,
+        }),
+        (40, |l| {
+            [
+                LaneShape::Zero,
+                sparse(3, 5),
+                sparse(12, 4095),
+                sparse(1, 0),
+                LaneShape::Dense,
+            ][l / 8]
+        }),
+        (37, |l| {
+            [
+                LaneShape::Zero,
+                sparse(0, 0),
+                sparse(4, l % 16),
+                sparse(15, 3),
+                sparse(14, l),
+            ][l % 5]
+        }),
+    ];
+    for (k, (lanes, shape)) in layouts.into_iter().enumerate() {
+        let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
+        let mut rng = StdRng::seed_from_u64(61 + k as u64);
+        let words: Vec<F64> = (0..shapes.len() * lane)
+            .map(|i| {
+                if shapes[i / lane].allows(i % lane) {
+                    rng.random()
+                } else {
+                    F64::ZERO
+                }
+            })
+            .collect();
+        let points = [point(n, &mut rng), point(n, &mut rng)];
+        let (shaped, plain) = (commit_leading(words.clone(), n, &shapes), commit_leading(words, n, &[]));
+        assert_eq!(shaped.commitment(), plain.commitment(), "layout {k}");
+        let opened = open_many(&shaped, &points);
+        assert_eq!(opened, open_many(&plain, &points), "layout {k}");
+        assert!(opened.iter().all(|(claim, proof)| verify(claim, proof)), "layout {k}");
     }
 }
 
@@ -394,6 +450,56 @@ fn a_commitment_opens_again_by_reference() {
     assert_ne!(openings[0].1, openings[1].1);
     assert_eq!(open(&committed, &points[0]), openings[0]);
     assert_eq!(open(committed, &points[0]), openings[0]);
+}
+
+/// A commitment to leading lanes opens by reference and by `open_many` as the zero-extended table does, with each
+/// opening's rows padded by the zeros the proof carries.
+#[test]
+fn leading_lanes_open_by_reference_as_the_table() {
+    let n = 17;
+    let lane = 1usize << (n - 6);
+    let mut rng = StdRng::seed_from_u64(71);
+    let leading = words(n, &mut rng)[..5 * lane].to_vec();
+    let mut table = leading.clone();
+    table.resize(1 << n, F64::ZERO);
+    let points: Vec<Vec<E>> = (0..3).map(|_| point(n, &mut rng)).collect();
+    // Each opening alone, by value, of the table's own commitment.
+    let alone: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
+    let short = commit_leading(leading, n, &[]);
+    assert_eq!(open(&short, &points[0]), alone[0]);
+    assert_eq!(open_many(&short, &points), alone);
+}
+
+/// An opening by reference at a rate above `1/2` is the opening by value, and verifies.
+#[test]
+fn a_commitment_at_a_lower_rate_opens_by_reference() {
+    let n = 17;
+    for log_inv_rate in 2..=4 {
+        let mut rng = StdRng::seed_from_u64(81 + log_inv_rate as u64);
+        let committed = commit_at_rate(words(n, &mut rng), log_inv_rate);
+        let point = point(n, &mut rng);
+        let (claim, proof) = open(&committed, &point);
+        assert!(
+            verify_at_rate(&claim, log_inv_rate, &proof).is_ok(),
+            "rate 1/2^{log_inv_rate}"
+        );
+        assert_eq!(open(committed, &point), (claim, proof), "rate 1/2^{log_inv_rate}");
+    }
+}
+
+/// Openings by reference of one commitment from several threads at once are the openings made one after another.
+#[test]
+fn threads_open_one_commitment_at_once() {
+    let n = 17;
+    let mut rng = StdRng::seed_from_u64(91);
+    let committed = commit(words(n, &mut rng));
+    let points: Vec<Vec<E>> = (0..4).map(|_| point(n, &mut rng)).collect();
+    let together: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = points.iter().map(|p| scope.spawn(|| open(&committed, p))).collect();
+        threads.into_iter().map(|t| t.join().expect("an opening")).collect()
+    });
+    let one_by_one: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
+    assert_eq!(together, one_by_one);
 }
 
 /// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and

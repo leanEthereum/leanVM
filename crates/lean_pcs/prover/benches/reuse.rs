@@ -1,4 +1,5 @@
-//! leanPCS openings of a commitment made once: one opening by reference, and two openings of the same commitment.
+//! leanPCS openings of a commitment made once: one opening by reference, and two and three openings of the same
+//! commitment by `open_many`.
 //!
 //! ```text
 //! PCS_LOG_N   number of variables = log2(table length)   [default 24]
@@ -24,23 +25,32 @@ fn main() {
     let plan = Plan::from_env();
     let mut rng = StdRng::seed_from_u64(0x0192_0001 ^ n as u64);
     let table: Vec<F64> = (0..1usize << n).map(|_| rng.random()).collect();
-    let points: Vec<Vec<E>> = (0..2)
+    let points: Vec<Vec<E>> = (0..3)
         .map(|_| (0..n).map(|_| E::from(rng.random::<F192>())).collect())
         .collect();
     let committed = commit(table);
 
-    let (mut one, mut two) = (Timing::default(), Timing::default());
+    let (mut one, mut two, mut three) = (Timing::default(), Timing::default(), Timing::default());
     plan.warm_then_measure(|last| {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
         let t = Instant::now();
         std::hint::black_box(open(&committed, &points[0]));
         one.push(t.elapsed().as_secs_f64());
         let t = Instant::now();
-        std::hint::black_box(open_many(&committed, &points));
+        std::hint::black_box(open_many(&committed, &points[..2]));
         two.push(t.elapsed().as_secs_f64());
+        let t = Instant::now();
+        std::hint::black_box(open_many(&committed, &points));
+        three.push(t.elapsed().as_secs_f64());
     });
-    let mean = |t: &Timing| t.samples()[1..].iter().sum::<f64>() / (t.samples().len() - 1) as f64;
+    let report = |what: &str, t: &Timing| {
+        let samples = &t.samples()[1..];
+        let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+        let min = samples.iter().copied().fold(f64::INFINITY, f64::min);
+        println!("  {what:<32}: {:>8.1} ms (min {:>8.1})", mean * 1e3, min * 1e3);
+    };
     println!("\nleanPCS reuse: 2^{n} words, rate 1/2");
-    println!("  one opening by reference        : {:>8.1} ms", mean(&one) * 1e3);
-    println!("  two openings by open_many      : {:>8.1} ms", mean(&two) * 1e3);
+    report("one opening by reference", &one);
+    report("two openings by open_many", &two);
+    report("three openings by open_many", &three);
 }
