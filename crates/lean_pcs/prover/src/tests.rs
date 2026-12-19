@@ -6,7 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{Committed, commit, commit_at_rate, open, zk};
+use crate::{Committed, commit, commit_at_rate, commit_leading, open, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -358,4 +358,40 @@ fn the_bytes_are_pinned_at_each_size() {
 fn the_bytes_are_pinned_at_large_sizes() {
     check(false, &PLAIN_LARGE);
     check(true, &ZK_LARGE);
+}
+
+/// A commitment to the leading lanes of a table is the commitment to the table with its zeros written out, and so are
+/// its openings, which verify.
+#[test]
+fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
+    let n = 17;
+    let lane = 1usize << (n - 6);
+    for lanes in [1usize, 5, 40, 63] {
+        let mut rng = StdRng::seed_from_u64(31 + lanes as u64);
+        let leading = words(n, &mut rng)[..lanes * lane].to_vec();
+        let mut table = leading.clone();
+        table.resize(1 << n, F64::ZERO);
+        let point = point(n, &mut rng);
+        let (short, full) = (commit_leading(leading, n), commit(table));
+        assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
+        let (claim, proof) = open(short, &point);
+        assert!(verify(&claim, &proof), "{lanes} lanes");
+        assert_eq!((claim, proof), open(full, &point), "{lanes} lanes");
+    }
+}
+
+/// A commitment opened by reference stays whole for the next opening, and an opening by reference is the one by value.
+#[test]
+fn a_commitment_opens_again_by_reference() {
+    let mut rng = StdRng::seed_from_u64(41);
+    let committed = commit(words(17, &mut rng));
+    let points = [point(17, &mut rng), point(17, &mut rng)];
+    let openings: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
+    for (claim, proof) in &openings {
+        assert!(verify(claim, proof));
+        assert_eq!(claim.commitment, committed.commitment());
+    }
+    assert_ne!(openings[0].1, openings[1].1);
+    assert_eq!(open(&committed, &points[0]), openings[0]);
+    assert_eq!(open(committed, &points[0]), openings[0]);
 }
