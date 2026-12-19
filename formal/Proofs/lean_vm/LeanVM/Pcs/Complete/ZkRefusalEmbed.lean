@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Complete.ZkRefusal
 public import LeanVM.Pcs.Complete.ZkUnfold
-public import Security.LeanPcsZeroKnowledge
+public import Security.LeanPcs
 
 /-!
 # The refusals of the honest prover, read in the zero-knowledge game

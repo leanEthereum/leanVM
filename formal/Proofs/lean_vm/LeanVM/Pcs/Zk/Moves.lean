@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcsZeroKnowledge
+public import Security.LeanPcs
 
 /-!
 # A script as a strategy

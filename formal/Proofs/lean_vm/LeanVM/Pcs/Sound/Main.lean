@@ -11,7 +11,7 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanPCS's extraction
 
-`extraction_holds : LeanPcs.Extraction pcsExtractor` (`Security/LeanPcsSoundness.lean`), assembled:
+`extraction_holds : LeanPcs.Extraction pcsExtractor` (`Security/LeanPcs.lean`), assembled:
 
 1. the statement is VCVio's (`extraction_iff_vcv`), for the extractor on the commit log's
    permutation queries (`pcsTranscriptExtractor`, `pcsExtractor_transcriptOfVcv`);
@@ -103,7 +103,7 @@ theorem extraction_holds_vcv :
         add_le_add (linear_le (by omega)) (quadratic_le hV hcap)
   · exact (prEvent_le_one _).trans (one_le_extractionBoundVcv hcap)
 
-/-- **leanPCS's extraction** (`LeanPcs.Extraction`, `Security/LeanPcsSoundness.lean`), for the
+/-- **leanPCS's extraction** (`LeanPcs.Extraction`, `Security/LeanPcs.lean`), for the
 commit-time extractor `pcsExtractor`. -/
 theorem extraction_holds : Extraction pcsExtractor := by
   rw [extraction_iff_vcv verifierReadsInVcv, show (fun shape commitment

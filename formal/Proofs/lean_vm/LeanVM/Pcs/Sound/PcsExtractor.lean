@@ -8,7 +8,7 @@ public import LeanVM.Pcs.Sound.Rpm.Commit
 # leanPCS's extractor
 
 `pcsExtractor`, the straight-line extractor of `LeanPcs.Extraction`
-(`Security/LeanPcsSoundness.lean`): the extractor on hash answers (`extractOn`,
+(`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
 `Pcs/Sound/Extractor.lean`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
 

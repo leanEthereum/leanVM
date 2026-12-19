@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcsSoundness
+public import Security.LeanPcs
 public import LeanVM.Protocol.ExperimentRpm
 
 /-!

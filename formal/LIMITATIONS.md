@@ -10,7 +10,7 @@ What the end statements (`Security/Theorems.lean`) do not prove.
 ## leanPCS
 
 - The extractor and the simulator are Lean functions, both `noncomputable` definitions, not cost-machine programs as leanVM's extractor is: the statements do not bound their cost.
-- Zero knowledge is for the zero-knowledge layout (`LeanPcs.Zk`), against an honest verifier. It covers one opening of each commitment, at a point with two cell coordinates outside `K`, and the size of the data and the claim's value are disclosed (`Security/LeanPcsZeroKnowledge.lean`). The prover's coins must be uniform.
+- Zero knowledge is for the zero-knowledge layout (`LeanPcs.Zk`), against an honest verifier. It covers one opening of each commitment, at a point with two cell coordinates outside `K`, and the size of the data and the claim's value are disclosed (`Security/LeanPcs.lean`). The prover's coins must be uniform.
 
 ## The rest
 

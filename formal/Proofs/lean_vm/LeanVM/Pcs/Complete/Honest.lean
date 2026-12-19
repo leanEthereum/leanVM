@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Complete.Deterministic
 public import LeanVM.Pcs.Complete.Cost
-public import Security.LeanPcsCompleteness
+public import Security.LeanPcs
 import Common.QueryCost
 
 /-!

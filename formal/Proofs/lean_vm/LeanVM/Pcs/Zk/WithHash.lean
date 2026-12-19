@@ -1,6 +1,6 @@
 module
 
-public import Security.LeanPcsZeroKnowledge
+public import Security.LeanPcs
 public import Common.MonadMorphism
 public import LeanVM.Pcs.Natural
 
