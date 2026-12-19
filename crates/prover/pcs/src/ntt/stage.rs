@@ -115,6 +115,16 @@ impl<'a> Stage<'a> {
         }
     }
 
+    /// Whether [`Stage::fill`] of these residues and octet would write only zeros, by the lanes' shapes.
+    pub(super) fn zero(&self, t0: usize, octet: usize) -> bool {
+        let Lanes { n_lanes, shapes, .. } = self.lanes;
+        let pad = self.row_words - n_lanes;
+        !shapes.is_empty()
+            && (8 * octet..8 * octet + 8).all(|w| {
+                w < pad || !shapes[self.row_words - 1 - w].allows_residues(t0, BATCH, 1 << self.log_step, self.msg_rows)
+            })
+    }
+
     /// Transpose one octet of lanes of a batch of [`BATCH`] consecutive residues from `t0` into `stage`.
     ///
     /// - Message row `j` is `msg_rows` words apart per lane block, and word `w` of a row of `row_words` words
@@ -127,7 +137,9 @@ impl<'a> Stage<'a> {
     #[inline]
     pub(super) fn fill(&self, stage: &mut [F64], t0: usize, octet: usize) {
         let Self {
-            lanes: Lanes { words: msg, n_lanes },
+            lanes: Lanes {
+                words: msg, n_lanes, ..
+            },
             log_step,
             msg_rows,
             row_words,

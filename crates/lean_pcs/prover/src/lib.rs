@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 
 use fiat_shamir_prover::ProverState;
 use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
+pub use pcs::LaneShape;
 use pcs::{Oracle, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claim};
 use primitives::field::{F64, F192};
 use primitives::hash::{STATE_LANES, shake256_hash_many_from_state_uninit};
@@ -86,11 +87,17 @@ pub fn commit(words: Vec<F64>) -> Committed {
 /// leading lanes are encoded: `words` is a whole number of the `2^(n - 6)` words of a lane, at most `2^n`. The
 /// commitment and the openings are those of the table with its zeros written out.
 ///
+/// `shapes` is empty, or the shape of each leading lane, lane `i` being words `i * 2^(n - 6)` to `(i + 1) * 2^(n - 6)`
+/// and its row `r` the word `r` of it. The encode skips transforms of the zeros a shape promises, and the commitment
+/// does not depend on the shapes as long as each lane has its shape. A lane that does not gives a commitment to other
+/// words, whose openings fail to verify.
+///
 /// # Panics
 ///
-/// If `n` is unsupported or `words` is not such a length.
-pub fn commit_leading(words: Vec<F64>, n: usize) -> Committed {
-    commit_leading_at_rate(words, n, LOG_INV_RATE)
+/// If `n` is unsupported, `words` is not such a length, `shapes` is neither empty nor one per lane, or, with debug
+/// assertions, a lane does not have its shape.
+pub fn commit_leading(words: Vec<F64>, n: usize, shapes: &[LaneShape]) -> Committed {
+    commit_leading_at_rate(words, n, shapes, LOG_INV_RATE)
 }
 
 /// Commits at rate `2^-log_inv_rate`.
@@ -102,12 +109,12 @@ pub fn commit_leading(words: Vec<F64>, n: usize) -> Committed {
 pub fn commit_at_rate(words: Vec<F64>, log_inv_rate: usize) -> Committed {
     assert!(words.len().is_power_of_two(), "2^n words");
     let n = words.len().trailing_zeros() as usize;
-    commit_leading_at_rate(words, n, log_inv_rate)
+    commit_leading_at_rate(words, n, &[], log_inv_rate)
 }
 
 /// [`commit_leading`] at rate `2^-log_inv_rate`.
 #[doc(hidden)]
-pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, log_inv_rate: usize) -> Committed {
+pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, shapes: &[LaneShape], log_inv_rate: usize) -> Committed {
     let _span = tracing::info_span!("Commit").entered();
     let config = config(n, log_inv_rate).expect("a supported number of words");
     let lane = 1usize << (n - INITIAL_FOLDING_FACTOR);
@@ -115,7 +122,11 @@ pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, log_inv_rate: usize) ->
         !words.is_empty() && words.len() <= 1 << n && words.len().is_multiple_of(lane),
         "whole lanes of the table"
     );
-    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, n, log_inv_rate);
+    assert!(
+        shapes.is_empty() || shapes.len() == words.len() / lane,
+        "a shape for each lane"
+    );
+    let oracle: ProverData<DIGEST_BYTES, ShakeTree> = commit_oracle(&words, shapes, n, log_inv_rate);
     let root = Digest(oracle.root());
     let ood_point: Vec<F192> = ood_point(n as u8, &root).into_iter().map(F192::from).collect();
     let ood = tracing::info_span!("OOD").in_scope(|| mle_eval_par(&words, &ood_point));

@@ -23,7 +23,7 @@
 //! `E`; the committed alphabet remains `K = GF(2^64)`.
 
 use crate::merkle;
-use crate::ntt::{AdditiveNttF64, Codeword, Keep};
+use crate::ntt::{AdditiveNttF64, Codeword, Keep, LaneShape};
 use crate::stack_open::Terms;
 use fiat_shamir_prover::ProverState;
 use fiat_shamir_prover::merkle::Hash;
@@ -157,13 +157,20 @@ pub fn set_low_memory(on: bool) {
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
-    let oracle = commit_oracle(message, log_n, log_inv_rate);
+    let oracle = commit_oracle(message, &[], log_n, log_inv_rate);
     (Commitment { root: oracle.root() }, oracle)
 }
 
-/// [`commit`] in the trees of the hash `H`, of `N`-byte digests.
+/// [`commit`] in the trees of the hash `H`, of `N`-byte digests. `shapes` is empty, or the shape of each lane block of
+/// the message, which the encode trusts to skip work: the commitment is that of the message whatever the shapes, as
+/// long as every lane has its shape.
+///
+/// # Panics
+///
+/// If `shapes` is neither empty nor one per lane block, or, with debug assertions, if a lane does not have its shape.
 pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     message: &[F64],
+    shapes: &[LaneShape],
     log_n: usize,
     log_inv_rate: usize,
 ) -> ProverData<N, H> {
@@ -172,12 +179,13 @@ pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     } else {
         KEEP_CODEWORD_MAX_BYTES
     };
-    commit_keeping(message, log_n, log_inv_rate, max_keep)
+    commit_keeping(message, shapes, log_n, log_inv_rate, max_keep)
 }
 
 /// [`commit`], with `max_keep` in place of [`KEEP_CODEWORD_MAX_BYTES`].
 fn commit_keeping<const N: usize, H: TreeHash<N>>(
     message: &[F64],
+    shapes: &[LaneShape],
     log_n: usize,
     log_inv_rate: usize,
     max_keep: usize,
@@ -193,6 +201,13 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     assert!(
         (1..=1usize << INITIAL_FOLDING_FACTOR).contains(&n_lanes),
         "at most 2^INITIAL_FOLDING_FACTOR lanes carry data"
+    );
+    debug_assert!(
+        shapes
+            .iter()
+            .zip(message.chunks_exact(1 << log_rows))
+            .all(|(shape, lane)| lane.iter().enumerate().all(|(r, &w)| w == F64::ZERO || shape.allows(r))),
+        "every lane has its shape"
     );
     let k_code = log_rows + log_inv_rate;
     let n_positions = 1usize << k_code;
@@ -211,7 +226,7 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
             } else {
                 Keep::BeforeDeep
             };
-            ntt.encode_lane_major(message, n_lanes, row_words, log_inv_rate, keep, &on_rows)
+            ntt.encode_lane_major(message, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows)
         });
     let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());
 
@@ -992,19 +1007,37 @@ pub(crate) mod tests {
     }
 
     /// An opening that rebuilds the L0 rows from the stack, as above [`KEEP_CODEWORD_MAX_BYTES`], gives the proof of
-    /// one that kept the codeword, at every rate, with padding lanes. At `log_n` 19 the plan rebuilds whatever the
-    /// pool's size.
+    /// one that kept the codeword, at every rate, with padding lanes, and with zero and sparse lanes the commit was told
+    /// of. At `log_n` 19 the plan rebuilds whatever the pool's size.
     #[test]
     fn rebuilt_rows_give_the_kept_codewords_proof() {
         if !primitives::REBUILD_OVER_STORE {
             return; // The commit keeps the whole codeword.
         }
         let (log_n, n_lanes) = (19, 43);
+        let shapes: Vec<LaneShape> = (0..n_lanes)
+            .map(|lane| match lane % 4 {
+                0 => LaneShape::Dense,
+                1 => LaneShape::Zero,
+                _ => LaneShape::Sparse {
+                    log_period: 5,
+                    offset: lane / 16,
+                },
+            })
+            .collect();
         for log_inv_rate in MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
             let pc = verifier::derive_config(log_n, log_inv_rate).unwrap();
             let mut rng = StdRng::seed_from_u64(0xC0DE + log_inv_rate as u64);
-            let used = n_lanes << (log_n - pc.folds[0]);
-            let witness: Vec<F64> = (0..used).map(|_| rng.random()).collect();
+            let lane_len = 1 << (log_n - pc.folds[0]);
+            let witness: Vec<F64> = (0..n_lanes * lane_len)
+                .map(|i| {
+                    if shapes[i / lane_len].allows(i % lane_len) {
+                        rng.random()
+                    } else {
+                        F64::ZERO
+                    }
+                })
+                .collect();
             let low_point: Vec<F192> = (0..log_n).map(|_| rng.random()).collect();
             let mut stack = witness.clone();
             stack.resize(1 << log_n, F64::ZERO);
@@ -1018,16 +1051,40 @@ pub(crate) mod tests {
                 offset: 0,
                 claims: Vec::new(),
             };
-            let prove = |max_keep| {
-                let pd: ProverData = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
+            let prove = |max_keep, shapes: &[LaneShape]| {
+                let pd: ProverData = commit_keeping(&witness, shapes, log_n, pc.log_inv_rates[0], max_keep);
                 let root = pd.root();
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                 open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
                 (root, ps.into_proof())
             };
-            assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");
+            let kept = prove(usize::MAX, &[]);
+            assert_eq!(prove(0, &[]), kept, "log_inv_rate = {log_inv_rate}");
+            assert_eq!(prove(0, &shapes), kept, "shapes, log_inv_rate = {log_inv_rate}");
+            assert_eq!(
+                prove(usize::MAX, &shapes),
+                kept,
+                "shapes, log_inv_rate = {log_inv_rate}"
+            );
         }
+    }
+
+    /// A lane that does not have the shape the commit is told fails a debug assertion.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "every lane has its shape")]
+    fn a_wrong_lane_shape_fails() {
+        let mut witness = vec![F64::ZERO; 2 << 10];
+        witness[(1 << 10) + 1] = F64::ONE;
+        let shapes = [
+            LaneShape::Dense,
+            LaneShape::Sparse {
+                log_period: 1,
+                offset: 0,
+            },
+        ];
+        let _: ProverData = commit_oracle(&witness, &shapes, 16, 1);
     }
 
     /// The sparse transposed-NTT induce must be byte-identical to the dense

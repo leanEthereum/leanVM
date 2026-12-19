@@ -6,7 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{Committed, commit, commit_at_rate, commit_leading, open, open_many, zk};
+use crate::{Committed, LaneShape, commit, commit_at_rate, commit_leading, open, open_many, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -372,11 +372,66 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
         let mut table = leading.clone();
         table.resize(1 << n, F64::ZERO);
         let point = point(n, &mut rng);
-        let (short, full) = (commit_leading(leading, n), commit(table));
+        let (short, full) = (commit_leading(leading, n, &[]), commit(table));
         assert_eq!(short.commitment(), full.commitment(), "{lanes} lanes");
         let (claim, proof) = open(short, &point);
         assert!(verify(&claim, &proof), "{lanes} lanes");
         assert_eq!((claim, proof), open(full, &point), "{lanes} lanes");
+    }
+}
+
+/// A commitment told its lanes' shapes is the one without them, and so are its openings, which verify: zero lanes,
+/// sparse lanes of several periods and offsets, in runs of eight that share a shape and alone.
+#[test]
+fn lane_shapes_leave_the_bytes_unchanged() {
+    let n = 20;
+    let lane = 1usize << (n - 6);
+    fn sparse(log_period: u32, offset: usize) -> LaneShape {
+        LaneShape::Sparse { log_period, offset }
+    }
+    let layouts: [(usize, fn(usize) -> LaneShape); 3] = [
+        (64, |l| match l {
+            ..24 => LaneShape::Dense,
+            ..60 => sparse(8, l % 256),
+            _ => LaneShape::Zero,
+        }),
+        (40, |l| {
+            [
+                LaneShape::Zero,
+                sparse(3, 5),
+                sparse(12, 4095),
+                sparse(1, 0),
+                LaneShape::Dense,
+            ][l / 8]
+        }),
+        (37, |l| {
+            [
+                LaneShape::Zero,
+                sparse(0, 0),
+                sparse(4, l % 16),
+                sparse(15, 3),
+                sparse(14, l),
+            ][l % 5]
+        }),
+    ];
+    for (k, (lanes, shape)) in layouts.into_iter().enumerate() {
+        let shapes: Vec<LaneShape> = (0..lanes).map(shape).collect();
+        let mut rng = StdRng::seed_from_u64(61 + k as u64);
+        let words: Vec<F64> = (0..shapes.len() * lane)
+            .map(|i| {
+                if shapes[i / lane].allows(i % lane) {
+                    rng.random()
+                } else {
+                    F64::ZERO
+                }
+            })
+            .collect();
+        let points = [point(n, &mut rng), point(n, &mut rng)];
+        let (shaped, plain) = (commit_leading(words.clone(), n, &shapes), commit_leading(words, n, &[]));
+        assert_eq!(shaped.commitment(), plain.commitment(), "layout {k}");
+        let opened = open_many(&shaped, &points);
+        assert_eq!(opened, open_many(&plain, &points), "layout {k}");
+        assert!(opened.iter().all(|(claim, proof)| verify(claim, proof)), "layout {k}");
     }
 }
 

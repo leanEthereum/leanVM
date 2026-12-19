@@ -70,4 +70,5 @@ mod window;
 
 pub(crate) use encode::{Codeword, Keep};
 pub(crate) use kernels::transpose_butterfly_lanes;
+pub use source::LaneShape;
 pub use twiddles::AdditiveNttF64;

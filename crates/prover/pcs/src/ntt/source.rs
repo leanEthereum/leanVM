@@ -26,6 +26,46 @@ pub(super) enum Source<'a> {
 pub(super) struct Lanes<'a> {
     pub(super) words: &'a [F64],
     pub(super) n_lanes: usize,
+    /// Empty, or the shape of each lane block, which the encode trusts.
+    pub(super) shapes: &'a [LaneShape],
+}
+
+/// Where a lane of a lane-major message may be nonzero, which an encode uses to skip transforms of zeros.
+///
+/// The codeword does not depend on it, as long as the lane has the stated shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaneShape {
+    /// Any words.
+    Dense,
+    /// Every word zero.
+    Zero,
+    /// Zero except at the rows `r` with `r % 2^log_period == offset`, for `offset < 2^log_period`.
+    Sparse { log_period: u32, offset: usize },
+}
+
+impl LaneShape {
+    /// Whether the shape allows a nonzero word at row `r`.
+    pub fn allows(self, r: usize) -> bool {
+        match self {
+            Self::Dense => true,
+            Self::Zero => false,
+            Self::Sparse { log_period, offset } => r & ((1 << log_period) - 1) == offset,
+        }
+    }
+
+    /// Whether the shape allows a nonzero word at a row `j < rows` with `j % step` in `lo..lo + width`, where `step`
+    /// divides `rows`, both powers of two, and `lo + width <= step`.
+    pub(super) fn allows_residues(self, lo: usize, width: usize, step: usize, rows: usize) -> bool {
+        match self {
+            Self::Dense => true,
+            Self::Zero => false,
+            Self::Sparse { log_period, offset } => {
+                // Both are powers of two, so the rows `j % 2^log_period == offset` have `j % m == offset % m`.
+                let m = step.min(1 << log_period);
+                offset < rows && offset.wrapping_sub(lo) & (m - 1) < width
+            }
+        }
+    }
 }
 
 impl<'a> Source<'a> {

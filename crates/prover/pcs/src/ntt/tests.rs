@@ -7,7 +7,7 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
-use super::source::Source;
+use super::source::{LaneShape, Source};
 use super::stage::transpose_lane_major;
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
@@ -288,7 +288,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
             let mut handed = vec![F64::ZERO; want.len()];
             let on_rows = sink_into(&mut handed, row_words);
-            let codeword = ntt.encode_lane_major(&msg, n_lanes, row_words, log_inv_rate, keep, &on_rows);
+            let codeword = ntt.encode_lane_major(&msg, n_lanes, &[], row_words, log_inv_rate, keep, &on_rows);
             drop(on_rows);
             let keep_nothing = keep == Keep::Nothing;
             let context =
@@ -302,6 +302,96 @@ fn lane_major_encode_matches_transpose_then_in_place() {
             let rows = ntt.rows(&codeword, &msg, &positions);
             for (&q, row) in positions.iter().zip(rows.chunks_exact(row_words)) {
                 assert_eq!(row[..], want[q * row_words..][..row_words], "row {q}, {context}");
+            }
+        }
+    }
+}
+
+/// Lanes of random shapes, each zero where its shape says: zero lanes, sparse lanes of every period and offset, dense
+/// lanes, in runs of eight that share a shape and alone.
+fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneShape>, Vec<F64>) {
+    let random_shape = |rng: &mut StdRng| match rng.random_range(0..4) {
+        0 => LaneShape::Dense,
+        1 => LaneShape::Zero,
+        _ => {
+            let log_period = rng.random_range(0..=log_rows as u32 + 1);
+            LaneShape::Sparse {
+                log_period,
+                offset: rng.random_range(0..1 << log_period),
+            }
+        }
+    };
+    let mut shapes = Vec::new();
+    while shapes.len() < n_lanes {
+        let run = if rng.random() { 8 } else { 1 };
+        let shape = random_shape(rng);
+        shapes.extend(std::iter::repeat_n(shape, run.min(n_lanes - shapes.len())));
+    }
+    let mut msg = Vec::new();
+    for shape in &shapes {
+        msg.extend((0..1usize << log_rows).map(|r| if shape.allows(r) { rng.random() } else { F64::ZERO }));
+    }
+    (shapes, msg)
+}
+
+/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape of a small lane.
+#[test]
+fn allows_residues_finds_every_allowed_row() {
+    let log_rows = 6;
+    let rows = 1usize << log_rows;
+    let sparse = (0..=log_rows as u32 + 1)
+        .flat_map(|log_period| (0..1usize << log_period).map(move |offset| LaneShape::Sparse { log_period, offset }));
+    for shape in [LaneShape::Dense, LaneShape::Zero].into_iter().chain(sparse) {
+        for step in (0..=log_rows).map(|k| 1usize << k) {
+            for width in 1..=step {
+                for lo in 0..=step - width {
+                    let brute = (0..rows).any(|j| (lo..lo + width).contains(&(j % step)) && shape.allows(j));
+                    assert_eq!(
+                        shape.allows_residues(lo, width, step, rows),
+                        brute,
+                        "{shape:?}, step {step}, residues {lo}..{}",
+                        lo + width
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An encode told the lanes' shapes skips the transforms of their zeros: its rows handed over and opened are the
+/// encode's without them, at the shapes of `lane_major_encode_matches_transpose_then_in_place` and one whose
+/// gathered pass takes several tasks.
+#[test]
+fn shaped_lanes_give_the_unshaped_encode() {
+    let mut rng = StdRng::seed_from_u64(0x5BA5);
+    for (log_rows, log_inv_rate, n_lanes) in [
+        (13usize, 2usize, 47usize),
+        (14, 1, 40),
+        (13, 1, 17),
+        (12, 2, 64),
+        (5, 2, 7),
+        (16, 1, 64),
+    ] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let row_words = n_lanes.next_multiple_of(8);
+        for _ in 0..4 {
+            let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
+            let encode = |shapes: &[LaneShape], keep| {
+                let mut handed = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
+                let on_rows = sink_into(&mut handed, row_words);
+                let codeword = ntt.encode_lane_major(&msg, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows);
+                drop(on_rows);
+                (handed, codeword)
+            };
+            let positions: Vec<usize> = (0..1 << log_d).step_by(7).collect();
+            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
+                let (want, plain) = encode(&[], keep);
+                let (got, shaped) = encode(&shapes, keep);
+                let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+                assert!(got == want, "handed-over rows, {context}");
+                let rows = |codeword| ntt.rows(codeword, &msg, &positions);
+                assert!(rows(&shaped) == rows(&plain), "opened rows, {context}");
             }
         }
     }
