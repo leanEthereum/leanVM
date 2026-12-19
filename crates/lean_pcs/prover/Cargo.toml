@@ -26,3 +26,7 @@ isa.workspace = true
 [[bench]]
 name = "throughput"
 harness = false
+
+[[bench]]
+name = "reuse"
+harness = false

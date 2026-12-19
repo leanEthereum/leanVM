@@ -30,6 +30,7 @@ use fiat_shamir_prover::merkle::Hash;
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, interp};
+use std::borrow::Cow;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
 use std::ops::Deref;
@@ -697,7 +698,7 @@ fn fold_rounds(
 /// Prove `Σ_x witness(x) · b_initial(x) = target` against the L0 commitment
 /// produced by [`commit`] at `log_inv_rate = config.log_inv_rates[0]`.
 ///
-/// `witness` is owned: where the L0 open recomputes the codeword rows it reads, it keeps it until then.
+/// `witness` is owned or borrowed: where the L0 open recomputes the codeword rows it reads, it is kept until then.
 /// Otherwise the last level-0 round reads it last, and the large committed stack is gone before the level-1 commit
 /// allocates.
 ///
@@ -716,7 +717,7 @@ fn fold_rounds(
 pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     log_n: usize,
-    witness: Vec<F64>,
+    witness: Cow<'_, [F64]>,
     b_initial: InitialBasis,
     target: F192,
     prover_data: Oracle<'_, N, H>,
