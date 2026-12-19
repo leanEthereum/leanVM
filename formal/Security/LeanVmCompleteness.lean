@@ -42,20 +42,19 @@ def proveAndVerify {m : Type → Type} [Monad m] (π : KeccakState → m KeccakS
   | some proof => leanVmVerifier π program input proof
 
 /-- **The completeness experiment in the random-permutation model**: the adversary's choice, then
-the honest prover (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`, trying `2^25` nonces per
-proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all over the same
-`π` (`Rpm.queryPermutation`). The outcome is the choice and the verdict. -/
+the honest prover (`LeanVM.Prover.prove`, `Spec/Prover/Prove.lean`, trying `Prover.grindTries`
+nonces per proof of work) on it and the verifier's verdict on its proof (`proveAndVerify`), all
+over the same `π` (`Rpm.queryPermutation`). The outcome is the choice and the verdict. -/
 def completenessExperiment (adversary : CompletenessAdversary) :
     Rpm.Comp (CompletenessChoice × Bool) := do
   let choice ← adversary
   let accepted ← proveAndVerify Rpm.queryPermutation choice.program choice.input
-    (Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ
-      (2 ^ 25))
+    (Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ)
   return (choice, accepted)
 
 /-- **The completeness bound** for `Q` queries to `π` and `π⁻¹`: `2^-320` for each query of the
 adversary and each of the at most `2^52` calls of the honest prover and the verifier to Keccak-256
-and Keccak-f[1600] (each may complete a proof of work whose `2^25` nonces all failed), and
+and Keccak-f[1600] (each may complete a proof of work whose nonces all failed), and
 `(Q + 2^82)^2 · 2^-508` for building Keccak-256 and Keccak-f[1600] from one permutation, over the
 adversary's queries and the at most `2^82` permutation calls of the honest prover and the
 verifier: `(Q + 2^52) / 2^320 + (Q + 2^82)² / 2^508`. It is at most `2^-256` at `Q = 0` and below
@@ -67,9 +66,9 @@ def completenessBound (Q : Nat) : Rat :=
 and `π⁻¹` on every path (its coins free) chooses a program, a public input, an execution and a
 rate; against the lazily sampled permutation, the choice is in scope and yet the honest prover's
 proof is rejected, or none is made, with probability at most `completenessBound Q` (`2^-256` for a
-statement fixed in advance, `Q = 0`). The `2^25` nonces per proof of work cover the only grind,
-WHIR's `17`-bit query grind (`Whir.queryGrindingBits`), and miss it with probability at most
-`2^-320`. -/
+statement fixed in advance, `Q = 0`). The nonces of a proof of work (`Prover.grindTries`) cover the
+only grind, WHIR's `17`-bit query grind (`Whir.queryGrindingBits`), and miss it with probability at
+most `2^-320`. -/
 def Completeness : Prop :=
   ∀ (adversary : CompletenessAdversary) (Q : Nat),
     adversary.QueryCostAtMost Rpm.permutationCallCost Q →

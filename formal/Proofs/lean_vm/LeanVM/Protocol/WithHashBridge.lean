@@ -181,9 +181,9 @@ theorem buildTreeM_eq_withHash (height : ℕ) (word : Word) :
     buildTreeM F height word = buildTreeWithHash (keccak256With F) height word := by
   simp only [buildTreeM, buildTreeWithHash, leafDigestsM_eq_withHash, levelsM_eq_withHash]
 
-theorem runFrom_eq_withHash (fuel : ℕ) {α β : Type} (P : VerifierProgram α) :
+theorem runFrom_eq_withHash {α β : Type} (P : VerifierProgram α) :
     ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
-      runFrom F fuel P S sp cs = runFromWithHash (keccak256With F) F fuel P S sp cs := by
+      runFrom F P S sp cs = runFromWithHash (keccak256With F) F grindTries P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
   | fail => intro S sp cs; rfl
@@ -195,9 +195,9 @@ theorem runFrom_eq_withHash (fuel : ℕ) {α β : Type} (P : VerifierProgram α)
   | query i ps k ih => intro S sp cs; simp only [runFrom, runFromWithHash, ih]; rfl
 
 /-- A program followed by a result moves as the program: the run ends where either ends. -/
-private theorem runFrom_bind_ret (fuel : ℕ) {α γ β : Type} (P : VerifierProgram α) (f : α → γ) :
+private theorem runFrom_bind_ret {α γ β : Type} (P : VerifierProgram α) (f : α → γ) :
     ∀ (S : Option (Script β)) (sp : Sponge) (cs : List (Tree × ℕ)),
-      runFrom F fuel (P.bind fun a ↦ .ret (f a)) S sp cs = runFrom F fuel P S sp cs := by
+      runFrom F (P.bind fun a ↦ .ret (f a)) S sp cs = runFrom F P S sp cs := by
   induction P with
   | ret a => intro S sp cs; rfl
   | fail => intro S sp cs; rfl
@@ -213,15 +213,15 @@ end Monadic
 against the program returning `true` after it. -/
 theorem runScript_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     (P : VerifierProgram Unit)
-    {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
-    runScript F P S seed fuel =
-      runScriptWithHash (keccak256With F) F (P.bind fun _ ↦ .ret true) S seed fuel := by
+    {β : Type} (S : Script β) (seed : KeccakState) :
+    runScript F P S seed =
+      runScriptWithHash (keccak256With F) F (P.bind fun _ ↦ .ret true) S seed grindTries := by
   simp only [runScript, runScriptWithHash, ← runFrom_eq_withHash, runFrom_bind_ret]
 
 theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
-    prove F prog input t ρ fuel = proveWithHash (keccak256With F) F prog input t ρ fuel := by
+    (input : PublicInput) (t : Execution prog) (ρ : ℕ) :
+    prove F prog input t ρ = proveWithHash (keccak256With F) F prog input t ρ grindTries := by
   simp only [prove, proveWithHash, seedWith_eq_withHash, runScript_eq_withHash]; rfl
 
 end Prover
