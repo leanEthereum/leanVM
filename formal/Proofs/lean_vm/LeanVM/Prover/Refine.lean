@@ -18,11 +18,13 @@ public import LeanVM.Protocol.Compile.Rom.Prover
 /-!
 # The runner is the specification's prover
 
-`runFrom H F fuel P S sp cs` (`Spec/Prover/Run.lean`) carries the script's current node
-`S : Option (Script β)`; the specification's honest prover `proveFromM H F (Strategy.ofScript Hs 0)
-fuel P sp h cs` (`LeanVM/Protocol/Compile/Rom/Prover.lean`) carries the history `h` and replays
-`Hs` along it (`Script.walk`). Both build each commitment's tree once (`buildTreeM`), read the
-openings off it, and search nonces with `findNonceM`: they make the same calls in the same order.
+`runFromWithHash H F fuel P S sp cs` (`LeanVM/Protocol/WithHash.lean`: `runFrom` of
+`Spec/Prover/Run.lean` over a hash `H`, trying `fuel` nonces per search) carries the script's
+current node `S : Option (Script β)`; the specification's honest prover
+`proveFromM H F (Strategy.ofScript Hs 0) fuel P sp h cs` (`LeanVM/Protocol/Compile/Rom/Prover.lean`)
+carries the history `h` and replays `Hs` along it (`Script.walk`). Both build each commitment's
+tree once (`buildTreeM`), read the openings off it, and search nonces with `findNonceBelow`: they
+make the same calls in the same order.
 Along a history whose walk ends at the runner's node (`Hs.walk h = S`), they are equal
 (`runFrom_eq_proveFromM`): the runner's moves on a matching node are the replay's (`msgAt`,
 `wordAt`), and off one (`0`, the empty rows, any challenge) too.

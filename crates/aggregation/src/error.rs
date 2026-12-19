@@ -13,7 +13,8 @@ pub enum AggregateError {
     /// or its proof cannot be replayed into the guest's witness. Other invalid children make proving fail
     /// ([`Self::ProvingFailed`]).
     InvalidChild,
-    /// No proof was made: a child that passed the checks above is invalid, or the node is too large for one proof.
+    /// No proof was made: a child that passed the checks above is invalid, the node is too large for one proof, or a
+    /// proof-of-work search finds no nonce.
     ProvingFailed,
 }
 

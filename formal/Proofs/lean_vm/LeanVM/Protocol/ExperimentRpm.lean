@@ -73,11 +73,11 @@ theorem toOracleComp_leanVmVerifier (prog : LeanIsaProgram) (input : PublicInput
 
 /-- **The honest prover over the statement's `π`, read in VCVio, is the prover over VCVio's.** -/
 theorem toOracleComp_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
-    (ρ fuel : ℕ) :
-    Rpm.toOracleComp (Prover.prove Rpm.queryPermutation prog input t ρ fuel) =
-      Prover.prove Common.queryPermutation prog input t ρ fuel := by
-  have h : Prover.prove Rpm.queryPermutation prog input t ρ fuel =
-      simulateQ keccakCallsOverRpm (proverWithHash prog input t ρ fuel) := by
+    (ρ : ℕ) :
+    Rpm.toOracleComp (Prover.prove Rpm.queryPermutation prog input t ρ) =
+      Prover.prove Common.queryPermutation prog input t ρ := by
+  have h : Prover.prove Rpm.queryPermutation prog input t ρ =
+      simulateQ keccakCallsOverRpm (proverWithHash prog input t ρ Prover.grindTries) := by
     rw [Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
   rw [h, toOracleComp_simulateQ, toOracleComp_keccakCallsOverRpm, prover_queryPermutation]
 

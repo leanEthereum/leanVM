@@ -183,7 +183,7 @@ def main (args : List String) : IO UInt32 := do
       ok := (← check "verify rejects other claims" (!rustProof.verify other)) && ok
       if proveNames.contains c.name then
         let (result, time) ← timed fun _ ↦
-          aggregate c.children c.rawXmss c.rawSphincs c.blobs c.output c.logInvRate (2 ^ 64)
+          aggregate c.children c.rawXmss c.rawSphincs c.blobs c.output c.logInvRate
         match result with
         | .error e => IO.println s!"  proved: FAIL, {describe e} ({time} s)"; ok := false
         | .ok (_, proof) =>

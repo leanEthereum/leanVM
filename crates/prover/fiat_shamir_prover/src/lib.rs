@@ -30,6 +30,20 @@ const RATE_LANES: usize = 4 * RATE_SCALARS;
 const DS_OBSERVE: u64 = 1;
 const DS_POW_NONCE: u64 = 4;
 
+/// The nonces a grind tries: the specification's `grindTries` (`formal/Spec/Prover/Run.lean`). All of them miss a
+/// window of `QUERY_GRINDING_BITS` bits, the only grind, with negligible probability.
+pub const GRIND_TRIES: u64 = 1 << 25;
+
+/// No nonce below [`GRIND_TRIES`] passed a grind: the specification's prover then gives no proof.
+#[derive(Debug, PartialEq, Eq)]
+pub struct GrindFailed;
+
+impl std::fmt::Display for GrindFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no nonce below {GRIND_TRIES} passes the proof of work")
+    }
+}
+
 /// The shared Fiat-Shamir state (see the module docs). Protocol functions take
 /// `&mut FiatShamirState`; all proof DATA travels on separate transport channels (the
 /// callers'), so the state only ever absorbs and squeezes.
@@ -105,15 +119,19 @@ impl FiatShamirState {
         (0..n).map(|_| self.sample()).collect()
     }
 
-    /// Prover-side PoW grind: find the smallest `u64` nonce whose permutation, the one drawing the next challenge,
-    /// leaves the low `bits` bits of its output's fourth lane zero; bind it, and keep that challenge for the next
-    /// [`Self::sample`]. `bits = 0` is no grind at all. A CONTIGUOUS low-bit window, so a recursive verifier
-    /// re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A long search runs on
-    /// the pool.
-    pub fn grind(&mut self, bits: u32) -> Option<u64> {
+    /// Prover-side PoW grind: find the smallest nonce below [`GRIND_TRIES`] whose permutation, the one drawing the
+    /// next challenge, leaves the low `bits` bits of its output's fourth lane zero; bind it, and keep that challenge
+    /// for the next [`Self::sample`]. `bits = 0` is no grind at all (`Ok(None)`). A CONTIGUOUS low-bit window, so a
+    /// recursive verifier re-checks it with one bit decomposition (`grind_check` in `guests/lean_ethereum.py`). A
+    /// long search runs on the pool.
+    ///
+    /// # Errors
+    ///
+    /// [`GrindFailed`] if no nonce below [`GRIND_TRIES`] passes, leaving the state as it was.
+    pub fn grind(&mut self, bits: u32) -> Result<Option<u64>, GrindFailed> {
         assert!(bits < 64, "the grinding window fits a lane");
         if bits == 0 {
-            return None;
+            return Ok(None);
         }
         // Every candidate's input is the state with a zero nonce absorbed, its nonce written into that scalar's
         // first lane.
@@ -122,22 +140,23 @@ impl FiatShamirState {
         let (base, lane) = (base.state, 4 * (base.n_pending - 1));
         // The smallest passing nonce of batch `b`, the nonces `b * BATCH..(b + 1) * BATCH`.
         const BATCH: u64 = 64;
+        const BATCHES: u64 = GRIND_TRIES / BATCH;
         let batch = |b: u64| keccak256::first_nonce(&base, lane, b * BATCH..(b + 1) * BATCH, 3, (1 << bits) - 1);
         // A short search, a few batches, is not worth a dispatch to the pool.
         let nonce = if bits < 10 {
-            (0..).find_map(batch)
+            (0..BATCHES).find_map(batch)
         } else {
             // Windows of a quarter of the expected search; the first window holding a hit holds the smallest.
-            let window = (1u64 << (bits.min(26) - 2)).div_ceil(BATCH);
-            (0..).step_by(window as usize).find_map(|w: u64| {
+            let window = (1u64 << (bits.min(26) - 2)).div_ceil(BATCH).min(BATCHES);
+            (0..BATCHES).step_by(window as usize).find_map(|w: u64| {
                 parallel::find_first(window as usize, |i| batch(w + i as u64).is_some())
                     .and_then(|i| batch(w + i as u64))
             })
         };
-        let nonce = nonce.expect("a nonce exists");
+        let nonce = nonce.ok_or(GrindFailed)?;
         self.absorb(F192::new(nonce, 0, 0), DS_POW_NONCE);
         self.ground = Some(self.duplex());
-        Some(nonce)
+        Ok(Some(nonce))
     }
 }
 
@@ -210,7 +229,7 @@ mod tests {
         sp.observe(f(7));
         for bits in [2, 8, 10, 13, 17] {
             let mut clone = sp.clone();
-            let good = clone.grind(bits).unwrap();
+            let good = clone.grind(bits).unwrap().unwrap();
             let expected = (0..=good).find(|&n| pow_bits_ok(&sp, n, bits)).unwrap();
             assert_eq!(good, expected, "smallest nonce at {bits} bits");
             // The grind's own permutation draws the next challenge, and the one after is fresh.
@@ -221,12 +240,30 @@ mod tests {
         }
     }
 
+    /// The grind's bound is the specification's.
+    #[test]
+    fn grind_tries_is_the_specifications() {
+        let spec = include_str!("../../../../formal/Spec/Prover/Run.lean");
+        let bound = format!("def grindTries : Nat := 2 ^ {}\n", GRIND_TRIES.trailing_zeros());
+        assert!(GRIND_TRIES.is_power_of_two() && spec.contains(&bound));
+    }
+
+    /// A window no nonce below the bound passes is an error, and leaves the state as it was.
+    #[test]
+    fn a_grind_no_nonce_passes_fails() {
+        let mut sp = State::new(Digest(keccak256::hash(b"t")).words(), pi(1));
+        sp.observe(f(7));
+        let mut clone = sp.clone();
+        assert_eq!(clone.grind(40), Err(GrindFailed));
+        assert_eq!(clone.sample(), sp.sample());
+    }
+
     /// A grind of no bits is nothing: no nonce sent, the next challenge unchanged.
     #[test]
     fn a_zero_bit_grind_is_nothing() {
         let mut ground = ProverState::from_label(b"t");
         let mut plain = ProverState::from_label(b"t");
-        ground.grind(0);
+        ground.grind(0).unwrap();
         assert_eq!(ground.sample(), plain.sample());
         assert!(ground.into_proof().is_empty());
     }

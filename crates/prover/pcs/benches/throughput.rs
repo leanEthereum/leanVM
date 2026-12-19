@@ -89,7 +89,7 @@ fn main() {
         tracing::info_span!("PCS open").in_scope(|| {
             let ood = ood_sample(&mut ch, &stack, log_n);
             let claims = [&claims[..], &[ood]].concat();
-            open_batch_mixed_whir_stacked(&mut ch, log_n, stack, pd, &pc, &claims, &ring);
+            open_batch_mixed_whir_stacked(&mut ch, log_n, stack, pd, &pc, &claims, &ring).unwrap();
         });
         open_t.push(t.elapsed().as_secs_f64());
         black_box((cm, ch.into_proof()));

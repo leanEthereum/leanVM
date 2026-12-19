@@ -25,8 +25,8 @@
 use crate::merkle;
 use crate::ntt::{AdditiveNttF64, Codeword, Keep};
 use crate::stack_open::Terms;
-use fiat_shamir_prover::ProverState;
 use fiat_shamir_prover::merkle::Hash;
+use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::multilinear::{eq_table, interp};
 use std::mem::MaybeUninit;
@@ -652,7 +652,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     target: F192,
     prover_data: ProverData,
     ps: &mut ProverState,
-) {
+) -> Result<(), GrindFailed> {
     let r = config.folds.len() - 1;
     let initial_k = config.folds[0];
 
@@ -710,7 +710,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         if level == r {
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
-            ps.grind(QUERY_GRINDING_BITS);
+            ps.grind(QUERY_GRINDING_BITS)?;
             let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
             let (rows, opening) = wtns.open(&queries);
@@ -725,7 +725,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
             if cfg!(test) {
                 assert_eq!(end, f * b, "the rounds keep the running claim");
             }
-            return;
+            return Ok(());
         }
 
         // Commit the folded polynomial as the next level's message.
@@ -750,7 +750,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         );
         ps.add_scalar(y);
 
-        ps.grind(QUERY_GRINDING_BITS);
+        ps.grind(QUERY_GRINDING_BITS)?;
         let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
         let weights = powers(lambda, queries.len());
@@ -882,7 +882,7 @@ pub(crate) mod tests {
                 let prove = |msg: &[F64]| {
                     let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                    open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
+                    open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
                     (cm.root, ps.sample())
                 };
                 assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
@@ -921,7 +921,7 @@ pub(crate) mod tests {
                 let (cm, pd) = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
+                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring).unwrap();
                 (cm.root, ps.into_proof())
             };
             assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");

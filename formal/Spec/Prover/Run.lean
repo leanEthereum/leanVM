@@ -5,11 +5,11 @@ public import Spec.Prover.Script
 /-!
 # Running a prover's script against the verifier's program
 
-`runFrom F fuel P S sp cs` runs the script `S` against the verifier's program `P` through the
+`runFrom F P S sp cs` runs the script `S` against the verifier's program `P` through the
 Fiat-Shamir sponge `sp`, over the permutation `F` (Keccak-256 the sponge over `F`), and returns the
 proof's bytes: a script's scalar is absorbed and sent at each `read` of `P`, a challenge squeezed
-at each `sample`; a `grind` takes the smallest nonce below `fuel` that passes, the proof failing if
-none does, absorbs it and permutes
+at each `sample`; a `grind` takes the smallest nonce below `grindTries` that passes, the proof
+failing if none does, absorbs it and permutes
 (`absorbNonce`), the permutation's challenge kept for the next `sample`; a `commit` builds the
 matrix's Merkle tree once and sends its root; a `query` gives the script the rows at the positions
 and puts their pruned opening, read off the tree, after the rest of the proof, the verifier reading
@@ -103,9 +103,13 @@ def searchM (bits : Nat) (sp : Sponge) : Nat → Nat → m (Option E)
     if powOk bits r.1 then pure (some (nonceOf n))
     else searchM bits sp (n + 1) count
 
-/-- The proof-of-work search: the smallest nonce below `fuel` that passes, if one does. -/
-def findNonceM (bits : Nat) (sp : Sponge) (fuel : Nat) : m (Option E) :=
-  searchM F bits sp 0 fuel
+/-- The nonces a proof-of-work search tries. All of them miss a grind of `Whir.queryGrindingBits`
+bits, the only one, with probability at most `2^-320`. -/
+def grindTries : Nat := 2 ^ 25
+
+/-- The proof-of-work search: the smallest nonce below `grindTries` that passes, if one does. -/
+def findNonceM (bits : Nat) (sp : Sponge) : m (Option E) :=
+  searchM F bits sp 0 grindTries
 
 end Monadic
 
@@ -161,43 +165,43 @@ variable {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
 so far, each with its row width: the bytes the proof holds from there on, what the verifier reads
 from the front, then the openings, the later ones first, or `none` if a proof-of-work search finds
-no nonce below `fuel`. A rejection, and an opening of a missing commitment, end the proof. -/
-def runFrom (fuel : Nat) {α β : Type} :
+no nonce below `grindTries`. A rejection, and an opening of a missing commitment, end the proof. -/
+def runFrom {α β : Type} :
     VerifierProgram α → Option (Script β) → Sponge → List (Tree × Nat) → m (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
   | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
     let sp' ← absorb F sp (Script.msgOf S) dsObserve
-    let r ← runFrom fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
+    let r ← runFrom (k (Script.msgOf S)) (Script.afterSend S) sp' cs
     pure (r.map ((Script.msgOf S).toBytes ++ ·))
   | .sample k, S, sp, cs => do
     let r ← squeeze F sp
-    runFrom fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
+    runFrom (k r.1) (Script.afterSample r.1 S) r.2 cs
   | .grind bits k, S, sp, cs => do
-    match ← findNonceM F bits sp fuel with
+    match ← findNonceM F bits sp with
     | none => pure none
     | some n => do
       let r ← absorbNonce F sp n
-      let t ← runFrom fuel k (Script.afterGrind S) r.2 cs
+      let t ← runFrom k (Script.afterGrind S) r.2 cs
       pure (t.map (n.toBytes ++ ·))
   | .commit ht _ row k, S, sp, cs => do
     let tree ← buildTreeM F ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFrom fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    let r ← runFrom k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
     pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
     | none => pure (some [])
     | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
-      let r ← runFrom fuel (k rows) (Script.afterQuery rows S) sp cs
+      let r ← runFrom (k rows) (Script.afterQuery rows S) sp cs
       pure (r.map (· ++ tree.openingBytes row ps))
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
-proof-of-work search finds no nonce below `fuel`. -/
-def runScript (P : VerifierProgram Unit) {β : Type} (S : Script β) (seed : KeccakState)
-    (fuel : Nat) : m (Option Proof) :=
-  runFrom F fuel P (some S) ⟨seed, [], none⟩ []
+proof-of-work search finds no nonce below `grindTries`. -/
+def runScript (P : VerifierProgram Unit) {β : Type} (S : Script β) (seed : KeccakState) :
+    m (Option Proof) :=
+  runFrom F P (some S) ⟨seed, [], none⟩ []
 
 end Run
 
