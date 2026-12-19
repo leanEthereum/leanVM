@@ -95,7 +95,7 @@ cargo leanvm-bench sign --xmss <n> --sphincs <n>
 
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
-- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. A leanXMSS key is pruned (`bench/src/signing.rs`): the specification's key is too slow to generate. `--json` prints its times as Bencher Metric Format.
+- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. leanXMSS keys are pruned at `b = 10` (`bench/src/signing.rs`): the full key is too slow to generate. `--json` prints its times as Bencher Metric Format.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
 - Compare schemes and changes by the reported VM cycle counts.
 - CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed, for `keccak_gkr`'s `hash_batch` and `sign`. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.

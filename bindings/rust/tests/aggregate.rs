@@ -15,7 +15,7 @@ struct Signers {
 }
 
 static SIGNERS: LazyLock<Signers> = LazyLock::new(|| Signers {
-    xmss: xmss::SecretKey::pruned([5; 32], 0..=7).unwrap(),
+    xmss: xmss::SecretKey::pruned([5; 32], 3).unwrap(),
     sphincs: sphincs::SecretKey::from_seed([6; 32]),
 });
 

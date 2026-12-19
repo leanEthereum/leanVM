@@ -225,8 +225,8 @@ proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
   ok(XmssSecretKey(handle: handle))
 
 proc fromBytes*(T: type XmssSecretKey, bytes: openArray[byte]): Result[XmssSecretKey, string] =
-  ## The specification's key from its 32-byte seed, which is all `toBytes` returns. As slow as
-  ## `generate`. A pruned key is restored by `fromSeedPruned` with its range, or from its cache.
+  ## The full key from its 32-byte seed. As slow as `generate`. Restore a pruned key with
+  ## `fromSeedPruned` or from its cache.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyFromBytes(bytesPtr(bytes), csize_t(bytes.len), addr handle))
   if handle.isNil:
@@ -239,12 +239,12 @@ proc fromSeed*(T: type XmssSecretKey, seed: LeanPqSeed): Result[XmssSecretKey, s
   XmssSecretKey.fromBytes(seed)
 
 proc fromSeedPruned*(
-    T: type XmssSecretKey, seed: LeanPqSeed, first, last: uint32
+    T: type XmssSecretKey, seed: LeanPqSeed, b: uint32
 ): Result[XmssSecretKey, string] =
-  ## A key over the leaf indices `first .. last` only, for testnets and custom setups: its public
-  ## key is not the specification's, so keep the range with the seed. Fails if `first > last`.
+  ## A key with the leaf indices `0 .. 2^b - 1` only, for testnets. Never use one seed with two
+  ## values of `b`. Fails if `b > 32`.
   var handle: ptr LpqXmssSecretKey
-  ? check(lpqXmssSecretKeyFromSeedPruned(addr seed[0], csize_t(seed.len), first, last, addr handle))
+  ? check(lpqXmssSecretKeyFromSeedPruned(addr seed[0], csize_t(seed.len), b, addr handle))
   if handle.isNil:
     return err("native leanXMSS secret key is null")
   ok(XmssSecretKey(handle: handle))
@@ -272,7 +272,7 @@ proc toBytes*(key: XmssSecretKey): Result[array[XmssSecretKeyLen, byte], string]
 
 proc cacheToBytes*(key: XmssSecretKey): Result[seq[byte], string] =
   ## The key's cache, without any secret: its range, then the lowest level of its tree it stores
-  ## (80 MiB for the specification's key).
+  ## (80 MiB for the full key).
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeyCacheToBytes(handle, addr buffer))
@@ -285,7 +285,7 @@ proc publicKey*(key: XmssSecretKey): Result[XmssPublicKey, string] =
   takeArray[LeanPqPublicKeyLen](buffer, "leanXMSS public key")
 
 proc leafIndices*(key: XmssSecretKey): Result[Slice[uint32], string] =
-  ## The leaf indices the key signs at, both ends included: every one unless pruned.
+  ## The leaf indices the key signs at, both ends included: 0 to 2^b - 1.
   let handle = ? key.nativeHandle()
   var first, last: uint32
   ? check(lpqXmssSecretKeyLeafIndices(handle, addr first, addr last))

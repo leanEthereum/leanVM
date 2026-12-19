@@ -24,7 +24,7 @@ pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 /// Bytes of `P | A`, where the values start.
 pub const PREFIX_LEN: usize = PUBLIC_PARAM_LEN + ADRS_LEN;
 
-/// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
+/// Surrogate nodes, which only a pruned key has.
 pub const ADRS_SURROGATE: u8 = 8;
 /// The public parameter and `SK.prf`.
 pub use keccak256::ADRS_KEYS;
@@ -67,7 +67,7 @@ pub type SkPrf = [u8; 32];
 
 /// The public parameter and `SK.prf` of the key of `seed` over `leaves`: `P | SK.prf = SHAKE256("leanXMSS" | 0^4 |
 /// BE32(first) | BE32(last) | ADRSc(KEYS) | S)`, read to `n + 32` bytes, the address otherwise zero. The first `n`
-/// bytes sit where `P` sits in [`th`]. Keys of one seed over different ranges share no input of `Th` or of the
+/// bytes sit where `P` sits in [`th`]. Keys of one seed with different leaf indices share no input of `Th` or of the
 /// secrets' SHAKE256, unless their public parameters collide.
 pub fn key_values(seed: &SecretKey, leaves: &RangeInclusive<LeafIndex>) -> (PublicParam, SkPrf) {
     let mut prefix = [0; PUBLIC_PARAM_LEN];

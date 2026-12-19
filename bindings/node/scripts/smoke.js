@@ -14,7 +14,7 @@ async function main() {
   const message = Buffer.alloc(40, 0x42)
   const other = Buffer.alloc(40, 0x43)
 
-  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 15)
+  const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 4)
   const xmssSignature = await xmssKey.sign(message, 7)
   lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
   assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, xmssSignature), /leanXMSS/)

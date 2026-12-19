@@ -10,13 +10,13 @@ fn public_api_end_to_end() {
     set_low_memory(false);
 
     // 1. Eight leanXMSS signatures over three messages, three of the first, four of the second, one of the third,
-    //    by four keys pruned to leaf indices 7 to 9: `lean_xmss::key_gen` gives the specification's key, which hashes
-    //    all `2^32` one-time keys. A key signs each message at its own leaf index, which the statement does not record.
+    //    by four keys pruned at `b = 4` (the full key, `lean_xmss::key_gen`, is too slow). A key signs each message at
+    //    its own leaf index, which the statement does not record.
     let _: fn(&lean_xmss::SecretKey) -> _ = lean_xmss::key_gen;
     let keys: Vec<_> = (0..4u8)
-        .map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 7..=9).unwrap())
+        .map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 4).unwrap())
         .collect();
-    assert_eq!(keys[0].leaf_indices(), 7..=9);
+    assert_eq!(keys[0].leaf_indices(), 0..=15);
     let mut lean_xmss_input = Vec::new();
     for (leaf_index, (message, count)) in (7..).zip([(MSG_0, 3), (MSG_1, 4), (MSG_2, 1)]) {
         for secret_key in &keys[..count] {

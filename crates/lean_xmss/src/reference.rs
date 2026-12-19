@@ -1,7 +1,7 @@
 //! The reference implementation's own known answers, <https://github.com/ethereum/lean-xmss>, in
 //! `tests/lean_xmss/reference.hex`: each line a name, a verdict, then a public key, a message and a signature in hex,
 //! or `@base`, an earlier line, and each field's changed bytes as `offset:hex`. Verification runs without std;
-//! signing, from the seeds `[9; 32]`, `[7; 32]` and `[5; 32]` over their pruned ranges, needs it.
+//! signing needs it.
 
 use super::*;
 
@@ -71,31 +71,37 @@ fn reference_verdicts() {
     }
 }
 
-/// Pruned keys over the first and the last 1024 leaf indices, and over `0x04030000..=0x040303ff`, have the reference's
-/// public keys and signatures: at leaf indices 0 and 677, at `2^32 - 1` and 4294966617, and at `0x04030201`, whose
-/// four bytes differ.
+/// Seed `[9; 32]` at `b = 10` gives the reference's public key and signatures. The reference's other keys use ranges
+/// the specification no longer has, so only their public parameters and one-time signatures are checked.
 #[cfg(feature = "std")]
 #[test]
 fn reference_keys_and_signatures() {
     let cases = cases();
-    for (seed, range, names) in [
-        ([9; SECRET_KEY_LEN], 0..=1023, &["python_key0_0", "python_key0_1"][..]),
+    let sk = LeanXmssExpandedSecretKey::pruned(&[9; SECRET_KEY_LEN], 10).unwrap();
+    for name in ["python_key0_0", "python_key0_1"] {
+        let (pk, message, reference) = parts(cases.iter().find(|c| c.name == name).unwrap());
+        assert_eq!(sk.public_key(), pk, "{name}");
+        assert_eq!(
+            sign(&sk, &message, reference.leaf_index).to_bytes()[..],
+            reference.to_bytes()[..],
+            "{name}"
+        );
+    }
+    for (seed, leaves, names) in [
         (
-            [7; SECRET_KEY_LEN],
+            7,
             LeafIndex::MAX - 1023..=LeafIndex::MAX,
             &["python_key1_2", "python_key1_3"][..],
         ),
-        ([5; SECRET_KEY_LEN], 0x0403_0000..=0x0403_03ff, &["python_key2_4"][..]),
+        (5, 0x0403_0000..=0x0403_03ff, &["python_key2_4"][..]),
     ] {
-        let sk = LeanXmssExpandedSecretKey::pruned(&seed, range).unwrap();
+        let seed = [seed; SECRET_KEY_LEN];
+        let (pp, sk_prf) = key_values(&seed, &leaves);
         for &name in names {
             let (pk, message, reference) = parts(cases.iter().find(|c| c.name == name).unwrap());
-            assert_eq!(sk.public_key(), pk, "{name}");
-            assert_eq!(
-                sign(&sk, &message, reference.leaf_index).to_bytes()[..],
-                reference.to_bytes()[..],
-                "{name}"
-            );
+            assert_eq!(pk.public_param, pp, "{name}");
+            let one_time = wots_sign(&pp, &pk.merkle_root, &seed, &sk_prf, reference.leaf_index, &message).unwrap();
+            assert_eq!(one_time, (reference.randomizer, reference.chain_values), "{name}");
         }
     }
 }

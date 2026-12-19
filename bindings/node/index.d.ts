@@ -26,9 +26,9 @@ export declare class XmssSecretKey {
   /** The key's cache, without any secret: its range, then the lowest level of its tree it stores. */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
-  /** The first leaf index the key signs at: 0 unless pruned. */
+  /** The first leaf index the key signs at: always 0. */
   get firstLeafIndex(): number
-  /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
+  /** The last leaf index the key signs at: `2^b - 1`. */
   get lastLeafIndex(): number
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
@@ -89,6 +89,6 @@ export declare function xmssSecretKeyFromCacheBytes(seed: Buffer, publicKey: Buf
 
 export declare function xmssSecretKeyFromSeed(seed: Buffer): Promise<XmssSecretKey>
 
-export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
+export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, b: number): Promise<XmssSecretKey>
 
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
