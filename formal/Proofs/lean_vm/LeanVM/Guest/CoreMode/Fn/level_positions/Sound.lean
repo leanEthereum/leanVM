@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fn.level_positions.Data
 public import LeanVM.Guest.CoreMode.Fn.level_positions.Fam
 public import LeanVM.Guest.EndExecCoreFn
 import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.Program.StackedWhirOpening
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
