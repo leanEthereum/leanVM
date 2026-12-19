@@ -9,10 +9,11 @@ mod tests;
 
 use std::borrow::Cow;
 use std::mem::MaybeUninit;
+use std::sync::OnceLock;
 
 use fiat_shamir_prover::ProverState;
 use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
-use pcs::{Oracle, ProverData, StackClaim, TreeHash, commit_oracle, open_points};
+use pcs::{Oracle, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claim};
 use primitives::field::{F64, F192};
 use primitives::hash::{STATE_LANES, shake256_hash_many_from_state_uninit};
 use primitives::multilinear::mle_eval_par;
@@ -42,6 +43,8 @@ pub struct Committed {
     /// The out-of-domain point of the commitment.
     ood_point: Vec<F192>,
     oracle: ProverData<DIGEST_BYTES, ShakeTree>,
+    /// The out-of-domain claim's projection onto the table's lanes, which every opening by reference shares.
+    ood_projection: OnceLock<Vec<F192>>,
 }
 
 impl Committed {
@@ -125,6 +128,7 @@ pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, log_inv_rate: usize) ->
         words,
         ood_point,
         oracle,
+        ood_projection: OnceLock::new(),
     }
 }
 
@@ -144,6 +148,7 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 words,
                 ood_point,
                 oracle,
+                ood_projection: _,
             } = *committed;
             open_oracle(
                 commitment,
@@ -151,6 +156,7 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 Cow::Owned(words),
                 ood_point,
                 Oracle::Owned(oracle),
+                None,
                 point,
             )
         }
@@ -160,9 +166,20 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
             Cow::Borrowed(&committed.words),
             committed.ood_point.clone(),
             Oracle::Borrowed(&committed.oracle),
+            Some(&committed.ood_projection),
             point,
         ),
     }
+}
+
+/// Opens the commitment at each of `points`: the proofs [`open`] gives alone, in order. What an opening shares with
+/// the others, the out-of-domain claim's projection onto the table's lanes, is computed once.
+///
+/// # Panics
+///
+/// If a point does not have `n` coordinates.
+pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
+    points.iter().map(|point| open(committed, point.as_ref())).collect()
 }
 
 fn open_oracle(
@@ -171,6 +188,7 @@ fn open_oracle(
     words: Cow<'_, [F64]>,
     ood_point: Vec<F192>,
     oracle: Oracle<'_, DIGEST_BYTES, ShakeTree>,
+    shared: Option<&OnceLock<Vec<F192>>>,
     point: &[E],
 ) -> (PcsClaim, Vec<u8>) {
     let n = ood_point.len();
@@ -192,6 +210,17 @@ fn open_oracle(
             value,
         });
     let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    open_points(&mut ps, config, oracle, words, lanes, &claims, &[F192::ONE, epsilon]);
+    let ood = shared.map(|cell| cell.get_or_init(|| project_claim(&words, config, &claims[1])));
+    let known = [None, ood.map(Vec::as_slice)];
+    open_points(
+        &mut ps,
+        config,
+        oracle,
+        words,
+        lanes,
+        &claims,
+        &[F192::ONE, epsilon],
+        &known,
+    );
     (claim, ps.into_proof())
 }

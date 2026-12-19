@@ -10,7 +10,7 @@
 use std::time::Instant;
 
 use bench_harness::{Plan, Timing, env_usize};
-use lean_pcs_prover::{commit, open};
+use lean_pcs_prover::{commit, open, open_many};
 use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::E;
@@ -36,11 +36,11 @@ fn main() {
         std::hint::black_box(open(&committed, &points[0]));
         one.push(t.elapsed().as_secs_f64());
         let t = Instant::now();
-        std::hint::black_box(points.iter().map(|p| open(&committed, p)).collect::<Vec<_>>());
+        std::hint::black_box(open_many(&committed, &points));
         two.push(t.elapsed().as_secs_f64());
     });
     let mean = |t: &Timing| t.samples()[1..].iter().sum::<f64>() / (t.samples().len() - 1) as f64;
     println!("\nleanPCS reuse: 2^{n} words, rate 1/2");
     println!("  one opening by reference        : {:>8.1} ms", mean(&one) * 1e3);
-    println!("  two openings, one by one        : {:>8.1} ms", mean(&two) * 1e3);
+    println!("  two openings by open_many      : {:>8.1} ms", mean(&two) * 1e3);
 }

@@ -6,7 +6,7 @@ use primitives::field::{F64, F192};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
-use crate::{Committed, commit, commit_at_rate, commit_leading, open, zk};
+use crate::{Committed, commit, commit_at_rate, commit_leading, open, open_many, zk};
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
 #[rustfmt::skip]
@@ -394,4 +394,22 @@ fn a_commitment_opens_again_by_reference() {
     assert_ne!(openings[0].1, openings[1].1);
     assert_eq!(open(&committed, &points[0]), openings[0]);
     assert_eq!(open(committed, &points[0]), openings[0]);
+}
+
+/// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and
+/// it verifies.
+#[test]
+fn open_many_gives_the_proofs_of_each_opening_alone() {
+    for count in [1, 2, 3] {
+        let mut rng = StdRng::seed_from_u64(51);
+        let table = words(17, &mut rng);
+        let points: Vec<Vec<E>> = (0..count).map(|_| point(17, &mut rng)).collect();
+        let many = open_many(&commit(table.clone()), &points);
+        assert_eq!(many.len(), count);
+        for ((claim, proof), point) in many.iter().zip(&points) {
+            assert!(verify(claim, proof));
+            let alone = open(commit(table.clone()), point);
+            assert_eq!((claim, proof), (&alone.0, &alone.1), "{count} points");
+        }
+    }
 }

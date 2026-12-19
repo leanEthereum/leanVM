@@ -92,6 +92,8 @@ struct Pattern {
     low: Low,
     /// The blocks where some claim of the pattern is nonzero.
     active: Vec<bool>,
+    /// Whether the sweep dots the stack with it: not if every claim's projection is known.
+    project: bool,
 }
 
 /// The table of `pi`: in vectors of eight for the lift, packed for the dot against a block.
@@ -161,6 +163,8 @@ pub(crate) struct Terms {
     rings: Vec<Ring>,
     /// Tags the stack's blocks of `2^low_vars` words that equal their predecessor, or is empty.
     repeats: Vec<bool>,
+    /// Claims whose projection onto the stack's lanes the caller gave, one value per lane.
+    known: Vec<(usize, Vec<F192>)>,
 }
 
 impl Terms {
@@ -204,6 +208,11 @@ impl Terms {
         for (t, part) in parts.iter().enumerate() {
             let row = &mut rows[t / n_ranges * n_terms..][..n_terms];
             row.iter_mut().zip(part).for_each(|(r, &p)| *r += p);
+        }
+        for (c, known) in &self.known {
+            for (row, &value) in rows.chunks_exact_mut(n_terms).zip(known) {
+                row[*c] = value;
+            }
         }
         rows
     }
@@ -334,7 +343,7 @@ impl Projection {
                     if !repeat(h) {
                         *dot = None;
                     }
-                    if pattern.active[start + h] {
+                    if pattern.project && pattern.active[start + h] {
                         self.q[p * range + h] = *dot.get_or_insert_with(|| pattern.low.dot(block(h)));
                     }
                 }
@@ -399,7 +408,10 @@ impl Projection {
 /// which project lanes onto them and lift a row of `A`.
 ///
 /// `stack` is the committed lanes, `lane_vars` must be at least 6, and every claim must lie inside `2^log_n` words.
+/// `known[c]`, if given, is the projection of claim `c` onto each lane of `stack` ([`Terms::project`] of the claim
+/// alone), which the sweep then does not compute.
 pub(super) fn initial_basis(
+    known: &[Option<&[F192]>],
     stack: &[F64],
     log_n: usize,
     lane_vars: usize,
@@ -409,6 +421,10 @@ pub(super) fn initial_basis(
     rings: &[RingWeight],
 ) -> InitialBasis {
     assert_eq!(claims.len(), lambdas.len());
+    assert!(
+        known.is_empty() || known.len() == claims.len(),
+        "a projection or none for each claim"
+    );
     assert_eq!(rings.len(), ring.claims.len());
     assert!(
         lane_vars >= ROWS.ilog2() as usize,
@@ -427,6 +443,11 @@ pub(super) fn initial_basis(
         ranges: Vec::new(),
         patterns: Vec::new(),
         rings: Vec::new(),
+        known: known
+            .iter()
+            .enumerate()
+            .filter_map(|(c, k)| k.map(|k| (c, k.to_vec())))
+            .collect(),
         // Padding repeats blocks, which the stack's projection skips.
         repeats: if low_vars == LOW_VARS {
             tracing::info_span!("Repeats").in_scope(|| equal_blocks(stack))
@@ -452,6 +473,7 @@ pub(super) fn initial_basis(
                 factors: low.to_vec(),
                 claims: vec![c],
                 active: Vec::new(),
+                project: true,
             }),
         }
     }
@@ -467,6 +489,11 @@ pub(super) fn initial_basis(
         pattern.active = (0..n_blocks)
             .map(|h| pattern.claims.iter().any(|&c| gamma(c)[h] != F192::ZERO))
             .collect();
+    }
+    let is_known = |c: &usize| terms.known.iter().any(|(k, _)| k == c);
+    let skipped: Vec<bool> = terms.patterns.iter().map(|p| p.claims.iter().all(is_known)).collect();
+    for (pattern, skipped) in terms.patterns.iter_mut().zip(skipped) {
+        pattern.project = !skipped;
     }
     for (i, weight) in rings.iter().enumerate() {
         let factors = point_factors(weight.point(), ring.offset, bits);

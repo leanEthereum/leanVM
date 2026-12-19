@@ -214,7 +214,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     let lane_vars = log_n - config.folds[0];
     let rings: Vec<_> = rs_outputs.into_iter().map(|output| output.weight).collect();
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
+        .in_scope(|| basis::initial_basis(&[], &stack, log_n, lane_vars, point_claims, lambdas_pd, ring, &rings));
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
@@ -235,7 +235,8 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
 /// `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their values.
 /// `oracle` is owned, which the opening drops once nothing reads it, or borrowed, for another opening of the same
 /// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
-/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero.
+/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero. `known` is empty or gives a
+/// claim's [`project_claim`], which the opening then does not compute.
 pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     config: &WhirConfig,
@@ -244,6 +245,7 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     carried_lanes: usize,
     claims: &[StackClaim],
     scalars: &[F192],
+    known: &[Option<&[F192]>],
 ) {
     let stack = stack.into();
     let log_n = config.log_n;
@@ -267,7 +269,7 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     };
     let lane_vars = log_n - config.folds[0];
     let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+        .in_scope(|| basis::initial_basis(known, &stack, log_n, lane_vars, claims, scalars, &ring, &[]));
     super::whir::recursive_prover_with_prepared_basis(
         config,
         log_n,
@@ -278,6 +280,27 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
         carried_lanes,
         ps,
     );
+}
+
+/// The projection of `claim`'s weight onto each lane of `stack`, the table a claim's `known` entry of [`open_points`]
+/// takes: it depends on the stack and the claim alone, so it serves every opening of them.
+pub fn project_claim(stack: &[F64], config: &WhirConfig, claim: &StackClaim) -> Vec<F192> {
+    let lane_vars = config.log_n - config.folds[0];
+    let ring = RingSwitchOpen {
+        offset: 0,
+        claims: Vec::new(),
+    };
+    let basis = basis::initial_basis(
+        &[],
+        stack,
+        config.log_n,
+        lane_vars,
+        std::slice::from_ref(claim),
+        &[F192::ONE],
+        &ring,
+        &[],
+    );
+    basis.terms.project(stack)
 }
 
 // ---------------------------------------------------------------------------
@@ -395,6 +418,7 @@ mod tests {
 
                 let rings: Vec<_> = rs_outputs.iter().map(|output| output.weight.clone()).collect();
                 let projected = basis::initial_basis(
+                    &[],
                     &stack,
                     lane_vars + LANE_ROUNDS,
                     lane_vars,
