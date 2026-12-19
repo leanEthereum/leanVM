@@ -28,12 +28,16 @@ use crate::stack_open::Terms;
 use fiat_shamir_prover::ProverState;
 use fiat_shamir_prover::merkle::Hash;
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
+use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, interp};
+use std::marker::PhantomData;
 use std::mem::MaybeUninit;
+use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use verifier::{INITIAL_FOLDING_FACTOR, QUERY_GRINDING_BITS, WhirConfig};
 
+pub use crate::merkle::{Keccak256, TreeHash};
 pub use crate::whir_induce::*;
 use crate::whir_lanes;
 use crate::whir_ntt_ext::*;
@@ -70,12 +74,52 @@ pub struct Commitment {
 /// Prover-side state retained after commit for the opening phase. The message
 /// itself is not stored; the caller retains it for opening, and an opening of a
 /// codeword the encode did not keep recomputes the rows a query reads from it.
-pub struct ProverData {
+///
+/// The tree has `N`-byte digests of the hash `H`, leanVM's being Keccak-256.
+pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
     /// Words per codeword row: the committed lanes, with zero lanes in front up to the vector width.
     row_words: usize,
-    pub(crate) merkle_tree: merkle::CutTree,
+    pub(crate) merkle_tree: merkle::CutTree<N>,
+    hash: PhantomData<fn() -> H>,
+}
+
+impl<const N: usize, H> ProverData<N, H> {
+    /// The root of the committed oracle.
+    pub fn root(&self) -> [u8; N] {
+        self.merkle_tree.root()
+    }
+}
+
+/// A committed oracle an opening takes: owned, which the opening drops once nothing reads it, or borrowed, which a
+/// later opening reuses.
+pub enum Oracle<'a, const N: usize = OUT_LEN, H = Keccak256> {
+    Owned(ProverData<N, H>),
+    Borrowed(&'a ProverData<N, H>),
+}
+
+impl<const N: usize, H> Deref for Oracle<'_, N, H> {
+    type Target = ProverData<N, H>;
+
+    fn deref(&self) -> &ProverData<N, H> {
+        match self {
+            Self::Owned(data) => data,
+            Self::Borrowed(data) => data,
+        }
+    }
+}
+
+impl<const N: usize, H> From<ProverData<N, H>> for Oracle<'_, N, H> {
+    fn from(data: ProverData<N, H>) -> Self {
+        Self::Owned(data)
+    }
+}
+
+impl<'a, const N: usize, H> From<&'a ProverData<N, H>> for Oracle<'a, N, H> {
+    fn from(data: &'a ProverData<N, H>) -> Self {
+        Self::Borrowed(data)
+    }
 }
 
 /// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes, a quarter of it when
@@ -112,6 +156,16 @@ pub fn set_low_memory(on: bool) {
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
+    let oracle = commit_oracle(message, log_n, log_inv_rate);
+    (Commitment { root: oracle.root() }, oracle)
+}
+
+/// [`commit`] in the trees of the hash `H`, of `N`-byte digests.
+pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
+    message: &[F64],
+    log_n: usize,
+    log_inv_rate: usize,
+) -> ProverData<N, H> {
     let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
         KEEP_CODEWORD_MAX_BYTES / 4
     } else {
@@ -121,7 +175,12 @@ pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment
 }
 
 /// [`commit`], with `max_keep` in place of [`KEEP_CODEWORD_MAX_BYTES`].
-fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: usize) -> (Commitment, ProverData) {
+fn commit_keeping<const N: usize, H: TreeHash<N>>(
+    message: &[F64],
+    log_n: usize,
+    log_inv_rate: usize,
+    max_keep: usize,
+) -> ProverData<N, H> {
     assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
     assert!(
         log_n > INITIAL_FOLDING_FACTOR,
@@ -139,7 +198,7 @@ fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: 
     let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
+    let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
@@ -154,32 +213,30 @@ fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: 
             ntt.encode_lane_major(message, n_lanes, row_words, log_inv_rate, keep, &on_rows)
         });
     let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());
-    let root = merkle_tree.root();
 
-    (
-        Commitment { root },
-        ProverData {
-            ntt,
-            codeword,
-            row_words,
-            merkle_tree,
-        },
-    )
+    ProverData {
+        ntt,
+        codeword,
+        row_words,
+        merkle_tree,
+        hash: PhantomData,
+    }
 }
 
 /// Codeword + Merkle tree for one deeper WHIR commitment level: a row is one position across the
 /// `num_interleaved` lanes, one Merkle leaf of `num_interleaved * 24` bytes.
 ///
 /// A codeword kept before its deep layers has them finished on the rows a query opens.
-pub(crate) struct LigeroWitness {
+pub(crate) struct LigeroWitness<const N: usize, H> {
     ntt: AdditiveNttF64,
     codeword: Codeword,
-    pub tree: merkle::CutTree,
+    pub tree: merkle::CutTree<N>,
+    hash: PhantomData<fn() -> H>,
     pub block_len: usize,
     pub num_interleaved: usize,
 }
 
-impl LigeroWitness {
+impl<const N: usize, H: TreeHash<N>> LigeroWitness<N, H> {
     /// The rows at the sorted `positions`, back to back, each as the K words its Merkle leaf is hashed from.
     fn opened_words(&self, positions: &[usize]) -> Vec<F64> {
         self.ntt.rows(&self.codeword, &[], positions)
@@ -199,12 +256,12 @@ impl LigeroWitness {
                 .iter()
                 .map(|w| F192::new(w[0].0, w[1].0, w[2].0))
         }));
-        let opening = self.tree.open(queries, row_words, row_words, &group_rows, row);
+        let opening = self.tree.open::<H>(queries, row_words, row_words, &group_rows, row);
         (rows, opening)
     }
 
     #[inline]
-    pub fn root(&self) -> Hash {
+    pub fn root(&self) -> [u8; N] {
         self.tree.root()
     }
 }
@@ -213,12 +270,12 @@ impl LigeroWitness {
 ///
 /// - Each lane of the row-major message is RS-encoded with base-field twiddles.
 /// - The codeword is then Merkle-committed, one leaf per row.
-pub(crate) fn ligero_commit_ext(
+pub(crate) fn ligero_commit_ext<const N: usize, H: TreeHash<N>>(
     poly: &[F192],
     log_msg_cols: usize,
     log_num_interleaved: usize,
     log_inv_rate: usize,
-) -> LigeroWitness {
+) -> LigeroWitness<N, H> {
     let ntt = AdditiveNttF64::standard(log_msg_cols + log_inv_rate);
     let msg_cols = 1usize << log_msg_cols;
     let num_interleaved = 1usize << log_num_interleaved;
@@ -228,7 +285,7 @@ pub(crate) fn ligero_commit_ext(
 
     // One leaf per row, its F192s as K words: hashed as the encode finishes each block.
     let row_words = 3 * num_interleaved;
-    let builder = merkle::MerkleBuilder::new(block_len, row_words, row_words, row_words);
+    let builder = merkle::MerkleBuilder::<N, H>::new(block_len, row_words, row_words, row_words);
     let codeword = tracing::info_span!(
         "NTT",
         kind = "extension encode",
@@ -246,6 +303,7 @@ pub(crate) fn ligero_commit_ext(
         ntt,
         codeword,
         tree,
+        hash: PhantomData,
         block_len,
         num_interleaved,
     }
@@ -264,6 +322,13 @@ pub(crate) fn ligero_commit_ext(
 pub(crate) struct SumcheckMessage {
     pub(crate) u_0: F192,
     pub(crate) u_2: F192,
+}
+
+/// The proof of work of `bits` bits that follows a fold round's message, none for `bits` zero.
+fn grind_fold(ps: &mut ProverState, bits: u32) {
+    if bits > 0 {
+        tracing::info_span!("Grind").in_scope(|| ps.grind(bits));
+    }
 }
 
 /// Transmit the constant and quadratic coefficients (the claim fixes the linear one).
@@ -607,12 +672,14 @@ fn fold_rounds(
     mut claim: F192,
     k: usize,
     level: usize,
+    grinding_bits: u32,
 ) -> (Vec<F192>, F192) {
     let mut rs = Vec::with_capacity(k);
     let mut msg = round_msg_lsb(p, w);
     for j in 0..k {
         let _span = tracing::info_span!("Fold round", level, round = j).entered();
         send_msg(ps, msg);
+        grind_fold(ps, grinding_bits);
         let r = ps.sample();
         claim = RoundQuad::from_msg(msg, claim).eval(r);
         if j + 1 < k {
@@ -635,7 +702,9 @@ fn fold_rounds(
 /// allocates.
 ///
 /// `witness` may be shorter than `2^log_n`: it is a whole number of lane blocks, zero past them. The level-0 rounds
-/// project only those, while `b_initial` keeps the weight over every lane.
+/// project only those, while `b_initial` keeps the weight over every lane. Each opened level-0 row carries its last
+/// `carried_lanes` words, at least the committed lanes and at most all of them: the lanes past the committed ones are
+/// zero.
 ///
 /// Every level's fold rounds are degree-2 sumcheck rounds on the folded polynomial against the running weight, each
 /// folding one lane variable. A non-final level then commits the whole folded polynomial as the next level's message,
@@ -644,13 +713,14 @@ fn fold_rounds(
 ///
 /// Scalars enter the shared transcript as they are transmitted. The caller has already bound the initial commitment
 /// and target.
-pub(crate) fn recursive_prover_with_prepared_basis(
+pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N>>(
     config: &WhirConfig,
     log_n: usize,
     witness: Vec<F64>,
     b_initial: InitialBasis,
     target: F192,
-    prover_data: ProverData,
+    prover_data: Oracle<'_, N, H>,
+    carried_lanes: usize,
     ps: &mut ProverState,
 ) {
     let r = config.folds.len() - 1;
@@ -670,6 +740,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     );
     assert_eq!(prover_data.codeword.plan().words(), block_len_0 * prover_data.row_words);
     assert!((n_lanes..=num_interleaved_0).contains(&prover_data.row_words));
+    assert!((n_lanes..=num_interleaved_0).contains(&carried_lanes));
 
     // Nothing is absorbed on entry. The commitment was bound by the `add_root` that
     // transmitted it, and the target is `sum_i lambda^i * claim_i` over claim values bound by their
@@ -690,6 +761,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         let _span = tracing::info_span!("Fold round", level = 0, round = j).entered();
         let msg = lanes.message();
         send_msg(ps, msg);
+        grind_fold(ps, config.fold_grinding_bits[0]);
         let r = ps.sample();
         claim = RoundQuad::from_msg(msg, claim).eval(r);
         lanes.fold(r);
@@ -697,11 +769,19 @@ pub(crate) fn recursive_prover_with_prepared_basis(
     }
     let (mut p, mut w, mut stack) = lanes.finish(keep_stack);
     let mut prover_data = Some(prover_data);
-    let mut wtns_prev: Option<LigeroWitness> = None;
+    let mut wtns_prev: Option<LigeroWitness<N, H>> = None;
 
     for level in 0..=r {
         if level > 0 {
-            (rs, claim) = fold_rounds(ps, &mut p, &mut w, claim, config.folds[level], level);
+            (rs, claim) = fold_rounds(
+                ps,
+                &mut p,
+                &mut w,
+                claim,
+                config.folds[level],
+                level,
+                config.fold_grinding_bits[level],
+            );
         }
         let mu = p.len().ilog2() as usize;
         assert_eq!(w.len(), p.len());
@@ -732,9 +812,10 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         let k_next = config.folds[level + 1];
         assert!(mu >= k_next);
         let span = tracing::info_span!("Commit", level = level + 1).entered();
-        let wtns_next = ligero_commit_ext(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
+        let wtns_next: LigeroWitness<N, H> =
+            ligero_commit_ext(&p, mu - k_next, k_next, config.log_inv_rates[level + 1]);
         drop(span);
-        ps.add_root(&wtns_next.root());
+        H::add_root(ps, &wtns_next.root());
 
         // Bind the next level's list before drawing this level's queries: one OOD point, then its value. The claim
         // stays pending until the level's batching challenge, which the query message draws last.
@@ -772,7 +853,26 @@ pub(crate) fn recursive_prover_with_prepared_basis(
                     let zeros = std::iter::repeat_n(F192::ZERO, num_interleaved_0 - n_lanes);
                     rows.extend(image(q).iter().rev().map(|&k| F192::from(k)).chain(zeros));
                 }
-                ps.add_merkle_opening(l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
+                // The leaf's last `carried_lanes` words: the row's, or the row behind the zeros the proof carries.
+                let zero_padded = carried_lanes.saturating_sub(row_words);
+                let padded: Vec<F64> = group
+                    .iter()
+                    .flat_map(|&q| {
+                        let row = fetched_row(&group, &group_rows, row_words, q);
+                        (zero_padded > 0)
+                            .then(|| std::iter::repeat_n(F64::ZERO, zero_padded).chain(row.iter().copied()))
+                            .into_iter()
+                            .flatten()
+                    })
+                    .collect();
+                let carried = |q| match zero_padded {
+                    0 => &fetched_row(&group, &group_rows, row_words, q)[row_words - carried_lanes..],
+                    _ => {
+                        let k = group.binary_search(&q).expect("a fetched row");
+                        &padded[k * carried_lanes..][..carried_lanes]
+                    }
+                };
+                ps.add_merkle_opening(l0_tree.open::<H>(&queries, row_words, num_interleaved_0, &group_rows, carried));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
@@ -918,11 +1018,12 @@ pub(crate) mod tests {
                 claims: Vec::new(),
             };
             let prove = |max_keep| {
-                let (cm, pd) = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
+                let pd: ProverData = commit_keeping(&witness, log_n, pc.log_inv_rates[0], max_keep);
+                let root = pd.root();
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                 open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
-                (cm.root, ps.into_proof())
+                (root, ps.into_proof())
             };
             assert_eq!(prove(0), prove(usize::MAX), "log_inv_rate = {log_inv_rate}");
         }
@@ -969,7 +1070,7 @@ pub(crate) mod tests {
         let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
             let f: Vec<F192> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
-            let wtns = ligero_commit_ext(&f, mu, k, log_inv_rate);
+            let wtns: LigeroWitness<OUT_LEN, Keccak256> = ligero_commit_ext(&f, mu, k, log_inv_rate);
             let rs: Vec<F192> = (0..k).map(|_| rng.random()).collect();
             let p = rs.iter().fold(f, |p, &r| fold_ref(&p, r));
             let queries: Vec<usize> = (0..20).map(|_| rng.random_range(0..wtns.block_len)).collect();

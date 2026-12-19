@@ -53,7 +53,7 @@ use fiat_shamir_prover::ProverState;
 use primitives::field::{F64, F192, powers};
 
 use super::ring_switch;
-use super::whir::ProverData;
+use super::whir::{Oracle, ProverData, TreeHash};
 use verifier::{MAX_STACKED_CLAIMS, WhirConfig};
 
 mod basis;
@@ -136,11 +136,11 @@ impl RingSwitchOpen {
 /// level 0's fold rounds or, when the commit kept no codeword, after the L0 open. It is the `2^log_n`-word stack truncated
 /// to the lane blocks that carry data, zero past them. `config.log_inv_rates[0]` must be the commit's
 /// `log_inv_rate` (enforced by shape asserts inside the WHIR prover).
-pub fn open_batch_mixed_whir_stacked(
+pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     ps: &mut ProverState,
     log_n: usize,
     stack: Vec<F64>,
-    prover_data: ProverData,
+    prover_data: ProverData<N, H>,
     config: &WhirConfig,
     point_claims: &[StackClaim],
     ring: &RingSwitchOpen,
@@ -216,7 +216,65 @@ pub fn open_batch_mixed_whir_stacked(
 
     // 4. One WHIR over the full stack against the combined claim (the
     //    prover takes the stack; no copy).
-    super::whir::recursive_prover_with_prepared_basis(config, log_n, stack, initial_basis, target, prover_data, ps);
+    let lanes = stack.len() >> lane_vars;
+    super::whir::recursive_prover_with_prepared_basis(
+        config,
+        log_n,
+        stack,
+        initial_basis,
+        target,
+        prover_data.into(),
+        lanes,
+        ps,
+    );
+}
+
+/// Open the stack `stack`, committed in `oracle`, at the point `claims`, batched with `scalars`, in one WHIR opening on
+/// `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their values.
+/// `oracle` is owned, which the opening drops once nothing reads it, or borrowed, for another opening of the same
+/// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
+/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero.
+pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
+    ps: &mut ProverState,
+    config: &WhirConfig,
+    oracle: impl Into<Oracle<'a, N, H>>,
+    stack: Vec<F64>,
+    carried_lanes: usize,
+    claims: &[StackClaim],
+    scalars: &[F192],
+) {
+    let log_n = config.log_n;
+    assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
+    assert!(
+        claims.len() <= MAX_STACKED_CLAIMS,
+        "at most MAX_STACKED_CLAIMS stacked claims"
+    );
+    assert!(
+        claims.iter().all(|c| c.range().1 <= 1 << log_n),
+        "every claim must live inside the stack"
+    );
+    let target = claims
+        .iter()
+        .zip(scalars)
+        .map(|(claim, &scalar)| scalar * claim.value())
+        .sum();
+    let ring = RingSwitchOpen {
+        offset: 0,
+        claims: Vec::new(),
+    };
+    let lane_vars = log_n - config.folds[0];
+    let initial_basis = tracing::info_span!("Basis")
+        .in_scope(|| basis::initial_basis(&stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+    super::whir::recursive_prover_with_prepared_basis(
+        config,
+        log_n,
+        stack,
+        initial_basis,
+        target,
+        oracle.into(),
+        carried_lanes,
+        ps,
+    );
 }
 
 // ---------------------------------------------------------------------------
