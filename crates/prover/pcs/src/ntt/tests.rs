@@ -184,7 +184,7 @@ fn fused_encode_matches_replicate_then_transform() {
         let mut handed = vec![F64::ZERO; got.len()];
         let hits: Vec<AtomicUsize> = (0..1usize << log_d).map(|_| AtomicUsize::new(0)).collect();
         let write = sink_into(&mut handed, lanes);
-        let codeword = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, false, &|row, rows| {
+        let codeword = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, Keep::Whole, &|row, rows| {
             for hit in &hits[row..row + rows.len() / lanes] {
                 hit.fetch_add(1, Ordering::Relaxed);
             }
@@ -497,6 +497,38 @@ fn split_lanes_give_the_plain_encode() {
     assert!(splits > 0, "some shapes split");
 }
 
+/// A row-major encode that keeps only its message hands over the rows of the one that keeps its codeword whole, and
+/// rebuilds the same rows from the message, at sizes whose plan runs one gathered pass.
+#[test]
+fn a_message_kept_alone_rebuilds_the_rows() {
+    let mut rng = StdRng::seed_from_u64(0xE55A);
+    let mut rebuilt = 0;
+    for (log_rows, lanes, log_inv_rate) in [(14usize, 48usize, 1usize), (14, 48, 2), (13, 96, 1), (15, 24, 3)] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let msg: Vec<F64> = (0..lanes << log_rows).map(|_| rng.random()).collect();
+        let len = msg.len() << log_inv_rate;
+        let encode = |keep| {
+            let mut handed = vec![F64::ZERO; len];
+            let sink = sink_into(&mut handed, lanes);
+            let codeword = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, keep, &sink);
+            drop(sink);
+            (handed, codeword)
+        };
+        let (want, whole) = encode(Keep::Whole);
+        let (got, kept) = encode(Keep::Nothing);
+        let context = format!("log_rows={log_rows}, lanes={lanes}, rate={log_inv_rate}");
+        assert!(got == want, "handed-over rows, {context}");
+        rebuilt += usize::from(matches!(kept, Codeword::Message(..)));
+        let positions: Vec<usize> = (0..1 << log_d).step_by(37).collect();
+        assert!(
+            ntt.rows(&kept, None, &positions) == ntt.rows(&whole, None, &positions),
+            "rows, {context}"
+        );
+    }
+    assert!(rebuilt > 0, "some plan rebuilds from the message");
+}
+
 /// Without the deep writeback, the handed-over rows and the rows finished on demand
 /// must equal the full encode's, wherever the plan splits off a deep pass. Whether a shape
 /// splits depends on the cache budget and the pool, so only some shape must.
@@ -526,7 +558,7 @@ fn deferred_deep_rows_match_the_full_encode() {
 
         let mut handed = vec![F64::ZERO; msg_len << log_inv_rate];
         let sink = sink_into(&mut handed, lanes);
-        let codeword = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, true, &sink);
+        let codeword = ntt.encode_interleaved_with(&msg, lanes, log_inv_rate, Keep::BeforeDeep, &sink);
         drop(sink);
         assert_eq!(handed, want, "handed-over rows, log_d={log_d}, lanes={lanes}");
         splits += usize::from(matches!(codeword, Codeword::BeforeDeep(..)));

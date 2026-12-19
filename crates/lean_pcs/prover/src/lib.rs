@@ -35,6 +35,10 @@ unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     }
 }
 
+/// The largest codeword of a level past the first an opening keeps, in bytes: a larger one is rebuilt from its
+/// message on the rows the queries read.
+const KEEP_DEEPER_MAX_BYTES: usize = 1 << 26;
+
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
     oracle: CommittedOracle,
@@ -370,7 +374,9 @@ fn open_oracle(
         });
         claims.push(claim);
     }
-    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings).expect("a grind finds a nonce");
+    let lanes = 1 << INITIAL_FOLDING_FACTOR;
+    open_points(config, oracle, words, lanes, Some(KEEP_DEEPER_MAX_BYTES), &mut openings)
+        .expect("a grind finds a nonce");
     claims
         .into_iter()
         .zip(openings)

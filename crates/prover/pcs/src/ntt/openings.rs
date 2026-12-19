@@ -85,6 +85,14 @@ impl AdditiveNttF64 {
                 let sub_len = plan.sub_len();
                 self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
             }
+            Codeword::Message(ref msg, plan) => {
+                let log_sub = plan.log_sub();
+                let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
+                subs.dedup();
+                let built = self.rebuild_rows(&plan, msg, &subs);
+                let sub_len = plan.sub_len();
+                self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
+            }
         }
     }
 
@@ -108,6 +116,66 @@ impl AdditiveNttF64 {
             let src = Some(src(i, sub_idx));
             self.run_layers(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live));
         })
+    }
+}
+
+impl AdditiveNttF64 {
+    /// The sub-blocks `subs` (sorted, distinct) of the encode of the row-major message `msg` by `plan`, back to back,
+    /// before their deep layers: the re-run of its one gathered pass, a group being the message's rows `r + i * step`,
+    /// as [`Rebuild`] does for a lane-major message.
+    fn rebuild_rows(&self, plan: &Plan, msg: &[F64], subs: &[usize]) -> Vec<F64> {
+        let Plan {
+            num_ntts,
+            start,
+            deep_start,
+            ..
+        } = *plan;
+        let g = deep_start - start;
+        let (rows, step) = (1usize << g, 1usize << plan.log_sub());
+        assert!(plan.single_gathered_pass(), "one gathered pass");
+        assert_eq!(msg.len(), rows * step * num_ntts, "the message of the plan");
+        let mut next = 0;
+        let cosets: Vec<(usize, std::ops::Range<usize>, Vec<usize>)> = subs
+            .chunk_by(|a, b| a >> g == b >> g)
+            .map(|run| {
+                next += run.len();
+                let live = run.iter().map(|sub| sub & (rows - 1)).collect();
+                (run[0] >> g, next - run.len()..next, live)
+            })
+            .collect();
+        let (group_len, sub_len) = (rows * num_ntts, plan.sub_len());
+        let mut built = primitives::uninit_vec(subs.len() * sub_len);
+        let out = parallel::SendPtr(built.as_mut_ptr());
+        parallel::for_each_chunk(step, |lo, hi| {
+            with_scratch(2 * group_len, |all| {
+                let (stage, scratch) = all.split_at_mut(group_len);
+                for r in lo..hi {
+                    for (i, row) in stage.chunks_exact_mut(num_ntts).enumerate() {
+                        row.copy_from_slice(&msg[(r + i * step) * num_ntts..][..num_ntts]);
+                    }
+                    for (coset, run, live) in &cosets {
+                        self.run_layers(
+                            scratch,
+                            Some(stage),
+                            deep_start,
+                            num_ntts,
+                            start,
+                            start,
+                            *coset,
+                            Some(live),
+                        );
+                        for (pos, &i) in run.clone().zip(live) {
+                            // SAFETY: this task alone owns row `r` of every sub-block, and `built` outlives the tasks.
+                            let dst = unsafe { out.slice(pos * sub_len + r * num_ntts, num_ntts) };
+                            dst.write_copy_of_slice(&scratch[i * num_ntts..][..num_ntts]);
+                        }
+                    }
+                }
+            });
+        });
+        // SAFETY: the dispatch has returned, and its tasks wrote row `r` of every sub-block for every `r < step`, the
+        // rows of a sub-block.
+        unsafe { primitives::assume_init_vec(built) }
     }
 }
 

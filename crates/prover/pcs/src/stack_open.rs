@@ -231,6 +231,7 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
         target,
         prover_data.into(),
         lanes,
+        None,
         ps,
     )
 }
@@ -249,7 +250,9 @@ pub struct PointOpening<'p> {
 ///
 /// `oracle` is owned, which a lone opening drops once nothing reads it, or borrowed, for another opening of the same
 /// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
-/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero.
+/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero. A deeper level's codeword of
+/// more than `keep_deeper` bytes is not kept where its rows can be rebuilt from its message, which is kept instead;
+/// with no `keep_deeper`, every one is kept.
 ///
 /// # Panics
 ///
@@ -264,6 +267,7 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     oracle: impl Into<Oracle<'a, N, H>>,
     stack: impl Into<Cow<'a, [F64]>>,
     carried_lanes: usize,
+    keep_deeper: Option<usize>,
     openings: &mut [PointOpening<'_>],
 ) -> Result<(), GrindFailed> {
     let (oracle, stack) = (oracle.into(), stack.into());
@@ -304,9 +308,19 @@ pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
     if let [_] = bases[..] {
         let (basis, target, ps) = bases.pop().expect("one opening");
         let prove = super::whir::recursive_prover_with_prepared_basis;
-        prove(config, log_n, stack, basis, target, oracle, carried_lanes, ps)
+        prove(
+            config,
+            log_n,
+            stack,
+            basis,
+            target,
+            oracle,
+            carried_lanes,
+            keep_deeper,
+            ps,
+        )
     } else {
-        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes)
+        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes, keep_deeper)
     }
 }
 

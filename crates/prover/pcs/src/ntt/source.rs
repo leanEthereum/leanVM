@@ -179,10 +179,11 @@ impl<'a> Source<'a> {
 
     /// Log of the rows of the whole domain this encode covers, with layers from `start`.
     ///
-    /// A lane-major message gives its own length, and any other source the buffer's.
+    /// A message held apart gives its own length, and any other source the buffer's.
     pub(super) fn log_d(&self, win: &Window, start: usize) -> usize {
         match self {
             Source::Lanes(lanes) => primitives::log2_strict_usize(lanes.rows) + start,
+            Source::Rows(msg) => primitives::log2_strict_usize(msg.len() / win.num_ntts()) + start,
             _ => primitives::log2_strict_usize(win.len() / win.num_ntts()),
         }
     }
