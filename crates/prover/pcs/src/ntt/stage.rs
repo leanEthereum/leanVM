@@ -34,17 +34,10 @@ use super::window::STREAM_MIN_WORDS;
 /// - Each lane adds a contiguous burst of words to an L1-resident tile.
 /// - The finished tile goes out as one contiguous run.
 /// - That keeps an n-way gather at a `2^log_rows` stride near memory bandwidth.
-pub(super) fn transpose_lane_major(
-    out: &mut [MaybeUninit<F64>],
-    msg: &[F64],
-    n_lanes: usize,
-    row_words: usize,
-    log_rows: usize,
-) {
-    let rows = 1usize << log_rows;
-    assert!(n_lanes > 0, "a commitment needs at least one lane");
+pub(super) fn transpose_lane_major(out: &mut [MaybeUninit<F64>], lanes: &Lanes<'_>, row_words: usize, log_rows: usize) {
+    let (rows, n_lanes) = (1usize << log_rows, lanes.n_lanes);
     assert!(n_lanes <= row_words, "a row holds its lanes");
-    assert_eq!(msg.len(), n_lanes * rows, "message is n_lanes contiguous lane blocks");
+    assert_eq!(lanes.rows, rows, "lane blocks of 2^log_rows words");
     assert_eq!(out.len(), row_words * rows, "the output is whole padded rows");
 
     /// Words per cache-resident row tile.
@@ -71,7 +64,7 @@ pub(super) fn transpose_lane_major(
                 if lane < pad {
                     slots.for_each(|slot| *slot = F64::ZERO);
                 } else {
-                    let src = &msg[(row_words - 1 - lane) * rows + r0..][..tile_rows];
+                    let src = &lanes.words[lanes.start(row_words - 1 - lane) + r0..][..tile_rows];
                     for (slot, &word) in slots.zip(src) {
                         *slot = word;
                     }
@@ -137,9 +130,7 @@ impl<'a> Stage<'a> {
     #[inline]
     pub(super) fn fill(&self, stage: &mut [F64], t0: usize, octet: usize) {
         let Self {
-            lanes: Lanes {
-                words: msg, n_lanes, ..
-            },
+            lanes,
             log_step,
             msg_rows,
             row_words,
@@ -147,18 +138,18 @@ impl<'a> Stage<'a> {
         // SAFETY: AVX-512F is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet)
         }
         // SAFETY: AVX2 is enabled at compile time.
         #[cfg(all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f")))]
         unsafe {
-            fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet)
+            fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet)
         }
         #[cfg(not(any(
             all(target_arch = "x86_64", target_feature = "avx512f"),
             all(target_arch = "x86_64", target_feature = "avx2", not(target_feature = "avx512f"))
         )))]
-        fill_stage_tiles(stage, msg, t0, log_step, msg_rows, n_lanes, row_words, octet);
+        fill_stage_tiles(stage, &lanes, t0, log_step, msg_rows, row_words, octet);
     }
 }
 
@@ -175,11 +166,10 @@ impl<'a> Stage<'a> {
 )]
 fn fill_stage_tiles(
     stage: &mut [F64],
-    msg: &[F64],
+    lanes: &Lanes<'_>,
     t0: usize,
     log_step: usize,
     msg_rows: usize,
-    n_lanes: usize,
     row_words: usize,
     octet: usize,
 ) {
@@ -187,9 +177,10 @@ fn fill_stage_tiles(
     if rows == 0 {
         return;
     }
+    let n_lanes = lanes.n_lanes;
     assert_eq!(stage.len(), rows * BATCH * 8);
     assert!(8 * octet + 8 <= row_words && n_lanes <= row_words);
-    assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && n_lanes * msg_rows <= msg.len());
+    assert!(t0 + ((rows - 1) << log_step) + 8 <= msg_rows && msg_rows <= lanes.rows);
 
     let pad = row_words - n_lanes;
     // The lines of a tile that are padding lanes.
@@ -200,9 +191,9 @@ fn fill_stage_tiles(
             core::ptr::null()
         } else {
             let block = row_words - 1 - (8 * octet + k);
-            // SAFETY: `block < n_lanes`, `t0 + ((rows - 1) << log_step) + 8 <= msg_rows`,
-            // and `n_lanes * msg_rows <= msg.len()`.
-            unsafe { msg.as_ptr().add(block * msg_rows + t0) }
+            // SAFETY: `block < n_lanes`, so its `lanes.rows` words lie inside `lanes.words` (`Lanes`), and
+            // `t0 + ((rows - 1) << log_step) + 8 <= msg_rows <= lanes.rows`.
+            unsafe { lanes.words.as_ptr().add(lanes.start(block) + t0) }
         }
     });
     let step = 1usize << log_step;

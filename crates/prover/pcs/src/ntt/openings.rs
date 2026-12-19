@@ -63,7 +63,7 @@ pub(super) fn built_rows(
 impl AdditiveNttF64 {
     /// The rows at the sorted `positions` of `codeword`, back to back. A [`Codeword::Nothing`] is recomputed from
     /// its lane-major message `msg`, which no other codeword reads.
-    pub(crate) fn rows(&self, codeword: &Codeword, msg: &[F64], positions: &[usize]) -> Vec<F64> {
+    pub(crate) fn rows(&self, codeword: &Codeword, msg: Option<Lanes<'_>>, positions: &[usize]) -> Vec<F64> {
         // A table transforms exactly its own domain: a smaller one has other twiddles.
         assert_eq!(codeword.plan().log_d, self.log_domain_size());
         match *codeword {
@@ -76,19 +76,12 @@ impl AdditiveNttF64 {
                 })
             }
             Codeword::Nothing(plan, n_lanes) => {
+                let lanes = msg.expect("a codeword kept as nothing is rebuilt from its message");
+                assert_eq!(lanes.n_lanes, n_lanes, "the encode's lanes");
                 let log_sub = plan.log_sub();
                 let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
                 subs.dedup();
-                let built = Rebuild::new(
-                    &plan,
-                    Lanes {
-                        words: msg,
-                        n_lanes,
-                        shapes: &[],
-                    },
-                    &subs,
-                )
-                .run(self);
+                let built = Rebuild::new(&plan, lanes, &subs).run(self);
                 let sub_len = plan.sub_len();
                 self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
             }
@@ -151,7 +144,7 @@ impl<'a> Rebuild<'a> {
         let (rows, log_step) = (1usize << g, plan.log_sub());
         let msg_rows = 1usize << (log_d - start);
         assert!(plan.rebuilds_from_lanes(), "one gathered pass reads the lanes");
-        assert_eq!(lanes.words.len(), lanes.n_lanes * msg_rows);
+        assert_eq!(lanes.rows, msg_rows);
         let mut next = 0;
         let cosets = subs
             .chunk_by(|a, b| a >> g == b >> g)

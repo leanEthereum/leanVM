@@ -21,13 +21,62 @@ pub(super) enum Source<'a> {
     Lanes(Lanes<'a>),
 }
 
-/// A lane-major message: `n_lanes` lane blocks, each as long as the message has rows.
+/// A lane-major message: `n_lanes` lane blocks of `rows` words, the first ones of `words` or the blocks `blocks` of it.
+///
+/// Every lane block lies inside `words`: the constructors check it, and the stage's unchecked reads rely on it.
 #[derive(Clone, Copy)]
-pub(super) struct Lanes<'a> {
+pub(crate) struct Lanes<'a> {
     pub(super) words: &'a [F64],
     pub(super) n_lanes: usize,
+    pub(super) rows: usize,
     /// Empty, or the shape of each lane block, which the encode trusts.
     pub(super) shapes: &'a [LaneShape],
+    /// Empty, or the block of `words` each lane block is.
+    blocks: &'a [usize],
+}
+
+impl<'a> Lanes<'a> {
+    /// `words` as `n_lanes` lane blocks, of `shapes` or of none.
+    pub(crate) fn new(words: &'a [F64], n_lanes: usize, shapes: &'a [LaneShape]) -> Self {
+        assert!(
+            n_lanes > 0 && words.len().is_multiple_of(n_lanes),
+            "the message is whole lane blocks"
+        );
+        assert!(shapes.is_empty() || shapes.len() == n_lanes, "a shape for each lane");
+        let rows = words.len() / n_lanes;
+        Self {
+            words,
+            n_lanes,
+            rows,
+            shapes,
+            blocks: &[],
+        }
+    }
+
+    /// The blocks `blocks` of `words`, `rows` words each, of `shapes` or of none.
+    pub(crate) fn mapped(words: &'a [F64], rows: usize, blocks: &'a [usize], shapes: &'a [LaneShape]) -> Self {
+        assert!(
+            !blocks.is_empty() && blocks.iter().all(|&b| (b + 1) * rows <= words.len()),
+            "lane blocks of words"
+        );
+        assert!(
+            shapes.is_empty() || shapes.len() == blocks.len(),
+            "a shape for each lane"
+        );
+        Self {
+            words,
+            n_lanes: blocks.len(),
+            rows,
+            shapes,
+            blocks,
+        }
+    }
+
+    /// The first word of lane block `b < n_lanes`, whose `rows` words lie inside `words`.
+    #[inline]
+    pub(super) fn start(&self, b: usize) -> usize {
+        self.blocks.get(b).copied().unwrap_or(b) * self.rows
+    }
 }
 
 /// Where a lane of a lane-major message may be nonzero, which an encode uses to skip transforms of zeros.
@@ -79,7 +128,7 @@ impl<'a> Source<'a> {
     /// A lane-major message gives its own length, and any other source the buffer's.
     pub(super) fn log_d(&self, win: &Window, start: usize) -> usize {
         match self {
-            Source::Lanes(lanes) => primitives::log2_strict_usize(lanes.words.len() / lanes.n_lanes) + start,
+            Source::Lanes(lanes) => primitives::log2_strict_usize(lanes.rows) + start,
             _ => primitives::log2_strict_usize(win.len() / win.num_ntts()),
         }
     }
@@ -90,7 +139,7 @@ impl<'a> Source<'a> {
         let num_ntts = win.num_ntts();
         // SAFETY: the transpose writes message words only.
         let out = &mut unsafe { win.uninit_mut() }[..num_ntts << log_rows];
-        transpose_lane_major(out, lanes.words, lanes.n_lanes, num_ntts, log_rows);
+        transpose_lane_major(out, &lanes, num_ntts, log_rows);
         Source::InPlace
     }
 

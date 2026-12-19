@@ -23,7 +23,7 @@
 //! `E`; the committed alphabet remains `K = GF(2^64)`.
 
 use crate::merkle;
-use crate::ntt::{AdditiveNttF64, Codeword, Keep, LaneShape};
+use crate::ntt::{AdditiveNttF64, Codeword, Keep, LaneShape, Lanes, Split};
 use crate::stack_open::Terms;
 use fiat_shamir_prover::ProverState;
 use fiat_shamir_prover::merkle::Hash;
@@ -79,7 +79,9 @@ pub struct Commitment {
 /// The tree has `N`-byte digests of the hash `H`, leanVM's being Keccak-256.
 pub struct ProverData<const N: usize = OUT_LEN, H = Keccak256> {
     ntt: AdditiveNttF64,
+    /// The codeword of the encoded lanes: all of them, or the dense ones of `split`.
     codeword: Codeword,
+    split: Option<Box<Split>>,
     /// Words per codeword row: the committed lanes, with zero lanes in front up to the vector width.
     row_words: usize,
     pub(crate) merkle_tree: merkle::CutTree<N>,
@@ -90,6 +92,26 @@ impl<const N: usize, H> ProverData<N, H> {
     /// The root of the committed oracle.
     pub fn root(&self) -> [u8; N] {
         self.merkle_tree.root()
+    }
+
+    /// Words of a row of the encoded lanes' codeword.
+    fn encoded_words(&self) -> usize {
+        self.split.as_ref().map_or(self.row_words, |split| split.dense_words)
+    }
+
+    /// The codeword rows at the sorted `positions`, back to back, from the codeword kept or, if none, the message
+    /// `stack`.
+    fn rows(&self, stack: &[F64], positions: &[usize]) -> Vec<F64> {
+        let msg = match (&self.codeword, &self.split) {
+            (Codeword::Nothing(..), Some(split)) => Some(split.dense_lanes(stack)),
+            (&Codeword::Nothing(_, n_lanes), None) => Some(Lanes::new(stack, n_lanes, &[])),
+            _ => None,
+        };
+        let rows = self.ntt.rows(&self.codeword, msg, positions);
+        match &self.split {
+            Some(split) => split.rows_at(&self.ntt, positions, &rows),
+            None => rows,
+        }
     }
 }
 
@@ -234,22 +256,39 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     // Leaves are hashed as the encode finishes each block of rows.
     let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
+    let lanes = Lanes::new(message, n_lanes, shapes);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
-            let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
+            // Zero and sparse lanes split off: the engine encodes the others, and the rows it hands over are filled.
+            let split = tracing::info_span!("Split")
+                .in_scope(|| Split::new(&ntt, lanes, row_words, log_inv_rate).map(Box::new));
+            let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
             let keep = match max_keep {
                 None => Keep::Nothing,
                 Some(_) if !primitives::REBUILD_OVER_STORE => Keep::Whole,
-                Some(max) if n_positions * row_words * size_of::<F64>() > max => Keep::Nothing,
+                Some(max) if n_positions * encoded * size_of::<F64>() > max => Keep::Nothing,
                 Some(_) => Keep::BeforeDeep,
             };
-            ntt.encode_lane_major(message, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows)
+            let codeword = match &split {
+                None => {
+                    let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
+                    ntt.encode_lane_major(lanes, row_words, log_inv_rate, keep, &on_rows)
+                }
+                Some(split) => {
+                    let on_rows =
+                        |row, rows: &[F64]| split.with_rows(&ntt, row, rows, |row, rows| tree.absorb(row, rows));
+                    ntt.encode_lane_major(split.dense_lanes(message), encoded, log_inv_rate, keep, &on_rows)
+                }
+            };
+            (codeword, split)
         });
+    let (codeword, split) = codeword;
     let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());
 
     ProverData {
         ntt,
         codeword,
+        split,
         row_words,
         merkle_tree,
         hash: PhantomData,
@@ -272,7 +311,7 @@ pub(crate) struct LigeroWitness<const N: usize, H> {
 impl<const N: usize, H: TreeHash<N>> LigeroWitness<N, H> {
     /// The rows at the sorted `positions`, back to back, each as the K words its Merkle leaf is hashed from.
     fn opened_words(&self, positions: &[usize]) -> Vec<F64> {
-        self.ntt.rows(&self.codeword, &[], positions)
+        self.ntt.rows(&self.codeword, None, positions)
     }
 
     /// The rows at `queries`, in order and back to back, and their opening.
@@ -819,7 +858,10 @@ fn level0_shape<const N: usize, H>(
         n_lanes >= 1 && n_lanes <= num_interleaved_0,
         "at most 2^initial_k lanes"
     );
-    assert_eq!(prover_data.codeword.plan().words(), block_len_0 * prover_data.row_words);
+    assert_eq!(
+        prover_data.codeword.plan().words(),
+        block_len_0 * prover_data.encoded_words()
+    );
     assert!((n_lanes..=num_interleaved_0).contains(&prover_data.row_words));
     assert!((n_lanes..=num_interleaved_0).contains(&carried_lanes));
     (lane_block, n_lanes)
@@ -953,7 +995,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
                 // The tree keeps no leaves: the rows of whole leaf groups are read back and rehashed.
                 let row_words = prover_data.row_words;
                 let group = l0_tree.group_positions(&queries);
-                let group_rows = prover_data.ntt.rows(&prover_data.codeword, &stack, &group);
+                let group_rows = prover_data.rows(&stack, &group);
                 let image = |q| &fetched_row(&group, &group_rows, row_words, q)[row_words - n_lanes..];
                 // Lane `t` of the codeword is stack block `n_lanes-1-t`: reversing the image puts block `b` at index
                 // `b`, and the absent lanes' zeros at the end.

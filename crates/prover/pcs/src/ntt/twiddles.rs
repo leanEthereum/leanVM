@@ -86,6 +86,17 @@ impl AdditiveNttF64 {
         Self { evals, tables }
     }
 
+    /// The table of the domain's first `log_domain_size - p` layers, as a domain of `2^(log_domain_size - p)` rows: the
+    /// block `b` of its layer `l` has this table's twiddle of block `b` at layer `l`.
+    pub(super) fn first_layers(&self, p: usize) -> Self {
+        let l = self.tables.len();
+        let start = p * l - p * p.saturating_sub(1) / 2;
+        Self {
+            evals: self.evals[start..].to_vec(),
+            tables: self.tables[p..].to_vec(),
+        }
+    }
+
     /// Standard NTT with basis `{1, x, …, x^(dim-1)}`. Requires `dim ≤ 63` so
     /// the evaluation domain (and the twiddles) stay inside F_{2^64} without
     /// wrap; far beyond any codeword size in use.

@@ -7,7 +7,8 @@ use primitives::log2_strict_usize;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 use super::encode::{Codeword, Keep};
-use super::source::{LaneShape, Source};
+use super::source::{LaneShape, Lanes, Source};
+use super::split::Split;
 use super::stage::transpose_lane_major;
 use super::twiddles::AdditiveNttF64;
 use super::window::Window;
@@ -231,7 +232,7 @@ fn lane_major_msg_encode_matches_per_lane_reference() {
         // SAFETY: the transpose writes every word.
         let mut got = unsafe {
             primitives::filled_vec(row_words << log_rows, |out| {
-                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+                transpose_lane_major(out, &Lanes::new(&msg, n_lanes, &[]), row_words, log_rows)
             })
         };
         got.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
@@ -279,7 +280,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         // SAFETY: the transpose writes every word.
         let mut want = unsafe {
             primitives::filled_vec(row_words << log_rows, |out| {
-                transpose_lane_major(out, &msg, n_lanes, row_words, log_rows)
+                transpose_lane_major(out, &Lanes::new(&msg, n_lanes, &[]), row_words, log_rows)
             })
         };
         want.resize((row_words << log_rows) << log_inv_rate, F64::ZERO);
@@ -288,7 +289,8 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
             let mut handed = vec![F64::ZERO; want.len()];
             let on_rows = sink_into(&mut handed, row_words);
-            let codeword = ntt.encode_lane_major(&msg, n_lanes, &[], row_words, log_inv_rate, keep, &on_rows);
+            let codeword =
+                ntt.encode_lane_major(Lanes::new(&msg, n_lanes, &[]), row_words, log_inv_rate, keep, &on_rows);
             drop(on_rows);
             let keep_nothing = keep == Keep::Nothing;
             let context =
@@ -299,7 +301,7 @@ fn lane_major_encode_matches_transpose_then_in_place() {
             if let Codeword::Whole(words, _) = &codeword {
                 assert_eq!(*words, want, "codeword, {context}");
             }
-            let rows = ntt.rows(&codeword, &msg, &positions);
+            let rows = ntt.rows(&codeword, Some(Lanes::new(&msg, n_lanes, &[])), &positions);
             for (&q, row) in positions.iter().zip(rows.chunks_exact(row_words)) {
                 assert_eq!(row[..], want[q * row_words..][..row_words], "row {q}, {context}");
             }
@@ -380,7 +382,13 @@ fn shaped_lanes_give_the_unshaped_encode() {
             let encode = |shapes: &[LaneShape], keep| {
                 let mut handed = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
                 let on_rows = sink_into(&mut handed, row_words);
-                let codeword = ntt.encode_lane_major(&msg, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows);
+                let codeword = ntt.encode_lane_major(
+                    Lanes::new(&msg, n_lanes, shapes),
+                    row_words,
+                    log_inv_rate,
+                    keep,
+                    &on_rows,
+                );
                 drop(on_rows);
                 (handed, codeword)
             };
@@ -390,11 +398,67 @@ fn shaped_lanes_give_the_unshaped_encode() {
                 let (got, shaped) = encode(&shapes, keep);
                 let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
                 assert!(got == want, "handed-over rows, {context}");
-                let rows = |codeword| ntt.rows(codeword, &msg, &positions);
+                let rows = |codeword| ntt.rows(codeword, Some(Lanes::new(&msg, n_lanes, &[])), &positions);
                 assert!(rows(&shaped) == rows(&plain), "opened rows, {context}");
             }
         }
     }
+}
+
+/// A split encode, the dense lanes through the engine and the zero and sparse ones filled into the rows it hands over,
+/// gives the rows of the plain encode, handed over and read back, at the shapes of `shaped_lanes_give_the_unshaped_encode`.
+#[test]
+fn split_lanes_give_the_plain_encode() {
+    let mut rng = StdRng::seed_from_u64(0x5B17);
+    let mut splits = 0;
+    for (log_rows, log_inv_rate, n_lanes) in [
+        (13usize, 2usize, 47usize),
+        (14, 1, 40),
+        (13, 1, 17),
+        (12, 2, 64),
+        (5, 2, 7),
+        (16, 1, 64),
+    ] {
+        let log_d = log_rows + log_inv_rate;
+        let ntt = AdditiveNttF64::standard(log_d);
+        let row_words = n_lanes.next_multiple_of(8);
+        let len = (row_words << log_rows) << log_inv_rate;
+        let positions: Vec<usize> = (0..1 << log_d).step_by(5).collect();
+        for _ in 0..4 {
+            let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
+            let mut want = vec![F64::ZERO; len];
+            let on_rows = sink_into(&mut want, row_words);
+            ntt.encode_lane_major(
+                Lanes::new(&msg, n_lanes, &[]),
+                row_words,
+                log_inv_rate,
+                Keep::Whole,
+                &on_rows,
+            );
+            drop(on_rows);
+            let Some(split) = Split::new(&ntt, Lanes::new(&msg, n_lanes, &shapes), row_words, log_inv_rate) else {
+                continue;
+            };
+            splits += 1;
+            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
+                let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+                let mut got = vec![F64::ZERO; len];
+                let fill = sink_into(&mut got, row_words);
+                let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
+                let dense = split.dense_lanes(&msg);
+                let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, &on_rows);
+                drop(fill);
+                assert!(got == want, "handed-over rows, {context}");
+                let rows = split.rows_at(&ntt, &positions, &ntt.rows(&codeword, Some(dense), &positions));
+                let want_rows: Vec<F64> = positions
+                    .iter()
+                    .flat_map(|&q| want[q * row_words..][..row_words].to_vec())
+                    .collect();
+                assert!(rows == want_rows, "opened rows, {context}");
+            }
+        }
+    }
+    assert!(splits > 0, "some shapes split");
 }
 
 /// Without the deep writeback, the handed-over rows and the rows finished on demand
@@ -432,7 +496,7 @@ fn deferred_deep_rows_match_the_full_encode() {
         splits += usize::from(matches!(codeword, Codeword::BeforeDeep(..)));
         let mut positions: Vec<usize> = (0..40).map(|_| rng.random_range(0..1 << log_d)).collect();
         positions.sort_unstable();
-        let rows = ntt.rows(&codeword, &[], &positions);
+        let rows = ntt.rows(&codeword, None, &positions);
         for (&q, row) in positions.iter().zip(rows.chunks_exact(lanes)) {
             assert_eq!(
                 row[..],
