@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.26.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.25.0...bindings-v0.26.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** a node size budget, arity 32 ([#1223](https://github.com/leanEthereum/leanVM/issues/1223))
+
+### Features
+
+* **protocol:** a node size budget, arity 32 ([#1223](https://github.com/leanEthereum/leanVM/issues/1223)) ([029b584](https://github.com/leanEthereum/leanVM/commit/029b584a0d74aa62dd1868b7aabda2a5ed406f16))
+
+
+### Bug Fixes
+
+* **formal:** the front end follows nine rules of the compiler it did not ([#942](https://github.com/leanEthereum/leanVM/issues/942)) ([99ee34d](https://github.com/leanEthereum/leanVM/commit/99ee34df69311274ffe035f5bbf79dd07a436854))
+
 ## [0.25.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.24.0...bindings-v0.25.0) (2026-12-17)
 
 
