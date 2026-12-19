@@ -43,10 +43,14 @@ fn main() {
         std::hint::black_box(open_many(&committed, &points));
         three.push(t.elapsed().as_secs_f64());
     });
-    let mean = |t: &Timing| t.samples()[1..].iter().sum::<f64>() / (t.samples().len() - 1) as f64;
-    let min = |t: &Timing| t.samples()[1..].iter().copied().fold(f64::INFINITY, f64::min);
+    let report = |what: &str, t: &Timing| {
+        let samples = &t.samples()[1..];
+        let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+        let min = samples.iter().copied().fold(f64::INFINITY, f64::min);
+        println!("  {what:<32}: {:>8.1} ms (min {:>8.1})", mean * 1e3, min * 1e3);
+    };
     println!("\nleanPCS reuse: 2^{n} words, rate 1/2");
-    println!("  one opening by reference        : {:>8.1} ms (min {:>8.1})", mean(&one) * 1e3, min(&one) * 1e3);
-    println!("  two openings by open_many       : {:>8.1} ms (min {:>8.1})", mean(&two) * 1e3, min(&two) * 1e3);
-    println!("  three openings by open_many     : {:>8.1} ms (min {:>8.1})", mean(&three) * 1e3, min(&three) * 1e3);
+    report("one opening by reference", &one);
+    report("two openings by open_many", &two);
+    report("three openings by open_many", &three);
 }
