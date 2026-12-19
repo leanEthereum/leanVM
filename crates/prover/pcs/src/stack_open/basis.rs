@@ -448,8 +448,8 @@ pub(super) fn initial_basis(
             .enumerate()
             .filter_map(|(c, k)| k.map(|k| (c, k.to_vec())))
             .collect(),
-        // Padding repeats blocks, which the stack's projection skips.
-        repeats: if low_vars == LOW_VARS {
+        // Padding repeats blocks, which the stack's projection skips, if it reads the stack.
+        repeats: if low_vars == LOW_VARS && (!rings.is_empty() || known.len() < claims.len() || known.contains(&None)) {
             tracing::info_span!("Repeats").in_scope(|| equal_blocks(stack))
         } else {
             Vec::new()

@@ -739,15 +739,63 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     carried_lanes: usize,
     ps: &mut ProverState,
 ) {
-    let r = config.folds.len() - 1;
-    let initial_k = config.folds[0];
+    let (lane_block, n_lanes) = level0_shape(config, log_n, &witness, &prover_data, carried_lanes);
+    // A rebuilding L0 open recomputes its rows from the stack, so that lives until then.
+    let keep_stack = matches!(prover_data.codeword, Codeword::Nothing(..));
+    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block);
+    let (rs, claim) = level0_rounds(config, &mut lanes, target, ps);
+    let (p, w, stack) = lanes.finish(keep_stack);
+    let l0 = (prover_data, stack, n_lanes, carried_lanes);
+    upper_levels(config, log_n, p, w, rs, claim, l0, ps);
+}
 
-    let log_msg_cols_0 = log_n - initial_k;
-    let block_len_0 = 1usize << (log_msg_cols_0 + config.log_inv_rates[0]);
+/// [`recursive_prover_with_prepared_basis`] for several openings of one committed stack, each with its basis, target
+/// and transcript. Their level-0 rounds run one after the other and read no word of the stack, and one sweep of it
+/// then folds the lanes of every opening, each by its own challenges.
+pub(crate) fn recursive_prover_many<const N: usize, H: TreeHash<N>>(
+    config: &WhirConfig,
+    log_n: usize,
+    witness: &[F64],
+    openings: Vec<(InitialBasis, F192, &mut ProverState)>,
+    prover_data: &ProverData<N, H>,
+    carried_lanes: usize,
+) {
+    let (lane_block, n_lanes) = level0_shape(config, log_n, witness, prover_data, carried_lanes);
+    let mut rounds = Vec::with_capacity(openings.len());
+    let mut weights = Vec::with_capacity(openings.len());
+    for (basis, target, ps) in openings {
+        let mut lanes = whir_lanes::LaneRounds::new(Cow::Borrowed(witness), basis, lane_block);
+        let (rs, claim) = level0_rounds(config, &mut lanes, target, ps);
+        let (w, lane_weights) = lanes.weight();
+        rounds.push((rs, claim, w, ps));
+        weights.push(lane_weights);
+    }
+    let folded = tracing::info_span!("Fold lanes").in_scope(|| whir_lanes::fold_lanes(witness, lane_block, &weights));
+    for ((rs, claim, w, ps), p) in rounds.into_iter().zip(folded) {
+        let l0 = (
+            Oracle::Borrowed(prover_data),
+            Cow::Borrowed(witness),
+            n_lanes,
+            carried_lanes,
+        );
+        upper_levels(config, log_n, p, w, rs, claim, l0, ps);
+    }
+}
+
+/// Checks the shapes of a level-0 opening and returns its lane block and its committed lanes.
+fn level0_shape<const N: usize, H>(
+    config: &WhirConfig,
+    log_n: usize,
+    witness: &[F64],
+    prover_data: &ProverData<N, H>,
+    carried_lanes: usize,
+) -> (usize, usize) {
+    let initial_k = config.folds[0];
+    let block_len_0 = 1usize << (log_n - initial_k + config.log_inv_rates[0]);
     let num_interleaved_0 = 1usize << initial_k;
     // The committed lanes: only the ones that carry data, so the witness is a
     // whole number of lane blocks but generally NOT `2^log_n` words.
-    let lane_block = 1usize << log_msg_cols_0;
+    let lane_block = 1usize << (log_n - initial_k);
     let n_lanes = witness.len() / lane_block;
     assert_eq!(witness.len(), n_lanes * lane_block, "witness is whole lane blocks");
     assert!(
@@ -757,21 +805,26 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     assert_eq!(prover_data.codeword.plan().words(), block_len_0 * prover_data.row_words);
     assert!((n_lanes..=num_interleaved_0).contains(&prover_data.row_words));
     assert!((n_lanes..=num_interleaved_0).contains(&carried_lanes));
+    (lane_block, n_lanes)
+}
 
-    // Nothing is absorbed on entry. The commitment was bound by the `add_root` that
-    // transmitted it, and the target is `sum_i lambda^i * claim_i` over claim values bound by their
-    // own reads, with lambda drawn from the state: the state already determines both. Every caller
-    // must therefore have transmitted its root before opening against it, which is what makes the
-    // fold challenges depend on the commitment.
-    //
-    // The prover's messages never depend on the running claim; it is tracked only to check, in tests, that the
-    // rounds keep it.
-    let mut claim = target;
-
-    // Level 0: its rounds run on the weight's terms.
-    // A rebuilding L0 open recomputes its rows from the stack, so that lives until then.
-    let keep_stack = matches!(prover_data.codeword, Codeword::Nothing(..));
-    let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block);
+/// Level 0's fold rounds, on the weight's terms: each sends its message, grinds, draws its challenge and folds the
+/// lanes. Returns the challenges and the claim they end on.
+///
+/// Nothing is absorbed on entry. The commitment was bound by the `add_root` that transmitted it, and the target is
+/// `sum_i lambda^i * claim_i` over claim values bound by their own reads, with lambda drawn from the state: the state
+/// already determines both. Every caller must therefore have transmitted its root before opening against it, which is
+/// what makes the fold challenges depend on the commitment.
+///
+/// The prover's messages never depend on the running claim; it is tracked only to check, in tests, that the rounds
+/// keep it.
+fn level0_rounds(
+    config: &WhirConfig,
+    lanes: &mut whir_lanes::LaneRounds<'_>,
+    mut claim: F192,
+    ps: &mut ProverState,
+) -> (Vec<F192>, F192) {
+    let initial_k = config.folds[0];
     let mut rs = Vec::with_capacity(initial_k);
     for j in 0..initial_k {
         let _span = tracing::info_span!("Fold round", level = 0, round = j).entered();
@@ -783,7 +836,30 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
         lanes.fold(r);
         rs.push(r);
     }
-    let (mut p, mut w, mut stack) = lanes.finish(keep_stack);
+    (rs, claim)
+}
+
+/// The L0 oracle, the stack its open rebuilds rows from (or nothing), the committed lanes and the lanes each opened
+/// row carries.
+type Level0<'a, const N: usize, H> = (Oracle<'a, N, H>, Cow<'a, [F64]>, usize, usize);
+
+/// The levels after level 0's rounds, from its folded lane `p`, weight `w`, challenges `rs` and running claim: each
+/// commits, opens its oracle at its queries and glues them, and the final level closes with a sumcheck. The L0 oracle
+/// and the stack are dropped once the L0 open has read them.
+fn upper_levels<const N: usize, H: TreeHash<N>>(
+    config: &WhirConfig,
+    log_n: usize,
+    mut p: Vec<F192>,
+    mut w: Vec<F192>,
+    mut rs: Vec<F192>,
+    mut claim: F192,
+    (prover_data, mut stack, n_lanes, carried_lanes): Level0<'_, N, H>,
+    ps: &mut ProverState,
+) {
+    let r = config.folds.len() - 1;
+    let initial_k = config.folds[0];
+    let block_len_0 = 1usize << (log_n - initial_k + config.log_inv_rates[0]);
+    let num_interleaved_0 = 1usize << initial_k;
     let mut prover_data = Some(prover_data);
     let mut wtns_prev: Option<LigeroWitness<N, H>> = None;
 

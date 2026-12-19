@@ -14,10 +14,10 @@ use std::sync::OnceLock;
 use fiat_shamir_prover::ProverState;
 use lean_pcs_verifier::{Commitment, DIGEST_BYTES, Digest, LOG_INV_RATE, PcsClaim, claim_seed, config, ood_point};
 pub use pcs::LaneShape;
-use pcs::{Oracle, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claim};
+use pcs::{Oracle, PointOpening, ProverData, StackClaim, TreeHash, commit_oracle, open_points, project_claims};
 use primitives::field::{F64, F192};
 use primitives::hash::{STATE_LANES, shake256_hash_many_from_state_uninit};
-use primitives::multilinear::mle_eval_par;
+use primitives::multilinear::{eq_table, mle_eval_par};
 use verifier::{E, INITIAL_FOLDING_FACTOR, WhirConfig};
 
 /// The trees of leanPCS, of SHAKE256-320.
@@ -151,7 +151,7 @@ pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, shapes: &[LaneShape], l
 ///
 /// If `point` does not have `n` coordinates.
 pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec<u8>) {
-    match committed.into() {
+    let mut opened = match committed.into() {
         Source::Owned(committed) => {
             let Committed {
                 commitment,
@@ -159,79 +159,107 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 words,
                 ood_point,
                 oracle,
-                ood_projection: _,
+                ood_projection,
             } = *committed;
+            let oracle = Oracle::Owned(oracle);
             open_oracle(
                 commitment,
                 &config,
                 Cow::Owned(words),
-                ood_point,
-                Oracle::Owned(oracle),
-                None,
-                point,
+                &ood_point,
+                oracle,
+                &ood_projection,
+                &[point],
             )
         }
-        Source::Borrowed(committed) => open_oracle(
-            committed.commitment,
-            &committed.config,
-            Cow::Borrowed(&committed.words),
-            committed.ood_point.clone(),
-            Oracle::Borrowed(&committed.oracle),
-            Some(&committed.ood_projection),
-            point,
-        ),
-    }
+        Source::Borrowed(committed) => open_many(committed, &[point]),
+    };
+    opened.pop().expect("one opening")
 }
 
-/// Opens the commitment at each of `points`: the proofs [`open`] gives alone, in order. What an opening shares with
-/// the others, the out-of-domain claim's projection onto the table's lanes, is computed once.
+/// Opens the commitment at each of `points`: the proofs [`open`] gives alone, in order. The openings share their reads
+/// of the words: one sweep projects every point and gives its value, and one sweep folds the lanes of every opening.
+/// The out-of-domain claim's projection is computed once per commitment.
 ///
 /// # Panics
 ///
 /// If a point does not have `n` coordinates.
 pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
-    points.iter().map(|point| open(committed, point.as_ref())).collect()
+    let points: Vec<&[E]> = points.iter().map(AsRef::as_ref).collect();
+    open_oracle(
+        committed.commitment,
+        &committed.config,
+        Cow::Borrowed(&committed.words),
+        &committed.ood_point,
+        Oracle::Borrowed(&committed.oracle),
+        &committed.ood_projection,
+        &points,
+    )
 }
 
 fn open_oracle(
     commitment: Commitment,
     config: &WhirConfig,
     words: Cow<'_, [F64]>,
-    ood_point: Vec<F192>,
+    ood_point: &[F192],
     oracle: Oracle<'_, DIGEST_BYTES, ShakeTree>,
-    shared: Option<&OnceLock<Vec<F192>>>,
-    point: &[E],
-) -> (PcsClaim, Vec<u8>) {
+    ood_projection: &OnceLock<Vec<F192>>,
+    points: &[&[E]],
+) -> Vec<(PcsClaim, Vec<u8>)> {
     let n = ood_point.len();
-    assert_eq!(point.len(), n, "a point of n coordinates");
-    let field_point: Vec<F192> = point.iter().map(|&x| F192::from(x)).collect();
-    let value = tracing::info_span!("Evaluate").in_scope(|| mle_eval_par(&words, &field_point));
-    let claim = PcsClaim {
-        commitment,
-        point: point.to_vec(),
-        value: E::from(value),
+    let at = |low_point: &[F192], value| StackClaim::Point {
+        offset: 0,
+        low_point: low_point.to_vec(),
+        value,
     };
-    let [iv, public_input] = claim_seed(&claim).map(|half| half.words());
-    let mut ps = ProverState::new(iv, public_input);
-    let epsilon = ps.sample();
-    let claims =
-        [(field_point, value), (ood_point, F192::from(commitment.ood))].map(|(low_point, value)| StackClaim::Point {
-            offset: 0,
-            low_point,
-            value,
+    let field_points: Vec<Vec<F192>> = points
+        .iter()
+        .map(|point| {
+            assert_eq!(point.len(), n, "a point of n coordinates");
+            point.iter().map(|&x| F192::from(x)).collect()
+        })
+        .collect();
+    // One sweep projects every point, and the out-of-domain point unless an earlier opening did.
+    let cached = ood_projection.get();
+    let mut swept: Vec<StackClaim> = field_points.iter().map(|p| at(p, F192::ZERO)).collect();
+    if cached.is_none() {
+        swept.push(at(ood_point, F192::ZERO));
+    }
+    let mut projections = tracing::info_span!("Project").in_scope(|| project_claims(&words, config, &swept));
+    let ood = match cached {
+        Some(ood) => ood,
+        None => {
+            let computed = projections.pop().expect("the out-of-domain projection");
+            ood_projection.get_or_init(|| computed)
+        }
+    };
+    let ood_claim = at(ood_point, F192::from(commitment.ood));
+    let mut claims = Vec::with_capacity(points.len());
+    let mut openings = Vec::with_capacity(points.len());
+    for ((point, field_point), projection) in points.iter().zip(&field_points).zip(&projections) {
+        // The value is the projection's lanes weighted by the point's lane coordinates.
+        let lanes = eq_table(&field_point[n - INITIAL_FOLDING_FACTOR..]);
+        let value: F192 = lanes.iter().zip(projection).map(|(&l, &p)| l * p).sum();
+        let claim = PcsClaim {
+            commitment,
+            point: point.to_vec(),
+            value: E::from(value),
+        };
+        let [iv, public_input] = claim_seed(&claim).map(|half| half.words());
+        let mut ps = ProverState::new(iv, public_input);
+        let epsilon = ps.sample();
+        openings.push(PointOpening {
+            ps,
+            claims: vec![at(field_point, value), ood_claim.clone()],
+            scalars: vec![F192::ONE, epsilon],
+            projections: vec![projection, ood],
         });
-    let lanes = 1 << INITIAL_FOLDING_FACTOR;
-    let ood = shared.map(|cell| cell.get_or_init(|| project_claim(&words, config, &claims[1])));
-    let known = [None, ood.map(Vec::as_slice)];
-    open_points(
-        &mut ps,
-        config,
-        oracle,
-        words,
-        lanes,
-        &claims,
-        &[F192::ONE, epsilon],
-        &known,
-    );
-    (claim, ps.into_proof())
+        claims.push(claim);
+    }
+    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings);
+    claims
+        .into_iter()
+        .zip(openings)
+        .map(|(claim, opening)| (claim, opening.ps.into_proof()))
+        .collect()
 }

@@ -231,76 +231,91 @@ pub fn open_batch_mixed_whir_stacked<const N: usize, H: TreeHash<N>>(
     );
 }
 
-/// Open the stack `stack`, committed in `oracle`, at the point `claims`, batched with `scalars`, in one WHIR opening on
-/// `config`, with no ring switch: the caller has sampled the scalars after binding the claims and their values.
-/// `oracle` is owned, which the opening drops once nothing reads it, or borrowed, for another opening of the same
+/// One opening of [`open_points`]: its transcript, its claims, their batching scalars, which the caller sampled after
+/// binding the claims and their values, and each claim's projection onto the stack's lanes ([`project_claims`]).
+pub struct PointOpening<'p> {
+    pub ps: ProverState,
+    pub claims: Vec<StackClaim>,
+    pub scalars: Vec<F192>,
+    pub projections: Vec<&'p [F192]>,
+}
+
+/// Opens the stack `stack`, committed in `oracle`, in one WHIR opening on `config` for each of `openings`, with no ring
+/// switch. Each opening's transcript is the one it gives alone: several share the sweep that folds the stack's lanes.
+///
+/// `oracle` is owned, which a lone opening drops once nothing reads it, or borrowed, for another opening of the same
 /// commitment. Each opened level-0 row carries its last `carried_lanes` words: at least the lanes `stack` holds, which
-/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero. `known` is empty or gives a
-/// claim's [`project_claim`], which the opening then does not compute.
+/// are the committed ones, and at most all `2^INITIAL_FOLDING_FACTOR`, the others zero.
+///
+/// # Panics
+///
+/// If an opening has more than [`MAX_STACKED_CLAIMS`] claims, a claim outside the stack, or not one scalar and one
+/// projection per claim.
 pub fn open_points<'a, const N: usize, H: TreeHash<N>>(
-    ps: &mut ProverState,
     config: &WhirConfig,
     oracle: impl Into<Oracle<'a, N, H>>,
     stack: impl Into<Cow<'a, [F64]>>,
     carried_lanes: usize,
-    claims: &[StackClaim],
-    scalars: &[F192],
-    known: &[Option<&[F192]>],
+    openings: &mut [PointOpening<'_>],
 ) {
-    let stack = stack.into();
+    let (oracle, stack) = (oracle.into(), stack.into());
     let log_n = config.log_n;
-    assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
-    assert!(
-        claims.len() <= MAX_STACKED_CLAIMS,
-        "at most MAX_STACKED_CLAIMS stacked claims"
-    );
-    assert!(
-        claims.iter().all(|c| c.range().1 <= 1 << log_n),
-        "every claim must live inside the stack"
-    );
-    let target = claims
-        .iter()
-        .zip(scalars)
-        .map(|(claim, &scalar)| scalar * claim.value())
-        .sum();
+    let lane_vars = log_n - config.folds[0];
     let ring = RingSwitchOpen {
         offset: 0,
         claims: Vec::new(),
     };
-    let lane_vars = log_n - config.folds[0];
-    let initial_basis = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(known, &stack, log_n, lane_vars, claims, scalars, &ring, &[]));
-    super::whir::recursive_prover_with_prepared_basis(
-        config,
-        log_n,
-        stack,
-        initial_basis,
-        target,
-        oracle.into(),
-        carried_lanes,
-        ps,
-    );
+    let mut bases = Vec::with_capacity(openings.len());
+    for opening in openings.iter_mut() {
+        let PointOpening {
+            claims,
+            scalars,
+            projections,
+            ps,
+        } = opening;
+        assert_eq!(claims.len(), scalars.len(), "a scalar for each claim");
+        assert_eq!(claims.len(), projections.len(), "a projection for each claim");
+        assert!(
+            claims.len() <= MAX_STACKED_CLAIMS,
+            "at most MAX_STACKED_CLAIMS stacked claims"
+        );
+        assert!(
+            claims.iter().all(|c| c.range().1 <= 1 << log_n),
+            "every claim must live inside the stack"
+        );
+        let target = claims
+            .iter()
+            .zip(&*scalars)
+            .map(|(claim, &scalar)| scalar * claim.value())
+            .sum();
+        let known: Vec<Option<&[F192]>> = projections.iter().map(|&p| Some(p)).collect();
+        let basis = tracing::info_span!("Basis")
+            .in_scope(|| basis::initial_basis(&known, &stack, log_n, lane_vars, claims, scalars, &ring, &[]));
+        bases.push((basis, target, ps));
+    }
+    if let [_] = bases[..] {
+        let (basis, target, ps) = bases.pop().expect("one opening");
+        let prove = super::whir::recursive_prover_with_prepared_basis;
+        prove(config, log_n, stack, basis, target, oracle, carried_lanes, ps);
+    } else {
+        super::whir::recursive_prover_many(config, log_n, &stack, bases, &oracle, carried_lanes);
+    }
 }
 
-/// The projection of `claim`'s weight onto each lane of `stack`, the table a claim's `known` entry of [`open_points`]
-/// takes: it depends on the stack and the claim alone, so it serves every opening of them.
-pub fn project_claim(stack: &[F64], config: &WhirConfig, claim: &StackClaim) -> Vec<F192> {
+/// The projection of each claim's weight onto each lane of `stack`, in one sweep of it: what [`PointOpening`] takes.
+/// It depends on the stack and the claim alone, so it serves every opening of them.
+pub fn project_claims(stack: &[F64], config: &WhirConfig, claims: &[StackClaim]) -> Vec<Vec<F192>> {
     let lane_vars = config.log_n - config.folds[0];
     let ring = RingSwitchOpen {
         offset: 0,
         claims: Vec::new(),
     };
-    let basis = basis::initial_basis(
-        &[],
-        stack,
-        config.log_n,
-        lane_vars,
-        std::slice::from_ref(claim),
-        &[F192::ONE],
-        &ring,
-        &[],
-    );
-    basis.terms.project(stack)
+    let ones = vec![F192::ONE; claims.len()];
+    let basis = basis::initial_basis(&[], stack, config.log_n, lane_vars, claims, &ones, &ring, &[]);
+    let rows = basis.terms.project(stack);
+    (0..claims.len())
+        .map(|c| rows.chunks_exact(claims.len()).map(|row| row[c]).collect())
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
