@@ -426,7 +426,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
 }
 
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
-pub use lanes::shake256_hash_many;
+pub use lanes::{shake256_hash_many, shake256_hash_many_from_state, shake256_hash_many_from_state_uninit};
 
 #[cfg(test)]
 mod tests {
