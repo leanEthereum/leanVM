@@ -204,4 +204,34 @@ theorem loadSegmentsDisjoint_rejects_same_64k_page :
     f.loadSegmentsDisjoint = true ∧ f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = false := by
   decide +kernel
 
+/-- Negative kernel regression: `Elf64.parse` rejects an AArch64 `ET_DYN` whose `DT_RELACOUNT`
+covers a non-`R_AARCH64_RELATIVE` record (e.g. `R_AARCH64_NONE`, which glibc applies unconditionally
+as a relative relocation on AArch64), while accepting `DT_RELACOUNT = 1` covering only the leading
+`R_AARCH64_RELATIVE` record. -/
+theorem parse_rejects_relacount_non_relative :
+    let ehdr : List UInt8 :=
+      [0x7F, 0x45, 0x4C, 0x46, 2, 1, 1, 0] ++ List.replicate 8 0 ++
+      u16le 3 ++ u16le 0xB7 ++ u32le 1 ++
+      u64le 0 ++ u64le 64 ++ u64le 0 ++ u32le 0 ++
+      u16le 64 ++ u16le 56 ++ u16le 2 ++ u16le 64 ++ u16le 0 ++ u16le 0
+    let phdr (pType pFlags pOff pVaddr pSz : Nat) : List UInt8 :=
+      u32le pType ++ u32le pFlags ++ u64le pOff ++ u64le pVaddr ++ u64le pVaddr ++
+      u64le pSz ++ u64le pSz ++ u64le 0x1000
+    let phLoad := phdr 1 6 0x100 0x20100 0x100
+    let phDyn  := phdr 2 6 0x100 0x20100 80
+    let pad1   := List.replicate (0x100 - 64 - 112) (0 : UInt8)
+    let rela0  : List UInt8 := u64le 0x20190 ++ u64le 1027 ++ u64le 0x1000
+    let rela1  : List UInt8 := u64le 0x20190 ++ u64le 0 ++ u64le 0x6666
+    let tail   := List.replicate (0x100 - 80 - 48) (0 : UInt8)
+    let mkElf (relacount : Nat) : ByteArray :=
+      let dynEntries : List UInt8 :=
+        u64le 7 ++ u64le 0x20150 ++
+        u64le 8 ++ u64le 48 ++
+        u64le 9 ++ u64le 24 ++
+        u64le 0x6ffffff9 ++ u64le relacount ++
+        u64le 0 ++ u64le 0
+      ⟨(ehdr ++ phLoad ++ phDyn ++ pad1 ++ dynEntries ++ rela0 ++ rela1 ++ tail).toArray⟩
+    (parse (mkElf 2)).isOk = false ∧ (parse (mkElf 1)).isOk = true := by
+  decide +kernel
+
 end NativeRustcArm.BinaryTest
