@@ -260,8 +260,10 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             // Zero and sparse lanes split off: the engine encodes the others, and the rows it hands over are filled.
-            let split = tracing::info_span!("Split")
-                .in_scope(|| Split::new(&ntt, lanes, row_words, log_inv_rate).map(Box::new));
+            let split = (!shapes.is_empty())
+                .then(|| tracing::info_span!("Split").in_scope(|| Split::new(&ntt, lanes, row_words, log_inv_rate)))
+                .flatten()
+                .map(Box::new);
             let encoded = split.as_ref().map_or(row_words, |split| split.dense_words);
             let keep = match max_keep {
                 None => Keep::Nothing,
