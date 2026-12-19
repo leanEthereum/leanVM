@@ -405,7 +405,7 @@ fn lane_shapes_leave_the_bytes_unchanged() {
         }
     }
     type Layout = (usize, fn(usize) -> LaneShape);
-    let layouts: [Layout; 4] = [
+    let layouts: [Layout; 5] = [
         (64, |l| match l {
             ..24 => LaneShape::Dense,
             24..60 => sparse(8, l % 256),
@@ -437,6 +437,12 @@ fn lane_shapes_leave_the_bytes_unchanged() {
                 run(12, 7, 100),
                 run(3, 2, 5),
             ][l % 5]
+        }),
+        (64, |l| match l {
+            ..13 => run(16, 3000 * l, 4096),
+            13..49 => sparse(10, l),
+            49..53 => LaneShape::Zero,
+            _ => LaneShape::Dense,
         }),
     ];
     for (k, (lanes, shape)) in layouts.into_iter().enumerate() {

@@ -327,10 +327,10 @@ fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneS
             LaneShape::Sparse {
                 log_period,
                 offset: rng.random_range(0..period),
-                len: if rng.random() {
-                    1
-                } else {
-                    rng.random_range(1..=period.min(80))
+                len: match rng.random_range(0..3) {
+                    0 => 1,
+                    1 => rng.random_range(1..=period.min(80)),
+                    _ => rng.random_range(1..=period),
                 },
             }
         }

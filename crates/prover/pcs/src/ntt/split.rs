@@ -27,8 +27,14 @@ const PART_WORDS: usize = 1 << 13;
 
 /// The fewest layers a sweep of the engine runs on the sparse lanes' blocks, as a log of their rows: one radix-8 sweep.
 const SWEPT: usize = 3;
-/// The most: a lane whose run needs more stays in the dense encode.
+/// The most: a lane whose run needs more stays in the dense encode, whose wide rows run its layers faster than a sweep of
+/// so many layers on the narrow rows of the sparse lanes.
 const MAX_SWEPT: usize = 6;
+
+/// Columns of one encode of the far layers: one per residue of a run.
+const FAR_WIDTH: usize = 256;
+/// Below this many tiles a coset, as a log, the far layers of a coset run on one thread, as a task of their own.
+const FAR_TASK_LOG: usize = 10;
 
 /// The lanes of an encode split into the dense ones, which the engine encodes, and the zero and sparse ones, which
 /// fill their words of each row as the engine hands the rows over.
@@ -60,11 +66,12 @@ struct Sparse {
     swept: usize,
     /// Its run, as runs `(first, len)` each inside one aligned block of `2^swept` rows of the tile.
     pieces: Vec<(usize, usize)>,
-    /// Where its residues' tiles are, in the order of the pieces: `far[i]`'s words `k..` of each row.
+    /// Where its residues' tiles are, in the order of the pieces: column `k..` of its period's columns, which start at
+    /// `far[i]`, [`FAR_WIDTH`] an encode.
     tiles: (usize, usize),
 }
 
-/// The far layers of the sparse lanes of one period: a row of `width` words for each of their tiles.
+/// The far layers of some residues of the sparse lanes of one period: a row of `width` words for each of their tiles.
 struct Far {
     width: usize,
     tiles: Vec<F64>,
@@ -222,8 +229,9 @@ impl Split {
             static ROWS: RefCell<(Vec<F64>, Vec<F64>)> = const { RefCell::new((Vec::new(), Vec::new())) };
         }
         let n = dense.len() / self.dense_words;
-        // Whole rows of a cache budget.
-        let rows_of = |words: usize| 1usize << (words / self.row_words).max(1).ilog2();
+        // Whole rows of a cache budget, and at least a sweep's.
+        let swept = self.groups.iter().map(|group| 1usize << group.swept).max().unwrap_or(1);
+        let rows_of = |words: usize| (1usize << (words / self.row_words).max(1).ilog2()).max(swept);
         let (block, part) = (n.min(rows_of(BLOCK_WORDS)), n.min(rows_of(PART_WORDS)));
         ROWS.with_borrow_mut(|(rows, sweep)| {
             rows.resize(rows.len().max(block * self.row_words), F64::ZERO);
@@ -244,88 +252,74 @@ impl Split {
     }
 
     /// Writes the sparse lanes' words of the `n` rows `out` from `first_row` on, `n` a power of two and `first_row` a
-    /// multiple of it, through the scratch `sweep`.
+    /// multiple of it, through the scratch `sweep`. A group sweeps the aligned rows holding them, at least its blocks.
     fn fill_sparse(&self, ntt: &AdditiveNttF64, first_row: usize, n: usize, out: &mut [F64], sweep: &mut Vec<F64>) {
-        let log_d = ntt.log_domain_size();
         for group in &self.groups {
-            if n < 1 << group.swept {
-                // Too few rows for a sweep: each word on its own.
-                for (r, row) in out.chunks_exact_mut(self.row_words).enumerate() {
-                    for &i in &group.lanes {
-                        row[self.sparse[i].word] = self.sparse[i].at(ntt, &self.far, first_row + r);
-                    }
-                }
-                continue;
-            }
-            sweep.clear();
-            sweep.resize(n * group.width, F64::ZERO);
-            for (k, &i) in group.lanes.iter().enumerate() {
-                let emit = |row, v| sweep[row * group.width + k] = v;
-                self.sparse[i].blocks(ntt, &self.far, first_row, n, emit);
-            }
-            let (log_n, swept) = (log2_strict_usize(n), group.swept);
-            ntt.run_layers(
-                sweep,
-                None,
-                log_d,
-                group.width,
-                log_d - swept,
-                log_d - log_n,
-                first_row >> log_n,
-                None,
-            );
-            copy_runs(&group.runs, sweep, group.width, out, self.row_words);
+            let m = n.max(1 << group.swept);
+            let start = first_row & !(m - 1);
+            self.sweep(ntt, group, start, m, sweep);
+            let rows = &sweep[(first_row - start) * group.width..][..n * group.width];
+            copy_runs(&group.runs, rows, group.width, out, self.row_words);
         }
     }
 
-    /// The whole rows at `positions`, from the dense encode's rows there.
+    /// Writes `group`'s words of the `n` rows from `first_row` on into `sweep`, a row of `group.width` words each: the
+    /// pruned near layers give each lane's words in each block of `2^group.swept` rows, and one sweep of the engine
+    /// runs the last layers. `n` is a power of two of at least a block, and `first_row` a multiple of it.
+    fn sweep(&self, ntt: &AdditiveNttF64, group: &Group, first_row: usize, n: usize, sweep: &mut Vec<F64>) {
+        let log_d = ntt.log_domain_size();
+        sweep.clear();
+        sweep.resize(n * group.width, F64::ZERO);
+        for (k, &i) in group.lanes.iter().enumerate() {
+            let emit = |row, v| sweep[row * group.width + k] = v;
+            self.sparse[i].blocks(ntt, &self.far, first_row, n, emit);
+        }
+        let (log_n, swept) = (log2_strict_usize(n), group.swept);
+        ntt.run_layers(
+            sweep,
+            None,
+            log_d,
+            group.width,
+            log_d - swept,
+            log_d - log_n,
+            first_row >> log_n,
+            None,
+        );
+    }
+
+    /// The whole rows at the sorted `positions`, from the dense encode's rows there. Each group sweeps each of its
+    /// blocks that holds a position, in parallel.
     pub(crate) fn rows_at(&self, ntt: &AdditiveNttF64, positions: &[usize], dense: &[F64]) -> Vec<F64> {
+        thread_local! {
+            static SWEEP: RefCell<Vec<F64>> = const { RefCell::new(Vec::new()) };
+        }
+        debug_assert!(positions.is_sorted());
         let mut out = vec![F64::ZERO; positions.len() * self.row_words];
-        for ((&q, row), dense) in positions
-            .iter()
-            .zip(out.chunks_exact_mut(self.row_words))
-            .zip(dense.chunks_exact(self.dense_words))
-        {
-            copy_runs(&self.runs, dense, self.dense_words, row, self.row_words);
-            for lane in &self.sparse {
-                row[lane.word] = lane.at(ntt, &self.far, q);
-            }
+        copy_runs(&self.runs, dense, self.dense_words, &mut out, self.row_words);
+        for group in &self.groups {
+            let s = group.swept;
+            let blocks: Vec<&[usize]> = positions.chunk_by(|a, b| a >> s == b >> s).collect();
+            let words: Vec<Vec<F64>> = parallel::map_collect(blocks.len(), |b| {
+                SWEEP.with_borrow_mut(|sweep| {
+                    let start = blocks[b][0] >> s << s;
+                    self.sweep(ntt, group, start, 1 << s, sweep);
+                    let row = |q: usize| &sweep[(q - start) * group.width..][..group.width];
+                    blocks[b].iter().flat_map(|&q| row(q).iter().copied()).collect()
+                })
+            });
+            let rows = words.concat();
+            copy_runs(&group.runs, &rows, group.width, &mut out, self.row_words);
         }
         out
     }
 }
 
 impl Sparse {
-    /// The word of residue `r`, the `k`-th of its run, in tile `tile` once the far layers ran.
+    /// The word of its `k`-th residue in tile `tile` once the far layers ran.
     fn tile(&self, far: &[Far], tile: usize, k: usize) -> F64 {
         let (i, first) = self.tiles;
-        far[i].tiles[tile * far[i].width + first + k]
-    }
-
-    /// Its word at row `row`: the sum over its residues.
-    fn at(&self, ntt: &AdditiveNttF64, far: &[Far], row: usize) -> F64 {
-        let (p, s) = (self.log_period, self.swept);
-        let near = ntt.log_domain_size() - p;
-        let mut sum = F64::ZERO;
-        let mut k = 0;
-        for &(first, len) in &self.pieces {
-            // The piece's factor on the block of `2^s` rows holding `row`, then each residue's own last `s` layers.
-            let mut f = [F64::ONE];
-            prune(ntt, p, first >> s, p - s, row >> s, &mut f);
-            for r in first..first + len {
-                let mut v = f[0] * self.tile(far, row >> p, k);
-                for j in 0..s {
-                    let bit = s - j - 1;
-                    if r >> bit & 1 == 1 {
-                        let t = v * ntt.twiddle(near + p - s + j, row >> (s - j));
-                        v = if row >> bit & 1 == 1 { v + t } else { t };
-                    }
-                }
-                sum += v;
-                k += 1;
-            }
-        }
-        sum
+        let (far, column) = (&far[i + (first + k) / FAR_WIDTH], (first + k) % FAR_WIDTH);
+        far.tiles[tile * far.width + column]
     }
 
     /// Hands `emit(row, word)` its words in each block of `2^swept` rows of the `n` rows from `first_row` on, rows
@@ -409,43 +403,77 @@ fn far_layers(
     sparse: &[(usize, Run)],
     log_inv_rate: usize,
 ) -> (Vec<Far>, Vec<(usize, usize)>) {
+    let log_d = ntt.log_domain_size();
     let log_rows = log2_strict_usize(lanes.rows);
     let mut periods: Vec<usize> = sparse.iter().map(|(_, run)| run.0).collect();
     periods.sort_unstable();
     periods.dedup();
     let mut at = vec![(0, 0); sparse.len()];
-    let far = periods
-        .iter()
-        .enumerate()
-        .map(|(f, &p)| {
-            // Each column is one residue of one lane: `(block, residue)`.
-            let mut columns: Vec<(usize, usize)> = Vec::new();
-            for (i, (block, (_, _, pieces))) in sparse.iter().enumerate().filter(|(_, (_, run))| run.0 == p) {
-                at[i] = (f, columns.len());
-                for &(first, len) in pieces {
-                    columns.extend((first..first + len).map(|r| (*block, r)));
+    let mut far = Vec::new();
+    for &p in &periods {
+        // Each column is one residue of one lane, `(block, residue)`, [`FAR_WIDTH`] an encode.
+        let mut columns: Vec<(usize, usize)> = Vec::new();
+        for (i, (block, (_, _, pieces))) in sparse.iter().enumerate().filter(|(_, (_, run))| run.0 == p) {
+            at[i] = (far.len(), columns.len());
+            for &(first, len) in pieces {
+                columns.extend((first..first + len).map(|r| (*block, r)));
+            }
+        }
+        let tiles = 1usize << (log_rows - p);
+        let fill = |columns: &[(usize, usize)], width: usize, first: usize, rows: &mut [F64]| {
+            for (q, row) in rows
+                .chunks_exact_mut(width)
+                .enumerate()
+                .map(|(j, row)| (first + j, row))
+            {
+                for (slot, &(block, r)) in row.iter_mut().zip(columns) {
+                    *slot = lanes.words[lanes.start(block) + (q << p | r)];
                 }
             }
+        };
+        if tiles < 1 << FAR_TASK_LOG {
+            // Few tiles: each encode of a coset is a task of its own, its layers run where it is.
+            let chunks: Vec<&[(usize, usize)]> = columns.chunks(FAR_WIDTH).collect();
+            let cosets = 1usize << log_inv_rate;
+            let encoded = parallel::map_collect(chunks.len() * cosets, |t| {
+                let (columns, coset) = (chunks[t / cosets], t % cosets);
+                let width = columns.len().next_multiple_of(8);
+                let mut words = vec![F64::ZERO; tiles * width];
+                fill(columns, width, 0, &mut words);
+                ntt.run_layers(
+                    &mut words,
+                    None,
+                    log_d - p,
+                    width,
+                    log_inv_rate,
+                    log_inv_rate,
+                    coset,
+                    None,
+                );
+                words
+            });
+            for (columns, cosets) in chunks.iter().zip(encoded.chunks(cosets)) {
+                let width = columns.len().next_multiple_of(8);
+                far.push(Far {
+                    width,
+                    tiles: cosets.concat(),
+                });
+            }
+            continue;
+        }
+        for columns in columns.chunks(FAR_WIDTH) {
             let width = columns.len().next_multiple_of(8);
-            // The message is the tiles' words, `2^(log_rows - p)` of them a column, and the codeword one more coset each.
-            let tiles = 1usize << (log_rows - p);
+            // The message is the tiles' words, `2^(log_rows - p)` of them a column, and the codeword one more coset
+            // each.
             let mut words = vec![F64::ZERO; (tiles << log_inv_rate) * width];
             const ROWS: usize = 1 << 10;
             parallel::chunks_mut(&mut words[..tiles * width], ROWS * width, |c, rows| {
-                for (q, row) in rows
-                    .chunks_exact_mut(width)
-                    .enumerate()
-                    .map(|(j, row)| (c * ROWS + j, row))
-                {
-                    for (slot, &(block, r)) in row.iter_mut().zip(&columns) {
-                        *slot = lanes.words[lanes.start(block) + (q << p | r)];
-                    }
-                }
+                fill(columns, width, c * ROWS, rows)
             });
             ntt.first_layers(p)
                 .encode_interleaved_in_place(&mut words, width, log_inv_rate);
-            Far { width, tiles: words }
-        })
-        .collect();
+            far.push(Far { width, tiles: words });
+        }
+    }
     (far, at)
 }
