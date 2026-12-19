@@ -15,6 +15,7 @@ public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Data
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
 import LeanVM.Guest.ValRef
+import LeanVM.Guest.Program.InnerProofVerification
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 public import LeanVM.Guest.Data.NameStrings
