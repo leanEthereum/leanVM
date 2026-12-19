@@ -166,9 +166,9 @@ pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment
 pub struct CommitOptions<'a> {
     /// Empty, or the shape of each lane block of the message, which the encode trusts to skip transforms of zeros.
     pub shapes: &'a [LaneShape],
-    /// Whether to keep the L0 codeword for the opening, as [`KEEP_CODEWORD_MAX_BYTES`] says, or none of it where the
-    /// encode can rebuild the opened rows from the message: one gathered pass then reads the message, and the opening
-    /// encodes again the sub-blocks its queries read. Where it cannot, the codeword is kept before its deep layers.
+    /// Whether to keep the L0 codeword for the opening as [`commit`] does, or none of it where the encode can rebuild
+    /// the opened rows from the message: one gathered pass then reads the message, and the opening encodes again the
+    /// sub-blocks its queries read. Where it cannot, the codeword is kept before its deep layers.
     pub keep_codeword: bool,
 }
 
