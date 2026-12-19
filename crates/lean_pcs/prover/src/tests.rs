@@ -77,11 +77,11 @@ fn a_changed_proof_is_rejected() {
 fn an_opening_grinds_the_bits_of_its_levels() {
     let mut rng = StdRng::seed_from_u64(11);
     let mut committed = commit(words(16, &mut rng));
-    for (index, bits) in committed.config.fold_grinding_bits.iter_mut().enumerate() {
+    for (index, bits) in committed.oracle.head.config.fold_grinding_bits.iter_mut().enumerate() {
         *bits = 1 + index as u32;
     }
     let mut config = config(16, LOG_INV_RATE).unwrap();
-    config.fold_grinding_bits = committed.config.fold_grinding_bits.clone();
+    config.fold_grinding_bits = committed.oracle.head.config.fold_grinding_bits.clone();
     let (claim, proof) = open(committed, &point(16, &mut rng));
     assert_eq!(verify_with(&claim, &config, &proof), Ok(()));
     assert_eq!(
@@ -95,7 +95,9 @@ fn an_opening_grinds_the_bits_of_its_levels() {
 fn a_false_opening_fails_the_final_check() {
     type Change = fn(&mut Committed);
     let changes: [(&str, Change); 2] = [
-        ("a false answer", |committed| committed.commitment.ood += E::ONE),
+        ("a false answer", |committed| {
+            committed.oracle.head.commitment.ood += E::ONE
+        }),
         ("a changed word", |committed| committed.words[5] += F64::ONE),
     ];
     for (name, change) in changes {
@@ -529,6 +531,37 @@ fn a_claim_opens_as_its_point() {
         };
         assert!(!verify(&wrong, &open_claim(&committed, &wrong)));
     }
+}
+
+/// A commitment split into its prover's state and its words opens, the words given back borrowed or owned, as the
+/// whole commitment does; the out-of-domain projection travels with the state.
+#[test]
+fn a_commitment_opens_from_its_parts() {
+    let n = 17;
+    let mut rng = StdRng::seed_from_u64(111);
+    let table = words(n, &mut rng);
+    let points: Vec<Vec<E>> = (0..2).map(|_| point(n, &mut rng)).collect();
+    let want: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
+    let (oracle, words) = commit(table).into_parts();
+    assert_eq!(oracle.open(&words, &points[0]), want[0]);
+    assert_eq!(oracle.open_many(&words, &points), want);
+    let committed = Committed::from_parts(oracle, words);
+    assert_eq!(open_many(&committed, &points), want);
+    assert_eq!(open(committed, &points[1]), want[1]);
+}
+
+/// Words of another length are refused, and with debug assertions so are other words of the same length.
+#[test]
+#[should_panic(expected = "the committed words")]
+fn a_commitment_refuses_other_words() {
+    let mut rng = StdRng::seed_from_u64(113);
+    let (oracle, mut words) = commit(words(17, &mut rng)).into_parts();
+    if cfg!(debug_assertions) {
+        words[3] += F64::ONE;
+    } else {
+        words.pop();
+    }
+    oracle.open(&words, &point(17, &mut rng));
 }
 
 /// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and

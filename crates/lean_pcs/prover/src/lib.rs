@@ -37,21 +37,33 @@ unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
 
 /// The committed words and the prover's state for [`open`].
 pub struct Committed {
-    commitment: Commitment,
-    config: WhirConfig,
+    oracle: CommittedOracle,
     /// The leading words, whole blocks of the table's lanes: the table is zero past them.
     words: Vec<F64>,
+}
+
+/// The prover's state of a commitment apart from its words, which [`CommittedOracle::open`] takes back.
+pub struct CommittedOracle {
+    head: Head,
+    prover: ProverData<DIGEST_BYTES, ShakeTree>,
+}
+
+/// What an opening reads of a commitment besides its words and its tree.
+struct Head {
+    commitment: Commitment,
+    config: WhirConfig,
     /// The out-of-domain point of the commitment.
     ood_point: Vec<F192>,
-    oracle: ProverData<DIGEST_BYTES, ShakeTree>,
     /// The out-of-domain claim's projection onto the table's lanes, which gave its value and serves every opening.
     ood_projection: Vec<F192>,
+    /// The number of committed words.
+    len: usize,
 }
 
 impl Committed {
     /// Returns the public commitment.
     pub fn commitment(&self) -> Commitment {
-        self.commitment
+        self.oracle.head.commitment
     }
 
     /// Returns the committed words: the leading lanes [`commit_leading`] was given, or the whole table.
@@ -62,6 +74,67 @@ impl Committed {
     /// Returns the committed words, dropping the rest of the commitment.
     pub fn into_words(self) -> Vec<F64> {
         self.words
+    }
+
+    /// Splits the commitment into its prover's state and its words.
+    pub fn into_parts(self) -> (CommittedOracle, Vec<F64>) {
+        (self.oracle, self.words)
+    }
+
+    /// The commitment whose parts [`Committed::into_parts`] gave. `words` must be the words it gave back: other words
+    /// fail a debug assertion and, in release, give openings that do not verify.
+    ///
+    /// # Panics
+    ///
+    /// If `words` is not as long as the committed words.
+    pub fn from_parts(oracle: CommittedOracle, words: Vec<F64>) -> Self {
+        oracle.head.check(&words);
+        Self { oracle, words }
+    }
+}
+
+impl CommittedOracle {
+    /// Returns the public commitment.
+    pub fn commitment(&self) -> Commitment {
+        self.head.commitment
+    }
+
+    /// Opens the commitment at `point`, the words given back: the opening [`open`] gives of the whole commitment.
+    /// `words` must be the committed words, as [`Committed::from_parts`] says.
+    ///
+    /// # Panics
+    ///
+    /// As [`Committed::from_parts`] and [`open`].
+    pub fn open(&self, words: &[F64], point: &[E]) -> (PcsClaim, Vec<u8>) {
+        self.open_many(words, &[point]).pop().expect("one opening")
+    }
+
+    /// [`open_many`] with the words given back, as [`CommittedOracle::open`].
+    ///
+    /// # Panics
+    ///
+    /// As [`Committed::from_parts`] and [`open_many`].
+    pub fn open_many<P: AsRef<[E]>>(&self, words: &[F64], points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
+        self.head.check(words);
+        let points: Vec<(&[E], Option<E>)> = points.iter().map(|point| (point.as_ref(), None)).collect();
+        open_oracle(
+            &self.head,
+            Oracle::Borrowed(&self.prover),
+            Cow::Borrowed(words),
+            &points,
+        )
+    }
+}
+
+impl Head {
+    /// Checks that `words` can be the committed words: their length, and with debug assertions their out-of-domain
+    /// projection, a sweep of them.
+    fn check(&self, words: &[F64]) {
+        assert_eq!(words.len(), self.len, "the committed words");
+        debug_assert!(
+            project_claims(words, &self.config, &[point_claim(&self.ood_point, F192::ZERO)])[0] == self.ood_projection,
+            "the committed words"
+        );
     }
 }
 
@@ -161,16 +234,19 @@ pub fn commit_leading_at_rate(
         project_claims(&words, &config, &[claim]).pop().expect("one projection")
     });
     let ood = lanes_value(&ood_point, &ood_projection);
-    Committed {
+    let head = Head {
         commitment: Commitment {
             root,
             ood: E::from(ood),
         },
         config,
-        words,
         ood_point,
-        oracle,
         ood_projection,
+        len: words.len(),
+    };
+    Committed {
+        oracle: CommittedOracle { head, prover: oracle },
+        words,
     }
 }
 
@@ -202,23 +278,10 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
     let mut opened = match committed.into() {
         Source::Owned(committed) => {
             let Committed {
-                commitment,
-                config,
+                oracle: CommittedOracle { head, prover },
                 words,
-                ood_point,
-                oracle,
-                ood_projection,
             } = *committed;
-            let oracle = Oracle::Owned(oracle);
-            open_oracle(
-                commitment,
-                &config,
-                Cow::Owned(words),
-                &ood_point,
-                oracle,
-                &ood_projection,
-                &[(point, None)],
-            )
+            open_oracle(&head, Oracle::Owned(prover), Cow::Owned(words), &[(point, None)])
         }
         Source::Borrowed(committed) => open_many(committed, &[point]),
     };
@@ -247,7 +310,7 @@ pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(Pcs
 /// If `claim` is on another commitment, its point does not have `n` coordinates, or a grind finds no nonce below
 /// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open_claim(committed: &Committed, claim: &PcsClaim) -> Vec<u8> {
-    assert_eq!(claim.commitment, committed.commitment, "a claim on this commitment");
+    assert_eq!(claim.commitment, committed.commitment(), "a claim on this commitment");
     let (_, proof) = open_by_reference(committed, &[(&claim.point, Some(claim.value))])
         .pop()
         .expect("one opening");
@@ -256,26 +319,23 @@ pub fn open_claim(committed: &Committed, claim: &PcsClaim) -> Vec<u8> {
 
 /// The openings of `committed` at each point, its value given or computed.
 fn open_by_reference(committed: &Committed, points: &[(&[E], Option<E>)]) -> Vec<(PcsClaim, Vec<u8>)> {
-    open_oracle(
-        committed.commitment,
-        &committed.config,
-        Cow::Borrowed(&committed.words),
-        &committed.ood_point,
-        Oracle::Borrowed(&committed.oracle),
-        &committed.ood_projection,
-        points,
-    )
+    let CommittedOracle { head, prover } = &committed.oracle;
+    open_oracle(head, Oracle::Borrowed(prover), Cow::Borrowed(&committed.words), points)
 }
 
 fn open_oracle(
-    commitment: Commitment,
-    config: &WhirConfig,
-    words: Cow<'_, [F64]>,
-    ood_point: &[F192],
+    head: &Head,
     oracle: Oracle<'_, DIGEST_BYTES, ShakeTree>,
-    ood_projection: &[F192],
+    words: Cow<'_, [F64]>,
     points: &[(&[E], Option<E>)],
 ) -> Vec<(PcsClaim, Vec<u8>)> {
+    let Head {
+        commitment,
+        ref config,
+        ref ood_point,
+        ref ood_projection,
+        ..
+    } = *head;
     let n = ood_point.len();
     let field_points: Vec<Vec<F192>> = points
         .iter()
