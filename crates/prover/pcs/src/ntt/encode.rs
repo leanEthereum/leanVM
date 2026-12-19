@@ -160,7 +160,8 @@ impl AdditiveNttF64 {
     /// - When every layer is deep, the state before them is the message's replicas: only the message is kept,
     ///   and no buffer is written.
     /// - With [`Keep::Nothing`], if a single gathered pass covers the layers before the deep pass, the encode runs once
-    ///   per half of the cosets, in one half-size buffer, and keeps only the message, [`Codeword::Message`].
+    ///   per half of the cosets but at most four, in a buffer of that many, and keeps only the message,
+    ///   [`Codeword::Message`].
     pub(crate) fn encode_interleaved_with(
         &self,
         msg: &[F64],
@@ -178,8 +179,12 @@ impl AdditiveNttF64 {
             return Codeword::BeforeDeep(msg.to_vec(), plan);
         }
         let by_halves = keep == Keep::Nothing && plan.single_gathered_pass() && plan.fuses_rows();
-        // The cosets one pass holds: half of them when the opening rebuilds the rows.
-        let held = (1usize << log_inv_rate) >> usize::from(by_halves);
+        // The cosets one pass holds: half of them, but at most four, when the opening rebuilds the rows.
+        let held = if by_halves {
+            ((1usize << log_inv_rate) >> 1).min(4)
+        } else {
+            1usize << log_inv_rate
+        };
         let mut done = None;
         // SAFETY: the fill writes every element before it reads any.
         let data = unsafe {

@@ -509,12 +509,20 @@ fn split_lanes_give_the_plain_encode() {
 }
 
 /// A row-major encode that keeps only its message hands over the rows of the one that keeps its codeword whole, and
-/// rebuilds the same rows from the message, at sizes whose plan runs one gathered pass.
+/// rebuilds the same rows from the message, at sizes whose plan runs one gathered pass and at rates where the encode
+/// holds half of the cosets or four of them.
 #[test]
 fn a_message_kept_alone_rebuilds_the_rows() {
     let mut rng = StdRng::seed_from_u64(0xE55A);
     let mut rebuilt = 0;
-    for (log_rows, lanes, log_inv_rate) in [(14usize, 48usize, 1usize), (14, 48, 2), (13, 96, 1), (15, 24, 3)] {
+    for (log_rows, lanes, log_inv_rate) in [
+        (14usize, 48usize, 1usize),
+        (14, 48, 2),
+        (13, 96, 1),
+        (15, 24, 3),
+        (13, 48, 3),
+        (13, 48, 4),
+    ] {
         let log_d = log_rows + log_inv_rate;
         let ntt = AdditiveNttF64::standard(log_d);
         let msg: Vec<F64> = (0..lanes << log_rows).map(|_| rng.random()).collect();
