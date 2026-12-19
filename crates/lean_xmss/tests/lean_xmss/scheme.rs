@@ -167,6 +167,212 @@ fn cache_round_trip() {
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
 }
 
+/// A file in the temporary directory, removed when dropped.
+struct TempFile(std::path::PathBuf);
+
+impl TempFile {
+    fn new(name: &str, bytes: &[u8]) -> Self {
+        let path = std::env::temp_dir().join(format!("lean_xmss_{}_{name}", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        Self(path)
+    }
+
+    fn open(&self) -> std::fs::File {
+        std::fs::File::open(&self.0).unwrap()
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// A pruned key loaded from its cache in a file, between other bytes, signs as the original: in one node of level 20,
+/// across the boundary of two, and at the end of the tree. It gives back the same cache.
+#[test]
+fn cache_file_round_trip() {
+    let message = test_message();
+    for (k, (leaf_indices, signed)) in [
+        (7..=9, vec![7, 9]),
+        (
+            (1 << 20) - 1500..=(1 << 20) + 1500,
+            vec![(1 << 20) - 1500, (1 << 20) - 1, 1 << 20, (1 << 20) + 1500],
+        ),
+        (u32::MAX - 300..=u32::MAX, vec![u32::MAX - 300, u32::MAX]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let seed = [3 + k as u8; SECRET_KEY_LEN];
+        let sk = pruned(&seed, leaf_indices.clone());
+        let pk = sk.public_key();
+        let bytes = sk.cache_to_bytes();
+        let file = TempFile::new(
+            &format!("round_trip_{k}"),
+            &[&[0xAA; 5][..], &bytes, &[0x55; 7]].concat(),
+        );
+        let loaded = LeanXmssExpandedSecretKey::from_cache_file(&seed, &pk, file.open(), 5, None).unwrap();
+        assert_eq!(loaded.public_key(), pk);
+        assert_eq!(loaded.leaf_indices(), leaf_indices);
+        assert_eq!(loaded.cache_to_bytes(), bytes);
+        for leaf_index in signed {
+            let signature = try_sign(&loaded, &message, leaf_index).unwrap();
+            assert_eq!(signature, sign(&sk, &message, leaf_index), "{leaf_index}");
+            assert!(verify(&pk, &message, &signature));
+        }
+    }
+}
+
+/// Loading from a file fails, as invalid data, at a wrong offset, for a file cut short, for a changed node, and for
+/// another key's public key.
+#[test]
+fn cache_file_rejects_another_cache() {
+    let seed = [4; SECRET_KEY_LEN];
+    let sk = pruned(&seed, 1000..=3100);
+    let pk = sk.public_key();
+    let bytes = sk.cache_to_bytes();
+    let invalid = |bytes: &[u8], offset: u64, pk: &LeanXmssPublicKey, name: &str| {
+        let file = TempFile::new(name, bytes);
+        let error = LeanXmssExpandedSecretKey::from_cache_file(&seed, pk, file.open(), offset, None).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{name}");
+    };
+    let padded = [&[0; 4][..], &bytes].concat();
+    invalid(&padded, 3, &pk, "offset_3");
+    invalid(&padded, 5, &pk, "offset_5");
+    invalid(&bytes[..bytes.len() - 1], 0, &pk, "short");
+    invalid(&bytes[..7], 0, &pk, "no_range");
+    let mut tampered = bytes.clone();
+    tampered[8 + N] ^= 1;
+    invalid(&tampered, 0, &pk, "tampered");
+    invalid(&bytes, 0, &pruned(&[9; 32], 1000..=3100).public_key(), "other_key");
+}
+
+/// A key that reads its file finds a node changed after it was loaded, when it signs under that node of level 20:
+/// the signature fails, as invalid data. Under the other node of level 20, it still signs.
+#[test]
+fn cache_file_changed_after_loading() {
+    let seed = [5; SECRET_KEY_LEN];
+    let sk = pruned(&seed, (1 << 20) - 1100..=(1 << 20) + 1100);
+    let pk = sk.public_key();
+    let bytes = sk.cache_to_bytes();
+    let file = TempFile::new("changed", &bytes);
+    let loaded = LeanXmssExpandedSecretKey::from_cache_file(&seed, &pk, file.open(), 0, None).unwrap();
+    // The last node, above the last leaves, under the second node of level 20.
+    let mut changed = bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    std::fs::write(&file.0, &changed).unwrap();
+    let error = try_sign(&loaded, &test_message(), (1 << 20) + 1100).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    let signature = try_sign(&loaded, &test_message(), (1 << 20) - 1100).unwrap();
+    assert!(verify(&pk, &test_message(), &signature));
+}
+
+/// A key signs as before when it signs at consecutive leaves, each prepared after the one before, across nodes of
+/// level 10 and of level 20, kept in memory or read from its file; and at leaves out of order, prepared or not.
+#[test]
+fn prepared_signatures_are_the_same() {
+    let message = test_message();
+    let seed = [6; SECRET_KEY_LEN];
+    let leaf_indices = (1 << 20) - 1030..=(1 << 20) + 1030;
+    let sk = pruned(&seed, leaf_indices.clone());
+    let pk = sk.public_key();
+    let reference = pruned(&seed, leaf_indices.clone());
+    let file = TempFile::new("prepared", &sk.cache_to_bytes());
+    let from_file = LeanXmssExpandedSecretKey::from_cache_file(&seed, &pk, file.open(), 0, None).unwrap();
+    let (first, last) = (*leaf_indices.start(), *leaf_indices.end());
+    let in_order = [
+        first,
+        first + 1,
+        (1 << 20) - 1025,
+        (1 << 20) - 1024,
+        (1 << 20) - 1,
+        1 << 20,
+        last - 1,
+    ];
+    let out_of_order = [first + 3, last, first + 2, (1 << 20) + 1];
+    for key in [&sk, &from_file] {
+        for leaf_index in in_order {
+            key.prepare(leaf_index).unwrap();
+            assert_eq!(
+                try_sign(key, &message, leaf_index).unwrap(),
+                sign(&reference, &message, leaf_index)
+            );
+            key.prepare(leaf_index + 1).unwrap();
+            let next = try_sign(key, &message, leaf_index + 1).unwrap();
+            assert_eq!(next, sign(&reference, &message, leaf_index + 1), "{leaf_index}");
+        }
+        for leaf_index in out_of_order {
+            assert_eq!(
+                try_sign(key, &message, leaf_index).unwrap(),
+                sign(&reference, &message, leaf_index)
+            );
+        }
+        key.prepare(first).unwrap();
+        assert_eq!(
+            try_sign(key, &message, first).unwrap(),
+            sign(&reference, &message, first)
+        );
+    }
+}
+
+/// A key loaded for its next leaf, or prepared for a leaf, signs there without reading its file: after the file
+/// changed, it still signs there, and fails under a node of level 20 it did not read.
+#[test]
+fn prepared_key_reads_no_file() {
+    let message = test_message();
+    let seed = [7; SECRET_KEY_LEN];
+    let leaf_indices = (1 << 20) - 1100..=(1 << 20) + 1100;
+    let sk = pruned(&seed, leaf_indices.clone());
+    let pk = sk.public_key();
+    let bytes = sk.cache_to_bytes();
+    let (first, last) = (*leaf_indices.start(), *leaf_indices.end());
+    let mut changed = bytes.clone();
+    for byte in &mut changed[8..] {
+        *byte ^= 1;
+    }
+    for (name, next) in [("loaded_for_next", Some(last)), ("prepared", None)] {
+        let file = TempFile::new(name, &bytes);
+        let loaded = LeanXmssExpandedSecretKey::from_cache_file(&seed, &pk, file.open(), 0, next).unwrap();
+        if next.is_none() {
+            loaded.prepare(last).unwrap();
+        }
+        std::fs::write(&file.0, &changed).unwrap();
+        assert_eq!(
+            try_sign(&loaded, &message, last).unwrap(),
+            sign(&sk, &message, last),
+            "{name}"
+        );
+        let error = try_sign(&loaded, &message, first).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{name}");
+        assert_eq!(
+            loaded.prepare(first).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData,
+            "{name}"
+        );
+    }
+}
+
+/// Loading from a file for a next leaf outside the key's range fails, as invalid input.
+#[test]
+fn cache_file_next_leaf_outside_the_range() {
+    let seed = [8; SECRET_KEY_LEN];
+    let sk = pruned(&seed, 1000..=1100);
+    let file = TempFile::new("next_outside", &sk.cache_to_bytes());
+    for next in [999, 1101] {
+        let error = LeanXmssExpandedSecretKey::from_cache_file(&seed, &sk.public_key(), file.open(), 0, Some(next))
+            .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput, "{next}");
+    }
+}
+
+/// Preparing a leaf outside a pruned key's range panics, as signing there does.
+#[test]
+#[should_panic(expected = "outside the pruned key's range")]
+fn prepare_outside_the_range() {
+    let _ = pruned(&[9; SECRET_KEY_LEN], 1000..=1100).prepare(1101);
+}
+
 /// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: a chain step, a tree node, a
 /// one-time public key and the message digest with its digits, then a whole verification of a signature, with the
 /// key's derivation, the first randomizer and the revealed chain starts.

@@ -29,6 +29,15 @@ fn public_api_end_to_end() {
     let (pk, message, signature): &(lean_xmss::LeanXmssPublicKey, _, lean_xmss::LeanXmssSignature) =
         &lean_xmss_input[0];
     assert!(lean_xmss::verify(pk, message, signature));
+    // A key loaded from its cache in a file, prepared for its next leaf, signs as the key, through `try_sign`, which
+    // reports a file it cannot read.
+    let path = std::env::temp_dir().join(format!("lean_vm_api_{}", std::process::id()));
+    std::fs::write(&path, keys[0].cache_to_bytes()).unwrap();
+    let file = std::fs::File::open(&path).unwrap();
+    let from_file = lean_xmss::LeanXmssExpandedSecretKey::from_cache_file(&[0; 32], pk, file, 0, Some(7)).unwrap();
+    assert_eq!(lean_xmss::try_sign(&from_file, message, 7).unwrap(), *signature);
+    from_file.prepare(8).unwrap();
+    std::fs::remove_file(&path).unwrap();
     let mut bytes = signature.to_bytes();
     assert_eq!(bytes[..4], 7u32.to_be_bytes());
     // A raw signature the native verifier refuses is refused before proving.

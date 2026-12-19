@@ -126,6 +126,70 @@ fn key_loads_from_its_tree_cache() {
 }
 
 #[test]
+fn key_loads_from_its_tree_cache_file() {
+    let seed = [5; 32];
+    let key = SecretKey::pruned(seed, 4000..=4200).unwrap();
+    let message = [0x42; 40];
+    let cache = key.cache_to_bytes();
+    let path = std::env::temp_dir().join(format!("lean_pq_xmss_{}", std::process::id()));
+
+    // The cache, after 3 other bytes: the loaded key signs as the key.
+    std::fs::write(&path, [&[0; 3][..], &cache].concat()).unwrap();
+    let loaded = SecretKey::from_cache_file(seed, &key.public_key(), &path, 3, None).unwrap();
+    assert_eq!(loaded.public_key(), key.public_key());
+    assert_eq!(loaded.cache_to_bytes(), cache);
+    let signature = loaded.sign(&message, 4100).unwrap();
+    assert_eq!(signature, key.sign(&message, 4100).unwrap());
+    let prepared =
+        SecretKey::from_cache_file(seed, &key.public_key(), &path, 3, Some(4000)).unwrap();
+    let fresh = SecretKey::from_cache_file(seed, &key.public_key(), &path, 3, None).unwrap();
+
+    // At another offset, the bytes are not this key's cache.
+    assert_eq!(
+        SecretKey::from_cache_file(seed, &key.public_key(), &path, 2, None).unwrap_err(),
+        Error::InvalidXmssCache
+    );
+    // A next leaf outside the key's range is refused, as for a signature.
+    assert_eq!(
+        SecretKey::from_cache_file(seed, &key.public_key(), &path, 3, Some(4201)).unwrap_err(),
+        Error::XmssLeafIndex { leaf_index: 4201 }
+    );
+    assert_eq!(
+        loaded.prepare(3999).unwrap_err(),
+        Error::XmssLeafIndex { leaf_index: 3999 }
+    );
+
+    // After the file changed, a key that read nothing since loading gives no signature. A key that
+    // read the nodes for its leaf before, by signing nearby or by being prepared, still signs.
+    let mut changed = cache.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    std::fs::write(&path, [&[0; 3][..], &changed].concat()).unwrap();
+    assert!(matches!(
+        fresh.sign(&message, 4100).unwrap_err(),
+        Error::XmssCacheFile { .. }
+    ));
+    assert!(matches!(
+        fresh.prepare(4100).unwrap_err(),
+        Error::XmssCacheFile { .. }
+    ));
+    assert_eq!(
+        loaded.sign(&message, 4101).unwrap(),
+        key.sign(&message, 4101).unwrap()
+    );
+    assert_eq!(
+        prepared.sign(&message, 4000).unwrap(),
+        key.sign(&message, 4000).unwrap()
+    );
+
+    // A file that does not exist cannot be opened.
+    std::fs::remove_file(&path).unwrap();
+    assert!(matches!(
+        SecretKey::from_cache_file(seed, &key.public_key(), &path, 3, None).unwrap_err(),
+        Error::XmssCacheFile { .. }
+    ));
+}
+
+#[test]
 fn debug_output_never_contains_the_seed() {
     let key = SecretKey::pruned([0xab; 32], 0..=0).unwrap();
 

@@ -196,6 +196,68 @@ fn native_abi_signs_verifies_and_aggregates() {
                 ERROR
             );
             assert!(rejected.is_null());
+
+            // And from its cache in a file, after 2 other bytes.
+            let path = std::env::temp_dir().join(format!("lean_pq_native_{}", std::process::id()));
+            std::fs::write(&path, [&[0; 2][..], &cache].concat()).unwrap();
+            let path = path.to_str().unwrap().as_bytes();
+            let from_file =
+                |path: &[u8], offset, next: *const u32, out: &mut *mut XmssSecretKeyHandle| {
+                    lpq_xmss_secret_key_from_cache_file(
+                        [7; 32].as_ptr(),
+                        32,
+                        xmss_pk.as_ptr(),
+                        xmss_pk.len(),
+                        path.as_ptr(),
+                        path.len(),
+                        offset,
+                        next,
+                        out,
+                    )
+                };
+            // Loaded with no next leaf, or prepared for leaf 5 by loading it so, or later: the key
+            // signs as the key.
+            let next = 5u32;
+            for (next, prepare) in [
+                (ptr::null(), false),
+                (&raw const next, false),
+                (ptr::null(), true),
+            ] {
+                let mut loaded = ptr::null_mut();
+                assert_eq!(from_file(path, 2, next, &mut loaded), OK);
+                if prepare {
+                    assert_eq!(lpq_xmss_secret_key_prepare(loaded, 5), OK);
+                }
+                let mut buffer = LpqBuffer::default();
+                assert_eq!(
+                    lpq_xmss_secret_key_sign(
+                        loaded,
+                        message.as_ptr(),
+                        message.len(),
+                        5,
+                        &mut buffer
+                    ),
+                    OK
+                );
+                assert_eq!(take(buffer), xmss_sig);
+                // Preparing outside the range fails, as signing there does.
+                assert_eq!(lpq_xmss_secret_key_prepare(loaded, 1 << 20), ERROR);
+                assert_eq!(lpq_xmss_secret_key_prepare(ptr::null_mut(), 5), ERROR);
+                lpq_xmss_secret_key_destroy(loaded);
+            }
+            // At another offset, through a path that is not UTF-8, or for a next leaf outside the
+            // range, it is refused.
+            let outside = 1u32 << 20;
+            for (path, offset, next) in [
+                (path, 1, ptr::null()),
+                (&[0xff][..], 2, ptr::null()),
+                (path, 2, &raw const outside),
+            ] {
+                let mut rejected = ptr::null_mut();
+                assert_eq!(from_file(path, offset, next, &mut rejected), ERROR);
+                assert!(rejected.is_null());
+            }
+            std::fs::remove_file(std::str::from_utf8(path).unwrap()).unwrap();
             lpq_xmss_secret_key_destroy(xmss_key);
 
             // leanSPHINCS

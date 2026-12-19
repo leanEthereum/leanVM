@@ -1,5 +1,7 @@
-//! Keys, signing and verification. The secret key holds its tree from [`CACHED_LEVEL`] up and recomputes the levels
-//! below for each path.
+//! Keys, signing and verification. The secret key holds its tree from [`CACHED_LEVEL`] up and computes the levels
+//! below for a path. A key loaded from its cache in a file holds its tree from [`FILE_RESIDENT_LEVEL`] up, and reads
+//! [`CACHED_LEVEL`] from the file for a path. Either keeps the levels it computed for its last paths, which the next
+//! paths at nearby leaves reuse, and [`LeanXmssExpandedSecretKey::prepare`] computes them ahead.
 
 #[cfg(feature = "std")]
 use core::ops::RangeInclusive;
@@ -141,52 +143,73 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
 /// # Panics
 ///
 /// When `leaf_index` is outside a pruned key's range. When none of the `2^32` randomizer trials gives a codeword, with
-/// probability below `exp(-2^15)`: impossible in practice.
+/// probability below `exp(-2^15)`: impossible in practice. When the key reads its tree cache file
+/// ([`LeanXmssExpandedSecretKey::from_cache_file`]) and cannot: [`try_sign`] returns that error instead.
 #[cfg(feature = "std")]
 pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
+    try_sign(sk, message, leaf_index).expect("the key reads its tree cache file")
+}
+
+/// [`sign`], for a key that reads its tree cache file at each signature
+/// ([`LeanXmssExpandedSecretKey::from_cache_file`]): it fails when the file cannot be read, and with
+/// [`std::io::ErrorKind::InvalidData`] when the file changed since the key was loaded. Any other key never fails.
+///
+/// # Panics
+///
+/// As [`sign`], when `leaf_index` is outside a pruned key's range, or no randomizer trial gives a codeword.
+#[cfg(feature = "std")]
+pub fn try_sign(
+    sk: &LeanXmssExpandedSecretKey,
+    message: &Message,
+    leaf_index: LeafIndex,
+) -> std::io::Result<LeanXmssSignature> {
     assert!(
         sk.tree.leaves.contains(&leaf_index),
         "leaf index {leaf_index} is outside the pruned key's range"
     );
     let (pp, root, seed) = (&sk.public_key.public_param, &sk.public_key.merkle_root, &sk.key_seed);
+    // The path first: a file that cannot be read fails before the randomizer search.
+    let path = sk.tree.path(pp, seed, leaf_index)?;
     let (randomizer, chain_values) =
         wots_sign(pp, root, seed, &sk.sk_prf, leaf_index, message).expect("an admissible encoding");
-    LeanXmssSignature {
+    Ok(LeanXmssSignature {
         leaf_index,
         randomizer,
         chain_values,
-        path: sk.tree.path(pp, seed, leaf_index),
-    }
+        path,
+    })
 }
 
 #[cfg(feature = "std")]
 impl LeanXmssExpandedSecretKey {
-    /// The key of `key_seed` over `leaves`, its tree built, or loaded from `cached`: a public key and the
-    /// bytes of one of the tree's levels. `None` for an empty range, a public parameter that is not the
-    /// key's, or bytes that are not as many nodes as its level has.
+    /// The key of `key_seed` over `leaves`, its tree made by `tree` from the key's public parameter. With `public_key`,
+    /// the key must have it. `None` for an empty range, a public key that is not the key's, or no tree.
     fn new(
         key_seed: &SecretKey,
         leaves: RangeInclusive<LeafIndex>,
-        cached: Option<(&LeanXmssPublicKey, &[u8])>,
-    ) -> Option<Self> {
+        public_key: Option<&LeanXmssPublicKey>,
+        tree: impl FnOnce(&PublicParam, RangeInclusive<LeafIndex>) -> std::io::Result<Option<Tree>>,
+    ) -> std::io::Result<Option<Self>> {
         if leaves.is_empty() {
-            return None;
+            return Ok(None);
         }
         let (public_param, mut sk_prf) = key_values(key_seed, &leaves);
-        let tree = match cached {
-            None => Some(Tree::build(&public_param, key_seed, leaves)),
-            // The public parameter first: another seed or range is refused before the level is hashed.
-            Some((public_key, _)) if public_key.public_param != public_param => None,
-            Some((_, cached)) => Tree::load(&public_param, key_seed, leaves, cached),
+        // The public parameter first: another seed or range is refused before the tree is hashed.
+        let tree = match public_key {
+            Some(public_key) if public_key.public_param != public_param => Ok(None),
+            _ => tree(&public_param, leaves),
         };
-        let key = tree.map(|tree| Self {
-            key_seed: *key_seed,
-            sk_prf,
-            public_key: LeanXmssPublicKey {
-                merkle_root: tree.root(),
-                public_param,
-            },
-            tree,
+        let key = tree.map(|tree| {
+            tree.map(|tree| Self {
+                key_seed: *key_seed,
+                sk_prf,
+                public_key: LeanXmssPublicKey {
+                    merkle_root: tree.root(),
+                    public_param,
+                },
+                tree,
+            })
+            .filter(|sk| public_key.is_none_or(|public_key| sk.public_key == *public_key))
         });
         // Only the key, if any, keeps `SK.prf`.
         wipe(&mut sk_prf);
@@ -197,14 +220,26 @@ impl LeanXmssExpandedSecretKey {
     /// is not the specification's. A key of the same seed over another range has another public parameter. Hashes every
     /// one-time key of the range once. `None` if the range is empty.
     pub fn pruned(key_seed: &SecretKey, leaf_indices: RangeInclusive<LeafIndex>) -> Option<Self> {
-        Self::new(key_seed, leaf_indices, None)
+        Self::new(key_seed, leaf_indices, None, |pp, leaves| {
+            Ok(Some(Tree::build(pp, key_seed, leaves)))
+        })
+        .expect("building a tree reads no file")
     }
 
     /// The key's leaf indices and one level of its tree, which hold no secret.
+    ///
+    /// # Panics
+    ///
+    /// When the key reads its tree cache file ([`Self::from_cache_file`]) and cannot read it.
     pub fn cache_to_bytes(&self) -> Vec<u8> {
         let leaves = self.leaf_indices();
         let mut out = [leaves.start().to_le_bytes(), leaves.end().to_le_bytes()].concat();
-        out.extend(self.tree.cached().as_flattened());
+        out.extend(
+            self.tree
+                .cached()
+                .expect("the key reads its tree cache file")
+                .as_flattened(),
+        );
         out
     }
 
@@ -217,7 +252,80 @@ impl LeanXmssExpandedSecretKey {
         let (first, rest) = bytes.split_first_chunk()?;
         let (last, cached) = rest.split_first_chunk()?;
         let leaves = LeafIndex::from_le_bytes(*first)..=LeafIndex::from_le_bytes(*last);
-        Self::new(key_seed, leaves, Some((public_key, cached))).filter(|sk| sk.public_key == *public_key)
+        Self::new(key_seed, leaves, Some(public_key), |pp, leaves| {
+            Ok(Tree::load(pp, key_seed, leaves, cached))
+        })
+        .expect("loading a tree from bytes reads no file")
+    }
+
+    /// Loads a key as [`Self::from_cache_bytes`] does, from `file`, which holds the bytes of [`Self::cache_to_bytes`]
+    /// from `offset` on. Bytes after them are ignored.
+    ///
+    /// The key keeps the file. It keeps in memory only the levels of its tree from level 20 up, about `2^13` nodes for
+    /// the specification's key, and a signature under a node of level 20 the key's last signatures were not under
+    /// reads the `2^10` nodes of the file under it again. Sign with [`try_sign`], which reports a file that can no
+    /// longer be read, or that changed. The file's nodes hold no secret, and a changed file gives no signature: it
+    /// cannot make the key sign again at a one-time key it used.
+    ///
+    /// With `next_leaf`, the key is loaded [prepared](Self::prepare) for it, from the bytes it reads to load: the
+    /// first signature there reads no file and computes no level of the tree.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be read, with [`std::io::ErrorKind::InvalidData`] when its bytes are not this key's tree
+    /// cache, and with [`std::io::ErrorKind::InvalidInput`] when `next_leaf` is outside the key's range.
+    pub fn from_cache_file(
+        key_seed: &SecretKey,
+        public_key: &LeanXmssPublicKey,
+        file: std::fs::File,
+        offset: u64,
+        next_leaf: Option<LeafIndex>,
+    ) -> std::io::Result<Self> {
+        let not_this_key =
+            || std::io::Error::new(std::io::ErrorKind::InvalidData, "not this leanXMSS key's tree cache");
+        // A file too short for the cache is not this key's cache, as bytes too short are not.
+        let short = |e: std::io::Error| match e.kind() {
+            std::io::ErrorKind::UnexpectedEof => not_this_key(),
+            _ => e,
+        };
+        let mut range = [0; 2 * LEAF_INDEX_SIZE];
+        read_at(&file, &mut range, offset).map_err(short)?;
+        let (first, last) = range.split_at(LEAF_INDEX_SIZE);
+        let leaves =
+            LeafIndex::from_le_bytes(first.try_into().unwrap())..=LeafIndex::from_le_bytes(last.try_into().unwrap());
+        let nodes = offset.checked_add(range.len() as u64).ok_or_else(not_this_key)?;
+        if next_leaf.is_some_and(|next| !leaves.contains(&next)) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "the next leaf index is outside the key's range",
+            ));
+        }
+        Self::new(key_seed, leaves, Some(public_key), |pp, leaves| {
+            Tree::from_file(pp, key_seed, leaves, file, nodes, next_leaf).map(Some)
+        })
+        .map_err(short)?
+        .ok_or_else(not_this_key)
+    }
+
+    /// Computes and keeps the levels of the tree a signature at `leaf_index` needs, so that [`try_sign`] there computes
+    /// none and reads no file: call it for the next leaf index after signing, out of the way of the next signature.
+    /// The signature is the same with or without it. The key keeps the levels of its last two signatures or
+    /// preparations, at most `2^12` nodes.
+    ///
+    /// # Errors
+    ///
+    /// As [`try_sign`], for a key that reads its tree cache file.
+    ///
+    /// # Panics
+    ///
+    /// When `leaf_index` is outside a pruned key's range.
+    pub fn prepare(&self, leaf_index: LeafIndex) -> std::io::Result<()> {
+        assert!(
+            self.tree.leaves.contains(&leaf_index),
+            "leaf index {leaf_index} is outside the pruned key's range"
+        );
+        self.tree
+            .prepare(&self.public_key.public_param, &self.key_seed, leaf_index)
     }
 
     pub fn public_key(&self) -> LeanXmssPublicKey {
@@ -308,7 +416,7 @@ mod tests {
             leaf_index: 6,
             randomizer: signed.randomizer,
             chain_values: wots_open(pp, &seed, 6, &x),
-            path: sk.tree.path(pp, &seed, 6),
+            path: sk.tree.path(pp, &seed, 6).unwrap(),
         };
         let leaf = wots_pk(pp, 6, &chain_ends(pp, 6, &x, &moved.chain_values));
         assert_eq!(tree_fold(pp, 6, leaf, &moved.path), *root);
@@ -351,8 +459,11 @@ mod tests {
         )
         .unwrap();
         level[above(e, CACHED_LEVEL) as usize] = tree_fold(pp, e, leaf, &signature.path[..CACHED_LEVEL]);
-        let cached = Some((&pk, level.as_flattened()));
-        let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, cached).unwrap();
+        // No public key to match: the made-up level leads to another root.
+        let load = |pp: &PublicParam, leaves| Ok(Tree::load(pp, &key_seed, leaves, level.as_flattened()));
+        let sk = LeanXmssExpandedSecretKey::new(&key_seed, 0..=LeafIndex::MAX, None, load)
+            .unwrap()
+            .unwrap();
         let signed = sign(&sk, &message, e);
         assert!(verify(&sk.public_key, &message, &signed));
         let below = SIG_SIZE - (LOG_LIFETIME - CACHED_LEVEL) * N;

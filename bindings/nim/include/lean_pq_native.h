@@ -74,10 +74,25 @@ int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
  */
 int32_t lpq_xmss_secret_key_cache_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 int32_t lpq_xmss_secret_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *public_key, size_t public_key_len, const uint8_t *cache, size_t cache_len, lpq_xmss_secret_key **out);
+/*
+ * A key loaded as by lpq_xmss_secret_key_from_cache_bytes, from the file at the UTF-8 path [path, path + path_len),
+ * which holds the cache's bytes from offset on; bytes after them are ignored. The key keeps the file open and keeps in
+ * memory only the levels of its tree from level 20 up: a signature under a node of level 20 its last signatures were
+ * not under reads the 2^10 nodes of the file under it again, and fails when the file can no longer be read or changed
+ * since the key was loaded. With next_leaf not null, the key is loaded prepared (lpq_xmss_secret_key_prepare) for
+ * *next_leaf, from the bytes it reads to load; it fails when *next_leaf is outside the key's range.
+ */
+int32_t lpq_xmss_secret_key_from_cache_file(const uint8_t *seed, size_t seed_len, const uint8_t *public_key, size_t public_key_len, const uint8_t *path, size_t path_len, uint64_t offset, const uint32_t *next_leaf, lpq_xmss_secret_key **out);
 int32_t lpq_xmss_secret_key_public_key(lpq_xmss_secret_key *key, lpq_buffer *out);
 /* The leaf indices the key signs at, both ends included: every one unless pruned. */
 int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *first, uint32_t *last);
-/* The signature's 2264 bytes, which start with leaf_index. Fails for a leaf index outside the range. */
+/*
+ * Computes and keeps what a signature at leaf_index needs, so that lpq_xmss_secret_key_sign there does the work of the
+ * message only and reads no file: call it for the next leaf index after signing, out of the way of the next signature.
+ * The signature is the same with or without it. Fails as lpq_xmss_secret_key_sign does.
+ */
+int32_t lpq_xmss_secret_key_prepare(lpq_xmss_secret_key *key, uint32_t leaf_index);
+/* The signature's 2264 bytes, which start with leaf_index. Fails for a leaf index outside the range, and for a key loaded from a cache file that can no longer be read or changed. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);
 void lpq_xmss_secret_key_destroy(lpq_xmss_secret_key *key);
 /*

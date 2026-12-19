@@ -31,10 +31,20 @@ pub enum Error {
         last: LeafIndex,
     },
 
-    /// Bytes handed to [`SecretKey::from_cache_bytes`](crate::xmss::SecretKey::from_cache_bytes)
-    /// are not this key's tree cache: a wrong length, or nodes that do not match its public key.
+    /// Bytes handed to [`SecretKey::from_cache_bytes`](crate::xmss::SecretKey::from_cache_bytes),
+    /// or read by [`SecretKey::from_cache_file`](crate::xmss::SecretKey::from_cache_file), are not
+    /// this key's tree cache: a wrong length, or nodes that do not match its public key.
     #[error("not this leanXMSS key's tree cache")]
     InvalidXmssCache,
+
+    /// The tree cache file of a key loaded by
+    /// [`SecretKey::from_cache_file`](crate::xmss::SecretKey::from_cache_file) cannot be opened or
+    /// read, or changed since the key was loaded.
+    #[error("leanXMSS tree cache file: {reason}")]
+    XmssCacheFile {
+        /// The operating system's error, or the change found.
+        reason: String,
+    },
 
     /// A leanXMSS signature was asked for outside the key's range.
     #[error("leanXMSS leaf index {leaf_index} is outside the key's range")]
