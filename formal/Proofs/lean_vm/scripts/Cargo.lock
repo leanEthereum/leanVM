@@ -85,10 +85,12 @@ dependencies = [
 name = "lean_pcs_prover"
 version = "0.1.0"
 dependencies = [
+ "fiat_shamir_prover",
+ "keccak256",
  "lean_pcs_verifier",
+ "pcs",
+ "primitives",
  "rand",
- "stable_pcs",
- "stable_primitives",
  "tracing",
  "verifier",
 ]
@@ -134,8 +136,8 @@ version = "0.0.0"
 dependencies = [
  "lean_pcs_prover",
  "lean_pcs_verifier",
+ "primitives",
  "rand",
- "stable_primitives",
  "verifier",
 ]
 
