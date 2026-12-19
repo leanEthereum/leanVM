@@ -1,14 +1,17 @@
 //! Zero and sparse lanes split off a lane-major encode: their codeword comes from their few nonzero words.
 //!
-//! A lane zero except at the rows `j` with `j % 2^p == x` keeps its zeros through the layers that pair rows `2^p` or
-//! more apart. Those act on each residue mod `2^p` alone and by one map, since a twiddle reads only the bits of a row
-//! above its pair bit. After them the lane holds one word in each tile of `2^p` rows, at row `x` of the tile, and those
-//! words are the far layers run on the tiles alone: a domain of `2^(log_d - p)` rows on the same twiddles.
+//! A lane zero except at the rows `j` with `j % 2^p` in a set `R` keeps its zeros through the layers that pair rows
+//! `2^p` or more apart. Those act on each residue mod `2^p` alone and by one map, since a twiddle reads only the bits of
+//! a row above its pair bit. After them the lane holds in each tile of `2^p` rows its words at the rows `R` of the
+//! tile, and for each residue those words are the far layers run on the tiles alone: a domain of `2^(log_d - p)` rows on
+//! the same twiddles.
 //!
-//! The near layers then act within a tile on its one word `v` at `x`. A butterfly `(u, w) -> (u + t w, w + u + t w)`
-//! takes `(v, 0)` to `(v, v)` and `(0, v)` to `(t v, v + t v)`, `t` the twiddle of the block. So each layer leaves one
-//! word in each of its blocks, at `x`'s place in it, and needs a product only in the blocks where `x`'s bit is set. The
-//! split runs these pruned layers down to blocks of eight rows, then the last three layers in one sweep of the engine.
+//! The near layers then act within a tile. A butterfly `(u, w) -> (u + t w, w + u + t w)` takes `(v, 0)` to `(v, v)` and
+//! `(0, v)` to `(t v, v + t v)`, `t` the twiddle of the block, for words and for vectors alike. So while `R` lies in one
+//! half of each block, a layer leaves in each of its blocks the same vector scaled, at `R`'s place in it, and needs a
+//! product only in the blocks where the half is the upper one. `R` is a run of at most `2^s` rows, in at most two
+//! aligned blocks of `2^s` rows, each pruned alone down to blocks of `2^s` rows; the last `s` layers then run in one
+//! sweep of the engine.
 
 use std::cell::RefCell;
 
@@ -22,8 +25,10 @@ use super::twiddles::AdditiveNttF64;
 const BLOCK_WORDS: usize = 1 << 16;
 const PART_WORDS: usize = 1 << 13;
 
-/// The layers a sweep of the engine runs on the sparse lanes' blocks, as a log of their rows: one radix-8 sweep.
+/// The fewest layers a sweep of the engine runs on the sparse lanes' blocks, as a log of their rows: one radix-8 sweep.
 const SWEPT: usize = 3;
+/// The most: a lane whose run needs more stays in the dense encode.
+const MAX_SWEPT: usize = 6;
 
 /// The lanes of an encode split into the dense ones, which the engine encodes, and the zero and sparse ones, which
 /// fill their words of each row as the engine hands the rows over.
@@ -43,13 +48,19 @@ pub(crate) struct Split {
     groups: Vec<Group>,
 }
 
+/// A sparse lane's period, as a log, the layers its sweep runs, as a log of their rows, and its run's pieces.
+type Run = (usize, usize, Vec<(usize, usize)>);
+
 /// A sparse lane of the split.
 struct Sparse {
     /// The word of a codeword row it is.
     word: usize,
     log_period: usize,
-    offset: usize,
-    /// Its word of the far layers' tiles: `far[i]`'s word `k` of each row.
+    /// The layers its sweep runs, as a log of the rows of their blocks.
+    swept: usize,
+    /// Its run, as runs `(first, len)` each inside one aligned block of `2^swept` rows of the tile.
+    pieces: Vec<(usize, usize)>,
+    /// Where its residues' tiles are, in the order of the pieces: `far[i]`'s words `k..` of each row.
     tiles: (usize, usize),
 }
 
@@ -98,22 +109,34 @@ impl Split {
             return None;
         }
         let log_rows = log2_strict_usize(rows);
-        // Each block is dense (`None`), zero (`Some(None)`), or sparse at `(log_period, offset)`.
-        let mut kinds: Vec<Option<Option<(usize, usize)>>> = lanes
+        // Each block is dense (`None`), zero (`Some(None)`), or sparse at `(log_period, swept, pieces)`.
+        let mut kinds: Vec<Option<Option<Run>>> = lanes
             .shapes
             .iter()
-            .map(|&shape| match shape {
+            .map(|&shape| match shape.within(log_rows) {
                 LaneShape::Dense => None,
                 LaneShape::Zero => Some(None),
-                LaneShape::Sparse { log_period, offset } => {
-                    assert!(offset < 1 << log_period, "an offset inside its period");
-                    // A period past the lane leaves at most the row `offset`, and a period of one row is no zero.
-                    let p = (log_period as usize).min(log_rows);
-                    match (offset < rows, p) {
-                        (false, _) => Some(None),
-                        (true, 0) => None,
-                        (true, p) => Some(Some((p, offset))),
-                    }
+                LaneShape::Sparse {
+                    log_period,
+                    offset,
+                    len,
+                } => {
+                    let p = log_period as usize;
+                    // The fewest layers whose blocks hold the run in at most two of them, if not too many.
+                    let swept = len.next_power_of_two().ilog2().max(SWEPT as u32) as usize;
+                    (len < 1 << p && swept.min(p) <= MAX_SWEPT).then(|| {
+                        let swept = swept.min(p);
+                        let block = 1usize << swept;
+                        // The run, cut where it crosses a block or wraps past the period.
+                        let mut pieces = Vec::new();
+                        let (mut at, mut left) = (offset, len);
+                        while left > 0 {
+                            let take = left.min(block - at % block);
+                            pieces.push((at, take));
+                            (at, left) = ((at + take) % (1 << p), left - take);
+                        }
+                        Some((p, swept, pieces))
+                    })
                 }
             })
             .collect();
@@ -136,23 +159,24 @@ impl Split {
                 .rev()
                 .map(|(i, &b)| (row_words - 1 - b, dense_words - 1 - i)),
         );
-        let found: Vec<(usize, usize, usize)> = (0..n_lanes)
-            .filter_map(|b| kinds[b].flatten().map(|(p, x)| (b, p, x)))
+        let found: Vec<(usize, Run)> = (0..n_lanes)
+            .filter_map(|b| kinds[b].take().flatten().map(|run| (b, run)))
             .collect();
         let (far, tiles) = far_layers(ntt, &lanes, &found, log_inv_rate);
         let sparse: Vec<Sparse> = found
             .into_iter()
             .zip(tiles)
-            .map(|((b, log_period, offset), tiles)| Sparse {
+            .map(|((b, (log_period, swept, pieces)), tiles)| Sparse {
                 word: row_words - 1 - b,
                 log_period,
-                offset,
+                swept,
+                pieces,
                 tiles,
             })
             .collect();
         let mut groups: Vec<Group> = Vec::new();
         for (i, lane) in sparse.iter().enumerate().rev() {
-            let swept = lane.log_period.min(SWEPT);
+            let swept = lane.swept;
             match groups.iter_mut().find(|g| g.swept == swept) {
                 Some(group) => group.lanes.push(i),
                 None => groups.push(Group {
@@ -237,7 +261,7 @@ impl Split {
             sweep.resize(n * group.width, F64::ZERO);
             for (k, &i) in group.lanes.iter().enumerate() {
                 let emit = |row, v| sweep[row * group.width + k] = v;
-                self.sparse[i].blocks(ntt, &self.far, group.swept, first_row, n, emit);
+                self.sparse[i].blocks(ntt, &self.far, first_row, n, emit);
             }
             let (log_n, swept) = (log2_strict_usize(n), group.swept);
             ntt.run_layers(
@@ -272,95 +296,121 @@ impl Split {
 }
 
 impl Sparse {
-    /// Its word at row `row`.
-    fn at(&self, ntt: &AdditiveNttF64, far: &[Far], row: usize) -> F64 {
-        let mut v = [F64::ZERO];
-        self.prune(ntt, far, self.log_period, row, &mut v);
-        v[0]
+    /// The word of residue `r`, the `k`-th of its run, in tile `tile` once the far layers ran.
+    fn tile(&self, far: &[Far], tile: usize, k: usize) -> F64 {
+        let (i, first) = self.tiles;
+        far[i].tiles[tile * far[i].width + first + k]
     }
 
-    /// Hands `emit(row, word)` its one word in each block of `2^swept` rows of the `n` rows from `first_row` on, rows
-    /// counted from `first_row`, once the layers above those blocks ran: `n` is a multiple of `2^swept`.
-    fn blocks(
-        &self,
-        ntt: &AdditiveNttF64,
-        far: &[Far],
-        swept: usize,
-        first_row: usize,
-        n: usize,
-        mut emit: impl FnMut(usize, F64),
-    ) {
+    /// Its word at row `row`: the sum over its residues.
+    fn at(&self, ntt: &AdditiveNttF64, far: &[Far], row: usize) -> F64 {
+        let (p, s) = (self.log_period, self.swept);
+        let near = ntt.log_domain_size() - p;
+        let mut sum = F64::ZERO;
+        let mut k = 0;
+        for &(first, len) in &self.pieces {
+            // The piece's factor on the block of `2^s` rows holding `row`, then each residue's own last `s` layers.
+            let mut f = [F64::ONE];
+            prune(ntt, p, first >> s, p - s, row >> s, &mut f);
+            for r in first..first + len {
+                let mut v = f[0] * self.tile(far, row >> p, k);
+                for j in 0..s {
+                    let bit = s - j - 1;
+                    if r >> bit & 1 == 1 {
+                        let t = v * ntt.twiddle(near + p - s + j, row >> (s - j));
+                        v = if row >> bit & 1 == 1 { v + t } else { t };
+                    }
+                }
+                sum += v;
+                k += 1;
+            }
+        }
+        sum
+    }
+
+    /// Hands `emit(row, word)` its words in each block of `2^swept` rows of the `n` rows from `first_row` on, rows
+    /// counted from `first_row`, once the layers above those blocks ran: `n` is a multiple of `2^swept`. A row is
+    /// handed over once.
+    fn blocks(&self, ntt: &AdditiveNttF64, far: &[Far], first_row: usize, n: usize, mut emit: impl FnMut(usize, F64)) {
         thread_local! {
             static WORDS: RefCell<Vec<F64>> = const { RefCell::new(Vec::new()) };
         }
-        let p = self.log_period;
-        let levels = p - swept;
-        // Blocks of `2^swept` rows: whole tiles of them, or the aligned part of one.
-        let len = (n >> swept).min(1 << levels);
-        let at = self.offset & ((1 << swept) - 1);
+        let (p, s) = (self.log_period, self.swept);
+        let levels = p - s;
+        // Blocks of `2^s` rows: whole tiles of them, or the aligned part of one.
+        let len = (n >> s).min(1 << levels);
         WORDS.with_borrow_mut(|words| {
             words.resize(len, F64::ZERO);
-            for first in (first_row..first_row + n).step_by(len << swept) {
-                self.prune(ntt, far, levels, first >> swept, words);
-                for (j, &v) in words.iter().enumerate() {
-                    emit(first - first_row + (j << swept) + at, v);
+            for start in (first_row..first_row + n).step_by(len << s) {
+                let tile = start >> p;
+                let mut k = 0;
+                for &(first, run) in &self.pieces {
+                    // A lone residue starts from its word, a longer run from one and scales each residue's word.
+                    let lone = (run == 1).then(|| self.tile(far, tile, k));
+                    words.fill(F64::ZERO);
+                    words[0] = lone.unwrap_or(F64::ONE);
+                    prune(ntt, p, first >> s, levels, start >> s, words);
+                    for r in first..first + run {
+                        let v = lone.map_or_else(|| self.tile(far, tile, k), |_| F64::ONE);
+                        for (j, &f) in words.iter().enumerate() {
+                            emit(start - first_row + (j << s) + (r & ((1 << s) - 1)), f * v);
+                        }
+                        k += 1;
+                    }
                 }
             }
         });
     }
+}
 
-    /// Runs the near layers on the tile holding block `block` of `2^(log_period - levels)` rows, down to its blocks
-    /// `block..block + out.len()` of that size, an aligned power of two inside the tile: `out[j]` is the one word of the
-    /// `j`-th of them.
-    fn prune(&self, ntt: &AdditiveNttF64, far: &[Far], levels: usize, block: usize, out: &mut [F64]) {
-        let p = self.log_period;
-        let x = self.offset >> (p - levels);
-        let (tile, lo) = (block >> levels, block & ((1 << levels) - 1));
-        let log_len = log2_strict_usize(out.len());
-        // The first near layer, and its `k`-th one's twiddle times `v`: the bottom half's factor `1 + t` adds `v` to it.
-        let near = ntt.log_domain_size() - p;
-        let product = |k: usize, at: usize, v: F64| v * ntt.twiddle(near + k, tile << k | at);
-        // At layer `near + k`, a block of the tile is the bits of the index above `levels - k`, and its half the next
-        // bit: down to the blocks' common one, then into each.
-        let (i, k) = self.tiles;
-        let mut v = far[i].tiles[tile * far[i].width + k];
-        for k in 0..levels - log_len {
-            let bit = levels - k - 1;
-            if x >> bit & 1 == 1 {
-                let t = product(k, lo >> (bit + 1), v);
-                v = if lo >> bit & 1 == 1 { v + t } else { t };
-            }
+/// Runs the near layers of a tile of `2^p` rows on its word `out[0]` at the block of `2^(p - levels)` rows `x`, down to
+/// the blocks `block..block + out.len()` of that size, an aligned power of two inside the tile, `block` counted over the
+/// whole domain: `out[j]` is the scale of the `j`-th of them.
+fn prune(ntt: &AdditiveNttF64, p: usize, x: usize, levels: usize, block: usize, out: &mut [F64]) {
+    let (tile, lo) = (block >> levels, block & ((1 << levels) - 1));
+    let log_len = log2_strict_usize(out.len());
+    // The first near layer, and its `k`-th one's twiddle times `v`: the bottom half's factor `1 + t` adds `v` to it.
+    let near = ntt.log_domain_size() - p;
+    let product = |k: usize, at: usize, v: F64| v * ntt.twiddle(near + k, tile << k | at);
+    // At layer `near + k`, a block of the tile is the bits of the index above `levels - k`, and its half the next bit:
+    // down to the blocks' common one, then into each.
+    let mut v = out[0];
+    for k in 0..levels - log_len {
+        let bit = levels - k - 1;
+        if x >> bit & 1 == 1 {
+            let t = product(k, lo >> (bit + 1), v);
+            v = if lo >> bit & 1 == 1 { v + t } else { t };
         }
-        out[0] = v;
-        for (j, k) in (levels - log_len..levels).enumerate() {
-            let bit = levels - k - 1;
-            let base = lo >> (bit + 1);
-            for b in (0..1usize << j).rev() {
-                let v = out[b];
-                let (top, bottom) = if x >> bit & 1 == 1 {
-                    let t = product(k, base + b, v);
-                    (t, v + t)
-                } else {
-                    (v, v)
-                };
-                out[2 * b] = top;
-                out[2 * b + 1] = bottom;
-            }
+    }
+    out[0] = v;
+    for (j, k) in (levels - log_len..levels).enumerate() {
+        let bit = levels - k - 1;
+        let base = lo >> (bit + 1);
+        for b in (0..1usize << j).rev() {
+            let v = out[b];
+            let (top, bottom) = if x >> bit & 1 == 1 {
+                let t = product(k, base + b, v);
+                (t, v + t)
+            } else {
+                (v, v)
+            };
+            out[2 * b] = top;
+            out[2 * b + 1] = bottom;
         }
     }
 }
 
-/// The far layers of the sparse lanes `(block, log_period, offset)`, and where each lane's tiles are in them.
+/// The far layers of the sparse lanes `(block, run)`, and where each lane's residues are in them.
 ///
-/// The lanes of one period are one encode of their tiles' words, on the first layers of `ntt`'s domain.
+/// The residues of the lanes of one period are one encode of their tiles' words, on the first layers of `ntt`'s domain.
 fn far_layers(
     ntt: &AdditiveNttF64,
     lanes: &Lanes<'_>,
-    sparse: &[(usize, usize, usize)],
+    sparse: &[(usize, Run)],
     log_inv_rate: usize,
 ) -> (Vec<Far>, Vec<(usize, usize)>) {
     let log_rows = log2_strict_usize(lanes.rows);
-    let mut periods: Vec<usize> = sparse.iter().map(|&(_, p, _)| p).collect();
+    let mut periods: Vec<usize> = sparse.iter().map(|(_, run)| run.0).collect();
     periods.sort_unstable();
     periods.dedup();
     let mut at = vec![(0, 0); sparse.len()];
@@ -368,21 +418,27 @@ fn far_layers(
         .iter()
         .enumerate()
         .map(|(f, &p)| {
-            let mine: Vec<usize> = (0..sparse.len()).filter(|&i| sparse[i].1 == p).collect();
-            for (k, &i) in mine.iter().enumerate() {
-                at[i] = (f, k);
+            // Each column is one residue of one lane: `(block, residue)`.
+            let mut columns: Vec<(usize, usize)> = Vec::new();
+            for (i, (block, (_, _, pieces))) in sparse.iter().enumerate().filter(|(_, (_, run))| run.0 == p) {
+                at[i] = (f, columns.len());
+                for &(first, len) in pieces {
+                    columns.extend((first..first + len).map(|r| (*block, r)));
+                }
             }
-            let width = mine.len().next_multiple_of(8);
-            // The message is the tiles' words, `2^(log_rows - p)` of them a lane, and the codeword one more coset each.
+            let width = columns.len().next_multiple_of(8);
+            // The message is the tiles' words, `2^(log_rows - p)` of them a column, and the codeword one more coset each.
             let tiles = 1usize << (log_rows - p);
             let mut words = vec![F64::ZERO; (tiles << log_inv_rate) * width];
             const ROWS: usize = 1 << 10;
             parallel::chunks_mut(&mut words[..tiles * width], ROWS * width, |c, rows| {
-                for (r, row) in rows.chunks_exact_mut(width).enumerate() {
-                    let q = c * ROWS + r;
-                    for (slot, &i) in row.iter_mut().zip(&mine) {
-                        let (block, _, x) = sparse[i];
-                        *slot = lanes.words[lanes.start(block) + (q << p | x)];
+                for (q, row) in rows
+                    .chunks_exact_mut(width)
+                    .enumerate()
+                    .map(|(j, row)| (c * ROWS + j, row))
+                {
+                    for (slot, &(block, r)) in row.iter_mut().zip(&columns) {
+                        *slot = lanes.words[lanes.start(block) + (q << p | r)];
                     }
                 }
             });

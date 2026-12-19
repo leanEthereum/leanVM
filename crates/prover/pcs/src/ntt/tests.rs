@@ -317,9 +317,15 @@ fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneS
         1 => LaneShape::Zero,
         _ => {
             let log_period = rng.random_range(0..=log_rows as u32 + 1);
+            let period = 1usize << log_period;
             LaneShape::Sparse {
                 log_period,
-                offset: rng.random_range(0..1 << log_period),
+                offset: rng.random_range(0..period),
+                len: if rng.random() {
+                    1
+                } else {
+                    rng.random_range(1..=period.min(80))
+                },
             }
         }
     };
@@ -336,14 +342,43 @@ fn shaped_lanes(rng: &mut StdRng, n_lanes: usize, log_rows: usize) -> (Vec<LaneS
     (shapes, msg)
 }
 
-/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape of a small lane.
+/// Every shape of a lane of `2^log_rows` rows: zero lanes, dense ones, and runs of every period up to `log_period`,
+/// offset and length.
+fn every_shape(log_period: u32) -> impl Iterator<Item = LaneShape> {
+    let sparse = (0..=log_period).flat_map(|log_period| {
+        let period = 1usize << log_period;
+        (0..period).flat_map(move |offset| {
+            (1..=period).map(move |len| LaneShape::Sparse {
+                log_period,
+                offset,
+                len,
+            })
+        })
+    });
+    [LaneShape::Dense, LaneShape::Zero].into_iter().chain(sparse)
+}
+
+/// A shape within a lane allows the rows of the lane the shape allows.
+#[test]
+fn a_shape_within_a_lane_allows_its_rows() {
+    let log_rows = 4;
+    for shape in every_shape(log_rows as u32 + 2) {
+        let within = shape.within(log_rows);
+        assert!(
+            (0..1usize << log_rows).all(|r| within.allows(r) == shape.allows(r)),
+            "{shape:?}, {within:?}"
+        );
+        assert!(!matches!(within, LaneShape::Sparse { log_period, .. } if log_period as usize > log_rows));
+    }
+}
+
+/// `allows_residues` is the brute-force search for an allowed row among the residues, for every shape within a small
+/// lane.
 #[test]
 fn allows_residues_finds_every_allowed_row() {
-    let log_rows = 6;
+    let log_rows = 5;
     let rows = 1usize << log_rows;
-    let sparse = (0..=log_rows as u32 + 1)
-        .flat_map(|log_period| (0..1usize << log_period).map(move |offset| LaneShape::Sparse { log_period, offset }));
-    for shape in [LaneShape::Dense, LaneShape::Zero].into_iter().chain(sparse) {
+    for shape in every_shape(log_rows as u32) {
         for step in (0..=log_rows).map(|k| 1usize << k) {
             for width in 1..=step {
                 for lo in 0..=step - width {
@@ -379,6 +414,7 @@ fn shaped_lanes_give_the_unshaped_encode() {
         let row_words = n_lanes.next_multiple_of(8);
         for _ in 0..4 {
             let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
+            let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
             let encode = |shapes: &[LaneShape], keep| {
                 let mut handed = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
                 let on_rows = sink_into(&mut handed, row_words);

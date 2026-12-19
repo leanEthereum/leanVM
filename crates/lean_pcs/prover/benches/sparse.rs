@@ -1,9 +1,11 @@
 //! leanPCS commitments of a table with zero and sparse lanes, told their shapes and not: 24 dense lanes, 36 lanes
-//! nonzero only at the rows `r` with `r % 2^PCS_LOG_PERIOD` equal to the lane's index, and 4 zero lanes.
+//! nonzero only on a run of `PCS_RUN` rows in each period of `2^PCS_LOG_PERIOD`, from the lane's index, and 4 zero
+//! lanes.
 //!
 //! ```text
 //! PCS_LOG_N          number of variables = log2(table length)   [default 24]
 //! PCS_LOG_PERIOD     log2 of the sparse lanes' period            [default 8]
+//! PCS_RUN            rows of the sparse lanes' run in a period   [default 1]
 //! BENCH_REPEAT, BENCH_COOLDOWN, BENCH_TRACING   as in `throughput`
 //!
 //! PCS_LOG_N=28 PCS_LOG_PERIOD=8 BENCH_REPEAT=5 cargo bench -p lean_pcs_prover --bench sparse
@@ -23,6 +25,7 @@ fn main() {
     bench_harness::init_tracing_from_env();
     let n = env_usize("PCS_LOG_N", 24);
     let log_period = env_usize("PCS_LOG_PERIOD", 8) as u32;
+    let run = env_usize("PCS_RUN", 1);
     let plan = Plan::from_env();
     let lane_rows = 1usize << (n - 6);
     let shapes: Vec<LaneShape> = (0..64)
@@ -31,6 +34,7 @@ fn main() {
             24..60 => LaneShape::Sparse {
                 log_period,
                 offset: lane % (1 << log_period),
+                len: run,
             },
             _ => LaneShape::Zero,
         })
@@ -69,7 +73,7 @@ fn main() {
     });
     let mean = |t: &Timing| t.samples()[1..].iter().sum::<f64>() / (t.samples().len() - 1) as f64;
     let min = |t: &Timing| t.samples()[1..].iter().copied().fold(f64::INFINITY, f64::min);
-    println!("\nleanPCS sparse lanes: 2^{n} words, period 2^{log_period}, rate 1/2");
+    println!("\nleanPCS sparse lanes: 2^{n} words, period 2^{log_period}, runs of {run}, rate 1/2");
     println!(
         "  commit without shapes           : {:>8.1} ms (min {:>8.1})",
         mean(&plain) * 1e3,

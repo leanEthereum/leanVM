@@ -256,7 +256,8 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     // Leaves are hashed as the encode finishes each block of rows.
     let tree = merkle::MerkleBuilder::<N, H>::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
-    let lanes = Lanes::new(message, n_lanes, shapes);
+    let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
+    let lanes = Lanes::new(message, n_lanes, &shapes);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             // Zero and sparse lanes split off: the engine encodes the others, and the rows it hands over are filled.
@@ -1155,9 +1156,15 @@ pub(crate) mod tests {
             .map(|lane| match lane % 4 {
                 0 => LaneShape::Dense,
                 1 => LaneShape::Zero,
-                _ => LaneShape::Sparse {
+                2 => LaneShape::Sparse {
                     log_period: 5,
                     offset: lane / 16,
+                    len: 1,
+                },
+                _ => LaneShape::Sparse {
+                    log_period: 6,
+                    offset: 60,
+                    len: 9,
                 },
             })
             .collect();
@@ -1218,6 +1225,7 @@ pub(crate) mod tests {
             LaneShape::Sparse {
                 log_period: 1,
                 offset: 0,
+                len: 1,
             },
         ];
         let options = CommitOptions {

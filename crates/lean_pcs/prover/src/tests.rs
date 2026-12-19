@@ -388,16 +388,24 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
 }
 
 /// A commitment told its lanes' shapes, or asked to keep no codeword, is the plain one, and so are its openings, which
-/// verify: zero lanes, sparse lanes of several periods and offsets, in runs of eight that share a shape and alone.
+/// verify: zero lanes, sparse lanes of several periods, offsets and runs, some wrapping past their period, in runs of
+/// eight lanes that share a shape and alone.
 #[test]
 fn lane_shapes_leave_the_bytes_unchanged() {
     let n = 20;
     let lane = 1usize << (n - 6);
     fn sparse(log_period: u32, offset: usize) -> LaneShape {
-        LaneShape::Sparse { log_period, offset }
+        run(log_period, offset, 1)
+    }
+    fn run(log_period: u32, offset: usize, len: usize) -> LaneShape {
+        LaneShape::Sparse {
+            log_period,
+            offset,
+            len,
+        }
     }
     type Layout = (usize, fn(usize) -> LaneShape);
-    let layouts: [Layout; 3] = [
+    let layouts: [Layout; 4] = [
         (64, |l| match l {
             ..24 => LaneShape::Dense,
             24..60 => sparse(8, l % 256),
@@ -419,6 +427,15 @@ fn lane_shapes_leave_the_bytes_unchanged() {
                 sparse(4, l % 16),
                 sparse(15, 3),
                 sparse(14, l),
+            ][l % 5]
+        }),
+        (50, |l| {
+            [
+                run(4, 14, 3),
+                run(8, l, 2 + l % 7),
+                run(10, 1000, 64),
+                run(12, 7, 100),
+                run(3, 2, 5),
             ][l % 5]
         }),
     ];

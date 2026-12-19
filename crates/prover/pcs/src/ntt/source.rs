@@ -88,30 +88,84 @@ pub enum LaneShape {
     Dense,
     /// Every word zero.
     Zero,
-    /// Zero except at the rows `r` with `r % 2^log_period == offset`, for `offset < 2^log_period`.
-    Sparse { log_period: u32, offset: usize },
+    /// Zero except at the rows `r` with `(r - offset) % 2^log_period < len`: a run of `len` rows from `offset` in every
+    /// period, which may wrap past its end. `offset < 2^log_period` and `1 <= len <= 2^log_period`.
+    Sparse { log_period: u32, offset: usize, len: usize },
 }
 
 impl LaneShape {
+    /// The shape of a lane of `2^log_rows` rows, with a period of at most `2^log_rows` rows, which allows the same
+    /// rows.
+    ///
+    /// # Panics
+    ///
+    /// If an offset or a run does not fit its period.
+    pub(crate) fn within(self, log_rows: usize) -> Self {
+        let Self::Sparse {
+            log_period,
+            offset,
+            len,
+        } = self
+        else {
+            return self;
+        };
+        assert!(log_period < usize::BITS, "a period of a usize");
+        let period = 1usize << log_period;
+        assert!(
+            offset < period && (1..=period).contains(&len),
+            "a run inside its period"
+        );
+        if log_period as usize <= log_rows {
+            return self;
+        }
+        // The rows from `offset` on, then from the lane's first row those the run reaches past the period's end: a run
+        // on the cycle of the lane's rows.
+        let (rows, end) = (1usize << log_rows, offset + len);
+        let wrapped = end.saturating_sub(period).min(rows);
+        let run = if offset < rows {
+            Some((offset, (end.min(rows) - offset + wrapped).min(rows)))
+        } else {
+            (wrapped > 0).then_some((0, wrapped))
+        };
+        match run {
+            None => Self::Zero,
+            Some((offset, len)) => Self::Sparse {
+                log_period: log_rows as u32,
+                offset,
+                len,
+            },
+        }
+    }
+
     /// Whether the shape allows a nonzero word at row `r`.
     pub fn allows(self, r: usize) -> bool {
         match self {
             Self::Dense => true,
             Self::Zero => false,
-            Self::Sparse { log_period, offset } => r & ((1 << log_period) - 1) == offset,
+            Self::Sparse {
+                log_period,
+                offset,
+                len,
+            } => r.wrapping_sub(offset) & ((1 << log_period) - 1) < len,
         }
     }
 
-    /// Whether the shape allows a nonzero word at a row `j < rows` with `j % step` in `lo..lo + width`, where `step`
-    /// divides `rows`, both powers of two, and `lo + width <= step`.
+    /// Whether the shape, [`within`](Self::within) the lane, allows a nonzero word at a row `j < rows` with
+    /// `j % step` in `lo..lo + width`, where `step` divides `rows`, both powers of two, and `lo + width <= step`.
     pub(super) fn allows_residues(self, lo: usize, width: usize, step: usize, rows: usize) -> bool {
         match self {
             Self::Dense => true,
             Self::Zero => false,
-            Self::Sparse { log_period, offset } => {
-                // Both are powers of two, so the rows `j % 2^log_period == offset` have `j % m == offset % m`.
+            Self::Sparse {
+                log_period,
+                offset,
+                len,
+            } => {
+                // The period divides `rows`, so the run's rows mod `m` are the run of `len` from `offset` on the cycle
+                // of `m`, both powers of two, and so are the rows `lo..lo + width`: two runs on one cycle.
+                debug_assert!(1usize << log_period <= rows);
                 let m = step.min(1 << log_period);
-                offset < rows && offset.wrapping_sub(lo) & (m - 1) < width
+                lo.wrapping_sub(offset) & (m - 1) < len.min(m) || offset.wrapping_sub(lo) & (m - 1) < width.min(m)
             }
         }
     }
