@@ -18,4 +18,4 @@ mod whir_ntt_ext;
 
 pub use ntt::LaneShape;
 pub use stack_open::{PointOpening, RingSwitchOpen, StackClaim, open_points, project_claims};
-pub use whir::{Keccak256, Oracle, ProverData, TreeHash, commit_oracle};
+pub use whir::{CommitOptions, Keccak256, Oracle, ProverData, TreeHash, commit_oracle};

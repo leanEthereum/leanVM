@@ -12,7 +12,7 @@
 use std::time::Instant;
 
 use bench_harness::{Plan, Timing, env_usize};
-use lean_pcs_prover::{LaneShape, commit_leading};
+use lean_pcs_prover::{CommitOptions, LaneShape, commit_leading, commit_leading_with};
 use primitives::field::F64;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -51,11 +51,15 @@ fn main() {
         let _quiet = (!last).then(bench_harness::suppress_tracing);
         let words = table.clone();
         let t = Instant::now();
-        let a = tracing::info_span!("Without shapes").in_scope(|| commit_leading(words, n, &[]));
+        let a = tracing::info_span!("Without shapes").in_scope(|| commit_leading(words, n));
         plain.push(t.elapsed().as_secs_f64());
         let words = table.clone();
         let t = Instant::now();
-        let b = tracing::info_span!("With shapes").in_scope(|| commit_leading(words, n, &shapes));
+        let options = CommitOptions {
+            shapes: &shapes,
+            keep_codeword: true,
+        };
+        let b = tracing::info_span!("With shapes").in_scope(|| commit_leading_with(words, n, &options));
         shaped.push(t.elapsed().as_secs_f64());
         assert_eq!(
             a.commitment(),

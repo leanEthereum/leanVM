@@ -157,38 +157,56 @@ pub fn set_low_memory(on: bool) {
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
-    let oracle = commit_oracle(message, &[], log_n, log_inv_rate);
+    let oracle = commit_oracle(message, log_n, log_inv_rate, &CommitOptions::default());
     (Commitment { root: oracle.root() }, oracle)
 }
 
-/// [`commit`] in the trees of the hash `H`, of `N`-byte digests. `shapes` is empty, or the shape of each lane block of
-/// the message, which the encode trusts to skip work: the commitment is that of the message whatever the shapes, as
-/// long as every lane has its shape.
+/// What a commitment is told of its message and asked to keep. Neither changes the commitment.
+#[derive(Clone, Copy, Debug)]
+pub struct CommitOptions<'a> {
+    /// Empty, or the shape of each lane block of the message, which the encode trusts to skip transforms of zeros.
+    pub shapes: &'a [LaneShape],
+    /// Whether to keep the L0 codeword for the opening, as [`KEEP_CODEWORD_MAX_BYTES`] says, or none of it where the
+    /// encode can rebuild the opened rows from the message: one gathered pass then reads the message, and the opening
+    /// encodes again the sub-blocks its queries read. Where it cannot, the codeword is kept before its deep layers.
+    pub keep_codeword: bool,
+}
+
+impl Default for CommitOptions<'_> {
+    fn default() -> Self {
+        Self {
+            shapes: &[],
+            keep_codeword: true,
+        }
+    }
+}
+
+/// [`commit`] in the trees of the hash `H`, of `N`-byte digests, with `options`.
 ///
 /// # Panics
 ///
-/// If `shapes` is neither empty nor one per lane block, or, with debug assertions, if a lane does not have its shape.
+/// If the shapes are neither none nor one per lane block, or, with debug assertions, if a lane does not have its shape.
 pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     message: &[F64],
-    shapes: &[LaneShape],
     log_n: usize,
     log_inv_rate: usize,
+    options: &CommitOptions<'_>,
 ) -> ProverData<N, H> {
-    let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
-        KEEP_CODEWORD_MAX_BYTES / 4
-    } else {
-        KEEP_CODEWORD_MAX_BYTES
+    let max_keep = match (options.keep_codeword, LOW_MEMORY.load(Ordering::Relaxed)) {
+        (false, _) => None,
+        (true, false) => Some(KEEP_CODEWORD_MAX_BYTES),
+        (true, true) => Some(KEEP_CODEWORD_MAX_BYTES / 4),
     };
-    commit_keeping(message, shapes, log_n, log_inv_rate, max_keep)
+    commit_keeping(message, options.shapes, log_n, log_inv_rate, max_keep)
 }
 
-/// [`commit`], with `max_keep` in place of [`KEEP_CODEWORD_MAX_BYTES`].
+/// [`commit`], keeping a codeword up to `max_keep` bytes in place of [`KEEP_CODEWORD_MAX_BYTES`], or none.
 fn commit_keeping<const N: usize, H: TreeHash<N>>(
     message: &[F64],
     shapes: &[LaneShape],
     log_n: usize,
     log_inv_rate: usize,
-    max_keep: usize,
+    max_keep: Option<usize>,
 ) -> ProverData<N, H> {
     assert!(log_inv_rate >= 1, "log_inv_rate must be >= 1 for a non-trivial RS code");
     assert!(
@@ -219,12 +237,11 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
-            let keep = if !primitives::REBUILD_OVER_STORE {
-                Keep::Whole
-            } else if n_positions * row_words * size_of::<F64>() > max_keep {
-                Keep::Nothing
-            } else {
-                Keep::BeforeDeep
+            let keep = match max_keep {
+                None => Keep::Nothing,
+                Some(_) if !primitives::REBUILD_OVER_STORE => Keep::Whole,
+                Some(max) if n_positions * row_words * size_of::<F64>() > max => Keep::Nothing,
+                Some(_) => Keep::BeforeDeep,
             };
             ntt.encode_lane_major(message, n_lanes, shapes, row_words, log_inv_rate, keep, &on_rows)
         });
@@ -1082,14 +1099,11 @@ pub(crate) mod tests {
         }
     }
 
-    /// An opening that rebuilds the L0 rows from the stack, as above [`KEEP_CODEWORD_MAX_BYTES`], gives the proof of
+    /// An opening that rebuilds the L0 rows from the stack, as one that keeps no codeword does, gives the proof of
     /// one that kept the codeword, at every rate, with padding lanes, and with zero and sparse lanes the commit was told
     /// of. At `log_n` 19 the plan rebuilds whatever the pool's size.
     #[test]
     fn rebuilt_rows_give_the_kept_codewords_proof() {
-        if !primitives::REBUILD_OVER_STORE {
-            return; // The commit keeps the whole codeword.
-        }
         let (log_n, n_lanes) = (19, 43);
         let shapes: Vec<LaneShape> = (0..n_lanes)
             .map(|lane| match lane % 4 {
@@ -1127,19 +1141,19 @@ pub(crate) mod tests {
                 offset: 0,
                 claims: Vec::new(),
             };
-            let prove = |max_keep, shapes: &[LaneShape]| {
+            let prove = |max_keep: Option<usize>, shapes: &[LaneShape]| {
                 let pd: ProverData = commit_keeping(&witness, shapes, log_n, pc.log_inv_rates[0], max_keep);
                 let root = pd.root();
-                assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
+                assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep.is_none());
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
                 open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
                 (root, ps.into_proof())
             };
-            let kept = prove(usize::MAX, &[]);
-            assert_eq!(prove(0, &[]), kept, "log_inv_rate = {log_inv_rate}");
-            assert_eq!(prove(0, &shapes), kept, "shapes, log_inv_rate = {log_inv_rate}");
+            let kept = prove(Some(usize::MAX), &[]);
+            assert_eq!(prove(None, &[]), kept, "log_inv_rate = {log_inv_rate}");
+            assert_eq!(prove(None, &shapes), kept, "shapes, log_inv_rate = {log_inv_rate}");
             assert_eq!(
-                prove(usize::MAX, &shapes),
+                prove(Some(usize::MAX), &shapes),
                 kept,
                 "shapes, log_inv_rate = {log_inv_rate}"
             );
@@ -1160,7 +1174,11 @@ pub(crate) mod tests {
                 offset: 0,
             },
         ];
-        let _: ProverData = commit_oracle(&witness, &shapes, 16, 1);
+        let options = CommitOptions {
+            shapes: &shapes,
+            keep_codeword: true,
+        };
+        let _: ProverData = commit_oracle(&witness, 16, 1, &options);
     }
 
     /// The sparse transposed-NTT induce must be byte-identical to the dense
