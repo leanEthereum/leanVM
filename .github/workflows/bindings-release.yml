@@ -1230,18 +1230,29 @@ jobs:
         run: rustup target add $RUST_TARGETS
         env:
           RUST_TARGETS: ${{ matrix.platform.rust_targets }}
-      - if: runner.os == 'Linux'
+      - if: matrix.platform.name == 'linux-x86_64'
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.15.2
       - name: Install cargo-zigbuild
-        if: runner.os == 'Linux'
+        if: matrix.platform.name == 'linux-x86_64'
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
+      # Use the Node.js build's glibc 2.17 toolchain for the link and the runner's Clang for udf #0.
+      - name: Install AArch64 GCC with glibc 2.17
+        if: matrix.platform.name == 'linux-aarch64'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o gcc.tgz https://registry.npmjs.org/@napi-rs/cross-toolchain-arm64-target-aarch64/-/cross-toolchain-arm64-target-aarch64-1.0.3.tgz
+          echo '2b42181e2e6ece999af45d636da3565b73a5cc32132a01e7231fbd22f93566dc  gcc.tgz' | sha256sum -c -
+          mkdir toolchain
+          tar -xOzf gcc.tgz package/aarch64-unknown-linux-gnu.tar.xz | tar -xJf - -C toolchain
+          echo "$RUNNER_TEMP/toolchain/bin" >> "$GITHUB_PATH"
+          echo "CLANG=clang-16" >> "$GITHUB_ENV"
       - name: Ensure clang is installed on Linux
         if: runner.os == 'Linux'
         run: |
-          if ! command -v clang >/dev/null 2>&1; then
-            "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends clang
+          if ! command -v "${CLANG:-clang}" >/dev/null 2>&1; then
+            "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends "${CLANG:-clang}"
           fi
       - name: Build the native library
         run: sh bindings/java/scripts/build-native.sh "$PLATFORM_NAME" native
@@ -1292,12 +1303,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/elf-verifiers"/check-linked-elf-*
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" native/linux-x86_64/liblean_pq_native.so
           "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-x64" native/linux-x86_64/liblean_pq_native.so
-          # build-native.sh links with Zig (cargo-zigbuild), which rejects -Wl,--no-relax and can
-          # rewrite the proved AArch64 adrp and add pairs to nop and adr. A gcc build in
-          # manylinux2014_aarch64 is not possible: its newest clang (Software Collections' clang 7)
-          # rejects the proved AArch64 assembly (`udf #0`).
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-arm" --allow-aarch64-adrp-relax native/linux-aarch64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" native/linux-aarch64/liblean_pq_native.so
+          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-xmss-arm" native/linux-aarch64/liblean_pq_native.so
 
   # Assembles io.github.crate-crypto:lean-pq with all four libraries, runs the consumer against it
   # and publishes it to Maven Central through the Central Portal. The plugin signs every file and
