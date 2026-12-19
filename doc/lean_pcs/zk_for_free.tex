@@ -104,7 +104,7 @@ Careful: one random word does not hide a word here. If $x, r \in \K$ and $\alpha
 Call \emph{view} the parts (a) to (c) with $f_1$. For fixed challenges it is linear in $f$ over $\K$, and (d) is computed from it.
 
 \begin{tcolorbox}[colback=white,colframe=gray!60,boxrule=0.5pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
-\textbf{Theorem.} Let $p$ be a point with two cell coordinates outside $\K$, and $D$, $D'$ two data tables with $D(p) = D'(p)$. Commit each with uniform random words $R$. Then the two views have the same distribution, for all challenges outside a bad set. The prover restarts on the bad challenges it can see, and the others have probability below $2^{-186}$.
+\textbf{Theorem.} Let $p$ be a point with two cell coordinates outside $\K$, and $D$, $D'$ two data tables with $D(p) = D'(p)$. Commit each with uniform random words $R$. Then the two views have the same distribution, for all challenges outside a bad set. The prover restarts on the bad challenges it can see, and the others are rare: the formal proof bounds the advantage of a distinguisher making $Q$ hash calls by $(Q + 2^{35}) / 2^{189}$, plus $(Q + 2^{82})^2 / 2^{508}$ for the hash model.
 \end{tcolorbox}
 
 So a simulator needs only the claimed value: it runs the honest prover on any data with that value.
@@ -134,7 +134,7 @@ Each cell asks to write an element of $\E$ as a combination of the $32$ weights 
 \textbf{The bad challenges, and the restart.} The bad challenges are then few, of two kinds.
 \begin{itemize}
   \item A coordinate of $\alpha$ or of $z$ lies in $\K$: probability $2^{-128}$ each. The prover sees this and \emph{restarts}. It draws its random words again until no coordinate of $z$ is in $\K$. And if a coordinate of $\alpha$ is in $\K$, it throws the proof away and commits again.
-  \item A coordinate is a conjugate of the matching coordinate of another point, or $z$ falls in a small exceptional set: probability below $2^{-186}$ in all. These are left as they are.
+  \item A coordinate is a conjugate of the matching coordinate of another point, or $z$ falls in a small exceptional set. These are left as they are, and the bound of the theorem counts them.
 \end{itemize}
 The hypothesis on $p$ is the first condition for the claim's point, which the prover does not choose: it gives no proof for a point without two cell coordinates outside $\K$.
 
