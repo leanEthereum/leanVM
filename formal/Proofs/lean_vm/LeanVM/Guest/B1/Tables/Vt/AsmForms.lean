@@ -132,8 +132,12 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
-  [[2794, 2815, 2824], [3217, 3238, 3247], [3458, 3471, 3476], [3867, 3888, 3897],
-    [4275, 4300, 4309], [7641, 7770, 7833]]
+  [[(val% «verify_tables» "form@5"), (val% «verify_tables» "form@11"), (val% «verify_tables» "form@15")],
+    [(val% «verify_tables» "form@20"), (val% «verify_tables» "form@26"), (val% «verify_tables» "form@30")],
+    [(val% «verify_tables» "form@33"), (val% «verify_tables» "form@37"), (val% «verify_tables» "form@39")],
+    [(val% «verify_tables» "form@44"), (val% «verify_tables» "form@50"), (val% «verify_tables» "form@54")],
+    [(val% «verify_tables» "form@59"), (val% «verify_tables» "form@65"), (val% «verify_tables» "form@69")],
+    [(val% «verify_tables» "form@101"), (val% «verify_tables» "form@134"), (val% «verify_tables» "form@165")]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)

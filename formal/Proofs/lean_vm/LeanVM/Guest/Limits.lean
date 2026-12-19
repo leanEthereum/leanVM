@@ -23,18 +23,15 @@ import Mathlib.Algebra.Order.Group.Nat
 deployed guest (`guests/lean_ethereum.py`) does not run to completion.
 Completeness assumes two hypotheses beside `NodeRelation`, each a precise predicate on the witness:
 
-* **`DeployedLimits s w`, the deployed limits** of the node, which the Spec does not have (listed at
-  the structure): at most `16` children, which the guest enforces (`aggregate` refuses more than
-  `16` children), and caps on the children's claims, the raw signatures and the blob matrix's rows,
-  which neither the guest nor `aggregate` enforces: a node past a cap is still accepted, but
-  completeness does not cover it. An honest prover within them is never refused. The guest's proofs
-  take them with `NodeRelation`'s signature claims held and the coverage table below `2^23`
-  (`GuestLimits`), which their caps give.
+* **`DeployedLimits s w`, the deployed limits** of the node: its size budget (`nodeWeight`), which
+  `aggregate` enforces and the guest does not. The guest's proofs take it with `NodeRelation`'s
+  at most `32` children, its signature claims held and the coverage table below `2^23`
+  (`GuestLimits`), which the budget gives.
 * **`ChildrenOk bytecode iv w`, every child one the guest accepts** (`AcceptableChild`,
   `LeanVM/Guest/AcceptableChild.lean`): besides `NodeRelation`'s conditions, a child's stack log at
   least `20` and its proof sending at most `8192` scalars, both of which `NodeRelation`'s acceptance
   gives (`Child/Accepted.lean`); its openings agree (the guest writes each level's Merkle cap once,
-  opens each distinct position once and ties its path to the one before it, so two openings of one
+  opens every query in position order and ties its path to the one before it, so two openings of one
   query step meeting at a node of the tree must give it one digest, and two at one position must be
   one), which the verifier's walk gives: it rebuilds an opening's paths from one partial tree
   (`Child/Agree.lean`). So with `NodeRelation`, `ChildrenOk` holds (`Child.acceptableChildren`).
@@ -43,7 +40,7 @@ The coverage table's size (`coverageSlots`) is the number of claims made; an hon
 by `Coverage.coveragePlan` (`planSlots`, equal to it under `SignatureClaimsHeld`:
 `B1/Main/Plan.lean`'s `planSlots_eq`). The guest's proofs take it below `2^23` (`GuestLimits`, every count of `meta` and
 of a child's lists at most it), so below the guest's memory, which is at least `2^23` words
-(`Memory.logMem`); the deployed limits' caps give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
+(`Memory.logMem`); the deployed limits give it (`Budget/Fits.lean`'s `GuestLimits.of_limits`).
 -/
 
 namespace LeanVM.Guest
@@ -62,7 +59,7 @@ open Limits
 structure DeployedLimitsB (statement : NodeStatement) (witness : NodeWitness) : Prop
     extends DeployedLimits statement witness where
   /-- At most `maxRecursions` children. -/
-  atMostSixteenChildren : witness.children.length ≤ Batch.maxRecursions
+  atMostMaxRecursions : witness.children.length ≤ Batch.maxRecursions
   /-- At most `LeanDa.maxRows` rows in the blob matrix checked directly. -/
   atMostMaxRows : ∀ p ∈ witness.daMatrix, p.2.rows.length ≤ LeanDa.maxRows
 
@@ -71,7 +68,7 @@ theorem DeployedLimits.toB {bytecode : List K} {iv : Digest256} {statement : Nod
     {witness : NodeWitness} (hl : DeployedLimits statement witness)
     (hN : NodeRelation bytecode iv statement witness) : DeployedLimitsB statement witness where
   toDeployedLimits := hl
-  atMostSixteenChildren := by
+  atMostMaxRecursions := by
     have hb := hN.2.2.2
     unfold DeferredClaimBatched at hb
     split at hb
@@ -83,10 +80,10 @@ theorem DeployedLimits.toB {bytecode : List K} {iv : Digest256} {statement : Nod
     simp only [DaDigestHeld, Option.mem_def.mp hp] at hd
     exact hd.2.2.1
 
-/-- The child count's cap, at `maxRecursions = 16`. -/
-theorem DeployedLimitsB.children_le_sixteen {statement : NodeStatement} {witness : NodeWitness}
-    (hl : DeployedLimitsB statement witness) : witness.children.length ≤ 16 :=
-  hl.atMostSixteenChildren
+/-- The child count's cap, at `maxRecursions = 32`. -/
+theorem DeployedLimitsB.children_le {statement : NodeStatement} {witness : NodeWitness}
+    (hl : DeployedLimitsB statement witness) : witness.children.length ≤ 32 :=
+  hl.atMostMaxRecursions
 
 /-- **The deployed limits, the signature claims held, the coverage table below `2^23`**: the
 multiplicities of the declared claims (`SignatureClaimsHeld`, of `NodeRelation`) and the bound on

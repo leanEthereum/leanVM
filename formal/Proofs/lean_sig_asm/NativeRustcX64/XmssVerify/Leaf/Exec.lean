@@ -19,13 +19,13 @@ open NativeRustcX64.Sym NativeRustcX64.Xmss.XmssVerify
 @[expose] public section
 
 /-- At `b45`: R15 `P`'s address. -/
-def leafS0 : SState := Run.frameState [(.r15, .ptr 0 172)]
+def leafS0 : SState := Run.frameState [(.r15, .ptr 0 180)]
 
 /-- At `b46`: R15 `P`'s address, RBX the ends' copy. -/
-def leafS1 : SState := Run.frameState [(.rbx, .ptr 0 1136), (.r15, .ptr 0 172)]
+def leafS1 : SState := Run.frameState [(.rbx, .ptr 0 1136), (.r15, .ptr 0 180)]
 
 /-- At `b47` to `b50`: R14 the leaf's hasher too. -/
-def leafS : SState := Run.frameState [(.r14, .ptr 0 2736), (.rbx, .ptr 0 1136), (.r15, .ptr 0 172)]
+def leafS : SState := Run.frameState [(.r14, .ptr 0 2736), (.rbx, .ptr 0 1136), (.r15, .ptr 0 180)]
 
 end
 

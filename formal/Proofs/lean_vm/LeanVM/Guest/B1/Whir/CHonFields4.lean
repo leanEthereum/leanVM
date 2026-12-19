@@ -498,10 +498,7 @@ noncomputable def capW (Ls : List LvAt) (μ r l : ℕ) : List E :=
 noncomputable def flW (Ls : List LvAt) (μ r l : ℕ) : List E :=
   (List.range (2 * 2 ^ (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).capDepth)).map ((hdOf μ r 0 Ls).fv l)
 
-/-- Level `l`'s distinct positions' count. -/
-def ndW (Ls : List LvAt) (l : ℕ) : ℕ := (Hints.openedPositions (Ls.getD l default).phase).length
-
-/-- Level `l`'s opened position `j`'s siblings below the cap. -/
+/-- Level `l`'s path `j`'s siblings below the cap. -/
 def sibsW (Ls : List LvAt) (μ r l j : ℕ) : List Digest256 :=
   (opPath (Ls.getD l default).phase j).take (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth - ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).capDepth)
 
@@ -518,29 +515,19 @@ theorem cv_eq {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.leng
     rw [hR.height_eq hl, capFlH, ← hidx, ← List.map_prod_right_eq_zip]
     rfl
 
-/-- **Level `l` opens a position.** -/
-theorem nd_pos {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) : 1 ≤ ndW Ls l := by
+/-- **Level `l` has a query.** -/
+theorem phase_pos {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
+    0 < (Ls.getD l default).phase.length := by
   have hq0 := hR.br_q0 l hl
-  rw [LvAt.qs_length, (hR.lvb hl).q, ← hR.phase_length hl] at hq0
-  obtain ⟨o, ho⟩ := List.exists_mem_of_length_pos hq0
-  have hm : o.leafIndex ∈ (Hints.openedPositions (Ls.getD l default).phase).map (·.1.leafIndex) := by
-    rw [opened_positions, mem_distinctPositions]
-    exact List.mem_map.mpr ⟨o, ho, rfl⟩
-  have := List.length_pos_of_mem hm
-  rwa [List.length_map] at this
+  rwa [LvAt.qs_length, (hR.lvb hl).q, ← hR.phase_length hl] at hq0
 
-/-- The opened positions and the repeats are level `l`'s queries. -/
-theorem nd_reps {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
-    ndW Ls l + (repeatsOf (Ls.getD l default).phase).length = ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries := by
-  rw [← hR.phase_length hl]
-  exact repeatsOf_length _
-
-/-- **Opened position `j`'s opening**: its opener's, a query's. -/
-theorem opAt {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ndW Ls l) :
+/-- **Path `j`'s opening**: its query's. -/
+theorem opAt {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ}
+    (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
     ∃ o ∈ (Ls.getD l default).phase, opSlot (Ls.getD l default).phase j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries ∧
       (Ls.getD l default).phase[opSlot (Ls.getD l default).phase j]? = some o ∧ o.leafIndex = opPos (Ls.getD l default).phase j ∧
       o.leaf = opRow (Ls.getD l default).phase j ∧ o.path = opPath (Ls.getD l default).phase j := by
-  obtain ⟨o, ho, h1, h2, h3⟩ := opSlot_spec hj
+  obtain ⟨o, ho, h1, h2, h3⟩ := opSlot_spec (phase := (Ls.getD l default).phase) (by rwa [hR.phase_length hl])
   refine ⟨o, List.mem_of_getElem? ho, ?_, ho, h1, h2, h3⟩
   have := (List.getElem?_eq_some_iff.mp ho).1
   rwa [hR.phase_length hl] at this
@@ -552,7 +539,8 @@ theorem qs_of_phase {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).level
   rw [← hR.idx hl, getD_map_lt _ _ _ hk]
 
 /-- **OsHonestA's `ops_lt`, `slot_ok`, `sibs_len`, `rows_len`.** -/
-theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j < ndW Ls l) :
+theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ}
+    (hj : j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) :
     opPos (Ls.getD l default).phase j < 2 ^ ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).depth ∧
       (opSlot (Ls.getD l default).phase j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries ∧
         ((Ls.getD l default).qs μ).getD (opSlot (Ls.getD l default).phase j) 0 = opPos (Ls.getD l default).phase j) ∧
@@ -568,29 +556,30 @@ theorem fld_op {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.len
   · rw [← e2, hR.phase_leaf hl o ho, hbase, oqSA, oq_folds, hfolds]
     rfl
 
-/-- **OsHonestA's `reps_ok`.** -/
-theorem fld_reps {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {q : ℕ}
-    (hq : q < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries - ndW Ls l) :
-    (opRep (Ls.getD l default).phase q).1 < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries ∧
-      (∃ j < ndW Ls l, opSlot (Ls.getD l default).phase j = (opRep (Ls.getD l default).phase q).2) ∧
-      ((Ls.getD l default).qs μ).getD (opRep (Ls.getD l default).phase q).1 0 =
-        ((Ls.getD l default).qs μ).getD (opRep (Ls.getD l default).phase q).2 0 := by
-  have hn := hR.nd_reps hl
-  obtain ⟨-, h1, h2, h3⟩ := opRep_spec (phase := (Ls.getD l default).phase) (r := q) (by omega)
-  rw [hR.idx hl] at h3
-  exact ⟨by rwa [hR.phase_length hl] at h1, h2, h3⟩
-
 /-- **OsHonestA's `cover`.** -/
 theorem fld_cover {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) :
-    ((List.range (ndW Ls l)).map (opSlot (Ls.getD l default).phase) ++
-      (List.range (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries - ndW Ls l)).map fun q ↦ (opRep (Ls.getD l default).phase q).1).Perm
+    ((List.range ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries).map (opSlot (Ls.getD l default).phase)).Perm
       (List.range ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries) := by
-  have hn := hR.nd_reps hl
   have h := opSlot_perm (Ls.getD l default).phase
-  rwa [hR.phase_length hl, show (repeatsOf (Ls.getD l default).phase).length = ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries - ndW Ls l by omega] at h
+  rwa [hR.phase_length hl] at h
+
+/-- **OsHonestA's `same`.** -/
+theorem fld_same {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ}
+    (hj : j + 1 < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries)
+    (heq : opPos (Ls.getD l default).phase j = opPos (Ls.getD l default).phase (j + 1)) :
+    opRow (Ls.getD l default).phase (j + 1) = opRow (Ls.getD l default).phase j ∧
+      sibsW Ls μ r l (j + 1) = sibsW Ls μ r l j := by
+  have hj1 : j + 1 < (Hints.openedQueries (Ls.getD l default).phase).length := by
+    rwa [opened_length, hR.phase_length hl]
+  have hj0 : j < (Hints.openedQueries (Ls.getD l default).phase).length := by omega
+  simp only [opPos, getD_map_lt _ _ _ hj0, getD_map_lt _ _ _ hj1] at heq
+  have h := opened_same (hR.agreeAt hl) hj1 heq
+  simp only [opRow, sibsW, opPath, getD_map_lt _ _ _ hj0, getD_map_lt _ _ _ hj1, h, and_self]
 
 /-- **OsHonestA's `ties`.** -/
-theorem fld_ties {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ} (hj : j + 1 < ndW Ls l)
+theorem fld_ties {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length) {j : ℕ}
+    (hj : j + 1 < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries)
+    (hne : opPos (Ls.getD l default).phase j ≠ opPos (Ls.getD l default).phase (j + 1))
     (ht : Nat.log2 (opPos (Ls.getD l default).phase (j + 1) ^^^ opPos (Ls.getD l default).phase j) < (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd) :
     (sibsW Ls μ r l (j + 1)).getD (Nat.log2 (opPos (Ls.getD l default).phase (j + 1) ^^^ opPos (Ls.getD l default).phase j)) default =
         climbD (merkleLeafDigest (opRow (Ls.getD l default).phase j)) (opPos (Ls.getD l default).phase j)
@@ -601,9 +590,12 @@ theorem fld_ties {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
       ∀ k, Nat.log2 (opPos (Ls.getD l default).phase (j + 1) ^^^ opPos (Ls.getD l default).phase j) < k → k < (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd →
         (sibsW Ls μ r l (j + 1)).getD k default = (sibsW Ls μ r l j).getD k default := by
   obtain ⟨hpd, -, hcdd, -⟩ := hR.cdpd hl
-  have hj0 : j < (Hints.openedPositions (Ls.getD l default).phase).length := by unfold ndW at hj; omega
-  have hj1 : j + 1 < (Hints.openedPositions (Ls.getD l default).phase).length := hj
-  obtain ⟨-, -, -, -, -, t1, t2, t3⟩ := opened_tie (fun o ho ↦ (hR.phase_opens hl o ho).1) (hR.agreeAt hl) hj1
+  have hj1 : j + 1 < (Hints.openedQueries (Ls.getD l default).phase).length := by
+    rwa [opened_length, hR.phase_length hl]
+  have hj0 : j < (Hints.openedQueries (Ls.getD l default).phase).length := by omega
+  simp only [opPos, getD_map_lt _ _ _ hj0, getD_map_lt _ _ _ hj1] at hne
+  obtain ⟨-, -, -, -, -, t1, t2, t3⟩ :=
+    opened_tie (fun o ho ↦ (hR.phase_opens hl o ho).1) (hR.agreeAt hl) hj1 hne
   simp only [opPos, opRow, sibsW, opPath, getD_map_lt _ _ _ hj0, getD_map_lt _ _ _ hj1] at ht ⊢
   rw [hpd] at ht
   have hg : ∀ (n : ℕ) (p : List Digest256) (k : ℕ), k < n →
@@ -624,7 +616,7 @@ theorem fld_caps : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     (∀ (rd : Reader) (CAP FL : E), ReadsAt rd CAP (capW Ls μ r l) → ReadsAt rd FL (flW Ls μ r l) →
       MeaningVerifyMerkleCap (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).capDepth rd [CAP, FL]
         [(osRootA (hdOf μ r lanes Ls).own l).1, (osRootA (hdOf μ r lanes Ls).own l).2]) ∧
-    ∀ j < ndW Ls l,
+    ∀ j < ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).queries,
       (capW Ls μ r l).getD (2 * (2 ^ (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).capDepth +
           opPos (Ls.getD l default).phase j / 2 ^ (oqSA (osCfgR (μ - minOpenLog) (r - 1)) l).pd)) 0 =
         (digestHalves (climbD (merkleLeafDigest (opRow (Ls.getD l default).phase j)) (opPos (Ls.getD l default).phase j) (sibsW Ls μ r l j))).1 ∧
@@ -650,12 +642,10 @@ theorem fld_caps : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
   rw [hcd]
   refine ⟨by simp [capW], by simp [flW], fun rd CAP FL hc hf ↦ ?_, fun j hj ↦ ?_⟩
   · have hne : atIdx (Ls.getD l default).phase ≠ [] := by
-      have := hR.nd_pos hl
-      have hq := hR.nd_reps hl
-      have hp := hR.phase_length hl
+      have := hR.phase_pos hl
       intro h0
       rw [atIdx, List.map_eq_nil_iff] at h0
-      rw [h0, List.length_nil] at hp
+      rw [h0, List.length_nil] at this
       omega
     rw [hrootA]
     refine cap_meaning hcd2 hcdd (hR.opensAt hl) (hR.agreeAt hl) hne (fun k _ hk ↦ ?_) (fun k _ hk ↦ ?_)

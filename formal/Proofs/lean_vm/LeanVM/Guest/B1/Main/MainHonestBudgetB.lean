@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Main.AggAtTB
 import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
+public import LeanVM.Guest.B1.Main.MainGoalsL6
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Da.Witness
 import LeanVM.Guest.B1.Main.AggComplete
@@ -50,7 +51,8 @@ def mainPredsH (_iv : Digest256) (s : NodeStatement) (w : NodeWitness) (Pd : Tre
   ⟨clHonest s.claims.xmss.length, clHonest s.claims.sphincs.length, Pd,
     aggHonest w.children.length w.batchingHints,
     L5Hinted w (fun c => ccHonest (hKid s w c).ex (hMonoX s w c))
-      (fun c => ccHonest (hKid s w c).es (hMonoS s w c)) Pvs⟩
+      (fun c => ccHonest (hKid s w c).es (hMonoS s w c)),
+    L6From Pvs w.children.length 0⟩
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {iv : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
@@ -150,7 +152,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
   have hdst := mem_hLmain fs fp iv s w (i := 8) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at hdst
   have := aggregate_claims_completeAtTBR fs cert SB SK hrf hri h26 h27 hbs
-    (m := w.children.length) (by omega) hl.children_le_sixteen (cs := hKids iv w)
+    (m := w.children.length) (by omega) hl.children_le (cs := hKids iv w)
     (by rw [List.length_map]) hrl hb.2 (fun rd hM => hkids_words fs fp hbl hrel hM)
     hdst
   exact this.lowMono (by norm_num)
@@ -286,13 +288,14 @@ def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=
 
 /-- **The bounds of `main`'s non-static callees** on the honest run: its claim lists' digests
 (`clB`), `da_verify` (`hDvB`), `aggregate_claims` (`aggB`), the children's loop (`l5B`, each
-child's claim lists' digests within `ccBM`, child `c`'s `verify_sub` within `Bv c`). -/
+child's claim lists' digests within `ccBM`) and their proofs' loop (`l6B`, child `c`'s `verify_sub` within
+`Bv c`). -/
 def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (s : NodeStatement) (w : NodeWitness) :
     MainBs :=
   ⟨B1.Digest.clB fs SB SK s.claims.xmss.length, B1.Digest.clB fs SB SK s.claims.sphincs.length,
     hDvB fs SB SK w, aggB fs SB SK w.children.length,
     l5B fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) Bv w⟩
+      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) w, l6B fs Bv w⟩
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/

@@ -7,7 +7,7 @@ public import NativeRustcX64.XmssVerify.Codeword.Digits
 
 `b8` loads the 80 digits the loop stored at `2736` one byte at a time (`movzbl`, `zbS`), adds
 them in a tree of 64-bit sums into R14, keeps many of the loaded bytes as words in the frame's
-slots below `1104`, stores the sum as a word at `632`, and compares it with `160`. The tree's
+slots below `1104`, stores the sum as a word at `640`, and compares it with `160`. The tree's
 shape is the compiler's: `sumLeaves` reads its leaves, and a tree whose leaves are the 80 bytes
 in any order, over bytes that load as the list `L`, is the number `L`'s sum
 (`eval_sumTree`). That the sum is not `160` is the branch's condition (`eval_sumCond`).

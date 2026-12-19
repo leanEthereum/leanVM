@@ -27,7 +27,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 `index_mle` (`fwCall`, `imCall`), the table blocks' selectors on their digits (`selCall`). A call's
 pointers are buffers of `linP` times powers of `g` (`ptr_lin`, `ptr_own`), so the callees' `RelIn` lemmas
 (`Tables/Kids`) apply: `vtP_relIn`, every call statement of the prefix holds with its call by a relation
-loading from `linP`, on a memory holding `linP` and an oracle agreeing with `vtWb` below `1650`.
+loading from `linP`, on a memory holding `linP` and an oracle agreeing with `vtWb` below `bfs0@1`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -44,10 +44,12 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 
 /-- Table `t`'s `padding_weight` dispatch. -/
 def pwCall (t : ℕ) : Stmt :=
-  .dispatch (.n ((val% «verify_tables» "kb[2]") + t)) vtPadNames [.n (vtPadV t - 1), .n 4] [.n (vtPadV t), .n (vtPadV t + 1), .n (vtPadV t + 2)]
+  .dispatch (.n ((val% «verify_tables» "kb[2]") + t)) vtPadNames [.n (vtPadV t - 1),
+      .n (val% «verify_tables» "zeta")] [.n (vtPadV t), .n (vtPadV t + 1), .n (vtPadV t + 2)]
 
 /-- The `plus_one_run` dispatch. -/
-def porCall : Stmt := .dispatch (.n 5) plusOneRunNames [.n 766, .n 4] [.n 767]
+def porCall : Stmt := .dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n
+    (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]
 
 /-- Table `t`'s `shared_selector_tables` call. -/
 def shCall (t : ℕ) : Stmt :=
@@ -60,7 +62,7 @@ def fwCall (b : ℕ) : Stmt :=
     [.n (vtFwW b + 10), .n (vtFwW b + 11)]
 
 /-- An `index_mle` dispatch on `g^κ` at `kv`. -/
-def imCall (kv r : ℕ) : Stmt := .dispatch (.n kv) vtImNames [.n 4] [.n r]
+def imCall (kv r : ℕ) : Stmt := .dispatch (.n kv) vtImNames [.n (val% «verify_tables» "zeta")] [.n r]
 
 /-- A table block's `block_selector_tab` dispatch (`vtSelT`). -/
 def selCall (x : ℕ × ℕ × ℕ × ℕ × Option ℕ) : Stmt :=
@@ -79,7 +81,8 @@ def vtCallsA : List Stmt :=
 theorem vt_callsA : stmtsEqb (vtPreA.filter callB) vtCallsA = true := by unfold vtPreA; decide +kernel
 
 /-- The prefix's calls are its first `1651` statements'. -/
-theorem vt_callsA_lt : ((vtPre.drop 1651).take 49).all (fun s ↦ !callB s) = true := by
+theorem vt_callsA_lt : ((vtPre.drop (pos% «verify_tables» "selector_sums[2]")).take
+    (span% «verify_tables» "selector_sums[2]" "bfs0@1")).all (fun s ↦ !callB s) = true := by
   simp only [vtPre_drop]; decide +kernel
 
 theorem vt_fw_shape : ∀ b < 3, [18, 19, 852].getD b 0 < vtFwW b ∧ 767 < vtFwW b ∧ 13 < vtFwW b ∧
@@ -214,9 +217,11 @@ theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := b
 theorem vt_allocJ {j : ℕ} (hj : j < 129) : σv (.n (vtAllocVars.getD j 0)) = w (vtAllocVars.getD j 0) :=
   vt_alloc_varR (by rw [List.getD_eq_getElem _ _ (by rw [vtAllocVars_length]; exact hj)]; exact List.getElem_mem _)
 
-theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
+theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n
+    ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
   have := I.kb (2 + t) (by omega)
-  rw [show val% «verify_tables» "kb[0]" = 17 from rfl, show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
+  rw [show val% «verify_tables» "kb[0]" = 17 from rfl,
+      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
     show 2 + t = t + 1 + 1 by omega] at this
   rw [this]
   simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
@@ -294,11 +299,14 @@ theorem vt_sh_up (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6)
   have mem : ∀ s ∈ vtShCT t, s ∈ vtPre := fun s hs ↦
     vt_mem_slice (n := vtShC t) (by rw [vtPre_drop]; exact vtShCT_check t ht) hs
   have ez := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t)) (.n 4) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (vtShZ t)) (.n (val% «verify_tables» "zeta")) (.n ((val% «verify_tables» "kb[2]") + t))))
+    (by simp [vtShCT])) (by omega) (by omega)
   have ez1 := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t + 1)) (.n 766) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (vtShZ t + 1)) (.n (val% «verify_tables» "zeta1")) (.n ((val% «verify_tables» "kb[2]") + t))))
+    (by simp [vtShCT])) (by omega) (by omega)
   have egs := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t + 2)) (.n 8) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (vtShZ t + 2)) (.n (val% «verify_tables» "g_squares")) (.n
+    ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
   have kb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := vt_kbt I ht
   obtain ⟨sE, sG⟩ := sizes_sh H B ht
   obtain ⟨-, aSh, -⟩ := vtAllocVars_at
@@ -366,14 +374,16 @@ theorem vt_fw_up (I : VtInP H B cert fs fp w rd) {b : ℕ} (hb : b < 3)
   unfold fwCall at h ⊢
   generalize vtFwW b = v at hkvW hz1 hidx hgm mem hjv h hkvlt ⊢
   have ew : σv (.n v) = gen ^ (H.point.length - κ) := by
-    rw [vt_mulB (mem (.atom (.mul (.n 5) (.n v) (.n kv))) (by simp [vtFwSelT])) hgm,
+    rw [vt_mulB (mem (.atom (.mul (.n (val% «verify_tables» "g_bus_mu")) (.n v) (.n kv))) (by simp [vtFwSelT])) hgm,
       vt_p (by norm_num), e0, show (H.args B).getD 5 0 = gen ^ H.point.length from rfl, gen_div hκ]
   have e7 := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
     (mem (.atom (.mul (.n (v + 7)) (.n (v + 6)) (.n kv))) (by simp [vtFwSelT])) (by omega) (by omega)
   have e8 := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (v + 8)) (.n 766) (.n kv))) (by simp [vtFwSelT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (v + 8)) (.n (val% «verify_tables» "zeta1")) (.n kv)))
+    (by simp [vtFwSelT])) (by omega) (by omega)
   have e9 := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (v + 9)) (.n 13) (.n kv))) (by simp [vtFwSelT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (v + 9)) (.n (val% «verify_tables» "idxc_tab")) (.n kv)))
+    (by simp [vtFwSelT])) (by omega) (by omega)
   have a6 : σv (.n (v + 6)) = w (v + 6) := by rw [← hjv]; exact vt_allocJ (by omega)
   have hl : vtBsNames.length = 34 := by simp [vtBsNames]
   refine vsh_disp ew (by rw [hl]; omega) (by rw [hl]; norm_num) (fun hc ↦ ?_) h
@@ -462,7 +472,8 @@ theorem vtPCallees_pure : vtPCallees.all (fun g ↦ vtPureKidS.contains g &&
     !decide (g = fn_idx% «shared_selector_tables») && !decide (g = fn_idx% «shared_selector_tables_loop0») &&
     !decide (g = fn_idx% «verify_tables_loop0»)) = true := by decide +kernel
 
-theorem vtPreA_call_mem {s : Stmt} (hs : s ∈ vtPreA) (hc : callB s = true) : s ∈ vtCallsA ∧ s ∈ vtPre.take 1651 := by
+theorem vtPreA_call_mem {s : Stmt} (hs : s ∈ vtPreA) (hc : callB s = true) : s ∈ vtCallsA ∧ s ∈ vtPre.take
+    (pos% «verify_tables» "selector_sums[2]") := by
   refine ⟨stmtsEqb_sound vt_callsA ▸ List.mem_filter.mpr ⟨hs, hc⟩, ?_⟩
   rw [vtPreA, show (1700 : ℕ) = 1651 + 49 from rfl, List.take_add, List.mem_append] at hs
   rcases hs with hs | hs

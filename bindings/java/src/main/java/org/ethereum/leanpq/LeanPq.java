@@ -70,7 +70,8 @@ public final class LeanPq {
 
     /**
      * Proves the union of the children's claims and the raw signatures' claims. Raw signatures are
-     * verified first; at most 16 children are accepted, and the input must not be empty.
+     * verified first; at most 32 children are accepted, within the size budget, and the input must
+     * not be empty.
      */
     public static Aggregate aggregate(List<Aggregate> children, List<SignedMessage> xmss, List<SignedMessage> sphincs) {
         return aggregate(children, xmss, sphincs, null, null);

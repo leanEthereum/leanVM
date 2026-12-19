@@ -66,25 +66,25 @@ call within its frame. -/
 theorem lqAtOP_of_EP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu fin : ℕ}
     (hE : LqAtEP fs cert κ name q base folds leaf d cd mu fin)
-    (hbase : (lqOqS base folds leaf d cd).base = base) (htl : ∀ f, fs (tailKey f) ≤ fs f) {B : ℕ}
+    (hbase : (lqOqS base folds leaf d cd).base = base) {B : ℕ}
     (hB : lqNB fs name q base folds leaf d cd mu fin ≤ B) :
     LqAtOP fs cert κ name q base folds leaf d cd mu fin (some B) := by
-  intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW
-    r0 r1 z zeros hrl hz hst hcaps hreg hmem
-  exact (hE Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW
-    flW r0 r1 z zeros hrl hz hst hcaps hreg hmem).toOP fun B' h ↦ by
+  intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
+    zeros hrl hz hst hcaps hreg hmem
+  exact (hE Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z
+    zeros hrl hz hst hcaps hreg hmem).toOP fun B' h ↦ by
       cases h
-      exact le_trans (lqN_le htl hst.1 hst.2.1 fun hb ↦ (hz (hbase.trans hb)).1) hB
+      exact le_trans (lqN_le fun hb ↦ (hz (hbase.trans hb)).1) hB
 
 /-- **`level_queries` with its pops within every bound of its words `lqNB`**, a loop's last call within its
 frame. -/
 theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
-    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) (htl : ∀ f, fs (tailKey f) ≤ fs f) :
+    (hfit : Lift.RunsFit fs cert) (hinj : RunsInj cert) :
     ∀ e ∈ lqTable, ∀ B,
       lqNB fs e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 ≤ B →
       LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 (some B) :=
   fun e he _ hB ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert hκ
-    (opening_queries_completeAtEP fs cert hfit hinj) e he) (lqTable_facts e he).2.1 htl hB
+    (opening_queries_completeAtEP fs cert hfit hinj) e he) (lqTable_facts e he).2.1 hB
 
 end
 end LeanVM.Guest.B1

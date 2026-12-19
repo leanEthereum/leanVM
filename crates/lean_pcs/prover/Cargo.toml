@@ -3,21 +3,22 @@ name = "lean_pcs_prover"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "Prover of leanPCS, on the stable prover tree"
+description = "Prover of leanPCS"
 
 [lints]
 workspace = true
 
 [dependencies]
 lean_pcs_verifier = { path = "../verifier" }
-pcs = { package = "stable_pcs", path = "../../stable_prover/pcs" }
-primitives = { package = "stable_primitives", path = "../../stable_prover/primitives" }
+fiat_shamir_prover.workspace = true
+pcs.workspace = true
+primitives.workspace = true
 rand.workspace = true
 tracing.workspace = true
 verifier.workspace = true
 
 [dev-dependencies]
-primitives = { package = "stable_primitives", path = "../../stable_prover/primitives", features = ["test-util"] }
+primitives = { workspace = true, features = ["test-util"] }
 allocator.workspace = true
 bench_harness.workspace = true
 isa.workspace = true

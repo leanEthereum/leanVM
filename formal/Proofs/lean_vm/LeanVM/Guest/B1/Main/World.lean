@@ -95,7 +95,7 @@ theorem a_total (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ c 
   have hb := a_le MF hK (lg σ 6) le_rfl
   have hk6 := MF.kids.2
   have hb' : (segsOf σ K).a (lg σ 6) < 2 ^ 64 - 1 := by
-    have : lg σ 6 * 2 ^ 33 ≤ 16 * 2 ^ 33 := Nat.mul_le_mul_right _ hk6
+    have : lg σ 6 * 2 ^ 33 ≤ 32 * 2 ^ 33 := Nat.mul_le_mul_right _ hk6
     omega
   exact gen_pow_inj hb' (by omega) this
 

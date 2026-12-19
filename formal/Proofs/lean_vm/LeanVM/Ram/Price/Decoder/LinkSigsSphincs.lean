@@ -270,7 +270,7 @@ theorem layerFrR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   have e0 := layerArgsR_le h hT fo hl
   have e1 := snR_le' h hT fo (x := .leaf l 0) (by simp [SpRead, hl]) (by simp)
   have e2 := snR_le' h hT fo (x := .leaf l 1) (by simp [SpRead, hl]) (by simp)
-  have e3 := fr_le h 22 (layerArgsR T d L fo l)
+  have e3 := fr_le h (fn_idx% sp_layer) (layerArgsR T d L fo l)
     [snR T d L fo (.leaf l 0), snR T d L fo (.leaf l 1)] (w := 10)
     (by rw [length_layerArgsR]; rfl) (by norm_num)
   rw [layerFrR.c0.price_eq]

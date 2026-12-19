@@ -170,8 +170,8 @@ def batchingGame (adversary : BatchingAdversary) :
 /-- **The batching in the random-permutation model**: for an adversary of at most `Q` queries to `π`
 and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
 permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
-claim is false with probability at most `(Q + 2^9) / 2^187 + (Q + 2^9)² / 2^255`: each of its
-challenges escapes with probability at most `(2 · maxRecursions - 1) / |E| ≤ 2^-187`. -/
+claim is false with probability at most `(Q + 2^9) / 2^186 + (Q + 2^9)² / 2^255`: each of its
+challenges escapes with probability at most `(2 · maxRecursions - 1) / |E| ≤ 2^-186`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
   ∀ (adversary : BatchingAdversary) (Q : Nat),
@@ -179,7 +179,7 @@ def BatchingSound : Prop :=
     Rpm.Pr (Rpm.run (batchingGame adversary))
         (fun (children, deferred) ↦ (∃ claim ∈ deferred, claim.Holds bytecode) ∧
           ¬ ChildBytecodeClaimsHold bytecode children) ≤
-      ((Q : Rat) + 2 ^ 9) / 2 ^ 187 + ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 255
+      ((Q : Rat) + 2 ^ 9) / 2 ^ 186 + ((Q : Rat) + 2 ^ 9) ^ 2 / 2 ^ 255
 
 end LeanVM.Guest.Batch
 
@@ -235,7 +235,7 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 /-- The decoder's budget, with the deployed guest's constants: `program` is only ever
 `Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : Nat :=
-  2 ^ 18 * execution.stepCount + 2 ^ 24 * 2 ^ execution.logMemorySize + 2 ^ 36
+  2 ^ 18 * execution.stepCount + 2 ^ 24 * 2 ^ execution.logMemorySize + 2 ^ 37
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program

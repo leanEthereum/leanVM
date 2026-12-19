@@ -10,7 +10,7 @@ bytes `1152 + 20 i`) into `6088`; a digit above 2 goes straight to `b9`, otherwi
 chain's index big-endian at `456` and the `3 - d` steps and `b37` follow (`seg_b10`, `seg_b11`).
 `b9` stores the chain's end at `4456 + 20 i` and goes on with chain `i + 1` or, after chain 79, to
 `b39` (`seg_b9`). Both blocks index the frame by the chain: their symbolic states have the indexed
-bytes as regions of their own (`Exec`), their pointers `X26 * 20` plus a base (`madd_off`).
+bytes as regions of their own (`Exec`), their pointers `X28 * 20` plus a base (`madd_off`).
 -/
 
 namespace NativeRustcArm.XmssVerifyProof.Chains
@@ -136,9 +136,9 @@ chain 71. -/
 theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
     (hx : x.length = 80) {i : Nat} (hi : i < 80) (hEl : E.length = 20 * i) {e : List UInt8}
     (he : e.length = 20) {R : MachineState → Prop} {m : MachineData} (hK : Keep r x E m)
-    (h26 : Run.RegIs m .X26 (BitVec.ofNat 64 i))
+    (h28 : Run.RegIs m .X28 (BitVec.ofNat 64 i))
     (hcell : BytesAt m.dmem (r.off 6088) e)
-    (cont : ∀ m', Keep r x (E ++ e) m' → Run.RegIs m' .X26 (BitVec.ofNat 64 (i + 1)) →
+    (cont : ∀ m', Keep r x (E ++ e) m' → Run.RegIs m' .X28 (BitVec.ofNat 64 (i + 1)) →
       Run.RegIs m' .X10 (r.off 2776) → Run.RegIs m' .X12 (BitVec.ofNat 64 20) →
       Eventually (step1 NativeRustcArm.Host.exe) R
         ⟨m', if i + 1 = 80 then r.pc b39Offset else r.pc b10Offset⟩) :
@@ -171,10 +171,10 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
       rw [off_add_ofInt 6080 (b := 2864) (by omega), off_add_ofInt 2856 (b := 2864) (by omega)]
     · show r.off 6080 + BitVec.ofInt 64 (-3208) = r.off 2856 + BitVec.ofInt 64 16
       rw [off_add_ofInt 6080 (b := 2872) (by omega), off_add_ofInt 2856 (b := 2872) (by omega)]
-    · show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (m.regs.getXReg .X26).toBitVec
+    · show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (m.regs.getXReg .X28).toBitVec
         (BitVec.ofNat 64 20)) (r.off 6080 + BitVec.ofInt 64 (-1624)) =
           r.off (4456 + 20 * i) + BitVec.ofInt 64 0
-      rw [h26, off_add_ofInt 6080 (b := 4456) (by omega)]
+      rw [h28, off_add_ofInt 6080 (b := 4456) (by omega)]
       sym_simp
       exact madd_off r 4456 i
   refine blk r hp b9_in_code (List.cons_ne_nil _ _) run_b9 hwf hm fun st hm1 hpc ↦ ?_
@@ -193,20 +193,20 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
     (hm1.kept hwf)
   have hE' : BytesAt st.data.dmem (r.off 4456) (E ++ e) :=
     BytesAt.cat hK1.ends (by simpa using hslot) (by rw [hEl])
-  have h26' : Run.RegIs st.data .X26 (BitVec.ofNat 64 (i + 1)) := by
+  have h28' : Run.RegIs st.data .X28 (BitVec.ofNat 64 (i + 1)) := by
     unfold Run.RegIs
-    rw [hm1.regs .X26 _ rfl]
-    show BinOp.apply .add .W64 (m.regs.getXReg .X26).toBitVec (BitVec.ofNat 64 1) = _
-    rw [h26]
+    rw [hm1.regs .X28 _ rfl]
+    show BinOp.apply .add .W64 (m.regs.getXReg .X28).toBitVec (BitVec.ofNat 64 1) = _
+    rw [h28]
     sym_simp
     rw [BitVec.ofNat_add]
   have h10 : Run.RegIs st.data .X10 (r.off 2776) := by
     unfold Run.RegIs
     rw [hm1.regs .X10 _ rfl]
     exact off_add_ofInt 6080 (by omega)
-  refine pc_at ?_ (cont _ (hK1.extend hE') h26' h10 (regIs_lit hm1 rfl))
+  refine pc_at ?_ (cont _ (hK1.extend hE') h28' h10 (regIs_lit hm1 rfl))
   rw [pc_cond hpc, labelAt r hp b39_in_code rfl]
-  have h28e : (Env.ofMachine m regs).regs .X26 = BitVec.ofNat 64 i := h26
+  have h28e : (Env.ofMachine m regs).regs .X28 = BitVec.ofNat 64 i := h28
   sym_simp
   rw [h28e, ← BitVec.ofNat_add, beq_ofNat (by omega) (by omega)]
   by_cases h : i + 1 = 80 <;> simp [h]
@@ -216,7 +216,7 @@ theorem seg_b9 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List
 theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : List UInt8}
     (hx : x.length = 80) (hE : E.length ≤ 1600) {d i : Nat} {v : List UInt8}
     (hv : v.length = 20) {R : MachineState → Prop} {m : MachineData} (hK : Keep r x E m)
-    (h28 : Run.RegIs m .X28 (BitVec.ofNat 64 d)) (h26 : Run.RegIs m .X26 (BitVec.ofNat 64 i))
+    (h27 : Run.RegIs m .X27 (BitVec.ofNat 64 d)) (h28 : Run.RegIs m .X28 (BitVec.ofNat 64 i))
     (hi : i < 80) (hval : BytesAt m.dmem (r.off 6088) v)
     (cont : ∀ m', Keep r x E m' → Pos r m' d i →
       BytesAt m'.dmem (r.off 6088) v →
@@ -225,24 +225,24 @@ theorem seg_b11 (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {x E : Lis
   have hwf := r.frame_wf hpre hK.frame (fun _ ↦ 0)
   have hm := match_frameS hpre hK (k := []) trivial
   refine blk r hp b11_in_code (List.cons_ne_nil _ _) run_b11 hwf hm fun st hm' hpc ↦ ?_
-  have hrev := frame_write_val hm' (o := 456) (n := 4) (v := .un .rev .W32 (.reg .X26))
+  have hrev := frame_write_val hm' (o := 456) (n := 4) (v := .un .rev .W32 (.reg .X28))
     (by decide) (by decide +kernel)
-  have h28e : (r.env m).regs .X26 = BitVec.ofNat 64 i := h26
-  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X26)) =
-      UnOp.apply .rev .W32 ((r.env m).regs .X26) from rfl, h28e, rev_bytes, BitVec.toNat_ofNat,
+  have h28e : (r.env m).regs .X28 = BitVec.ofNat 64 i := h28
+  rw [show Sym.eval (r.env m) (.un .rev .W32 (.reg .X28)) =
+      UnOp.apply .rev .W32 ((r.env m).regs .X28) from rfl, h28e, rev_bytes, BitVec.toNat_ofNat,
     Nat.mod_eq_of_lt (by omega)] at hrev
   exact pc_at (a := r.pc b12Offset) hpc
     (cont _ (Keep.of_block hpre hx hE hK hm' hwf (by decide +kernel))
-      ⟨regIs_reg hm' rfl h28, regIs_reg hm' rfl h26, hrev⟩
+      ⟨regIs_reg hm' rfl h27, regIs_reg hm' rfl h28, hrev⟩
       (r.bytesAt_kept hpre hm' hwf (by omega) hval (by rw [hv]; decide +kernel)))
 
 /-- **`b10`**: chain `i`'s digit and value; then its steps and `b9`. -/
 theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hx : x.length = 80) {i : Nat} (hi : i < 80) (hEl : E.length = 20 * i)
     {R : MachineState → Prop} {m : MachineData} (hK : Keep r x E m)
-    (h26 : Run.RegIs m .X26 (BitVec.ofNat 64 i)) (h10 : Run.RegIs m .X10 (r.off 2776))
+    (h28 : Run.RegIs m .X28 (BitVec.ofNat 64 i)) (h10 : Run.RegIs m .X10 (r.off 2776))
     (h12 : Run.RegIs m .X12 (BitVec.ofNat 64 20))
-    (cont : ∀ m', Keep r x E m' → Run.RegIs m' .X26 (BitVec.ofNat 64 i) →
+    (cont : ∀ m', Keep r x E m' → Run.RegIs m' .X28 (BitVec.ofNat 64 i) →
       BytesAt m'.dmem (r.off 6088) (chainEnd r x i) →
       Eventually (step1 NativeRustcArm.Host.exe) R ⟨m', r.pc b9Offset⟩) :
     Eventually (step1 NativeRustcArm.Host.exe) R ⟨m, r.pc b10Offset⟩ := by
@@ -292,27 +292,27 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     · show (m.regs.getXReg .X10).toBitVec = r.off 2776 + BitVec.ofInt 64 0
       rw [off_add_ofInt 2776 (b := 2776) (by omega)]
       exact h10
-    · show (m.regs.getXReg .X26).toBitVec.toNat < 80
-      rw [h26, BitVec.toNat_ofNat]
+    · show (m.regs.getXReg .X28).toBitVec.toNat < 80
+      rw [h28, BitVec.toNat_ofNat]
       omega
     · show r.off 6080 + BitVec.ofInt 64 (-5632) = r.off 448 + BitVec.ofInt 64 0
       rw [off_add_ofInt 6080 (b := 448) (by omega), off_add_ofInt 448 (b := 448) (by omega)]
-    · show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (m.regs.getXReg .X26).toBitVec
+    · show BinOp.apply .add .W64 (BinOp.apply .mul .W64 (m.regs.getXReg .X28).toBitVec
         (BitVec.ofNat 64 20)) ((Env.ofMachine m regs).load 1 0 8) =
           r.off (1152 + 20 * i) + BitVec.ofInt 64 0
-      rw [h26, hload]
+      rw [h28, hload]
       sym_simp
       exact madd_off r 1152 i
   refine blk r hp b10_in_code (List.cons_ne_nil _ _) run_b10 hwf hm fun st hm1 hpc ↦ ?_
-  have hD : (Sym.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X26)) 1).eval
+  have hD : (Sym.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1).eval
       (Env.ofMachine m regs) = BitVec.ofNat 64 (x.getD i 0).toNat := by
     show Env.load _ 2 (0 + (UnOp.apply (.memExtend ⟨.UXTX, .E0⟩) .W64
-      (m.regs.getXReg .X26).toBitVec).toNat) 1 = _
-    rw [memExt0, h26, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.zero_add]
+      (m.regs.getXReg .X28).toBitVec).toNat) 1 = _
+    rw [memExt0, h28, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.zero_add]
     exact load_one hdig
-  have h28 : Run.RegIs st.data .X28 (BitVec.ofNat 64 (x.getD i 0).toNat) := by
+  have h27 : Run.RegIs st.data .X27 (BitVec.ofNat 64 (x.getD i 0).toNat) := by
     unfold Run.RegIs
-    rw [hm1.regs .X28 _ rfl]
+    rw [hm1.regs .X27 _ rfl]
     exact hD
   have hsp : st.data.regs.SP.toBitVec = r.base := by
     rw [hm1.sp]
@@ -328,16 +328,16 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
     have := copy20 hm1 (k := 0) (b := r.off 6080) rfl (o := 8) (by decide) (k' := 3) (o' := 0)
       (by decide +kernel) (by decide +kernel) (by decide +kernel) hv (bytesAt_add_zero hval)
     rwa [r.off_add] at this
-  have h26' := regIs_same hm1 rfl h26
+  have h28' := regIs_same hm1 rfl h28
   have hcond : (SBool.and
-      (.not (.cmp .ult .W64 (.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X26)) 1)
+      (.not (.cmp .ult .W64 (.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
         (.lit 2)))
-      (.not (.cmp .eq .W64 (.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X26)) 1)
+      (.not (.cmp .eq .W64 (.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)
         (.lit 2)))).eval (Env.ofMachine m regs) =
       decide (2 < (x.getD i 0).toNat) := by
     show (!(CmpOp.apply .ult .W64 (Sym.eval _ (.loadx 2 0 (.un (.memExtend ⟨.UXTX, .E0⟩) .W64
-      (.reg .X26)) 1)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64 (Sym.eval _ (.loadx 2 0
-      (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X26)) 1)) (BitVec.ofNat 64 2))) = _
+      (.reg .X28)) 1)) (BitVec.ofNat 64 2)) && !(CmpOp.apply .eq .W64 (Sym.eval _ (.loadx 2 0
+      (.un (.memExtend ⟨.UXTX, .E0⟩) .W64 (.reg .X28)) 1)) (BitVec.ofNat 64 2))) = _
     have hlt := (x.getD i 0).toNat_lt
     rw [hD]
     simp only [CmpOp.apply, low_W64]
@@ -355,12 +355,12 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
         simp only [decide_eq_true_eq] at h
         omega
       next => rfl
-    refine pc_at hp' (seg_b11 hp hpre hx hE hv hK1 h28 h26' hi hcell
+    refine pc_at hp' (seg_b11 hp hpre hx hE hv hK1 h27 h28' hi hcell
       fun m1 k1 p1 gv ↦ ?_)
     refine steps hp hc hpre hx hE hi (2 - (x.getD i 0).toNat) (x.getD i 0).toNat (by omega) hv
       k1 p1 gv fun m2 k2 p2 fv ↦ ?_
     refine seg_b37 hp hpre hx hE (length_chain _ _ _ _ _ hv) k2 p2 fv
-      fun m3 k3 p3 ev ↦ cont m3 k3 p3.x26 ?_
+      fun m3 k3 p3 ev ↦ cont m3 k3 p3.x28 ?_
     unfold chainEnd
     rw [show 3 - (x.getD i 0).toNat = 2 - (x.getD i 0).toNat + 1 by omega]
     exact ev
@@ -371,7 +371,7 @@ theorem seg_b10 (hp : Placed Xmss.XmssVerify.code r.k) (hc : Callees) (hpre : r.
       next h =>
         simp only [decide_eq_true_eq] at h
         omega
-    refine pc_at hp' (cont _ hK1 h26' ?_)
+    refine pc_at hp' (cont _ hK1 h28' ?_)
     unfold chainEnd
     rw [show 3 - (x.getD i 0).toNat = 0 by omega]
     exact hcell

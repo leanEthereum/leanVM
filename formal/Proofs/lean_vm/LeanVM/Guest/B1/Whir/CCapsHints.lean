@@ -26,7 +26,7 @@ import Mathlib.Tactic.Positivity
 * `ArrInv`, `ArrInv.foldl`: an array holding `g` on a set of indices and `z` elsewhere, kept by a fold of writes each of its index's value;
 * `mem_capStepsOf`: the cap's steps are the openings' climbs' levels from `depth - cd`;
 * `capPushes_eq`: the generator's cap and flags are `capCell` and `capFl`;
-* `mem_opened_iff`, `opened_capPushes`: a level's, written from its opened positions' openings, are its phase's.
+* `mem_opened_iff`, `opened_capPushes`: a level's, written from its paths' openings, are its phase's.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -269,36 +269,24 @@ theorem capPushes_eq {cd : ℕ} (hq : ∀ o ∈ phase, o.leafIndex < 2 ^ depth �
       · obtain ⟨o, ho, l, h1, hl, rfl⟩ := (mem_capStepsOf hq' _).mp hx
         exact hn ⟨_, hmemB o ho, l, h1, hl, rfl⟩
 
-/-! ## The opened positions' cap -/
+/-! ## The opened queries' cap -/
 
-/-- **The opened positions' openings are the phase's**, as a set, at openings one a position. -/
-theorem mem_opened_iff (hby : ∀ a ∈ atIdx phase, ∀ b ∈ atIdx phase, a.1 = b.1 → a.2 = b.2)
-    (o : Opening) : o ∈ (Hints.openedPositions phase).map (·.1) ↔ o ∈ phase := by
-  constructor
-  · intro h
-    obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
-    exact List.mem_of_getElem? (opened_queries he).1
-  · intro ho
-    have hp : o.leafIndex ∈ (Hints.openedPositions phase).map (·.1.leafIndex) := by
-      rw [opened_positions, mem_distinctPositions]
-      exact List.mem_map.mpr ⟨o, ho, rfl⟩
-    obtain ⟨e, he, hpe⟩ := List.mem_map.mp hp
-    have he1 : e.1 ∈ phase := List.mem_of_getElem? (opened_queries he).1
-    have := hby (e.1.leafIndex, e.1) (List.mem_map.mpr ⟨_, he1, rfl⟩) (o.leafIndex, o)
-      (List.mem_map.mpr ⟨_, ho, rfl⟩) hpe
-    exact List.mem_map.mpr ⟨e, he, this⟩
+/-- **The opened queries' openings are the phase's.** -/
+theorem mem_opened_iff (o : Opening) : o ∈ (Hints.openedQueries phase).map (·.1) ↔ o ∈ phase := by
+  rw [((opened_perm phase).map _).mem_iff, List.zipIdx_map_fst]
 
 /-- **The generator's cap and flags of a level are the honest cap's of its phase**: the opened
-positions' openings are the phase's. -/
+queries' openings are the phase's. -/
 theorem opened_capPushes {cd : ℕ} (hq : ∀ o ∈ phase, o.leafIndex < 2 ^ depth ∧ o.path.length = depth)
     (hag : Guest.Limits.OpeningsAgree depth (atIdx phase)) :
-    Hints.capPushes depth cd ((Hints.openedPositions phase).map (·.1)) =
+    Hints.capPushes depth cd ((Hints.openedQueries phase).map (·.1)) =
       [("merkle_caps", (List.range (4 * 2 ^ cd)).map (capCell depth (atIdx phase))),
         ("merkle_cap_active", (List.range (2 * 2 ^ cd)).map (capFl depth (atIdx phase) cd))] := by
-  have hmem := mem_opened_iff hag.byPosition
-  have hB : ∀ a, a ∈ atIdx ((Hints.openedPositions phase).map (·.1)) ↔ a ∈ atIdx phase := fun a ↦ by
-    simp only [atIdx, List.mem_map, hmem]
-  rw [capPushes_eq (fun o ho ↦ hq o ((hmem o).mp ho))
+  have hB : ∀ a, a ∈ atIdx ((Hints.openedQueries phase).map (·.1)) ↔ a ∈ atIdx phase := fun a ↦ by
+    unfold atIdx
+    rw [List.mem_map, List.mem_map]
+    exact exists_congr fun o ↦ and_congr_left' (mem_opened_iff o)
+  rw [capPushes_eq (fun o ho ↦ hq o ((mem_opened_iff o).mp ho))
     ⟨fun a ha b hb ↦ hag.nodes a ((hB a).mp ha) b ((hB b).mp hb),
       fun a ha b hb ↦ hag.byPosition a ((hB a).mp ha) b ((hB b).mp hb)⟩,
     capCell_congr hB, capFl_congr hB]

@@ -17,25 +17,22 @@ public import LeanVM.Guest.B1.Whir.Calls
 
 `level_queries__L{q}_L{base}_…_L{d}_L{cd}_…(lam, alphas, hs, queries, zeros, tabs)` (`lqBody`) builds
 the eq table of its `folds` challenges in a `HeapBuf` of its own (`eqTreeT`), hints the cap
-(`4·2^cd` cells) and its active flags (`2·2^cd`) into two more, hints the
-count of distinct positions (`g^N`, at level 0 also `g^odd`, `D = odd + 2N` positions), checks the
-cap up to the root `(r0, r1)` by `verify_merkle_cap__L{cd}`, opens the `D` positions on the cap's
-leaves at the eq table's last row (`opening_queries`, the specialization `lqOqN …` of shape
-`lqOqS`), ties the `q - D` other
-queries to their openers (`level_repeats`), at the final level checks every query's fold
+(`4·2^cd` cells) and its active flags (`2·2^cd`) into two more, checks the cap up to the root
+`(r0, r1)` by `verify_merkle_cap__L{cd}`, opens its `q` queries on the cap's leaves at the eq
+table's last row (`opening_queries`, the specialization `lqOqN …` of shape `lqOqS`,
+`lqIters q base` iterations after `lqOdd q base` first paths), at the final level checks every
+query's fold
 (`final_folds`), and returns the root and `λ^q`.
 
 **The honest data**, by query `k < q`: its position `pq k`, its mark `mk k` and its fold `fd k`
-(the words of its record), the address `eb k` of its windows' run; by opened position `j < D`
-(`OqStatic`): the query `slot j` that opens it, its tie class, position, row and siblings; by
-repeat `r < q - D`: the query `other r` and its opener `opener r`.
+(the words of its record), the address `eb k` of its windows' run; by path `j < q` in the order of
+the positions (`OqStatic`): the query `slot j` it opens, its tie class, position, row and siblings.
 
 * `LqCaps`: the honest cap `capW` and flags `flW` (the hints), checked to `(r0, r1)` by
-  `verify_merkle_cap` on every memory holding them, each opened position's leaf climbed to its
-  cap leaf's cells, which is flagged;
-* `LqStatic`: the opened positions' static facts, their records (mark `1`, the row's fold), the
-  repeats' (mark `g^(r + 1)`, the opener's position and fold), and at the final level every
-  fold the final polynomial's value (`ffVal`);
+  `verify_merkle_cap` on every memory holding them, each path's leaf climbed to its cap leaf's
+  cells, which is flagged;
+* `LqStatic`: the paths' static facts and their records (the mark `oqMark (lqOdd q base) j`, the
+  row's fold), and at the final level every fold the final polynomial's value (`ffVal`);
 * `LqReg`, `LqMem`: the caller's words `Lin` hold the challenges `alphas` at `alphas`, the final
   level's `2^mu` coefficients at `hs`, the split tables at `tabs` and every query's record at
   `queries` with its windows.
@@ -57,46 +54,36 @@ abbrev lqOqN (base folds leaf d cd : ℕ) : FnId := oqName base folds leaf (d - 
 /-- Its shape. -/
 abbrev lqOqS (base folds leaf d cd : ℕ) : Oq := (oqShapeOf (lqOqN base folds leaf d cd)).oq
 
-/-- `opening_queries`' iterations on `D` distinct positions: two positions an iteration at level
-0, one deeper. -/
-def lqIters (base D : ℕ) : ℕ := D / (1 + base)
+/-- `opening_queries` opens every query: its first paths and its iterations' two (level 0) or
+one (deeper) are the `q` queries. -/
+theorem oqCount_lq (q base : ℕ) : oqCount (lqOdd q base) base (lqIters q base) = q := by
+  unfold oqCount lqOdd lqIters
+  split_ifs <;> omega
 
-/-- Level 0's positions before the iterations: one when `D` is odd. -/
-def lqOdd (base D : ℕ) : ℕ := D % (1 + base)
-
-theorem oqCount_lq {base : ℕ} (hb : base ≤ 1) (D : ℕ) :
-    oqCount (lqOdd base D) base (lqIters base D) = D := by
-  obtain rfl | rfl : base = 0 ∨ base = 1 := by omega
-  · simp [oqCount, lqIters]
-  · simp only [oqCount, lqOdd, lqIters, ↓reduceIte]; omega
-
-/-- The honest cap and flags of `D` opened positions at cap depth `cd`: the cap checked to the
-root `(r0, r1)` on every memory holding both, each position's leaf climbed to its cap leaf's
-cells, which is flagged. -/
-def LqCaps (s : Oq) (cd D : ℕ) (capW flW : List E) (r0 r1 : E) (qs : ℕ → ℕ) (rows : ℕ → List K)
+/-- The honest cap and flags of `q` paths at cap depth `cd`: the cap checked to the root
+`(r0, r1)` on every memory holding both, each path's leaf climbed to its cap leaf's cells, which
+is flagged. -/
+def LqCaps (s : Oq) (cd q : ℕ) (capW flW : List E) (r0 r1 : E) (qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) : Prop :=
   capW.length = 4 * 2 ^ cd ∧ flW.length = 2 * 2 ^ cd ∧
     (∀ (rd : Reader) (CAP FL : E), ReadsAt rd CAP capW → ReadsAt rd FL flW →
       MeaningVerifyMerkleCap cd rd [CAP, FL] [r0, r1]) ∧
-    ∀ j < D,
+    ∀ j < q,
       capW.getD (2 * (2 ^ cd + qs j / 2 ^ s.pd)) 0 =
         (digestHalves (climbD (merkleLeafDigest (rows j)) (qs j) (sibs j))).1 ∧
       capW.getD (2 * (2 ^ cd + qs j / 2 ^ s.pd) + 1) 0 =
         (digestHalves (climbD (merkleLeafDigest (rows j)) (qs j) (sibs j))).2 ∧
       flW.getD (2 ^ cd + qs j / 2 ^ s.pd) 0 = 1
 
-/-- **The level's static facts**: `1 ≤ D ≤ q` opened positions (`OqStatic`), position `j`'s
-record its slot's (the position, the mark `1`, the row's fold); repeat `r`'s query marked
-`g^(r + 1)`, with the position and the fold of its opener, which is marked `1`; at the final
-level (`fin = 1`) every query's fold the final polynomial's value at its position. -/
+/-- **The level's static facts**: its `q` paths (`OqStatic`), path `j`'s record its query's (the
+position, the mark `oqMark (lqOdd q base) j`, the row's fold); at the final level (`fin = 1`) every
+query's fold the final polynomial's value at its position. -/
 def LqStatic (s : Oq) (cd q mu fin : ℕ) (alphas : List E) (hsv : List E)
-    (pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ) : Prop :=
-  1 ≤ D ∧ D ≤ q ∧ OqStatic s cd q slot tie qs rows sibs D ∧
-    (∀ j < D, pq (slot j) = qs j ∧ mk (slot j) = 1 ∧
+    (pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
+    (sibs : ℕ → List Digest256) : Prop :=
+  OqStatic s cd q slot tie qs rows sibs q ∧
+    (∀ j < q, pq (slot j) = qs j ∧ mk (slot j) = oqMark (lqOdd q s.base) j ∧
       fd (slot j) = qwFold s.base alphas (oqQW qs rows sibs j)) ∧
-    (∀ r < q - D, other r < q ∧ opener r < q ∧ mk (opener r) = 1 ∧ mk (other r) = gen ^ (r + 1) ∧
-      pq (other r) = pq (opener r) ∧ fd (other r) = fd (opener r)) ∧
     (fin = 1 → hsv.length = 2 ^ mu ∧ ∀ k < q, fd k = ffVal mu hsv (eOfNat (pq k)))
 
 /-- Where the caller's words `level_queries` reads lie: the challenges from `ealphas`, the final

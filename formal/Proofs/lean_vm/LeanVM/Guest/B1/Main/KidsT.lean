@@ -379,12 +379,6 @@ def CompleteAtDT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : 
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-theorem CompleteAtDT.toD {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
-    {Out : List E → Layout → Prop} {T : Tree → Prop} (h : CompleteAtDT fs cert k f Lin args Out T) :
-    CompleteAtD fs cert k f Lin args Out := fun fp =>
-  let ⟨n, Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨n, Lown, rets, Lout, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtIn⟩
-
 /-- **A loop helper complete from an iteration on**, by a tree satisfying `T`: its frames, `B`
 words, at any `fp`, the rest of its subtree, `n` words with `Bd (B + n)`, at any `c` past them. -/
 def CompleteAtL (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)

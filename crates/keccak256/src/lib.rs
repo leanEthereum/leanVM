@@ -1,9 +1,9 @@
 //! Ethereum's Keccak-256 (FIPS 202's 256-bit sponge with Keccak's original padding): what the signature schemes
-//! hash with, what the zkDSL compiler lays its sponge out by, and both provers' Keccak. Depends on no prover
-//! tree.
+//! hash with, what the zkDSL compiler lays its sponge out by, and the prover's Keccak. Depends on no prover
+//! crate.
 //!
 //! - [`keccak_f`], the Keccak-f\[1600\] permutation, which the VM's `KECCAK` opcode computes and `keccak_gkr`
-//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the provers' proof-of-work search over it.
+//!   proves, and [`keccak_f_many`], its batched form; [`first_nonce`], the prover's proof-of-work search over it.
 //! - [`hash`] / [`Hasher`], Keccak-256 over bytes, [`hash_many`], its batched form over equal-length inputs, and
 //!   [`pad`], a message as its blocks hold it.
 //! - [`shake256`], FIPS 202's SHAKE256, for the signature schemes' secrets, [`shake256_many`], its batched form over
@@ -426,7 +426,7 @@ fn hash_from_state(data: &[u8], state: &[u64; STATE_LANES]) -> [u8; OUT_LEN] {
 }
 
 // Below the code that the pinned verifier assembly compiles, whose panic locations carry its line numbers.
-pub use lanes::shake256_hash_many;
+pub use lanes::{shake256_hash_many, shake256_hash_many_from_state, shake256_hash_many_from_state_uninit};
 
 #[cfg(test)]
 mod tests {

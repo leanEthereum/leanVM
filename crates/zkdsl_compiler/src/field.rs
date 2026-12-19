@@ -1,4 +1,4 @@
-//! The field the compiler folds constants in: the verifier's `K` and `E`, under the names the provers give them, with
+//! The field the compiler folds constants in: the verifier's `K` and `E`, under the names the prover gives them, with
 //! the few operations the verifier does not need.
 
 pub use verifier::{E as F192, K as F64};

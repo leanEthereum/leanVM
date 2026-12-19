@@ -117,13 +117,6 @@ def FfOk (lv : OsLv) : Prop :=
 instance (lv : OsLv) : Decidable (FfOk lv) := by
   unfold FfOk; infer_instance
 
-/-- `level_repeats`' loop. -/
-def lrpLoop : FnId := (lrpTable.headD (0, 0)).2
-
-theorem lrp_fn : FnIs levelRepeatsName (osParams 3) (lrpBody lrpLoop) ∧
-    FnIs lrpLoop (osParams 4) (lrpLoopBody lrpLoop) :=
-  lrpTable_ok (levelRepeatsName, lrpLoop) (by decide)
-
 theorem lpOk_fn {lv : OsLv} (h : LpOk lv) :
     FnIs (osPositionsName lv) (osParams 5)
         (lpBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) ∧
@@ -161,7 +154,7 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   2 * lv.folds + 4 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧
   (levelHeight lv.logCols next, 3 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
   lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk lvl lv ∧
-  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
+  lv.queries ≤ 2 ^ 11 ∧ lv.depth ≤ 64 ∧
   -- the callees' names
   lv.logCols ∈ spfDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
@@ -186,8 +179,7 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 2 * lv.folds + 4 < u128Bound ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧
   QshOk lvl lv ∧
-  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
-  lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
+  lv.queries ≤ 2 ^ 11 ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
   FfOk lv ∧ c.yrLog < 64 ∧ lv.logCols = c.yrLog ∧
   -- the callees' names
   (c.yrLen, 1) ∈ omDeployed ∧

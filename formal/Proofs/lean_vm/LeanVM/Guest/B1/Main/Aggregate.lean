@@ -303,7 +303,7 @@ theorem rounds_of_reads {rd : Reader} {p : E} {rounds : List (E × E)} {n : ℕ}
 relation below `coreProgram.Rel`), the meaning holds with the hints `aggHints rd σ`. -/
 def MeaningAggregateClaimsW (rd : Reader) (h : BatchingHints) : List E → List E → Prop
   | [ncg, cpi, cfresh, ccarried, dst], rets =>
-      ∀ m, 1 ≤ m → m ≤ 16 → ncg = gen ^ m →
+      ∀ m, 1 ≤ m → m ≤ 32 → ncg = gen ^ m →
       rets = [] ∧ ∃ out : BytecodeClaim,
         out.bytecodePoint.length = bytecodeVars ∧ ReadsAt rd dst out.toWords ∧
         ∀ cs : List ChildClaims, cs.length = m →
@@ -334,7 +334,7 @@ theorem aggregate_claims_val {C : CallRel} {rd : Reader} (_hm : MemOk rd)
   obtain ⟨ws, hws, hz, ch, c0', c1', -, hg1, run, hrun, p, hpK, hps, pt, t', fin, hbs, a0, ha0, pt1,
     hpt10, hpt⟩ := permFrom_none hP
   simp only [List.map_cons, List.map_nil, MeaningAggregateClaimsW]
-  intro m hm1 hm16 hN
+  intro m hm1 hm32 hN
   obtain ⟨hpts, wT, hw0, -, hg2, x, hx, hchk, hdst⟩ := ptV_sound hpt
   obtain ⟨hdsts, hl23, hr⟩ := dstV_sound hdst
   subst hr

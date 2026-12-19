@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Tables.VtC.APSec
 
   `verify_tables`' statements before its tail rounds on any memory holding what its prefix reads
-  (`VtHonest.linP`), on an oracle agreeing with `vtWb` below `1650`.
+  (`VtHonest.linP`), on an oracle agreeing with `vtWb` below `bfs0@1`.
 -/
 
 module

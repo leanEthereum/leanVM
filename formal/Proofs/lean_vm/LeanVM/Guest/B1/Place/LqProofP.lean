@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Place.LqProofP
 
-  `level_queries` complete placed at every specialization, with its pops: the cap's and the flags' words, the distinct positions' count, its opened positions' entries and its repeats'.
+  `level_queries` complete placed at every specialization, with its pops: the cap's and the flags' words, then its
+  paths' entries.
 -/
 
 module
@@ -28,7 +29,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 /-!
 # `level_queries`, placed with its pops
 
-`LqProof`'s walk with `kidsFromInPE_of_kidsEPE` and `relAtInPE_of_walk`: the eq table is `level_queries`' own buffer, `verify_merkle_cap` pops nothing (`mc_noWit`), `opening_queries` its opened positions' entries (`OqCompleteDEP`), `level_repeats` its repeats' (`level_repeats_completeAtEP`), the final level's `final_folds` nothing, and the body the cap's and the flags' heap words and the hinted count (`lq_splice`, `words_heap_of_reads`).
+`LqProof`'s walk with `kidsFromInPE_of_kidsEPE` and `relAtInPE_of_walk`: the eq table is `level_queries`' own buffer, `verify_merkle_cap` pops nothing (`mc_noWit`), `opening_queries` its paths' entries (`OqCompleteDEP`), the final level's `final_folds` nothing, and the body the cap's and the flags' heap words (`lq_splice`, `words_heap_of_reads`).
 
 * `eqTabW`, `eqTreeA_complete`: the eq table's honest words, and its statements holding at their values (`eqVals`);
 * `lqHV`, `lq_vals`: the head's and the calls' honest values, where the walk reads them;
@@ -37,7 +38,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 * `LqAtEP`: `level_queries` at an entry of `lqTable`, placed, popping `lqPopsE`, by a tree of exactly `lqN` words;
   `LqAtEPE`: by a tree every node of which satisfies a node predicate `Qn`;
 * `lq_placedEPE`: one specialization, from its callees' placed statements, `Qn` at its node and at every valid tree
-  of `verify_merkle_cap` on its meaning, of `level_repeats` and of `final_folds`.
+  of `verify_merkle_cap` on its meaning and of `final_folds`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -243,92 +244,69 @@ theorem eqTreeA_complete {C : CallRel} {rd : Reader} {σ : Val} {al : List E} {n
 
 /-! ## The body's parts and its honest values -/
 
-/-- `level_queries`' calls after its head (`lqBodyR`): `opening_queries`, `g^q / g^D` repeats, `level_repeats`,
-at the final level `final_folds`. -/
+/-- `level_queries`' calls after its head (`lqBodyR`): `opening_queries`, at the final level `final_folds`. -/
 def lqCallsB (q base folds leaf d cd mu fin : ℕ) : List Stmt :=
-  [.call (oqName base folds leaf (d - cd))
-      [.n (lqCapL q base folds cd), .n (lqFlagsL q base folds cd), .n (lqEqw q base folds cd), .n 3, .n 5,
-        .n (lqItersG (eqEnd folds)), .n (lqOddG q base folds cd), .n (lqLast q base folds cd), .n 4] [],
-    osCst (lqE q base folds cd) (gw q),
-    osMul (lqE q base folds cd) (lqE q base folds cd + 1) (lqDistinct q base folds cd),
-    osCst (lqE q base folds cd + 2) (gw (q - 1)),
-    .call levelRepeatsName [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)] []] ++
-  (if fin = 1 then [osCst (lqE q base folds cd + 3) (gw q),
-    .call (finalFoldsName mu) [.n 3, .n 2, .n (lqE q base folds cd + 3)] []] else [])
+  [.call (oqName base folds leaf (d - cd)) (lqOqArgsV q base folds cd) []] ++
+  (if fin = 1 then [osCst (lqE q base folds cd) (gw q),
+    .call (finalFoldsName mu) [.n 3, .n 2, .n (lqE q base folds cd)] []] else [])
 
 /-- The root copied to `level_queries`' first returned values. -/
 def lqCpB (q base folds cd fin : ℕ) : List Stmt :=
-  [osCp (lqE q base folds cd + 3 + fin) (lqRoot base (eqEnd folds)),
-    osCp (lqE q base folds cd + 3 + fin + 1) (lqRoot base (eqEnd folds) + 1)]
+  [osCp (lqE q base folds cd + fin) (lqRoot (eqEnd folds)),
+    osCp (lqE q base folds cd + fin + 1) (lqRoot (eqEnd folds) + 1)]
 
 /-- `λ^q` by square and multiply, copied to the last returned value. -/
 def lqPwB (q base folds cd fin : ℕ) : List Stmt :=
-  (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + 3 + fin + 2)).1 ++
-    [osCp (lqE q base folds cd + 3 + fin + 2 + osPowLen q)
-      (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + 3 + fin + 2)).2]
+  (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + fin + 2)).1 ++
+    [osCp (lqE q base folds cd + fin + 2 + osPowLen q)
+      (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + fin + 2)).2]
 
 theorem lqPreB_split (q base folds leaf d cd mu fin : ℕ) :
     lqPreB q base folds leaf d cd mu fin = eqTreeT folds ++ (lqHead q base folds cd (eqEnd folds)).1 ++
       lqCallsB q base folds leaf d cd mu fin ++ lqCpB q base folds cd fin ++ lqPwB q base folds cd fin := by
-  simp only [lqPreB, lqBodyR, lqCallsB, lqCpB, lqPwB, List.append_assoc]
+  simp only [lqPreB, lqBodyR, lqCallsB, lqCpB, lqPwB, lqOqArgsV, List.append_assoc]
 
 /-- The honest values of `level_queries`' head and calls, from the first value past the eq table: the
-buffers' sizes and pointers, the hinted counts `g^N` (and `g^odd` at level 0), the range check's words
-`rc`, the root, the cap's leaves' and their flags' pointers, the eq table's last row, the repeats' count
-`g^R`, the root again. -/
-noncomputable def lqHV (base fin folds cd q N odd R : ℕ) (rc : E × E × E) (TAB CAP FL r0 r1 : E) : List E :=
-  [gw (4 * 2 ^ cd), CAP, gw (2 ^ (cd + 1)), FL, gen ^ N] ++
-    (if base = 1 then [gen ^ odd, gen ^ N * gen ^ N, gen ^ N * gen ^ N * gen ^ odd] else []) ++
-    [gw (ligPosCap - 1), rc.1, rc.2.1, rc.2.2, r0, r1, gw (2 ^ (cd + 1)), CAP * gw (2 ^ (cd + 1)),
+buffers' sizes and pointers, the root, the cap's leaves' and their flags' pointers, the eq table's last row,
+`opening_queries`' counts `g^N` and `g^odd`, `g^(q - 1)`, at the final level `g^q`, the root again. -/
+noncomputable def lqHV (fin folds cd q N odd : ℕ) (TAB CAP FL r0 r1 : E) : List E :=
+  [gw (4 * 2 ^ cd), CAP, gw (2 ^ (cd + 1)), FL, r0, r1, gw (2 ^ (cd + 1)), CAP * gw (2 ^ (cd + 1)),
       gw (2 ^ cd), FL * gw (2 ^ cd)] ++
     (if 2 ^ folds - 2 = 0 then [] else [gw (2 ^ folds - 2), TAB * gw (2 ^ folds - 2)]) ++
-    (if base = 1 then [] else [gw 0]) ++ [gw (q - 1), gw q, gen ^ R, gw (q - 1)] ++
-    (if fin = 1 then [gw q] else []) ++ [r0, r1]
-
-/-- The distinct positions' count's entry, as the head hints it. -/
-def lqCountE (σ : Val) (base o : ℕ) : List Pop :=
-  [("merkle_distinct", if base = 1 then [σ (.n (o + 4)), σ (.n (o + 5))] else [σ (.n (o + 4))])]
+    [gw N, gw odd, gw (q - 1)] ++ (if fin = 1 then [gw q] else []) ++ [r0, r1]
 
 theorem gw_zero_one : gw 0 = 1 := by rw [Whir.gw_eq (by decide : (0 : ℕ) < u128Bound), pow_zero]
 
 /-- **The head and the calls hold at the honest values**, and read them where the walk does. -/
-theorem lq_vals {q base folds leaf d cd mu fin N odd R : ℕ} (hb : base ≤ 1) (hf : fin ≤ 1) {rd : Reader}
-    {σ : Val} {hP qP zeros tP TAB CAP FL r0 r1 : E} {rc : E × E × E}
+theorem lq_vals {q base folds leaf d cd mu fin N odd : ℕ} (hb : base ≤ 1) (hf : fin ≤ 1) {rd : Reader}
+    {σ : Val} {hP qP zeros tP TAB CAP FL r0 r1 : E} (hN : N = lqIters q base) (hO : odd = lqOdd q base)
     (p2 : σ (.n 2) = hP) (p3 : σ (.n 3) = qP) (p4 : σ (.n 4) = zeros) (p5 : σ (.n 5) = tP)
     (h7 : σ (.n 7) = TAB)
-    (hH : (List.range (lqHV base fin folds cd q N odd R rc TAB CAP FL r0 r1).length).map
-      (fun c ↦ σ (.n (eqEnd folds + c))) = lqHV base fin folds cd q N odd R rc TAB CAP FL r0 r1)
-    (c1 : LoadHolds rd (gen ^ N) 0 rc.2.1) (c2 : gw (ligPosCap - 1) = gen ^ N * rc.1)
-    (c3 : LoadHolds rd rc.1 0 rc.2.2)
-    (hdiv : gw q = gen ^ R * (if base = 1 then gen ^ N * gen ^ N * gen ^ odd else gen ^ N)) :
+    (hH : (List.range (lqHV fin folds cd q N odd TAB CAP FL r0 r1).length).map
+      (fun c ↦ σ (.n (eqEnd folds + c))) = lqHV fin folds cd q N odd TAB CAP FL r0 r1) :
     AllOk (fun _ _ _ ↦ True) rd σ ((lqHead q base folds cd (eqEnd folds)).1 ++
       lqCallsB q base folds leaf d cd mu fin ++ lqCpB q base folds cd fin) ∧
     σ (.n (eqEnd folds)) = gw (4 * 2 ^ cd) ∧ σ (.n (lqCap (eqEnd folds))) = CAP ∧
     σ (.n (eqEnd folds + 2)) = gw (2 ^ (cd + 1)) ∧ σ (.n (lqFlags (eqEnd folds))) = FL ∧
-    [V.n (lqRoot base (eqEnd folds)), .n (lqRoot base (eqEnd folds) + 1)].map σ = [r0, r1] ∧
+    [V.n (lqRoot (eqEnd folds)), .n (lqRoot (eqEnd folds) + 1)].map σ = [r0, r1] ∧
     (lqOqArgsV q base folds cd).map σ = [CAP * gw (2 ^ (cd + 1)), FL * gw (2 ^ cd), TAB * gw (2 ^ folds - 2),
-      qP, tP, gen ^ N, if base = 1 then gen ^ odd else gw 0, gw (q - 1), zeros] ∧
-    [V.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)].map σ = [qP, gen ^ R, gw (q - 1)] ∧
-    (fin = 1 → [V.n 3, .n 2, .n (lqE q base folds cd + 3)].map σ = [qP, hP, gw q]) ∧
-    [V.n (lqE q base folds cd + 3 + fin), .n (lqE q base folds cd + 3 + fin + 1)].map σ = [r0, r1] ∧
-    lqCountE σ base (eqEnd folds) = [("merkle_distinct", if base = 1 then [gen ^ N, gen ^ odd] else [gen ^ N])] := by
+      qP, tP, gw N, gw odd, gw (q - 1), zeros] ∧
+    (fin = 1 → [V.n 3, .n 2, .n (lqE q base folds cd)].map σ = [qP, hP, gw q]) ∧
+    [V.n (lqE q base folds cd + fin), .n (lqE q base folds cd + fin + 1)].map σ = [r0, r1] := by
+  subst hN hO
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb with rfl | rfl <;>
     rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hf with rfl | rfl <;>
     by_cases hw : 2 ^ folds - 2 = 0 <;>
     simp [lqHV, hw, List.range_succ] at hH <;>
-    simp [lqHead, lqCallsB, lqCpB, lqRoot, lqHeadLen, eqwT, hw, lqOqArgsV, lqE, lqCountE, lqCapL, lqFlagsL,
-      lqEqw, lqOddG, lqLast, lqDistinct, hH, p2, p3, p4, p5, h7, allOk_cons, allOk_nil, Whir.StmtOk, Atom.Holds,
-      osCst, osCp, osMul, osHeap, gw_zero_one, c1, c3] <;>
-    exact ⟨by simpa using c2, by simpa using hdiv⟩
+    simp [lqHead, lqCallsB, lqCpB, lqRoot, eqwT, hw, lqOqArgsV, lqE,
+      hH, p2, p3, p4, p5, h7, allOk_cons, allOk_nil, Whir.StmtOk, Atom.Holds, osCst, osCp, osMul, osHeap,
+      gw_zero_one]
 
-theorem lqHV_length {base fin : ℕ} (hb : base ≤ 1) (hf : fin ≤ 1) (folds cd q N odd R : ℕ) (rc : E × E × E)
-    (TAB CAP FL r0 r1 : E) :
-    eqEnd folds + (lqHV base fin folds cd q N odd R rc TAB CAP FL r0 r1).length =
-      lqE q base folds cd + 3 + fin + 2 := by
-  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb with rfl | rfl <;>
-    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hf with rfl | rfl <;>
+theorem lqHV_length {base fin : ℕ} (hf : fin ≤ 1) (folds cd q N odd : ℕ) (TAB CAP FL r0 r1 : E) :
+    eqEnd folds + (lqHV fin folds cd q N odd TAB CAP FL r0 r1).length = lqE q base folds cd + fin + 2 := by
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hf with rfl | rfl <;>
     by_cases hw : 2 ^ folds - 2 = 0 <;>
-    simp [lqHV, hw, lqE, lqHead, lqRoot, lqHeadLen, eqwT]
+    simp [lqHV, hw, lqE, lqHead, lqRoot, eqwT]
 
 /-! ## The body's entries -/
 
@@ -363,9 +341,9 @@ def capPops (rd : Reader) (σ : Val) (cd o : ℕ) : List Pop :=
   [("merkle_caps", Dest.words rd σ (.heap (.n (lqCap o)) 0 (4 * 2 ^ cd))),
     ("merkle_cap_active", Dest.words rd σ (.heap (.n (lqFlags o)) 0 (2 ^ (cd + 1))))]
 
-/-- `level_queries`' head pops the cap, its flags and the count, then its cap check's entries. -/
+/-- `level_queries`' head pops the cap and its flags, then its cap check's entries. -/
 theorem lqHead_splice (q base folds cd o : ℕ) (kc : List Pop) :
-    SplicePops rd σ (lqHead q base folds cd o).1 [kc] (capPops rd σ cd o ++ lqCountE σ base o ++ kc) := by
+    SplicePops rd σ (lqHead q base folds cd o).1 [kc] (capPops rd σ cd o ++ kc) := by
   have h0 : SplicePops rd σ (osHeap (4 * 2 ^ cd) o ++
       [.atom (.hint (.witness "merkle_caps" (.heap (.n (lqCap o)) 0 (4 * 2 ^ cd))))] ++
       osHeap (2 ^ (cd + 1)) (o + 2) ++
@@ -374,78 +352,54 @@ theorem lqHead_splice (q base folds cd o : ℕ) (kc : List Pop) :
     SplicePops.congr_pops ((((SplicePops.of_fallPops (fallPops_noWit σ rfl)).append
       (SplicePops.of_fallPops (FallPops.atom _))).append (SplicePops.of_fallPops (fallPops_noWit σ rfl))).append
       (SplicePops.of_fallPops (FallPops.atom _))) (by simp [capPops, Atom.pops, Hint.pops])
-  have hw := eqwT_noWit folds (lqRoot base o + 2 + 4)
+  have hw := eqwT_noWit folds (lqRoot o + 2 + 4)
   have hc := SplicePops.call (rd := rd) (σ := σ) (merkleCapName cd) [.n (lqCap o), .n (lqFlags o)]
-    [.n (lqRoot base o), .n (lqRoot base o + 1)] kc
-  have hm : SplicePops rd σ ([osCst (lqRoot base o + 2) (gw (2 ^ (cd + 1))),
-      osMul (lqRoot base o + 2 + 1) (lqCap o) (lqRoot base o + 2), osCst (lqRoot base o + 2 + 2) (gw (2 ^ cd)),
-      osMul (lqRoot base o + 2 + 3) (lqFlags o) (lqRoot base o + 2 + 2)] ++ (eqwT folds (lqRoot base o + 2 + 4)).1) []
-      [] := SplicePops.of_fallPops (fallPops_noWit σ (by rw [noWit_append, hw]; rfl))
-  by_cases hb : base = 1
-  · have hd := SplicePops.of_fallPops (rd := rd) (σ := σ)
-      (FallPops.atom (.hint (.witness "merkle_distinct" (.stack [.n (o + 4), .n (o + 5)]))))
-    have hr : SplicePops rd σ [osMul (o + 6) (o + 4) (o + 4), osMul (o + 7) (o + 6) (o + 5),
-        osCst (o + 5 + lqHeadLen base) (gw (ligPosCap - 1)),
-        .atom (.rangeCheck (.n (o + 4)) (.n (o + 6 + lqHeadLen base)) (.n (o + 7 + lqHeadLen base))
-          (.n (o + 8 + lqHeadLen base)) (.n (o + 5 + lqHeadLen base)))] [] [] :=
-      SplicePops.of_fallPops (fallPops_noWit σ rfl)
-    have ht : SplicePops rd σ [osCst (eqwT folds (lqRoot base o + 2 + 4)).2.2 (gw (q - 1))] [] [] :=
-      SplicePops.of_fallPops (fallPops_noWit σ rfl)
-    have h := (((((h0.append hd).append hr).append hc).append hm).append ht)
-    refine SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqHead, hb, List.append_assoc] using h)
-      (by simp)) (by simp [lqCountE, hb, Atom.pops, Hint.pops, Dest.words])
-  · have hd := SplicePops.of_fallPops (rd := rd) (σ := σ)
-      (FallPops.atom (.hint (.witness "merkle_distinct" (.stack [.n (o + 4)]))))
-    have hr : SplicePops rd σ [osCst (o + 5 + lqHeadLen base) (gw (ligPosCap - 1)),
-        .atom (.rangeCheck (.n (o + 4)) (.n (o + 6 + lqHeadLen base)) (.n (o + 7 + lqHeadLen base))
-          (.n (o + 8 + lqHeadLen base)) (.n (o + 5 + lqHeadLen base)))] [] [] :=
-      SplicePops.of_fallPops (fallPops_noWit σ rfl)
-    have ht : SplicePops rd σ [osCst (eqwT folds (lqRoot base o + 2 + 4)).2.2 (gw 0),
-        osCst ((eqwT folds (lqRoot base o + 2 + 4)).2.2 + 1) (gw (q - 1))] [] [] :=
-      SplicePops.of_fallPops (fallPops_noWit σ rfl)
-    have h := (((((h0.append hd).append hr).append hc).append hm).append ht)
-    refine SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqHead, hb, List.append_assoc] using h)
-      (by simp)) (by simp [lqCountE, hb, Atom.pops, Hint.pops, Dest.words])
+    [.n (lqRoot o), .n (lqRoot o + 1)] kc
+  have hm : SplicePops rd σ ([osCst (lqRoot o + 2) (gw (2 ^ (cd + 1))),
+      osMul (lqRoot o + 2 + 1) (lqCap o) (lqRoot o + 2), osCst (lqRoot o + 2 + 2) (gw (2 ^ cd)),
+      osMul (lqRoot o + 2 + 3) (lqFlags o) (lqRoot o + 2 + 2)] ++ (eqwT folds (lqRoot o + 2 + 4)).1 ++
+      [osCst (eqwT folds (lqRoot o + 2 + 4)).2.2 (gw (lqIters q base)),
+        osCst ((eqwT folds (lqRoot o + 2 + 4)).2.2 + 1) (gw (lqOdd q base)),
+        osCst ((eqwT folds (lqRoot o + 2 + 4)).2.2 + 2) (gw (q - 1))]) [] [] :=
+    SplicePops.of_fallPops (fallPops_noWit σ (by rw [noWit_append, noWit_append, hw]; rfl))
+  have h := (h0.append hc).append hm
+  exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqHead, List.append_assoc] using h) (by simp))
+    (by simp)
 
 /-- `level_queries`' calls after its head pop their callees' entries, the final level's last. -/
-theorem lqCallsB_splice (q base folds leaf d cd mu fin : ℕ) (ko kr : List Pop)
+theorem lqCallsB_splice (q base folds leaf d cd mu fin : ℕ) (ko : List Pop)
     (kfs : List (List Pop)) (hk : kfs.length = if fin = 1 then 1 else 0) :
-    SplicePops rd σ (lqCallsB q base folds leaf d cd mu fin) (ko :: kr :: kfs) (ko ++ kr ++ kfs.flatten) := by
-  have h1 := ((SplicePops.call (rd := rd) (σ := σ) (oqName base folds leaf (d - cd)) (lqOqArgsV q base folds cd) []
-    ko).append (SplicePops.of_fallPops (ss := [osCst (lqE q base folds cd) (gw q),
-      osMul (lqE q base folds cd) (lqE q base folds cd + 1) (lqDistinct q base folds cd),
-      osCst (lqE q base folds cd + 2) (gw (q - 1))]) (fallPops_noWit σ rfl))).append
-    (SplicePops.call levelRepeatsName [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)] [] kr)
+    SplicePops rd σ (lqCallsB q base folds leaf d cd mu fin) (ko :: kfs) (ko ++ kfs.flatten) := by
+  have h1 := SplicePops.call (rd := rd) (σ := σ) (oqName base folds leaf (d - cd)) (lqOqArgsV q base folds cd) []
+    ko
   by_cases hfin : fin = 1
   · obtain ⟨kf, rfl⟩ : ∃ kf, kfs = [kf] := by
       rw [ite_eq_left hfin] at hk
       match kfs, hk with
       | [kf], _ => exact ⟨kf, rfl⟩
-    have h2 := (h1.append (SplicePops.of_fallPops (ss := [osCst (lqE q base folds cd + 3) (gw q)])
+    have h2 := (h1.append (SplicePops.of_fallPops (ss := [osCst (lqE q base folds cd) (gw q)])
       (fallPops_noWit σ rfl))).append
-      (SplicePops.call (finalFoldsName mu) [.n 3, .n 2, .n (lqE q base folds cd + 3)] [] kf)
+      (SplicePops.call (finalFoldsName mu) [.n 3, .n 2, .n (lqE q base folds cd)] [] kf)
     simp only [lqCallsB, hfin, ↓reduceIte]
-    exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqOqArgsV] using h2) (by simp)) (by simp)
+    exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa using h2) (by simp)) (by simp)
   · obtain rfl : kfs = [] := List.length_eq_zero_iff.mp (by rw [hk, ite_eq_right hfin])
     simp only [lqCallsB, hfin, ↓reduceIte]
-    exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa [lqOqArgsV] using h1) (by simp)) (by simp)
+    exact SplicePops.congr_pops (SplicePops.congr_ks (by simpa using h1) (by simp)) (by simp)
 
-/-- **`level_queries`' events pop the cap, its flags and the count, then its callees' entries.** -/
+/-- **`level_queries`' events pop the cap and its flags, then its callees' entries.** -/
 theorem lq_splice {q base folds leaf d cd mu fin : ℕ} (hfo : 1 ≤ folds) {fn : Fn}
     (hb : fn.body = lqBody q base folds leaf d cd mu fin) {es : List Ev} {vs : List V}
-    (hw : walk σ fn.body = .ret es vs) (kc ko kr : List Pop) (kfs : List (List Pop))
+    (hw : walk σ fn.body = .ret es vs) (kc ko : List Pop) (kfs : List (List Pop))
     (hk : kfs.length = if fin = 1 then 1 else 0) :
-    splice rd σ es (kc :: ko :: kr :: kfs) =
-      capPops rd σ cd (eqEnd folds) ++ lqCountE σ base (eqEnd folds) ++ kc ++ ko ++ kr ++ kfs.flatten := by
+    splice rd σ es (kc :: ko :: kfs) = capPops rd σ cd (eqEnd folds) ++ kc ++ ko ++ kfs.flatten := by
   have h := ((((SplicePops.of_fallPops (ss := eqTreeT folds) (rd := rd) (fallPops_noWit σ (eqTreeT_noWit hfo))).append
       (lqHead_splice q base folds cd (eqEnd folds) kc)).append
-      (lqCallsB_splice q base folds leaf d cd mu fin ko kr kfs hk)).append
+      (lqCallsB_splice q base folds leaf d cd mu fin ko kfs hk)).append
       (SplicePops.of_fallPops (ss := lqCpB q base folds cd fin) (fallPops_noWit σ rfl))).append
       (SplicePops.of_fallPops (ss := lqPwB q base folds cd fin)
         (fallPops_noWit σ (by rw [lqPwB, noWit_append, osPowSteps_noWit]; rfl)))
-  have h' := SplicePops.congr_pops (SplicePops.congr_ks h (ks' := kc :: ko :: kr :: kfs) (by simp))
-    (q := capPops rd σ cd (eqEnd folds) ++ lqCountE σ base (eqEnd folds) ++ kc ++ ko ++ kr ++ kfs.flatten)
-    (by simp)
+  have h' := SplicePops.congr_pops (SplicePops.congr_ks h (ks' := kc :: ko :: kfs) (by simp))
+    (q := capPops rd σ cd (eqEnd folds) ++ kc ++ ko ++ kfs.flatten) (by simp)
   rw [splice_of_body (ys := [.ret ((lqRetsB q base folds leaf d cd mu fin).map V.n)]) (es' := [])
     (vs' := (lqRetsB q base folds leaf d cd mu fin).map V.n)
     (by rw [hb, lqBody_pre, lqPreB_split]) h' (by simp [walk, walk1, Out.seq]) rfl hw]
@@ -519,7 +473,7 @@ def OqCompleteDEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop fi
       OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
         (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex eeqw))
         (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) alphas
-        slot tie qs rows sibs eb (oqCount odd s.base N)) →
+        slot tie qs rows sibs eb odd (oqCount odd s.base N)) →
     CompleteAtEPE fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
         ofK (Parameters.addressOfIndex eeqw), ofK (Parameters.addressOfIndex equeries),
@@ -539,13 +493,13 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (q base folds leaf d cd mu fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
-    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
-    (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
+    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
+    (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
-    LqCaps s cd D capW flW r0 r1 qs rows sibs →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
+    LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
@@ -553,21 +507,21 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
       [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
         ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
-      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
-      (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
+      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z)
+      (fun _ => lqPopsE s q z capW flW slot tie qs rows sibs)
 
 /-- **`LqAtEP` by a tree every node of which satisfies `Qn`.** -/
 def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
     (q base folds leaf d cd mu fin : ℕ) (Qn : FnId → Val → Prop) : Prop :=
   let s := lqOqS base folds leaf d cd
   ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
-    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
-    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
-    (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
+    (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (slot tie qs : ℕ → ℕ)
+    (rows : ℕ → List K) (sibs : ℕ → List Digest256) (capW flW : List E) (r0 r1 : E) (z : ℕ)
+    (zeros : E),
     alphas.length = s.folds →
-    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
-    LqCaps s cd D capW flW r0 r1 qs rows sibs →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < q, (rows j).take z = List.replicate z 0) →
+    LqStatic s cd q mu fin alphas hsv pq mk fd slot tie qs rows sibs →
+    LqCaps s cd q capW flW r0 r1 qs rows sibs →
     LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
       LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
@@ -575,23 +529,23 @@ def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : F
       [lam, ofK (addressOfIndex ealphas), if fin = 1 then ofK (addressOfIndex ehs) else 0,
         ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
-      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
-      (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn
+      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z)
+      (fun _ => lqPopsE s q z capW flW slot tie qs rows sibs) Qn
 
 theorem LqAtEPE.toEP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
     {q base folds leaf d cd mu fin : ℕ} {Qn : FnId → Val → Prop}
     (h : LqAtEPE fs cert κ name q base folds leaf d cd mu fin Qn) :
     LqAtEP fs cert κ name q base folds leaf d cd mu fin :=
-  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
-    z zeros h1 h2 h3 h4 h5 h6 ↦
-  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
-    zeros h1 h2 h3 h4 h5 h6).toEP
+  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z zeros
+    h1 h2 h3 h4 h5 h6 ↦
+  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs capW flW r0 r1 z zeros
+    h1 h2 h3 h4 h5 h6).toEP
 
 /-! ## One specialization -/
 
 /-- **`level_queries` at one specialization, placed, with its pops, by exactly `lqN` words, every node satisfying
 `Qn`**, from its callees' placed statements: `Qn` at its node, and at every node of a valid tree of
-`verify_merkle_cap` on its meaning, of `level_repeats` and of `final_folds`. -/
+`verify_merkle_cap` on its meaning and of `final_folds`. -/
 theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ) {name : FnId}
     {q base folds leaf d cd mu fin : ℕ} {Qn : FnId → Val → Prop}
     (hlq : FnIs name (osParams 6) (lqBody q base folds leaf d cd mu fin))
@@ -600,12 +554,10 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     (hqn : ∀ σ, Qn name σ)
     (hqc : ∀ rd args rets, MeaningVerifyMerkleCap cd rd args rets → ∀ t : Tree, t.name = merkleCapName cd →
       t.Valid coreProgram rd args rets → t.Every Qn)
-    (hqr : ∀ rd args rets (t : Tree), t.name = levelRepeatsName → t.Valid coreProgram rd args rets → t.Every Qn)
     (hqf : fin = 1 → ∀ rd args rets (t : Tree), t.name = finalFoldsName mu →
       t.Valid coreProgram rd args rets → t.Every Qn)
     (hff : fin = 1 → FnIs (finalFoldsName mu) (osParams 3) (Whir.ffBody (ffLoopK mu)) ∧
-      FnIs (ffLoopK mu) (osParams 4) (Whir.ffLoopBody mu (ffLoopK mu)) ∧
-      1 ≤ mu ∧ finalFoldsName mu ≠ levelRepeatsName)
+      FnIs (ffLoopK mu) (osParams 4) (Whir.ffLoopBody mu (ffLoopK mu)) ∧ 1 ≤ mu)
     (hbase : (lqOqS base folds leaf d cd).base = base) (hsf : (lqOqS base folds leaf d cd).folds = folds)
     (hb01 : base ≤ 1) (hcd8 : cd ≤ 8) (hK : osKindOf (merkleCapName cd) = some (.cap cd))
     (hpw : digitsVal (osPowDigits q) 1 = q) (hq1 : 1 ≤ q) (hqcap : q < ligPosCap) (hfin01 : fin ≤ 1)
@@ -614,33 +566,26 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   unfold LqAtEPE
   simp only [lqOqS, lqOqN] at hoq hbase hsf ⊢
   generalize hsh : (oqShapeOf (oqName base folds leaf (d - cd))).oq = s at hoq hbase hsf ⊢
-  intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener
+  intro Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd slot tie qs rows sibs
     capW flW r0 r1 z zeros hrl hz hst hcaps hreg hmem
   refine CompleteAtEPE.of_eq fun fp ↦ ?_
   obtain ⟨fn, hf, hps, hb⟩ := hlq
   have hnl : coreProgram.loop name = false := lq_notLoop hf hb
-  obtain ⟨hD1, hDq, hOst, hslot, hrep, hfinS⟩ := hst
+  obtain ⟨hOst, hslot, hfinS⟩ := hst
   obtain ⟨hcapL, hflL, hvmc, hcells⟩ := hcaps
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hreg
   have hal : alphas.length = folds := hrl.trans hsf
-  obtain ⟨N, hNdef⟩ : ∃ N, N = lqIters base D := ⟨_, rfl⟩
-  obtain ⟨odd, hodddef⟩ : ∃ o, o = lqOdd base D := ⟨_, rfl⟩
-  obtain ⟨R, hRdef⟩ : ∃ R, R = q - D := ⟨_, rfl⟩
-  have hcnt : oqCount odd s.base N = D := by rw [hbase, hNdef, hodddef]; exact oqCount_lq hb01 D
-  have hND : N + N * base + odd = D := by
-    rw [hNdef, hodddef, lqIters, lqOdd]
-    have := Nat.div_add_mod D (1 + base)
-    rw [Nat.add_mul, Nat.one_mul] at this
-    rw [Nat.mul_comm]; omega
+  obtain ⟨N, hNdef⟩ : ∃ N, N = lqIters q base := ⟨_, rfl⟩
+  obtain ⟨odd, hodddef⟩ : ∃ o, o = lqOdd q base := ⟨_, rfl⟩
+  have hcnt : oqCount odd s.base N = q := by rw [hbase, hNdef, hodddef]; exact oqCount_lq q _
   have hoddle : odd ≤ s.base := by
     rw [hbase, hodddef, lqOdd]
-    have := Nat.mod_lt D (show 0 < 1 + base by omega)
-    omega
+    split
+    · have := Nat.mod_lt q (show 0 < 2 by omega); omega
+    · omega
+  have hNle : N ≤ q := by rw [hNdef, lqIters]; split <;> omega
   have hcap11 : ligPosCap ≤ 2 ^ 11 := by decide
   have hκ2 : (2 : ℕ) ^ 11 ≤ 2 ^ κ := Nat.pow_le_pow_right (by omega) hκ
-  have hNle : N ≤ D := by
-    have : N * base ≥ 0 := Nat.zero_le _
-    omega
   have hf7 : 2 ^ folds ≤ 2 ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
   have hf2 : 2 ≤ 2 ^ folds := Nat.le_self_pow (by omega) 2
   have hfs : 2 ^ (folds + 1) = 2 * 2 ^ folds := by rw [pow_succ]; ring
@@ -682,18 +627,13 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   have hgeq : gw (2 ^ folds - 2) = gen ^ (2 ^ folds - 2) := Whir.gw_eq (by rw [hU]; omega)
   have hgq1 : gw (q - 1) = gen ^ (q - 1) := Whir.gw_eq (by rw [hU]; omega)
   have hgq : gw q = gen ^ q := Whir.gw_eq (by rw [hU]; omega)
-  have hgK : gw (ligPosCap - 1) = gen ^ (ligPosCap - 1) := Whir.gw_eq (by rw [hU]; omega)
-  have hg0 : gw 0 = gen ^ odd ∨ base = 1 := by
-    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb01 with rfl | rfl
-    · left
-      have : odd = 0 := by omega
-      rw [this, pow_zero]; exact gw_zero_one
-    · exact Or.inr rfl
+  have hgN : gw N = gen ^ N := Whir.gw_eq (by rw [hU]; omega)
+  have hodd1 : odd ≤ 1 := by rw [hodddef, lqOdd]; split <;> omega
+  have hgodd : gw odd = gen ^ odd := Whir.gw_eq (by rw [hU]; omega)
   -- the callees
   set kv : Kid := ⟨vmcN, true, [CAP, FL], capsL, Returns [r0, r1]⟩ with hkv
   set ko : Kid := ⟨oqn, true, [ofK (addressOfIndex ecap), ofK (addressOfIndex eflags),
     ofK (addressOfIndex eeqw), qP, tP, gen ^ N, gen ^ odd, gen ^ (q - 1), zeros], Lin ++ ownL, Returns []⟩ with hko
-  set kr : Kid := ⟨levelRepeatsName, true, [qP, gen ^ R, gen ^ (q - 1)], Lin, Returns []⟩ with hkr
   set kf : Kid := ⟨ffn, true, [qP, hP, gen ^ q], Lin, Returns []⟩ with hkf
   have hkvDP : CompleteAtEPE fs cert κ vmcN capsL [CAP, FL] (Returns [r0, r1]) (fs vmcN) (fun _ => []) Qn := by
     refine CompleteAtEP.withEvery ?_ fun rd _ hm t rets' Lout ho' hn hv ↦ ?_
@@ -752,7 +692,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       obtain ⟨n1, n2, n3, n4, n5⟩ := m4 (slot j) hsl
       obtain ⟨e1, e2, e3⟩ := hslot j hj
       obtain ⟨c1, c2, c3⟩ := hcells j hj
-      rw [e1] at n1 n3; rw [e2] at n4; rw [e3] at n5
+      rw [e1] at n1 n3; rw [e2, hbase, ← hodddef] at n4; rw [e3] at n5
       have hnode : qwNode (oqQW qs rows sibs j) s.pd =
           climbD (merkleLeafDigest (rows j)) (qs j) (sibs j) := by
         simp only [qwNode, climbNode, oqQW]
@@ -777,32 +717,10 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
         have := hF (2 ^ cd + qs j / 2 ^ s.pd) (by rw [hflL]; exact hxf)
         rw [List.getElem_eq_getD 0, c3] at this
         exact this
-  have hkrDP : CompleteAtEPE fs cert κ levelRepeatsName Lin [qP, gen ^ R, gen ^ (q - 1)] (Returns [])
-      (lrpN fs R) (fun _ ↦ lrpPops R other opener) Qn := by
-    refine CompleteAtEP.withEvery ?_ fun rd _ _ t rets' _ _ hn hv ↦ hqr rd _ rets' t hn hv
-    · refine level_repeats_completeAtEP fs cert (n := q) (by omega) (by omega)
-        (fun r hr ↦ ⟨(hrep r (hRdef ▸ hr)).1, (hrep r (hRdef ▸ hr)).2.1⟩) (fun rd hl hm r hr ↦ ?_)
-        (fun r hr off hoff ↦ ?_)
-      · obtain ⟨ho', hp', hmo, hmr, hpe, hfe⟩ := hrep r (hRdef ▸ hr)
-        obtain ⟨-, -, -, m4⟩ := hmem rd hl hm
-        obtain ⟨a1, -, -, a4, a5⟩ := m4 (opener r) hp'
-        obtain ⟨b1, -, -, b4, b5⟩ := m4 (other r) ho'
-        rw [hmo] at a4; rw [hmr] at b4; rw [hpe] at b1; rw [hfe] at b5
-        exact ⟨a4, b4, ⟨_, a1, b1⟩, _, a5, b5⟩
-      · obtain ⟨ho', hp', -⟩ := hrep r (hRdef ▸ hr)
-        obtain ⟨a1, -, a3, a4, -⟩ := hr4 (opener r) hp'
-        obtain ⟨b1, -, b3, b4, -⟩ := hr4 (other r) ho'
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hoff
-        rcases hoff with rfl | rfl | rfl
-        · exact ⟨a1, b1⟩
-        · exact ⟨by rw [Nat.add_assoc, Nat.add_comm (opener r)]; exact a3,
-            by rw [Nat.add_assoc, Nat.add_comm (other r)]; exact b3⟩
-        · exact ⟨by rw [Nat.add_assoc, Nat.add_comm (opener r)]; exact a4,
-            by rw [Nat.add_assoc, Nat.add_comm (other r)]; exact b4⟩
   have hkfDP : fin = 1 → CompleteAtEPE fs cert κ ffn Lin [qP, hP, gen ^ q] (Returns [])
       (lqFfN fs q mu fin) (fun _ ↦ []) Qn := by
     intro hfin
-    obtain ⟨hf1, hf2, hmu, -⟩ := hff hfin
+    obtain ⟨hf1, hf2, hmu⟩ := hff hfin
     obtain ⟨hlen, hfd⟩ := hfinS hfin
     have ehP : hP = ofK (addressOfIndex ehs) := by simp only [hhP, hfin, ↓reduceIte]
     rw [lqFfN, ite_eq_left hfin, ehP]
@@ -818,18 +736,14 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   set nsK : Kid → ℕ := fun k ↦ if k.args.length = 2 then fs vmcN
     else if k.args.length = 9 then
       oqBound fs oqn (oqLoopOf oqn) s.base N + oqRowsB fs (oqFirstOf oqn) s.base z odd N
-    else if k.f = levelRepeatsName then lrpN fs R else lqFfN fs q mu fin with hnsK
-  have en3 : nsK kr = lrpN fs R := by simp [hnsK, hkr]
-  have en4 : fin = 1 → nsK kf = lqFfN fs q mu fin := fun hfin ↦ by
-    simp [hnsK, hkf, (hff hfin).2.2.2]
+    else lqFfN fs q mu fin with hnsK
+  have en4 : fin = 1 → nsK kf = lqFfN fs q mu fin := fun hfin ↦ by simp [hnsK, hkf]
   obtain ⟨kfs, hkfs⟩ : ∃ l : List Kid, l = if fin = 1 then [kf] else [] := ⟨_, rfl⟩
   obtain ⟨pfs, hpfs⟩ : ∃ l : List (Reader → List Pop), l = if fin = 1 then [fun _ ↦ []] else [] :=
     ⟨_, rfl⟩
-  have hKE : KidsEPE fs cert κ nsK Qn (kv :: ko :: kr :: kfs)
-      ((fun _ => []) :: (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N) ::
-        (fun _ ↦ lrpPops R other opener) :: pfs) := by
-    refine ⟨fun _ ↦ hkvDP, fun _ _ ↦ rfl, fun _ ↦ hkoDP, fun h ↦ by simp [hko] at h,
-      fun _ ↦ en3 ▸ hkrDP, fun h ↦ by simp [hkr] at h, ?_⟩
+  have hKE : KidsEPE fs cert κ nsK Qn (kv :: ko :: kfs)
+      ((fun _ => []) :: (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N) :: pfs) := by
+    refine ⟨fun _ ↦ hkvDP, fun _ _ ↦ rfl, fun _ ↦ hkoDP, fun h ↦ by simp [hko] at h, ?_⟩
     by_cases hfin : fin = 1
     · rw [hkfs, hpfs, ite_eq_left hfin, ite_eq_left hfin]
       exact ⟨fun _ ↦ en4 hfin ▸ hkfDP hfin, fun _ _ ↦ rfl, trivial⟩
@@ -837,32 +751,31 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       trivial
   obtain ⟨LK, outs, hOk, hWK, hDK, -, hKK⟩ := kidsFromInPE_of_kidsEPE (fs := fs) (cert := cert) κ nsK
     _ _ hKE b
-  obtain ⟨NK, hNKd⟩ : ∃ n, n = kidsN fs nsK (kv :: ko :: kr :: kfs) := ⟨_, rfl⟩
+  obtain ⟨NK, hNKd⟩ : ∃ n, n = kidsN fs nsK (kv :: ko :: kfs) := ⟨_, rfl⟩
   rw [← hNKd] at hWK hKK
   have hNK : NK = fs vmcN + ((oqBound fs oqn (oqLoopOf oqn) s.base N +
-      oqRowsB fs (oqFirstOf oqn) s.base z odd N) + (lrpN fs R + lqFfN fs q mu fin)) := by
+      oqRowsB fs (oqFirstOf oqn) s.base z odd N) + lqFfN fs q mu fin) := by
     rw [hNKd]
     by_cases hfin : fin = 1
     · rw [hkfs, ite_eq_left hfin]
-      simp only [kidsN, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, en3, en4 hfin]
-      simp [hnsK, hkv, hko, hkr, hkf]
+      simp only [kidsN, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, en4 hfin]
+      simp [hnsK, hkv, hko]
     · rw [hkfs, ite_eq_right hfin]
-      simp only [kidsN, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, en3]
-      simp [hnsK, hkv, hko, hkr, lqFfN, hfin]
-  have hn : lqN fs name q base folds leaf d cd mu fin z D =
+      simp only [kidsN, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+      simp [hnsK, hkv, hko, lqFfN, hfin]
+  have hn : lqN fs name q base folds leaf d cd mu fin z =
       fs name + (TS + 4 * 2 ^ cd + 2 * 2 ^ cd) + NK := by
     rw [hNK, hvmcN]
     unfold lqN
     simp only [lqOqN]
-    rw [← hoqn, ← hNdef, ← hodddef, ← hRdef, hbase]
+    rw [← hoqn, ← hNdef, ← hodddef, hbase]
     ring
-  obtain ⟨o1, o2, o3, os, rfl⟩ : ∃ o1 o2 o3 os, outs = o1 :: o2 :: o3 :: os := by
+  obtain ⟨o1, o2, os, rfl⟩ : ∃ o1 o2 os, outs = o1 :: o2 :: os := by
     match outs, hOk with
-    | o1 :: o2 :: o3 :: os, _ => exact ⟨o1, o2, o3, os, rfl⟩
-  obtain ⟨ho1, ho2, ho3, hos⟩ := hOk
+    | o1 :: o2 :: os, _ => exact ⟨o1, o2, os, rfl⟩
+  obtain ⟨ho1, ho2, hos⟩ := hOk
   obtain ⟨e11, e12⟩ := ho1 rfl
   obtain ⟨e21, e22⟩ := ho2 rfl
-  obtain ⟨e31, e32⟩ := ho3 rfl
   refine ⟨fs name + (TS + 4 * 2 ^ cd + 2 * 2 ^ cd) + NK, ownL ++ LK, [r0, r1, lam ^ q], [],
     ⟨rfl, rfl⟩, ?_, ?_, hn.symm, fun rd hlow hLm ↦ ?_⟩
   · intro q' hq'
@@ -888,25 +801,15 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
         rcases hx with rfl | rfl | rfl <;> simp only [htabL] <;> omega
     simpa using hc
   -- the honest values
-  have hNlt : N < ligPosCap := by omega
-  obtain ⟨c1, c2, c3⟩ := rc_complete_low hlow (K := ligPosCap) (e := N) (by omega) hNlt
-  rw [← gen_pow_eq_ofK] at c1
-  rw [← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← hgK] at c2
-  have hdiv : gw q = gen ^ R * (if base = 1 then gen ^ N * gen ^ N * gen ^ odd else gen ^ N) := by
-    rw [hgq]
-    rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb01 with rfl | rfl
-    · rw [ite_eq_right (by decide), ← pow_add]; congr 1; omega
-    · rw [ite_eq_left rfl, ← pow_add, ← pow_add, ← pow_add]; congr 1; omega
   set L := osPowLen q with hL
   set PV := lqPowVals lam (osPowDigits q) 1 with hPV
-  set rc := rcLow rd N ligPosCap with hrc
   set L0 : List E := [lam, aP, hP, qP, zeros, tP, gw TS, TAB] with hL0
   set EV := eqVals alphas folds with hEV
-  set HV := lqHV base fin folds cd q N odd R rc TAB CAP FL r0 r1 with hHV
+  set HV := lqHV fin folds cd q N odd TAB CAP FL r0 r1 with hHV
   set σ : Val := Val.ofArgs (L0 ++ EV ++ HV ++ (PV ++ [lam ^ q])) with hσ
   have hL08 : L0.length = 8 := rfl
   have hEl : L0.length + EV.length = o := by rw [ho, ← eqVals_length alphas folds]; rfl
-  have hHl : o + HV.length = lqE q base folds cd + 3 + fin + 2 := lqHV_length hb01 hfin01 _ _ _ _ _ _ _ _ _ _ _ _
+  have hHl : o + HV.length = lqE q base folds cd + fin + 2 := lqHV_length hfin01 _ _ _ _ _ _ _ _ _ _
   have hpl : PV.length = L := by rw [hPV, lqPowVals_length, hL, osPowLen]
   have hv8 : ∀ i < 8, σ (.n i) = L0.getD i 0 := fun i hi ↦ by
     rw [hσ, ofArgs_n, List.getD_append _ _ _ _ (by simp only [List.length_append]; omega),
@@ -932,27 +835,27 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       List.getD_append_right _ _ _ _ (by simp only [List.length_append]; omega)]
     simp only [List.length_append, hEl, Nat.add_sub_cancel_left]
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2, Option.getD_some]
-  have hvP : ∀ j < L, σ (.n (lqE q base folds cd + 3 + fin + 2 + j)) = PV.getD j 0 := fun j hj ↦ by
+  have hvP : ∀ j < L, σ (.n (lqE q base folds cd + fin + 2 + j)) = PV.getD j 0 := fun j hj ↦ by
     rw [hσ, ofArgs_n, List.getD_append_right _ _ _ _ (by simp only [List.length_append]; omega),
       List.getD_append _ _ _ _ (by simp only [List.length_append]; omega)]
     simp only [List.length_append]
-    rw [show lqE q base folds cd + 3 + fin + 2 + j - (L0.length + EV.length + HV.length) = j by omega]
-  have hvk : σ (.n (lqE q base folds cd + 3 + fin + 2 + L)) = lam ^ q := by
+    rw [show lqE q base folds cd + fin + 2 + j - (L0.length + EV.length + HV.length) = j by omega]
+  have hvk : σ (.n (lqE q base folds cd + fin + 2 + L)) = lam ^ q := by
     rw [hσ, ofArgs_n, List.getD_append_right _ _ _ _ (by simp only [List.length_append]; omega),
       List.getD_append_right _ _ _ _ (by simp only [List.length_append]; omega)]
     simp only [List.length_append]
-    rw [show lqE q base folds cd + 3 + fin + 2 + L - (L0.length + EV.length + HV.length) - PV.length = 0 by omega]
+    rw [show lqE q base folds cd + fin + 2 + L - (L0.length + EV.length + HV.length) - PV.length = 0 by omega]
     rfl
   have hpow : AllOk (fun _ _ _ ↦ True) rd σ
-      (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + 3 + fin + 2)).1 ∧
-      σ (.n (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + 3 + fin + 2)).2) = lam ^ q := by
+      (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + fin + 2)).1 ∧
+      σ (.n (osPowSteps 0 (osPowDigits q) 0 (lqE q base folds cd + fin + 2)).2) = lam ^ q := by
     have h := lq_powSteps_complete (C := fun _ _ _ ↦ True) (rd := rd) (σ := σ) 0
-      (osPowDigits q) 0 (lqE q base folds cd + 3 + fin + 2) 1 (by rw [pow_one]) (fun j hj ↦ by
+      (osPowDigits q) 0 (lqE q base folds cd + fin + 2) 1 (by rw [pow_one]) (fun j hj ↦ by
         rw [p0] at hj ⊢; exact hvP j (by rw [← hpl]; exact hj))
     rw [p0, hpw] at h
     exact h
-  obtain ⟨hAH, hvo, hvcap, hvo2, hvfl, hretsV, hargsO, hargsR, hargsF, hretsB, hcountE⟩ :=
-    lq_vals (leaf := leaf) (d := d) (mu := mu) hb01 hfin01 p2 p3 p4 p5 p7 hvH c1 c2 c3 hdiv
+  obtain ⟨hAH, hvo, hvcap, hvo2, hvfl, hretsV, hargsO, hargsF, hretsB⟩ :=
+    lq_vals (leaf := leaf) (d := d) (mu := mu) hb01 hfin01 hNdef hodddef p2 p3 p4 p5 p7 hvH
   have hos' : (fin = 1 → ∃ o4, os = [o4] ∧ o4.1 = [] ∧ o4.2 = []) ∧ (¬ fin = 1 → os = []) := by
     refine ⟨fun hfin ↦ ?_, fun hfin ↦ ?_⟩
     · rw [hkfs, ite_eq_left hfin] at hos
@@ -961,12 +864,6 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     · rw [hkfs, ite_eq_right hfin] at hos
       match os, hos with
       | [], _ => rfl
-  have hodd0 : (if base = 1 then gen ^ odd else gw 0) = gen ^ odd := by
-    rcases hg0 with h | h
-    · split
-      · rfl
-      · exact h
-    · rw [ite_eq_left h]
   -- the memory
   have hLm' : MemL rd (ownL ++ LK ++ Lin) := by simpa using hLm
   have hLin : MemL rd Lin := fun q' hq' ↦ hLm' q' (List.mem_append_right _ hq')
@@ -979,8 +876,8 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
   obtain ⟨hmA, -, -, -⟩ := hmem rd hlow hLin
   have hretsAll : ((lqRetsB q base folds leaf d cd mu fin).map V.n).map σ = [r0, r1, lam ^ q] := by
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hretsB
-    show [σ (.n (lqE q base folds cd + 3 + fin)), σ (.n (lqE q base folds cd + 3 + fin + 1)),
-      σ (.n (lqE q base folds cd + 3 + fin + 2 + L))] = _
+    show [σ (.n (lqE q base folds cd + fin)), σ (.n (lqE q base folds cd + fin + 1)),
+      σ (.n (lqE q base folds cd + fin + 2 + L))] = _
     rw [hretsB.1, hretsB.2, hvk]
   -- the body holds
   have hholds : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False
@@ -1012,10 +909,9 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, p6, hvo, hvo2]
     rw [lp_logG_gw (by omega), lp_logG_gw (by omega), lp_logG_gw (by omega), hc1]
   have hcalls : calls es =
-      ⟨vmcN, [.n (lqCap o), .n (lqFlags o)], [.n (lqRoot base o), .n (lqRoot base o + 1)], true⟩ ::
+      ⟨vmcN, [.n (lqCap o), .n (lqFlags o)], [.n (lqRoot o), .n (lqRoot o + 1)], true⟩ ::
       ⟨oqn, lqOqArgsV q base folds cd, [], true⟩ ::
-      ⟨levelRepeatsName, [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)], [], true⟩ ::
-      (lqFfCall mu fin (lqE q base folds cd + 3)).map (Main.mkCall σ) := by
+      (lqFfCall mu fin (lqE q base folds cd)).map (Main.mkCall σ) := by
     rw [i4, lqPreB_calls hfo]
     rfl
   have hes : ∀ e ∈ es, e.Holds rd σ := by
@@ -1038,12 +934,9 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
       (allocs σ es) es i) (fun _ ↦ False) (by
       rw [hcalls]
       refine ⟨rfl, rfl, fun _ ↦ ⟨by show [σ (.n (lqCap o)), σ (.n (lqFlags o))] = _; rw [hvcap, hvfl],
-          by rw [e11]; exact hretsV⟩, rfl, rfl, fun _ ↦ ⟨?_, by rw [e21]; rfl⟩, rfl, rfl,
-        fun _ ↦ ⟨?_, by rw [e31]; rfl⟩, ?_⟩
+          by rw [e11]; exact hretsV⟩, rfl, rfl, fun _ ↦ ⟨?_, by rw [e21]; rfl⟩, ?_⟩
       · refine hargsO.trans ?_
-        rw [hodd0, hgcap, hgfl, hgeq, hgq1, ← hCAPm, ← hFLm, ← hEQm]
-      · refine hargsR.trans ?_
-        rw [hgq1]
+        rw [hgN, hgodd, hgcap, hgfl, hgeq, hgq1, ← hCAPm, ← hFLm, ← hEQm]
       · by_cases hfin : fin = 1
         · obtain ⟨o4, rfl, e41, -⟩ := hos'.1 hfin
           rw [hkfs, ite_eq_left hfin, lqFfCall, ite_eq_left hfin]
@@ -1057,11 +950,9 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
         · rw [hkfs, ite_eq_left hfin]; simpa [Kid.lins] using hLin
         · rw [hkfs, ite_eq_right hfin]; intro q' hq'; simp [Kid.lins] at hq'
       simp only [Kid.lins, List.flatMap_cons] at hkl ⊢
-      exact Main.memL_append.mpr ⟨hCaps, Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLin, hOwn⟩,
-        Main.memL_append.mpr ⟨hLin, hkl⟩⟩⟩) (by
+      exact Main.memL_append.mpr ⟨hCaps, Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨hLin, hOwn⟩, hkl⟩⟩) (by
       refine ⟨fun _ i hi ↦ Or.inl (Or.inr (hown i (by
-          obtain ⟨q', hq', h⟩ := hi; exact ⟨q', List.mem_cons_of_mem _ hq', h⟩))), fun _ i hi ↦ ?_,
-        fun _ i hi ↦ Or.inl (Or.inl hi), ?_⟩
+          obtain ⟨q', hq', h⟩ := hi; exact ⟨q', List.mem_cons_of_mem _ hq', h⟩))), fun _ i hi ↦ ?_, ?_⟩
       · obtain ⟨q', hq', h1, h2⟩ := hi
         rcases List.mem_append.mp hq' with hq' | hq'
         · exact Or.inl (Or.inl ⟨q', hq', h1, h2⟩)
@@ -1072,17 +963,16 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
           exact ⟨fun _ i hi ↦ Or.inl (Or.inl hi), trivial⟩
         · rw [hos'.2 hfin, hkfs, ite_eq_right hfin]
           trivial)
-  have hpops : splice rd σ es ([] :: oqPops s z slot tie (oqQW qs rows sibs) odd N ::
-      lrpPops R other opener :: pfs.map (· rd)) =
-      lqPopsE s q z capW flW D slot tie qs rows sibs other opener := by
+  have hpops : splice rd σ es ([] :: oqPops s z slot tie (oqQW qs rows sibs) odd N :: pfs.map (· rd)) =
+      lqPopsE s q z capW flW slot tie qs rows sibs := by
     have hpl' : (pfs.map (· rd)).length = if fin = 1 then 1 else 0 := by rw [hpfs]; split <;> rfl
     have hpf : (pfs.map (· rd)).flatten = [] := by rw [hpfs]; split <;> rfl
-    rw [lq_splice hfo hb hwalk _ _ _ _ hpl', hpf, capPops, hc1, ← hcapL, ← hflL, words_heap_of_reads hvcap hC,
-      words_heap_of_reads hvfl hF, hcountE, lqPopsE, lqCapE, hbase, ← hNdef, ← hodddef, ← hRdef]
+    rw [lq_splice hfo hb hwalk _ _ _ hpl', hpf, capPops, hc1, ← hcapL, ← hflL, words_heap_of_reads hvcap hC,
+      words_heap_of_reads hvfl hF, lqPopsE, lqCapE, hbase, ← hNdef, ← hodddef]
     simp
   have hrel := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) (Q := Qn)
     (R := RegionL Lin) (D := RegionL [])
-    (Dk := fun i ↦ False ∨ outRegion (kv :: ko :: kr :: kfs) (o1 :: o2 :: o3 :: os) i)
+    (Dk := fun i ↦ False ∨ outRegion (kv :: ko :: kfs) (o1 :: o2 :: os) i)
     (N := NK) (fp := fp) (args := [lam, aP, hP, qP, zeros, tP]) (rets := [r0, r1, lam ^ q])
     coreProgram_wf hf (Or.inl hnl) (by rw [hps]; simp [osParams, List.range_succ, p0, p1, p2, p3, p4, p5]) hwalk
     hretsAll hes
@@ -1116,14 +1006,13 @@ theorem lqTable_folds : ∀ e ∈ lqTable,
 
 /-- **`level_queries` is complete placed with its pops at every specialization, by exactly `lqN`
 words, every node satisfying `Qn`**, its `opening_queries` placed so: `Qn` at its nodes, and at every node of a
-valid tree of `verify_merkle_cap` on its meaning, of `level_repeats` and of `final_folds`. -/
+valid tree of `verify_merkle_cap` on its meaning and of `final_folds`. -/
 theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ)
     {Qn : FnId → Val → Prop}
     (hOQ : ∀ p ∈ openingQueriesLoops, OqCompleteDEPE fs cert p.1 p.2.1 p.2.2.1 p.2.2.2.oq Qn)
     (hqn : ∀ e ∈ lqTable, ∀ σ, Qn e.1 σ)
     (hqc : ∀ p ∈ merkleCapNames, ∀ rd args rets, MeaningVerifyMerkleCap p.2 rd args rets → ∀ t : Tree,
       t.name = p.1 → t.Valid coreProgram rd args rets → t.Every Qn)
-    (hqr : ∀ rd args rets (t : Tree), t.name = levelRepeatsName → t.Valid coreProgram rd args rets → t.Every Qn)
     (hqf : ∀ e ∈ lqTable, e.2.2.2.2.2.2.2.2 = 1 → ∀ rd args rets (t : Tree),
       t.name = finalFoldsName e.2.2.2.2.2.2.2.1 → t.Valid coreProgram rd args rets → t.Every Qn) :
     ∀ e ∈ lqTable,
@@ -1134,9 +1023,9 @@ theorem level_queries_completeAtEPE (fs : FnId → ℕ) (cert : FnId → V → �
   have hcm := osKindEntry_ok hK
   simp only [osKindEntryOk, decide_eq_true_eq] at hcm
   refine lq_placedEPE fs cert hκ (lqTable_ok e he) (hOQ _ (oq_mem_of_entry hoq)) (hqn e he) (hqc _ hcm)
-    hqr (hqf e he) (fun hfin ↦ ?_) hbase (lqTable_folds e he) hb01 hcd8 hK hpw hq1 hqc' hfin01 hfo hfo7
-  obtain ⟨hm, h1, h2⟩ := hF hfin
-  exact ⟨(lq_ff_fn hm).1, (lq_ff_fn hm).2, h1, h2⟩
+    (hqf e he) (fun hfin ↦ ?_) hbase (lqTable_folds e he) hb01 hcd8 hK hpw hq1 hqc' hfin01 hfo hfo7
+  obtain ⟨hm, h1⟩ := hF hfin
+  exact ⟨(lq_ff_fn hm).1, (lq_ff_fn hm).2, h1⟩
 
 /-- **`level_queries` is complete placed with its pops at every specialization, by exactly `lqN`
 words**, its `opening_queries` placed. -/
@@ -1146,8 +1035,7 @@ theorem level_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → �
       LqAtEP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
         e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2 := fun e he ↦
   (level_queries_completeAtEPE fs cert hκ (fun p hp ↦ (hOQ p hp).toDEPE) (fun _ _ _ ↦ trivial)
-    (fun _ _ _ _ _ _ t _ _ ↦ Tree.every_true t)
-    (fun _ _ _ t _ _ ↦ Tree.every_true t) (fun _ _ _ _ _ _ t _ _ ↦ Tree.every_true t) e he).toEP
+    (fun _ _ _ _ _ _ t _ _ ↦ Tree.every_true t) (fun _ _ _ _ _ _ t _ _ ↦ Tree.every_true t) e he).toEP
 
 end
 end LeanVM.Guest.B1

@@ -5,9 +5,9 @@ import java.util.Objects;
 
 /**
  * A stateless leanSPHINCS secret key: its 32-byte seed. It signs at most 130,687 messages, and
- * signing is deterministic. Building a key, and each signature, hashes the first 2^10 one-time
- * keys of the top tree, about 629 thousand Keccak permutations. Close it promptly to release its
- * native allocation.
+ * signing is deterministic. Building a key hashes the first 2^10 one-time keys of the top tree,
+ * about 629 thousand Keccak permutations, and the key keeps them for signing. Close it promptly to
+ * release its native allocation.
  */
 public final class SphincsSecretKey implements AutoCloseable {
     private final NativeHandle handle;

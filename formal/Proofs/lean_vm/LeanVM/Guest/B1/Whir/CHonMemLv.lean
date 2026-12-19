@@ -260,7 +260,8 @@ theorem qry_pos (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
 /-- **A level's query `k`'s mark** in the queries' cells. -/
 theorem qry_mark (hS : HonStatic h.c) {l k : ℕ} (hl : l < h.c.levels.length)
     (hk : k < ((h.c.levels.getD l default)).squeezes * sqPer ((h.c.levels.getD l default))) :
-    h.qryC.getD (qMark + ((h.c.levels.getD l default)).posOff + k) 0 = markOf (h.L l).phase k := by
+    h.qryC.getD (qMark + ((h.c.levels.getD l default)).posOff + k) 0 =
+      markOf (h.L l).phase (lqOdd (h.lv l).queries (lvBase l)) k := by
   obtain ⟨hd, htop⟩ := chain_disj hS.pos
   have := htop l hl
   have := hS.posWins

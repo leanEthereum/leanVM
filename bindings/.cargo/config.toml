@@ -4,7 +4,7 @@
 # portable baseline instead: AVX2 and PCLMULQDQ enable the x86_64 carry-less multiplication
 # kernels and are present on every AVX2-capable CPU; Windows aarch64 enables AES (PMULL), and the
 # other aarch64 targets keep their defaults.
-# On this baseline, scripts/tier-rustc (RUSTC_WRAPPER) adds the experimental prover's CPU tiers, picked at run time.
+# On this baseline, scripts/tier-rustc (RUSTC_WRAPPER) adds the prover's CPU tiers, picked at run time.
 #
 # How the root's `target-cpu=native` is overridden. Cargo reads this file and the root's for every
 # command run under bindings/ (it reads config files from the working directory and its ancestors,

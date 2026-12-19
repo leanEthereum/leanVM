@@ -1,6 +1,8 @@
 module
 
 public import NativeRustcX64.XmssVerify.Digest.State
+public import NativeRustcX64.XmssVerify.Parse.Glue
+public import NativeRustc.Digest
 
 /-!
 # `b4`'s environment and what its writes leave (x86-64)
@@ -10,8 +12,8 @@ public import NativeRustcX64.XmssVerify.Digest.State
   describes a state of the frame there (`match_in`). After the block: at a call (`atCall_in`), the
   frame's bytes it does not write (`bytesAt_in`), a register it set to a frame pointer
   (`regIs_in`).
-- Bytes stored: the framed context's three immediates (`frame_lits`); the leaf index
-  byte-swapped and stored by `movl` is `be32` (`be32_bswap`).
+- Bytes stored: the framed context's three immediates (`frame_lits`); `be32(e)` as RBP holds it
+  and `movl` stores it (`bytes_beReg`).
 -/
 
 namespace NativeRustcX64.XmssVerifyProof.Digest
@@ -86,11 +88,17 @@ theorem wfIn (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     | assumption
 
 /-- **A state of the frame at `b4`** in the frame's and the input buffers' environment: R12 the
-key, R13 the signature, RBX the message, R14 `memcpy`. -/
+key, R13 the signature, RBX the message, R14 `memcpy`, the root's address at `16`. -/
 theorem match_in (hpre : r.Pre) {m : MachineData} (hF : r.Frame m) (ret : BitVec 64)
     (h12 : Run.RegIs m .r12 r.pkPtr) (h13 : Run.RegIs m .r13 r.sigPtr)
     (hbx : Run.RegIs m .rbx r.msgPtr)
-    (h14 : Run.RegIs m .r14 (Labels.label "memcpy").toBitVec) : Match (envIn r m ret) inS m := by
+    (h14 : Run.RegIs m .r14 (Labels.label "memcpy").toBitVec)
+    (h16 : r.WordAt m 16 (UInt64.ofBitVec (r.pkPtr + 20#64))) : Match (envIn r m ret) inS m := by
+  refine Match.withKnownBytes ?_ fun i hi ↦ ?_
+  swap
+  · show m.dmem.get? (r.off (16 + i)) = some (byteOf (r.pkPtr + BitVec.ofInt 64 20) i)
+    rw [← Run.off_add, h16 i (by rw [length_wordBytes]; exact hi), Parse.getElem_wordBytes]
+    rfl
   have got : ∀ {l : Label}, l ∈ ["memcpy", "memset"] → ∀ {k : Nat},
       (envIn r m ret).base k = gotAddr l → ∀ i < 8, (envIn r m ret).mem0.get?
         ((envIn r m ret).base k + BitVec.ofNat 64 (0 + i)) =
@@ -195,49 +203,21 @@ end
 /-- **The framed context**: the bytes of `b4`'s three immediates at `1196`, `1204`, `1212`. -/
 theorem frame_lits :
     (List.range 8).map (byteOf (BitVec.ofNat 64 5573325903463453184)) ++
-        (List.range 8).map (byteOf (BitVec.ofNat 64 3780545608574194515)) ++
-        (List.range 4).map (byteOf (BitVec.ofNat 64 808857940)) = frame := by
+        (List.range 8).map (byteOf (BitVec.ofNat 64 8515515479739749203)) ++
+        (List.range 4).map (byteOf (BitVec.ofNat 64 49)) = frame := by
   decide
 
-/-- A value's byte `t`: its bits `8 t .. 8 t + 8`. -/
-theorem byteOf_shift (v : BitVec 64) (t : Nat) :
-    (byteOf v t).toNat = ((v >>> (8 * t)).setWidth 8).toNat := by
-  simp [byteOf, UInt8.toNat_ofNat', BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
-
-/-- `bswapl` then `movl`: the 4 low bytes reversed. -/
-theorem bswap_bytes (y : BitVec 64) :
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 0).setWidth 8 = (y >>> 24).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 8).setWidth 8 = (y >>> 16).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 16).setWidth 8 = (y >>> 8).setWidth 8 ∧
-    ((UnOp.apply .trunc .W32 (bswapW .W32 y)) >>> 24).setWidth 8 = (y >>> 0).setWidth 8 := by
-  simp only [UnOp.apply, bswapW, ext, Sym.low, bswap32, BitVec.take, BitVec.drop]
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
-  · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
-    interval_cases i <;>
-      simp only [BitVec.getLsbD_setWidth, BitVec.getLsbD_append, BitVec.getLsbD_extractLsb',
-        BitVec.getLsbD_ushiftRight] <;> simp [Width.bits]
-
-/-- **The leaf index byte-swapped and stored by `movl`** is `be32(e)`. -/
-theorem be32_bswap (e : UInt32) :
-    (List.range 4).map (byteOf (UnOp.apply .trunc .W32 (bswapW .W32 (BitVec.ofNat 64 e.toNat)))) =
-      be32 e := by
-  obtain ⟨h0, h1, h2, h3⟩ := bswap_bytes (BitVec.ofNat 64 e.toNat)
-  apply List.ext_getElem (by simp [be32, u32Bytes, leBytes])
-  intro t ht _
-  simp only [List.length_map, List.length_range] at ht
-  simp only [List.getElem_map, List.getElem_range, be32, u32Bytes, leBytes, List.getElem_reverse]
-  apply UInt8.toNat.inj
-  rw [byteOf_shift, UInt8.toNat_ofNat']
-  interval_cases t
-  · rw [show 8 * 0 = 0 from rfl, h0]
-    simp [Nat.shiftRight_eq_div_pow]
-  · rw [show 8 * 1 = 8 from rfl, h1]
-    simp [Nat.shiftRight_eq_div_pow]
-  · rw [show 8 * 2 = 16 from rfl, h2]
-    simp [Nat.shiftRight_eq_div_pow]
-  · rw [show 8 * 3 = 24 from rfl, h3]
-    simp
+/-- **`be32(e)` as RBP holds it, stored by `movl`**: its four bytes. -/
+theorem bytes_beReg (r : Run) : (List.range 4).map (byteOf (UnOp.apply .trunc .W32 r.beReg)) = be32 r.e := by
+  have hl : (be32 r.e).length = 4 := by simp [be32, length_u32Bytes]
+  have hn : leNat (be32 r.e) < 2 ^ 32 := by
+    have := leNat_lt (be32 r.e)
+    rw [hl] at this
+    omega
+  have h : r.beReg = BitVec.ofNat 64 (u32Of (be32 r.e)).toNat := by
+    rw [Run.beReg, u32Of, List.take_of_length_le (by rw [hl]), UInt32.toNat_ofNat',
+      Nat.mod_eq_of_lt hn]
+  rw [h, Parse.bytes_trunc, u32Bytes_u32Of hl]
 
 end
 

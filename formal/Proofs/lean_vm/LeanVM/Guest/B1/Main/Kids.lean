@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.Kids
 
   What each child of `main` establishes, its records named: the digest family's statements
-  applied to the calls of `main_loop4`.
+  applied to the calls of `main_loop4`, with `main_loop5`'s check of its proof.
 -/
 
 module
@@ -365,7 +365,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # The children's records
 
-`KidStepC` (`main_loop4`'s iteration) names the calls; with the digest family's statements
+`KidStepC` (`main_loop4`'s and `main_loop5`'s iterations) names the calls; with the digest family's statements
 (`child_claim_list_digest_sound`, `statement_digest_sound`) each child's records are values
 (`KidRec`) with their facts (`KidOk`): its leanXMSS and leanSPHINCS claims' slots and cells, each
 cell's top limb zero, its lists' digests, its DA digest's cells at `da_digests · g^(2c)`, its statement's digest at
@@ -448,8 +448,8 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd)
     (hccl : Digest.child_claim_list_digest_sound_Spec) {σ : Val} (MF : MainFacts C rd σ) :
     ∀ c < lg σ 6, ∃ k : KidRec, KidOk C rd σ c k := by
   intro c hc
-  obtain ⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, hb, hex, hes, hcx, hcs, hd0, hd1, hsd,
-    hp0, hp1, hsub, hnext⟩ := MF.children c hc
+  obtain ⟨p0, p1, ⟨base, cx0, cx1, cs0, cs1, d0, d1, ex, es, hb, hex, hes, hcx, hcs, hd0, hd1, hsd,
+    hp0, hp1, hnext⟩, hsub⟩ := MF.children c hc
   -- the leanXMSS records
   obtain ⟨mx, ox, cellsx, hlx, hmonox, hrecx, hdigx, htopx⟩ :=
     hccl rd hm _ _ hcx ex (by omega) rfl

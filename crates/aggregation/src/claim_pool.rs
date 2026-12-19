@@ -1,7 +1,6 @@
 //! The guest's claim pool and its coordinate terms.
 
 use lean_vm_core::leaf::{Block, Coord};
-use primitives::field::g_pow;
 use std::collections::{BTreeMap, HashMap};
 use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, block_kappa_sources, keccak_column};
 use verifier::layout::{MEMORY_0, MEMORY_1, MEMORY_2};
@@ -22,7 +21,7 @@ pub(super) fn coord_kind(c: &Coord) -> usize {
     match c {
         Coord::Const(_) => 0,
         Coord::Col(_) => 1,
-        Coord::GCol(..) => 2,
+        Coord::Scaled(..) => 2,
         Coord::Index => 3,
         Coord::Public(_) => 4,
         Coord::Prod(..) => 5,
@@ -31,11 +30,10 @@ pub(super) fn coord_kind(c: &Coord) -> usize {
 }
 
 /// The `K` scalar a coordinate carries beside its columns: the constant itself,
-/// or the `g^k` a `GCol`/`Prod` scales by. Zero for every other kind.
+/// or the one a `Scaled`/`Prod` scales by. Zero for every other kind.
 pub(super) fn coord_scale(c: &Coord) -> u64 {
     match c {
-        Coord::Const(v) => v.0,
-        Coord::GCol(_, k) | Coord::Prod(_, _, k) => g_pow(*k as usize).0,
+        Coord::Const(v) | Coord::Scaled(_, v) | Coord::Prod(_, _, v) => v.0,
         _ => 0,
     }
 }
@@ -46,7 +44,7 @@ pub(super) fn coord_scale(c: &Coord) -> u64 {
 pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
     let (column_a, column_b) = match c {
         Coord::Const(_) => (0, 0),
-        Coord::Col(i) | Coord::GCol(i, _) => (*i - base, 0),
+        Coord::Col(i) | Coord::Scaled(i, _) => (*i - base, 0),
         Coord::Prod(i, j, _) => (*i - base, *j - base),
         Coord::Sum(cs) => {
             for c in cs {
@@ -69,14 +67,14 @@ pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
 /// The terms of `a + b` (characteristic 2), merged: constants summed, the scales of
 /// one column or one column product summed, and whatever sums to zero dropped.
 pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
-    let (konst, col, gcol) = (0, 1, 2); // coord_kind of Const, Col, GCol
+    let (konst, col, scaled_kind) = (0, 1, 2); // coord_kind of Const, Col, Scaled
     let mut constant = 0;
     let mut scaled: BTreeMap<(usize, usize, usize), u64> = BTreeMap::new();
     for t in a.iter().chain(b) {
         match t.kind {
             k if k == konst => constant ^= t.constant,
-            k if k == col => *scaled.entry((gcol, t.column_a, 0)).or_default() ^= 1,
-            k if k == gcol => *scaled.entry((gcol, t.column_a, 0)).or_default() ^= t.constant,
+            k if k == col => *scaled.entry((scaled_kind, t.column_a, 0)).or_default() ^= 1,
+            k if k == scaled_kind => *scaled.entry((scaled_kind, t.column_a, 0)).or_default() ^= t.constant,
             k => {
                 let (x, y) = (t.column_a.min(t.column_b), t.column_a.max(t.column_b));
                 *scaled.entry((k, x, y)).or_default() ^= t.constant;
@@ -94,7 +92,11 @@ pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
     }
     for ((kind, column_a, column_b), constant) in scaled {
         if constant != 0 {
-            let kind = if kind == gcol && constant == 1 { col } else { kind };
+            let kind = if kind == scaled_kind && constant == 1 {
+                col
+            } else {
+                kind
+            };
             out.push(Term {
                 kind,
                 constant,
@@ -119,7 +121,7 @@ pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>
             // Only the framework blocks raise claims: a table's coords are settled inside
             // the table sumcheck.
             let column = match c {
-                Coord::Col(i) | Coord::GCol(i, _) if source.0 < 2 => *i,
+                Coord::Col(i) | Coord::Scaled(i, _) if source.0 < 2 => *i,
                 _ => {
                     coords.push((0, 0));
                     continue;

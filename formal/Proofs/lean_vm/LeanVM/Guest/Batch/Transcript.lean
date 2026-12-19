@@ -222,14 +222,14 @@ end Generic
 
 /-- **`BatchingSoundVcv`, its event on the outcome's projections**: where its checks pass, the
 batching over `π` is the program `batch_node_sound` bounds (`batchWith_eq_runBatching`), at the
-guest's bytecode (`2^23` words) and `M = 17`, where `QV = 259` and `31 · 2^-192 ≤ 2^-187`; elsewhere
+guest's bytecode (`2^23` words) and `M = 33`, where `QV = 467` and `63 · 2^-192 ≤ 2^-186`; elsewhere
 it defers nothing. -/
 theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
     (hA : Common.QueryCostAtMost A Common.permutationCallCost Q) :
     Pr{let outcome ← Common.runWithRandomPermutation (batchingGameVcv A)}[
       (∃ claim ∈ outcome.2, claim.Holds (bytecodeWords guestProgram)) ∧
         ¬ ChildBytecodeClaimsHold (bytecodeWords guestProgram) outcome.1] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 187 + (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 186 + (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
   unfold batchingGameVcv
   have hb : (bytecodeWords guestProgram).length = 2 ^ 23 := LeanVM.Guest.End.bytecode_length
   have hlog : Nat.log2 (bytecodeWords guestProgram).length = 23 := by rw [hb, Nat.log2_two_pow]
@@ -255,22 +255,22 @@ theorem batch_sound_aux (A : BatchingAdversaryVcv) (Q : ℕ)
       simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure, prEvent_pure_prop]
       simp
   · generalize batchingQueryBound (bytecodeWords guestProgram) (maxRecursions + 1) = QV at hQV
-    rw [show max (2 * (maxRecursions + 1) - 3) 2 = 31 by decide]
-    have h187 : (2 : ℝ≥0∞)⁻¹ ^ 187 = 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
-      have h1 : (32 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 5 = 1 := by
-        rw [show (32 : ℝ≥0∞) = 2 ^ 5 by norm_num, ← mul_pow,
+    rw [show max (2 * (maxRecursions + 1) - 3) 2 = 63 by decide]
+    have h186 : (2 : ℝ≥0∞)⁻¹ ^ 186 = 64 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by
+      have h1 : (64 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 6 = 1 := by
+        rw [show (64 : ℝ≥0∞) = 2 ^ 6 by norm_num, ← mul_pow,
           ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
-      calc (2 : ℝ≥0∞)⁻¹ ^ 187 = (2 : ℝ≥0∞)⁻¹ ^ 187 * (32 * (2 : ℝ≥0∞)⁻¹ ^ 5) := by
+      calc (2 : ℝ≥0∞)⁻¹ ^ 186 = (2 : ℝ≥0∞)⁻¹ ^ 186 * (64 * (2 : ℝ≥0∞)⁻¹ ^ 6) := by
             rw [h1, mul_one]
-        _ = 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by ring
+        _ = 64 * (2 : ℝ≥0∞)⁻¹ ^ 192 := by ring
     have hn : ((Q + QV : ℕ) : ℝ≥0∞) + 1 ≤ (Q : ℝ≥0∞) + 2 ^ 9 := by
       have : Q + QV + 1 ≤ Q + 2 ^ 9 := by rw [show (2 : ℕ) ^ 9 = 512 by norm_num]; omega
       exact_mod_cast this
-    calc _ ≤ ((Q : ℝ≥0∞) + 2 ^ 9) * 32 * (2 : ℝ≥0∞)⁻¹ ^ 192 +
+    calc _ ≤ ((Q : ℝ≥0∞) + 2 ^ 9) * 64 * (2 : ℝ≥0∞)⁻¹ ^ 192 +
           ((Q : ℝ≥0∞) + 2 ^ 9) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 255 := by
           gcongr ?_ * ?_ * _ + ?_ ^ 2 * _
           norm_num
-      _ = _ := by rw [h187]; ring
+      _ = _ := by rw [h186]; ring
 
 /-- **`BatchingSoundVcv`** (`batch_sound_aux`). -/
 theorem batchingSound_holds_vcv : BatchingSoundVcv := by

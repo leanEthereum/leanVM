@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.Fn.opening_first.Sem
 
-  `opening_first`'s semantic contract's obligations (`CoreMode.SemF`): the fold of the marked query lowest in
-  position, and its run's windows.
+  `opening_first`'s semantic contract's obligations (`CoreMode.SemF`): the fold of the query marked `0`, and its
+  run's windows.
 -/
 
 module
@@ -19,9 +19,9 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # `opening_first`: the first fold and the first run
 
-`opening_first` (`oqFirstT`, level 0, the odd first position) needs at entry the windows of the run at `links[0]`,
-none on a level's first path, and guarantees at return the fold of the marked query lowest in position, its own
-(`hF`, from the level's marks), left by its row's call (`level0_row`, contract `l0RowSem`), and the windows of its
+`opening_first` (`oqFirstT`, level 0, the odd first query) needs at entry the windows of the run at `links[0]`,
+none on a level's first path, and guarantees at return the fold of the query marked `0`, its own (`hF`, from the
+level's marks), left by its row's call (`level0_row`, contract `l0RowSem`), and the windows of its
 run, which it stores at `links[1]`: cells of its frame run guaranteed at return (`FAW`, `faNeed`).
 -/
 
@@ -42,7 +42,7 @@ theorem oqFirstA_calls {s : Oq} {row : List FnId} {args rets : List V} :
       fs = row ∧ args = [.n oqFEqw, .n 13] ∧ rets = [.n 15, .n 16] := by
   have hW := oqWalkT_flat s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
     true 0 15 (oqBd s oqAf + 4) oqAf true
-  have hS := flat_of_atoms (oqSlotT_atoms (.n oqFQueries) (.n oqFNLast) 8)
+  have hS := flat_of_atoms (oqSlotZT_atoms (.n oqFQueries) (.n oqFNLast) 8)
   refine ⟨fun f h ↦ ?_, fun x fs h ↦ ?_⟩
   · unfold oqFirstA at h
     rcases List.mem_append.mp h with h | h
@@ -81,8 +81,7 @@ theorem slotW_ghost8 {Cf : CFun} (hpar : Cf.fn.params = oqFirstParams) (hgh : Cf
 /-- **`opening_first`'s obligations**, at a frame of a level of `n` queries: for core data whose body is the
 template over the rows' functions `row` (contract `l0RowSem`, none of them itself), whose contract is
 `oqFirstSem pd`, whose runs exempt at entry are the run before's windows at its two ghost words, none at return,
-whose frame run cells are guaranteed at return (`faNeed`); given that a marked query with none below it is its own
-(`hF`). -/
+whose frame run cells are guaranteed at return (`faNeed`); given that the query marked `0` is its own (`hF`). -/
 theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq} (hpd : s.pd ≤ 24)
     {row : List FnId} {Cf : CFun}
     (hbody : Cf.fn.body = oqFirstT s row) (hpar : Cf.fn.params = oqFirstParams)
@@ -92,7 +91,7 @@ theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     (hg1 : σ (.n (GB + 1)) = σ (.n 9)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     {n : ℕ} (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqFNLast) = gen ^ (n - 1))
-    (hF : ∀ j < n, Mk rd (σ (.n oqFQueries)) j → ltCnt rd (σ (.n oqFQueries)) n j = 0 →
+    (hF : ∀ j < n, LoadHolds rd (σ (.n oqFQueries)) (qMark + j) 0 →
       σ (.n 13) = σ (.n oqFQueries) * gen ^ j) :
     SemF Cf rd σ := by
   have hFC := oqFirstA_flatC s row
@@ -141,11 +140,11 @@ theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     rw [hsm, Option.some.injEq] at hS
     subst hS
     obtain ⟨hA', rfl⟩ := first_walk (hbody ▸ hwk)
-    rcases hy with ⟨m, hm, e6, j, hj, hmk, hlt, rfl⟩ | ⟨w, -, hlw, o, ho, rfl⟩
-    · simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e6 hmk hlt ⊢
+    rcases hy with ⟨m, hm, e6, j, hj, hmk, rfl⟩ | ⟨w, -, hlw, o, ho, rfl⟩
+    · simp only [List.map_nil, List.append_nil, hps, List.getD_cons_succ, List.getD_cons_zero] at e6 hmk ⊢
       obtain rfl : m = n - 1 := exp_inj hm (by omega) (e6.symm.trans hnl)
-      rw [show n - 1 + 1 = n by omega] at hj hlt
-      have hown := hF j hj hmk hlt
+      rw [show n - 1 + 1 = n by omega] at hj
+      have hown := hF j hj hmk
       obtain ⟨f, hf, he⟩ := dispatch_mem_walk hA' hdisp
       refine .inr (.inl (.inr ⟨f, _, _, l0RowSem, he, hrow f hf, ?_⟩))
       show foldAddr _ j = (σ (.n 13)).limb 0 * _

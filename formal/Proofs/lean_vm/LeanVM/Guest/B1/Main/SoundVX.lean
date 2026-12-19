@@ -399,9 +399,9 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     obtain ⟨-, ho⟩ := hv hbl L hκ rd hL C V hV hle _ _ hbv (by rw [hp]; exact hexp)
     rw [hp] at ho
     exact ho
-  · intro ncg cpi cfresh ccarried dst h m hm1 hm16 hN
+  · intro ncg cpi cfresh ccarried dst h m hm1 hm32 hN
     obtain ⟨hp, hba⟩ := body_ofV hV find_aggregate_claims h
-    exact (aggregate_claims_val hm hle hp hba m hm1 hm16 hN).2
+    exact (aggregate_claims_val hm hle hp hba m hm1 hm32 hN).2
 
 end Decoded
 

@@ -50,7 +50,7 @@ func init() {
 }
 
 // XmssSignature is an encoded leanXMSS signature. Its first four bytes are the leaf index it was
-// made at, little-endian.
+// made at, big-endian.
 type XmssSignature [2264]byte
 
 // SphincsSignature is an encoded leanSPHINCS signature.
@@ -87,8 +87,8 @@ type XmssSecretKey struct {
 }
 
 // SphincsSecretKey owns a stateless leanSPHINCS secret key in the native bridge: it signs at most
-// 130,687 messages. Building a key, and each signature, hashes the first 2^10 one-time keys of the
-// top tree, about 629 thousand Keccak permutations. Call Close when finished.
+// 130,687 messages. Building a key hashes the first 2^10 one-time keys of the top tree, about 629
+// thousand Keccak permutations, and the key keeps them for signing. Call Close when finished.
 type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }
@@ -532,7 +532,7 @@ func VrfVerify(root [40]byte, slot uint64, proof VrfProof) error {
 
 // AggregateSignatures proves the union of the children's claims and the raw signatures' claims.
 // Raw signatures are verified first; children are neither consumed nor closed. At least one input
-// is required, and at most 16 children.
+// is required, and at most 32 children, within the size budget.
 func AggregateSignatures(children []*Aggregate, xmss []XmssSignedMessage, sphincs []SphincsSignedMessage) (*Aggregate, error) {
 	return aggregateSignatures(children, xmss, sphincs, nil, nil, false)
 }

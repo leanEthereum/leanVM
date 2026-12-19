@@ -34,7 +34,7 @@ pub use whir::{
     RS_DOMAIN_INITIAL_REDUCTION_FACTOR, RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR, SUBSEQUENT_FOLDING_FACTOR, whir_queries,
 };
 
-// What the provers and the aggregation's guest constants and witness read of the protocol.
+// What the prover and the aggregation's guest constants and witness read of the protocol.
 pub use bus::{N_TREES as N_BUS_TREES, n_xi_powers, xi_form_base, xi_offsets};
 pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};

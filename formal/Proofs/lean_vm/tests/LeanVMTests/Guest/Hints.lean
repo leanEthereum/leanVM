@@ -28,15 +28,15 @@ open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 /-- `n`'s 20 bytes, little-endian. -/
 def le20 (n : Nat) : List UInt8 := (List.range 20).map fun k ↦ (n / 256 ^ k).toUInt8
 
-/-- The root `0x1234`, then `P = 0x5678`. -/
-def key : LeanXmss.PublicKey := ⟨Vector.ofFn fun i ↦ (le20 0x1234 ++ le20 0x5678).getD i 0⟩
+/-- `P = 0x5678`, then the root `0x1234`. -/
+def key : LeanXmss.PublicKey := ⟨Vector.ofFn fun i ↦ (le20 0x5678 ++ le20 0x1234).getD i 0⟩
 
 def message : HashSig.Message := ⟨Vector.ofFn fun i ↦ i.val.toUInt8⟩
 
 /-- The signature at the leaf index `2^16 + 2`, the randomizer `7`, chain `i`'s value `i`, the path's
 node `100 + l` at level `l`. -/
 def signature : LeanXmss.Signature :=
-  let bytes := (HashSig.bigEndian 4 0x10002).reverse ++ le20 7 ++
+  let bytes := HashSig.bigEndian 4 0x10002 ++ le20 7 ++
     (List.range LeanXmss.chainCount).flatMap le20 ++ (List.range 32).flatMap fun l ↦ le20 (100 + l)
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 

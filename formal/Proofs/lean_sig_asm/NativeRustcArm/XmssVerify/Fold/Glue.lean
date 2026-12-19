@@ -82,15 +82,10 @@ theorem sib_bytes {m : MachineData} (h : r.Inputs m) {z : Nat} (hz : z < 32) :
     ← SigMemBytes.sigMem_node r.sigB r.hsig hz]
   exact hs
 
-/-- The key's root, its first 20 bytes, at `472`. -/
+/-- The key's root, the first 20 bytes of the key in rustc's layout, at `472`. -/
 theorem root_bytes {m : MachineData} (h : r.Inputs m) :
-    BytesAt m.dmem (r.off 472) r.pk.merkleRoot := by
-  have := h.1
-  rw [← List.take_append_drop 20 r.pkB] at this
-  exact BytesAt.left this
-
-theorem length_root : r.pk.merkleRoot.length = 20 := by
-  simp [Run.pk, PublicKey.fromBytes, length_pkB]
+    BytesAt m.dmem (r.off 472) r.pk.merkleRoot :=
+  BytesAt.left h.1
 
 /-- A register holding a byte: its byte `0`. -/
 theorem byteOf_toUInt64 (b : UInt8) : byteOf b.toUInt64.toBitVec 0 = b := by
@@ -174,7 +169,7 @@ end
 
 /-- **What every state of level `z` keeps** after the loop head: the frame, the inputs, X19 the
 children `base + 2856`, X28 the key `base + 472`, X21 the node `base + 6168`, X22 the next level,
-X20 the leaf index, X23 `base + 6144`, X24 path node `z`, X25 `2`, X27 the address
+X20 the leaf index, X23 `base + 6144`, X24 path node `z`, X25 `2`, X26 the address
 `base + 2776`. -/
 structure Keep (r : Run) (z : Nat) (m : MachineData) : Prop where
   frame : r.Frame m
@@ -187,7 +182,7 @@ structure Keep (r : Run) (z : Nat) (m : MachineData) : Prop where
   x23 : Run.RegIs m .X23 (r.off 6144)
   x24 : Run.RegIs m .X24 (r.off (512 + 20 * z))
   x25 : Run.RegIs m .X25 2
-  x27 : Run.RegIs m .X27 (r.off 2776)
+  x26 : Run.RegIs m .X26 (r.off 2776)
 
 section
 variable {r : Run}
@@ -197,7 +192,7 @@ theorem Keep.of_saved {z : Nat} {m m' : MachineData} (h : Keep r z m) (hS : Save
     (hF : r.Frame m') (hI : r.Inputs m') : Keep r z m' :=
   ⟨hF, hI, RegIs.of_saved hS rfl h.x19, RegIs.of_saved hS rfl h.x28, RegIs.of_saved hS rfl h.x21,
     RegIs.of_saved hS rfl h.x22, RegIs.of_saved hS rfl h.x20, RegIs.of_saved hS rfl h.x23,
-    RegIs.of_saved hS rfl h.x24, RegIs.of_saved hS rfl h.x25, RegIs.of_saved hS rfl h.x27⟩
+    RegIs.of_saved hS rfl h.x24, RegIs.of_saved hS rfl h.x25, RegIs.of_saved hS rfl h.x26⟩
 
 /-- **`Keep` after a block without writes**, keeping the callee-saved registers. -/
 theorem Keep.of_same {z : Nat} {m m' : MachineData} (h : Keep r z m) (hS : Saved m m')
@@ -212,8 +207,8 @@ theorem Keep.of_call (hpre : r.Pre) {z : Nat} {m m' : MachineData} (h : Keep r z
     (hS : Saved m m') {a n N : Nat} (ha : 2776 ≤ a) (han : a + n ≤ 6512) (hN : N ≤ hashStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : Keep r z m' :=
   h.of_saved hS (r.frame_of_call hpre h.frame hS han hN hout)
-    ⟨r.bytesAt_of_call hpre h.frame (by omega) hN hout (by rw [length_pkB]; omega)
-      (by rw [length_pkB]; omega) h.inputs.1,
+    ⟨r.bytesAt_of_call hpre h.frame (by omega) hN hout (by rw [length_keyMem]; omega)
+      (by rw [length_keyMem]; omega) h.inputs.1,
      r.bytesAt_of_call hpre h.frame (by omega) hN hout (by rw [length_sigMem']; omega)
       (by rw [length_sigMem']; omega) h.inputs.2⟩
 
