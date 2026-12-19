@@ -539,7 +539,6 @@ dependencies = [
  "bench_harness",
  "fiat_shamir_prover",
  "isa",
- "keccak256",
  "lean_pcs_verifier",
  "pcs",
  "primitives",

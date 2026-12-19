@@ -86,7 +86,6 @@ name = "lean_pcs_prover"
 version = "0.1.0"
 dependencies = [
  "fiat_shamir_prover",
- "keccak256",
  "lean_pcs_verifier",
  "pcs",
  "primitives",
