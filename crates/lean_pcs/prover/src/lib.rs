@@ -23,7 +23,8 @@ use verifier::{E, INITIAL_FOLDING_FACTOR, WhirConfig};
 /// The trees of leanPCS, of SHAKE256-320.
 struct ShakeTree;
 
-impl TreeHash<DIGEST_BYTES> for ShakeTree {
+// SAFETY: `shake256_hash_many_from_state_uninit` writes every byte of `out`, or panics on inputs of the wrong length.
+unsafe impl TreeHash<DIGEST_BYTES> for ShakeTree {
     fn hash_many(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
         shake256_hash_many_from_state_uninit(data, len, state, out, DIGEST_BYTES);
     }
