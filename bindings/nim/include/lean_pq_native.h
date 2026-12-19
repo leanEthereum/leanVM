@@ -27,7 +27,7 @@
  * buffer. Bump it (rename it here, in lpq_abi_N's definition and in every binding) whenever a record's
  * layout or a function's signature changes.
  */
-void lpq_abi_4(void);
+void lpq_abi_5(void);
 
 /* The most children an aggregation takes. The size budget admits fewer. */
 #define LPQ_MAX_CHILDREN 32
@@ -57,13 +57,13 @@ int32_t lpq_warm_memory(size_t bytes);
 /* Proofs and signatures are compatible only between builds with the same protocol version. */
 uint32_t lpq_protocol_version(void);
 
-/* The specification's key, over the whole tree. Slow: it hashes all 2^32 one-time keys, so keep its cache. */
+/* The full key. Slow: it hashes all 2^32 one-time keys, so keep its cache. */
 int32_t lpq_xmss_secret_key_generate(lpq_xmss_secret_key **out);
-/* The specification's key again, from its 32-byte seed. A pruned key is restored with its range, or from its cache. */
+/* The full key from its 32-byte seed. Restore a pruned key with lpq_xmss_secret_key_from_seed_pruned or from its cache. */
 int32_t lpq_xmss_secret_key_from_bytes(const uint8_t *data, size_t len, lpq_xmss_secret_key **out);
-/* A key over the leaf indices [first, last] only, for testnets and custom setups: its public key is not the specification's. Fails if first > last. */
-int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t first, uint32_t last, lpq_xmss_secret_key **out);
-/* The key's 32-byte seed alone, whatever its range. */
+/* A key with the leaf indices [0, 2^b - 1] only, for testnets. Never use one seed with two values of b. Fails if b > 32. */
+int32_t lpq_xmss_secret_key_from_seed_pruned(const uint8_t *seed, size_t seed_len, uint32_t b, lpq_xmss_secret_key **out);
+/* The key's 32-byte seed alone, whatever its b. */
 int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 /*
  * A key's cache, without any secret: its range, then the lowest level of its tree it stores. And a key,
@@ -75,7 +75,7 @@ int32_t lpq_xmss_secret_key_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 int32_t lpq_xmss_secret_key_cache_to_bytes(lpq_xmss_secret_key *key, lpq_buffer *out);
 int32_t lpq_xmss_secret_key_from_cache_bytes(const uint8_t *seed, size_t seed_len, const uint8_t *public_key, size_t public_key_len, const uint8_t *cache, size_t cache_len, lpq_xmss_secret_key **out);
 int32_t lpq_xmss_secret_key_public_key(lpq_xmss_secret_key *key, lpq_buffer *out);
-/* The leaf indices the key signs at, both ends included: every one unless pruned. */
+/* The leaf indices the key signs at, both ends included: 0 to 2^b - 1. */
 int32_t lpq_xmss_secret_key_leaf_indices(lpq_xmss_secret_key *key, uint32_t *first, uint32_t *last);
 /* The signature's 2264 bytes, which start with leaf_index. Fails for a leaf index outside the range. */
 int32_t lpq_xmss_secret_key_sign(lpq_xmss_secret_key *key, const uint8_t *message, size_t message_len, uint32_t leaf_index, lpq_buffer *out);

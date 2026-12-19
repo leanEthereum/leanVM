@@ -91,7 +91,7 @@ Install commands and supported platforms are in [`bindings/README.md`](bindings/
 
 ### leanXMSS aggregation
 
-Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`627950c`](https://github.com/ethereum/lean-xmss/tree/627950c605b243fa4abbf5942ec8037e30951586).
+Specification: [lean-xmss](https://github.com/ethereum/lean-xmss), at commit [`3b90ffe`](https://github.com/ethereum/lean-xmss/tree/3b90ffe0b12ca3686240cb4024d1c30a3e7bc345).
 
 ```bash
 cargo leanvm-bench aggregate --xmss 1300 --log-inv-rate 2 --repeat 3

@@ -150,7 +150,7 @@ fn claims<const N: usize>(claims: impl IntoIterator<Item = ([u8; N], Message)>) 
 
 /// The ABI revision marker, declared in the header: bump its name with every record or signature change.
 #[no_mangle]
-pub extern "C" fn lpq_abi_4() {}
+pub extern "C" fn lpq_abi_5() {}
 
 #[no_mangle]
 pub extern "C" fn lpq_setup(threads: usize) -> c_int {
@@ -217,14 +217,13 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_from_bytes(
 pub unsafe extern "C" fn lpq_xmss_secret_key_from_seed_pruned(
     seed: *const u8,
     seed_len: usize,
-    first: u32,
-    last: u32,
+    b: u32,
     out: *mut *mut XmssSecretKeyHandle,
 ) -> c_int {
     ffi(|| {
         let out = handle_slot(out, "secret-key")?;
         let seed = array(seed, seed_len, "seed")?;
-        let key = xmss::SecretKey::pruned(seed, first..=last).map_err(|e| e.to_string())?;
+        let key = xmss::SecretKey::pruned(seed, b).map_err(|e| e.to_string())?;
         put_handle(out, XmssSecretKeyHandle(key));
         Ok(())
     })

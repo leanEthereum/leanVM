@@ -57,37 +57,28 @@ suite "lean_pq":
 
   test "leanXMSS signs and verifies":
     let
-      key = XmssSecretKey.fromSeedPruned(filled(1), 4, 9).expect("key")
+      key = XmssSecretKey.fromSeedPruned(filled(1), 4).expect("key")
       publicKey = key.publicKey().expect("public key")
       signature = key.sign(message, 7).expect("signature")
 
     check:
       xmssVerify(publicKey, message, signature)
       not xmssVerify(publicKey, otherMessage, signature)
-      key.leafIndices().expect("leaf indices") == 4'u32 .. 9'u32
+      key.leafIndices().expect("leaf indices") == 0'u32 .. 15'u32
       # The checked error, by its message: a caught panic is an error too.
-      key.sign(message, 3).error() == "leanXMSS leaf index 3 is outside the key's range"
-      key.sign(message, 10).error() == "leanXMSS leaf index 10 is outside the key's range"
-      XmssSecretKey.fromSeedPruned(filled(1), 9, 4).error() == "leanXMSS leaf-index range from 9 to 4 is empty"
-
-  test "leanXMSS signs at the last leaf index":
-    let
-      key = XmssSecretKey.fromSeedPruned(filled(1), high(uint32) - 1, high(uint32)).expect("key")
-      signature = key.sign(message, high(uint32)).expect("signature")
-
-    check:
-      key.leafIndices().expect("leaf indices") == high(uint32) - 1 .. high(uint32)
-      xmssVerify(key.publicKey().expect("public key"), message, signature)
+      key.sign(message, 16).error() == "leanXMSS leaf index 16 is outside the key's range"
+      key.sign(message, high(uint32)).error() == "leanXMSS leaf index 4294967295 is outside the key's range"
+      XmssSecretKey.fromSeedPruned(filled(1), 33).error() == "leanXMSS pruning b = 33 is above 32"
 
   test "leanXMSS key loads from its tree cache":
     let
       seed = filled(6)
-      key = XmssSecretKey.fromSeedPruned(seed, 0, 15).expect("key")
+      key = XmssSecretKey.fromSeedPruned(seed, 4).expect("key")
       cache = key.cacheToBytes().expect("cache")
       publicKey = key.publicKey().expect("public key")
       loaded = XmssSecretKey.fromCacheBytes(seed, publicKey, cache).expect("loaded key")
       signature = loaded.sign(message, 3).expect("signature")
-      otherKey = XmssSecretKey.fromSeedPruned(filled(7), 0, 15).expect("key").publicKey().expect("public key")
+      otherKey = XmssSecretKey.fromSeedPruned(filled(7), 4).expect("key").publicKey().expect("public key")
     var tampered = cache
     tampered[^1] = tampered[^1] xor 1
 
@@ -177,8 +168,8 @@ suite "lean_pq":
 
   test "secret keys round trip through bytes":
     let
-      xmss = XmssSecretKey.fromSeedPruned(filled(11), 0, 15).expect("key")
-      xmssRestored = XmssSecretKey.fromSeedPruned(xmss.toBytes().expect("bytes"), 0, 15).expect("restored")
+      xmss = XmssSecretKey.fromSeedPruned(filled(11), 4).expect("key")
+      xmssRestored = XmssSecretKey.fromSeedPruned(xmss.toBytes().expect("bytes"), 4).expect("restored")
     check xmssRestored.publicKey().expect("restored") == xmss.publicKey().expect("original")
 
     let
@@ -197,7 +188,7 @@ suite "lean_pq":
 
   test "closed values return errors and close twice":
     let
-      xmss = XmssSecretKey.fromSeedPruned(filled(8), 0, 15).expect("key")
+      xmss = XmssSecretKey.fromSeedPruned(filled(8), 4).expect("key")
       sphincs = SphincsSecretKey.fromSeed(filled(9)).expect("key")
       vrf = VrfKey.initPruned(filled(10), 0, 1).expect("key")
     xmss.close()
@@ -215,11 +206,10 @@ suite "lean_pq":
     nilKey.close()
     check nilKey.toBytes().isErr()
 
-  test "aggregates a four-byte leaf index":
-    # The known answer's leaf index: it needs four bytes and has bit 31 set.
+  test "aggregates at the last leaf index of a pruned key":
     let
-      leaf = xmssKnownLeafIndex
-      key = XmssSecretKey.fromSeedPruned(filled(6), leaf, leaf).expect("key")
+      leaf = 7'u32
+      key = XmssSecretKey.fromSeedPruned(filled(6), 3).expect("key")
       publicKey = key.publicKey().expect("public key")
       signature = key.sign(message, leaf).expect("signature")
     # The leaf index is the signature's first four bytes, big-endian: one more is refused.
@@ -233,9 +223,9 @@ suite "lean_pq":
 
   test "aggregates recursively and round trips through bytes":
     let
-      xmssKey = XmssSecretKey.fromSeedPruned(filled(3), 0, 15).expect("key")
+      xmssKey = XmssSecretKey.fromSeedPruned(filled(3), 4).expect("key")
       sphincsKey = SphincsSecretKey.fromSeed(filled(4)).expect("key")
-      extraKey = XmssSecretKey.fromSeedPruned(filled(5), 0, 15).expect("key")
+      extraKey = XmssSecretKey.fromSeedPruned(filled(5), 4).expect("key")
       xmssPublicKey = xmssKey.publicKey().expect("public key")
       sphincsPublicKey = sphincsKey.publicKey().expect("public key")
       extraPublicKey = extraKey.publicKey().expect("public key")
@@ -306,7 +296,7 @@ suite "lean_pq":
 
   test "refuses too many children":
     let
-      key = XmssSecretKey.fromSeedPruned(filled(3), 0, 15).expect("key")
+      key = XmssSecretKey.fromSeedPruned(filled(3), 4).expect("key")
       leaf = LeanPqAggregate.init(xmss = [XmssSignedMessage(
         publicKey: key.publicKey().expect("public key"), message: message,
         signature: key.sign(message, 5).expect("signature"))]).expect("leaf")

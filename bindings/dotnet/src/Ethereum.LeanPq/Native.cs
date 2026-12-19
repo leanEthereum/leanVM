@@ -31,7 +31,7 @@ internal static unsafe partial class Native
         AbiMarker();
     }
 
-    [LibraryImport(Library, EntryPoint = "lpq_abi_4")]
+    [LibraryImport(Library, EntryPoint = "lpq_abi_5")]
     private static partial void AbiMarker();
 
     /// <summary>
@@ -73,7 +73,7 @@ internal static unsafe partial class Native
     internal static partial int XmssFromBytes(byte* data, nuint length, out XmssKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_from_seed_pruned")]
-    internal static partial int XmssFromSeedPruned(byte* seed, nuint seedLength, uint first, uint last, out XmssKeyHandle output);
+    internal static partial int XmssFromSeedPruned(byte* seed, nuint seedLength, uint b, out XmssKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_xmss_secret_key_to_bytes")]
     internal static partial int XmssToBytes(XmssKeyHandle key, out Buffer output);
