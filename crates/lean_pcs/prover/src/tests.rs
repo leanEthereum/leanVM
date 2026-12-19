@@ -452,6 +452,56 @@ fn a_commitment_opens_again_by_reference() {
     assert_eq!(open(committed, &points[0]), openings[0]);
 }
 
+/// A commitment to leading lanes opens by reference and by `open_many` as the zero-extended table does, with each
+/// opening's rows padded by the zeros the proof carries.
+#[test]
+fn leading_lanes_open_by_reference_as_the_table() {
+    let n = 17;
+    let lane = 1usize << (n - 6);
+    let mut rng = StdRng::seed_from_u64(71);
+    let leading = words(n, &mut rng)[..5 * lane].to_vec();
+    let mut table = leading.clone();
+    table.resize(1 << n, F64::ZERO);
+    let points: Vec<Vec<E>> = (0..3).map(|_| point(n, &mut rng)).collect();
+    // Each opening alone, by value, of the table's own commitment.
+    let alone: Vec<_> = points.iter().map(|p| open(commit(table.clone()), p)).collect();
+    let short = commit_leading(leading, n, &[]);
+    assert_eq!(open(&short, &points[0]), alone[0]);
+    assert_eq!(open_many(&short, &points), alone);
+}
+
+/// An opening by reference at a rate above `1/2` is the opening by value, and verifies.
+#[test]
+fn a_commitment_at_a_lower_rate_opens_by_reference() {
+    let n = 17;
+    for log_inv_rate in 2..=4 {
+        let mut rng = StdRng::seed_from_u64(81 + log_inv_rate as u64);
+        let committed = commit_at_rate(words(n, &mut rng), log_inv_rate);
+        let point = point(n, &mut rng);
+        let (claim, proof) = open(&committed, &point);
+        assert!(
+            verify_at_rate(&claim, log_inv_rate, &proof).is_ok(),
+            "rate 1/2^{log_inv_rate}"
+        );
+        assert_eq!(open(committed, &point), (claim, proof), "rate 1/2^{log_inv_rate}");
+    }
+}
+
+/// Openings by reference of one commitment from several threads at once are the openings made one after another.
+#[test]
+fn threads_open_one_commitment_at_once() {
+    let n = 17;
+    let mut rng = StdRng::seed_from_u64(91);
+    let committed = commit(words(n, &mut rng));
+    let points: Vec<Vec<E>> = (0..4).map(|_| point(n, &mut rng)).collect();
+    let together: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = points.iter().map(|p| scope.spawn(|| open(&committed, p))).collect();
+        threads.into_iter().map(|t| t.join().expect("an opening")).collect()
+    });
+    let one_by_one: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
+    assert_eq!(together, one_by_one);
+}
+
 /// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and
 /// it verifies.
 #[test]
