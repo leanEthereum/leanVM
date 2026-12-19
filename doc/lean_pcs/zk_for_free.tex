@@ -5,13 +5,10 @@
 \usepackage[margin=1in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{enumitem}
-\usepackage{tikz}
 
 \newcommand{\K}{\mathbb{K}}
 \newcommand{\E}{\mathbb{E}}
-\newcommand{\eq}{\mathrm{eq}}
 \newcommand{\What}{\widehat{W}}
-\newcommand{\cube}[1]{\{0,1\}^{#1}}
 \setlist{nosep}
 \setlength{\parskip}{5pt}
 \setlength{\parindent}{0pt}
@@ -24,97 +21,58 @@
 \maketitle
 \vspace{-3.5em}
 
-A WHIR opening leaks: it shows values of the codeword, sumcheck round polynomials, and the folded oracles. Here is a way to make it zero knowledge without changing the protocol. Hide the data in a table four times larger, filled with random words, and open that table as usual. The proof then shows nothing about the data beyond the claimed value. The prover works on four times more words. The verifier and the proof do not change.
+A WHIR opening leaks: it shows codeword values, sumcheck polynomials and folded oracles. The fix: to commit to data in $n$ variables, commit to a table in $n + 2$ variables that holds the data and three times as many random words, and run WHIR unchanged. The proof then shows only the claimed value. The verifier and the proof are those of WHIR on $n + 2$ variables.
 
-\section{Setting}
+\section{WHIR, in short}
 
-Words are in $\K = \mathbb{F}_{2^{64}}$ and challenges in $\E = \mathbb{F}_{2^{192}}$. The characteristic is $2$, so $\eq(p, i) = \prod_b (1 + p_b + i_b)$.
-
-A table $f$ of $2^n$ words is cut into $64$ \emph{lanes} of $2^d$ \emph{cells}, $n = d + 6$. Each lane is a polynomial of degree below $2^d$, evaluated at $2^{d+1}$ points of $\K$. A Merkle leaf is a \emph{row}: the $64$ lane values at one point. The commitment is the root, with one out-of-domain value $o = f(z)$.
-
-To prove $f(P) = v$, the claim is batched with $o$ into $\sum_i f(i)\, W(i) = v + \varepsilon\, o$, where $W = \eq(P, \cdot) + \varepsilon\, \eq(z, \cdot)$. The first round folds the six lane variables: six sumcheck rounds with challenges $\alpha = (\alpha_1, \dots, \alpha_6)$, a new oracle $f_1 = \sum_u \eq(\alpha, u) \cdot (\text{lane } u)$, and some opened rows of $f$. The rest is WHIR on $f_1$.
-
-For $c \in \{P, z\}$, let $\phi_c(u)$ be lane $u$ at the cell coordinates of $c$, multilinear in $u \in \E^6$. Round $i$ of the sumcheck shows $\phi_P$ and $\phi_z$ on one line each: the first $i - 1$ coordinates are the challenges so far, the next is free, the others are the lane coordinates of $c$.
-
-\section{Layout}
-
-The data $D$ has $2^{n-2}$ words and sits in a table $f$ of $2^n$ words. Two bits say where.
+Words are in $\K = \mathbb{F}_{2^{64}}$, challenges in $\E = \mathbb{F}_{2^{192}}$. A table is a multilinear polynomial $f$. Its last $6$ variables are the \emph{lane} variables, the others are the \emph{cell} variables.
 \begin{itemize}
-  \item $h$, the top cell bit. The data is in the half $h = 1$ of its lanes. The half $h = 0$ of every lane is random.
-  \item $a$, the first lane bit folded. The data is in the lanes with $a = 0$. The $32$ lanes with $a = 1$ are random.
+  \item Fixing the lane variables to bits gives $64$ lanes. Each is encoded with a Reed-Solomon code. A Merkle leaf is a \emph{row}: the $64$ lane values at one point.
+  \item The commitment is the Merkle root, with one out-of-domain (OOD) sample: the answer $o = f(z)$ at a point $z$ derived from the root by Fiat-Shamir.
+  \item To open $f$ at a point, the first round folds the six lane variables. It has six sumcheck rounds, then the prover commits to the folded polynomial $f_1$, which is $f$ with the lane variables set to the six folding challenges, and the verifier queries a few rows of $f$. The later rounds do the same on $f_1$, and never look at $f$ again.
 \end{itemize}
+So the verifier sees the OOD answer $o$, six sumcheck polynomials, the queried rows of $f$, and later rounds that depend on $f_1$ only.
 
-\begin{center}
-\begin{tikzpicture}[x=0.62cm,y=0.30cm,every node/.style={font=\footnotesize}]
-  \foreach \l in {0,...,7} {
-    \pgfmathtruncatemacro\a{mod(\l,2)}
-    \ifnum\a=0
-      \fill[black!25] (\l,4) rectangle ++(0.9,4);
-      \node at (\l+0.45,6) {$D$};
-    \else
-      \node at (\l+0.45,6) {$S$};
-    \fi
-    \node at (\l+0.45,2) {$A$};
-    \draw (\l,0) rectangle ++(0.9,8);
-    \draw (\l,4) -- ++(0.9,0);
-    \node[below] at (\l+0.45,0) {\l};
-  }
-  \node[below] at (8.6,0) {$\cdots$};
-  \node[anchor=east] at (-0.2,6) {$h = 1$};
-  \node[anchor=east] at (-0.2,2) {$h = 0$};
-  \node[anchor=west] at (9.4,6) {grey: the data};
-  \node[anchor=west] at (9.4,2) {white: random words of $\K$};
-\end{tikzpicture}
-\end{center}
+\section{Where the data is}
 
-So each lane is $A + \What\, B$, where $A$ is its half $h = 0$, $B$ its half $h = 1$, both of degree below $2^{d-1}$, and $\What$ is a fixed polynomial of degree $2^{d-1}$. Write $u = (a, u_B)$ for a lane and $\alpha = (\alpha_1, \alpha_B)$. In a data lane $B$ is a piece $D_{u_B}$ of the data, and in a random lane we call it $S_{u_B}$.
+The data is a multilinear polynomial $D(x_1, \dots, x_n)$ with values in $\K$. The table has two more variables, $h$ and $a$:
+$$f(\underbrace{x_1, \dots, x_{n-5}, h}_{\text{cell variables}},\ \underbrace{a, x_{n-4}, \dots, x_n}_{\text{lane variables}}) .$$
+So $h$ is the last cell variable, and $a$ is the first lane variable, \emph{the first one folded}. The table is $D$ and three random tables of the same size:
+$$\begin{aligned}
+f(x_1, \dots, x_{n-5}, 1, 0, x_{n-4}, \dots, x_n) &= D(x_1, \dots, x_n) && \text{the data} \\
+f(x_1, \dots, x_{n-5}, 1, 1, x_{n-4}, \dots, x_n) &= S(x_1, \dots, x_n) && \text{random words of } \K \\
+f(x_1, \dots, x_{n-5}, 0, 0, x_{n-4}, \dots, x_n) &= A_0(x_1, \dots, x_n) && \text{random words of } \K \\
+f(x_1, \dots, x_{n-5}, 0, 1, x_{n-4}, \dots, x_n) &= A_1(x_1, \dots, x_n) && \text{random words of } \K
+\end{aligned}$$
 
-A claim $D(p) = v$ is the claim $f(P) = v$, where $P$ is $p$ with $1$ at $h$ and $0$ at $a$.
+
+A claim $D(p_1, \dots, p_n) = v$ is the claim $f(p_1, \dots, p_{n-5}, 1, 0, p_{n-4}, \dots, p_n) = v$.
 
 \section{Why it hides}
 
-\textbf{The rows.} A row shows $A(y) + \What(y)\, B(y)$ for each lane. $A$ is a random polynomial of degree below $2^{d-1}$, so its values at up to $2^{d-1}$ points are uniform.
+Call $\alpha$ the folding challenge for $a$, and $r_{n-4}, \dots, r_n$ those for $x_{n-4}, \dots, x_n$.
 
-\textbf{The folded table.} The half $h = 1$ of $f_1$ is
-$$(1 + \alpha_1) \sum_{u_B} \eq(\alpha_B, u_B)\, D_{u_B} \;+\; \alpha_1 \sum_{u_B} \eq(\alpha_B, u_B)\, S_{u_B} .$$
-One random word per data word would not be enough: for $x, r \in \K$, the mix $(1 + \alpha)\, x + \alpha\, r = x + \alpha\, (x + r)$ gives $x$ back. But each cell gets $32$ random words, with weights $\eq(\alpha_B, u_B)$ that span $\E$ over $\K$. So the sum is uniform in $\E$.
+\textbf{The folded polynomial.} It has the variables $x_1, \dots, x_{n-5}$ and $h$. At $h = 1$ it is
+$$(1 + \alpha)\, D(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n) \;+\; \alpha\, S(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n) ,$$
+and at $h = 0$ it is the same with $A_0$ and $A_1$, which are random. One random word would not hide a data word: $(1 + \alpha)\, d + \alpha\, s = d + \alpha\, (d + s)$ gives $d$ back when $d, s \in \K$. But $S(x_1, \dots, x_{n-5}, r_{n-4}, \dots, r_n)$ is a combination of $32$ random words of $\K$, with weights that span $\E$ over $\K$. So it is uniform in $\E$, and it hides the term in $D$.
 
-\textbf{The sumcheck.} The six lines of $\phi_P$ form a chain from the lane coordinates of $P$ to $\alpha$. On a data lane $\phi_P$ is the data, and on a random lane it is a function $\sigma$ of the random words. Since $a$ is folded first, after round one the chain only reads $(1 + \alpha_1)\, D + \alpha_1\, \sigma$, at six points. The random words set $\sigma$ freely at five of them, and the sixth is $\alpha$, where $f_1$ already decides. If $a$ were folded last, five values of the data would leak.
+\textbf{The sumcheck.} Round one reads $f(p_1, \dots, p_{n-5}, 1, X, p_{n-4}, \dots, p_n) = (1 + X)\, v + X\, S(p_1, \dots, p_n)$: the claimed value and a random one. After it, $a$ is replaced by $\alpha$, and the data only appears as $(1 + \alpha)\, D + \alpha\, S$. This is why $a$ is folded first: folded last, five values of $D$ would leak.
 
-\section{Statement and proof sketch}
+\textbf{The queried rows.} As a polynomial, a lane is (its half $h = 0$) $+\ \What \cdot$ (its half $h = 1$), for a fixed $\What$. Its half $h = 0$ comes from $A_0$ or $A_1$: it is random, of degree below half the lane's size. So the lane's values at the queried points are uniform.
 
-The \emph{view} is $v$, $o$, the round polynomials, the opened rows and $f_1$. For fixed challenges it is linear over $\K$ in the table.
+\section{Statement}
 
-\textbf{Theorem.} \emph{Let $p$ be a point with two cell coordinates outside $\K$, and $D$, $D'$ two data tables with $D(p) = D'(p)$. Commit each with uniform random words. Then the two views have the same distribution, for all challenges outside a small bad set.}
+\textbf{Theorem.} \emph{Take two data tables $D$, $D'$ with the same value at a point, and commit each with fresh random $S$, $A_0$, $A_1$. For all challenges outside a small bad set, the verifier sees the same distribution in both cases.}
 
-Let $\delta = D + D'$, so $\delta(p) = 0$. Suppose some random words $\rho$ make the view of $\delta$ committed with $\rho$ equal to zero. Then the view of $D'$ with random words $R$ is the view of $D$ with $R + \rho$, which is as uniform as $R$. So we look for halves $A$ and $S$ such that:
-\begin{itemize}
-  \item (fold) $f_1 = 0$;
-  \item (rows) $A(y) = \What(y)\, B(y)$ in every lane, at every opened point $y$;
-  \item (lines) $\phi_P$ and $\phi_z$ are zero on their six lines.
+\emph{Why.} For fixed challenges, what the verifier sees is linear in the table. So it is enough to find values of $S$, $A_0$, $A_1$ that, put around $D + D'$, make the verifier see only zeros: adding them to the random words turns one case into the other, and random plus fixed is still random. Such values exist by counting. $S$ cancels the folded polynomial at $h = 1$, with $29$ words to spare for each $x_1, \dots, x_{n-5}$. $A_0$ and $A_1$ cancel it at $h = 0$, and cancel the queried rows. What is left free cancels the sumcheck polynomials and the OOD answer. Each count needs a $\K$-linear map into $\E$ to be onto, which holds when the challenges are not in $\K$ and are not conjugates of each other.
+
+\section{Fine print}
+
+\begin{itemize}[itemsep=3pt]
+  \item \textbf{Restart.} One of the six folding challenges or a coordinate of the OOD point $z$ falls in $\K$ with probability $2^{-128}$. The prover sees it and commits again with new random words.
+  \item \textbf{The point.} Two of $p_1, \dots, p_{n-5}$ must be outside $\K$, or the prover gives no proof. A point drawn by the verifier is fine. A point with all coordinates in $\{0, 1\}$ would leak a data word.
+  \item \textbf{Merkle paths.} They show hashes of rows that were not queried. These rows stay random given what the verifier sees, so their hashes tell nothing.
+  \item \textbf{Formal proof.} Proved in Lean, in the random-permutation model: a distinguisher making $Q$ hash calls has advantage at most $(Q + 2^{35}) / 2^{189} + (Q + 2^{82})^2 / 2^{508}$.
 \end{itemize}
-A multilinear function is linear on a line, and consecutive lines meet. So (lines) asks $\phi_P$ and $\phi_z$ to vanish at seven points each, and the last one is $\alpha$, where (fold) already gives it.
-
-\emph{Step 1: the halves $S$.} The half $h = 1$ of (fold) is, cell by cell,
-$$\sum_{u_B} \eq(\alpha_B, u_B)\; S_{u_B} \;=\; \frac{1 + \alpha_1}{\alpha_1} \sum_{u_B} \eq(\alpha_B, u_B)\; \delta_{u_B} .$$
-The $32$ weights span $\E$ over $\K$, so each cell has solutions, with $29$ free words. This freedom puts $\sigma$ where the lines of $P$ want it, at the five points that are not $\alpha$.
-
-\emph{Step 2: the halves $A$.} Now (rows) gives each $A$ at the opened points. Pick three lanes whose weights $\eq(\alpha, u)$ are a basis of $\E$ over $\K$. In the $61$ others, interpolate. In the three, solve the half $h = 0$ of (fold), cell by cell. These three meet their rows for free: at an opened point, the weighted sum of the $64$ row conditions is zero by (fold), $61$ terms are zero, and three values of $\K$ with independent weights must be zero.
-
-\emph{Step 3: the lines of $z$.} Step 2 leaves freedom: lane combinations that the fold does not see, times polynomials that vanish at the opened points. As in step 1, it puts $\phi_z$ to zero at its six points that are not $\alpha$.
-
-\emph{The tool.} Each step needs a map from words of $\K$ to elements of $\E$ to be onto. Let $\varphi(x) = x^{2^{64}}$ be the Frobenius of $\E$ over $\K$. For vectors $e_1, \dots, e_m$ over $\E$, the map $x \mapsto \big(\sum_j x_j\, e_k(j)\big)_k$ from words of $\K$ to $\E^m$ is onto as soon as the $3m$ vectors $e_k$, $\varphi(e_k)$, $\varphi^2(e_k)$ are independent over $\E$. Otherwise a trace form $\sum_k \mathrm{Tr}(\theta_k\, \cdot)$ vanishes on the image, and expanding the trace is a relation between these vectors. Here every $e_k$ is some $\eq(q, \cdot)$, and $\varphi(\eq(q, \cdot)) = \eq(\varphi(q), \cdot)$. Such vectors are independent when their points differ in enough coordinates, and a coordinate outside $\K$ differs from its two conjugates.
-
-\section{Remarks}
-
-\textbf{Bad challenges.} A coordinate of $\alpha$ or of $z$ lies in $\K$ with probability $2^{-128}$. The prover sees it and restarts: it draws its random words again until no coordinate of $z$ is in $\K$, and it commits again if a coordinate of $\alpha$ is in $\K$. The other bad challenges are a coordinate that is a conjugate of the matching coordinate of another point, and a small exceptional set for $z$. They are left as they are.
-
-\textbf{The point.} The prover gives no proof for a point without two cell coordinates outside $\K$. A point drawn by the verifier is fine. A condition is needed: for a point in $\cube{n-2}$, the second round shows $(1 + \alpha_1)\, D(x) + \alpha_1\, S(x)$ for a neighbouring cell $x$, which gives $D(x)$. If the point is chosen after the commitment, it may depend on $o$. The theorem is then used given $o$: the cancelling $\rho$ keeps $o$, and $o$ is uniform.
-
-\textbf{The digests.} The Merkle paths show hashes of rows that were not opened. Run the construction with $\delta = 0$ and one more opened point, asking any values there instead of zero: this moves an unopened row without changing the view. So each unopened row is still random given the view, and in the random-permutation model its digest tells nothing.
-
-\textbf{One proof per commitment.} A second proof shows a second folded table and more rows. It is not covered.
-
-\textbf{Formal proof.} The statement is proved in Lean for these parameters, in the random-permutation model. A simulator that knows only the sizes, the point and the claimed value replaces the prover, and a distinguisher that calls the permutation $Q$ times tells the two apart with advantage at most $(Q + 2^{35}) / 2^{189} + (Q + 2^{82})^2 / 2^{508}$.
 
 \end{document}
