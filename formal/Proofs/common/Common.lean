@@ -79,11 +79,6 @@ axiom footprint of the main theorems ever grows beyond Lean's three standard axi
 #guard_msgs (whitespace := lax) in
 #print axioms Rpm.Pr_run
 
-/-- info: 'Common.Interactive.posterior_resample' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Common.Interactive.posterior_resample
-
 /-- info: 'Common.Interactive.adaptive_equiv_untilBad' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

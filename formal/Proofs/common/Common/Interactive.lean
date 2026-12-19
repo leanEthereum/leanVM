@@ -12,7 +12,7 @@ queries are its moves, and the answers come from an environment
 This module proves three facts on the run `do let ρ ← μ; ((P ρ).interp env).run s`, for every
 environment and every state.
 
-* **The posterior** (`posterior_factor`, `posterior`, `posterior_resample`). The run that records
+* **The posterior** (`posterior_factor`, `posterior`). The run that records
   its trace (`Free.runTrace`: each move with its answer and the environment's state after it)
   returns a trace `T` and a result `a`, with the secret in `R`, with the probability that the
   strategy follows the transcript of `T` to `a` (`Free.Follows`) with its secret in `R`, times
@@ -808,52 +808,6 @@ theorem prEvent_bind_runTrace_eq (μ : ProbComp Ω) (P : Ω → Free Q A α)
   have h := posterior_factor μ P env s T a fun _ ↦ True
   simp only [and_true] at h
   rw [map_bind, h]
-
-/-- **The secret drawn last.** Let `sample τ a` draw from `μ` conditioned on the strategy
-following `τ` to `a`. Drawing the secret first and running the strategy gives the trace, the
-result and the secret the joint law of: running the strategy on a secret that is then forgotten,
-and drawing the secret from the posterior of the transcript and the result at the end. -/
-theorem posterior_resample (μ : ProbComp Ω) (P : Ω → Free Q A α)
-    (sample : Transcript Q A → α → ProbComp Ω)
-    (hsample : ∀ τ a (R : Ω → Prop),
-      Pr{let ρ ← sample τ a}[R ρ] * Pr{let ρ ← μ}[(P ρ).Follows τ a] =
-        Pr{let ρ ← μ}[(P ρ).Follows τ a ∧ R ρ])
-    (env : (q : Q) → StateT σ ProbComp (A q)) (s : σ) :
-    (do
-      let ρ ← μ
-      let y ← (P ρ).runTrace env s
-      pure (y, ρ)) =ᵈ
-    (do
-      let ρ' ← μ
-      let y ← (P ρ').runTrace env s
-      let ρ ← sample y.1.transcript y.2
-      pure (y, ρ)) := by
-  refine evalDistEq_of_forall_prEvent_eq_output fun x ↦ ?_
-  obtain ⟨⟨T, a⟩, ρ₀⟩ := x
-  have hinj : Function.Injective fun ρ : Ω ↦ (((T, a), ρ) : (Trace Q A σ × α) × Ω) :=
-    fun _ _ h ↦ (Prod.ext_iff.mp h).2
-  have hl : Pr{let z ← (do
-        let ρ ← μ
-        let y ← (P ρ).runTrace env s
-        pure (y, ρ))}[z = ((T, a), ρ₀)] =
-      Pr{let ρ ← μ}[(P ρ).Follows T.transcript a ∧ ρ = ρ₀] * T.weight env s := by
-    rw [← posterior_factor μ P env s T a (· = ρ₀)]
-    simp only [map_bind, bind_pure_comp, Functor.map_map, Prod.mk.injEq]
-  have hr : (do
-        let ρ' ← μ
-        let y ← (P ρ').runTrace env s
-        let ρ ← sample y.1.transcript y.2
-        pure (y, ρ)) =
-      (μ >>= fun ρ ↦ (P ρ).runTrace env s) >>= fun y ↦
-        (fun ρ ↦ (y, ρ)) <$> sample y.1.transcript y.2 := by
-    simp only [bind_assoc, bind_pure_comp]
-  rw [hl, hr, prEvent_bind_eq_mul_of_unique _ _ (T, a), prEvent_bind_runTrace_eq,
-    prEvent_map_injective _ hinj ρ₀, ← hsample]
-  · ring
-  · intro y _ hy
-    simp only [support_map, Set.mem_image] at hy
-    obtain ⟨ρ, _, hρ⟩ := hy
-    exact (Prod.ext_iff.mp hρ).1
 
 /-! ## Adaptive lifting -/
 

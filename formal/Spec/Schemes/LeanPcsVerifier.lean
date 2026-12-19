@@ -509,10 +509,10 @@ whose other words are uniform in `K`. The data lies in the lanes of even index, 
 their cells whose top bit is one. A claim on the data at a point `p` is the claim on the table at
 `Zk.point p`, and its opening is an ordinary opening.
 
-Such an opening hides the data beyond the claim's value from an honest verifier if `p` hides it
-(`Zk.hides`) and neither the commitment's out-of-domain point nor a fold challenge of level `0`
-has a coordinate in `K`. The honest prover commits again or gives no opening otherwise
-(`Prover.Zk`). -/
+Such an opening hides the data beyond the claim's value if `p` hides it (`Zk.hides`) and neither
+the commitment's out-of-domain point nor a fold challenge of level `0` has a coordinate in `K`.
+The honest prover commits again when the out-of-domain point has one, and gives no opening when a
+fold challenge has one or `p` does not hide the data (`Prover.Zk`). -/
 
 /-- Whether `x` lies in `K`. -/
 def inK (x : E) : Bool := decide (x.c1 = 0 ∧ x.c2 = 0)

@@ -115,10 +115,13 @@ def zeroKnowledge (failures : IO.Ref Nat) (dir : String) : IO Unit := do
   let tablePoint ← readElements (dir ++ "/table_point.bin")
   report failures "zk: Zk.point is zk::point" ((Zk.point p).toArray == tablePoint)
   -- hides
+  let mut hidesPoints := 0
   for line in (← IO.FS.readFile (dir ++ "/hides.txt")).splitOn "\n" do
     if let [name, verdict] := line.splitOn " " then
       let q ← vectorOf 16 (← readElements (dir ++ "/" ++ name ++ ".bin")) name
       report failures s!"zk: Zk.hides is zk::hides on {name} ({verdict})" (Zk.hides q == (verdict == "1"))
+      hidesPoints := hidesPoints + 1
+  report failures "zk: hides.txt holds the five points" (hidesPoints == 5) s!"{hidesPoints} points"
   -- the opening
   report failures "zk: the Rust's opening is accepted" (accepts claim proof)
   let some committed := Id.run (Prover.Zk.commit (M := Id) keccakF1600 1 data masks)

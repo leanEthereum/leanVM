@@ -230,7 +230,7 @@ def Zk.commit {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
 /-- **The honest opening of data in the zero-knowledge layout**, over `π`, at the point `p` of the
 data: the opening of the table at `Zk.point p` (`prove`). It is none if `p` does not hide the data
 (`Zk.hides`), if `prove` gives none, or if a fold challenge of level `0` of the opening lies in
-`K`: the prover then commits again. -/
+`K`. -/
 def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
   if !LeanPcs.Zk.hides p then return none

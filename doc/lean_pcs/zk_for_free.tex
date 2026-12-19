@@ -69,7 +69,7 @@ and at $h = 0$ it is the same with $A_0$ and $A_1$, which are random. One random
 \section{Fine print}
 
 \begin{itemize}[itemsep=3pt]
-  \item \textbf{Restart.} One of the six folding challenges or a coordinate of the OOD point $z$ falls in $\K$ with probability $2^{-128}$. The prover sees it and commits again with new random words.
+  \item \textbf{Restart.} Each of the six folding challenges and each coordinate of the OOD point $z$ falls in $\K$ with probability $2^{-128}$. The prover sees it. For $z$ it commits again with new random words, and for a folding challenge it gives no proof.
   \item \textbf{The point.} Two of $p_1, \dots, p_{n-5}$ must be outside $\K$, or the prover gives no proof. A point drawn by the verifier is fine. A point with all coordinates in $\{0, 1\}$ would leak a data word.
   \item \textbf{Merkle paths.} They show hashes of rows that were not queried. These rows stay random given what the verifier sees, so their hashes tell nothing.
   \item \textbf{Formal proof.} Proved in Lean, in the random-permutation model: a distinguisher making $Q$ hash calls has advantage at most $(Q + 2^{35}) / 2^{189} + (Q + 2^{82})^2 / 2^{508}$.

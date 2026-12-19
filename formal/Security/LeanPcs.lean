@@ -206,22 +206,6 @@ def ZkValid (n logInvRate : Nat) : Prop :=
 instance {n logInvRate : Nat} : Decidable (ZkValid n logInvRate) :=
   inferInstanceAs (Decidable (_ ∧ _))
 
-/-- **The honest opening in the zero-knowledge layout** of `data` at a rate exponent, over `π`:
-commit with `zkAttempts` fresh tables of uniform words (`Prover.Zk.commit`), hand the commitment to
-`choosePoint`, open at the data point it returns (`Prover.Zk.prove`). None if the commitment or the
-opening gives none. The claim is on the table, at `Zk.point`. -/
-def zkHonestOpening {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n))
-    (choosePoint : Commitment → Rpm.Comp (Vector E n)) :
-    Rpm.Comp (Option (Commitment × PcsClaim (n + 2) × Proof)) := do
-  let masks ← Rpm.liftCoins (draws zkAttempts (uniformTable (n + 2)))
-  match ← Prover.Zk.commit Rpm.queryPermutation logInvRate data masks with
-  | none => pure none
-  | some committed =>
-    let p ← choosePoint committed.commitment
-    match ← Prover.Zk.prove Rpm.queryPermutation committed p proverFuel with
-    | none => pure none
-    | some proof => pure (some (committed.commitment, committed.claimAt (Zk.point p), proof))
-
 /-! ### Completeness in the zero-knowledge layout -/
 
 /-- **A completeness choice in the zero-knowledge layout**: the number of variables of the data,
@@ -250,9 +234,11 @@ structure ZkCompletenessOutcome where
   accepted : Bool
   claimsData : Bool
 
-/-- **The completeness experiment in the zero-knowledge layout**: the adversary's choice, the
-honest opening with the point recorded (`zkHonestOpening`), then the verifier over the same `π`
-on the claim on the table, at the shape of the table. -/
+/-- **The completeness experiment in the zero-knowledge layout**: the adversary's choice; the
+honest commitment with `zkAttempts` fresh tables of uniform words (`Prover.Zk.commit`); the
+adversary's data point; the honest opening there (`Prover.Zk.prove`); then the verifier over the
+same `π` on the claim on the table at `Zk.point`, at the shape of the table. An outcome with no
+commitment counts as a point that hides the data, so that the bound counts it. -/
 def zkCompletenessExperiment (adversary : ZkCompletenessAdversary) :
     Rpm.Comp ZkCompletenessOutcome := do
   let choice ← adversary
