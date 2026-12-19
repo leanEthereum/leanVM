@@ -82,7 +82,8 @@ fn main() {
         let t = Instant::now();
         let ring = opening.into_pcs_claims(0);
         committed.truncate(held);
-        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[ood], &ring);
+        pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &[ood], &ring)
+            .unwrap();
         let open_s = t.elapsed().as_secs_f64();
 
         let proof = ps.into_proof();

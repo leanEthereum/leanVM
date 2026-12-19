@@ -150,7 +150,8 @@ pub fn commit_leading_at_rate(words: Vec<F64>, n: usize, shapes: &[LaneShape], l
 ///
 /// # Panics
 ///
-/// If `point` does not have `n` coordinates.
+/// If `point` does not have `n` coordinates, or if a grind finds no nonce below
+/// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec<u8>) {
     let mut opened = match committed.into() {
         Source::Owned(committed) => {
@@ -184,7 +185,8 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
 ///
 /// # Panics
 ///
-/// If a point does not have `n` coordinates.
+/// If a point does not have `n` coordinates, or if a grind finds no nonce below
+/// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
     let points: Vec<&[E]> = points.iter().map(AsRef::as_ref).collect();
     open_oracle(
@@ -257,7 +259,8 @@ fn open_oracle(
         });
         claims.push(claim);
     }
-    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings);
+    open_points(config, oracle, words, 1 << INITIAL_FOLDING_FACTOR, &mut openings)
+        .expect("a grind finds a nonce");
     claims
         .into_iter()
         .zip(openings)

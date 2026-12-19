@@ -25,8 +25,8 @@
 use crate::merkle;
 use crate::ntt::{AdditiveNttF64, Codeword, Keep, LaneShape};
 use crate::stack_open::Terms;
-use fiat_shamir_prover::ProverState;
 use fiat_shamir_prover::merkle::Hash;
+use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::{Acc8, F64, F192, F192Unreduced, F192x8, fold_pairs8_ext, msg_terms8_ext, powers};
 use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, interp};
@@ -341,10 +341,11 @@ pub(crate) struct SumcheckMessage {
 }
 
 /// The proof of work of `bits` bits that follows a fold round's message, none for `bits` zero.
-fn grind_fold(ps: &mut ProverState, bits: u32) {
+fn grind_fold(ps: &mut ProverState, bits: u32) -> Result<(), GrindFailed> {
     if bits > 0 {
-        tracing::info_span!("Grind").in_scope(|| ps.grind(bits));
+        tracing::info_span!("Grind").in_scope(|| ps.grind(bits))?;
     }
+    Ok(())
 }
 
 /// Transmit the constant and quadratic coefficients (the claim fixes the linear one).
@@ -689,13 +690,13 @@ fn fold_rounds(
     k: usize,
     level: usize,
     grinding_bits: u32,
-) -> (Vec<F192>, F192) {
+) -> Result<(Vec<F192>, F192), GrindFailed> {
     let mut rs = Vec::with_capacity(k);
     let mut msg = round_msg_lsb(p, w);
     for j in 0..k {
         let _span = tracing::info_span!("Fold round", level, round = j).entered();
         send_msg(ps, msg);
-        grind_fold(ps, grinding_bits);
+        grind_fold(ps, grinding_bits)?;
         let r = ps.sample();
         claim = RoundQuad::from_msg(msg, claim).eval(r);
         if j + 1 < k {
@@ -707,7 +708,7 @@ fn fold_rounds(
         }
         rs.push(r);
     }
-    (rs, claim)
+    Ok((rs, claim))
 }
 
 /// Prove `Σ_x witness(x) · b_initial(x) = target` against the L0 commitment
@@ -738,15 +739,15 @@ pub(crate) fn recursive_prover_with_prepared_basis<const N: usize, H: TreeHash<N
     prover_data: Oracle<'_, N, H>,
     carried_lanes: usize,
     ps: &mut ProverState,
-) {
+) -> Result<(), GrindFailed> {
     let (lane_block, n_lanes) = level0_shape(config, log_n, &witness, &prover_data, carried_lanes);
     // A rebuilding L0 open recomputes its rows from the stack, so that lives until then.
     let keep_stack = matches!(prover_data.codeword, Codeword::Nothing(..));
     let mut lanes = whir_lanes::LaneRounds::new(witness, b_initial, lane_block);
-    let (rs, claim) = level0_rounds(config, &mut lanes, target, ps);
+    let (rs, claim) = level0_rounds(config, &mut lanes, target, ps)?;
     let (p, w, stack) = lanes.finish(keep_stack);
     let l0 = (prover_data, stack, n_lanes, carried_lanes);
-    upper_levels(config, log_n, p, w, rs, claim, l0, ps);
+    upper_levels(config, log_n, p, w, rs, claim, l0, ps)
 }
 
 /// [`recursive_prover_with_prepared_basis`] for several openings of one committed stack, each with its basis, target
@@ -759,13 +760,13 @@ pub(crate) fn recursive_prover_many<const N: usize, H: TreeHash<N>>(
     openings: Vec<(InitialBasis, F192, &mut ProverState)>,
     prover_data: &ProverData<N, H>,
     carried_lanes: usize,
-) {
+) -> Result<(), GrindFailed> {
     let (lane_block, n_lanes) = level0_shape(config, log_n, witness, prover_data, carried_lanes);
     let mut rounds = Vec::with_capacity(openings.len());
     let mut weights = Vec::with_capacity(openings.len());
     for (basis, target, ps) in openings {
         let mut lanes = whir_lanes::LaneRounds::new(Cow::Borrowed(witness), basis, lane_block);
-        let (rs, claim) = level0_rounds(config, &mut lanes, target, ps);
+        let (rs, claim) = level0_rounds(config, &mut lanes, target, ps)?;
         let (w, lane_weights) = lanes.weight();
         rounds.push((rs, claim, w, ps));
         weights.push(lane_weights);
@@ -778,8 +779,9 @@ pub(crate) fn recursive_prover_many<const N: usize, H: TreeHash<N>>(
             n_lanes,
             carried_lanes,
         );
-        upper_levels(config, log_n, p, w, rs, claim, l0, ps);
+        upper_levels(config, log_n, p, w, rs, claim, l0, ps)?;
     }
+    Ok(())
 }
 
 /// Checks the shapes of a level-0 opening and returns its lane block and its committed lanes.
@@ -823,20 +825,20 @@ fn level0_rounds(
     lanes: &mut whir_lanes::LaneRounds<'_>,
     mut claim: F192,
     ps: &mut ProverState,
-) -> (Vec<F192>, F192) {
+) -> Result<(Vec<F192>, F192), GrindFailed> {
     let initial_k = config.folds[0];
     let mut rs = Vec::with_capacity(initial_k);
     for j in 0..initial_k {
         let _span = tracing::info_span!("Fold round", level = 0, round = j).entered();
         let msg = lanes.message();
         send_msg(ps, msg);
-        grind_fold(ps, config.fold_grinding_bits[0]);
+        grind_fold(ps, config.fold_grinding_bits[0])?;
         let r = ps.sample();
         claim = RoundQuad::from_msg(msg, claim).eval(r);
         lanes.fold(r);
         rs.push(r);
     }
-    (rs, claim)
+    Ok((rs, claim))
 }
 
 /// The L0 oracle, the stack its open rebuilds rows from (or nothing), the committed lanes and the lanes each opened
@@ -855,7 +857,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
     mut claim: F192,
     (prover_data, mut stack, n_lanes, carried_lanes): Level0<'_, N, H>,
     ps: &mut ProverState,
-) {
+) -> Result<(), GrindFailed> {
     let r = config.folds.len() - 1;
     let initial_k = config.folds[0];
     let block_len_0 = 1usize << (log_n - initial_k + config.log_inv_rates[0]);
@@ -873,7 +875,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
                 config.folds[level],
                 level,
                 config.fold_grinding_bits[level],
-            );
+            )?;
         }
         let mu = p.len().ilog2() as usize;
         assert_eq!(w.len(), p.len());
@@ -882,7 +884,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
         if level == r {
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
-            ps.grind(QUERY_GRINDING_BITS);
+            ps.grind(QUERY_GRINDING_BITS)?;
             let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
             let (rows, opening) = wtns.open(&queries);
@@ -897,7 +899,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
             if cfg!(test) {
                 assert_eq!(end, f * b, "the rounds keep the running claim");
             }
-            return;
+            return Ok(());
         }
 
         // Commit the folded polynomial as the next level's message.
@@ -923,7 +925,7 @@ fn upper_levels<const N: usize, H: TreeHash<N>>(
         );
         ps.add_scalar(y);
 
-        ps.grind(QUERY_GRINDING_BITS);
+        ps.grind(QUERY_GRINDING_BITS)?;
         let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
         let weights = powers(lambda, queries.len());
@@ -1074,7 +1076,7 @@ pub(crate) mod tests {
                 let prove = |msg: &[F64]| {
                     let (cm, pd) = commit(msg, log_n, pc.log_inv_rates[0]);
                     let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                    open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring);
+                    open_batch_mixed_whir_stacked(&mut ps, log_n, msg.to_vec(), pd, &pc, &claims, &ring).unwrap();
                     (cm.root, ps.sample())
                 };
                 assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
@@ -1132,7 +1134,7 @@ pub(crate) mod tests {
                 let root = pd.root();
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep == 0);
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
-                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring);
+                open_batch_mixed_whir_stacked(&mut ps, log_n, witness.clone(), pd, &pc, &claims, &ring).unwrap();
                 (root, ps.into_proof())
             };
             let kept = prove(usize::MAX, &[]);

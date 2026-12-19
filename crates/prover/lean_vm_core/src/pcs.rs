@@ -24,7 +24,7 @@
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
 
-use fiat_shamir_prover::ProverState;
+use fiat_shamir_prover::{GrindFailed, ProverState};
 use primitives::field::F64;
 
 use ::pcs::ood::ood_sample;
@@ -110,7 +110,17 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 ///
 /// The OOD sample's claim follows `points`. The opening consumes the commitment: it frees the codeword and tree once
 /// the L0 queries are answered.
-pub fn open(ps: &mut ProverState, c: Committed, q: Vec<F64>, points: &[StackClaim], ring: &RingSwitchOpen) {
+///
+/// # Errors
+///
+/// [`GrindFailed`] if a query grind finds no nonce below [`fiat_shamir_prover::GRIND_TRIES`].
+pub fn open(
+    ps: &mut ProverState,
+    c: Committed,
+    q: Vec<F64>,
+    points: &[StackClaim],
+    ring: &RingSwitchOpen,
+) -> Result<(), GrindFailed> {
     let lane_block = 1usize << (c.mu - LOG_BATCH);
     assert_eq!(q.len() % lane_block, 0, "witness must be whole committed lanes");
     assert!(q.len() <= 1usize << c.mu, "witness must fit the announced size");
