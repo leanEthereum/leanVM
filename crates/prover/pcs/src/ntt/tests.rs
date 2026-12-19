@@ -289,8 +289,14 @@ fn lane_major_encode_matches_transpose_then_in_place() {
         for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
             let mut handed = vec![F64::ZERO; want.len()];
             let on_rows = sink_into(&mut handed, row_words);
-            let codeword =
-                ntt.encode_lane_major(Lanes::new(&msg, n_lanes, &[]), row_words, log_inv_rate, keep, &on_rows);
+            let codeword = ntt.encode_lane_major(
+                Lanes::new(&msg, n_lanes, &[]),
+                row_words,
+                log_inv_rate,
+                keep,
+                1,
+                &on_rows,
+            );
             drop(on_rows);
             let keep_nothing = keep == Keep::Nothing;
             let context =
@@ -396,8 +402,8 @@ fn allows_residues_finds_every_allowed_row() {
 }
 
 /// An encode told the lanes' shapes skips the transforms of their zeros: its rows handed over and opened are the
-/// encode's without them, at the shapes of `lane_major_encode_matches_transpose_then_in_place` and one whose
-/// gathered pass takes several tasks.
+/// plain encode's, at the shapes of `lane_major_encode_matches_transpose_then_in_place` and one whose gathered pass
+/// takes several tasks, kept whole, before its deep layers, or as nothing in one piece a coset or several.
 #[test]
 fn shaped_lanes_give_the_unshaped_encode() {
     let mut rng = StdRng::seed_from_u64(0x5BA5);
@@ -415,24 +421,28 @@ fn shaped_lanes_give_the_unshaped_encode() {
         for _ in 0..4 {
             let (shapes, msg) = shaped_lanes(&mut rng, n_lanes, log_rows);
             let shapes: Vec<LaneShape> = shapes.iter().map(|shape| shape.within(log_rows)).collect();
-            let encode = |shapes: &[LaneShape], keep| {
+            let encode = |shapes: &[LaneShape], keep, parts| {
                 let mut handed = vec![F64::ZERO; (row_words << log_rows) << log_inv_rate];
                 let on_rows = sink_into(&mut handed, row_words);
-                let codeword = ntt.encode_lane_major(
-                    Lanes::new(&msg, n_lanes, shapes),
-                    row_words,
-                    log_inv_rate,
-                    keep,
-                    &on_rows,
-                );
+                let lanes = Lanes::new(&msg, n_lanes, shapes);
+                let codeword = ntt.encode_lane_major(lanes, row_words, log_inv_rate, keep, parts, &on_rows);
                 drop(on_rows);
                 (handed, codeword)
             };
             let positions: Vec<usize> = (0..1 << log_d).step_by(7).collect();
-            for keep in [Keep::Whole, Keep::BeforeDeep, Keep::Nothing] {
-                let (want, plain) = encode(&[], keep);
-                let (got, shaped) = encode(&shapes, keep);
-                let context = format!("log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, shapes={shapes:?}");
+            let (want, plain) = encode(&[], Keep::Whole, 1);
+            for (keep, parts) in [
+                (Keep::Whole, 1),
+                (Keep::BeforeDeep, 1),
+                (Keep::Nothing, 1),
+                (Keep::Nothing, 2),
+                (Keep::Nothing, 8),
+                (Keep::Nothing, 1 << 20),
+            ] {
+                let (got, shaped) = encode(&shapes, keep, parts);
+                let context = format!(
+                    "log_rows={log_rows}, rate={log_inv_rate}, n_lanes={n_lanes}, parts={parts}, shapes={shapes:?}"
+                );
                 assert!(got == want, "handed-over rows, {context}");
                 let rows = |codeword| ntt.rows(codeword, Some(Lanes::new(&msg, n_lanes, &[])), &positions);
                 assert!(rows(&shaped) == rows(&plain), "opened rows, {context}");
@@ -469,6 +479,7 @@ fn split_lanes_give_the_plain_encode() {
                 row_words,
                 log_inv_rate,
                 Keep::Whole,
+                1,
                 &on_rows,
             );
             drop(on_rows);
@@ -482,7 +493,7 @@ fn split_lanes_give_the_plain_encode() {
                 let fill = sink_into(&mut got, row_words);
                 let on_rows = |row, rows: &[F64]| split.with_rows(&ntt, row, rows, &fill);
                 let dense = split.dense_lanes(&msg);
-                let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, &on_rows);
+                let codeword = ntt.encode_lane_major(dense, split.dense_words, log_inv_rate, keep, 1, &on_rows);
                 drop(fill);
                 assert!(got == want, "handed-over rows, {context}");
                 let rows = split.rows_at(&ntt, &positions, &ntt.rows(&codeword, Some(dense), &positions));

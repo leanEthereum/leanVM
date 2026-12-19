@@ -5,6 +5,7 @@ use primitives::log2_strict_usize;
 
 use super::deep::DeepPass;
 use super::gathered::GatheredPass;
+use super::openings::Rebuild;
 use super::plan::Plan;
 use super::source::{Lanes, Source};
 use super::twiddles::AdditiveNttF64;
@@ -87,19 +88,29 @@ impl AdditiveNttF64 {
     /// - The encode then runs once per half of the cosets, in one half-size buffer.
     ///   The deep pass goes to `on_rows` only.
     /// - Otherwise the codeword is kept whole, before its deep layers unless `keep` is [`Keep::Whole`].
+    /// - With `parts` above one and a codeword kept as nothing, each coset is built in `parts` pieces of consecutive
+    ///   deep sub-blocks instead, one at a time in a buffer of that size: the gathered pass runs again for each, on the
+    ///   blocks that feed it. `parts` is a power of two, and is lowered to leave each piece a whole deep task.
     pub(crate) fn encode_lane_major(
         &self,
         lanes: Lanes<'_>,
         num_ntts: usize,
         log_inv_rate: usize,
         keep: Keep,
+        parts: usize,
         on_rows: &RowSink<'_>,
     ) -> Codeword {
         let (n_lanes, msg_rows) = (lanes.n_lanes, lanes.rows);
         assert!(n_lanes <= num_ntts, "a row holds its lanes");
         assert!(log_inv_rate >= 1, "a codeword has at least two cosets");
+        assert!(parts.is_power_of_two(), "a power of two of parts");
         let log_d = log2_strict_usize(msg_rows) + log_inv_rate;
-        let by_halves = keep == Keep::Nothing && Plan::new(log_d, num_ntts, log_inv_rate).rebuilds_from_lanes();
+        let plan = Plan::new(log_d, num_ntts, log_inv_rate);
+        let by_halves = keep == Keep::Nothing && plan.rebuilds_from_lanes();
+        if by_halves && parts > 1 {
+            self.encode_in_parts(&plan, lanes, parts, on_rows);
+            return Codeword::Nothing(plan, n_lanes);
+        }
         let defer_deep = keep != Keep::Whole;
         // The cosets one pass holds: half of them when the opening rebuilds the rows.
         let held = (1usize << log_inv_rate) >> usize::from(by_halves);
@@ -118,6 +129,25 @@ impl AdditiveNttF64 {
             (plan, true) if by_halves => Codeword::Nothing(plan, n_lanes),
             (plan, true) => Codeword::BeforeDeep(data, plan),
             (plan, false) => Codeword::Whole(data, plan),
+        }
+    }
+
+    /// The encode of `lanes` by `plan`, which rebuilds from them, each coset in `parts` pieces of consecutive deep
+    /// sub-blocks: the gathered pass runs again for each piece, as [`Rebuild`] does for an opening, then the deep pass
+    /// hands its rows to `on_rows`.
+    fn encode_in_parts(&self, plan: &Plan, lanes: Lanes<'_>, parts: usize, on_rows: &RowSink<'_>) {
+        let g = plan.deep_start - plan.start;
+        // A piece is a whole number of deep tasks.
+        let parts = parts.min(1 << (g - (plan.log_task() - plan.log_sub())));
+        let piece = (1usize << g) / parts;
+        for coset in 0..1usize << plan.start {
+            for part in 0..parts {
+                let first = (coset << g) | (part * piece);
+                let subs: Vec<usize> = (first..first + piece).collect();
+                let mut built = Rebuild::new(plan, lanes, &subs).run(self);
+                let mut win = Window::new(&mut built, plan.num_ntts, first << plan.log_sub());
+                DeepPass::new(plan, Some(on_rows), true).run(self, &mut win, Source::Replicas);
+            }
         }
     }
 

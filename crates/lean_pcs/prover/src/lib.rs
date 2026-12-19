@@ -189,6 +189,8 @@ pub fn commit_leading(words: Vec<F64>, n: usize) -> Committed {
 /// - `options.keep_codeword` false keeps no codeword, `2^(n + 1)` words at rate `1/2`, where the encode can rebuild the
 ///   rows an opening reads from the words: each opening then encodes again the sub-blocks of the codeword its queries
 ///   read, a few hundred of them.
+/// - `options.parts`, with no codeword kept, encodes each coset in that many pieces, one at a time: less memory, the
+///   gathered pass of the encode run again for each piece.
 ///
 /// # Panics
 ///

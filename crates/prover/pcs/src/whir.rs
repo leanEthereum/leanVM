@@ -192,6 +192,11 @@ pub struct CommitOptions<'a> {
     /// the opened rows from the message: one gathered pass then reads the message, and the opening encodes again the
     /// sub-blocks its queries read. Where it cannot, the codeword is kept before its deep layers.
     pub keep_codeword: bool,
+    /// With no codeword kept, the pieces each coset is encoded in, one at a time in a buffer of that fraction of the
+    /// coset: the gathered pass then runs again for each, on the blocks of the message that feed it. A power of two,
+    /// lowered to leave each piece a whole task of the deep pass; one, the default, encodes the cosets in halves of the
+    /// codeword.
+    pub parts: usize,
 }
 
 impl Default for CommitOptions<'_> {
@@ -199,6 +204,7 @@ impl Default for CommitOptions<'_> {
         Self {
             shapes: &[],
             keep_codeword: true,
+            parts: 1,
         }
     }
 }
@@ -207,25 +213,31 @@ impl Default for CommitOptions<'_> {
 ///
 /// # Panics
 ///
-/// If the shapes are neither none nor one per lane block, or, with debug assertions, if a lane does not have its shape.
+/// If the shapes are neither none nor one per lane block, if `parts` is not a power of two or is more than one with a
+/// codeword kept, or, with debug assertions, if a lane does not have its shape.
 pub fn commit_oracle<const N: usize, H: TreeHash<N>>(
     message: &[F64],
     log_n: usize,
     log_inv_rate: usize,
     options: &CommitOptions<'_>,
 ) -> ProverData<N, H> {
+    assert!(
+        options.parts == 1 || !options.keep_codeword,
+        "parts only for a commitment that keeps no codeword"
+    );
     let max_keep = match (options.keep_codeword, LOW_MEMORY.load(Ordering::Relaxed)) {
         (false, _) => None,
         (true, false) => Some(KEEP_CODEWORD_MAX_BYTES),
         (true, true) => Some(KEEP_CODEWORD_MAX_BYTES / 4),
     };
-    commit_keeping(message, options.shapes, log_n, log_inv_rate, max_keep)
+    commit_keeping(message, options.shapes, options.parts, log_n, log_inv_rate, max_keep)
 }
 
 /// [`commit`], keeping a codeword up to `max_keep` bytes in place of [`KEEP_CODEWORD_MAX_BYTES`], or none.
 fn commit_keeping<const N: usize, H: TreeHash<N>>(
     message: &[F64],
     shapes: &[LaneShape],
+    parts: usize,
     log_n: usize,
     log_inv_rate: usize,
     max_keep: Option<usize>,
@@ -275,12 +287,12 @@ fn commit_keeping<const N: usize, H: TreeHash<N>>(
             let codeword = match &split {
                 None => {
                     let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
-                    ntt.encode_lane_major(lanes, row_words, log_inv_rate, keep, &on_rows)
+                    ntt.encode_lane_major(lanes, row_words, log_inv_rate, keep, parts, &on_rows)
                 }
                 Some(split) => {
                     let on_rows =
                         |row, rows: &[F64]| split.with_rows(&ntt, row, rows, |row, rows| tree.absorb(row, rows));
-                    ntt.encode_lane_major(split.dense_lanes(message), encoded, log_inv_rate, keep, &on_rows)
+                    ntt.encode_lane_major(split.dense_lanes(message), encoded, log_inv_rate, keep, parts, &on_rows)
                 }
             };
             (codeword, split)
@@ -1205,7 +1217,7 @@ pub(crate) mod tests {
                 claims: Vec::new(),
             };
             let prove = |max_keep: Option<usize>, shapes: &[LaneShape]| {
-                let pd: ProverData = commit_keeping(&witness, shapes, log_n, pc.log_inv_rates[0], max_keep);
+                let pd: ProverData = commit_keeping(&witness, shapes, 1, log_n, pc.log_inv_rates[0], max_keep);
                 let root = pd.root();
                 assert_eq!(matches!(pd.codeword, Codeword::Nothing(..)), max_keep.is_none());
                 let mut ps = fiat_shamir_prover::ProverState::from_label(b"whir-test");
@@ -1240,7 +1252,7 @@ pub(crate) mod tests {
         ];
         let options = CommitOptions {
             shapes: &shapes,
-            keep_codeword: true,
+            ..CommitOptions::default()
         };
         let _: ProverData = commit_oracle(&witness, 16, 1, &options);
     }

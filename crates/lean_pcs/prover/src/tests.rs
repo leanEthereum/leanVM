@@ -387,8 +387,8 @@ fn leading_lanes_give_the_bytes_of_the_zero_extended_table() {
     }
 }
 
-/// A commitment told its lanes' shapes, or asked to keep no codeword, is the plain one, and so are its openings, which
-/// verify: zero lanes, sparse lanes of several periods, offsets and runs, some wrapping past their period, in runs of
+/// A commitment told its lanes' shapes, or asked to keep no codeword, in one piece a coset or several, is the plain one,
+/// and so are its openings, which verify: zero lanes, sparse lanes of several periods, offsets and runs, some wrapping past their period, in runs of
 /// eight lanes that share a shape and alone.
 #[test]
 fn lane_shapes_leave_the_bytes_unchanged() {
@@ -455,9 +455,22 @@ fn lane_shapes_leave_the_bytes_unchanged() {
         let plain = commit_leading(words.clone(), n);
         let want = open_many(&plain, &points);
         assert!(want.iter().all(|(claim, proof)| verify(claim, proof)), "layout {k}");
-        for (shapes, keep_codeword) in [(&shapes[..], true), (&shapes[..], false), (&[][..], false)] {
-            let options = CommitOptions { shapes, keep_codeword };
-            let context = format!("layout {k}, {} shapes, keep {keep_codeword}", shapes.len());
+        for (shapes, keep_codeword, parts) in [
+            (&shapes[..], true, 1),
+            (&shapes[..], false, 1),
+            (&[][..], false, 1),
+            (&shapes[..], false, 4),
+            (&[][..], false, 1 << 10),
+        ] {
+            let options = CommitOptions {
+                shapes,
+                keep_codeword,
+                parts,
+            };
+            let context = format!(
+                "layout {k}, {} shapes, keep {keep_codeword}, {parts} parts",
+                shapes.len()
+            );
             let committed = commit_leading_with(words.clone(), n, &options);
             assert_eq!(committed.commitment(), plain.commitment(), "{context}");
             assert_eq!(open_many(&committed, &points), want, "{context}");

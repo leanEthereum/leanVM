@@ -186,7 +186,7 @@ impl AdditiveNttF64 {
 /// - So each group transforms again here, skipping the blocks that feed no row of the sub-blocks,
 ///   and keeps only the rows that fall in one of them.
 /// - It owns the [`Stage`] of that pass and, per coset with queried sub-blocks, the rows it keeps.
-struct Rebuild<'a> {
+pub(super) struct Rebuild<'a> {
     plan: Plan,
     stage: Stage<'a>,
     /// Each coset with queried sub-blocks: its index, those sub-blocks' places in `subs`, and their group rows.
@@ -200,7 +200,7 @@ impl<'a> Rebuild<'a> {
     /// # Panics
     ///
     /// Panics unless the encode had the plan this reads back: one lane-major gathered pass.
-    fn new(plan: &Plan, lanes: Lanes<'a>, subs: &[usize]) -> Self {
+    pub(super) fn new(plan: &Plan, lanes: Lanes<'a>, subs: &[usize]) -> Self {
         let Plan {
             log_d,
             num_ntts,
@@ -235,7 +235,7 @@ impl<'a> Rebuild<'a> {
     }
 
     /// The sub-blocks back to back, before their deep layers.
-    fn run(&self, ntt: &AdditiveNttF64) -> Vec<F64> {
+    pub(super) fn run(&self, ntt: &AdditiveNttF64) -> Vec<F64> {
         let Plan {
             num_ntts,
             start,

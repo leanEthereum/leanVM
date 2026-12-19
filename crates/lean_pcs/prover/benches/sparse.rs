@@ -61,7 +61,7 @@ fn main() {
         let t = Instant::now();
         let options = CommitOptions {
             shapes: &shapes,
-            keep_codeword: true,
+            ..CommitOptions::default()
         };
         let b = tracing::info_span!("With shapes").in_scope(|| commit_leading_with(words, n, &options));
         shaped.push(t.elapsed().as_secs_f64());
