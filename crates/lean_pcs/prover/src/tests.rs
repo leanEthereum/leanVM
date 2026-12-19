@@ -7,8 +7,8 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::{E, VerifierError};
 
 use crate::{
-    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading, commit_leading_with, open, open_many,
-    zk,
+    CommitOptions, Committed, LaneShape, commit, commit_at_rate, commit_leading, commit_leading_with, open, open_claim,
+    open_many, zk,
 };
 
 /// The shapes `(n, log_inv_rate)` of three and of four levels, at each rate exponent.
@@ -511,6 +511,24 @@ fn threads_open_one_commitment_at_once() {
     });
     let one_by_one: Vec<_> = points.iter().map(|p| open(&committed, p)).collect();
     assert_eq!(together, one_by_one);
+}
+
+/// An opening of a claim is the opening at its point, and verifies. Without debug assertions, a claim of a wrong value
+/// gets a proof that does not verify.
+#[test]
+fn a_claim_opens_as_its_point() {
+    let n = 17;
+    let mut rng = StdRng::seed_from_u64(101);
+    let committed = commit(words(n, &mut rng));
+    let (claim, proof) = open(&committed, &point(n, &mut rng));
+    assert_eq!(open_claim(&committed, &claim), proof);
+    if !cfg!(debug_assertions) {
+        let wrong = PcsClaim {
+            value: claim.value + E::ONE,
+            ..claim.clone()
+        };
+        assert!(!verify(&wrong, &open_claim(&committed, &wrong)));
+    }
 }
 
 /// Each proof of `open_many` is the proof `open` gives alone, from a commitment that shares nothing with the others, and

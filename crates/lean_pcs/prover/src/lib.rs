@@ -197,7 +197,7 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
                 &ood_point,
                 oracle,
                 &ood_projection,
-                &[point],
+                &[(point, None)],
             )
         }
         Source::Borrowed(committed) => open_many(committed, &[point]),
@@ -214,7 +214,28 @@ pub fn open<'a>(committed: impl Into<Source<'a>>, point: &[E]) -> (PcsClaim, Vec
 /// If a point does not have `n` coordinates, or if a grind finds no nonce below
 /// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
 pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(PcsClaim, Vec<u8>)> {
-    let points: Vec<&[E]> = points.iter().map(AsRef::as_ref).collect();
+    let points: Vec<(&[E], Option<E>)> = points.iter().map(|point| (point.as_ref(), None)).collect();
+    open_by_reference(committed, &points)
+}
+
+/// Opens the commitment at the point of `claim`, its value taken as given, and returns the proof: when the value is
+/// right, the proof [`open`] gives at that point. A wrong value fails a debug assertion, and in release gives a proof
+/// of the wrong claim, which does not verify.
+///
+/// # Panics
+///
+/// If `claim` is on another commitment, its point does not have `n` coordinates, or a grind finds no nonce below
+/// [`fiat_shamir_prover::GRIND_TRIES`], which a grind of at most 17 bits does with probability below `2^-300`.
+pub fn open_claim(committed: &Committed, claim: &PcsClaim) -> Vec<u8> {
+    assert_eq!(claim.commitment, committed.commitment, "a claim on this commitment");
+    let (_, proof) = open_by_reference(committed, &[(&claim.point, Some(claim.value))])
+        .pop()
+        .expect("one opening");
+    proof
+}
+
+/// The openings of `committed` at each point, its value given or computed.
+fn open_by_reference(committed: &Committed, points: &[(&[E], Option<E>)]) -> Vec<(PcsClaim, Vec<u8>)> {
     open_oracle(
         committed.commitment,
         &committed.config,
@@ -222,7 +243,7 @@ pub fn open_many<P: AsRef<[E]>>(committed: &Committed, points: &[P]) -> Vec<(Pcs
         &committed.ood_point,
         Oracle::Borrowed(&committed.oracle),
         &committed.ood_projection,
-        &points,
+        points,
     )
 }
 
@@ -233,7 +254,7 @@ fn open_oracle(
     ood_point: &[F192],
     oracle: Oracle<'_, DIGEST_BYTES, ShakeTree>,
     ood_projection: &OnceLock<Vec<F192>>,
-    points: &[&[E]],
+    points: &[(&[E], Option<E>)],
 ) -> Vec<(PcsClaim, Vec<u8>)> {
     let n = ood_point.len();
     let at = |low_point: &[F192], value| StackClaim::Point {
@@ -243,7 +264,7 @@ fn open_oracle(
     };
     let field_points: Vec<Vec<F192>> = points
         .iter()
-        .map(|point| {
+        .map(|(point, _)| {
             assert_eq!(point.len(), n, "a point of n coordinates");
             point.iter().map(|&x| F192::from(x)).collect()
         })
@@ -265,10 +286,12 @@ fn open_oracle(
     let ood_claim = at(ood_point, F192::from(commitment.ood));
     let mut claims = Vec::with_capacity(points.len());
     let mut openings = Vec::with_capacity(points.len());
-    for ((point, field_point), projection) in points.iter().zip(&field_points).zip(&projections) {
+    for ((&(point, given), field_point), projection) in points.iter().zip(&field_points).zip(&projections) {
         // The value is the projection's lanes weighted by the point's lane coordinates.
         let lanes = eq_table(&field_point[n - INITIAL_FOLDING_FACTOR..]);
-        let value: F192 = lanes.iter().zip(projection).map(|(&l, &p)| l * p).sum();
+        let computed: F192 = lanes.iter().zip(projection).map(|(&l, &p)| l * p).sum();
+        debug_assert!(given.is_none_or(|v| F192::from(v) == computed), "the claim's value");
+        let value = given.map_or(computed, F192::from);
         let claim = PcsClaim {
             commitment,
             point: point.to_vec(),
