@@ -67,7 +67,7 @@ theorem sitesOfL_eq (hs : List (List LHint)) : sitesOfL hs = sitesSp (hintsSpars
 /-- **`lateFreeH` from the hints by position**: no reservation, no shape read. -/
 theorem lateFreeH_of_sparse {pf : PFn} {HS : List (ℕ × List LHint)}
     (h : hintsSparse 0 (blockHints pf.body) = HS) :
-    lateFreeH pf = (lateSitesK (pathAt (pathsK (shapeOfK pf))) (shapeOfK pf).rets.toList (sitesSp HS)).isEmpty := by
+    lateFreeH pf = (lateSitesK (pathOf (shapeOfK pf)) (shapeOfK pf).rets.toList (sitesSp HS)).isEmpty := by
   rw [lateFreeH, sitesOfL_eq, h]
 
 /-! ## The shifted pointers -/
