@@ -109,7 +109,7 @@ aggregation, 1,300 leanXMSS signatures
 
 ### leanSPHINCS aggregation
 
-Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`d06a1ad`](https://github.com/ethereum/lean-sphincs/tree/d06a1ad1e1173ff2a8fcdcfd7233e633ab85423f).
+Specification: [lean-sphincs](https://github.com/ethereum/lean-sphincs), at commit [`8cc0d76`](https://github.com/ethereum/lean-sphincs/tree/8cc0d76056d9a102bb08fd245d96bb08e77b3e0a).
 
 ```bash
 cargo leanvm-bench aggregate --sphincs 500 --log-inv-rate 1 --repeat 3
